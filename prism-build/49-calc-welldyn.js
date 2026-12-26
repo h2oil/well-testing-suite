@@ -38,18 +38,26 @@
     var LAYERS = [['phase', 'Phase'], ['regime', 'Flow regime'], ['pressure', 'Pressure'], ['holdup', 'Holdup'], ['velocity', 'Velocity']];
     var PRESETS = [['steady', 'Steady flow'], ['beanup', 'Bean-up steps'], ['shutin', 'Shut-in build-up'], ['gasload', 'Gas-well loading'],
         ['foamer', 'Foamer'], ['cycle', 'Intermittent'], ['glunload', 'Gas-lift unloading'], ['espstart', 'ESP start']];
-    var EV_TYPES = [['bean', 'Bean (/64 in)'], ['shutin', 'Shut in'], ['open', 'Open'], ['psep', 'Separator (psig)'], ['foamer', 'Foamer (ppm)'], ['gl', 'Lift gas (Mscf/d)'], ['esp', 'ESP (Hz)']];
+    var EV_TYPES = [['bean', 'Bean'], ['shutin', 'Shut in'], ['open', 'Open'], ['psep', 'Separator'], ['foamer', 'Foamer'], ['gl', 'Lift gas'], ['esp', 'ESP']];
     // 4.7 (audit welldyn-08): the events editor value is typed in the display units of its type (it was always read as
     // field units next to metric toolbar fields: 5,515 typed for 800 psig scheduled a 5,515 psig separator).
     var EV_CAT = { psep: ['pressureG', 'psig'], gl: ['gasRateSmall', 'Mscf/d'] };
-    function _evTypes() { return EV_TYPES.map(function (x) { var c = EV_CAT[x[0]]; return c ? [x[0], x[1].replace(/\([^()]*\)$/, '(' + _lab(c[0], c[1]) + ')')] : x; }); }
+    // the unit stands at the value (6.5): with a button for separator and lift gas, so "60 bar" can be typed there as in the strip
+    function _evUnit() {
+        var e = _byId('wd_ev_v'), sel = _byId('wd_ev_type'); if (!e || !sel) return;
+        var ty = sel.value, c = EV_CAT[ty], u = c ? _lab(c[0], c[1]) : { bean: '64ths', foamer: 'ppm', esp: 'Hz' }[ty] || '', none = ty === 'shutin' || ty === 'open', U = _U(), l = e.closest && e.closest('.fg-item') ? e.closest('.fg-item').querySelector('label') : null;
+        if (c) e.setAttribute('data-wts-entry', c[0] + '|' + u + '|' + u); else e.removeAttribute('data-wts-entry');
+        if (l) l.textContent = 'Value' + (u ? ' (' + u + ')' : ''); e.placeholder = none ? 'not needed' : ''; e.readOnly = none; if (none && e.value !== '') e.value = '';
+        if (U && U.unitButtons && e.closest) U.unitButtons(e.closest('.wd-evadd'));
+    }
     // 4.7 (audit welldyn-07): the CSV units follow the page by default ('page'); the old select (wd_csv_sys, autosaved with the
     // system of the visit that built it) is replaced, so a stale 'field' no longer wins after a switch to Metric.
     function _csvSys() { var v = _val('wd_csv_unit'); return v === 'metric' || v === 'field' ? v : (_metric() ? 'metric' : 'field'); }
-    function _evTypeLabels() {
-        var sel = _byId('wd_ev_type'); if (!sel || !sel.options) return;
-        var L = _evTypes();
-        for (var i = 0; i < sel.options.length; i++) for (var j = 0; j < L.length; j++) if (sel.options[i].value === L[j][0]) sel.options[i].textContent = L[j][1];
+    // a value typed there and not added yet stays the same pressure or rate in the other unit system, and has its own digits again on the way back
+    function _evFlip() {
+        var e = _byId('wd_ev_v'), sel = _byId('wd_ev_type'), c = e && sel ? EV_CAT[sel.value] : null, to = _metric() ? 'metric' : 'imperial', from = ST.evSys, U = _U(); ST.evSys = to;
+        if (!c || !from || from === to || !U || !U.convertCategory) return; var t = e.value, v = parseFloat(t), m = e.__ev; if (!_fin(v)) return;
+        e.value = m && m.now === t && m.sys === to ? m.was : String(Number(U.convertCategory(v, c[0], from, to).toPrecision(6))); e.__ev = { now: e.value, sys: from, was: t };
     }
     function _evValue(ty, v) {
         var c = EV_CAT[ty], U = _U();
@@ -59,7 +67,7 @@
     var ST = {
         M: null, mHash: null, optsHash: null, refs: {}, sim: null, rec: null, err: null, playing: false, ended: false, speed: DEF_SPEED, target: 0,
         lastTs: null, raf: 0, rafKind: null, frameN: 0, ach: { t0: null, s0: 0, w0: 0, val: null }, scrubT: null, wb: null, nav: null, tab: 'rates',
-        layer: 'phase', modelStale: false, settingsStale: false, run: null, runNote: null, markStart: null, trail: [], events: [], openCmd: true,
+        layer: 'phase', modelStale: false, settingsStale: false, run: null, runNote: null, markStart: null, trail: [], events: [],
         endT: 4 * 3600, lastState: null, live: '', note: '', loud: false, closeInfo: null, csvOpen: false, fail: null, ask: null, kept: null, madeBy: null, box: null,
         panes: null, charts: null, strip: null
     };
@@ -107,6 +115,7 @@
     function _metric() { var U = _U(); return !!(U && U.getSystem && U.getSystem() === 'metric'); }
     function _hasCat(cat) { var U = _U(); return !!(U && U.CATEGORIES && U.CATEGORIES[cat]); }
     function _dv(v, cat) { var U = _U(); return (_fin(v) && _metric() && _hasCat(cat) && U.convertCategory) ? U.convertCategory(v, cat, 'imperial', 'metric') : v; }
+    function _back(v, cat) { var U = _U(); return (_fin(v) && _metric() && _hasCat(cat) && U.convertCategory) ? Number(U.convertCategory(v, cat, 'metric', 'imperial').toPrecision(12)) : v; }
     function _lab(cat, imp) { var U = _U(); return (_metric() && _hasCat(cat)) ? U.CATEGORIES[cat].metric.label : imp; }
     function _fmt(v, d) {
         if (v == null || !_fin(v)) return '—';
@@ -136,7 +145,7 @@
     function _methodLabel(k) { var E = _E(), m = E && E.METHODS && E.METHODS[k]; return (m && m.label) || String(k).replace(/_/g, ' '); }
     function _modelStatus(M) {
         var notes = [], ok = true;
-        if (!M) return { ok: false, notes: ['the Well Performance model is not available'] };
+        if (!M) return { ok: false, notes: ['the well model is not available'] };
         if (!_fin(M.res.pr)) { ok = false; notes.push('average reservoir pressure p̄r needed'); }
         if (!M.well.strings || !M.well.strings.length) notes.push('no strings: the default tubing is used');
         if (!_fin(_midPerf(M))) notes.push('mid-perforation depth not set');
@@ -184,13 +193,15 @@
         }
         return { scalars: sc, tables: tb };
     }
-    function _modelFromFile(model) {
+    // meta: the mark the engine gives a snapshot takes in the size of the stored record too, and the page writes the name of the scenario into that record.
+    // A model built from the file has another size. The file says what the run had (modelMeta): without it Continue is refused although the well is the same
+    function _modelFromFile(model, meta) {
         var W = G.WTS_wp_model; if (!W || typeof W.read !== 'function' || typeof W.empty !== 'function') return null;
         var rec = W.empty();
         Object.keys((model && model.tables) || {}).forEach(function (k) { if (k !== 'dyn' && model.tables[k] != null) rec[k] = _clone(model.tables[k]); });
         var d = { wts_wellperf_model: JSON.stringify(rec) };
         var mem = { getItem: function (k) { return k in d ? d[k] : null; }, setItem: function (k, v) { d[k] = String(v); }, removeItem: function (k) { delete d[k]; } };
-        try { return W.read({ storage: mem, scalars: (model && model.scalars) || {} }); } catch (e) { return null; }
+        try { var M = W.read({ storage: mem, scalars: (model && model.scalars) || {} }); return M && _isObj(meta) ? Object.freeze(Object.assign({}, M, { meta: _clone(meta) })) : M; } catch (e) { return null; }
     }
 
     // ── settings (scenario scalars wd_*) ──────────────────────────────────────
@@ -229,6 +240,7 @@
     function _optsKey(set) { var o = _optsOf(set || _settings()), ev = o.events; delete o.events; return _hash(o) + '|' + _hash(ev); }
     // the parameters the transient reservoir still lacks, resolved as WTS_wd_res resolves them: the Scenario → Reservoir entries, then the
     // well's dyn.res, then the IPR parameters (μ comes from the fluid at p̄r when not entered; B is not used by the line source)
+    function _resName(k) { return { phi: 'φ', ct: 'c_t', rw: 'r_w', re: 'r_e' }[k] || k; }
     function _resComplete(r) {
         var M = ST.M || _read(), dr = (M && M.dyn && M.dyn.res) || {}, ip = (M && M.res && M.res.params) || {};
         var ALT = { k: ['k'], h: ['h'], phi: ['phi'], ct: ['ct'], rw: ['rw'], re: ['re'] };
@@ -246,9 +258,9 @@
         if (ST.sim && typeof ST.sim.dispose === 'function') { try { ST.sim.dispose(); } catch (e) { /* ignore */ } }
         ST.sim = null; ST.rec = null; ST.trail = []; ST.scrubT = null; ST.ended = false; ST.markStart = null; ST.lastState = null; ST.fail = null;
     }
-    var KEEP = ['sim', 'rec', 'M', 'mHash', 'optsHash', 'endT', 'run', 'runNote', 'runEv', 'runEv0', 'runWarnings', 'viewSim', 'events', 'presetKey', 'evEdited', 'scrubT', 'ended', 'fail', 'markStart', 'openCmd', 'createOpts',
+    var KEEP = ['sim', 'rec', 'M', 'mHash', 'optsHash', 'endT', 'run', 'runNote', 'runEv', 'runEv0', 'runWarnings', 'viewSim', 'events', 'presetKey', 'evEdited', 'scrubT', 'ended', 'fail', 'markStart', 'createOpts',
         'note', 'loud', 'err', 'trail', 'target', 'madeBy', 'modelStale', 'settingsStale', 'lastState', 'closeInfo'];
-    function _raw() { var o = {}; Object.keys(DEFS).forEach(function (id) { o[id] = _val(id); }); return o; }
+    function _raw() { return _canon(function () { var o = {}; Object.keys(DEFS).forEach(function (id) { o[id] = _val(id); }); return o; }); }      // Field units, as the record of the page: the unit system may change before they come back
     function _forget() { var K = ST.kept; ST.kept = null; if (!K) return; if (K.rec && K.rec.detach) K.rec.detach(); if (K.sim && K.sim !== ST.sim && K.sim.dispose) { try { K.sim.dispose(); } catch (e) { /* ignore */ } } }
     function _keep() {
         _pause('reset'); _forget();
@@ -258,9 +270,13 @@
     }
     function _undo() {
         var K = ST.kept; if (!K || !_byId('wd_root')) return false; ST.kept = null;
-        _dispose(); Object.keys(K.ctl).forEach(function (id) { _setCtl(id, K.ctl[id]); });
+        var t = _hasData() && !ST.run ? _span()[1] : null, tk = K.run || !K.rec || !K.rec.count() ? null : K.rec.span()[1];
+        if (t !== null) _keep(); else _dispose();                       // a run made since then changes places with the old one: Undo brings it back again
+        _canon(function () { Object.keys(K.ctl).forEach(function (id) { _setCtl(id, K.ctl[id]); }); });
         KEEP.forEach(function (k) { ST[k] = K[k]; }); ST.ask = null;
-        _syncScenario(); _checkOld(); _mountViews(); _renderAll(); _publish(); return true;
+        _syncScenario(); _checkOld(); _mountViews(); _renderAll(); _publish();
+        if (t !== null) _done((tk === null ? 'Brought back' : 'Run of ' + _hms(tk) + ' is back') + ', the one of ' + _hms(t) + ' taken off the page', true);
+        return true;
     }
     // "Undo" stands beside the message while there is something to bring back: a recorded run, a replay, or events typed by hand
     function _done(text, had) { var U = _UI(); if (U && U.done) U.done(text, had ? { undo: _undo } : null); else ST.note = text; }
@@ -274,10 +290,10 @@
         ST.endT = set.duration_s;
         ST.optsHash = _optsKey(set); ST.madeBy = _raw(); ST.ask = null;
         ST.modelStale = false; ST.settingsStale = false;
-        if (!ST.M) { ST.err = { code: 'NO_MODEL', msg: 'The Well Performance model is not available.' }; return false; }
+        if (!ST.M) { ST.err = { code: 'NO_MODEL', msg: 'The well model is not available.' }; return false; }
         if (!E) { ST.err = { code: 'MISSING_ENGINE', msg: 'The Well Dynamics engine is not available in this build.' }; return false; }
         var ms = _modelStatus(ST.M);
-        if (!ms.ok) { ST.err = { code: 'MODEL', msg: 'Set up this well in Well Performance first: ' + ms.notes.join('; ') + '.' }; return false; }
+        if (!ms.ok) { ST.err = { code: 'MODEL', msg: 'Set up this well in Nodal Analysis first: ' + ms.notes.join('; ') + '.' }; return false; }
         var opts = _optsOf(set);
         ST.createOpts = _clone(opts);                                   // the settings of this simulator (a replay file carries them)
         var ref = ST.refs[ST.mHash]; if (ref) opts.ref = ref;
@@ -291,17 +307,17 @@
         }
         ST.err = null;
         if (sim.ref && ST.mHash) ST.refs = (function () { var o = {}; o[ST.mHash] = sim.ref; return o; })();   // one cached reference (C7)
-        ST.sim = sim; ST.openCmd = !!(sim.state && sim.state.open);
+        ST.sim = sim;
         if (RC) { ST.rec = RC.create({ every_s: 10, snapEvery_s: 60, capMB: 32 }); ST.rec.attach(sim); }
         sim.on('state', _onState);
         ST.target = sim.state.t; ST.lastState = sim.state.well && sim.state.well.state;
-        _mountViews(); _hover(null);
+        _mountViews();
         return true;
     }
     function _refusal(code, r) {
         var m = {
             NO_STEADY: 'No stable operating point for this well at these settings: start from a static well (Set-up, Start).',
-            RV_NOT_IN_TRANSIENT: 'A vaporised-condensate (Rv) fluid is not simulated in time; switch the fluid to the wet-gas model in Well Performance.',
+            RV_NOT_IN_TRANSIENT: 'A vaporised-condensate (Rv) fluid is not simulated in time; switch the fluid to the wet-gas model in Nodal Analysis.',
             INJECTOR: 'Injection wells are not simulated in time.',
             GL_NOT_APPLICABLE: 'Gas lift does not apply to this well (Nodal Analysis, Lift).',
             ESP_NOT_APPLICABLE: 'The ESP does not apply to this well (Nodal Analysis, Lift).',
@@ -312,7 +328,7 @@
     }
     function _onState(d) {
         if (!d || !d.to) return;
-        var E = _E(), lab = (E && E.STATES && E.STATES[d.to] && E.STATES[d.to].label) || d.to;
+        _syncShut(); var E = _E(), lab = (E && E.STATES && E.STATES[d.to] && E.STATES[d.to].label) || d.to;
         ST.live = 'Well state: ' + lab + ' at ' + _hms(d.t); if (ST.playing) return;      // nothing is read out while a run plays
         var lr = _byId('wd_live'); if (lr) lr.textContent = ST.live;
     }
@@ -340,8 +356,8 @@
         var S = ST.sim.state;
         if (S.t >= ST.endT - 1e-9) { ST.endT = S.t + _settings().duration_s; ST.ended = false; }
         ST.note = String(ST.note || '').replace(/, at Play$/, ''); if (ST.loud) { ST.loud = false; ST.note = ''; }
-        ST.playing = true; ST.lastTs = null; ST.target = S.t; ST.ach = { t0: null, s0: S.t, w0: 0, val: null };
-        _syncToolbar();
+        _keepOn(); ST.playing = true; ST.lastTs = null; ST.target = S.t; ST.ach = { t0: null, s0: S.t, w0: 0, val: null };
+        _syncToolbar(); _renderNote();
         _req();
         _publish();
         return true;
@@ -383,7 +399,7 @@
         else if (ts - a.t0 >= 1000) { a.val = (S.t - a.s0) / ((ts - a.t0) / 1000); a.t0 = ts; a.s0 = S.t; }
         ST.frameN++;
         _drawLive(dw / 1000);
-        if (ST.frameN % 6 === 0) { _syncStrip(); _renderKpis(); _renderTimeline(); _renderChart(); }
+        if (ST.frameN % 6 === 0) { _syncStrip(); _syncShut(); _renderKpis(); _renderTimeline(); _renderChart(); }
         if (r && r.ok === false) { _onFail(r); return; }
         if ((r && r.stopped === 'end') || S.t >= ST.endT - 1e-9) { _pause('end'); return; }
         _req();
@@ -444,11 +460,10 @@
     function _act(fn) { if (!ST.sim && !_build('control')) { _renderAll(); return null; } var r = fn(ST.sim); _renderAll(); return r; }
     function _from(what) { ST.loud = false; ST.note = what + ' from ' + _hms(ST.sim ? ST.sim.state.t : 0) + (ST.playing ? '' : ', at Play'); }
     function _shutToggle() {
-        if (ST.scrubT !== null && ST.sim && !ST.fail) return _tell('You look at ' + _hms(ST.scrubT) + ' of the run. Go back to its end, or continue from here.');
+        if (ST.scrubT !== null && ST.sim && !ST.fail) return _tellLook();
         return _act(function (sim) {
             // 4.6.2: the toggle follows the well (a bean 0 or an intermittent programme may have shut it)
-            ST.openCmd = !(sim.state && sim.state.open);
-            var r = ST.openCmd ? sim.open() : sim.shutIn(); _from(ST.openCmd ? 'Open' : 'Shut in'); return r;
+            var open = !(sim.state && sim.state.open), r = open ? sim.open() : sim.shutIn(); _from(open ? 'Open' : 'Shut in'); return r;
         });
     }
     // ── range checks of a control value or an event (4.6.2, audit welldyn-03): {ok, args} or {ok:false, msg} with the reason shown in #wd_note.
@@ -460,7 +475,7 @@
     function _evCheck(type, v, M, field) {
         M = M || ST.M;
         var fu = function (x, cat, imp) { return field ? _fmt(x, 0) + ' ' + imp : _u(x, cat, 0, imp); };
-        var lift = M && M.lift ? M.lift.type : null, chk = !!(M && M.surface && M.surface.choke && M.surface.choke.present !== false), pr = M && M.res ? +M.res.pr : NaN;
+        var lift = M && M.lift ? M.lift.type : null, chk = !!(M && M.surface && M.surface.choke && M.surface.choke.present !== false), pr = M && M.res && _fin(M.res.pr) ? M.res.pr : NaN;
         var bad = function (msg) { return { ok: false, msg: msg }; };
         switch (type) {
             case 'bean':
@@ -502,7 +517,10 @@
         return T.length ? '⚠ Not used in this run: ' + T.slice(0, 3).join('; ') + (T.length > 3 ? '; and ' + (T.length - 3) + ' more events' : '') + '.' : '';
     }
     // a sentence that has to be read (refused, not possible, the run stopped): the line under the header; everything else is grey text in the bar
-    function _tell(msg) { ST.note = msg; ST.loud = true; _renderNote(); return { ok: false, code: 'RANGE', msg: msg }; }
+    // holds = while it is true: the sentence goes by itself with the moment or the replay it speaks of
+    function _tell(msg, holds) { ST.note = msg; ST.loud = true; ST.holds = holds ? { msg: msg, on: holds } : null; _renderNote(); return { ok: false, code: 'RANGE', msg: msg }; }
+    function _tellLook() { return _tell('You look at ' + _hms(ST.scrubT) + ' of the run. Go back to its end, or continue from here.', function () { return ST.scrubT !== null; }); }
+    function _hushOld() { var H = ST.holds; if (!H) return; if (H.msg !== ST.note || !ST.loud) ST.holds = null; else if (!H.on()) { ST.holds = null; ST.note = ''; ST.loud = false; } }
     // the cells of the strip: name, how the value reads as an event, how it is checked, how the running well gets it
     var CELLS = {
         wd_bean: { ev: 'bean', num: function () { return _numv('wd_bean'); }, set: function (sim, v) { return sim.setChoke(v); } },
@@ -528,20 +546,36 @@
         var U = _UI(), good = ids.filter(function (id) {
             var m = _cellBad(id); if (!m) return true;
             if (U && U.refuse) U.refuse(_byId(id), m); ST.note = m; ST.badSet = true; return false;
-        });
+        }), Sn = ST.sim && ST.sim.state;
+        // a well that is shut already does not take a bean of 0: the bean it has is the one of the next opening
+        if (good.indexOf('wd_bean') >= 0 && CELLS.wd_bean.num() === 0 && Sn && !Sn.open && !(Sn.ctl && Sn.ctl.beanShut) && ST.scrubT === null) {
+            var z = 'The well is shut already. The bean ' + _fmt(Sn.bean64, 1) + '/64 counts when it is opened.'; if (U && U.refuse) U.refuse(_byId('wd_bean'), z); ST.badSet = true; good = good.filter(function (id) { return id !== 'wd_bean'; });
+        }
         if (good.indexOf('wd_dur') >= 0) { _onSettings(); if (good.length === 1) { ST.loud = false; ST.note = 'Runs for ' + _fmt(_numv('wd_dur'), 2) + ' h'; _renderNote(); } }
         good = good.filter(function (id) { return !!CELLS[id]; });
         if (!good.length) return null;
-        if (ST.run && !ST.sim) { _syncStrip(); return _tell('A replay file is open: go to a moment and press Continue from here, then change the well.'); }
-        if (ST.scrubT !== null && !ST.fail) { _syncStrip(); return _tell('You look at ' + _hms(ST.scrubT) + ' of the run. Go back to its end, or continue from here.'); }
+        if (ST.run && !ST.sim) { _syncStrip(); return _tell('A replay file is open: go to a moment and press Continue from here, then change the well.', _isReplay); }
+        if (ST.scrubT !== null && !ST.fail) { _syncStrip(); return _tellLook(); }
+        if (!ST.sim && !_build('control')) {                             // no well to set it on: the number goes back, with the reason
+            var no = ST.err && ST.err.code !== 'MODEL' && ST.err.code !== 'NO_MODEL' ? ST.err.msg : 'This well is not set up yet: open Nodal Analysis first.';
+            _renderAll(); good.forEach(function (id) { if (U && U.refuse) U.refuse(_byId(id), no); }); _syncStrip(); return { ok: false, code: 'NO_SIM', msg: no };
+        }
         var vals = good.map(function (id) { return { id: id, v: CELLS[id].num() }; });
         return _act(function (sim) {
             var r = null, L = vals.map(function (x) { r = CELLS[x.id].set(sim, x.v); return _evLabel(r && r.event || { type: CELLS[x.id].ev, args: {} }); });
-            ST.openCmd = !!(sim.state && sim.state.open); _from(L.join(', ')); return r;
+            _from(L.join(', ')); return r;
         });
     }
     // WD4: an intermittent programme started now (timer or pressure trigger) or stopped (mode off)
+    function _askFor(id, msg) {                              // the sentence stands at the field that still needs something
+        var e = _byId(id), U = _U(); ST.note = msg; ST.loud = false; if (U && U.entryNote) U.entryNote(e, msg); if (_UI() && _UI().say) _UI().say(msg); if (e && e.focus) { e.focus({ preventScroll: true }); if (e.select) e.select(); } return null;
+    }
     function _cycleApply(off) {
+        if (!off) {                                          // a programme without its numbers never moves the well, and the bar said it had begun
+            var need = _val('wd_cyc_mode') === 'pressure' ? [['wd_cyc_pon', 'Enter the pressure at which the well opens.'], _fin(_numv('wd_cyc_qoff')) ? null : ['wd_cyc_poff', 'Enter the pressure or the gas rate at which the well shuts.']]
+                : [['wd_cyc_open', 'Enter how long the well stays open (h).'], ['wd_cyc_shut', 'Enter how long the well stays shut (h).'], ['wd_cyc_n', 'Enter how many times the well opens.']];
+            var miss = need.filter(function (x) { return x && !_fin(_numv(x[0])); })[0]; if (miss) return _askFor(miss[0], miss[1]);
+        }
         var a = off ? { mode: 'off' } : _canon(function () {
             return { mode: _val('wd_cyc_mode') === 'pressure' ? 'pressure' : 'timer', open_h: _numv('wd_cyc_open'), shut_h: _numv('wd_cyc_shut'), cycles: _numv('wd_cyc_n'),
                 pOpen_psig: _numv('wd_cyc_pon'), pClose_psig: _numv('wd_cyc_poff'), qClose_Mscfd: _numv('wd_cyc_qoff'), minOpen_h: _numv('wd_cyc_minon'), minShut_h: _numv('wd_cyc_minoff') };
@@ -582,11 +616,12 @@
         if (L && L.heading) rr('Heading check', L.heading.heading ? 'heading: ' + L.heading.pairs + ' THP peak pairs, period ' + _fmt((L.heading.period_s || 0) / 60, 0) + ' min' : 'no heading (' + (L.heading.pairs || 0) + ' peak pairs in ' + _hmin(Math.min(Math.max(0, S.t - (_fin(S.tOpen) ? S.tOpen : 0)), 10800)) + ')');
         return { rows: rows, tbl: tbl, lift: lift };
     }
+    function _long(v) { return String(v).length > 44 ? ' wd-rvt' : ''; }      // a text, not a value
     function _renderLift() {
         var h = _byId('wd_liftstat'), l = _byId('wd_liftlive'); if (!h) return;
-        var r = _liftRows(_vsim()), row = function (x) { return '<div class="rrow"><span class="rl">' + _esc(x[0]) + '</span><span class="rv">' + _esc(x[1]) + '</span></div>'; };
+        var r = _liftRows(_vsim()), row = function (x) { return '<div class="rrow"><span class="rl">' + _esc(x[0]) + '</span><span class="rv' + _long(x[1]) + '">' + _esc(x[1]) + '</span></div>'; };
         if (r.none) { h.innerHTML = '<div class="rbox-title">Lift status</div><div class="wd-hint">Press Play or Step: the lift state appears with the run.</div>'; if (l) l.innerHTML = ''; return; }
-        if (!r.rows.length) r.rows.push(['Lift', r.lift === 'none' ? 'natural flow — add foamer or an intermittent programme below' : '—']);
+        if (!r.rows.length) r.rows.push(['Lift', r.lift === 'none' ? 'natural flow — add foamer or an intermittent programme (Set-up, Events)' : '—']);
         h.innerHTML = '<div class="rbox-title">Lift status</div>' + r.rows.map(row).join('') + r.tbl;
         if (l) l.innerHTML = ST.tab === 'lift' && (r.rows.length > 1 || r.lift !== 'none') ? r.rows.map(row).join('') + r.tbl : '';      // the same rows beside the lift chart
     }
@@ -594,7 +629,7 @@
         if (!ST.sim && !_build('step')) { _renderAll(); return null; }
         if (ST.playing) _pause('step');
         if (ST.fail) { _tell(_failNote(ST.fail)); _renderAll(); return { ok: false, code: 'ENDED' }; }   // keeps the Continue point
-        ST.scrubT = null;
+        ST.scrubT = null; _keepOn(); ST.note = String(ST.note || '').replace(/, at Play$/, '');
         var r; try { r = ST.sim.step(); } catch (e) { r = { ok: false, code: 'ENGINE_ERROR' }; }
         ST.target = ST.sim.state.t;
         if (r && r.ok === false && r.code !== 'ENDED') { _onFail(r); return r; }       // 4.8: a failure reached with Step is handled as in Play
@@ -625,8 +660,9 @@
         if (!sn) { _tell('No snapshot at or before this moment: the recording can be viewed, not continued.'); _renderAll(); return { ok: false, code: 'NO_SNAPSHOT' }; }
         var later = _span()[1] > sn.t + 1e-6;
         if (later && btn && _UI() && _UI().ask && _UI().ask(btn, 'Press again: the run after ' + _hms(sn.t) + ' goes')) return { ok: false, code: 'ASKED' };
-        if (ST.run && !ST.sim) {                                       // a replay file: build its own simulator from the file's model
-            var M = _modelFromFile(ST.run.model), E = _E();
+        var fromFile = ST.run && !ST.sim, M0 = ST.M;
+        if (fromFile) {                                                // a replay file: build its own simulator from the file's model
+            var M = _modelFromFile(ST.run.model, ST.run.modelMeta), E = _E();
             if (!M || !E) return { ok: false, code: 'MISSING_ENGINE' };
             var o = _clone(ST.run.settings) || {};                   // the same options → the same model hash → the snapshot restores
             var sim = E.create(M, o);
@@ -635,7 +671,9 @@
         }
         var F = ST.fail, r = ST.sim.restore(sn);
         if (!r || !r.ok) {
-            ST.loud = true; ST.note = r && r.code === 'MODEL_MISMATCH' ? 'This snapshot belongs to another model or settings: Continue is not possible.' : 'The snapshot could not be restored (' + (r && r.code) + ').';
+            // nothing was continued: the file stays a recording to look at, and Play stays off
+            if (fromFile) { if (ST.sim.dispose) { try { ST.sim.dispose(); } catch (e) { /* ignore */ } } ST.sim = null; ST.M = M0; }
+            ST.loud = true; ST.note = r && r.code === 'MODEL_MISMATCH' ? (fromFile ? 'This file can be looked at, not continued: its pictures of the well do not fit the well stored in it.' : 'This snapshot belongs to another model or settings: Continue is not possible.') : 'The snapshot could not be restored (' + (r && r.code) + ').';
             _renderAll(); return r || { ok: false };
         }
         // the events at the snapshot's own time that the restored engine has not applied yet are dropped from the recording (they are
@@ -655,7 +693,6 @@
         }
         ST.fail = null;
         ST.scrubT = null; ST.target = sn.t; ST.ended = false; ST.endT = Math.max(ST.endT, sn.t + 60);
-        ST.openCmd = !!ST.sim.state.open;
         if (ST.run) ST.runNote = 'Continued from the replay file at ' + _hms(sn.t) + '.';
         ST.loud = !!refused;
         ST.note = refused ? 'Continued from ' + _hms(sn.t) + ' without the event "' + _evLabel(refused) + '" at ' + _hms(refused.t) + ' (refused).' : 'Goes on from ' + _hms(sn.t);
@@ -703,15 +740,29 @@
             if (o.textContent !== t) o.textContent = t;
         });
         if (!has && document.createElement) { var n = document.createElement('option'); n.setAttribute('value', k); n.textContent = _presetName(k); sel.appendChild(n); }
-        if (sel.value !== k) sel.value = k;
+        var ch = sel.value !== k; if (ch) sel.value = k;
+        _shortPreset(sel, ch);
     }
+    // on the phone the closed list always shows the short name; elsewhere the kit takes it where the long one has no room
+    var SH = { steady: 'Steady', beanup: 'Bean-up', shutin: 'Shut-in', gasload: 'Loading', foamer: 'Foamer', cycle: 'Cycles', glunload: 'Gas lift', espstart: 'ESP start', own: 'Own', replay: 'Replay' };
+    function _shortPreset(sel, changed) {
+        var m = document.querySelector('.main'), ph = !!m && m.getAttribute('data-w') === 's';
+        Array.prototype.forEach.call(sel.querySelectorAll('option'), function (o) {
+            var v = o.getAttribute('value'), want = ph ? (v === sel.value ? SH[v] : null) : undefined;
+            if (ph) { if (o.hasAttribute('data-short')) o.removeAttribute('data-short'); if (o.getAttribute('label') !== want) { if (want) o.setAttribute('label', want); else o.removeAttribute('label'); } }
+            else if (!o.hasAttribute('data-short')) { o.removeAttribute('label'); o.setAttribute('data-short', SH[v] || ''); changed = true; }
+        });
+        if (changed && ST.strip && ST.strip.again) ST.strip.again();
+    }
+    function _isReplay() { return !!ST.run && !ST.sim; }
     function _runKey() { return ST.run ? 'replay' : ST.presetKey || 'steady'; }
     // a new scenario loads at once; a recorded run and events changed by hand are only given up after a question. rest = values set with the same Enter
     function _presetPick(key, rest) {
         if (key === 'own' || key === 'replay') { _syncStrip(); return null; }
+        var no = _presetNo(_presetDef(key)); if (no) { _syncStrip(); return _tell('Scenario not loaded: ' + no); }      // before the question: what this well cannot follow is not asked for
         var ask = [_hasData() ? 'The run of ' + _hms(_span()[1]) + ' is discarded.' : '', ST.evEdited || ST.presetKey === 'own' ? 'The events you entered are replaced.' : ''].filter(Boolean).join(' ');
         var L = (rest || []).map(function (id) { return { id: id, v: CELLS[id] ? CELLS[id].num() : _numv(id) }; });
-        if (!ask) { var r0 = _preset(key); if (r0 && r0.ok) _putCells(L); return r0; }
+        if (!ask) { var r0 = _preset(key); if (r0 && r0.ok) { _putCells(L); if (!ST.kept && _UI() && _UI().done) _UI().done(''); } return r0; }
         ST.ask = { kind: 'preset', key: key, rest: L, text: 'Load ' + _presetName(key) + '? ' + ask, yes: 'Load it', no: _hasData() ? 'Keep the run' : 'Keep the events' };
         _syncStrip(); _banner(true); return { ok: false, code: 'ASKED' };
     }
@@ -721,7 +772,7 @@
         if (A.kind === 'prism') { _banner(); return yes ? _toPrism() : null; }
         if (!yes) { _syncStrip(); _banner(); return null; }
         var had = _worth(), K = _keep(), r = _preset(A.key);
-        if (!r || !r.ok) { ST.kept = K; _undo(); return r; }
+        if (!r || !r.ok) { var why = ST.note; ST.kept = K; _undo(); _tell(why); return r; }
         _putCells(A.rest);
         _done(_presetName(A.key) + ' loaded', had); return r;
     }
@@ -740,19 +791,22 @@
     // edited by hand = not (or no longer) the events of the preset
     function _evMark() { ST.evEdited = ST.presetKey === 'own' || !_evSame(ST.events, _presetDef(ST.presetKey || 'steady').ev); }
     function _evInStep() { return !!ST.sim && String(ST.optsHash).split('|')[1] === _optsKey().split('|')[1]; }
-    function _preset(key) {
-        var P = _presetDef(key);
-        key = P.key;
-        // 5.0 (welldyn48-03): a preset's events pass the same range checks as typed events; a lift preset on a well without that lift is refused
+    // 5.0 (welldyn48-03): a preset's events pass the same range checks as typed events; a lift preset on a well without that lift is refused. '' = it can be loaded
+    function _presetNo(P) {
         var Mp = ST.M || _read();
         for (var pi = 0; pi < P.ev.length; pi++) {
             var pe = P.ev[pi], pv = pe.type === 'esp' ? (pe.args && pe.args.freq) : (pe.type === 'gl' ? (pe.args && pe.args.qinj_Mscfd) : (pe.type === 'bean' ? (pe.args && pe.args.bean64) : null));
             if (pe.type !== 'esp' && pe.type !== 'gl' && pe.type !== 'bean') continue;
-            var pc = _evCheck(pe.type, pv, Mp, true);
-            if (!pc.ok) { _tell('Scenario not loaded: ' + pc.msg); _syncPresetSel(); return { ok: false, code: 'RANGE', msg: pc.msg }; }
+            var pc = _evCheck(pe.type, pv, Mp, true); if (!pc.ok) return pc.msg;
         }
+        return '';
+    }
+    function _preset(key) {
+        var P = _presetDef(key);
+        key = P.key;
+        var no = _presetNo(P); if (no) { _tell('Scenario not loaded: ' + no); _syncPresetSel(); return { ok: false, code: 'RANGE', msg: no }; }
         ST.presetKey = key; ST.evEdited = false;
-        Object.keys(P.set).forEach(function (id) { _setCtl(id, P.set[id]); });
+        _canon(function () { Object.keys(P.set).forEach(function (id) { _setCtl(id, P.set[id]); }); });      // the same well from the strip (a press on the page: the fields read Field units) and from a call
         _setCtl('wd_preset', key);
         ST.events = P.ev;
         ST.note = P.note; ST.loud = !!P.note;
@@ -776,7 +830,7 @@
                 ev = [{ t: 2 * H, type: 'shutin', args: {} }]; set.wd_dur = 10;
                 var miss = _resComplete(_settings().reservoir);
                 if (!miss.length) { set.wd_resmode = 'transient'; set.wd_prior = 'steady'; }
-                else note = 'Transient reservoir needs ' + miss.join(', ') + ' (Set-up, Reservoir in time): the build-up uses the IPR until they are entered.';
+                else note = 'Transient reservoir needs ' + miss.map(_resName).join(', ') + ' (Set-up, Reservoir in time): the build-up uses the IPR until they are entered.';
                 break;
             case 'gasload':
                 set.wd_fallback = true;
@@ -796,7 +850,7 @@
                 // WD4: killed to the static water level of the reservoir pressure (a column above it drains into the formation), opened with
                 // the lift gas on from t = 0 (WTS_wd_lift.balanceLevel)
                 var LFT = G.WTS_wd_lift, bl = LFT && typeof LFT.balanceLevel === 'function' && M ? LFT.balanceLevel(M) : null;
-                set.wd_start = 'static'; set.wd_static = bl ? 'level' : 'liquid'; set.wd_liquid = 'water'; set.wd_prior = 'none'; if (bl) set.wd_level = Math.round(_dv(bl.md, 'length'));   // the tagged input shows display units
+                set.wd_start = 'static'; set.wd_static = bl ? 'level' : 'liquid'; set.wd_liquid = 'water'; set.wd_prior = 'none'; if (bl) set.wd_level = _back(Math.round(_dv(bl.md, 'length')), 'length');   // a round number in the units shown, kept in Field units
                 var q = M && M.lift.gl && M.lift.gl.qinj_Mscfd ? M.lift.gl.qinj_Mscfd : 600;
                 ev = [{ t: 0, type: 'open', args: {} }, { t: 0, type: 'gl', args: { qinj_Mscfd: q, mode: 'valves' } }]; set.wd_dur = 12;
                 if (!M || M.lift.type !== 'gaslift') note = 'Set gas lift in Nodal Analysis, Lift, first.';
@@ -879,7 +933,7 @@
         var set = ST.run ? _clone(ST.run.settings) : (_clone(ST.createOpts) || _optsOf(_settings()));
         var meta = { model: ST.run ? _clone(ST.run.model) : _modelForFile(), settings: set, events: ST.rec.events(), well: { name: ST.run ? ST.run.well.name : _wellName() },
             engine: ST.sim && ST.sim.version, summary: _summary() };
-        var RC = _REC(), run = ST.rec.toFile(meta);
+        var RC = _REC(), run = ST.rec.toFile(meta), mm = ST.run ? ST.run.modelMeta : ST.sim && ST.sim.M && ST.sim.M.meta; if (mm) run.modelMeta = _clone(mm);
         ST.lastRun = run;
         if (download !== false) _download(JSON.stringify(run), _fname(RC ? RC.EXT : '.wdrun'), 'application/json');
         return run;
@@ -896,7 +950,7 @@
             (r.warnings.length ? ' ' + r.warnings.map(function (w) { return w.msg; }).join(' ') : '');
         ST.runWarnings = r.warnings; ST.runEv0 = _clone(ST.runEv);
         // the grid for the wellbore comes from a simulator of the file's model (no run); without an engine the recording still plays
-        var M = _modelFromFile(r.run.model), E = _E();
+        var M = _modelFromFile(r.run.model, r.run.modelMeta), E = _E();
         if (M && E) {
             var o = _clone(r.run.settings) || {}; o.events = [];
             try { var s = E.create(M, o); if (s && s.ok !== false) { ST.viewSim = s; ST.M = M; } } catch (e) { /* ignore */ }
@@ -908,7 +962,7 @@
     // the replay re-run (R25): a fresh simulator of the file's model and settings replays the file's events; compared at the samples
     function _rerun(maxWallMs) {
         if (!ST.run) return { ok: false, code: 'NO_RUN' };
-        var M = _modelFromFile(ST.run.model), E = _E(), RC = _REC();
+        var M = _modelFromFile(ST.run.model, ST.run.modelMeta), E = _E(), RC = _REC();
         if (!M || !E || !RC) return { ok: false, code: 'MISSING_ENGINE' };
         var o = _clone(ST.run.settings) || {};
         // the scenario events of the settings plus the interactive ones of the log (controller events are re-made by the engine)
@@ -934,8 +988,7 @@
     function _cases() { var C = G.WTS_wd_cases; return (C && typeof C.list === 'function') ? C.list(_read()) : []; }
     function _caseSave(name) {
         var C = G.WTS_wd_cases; if (!C) return { ok: false, code: 'MISSING_ENGINE' };
-        var set = _settings(), raw = {};
-        Object.keys(DEFS).forEach(function (id) { raw[id] = _val(id); }); if (ST.run) raw.wd_preset = ST.presetKey || 'steady';
+        var set = _settings(), raw = _raw(); if (ST.run) raw.wd_preset = ST.presetKey || 'steady';
         var c = C.make({ name: name != null ? name : _val('wd_case_name'), settings: { opts: _optsOf(set), controls: raw }, events: _clone(ST.events) || [], duration_s: set.duration_s,
             summary: _hasData() && !ST.run ? _summary() : null, note: '' });       // a replay is not a run of this scenario
         var r = C.save(c);
@@ -947,7 +1000,7 @@
     function _caseLoad(id) {
         var c = _cases().filter(function (x) { return x.id === id; })[0]; if (!c) return { ok: false, code: 'NOT_FOUND' };
         var had = _worth(), ctl = c.settings && c.settings.controls; _keep();
-        if (_isObj(ctl)) Object.keys(ctl).forEach(function (k) { if (k in DEFS) _setCtl(k, ctl[k]); });
+        if (_isObj(ctl)) _canon(function () { Object.keys(ctl).forEach(function (k) { if (k in DEFS) _setCtl(k, ctl[k]); }); });
         ST.events = _clone(c.events) || [];
         _adoptEvents(null, _isObj(ctl) ? String(ctl.wd_preset || 'steady') : 'steady');
         _syncScenario();
@@ -1096,7 +1149,7 @@
         try {
             ST.wb = V.wellbore(cv, { grid: s.grid, traj: s.grid.traj, strings: M && M.well ? M.well.strings : [], layer: ST.layer, exaggerate: 25, aspect: 'true', labels: true, spread: true,
                 particles: { on: true, max: 300 }, reduced: _reduced(), liquid: _isGas(M) ? 'condensate' : 'oil', w: X.ww, h: X.wh,
-                onHover: function (info) { _hover(info); }, onSelect: function (i) { _select(i); }, onZoom: function (a, b) { if (ST.nav && ST.nav.setWindow) ST.nav.setWindow(a, b); } });
+                onHover: function (info) { _hover(info); }, onSelect: function (i) { _select(i); }, onZoom: function (a, b) { if (ST.nav && ST.nav.setWindow) ST.nav.setWindow(a, b); } }); _hover(null);
             if (nv && V.navigator) ST.nav = V.navigator(nv, { grid: s.grid, traj: s.grid.traj, w: X.nw, h: X.wh, onWindow: function (a, b) { if (ST.wb && ST.wb.setZoom) ST.wb.setZoom(a, b); } });
         } catch (e) { if (typeof console !== 'undefined') console.error('[welldyn] view', e); ST.wb = null; }
     }
@@ -1107,7 +1160,7 @@
     function _fit() {
         var g = _byId('wd_live_g'), U = _UI(), m = (typeof document !== 'undefined' && document.querySelector) ? document.querySelector('.main') : null, wb = _byId('wd_wbw'), cb = _byId('wd_cbox');
         if (!g || !wb || !cb || !U || !U.room || !(g.offsetWidth > 200)) return;
-        var kw = m ? m.getAttribute('data-w') : 'xl', H = U.room(g), stack = kw === 'm' && H >= 600;
+        ST.topH = _topH(); var kw = m ? m.getAttribute('data-w') : 'xl', H = U.room(g), stack = kw === 'm' && H >= 600;
         g.classList.toggle('is-stack', stack);
         g.style.height = kw === 's' ? '' : Math.max(m && m.getAttribute('data-h') === 'min' ? 190 : 230, H) + 'px';
         var X = { nw: kw === 's' ? 56 : 72, cw: cb.clientWidth, ch: cb.clientHeight, two: false };
@@ -1117,7 +1170,10 @@
         var cp = _byId('wd_cw_press'); if (cp) { cp.setAttribute('data-wts-view', X.two ? 'rates press' : 'press'); if (ST.charts) ST.charts.refresh(); }
         if (!same && ST.wb) { var cv = _byId('wd_cv_well'), nv = _byId('wd_cv_nav'); if (cv) cv.style.width = X.ww + 'px'; if (nv) nv.style.width = X.nw + 'px'; if (ST.wb.resize) ST.wb.resize(X.ww, X.wh); if (ST.nav && ST.nav.resize) ST.nav.resize(X.nw, X.wh); }
     }
-    function _refit() { if (!_byId('wd_root')) return; _fit(); _drawLive(0); _renderTimeline(); _renderChart(); }
+    // the rows over the drawings get their height with their content (and another one when a line comes or goes): then the free height is shared out again
+    function _topH() { var h = 0; ['wd_kpis', 'wd_timeline'].forEach(function (id) { var e = _byId(id); if (e && e.offsetHeight > 0) h += e.offsetHeight; }); return h; }
+    function _fitTop() { if (_topH() !== ST.topH && !(ST.panes && ST.panes.id() !== 'live')) { _fit(); _drawLive(0); } }
+    function _refit() { if (!_byId('wd_root')) return; _renderNote(); _syncPresetSel(); _fit(); _drawLive(0); _renderTimeline(); _renderChart(); }
     function _markers(s) {
         var g = s && s.grid, M = s && s.M, out = [];
         if (!g) return out;
@@ -1144,7 +1200,8 @@
         var fr = _frameData(dtWall);
         if (fr && ST.wb && ST.wb.draw) { try { ST.wb.draw(fr); } catch (e) { /* drawing never stops the run */ } }
         if (fr && ST.nav && ST.nav.draw) { try { ST.nav.draw(fr); } catch (e) { /* ignore */ } }
-        var tr = _byId('wd_tread'); if (tr) tr.textContent = _hms(_curT());
+        var t = _hms(_curT()), tr = _byId('wd_tread'), k = _byId('wd_kpis'), l = k && k.lastElementChild; if (tr) tr.textContent = t;
+        if (l && l.__time && l.children[1].textContent !== t) l.children[1].textContent = t;      // one clock: bar, drawing and tile in the same picture
     }
     function _hover(info) {
         var h = _byId('wd_hover'); if (!h) return;
@@ -1190,7 +1247,7 @@
     function _kpis() {
         var M = _vsim() ? (_vsim().M || ST.M) : ST.M, v = _vals(), gas = _isGas(M), out = [], rc = _rateCat(M);
         if (!v) return [{ l: 'Well state', v: ST.err ? 'Not running' : 'Paused', s: ST.err ? 'see the message above' : 'press Play', st: ST.err ? 'fail' : 'none' }];
-        var sk = _stateKey(v), si = _stateInfo(sk);
+        var sk = _stateKey(v), si = _stateInfo(sk); if (sk === 'gl_lifting' && !(v.qL >= 0.5)) si.st = 'info';      // a valve carries the well, but no liquid is at surface yet: nothing to be green about
         var chk0 = !!(M && M.surface && M.surface.choke && M.surface.choke.present !== false);
         // review fix: no 'bean 0/64' on a well with no surface choke (gas lift / ESP examples)
         // 4.6.2: a well with no choke is closed at the wellhead; a choked well with its bean stroking to 0 reads 'choke closing', not 'no choke'
@@ -1227,7 +1284,7 @@
             if (k.l === 'Rate / critical rate' && _stateKey(_vals()) === 'shutin') k.st = 'none';      // no rate is wanted while the well is shut
             var b = h.children[i], sub = String(k.s || '').split('\n')[0].replace(/ vertical$/, '');
             if (!b) { b = document.createElement('button'); b.setAttribute('type', 'button'); b.innerHTML = '<span class="kpi-l"></span><b class="kpi-v"></b><i class="kpi-s"></i>'; b.addEventListener('click', function () { if (b.__t) _setTab(b.__t); }); h.appendChild(b); }
-            b.__t = TILE[k.l] || null; var c = 'wts-a kpi wd-kpi' + (k.st === 'ok' ? ' is-ok' : k.st === 'warn' ? ' is-warn' : k.st === 'fail' ? ' is-bad' : '') + (old ? ' is-old' : ''); if (b.className !== c) b.className = c;
+            b.__t = TILE[k.l] || null; b.__time = k.l === 'Time'; var c = 'wts-a kpi wd-kpi' + (k.st === 'ok' ? ' is-ok' : k.st === 'warn' ? ' is-warn' : k.st === 'fail' ? ' is-bad' : '') + (old ? ' is-old' : ''); if (b.className !== c) b.className = c;
             [SHORT[k.l] || k.l, k.v, sub].forEach(function (t, n) { if (b.children[n].textContent !== t) b.children[n].textContent = t; });
             var ti = k.l + ': ' + k.v + (k.s ? ' — ' + String(k.s).replace(/\n/g, ' · ') : ''); if (b.title !== ti) { b.title = ti; b.setAttribute('aria-label', k.l + ' ' + k.v + (k.st === 'warn' ? ', needs a look' : k.st === 'fail' ? ', not right' : '') + (old ? ', old: inputs changed' : '')); }
         });
@@ -1255,7 +1312,7 @@
             p.textContent = ST.playing ? '❚❚' : '▶'; p.setAttribute('aria-pressed', ST.playing ? 'true' : 'false'); p.setAttribute('aria-label', ST.playing ? 'Pause' : 'Play'); p.title = ST.playing ? 'Pause (Space)' : 'Play (Space)'; p.disabled = dead;
             p.classList.toggle('wts-b--main', !ST.playing && !dead && !_old() && !ST.err); p.classList.toggle('is-ring', !ST.playing && / at Play$/.test(ST.note || ''));
         }
-        var s = _byId('wd_shut'); if (s) { var t = ST.openCmd ? 'Shut in' : 'Open'; if (s.textContent !== t) { if (U && U.text) U.text(s, t); else s.textContent = t; } s.disabled = dead; s.title = ST.openCmd ? 'Close the well now (S)' : 'Open the well now (S)'; }
+        _syncShut(); var s = _byId('wd_shut'); if (s) s.disabled = dead;
         var m = _byId('wd_mark'); if (m) { m.setAttribute('aria-pressed', ST.markStart === null ? 'false' : 'true'); m.setAttribute('aria-label', ST.markStart === null ? 'Mark the start of a window' : 'Mark the end of the window'); m.title = m.getAttribute('aria-label') + ' (M)'; m.disabled = !(ST.rec && ST.rec.count()); }
         var st = _byId('wd_step'); if (st) st.disabled = dead;
         var bk = _byId('wd_back'); if (bk) { bk.hidden = !look; bk.textContent = 'Back to ' + _hms(ST.sim ? ST.sim.state.t : 0); }
@@ -1268,8 +1325,19 @@
             if (x[0] === 'wd_ramp_w' || !park || !before) return;
             if (x[1] && e.parentNode === park) { before.parentNode.insertBefore(e, before); moved = true; } else if (!x[1] && e.parentNode !== park) { park.appendChild(e); moved = true; }
         });
-        if (moved && ST.strip) ST.strip.layout();
+        if (moved && ST.strip) { if (_U() && _U().unitButtons) _U().unitButtons(_byId('wd_strip')); ST.strip.layout(); }      // the unit of a cell that came back
         _syncStrip(); _syncOld();
+    }
+    // The word on the button is what a press does. It follows the well at the moment shown, whoever moved it: the button, an event of the list, the intermittent
+    // programme or a bean of 0
+    function _isOpen() {
+        if (ST.sim && ST.scrubT === null) return !!ST.sim.state.open;
+        var v = ST.rec && ST.rec.count() ? _vals() : null; return v && _fin(v.open) ? v.open !== 0 : !(ST.sim && !ST.sim.state.open);
+    }
+    function _syncShut() {
+        var s = _byId('wd_shut'), U = _UI(); if (!s) return; var on = _isOpen(), t = on ? 'Shut in' : 'Open';
+        if (s.textContent !== t) { if (U && U.text) U.text(s, t); else s.textContent = t; }
+        t = on ? 'Close the well now (S)' : 'Open the well now (S)'; if (s.title !== t) s.title = t;
     }
     // ── the strip shows what the well runs with: the value of the engine, or of the moment that is looked at. A cell that waits for Enter and the one
     // somebody types in are left alone ──
@@ -1292,11 +1360,11 @@
     }
     var CAT = { wd_psep: 'pressureG', wd_glq: 'gasRateSmall' };
     function _put(id, v) {                                   // writes a cell without an event; exact behind a rounded number
-        var e = _byId(id); if (!e) return; if (!_fin(v)) { if (e.value !== '') e.value = ''; e.__wdV = null; return; }
-        var U = _U(), now = U && U.displayValue ? U.displayValue(e) : e.value; if (e.__wdV === v && e.__wdT === now) return;
-        var r = CAT[id] && U && typeof U.applyCanonical === 'function' ? U.applyCanonical(e, v) : null;
-        if (r === null) e.value = String(Number(v.toPrecision(8)));
-        e.__wdV = v; e.__wdT = U && U.displayValue ? U.displayValue(e) : e.value;
+        var e = _byId(id); if (!e) return; if (!_fin(v)) { if (e.value !== '') e.value = ''; return; }
+        // the field stands for this value already: it is left alone, to the last digit (a value typed in Metric is stored with twelve)
+        var U = _U(), has = _canon(function () { return e.value === '' ? NaN : parseFloat(e.value); }); if (Math.abs(has - v) <= 1e-9 * Math.max(1e-6, Math.abs(v))) return;
+        if (!CAT[id] || !U || typeof U.applyCanonical !== 'function' || U.applyCanonical(e, v) === null) e.value = String(Number(v.toPrecision(12)));
+        if (ST.strip) { ST.strip.units(); if (ST.strip.waiting().indexOf(id) < 0) ST.strip.clear(e); }      // what the strip remembers of an entry, and its mark "set", belong to the number before
     }
     function _syncStrip() {
         _syncPresetSel();
@@ -1309,6 +1377,7 @@
             if (c) { c.classList.toggle('is-off', no); c.classList.toggle('is-locked', no || lock); c.title = why; }
             if (id === 'wd_bean') e.placeholder = no ? 'no choke' : '';
             if (w.indexOf(id) >= 0 || (ae === e && ST.strip && ST.strip.committed(e))) return;
+            if (lock && ST.strip && c && c.classList.contains('is-set')) ST.strip.clear(e);
             _put(id, o[id]);
         });
         // a replay has its own length: the one of the page's scenario cannot be changed while the file is open
@@ -1385,7 +1454,7 @@
         if (!_byId('wd_root')) return;
         var ig = ST.run ? '' : _ignoredTxt();
         if (ST.ask) h = line(ST.ask.text) + act('askyes', ST.ask.yes) + act('askno', ST.ask.no);
-        else if (ST.err) h = line('✗ ' + ST.err.msg.replace(/in Well Performance first/, 'in Nodal Analysis first').replace(/The Well Performance model/, 'The well model')) + (ST.err.code === 'NO_STEADY' ? act('static', 'Start from a static well') : '') + (ST.err.code === 'MODEL' || ST.err.code === 'NO_MODEL' ? act('gowp', 'Open Nodal Analysis') : '');
+        else if (ST.err) h = line('✗ ' + ST.err.msg) + (ST.err.code === 'NO_STEADY' ? act('static', 'Start from a static well') : '') + (ST.err.code === 'MODEL' || ST.err.code === 'NO_MODEL' ? act('gowp', 'Open Nodal Analysis') : '');
         else if (ST.fail) h = line('✗ ' + (ST.note && ST.loud ? ST.note : _failNote(ST.fail)));
         else if (ST.loud && ST.note) h = line('⚠ ' + ST.note) + (ST.run ? act('closerun', 'Close the replay') : '') + '<button type="button" class="wts-b wts-b--ic" data-act="hush" aria-label="Close" title="Close">×</button>';
         else if (ST.modelStale) h = line('⚠ The well model changed in Nodal Analysis. The run on the page still has the old one.') + act('rebuild', 'Start again with the new one');
@@ -1400,10 +1469,17 @@
     var V_COL = { ok: 'green', warn: 'yellow', fail: 'red', info: 'text2' };
     function _vOpen(st) { return '<div class="wd-v ' + st + '" style="color:var(--' + (V_COL[st] || 'text2') + ')">'; }
     // the grey text of the bar: what was done to the well last ("Bean 12/64 from 1:00:16"), else what well it is
+    // Where the bar has no room for it whole, it stands on the row of the time line; with another tab open it is a message at the lower edge
     function _renderNote() {
-        var n = _byId('wd_note'), t = ST.loud ? '' : ST.note || '';
-        if (n) { if (n.textContent !== t) n.textContent = t; n.title = t; n.hidden = !t; }
-        _banner();
+        _hushOld();
+        var n = _byId('wd_note'), y = _byId('wd_say'), t = ST.loud ? '' : ST.note || '', low = false, was = y && !y.hidden, live = !ST.panes || ST.panes.id() === 'live', U = _UI();
+        if (n) {
+            if (n.textContent !== t) n.textContent = t; n.title = t; n.hidden = !t; n.classList.remove('is-low');
+            if (t && _byId('wd_toolbar').offsetWidth > 0) { low = !(n.offsetWidth > 0) || n.scrollWidth > n.clientWidth + 1; n.classList.toggle('is-low', low); }
+        }
+        if (y) { if (y.textContent !== t) y.textContent = t; y.title = t; y.hidden = !low || ST.scrubT !== null && !!ST.sim; if (was === y.hidden && live) _renderTimeline(); }
+        if (low && !live && t !== ST.saidLow && U && U.done) U.done(t);
+        ST.saidLow = t; _banner();
     }
     function _renderHeader() {
         var M = ST.run ? (_vsim() && _vsim().M) : ST.M, ms = _modelStatus(M);
@@ -1440,8 +1516,8 @@
         }
     }
     function _evAdd() {
-        if (ST.run && !ST.sim) { _tell('A replay file is open: go to a moment and press Continue from here, or close the replay to edit your own events.'); return null; }
-        var say = function (id, msg) { var e = _byId(id), U = _U(); ST.note = msg; ST.loud = false; if (U && U.entryNote) U.entryNote(e, msg); if (_UI() && _UI().say) _UI().say(msg); if (e && e.focus) { e.focus({ preventScroll: true }); if (e.select) e.select(); } return null; };
+        if (ST.run && !ST.sim) { _tell('A replay file is open: go to a moment and press Continue from here, or close the replay to edit your own events.', _isReplay); return null; }
+        var say = _askFor;
         var th = _numv('wd_ev_t'), ty = _val('wd_ev_type'), v = _evValue(ty, _canon(function () { return _numv('wd_ev_v'); }));
         if (!_fin(th) || th < 0) return say('wd_ev_t', 'Enter the event time in hours (0 or more).');
         var t = th * 3600, now = ST.sim ? ST.sim.state.t : 0;
@@ -1481,7 +1557,7 @@
         if (c) c.style.display = rm === 'transient' ? '' : 'none';
         var cm = _val('wd_cyc_mode') === 'pressure'; [['a', !cm], ['b', !cm], ['c', cm], ['d', cm], ['e', cm], ['f', cm], ['g', cm]].forEach(function (x) { var e = _byId('wd_cy_' + x[0]); if (e) e.hidden = !x[1]; });
         var miss = _byId('wd_res_miss');
-        if (miss) { var m = rm === 'transient' ? _resComplete(_settings().reservoir) : []; miss.textContent = m.length ? '⚠ Still needed: ' + m.map(function (k) { return { phi: 'φ', ct: 'c_t', rw: 'r_w', re: 'r_e' }[k] || k; }).join(', ') : ''; }
+        if (miss) { var m = rm === 'transient' ? _resComplete(_settings().reservoir) : []; miss.textContent = m.length ? '⚠ Still needed: ' + m.map(_resName).join(', ') : ''; }
         _renderEvents();
     }
     // 4.8.1 (audit welldyn48-02): a run stopped by a failed step (or an engine error) says so in the Checks and the run summary;
@@ -1508,6 +1584,7 @@
             out.push({ st: 'info', t: (gt.steady ? 'Settled' : 'Still changing') + ' — drift over the last 10 min: rate ' + _fmt(Math.abs(gt.dq) * 100, 2) + ' %, BHP ' + _u(Math.abs(gt.dp), 'pressure', 2, 'psi') + (_fin(gt.dthp) ? ', THP ' + _u(Math.abs(gt.dthp), 'pressure', 2, 'psi') : '') });   // 5.0 (welldyn48-08): THP shown
         if (sum && _fin(sum.massErr)) out.push({ st: Math.abs(sum.massErr) < 1e-6 ? 'ok' : 'warn', t: (Math.abs(sum.massErr) < 1e-6 ? '✓ ' : '⚠ ') + 'Mass balance error ' + sum.massErr.toExponential(1) + ' (cumulative, relative)' });
         if (ST.fail && sum) out.push({ st: 'fail', t: '✗ Well state at the end: ' + _stoppedLabel() + (sum.endState ? ' (last computed: ' + _stateInfo(sum.endState).label + ')' : '') });
+        else if (sum && sum.endState === 'gl_lifting' && !((sum.qo || 0) + (sum.qw || 0) >= 0.5)) out.push({ st: 'warn', t: '⚠ Well state at the end: ' + _stateInfo(sum.endState).label + ', no liquid at surface yet' });
         else if (sum && sum.endState) { var si = _stateInfo(sum.endState); out.push({ st: si.st === 'fail' ? 'fail' : si.st === 'warn' ? 'warn' : 'ok', t: (si.st === 'fail' ? '✗ ' : si.st === 'warn' ? '⚠ ' : '✓ ') + 'Well state at the end: ' + si.label }); }
         // 5.0 (welldyn48-07): the transient reservoir's k·h against the IPR it is sized from
         var kj = _khVsIpr(s);
@@ -1529,7 +1606,7 @@
         var h = _byId('wd_rsum'); if (!h) return;
         var sum = _summary(), s = _vsim(), M = s ? (s.M || ST.M) : ST.M, rc = _rateCat(M), set = ST.run ? (ST.run.settings || {}) : _settings();
         var rows = [];
-        var rr = function (l, v) { rows.push('<div class="rrow"><span class="rl">' + _esc(l) + '</span><span class="rv">' + _esc(v) + '</span></div>'); };
+        var rr = function (l, v) { rows.push('<div class="rrow"><span class="rl">' + _esc(l) + '</span><span class="rv' + _long(v) + '">' + _esc(v) + '</span></div>'); };
         // inputs
         var ih = _byId('wd_rinp');
         if (ih) {
@@ -1588,7 +1665,7 @@
         if (cw && fr) {
             try {
                 // fixed report size (WD-D15: 360 × 480 CSS px); a phone draws it at 270 × 360
-                var ph = _phone(), key = (ph ? 'p' : 'd');
+                var ph = _phone(), key = (ph ? 'p' : 'd') + (_metric() ? 'm' : '');
                 if (!ST.rwb || ST.rwb.__grid !== s.grid || ST.rwb.__key !== key) {
                     if (ST.rwb && ST.rwb.destroy) ST.rwb.destroy();
                     ST.rwb = V.wellbore(cw, { grid: s.grid, traj: s.grid.traj, strings: (s.M || ST.M).well.strings, layer: 'phase', exaggerate: 25, aspect: 'fit', labels: true, particles: { on: false, max: 0 }, reduced: true, liquid: _isGas(s.M || ST.M) ? 'condensate' : 'oil', w: ph ? 270 : 360, h: ph ? 360 : 480, fixed: true });
@@ -1602,7 +1679,7 @@
             try { V.trend(ct, ST.rec, { keys: _isGas(M) ? ['qg', 'thp', 'pwf'] : ['qL', 'thp', 'pwf'], window: [sp[0], Math.max(sp[1], sp[0] + 60)], cursor: _curT(), marks: ST.rec.marks(), w: 640, h: 220, fixed: !_phone() }); } catch (e) { /* ignore */ }
         }
     }
-    function _renderSlow() { _renderKpis(); _renderTimeline(); _renderChart(); _renderReport(); _renderEvents(); }
+    function _renderSlow() { _renderKpis(); _renderTimeline(); _fitTop(); _renderChart(); _renderReport(); _renderEvents(); }
     function _renderAll() {
         _renderHeader(); _banner(); _renderNote(); _syncToolbar(); _drawLive(0); _renderSlow(); _renderCases();
     }
@@ -1641,7 +1718,7 @@
         '#wd_root .wd-kpi>.kpi-s{display:block;height:13px;font-size:11px;line-height:13px;font-style:normal;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.main:is([data-h=low],[data-h=min]) #wd_root .wd-kpi>.kpi-s{display:none}',
         // time line
         '#wd_root .wd-tl{display:flex;align-items:center;gap:6px;height:32px;margin:0 0 6px}#wd_root .wd-tl>.wts-b,#wd_root .wd-tl>.wts-m>.wts-b{height:28px}#wd_root .wd-look{flex:none;font-size:12.5px;font-weight:600;color:var(--yellow);font-variant-numeric:tabular-nums;white-space:nowrap}',
-        '#wd_root .wd-tlbox{position:relative;flex:1 1 0;min-width:0;height:24px}#wd_root .wd-strip-c{display:block;width:100%;height:24px;border-radius:5px}#wd_root .wd-scrub{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;cursor:pointer;touch-action:none;-webkit-appearance:none;appearance:none;background:none}#wd_root .wd-scrub::-webkit-slider-thumb{-webkit-appearance:none;width:4px;height:24px}#wd_root .wd-scrub::-moz-range-thumb{width:4px;height:24px;border:0}#wd_root .wd-scrub:focus-visible+canvas{outline:2px solid var(--focus);outline-offset:1px}#wd_root .wd-scrub:disabled{cursor:default}',
+        '#wd_root .wd-say{flex:0 1 auto;max-width:46%;font-size:12.5px;color:var(--text2);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.main[data-w=s] #wd_root .wd-say{flex:1 1 100%;max-width:none;order:9;white-space:normal}#wd_root .wd-tlbox{position:relative;flex:1 1 0;min-width:0;height:24px}#wd_root .wd-strip-c{display:block;width:100%;height:24px;border-radius:5px}#wd_root .wd-scrub{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;cursor:pointer;touch-action:none;-webkit-appearance:none;appearance:none;background:none}#wd_root .wd-scrub::-webkit-slider-thumb{-webkit-appearance:none;width:4px;height:24px}#wd_root .wd-scrub::-moz-range-thumb{width:4px;height:24px;border:0}#wd_root .wd-scrub:focus-visible+canvas{outline:2px solid var(--focus);outline-offset:1px}#wd_root .wd-scrub:disabled{cursor:default}',
         '#wd_root .wd-mk{display:flex;gap:4px;align-items:center;margin:0 0 4px}#wd_root .wd-mk>.wts-row{flex:1 1 auto}#wd_root .wd-mk>.wts-b{height:32px}',
         // Live: wellbore and charts end at the lower edge of the page
         '#wd_root .wd-live{display:flex;gap:10px}#wd_root .wd-live>.card{margin:0;padding:8px 10px;display:flex;flex-direction:column;min-width:0;min-height:0}#wd_root .wd-wcard{flex:0 0 420px}#wd_root .wd-ccard{flex:1 1 0}#wd_root .wd-live.is-stack{flex-direction:column}#wd_root .wd-live.is-stack>.wd-wcard{flex:1 1 0}#wd_root .wd-live.is-stack>.wd-ccard{flex:1.4 1 0}.main[data-w=m] #wd_root .wd-live:not(.is-stack)>.wd-wcard{flex-basis:300px}',
@@ -1653,27 +1730,27 @@
         '#wd_root .wd-scen{padding:0;border:0;background:none;margin:0}#wd_root .wd-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:0 10px;align-items:start}#wd_root .wd-box,#wd_root .wd-scen .wd-card{margin:0 0 8px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg2);min-width:0}#wd_root :is(.wd-bt,.wd-scen .card-title:not(.wts-vh)){margin:0 0 6px;padding:0;border:0;font-size:12.5px;line-height:17px;font-weight:600;color:var(--accent);text-transform:none;letter-spacing:0}',
         '#wd_root .wts-line{--wts-fw:138px;--wts-uw:46px}#wd_root .wts-line>.fg-item.is-sel{grid-template-columns:minmax(0,1fr) minmax(0,190px)}#wd_root .wts-line>.fg-item.is-sel>select{grid-column:2}#wd_root .wd-line-s{--wts-fw:84px}',
         '#wd_root .wts-line label[data-short]{font-size:0;line-height:0;display:block;overflow:visible}#wd_root .wts-line label[data-short]::before{content:attr(data-short) "\\00a0";font-size:12px;line-height:14px}#wd_root .wts-line .wd-chk{grid-template-columns:minmax(0,1fr)}#wd_root .wts-line .wd-chk>label{display:flex;align-items:center;gap:7px;cursor:pointer}#wd_root .wts-line .wd-chk>label[data-short]::before{order:2}#wd_root .wd-chk input{width:15px;height:15px;flex:none;margin:0}',
-        '#wd_root .wd-tw{overflow:auto;max-width:100%}#wd_root .wd-evs{max-height:232px}#wd_root #wd_cases{max-height:160px}.main[data-w=l] #wd_root .wd-evs{max-height:128px}.main[data-w=l] #wd_root #wd_cases{max-height:92px}#wd_root .wd-tw .dtable{width:100%}#wd_root .wd-tw thead th{position:sticky;top:0;background:var(--bg2);z-index:1}#wd_root .wd-tw :is(td,th){font-size:12px;padding:3px 6px}#wd_root .wd-et tr.ro td{color:var(--text2)}#wd_root .wd-nw{white-space:nowrap}#wd_root .wd-tw .wts-b{height:24px;padding:0 8px}#wd_root .wd-tw .wts-b--ic{width:24px;padding:0}#wd_root .wd-none{font-size:0}#wd_root .wd-none::before{content:attr(data-short);font-size:12px;color:var(--text2)}',
-        '#wd_root .wd-evadd{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.5fr) minmax(0,.9fr) auto;gap:6px;align-items:end;margin:8px 0}#wd_root .wd-evadd label{font-size:11px;margin:0 0 2px;text-transform:none;letter-spacing:0;font-weight:500}#wd_root .wd-evadd :is(input,select){height:28px;padding:2px 7px;font-size:13px;width:100%}#wd_root .wd-evadd>.wts-b{height:28px}',
+        '#wd_root .wd-tw{overflow:auto;max-width:100%}#wd_root .wd-evs{max-height:232px}#wd_root #wd_cases{max-height:160px}.main[data-w=l] #wd_root .wd-evs{max-height:128px}.main[data-w=l] #wd_root #wd_cases{max-height:92px}#wd_root .wd-tw .dtable{width:100%}#wd_root .wd-tw thead th{position:sticky;top:0;background:var(--bg2);z-index:1}#wd_root :is(.wd-tw,.wd-rg,.wd-liftc,.wd-liftlive) th{text-transform:none;letter-spacing:0}#wd_root .wd-tw :is(td,th){font-size:12px;padding:3px 6px}#wd_root .wd-et tr.ro td{color:var(--text2)}#wd_root .wd-nw{white-space:nowrap}#wd_root .wd-tw .wts-b{height:24px;padding:0 8px}#wd_root .wd-tw .wts-b--ic{width:24px;padding:0}#wd_root .wd-tw td.wd-none{font-size:0;line-height:0}#wd_root .wd-tw td.wd-none::before{line-height:16px;content:attr(data-short);font-size:12px;color:var(--text2)}',
+        '#wd_root .wd-evadd{display:grid;grid-template-columns:minmax(0,.6fr) minmax(0,1fr) minmax(0,1.45fr) auto;gap:6px;align-items:end;margin:8px 0}#wd_root .wd-evadd label{font-size:11px;margin:0 0 2px;text-transform:none;letter-spacing:0;font-weight:500}#wd_root .wd-evadd :is(input,select){height:28px;padding:2px 7px;font-size:13px;width:100%}#wd_root .wd-evadd>.wts-b{height:28px}.main:is([data-w=s],[data-w=m]) #wd_root .wd-evadd{grid-template-columns:repeat(6,minmax(0,1fr))}.main:is([data-w=s],[data-w=m]) #wd_root .wd-evadd>:is(:nth-child(1),:nth-child(4)){grid-column:span 2}.main:is([data-w=s],[data-w=m]) #wd_root .wd-evadd>:is(:nth-child(2),:nth-child(3)){grid-column:span 4}',
         '#wd_root .wd-hint{font-size:12px;line-height:16px;color:var(--text2)}#wd_root .wd-need{color:var(--yellow)}#wd_root .wd-need:empty{display:none}#wd_root .wd-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}#wd_root .wd-name{display:flex;gap:6px;margin:0 0 8px}#wd_root .wd-name .fg-item{flex:1 1 0;min-width:0;margin:0}#wd_root .wd-name input{height:28px;padding:2px 7px;font-size:13px}#wd_root .wd-name label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#wd_root .wd-name>.wts-b{height:28px}',
         '#wd_root .wd-notesf{margin:0}#wd_root .wd-notesf label{font-size:0}#wd_root .wd-notesf label::before{content:attr(data-short);font-size:12.5px;font-weight:600;color:var(--accent);text-transform:none;letter-spacing:0}#wd_root .wd-notesf textarea{width:100%;min-height:58px;font-size:13px}#wd_root .wd-opts{margin:0 0 8px}',
         // Results: summary | checks and states | inputs and lift, under them the methods. The boxes stand in the page in the order the report prints them,
         // the grid of the page body gives them their places
         '#wd_root .wts-body{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:10px;align-items:start}#wd_root .wts-body>*{grid-column:1/-1;min-width:0}#wd_root .wd-res:not(.wts-pane-off),#wd_root .wd-res:not(.wts-pane-off) :is(.wd-rg,.wd-rgrid,.wd-rchk){display:contents}#wd_root .wd-rg .rbox{margin:0 0 8px;padding:8px 12px;min-width:0}#wd_root #wd_csvbox{order:1}#wd_root .wd-rg>.wts-pane-off{order:9;grid-column:1/-1}',
         '#wd_root #wd_rsum{order:2;grid-column:1;grid-row:2/5}#wd_root #wd_rverd{order:2;grid-column:2;grid-row:2}#wd_root #wd_rstates{order:2;grid-column:2;grid-row:3/5;max-height:236px;overflow:auto}#wd_root #wd_rinp{order:2;grid-column:3;grid-row:2/4}#wd_root .wd-liftc:not(.wts-pane-off){order:2;grid-column:3;grid-row:4;max-height:236px;overflow:auto}#wd_root #wd_rprov{order:3;grid-column:1/-1;grid-row:5;columns:3;column-gap:28px}#wd_root #wd_rprov>.rbox-title{column-span:all}#wd_root #wd_rprov>.wd-v{break-inside:avoid;margin:0;padding:2px 0}#wd_root .wd-res .wd-meth{order:4;grid-column:1/-1;grid-row:6}#wd_root #wd_csvbox{grid-row:1}',
-        '#wd_root #wd_rstates .dtable{width:100%}#wd_root #wd_rstates :is(td,th){padding:3px 8px}#wd_root :is(.wd-rg,.wd-liftc) .rrow{padding:3px 0;font-size:12.5px;max-width:none}#wd_root .wd-rg .rrow .rl{flex:0 1 auto}#wd_root .wd-rg .rrow .rv{text-align:right;min-width:0;overflow-wrap:anywhere}',
+        '#wd_root #wd_rstates .dtable{width:100%}#wd_root #wd_rstates :is(td,th){padding:3px 8px}#wd_root :is(.wd-rg,.wd-liftc) .rrow{padding:3px 0;font-size:12.5px;max-width:none}#wd_root :is(.wd-rg,.wd-liftc) .rrow .rl{flex:0 0 auto;max-width:46%}#wd_root .wd-rg .rrow .rv{text-align:right;min-width:0;overflow-wrap:anywhere}',
         '#wd_root #wd_cv_rwell{width:360px;height:480px}#wd_root #wd_cv_rtrend{width:640px;height:220px}.main[data-w=s] #wd_root #wd_cv_rwell{width:270px;height:360px}.main[data-w=s] #wd_root #wd_cv_rtrend{width:100%}',      // the two pictures of the report
-        '#wd_root .wd-rvt{font-family:inherit;font-weight:600}#wd_root .wd-v{font-size:12.5px;line-height:17px;margin:3px 0}#wd_root .wd-v.ok{color:var(--green)}#wd_root .wd-v.warn{color:var(--yellow)}#wd_root .wd-v.fail{color:var(--red)}#wd_root .wd-v.info{color:var(--text2)}#wd_root .wd-long{display:block;font-size:0;line-height:0}#wd_root .wd-long::before{content:attr(data-short);display:block;font-size:12px;line-height:16px}#wd_root #wd_rprov>.rbox-title::after{content:", not checked against a published example";font-weight:500;color:var(--text2)}#wd_root .wd-liftc{padding:8px 12px;margin:0 0 8px}#wd_root .wd-liftc>.card-title{display:none}#wd_root .wd-liftc .rbox{margin:0;padding:0;border:0;background:none}',
+        '#wd_root :is(.wd-rg,.wd-liftc,.wd-liftlive) .rrow .rv.wd-rvt{font-family:inherit;font-weight:400;color:var(--text);text-align:left;flex:1 1 0}#wd_root #wd_rinp .rl{flex:0 0 96px}#wd_root .wd-v{font-size:12.5px;line-height:17px;margin:3px 0}#wd_root .wd-v.ok{color:var(--green)}#wd_root .wd-v.warn{color:var(--yellow)}#wd_root .wd-v.fail{color:var(--red)}#wd_root .wd-v.info{color:var(--text2)}#wd_root .wd-long{display:block;font-size:0;line-height:0}#wd_root .wd-long::before{content:attr(data-short);display:block;font-size:12px;line-height:16px}#wd_root #wd_rprov>.rbox-title::after{content:", not checked against a published example";font-weight:500;color:var(--text2)}#wd_root .wd-liftc{padding:8px 12px;margin:0 0 8px}#wd_root .wd-liftc>.card-title{display:none}#wd_root .wd-liftc .rbox{margin:0;padding:0;border:0;background:none}',
         '#wd_root .wd-csv{padding:8px 12px;margin:0 0 8px;border:1px solid var(--accent);border-radius:8px;background:var(--bg2)}#wd_root .wd-csvcols{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:2px 12px;max-height:180px;overflow:auto;font-size:12px;margin:0 0 8px}#wd_root .wd-csvcols label{display:flex;gap:7px;align-items:center;min-height:24px;cursor:pointer}#wd_root .wd-csv .wts-line{--wts-n:4}',
         '#wd_root :is(canvas,.wd-go):focus-visible{outline:2px solid var(--focus);outline-offset:-2px}',
         // narrower page columns
-        '.main[data-w=l] #wd_root .wd-cols .wts-line{--wts-fw:104px;--wts-uw:36px}.main[data-w=m] #wd_root .wd-cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.main[data-w=m] #wd_root .wd-cols>:last-child{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:0 10px;align-items:start}.main[data-w=m] #wd_root .wd-cols>:last-child>:first-child{grid-row:1/3}.main[data-w=l] #wd_root #wd_tabs>.wts-tab{padding:0 7px}.main:not([data-w=xl]) #wd_root .wd-go{display:none}.main[data-w=l] #wd_root .wd-wcard{flex-basis:372px}.main[data-w=m] #wd_root .wts-body{grid-template-columns:repeat(2,minmax(0,1fr))}.main[data-w=m] #wd_root #wd_rinp{grid-column:1/-1;grid-row:5}.main[data-w=m] #wd_root .wd-liftc:not(.wts-pane-off){grid-column:1/-1;grid-row:6;max-height:none}.main[data-w=m] #wd_root #wd_rprov{grid-row:7;columns:2}.main[data-w=m] #wd_root .wd-res .wd-meth{grid-row:8}.main[data-w=m] #wd_root .wd-csv .wts-line{--wts-n:2}',
-        // phone: tiles two by two, wellbore or charts by a switch, one column
-        '.main[data-w=s] #wd_root .wd-showh{display:block;margin:0 0 6px}.main[data-w=s] #wd_root .wd-live{display:block}.main[data-w=s] #wd_root .wd-live[data-show=well]>.wd-ccard,.main[data-w=s] #wd_root .wd-live[data-show=charts]>.wd-wcard{display:none}.main[data-w=s] #wd_root :is(.wd-wbw,.wd-cbox){flex:none;overflow:visible}.main:is([data-w=s],[data-w=m],[data-w=l]) #wd_root #wd_note{display:none}.main[data-w=xl] #wd_root #wd_note:not([hidden])+.wd-go{display:none}.main:is([data-w=s],[data-w=m]) #wd_root .wd-kpis>:last-child{display:none}.main[data-w=s] #wd_root .wd-tl{flex-wrap:wrap;height:auto}.main[data-w=s] #wd_root .wd-tlbox{flex:1 1 200px;order:-1}',
-        '.main[data-w=s] #wd_root .wd-cols,.main[data-w=s] #wd_root .wd-cols>:last-child{display:block}.main[data-w=s] #wd_root .wts-body{grid-template-columns:minmax(0,1fr)}.main[data-w=s] #wd_root .wts-body :is(#wd_rsum,#wd_rverd,#wd_rstates,#wd_rinp,#wd_rprov,.wd-meth),.main[data-w=s] #wd_root .wts-body>.wd-liftc:not(.wts-pane-off){grid-column:1;grid-row:auto;max-height:none}.main[data-w=s] #wd_root #wd_rverd{order:1}.main[data-w=s] #wd_root #wd_rinp{order:4}.main[data-w=s] #wd_root .wd-res .wd-meth{order:5}.main[data-w=s] #wd_root #wd_rprov{columns:1}.main[data-w=s] #wd_root .wd-csv .wts-line{--wts-n:1}.main[data-w=s] #wd_root .wd-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.main[data-w=s] #wd_root .wd-liftlive{max-height:none}.main[data-w=s] #wd_root .wd-hover{display:none}',
+        '.main[data-w=l] #wd_root .wd-cols .wts-line{--wts-fw:104px;--wts-uw:36px}.main[data-w=l] #wd_root .wd-evadd{grid-template-columns:46px 100px minmax(0,1fr) auto}.main[data-w=m] #wd_root .wd-cols .wts-line{--wts-fw:104px;--wts-uw:40px}.main[data-w=m] #wd_root .wd-cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.main[data-w=m] #wd_root .wd-cols>:last-child{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:0 10px;align-items:start}.main[data-w=m] #wd_root .wd-cols>:last-child>:first-child{grid-row:1/3}.main[data-w=l] #wd_root #wd_tabs>.wts-tab{padding:0 7px}.main:not([data-w=xl]) #wd_root .wd-go{display:none}.main[data-w=l] #wd_root .wd-wcard{flex-basis:372px}.main[data-w=m] #wd_root .wts-body{grid-template-columns:repeat(2,minmax(0,1fr))}.main[data-w=m] #wd_root #wd_rinp{grid-column:1/-1;grid-row:5}.main[data-w=m] #wd_root .wd-liftc:not(.wts-pane-off){grid-column:1/-1;grid-row:6;max-height:none}.main[data-w=m] #wd_root #wd_rprov{grid-row:7;columns:2}.main[data-w=m] #wd_root .wd-res .wd-meth{grid-row:8}.main[data-w=m] #wd_root .wd-csv .wts-line{--wts-n:2}',
+        // phone: tiles three in a row (two on a very narrow one), wellbore or charts by a switch, one column
+        '.main[data-w=s] #wd_root .wd-showh{display:block;margin:0 0 6px}.main[data-w=s] #wd_root .wd-live{display:block}.main[data-w=s] #wd_root .wd-live[data-show=well]>.wd-ccard,.main[data-w=s] #wd_root .wd-live[data-show=charts]>.wd-wcard{display:none}.main[data-w=s] #wd_root :is(.wd-wbw,.wd-cbox){flex:none;overflow:visible}.main:is([data-w=s],[data-w=m],[data-w=l]) #wd_root #wd_note,#wd_root #wd_note.is-low{display:none}.main[data-w=xl] #wd_root #wd_note:not([hidden]):not(.is-low)+.wd-go{display:none}.main:is([data-w=s],[data-w=m]) #wd_root .wd-kpis>:last-child{display:none}.main[data-w=m] #wd_root .wd-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.main[data-w=s] #wd_root .wd-tl{flex-wrap:wrap;height:auto}.main[data-w=s] #wd_root .wd-tlbox{flex:1 1 200px;order:-1}',
+        '.main[data-w=s] #wd_root .wd-cols,.main[data-w=s] #wd_root .wd-cols>:last-child{display:block}.main[data-w=s] #wd_root .wts-body{grid-template-columns:minmax(0,1fr)}.main[data-w=s] #wd_root .wts-body :is(#wd_rsum,#wd_rverd,#wd_rstates,#wd_rinp,#wd_rprov,.wd-meth),.main[data-w=s] #wd_root .wts-body>.wd-liftc:not(.wts-pane-off){grid-column:1;grid-row:auto;max-height:none}.main[data-w=s] #wd_root #wd_rverd{order:1}.main[data-w=s] #wd_root #wd_rinp{order:4}.main[data-w=s] #wd_root .wd-res .wd-meth{order:5}.main[data-w=s] #wd_root #wd_rprov{columns:1}.main[data-w=s] #wd_root .wd-csv .wts-line{--wts-n:1}.main[data-w=s] #wd_root .wd-kpis{grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}.main[data-w=s] #wd_root .wd-kpi{padding:4px 7px}.main[data-w=s] #wd_root .wd-liftlive{max-height:none}.main[data-w=s] #wd_root .wd-hover{display:none}',
         // a phone held sideways: the drawings come first and are seen whole, the tiles and the time line stand under them
         '.main[data-h=min]:not([data-w=s]) #wd_root #wd_pane_live:not(.wts-pane-off){display:flex;flex-direction:column}.main[data-h=min]:not([data-w=s]) #wd_root .wd-live{order:-1;margin-bottom:8px}',
-        '@media (pointer:coarse){#wd_root :is(.wts-strip .fg-item,.wts-line>.fg-item)>:is(input,select),#wd_root :is(.wts-tabs--sub>.wts-tab,.wts-seg>button,.wts-tabs-n){height:36px}#wd_root .wts-tabs-n{min-width:36px}#wd_root .wts-fold-v{white-space:normal}#wd_root .wd-tl{height:38px}#wd_root .wd-tl>.wts-b,#wd_root .wd-tl>.wts-m>.wts-b,#wd_root .wd-evadd>.wts-b,#wd_root .wd-name>.wts-b,#wd_root .wd-tw .wts-b{height:36px}#wd_root .wd-tw .wts-b--ic{width:36px}#wd_root :is(.wd-tlbox,.wd-scrub){height:36px}#wd_root .wd-strip-c{margin:6px 0}#wd_root .wd-wh{height:36px}#wd_root .wd-wh select,#wd_root .wd-evadd :is(input,select),#wd_root .wd-name input{height:36px;font-size:16px}#wd_root .wd-notesf textarea{font-size:16px}#wd_root .wd-chk input{width:20px;height:20px}#wd_root .wts-line .wd-chk,#wd_root .wd-csvcols label{min-height:36px}#wd_root .wd-csvcols input{width:20px;height:20px}#wd_root .wd-hover{display:none}#wd_root .wd-go{height:36px}}',
+        '@media (pointer:coarse){#wd_root :is(.wts-strip .fg-item,.wts-line>.fg-item)>:is(input,select),#wd_root :is(.wts-tabs--sub>.wts-tab,.wts-seg>button,.wts-tabs-n){height:36px}#wd_root .wts-tabs-n{min-width:36px}#wd_root .wts-fold-b{height:auto;padding:7px 12px}#wd_root .wts-fold-v{white-space:normal;line-height:16px}#wd_root .wd-tl{height:38px}#wd_root .wd-tl>.wts-b,#wd_root .wd-tl>.wts-m>.wts-b,#wd_root .wd-evadd>.wts-b,#wd_root .wd-name>.wts-b,#wd_root .wd-tw .wts-b{height:36px}#wd_root .wd-tw .wts-b--ic{width:36px}#wd_root :is(.wd-tlbox,.wd-scrub){height:36px}#wd_root .wd-strip-c{margin:6px 0}#wd_root .wd-wh{height:36px}#wd_root .wd-wh select,#wd_root .wd-evadd :is(input,select),#wd_root .wd-name input{height:36px;font-size:16px}#wd_root .wd-notesf textarea{font-size:16px}#wd_root .wd-chk input{width:20px;height:20px}#wd_root .wts-line .wd-chk,#wd_root .wd-csvcols label{min-height:36px}#wd_root .wd-csvcols input{width:20px;height:20px}#wd_root .wd-hover{display:none}#wd_root .wd-go{height:36px}}',
         '@media (prefers-reduced-motion:reduce){#wd_root *{transition:none;animation:none}}'
     ].join('') + '</style>';
     function _barHtml() {
@@ -1690,9 +1767,9 @@
             '<button type="button" class="wts-b" id="wd_shut" data-end="" aria-keyshortcuts="S">Shut in</button></div>';
     }
     function _stripHtml() {
-        var M = ST.M, sh = { steady: 'Steady', beanup: 'Bean-up', shutin: 'Shut-in', gasload: 'Loading', foamer: 'Foamer', cycle: 'Cycles', glunload: 'Gas lift', espstart: 'ESP start' };
+        var M = ST.M;
         return '<div class="card wts-strip wd-strip" id="wd_strip" data-help="strip"><div class="card-title wts-vh">Scenario</div>' +
-            _fg('wd_preset', 'Preset', { short: 'Scenario', options: PRESETS.map(function (p) { return [p[0], p[1], '', sh[p[0]]]; }), attr: ' data-own' }) +
+            _fg('wd_preset', 'Preset', { short: 'Scenario', options: PRESETS.map(function (p) { return [p[0], p[1], '', SH[p[0]]]; }), attr: ' data-own' }) +
             _fg('wd_bean', 'Bean (/64 in)', { short: 'Bean', def: M && _hasChoke(M) ? M.surface.choke.bean64 : '', inc: 2, cls: 'rp-skip' }) +
             _fg('wd_foam', 'Foamer concentration (ppm)', { short: 'Foamer', def: 0, inc: 100, cls: 'rp-skip', wid: 'wd_foam_w', attr: ' hidden' }) +
             _fg('wd_glq', 'Lift-gas rate (Mscf/d)', { short: 'Lift gas', def: 600, inc: 50, cls: 'rp-skip', wid: 'wd_lift_gl', attr: ' hidden' }) +
@@ -1717,7 +1794,7 @@
         var fold = function (id, title, body, cls) { return '<section class="wts-fold' + (cls ? ' ' + cls : '') + '" id="' + id + '"><button type="button" class="wts-fold-b" data-rp-nosnap><span class="wts-fold-t">' + title + '</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' + body + '</div></section>'; };
         var live = '<div data-wts-pane="live" data-help="live" class="rp-skip" id="wd_pane_live"><div class="wts-ans wd-kpis rp-skip" id="wd_kpis" data-help="states"></div>' +
             '<div class="wd-tl rp-skip" id="wd_timeline"><span class="wd-look" id="wd_look" hidden></span>' +
-            '<span class="wd-tlbox"><input type="range" class="wd-scrub" id="wd_scrub" min="0" max="1000" step="1" value="1000" aria-label="Timeline: scrub to a recorded moment" aria-keyshortcuts="ArrowLeft ArrowRight Home End"><canvas class="wd-strip-c" id="wd_cv_strip" aria-label="Well state along the run"></canvas></span>' +
+            '<span class="wd-tlbox"><input type="range" class="wd-scrub" id="wd_scrub" min="0" max="1000" step="1" value="1000" aria-label="Timeline: scrub to a recorded moment" aria-keyshortcuts="ArrowLeft ArrowRight Home End"><canvas class="wd-strip-c" id="wd_cv_strip" aria-label="Well state along the run"></canvas></span><span class="wd-say" id="wd_say" hidden></span>' +
             '<button type="button" class="wts-b" id="wd_cont" hidden>Continue from here</button><button type="button" class="wts-b" id="wd_back" hidden>Back</button>' +
             '<span class="wts-m" id="wd_marksm" hidden><button type="button" class="wts-b" id="wd_marksb">Marks ▾</button><div class="wts-p"><div id="wd_marks"></div></div></span>' +
             '<button type="button" class="wts-b wts-b--ic" id="wd_mark" aria-pressed="false" aria-keyshortcuts="M">⚑</button></div>' +
@@ -1742,7 +1819,7 @@
             '<div class="wd-hint rp-skip" id="wd_scen_rp" style="display:none;margin:0 0 8px">A replay file is open. The fields below are your own scenario; the settings of the replay stand under Results, Inputs.</div>' +
             '<div class="wd-cols"><div>' +
                 '<section class="wd-box" data-own data-help="setup"><h4 class="wd-bt">Start</h4><div class="fg wts-line">' +
-                _fg('wd_start', 'Start', { short: 'Start with', options: [['steady', 'Steady flow (nodal point)'], ['static', 'Static well']] }) +
+                _fg('wd_start', 'Start', { short: 'Start with', options: [['steady', 'Steady flow (nodal point)', 'Steady flow'], ['static', 'Static well']] }) +
                 _fg('wd_static', 'Static well', { short: 'The well is', options: [['liquid', 'Full of liquid'], ['gas', 'Gas-filled'], ['level', 'Liquid level']], wid: 'wd_static_w' }) +
                 _fg('wd_liquid', 'Liquid', { options: [['water', 'Water (the model\'s)'], ['oil', 'Oil']], wid: 'wd_liq_w' }) +
                 _fg('wd_level', 'Liquid top (MD)', { short: 'Liquid top, MD', unit: 'ft', wid: 'wd_level_w' }) + '</div></section>' +
@@ -1763,7 +1840,7 @@
                 _fg('wd_rw', 'Wellbore radius r_w', L('Wellbore radius r_w', 'ft')) + _fg('wd_re', 'Drainage radius r_e', L('Drainage radius r_e', 'ft')) + _fg('wd_S', 'Skin S', { short: 'Skin S', ph: '—' }) +
                 '</div><div class="wd-hint wd-need rp-skip" id="wd_res_miss"></div></section></div>' +
             '<div><section class="wd-box" data-help="events"><h4 class="wd-bt">Events</h4><div class="wd-tw wd-evs"><table class="dtable wd-et"><thead><tr><th>Time</th><th>Event</th><th>Source</th><th></th></tr></thead><tbody id="wd_evbody"></tbody></table></div>' +
-                '<div class="wd-evadd rp-skip">' + _fg('wd_ev_t', 'At', { unit: 'h', def: '' }) + _fg('wd_ev_type', 'Event', { options: _evTypes(), def: 'bean' }) + _fg('wd_ev_v', 'Value', { def: '' }) + '<button type="button" class="wts-b" data-act="evadd">Add</button></div>' +
+                '<div class="wd-evadd rp-skip">' + _fg('wd_ev_t', 'At', { unit: 'h', def: '' }) + _fg('wd_ev_type', 'Event', { options: EV_TYPES, def: 'bean' }) + _fg('wd_ev_v', 'Value', { def: '' }) + '<button type="button" class="wts-b" data-act="evadd">Add</button></div>' +
                 fold('wd_f_cyc', 'Intermittent programme…', '<div class="fg wts-line">' +
                     _fg('wd_cyc_mode', 'Trigger', { options: [['timer', 'Timer (open / shut times)', 'By time'], ['pressure', 'Pressure (open at / shut below)', 'By pressure']], def: 'timer' }) +
                     _fg('wd_cyc_open', 'Open for', { unit: 'h', def: 2, wid: 'wd_cy_a' }) + _fg('wd_cyc_shut', 'Shut for', { unit: 'h', def: 2, wid: 'wd_cy_b' }) + _fg('wd_cyc_n', 'Cycles', { def: 3 }) +
@@ -1795,7 +1872,9 @@
     function _focusBar() { var p = _byId('wd_play'); if (p && p.focus) p.focus({ preventScroll: true }); }
     // ▶ and Step run what the strip shows: what still waits there is set first (a scenario picked and not yet entered would else play the one before).
     // While a run plays, a number goes on waiting for Enter
-    function _takeWaiting() { if (ST.playing || !ST.strip || !ST.strip.waiting().length) return true; ST.badSet = false; ST.strip.send(); return !ST.ask && !ST.badSet; }
+    function _takeWaiting() { if (ST.playing || !ST.strip || !ST.strip.waiting().length) return true; var A = ST.ask; ST.badSet = false; ST.strip.send(); return (!ST.ask || ST.ask === A) && !ST.badSet; }
+    // the run goes on: a question whether to throw it away is answered by that
+    function _keepOn() { if (ST.ask && ST.ask.kind === 'preset') { ST.ask = null; _syncStrip(); _banner(); } }
     function _onClick(e) {
             var t = e.target, b = t && t.closest ? t.closest('button,[data-act]') : null;
             if (!b) return;
@@ -1881,6 +1960,7 @@
             }
             if (/^wd_(k|h|phi|ct|mu|B|rw|re|S)$/.test(id)) _resWrite('user');
             if (id === 'wd_cyc_mode') { _syncScenario(); return; }
+            if (id === 'wd_ev_type') { _evUnit(); return; }
             if (id in DEFS) _onSettings();
         });
         root.addEventListener('input', function (e) {
@@ -1937,6 +2017,7 @@
         body.innerHTML = CSS + _bodyHtml();
         var U = _U(), K = _UI(), P = G.WTS_panes, root = _byId('wd_root');
         if (U && U.tagInput) [['wd_psep', 'pressureG'], ['wd_ct', 'compressibility'], ['wd_level', 'length'], ['wd_h', 'length'], ['wd_rw', 'length'], ['wd_re', 'length'], ['wd_glq', 'gasRateSmall'], ['wd_cyc_pon', 'pressureG'], ['wd_cyc_poff', 'pressureG'], ['wd_cyc_qoff', 'gasRateSmall']].forEach(function (x) { if (_byId(x[0])) U.tagInput(x[0], x[1]); });
+        ['wd_glq', 'wd_cyc_qoff'].forEach(function (id) { var e = _byId(id); if (e) e.setAttribute('data-wts-word', 'Mscf/d'); });      // one word for one unit on this page
         if (U && U.unitButtons) U.unitButtons(root);
         ST.wb = null; ST.nav = null; ST.rwb = null; ST.panes = null; ST.charts = null; ST.strip = null; ST.seg = null; ST.show = null;
         if (K && K.seg) {
@@ -1966,7 +2047,7 @@
         calcs++;
         if (!_byId('wd_root')) return;
         var M = _read(), h = _modelHash(M);
-        _syncScenario();
+        _syncScenario(); ST.evSys = _metric() ? 'metric' : 'imperial'; _evUnit();
         if (ST.run) { _fit(); if (!ST.wb) _mountViews(); _renderAll(); _publish(); return; }
         var oh = _optsKey();
         if (!ST.sim || h !== ST.mHash || oh !== ST.optsHash) {
@@ -1999,7 +2080,7 @@
             if (_hasData() || ST.playing) { ST.modelStale = true; _renderAll(); }
             else G.calcWellDyn();
         });
-        document.addEventListener('wts:unit-system-changed', function () { if (_byId('wd_root')) { _evTypeLabels(); _renderAll(); } });
+        document.addEventListener('wts:unit-system-changed', function () { if (_byId('wd_root')) { _evFlip(); _evUnit(); _mountViews(); _renderAll(); } });      // the drawings write their depths when they are made
         if (typeof G.addEventListener === 'function') G.addEventListener('resize', _refit);
         document.addEventListener('visibilitychange', function () { if (document.hidden && ST.playing) { _pause('hidden'); ST.note = 'Paused: the page was hidden.'; ST.loud = false; _renderNote(); } });
     }
