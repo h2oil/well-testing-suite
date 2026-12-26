@@ -29,9 +29,6 @@
   var SOLID = '#wts_explain_dlg,#wtsPal,#wtsSet,.wts-rt-ov,#wos_viewer,#prism_tools_drawer,.wts-take-ov,.cj-dlg-ov,[role=dialog][aria-modal=true]';      // these lie over the page: the panel lies over them
   // Heading of the box (or name of the tab) used last → part of the old guide.
   var BYNAME = {
-    wellperf: [[/worst-case/i, 'wcd'], [/path plan/i, 'plan'], [/lift-curve|pvt table/i, 'tables'], [/lift screening/i, 'screen'], [/^studies/i, 'studies'], [/vlp tuning/i, 'tune'], [/production tests/i, 'match'], [/fluid properties|pvt corr/i, 'pvt'],
-      [/lab/i, 'labmatch'], [/drop-out|emulsion/i, 'rv'], [/^inflow/i, 'inflow'], [/gas-lift (valve|design)/i, 'gldesign'], [/gas-lift perf/i, 'gaslift'], [/^esp|pump/i, 'esp'], [/^temperature$/i, 'temp'], [/flow-regime|correlations/i, 'corr'],
-      [/liquid loading/i, 'loading'], [/^choke$/i, 'choke'], [/sensitivity/i, 'study'], [/surface and solve|bean schedule/i, 'design']],
     welldyn: [[/^lift/i, 'lift'], [/^cases|export/i, 'record']],
     modbus: [[/^devices/i, 'devices'], [/^tags/i, 'tags'], [/writes/i, 'writes'], [/^import/i, 'io'], [/setup guide|simulator|register map|web|modbus rtu|ios app|hardware|troubleshooting/i, 'setup']]
   };
@@ -41,8 +38,6 @@
     modbus: [['#mbc_tpl', 'template'], ['#mbc_guide', 'setup']],
     welldyn: [['#wd_tab_lift', 'lift'], ['#wd_liftcard', 'lift']]
   };
-  // Step of the page → part. Only parts that are the step; a part on one card of a step (PVT correlations, more inflow models) comes with that card (BYNAME).
-  var STEP = { wellperf: ['', '', '', '', 'gaslift', 'design', 'match', ''] };
   // Lines of a quick start by a word in them, where the guide has no part of its own.
   var LINE = { wellos: [['#wos_spcard,[data-view=spread].on', 'Spread'], ['#wos_orfcard', 'orifice card'], ['#wos_head', 'Set the speed'], ['#wos_stage', 'the view'], ['#wos_kpis,#wos_chips', 'Read the tiles']] };
 
@@ -75,11 +70,9 @@
     return out;
   }
   function old(r, L, tabs) {                          // pages without data-help
-    var W = WHERE[r] || [], N = BYNAME[r] || [], i, n = L ? L.closest('[role=tab],#wp_trtabs button,#wpb_tabs button') : null;
+    var W = WHERE[r] || [], N = BYNAME[r] || [], i, n = L ? L.closest('[role=tab]') : null;
     for (i = 0; i < W.length; i++) if (W[i][2] === 'open' ? vis(q(W[i][0])) : L && L.closest(W[i][0])) return W[i][1];
-    if (n && n.closest('#wpb_tabs')) return 'studies';
-    if (L && !L.closest('#wp_steps')) { n = n ? txt(n) : boxOf(L); for (i = 0; n && i < N.length; i++) if (N[i][0].test(n)) return N[i][1]; }
-    if (STEP[r] && (!L || L.closest('#wp_steps'))) { var st = q('#wp_steps [aria-current=step]'); if (st) return STEP[r][+st.getAttribute('data-step')] || ''; }
+    if (L) { n = n ? txt(n) : boxOf(L); for (i = 0; n && i < N.length; i++) if (N[i][0].test(n)) return N[i][1]; }
     return '';
   }
   function line(r, L, tabs) {                         // the words that mark a line of the quick start: a view, the open tab, the box used last
@@ -94,7 +87,7 @@
   function noMarks(s) { return String(s || '').replace(/(\*\*|\]\]|[a-z:]) [①-⑨](?=[ ,.;:]|$)/g, function (m, a) { return a; }); }      // the numbers of the pictures: there is no picture in the panel
   // opts for the texts of an old guide: the numbers stay where they name a step or a tab of the module
   function guideSecs(r, g, p, o) {
-    var out = [], shots = arr(g.shots).some(function (s) { return arr(s.callouts).length; }), cl = shots && !/^(wellperf|integrity|testlog)$/.test(r) ? noMarks : function (s) { return s; };
+    var out = [], shots = arr(g.shots).some(function (s) { return arr(s.callouts).length; }), cl = shots && !/^(integrity|testlog)$/.test(r) ? noMarks : function (s) { return s; };
     function steps(l, first) { l = arr(l).map(function (s) { return typeof s === 'string' ? s : s.t; }); if (first && /^(Select|Open) \*\*[^*]+\*\* in \*\*[^*]+\*\*(, then \*\*[^*]+\*\*)?( [①-⑨])?\.$/.test(l[0] || '')) l = l.slice(1); return l.length ? '<ol class="help-steps">' + l.map(function (s) { return '<li>' + H.md(cl(s), o) + '</li>'; }).join('') + '</ol>' : ''; }
     function rows(l, f) { l = arr(l); return l.length ? H.rows(l.map(function (x) { return f(x, o); }), o) : ''; }
     function ex(e) { return e && (e.title || arr(e.setup).length) ? (e.title ? '<p><b>' + H.md(e.title, o) + '</b></p>' : '') + H.ul(e.setup, o) + (arr(e.result).length ? '<p>Result:</p>' + H.ul(e.result, o) : '') : ''; }

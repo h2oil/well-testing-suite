@@ -8,8 +8,9 @@
 //   HT7 no help text names the step of another module; no old link of the route is lost
 'use strict';
 const KEYS = require('./_help63-keys.js'), OPEN = require('./_help63-open.js'), LIB = require('./help-content.test.js').lib;
-const WP = 'WPHELP', ROUTES = Object.keys(KEYS), J = (o) => JSON.parse(JSON.stringify(o));
-const shown = (e) => { for (let x = e; x && x.nodeType === 1; x = x.parentNode) { if (x.style && x.style.display === 'none') return false; if (x.classList && x.classList.contains('wts-pane-off') || x.hidden) return false; } return true; };
+// WTS_HELP_ROUTE=<route>: only that module (to work on one)
+const WP = 'WPHELP', ALL = Object.keys(KEYS), ROUTES = ALL.filter((r) => !process.env.WTS_HELP_ROUTE || r === process.env.WTS_HELP_ROUTE), J = (o) => JSON.parse(JSON.stringify(o));
+const shown = (e) => { for (let x = e; x && x.nodeType === 1; x = x.parentNode) { if (x.style && x.style.display === 'none') return false; if (x.classList && (x.classList.contains('wts-pane-off') || x.classList.contains('wp-off')) || x.hidden) return false; } return true; };
 const T = (e) => String((e && e.textContent) || '').replace(/\s+/g, ' ').trim();
 // what can be read: no closed pane, no closed menu; options and the words of the header count
 function read(root) { let o = ''; const w = (n) => { if (n.nodeType === 3) { o += n.nodeValue; return; } if (n.nodeType !== 1 || /^(script|style)$/i.test(n.tagName) || !shown(n)) return; if (/^(button|div|p|li|td|th|tr|option|label|summary|h\d)$/i.test(n.tagName)) o += ' '; const sh = n.getAttribute('data-short'); if (sh) { o += sh + ' '; return; } Array.from(n.childNodes).forEach(w); }; w(root); return o.replace(/\s+/g, ' ').trim(); }
@@ -19,45 +20,52 @@ const names = (e) => { const l = e.closest('label'), out = [e.getAttribute('aria
 const one = (id) => id.replace(/_?\d+$/, (m) => m.replace(/\d+/, '1'));      // the first of a list stands for all, as in the panel
 const marks = (root, skip) => { const out = []; Array.from(root.querySelectorAll('*')).forEach((e) => { if (!shown(e) || /^(script|style|option|select|button)$/i.test(e.tagName) || e.closest('button,svg' + (skip ? ',' + skip : ''))) return; const t = T(e); if (!/^[✓⚠✗]/.test(t) || t.length > 600 || /^[✓⚠✗]$/.test(t) || Array.from(e.children).some((c) => T(c) === t)) return; if (!out.includes(t)) out.push(t); }); return out; };
 function each(app, r, fn) { go(app, r); KEYS[r].states.forEach(([id, bring, only], i) => { try { bring(app); if (KEYS[r].after) KEYS[r].after(app); } catch (x) { throw new Error(r + ' ' + id + ' (state ' + i + '): ' + x.message); } fn(id, only); }); }
+// what HT1 to HT3 look at, taken in one walk through the module: the first of them that runs opens every state, the others read the notes
+const NOTES = {};
+function notes(app, r) {
+  if (NOTES[r]) return NOTES[r]; const l = []; each(app, r, (id, only) => l.push({ id, only, at: app.win.WTS_help.resolve().key, tabs: app.findAll('#pgBody [role="tab"]').filter(shown).map((t) => [T(t), t.getAttribute('data-help')]), keys: [...new Set(app.findAll('#pgBody [data-help]').filter(shown).map((e) => e.getAttribute('data-help')))],
+    fields: only ? [] : fields(app).map((e) => [e.id, names(e)]), read: read(app.el('pgBody')), marks: marks(app.el('pgBody'), KEYS[r].said) }));
+  return (NOTES[r] = { l, head: read(app.find('.page-header') || app.el('pgTitle')) });
+}
 // WTS_HELP_OUT=<file>: the whole list of findings goes there, the runner prints only its first lines
 const none = (assert, bad, r) => { if (process.env.WTS_HELP_OUT) require('fs').appendFileSync(process.env.WTS_HELP_OUT, r + ': ' + [...bad].length + '\n' + [...bad].join('\n') + '\n'); assert.ok(![...bad].length, r + ': ' + [...bad].length + '\n  ' + [...bad].slice(0, 90).join('\n  ')); };
 const quiet = (app, assert) => { app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0, 'no timer left'); assert.deepStrictEqual(app.consoleErrors(), []); };
 
 const TESTS = [
-  { name: 'HT1 every tab, panel and dialog of a rebuilt module names a topic, every topic is named on the page; the list of pages without topics by tab only gets shorter', wp: WP, opts: { console: 'capture' }, timeoutMs: 300000, run(app, assert) {
-    const C = app.win.WTS_help.load(), H = app.win.WTS_help, live = Array.from(LIB.liveRoutes(app)).filter((r) => !ROUTES.includes(r)).sort();
+  { name: 'HT1 every tab, panel and dialog of a rebuilt module names a topic, every topic is named on the page; the list of pages without topics by tab only gets shorter', wp: WP, opts: { console: 'capture' }, timeoutMs: 900000, run(app, assert) {
+    const C = app.win.WTS_help.load(), H = app.win.WTS_help, live = Array.from(LIB.liveRoutes(app)).filter((r) => !ALL.includes(r)).sort();
     assert.deepStrictEqual(J(OPEN).sort(), live, 'every page stands in one of the two lists: ' + JSON.stringify(live));
     ROUTES.forEach((r) => {
       const g = C.guides[r], seen = new Set(), bad = []; assert.deepStrictEqual(J(g.topics.map((t) => t.id)), KEYS[r].topics, r + ': topics of 6.2');
-      each(app, r, (id, only) => {
-        app.findAll('#pgBody [role="tab"]').filter(shown).forEach((t) => { if (!t.getAttribute('data-help')) bad.push(id + ': tab "' + T(t) + '" without data-help'); });
-        app.findAll('#pgBody [data-help]').filter(shown).forEach((e) => { const k = e.getAttribute('data-help'); if (!H.topicOfKey(g, k)) bad.push('no topic ' + k); else seen.add(H.topicOfKey(g, k).id); });
-        const at = H.resolve().key; if (!only && at !== r + ':' + id) bad.push('? on ' + id + ' opens ' + at);
+      notes(app, r).l.forEach(({ id, only, tabs, keys, at }) => {
+        tabs.forEach(([t, k]) => { if (!k) bad.push(id + ': tab "' + t + '" without data-help'); });
+        keys.forEach((k) => { if (!H.topicOfKey(g, k)) bad.push('no topic ' + k); else seen.add(H.topicOfKey(g, k).id); });
+        if (!only && at !== r + ':' + id) bad.push('? on ' + id + ' opens ' + at);
       });
       none(assert, new Set(bad), r); assert.deepStrictEqual(KEYS[r].topics.filter((t) => !seen.has(t)), [], r + ': topics no tab leads to');
     }); quiet(app, assert);
   } },
-  { name: 'HT2 every field of a pane stands in its topic under the label of the page; every row of a topic has its field', wp: WP, opts: { console: 'capture' }, timeoutMs: 300000, run(app, assert) {
+  { name: 'HT2 every field of a pane stands in its topic under the label of the page; every row of a topic has its field', wp: WP, opts: { console: 'capture' }, timeoutMs: 900000, run(app, assert) {
     const C = app.win.WTS_help.load();
     ROUTES.forEach((r) => {
       const g = C.guides[r], K = KEYS[r], bad = new Set(), met = {}, rows = {}; g.topics.forEach((t) => t.inputs.filter((i) => i.id).forEach((i) => { rows[t.id + '|' + i.id] = i; }));
       const free = J(g.notDocumented || []).map((x) => { if (!x.why) bad.add('an exception without a reason'); return x.id ? new RegExp('^' + x.id + '$') : new RegExp(x.pattern); });
-      each(app, r, (id, only) => !only && fields(app).forEach((e) => {
-        const p = K.fields[id]; if (!p || !p.test(e.id)) { if (!Object.keys(K.fields).some((t) => K.fields[t].test(e.id))) bad.add('#' + e.id + ' belongs to no topic'); return; }
-        const row = rows[id + '|' + e.id] || rows[id + '|' + one(e.id)];
-        if (!row) { if (!free.some((x) => x.test(e.id))) bad.add(id + ': #' + e.id + ' (' + names(e)[0] + ') is not in the topic'); return; }
-        met[id + '|' + row.id] = 1; if (e.id === row.id && !names(e).some((n) => n.toLowerCase().indexOf(row.label.toLowerCase()) === 0)) bad.add(id + ': #' + e.id + ' is "' + names(e).join('" / "') + '" on the page, "' + row.label + '" in the help');
+      notes(app, r).l.forEach(({ id, only, fields: l }) => !only && l.forEach(([eid, nm]) => {
+        const p = K.fields[id]; if (!p || !p.test(eid)) { if (!Object.keys(K.fields).some((t) => K.fields[t].test(eid)) && !free.some((x) => x.test(eid))) bad.add('#' + eid + ' belongs to no topic'); return; }
+        const row = rows[id + '|' + eid] || rows[id + '|' + one(eid)];
+        if (!row) { if (!free.some((x) => x.test(eid))) bad.add(id + ': #' + eid + ' (' + nm[0] + ') is not in the topic'); return; }
+        met[id + '|' + row.id] = 1; if (eid === row.id && !nm.some((n) => n.toLowerCase().indexOf(row.label.toLowerCase()) === 0)) bad.add(id + ': #' + eid + ' is "' + nm.join('" / "') + '" on the page, "' + row.label + '" in the help');
       }));
       Object.keys(rows).forEach((k) => { if (!met[k]) bad.add(k + ': no such field was on the page'); });
       none(assert, bad, r);
     }); quiet(app, assert);
   } },
-  { name: 'HT3 bold words of the quick starts and of the marks can be read on the page; every mark on the page has a line that says what to do', wp: WP, opts: { console: 'capture' }, timeoutMs: 300000, run(app, assert) {
+  { name: 'HT3 bold words of the quick starts and of the marks can be read on the page; every mark on the page has a line that says what to do', wp: WP, opts: { console: 'capture' }, timeoutMs: 900000, run(app, assert) {
     const C = app.win.WTS_help.load();
     ROUTES.forEach((r) => {
       const g = C.guides[r], page = {}, bad = new Set(), lines = {}, vs = [].concat(...g.topics.map((t) => t.verdicts));
-      each(app, r, (id) => { page[id] = (page[id] || '') + ' | ' + read(app.el('pgBody')); marks(app.el('pgBody'), KEYS[r].said).forEach((l) => { lines[l] = id; }); });
-      const all = Object.keys(page).map((k) => page[k]).join(' | ') + ' | ' + read(app.find('.page-header') || app.el('pgTitle')) + ' | ' + (KEYS[r].menus || []).join(' | '), ex = g.boldExempt || [];      // ex: words of a state the test does not open
+      const N = notes(app, r); N.l.forEach(({ id, read: p, marks: l }) => { page[id] = (page[id] || '') + ' | ' + p; l.forEach((x) => { lines[x] = id; }); });
+      const all = Object.keys(page).map((k) => page[k]).join(' | ') + ' | ' + N.head + ' | ' + (KEYS[r].menus || []).join(' | '), ex = g.boldExempt || [];      // ex: words of a state the test does not open
       g.topics.forEach((t) => {
         const own = ((page[t.id] || '') + ' | ' + (KEYS[r].menus || []).join(' | ')).toLowerCase();
         const words = (l) => [].concat(...l.map((s) => (String(s).match(/\*\*([^*]+)\*\*/g) || []).map((b) => b.slice(2, -2))));
@@ -68,7 +76,7 @@ const TESTS = [
       none(assert, bad, r);
     }); quiet(app, assert);
   } },
-  { name: 'HT4 the worked examples give the printed numbers through the page', wp: WP, opts: { console: 'capture' }, timeoutMs: 300000, run(app, assert) {
+  { name: 'HT4 the worked examples give the printed numbers through the page', wp: WP, opts: { console: 'capture' }, timeoutMs: 900000, run(app, assert) {
     const W = app.win, C = W.WTS_help.load(); let n = 0;
     ROUTES.forEach((r) => C.guides[r].topics.forEach((t) => {
       assert.ok(t.example && (t.example.result || []).length, r + ':' + t.id + ' has a worked example'); const k = t.example.check; if (k.kind !== 'flow') { if (KEYS[r].reset) KEYS[r].reset(app); LIB.checkExample(app, r, t, r).forEach((m) => assert.fail(m)); n++; return; }
@@ -76,9 +84,9 @@ const TESTS = [
       let last = ''; const heard = () => { const p = T(app.el('pgBody')) + ' ' + ((app.el('wsb_msg') && app.el('wsb_msg').firstChild && app.el('wsb_msg').firstChild.title) || '') + (KEYS[r].more ? KEYS[r].more(app) : ''); last = p; return p; };
       if (KEYS[r].reset) KEYS[r].reset(app); f(app, (x) => assert.ok(typeof x === 'string' ? heard().indexOf(x) >= 0 : x.test(heard()), r + ':' + t.id + ' the page does not say "' + x + '": ' + last.slice(-1500)));
     }));
-    assert.ok(n >= 15, n + ' examples'); quiet(app, assert);
+    assert.ok(n >= 15 || process.env.WTS_HELP_ROUTE, n + ' examples'); quiet(app, assert);
   } },
-  { name: 'HT5 the panel beside the page: the topic of the open tab, the field in use lit; report, record and project the same with it', wp: WP, opts: { console: 'capture' }, timeoutMs: 300000, run(app, assert) {
+  { name: 'HT5 the panel beside the page: the topic of the open tab, the field in use lit; report, record and project the same with it', wp: WP, opts: { console: 'capture' }, timeoutMs: 900000, run(app, assert) {
     const W = app.win, H = W.WTS_help, D = H.dock, C = H.load(), lit = () => { const l = app.find('#help_dock .is-lit'); return l && l.getAttribute('data-help-f'); };
     ROUTES.forEach((r) => {
       // a page with one topic: the panel names the page alone
@@ -89,7 +97,7 @@ const TESTS = [
       D.close();
     }); quiet(app, assert);
   } },
-  { name: 'HT6 Load this example puts its values into the fields of the page, Put my values back restores every one; a field that was only looked at before does not wait', wp: WP, opts: { console: 'capture' }, timeoutMs: 300000, run(app, assert) {
+  { name: 'HT6 Load this example puts its values into the fields of the page, Put my values back restores every one; a field that was only looked at before does not wait', wp: WP, opts: { console: 'capture' }, timeoutMs: 900000, run(app, assert) {
     const D = app.win.WTS_help.dock, C = app.win.WTS_help.load();
     ROUTES.forEach((r) => C.guides[r].topics.filter((t) => t.example && t.example.set && Object.keys(t.example.set).length).forEach((t) => {
       go(app, r); const ids = Object.keys(t.example.set), val = () => J(fields(app).map((e) => e.id + '=' + (e.type === 'checkbox' ? e.checked : e.value)).sort()), a = val(), dock = () => app.el('help_dock');

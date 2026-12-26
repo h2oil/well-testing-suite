@@ -141,7 +141,7 @@ module.exports = [
     app.click(hits[0]); assert.strictEqual(D.topic(), 'integrity'); assert.strictEqual(app.hook.page(), 'sep', 'the page stays');
     assert.ok(app.find('#help_dock [data-help-open=integrity]'), 'and offers to open that page');
     assert.strictEqual(H.search('hide the menu')[0].id, 'screen'); assert.ok(H.search('another unit').slice(0, 2).some((r) => r.id === 'units')); assert.strictEqual(H.search('save file')[0].id, 'saving'); assert.strictEqual(H.search('how do I save')[0].id, 'saving'); assert.ok(H.search('Where can I change the units?').length > 0);
-    D.open('wellperf:pvt'); app.click(app.find('#help_dock [data-dock=up]')); assert.strictEqual(D.topic(), 'wellperf');
+    D.open('wellperf:pvt'); app.click(app.find('#help_dock [data-dock=up]')); assert.strictEqual(D.topic(), 'wellperf:fluid');
     D.open('task:daily'); assert.ok(/daily/i.test(txt(app.el('help_dock_t'))));
     app.hook.nav('aga3'); app.flush(50); app.click(app.find('#help_dock [data-help-field=a_SG]')); assert.ok(app.el('a_SG').classList.contains('wts-ring'), 'the field is ringed');
     const link = app.find('#help_dock [data-help-go=orifice]'); app.click(link); assert.strictEqual(D.topic(), 'orifice');
@@ -203,8 +203,8 @@ module.exports = [
     [2, 3, 4, 5].forEach((n) => { W.PRiSM_gotoStep(n); app.flush(50); assert.strictEqual(D.topic(), 'prism:' + ['periods', 'plot', 'fit', 'report'][n - 2], 'a step the page opens itself'); });
     up(); assert.strictEqual(D.topic(), 'prism:load'); app.flush(50); assert.strictEqual(D.topic(), 'prism:load', 'stays while nothing moves'); app.click('prism_step_btn_3'); app.flush(50); assert.strictEqual(D.topic(), 'prism:plot');
     app.hook.nav('wellperf'); app.flush(300); app.click(app.find('#wp_steps [data-step="4"]')); app.flush(100); H.openCurrent(); if (!D.isOpen()) H.openCurrent();
-    const at4 = D.topic(); assert.strictEqual(at4, 'wellperf:gaslift'); up(); assert.strictEqual(D.topic(), 'wellperf'); app.click(app.find('#wp_steps [data-step="6"]')); app.flush(100); assert.strictEqual(D.topic(), 'wellperf:match');
-    app.click(app.find('#wp_steps [data-step="1"]')); app.flush(100); assert.strictEqual(D.topic(), 'wellperf', 'step 1 opens the quick start'); assert.strictEqual(D.secs('wellperf')[0].id, 'quick'); assert.strictEqual(D.secs('wellperf:pvt')[0].id, 'quick');
+    const at4 = D.topic(); assert.strictEqual(at4, 'wellperf:gaslift'); up(); assert.strictEqual(D.topic(), 'wellperf:fluid'); app.click(app.find('#wp_steps [data-step="6"]')); app.flush(100); assert.strictEqual(D.topic(), 'wellperf:match');
+    app.click(app.find('#wp_steps [data-step="1"]')); app.flush(100); assert.strictEqual(D.topic(), 'wellperf:fluid', 'the first tab'); assert.strictEqual(D.secs('wellperf')[0].id, 'quick'); assert.strictEqual(D.secs('wellperf:pvt')[0].id, 'quick');
     app.hook.nav('bottomsup'); app.flush(100); assert.strictEqual(D.topic(), 'bottomsup:time');
     app.click('circ_on'); app.flush(50); assert.strictEqual(D.topic(), 'bottomsup:circ'); app.click('circ_rho'); app.flush(50);
     const lit = app.findAll('#help_dock .is-lit'); assert.ok(lit.length === 1 && lit[0].getAttribute('data-help-f') === 'circ_rho', lit.length + ' lit');

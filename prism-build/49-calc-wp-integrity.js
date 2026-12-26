@@ -275,7 +275,7 @@
         var body = FIELDS.map(function (f) {
             return '<tr><td>' + _esc(f[1]) + (f[3] ? ' <span class="wp-u">(' + _esc(_lab(U, f[2], f[3])) + ')</span>' : '') + '</td>' + names.map(function (nm, i) {
                 var a = rows[i] || {}, v = a[f[0]], txt = TEXTF[f[0]] ? (v == null ? '' : String(v)) : (_fin(v) ? String(Math.round(_dv(U, v, f[2]) * 1e6) / 1e6) : '');
-                return '<td><input id="wpv_int_' + nm + '_' + f[0] + '" data-int="' + nm + '" data-f="' + f[0] + '" ' + (TEXTF[f[0]] ? 'type="text"' : 'type="number" step="any" inputmode="decimal"') + ' value="' + _esc(txt) + '" aria-label="' + _esc('Annulus ' + nm + ' ' + f[1]) + '"></td>';
+                return '<td><input id="wpv_int_' + nm + '_' + f[0] + '" data-int="' + nm + '" data-f="' + f[0] + '" ' + (TEXTF[f[0]] ? 'type="text"' : 'type="number" step="any" inputmode="decimal"') + ' value="' + _esc(txt) + '" aria-label="' + _esc('Annulus ' + nm + ', ' + f[1]) + '"></td>';
             }).join('') + '</tr>';
         }).join('');
         return '<div class="card" id="wpv_int_card" data-no-persist><div class="card-title">Annulus pressure limits (screening)</div>' +

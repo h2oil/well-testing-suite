@@ -383,7 +383,10 @@
         return '<div class="card wp-card' + (o.cls ? ' ' + o.cls : '') + '"' + (o.id ? ' id="' + o.id + '"' : '') + '>' + head + body + '</div>';
     }
     // blocks of the page frame: _sub = a part of a step (small tab on the left), _view = a result (view on the right)
-    function _sub(id, html, data) { return '<div class="wp-blk" data-wts-sub="' + id + '"' + (data ? ' ' + data : '') + '>' + html + '</div>'; }
+    // help: the topic of a small tab or a view whose key is not the topic itself (docs/UI-PLAN.md 6.2; the topics stand in 48-calc-help-t-wellperf.js)
+    var TOPIC = { natural: 'gaslift', curve: 'esp', notes: 'tables', pvttab: 'tables', glpc: 'gaslift', espf: 'espfreq', tub: 'tubing', env: 'envelope', fcst: 'forecast', torn: 'tornado', mat: 'matrix', wells: 'allwells', sys: 'system', prof: 'profile', det: 'tables' };
+    function _topic(id) { return TOPIC[id] || id; }
+    function _sub(id, html, data) { return '<div class="wp-blk" data-wts-sub="' + id + '" data-help="' + _topic(id) + '"' + (data ? ' ' + data : '') + '>' + html + '</div>'; }
     function _view(id, html, data) { return '<div class="wp-vblk" data-wts-view="' + id + '"' + (data ? ' ' + data : '') + '>' + html + '</div>'; }
     function _btn(act, text, o) { o = o || {}; return '<button type="button" class="wts-b' + (o.run ? ' wp-run' : '') + '" data-act="' + act + '"' + (o.a || '') + (o.title ? ' title="' + _esc(o.title) + '"' : '') + '>' + text + '</button>'; }
 
@@ -2669,7 +2672,7 @@
         return (e && e.map) || 'ros';
     }
     function _mapSwitch(kind) {
-        return '<div class="wp-tabs wp-mapk rp-skip" role="tablist" aria-label="Flow-pattern map">' + MAP_KINDS.map(function (x) { return '<button type="button" data-mapk="' + x[0] + '" role="tab" aria-selected="' + (x[0] === kind) + '" class="' + (x[0] === kind ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
+        return '<div class="wp-tabs wp-mapk rp-skip" role="tablist" aria-label="Flow-pattern map">' + MAP_KINDS.map(function (x) { return '<button type="button" data-mapk="' + x[0] + '" role="tab" data-help="profile" aria-selected="' + (x[0] === kind) + '" class="' + (x[0] === kind ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
     }
     var PM_TXT = {
         agf: 'Aziz, Govier &amp; Fogarasi map: N_x = v_sg·(ρ_g/0.0764)^⅓·[(ρ_L/62.4)(72/σ)]^¼, N_y = v_sl·[(ρ_L/62.4)(72/σ)]^¼; boundaries N1, N2, N3 and N_x = 26.5.',
@@ -3096,14 +3099,23 @@
         if (old) old.P.destroy();
         var o = { sig: sig }; FR.subs[n] = o;
         o.P = G.WTS_panes(sec, { key: 'wellperf_s' + n, attr: 'data-wts-sub', sub: true, label: 'Parts of ' + _stepName(n), host: host, start: L[0][0],
-            tabs: L.map(function (x) { return n === 8 ? { id: x[0], label: x[1], el: sec.querySelector('#wp_stl [data-st="' + x[0] + '"]'), help: 'wellperf/st-' + x[0], when: function () { return !_studyWhy(x[0]); }, why: _studyWhy(x[0]) || 'Not for this well' } : { id: x[0], label: x[1], help: 'wellperf/' + x[0] }; }),
-            onOpen: function (id) { FR.sub[n] = id; if (FR.step === n) { if (n === 8 && STAB[id]) _plotsSet({ stTab: id }); var io = _byId('wp_io'); if (io && io.setAttribute) io.setAttribute('data-part', n + ':' + id); if (n === 8) { _tqShow(); _stripState(); } _mountViews(); _mainBtn(); if (n === 8 && STAB[id]) _ext('render', false); } } });
+            tabs: L.map(function (x) { return n === 8 ? { id: x[0], label: x[1], el: sec.querySelector('#wp_stl [data-st="' + x[0] + '"]'), help: _topic(x[0]), when: function () { return !_studyWhy(x[0]); }, why: _studyWhy(x[0]) || 'Not for this well' } : { id: x[0], label: x[1], help: _topic(x[0]) }; }),
+            onOpen: function (id) { FR.sub[n] = id; _helpKeys(); if (FR.step === n) { if (n === 8 && STAB[id]) _plotsSet({ stTab: id }); var io = _byId('wp_io'); if (io && io.setAttribute) io.setAttribute('data-part', n + ':' + id); if (n === 8) { _tqShow(); _stripState(); } _mountViews(); _mainBtn(); if (n === 8 && STAB[id]) _ext('render', false); } } });
+    }
+    // the view of a tab's own result has the topic of the tab; Well belongs to the survey while that tab is open, else to the strings
+    function _viewTopic(n, sub, id, first) { return id === first && !/^(sys|well|prof|checks|det)$/.test(id) || id === 'espd' ? _topic(sub) : id === 'pvtt' ? (n === 1 ? 'pvt' : 'tables') : id === 'well' ? (n === 3 && sub === 'survey' ? 'survey' : 'strings') : _topic(id); }
+    // the button of a step has the topic of its first tab, or of the tab that is open in it; ⑤ and ⑦ have one of their own
+    function _stepTopic(n) { var t = _subTabs(n), id = FR.sub[n] || t[0][0]; return n === 8 ? 'studies' : n === 5 && id === 'surface' ? 'system' : _topic(id); }
+    function _helpKeys() {
+        var h = _byId('wp_liftcard'), t = _stepTopic(FR.step); if (h && h.setAttribute) h.setAttribute('data-help', _topic(FR.sub[4] || _subTabs(4)[0][0]));
+        STEPS.forEach(function (x) { var b = _byId('wts_t_wellperf_' + x.n); if (b && b.setAttribute) b.setAttribute('data-help', _stepTopic(x.n)); });
+        var sd = _byId('wp_sides'); if (sd && sd.querySelectorAll) Array.prototype.forEach.call(sd.querySelectorAll('[role=tab]'), function (b) { b.setAttribute('data-help', t); });
     }
     function _stepName(n) { return (STEPS.filter(function (x) { return x.n === n; })[0] || {}).label || ''; }
     function _mountViews() {
         var n = FR.step, sub = FR.sub[n] || '', k = n + ':' + sub, out = _byId('wp_out'), host = _byId('wp_vrow'), L = _viewTabs(n, sub), sig = k + '|' + L.map(function (x) { return x[0]; }).join(); if (!out || !host || (FR.V && FR.vk === sig)) return;
         if (FR.V) FR.V.destroy(); FR.V = null; FR.vk = sig;
-        FR.V = G.WTS_panes(out, { key: 'wellperf_v', attr: 'data-wts-view', sub: true, label: 'Results', host: host, remember: false, first: FR.view[k] || START[k] || L[0][0], tabs: L.map(function (x) { return { id: x[0], label: x[1], help: 'wellperf/v-' + x[0].replace(/^r_/, '') }; }),
+        FR.V = G.WTS_panes(out, { key: 'wellperf_v', attr: 'data-wts-view', sub: true, label: 'Results', host: host, remember: false, first: FR.view[k] || START[k] || L[0][0], tabs: L.map(function (x) { return { id: x[0], label: x[1], help: _viewTopic(n, sub, x[0], L[0][0]) }; }),
             onOpen: function (id, prev, P) { FR.view[k] = id; var b = _byId('wp_vbox'); if (b) { if (b.setAttribute) b.setAttribute('data-v', id.replace(/^r_.*/, 'r')); b.scrollTop = 0; } if (prev || FR.V) _refit(); } });
         _badge(); _emptyNote(); _refit();
     }
@@ -3135,7 +3147,7 @@
             { label: 'Casing & Integrity', hint: 'load cases, annulus pressure', why: G.WTS_calcRegistry && G.WTS_calcRegistry.integrity ? null : 'Not in this version', run: function () { _act('gointegrity'); } }]; } });
         FR.exMenu = U.menu(_byId('wp_exb'), _byId('wp_exp'), {});
         FR.P = G.WTS_panes(root, { key: 'wellperf', attr: 'data-wts-pane', label: 'Steps of the nodal analysis', panel: _byId('wp_in'), start: '1',
-            tabs: STEPS.map(function (x) { return { id: String(x.n), label: CIRC[x.n] + ' ' + x.label, el: root.querySelector('#wp_steps [data-step="' + x.n + '"]'), help: 'wellperf/' + x.sid }; }),
+            tabs: STEPS.map(function (x) { return { id: String(x.n), label: CIRC[x.n] + ' ' + x.label, el: root.querySelector('#wp_steps [data-step="' + x.n + '"]'), help: _stepTopic(x.n) }; }),
             onOpen: function (id) { _onStep(+id); } });
         STEPS.forEach(function (x) { _mountSubs(x.n); });      // all small tabs from the start: the search box and the help name them
         _sides();
@@ -3145,7 +3157,7 @@
         STEPS.forEach(function (x) { var b = document.querySelector('#wp_steps [data-step="' + x.n + '"]'); if (b) b.setAttribute('aria-current', x.n === n ? 'step' : 'false'); });
         var io = _byId('wp_io'); if (io && io.setAttribute) io.setAttribute('data-step-open', n);
         if (io && io.setAttribute) io.setAttribute('data-part', n + ':' + (FR.sub[n] || ''));
-        _topRow(); _mountSubs(n); if (n === 8 && STAB[FR.sub[8]] && _plots().stTab !== FR.sub[8]) { _plotsSet({ stTab: FR.sub[8] }); _ext('render', false); }      // the study that is open, kept with the page only once the step is
+        _topRow(); _mountSubs(n); _helpKeys(); if (n === 8 && STAB[FR.sub[8]] && _plots().stTab !== FR.sub[8]) { _plotsSet({ stTab: FR.sub[8] }); _ext('render', false); }      // the study that is open, kept with the page only once the step is
         _tqShow(); _stripState(); _mountViews(); _mainBtn();
         if (n === 2 || n === 1) _renderStepResults();
     }
@@ -3156,7 +3168,7 @@
         var U = _kit(), io = _byId('wp_io'), host = _byId('wp_sides'); if (!U || !io || !host) return;
         var w = io.clientWidth || 1200, nr = w < 790; if (nr === FR.narrow && (FR.side || !nr)) return;
         FR.narrow = nr; if (io.classList) io.classList.toggle('is-narrow', nr);
-        if (nr && !FR.side) FR.side = G.WTS_panes(io, { key: 'wellperf_side', attr: 'data-wts-side', sub: true, label: 'Inputs or results', host: host, remember: false, start: 'in', tabs: [{ id: 'in', label: 'Inputs', help: 'wellperf/sides' }, { id: 'out', label: 'Results', help: 'wellperf/sides' }], onOpen: function () { if (FR.side) _refit(); } });
+        if (nr && !FR.side) FR.side = G.WTS_panes(io, { key: 'wellperf_side', attr: 'data-wts-side', sub: true, label: 'Inputs or results', host: host, remember: false, start: 'in', tabs: [{ id: 'in', label: 'Inputs', help: _stepTopic(FR.step) }, { id: 'out', label: 'Results', help: _stepTopic(FR.step) }], onOpen: function () { if (FR.side) _refit(); } });
         else if (!nr && FR.side) { FR.side.destroy(); FR.side = null; }
         _renderKpis(); _refit();
     }
@@ -3908,9 +3920,11 @@
         if (typeof document !== 'undefined' && typeof CustomEvent === 'function') document.dispatchEvent(new CustomEvent('wts:wellperf-model-changed', { detail: { keys: ['plan', 'integrity', 'wcd', 'survey', 'strings', 'tests'], source: 'undo' } }));
     }
     function _blank(M) { return !M || (!(M.well.survey || []).length && !(M.well.strings || []).length && !(M.tests || []).length && !_fin(M.res.pr)); }
+    var EX_MORE = ['plan', 'integrity', 'wcd', 'cases', 'dyn'];      // records of the well before that no example has
     function _loadExample(k, btn) {
         var ex = EXAMPLES[k], Mm = G.WTS_wp_model, U = _kit(), was; if (!ex || !Mm) return;
-        var own = !_blank(ST.M || _read()) && (ST.exKey !== _mkeyU(ST.M || _read()) || !!ST.svDraft);
+        var rec = typeof Mm.readRaw === 'function' ? (Mm.readRaw().rec || {}) : {}, more = EX_MORE.some(function (t) { var v = rec[t]; return Array.isArray(v) ? v.length : !!v; });      // a plan, limits, cases of this well: they are not part of the solve, so the key does not see them
+        var own = !_blank(ST.M || _read()) && (ST.exKey !== _mkeyU(ST.M || _read()) || !!ST.svDraft || more);
         if (own && U && U.ask && btn) { var sp = btn.querySelector('span') || btn; if (U.ask(sp, 'Press again to replace this well')) return; }
         was = own ? _snap() : null;
         _loadExampleNow(ex, k);
@@ -3924,21 +3938,32 @@
         ST.batch = (ST.batch || 0) + 1;
         var tb = JSON.parse(JSON.stringify(ex.tables));
         if (tb.pump === 'example') tb.pump = G.WTS_wp_esp && typeof G.WTS_wp_esp.example === 'function' ? G.WTS_wp_esp.example() : null;   // B (WP26): the generic example pump
+        // 6.5: what moves the result and belongs to the well before (lab table, sections, layers, valves, pump, ratings, bean list) goes with it; Undo brings it back
+        var none = typeof Mm.empty === 'function' ? Mm.empty() : {}; ['lab', 'corrSections', 'layers', 'glValves', 'pump', 'rating', 'beans'].forEach(function (t) { if (!(t in tb)) tb[t] = none[t] === undefined ? null : none[t]; });
+        var rec0 = typeof Mm.readRaw === 'function' ? (Mm.readRaw().rec || {}) : {}; EX_MORE.forEach(function (t) { if (rec0[t] != null && !(t in tb)) tb[t] = t === 'cases' ? [] : null; });
         try { Mm.write(tb); } finally { ST.batch--; }
         ST.M = _read() || ST.M;
         // B (WP26): an example without a lift type is a well on natural flow: an ESP or gas lift of the example before it does not stay
         if (!('wp_lift' in ex.scalars) && (_byId('wp_lift') || {}).value !== 'none') _setCtrl('wp_lift', 'none', false);
         // B (WPI3): a control that another example sets but this one does not goes back to its page default, so an example
         // loads the same state whatever was loaded before it (e.g. the injector's THP after the Oil example); wp_lift keeps the rule above
+        // 6.5: every other field of the well too (temperature model, correlations, emulsion, Solve for …), so a quick start is the same after an earlier use of the page
         var dflt = {};
         Object.keys(EXAMPLES).forEach(function (k2) { Object.keys(EXAMPLES[k2].scalars || {}).forEach(function (id) { if (id !== 'wp_lift' && !(id in ex.scalars)) dflt[id] = 1; }); });
+        Object.keys(Mm.SCALARS || {}).forEach(function (id) { if (id !== 'wp_lift' && id.indexOf('wp_pl_') !== 0 && !(id in ex.scalars)) dflt[id] = 1; });
         Object.keys(dflt).forEach(function (id) {
-            var e = _byId(id); if (!e || e.type === 'checkbox') return;
+            var e = _byId(id); if (!e) return; if (e.type === 'checkbox') { if (e.checked !== e.defaultChecked) _setCtrl(id, e.defaultChecked, false); return; }
             var d = e.tagName === 'SELECT' ? (Array.prototype.filter.call(e.options || [], function (o) { return o.defaultSelected; })[0] || (e.options || [])[0] || { value: '' }).value : e.defaultValue;
             if (d != null && String(e.value) !== String(d)) _setCtrl(id, d, false);
         });
-        // the study lists suggested for the previous model are suggested again for the example (empty → re-suggested on render)
-        ['wpv_fc_steps', 'wpv_mxv1', 'wpv_mxv2', 'wpv_mxv3', 'wpv_mxv4'].forEach(function (id) { var e = _byId(id); if (e) e.value = ''; });
+        // the fields of the studies, the lab match and the lift-curve tables go back to the page: empty lists are suggested again for this well (6.5: all of them, not the lists of two studies)
+        Array.prototype.forEach.call(document.querySelectorAll ? document.querySelectorAll('#wp_in input[id],#wp_in select[id],#wp_in textarea[id]') : [], function (e) {
+            if (!/^wp(v|l|t)_|^wplt_/.test(e.id) || e.getAttribute('data-rt') || (e.closest && e.closest('[data-no-persist]'))) return;
+            if (e.type === 'checkbox') { e.checked = e.defaultChecked; return; }
+            if (e.tagName !== 'SELECT') { e.value = e.defaultValue || ''; return; }
+            var d = Array.prototype.filter.call(e.options || [], function (o) { return o.defaultSelected; })[0] || (e.options || [])[0]; if (d) e.value = d.value;
+        });
+        ['wc', 'pr', 'bean', ''].forEach(function (k, i) { var e = _byId('wpv_mx' + (i + 1)); if (e) e.value = k; });      // the matrix writes its own lists, with the present choice as their default
         Object.keys(ex.scalars).forEach(function (id) { _setCtrl(id, ex.scalars[id], typeof ex.scalars[id] === 'number'); });
         ST.sens = null; ST.beans = null; ST.match = null; ST.prov = {}; ST.design = null; ST.designAt = null; ST.gl = null; ST.tune = null; ST.tuneTests = null; ST.untuned = null;
         ['wp_matchres', 'wp_tuneres', 'wp_design', 'wp_designmsg', 'wp_tubres', 'wp_senstbl', 'wp_beans', 'wp_prismmsg', 'wp_bumsg', 'wp_fluidmsg', 'wp_dfitmsg', 'wp_svmsg', 'wp_glmsg'].forEach(function (id) { var h = _byId(id); if (h) { h.innerHTML = ''; if (h.classList) h.classList.remove('wts-old'); } });
@@ -4559,7 +4584,7 @@
                ['inj', 'Water injector', 'deviated, with a fracture-pressure limit'], ['esp', 'ESP well', 'deviated, electrical submersible pump'], ['gl', 'Gas-lift well', 'deviated, designs its unloading valves']];
     // the tool row (6.5): the eight steps, what the page is doing, Take from, Send to, Examples and the one main button, whose text and work follow the open tab
     function _barHtml() {
-        return '<div class="wts-bar rp-skip" id="wp_steps"><nav class="wts-tabs" aria-label="Steps of the nodal analysis">' + STEPS.map(function (x) { return '<button type="button" class="wts-tab" id="wts_t_wellperf_' + x.n + '" data-step="' + x.n + '" data-help="wellperf/' + x.sid + '">' + CIRC[x.n] + ' ' + x.label + '</button>'; }).join('') + '</nav>' +
+        return '<div class="wts-bar rp-skip" id="wp_steps"><nav class="wts-tabs" aria-label="Steps of the nodal analysis">' + STEPS.map(function (x) { return '<button type="button" class="wts-tab" id="wts_t_wellperf_' + x.n + '" data-step="' + x.n + '" data-help="' + _stepTopic(x.n) + '">' + CIRC[x.n] + ' ' + x.label + '</button>'; }).join('') + '</nav>' +
             '<span class="wp-sides" id="wp_sides"></span><span class="wts-sp"></span><span class="is-soft" id="wp_stat" role="status"></span>' +
             '<span class="wts-m" data-more="rare"><button type="button" class="wts-b" id="wp_takeb">Take from ▾</button><div class="wts-p" id="wp_takep"></div></span>' +
             '<span class="wts-m" data-more="rare"><button type="button" class="wts-b" id="wp_sendb">Send to ▾</button><div class="wts-p" id="wp_sendp"></div></span>' +
@@ -4570,7 +4595,7 @@
     // the values that drive the well, on every step: the page's own fields, one place each. Lift gas and pump frequency come and go with the lift, THP takes the place of the bean when no choke is in line
     function _stripHtml() {
         var gl = _fg('wp_gl_qinj', 'Lift-gas injection rate', { unit: 'Mscf/d', data: 'data-lift="gaslift"' }), hz = _fg('wp_esp_freq', 'Frequency', { unit: 'Hz', def: '60', step: '0.5', data: 'data-lift="esp"' });
-        return '<div class="card wts-strip" id="wp_strip" data-help="wellperf/strip"><div class="card-title wts-vh">Values of the well</div>' +
+        return '<div class="card wts-strip" id="wp_strip" data-help="strip"><div class="card-title wts-vh">Values of the well</div>' +
             _fg('wp_tq', 'Target rate', { unit: 'STB/d or Mscf/d', data: 'data-tq="1"' }) + _fg('wp_pr', 'Average reservoir pressure p̄r', { unit: 'psia', ph: 'required' }) +
             _fg('wp_tht', 'Flowing wellhead temperature', { unit: '°F', data: 'data-heat="linear"' }) +
             _fg('wp_gor', 'Producing GOR', { unit: 'scf/STB', data: 'data-for="oil"' }) + _fg('wp_wc', 'Water cut', { unit: '%', data: 'data-for="oil water"' }) +
@@ -4642,7 +4667,7 @@
             .concat(_ext('stepHtml', 1).map(function (h) { return _sub('annuli', h); })).concat(_ext('stepHtml', 3).map(function (h) { return _sub('plan', h); }));      // 5.0 annulus pressure limits (WTS_wellperf_ext.integrity), 5.4 the well path plan (.plan)
     }
     function _liftHtml() {
-        return ['<div class="wp-blk">' + _card('Artificial lift', L1 + _fg('wp_lift', 'Lift type', { options: [['none', 'Natural flow'], ['gaslift', 'Gas lift (quick look)'], ['esp', 'ESP (electrical submersible pump)']] }) + '</div>') + '</div>',
+        return ['<div class="wp-blk" id="wp_liftcard" data-help="gaslift">' + _card('Artificial lift', L1 + _fg('wp_lift', 'Lift type', { options: [['none', 'Natural flow'], ['gaslift', 'Gas lift (quick look)'], ['esp', 'ESP (electrical submersible pump)']] }) + '</div>') + '</div>',
             _sub('natural', '<div class="wp-note rp-skip">Choose gas lift for the quick look: the injection depth solved at every rate on the deviated path, the lift-gas performance curve with the optimum and economic points and the rate gain over natural flow. Unloading valves, valve throughput, diagnosis from a test and a gradient survey have their own tabs then. With an ESP the pump becomes a node of the system solve.</div>', 'data-lift="none"'),
             _sub('gaslift', _card('Artificial lift', L1 +
                 _fg('wp_gl_pinj', 'Surface injection (casing) pressure', { unit: 'psig', data: 'data-lift="gaslift"', ph: 'required' }) +
@@ -4705,7 +4730,7 @@
     var STAB = { env: 1, fcst: 1, torn: 1, mat: 1, cases: 1 };      // the studies of 49-calc-wp-studies.js
     function _studiesHtml() {
         var sx = (G.WTS_wellperf_ext || {}).studies, opts = _sensDefs().map(function (v) { return '<option value="' + _esc(v[0]) + '">' + _esc(_sensVarLabel(v[0])) + '</option>'; }).join('');
-        return ['<div class="wp-blk rp-skip"><div class="wp-stl" id="wp_stl" aria-label="Studies">' + STUDIES.map(function (x) { return '<button type="button" class="wts-tab" data-help="wellperf/st-' + x[0] + '"' + (STAB[x[0]] ? ' data-act="b27tab" data-k="' + x[0] + '"' : '') + ' data-st="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>',
+        return ['<div class="wp-blk rp-skip"><div class="wp-stl" id="wp_stl" aria-label="Studies">' + STUDIES.map(function (x) { return '<button type="button" class="wts-tab" data-help="' + _topic(x[0]) + '"' + (STAB[x[0]] ? ' data-act="b27tab" data-k="' + x[0] + '"' : '') + ' data-st="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>',
             _sub('glpc', '<div class="wp-note">Liquid rate against the lift gas rate, with the optimum and the economic point. Rates of the curve and the economic limit: ' + '<button type="button" class="wp-lnk" data-act="goto" data-id="wp_gl_qlist">④ Lift, Quick look</button>.</div><div class="wp-btns"><button type="button" class="wts-b wp-run" data-act="glpc">Run the curve</button></div>', 'data-lift="gaslift"'),
             _sub('espf', '<div class="wp-note">Rate against the pump frequency. Frequencies: ' + '<button type="button" class="wp-lnk" data-act="goto" data-id="wpv_esp_flist">④ Lift, Frequency</button>.</div><div class="wp-btns"><button type="button" class="wts-b wp-run" data-act="espsweep">Run the frequencies</button></div>', 'data-lift="esp"'),
             _sub('sens', '<div class="rp-skip">' + L1 + '<div class="fg-item"><label for="wpv_svar">Sensitivity variable</label><select id="wpv_svar">' + opts + '</select></div>' +
@@ -4736,7 +4761,7 @@
                 .concat(tb ? [_sub('tables', tb.lift), _sub('pvttab', tb.pvt)] : []));
     }
     // the answers under the line of values: every key figure of the last solve
-    function _answersHtml() { return '<div class="wts-ans rp-ans" id="wp_kpis" aria-live="polite" data-help="wellperf/answers"></div>'; }
+    function _answersHtml() { return '<div class="wts-ans rp-ans" id="wp_kpis" aria-live="polite" data-help="system"></div>'; }
     function _resHtml() {
         var prop = _plots().prop || 'pressure', tb = G.WTS_wp_tables && typeof G.WTS_wp_tables.html === 'function' ? G.WTS_wp_tables.html() : null;
         var cvs = function (id, label, more) { return '<div class="chart-wrap"><canvas id="' + id + '" aria-label="' + label + '"' + (more || '') + '></canvas></div>'; }, T = function (t) { return '<div class="wp-legend-hint wp-how rp-skip">' + _esc(t) + '</div>'; };
@@ -4788,7 +4813,7 @@
     }
 
     function render(body) {
-        body.innerHTML = CSS + '<div id="wp_root" data-help="wellperf"><div class="wts-top">' + _barHtml() + _stripHtml() + _answersHtml() + '</div><div class="wts-body"><div id="wp_testrow" data-wts-pane="6">' + _tableBlock('tests', 'Production tests', 'Gauge MD and gauge pressure let the comparison rank the correlations at the gauge.') + '</div><div class="wts-io wp-io" id="wp_io">' +
+        body.innerHTML = CSS + '<div id="wp_root" data-help="fluid"><div class="wts-top">' + _barHtml() + _stripHtml() + _answersHtml() + '</div><div class="wts-body"><div id="wp_testrow" data-wts-pane="6" data-help="tests">' + _tableBlock('tests', 'Production tests', 'Gauge MD and gauge pressure let the comparison rank the correlations at the gauge.') + '</div><div class="wts-io wp-io" id="wp_io">' +
             '<div class="wts-in wp-in" id="wp_in" data-wts-side="in">' + _sectionsHtml() + '</div><div class="wts-out wp-out" id="wp_out" data-wts-side="out"><div class="wts-row2 rp-skip" id="wp_vrow"></div><div class="wp-vbox" id="wp_vbox"><div class="wp-empty rp-skip" id="wp_empty" hidden></div>' + _resHtml() + '</div></div></div></div></div>';
         // checkbox defaults (the model defaults; restore applies the saved values)
         _tag(UNITS);

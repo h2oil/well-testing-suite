@@ -84,11 +84,11 @@ module.exports = [
       assert.ok(Math.round(R.op.q) === 914 && Math.round(R.surface.thp_psig) === 320, 'bean 32 solve: ' + R.op.q);
       const t = M.tests[0];
       assert.ok(t.q_o === 700 && t.q_w === 300 && t.thp_psig === 250 && t.bean64 === 32 && t.gauge_psia === 2500 && t.gaugeMd === 7900, 'T1 as the course says');
-      const cmp = MA.compare(M, M.tests, ['bb', 'dr', 'hb', 'gray', 'nsl']);
+      const cmp = MA.compare(M, M.tests, ['bb', 'dr', 'hb', 'gray', 'nsl', 'mb', 'ansari', 'hk', 'agf', 'ork']);      // as on the page, which ticks all of them
       const bb = cmp.rows.find((r) => r.corr === 'bb'), first = cmp.rows.find((r) => r.rank === 1);
       assert.ok(Math.round(bb.perTest[0].err) === -147 && bb.errPct.toFixed(1) === '5.9', 'Beggs & Brill at the gauge: ' + bb.perTest[0].err);
-      assert.ok(first.corr === 'dr' && first.provisional && Math.round(first.perTest[0].err) === -78, 'Duns & Ros first, provisional');
-      says(assert, x, '{{147|pressure}} low (5.9 %)'); says(assert, x, '{{78|pressure}} low');
+      assert.ok(first.corr === 'mb' && first.provisional && Math.round(first.perTest[0].err) === -27, 'Mukherjee & Brill first, provisional: ' + first.corr);
+      says(assert, x, '{{147|pressure}} low (5.9 %)'); says(assert, x, '{{27|pressure}} low');
       const J = MA.iprFromTest(M, t, 'J');
       assert.ok(J.ok && J.value.toFixed(2) === '2.15' && J.method === 'gauge', 'J from T1: ' + J.value);
       says(assert, x, '{{2.15|productivityIndex}}');

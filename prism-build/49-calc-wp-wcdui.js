@@ -68,7 +68,7 @@
                 '<label for="wpv_wcd_shoe">Shoe MD (' + _esc(_lab(p, 'length', 'ft')) + ')</label><input id="wpv_wcd_shoe" type="number" step="any" inputmode="decimal" value="' + _esc(_show(_dv(p, x.shoeMd, 'length'))) + '">' +
                 '<label for="wpv_wcd_ohr">Open-hole roughness (' + _esc(_lab(p, 'lengthSmall', 'in')) + ', blank = ' + _esc(_show(_dv(p, 0.06, 'lengthSmall'))) + ' ' + _esc(_lab(p, 'lengthSmall', 'in')) + ')</label><input id="wpv_wcd_ohr" type="number" step="any" inputmode="decimal" value="' + _esc(_show(_dv(p, x.rough_in, 'lengthSmall'))) + '"></div>' : '';
             return '<tr><td><label for="wpv_wcd_on_' + k + '"><input type="checkbox" id="wpv_wcd_on_' + k + '"' + (x.on ? ' checked' : '') + '> ' + _esc(PATH_T[k]) + '</label></td>' +
-                '<td><input id="wpv_wcd_w_' + k + '" type="number" step="any" min="0" max="1" inputmode="decimal" aria-label="' + _esc('Weight of the ' + k + ' path') + '" value="' + _esc(_show(x.w)) + '"></td></tr>' +
+                '<td><input id="wpv_wcd_w_' + k + '" type="number" step="any" min="0" max="1" inputmode="decimal" aria-label="' + _esc('Weight of the ' + (k === 'openhole' ? 'open hole' : k) + ' path') + '" value="' + _esc(_show(x.w)) + '"></td></tr>' +
                 (extra ? '<tr class="wpw-ohr' + (x.on ? '' : ' wp-off') + '"><td colspan="2">' + extra + '</td></tr>' : '');
         }).join('');
         var urows = KEYS.map(function (k) {
@@ -76,7 +76,7 @@
             var sel = '<select id="wpv_wcd_d_' + k + '" aria-label="' + _esc(KEY_T[k] + ' distribution') + '"' + (why ? ' disabled title="' + _esc(why) + '"' : '') + '>' +
                 Object.keys(DIST_T).map(function (d) { return '<option value="' + d + '"' + (u.dist === d ? ' selected' : '') + '>' + _esc(DIST_T[d]) + '</option>'; }).join('') + '</select>';
             var ins = FIELDS.map(function (f) {
-                return '<td><input id="wpv_wcd_' + f + '_' + k + '" type="number" step="any" inputmode="decimal" aria-label="' + _esc(KEY_T[k] + ' ' + f) + '" value="' + _esc(_show(_dv(p, u[f], cat[0]))) + '"' + (why ? ' disabled' : '') + '></td>';
+                return '<td><input id="wpv_wcd_' + f + '_' + k + '" type="number" step="any" inputmode="decimal" aria-label="' + _esc(KEY_T[k] + ' ' + ({ lo: 'low', hi: 'high', p90: 'P90', p10: 'P10' }[f] || f)) + '" value="' + _esc(_show(_dv(p, u[f], cat[0]))) + '"' + (why ? ' disabled' : '') + '></td>';
             }).join('');
             var ul = _lab(p, cat[0], cat[1]);
             return '<tr><td>' + _esc(KEY_T[k]) + (ul ? ' <span class="wp-u">(' + _esc(ul) + ')</span>' : '') + (why ? '<div class="wp-hint">' + _esc(why) + '</div>' : '') + '</td><td>' + sel + '</td>' + ins + '</tr>';

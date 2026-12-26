@@ -123,7 +123,7 @@
             '<div class="fg-item"><label for="wpv_pl_elev">Depth-datum elevation above MSL (' + L('length', 'ft') + ')</label>' + tin('wpv_pl_elev', _dv(p, _num(slot.datumElev_ft), 'length'), 'Datum elevation') + '</div></div>';
         var trows = (pl.targets || []).map(function (t, i) {
             return '<tr><td><input id="wpv_pl_t' + i + '_label" type="text" aria-label="Target ' + (i + 1) + ' label" value="' + _esc(t.label || t.id) + '"></td>' +
-                ['n_ft', 'e_ft', 'tvd_ft', 'r_ft'].map(function (f) { return '<td>' + tin('wpv_pl_t' + i + '_' + f, _dv(p, _num(t[f]), 'length'), 'Target ' + (i + 1) + ' ' + f) + '</td>'; }).join('') + '</tr>';
+                ['n_ft', 'e_ft', 'tvd_ft', 'r_ft'].map(function (f) { return '<td>' + tin('wpv_pl_t' + i + '_' + f, _dv(p, _num(t[f]), 'length'), 'Target ' + (i + 1) + ' ' + { n_ft: 'north', e_ft: 'east', tvd_ft: 'TVD', r_ft: 'radius' }[f]) + '</td>'; }).join('') + '</tr>';
         }).join('');
         var lrows = (pl.legs || []).map(function (lg, i) {
             var fld = { hold: [['len', 'Length'], ['toMd', 'to MD'], ['toTvd', 'to TVD']], curve: [['dls', 'DLS'], ['tf', 'Toolface °'], ['len', 'Length'], ['toInc', 'to Inc °'], ['toAzi', 'to Azi °']], toTarget: [['dls', 'DLS']], sTarget: [['dls', 'Build DLS'], ['dropDls', 'Drop DLS'], ['incEnd', 'End Inc °']] }[lg.type] || [];
