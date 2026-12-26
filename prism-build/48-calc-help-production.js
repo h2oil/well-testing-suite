@@ -4,7 +4,7 @@
 var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
-G.WTS_helpContent.factories.push({ group: 'production', routes: ['wellperf', 'welldyn', 'gasdeliv', 'oilipr', 'gaslift', 'buildup', 'schematic'], build: function () {
+G.WTS_helpContent.factories.push({ group: 'production', routes: ['wellperf', 'welldyn', 'gasdeliv', 'oilipr', 'gaslift', 'buildup'], build: function () {
 var V = 'v3.3.2', NC = 'the Calculate button';
 function sel(n, s) { return { sel: s, n: n }; }
 function inp(label, id, def, text) { var o = { label: label }; if (id) o.id = id; if (def) o.def = def; if (text) o.text = text; return o; }
@@ -27,7 +27,7 @@ function wj(id, t, alt, ex, n, click, done, pre, view, sc) {
   o.mask = ['#wp_steps']; o.padTop = 0; if (view) o.view = view; return o;
 }
 var wellperf = {
-  route: 'wellperf', reviewed: 'v6.1', reviewedSrc: '04020c15', units: 'dual',
+  route: 'wellperf', reviewed: 'v6.1', reviewedSrc: '5ceaed87', units: 'dual',
   keywords: ['nodal analysis', 'VLP', 'IPR', 'operating point', 'liquid loading', 'deviation survey', 'ESP pump', 'gas-lift design', 'lift curve tables', 'heat-transfer U layers', 'lift screening'],
   purpose: 'Nodal analysis: the rate where the inflow meets the lift through the tubing, choke and flowline to the separator.',
   what: ['The crossing of the inflow (IPR) and the outflow is the operating point. The lift marches on the inclination of each segment: gravity on TVD, friction on MD.',
@@ -137,7 +137,7 @@ var welldyn = {
   what: ['A 1-D transient model of the well on the same model as [[wellperf]]: no re-entry. Mass of gas, oil and water per cell along MD; pressure from the gradient correlation of the well, and a [[glossary#driftflux|drift flux]] model at low velocity. A steady run settles on the nodal operating point.',
   'The reservoir is the steady IPR, or a transient radial model with superposition for shut-ins and [[glossary#afterflow|afterflow]]. Methods without a verified published example are labelled ' + PV + ' and are never a default.'],
   when: ['How does the well start up, and where does it settle?', 'Does a gas well load up after a [[glossary#bean|bean]] change, with [[glossary#fallback|liquid fallback]], and does it recover?', 'Shut-in: afterflow, phase segregation and the build-up.', 'Foamer, [[glossary#intermittent|intermittent production]], gas-lift unloading valve by valve, ESP start-up.'],
-  steps: ['Set the well up in [[wellperf]] or load an example there. Then select **▶ Play in time (Well Dynamics)** in its step ⑤, or **Well Dynamics** in the sidebar.',
+  steps: ['Set the well up in [[wellperf]] or load an example there. Then select **▶ Play in time (Well Dynamics)** in its step ⑤, or **Well Dynamics** in the menu.',
   'Check the model line at the top: ✓ from Well Performance. **◀ Back to nodal analysis** edits the well; the page rebuilds.',
   { t: '**Scenario**: pick a **Preset** (it loads at once), or set **Start**, **Duration**, **Inflow in time** and the events yourself.', shot: 'gl' },
   { t: '**▶ Play**, **Step** or Space; **Speed** ×1 to ×1000. The wellbore, the KPI strip and the **Charts** follow the run.', shot: 'run' },
@@ -288,7 +288,7 @@ var gaslift = {
 };
 
 var buildup = {
-  route: 'buildup', reviewed: 'v5.1', reviewedSrc: 'f1536757', units: 'dual',
+  route: 'buildup', reviewed: 'v5.1', reviewedSrc: '12772576', units: 'dual',
   keywords: ['build-up', 'shut-in', 'permanent gauge', 'skin trend', 'sign-off'],
   purpose: 'Finds the shut-ins in permanent-gauge data, interprets each build-up and trends [[glossary#skin|skin]], k, [[glossary#pstar|p*]] and PI.',
   what: ['Each build-up gets an [[glossary#iarf|IARF]] window, semilog line, model match, S_err and confidence label. Alerts flag a skin change.',
@@ -340,119 +340,7 @@ var buildup = {
   res('#bu_s_S1', 'Summary of the oil demo: skin, baseline, alerts', 'The oil demo after Analyse', null, [{ action: 'buildupDemo', args: 'oil' }, { click: '#bu_run' }, { waitFor: '#bu_res[data-done="1"]' }])]
 };
 
-function rt(n, s) { return { sel: s, n: n, at: 'right' }; }
-function sw(id, view, target, alt, caption, args, more, co, mask) { var o = { id: id, view: view, target: target, alt: alt, caption: caption, setup: [{ action: 'schemWell', args: args }].concat(more || []) }; if (co) o.callouts = co; if (mask) o.mask = mask; return o; }
-var schematic = {
-  route: 'schematic', reviewed: 'v6.1.1', reviewedSrc: '77db23e0', units: 'dual',
-  keywords: ['well schematic', 'wellbore diagram', 'completion', 'casing', 'tubing', 'tally', 'packer', 'nipple', 'test string', 'assembly', 'serial number', 'QR code',
-  'velocity string', 'siphon string', 'coiled tubing', 'inner string', 'hang-off', 'capillary', 'injection string', 'compare revisions'],
-  purpose: 'Draws a well to depth from its casing, strings and tools, with a [[glossary#tally|tally]], checks, a drawing sheet and assembly records.',
-  what: ['One record of the well feeds four views: **Drawing**, **Tally**, **Sheet** and **Assemblies**. A change in one view shows in all.',
-  'Build it by typing plain words, from the library, or from a pasted tally. The record is saved with the well and travels in the project file.',
-  'Depths are measured depths from the depth reference (normally the [[glossary#rkb|RKB]]). Lengths marked ≈ are placeholders until you enter the real ones.'],
-  when: ['To draw a completion or a test string before the job.', 'To keep a tally whose tops and bottoms follow every change.', 'To issue a drawing with revisions.', 'To record what was made up in the workshop.'],
-  steps: [{ t: 'Select **Well Schematic** in **Production & Reservoir**. **Load the example** shows a finished well.', shot: 'view' },
-  'Start with the casing: **From the casing** offers common layouts, or type “9-5/8 47 lb/ft casing to 8500 ft” in the box ①.',
-  'Add the string: type “3-1/2 9.3 lb/ft tubing to 9800 ft”, or fill in **Start a string**.',
-  'Add the tools: type “packer at 8200 ft”, or select a tool in **Add to the string** ②. Select a row to edit it in **Selected row** ③.',
-  'Add perforations, control lines, formations and the survey from the **Well** menu, or type them.',
-  { t: 'Open **Tally** to enter real lengths, diameters and serial numbers.', shot: 'tally' },
-  'Work through **Checks** and **Build checklist**.',
-  { t: 'Open **Sheet**: pick the paper, fill in the title block, then save the PDF.', shot: 'sheet' }],
-  inputs: [inp('Type what to add or change', 'wsb_cmd', null, 'One entry or several lines. The key / moves to it. The first Enter shows a preview, the second makes the change.'),
-  inp('Size and weight, Bottom depth, Joint length', null, null, 'Start a string: sizes come from the pipe table. A blank joint length leaves the joints uncounted.'),
-  inp('Bottom of the string', null, null, 'Type a depth, then Land here: the last run of pipe is made longer or shorter to end there.'),
-  inp('Length, OD, ID, Move to depth', null, null, 'Selected row. A unit may follow the number. Tool sizes and ratings are blank until you enter them from the data sheet.'),
-  inp('Fluid in the well', null, null, 'Tally: gives the buoyed weight. It is not stored.')],
-  notDocumented: [{ pattern: '^wsb_(vt_\\w+|railb|zoom|rmstr)$', why: 'view tabs and toolbar buttons (the steps and parts)' }, { pattern: '^wsb_(addin|chstr)$', why: 'the add and Change buttons of a string (part inside)' }],
-  outputs: [o('Figures strip', 'Total depth, string bottom (with a string inside the tubing: of the active string), deepest shoe, tools, lines, open checks; each packer with its casing and its distance to the shoe and the perforations.'),
-  o('Tally', 'Code, item, length, top, bottom, joints, OD, ID, cumulative length; top TVD with a survey; weight in air and buoyed.'),
-  o('Results', 'Summary, casing programme, depths in the well, string tally and checks, for the PDF, PNG, CSV and workbook of the page. The content code in the summary changes with any stored detail of the well.')],
-  verdicts: [vd('✓', 'No open checks', 'Notes may remain: they list placeholders and blank sizes.'),
-  vd('✗', 'too wide', 'The tool does not pass the casing. Check both sizes.'),
-  vd('✗', 'below the total depth', 'Correct the depth of the row or the total depth.'),
-  vd('✗', 'There is a gap', 'The liner starts below the casing shoe: move the liner top up.'),
-  vd('⚠', 'needs a hydraulic control line', 'Add the line with the button under the check.'),
-  vd('⚠', 'The depth reference is not complete', 'Type for example “datum rkb 25 m”.')],
-  example: { title: 'A well in five lines', setup: ['Select **Describe it** and paste:', '“9-5/8 47 lb/ft casing to 8500 ft”, “7 29 lb/ft liner from 8300 ft to 10200 ft”, “3-1/2 9.3 lb/ft tubing to 9800 ft”, “packer at 8200 ft”, “nipple 50 ft above the packer”, one per line. **Draw this well**.'],
-  result: ['Three strings. The packer top is at {{8200|length}}, the nipple top at {{8148|length}}, the string bottom still at {{9800|length}}.', 'The pipe below the packer is {{1594|length}}: it gave {{6|length}} to the packer (a placeholder length).'],
-  check: { kind: 'compute', fn: 'WTS_schem_cmd.plan', args: [null, '9-5/8 47 lb/ft casing to 8500 ft\n7 29 lb/ft liner from 8300 ft to 10200 ft\n3-1/2 9.3 lb/ft tubing to 9800 ft\npacker at 8200 ft\nnipple 50 ft above the packer'],
-    expect: { ok: true, 'M2.strings.length': 3, 'M2.strings.2.rows.0.len_ft': 8148, 'M2.strings.2.rows.1.kind': 'nipple', 'M2.strings.2.rows.3.len_ft': 6, 'M2.strings.2.rows.4.len_ft': 1594 } } },
-  parts: [
-  { id: 'typing', title: 'Build by typing', what: ['Feet: “packer at 8200 ft”, “tubing 3-1/2 to 9800 ft”, “perforate 9900 to 9960 ft”. Metres: “packer at 2500 m”, “7 liner from 2500 m to 3200 m”, “nipple 20 m above the packer”.',
-    'Change what is there: “move the packer to 8150 ft”, “delete row 4”, “replace the packer with a retrievable packer”, “td 3300 m”. “Put packer at 8150 ft” beside a packer asks: one more, or move it. With a row selected, “length 9.6 m” sets a field.',
-    'A depth without a unit takes the unit of the page, as the preview says; next to one in the other unit it is refused. Quote marks hold a name. The ? lists the phrases.'],
-    steps: ['Type an entry and press Enter: the preview says what will change.', 'Press Enter again, or **Apply**.', 'For a whole well, use **Describe it**: one item per line. Nothing is drawn until every line reads.'],
-    tips: ['Part entries on one line with a semicolon.', 'Nipples: “XN nipple at 7000 ft, seal bore 2.75 in, id 2.65 in”. XN and RN are no-go nipples: the first use is asked, and so is a no-go bore that is missing or not smaller than the seal bore.', 'One entry is one Undo, as long as the page stays open.'] },
-  { id: 'library', title: 'Build from the library', what: ['**Add to the string** has buttons for the common tools and a full list below. The line under the buttons says where it goes. On a phone, select ⊕ to open the library.',
-    'Drag a tool onto the drawing to choose its depth, or select a row first: the tool goes below it. In the drawing, drag a tool to move it (by finger: select it first). **Template…** places a whole string; **Assembly…** holds the rows you kept.'] },
-  { id: 'tally', title: 'Paste a tally', what: ['Copy the rows with their heading row, units in the headings. Each row needs a name and a length, or a top and a bottom. Single joints of one pipe become one run.',
-    'Feet and inches in one cell (“30 ft 6 in”) are read; with one mark, as 30-6 or in two columns, the page asks. Lines without a name under a pipe are asked: joints of that pipe?',
-    'Joints that come out too short for feet are asked: are they metres? Then choose Metres for that column. Nothing is converted without you.'],
-    steps: ['Open **Tally** and select **Paste a tally…**.', 'Paste the rows. A table shows the meaning and unit of each column. Correct them there.', 'What the page assumed stands on a button: “Lengths are in feet: correct”. Press it only if true.',
-      'Choose: a new tubing or casing string, replace, insert, or only fill in maker, part and serial numbers.', 'Then select **Make the string** or **Replace the rows**. One Undo takes it back.'],
-    tips: ['**Copy the table** puts the tally on the clipboard.',
-      'Ditto marks (a quote mark, ditto, do) take the cell above, for names, sizes, weight, grade and the like. The preview shows the values and a note counts them.',
-      'Only filling in serial numbers: each goes to the row whose depth or length stands in its line. If that is not certain, or a number would be replaced, the page names the row and asks.'],
-    pitfalls: ['Two strings in one table are refused: paste each one alone, or write one line per string in **Describe it**.', 'Two numbers in one cell (30 6), and feet and inches in a typed line, are refused: write “30.5 ft”.'] },
-  { id: 'programme', title: 'Paste a casing programme', what: ['A table with one string per line: String, OD, Weight, Grade, Hole, Top, Shoe and Cement top, in feet or metres. **Paste a tally…** and **Describe it** both read it and show each column and the strings.'],
-    steps: ['Copy the table with its headings and paste it.', 'What was taken for granted stands on the button: press it if it is right.', 'Select Make the strings: all of them, or none, in one Undo.'],
-    tips: ['Surface under the cement top is the ground level or the seabed of the well: enter the depth reference first.', 'Rows of one string: choose **New casing string** instead.'],
-    pitfalls: ['A liner needs its top. Tubing, tools, open hole, vertical depths alone and a cement top outside its string are refused, and nothing is stored.', 'A connection, a drift or an ID column is named and not stored.'] },
-  { id: 'keep', title: 'The Keep depths rule', what: ['**Keep depths on** (the default): when a tool goes in, the nearest run of pipe below it that has no measured joints gives the length. The rows below that pipe keep their depths. When a tool goes out, such a run takes the length back.',
-    '**Keep depths off**: a plain tally. A sleeve of {{4|length}} put in at {{5000|length}} moves every row below it down by {{4|length}}.',
-    'A message names the pipe that gave the length and the rows that moved. With no such pipe, the rows below move too. Pipe with measured joints is only parted between two joints, so a tool may land a little off; the message gives both depths.'] },
-  { id: 'views', title: 'Simple view and True view', what: ['**Simple** shortens long runs of pipe, shown by break marks, so the tools stay readable. **True** draws the well along its path, with vertical depth and displacement at one scale, kick-off, build and hold, and a small plan view. Diameters are enlarged by the factor printed on the drawing.',
-    'Without a survey, True view is a straight vertical well. **Probe** reads the depth and the item at a point; the ⛶ button gives the drawing the whole window.'],
-    steps: ['Open the **Well** menu and select **Survey**.', 'Type the stations, select **Paste a survey…** (measured depth, inclination, azimuth), or **Import from Well Performance**.',
-      'After a paste check the columns, select **Put them in the table**, then **Use this survey**.', { t: 'Select **True**. Editing is the same in both views.', shot: 'true' }] },
-  { id: 'checks', title: 'Checks', what: ['**Checks** lists errors ✗, warnings ⚠ and notes: a tool too wide for its casing, no crossover between two pipe sizes, a string below the total depth, a valve without its control line, and others.',
-    'Select the text to go to the row. Some checks have a button that makes the change. **Dismiss** hides a check until its values change.'],
-    pitfalls: ['The fit uses the pipe body and the sizes you entered; couplings are not checked. A tool without an OD is not checked.',
-      'A no-go nipple with a seal bore and no ID: the seal bore is only the upper limit. Enter the ID of the no-go.'] },
-  { id: 'sheet', title: 'Sheet, exports and revisions', what: ['The sheet has the H2Oil logo, a frame, a title block, the drawing and the tables you tick. Well, field, client and rig come from [[clientinfo]]. **Drawing** chooses Simple view, True view or both.',
-    'Save it as PDF or PNG, or print it. The **File** menu also has the drawing alone, the tally workbook, CSV and a schematic file.',
-    '**Issue revision** under **Revisions** keeps a copy as Rev A, B and so on. Later changes are listed; sheet and reports say “A + changes”. **Bring back** restores a revision.'],
-    tips: ['Compare: under **Revisions** pick two revisions, or one and the drawing now, and select **Show**. You get before, after and a numbered list; the numbers stand on the drawings. Save PDF, Print and PNG then save the comparison. Only the last 3 issues keep a copy.',
-      'The words of a PDF sheet can be searched and copied; the drawing is a picture. Use Print for sharp lines.'],
-    pitfalls: [ 'The header Quick Report has the tables of this page, not the drawing.'] },
-  { id: 'assemblies', title: 'Assembly records and QR', what: ['A record is what was built in the workshop: items with serial numbers and measured lengths, [[glossary#makeup|make-up torque]], drift, tests, up to 6 pictures and sign-off. Torque ranges are entered from the data sheet; the page does not look them up.'],
-    steps: ['Select the rows of the assembly, without a gap, open **Assemblies** and select **From selected rows**, or **New record** and type the items from the top down.',
-      { t: 'Fill in **Items**, **Make-up**, **Drift** and **Tests**. The number on a tab counts its open points.', shot: 'rec' },
-      '**In the well** puts the assembly into the string or shows where it is.', 'In **Release** enter who releases it and the role, then select **Release as Rev A**. The record is locked; **Start Rev B** opens the next one.',
-      '**Print sheet** gives an A4 sheet with a QR code: record number, revision and fingerprint.'],
-    tips: ['The fingerprint shows if a release was changed afterwards. It is not a signature.', 'Serial numbers stay on the record, not in the tally of the string.'] },
-  { id: 'inside', title: 'A string inside the tubing', what: ['A velocity string, or coiled tubing for a job, inside the tubing. It has its own colour, row numbers and tally. Example well I-9 has one.',
-    'Type “velocity string 1.9 from 400 to 9000 ft”, or select **String inside the tubing** in the + menu beside the strings.',
-    'The summary gives its fit and end, the liquid in it, around it, above and below it, the flow areas, and its weight.'],
-    steps: ['Pick what it is, its size and what it hangs by: the wellhead, a hang-off packer (seals) or a hang-off tool (no seal).', 'Type the hang-off depth and the end depth. The form proposes the depth right below the safety valve. It says if the pipe passes the tubing, and which valve cannot close with it in place. Then select **Add it**.',
-      'Select its name in the toolbar: added tools, **Land here** and the tally then belong to this string.',
-      'To change it, use **Change Velocity string…** in the + menu. Or type “velocity string to 9000 ft”, or “set velocity string top to 500 ft”: the other end stays.'],
-    tips: ['Sending to [[wellperf]]: with a hang-off that seals, the flow goes up this string. Else the page asks: up this string or up the tubing. Coiled tubing for a job is not sent.', 'Coiled tubing: pick OD and wall from two lists; ID and weight follow. Confirm the size against the pipe certificate. “Check its loads” in the row panel opens [[integrity]].', 'When you remove the tubing, the page asks whether the string inside goes too.'],
-    pitfalls: ['The fit uses pipe bodies and the bores you entered: enter the bore of each valve and nipple.', 'The strength is not checked. [[wellperf]] works out no gas lift with it.'] },
-  { id: 'injection', title: 'Injection strings and line sizes', what: ['A small-bore injection string (capillary) inside the tubing: type “capillary string 1/4 x 0.049 in inside the tubing to 7000 ft, valve 1500 psi”, or choose **Injection string (small bore)** in **String inside the tubing**. It is drawn as a green line.',
-    'It is never the flow path. **Send the strings** leaves it out and says what it takes from the flow area. A safety valve it passes cannot close on it. Tools typed after it go on the tubing.',
-    'A line strapped outside can have a size and a valve setting too: “capillary line 1/4 x 0.049 in to row 5, valve 1500 psi”, or the line fields in **Well data** and the row panel. [[cheminj]] takes both kinds from the drawing.'],
-    pitfalls: ['Release 6.0 and older drop these marks and sizes when they save the well: update every device first.'] },
-  { id: 'wp', title: 'Send to Well Performance', what: ['The schematic and the [[wellperf]] model are two records: nothing passes until you select a button.'],
-    steps: ['Open the **Well** menu and select **Well Performance model**.', 'Check the pipe table under **To the Well Performance model**; tools are not sent.', 'Select **Send the strings**, then select it again to confirm. Undo here does not bring back the old strings of that model.', '**Import the strings** copies the other way; it asks before it replaces.'],
-    pitfalls: ['Sending is refused while that model holds integrity ratings. Clear them in [[integrity]] first.', 'Of two strings side by side, only the deeper one is sent. An upper completion that ends inside a lower one is sent with it; the shared length gets the smaller bore.',
-      'Perforations are not sent: if they differ by more than {{1|length}}, both intervals are named.'] }],
-  boldExempt: ['Simple', 'Make the string', 'Replace the rows', 'Paste a survey…', 'Import from Well Performance', 'Put them in the table', 'Use this survey', 'From selected rows', 'New record', 'Items', 'Make-up', 'Drift', 'Tests', 'In the well', 'Release', 'Release as Rev A',
-    'Start Rev B', 'Print sheet', 'Add it', 'Land here', 'Change Velocity string…', 'To the Well Performance model', 'Send the strings', 'Import the strings', 'Copy the table'],
-  tips: ['On a phone the ⋯ button in the toolbar opens the other menus.'],
-  pitfalls: ['Weights, volumes and fits are screening values, not a design check.', 'A survey holds up to 2,000 stations; a row is at most {{60000|length}} long.'],
-  noRefs: 'a drawing and tally tool: pipe sizes come from the pipe table of the app, no published method',
-  related: ['wellperf', 'integrity', 'casing', 'clientinfo'],
-  shots: [sw('view', 'desktop', 'viewport', 'Example well A-1: toolbar, command box, library, drawing with labels, checks', 'The Drawing view with example well A-1', { sample: 'a1' }, null, [sel(1, '#wsb_cmd'), rt(2, '[data-wsb-ext="lib"] .wsb-ext-t'), rt(3, '[data-wsb-ext="row"] .wsb-ext-t')]),
-  sw('phone', 'phone', 'viewport', 'The drawing on a phone: casing, valve, sleeve and packer with their depths', 'The drawing on a phone', { sample: 'a1' }, [{ scroll: '#wsb_draw' }]),
-  sw('true', 'desktop', '#wsb_draw', 'True view of example well D-4: the curved well with vertical depth, displacement, build and hold, and tool labels', 'True view: example well D-4 along its survey', { sample: 'd4', trueView: true }),
-  sw('tally', 'desktop', '[data-wsb-ext="tally"]', 'Tally of example well A-1 with codes, lengths, tops, bottoms, joints and sizes', 'The tally of the same well', { sample: 'a1', view: 'tally' }),
-  sw('sheet', 'desktop', '.wsh-p', 'Drawing sheet with frame, schematic, revision block and title block', 'The first drawing sheet', { sample: 'a1', type: 'paper a4 landscape', view: 'sheet' }, [{ click: '[data-act="full"]' }, { scroll: '.wsh-p' }], null, ['#wsb_tb']),
-  sw('rec', 'desktop', '[data-wsb-ext="shop"]', 'Assembly record with serial numbers and measured lengths', 'An assembly record: the items', { sample: 'a1', record: true })]
-};
-
-return { guides: { wellperf: wellperf, welldyn: welldyn, gasdeliv: gasdeliv, oilipr: oilipr, gaslift: gaslift, buildup: buildup, schematic: schematic } };
+return { guides: { wellperf: wellperf, welldyn: welldyn, gasdeliv: gasdeliv, oilipr: oilipr, gaslift: gaslift, buildup: buildup } };
 } });
 })();
 

@@ -6,6 +6,37 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 ---
 
 
+## 2026-12-25 — v6.3 "New header, a left menu that hides, units in the fields, help beside the page" (both platforms)
+
+First release of the new page layout (docs/UI-PLAN.md, with a record per step). The owner looked at trial pictures and said "Yes, build this layout", and also asked for a small icon that hides the left menu, an easier way to edit units and flows, less
+scrolling, help that opens at the tab in use, and new simulator pictures (CAD model and live P&ID, styles 1 and 5 of eight). 6.3 holds the shared parts on all 70 pages; inside the page every module keeps its present form until its own release (simulator,
+Well Schematic Builder and PRiSM next). The look stays: dark, orange, same menu groups in the same order. Built in four steps, each checked by people who had not built it and repaired: header and kit, units / dashboard / search, help panel, simulator pictures.
+No new page, no engine method (D17 does not apply), accounts files 66 to 69 unchanged, no server change, no DB migration. `acct-hash.js` counts 16 account blocks instead of 15, because the release notes hold one web-only item more (sha384-Xj1bYqsljtSjrQnDVC4u4b9yc9zvaPJeTAN+4wtPmHg1RxSkGPpvitjsvxXGr648); the other 15 blocks are those of 6.2.2.
+
+- **Same numbers**: `ui-check.js --compare` opens the page of 6.2.2 and the new one side by side, does the same on both (Calculate, example, typed values, second values, edge values, own tabs and folds, Field units and Metric with 1,5, left menu
+  hidden, help open) and compares report, hashes, page state, CSV, JSON, project file and what stands on the page: 1042 states, 31,113 report rows on 70 pages. Wanted differences stand with their reason in `tests/_ui63-allowed.js`: the Job
+  card of the dashboard is one line, and the pressure drop over LCV-201 in the report of the simulator follows 1,5.
+- **Kit** `29-ui-kit.js` (Round 6, first in the list; its CSS block stands in the page between UI63:START and END): `WTS_ui` (strip, committed, settle, refuse, stale, answers, menu, more, seg, fold, room, take …), `WTS_panes` (tabs whose closed panes stay
+  readable for report and autosave), `WTS_sidebar`, `WTS_header`, `WTS_takeFrom`. Strip, answers and panes are built and tested; the first pages that show them come with 6.4.
+- **Header**: one line of 52 px instead of 175–330 px on every page. Save with an arrow (New, Open…, Save As…, device and cloud line), Units menu (Field units | Metric, 1,5, standard conditions, metric gas basis, site atmospheric pressure), PDF with an arrow (Workbook,
+  Charts, CSV, JSON, Copy results), Quick Report, one search box (pages, commands of the header, fields of the open page), ⚙, ?. The mark in Save: green = equal to the project file, half yellow = changed since, ring = no file yet; it follows each well. On the phone all of it is behind the three dots.
+- **Left menu**: the icon beside the logo hides it, the button at the left end of the title line shows it over the page, Keep open docks it (`wts_ui_nav_hidden`, per device).
+- **Unit buttons** (22-units): the unit in a field is a button; a unit pressed there is the one the number is read in. `WTS_units.unitButtons(root)`. Entries half typed are finished before a page, a unit system or a well changes (`WTS_ui.settle`):
+  before, 15,168 kPa typed in Metric and followed at once by a link could be stored as 319 psig.
+- **Dashboard**: one list of all pages in the menu groups, what needs a look on top (inputs changed after the calculation, results that do not pass), last report, recent pages.
+- **Old results**: one mark in the title line and a pale result on every page, also after Calculate is still to be pressed. A full device storage is said until the values are safe; Save takes the values of the screen even then.
+- **Help panel** `49-calc-help-dock.js` (`WTS_help.dock`, `WTS_help.resolve()`): ? and F1 open the help beside the page at the step or tab in use, quick start first; a field name in the help shows the field; an example can be loaded and one's own values
+  come back with one press or on leaving the page (kept per well and page, `wtspref_help_ex`; event `wts:page-leave`). Sheet from the bottom on phones and in narrow windows. New topics (`48-calc-help-t-*.js`): Getting started, AGA-3, Oil & Gas Rate, MCF & Shrinkage,
+  Choke Flow Rates, Dual Choke, Choke Conversions, Solution GOR, Bottoms Up Time, Separator Retention, Unit Conversions; all other pages show their present guide.
+- **Simulator pictures as a preview** (View → Picture, simulator page and Mini WellOS): CAD model `49-calc-simview-cad.js` and live P&ID `49-calc-simview-pid.js` behind one door `49-calc-simview.js` (`WTS_simView`), both fed by the rig view `40-calc-simrig.js`
+  (`WTS_simRig`: what stands where, states, alarms with their cause, flows, colours). Checked over all 594 arrangements of the spread, 83 alarms and 70 frozen cases (`simview-bench.js`, `simview-check.js`, tests simrig-*, simview-*). Today's 3D view and drawing stay the ones that open.
+- **Gates**: `ui-check.js` (`--compare`, `--layout` at 13 sizes, `--keys`, `--tasks`, `--access`, `--app`; pages' own tabs in `ui-check-tabs.js`, limits in `tests/_ui63-limits.js`: findings of pages that wait for their new form are counted and may only go down).
+  `help-shots.js --check` works through the routes in child processes and no longer runs out of memory; `help-shots.test.js` passes in a normal run.
+- Known limits: pages keep their present form inside, so the long ones still scroll; on pages without new topics many fields have no line of their own in the help; while an example stands on the page, Save and reports take the example (the line under
+  the button says so); in a window under 1,000 px the help sheet covers the lower part of an open dialog; the flow-period drawings of PRiSM and the state strip of Well Dynamics keep the size of their first drawing when the window changes;
+  two texts of the flowline and simulator reports keep their old wording; checked in Chromium only, at computer, tablet and phone size — no WebKit, no device, no screen reader.
+- Pictures: all taken again with the new header (234 files, 9,113,252 bytes). Text of the help 529.2 kB raw / 182.7 kB packed (caps) (caps raised by the measured need inside the limit of the plan, 650 / 230 kB; owner sign-off pending). Counts: 4598 tests in 481 files; page 20.32 MB, new size baseline.
+
 ## 2026-12-25 — v6.2.2 "PRiSM and well pages corrected" (both platforms)
 
 Second half of the fault fixes from the page-by-page audit. Two lanes on 3619d74 (6.2): v62/faults-P (PRiSM) and v62/faults-W (well pages), each reviewed and repaired, merged onto 6.2.1 (v62/r622), checked against 6.2.1 by someone who did not build

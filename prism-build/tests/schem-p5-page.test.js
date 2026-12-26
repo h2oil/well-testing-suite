@@ -19,7 +19,8 @@ const P = (app) => app.win.WTS_schem_page, N = (app) => app.win.WTS_schem_shop, 
 const rec = (app, i) => N(app).list(M(app))[i || 0], raw = (app) => app.win.localStorage.getItem(KEY);
 const view = (app) => app.find('[data-wsb-ext="shop"] .wsb-ext-b');
 function open(app) { app.click(app.find('#sidebar .nav-btn[data-p="schematic"]')); app.flush(300); app.click(app.find('[data-act="view"][data-v="assemblies"]')); app.flush(20); }
-function act(app, name, v) { const b = view(app).querySelectorAll('[data-act="sh-' + name + '"]').filter((x) => v == null || x.getAttribute('data-v') === String(v))[0]; if (!b) throw new Error('no button sh-' + name + ' ' + v); app.click(b); app.flush(20); }
+// 'new' stands in the tool row (its main button on this tab)
+function act(app, name, v) { const b = (name === 'new' ? app.el('wsb_tb') : view(app)).querySelectorAll('[data-act="sh-' + name + '"]').filter((x) => v == null || x.getAttribute('data-v') === String(v))[0]; if (!b) throw new Error('no button sh-' + name + ' ' + v); app.click(b); app.flush(20); }
 function fld(app, at) { const e = view(app).querySelectorAll('[data-at]').filter((x) => x.getAttribute('data-at') === at)[0]; if (!e) throw new Error('no field ' + at); return e; }
 function set(app, at, v) { app.input(fld(app, at), v); app.flush(20); }
 function say(app, t) { const el = app.el('wsb_sh_cmd'); app.input(el, t, { change: false }); app.key(el, 'Enter'); app.flush(10); }
@@ -33,7 +34,7 @@ module.exports = [
     act(app, 'new'); assert.strictEqual(rec(app).no, 1); const before = raw(app); say(app, 'pup joint 10 ft; landing nipple'); assert.strictEqual(raw(app), before, 'the first Enter shows a preview'); assert.ok(/Add Pup joint, 10\.00 ft, as item 1/.test(app.el('wsb_sh_pv').textContent));
     app.key(app.el('wsb_sh_cmd'), 'Enter'); app.flush(20); assert.deepStrictEqual(plain(rec(app).rows.map((r) => r.kind)), ['pup', 'nipple']); assert.strictEqual(app.el('wsb_sh_cmd').value, '');
     say(app, 'blorp'); assert.ok(/no item called/.test(app.el('wsb_sh_pv').textContent)); P(app).undo(); app.flush(20); assert.strictEqual(rec(app).rows.length, 0); P(app).undo(); app.flush(20); assert.strictEqual(raw(app), null); assert.ok(/No assembly records yet/.test(view(app).textContent), 'the editor of a record that is gone closes');
-    assert.deepStrictEqual(Array.from(Object.keys(app.win.localStorage)).filter((k) => /schem|shop/.test(k)), []); errs(app, assert);
+    assert.deepStrictEqual(Array.from(Object.keys(app.win.localStorage)).filter((k) => /schem|shop/.test(k) && k !== 'wtspref_tab_schematic'), []); errs(app, assert);
   } },
   { name: 'SU2 fields in Metric, refusals, selects after an undo', wp: 'WSB-P5', run(app, assert) {
     open(app); make(app); const id = rec(app).rows[0].id, row = () => rec(app).rows[0];

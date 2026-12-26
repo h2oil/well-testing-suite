@@ -143,7 +143,7 @@ const HOST = [
       const item = (id) => app.el(id).closest('.fg-item'), lab = (id) => String(item(id).querySelector('label').textContent);
       assert.strictEqual(lab('wts_sepByDest'), X.LABELS.sepByDest);
       assert.strictEqual(lab('wts_sepByP'), X.LABELS.sepByP);
-      assert.ok(app.el('wts_sepByDest').closest('.card').querySelector('.card-title').textContent === 'Dynamic Simulation', 'in the Dynamic Simulation card');
+      assert.ok(app.el('wts_sepByDest').closest('.card').querySelector('.card-title').textContent === 'Equipment data', 'in the Equipment data card'); // 6.4: one card for the data of all equipment, a row for each
       const opts = Array.from(app.el('wts_sepByDest').querySelectorAll('option')).map((o) => [o.getAttribute('value'), String(o.textContent)]);
       // v4.1 (2026-11-09, DECISIONS 1): the surge tank T-201 first and selected, then the v3.3.3 options
       assert.deepStrictEqual(opts, [['surge', 'Surge tank T-201']].concat(Object.keys(X.LABELS.sepByDestOptions).map((k) => [k, X.LABELS.sepByDestOptions[k]])), 'destination options');

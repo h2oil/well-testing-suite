@@ -1,4 +1,4 @@
-// The door to the pictures of the simulator (49-calc-simview.js; contract 1.2 to 1.8): the queue, the choice of a picture, the check of the handle, the codes of
+// The door to the pictures of the simulator (49-calc-simview.js; contract 1.2 to 1.8): the queue, the standard of the release and the choice of a picture, the check of the handle, the codes of
 // every way to fail, the shared style sheet, today's 3D view behind the same handle, building in steps, the report canvas.
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -20,18 +20,19 @@ module.exports = [
       const Q = "var WTS_simView = globalThis.WTS_simView || { _q: [], register: function (d) { this._q.push(d); } }; globalThis.first = WTS_simView;" +
         "first.register({ id: 'pid', kind: '2d', label: 'P&ID', ready: false, needs: [], mount: function () {} }); first.register({ id: 'pid', kind: '2d', label: 'second', ready: true, needs: [], mount: function () {} }); first.register({ id: 'cad', kind: '3d', ready: false, needs: [], mount: function () {} });";
       const a = run(Q); assert.ok(a.V === a.G.first, 'the object the pictures hold is the door'); assert.strictEqual(a.V.def('pid').label, 'P&ID', 'the first wins'); assert.strictEqual(a.V.def('cad'), null); assert.ok(/"cad".*"label"/.test(a.out.join()), a.out.join());
-      assert.strictEqual(a.V._q, undefined); a.V.register({ id: 'iso', kind: '3d', label: 'Iso', ready: false, needs: [], mount() {} }); assert.strictEqual(Array.from(a.V.list()).map((x) => x.id + (x.ready ? '+' : '-')).join(), 'pid-,iso-,classic3d+,classic2d+', 'today\'s pictures last');
+      assert.strictEqual(a.V._q, undefined); a.V.register({ id: 'iso', kind: '3d', label: 'Iso', ready: false, needs: [], mount() {} }); assert.strictEqual(Array.from(a.V.list()).map((x) => x.id + (x.ready ? '+' : '-')).join(), 'pid-,iso-,classic3d+,classic2d+', 'the picture that opens first, the views of before last');
       const v = a.V.version; vm.runInContext(BODY, a.G); assert.ok(a.G.WTS_simView === a.V && a.V.version === v && a.V.def('iso'), 'loaded twice');
       const b = run(); assert.strictEqual(b.V.pick('3d', 'cad'), 'classic3d'); assert.strictEqual(b.V.isSupported('classic3d'), false, 'no 3D module'); assert.strictEqual(b.V.isSupported('classic2d'), true); assert.strictEqual(Array.from(b.V.METHODS).join(' '), METHODS.join(' '));
     }
   },
   {
-    name: 'SVD2 pick: the wanted one when it is ready and works here, else the default of the kind, else today\'s; picTest opens what is not ready', wp: WP, opts: false,
+    name: 'SVD2 pick: the wanted one when it is ready and works here, else the standard of this release (the CAD model and the P&ID since 6.4), else the classic view; plain names, the standard first, the classic one last', wp: WP, opts: false,
     run(app, assert) {
       const c = vm.createContext({ console: { warn() {}, error() {} } }); vm.runInContext(BODY, c); const V = c.WTS_simView; let gl = true; c.WTS_3d = { isSupported: () => gl };
       const cad = pic('cad', '3d'), pid = pic('pid', '2d'), iso = pic('iso', '3d', { ready: true }); [cad, pid, iso].forEach((d) => V.register(d));
-      assert.strictEqual([V.pick('3d', 'cad'), V.pick('2d', 'pid'), V.pick('3d'), V.pick('3d', 'iso'), V.pick('3d', 'cad', true), V.pick('2d', undefined, true), V.pick('2d', 'classic2d', true)].join(), 'classic3d,classic2d,classic3d,iso,cad,pid,classic2d');
-      cad.ready = pid.ready = true; assert.strictEqual([V.pick('3d'), V.pick('2d'), V.pick('3d', 'pid'), V.pick('2d', 'cad'), V.pick('3d', 'gone'), V.pick('3d', 'classic3d')].join(), 'cad,pid,cad,pid,cad,classic3d', 'never a picture of the other kind');
+      assert.strictEqual([V.pick('3d', 'cad'), V.pick('2d', 'pid'), V.pick('3d'), V.pick('3d', 'iso'), V.pick('3d', 'cad', true)].join(), 'classic3d,classic2d,classic3d,iso,classic3d', 'one that is not ready never shows');
+      cad.ready = pid.ready = true; assert.strictEqual([V.pick('3d'), V.pick('2d'), V.pick('3d', ''), V.pick('3d', 'cad'), V.pick('2d', 'pid'), V.pick('3d', 'pid'), V.pick('2d', 'cad'), V.pick('3d', 'gone'), V.pick('3d', 'classic3d')].join(), 'cad,pid,cad,cad,pid,cad,pid,cad,classic3d', 'no choice = the standard; a view of before chosen by hand stays; never a picture of the other kind');
+      const names = (V1, k) => Array.from(V1.list(k)).map((p) => p.label + (p.standard ? '*' : '')).join(); assert.strictEqual(names(V, '3d') + ' | ' + names(V, '2d'), 'CAD*,ISO,Classic 3D | PID*,Classic 2D'); assert.strictEqual(JSON.stringify(V.DEFAULTS), '{"3d":"cad","2d":"pid"}');
       gl = false; assert.strictEqual([V.pick('3d', 'cad'), V.pick('2d', 'pid')].join(), 'classic3d,pid', 'without graphics'); assert.strictEqual([V.isSupported('cad'), V.isSupported('pid'), V.isSupported('gone')].join(), 'false,true,false');
       cad.isSupported = () => { throw new Error('x'); }; assert.strictEqual(V.isSupported('cad'), false);
     }

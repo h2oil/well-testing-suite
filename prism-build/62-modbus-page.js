@@ -178,7 +178,7 @@ function tagsHtml(c, tagErrors) {
             '<td style="text-align:center">' + chk('tag', t.id, 'log', t.log !== false, ' title="Log this tag to the historian"') + '</td>' +
             '<td>' + inp('tag', t.id, 'logDeadband', t.logDeadband, 'number', 'mb-w-s', ' min="0" step="any" title="Historian log deadband (engineering units)"') + '</td>' +
             '<td>' + inp('tag', t.id, 'logMinMs', t.logMinMs, 'number', 'mb-w-s', ' min="0" step="100" title="Minimum historian log interval (ms)"') + '</td>' +
-            '<td>' + sel('tag', t.id, 'gasBase', opt('', 'Not named', t.gasBase) + Object.keys(M.GAS_BASES || {}).map(function (k) { return opt(k, M.GAS_BASES[k].label, t.gasBase); }).join(''), ' title="Standard conditions of a gas volume / rate tag: the value is referred to the app scf base (Std)"') + '</td>' +
+            '<td>' + sel('tag', t.id, 'gasBase', opt('', 'Not named', t.gasBase) + Object.keys(M.GAS_BASES || {}).map(function (k) { return opt(k, M.GAS_BASES[k].label, t.gasBase); }).join(''), ' title="Standard conditions of a gas volume / rate tag: the value is referred to the standard conditions of the app (Units menu)"') + '</td>' +
             '<td>' + (t.type === 'bool' ? '<span class="mb-q-init">—</span>' : inp('tag', t.id, 'flatS', t.flatS || 0, 'number', 'mb-w-s', ' min="0" max="86400" step="1" title="Flat-line alarm window (s); 0 = off"') +
                 inp('tag', t.id, 'flatBand', t.flatBand || 0, 'number', 'mb-w-s', ' min="0" step="any" title="Flat-line band (engineering units): the alarm is raised when the readings stay within it for the whole window"')) + '</td>' +
             '<td>' + inp('tag', t.id, 'desc', t.desc, 'text', 'mb-w-l') + '</td>' +
@@ -911,7 +911,7 @@ function createController(root, n0) {
         b.innerHTML = '<button class="btn ' + (monitor ? 'btn-secondary' : 'btn-primary') + ' mb-btn-s" data-act="monitor">' + (monitor ? '■ Stop live monitor' : '▶ Start live monitor') + '</button>' +
             '<button class="btn btn-secondary mb-btn-s" data-act="pause">' + (paused ? '▶ Resume polling' : '❚❚ Pause polling') + '</button>' +
             (monitor ? '<button class="btn btn-secondary mb-btn-s" data-act="pollnow">Poll now</button>' : '') +
-            (monitor ? '<button class="btn btn-secondary mb-btn-s" data-act="liveunits" title="Live values as recorded (tag units) or converted to the app units (Imperial / Metric)">Live values: ' + (M.displayMode && M.displayMode() === 'app' ? 'app units' : 'tag units') + '</button>' +
+            (monitor ? '<button class="btn btn-secondary mb-btn-s" data-act="liveunits" title="Live values as recorded (tag units) or converted to the app units (Field units / Metric)">Live values: ' + (M.displayMode && M.displayMode() === 'app' ? 'app units' : 'tag units') + '</button>' +
                 (s && s.totals && s.totals().length ? '<button class="btn btn-secondary mb-btn-s" data-act="totreset" title="Cumulative volumes of the rate tags back to zero">Reset totals</button>' : '') : '') +
             devs.map(function (d) { return '<span class="mb-pill"><span class="mb-dot ' + esc(d.status) + '"></span>' + esc(d.name) + ' · ' + esc(d.status) + (d.lastOk ? ' · ' + fmtTime(d.lastOk) : '') + '</span>'; }).join('') +
             (paused ? '<span class="mb-pill"><span class="mb-dot paused"></span>Polling paused</span>' : '');

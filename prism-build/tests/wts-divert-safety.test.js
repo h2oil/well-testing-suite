@@ -28,6 +28,7 @@ function balanced(assert, st, where) {
   assert.ok(Math.abs(m.oil) < 1e-9 && Math.abs(m.water) < 1e-9 && Math.abs(m.gas) < 1e-9, where + ': mass balance ' + JSON.stringify(m));
 }
 function openWts(app) {
+  require('./_harness.js').classicPictures(app);   // the classic pictures are the subject here
   const b = app.find('.nav-btn[data-p="wts"]');
   if (!b) throw new Error('no Well Test Simulator sidebar button');
   app.click(b); app.flush(500);

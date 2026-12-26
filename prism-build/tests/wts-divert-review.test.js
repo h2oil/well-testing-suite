@@ -16,6 +16,7 @@ function sim(app, o, flow) { const S = app.win.WTS_sim; if (!S) throw new Error(
 function alarmIds(st) { return st.alarms.map((a) => a.id); }
 function lcg(seed) { let s = seed >>> 0; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); }
 function openWts(app) {
+  require('./_harness.js').classicPictures(app);   // the classic pictures are the subject here
   const b = app.find('.nav-btn[data-p="wts"]');
   if (!b) throw new Error('no Well Test Simulator sidebar button');
   app.click(b); app.flush(500);

@@ -142,20 +142,18 @@ module.exports = [
     }
   },
   {
-    name: 'SWEEP31 3D toolbar "Labels" opens a menu with All / Equipment / Off; choosing one sets the label mode',
+    name: 'SWEEP31 View ▾ of the 3D picture has Labels: All / Equipment / Off; choosing one sets the label mode',
     wp: WP, opts: OPTS, integration: true,
-    run(app, assert) {
-      app.click(navBtn(app, 'wts')); app.flush(800);
-      const b = app.find('#wts_viz [data-act="labels"]');
-      assert.ok(b && b.getAttribute('aria-haspopup') === 'true', 'menu button');
-      app.click(b); app.flush(60);
-      const items = app.findAll('.wtsl-menu [data-act="labelset"]');
+    async run(app, assert) {
+      const K = require('./_wts-frame.js'); require('./_simview-stand.js').classic3d(app);
+      app.click(navBtn(app, 'wts')); await app.flushAsync(800);
+      const items = Array.from(K.open(app, 'view').querySelectorAll('[data-act="labelset"]'));
       assert.strictEqual(items.length, 3, 'three label modes');
       const off = items.find((x) => /Off/.test(text(x)));
       app.click(off); app.flush(60);
       const prefs = JSON.parse(app.win.localStorage.getItem('h2viz3d_prefs') || '{}');
       assert.strictEqual(prefs.labels, off.getAttribute('data-v'), 'label mode saved');
-      assert.strictEqual(app.findAll('.wtsl-menu').length, 0, 'menu closed');
+      assert.ok(!K.isOpen(app, 'view'), 'menu closed');
     }
   }
 ];

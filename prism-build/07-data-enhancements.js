@@ -1299,6 +1299,8 @@
 
         // a workspace mode brings its own examples: ext.examples() = rows of a menu
         var EX = typeof PRiSM_activeModeExt === 'function' && PRiSM_activeModeExt(), UX = W.WTS_ui;
+        // rate data (6.4): a decline to try beside the drawdown, which leaves this kind of data
+        if (!EX && W.PRiSM && W.PRiSM.mode === 'decline') EX = { examples: function () { return [{ label: 'Decline of one year (rates and pressure)', run: _loadDecline }, { label: 'Drawdown (a pressure test)', run: _loadDemo }]; } };
         EX = EX && typeof EX.examples === 'function' && UX && UX.menu ? EX : null;
         // The cards of step ① (6.4): file, paste and columns at the left, what was read at the right. Each card carries the small tabs it
         // belongs to (PRiSM_VIEWS in 01), so all of them stand in the page whatever is open.
@@ -1553,6 +1555,21 @@
         if (W.WTS_ui && W.WTS_ui.done) W.WTS_ui.done('Rate table cleared.', { undo: function () { _setRates(was); } });
     }
     if (typeof W.addEventListener === 'function') ['prism:dataset-loaded', 'prism:dataset-cleared', 'prism:period-changed', 'prism:well-changed'].forEach(function (t) { W.addEventListener(t, function () { if (_byId('prism_use_note')) _useNotes(); }); });
+
+    // 13 monthly rows of 800 STB/d falling by 0.002 a day at a steady 1,500 psia, with the well values that belong to them: volume in place
+    // q_i / (D·c_t·(p_i − p_wf)) = 10.58 MMSTB, all that can be produced q_i / D = 400,000 STB (help: rta, tc, forecast)
+    function _loadDecline() {
+        var L = ['time (d),oil rate (STB/d),pressure (psia)'];
+        for (var i = 0; i < 13; i++) { var t = i ? 30 * i : 1; L.push(t + ',' + Math.round(800 * Math.exp(-0.002 * t)) + ',1500'); }
+        var txt = L.join('\n'), ta = _byId('prism_data_paste'), nm = 'Example: decline of one year';
+        if (ta) ta.value = txt;
+        _persistText(txt); _rememberName(txt, nm);
+        var ds = _enhParse(txt, { source: 'paste', name: nm });
+        if (ds && ds.t && typeof W.PRiSM_setWell === 'function') W.PRiSM_setWell({ pi: 4200, h: 42, phi: 0.19, B: 1.28, mu: 0.9, ct: 1.4e-5, rw: 0.354 }, { source: 'sample' });
+        var fnl = _byId('prism_data_filename'); if (fnl) fnl.textContent = '';
+        _closePaste(); _renderRateOnlyBanner(W.PRiSM_dataset);
+        return ds;
+    }
 
     function _loadDemo() {
         var ds = null;

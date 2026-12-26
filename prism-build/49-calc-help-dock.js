@@ -14,7 +14,7 @@
   var HAS = !!(D && D.body && typeof D.addEventListener === 'function' && typeof D.querySelector === 'function');
   function $(id) { return D && D.getElementById ? D.getElementById(id) : null; }
   function q(s, r) { return (r || D).querySelector(s); }
-  function vis(e) { return !!(e && e.isConnected !== false && e.getClientRects && e.getClientRects().length); }
+  function vis(e) { return !!(e && e.isConnected !== false && e.getClientRects && e.getClientRects().length && !e.closest('.wts-pane-off')); }      // a closed tab of a module keeps its width
   function txt(e) { return String((e && e.textContent) || '').replace(/\s+/g, ' ').trim(); }
   function arr(v) { return Array.isArray(v) ? v : v == null || v === '' ? [] : [v]; }
   function low(s) { return String(s || '').toLowerCase(); }
@@ -33,19 +33,14 @@
       [/lab/i, 'labmatch'], [/drop-out|emulsion/i, 'rv'], [/^inflow/i, 'inflow'], [/gas-lift (valve|design)/i, 'gldesign'], [/gas-lift perf/i, 'gaslift'], [/^esp|pump/i, 'esp'], [/^temperature$/i, 'temp'], [/flow-regime|correlations/i, 'corr'],
       [/liquid loading/i, 'loading'], [/^choke$/i, 'choke'], [/sensitivity/i, 'study'], [/surface and solve|bean schedule/i, 'design']],
     welldyn: [[/^lift/i, 'lift'], [/^cases|export/i, 'record']],
-    modbus: [[/^devices/i, 'devices'], [/^tags/i, 'tags'], [/writes/i, 'writes'], [/^import/i, 'io'], [/setup guide|simulator|register map|web|modbus rtu|ios app|hardware|troubleshooting/i, 'setup']],
-    schematic: [[/^checks|checklist/i, 'checks']],
-    wts: [[/^rig-up/i, 'rigup'], [/./, 'inputs']]
+    modbus: [[/^devices/i, 'devices'], [/^tags/i, 'tags'], [/writes/i, 'writes'], [/^import/i, 'io'], [/setup guide|simulator|register map|web|modbus rtu|ios app|hardware|troubleshooting/i, 'setup']]
   };
   // Parts found by what the last press was in: [selector, part, 'open' = it only has to be on the screen].
   var WHERE = {
-    schematic: [['#wsb_vt_tally[aria-selected=true]', 'tally', 'open'], ['#wsb_vt_sheet[aria-selected=true]', 'sheet', 'open'], ['#wsb_vt_assemblies[aria-selected=true]', 'assemblies', 'open'], ['.wsb-cmdin,.wsb-cmdx,#wsb_cmd_pv,#wsb_help', 'typing'], ['#wsb_rail,#wsb_railb', 'library'], ['#wsb_vm', 'views']],
-    wts: [['#wtsl_tb [data-act=rigmenu]', 'rigup'], ['#wtsl_tb [data-act=alarms],#wtsl_tb [data-act=esd],#wtsl_alarm', 'alarms'], ['#wtsl_tb', 'toolbar'], ['#wtsl_hud', 'hud'], ['#wtsl_card', 'cards'], ['#wtsl_rigup', 'rigup'], ['#wtsl_stage,#wtsl_trends', 'views']],
     bottomsup: [['#circ_root', 'circ']],
     modbus: [['#mbc_tpl', 'template'], ['#mbc_guide', 'setup']],
     welldyn: [['#wd_tab_lift', 'lift'], ['#wd_liftcard', 'lift']]
   };
-  var CARD3 = [[/DS-101/, 'desander'], [/T-202/, 'surge2'], [/CK-102/, 'ck2'], [/FT-201|LP flare/i, 'lp']];      // equipment card of the simulator
   // Step of the page → part. Only parts that are the step; a part on one card of a step (PVT correlations, more inflow models) comes with that card (BYNAME).
   var STEP = { wellperf: ['', '', '', '', 'gaslift', 'design', 'match', ''] };
   // Lines of a quick start by a word in them, where the guide has no part of its own.
@@ -62,7 +57,7 @@
     if (!HAS) return out;
     out.at = root ? [].filter.call(root.querySelectorAll('[role=tab][aria-selected=true],[aria-current=step]'), vis).map(function (x) { return x.id || txt(x); }).join('|') : '';
     var dl = [].filter.call(D.querySelectorAll('[role=dialog][data-help],dialog[data-help],.wts-p[data-help]'), vis).pop();
-    if (dl) { out.over = dl; k = full(r, dl.getAttribute('data-help')); if (good(k)) { out.key = k; return out; } }
+    if (dl) { out.over = dl; k = full(r, dl.getAttribute('data-help')); if (good(k)) { out.key = k; if (last && last.id && dl.contains(last) && /^(INPUT|SELECT|TEXTAREA)$/.test(last.tagName)) out.field = last.id; return out; } }
     for (i = 0; i < OVER.length; i++) {
       e = [].filter.call(D.querySelectorAll(OVER[i][0]), vis)[0]; if (!e) continue;
       out.over = e; a = OVER[i][1].split('~'); if (a[0]) out.key = a[0]; if (a[1]) out.lit = a[1];
@@ -81,10 +76,7 @@
   }
   function old(r, L, tabs) {                          // pages without data-help
     var W = WHERE[r] || [], N = BYNAME[r] || [], i, n = L ? L.closest('[role=tab],#wp_trtabs button,#wpb_tabs button') : null;
-    for (i = 0; i < W.length; i++) if (W[i][2] === 'open' ? vis(q(W[i][0])) : L && L.closest(W[i][0])) {
-      if (W[i][1] === 'cards') { var c = txt($('wtsl_card')), h = CARD3.filter(function (x) { return x[0].test(c.slice(0, 60)); })[0]; return h ? h[1] : 'cards'; }
-      return W[i][1];
-    }
+    for (i = 0; i < W.length; i++) if (W[i][2] === 'open' ? vis(q(W[i][0])) : L && L.closest(W[i][0])) return W[i][1];
     if (n && n.closest('#wpb_tabs')) return 'studies';
     if (L && !L.closest('#wp_steps')) { n = n ? txt(n) : boxOf(L); for (i = 0; n && i < N.length; i++) if (N[i][0].test(n)) return N[i][1]; }
     if (STEP[r] && (!L || L.closest('#wp_steps'))) { var st = q('#wp_steps [aria-current=step]'); if (st) return STEP[r][+st.getAttribute('data-step')] || ''; }
@@ -213,7 +205,7 @@
     if (g && g.style) { var p = on && sheet && !lies ? box.offsetHeight + 'px' : ''; g.style.paddingBottom = p; g.style.scrollPaddingBottom = p; }
   }
   var held = false;
-  function home(dl) { var m = q('.main'); if (m && m.parentNode) m.parentNode.insertBefore(box, m.nextSibling); else D.body.appendChild(box); try { dl.close(); } catch (x) { /* not modal */ } dl.remove(); }
+  function home(dl) { var m = q('.main'), n = m && m.nextSibling; if (m && m.parentNode) m.parentNode.insertBefore(box, n === box ? box.nextSibling : n); else D.body.appendChild(box); try { dl.close(); } catch (x) { /* not modal */ } dl.remove(); }
   function sync() { var b = $('pgHelpBtn'); if (b) { b.setAttribute('aria-expanded', on ? 'true' : 'false'); b.setAttribute('aria-controls', 'help_dock'); } }
   function fit() { if (G.WTS_ui && G.WTS_ui.refit) G.WTS_ui.refit(); else if (G.dispatchEvent && G.Event) G.dispatchEvent(new G.Event('resize')); }
 
@@ -235,7 +227,7 @@
   }
   function toggle() {                                 // ? and F1
     if (!HAS || route() === 'help') return false;
-    if (on && !pin) return close();
+    var now = card(resolve().key); if (on && !pin && (!now || !cur || now.key === cur.key)) return close();      // something else is open by now (a dialog opened by a key): its help first, the next F1 closes
     if (on) { pin = null; var r = resolve(), c = card(r.key); if (c) { place(r.over); show(c); light(r); } return true; }
     return open();
   }
@@ -331,14 +323,14 @@
     else if (b.hasAttribute('data-help-go')) { var h = b.getAttribute('data-help-go'), z = b.getAttribute('data-help-sec'); go(h + (z ? ':' + z : ''), z); }
     else if (b.hasAttribute('data-help-open')) { if (G.WTS_nav) G.WTS_nav(b.getAttribute('data-help-open')); }
     else if (b.hasAttribute('data-help-ex')) example();
-    else if (b.hasAttribute('data-help-field')) { var f = $(b.getAttribute('data-help-field')); if (f && G.WTS_panes) { if (sheet && fullH) { fullH = false; place(resolve().over); } G.WTS_panes.reveal(f, { ring: true }); if (pin) pin = resolve(); light({ field: f.id }); } else if (!f && G.WTS_ui && G.WTS_ui.say) G.WTS_ui.say('This field is not on the page now'); }
+    else if (b.hasAttribute('data-help-field')) { var f = $(b.getAttribute('data-help-field')); if (f && G.WTS_panes) { if (sheet && fullH) { fullH = false; place(resolve().over); } G.WTS_panes.reveal(f, { ring: true }); last = f; if (pin) pin = resolve(); light({ field: f.id }); } else if (!f && G.WTS_ui && G.WTS_ui.say) G.WTS_ui.say('This field is not on the page now'); }
   }
 
   H.resolve = resolve;
   H.dock = { open: open, close: close, isOpen: function () { return on; }, topic: function () { return cur ? cur.key : null; }, toggle: toggle, secs: function (k) { var c = card(k); return c ? c.secs : null; }, card: card };
   if (!HAS) return;
-  D.addEventListener('focusin', function (e) { var b = $('pgBody'); if (b && e.target && b.contains(e.target)) { last = e.target; follow(); } });
-  D.addEventListener('click', function (e) { var b = $('pgBody'), t = e.target; if (on && t && t.closest && t.closest('#wts_dec_comma')) again(); if (b && t && t.closest && b.contains(t)) last = t.closest('input,select,textarea,button,[role=tab],summary,label,canvas,.card,.rbox') || t; follow(); });
+  D.addEventListener('focusin', function (e) { var b = $('pgBody'), t = e.target, u = t && t.closest && t.closest('.wts-ue'); if (u && u.__wtsFor) t = u.__wtsFor; if (b && t && b.contains(t)) { last = t; follow(); } });      // the box with the units belongs to its field
+  D.addEventListener('click', function (e) { var b = $('pgBody'), t = e.target; if (on && t && t.closest && t.closest('#wts_dec_comma')) again(); if (b && t && t.closest && b.contains(t)) last = t.closest('.wts-u') && t.closest('.wts-u').previousElementSibling || t.closest('input,select,textarea,button,[role=tab],summary,label,canvas,.card,.rbox') || t; follow(); });
   ['wts:pane-changed', 'fullscreenchange'].forEach(function (t) { D.addEventListener(t, follow); });
   if (G.addEventListener) ['prism:step-changed', 'prism:tab-open'].forEach(function (t) { G.addEventListener(t, follow); });      // a page also changes its step by itself: ▶ Analyse goes to the fit
   D.addEventListener('h2oil:pagechange', function (e) { last = null; opened(); if (route() !== 'prism' && $('prism_tools_drawer') && G.PRiSM_closeTools) G.PRiSM_closeTools(); if (!on) return; if (((e && e.detail && e.detail.page) || route()) === 'help') close(true); else { pin = null; find(false); follow(); } });

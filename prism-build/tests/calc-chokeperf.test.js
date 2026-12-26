@@ -332,8 +332,8 @@ module.exports = [
       assert.ok(app.el('ck_res').querySelector('.rrow'), 'results rendered');
       assert.ok(!/width:\s*[4-9]\d\dpx|width:\s*\d{4,}px/.test(app.el('pgBody').innerHTML), 'no fixed widths above 340 px');
       app.hook.nav('home');
-      const titles = app.findAll('.dash-card').map((c) => String(c.querySelector('h3').textContent).trim());
-      assert.ok(titles.indexOf('Choke Performance & Critical Flow') !== -1, 'dashboard tile');
+      const tile = app.find('.dash-card[data-id="chokeperf"]');      // 6.3: a long name gives way to the name of the menu row, the full one stands in the tooltip
+      assert.ok(tile && tile.title.indexOf('Choke Performance & Critical Flow') === 0, 'dashboard tile');
     },
   },
 ];

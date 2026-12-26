@@ -33034,6 +33034,14 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         }
         return null;
     }
+    // the closure the page works with: the one set by hand (a value, or the median of the family chosen), else the one of the rules
+    function _handP(T, s) {
+        var cp = T && T.picks && T.picks.closure, F = s && s.closure && s.closure.families;
+        if (!cp || cp.source !== 'user') return null;
+        if (cp.mode === 'family') return F && F[cp.family] && _isNum(F[cp.family].p50) ? F[cp.family].p50 : null;
+        return _isNum(cp.p) ? cp.p : null;
+    }
+    function _useP(T, s) { var h = _handP(T, s); return _isNum(h) ? h : _closureP(s); }
     function _grad(p, T) { var z = T && T.inputs ? _num(T.inputs.datumTvd) : null; return (_isNum(p) && z) ? p / z : null; }
     function _testRows(d) {
         return d.tests.map(function (t) {
@@ -34714,7 +34722,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         handoff: function (target) { applyHandoff(target || 'pta', {}); },
         handoffF: function (fam) { applyHandoff('pta', { family: fam }); },
         copyGrad: function () {
-            var s = results(), g = _grad(_closureP(s), test());
+            var s = results(), g = _grad(_useP(test(), s), test());
             if (!_need(_isNum(g), 'No closure gradient yet.')) return;
             var txt = 'Closure gradient ' + _f(g, 3) + ' psi/ft (' + _f(g / 0.052, 2) + ' ppg equivalent)';
             try { if (G.navigator && G.navigator.clipboard && G.navigator.clipboard.writeText) G.navigator.clipboard.writeText(txt); } catch (e) { /* ignore */ }
@@ -34952,10 +34960,11 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         var html = '<div class="prism-hid">' + _check('options.axisLock', 'prism_dfit_axislock', 'Lock derivative axis') + _check('options.ppd', 'prism_dfit_ppd', 'Show primary pressure derivative (PPD)') + '</div>';
         if (!run || !run.consensus && !run.consensusLite) { h.innerHTML = html + _note(_hasData(G.PRiSM_dataset) ? 'Press ▶ Analyse to build the closure board.' : 'Load a DFIT first.'); return; }
         var c = run.consensus || run.consensusLite, cl = _closureOf(run), z = _num(T.inputs.datumTvd), lab = c.confidence || 'stale', cOk = !!(c.calibrated && _clCal(cl.mode, lab));
-        var cp = T.picks.closure, byHand = !!(cp && cp.source === 'user'), gr = z && _isNum(_closureP(T.summary)) ? _closureP(T.summary) / z : null;
-        var val = cl.mode === 'single' ? _f(cl.value, 0) + ' psia' : (cl.mode === 'range' ? _f(cl.lo, 0) + '–' + _f(cl.hi, 0) + ' psia' : 'not reached');
+        var cp = T.picks.closure, byHand = !!(cp && cp.source === 'user'), hp = _handP(T, T.summary), gr = _grad(_useP(T, T.summary), T);
+        var val = _isNum(hp) ? _f(hp, 0) + ' psia' : cl.mode === 'single' ? _f(cl.value, 0) + ' psia' : (cl.mode === 'range' ? _f(cl.lo, 0) + '–' + _f(cl.hi, 0) + ' psia' : 'not reached');
         html += '<div class="prism-dfit-answer"><b>Closure ' + _esc(val) + '</b>' + (byHand ? _tag('by hand', 'A value set by hand stands in place of the automatic one') : cl.mode === 'none' || !cl.mode ? '' : _labTag(lab, cOk)) +
-                (_isNum(gr) ? '<span>' + _f(gr, 3) + ' psi/ft · ' + _f(gr / 0.052, 2) + ' ppg</span>' : '<span>' + (cl.mode === 'single' || cl.mode === 'range' ? 'no gradient: enter the datum TVD' : '') + '</span>') + '</div>';
+                (_isNum(gr) ? '<span>' + _f(gr, 3) + ' psi/ft · ' + _f(gr / 0.052, 2) + ' ppg</span>' : '<span>' + (cl.mode === 'single' || cl.mode === 'range' ? 'no gradient: enter the datum TVD' : '') + '</span>') + '</div>' +
+                (_isNum(hp) && (cl.mode === 'single' || cl.mode === 'range') ? _note('Found by the rules: ' + (cl.mode === 'single' ? _f(cl.value, 0) : _f(cl.lo, 0) + '–' + _f(cl.hi, 0)) + ' psia.') : '');
         // one table: a line per family with its median, its methods under it
         var picks = run.picks || [], fams = [], FN = { F0: 'Fissure', F1: 'Compliance', F2: 'Tangent', F3: 'Cross-checks', F4: 'Reopening' };
         picks.forEach(function (p) { if (fams.indexOf(p.family) === -1) fams.push(p.family); });
@@ -35053,7 +35062,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
     };
     PANEL_RENDER.frac = function (h) {
         var run = _run(), fr = run && run.frac && run.frac.chosen;
-        if (!fr) { h.innerHTML = _note('Press ▶ Analyse to compute efficiency, net pressure and geometry.'); return; }
+        if (!fr) { h.innerHTML = _note(run && _closureOf(run).mode === 'range' ? 'The closure is a range. Choose the F1 end or the F2 end on Closure: size and efficiency belong to one closure. What if shows both.' : 'Press ▶ Analyse to compute efficiency, net pressure and geometry.'); return; }
         var g = fr.geometry || {}, bm = g.byModel || {};
         var html = _rbox('Efficiency and net pressure', [
             _rrow('Closure used (psia)', _f(fr.pClosure, 0) + (fr.family ? ' (' + fr.family + ')' : '')), _rrow('G_c', _f(fr.Gc, 2)), _rrow('Δt_c (h)', _f(fr.dtc, 3)),
@@ -35458,7 +35467,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         if (!U || U.ok === false) return _note(run ? 'The uncertainty runs with the full ▶ Analyse (not with fast updates): press ▶ Analyse.' : 'Press ▶ Analyse first.');
         var rows = Object.keys(U.outputs || {}).map(function (k) {
             var o = U.outputs[k];
-            if (o.bimodal && o.byFamily) return [_name(k), 'F1 ' + _f(o.byFamily.F1 && o.byFamily.F1.p50, 3) + ' / F2 ' + _f(o.byFamily.F2 && o.byFamily.F2.p50, 3), '—', '—', o.unit || ''];
+            if (o.bimodal && o.byFamily) return [_name(k), 'F1 ' + _sig(o.byFamily.F1 && o.byFamily.F1.p50, 4) + ' / F2 ' + _sig(o.byFamily.F2 && o.byFamily.F2.p50, 4), '—', '—', o.unit || ''];
             return [_name(k), _sig(o.p10, 4), _sig(o.p50, 4), _sig(o.p90, 4), o.unit || ''];
         });
         return _verdict('warn', U.provisionalNote || 'P10 / P50 / P90 are provisional — not calibrated.') +
@@ -35709,13 +35718,14 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
     // expands on a tap, so it never covers the step content (37's own sheet bar is not used in an ext mode).
     var _railOpen = false, _railChecks = null;
     function _railTable(T, s, run) {
-        var c = s.closure || {}, z = _num(T.inputs.datumTvd), old = s.stale || s.forOtherDataset ? ' wts-old' : '', rows = [], g = _grad(_closureP(s), T);
+        var c = s.closure || {}, z = _num(T.inputs.datumTvd), old = s.stale || s.forOtherDataset ? ' wts-old' : '', rows = [], hp = _handP(T, s), g = _grad(_useP(T, s), T);
         var row = function (name, unit, v, tag) { rows.push('<tr><td>' + name + (unit ? ' <small>' + _esc(unit) + '</small>' : '') + '</td><td class="is-model' + old + '">' + (v == null ? '—' : v) + (tag || '') + '</td></tr>'); };
         var note = function (t) { if (t) rows.push('<tr class="is-note"><td colspan="2">' + _esc(t) + '</td></tr>'); };
         var up = T.picks.isip && T.picks.isip.source === 'user', cp = T.picks.closure && T.picks.closure.source === 'user';
         var hand = _tag('by hand', 'Set by hand, not by the rules');
         row('ISIP', 'psia', s.isip && _isNum(s.isip.value) ? _f(s.isip.value, 0) + ' <small>±' + _f(s.isip.spread, 0) + '</small>' : null, up ? hand : s.isip ? _labTag(s.isip.label || s.isip.confidence, _kCal('isip'), true) : '');
-        row('Closure', 'psia', c.mode === 'single' ? _f(c.value, 0) : c.mode === 'range' ? _f(c.lo, 0) + '–' + _f(c.hi, 0) : 'not reached', cp ? hand : c.mode === 'single' || c.mode === 'range' ? _labTag(c.label, _clCal(c.mode, c.label), true) : '');
+        row('Closure', 'psia', _isNum(hp) ? _f(hp, 0) : c.mode === 'single' ? _f(c.value, 0) : c.mode === 'range' ? _f(c.lo, 0) + '–' + _f(c.hi, 0) : 'not reached', cp ? hand : c.mode === 'single' || c.mode === 'range' ? _labTag(c.label, _clCal(c.mode, c.label), true) : '');
+        if (_isNum(hp) && (c.mode === 'single' || c.mode === 'range')) note('Found by the rules: ' + (c.mode === 'single' ? _f(c.value, 0) : _f(c.lo, 0) + '–' + _f(c.hi, 0)) + ' psia');
         if (c.mode === 'range') note('Medians ' + ['F1', 'F2'].filter(function (k) { return c.families && c.families[k] && _isNum(c.families[k].p50); }).map(function (k) { return k + ' ' + _f(c.families[k].p50, 0); }).join(', '));
         if (_st()._dfitWhatIf) note('With the what-if closure');
         row('Closure gradient', 'psi/ft', _isNum(g) ? _f(g, 3) + ' <small>' + _f(g / 0.052, 2) + ' ppg</small>' : null);
@@ -35761,7 +35771,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 '<div class="prism-rail-actions">' + '<span class="prism-rail-k">Copy gradient</span>' + _btn('prism_dfit_rail_copy', 'Closure', 'copyGrad').replace('>', ' aria-label="Copy the closure gradient">') + _btn('prism_dfit_rail_copy_isip', 'ISIP', 'copyIsipGrad').replace('>', ' aria-label="Copy the ISIP gradient">') + '</div>';
         }
         if (sheet) {
-            var c = s && s.closure, sum = !s ? 'DFIT results' : 'DFIT · Closure ' + (c && c.mode === 'single' ? _f(c.value, 0) + ' psia' : c && c.mode === 'range' ? _f(c.lo, 0) + '–' + _f(c.hi, 0) + ' psia' : 'not reached') + (s.isip && _isNum(s.isip.value) ? ' · ISIP ' + _f(s.isip.value, 0) : '') + (s.pi && _isNum(s.pi.value) ? ' · pᵢ ' + _f(s.pi.value, 0) : '');
+            var c = s && s.closure, hS = s ? _handP(T, s) : null, sum = !s ? 'DFIT results' : 'DFIT · Closure ' + (_isNum(hS) ? _f(hS, 0) + ' psia by hand' : c && c.mode === 'single' ? _f(c.value, 0) + ' psia' : c && c.mode === 'range' ? _f(c.lo, 0) + '–' + _f(c.hi, 0) + ' psia' : 'not reached') + (s.isip && _isNum(s.isip.value) ? ' · ISIP ' + _f(s.isip.value, 0) : '') + (s.pi && _isNum(s.pi.value) ? ' · pᵢ ' + _f(s.pi.value, 0) : '');
             el.innerHTML = '<div id="prism_dfit_rail" class="prism-dfit-rail prism-dfit-rail--sheet"><button type="button" class="prism-rail-sheetbar" id="prism_dfit_rail_bar" aria-expanded="' + (_railOpen ? 'true' : 'false') + '" aria-controls="prism_dfit_rail_body">' +
                            '<span class="prism-rail-grip" aria-hidden="true"></span><span class="prism-rail-sum">' + _esc(sum) + '</span><span aria-hidden="true">' + (_railOpen ? '▾' : '▴') + '</span></button>' +
                            '<div id="prism_dfit_rail_body" class="prism-rail-body prism-dfit-rail-body" style="display:' + (_railOpen ? 'flex' : 'none') + '">' + body + '</div></div>';
@@ -36175,7 +36185,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
           set: function (v) { if (v == null) { if (_userPick('isip')) setPick('isip', null, { source: 'user', reason: 'Override removed' }); } else setPick('isip', { value: v, method: 'user' }, { source: 'user', reason: 'Typed in the strip' }); } },
         { key: 'closure', main: true, short: 'Closure', label: 'Closure pressure (psia)', entry: 'pressureA|psia', inc: 5, mark: function () { return _userPick('closure') ? 'by hand' : ''; }, title: function () { return _userPick('closure') ? HAND : 'Automatic. Type a value to set it by hand.'; },
           note: function () { var c = (results() || {}).closure || {}; return c.mode === 'range' ? _f(c.lo, 0).replace(',', '') + '–' + _f(c.hi, 0).replace(',', '') : ''; },
-          get: function () { var u = _userPick('closure'), c = (results() || {}).closure || {}, v = u && _isNum(u.p) ? u.p : c.mode === 'single' ? c.value : null; return _isNum(v) ? u ? +v.toFixed(1) : Math.round(v) : null; },
+          get: function () { var u = _userPick('closure'), c = (results() || {}).closure || {}, v = u ? _handP(test(), results()) : c.mode === 'single' ? c.value : null; return _isNum(v) ? u ? +v.toFixed(1) : Math.round(v) : null; },
           set: function (v) {
               if (v == null) { if (_userPick('closure')) setPick('closure', null, { source: 'user', reason: 'Override removed' }); return; }
               var d = _run() && _run().derivs;
@@ -36187,7 +36197,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
     ];
     var EXT = {
         label: 'DFIT (fracture injection)', testType: 'falloff', stateKey: 'dfit',
-        help: { 1: 'dfit-data', 2: 'dfit-isip', 3: 'dfit-closure', 4: 'dfit-aca', 5: 'dfit-report' },      // help topic per step; the small tabs carry their own
+        help: { 1: 'dfit-data', 2: 'dfit-isip', 3: 'dfit-closure', 4: 'dfit-aca', 5: 'dfit-report' }, railHelp: 'dfit-rail',      // help topic per step and of the results column; the small tabs carry their own
         steps: { 1: { label: 'Data & events', short: 'Data' }, 2: { label: 'ISIP & friction', short: 'ISIP' }, 3: { label: 'Pre-closure', short: 'Pre-closure' }, 4: { label: 'After-closure & model', short: 'After-closure' }, 5: { label: 'Report', short: 'Report' } },
         views: VIEWS, strip: STRIP,
         tabs: { 1: 1, 3: 2, 5: 7 },

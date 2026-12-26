@@ -87,6 +87,7 @@ module.exports = [
             app.findAll('#pgBody input[type="number"][data-wts-unit-cat]').forEach((el, k) => {
               const cat = el.getAttribute('data-wts-unit-cat');
               if (el.disabled || el.readOnly || !U.CATEGORIES[cat]) return;
+              if (el.closest('.wts-strip .is-calc')) return;      // GOR of the simulator: worked out from the rates, never stored or read as a value; the strip converts it (wts-frame FR4b)
               const own = U.CATEGORIES[cat].imperial.label, list = U.entryUnits(cat); if (!list.length) return;
               const first = !(r + sys + cat in seen); seen[r + sys + cat] = 1;
               const own2 = [own, U.CATEGORIES[cat].metric.label], rest = list.filter((x) => own2.indexOf(x.unit) === -1);

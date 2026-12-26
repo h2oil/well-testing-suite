@@ -5,7 +5,7 @@ var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 'overview', routes: ['home', 'help', 'clientinfo', 'wells', 'privacy', 'releasenotes'], build: function () {
-var R = 'v3.3.2', N = 'none';
+var R = 'v3.3.2', N = 'none', DASH = [{ sel: '#dash_search', n: 1 }, { sel: '#dash_quick', n: 2 }, { sel: '.dash-sec[data-group] .dash-card', n: 3 }];
 function v(alt, cap, co) { return [{ id: 'view', view: 'both', alt: alt, caption: cap, callouts: co }]; }
 return { guides: {
 home: { route: 'home', reviewed: 'v6.3', reviewedSrc: '2fd0604e', units: N, keywords: ['dashboard', 'start page', 'favourites', 'recent', 'job', 'search'],
@@ -16,16 +16,17 @@ when: ['To find a calculator by name, method or standard.', 'To get back to the 
 steps: [{ t: 'Select **Dashboard** in **Overview**.', shot: 'view' },
 { t: 'Type in the search box ①: a name, a method or a standard. Rows that do not match are hidden.' },
 { t: 'Select ☆ at the end of a row to pin the module beside the search box ②. Select ★ to unpin it.' },
-{ t: 'Select a row ③ to open its module. The last pages you opened stand beside the search box.' }],
+{ t: 'Select a row ③ to open its module. The last pages you opened stand beside the search box.' },
+{ t: 'On a phone, press a group to open its rows.', shot: 'phone' }],
 inputs: [{ label: 'Search calculators', text: 'Words in the name, the description or the group of a module.' }],
 outputs: [{ label: 'Favourites', text: 'Your pinned modules, with ★.' }, { label: 'Recent', text: 'The last pages you opened.' }, { label: 'Inputs changed', text: 'In the job line: pages whose result is older than an input. Select one to open it.' }],
 verdicts: [{ mark: '✓', match: '✓', text: 'Job line: page calculated, inputs unchanged.' }, { mark: '⚠', match: '⚠', text: 'Job line: the page has a warning or its inputs changed.' }],
 tips: ['Search for a standard, for example "API 521", to find every page that uses it.', 'The ⚠ in the ESD Hi-Pilot row is its symbol, not a warning.'],
 pitfalls: ['Favourites and Recent belong to this device. They are not in project files.'],
 noRefs: 'A start page; no calculation.', related: ['help', 'clientinfo'],
-shots: v('Dashboard with the job line, the search box and the list of modules', 'The Dashboard as it opens',
-[{ sel: '#dash_search', n: 1 }, { sel: '#dash_quick', n: 2 }, { sel: '.dash-sec[data-group] .dash-card', n: 3 }]) },
-help: { route: 'help', reviewed: 'v6.3', reviewedSrc: '9bbcd7ef', units: N, keywords: ['help', 'guide', 'user guide', 'manual', 'training', 'how to'],
+shots: [{ id: 'view', view: 'desktop', alt: 'Dashboard with the job line, the search box and the list of modules', caption: 'The Dashboard as it opens', callouts: DASH },
+{ id: 'phone', view: 'phone', alt: 'Dashboard on a phone with one group open', caption: 'On a phone: one group open', setup: [{ click: '.dash-sec[data-group] .dash-group-b' }, { click: '.dash-sec[data-group] .dc-fav' }], callouts: DASH }] },
+help: { route: 'help', reviewed: 'v6.3', reviewedSrc: 'e018f590', units: N, keywords: ['help', 'guide', 'user guide', 'manual', 'training', 'how to'],
 notDocumented: [{ id: 'help_q', why: 'search (step 4)' }, { id: 'help_back', why: 'Back (step 7)' }, { id: 'help_lb_x', why: 'closes a screenshot' },
 { id: 'help_offline', why: 'offline screenshots' }, { pattern: '^help_(print_|pm)', why: 'print (step 8)' }],
 purpose: 'Help beside every page, and here a guide for every module, with search, "How do I…" tasks, two training courses and field scenarios.',
@@ -44,7 +45,7 @@ tips: ['Select a screenshot to enlarge it.', 'Each guide ends with the version i
 noRefs: 'Help pages only.', related: ['home'],
 shots: v('Help page with the search box, the contents list and the landing view', 'Help as it opens',
 [{ sel: '#help_q', n: 1 }, { sel: '#help_toc', n: 2 }, { sel: '#help_root .help-links [data-help-go="start"]', n: 3 }]) },
-clientinfo: { route: 'clientinfo', reviewed: R, reviewedSrc: 'dace9a7a', units: N, keywords: ['client', 'well name', 'report header', 'cover page', 'logo', 'engineer'],
+clientinfo: { route: 'clientinfo', reviewed: R, reviewedSrc: '7c998f55', units: N, keywords: ['client', 'well name', 'report header', 'cover page', 'logo', 'engineer'],
 notDocumented: [{ pattern: '^ci_(contact|email|ref|country|rig|position|company|eng_email)$', why: 'printed in the header as typed' }, { id: 'ci_notes', why: 'free notes (Notes card)' }],
 purpose: 'Client, well and engineer details for the cover and header of every PDF, PNG and Quick Report.',
 what: ['Each well keeps its own details, and they travel in project files. The optional client logo goes on the report cover.'],
@@ -83,7 +84,7 @@ privacy: { route: 'privacy', reviewed: R, reviewedSrc: '81a6adac', units: N, key
 purpose: 'How the app handles your data: every calculation runs on your device.',
 what: ['No account needed: inputs stay on this device. Optional web accounts (web version only) keep encrypted projects in the US and EU.'],
 when: ['Before you enter client data.', 'When a client asks where the data goes.'],
-steps: [{ t: 'Select **Privacy** in **Overview**, or the privacy line under the sidebar.', shot: 'view' },
+steps: [{ t: 'Select **Privacy** in **Overview**, or the privacy line at the foot of the menu.', shot: 'view' },
 { t: 'Read **Where your data is stored** ① and **Other network requests**.' },
 { t: 'On the web, the Cookie settings link changes your analytics choice.' }],
 outputs: [{ label: 'This build', text: 'Says whether analytics are active. The web runs them only if you accept (a cookie identifier, page views, time on a page, button events); no inputs, names, files or results. The iOS app has none.' }],
@@ -94,7 +95,7 @@ releasenotes: { route: 'releasenotes', title: 'Release Notes', reviewed: R, revi
 purpose: 'The engineering changes in each version, newest first.',
 what: ['The version under the logo is the newest entry here.'],
 when: ['After an update.', 'To check when a calculation changed.'],
-steps: [{ t: 'Select What’s new under the version label in the sidebar.', shot: 'view' },
+steps: [{ t: 'Select What’s new under the version number in the menu.', shot: 'view' },
 { t: 'Select a category ① to show only those changes; **All** shows every change.' },
 { t: 'Read the newest release, marked **Latest**.' }],
 outputs: [{ label: 'Release', text: 'Version, title, date and the changes by category.' }],

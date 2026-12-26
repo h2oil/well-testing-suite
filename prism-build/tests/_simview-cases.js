@@ -5,7 +5,7 @@
 //   open / flowFor / start / play   the runs: the page's own calcWTS makes the flow, seed 12345, steady start, speed 10
 // Pinned by hash in simrig-cases.test.js (SRC1). A change needs a reason in the commit that names the case.
 'use strict';
-const VERSION = 'simview-cases-1';
+const VERSION = 'simview-cases-2';
 const adv = (s, t, dt) => { dt = dt || 1; for (let i = 0; i < t / dt; i++) s.advance(dt); };
 
 const SAND = { wts_sandPptb: '10' };
@@ -230,6 +230,8 @@ Object.keys(EXPECT).forEach((k) => { const e = EXPECT[k]; if (!e.like) return; c
 // ── running a case ──
 // open(app): goes to the simulator page of a loaded app and remembers its default inputs. app = loadApp({ fromSources: true })
 function open(app) {
+  // since 6.4 the page opens with the new pictures itself: here it keeps the classic ones, so only the picture the test mounts is counted
+  require('./_harness.js').classicPictures(app);
   const b = app.find('.nav-btn[data-p="wts"]'); if (!b) throw new Error('no simulator page');
   app.click(b); app.flush(500);
   const base = {};

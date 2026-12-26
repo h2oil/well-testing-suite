@@ -10,6 +10,7 @@
 //   TA8  replace carries over what a tally does not hold; a copied table pasted back is no change; losses are said first; names such as constructor
 //   TA6  Metric: no imperial token in the grid and the paste dialog; hostile text is escaped; reading writes nothing; no timer
 'use strict';
+const UI = require('./_schem-ui.js');      // where the tools stand since 6.4
 
 const FX = require('./_schem-shapes.js');
 const WP = 'WSB-P3', KEY = FX.STORE.KEY, FT = 0.3048;
@@ -28,7 +29,8 @@ function open(app, k) {
 const V = (app) => app.find('[data-wsb-ext="tally"]');
 // what was taken for granted is confirmed by one press whose text says it, then the rows go in (rule R-CLOSED, plan section 17.9)
 const ok = (app, d, re) => { const b = d.querySelector('[data-act="ptgo"]'), t = b.textContent; if (!/: correct$/.test(t) || !re.test(t)) throw new Error('the button says: ' + t); act(app, d, 'ptgo'); };
-const act = (app, root, name, v) => { const b = root.querySelector('[data-act="' + name + '"]' + (v != null ? '[data-v="' + v + '"]' : '')); if (!b) throw new Error('no button ' + name + ' ' + v); app.click(b); app.flush(10); };
+// 'copy' and 'paste' of the tally stand in the tool row
+const act = (app, root, name, v) => { const b = root.querySelector('[data-act="' + name + '"]' + (v != null ? '[data-v="' + v + '"]' : '')) || app.find('#wsb_tb [data-wsb-to="tally"][data-act="' + name + '"]'); if (!b) throw new Error('no button ' + name + ' ' + v); app.click(b); app.flush(10); };
 const F = (root, k) => { const a = Array.from(root.querySelectorAll('[data-k]')).filter((x) => x.getAttribute('data-k') === k)[0]; if (!a) throw new Error('no field ' + k); return a; };
 const put = (app, root, k, v) => { const el = F(root, k); if (String(el.tagName).toUpperCase() === 'SELECT') app.select(el, v); else app.input(el, v); app.flush(10); };
 const row = (app, i) => tub(M(app)).rows[i];
@@ -99,10 +101,10 @@ module.exports = [
     clk(tr(1)); assert.deepStrictEqual(sel(), [ids[1]]);
     clk(tr(4), { shiftKey: true }); assert.deepStrictEqual(sel(), ids.slice(1, 5), 'Shift takes the range');
     clk(tr(2), { ctrlKey: true }); assert.deepStrictEqual(sel(), [ids[1], ids[3], ids[4]], 'Ctrl takes one out');
-    P(app).select([]); app.check(F(V(app), 'many'), true); app.flush(5);
+    P(app).select([]); P(app).view('tally'); UI.more(app, /^Select several/); app.flush(5);
     app.check(F(V(app), 'sel.' + ids[3]), true); app.check(F(V(app), 'sel.' + ids[5]), true); app.flush(5); assert.deepStrictEqual(sel().sort(), [ids[3], ids[5]].sort(), 'tick boxes');
     act(app, V(app), 'del'); assert.strictEqual(tub(M(app)).rows.filter((r) => r.id === ids[3] || r.id === ids[5]).length, 0, 'delete the picked rows'); P(app).undo(); app.flush(5);
-    app.check(F(V(app), 'many'), false); app.flush(5);
+    UI.more(app, /Select several/); app.flush(5);
     const at = (id) => tub(M(app)).rows.findIndex((r) => r.id === id);
     pickRow(app, ids[5]); act(app, V(app), 'up'); assert.strictEqual(at(ids[5]), 4); act(app, V(app), 'down'); assert.strictEqual(at(ids[5]), 5);
     act(app, V(app), 'dup'); assert.strictEqual(tub(M(app)).rows.length >= ids.length, true); P(app).undo(); app.flush(5);
@@ -166,7 +168,7 @@ module.exports = [
     paste(app, 'Item\tMaker\tPart no\tSerial no\nProduction packer\tOwn stock\tPK-7\tS1\nLanding nipple\t\t\tS2\nWhat is this\t\tX\t', { mode: 'fill' }); d = dlg(app); assert.ok(off(d.querySelector('[data-act="ptgo"]')), vtext(d));
     app.check(Array.from(d.querySelectorAll('[data-k^="p.skip."]')).pop(), true); app.flush(5); act(app, d, 'ptgo');
     s = tub(M(app)); const pk = s.rows.filter((r) => r.kind === 'packer')[0]; assert.deepStrictEqual([pk.maker, pk.partNo, pk.serial], ['Own stock', 'PK-7', 'S1']); assert.strictEqual(s.rows.filter((r) => r.kind === 'nipple')[0].serial, 'S2');
-    app.check(F(V(app), 'parts'), true); app.flush(5); assert.ok(V(app).textContent.includes('Own stock'), 'the maker column');
+    UI.press(app, '#wsb_cb', /^Maker/); app.flush(5); assert.ok(V(app).textContent.includes('Own stock'), 'the maker column');
     // a shift of all depths is said once
     paste(app, 'Item\tTop (ft)\tBottom (ft)\nTubing hanger\t30\t31\nPup joint\t31\t41', { mode: 'replace' }); assert.ok(/Every pasted depth is 30\.00 ft deeper/.test(vtext(dlg(app))), vtext(dlg(app)));
     P(app).api().close();

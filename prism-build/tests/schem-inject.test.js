@@ -10,6 +10,7 @@
 //        wellhead, both unit systems, the report
 //   JS7  the coiled tubing lists of the add-string form (item 2.5) and the way to the load check, with a double of WTS_ctpipe; without it the form of 6.0
 'use strict';
+const UI = require('./_schem-ui.js');      // where the tools stand since 6.4
 
 const fs = require('fs'), path = require('path');
 const B = require('./_schem-inner-base.js'), I = require('./_schem-inner.js');
@@ -116,7 +117,7 @@ module.exports = [
     app.win.WTS_schem.INJECT = undefined; act(app, 'addstr', 'inner'); assert.strictEqual(qa(app, D + '[data-k="what"] option').length, 2);
   } },
   { name: 'JS6 the size and the valve setting of a strapped line: well data, library pane, row panel, report; a line on a hung string says where it starts', wp: WP, run(app, assert) {
-    const S = app.win.WTS_schem, W = '#wsb_dlg ', find = (k, scope) => q(app, scope + '[data-k="' + k + '"]'), set = (scope, k, v) => { const e = find(k, scope); if (!e) throw new Error('no field ' + k); if (e.tagName === 'SELECT') app.select(e, v); else app.input(e, v); app.flush(5); }, lines = () => plain(P(app).model().lines), last = () => lines()[lines().length - 1];
+    const S = app.win.WTS_schem, W = '[data-wsb-view="well"] ', find = (k, scope) => q(app, scope + '[data-k="' + k + '"]'), set = (scope, k, v) => { const e = find(k, scope); if (!e) throw new Error('no field ' + k); if (e.tagName === 'SELECT') app.select(e, v); else app.input(e, v); app.flush(5); }, lines = () => plain(P(app).model().lines), last = () => lines()[lines().length - 1];
     const M = plain(must(assert, S.op.placeAt(app.win.WTS_schem_lib.SAMPLES.a1.build(), T, { kind: 'cim', len_ft: 6 }, 5000)).M); open(app, M); const n = lines().length, sec = () => { P(app).api().open('well', { sec: 'lines' }); app.flush(5); }, vt = () => q(app, W).textContent;
     sec(); assert.ok(find('nl.od_in', W) && !find('nl.set_psi', W), 'a hydraulic line has a size and no valve setting'); set(W, 'nl.kind', 'chem'); set(W, 'nl.name', 'CI line'); set(W, 'nl.od_in', '3/8'); set(W, 'nl.id_in', '0.277'); set(W, 'nl.set_psi', '0'); act(app, 'lnadd', null, W); assert.strictEqual(lines().length, n); assert.ok(/Valve opens at: Give the opening pressure as a number in psi/.test(vt()), vt());
     set(W, 'nl.set_psi', '1500'); act(app, 'lnadd', null, W); let l = last(); assert.deepStrictEqual([l.kind, l.od_in, l.id_in, l.set_psi], ['chem', 0.375, 0.277, 1500]); assert.ok(/5,000\.00 ft long, ends at 5,000\.00 ft/.test(vt()), vt());

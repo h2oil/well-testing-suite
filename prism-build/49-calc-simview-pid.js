@@ -22,7 +22,8 @@
  * short list (about(), read only: set points and valves are worked on the page's cards or by onAction). Without onPick the picture marks items itself and keeps their list open.
  *   setOverlay  phase = the plain sheet; pressure, temperature, erosion = a band under every line that flows, with a key in the quietest place (keyPlace, quiet)
  *   setLabels   all | equip (the items with their main numbers, whatever the room) | off (drawing, signs and the words of an alarm)
- *   setOption   sheet (the full sheet; in full screen it comes by itself when its letters keep 11 px) | fluids (lines in the colour of their fluid) | legend (the key)
+ *   setOption   sheet (the full sheet; in full screen it comes by itself when its letters keep 11 px) | fluids (lines in the colour of their fluid) | legend (the key of a colour
+ *               mode, there from the start; without a colour mode the signs of the sheet, once the user asks for them. The full sheet has its own at the foot)
  * For screen readers one part per item and valve lies over the sheet, named by WTS_simRig.say; the root points at the one the keyboard is on.
  *
  * Rules: contract of the new pictures, chapters 1, 2, 5 and 6; design note: three bands (well stream, lanes, tanks); a core item keeps its place
@@ -144,7 +145,7 @@ function paged(v, w, h) {
   }
   for (var n = 1; n < 5 && !(best && best.k >= 0.995); n++) [false, true].forEach(function (slim) {
     if (best && best.k >= 0.995) return; for (var u = 150, a, b; u < 900; u += 2) { a = pack(top, function (id, first) { return tinyWide(v, id, slim) + (first && id === 'separator' ? ROOM : 0); }, u, slim); b = pack(low, function (id) { return lowWide(id, slim); }, u, slim); if (a && b && Math.max(a.length, b.length) <= n) break; }
-    var th = tiny(v, slim).h + LIFT, k = Math.min(1.3, w / u, Math.max(1, h / th)); if (!best || k > best.k) best = { w: n * w / k, h: Math.max(h / k, th), k: k, small: true, slim: slim, few: true, mid: false, f: 1, ax: n, z: 1, page: { n: n, top: a, low: b } };
+    var th = tiny(v, slim).h + LIFT, k = Math.min(1.3, w / u, Math.max(1, h / th)); if (!best || k > best.k) best = { w: n * w / k, h: Math.max(h / k, th), k: k, small: true, slim: slim, few: true, mid: false, f: 1, ax: n, z: 1, page: { n: n, top: a, low: b, lift: Math.min(8, Math.max(0, (th - h / k) / 2)) } };      // lift: a sheet a little higher than the box is cut at both ends, the foot line stands above the cut
   });
   return best;
 }
@@ -507,7 +508,7 @@ function shapes(v, A, say, o) {
     // the line at the foot of a page: what lies on the other ones, first what is in alarm there, with a small arrow to it
     function foot(i) {
       var far = function (a, b) { var l = []; for (var j = a; j < b; j++) l = l.concat(pg.top[j] || [], pg.low[j] || []); var bad = function (id) { var q = v.items[id].status; return q === 'alarm' ? 2 : q === 'warn' ? 1 : 0; }; l.sort(function (m, k) { return bad(k) - bad(m); }); var o = l.map(function (id) { return v.items[id].tag + ['', ' in warning', ' in alarm'][bad(id)]; }); o.cls = ['n', 'vw', 'va'][l.length ? bad(l[0]) : 0]; return o; }, most = U - 80, x1 = i * U + 8, one = function (l, head, Y, q) { var t = l.length ? head : ''; for (var j = 0; j < l.length; j++) { var z = t + (j ? ', ' : '') + l[j]; if (tw(z, 11, l.cls !== 'n') > most - (j < l.length - 1 ? 14 : 0)) { t += ' …'; break; } t = z; } p(Ly, 'solid', at(S.small, x1 + 5, Y - 4, 1, WAY[q]), !!t); T(x1 + 15, Y, t, l.cls); };
-      var R1 = far(i + 1, pg.n), L1 = far(0, i); one(R1, 'More to the right: ', H - 8, 'r'); one(L1, 'More to the left: ', H - (R1.length ? 22 : 8), 'l'); if (R1.length) pg.feet.push({ x: x1, y: H - 19, w: most, h: 19, to: i + 1 }); if (L1.length) pg.feet.push({ x: x1, y: R1.length ? H - 38 : H - 19, w: most, h: 19, to: i - 1 });
+      var R1 = far(i + 1, pg.n), L1 = far(0, i), Hf = H - (pg.lift || 0); one(R1, 'More to the right: ', Hf - 8, 'r'); one(L1, 'More to the left: ', Hf - (R1.length ? 22 : 8), 'l'); if (R1.length) pg.feet.push({ x: x1, y: Hf - 19, w: most, h: 19, to: i + 1 }); if (L1.length) pg.feet.push({ x: x1, y: R1.length ? Hf - 38 : Hf - 19, w: most, h: 19, to: i - 1 });
     }
   }
 
@@ -716,6 +717,15 @@ function shapes(v, A, say, o) {
 }
 
 // ═══ 6 The full sheet: frame, tables, legend, title block ═══════════════
+// The signs of the sheet: [name, room for the sign, drawing at a point]; put(class, path) takes the shapes. The first 22 stand at the foot of the full sheet
+function signs(v, put) {
+  var k = 0.8; return [['Open', 24, function (a, b) { put('vo', at(S.bow, a, b, k)); }], ['Shut', 24, function (a, b) { put('vs', at(S.bow, a, b, k)); }], ['Flow now', 40, function (a, b) { put('flow', poly([[a - 16, b], [a + 16, b]])); put('solid', at(S.arrow, a, b, 0.8)); }], ['No flow now', 40, function (a, b) { put('still', poly([[a - 16, b], [a + 16, b]])); put('way', at(S.small, a, b, 0.8)); }],
+    ['Electric signal', 40, function (a, b) { put('elec', poly([[a - 16, b], [a + 16, b]])); }], ['Pneumatic signal', 40, function (a, b) { put('tap', poly([[a - 16, b], [a + 16, b]])); put('tick', poly([[a - 4, b + 4], [a - 1, b - 4]]) + poly([[a, b + 4], [a + 3, b - 4]])); }], ['Diaphragm actuator', 26, function (a, b) { put('med', at(S.ctlS, a, b + 9, k)); put('medw', at(S.ctl, a, b + 10, k)); }], ['Piston actuator', 26, function (a, b) { put('med', at(S.offS, a, b + 9, 0.62)); put('medw', at(S.off, a, b + 9, 0.62)); }],
+    ['Adjustable choke', 26, function (a, b) { put('vo', at(S.bow, a, b, k)); put('med', at(S.adj, a, b, k)); put('solid', at(S.adjA, a, b, k)); }], ['Positive choke', 26, function (a, b) { put('vo', at(S.bow, a, b, k)); put('thick', at(S.pos, a, b, k)); }], ['In the field', 24, function (a, b) { put('bu', ring(a, b, 7.5)); }], ['Alarm on the panel', 24, function (a, b) { put('bu', ring(a, b, 7.5)); put('bl', poly([[a - 7.5, b], [a + 7.5, b]])); }],
+    ['Interlock', 24, function (a, b) { put('medw', at(S.dia, a, b, 0.62)); }], ['Line number', 24, function (a, b) { put('medw', at(S.hex, a, b, 0.85)); }], ['Live reading', 34, function (a, b) { put('rb', rect(a - 13, b - 5.5, 26, 11)); }], v.src === 'sim' ? ['Not simulated', 24, function (a, b) { put('vno', at(S.bow, a, b, k)); }] : ['Not measured', 24, function (a, b) { put('unk', poly([[a - 9, b], [a + 9, b]])); }], ['Warning', 22, function (a, b) { put('m-warn', at(S.tri, a, b, 0.95)); put('s-k', at(S.bang, a, b, 0.95)); }], ['Alarm or trip', 22, function (a, b) { put('m-alarm', at(S.tri, a, b, 0.95)); put('s-w', at(S.bang, a, b, 0.95)); }],
+    ['In-line meter', 28, function (a, b) { put('medw', at(S.meter, a, b, k)); put('med', at(S.meterA, a, b, k)); }], ['Orifice plate', 28, function (a, b) { put('med', poly([[a - 10, b], [a + 10, b]])); put('thick', poly([[a - 2, b - 6], [a - 2, b + 6]]) + poly([[a + 2, b - 6], [a + 2, b + 6]])); }], ['HH, LL trip set point', 0, function () {}], ['H, L alarm set point', 0, function () {}],
+    ['Oil', 34, function (a, b) { put('oil', rect(a - 13, b - 5, 26, 10)); put('hair', rect(a - 13, b - 5, 26, 10)); }], ['Water', 34, function (a, b) { put('water', rect(a - 13, b - 5, 26, 10)); put('hair', rect(a - 13, b - 5, 26, 10)); }]];
+}
 // lower left corner: the tables; the lower band starts beside them. Not enough room = more units on the same paper
 function paper(v) { var n = need(v), W = Math.max(1440, n.w + 78, 588 + n.low - 144), H = Math.max(W * 0.625, n.h + 114); return [H / 0.625, H]; }
 function sheet(v, say, o) {
@@ -758,11 +768,7 @@ function sheet(v, say, o) {
   if (o.mode) { var kk = keyPlace(v, o.mode, say, A, out, [F0 + 6, F0 + 6, W - 2 * F0 - 12, H - 2 * F0 - 56], x0, y0 - 60, A.tables.concat([{ x: bx, y: by - 20, w: bw, h: bh + 20 }]), 1), kq = kk.q, kp = kk.p; A.key = { x: kp[0] + 8, y: kp[1] + 7, w: kq.w, h: kq.h, over: kp[2] }; kq.draw(kp[0] + 8, kp[1] + 7).forEach(function (q) { out[Lx].push(q); }); }
   legend(x0, H - F0 - 40, bx - 14 - x0); A.cells = [[bx, by, 72, 60], [bx + 72, by, bw - 72, 60], [bx, by + 60, 72, bh - 60], [bx + 72, by + 60, 75, bh - 60], [bx + 147, by + 60, bw - 147, bh - 60]]; return { layers: out, w: W, h: H, A: A };
   function legend(x, y, w) {
-    var k = 0.8, S0 = [['Open', 24, function (a, b) { p(Ly, 'vo', at(S.bow, a, b, k)); }], ['Shut', 24, function (a, b) { p(Ly, 'vs', at(S.bow, a, b, k)); }], ['Flow now', 40, function (a, b) { p(Ly, 'flow', poly([[a - 16, b], [a + 16, b]])); p(Ly, 'solid', at(S.arrow, a, b, 0.8)); }], ['No flow now', 40, function (a, b) { p(Ly, 'still', poly([[a - 16, b], [a + 16, b]])); p(Ly, 'way', at(S.small, a, b, 0.8)); }],
-      ['Electric signal', 40, function (a, b) { p(Ly, 'elec', poly([[a - 16, b], [a + 16, b]])); }], ['Pneumatic signal', 40, function (a, b) { p(Ly, 'tap', poly([[a - 16, b], [a + 16, b]])); p(Ly, 'tick', poly([[a - 4, b + 4], [a - 1, b - 4]]) + poly([[a, b + 4], [a + 3, b - 4]])); }], ['Diaphragm actuator', 26, function (a, b) { p(Ly, 'med', at(S.ctlS, a, b + 9, k)); p(Ly, 'medw', at(S.ctl, a, b + 10, k)); }], ['Piston actuator', 26, function (a, b) { p(Ly, 'med', at(S.offS, a, b + 9, 0.62)); p(Ly, 'medw', at(S.off, a, b + 9, 0.62)); }],
-      ['Adjustable choke', 26, function (a, b) { p(Ly, 'vo', at(S.bow, a, b, k)); p(Ly, 'med', at(S.adj, a, b, k)); p(Ly, 'solid', at(S.adjA, a, b, k)); }], ['Positive choke', 26, function (a, b) { p(Ly, 'vo', at(S.bow, a, b, k)); p(Ly, 'thick', at(S.pos, a, b, k)); }], ['In the field', 24, function (a, b) { p(Ly, 'bu', ring(a, b, 7.5)); }], ['Alarm on the panel', 24, function (a, b) { p(Ly, 'bu', ring(a, b, 7.5)); p(Ly, 'bl', poly([[a - 7.5, b], [a + 7.5, b]])); }],
-      ['Interlock', 24, function (a, b) { p(Ly, 'medw', at(S.dia, a, b, 0.62)); }], ['Line number', 24, function (a, b) { p(Ly, 'medw', at(S.hex, a, b, 0.85)); }], ['Live reading', 34, function (a, b) { p(Ly, 'rb', rect(a - 13, b - 5.5, 26, 11)); }], v.src === 'sim' ? ['Not simulated', 24, function (a, b) { p(Ly, 'vno', at(S.bow, a, b, k)); }] : ['Not measured', 24, function (a, b) { p(Ly, 'unk', poly([[a - 9, b], [a + 9, b]])); }], ['Warning', 22, function (a, b) { p(Ly, 'm-warn', at(S.tri, a, b, 0.95)); p(Ly, 's-k', at(S.bang, a, b, 0.95)); }], ['Alarm or trip', 22, function (a, b) { p(Ly, 'm-alarm', at(S.tri, a, b, 0.95)); p(Ly, 's-w', at(S.bang, a, b, 0.95)); }],
-      ['In-line meter', 28, function (a, b) { p(Ly, 'medw', at(S.meter, a, b, k)); p(Ly, 'med', at(S.meterA, a, b, k)); }], ['Orifice plate', 28, function (a, b) { p(Ly, 'med', poly([[a - 10, b], [a + 10, b]])); p(Ly, 'thick', poly([[a - 2, b - 6], [a - 2, b + 6]]) + poly([[a + 2, b - 6], [a + 2, b + 6]])); }], ['HH, LL trip set point', 0, function () {}], ['H, L alarm set point', 0, function () {}]];
+    var S0 = signs(v, function (c, d) { p(Ly, c, d); }).slice(0, 22);
     var nat = 0, ws = [], j; for (j = 0; j < S0.length; j += 2) { ws.push(Math.max(S0[j][1] + tw(S0[j][0], 11), S0[j + 1][1] + tw(S0[j + 1][0], 11))); nat += ws[ws.length - 1]; } var gap = Math.min(22, (w - nat) / (ws.length - 1)), xx = x;
     for (j = 0; j < S0.length; j += 2) { for (var h = 0; h < 2; h++) { var q = S0[j + h], yy = y + h * 16; if (gap < 4 && j >= 18) { q[2](-99, -99); T(xx, yy + 12, ''); continue; } q[2](xx + q[1] / 2 - 4, yy + 8); T(xx + q[1], yy + 12, q[0]); } xx += ws[j / 2] + gap; }
   }
@@ -771,16 +777,24 @@ function sheet(v, say, o) {
 // where step i of nine begins on the scale, 0…1. The share of the speed limit has its steps where the colour changes: six to 80 %, one to 100 %, two above
 function edge(mode, i) { return mode !== 'erosion' ? i / 9 : i < 7 ? i / 9 : i === 7 ? 5 / 6 : i === 8 ? 11 / 12 : 1; }
 function fluidsOf(v, A, seen) { var S = rig().COLOURS.services, has = seen || {}; Object.keys(v.lines).forEach(function (id) { if ((!A || A.route[id]) && v.lines[id].st === 'flow') has[v.lines[id].service] = 1; }); return FLUIDS.filter(function (k) { return has[k]; }).map(function (k) { return [k, S[k].label]; }); }
+// The signs that are on the sheet now, for the legend over the picture: fewer in the smaller steps. The oil and the water of a vessel are named where the vessel has no words
+function signBox(v, A, cols, bare) {
+  var out = [], all = signs(v, function (c, d) { out.push(['p', c, d]); }), l = (A.small || A.mid ? [0, 1, 2, 3, 8].concat(A.mid ? [9] : [], [22, 23, 15, 16, 17]) : A.few ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 19, 15, 16, 17] : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 19, 15, 16, 17, 20, 21]).map(function (i) { return all[i]; }), n = Math.ceil(l.length / (cols || 1)), R = [], X = [0];
+  l.forEach(function (q, i) { var c = Math.floor(i / n); R[c] = Math.max(R[c] || 0, q[1]); }); l.forEach(function (q, i) { var c = Math.floor(i / n); X[c + 1] = Math.max(X[c + 1] || 0, X[c] + (q[1] ? R[c] : 0) + tw(q[0], 11) + 16); });
+  var top = bare ? -2 : 13;                            // bare = without its title
+  return { w: Math.max(X[X.length - 1] - 16, bare ? 0 : tw('Signs', 11.5, true)), h: 17 * n + (bare ? -3 : 13), n: l.length, draw: function (x, y) { out.length = 0; if (!bare) out.push(['t', 'tt', 'l', r1(x), r1(y + 9), 'Signs']); l.forEach(function (q, i) { var c = Math.floor(i / n), X0 = x + X[c], Y = y + top + 11 + 17 * (i % n); q[2](r1(X0 + R[c] / 2 - 4), r1(Y)); out.push(['t', 'z', 'l', r1(X0 + (q[1] ? R[c] : 0)), r1(Y + 4), q[0]]); }); return out.slice(); } };
+}
 // The key of a colour mode: title, scale with the range that is there now (scaleKey of the rig view), or the fluids of the spread. draw(x, y) gives the same number of shapes every time
 function keyBox(v, mode, say, A, cols, seen) {
+  if (mode === 'signs') return signBox(v, A, cols);
   if (mode === 'fluid') { var l = fluidsOf(v, A, seen); if (!l.length) l = [['', 'nothing flows now']]; var head = 'Fluids, where they flow now', n = Math.ceil(l.length / (cols || 1)), cw = [0]; l.forEach(function (q, i) { var c = Math.floor(i / n); cw[c + 1] = Math.max(cw[c + 1] || 0, cw[c] + 48 + tw(q[1], 11)); });
     return { w: Math.max(cw[cw.length - 1] - 10, tw(head, 11.5, true)), h: 13 + 14 * n, n: l.length, draw: function (x, y) { var a = [['t', 'tt', 'l', r1(x), r1(y + 9), head]]; FLUIDS.forEach(function (k, i) { var q = l[i], X = x + cw[q ? Math.floor(i / n) : 0], Y = y + 21 + 14 * (i % n); a.push(['p', q && q[0] ? 'hs-' + q[0] : 'hs-well', q && q[0] ? poly([[X, Y], [X + 26, Y]]) : ''], ['p', 'flow', q && q[0] ? poly([[X, Y], [X + 26, Y]]) : ''], ['t', 'z', 'l', r1(X + (q && !q[0] ? 0 : 32)), r1(Y + 4), q ? q[1] : '']); }); return a; } }; }
   var R = rig().scaleKey(v, mode, { fmt: say.fmt, fmtParts: say.parts, units: say.units }), a0 = tw(R.min, 11) + 7, b0 = tw(R.max, 11) + 7, nat = Math.max(mode === 'erosion' ? 190 : 144, tw(R.title, 11.5, true) + 4, a0 + b0 + 2), W = Math.max(cols > 4 ? cols : 0, nat), M = [], few = function (w) { M = R.marks.map(function (q) { var t = tw(q[1], 11) / 2, x = q[0] * w; return [x, x - t > a0 && x + t < w - b0 ? q[1] : '']; }); return M.filter(function (q) { return q[1]; }).length; };
   while (few(W) < Math.min(2, R.marks.length) && W < 250 && !(cols > 4)) W += 10; var c = W / 9; return { w: W, h: 38, draw: function (x, y) { var a = [['t', 'tt', 'l', r1(x), r1(y + 9), R.title]], i; for (i = 0; i < 9; i++) a.push(['p', MODES[mode][0] + i, poly([[x + W * edge(mode, i), y + 19], [x + W * edge(mode, i + 1), y + 19]])]); a.push(['p', 'tk-t', M.map(function (q) { return poly([[x + q[0], y + 14.5], [x + q[0], y + 25]]); }).join('')]); M.forEach(function (q) { if (q[1]) a.push(['t', 'z', 'm', r1(x + q[0]), r1(y + 35), q[1]]); }); a.push(['t', 'z', 'l', r1(x), r1(y + 35), R.min], ['t', 'z', 'r', r1(x + W), r1(y + 35), R.max]); return a; } };
 }
-// the key in the quietest place, in the arrangement (one to four columns) that covers least. k = px per unit of the sheet, the key itself is drawn in px → {q, p}
+// the key in the quietest place, in the arrangement (one to four columns; a scale has one) that covers least. k = px per unit of the sheet, the key itself is drawn in px → {q, p}
 function keyPlace(v, mode, say, A, layers, win, px, py, more, k, seen) {
-  var best = null; [1, 2, 3, 4].forEach(function (c) { if ((c > 1 && mode !== 'fluid') || (best && !best.p[2])) return; var q = keyBox(v, mode, say, A, c, seen), w = q.w + 16, p; if ((w + 6) / k > win[2]) return; p = quiet(layers, A, win, (w + 6) / k, (q.h + 20) / k, px, py, more); if (!best || p[2] < best.p[2]) best = { q: q, p: p }; });
+  var best = null; [1, 2, 3, 4].forEach(function (c) { if ((c > 1 && mode !== 'fluid' && mode !== 'signs') || (best && !best.p[2])) return; var q = keyBox(v, mode, say, A, c, seen), w = q.w + 16, p; if ((w + 6) / k > win[2]) return; p = quiet(layers, A, win, (w + 6) / k, (q.h + 20) / k, px, py, more); if (!best || p[2] < best.p[2]) best = { q: q, p: p }; });
   return best;
 }
 // The quietest place for something of w x h units in the window [x, y, w, h]: nothing of the drawing under it, else as little as can be, and near to px, py. Raster of 6 units. → [x, y, fields covered]
@@ -843,14 +857,16 @@ var serial = 0;                                                            // se
 var VIEWS = { wellhead: ['wellhead', 'esd', 'desander', 'choke'], separator: ['separator'], tanks: ['surge2', 'surge', 'gauge', 'pump'], flare: ['flare', 'lp'], process: ['heaterChoke', 'heater', 'separator'] };
 function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
 function mount(el, o) {
-  var doc = el.ownerDocument || G.document, D = G.WTS_simView, R = rig(), over = false, paused = false, W = 0, H = 0, ins = o.insets || { top: 0, bottom: 0, left: 0, right: 0, card: null }, root, svg, scr, low, top, hint, voice, car, ro = null, A = null, last = null, tV = -1e9, tN = -1e9, dirty = true;
+  var doc = el.ownerDocument || G.document, D = G.WTS_simView, R = rig(), over = false, paused = false, W = 0, H = 0, base = o.insets || { top: 0, bottom: 0, left: 0, right: 0, card: null }, foot = 0, footAt = '', ins = base, root, svg, scr, low, top, hint, voice, car, ro = null, A = null, last = null, tV = -1e9, tN = -1e9, dirty = true;
   // the view: z = zoom, ax = how many box widths the sheet is wide at zoom 1 (over 1 only on a phone), cx, cy = the middle of what is in sight as shares of the sheet, off = px moved to make room for an open card, own = the user has moved it
   var z = 1, ax = 1, cx = 0.5, cy = 0.5, off = [0, 0], own = false, aim = false, pages = false, glide = null, asked = o.options.sheet === true, refused = false, full = false, vb = null, geo = '', letters = 1, dressed = '', boxed = '';
   var sel = null, hov = null, cur = null, max = false, ptr = {}, press = null, engaged = -1e9, hintT = 0, lastClick = { t: -1e9, x: 0, y: 0 }, tHov = 0;
   // choices of the menus: colour mode, fluids in colour, labels, the key; pipe = the line the user has marked; rest = what the pointer rests on; pop = the list beside it; flash = a new alarm shows its place once
-  var overlay = MODES[o.overlay] ? o.overlay : 'phase', fluids = o.options.fluids === true, labels = step(o.labels), keyOn = o.options.legend !== false, calm = o.reducedMotion, pipe = null, rest = null, pop = null, shown1 = null, flash = null, keyBx = null, tKey = 0, keyDue = false, parts = null, tName = -1e9, told = null, tStat = 0;
+  var overlay = MODES[o.overlay] ? o.overlay : 'phase', fluids = o.options.fluids === true, labels = step(o.labels), keyOn = o.options.legend === undefined ? 'auto' : o.options.legend ? 'asked' : '', calm = o.reducedMotion, pipe = null, rest = null, pop = null, shown1 = null, flash = null, keyBx = null, tKey = 0, keyDue = false, parts = null, tName = -1e9, told = null, tStat = 0;
   function step(m) { return m === 'equip' || m === 'off' ? m : 'all'; }
   function mode() { return overlay !== 'phase' ? overlay : fluids ? 'fluid' : ''; }
+  // what the legend over the picture shows: the key of the colour mode ('auto' = from the start), else the signs once the user has asked for them; '' = nothing
+  function keyMode() { return keyOn && (mode() || (keyOn === 'asked' ? 'signs' : '')); }
   var say = { fmt: o.fmt, parts: o.fmtParts, units: o.units }, stats = { quality: 'high', drawCalls: 0, triangles: 0, dpr: 1, lowPerf: false, cpuMs: 0, writes: 0 }, canPick = !!o.onPick || o.host !== 'sim';
   var now = function () { return G.performance && G.performance.now ? G.performance.now() : 0; };
   // ── the window on the sheet ──
@@ -868,6 +884,18 @@ function mount(el, o) {
   // the full sheet: when the user asks for it, and by itself in full screen when its letters keep 11 px there
   function wantFull(v) { if (asked) return true; if (!max || refused) return false; var b = room(), p = paper(v); return Math.min(b[0] / p[0], b[1] / p[1]) >= 1; }
   function anew() { A = null; pages = false; z = ax = 1; cx = cy = 0.5; own = false; off = [0, 0]; geo = ''; }
+  // The signs the user has asked for. On the sheet they would cover pipes and readings: they stand in the free band above it when the page has one (insets.band, px), else in
+  // a strip below it (foot px high) and the sheet gets that much lower, as long as it keeps its detail (signs that go away need no words) and stays in sight whole (not on a
+  // low phone). Else over its quietest corner. As few rows as the width allows; a phone keeps its lower right corner free
+  var signAt = '';
+  function rowsOf(v, bare) { var b = W - base.left - base.right - 24 - (A.small ? 56 : 0), n = signBox(v, A, 1).n, r = 0, q; do { q = signBox(v, A, Math.ceil(n / ++r), bare); } while (q.w > b && r < n); return q; }
+  function setFoot(n) { foot = n; ins = { top: base.top, bottom: base.bottom + foot, left: base.left, right: base.right, card: base.card }; }
+  function detail() { return [A.small, A.mid, A.few, !!A.page].join(); }
+  function lay(v) { var q = plan(v); A = arrange(v, q); vb = [q.w, q.h]; stats.scale = q.k; letters = q.f; }
+  function makeFoot(v) {
+    var on = !full && keyMode() === 'signs', id = [on, v.key, v.src, W, H, base.top, base.bottom, base.left, base.right, base.band, labels].join(), d; if (id === footAt) return; footAt = id; setFoot(0); if (!on) return;
+    lay(v); geo = ''; if (rowsOf(v, true).h + 14 <= (base.band || 0)) { signAt = 'band'; return; } d = detail(); setFoot(rowsOf(v).h + 20); lay(v); signAt = 'foot'; if (detail() !== d || room()[1] / scale() < vb[1] - 1) { setFoot(0); signAt = ''; }
+  }
   // the place of an item, or of a pipe: seg:<line> or seg:<run>
   function pipes(id) { var l = id.slice(4), r = last.runs[l], all = Object.keys(A.route).filter(function (q) { return q === l || (r && (r.lines.indexOf(q) >= 0 || last.lines[q].run === l)); }), on = all.filter(function (q) { return last.lines[q].st === 'flow'; }); return on.length ? on : all; }      // the pipes of a run that flow now
   function spot(id) {
@@ -890,9 +918,9 @@ function mount(el, o) {
   }
   // ── drawing ──
   function draw() {
-    var t = now(), v = last, s, op = { at: null, mode: mode() }; if (!v || !W || !H || over) return; if (wantFull(v) !== full) { full = !full; anew(); } var id = [v.key, v.src, v.sizes, v.items.heaterChoke.pos, W, H, ins.top, ins.bottom, ins.left, ins.right, full, labels === 'all', own ? ownTag(v) : ''].join();
+    var t = now(), v = last, s, op = { at: null, mode: mode() }; if (!v || !W || !H || over) return; if (wantFull(v) !== full) { full = !full; anew(); } makeFoot(v); var id = [v.key, v.src, v.sizes, v.items.heaterChoke.pos, W, H, ins.top, ins.bottom, ins.left, ins.right, full, labels === 'all', own ? ownTag(v) : ''].join();
     if (full) { letters = 1; op.at = clock(); s = sheet(v, say, op); A = s.A; vb = [s.w, s.h]; if (geo !== id && !own) { ax = 1; z = 1; z = Math.max(1, 1 / scale()); if (z > 1) { cx = cy = 0; tell('Drag to see the rest of the sheet', 4000); } else cx = cy = 0.5; } }
-    else { if (!A || geo !== id) { var q = plan(v); A = arrange(v, q); vb = [q.w, q.h]; stats.scale = q.k; letters = q.f; } s = shapes(v, A, say, op); }
+    else { if (!A || geo !== id) lay(v); s = shapes(v, A, say, op); }
     layers = s.layers; stats.writes = scr.write(s.layers); dress(); if (geo !== id) { geo = id; if (aim) { aim = false; if (sel && spot(sel)) centre([sel]); } clear(); keyDue = true; } mark(); if (!building) { name(t); if (shown1) showPop(shown1); if (keyDue && !tKey) putKey(t); else if (keyBx) putKey(t, true); } dirty = false; stats.cpuMs = now() - t; stats.shapes = scr.count();
   }
   var building = true, layers = null, spotAt = '', spotXY = [0, 0];
@@ -909,8 +937,11 @@ function mount(el, o) {
   // ── the key of a colour mode: over the quietest corner of what is in sight ──
   function cardAt(x, k) { var c = ins.card, i, l = []; if (c) for (i = 0; i < 9; i++) l.push({ x: x[0] + (c.x - ins.left) / k, y: x[1] + (c.y - ins.top) / k, w: c.w / k, h: c.h / k }); return l; }      // an open card, as something nothing may stand under
   function putKey(t, same) {
-    if (!same) { tKey = t; keyDue = false; } var m = mode(), v = last; if (!m || !keyOn || full || !vb || !layers) { if (keyBx) { keyBx = null; cor.write([[]]); corner.setAttribute('style', 'display:none'); } return; }
-    var q, w, h1; if (!same || !keyBx) { var b = room(), k = scale(), x = win(), g = keyPlace(v, m, say, A, layers, [x[0] + 4 / k, x[1] + 4 / k, b[0] / k - 8 / k, b[1] / k - 8 / k], x[0], x[1] + b[1] / k, cardAt(x, k), k, seenF), p; if (!g) return; q = g.q; p = g.p; w = q.w + 16; h1 = q.h + 14; keyBx = { x: Math.round(ins.left + (p[0] - x[0]) * k + 3), y: Math.round(ins.top + (p[1] - x[1]) * k + 3), w: w, h: h1, over: p[2], q: q }; corner.setAttribute('viewBox', '0 0 ' + r1(w) + ' ' + r1(h1)); corner.setAttribute('style', 'left:' + keyBx.x + 'px;top:' + keyBx.y + 'px;width:' + r1(w) + 'px;height:' + r1(h1) + 'px'); }
+    if (!same) { tKey = t; keyDue = false; } var m = keyMode(), v = last; if (!m || full || !vb || !layers) { if (keyBx) { keyBx = null; cor.write([[]]); corner.setAttribute('style', 'display:none'); } return; }
+    var q, w, h1; function put1() { corner.setAttribute('viewBox', '0 0 ' + r1(w) + ' ' + r1(h1)); corner.setAttribute('style', 'left:' + keyBx.x + 'px;top:' + keyBx.y + 'px;width:' + r1(w) + 'px;height:' + r1(h1) + 'px'); }
+    if (m === 'signs' && same && keyBx && keyBx.m === m) return;
+    if (m === 'signs' && signAt) { q = rowsOf(v, signAt === 'band'); w = q.w + 16; h1 = q.h + 14; keyBx = { x: signAt === 'band' ? Math.round(W - ins.right - w - 4) : ins.left + 4, y: Math.round(signAt === 'band' ? ins.top - h1 - 2 : H - ins.bottom + 3), w: w, h: h1, over: 0, q: q }; put1(); }
+    else if (!same || !keyBx) { var b = room(), k = scale(), x = win(), g = keyPlace(v, m, say, A, layers, [x[0] + 4 / k, x[1] + 4 / k, b[0] / k - 8 / k, b[1] / k - 8 / k], x[0], x[1] + b[1] / k, cardAt(x, k), k, seenF), p; if (!g) return; q = g.q; p = g.p; w = q.w + 16; h1 = q.h + 14; keyBx = { x: Math.round(ins.left + (p[0] - x[0]) * k + 3), y: Math.round(ins.top + (p[1] - x[1]) * k + 3), w: w, h: h1, over: p[2], q: q }; put1(); }
     else { w = keyBx.w; h1 = keyBx.h; q = m === 'fluid' ? keyBx.q : keyBox(v, m, say, A, w - 16); if (keyBx.m !== m || q.w > w - 15 || (m === 'fluid' && fluidsOf(v, A, seenF).length > q.n)) { keyDue = true; tKey = 0; } } keyBx.m = m;
     cor.write([[['p', 'lab', rect(0.6, 0.6, w - 1.2, h1 - 1.2)]].concat(q.draw(8, 7))]);
   }
@@ -1047,13 +1078,13 @@ function mount(el, o) {
       if (o.onStats && t - tStat >= 1000) { tStat = t; o.onStats(stats); }
     },
     setPaused: function (b) { paused = !!b; letGo(); if (b && pop) { hidePop(); flash = null; } if (!b) { tV = -1e9; dirty = true; } }, resize: function () { if (over || !el.clientWidth || !el.clientHeight) return; if (el.clientWidth === W && el.clientHeight === H) return; W = el.clientWidth; H = el.clientHeight; place(); },
-    setInsets: function (i) { if (over || !i) return; ins = { top: +i.top || 0, bottom: +i.bottom || 0, left: +i.left || 0, right: +i.right || 0, card: i.card || null }; keyDue = true; place(); if (A) clear(); }, setInteraction: function (i) { var m = !!(i && i.max); if (m === max) return; max = m; if (!m) refused = false; if (svg) { dress(); if (last) draw(); } },
+    setInsets: function (i) { if (over || !i) return; base = { top: +i.top || 0, bottom: +i.bottom || 0, left: +i.left || 0, right: +i.right || 0, card: i.card || null, band: +i.band || 0 }; setFoot(foot); keyDue = true; place(); if (A) clear(); }, setInteraction: function (i) { var m = !!(i && i.max); if (m === max) return; max = m; if (!m) refused = false; if (svg) { dress(); if (last) draw(); } },
     select: function (id) { if (over) return; sel = id || null; if (id) pipe = null; if (A) { clear(); mark(); if (o.onPick ? shown1 && (!shown1.key || shown1.id !== sel) : !sel) hidePop(); pinned(); } },
     focus: function (id) { return near([String(id)]); },
     view: function (n) { if (over) return false; if (VIEWS[n]) return near(VIEWS[n]); if (n !== 'overview') return false; own = pages = false; z = ax = 1; cx = cy = 0.5; off = [0, 0]; geo = ''; if (last) draw(); return true; },
     fit: function () { if (over) return false; pages = false; z = ax = 1; cx = cy = 0.5; off = [0, 0]; own = true; if (last) draw(); setBox(); mark(); return true; }, zoomBy: function (f) { if (over || !vb || !(f > 0)) return false; zoomAt(f); return true; },
     setOverlay: function (m) { if (over) return false; overlay = MODES[m] ? m : 'phase'; keyDue = true; tKey = 0; if (last) draw(); return true; }, setLabels: function (m) { if (over) return false; m = step(m); if (m === labels) return true; labels = m; if (!full) anew(); place(); return true; }, setQuality: function () { return false; }, setAutoOrbit: function () { return false; }, setOption: function (n, x) {
-      if (over) return false; if (n === 'fluids' || n === 'legend') { if (n === 'fluids') { fluids = !!x; seenF = {}; } else keyOn = !!x; keyDue = true; tKey = 0; if (last) draw(); return true; }
+      if (over) return false; if (n === 'fluids' || n === 'legend') { if (n === 'fluids') { fluids = !!x; seenF = {}; } else keyOn = x ? 'asked' : ''; keyDue = true; tKey = 0; if (last) draw(); return true; }
       if (n !== 'sheet') return false; asked = !!x; refused = !x && max; hintT = hintT && 1; place(); return true; }, setReducedMotion: function (b) { calm = !!b; if (root) sty(root, 'data-wsv-calm', calm ? '1' : '0'); if (calm && flash) { flash = null; mark(); } },
     refreshUnits: function () { if (over) return; dirty = keyDue = true; tKey = 0; if (last) draw(); }, snapshot: function () { return over ? null : car.snapshot(); },
     legend: function () {
@@ -1061,7 +1092,7 @@ function mount(el, o) {
       if (v) v.interlocks.forEach(function (q) { var a = q.acts.map(function (x) { return v.valves[x].tag; }).join(', '); g.push({ label: q.does === 'swap' ? q.side + ', side being filled ' + (q.limit === null ? 'at its mark' : 'at ' + o.fmt(q.limit, 'percent')) + ': ' + a + ' change over' : q.causes.join(', ') + (q.button ? ', ESD button' : '') + ': ' + (q.id.slice(0, 2) === 'll' && v.interlocks.some(function (s) { return s.id === 'swap' + q.id.slice(2); }) ? 'the other side, or ' : '') + a + ' shut', sign: '◇ ' + q.no }); });
       var P = paint(), pt = function (x) { var p = sc && sc.r ? o.fmtParts(x, sc.cat) : { v: '0', u: '' }; return p; }, num = function (x) { var c = say.units && say.units.conv ? say.units.conv(x, sc.cat) : null; return c && isFinite(c.value) ? c.value : x; };       // the number itself, never read back from a text
       var sv = m === 'fluid' && v ? fluidsOf(v, A, seenF).map(function (q) { return { label: q[1], color: P['hs-' + q[0]] }; }) : [{ label: 'Oil in a vessel', color: LOOK.oil[2] }, { label: 'Water in a vessel', color: LOOK.water[2] }];
-      return { mode: overlay, title: sc ? sc.title : m ? 'Fluids' : '', min: sc && sc.r ? num(sc.r[0]) : 0, max: sc && sc.r ? num(sc.r[1]) : 0, unit: sc && sc.r ? pt(sc.r[0]).u : '', minText: sc ? sc.min : '', maxText: sc ? sc.max || (sc.r ? o.fmt(sc.r[1], sc.cat) : '') : '', marks: sc ? sc.marks : [], stops: sc ? C.scales[overlay].map(function (q) { return { t: q[0], color: paler(q[1], PALE) }; }) : [], services: sv, signs: g };
+      return { mode: overlay, title: sc ? sc.title : m ? 'Fluids' : '', min: sc && sc.r ? num(sc.r[0]) : 0, max: sc && sc.r ? num(sc.r[1]) : 0, unit: sc && sc.r ? pt(sc.r[0]).u : '', minText: sc ? sc.min : '', maxText: sc ? sc.max || (sc.r ? o.fmt(sc.r[1], sc.cat) : '') : '', marks: sc ? sc.marks : [], stops: sc ? C.scales[overlay].map(function (q) { return { t: q[0], color: paler(q[1], PALE) }; }) : [], services: sv, signs: g, shown: full || !!keyMode(), fixed: full };
     },
     dispose: function () { if (over) return; over = true; if (EV) EV.forEach(function (q) { if (q[0] && q[0].removeEventListener) q[0].removeEventListener(q[1], q[2], q[3] || false); }); if (ro) ro.disconnect(); if (car) car.end(); if (root && root.parentNode) root.parentNode.removeChild(root); root = svg = scr = low = top = hint = voice = last = A = pop = parts = corner = cor = layers = shown1 = rest = flash = null; }
   };
@@ -1082,7 +1113,7 @@ function mount(el, o) {
       if (typeof G.ResizeObserver === 'function') { ro = new G.ResizeObserver(function () { h.resize(); }); ro.observe(el); } }
   ], { gone: function () { return over; } }).then(function () { return h; });
 }
-var def = { id: 'pid', kind: '2d', label: 'P&ID', ready: false, needs: [], mount: mount, parts: { need: need, tiny: tiny, midNeed: midNeed, fitBox: fitBox, openBox: openBox, paged: paged, whole: whole, arrange: arrange, shapes: shapes, sheet: sheet, paper: paper, quiet: quiet, keyBox: keyBox, tw: tw, LOOK: LOOK, TYPE: TYPE, layers: LAY } };
+var def = { id: 'pid', kind: '2d', label: 'P&ID', ready: true, needs: [], mount: mount, parts: { need: need, tiny: tiny, midNeed: midNeed, fitBox: fitBox, openBox: openBox, paged: paged, whole: whole, arrange: arrange, shapes: shapes, sheet: sheet, paper: paper, quiet: quiet, keyBox: keyBox, tw: tw, LOOK: LOOK, TYPE: TYPE, layers: LAY } };
 Object.defineProperty(def, 'css', { enumerable: true, get: css });
 V.register(def);
 })();

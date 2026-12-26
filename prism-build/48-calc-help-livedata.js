@@ -12,7 +12,7 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v6.1.1', reviewedSrc: '978e5b79', units: 'dual', notDocumented: [],
+route: 'wellos', reviewed: 'v6.3', reviewedSrc: '6f7603b4', units: 'dual', notDocumented: [],
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale', 'cumulative', 'totaliser', 'flat-line', 'viewer', 'full screen', 'annulus', 'surge tank', 'orifice'],
 boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack', 'Alarms CSV', 'Spread', 'Save meter entry', 'Save gauge tank', 'Reset gas total', 'Viewer', 'Save orifice entry', 'Tank gas', 'Edit layout', 'Add module', 'Generic'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
@@ -51,7 +51,7 @@ V('✗', 'PRiSM rejected', 'Pick a window with a pressure change.')],
 example: { title: 'Form data, default simulator inputs', setup: ['**Form data**, speed 1×.'],
 result: ['Wellhead {{3000|pressureG}}, separator about {{150|pressureG}}; gas {{10|gasRate|1}}, oil about {{1000|liquidRate}}, water cut 16.7 %.'],
 check: { kind: 'manual', reason: LIVE } },
-tips: ['In Modbus data the 3D and 2D views show linked readings only; the rest reads — in grey.'],
+tips: ['In Modbus data the 3D and 2D views show linked readings only; the rest reads — in grey.', '3D is a CAD model of the spread, 2D its P&ID. **View** has zoom, legend and, under Picture, the views of before: Classic 3D and Classic 2D. The choice holds for [[wts]] too.'],
 pitfalls: ['A value shown as — is not linked: use **Link to app variable** on [[modbus]]. An older Surge tank set-up offers to link them in the banner.'],
 refs: [{ std: 'ANSI/ISA-18.2', note: 'alarm states and acknowledgement' }],
 related: ['modbus', 'historian', 'prism', 'wts'],
@@ -63,7 +63,7 @@ callouts: [{ sel: '#wos_head [data-src="modbus"]', n: 1 }, { sel: '#wos_head [da
 },
 
 modbus: {
-route: 'modbus', reviewed: 'v6.1.1', reviewedSrc: '7e29a0ee', units: 'field', notDocumented: [],
+route: 'modbus', reviewed: 'v6.1.1', reviewedSrc: 'b3189c83', units: 'field', notDocumented: [],
 notice: 'Each tag reads in its own units; a linked tag is converted to field units (psig, °F, MMSCFD, bbl/d). The live monitor’s “Live values” button shows the live column as recorded or in the app units (Field units or Metric); limits and stored data stay in tag units.',
 keywords: ['PLC', 'RTU', 'register', 'tag', 'bridge', 'RS-485', 'gateway', 'polling', 'scaling', 'word order', 'gas base', 'flat-line', 'totals'],
 boldExempt: ['Test read', 'Live values', 'Reset totals', 'Connection', 'Add to configuration', 'Undo template', 'Trip ESD (demo)', 'Reset ESD (demo)'],
@@ -163,7 +163,7 @@ setup: [{ action: 'modbusSimDemo' }], callouts: [{ sel: '#mbc_res .rbox-title', 
 },
 
 historian: {
-route: 'historian', reviewed: 'v6.1.1', reviewedSrc: 'ab535e82', units: 'field',
+route: 'historian', reviewed: 'v6.1.1', reviewedSrc: 'b79711d4', units: 'field',
 notice: 'Values are stored in the unit they were recorded in. “Values in: app units” shows the trend, table and export in the app units (Field units or Metric).',
 keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'xlsx'],
 notDocumented: nd('button, in the steps', 'demo_btn demohist_btn refresh_btn modbus_btn modbus_btn2 custom_apply live_btn reset_btn png_btn prev_btn next_btn copy_btn sort_btn export_btn import_btn ret_btn engine_btn persist_btn purge_btn clear_btn'),

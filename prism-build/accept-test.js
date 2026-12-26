@@ -57,7 +57,7 @@ const fileFilter = val('--file');
 const grep = val('--grep') ? new RegExp(val('--grep'), 'i') : null;
 // --workers / --shard / --child (internal) / --tests-dir (internal, for the runner's own tests)
 const badFlag = (m) => { console.error('[accept] ' + m); process.exit(2); };
-const HEAVY = /^help-/;                           // --workers: help-* files need a 6144 MB heap (help-shots spawns a ≈ 6 GB --check): they run alone
+const HEAVY = /^help-/;                           // --workers: help-* files open many pages in one process (1 to 2 GB each since 6.3): they run alone
 const childFile = val('--child');                 // internal: run exactly this file and report over IPC
 let workers = 0;
 if (argv.includes('--workers')) {
@@ -198,6 +198,7 @@ async function runOne(t, log) {
     } catch (e) { ok = false; err = e; }
     finally { if (app && app.dispose) try { app.dispose(); } catch (_) { /* ignore */ } }
     const ms = Date.now() - s;
+    await new Promise((r) => setImmediate(r));       // a page gives its memory back only after the event loop has turned (6.3)
     log((ok ? 'PASS  ' : 'FAIL  ') + t.wp.padEnd(5) + ' ' + (t.integration ? '[integ] ' : '') + t.name + '  (' + ms + ' ms)');
     if (!ok) {
       log('      ' + String((err && err.stack) || err).split('\n').slice(0, 8).join('\n      '));

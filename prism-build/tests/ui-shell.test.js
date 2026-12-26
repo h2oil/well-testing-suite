@@ -8,6 +8,7 @@
 //   SL7  titles are headings, a symbol button is named by its title
 //   SL8  ten rounds over four pages leave the kit as large as after two; opening pages shows no message and leaves no timer
 //   SL9  the shared chart: h, legend row, whole ticks; without them the size is as before. The help loader takes a guide by topics
+//   SL10 phone upright: the well list stands in the logo bar, so the title line has the room for the page name
 'use strict';
 
 const F = require('./_ui63-frame');
@@ -102,6 +103,19 @@ module.exports = [
       V.chart(cv, { key: 'y', w: 600, h: 300, legend: 'row', ticks: 'round', x: {}, y: {}, series: S }); const B = cv._wpAxes, leg = cv._wp.legendHits; assert.strictEqual(B.h, 300); assert.deepStrictEqual(app.fromWin ? app.fromWin([B.xr[0], B.xr[1]]) : [B.xr[0], B.xr[1]], [0, 100]); assert.ok(Number.isInteger(B.yr[0]) && Number.isInteger(B.yr[1]) && B.yr[1] >= 11.3); assert.strictEqual(B.plot.y, A.plot.y + 18); assert.strictEqual(leg.length, 2); assert.ok(leg.every((l) => l.y1 <= B.plot.y) && leg[0].x1 <= leg[1].x0 + 4, 'the entries stand above the plot, side by side');
       V.chart(cv, { key: 'z', w: 600, ticks: 'round', x: { min: 4, max: 96 }, y: {}, series: S }); assert.deepStrictEqual([cv._wpAxes.xr[0], cv._wpAxes.xr[1]], [4, 96], 'an end the page has fixed stays');
       const H = app.win.WTS_help, C = app.win.WTS_helpContent, G = (g, o) => ({ group: g, routes: ['orifice'], build: () => ({ guides: { orifice: o } }) }); C.factories.push(G('t-new', { purpose: 'new', topics: [{ id: 'quick', title: 'Quick start' }] }), G('t-two', { purpose: 'second', topics: [] })); H.load(); assert.strictEqual(C.guides.orifice.purpose, 'new'); assert.ok(H.loadErrors.some((e) => /duplicate guide "orifice" \(t-new, t-two\)/.test(e))); assert.strictEqual(H.loadErrors.length, 1);
+    },
+  },
+  {
+    name: 'SL10 phone upright: the well list stands in the logo bar in place of the name there; sideways and on a wide page it is back in the header, before the three dots; choice and menu work in both places',
+    wp: WP,
+    run(app, assert) {
+      app.flush(5); const W = app.win, w = app.$('wts_well_host'), bar = app.$('mobHeader'), more = app.$('pgMoreBtn'), at = () => (w.parentNode === bar ? 'bar' : w.nextElementSibling === more ? 'header' : '?') + (bar.classList.contains('has-well') ? '+' : '');
+      F.go(app, 'aga3'); assert.strictEqual(at(), 'header'); const act = () => W.WTS_wells.active(), a = act(), b = W.WTS_wells.create('Example-2').id; app.flush(50);
+      app.resize(390, 844); app.flush(50); assert.strictEqual(at(), 'bar+'); app.select('wts_well_select', a); app.flush(50); assert.strictEqual(act(), a); assert.strictEqual(at(), 'bar+', 'a change of the well leaves it there');
+      app.click(app.$('pgMoreBtn')); app.click(app.$('pgWellBtn')); app.flush(50); assert.ok(!app.$('wts_well_menu').hasAttribute('hidden'), 'the row Well of the three dots opens its menu there'); key(app);
+      app.resize(844, 390); app.flush(50); assert.strictEqual(at(), 'header', 'the logo bar is gone when the phone lies on its side'); app.resize(700, 900); app.flush(50); assert.strictEqual(at(), 'bar+'); app.resize(1440, 900); app.flush(50); assert.strictEqual(at(), 'header');
+      app.select('wts_well_select', b); app.flush(50); assert.strictEqual(act(), b); assert.strictEqual(bar.querySelectorAll('#wts_well_host').length, 0);
+      function key(x) { F.key(x, x.win.document.body, 'Escape'); }
     },
   },
 ];

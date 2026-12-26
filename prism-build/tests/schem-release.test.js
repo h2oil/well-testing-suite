@@ -10,6 +10,7 @@
 //   RU9   the phrases of the release notes work in the order printed, in feet and in metres
 //   RU10  the smaller ones: total depth at the shoe, a hanger in the wellhead, a test string without casing, True view legs, a tree, example names
 'use strict';
+const UI = require('./_schem-ui.js');      // where the tools stand since 6.4
 const fs = require('fs'), path = require('path');
 const B = require('./_schem-inner-base.js'), env = require('./_schem-env.js');
 const { plain, canon } = env, WP = 'WSB-REL', FT = 0.3048;
@@ -19,7 +20,7 @@ const well = (k) => plain(eng().L.SAMPLES[k || 'a1'].build());
 const said = (R) => R.lines.map((l) => l.text).join('\n');
 const names = (M) => [].concat(...M.strings.map((s) => [s.name].concat(...s.rows.map((r) => [r.name, r.label, r.grp]))), ...['forms', 'marks', 'lines', 'perfs', 'plugs'].map((k) => M[k].map((x) => x.name)), M.forms.map((f) => f.rock), [M.doc.title, M.doc.by, M.doc.chk, M.doc.app, M.doc.no, M.doc.status, M.ref.name]).filter(Boolean);
 const near = (assert, a, b, what, t) => assert.ok(Math.abs(a - b) <= (t || 1e-6), what + ': ' + a + ' vs ' + b);
-const P = (app) => app.win.WTS_schem_page, dlg = (app) => app.el('wsb_dlg');
+const P = (app) => app.win.WTS_schem_page, dlg = UI.dlg;
 const open = (app) => { app.click(app.find('#sidebar .nav-btn[data-p="schematic"]')); app.flush(300); };
 const press = (app, root, name, v) => { const b = root.querySelector('[data-act="' + name + '"]' + (v != null ? '[data-v="' + v + '"]' : '')); if (!b) throw new Error('no button ' + name); app.click(b); app.flush(10); };
 const put = (app, k, v) => { const el = Array.from(dlg(app).querySelectorAll('[data-k]')).filter((x) => x.getAttribute('data-k') === k)[0]; if (String(el.tagName).toUpperCase() === 'SELECT') app.select(el, v); else app.input(el, v); app.flush(10); };
@@ -101,8 +102,8 @@ module.exports = [
     const twice = (o, name, v) => { const a = was(); pg.api().open(o[0], o[1]); app.flush(10); press(app, dlg(app), name, v); assert.strictEqual(was(), a, name + ': the first press asks'); assert.ok(/Press again/.test(dlg(app).textContent), name); press(app, dlg(app), name, v); assert.notStrictEqual(was(), a, name + ': the second does it'); pg.undo(); app.flush(10); assert.strictEqual(was(), a, name + ': undo'); };
     twice(['well', { sec: 'wp' }], 'wpin'); twice(['start', { path: 'wp' }], 'wpin'); twice(['start', { path: 'examples' }], 'exload', 'c3'); twice(['start', { path: 'casing' }], 'stgo');
     // a schematic file: the picker opens at the second press, at once when nothing or only an untouched example is drawn
-    const bt = () => app.find('[data-wsb-ext="sheetfile"] [data-act="sh-open"]'), pick = () => app.document.querySelectorAll('input[data-wsh-file]').length;
-    pg.commit(app.win.WTS_schem.op.setDoc(pg.model(), { title: 'Mine' }), 'Title'); app.flush(10); const label = bt().textContent; app.click(bt()); app.flush(5); assert.ok(/^Press again to replace/.test(bt().textContent) && pick() === 0, 'asked: ' + bt().textContent); app.click(bt()); app.flush(5); assert.strictEqual(pick(), 1); assert.strictEqual(bt().textContent, label);
+    const bt = () => UI.rows(app, 'file').filter((r) => /^Open a schematic file|^Press again to replace/.test(r.label))[0], pick = () => app.document.querySelectorAll('input[data-wsh-file]').length;
+    pg.commit(app.win.WTS_schem.op.setDoc(pg.model(), { title: 'Mine' }), 'Title'); app.flush(10); const label = bt().label; bt().run(); app.flush(5); let b2 = bt(); assert.ok(/^Press again to replace/.test(b2.label) && pick() === 0, 'asked: ' + b2.label); b2.run(); app.flush(5); assert.strictEqual(pick(), 1); assert.strictEqual(bt().label, label);
     // another press in between takes the question back
     const a = was(); pg.api().open('start', { path: 'examples' }); app.flush(5); press(app, dlg(app), 'exload', 'c3'); press(app, dlg(app), 'exload', 'd4'); assert.strictEqual(was(), a);
   } },
@@ -116,7 +117,7 @@ module.exports = [
     const sh = H.build(pg.model(), S.ctxOf(pg.model()), { views: 'simple', client: cl, date: '2026-01-01' }); assert.ok(JSON.stringify(sh.sheets).includes('A + changes'));
     const wb = JSON.stringify(plain(app.win.WTS_schem_io.book(pg.model(), S.ctxOf(pg.model()), { client: cl }))); assert.ok(wb.includes('A + changes, not issued'));
     // the distance of a packer is to the next perforations, not to the top ones (user-10)
-    pg.load(app.win.WTS_schem_lib.SAMPLES.d4.build(), 't'); app.flush(10); const fits = app.el('wsb_fit').textContent; assert.ok(/ above the next perforations/.test(fits) && !/top perforation/.test(fits), fits); pg.load(plain(app.win.WTS_schem_lib.SAMPLES.a1.build()), 't'); app.flush(10); pg.commit(S.rev.issue(pg.model(), { rev: 'A', status: 'For review', date: '2026-01-01', client: cl }), 'A'); app.flush(10);
+    pg.load(app.win.WTS_schem_lib.SAMPLES.d4.build(), 't'); app.flush(10); const fits = app.el('wsb_pkl').textContent; assert.ok(/ above the next perforations/.test(fits) && !/top perforation/.test(fits), fits); pg.load(plain(app.win.WTS_schem_lib.SAMPLES.a1.build()), 't'); app.flush(10); pg.commit(S.rev.issue(pg.model(), { rev: 'A', status: 'For review', date: '2026-01-01', client: cl }), 'A'); app.flush(10);
     // another size is a change of its own, never folded away
     const q = plain(pg.model()), run0 = q.strings.filter((s) => s.id === t.id)[0].rows.filter((r) => r.kind === 'tubing')[0]; run0.grade = 'P110'; assert.ok(plain(H.changes(q, cl)).items.some((i) => i.type === 'row' && i.name === 'Tubing'));
   } },

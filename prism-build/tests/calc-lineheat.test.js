@@ -264,7 +264,7 @@ module.exports = [
         assert.strictEqual(app2.el('lh_s1_type').value, 'ins');
         assert.rel(app2.win.WTS_state.lineheat.tArr, t, 1e-9, 'restored');
         app2.hook.nav('home');
-        const titles = app2.findAll('.dash-card').map((c) => String(c.querySelector('h3').textContent).trim());
+        const titles = app2.findAll('.dash-card').map((c) => c.title.split(': ')[0]);      // 6.3: a long name gives way to the name of the menu row, the full one stands in the tooltip
         assert.ok(titles.indexOf('Line Heat Loss & Arrival Temperature') !== -1, 'dashboard tile');
       } finally { app2.dispose(); }
     },

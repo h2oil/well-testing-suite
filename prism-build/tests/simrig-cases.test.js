@@ -4,7 +4,8 @@
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const C = require('./_simview-cases.js');
 const WP = 'SIMRIG';
-const PIN = { version: 'simview-cases-1', sha256: '55196b124210819ed5f75851a1e8e46095bc8511febc1bf74245fb914baf1e4b' };
+// cases-2 (6.4): only open() changed — the page opens with the new pictures itself since 6.4, so a case first stores the classic ones; no case and no expected view changed
+const PIN = { version: 'simview-cases-2', sha256: '574752466a041e5f71fb60070476b190a58c3b48c561a8724ee9e5ae29d780bc' };
 const words = (s) => (s || '').split(/\s+/).filter(Boolean).sort();
 const same = (assert, got, want, t) => assert.strictEqual(got.slice().sort().join(' '), want.slice().sort().join(' '), t);
 const ITEMS = ['wellhead', 'esd', 'desander', 'choke', 'heaterChoke', 'heater', 'separator', 'flare', 'surge', 'surge2', 'gauge', 'pump'];

@@ -3376,7 +3376,7 @@ function tagsHtml(c, tagErrors) {
             '<td style="text-align:center">' + chk('tag', t.id, 'log', t.log !== false, ' title="Log this tag to the historian"') + '</td>' +
             '<td>' + inp('tag', t.id, 'logDeadband', t.logDeadband, 'number', 'mb-w-s', ' min="0" step="any" title="Historian log deadband (engineering units)"') + '</td>' +
             '<td>' + inp('tag', t.id, 'logMinMs', t.logMinMs, 'number', 'mb-w-s', ' min="0" step="100" title="Minimum historian log interval (ms)"') + '</td>' +
-            '<td>' + sel('tag', t.id, 'gasBase', opt('', 'Not named', t.gasBase) + Object.keys(M.GAS_BASES || {}).map(function (k) { return opt(k, M.GAS_BASES[k].label, t.gasBase); }).join(''), ' title="Standard conditions of a gas volume / rate tag: the value is referred to the app scf base (Std)"') + '</td>' +
+            '<td>' + sel('tag', t.id, 'gasBase', opt('', 'Not named', t.gasBase) + Object.keys(M.GAS_BASES || {}).map(function (k) { return opt(k, M.GAS_BASES[k].label, t.gasBase); }).join(''), ' title="Standard conditions of a gas volume / rate tag: the value is referred to the standard conditions of the app (Units menu)"') + '</td>' +
             '<td>' + (t.type === 'bool' ? '<span class="mb-q-init">—</span>' : inp('tag', t.id, 'flatS', t.flatS || 0, 'number', 'mb-w-s', ' min="0" max="86400" step="1" title="Flat-line alarm window (s); 0 = off"') +
                 inp('tag', t.id, 'flatBand', t.flatBand || 0, 'number', 'mb-w-s', ' min="0" step="any" title="Flat-line band (engineering units): the alarm is raised when the readings stay within it for the whole window"')) + '</td>' +
             '<td>' + inp('tag', t.id, 'desc', t.desc, 'text', 'mb-w-l') + '</td>' +
@@ -4109,7 +4109,7 @@ function createController(root, n0) {
         b.innerHTML = '<button class="btn ' + (monitor ? 'btn-secondary' : 'btn-primary') + ' mb-btn-s" data-act="monitor">' + (monitor ? '■ Stop live monitor' : '▶ Start live monitor') + '</button>' +
             '<button class="btn btn-secondary mb-btn-s" data-act="pause">' + (paused ? '▶ Resume polling' : '❚❚ Pause polling') + '</button>' +
             (monitor ? '<button class="btn btn-secondary mb-btn-s" data-act="pollnow">Poll now</button>' : '') +
-            (monitor ? '<button class="btn btn-secondary mb-btn-s" data-act="liveunits" title="Live values as recorded (tag units) or converted to the app units (Imperial / Metric)">Live values: ' + (M.displayMode && M.displayMode() === 'app' ? 'app units' : 'tag units') + '</button>' +
+            (monitor ? '<button class="btn btn-secondary mb-btn-s" data-act="liveunits" title="Live values as recorded (tag units) or converted to the app units (Field units / Metric)">Live values: ' + (M.displayMode && M.displayMode() === 'app' ? 'app units' : 'tag units') + '</button>' +
                 (s && s.totals && s.totals().length ? '<button class="btn btn-secondary mb-btn-s" data-act="totreset" title="Cumulative volumes of the rate tags back to zero">Reset totals</button>' : '') : '') +
             devs.map(function (d) { return '<span class="mb-pill"><span class="mb-dot ' + esc(d.status) + '"></span>' + esc(d.name) + ' · ' + esc(d.status) + (d.lastOk ? ' · ' + fmtTime(d.lastOk) : '') + '</span>'; }).join('') +
             (paused ? '<span class="mb-pill"><span class="mb-dot paused"></span>Polling paused</span>' : '');
@@ -4262,7 +4262,7 @@ function unitRow(act) {
     return '<div class="btn-row wos-orf-units" role="group" aria-label="Gas rate unit" style="margin-top:6px"><span style="font-size:12px;color:var(--text2);align-self:center">Gas rate in</span>' +
         [['scfd', 'scf/d'], ['mscfd', 'Mscf/d'], ['mmscfd', 'MMscf/d']].map(function (x) {
             return '<button type="button" class="btn ' + (x[0] === cur ? 'btn-primary' : 'btn-secondary') + ' wos-btn" data-act="' + (act || 'orf-unit') + '" data-u="' + x[0] + '" aria-pressed="' + (x[0] === cur) + '">' + x[1] + '</button>';
-        }).join('') + '<span style="font-size:11px;color:var(--text2);align-self:center">(Imperial; Metric shows the app gas unit)</span></div>';
+        }).join('') + '<span style="font-size:11px;color:var(--text2);align-self:center">(Field units; Metric shows the app gas unit)</span></div>';
 }
 // pickUnit(root, key) → the gas unit chosen; the buttons of both cards follow
 function pickUnit(root, k) {
@@ -4283,7 +4283,7 @@ function cardHtml() {
         '<div class="btn-row"><button class="btn btn-primary wos-btn" data-act="orf-save">Save orifice entry</button><button class="btn btn-secondary wos-btn" data-act="orf-reset">Reset gas total</button></div>' +
         unitRow() +
         '<div class="wos-msg" id="wos_orf_msg"></div><div id="wos_orf_res"></div>' +
-        '<div style="font-size:12px;color:var(--text2);margin-top:8px"><div><b>Notes</b> Surge tank gas rate by the app’s AGA-3 engine — the same path as the low gas skid (flange taps, k 1.3, viscosity 0.011 cP, ideal SG with Sutton + DAK) — from the linked STD (differential, inH2O), STP (static pressure, psig) and STT (temperature) with the bore, pipe ID and SG entered here (SG 0.65 when empty). Base conditions follow the job’s Std setting; the atmosphere is the value entered, else the site setting, else 14.696 psia. A beta outside 0.10–0.75 is outside the AGA-3 range: the rate is shown with ⚠. STP and STT are read from the device of the STD tag (another device only with ⚠, never the simulator). An entry applies from the time it is saved and restarts the cumulative (also on a well switch: the total is kept per device, for the entry in force); earlier rates are not recalculated. Save with every field empty to remove the entry. The rate also fills the Tank gas KPI and, when the gas and oil rates are linked too, the total GOR. Kept per well in project files. Screening estimate — not a custody-transfer measurement.</div></div></div>';
+        '<div style="font-size:12px;color:var(--text2);margin-top:8px"><div><b>Notes</b> Surge tank gas rate by the app’s AGA-3 engine — the same path as the low gas skid (flange taps, k 1.3, viscosity 0.011 cP, ideal SG with Sutton + DAK) — from the linked STD (differential, inH2O), STP (static pressure, psig) and STT (temperature) with the bore, pipe ID and SG entered here (SG 0.65 when empty). Base conditions follow the standard conditions in the Units menu; the atmosphere is the value entered, else the site setting, else 14.696 psia. A beta outside 0.10–0.75 is outside the AGA-3 range: the rate is shown with ⚠. STP and STT are read from the device of the STD tag (another device only with ⚠, never the simulator). An entry applies from the time it is saved and restarts the cumulative (also on a well switch: the total is kept per device, for the entry in force); earlier rates are not recalculated. Save with every field empty to remove the entry. The rate also fills the Tank gas KPI and, when the gas and oil rates are linked too, the total GOR. Kept per well in project files. Screening estimate — not a custody-transfer measurement.</div></div></div>';
 }
 function row(lab, v) { return '<div class="rrow"><span class="rl">' + esc(lab) + '</span><span class="rv">' + esc(v) + '</span></div>'; }
 function resHtml(S) {
@@ -4820,8 +4820,8 @@ function cardHtml() {
         fld('sp_bore', 'Orifice bore (in)', k.bore_in) + fld('sp_pipe', 'Meter pipe ID (in)', k.pipeId_in) + fld('sp_sg', 'Gas SG (air = 1)', k.sg) +
         '<div class="fg-item"><label for="sp_sgb">SG basis</label><select id="sp_sgb">' + optH('ideal', 'Ideal (M ÷ 28.9625)', k.sgBasis) + optH('real', 'Real gravity', k.sgBasis) + '</select></div>' +
         '<div class="fg-item"><label for="sp_pc">Pseudo-criticals</label><select id="sp_pc">' + optH('sutton', 'Sutton + DAK', k.pc) + optH('standing', 'Standing + DAK', k.pc) + '</select></div>' +
-        fld('sp_tb', 'Base temperature (°F)', isNum(k.TbF) ? k.TbF : '', { attr: ' step="any" placeholder="Std setting"' }) +
-        fld('sp_pb', 'Base pressure (psia)', isNum(k.Pb_psia) ? k.Pb_psia : '', { attr: ' step="any" placeholder="Std setting"' }) +
+        fld('sp_tb', 'Base temperature (°F)', isNum(k.TbF) ? k.TbF : '', { attr: ' step="any" placeholder="Units menu"' }) +
+        fld('sp_pb', 'Base pressure (psia)', isNum(k.Pb_psia) ? k.Pb_psia : '', { attr: ' step="any" placeholder="Units menu"' }) +
         fld('sp_patm', 'Atmosphere override (psia)', isNum(k.patm_psia) ? k.patm_psia : '', { attr: ' step="any" placeholder="site setting"' }) +
         fld('sp_note', 'Note (optional)', '', { type: 'text', attr: ' maxlength="120"' }) + '</div>' +
         '<div class="btn-row"><button class="btn btn-primary wos-btn" data-act="sp-save">Save meter entry</button><button class="btn btn-secondary wos-btn" data-act="sp-reset">Reset gas total</button></div>' + unitRow() +
@@ -4829,7 +4829,7 @@ function cardHtml() {
         '<div class="wos-grp">Gauge tank</div><div class="fg">' + fld('sp_fa', 'Compartment A factor (bbl/in)', g.factorA) + fld('sp_fb', 'Compartment B factor (bbl/in)', g.factorB) + fld('sp_h', 'Tank height (in)', g.heightIn) + '</div>' +
         '<div id="wos_sp_fm" style="font-size:11px;color:var(--text3)"></div>' +
         '<div class="btn-row"><button class="btn btn-secondary wos-btn" data-act="sp-gauge">Save gauge tank</button></div>' +
-        '<div style="font-size:12px;color:var(--text2);margin-top:8px"><div><b>Notes</b> Gas rate by the app’s AGA-3 engine (flange taps, k 1.3, viscosity 0.011 cP) from the skid DP, static pressure and temperature with the bore, pipe ID and SG entered here; the base conditions follow the job’s Std setting (60 °F / 14.73 psia when it is the calculator default) and the atmosphere the site setting. It has no plate thermal-expansion term and computes the base Z, so it can differ by a few tenths of a percent from a meter that assumes them. A meter entry applies from now; earlier rates are not recalculated. Gauge tank volume = level × factor (linear, capacity ÷ height); the fill rate is the least-squares slope of the last 5 min, shown only when the level rises by more than its scatter. Cumulative gas: trapezoids between good rates, a gap over 30 s is not bridged; like the other totals it is kept on this device, not in project files. Screening estimates, not a custody-transfer measurement.</div></div></div>';
+        '<div style="font-size:12px;color:var(--text2);margin-top:8px"><div><b>Notes</b> Gas rate by the app’s AGA-3 engine (flange taps, k 1.3, viscosity 0.011 cP) from the skid DP, static pressure and temperature with the bore, pipe ID and SG entered here; the base conditions follow the standard conditions in the Units menu (60 °F / 14.73 psia while that says calc default) and the atmosphere the site setting. It has no plate thermal-expansion term and computes the base Z, so it can differ by a few tenths of a percent from a meter that assumes them. A meter entry applies from now; earlier rates are not recalculated. Gauge tank volume = level × factor (linear, capacity ÷ height); the fill rate is the least-squares slope of the last 5 min, shown only when the level rises by more than its scatter. Cumulative gas: trapezoids between good rates, a gap over 30 s is not bridged; like the other totals it is kept on this device, not in project files. Screening estimates, not a custody-transfer measurement.</div></div></div>';
 }
 function logHtml(sp) {
     var lg = (sp.log || []).slice(-10).reverse();
@@ -6189,10 +6189,15 @@ function injectCss() {
         '.wos-stage{position:relative;background:var(--wos-panel);border:1px solid var(--wos-line);border-radius:8px;overflow:hidden}',
         '.wos-3d{width:100%;height:420px;position:relative}',
         '@media (max-width:700px){.wos-3d{height:300px}.wos-new .wos-3d{height:440px}}',
+        // a new picture gets more height, in step with the width of the column (--wts-it, --wts-ib: the insets of the app on a phone or tablet), at most the window
+        // below the header. In a narrow column it stays lower: higher than wide, the CAD model would open on a part of the spread
+        '@media (min-width:769px){.wos-new{container-type:inline-size}.wos-new .wos-3d{height:auto;aspect-ratio:1.4;min-height:560px;max-height:clamp(560px,calc(100vh - 84px - var(--wts-it,0px) - var(--wts-ib,0px)),900px)}}',
+        '@container (max-width:671px){.wos-new .wos-3d{min-height:440px}}',
         // nothing of a new picture may widen the page or make the stage scroll
         '.wos-new .wos-3d{overflow:hidden}',
-        // a new picture reaches into every corner: the data source and the note stand in a line above it, not on it
-        '.wos-new .wos-src,.wos-new .wos-note{position:static;border-radius:0;max-width:none!important}.wos-new .wos-src{text-align:right}',
+        // a new picture reaches into every corner: the data source and the note stand in a line above it, not on it. The same while a line says that
+        // today's view stands in for one: its labels or its title would cover the line
+        '.wos-new .wos-src,.wos-new .wos-note,.wos-say .wos-src,.wos-say .wos-note{position:static;border-radius:0;max-width:none!important}.wos-new .wos-src,.wos-say .wos-src{text-align:right}',
         '.wos-stage canvas.wos-cv{width:100%;display:block}.wos-stage canvas.wos-cv.wos-off{display:none}',
         // 2D schematic on a phone (4.8): drawn 900 px wide in its own horizontal scroller, as on the simulator page
         '@media (max-width:600px){.wos-grid{grid-template-columns:minmax(0,1fr)}#wos_stage{overflow-x:auto;-webkit-overflow-scrolling:touch}#wos_stage canvas#wts_cv{width:900px;max-width:none}}',
@@ -6272,7 +6277,7 @@ function createController(root) {
     var model = M.makeFormModel({ seed: 5 }), formHist = {}, formAlarms = M.createAlarmManager(), formPrev = {};
     var station = null, boundStation = null, modbusState = null, baseSnap = null, liveNow = null, liveAl = [];
     // the two pictures: h = handle, busy = the mount that runs (0 = none), failed since (ms, 0 = not), lost = last loss of the graphics
-    var P3 = { kind: '3d', h: null, busy: 0, failed: 0, lost: 0 }, P2 = { kind: '2d', h: null, busy: 0, failed: 0, lost: 0 }, mounts = 0, pics = { '3d': 'classic3d', '2d': 'classic2d' }, forced = {};
+    var P3 = { kind: '3d', h: null, busy: 0, failed: 0, lost: 0 }, P2 = { kind: '2d', h: null, busy: 0, failed: 0, lost: 0 }, mounts = 0, pics = { '3d': 'classic3d', '2d': 'classic2d' }, forced = {}, lost = {}, vm = null;     // lost: what to say while today's picture stands in for one that could not start; vm: the View menu
     var block = null, blockOld = true, lastPoll = 0, mqR = null, raf = 0, last = 0, tUi = 0, tSlow = 0, tSample = 0, dirty = true;
     var logger = LOG, alSig = '', evSig = '', initing = true;
     M.VARS.forEach(function (V) { formHist[V.key] = M.makeHistory(); });
@@ -6520,6 +6525,7 @@ function createController(root) {
     // ── header / banner ──
     function renderHead() {
         var h = q('#wos_head'); if (!h) return;
+        var inMenu = !!(vm && document.activeElement && vm.contains(document.activeElement)), slot;
         var cfg = M.getConfig(), hasHist = !!(typeof document !== 'undefined' && document.querySelector('.nav-btn[data-p="historian"]'));
         h.innerHTML = '<span class="wos-brand">MINI WELLOS</span><span class="wos-clock" id="wos_clock">' + hms(Date.now()) + '</span>' +
             '<span class="wos-seg" role="group" aria-label="Data source"><button data-act="src" data-src="form" class="' + (u.source === 'form' ? 'on' : '') + '">Form data</button><button data-act="src" data-src="modbus" class="' + (u.source === 'modbus' ? 'on' : '') + '">Modbus data</button></span>' +
@@ -6529,9 +6535,47 @@ function createController(root) {
             '<span class="wos-seg"><button data-act="view" data-view="3d" class="' + (vw() === '3d' ? 'on' : '') + '">3D</button><button data-act="view" data-view="2d" class="' + (vw() === '2d' ? 'on' : '') + '">2D</button>' +
             (SX() ? '<button data-act="view" data-view="spread" class="' + (vw() === 'spread' ? 'on' : '') + '">Spread</button>' : '') + '</span>' +
             (PX() ? '<span class="wos-seg" role="group" aria-label="2D schematic"><button data-act="p2d" data-mode="spread" title="Your Modbus spread (Surge tank template)" aria-pressed="' + (pon() ? 'true' : 'false') + '" class="' + (pon() ? 'on' : '') + '">Spread</button><button data-act="p2d" data-mode="generic" title="The generic separator schematic" aria-pressed="' + (on2d() && !pon() ? 'true' : 'false') + '" class="' + (on2d() && !pon() ? 'on' : '') + '">Generic</button></span>' : '') +
+            '<span id="wos_vslot"></span>' +
             (u.source === 'modbus' && viewerExt() && cfg.tags.length ? '<button class="btn btn-secondary wos-btn" data-act="viewer" title="Full-screen viewer of every configured tag">⛶ Viewer</button>' : '') +
             '<button class="btn btn-secondary wos-btn" data-act="goto" data-p="modbus">Modbus config</button>' +
             (hasHist ? '<button class="btn btn-secondary wos-btn" data-act="goto" data-p="historian">Historian</button>' : '');
+        slot = q('#wos_vslot'); if (slot && viewMenu()) { slot.parentNode.replaceChild(vm, slot); if (inMenu) vm.firstChild.focus({ preventScroll: true }); }
+    }
+    // The View menu, one element for the life of the page: what the new picture on show can do, its switches, and the choice of the picture. The choice is one per kind for
+    // this page and the simulator page (WTS_live); it is stored only when the user picks one
+    function viewMenu() {
+        var UI = G.WTS_ui, L = G.WTS_live; if (vm) return vm; if (!UI || typeof UI.menu !== 'function' || !L || typeof L.pictures !== 'function' || !L.pictures('3d').length) return null;
+        vm = document.createElement('span'); vm.className = 'wts-m';
+        vm.innerHTML = '<button type="button" class="btn btn-secondary wos-btn" title="Zoom, switches and choice of the picture">View ▾</button><div class="wts-p wts-p--l"></div>';
+        UI.menu(vm.firstChild, vm.lastChild, { rows: viewRows, onOpen: function () {       // inside the window on a phone too
+            var p = vm.lastChild, r, over; p.style.left = ''; r = p.getBoundingClientRect(); over = r.right - (document.documentElement.clientWidth - 8); if (over > 0) p.style.left = -Math.min(over, Math.max(0, r.left - 8)) + 'px';
+        } });
+        return vm;
+    }
+    function picHandle() { var P = vw() === '3d' && !P3.failed ? P3 : new2d() ? P2 : null; return P && P.h && P.h.caps && pics[P.kind] !== 'classic' + P.kind ? P.h : null; }
+    function viewRows() {
+        var L = G.WTS_live, h = picHandle(), o = L.pictureOptions(), key = null, rows = [], flat = vw() === '2d' || (vw() === '3d' && P3.failed);
+        function does(f) { return function () { try { f(); } catch (e) {} dirty = true; }; }
+        function list(kind, head) { rows.push({ head: head }); L.pictures(kind).forEach(function (p) { rows.push({ label: p.label, checked: p.id === (forced[kind] || (kind === '2d' && P2.failed ? 'classic2d' : L.picture(kind))), view: true, run: function () { choose(kind, p.id); } }); }); }
+        if (h) {
+            if (h.caps.zoom) rows.push({ label: 'Zoom in', stay: true, view: true, run: does(function () { h.zoomBy(1.25); }) }, { label: 'Zoom out', stay: true, view: true, run: does(function () { h.zoomBy(0.8); }) }, { label: 'Fit the whole spread', view: true, run: does(function () { h.fit(); }) });
+            Array.prototype.forEach.call(h.caps.options, function (x) {
+                var on = o[x[0]] !== undefined ? o[x[0]] === true : x[2] === true, why = '';
+                if (x[0] === 'legend') { try { key = h.legend(); } catch (e) {} on = !!(key && key.shown); if (key && key.fixed) why = 'at the foot of the sheet'; }      // its own legend is on show by itself where there is room
+                rows.push({ label: x[1], checked: on, why: why, view: true, run: does(function () { L.setPictureOption(x[0], !on); h.setOption(x[0], !on); }) });
+            });
+        }
+        // the picture of the present view; both kinds where the view is neither (Spread), and 3D too while it could not start
+        if (!flat || P3.failed) list('3d', flat || vw() === 'spread' ? 'Picture in 3D' : 'Picture');
+        if (flat || vw() === 'spread') list('2d', flat && !P3.failed ? 'Picture' : 'Picture in 2D');
+        return rows;
+    }
+    function choose(kind, id) {
+        var L = G.WTS_live, P = kind === '3d' ? P3 : P2; if (id !== L.picture(kind) || id !== pics[kind] || P.failed) L.pickPicture(id);
+        if (kind === '2d' && PX()) writeP2d('generic');          // the drawing of the surge tank template would stand before it
+        if (u.view !== kind) { u.view = kind; writeUi(u); }
+        if (id !== pics[kind] || P.failed) { forced[kind] = lost[kind] = ''; P.failed = 0; P.busy = 0; endPic(P); }
+        renderHead(); applyView(); dirty = true; updateUi(); draw2d(displayState()); drawTrends();
     }
     function renderBanner() {
         var b = q('#wos_banner'); if (!b) return;
@@ -6877,7 +6921,13 @@ function createController(root) {
     }
 
     // ── 3D ──
-    function show3dNote(t) { var n = q('#wos_note'); if (n) { n.textContent = t || ''; n.style.display = t ? '' : 'none'; } }
+    // the line of the stage: t, or what there is to say about the picture on show
+    function show3dNote(t) {
+        var n = q('#wos_note'), v3 = vw() === '3d', say = t ? '' : v3 ? (P3.failed ? '' : lost['3d']) : on2d() && !pon() ? lost['2d'] : '';
+        t = t || say || (v3 && P3.failed ? '3D view unavailable on this device — showing the 2D schematic' : '');
+        if (n) { n.textContent = t; n.style.display = t ? '' : 'none'; n.parentNode.classList.toggle('wos-say', !!say); }
+    }
+    function sayInstead(P, what) { var L = G.WTS_live, n = {}; ['3d', '2d'].forEach(function (k) { L.pictures(k).forEach(function (p) { n[p.id] = p.label; }); }); lost[P.kind] = 'The ' + n[pics[P.kind]] + ' ' + what + '. ' + n['classic' + P.kind] + ' is used instead.'; }
     function applyView() {
         plainFirst(); choosePics(); forgive();
         var d3 = q('#wos_3d'), cv = q('#wts_cv'), sh = q('#wos_sheet'), want3d = vw() === '3d' && !P3.failed, want2 = P2.on = new2d(), spv = vw() === 'spread';
@@ -6894,8 +6944,7 @@ function createController(root) {
         if (want3d) { mountPic(P3); if (P3.failed) return; } else hush(P3, true);
         if (want2) { mountPic(P2); if (P2.failed) return; } else hush(P2, true);
         if (want3d && u.source === 'modbus') clear2d();     // the live 2D picture would freeze under the 3D view
-        if (vw() === '3d' && P3.failed) show3dNote('3D view unavailable on this device — showing the 2D schematic');
-        else if (!want3d) show3dNote('');
+        if (!want3d) show3dNote('');
         if (want3d) hush(P3, false); if (want2) hush(P2, false);
         if (pMounted || PX()) plainSync();
     }
@@ -6913,13 +6962,13 @@ function createController(root) {
     function mountPic(P) {
         if (P.h || P.busy || P.failed || disposed) return;
         var d3 = P.kind === '3d', id = pics[P.kind], V = G.WTS_simView, W = G.WTS_3d, el = q(d3 ? '#wos_3d' : '#wos_sheet'), ok = true;
-        function fail() { P.failed = Date.now(); applyView(); dirty = true; if (!d3) draw2d(displayState()); }
+        function fail() { if (!d3 && id !== 'classic2d') sayInstead(P, 'could not start'); P.failed = Date.now(); applyView(); dirty = true; if (!d3) draw2d(displayState()); }
         if (d3) try { ok = V ? !!(W && typeof W.mount === 'function') && V.isSupported(id) : !!(W && typeof W.mount === 'function' && W.isSupported()); } catch (e) { ok = false; }
         if (!ok || !el) { P.failed = Date.now(); applyView(); return; }
         var tok = P.busy = ++mounts, L = G.WTS_live || {};
         if (d3) show3dNote('Loading 3D view…');
         // no onPick and no onAction: a picture marks the item itself, and nothing in it looks operable
-        var o = { host: 'wellos', quality: 'auto', labels: 'all', overlay: 'phase', orbit: false, intro: false, reducedMotion: calm(),
+        var o = { host: 'wellos', options: typeof L.pictureOptions === 'function' ? L.pictureOptions() : {}, quality: 'auto', labels: 'all', overlay: 'phase', orbit: false, intro: false, reducedMotion: calm(),
             getState: function () { return u.source === 'form' ? model.state() : null; }, getLive: liveBlock,
             onError: function (err, fatal) {
                 if (!fatal || disposed || (P.busy !== tok && P.tok !== tok)) return;
@@ -6928,7 +6977,8 @@ function createController(root) {
                 var again = d3 && Date.now() - P.lost > 60000; P.lost = Date.now();
                 if (again && document.hidden) return;
                 if (!again) P.failed = Date.now();
-                applyView(); dirty = true;
+                if (!d3) sayInstead(P, 'stopped');
+                applyView(); dirty = true; if (!d3) draw2d(displayState());
             } };
         if (typeof L.fmtU === 'function') o.fmt = L.fmtU;
         if (typeof L.fmtParts === 'function') o.fmtParts = L.fmtParts;
@@ -6936,12 +6986,13 @@ function createController(root) {
         var p; try { p = V ? V.mount(id, el, o) : W.mount(el, o); } catch (e) { p = Promise.reject(e); }
         Promise.resolve(p).then(function (h) {
             if (disposed || tok !== P.busy) { try { h.dispose(); } catch (e) {} return; }
-            P.h = h; P.tok = tok; P.busy = 0; if (d3) show3dNote('');
+            P.h = h; P.tok = tok; P.busy = 0; if (id !== 'classic' + P.kind) lost[P.kind] = ''; show3dNote('');
             hush(P, !(d3 ? vw() === '3d' : new2d()));
         }, function (e) {
             if (disposed || tok !== P.busy) return;
             P.busy = 0;
-            if (e && e.code === 'contract' && id !== 'classic' + P.kind) { forced[P.kind] = 'classic' + P.kind; applyView(); dirty = true; if (!d3) draw2d(displayState()); return; }     // an incomplete picture: today's one
+            // an incomplete picture, or a 3D one that cannot be built: today's one, with a line that says so
+            if (e && (e.code === 'contract' || (d3 && /^(build|timeout)$/.test(e.code))) && id !== 'classic' + P.kind) { sayInstead(P, 'could not start'); forced[P.kind] = 'classic' + P.kind; applyView(); dirty = true; if (!d3) draw2d(displayState()); return; }
             fail();
         });
     }

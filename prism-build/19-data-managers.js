@@ -2127,7 +2127,7 @@ G.PRiSM_renderProjectToolbar = function (container) {
     var note = document.createElement('div');
     note.style.cssText = 'flex-basis:100%; font-size:11px; color:' + T.text2 + ';';
     note.textContent = '.prism files carry the gauge / analysis sets and the PRiSM state. '
-        + 'New / Save / Open of the whole project are in the page header.';
+        + 'The whole project: Save in the page header, New project and Open… under the arrow beside it.';
 
     var bImp = _mkBtn('Import .prism', null, function () { G.PRiSM_project.pick(function () { pName.textContent = _projectMeta.name; }); });
     bImp.id = 'prism_prj_import';

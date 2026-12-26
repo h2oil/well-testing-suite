@@ -525,7 +525,7 @@ checks.push(['5.4 WTS_wp_plan3d.mount present (built, or a Wave-0 stub answering
     const harness = require('./tests/_harness');
     const app = harness.loadApp({ fromSources: false, timers: 'manual', console: 'capture' });
     app.hook.nav('schematic');
-    const opened = !!app.el('wsb_root'), s = opened ? app.find('#wsb_tb_menus [data-act="sample"]') : null;
+    const opened = !!app.el('wsb_root'), s = opened ? app.find('#wsb_empty [data-act="sample"]') : null;
     if (s) app.click(s);
     const drawn = !!app.find('#wsb_draw [data-wsb="row"]');
     app.flush(5000);

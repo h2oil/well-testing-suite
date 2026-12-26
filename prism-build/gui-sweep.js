@@ -730,7 +730,7 @@ function viewsFor(route) {
     // Pause the running simulator so a click's effect is not lost in the animation; every toolbar
     // menu (Scenarios, Reset, View, …) is swept as its own overlay view in both modes.
     const mode = (m) => async (s) => {
-      await s.eval((x) => { const b = document.querySelector('[data-act=mode' + x + ']'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); }, m);
+      await s.eval((x) => { const b = document.querySelector('#wtsl_tb [aria-label=Picture] [data-v="' + x + '"]'); if (b && b.getAttribute('aria-checked') !== 'true') b.click(); }, m);
       await sleep(700);
       if (m === '3d') await s.page.waitForFunction(() => { const l = document.getElementById('wtsl_loading'); return !l || !l.offsetParent || getComputedStyle(l).display === 'none'; }, null, { timeout: 20000 }).catch(() => {});
       await s.eval(() => { const b = document.querySelector('[data-act=play]'); if (b && b.getAttribute('aria-label') === 'Pause') b.click(); });
@@ -1094,7 +1094,7 @@ async function simJob(browser) {
     eqRun = () => equipmentRun(s, act, clockTxt, route);
     const runs = {};
     for (const mode of ['3d', '2d']) {
-      await act('[data-act=mode' + mode + ']'); await sleep(800);
+      await act('#wtsl_tb [aria-label=Picture] [data-v="' + mode + '"]'); await sleep(800);
       if (mode === '3d') {
         await s.page.waitForFunction(() => { const l = document.getElementById('wtsl_loading'); return !l || !l.offsetParent || getComputedStyle(l).display === 'none'; }, null, { timeout: 20000 })
           .catch(() => addFinding({ severity: 'warning', kind: 'sim', route, view, message: '3D view still loading after 20 s' }));
@@ -1124,7 +1124,7 @@ async function simJob(browser) {
       }
       await act('[data-act=esd]'); await sleep(800);
       eventsToFindings(await s.take(), { route, view, control: { label: 'ESD' }, action: mode + ' ESD' });
-      await act('[data-act=resetmenu]'); await sleep(250); const rl = await act('.wtsl-menu [data-act=reset]'); await sleep(800);
+      await act('[data-act=resetmenu]'); await sleep(250); const rl = await act('#wtsl_tb .wts-p:not([hidden]) [data-act=reset]'); await sleep(800);
       eventsToFindings(await s.take(), { route, view, control: { label: 'Reset' + (rl ? ': ' + rl : '') }, action: mode + ' reset' });
       runs[mode].faults = nf;
     }
@@ -1151,7 +1151,7 @@ async function equipmentRun(s, act, clockTxt, route) {
   try {
     await s.page.reload({ waitUntil: 'load', timeout: 20000 });
     await navTo(s, 'wts'); await s.take();
-    await act('[data-act=mode2d]'); await sleep(600);
+    await act('#wtsl_tb [aria-label=Picture] [data-v="2d"]'); await sleep(600);
     const anyFault = await s.eval(() => { const S = window.WTS_live && window.WTS_live.getSim(); const f = S && S.getState().faults; return f ? Object.keys(f).filter((k) => f[k]) : null; });
     if (anyFault && anyFault.length) note('warning', 'faults still active after the reload: ' + anyFault.join(', '));
     // Scenarios menu lists every engine fault (opened and closed again)
@@ -1250,7 +1250,7 @@ async function followupRun(s, route) {
     prefs0 = await s.eval(() => { try { return localStorage.getItem('h2viz3d_prefs'); } catch (e) { return null; } });
     const hasForm = await s.eval(() => !!(window.WTS_sim && window.WTS_sim.features && window.WTS_sim.features.cushion));
     if (!hasForm) { note('info', 'follow-up run skipped: WTS_sim.features.cushion not set (simulator before v1.5.0)'); return out; }
-    await s.eval(() => { const b = document.querySelector('[data-act=mode2d]'); if (b) b.click(); });
+    await s.eval(() => { const b = document.querySelector('#wtsl_tb [aria-label=Picture] [data-v="2d"]'); if (b) b.click(); });
     await sleep(500);
     // Scenarios → Cushion unload
     await s.eval(() => { const b = Array.from(document.querySelectorAll('[data-act=scen]')).find((x) => x.offsetParent); if (b) b.click(); });

@@ -11,6 +11,7 @@
 //   node prism-build/help-shots.js --route orifice,wts      # some folders (a guide route, or course / scenarios / start)
 //   node prism-build/help-shots.js --changed                # only shots whose recipeHash or fingerprint differs
 //   node prism-build/help-shots.js --check                  # no browser: content ↔ manifest ↔ files ↔ module, caps, fingerprints
+//                                                            (the pages are opened in child processes, ten folders each)
 //     options: --phone-only, --desktop-only, --workers 4, --verbose, --keep-png <dir>, --prune (delete orphan files),
 //              --strict (a [warn], e.g. a crop target taller than the viewport, fails the shot)
 //              --out <dir> (image folder, default help/img), --module <file> (default prism-build/48-calc-help-manifest.js,
@@ -28,7 +29,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
-const { execFileSync } = require('child_process');
+const { execFileSync, spawnSync } = require('child_process');
 
 const BUILD = __dirname;
 const ROOT = path.resolve(BUILD, '..');
@@ -60,7 +61,7 @@ const DEFAULT_MASK = ['#appVersionLabel', '.wtsl-clock', '[data-h="clock"]', '[d
 // ── Size caps (§3.6) ─────────────────────────────────────────────────────
 const CAPS = {
   'desktop:viewport': 150 * 1000, 'desktop:crop': 90 * 1000, 'phone:viewport': 110 * 1000, 'phone:crop': 70 * 1000,
-  totalBytes: 8.55 * 1000 * 1000, files: 300, moduleBytes: 9.21 * 1000,   // 8.7 kB: owner decision Q13 option 1 (plan §3.6); +0.2 for the SIM-FOLLOWUP shots (lead, WP-HC); +0.05 DFIT (WP7); +0.05 wellperf (WP10, from the help pool); Q21 (owner, 2026-11-13): images 8 → 8.15 MB (measured 8,110,924 with the six Well Performance B shots), module 8.8 → 9 kB (measured 8,914); Well Dynamics v4.6 (integrator, 2026-11-14, Q21 rule: the measured need of both lines merged): images 8.15 → 8.27 MB (measured 8,254,838 with the three Well Dynamics shots), module 9 → 9.1 kB (measured 9,001); 6.0 (docs/WELL-SCHEMATIC-PLAN.md section 16, raise by the measured need): images 8.27 → 8.53 MB (measured 8,501,124 with the six Well Schematic Builder shots), module 9.1 → 9.21 kB (measured 9,196)
+  totalBytes: 9.15 * 1000 * 1000, files: 300, moduleBytes: 9.25 * 1000,   // 8.7 kB: owner decision Q13 option 1 (plan §3.6); +0.2 for the SIM-FOLLOWUP shots (lead, WP-HC); +0.05 DFIT (WP7); +0.05 wellperf (WP10, from the help pool); Q21 (owner, 2026-11-13): images 8 → 8.15 MB (measured 8,110,924 with the six Well Performance B shots), module 8.8 → 9 kB (measured 8,914); Well Dynamics v4.6 (integrator, 2026-11-14, Q21 rule: the measured need of both lines merged): images 8.15 → 8.27 MB (measured 8,254,838 with the three Well Dynamics shots), module 9 → 9.1 kB (measured 9,001); 6.0 (docs/WELL-SCHEMATIC-PLAN.md section 16, raise by the measured need): images 8.27 → 8.53 MB (measured 8,501,124 with the six Well Schematic Builder shots), module 9.1 → 9.21 kB (measured 9,196); 6.3 (docs/UI-PLAN.md, raise by the measured need): images 8.55 → 9.15 MB (measured 9,113,254: every picture taken again with the new header, more of the page fits on each), module 9.21 → 9.25 kB (measured 9,218)
 };
 const capFor = (view, target) => CAPS[view + ':' + (isViewport(target) ? 'viewport' : 'crop')];
 const isViewport = (target) => target == null || target === 'viewport';
@@ -233,16 +234,27 @@ const ACTIONS = {
     }, String(tag));
     await s.advance(200);
   } },
-  // a toolbar menu by its data-act: scen, resetmenu, viewmenu, colour, labels, quality, more, alarms
-  simMenu: { clock: 'install', run: async (s, name) => { await mustClick(s, '[data-act="' + String(name) + '"]', 'simulator menu'); await s.advance(100); } },
+  // a menu of the tool row by its data-act: resetmenu (Start), rigmenu, scen (Upsets), viewmenu (View); 'more' on a phone; 'alarms' = the list
+  simMenu: { clock: 'install', run: async (s, name) => { await mustClick(s, name === 'more' ? '#wtsl_tb .wts-more' : '#wts_live [data-act="' + String(name) + '"]', 'simulator menu'); await s.advance(100); } },
+  // a tab of the simulator page: live, setup, results, trends
+  simTab: { clock: 'install', run: async (s, id) => {
+    const ok = await s.page.evaluate((t) => { const e = document.getElementById('wts_live'), F = e && e.__frame; if (!F) return false; F.panes.open(t); return true; }, String(id));
+    if (!ok) throw new Error('the simulator page has no tabs');
+    await simQuiet(s);
+  } },
+  // values typed into the line on top count with Enter: this presses it once, for everything that waits
+  simEnter: { clock: 'install', run: async (s) => {
+    await s.page.evaluate(() => { const e = document.getElementById('wts_Pwh'); e.focus(); e.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); e.blur(); });
+    await simQuiet(s);
+  } },
   // '2d' | '3d'. 3D waits for the scene, pauses the sim and draws two frames; no WebGL → stays 2D (manifest view3d:false).
   simView: { clock: 'install', run: async (s, m) => {
     const mode = m === '3d' ? '3d' : '2d';
-    await clickVisible(s, '[data-act=mode' + mode + ']');
+    await clickVisible(s, '#wtsl_tb [aria-label=Picture] [data-v="' + mode + '"]');
     if (mode === '3d') {
       await until(s, () => s.page.evaluate(() => { const l = document.getElementById('wtsl_loading'); return !l || getComputedStyle(l).display === 'none' || !l.offsetParent; }), 'the 3D scene');
-      const on3d = await s.page.evaluate(() => { const b = document.querySelector('[data-act=mode3d]'); return !!b && b.getAttribute('aria-pressed') === 'true'; });
-      if (!on3d) { s.view3d = false; await clickVisible(s, '[data-act=mode2d]'); }
+      const on3d = await s.page.evaluate(() => { const b = document.querySelector('#wtsl_tb [aria-label=Picture] [data-v="3d"]'); return !!b && b.getAttribute('aria-checked') === 'true'; });
+      if (!on3d) { s.view3d = false; await clickVisible(s, '#wtsl_tb [aria-label=Picture] [data-v="2d"]'); }
       else s.view3d = true;
       await liveSim(s, 'sim.pause();', null);
       await simQuiet(s);
@@ -338,7 +350,7 @@ const ACTIONS = {
       if (o.view) P.view(o.view);
     }, x);
     await s.advance(300);
-    if (x.trueView) await mustClick(s, '#pgBody [data-act="mode"][data-v="true"]', 'True view');
+    if (x.trueView) await s.page.evaluate(() => { const P = window.WTS_schem_page; P.commit(window.WTS_schem.op.setView(P.model(), { mode: 'true' }), 'True view'); });      // the switch stands in a menu on a narrow bar
     if (x.record) await mustClick(s, '[data-wsb-ext="shop"] [data-act="sh-open"]', 'the record');
     if (x.view === 'tally' || x.view === 'sheet' || x.record || x.trueView) await s.advance(500);
     await settle(s, 30000);
@@ -559,6 +571,51 @@ function fingerprint(s, view, opts) {
   } finally { try { app.dispose(); } catch (e) { /* ignore */ } }
 }
 
+// ── Fingerprints of many shots: child processes, one after another ───────
+// A harness app gives its memory (45 MB and more) back only after the event loop has turned. check() returns its report at once, so
+// nothing turned between two pages, and the 180 pages of a full check needed more than 8 GB in one process. Now each group of ten folders
+// is read by a child of its own; the child waits a turn between two pages and ends after its group. Measured at 6.3 (7 children, 47 s):
+// 0.4 GB in this process, at most 1.5 GB in a child.
+const FP_FOLDERS = 10;      // folders (routes) per child
+const FP_HEAP_MB = 2048;    // a child never takes more than this
+// jobs: [{ shot, view }] → Map(job → { fp, fpBox } or { error: message }); throws when a child ends without a result
+// opts: { html, foldersPerChild, childHeapMb } (the last two for the tests)
+function fingerprintAll(jobs, opts) {
+  const out = new Map();
+  if (!jobs.length) return out;
+  const html = (opts && opts.html) || harness().buildFromSources({ silent: true }).html;
+  const folders = Array.from(new Set(jobs.map((j) => j.shot.folder))), per = (opts && opts.foldersPerChild) || FP_FOLDERS;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wts-help-fp-'));
+  try {
+    const page = path.join(dir, 'page.html'), inFile = path.join(dir, 'in.json'), outFile = path.join(dir, 'out.json');
+    fs.writeFileSync(page, html);
+    for (let i = 0; i < folders.length; i += per) {
+      const names = folders.slice(i, i + per), group = jobs.filter((j) => names.indexOf(j.shot.folder) >= 0);
+      fs.rmSync(outFile, { force: true });
+      fs.writeFileSync(inFile, JSON.stringify({ page, out: outFile, jobs: group.map((j) => ({ shot: j.shot, view: j.view })) }));
+      const p = spawnSync(process.execPath, ['--max-old-space-size=' + ((opts && opts.childHeapMb) || FP_HEAP_MB), __filename, '--fp-child', inFile],
+        { encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
+      const res = p.status === 0 && fs.existsSync(outFile) ? JSON.parse(fs.readFileSync(outFile, 'utf8')) : null;
+      if (!res || res.length !== group.length) {
+        throw new Error('the child process for ' + names.join(', ') + ' ended without a result (' + (p.error ? p.error.message : p.signal ? 'signal ' + p.signal : 'exit code ' + p.status) + ')' +
+          (p.stderr ? '\n' + p.stderr.trim().split('\n').slice(-12).join('\n') : ''));
+      }
+      group.forEach((j, k) => out.set(j, res[k]));
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  return out;
+}
+// The child: reads its group and writes one result per job, in the order of the jobs.
+async function fpChild(inFile) {
+  const job = JSON.parse(fs.readFileSync(inFile, 'utf8')), html = fs.readFileSync(job.page, 'utf8'), res = [];
+  for (const j of job.jobs) {
+    try { res.push(fingerprint(j.shot, j.view, { html })); } catch (err) { res.push({ error: String(err && err.message) }); }
+    await new Promise((r) => setImmediate(r));   // the turn that frees the page just read
+  }
+  fs.writeFileSync(job.out, JSON.stringify(res));
+  return 0;
+}
+
 // ── Manifest ↔ module ────────────────────────────────────────────────────
 function emptyManifest() { return { schema: SCHEMA, platform: 'linux-container', chromium: null, fonts: [], files: [] }; }
 function readManifest(dir) {
@@ -632,7 +689,8 @@ function moduleSource(m) {
 }
 
 // ── --check (no browser) ─────────────────────────────────────────────────
-// opts: { imgDir, moduleFile, sourceOverrides, fingerprints (default true), content (pre-loaded) }
+// opts: { imgDir, moduleFile, sourceOverrides, fingerprints (default true), content (pre-loaded), foldersPerChild and childHeapMb (tests) }
+// The pages are opened in child processes (fingerprintAll); everything that needs all folders at once — caps, manifest, module, orphans — stays here.
 // → { ok, errors[], warnings[], stale[], orphans[], expected[], manifest }
 function check(opts) {
   opts = opts || {};
@@ -668,6 +726,9 @@ function check(opts) {
   onDisk.forEach((f) => { if (!want.has(f)) { orphans.push(f); errors.push('orphan file help/img/' + f + ' (in no recipe; delete it with --prune)'); } });
   byFile.forEach((e, f) => { if (!want.has(f)) errors.push('manifest entry ' + f + ' matches no recipe'); });
   let total = 0, count = 0;
+  // the shots whose page has to be read: in the manifest with a fingerprint, the file there, the recipe unchanged
+  const readPage = (x) => { const e = byFile.get(x.file); return !!e && e.fp !== 'browser' && e.recipeHash === recipeHash(x.shot) && fs.existsSync(path.join(imgDir, x.file)); };
+  const fps = opts.fingerprints === false ? null : fingerprintAll(expected.filter(readPage), opts);
   for (const x of expected) {
     const e = byFile.get(x.file), p = path.join(imgDir, x.file);
     if (!e) { errors.push('shot ' + x.file + ' has no manifest entry (run help-shots.js --route ' + x.shot.folder + ')'); continue; }
@@ -683,9 +744,9 @@ function check(opts) {
     const cap = capFor(x.view, x.shot.recipe.target);
     if (buf.length > cap) errors.push(x.file + ' is ' + buf.length + ' bytes, over its ' + cap + '-byte cap');
     if (e.recipeHash !== recipeHash(x.shot)) stale.push({ file: x.file, why: 'recipe changed' });
-    else if (opts.fingerprints !== false && e.fp !== 'browser') {
-      let f = null;
-      try { f = fingerprint(x.shot, x.view, opts); } catch (err) { errors.push('shot ' + x.shot.folder + '/' + x.shot.recipe.id + ' (' + x.view + '): ' + err.message); continue; }
+    else if (fps && e.fp !== 'browser') {
+      const f = fps.get(x);
+      if (f.error != null) { errors.push('shot ' + x.shot.folder + '/' + x.shot.recipe.id + ' (' + x.view + '): ' + f.error); continue; }
       if (f.fp === 'browser') stale.push({ file: x.file, why: 'recipe now needs a browser' });
       else if (f.fp !== e.fp || stableJSON(f.fpBox) !== stableJSON(e.fpBox)) stale.push({ file: x.file, why: 'page changed (structural fingerprint)' });
     }
@@ -1030,6 +1091,7 @@ async function capture(o) {
 }
 
 async function main(argv) {
+  if (argv[0] === '--fp-child') return fpChild(argv[1]);   // internal: one group of fingerprintAll
   const o = parseArgs(argv);
   if (o.check) {
     const r = check({ imgDir: o.imgDir, moduleFile: o.moduleFile, sourceOverrides: overridesFor(o.content) || undefined });
@@ -1046,7 +1108,7 @@ async function main(argv) {
 }
 
 module.exports = { VIEWS, CAPS, SEED, TIME, OPS, ACTIONS, INSTALL_ROUTES, RECIPE_SCHEMA, IMG_DIR, MODULE_FILE,
-  loadContent, collectShots, validateShots, recipeHash, clockOf, browserOnly, fingerprint, serialise, webpSize,
+  loadContent, collectShots, validateShots, recipeHash, clockOf, browserOnly, fingerprint, fingerprintAll, serialise, webpSize,
   emptyManifest, readManifest, manifestText, moduleSource, check, capFor, fileOf, viewsOf, parseArgs, main,
   appVerOf, cropFor, harnessGlobals, DEFAULT_MASK };
 

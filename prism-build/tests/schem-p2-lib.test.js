@@ -1,5 +1,5 @@
 // Release 6.0 lane P2 — the library rail of the Well Schematic Builder (prism-build/49-calc-schem-ui-lib.js; docs/WELL-SCHEMATIC-PLAN.md §15 P2).
-//   PL1 the module: one rail, no input with an id, every control named, nothing stored on open; no imperial token in Metric
+//   PL1 the module: one rail, no input with an id that is saved, every control named, nothing stored on open; no imperial token in Metric
 //   PL2 a click adds below the selected row, at the string end above its end item, an end item after it; one undo step; blank sizes
 //   PL3 the choice panel (the touch and keyboard twin of the drag): below the row, at the end, at a depth; a refused depth; a finger tap asks first
 //   PL4 drag with the mouse: slop, the depth under the pointer, one undo step, Esc and a drop outside change nothing, a finger never drags
@@ -56,7 +56,7 @@ module.exports = [
         ['', 'pipe', 'line', 'tpl', 'asm'].forEach((p) => {
           if (p) click(app, '.wsb-l-t[data-act="libpane"][data-v="' + p + '"]');
           app.findAll('#wsb_rail button, #wsb_rail input, #wsb_rail select, #wsb_rail textarea').forEach((e) => {
-            if (e.id) bad.push(p + ': id ' + e.id);
+            if (e.id && !(/^wsb_[a-z]_\w+$/.test(e.id) && e.closest('[data-no-persist]'))) bad.push(p + ': id ' + e.id);      // since 6.4 a used field carries an id for the help panel; nothing of it is saved
             if (!(e.getAttribute('aria-label') || e.textContent.trim())) named.push(p + ': ' + e.outerHTML.slice(0, 80));
           });
           const t = app.el('wsb_rail').textContent; UA10.lastIndex = 0; let m; while ((m = UA10.exec(t))) bad.push(p + ': ' + m[1]);

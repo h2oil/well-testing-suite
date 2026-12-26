@@ -27,7 +27,7 @@ module.exports = {
     turbmeter: { '1440x900': 1, '1280x720': 1.3, '1366x768': 1.3, '1366x633': 1.4 },
     proving: { '1440x900': 2.4, '1280x720': 3.4, '1366x768': 3.2, '1366x633': 3.7 },
     sepqc: { '1440x900': 2.6, '1280x720': 3.3, '1366x768': 3.3, '1366x633': 3.8 },
-    wts: { '1440x900': 3.8, '1280x720': 4.7, '1366x768': 4.7, '1366x633': 5.3 },
+    wts: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }, 'wts/live': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }, 'wts/setup': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 }, 'wts/results': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }, 'wts/trends': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.4: one screen per tab (4.1)
     testlog: { '1440x900': 1.7, '1280x720': 2.2, '1366x768': 2.2, '1366x633': 2.5 },
     bottomsup: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     casing: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },
@@ -48,6 +48,9 @@ module.exports = {
     welldyn: { '1440x900': 3.5, '1280x720': 5, '1366x768': 5, '1366x633': 5.6 },
     buildup: { '1440x900': 1.9, '1280x720': 2.5, '1366x768': 2.5, '1366x633': 2.9 },
     schematic: { '1440x900': 1.1, '1280x720': 1.2, '1366x768': 1.2, '1366x633': 1.2 },
+    // schematic, lane D: the tab Report scrolls (4.2). The small tabs (row, checks, the sections of Well data) are opened after the last big one, so they are looked at
+    // with Report in front: the same length, and nothing is said about them here. Their own size is in prism-build/tests/schem-content.test.js and in the hand-over of 6.4
+    ...Object.fromEntries(['report', 'row', 'checks', 'ref', 'casing', 'perfs', 'plugs', 'forms', 'marks', 'lines', 'survey', 'surface', 'wp'].map((k) => ['schematic/' + k, { '1440x900': 2.6, '1280x720': 3.3, '1366x768': 3.1, '1366x633': 3.7 }])),
     wellos: { '1440x900': 3, '1280x720': 4, '1366x768': 4, '1366x633': 4.5 },
     modbus: { '1440x900': 2.5, '1280x720': 3.3, '1366x768': 3.3, '1366x633': 3.5 },
     historian: { '1440x900': 3.8, '1280x720': 4.8, '1366x768': 4.8, '1366x633': 3.9 },
@@ -87,7 +90,7 @@ module.exports = {
     analogsig: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
   },
   known: {
-    layout: {
+    layout: {                      // measured with the help panel shut and open (6.3, step "Together"): beside the open panel a page is narrower, so a few more small controls count
       aga3: { small: 6 },
       bottomsup: { small: 1 },
       buildup: { small: 14 },
@@ -112,12 +115,12 @@ module.exports = {
       help: { small: 188 },
       historian: { small: 31 },
       home: { small: 8 },
-      hydrate: { small: 40 },
-      integrity: { small: 137 },
-      modbus: { small: 141 },
+      hydrate: { small: 48 },
+      integrity: { small: 139 },
+      modbus: { small: 157 },
       oilipr: { small: 4 },
       prism: { small: 70 },      // only parts of the kit on touch: strip cells 32 px, small tabs, switch and arrows 34 px
-      proving: { small: 16 },
+      proving: { small: 17 },
       prv: { small: 3 },
       schematic: { small: 11 },
       sep: { small: 3 },
@@ -125,11 +128,10 @@ module.exports = {
       seprate: { small: 3 },
       units: { small: 1 },
       vdrop: { small: 4 },
-      welldyn: { small: 31, stretched: 18 },
+      welldyn: { small: 34, stretched: 20 },
       wellos: { small: 11 },
       wellperf: { small: 67 },
       wells: { small: 1 },
-      wts: { small: 18 },
     },
     keys: {
       buildup: { 'far first field': 1 },
@@ -141,14 +143,13 @@ module.exports = {
       wellos: { 'far first field': 1 },
       wellperf: { 'far first field': 1, covered: 22 },
       wells: { 'far first field': 1 },
-      wts: { 'far first field': 1 },
+      wts: { 'far first field': 1 },      // the bar of a running test stands before the values
     },
     access: {
       integrity: { contrast: 6 },
       testlog: { contrast: 14 },
       wellos: { contrast: 11 },
       wellperf: { contrast: 1 },
-      wts: { contrast: 31 },
     },
     app: {},
   },

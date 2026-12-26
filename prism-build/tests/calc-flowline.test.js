@@ -428,8 +428,8 @@ module.exports = [
         assert.strictEqual(app2.el('fl_qg').value, '4');
         assert.rel(app2.win.WTS_state.flowline.p2Choke, p, 1e-9, 'restored and recalculated');
         app2.hook.nav('home');
-        const titles = app2.findAll('.dash-card').map((c) => String(c.querySelector('h3').textContent).trim());
-        assert.ok(titles.indexOf('Multiphase Flowline Pressure Drop') !== -1, 'dashboard tile');
+        const tile = app2.find('.dash-card[data-id="flowline"]');      // 6.3: a long name gives way to the name of the menu row, the full one stands in the tooltip
+        assert.ok(tile && tile.title.indexOf('Multiphase Flowline Pressure Drop') === 0, 'dashboard tile');
       } finally { app2.dispose(); }
     },
   },

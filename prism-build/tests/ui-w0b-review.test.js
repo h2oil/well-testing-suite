@@ -106,7 +106,7 @@ module.exports = [
     run(app, assert) {
       const css = Array.from(app.win.document.querySelectorAll('style'), (s) => s.textContent).join('\n') || fs.readFileSync(path.join(__dirname, '..', '..', 'well-testing-app.html'), 'utf8'); assert.match(css, /\.page-body table input\[type=number\]\{-moz-appearance:textfield;appearance:textfield\}/);
       const src = fs.readFileSync(path.join(__dirname, '..', 'ui-check-forms.js'), 'utf8'); assert.match(src, /appearance !== 'textfield' \? 15 : 0/);
-      const C = require('./_ui63-cases.js'); Object.entries({ prv: 3, fluid: 2, units: 9, integrity: 5, wellperf: 20, welldyn: 6, schematic: 3, flare: 3, bottomsup: 1 }).forEach(([r, n]) => assert.ok(C[r].tabs >= n, r));
+      const C = require('./_ui63-cases.js'); Object.entries({ prv: 3, fluid: 2, units: 9, integrity: 5, wellperf: 20, welldyn: 6, flare: 3, bottomsup: 1 }).forEach(([r, n]) => assert.ok(C[r].tabs >= n, r));
       // the walk itself, on the real page, without a browser: page.evaluate runs in the window of the harness
       const T = require('../ui-check-tabs.js'), D = app.win.document; app.flush(5); F.go(app, 'prv'); const pg = { evaluate: async (f, a) => app.win.eval('(' + f.toString() + ')')(app.toWin ? app.toWin(a) : a) }, seen = [];
       return T.walk([pg], 'prv', async () => { app.flush(20); }, async (n) => { seen.push(n + ':' + D.querySelector('#prv_tabs .active').textContent); }).then((o) => {
@@ -125,6 +125,9 @@ module.exports = [
       const m = F.mk(app, 'details', '', '<summary>View</summary><div style="position:absolute">rows</div>'); g.appendChild(m); const p = m.lastChild, r = (l, w) => () => ({ left: l, right: l + w, top: 0, bottom: 10, width: w, height: 10, x: l, y: 0 });
       g.getBoundingClientRect = r(0, 820); p.getBoundingClientRect = r(-198, 264); m.getBoundingClientRect = r(24, 42); m.setAttribute('open', ''); m.dispatchEvent(new W.Event('toggle')); assert.strictEqual(p.style.left, '-16px', '8 px from the left edge of the page'); assert.strictEqual(p.style.right, 'auto');
       p.getBoundingClientRect = r(300, 264); m.dispatchEvent(new W.Event('toggle')); assert.strictEqual(p.style.left, '', 'one that fits stays where the page puts it');
+      // on touch a press shows a cut text in the reminder line; a box with a drawing or a table that is wider than its box is no cut text (the P&ID on a phone)
+      app.resize(390, 844); app.flush(20); const note = () => { const n = app.find('.pg-note'); return n ? n.textContent.trim() : ''; }; size(a, { scrollWidth: 200 }); app.click(a); app.flush(20); assert.match(note(), /after the choke/); app.win.WTS_ui.clear('wtsFull'); app.flush(20);
+      const d = F.mk(app, 'div', '', '<div><svg><text>WH-101 3000 psig</text></svg></div>'); g.appendChild(d); d.style.overflowX = 'hidden'; size(d, { scrollWidth: 900, clientWidth: 360 }); app.click(d.firstChild); app.click(d.querySelector('text')); app.flush(20); assert.ok(!/WH-101/.test(note()), 'nothing of the drawing stands in the line');
     },
   },
 ];

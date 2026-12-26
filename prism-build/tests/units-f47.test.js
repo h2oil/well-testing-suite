@@ -318,7 +318,7 @@ module.exports = [
     "turbmeter": { c: {"psig":1,"psi":3,"psia":5}, why: "API MPMS 5.3 basis note (field-unit formula)" },
     "proving": { c: {"°F":7,"psi":3}, why: "imperial companions of metric values (dual)" },
     "sepqc": { c: {"STB":1,"bbl":1}, why: "GOR-per-STB definition note" },
-    "wts": { c: {"psig":1,"lb":1,"bbl":1,"psi":1,"°F":1}, why: "deliberately field-unit inputs (D28: Surge Tank Pressure 0–30 psig, sand rate lb/1000 bbl, desander rating class) and the T (°F) companion column" },
+    "wts": { c: {"psig":2,"lb":2,"bbl":2,"psi":2,"°F":1}, why: "6.4: each of these stands twice in the page text, in the label of the reports and beside the field; deliberately field-unit inputs (D28: Surge Tank Pressure 0–30 psig, sand rate lb/1000 bbl, desander rating class) and the T (°F) companion column" },
     "casing": { c: {"lb":41,"ft":43,"bbl":3}, why: "tubular designations (OD — lb/ft) and the capacity formula" },
     "flowline": { c: {"psig":1,"STB":1}, why: "PSV set point companion and FVF (rb/STB) companion" },
     "lineheat": { c: {"°F":1,"psi":1}, why: "the \"7 °F per 100 psi\" rule name" },
@@ -381,7 +381,7 @@ module.exports = [
       }
       sys(app, 'imperial');
       assert.ok(nr >= 60, 'routes swept: ' + nr);
-      assert.deepEqual(fails, [], 'imperial unit text in Metric: ' + fails.join(' | '));
+      assert.equal(fails.join('\n'), '', 'imperial unit text in Metric: ' + fails.join(' | '));
     },
   },
   {

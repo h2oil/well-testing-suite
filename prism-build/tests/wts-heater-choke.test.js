@@ -215,7 +215,7 @@ const HOST = [
       assert.strictEqual(lab('wts_ck2Pos'), X.LABELS.ck2Pos);
       const opts = Array.from(app.el('wts_ck2Pos').querySelectorAll('option')).map((o) => [o.getAttribute('value'), String(o.textContent)]);
       assert.deepStrictEqual(opts, Object.keys(X.LABELS.ck2PosOptions).map((k) => [k, X.LABELS.ck2PosOptions[k]]), 'position options');
-      assert.ok(app.el('wts_bean2').closest('.card').querySelector('.card-title').textContent === 'Heater', 'in the Heater card');
+      assert.ok(app.el('wts_bean2').closest('.card').querySelector('.card-title').textContent === 'Equipment data' && app.el('wts_bean2').closest('[data-eq]').getAttribute('data-eq') === 'heaterChoke', 'in its row of the Equipment data card'); // 6.4: one card for the data of all equipment, a row for each
       const unitCat = app.el('wts_bean2').getAttribute('data-wts-unit-cat') || (app.el('wts_bean2').dataset && app.el('wts_bean2').dataset.wtsUnitCat);
       assert.strictEqual(unitCat, 'count', 'bean2 tagged count');
       const row = app.el('wts_bean2').closest('.fg-item'), row2 = app.el('wts_ck2Pos').closest('.fg-item');

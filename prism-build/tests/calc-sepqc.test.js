@@ -307,7 +307,7 @@ module.exports = [
       assert.ok(app.el('sq_res').querySelector('.rrow'), 'results rendered');
       assert.ok(!/width:\s*[4-9]\d\dpx|width:\s*\d{4,}px/.test(app.el('pgBody').innerHTML), 'no fixed widths above 340 px');
       app.hook.nav('home');
-      const titles = app.findAll('.dash-card').map((c) => String(c.querySelector('h3').textContent).trim());
+      const titles = app.findAll('.dash-card').map((c) => c.title.split(': ')[0]);      // 6.3: a long name gives way to the name of the menu row, the full one stands in the tooltip
       assert.ok(titles.indexOf('Separator Sampling & GOR QC') !== -1, 'dashboard tile: ' + titles.join(' | '));
     },
   },

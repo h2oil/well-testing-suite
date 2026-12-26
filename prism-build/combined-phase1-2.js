@@ -962,6 +962,9 @@ const PRiSM_SHELL = (function () {
         main.classList.toggle('is-under', !!(v && v.under));
         main.classList.toggle('is-report', !v && P.step === 5 && !!PRiSM_activeModeExt());      // the report of a workspace mode: its options beside the preview
         main.setAttribute('data-help', v ? v.help || v.id : stepHelp(P.step));
+        // the results beside the page: line and model of a pressure test, the decline of rate data, the table of a workspace mode
+        var rw = document.getElementById('prism_railwrap'), xt = PRiSM_activeModeExt();
+        if (rw) rw.setAttribute('data-help', xt ? xt.railHelp || 'rail' : P.mode === 'decline' ? 'forecast' : 'rail');
         if (v) (v.panels || []).forEach(id => { const L = v.panels.filter(x => panelCard(v.tab, x)), c = panelCard(v.tab, id); if (c) { const solo = L.length === 1 && !v.parts && !(v.body && !v.side); c.classList.toggle('is-solo', solo); if (solo && c.__prismOpen) c.__prismOpen(); } });
         oneOpen(v && v.tab, null, v);
         side(v);
@@ -1121,6 +1124,7 @@ const PRiSM_SHELL = (function () {
         // plain buttons and marks: orange fill is only the open step and the main button of the bar
         '#prism_workspace :is(.btn,.prism-btn,.prism-ft-btn,.prism-skc-btn,.prism-ws-btn,.prism-gas-btn):not(.prism-panel-head){display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);font-size:12px;font-weight:500;line-height:1.2;box-shadow:none}#prism_workspace :is(.btn,.prism-btn,.prism-ft-btn,.prism-skc-btn,.prism-ws-btn,.prism-gas-btn):disabled{opacity:.5}',
         '#prism_workspace .btn-primary[style]{background:var(--bg3)!important;border-color:var(--border)!important;color:var(--text)!important}',
+        '#prism_workspace :is(.btn[role=tab][aria-selected=true],.prism-btn[aria-pressed=true]){background:var(--bg4);border-color:var(--accent);color:var(--accent)}',      // small tabs and plots a view still draws itself (DFIT step 4, rate-transient): the open one in the look of the kit
         '@media (hover:hover){#prism_workspace :is(.btn,.prism-btn,.prism-ft-btn,.prism-skc-btn,.prism-ws-btn,.prism-gas-btn):not(:disabled):hover{border-color:var(--accent);color:var(--accent)}}',
         '.prism-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 24px;align-items:start}.main[data-w=s] .prism-two{grid-template-columns:minmax(0,1fr)}.fg.wts-line.prism-two{--wts-n:2}.main[data-w=s] .fg.wts-line.prism-two{--wts-n:1}.prism-sub{margin:6px 0 2px;font-size:11px;color:var(--text3)}',
         '#prism_workspace .wts-line>.fg-item>input[type=checkbox]{width:16px;height:16px;min-height:0;justify-self:start}#prism_well_card .fg.wts-line{--wts-uw:52px}#prism_well_card .wts-lu{display:none}#prism_workspace .wts-fold{position:relative}#prism_workspace .wts-fold>.wts-help-icon{position:absolute;right:10px;top:8px}#prism_workspace .prism-fp-times{--wts-n:2;--wts-fw:92px;--wts-uw:28px;margin:0 0 6px}.main:is([data-w=l],[data-w=m]) #prism_workspace .prism-fp-times{--wts-n:1}@media (max-width:520px){#prism_workspace .prism-fp-times{--wts-n:1}}@media (max-width:374px){#prism_row2 .wts-row2,#prism_row2,#prism_viewtools>*{flex-wrap:wrap}}',

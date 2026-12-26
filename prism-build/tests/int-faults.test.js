@@ -86,7 +86,7 @@ module.exports = [
     },
   },
   {
-    name: 'IF3 simulator: a set point typed with its unit reaches the running test once, on Enter; Esc and the digits before the unit never do',
+    name: 'IF3 simulator: a set point typed with its unit stands in the cell of the strip in the unit of the page after Enter and reaches the running test once, with the same Enter (6.4); Esc and the digits before the unit never do',
     wp: WP, integration: true, opts: { console: 'capture' },
     run(app, assert) {
       app.flush(5); at(app, 'wts');
@@ -100,6 +100,8 @@ module.exports = [
       log.length = 0;
       typeOver(app, el, '14 bar'); app.flush(400); assert.ok(log.every((v) => v === 150), 'typing: ' + log);
       app.key(boxIn(app), 'Enter'); app.flush(600);
+      // 6.4: the box showed the converted value before the press, so one Enter converts and sets everything that waits
+      assert.ok(Math.abs(+el.value - 1400 / KPA) < 0.6, 'converted: ' + el.value); app.flush(400);
       const got = log.filter((v) => v !== 150); assert.ok(got.length >= 1, 'sent on Enter'); got.forEach((v) => near(assert, v, 1400 / KPA, '14 bar'));
       near(assert, sp(), 1400 / KPA, 'the set point of the running test');
       app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0);

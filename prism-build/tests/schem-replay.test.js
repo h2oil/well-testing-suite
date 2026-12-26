@@ -6,9 +6,10 @@
 //   RP7  the string engines and the tornado
 // WTS_REPLAY_LOG=1 prints what every case did.
 'use strict';
+const UI = require('./_schem-ui.js');      // where the tools stand since 6.4
 const env = require('./_schem-env.js'), F52 = require('./_v5x-52-shapes.js');
 const { plain, canon } = env, WP = 'WSB-REPLAY', FT = 0.3048, LOG = !!process.env.WTS_REPLAY_LOG;
-const P = (app) => app.win.WTS_schem_page, dlg = (app) => app.el('wsb_dlg');
+const P = (app) => app.win.WTS_schem_page, dlg = UI.dlg;
 const open = (app) => { app.click(app.find('#sidebar .nav-btn[data-p="schematic"]')); app.flush(300); };
 const sys = (app, m) => { app.win.WTS_units.setSystem(m ? 'metric' : 'imperial'); app.flush(30); };
 const btn = (app, n) => dlg(app).querySelector('[data-act="' + n + '"]');

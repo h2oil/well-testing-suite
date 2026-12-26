@@ -84,20 +84,19 @@ module.exports = [
     },
   },
   {
-    name: 'FC4 simulator on a phone: "Edit inputs" moves the page body only; one toolbar row, with the reached speed alone',
+    name: 'FC4 simulator on a phone: "Set-up →" of a card opens the tab at its field and leaves the window alone; the status line says the reached speed',
     wp: WP, integration: true, opts: { console: 'capture' },
     run(app, assert) {
       app.storage.setItem('h2viz3d_prefs', JSON.stringify({ mode: '2d' })); open(app, 'wts');
-      const W = app.win, L = W.WTS_live, pg = app.el('pgBody'), card = app.el('wts_Psep').closest('.card'), root = app.document.scrollingElement || app.document.documentElement; let into = 0, to = null;
-      card.scrollIntoView = () => { into++; }; pg.scrollTo = (o) => { to = o; }; pg.scrollTop = 100; root.scrollTop = 93;
-      Object.defineProperty(pg, 'clientHeight', { configurable: true, get: () => 700 }); pg.getBoundingClientRect = () => ({ top: 93, bottom: 793, left: 0, right: 390, width: 390, height: 700 }); card.getBoundingClientRect = () => ({ top: 1693, bottom: 1893, left: 0, right: 390, width: 390, height: 200 });
-      L._internals.ctl()._debug.openCard('separator'); app.flush(50); app.click(app.find('[data-act="card-edit"]')); app.flush(50);
-      assert.strictEqual(into, 0, 'no scrollIntoView'); assert.strictEqual(to && to.top, 1450, '100 + 1693 − 93 − (700 − 200) / 2'); assert.strictEqual(root.scrollTop, 0, 'the app itself back at its top');
+      const W = app.win, L = W.WTS_live, F = app.el('wts_live').__frame, root = app.document.scrollingElement || app.document.documentElement;
+      L._internals.ctl()._debug.openCard('separator'); app.flush(50); app.click(app.find('[data-act="card-edit"]')); app.flush(300);
+      assert.deepStrictEqual([F.panes.id(), app.document.activeElement.id, root.scrollTop], ['setup', 'wts_sepID', 0]);
+      F.panes.open('live');
       app.flush(3000);
-      const chip = app.el('wtsl_tb').querySelector('[data-act="speedcycle"]'), viz = app.el('wts_viz'), s = L.getSim(), g = s.getState;
+      const chip = app.find('#wtsl_hud [data-h="spd"]'), viz = app.el('wts_viz'), s = L.getSim(), g = s.getState;
       s.getState = function () { const x = g.apply(s, arguments); return Object.assign({}, x, { running: true, speed: 10, health: Object.assign({}, x.health, { speedLag: true, achievedSpeed: 7 }) }); };
       const see = (bp) => { viz.setAttribute('data-bp', bp); app.flush(400); return chip.textContent; };
-      assert.strictEqual(see('lg'), '×10 → ×7'); assert.strictEqual(see('sm'), '×7'); assert.ok(chip.classList.contains('wtsl-lag')); assert.match(chip.getAttribute('title'), /runs at about ×7/);
+      assert.strictEqual(see('lg'), '×10, runs ×7'); assert.strictEqual(see('sm'), '×10, runs ×7'); assert.ok(chip.classList.contains('wtsl-lag')); assert.match(chip.getAttribute('title'), /runs at about ×7/);
       s.getState = g; app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0);
     },
   },
@@ -135,11 +134,11 @@ module.exports = [
     name: 'FC7 Well Schematic: a message in the old unit goes with the unit switch, one without a number stays; ? opens the part of the open tab',
     wp: WP, opts: { console: 'capture' },
     run(app, assert) {
-      open(app, 'schematic'); const W = app.win, P = W.WTS_schem_page, U = W.WTS_units; { const b = app.find('#wsb_tb_menus [data-act="sample"][data-v="a1"]'); app.click(b); app.flush(100); }
+      open(app, 'schematic'); const W = app.win, P = W.WTS_schem_page, U = W.WTS_units; { const b = app.find('#wsb_empty [data-act="sample"][data-v="a1"]'); app.click(b); app.flush(100); }
       const a = P.api(); a.flash('The length of Production packer (6.00 ft) is a placeholder: enter the real length when it is known.', 'warn'); assert.match(app.el('wsb_msg').textContent, /6\.00 ft/);
       U.setSystem('metric'); app.flush(500); assert.ok(!/6\.00 ft/.test(app.el('wsb_msg').textContent), 'gone'); assert.strictEqual(P.state().message, null);
       a.flash('There is nothing to clear.', 'info'); U.setSystem('imperial'); app.flush(500); assert.match(app.el('wsb_msg').textContent, /There is nothing to clear/);
-      [['tally', 'tally'], ['sheet', 'sheet'], ['assemblies', 'assemblies'], ['drawing', '']].forEach(([v, sec]) => { open(app, 'schematic'); P.view(v); app.flush(50); assert.strictEqual(P.view(), v); app.key(app.el('pgBody'), 'F1'); const D = W.WTS_help.dock; assert.strictEqual(D.topic(), 'schematic' + (sec ? ':' + sec : ''), v); assert.ok(D.secs(D.topic()).length > 3, 'the part and the guide are there'); D.close(); });      // 6.3: the panel beside the page
+      [['tally', 'tally'], ['sheet', 'sheet'], ['assemblies', 'assemblies'], ['drawing', 'drawing']].forEach(([v, sec]) => { open(app, 'schematic'); P.view(v); app.flush(50); assert.strictEqual(P.view(), v); app.key(app.el('pgBody'), 'F1'); const D = W.WTS_help.dock; assert.strictEqual(D.topic(), 'schematic:' + sec, v); assert.ok(D.secs(D.topic()).length > 3, 'the topic is there with its sections'); D.close(); });      // 6.4: every tab has its own topic
     },
   },
   {

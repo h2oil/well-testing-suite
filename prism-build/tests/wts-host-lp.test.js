@@ -129,7 +129,7 @@ module.exports = [
       app.click(b); app.flush(500);
       ['wts_lpNps', 'wts_lpSch', 'wts_lpLen'].forEach((id) => {
         const e = app.el(id); assert.ok(e, id);
-        assert.strictEqual(e.closest('.card').querySelector('.card-title').textContent, 'Dynamic Simulation', id + ' card');
+        assert.strictEqual(e.closest('.card').querySelector('.card-title').textContent, 'Equipment data', id + ' card'); // 6.4: one card for the data of all equipment, a row for each
         // 4.6.2 (units-05): the line length follows the unit system (length); the two selects stay untagged
         if (id === 'wts_lpLen') assert.strictEqual(e.getAttribute('data-wts-unit-cat'), 'length', id + ' tagged length');
         else assert.ok(!e.getAttribute('data-wts-unit-cat'), id + ' untagged (D28)');
