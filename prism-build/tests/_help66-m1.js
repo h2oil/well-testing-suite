@@ -63,7 +63,7 @@ const sepqc = {
   flows: {
     rates(app, say) { sq('rates', {})(app); is(app, 'sq_res', 'Corrected gas rate', '4,845.6'); say('-3.09 %'); is(app, 'sq_res', 'Shrinkage factor S', '0.9350'); is(app, 'sq_res', 'Corrected GOR', '2,591.3'); is(app, 'sq_res', 'Recombination GOR', '2,422.8'); put(app, { sq_mtype: 'mass' }); say('-6.67 %'); put(app, { sq_mtype: 'dp', sq_basis: 'st' }); is(app, 'sq_res', 'Recombination GOR', '2,265.3'); put(app, { sq_basis: 'sep' }); },
     bottles(app, say) { sq('bottles', {})(app); say('472.4'); say('agree within 1.36 %'); say('agree within 0.53 %'); say('4 of 4 good'); put(app, { sq_bpo1: 400 }); say('Bottle 1: opening pressure is 19.4 % below'); put(app, { sq_bpo1: 495 }); },
-    unc(app, say) { sq('unc', {})(app); is(app, 'sq_unc', 'Stock-tank GOR', '2,591 scf/bbl ± 31 scf/bbl (1.20 %)'); put(app, { sq_ugas: 2 }); say('(2.24 %)'); app.hook.nav('aga3'); app.flush(400); app.hook.nav('sepqc'); app.flush(400); app.win.sepqcGasFromAga3(); app.flush(100); say('0.660 %'); },
+    unc(app, say) { sq('unc', {})(app); is(app, 'sq_unc', 'Stock-tank GOR', '2,591 scf/bbl ± 31 scf/bbl (1.20 %)'); put(app, { sq_ugas: 2 }); say('(2.24 %)'); app.hook.nav('aga3'); app.flush(400); put(app, { a_Ps: 501 }); put(app, { a_Ps: 500 }); app.hook.nav('sepqc'); app.flush(400); app.win.sepqcGasFromAga3(); app.flush(100); say('0.660 %'); },
     mpfm(app, say) { sq('mpfm', {})(app); ['-2.50', '3.33', '3.19', 'Oil: |En| = 0.50', 'Water: |En| = 0.60', 'Gas: |En| = 0.61'].forEach((t) => say(t)); put(app, { sq_mpo: 1800 }); say('|En| = 2.17 > 1'); put(app, { sq_mpo: 1950 }); }
   }
 };

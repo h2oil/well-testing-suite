@@ -7,16 +7,16 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-wellpages', routes: ['wells', 'clientinfo'], build: function () {
 var FLOW = function (n) { return { kind: 'flow', name: n }; };
 return { guides: {
-wells: { route: 'wells', reviewed: 'v6.6', reviewedSrc: 'f59f050c', units: 'none', keywords: ['multi-well', 'compare wells', 'campaign', 'snapshot', 'field', 'pad', 'batch', 'case file'],
+wells: { route: 'wells', reviewed: 'v6.6', reviewedSrc: '25a96d27', units: 'none', keywords: ['multi-well', 'compare wells', 'campaign', 'snapshot', 'field', 'pad', 'batch', 'case file'],
 purpose: 'Key results of every well of the project side by side, their fields and pads, and a run of many cases from a file.',
-noRefs: 'No calculation of its own.', related: ['clientinfo', 'start#wells', 'home'],
+noRefs: 'No calculation of its own.', related: ['clientinfo', 'home'],
 shots: [{ id: 'view', view: 'both', alt: 'Well Comparison table with one well', caption: 'Well Comparison', callouts: [{ sel: '#mw_table', n: 1 }] }],
 topics: [
 { id: 'compare', title: 'Compare wells', keywords: ['key results', 'open a well', 'share snapshot', 'read-only', 'new well', 'rate source'],
-quick: ['Press **+ Well** and give the well its name. It opens with empty pages.', 'Work something out for it, for example its [[glossary#gor|GOR]] on [[oilgas]]. Come back here.', 'Read down a column for one well, across for one result.', 'Press the name of a well at the top of its column: that well opens.', '**Share snapshot** saves the table as a page anybody can open and nobody can change.'],
+quick: ['Press **+ Well** and give the well its name. It opens with empty pages.', 'Work something out for it, for example its [[glossary#gor|GOR]] on [[oilgas]] or the [[glossary#skin|skin]] in [[prism]]. Come back here.', 'Read down a column for one well, across for one result.', 'Press the name of a well at the top of its column: that well opens.', '**Share snapshot** saves the table as a page anybody can open and nobody can change.'],
 inputs: [],
 outputs: ['✓ beside a name~The well that is open now. Everything you type goes into it.', 'A dash~This result was never worked out for the well.', 'Results without a value~No well has them. Press the line to see their names; the report prints them all.', 'Field / pad~Stands there as soon as one field or pad exists.',
-'Oil rate, Gas rate, GOR~From [[oilgas]] when it has a result, else [[sepqc]], else [[aga3]].', 'Rate source~Which of these pages the rates came from. Compare rates only with the same source.', 'Permeability and skin~Of the last fit in [[prism]]. The lines of [[buildup]] and the DFIT stand apart.'],
+'Oil rate, Gas rate, GOR~From [[oilgas]] when it has a result, else [[sepqc]], else [[aga3]].', 'Rate source~Which of these pages the rates came from. Compare rates only with the same source.', 'Permeability and skin~Of the last fit in [[prism]]. The lines of [[buildup]] and the [[glossary#dfit|DFIT]] stand apart.'],
 verdicts: [],
 method: ['The page keeps the last result of each well. It works nothing out again.'],
 limits: ['A result may be older than the inputs of its well. Open the well and the page to make sure.', 'The snapshot is a picture of now. It does not follow later changes.'],
@@ -44,7 +44,7 @@ problems: ['The file is no JSON~The message says where reading stopped. Mostly a
 clientinfo: { route: 'clientinfo', reviewed: 'v6.6', reviewedSrc: 'e38c1b80', units: 'none', keywords: ['client', 'well name', 'report header', 'cover page', 'logo', 'engineer', 'session file'],
 purpose: 'Client, well and your own name, as they stand at the head of every report.',
 notDocumented: [{ id: 'ci_logo_file', why: 'the file field behind Choose a logo' }],
-noRefs: 'No calculation.', related: ['wells', 'start#reports'],
+noRefs: 'No calculation.', related: ['wells', 'home'],
 shots: [{ id: 'view', view: 'both', alt: 'Client & Well Information page with the client and well cards', caption: 'Client & Well Information', callouts: [{ sel: '#ci_client', n: 1 }] }],
 topics: [
 { id: 'page', title: 'Client & Well Info', alias: ['clientinfo'],

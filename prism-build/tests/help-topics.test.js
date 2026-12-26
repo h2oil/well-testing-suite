@@ -6,10 +6,12 @@
 //   HT5 the report, the page state and the project do not know the help panel; the panel follows the page and lights the field in use; no timer
 //   HT6 the button Load this example and Put my values back
 //   HT7 no help text names the step of another module; no old link of the route is lost
+// The modules stand in parts, one file each (help-topics-b.test.js …), so that the runner works on them side by side: PART below. This file holds part a and the check of the lists.
 'use strict';
 const KEYS = require('./_help63-keys.js'), OPEN = require('./_help63-open.js'), LIB = require('./help-content.test.js').lib;
 // WTS_HELP_ROUTE=<route>: only that module (to work on one)
-const WP = 'WPHELP', ALL = Object.keys(KEYS), ROUTES = ALL.filter((r) => !process.env.WTS_HELP_ROUTE || r === process.env.WTS_HELP_ROUTE), J = (o) => JSON.parse(JSON.stringify(o));
+const PART = { b: ['wellperf'], c: ['welldyn', 'schematic', 'cheminj'] };      // the slow ones; every other module is in part a
+const WP = 'WPHELP', ALL = Object.keys(KEYS), J = (o) => JSON.parse(JSON.stringify(o));
 const shown = (e) => { for (let x = e; x && x.nodeType === 1; x = x.parentNode) { if (x.style && x.style.display === 'none') return false; if (x.classList && (x.classList.contains('wts-pane-off') || x.classList.contains('wp-off')) || x.hidden) return false; } return true; };
 const T = (e) => String((e && e.textContent) || '').replace(/\s+/g, ' ').trim();
 // what can be read: no closed pane, no closed menu; options and the words of the header count
@@ -32,10 +34,10 @@ function notes(app, r) {
 const none = (assert, bad, r) => { if (process.env.WTS_HELP_OUT) require('fs').appendFileSync(process.env.WTS_HELP_OUT, r + ': ' + [...bad].length + '\n' + [...bad].join('\n') + '\n'); assert.ok(![...bad].length, r + ': ' + [...bad].length + '\n  ' + [...bad].slice(0, 90).join('\n  ')); };
 const quiet = (app, assert) => { app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0, 'no timer left'); assert.deepStrictEqual(app.consoleErrors(), []); };
 
-const TESTS = [
+const part = (P) => { const here = (r) => (P === 'a' ? !Object.keys(PART).some((k) => PART[k].includes(r)) : PART[P].includes(r)), ROUTES = ALL.filter((r) => here(r) && (!process.env.WTS_HELP_ROUTE || r === process.env.WTS_HELP_ROUTE)), first = P === 'a'; return [
   { name: 'HT1 every tab, panel and dialog of a rebuilt module names a topic, every topic is named on the page; the list of pages without topics by tab only gets shorter', wp: WP, opts: { console: 'capture' }, timeoutMs: 900000, run(app, assert) {
     const C = app.win.WTS_help.load(), H = app.win.WTS_help, live = Array.from(LIB.liveRoutes(app)).filter((r) => !ALL.includes(r)).sort();
-    assert.deepStrictEqual(J(OPEN).sort(), live, 'every page stands in one of the two lists: ' + JSON.stringify(live));
+    if (first) assert.deepStrictEqual(J(OPEN).sort(), live, 'every page stands in one of the two lists: ' + JSON.stringify(live));
     ROUTES.forEach((r) => {
       const g = C.guides[r], seen = new Set(), bad = []; assert.deepStrictEqual(J(g.topics.map((t) => t.id)), KEYS[r].topics, r + ': topics of 6.2');
       notes(app, r).l.forEach(({ id, only, tabs, keys, at }) => {
@@ -85,7 +87,7 @@ const TESTS = [
       let last = ''; const heard = () => { const p = T(app.el('pgBody')) + ' ' + ((app.el('wsb_msg') && app.el('wsb_msg').firstChild && app.el('wsb_msg').firstChild.title) || '') + (KEYS[r].more ? KEYS[r].more(app) : ''); last = p; return p; };
       if (KEYS[r].reset) KEYS[r].reset(app); f(app, (x) => assert.ok(typeof x === 'string' ? heard().indexOf(x) >= 0 : x.test(heard()), r + ':' + t.id + ' the page does not say "' + x + '": ' + last.slice(-1500)));
     }));
-    assert.ok(n >= 15 || process.env.WTS_HELP_ROUTE, n + ' examples'); quiet(app, assert);
+    assert.ok(!first || n >= 15 || process.env.WTS_HELP_ROUTE, n + ' examples'); quiet(app, assert);
   } },
   { name: 'HT5 the panel beside the page: the topic of the open tab, the field in use lit; report, record and project the same with it', wp: WP, opts: { console: 'capture' }, timeoutMs: 900000, run(app, assert) {
     const W = app.win, H = W.WTS_help, D = H.dock, C = H.load(), lit = () => { const l = app.find('#help_dock .is-lit'); return l && l.getAttribute('data-help-f'); };
@@ -118,5 +120,6 @@ const TESTS = [
     ROUTES.forEach((r) => (KEYS[r].old || []).forEach((k) => { if (!H.topicOfKey(C.guides[r], k)) bad.push(r + ': the old link ' + k + ' leads nowhere'); }));
     none(assert, bad, 'texts');
   } }
-];
-module.exports = TESTS;
+].map((t) => (first ? t : Object.assign(t, { name: t.name + ' [' + P + ': ' + PART[P].join(', ') + ']' }))); };
+module.exports = part('a');
+module.exports.part = part;

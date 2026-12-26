@@ -23,7 +23,7 @@ function sel(t) { return 'Select **' + t + '**' + FU; }
 function hub(t) { return 'Select **Electrical**' + FU.slice(0, -1) + ', then **' + t + '** in the tabs.'; }
 function rel(r, x) { return EL.filter(function (k) { return k !== r; }).concat(x || []); }
 return { guides: {
-gascalc: G0('gascalc', '086d3564', ['gas velocity', 'gas gradient', 'BHP'], {
+gascalc: G0('gascalc', '61adb725', ['gas velocity', 'gas gradient', 'BHP'], {
 purpose: 'Four quick gas checks: line velocity, a choke rate estimate, bottomhole pressure from a gas column and the gas gradient.',
 what: ['Pressures are absolute, and so are the gradient cards’ temperatures. **Use calculated Z** takes Z from [[gaspvt]].'],
 when: ['Check gas velocity in a line.', 'Estimate dry-gas rate through a choke.', 'Estimate a gas well’s bottomhole pressure.'],

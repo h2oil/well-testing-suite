@@ -138609,7 +138609,7 @@ pitfalls: ['Favourites and Recent belong to this device. They are not in project
 noRefs: 'A start page; no calculation.', related: ['help', 'clientinfo'],
 shots: [{ id: 'view', view: 'desktop', alt: 'Dashboard with the job line, the search box and the list of modules', caption: 'The Dashboard as it opens', callouts: DASH },
 { id: 'phone', view: 'phone', alt: 'Dashboard on a phone with one group open', caption: 'On a phone: one group open', setup: [{ click: '.dash-sec[data-group] .dash-group-b' }, { click: '.dash-sec[data-group] .dc-fav' }], callouts: DASH }] },
-help: { route: 'help', reviewed: 'v6.3', reviewedSrc: 'a5fe8667', units: N, keywords: ['help', 'guide', 'user guide', 'manual', 'training', 'how to'],
+help: { route: 'help', reviewed: 'v6.3', reviewedSrc: 'ea8eaffa', units: N, keywords: ['help', 'guide', 'user guide', 'manual', 'training', 'how to'],
 notDocumented: [{ id: 'help_q', why: 'search (step 4)' }, { id: 'help_back', why: 'Back (step 7)' }, { id: 'help_lb_x', why: 'closes a screenshot' },
 { id: 'help_offline', why: 'offline screenshots' }, { pattern: '^help_(print_|pm)', why: 'print (step 8)' }],
 purpose: 'Help beside every page, and here a guide for every module, with search, "How do I…" tasks, two training courses and field scenarios.',
@@ -139678,7 +139678,7 @@ shots: [{ id: 'view', view: 'both', alt: 'Chemical Injection: driving values, on
 { id: 'res', view: 'desktop', target: '#cj_rb_line_1', alt: 'Rate, pump setting, discharge pressure and supply of line 1', caption: 'Results of line 1', callouts: [{ sel: '#cj_rb_line_1', n: 2 }] }],
 topics: [
 { id: 'stream', title: 'Stream and spread', alias: ['basis', 'design'], keywords: ['hazardous area', 'heater', 'separator PSV', 'design margin', 'J-T factor'],
-quick: ['Type the eight driving values on top, or press **Take from ▾**.', 'Here type **Gas gravity**, **H2S in gas** and **CO2** of the last analysis.', 'Tell the page about the spread: heater, separator relief valve, class of the flowhead, air at hand.', 'Say if the pumps stand in a hazardous area. It decides which pumps are proposed.',
+quick: ['Type the eight driving values on top ([[glossary#sithp|SITHP]], [[glossary#fwhp|WHP]] and so on), or press **Take from ▾**.', 'Here type **Gas gravity**, **H2S in gas** and **CO2** of the last analysis.', 'Tell the page about the spread: heater, separator [[glossary#psv|PSV]], class of the flowhead, air at hand.', 'Say if the pumps stand in a hazardous area. It decides which pumps are proposed.',
 'Leave the **Design basis** as it is, then open **Lines**.'],
 inputs: ['Gas gravity~cj_sg~~0.65~Air = 1. A heavier gas freezes at a higher temperature: 0.75 asked for 15 % more methanol.', 'H2S in gas~cj_h2s~~0~ppm of the gas. It raises the hydrate temperature, so the page adds margin. Above 3 mol % it is refused: then a laboratory value is needed.', 'CO2~cj_co2~~0~Mol %. Above 5 % it adds margin too.', 'N2~cj_n2~~0~Mol %. For the gas properties.',
 'Oil / cond. rate~cj_qo~Q~0~Oil takes some methanol and warms the choke outlet. The page counts the first and warns about the second.', 'Oil / cond. gravity~cj_api~~50~Stock-tank gravity, 10 to 90 °API.', 'Water SG~cj_sgw~~1.05~Fresh water is 1. Salt lowers the hydrate temperature, but the page does not count on it.',
@@ -139811,7 +139811,7 @@ shots: [{ id: 'view', view: 'both', alt: 'Flowline Pressure Drop: seven values o
 { id: 'res', view: 'desktop', target: '#fl_res .rbox', alt: 'Line Summary with the pressure after the choke', caption: 'Line Summary', callouts: [{ sel: '#fl_res .rbox', n: 2 }] }],
 topics: [
 { id: 'well', title: 'Well line: choke to separator', alias: ['flowline', 'line'], keywords: ['segments', 'choke critical', 'riser'],
-quick: ['Type the seven values on top. Or press **Take from ▾** and copy them from the simulator or the test sheet.', 'Fill one row per piece of pipe: length, inside diameter, height gained. **+ Add segment** opens the next row.',
+quick: ['Type the seven values on top; gas over oil is the [[glossary#gor|GOR]]. Or press **Take from ▾** and copy them from the simulator or the test sheet.', 'Fill one row per piece of pipe: length, inside diameter, height gained. **+ Add segment** opens the next row.',
 'Read **P after choke** and **Choke** in the answers. **Critical**: the separator does not change the rate of the well.', 'Read **Line ΔP** and **Erosional ratio**. Above 1 the line is too small for this rate.', 'Look at the lines over the results. Red first, then yellow.'],
 inputs: ['Segment~fl_w1_name~~Choke manifold to heater~A name you know the pipe by. It stands in the results and in the report.',
 'Length~fl_w1_len~l~150~Length of the pipe, bends included. Give each bend some extra length instead of a row of its own.',
@@ -139820,8 +139820,8 @@ inputs: ['Segment~fl_w1_name~~Choke manifold to heater~A name you know the pipe 
 outputs: ['P after choke~Pressure the well line needs right after the choke. The line is worked back from the separator to get it.', 'Choke~Critical, Subcritical or Cannot deliver. Critical means p2/p1 at or under 0.588 with liquid.',
 'Line ΔP~Pressure lost between choke and separator.', 'Erosional ratio~Highest velocity over the API RP 14E limit with C = 100. Look at the segment that has it.', 'Checks~How many lines need a look, on both lines together. Press it to go there.',
 'Segments: Choke outlet to separator~One row per piece, in flow direction. **All 15 columns** adds pattern, holdup and the parts of the drop.', 'Pressure vs Distance~**Line only** shows the line in detail. **With choke** starts at the wellhead, **With flare** goes on to the tip.'],
-verdicts: ['✓~critical flow~The well is held by the choke. You can move the separator pressure without changing the rate.', '⚠~subcritical~The separator pressure now acts on the well. Use a smaller bean, a lower separator pressure or a larger line.',
-'✗~needed downstream of the choke~The WHP is too low for this rate through this line. Lower the separator pressure, enlarge the line or expect less rate.', '✓~from the choke outlet to the separator at~The line carries the rate. The number is the pressure it costs.',
+verdicts: ['✓~critical flow~The well is held by the choke. You can move the separator pressure without changing the rate.', '⚠~subcritical~The separator pressure now acts on the well. Use a smaller [[glossary#bean|bean]], a lower separator pressure or a larger line.',
+'✗~needed downstream of the choke~The [[glossary#fwhp|WHP]] is too low for this rate through this line. Lower the separator pressure, enlarge the line or expect less rate.', '✓~from the choke outlet to the separator at~The line carries the rate. The number is the pressure it costs.',
 '⚠~of the API RP 14E erosional velocity~Too fast for long service. Take the next size for that segment, or cut the rate.', '✗~The line chokes (critical velocity)~Gas leaves the line at the speed of sound. Enlarge the last segment first.',
 '✗~reaches critical (choked) flow~The line cannot carry this rate at all. Enlarge the segment it names.', '✗~the pressure falls below atmospheric~A line going down that runs partly full. This method does not cover it.'],
 method: ['The gas PCV holds the separator pressure. From there the page works back, segment by segment, to the choke outlet.', 'Pressure drop is Beggs and Brill with the Payne corrections. Fluid properties are Standing, DAK and Lee-Gonzalez-Eakin.', 'The choke takes what is left between WHP and the pressure it needs behind it.'],
@@ -139832,7 +139832,7 @@ check: page('calcFlowline', FL, { 'flowline.p2Choke': 307.48, 'flowline.dpSep': 
 problems: ['The drop is much higher than on site~Check the inside diameters first. The drop goes with about the fifth power of the bore.', 'Your segments stand in a spreadsheet~Copy the rows and paste them into the first cell. **Undo** takes them back.',
 'The page says that something has to be fixed~Press the line. It opens the right tab and marks the field.'] },
 { id: 'flare', title: 'Flare line: gas PCV to tip', keywords: ['flare tip', 'PSV back-pressure', 'cold gas', 'Mach'],
-quick: ['Open the tab **Flare line**.', 'Fill one row per piece from the gas PCV to the tip. The boom is a row with its height.', 'Type the **Separator PSV set pressure** from the name plate of the valve.', 'Read **Flare header P** on top and the highest Mach number in the box.',
+quick: ['Open the tab **Flare line**.', 'Fill one row per piece from the gas PCV to the tip. The boom is a row with its height.', 'From the name plate of the [[glossary#psv|PSV]], type the **Separator PSV set pressure**.', 'Read **Flare header P** on top and the highest Mach number in the box.',
 'Read the coldest gas temperature against the metal temperature of the line.'],
 inputs: ['Segment~fl_f1_name~~Gas PCV to knock-out drum~A name you know the piece by.', 'Length~fl_f1_len~l~300~From the valve outlet to the next change of size.',
 'Inside diameter~fl_f1_id~L~3.826~Real bore. At low pressure the gas is fast, so a small bore hurts most here.', 'Elevation change, out − in~fl_f1_dz~l~0~Height gained. For gas it hardly matters.',
@@ -139843,7 +139843,7 @@ inputs: ['Segment~fl_f1_name~~Gas PCV to knock-out drum~A name you know the piec
 outputs: ['Flare header P~Pressure right behind the gas PCV. A conventional PSV feels it as back-pressure.', 'PCV flow~Choked or not. Choked is normal here, but the valve has to be sized for it and it is loud.',
 'Temperature downstream of the PCV~The gas cools by the pressure drop alone.', 'Highest Mach number in the flare line~Up to 0.5 is good for continuous flow, 0.7 is the end.', 'Highest ρv² in the flare line~A number for vibration. The page warns above {{134400|momentumFlux|0}}.',
 'Back-pressure / separator PSV set pressure~Up to 10 % is fine for a conventional valve.'],
-verdicts: ['✓~Gas PCV:~The valve can pass the gas. If it says choked, size it for choked flow and check the noise.', '⚠~across the PCV~The valve is nearly wide open and cannot hold the separator. Use a larger valve or line, or raise the separator pressure.',
+verdicts: ['✓~Gas PCV:~The valve can pass the gas. If it says choked, size it for [[glossary#critical|choked flow]] and check the noise.', '⚠~across the PCV~The valve is nearly wide open and cannot hold the separator. Use a larger valve or line, or raise the separator pressure.',
 '✗~cannot vent~The flare line needs more pressure than the separator has. Raise the separator pressure or enlarge the line.', '✗~The flare line cannot carry~Far too small for this gas. Enlarge it.', '✗~The flare line chokes~Gas leaves a piece at the speed of sound. Enlarge that piece.',
 '✓~Mach ≤ 0.5~The flare line is large enough.', '⚠~is above 0.5~Loud and shaking in continuous flow. Take a larger line or flare less gas.', '✗~is above 0.7~Not for a well test. Enlarge the flare line before you open the well.', '⚠~, a common screening limit~Risk of vibration cracks at small branches. Enlarge the line or support it.',
 '⚠~hydrates can form~The gas gets colder than its hydrate temperature. Heat it or inject inhibitor before the valve: see [[cheminj]].', '⚠~below the minimum design metal temperature~The steel can turn brittle. Heat the gas or use a line certified for this cold.',
@@ -139952,9 +139952,9 @@ outputs: ['Recommended~Smallest size inside the velocity band and the limits. Th
 verdicts: ['✓~below the erosional velocity~This bore carries the rate. Look at the share: above 80 % leaves little room for a surge.', '✗~exceeds the erosional velocity~Too small. Use at least the bore the line names, or cut the rate.', '✓~Sand erosion is within~Little wear at this sand rate. Check again when the sand goes up.',
 '⚠~Sand erosion exceeds~Go one size up, catch the sand or choke back. Then check every piece on [[pipelife]].', '⚠~Z-factor:~The gas is outside the range of the Z correlation. Type a Z you trust.'],
 method: ['First card: speed from rate and bore, drop by Darcy-Weisbach. Bores are Schedule 40.', 'Second card: density and speed of the mixture by API RP 14E, wear in a bend by DNV-RP-O501.'],
-limits: ['The first card is for one phase only.', 'Its table stops at 12 in. Above that use two lines or a larger one.', 'Heavier schedules have a smaller bore than the table. Check yours in the second card.', 'RP 14E gives no number for sand. The page takes C 70 and 100 as a careful choice.'],
+limits: ['The first card is for one phase only.', 'Its table stops at {{12|lengthSmall}}. Above that use two lines or a larger one.', 'Heavier schedules have a smaller bore than the table. Check yours in the second card.', 'RP 14E gives no number for sand. The page takes C 70 and 100 as a careful choice.'],
 example: { title: 'The values the page opens with', set: PZ, setup: ['{{5000|liquidRate}} of 35 °API oil at {{500|pressureG}}. Then the same liquid with a gas–liquid ratio of {{1000|gor}} in a {{3.826|lengthSmall|3}} bore.'],
-result: ['Recommended: 3 in, at {{6.33|velocity|2}} and {{11.58|pressure|2}} over {{500|length}}.', 'Mixture {{24.1|velocity|1}} against a limit of {{30.8|velocity|1}}: 78 %. Smallest bore {{3.386|lengthSmall|3}}.', 'With sand expected the limit is {{21.5|velocity|1}} and the same bore is too small.'],
+result: ['Recommended: “3"”, at {{6.33|velocity|2}} and {{11.58|pressure|2}} over {{500|length}}.', 'Mixture {{24.1|velocity|1}} against a limit of {{30.8|velocity|1}}: 78 %. Smallest bore {{3.386|lengthSmall|3}}.', 'With sand expected the limit is {{21.5|velocity|1}} and the same bore is too small.'],
 check: { kind: 'page', set: PZ, tol: 0.002, expectState: { 'pipeErosion.Ve': 30.767, 'pipeErosion.Vm': 24.095, 'pipeErosion.dMin': 3.3859, 'pipeErosion.velOk': true }, expectText: ['Recommended: 3"'] } },
 problems: ['The page says that the gravity is not clear~Values between 3 and 10 can be either. Type the SG: 8 °API is 1.0143.', 'After choosing gas a red line asks for the gas SG~The field still holds the °API of the oil. Type the gas SG, about 0.65.', 'No size fits the band~The page takes the smallest one that keeps the limits. Its speed is low, which is safe.',
 'The size went to Flowline and changed the wrong pieces~It fills the bore of every piece of the well line that is in use. **Undo** there brings the old bores back.'] }] }
@@ -141719,7 +141719,7 @@ outputs: ['Gas rate, Oil rate~Each with its ± in the same unit.', 'Stock-tank G
 verdicts: ['⚠~Screening estimate~Always there. The entries are your judgement, the method was not checked against a published example.', '⚠~sits on an engine limit~Too little gas on [[aga3]] for this method. The rows with a dash are not in the total: do not use this budget.'],
 method: ['Each reading of the orifice is moved by its uncertainty and the rate worked out again. The changes are added as squares, coverage factor 2.'],
 limits: ['Gas and oil are taken as independent, though both use separator pressure and temperature.', 'It covers the meters, not the way the sample was taken.', 'The number taken from another page is a copy. Take it again after a change there.'],
-example: { title: 'Ratio from two meters', set: set({ sq_ugas: 0.66, sq_uoil: 1 }), calc: 'calcSepQC', setup: ['Gas 0.66 %, oil 1.0 %, the rates of **Rates and GOR**.'], result: ['{{2591|gor}} ± {{31|gor}}, 1.20 %.', 'With 2 % on the gas it is 2.24 %.', 'Taken from AGA-3 as that page opens, the gas is 0.660 %.'], check: { kind: 'flow', name: 'unc' } },
+example: { title: 'Ratio from two meters', set: set({ sq_ugas: 0.66, sq_uoil: 1 }), calc: 'calcSepQC', setup: ['Gas 0.66 %, oil 1.0 %, the rates of **Rates and GOR**.'], result: ['{{2591|gor}} ± {{31|gor}}, 1.20 %.', 'With 2 % on the gas it is 2.24 %.', 'From AGA-3 with its start values the gas is 0.660 %. Type one value there first, else it is not offered.'], check: { kind: 'flow', name: 'unc' } },
 problems: ['The nine fields change nothing~They count at the moment you press **Take from ▾**. Change them first, then take the gas again.', 'Meter Proving is pale in the list~Open that page once. Its oil rate chain needs a result.'] },
 
 { id: 'mpfm', title: 'Multiphase meter',
@@ -141835,7 +141835,7 @@ G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-testlog', routes: ['testlog'], build: function () {
 var FLOW = function (n) { return { kind: 'flow', name: n }; };
-return { guides: { testlog: { route: 'testlog', reviewed: 'v6.6', reviewedSrc: '67e88e49', units: 'dual',
+return { guides: { testlog: { route: 'testlog', reviewed: 'v6.6', reviewedSrc: '9d2d350b', units: 'dual',
 keywords: ['readings', 'data sheet', 'hourly readings', 'flow period', 'clean-up', 'stability', 'cost', 'P50', 'well test log'],
 purpose: 'Hourly readings turned into net rates, [[glossary#gor|GOR]] and volumes per flow period, with a check of the data.',
 notDocumented: [{ pattern: '^wts_t_', why: 'the tabs' }],
@@ -141844,7 +141844,7 @@ related: ['oilgas', 'aga3', 'prism'],
 topics: [
 { id: 'setup', title: 'Set-up', alias: ['criteria'], keywords: ['meter factor', 'shrinkage', 'orifice', 'tolerance', 'clean-up criteria', 'stability window', 'site pressure', 'sand erosion'],
 quick: ['Choose **Oil reading**: a counter that runs on, or a rate that is known already.', 'For a counter type the **Meter factor** of the last proving and the **Shrinkage factor**.', 'Choose **Gas reading**. For an orifice type **Meter run ID**, **Orifice bore** and **Gas gravity**.',
-'Choose **Water reading**: from the [[glossary#bsw|BS&W]], a water meter or a rate.', 'Say what stable means for you: **Stability window** and **Stability tolerance**.', 'Open **Readings** and press **+ Reading**.'],
+'Choose **Water reading**: from the [[glossary#bsw|BS&W]], a water meter or a rate.', 'Say what stable means for you: **Stability window** and **Stability tolerance**.', 'Open **Readings** and press **+ Reading**: [[glossary#fwhp|WHP]], choke and meters, one line per hour.'],
 inputs: ['Oil reading~tl_oilmode~~Meter readings~What stands in the column for oil. A counter is typed as it stands; the page takes the differences.',
 'Meter factor~tl_mf~~1~From the last proving ([[proving]]), between 0.5 and 1.5. The oil rate goes straight with it: 1.02 reads 2 % more.',
 'Shrinkage factor~tl_shrink~~1~Stock-tank barrels left of one separator barrel, from the lab or a shrinkage test. With 1 the rate of a live oil is too high.',
@@ -141882,7 +141882,7 @@ problems: ['The plate or the meter factor was changed during the test~The set-up
 'A value jumps back~It was outside its range. The line at the field names the range.', 'The rate differs from Oil & Gas Rate~Compare meter factor, shrinkage, BS&W and the standard conditions. Both pages use the same equations.',
 'The counter is in cubic metres~Press **Field units ▾** in the header and take Metric. In a pasted table the unit stands in the heading.'], related: ['proving', 'solgor'] },
 { id: 'readings', title: 'Readings', alias: ['periods', 'grid'], keywords: ['new reading', 'enter key', 'keyboard', 'choke change', 'shut-in', 'cumulative', 'stable', 'WGR', 'CGR', 'phone', 'insert a row', 'delete a row'],
-quick: ['An old test on the sheet? Press **More ▾**, **Clear the sheet**. **Bring back the cleared sheet** in the same menu undoes it, also later.', 'Press **+ Reading**. In the first row press the cell under **Choke** and type the size, 32 or 1/2".', '**Enter** goes to the next reading of the row: pressures, counter, BS&W, gas. Type each one.',
+quick: ['An old test on the sheet? Press **More ▾**, **Clear the sheet**. **Bring back the cleared sheet** in the same menu undoes it, also later.', 'Press **+ Reading**. In the first row press the cell under **Choke** and type the size, “32” or “1/2"”.', '**Enter** goes to the next reading of the row: pressures, counter, BS&W, gas. Type each one.',
 'After the last cell **Enter** stands on **+ Reading**; **Enter** again begins the next hour with the same choke.', 'Choke changed? Type the new size. **Event** turns to choke and a new period begins.', 'Read rates and **Stable** over the sheet. They need four readings in a period.'],
 inputs: ['Time~tl_r_t~~last step~Hours since the test began. 2:30 and 90 min are taken too. The step of the last two readings is offered again.',
 'Clock~tl_r_clock~~hidden~Time of day, or day with time. 5/12/2026 is read with the day first and the cell says so.', 'Event~tl_r_event_type~~—~open, choke and close start a new period; close makes it a shut-in. sampling and note do not.',
@@ -141905,7 +141905,7 @@ verdicts: ['✓~is stable~The mean of the last readings can go into the report. 
 method: ['A period begins at open, choke or close, or at a new period name. Its rates are the mean of its last readings, as many as the stability window says. The row that opens it does not count.',
 'A rate from a counter covers the time since the reading before it. A typed or orifice rate covers the time since the row before. No hour counts twice.'],
 limits: ['At most 5,000 readings, shown 400 at a time.', 'A shut-in has no word on stability. Bottom-hole gauges belong in [[prism]].', 'The sheet of each well stands alone. The list in the header changes the well.'],
-example: { title: 'Four hours on a 32/64 choke', noLoad: 1, setup: ['Set-up as it opens: 2 in 4.026 orifice, gravity 0.65, both factors 1.', 'Counter {{1000|volumeReading}}, {{1052|volumeReading}}, {{1103|volumeReading}}, {{1154|volumeReading}}. hw {{42|pressureSmall60}}, {{41|pressureSmall60}}, {{40|pressureSmall60}}, {{40|pressureSmall60}}.', 'BS&W 8 %, static {{248|pressureG}}, gas {{88|temperature}} on every row.'],
+example: { title: 'Four hours on a 32/64 choke', noLoad: 1, setup: ['Set-up as it opens: orifice {{2|lengthSmall}} in a run of {{4.026|lengthSmall|3}}, gravity 0.65, both factors 1.', 'Counter {{1000|volumeReading}}, {{1052|volumeReading}}, {{1103|volumeReading}}, {{1154|volumeReading}}. hw {{42|pressureSmall60}}, {{41|pressureSmall60}}, {{40|pressureSmall60}}, {{40|pressureSmall60}}.', 'BS&W 8 %, static {{248|pressureG}}, gas {{88|temperature}} on every row.'],
 result: ['Oil {{1133.4|liquidRate|1}}, gas {{2559.8|gasRateSmall|1}}, water {{98.6|liquidRate|1}}, GOR {{2258|gor|0}}.', 'Stable: yes, the last three stand within ±1.3 % of their mean. Oil of the period: {{141.7|volume|1}}.'], check: FLOW('readings') },
 problems: ['A grey row stands at the end~It holds only the time and the choke that are offered. It is not stored, counted or printed until you type something in it.', 'A column is missing~**Columns ▾** has sets for a separator test, clean-up and a gas well, and every column alone. The line under the sheet says when hidden columns hold values.',
 'A cell refuses my number~The line at the cell names the limits. The old value stands there again.', 'One wrong press~**Esc** gives the old value of the cell back. Delete, Paste and Import have **Undo**. A cleared sheet waits under **More ▾** until the next New or Open.', 'I forgot an hour~Go into the row after it, then **More ▾** and **Insert a row above**. The time is set halfway.',
@@ -141916,7 +141916,7 @@ quick: ['In the spreadsheet copy the rows with their headings. Write the unit be
 inputs: ['Rows to paste~tl_paste~~~Tab, semicolon or comma between the cells. Without headings the columns must stand in the order the box shows.',
 'From~tl_h_from~~~First row, in the time zone of the well when it has one, else of this device.', 'To~tl_h_to~~~Last row.', 'Row every~tl_h_step~~60 min~At least 1. A mean covers the step that begins at the time of the row.',
 'WHP tag~tl_h_whp~~~The name exactly as in [[modbus]]. The unit comes with the tag.', 'WHT tag~tl_h_wht~~~Mean over the step.', 'Casing tag~tl_h_csg~~~Mean over the step.', 'Downstream choke pressure tag~tl_h_dsc~~~Mean over the step.', 'Separator pressure tag~tl_h_sep~~~Mean over the step.', 'Separator temperature tag~tl_h_sept~~~Mean over the step.',
-'Choke tag~tl_h_choke~~~Last reading before the row. The tag must have a unit: 1/64 in, in or mm.', 'Oil meter tag~tl_h_mo~~~The counter. Last reading before the row, never a mean.', 'Oil rate tag~tl_h_qo~~~Stands there when Set-up takes the oil as a rate.', 'Gas differential tag~tl_h_hw~~~Of the orifice. Mean over the step.', 'Gas static pressure tag~tl_h_ps~~~Of the orifice.', 'Gas temperature tag~tl_h_tf~~~Of the meter run.',
+'Choke tag~tl_h_choke~~~Last reading before the row. The tag must have a unit: “1/64 in”, “in” or “mm”.', 'Oil meter tag~tl_h_mo~~~The counter. Last reading before the row, never a mean.', 'Oil rate tag~tl_h_qo~~~Stands there when Set-up takes the oil as a rate.', 'Gas differential tag~tl_h_hw~~~Of the orifice. Mean over the step.', 'Gas static pressure tag~tl_h_ps~~~Of the orifice.', 'Gas temperature tag~tl_h_tf~~~Of the meter run.',
 'Gas rate tag~tl_h_qg~~~Stands there when Set-up takes the gas as a rate.', 'Water meter tag~tl_h_mw~~~The counter, as the oil meter.', 'Water rate tag~tl_h_qw~~~Stands there when Set-up takes the water as a rate.'],
 outputs: ['Heading, Column, First values~What was found in your table and where it goes. Read the first line against your sheet.', 'Message after Store~How many rows came, what was left out and why.'],
 verdicts: ['⚠~Left out~This column does not come over. Correct the heading or its unit in the box and read the table again.', '⚠~Not stored~These rows hold a word where a number belongs. Correct them in the box.', '⚠~only a time or a choke~The empty rows at the end of the sheet give way to the table. Nothing is lost.',
@@ -141933,7 +141933,7 @@ quick: ['The number beside **Checks** says how many things want a look. Open the
 'For a word on clean-up type your limits in **Set-up**, **Clean-up criteria**.'],
 inputs: [],
 outputs: ['Time gap~Two readings lie farther apart than your limit. An hour may be missing.', 'Frozen value~A pressure or temperature did not move at all. Look at the gauge, its valve and its battery.', 'Two gauges~The two wellhead gauges disagree. Check the zero of both.', 'Clock~Clock and time in hours drift apart. Often a wrong date after midnight.',
-'Water balance~The water of the BS&W and the water meter disagree. Look at the BS&W sample and the interface level.', 'Rate for the choke~The rate is more than 30 % off the choke equation of [[chokeperf]]. Look for a wrong size, a worn bean or a plugged one. Provisional.',
+'Water balance~The water of the BS&W and the water meter disagree. Look at the BS&W sample and the interface level.', 'Rate for the choke~The rate is more than 30 % off the choke equation of [[chokeperf]]. Look for a wrong size, a worn [[glossary#bean|bean]] or a plugged one. Provisional.',
 'Choke sizes~One period holds several sizes, so its volumes, and perhaps its rates, mix them.', 'Out of range~A value that cannot be, mostly from a pasted table. Or a time that goes back.', 'Hours without a rate~The volumes leave these hours out. Nothing is guessed. Type the missing reading if you have it.',
 'Volume over a change~A counter was not read when the choke changed. The rate is a mean over both sides.', 'Clean-up~Each of your limits with the value on the last readings.'],
 verdicts: ['✓~No data-check findings~None of the checks found anything. It says nothing on what no column shows.', '⚠~Gap of~Look for the missing hour. For readings that are meant to lie apart raise the limit in Set-up.', '⚠~reads the same value~Tap the gauge or read it with one more decimal. For a steady controller raise the limit.', '⚠~gauges differ~Find the one that is wrong before you report the pressure.',
@@ -142160,16 +142160,16 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-wellpages', routes: ['wells', 'clientinfo'], build: function () {
 var FLOW = function (n) { return { kind: 'flow', name: n }; };
 return { guides: {
-wells: { route: 'wells', reviewed: 'v6.6', reviewedSrc: 'f59f050c', units: 'none', keywords: ['multi-well', 'compare wells', 'campaign', 'snapshot', 'field', 'pad', 'batch', 'case file'],
+wells: { route: 'wells', reviewed: 'v6.6', reviewedSrc: '25a96d27', units: 'none', keywords: ['multi-well', 'compare wells', 'campaign', 'snapshot', 'field', 'pad', 'batch', 'case file'],
 purpose: 'Key results of every well of the project side by side, their fields and pads, and a run of many cases from a file.',
-noRefs: 'No calculation of its own.', related: ['clientinfo', 'start#wells', 'home'],
+noRefs: 'No calculation of its own.', related: ['clientinfo', 'home'],
 shots: [{ id: 'view', view: 'both', alt: 'Well Comparison table with one well', caption: 'Well Comparison', callouts: [{ sel: '#mw_table', n: 1 }] }],
 topics: [
 { id: 'compare', title: 'Compare wells', keywords: ['key results', 'open a well', 'share snapshot', 'read-only', 'new well', 'rate source'],
-quick: ['Press **+ Well** and give the well its name. It opens with empty pages.', 'Work something out for it, for example its [[glossary#gor|GOR]] on [[oilgas]]. Come back here.', 'Read down a column for one well, across for one result.', 'Press the name of a well at the top of its column: that well opens.', '**Share snapshot** saves the table as a page anybody can open and nobody can change.'],
+quick: ['Press **+ Well** and give the well its name. It opens with empty pages.', 'Work something out for it, for example its [[glossary#gor|GOR]] on [[oilgas]] or the [[glossary#skin|skin]] in [[prism]]. Come back here.', 'Read down a column for one well, across for one result.', 'Press the name of a well at the top of its column: that well opens.', '**Share snapshot** saves the table as a page anybody can open and nobody can change.'],
 inputs: [],
 outputs: ['✓ beside a name~The well that is open now. Everything you type goes into it.', 'A dash~This result was never worked out for the well.', 'Results without a value~No well has them. Press the line to see their names; the report prints them all.', 'Field / pad~Stands there as soon as one field or pad exists.',
-'Oil rate, Gas rate, GOR~From [[oilgas]] when it has a result, else [[sepqc]], else [[aga3]].', 'Rate source~Which of these pages the rates came from. Compare rates only with the same source.', 'Permeability and skin~Of the last fit in [[prism]]. The lines of [[buildup]] and the DFIT stand apart.'],
+'Oil rate, Gas rate, GOR~From [[oilgas]] when it has a result, else [[sepqc]], else [[aga3]].', 'Rate source~Which of these pages the rates came from. Compare rates only with the same source.', 'Permeability and skin~Of the last fit in [[prism]]. The lines of [[buildup]] and the [[glossary#dfit|DFIT]] stand apart.'],
 verdicts: [],
 method: ['The page keeps the last result of each well. It works nothing out again.'],
 limits: ['A result may be older than the inputs of its well. Open the well and the page to make sure.', 'The snapshot is a picture of now. It does not follow later changes.'],
@@ -142197,7 +142197,7 @@ problems: ['The file is no JSON~The message says where reading stopped. Mostly a
 clientinfo: { route: 'clientinfo', reviewed: 'v6.6', reviewedSrc: 'e38c1b80', units: 'none', keywords: ['client', 'well name', 'report header', 'cover page', 'logo', 'engineer', 'session file'],
 purpose: 'Client, well and your own name, as they stand at the head of every report.',
 notDocumented: [{ id: 'ci_logo_file', why: 'the file field behind Choose a logo' }],
-noRefs: 'No calculation.', related: ['wells', 'start#reports'],
+noRefs: 'No calculation.', related: ['wells', 'home'],
 shots: [{ id: 'view', view: 'both', alt: 'Client & Well Information page with the client and well cards', caption: 'Client & Well Information', callouts: [{ sel: '#ci_client', n: 1 }] }],
 topics: [
 { id: 'page', title: 'Client & Well Info', alias: ['clientinfo'],
@@ -142944,7 +142944,7 @@ function sel(t) { return 'Select **' + t + '**' + FU; }
 function hub(t) { return 'Select **Electrical**' + FU.slice(0, -1) + ', then **' + t + '** in the tabs.'; }
 function rel(r, x) { return EL.filter(function (k) { return k !== r; }).concat(x || []); }
 return { guides: {
-gascalc: G0('gascalc', '086d3564', ['gas velocity', 'gas gradient', 'BHP'], {
+gascalc: G0('gascalc', '61adb725', ['gas velocity', 'gas gradient', 'BHP'], {
 purpose: 'Four quick gas checks: line velocity, a choke rate estimate, bottomhole pressure from a gas column and the gas gradient.',
 what: ['Pressures are absolute, and so are the gradient cards’ temperatures. **Use calculated Z** takes Z from [[gaspvt]].'],
 when: ['Check gas velocity in a line.', 'Estimate dry-gas rate through a choke.', 'Estimate a gas well’s bottomhole pressure.'],
@@ -143323,7 +143323,7 @@ integrity: {
         // results
         '.pgk .cols-2.pgk-flat{display:contents}.pgk .rbox{overflow-wrap:break-word;break-inside:avoid}.pgk .wts-out .rrow .rl{min-width:36%}.pgk .wts-out .rrow{padding:2.5px 0;gap:10px}.pgk .wts-out .rrow .rv{text-align:right;font-size:12.5px;font-family:inherit;font-variant-numeric:tabular-nums}.pgk .wts-out .rrow .rv.pgk-n{white-space:nowrap;flex:none}.pgk .wts-out.is-slide{overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;box-sizing:border-box}.pgk .wts-in>.card>.wts-fold{margin:6px 0 0}.pgk .wts-out .rbox-title{margin-bottom:4px;font-size:12.5px;display:flex;align-items:center;gap:8px}' +
         '.pgk-flex{display:flex;flex-wrap:wrap;align-items:flex-start;margin:0 -4px}.pgk-flex>*{flex:1 1 250px;min-width:0;box-sizing:border-box;order:var(--pgk-o,90)}.pgk .pgk-flex>*{margin:0 4px 8px}.pgk .pgk-flex>.pgk-wide{flex-basis:calc(100% - 8px)}.pgk .pgk-flex>.wts-pane-off{flex:0 0 calc(100% - 8px);order:99}.main[data-w=s] .pgk .pgk-flex>*{flex-basis:calc(100% - 8px)}' +
-        '.pgk .pgk-res>.val-error{flex-basis:100%}.pgk .val-error li.is-go{cursor:pointer;text-decoration:underline}' +
+        '.pgk .pgk-res>.val-error{flex-basis:100%}.pgk .val-error .is-go,.pgk .val-error.is-go{cursor:pointer;text-decoration:underline}' +
         '.pgk .pgk-say{margin:0 0 8px}.pgk .pgk-say:empty{display:none}.pgk .pgk-l{font-size:12.5px;line-height:1.4;padding:1px 0 3px;max-width:110ch}.pgk .pgk-say .wts-fold{margin:2px 0 0;border:0;background:none}.pgk .pgk-say .wts-fold-b{min-height:26px;padding:0}.pgk .pgk-say .wts-fold-t{font-weight:500;color:var(--text2)}.pgk .pgk-say .wts-fold-p{padding:0 0 0 13px}' +
         '.pgk .rbox .wts-fold{margin:8px 0 0}.pgk .wts-fold-p>div{margin-top:4px!important}.pgk .info-bar{font-size:12px;line-height:1.4}' +
         '.pgk .chart-wrap{margin:0 0 8px;padding:6px;overflow:hidden}.pgk .chart-wrap:last-child{margin-bottom:0}.pgk .chart-wrap>canvas[style]{display:block;max-width:none;margin:0}' +
@@ -143573,11 +143573,25 @@ integrity: {
         K().entry(root, {}, function () {});
         root.addEventListener('change', function (e) {
             var t = e.target; if (!t || !t.matches || !t.matches(CTL) || t.closest('.rp-skip') || (!t.id && !F.live)) return;
-            rowsNow(true); marks(F); if (F.live && !FIRST) { var c = F.form === 'B' && person(e) ? t.closest('.card') : null; wait(F, c); } else if (!F.live) dress(F);
+            F.last = t; F.byHand = person(e); rowsNow(true); marks(F); if (F.live && !FIRST) { var c = F.form === 'B' && person(e) ? t.closest('.card') : null; wait(F, c); } else if (!F.live) dress(F);
         });
         root.addEventListener('click', function (e) {              // a line of an error list leads to its field
-            var l = e.target && e.target.closest ? e.target.closest('.val-error li') : null; if (!l) return; var b = list(root.querySelectorAll('.input-err')), n = list(l.parentNode.children).indexOf(l), f = b[Math.min(n, b.length - 1)]; if (f) G.WTS_panes.reveal(f, { focus: true, ring: true });
+            var l = e.target && e.target.closest ? e.target.closest('.val-error') && (e.target.closest('.val-error li') || e.target.closest('.val-error')) : null; if (!l || !l.classList.contains('is-go')) return; var f = meant(F, l); if (f) G.WTS_panes.reveal(f, { focus: true, ring: true });
         });
+    }
+    // the lines of the errors, one per entry that is not right. A line with data-f (host, _errLines) goes its own way
+    function errors(F) { var l = []; each(F.root.querySelectorAll('.val-error'), function (x) { if (x.closest('[data-f],.rp-skip')) return; var li = x.querySelectorAll('li'); if (li.length) l = l.concat(list(li)); else l.push(x); }); return l; }
+    // which field a line means: the red ones in their order; else the field just edited when the line names it, one that it names, or simply the one just edited
+    function meant(F, l) {
+        var scope = F.form === 'B' && l.closest('.card') || F.root, red = list(scope.querySelectorAll('.input-err')), same = list(l.parentNode.children).filter(function (x) { return l.tagName === 'LI' || x.matches('.val-error'); }), t = words(l).toLowerCase(), last = F.last && F.last.isConnected !== false && scope.contains(F.last) ? F.last : null, said;
+        if (red.length) return red[Math.max(0, Math.min(same.indexOf(l), red.length - 1))];
+        said = list(scope.querySelectorAll(CTL)).filter(function (e) { if (!e.id || e.closest('.rp-skip,.wts-pane-off:not([data-wts-pane])')) return false; var n = nameOf(e).replace(/\s*\(.*$/, '').toLowerCase(); return n.length > 3 && t.indexOf(n) >= 0; });
+        return last && said.indexOf(last) >= 0 ? last : said.filter(function (e) { return !(parseFloat(shown(e)) > 0); })[0] || said[0] || last;
+    }
+    // a phone: the lines stand far below the fields, so after an entry the first one is said at the field it means as well
+    function tell(F) {
+        if (!F.byHand) return; F.byHand = false; var l = errors(F)[0], u = U(), b = l && l.closest('.val-error'); if (!b || !u || !u.entryNote || !b.getClientRects || !b.getClientRects().length || b.getBoundingClientRect().top <= G.innerHeight) return;
+        var f = meant(F, l); if (f && shown(f) !== '') u.entryNote(f, words(l));
     }
     function wait(F, card) { var ms = F.table.wait; if (!ms) { runNow(F, card); return; } clearTimeout(F.t); F.t = setTimeout(function () { if (F === CUR) runNow(F, card); }, ms); }
     function runNow(F, card) {
@@ -143612,8 +143626,8 @@ integrity: {
                 place(F, r); (T.give || []).forEach(function (g) { if (!g.res || r.id === g.res) give(F, r, g); });
             });
             says(F); (T.tables || []).forEach(function (t) { columns(F, t); });
-            if (F.panes) F.panes.refresh(); each(F.root.querySelectorAll('.val-error li'), function (l) { l.classList.toggle('is-go', !!F.root.querySelector('.input-err')); });
-            if (T.after) T.after(F); if (F.ans) answers(F); marks(F); now(F); fit(F);
+            if (F.panes) F.panes.refresh(); errors(F).forEach(function (l) { l.classList.toggle('is-go', !!meant(F, l)); });
+            if (T.after) T.after(F); if (F.ans) answers(F); marks(F); now(F); fit(F); tell(F);
         } finally { F.busy = false; F.key = F.res.map(function (r) { return r.firstElementChild; }); }
     }
     function place(F, r) {                            // right: {tab or '*': [title | {box, wide, tab2}]}: the order of the list is the order on the screen, not in the report
@@ -143635,6 +143649,7 @@ integrity: {
         });
         if (B) F.res.forEach(function (r) { var s = r.previousElementSibling; if (!s && by[r.id]) { s = mk('div', 'pgk-say rp-skip'); s.setAttribute('data-no-persist', ''); r.parentNode.insertBefore(s, r); } if (s) lines(s, by[r.id] || []); });
         else Object.keys(F.say).forEach(function (k) { lines(F.say[k], by[k] || []); if (F.panes) { var l = by[k] || [], w = l.some(function (x) { return x.st === 'bad'; }) ? 'bad' : l.some(function (x) { return x.st === 'warn'; }) ? 'warn' : null; F.panes.mark(k, w); } });
+        if (F.panes) each(F.root.querySelectorAll('.input-err'), function (e) { var p = e.closest('[data-wts-pane]'); if (p && F.root.contains(p)) p.getAttribute('data-wts-pane').split(/\s+/).forEach(function (t) { F.panes.mark(t, 'bad', 'an entry is not right'); }); });      // the tab of a field that is not right says so
     }
     function lines(s, l) {
         var ok = l.filter(function (x) { return x.st === 'ok'; }), look = l.filter(function (x) { return x.st === 'bad'; }).concat(l.filter(function (x) { return x.st === 'warn'; })), one = function (x) { return '<div class="pgk-l"' + (x.c ? ' style="color:' + esc(x.c) + '"' : '') + '>' + x.h + '</div>'; }, h = look.map(one).join('') + (ok.length ? '<section class="wts-fold"><button type="button" class="wts-fold-b"><span class="wts-fold-t"></span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' + ok.map(one).join('') + '</div></section>' : '');
@@ -178301,6 +178316,7 @@ integrity: {
     '.help-dock .is-lit{background:var(--bg4);outline:1px solid var(--accent);border-radius:6px;padding:4px 6px;margin-left:-6px;margin-right:-6px}.help-dock ol .is-lit{margin-left:0}.help-dock .help-v{font-weight:700}.help-dock .help-v-ok{color:var(--green)}.help-dock .help-v-warn{color:var(--yellow)}.help-dock .help-v-bad{color:var(--red)}.help-dock .help-note,.hd-all{color:var(--text2);font-size:12px}.hd-all{border-top:1px solid var(--border);margin-top:10px!important;padding-top:8px}.help-dock .help-nw{white-space:nowrap}.help-dock .hd-more{list-style:none;padding:0}.help-dock mark{background:#f0b42966;color:inherit}.help-dock .help-co{display:inline-block;min-width:15px;padding:0 1px;border:1px solid currentColor;border-radius:50%;font-size:10.5px;line-height:14px;text-align:center}' +
     '.help-dock-w{flex:0 0 auto;max-height:104px;overflow:auto;padding:7px 14px;border-bottom:1px solid var(--border);background:var(--bg3);font-size:12.5px;line-height:1.45}.help-dock-s{flex:0 0 auto;padding:8px 10px;border-bottom:1px solid var(--border)}.help-dock-s input{width:100%;box-sizing:border-box;height:32px;padding:0 10px;background:var(--bg0);color:var(--text);border:1px solid var(--border);border-radius:6px;font:inherit;font-size:13px}.help-dock-r{max-height:46vh;overflow:auto}.help-dock-r button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--border);color:var(--text);font:inherit;font-size:12.5px;padding:7px 4px;cursor:pointer}.help-dock-r small{color:var(--text2)}' +
     '.help-dock-g{display:none}.help-dock.is-sheet .help-dock-g{display:block;flex:0 0 30px;border:0;border-bottom:1px solid var(--border);background:none;color:var(--text2);font:inherit;font-size:12px;cursor:pointer}' +
+    'body:has(.help-dock.is-over:not(.is-sheet):not(.is-left)) .wts-take-ov{padding-right:calc(clamp(320px,100vw - 480px,400px) + 16px)}body:has(.help-dock.is-over.is-sheet) .wts-take-ov{padding-bottom:64vh}' +      // the box beside or above the panel, never under it
     '.help-dock.is-over{position:fixed;top:0;right:0;bottom:0;width:clamp(320px,calc(100vw - 480px),400px);z-index:100001}.help-dock.is-over.is-left{right:auto;left:max(0px,calc(100vw - 1000px));border-right:1px solid var(--border)}.help-dock.is-over.is-sheet{width:auto;left:0;right:0;top:auto;height:62%;border-left:0;border-right:0;border-top:2px solid var(--accent);border-radius:14px 14px 0 0;padding-top:0}.help-dock.is-over.is-sheet.is-full{height:calc(100% - 48px)}' +
     '#help_dock_dlg{border:0;padding:0;margin:0;background:none;max-width:none;max-height:none;width:100%;height:100%;inset:0;overflow:hidden}#help_dock_dlg::backdrop{background:none}' +
     '@media (hover:hover){.help-dock-n button:hover,.help-dock-r button:hover{background:var(--bg4)}}@media (pointer:coarse){.help-dock-n button{height:36px;padding:0 11px}.help-dock-f .wts-b,.help-dock-h .wts-b{height:36px}.help-dock-s input{height:38px;font-size:16px}.help-dock .help-a,.help-dock .help-fb{padding:3px 0}.help-dock-r button{padding:10px 4px}.help-dock.is-sheet .help-dock-g{flex-basis:36px}}';
@@ -178341,10 +178357,11 @@ integrity: {
     p.textContent = !mine ? '' : !k ? 'Your own values are kept and come back when you leave the page.' : asLoaded(k) ? 'The example stands in the fields of this page. Your own values come back with this button, or when you leave the page. Until then Save and reports take the example.' :
       'You changed the example, so it stays. The values you had before are still kept: this button brings them back.';
   }
+  function like(id, b) { var n = id.replace(/\d+/g, '#'); return /\d/.test(id) ? [].filter.call(b.querySelectorAll('[data-help-f]'), function (x) { return x.getAttribute('data-help-f').replace(/\d+/g, '#') === n; })[0] || null : null; }      // the same field in another row of a table: fl_w3_len has the line of fl_w1_len
   function light(o) {                                 // the line of the field, the line of the view
     [].forEach.call(box.querySelectorAll('.is-lit'), function (x) { x.classList.remove('is-lit'); });
     var b = el('b'), w = el('w'), f = null, id = o && o.field, li = null; w.hidden = true; w.innerHTML = '';
-    if (id) { f = q('[data-help-f="' + id + '"]', b) || q('[data-help-f="' + id.replace(/_?\d+$/, function (m) { return m.replace(/\d+/, '1'); }) + '"]', b); if (f) { f.classList.add('is-lit'); if (q('dd', f) && (f.offsetTop < b.scrollTop || f.offsetTop + f.offsetHeight > b.scrollTop + b.clientHeight)) { w.innerHTML = '<b>' + H.esc(txt(q('.help-fb', f) || q('dt', f))) + '</b><br>' + q('dd', f).innerHTML; w.hidden = false; } } }
+    if (id) { f = q('[data-help-f="' + id + '"]', b) || q('[data-help-f="' + id.replace(/_?\d+$/, function (m) { return m.replace(/\d+/, '1'); }) + '"]', b) || like(id, b); if (f) { f.classList.add('is-lit'); if (q('dd', f) && (f.offsetTop < b.scrollTop || f.offsetTop + f.offsetHeight > b.scrollTop + b.clientHeight)) { w.innerHTML = '<b>' + H.esc(txt(q('.help-fb', f) || q('dt', f))) + '</b><br>' + q('dd', f).innerHTML; w.hidden = false; } } }
     if (o && o.lit && !f) { var t = low(o.lit).replace(/^[①-⑨]\s*/, ''); li = t.length > 2 ? [].filter.call(b.querySelectorAll('[data-sec=quick] li'), function (x) { return low(x.textContent).indexOf(t) !== -1; })[0] : null; if (li) { li.classList.add('is-lit'); if (li.offsetTop + li.offsetHeight > b.scrollTop + b.clientHeight) b.scrollTop = Math.max(0, li.offsetTop - 40); } }
   }
   function jump(id) { var b = el('b'), s = q('[data-sec="' + id + '"]', b); if (!s) return; b.scrollTop = s.offsetTop - 8; spy(id); }
@@ -178747,7 +178764,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     v: 'volume', r: 'volumeReading', '%': 'percent', s: 'sg', a: 'api', g: 'gor', n: 'count', x: 'dimensionless', u: 'viscosity', m: 'timeMin', w: 'liquidRateSmall', D: 'densityLiquid', S: 'tripSpeed' };
   function topicOf(t) {
     var sp = (l, f) => arr(l).map(x => typeof x === 'string' ? f(x.split('~')) : x);
-    t.inputs = sp(t.inputs, a => { var c = KINDS_U[a[2]], o = { label: a[0], id: a[1] }; if (!a[1]) delete o.id; if (c) o.cat = c; if (a[3]) o.def = c ? '{{' + a[3] + '|' + c + '}}' : a[3]; if (a[4]) o.text = a[4]; return o; });
+    t.inputs = sp(t.inputs, a => { var c = KINDS_U[a[2]], o = { label: a[0], id: a[1] }; if (!a[1]) delete o.id; if (c) o.cat = c; if (a[3]) o.def = c && /^[-+]?[.\d]/.test(a[3]) ? '{{' + a[3] + '|' + c + '}}' : a[3]; if (a[4]) o.text = a[4]; return o; });
     t.outputs = sp(t.outputs, a => { return { label: a[0], text: a[1] || '' }; });
     t.verdicts = sp(t.verdicts, a => { return { mark: a[0], match: a[1], text: a[2] || '' }; });
     t.problems = sp(t.problems, a => { return { q: a[0], a: a[1] || '' }; });

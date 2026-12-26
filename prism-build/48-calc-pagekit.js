@@ -46,7 +46,7 @@
         // results
         '.pgk .cols-2.pgk-flat{display:contents}.pgk .rbox{overflow-wrap:break-word;break-inside:avoid}.pgk .wts-out .rrow .rl{min-width:36%}.pgk .wts-out .rrow{padding:2.5px 0;gap:10px}.pgk .wts-out .rrow .rv{text-align:right;font-size:12.5px;font-family:inherit;font-variant-numeric:tabular-nums}.pgk .wts-out .rrow .rv.pgk-n{white-space:nowrap;flex:none}.pgk .wts-out.is-slide{overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;box-sizing:border-box}.pgk .wts-in>.card>.wts-fold{margin:6px 0 0}.pgk .wts-out .rbox-title{margin-bottom:4px;font-size:12.5px;display:flex;align-items:center;gap:8px}' +
         '.pgk-flex{display:flex;flex-wrap:wrap;align-items:flex-start;margin:0 -4px}.pgk-flex>*{flex:1 1 250px;min-width:0;box-sizing:border-box;order:var(--pgk-o,90)}.pgk .pgk-flex>*{margin:0 4px 8px}.pgk .pgk-flex>.pgk-wide{flex-basis:calc(100% - 8px)}.pgk .pgk-flex>.wts-pane-off{flex:0 0 calc(100% - 8px);order:99}.main[data-w=s] .pgk .pgk-flex>*{flex-basis:calc(100% - 8px)}' +
-        '.pgk .pgk-res>.val-error{flex-basis:100%}.pgk .val-error li.is-go{cursor:pointer;text-decoration:underline}' +
+        '.pgk .pgk-res>.val-error{flex-basis:100%}.pgk .val-error .is-go,.pgk .val-error.is-go{cursor:pointer;text-decoration:underline}' +
         '.pgk .pgk-say{margin:0 0 8px}.pgk .pgk-say:empty{display:none}.pgk .pgk-l{font-size:12.5px;line-height:1.4;padding:1px 0 3px;max-width:110ch}.pgk .pgk-say .wts-fold{margin:2px 0 0;border:0;background:none}.pgk .pgk-say .wts-fold-b{min-height:26px;padding:0}.pgk .pgk-say .wts-fold-t{font-weight:500;color:var(--text2)}.pgk .pgk-say .wts-fold-p{padding:0 0 0 13px}' +
         '.pgk .rbox .wts-fold{margin:8px 0 0}.pgk .wts-fold-p>div{margin-top:4px!important}.pgk .info-bar{font-size:12px;line-height:1.4}' +
         '.pgk .chart-wrap{margin:0 0 8px;padding:6px;overflow:hidden}.pgk .chart-wrap:last-child{margin-bottom:0}.pgk .chart-wrap>canvas[style]{display:block;max-width:none;margin:0}' +
@@ -296,11 +296,25 @@
         K().entry(root, {}, function () {});
         root.addEventListener('change', function (e) {
             var t = e.target; if (!t || !t.matches || !t.matches(CTL) || t.closest('.rp-skip') || (!t.id && !F.live)) return;
-            rowsNow(true); marks(F); if (F.live && !FIRST) { var c = F.form === 'B' && person(e) ? t.closest('.card') : null; wait(F, c); } else if (!F.live) dress(F);
+            F.last = t; F.byHand = person(e); rowsNow(true); marks(F); if (F.live && !FIRST) { var c = F.form === 'B' && person(e) ? t.closest('.card') : null; wait(F, c); } else if (!F.live) dress(F);
         });
         root.addEventListener('click', function (e) {              // a line of an error list leads to its field
-            var l = e.target && e.target.closest ? e.target.closest('.val-error li') : null; if (!l) return; var b = list(root.querySelectorAll('.input-err')), n = list(l.parentNode.children).indexOf(l), f = b[Math.min(n, b.length - 1)]; if (f) G.WTS_panes.reveal(f, { focus: true, ring: true });
+            var l = e.target && e.target.closest ? e.target.closest('.val-error') && (e.target.closest('.val-error li') || e.target.closest('.val-error')) : null; if (!l || !l.classList.contains('is-go')) return; var f = meant(F, l); if (f) G.WTS_panes.reveal(f, { focus: true, ring: true });
         });
+    }
+    // the lines of the errors, one per entry that is not right. A line with data-f (host, _errLines) goes its own way
+    function errors(F) { var l = []; each(F.root.querySelectorAll('.val-error'), function (x) { if (x.closest('[data-f],.rp-skip')) return; var li = x.querySelectorAll('li'); if (li.length) l = l.concat(list(li)); else l.push(x); }); return l; }
+    // which field a line means: the red ones in their order; else the field just edited when the line names it, one that it names, or simply the one just edited
+    function meant(F, l) {
+        var scope = F.form === 'B' && l.closest('.card') || F.root, red = list(scope.querySelectorAll('.input-err')), same = list(l.parentNode.children).filter(function (x) { return l.tagName === 'LI' || x.matches('.val-error'); }), t = words(l).toLowerCase(), last = F.last && F.last.isConnected !== false && scope.contains(F.last) ? F.last : null, said;
+        if (red.length) return red[Math.max(0, Math.min(same.indexOf(l), red.length - 1))];
+        said = list(scope.querySelectorAll(CTL)).filter(function (e) { if (!e.id || e.closest('.rp-skip,.wts-pane-off:not([data-wts-pane])')) return false; var n = nameOf(e).replace(/\s*\(.*$/, '').toLowerCase(); return n.length > 3 && t.indexOf(n) >= 0; });
+        return last && said.indexOf(last) >= 0 ? last : said.filter(function (e) { return !(parseFloat(shown(e)) > 0); })[0] || said[0] || last;
+    }
+    // a phone: the lines stand far below the fields, so after an entry the first one is said at the field it means as well
+    function tell(F) {
+        if (!F.byHand) return; F.byHand = false; var l = errors(F)[0], u = U(), b = l && l.closest('.val-error'); if (!b || !u || !u.entryNote || !b.getClientRects || !b.getClientRects().length || b.getBoundingClientRect().top <= G.innerHeight) return;
+        var f = meant(F, l); if (f && shown(f) !== '') u.entryNote(f, words(l));
     }
     function wait(F, card) { var ms = F.table.wait; if (!ms) { runNow(F, card); return; } clearTimeout(F.t); F.t = setTimeout(function () { if (F === CUR) runNow(F, card); }, ms); }
     function runNow(F, card) {
@@ -335,8 +349,8 @@
                 place(F, r); (T.give || []).forEach(function (g) { if (!g.res || r.id === g.res) give(F, r, g); });
             });
             says(F); (T.tables || []).forEach(function (t) { columns(F, t); });
-            if (F.panes) F.panes.refresh(); each(F.root.querySelectorAll('.val-error li'), function (l) { l.classList.toggle('is-go', !!F.root.querySelector('.input-err')); });
-            if (T.after) T.after(F); if (F.ans) answers(F); marks(F); now(F); fit(F);
+            if (F.panes) F.panes.refresh(); errors(F).forEach(function (l) { l.classList.toggle('is-go', !!meant(F, l)); });
+            if (T.after) T.after(F); if (F.ans) answers(F); marks(F); now(F); fit(F); tell(F);
         } finally { F.busy = false; F.key = F.res.map(function (r) { return r.firstElementChild; }); }
     }
     function place(F, r) {                            // right: {tab or '*': [title | {box, wide, tab2}]}: the order of the list is the order on the screen, not in the report
@@ -358,6 +372,7 @@
         });
         if (B) F.res.forEach(function (r) { var s = r.previousElementSibling; if (!s && by[r.id]) { s = mk('div', 'pgk-say rp-skip'); s.setAttribute('data-no-persist', ''); r.parentNode.insertBefore(s, r); } if (s) lines(s, by[r.id] || []); });
         else Object.keys(F.say).forEach(function (k) { lines(F.say[k], by[k] || []); if (F.panes) { var l = by[k] || [], w = l.some(function (x) { return x.st === 'bad'; }) ? 'bad' : l.some(function (x) { return x.st === 'warn'; }) ? 'warn' : null; F.panes.mark(k, w); } });
+        if (F.panes) each(F.root.querySelectorAll('.input-err'), function (e) { var p = e.closest('[data-wts-pane]'); if (p && F.root.contains(p)) p.getAttribute('data-wts-pane').split(/\s+/).forEach(function (t) { F.panes.mark(t, 'bad', 'an entry is not right'); }); });      // the tab of a field that is not right says so
     }
     function lines(s, l) {
         var ok = l.filter(function (x) { return x.st === 'ok'; }), look = l.filter(function (x) { return x.st === 'bad'; }).concat(l.filter(function (x) { return x.st === 'warn'; })), one = function (x) { return '<div class="pgk-l"' + (x.c ? ' style="color:' + esc(x.c) + '"' : '') + '>' + x.h + '</div>'; }, h = look.map(one).join('') + (ok.length ? '<section class="wts-fold"><button type="button" class="wts-fold-b"><span class="wts-fold-t"></span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' + ok.map(one).join('') + '</div></section>' : '');

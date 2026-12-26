@@ -36,7 +36,7 @@
     v: 'volume', r: 'volumeReading', '%': 'percent', s: 'sg', a: 'api', g: 'gor', n: 'count', x: 'dimensionless', u: 'viscosity', m: 'timeMin', w: 'liquidRateSmall', D: 'densityLiquid', S: 'tripSpeed' };
   function topicOf(t) {
     var sp = (l, f) => arr(l).map(x => typeof x === 'string' ? f(x.split('~')) : x);
-    t.inputs = sp(t.inputs, a => { var c = KINDS_U[a[2]], o = { label: a[0], id: a[1] }; if (!a[1]) delete o.id; if (c) o.cat = c; if (a[3]) o.def = c ? '{{' + a[3] + '|' + c + '}}' : a[3]; if (a[4]) o.text = a[4]; return o; });
+    t.inputs = sp(t.inputs, a => { var c = KINDS_U[a[2]], o = { label: a[0], id: a[1] }; if (!a[1]) delete o.id; if (c) o.cat = c; if (a[3]) o.def = c && /^[-+]?[.\d]/.test(a[3]) ? '{{' + a[3] + '|' + c + '}}' : a[3]; if (a[4]) o.text = a[4]; return o; });
     t.outputs = sp(t.outputs, a => { return { label: a[0], text: a[1] || '' }; });
     t.verdicts = sp(t.verdicts, a => { return { mark: a[0], match: a[1], text: a[2] || '' }; });
     t.problems = sp(t.problems, a => { return { q: a[0], a: a[1] || '' }; });

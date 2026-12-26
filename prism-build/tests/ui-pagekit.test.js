@@ -10,6 +10,7 @@
 //   PK8  a block from a spreadsheet: right and down, its heading left out, one calculation, Undo; what is no number is said
 //   PK10 every number field of a page that calculates by itself: an entry changes the result or is refused; nothing is ever marked "Inputs changed"
 //   PK9  Take from and Send to of the table; the part of a page in a box over it
+//   PK12 an error line leads to its field also when the calculation marks none; the tab of a field that is not right says so; the help lights a field of a later table row
 //   PK11 phone: the main result stays in sight while one types, says an entry that is not right, leads to the results; not in the report; hints that fit their field
 'use strict';
 const F = require('./_ui63-frame'), WP = 'V66W0';
@@ -167,6 +168,18 @@ module.exports = [
       let to = 0; const r = app.$('a_res'); r.scrollIntoView = () => to++; r.getClientRects = () => [1]; enter(app, 'a_dP', '50'); app.flush(1200); app.click(e); assert.strictEqual(to, 1);
       go(app, 'turbmeter'); assert.match(text(now()), /^Selected Meter ?\d/); assert.match(now().getAttribute('aria-label'), /to look at/); const h = app.$('tm_dp'); assert.ok(h.placeholder.length <= 12 && /blank/.test(h.title), h.placeholder + ' / ' + h.title);
       go(app, 'tank'); assert.strictEqual(now(), null); go(app, 'flowline'); assert.strictEqual(now(), null);
+    },
+  },
+  {
+    name: 'PK12 an error line that marks no field leads to the one it names or the one just edited; a tab with a field that is not right says so; the help lights a field of a later table row', wp: WP,
+    run(app, assert) {
+      app.flush(5); const W = app.win, at = () => W.document.activeElement.id, line = (id) => app.$(id).querySelector('.val-error li') || app.$(id).querySelector('.val-error');
+      go(app, 'aga3'); enter(app, 'a_oD', '8'); app.flush(1200); assert.match(text(line('a_res')), /Orifice diameter must be smaller/); assert.ok(line('a_res').classList.contains('is-go')); assert.strictEqual(app.findAll('#pgBody .input-err').length, 0, 'the calculation marks none');
+      app.$('a_SG').focus(); app.click(line('a_res')); assert.strictEqual(at(), 'a_oD'); assert.strictEqual(app.findAll('.wts-ue').length, 0, 'on a wide page the line stands beside the field');
+      enter(app, 'a_oD', '2'); app.flush(1200); assert.match(text(app.$('a_res')), /Flow Results/);
+      go(app, 'tank'); enter(app, 'tk_t1', '10'); enter(app, 'tk_t2', '5'); app.flush(1200); const l = line('tk_res'); assert.match(text(l), /End time must be after start time/); assert.ok(l.classList.contains('is-go')); app.$('tr_h').focus(); app.click(l); assert.ok(/^tk_t[12]$/.test(at()), at());
+      go(app, 'flowline'); const tab = () => app.find('#wts_t_flowline_well'), was = text(tab()); enter(app, 'fl_w2_len', ''); app.flush(1200); assert.ok(app.$('fl_w2_len').classList.contains('input-err')); W.WTS_panes.open('flowline', 'flare'); assert.match(text(tab()), /^✗/, 'seen from another tab, before: ' + was);
+      const D = W.WTS_help.dock; W.WTS_panes.open('flowline', 'well'); D.open(null); app.$('fl_w3_dz').focus(); app.click(app.$('fl_w3_dz')); app.flush(50); assert.strictEqual(app.find('#help_dock .is-lit').getAttribute('data-help-f'), 'fl_w1_dz'); D.close();
     },
   },
 ];

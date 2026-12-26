@@ -334,7 +334,7 @@ module.exports = [
     "welldyn": { c: {"STB":1}, why: "FVF B (rb/STB) — the same number in both systems" },
     "buildup": { c: {"psia":2,"psig":1,"Mscf":2,"MMscf":1,"STB":1,"ft":1,"psi":1}, why: "engines-in-field-units note and its import unit selects" },
     "modbus": { c: {"psig":9,"MMSCFD":4,"STB":2,"bbl":2,"°F":6,"BPD":1,"psia":1}, why: "device register units (the tag units) and the simulated device values in its own units" },
-    "cheminj": { c: {"°F":4,"psi":6,"MMscf":12,"lb":8}, why: "dose unit choices (per MMscf, per lb H2S) and the \"7 °F per 100 psi\" rule name" },
+    "cheminj": { c: {"°F":4,"psi":6,"MMscf":12,"lb":9}, why: "dose unit choices (per MMscf, per lb H2S) and the \"7 °F per 100 psi\" rule name; 6.6: the name of the dose field says its basis once more (Product per lb H2S)" },
     "h2sroe": { c: {"scf":7,"ft":4,"lb":8,"psia":4,"°F":4}, why: "imperial companions of metric results and the regulatory basis (14.65 psia and 60 °F)" },
     "wellkill": { c: {"lb":162,"ft":162}, why: "tubular designations (OD — lb/ft)" },
     "bottomsup": { c: {"lb":411,"ft":411}, why: "tubular designations (OD — lb/ft) in the 5.3 Circulation hydraulics string / casing selects" },
