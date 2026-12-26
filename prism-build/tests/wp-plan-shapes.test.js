@@ -275,12 +275,9 @@ module.exports = [
       const wp = src('49-calc-wellperf.js');
       assert.ok(/if \(t\.id && t\.id\.indexOf\('wpl_'\) === 0\) \{ _labInputsWrite\(\); return; \}/.test(wp), 'wpl_ = the lab-match prefix');
       assert.ok(/t\.id\.indexOf\('wpv_'\) === 0 && _ext\('change', t\)/.test(wp) && /t\.id\.indexOf\('wpv_'\) === 0\) _ext\('input', t\)/.test(wp), 'ext change / input only for wpv_ ids');
-      // step ③ ends with the Flow segments card, then the step's </section> — before L2 directly, after L2 with the stepHtml(3) mount in
-      // between (any form; checked on the text between the card and the next </section>)
-      const fs3 = wp.indexOf("_card('Flow segments', '<div id=\"wp_segs\"></div>')"), end3 = wp.indexOf("</section>'", fs3);
-      assert.ok(fs3 > 0 && end3 > fs3 && end3 - fs3 < 400, 'step ③ ends after the Flow segments card');
-      const tail3 = wp.slice(fs3, end3);
-      assert.ok(!/_card\(/.test(tail3.slice(10)) && (!/_ext\(/.test(tail3) || /_ext\('stepHtml', 3\)/.test(tail3)), 'nothing but the 5.4 mount after the card');
+      // 6.5 (one screen per step): the Flow segments card is a result (view segs), and step ③ mounts the parts of the extensions
+      assert.ok(/_view\('segs', _card\('Flow segments', '<div id="wp_segs"><\/div>'\)\)/.test(wp), 'Flow segments is a view');
+      assert.ok(/_ext\('stepHtml', 3\)/.test(wp), 'the 5.4 mount in step ③');
       // W0-C5: the schematic takes ext marks; targets need their own hook (L2 adds it beside the marks line)
       assert.ok(/_ext\('marks'\)\.forEach\(function \(ms\) \{ if \(Array\.isArray\(ms\)\) o\.marks = o\.marks\.concat\(ms\); \}\);/.test(wp), 'ext marks reach the schematic');
       // the re-render rule of the model-changed listener re-renders tables from detail.keys (geo / hlayers; L2 adds survey in any form)

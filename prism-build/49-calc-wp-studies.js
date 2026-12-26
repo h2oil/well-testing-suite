@@ -62,8 +62,9 @@
         '#wp_root .wpb-ctl>:is(.wpb-go,.wp-note){grid-column:1/-1}' +
                 '#wp_root .wpb-go{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}#wp_root .wpb-go .wts-b{height:26px}' +
                 '#wp_root .wpb-read{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:6px;margin:8px 0 2px}#wp_root .wpb-read:empty{display:none}' +
-        '#wp_root .wpb-rc{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:6px 9px;min-width:0;transition:border-color .15s}' +
-        '#wp_root .wpb-rc .k{display:block;font-size:10px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.35px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+        '#wp_root .wpb-rc{background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:4px 8px 5px;min-width:0;transition:border-color .15s}' +
+        '#wp_root .wpb-slice{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 8px}#wp_root .wpb-slice .fg-item{display:flex;flex-direction:row;align-items:center;gap:8px;margin:0;flex:0 1 auto;min-width:0}#wp_root .wpb-slice label{font-size:12px;text-transform:none;letter-spacing:0;font-weight:500;color:var(--text2);margin:0;white-space:nowrap}#wp_root .wpb-slice select{height:28px;padding:2px 6px;font-size:12.5px;width:auto}#wp_root .wpb-slice input[type=range]{width:150px}' +
+        '#wp_root .wpb-rc .k{display:block;font-size:11px;font-weight:500;line-height:15px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
         '#wp_root .wpb-rc .v{display:block;font-size:14px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
         '#wp_root .wpb-rc .s{display:block;font-size:10.5px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
         '#wp_root .wpb-checks{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 2px}#wp_root .wpb-ck{font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;background:var(--bg4);color:var(--text2)}' +
@@ -154,8 +155,8 @@
     }
     function stepHtml(n) {
         var p = P(); if (!p || n !== 4) return null;
-        return p.sub('screen', '<div class="wpb-ctl fg wts-line rp-skip">' + _fgx('wpv_sc_pwf', 'Pump potential at pwf', { unit: 'psia', ph: 'max(200, 10 % p̄r)' }) +
-            _fgx('wpv_sc_pinj', 'Screening injection pressure', { unit: 'psig', ph: 'quick look, else 1000' }) + '</div>' +
+        return p.sub('screen', '<div class="wpb-ctl fg wts-line rp-skip">' + _fgx('wpv_sc_pwf', 'Pump potential at pwf', { unit: 'psia', ph: 'auto', hint: 'Empty: 10 % of p̄r, not less than 200 psia.' }) +
+            _fgx('wpv_sc_pinj', 'Screening injection pressure', { unit: 'psig', ph: 'auto', hint: 'Empty: the pressure of the gas-lift quick look, else 1,000 psig.' }) + '</div>' +
             '<div class="wp-btns rp-skip"><button type="button" class="wts-b wp-run" data-act="b27scr">Compare the lift rates</button></div><div class="wp-note rp-skip">The screening follows every solve; the button adds the rate under natural flow, gas lift (performance curve) and ESP at the same conditions.</div><div id="wpb_scmsg" class="rp-skip"></div>');
     }
     function outHtml(n) { var p = P(); return !p || n !== 4 ? null : p.view('screen', p.card('Lift screening', '<div id="wpb_scres"></div>', { id: 'wpb_sccard' })); }
@@ -213,6 +214,7 @@
         else if (tab === 'torn') _drawTorn(p);
         else if (tab === 'mat') _drawMat(p);
         else _drawCases(p);
+        var cw = _byId('wpb_cvw'); if (cw && cw.classList) cw.classList.toggle('wp-off', tab === 'torn' || (tab !== 'env' && tab !== 'fcst' && !has(tab)));
         _renderAll(p);
     }
 
@@ -508,7 +510,7 @@
             _chip('Rate range', p.fmt(p.dv(qmin, rc[0]), 0) + '–' + p.fmt(p.dv(qmax, rc[0]), 0) + ' ' + p.lab(rc[0], rc[1]), r.cases.filter(function (c) { return !c.R.ok; }).length + ' do not flow', '') +
             (best[0] ? _chip('Best stable case', p.u(best[0].R.q, rc[0], 0, rc[1]), r.keys.map(function (k, d4) { return _mxShort(p, r, d4) + ' ' + lab(d4, best[0].idx[d4]) + _mxUnit(p, r, d4); }).join(' · '), 'ok') : '');
         var axSel = function (id, cur) { return '<select id="' + id + '" aria-label="' + (id === 'wpv_mxax' ? 'Heat-map columns' : 'Heat-map rows') + '">' + r.keys.map(function (k, d5) { return '<option value="' + d5 + '"' + (d5 === cur ? ' selected' : '') + '>' + _esc(r.labels[d5].replace(/ \(.*\)$/, '')) + '</option>'; }).join('') + '</select>'; };
-        var h = '<div class="wpb-ctl rp-skip" style="margin-top:2px"><div class="fg-item"><label for="wpv_mxax">Columns</label>' + axSel('wpv_mxax', xy[0]) + '</div><div class="fg-item"><label for="wpv_mxay">Rows</label>' + axSel('wpv_mxay', xy[1]) + '</div>' +
+        var h = '<div class="wpb-ctl wpb-slice rp-skip"><div class="fg-item"><label for="wpv_mxax">Columns</label>' + axSel('wpv_mxax', xy[0]) + '</div><div class="fg-item"><label for="wpv_mxay">Rows</label>' + axSel('wpv_mxay', xy[1]) + '</div>' +
             others.map(function (d6) { var ax = r.axes[d6]; return '<div class="fg-item"><label for="wpv_mxs' + d6 + '">' + _esc(r.labels[d6].replace(/ \(.*\)$/, '')) + ': <b>' + _esc(lab(d6, S.matSlice[d6])) + '</b></label><input type="range" id="wpv_mxs' + d6 + '" data-mxd="' + d6 + '" min="0" max="' + (ax.values.length - 1) + '" step="1" value="' + S.matSlice[d6] + '"></div>'; }).join('') + '</div>';
         h += '<div class="wp-tw' + (stale ? ' wpb-stale' : '') + '"><table class="dtable wpb-heat" aria-label="Rate for each pair of values at the selected slice"><thead><tr><th>' + _esc(r.labels[xy[1]].replace(/ \(.*\)$/, '')) + ' / ' + _esc(r.labels[xy[0]].replace(/ \(.*\)$/, '')) + '</th>' +
             r.axes[xy[0]].values.map(function (v, i) { return '<th class="num">' + _esc(lab(xy[0], i)) + '</th>'; }).join('') + '</tr></thead><tbody>' +
@@ -725,7 +727,7 @@
         if (a === 'b27tsel') { var k = btn.getAttribute('data-k'); S.tornSel = S.tornSel === k ? null : k; _drawTorn(p); var nb = document.querySelector && document.querySelector('#wpb_body button[data-k="' + k + '"]'); if (nb && nb.focus) nb.focus(); return true; }
         if (a === 'b27mat') {
             var vars = _mxVars(p);
-            if (vars.length < 3) { _msg(p.vHtml({ st: 'warn', t: '⚠ Choose at least three variables (two variables: the Sensitivity of step ⑤).' })); return true; }
+            if (vars.length < 3) { _msg(p.vHtml({ st: 'warn', t: '⚠ Choose at least three variables (two variables: the study Sensitivity).' })); return true; }
             S.matSel = null; S.matXY = [0, 1]; S.matSlice = {};
             _run(p, G.WTS_wp_sens.job(M, vars), 'Sensitivity matrix', function (r) {
                 if (!r || r.ok === false) { _msg(p.vHtml({ st: 'fail', t: '✗ Matrix not run: ' + (((r && r.errors) || []).slice(0, 2).join(' · ') || 'no result') })); S.mat = null; _drawMat(p); return; }

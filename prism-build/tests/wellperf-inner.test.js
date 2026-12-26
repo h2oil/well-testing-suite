@@ -18,7 +18,8 @@ const I52 = require('./_v5x-52-shapes.js');
 
 const WP = 'WSB-INNER', clone = (o) => JSON.parse(JSON.stringify(o));
 const plain = (o) => JSON.parse(JSON.stringify(o, (k, v) => (/^(ts|ms|solveMs)$/.test(k) ? undefined : typeof v === 'number' && !isFinite(v) ? String(v) : v)));
-const sha = (o) => crypto.createHash('sha256').update(JSON.stringify(plain(o))).digest('hex').slice(0, 16);
+// 6.5: the warning NO_MAASP names the new place of the annulus limits; the frozen hashes hold its words of 5.6.8
+const sha = (o) => crypto.createHash('sha256').update(JSON.stringify(plain(o)).replace(/Nodal Analysis, Annuli —/g, 'Well Performance ① —')).digest('hex').slice(0, 16);
 const run = (j) => { let s, n = 0; do { s = j.step(); n++; } while (!s.done && n < 3000); return plain(j.result()); };
 const t = (od, id, a, b, more) => Object.assign({ kind: 'tubing', od, id, wall: (od - id) / 2, rough: 0.0006, topMd: a, botMd: b }, more || {});
 const CAS = (bot) => ({ kind: 'casing', od: 9.625, id: 8.681, wall: 0.472, rough: 0.0006, topMd: 0, botMd: bot });

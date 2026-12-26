@@ -463,9 +463,8 @@
         '#wp_root .wp-qcb.ok{background:rgba(63,185,80,.15);color:var(--wp-ok)}#wp_root .wp-qcb.warn{background:rgba(210,153,34,.17);color:var(--wp-warn)}#wp_root .wp-qcb.fail{background:rgba(248,81,73,.17);color:var(--wp-fail)}' +
         '#wp_root .wp-score{display:inline-block;min-width:34px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}' +
         '#wp_root .wp-bar{position:relative;height:8px;border-radius:4px;background:var(--bg4);min-width:90px;overflow:hidden}#wp_root .wp-bar i{position:absolute;top:0;bottom:0;border-radius:4px;transition:width .2s,left .2s}' +
-        '#wp_root .wp-mres{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:var(--wp-gap);align-items:start;margin-top:12px}' +
-        '@media (max-width:1000px){#wp_root .wp-mres{grid-template-columns:minmax(0,1fr)}}' +
-        '#wp_root .wp-kpis.wp-k11{grid-template-columns:repeat(auto-fit,minmax(138px,1fr))}#wp_root .wp-tune:empty{display:none}#wp_root .wp-tkpis{margin:8px 0 10px;grid-template-columns:repeat(auto-fit,minmax(138px,1fr))}#wp_root .wp-tplots{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:var(--wp-gap);align-items:start;margin-top:12px}' +
+        '#wp_root .wp-mbar{margin:0 0 8px}#wp_root .wp-mhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}' +
+        '#wp_root .wp-kpis.wp-k11{grid-template-columns:repeat(auto-fit,minmax(138px,1fr))}#wp_root .wp-tune:empty{display:none}#wp_root .wp-tkpis{margin:8px 0 10px;grid-template-columns:repeat(auto-fit,minmax(138px,1fr))}#wp_root .wp-tplots{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:var(--wp-gap);align-items:start;margin-top:8px}' +
         '#wp_root .wp-tcorr{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:10px}#wp_root .wp-tcorr .wp-hint{flex:1 1 260px;margin:0}' +
         '@media (max-width:1000px){#wp_root .wp-tplots{grid-template-columns:minmax(0,1fr)}}' +
         '#wp_root .wp-prog{height:4px;border-radius:2px;background:var(--bg4);overflow:hidden;margin-top:8px}#wp_root .wp-prog i{display:block;height:100%;background:var(--accent);transition:width .2s}' +
@@ -502,12 +501,12 @@
         '@media (prefers-reduced-motion:reduce){#wp_root *,#wp_root *::before,#wp_root *::after{animation:none!important;transition:none!important}}' +
         // ── 6.5: the page frame ──
         // the two columns: each scrolls in its own box, the page itself does not
-        '#wp_root .wp-io{--wts-in:min(440px,39%);--wts-out:380px;gap:0 14px}#wp_root .wp-io:not(.is-narrow){flex-wrap:nowrap}#wp_root .wp-io:not(.is-narrow)>.wp-in{flex:0 0 var(--wts-in)}#wp_root .wp-io[data-step-open="3"]{--wts-in:54%}#wp_root .wp-io[data-step-open="6"]{--wts-in:min(470px,42%)}' +
+        '#wp_root .wp-io{--wts-in:min(440px,39%);--wts-out:380px;gap:0 14px}#wp_root .wp-io:not(.is-narrow){flex-wrap:nowrap}#wp_root .wp-io:not(.is-narrow)>.wp-in{flex:0 0 var(--wts-in)}#wp_root .wp-io[data-step-open="3"]{--wts-in:54%}#wp_root .wp-io[data-step-open="6"]{--wts-in:min(470px,42%)}#wp_root .wp-io[data-part="8:wcd"]{--wts-in:min(600px,50%)}#wp_root .wp-io{--wts-fw:112px}#wp_root .wp-in input::placeholder{font-size:11.5px}#wp_root #wpv_wcd_note{order:9}#wp_root #wplt_card{display:flex;flex-direction:column}#wp_root #wplt_card>.wp-note{order:9}' +
         '#wp_root .wp-io.is-narrow{display:block}#wp_root .wp-io>.wp-out{flex:1 1 0}#wp_root .wp-io:not(.is-narrow) :is(.wp-lbox,.wp-vbox){max-height:calc(var(--wts-room,640px) - 40px - var(--wp-top,0px));overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}#wp_root .wp-lbox{padding-right:8px}#wp_root .wp-vbox{position:relative}' +
-        '.main[data-h=low] #wp_root .wp-io:not(.is-narrow) :is(.wp-lbox,.wp-vbox){max-height:calc(var(--wts-room,640px) - 38px - var(--wp-top,0px))}#wp_root .wp-vrow{flex-wrap:nowrap}' +
+        '.main[data-h=low] #wp_root .wp-io:not(.is-narrow) :is(.wp-lbox,.wp-vbox){max-height:calc(var(--wts-room,640px) - 38px - var(--wp-top,0px))}#wp_root #wp_vrow{flex-wrap:nowrap}' +
         '#wp_root .wp-sides:empty{display:none}#wp_root .wp-sides .wts-tabs{margin:0}' +
         // the cards are flat: the small tab says what they are; the title stays for the report
-        '#wp_root :is(.wp-in,.wp-out) :is(.card,.rbox){border:0;background:none;padding:0;margin:0 0 10px;box-shadow:none}#wp_root .wp-lbox .card:not(.wp-show)>.card-title,#wp_root .wp-out .wp-card:not(.wp-show)>.card-title,#wp_root .wp-out .wp-card:not(.wp-show)>.wp-card-h>.card-title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);margin:0;padding:0}' +
+        '#wp_root :is(.wp-in,.wp-out) :is(.card,.rbox){border:0;background:none;padding:0;margin:0 0 10px;box-shadow:none}#wp_root .wp-lbox .card:not(.wp-show)>.card-title,#wp_root .wp-lbox .wp-card-h>.card-title,#wp_root .wp-out .wp-card:not(.wp-show)>.card-title,#wp_root .wp-out .wp-card:not(.wp-show)>.wp-card-h>.card-title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);margin:0;padding:0}' +
         '#wp_root .wp-out :is(.card-title,.rbox-title){font-size:12px;line-height:18px;margin:0 0 4px;padding:0;border:0;color:var(--text);font-weight:600;text-transform:none;letter-spacing:0}' +
         '#wp_root .wp-card-h{gap:6px;margin:0 0 6px;min-height:28px}#wp_root .wp-tools{margin-left:0;font-size:12px;color:var(--text2);flex-wrap:wrap}#wp_root .wp-tools select{height:28px;font-size:12px;padding:2px 6px;max-width:190px}' +
         '#wp_root .chart-wrap{padding:0;border:0;background:none;margin:0 0 6px}#wp_root .chart-wrap canvas{display:block;width:100%}' +
@@ -517,7 +516,7 @@
         '#wp_root .wp-in .fg.wts-line{margin:0 0 6px}#wp_root .wp-in .fg-item{position:relative}#wp_root .wp-in .wts-line>.fg-item>label{padding-right:26px}#wp_root .wp-i{width:24px;height:24px;padding:0;border:0;background:none;color:var(--text2);cursor:pointer;font:italic 600 12px/16px Georgia,serif;display:inline-flex;align-items:center;justify-content:center;flex:none}' +
         '#wp_root .wp-i::before{content:"";position:absolute}#wp_root .wp-i{position:relative}#wp_root .wp-i::after{content:"";position:absolute;inset:4px;border:1px solid var(--border-light);border-radius:50%}#wp_root .wp-i:is(:hover,[aria-expanded=true]){color:var(--accent)}#wp_root .wp-in .wts-line>.fg-item>.wp-i{grid-column:1!important;grid-row:1;justify-self:end}#wp_root .wp-in .wts-line>.fg-item>label{grid-row:1;grid-column:1}#wp_root .wp-in .wts-line>.fg-item>:is(input,select){grid-row:1;grid-column-start:2}#wp_root .wp-in .wts-line>.wp-check>label{grid-column:1/-1}#wp_root .wp-in .wts-line>.fg-item>:is(.wts-u,.wts-u0){grid-row:1;grid-column:3}' +
         '#wp_root .wts-line>.wp-wide{grid-column:1/-1}#wp_root .wts-line>.wp-long{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}#wp_root .wts-line>.wp-long>input{grid-column:2}#wp_root .wts-line>.wp-check{min-height:27px}#wp_root .wts-line>.wp-check label{margin:0;display:flex;gap:8px;font-size:12px;-webkit-line-clamp:none;color:var(--text)}#wp_root .wts-line>.wp-check .wp-hint{flex:1 1 100%}' +
-        '#wp_root .wts-line>.fg-item>select{grid-column:2/-1}#wp_root .wp-in .wts-line>.fg-item:has(>select){grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}#wp_root .wp-in .wp-hint{font-size:11.5px;line-height:16px;color:var(--text2);margin:0 0 4px;padding:4px 8px;border-left:2px solid var(--border-light)}#wp_root .wp-in .wp-hint[hidden]{display:none}' +
+        '#wp_root .wts-line>.fg-item>select{grid-column:2/-1}#wp_root .wp-in .wts-line>.fg-item:has(>select){grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}#wp_root .wp-in .wp-hint{font-size:11.5px;line-height:16px;color:var(--text2);margin:0 0 4px;padding:4px 8px;border-left:2px solid var(--border-light)}#wp_root .wp-in .wp-hint[hidden]{display:none}' +
         '#wp_root .wp-note{font-size:11.5px;line-height:16px;color:var(--text2);margin:4px 0 8px}#wp_root .wp-up{font-size:12px;color:var(--text2);margin:2px 0 8px}#wp_root .wp-lnk{border:0;background:none;padding:3px 0;font:inherit;color:var(--blue);cursor:pointer;text-decoration:underline;text-underline-offset:2px}' +
         // a table and its tools: one line over it
         '#wp_root .wp-tblock{margin:0 0 10px}#wp_root .wp-th{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:30px;font-size:12px}#wp_root .wp-th>b{font-weight:600;color:var(--text)}#wp_root :is(.wp-th,.wp-btns,.wp-fit) .wts-b{height:26px;font-size:12px;padding:0 9px}#wp_root .wp-btns{margin:6px 0 8px;gap:6px;align-items:center}' +
@@ -534,12 +533,16 @@
         '#wp_root .rrow{padding:3px 0;font-size:12.5px;min-height:0}#wp_root #wp_verd .wp-v.fail{order:-2}#wp_root #wp_verd .wp-v.warn{order:-1}#wp_root #wp_verd{display:flex;flex-direction:column}#wp_root #wp_verd .rbox-title{order:-3}' +
         '#wp_root .wp-studies{background:none;border:0;padding:0;margin:0}#wp_root .wp-empty{padding:26px 10px;color:var(--text2);font-size:12.5px;text-align:center}#wp_root .wp-empty[hidden]{display:none}#wp_root .wp-heat{margin:6px 0;padding:6px 10px}' +
         '#wp_root .wp-liftv{display:flex;flex-direction:column}#wp_root .wp-liftv>#wp_glres{order:2}' +
+        // figures of a result: small tiles, one look in every view
+        '#wp_root :is(.wp-kpis:not(.wts-ans),.wp-cmpk){grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:6px;margin:0 0 8px}#wp_root :is(.wp-kpi:not(.wts-a),.wp-cmpc){padding:4px 8px 5px;border-radius:6px}#wp_root .wp-kpi:not(.wts-a)::after{top:4px;right:7px}#wp_root :is(.wp-kpi:not(.wts-a),.wp-cmpc) .kpi-l{font-size:11px;font-weight:500;line-height:15px;text-transform:none;letter-spacing:0;padding-right:12px}#wp_root :is(.wp-kpi:not(.wts-a),.wp-cmpc) .kpi-v{font-size:14px;line-height:18px;margin:0}#wp_root :is(.wp-kpi:not(.wts-a),.wp-cmpc) .kpi-s{font-size:11px;line-height:14px;margin:0}' +
+        // the lines that say how a plot is used: behind the ⓘ of the row of views
+        '#wp_vbox:not(.is-how) .wp-legend-hint.rp-skip{display:none}#wp_vbox .wp-legend-hint.rp-skip{font-size:12px;color:var(--text2);margin:2px 0 0;padding:5px 8px;border-left:2px solid var(--accent);position:sticky;bottom:0;background:var(--bg2);z-index:2}#wp_root #wp_vrow{position:relative;padding-right:30px}#wp_vrow .wp-how-b{position:absolute;right:0;top:2px}#wp_tuneres{display:flex;flex-direction:column}#wp_tuneres>*{flex:none}#wp_tuneres>.wp-v.info{order:3}#wp_tuneres>.wp-tw,#wp_tuneres>.wp-tcorr{order:4}#wp_root #wpv_wcd_card .dtable :is(td,th){padding:3px 4px}#wp_root .wp-in #wpv_wcd_card .dtable input:not([type=checkbox]){min-width:40px;padding:2px 3px}#wp_root .wp-in #wpv_wcd_card .dtable select{min-width:64px;padding:2px 3px}#wp_vrow .wp-how-b[hidden]{display:none}#wp_root .wp-out .wp-hint{font-size:11.5px;color:var(--text2)}' +
         '#wp_root .wp-stl{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:4px;margin:0 0 8px}#wp_root .wp-stl .wts-tab{height:28px;justify-content:flex-start;border:1px solid var(--border);border-radius:6px;font-size:12px;padding:0 8px;margin:0;background:var(--bg2);color:var(--text)}#wp_root .wp-stl .wts-tab[aria-selected=true]{border-color:var(--accent);color:var(--accent);background:var(--bg3)}#wp_root .wp-stl .wts-tab[aria-disabled=true]{opacity:.55}#wp_root .wp-stl .wts-tabs-n{display:none!important}' +
-        '#wp_corrset{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:0 12px;font-size:12px}#wp_corrset label{display:flex;gap:7px;align-items:center;min-height:25px;color:var(--text);cursor:pointer}' +
+        '#wp_corrset{display:grid;grid-template-columns:minmax(0,1fr);font-size:12px}#wp_corrset label{color:var(--text);cursor:pointer;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#wp_corrset input{vertical-align:-2px;margin-right:7px}' +
         '#wp_dfitrow select{height:28px;padding:2px 6px;font-size:12px;max-width:200px}#wp_dfitrow .wts-b{height:28px!important}#wp_root .wp-perftvd{font-size:11.5px;color:var(--text2)}#wp_notes{width:100%;min-height:130px}' +
         '#wp_root .wp-tw .dtable th{text-transform:none;letter-spacing:0;font-size:11.5px;white-space:normal;vertical-align:bottom}#wp_root .wp-in .wp-tw .dtable:not(.wp-ed) :is(input:not([type=checkbox]),select){width:100%;min-width:58px;height:26px;padding:2px 6px;font-size:12.5px}#wp_root .wp-ed select{min-width:84px}#wp_root .wp-in .fg:not(.wts-line){display:block}#wp_root .wp-in .fg:not(.wts-line) label{font-size:12px;text-transform:none;letter-spacing:0;color:var(--text2);font-weight:500}#wp_root .wp-in textarea{width:100%;box-sizing:border-box}' +
         '#wp_exp .wts-row small{color:var(--text2);font-size:11.5px}#wp_stat{display:flex;flex-wrap:wrap;height:20px;overflow:hidden;white-space:nowrap;line-height:20px;text-overflow:clip}#wp_stat::before{content:"";width:0;height:20px}' +
-        '#wp_root .wp-fchip{font-family:inherit}#wp_testrow:not(:empty){margin:0 0 6px}#wp_testrow .wp-tw{max-height:148px}' +
+        '#wp_root .wp-fchip{font-family:inherit;flex:1 1 120px;padding:4px 8px}#wp_root .wp-fchip .n{flex-wrap:wrap;gap:2px 5px}#wp_root .wp-fchip .n .wp-chip{margin:0}#wp_testrow:not(:empty){margin:0 0 6px}#wp_testrow .wp-tw{max-height:148px}' +
         '@media (pointer:coarse){#wp_root .wp-seg button{height:36px;padding:0 11px}#wp_root .wp-tools select,#wp_dfitrow select{height:36px;font-size:16px}#wp_root .wp-i{width:36px;height:36px}#wp_root .wp-i::after{inset:10px}#wp_root .wp-in .wts-line>.fg-item>label{padding-right:36px}#wp_root :is(.wp-th,.wp-btns,.wp-fit) .wts-b{height:36px}#wp_root .wp-ed :is(input,select){height:36px;font-size:16px;min-width:72px}#wp_root .wp-ed .wp-del{height:36px;width:36px}#wp_root .wp-lnk{padding:10px 0}#wp_root .wp-stl .wts-tab{height:36px}#wp_corrset label{min-height:36px}#wp_root .wts-line>.wp-check{min-height:38px}}' +
         '@media print{#wp_root :is(.wp-lbox,.wp-vbox){max-height:none!important;overflow:visible!important;columns:auto!important}}' +
         '</style>';
@@ -3070,13 +3073,13 @@
         return STUDIES;
     }
     var OWN = { '1:fluid': ['pvt', 'Properties'], '1:pvt': ['pvt', 'Properties'], '1:labmatch': ['lab', 'Lab match'], '1:emulsion': ['emul', 'Viscosity'], '1:condensate': ['cond', 'Condensate'], '2:inflow': ['ipr', 'Inflow'], '2:layers': ['ipr', 'Inflow'],
-                '3:temp': ['segs', 'Flow segments'], '3:annuli': ['integ', 'Limits'], '3:plan': ['plan', 'Path plan'], '4:gaslift': ['lift', 'Lift curve'], '4:gldesign': ['valves', 'Valves'], '4:gldiag': ['valves', 'Valves'], '4:esp': ['esp', 'Pump'], '4:curve': ['esp', 'Pump'], '4:espfreq': ['espf', 'Rate and frequency'],
-                '4:screen': ['screen', 'Screening'], '6:match': ['match', 'Comparison'], '6:tune': ['tune', 'Tuning'], '7:tables': ['tables', 'Lift-curve tables'], '7:pvttab': ['pvt', 'Properties'], '8:glpc': ['lift', 'Result'], '8:espf': ['espf', 'Result'] };
+                '3:temp': ['segs', 'Flow segments'], '3:annuli': ['integ', 'Limits'], '3:plan': ['plan', 'Path plan'], '4:gaslift': ['lift', 'Lift curve'], '4:gldesign': ['valves', 'Valves'], '4:gldiag': ['valves', 'Valves'], '4:esp': ['esp', 'Pump'], '4:curve': ['esp', 'Pump'], '4:espfreq': ['espf', 'Frequency'],
+                '4:screen': ['screen', 'Screening'], '6:match': ['match', 'Comparison'], '6:tune': ['tune', 'Tuning'], '7:tables': ['tables', 'Lift-curve tables'], '7:pvttab': ['pvtt', 'PVT table'], '8:glpc': ['lift', 'Result'], '8:espf': ['espf', 'Result'] };
     var START = { '3:survey': 'well', '3:strings': 'well', '5:corr': 'prof' };
     function _viewTabs(n, sub) {
         var own = OWN[n + ':' + sub] || (n === 8 ? ['r_' + sub, 'Result'] : n === 5 && sub === 'surface' && _state().tkind === 'tubingId' && /design|pressure/.test(_state().mode) ? ['r_tub', 'Tubing sizes'] : null);
         if (own && own[0] === 'cond' && !_state().rv) own = null;
-        return (own ? [own] : []).concat([['sys', 'System plot'], ['well', 'Well'], ['prof', 'Profile'], ['checks', 'Checks'], ['det', 'Details']]);
+        return (own ? [own] : []).concat(own && own[0] === 'pvt' ? [['pvtt', 'PVT table']] : own && own[0] === 'esp' ? [['espd', 'Pump data']] : []).concat([['sys', 'System plot'], ['well', 'Well'], ['prof', 'Profile'], ['checks', 'Checks'], ['det', 'Details']]);
     }
     function _studyWhy(k) { var z = _state(); return k === 'glpc' && z.lift !== 'gaslift' ? 'Only with gas lift (step ④)' : k === 'espf' && z.lift !== 'esp' ? 'Only with an ESP (step ④)' : ''; }
     function _hasStudy(k) {
@@ -3092,7 +3095,7 @@
         var o = { sig: sig }; FR.subs[n] = o;
         o.P = G.WTS_panes(sec, { key: 'wellperf_s' + n, attr: 'data-wts-sub', sub: true, label: 'Parts of ' + _stepName(n), host: host, start: L[0][0],
             tabs: L.map(function (x) { return n === 8 ? { id: x[0], label: x[1], el: sec.querySelector('#wp_stl [data-st="' + x[0] + '"]'), help: 'wellperf/st-' + x[0], when: function () { return !_studyWhy(x[0]); }, why: _studyWhy(x[0]) || 'Not for this well' } : { id: x[0], label: x[1], help: 'wellperf/' + x[0] }; }),
-            onOpen: function (id) { FR.sub[n] = id; if (n === 8 && STAB[id]) _plotsSet({ stTab: id }); if (FR.step === n) { _mountViews(); _mainBtn(); if (n === 8 && STAB[id]) _ext('render', false); } } });
+            onOpen: function (id) { FR.sub[n] = id; if (n === 8 && STAB[id]) _plotsSet({ stTab: id }); if (FR.step === n) { var io = _byId('wp_io'); if (io && io.setAttribute) io.setAttribute('data-part', n + ':' + id); if (n === 8) { _tqShow(); _stripState(); } _mountViews(); _mainBtn(); if (n === 8 && STAB[id]) _ext('render', false); } } });
     }
     function _stepName(n) { return (STEPS.filter(function (x) { return x.n === n; })[0] || {}).label || ''; }
     function _mountViews() {
@@ -3102,11 +3105,20 @@
             onOpen: function (id, prev, P) { FR.view[k] = id; var b = _byId('wp_vbox'); if (b) { if (b.setAttribute) b.setAttribute('data-v', id.replace(/^r_.*/, 'r')); b.scrollTop = 0; } if (prev || FR.V) _refit(); } });
         _badge(); _emptyNote(); _refit();
     }
+    // how to use the plot of the open view: one ⓘ at the end of the row of views shows or hides the lines under the plots
+    function _hows() { var bx = _byId('wp_vbox'); return bx && bx.querySelectorAll ? Array.prototype.filter.call(bx.querySelectorAll('.wp-legend-hint.rp-skip'), function (e) { return !e.closest('.wts-pane-off,.wp-off') && !!(e.textContent || '').trim(); }) : []; }
+    function _howBtn() {
+        var h = _byId('wp_vrow'), b = _byId('wp_how'), bx = _byId('wp_vbox'), n = _hows().length; if (!h || !h.insertAdjacentHTML) return;
+        if (!b) { h.insertAdjacentHTML('beforeend', '<button type="button" class="wp-i wp-how-b" id="wp_how" aria-label="How to use this plot" title="How to use this plot"></button>'); b = _byId('wp_how'); if (!b) return; b.textContent = 'i'; }
+        else if (h.lastElementChild !== b) h.appendChild(b);
+        b.hidden = !n; b.setAttribute('aria-expanded', bx && bx.classList && bx.classList.contains('is-how') ? 'true' : 'false');
+    }
     // a view that has nothing to show says why, and where the result comes from
     function _emptyNote() {
         var h = _byId('wp_empty'), id = FR.V ? FR.V.id() : '', k = id.indexOf('r_') === 0 ? id.slice(2) : { lift: 'glpc', espf: 'espf' }[id], t = '';
         if (h) { if (k && !STAB[k] && !_hasStudy(k) && id !== 'lift') t = 'Nothing calculated yet: press the orange button at the top right.'; else if (id === 'tables' && !(G.WTS_wp_tables && G.WTS_wp_tables.state && (G.WTS_wp_tables.state() || {}).T)) t = 'No table yet: check the axes on the left and press Run lift table.'; else if (id === 'plan' && !(ST.M && ST.M.plan)) t = 'No plan yet: Build-hold or S-well on the left starts one.'; else if (id === 'match' && !ST.match) t = 'Nothing compared yet: enter a test in the table above and press Compare and QC.'; else if (id === 'tune' && !ST.tune) t = 'Not tuned yet: the tests need a gauge depth and a gauge pressure.';
             if (h.textContent !== t) h.textContent = t; h.hidden = !t; }
+        _howBtn();
     }
     function _mountFrame() {
         var U = _kit(), root = _byId('wp_root'), b; if (!U || !root) return;
@@ -3123,13 +3135,15 @@
         FR.P = G.WTS_panes(root, { key: 'wellperf', attr: 'data-wts-pane', label: 'Steps of the nodal analysis', panel: _byId('wp_in'), start: '1',
             tabs: STEPS.map(function (x) { return { id: String(x.n), label: CIRC[x.n] + ' ' + x.label, el: root.querySelector('#wp_steps [data-step="' + x.n + '"]'), help: 'wellperf/' + x.sid }; }),
             onOpen: function (id) { _onStep(+id); } });
+        STEPS.forEach(function (x) { _mountSubs(x.n); });      // all small tabs from the start: the search box and the help name them
         _sides();
     }
     function _onStep(n) {
         FR.step = n; if (FR.P) _prefSet('wtspref_wp_step', n);
         STEPS.forEach(function (x) { var b = document.querySelector('#wp_steps [data-step="' + x.n + '"]'); if (b) b.setAttribute('aria-current', x.n === n ? 'step' : 'false'); });
         var io = _byId('wp_io'); if (io && io.setAttribute) io.setAttribute('data-step-open', n);
-        _topRow(); _mountSubs(n); _mountViews(); _mainBtn();
+        if (io && io.setAttribute) io.setAttribute('data-part', n + ':' + (FR.sub[n] || ''));
+        _topRow(); _mountSubs(n); _tqShow(); _stripState(); _mountViews(); _mainBtn();
         if (n === 2 || n === 1) _renderStepResults();
     }
     // the test table of step ⑥ lies over both columns: they are lower by its height
@@ -3156,9 +3170,9 @@
         if (P && P.reveal) P.reveal(e, { focus: true, ring: true }); else if (e.focus) e.focus();
     }
     // the plots take the height that is left (WTS_wp_view asks for every canvas of this page): below = what stands under it in its card, part = its share when two plots share a view
-    var FIT = { wp_cv_sys: { below: 52 }, wp_cv_tr: { below: 40 }, wp_cv_pvt: { part: 0.62, min: 230 }, wp_cv_ipr: { below: 60 }, wp_cv_iprs: { part: 0.6 }, wp_cv_glpc: { part: 0.6, min: 280 }, wp_cv_gldepth: { part: 0.36, min: 150 }, wp_cv_emul: { below: 70 }, wp_cv_rv: { part: 0.5 }, wp_cv_rvd: { part: 0.5 },
-                wp_cv_pvtm: { part: 0.55 }, wp_cv_sens: { part: 0.6 }, wp_cv_beans: { part: 0.55 }, wp_cv_tub: { part: 0.5 }, wp_cv_match: { part: 0.7, min: 260 }, wp_cv_tune: { part: 0.7, min: 260 }, wp_cv_tobj: { part: 0.7, min: 220 }, wp_cv_st: { part: 0.66, min: 240 }, wp_cv_esp: { part: 0.62, min: 260 }, wp_cv_espf: { part: 0.45 },
-                wp_cv_glv: { part: 0.62, min: 280 }, wpv_pl_cv: { below: 6 } };
+    var FIT = { wp_cv_sys: { below: 30 }, wp_cv_tr: { below: 40 }, wp_cv_pvt: { part: 0.62, min: 230 }, wp_cv_ipr: { below: 60 }, wp_cv_iprs: { part: 0.6 }, wp_cv_glpc: { part: 0.6, min: 280 }, wp_cv_gldepth: { part: 0.36, min: 150 }, wp_cv_emul: { below: 70 }, wp_cv_rv: { part: 0.5 }, wp_cv_rvd: { part: 0.5 },
+                wp_cv_pvtm: { part: 0.55 }, wp_cv_sens: { part: 0.6 }, wp_cv_beans: { part: 0.55 }, wp_cv_tub: { part: 0.5 }, wp_cv_match: { below: 44, min: 260 }, wp_cv_tune: { part: 0.52, min: 230 }, wp_cv_tobj: { part: 0.52, min: 230 }, wp_cv_st: { part: 0.6, min: 230 }, wp_cv_esp: { part: 0.56, min: 250 }, wp_cv_espf: { part: 0.5, min: 230 }, wp_cv_wells: { part: 0.45, min: 220 }, wp_cv_wcd: { part: 0.4, min: 200 }, wplt_cv: { part: 0.55, min: 240 },
+                wp_cv_glv: { part: 0.55, min: 260 }, wpv_pl_cv: { below: 6 } };
     function _fitCanvas(cv) {
         var U = _kit(), root = _byId('wp_root'), o = cv && FIT[cv.id]; if (!U || !o || !root || !root.contains || !root.contains(cv) || !(cv.clientWidth > 200)) return null;
         if (cv.__fit && cv._wp && cv._wp.drag) return cv.__fit;      // the plot keeps its size while something in it is dragged
@@ -3259,7 +3273,7 @@
     function _stripState() {
         var st = _byId('wp_strip'), z = _state(); if (!st || !st.children) return;
         Array.prototype.forEach.call(st.children, function (c) { if (c.classList && c.classList.contains('fg-item')) c.hidden = c.classList.contains('wp-off'); });
-        var why = { wp_psep: !z.choke ? 'The wellhead pressure is fixed: the separator does not count' : '', wp_pr: z.layers ? 'Each layer has its own pressure (step ② Reservoir, Layers)' : '', wp_bean: z.mode === 'max' ? 'Maximum rate: no choke' : /design/.test(z.mode) && z.tkind === 'bean' ? 'The bean is what is solved for' : '' };
+        var why = { wp_psep: !z.choke ? 'The wellhead pressure is fixed: the separator does not count' : '', wp_pr: z.layers ? 'Each layer has its own pressure (step ② Reservoir, Layers)' : '', wp_gor: /^water/.test(z.type) ? 'Water only: the gas-oil ratio does not count' : '', wp_wc: /^water/.test(z.type) ? 'Water only: the water cut does not count' : '', wp_bean: z.mode === 'max' ? 'Maximum rate: no choke' : /design/.test(z.mode) && z.tkind === 'bean' ? 'The bean is what is solved for' : '' };
         Object.keys(why).forEach(function (id) { var e = _byId(id), c = e && e.closest ? e.closest('.fg-item') : null; if (!c || !c.classList) return; c.classList.toggle('is-off', !!why[id]); if (why[id]) c.setAttribute('title', why[id]); else c.removeAttribute('title'); });
         if (FR.strip && FR.strip.layout) FR.strip.layout();
     }
@@ -3575,18 +3589,20 @@
     function _renderMatchBody() {
         var h = _byId('wp_matchres'), m = ST.match; if (!h || !m) return;
         var cmp = m.compare, qc = m.qc, ip = m.ipr, reg = G.WTS_flowline_corr || {}, out = [], tid = m.all ? 'all used tests' : 'test ' + m.test;
+        // two parts, one shown at a time: the report has both
+        out.push('<div class="wp-mbar rp-skip"><span class="wp-seg" id="wp_mview" role="group" aria-label="What the comparison shows"><button type="button" data-mview="rank">Ranking and QC</button><button type="button" data-mview="trav">Traverses</button></span></div>');
         // QC matrix: a chip per check, the score and the rank
         if (qc && qc.ok !== false && Array.isArray(qc.rows) && qc.rows.length) {
             var codes = (qc.codes || []).slice(), lab = qc.labels || {};
-            out.push('<div class="rbox-title">Production-test QC</div><div class="wp-tw"><table class="dtable wp-qc"><thead><tr><th>Test</th>' + codes.map(function (c) { return '<th title="' + _esc(c) + '">' + _esc(lab[c] || c) + '</th>'; }).join('') + '<th>Score</th><th>Rank</th></tr></thead><tbody>' +
+            out.push('<div data-mp="rank"><div class="rbox-title">Production-test QC</div><div class="wp-tw"><table class="dtable wp-qc"><thead><tr><th>Test</th>' + codes.map(function (c) { return '<th title="' + _esc(c) + '">' + _esc(lab[c] || c) + '</th>'; }).join('') + '<th>Score</th><th>Rank</th></tr></thead><tbody>' +
                 qc.rows.map(function (r) {
                     var byC = {}; (r.checks || []).forEach(function (c) { byC[c.code] = c; });
                     return '<tr' + (r.use === false ? ' style="opacity:.6"' : '') + '><td>' + _esc(r.id) + (r.use === false ? ' <span class="wp-chip">not used</span>' : '') + '</td>' + codes.map(function (c) {
                         var k = byC[c] || { st: 'na', msg: '' };
                         return '<td class="qc"><span class="wp-qcb ' + _esc(k.st) + '" title="' + _esc(k.msg) + '" aria-label="' + _esc((lab[c] || c) + ': ' + k.st + '. ' + k.msg) + '">' + QC_SYM[k.st] + '</span></td>';
                     }).join('') + '<td class="num"><span class="wp-score" style="color:var(--' + (r.score >= 90 ? 'green' : r.score >= 70 ? 'yellow' : 'red') + ')">' + _fmt(r.score, 0) + '</span></td><td class="num">' + _fmt(r.rank, 0) + '</td></tr>';
-                }).join('') + '</tbody></table></div><div class="wp-hint">Hover a chip for the check. ✓ passed · ! warning · ✕ failed · – not applicable. Score = 100 − 30 per failure − 10 per warning.</div>');
-            qc.rows.forEach(function (r) { (r.flags || []).forEach(function (f) { if (f.sev === 'warn' || f.sev === 'fail') out.push(_vHtml({ st: f.sev, t: (f.sev === 'fail' ? '✗ ' : '⚠ ') + r.id + ' · ' + (lab[f.code] || f.code) + ': ' + f.msg })); }); });
+                }).join('') + '</tbody></table></div><div class="wp-hint">Hover a chip for the check. ✓ passed · ! warning · ✕ failed · – not applicable. Score = 100 − 30 per failure − 10 per warning.</div></div>');
+            qc.rows.forEach(function (r) { (r.flags || []).forEach(function (f) { if (f.sev === 'warn' || f.sev === 'fail') out.push('<div data-mp="rank">' + _vHtml({ st: f.sev, t: (f.sev === 'fail' ? '✗ ' : '⚠ ') + r.id + ' · ' + (lab[f.code] || f.code) + ': ' + f.msg }) + '</div>'); }); });
         } else if (qc) out.push(_vHtml({ st: 'warn', t: '⚠ ' + (((qc && qc.errors) || [])[0] || 'The QC engine is not available yet.') }));
         // correlation comparison: plot (left) and ranking (right)
         var rk = '';
@@ -3602,9 +3618,9 @@
         } else rk = _vHtml({ st: 'warn', t: '⚠ ' + (((cmp && cmp.errors) || [])[0] || 'The comparison engine is not available yet.') });
         var dax = _plots().mdepth === 'md' ? 'md' : 'tvd', pti = _matchTravTests(m), ti = _matchTravIdx(m);
         // all used tests (RMS, 4.6.1): one traverse plot per test, picked here; each correlation's march at that test's rates
-        var tpick = pti.length > 1 ? '<div class="wp-tabs rp-skip" id="wp_mtrav" role="group" aria-label="Test shown on the traverse plot">' + pti.map(function (x, i) { return '<button type="button" data-mtrav="' + i + '" class="' + (i === ti ? 'on' : '') + '" aria-pressed="' + (i === ti ? 'true' : 'false') + '">' + _esc(String(x.id).slice(0, 24)) + '</button>'; }).join('') + '</div>' : '';
-        out.push('<div class="wp-mres"><div class="wp-card" style="margin:0"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px"><div class="rbox-title" style="margin:0">Traverses against the gauge' + (pti.length ? ' — test ' + _esc(String(pti[ti].id).slice(0, 24)) : '') + '</div>' + tpick + '<div class="wp-tabs rp-skip" id="wp_mdepth" style="margin-left:auto" role="group" aria-label="Depth axis"><button type="button" data-mdepth="tvd" class="' + (dax === 'tvd' ? 'on' : '') + '">TVD</button><button type="button" data-mdepth="md" class="' + (dax === 'md' ? 'on' : '') + '">MD</button></div></div>' +
-            '<div class="chart-wrap"><canvas id="wp_cv_match" tabindex="0" aria-label="Correlation comparison: pressure against depth for each correlation, with the measured gauge and wellhead pressures"></canvas></div><div class="wp-hint">' + (pti.length ? 'All used tests: pick a test above to see each correlation\'s traverse against its gauge (the legend gives that test\'s error); the ranking on the right is the RMS over the tests. ' : '') + 'Click a legend entry to hide a correlation; wheel or pinch to zoom, drag to pan, double-click to reset.</div></div><div>' + rk + '</div></div>');
+        var tpick = pti.length > 1 ? '<div class="wp-seg rp-skip" id="wp_mtrav" role="group" aria-label="Test shown on the traverse plot">' + pti.map(function (x, i) { return '<button type="button" data-mtrav="' + i + '" class="' + (i === ti ? 'on' : '') + '" aria-pressed="' + (i === ti ? 'true' : 'false') + '">' + _esc(String(x.id).slice(0, 24)) + '</button>'; }).join('') + '</div>' : '';
+        out.push('<div class="wp-mres"><div class="wp-card" data-mp="trav" style="margin:0"><div class="wp-mhead"><div class="rbox-title" style="margin:0">Traverses against the gauge' + (pti.length ? ' — test ' + _esc(String(pti[ti].id).slice(0, 24)) : '') + '</div>' + tpick + '<div class="wp-seg rp-skip" id="wp_mdepth" role="group" aria-label="Depth axis"><button type="button" data-mdepth="tvd" class="' + (dax === 'tvd' ? 'on' : '') + '">TVD</button><button type="button" data-mdepth="md" class="' + (dax === 'md' ? 'on' : '') + '">MD</button></div></div>' +
+            '<div class="chart-wrap"><canvas id="wp_cv_match" tabindex="0" aria-label="Correlation comparison: pressure against depth for each correlation, with the measured gauge and wellhead pressures"></canvas></div><div class="wp-hint">' + (pti.length ? 'All used tests: pick a test above to see each correlation\'s traverse against its gauge (the legend gives that test\'s error); the ranking on the right is the RMS over the tests. ' : '') + 'Click a legend entry to hide a correlation; wheel or pinch to zoom, drag to pan, double-click to reset.</div></div><div data-mp="rank">' + rk + '</div></div>');
         // back-calculated inflow value
         var NAME = { pr: 'reservoir pressure p̄r', J: 'productivity (PI equivalent)', S: 'skin S' };
         if (ip && ip.ok !== false && _fin(ip.value)) {
@@ -3614,7 +3630,12 @@
                 (ids.length ? '<div class="wp-btns rp-skip"><button type="button" class="wts-b" data-act="adopt" data-ids="' + _esc(ids.join(',')) + '" data-vs="' + _esc(vs.join(',')) + '">Adopt into step ②</button></div>' : ''));
         } else if (ip) out.push(_vHtml({ st: 'warn', t: '⚠ Back-calculation: ' + (((ip && ip.errors) || [])[0] || 'not available.') }));
         h.innerHTML = out.join('');
-        _drawMatchPlot();
+        _mviewShow(); _drawMatchPlot();
+    }
+    function _mviewShow() {
+        var v = _plots().mview === 'trav' ? 'trav' : 'rank', h = _byId('wp_matchres'); if (!h || !h.querySelectorAll) return;
+        Array.prototype.forEach.call(h.querySelectorAll('[data-mp]'), function (e) { var off = e.getAttribute('data-mp') !== v && !!_kit(); if (e.classList) e.classList.toggle('wts-pane-off', off); if (off) e.setAttribute('inert', ''); else if (e.removeAttribute) e.removeAttribute('inert'); });
+        Array.prototype.forEach.call(h.querySelectorAll('[data-mview]'), function (b) { var on = b.getAttribute('data-mview') === v; if (b.classList) b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     }
     function _drawMatchPlot() {
         var cv = _byId('wp_cv_match'), V = G.WTS_wp_view, m = ST.match; if (!cv || !V || !m) return;
@@ -4516,7 +4537,7 @@
         gt = typeof L[0] === 'string'; lo = gt ? +L[0].slice(1) : L[0]; if ((gt ? v > lo : v >= lo - 1e-9) && v <= L[1] + 1e-9) return false;
         var rc = L[2] === 'rate' ? _rateCat() : [L[2], L[3]]; f = function (x) { return _fmt(rc[0] ? _dv(x, rc[0]) : x, 0); };
         name = (document.querySelector('label[for="' + t.id + '"]') || { textContent: '' }).textContent.replace(/\s*\([^()]*(\([^()]*\)[^()]*)?\)\s*$/, '').replace(/(matched|tuned|from|fitted|PRiSM|Build-up).*$/, '').trim();
-        U.refuse(t, name + ' goes from ' + (gt ? 'above ' : '') + f(lo) + ' to ' + f(L[1]) + ' ' + (rc[0] ? _lab(rc[0], rc[1]) : rc[1]));
+        U.refuse(t, name + (gt ? ' must be above ' + f(lo) + ' and at most ' : ' goes from ' + f(lo) + ' to ') + f(L[1]) + ' ' + (rc[0] ? _lab(rc[0], rc[1]) : rc[1]));
         return true;
     }
 
@@ -4705,13 +4726,13 @@
     function _answersHtml() { return '<div class="wts-ans rp-ans" id="wp_kpis" aria-live="polite" data-help="wellperf/answers"></div>'; }
     function _resHtml() {
         var prop = _plots().prop || 'pressure', tb = G.WTS_wp_tables && typeof G.WTS_wp_tables.html === 'function' ? G.WTS_wp_tables.html() : null;
-        var cvs = function (id, label, more) { return '<div class="chart-wrap"><canvas id="' + id + '" aria-label="' + label + '"' + (more || '') + '></canvas></div>'; }, H = function (t) { return '<button type="button" class="wp-i rp-skip" tabindex="-1" data-hint-text="' + _esc(t) + '" aria-label="How to use this plot" title="' + _esc(t) + '">i</button>'; };
+        var cvs = function (id, label, more) { return '<div class="chart-wrap"><canvas id="' + id + '" aria-label="' + label + '"' + (more || '') + '></canvas></div>'; }, T = function (t) { return '<div class="wp-legend-hint wp-how rp-skip">' + _esc(t) + '</div>'; };
         return '<div id="wp_res">' +
-            _view('well', _card('Well', '<div class="wp-schw" id="wp_schw"><div id="wp_sch"></div><div class="wp-tip" id="wp_tip" role="status"></div></div><div class="wp-legend-hint" id="wp_sch_cap"></div>',
+            _view('well', _card('Well', '<div class="wp-schw" id="wp_schw"><div id="wp_sch"></div><div class="wp-tip" id="wp_tip" role="status"></div></div><div class="wp-legend-hint" id="wp_sch_cap"></div>' + T('Hover the well for MD, TVD, inclination, pressure, temperature and holdup; click a string, restriction, the perforations, a gauge or the choke to edit it.'),
                 { tools: '<label for="wpv_prop">Colour by</label><select id="wpv_prop" aria-label="Colour the well by">' +
                     [['pressure', 'Pressure'], ['temperature', 'Temperature'], ['heatloss', 'Fluid − earth ΔT'], ['jt', 'J-T + gravity ΔT'], ['holdup', 'Holdup'], ['velocity', 'Velocity'], ['pattern', 'Flow pattern'], ['correlation', 'Correlation'], ['none', 'None']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === prop ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
-                    H('Hover the well for MD, TVD, inclination, pressure, temperature and holdup; click a string, restriction, the perforations, a gauge or the choke to edit it.') })) +
-            _view('sys', _card('System — inflow and outflow', cvs('wp_cv_sys', 'System plot: inflow and outflow curves, operating point; drag the handles to change the reservoir pressure, the wellhead pressure, the bean or the water cut') +
+                    '' })) +
+            _view('sys', _card('System — inflow and outflow', cvs('wp_cv_sys', 'System plot: inflow and outflow curves, operating point; drag the handles to change the reservoir pressure, the wellhead pressure, the bean or the water cut') + T('Drag a handle on the plot: p̄r, THP, bean or water cut. The well is solved again while you drag. Wheel or pinch to zoom, drag the empty plot to move it, double-click to go back.') +
                 '<div class="wp-loss rp-skip" id="wp_loss"></div>')) +
             _view('det', '<div class="rbox" id="wp_op"></div>') +
             _view('det', _card('Pressure-loss breakdown', cvs('wp_cv_bd', 'Pressure-loss breakdown'), { cls: 'wp-bdcard wp-show' })) +
@@ -4729,9 +4750,9 @@
             '</div>' +
             // the results that belong to one step, in the order of the steps
             '<div id="wp_res2">' +
-            _view('pvt', _card('Fluid properties', '<div class="wp-pvtbar rp-skip"><span class="wp-seg" id="wp_pvtseg" role="group" aria-label="Property to plot"></span><span id="wp_pvtclr"></span></div>' +
-                cvs('wp_cv_pvt', 'Fluid properties against pressure at the reservoir temperature, every correlation family overlaid; drag the pb handle to shift the bubble point', ' tabindex="0"') + '<div class="wp-fchips rp-skip" id="wp_pvtchips" role="group" aria-label="Black-oil correlation families"></div><div id="wp_pvtverd"></div><div id="wp_pvtcmp"></div>') +
-                _card('PVT at six pressures', '<div id="wp_pvt"></div>', { cls: 'wp-show' })) +
+            _view('pvt pvtt', _card('Fluid properties', '<div data-wts-view="pvt"><div class="wp-pvtbar rp-skip"><span class="wp-seg" id="wp_pvtseg" role="group" aria-label="Property to plot"></span><span id="wp_pvtclr"></span></div>' +
+                cvs('wp_cv_pvt', 'Fluid properties against pressure at the reservoir temperature, every correlation family overlaid; drag the pb handle to shift the bubble point', ' tabindex="0"') + '<div class="wp-fchips rp-skip" id="wp_pvtchips" role="group" aria-label="Black-oil correlation families"></div><div id="wp_pvtverd"></div></div><div data-wts-view="pvtt"><div id="wp_pvtcmp"></div></div>') +
+                '<div data-wts-view="pvtt">' + _card('PVT at six pressures', '<div id="wp_pvt"></div>', { cls: 'wp-show' }) + '</div>') +
             _view('lab', _card('PVT lab match', '<div id="wp_pvtmres" aria-live="polite"></div>') + '<div class="wp-studies"><div id="wp_pvtmtab"></div></div>', 'data-for="oil"') +
             _view('emul', _card('Liquid viscosity', '<div id="wp_emulk" aria-live="polite"></div>' + cvs('wp_cv_emul', 'Liquid viscosity over the oil viscosity against the water fraction for each emulsion model; drag the inversion point', ' tabindex="0"')), 'data-for="oil"') +
             _ext('outHtml', 1).join('') +
@@ -4803,7 +4824,7 @@
             if (G.WTS_wp_wellsUi && G.WTS_wp_wellsUi.onClick(e)) return;           // a row of the all-wells table (B, WP28)
             var t = e.target, b = t && t.closest ? t.closest('button,[data-comp]') : null;
             if (!b || !root.contains(b)) return;
-            if (b.getAttribute('data-hint') || b.getAttribute('data-hint-text')) { _hintShow(b); return; }
+            if (b.getAttribute('data-hint') || b.id === 'wp_how') { _hintShow(b); return; }
             if (b.getAttribute('data-ans') && b.getAttribute('data-ans') !== 'design') { _openView(ANS_TO[b.getAttribute('data-ans')] || 'checks'); return; }
             if (b.getAttribute('data-step')) { if (!FR.P) _goStep(+b.getAttribute('data-step')); return; }
             if (b.getAttribute('data-comp')) { _editComp(b.getAttribute('data-comp')); return; }
@@ -4815,6 +4836,7 @@
             if (b.getAttribute('data-mapk')) { _plotsSet({ mapKind: b.getAttribute('data-mapk') }); _renderTraverseCard(); return; }
             if (b.getAttribute('data-depth')) { _plotsSet({ depth: b.getAttribute('data-depth') }); _renderTraverseCard(); return; }
             if (b.getAttribute('data-mtrav') != null) { _plotsSet({ mTrav: +b.getAttribute('data-mtrav') || 0 }); _renderMatch(); var nb = document.querySelector && document.querySelector('#wp_mtrav [data-mtrav="' + b.getAttribute('data-mtrav') + '"]'); if (nb && nb.focus) nb.focus(); return; }
+            if (b.getAttribute('data-mview')) { _plotsSet({ mview: b.getAttribute('data-mview') }); _mviewShow(); _drawMatchPlot(); _howBtn(); return; }
             if (b.getAttribute('data-mdepth')) { _plotsSet({ mdepth: b.getAttribute('data-mdepth') }); Array.prototype.forEach.call(document.querySelectorAll('#wp_mdepth button'), function (x) { if (x.classList) x.classList.toggle('on', x === b); }); _drawMatchPlot(); _drawTunePlot(); return; }
             var act = b.getAttribute('data-act'); if (act) _act(act, b);
         });
@@ -4834,9 +4856,9 @@
     }
     // ⓘ: the explanation under its field, or for a plot in one line over the results
     function _hintShow(b) {
-        var id = b.getAttribute('data-hint'), h = id ? _byId(id) : null, U = _kit();
+        var id = b.getAttribute('data-hint'), h = id ? _byId(id) : null;
         if (h) { h.hidden = !h.hidden; b.setAttribute('aria-expanded', h.hidden ? 'false' : 'true'); return; }
-        if (U && U.done) U.done(b.getAttribute('data-hint-text'));
+        var bx = _byId('wp_vbox'), on; if (!bx || !bx.classList) return; on = bx.classList.toggle('is-how'); b.setAttribute('aria-expanded', on ? 'true' : 'false'); _redrawAll();
     }
     // 5.0 (wellperf-12): only the edited field is written; the other rating keeps its stored canonical value (no re-read of rounded text)
     function _ratingWrite(el) {
@@ -4898,7 +4920,12 @@
         hooks: { silent: true, collect: function () { if (ST.svFill) { ST.svHad = true; return { svFill: ST.svFill }; } return ST.svHad ? null : undefined; },
             after: function (body, x) { var fl = x && x.svFill; ST.svHad = !!fl; ST.svFill = fl && Array.isArray(fl.at) && typeof fl.k === 'string' ? { well: _svWell(), k: fl.k, at: fl.at.filter(function (i) { return i >= 0 && i === Math.floor(i); }) } : null;
                 var cv = _listSysSync(); _syncUi(); _renderAllTables(); _sensFit(); if (cv) _listSave(); G.calcWellPerf(); } },
-        render: function (body) { return G.renderWellPerf(body); }
+        render: function (body) { return G.renderWellPerf(body); },
+        // the search box: every part of a step and every study by its name (the fields it finds by their labels and short names)
+        find: function () {
+            var out = []; STEPS.forEach(function (x) { _subTabs(x.n).forEach(function (t) { out.push({ id: 'wp:' + x.n + ':' + t[0], label: t[1] + ' · ' + CIRC[x.n] + ' ' + x.label, names: [t[1]], run: function () { _goSub(x.n, t[0]); } }); }); });
+            return out.concat([['prof:loading', 'Liquid loading'], ['prof:map', 'Flow map'], ['prof:corr', 'Compare the correlations'], ['checks', 'Checks'], ['prof', 'Profile']].map(function (v) { return { id: 'wp:v:' + v[0], label: v[1] + ' · results', names: [v[1]], run: function () { _openView(v[0]); } }; }));
+        }
     };
 
     // what other pages can give this one (page kit: Take from ▾)

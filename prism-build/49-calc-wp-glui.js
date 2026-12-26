@@ -43,8 +43,6 @@
 
     var CSS = '<style>' +
                         '#wp_root .wpg-go{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0 4px}#wp_root .wpg-go .wts-b{height:26px}' +
-        '#wp_root .wpg-seg{display:inline-flex;border:1px solid var(--border);border-radius:14px;overflow:hidden}#wp_root .wpg-seg button{font-size:11px;padding:4px 10px;border:0;background:transparent;color:var(--text2);cursor:pointer;transition:background .15s,color .15s}' +
-        '#wp_root .wpg-seg button.on{background:var(--accent);color:var(--on-accent,#fff)}#wp_root .wpg-seg button:focus-visible{outline:2px solid var(--focus,#58a6ff);outline-offset:-2px}' +
         '#wp_root .wpg-read{min-height:18px;font-size:12px;color:var(--text2);margin:4px 2px;font-variant-numeric:tabular-nums}' +
         '#wp_root .wpg-ed td input,#wp_root .wpg-ed td select{width:100%;min-width:62px}#wp_root .wpg-ed td.ro{color:var(--text2);white-space:nowrap}' +
         '#wp_root .wpg-ed tr.wp-flash td{animation:wpgFlash 1.2s ease-out}@keyframes wpgFlash{from{background:rgba(240,136,62,.28)}to{background:transparent}}' +
@@ -52,7 +50,7 @@
         '#wp_root .wpg-sv textarea{width:100%;min-height:92px;font-family:var(--mono,monospace);font-size:12px;resize:vertical}' +
         '#wp_root .wpg-badge{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.3px;padding:1px 7px;border-radius:9px;border:1px solid var(--border);color:var(--text2);margin-left:6px;vertical-align:1px}' +
         '#wp_root #wp_sch [data-comp^="mandrel:"]{cursor:ns-resize}#wp_root #wp_sch [data-comp^="mandrel:"]:focus-visible{outline:2px solid var(--focus,#58a6ff)}' +
-        '@media (prefers-reduced-motion: reduce){#wp_root .wpg-ed tr.wp-flash td{animation:none}#wp_root .wpg-seg button{transition:none}}' +
+        '@media (prefers-reduced-motion: reduce){#wp_root .wpg-ed tr.wp-flash td{animation:none}}' +
         '@media (max-width:600px){#wp_root .wpg-ctl{grid-template-columns:1fr 1fr}#wp_root .wpg-tbl{font-size:11.5px}}' +
         '</style>';
 
@@ -107,8 +105,8 @@
     // ── markup ───────────────────────────────────────────────────────────────
     function resHtml() {
         var p = P(); if (!p) return '';
-        var tools = '<span class="wpg-seg" role="group" aria-label="Valve chart view"><button type="button" data-act="wpg_view" data-v="design">Design</button><button type="button" data-act="wpg_view" data-v="diag">Diagnosis</button></span> ' +
-            '<span class="wpg-seg" role="group" aria-label="Depth axis"><button type="button" data-act="wpg_depth" data-v="tvd">TVD</button><button type="button" data-act="wpg_depth" data-v="md">MD</button></span>';
+        var tools = '<span class="wp-seg wpg-seg" role="group" aria-label="Valve chart view"><button type="button" data-act="wpg_view" data-v="design">Design</button><button type="button" data-act="wpg_view" data-v="diag">Diagnosis</button></span> ' +
+            '<span class="wp-seg wpg-seg" role="group" aria-label="Depth axis"><button type="button" data-act="wpg_depth" data-v="tvd">TVD</button><button type="button" data-act="wpg_depth" data-v="md">MD</button></span>';
         return CSS + p.view('valves', p.card('Gas-lift valves — design, throughput and diagnosis',
             '<div class="wp-kpis" id="wpg_kpi" aria-live="polite"></div>' +
             '<div class="chart-wrap"><canvas id="wp_cv_glv" tabindex="0" aria-label="Gas-lift valve chart: pressure against depth with the casing and tubing lines and a knob per valve; drag a knob up or down to move the valve"></canvas></div>' +

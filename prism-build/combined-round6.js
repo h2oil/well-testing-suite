@@ -475,6 +475,14 @@
   }
   function TITLE(kw) {                                 // where the title does not fit, and on a narrow page, the header shows the short name of the menu row (data-short); the text itself never changes
     var h = $('pgTitle'); if (!h || !h.classList) return; h.classList.remove('is-short'); if (h.getAttribute('data-short') && (kw === 's' || h.scrollWidth > h.clientWidth + 1)) h.classList.add('is-short');
+    MARK();
+  }
+  // the mark beside the title: where "⚠ Inputs changed" has no room it says "⚠ Old". The words in the page and the tooltip stay (the host writes them), only what is seen gets shorter.
+  function MARK() { var c = $('pgStaleChip'); if (!c || !c.classList || !real(c)) return; c.classList.remove('is-brief'); if (c.scrollWidth > c.clientWidth + 1) c.classList.add('is-brief'); }
+  function MARKS() {
+    var h = $('pgTitle'), host = h && h.parentNode, s; if (!HAS || !host || host.nodeType !== 1 || !G.MutationObserver || !D.head || !D.head.appendChild) return;
+    s = D.createElement('style'); s.textContent = '.page-header .v5-stale-chip.is-brief{font-size:0;min-width:46px}.page-header .v5-stale-chip.is-brief::before{content:"\\26A0  Old";font-size:11px;line-height:18px}'; D.head.appendChild(s);
+    new G.MutationObserver(MARK).observe(host, { childList: true });
   }
   var PANE = '[data-wts-pane],[data-wts-sub],[data-wts-view]';
   function over(el, body) {                            // what stands over el: inside its own pane, and what stands over that pane and belongs to no tab (small tabs, a heading, padding), up to the box of the panes
@@ -830,7 +838,7 @@
     if (G.addEventListener) G.addEventListener('resize', function () { SIDE._turn(); LAYOUT(); });
   }
   function person(e) { return !!(e.isTrusted || (e.detail && e.detail.user)) && !!(e.target && e.target.closest && !e.target.closest('[data-rp-nosnap],#sidebar')); }
-  function start() { HEADER._init(); SIDE._init(); cloudSays(); var m = MAIN(); if (m && m.nodeType === 1 && G.ResizeObserver) new G.ResizeObserver(LAYOUT).observe(m); LAYOUT(); }
+  function start() { MARKS(); HEADER._init(); SIDE._init(); cloudSays(); var m = MAIN(); if (m && m.nodeType === 1 && G.ResizeObserver) new G.ResizeObserver(LAYOUT).observe(m); LAYOUT(); }
 
   G.WTS_panes = PANES; G.WTS_sidebar = SIDE; G.WTS_header = HEADER; G.WTS_takeFrom = TAKEFROM;
   G.WTS_ui = { strip: STRIP, asSet: asSet, committed: committed, settle: settle, refuse: REFUSE, answers: ANSWERS, stale: STALE, staleWhy: staleWhy, menu: MENU, rows: ROWS, closeMenus: closeMenus, more: moreRows, seg: SEG, bar: BAR, text: TEXT, fold: FOLD, room: room, refit: REFIT, layout: LAYOUT, note: NOTE, done: DONE, ask: ASK, clear: CLEAR, say: SAY, take: TAKE, slide: slide, num: num, markOnPress: MARKPRESS,

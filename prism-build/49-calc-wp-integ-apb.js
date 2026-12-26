@@ -333,7 +333,7 @@
         if (!out.open && L.allowable != null && pmax <= L.allowable && pmax > LIMITS.nearFrac * L.allowable)
             warnings.push(_w('NEAR_LIMIT', 'Annulus ' + name + ': the highest pressure ' + _r(pmax, 1) + ' psig is within 10 % of the allowable ' + _r(L.allowable, 1) + ' psig.', { p: pmax, lim: L.allowable }));
         if (!out.open && L.collapseInner == null) warnings.push(_w('COLLAPSE_RATING_NEEDED', 'Annulus ' + name + ': the inner string has no collapse rating — collapse rating needed (enter it on ① Well & pipe).'));
-        if (!out.open && L.maasp == null) warnings.push(_w('NO_MAASP', 'Annulus ' + name + ': no annulus pressure limit (MAASP) entered on Well Performance ① — checked against the ratings only.'));
+        if (!out.open && L.maasp == null) warnings.push(_w('NO_MAASP', 'Annulus ' + name + ': no annulus pressure limit (MAASP) entered on Nodal Analysis, Annuli — checked against the ratings only.'));
         return out;
     }
     function _annGrad(I, name) {

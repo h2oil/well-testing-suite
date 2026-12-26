@@ -39,8 +39,8 @@ module.exports = {
     'prism/*': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },
     oilgas: { '1440x900': 1.3, '1280x720': 1.7, '1366x768': 1.7, '1366x633': 2 },
     solgor: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
-    wellperf: { '1440x900': 8.4, '1280x720': 10.5, '1366x768': 9.8, '1366x633': 11.3 },
-    'wellperf/*': { '1440x900': 8.8, '1280x720': 11.5, '1366x768': 10.7, '1366x633': 12.4 },
+    wellperf: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },      // 6.5: every step and every small tab; long results scroll in their own box
+    'wellperf/*': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },
     oilipr: { '1440x900': 1.1, '1280x720': 1.3, '1366x768': 1.3, '1366x633': 1.5 },
     gasdeliv: { '1440x900': 1.7, '1280x720': 2.1, '1366x768': 1.9, '1366x633': 2.3 },
     gaslift: { '1440x900': 2.8, '1280x720': 3.5, '1366x768': 3.5, '1366x633': 3.8 },
@@ -129,7 +129,6 @@ module.exports = {
       vdrop: { small: 4 },
       welldyn: { small: 35, stretched: 21 },
       wellos: { small: 11 },
-      wellperf: { small: 67 },
       wells: { small: 1 },
     },
     keys: {
@@ -140,7 +139,6 @@ module.exports = {
       modbus: { 'far first field': 1 },
       welldyn: { 'far first field': 1 },
       wellos: { 'far first field': 1 },
-      wellperf: { 'far first field': 1, covered: 22 },
       wells: { 'far first field': 1 },
       wts: { 'far first field': 1 },      // the bar of a running test stands before the values
     },
@@ -148,7 +146,6 @@ module.exports = {
       integrity: { contrast: 6 },
       testlog: { contrast: 14 },
       wellos: { contrast: 14 },
-      wellperf: { contrast: 1 },
     },
     app: {},
   },

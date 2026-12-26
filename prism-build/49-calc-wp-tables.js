@@ -55,7 +55,7 @@
 
     // ── markup ────────────────────────────────────────────────────────────────
     var CSS = '<style>' +
-        '#wp_root #wp_ltsum:empty{display:none}#wp_root .wplt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:4px 14px}#wp_step_7 .fg-item label{font-size:12px;text-transform:none;letter-spacing:0;color:var(--text2);font-weight:500;margin:0}#wp_step_7 .fg-item :is(input,select){height:28px;padding:2px 7px;font-size:13px}#wp_step_7 .fg-item{margin:0}' +
+        '#wp_root #wp_ltsum:empty{display:none}#wp_root .wplt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:4px 14px}#wp_step_7 .wplt-ax .fg-item label{font-size:12px;text-transform:none;letter-spacing:0;color:var(--text2);font-weight:500;margin:0}#wp_step_7 .fg-item :is(input,select){height:28px;padding:2px 7px;font-size:13px}#wp_step_7 .fg-item{margin:0}' +
         '#wp_root .wplt-ax{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:8px;align-items:end;min-width:0}#wp_root .wplt-ax>div{min-width:0}' +
         '#wp_root .wplt-ax input,#wp_root .wplt-ax select{width:100%;min-width:0}' +
         '#wp_root .wplt-axes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:4px 18px;margin-top:6px}' +
@@ -84,7 +84,7 @@
         var lift = CSS +
             '<div class="card wp-card rp-skip" id="wplt_card"><div class="wp-card-h"><div class="card-title">Lift-curve tables</div><span class="wp-tools rp-skip"><span class="wp-chip" id="wplt_kind">producer</span></span></div>' +
             '<div class="wp-note rp-skip">BHP at the datum for every combination of rate, THP, water fraction, gas fraction and lift quantity — one top-down traverse each with the model\'s correlation, temperature model, tuning and deviated path (the THP is the boundary: no choke, flowline or separator). Export in the lift-curve table text format (producer / injector) or as CSV. Axis values are in the table\'s field units: rates STB/d (gas Mscf/d), THP psia, WC fraction, WGR and OGR STB/Mscf, GOR and GLR Mscf/STB, lift gas Mscf/d.</div>' +
-            '<div class="wplt-grid rp-skip">' +
+            '<div class="fg wts-line rp-skip">' +
             '<div class="fg-item"><label for="wplt_no">Table number</label><input id="wplt_no" type="number" min="1" step="1" value="1"></div>' +
             '<div class="fg-item"><label for="wplt_datum">Datum MD (ft) — blank = mid-perforations</label><input id="wplt_datum" type="number" step="any" inputmode="decimal" value="" placeholder="mid-perforations"><div class="wp-hint" id="wplt_datumtvd" aria-live="polite"></div></div>' +
             '</div>' +
@@ -99,7 +99,7 @@
             '<div id="wplt_job" class="rp-skip"></div></div>', pvt =
             '<div class="card wp-card" id="wplt_pvtcard"><div class="card-title">PVT table export</div>' +
             '<div class="wp-notes rp-skip">Rs, Bo, μo, co, Z, Bg, μg, Bw, μw and densities against pressure at the reservoir temperature, from the same fluid path as the traverse; the bubble point is always a row. CSV in the page\'s unit system; the black-oil PVT table text format (live oil, dry gas, water) in field units.</div>' +
-            '<div class="wplt-pv rp-skip" style="margin-top:10px"><div class="fg-item"><label for="wplt_pvtn">Pressures</label><input id="wplt_pvtn" type="number" min="6" max="40" step="1" value="15"></div>' +
+            '<div class="wplt-pv rp-skip" style="margin-top:10px"><div class="fg wts-line"><div class="fg-item"><label for="wplt_pvtn">Pressures</label><input id="wplt_pvtn" type="number" min="6" max="40" step="1" value="15"></div></div>' +
             '<div class="wp-btns" style="margin-top:0"><button type="button" class="wts-b" data-lt="pvtcsv">Download PVT CSV</button><button type="button" class="wts-b" data-lt="pvttxt">Download PVT tables (text)</button></div></div>' +
             '<div class="wplt-meta" id="wplt_pvtmeta" aria-live="polite"></div></div>';
         return { lift: lift, pvt: pvt, res: '<div class="card wp-card" id="wplt_rescard"><div class="card-title">Lift-curve tables</div><div class="wplt-res" id="wplt_res"></div></div>' };

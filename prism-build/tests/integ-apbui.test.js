@@ -70,7 +70,7 @@ module.exports = [
     run(app, assert) {
       built(app, assert); setup(app);
       const t = txt(app.el('ig_apb_res'));
-      assert.match(t, /5,993\.6/, 'chain pressure'); assert.match(t, /6,528/, 'allowable'); assert.match(t, /MAASP \(Well Performance ①\)\s*6,528/);
+      assert.match(t, /5,993\.6/, 'chain pressure'); assert.match(t, /6,528/, 'allowable'); assert.match(t, /MAASP \(Nodal Analysis, Annuli\)\s*6,528/);
       assert.match(t, /✓ Annulus A: the build-up 5,994 psig is within the allowable 6,528 psi, margin 534 psi/);
       assert.match(t, /⚠ Annulus A: the highest pressure .* within 10 %/, 'NEAR_LIMIT shown');
       assert.ok(t.indexOf(PROV) !== -1 && t.indexOf('screening — not a design certification') !== -1, 'labels');

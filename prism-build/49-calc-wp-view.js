@@ -483,7 +483,7 @@
         }
 
         // handles
-        st.handleHits = [];
+        st.handleHits = []; var tags = [];
         (sp.handles || []).forEach(function (h, i) {
             var hx, hy, focus = st.focusHandle === i, active = st.drag && st.drag.handle === i, col = h.color || T.accent;
             if (h.kind === 'point' || h.kind === 'pointXY') { hx = toX(h.x); hy = toY(h.value); }
@@ -535,7 +535,12 @@
             else if (h.kind === 'railX') { tx = _clamp(hx - tw / 2, 2, cw - tw - 2); ty = hy + 15; }
             else if (h.kind === 'pointX') { tx = _clamp(hx - tw / 2, P.x + 2, P.x + P.w - tw - 2); ty = hy - r - 12; }
             else if (h.kind === 'lineX') { tx = (hx + r + 6 + tw > P.x + P.w) ? hx - r - 6 - tw : hx + r + 6; ty = hy; }
-            else { tx = hx + r + 6; ty = hy - 14; }
+            else {
+                // several knobs close together: the first free place round the knob; with none left the name shows while the knob is held
+                var at = [[hx + r + 6, hy - 14], [hx + r + 6, hy], [hx + r + 6, hy + 14], [hx - r - 6 - tw, hy - 14], [hx - r - 6 - tw, hy], [hx - r - 6 - tw, hy + 14]], free = at.filter(function (q) { return q[0] > P.x && q[0] + tw < cw && !tags.some(function (g) { return q[0] < g.x1 && q[0] + tw > g.x0 && q[1] - 8 < g.y1 && q[1] + 8 > g.y0; }); })[0];
+                if (!free && !active && !focus && tags.length) { st.handleHits.push({ i: i, x: hx, y: hy, r: r + 7 }); return; }
+                tx = (free || at[0])[0]; ty = (free || at[0])[1]; tags.push({ x0: tx, x1: tx + tw, y0: ty - 8, y1: ty + 8 }, { x0: hx - r, x1: hx + r, y0: hy - r, y1: hy + r });
+            }
             if (h.kind !== 'railX' || active || focus) {
                 ctx.fillStyle = T.bg; ctx.globalAlpha = 0.85; ctx.fillRect(tx, ty - 8, tw, 16); ctx.globalAlpha = 1;
                 ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.fillText(txt, tx + 5, ty);

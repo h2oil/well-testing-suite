@@ -12901,10 +12901,10 @@ function open(t) { return { t: 'Select **' + t + '** in **Production & Reservoir
 function hub(t) { return { t: 'Open the **Well Performance** hub in **Production & Reservoir**, then the **' + t + '** tab.', shot: 'view' }; }
 
 function W(l, id, d, t) { return inp(l, 'wp_' + id, d, t); }
-function ws(id, t, alt, ex, more) { return { id: id, view: 'desktop', target: t, alt: alt, caption: alt, setup: [{ click: '#wp_steps [data-ex=' + ex + ']' }].concat(more || []) }; }
+function ws(id, t, alt, ex, more) { return { id: id, view: 'desktop', target: t, alt: alt, caption: alt, setup: [{ click: '#wp_exp [data-ex=' + ex + ']' }].concat(more || []) }; }
 function wj(id, t, alt, ex, n, click, done, pre, view, sc) {
   var j = { done: done }; if (click) j.click = click;
-  var o = ws(id, t, alt, ex, [{ click: '#wp_steps [data-step="' + n + '"]' }].concat(pre || [], [{ action: 'wpJob', args: j }, { scroll: sc || t }]));
+  var o = ws(id, t, alt, ex, [{ action: 'wpView', args: n }].concat(pre || [], [{ action: 'wpJob', args: j }], sc ? [{ scroll: sc }] : []));
   o.mask = ['#wp_steps']; o.padTop = 0; if (view) o.view = view; return o;
 }
 var wellperf = {
@@ -12914,16 +12914,16 @@ var wellperf = {
   what: ['The crossing of the inflow (IPR) and the outflow is the operating point. The lift marches on the inclination of each segment: gravity on TVD, friction on MD.',
   'The top block updates on every solve and goes into the report.'],
   when: ['Before a test: the rate and wellhead pressure at a choke.', 'After a test: do the rate, THP and gauge agree?', 'Gas wells: does it load up, and where?'],
-  steps: ['**Oil**, **Gas**, **Horizontal**, **Layers**, **Injector**, **ESP** or **Gas lift** loads an example.',
+  steps: ['**Examples ▾** loads a sample well. The line on top holds the values you change most: press one, type, Enter.',
   '① **Fluid**: type, gravity, [[glossary#gor|GOR]] and water cut (CGR and WGR for gas).',
-  '② **Reservoir**: inflow model (horizontal, fractured, layers, injector: provisional), p̄r (never defaulted), or **Import from PRiSM** / **Build-up Surveillance**.',
-  '③ **Well**: survey, strings, restrictions, perforations, temperature (**Paste from a spreadsheet**), or a [[glossary#dfit|DFIT]] test (**Import well geometry from a DFIT test**).',
+  '② **Reservoir**: inflow model (horizontal, fractured, layers, injector: provisional), p̄r (never defaulted), or **Take from ▾**: PRiSM, Build-up Surveillance.',
+  '③ **Well**: survey, strings, restrictions, perforations, temperature (**Paste…** reads a spreadsheet), or a [[glossary#dfit|DFIT]] test (**Take from ▾**); **Annuli**: the pressure limits.',
   '④ **Lift**: natural flow, gas lift or ESP.',
   { t: '⑤ **System**: node, surface [[glossary#bean|bean]] or fixed wellhead pressure, separator, flowline.', shot: 'sys' },
-  'Drag a handle (p̄r, THP, bean, WC) on the system plot. A slow case shows **Solve now**.',
-  'Read the **Checks** and the **Traverse** (**TVD** or **MD**); gas: the **Liquid loading** tab.',
+  'Drag a handle (p̄r, THP, bean, WC) on the **System plot**. The orange button at the top right runs the open tab.',
+  'Read **Checks** and **Profile** (**TVD** or **MD**); gas: **Liquid loading** in Profile.',
   '⑥ **Match**: tests, then **Compare and QC**. **Tune to the tests** fits lift multipliers to the gauges.',
-  { t: '⑦ **Report**: notes, **Export CSV bundle**, **Lift-curve tables**, **PVT table export** ([[wellperf#tables|Tables]]). **Run all wells** solves every well of the project, each from its own saved inputs; no well is changed.', shot: 'wells' }],
+  { t: '⑦ **Studies**: choose one, run it. **All wells** solves every well of the project from its own saved inputs; no well is changed.', shot: 'wells' }, '⑧ **Report**: **Notes**, **Lift-curve tables**, **PVT table** ([[wellperf#tables|Tables]]). **CSV bundle** is in PDF ▾.'],
   inputs: [W('Fluid type', 'ftype', 'Oil'), W('Oil / condensate gravity', 'api', '35'), W('Gas specific gravity', 'sgg', '0.65'), W('Producing GOR', 'gor', '{{500|gor}}'),
   W('Water cut', 'wc', '0 %'), W('Inflow model', 'ipr', 'PI'), W('Average reservoir pressure p̄r', 'pr', null, 'Absolute; never defaulted.'),
   W('Productivity index J', 'ip_J', null, 'Each model shows its own parameters.'), inp('Survey stations', null, null, 'MD, inclination, azimuth (or MD, TVD); minimum curvature. Empty azimuth: as above. No inclination: marked, not used, lost on reload. Paste: the header names columns and unit; an unclear paste is refused.'),
@@ -12932,12 +12932,12 @@ var wellperf = {
   W('Surface choke in line', 'choke', 'On'), W('Choke bean', 'bean', '32'), W('Wellhead pressure (fixed)', 'thp', null, 'No choke in line.'),
   W('Separator pressure', 'psep', '{{100|pressureG}}'), W('Target rate', 'tq', null, 'For Solve the design.'), W('Well', 'corr_well', 'Default for the fluid', 'Vertical lift correlation.'),
   inp('Wellhead rating', 'wpt_rate_wh', null, 'Checks the shut-in pressure.')],
-  notDocumented: [{ pattern: '^wpv?_pl_', why: 'Well path plan card (part plan)' }, { pattern: '^wpls_sys$|^wpl_|^wp_(sggBasis|fpsep|ftsep|sgw|sal|n2|co2|h2s|pbUser|bc|cgr|wgr|tres|respb|ip_[A-Za-z]+|rvmode|pdew|emul\\w*)$|^wp_corr_(?!well$|line$)[a-z]+$|^wplt|^wp_gld_', why: 'details, export' },
+  notDocumented: [{ pattern: '^wpv?_pl_', why: 'Well path plan card (part plan)' }, { pattern: '^wts_t_|^wp_(takeb|sendb|exb|solve|how)$', why: 'tabs, tools' }, { pattern: '^wpls_sys$|^wpl_|^wp_(sggBasis|fpsep|ftsep|sgw|sal|n2|co2|h2s|pbUser|bc|cgr|wgr|tres|respb|ip_[A-Za-z]+|rvmode|pdew|emul\\w*)$|^wp_corr_(?!well$|line$)[a-z]+$|^wplt|^wp_gld_', why: 'details, export' },
   { pattern: '^wp_pastet_|^wpv_|^wpe_|^wpt_(rate_tht|beans)$|^wp_(go_welldyn(_k)?|path|datum|datumOff|perfTop|perfBot|surfT|thtMeas|heat|Ubasis|tprod|ke|alpha|dwb|lift|tamb|ckcorr|tkind|corr_line|mult_hl|mult_f|eroC|stepFt|refine|m_solve|notes|cksub|ckcd|ckrf|(gl|esp)_[a-z]+)$', why: 'defaults, options, studies' }],
-  outputs: [o('KPI strip', 'Rate, BHP, THP, THT, drawdown, GOR, WC, loading, erosion and hydrate margins.'), o('Well', 'Section and plan view coloured by a property; hover for MD, TVD, p, T; click to edit.'),
+  outputs: [o('Answers', 'Rate, BHP, THP, THT, drawdown, GOR, WC, loading, erosion and hydrate margins.'), o('Well', 'Section and plan view coloured by a property; hover for MD, TVD, p, T; click to edit.'),
   o('System — inflow and outflow', 'Curves, operating point, q_s, drag handles.'), o('Pressure-loss breakdown', 'Adds up to p̄r minus the separator pressure.'),
-  o('Traverse', 'p and T against depth; Correlations, Flow-regime map, Liquid loading, Choke, Sensitivity, Bean schedule.')],
-  verdicts: [vd('⚠', 'correlations differ', 'Enter pb.'), vd('✓', 'Stable operating point', 'It holds.'), vd('✗', 'Unstable operating point', 'It cannot hold.'), vd('✓', 'above the static stability limit', 'Clear of q_s.'), vd('⚠', 'within 10 % of the static', 'May head or load up.'), vd('✗', 'No operating point', 'Read the reason.'), vd('✗', 'p̄r needed', 'Enter it in ②.'), vd('✗', 'Liquid loading', 'Smaller string or lower THP.'), vd('⚠', 'Close to loading', 'Small margin.'), vd('✓', 'above the critical rate', 'Unloads.'), vd('✓', 'erosional velocity', 'Below 80 %.'), vd('⚠', 'erosional velocity', '80–100 %.'), vd('✗', 'erosional velocity', 'Too fast.'), vd('✓', 'Hydrate margin', 'Ample.'), vd('⚠', 'Hydrate margin only', 'Plan inhibition ([[cheminj]]).'), vd('✗', 'Hydrate risk', 'Inhibit or heat.'), vd('✓', 'Shut-in wellhead', 'Within the rating.'), vd('⚠', 'Shut-in wellhead', 'Near the rating.'), vd('✗', 'Shut-in wellhead', 'Over the rating.'), vd('✓', 'Flowing wellhead temperature', 'Within the rating.'), vd('✗', 'Flowing wellhead temperature', 'Over the rating.'), vd('✓', 'inside the published data range', 'No extrapolation.'), vd('⚠', 'outside the data range', 'Extrapolation.'), vd('✓', 'any inclination', 'Flowline.'), vd('✓', 'not used', 'Wet gas.'), vd('⚠', 'provisional', 'Not verified against a published example; never a default.'), vd('⚠', 'below the bubble point', 'Use Vogel or composite.'), vd('✓', 'gives the target rate', 'Adopt it.')],
+  o('Profile', 'P and T against depth; Correlations, Flow map, Liquid loading, Choke.')],
+  verdicts: [vd('⚠', 'correlations differ', 'Enter pb.'), vd('✓', 'Stable operating point', 'It holds.'), vd('✗', 'Unstable operating point', 'It cannot hold.'), vd('✓', 'above the static stability limit', 'Clear of q_s.'), vd('⚠', 'within 10 % of the static', 'May head or load up.'), vd('✓', ', complete', 'The step has its values.'), vd('✗', 'No operating point', 'Read the reason.'), vd('✗', 'p̄r needed', 'Enter it in ②.'), vd('✗', 'Liquid loading', 'Smaller string or lower THP.'), vd('⚠', 'Close to loading', 'Small margin.'), vd('✓', 'above the critical rate', 'Unloads.'), vd('✓', 'erosional velocity', 'Below 80 %.'), vd('⚠', 'erosional velocity', '80–100 %.'), vd('✗', 'erosional velocity', 'Too fast.'), vd('✓', 'Hydrate margin', 'Ample.'), vd('⚠', 'Hydrate margin only', 'Plan inhibition ([[cheminj]]).'), vd('✗', 'Hydrate risk', 'Inhibit or heat.'), vd('✓', 'Shut-in wellhead', 'Within the rating.'), vd('⚠', 'Shut-in wellhead', 'Near the rating.'), vd('✗', 'Shut-in wellhead', 'Over the rating.'), vd('✓', 'Flowing wellhead temperature', 'Within the rating.'), vd('✗', 'Flowing wellhead temperature', 'Over the rating.'), vd('✓', 'inside the published data range', 'No extrapolation.'), vd('⚠', 'outside the data range', 'Extrapolation.'), vd('✓', 'any inclination', 'Flowline.'), vd('✓', 'not used', 'Wet gas.'), vd('⚠', 'provisional', 'Not verified against a published example; never a default.'), vd('⚠', 'below the bubble point', 'Use Vogel or composite.'), vd('✓', 'gives the target rate', 'Adopt it.')],
   example: { title: 'The Oil example', setup: ['Vertical, mid-perf {{8000|length}}, tubing ID {{2.441|lengthSmall|3}}, WC 30 %, p̄r {{3000|pressure}}, J {{2|productivityIndex}}, bean 32, separator {{100|pressureG}}.'],
   result: ['{{914|liquidRate}} at {{2543|pressure}}; THP {{320|pressureG}}; q_s {{319|liquidRate}}, tubing-curve minimum {{561|liquidRate}}.'],
   check: { kind: 'compute', fn: 'WTS_wp_system.solve', input: { fluid: { type: 'oil', api: 35, sgg: 0.65, gor: 500, wc: 0.3, sgw: 1.07, psep_psig: 100, tsep_F: 80 },
@@ -12946,15 +12946,15 @@ var wellperf = {
     surface: { choke: { present: true, bean64: 32 }, psep_psig: 100, flowline: [{ len: 2000, id: 3, dz: 0 }] } },
     expect: { ok: true, 'op.q': 913.9, 'op.p': 2543.1, 'qs.q': 318.6, 'vlpMin.q': 560.9, 'surface.thp_psig': 320.4 } } },
   parts: [{ id: 'stability', title: 'Stability', what: ['q_s is the lowest stable rate: below it the well dies or heads. The tubing-curve minimum is an older, stricter rule; a point between them is stable.'] }, { id: 'loading', title: 'Liquid loading', what: ['Gas wells: the critical rate (Turner, Coleman or Li, provisional) is checked at every node, wellhead to shoe; the worst depth is shown. A wider casing below the shoe is information.'] },
-  { id: 'match', title: 'Comparison and QC', what: ['Tests with a gauge rank the correlations by their error there (All used tests: RMS; pick a test for traverses); QC codes flag bad tests. A test can back-calculate p̄r, J or [[glossary#skin|skin]].'] }, { id: 'design', title: 'Design', steps: ['**Solve for**: **Bean or THP for a target rate**; enter the **Target rate**.', 'Select **Solve the design**, then **Use this bean**.', '**Bean schedule** solves each bean of the **Bean list**.'] },
-  { id: 'pvt', title: 'PVT correlations', what: ['**Fluid properties** in ① overlays each black-oil correlation; drag the pb handle. Provisional ones are dashed.'] },
-  { id: 'labmatch', title: 'PVT lab match', what: ['**PVT lab data** in ①: lab temperature, basis (flash or differential), lab bubble point and a table of pressure with Rs, Bo and μo. **Match to the lab data** fits pb by a one-point factor, then Rs below pb, Bo and μo each as a·y + b (least squares on relative errors). Every black-oil correlation and viscosity pair is ranked against the points.',
+  { id: 'match', title: 'Comparison and QC', what: ['Tests with a gauge rank the correlations by their error there (All used tests: RMS; pick a test for traverses); QC codes flag bad tests. A test can back-calculate p̄r, J or [[glossary#skin|skin]].'] }, { id: 'design', title: 'Design', steps: ['**Solve for**: **Bean or THP for a target rate**; enter the **Target rate**.', 'Select the main button (**Solve for** and your rate), then **Use this bean**.', '⑦ **Bean schedule** solves each bean of the **Bean list**.'] },
+  { id: 'pvt', title: 'PVT correlations', what: ['**Properties** in ① overlays each black-oil correlation; drag the pb handle. Provisional ones are dashed.'] },
+  { id: 'labmatch', title: 'PVT lab match', what: ['**Lab match** in ①: lab temperature, basis (flash or differential), lab bubble point and a table of pressure with Rs, Bo and μo. **Match to the lab data** fits pb by a one-point factor, then Rs below pb, Bo and μo each as a·y + b (least squares on relative errors). Every black-oil correlation and viscosity pair is ranked against the points.',
   'The Rs shift tapers as b·min(1, p / pb), so Rs at stock-tank and separator pressures stays the correlation\'s. Differential data with a separator test are adjusted to flash (provisional). Apply sends the matched set into every solve.'] },
   { id: 'rv', title: 'Condensate and emulsion', what: ['Gas-condensate, **Condensate model**: wet gas with no mass transfer (default), or a modified black oil with an Rv table (provisional): the condensate still in the gas against pressure, from a lab constant-volume depletion (Rv ≤ CGR). Above the dew point all of it is vaporised; blank dew point = where Rv reaches the CGR.',
   'Oil with water, **Liquid viscosity**: the volume-weighted oil + water mixture (default); for a stable water-in-oil emulsion the Woelflin curves (loose, medium, tight), Brinkman (both provisional) or a table of μ_em / μo against water cut.'] },
-  { id: 'corr', title: 'Correlations and flow regimes', what: ['**Correlations** (Traverse): each one marched from the solved THP (BHP spread, **Use**). **Flow-regime map**: four maps.',
+  { id: 'corr', title: 'Correlations and flow regimes', what: ['**Correlations** (Profile): each one marched from the solved THP (BHP spread, **Use**). **Flow map**: four maps.',
   'Five more lift correlations, all provisional: Orkiszewski (1967); Aziz, Govier and Fogarasi (1972); Mukherjee and Brill (1985, by inclination, also for flowlines); Ansari et al. (1994, mechanistic); Hasan and Kabir (1988, [[glossary#driftflux|drift flux]]). Orkiszewski and Hasan-Kabir jump at their published pattern boundaries; the traverse warns.',
-  '**Per-section correlations** in ⑤: rows by MD interval or inclination band (degrees from vertical). The first row covering a part of the path sets its correlation; the well correlation applies elsewhere. Drag a boundary on the Traverse plot, or use **Deviated → Mukherjee-Brill** or **Mechanistic by inclination**.'] },
+  '**Per-section correlations** in ⑤: rows by MD interval or inclination band (degrees from vertical). The first row covering a part of the path sets its correlation; the well correlation applies elsewhere. Drag a boundary on the Profile plot, or use **Deviated → Mukherjee-Brill** or **Mechanistic by inclination**.'] },
   { id: 'temp', title: 'Flowing temperature', what: ['**Heat-transfer relaxation (Ramey / Hasan-Kabir)** on the true inclination against the TVD geotherm. **Fit U to the test THT**.',
   '**Heat-transfer layers (U by depth)**, for the relaxation and the enthalpy balance: MD ranges with their own U and k_e (an insulated or riser section); the overall U (③) applies elsewhere.',
   '**Enthalpy balance** (provisional) marches the energy along the well; the energy budget shows the heat to the earth, Joule-Thomson, gravity and kinetic parts. With gas lift or an ESP it falls back to the relaxation.'] },
@@ -12963,22 +12963,22 @@ var wellperf = {
   inp('Fractured well (oil, gas)', null, null, 'Half-length xf and conductivity F_cD as a skin (Prats / Cinco-Ley); gas adds the non-Darcy coefficient D.'), inp('Transient', null, null, 'Line source at a flowing time: k, h, φ, ct, rw, time, skin; J falls with time.'),
   inp('Multilayer commingled', null, null, 'A row per layer: depth, p̄r and J (or the gas a and b, or k·h and skin); crossflow and thief layers reported.'), inp('Injector', null, null, 'Injectivity index (or k, h, skin) with a fracture-pressure limit; the rate at the limit is the maximum.'),
   inp('Build-up Surveillance', null, null, 'Takes k, h and skin and the [[glossary#pstar|extrapolated pressure]] of the stored build-up, moved to mid-perforations. Check p̄r: p* is higher in a bounded reservoir.')] },
-  { id: 'choke', title: 'Choke', what: ['A critical correlation (Gilbert, Ros, Baxendell, Achong) or Sachdeva. **Sub-critical flow**: conservative bound (default) or continuous Sachdeva (provisional). The **Choke** tab: rate against downstream pressure; **Fit** matches Sachdeva to a critical correlation.'] },
-  { id: 'gaslift', title: 'Gas lift (quick look)', what: ['Lift gas enters at the deepest point the casing pressure reaches above the packer. **Run the gas-lift performance curve**: rate against lift-gas rate, optimum and economic points; drag the injection-rate or packer handle.'] }, { id: 'study', title: 'Two variables and tubing size', what: ['A **Second variable** gives a rate line per value and a heat-map table: select a cell, then **Use these values**. **Tubing size (catalogue scan)** lists each size with rate, stability, loading margin and erosion ([[course#wp2|course exercise 2]]).'] },
-  { id: 'tune', title: 'VLP tuning', what: ['**Tune to the tests** fits the holdup multiplier m_h (0.8–1.25) to the gauges, and the friction multiplier m_f (0.7–1.5) only when the test rates span 2:1. Tuned and untuned traverses are drawn against the gauges; **Apply to the model** uses them in every solve. See the [[wpcourse|Well performance course]].'] }, { id: 'studies', title: 'Studies', what: ['Jobs on the **Studies** card, run on the current model. Each tab keeps its result, and the report carries every study that has one.'],
-  steps: [{ t: '**Operating envelope**: enter the limits (drawdown, minimum pwf, facility rate, erosional ratio, pwf above pb). Select **Run the operating envelope**, then drag the point along the curve; release for the bean.', shot: 'env' },
-  '**Depletion forecast**: p̄r per step (water cut and GOR optional), or **Tank material balance (provisional)**. Run it, then move the time slider.',
+  { id: 'choke', title: 'Choke', what: ['A critical correlation (Gilbert, Ros, Baxendell, Achong) or Sachdeva. **Sub-critical flow**: conservative bound (default) or continuous Sachdeva (provisional). **Choke** in Profile: rate against downstream pressure; **Fit** matches Sachdeva to a critical correlation.'] },
+  { id: 'gaslift', title: 'Gas lift (quick look)', what: ['Lift gas enters at the deepest point the casing pressure reaches above the packer. **Run the curve**: rate against lift-gas rate, optimum and economic points; drag the injection-rate or packer handle.'] }, { id: 'study', title: 'Two variables and tubing size', what: ['A **Second variable** gives a rate line per value and a heat-map table: select a cell, then **Use these values**. ⑦ **Tubing size**, **Compare the tubing sizes** lists each size with rate, stability, loading margin and erosion ([[course#wp2|course exercise 2]]).'] },
+  { id: 'tune', title: 'VLP tuning', what: ['**Tune to the tests** fits the holdup multiplier m_h (0.8–1.25) to the gauges, and the friction multiplier m_f (0.7–1.5) only when the test rates span 2:1. Tuned and untuned traverses are drawn against the gauges; **Apply to the model** uses them in every solve. See the [[wpcourse|Well performance course]].'] }, { id: 'studies', title: 'Studies', what: ['Step ⑦: runs on the current model. Each study keeps its result, and the report carries every study that has one.'],
+  steps: [{ t: '**Operating envelope**: enter the limits (drawdown, minimum pwf, facility rate, erosional ratio, pwf above pb). Select **Run the envelope**, then drag the point along the curve; release for the bean.', shot: 'env' },
+  '**Depletion forecast**: p̄r per step (water cut and GOR optional), or **Tank material balance (provisional)**. **Run the forecast**, then move the time slider.',
   '**Tornado**: **Run the tornado**: the rate at the low and high value of each variable, largest swing first.',
-  '**Matrix (3–4 variables)**: values per variable; every combination is solved and the best case is labelled.',
-  '**Cases**: **Save the current inputs as a case** (up to 20 per well), then **Compare the chosen cases**: IPR and outflow on one plot, the rate change and the inputs that differ.'] },
-  { id: 'tables', title: 'Lift-curve and PVT tables', what: ['**Lift-curve tables**: BHP at the datum for every combination of rate, THP, water fraction, gas fraction and lift quantity (lift-gas rate or ESP frequency). Each point is one top-down traverse with the model\'s correlation, temperature, tuning and path; the THP is the boundary (no choke, flowline or separator).',
-  'Datum blank = mid-perforations. Axis values are in the table\'s field units. **PVT table export**: Rs, Bo, μo, co, Z, Bg, μg, Bw, μw and densities against pressure at the reservoir temperature, the bubble point always a row; CSV in the page units, the black-oil PVT text in field units.'],
-  steps: ['Open ⑦ **Report** and choose the table number, datum and the five axes.', '**Fill from the model** suggests values around the operating point; the point count and time show below.',
+  '**Matrix**: values per variable; every combination is solved and the best case is labelled.',
+  '**Cases**: **Save the current inputs as a case** (up to 20 per well), then **Compare the cases**: IPR and outflow on one plot, the rate change and the inputs that differ.'] },
+  { id: 'tables', title: 'Lift-curve and PVT tables', what: ['**Lift-curve tables**: BHP at the datum for every combination of rate, THP, water fraction, gas fraction and lift quantity (lift-gas rate or ESP frequency). Each point is one top-down traverse on the model\'s path; the THP is the boundary (no choke, flowline or separator).',
+  'Axis values are in the table\'s field units. **PVT table**: Rs, Bo, μo, co, Z, Bg, μg, Bw, μw and densities against pressure at the reservoir temperature, the bubble point always a row; CSV in the page units, the black-oil PVT text in field units.'],
+  steps: ['Open ⑧ **Report**, **Lift-curve tables** and choose the table number, datum and the five axes.', '**Fill from the model** suggests values around the operating point; the point count and time show below.',
   { t: '**Run lift table** (a Job) fills every point; then **Download table (text)** (lift-curve table text, producer or injector) or **Download CSV**.', shot: 'ltab' }] },
   { id: 'gldesign', title: 'Gas-lift design', what: ['Unloading valves spaced on the deviated path (MD with TVD) with the model\'s inflow, correlation and flowing temperatures. The design, the Thornhill-Craver port throughput and the stability screening are provisional.',
   'Screening after Asheim (1988): static stability F1 (stable above 1) and injection loop gain F2 (stable below 1); casing heading from the annulus volume is not assessed.',
   'Limits: the operating solve injects at its own point of balance, not at the installed valves (the KPI and schematic say so); the design traverses use a mixed lift-gas gravity.'],
-  steps: ['Load **Gas lift**, or set gas lift in ④ with the injection pressure, rate and packer.', { t: 'Enter the design inputs and select **Design the valves**. Drag a valve along the hole: MD and TVD show.', shot: 'gld' },
+  steps: ['Load the gas-lift example, or set gas lift in ④ with the injection pressure, rate and packer.', { t: 'Enter the design inputs and select **Design the valves**. Drag a valve along the hole: MD and TVD show.', shot: 'gld' },
   'If the operating port passes too little gas, **Use the recommended port**. **Use this design** installs the valves.', '**Diagnosis**: a test with its CHP and lift gas (⑥) finds the operating valve.', 'Paste a flowing gradient survey and **Match the survey**.'],
   inputs: [W('Kickoff pressure (surface)', 'gld_pko', null, 'Casing pressure for the top valve; blank = injection pressure + {{100|pressure}}.'), W('Kill-fluid gradient', 'gld_gs', '{{0.465|pressureGradient|3}}', 'The fluid in the well at kickoff; sets the top valve depth.'),
   W('Design tubing effect', 'gld_ftub', '20 %', 'Surface design line, share of p_so − p_wh.'), W('Pressure drop per valve', 'gld_dpdrop', '{{25|pressure}}', 'Each lower valve opens at this much less casing pressure.'),
@@ -12987,25 +12987,25 @@ var wellperf = {
   { id: 'esp', title: 'ESP', what: ['The pump is a node in the solve. Pump curve: rate against head, efficiency and power per stage at the base frequency (example pump, pasted CSV or the device pump library); affinity laws scale it with frequency (q ∝ f, H ∝ f², P ∝ f³).',
   'Checks: operating range (down- or upthrust), gas at the intake (Turpin), motor load, cable voltage drop, velocity past the motor. The gas criterion, motor and cable basics, natural separation and viscosity correction (both off unless ticked) are provisional.',
   'Not modelled: pump heating, thrust, casing gas, gas-well ESP.'],
-  steps: [{ t: 'Load **ESP**, or set ESP in ④: **Pump setting depth MD**, frequency, stages and the pump curve.', shot: 'esp' }, 'Drag the frequency or stages rail on the plot; the well re-solves.',
-  'Enter the **Target liquid rate**, then **Size the stages** or **Frequency for this rate**.', '**Rate against frequency**: one solve per frequency (a Job); green inside the range, amber in down- or upthrust.'],
+  steps: [{ t: 'Load the ESP example, or set ESP in ④: **Pump setting depth MD**, frequency, stages and the pump curve.', shot: 'esp' }, 'Drag the frequency or stages rail on the plot; the well re-solves.',
+  'Enter the **Target liquid rate**, then **Size the stages** or **Frequency for this rate**.', '**Frequency**, **Run the frequencies**: one solve per frequency (a Job); green inside the range, amber in down- or upthrust.'],
   inputs: [W('Gas separator efficiency', 'esp_sep', null, '0 = no rotary separator.'), W('Pump and motor OD', 'esp_od', '{{4|lengthSmall}}', 'The casing gap for the velocity past the motor.'), W('Motor power (base frequency)', 'esp_hp'),
   W('Motor voltage', 'esp_volt', null, 'Nameplate, for the motor-load check.'), W('Motor current', 'esp_amp', null, 'Nameplate.'), W('Cable', 'esp_awg', '#2', 'Copper; size for the voltage-drop check.'), W('Cable length', 'esp_clen', null, 'Blank = pump MD + {{100|length}}.')] },
-  { id: 'plan', title: 'Well path plan', what: ['The **Well path plan** card in ③ designs the path of this well: **Build-hold** or **S-well** starts a plan from a kick-off depth, a build rate and a target (north, east and TVD from the slot, below the well\'s depth datum). Legs: hold, curve, build to a target, S-curve. Drag a target on the plan view or the vertical section and the plan is designed again.', 'Checks: dogleg severity above the DLS limit (default 10; a second limit at the valves, pump and packer when entered), target missed, target inside the turn (with the smallest build rate that reaches it), not in the plane, tie-in below the survey. Tied to a survey station, the plan keeps the survey above it as it is. A plan with a ✗ is not used as the survey.', '**Use the plan as the survey** writes the planned stations into the survey table after a check against the strings, perforations and equipment depths; **Undo** brings the old survey back. Both are noted in the job journal. The adopted doglegs reach the bending term of [[integrity]] with no extra switch. **Compare survey to plan** shows the distance of each station. Targets keep the datum they were entered on: after a datum change **Keep targets in place** moves them. **Scan offset wells** gives the centre-to-centre distance to the other wells on the pad that have a slot (all wells with the box); with position uncertainty on (your coefficients) a separation factor — provisional screening, not an anti-collision approval. **Show 3D** draws the paths in 3D, or a flat view where 3D is not available.'] },
-  { id: 'wcd', title: 'Open-flow rate', what: ['[[glossary#wcd|Worst-case discharge]]: **Run worst-case discharge** in ⑤ flows each path (tubing, annulus, open hole) with no choke or flowline, from the lowest stable exit pressure, sonic-checked for gas. Monte Carlo on the uncertain inputs: P90 / P50 / P10, a weighted rate, the sandface AOF as a bound. Provisional screening, not a regulatory figure; [[wellkill]] takes it for a [[glossary#dynkill|dynamic kill]].'] },
-  { id: 'screen', title: 'Lift screening', what: ['**Lift screening** in ④ (provisional: indicative ranges after Brown (1982) and Clegg, Bucaram and Hein (1993); a screening aid, not a design). One matrix per solve: natural flow, gas lift, ESP, rod pump, progressing-cavity pump, jet pump and plunger lift against the well, deviation, dogleg and depth first. The pump-setting window (MD and TVD) is bracketed on the schematic.',
-  '**Compare the lift rates**: natural flow, optimum gas lift at the ④ injection pressure (else the **Screening injection pressure**, blank = {{1000|pressureG}}) and ESP, with the **Pump potential at pwf**. Rod pump, PCP, jet pump and plunger lift are screened only (no rate model).'] }],
+  { id: 'plan', title: 'Well path plan', what: ['**Path plan** in ③ designs the path of this well: **Build-hold** or **S-well** starts a plan from a kick-off depth, a build rate and a target (north, east and TVD from the slot, below the well\'s depth datum). Legs: hold, curve, build to a target, S-curve. Drag a target on the plan view or the vertical section and the plan is designed again.', 'Checks: dogleg severity above the DLS limit (default 10; a second limit at the valves, pump and packer when entered), target missed, target inside the turn (with the smallest build rate that reaches it), not in the plane, tie-in below the survey. Tied to a survey station, the plan keeps the survey above it as it is. A plan with a ✗ is not used as the survey.', '**Use the plan as the survey** writes the planned stations into the survey table after a check against the strings, perforations and equipment depths; **Undo** brings the old survey back. Both are noted in the job journal. The adopted doglegs reach the bending term of [[integrity]] with no extra switch. **Compare survey to plan** shows the distance of each station. Targets keep the datum they were entered on: after a datum change **Keep targets in place** moves them. **Scan offset wells** gives the centre-to-centre distance to the other wells on the pad that have a slot (all wells with the box); with position uncertainty on (your coefficients) a separation factor — provisional screening, not an anti-collision approval. **Show 3D** draws the paths in 3D, or a flat view where 3D is not available.'] },
+  { id: 'wcd', title: 'Open-flow rate', what: ['[[glossary#wcd|Worst-case discharge]]: **Worst case** in ⑦, **Run the worst case**, flows each path (tubing, annulus, open hole) with no choke or flowline, from the lowest stable exit pressure, sonic-checked for gas. Monte Carlo on the uncertain inputs: P90 / P50 / P10, a weighted rate, the sandface AOF as a bound. Provisional screening, not a regulatory figure; [[wellkill]] takes it for a [[glossary#dynkill|dynamic kill]].'] },
+  { id: 'screen', title: 'Lift screening', what: ['**Screening** in ④ (provisional: indicative ranges after Brown (1982) and Clegg, Bucaram and Hein (1993)). One matrix per solve: natural flow, gas lift, ESP, rod pump, progressing-cavity pump, jet pump and plunger lift against the well, deviation, dogleg and depth first. The pump-setting window (MD and TVD) is bracketed on the schematic.',
+  '**Compare the lift rates**: natural flow, optimum gas lift at the ④ injection pressure (else the **Screening injection pressure**, empty = {{1000|pressureG}}) and ESP, with the **Pump potential at pwf**.'] }],
   boldExempt: ['Use this bean'],
   tips: ['Enter the survey even for a near-vertical well.', 'An estimated THT bounds the hydrate check.'], pitfalls: ['p̄r and the gauge are absolute; THP and separator gauge.'],
   refs: [rf('Beggs and Brill (1973)'), rf('Gilbert (1954)', 'choke'), rf('Turner, Hubbard and Dukler (1969)', 'loading'), rf('Asheim (1988)', 'gas-lift stability'), rf('Turpin, Lea and Bearden (1986)', 'pump gas')],
   related: ['oilipr', 'gasdeliv', 'gaslift', 'prism', 'flowline', 'buildup'],
-  shots: [ws('sys', '#wp_cv_sys', 'Oil example: inflow, outflow, the operating point and the drag handles', 'oil'),
-  wj('wells', '#wp_cv_wells', 'Run all wells: the operating point of each well of the project on one map', 'oil', 7, '[data-act=wellsrun]', '#wp_cv_wells',
-  [{ action: 'wellAdd', args: { name: 'Example-2' } }, { set: { '#wp_pr': '3400', '#wp_wc': '10', '#wp_ip_J': '1.2' } }, { click: '#wp_steps [data-step="7"]' }]),
-  wj('ltab', '#wplt_res .chart-wrap', 'Lift-curve table: BHP at the datum against rate, one curve per THP', 'oil', 7, '[data-lt=run]', '#wplt_cv', [{ set: { '#wplt_thpv': '150, 300, 600', '#wplt_wfrv': '0.3', '#wplt_gfrv': '0.5' } }]),
-  wj('env', '#wpb_cvw', 'Operating envelope of the Oil example: deliverability, limits and the draggable point', 'oil', 5, '[data-act=b27env]', '#wpb_kpi .kpi-v'),
-  wj('gld', '#wp_cv_glv', 'Gas lift example: unloading valves on the deviated path, design lines and the point of injection', 'gl', 4, null, '#wpg_tbl table'),
-  wj('esp', '#wp_cv_esp', 'ESP example: pump head across frequency, the head the well needs and the frequency and stages rails', 'esp', 4, null, '#wpe_kpi .kpi-v', null, 'both')]
+  shots: [ws('sys', '#wp_cv_sys', 'Oil example: inflow, outflow, the operating point and the drag handles', 'oil', [{ action: 'wpView', args: '5:surface:sys' }]),
+  wj('wells', '#wp_cv_wells', 'Run all wells: the operating point of each well of the project on one map', 'oil', '8:wells', '[data-act=wellsrun]', '#wp_cv_wells',
+  [{ action: 'wellAdd', args: { name: 'Example-2' } }, { set: { '#wp_pr': '3400', '#wp_wc': '10', '#wp_ip_J': '1.2' } }, { action: 'wpView', args: '8:wells' }]),
+  wj('ltab', '#wplt_res .chart-wrap', 'Lift-curve table: BHP at the datum against rate, one curve per THP', 'oil', '7:tables', '[data-lt=run]', '#wplt_cv', [{ set: { '#wplt_thpv': '150, 300, 600', '#wplt_wfrv': '0.3', '#wplt_gfrv': '0.5' } }]),
+  wj('env', '#wpb_cvw', 'Operating envelope of the Oil example: deliverability, limits and the draggable point', 'oil', '8:env', '[data-act=b27env]', '#wpb_kpi .kpi-v'),
+  wj('gld', '#wp_cv_glv', 'Gas lift example: unloading valves on the deviated path, design lines and the point of injection', 'gl', '4:gldesign', null, '#wpg_tbl table'),
+  wj('esp', '#wp_cv_esp', 'ESP example: pump head across frequency, the head the well needs and the frequency and stages rails', 'esp', '4:esp', null, '#wpe_kpi .kpi-v', null, 'both')]
 };
 
 function Y(l, id, d, t) { return inp(l, 'wd_' + id, d, t); }
@@ -13018,7 +13018,7 @@ var welldyn = {
   what: ['A 1-D transient model of the well on the same model as [[wellperf]]: no re-entry. Mass of gas, oil and water per cell along MD; pressure from the gradient correlation of the well, and a [[glossary#driftflux|drift flux]] model at low velocity. A steady run settles on the nodal operating point.',
   'The reservoir is the steady IPR, or a transient radial model with superposition for shut-ins and [[glossary#afterflow|afterflow]]. Methods without a verified published example are labelled ' + PV + ' and are never a default.'],
   when: ['How does the well start up, and where does it settle?', 'Does a gas well load up after a [[glossary#bean|bean]] change, with [[glossary#fallback|liquid fallback]], and does it recover?', 'Shut-in: afterflow, phase segregation and the build-up.', 'Foamer, [[glossary#intermittent|intermittent production]], gas-lift unloading valve by valve, ESP start-up.'],
-  steps: ['Set the well up in [[wellperf]] or load an example there. Then select **▶ Play in time (Well Dynamics)** in its step ⑤, or **Well Dynamics** in the menu.',
+  steps: ['Set the well up in [[wellperf]] or load an example there. Then select Send to ▾, Well Dynamics there, or **Well Dynamics** in the menu.',
   'Check the model line at the top: ✓ from Well Performance. **◀ Back to nodal analysis** edits the well; the page rebuilds.',
   { t: '**Scenario**: pick a **Preset** (it loads at once), or set **Start**, **Duration**, **Inflow in time** and the events yourself.', shot: 'gl' },
   { t: '**▶ Play**, **Step** or Space; **Speed** ×1 to ×1000. The wellbore, the KPI strip and the **Charts** follow the run.', shot: 'run' },
@@ -15939,12 +15939,12 @@ pipesz: {
     G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
     G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
     G.WTS_helpContent.factories.push({ group: 'wpcourse', routes: [], build: function () {
-    var OIL = 'Open [[wellperf]] and select **Oil** (vertical oil well, bean 32, test T1).', GAS = 'Open [[wellperf]] and select **Gas** (deviated gas-condensate well, tapered string).';
+    var OIL = 'Open [[wellperf]], **Examples ▾**, Oil well (vertical, bean 32, test T1).', GAS = 'Open [[wellperf]], **Examples ▾**, Gas-condensate well (deviated, tapered string).';
     var course = [
         { id: 'wp1', course: 'wellperf', title: 'Predict the rate at three beans and compare with a test', keywords: ['bean', 'bean schedule', 'operating point', 'test', 'nodal'],
             goal: 'Predict rate and wellhead pressure at three beans, then check the model against a production test.', setup: [OIL],
-            steps: ['⑤ **System**: read the operating point in the KPI strip and on the system plot.', 'Enter **Bean list** 24 32 40 and select **Bean schedule**; open the **Bean schedule** tab.',
-            'Drag the bean handle on the system plot to 40 and back to 32: the well re-solves as you drag.', '⑥ **Match**: T1 is {{700|liquidRate}} oil, {{300|liquidRate}} water, THP {{250|pressureG}} on 32/64, gauge {{2500|pressure}} at {{7900|length}} MD. Select **Compare and QC**.',
+            steps: ['⑤ **System**: read the operating point in the answers on top and on the **System plot**.', '⑦ **Studies**, **Bean schedule**: enter **Bean list** 24 32 40 and select **Run the bean schedule**.',
+            '**System plot**: drag the bean handle to 40 and back to 32: the well re-solves as you drag.', '⑥ **Match**: T1 is {{700|liquidRate}} oil, {{300|liquidRate}} water, THP {{250|pressureG}} on 32/64, gauge {{2500|pressure}} at {{7900|length}} MD. Select **Compare and QC**.',
             'Set **Back-calculate from the test** to **Productivity (p̄r held)** and select **Compare and QC** again.'],
             observe: ['Beans 24, 32, 40: about {{645|liquidRate}}, {{914|liquidRate}} and {{1139|liquidRate}} at THP {{389|pressureG}}, {{320|pressureG}} and {{262|pressureG}}; every bean is critical.',
             'The rate rises 1.77 times from 24 to 40 while the bean area rises 2.78 times.', 'Bean 32 gives {{914|liquidRate}} and THP {{320|pressureG}} against {{1000|liquidRate}} and {{250|pressureG}} measured.',
@@ -15960,9 +15960,9 @@ pipesz: {
             debrief: ['Which reading of a test do you trust most, and why?', 'What would a second test at another bean add?', 'When would the choke go sub-critical?'] } },
         { id: 'wp2', course: 'wellperf', title: 'The gas well that loads up: find the string that unloads it', keywords: ['liquid loading', 'Turner', 'tubing size', 'critical rate', 'late life'],
             goal: 'Find where a depleted gas well loads up and pick the tubing that keeps it unloading.', setup: [GAS],
-            steps: ['Open the **Liquid loading** tab: the margin at p̄r {{5000|pressure}}.', '② **Reservoir**: set **Average reservoir pressure p̄r** to {{2500|pressure}} (or drag the p̄r handle): late life.',
-            'Read the KPI strip and the **Liquid loading** tab: critical rate against depth, worst depth in MD and TVD.', '⑤ **Solve for** **Bean or THP for a target rate**, **Design variable** **Tubing size (catalogue scan)**, **Target rate** 2500; select **Solve the design**.',
-            'In the table read the loading margin of each size; select **Use** on the 2-7/8" 6.50 lb/ft row and read the tab again.'],
+            steps: ['**Profile**, **Liquid loading**: the margin at p̄r {{5000|pressure}}.', 'In the line on top set **p̄r** to {{2500|pressure}} (or drag the p̄r handle): late life.',
+            'Read the answers and **Liquid loading** again: critical rate against depth, worst depth in MD and TVD.', '⑦ **Studies**, **Tubing size**: **Target rate** 2500 in the line on top, then **Compare the tubing sizes**.',
+            'In the table read the loading margin of each size; select **Use** on the 2-7/8" 6.50 lb/ft row and read **Liquid loading** again.'],
             observe: ['At {{5000|pressure}} the margin is about +100 %. At {{2500|pressure}}: {{2542|gasRateSmall}} at THP {{1081|pressureG}}; ✗ liquid loading, Turner critical rate {{2.66|gasRate}}, margin −5 %.',
             'The worst depth is {{5000|length}} MD ({{4731|length}} TVD): the bottom of the 3-1/2" top section, not the 2-7/8" below it.',
             'The design names the 1.900" (ID {{1.61|lengthSmall|3}}) as the smallest size that reaches the target; margins run from +215 % (1.900") to −13 % (ID {{2.992|lengthSmall|3}}).',
@@ -15978,9 +15978,9 @@ pipesz: {
             debrief: ['At what p̄r does the 2-7/8" string start to load?', 'What do velocity strings, plunger lift and foam change in this picture?', 'Which test data would confirm loading in the field?'] } },
         { id: 'wp3', course: 'wellperf', title: 'Tune the VLP to a gauge and back-calculate skin', keywords: ['VLP tuning', 'holdup multiplier', 'skin', 'gauge', 'Darcy'],
             goal: 'Make the lift reproduce a gauge, then back-calculate skin with and without the gauge.', setup: [OIL],
-            steps: ['⑥ **Match**: select **Compare and QC** and read the Beggs & Brill error at the gauge.', 'In **VLP tuning** leave **Multipliers to fit** on Automatic and select **Tune to the tests**; read m_h and the tuned and untuned traverses against the gauge, then **Apply to the model**.',
+            steps: ['⑥ **Match**: select **Compare and QC** and read the Beggs & Brill error at the gauge.', 'Under **Tuning** leave **Multipliers to fit** on Automatic and select **Tune to the tests**; read m_h and the tuned and untuned traverses against the gauge, then **Apply to the model**.',
             '② **Inflow model** **Darcy radial oil (k·h, skin)**: k {{80|permeability}}, h {{30|length}}, rw {{0.354|length}}, re {{1490|length}}, S 0.',
-            '⑥ **Back-calculate from the test** **Skin S (k·h held, Darcy)**, then **Compare and QC**.', 'Clear **Gauge p** of T1 (THP only). Back-calculate skin tuned, then after **Reset to 1 (untuned)**.'],
+            '⑥ **Comparison**: **Back-calculate from the test** **Skin S (k·h held, Darcy)**, then **Compare and QC**.', 'Clear **Gauge p** of T1 (THP only). Back-calculate skin tuned, then after **Reset to 1 (untuned)**.'],
             observe: ['Untuned: {{147|pressure}} low at the gauge (5.9 %).', 'One test: only m_h is fitted, 1.064 (inside 0.8–1.25); the gauge error goes to zero.',
             'With the gauge: pwf {{2535|pressure}} at the mid-perforations, S +2.8, tuned or not.', 'THP only: tuned S +2.8 again; untuned pwf {{2388|pressure}} and S +6.0.'],
             questions: ['Why does tuning not change the skin when the gauge is used?', 'Why is m_f not fitted?', 'What does an untuned VLP do to skin from THP alone?', 'When would you refuse the tuned multiplier?'],
@@ -51759,7 +51759,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 }
                 var L = a.limit;
                 if (L) {
-                    h += '<div class="rrow"><span class="rl">MAASP (Well Performance ①)</span><span class="rv">' + (L.maasp == null ? 'not entered' : _esc(_fmt(_dv(L.maasp, 'pressure'), 1)) + ' ' + _esc(_lab('pressure', 'psi')) + ' (' + _esc(L.governing || '') + ')') + '</span></div>' +
+                    h += '<div class="rrow"><span class="rl">MAASP (Nodal Analysis, Annuli)</span><span class="rv">' + (L.maasp == null ? 'not entered' : _esc(_fmt(_dv(L.maasp, 'pressure'), 1)) + ' ' + _esc(_lab('pressure', 'psi')) + ' (' + _esc(L.governing || '') + ')') + '</span></div>' +
                         '<div class="rrow"><span class="rl">Outer string burst / inner string collapse</span><span class="rv">' + (L.burstOuter == null ? '—' : _esc(_fmt(_dv(L.burstOuter, 'pressure'), 0))) + ' / ' + (L.collapseInner == null ? 'collapse rating needed' : _esc(_fmt(_dv(L.collapseInner, 'pressure'), 0))) + ' ' + _esc(_lab('pressure', 'psi')) + '</span></div>' +
                         '<div class="rrow"><span class="rl">Allowable (governing)</span><span class="rv">' + (L.allowable == null ? '—' : _esc(_fmt(_dv(L.allowable, 'pressure'), 1)) + ' ' + _esc(_lab('pressure', 'psi')) + ' (' + _esc(L.allowableBasis || '') + ')') + '</span></div>';
                 }
@@ -51867,7 +51867,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         return ['Annulus pressure build-up: dp = α·ΔT / (c + c_ann) per step; water and brine α and c from the B_w correlation (' + rng + '; salinity does not change them here), base oil and custom fluids from the entered values;',
             'ballooning by the thin-wall convention (Lamé optional); a liquid-full annulus that cools below 0 ' + pg + ' is floored at 0 ' + pg + ' and the void is the top-up volume (assumption);',
             'the annuli are uncoupled, the temperatures are steady (no transient heat-up), the cement and formation are rigid.',
-            'Checked against the annulus limit (MAASP) of Well Performance ① and the outer-string burst / inner-string collapse ratings; no collapse rating = "collapse rating needed", never a pass.'];
+            'Checked against the annulus limit (MAASP of Nodal Analysis, Annuli) and the outer-string burst / inner-string collapse ratings; no collapse rating = "collapse rating needed", never a pass.'];
     }
     function csv() {
         var r = last || run(); if (!r || !(r.annuli || []).length) return [];
@@ -99340,9 +99340,8 @@ Array.prototype.forEach.call(waiting, register);
         '#wp_root .wp-qcb.ok{background:rgba(63,185,80,.15);color:var(--wp-ok)}#wp_root .wp-qcb.warn{background:rgba(210,153,34,.17);color:var(--wp-warn)}#wp_root .wp-qcb.fail{background:rgba(248,81,73,.17);color:var(--wp-fail)}' +
         '#wp_root .wp-score{display:inline-block;min-width:34px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}' +
         '#wp_root .wp-bar{position:relative;height:8px;border-radius:4px;background:var(--bg4);min-width:90px;overflow:hidden}#wp_root .wp-bar i{position:absolute;top:0;bottom:0;border-radius:4px;transition:width .2s,left .2s}' +
-        '#wp_root .wp-mres{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:var(--wp-gap);align-items:start;margin-top:12px}' +
-        '@media (max-width:1000px){#wp_root .wp-mres{grid-template-columns:minmax(0,1fr)}}' +
-        '#wp_root .wp-kpis.wp-k11{grid-template-columns:repeat(auto-fit,minmax(138px,1fr))}#wp_root .wp-tune:empty{display:none}#wp_root .wp-tkpis{margin:8px 0 10px;grid-template-columns:repeat(auto-fit,minmax(138px,1fr))}#wp_root .wp-tplots{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:var(--wp-gap);align-items:start;margin-top:12px}' +
+        '#wp_root .wp-mbar{margin:0 0 8px}#wp_root .wp-mhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}' +
+        '#wp_root .wp-kpis.wp-k11{grid-template-columns:repeat(auto-fit,minmax(138px,1fr))}#wp_root .wp-tune:empty{display:none}#wp_root .wp-tkpis{margin:8px 0 10px;grid-template-columns:repeat(auto-fit,minmax(138px,1fr))}#wp_root .wp-tplots{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:var(--wp-gap);align-items:start;margin-top:8px}' +
         '#wp_root .wp-tcorr{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:10px}#wp_root .wp-tcorr .wp-hint{flex:1 1 260px;margin:0}' +
         '@media (max-width:1000px){#wp_root .wp-tplots{grid-template-columns:minmax(0,1fr)}}' +
         '#wp_root .wp-prog{height:4px;border-radius:2px;background:var(--bg4);overflow:hidden;margin-top:8px}#wp_root .wp-prog i{display:block;height:100%;background:var(--accent);transition:width .2s}' +
@@ -99379,12 +99378,12 @@ Array.prototype.forEach.call(waiting, register);
         '@media (prefers-reduced-motion:reduce){#wp_root *,#wp_root *::before,#wp_root *::after{animation:none!important;transition:none!important}}' +
         // ── 6.5: the page frame ──
         // the two columns: each scrolls in its own box, the page itself does not
-        '#wp_root .wp-io{--wts-in:min(440px,39%);--wts-out:380px;gap:0 14px}#wp_root .wp-io:not(.is-narrow){flex-wrap:nowrap}#wp_root .wp-io:not(.is-narrow)>.wp-in{flex:0 0 var(--wts-in)}#wp_root .wp-io[data-step-open="3"]{--wts-in:54%}#wp_root .wp-io[data-step-open="6"]{--wts-in:min(470px,42%)}' +
+        '#wp_root .wp-io{--wts-in:min(440px,39%);--wts-out:380px;gap:0 14px}#wp_root .wp-io:not(.is-narrow){flex-wrap:nowrap}#wp_root .wp-io:not(.is-narrow)>.wp-in{flex:0 0 var(--wts-in)}#wp_root .wp-io[data-step-open="3"]{--wts-in:54%}#wp_root .wp-io[data-step-open="6"]{--wts-in:min(470px,42%)}#wp_root .wp-io[data-part="8:wcd"]{--wts-in:min(600px,50%)}#wp_root .wp-io{--wts-fw:112px}#wp_root .wp-in input::placeholder{font-size:11.5px}#wp_root #wpv_wcd_note{order:9}#wp_root #wplt_card{display:flex;flex-direction:column}#wp_root #wplt_card>.wp-note{order:9}' +
         '#wp_root .wp-io.is-narrow{display:block}#wp_root .wp-io>.wp-out{flex:1 1 0}#wp_root .wp-io:not(.is-narrow) :is(.wp-lbox,.wp-vbox){max-height:calc(var(--wts-room,640px) - 40px - var(--wp-top,0px));overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}#wp_root .wp-lbox{padding-right:8px}#wp_root .wp-vbox{position:relative}' +
-        '.main[data-h=low] #wp_root .wp-io:not(.is-narrow) :is(.wp-lbox,.wp-vbox){max-height:calc(var(--wts-room,640px) - 38px - var(--wp-top,0px))}#wp_root .wp-vrow{flex-wrap:nowrap}' +
+        '.main[data-h=low] #wp_root .wp-io:not(.is-narrow) :is(.wp-lbox,.wp-vbox){max-height:calc(var(--wts-room,640px) - 38px - var(--wp-top,0px))}#wp_root #wp_vrow{flex-wrap:nowrap}' +
         '#wp_root .wp-sides:empty{display:none}#wp_root .wp-sides .wts-tabs{margin:0}' +
         // the cards are flat: the small tab says what they are; the title stays for the report
-        '#wp_root :is(.wp-in,.wp-out) :is(.card,.rbox){border:0;background:none;padding:0;margin:0 0 10px;box-shadow:none}#wp_root .wp-lbox .card:not(.wp-show)>.card-title,#wp_root .wp-out .wp-card:not(.wp-show)>.card-title,#wp_root .wp-out .wp-card:not(.wp-show)>.wp-card-h>.card-title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);margin:0;padding:0}' +
+        '#wp_root :is(.wp-in,.wp-out) :is(.card,.rbox){border:0;background:none;padding:0;margin:0 0 10px;box-shadow:none}#wp_root .wp-lbox .card:not(.wp-show)>.card-title,#wp_root .wp-lbox .wp-card-h>.card-title,#wp_root .wp-out .wp-card:not(.wp-show)>.card-title,#wp_root .wp-out .wp-card:not(.wp-show)>.wp-card-h>.card-title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);margin:0;padding:0}' +
         '#wp_root .wp-out :is(.card-title,.rbox-title){font-size:12px;line-height:18px;margin:0 0 4px;padding:0;border:0;color:var(--text);font-weight:600;text-transform:none;letter-spacing:0}' +
         '#wp_root .wp-card-h{gap:6px;margin:0 0 6px;min-height:28px}#wp_root .wp-tools{margin-left:0;font-size:12px;color:var(--text2);flex-wrap:wrap}#wp_root .wp-tools select{height:28px;font-size:12px;padding:2px 6px;max-width:190px}' +
         '#wp_root .chart-wrap{padding:0;border:0;background:none;margin:0 0 6px}#wp_root .chart-wrap canvas{display:block;width:100%}' +
@@ -99394,7 +99393,7 @@ Array.prototype.forEach.call(waiting, register);
         '#wp_root .wp-in .fg.wts-line{margin:0 0 6px}#wp_root .wp-in .fg-item{position:relative}#wp_root .wp-in .wts-line>.fg-item>label{padding-right:26px}#wp_root .wp-i{width:24px;height:24px;padding:0;border:0;background:none;color:var(--text2);cursor:pointer;font:italic 600 12px/16px Georgia,serif;display:inline-flex;align-items:center;justify-content:center;flex:none}' +
         '#wp_root .wp-i::before{content:"";position:absolute}#wp_root .wp-i{position:relative}#wp_root .wp-i::after{content:"";position:absolute;inset:4px;border:1px solid var(--border-light);border-radius:50%}#wp_root .wp-i:is(:hover,[aria-expanded=true]){color:var(--accent)}#wp_root .wp-in .wts-line>.fg-item>.wp-i{grid-column:1!important;grid-row:1;justify-self:end}#wp_root .wp-in .wts-line>.fg-item>label{grid-row:1;grid-column:1}#wp_root .wp-in .wts-line>.fg-item>:is(input,select){grid-row:1;grid-column-start:2}#wp_root .wp-in .wts-line>.wp-check>label{grid-column:1/-1}#wp_root .wp-in .wts-line>.fg-item>:is(.wts-u,.wts-u0){grid-row:1;grid-column:3}' +
         '#wp_root .wts-line>.wp-wide{grid-column:1/-1}#wp_root .wts-line>.wp-long{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}#wp_root .wts-line>.wp-long>input{grid-column:2}#wp_root .wts-line>.wp-check{min-height:27px}#wp_root .wts-line>.wp-check label{margin:0;display:flex;gap:8px;font-size:12px;-webkit-line-clamp:none;color:var(--text)}#wp_root .wts-line>.wp-check .wp-hint{flex:1 1 100%}' +
-        '#wp_root .wts-line>.fg-item>select{grid-column:2/-1}#wp_root .wp-in .wts-line>.fg-item:has(>select){grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}#wp_root .wp-in .wp-hint{font-size:11.5px;line-height:16px;color:var(--text2);margin:0 0 4px;padding:4px 8px;border-left:2px solid var(--border-light)}#wp_root .wp-in .wp-hint[hidden]{display:none}' +
+        '#wp_root .wts-line>.fg-item>select{grid-column:2/-1}#wp_root .wp-in .wts-line>.fg-item:has(>select){grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}#wp_root .wp-in .wp-hint{font-size:11.5px;line-height:16px;color:var(--text2);margin:0 0 4px;padding:4px 8px;border-left:2px solid var(--border-light)}#wp_root .wp-in .wp-hint[hidden]{display:none}' +
         '#wp_root .wp-note{font-size:11.5px;line-height:16px;color:var(--text2);margin:4px 0 8px}#wp_root .wp-up{font-size:12px;color:var(--text2);margin:2px 0 8px}#wp_root .wp-lnk{border:0;background:none;padding:3px 0;font:inherit;color:var(--blue);cursor:pointer;text-decoration:underline;text-underline-offset:2px}' +
         // a table and its tools: one line over it
         '#wp_root .wp-tblock{margin:0 0 10px}#wp_root .wp-th{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:30px;font-size:12px}#wp_root .wp-th>b{font-weight:600;color:var(--text)}#wp_root :is(.wp-th,.wp-btns,.wp-fit) .wts-b{height:26px;font-size:12px;padding:0 9px}#wp_root .wp-btns{margin:6px 0 8px;gap:6px;align-items:center}' +
@@ -99411,12 +99410,16 @@ Array.prototype.forEach.call(waiting, register);
         '#wp_root .rrow{padding:3px 0;font-size:12.5px;min-height:0}#wp_root #wp_verd .wp-v.fail{order:-2}#wp_root #wp_verd .wp-v.warn{order:-1}#wp_root #wp_verd{display:flex;flex-direction:column}#wp_root #wp_verd .rbox-title{order:-3}' +
         '#wp_root .wp-studies{background:none;border:0;padding:0;margin:0}#wp_root .wp-empty{padding:26px 10px;color:var(--text2);font-size:12.5px;text-align:center}#wp_root .wp-empty[hidden]{display:none}#wp_root .wp-heat{margin:6px 0;padding:6px 10px}' +
         '#wp_root .wp-liftv{display:flex;flex-direction:column}#wp_root .wp-liftv>#wp_glres{order:2}' +
+        // figures of a result: small tiles, one look in every view
+        '#wp_root :is(.wp-kpis:not(.wts-ans),.wp-cmpk){grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:6px;margin:0 0 8px}#wp_root :is(.wp-kpi:not(.wts-a),.wp-cmpc){padding:4px 8px 5px;border-radius:6px}#wp_root .wp-kpi:not(.wts-a)::after{top:4px;right:7px}#wp_root :is(.wp-kpi:not(.wts-a),.wp-cmpc) .kpi-l{font-size:11px;font-weight:500;line-height:15px;text-transform:none;letter-spacing:0;padding-right:12px}#wp_root :is(.wp-kpi:not(.wts-a),.wp-cmpc) .kpi-v{font-size:14px;line-height:18px;margin:0}#wp_root :is(.wp-kpi:not(.wts-a),.wp-cmpc) .kpi-s{font-size:11px;line-height:14px;margin:0}' +
+        // the lines that say how a plot is used: behind the ⓘ of the row of views
+        '#wp_vbox:not(.is-how) .wp-legend-hint.rp-skip{display:none}#wp_vbox .wp-legend-hint.rp-skip{font-size:12px;color:var(--text2);margin:2px 0 0;padding:5px 8px;border-left:2px solid var(--accent);position:sticky;bottom:0;background:var(--bg2);z-index:2}#wp_root #wp_vrow{position:relative;padding-right:30px}#wp_vrow .wp-how-b{position:absolute;right:0;top:2px}#wp_tuneres{display:flex;flex-direction:column}#wp_tuneres>*{flex:none}#wp_tuneres>.wp-v.info{order:3}#wp_tuneres>.wp-tw,#wp_tuneres>.wp-tcorr{order:4}#wp_root #wpv_wcd_card .dtable :is(td,th){padding:3px 4px}#wp_root .wp-in #wpv_wcd_card .dtable input:not([type=checkbox]){min-width:40px;padding:2px 3px}#wp_root .wp-in #wpv_wcd_card .dtable select{min-width:64px;padding:2px 3px}#wp_vrow .wp-how-b[hidden]{display:none}#wp_root .wp-out .wp-hint{font-size:11.5px;color:var(--text2)}' +
         '#wp_root .wp-stl{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:4px;margin:0 0 8px}#wp_root .wp-stl .wts-tab{height:28px;justify-content:flex-start;border:1px solid var(--border);border-radius:6px;font-size:12px;padding:0 8px;margin:0;background:var(--bg2);color:var(--text)}#wp_root .wp-stl .wts-tab[aria-selected=true]{border-color:var(--accent);color:var(--accent);background:var(--bg3)}#wp_root .wp-stl .wts-tab[aria-disabled=true]{opacity:.55}#wp_root .wp-stl .wts-tabs-n{display:none!important}' +
-        '#wp_corrset{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:0 12px;font-size:12px}#wp_corrset label{display:flex;gap:7px;align-items:center;min-height:25px;color:var(--text);cursor:pointer}' +
+        '#wp_corrset{display:grid;grid-template-columns:minmax(0,1fr);font-size:12px}#wp_corrset label{color:var(--text);cursor:pointer;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#wp_corrset input{vertical-align:-2px;margin-right:7px}' +
         '#wp_dfitrow select{height:28px;padding:2px 6px;font-size:12px;max-width:200px}#wp_dfitrow .wts-b{height:28px!important}#wp_root .wp-perftvd{font-size:11.5px;color:var(--text2)}#wp_notes{width:100%;min-height:130px}' +
         '#wp_root .wp-tw .dtable th{text-transform:none;letter-spacing:0;font-size:11.5px;white-space:normal;vertical-align:bottom}#wp_root .wp-in .wp-tw .dtable:not(.wp-ed) :is(input:not([type=checkbox]),select){width:100%;min-width:58px;height:26px;padding:2px 6px;font-size:12.5px}#wp_root .wp-ed select{min-width:84px}#wp_root .wp-in .fg:not(.wts-line){display:block}#wp_root .wp-in .fg:not(.wts-line) label{font-size:12px;text-transform:none;letter-spacing:0;color:var(--text2);font-weight:500}#wp_root .wp-in textarea{width:100%;box-sizing:border-box}' +
         '#wp_exp .wts-row small{color:var(--text2);font-size:11.5px}#wp_stat{display:flex;flex-wrap:wrap;height:20px;overflow:hidden;white-space:nowrap;line-height:20px;text-overflow:clip}#wp_stat::before{content:"";width:0;height:20px}' +
-        '#wp_root .wp-fchip{font-family:inherit}#wp_testrow:not(:empty){margin:0 0 6px}#wp_testrow .wp-tw{max-height:148px}' +
+        '#wp_root .wp-fchip{font-family:inherit;flex:1 1 120px;padding:4px 8px}#wp_root .wp-fchip .n{flex-wrap:wrap;gap:2px 5px}#wp_root .wp-fchip .n .wp-chip{margin:0}#wp_testrow:not(:empty){margin:0 0 6px}#wp_testrow .wp-tw{max-height:148px}' +
         '@media (pointer:coarse){#wp_root .wp-seg button{height:36px;padding:0 11px}#wp_root .wp-tools select,#wp_dfitrow select{height:36px;font-size:16px}#wp_root .wp-i{width:36px;height:36px}#wp_root .wp-i::after{inset:10px}#wp_root .wp-in .wts-line>.fg-item>label{padding-right:36px}#wp_root :is(.wp-th,.wp-btns,.wp-fit) .wts-b{height:36px}#wp_root .wp-ed :is(input,select){height:36px;font-size:16px;min-width:72px}#wp_root .wp-ed .wp-del{height:36px;width:36px}#wp_root .wp-lnk{padding:10px 0}#wp_root .wp-stl .wts-tab{height:36px}#wp_corrset label{min-height:36px}#wp_root .wts-line>.wp-check{min-height:38px}}' +
         '@media print{#wp_root :is(.wp-lbox,.wp-vbox){max-height:none!important;overflow:visible!important;columns:auto!important}}' +
         '</style>';
@@ -101947,13 +101950,13 @@ Array.prototype.forEach.call(waiting, register);
         return STUDIES;
     }
     var OWN = { '1:fluid': ['pvt', 'Properties'], '1:pvt': ['pvt', 'Properties'], '1:labmatch': ['lab', 'Lab match'], '1:emulsion': ['emul', 'Viscosity'], '1:condensate': ['cond', 'Condensate'], '2:inflow': ['ipr', 'Inflow'], '2:layers': ['ipr', 'Inflow'],
-                '3:temp': ['segs', 'Flow segments'], '3:annuli': ['integ', 'Limits'], '3:plan': ['plan', 'Path plan'], '4:gaslift': ['lift', 'Lift curve'], '4:gldesign': ['valves', 'Valves'], '4:gldiag': ['valves', 'Valves'], '4:esp': ['esp', 'Pump'], '4:curve': ['esp', 'Pump'], '4:espfreq': ['espf', 'Rate and frequency'],
-                '4:screen': ['screen', 'Screening'], '6:match': ['match', 'Comparison'], '6:tune': ['tune', 'Tuning'], '7:tables': ['tables', 'Lift-curve tables'], '7:pvttab': ['pvt', 'Properties'], '8:glpc': ['lift', 'Result'], '8:espf': ['espf', 'Result'] };
+                '3:temp': ['segs', 'Flow segments'], '3:annuli': ['integ', 'Limits'], '3:plan': ['plan', 'Path plan'], '4:gaslift': ['lift', 'Lift curve'], '4:gldesign': ['valves', 'Valves'], '4:gldiag': ['valves', 'Valves'], '4:esp': ['esp', 'Pump'], '4:curve': ['esp', 'Pump'], '4:espfreq': ['espf', 'Frequency'],
+                '4:screen': ['screen', 'Screening'], '6:match': ['match', 'Comparison'], '6:tune': ['tune', 'Tuning'], '7:tables': ['tables', 'Lift-curve tables'], '7:pvttab': ['pvtt', 'PVT table'], '8:glpc': ['lift', 'Result'], '8:espf': ['espf', 'Result'] };
     var START = { '3:survey': 'well', '3:strings': 'well', '5:corr': 'prof' };
     function _viewTabs(n, sub) {
         var own = OWN[n + ':' + sub] || (n === 8 ? ['r_' + sub, 'Result'] : n === 5 && sub === 'surface' && _state().tkind === 'tubingId' && /design|pressure/.test(_state().mode) ? ['r_tub', 'Tubing sizes'] : null);
         if (own && own[0] === 'cond' && !_state().rv) own = null;
-        return (own ? [own] : []).concat([['sys', 'System plot'], ['well', 'Well'], ['prof', 'Profile'], ['checks', 'Checks'], ['det', 'Details']]);
+        return (own ? [own] : []).concat(own && own[0] === 'pvt' ? [['pvtt', 'PVT table']] : own && own[0] === 'esp' ? [['espd', 'Pump data']] : []).concat([['sys', 'System plot'], ['well', 'Well'], ['prof', 'Profile'], ['checks', 'Checks'], ['det', 'Details']]);
     }
     function _studyWhy(k) { var z = _state(); return k === 'glpc' && z.lift !== 'gaslift' ? 'Only with gas lift (step ④)' : k === 'espf' && z.lift !== 'esp' ? 'Only with an ESP (step ④)' : ''; }
     function _hasStudy(k) {
@@ -101969,7 +101972,7 @@ Array.prototype.forEach.call(waiting, register);
         var o = { sig: sig }; FR.subs[n] = o;
         o.P = G.WTS_panes(sec, { key: 'wellperf_s' + n, attr: 'data-wts-sub', sub: true, label: 'Parts of ' + _stepName(n), host: host, start: L[0][0],
             tabs: L.map(function (x) { return n === 8 ? { id: x[0], label: x[1], el: sec.querySelector('#wp_stl [data-st="' + x[0] + '"]'), help: 'wellperf/st-' + x[0], when: function () { return !_studyWhy(x[0]); }, why: _studyWhy(x[0]) || 'Not for this well' } : { id: x[0], label: x[1], help: 'wellperf/' + x[0] }; }),
-            onOpen: function (id) { FR.sub[n] = id; if (n === 8 && STAB[id]) _plotsSet({ stTab: id }); if (FR.step === n) { _mountViews(); _mainBtn(); if (n === 8 && STAB[id]) _ext('render', false); } } });
+            onOpen: function (id) { FR.sub[n] = id; if (n === 8 && STAB[id]) _plotsSet({ stTab: id }); if (FR.step === n) { var io = _byId('wp_io'); if (io && io.setAttribute) io.setAttribute('data-part', n + ':' + id); if (n === 8) { _tqShow(); _stripState(); } _mountViews(); _mainBtn(); if (n === 8 && STAB[id]) _ext('render', false); } } });
     }
     function _stepName(n) { return (STEPS.filter(function (x) { return x.n === n; })[0] || {}).label || ''; }
     function _mountViews() {
@@ -101979,11 +101982,20 @@ Array.prototype.forEach.call(waiting, register);
             onOpen: function (id, prev, P) { FR.view[k] = id; var b = _byId('wp_vbox'); if (b) { if (b.setAttribute) b.setAttribute('data-v', id.replace(/^r_.*/, 'r')); b.scrollTop = 0; } if (prev || FR.V) _refit(); } });
         _badge(); _emptyNote(); _refit();
     }
+    // how to use the plot of the open view: one ⓘ at the end of the row of views shows or hides the lines under the plots
+    function _hows() { var bx = _byId('wp_vbox'); return bx && bx.querySelectorAll ? Array.prototype.filter.call(bx.querySelectorAll('.wp-legend-hint.rp-skip'), function (e) { return !e.closest('.wts-pane-off,.wp-off') && !!(e.textContent || '').trim(); }) : []; }
+    function _howBtn() {
+        var h = _byId('wp_vrow'), b = _byId('wp_how'), bx = _byId('wp_vbox'), n = _hows().length; if (!h || !h.insertAdjacentHTML) return;
+        if (!b) { h.insertAdjacentHTML('beforeend', '<button type="button" class="wp-i wp-how-b" id="wp_how" aria-label="How to use this plot" title="How to use this plot"></button>'); b = _byId('wp_how'); if (!b) return; b.textContent = 'i'; }
+        else if (h.lastElementChild !== b) h.appendChild(b);
+        b.hidden = !n; b.setAttribute('aria-expanded', bx && bx.classList && bx.classList.contains('is-how') ? 'true' : 'false');
+    }
     // a view that has nothing to show says why, and where the result comes from
     function _emptyNote() {
         var h = _byId('wp_empty'), id = FR.V ? FR.V.id() : '', k = id.indexOf('r_') === 0 ? id.slice(2) : { lift: 'glpc', espf: 'espf' }[id], t = '';
         if (h) { if (k && !STAB[k] && !_hasStudy(k) && id !== 'lift') t = 'Nothing calculated yet: press the orange button at the top right.'; else if (id === 'tables' && !(G.WTS_wp_tables && G.WTS_wp_tables.state && (G.WTS_wp_tables.state() || {}).T)) t = 'No table yet: check the axes on the left and press Run lift table.'; else if (id === 'plan' && !(ST.M && ST.M.plan)) t = 'No plan yet: Build-hold or S-well on the left starts one.'; else if (id === 'match' && !ST.match) t = 'Nothing compared yet: enter a test in the table above and press Compare and QC.'; else if (id === 'tune' && !ST.tune) t = 'Not tuned yet: the tests need a gauge depth and a gauge pressure.';
             if (h.textContent !== t) h.textContent = t; h.hidden = !t; }
+        _howBtn();
     }
     function _mountFrame() {
         var U = _kit(), root = _byId('wp_root'), b; if (!U || !root) return;
@@ -102000,13 +102012,15 @@ Array.prototype.forEach.call(waiting, register);
         FR.P = G.WTS_panes(root, { key: 'wellperf', attr: 'data-wts-pane', label: 'Steps of the nodal analysis', panel: _byId('wp_in'), start: '1',
             tabs: STEPS.map(function (x) { return { id: String(x.n), label: CIRC[x.n] + ' ' + x.label, el: root.querySelector('#wp_steps [data-step="' + x.n + '"]'), help: 'wellperf/' + x.sid }; }),
             onOpen: function (id) { _onStep(+id); } });
+        STEPS.forEach(function (x) { _mountSubs(x.n); });      // all small tabs from the start: the search box and the help name them
         _sides();
     }
     function _onStep(n) {
         FR.step = n; if (FR.P) _prefSet('wtspref_wp_step', n);
         STEPS.forEach(function (x) { var b = document.querySelector('#wp_steps [data-step="' + x.n + '"]'); if (b) b.setAttribute('aria-current', x.n === n ? 'step' : 'false'); });
         var io = _byId('wp_io'); if (io && io.setAttribute) io.setAttribute('data-step-open', n);
-        _topRow(); _mountSubs(n); _mountViews(); _mainBtn();
+        if (io && io.setAttribute) io.setAttribute('data-part', n + ':' + (FR.sub[n] || ''));
+        _topRow(); _mountSubs(n); _tqShow(); _stripState(); _mountViews(); _mainBtn();
         if (n === 2 || n === 1) _renderStepResults();
     }
     // the test table of step ⑥ lies over both columns: they are lower by its height
@@ -102033,9 +102047,9 @@ Array.prototype.forEach.call(waiting, register);
         if (P && P.reveal) P.reveal(e, { focus: true, ring: true }); else if (e.focus) e.focus();
     }
     // the plots take the height that is left (WTS_wp_view asks for every canvas of this page): below = what stands under it in its card, part = its share when two plots share a view
-    var FIT = { wp_cv_sys: { below: 52 }, wp_cv_tr: { below: 40 }, wp_cv_pvt: { part: 0.62, min: 230 }, wp_cv_ipr: { below: 60 }, wp_cv_iprs: { part: 0.6 }, wp_cv_glpc: { part: 0.6, min: 280 }, wp_cv_gldepth: { part: 0.36, min: 150 }, wp_cv_emul: { below: 70 }, wp_cv_rv: { part: 0.5 }, wp_cv_rvd: { part: 0.5 },
-                wp_cv_pvtm: { part: 0.55 }, wp_cv_sens: { part: 0.6 }, wp_cv_beans: { part: 0.55 }, wp_cv_tub: { part: 0.5 }, wp_cv_match: { part: 0.7, min: 260 }, wp_cv_tune: { part: 0.7, min: 260 }, wp_cv_tobj: { part: 0.7, min: 220 }, wp_cv_st: { part: 0.66, min: 240 }, wp_cv_esp: { part: 0.62, min: 260 }, wp_cv_espf: { part: 0.45 },
-                wp_cv_glv: { part: 0.62, min: 280 }, wpv_pl_cv: { below: 6 } };
+    var FIT = { wp_cv_sys: { below: 30 }, wp_cv_tr: { below: 40 }, wp_cv_pvt: { part: 0.62, min: 230 }, wp_cv_ipr: { below: 60 }, wp_cv_iprs: { part: 0.6 }, wp_cv_glpc: { part: 0.6, min: 280 }, wp_cv_gldepth: { part: 0.36, min: 150 }, wp_cv_emul: { below: 70 }, wp_cv_rv: { part: 0.5 }, wp_cv_rvd: { part: 0.5 },
+                wp_cv_pvtm: { part: 0.55 }, wp_cv_sens: { part: 0.6 }, wp_cv_beans: { part: 0.55 }, wp_cv_tub: { part: 0.5 }, wp_cv_match: { below: 44, min: 260 }, wp_cv_tune: { part: 0.52, min: 230 }, wp_cv_tobj: { part: 0.52, min: 230 }, wp_cv_st: { part: 0.6, min: 230 }, wp_cv_esp: { part: 0.56, min: 250 }, wp_cv_espf: { part: 0.5, min: 230 }, wp_cv_wells: { part: 0.45, min: 220 }, wp_cv_wcd: { part: 0.4, min: 200 }, wplt_cv: { part: 0.55, min: 240 },
+                wp_cv_glv: { part: 0.55, min: 260 }, wpv_pl_cv: { below: 6 } };
     function _fitCanvas(cv) {
         var U = _kit(), root = _byId('wp_root'), o = cv && FIT[cv.id]; if (!U || !o || !root || !root.contains || !root.contains(cv) || !(cv.clientWidth > 200)) return null;
         if (cv.__fit && cv._wp && cv._wp.drag) return cv.__fit;      // the plot keeps its size while something in it is dragged
@@ -102136,7 +102150,7 @@ Array.prototype.forEach.call(waiting, register);
     function _stripState() {
         var st = _byId('wp_strip'), z = _state(); if (!st || !st.children) return;
         Array.prototype.forEach.call(st.children, function (c) { if (c.classList && c.classList.contains('fg-item')) c.hidden = c.classList.contains('wp-off'); });
-        var why = { wp_psep: !z.choke ? 'The wellhead pressure is fixed: the separator does not count' : '', wp_pr: z.layers ? 'Each layer has its own pressure (step ② Reservoir, Layers)' : '', wp_bean: z.mode === 'max' ? 'Maximum rate: no choke' : /design/.test(z.mode) && z.tkind === 'bean' ? 'The bean is what is solved for' : '' };
+        var why = { wp_psep: !z.choke ? 'The wellhead pressure is fixed: the separator does not count' : '', wp_pr: z.layers ? 'Each layer has its own pressure (step ② Reservoir, Layers)' : '', wp_gor: /^water/.test(z.type) ? 'Water only: the gas-oil ratio does not count' : '', wp_wc: /^water/.test(z.type) ? 'Water only: the water cut does not count' : '', wp_bean: z.mode === 'max' ? 'Maximum rate: no choke' : /design/.test(z.mode) && z.tkind === 'bean' ? 'The bean is what is solved for' : '' };
         Object.keys(why).forEach(function (id) { var e = _byId(id), c = e && e.closest ? e.closest('.fg-item') : null; if (!c || !c.classList) return; c.classList.toggle('is-off', !!why[id]); if (why[id]) c.setAttribute('title', why[id]); else c.removeAttribute('title'); });
         if (FR.strip && FR.strip.layout) FR.strip.layout();
     }
@@ -102452,18 +102466,20 @@ Array.prototype.forEach.call(waiting, register);
     function _renderMatchBody() {
         var h = _byId('wp_matchres'), m = ST.match; if (!h || !m) return;
         var cmp = m.compare, qc = m.qc, ip = m.ipr, reg = G.WTS_flowline_corr || {}, out = [], tid = m.all ? 'all used tests' : 'test ' + m.test;
+        // two parts, one shown at a time: the report has both
+        out.push('<div class="wp-mbar rp-skip"><span class="wp-seg" id="wp_mview" role="group" aria-label="What the comparison shows"><button type="button" data-mview="rank">Ranking and QC</button><button type="button" data-mview="trav">Traverses</button></span></div>');
         // QC matrix: a chip per check, the score and the rank
         if (qc && qc.ok !== false && Array.isArray(qc.rows) && qc.rows.length) {
             var codes = (qc.codes || []).slice(), lab = qc.labels || {};
-            out.push('<div class="rbox-title">Production-test QC</div><div class="wp-tw"><table class="dtable wp-qc"><thead><tr><th>Test</th>' + codes.map(function (c) { return '<th title="' + _esc(c) + '">' + _esc(lab[c] || c) + '</th>'; }).join('') + '<th>Score</th><th>Rank</th></tr></thead><tbody>' +
+            out.push('<div data-mp="rank"><div class="rbox-title">Production-test QC</div><div class="wp-tw"><table class="dtable wp-qc"><thead><tr><th>Test</th>' + codes.map(function (c) { return '<th title="' + _esc(c) + '">' + _esc(lab[c] || c) + '</th>'; }).join('') + '<th>Score</th><th>Rank</th></tr></thead><tbody>' +
                 qc.rows.map(function (r) {
                     var byC = {}; (r.checks || []).forEach(function (c) { byC[c.code] = c; });
                     return '<tr' + (r.use === false ? ' style="opacity:.6"' : '') + '><td>' + _esc(r.id) + (r.use === false ? ' <span class="wp-chip">not used</span>' : '') + '</td>' + codes.map(function (c) {
                         var k = byC[c] || { st: 'na', msg: '' };
                         return '<td class="qc"><span class="wp-qcb ' + _esc(k.st) + '" title="' + _esc(k.msg) + '" aria-label="' + _esc((lab[c] || c) + ': ' + k.st + '. ' + k.msg) + '">' + QC_SYM[k.st] + '</span></td>';
                     }).join('') + '<td class="num"><span class="wp-score" style="color:var(--' + (r.score >= 90 ? 'green' : r.score >= 70 ? 'yellow' : 'red') + ')">' + _fmt(r.score, 0) + '</span></td><td class="num">' + _fmt(r.rank, 0) + '</td></tr>';
-                }).join('') + '</tbody></table></div><div class="wp-hint">Hover a chip for the check. ✓ passed · ! warning · ✕ failed · – not applicable. Score = 100 − 30 per failure − 10 per warning.</div>');
-            qc.rows.forEach(function (r) { (r.flags || []).forEach(function (f) { if (f.sev === 'warn' || f.sev === 'fail') out.push(_vHtml({ st: f.sev, t: (f.sev === 'fail' ? '✗ ' : '⚠ ') + r.id + ' · ' + (lab[f.code] || f.code) + ': ' + f.msg })); }); });
+                }).join('') + '</tbody></table></div><div class="wp-hint">Hover a chip for the check. ✓ passed · ! warning · ✕ failed · – not applicable. Score = 100 − 30 per failure − 10 per warning.</div></div>');
+            qc.rows.forEach(function (r) { (r.flags || []).forEach(function (f) { if (f.sev === 'warn' || f.sev === 'fail') out.push('<div data-mp="rank">' + _vHtml({ st: f.sev, t: (f.sev === 'fail' ? '✗ ' : '⚠ ') + r.id + ' · ' + (lab[f.code] || f.code) + ': ' + f.msg }) + '</div>'); }); });
         } else if (qc) out.push(_vHtml({ st: 'warn', t: '⚠ ' + (((qc && qc.errors) || [])[0] || 'The QC engine is not available yet.') }));
         // correlation comparison: plot (left) and ranking (right)
         var rk = '';
@@ -102479,9 +102495,9 @@ Array.prototype.forEach.call(waiting, register);
         } else rk = _vHtml({ st: 'warn', t: '⚠ ' + (((cmp && cmp.errors) || [])[0] || 'The comparison engine is not available yet.') });
         var dax = _plots().mdepth === 'md' ? 'md' : 'tvd', pti = _matchTravTests(m), ti = _matchTravIdx(m);
         // all used tests (RMS, 4.6.1): one traverse plot per test, picked here; each correlation's march at that test's rates
-        var tpick = pti.length > 1 ? '<div class="wp-tabs rp-skip" id="wp_mtrav" role="group" aria-label="Test shown on the traverse plot">' + pti.map(function (x, i) { return '<button type="button" data-mtrav="' + i + '" class="' + (i === ti ? 'on' : '') + '" aria-pressed="' + (i === ti ? 'true' : 'false') + '">' + _esc(String(x.id).slice(0, 24)) + '</button>'; }).join('') + '</div>' : '';
-        out.push('<div class="wp-mres"><div class="wp-card" style="margin:0"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px"><div class="rbox-title" style="margin:0">Traverses against the gauge' + (pti.length ? ' — test ' + _esc(String(pti[ti].id).slice(0, 24)) : '') + '</div>' + tpick + '<div class="wp-tabs rp-skip" id="wp_mdepth" style="margin-left:auto" role="group" aria-label="Depth axis"><button type="button" data-mdepth="tvd" class="' + (dax === 'tvd' ? 'on' : '') + '">TVD</button><button type="button" data-mdepth="md" class="' + (dax === 'md' ? 'on' : '') + '">MD</button></div></div>' +
-            '<div class="chart-wrap"><canvas id="wp_cv_match" tabindex="0" aria-label="Correlation comparison: pressure against depth for each correlation, with the measured gauge and wellhead pressures"></canvas></div><div class="wp-hint">' + (pti.length ? 'All used tests: pick a test above to see each correlation\'s traverse against its gauge (the legend gives that test\'s error); the ranking on the right is the RMS over the tests. ' : '') + 'Click a legend entry to hide a correlation; wheel or pinch to zoom, drag to pan, double-click to reset.</div></div><div>' + rk + '</div></div>');
+        var tpick = pti.length > 1 ? '<div class="wp-seg rp-skip" id="wp_mtrav" role="group" aria-label="Test shown on the traverse plot">' + pti.map(function (x, i) { return '<button type="button" data-mtrav="' + i + '" class="' + (i === ti ? 'on' : '') + '" aria-pressed="' + (i === ti ? 'true' : 'false') + '">' + _esc(String(x.id).slice(0, 24)) + '</button>'; }).join('') + '</div>' : '';
+        out.push('<div class="wp-mres"><div class="wp-card" data-mp="trav" style="margin:0"><div class="wp-mhead"><div class="rbox-title" style="margin:0">Traverses against the gauge' + (pti.length ? ' — test ' + _esc(String(pti[ti].id).slice(0, 24)) : '') + '</div>' + tpick + '<div class="wp-seg rp-skip" id="wp_mdepth" role="group" aria-label="Depth axis"><button type="button" data-mdepth="tvd" class="' + (dax === 'tvd' ? 'on' : '') + '">TVD</button><button type="button" data-mdepth="md" class="' + (dax === 'md' ? 'on' : '') + '">MD</button></div></div>' +
+            '<div class="chart-wrap"><canvas id="wp_cv_match" tabindex="0" aria-label="Correlation comparison: pressure against depth for each correlation, with the measured gauge and wellhead pressures"></canvas></div><div class="wp-hint">' + (pti.length ? 'All used tests: pick a test above to see each correlation\'s traverse against its gauge (the legend gives that test\'s error); the ranking on the right is the RMS over the tests. ' : '') + 'Click a legend entry to hide a correlation; wheel or pinch to zoom, drag to pan, double-click to reset.</div></div><div data-mp="rank">' + rk + '</div></div>');
         // back-calculated inflow value
         var NAME = { pr: 'reservoir pressure p̄r', J: 'productivity (PI equivalent)', S: 'skin S' };
         if (ip && ip.ok !== false && _fin(ip.value)) {
@@ -102491,7 +102507,12 @@ Array.prototype.forEach.call(waiting, register);
                 (ids.length ? '<div class="wp-btns rp-skip"><button type="button" class="wts-b" data-act="adopt" data-ids="' + _esc(ids.join(',')) + '" data-vs="' + _esc(vs.join(',')) + '">Adopt into step ②</button></div>' : ''));
         } else if (ip) out.push(_vHtml({ st: 'warn', t: '⚠ Back-calculation: ' + (((ip && ip.errors) || [])[0] || 'not available.') }));
         h.innerHTML = out.join('');
-        _drawMatchPlot();
+        _mviewShow(); _drawMatchPlot();
+    }
+    function _mviewShow() {
+        var v = _plots().mview === 'trav' ? 'trav' : 'rank', h = _byId('wp_matchres'); if (!h || !h.querySelectorAll) return;
+        Array.prototype.forEach.call(h.querySelectorAll('[data-mp]'), function (e) { var off = e.getAttribute('data-mp') !== v && !!_kit(); if (e.classList) e.classList.toggle('wts-pane-off', off); if (off) e.setAttribute('inert', ''); else if (e.removeAttribute) e.removeAttribute('inert'); });
+        Array.prototype.forEach.call(h.querySelectorAll('[data-mview]'), function (b) { var on = b.getAttribute('data-mview') === v; if (b.classList) b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     }
     function _drawMatchPlot() {
         var cv = _byId('wp_cv_match'), V = G.WTS_wp_view, m = ST.match; if (!cv || !V || !m) return;
@@ -103393,7 +103414,7 @@ Array.prototype.forEach.call(waiting, register);
         gt = typeof L[0] === 'string'; lo = gt ? +L[0].slice(1) : L[0]; if ((gt ? v > lo : v >= lo - 1e-9) && v <= L[1] + 1e-9) return false;
         var rc = L[2] === 'rate' ? _rateCat() : [L[2], L[3]]; f = function (x) { return _fmt(rc[0] ? _dv(x, rc[0]) : x, 0); };
         name = (document.querySelector('label[for="' + t.id + '"]') || { textContent: '' }).textContent.replace(/\s*\([^()]*(\([^()]*\)[^()]*)?\)\s*$/, '').replace(/(matched|tuned|from|fitted|PRiSM|Build-up).*$/, '').trim();
-        U.refuse(t, name + ' goes from ' + (gt ? 'above ' : '') + f(lo) + ' to ' + f(L[1]) + ' ' + (rc[0] ? _lab(rc[0], rc[1]) : rc[1]));
+        U.refuse(t, name + (gt ? ' must be above ' + f(lo) + ' and at most ' : ' goes from ' + f(lo) + ' to ') + f(L[1]) + ' ' + (rc[0] ? _lab(rc[0], rc[1]) : rc[1]));
         return true;
     }
 
@@ -103582,13 +103603,13 @@ Array.prototype.forEach.call(waiting, register);
     function _answersHtml() { return '<div class="wts-ans rp-ans" id="wp_kpis" aria-live="polite" data-help="wellperf/answers"></div>'; }
     function _resHtml() {
         var prop = _plots().prop || 'pressure', tb = G.WTS_wp_tables && typeof G.WTS_wp_tables.html === 'function' ? G.WTS_wp_tables.html() : null;
-        var cvs = function (id, label, more) { return '<div class="chart-wrap"><canvas id="' + id + '" aria-label="' + label + '"' + (more || '') + '></canvas></div>'; }, H = function (t) { return '<button type="button" class="wp-i rp-skip" tabindex="-1" data-hint-text="' + _esc(t) + '" aria-label="How to use this plot" title="' + _esc(t) + '">i</button>'; };
+        var cvs = function (id, label, more) { return '<div class="chart-wrap"><canvas id="' + id + '" aria-label="' + label + '"' + (more || '') + '></canvas></div>'; }, T = function (t) { return '<div class="wp-legend-hint wp-how rp-skip">' + _esc(t) + '</div>'; };
         return '<div id="wp_res">' +
-            _view('well', _card('Well', '<div class="wp-schw" id="wp_schw"><div id="wp_sch"></div><div class="wp-tip" id="wp_tip" role="status"></div></div><div class="wp-legend-hint" id="wp_sch_cap"></div>',
+            _view('well', _card('Well', '<div class="wp-schw" id="wp_schw"><div id="wp_sch"></div><div class="wp-tip" id="wp_tip" role="status"></div></div><div class="wp-legend-hint" id="wp_sch_cap"></div>' + T('Hover the well for MD, TVD, inclination, pressure, temperature and holdup; click a string, restriction, the perforations, a gauge or the choke to edit it.'),
                 { tools: '<label for="wpv_prop">Colour by</label><select id="wpv_prop" aria-label="Colour the well by">' +
                     [['pressure', 'Pressure'], ['temperature', 'Temperature'], ['heatloss', 'Fluid − earth ΔT'], ['jt', 'J-T + gravity ΔT'], ['holdup', 'Holdup'], ['velocity', 'Velocity'], ['pattern', 'Flow pattern'], ['correlation', 'Correlation'], ['none', 'None']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === prop ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
-                    H('Hover the well for MD, TVD, inclination, pressure, temperature and holdup; click a string, restriction, the perforations, a gauge or the choke to edit it.') })) +
-            _view('sys', _card('System — inflow and outflow', cvs('wp_cv_sys', 'System plot: inflow and outflow curves, operating point; drag the handles to change the reservoir pressure, the wellhead pressure, the bean or the water cut') +
+                    '' })) +
+            _view('sys', _card('System — inflow and outflow', cvs('wp_cv_sys', 'System plot: inflow and outflow curves, operating point; drag the handles to change the reservoir pressure, the wellhead pressure, the bean or the water cut') + T('Drag a handle on the plot: p̄r, THP, bean or water cut. The well is solved again while you drag. Wheel or pinch to zoom, drag the empty plot to move it, double-click to go back.') +
                 '<div class="wp-loss rp-skip" id="wp_loss"></div>')) +
             _view('det', '<div class="rbox" id="wp_op"></div>') +
             _view('det', _card('Pressure-loss breakdown', cvs('wp_cv_bd', 'Pressure-loss breakdown'), { cls: 'wp-bdcard wp-show' })) +
@@ -103606,9 +103627,9 @@ Array.prototype.forEach.call(waiting, register);
             '</div>' +
             // the results that belong to one step, in the order of the steps
             '<div id="wp_res2">' +
-            _view('pvt', _card('Fluid properties', '<div class="wp-pvtbar rp-skip"><span class="wp-seg" id="wp_pvtseg" role="group" aria-label="Property to plot"></span><span id="wp_pvtclr"></span></div>' +
-                cvs('wp_cv_pvt', 'Fluid properties against pressure at the reservoir temperature, every correlation family overlaid; drag the pb handle to shift the bubble point', ' tabindex="0"') + '<div class="wp-fchips rp-skip" id="wp_pvtchips" role="group" aria-label="Black-oil correlation families"></div><div id="wp_pvtverd"></div><div id="wp_pvtcmp"></div>') +
-                _card('PVT at six pressures', '<div id="wp_pvt"></div>', { cls: 'wp-show' })) +
+            _view('pvt pvtt', _card('Fluid properties', '<div data-wts-view="pvt"><div class="wp-pvtbar rp-skip"><span class="wp-seg" id="wp_pvtseg" role="group" aria-label="Property to plot"></span><span id="wp_pvtclr"></span></div>' +
+                cvs('wp_cv_pvt', 'Fluid properties against pressure at the reservoir temperature, every correlation family overlaid; drag the pb handle to shift the bubble point', ' tabindex="0"') + '<div class="wp-fchips rp-skip" id="wp_pvtchips" role="group" aria-label="Black-oil correlation families"></div><div id="wp_pvtverd"></div></div><div data-wts-view="pvtt"><div id="wp_pvtcmp"></div></div>') +
+                '<div data-wts-view="pvtt">' + _card('PVT at six pressures', '<div id="wp_pvt"></div>', { cls: 'wp-show' }) + '</div>') +
             _view('lab', _card('PVT lab match', '<div id="wp_pvtmres" aria-live="polite"></div>') + '<div class="wp-studies"><div id="wp_pvtmtab"></div></div>', 'data-for="oil"') +
             _view('emul', _card('Liquid viscosity', '<div id="wp_emulk" aria-live="polite"></div>' + cvs('wp_cv_emul', 'Liquid viscosity over the oil viscosity against the water fraction for each emulsion model; drag the inversion point', ' tabindex="0"')), 'data-for="oil"') +
             _ext('outHtml', 1).join('') +
@@ -103680,7 +103701,7 @@ Array.prototype.forEach.call(waiting, register);
             if (G.WTS_wp_wellsUi && G.WTS_wp_wellsUi.onClick(e)) return;           // a row of the all-wells table (B, WP28)
             var t = e.target, b = t && t.closest ? t.closest('button,[data-comp]') : null;
             if (!b || !root.contains(b)) return;
-            if (b.getAttribute('data-hint') || b.getAttribute('data-hint-text')) { _hintShow(b); return; }
+            if (b.getAttribute('data-hint') || b.id === 'wp_how') { _hintShow(b); return; }
             if (b.getAttribute('data-ans') && b.getAttribute('data-ans') !== 'design') { _openView(ANS_TO[b.getAttribute('data-ans')] || 'checks'); return; }
             if (b.getAttribute('data-step')) { if (!FR.P) _goStep(+b.getAttribute('data-step')); return; }
             if (b.getAttribute('data-comp')) { _editComp(b.getAttribute('data-comp')); return; }
@@ -103692,6 +103713,7 @@ Array.prototype.forEach.call(waiting, register);
             if (b.getAttribute('data-mapk')) { _plotsSet({ mapKind: b.getAttribute('data-mapk') }); _renderTraverseCard(); return; }
             if (b.getAttribute('data-depth')) { _plotsSet({ depth: b.getAttribute('data-depth') }); _renderTraverseCard(); return; }
             if (b.getAttribute('data-mtrav') != null) { _plotsSet({ mTrav: +b.getAttribute('data-mtrav') || 0 }); _renderMatch(); var nb = document.querySelector && document.querySelector('#wp_mtrav [data-mtrav="' + b.getAttribute('data-mtrav') + '"]'); if (nb && nb.focus) nb.focus(); return; }
+            if (b.getAttribute('data-mview')) { _plotsSet({ mview: b.getAttribute('data-mview') }); _mviewShow(); _drawMatchPlot(); _howBtn(); return; }
             if (b.getAttribute('data-mdepth')) { _plotsSet({ mdepth: b.getAttribute('data-mdepth') }); Array.prototype.forEach.call(document.querySelectorAll('#wp_mdepth button'), function (x) { if (x.classList) x.classList.toggle('on', x === b); }); _drawMatchPlot(); _drawTunePlot(); return; }
             var act = b.getAttribute('data-act'); if (act) _act(act, b);
         });
@@ -103711,9 +103733,9 @@ Array.prototype.forEach.call(waiting, register);
     }
     // ⓘ: the explanation under its field, or for a plot in one line over the results
     function _hintShow(b) {
-        var id = b.getAttribute('data-hint'), h = id ? _byId(id) : null, U = _kit();
+        var id = b.getAttribute('data-hint'), h = id ? _byId(id) : null;
         if (h) { h.hidden = !h.hidden; b.setAttribute('aria-expanded', h.hidden ? 'false' : 'true'); return; }
-        if (U && U.done) U.done(b.getAttribute('data-hint-text'));
+        var bx = _byId('wp_vbox'), on; if (!bx || !bx.classList) return; on = bx.classList.toggle('is-how'); b.setAttribute('aria-expanded', on ? 'true' : 'false'); _redrawAll();
     }
     // 5.0 (wellperf-12): only the edited field is written; the other rating keeps its stored canonical value (no re-read of rounded text)
     function _ratingWrite(el) {
@@ -103775,7 +103797,12 @@ Array.prototype.forEach.call(waiting, register);
         hooks: { silent: true, collect: function () { if (ST.svFill) { ST.svHad = true; return { svFill: ST.svFill }; } return ST.svHad ? null : undefined; },
             after: function (body, x) { var fl = x && x.svFill; ST.svHad = !!fl; ST.svFill = fl && Array.isArray(fl.at) && typeof fl.k === 'string' ? { well: _svWell(), k: fl.k, at: fl.at.filter(function (i) { return i >= 0 && i === Math.floor(i); }) } : null;
                 var cv = _listSysSync(); _syncUi(); _renderAllTables(); _sensFit(); if (cv) _listSave(); G.calcWellPerf(); } },
-        render: function (body) { return G.renderWellPerf(body); }
+        render: function (body) { return G.renderWellPerf(body); },
+        // the search box: every part of a step and every study by its name (the fields it finds by their labels and short names)
+        find: function () {
+            var out = []; STEPS.forEach(function (x) { _subTabs(x.n).forEach(function (t) { out.push({ id: 'wp:' + x.n + ':' + t[0], label: t[1] + ' · ' + CIRC[x.n] + ' ' + x.label, names: [t[1]], run: function () { _goSub(x.n, t[0]); } }); }); });
+            return out.concat([['prof:loading', 'Liquid loading'], ['prof:map', 'Flow map'], ['prof:corr', 'Compare the correlations'], ['checks', 'Checks'], ['prof', 'Profile']].map(function (v) { return { id: 'wp:v:' + v[0], label: v[1] + ' · results', names: [v[1]], run: function () { _openView(v[0]); } }; }));
+        }
     };
 
     // what other pages can give this one (page kit: Take from ▾)
@@ -105868,11 +105895,8 @@ Array.prototype.forEach.call(waiting, register);
         '#wp_root .wpe-flags{display:grid;gap:4px;margin-top:8px}' +
         '#wp_root .wpe-stage{display:flex;gap:2px;height:16px;margin:8px 0 2px;border-radius:4px;overflow:hidden;background:var(--bg4)}#wp_root .wpe-stage i{flex:1 1 0;transition:background .3s}' +
         '#wp_root .wpe-stagel{display:flex;justify-content:space-between;font-size:10.5px;color:var(--text3);font-variant-numeric:tabular-nums}' +
-        '#wp_root #wpe_setcard .fg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px;align-items:start}#wp_root #wpe_setcard .fg .fg-item{min-width:0}' +
-        '#wp_root #wpe_setcard .fg .wp-check{align-self:center}#wp_root #wpe_setcard .fg-item .wp-hint{font-size:11px}' +
         '#wp_root #wp_step_4>.wp-2c:has(>.card.wp-off){grid-template-columns:minmax(0,1fr)}' +
         '@media (max-width:900px){#wp_root .wpe-2c{grid-template-columns:minmax(0,1fr)}}' +
-        '@media (max-width:480px){#wp_root #wpe_setcard .fg{grid-template-columns:minmax(0,1fr)}}' +
         '@media (max-width:640px){#wp_root .wpe-go .fg-item{flex:1 1 100%}#wp_root .wpe-tbl input{min-width:52px;font-size:16px}}' +
         '@media (prefers-reduced-motion:reduce){#wp_root .wpe-pill,#wp_root .wpe-stage i{transition:none}}' +
         '</style>';
@@ -105897,15 +105921,15 @@ Array.prototype.forEach.call(waiting, register);
     // ── markup ────────────────────────────────────────────────────────────────
     function resHtml() {
         var p = P(); if (!p) return '';
-        return CSS + p.view('esp espf', p.card('ESP — pump and system head',
-            '<div class="wp-cmpk" id="wpe_kpi"></div>' +
+        return CSS + p.view('esp espd espf', p.card('ESP — pump and system head',
+            '<div data-wts-view="esp"><div class="wp-cmpk" id="wpe_kpi"></div>' +
             '<div class="chart-wrap"><canvas id="wp_cv_esp" tabindex="0" aria-label="ESP pump plot: total head against the rate through the pump; the frequency fan, the recommended range, the head the well needs and the operating point; drag the frequency and stages rails to re-solve"></canvas></div>' +
             '<div class="wp-legend-hint rp-skip">Drag <b>FREQ</b> or <b>STAGES</b> on the top rails (or focus the plot, [ / ] then the arrows) and the well re-solves with the pump. Shaded: the recommended operating range across frequency; dashed: the frequency fan; blue: the head the well needs at each rate.</div>' +
             '<div class="wpe-stage rp-skip" id="wpe_stage" aria-hidden="true"></div><div class="wpe-stagel rp-skip" id="wpe_stagel"></div>' +
-            '<div class="rbox" id="wpe_sum" style="margin-top:10px"></div><div class="wpe-flags" id="wpe_flags"></div>' +
+            '</div><div data-wts-view="espd"><div class="rbox" id="wpe_sum"></div><div class="wpe-flags" id="wpe_flags"></div></div>' +
             // review fix (v4.5): the frequency sweep result lives here, inside #wp_res, so the report and the Quick Report carry it from any
             // step (the frequency list and the button stay in step ④)
-            '<div id="wpe_frres" class="wp-off" style="margin-top:12px"><div class="rbox-title">Rate against frequency</div><div class="wp-cmpk" id="wpe_frk"></div>' +
+            '<div id="wpe_frres" class="wp-off" data-wts-view="espf"><div class="rbox-title">Rate against frequency</div><div class="wp-cmpk" id="wpe_frk"></div>' +
             '<div class="chart-wrap"><canvas id="wp_cv_espf" tabindex="0" aria-label="Liquid rate against the ESP frequency; drag the frequency line to re-solve"></canvas></div><div id="wpe_sweep"></div></div>', { id: 'wpe_rescard', cls: 'wp-off' }));
     }
     function stepHtml(n) {
@@ -105924,7 +105948,7 @@ Array.prototype.forEach.call(waiting, register);
             '<div class="wpe-grp">Motor and cable</div>' +
             _fgx('wp_esp_hp', 'Motor power (base frequency)', { unit: 'hp', ph: 'nameplate' }) + _fgx('wp_esp_volt', 'Motor voltage', { unit: 'V', ph: 'nameplate' }) +
             _fgx('wp_esp_amp', 'Motor current', { unit: 'A', ph: 'nameplate' }) +
-            _fgx('wp_esp_awg', 'Cable (copper)', { options: awg, def: '2' }) + _fgx('wp_esp_clen', 'Cable length', { unit: 'ft', ph: 'pump MD + 100' }) + '</div>' +
+            _fgx('wp_esp_awg', 'Cable (copper)', { options: awg, def: '2' }) + _fgx('wp_esp_clen', 'Cable length', { unit: 'ft', ph: 'auto', hint: 'Empty: the pump MD + 100 ft.' }) + '</div>' +
             '<div class="wpe-go fg wts-line rp-skip">' + _fgx('wpv_esp_tq', 'Target liquid rate', { unit: 'bbl/d', ph: 'e.g. 1500' }) +
             '<button type="button" class="wts-b wp-run" data-act="espsize">Size the stages</button>' +
             '<button type="button" class="wts-b" data-act="espfreq">Frequency for this rate</button></div>' +
@@ -106095,12 +106119,12 @@ Array.prototype.forEach.call(waiting, register);
         bands = bands.filter(function (b) { return b.x1 > b.x0; }).map(function (b) { return { x0: b.x0, x1: b.x1, color: 'rgba(63,185,80,0.10)', label: 'in range' }; });
         if (L && rows.length) mk.push({ x: L.freq, y: Y(p.ST.R.rates.qL), kind: 'filled', color: T.blue, r: 6, halo: true, label: 'now ' + _qL(p, p.ST.R.rates.qL) });
         var fs = (s && s.rows || []).map(function (r) { return r.f; }).concat(L ? [L.freq] : []), fmin = fs.length ? Math.min.apply(null, fs) : 40, fmax = fs.length ? Math.max.apply(null, fs) : 70;
+        var box = _byId('wpe_frres'); if (box && box.classList) box.classList.toggle('wp-off', !(s && s.ok));      // open before the plot is drawn: it needs its width
         V.chart(cv, { key: 'espf:' + (p.metric() ? 'm' : 'i'), aspect: 0.5, minH: 200, maxH: 320, w: 560, readout: 'x',
             x: { label: 'Frequency (Hz)', min: Math.max(30, fmin - 2.5), max: Math.min(90, fmax + 2.5), short: 'f', fmtR: function (v) { return p.fmt(v, 1) + ' Hz'; } },
             y: { label: 'Liquid rate (' + p.lab('liquidRate', 'bbl/d') + ')', min: 0, short: 'q_L', fmtR: function (v) { return p.fmt(v, 0) + ' ' + p.lab('liquidRate', 'bbl/d'); } },
             series: ser, markers: mk, bands: bands, handles: L && rows.length ? [{ key: 'espF', kind: 'lineX', value: L.freq, min: 30, max: 90, step: 0.5, label: 'f', color: T.blue, fmt: function (v) { return p.fmt(v, 1) + ' Hz'; } }] : [], onHandle: _onHandle,
             legendNote: stale ? 'Faint curve: previous inputs — re-run' : null, empty: 'Run “Rate against frequency” (one solve per frequency).' });
-        var box = _byId('wpe_frres'); if (box && box.classList) box.classList.toggle('wp-off', !(s && s.ok));
         var fk = _byId('wpe_frk');
         if (fk) {
             var best = rows.filter(function (r) { return r.rangeStatus === 'ok'; }).sort(function (a, b) { return b.qL - a.qL; })[0] || rows.slice().sort(function (a, b) { return b.qL - a.qL; })[0];
@@ -108199,8 +108223,6 @@ Array.prototype.forEach.call(waiting, register);
 
     var CSS = '<style>' +
                         '#wp_root .wpg-go{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0 4px}#wp_root .wpg-go .wts-b{height:26px}' +
-        '#wp_root .wpg-seg{display:inline-flex;border:1px solid var(--border);border-radius:14px;overflow:hidden}#wp_root .wpg-seg button{font-size:11px;padding:4px 10px;border:0;background:transparent;color:var(--text2);cursor:pointer;transition:background .15s,color .15s}' +
-        '#wp_root .wpg-seg button.on{background:var(--accent);color:var(--on-accent,#fff)}#wp_root .wpg-seg button:focus-visible{outline:2px solid var(--focus,#58a6ff);outline-offset:-2px}' +
         '#wp_root .wpg-read{min-height:18px;font-size:12px;color:var(--text2);margin:4px 2px;font-variant-numeric:tabular-nums}' +
         '#wp_root .wpg-ed td input,#wp_root .wpg-ed td select{width:100%;min-width:62px}#wp_root .wpg-ed td.ro{color:var(--text2);white-space:nowrap}' +
         '#wp_root .wpg-ed tr.wp-flash td{animation:wpgFlash 1.2s ease-out}@keyframes wpgFlash{from{background:rgba(240,136,62,.28)}to{background:transparent}}' +
@@ -108208,7 +108230,7 @@ Array.prototype.forEach.call(waiting, register);
         '#wp_root .wpg-sv textarea{width:100%;min-height:92px;font-family:var(--mono,monospace);font-size:12px;resize:vertical}' +
         '#wp_root .wpg-badge{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.3px;padding:1px 7px;border-radius:9px;border:1px solid var(--border);color:var(--text2);margin-left:6px;vertical-align:1px}' +
         '#wp_root #wp_sch [data-comp^="mandrel:"]{cursor:ns-resize}#wp_root #wp_sch [data-comp^="mandrel:"]:focus-visible{outline:2px solid var(--focus,#58a6ff)}' +
-        '@media (prefers-reduced-motion: reduce){#wp_root .wpg-ed tr.wp-flash td{animation:none}#wp_root .wpg-seg button{transition:none}}' +
+        '@media (prefers-reduced-motion: reduce){#wp_root .wpg-ed tr.wp-flash td{animation:none}}' +
         '@media (max-width:600px){#wp_root .wpg-ctl{grid-template-columns:1fr 1fr}#wp_root .wpg-tbl{font-size:11.5px}}' +
         '</style>';
 
@@ -108263,8 +108285,8 @@ Array.prototype.forEach.call(waiting, register);
     // ── markup ───────────────────────────────────────────────────────────────
     function resHtml() {
         var p = P(); if (!p) return '';
-        var tools = '<span class="wpg-seg" role="group" aria-label="Valve chart view"><button type="button" data-act="wpg_view" data-v="design">Design</button><button type="button" data-act="wpg_view" data-v="diag">Diagnosis</button></span> ' +
-            '<span class="wpg-seg" role="group" aria-label="Depth axis"><button type="button" data-act="wpg_depth" data-v="tvd">TVD</button><button type="button" data-act="wpg_depth" data-v="md">MD</button></span>';
+        var tools = '<span class="wp-seg wpg-seg" role="group" aria-label="Valve chart view"><button type="button" data-act="wpg_view" data-v="design">Design</button><button type="button" data-act="wpg_view" data-v="diag">Diagnosis</button></span> ' +
+            '<span class="wp-seg wpg-seg" role="group" aria-label="Depth axis"><button type="button" data-act="wpg_depth" data-v="tvd">TVD</button><button type="button" data-act="wpg_depth" data-v="md">MD</button></span>';
         return CSS + p.view('valves', p.card('Gas-lift valves — design, throughput and diagnosis',
             '<div class="wp-kpis" id="wpg_kpi" aria-live="polite"></div>' +
             '<div class="chart-wrap"><canvas id="wp_cv_glv" tabindex="0" aria-label="Gas-lift valve chart: pressure against depth with the casing and tubing lines and a knob per valve; drag a knob up or down to move the valve"></canvas></div>' +
@@ -109313,7 +109335,7 @@ Array.prototype.forEach.call(waiting, register);
         if (!out.open && L.allowable != null && pmax <= L.allowable && pmax > LIMITS.nearFrac * L.allowable)
             warnings.push(_w('NEAR_LIMIT', 'Annulus ' + name + ': the highest pressure ' + _r(pmax, 1) + ' psig is within 10 % of the allowable ' + _r(L.allowable, 1) + ' psig.', { p: pmax, lim: L.allowable }));
         if (!out.open && L.collapseInner == null) warnings.push(_w('COLLAPSE_RATING_NEEDED', 'Annulus ' + name + ': the inner string has no collapse rating — collapse rating needed (enter it on ① Well & pipe).'));
-        if (!out.open && L.maasp == null) warnings.push(_w('NO_MAASP', 'Annulus ' + name + ': no annulus pressure limit (MAASP) entered on Well Performance ① — checked against the ratings only.'));
+        if (!out.open && L.maasp == null) warnings.push(_w('NO_MAASP', 'Annulus ' + name + ': no annulus pressure limit (MAASP) entered on Nodal Analysis, Annuli — checked against the ratings only.'));
         return out;
     }
     function _annGrad(I, name) {
@@ -116851,8 +116873,9 @@ Array.prototype.forEach.call(waiting, register);
         '#wp_root .wpb-ctl>:is(.wpb-go,.wp-note){grid-column:1/-1}' +
                 '#wp_root .wpb-go{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}#wp_root .wpb-go .wts-b{height:26px}' +
                 '#wp_root .wpb-read{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:6px;margin:8px 0 2px}#wp_root .wpb-read:empty{display:none}' +
-        '#wp_root .wpb-rc{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:6px 9px;min-width:0;transition:border-color .15s}' +
-        '#wp_root .wpb-rc .k{display:block;font-size:10px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.35px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+        '#wp_root .wpb-rc{background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:4px 8px 5px;min-width:0;transition:border-color .15s}' +
+        '#wp_root .wpb-slice{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 8px}#wp_root .wpb-slice .fg-item{display:flex;flex-direction:row;align-items:center;gap:8px;margin:0;flex:0 1 auto;min-width:0}#wp_root .wpb-slice label{font-size:12px;text-transform:none;letter-spacing:0;font-weight:500;color:var(--text2);margin:0;white-space:nowrap}#wp_root .wpb-slice select{height:28px;padding:2px 6px;font-size:12.5px;width:auto}#wp_root .wpb-slice input[type=range]{width:150px}' +
+        '#wp_root .wpb-rc .k{display:block;font-size:11px;font-weight:500;line-height:15px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
         '#wp_root .wpb-rc .v{display:block;font-size:14px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
         '#wp_root .wpb-rc .s{display:block;font-size:10.5px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
         '#wp_root .wpb-checks{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 2px}#wp_root .wpb-ck{font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;background:var(--bg4);color:var(--text2)}' +
@@ -116943,8 +116966,8 @@ Array.prototype.forEach.call(waiting, register);
     }
     function stepHtml(n) {
         var p = P(); if (!p || n !== 4) return null;
-        return p.sub('screen', '<div class="wpb-ctl fg wts-line rp-skip">' + _fgx('wpv_sc_pwf', 'Pump potential at pwf', { unit: 'psia', ph: 'max(200, 10 % p̄r)' }) +
-            _fgx('wpv_sc_pinj', 'Screening injection pressure', { unit: 'psig', ph: 'quick look, else 1000' }) + '</div>' +
+        return p.sub('screen', '<div class="wpb-ctl fg wts-line rp-skip">' + _fgx('wpv_sc_pwf', 'Pump potential at pwf', { unit: 'psia', ph: 'auto', hint: 'Empty: 10 % of p̄r, not less than 200 psia.' }) +
+            _fgx('wpv_sc_pinj', 'Screening injection pressure', { unit: 'psig', ph: 'auto', hint: 'Empty: the pressure of the gas-lift quick look, else 1,000 psig.' }) + '</div>' +
             '<div class="wp-btns rp-skip"><button type="button" class="wts-b wp-run" data-act="b27scr">Compare the lift rates</button></div><div class="wp-note rp-skip">The screening follows every solve; the button adds the rate under natural flow, gas lift (performance curve) and ESP at the same conditions.</div><div id="wpb_scmsg" class="rp-skip"></div>');
     }
     function outHtml(n) { var p = P(); return !p || n !== 4 ? null : p.view('screen', p.card('Lift screening', '<div id="wpb_scres"></div>', { id: 'wpb_sccard' })); }
@@ -117002,6 +117025,7 @@ Array.prototype.forEach.call(waiting, register);
         else if (tab === 'torn') _drawTorn(p);
         else if (tab === 'mat') _drawMat(p);
         else _drawCases(p);
+        var cw = _byId('wpb_cvw'); if (cw && cw.classList) cw.classList.toggle('wp-off', tab === 'torn' || (tab !== 'env' && tab !== 'fcst' && !has(tab)));
         _renderAll(p);
     }
 
@@ -117297,7 +117321,7 @@ Array.prototype.forEach.call(waiting, register);
             _chip('Rate range', p.fmt(p.dv(qmin, rc[0]), 0) + '–' + p.fmt(p.dv(qmax, rc[0]), 0) + ' ' + p.lab(rc[0], rc[1]), r.cases.filter(function (c) { return !c.R.ok; }).length + ' do not flow', '') +
             (best[0] ? _chip('Best stable case', p.u(best[0].R.q, rc[0], 0, rc[1]), r.keys.map(function (k, d4) { return _mxShort(p, r, d4) + ' ' + lab(d4, best[0].idx[d4]) + _mxUnit(p, r, d4); }).join(' · '), 'ok') : '');
         var axSel = function (id, cur) { return '<select id="' + id + '" aria-label="' + (id === 'wpv_mxax' ? 'Heat-map columns' : 'Heat-map rows') + '">' + r.keys.map(function (k, d5) { return '<option value="' + d5 + '"' + (d5 === cur ? ' selected' : '') + '>' + _esc(r.labels[d5].replace(/ \(.*\)$/, '')) + '</option>'; }).join('') + '</select>'; };
-        var h = '<div class="wpb-ctl rp-skip" style="margin-top:2px"><div class="fg-item"><label for="wpv_mxax">Columns</label>' + axSel('wpv_mxax', xy[0]) + '</div><div class="fg-item"><label for="wpv_mxay">Rows</label>' + axSel('wpv_mxay', xy[1]) + '</div>' +
+        var h = '<div class="wpb-ctl wpb-slice rp-skip"><div class="fg-item"><label for="wpv_mxax">Columns</label>' + axSel('wpv_mxax', xy[0]) + '</div><div class="fg-item"><label for="wpv_mxay">Rows</label>' + axSel('wpv_mxay', xy[1]) + '</div>' +
             others.map(function (d6) { var ax = r.axes[d6]; return '<div class="fg-item"><label for="wpv_mxs' + d6 + '">' + _esc(r.labels[d6].replace(/ \(.*\)$/, '')) + ': <b>' + _esc(lab(d6, S.matSlice[d6])) + '</b></label><input type="range" id="wpv_mxs' + d6 + '" data-mxd="' + d6 + '" min="0" max="' + (ax.values.length - 1) + '" step="1" value="' + S.matSlice[d6] + '"></div>'; }).join('') + '</div>';
         h += '<div class="wp-tw' + (stale ? ' wpb-stale' : '') + '"><table class="dtable wpb-heat" aria-label="Rate for each pair of values at the selected slice"><thead><tr><th>' + _esc(r.labels[xy[1]].replace(/ \(.*\)$/, '')) + ' / ' + _esc(r.labels[xy[0]].replace(/ \(.*\)$/, '')) + '</th>' +
             r.axes[xy[0]].values.map(function (v, i) { return '<th class="num">' + _esc(lab(xy[0], i)) + '</th>'; }).join('') + '</tr></thead><tbody>' +
@@ -117514,7 +117538,7 @@ Array.prototype.forEach.call(waiting, register);
         if (a === 'b27tsel') { var k = btn.getAttribute('data-k'); S.tornSel = S.tornSel === k ? null : k; _drawTorn(p); var nb = document.querySelector && document.querySelector('#wpb_body button[data-k="' + k + '"]'); if (nb && nb.focus) nb.focus(); return true; }
         if (a === 'b27mat') {
             var vars = _mxVars(p);
-            if (vars.length < 3) { _msg(p.vHtml({ st: 'warn', t: '⚠ Choose at least three variables (two variables: the Sensitivity of step ⑤).' })); return true; }
+            if (vars.length < 3) { _msg(p.vHtml({ st: 'warn', t: '⚠ Choose at least three variables (two variables: the study Sensitivity).' })); return true; }
             S.matSel = null; S.matXY = [0, 1]; S.matSlice = {};
             _run(p, G.WTS_wp_sens.job(M, vars), 'Sensitivity matrix', function (r) {
                 if (!r || r.ok === false) { _msg(p.vHtml({ st: 'fail', t: '✗ Matrix not run: ' + (((r && r.errors) || []).slice(0, 2).join(' · ') || 'no result') })); S.mat = null; _drawMat(p); return; }
@@ -119569,7 +119593,7 @@ Array.prototype.forEach.call(waiting, register);
 
     // ── markup ────────────────────────────────────────────────────────────────
     var CSS = '<style>' +
-        '#wp_root #wp_ltsum:empty{display:none}#wp_root .wplt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:4px 14px}#wp_step_7 .fg-item label{font-size:12px;text-transform:none;letter-spacing:0;color:var(--text2);font-weight:500;margin:0}#wp_step_7 .fg-item :is(input,select){height:28px;padding:2px 7px;font-size:13px}#wp_step_7 .fg-item{margin:0}' +
+        '#wp_root #wp_ltsum:empty{display:none}#wp_root .wplt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:4px 14px}#wp_step_7 .wplt-ax .fg-item label{font-size:12px;text-transform:none;letter-spacing:0;color:var(--text2);font-weight:500;margin:0}#wp_step_7 .fg-item :is(input,select){height:28px;padding:2px 7px;font-size:13px}#wp_step_7 .fg-item{margin:0}' +
         '#wp_root .wplt-ax{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:8px;align-items:end;min-width:0}#wp_root .wplt-ax>div{min-width:0}' +
         '#wp_root .wplt-ax input,#wp_root .wplt-ax select{width:100%;min-width:0}' +
         '#wp_root .wplt-axes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:4px 18px;margin-top:6px}' +
@@ -119598,7 +119622,7 @@ Array.prototype.forEach.call(waiting, register);
         var lift = CSS +
             '<div class="card wp-card rp-skip" id="wplt_card"><div class="wp-card-h"><div class="card-title">Lift-curve tables</div><span class="wp-tools rp-skip"><span class="wp-chip" id="wplt_kind">producer</span></span></div>' +
             '<div class="wp-note rp-skip">BHP at the datum for every combination of rate, THP, water fraction, gas fraction and lift quantity — one top-down traverse each with the model\'s correlation, temperature model, tuning and deviated path (the THP is the boundary: no choke, flowline or separator). Export in the lift-curve table text format (producer / injector) or as CSV. Axis values are in the table\'s field units: rates STB/d (gas Mscf/d), THP psia, WC fraction, WGR and OGR STB/Mscf, GOR and GLR Mscf/STB, lift gas Mscf/d.</div>' +
-            '<div class="wplt-grid rp-skip">' +
+            '<div class="fg wts-line rp-skip">' +
             '<div class="fg-item"><label for="wplt_no">Table number</label><input id="wplt_no" type="number" min="1" step="1" value="1"></div>' +
             '<div class="fg-item"><label for="wplt_datum">Datum MD (ft) — blank = mid-perforations</label><input id="wplt_datum" type="number" step="any" inputmode="decimal" value="" placeholder="mid-perforations"><div class="wp-hint" id="wplt_datumtvd" aria-live="polite"></div></div>' +
             '</div>' +
@@ -119613,7 +119637,7 @@ Array.prototype.forEach.call(waiting, register);
             '<div id="wplt_job" class="rp-skip"></div></div>', pvt =
             '<div class="card wp-card" id="wplt_pvtcard"><div class="card-title">PVT table export</div>' +
             '<div class="wp-notes rp-skip">Rs, Bo, μo, co, Z, Bg, μg, Bw, μw and densities against pressure at the reservoir temperature, from the same fluid path as the traverse; the bubble point is always a row. CSV in the page\'s unit system; the black-oil PVT table text format (live oil, dry gas, water) in field units.</div>' +
-            '<div class="wplt-pv rp-skip" style="margin-top:10px"><div class="fg-item"><label for="wplt_pvtn">Pressures</label><input id="wplt_pvtn" type="number" min="6" max="40" step="1" value="15"></div>' +
+            '<div class="wplt-pv rp-skip" style="margin-top:10px"><div class="fg wts-line"><div class="fg-item"><label for="wplt_pvtn">Pressures</label><input id="wplt_pvtn" type="number" min="6" max="40" step="1" value="15"></div></div>' +
             '<div class="wp-btns" style="margin-top:0"><button type="button" class="wts-b" data-lt="pvtcsv">Download PVT CSV</button><button type="button" class="wts-b" data-lt="pvttxt">Download PVT tables (text)</button></div></div>' +
             '<div class="wplt-meta" id="wplt_pvtmeta" aria-live="polite"></div></div>';
         return { lift: lift, pvt: pvt, res: '<div class="card wp-card" id="wplt_rescard"><div class="card-title">Lift-curve tables</div><div class="wplt-res" id="wplt_res"></div></div>' };
@@ -120412,7 +120436,7 @@ Array.prototype.forEach.call(waiting, register);
         }
 
         // handles
-        st.handleHits = [];
+        st.handleHits = []; var tags = [];
         (sp.handles || []).forEach(function (h, i) {
             var hx, hy, focus = st.focusHandle === i, active = st.drag && st.drag.handle === i, col = h.color || T.accent;
             if (h.kind === 'point' || h.kind === 'pointXY') { hx = toX(h.x); hy = toY(h.value); }
@@ -120464,7 +120488,12 @@ Array.prototype.forEach.call(waiting, register);
             else if (h.kind === 'railX') { tx = _clamp(hx - tw / 2, 2, cw - tw - 2); ty = hy + 15; }
             else if (h.kind === 'pointX') { tx = _clamp(hx - tw / 2, P.x + 2, P.x + P.w - tw - 2); ty = hy - r - 12; }
             else if (h.kind === 'lineX') { tx = (hx + r + 6 + tw > P.x + P.w) ? hx - r - 6 - tw : hx + r + 6; ty = hy; }
-            else { tx = hx + r + 6; ty = hy - 14; }
+            else {
+                // several knobs close together: the first free place round the knob; with none left the name shows while the knob is held
+                var at = [[hx + r + 6, hy - 14], [hx + r + 6, hy], [hx + r + 6, hy + 14], [hx - r - 6 - tw, hy - 14], [hx - r - 6 - tw, hy], [hx - r - 6 - tw, hy + 14]], free = at.filter(function (q) { return q[0] > P.x && q[0] + tw < cw && !tags.some(function (g) { return q[0] < g.x1 && q[0] + tw > g.x0 && q[1] - 8 < g.y1 && q[1] + 8 > g.y0; }); })[0];
+                if (!free && !active && !focus && tags.length) { st.handleHits.push({ i: i, x: hx, y: hy, r: r + 7 }); return; }
+                tx = (free || at[0])[0]; ty = (free || at[0])[1]; tags.push({ x0: tx, x1: tx + tw, y0: ty - 8, y1: ty + 8 }, { x0: hx - r, x1: hx + r, y0: hy - r, y1: hy + r });
+            }
             if (h.kind !== 'railX' || active || focus) {
                 ctx.fillStyle = T.bg; ctx.globalAlpha = 0.85; ctx.fillRect(tx, ty - 8, tw, 16); ctx.globalAlpha = 1;
                 ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.fillText(txt, tx + 5, ty);
@@ -123459,7 +123488,7 @@ Array.prototype.forEach.call(waiting, register);
                 '<label for="wpv_wcd_ohr">Open-hole roughness (' + _esc(_lab(p, 'lengthSmall', 'in')) + ', blank = ' + _esc(_show(_dv(p, 0.06, 'lengthSmall'))) + ' ' + _esc(_lab(p, 'lengthSmall', 'in')) + ')</label><input id="wpv_wcd_ohr" type="number" step="any" inputmode="decimal" value="' + _esc(_show(_dv(p, x.rough_in, 'lengthSmall'))) + '"></div>' : '';
             return '<tr><td><label for="wpv_wcd_on_' + k + '"><input type="checkbox" id="wpv_wcd_on_' + k + '"' + (x.on ? ' checked' : '') + '> ' + _esc(PATH_T[k]) + '</label></td>' +
                 '<td><input id="wpv_wcd_w_' + k + '" type="number" step="any" min="0" max="1" inputmode="decimal" aria-label="' + _esc('Weight of the ' + k + ' path') + '" value="' + _esc(_show(x.w)) + '"></td></tr>' +
-                (extra ? '<tr><td colspan="2">' + extra + '</td></tr>' : '');
+                (extra ? '<tr class="wpw-ohr' + (x.on ? '' : ' wp-off') + '"><td colspan="2">' + extra + '</td></tr>' : '');
         }).join('');
         var urows = KEYS.map(function (k) {
             var u = _unc(R, k), why = ap[k], cat = KEY_CAT[k];
@@ -123471,8 +123500,8 @@ Array.prototype.forEach.call(waiting, register);
             var ul = _lab(p, cat[0], cat[1]);
             return '<tr><td>' + _esc(KEY_T[k]) + (ul ? ' <span class="wp-u">(' + _esc(ul) + ')</span>' : '') + (why ? '<div class="wp-hint">' + _esc(why) + '</div>' : '') + '</td><td>' + sel + '</td>' + ins + '</tr>';
         }).join('');
-        return '<div class="card rp-skip" id="wpv_wcd_card" data-no-persist><div class="card-title">Worst-case discharge — inputs</div>' +
-            '<div class="wp-note">Each path flows with the choke and the flowline removed, from the lowest stable exit pressure (zero gauge, or the floor the solve allows). ' +
+        return '<div class="card rp-skip" id="wpv_wcd_card" data-no-persist style="display:flex;flex-direction:column"><div class="card-title">Worst-case discharge — inputs</div>' +
+            '<div class="wp-note" id="wpv_wcd_note">Each path flows with the choke and the flowline removed, from the lowest stable exit pressure (zero gauge, or the floor the solve allows). ' +
             'Weights of the paths that are on must sum to 1. Uncertain inputs are sampled independently with the seed (Monte Carlo). Provisional — engineering screening, not a regulatory submission.</div>' +
             '<div class="wp-tw"><table class="dtable"><thead><tr><th>Path</th><th>Weight</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
             '<div class="wp-tw"><table class="dtable"><thead><tr><th>Uncertain input</th><th>Distribution</th><th>Low</th><th>Mode</th><th>High</th><th>P90</th><th>P10</th></tr></thead><tbody>' + urows + '</tbody></table></div>' +
@@ -123485,11 +123514,14 @@ Array.prototype.forEach.call(waiting, register);
             '<div id="wpv_wcd_job" class="rp-skip"></div><div id="wpv_wcd_msg" class="rp-skip"></div></div>';
     }
 
+    // the size, shoe and roughness of the open hole stand there while that path is on
+    function _ohShow(on) { var r = (_byId('wpv_wcd_hole') || {}).closest ? _byId('wpv_wcd_hole').closest('tr') : null; if (r && r.classList) r.classList.toggle('wp-off', !on); }
+
     // one edited control → one field of the stored record
     function _patch(el) {
         var p = P(), R = _clone(_rec()), id = el.id, raw = String(el.value == null ? '' : el.value).trim(), num = raw === '' ? null : _num(raw);
         var m;
-        if ((m = /^wpv_wcd_on_(tubing|annulus|openhole)$/.exec(id))) { R.paths[m[1]].on = !!el.checked; return R; }
+        if ((m = /^wpv_wcd_on_(tubing|annulus|openhole)$/.exec(id))) { R.paths[m[1]].on = !!el.checked; if (m[1] === 'openhole') _ohShow(el.checked); return R; }
         if ((m = /^wpv_wcd_w_(tubing|annulus|openhole)$/.exec(id))) { R.paths[m[1]].w = num == null ? 0 : num; return R; }
         if (id === 'wpv_wcd_hole') { R.paths.openhole.holeId_in = num == null ? null : _fromD(p, num, 'lengthSmall'); return R; }
         if (id === 'wpv_wcd_shoe') { R.paths.openhole.shoeMd = num == null ? null : _fromD(p, num, 'length'); return R; }
@@ -123524,7 +123556,7 @@ Array.prototype.forEach.call(waiting, register);
         var p = P(), R = _rec(), ae = (typeof document !== 'undefined') ? document.activeElement : null, M = p && p.ST && p.ST.M ? p.ST.M : _model(), ap = _appl(M);
         var put = function (id, v, chk) { var e = _byId(id); if (!e || e === ae) return; if (chk) e.checked = !!v; else e.value = v; };
         PATHS.forEach(function (k) { var x = R.paths[k] || {}; put('wpv_wcd_on_' + k, x.on, true); put('wpv_wcd_w_' + k, _show(x.w)); });
-        var oh = R.paths.openhole || {};
+        var oh = R.paths.openhole || {}; _ohShow(oh.on);
         put('wpv_wcd_hole', _show(_dv(p, oh.holeId_in, 'lengthSmall'))); put('wpv_wcd_shoe', _show(_dv(p, oh.shoeMd, 'length'))); put('wpv_wcd_ohr', _show(_dv(p, oh.rough_in, 'lengthSmall')));
         KEYS.forEach(function (k) {
             var u = _unc(R, k), why = ap[k];

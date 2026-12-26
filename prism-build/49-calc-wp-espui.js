@@ -60,11 +60,8 @@
         '#wp_root .wpe-flags{display:grid;gap:4px;margin-top:8px}' +
         '#wp_root .wpe-stage{display:flex;gap:2px;height:16px;margin:8px 0 2px;border-radius:4px;overflow:hidden;background:var(--bg4)}#wp_root .wpe-stage i{flex:1 1 0;transition:background .3s}' +
         '#wp_root .wpe-stagel{display:flex;justify-content:space-between;font-size:10.5px;color:var(--text3);font-variant-numeric:tabular-nums}' +
-        '#wp_root #wpe_setcard .fg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px;align-items:start}#wp_root #wpe_setcard .fg .fg-item{min-width:0}' +
-        '#wp_root #wpe_setcard .fg .wp-check{align-self:center}#wp_root #wpe_setcard .fg-item .wp-hint{font-size:11px}' +
         '#wp_root #wp_step_4>.wp-2c:has(>.card.wp-off){grid-template-columns:minmax(0,1fr)}' +
         '@media (max-width:900px){#wp_root .wpe-2c{grid-template-columns:minmax(0,1fr)}}' +
-        '@media (max-width:480px){#wp_root #wpe_setcard .fg{grid-template-columns:minmax(0,1fr)}}' +
         '@media (max-width:640px){#wp_root .wpe-go .fg-item{flex:1 1 100%}#wp_root .wpe-tbl input{min-width:52px;font-size:16px}}' +
         '@media (prefers-reduced-motion:reduce){#wp_root .wpe-pill,#wp_root .wpe-stage i{transition:none}}' +
         '</style>';
@@ -89,15 +86,15 @@
     // ── markup ────────────────────────────────────────────────────────────────
     function resHtml() {
         var p = P(); if (!p) return '';
-        return CSS + p.view('esp espf', p.card('ESP — pump and system head',
-            '<div class="wp-cmpk" id="wpe_kpi"></div>' +
+        return CSS + p.view('esp espd espf', p.card('ESP — pump and system head',
+            '<div data-wts-view="esp"><div class="wp-cmpk" id="wpe_kpi"></div>' +
             '<div class="chart-wrap"><canvas id="wp_cv_esp" tabindex="0" aria-label="ESP pump plot: total head against the rate through the pump; the frequency fan, the recommended range, the head the well needs and the operating point; drag the frequency and stages rails to re-solve"></canvas></div>' +
             '<div class="wp-legend-hint rp-skip">Drag <b>FREQ</b> or <b>STAGES</b> on the top rails (or focus the plot, [ / ] then the arrows) and the well re-solves with the pump. Shaded: the recommended operating range across frequency; dashed: the frequency fan; blue: the head the well needs at each rate.</div>' +
             '<div class="wpe-stage rp-skip" id="wpe_stage" aria-hidden="true"></div><div class="wpe-stagel rp-skip" id="wpe_stagel"></div>' +
-            '<div class="rbox" id="wpe_sum" style="margin-top:10px"></div><div class="wpe-flags" id="wpe_flags"></div>' +
+            '</div><div data-wts-view="espd"><div class="rbox" id="wpe_sum"></div><div class="wpe-flags" id="wpe_flags"></div></div>' +
             // review fix (v4.5): the frequency sweep result lives here, inside #wp_res, so the report and the Quick Report carry it from any
             // step (the frequency list and the button stay in step ④)
-            '<div id="wpe_frres" class="wp-off" style="margin-top:12px"><div class="rbox-title">Rate against frequency</div><div class="wp-cmpk" id="wpe_frk"></div>' +
+            '<div id="wpe_frres" class="wp-off" data-wts-view="espf"><div class="rbox-title">Rate against frequency</div><div class="wp-cmpk" id="wpe_frk"></div>' +
             '<div class="chart-wrap"><canvas id="wp_cv_espf" tabindex="0" aria-label="Liquid rate against the ESP frequency; drag the frequency line to re-solve"></canvas></div><div id="wpe_sweep"></div></div>', { id: 'wpe_rescard', cls: 'wp-off' }));
     }
     function stepHtml(n) {
@@ -116,7 +113,7 @@
             '<div class="wpe-grp">Motor and cable</div>' +
             _fgx('wp_esp_hp', 'Motor power (base frequency)', { unit: 'hp', ph: 'nameplate' }) + _fgx('wp_esp_volt', 'Motor voltage', { unit: 'V', ph: 'nameplate' }) +
             _fgx('wp_esp_amp', 'Motor current', { unit: 'A', ph: 'nameplate' }) +
-            _fgx('wp_esp_awg', 'Cable (copper)', { options: awg, def: '2' }) + _fgx('wp_esp_clen', 'Cable length', { unit: 'ft', ph: 'pump MD + 100' }) + '</div>' +
+            _fgx('wp_esp_awg', 'Cable (copper)', { options: awg, def: '2' }) + _fgx('wp_esp_clen', 'Cable length', { unit: 'ft', ph: 'auto', hint: 'Empty: the pump MD + 100 ft.' }) + '</div>' +
             '<div class="wpe-go fg wts-line rp-skip">' + _fgx('wpv_esp_tq', 'Target liquid rate', { unit: 'bbl/d', ph: 'e.g. 1500' }) +
             '<button type="button" class="wts-b wp-run" data-act="espsize">Size the stages</button>' +
             '<button type="button" class="wts-b" data-act="espfreq">Frequency for this rate</button></div>' +
@@ -287,12 +284,12 @@
         bands = bands.filter(function (b) { return b.x1 > b.x0; }).map(function (b) { return { x0: b.x0, x1: b.x1, color: 'rgba(63,185,80,0.10)', label: 'in range' }; });
         if (L && rows.length) mk.push({ x: L.freq, y: Y(p.ST.R.rates.qL), kind: 'filled', color: T.blue, r: 6, halo: true, label: 'now ' + _qL(p, p.ST.R.rates.qL) });
         var fs = (s && s.rows || []).map(function (r) { return r.f; }).concat(L ? [L.freq] : []), fmin = fs.length ? Math.min.apply(null, fs) : 40, fmax = fs.length ? Math.max.apply(null, fs) : 70;
+        var box = _byId('wpe_frres'); if (box && box.classList) box.classList.toggle('wp-off', !(s && s.ok));      // open before the plot is drawn: it needs its width
         V.chart(cv, { key: 'espf:' + (p.metric() ? 'm' : 'i'), aspect: 0.5, minH: 200, maxH: 320, w: 560, readout: 'x',
             x: { label: 'Frequency (Hz)', min: Math.max(30, fmin - 2.5), max: Math.min(90, fmax + 2.5), short: 'f', fmtR: function (v) { return p.fmt(v, 1) + ' Hz'; } },
             y: { label: 'Liquid rate (' + p.lab('liquidRate', 'bbl/d') + ')', min: 0, short: 'q_L', fmtR: function (v) { return p.fmt(v, 0) + ' ' + p.lab('liquidRate', 'bbl/d'); } },
             series: ser, markers: mk, bands: bands, handles: L && rows.length ? [{ key: 'espF', kind: 'lineX', value: L.freq, min: 30, max: 90, step: 0.5, label: 'f', color: T.blue, fmt: function (v) { return p.fmt(v, 1) + ' Hz'; } }] : [], onHandle: _onHandle,
             legendNote: stale ? 'Faint curve: previous inputs — re-run' : null, empty: 'Run “Rate against frequency” (one solve per frequency).' });
-        var box = _byId('wpe_frres'); if (box && box.classList) box.classList.toggle('wp-off', !(s && s.ok));
         var fk = _byId('wpe_frk');
         if (fk) {
             var best = rows.filter(function (r) { return r.rangeStatus === 'ok'; }).sort(function (a, b) { return b.qL - a.qL; })[0] || rows.slice().sort(function (a, b) { return b.qL - a.qL; })[0];
