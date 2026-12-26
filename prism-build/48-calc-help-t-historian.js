@@ -7,7 +7,7 @@ G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-historian', routes: ['historian'], build: function () {
 var READ = { kind: 'manual', reason: 'the store answers a moment later: tests/help-livedata.test.js presses the buttons and reads the numbers' };
-return { guides: { historian: { route: 'historian', reviewed: 'v6.6', reviewedSrc: '79d56ba9', units: 'field',
+return { guides: { historian: { route: 'historian', reviewed: 'v6.6', reviewedSrc: '41189232', units: 'field',
 notice: 'Values are stored in the unit they were read in. “Values in: app units” turns the chart, the table and the files into the units of the app. The store does not change.',
 keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'workbook', 'record'],
 purpose: 'Keeps every reading of the tags on this device for days and weeks: chart, table, files and backup.',
