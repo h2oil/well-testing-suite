@@ -3095,7 +3095,7 @@
         _undone(el);
         if (both && b.unmark) b.unmark();
     }
-    var UE_CSS = '.wts-ue{position:fixed;left:var(--ue-x,8px);top:var(--ue-y,8px);z-index:100000;width:300px;max-width:calc(100vw - 16px);box-sizing:border-box;padding:12px;background:var(--bg2,#161b22);color:var(--text,#e6edf3);border:1px solid var(--accent,#f0883e);border-radius:8px;box-shadow:0 12px 32px rgba(0,0,0,.5);font-size:13px;line-height:1.4}' +
+    var UE_CSS = '.wts-ue{position:fixed;left:var(--ue-x,8px);top:var(--ue-y,8px);z-index:100000;width:300px;max-width:calc(100vw - 16px);box-sizing:border-box;padding:12px;background:var(--bg2,#161b22);color:var(--text,#e6edf3);border:1px solid var(--accent,#f0883e);border-radius:8px;box-shadow:0 12px 32px rgba(0,0,0,.5);font-size:13px;line-height:1.4}.wts-ue[role=alert]{pointer-events:none}' +      // a note says something and is pressed by nobody: the press goes to the field under it
         '.wts-ue-l{color:var(--text2,#8b949e);margin-bottom:6px}.wts-ue input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:8px 10px;background:var(--bg,#0d1117);color:var(--text,#e6edf3);border:1px solid var(--border,#30363d);border-radius:6px}' +
         '.wts-ue-r{margin:8px 0;font-weight:600;overflow-wrap:anywhere}.wts-ue-r small{display:block;font-weight:400;font-size:12px;color:var(--text2,#8b949e)}.wts-ue-r.bad{color:var(--red,#f85149);font-weight:400}.wts-ue-r.part{color:var(--text2,#8b949e);font-weight:400}' +
         '.wts-ue-u{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 10px}.wts-ue button{padding:5px 9px;min-height:30px;border:1px solid var(--border,#30363d);border-radius:12px;background:var(--bg3,#1c2128);color:var(--text,#e6edf3);font:inherit;font-size:12px;cursor:pointer}' +

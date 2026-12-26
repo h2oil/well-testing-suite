@@ -404,7 +404,7 @@ module.exports = [
       // reports: the engineering disclaimer (PDF body and PNG footer share the constant)
       assert.ok(/const REPORT_DISCLAIMER = '[^']*competent person[^']*terms\.html'/.test(html), 'disclaimer names a competent person and the terms');
       assert.ok(html.indexOf('<div class="rp-disc">${_rEsc(REPORT_DISCLAIMER)}</div>') !== -1, 'PDF / job report footer');
-      assert.ok(/wrap\(REPORT_DISCLAIMER, font\(10\), IW, 3\)/.test(html), 'PNG footer');
+      assert.ok(/wrap\(REPORT_DISCLAIMER, font\(10\), IW\)/.test(html), 'PNG footer');      // 6.5: the picture shortens no text any more
       const rep = app.win.buildReportHTML('T', '<p>x</p>', 's');
       assert.includes(rep, 'competent person');
       // legal pages: tables scroll at phone width instead of breaking words

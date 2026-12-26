@@ -100,37 +100,37 @@ S('historian', 'The CALC_* values are recorded with the tags.', 'exported series
 S('gaspvt', 'Z, k, viscosity and J-T coefficient at the line pressure and temperature.', 'Z, k, J-T coefficient'),
 S('', 'Enter them on the page that needs them.')] },
 { id: 'beansize', title: 'Size a bean for a target rate', purpose: 'The choke that gives the rate you want.', steps: [
-S('wellperf', 'Steps ① to ③: fluid, reservoir, well; check the rate at the present bean.', 'operating point'),
-S('wellperf', 'Step ⑤: Solve for → Bean or THP for a target rate, Target rate, Solve the design ([[wellperf#design|Design]]).', 'bean, THP'),
+S('wellperf', 'Fill in Fluid, Reservoir and Well; check the rate at the present bean.', 'operating point'),
+S('wellperf', 'System, Surface: Solve for, Bean or THP for a target rate. Type the Target rate in the line on top, press the orange button, then Use this bean ([[wellperf#surface|Surface]]).', 'bean, THP'),
 S('choke', 'Critical flow at that bean.'), S('hydrate', 'Hydrate margin downstream of the choke.')] },
 { id: 'loading', title: 'Check a gas well for liquid loading', purpose: 'Will it lift its liquids at this rate?', steps: [
-S('wellperf', 'Enter the gas well; read the Loading margin and the check ([[wellperf#loading|Liquid loading]]).', 'critical rate, limiting depth'),
-S('wellperf', 'Traverse → Liquid loading: the critical rate along the well. Try a smaller string or a lower wellhead pressure.')] },
+S('wellperf', 'Enter the gas well; read the Loading margin in the answers and the line under Checks.', 'critical rate, limiting depth'),
+S('wellperf', 'Profile, Liquid loading: the critical rate along the well ([[wellperf#profile|Profile]]). Then Studies, Tubing size for a string that unloads it.')] },
 { id: 'artlift', title: 'Design gas-lift valves or size an ESP', purpose: 'Artificial lift for a well that will not flow, or flows too little.', steps: [
-S('wellperf', 'Steps ① to ③, then ④ Lift. Gas lift: design inputs, Design the valves, Use this design ([[wellperf#gldesign|Gas-lift design]]).', 'valve depths, port, injection pressure'),
-S('wellperf', 'ESP: pump curve and setting depth, Target liquid rate, Size the stages; check the range, gas, motor and cable ([[wellperf#esp|ESP]]).', 'stages, frequency, motor load')] },
+S('wellperf', 'Fluid, Reservoir and Well first, then Lift, Lift type. Gas lift: Quick look, then Valve design: Design the valves, Use this design ([[wellperf#gldesign|Valve design]]).', 'valve depths, port, injection pressure'),
+S('wellperf', 'ESP: setting depth, Pump curve, then Target liquid rate and Size the stages; check range, gas, motor and cable ([[wellperf#esp|ESP]]).', 'stages, frequency, motor load')] },
 { id: 'wdload', title: 'See when my gas well loads up', purpose: 'In time: when the well loads after a choke-back, and what unloads it.', steps: [
-S('wellperf', 'Set up the gas well (or load the Gas example) and check it solves.', 'operating point'),
+S('wellperf', 'Set up the gas well, or press Examples ▾, Gas-condensate well. Check that it has a rate.', 'operating point'),
 S('welldyn', 'Scenario Gas-well loading, ▶ at ×1000 (bean halved at 1 h). Watch the state and Rate / critical rate ([[welldyn#loading|loading]]).', 'time to loading, critical rate'),
-S('welldyn', 'Type a larger Bean or 1000 ppm Foamer in the strip: it unloads. The flag marks the window, PDF ▾ gives the CSV.')] },
+S('welldyn', 'Type a larger Bean in the strip: it unloads. The flag marks the window, PDF ▾ gives the CSV.')] },
 { id: 'wdgl', title: 'Unload a gas-lift well step by step', purpose: 'Valve by valve from a killed well to lifting.', steps: [
-S('wellperf', 'Load the Gas lift example; when its valve design is done, Use this design in step ④ installs the valves.', 'installed valves'),
+S('wellperf', 'Examples ▾, Gas-lift well: the valve design runs by itself. Then press Use this design: the valves are in the well.', 'installed valves'),
 S('welldyn', 'Scenario Gas-lift unloading, ▶; the Lift chart shows the casing pressure and the operating valve stepping down ([[welldyn#lift|Gas lift and ESP]]).', 'operating valve, casing pressure'),
 S('welldyn', 'Results, Checks gives the distance from the nodal point; it closes as deeper valves take over (run longer). Save a case or replay file.')] },
 { id: 'integ', title: 'Check the casing and tubing for a test', purpose: 'Burst, collapse and triaxial checks for the test pressures.', steps: [
-S('wellperf', 'Describe the well in step ③: survey, tubing, casing.', 'strings'),
+S('wellperf', 'Describe the well under Well: Survey and Strings, perfs.', 'strings'),
 S('integrity', 'Grades and packer on ①, cases and pressures on ②; read the Integrity summary.', 'governing check')] },
 { id: 'apb', title: 'Space out the seals and check annulus pressure', purpose: 'Tubing movement and trapped-annulus pressure over the test steps.', steps: [
 S('testlog', 'Log the periods of the test.', 'periods'),
 S('integrity', 'Steps from the Test Data Sheet on ②: seal length on ④; heating steps on ⑤: annulus pressure against MAASP.')] },
 { id: 'dkill', title: 'Find a kill rate for an open flow', purpose: 'Worst-case rate, then the kill density or pump rate.', steps: [
-S('wellperf', 'Run worst-case discharge in step ⑤.', 'rate per path'),
+S('wellperf', 'Studies, Worst case: Run the worst case ([[wellperf#wcd|Worst case]]).', 'rate per path'),
 S('wellkill', 'Open Dynamic Kill, Take the Well Performance worst case, Calculate.', 'kill density, kill rate')] },
 { id: 'bullhead', title: 'Bullhead a well with a tapered tubing', purpose: 'Volumes by section from the drawing.', steps: [
 S('schematic', 'Draw or paste the casing and the tubing; add packer, perforations, PBTD and survey.', 'sections'),
 S('wellkill', 'Take from the schematic; answer what it asks. Enter pressures, densities and pump data.', 'volume, strokes, pressure limits')] },
 { id: 'wplan', title: 'Plan a deviated well', purpose: 'Design the path to a target and use it as the survey.', steps: [
-S('wellperf', 'In ③ open Well path plan, Build-hold: kick-off, build rate, target; check the doglegs.', 'planned path'),
+S('wellperf', 'Well, Path plan: Build-hold, then target, kick-off and build rate; check the doglegs ([[wellperf#plan|Path plan]]).', 'planned path'),
 S('wellperf', 'Use the plan as the survey; the solve and Well Dynamics follow.', 'survey'),
 S('integrity', 'Read the load cases: the doglegs add bending.', 'bending stress')] },
 { id: 'drawwell', title: 'Draw a well and issue the drawing', purpose: 'A schematic to depth from a few typed lines.', steps: [
@@ -142,12 +142,12 @@ S('schematic', 'Save ▾, Start…, Example wells: load I-9; it has a velocity s
 S('schematic', 'Type “velocity string 1.9 from 400 to 9080 ft”: the preview says what holds it and where. Enter again ([[schematic#inside|the form]]).', 'size, hang-off, end'),
 S('schematic', 'Read the fit, the volumes and the notes under Checks. In your own well enter the bores of the valve and the nipples first.', 'fit, volumes'),
 S('schematic', 'Send to ▾, Nodal Analysis: Send the strings.', 'both strings'),
-S('wellperf', 'Enter the reservoir, survey and perforations, solve, then open Liquid loading. Read the depth of the limit: it may be in the tubing above or below the string.', 'rate, loading margin')] },
+S('wellperf', 'Enter reservoir, survey and perforations, then open Profile, Liquid loading. Read the depth of the limit: it may lie above or below the string.', 'rate, loading margin')] },
 { id: 'pastetally', title: 'Turn a tally into a well drawing', purpose: 'From spreadsheet rows to a string.', steps: [
 S('schematic', 'Draw or import the casing first, or paste a casing programme ([[schematic#programme|steps]]).', 'casing'),
 S('schematic', 'Tally, Paste a tally…: check the columns and the names, keep New tubing string, make it ([[schematic#tally|steps]]).', 'string tally'),
 S('schematic', 'Send to ▾, Nodal Analysis: Send the strings.', 'tubing and casing'),
-S('wellperf', 'Step ③ now has the strings; enter the survey and the perforations there.')] },
+S('wellperf', 'Well, Strings, perfs now has the strings; enter the perforations there and the survey beside it.')] },
 { id: 'asmrecord', title: 'Record an assembly with a QR code', purpose: 'Serial numbers, lengths, torque, drift and tests on one sheet.', steps: [
 S('schematic', 'Select the rows of the assembly, then Assemblies, From selected rows ([[schematic#assemblies|records]]).', 'record number'),
 S('schematic', 'Fill in Items, Make-up, Drift and Tests; Release as Rev A; Print sheet.', 'fingerprint, QR code')] }];

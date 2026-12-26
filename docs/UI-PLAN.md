@@ -1315,6 +1315,14 @@ Nodal Analysis | Oil Well IPR | Gas Deliverability & AOF | Gas Lift Quick Design
 **Files**: `49-calc-wellperf.js`, `49-calc-wp-view.js` (after W0a), `-wp-studies.js`, `-wp-wcdui.js`, `-wp-integrity.js` (card place only), `-wp-planui.js`, `-wp-espui.js`, `-wp-glui.js`, `-wp-tables.js`, `-wp-wells.js`, `-wp-export.js` (labels), the three lines of the integrity files above. No other engine file.
 **Tests that move**: wellperf-page WPG1 (order), WPG6 and WPG7 (inputs of all steps), WPG8 (snapshot size), WPG10, WPG11; wellperf-studies, wellperf-tune, wp-plan-page, wp-plan-identity (text of the page), wcd-page, wp-integrity (step 3), wellperf-course, integ-apbui, explain; help shots `sys, wells, ltab, env, gld, esp`, course wp1 to wp3 (they name Traverse and ⑦ Report). **Must stay**: all `wp_*`, `wpv_*`, `wpl_*`, `wpt_*`, `wpe_*`, `wp_gld_*`, `wp_esp_*` ids, `goStep(1…7)`, `#wp_trtabs [data-tab]`, `WTS_wellperf_ext`, `wellperf-validate --gate --check`.
 
+> **Record, lane C1 after the pictures and the checkers (release 6.5).** *Take from*: PRiSM, Build-up, Separator QC and DFIT come through the box with now and new and an *Undo*; page defaults of PRiSM are not offered, a model that does not
+> fit the kind of well is greyed with its reason (the box asks nothing when all values are the same). *Results stay*: comparison, tuning, design and the answers of *Solve for* are drawn again after another page; the bean taken from the design does not make
+> the design old, and the mode or the target rate does not make a comparison old. One mark for every old result: the chip "Inputs changed" in the title of its box. *Solve* on an unfinished well names what is missing, each with a link to its field, and the
+> system plot is that sentence instead of empty axes. *Report*: the annulus limits and the studies are part of it from the first value and the first run on (before that a card without a value and an empty plot were printed). *Plots*: names of points, bands and
+> vertical lines do not lie on another; only on this page, a page without `WTS_wp_view.fit` draws as before (`wp-view-xy` VX4). *Kit*: `WTS_ui.layout.hold(fn)` works out the page once at the end of a change instead of after each step; closed panes of this page
+> are left out of the layout by the browser (`content-visibility`). Opening the page, median: blank 1.05 and with the oil example 0.87 of the time of 6.4 (1.90 and 2.00 before). `ui-check --layout` has one finding more: `reach` = a block that stands out to
+> the right of its box. Pump frequency on the page 30 to 90 Hz, as the engine says. Tests: `wellperf-repair65` WR1 to WR10.
+
 #### Gas Lift Quick Design (`gaslift`), C2
 
 No first-level tabs. Bar: `… [Take from ▾] [Send to ▾] [More ▾]`. Strip: WHP `gl_pwh` · Oil `gl_qo` · Water `gl_qw` · GOR `gl_gor` · P inj `gl_pso` · Total GLR `gl_glr`. Answers: Injection point · Lift gas · Min GLR · Valves · BHP. Left `--wts-in:min(440px,39%)`: small tabs *Well and fluids* (15 rows), *Lift system* (10 rows); right views *Chart* · *Valve schedule* · *Numbers*, verdict line above. Room 640 / 460 less small tabs: 15 rows = 450 px, less six in the strip: fits.
@@ -1392,6 +1400,18 @@ Today 5.1 screens at 1440x900, 7.4 at 1280x720. What you steer and what you watc
 | Separator pressure | field + Set | field, Enter |
 | Bean at 3 h | scroll of 3,100 px, 4 controls | tab, 3 fields, Add |
 | Read the checks | scroll of 2,300 px | tab |
+
+> **Record, lane E1 (release 6.5), help of Well Dynamics.** Built: `48-calc-help-t-welldyn.js`, the ten topics of 6.2; the old guide left `48-calc-help-production.js`, its links (`loading shutin oil lift cycles record`) and `run`, `scenario` live on as aliases. `welldyn` left `_help63-open.js`.
+> Different from 6.2: the small tab *Lift* names `lift` (table: `charts`), because the lift rows and the table of valves stand under its chart. Until a chart name is pressed for the first time the small tabs name `live`, so ? on a page nobody has touched opens "Play the well" with its quick start (`_tabHelp` in `49-calc-welldyn.js`). The bar names `live`.
+> The worked examples are done on the page by `flows` in `_help63-keys.js` with the example wells of Nodal Analysis. A run played at another speed can differ in the last digit from the printed one: the steps are cut at the end of a picture.
+> What the page showed while the examples were made, and the help says so: foamer set on a gas well at half its critical rate changes nothing (the task *See when my gas well loads up* said it unloads, corrected); liquid grows slowly while a well loads (18 bbl at 2 h, 28 at 8 h); a scenario that stands in the strip already is not loaded a second time; an oil well full of water stops after 4 min 31 s with back-flow on.
+> `help-shots.js`, action `welldynRun`: the examples of Nodal Analysis stand in a menu now, so they are pressed in the page. The three pictures are taken again.
+>
+> **Record, lane E1 (release 6.5), repairs after the check.** The word on *Shut in / Open* is read from the well at the moment shown (`_isOpen`), not kept beside it. The heights are taken again when the rows over the drawings change (`_fitTop`).
+> The grey text stands in the bar only where it fits whole; else on the row of the time line (`#wd_say`), and with another tab open as a message at the lower edge. A sentence about a past moment or a replay goes with it (`_tell(msg, holds)`).
+> ▶ and Step over a question about a new scenario keep the run and play. *Undo* after a new run lets the two runs change places. A bean of 0 on a shut well, a number on a well that is not set up and a programme without its numbers are refused in words.
+> A replay file carries `modelMeta`: the engine takes the size of the stored record of the well into the mark of a snapshot, and the page writes the name of the scenario into that record, so a file could not be continued. Files of 6.4 made after a change of scenario still cannot; they stay recordings.
+> The strip never rewrites a cell that stands for the value already (UTS2). The event row has the unit at its value and takes typed units. Phone: tiles three in a row, always the short name of the scenario.
 
 ### 4.6 Build-up Surveillance (`buildup`) · lane E2 · M to L · audit `welldyn-buildup.md` section 2
 
@@ -1689,6 +1709,11 @@ In `tests/_ui63-cases.js` the route gets `kit: true`; in `_ui63-allowed.js` one 
 > Beside the text: *Example ▾* of rate data has a decline of one year with a closed answer (before, the button loaded a drawdown and left rate data); a closure set by hand is shown as the closure in results, answer, gradient and copy, with what the rules found under it (the report keeps its words); Efficiency & size says that a range needs an end; the title line asks the DFIT whether its result is old.
 > Written as limits, because no engine is touched (R1): the leak-off model does not read Well & rock, and the count of open holes uses 0.40 in and C_d 0.62. Caps: topic file 150.9 kB, text 742.2 / 254.5 kB, 2 kB over the 740 of 6.4.
 
+> **Record, lane C1 (release 6.5), help of Nodal Analysis.** Built: the 40 topics of 6.2 in `48-calc-help-t-wellperf.js`; the old guide left `48-calc-help-production.js`, its part names live on as aliases, its tables left the panel (`49-calc-help-dock.js`). `data-help` stands on every tab, small tab, study, view, on the strip, the answers and the lift cards; the names are in `TOPIC`, `_viewTopic` and `_helpKeys` of `49-calc-wellperf.js`.
+> Tests 1 to 5, 7 and 8 of 6.5: `help-topics.test.js` with `tests/_help63-wellperf.js` (states by example, fields, 40 examples done on the page). HT1 to HT3 share one walk over the page; `WTS_HELP_ROUTE=wellperf` runs one route.
+> Beside the text: an example of the page now replaces everything of the well before it (enthalpy temperature, lists of the studies, plan, limits, cases); it asks first and Undo brings all back. Before, the numbers of a quick start were wrong after an earlier use of the page.
+> Caps: topic file 117 kB (over the 45 kB of 6.4, for the lead to confirm), text 872.5 / 297 kB.
+
 ### 6.1 Form of a topic
 
 Each module gets its own new file `48-calc-help-t-<route>.js` (Round 9, found by itself), owned by the module's lane, so no two lanes write in one file. `WTS_helpContent` is an object with a list `factories`:
@@ -1887,6 +1912,16 @@ Release notes 6.3 and 6.4, PROJECT-NOTES, the project memory file in the root (s
 
 > **Record, release 6.4 is live** (26 December 2026, 08:36 UTC, commit 807ed40): simulator page, Well Schematic Builder, PRiSM, 84 help topics, the CAD model and the live P&ID as the standard pictures. The last look before the release found one more thing for every module: after *Clear* the values of the deleted record still stood beside the page, with a green "converged" (as in 6.3). Now the results, the ticks, "Done", the phone bar and the strip go with the record, and *Undo* brings both back in one press; a DFIT shows what is kept with the test as old (tests PR12, PF21).
 > *Order of the releases since then*: 6.5 = chapters 4.4 to 4.6 (lanes C1, C2, E1, E2); 6.6 = section 5, all other pages. Where the text above says "6.3" for a heavy module, read 6.4 or 6.5; "6.4" for the other pages is 6.6.
+
+> **Record, the join of release 6.5: Nodal Analysis, Gas Lift, Gas Deliverability, Oil Well IPR, Well Dynamics, Build-up.** Branch `v65/w0` on 807ed40; lanes C1, C2, E1, E2, each: build, the lead's look at every tab, help, check by somebody else, repair. The old page of every comparison is that of 6.4.
+> *Shared corrections found by the look at the pages* (commit 34519b5 and after): a table wider than the paper (`_tblParts`, `_tblHTML`, `WTS_reportTable`: letters smaller in two steps, then parts "Continued: columns 10 to 15 of 15"; 67 pages checked with their widest table, 8 were cut in 6.4); the picture export shortens nothing;
+> round axis steps and the legend above the plot in `drawLineChart` and `WTS_wp_view` (tests `report-fit65`, `chart-axis65`). *Kit*: the first press marks the number after every finished entry, also after one refused or with a unit; "Not set: …" is said on the page one goes to; `data-entry` for rows that wait for Enter; a message with Undo goes after a
+> minute with the next press beside it; `WTS_ui.layout.hold` (Nodal Analysis opened in twice the time of 6.4 because each of nine lists of tabs measured the page, now 242 against 263 ms); menus as wide as their rows; the reason of a greyed tab is a message (tests `ui-entry65`, `ui-panes`).
+> *Statements that were wrong before 6.5 and are corrected by the lead*: advice for a pump outside its range (`49-calc-wp-esp.js`, ES15 against the solve); "none" for a skin alert that nobody could judge (`review.notJudged`, BV18, HB2); the storage of Undo of an example goes through `WTS_lsRemove` (LS1).
+> *Page check*: `--compare` opened two different tabs when a page had renamed one; it opens the same place on both sides now, and an entry of `_ui63-allowed.js` may name the state it belongs to.
+> *Files*: `48-calc-help-production.js` is gone, every guide of its group is a topic file. The size baseline is that of the release build.
+> *Left for later*: one word per unit on buttons, results and help (MSCFD / Mscf/d …); "Pressures for a rate" as a mode of its own; rows for the key results of Build-up in the search box (Nodal Analysis has `find` in its registry entry, others can do the same); a question for dates that can be read both ways in the rates file.
+> *Found in the last checks before the release* (a475751 to 07e797c): the title of the left axis ran into numbers of six or more signs (`WTS_wp_view`, CA4); the tick for condensed water of Build-up was read by nobody (BV19); the text comparison of printed pages leaves the drawing rules of the paper out (`ui-check-exports.js`).
 
 ### 7.6 Gates (one after the other, nothing beside them)
 

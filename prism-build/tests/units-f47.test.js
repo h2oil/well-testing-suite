@@ -273,8 +273,7 @@ module.exports = [
       sys(app, 'metric');
       go(app, 'welldyn'); app.win.WTS_welldyn_page.build(); app.flush(20);
       const P = app.win.WTS_welldyn_page;
-      const opt = Array.from(app.el('wd_ev_type').options).find((o) => o.value === 'psep');
-      assert.match(String(opt.textContent), /kPa\(g\)/, 'event type label: ' + opt.textContent);
+      app.select('wd_ev_type', 'psep'); assert.match(String(app.el('wd_ev_v').closest('.fg-item').querySelector('label').textContent), /^Value \(kPa\(g\)\)$/, 'the unit of an event stands at its value (6.5)');
       assert.strictEqual(app.el('wd_ct').getAttribute('data-wts-unit-cat'), 'compressibility', 'c_t tagged');
       app.input('wd_ev_t', '1'); app.select('wd_ev_type', 'psep'); app.input('wd_ev_v', '5515.81');
       app.click(app.find('[data-act="evadd"]')); app.flush(10);
@@ -328,7 +327,7 @@ module.exports = [
     "prism": { c: {"psia":14,"STB":16,"Mscf":5,"ft":11,"psi":20,"psig":1,"bbl":4,"MMscf":1,"scf":1,"°F":4,"SCF":3}, why: "PRiSM is field-unit only (#prism_units_note; 6.4: the strip over the page and the unit buttons beside the fields show the field units) and its import unit selects; 5.0: the material-balance PVT temperature" },
     "oilgas": { c: {"STB":1,"Mscf":1,"psia":1,"inH2O":2,"psi":1}, why: "Send-to-PRiSM rate fields (PRiSM field units) and the AGA inH2O basis note" },
     "solgor": { c: {"psig":2,"psia":1,"°F":1}, why: "correlation note (Ps psia, Ts °F, 100 psig separator)" },
-    "wellperf": { c: {"psi":2,"STB":15,"ft²":1,"psig":1,"psia":3,"Mscf":11,"ft":1}, why: "lift-curve / PVT table export in field units by design, Fetkovich / LIT coefficients in field units, earth diffusivity (no category), survey pressure basis select" },
+    "wellperf": { c: {"psi":2,"STB":15,"ft²":1,"psig":1,"psia":3,"Mscf":11,"ft":2}, why: "lift-curve / PVT table export in field units by design, Fetkovich / LIT coefficients in field units, earth diffusivity (no category), datum depth of the lift-curve table (its unit stands in the label and, since 6.5, behind the field)" },
     "oilipr": { c: {"STB":1,"psig":1}, why: "paste help with example unit headers" },
     "gasdeliv": { c: {"MMSCFD":1,"psig":1,"MSCFD":3,"psia":4}, why: "paste help with example unit headers, the field-unit C coefficient (MSCFD/psia²ⁿ)" },
     "gaslift": { c: {"lb":13,"ft":13,"°F":1,"psi":1}, why: "tubing designations (lb/ft) and the Winkler note" },

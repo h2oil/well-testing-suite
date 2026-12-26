@@ -73,7 +73,10 @@
     function _esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
     // ── theme (host CSS variables; the app is dark, a light theme would follow the same variables) ─────────────
+    // read once per drawing: every chart of the page asks for it, and reading a style after a change of the page makes the browser work the whole page out again
+    var themeNow = null;
     function _theme() {
+        if (themeNow) return Object.assign({}, themeNow);
         var T = { bg: '#0d1117', panel: '#161b22', grid: 'rgba(139,148,158,0.16)', axis: '#3d444d', text: '#e6edf3', text2: '#8b949e',
                   accent: '#f0883e', green: '#3fb950', blue: '#58a6ff', purple: '#bc8cff', red: '#f85149', yellow: '#d29922', focus: '#58a6ff' };
         try {
@@ -87,6 +90,7 @@
                 });
             }
         } catch (e) { /* defaults */ }
+        if (typeof Promise === 'function') { themeNow = Object.assign({}, T); Promise.resolve().then(function () { themeNow = null; }); }
         return T;
     }
 
@@ -202,7 +206,7 @@
     function _draw(cv) {
         var st = cv._wp, sp = st.spec, T = _theme();
         var ft = G.WTS_wp_view && typeof G.WTS_wp_view.fit === 'function' ? G.WTS_wp_view.fit(cv) : null; if (ft) sp = Object.assign({}, sp, ft);      // 6.5: a page that owns the canvas gives it the height that is free ({h, legend}); other pages are not touched
-        var cw = (cv.clientWidth > 200) ? cv.clientWidth : (sp.w || 640);
+        var cw = ft && ft.cw > 200 ? ft.cw : (cv.clientWidth > 200) ? cv.clientWidth : (sp.w || 640);
         cw = Math.min(cw, 1600);
         var ch = _fin(sp.h) && sp.h > 0 ? Math.round(Math.max(120, sp.h)) : Math.round(_clamp(cw * (sp.aspect || 0.62), sp.minH || 220, sp.maxH || 560));
         var dpr = _dpr(), W = Math.round(cw * dpr), H = Math.round(ch * dpr);
@@ -220,6 +224,10 @@
         if (legRow) m.t += legRow.h;
         var P = { x: m.l, y: m.t, w: Math.max(40, cw - m.l - m.r), h: Math.max(40, ch - m.t - m.b) };
         ctx.fillStyle = T.bg; ctx.fillRect(0, 0, cw, ch);
+        if (ft && sp.empty && !(sp.series || []).some(function (s) { return (s.pts || []).length; })) {      // 6.5: nothing to show yet: the sentence, no axes from 0 to 1 and no handles that move nothing
+            st.legendHits = []; st.handleHits = []; cv._wpAxes = null; ctx.fillStyle = T.text2; ctx.font = font(13, '600'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            _wrap(ctx, sp.empty, cw - 60).forEach(function (ln, i, a) { ctx.fillText(ln, cw / 2, ch / 2 + (i - (a.length - 1) / 2) * 18); }); return;
+        }
 
         var hidden = st.hidden, xa = sp.x || {}, ya = sp.y || {}, x2a = sp.x2 || null;
         var lock = (st.drag && st.drag.handle != null && st.lastR) ? st.lastR : null;    // a handle drag keeps the axes still
@@ -228,6 +236,10 @@
         var x2r = x2a ? (st.view && st.view.x20 != null ? [st.view.x20, st.view.x21] : (lock && lock.x2r ? lock.x2r : _range(x2a, _extent(sp, hidden, 'x2'), 0.05))) : null;
         var rnd = sp.ticks === 'round', nx = narrow ? 4 : 7, ny = Math.min(narrow ? 5 : 7, Math.max(2, Math.floor(P.h / 24)));      // 6.5: a low plot has fewer numbers beside it
         if (rnd && !st.view && !lock) { xr = _roundTo(xr, xa, nx); yr = _roundTo(yr, ya, ny); }
+        if (ya.label && ctx.measureText) {      // 6.5: numbers of six and more signs (35,000 in kPa) stand beside the title of the axis, not under it
+            var yw = (rnd && !ya.log ? _roundTicks(yr[0], yr[1], ny) : _ticks(yr[0], yr[1], ny, ya.log)).map(function (v) { return String((ya.fmt || _fmtTick)(v)); }).filter(function (t) { return t.length > 5; });
+            if (yw.length) { ctx.font = font(11); var wide = Math.min(40, Math.ceil(Math.max.apply(null, yw.map(function (t) { return ctx.measureText(t).width; })) + (narrow ? 24 : 27)) - m.l); if (wide > 0) { P.x += wide; P.w = Math.max(40, P.w - wide); } }
+        }
         if (sp.equalScale && !xa.log && !ya.log) { var eq = _equal(xr, yr, P); xr = eq.xr; yr = eq.yr; }   // 5.4: 1 unit of x = 1 unit of y on screen
         st.lastR = { xr: xr, yr: yr, x2r: x2r };
         var L = function (v, log) { return log ? Math.log(v) / Math.LN10 : v; }, IL = function (v, log) { return log ? Math.pow(10, v) : v; };
@@ -301,6 +313,9 @@
         var mSyms = [];
         (sp.markers || []).forEach(function (mk, i) { if (_fin(mk.x) && _fin(mk.y) && (mk.r || 6) >= 2) { var mx = toX(mk.x), my = toY(mk.y), rr = (mk.r || 6) + (mk.kind === 'filled' && mk.halo !== false ? 6 : 2); mSyms.push({ x0: mx - rr, x1: mx + rr, y0: my - rr, y1: my + rr, i: i }); } });
         (sp.handles || []).forEach(function (h) { if (h.kind === 'lineX' && _fin(h.value)) { var kx = _clamp(toX(h.value), P.x, P.x + P.w); mSyms.push({ x0: kx - 11, x1: kx + 11, y0: P.y + 1, y1: P.y + 23, i: -1 }); } });
+        // 6.5, a page that owns its canvas: the names of the point handles (p̄r) and of the bands take their place first too: no word lies on another one
+        if (ft) (sp.handles || []).forEach(function (h) { if (h.kind !== 'point' || !_fin(h.x) || !_fin(h.value)) return; var t = h.label + ' ' + (h.fmt ? h.fmt(h.value) : _fmtTick(h.value)), w0 = (ctx.measureText ? ctx.measureText(t).width : t.length * 6) + 10, hx0 = toX(h.x), hy0 = toY(h.value); hLabs.push({ x0: hx0 - 9, x1: hx0 + 13.5 + w0, y0: hy0 - 23, y1: hy0 + 9 }); });
+        if (ft) { ctx.font = font(10); (sp.bands || []).forEach(function (b) { var x0 = toX(_clamp(b.x0, xr[0], xr[1])), x1 = toX(_clamp(b.x1, xr[0], xr[1])); if (b.label && x1 - x0 > 50) hLabs.push({ x0: x0 + 4, x1: x0 + 7 + (ctx.measureText ? ctx.measureText(b.label).width : b.label.length * 5.5), y0: P.y + P.h - (st.view ? 29 : 18), y1: P.y + P.h - (st.view ? 15 : 4) }); }); }
         var mLabs = st.mlabels = [], occ = obst.concat(hLabs, mSyms);
         ctx.font = font(11, '700');
         (sp.markers || []).forEach(function (mk, i) {
@@ -330,8 +345,8 @@
         });
         var obstBase = obst.slice();
         obst = obst.concat(hLabs, mLabs, mSyms);
-        (sp.handles || []).forEach(function (h) { if (h.kind === 'point' && _fin(h.x) && _fin(h.value)) { var hx0 = toX(h.x), hy0 = toY(h.value); obst.push({ x0: hx0, x1: hx0 + 150, y0: hy0 - 24, y1: hy0 + 2 }); } });
-        var placed = st.vlabels = [];
+        if (!ft) (sp.handles || []).forEach(function (h) { if (h.kind === 'point' && _fin(h.x) && _fin(h.value)) { var hx0 = toX(h.x), hy0 = toY(h.value); obst.push({ x0: hx0, x1: hx0 + 150, y0: hy0 - 24, y1: hy0 + 2 }); } });
+        var placed = st.vlabels = [], vNames = [];
         ctx.font = font(10, '600');
         vl.forEach(function (it) {
             var l = it.l, x = it.x;
@@ -354,13 +369,20 @@
             // the legend and the other line labels
             var clear = settle(obst), sx = lx0;
             if (!clear) { lx0 = lx0 < x ? x + 1 : x - 14; lx1 = lx0 + 13; clear = lx0 >= P.x + 1 && lx1 <= P.x + P.w && settle(obst); if (!clear) { lx0 = sx; lx1 = sx + 13; } }      // 6.5: the other side of its line, when only that one is free (a low plot)
+            // 6.5: no free place along the line: the name lies flat beside it, at the first free height
+            if (!clear && ft) for (var fy = P.y + 26; fy <= P.y + P.h - 18 && !clear; fy += 4) [x + 3, x - 3 - tw].forEach(function (fx) {
+                if (clear || fx < P.x + 1 || fx + tw > P.x + P.w - 1 || placed.concat(obst).some(function (r) { return fx < r.x1 && fx + tw > r.x0 && fy < r.y1 && fy + 14 > r.y0; })) return;
+                clear = true; placed.push({ x0: fx, x1: fx + tw, y0: fy, y1: fy + 14, label: l.label }); vNames.push({ l: l, x: fx, y: fy, w: tw, h: 14 });
+            });
+            if (clear && placed.length && placed[placed.length - 1].y1 - placed[placed.length - 1].y0 === 14 && vNames.length && vNames[vNames.length - 1].l === l) return;
             if (!clear) {
                 ys = P.y + P.h - 4 - tw;
                 if (ys < P.y + 4 || placed.concat(obst).some(hit)) settle(obstBase);
             }
             if (ys + tw > P.y + P.h - 4) ys = Math.max(P.y + 4, P.y + P.h - 4 - tw);
             placed.push({ x0: lx0, x1: lx1, y0: ys, y1: ys + tw, label: l.label });
-            ctx.save(); ctx.translate(lx0 + 10, ys); ctx.rotate(-Math.PI / 2); ctx.fillStyle = l.color || T.text2; ctx.font = font(10, '600'); ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; ctx.fillText(l.label, 0, 0); ctx.restore();
+            if (ft) vNames.push({ l: l, x: lx0, y: ys, h: tw });
+            else { ctx.save(); ctx.translate(lx0 + 10, ys); ctx.rotate(-Math.PI / 2); ctx.fillStyle = l.color || T.text2; ctx.font = font(10, '600'); ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; ctx.fillText(l.label, 0, 0); ctx.restore(); }
         });
         var hPlaced = st.hlabels = [];
         (sp.hlines || []).forEach(function (l) {
@@ -411,6 +433,8 @@
                 ctx.globalAlpha = 0.12; ctx.fill(); ctx.globalAlpha = 1;
             } else { ctx.stroke(); if (ctx.setLineDash) ctx.setLineDash([]); }
         });
+        // the names of the vertical lines, over the curves
+        vNames.forEach(function (n) { ctx.globalAlpha = 0.7; ctx.fillStyle = T.panel; ctx.fillRect(n.x, n.y, n.w || 13, n.h); ctx.globalAlpha = 1; if (n.w) { ctx.fillStyle = n.l.color || T.text2; ctx.font = font(10, '600'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(n.l.label, n.x + 2, n.y + 7); return; } ctx.save(); ctx.translate(n.x + 10, n.y); ctx.rotate(-Math.PI / 2); ctx.fillStyle = n.l.color || T.text2; ctx.font = font(10, '600'); ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; ctx.fillText(n.l.label, 0, 0); ctx.restore(); });
         // markers
         (sp.markers || []).forEach(function (mk, mi) {
             if (!_fin(mk.x) || !_fin(mk.y)) return;
@@ -447,7 +471,7 @@
         if (legRow) {
             ctx.font = font(11, '600'); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
             legRow.items.forEach(function (it) {
-                var s = it.s, x = P.x + it.x, y = 9 + it.row * 18;
+                var s = it.s, x = m.l + it.x, y = 9 + it.row * 18;
                 ctx.globalAlpha = hidden[s.key] ? 0.35 : 1; ctx.strokeStyle = s.color || T.accent; ctx.fillStyle = s.color || T.accent; ctx.lineWidth = 3;
                 if (s.kind === 'points') { ctx.beginPath(); if (ctx.arc) ctx.arc(x + 8, y, 4, 0, Math.PI * 2); ctx.fill(); }
                 else if (s.kind === 'poly') { ctx.globalAlpha *= 0.45; if (ctx.fillRect) ctx.fillRect(x, y - 5, 16, 10); ctx.globalAlpha = hidden[s.key] ? 0.35 : 1; }
@@ -455,7 +479,7 @@
                 ctx.fillStyle = T.text; ctx.fillText(s.label, x + 20, y); ctx.globalAlpha = 1;
                 st.legendHits.push({ key: s.key, x0: x - 4, x1: x + it.w, y0: y - 9, y1: y + 9 });
             });
-            if (sp.legendNote) { ctx.fillStyle = T.text2; ctx.font = font(10, 'italic 600'); ctx.fillText(sp.legendNote, P.x, 9 + legRow.rows * 18); }
+            if (sp.legendNote) { ctx.fillStyle = T.text2; ctx.font = font(10, 'italic 600'); ctx.fillText(sp.legendNote, m.l, 9 + legRow.rows * 18); }
         }
         if (leg.length && legBox) {
             ctx.font = font(11, '600'); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';

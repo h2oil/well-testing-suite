@@ -52,7 +52,7 @@ module.exports = [
     run(app, assert) {
       app.flush(5); const X = F.frame(app); let has = false; const tabs = TABS.map((t) => Object.assign({}, t, t.id === 'flare' ? { when: () => has, why: 'Switch the flare line on first' } : {}));
       const P = list(app, X, { tabs }), b = app.$('wts_t_kitflow_flare'); assert.strictEqual(b.getAttribute('aria-disabled'), 'true'); assert.strictEqual(b.title, 'Switch the flare line on first');
-      app.click(b); assert.strictEqual(P.id(), 'well'); assert.match(app.$('pgNote').textContent, /Switch the flare line on first/, 'the reason in the reminder line'); app.win.WTS_ui.note('why'); assert.strictEqual(app.$('pgNote').textContent, '');
+      app.click(b); assert.strictEqual(P.id(), 'well'); const said = app.win.document.querySelector('.wts-msg'); assert.ok(said && /Switch the flare line on first/.test(said.textContent), 'the reason as a message that goes by itself (6.5; it was the reminder line, which stayed)'); assert.ok(!app.$('pgNote') || app.$('pgNote').textContent === '');
       has = true; P.refresh(); app.click(b); assert.strictEqual(P.id(), 'flare');
       // second level: the buttons stand in the page already
       const row = F.mk(app, 'div', 'wts-row2', '<div><button type="button" id="fl_own_a">A</button><button type="button" id="fl_own_b">B</button></div>'); X.cards[3].insertBefore(row, X.cards[3].firstChild);

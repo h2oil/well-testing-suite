@@ -4,6 +4,7 @@
 //   A kind may also be { name, js }: the value of that expression, as JSON (the report model of PRiSM, which the workbook and the snapshots use).
 //   Such a page is compared by these files, its page state and its saved keys; the readers of the host that walk through the page are left out.
 //   add(S, read, route, kinds, on)   S = [session of the old page, of the new page], read = what readPage gave for both; on(ms) lets both clocks go on
+// The rules for drawing (<style>) are left out: words and numbers are compared here, the look of the paper by tests/report-fit65.test.js.
 // Nothing leaves the browser: downloads, the report window and the clipboard are caught in the page. Times are taken out, pictures become "picture".
 'use strict';
 
@@ -28,7 +29,7 @@ async function take() {
 }
 function value(js) { const v = (0, eval)('(' + js + ')'); return JSON.stringify(v === undefined ? null : v, (k, x) => (x instanceof Element ? x.tagName : /^(generated|date|at|when|timestamp|ts|dt_ms)$/.test(k) ? undefined : x)); }
 const TALLY = {}, tally = (k, n) => { const t = TALLY[k] = TALLY[k] || [0, 0]; if (n) { t[0]++; t[1] = Math.max(t[1], n); } };
-const clean = (s) => s.replace(/data:image\/[a-z+]+;base64,[A-Za-z0-9+/=]+/g, 'picture').replace(/\d{4}-\d\d-\d\d(T|[ _-])\d\d[:-]?\d\d([:-]?\d\d)?(\.\d+)?Z?/g, '(time)').replace(/\d{1,2}[ /][A-Za-z0-9]+[ /]\d{4},? \d\d:\d\d(:\d\d)?/g, '(time)').replace(/(app version: )v\d[\d.]*/g, '$1(version)');
+const clean = (s) => s.replace(/<style[^>]*>[\s\S]*?<\/style>/g, '<style>').replace(/data:image\/[a-z+]+;base64,[A-Za-z0-9+/=]+/g, 'picture').replace(/\d{4}-\d\d-\d\d(T|[ _-])\d\d[:-]?\d\d([:-]?\d\d)?(\.\d+)?Z?/g, '(time)').replace(/\d{1,2}[ /][A-Za-z0-9]+[ /]\d{4},? \d\d:\d\d(:\d\d)?/g, '(time)').replace(/(app version: )v\d[\d.]*/g, '$1(version)');
 
 async function add(S, read, route, kinds, on) {
   const both = (f) => Promise.all(S.map((s) => f(s.page))), out = [{}, {}];

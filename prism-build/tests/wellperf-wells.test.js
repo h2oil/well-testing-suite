@@ -234,9 +234,9 @@ module.exports = [
         A.click(A.find('#wp_wsel [data-act="wellsopen"]')); A.flush(80);
         assert.strictEqual(G.WTS_wells.active(), id, 'Open this well switched');
         assert.ok(A.el('wp_cv_wells') && A.findAll('#wp_wells tr.wp-wrow').length === 2, 'the card survives the switch');
-        assert.ok(!/Previous inputs/.test(txt(A.el('wp_wells'))), 'not stale after the switch');
+        assert.ok(!A.find('#wp_wells .wts-oldchip'), 'not stale after the switch');
         A.change('wp_bean', '20'); A.flush(30);
-        assert.match(txt(A.el('wp_wells')), /Previous inputs: the open well's inputs changed/, 'stale chip');
+        assert.match(txt(A.find('#wp_wells .wts-oldchip')), /^Inputs changed$/, 'stale chip'); assert.match(A.find('#wp_wells .wts-oldchip').title, /the open well's inputs changed/);
         const csv = P(A).csv();
         assert.ok(/All wells \(field units\)/.test(csv), 'CSV bundle carries the wells');
       } finally { pj.cleanup(); P(A).resetJobs(); }

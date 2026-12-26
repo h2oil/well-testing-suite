@@ -11,7 +11,7 @@
     "analogsig": "view-d 1280 800 2becc4c7,view-p 780 1688 eda31619",
     "arc": "view-d 1280 800 d76874a8,view-p 780 1688 aff13e3c",
     "bottomsup": "view-d 1280 800 815069d6,view-p 780 1688 68868990",
-    "buildup": "res-d 1014 310 1a45390a,view-d 1280 800 77f41369,view-p 780 1688 c13aa387,well-d 509 536 7e4da1d8",
+    "buildup": "res-d 1014 636 5e4208f8,view-d 1280 800 756a983e,view-p 780 1688 08077aed,well-d 1014 178 18fea232",
     "cablesz": "view-d 1280 800 c4c6fa6e,view-p 780 1688 634adc89",
     "casing": "view-d 1280 800 f513415c,view-p 780 1688 556430cb",
     "chem": "view-d 1280 800 b94f8a56,view-p 780 1688 7fce24c0",
@@ -19,7 +19,7 @@
     "choke": "res-d 1014 230 76e759f8,view-d 1280 800 729ca8f3,view-p 780 1688 4a2ec06c",
     "chokecnv": "view-d 1280 800 f59836f5,view-p 780 1688 52f4f65b",
     "chokeflow": "view-d 1280 800 856c503d,view-p 780 1688 ec000fd1",
-    "chokeperf": "res-d 509 98 e71da4d9,view-d 1280 800 6ed277f4,view-p 780 1688 02280f77",
+    "chokeperf": "res-d 509 98 e71da4d9,view-d 1280 800 6ed277f4,view-p 780 1688 ff7c3026",
     "clientinfo": "view-d 1280 800 75aff2cd,view-p 780 1688 5e8660a2",
     "complfluids": "res-d 479 148 19fd07b6,view-d 1280 800 b9435170,view-p 780 1688 0b2191c4",
     "course": "ex1-view-d 1280 800 d624d235,ex1-view-p 780 1688 a6ee127c,ex10-t202-d 296 542 048e4e41,ex11-ck102-d 296 542 092af0ef,ex11-ck2d-d 1012 558 5f265f58,ex2-ck101-d 296 542 b3f6bb1a,ex2-ck3d-d 1012 558 0569ea2c,ex4-alarms-d 376 542 c9e72122,ex4-scen-d 316 458 6c2f2e04,ex4-v101-d 296 542 03c19e7f,ex5-more-p 780 1688 8c717a35,ex5-reset-d 253 132 4aef7bc8,ex5-trends-d 1014 628 0c715b59,ex5-viewmenu-d 477 704 0663c1a2,ex6-events-d 376 542 8727175b,ex6-t301-d 296 542 db7d9e74,ex7-t201-d 296 542 2a201984,ex8-temp3d-d 1012 558 52215200,ex9-ds101-d 296 542 6fdc64fb",
@@ -33,8 +33,8 @@
     "flowline": "res-d 1019 340 970740d1,view-d 1280 800 31f0cde2,view-p 780 1688 bc0854e8",
     "fluid": "view-d 1280 800 54e284c3,view-p 780 1688 20d23040",
     "gascalc": "view-d 1280 800 01654479,view-p 780 1688 bcf59f52",
-    "gasdeliv": "points-d 456 309 7216cda5,res-d 565 571 e431d8f4,view-d 1280 800 2a402bf9,view-p 780 1688 eb637141",
-    "gaslift": "res-d 615 355 975e638c,system-d 406 305 d3073ad3,view-d 1280 800 f8a6e218,view-p 780 1688 1e923742",
+    "gasdeliv": "points-d 456 309 5eee7636,res-d 565 571 91447502,view-d 1280 800 0814cbeb,view-p 780 1688 7a5ac042",
+    "gaslift": "res-d 615 340 ef221f32,system-d 406 305 b78780dc,view-d 1280 800 dbb2eca3,view-p 780 1688 359b7c1d",
     "gaspvt": "card-d 509 157 14d42b91,card-p 764 464 667626c6,view-d 1280 800 f6b0019b,view-p 780 1688 16298b5a",
     "gensz": "view-d 1280 800 c81463f2,view-p 780 1688 f999315e",
     "h2sroe": "res-d 484 370 e87ddc55,view-d 1280 800 a39a1de1,view-p 780 1688 d4b7dd41",
@@ -48,7 +48,7 @@
     "mcfshr": "view-d 1280 800 11ca4b5f,view-p 780 1688 f63386e2",
     "modbus": "devs-d 989 83 cb0c1b88,sum-d 1014 189 8c9be118,view-d 1280 800 4dd7a53b,view-p 780 1688 1281890e",
     "oilgas": "gas-d 509 229 4bff9406,res-d 509 296 4d686707,view-d 1280 800 fbc43a0b,view-p 780 1688 cadfa76d",
-    "oilipr": "points-d 456 241 ea660acd,res-d 565 571 bcede7f7,view-d 1280 800 7164a700,view-p 780 1688 fe0d0c1d",
+    "oilipr": "points-d 456 241 ea660acd,res-d 565 571 96f0eafd,view-d 1280 800 e0721589,view-p 780 1688 23fb87c8",
     "orifice": "res-d 509 243 b5caaa15,tbl-d 484 265 facb33a4,view-d 1280 800 48ed0105,view-p 780 1688 c1b43036",
     "pipelife": "res-d 984 76 cfe17a1a,view-d 1280 800 6e188147,view-p 780 1688 05b0e890",
     "pipesz": "ero-d 484 348 c70d18f2,view-d 1280 800 21f9a238,view-p 780 1688 8f652695",
@@ -72,16 +72,16 @@
     "units": "view-d 1280 800 fb494e76,view-p 780 1688 fb0e167d",
     "vdrop": "view-d 1280 800 668354e8,view-p 780 1688 3b64f807",
     "vessel": "view-d 1280 800 b10e8827,view-p 780 1688 1f91d29a",
-    "welldyn": "gl-d 1280 800 f91d606b,run-d 1280 800 da600ad1,wb-p 512 752 c21391bb",
+    "welldyn": "gl-d 1280 800 a74fca56,run-d 1280 800 be03e8cf,wb-p 592 552 6179a31f",
     "wellkill": "res-d 509 240 4bd21b64,view-d 1280 800 5e8648cc,view-p 780 1688 f8a472ac",
     "wellos": "modbus-d 1014 153 9e919a25,spread-d 694 210 8b6adfbb,view-d 1280 800 f089dd06,view-p 780 1688 881806d5",
-    "wellperf": "env-d 611 296 064a4253,esp-d 611 277 660dc4af,esp-p 764 586 fa72afaf,gld-d 611 272 1911c195,ltab-d 611 273 eb9f7a38,sys-d 611 466 1aaf8fac,wells-d 611 228 5b58fd54",
+    "wellperf": "env-d 611 296 9a570149,esp-d 611 285 776a38e2,esp-p 764 586 fa72afaf,gld-d 611 258 247225fa,ltab-d 611 273 eb9f7a38,sys-d 611 466 463b27b9,wells-d 611 228 f0467cfc",
     "wells": "view-d 1280 800 4120e174,view-p 780 1688 19b14ef5",
     "wts": "card-d 296 542 35b8407f,card-p 760 832 04490395,rigup-d 1014 602 6bbe88c1,tb-d 1014 752 e0ddefbb,view-d 1280 800 91d3f0a4,view-p 780 1688 dcc609ec"
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 233;
-  M.bytes = 8996538;   // total size of the image files (the offline download label)
+  M.bytes = 9054770;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base

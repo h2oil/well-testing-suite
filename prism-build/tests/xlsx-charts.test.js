@@ -263,15 +263,15 @@ module.exports = [
     wp: WP,
     opts: OPTS,
     run(app, assert, ctx) {
-      openPage(app, 'oilipr', 'oi_root');
-      const cv = app.el('oi_chart'), S = cv.__wtsSeries;
+      openPage(app, 'gaspvt', 'gp_root');      // 6.5: Oil Well IPR draws its own plot and writes the record itself
+      const cv = app.el('gp_chart'), S = cv.__wtsSeries;
       assert.ok(S && S.v === 1 && S.w === cv.width && S.h === cv.height && S.xLog === false && S.yLog === false, 'stash shape');
       assert.ok(S.datasets.length >= 1 && Array.isArray(S.datasets[0].data) && S.datasets[0].data.length > 3, 'datasets');
       assert.ok(!cv.hasAttribute('data-wts-series') && Object.keys(S).indexOf('datasets') !== -1, 'a property, not an attribute');
       const b = ctx.loadApp({ html: ctx.harness.unpatchedHtml(['v51-xlsx'], ctx.mode) });
       try {
-        openPage(b, 'oilipr', 'oi_root');
-        const cv0 = b.el('oi_chart');
+        openPage(b, 'gaspvt', 'gp_root');
+        const cv0 = b.el('gp_chart');
         assert.ok(!cv0.__wtsSeries, 'unpatched host: no stash');
         assert.strictEqual(cv.getAttribute('aria-label'), cv0.getAttribute('aria-label'), 'aria summary unchanged');
         const strip = (m) => { const x = plain(m); delete x.date; return x; };

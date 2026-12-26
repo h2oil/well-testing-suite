@@ -2,7 +2,7 @@
 // One line each: { route: 'x' | '*', at: RegExp on "part path" of the difference, reason, section }. An entry without reason or section fails the run.
 // One marked block per route (7.4): a lane changes only the blocks of its own routes.
 'use strict';
-// `text` (a RegExp, optional) must fit the old and the new text of the difference.
+// `text` (a RegExp, optional) must fit the old and the new text of the difference, `step` (a RegExp, optional) the state it was found in.
 // A part that only the new file has: { added: its first line, until: the first line after it } in place of `at`.
 // The old page is that of release 6.4 (807ed40). The entries of 6.4 against 6.3 stand in the history of this file (tag of the commit 807ed40).
 module.exports = [
@@ -24,6 +24,14 @@ module.exports = [
   { route: 'wellperf', at: /^exports\.report\.(inputs|results): Surface and solve(\.length|\.\d+)?$/, text: /^(undefined|\d+|note \| [✓⚠ℹ] .*)$/, reason: 'the sentence of a design is a result and stands with the results', section: '4.4' },
   { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.wellperf\./, reason: 'the page stored for the Quick Report is the same report: the inputs of the whole well', section: '4.4' },
   { route: 'wellperf', at: /^exports\.report\.order of the results(\.length|\.\d+)$/, text: /^(undefined|\d+|results: (Surface and solve|Temperature))$/, reason: 'the two headings above stand after the others', section: '4.4' },
+  { route: 'wellperf', at: /^exports\.report\.(inputs|results): Annul(us pressure limits \(screening\)|us limits at surface — screening — not a design certification)$/, reason: 'the annulus limits are part of the report from the first value on; 6.4 printed the empty table and the note without a limit', section: '4.4' },
+  { route: 'wellperf', at: /^exports\.report\.(charts\.)?results: Studies — envelope, forecast, tornado, matrix and cases$/, reason: 'nobody ran a study here: 6.4 printed the empty plot', section: '4.4' },
+  { route: 'wellperf', step: /^open$/, at: /^exports\.report\.(charts\.)?results: (System — inflow and outflow|Traverse|Inflow performance)$/, reason: 'a page without a well: 6.4 printed three empty plots', section: '4.4' },
+  { route: 'wellperf', at: /^state\.f\.wp_tq$/, text: /^(6000)?$/, reason: 'an example is a well of its own: the target rate typed for the well before goes, Undo brings it back', section: '4.4' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_page_wellperf\.f\.wp_tq$/, text: /^(6000)?$/, reason: 'the same field in the saved file', section: '4.4' },
+  { route: 'wellperf', at: /^state\.f\.wpv_mx[123]$/, text: /^(wc|pr|bean|wgr)?$/, reason: 'the matrix offers what the well has: water-gas ratio in place of water cut for gas, nothing for an injector', section: '4.4' },
+  { route: 'wellperf', step: /^injector$/, at: /^state\.f\.wplt_(wfr|gfr|alq)v$/, text: /^([\d. ]*)$/, reason: 'the lists of the lift-curve table are suggested again for the well of an example; an injector has no water, gas or lift axis', section: '4.4' },
+  { route: 'wellperf', step: /^file opened$/, at: /^exports\.(tables@\d+$|report\.((charts\.)?results: VLP tuning|results: (Results|Studies and tuning|Case summary)(\.|$)|inputs: Correlations and numerics\.\d|order of the results\.\d))/, reason: 'a file opened from another page: 6.4 kept the sensitivity, the bean schedule and the tuning of the session before in the report (opened on the page itself they went); a result goes with its well', section: '4.4' },
   // ── end wellperf ──
   // ── gaslift, gasdeliv, oilipr (lane C2) ──
   // every number, label and unit of the report, the CSV and JSON tables and the project file is equal; only the size of the plot and the page as it is read differ
@@ -31,18 +39,46 @@ module.exports = [
   { route: 'gasdeliv', at: /^page\./, reason: 'what stands on the page is the new form itself: answers, test points first, table and notes in a view of their own', section: '4.4' },
   { route: 'oilipr', at: /^page\./, reason: 'what stands on the page is the new form itself: answers, test points first, table and notes in a view of their own', section: '4.4' },
   { route: 'gaslift', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the plot of the report has the size and the sharpness it has on the page, which is the height left on the screen (it was 600 x 420)', section: '3.9, 4.4' },
-  { route: 'gasdeliv', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the plot of the report has the size it has on the page, which is the height left on the screen (it was 600 x 340)', section: '3.9, 4.4' },
-  { route: 'oilipr', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the plot of the report has the size it has on the page, which is the height left on the screen (it was 600 x 340)', section: '3.9, 4.4' },
+  { route: 'gasdeliv', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the plot of the report has the size it has on the page, which is the height left on the screen (it was 600 x 340); its legend stands in rows over the plot and the axes end at the next whole step over the data (the pressure axis went to twice the data to make room)', section: '3.9, 4.4' },
+  { route: 'oilipr', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the plot of the report has the size it has on the page, which is the height left on the screen (it was 600 x 340); its legend stands in rows over the plot and the axes end at the next whole step over the data (the pressure axis went to twice the data to make room)', section: '3.9, 4.4' },
+  { route: 'gaslift', at: /./, text: /does not lift the target rate/, reason: 'the advice "Use at least the minimum GLR" is left out where no GLR lifts the rate: there is no minimum to use', section: '4.4' },
+  { route: 'gaslift', at: /./, text: /No total GLR up to|The point of balance|The well flows naturally|Target total GLR is not above/, reason: 'the numbers inside these sentences stand in the units of the screen; in Metric they were in Field units', section: '4.4' },
+  { route: 'gaslift', at: /^csv@\d+$/, text: /the \S+ \S+ the well can support\./, reason: 'the same two sentences in the CSV table; every other line of the results is compared in the model', section: '4.4' },
+  { route: 'gaslift', at: /^(fingerprint|run\.(outputs|run|shown))$/, reason: 'fingerprint and hashes follow the two sentences above (only the case without a minimum GLR); every number is compared in the model', section: '4.4' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.gaslift\.results\.\d+\.items\.\d+\.text$/, text: /does not lift the target rate|No total GLR up to/, reason: 'the page stored for the Quick Report holds the same two sentences', section: '4.4' },
   // ── end gaslift, gasdeliv, oilipr ──
   // ── welldyn (lane E1) ──
   { route: 'welldyn', at: /^page(\.|:)/, section: '4.5', reason: 'the page as it is read is the new form itself: three tabs, the driving values in the strip, short names on the tiles. The values are compared by state, model, csv, json, run hashes and project; label and unit of every field by the report' },
   { route: 'welldyn', at: /^state\.f\.(wd_foam|wd_glq|wd_hz)$/, section: '4.5', reason: 'until 6.4 these boxes held a number that was never set on the well (1000 ppm, 600 Mscf/d, 60 Hz as they opened); the strip shows and stores what the well has: 0 ppm = no foamer, empty on a well without that lift. No result reads them' },
   { route: 'welldyn', at: /^state\.f\.(wd_speed|wd_tabsel)$/, section: '4.5', reason: 'the speed is a switch and the charts are small tabs on every device: both are kept per device (wtspref_wd_speed, wtspref_wd_tab) as before, not in the record of the page' },
   { route: 'project', at: /^project\.storage\.keys\.wts_page_welldyn\.f\.(wd_foam|wd_glq|wd_hz|wd_speed|wd_tabsel)$/, section: '4.5', reason: 'the same five boxes of the page record, in the project file' },
+  { route: 'welldyn', at: /^(model|json)\.results\.\d+\.items\.\d+\.(text|value)$/, text: /^(✗ Set up this well in (Well Performance|Nodal Analysis) first: .+|natural flow — add foamer or an intermittent programme (below|\(Set-up, Events\)))$/, section: '4.5', reason: 'two sentences of the report: the page is called Nodal Analysis since 6.4, and "below" was the place of the fields on the old long page' },
+  { route: 'welldyn', at: /^(fingerprint|run\.(outputs|shown|run))$/, section: '4.5', reason: 'the marks of the report over all its words: they move with the two sentences above. Every line and number of the report is compared by model, the inputs and methods by run.inputs and run.methods; against a 6.4 page with these two sentences changed all marks are equal' },
+  { route: 'welldyn', at: /^csv@\d+$/, text: /in (Well Performance|Nodal Analysis) first: |an intermittent programme (below|\(Set-up, Events\))/, section: '4.5', reason: 'the same two sentences in the table of the report' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.welldyn\.results\.\d+\.items\.\d+\.value$/, text: /^natural flow — add foamer or an intermittent programme (below|\(Set-up, Events\))$/, section: '4.5', reason: 'the same sentence in the page stored for the Quick Report' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_wellperf_model\.dyn\.cases\.\d+\.settings\.controls\.wd_level$/, section: '4.5', reason: 'a case keeps its depth in ft whoever saves it. The check calls the function in Metric without a press, and there release 6.4 wrote the number of the screen (741 m); with a press on Save case both write ft' },
+  { route: 'welldyn', at: /^(model|json)\.results\.\d+\.items\.\d+\.text$/, text: /^✗ No stable operating point for this well at these settings: start from a static well \((Scenario → Start|Set-up, Start)\)\.$/, section: '4.5', reason: 'the place of the field Start: it stood in the card Scenario, it stands on the tab Set-up now' },
+  { route: 'welldyn', at: /^csv@\d+$/, text: /start from a static well \(S/, section: '4.5', reason: 'the same sentence in the table of the report' },
   // ── end welldyn ──
   // ── buildup (lane E2) ──
   { route: 'buildup', at: /^page\./, reason: 'the page itself: six tabs, short names of the fields, one tab at a time. Report, tables, files and stored values are compared above', section: '4.6' },
+  { route: 'buildup', at: /^(model|json)\.results\.\d+\.items\.\d+\.text$/, text: /^(✓ (Delta|Absolute) skin alert.*: none \(threshold |⚠ (Delta|Absolute) skin alert.*: not judged, |Skin is near the baseline: baseline —|There is no baseline yet: )/, reason: 'corrected: nothing could be judged here (a rate table, no baseline), and 6.4 said "none" with a green tick', section: '4.6' },
+  { route: 'buildup', at: /^(model|json)\.results\.\d+\.items\.\d+\.(sem|level)$/, text: /^(green|amber|ok|warn)$/, reason: 'the colour of these lines', section: '4.6' },
+  { route: 'buildup', at: /^csv@\d+$/, text: /skin alert/, reason: 'the same lines in the table of the report', section: '4.6' },
+  { route: 'buildup', step: /^(own table analysed|its results)$/, at: /^(fingerprint|run\.(outputs|shown|run))$/, reason: 'the marks of the report over all its words, in the states with these lines', section: '4.6' },
   { route: 'buildup', at: /^model\.(results|inputs)\..*\.(w|h)$/, reason: 'the charts have the size of their box on the screen; until 6.4 every one was 720 x 300, stretched', section: '4.6' },
   { route: 'project', at: /wts_buildup_state\.(uiSel\.demo|touched\.bu_(pb|rs))|wts_page_buildup\.f\.bu_(pb|rs)/, reason: 'what an example has set is remembered, so that own data (or the next example) takes it out again', section: '4.6' },
   // ── end buildup ──
+  // ── integrity (lead): the annulus limits moved from step ① to the tab Annuli of Nodal Analysis ──
+  { route: 'integrity', at: /^(model\.results\.\d+\.items\.\d+\.text|json\.results\..*\.text|csv@\d+)$/, text: /annulus limit \(MAASP/, reason: 'the note names the place where the limits stand now (Nodal Analysis, Annuli; until 6.4 Well Performance, step 1)', section: '4.4' },
+  { route: 'integrity', at: /^(model|json)\.results\.\d+\.items\.\d+\.(label|text)$/, text: /MAASP \((Well Performance ①|Nodal Analysis, Annuli)\)|\(MAASP\) entered on (Well Performance ①|Nodal Analysis, Annuli)/, reason: 'the same place, in the name of the row and in the warning when no limit is entered', section: '4.4' },
+  { route: 'integrity', at: /^csv@\d+$/, text: /MAASP \((Well Performance ①|Nodal Analysis, Annuli)\)/, reason: 'the same row in the table of the report', section: '4.4' },
+  { route: 'integrity', at: /^page\.lines\.\d+$/, text: /MAASP.*(Well Performance ①|Nodal Analysis, Annuli)/, reason: 'the same words on the page', section: '4.4' },
+  { route: 'integrity', at: /^(fingerprint|run\.(outputs|shown|run)|project\..*integrity.*)$/, reason: 'the print of the page over the sentence above', section: '4.4' },
+  // ── end integrity ──
+  // ── historian: the storage this device uses at the moment of the reading (the whole app, not a number of the page) ──
+  { route: 'historian', at: /^((model|json)\.results\.\d+\.items\.\d+\.value|page\.lines\.\d+)$/, text: /^(Site storage used \/ quota)?[\d.,]+ [kM]?B \/ [\d.,]+ GB$/, reason: 'storage used by all pages together: the saved pages of 6.5 are a few kB larger', section: '5.4' },
+  { route: 'historian', at: /^csv@\d+$/, text: /Site storage used/, reason: 'the same row in the table of the report', section: '5.4' },
+  { route: 'historian', at: /^(fingerprint|run\.(outputs|shown|run))$/, reason: 'the marks of the report over all its words move with that row; every row is compared by model', section: '5.4' },
+  // ── end historian ──
 ];

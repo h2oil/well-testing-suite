@@ -137,7 +137,7 @@
     function _applicable(M, key) {
         var d = VARS[key];
         if (!d) return 'unknown sensitivity variable ' + String(key).slice(0, 40);
-        if (M && d.types.indexOf(_type(M)) === -1) return d.label + ' does not apply to a ' + _type(M) + ' well.';
+        if (M && d.types.indexOf(_type(M)) === -1) return d.label + ' does not apply to a' + (/^[aeio]/.test(_type(M)) ? 'n ' : ' ') + _type(M) + ' well.';
         if (M && (key === 'skin' || key === 'kh') && !_darcy(M)) return 'needs a Darcy inflow model in step ②';
         if (M && key === 'J' && ['pi', 'composite'].indexOf(_get(M, ['res', 'model'], '')) === -1) return 'needs the straight-line (pi) or composite inflow model';
         if (M && key === 'tubingId' && !_tubings(M).length) return 'the well has no tubing string';

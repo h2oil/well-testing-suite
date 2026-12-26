@@ -107,8 +107,6 @@ module.exports = {
       esdlo: { small: 2 },
       flare: { small: 6 },
       flareghg: { small: 1 },
-      gasdeliv: { small: 4 },      // the four tabs of the hub: 27 px high on touch, a matter of the kit
-      gaslift: { small: 4 },
       gensz: { small: 16 },
       help: { small: 188 },
       historian: { small: 31 },
@@ -116,7 +114,6 @@ module.exports = {
       hydrate: { small: 48 },
       integrity: { small: 146 },      // 6.4 looks once more, at 844x390 with the help open: this page, modbus and proving have a few more findings by that, in release 6.3 the same number
       modbus: { small: 166 },
-      oilipr: { small: 4 },
       prism: { small: 5 },      // the buttons of the plot switch: 34 px in their box of 36 px
       proving: { small: 18 },
       prv: { small: 3 },
@@ -175,6 +172,8 @@ module.exports = {
     { name: 'A page from the dashboard of the phone', route: 'home', size: '390x844', touch: 1, clicks: 2, do: [{ click: '.dash-sec[data-group^=Metering] .dash-group-b' }, { click: '.dash-card[data-id=choke]', wait: 200 }], check: 'document.getElementById("pgTitle").textContent.indexOf("Dual Choke") === 0' },
     // gaslift, gasdeliv, oilipr (lane C2, 6.5)
     { name: 'Gas lift: another wellhead pressure, read the injection point', route: 'gaslift', size: '1280x720', clicks: 1, do: [{ click: '#gl_pwh' }, { type: '200' }, { key: 'Enter' }], check: 'Math.abs(+WTS_units.runCanonical(() => document.getElementById("gl_pwh").value) - 200) < 1e-6 && WTS_state.gaslift.ok && document.getElementById("pgBody").scrollTop === 0' },
+    { name: 'Gas lift: a refused value, then the right one', route: 'gaslift', size: '1280x720', clicks: 2, do: [{ click: '#gl_pwh' }, { type: '5000' }, { key: 'Enter', wait: 200 }, { click: '#gl_pwh', wait: 200 }, { type: '150' }, { key: 'Enter' }], check: '+WTS_units.runCanonical(() => document.getElementById("gl_pwh").value) === 150' },
+    { name: 'Oil IPR: a refused value in a row, then the right one', route: 'oilipr', size: '1280x720', clicks: 2, do: [{ click: '#oi_fe' }, { type: '9' }, { key: 'Enter', wait: 200 }, { click: '#oi_fe', wait: 200 }, { type: '1.2' }, { key: 'Enter' }], check: '+document.getElementById("oi_fe").value === 1.2' },
     { name: 'Gas lift: a value by its short name', route: 'gaslift', clicks: 0, do: [{ key: 'Control+k' }, { type: 'total glr' }, { key: 'Enter' }], check: 'document.activeElement.id === "gl_glr"' },
     { name: 'Gas lift: the valves into Nodal Analysis', route: 'gaslift', clicks: 2, do: [{ click: '#gl_send' }, { click: '#gl_send + .wts-p button:nth-of-type(2)', wait: 500 }], check: 'document.getElementById("wp_lift").value === "gaslift" && WTS_wp_model.readRaw().rec.glValves.length > 0' },
     { name: 'Gas deliverability: test points from a table', route: 'gasdeliv', size: '1280x720', clicks: 3, do: [{ click: '#gd_imp' }, { click: '#gd_imp + .wts-p button:nth-of-type(2)', wait: 200 }, { type: 'q (MSCFD),pwf (psia)\n2000,1750\n4000,1500' }, { click: '#gd_impbox [data-csv=import]', wait: 200 }], check: 'document.getElementById("gd_impbox").hidden && +WTS_units.runCanonical(() => document.getElementById("gd_q2").value) === 4000 && document.getElementById("pgBody").scrollTop === 0' },

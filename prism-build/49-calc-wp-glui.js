@@ -143,7 +143,7 @@
             '<div class="wp-hint" id="wpg_testhint" style="margin:4px 0 10px"></div>' +
             '<div class="wpg-sv rp-skip"><div class="fg wts-line">' +
             '<div class="fg-item"><label for="wpv_gls_axis">Survey depth</label><select id="wpv_gls_axis"><option value="md">MD</option><option value="tvd">TVD</option></select></div>' +
-            '<div class="fg-item"><label for="wpv_gls_unit">Survey pressure</label><select id="wpv_gls_unit"><option value="psig">psig</option><option value="psia">psia</option></select></div></div>' +
+            '<div class="fg-item"><label for="wpv_gls_unit">Survey pressure</label><select id="wpv_gls_unit"><option value="psig">' + (p.metric() ? 'gauge' : 'psig') + '</option><option value="psia">' + (p.metric() ? 'absolute' : 'psia') + '</option></select></div></div>' +
             '<div class="fg-item" style="margin-top:8px"><label for="wpv_gls_text">Flowing gradient survey (depth, pressure, temperature — one stop per line; a header with m, bar or kPa is converted)</label>' +
             '<textarea id="wpv_gls_text" rows="5" placeholder="MD (ft), P (psig), T (°F)&#10;0, 160, 118&#10;2000, 520, 132&#10;…" spellcheck="false"></textarea></div>' +
             '<div class="wpg-go"><button type="button" class="wts-b wp-run" data-act="wpg_survey">Match the survey</button><button type="button" class="wts-b" data-act="wpg_svclear">Clear</button></div></div>' +
@@ -185,6 +185,7 @@
         _update(p, live);
         _drawChart(p);
         _renderKpi(p); _renderTable(p);
+        if (p.oldBox && !live) p.oldBox('wpg_card', !!(S.des && S.des.ok && S.des.stale && _vset(p).src === 'design'));
         if (!live) { _renderVerd(p); _renderEditor(p); _renderTests(p); _renderSurvey(p); _syncButtons(p); }
     }
     function _syncButtons(p) {
@@ -252,7 +253,7 @@
         if (S.msg) add(S.msg.st, S.msg.t);
         var D = S.des;
         if (D && D.ok) {
-            if (D.stale) add('info', 'The design is from the previous inputs — design again.');
+            if (D.stale) add('info', 'Inputs changed after this design: design the valves again.');
             var g = D.gl;
             add(g.reachesPoi ? 'ok' : 'warn', D.valves.length + ' valves; operating valve at ' + _kfmt(p, D.operating ? D.operating.md : g.poiValve, D.operating ? D.operating.tvd : g.poiValveTvd) + ', operating surface injection ' + p.u(D.valves[D.valves.length - 1].pso, 'pressureG', 0, 'psig') + ' (' + p.u(D.inputs.dpdrop, 'pressure', 0, 'psi') + ' per valve).');
             // the design's own sub-critical note is left out when a diagnosis of a test says the same about the installed valve
@@ -307,6 +308,8 @@
         var M = p.ST.M, ts = _tests(M), cur = _testSel(p, M);
         sel.innerHTML = ts.length ? ts.map(function (x) { return '<option value="' + x.i + '"' + (cur && cur.i === x.i ? ' selected' : '') + '>' + _esc((x.t.id || ('T' + (x.i + 1))) + (x.t.date ? ' · ' + x.t.date : '') + ' — CHP ' + p.u(+x.t.chp_psig, 'pressureG', 0, 'psig')) + '</option>'; }).join('') : '<option value="">— no test with a CHP —</option>';
         sel.disabled = !ts.length;
+        // a pasted survey is gauge or absolute; its own unit (psi, unless its header says bar or kPa) is no unit of the page
+        Array.prototype.forEach.call((_byId('wpv_gls_unit') || {}).options || [], function (o) { var t = p.metric() ? (o.value === 'psia' ? 'absolute' : 'gauge') : o.value; if (o.textContent !== t) o.textContent = t; });
         if (hint) hint.innerHTML = ts.length ? 'The casing pressure at every valve comes from the CHP (gas column over TVD), the tubing pressure from the THP marched down the hole with the metered lift gas.' :
             'Add a test with its <b>CHP</b> and <b>lift gas</b> in step ⑥ (test table) to diagnose the operating valve.';
     }
