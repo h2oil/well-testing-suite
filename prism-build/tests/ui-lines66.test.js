@@ -2,9 +2,10 @@
 // in the frame of WTS_pageKit.
 //   FL1  the frame changes nothing in report, tables and ids, in both unit systems; no field is lost
 //   FL2  Line Heat Loss: answers, the smallest hydrate margin, blank rows, dead cells pale, values refused in words, Send to
+//   FL3  Pipe Sizing: live, what does not count is pale, the size goes to Flowline (filled segments) and to the erosional check, with Undo
 'use strict';
 const F = require('./_ui63-frame'), WP = 'V66F1';
-const ROUTES = ['lineheat'];
+const ROUTES = ['lineheat', 'pipesz'];
 const go = (app, r) => { app.hook.nav(r); app.flush(1200); };
 const model = (app) => { const m = JSON.parse(JSON.stringify(app.win.WTS_reportModel.page({}))); return JSON.stringify([m.title, m.inputs, m.results], (k, v) => (k === 'src' || k === 'w' || k === 'h' || k === 'series' ? undefined : v)); };
 const tables = (app) => { const d = app.win.WTS_pageResults(); return JSON.stringify([d.inputs, d.results]) + app.win.WTS_resultsToCSV(d).replace(/\d{4}-\d\d-\d\d[ T][\d:.Z]*/g, ''); };
@@ -45,6 +46,18 @@ module.exports = [
       const say = W.WTS_pageKit.get('lineheat').say.line; assert.match(text(say), /✗ Temperature falls below/); assert.ok(say.querySelector('#lh_gohyd')); assert.strictEqual(app.findAll('#lh_gohyd').length, 1);
       const t = [R().tIn, R().tArr]; app.click(app.$('pgk_lineheat_send')); app.click(app.$('pgk_lineheat_send').nextElementSibling.querySelector('button')); app.flush(300); app.click(app.find('.wts-take-f .wts-b--main')); app.flush(50);
       assert.ok(Math.abs(parseFloat(F.stored(app, app.$('fl_t0'))) - t[0]) < 0.01 && Math.abs(parseFloat(F.stored(app, app.$('fl_t1'))) - t[1]) < 0.01);
+    },
+  },
+  {
+    name: 'FL3 Pipe Sizing works out both cards by itself; what does not count for the fluid is pale; the size goes to the filled segments of Flowline and to the erosional check, with Undo', wp: WP,
+    run(app, assert) {
+      app.flush(5); const W = app.win; go(app, 'pipesz'); const dim = (id) => app.$(id).closest('.fg-item').classList.contains('pgk-dim'), label = () => app.$('pp_sg').closest('.fg-item').querySelector('label').getAttribute('data-short');
+      assert.match(text(app.$('pp_res')), /Recommended: 3"/); assert.match(text(app.$('ev_res')), /Mixture velocity/); assert.ok(dim('pp_qg') && dim('pp_z') && !dim('pp_ql') && dim('ev_dp')); assert.match(label(), /Gravity/); assert.strictEqual(app.storage.getItem('wts_pipesz'), null, 'nothing written by opening');
+      enter(app, 'pp_ql', '20000'); assert.match(text(app.$('pp_res')), /Recommended: 6"/); enter(app, 'pp_ql', '0'); assert.strictEqual(shown(app, 'pp_ql'), '20000');
+      const menu = () => { app.click(app.$('pgk_pipesz_send')); return Array.from(app.$('pgk_pipesz_send').nextElementSibling.querySelectorAll('button')); };
+      app.click(menu()[1]); app.flush(50); assert.strictEqual(F.stored(app, app.$('ev_ql')), '20000'); assert.strictEqual(F.stored(app, app.$('ev_id')), '6.065'); app.click(Array.from(app.findAll('.wts-msg button')).find((x) => text(x) === 'Undo')); app.flush(50); assert.strictEqual(F.stored(app, app.$('ev_ql')), '5000'); assert.strictEqual(F.stored(app, app.$('ev_id')), '3.826');
+      app.click(menu()[0]); app.flush(300); app.click(app.find('.wts-take-f .wts-b--main')); app.flush(50); assert.deepStrictEqual(['fl_w1_id', 'fl_w2_id', 'fl_w3_id', 'fl_w4_id'].map((i) => F.stored(app, app.$(i))), ['6.065', '6.065', '6.065', '']);
+      go(app, 'pipesz'); pick(app, 'pp_fluid', 'gas'); assert.ok(!dim('pp_qg') && dim('pp_ql')); assert.strictEqual(label(), 'Gas SG'); assert.match(text(app.$('pp_res')), /enter the gas SG/); enter(app, 'pp_sg', '0.7'); assert.match(text(app.$('pp_res')), /Gas Density/);
     },
   },
 ];

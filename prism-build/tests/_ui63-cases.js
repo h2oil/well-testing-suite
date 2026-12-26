@@ -137,6 +137,8 @@ module.exports = {
   lineheat: { kit: true, skip: ['example', 'edge'], free: ['lh_p0', 'lh_t0', 'lh_qg', 'lh_qo', 'lh_qw', 'lh_tair', 'lh_wind'], own: [
     ['no drop, warm', PERF('calcLineHeat', { lh_s2_dpc: 300, lh_t0: 180 })], ['buried and insulated, five segments', PERF('calcLineHeat', { lh_s1_type: 'buried', lh_s1_ins: 1, lh_s1_depth: 3, lh_s2_type: 'ins', lh_s2_ins: 2, lh_s4_name: 'Riser', lh_s4_len: 40, lh_s4_od: 4.5, lh_s4_wall: 0.3, lh_s5_len: 10, lh_s5_od: 4.5, lh_s5_wall: 0.3, lh_hi: 80 })], ['little wind', PERF('calcLineHeat', { lh_wind: 3 })],
     ['a mistake', PERF('calcLineHeat', { lh_s5_wall: '', lh_s2_dpc: 900 })]] },
+  pipesz: { kit: true, skip: ['example', 'edge'], own: [['gas', PERF('calcPipeSz', { pp_fluid: 'gas', pp_sg: 0.7 })], ['gas, warm and dense', PERF('calcPipeSz', { pp_t: 140, pp_p: 1800, pp_qg: 40 })], ['gravity 8', PERF('calcPipeSz', { pp_fluid: 'liquid', pp_sg: 8 })],
+    ['too much for every size', PERF('calcPipeSz', { pp_sg: 0.86, pp_ql: 400000 })], ['sand', PERF('calcPipeErosion', { ev_sol: 'sand', ev_sand: 40, ev_ql: 7000 })], ['a field empty', PERF('calcPipeErosion', { ev_z: '' })]] },
   // ── end lane F1 ──
   // the inlet temperature stands in °F since 6.6 and is stored in °C as before: it is entered by its stored value on both sides
   heater: { free: ['ih_ti'], own: [['inlet 24 °C', PERF('calcHeater', { ih_ti: 24 })]] },

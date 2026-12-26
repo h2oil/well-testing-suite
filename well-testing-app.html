@@ -13112,19 +13112,37 @@ function renderPipeSz(body){
         <div class="fg-item"><label>Gas SG (air = 1)</label><input type="number" id="ev_sg" value="0.7" step="0.01"></div>
         <div class="fg-item"><label>Gas Z-factor</label><input type="number" id="ev_z" value="0.9" step="0.01"></div>
         <div class="fg-item"><label>Pipe ID (in)</label><input type="number" id="ev_id" value="3.826" step="0.001"></div>
-        <div class="fg-item"><label>Sand rate (lb/MMscf)</label><input type="number" id="ev_sand" value="" step="any" min="0" placeholder="blank = none"></div>
+        <div class="fg-item"><label>Sand rate (lb/MMscf)</label><input type="number" id="ev_sand" value="" step="any" min="0" placeholder="none"></div>
         <div class="fg-item"><label>Sand particle size (<span style="text-transform:none">&micro;m</span>)</label><input type="number" id="ev_dp" value="250" step="10" min="1"></div>
         <div class="fg-item"><label>Bend radius R/D (pipe diameters)</label><input type="number" id="ev_rd" value="1.5" step="0.5" min="0.5"></div>
       </div>
       <div class="btn-row"><button class="btn btn-primary" onclick="calcPipeErosion()">Check</button></div>
       <div id="ev_res"></div>
-    </div></div></div>`;
+    </div></div></div><style>#pgk_pipesz .pgk-cards .wts-io{--wts-in:232px;--wts-out:224px;gap:0 8px}#pgk_pipesz .pgk-cards .wts-line{--wts-fw:88px;--wts-uw:60px}#pgk_pipesz #pp_res .dtable :is(td,th){padding:3px}#pgk_pipesz #pp_res .dtable td{white-space:nowrap}#pgk_pipesz #pp_res .dtable td:nth-child(3){font-size:11px;white-space:normal;line-height:1.2;min-width:68px}#pgk_pipesz .val-error{background:var(--bg0)}@media (pointer:coarse){#pgk_pipesz .pgk-cards .wts-line{--wts-fw:92px;--wts-uw:60px}}</style>`;
     pipeGuide();
     loadInputs('pipesz',['pp_fluid','pp_p','pp_l','pp_ql','pp_qg','pp_sg','pp_dpmax','pp_t','pp_z']);
     // The erosional card's inputs and the gas line temperature (6.2) are tagged here (a host page; same categories the
     // units manifest would use) — after loadInputs, so restored imperial values flip once.
     const U=window.WTS_units;
     if(U&&U.tagInput){ const m={pp_t:'temperature',ev_p:'pressureG',ev_t:'temperature',ev_ql:'liquidRate',ev_glr:'gor',ev_id:'lengthSmall',ev_sand:'sandLoading'}; for(const id in m) U.tagInput(id,m[id]); }
+    // 6.6: two small calculators side by side, result beside the fields (WTS_pageKit)
+    const F=window.WTS_pageKit&&window.WTS_pageKit.mount('pipesz', body, _ppForm());
+    if(F){ const f=F.root.querySelector('.pgk-cards>.wts-fold'), c=$('ev_res').closest('.card'); if(f&&c) c.parentNode.insertBefore(f,c); }      // it stays where the report has it
+}
+function _ppForm(){
+    const gas=()=>$('pp_fluid').value==='gas', liq=()=>!gas(), sand=()=>parseFloat($('ev_sand').value)>0, above={above:true}, blank={blank:true}, size=()=>window._ppSize||{};
+    const R={ pp_p:['Operating pressure',-14.7,Infinity,'',above], pp_l:['Line length',0,Infinity], pp_dpmax:['Gas max ΔP',0,100,'%',above], pp_t:['Temperature',-459.67,1000,'',{above:true,blank:true}], pp_z:['Z-factor',0.2,2,'',blank],
+        ev_c:['C-factor',20,300,'',blank], ev_t:['Temperature',-459.67,1000,'',above], ev_ql:['Liquid rate',0,Infinity,'',above], ev_glr:['Gas–liquid ratio',0,Infinity], ev_sl:['Liquid SG',0.3,2,'',above], ev_sg:['Gas SG',0.3,3], ev_z:['Gas Z-factor',0.2,2], ev_id:['Pipe ID',0,Infinity,'',above], ev_sand:['Sand rate',0,Infinity,'',blank], ev_dp:['Sand particle size',1,5000,'µm'], ev_rd:['Bend radius R/D',0.5,50] };
+    return {
+        form:'B', live: __UNIT_RECALC.pipesz, cards:['Pipe Sizing','Erosional'], fold:[['Velocity guidelines','Velocity Guidelines']],
+        rules: e => e.id==='pp_ql'&&liq() ? ['Liquid rate',0,Infinity,'',above] : e.id==='pp_qg'&&gas() ? ['Gas rate',0,Infinity,'',above] : e.id==='pp_sg' ? (gas() ? ['Gas SG',0.3,3] : ['Gravity',0,Infinity,'',above]) : R[e.id],
+        short: { pp_p:'Pressure', pp_dpmax:'Gas max ΔP (%)', pp_t:'Temp.', ev_c:'C-factor', ev_p:'Pressure', ev_t:'Temp.', ev_glr:'GLR', ev_sl:'Liquid SG', ev_sg:'Gas SG', ev_z:'Gas Z', ev_sand:'Sand rate', ev_dp:'Sand size (µm)', ev_rd:'Bend R/D' },
+        gate: [{ ids:['pp_ql'], on:liq, why:'Counts only for a liquid line' }, { ids:['pp_qg','pp_dpmax','pp_t','pp_z'], on:gas, why:'Counts only for a gas line' }, { ids:['ev_dp','ev_rd'], on:sand, why:'Counts only with a sand rate' }],
+        after(){ const l=$('pp_sg').closest('.fg-item').querySelector('label'); l.setAttribute('data-short', gas()?'Gas SG':'Gravity, °API or SG'); },
+        bar: { send: () => { const q=size(), no=q.rec?'':'No size fits yet', flow={}; for(let k=1;k<=6;k++) flow['fl_w'+k+'_id']=()=>{ const w=window.WTS_pageKit.saved('flowline'), len=w['fl_w'+k+'_len']; return q.rec&&(len===undefined?k<=3:len!=='')?q.id_in:null; };
+            return [{ to:'flowline', label:'Flowline Pressure Drop', hint:q.rec?q.rec+' bore, '+_uFmt(q.id_in,'lengthSmall',3,'in',1):'this size', why:()=>no, map:flow },
+                { label:'Erosional velocity check', hint:'on this page: pressure'+(liq()?', liquid rate':'')+', bore', why:()=>no, run:()=>{ const P=window.WTS_perfkit, o=P.vals(liq()?['pp_p','pp_ql']:['pp_p']), n={ ev_p:o.pp_p, ev_id:String(q.id_in) }; if(liq()) n.ev_ql=o.pp_ql; P.change('Pressure'+(liq()?', liquid rate':'')+' and the bore of '+q.rec+' stand in the erosional check', n, 'They stand there already'); } }]; } }
+    };
 }
 // Velocities of this page are calculated in m/s and shown in the unit system of the page: ft/s in Imperial (6.1.1 showed m/s in both).
 const _ppV=(v,dp)=>fmt(_uMetric()?v:v/0.3048,dp), _ppU=()=>_uMetric()?'m/s':'ft/s';
@@ -13217,6 +13235,7 @@ window.calcPipeSz=function(){
     const Ql=parseFloat($('pp_ql').value),Qg=parseFloat($('pp_qg').value),sgVal=parseFloat($('pp_sg').value);
     const pipes=[{nps:'1"',id:0.02664},{nps:'1.5"',id:0.04089},{nps:'2"',id:0.05250},{nps:'3"',id:0.07793},{nps:'4"',id:0.10226},{nps:'6"',id:0.15405},{nps:'8"',id:0.20272},{nps:'10"',id:0.25450},{nps:'12"',id:0.30480}];
     let Q_m3s,rho,mu,vMin,vMax,Ve=null,dpLim=null,dpPct=null,tzRows='',zWarn='';
+    window._ppSize={};      // the size found, for Send to (6.6)
     const ppErr=m=>{$('pp_res').innerHTML='<div class="val-error">'+m+'</div>';};
     if(!(L>=0)) return ppErr('Enter a line length &ge; 0.');
     // G5 fix: pressure drives the schedule label (and gas density) in BOTH modes — a blank
@@ -13282,7 +13301,8 @@ window.calcPipeSz=function(){
     });
     // If no size sits inside the velocity band, fall back to the smallest size that meets
     // the hard limits (Ve, ΔP) — the gas/liquid minimum velocity is an economic guide only.
-    const recUsed=rec||recHard;
+    const recUsed=rec||recHard, recP=pipes.find(p=>p.nps===recUsed);
+    window._ppSize={rec:recUsed||null, id_in:recP?Number((recP.id/0.0254).toFixed(3)):null};
     const gasRows=Ve!=null?`${tzRows}<div class="rrow"><span class="rl">Gas Density</span><span class="rv">${fmt(rho,1)} kg/m&sup3; (${fmt(rho/16.018463,3)} lb/ft&sup3;)</span></div>
       <div class="rrow"><span class="rl">Erosional Velocity V<sub>e</sub> (API RP 14E, C = 100)</span><span class="rv">${_uMetric()?fmt(Ve,2)+' m/s ('+fmt(Ve/0.3048,1)+' ft/s)':fmt(Ve/0.3048,1)+' ft/s ('+fmt(Ve,2)+' m/s)'}</span></div>
       <div class="rrow"><span class="rl">Velocity Band Used</span><span class="rv">${_ppV(vMin,_uMetric()?2:1)} – ${_ppV(vMax,_uMetric()?2:1)} ${_ppU()}</span></div>
