@@ -15,8 +15,9 @@
 //   BV15 a test taken out: grey, "excluded", counted apart; other actions in words; the report keeps its numbers and labels
 //   BV16 missing rates come before the question; one message, one full stop; the lines of ⑥ Report are said on the other tabs too; the line of the last run after a stopped check
 //   BV17 one list of findings; the evidence of an answer; the mark after the sign-off; the settings are found while their box is closed
-//   BV18 an alert nobody could judge (trend off, no counted build-up) is no green "none" on the page, in the report or in the text for the assistant
+//   BV18 an alert nobody could judge (trend off, no counted build-up, a change with only one build-up) is no "none": verdicts, rows, the answer to the question, Well Comparison, the text for the assistant
 //   BV19 "Water column is condensed water" counts in the wet-gas rate (until 6.4 nothing read the tick); without the tick the inputs are what they were
+//   BV20 a test picked while the page is still being drawn: the plots of the trend are drawn all the same
 //   BV10 plots: round steps, whole skin numbers, legend above the plot, twice the pixels for the report
 'use strict';
 const WP = 'WP6V', J = (x) => JSON.parse(JSON.stringify(x));
@@ -169,15 +170,27 @@ module.exports = [
     const cv = app.el('bu_ch_skin'); assert.strictEqual(typeof cv.__h2oilSnapshot, 'function'); const v = cv.__buView; assert.ok(v && v.s === 1 && cv.width === v.w && cv.height === v.h, 'drawn in the size of its box'); assert.match(String(cv.__h2oilSnapshot()), /^data:image\/png/, 'the report gets a picture of its own'); assert.ok(cv.width === v.w && cv.__buView === v, 'the one on the screen stays'); quiet(app, assert);
   } },
   { name: 'BV18 an alert that was not judged says so: trend off, no counted build-up; judged ones as before', wp: WP, timeoutMs: 180000, async run(app, assert) {
-    const RV = app.win.WTS_buildup.review, lines = () => { const st = P(app).state(), m = RV.report(st.analysis, st.review, [], null, P(app).fmt), b = [].concat(...J(m.sections).filter((s) => s.id === 'S1' || s.id === 'S5').map((s) => s.blocks)); return { v: b.filter((x) => x.kind === 'verdict' && /skin alert/.test(x.template)).map((x) => x.template.slice(0, 1) + ' ' + x.template), n: b.filter((x) => x.kind === 'notes').map((x) => x.template).join(' | ') }; };
-    await analysed(app); const a = P(app).state().analysis; assert.strictEqual(RV.notJudged(a), '', 'the example is judged'); let r = lines(); assert.strictEqual(r.v.length, 4); assert.ok(!r.v.some((x) => /not judged/.test(x)), r.v.join(' / '));
+    const RV = app.win.WTS_buildup.review, lines = () => { const st = P(app).state(), m = RV.report(st.analysis, st.review, [], null, P(app).fmt), b = [].concat(...J(m.sections).filter((s) => s.id === 'S1' || s.id === 'S5').map((s) => s.blocks)); return { v: b.filter((x) => x.kind === 'verdict' && /skin alert/.test(x.template)).map((x) => x.template.slice(0, 1) + ' ' + x.template), n: b.filter((x) => x.kind === 'notes').map((x) => x.template).join(' | '), k: [].concat(...b.filter((x) => x.kind === 'kv').map((x) => x.rows)).filter((x) => x && /^(Delta|Absolute) alert$/.test(x.label)).map((x) => x.label + ': ' + x.value.template), q: T({ textContent: (RV.ask('is there an alert?', st.analysis, RV.evidence(st.analysis), P(app).fmt) || {}).template }) }; };
+    await analysed(app); const a = P(app).state().analysis; assert.strictEqual(RV.notJudged(a), '', 'the example is judged'); let r = lines(); assert.strictEqual(r.v.length, 4); assert.ok(!r.v.some((x) => /not judged/.test(x)), r.v.join(' / ')); assert.strictEqual(r.k.length, 2); assert.ok(!/not judged/.test(r.k.join() + r.q), r.k.join() + r.q); assert.notStrictEqual(app.win.WTS_state.buildup.alertCode, 'notjudged');
     // the trend switched off
     app.select('bu_t_enabled', 'off'); app.flush(700); if (P(app).isRunning()) await idle(app); else { app.click('bu_run'); await idle(app); } r = lines();
     assert.deepStrictEqual(r.v.map((x) => x.slice(0, 1)), ['⚠', '⚠', '⚠', '⚠']); r.v.forEach((x) => assert.match(x, /not judged, the trend and alerts are switched off\.$/)); assert.match(r.n, /the change is not judged/); assert.ok(!/near the baseline/.test(r.n), r.n);
+    r.k.forEach((x) => assert.match(x, /: not judged, the trend and alerts are switched off; threshold/)); assert.match(r.q, /^Delta alert: not judged, the trend and alerts are switched off\. Absolute alert on \{basis\}: not judged\./); assert.strictEqual(app.win.WTS_state.buildup.alertCode, 'notjudged', 'Well Comparison');
     P(app).show ? P(app).show('trend') : 0; app.flush(50); assert.ok(!/✓ (Delta|Absolute) skin alert/.test(T(app.el('bu_root'))), 'no green tick on the page');
     // the words for the other two reasons, from the numbers of the engine
     const t = (o) => RV.notJudged(app.toWin(Object.assign({}, J(P(app).state().analysis), { trend: Object.assign({}, J(P(app).state().analysis.trend), o) })));
     assert.match(t({ enabled: false, disabledReason: 'No test is labelled medium or high, so there is no trend.' }), /^no build-up has a medium or high k\/S label$/); assert.match(t({ enabled: true, disabledReason: null, baseline: { S: null } }), /since the latest workover counts yet$/); assert.strictEqual(t({ enabled: true, disabledReason: null }), '');
+    // one build-up since the workover: the change has nothing to be measured against, the absolute value is judged
+    app.select('bu_t_enabled', 'on'); app.flush(700); type(app, 'bu_wo', '2026-05-01'); if (P(app).isRunning()) await idle(app); app.click('bu_run'); await idle(app); r = lines(); assert.deepStrictEqual(Array.from(P(app).state().analysis.trend.baseline.tests), ['B11']);
+    assert.match(r.v[0], /^⚠ ⚠ Delta skin alert: not judged, only one build-up since the latest workover counts so far\.$/); assert.match(r.v[1], /Absolute skin alert on \{basis\} provisional/); assert.match(r.n, /the change is not judged, only one build-up/); assert.match(r.k[0], /not judged, only one/); assert.match(r.k[1], /^Absolute alert: \{st\} on/); assert.strictEqual(app.win.WTS_state.buildup.alertCode, 'provisional');
+    quiet(app, assert);
+  } },
+  { name: 'BV20 a test picked while the page is still being drawn leaves no plot empty', wp: WP, timeoutMs: 120000, async run(app, assert) {
+    await analysed(app); const ids = ['bu_ch_skin', 'bu_ch_k', 'bu_ch_pi', 'bu_ch_ov', 'bu_ch_rate', 'bu_ch_ll', 'bu_ch_sl'], ink = () => ids.filter((id) => !(app.el(id) && app.el(id)._log && app.el(id)._log.length > 20));
+    assert.deepStrictEqual(ink(), [], 'all drawn after the analysis');
+    app.win.calcBuildup(); const cv = app.el('bu_ch_skin'); assert.ok(!cv._log || cv._log.length < 5, 'new, not drawn yet'); const ts = P(app).state().analysis.tests.filter((x) => x.status === 'interpreted'); app.el('bu_test_sel').value = ts[1].id; user(app, app.el('bu_test_sel'), 'change');
+    for (let k = 0; k < 40; k++) await app.flushAsync(20);
+    assert.strictEqual(app.el('bu_ch_skin'), cv, 'the trend was not made new by the pick'); assert.deepStrictEqual(ink(), [], 'every plot is drawn');
     quiet(app, assert);
   } },
   { name: 'BV19 the tick for condensed water reaches the rates: 7.4 Mscf per bbl in the wet-gas rate, nothing for a dry gas', wp: WP, timeoutMs: 120000, async run(app, assert) {

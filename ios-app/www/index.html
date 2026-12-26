@@ -530,7 +530,7 @@
 .wts-p[hidden]{display:none}
 .wts-row{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;min-height:34px;padding:0 10px;border:0;border-radius:5px;background:none;color:var(--text);font:inherit;font-size:13px;font-weight:400;text-align:left;cursor:pointer;box-sizing:border-box}
 .wts-row:focus-visible{background:var(--bg4)}
-.wts-row small{color:var(--text3);font-size:11px;text-align:right}.wts-row>span:first-child{flex:0 0 auto;max-width:72%}
+.wts-row small{color:var(--text3);font-size:11px;text-align:right}.wts-row>span:first-child{flex:0 0 auto;max-width:100%}.wts-row:has(>small:not(:empty))>span:first-child{max-width:72%}
 .wts-h{padding:6px 10px 2px;font-size:11px;color:var(--text3)}
 .wts-sep{border:0;border-top:1px solid var(--border);margin:5px 0}
 .wts-well{height:32px;width:auto;max-width:160px;min-height:0;padding:0 6px 0 9px;border:1px solid var(--border);border-radius:6px 0 0 6px;background:var(--bg3);color:var(--text);font:inherit;font-size:12px;font-weight:500;cursor:pointer;text-overflow:ellipsis}
@@ -13887,6 +13887,31 @@ window.calcVDrop=function(){
 // so write &amp; for a literal ampersand. Scope: engineering, usability and
 // platform changes only; aim for 3-10 items per release.
 const RELEASE_NOTES = [
+    { ver:'v6.5', date:'2026-12-26', title:'Nodal Analysis, gas lift, deliverability, Well Dynamics and Build-up on one screen',
+      note:'Six more modules have the new page: small tabs instead of long scrolling, one row of tools, help for every tab, and in most of them the values you change most in one line on top. Your inputs, results and saved files are the same; the corrected places are listed below. Two of them concern reports you may have sent: wide tables that were cut, and the Build-up report of an older test.',
+      items:[
+        ['calc', 'Nodal Analysis: eight steps, one screen', 'Fluid, Reservoir, Well, Lift, System, Match, Studies, Report. Inputs stand on the left, results on the right: system plot, well, profile, checks and details. Reservoir pressure, wellhead temperature, GOR, water cut, bean and separator pressure stand in one line on top, with lift gas or pump speed when the well has them: press one, type, Enter.'],
+        ['calc', 'Nodal Analysis: one button and one list of studies', 'One button runs what the open tab is about; it is orange while a result is missing or old. All twelve studies stand in one list, from sensitivity and tubing size to the depletion forecast and the worst case; a study that does not fit the well is grey and says why.'],
+        ['calc', 'Take from and Send to', 'Nodal Analysis takes values from PRiSM, Build-up Surveillance, a DFIT test and Separator &amp; GOR QC; Gas Lift takes the well from Nodal Analysis; Gas Deliverability takes its points from the Test Data Sheet. You see the value now beside the new one, tick what you want, and Undo takes it back. Lift gas, valves, inflow and deliverability go to Nodal Analysis in the same way.'],
+        ['calc', 'Gas Lift, Gas Deliverability and Oil Well IPR', 'Answers on top, on Gas Lift also the values you change most, inputs beside the plot, each page on one screen. Test points are typed, pasted or opened from a file. The valve table names each unit once. Example, Clear and Import can be undone.'],
+        ['calc', 'Well Dynamics: Live, Set-up, Results', 'The wellbore, the rates and the pressures are in view together while the well plays. Scenario, bean, separator pressure, run time and foamer, lift gas or pump speed stand in one line: type them and press Enter once. Press a moment on the time line to look back, and Continue from here goes on from it.'],
+        ['calc', 'Well Dynamics: Undo and replay', 'Undo brings back the run with its inputs after Reset, a new scenario, a loaded case or a replay file. A replay file can be continued after any scenario. A planned event takes a value with its unit, for example 60 bar.'],
+        ['calc', 'Build-up Surveillance: six tabs', 'Data, Well, Tests, Trend, Review, Report, with the skin, its change and the permeability on top of every tab. A gauge or rate file is read as soon as you choose it and drawn over its whole length; after Analyse a dot marks each closing found. One press on a row of the tests shows that build-up with its plots.'],
+        ['calc', 'Build-up Surveillance: fewer presses', 'Well values nobody typed are marked and shown before the first analysis. A changed alert limit works by itself. When no build-up can be interpreted, the page says why.'],
+        ['ux', 'Help for every tab', 'In these six modules ? opens the help of the tab you are in: a quick start on top, then every field, result and mark, what to do next, the method, its limits and a worked example. Nodal Analysis alone has 40 topics.'],
+        ['ux', 'Charts and typing', 'The axes have round numbers, and the legend stands above the plot, not on the curves. The first press on a value marks the whole number, so you type over it. A value that is not possible is refused with its range; when you leave the page with one open, the next page says that it was not set.'],
+        ['ux', 'Phone and tablet', 'The six modules have their own form for small screens: the values you need most in sight, the others behind one press, and larger fields and buttons.'],
+        ['fix', 'Reports: wide tables were cut', 'Tables with many columns ran over the edge of the paper in the PDF and the Quick Report, and the picture export shortened long texts. Tables now fit or go on below, and nothing is shortened. It concerned Meter Proving, Flowline Pressure Drop, Line Heat Loss, the lift screening of Nodal Analysis, the gas-lift valve table, Build-up Surveillance, Pipe Service Life, the Modbus tags, and Compare wells from about ten wells on. Print such reports again.'],
+        ['fix', 'Build-up Surveillance: report of an older test', 'With an older build-up picked, the report printed the numbers of the latest one beside the plots of the picked one. Check such reports.'],
+        ['fix', 'Build-up Surveillance: skin alerts', 'Page and report said that there is no skin alert also when nobody could judge it, because no test was good enough for a baseline, only one build-up counted since a workover, or the trend was switched off. They now say not judged, and why, and so does Well Comparison. A workover date in another form was left out without a word; it is refused now, with the right form. The tick for condensed water of a gas well with much condensate counts in the rate; before, nothing read it.'],
+        ['fix', 'Nodal Analysis: pump outside its range', 'The advice was wrong since version 4.5: the number of stages the wrong way round, and the frequency for a pump too far to the left. Too far to the right (upthrust) needs fewer stages, a lower frequency or a smaller bean; too far to the left (downthrust) needs more stages, a higher frequency or a larger bean.'],
+        ['fix', 'Nodal Analysis: studies of another well', 'The studies of the well before no longer stand in the report after another file or well was opened from another page.'],
+        ['fix', 'Well Dynamics', 'Gas-lift unloading chosen in Metric started with a wrong liquid level, because metres were read as feet: run such a case again. A gas-lift run that ends without liquid at the surface has no green tick any more.'],
+        ['fix', 'Gas Lift Quick Design', 'Advice that cannot be followed is gone. In Metric the numbers inside the sentences are Metric too.'],
+        ['ux', 'Where things went', 'Nodal Analysis: all studies are in step 7, gas lift and pump in Lift, annulus limits in Well, lift-curve and PVT tables in Report. Well Dynamics: start, reservoir, events and cases are in Set-up; replay file and CSV are under the arrows beside Save and PDF. Build-up: the alert limits stand beside the trend, all other limits in More, Analysis settings. Gas Lift, Gas Deliverability and Oil Well IPR: Example is in More, on the two test pages Clear too.'],
+        ['ux', 'Known limits', 'The other modules keep their present page until their turn, and they are next. Checked in a test browser at computer, tablet and phone size, not yet on a real iPhone or iPad.'],
+        ['ux', 'Version', 'The App Store version is 6.5.'],
+      ] },
     { ver:'v6.4', date:'2026-12-26', title:'Simulator, Well Schematic Builder and PRiSM on one screen',
       note:'The three big modules have a new page: small tabs instead of long scrolling, the values you change most in one line at the top, one row of tools, and help for every tab. Your inputs, results, reports and saved files are the same; the few corrected results are listed below.',
       items:[
@@ -68835,7 +68860,7 @@ _registerPanel(6, {
     function _dfitK(r) { var x = r.dfit; if (!x || !x.ok) return null; return x.k != null ? x.k : null; }
     function _dfitNote(r) { var n = r.dfit && r.dfit.tests ? r.dfit.tests.length : 0; return n > 1 ? ' (active test of ' + n + ')' : ''; }
     // Skin-alert status codes → text (the comparison row shows a label, not a number).
-    var _ALERT_LABEL = { none: 'No alert', possible: 'Possible', provisional: 'Provisional', confirmed: 'Confirmed' };
+    var _ALERT_LABEL = { none: 'No alert', notjudged: 'Not judged', possible: 'Possible', provisional: 'Provisional', confirmed: 'Confirmed' };
     function _fitOf(fit) {
         if (!fit || typeof fit !== 'object' || !fit.phys || typeof fit.phys !== 'object') return null;
         var k = _num(fit.phys.k), S = _num(fit.phys.S);
@@ -137890,7 +137915,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "proving": "res-d 509 420 7b8d3ae6,view-d 1280 800 042b2d0e,view-p 780 1688 4cab3562",
     "prv": "inlet-d 479 306 3da127b5,load-d 509 213 19329601,res-d 479 352 bd36792b,view-d 1280 800 782dc4e0,view-p 780 1688 094390d9",
     "pumpsz": "view-d 1280 800 b4f6be9f,view-p 780 1688 655e7dca",
-    "releasenotes": "view-d 1280 800 5b1fcd57,view-p 780 1688 74e623e6",
+    "releasenotes": "view-d 1280 800 01d834da,view-p 780 1688 ef66bee9",
     "scale": "card-d 509 157 91349167,card-p 764 448 38e250e2,view-d 1280 800 6a64b362,view-p 780 1688 5ccf19ad",
     "scenarios": "fs-1-cushion-d 1012 558 32d47ff8,fs-1-rigup-d 261 636 8ef1c86b,fs-3-rigup-d 261 594 54692797",
     "schematic": "rec-d 1014 566 b4bbe377,sheet-d 704 580 4c1955a3,tally-d 1014 433 d1ad4bc1,true-d 706 587 8b0cada4,view-d 1280 800 e31a5154",
@@ -137914,7 +137939,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 233;
-  M.bytes = 9054770;   // total size of the image files (the offline download label)
+  M.bytes = 9061198;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -139221,7 +139246,7 @@ G.WTS_helpContent.factories.push({ group: 't-buildup', routes: ['buildup'], buil
 function F(l) { return l.map(function (r) { var a = r.split('~'); return [a[1], a[0] ? 'bu_' + a[0] : '', '', a[2], a[3]].join('~'); }); }      // rows 'id~label~default~text'; without an id: an entry of a menu
 function flow(n) { return { kind: 'flow', name: n }; }      // done on the page by tests/_help63-keys.js
 var DEMO = [{ action: 'buildupDemo', args: 'oil' }, { click: '#bu_run' }, { waitFor: '#bu_res[data-done="1"]' }], EX = 'Load the oil example: **More ▾**, then **Example: oil well**. Press **Analyse**.';
-return { guides: { buildup: { route: 'buildup', reviewed: 'v6.5', reviewedSrc: 'c336c9df', units: 'dual',
+return { guides: { buildup: { route: 'buildup', reviewed: 'v6.5', reviewedSrc: 'fb994e6c', units: 'dual',
 keywords: ['build-up', 'shut-in', 'fall-off', 'permanent gauge', 'skin trend', 'sign-off', 'pressure transient'],
 purpose: 'Finds the shut-ins in gauge data, reads each flat derivative ([[glossary#iarf|IARF]]) and follows [[glossary#skin|skin]], k and [[glossary#pstar|p*]].',
 notDocumented: [['^bu_a_(cd|co|cg|cw|ch)$|^bu_g_(ct|cp|cT|cq)$', 'the columns of the table that was read: explained under Columns, units, time zone'], ['^bu_[ag]_file$', 'the file window of Import: explained at From a file… and Allocation file…'], ['^bu_ai_free$', 'explained with De-identify'], ['^bu_sr_(phi|ct|rw|B|mu|q)$', 'explained with Typical uncertainty of h, the first of the list']].map(function (x) { return { pattern: x[0], why: x[1] }; }),
@@ -139285,7 +139310,7 @@ problems: ['Why is there no B3 and no B6?~The numbers are those of the events. T
 quick: ['Read the upper picture: the skin of every build-up against time.', 'Compare it with the two dashed limits. Above the yellow one it has risen, above the red one it is high.', 'Look at **k** under it. Is k steady? Then the change is near the well and a stimulation can help.', 'Press **All build-ups**. The flat parts lie on each other when the reservoir has not changed.', 'Read at the right since when, how fast and how much production is at stake.'],
 inputs: [],
 outputs: ['Skin, Skin change~The last build-up, and how far it stands above the baseline. Red: the alert is confirmed. Yellow: not yet.', 'Baseline~The skin of the first good build-ups, three as set. A workover starts a new one.', 'Onset~The day the skin began to rise, with its range.', 'Recent trend~Rise per 30 days over the last tests. A p below 0.10 means that the rise is hardly chance.', 'Forecast~When the skin reaches the absolute limit, if it goes on like this. The line says why when there is none.', 'Pressure drop across the skin~The part of the drawdown that is lost at the well. A repair can win most of it back.', 'k~Steady means that it varies by less than 5 %, or less than the allocation accuracy. The grey dashed lines show that band.', 'PI ratio~In the list at the right: the productivity now against a clean well. 0.5 means that half of the possible rate comes.', 'PI check~The plot: the measured change of the PI from test to test, divided by the change that k and skin give. Near 1 they fit each other. Outside 0.8 to 1.25 look at the rates.', 'Production at stake~The rate a repair could give back, at the same drawdown. Without a drainage radius it is an upper bound.', 'p*~Falls when the reservoir empties. It needs a known production start.', 'Sandface pressure~The flowing pressure at each closing, with the bubble point as a red line.', 'More checks~k steady or not, depletion, bubble point, mechanical skin, tests left out as low.', 'With other limits~Whether the absolute alert would also come when h, ct and rw are a little wrong.'],
-verdicts: ['✗~Delta skin alert confirmed~The skin rose and the next test confirms it. Look for scale, fines or wax near the well.', '✗~Absolute skin alert on~The skin itself is high. Think of a stimulation.', '⚠~provisional~One test says so. Wait for the next build-up before you spend money.', '⚠~possible~Only tests with a low label say so. A longer shut-in tells more.', '✓~: none (threshold~No alert.', '⚠~not judged~No test was good enough for a baseline, or the trend is switched off. The line says which.', '⚠~no trend available~There is no trend: too few good tests, or it is switched off in the analysis settings.'],
+verdicts: ['✗~Delta skin alert confirmed~The skin rose and the next test confirms it. Look for scale, fines or wax near the well.', '✗~Absolute skin alert on~The skin itself is high. Think of a stimulation.', '⚠~provisional~One test says so. Wait for the next build-up before you spend money.', '⚠~possible~Only tests with a low label say so. A longer shut-in tells more.', '✓~: none (threshold~No alert.', '⚠~not judged~No test was good enough for a baseline, only one build-up counts since the workover, or the trend is switched off. The line says which.', '⚠~no trend available~There is no trend: too few good tests, or it is switched off in the analysis settings.'],
 method: ['Only tests with the label medium or high make the trend.', 'An alert is raised by one test and confirmed by the next one. One bad test alone confirms nothing.', 'With completion data the absolute alert looks at the mechanical skin, without the part of the well shape.', 'In a gas well the skin also grows with the rate. The page finds that part when the tests have two rate levels.'],
 limits: ['An error in h, ct or rw moves every skin by the same amount. The change is then still right, the level is not.', 'The production at stake is an estimate for steady flow, not a forecast.', 'With an unknown production start p* is a range and depletion is not judged.'],
 example: { title: 'The rise in the oil example, and a workover', noLoad: 1, setup: [EX, 'Then type 2026-04-20 under **Workover dates** on the tab **Well** and press **Analyse** again.'], result: ['The skin rises from 0.91 to 7.55. The delta alert is confirmed at B9, the absolute one at B10.', 'The rise began about 20 February 2026. k stays steady near {{44.4|permeability|1}}.', 'About {{529.7|liquidRate}} are at stake.', 'With the workover the baseline is 7.11, from B10 and B11 only, and the delta alert is gone.'], check: flow('trend') },
@@ -141362,7 +141387,7 @@ limits: ['Long tables are in the CSV, not in the PDF.', 'Axis values are always 
 example: ex('tables', 'A table for the oil example', [OIL, '**Report**, **Lift-curve tables**: press **Fill from the model**, then **Run lift table**.'], ['800 points: 10 rates, 5 THP, 4 water cuts, 4 GOR. BHP from {{869|pressureA}} to {{7846|pressureA}}.', 'Three ✓: complete, rising with THP, one minimum per row.']),
 problems: ['The report misses a study~It has no result yet, or it is old. Run it again.', 'How do I give the well to a colleague?~Save the project: it holds the well, the cases and the tests.'], related: ['wellperf:studies', 'start:reports', 'start:saving'] }
 ];
-return { guides: { wellperf: { route: 'wellperf', reviewed: 'v6.5', reviewedSrc: 'bcd700eb', units: 'dual',
+return { guides: { wellperf: { route: 'wellperf', reviewed: 'v6.5', reviewedSrc: '47ce7be7', units: 'dual',
 keywords: ['nodal analysis', 'VLP', 'IPR', 'operating point', 'liquid loading', 'deviation survey', 'ESP pump', 'gas-lift design', 'lift curve tables', 'heat-transfer U layers', 'lift screening', 'well path planning'],
 purpose: 'Nodal analysis: the rate where the inflow of the reservoir meets the pressure the well needs, from the perforations to the separator.',
 notDocumented: [{ pattern: '^wp_pastet_|^wpe_pastet$', why: 'the box that opens with Paste…: rows of the table under it, in the same order' }, { pattern: '^wpv_int_[BC]_', why: 'annulus B and C have the fields of annulus A' }, { pattern: '^wpv_wcd_(d|lo|mode|hi|p90|p10|w)_', why: 'the numbers of an uncertain value and the weights of the paths: rows Weight and Distribution' },
@@ -152843,9 +152868,11 @@ pipesz: {
         I('alert', 'is there an alert?', [[/\balert|\balarm/, 4], [/\bthreshold\b/, 1], [/\b(exceeded|raised|triggered|active)\b/, 1], [/\b(absolute|delta)\b/, 2]], function (c) {
             var A = c.an.trend && c.an.trend.alerts;
             if (!A) return _ans('No trend is available, so no alert is evaluated.', {}, ['T2'], 'partial');
-            var tpl = 'Delta alert: {ds}', vals = { ds: c.V('T2', 'status'), as: c.V('T3', 'status'), basis: c.V('T3', 'basisText') };
+            var no = function (w) { return A[w] && A[w].status !== 'none' ? '' : _notJudged(c.an, w); }, nd = no('delta'), na = no('absolute');
+            var tpl = 'Delta alert: ' + (nd ? 'not judged, ' + nd : '{ds}'), vals = { ds: c.V('T2', 'status'), as: c.V('T3', 'status'), basis: c.V('T3', 'basisText') };
+            if (nd) delete vals.ds; if (na) delete vals.as;
             if (A.delta && A.delta.raisedAt) { tpl += ', raised at {dr}'; vals.dr = c.V('T2', 'raisedAt'); if (A.delta.confirmedAt) { tpl += ', confirmed at {dc}'; vals.dc = c.V('T2', 'confirmedAt'); } }
-            tpl += '. Absolute alert on {basis}: {as}';
+            tpl += '. Absolute alert on {basis}: ' + (na ? 'not judged' + (na === nd ? '' : ', ' + na) : '{as}');
             if (A.absolute && A.absolute.raisedAt) { tpl += ', raised at {ar}'; vals.ar = c.V('T3', 'raisedAt'); if (A.absolute.confirmedAt) { tpl += ', confirmed at {ac}'; vals.ac = c.V('T3', 'confirmedAt'); } }
             tpl += '.';
             var low = c.an.trend.excludedLow;
@@ -153088,10 +153115,12 @@ pipesz: {
         return c;
     }
     // 6.5: an alert that nobody could judge (no counted build-up, trend off, none since the workover) is not a green "none"
-    function _notJudged(an) {
+    function _notJudged(an, which) {
         var tr = (an && an.trend) || {}, w = String(tr.disabledReason || '');
         if (tr.enabled === false) return /switched off/.test(w) ? 'the trend and alerts are switched off' : /^(Rate-table|Tests are less)/.test(w) ? 'the trend and alerts are off for rate tables and for tests less than a day apart' : /^No /.test(w) ? 'no build-up has a medium or high k/S label' : 'there is no trend';
-        return tr.baseline && _isNum(tr.baseline.S) ? '' : 'no build-up since the latest workover counts yet';
+        if (!(tr.baseline && _isNum(tr.baseline.S))) return 'no build-up since the latest workover counts yet';
+        var n = which === 'delta' ? _arr(tr.series).filter(function (s) { return s && s.used && s.used.alert; }) : [];      // a change needs a second build-up: the only one is its own baseline
+        return n.length === 1 && _arr(tr.baseline.tests).indexOf(n[0].id) !== -1 ? 'only one build-up ' + (tr.baseline.seg > 0 ? 'since the latest workover ' : '') + 'counts so far' : '';
     }
     function _alertVerdict(c, which) {
         var A = c.an.trend && c.an.trend.alerts && c.an.trend.alerts[which];
@@ -153104,7 +153133,7 @@ pipesz: {
         if (A.status === 'confirmed') { level = 'bad'; tpl = '✗ ' + name + ' confirmed at {cf} (raised at {r}; threshold {thr}).'; vals.cf = c.V(id, 'confirmedAt'); vals.r = c.V(id, 'raisedAt'); }
         else if (A.status === 'provisional') { level = 'warn'; tpl = '⚠ ' + name + ' provisional: raised at {r}, not yet confirmed (threshold {thr}).'; vals.r = c.V(id, 'raisedAt'); }
         else if (A.status === 'possible') { level = 'warn'; tpl = '⚠ ' + name + ' possible: only tests excluded as low exceed the threshold ({thr}).'; }
-        else if (_notJudged(c.an)) { level = 'warn'; tpl = '⚠ ' + name + ': not judged, ' + _notJudged(c.an) + '.'; delete vals.thr; }
+        else if (_notJudged(c.an, which)) { level = 'warn'; tpl = '⚠ ' + name + ': not judged, ' + _notJudged(c.an, which) + '.'; delete vals.thr; }
         else { level = 'ok'; tpl = '✓ ' + name + ': none (threshold {thr}).'; }
         if (A.kHeldOnly) tpl += ' Every contributing test is k-held.';
         delete vals.st;
@@ -153141,7 +153170,7 @@ pipesz: {
             var tr = c.an.trend || {}, d = tr.alerts && tr.alerts.delta;
             var la = c.V('T1', 'latestAlert'), sv = c.V(L.id + '·A2', 'S');
             var rc = la && _isNum(la.v) && sv && _isNum(sv.v) && MATH.abs(la.v - sv.v) >= 0.005;   // gas with D resolved: say the basis
-            var nj = _notJudged(c.an), kTxt = '. k is ' + (tr.kStability && tr.kStability.stable ? 'stable' : 'not stable') + ' between tests (CV {cv} %). ';
+            var nj = _notJudged(c.an, 'delta'), kTxt = '. k is ' + (tr.kStability && tr.kStability.stable ? 'stable' : 'not stable') + ' between tests (CV {cv} %). ';
             var tpl = !(tr.baseline && _isNum(tr.baseline.S)) ? 'There is no baseline yet: latest skin {s} ± {e} at {t}. ' : nj ? 'Baseline {sb}, latest {s} ± {e} at {t}; the change is not judged, ' + nj + kTxt : (d && d.status === 'confirmed' ? 'Skin has risen above the baseline' : d && (d.status === 'provisional' || d.status === 'possible') ? 'Skin may be rising above the baseline' : 'Skin is near the baseline') +
                       ': baseline {sb}, latest {s} ± {e} at {t}' + (rc ? ' ({sa} on the rate-corrected basis of the baseline)' : '') + kTxt;
             tpl += (tr.kStability && tr.kStability.stable && d && d.status === 'confirmed') ? 'With stable k the change is near the well (damage or a pseudo-skin change), not in the formation.' : 'Read the alerts with the confidence labels and the review findings below.';
@@ -153361,10 +153390,11 @@ pipesz: {
         if (ov.length) b.push(_chart('bu_ch_ov', ov));
         var L = c.latest, pi = tr.pi || {};
         var bl = tr.baseline || {}, onset = tr.onset || {}, rec = tr.recent || {}, fc = tr.forecast || {}, ks = tr.kStability || {}, pt = tr.pTrend || {}, low = tr.excludedLow || {};
+        var no = function (w) { var x = (tr.alerts || {})[w]; return x && x.status !== 'none' ? '' : _notJudged(an, w); }, nd = no('delta'), na = no('absolute');
         var rowsKv = [
             _row('Baseline', _tv('S {s} ± {sg} from {ts}' + (bl.unstable ? ' (unstable)' : '') + (bl.provisional ? ' (provisional)' : ''), { s: c.V('T1', 'S'), sg: c.V('T1', 'sigma'), ts: c.V('T1', 'tests') }), ['T1']),
-            _row('Delta alert', _tv('{st}; raised at {r}, confirmed at {cf}; threshold {thr} ({f} form)', { st: c.V('T2', 'status'), r: c.V('T2', 'raisedAt'), cf: c.V('T2', 'confirmedAt'), thr: c.V('T2', 'threshold'), f: c.V('T2', 'form') }), ['T2']),
-            _row('Absolute alert', _tv('{st} on {b}; raised at {r}, confirmed at {cf}; threshold {thr}', { st: c.V('T3', 'status'), b: c.V('T3', 'basisText'), r: c.V('T3', 'raisedAt'), cf: c.V('T3', 'confirmedAt'), thr: c.V('T3', 'threshold') }), ['T3']),
+            _row('Delta alert', nd ? _tv('not judged, ' + nd + '; threshold {thr} ({f} form)', { thr: c.V('T2', 'threshold'), f: c.V('T2', 'form') }) : _tv('{st}; raised at {r}, confirmed at {cf}; threshold {thr} ({f} form)', { st: c.V('T2', 'status'), r: c.V('T2', 'raisedAt'), cf: c.V('T2', 'confirmedAt'), thr: c.V('T2', 'threshold'), f: c.V('T2', 'form') }), ['T2']),
+            _row('Absolute alert', na ? _tv('not judged, ' + na + '; threshold {thr}', { thr: c.V('T3', 'threshold') }) : _tv('{st} on {b}; raised at {r}, confirmed at {cf}; threshold {thr}', { st: c.V('T3', 'status'), b: c.V('T3', 'basisText'), r: c.V('T3', 'raisedAt'), cf: c.V('T3', 'confirmedAt'), thr: c.V('T3', 'threshold') }), ['T3']),
             _row('Onset', _isNum(onset.tauDays) ? _tv('about day {tau} ({d}), interval days {lo} to {hi}, {m} model' + (onset.indicative ? ' (indicative)' : ''), { tau: c.V('T4', 'tauDays'), d: c.V('T4', 'date'), lo: c.V('T4', 'lo'), hi: c.V('T4', 'hi'), m: c.V('T4', 'model') })
                                                 : _tv('none found ({m} model)', { m: c.V('T4', 'model') }), ['T4']),
             _row('Recent trend', _isNum(rec.slopePer30d) ? _tv('{sl} per 30 days (Sen interval {lo} to {hi}, Mann–Kendall p {p}, {n} tests' + (rec.indicative ? ', indicative' : '') + ')', { sl: c.V('T5', 'slopePer30d'), lo: c.V('T5', 'ciLo'), hi: c.V('T5', 'ciHi'), p: c.V('T5', 'mkP'), n: c.V('T5', 'n') })
@@ -153775,10 +153805,10 @@ pipesz: {
                       r.confidence ? r.confidence.ks + '·' + r.confidence.headline : '—', V(id + '·K1', 'rules'), _usedText(t), stText].join(' | '));
         });
         out.push('');
-        var tr = an.trend || {}, A = tr.alerts || {}, nj = A.delta && A.delta.status !== 'none' || A.absolute && A.absolute.status !== 'none' ? '' : _notJudged(an);
-        out.push('Trend and alerts: baseline S ' + V('T1', 'S') + ' ± ' + V('T1', 'sigma') + ' (' + V('T1', 'tests') + '); delta alert ' + (nj ? 'not judged (' + nj + ')' : V('T2', 'status')) +
+        var tr = an.trend || {}, A = tr.alerts || {}, no = function (w) { return A[w] && A[w].status !== 'none' ? '' : _notJudged(an, w); }, nd = no('delta'), na = no('absolute');
+        out.push('Trend and alerts: baseline S ' + V('T1', 'S') + ' ± ' + V('T1', 'sigma') + ' (' + V('T1', 'tests') + '); delta alert ' + (nd ? 'not judged (' + nd + ')' : V('T2', 'status')) +
                  (A.delta && A.delta.raisedAt ? ' (raised ' + A.delta.raisedAt + (A.delta.confirmedAt ? ', confirmed ' + A.delta.confirmedAt : '') + ')' : '') + ', threshold ' + V('T2', 'threshold') +
-                 '; absolute alert ' + (nj ? 'not judged' : V('T3', 'status')) + ' on ' + V('T3', 'basisText') + (A.absolute && A.absolute.raisedAt ? ' (raised ' + A.absolute.raisedAt + (A.absolute.confirmedAt ? ', confirmed ' + A.absolute.confirmedAt : '') + ')' : '') +
+                 '; absolute alert ' + (na ? 'not judged' + (na === nd ? '' : ' (' + na + ')') : V('T3', 'status')) + ' on ' + V('T3', 'basisText') + (A.absolute && A.absolute.raisedAt ? ' (raised ' + A.absolute.raisedAt + (A.absolute.confirmedAt ? ', confirmed ' + A.absolute.confirmedAt : '') + ')' : '') +
                  ', threshold ' + V('T3', 'threshold') + '.');
         if (tr.onset && _isNum(tr.onset.tauDays)) out.push('Onset about day ' + V('T4', 'tauDays') + ' (interval days ' + V('T4', 'lo') + ' to ' + V('T4', 'hi') + ', ' + V('T4', 'model') + ' model)' + (dates ? ', ' + V('T4', 'date') : '') + '.');
         out.push('k stability: CV ' + V('T9', 'cvPct') + ' % (limit ' + V('T9', 'cvLimPct') + ' %), reading ' + V('T9', 'readingText') + '. Pressure trend: ' +
@@ -160459,7 +160489,7 @@ pipesz: {
         if (!a) { if (host.children.length) K.answers(host, []); return; }
         var ok = _interpreted(), last = ok[ok.length - 1] || null, f = last ? last.result.final || {} : {}, tr = a.trend || {}, al = tr.alerts || {};
         var bS = tr.baseline && _fin(tr.baseline.S) ? tr.baseline.S : null, lv = function (x) { return !x || !x.status || x.status === 'none' ? null : x.status === 'confirmed' ? 'bad' : 'warn'; };
-        var nj = B.review && B.review.notJudged ? B.review.notJudged(a) : '', tip = function (n, x) { return !x || !x.status || x.status === 'none' ? n + (nj ? ' alert: not judged, ' + nj : ' alert: none') : n + ' alert ' + x.status + (x.confirmedAt || x.raisedAt ? ' at ' + (x.confirmedAt || x.raisedAt) : ''); };
+        var tip = function (n, x) { var nj = B.review && B.review.notJudged ? B.review.notJudged(a, n.toLowerCase()) : ''; return !x || !x.status || x.status === 'none' ? n + (nj ? ' alert: not judged, ' + nj : ' alert: none') : n + ' alert ' + x.status + (x.confirmedAt || x.raisedAt ? ' at ' + (x.confirmedAt || x.raisedAt) : ''); };
         var se = last && last.result.sErr && _fin(last.result.sErr.value) ? ' ± ' + _nf(last.result.sErr.value, 2) : '', cf = last && last.result.confidence ? String(last.result.confidence.headline || '—') : '—';
         var stt = _status2(), n = (def || []).length, L = [
             { label: 'Skin', value: _fin(f.S) ? _nf(f.S, 2) + se : '—', st: lv(al.absolute), open: 'trend', title: (last ? 'Latest build-up, ' + last.id + ' of ' + (last.date || '') + '. ' : '') + tip('Absolute', al.absolute) },
@@ -160467,7 +160497,7 @@ pipesz: {
             { label: 'k', value: _fin(f.k) ? fmt(f.k, 'permeability', 1) : '—', open: 'tests', title: last ? 'Permeability of ' + last.id : '' },
             { label: 'Status', value: _isStale ? 'Draft, stale' : stt === 'SIGNED' ? 'Signed off' : stt === 'CHANGED' ? 'Changed since' : 'Draft', st: stt === 'SIGNED' && !_isStale ? 'ok' : stt === 'CHANGED' ? 'warn' : null, open: 'review', title: stt === 'SIGNED' ? 'Signed off ' + String((_st.signoff && _st.signoff.at) || '').slice(0, 10) : 'Not signed off' }];
         if (n) L.splice(3, 0, { label: n + ' typical ' + (n === 1 ? 'value' : 'values'), value: def.map(function (k) { return TYP_SYM[k] || k; }).join(', '), st: 'warn', open: 'typical', title: 'Not typed by anybody: ' + def.map(function (k) { return DEFAULTED_NAMES[k] || k; }).join(', ') + '. Press to look at them.' });
-        L.push({ label: 'Baseline skin', value: bS !== null ? _nf(bS, 2) : '—', open: 'trend' }, { label: 'Confidence', value: cf, st: /^low/.test(cf) ? 'warn' : null, open: 'tests', title: last ? 'Label of ' + last.id : '' });
+        L.push({ label: 'Baseline skin', value: bS !== null ? _nf(bS, 2) : '—', open: 'trend', title: 'The skin the change is measured from' }, { label: 'Confidence', value: cf, st: /^low/.test(cf) ? 'warn' : null, open: 'tests', title: last ? 'Label of ' + last.id : '' });
         if (tr.onset && tr.onset.date) L.push({ label: 'Onset', value: String(tr.onset.date), open: 'trend', title: 'The day the skin began to rise' });
         L.forEach(function (x) { x.old = _isStale; if (_isStale && x.st === 'ok') x.st = null; });
         K.answers(host, L, function (o) { if (o === 'typical') _toTypical(); else _show(o); });
@@ -160698,7 +160728,7 @@ pipesz: {
         else {
             var charts = [], x = document.createElement('div'); x.innerHTML = _s4Html(sec, charts, true);
             old.parentNode.replaceChild(x.querySelector('.bu-grp') || x, old);
-            _folds(s4); _pickGroup(); _drawChartsAsync(charts);
+            _folds(s4); _pickGroup(); _drawChartsAsync(charts, true);
         }
         _tools(); _snap(); _flush();
         if (!(o && o.keep) && s4) { var row = s4.querySelector('tr[aria-selected=true]'); if (row && row.scrollIntoView && row.getClientRects().length && _view() === 'tests') row.scrollIntoView({ block: 'nearest' }); }
@@ -161531,7 +161561,7 @@ pipesz: {
                 r.sErr ? V(r.sErr.value, null, 2, t.id + '·U1:value') : '—', r.confidence ? String(r.confidence.headline || '—') : '—'];
         });
         var stt = _status2() || 'DRAFT', ex = tr.excludedLow || { n: 0 };
-        var nj = B.review && B.review.notJudged ? B.review.notJudged(a) : '', alertTxt = function (x) { return (nj && (!x.status || x.status === 'none') ? 'not judged, ' + nj : String(x.status || 'none')) + (x.raisedAt ? ', raised at ' + x.raisedAt : '') + (x.confirmedAt ? ', confirmed at ' + x.confirmedAt : ''); };
+        var alertTxt = function (x, w) { var nj = B.review && B.review.notJudged ? B.review.notJudged(a, w) : ''; return (nj && (!x.status || x.status === 'none') ? 'not judged, ' + nj : String(x.status || 'none')) + (x.raisedAt ? ', raised at ' + x.raisedAt : '') + (x.confirmedAt ? ', confirmed at ' + x.confirmedAt : ''); };
         return { title: PG_TITLE, subtitle: '', status: stt, signature: null, reproducibility: null, _fallback: true,
             sections: [
                 { id: 'S1', title: 'Summary', blocks: [
@@ -161543,8 +161573,8 @@ pipesz: {
                     { text: 'k', cat: 'permeability' }, { text: 'S', cat: null }, { text: 'S_err', cat: null }, { text: 'Confidence', cat: null }], rows: rows, ev: [] }] },
                 { id: 'S5', title: 'Trend and alerts', blocks: [{ kind: 'kv', rows: [
                     { label: 'Baseline skin', value: V(bS, null, 2, 'T1:S'), ev: ['T1'] },
-                    { label: 'Delta skin alert', value: alertTxt(d), ev: ['T2'] },
-                    { label: 'Absolute skin alert', value: alertTxt(ab) + (ab.basis ? ' (' + ab.basis + ' skin)' : ''), ev: ['T3'] },
+                    { label: 'Delta skin alert', value: alertTxt(d, 'delta'), ev: ['T2'] },
+                    { label: 'Absolute skin alert', value: alertTxt(ab, 'absolute') + (ab.basis ? ' (' + ab.basis + ' skin)' : ''), ev: ['T3'] },
                     { label: 'Low tests excluded', value: _fin(ex.n) && ex.n ? String(ex.n) : 'none', ev: ['T16'] }] }] },
                 { id: 'S11', title: 'Sign-off', blocks: [{ kind: 'verdict', level: stt === 'SIGNED' ? 'ok' : 'warn',
                     template: stt === 'SIGNED' ? 'Signed off.' : (stt === 'CHANGED' ? 'DRAFT — changed after sign-off.' : 'DRAFT — not signed off.'), values: {}, ev: [] }] }
@@ -161924,16 +161954,19 @@ pipesz: {
         var f = { bu_ch_skin: _skinChart, bu_ch_k: _kChart, bu_ch_pi: _piChart, bu_ch_j: _jChart, bu_ch_pwf: _pwfChart, bu_ch_ov: _ovChart, bu_ch_rate: _rateChart }[String(c.id).toLowerCase()];
         if (f) f(cv, a); else if (c.block) _blockChart(cv, c.block);
     }
-    function _drawChartsAsync(list) {
-        var tok = ++_chartTok, i = 0, n = list.length;
+    // more: these charts first, then those that still wait (a test picked while the page was being drawn left the plots of the trend empty)
+    var _chartQ = [];
+    function _drawChartsAsync(list, more) {
+        var q = more ? list.concat(_chartQ.filter(function (c) { return !list.some(function (x) { return x.id === c.id; }); })) : list.slice(), tok = ++_chartTok, n = q.length;
+        _chartQ = q;
         if (!n) return;
         var job = {
             step: function () {
-                if (tok === _chartTok && i < n) { try { _drawOne(list[i]); } catch (e) { if (typeof console !== 'undefined' && console.error) console.error('[buildup] chart ' + list[i].id, e); } }
-                i++;
-                return { done: i >= n || tok !== _chartTok, progress: Math.min(1, i / n), label: 'Drawing charts' };
+                var c = tok === _chartTok ? q.shift() : null;
+                if (c) { try { _drawOne(c); } catch (e) { if (typeof console !== 'undefined' && console.error) console.error('[buildup] chart ' + c.id, e); } }
+                return { done: !q.length || tok !== _chartTok, progress: Math.min(1, 1 - q.length / n), label: 'Drawing charts' };
             },
-            result: function () { return null; }, cancel: function () { i = n; }
+            result: function () { return null; }, cancel: function () { /* what waits is drawn with the next call */ }
         };
         _drive(job, { shouldCancel: function () { return tok !== _chartTok || !_root(); } }).then(null, function () { /* superseded */ });
     }
@@ -161956,7 +161989,8 @@ pipesz: {
             baseline: { S: bS }, dS: (last && bS != null && _fin(last.result.final.S)) ? last.result.final.S - bS : null,
             delta: { status: d.status || 'none', at: d.confirmedAt || d.raisedAt || null },
             absolute: { status: ab.status || 'none', at: ab.confirmedAt || ab.raisedAt || null, basis: ab.basis || 'total' },
-            alertCode: RANK[code] != null ? code : 'none', onsetDate: tr.onset ? tr.onset.date || null : null,
+            alertCode: code === 'none' && B.review && B.review.notJudged && B.review.notJudged(a) ? 'notjudged' : RANK[code] != null ? code : 'none',      // Well Comparison: "Not judged"
+            onsetDate: tr.onset ? tr.onset.date || null : null,
             recentPer30d: tr.recent && _fin(tr.recent.slopePer30d) ? tr.recent.slopePer30d : null,
             signed: stt === 'SIGNED', hash8: String(a.resultHash || '').slice(0, 8),
             kMedian: a.baseline && _fin(a.baseline.k) ? a.baseline.k : _median(ks)
@@ -163152,7 +163186,7 @@ pipesz: {
         if (t.id === 'bu_rep_detail') { G.calcBuildup(); _snap(); return; }
         _syncUi();
         if (/^bu_g_(tfmt|t0|tz|tzoff|punit|c[tpTq])$|^bu_patm$/.test(t.id) && _person(e) && _mem.record && _val('bu_src') === 'file' && _mem.recordText) _status('bu_g_status', 'warn', 'Press Read again: the data still stands as it was read before.');
-        if (/^bu_a_(gunit|dayfirst|wcond|c[doghw])$/.test(t.id) && _person(e) && _mem.allocText) _status('bu_a_status', 'warn', 'Press Read again: the rates still stand as they were read before.');
+        if (/^bu_a_(gunit|dayfirst|c[doghw])$/.test(t.id) && _person(e) && _mem.allocText) _status('bu_a_status', 'warn', 'Press Read again: the rates still stand as they were read before.');
         if (DISPLAY_ONLY[t.id]) return;
         if (_st) _st.touched[t.id] = 1;
         // text and number fields were already compared on their 'input' event

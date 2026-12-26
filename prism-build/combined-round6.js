@@ -4295,7 +4295,7 @@
     function _dfitK(r) { var x = r.dfit; if (!x || !x.ok) return null; return x.k != null ? x.k : null; }
     function _dfitNote(r) { var n = r.dfit && r.dfit.tests ? r.dfit.tests.length : 0; return n > 1 ? ' (active test of ' + n + ')' : ''; }
     // Skin-alert status codes → text (the comparison row shows a label, not a number).
-    var _ALERT_LABEL = { none: 'No alert', possible: 'Possible', provisional: 'Provisional', confirmed: 'Confirmed' };
+    var _ALERT_LABEL = { none: 'No alert', notjudged: 'Not judged', possible: 'Possible', provisional: 'Provisional', confirmed: 'Confirmed' };
     function _fitOf(fit) {
         if (!fit || typeof fit !== 'object' || !fit.phys || typeof fit.phys !== 'object') return null;
         var k = _num(fit.phys.k), S = _num(fit.phys.S);
