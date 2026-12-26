@@ -8887,8 +8887,9 @@ var REGISTRY_ADDITIONS = {
     }
 
     function _clearData() {
-        var ta = _byId('prism_data_paste');
+        var ta = _byId('prism_data_paste'), fp = _byId('prism_paste_fold');
         if (ta) ta.value = '';
+        fp = fp && fp.querySelector ? fp.querySelector('.wts-fold-p') : null; if (fp && fp.__fold) fp.__fold.sum();      // "56 lines in the box" goes too
         _setMsg('');
         var fnl = _byId('prism_data_filename');
         if (fnl) fnl.textContent = '';

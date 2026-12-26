@@ -13789,7 +13789,7 @@ const RELEASE_NOTES = [
         ['fix', 'PRiSM: a closure set by hand', 'It is the closure of the report, its pictures and its files, with that of the rules beside it; before, the report printed the closure of the rules above the net pressure of yours. Well Performance, Well Integrity and the comparison of wells take its gradient. Set as F1, F2 or F4 it counts for that family.'],
         ['fix', 'PRiSM: DFIT', 'The number of open perforations uses the hole size, discharge coefficient and density you typed. A step-rate test gives parting rate and extension pressure. Structural spread shows its ranges, and the report prints Leak-off type and Leak-off model when their box is ticked.'],
         ['fix', 'PRiSM: gas tests', 'The interpretation takes the flow efficiency from the pseudo-pressure, as the key results do; it could say 100 % beside a skin of 7. The reference pressure on Flow periods and the misfit of a gas fit have their right unit, and the files name pseudo-pressure as such.'],
-        ['fix', 'PRiSM: Example and Clear', 'They ask before they take your own record away. Undo brings back the record with its rates, trim, well values and, in a DFIT, the closure and ISIP you set by hand.'],
+        ['fix', 'PRiSM: Example and Clear', 'They ask before they take your own record away, and the results of a cleared record leave the page; before, they stayed beside it as valid. Undo brings back the record with its results, rates, trim, well values and, in a DFIT, the closure and ISIP you set by hand.'],
         ['ux', 'Where things went', 'Simulator: Scenarios is Upsets, Reset and the cushion are in Start, colour, labels, legend and quality in View, all data in Set-up. Well Schematic: files are under Save, sheets and tally files under the arrow beside PDF, survey, perforations and formations in Well data. PRiSM: Tools is More, Export is the arrow beside PDF, Try demo data is Example.'],
         ['ux', 'Known limits', 'The other modules keep their present page until their turn; Nodal Analysis, gas lift, deliverability, Well Dynamics and Build-up Surveillance are next. Checked in a test browser at computer, tablet and phone size, not yet on a real iPhone or iPad.'],
         ['ux', 'Version', 'The App Store version is 6.4.'],
@@ -30655,8 +30655,9 @@ var REGISTRY_ADDITIONS = {
     }
 
     function _clearData() {
-        var ta = _byId('prism_data_paste');
+        var ta = _byId('prism_data_paste'), fp = _byId('prism_paste_fold');
         if (ta) ta.value = '';
+        fp = fp && fp.querySelector ? fp.querySelector('.wts-fold-p') : null; if (fp && fp.__fold) fp.__fold.sum();      // "56 lines in the box" goes too
         _setMsg('');
         var fnl = _byId('prism_data_filename');
         if (fnl) fnl.textContent = '';
@@ -140121,7 +140122,7 @@ outputs: ['Closure methods~Eleven notes, one per row that can stand in the table
 method: ['Closure can be read in two schools: at the first contact of the walls, or at the end of closing. The notes say which method belongs to which.'], limits: ['A label is only as good as the cases it was tested on. The notes say where there was no test.'],
 related: ['prism:dfit-closure', 'prism:dfit-type'] }];
 
-return { guides: { prism: { route: 'prism', reviewed: 'v6.4', reviewedSrc: 'b60ee333', units: 'field', notice: 'PRiSM works in oilfield units: psia, hours, STB/d or Mscf/d, md, ft, cp. The Metric setting does not convert it. A field with a blue unit takes another unit behind the number, such as 12.8 m.',
+return { guides: { prism: { route: 'prism', reviewed: 'v6.4', reviewedSrc: '75901fe1', units: 'field', notice: 'PRiSM works in oilfield units: psia, hours, STB/d or Mscf/d, md, ft, cp. The Metric setting does not convert it. A field with a blue unit takes another unit behind the number, such as 12.8 m.',
 keywords: ['well test analysis', 'pressure transient', 'PTA', 'derivative', 'skin', 'build-up', 'DFIT'],
 purpose: 'Interprets a pressure test: permeability, [[glossary#skin|skin]], reservoir pressure and what lies around the well.',
 refs: [{ std: 'Bourdet (1989, 2002)', note: 'derivative and models' }, { std: 'Agarwal, Al-Hussainy and Ramey (1970)', note: 'storage and skin' }, { std: 'Horner (1951)', note: 'semilog lines' }, { std: 'Standing (1947), Vasquez and Beggs (1980)', note: 'oil properties' }],
