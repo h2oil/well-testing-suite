@@ -217,7 +217,7 @@ module.exports = [
       const a = x('dfitStepDown'); assert(/^\[\d/.test(a), a); assert.strictEqual(x('dfitStepDown'), a); assert.strictEqual(x('dfitStepDown'), a);
       run.events.steps = [1, 2, 3, 4, 5].map((q, i) => ({ dir: 'up', q: q, t0: i * 0.1, t1: i * 0.1 + 0.1, pSettled: 5000 + 300 * q, n: 20 }));
       const u = x('dfitStepRate'); assert.strictEqual(x('dfitStepRate'), u, 'step-rate, second call'); assert(!/Cannot read/.test(u), u);
-      const want = ['', 'dfit-data', 'dfit-closure', 'dfit-closure', 'dfit-aca', 'dfit-report'];
+      const want = ['', 'dfit-data', 'dfit-isip', 'dfit-closure', 'dfit-aca', 'dfit-report'];
       const D = W.WTS_help.dock;                       // 6.3: the ? button opens the panel beside the page; it follows the step and the mode. 6.4: the topic of the step
       for (let s = 1; s <= 5; s++) {
         W.PRiSM_gotoStep(s); app.flush(100); if (s === 1) app.click('pgHelpBtn'); app.flush(100);

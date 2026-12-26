@@ -16,6 +16,7 @@ module.exports = [
   { route: 'prism', at: /^exports\.(pdf|copy|json|report)\./, text: /(shows|is consistent with) a |Confidence (in this interpretation )?is /, section: '4.3', reason: 'the interpretation says at most "medium", with the reason in the same sentence, while k and S rest on a typical value that nobody entered or the data do not determine a result; the verb of its first sentence goes with that word. No number changes' },
   { route: 'project', at: /^project\.prism\.interp\.(narrative|confidence)/, section: '4.3', reason: 'the same sentence in the saved interpretation' },
   { route: 'project', at: /^project\.(prism|storage\.keys\.wts_prism_state)\.(tab|step|periodFlags|branches)/, section: '4.3', reason: 'the tool opens every small tab of the new page and none of the old one, which has none: the last one stays open, and looking at Flow periods and Saved fits leaves their empty lists, as in the old page' },
+  { route: 'project', at: /^project\.(prism|storage\.keys\.wts_prism_state)\.dfit\.(sandbox|report)$/, section: '4.3', reason: 'the tool opens Leak-off model and Report of a DFIT on the new page only (small tabs of the kit); both write their defaults when they are shown, as in the old page' },
   // ── schematic ──
   // the page as it is read (fields and lines in sight), nothing else: report, record, CSV, JSON, run hashes and project file stay equal
   { route: 'schematic', at: /^page(\.|:)/, reason: 'new page: Well data and Report are tabs, the six tiles became the facts line and the checks, tools stand in menus', section: '4.2' },

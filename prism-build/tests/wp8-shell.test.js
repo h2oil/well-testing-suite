@@ -253,7 +253,9 @@ module.exports = [
       assert.equal(W.PRiSM_dataTabState().source, 'paste');
       // Demo data from rate-only mode returns to pressure-transient mode.
       W.PRiSM.setMode('decline');
-      app.click('prism_data_demo', { allowErrors: true });
+      // 6.4: Example is a menu in rate-only mode (a decline to try beside this drawdown)
+      app.click('prism_data_demo', { allowErrors: true }); app.flush(50);
+      app.findAll('.wts-p button').filter((b) => /^Drawdown/.test(b.textContent.trim())).pop().click(); app.flush(100);
       assert.equal(W.PRiSM.mode, 'transient');
       assert.equal(app.el('prism_testtype').value !== 'rate', true);
     },

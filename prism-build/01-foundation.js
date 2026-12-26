@@ -576,7 +576,8 @@ function PRiSM_panelModeAllows(n, spec) {
 // view of its tab · side: panels beside the body, 'right' 300 px, 'left' 200 px, 'half' (under it when the work area is narrow) · modes:
 // kinds of data in which the view always stands in the list (missing = all); in another kind it comes in as soon as one of its panels
 // applies (its own when()) · needs: the view is greyed with the reason `why` unless this panel applies · tools: entries of the drawer that
-// open this view. A closed view stays in the page with height 0 (kit rule), so a panel is drawn when it was drawn before 6.4.
+// open this view · all:true: its cards stand open together · look: the arrangement of another view it uses (its CSS) · under:true: its panels stand under the plot, which gives them the
+// height · when(): of a workspace mode, false = the view is greyed with the reason `why`. A closed view stays in the page with height 0 (kit rule), so a panel is drawn when it was drawn before 6.4.
 const PRiSM_VIEWS = [
     { step: 1, id: 'load', label: 'Load & check', tab: 1, panels: ['prism_ds_notrestored'],
       parts: ['prism_load_card', 'prism_sheet_card', 'prism_map_card', 'prism_units_card', 'prism_stats_card', 'prism_preview_card'] },
@@ -596,7 +597,8 @@ const PRiSM_VIEWS = [
     { step: 3, id: 'deconv', label: 'Deconvolution', tab: 2, panels: ['prism_deconvolution'], tools: ['deconv'] },
     { step: 3, id: 'compare', label: 'Compare', tab: 2, body: true, side: 'right', panels: ['plottools', 'prism_fit_compare', 'regimes'], tools: ['overlays', 'diff', 'clipboard', 'plottools'] },
     { step: 4, id: 'fit', label: 'Fit', tab: 6, body: true, panels: [], tools: ['automatch'] },
-    { step: 4, id: 'hand', label: 'Match by hand', tab: 5, body: true, panels: [] },
+    { step: 4, id: 'hand', label: 'Match by hand', tab: 5, body: true, panels: [],
+      when: () => { const m = (window.PRiSM_MODELS || {})[(window.PRiSM_state || {}).model]; return !(m && m.kind === 'rate'); }, why: 'Needs a pressure model: a decline is fitted under Fit' },
     { step: 4, id: 'models', label: 'Models', tab: 3, body: true, panels: ['prism_model_browser'], tools: ['browser'] },
     { step: 4, id: 'skin', label: 'Skin check', tab: 6, panels: ['prism_skincheck'], modes: ['transient', 'combined'], why: 'Needs pressure data', tools: ['skincheck'] },
     { step: 4, id: 'forecast', label: 'Forecast & EUR', tab: 6, panels: ['dcaResults'], modes: ['decline'], why: 'Needs a decline fit', tools: ['decline'] },
@@ -625,6 +627,7 @@ function PRiSM_viewRows(step) {
     return o ? L.sort((a, b) => o.indexOf(a.id) - o.indexOf(b.id)) : L;
 }
 function PRiSM_viewUsable(v) {
+    if (typeof v.when === 'function') { try { return !!v.when(); } catch (e) { return false; } }
     if (v.needs) return PRiSM_panelApplies(v.tab, v.needs);
     return !!(v.body || (v.parts && v.parts.length)) || !(v.panels || []).length || v.panels.some(id => PRiSM_panelApplies(v.tab, id));
 }
@@ -653,6 +656,7 @@ function PRiSM_stampViews(n) {
     const parts = {};
     T.forEach(v => (v.parts || []).forEach(p => { (parts[p] = parts[p] || []).push(v); }));
     Object.keys(parts).forEach(p => put(document.getElementById(p), ids(parts[p])));
+    if (n === 1) { const X = PRiSM_activeModeExt(); ((X && X.noParts) || []).forEach(p => put(document.getElementById(p), rows.length > 1 ? '-' : '')); }      // cards that mean nothing in a workspace mode stay closed
     if (pn) Array.prototype.forEach.call(pn.children, c => {
         const id = c.getAttribute && c.getAttribute('data-panel-id');
         if (!id) return;
@@ -947,8 +951,13 @@ const PRiSM_SHELL = (function () {
         const main = byId('prism_main'), row = byId('prism_row2'), U = kit(), P = state();
         if (!main || !U) return;
         if (typeof window.PRiSM_lineView === 'function') { try { window.PRiSM_lineView(!!v && v.id === 'line'); } catch (e) { /* the plot stays */ } }
-        if (v) main.setAttribute('data-view', v.id); else main.removeAttribute('data-view');
+        if (v) main.setAttribute('data-view', v.look || v.id); else main.removeAttribute('data-view');
+        main.classList.toggle('is-under', !!(v && v.under));
+        main.classList.toggle('is-report', !v && P.step === 5 && !!PRiSM_activeModeExt());      // the report of a workspace mode: its options beside the preview
         main.setAttribute('data-help', v ? v.help || v.id : stepHelp(P.step));
+        // the results beside the page: line and model of a pressure test, the decline of rate data, the table of a workspace mode
+        var rw = document.getElementById('prism_railwrap'), xt = PRiSM_activeModeExt();
+        if (rw) rw.setAttribute('data-help', xt ? xt.railHelp || 'rail' : P.mode === 'decline' ? 'forecast' : 'rail');
         if (v) (v.panels || []).forEach(id => { const L = v.panels.filter(x => panelCard(v.tab, x)), c = panelCard(v.tab, id); if (c) { const solo = L.length === 1 && !v.parts && !(v.body && !v.side); c.classList.toggle('is-solo', solo); if (solo && c.__prismOpen) c.__prismOpen(); } });
         oneOpen(v && v.tab, null, v);
         side(v);
@@ -965,7 +974,7 @@ const PRiSM_SHELL = (function () {
     const lastOpen = {};
     function oneOpen(n, id, v) {
         v = v || (VP ? PRiSM_viewRows(VP.step).find(x => x.id === VP.P.id()) : null);
-        if (!kit() || !v || v.tab !== n || (v.panels || []).length < 2) { if (kit() && VP) fitPlots(); return; }
+        if (!kit() || !v || v.tab !== n || (v.panels || []).length < 2 || v.all) { if (kit() && VP) fitPlots(); return; }
         const L = v.panels.map(x => panelCard(n, x)).filter(c => c && c.__prismIsOpen), open = L.filter(c => c.__prismIsOpen()), of = c => c.getAttribute('data-panel-id');
         if (id) lastOpen[v.id] = id;
         if (open.length > 1) { const keep = open.find(c => of(c) === (id || lastOpen[v.id])) || open[0]; open.forEach(c => { if (c !== keep) c.__prismClose(); }); }
@@ -1083,6 +1092,7 @@ const PRiSM_SHELL = (function () {
         // the strip: marks at the name of a cell
         '.wts-strip .is-typical>label::after{content:"⚠ typical";font-size:11px;line-height:14px;color:var(--yellow)}.wts-strip.is-tight .is-typical>label::after{content:"⚠"}',
         '.wts-strip .fg-item>label.prism-sh::before{content:none}.prism-sh>span{font-size:11px;line-height:14px;color:var(--text2);font-weight:600;margin-right:3px}.prism-sh>span::before{content:attr(data-a)}.prism-sh>span::after{content:attr(data-b);font-size:.78em;line-height:0;vertical-align:-.25em}#prism_rail sub{font-size:.78em;line-height:0;vertical-align:-.25em}',
+        '.wts-strip .fg-item[data-mark]>label::after{content:attr(data-mark);font-size:11px;line-height:14px;color:var(--blue)}',
         '.wts-strip .is-data>label::after{content:"data";font-size:11px;line-height:14px;color:var(--blue)}.wts-strip .is-table>label::after{content:"table"}',
         '.wts-strip .fg-item.has-back{position:relative}.prism-qback{position:absolute;left:22px;top:2px;height:18px;min-height:0;padding:0 5px;border:1px solid var(--border);border-radius:4px;background:var(--bg3);color:var(--blue);font:inherit;font-size:11px;line-height:1;cursor:pointer}',
         '.wts-strip .fg-item.has-back.is-set>label::after,.wts-strip .fg-item.has-back[data-say]>.prism-qback{content:none;display:none}',
@@ -1114,12 +1124,16 @@ const PRiSM_SHELL = (function () {
         // the mark for an explanation takes no width of its own: it stays behind its label and breaks no line
         '#prism_workspace :is(td,th,label,span,small,.prism-nb,.prism-k)>.wts-help-icon{margin-left:4px;margin-right:-18px}#prism_workspace .prism-nb>.wts-help-icon{margin-right:0}#prism_workspace :is(td,th):has(>.wts-help-icon){padding-right:20px;position:relative}#prism_workspace :is(td,th)>.wts-help-icon{position:absolute;margin-right:0}',
         '#prism_record_canvas,#prism_rate_canvas,#prism_crop_canvas{display:block}#prism_preview_fold{margin:0}.prism-hid{display:none}.prism-nb{display:inline-flex;align-items:center;white-space:nowrap}.prism-akeys{display:flex;flex-wrap:wrap;gap:4px}#prism_main[data-side=left] .prism-akeys>.btn{width:100%;justify-content:flex-start;text-align:left;min-height:26px;padding:3px 8px;font-size:11.5px}.prism-wf .prism-wf-title{margin:0 0 6px}.prism-wf .prism-row{margin:0 0 6px}.prism-wf .prism-row>*{margin:0}.prism-wf,.prism-wf-grid{gap:8px}.prism-wf-card{padding:8px 12px}',
+        // a chart with one column beside it that scrolls in itself (under it on a narrow page); the result tiles of the rate tools stand there as rows
+        '.prism-io{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-start}.prism-io-l{flex:999 1 350px;min-width:0}.prism-io-r{flex:1 1 285px;min-width:0;max-height:calc(var(--wts-room,640px) - 66px);overflow-y:auto}.prism-body--narrow .prism-io-r{max-height:calc(var(--wts-room,640px) - 120px)}.main[data-w=s] .prism-io>.prism-io-r{max-height:none}',
+        '#prism_workspace .prism-io-r .prism-kv-grid{display:block;margin:4px 0}#prism_workspace .prism-io-r .prism-kv{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;padding:3px 0;border:0;border-top:1px solid var(--border);border-radius:0;background:none;font-size:12px}.prism-io-r .prism-kv>:first-child{flex:1 1 90px;font-size:12px;color:var(--text2)}.prism-io-r .prism-kv>:nth-child(2){font-size:12.5px;font-weight:600;color:var(--text)}.prism-io-r .prism-kv--key>:nth-child(2){color:var(--accent)}.prism-io-r .prism-kv>:nth-child(3){font-size:11px;color:var(--text2)}',
+        '#prism_workspace .prism-io-r .prism-note{margin:4px 0;font-size:12px}#prism_workspace .prism-io-r .prism-card{padding:0;border:0;background:none}',
         '.prism-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}.prism-row>.wts-sp{flex:1 1 0}.prism-gap{margin-top:8px}.wts-b--s{height:26px;padding:0 8px}',
         '.prism-one{font-size:12px;line-height:16px;color:var(--text2);margin:6px 0}.prism-row>.prism-one{margin:0;min-width:0}',
         '.prism-file{position:relative;overflow:hidden;display:inline-flex;align-items:center}.prism-file>input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}.prism-file:focus-within{outline:2px solid var(--blue);outline-offset:1px}',
         '.prism-fname{flex:1 1 60px;min-width:0;font-size:12px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
         '#prism_data_paste{min-height:0;height:110px;width:100%;font-family:monospace;font-size:12px}#prism_paste_fold{margin:0 0 6px}#prism_data_msg,#prism_unit_msg,#prism_clean_msg{font-size:12px;line-height:16px;color:var(--text2);overflow-wrap:anywhere}#prism_data_msg{min-height:16px}#prism_unit_msg{margin-top:6px}',
-        '#prism_workspace .card-title.prism-row{display:flex}',
+        '#prism_workspace .card-title.prism-row{display:flex;align-items:center}',
         '.prism-map{overflow:auto;max-height:max(150px,calc(var(--wts-room,600px) - 330px))}.prism-map table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px}.prism-map th{position:sticky;top:0;z-index:1;background:var(--bg2);text-align:left;font-size:11px;font-weight:500;color:var(--text3);padding:0 6px 3px 0}.prism-map th:nth-child(2){width:27%}.prism-map th:nth-child(3){width:33%}.prism-map th:nth-child(4){width:17%}',
         '.prism-map td{padding:2px 6px 2px 0;height:30px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.prism-map td:last-child,.prism-map th:last-child{padding-right:0}.prism-map label{display:block;margin:0;font-size:12px;font-weight:500;color:var(--text);text-transform:none;letter-spacing:0;line-height:13px;max-height:26px;white-space:normal;overflow:hidden;overflow-wrap:anywhere}.prism-map select{width:100%;height:26px;padding:1px 4px;font-size:12px;min-width:0}.prism-map select.is-open{border-color:var(--yellow);color:var(--yellow)}',
         '.prism-say{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:6px;font-size:12px;color:var(--yellow)}',
@@ -1151,8 +1165,8 @@ const PRiSM_SHELL = (function () {
         '.prism-note b{color:var(--text)}',
         // a box to tick in a table is pressed anywhere in its cell
         '.prism-hit{display:flex;align-items:center;justify-content:center;min-width:26px;min-height:24px;cursor:pointer}',
-        '#prism_shell .wts-help-icon{opacity:1}.main:is([data-w=s],[data-w=m]) .prism-main :is(input,select,button,textarea,summary,[tabindex]){scroll-margin-bottom:64px}#prism_workspace .prism-crop-controls{--wts-n:2;--wts-fw:112px;--wts-uw:10px;column-gap:10px;margin-top:8px}#prism_workspace .prism-crop-controls>.is-row{--wts-fw:72px}.main[data-w=l] #prism_workspace .prism-crop-controls{--wts-fw:98px}.main[data-w=l] #prism_workspace .prism-crop-controls input{font-size:12.5px;padding:2px 5px}.main[data-w=l] #prism_workspace .prism-crop-controls>.is-row{--wts-fw:72px}.main[data-w=s] #prism_workspace .prism-crop-controls{--wts-n:1}#prism_workspace [data-well-accept],[data-well-estimates],#prism_well_accept_all,#prism_workspace [data-prism-cat]{min-height:24px}#prism_well_card label[for=prism_well_q_fromdata]{padding:2px 0}',
-        '@media (pointer:coarse){#prism_workspace{--prism-tap:36px}#prism_workspace :is(input[type=number],input[type=text],input[type=search],input:not([type]),select,[data-prism-cat],[data-well-accept],[data-well-estimates],#prism_well_accept_all,.prism-linetools button){min-height:36px}#prism_row2 .wts-tabs--sub>.wts-tab,#prism_row2 .wts-tabs>button,#prism_strip .fg-item>:is(input,select){height:36px}#prism_workspace input[type=checkbox]{min-width:24px;min-height:24px}#prism_workspace .prism-crop-controls{--wts-n:1}#prism_workspace .prism-crop-controls,#prism_workspace .prism-crop-controls>.is-row{--wts-fw:128px}.main[data-w=m] #prism_workspace .prism-crop-controls{grid-template-columns:repeat(auto-fill,minmax(196px,1fr));--wts-fw:112px}.main[data-w=m] #prism_workspace .prism-crop-controls>.is-row{--wts-fw:80px}#prism_well_card .wts-line>.fg-item>label{-webkit-line-clamp:3}#prism_well_card label[for=prism_well_q_fromdata]{padding:6px 0;overflow:visible}#prism_well_card #prism_well_q_fromdata{margin-left:12px}#prism_workspace .prism-fp-times{--wts-uw:40px}#prism_workspace :is(.wts-fold-v,.prism-map td,.prism-map label){white-space:normal;overflow:visible;overflow-wrap:anywhere}#prism_workspace :is(.btn,.prism-btn,.prism-ft-btn,.prism-skc-btn,.prism-ws-btn,.prism-gas-btn):not(.prism-panel-head){min-height:36px}#prism_workspace .wts-b{min-height:36px}#prism_workspace :is(.prism-fp-times,.prism-fitopt,.prism-fitt) :is(input[type=number],select){height:36px;font-size:16px}#prism_workspace .prism-fitopt .prism-field input{width:66px}.prism-fitopt{flex-wrap:wrap}.prism-fitopt .prism-field--obj{flex:1 1 112px}#prism_workspace .prism-fitt td>input[type=number]{width:92px;padding:2px 4px}#prism_workspace .prism-fitt .prism-hit{min-width:26px}#prism_rail button{min-height:36px}.prism-hit{min-height:36px;min-width:36px}#prism_workspace .prism-field{min-height:36px}.prism-map td{height:42px}.prism-map select,.prism-rates-t input{height:36px;font-size:16px}.prism-rates-t button{width:36px;height:36px}.wts-b--s{height:36px}.prism-panel-head{min-height:44px}#prism_row2 .wts-b{height:36px}.prism-vt-l input{height:36px;font-size:16px;width:62px}.wts-bar>#prism_testtype{font-size:16px}.prism-qback{height:24px;top:0}}'
+        '#prism_workspace details>summary{line-height:24px}#prism_shell .wts-help-icon{opacity:1}.main:is([data-w=s],[data-w=m]) .prism-main :is(input,select,button,textarea,summary,[tabindex]){scroll-margin-bottom:64px}#prism_workspace .prism-crop-controls{--wts-n:2;--wts-fw:112px;--wts-uw:10px;column-gap:10px;margin-top:8px}#prism_workspace .prism-crop-controls>.is-row{--wts-fw:72px}.main[data-w=l] #prism_workspace .prism-crop-controls{--wts-fw:98px}.main[data-w=l] #prism_workspace .prism-crop-controls input{font-size:12.5px;padding:2px 5px}.main[data-w=l] #prism_workspace .prism-crop-controls>.is-row{--wts-fw:72px}.main[data-w=s] #prism_workspace .prism-crop-controls{--wts-n:1}#prism_workspace [data-well-accept],[data-well-estimates],#prism_well_accept_all,#prism_workspace [data-prism-cat]{min-height:24px}#prism_well_card label[for=prism_well_q_fromdata]{padding:2px 0}',
+        '@media (pointer:coarse){#prism_workspace{--prism-tap:36px}#prism_workspace :is(input[type=number],input[type=text],input[type=search],input:not([type]),select,[data-prism-cat],[data-well-accept],[data-well-estimates],#prism_well_accept_all,.prism-linetools button){min-height:36px}#prism_row2 .wts-tabs--sub>.wts-tab,#prism_row2 .wts-tabs>button,#prism_strip .fg-item>:is(input,select){height:36px}#prism_workspace input[type=checkbox]{min-width:24px;min-height:24px}#prism_workspace .prism-crop-controls{--wts-n:1}#prism_workspace .prism-crop-controls,#prism_workspace .prism-crop-controls>.is-row{--wts-fw:128px}.main[data-w=m] #prism_workspace .prism-crop-controls{grid-template-columns:repeat(auto-fill,minmax(196px,1fr));--wts-fw:112px}.main[data-w=m] #prism_workspace .prism-crop-controls>.is-row{--wts-fw:80px}#prism_well_card .wts-line>.fg-item>label{-webkit-line-clamp:3}#prism_well_card label[for=prism_well_q_fromdata]{padding:6px 0;overflow:visible}#prism_well_card #prism_well_q_fromdata{margin-left:12px}#prism_workspace .prism-fp-times{--wts-uw:40px}#prism_workspace :is(.prism-map td,.prism-map label){white-space:normal;overflow:visible;overflow-wrap:anywhere}#prism_workspace .wts-fold-v{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow:hidden;overflow-wrap:anywhere;max-height:2.9em;line-height:1.4;min-width:76px}#prism_workspace .wts-fold-t{flex:0 1 auto}#prism_workspace details>summary{line-height:36px}#prism_workspace .prism-file{min-height:36px;display:inline-flex;align-items:center}#prism_workspace :is(.wts-seg,.wts-seg--in)>button{height:36px}#prism_row2 .wts-tabs>*{min-height:36px}#prism_workspace :is(.btn,.prism-btn,.prism-ft-btn,.prism-skc-btn,.prism-ws-btn,.prism-gas-btn):not(.prism-panel-head){min-height:36px}#prism_workspace .wts-b{min-height:36px}#prism_workspace :is(.prism-fp-times,.prism-fitopt,.prism-fitt) :is(input[type=number],select){height:36px;font-size:16px}#prism_workspace .prism-fitopt .prism-field input{width:66px}.prism-fitopt{flex-wrap:wrap}.prism-fitopt .prism-field--obj{flex:1 1 112px}#prism_workspace .prism-fitt td>input[type=number]{width:92px;padding:2px 4px}#prism_workspace .prism-fitt .prism-hit{min-width:26px}#prism_rail button{min-height:36px}.prism-hit{min-height:36px;min-width:36px}#prism_workspace .prism-field{min-height:36px}.prism-map td{height:42px}.prism-map select,.prism-rates-t input{height:36px;font-size:16px}.prism-rates-t button{width:36px;height:36px}.wts-b--s{height:36px}.prism-panel-head{min-height:44px}#prism_row2 .wts-b{height:36px}.prism-vt-l input{height:36px;font-size:16px;width:62px}.wts-bar>#prism_testtype{font-size:16px}.prism-qback{height:24px;top:0}}'
     ].join('\n');
 
     function ensureCss() {
@@ -1179,7 +1193,7 @@ const PRiSM_SHELL = (function () {
         const tt = ['auto', 'drawdown', 'buildup', 'injection', 'falloff', 'rate', 'combined'].map(v =>
             '<option value="' + v + '">' + PRiSM_escHTML(TEST_LABELS[v]) + '</option>'
         ).join('') + PRiSM_modeExtKeys().map(k =>
-            '<option value="' + PRiSM_escHTML(k) + '">' + PRiSM_escHTML(extOf(k).label) + '</option>'
+            '<option value="' + PRiSM_escHTML(k) + '">' + PRiSM_escHTML(extOf(k).listLabel || extOf(k).label) + '</option>'
         ).join('');
         let tabs = '';
         // an extension mode may mount the C7 panels of some tabs above the tab body (ext.panelsFirst = [tab numbers]): DFIT puts
@@ -1200,6 +1214,7 @@ const PRiSM_SHELL = (function () {
               '<button type="button" class="wts-b wts-b--ic" id="prism_redo" title="Redo" aria-label="Redo" data-more>↷</button>' +
               '<span class="wts-sp"></span>' +
               '<span class="is-soft" id="prism_status"></span>' +
+              (curExt() && typeof curExt().sendTo === 'function' ? '<span class="wts-m" id="prism_sendto_m" data-more="rare"><button type="button" class="wts-b" id="prism_sendto" data-rp-nosnap>Send to ▾</button><div class="wts-p"></div></span>' : '') +
               '<button type="button" class="wts-b wts-more" id="prism_tools_btn" aria-haspopup="dialog" aria-expanded="false" title="More tools, and a search over all of them" data-rp-nosnap>More ▾</button>' +
               '<button type="button" class="wts-b" id="prism_analyse_btn" data-end title="Run the automatic analysis on the current data">▶ Analyse</button>' +
             '</div>' +
@@ -1239,6 +1254,8 @@ const PRiSM_SHELL = (function () {
         if (un) un.onclick = () => callHistory('PRiSM_undo');
         const re = q('#prism_redo');
         if (re) re.onclick = () => callHistory('PRiSM_redo');
+        const to = q('#prism_sendto');
+        if (to && window.WTS_ui && window.WTS_ui.menu) window.WTS_ui.menu(to, to.nextElementSibling, { rows: () => { const x = curExt(); return x && typeof x.sendTo === 'function' ? x.sendTo() : []; } });
         const tb = q('#prism_tools_btn');
         if (tb) tb.onclick = openTools;
     }
@@ -1479,9 +1496,14 @@ const PRiSM_SHELL = (function () {
         if (!U || !run) return;
         let why = f && f.stale ? f.staleVals || f.staleText || 'The data or the model changed after the fit' : '';
         if (!why && f && typeof window.PRiSM_fitPeriodNote === 'function') { try { why = window.PRiSM_fitPeriodNote(f, snap.adata) || ''; } catch (e) { why = ''; } }
-        if (curExt()) why = '';
+        // a workspace mode answers for itself: ext.runState() = {done, why}
+        const ext = curExt();
+        let xs = null;
+        if (ext) { try { xs = typeof ext.runState === 'function' ? ext.runState() : null; } catch (e) { xs = null; } why = (xs && xs.why) || ''; }
         if ((U.staleWhy() || '') !== why) U.stale(!!why, { why: why, run: run });
-        run.classList.toggle('wts-b--main', snap.has && (!f || !!why) && !curExt());
+        run.classList.toggle('wts-b--main', snap.has && run.getAttribute('aria-busy') !== 'true' && (ext ? !!xs && (!xs.done || !!why) : !f || !!why));
+        const to = byId('prism_sendto');
+        if (to) to.disabled = !snap.has;
     }
 
     function refreshSteps(snap) {
@@ -1722,7 +1744,7 @@ const PRiSM_SHELL = (function () {
         const changed = prev !== m;
         const prevExt = changed ? extOf(prev) : null;
         if (prevExt && typeof prevExt.onLeave === 'function') {
-            try { prevExt.onLeave(m); } catch (e) { if (typeof console !== 'undefined') console.warn('PRiSM mode onLeave failed:', e); }
+            try { prevExt.onLeave(m, true); /* true: chosen on the page; opening a project calls it without */ } catch (e) { if (typeof console !== 'undefined') console.warn('PRiSM mode onLeave failed:', e); }
         }
         P.mode = m;
         if (body && body.querySelector && body.querySelector('#prism_shell')) renderPRiSM(body);

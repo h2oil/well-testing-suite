@@ -55,7 +55,7 @@ module.exports = [
     assert.strictEqual(H.resolve().key, 'schematic:quick', 'an empty well: the first steps'); app.click('wsb_vt_sheet'); assert.strictEqual(H.resolve().key, 'schematic:sheet');
     app.hook.nav('prism'); app.flush(300);
     app.win.PRiSM_gotoStep(2); assert.strictEqual(H.resolve().key, 'prism:periods');      // 6.4: the views carry the key of their topic
-    const m0 = app.win.PRiSM.mode; app.win.PRiSM.mode = 'dfit'; app.win.PRiSM_gotoStep(2); assert.strictEqual(H.resolve().key, 'prism:dfit-closure', 'DFIT ② is not step ② of the pressure test'); app.win.PRiSM_gotoStep(1); assert.strictEqual(H.resolve().key, 'prism:dfit'); app.win.PRiSM_gotoStep(3); assert.strictEqual(H.resolve().key, 'prism:dfit-closure'); app.win.PRiSM.mode = m0;
+    const m0 = app.win.PRiSM.mode; app.win.PRiSM.mode = 'dfit'; app.win.PRiSM_gotoStep(2); assert.strictEqual(H.resolve().key, 'prism:dfit-isip', 'DFIT ② is not step ② of the pressure test'); app.win.PRiSM_gotoStep(1); assert.strictEqual(H.resolve().key, 'prism:dfit-data'); app.win.PRiSM_gotoStep(3); assert.strictEqual(H.resolve().key, 'prism:dfit-closure'); app.win.PRiSM.mode = m0;
     app.hook.nav('bottomsup'); app.flush(50);
     assert.strictEqual(H.resolve().key, 'bottomsup');
     const root = app.find('#pgBody .cols-2'), c = app.el('circ_root'), f = app.el('circ_on');

@@ -298,6 +298,11 @@
             imperial: { unit: '1/psi', label: '1/psi', factor: 1 / 6.89476, offset: 0 },
             metric:   { unit: '1/kPa', label: '1/kPa', factor: 1,           offset: 0 }
         },
+        // Stiffness of rock (plane-strain or Young's modulus): a DFIT enters it in million psi, core and log reports give GPa.
+        modulus: {
+            imperial: { unit: 'Mpsi', label: 'Mpsi', factor: 6.89476, offset: 0 },
+            metric:   { unit: 'GPa',  label: 'GPa',  factor: 1,       offset: 0 }
+        },
         // Power.
         power: {
             imperial: { unit: 'hp', label: 'hp', factor: 0.7457, offset: 0 },
@@ -2637,6 +2642,7 @@
         windSpeed:    [['km/h', 1 / 3.6], ['kn', 1852 / 3600], ['ft/s', 0.3048]],
         tripSpeed:    [['ft/s', 0.3048 * 60], ['m/s', 60]],
         permeability: [['D', 1000, 0, 0, ['darcy']]],
+        modulus:      [['psi', 6.89476e-6], ['MPa', 0.001]],
         compressibility: [['1/bar', 0.01], ['1/MPa', 0.001], ['10⁻⁶/psi', 1e-6 / 6.89476]],
         compressibilityMicro: [['1/psi', 1e6 / 6.894757], ['1/kPa', 1e6], ['1/bar', 1e4]],
         productivityIndex: [['m³/d/bar', 0.01]],

@@ -2279,10 +2279,11 @@ var CSS = [
     '.prism-note{margin:6px 0;padding:6px 8px;border-left:3px solid var(--yellow);background:var(--bg2);color:var(--text2);font-size:12px;border-radius:4px;overflow-wrap:anywhere}',
     '.prism-note--err{border-left-color:var(--red)}',
     '.prism-muted{color:var(--text3);font-size:12px;overflow-wrap:anywhere}',
+    '.prism-io-r>.prism-muted:first-child{margin-bottom:8px}',
     '.prism-actions{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}',
     '.prism-btn{padding:7px 12px;border-radius:6px;border:1px solid var(--border);background:var(--bg2);color:var(--text);font-size:12px;cursor:pointer;min-height:34px}',
     '.prism-btn--primary{background:var(--accent);border-color:var(--accent);color:#fff}',
-    '.prism-seg{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}',
+    '.prism-seg{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}#prism_workspace .prism-seg .prism-btn{padding:0 7px;min-height:26px}@media (pointer:coarse){#prism_workspace .prism-seg .prism-btn{min-height:36px}}#prism_workspace .prism-seg .prism-btn[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}',
     '.prism-seg .prism-btn[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}',
     '.prism-table-wrap{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch;border:1px solid var(--border);border-radius:6px;max-height:340px;overflow-y:auto}',
     '.prism-table{border-collapse:collapse;width:100%;font-size:12px;white-space:nowrap}',
@@ -2364,6 +2365,24 @@ function _saveDcaOpts(o) {
     if (st) st.dcaOpts = _clone(o);
     _lsSet('wts_prism_dca', o);
 }
+// One place for the limits of a forecast: the panel, the strip and the results column read and write them here. setDcaOpts changes only what is given.
+G.PRiSM_dcaOpts = _dcaOpts;
+G.PRiSM_setDcaOpts = function (patch) {
+    var o = _dcaOpts(), k;
+    for (k in patch) if (_has(patch, k)) o[k] = patch[k];
+    _saveDcaOpts(o);
+    _followDca();
+    return o;
+};
+// every place that names the EUR says the same number at once
+function _followDca() {
+    try { if (typeof G.PRiSM_refreshShell === 'function') G.PRiSM_refreshShell(); else if (typeof G.PRiSM_renderStrip === 'function') G.PRiSM_renderStrip(); } catch (e) { /* no page */ }
+}
+// a decline fit of "Rate only" uses the fit window of the strip
+function _winOpts() {
+    var w = typeof G.PRiSM_rateFitWindow === 'function' ? G.PRiSM_rateFitWindow() : null;
+    return w ? { window: w, tminDays: w.tmin == null ? undefined : w.tmin, tmaxDays: w.tmax == null ? undefined : w.tmax } : {};
+}
 function _resultsOpts(o, extra) {
     var r = {};
     if (_pos(o.qab)) r.q_ab = o.qab;
@@ -2397,6 +2416,38 @@ function _commitRateFit(fit) {
         _dispatch('prism:fit-updated', { fit: fit, source: 'decline' });
     }
     if (typeof G.PRiSM_drawActivePlot === 'function') { try { G.PRiSM_drawActivePlot(); } catch (e3) { /* ignore */ } }
+}
+
+// The column beside a chart is no higher than the chart: what does not fit scrolls there, the page stands still.
+function _side(cv, H) {
+    var io = cv.closest ? cv.closest('.prism-io') : null, r = io && io.querySelector('.prism-io-r'), l = io && io.querySelector('.prism-io-l'); if (!r || !l) return;
+    if (r.offsetTop < l.offsetTop + 40 && r.offsetLeft > l.offsetLeft + 40) r.style.maxHeight = (H + (l.offsetHeight > H ? Math.min(60, l.offsetHeight - cv.offsetHeight) : 0)) + 'px'; else r.style.maxHeight = '';
+}
+// A chart of a panel takes the free height of its small tab (PRiSM_roomCharts of 04-ui-wiring.js); without measured sizes its CSS height stays.
+function _room(id, box, draw, min) {
+    var R = G.PRiSM_roomCharts = G.PRiSM_roomCharts || {};
+    R[id] = { box: box, get min() { return document.querySelector('.main[data-w=s]') ? 270 : min || 200; }, max: 900, below: 20, draw: function (cv, W, H) { cv.style.height = H + 'px'; _side(cv, H); draw(); } };
+    if (typeof G.PRiSM_fitPlots === 'function') { try { G.PRiSM_fitPlots(); } catch (e) { /* not on the page yet */ } }
+}
+G.PRiSM_roomChart = _room;
+// A field changed after a run: the results in box turn pale and one line says what to press; the next run writes the box anew (on = false).
+G.PRiSM_markOld = function (box, on, run) {
+    if (!box || !box.classList) return;
+    var l = box.querySelector ? box.querySelector('.prism-oldline') : null;
+    if (!on) { box.classList.remove('wts-old'); if (l && l.remove) l.remove(); return; }
+    if (l || !String(box.textContent || '').trim()) return;
+    box.classList.add('wts-old'); l = document.createElement('div'); l.className = 'prism-oldline rp-skip'; l.setAttribute('role', 'status'); l.style.cssText = 'font-size:12px;color:var(--wts-warn,#d29922);padding:2px 0 4px'; l.textContent = 'An input changed. Press ' + run + ' again.'; box.insertBefore(l, box.firstChild);
+};
+function _line(id, label, ctl) { return '<div class="fg-item"><label for="' + id + '">' + label + '</label>' + ctl + '</div>'; }
+// rate history and forecast, for the panel Forecast & EUR
+function _drawForecast(canvas, fit, res, ds) {
+    var T = _theme(), u = res.units, tx = [], qy = [], mx = [], my = [], i;
+    for (i = 0; i < ds.t.length; i++) if (+ds.q[i] > 0) { tx.push(+ds.t[i] / 24 / YEAR_D); qy.push(+ds.q[i]); }
+    var end = _pos(res.t_limit_days) ? res.t_limit_days : _pos(res.t_ab_days) ? res.t_ab_days : (res.forecast.length ? res.forecast[res.forecast.length - 1].t1 : res.t_last_days || 1);
+    for (i = 0; i <= 160; i++) { var d0 = tx.length ? tx[0] * YEAR_D : 0, d = d0 + (end - d0) * i / 160, q = PRiSM_declineRate(fit.modelKey, fit.params, d, res.DminEffYr ? { DminEffYr: res.DminEffYr } : {}); if (_pos(q)) { mx.push(d / YEAR_D); my.push(q); } }
+    var S = [{ x: tx, y: qy, color: T.accent, r: 2.6, label: 'Measured' }, { x: mx, y: my, color: T.blue, type: 'line', dash: [6, 4], width: 1.8, label: 'Forecast' }];
+    if (_pos(res.q_ab)) S.push({ x: [0, end / YEAR_D], y: [res.q_ab, res.q_ab], color: T.yellow || T.red, type: 'line', width: 1.2, label: 'Economic rate' });
+    return _drawChart(canvas, { title: 'Rate and forecast', plotKey: 'dcaForecast', xKind: 'lin', yKind: 'log', xZero: true, xLabel: 'Time (years)', yLabel: 'Rate (' + u.rate + ')', series: S }, {});
 }
 
 /** Static HTML block of decline results (report / read-only use). */
@@ -2500,7 +2551,7 @@ function PRiSM_renderDeclineResultsPanel(hostEl, popts) {
             var fb = _q(host, 'prism_dca_fit');
             if (fb) fb.onclick = function () {
                 var sel = _q(host, 'prism_dca_model'), key = sel ? sel.value : 'arps';
-                var f = PRiSM_fitDecline(key, G.PRiSM_dataset, {});
+                var f = PRiSM_fitDecline(key, G.PRiSM_dataset, _winOpts());
                 if (!f || f.ok === false) {
                     var m = _q(host, 'prism_dca_fitmsg');
                     if (m) m.innerHTML = _notes([(f && f.reason) || 'The decline fit failed.'], true);
@@ -2515,21 +2566,29 @@ function PRiSM_renderDeclineResultsPanel(hostEl, popts) {
         var ciTxt = '';
         if (fit.ci95 && fit.ci95.b && _num(fit.ci95.b[0])) ciTxt = ' · b 95 % CI ' + _fmt(fit.ci95.b[0], 3) + '–' + _fmt(fit.ci95.b[1], 3);
         host.innerHTML = '<div class="prism-dca" id="prism_dca_results">' +
+            '<div class="prism-io"><div class="prism-io-l"><canvas id="prism_dca_canvas" class="prism-canvas" role="img" aria-label="Rate history and forecast"></canvas></div><div class="prism-io-r">' +
             '<div class="prism-muted">' + _esc(_modelName(fit.modelKey)) + ' fitted to rate (time in days)' +
             (fit.source ? ' · ' + _esc(fit.source) : '') + ciTxt + '</div>' +
-            '<div class="prism-row">' +
-            '<label class="prism-field">Abandonment rate q_ab (' + _esc(units.rate) + ')' +
-            '<input type="number" inputmode="decimal" step="any" min="0" id="prism_dca_qab" placeholder="1 % of qi" value="' + (o.qab || '') + '"></label>' +
-            '<label class="prism-field">Time limit (years from start, optional)' +
-            '<input type="number" inputmode="decimal" step="any" min="0" id="prism_dca_tend" placeholder="none" value="' + (o.tEndYears || '') + '"></label>' +
-            '<label class="prism-field"><span class="prism-check"><input type="checkbox" id="prism_dca_dmin_on"' + (o.dminOn ? ' checked' : '') +
-            '> Terminal decline (%/yr, effective)</span>' +
-            '<input type="number" inputmode="decimal" step="any" min="0" max="99" id="prism_dca_dmin" value="' + o.dminPct + '"' + (o.dminOn ? '' : ' disabled') + '></label>' +
-            '</div><div id="prism_dca_out"></div></div>';
+            '<div class="fg wts-line" style="--wts-uw:48px;--wts-fw:84px">' +
+            _line('prism_dca_qab', 'Economic rate q_ab (' + _esc(units.rate) + ')', '<input type="number" inputmode="decimal" step="any" min="0" id="prism_dca_qab" data-wts-entry="' + (/scf/i.test(units.rate) ? 'gasRateSmall|MSCFD|Mscf/d' : 'liquidRate|BPD|STB/d') + '" placeholder="1 % of qi" value="' + (o.qab || '') + '">') +
+            _line('prism_dca_tend', 'Time limit, years from the start (optional)', '<input type="number" inputmode="decimal" step="any" min="0" id="prism_dca_tend" placeholder="none" value="' + (o.tEndYears || '') + '">') +
+            _line('prism_dca_dmin_on', 'Use a terminal decline', '<input type="checkbox" id="prism_dca_dmin_on"' + (o.dminOn ? ' checked' : '') + '>') +
+            _line('prism_dca_dmin', 'Terminal decline (%/yr, effective)', '<input type="number" inputmode="decimal" step="any" min="0" max="99" id="prism_dca_dmin" value="' + o.dminPct + '"' + (o.dminOn ? '' : ' disabled') + '>') +
+            '</div><div id="prism_dca_out"></div></div></div></div>';
+        if (G.WTS_units && typeof G.WTS_units.unitButtons === 'function') { try { G.WTS_units.unitButtons(host); } catch (e) { /* no units layer */ } }
         // P10/P50/P90 run automatically when cheap (see PRiSM_declineResults), else on the button.
         var res = PRiSM_declineResults(fit, ds, _resultsOpts(o));
         _renderDcaOut(host, fit, res);
-        var onChange = function () {
+        if (fit.stale) G.PRiSM_markOld(_q(host, 'prism_dca_out'), true, '▶ Analyse');      // made with another fit window
+        var last = res, cv = _q(host, 'prism_dca_canvas'), drawF = function () { if (cv && last.ok && ds) { try { _drawForecast(cv, fit, last, ds); } catch (e) { if (G.console) G.console.warn('PRiSM 35: forecast chart failed:', e && e.message); } } };
+        drawF();
+        _room('prism_dca_canvas', 'prism_dca_results', drawF);
+        var onChange = function (ev) {
+            var t = ev && ev.target, v = t && t.type !== 'checkbox' ? parseFloat(t.value) : NaN, why = '';
+            if (_num(v) && t.id === 'prism_dca_qab' && !(v > 0)) why = 'The economic rate has to be above 0. An empty field means 1 % of the first rate.';
+            if (_num(v) && t.id === 'prism_dca_tend' && !(v > 0)) why = 'The time limit has to be above 0 years. An empty field means no limit.';
+            if (_num(v) && t.id === 'prism_dca_dmin' && !(v > 0 && v < 100)) why = 'The terminal decline goes from above 0 to below 100 % per year.';
+            if (why && G.WTS_ui && G.WTS_ui.refuse) { G.WTS_ui.refuse(t, why); return; }
             var qab = parseFloat((_q(host, 'prism_dca_qab') || {}).value);
             var te = parseFloat((_q(host, 'prism_dca_tend') || {}).value);
             var on = !!(_q(host, 'prism_dca_dmin_on') || {}).checked;
@@ -2540,7 +2599,10 @@ function PRiSM_renderDeclineResultsPanel(hostEl, popts) {
             _saveDcaOpts(no);
             var r = PRiSM_declineResults(fit, G.PRiSM_dataset, _resultsOpts(no));
             _renderDcaOut(host, fit, r);
+            if (fit.stale) G.PRiSM_markOld(_q(host, 'prism_dca_out'), true, '▶ Analyse');
+            last = r; drawF();
             _dispatch('prism:decline-results', { results: r });
+            _followDca();      // the economic rate stands in the strip too, the EUR in the results column and in the line of the sheet
         };
         ['prism_dca_qab', 'prism_dca_tend', 'prism_dca_dmin_on', 'prism_dca_dmin'].forEach(function (id) {
             var el = _q(host, id);
@@ -2555,8 +2617,8 @@ function PRiSM_renderDeclineResultsPanel(hostEl, popts) {
 // ── rate-transient analysis panel ──
 function _fmbCardHTML(fmb, o, rta) {
     var h = '<div class="prism-card"><h4>Flowing material balance</h4>' +
-        '<div class="prism-row"><label class="prism-field">Water saturation Sw<input type="number" inputmode="decimal" step="any" min="0" max="0.99" id="prism_rta_sw" value="' + o.Sw + '"></label>' +
-        '<label class="prism-field">Skin S (for k·h)<input type="number" inputmode="decimal" step="any" id="prism_rta_skin" placeholder="0" value="' + (_num(o.S) ? o.S : '') + '"></label></div>';
+        '<div class="fg wts-line" style="--wts-uw:0px">' + _line('prism_rta_sw', 'Water saturation Sw', '<input type="number" inputmode="decimal" step="any" min="0" max="0.99" id="prism_rta_sw" value="' + o.Sw + '">') +
+        _line('prism_rta_skin', 'Skin S (for k·h)', '<input type="number" inputmode="decimal" step="any" id="prism_rta_skin" placeholder="0" value="' + (_num(o.S) ? o.S : '') + '">') + '</div>';
     if (!fmb.ok) return h + _notes([fmb.reason]) + '</div>';
     var u = rta.units;
     h += '<div class="prism-kv-grid">' +
@@ -2571,11 +2633,11 @@ function _fmbCardHTML(fmb, o, rta) {
 }
 function _linCardHTML(lin, o) {
     var h = '<div class="prism-card"><h4>Linear flow (√t)</h4>' +
-        '<div class="prism-row"><label class="prism-field">Flow condition<select id="prism_rta_cond">' +
+        '<div class="fg wts-line" style="--wts-fw:130px;--wts-uw:0px">' + _line('prism_rta_cond', 'Flow condition', '<select id="prism_rta_cond">' +
         ['auto', 'rate', 'pwf'].map(function (c) {
             return '<option value="' + c + '"' + (o.condition === c ? ' selected' : '') + '>' +
                 (c === 'auto' ? 'Auto-detect' : c === 'rate' ? 'Constant rate' : 'Constant pwf (×π/2)') + '</option>';
-        }).join('') + '</select></label></div>';
+        }).join('') + '</select>') + '</div>';
     if (!lin.ok) return h + _notes([lin.reason]) + '</div>';
     h += '<div class="prism-kv-grid">' +
         _kv('Slope m′', _fmt(lin.slope, 4), 'RNP per √day') +
@@ -2607,23 +2669,23 @@ function PRiSM_renderRTAPanel(hostEl) {
             (rta.piSource === 'extrapolated' ? ' (estimated)' : '');
         var mainBtn = (_mode() !== 'transient') ? '<button type="button" class="prism-btn btn" id="prism_rta_main">Show on the main plot</button>' : '';
         host.innerHTML = '<div class="prism-rta" id="prism_rta_panel">' +
-            '<div class="prism-muted">' + rta.n + ' flowing points · tc ' + _fmt(rta.tc[0], 3) + '–' + _fmt(rta.tc[rta.n - 1], 4) +
-            ' days · cumulative ' + _fmt(rta.NpTotal, 5) + ' ' + _esc(u.vol) + ' · pi ' + _esc(piTxt) + '</div>' +
-            _notes(rta.warnings) +
-            (rta.missing.length ? _notes(['Well inputs missing for the analyses: ' + rta.missing.join(', ') + ' (Data step → Well & Test).']) : '') +
-            '<div class="prism-seg" role="group" aria-label="Rate-transient plot">' +
+            '<div class="prism-io"><div class="prism-io-l"><div class="prism-seg" role="group" aria-label="Rate-transient plot" style="margin:0 0 6px">' +
             RTA_PLOT_ORDER.map(function (k) {
                 return '<button type="button" class="prism-btn" data-rta-plot="' + k + '" aria-pressed="' + (k === o.plot ? 'true' : 'false') + '">' + _esc(PLOT_DEFS[k].short) + '</button>';
             }).join('') + '</div>' +
             '<canvas id="prism_rta_canvas" class="prism-canvas" role="img" aria-label="Rate-transient plot"></canvas>' +
-            '<div class="prism-actions">' + mainBtn + '</div>' +
-            '<div class="prism-cards"><div id="prism_rta_fmb">' + _fmbCardHTML(an.fmb, o, rta) + '</div>' +
-            '<div id="prism_rta_lin">' + _linCardHTML(an.lin, o) + '</div></div>' +
+            '</div><div class="prism-io-r"><div class="prism-muted">' + rta.n + ' flowing points · tc ' + _fmt(rta.tc[0], 3) + '–' + _fmt(rta.tc[rta.n - 1], 4) +
+            ' days · cumulative ' + _fmt(rta.NpTotal, 5) + ' ' + _esc(u.vol) + ' · pi ' + _esc(piTxt) + '</div>' +
+            _notes(rta.warnings) +
+            (rta.missing.length ? _notes(['Well inputs missing for the analyses: ' + rta.missing.join(', ') + ' (Data step → Well & Test).']) : '') +
+            '<div id="prism_rta_fmb">' + _fmbCardHTML(an.fmb, o, rta) + '</div>' +
+            '<div id="prism_rta_lin" style="margin-top:10px">' + _linCardHTML(an.lin, o) + '</div>' + (mainBtn ? '<div class="prism-actions">' + mainBtn + '</div>' : '') + '</div></div>' +
             '</div>';
         var canvas = _q(host, 'prism_rta_canvas');
         var state = { fmb: an.fmb, lin: an.lin };
         var draw = function () { if (canvas) _drawRtaPlot(canvas, _rtaOpts().plot, rta, state, {}); };
         draw();
+        _room('prism_rta_canvas', 'prism_rta_panel', draw);
         var segs = host.querySelectorAll ? host.querySelectorAll('[data-rta-plot]') : [];
         Array.prototype.forEach.call(segs, function (b) {
             b.onclick = function () {
@@ -2667,6 +2729,7 @@ function PRiSM_renderRTAPanel(hostEl) {
             if (st) st.activePlot = _rtaOpts().plot;
             _dispatch('prism:plot-changed', { plotKey: _rtaOpts().plot });
             if (typeof G.PRiSM_drawActivePlot === 'function') { try { G.PRiSM_drawActivePlot(); } catch (e) { /* ignore */ } }
+            if (typeof G.PRiSM_showView === 'function' && G.PRiSM && G.PRiSM.step === 3) { G.PRiSM_showView(3, 'plot'); if (typeof G.PRiSM_renderTab === 'function') G.PRiSM_renderTab(2); }      // the main plot stands on the small tab Plot
         };
         return { rta: rta, fmb: state.fmb, lin: state.lin };
     } finally {

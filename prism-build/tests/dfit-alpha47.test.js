@@ -90,7 +90,7 @@ module.exports = [
       const h = app.document.createElement('div');
       w.PRiSM_dfit_ui.panels['dfit-board'].render(h);
       assert.ok(/id="prism_dfit_alpha_tbl"/.test(h.innerHTML), 'α table rendered');
-      assert.ok(/G-function exponent α/.test(h.innerHTML));
+      assert.ok(/Exponent α/.test(h.innerHTML));
       assert.ok(run.consensus.alpha && run.consensus.alpha.sensitive === false, 'reference demo (α = ½ truth) is not α-sensitive');
     },
   },

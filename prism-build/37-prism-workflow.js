@@ -223,6 +223,8 @@
         '.prism-wf-hint { font-size:11.5px; color:var(--text3); margin-top:6px; line-height:1.4; }',
         '.prism-wf canvas { display:block; width:100%; max-width:100%; touch-action:manipulation; background:var(--bg1); border-radius:6px; }',
         '.prism-fp-tablewrap { overflow-x:auto; max-width:100%; -webkit-overflow-scrolling:touch; }',
+        // many rate changes (monthly rates): the table scrolls in its own box, the page stands still
+        '.main:not([data-w=s]) .prism-fp-tablewrap { max-height:max(140px, calc(var(--wts-room, 640px) * .5 - 80px)); overflow:auto; } .main[data-w=s] .prism-fp-tablewrap { max-height:340px; overflow:auto; } .prism-fp-tablewrap thead th { position:sticky; top:0; background:var(--bg2); z-index:1; }',
         '.prism-fp-table { width:100%; border-collapse:collapse; font-size:12px; }',
         '.prism-fp-table th, .prism-fp-table td { padding:6px 6px; border-bottom:1px solid var(--border); text-align:left; white-space:nowrap; }',
         '.prism-fp-table th { color:var(--text2); font-weight:600; font-size:11px; } .prism-fp-table th small { font-weight:400; }',
@@ -918,7 +920,7 @@
                 }
             }
         }
-        var sl = s.semilog;
+        var sl = curModeKey() === 'decline' ? null : s.semilog;      // rate data: the summary names q_i, D_i, b and EUR, not a straight line of the pressures
         if (sl && typeof sl === 'object') {
             var sk = sl.skin || sl.skinSummary || sl.deliverables || {};
             info.semilog = {
@@ -958,7 +960,7 @@
         var prs0 = (ad && ad.ok && ad.pRefSource) || (lf && lf.pRefSource);
         var shutRef = (info.testType === 'buildup' || info.testType === 'falloff') && prs0 && prs0 !== 'pi' && prs0 !== 'first-sample' && prs0 !== 'extrapolated';
         // A decline on rates alone uses neither the pressure nor the well and fluid inputs: no checks on them there
-        var rateOnly = hasData && !(isArr(ds.p) && ds.p.length) && !!(G.PRiSM && G.PRiSM.mode === 'decline');
+        var decl = curModeKey() === 'decline', rateOnly = hasData && !(isArr(ds.p) && ds.p.length) && decl;
         var defl = (well.defaulted || []).filter(function (k) { return !(shutRef && k === 'pi'); });
         // B, μ, ct from the correlations with fluid data nobody entered are typical values as well
         var est = Object.keys(well.typicalPvt || {}), lab = function (l) { return l.map(function (k) { return WELL_LABEL[k] || k; }).join(', '); };
@@ -975,7 +977,8 @@
             });
         }
         var prs = (ad && ad.ok && ad.pRefSource) || (lf && lf.pRefSource);
-        if (prs === 'first-sample') {
+        if (decl) { /* the reference pressure is a matter of pressure tests */ }
+        else if (prs === 'first-sample') {
             W.push({ id: 'pref', level: 'bad', action: 'data', text: 'Δp is measured from the first sample, so skin is biased. Enter the initial pressure pi.' });
         } else if (prs === 'extrapolated') {
             W.push({ id: 'pref', level: 'warn', action: 'data', text: 'Reference pressure extrapolated to t = 0 — skin may be biased. Enter pi to confirm.' });
@@ -989,13 +992,13 @@
         if (lf && lf.converged === false) {
             W.push({ id: 'noconv', level: 'warn', text: 'Fit did not converge — treat it as a starting point and refine.' });
         }
-        if (ad && ad.ok && isArr(ad.warnings)) {
+        if (ad && ad.ok && isArr(ad.warnings) && !decl) {      // what the reading of a flow period has to say means nothing for a decline
             toArr(ad.warnings).slice(0, 3).forEach(function (m, i) {
                 if (prs && /biased|first sample/i.test(m)) return;
                 W.push({ id: 'ad' + i, level: 'info', text: String(m) });
             });
         }
-        if (ad && !ad.ok && hasData && !rateOnly) W.push({ id: 'adfail', level: 'bad', text: ad.reason || 'Data cannot be analysed yet.' });
+        if (ad && !ad.ok && hasData && !decl) W.push({ id: 'adfail', level: 'bad', text: ad.reason || 'Data cannot be analysed yet.' });
         if (info.semilog && info.semilog.warnings.length) {
             info.semilog.warnings.slice(0, 3).forEach(function (m, i) {
                 if (W.some(function (x) { return x.text === m; })) return;
@@ -1013,9 +1016,16 @@
         var kh = info.fit && isNum(info.fit.phys.kh) ? info.fit.phys.kh : (info.semilog ? info.semilog.kh : null);
         var S = info.fit && isNum(info.fit.phys.S) ? info.fit.phys.S : (info.semilog ? info.semilog.S : null);
         var parts = [];
-        parts.push('kh ' + (isNum(kh) ? fmt(kh) : '—'));
-        parts.push('S ' + (isNum(S) ? S.toFixed(2) : '—'));
-        parts.push(info.model ? info.model.name : (hasData ? 'No fit yet' : 'No data'));
+        var dp = info.fit && info.fit.kind === 'rate' && info.fit.params;
+        if (dp) {      // a decline: first rate, exponent and EUR
+            var q0 = isNum(dp.qi) ? ['q_i ', dp.qi] : isNum(dp.q1) ? ['q_1 ', dp.q1] : null;
+            if (q0) parts.push(q0[0] + fmt(q0[1]));
+            parts.push(isNum(dp.b) ? 'b ' + fmt(dp.b, 3) : info.model.name);
+            if (isNum(info.fit.eur)) parts.push('EUR ' + fmt(info.fit.eur, 4));
+        } else {
+            if (!decl) { parts.push('kh ' + (isNum(kh) ? fmt(kh) : '—')); parts.push('S ' + (isNum(S) ? S.toFixed(2) : '—')); }
+            parts.push(info.model ? info.model.name : (hasData ? 'No fit yet' : 'No data'));
+        }
         if (W.length) parts.push('⚠' + W.length);
         info.summary = parts.join(' · ');
         return info;
@@ -1198,6 +1208,7 @@
         syncUndoExtras();
         var ext = curModeExt();
         if (ext && typeof ext.rail === 'function') {
+            ensureStyle();
             try { ext.rail(railEl); }
             catch (e) { railEl.innerHTML = '<div class="prism-rail-body"><div class="prism-rail-warn prism-rail-warn--bad"><span>Results unavailable: ' + esc(e && e.message) + '</span></div></div>'; }
             return null;
@@ -1314,7 +1325,7 @@
     // =========================================================================
     // A second view of the C1 store: it reads PRiSM_getWell() and writes PRiSM_setWell(…, {source: 'user'}), as the card Well & test does. The
     // period is a list. Rate data has its own cells; a workspace mode brings its cells as ext.strip = [{key, short, label, entry, unit, inc, get(),
-    // set(v)}]; without them it has no strip. entry = 'category|unit|word of the page' (22-units.js): any unit can be typed.
+    // set(v), main (one of the three cells of a phone), ro (worked out from the data, not typed), note() (words in the empty field), title(), mark() (a word behind the name)}]; without them it has no strip. entry = 'category|unit|word of the page' (22-units.js): any unit can be typed.
     var LIQ = 'liquidRate|BPD|STB/d', GASQ = 'gasRateSmall|MSCFD|Mscf/d';
     var CELLS = [
         { key: 'pi', short: 'pᵢ', label: 'Initial reservoir pressure p_i (psia)', entry: 'pressureA|psia', inc: 5 },
@@ -1328,24 +1339,32 @@
     ];
     var RATE_CELLS = [
         { key: 'fluidType', short: 'Fluid', label: 'Fluid', list: [['oil', 'Oil'], ['gas', 'Gas'], ['water', 'Water']], get: function (w) { return (G.PRiSM_pvt && G.PRiSM_pvt.fluidType) || w.fluid || 'oil'; }, set: function (v) { setWell({ fluidType: v }, 'user'); } },
-        { key: 'tmin', short: 'Fit from', label: 'Fit window from (h)', entry: 'time|h', inc: 24, get: function () { return (st().fitOpts || {}).tmin; }, set: function (v) { fitWindow('tmin', v); } },
-        { key: 'tmax', short: 'Fit to', label: 'Fit window to (h)', entry: 'time|h', inc: 24, get: function () { return (st().fitOpts || {}).tmax; }, set: function (v) { fitWindow('tmax', v); } },
-        { key: 'qab', short: 'Econ. rate', label: 'Economic rate', inc: 1, get: function () { return (st().dcaOpts || {}).qab; }, set: economicRate }
+        { key: 'tmin', short: 'Fit from', label: 'Fit window from (h)', entry: 'time|h', inc: 24, get: function () { return (st().fitOpts || {}).tmin; }, check: function (v) { return windowRule('tmin', v); }, set: function (v) { fitWindow('tmin', v); } },
+        { key: 'tmax', short: 'Fit to', label: 'Fit window to (h)', entry: 'time|h', inc: 24, get: function () { return (st().fitOpts || {}).tmax; }, check: function (v) { return windowRule('tmax', v); }, set: function (v) { fitWindow('tmax', v); } },
+        { key: 'qab', short: 'Econ. rate', label: 'Economic rate', inc: 1, get: function () { return typeof G.PRiSM_dcaOpts === 'function' ? G.PRiSM_dcaOpts().qab : (st().dcaOpts || {}).qab; },
+          check: function (v) { return isNum(v) && !(v > 0) ? 'The economic rate has to be above 0. An empty cell means 1 % of the first rate.' : ''; }, set: economicRate }
     ];
     var STRIP = null;                 // {el, sig, S (the kit's strip), cells}
+    // the window of a decline fit: from 0, and the start before the end
+    function windowRule(k, v) {
+        var o = st().fitOpts || {}, a = k === 'tmin' ? v : o.tmin, b = k === 'tmax' ? v : o.tmax;
+        if (!isNum(v)) return '';
+        if (v < 0) return 'The time starts at 0: give the hours from the start of the record.';
+        return isNum(a) && isNum(b) && a >= b ? (k === 'tmin' ? 'The start has to be before the end of the window, ' + fmt(b, 5) + ' h.' : 'The end has to be after the start of the window, ' + fmt(isNum(a) ? a : 0, 5) + ' h.') : '';
+    }
+    G.PRiSM_fitWindowRule = windowRule;
     function fitWindow(k, v) {
         var s = st(), o = s.fitOpts || (s.fitOpts = { objective: 'dp+deriv', floatPi: false, tmin: null, tmax: null }), e = $('prism_reg_' + k);
         o[k] = isNum(v) ? v : null;
         if (e) e.value = isNum(v) ? String(v) : '';
         saveState();
+        refreshShell();      // a fit made with another window is out of date
     }
+    function refreshShell() { if (typeof G.PRiSM_refreshShell === 'function') { try { G.PRiSM_refreshShell(); } catch (e) { /* no page */ } } }
     function economicRate(v) {
-        var e = $('prism_dca_qab'), s = st(), o;
+        var e = $('prism_dca_qab');
         if (e && e.onchange) { e.value = isNum(v) ? String(v) : ''; e.onchange(); return; }          // the results panel is on the page: it stores and works out again
-        o = Object.assign({ tEndYears: null, dminOn: false, dminPct: 6 }, s.dcaOpts || {}, { qab: isNum(v) && v > 0 ? v : null });
-        s.dcaOpts = o;
-        try { if (typeof WTS_lsSet === 'function') WTS_lsSet('wts_prism_dca', JSON.stringify(o), { raw: true }); } catch (x) { /* kept in the state */ }
-        saveState();
+        if (typeof G.PRiSM_setDcaOpts === 'function') G.PRiSM_setDcaOpts({ qab: isNum(v) && v > 0 ? v : null });      // time limit and terminal decline stay as they are
     }
     function stripCells() {
         var ext = curModeExt();
@@ -1366,16 +1385,16 @@
             el.style.display = cells.length ? '' : 'none';
             if (!cells.length) return null;
             el.innerHTML = '<div class="card-title wts-vh">Well and test</div>' + cells.map(function (c) {
-                var id = 'prism_strip_' + c.key, u = cellUnit(c, gas), en = cellEntry(c, gas), many = en && G.WTS_units && G.WTS_units.entryUnits && (G.WTS_units.entryUnits(en.split('|')[0]) || []).length > 1;
+                var id = 'prism_strip_' + c.key, u = cellUnit(c, gas), en = cellEntry(c, gas), many = en && !c.ro && G.WTS_units && G.WTS_units.entryUnits && (G.WTS_units.entryUnits(en.split('|')[0]) || []).length > 1;
                 if (c.key === 'period') return '<div class="fg-item"><label for="' + id + '" data-short="Period">Flow period</label><select id="' + id + '"></select></div>';
                 if (c.list) return '<div class="fg-item"><label for="' + id + '" data-short="' + esc(c.short) + '">' + esc(c.label) + '</label><select id="' + id + '">' + c.list.map(function (x) { return '<option value="' + esc(x[0]) + '">' + esc(x[1]) + '</option>'; }).join('') + '</select></div>';
                 var sh = /^(.+)_(.+)$/.exec(c.short === 'pᵢ' ? 'p_i' : c.short);       // a real subscript in place of the short name of the kit
                 return '<div class="fg-item"><label for="' + id + '" data-short="' + esc(c.short) + '"' + (sh ? ' class="prism-sh"' : '') + '>' + (sh ? '<span aria-hidden="true" data-a="' + esc(sh[1]) + '" data-b="' + esc(sh[2]) + '"></span>' : '') + esc(c.label) + '</label>' +
-                    '<input type="number" inputmode="decimal" step="any" id="' + id + '"' + (en ? ' data-wts-entry="' + en + '"' : '') + ' data-inc="' + (c.inc || 1) + '">' +
+                    '<input type="number" inputmode="decimal" step="any" id="' + id + '"' + (en ? ' data-wts-entry="' + en + '"' : '') + ' data-inc="' + (c.inc || 1) + '"' + (c.ro ? ' readonly' : '') + '>' +
                     (many ? '<button type="button" class="wts-u" tabindex="-1" aria-label="Unit ' + esc(u) + ', press to type another unit" data-rp-nosnap>' + esc(u) + '</button>' : u ? '<span class="wts-u0">' + esc(u) + '</span>' : '') +
                     (c.key === 'q' ? '<button type="button" class="prism-qback" id="prism_strip_qback" style="display:none" title="Take the rate of the file again" data-rp-nosnap>↺ data</button>' : '') + '</div>';
             }).join('');
-            STRIP.S = U.strip(el, { keys: (curModeKey() === 'decline' ? ['fluidType', 'tmin', 'tmax'] : ['period', 'pi', 'q'].concat(curModeExt() ? cells.slice(0, 3).map(function (c) { return c.key; }) : [])).map(function (k) { return 'prism_strip_' + k; }) });
+            STRIP.S = U.strip(el, { keys: (curModeKey() === 'decline' ? ['fluidType', 'tmin', 'tmax'] : ['period', 'pi', 'q'].concat(curModeExt() ? (cells.some(function (c) { return c.main; }) ? cells.filter(function (c) { return c.main; }) : cells.slice(0, 3)).map(function (c) { return c.key; }) : [])).map(function (k) { return 'prism_strip_' + k; }) });
             wireStrip(el);
             if (G.WTS_units && G.WTS_units.unitButtons) G.WTS_units.unitButtons(el);
         }
@@ -1422,7 +1441,11 @@
         if (raw === String(t.__prismShown == null ? '' : t.__prismShown)) return;                    // the value that stands already (also after a refused entry)
         t.__prismTyped = false;
         if (c.key === 'period') { t.__prismShown = raw; setPeriod(raw === '' ? null : parseInt(raw, 10)); return; }
-        if (c.set) { t.__prismShown = raw; c.set(v); follow(); return; }
+        if (c.set) {
+            why = c.check ? c.check(v) || '' : '';
+            if (why) { G.WTS_ui.refuse(t, why); t.__prismRefused = true; return; }
+            t.__prismShown = raw; c.set(v); follow(); return;
+        }
         if (v == null && !/^(B|mu|ct)$/.test(c.key)) { fillStrip(getWell(), true); return; }          // these three fall back to the correlation; the others keep their value
         if (v != null && !isNum(v)) return;
         if (v != null) why = RULE[c.key] ? RULE[c.key](v) : v > 0 ? '' : 'This value has to be above 0.';
@@ -1453,7 +1476,13 @@
             text = v == null || v === '' ? '' : isNum(v) ? (v !== 0 && Math.abs(v) < 1e-3 ? (+v.toPrecision(4)).toExponential() : String(+v.toPrecision(6))) : String(v);      // c_t reads 1.4e-5: short enough for every width
             // the cell being worked in stays as typed, an entry that waits too
             if (all || !(D.activeElement === t && ((t.value !== '' && t.__prismShown === t.value && +t.value === +text) || G.WTS_ui.committed(t)))) { if (t.value !== text) { if (c.list) t.value = text; else if (G.WTS_units && G.WTS_units.typeInto) G.WTS_units.typeInto(t, text); else t.value = text; } t.__prismShown = text; }
-            if (c.get) return;
+            if (c.get) {
+                if (c.note) t.placeholder = c.note() || '';
+                if (c.title) f.title = c.title() || '';
+                if (c.mark) { var w = c.mark() || ''; if (f.getAttribute('data-mark') !== w) { cooked = true; if (w) f.setAttribute('data-mark', w); else f.removeAttribute('data-mark'); } }
+                f.classList.toggle('is-calc', !!c.ro);
+                return;
+            }
             var typ = typicalKey(well, c.key) && text !== '', dat = c.key === 'q' && pv.q === 'dataset', tab = c.key === 'q' && typedRates(), pvt = typ && pv[c.key] !== 'default' ? well.typicalPvt[c.key] : null;
             var back = c.key === 'q' && !dat && G.PRiSM_pvt && G.PRiSM_pvt.qFromData === false && isNum(well.qData);
             if (f.classList.contains('is-typical') !== typ || f.classList.contains('is-data') !== dat || f.classList.contains('has-back') !== back || f.classList.contains('is-table') !== (dat && tab)) cooked = true;
@@ -1654,11 +1683,11 @@
         var i = PROGRESS_STEPS.map(function (x) { return x[0]; }).indexOf(key), b = $('prism_status');
         if (b) { b.className = 'is-soft'; b.textContent = b.title = i < 0 ? '' : PROGRESS_STEPS[i][1] + ', ' + (i + 1) + ' of ' + PROGRESS_STEPS.length; }
     }
-    function setAnalyseBusy(busy) {
+    function setAnalyseBusy(busy, keep) {      // keep: the mode wrote its own last words
         var b = $('prism_analyse_btn');
         if (!b) return;
         if (G.WTS_ui && G.WTS_ui.text) G.WTS_ui.text(b, busy ? 'Cancel' : '▶ Analyse');
-        if (busy) { b.setAttribute('aria-busy', 'true'); b.classList.remove('wts-b--main'); } else { b.removeAttribute('aria-busy'); analyseText(''); }
+        if (busy) { b.setAttribute('aria-busy', 'true'); b.classList.remove('wts-b--main'); } else { b.removeAttribute('aria-busy'); if (!keep) analyseText(''); }
     }
     // Another well, project or file came in while a run goes on: what it works out belongs to the record of before and is not stored.
     function dropAnalyse(why) {
@@ -1666,7 +1695,8 @@
         _analyseGone = why; _analyseCancel = true;
     }
     function cancelAnalyse() {
-        if (!_analyseRun) return false;
+        var ext = curModeExt();
+        if (!_analyseRun) return !!(ext && typeof ext.cancel === 'function' && ext.cancel());
         _analyseCancel = true;
         var c = $('prism_analyse_cancel'); if (c) { c.disabled = true; c.textContent = 'Cancelling…'; }
         return true;
@@ -1886,11 +1916,11 @@
 
     // Races the rate models through the shared rate fitter (q as target).
     function declineRace(ds) {
-        var reg = G.PRiSM_MODELS || {}, rows = [];
+        var reg = G.PRiSM_MODELS || {}, rows = [], w = typeof G.PRiSM_rateFitWindow === 'function' ? G.PRiSM_rateFitWindow() : null;      // the window of the strip, in days
         Object.keys(reg).forEach(function (k) {
             if (!reg[k] || reg[k].kind !== 'rate') return;
             try {
-                var f = normaliseFit(G.PRiSM_fitRate(k, ds, {}));
+                var f = normaliseFit(G.PRiSM_fitRate(k, ds, w ? { window: w } : {}));
                 if (f && f.params && (isNum(f.r2) || isNum(f.aic))) {
                     f.modelKey = f.modelKey || k;
                     f.kind = 'rate';
@@ -1911,9 +1941,11 @@
         var pend = typeof G.PRiSM_importPending === 'function' ? G.PRiSM_importPending() : '';
         var ext = curModeExt();
         if (!pend && ext && typeof ext.analyse === 'function') {
-            var r;
-            try { r = ext.analyse(opts || {}); } catch (e) { return Promise.reject(e); }
-            return (r && typeof r.then === 'function') ? r : Promise.resolve(r);
+            var r, free = function () { setAnalyseBusy(false, true); };
+            setAnalyseBusy(true);
+            try { r = ext.analyse(opts || {}); } catch (e) { free(); return Promise.reject(e); }
+            if (!r || typeof r.then !== 'function') { free(); return Promise.resolve(r); }
+            return r.then(function (v) { free(); return v; }, function (e) { free(); throw e; });
         }
         if (_analyseRun) return _analyseRun;
         opts = opts || {};
@@ -1936,7 +1968,7 @@
             var ds = G.PRiSM_dataset;
             if (!ds || !isArr(ds.t) || !ds.t.length) throw stop('No data loaded — load a file or the demo data on step ①.');
             well = getWell(ds);
-            if (isRateOnly(ds)) {
+            if (isRateOnly(ds) || (curModeKey() === 'decline' && toArr(ds.q || []).filter(function (x) { return isNum(x) && x > 0; }).length >= 3)) {      // "Rate only (decline)" was chosen: the rates are fitted, also when the file has pressures
                 if (typeof G.PRiSM_fitRate !== 'function') throw stop('Rate-only data: the decline fitting engine is not loaded.');
                 rateOnly = true;
                 ui.step('data', 'ok', fmt(ds.t.length) + ' pts · rate only (decline)');
@@ -1970,7 +2002,7 @@
                 ui.step('race', 'run');
                 res.candidates = declineRace(G.PRiSM_dataset);
                 ui.step('race', res.candidates.length ? 'ok' : 'fail', res.candidates.length ? 'best: ' + modelName(res.candidates[0].modelKey).toLowerCase() : 'no decline model fitted');
-                if (!res.candidates.length) throw stop('No decline model could be fitted to the rates.');
+                if (!res.candidates.length) throw stop(typeof G.PRiSM_rateFitWindow === 'function' && G.PRiSM_rateFitWindow() ? 'No decline model could be fitted to the rates of the fit window. It needs 3 rates or more: change Fit from and Fit to.' : 'No decline model could be fitted to the rates.');
                 return null;
             }
             if (opts.race === false || opts.engine === 'fallback' || !(sharedEngine() && typeof G.PRiSM_autoMatch === 'function')) {
@@ -2488,7 +2520,8 @@
             });
         }
         var pc = $('prism_fp_preview');
-        if (pc) {
+        if (pc && !(ad && ad.ok)) pc.style.display = 'none';      // no picture without pressures: the line under it says why
+        else if (pc) {
             var drawP = function (w) { try { drawLogLog(pc, ad, w, isNum(G.innerHeight) && G.innerHeight < 800 ? 150 : 180); } catch (e) {} };
             drawP(Math.min(W, 520));
             // as wide as its card, so that it is drawn for the size it is shown in
@@ -2519,6 +2552,8 @@
                 if (rb) rb.onchange = function () { if (rb.checked) selectPeriod(k, host); };
             })(trs[i]);
         }
+        var actRow = q1(host, '#prism_fp_table tr.is-active'), tw = actRow && actRow.closest('.prism-fp-tablewrap');
+        if (tw && actRow.offsetTop + actRow.offsetHeight > tw.clientHeight) tw.scrollTop = actRow.offsetTop - tw.clientHeight / 2;
         var all = $('prism_fp_all');
         if (all) all.onclick = function () { selectPeriod(null, host); };
         var crop = $('prism_fp_crop');
@@ -2739,13 +2774,16 @@
         dr.setAttribute('aria-modal', 'true');
         dr.setAttribute('aria-labelledby', 'prism_tools_title');
         dr.setAttribute('data-help', 'tools');           // the open tool has a topic of its own: HELP_OF, else its id
+        // a workspace mode names its own steps and the tools that stand on its list (ext.toolsListed); its other tools are found by the search only
+        var mxd = typeof G.PRiSM_activeModeExt === 'function' ? G.PRiSM_activeModeExt() : null, listed = mxd && mxd.toolsListed ? toArr(mxd.toolsListed) : null;
+        var late = function (t) { return !!listed && !t.view && listed.indexOf(t.id) === -1; };
         var groups = [], byGroup = {};
-        tools.filter(function (t) { return !t.view; }).forEach(function (t) {
+        tools.filter(function (t) { return !t.view && !late(t); }).forEach(function (t) {
             if (!byGroup[t.group]) { byGroup[t.group] = []; groups.push(t.group); }
             byGroup[t.group].push(t);
         });
         // on the list: the tools without a place on the steps; the search finds the others too and says where they are
-        var STEP = ['', '① Data', '② Flow periods', '③ Diagnose', '④ Model & fit', '⑤ Report'];
+        var STEP = ['', '① Data', '② Flow periods', '③ Diagnose', '④ Model & fit', '⑤ Report'].map(function (n, i) { var x = mxd && mxd.steps && mxd.steps[i]; return x ? n.charAt(0) + ' ' + (x.label || x) : n; });
         var list = groups.map(function (g) {
             return '<div class="prism-tool-group">' + esc(g) + '</div>' + byGroup[g].map(function (t) {
                 return '<button type="button" class="prism-tool-item" data-tool="' + esc(t.id) + '">' + esc(t.title) +
@@ -2754,6 +2792,8 @@
         }).join('') + '<div class="prism-tool-group" data-view="" style="display:none;">On the steps</div>' + tools.filter(function (t) { return t.view; }).map(function (t) {
             return '<button type="button" class="prism-tool-item" data-tool="' + esc(t.id) + '" data-view="' + t.view.view + '" style="display:none;">' + esc(t.title) +
                 '<small>' + esc(STEP[t.view.step] + ' ▸ ' + t.view.label) + '</small></button>';
+        }).join('') + (tools.some(late) ? '<div class="prism-tool-group" data-view="" style="display:none;">Other tools</div>' : '') + tools.filter(late).map(function (t) {
+            return '<button type="button" class="prism-tool-item" data-tool="' + esc(t.id) + '" data-view="" style="display:none;">' + esc(t.title) + (t.sub ? '<small>' + esc(t.sub) + '</small>' : '') + '</button>';
         }).join('');
         dr.innerHTML =
             '<div class="prism-drawer-head">' +

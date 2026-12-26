@@ -77,7 +77,7 @@ S('cheminj', 'Pump and injection point for the inhibitor.', 'inhibitor rate')] }
 S('buildup', 'Find and interpret the shut-ins in gauge data.', 'rate history; producing time'),
 S('prism', 'Or step by step: Data, Flow periods, Diagnose, Model & fit, Report.', 'k, skin, p*')] },
 { id: 'dfit', title: 'Analyse a DFIT', purpose: 'Closure, leak-off and p_i.', steps: [
-S('prism', 'Test DFIT, load the record, datum TVD and wellbore, ▶ Analyse DFIT, steps ② to ⑤ ([[prism#dfit|DFIT mode]]).', 'closure gradient, p_i, k')] },
+S('prism', 'DFIT in the bar, load the record, datum TVD and wellbore, ▶ Analyse, steps ② to ⑤ ([[prism#dfit|DFIT mode]]).', 'closure gradient, p_i, k')] },
 { id: 'dfitcheck', title: 'Check whether a DFIT is interpretable', purpose: 'Before trusting the numbers.', steps: [
 S('prism', 'Test triage on step ①: checks, blunder cards, re-pump verdict, grade.', 'grade A–D')] },
 { id: 'erosion', title: 'Size a flowline or check erosion', purpose: 'Pressure drop, velocity and sand erosion.', steps: [

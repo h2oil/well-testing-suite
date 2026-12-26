@@ -1,0 +1,149 @@
+// 6.4 lane B2: the DFIT and rate data in the frame of 6.4. Known answers: the reference demo (7,599 / 7,003 / 4,496 psia, as in dfit-review RV21),
+// the contact demo (a closure range), an exponential decline (qi 1,000 STB/d, D 0.002 1/d) with and without a pressure column, and the
+// two-row material balance of prism-matbal MB1.
+'use strict';
+const WP = 'V64-PRISM';
+const el = (app, id) => app.document.getElementById(id);
+const txt = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
+async function until(app, f) { for (let i = 0; i < 1500 && !f(); i++) { app.flush(20); await new Promise((r) => setImmediate(r)); } app.flush(200); return f(); }
+async function settle(app, p) { let done = false, v, err; p.then((x) => { v = x; done = true; }, (e) => { err = e; done = true; }); await until(app, () => done); if (err) throw err; return v; }
+async function dfit(app, demo, o) {
+  app.openPRiSM(); app.flush(100); app.win.PRiSM.setMode('dfit'); app.flush(100);
+  if (demo) { app.win.PRiSM_dfit_ui.loadDemo(demo); app.flush(300); }
+  return demo ? settle(app, app.win.PRiSM_analyse(app.toWin(o || { stay: true }))) : null;
+}
+const view = (app) => { const v = app.win.PRiSM_currentView(); return v.step + ':' + v.id; };
+const tab = (app, step, id) => el(app, 'wts_t_prism_' + step + '_' + id);
+const enter = (app, k, v) => { const e = el(app, 'prism_strip_' + k); e.focus(); app.input(e, v); app.change(e, v); app.flush(300); return el(app, 'prism_strip_' + k); };
+function rates(o) {
+  const r = ['time (d),oil rate (STB/d)' + (o && o.p ? ',pressure (psia)' : '')];
+  for (let i = 0; i < 40; i++) { const t = 1 + i * 20, q = 1000 * Math.exp(-0.002 * t); r.push(t + ',' + q.toFixed(4) + (o && o.p ? ',' + (1500 + 1500 * Math.exp(-t / 500)).toFixed(2) : '')); }
+  return r.join('\n');
+}
+async function decline(app, o) {
+  app.openPRiSM(); app.gotoTab(1); app.flush(100); app.input('prism_data_paste', rates(o)); app.click('prism_data_parse'); app.flush(800);
+  app.win.PRiSM.setMode('decline'); app.flush(200); return settle(app, app.win.PRiSM_analyse());
+}
+
+module.exports = [
+  { name: 'PF1 DFIT small tabs: the views of every step, each mounted card in a view, every id once, short names in the bar, greyed tabs say why', wp: WP, integration: true, timeoutMs: 120000, async run(app, assert) {
+    await dfit(app); const W = app.win;
+    assert.strictEqual([1, 2, 3, 4, 5].map((n) => txt(el(app, 'prism_step_btn_' + n)).replace(/[^A-Za-z-]/g, '')).join(' '), 'Data ISIP Pre-closure After-closure Report');
+    const rows = (n) => Array.from(W.PRiSM_viewRows(n)).map((v) => v.id).join(' ');
+    assert.strictEqual(rows(1), 'dfit-data dfit-tests dfit-well dfit-trim dfit-triage');
+    assert.strictEqual(rows(2), 'dfit-isip dfit-hammer dfit-steps dfit-net');
+    assert.strictEqual(rows(3), 'dfit-closure dfit-type dfit-size dfit-whatif dfit-pick');
+    assert.strictEqual(rows(4), 'dfit-aca dfit-leakoff dfit-unc dfit-tell');
+    W.PRiSM_gotoStep(2); app.flush(200);
+    ['hammer', 'steps', 'net'].forEach((id) => { const b = tab(app, 2, 'dfit-' + id); assert.strictEqual(b.getAttribute('aria-disabled'), 'true', id); assert.ok(b.title.length > 10, id + ' says why'); });
+    await dfit(app, 'reference');
+    [1, 3].forEach((n) => { W.PRiSM_gotoStep(n); app.flush(200); const t = n === 1 ? 1 : 2;
+      Array.from(el(app, 'prism_tab_' + t + '_panels').children).forEach((c) => { const v = c.getAttribute('data-wts-view') || ''; assert.ok(v && v !== '-', 'step ' + n + ' card ' + c.id + ' stands in ' + v); }); });
+    const seen = {};
+    [1, 2, 3, 4, 5].forEach((n) => { W.PRiSM_gotoStep(n); app.flush(200); const ids = {}; Array.from(app.document.querySelectorAll('[id]')).forEach((e) => { ids[e.id] = (ids[e.id] || 0) + 1; });
+      Object.keys(ids).forEach((i) => { if (ids[i] > 1) seen[i] = n; }); });
+    assert.deepStrictEqual(Object.keys(seen), []);
+    W.PRiSM_gotoStep(2); app.flush(100); assert.strictEqual(tab(app, 2, 'dfit-steps').getAttribute('aria-disabled'), 'false', 'the demo has a step-down');
+  } },
+  { name: 'PF2 Analyse in the bar ends on Closure, a run from code stays; Send to needs a run; one row for a single closure, two for a range', wp: WP, integration: true, timeoutMs: 120000, async run(app, assert) {
+    const W = app.win; await dfit(app); const X = W.PRiSM_modeExt.dfit;
+    assert.strictEqual(Array.from(X.sendTo()).map((r) => r.why).join(), 'Press ▶ Analyse first');
+    W.PRiSM_dfit_ui.loadDemo('reference'); app.flush(300); W.PRiSM_gotoStep(1); app.flush(100);
+    assert.ok(el(app, 'prism_analyse_btn').classList.contains('wts-b--main') || !X.runState().done === false, 'orange while there is no result, or the quick run gave one');
+    await settle(app, W.PRiSM_dfit_analyse()); assert.strictEqual(view(app).slice(0, 1), '1', 'a run from code moves nothing');
+    app.click('prism_analyse_btn'); await until(app, () => view(app) === '3:dfit-closure'); assert.strictEqual(view(app), '3:dfit-closure');
+    assert.strictEqual(txt(el(app, 'prism_analyse_btn')), '▶ Analyse'); assert.includes(el(app, 'prism_status').title, 'complete');
+    assert.strictEqual(Array.from(X.sendTo()).map((r) => r.label + '|' + (r.why || '')).join(), 'Pressure transient|');
+    await dfit(app, 'contact');
+    const two = Array.from(X.sendTo()); assert.strictEqual(two.map((r) => r.head || r.label).join(), 'Pressure transient,F1 chain,F2 chain'); assert.deepStrictEqual([two[1].hint, two[2].hint], ['closure 7,003 psia', 'closure 6,250 psia'], 'each family with its own closure, as in the results column');
+  } },
+  { name: 'PF3 strip: known values, ISIP and closure by hand and back, a changed input marks the results old with its words, Analyse clears it', wp: WP, integration: true, timeoutMs: 120000, async run(app, assert) {
+    const W = app.win; await dfit(app, 'reference'); const v = (k) => +el(app, 'prism_strip_' + k).value;
+    assert.deepStrictEqual(['datum', 'vol', 'rate', 'isip', 'closure', 'hf', 'ep', 'nu'].map(v), [10000, 26.9, 5, 7599, 7003, 50, 5, 0.25]);
+    assert.ok(el(app, 'prism_strip_vol').readOnly && el(app, 'prism_strip_rate').readOnly && !el(app, 'prism_strip_isip').readOnly);
+    enter(app, 'closure', '6950'); const T = W.PRiSM_dfit_test();
+    assert.strictEqual(T.picks.closure.p, 6950); assert.strictEqual(T.picks.closure.source, 'user'); assert.strictEqual(T.log[T.log.length - 1].reason, 'Typed in the strip');
+    assert.strictEqual(el(app, 'prism_strip_closure').closest('.fg-item').getAttribute('data-mark'), 'by hand'); assert.includes(txt(el(app, 'prism_rail')), 'by hand');
+    enter(app, 'closure', ''); assert.ok(!W.PRiSM_dfit_test().picks.closure); assert.strictEqual(v('closure'), 7003, 'the automatic value again');
+    enter(app, 'isip', '7650'); assert.strictEqual(W.PRiSM_dfit_test().picks.isip.value, 7650); enter(app, 'isip', ''); assert.ok(!W.PRiSM_dfit_test().picks.isip); assert.strictEqual(v('isip'), 7599);
+    await settle(app, W.PRiSM_analyse(app.toWin({ stay: true }))); assert.ok(!el(app, 'prism_analyse_btn').classList.contains('wts-b--main'));
+    enter(app, 'hf', '60'); assert.strictEqual(W.PRiSM_dfit_test().inputs.rock.hf, 60);
+    assert.strictEqual(W.PRiSM_modeExt.dfit.runState().why, 'Fracture height h_f 50 to 60'); assert.ok(el(app, 'prism_analyse_btn').classList.contains('wts-b--main')); assert.ok(app.document.querySelector('#prism_dfit_rail .wts-old'), 'the results are grey');
+    await settle(app, W.PRiSM_analyse(app.toWin({ stay: true }))); assert.strictEqual(W.PRiSM_modeExt.dfit.runState().why, '');
+    enter(app, 'ep', '4'); assert.strictEqual(W.PRiSM_dfit_test().inputs.rock.Ep, 4e6, 'typed in million psi, kept in psi');
+  } },
+  { name: 'PF4 closure table: every pick once under its family with the pressure of the engine, a tick only for a voting pick; the words of the report stay', wp: WP, integration: true, timeoutMs: 120000, async run(app, assert) {
+    const W = app.win; await dfit(app, 'reference'); W.PRiSM_showView(3, 'dfit-closure'); app.flush(200); const run = W.PRiSM_state._dfitRun;
+    const rows = Array.from(el(app, 'prism_dfit_picks_tbl').querySelectorAll('tbody tr')); let fam = null; const got = [];
+    rows.forEach((r) => { if (r.className === 'is-fam') fam = txt(r).slice(0, 2); else got.push([fam, r.querySelector('button').getAttribute('data-dfit-arg'), +r.cells[1].textContent.replace(',', ''), r.cells[3].textContent === '✓'].join()); });
+    assert.deepStrictEqual(got.sort(), Array.from(run.picks).map((p) => [p.family, p.method, Math.round(p.p), !!p.vote].join()).sort());
+    assert.includes(txt(el(app, 'prism_dfit_panel_board')), 'Closure 7,003 psia'); assert.includes(txt(el(app, 'prism_dfit_panel_board')), '0.700 psi/ft · 13.47 ppg');
+    const R = {}; Array.from(W.PRiSM_dfit_ui.railRows()).forEach((r) => { R[r[0]] = r[1]; });
+    assert.strictEqual(R.ISIP, '7,599 ± 2 psia'); assert.strictEqual(R.Closure, '7,003 psia (high)'); assert.strictEqual(R['Closure gradient'], '0.700 psi/ft (13.47 ppg)'); assert.strictEqual(R['Triage / grade'], 'amber / B (provisional)');
+    // Picks off: the marks of the methods go, the closure stays
+    const P = W.PRiSM_modeExt.dfit.plotsTab.ticks[0]; assert.strictEqual(P.get(), true); app.click('prism_plot_picks'); assert.strictEqual(P.get(), false); assert.strictEqual(el(app, 'prism_plot_picks').getAttribute('aria-pressed'), 'false'); app.click('prism_plot_picks');
+  } },
+  { name: 'PF5 triage: what needs a look stands open, the rest in folds, together all checks', wp: WP, integration: true, timeoutMs: 120000, async run(app, assert) {
+    const W = app.win; await dfit(app, 'reference'); W.PRiSM_showView(1, 'dfit-triage'); app.flush(200); const all = Array.from(W.PRiSM_state._dfitRun.triage.checks);
+    const n = (id) => (el(app, id) ? el(app, id).querySelectorAll('tbody tr').length : 0), k = (l) => all.filter((c) => l.includes(c.level)).length;
+    assert.strictEqual(n('prism_dfit_triage_tbl'), k(['warn', 'fail'])); assert.strictEqual(n('prism_dfit_triage_ok'), k(['pass'])); assert.strictEqual(n('prism_dfit_triage_na'), k(['na'])); assert.strictEqual(all.length, 21);
+    assert.strictEqual(app.document.querySelector('[data-dfit-fold=passed] .wts-fold-b').getAttribute('aria-expanded'), 'false'); assert.strictEqual(app.document.querySelector('[data-dfit-fold=passed] .wts-fold-t').textContent, k(['pass']) + ' passed');
+  } },
+  { name: 'PF6 leak-off model: after Fit "What this test can tell" opens and says which parameters are determined (it never did before 6.4)', wp: WP, integration: true, timeoutMs: 240000, async run(app, assert) {
+    const W = app.win; await dfit(app, 'reference'); W.PRiSM_showView(4, 'dfit-leakoff'); app.flush(200);
+    assert.strictEqual(tab(app, 4, 'dfit-tell').getAttribute('aria-disabled'), 'true'); app.click('prism_dfit_lk_fit'); assert.ok(await until(app, () => el(app, 'prism_dfit_lk_fit_tbl')), 'fitted');
+    assert.strictEqual(tab(app, 4, 'dfit-tell').getAttribute('aria-disabled'), 'false'); app.click(tab(app, 4, 'dfit-tell')); app.flush(200); assert.strictEqual(view(app), '4:dfit-tell');
+    assert.ok(el(app, 'prism_dfit_tell_tbl').querySelectorAll('tbody tr').length >= 2); assert.ok(/determined/.test(txt(el(app, 'prism_dfit_tell_tbl'))));
+    const st = JSON.parse(JSON.stringify(W.PRiSM_dfit_test().lk.fit)); assert.ok(!('sloppy' in st) && !('design' in st), 'the test keeps the short form only');
+  } },
+  { name: 'PF7 examples of a DFIT in the menu of Load & check; the string table writes back in place; the typed rate table is not on the page of a DFIT', wp: WP, integration: true, timeoutMs: 120000, async run(app, assert) {
+    const W = app.win; await dfit(app); const X = W.PRiSM_modeExt.dfit, R = Array.from(X.examples()); assert.strictEqual(R.length, W.PRiSM_dfit_ui.demos.length);
+    R[0].run(); assert.ok(await until(app, () => W.PRiSM_dfit_results() && W.PRiSM_modeExt.dfit.runState().done && /complete/.test(W.PRiSM_dfit_ui.statusText()))); assert.strictEqual(view(app), '1:dfit-data', 'an example stays on the data');
+    assert.strictEqual(el(app, 'prism_mrate_card').getAttribute('data-wts-view'), '-');
+    W.PRiSM_showView(1, 'dfit-well'); app.flush(200); const e = el(app, 'prism_dfit_str_0_bot'); app.input(e, '9500'); app.change(e, '9500'); app.flush(100);
+    assert.strictEqual(W.PRiSM_dfit_test().inputs.strings[0].botMd, 9500); assert.strictEqual(el(app, 'prism_dfit_str_0_bot'), e, 'the same field, so the focus stays');
+    app.input(e, '-5'); app.change(e, '-5'); app.flush(100); assert.strictEqual(e.value, '9500', 'refused: the old value is back');
+  } },
+  { name: 'PF8 rate only: the summary names q_i, D_i, b and EUR, no kh and no skin, also when the file has pressures; the rates are fitted (qi 1,000, D 0.002)', wp: WP, integration: true, timeoutMs: 240000, async run(app, assert) {
+    for (const p of [false, true]) {
+      await decline(app, { p }); const W = app.win, f = W.PRiSM_getLastFit(), t = txt(el(app, 'prism_rail_results'));
+      assert.strictEqual(f.kind, 'rate', 'pressures ' + p); assert.near(f.params.qi, 1000, 1, 'qi ' + p); assert.near(f.params.Di, 0.002, 2e-5, 'Di ' + p);
+      ['qi', 'Di', 'EUR'].forEach((k) => assert.includes(t, k)); assert.ok(!/kh|Skin/.test(t), t);
+      W.PRiSM_showView(4, 'forecast'); app.flush(200); assert.includes(txt(el(app, 'prism_dca_out')), 'EUR'); assert.ok(el(app, 'prism_dca_canvas'), 'the forecast is drawn');
+      app.input('prism_dca_qab', '50'); app.change('prism_dca_qab', '50'); app.flush(100); assert.strictEqual(+el(app, 'prism_strip_qab').value, 50, 'the strip follows'); app.input('prism_dca_qab', ''); app.change('prism_dca_qab', ''); app.flush(100);
+    }
+  } },
+  { name: 'PF9 material balance: Example table, then Run works (it did nothing before 6.4); each fluid shows its own fields and keeps the others', wp: WP, async run(app, assert) {
+    app.openPRiSM(); const h = app.document.createElement('div'); app.document.body.appendChild(h); app.win.PRiSM_renderMatbalTool(h); const q = (k) => h.querySelector('[data-mb="' + k + '"]'), act = (a) => app.click(h.querySelector('[data-mb-act="' + a + '"]'));
+    act('sample'); act('run'); assert.ok(/N = [\d.,]+ MMSTB/.test(txt(q('res'))), txt(q('res')).slice(0, 80));
+    const shown = (k) => q(k).closest('.prism-mb-l').style.display !== 'none'; assert.ok(shown('Boi') && !shown('zi') && !shown('aq_k_md'));
+    app.input(q('Boi'), '1.4'); q('fluid').value = 'gas'; app.change(q('fluid'), 'gas'); assert.ok(!shown('Boi') && shown('zi')); assert.strictEqual(q('Boi').value, '1.4');
+    q('aqModel').value = 'fetkovich'; app.change(q('aqModel'), 'fetkovich'); assert.ok(shown('aq_k_md'));
+  } },
+  { name: 'PF10 a changed field marks the answer beside it old until its button is pressed: deliverability, material balance, sandbox; the known inflow curve', wp: WP, integration: true, timeoutMs: 120000, async run(app, assert) {
+    const W = app.win, old = (e) => e.classList.contains('wts-old') + '|' + txt(e.querySelector('.prism-oldline'));
+    // the example: J 0.7656 STB/d/psi, pb 2,383.3 psia, qmax 2,404.6 STB/d (as in the help and in wp15-gas); the curve starts at p̄r and the test point lies on it
+    app.openPRiSM(); app.gotoTab(1); app.click('prism_data_demo'); app.flush(800); W.PRiSM_showView(3, 'gas'); app.flush(200); app.click('prism_dl_run'); app.flush(200);
+    const out = el(app, 'prism_dl_out'); assert.includes(txt(out), '0.7656 STB/d/psi'); assert.includes(txt(out), '2404.6 STB/d'); assert.strictEqual(old(out), 'false|');
+    const ax = el(app, 'prism_dl_canvas')._prismAxes; assert.strictEqual(ax.plotKey, 'deliverability'); assert.ok(ax.scaleX.max > 2404.6 && ax.scaleY.max >= 4200 && ax.scaleY.min === 0);
+    assert.strictEqual(el(app, 'prism_dl_table').querySelectorAll('tbody tr').length, 11); assert.ok(el(app, 'prism_dl_pr').getAttribute('data-wts-entry'));
+    app.input('prism_dl_fe', '0.8'); assert.strictEqual(old(out), 'true|An input changed. Press Compute IPR again.'); app.click('prism_dl_run'); app.flush(200); assert.strictEqual(old(el(app, 'prism_dl_out')), 'false|'); assert.ok(txt(el(app, 'prism_dl_out')).indexOf('0.8 (entered') !== -1 || /0\.8 \(/.test(txt(el(app, 'prism_dl_out'))));
+    await decline(app); W.PRiSM_showView(3, 'mb'); app.flush(200); const press = (t) => { app.findAll('#prism_main [data-mb-act]').filter((b) => txt(b) === t)[0].click(); app.flush(200); };
+    press('Example table'); press('Run'); const res = () => app.document.querySelector('#prism_main [data-mb=res]'); assert.includes(txt(res()), '299.32 MMSTB'); app.input('prism_mb_Boi', '1.32'); assert.strictEqual(old(res()), 'true|An input changed. Press Run again.'); press('Run'); assert.strictEqual(old(res()), 'false|');
+    await dfit(app, 'reference'); W.PRiSM_showView(4, 'dfit-leakoff'); app.flush(200); app.click('prism_dfit_lk_sim'); app.flush(300); const lk = () => el(app, 'prism_dfit_lk_out'); assert.strictEqual(old(lk()), 'false|');
+    app.input('prism_dfit_sb_V', '30'); assert.strictEqual(old(lk()), 'true|An input changed. Press Simulate again.'); app.click('prism_dfit_lk_sim'); app.flush(300); assert.strictEqual(old(lk()), 'false|'); assert.includes(txt(lk()), '30.00');
+  } },
+  { name: 'PF11 the drawer of a DFIT: five tools, the search finds the others and the small tabs under their DFIT names', wp: WP, integration: true, timeoutMs: 120000, async run(app, assert) {
+    await dfit(app); app.win.PRiSM_openTools(); app.flush(100); const vis = () => app.findAll('#prism_tools_list [data-tool]').filter((b) => b.style.display !== 'none');
+    assert.strictEqual(vis().map((b) => b.getAttribute('data-tool')).sort().join(' '), 'dfit-designer dfit-notes dfit-replay dfit-sandbox pvt');
+    const find = (q) => { const s = el(app, 'prism_tools_search'); s.value = q; s.oninput(); return vis().map((b) => txt(b)); };
+    assert.ok(find('tide').length >= 1, 'a tool that has no place in a DFIT is still found'); assert.ok(find('crop').some((t) => /① Data & events ▸ Trim/.test(t)), find('crop').join(' / ')); assert.strictEqual(find('zzz').length, 0);
+    find('design'); app.findAll('#prism_tools_list [data-tool=dfit-designer]')[0].click(); app.flush(100); assert.strictEqual(el(app, 'prism_tools_drawer').getAttribute('data-help'), 'dfit-designer');
+  } },
+  { name: 'PF12 the title line of a DFIT speaks of the DFIT: a fit of rate data before it does not make its result old; labels of the designer keep small Greek letters', wp: WP, integration: true, timeoutMs: 120000, async run(app, assert) {
+    await decline(app); const chip = () => txt(app.document.getElementById('pgStaleChip')), st = () => app.win.WTS_ui && app.win.PRiSM_getLastFit().stale;
+    await dfit(app, 'reference'); app.hook.nav && app.flush(200); assert.strictEqual(st(), true, 'the decline fit belongs to other data'); app.win.dispatchEvent(new app.win.Event('prism:model-changed')); app.flush(200); assert.strictEqual(chip(), '');
+    enter(app, 'closure', '6900'); app.win.PRiSM_showView(3, 'dfit-closure'); app.flush(200); assert.match(txt(el(app, 'prism_dfit_rail_t')), /Closure psia6,900 ?by hand/);
+    app.win.PRiSM_openTools('dfit-designer'); app.flush(100); assert.ok(app.find('.prism-dfit-dr label[for=prism_dfit_dr_mu10]'), 'the class that keeps μ small'); app.click('prism_tools_close');
+  } },
+];
