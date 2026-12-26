@@ -56,7 +56,7 @@ const b1 = (o) => ['bottles', sq('bottles', o, 'sq_bid1')], none = {}; [1, 2, 3,
 const sepqc = {
   topics: ['rates', 'bottles', 'unc', 'mpfm'],
   states: [['rates', sq('rates', {}, 'sq_psep')], ['rates', sq('rates', { sq_sgf: 0.75, sq_shrm: 'user' }, 'sq_psep')], ['rates', sq('rates', { sq_mtype: 'mass' }, 'sq_psep')],
-    b1({}), b1({ sq_bpo1: 400, sq_bto1: 120, sq_bps2: 450, sq_bpo2: 560, sq_bsg3: 0.8, sq_bps3: 470 }), b1({ sq_bps1: '', sq_bsg4: '', sq_bps2: 560 }), b1(Object.assign({ sq_sgl: 0.75 }, none)), b1({ sq_sgf: 0.75, sq_bpo1: 540 }), b1({ sq_sgf: 0.75 }),
+    ['rates', sq('rates', { sq_bpo4: 200 }, 'sq_psep')], b1({}), b1({ sq_bpo4: 200 }), b1({ sq_bpo1: 400, sq_bto1: 120, sq_bps2: 450, sq_bpo2: 560, sq_bsg3: 0.8, sq_bps3: 470 }), b1({ sq_bps1: '', sq_bsg4: '', sq_bps2: 560 }), b1(Object.assign({ sq_sgl: 0.75 }, none)), b1({ sq_sgf: 0.75, sq_bpo1: 540 }), b1({ sq_sgf: 0.75 }),
     ['unc', sq('unc', {}, 'sq_ugas')], ['mpfm', sq('mpfm', { sq_mpprev: -1, sq_mpdays: 30 }, 'sq_mpo')], ['mpfm', sq('mpfm', { sq_mpo: 1800, sq_bpm: 14.73 }, 'sq_mpo')], ['mpfm', sq('mpfm', { sq_mpu: 0, sq_uoil: 0 }, 'sq_mpo')]],
   fields: { rates: /^sq_(psep|tsep|qg|qo|basis|api|mtype|sgf|sgl|shrm|shr|co2|h2s|n2|zf|zl)$/, bottles: /^sq_(b(id|k|po|to|ps|sg)\d|tol[os]|told)$/, unc: /^sq_(ugas|uoil|ua_\w+)$/, mpfm: /^sq_(mp\w+|sqw|uw|bt[ml]|bp[ml])$/ },
   menus: menu, after: folds, old: [],

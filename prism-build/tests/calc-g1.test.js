@@ -550,10 +550,10 @@ module.exports = [
       assert.includes(rvText(app, 'ms_res', 'Metered Volume'), 'bbl');
       set(app, { ms_sf: 40 });
       app.win.calcMCFShr();
-      assert.includes(errText(app, 'ms_res'), 'final level must be above');
+      assert.includes(errText(app, 'ms_res'), 'Volume at the end must be above');
       set(app, { ms_sf: 60, ms_ss: 61 });
       app.win.calcMCFShr();
-      assert.includes(errText(app, 'ms_res'), 'Stabilized level must lie between');
+      assert.includes(errText(app, 'ms_res'), 'Volume when stable must lie between');
       set(app, { ms_ss: '' });
       app.win.calcMCFShr();
       assert.includes(errText(app, 'ms_res'), 'is required');

@@ -7,7 +7,7 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-oilmeter', routes: ['mcfshr', 'oilgas', 'solgor', 'turbmeter'], build: function () {
 return { guides: {
 
-oilgas: { route: 'oilgas', reviewed: 'v6.6', reviewedSrc: '9d720935', units: 'dual', keywords: ['GOR', 'CGR', 'meter', 'VCF', 'shrinkage', 'separator reading', 'next reading'],
+oilgas: { route: 'oilgas', reviewed: 'v6.6', reviewedSrc: '33e57bf5', units: 'dual', keywords: ['GOR', 'CGR', 'meter', 'VCF', 'shrinkage', 'separator reading', 'next reading'],
 purpose: 'Oil rate from two meter readings, orifice gas rate and their ratio, for one reading at the separator.',
 notDocumented: [{ id: 'og_ps_go', why: 'button, described at the step start' }, { id: 'og_next', why: 'button, described in the quick start' }], boldExempt: ['Append rate step to PRiSM'],
 topics: [{ id: 'oilgas', title: 'Oil and gas rate', alias: ['page'],
@@ -42,7 +42,7 @@ refs: [{ std: 'API MPMS Ch. 11.1', note: 'API gravity and volume correction' }, 
 shots: [{ id: 'view', view: 'both', alt: 'Oil & Gas Rate: four answers on top, readings at the left, results at the right', caption: 'The page as it opens', callouts: [{ sel: '#og_m1', n: 1 }] },
 { id: 'gas', view: 'desktop', target: '#pgBody .wts-in', alt: 'The readings of oil and gas, and what is set once per test', caption: 'The fields', callouts: [{ sel: '#og_dp', n: 2 }] }, { id: 'res', view: 'desktop', target: '#og_res', alt: 'Combined Results: oil, gas, GOR, CGR', caption: 'Results for the values the page opens with', callouts: [] }] },
 
-mcfshr: { route: 'mcfshr', reviewed: 'v6.6', reviewedSrc: 'fc682aa9', units: 'dual', keywords: ['meter correction factor', 'shrinkage', 'surge tank', 'tank check', 'strapping table'],
+mcfshr: { route: 'mcfshr', reviewed: 'v6.6', reviewedSrc: 'cb02f52a', units: 'dual', keywords: ['meter correction factor', 'shrinkage', 'surge tank', 'tank check', 'strapping table'],
 purpose: 'Checks the oil meter against the surge tank and measures how much the oil shrinks in the tank.',
 topics: [{ id: 'mcfshr', title: 'Meter factor and shrinkage', alias: ['page'],
 quick: ['Line the oil meter up to the tank. Note meter and tank together: **Reading at the start** and **Volume at the start**.', 'Fill for a while, stop, and note both again: **Reading at the end** and **Volume at the end**.',
@@ -90,7 +90,7 @@ refs: [{ std: 'API MPMS Ch. 5.3', note: 'turbine meters, back pressure' }], rela
 shots: [{ id: 'view', view: 'both', alt: 'Turbine Meter: liquid, flow and pressure at the left, the selected meter at the right', caption: 'The page as it opens', callouts: [{ sel: '#tm_liq', n: 1 }, { sel: '#tm_qmin', n: 2 }] },
 { id: 'res', view: 'desktop', alt: 'Selected meter with its margins', caption: 'Results for the values the page opens with', target: '#tm_res .rbox', callouts: [{ sel: '#tm_res .rbox .rrow', n: 3 }] }] },
 
-solgor: { route: 'solgor', reviewed: 'v6.6', reviewedSrc: '44f05675', units: 'dual', keywords: ['Rs', 'solution gas', 'gas-oil ratio', 'tank gas', 'flash gas'],
+solgor: { route: 'solgor', reviewed: 'v6.6', reviewedSrc: 'e2e33238', units: 'dual', keywords: ['Rs', 'solution gas', 'gas-oil ratio', 'tank gas', 'flash gas'],
 purpose: 'How much gas is still dissolved in the separator oil: the gas that comes out later in the tank.',
 topics: [{ id: 'solgor', title: 'Gas left in the oil', alias: ['page'],
 quick: ['Type **Separator Pressure** and **Oil Line Temperature**, where the oil leaves the separator.', 'Type **Gas Gravity** and **Oil gravity at 60 °F**.',

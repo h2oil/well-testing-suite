@@ -483,7 +483,12 @@
     }
 
     // limits in a message: in the units of the page
-    function _inUnits(t) { if (!_metric()) return t; return t.replace(/between ([-\d.,]+) and ([\d.,]+) (psig|°F)/g, function (m, a, b, u) { var c = u === 'psig' ? 'pressureG' : 'temperature', x = function (v) { return _fmt(G.WTS_units.format(+v.replace(/,/g, ''), c).value, 0); }; return 'between ' + x(a) + ' and ' + x(b) + ' ' + _lab(c, u); }); }
+    function _inUnits(t) { t = t.replace(/^Audit trail: /, 'Oil rate chain: '); if (!_metric()) return t; return t.replace(/between ([-\d.,]+) and ([\d.,]+) (psig|°F)/g, function (m, a, b, u) { var c = u === 'psig' ? 'pressureG' : 'temperature', x = function (v) { return _fmt(G.WTS_units.format(+v.replace(/,/g, ''), c).value, 0); }; return 'between ' + x(a) + ' and ' + x(b) + ' ' + _lab(c, u); }); }
+    // the cells of a run that are empty or outside their limits
+    function _wrongCells(n) {
+        var out = [['iv', 0, Infinity], ['tp', -40, 300], ['pp', 0, 3000], ['tm', -40, 300], ['pm', 0, 3000]].filter(function (c) { var v = _num('pv_' + c[0] + n); return !(_fin(v) && v >= c[1] && v <= c[2]) || (c[0] === 'iv' && !(v > 0)); }).map(function (c) { return 'pv_' + c[0] + n; });
+        return out.length ? out : ['pv_iv' + n];
+    }
     var _last = null;      // the result on the page: answers and error list read it
     function _calcImpl() {
         var root = _byId('pv_root'), res = _byId('pv_res');
@@ -497,7 +502,7 @@
             var items = r.errors.map(function (e) { return '<li>' + _inUnits(e).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</li>'; }).join('');
             r.bad.forEach(function (k) {
                 var m = /^run(\d+)$/.exec(k);
-                var ids = m ? ['pv_iv' + m[1], 'pv_tp' + m[1], 'pv_pp' + m[1], 'pv_tm' + m[1], 'pv_pm' + m[1]] : [IDS[k]];
+                var ids = m ? _wrongCells(m[1]) : [IDS[k]];
                 ids.forEach(function (id) { var el = _byId(id); if (el && el.classList) el.classList.add('input-err'); });
             });
             if (res) { res.innerHTML = '<div class="val-error"><strong>Please fix the following:</strong><ul>' + items + '</ul></div>'; res.setAttribute('data-done', '1'); } var unc0 = _byId('pv_unc'); if (unc0) unc0.innerHTML = '';
@@ -514,6 +519,7 @@
         if (res) { res.innerHTML = _resultsHtml(r); res.setAttribute('data-done', '1'); }
         // 5.0 (L2): the rate-uncertainty box sits beside the results (#pv_unc), so the result tables above are unchanged
         var unc = _byId('pv_unc'); if (unc) unc.innerHTML = _uncHtml(r);
+        if (unc && _frame() && G.WTS_gridPaste) [].forEach.call(unc.querySelectorAll('.rbox>div'), function (d) { if (/^⚠ Screening estimate/.test(d.textContent)) G.WTS_gridPaste.aside(d, 'Screening estimate, provisional'); });      // a note that always stands there is no warning
         return r;
     }
     G.calcProving = function () { return _canon(_calcImpl); };
@@ -618,7 +624,7 @@
             _fg('pv_u_bsw', 'BS&W U95 (% of the BS&W value)', String(DU.bsw)) +
             _fg('pv_u_shr', 'Shrinkage U95 (%)', String(DU.shr)) +
             _fg('pv_u_pl', 'Line pressure U95 (% of absolute, with CPL)', String(DU.pLine)) +
-            '</div><div class="info-bar" style="margin-top:8px">The budget perturbs the audit-trail chain above (each input ± its uncertainty) and combines the rows as a root sum of squares, k = 2. Your judgement sets the input uncertainties.</div></div>';
+            '</div><div class="info-bar" style="margin-top:8px">The budget perturbs the chain of the tab Oil rate chain (each input ± its uncertainty) and combines the rows as a root sum of squares, k = 2. Your judgement sets the input uncertainties.</div></div>';
         h += '</div><div style="min-width:0"><div id="pv_res"></div><div id="pv_unc"></div></div></div></div>';
         return h;
     }
@@ -651,9 +657,10 @@
     function _tab(t) { var F = _frame(); if (F) F.tab(t); }
     function _rules(e) {
         var m = /^pv_(iv|tp|pp|tm|pm)(\d+)$/.exec(e.id); if (m) return m[1] === 'iv' ? ['Meter volume of run ' + m[2], 0, Infinity, '', { above: true, blank: true }] : /t/.test(m[1]) ? [(m[1] === 'tp' ? 'Prover' : 'Meter') + ' temperature of run ' + m[2], -40, 300, '', { blank: true }] : [(m[1] === 'pp' ? 'Prover' : 'Meter') + ' pressure of run ' + m[2], 0, 3000, '', { blank: true }];
-        if (/^pv_u_/.test(e.id)) return ['This uncertainty', 0, Infinity, '%', { blank: true }];
+        if (/^pv_u_/.test(e.id)) return [U_NAME[e.id] + ' U95', 0, Infinity, '%', { blank: true }];
         return RULES[e.id];
     }
+    var U_NAME = { pv_u_iv: 'Indicated volume', pv_u_mf: 'Meter factor', pv_u_tl: 'Line temperature', pv_u_api: 'Observed API', pv_u_bsw: 'BS&W', pv_u_shr: 'Shrinkage', pv_u_pl: 'Line pressure' };
     var RULES = { pv_api: ['Observed gravity', 0, 100], pv_th: ['Hydrometer temperature', 0, 300], pv_pe: ['Equilibrium vapour pressure', -14.696, 1000], pv_bpv: ['Prover base volume', 0, 10000, '', { above: true }], pv_pid: ['Prover inside diameter', 0, 60, '', { above: true }], pv_wall: ['Prover wall thickness', 0, Infinity, '', { above: true }],
         pv_prev: ['Previous meter factor', 0.5, 1.5, '', { above: true, blank: true }], pv_mft: ['Meter-factor change limit', 0, 10, '%', { above: true }], pv_to: ['Opening meter reading', -Infinity, Infinity], pv_tc: ['Closing meter reading', -Infinity, Infinity], pv_ttm: ['Average meter temperature', -40, 300], pv_tpm: ['Average meter pressure', 0, 3000],
         pv_tsw: ['S&W', 0, 99.99, '%'], pv_tmf: ['Meter factor', 0.5, 1.5, '', { above: true, blank: true }], pv_aint: ['Interval', 0, Infinity, '', { above: true }], pv_aapi: ['API gravity', 0, 100, '', { above: true }], pv_aht: ['Hydrometer temperature', -459.67, Infinity], pv_am0: ['Previous meter', -Infinity, Infinity], pv_am1: ['Current meter', -Infinity, Infinity],
@@ -666,13 +673,15 @@
             { label: 'Net std volume', value: t ? _u(t.nsv, 'volume', 2, 'bbl', 2) : '—', open: 'ticket', title: 'Net standard volume of the ticket' },
             { label: 'Net oil', value: a ? _u(a.rate, 'liquidRate', 1, 'BPD', 2) : '—', open: 'chain', title: 'Net oil rate of the oil rate chain' }];
     }
+    function _write(t, v, none) { return (G.WTS_gridPaste ? G.WTS_gridPaste.write : G.WTS_perfkit.change)(t, v, none); }
     // the example: the values the page opens with
     function _example() {
         var v = { pv_grp: 'crude', pv_api: 32.5, pv_th: 75, pv_pe: 0, pv_bpv: 50, pv_steel: 'cs', pv_pid: 15.25, pv_wall: 0.375, pv_prev: 1.0005, pv_mft: 0.25 };
         for (var k = 1; k <= NR; k++) RUN_K.forEach(function (x, c) { var d = DEF_RUNS[k - 1]; v['pv_' + x + k] = d ? d[c] : ''; });
-        G.WTS_perfkit.change('Example: five runs with their liquid and prover. Your values came out of the fields.', v, 'The example stands there already'); _tab('runs');
+        _write('Example: five runs with their liquid and prover. Your values came out of the fields.', v, 'The example stands there already'); _tab('runs');
     }
-    function _clear() { var v = {}; _runIds().forEach(function (i) { v[i] = ''; }); G.WTS_perfkit.change('The runs are cleared. Liquid, prover and limits stay.', v, 'There is no run to clear'); _tab('runs'); }
+    function _clear() { var v = {}; _runIds().forEach(function (i) { v[i] = ''; }); _write('The runs are cleared. Liquid, prover and limits stay.', v, 'There is no run to clear'); _tab('runs'); }
+    function _shown(id) { var U = G.WTS_units, e = _byId(id), c = e.getAttribute('data-wts-unit-cat'), v = U.displayValue(e), n = parseFloat(v); return (isFinite(n) ? String(+n.toPrecision(6)) : '?') + (c ? ' ' + U.label(c) : ''); }
     // rows a tester rarely looks at stand in a fold of the box: order and rows of the report stay
     function _after(F) {
         var res = _byId('pv_res'), box = [].filter.call(res.children, function (b) { var t = b.querySelector('.rbox-title'); return t && /^\s*Meter Proving/.test(t.textContent); })[0], UI = G.WTS_ui, rows = box ? [].filter.call(box.children, function (x) { return x.classList.contains('rrow'); }) : [];
@@ -682,6 +691,7 @@
             box.insertBefore(d, rows[i]); rows.slice(i, z + 1).forEach(function (x) { d.lastChild.appendChild(x); }); box.style.display = 'flex'; box.style.flexDirection = 'column'; d.style.order = '2'; UI.fold(d, { key: 'proving_avg' });
         }
         var u = _byId('pv_unc'); if (u && !u.firstElementChild && _last && _last.ok) u.innerHTML = '<div class="pgk-wait rp-skip" data-wts-pane="unc">No budget: the oil rate chain has no result yet.</div>';
+        var P = G.WTS_gridPaste; if (P) { P.closed('pv_bpv', _shown('pv_bpv') + ' · limit ' + _shown('pv_mft')); P.lists(F.root, { pv_grp: 142 }); P.wrong(F); }
         var li = res.querySelectorAll('.val-error li'); [].forEach.call(li, function (l, k) { l.setAttribute('data-k', (_last && _last.keys && _last.keys[k]) || ''); });
     }
     function _mount(root) {
@@ -689,11 +699,12 @@
         K.pasteGrid(t, { what: 'runs', down: true }); if (P) root.insertAdjacentHTML('beforeend', P.box('pv', 'Prover runs from a table', 'One row per run: meter volume, prover T, prover P, meter T, meter P. A heading may name the columns in any order and give their units (<b>Prover P (bar)</b>); without units the numbers are read in the units of the table. Up to ' + NR + ' runs; they take the place of the runs that stand there.'));
         var bx = _byId('pv_pastebox'), F = K.mount('proving', root, FORM); if (!F) { if (bx) bx.remove(); return; } if (bx) { bx.firstChild.setAttribute('data-help', 'runs'); root.appendChild(bx); }
         PASTE = P ? P.mount({ id: 'pv', table: t, cols: RUN_COLS, max: NR, what: ['run', 'runs'], ids: function (r, c) { return 'pv_' + RUN_K[c] + (r + 1); }, done: function () { _tab('runs'); } }) : null;
+        ['pv_to', 'pv_aint', 'pv_u_iv'].forEach(function (i) { var g = _byId(i).closest('.fg'); if (g) g.style.gridTemplateColumns = 'repeat(auto-fit,minmax(min(100%,290px),1fr))'; });      // long names: two columns only where they keep to two lines
         F.rows[0].b.style.display = 'none';                         // "+ Run" stands in the bar
         var ck = _byId('pv_round'); if (ck) ck.style.cssText = 'width:20px;height:24px;justify-self:start';
         var m = _byId('pv_copymsg'); if (m) m.classList.add('wts-pane-off');      // says what the old Copy button did
         root.addEventListener('click', function (e) {              // a line of the error list leads to its own field, also on another tab
-            var l = e.target && e.target.closest ? e.target.closest('.val-error li') : null, k = l && l.getAttribute('data-k'); if (!k) return; var q = /^run(\d+)$/.exec(k), i = q ? RUN_K.map(function (x) { return 'pv_' + x + q[1]; }).filter(function (id) { var x = _byId(id); return x && (x.value === '' || !(+x.value >= 0)); })[0] || 'pv_iv' + q[1] : IDS[k], x = _byId(i); if (!x) return;
+            var l = e.target && e.target.closest ? e.target.closest('.val-error li') : null, k = l && l.getAttribute('data-k'); if (!k) return; var q = /^run(\d+)$/.exec(k), i = q ? RUN_K.map(function (x) { return 'pv_' + x + q[1]; }).filter(function (id) { return _byId(id).classList.contains('input-err'); })[0] || 'pv_iv' + q[1] : IDS[k], x = _byId(i); if (!x) return;
             e.stopPropagation(); G.WTS_panes.reveal(x, { focus: true, ring: true });
         }, true);
     }
@@ -702,10 +713,10 @@
         tabs: [{ id: 'runs', label: 'Prover runs' }, { id: 'ticket', label: 'Ticket volume' }, { id: 'chain', label: 'Oil rate chain' }, { id: 'unc', label: 'Uncertainty' }],
         answers: _answers, rules: _rules, after: _after,
         left: [{ tab: 'runs', card: 'Prover Runs', add: 'Run', note: 'Which runs count' },
-            { tab: 'ticket', card: 'Measurement Ticket', fw: 116 }, { tab: 'chain', card: 'Oil & Gas BS&W', fw: 116 }, { tab: 'unc', card: 'Rate Uncertainty', note: 'About these uncertainties' },
+            { tab: 'ticket', card: 'Measurement Ticket', fw: 108, cols: 2 }, { tab: 'chain', card: 'Oil & Gas BS&W', vh: true, fw: 94, cols: 2 }, { tab: 'unc', card: 'Rate Uncertainty', note: 'About these uncertainties', fw: 94, cols: 2 },
             { tab: 'runs ticket', head: 'Liquid', cols: 2, ids: ['pv_grp', 'pv_api', 'pv_th'], box: true }, { tab: 'runs ticket', fold: 'Vapour pressure and rounding', key: 'round', cols: 2, ids: ['pv_pe', 'pv_round'] },
             { tab: 'runs', cols: 2, ids: ['pv_prev'], box: true }, { tab: 'runs', fold: 'Prover and limit of the change', key: 'prover', cols: 2, ids: ['pv_bpv', 'pv_steel', 'pv_pid', 'pv_wall', 'pv_mft'] }],
-        short: { pv_grp: 'Commodity (MPMS 11.1)', pv_round: 'Round per MPMS 12.2', pv_prev: 'Previous meter factor', pv_pe: 'Equilibrium vapour pressure', pv_mft: 'Limit of the change', pv_ap: 'Line pressure for CPL', pv_agas: 'Gas rate for GOR', pv_tmf: 'Meter factor', pv_amf: 'Meter factor', pv_u_pl: 'Line pressure U95 (% of absolute)', pv_u_bsw: 'BS&W U95 (% of its value)', pv_u_tl: 'Line temperature U95 (% of absolute)' },
+        short: { pv_grp: 'Commodity (MPMS 11.1)', pv_round: 'Round per MPMS 12.2', pv_prev: 'Previous meter factor', pv_pe: 'Equilibrium vapour pressure', pv_mft: 'Limit of the change', pv_ap: 'Line pressure for CPL', pv_agas: 'Gas rate for GOR', pv_tmf: 'Meter factor', pv_amf: 'Meter factor', pv_u_pl: 'Line pressure U95 (% abs.)', pv_u_bsw: 'BS&W U95 (% of its value)', pv_u_tl: 'Line temperature U95 (% abs.)' },
         right: { runs: [{ box: 'Meter Proving', wide: true }, '-', { box: 'Method and limits', wide: true }], ticket: [{ box: 'Net Standard', wide: true }, { box: 'Liquid Properties', wide: true }, { box: 'Method and limits', wide: true }], chain: [{ box: 'Oil & Gas BS&W', wide: true }, '-', { box: 'Method and limits', wide: true }], unc: [{ box: 'Rate Uncertainty', wide: true }] },
         tables: [{ box: 'Meter Proving', cols: [0, 1, 8, 11, 12, 13] }],
         bar: {

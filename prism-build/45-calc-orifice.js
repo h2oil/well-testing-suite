@@ -260,7 +260,7 @@
         h += _field('op_P', 'Static (line) pressure (psig)', 500);
         h += _field('op_T', 'Flowing temperature (°F)', 80);
         // 5.0 (units-48-07, metering-i05): blank = the site setting (WTS_baseConditions.patm), else 14.696 — the one rule of every page
-        h += _field('op_patm', 'Local atmospheric pressure (psia)', '', ' min="4" max="16" placeholder="blank = site setting or 14.696"');
+        h += _field('op_patm', 'Local atmospheric pressure (psia)', '', ' min="4" max="16" placeholder="site" title="Empty = the site setting, or 14.696 psia without one"');
         h += '</div></div>';
         h += '<div class="card"><div class="card-title">Gas Composition</div><div class="fg">';
         h += _field('op_SG', 'Gas specific gravity (air = 1)', 0.65, ' min="0.5" max="1.8"');
@@ -325,12 +325,14 @@
     function _plateTable(F) {
         var tb = F.root.querySelector('#op_res table.dtable'), r = _plate(); if (!tb || !r) return;
         var box = tb.closest('.rbox'), all = box.querySelector('.pgk-col'), wide = !!F.all['Plate-Change'], ch = F.root.querySelector('#op_res .chart-wrap');
-        box.style.flex = wide ? '1 1 calc(100% - 8px)' : '1 1 372px'; if (ch) { ch.style.flex = wide ? '1 1 calc(100% - 8px)' : '1 1 240px'; ch.style.margin = '0 4px 8px'; }
+        box.style.flex = wide ? '1 1 calc(100% - 8px)' : _metric() ? '1 1 392px' : '1 1 372px'; if (ch) { ch.style.flex = wide ? '1 1 calc(100% - 8px)' : '1 1 210px'; ch.style.margin = '0 4px 8px'; }
         if (all && !all.__op) { all.__op = true; all.addEventListener('click', function () { F.__own = true; F.after(); }); }
+        var P = G.WTS_gridPaste, U = G.WTS_units; if (P && U) { var v = function (id) { return U.displayValue(_byId(id)) + ' ' + U.label(UNITS[id]); }; P.closed('op_Tb', _byId('op_sgb').value === 'ideal' ? 'ideal gravity · ' + v('op_Tb') : v('op_Tb') + ' · ' + v('op_Pb')); P.lists(F.root, { op_sgb: 100 }); }
         if (tb.querySelector('.op-go')) return;
+        var slim = !wide && box.clientWidth > 0 && box.clientWidth < 380, pad = slim ? '2px' : '4px';      // a phone: the row and its button fit
         [].forEach.call(tb.rows, function (tr, i) {
-            [].forEach.call(tr.cells, function (x) { x.style.paddingLeft = x.style.paddingRight = '5px'; }); if (!i) return; var c = tr.cells[1], d = parseFloat(c.textContent), b = document.createElement('button'); tr.cells[0].style.whiteSpace = c.style.whiteSpace = 'nowrap'; c.style.fontVariantNumeric = 'tabular-nums'; c.style.paddingTop = c.style.paddingBottom = '1px';
-            b.type = 'button'; b.className = 'wts-b pgk-col rp-skip op-go'; b.textContent = 'Use →'; b.title = 'Use the ' + _boreTxt(d) + ' plate on the AGA-3 page'; b.setAttribute('aria-label', b.title); b.setAttribute('data-rp-nosnap', ''); b.style.marginLeft = '6px';
+            [].forEach.call(tr.cells, function (x) { x.style.paddingLeft = x.style.paddingRight = pad; if (i) { x.style.whiteSpace = 'nowrap'; x.style.fontVariantNumeric = 'tabular-nums'; } }); if (!i) { if (!slim) tr.cells[5].style.minWidth = '62px'; return; } var c = tr.cells[6], d = parseFloat(tr.cells[1].textContent), b = document.createElement('button'); c.style.paddingTop = c.style.paddingBottom = '1px'; c.style.paddingRight = '0';
+            b.type = 'button'; b.className = 'wts-b pgk-col rp-skip op-go'; b.textContent = slim ? '→' : 'Use →'; b.title = 'Use the ' + _boreTxt(d) + ' plate on the AGA-3 page'; b.setAttribute('aria-label', b.title); b.setAttribute('data-rp-nosnap', ''); b.style.cssText = slim ? 'margin:0 0 0 2px;min-width:36px;padding:0' : 'margin:0 0 0 4px'; var n = document.createElement('span'); n.style.cssText = 'display:inline-block;min-width:' + (_metric() ? 50 : 42) + 'px'; while (c.firstChild) n.appendChild(c.firstChild); c.appendChild(n);
             b.addEventListener('click', function () { _toAga3(d); }); c.appendChild(b);
         });
     }
@@ -451,7 +453,8 @@
         ds.push({ label: _fmt(r.hi, 0) + ' % limit', color: '#8b949e', data: [{ x: 0, y: r.hi }, { x: xm, y: r.hi }], points: false, dash: [6, 4], width: 1 });
         ds.push({ label: 'Target rate', color: '#d2a8ff', data: [{ x: _dv(r.q, 'gasRateSmall'), y: 0 }, { x: _dv(r.q, 'gasRateSmall'), y: 100 }], points: false, dash: [3, 3], width: 1 });
         try {
-            var opt = { xLabel: 'Gas rate (' + _lab('gasRateSmall', 'MSCFD') + ')', yLabel: 'DP (% of range)', xMin: 0, yMin: 0, yMax: 100, xDec: 0, yDec: 0 }, draw = function (c) { drawLineChart(c, ds, opt); };
+            var opt = { xLabel: 'Gas rate (' + _lab('gasRateSmall', 'MSCFD') + ')', yLabel: 'DP (% of range)', xMin: 0, yMin: 0, yMax: 100, xDec: 0, yDec: 0 }, mm = ds.map(function (x) { return x.label.replace(/ [\d.]+" \(([\d.]+ mm)\)$/, ' $1'); }),
+                draw = function (c) { if (c.width / Math.max(1, G.devicePixelRatio || 1) > 330) { drawLineChart(c, ds, opt); return; } drawLineChart(c, ds.map(function (x, i) { return Object.assign({}, x, { label: mm[i] }); }), opt); var t = c.__wtsSeries; if (t && t.datasets) t.datasets.forEach(function (x, i) { x.label = ds[i].label; }); };      // a small chart: one unit in its legend; the workbook keeps the whole name
             if (G.WTS_pageKit && G.WTS_pageKit.chart) G.WTS_pageKit.chart(cv, draw); else draw(cv);
         } catch (e) { /* chart is cosmetic */ }
     }
