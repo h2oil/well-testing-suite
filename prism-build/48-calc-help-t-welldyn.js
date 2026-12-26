@@ -10,7 +10,7 @@ function F(l) { return l.map(function (r) { var a = r.split('~'); return [a[1], 
 function ex(title, name, setup, result) { return { title: title, noLoad: 1, setup: setup, result: result, check: { kind: 'flow', name: name } }; }
 function shot(id, view, t, alt, a, sc) { return { id: id, view: view, target: t, alt: alt, caption: alt, setup: [{ action: 'welldynRun', args: a }, { scroll: sc }] }; }
 var GAS = 'The gas example of [[wellperf]]: [[glossary#bean|bean]] 24, separator {{800|pressureG}}, reservoir {{5000|pressureA}}.', OIL = 'The oil example of [[wellperf]]: bean 32, separator {{100|pressureG}}, reservoir {{3000|pressureA}}.';
-return { guides: { welldyn: { route: 'welldyn', reviewed: 'v6.5', reviewedSrc: '8fbf3cd0', units: 'dual',
+return { guides: { welldyn: { route: 'welldyn', reviewed: 'v6.5', reviewedSrc: '6be684fc', units: 'dual',
 keywords: ['transient', 'liquid loading', 'unloading', 'shut-in', 'start-up', 'gas lift', 'ESP', 'replay', 'simulation in time'],
 purpose: 'Plays the well of Nodal Analysis in time: start-up, choke changes, shut-in, loading and unloading, foamer, cycles, gas lift and ESP.',
 notDocumented: [{ pattern: '^wd_csv_(to|every)$', why: 'explained with From of the same row' }],
@@ -94,7 +94,7 @@ problems: ['The state stays Shut in~A static well starts shut. Press **Open**, o
 related: ['welldyn:reservoir', 'welldyn:events', 'glossary#driftflux'] },
 
 { id: 'events', title: 'Plan events in time', keywords: ['schedule', 'bean change', 'shut-in time', 'programme'],
-quick: ['Type the time in hours under **At (h)**, counted from the start of the run.', 'Pick the **Event**, for example Bean or Shut in.', 'Type the **Value**, with a unit of your own if you like (60 bar), and press **Add** or Enter.', 'Press **▶**. The well follows the list by itself.', 'The ✕ takes a planned event out, **Undo** brings it back.'],
+quick: ['Type the time in hours under **At (h)**, counted from the start of the run.', 'Pick the **Event**, for example Bean or Shut in.', 'Type the **Value**, a unit of your own after it if you like, and press **Add** or Enter.', 'Press **▶**. The well follows the list by itself.', 'The ✕ takes a planned event out, **Undo** brings it back.'],
 inputs: F(['ev_t~At~~Hours from the start, 0 or more. One and a half hours is 1.5. A time the run has passed is refused.', 'ev_type~Event~Bean~Bean, Shut in, Open, separator, foamer, lift gas or pump speed.', 'ev_v~Value~~The new value, not the change. Its unit stands at the field. Shut in and Open need none.']),
 outputs: ['Time and Event~What happens when. A change made in the strip stands here too.', 'Source~“scenario” came with the scenario, “user” is yours, “controller” is the intermittent programme or a pump trip.', 'applied~The well has done it.', 'ignored~The well cannot do it, and the words say why.', '(events edited)~Behind the name of the scenario: the list is no longer the one it came with.'],
 verdicts: ['⚠~Not used in this run~The event stands in the list, but this well has no choke, lift gas or pump for it. Take it out.'],

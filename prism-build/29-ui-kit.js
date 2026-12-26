@@ -237,8 +237,8 @@
   // together: a finished entry only waits; Enter in any cell or the button sends all waiting cells in one go to onSet([{key, el, from, to, auto}]); no 'change' reaches the page.
   var STRIPS = [];
   // The first press into a number field marks what stands in it, so the next digits take its place ("4350" typed over never becomes "43504400"); a second one
-  // sets the caret, a drag marks what it marks. A press on the name of the field counts too, and so does the press after a finished or refused entry or one with a
-  // unit, where the focus stayed in the field or a program gave it back: the number that stands there is the one that is set, and the next digits replace it. Whether the user has dragged is read from the way of the pointer: the browser counts the marked number of a field that was left as the selection of
+  // sets the caret, a drag marks what it marks. A press on the name of the field counts too, and the press after a refused entry, where the focus stayed in the
+  // field. Whether the user has dragged is read from the way of the pointer: the browser counts the marked number of a field that was left as the selection of
   // the page. A number still marked from before would get its caret only after the click: the old mark goes with the press, and the new one is set once more after it.
   function MARKPRESS(root) {
     if (!root || root.__wtsMark || !root.addEventListener) return; root.__wtsMark = true;
@@ -248,14 +248,12 @@
       p = num(t) && (D.activeElement !== t || t.__again) ? { el: t, x: e.clientX || 0, y: e.clientY || 0 } : null;
       if (p && G.getSelection) { var s = G.getSelection(); if (s && s.removeAllRanges) s.removeAllRanges(); }
     });
-    root.addEventListener('focusin', function (e) { e.target.__again = true; }, true);
-    root.addEventListener('change', function (e) { e.target.__again = true; }, true);
-    root.addEventListener('input', function (e) { if (!mine) e.target.__again = false; }, true);      // typing; not what the kit gives back
+    root.addEventListener('input', function (e) { e.target.__again = false; }, true);
     root.addEventListener('click', function (e) {
       var t = e.target, q = p; p = null; if (t !== (q && q.el) && t.closest && t.closest('label')) { p = q; return; }      // a press on the name: the browser presses its field next
       if (q && t !== q.el && t.contains && t.contains(q.el)) t = q.el;      // the page moved under the press: the field has the focus all the same
-      if (!q || q.el !== t || D.activeElement !== t) return; t.__again = false; if (Math.abs((e.clientX || 0) - q.x) > 4 || Math.abs((e.clientY || 0) - q.y) > 4) return;
-      t.select(); var v = shown(t); setTimeout(function () { if (D.activeElement === t && shown(t) === v) t.select(); }, 0);
+      if (!q || q.el !== t || D.activeElement !== t || Math.abs((e.clientX || 0) - q.x) > 4 || Math.abs((e.clientY || 0) - q.y) > 4) return;
+      t.__again = false; t.select(); var v = shown(t); setTimeout(function () { if (D.activeElement === t && shown(t) === v) t.select(); }, 0);
     });
   }
   // the width in which a cell shows its name and its whole number: [needs, is cut now]
@@ -307,7 +305,7 @@
     S.outside = function (t) { [].forEach.call(el.querySelectorAll('.wts-cell.is-open'), function (w) { if (!w.contains(t)) S.cell(w, false); }); };
     var box = null; if (o.together) { box = mk('div', 'wts-setbox rp-skip', '<div hidden role="status"><span></span><button type="button" class="wts-b wts-b--main">Set</button></div>'); el.after(box); box.querySelector('button').addEventListener('click', function () { send(); }); }
     function look(t, st, say) {                        // st: '' | 'pending' | 'set'
-      var c = cellOf(t); if (!c) return; c.classList.toggle('is-pending', st === 'pending'); c.classList.toggle('is-set', st === 'set'); if (st === 'set') t.__again = true; c.classList.remove('is-narrow'); if (st === 'set') { var l = c.querySelector('label'); if (l && l.scrollWidth > l.clientWidth + 1) c.classList.add('is-narrow'); } if (say) c.setAttribute('data-say', say); else c.removeAttribute('data-say');
+      var c = cellOf(t); if (!c) return; c.classList.toggle('is-pending', st === 'pending'); c.classList.toggle('is-set', st === 'set'); c.classList.remove('is-narrow'); if (st === 'set') { var l = c.querySelector('label'); if (l && l.scrollWidth > l.clientWidth + 1) c.classList.add('is-narrow'); } if (say) c.setAttribute('data-say', say); else c.removeAttribute('data-say');
     }
     function count() { if (!box) return; var n = wait.filter(function (w) { return !w.auto; }).length || wait.length, d = box.firstChild; d.hidden = !n; if (n) { d.firstChild.textContent = 'Enter sets ' + (n === 1 ? 'it' : 'them'); d.lastChild.textContent = n === 1 ? 'Set 1 value' : 'Set ' + n + ' values'; } }
     function paint(t) {                                // after each key
@@ -372,20 +370,11 @@
     TIDY(); STRIPS.push(S); S.layout(); return S;
   }
   if (HAS) D.addEventListener('wts:unit-system-changed', function () { STRIPS.forEach(function (s) { if (here(s.el)) s.units(); }); });
-  // the value that is set while another one is being typed, for the autosave; null = what stands in the field is set. A page whose rows wait for Enter too says so with data-entry on their root.
-  function committed(el) {
-    for (var i = 0; i < STRIPS.length; i++) if (STRIPS[i].el.contains(el)) return STRIPS[i].committed(el) || null;
-    return LASTF && LASTF.el === el && el.closest && el.closest('[data-entry]') && shown(el) !== LASTF.now.v ? { v: LASTF.now.v, memo: LASTF.now.memo } : null;
-  }
+  function committed(el) { for (var i = 0; i < STRIPS.length; i++) { var c = STRIPS[i].el.contains(el) && STRIPS[i].committed(el); if (c) return c; } return null; }
   function asSet(fn) { return STRIPS.filter(function (s) { return s.together && here(s.el) && s.waiting().length; }).reduce(function (f, s) { return function () { return s.asSet(f); }; }, fn)(); }      // a calculation that did not come from the strip
   // leave: true = the page or the well is left (said to the help panel first: an example it put into the fields goes out; a page adds to detail.left what was typed there
   // and never counted, as the line of the schematic does), 'units' = the unit system changes
-  // An entry that is refused because the page is left would be lost without a word (the note stands at a field that goes): it is said on the new page too. The press on the
-  // tab of another page takes the focus out of the field first, so a refusal of the same press counts as well (PRESS = number of the last press or key).
-  var LEFT = null, PRESS = 0, SAIDNO = null;
-  if (HAS) ['pointerdown', 'keydown'].forEach(function (t) { D.addEventListener(t, function () { PRESS++; }, true); });
-  function settle(leave) { var left = [], ev, a; LEFT = leave === true ? [] : null; if (LEFT && SAIDNO && SAIDNO.press === PRESS && here(SAIDNO.el)) LEFT.push(SAIDNO.say); if (leave === true && D && D.dispatchEvent && G.CustomEvent) { ev = new G.CustomEvent('wts:page-leave', { detail: { left: [] } }); D.dispatchEvent(ev); left = left.concat((ev.detail && ev.detail.left) || []); } STRIPS.forEach(function (s) { if (!here(s.el)) return; s.settle(); if (leave && s.together && s.waiting().length) left = left.concat(s.back()); }); a = D && D.activeElement; if (leave === true && a && a.matches && a.matches('#pgBody [data-entry] input')) a.blur();      // an open entry of a row counts too
-    left = left.concat(LEFT || []); LEFT = null; return left.length ? 'Not set: ' + left.join(', ') : null; }      // the caller shows the sentence with done() when the new page or unit stands (a page change clears an older message)
+  function settle(leave) { var left = [], ev; if (leave === true && D && D.dispatchEvent && G.CustomEvent) { ev = new G.CustomEvent('wts:page-leave', { detail: { left: [] } }); D.dispatchEvent(ev); left = left.concat((ev.detail && ev.detail.left) || []); } STRIPS.forEach(function (s) { if (!here(s.el)) return; s.settle(); if (leave && s.together && s.waiting().length) left = left.concat(s.back()); }); return left.length ? 'Not set: ' + left.join(', ') : null; }      // the caller shows the sentence with done() when the new page or unit stands (a page change clears an older message)
 
   // ── answers ──────────────────────────────────────────────────────────
   function ANSWERS(host, list, onPick) {                // list: [{label, value, st:'ok'|'warn'|'bad'|null, open, title, old}]
@@ -460,7 +449,7 @@
   // The line moves the page by its height. Leaving a field with a press on another control writes it in the middle of that press, and the press would end beside
   // what was aimed at: the line comes (or goes) when the finger or the button of the mouse is up again.
   var DOWN = 0, LATE = false;
-  if (HAS) { D.addEventListener('pointerdown', function () { DOWN = Date.now(); }, true); ['pointerup', 'pointercancel'].forEach(function (k) { D.addEventListener(k, function () { DOWN = 0; if (LATE) { LATE = false; setTimeout(NOTELINE, 40); } }, true); }); }      // only a line that waits needs the moment after the press
+  if (HAS) { D.addEventListener('pointerdown', function () { DOWN = Date.now(); }, true); ['pointerup', 'pointercancel'].forEach(function (k) { D.addEventListener(k, function () { setTimeout(function () { DOWN = 0; if (LATE) { LATE = false; NOTELINE(); } }, 40); }, true); }); }
   function NOTELINE() {
     var h = $('pgNote'); if (!h) { var b = $('pgBody'); if (!b || !b.parentNode) return; h = mk('div', 'pg-note rp-skip'); h.id = 'pgNote'; b.parentNode.insertBefore(h, b); } h.textContent = ''; var x = NOTES[0]; if (x && x.el) { h.setAttribute('role', 'status'); x.el.removeAttribute('style'); x.el.className = 'pg-note-in'; var s0 = x.el.querySelector('span'); if (s0) s0.title = s0.textContent; h.appendChild(x.el); } else if (x) { h.setAttribute('role', x.bad ? 'alert' : 'status'); var t = mk('span', 'pg-note-t'); t.textContent = x.text; t.title = x.text; h.appendChild(t); (x.actions || []).forEach(function (a) { var q = mk('button', 'wts-b'); q.type = 'button'; q.textContent = a.label; if (a.why) { q.disabled = true; q.title = a.why; } q.addEventListener('click', a.run); h.appendChild(q); }); var c = mk('button', 'wts-b wts-b--ic', '×'); c.type = 'button'; c.setAttribute('aria-label', 'Close'); c.addEventListener('click', function () { NOTE(x.id); }); h.appendChild(c); } REFIT();
   }
@@ -535,9 +524,9 @@
   }
   function grab(t) { return { v: shown(t), memo: memo(t) }; }
   function REFUSE(el, text) {
-    if (!el || refusing) return; SAIDNO = { el: el, press: PRESS, say: shown(el) + ' (' + text + ')' }; if (LEFT) LEFT.push(SAIDNO.say); var s = STRIPS.filter(function (x) { return x.el.contains(el); })[0], b = s && s.together && s.drop(el.id || el.getAttribute('data-k')) || s &&      /* a cell that waits goes back to the value that is set */ s.was.filter(function (w) { return w.el === el; })[0] || (LASTF && LASTF.el === el ? LASTF.prev : null);
+    if (!el || refusing) return; var s = STRIPS.filter(function (x) { return x.el.contains(el); })[0], b = s && s.together && s.drop(el.id || el.getAttribute('data-k')) || s &&      /* a cell that waits goes back to the value that is set */ s.was.filter(function (w) { return w.el === el; })[0] || (LASTF && LASTF.el === el ? LASTF.prev : null);
     refusing = true; try { giveBack(el, b, true); } finally { refusing = false; } LASTF = { el: el, prev: null, now: grab(el) }; if (s) { s.clear(el); s.bad = true; }
-    el.__again = true; if (D.activeElement === el && el.select) el.select();      // what is typed next replaces the old value; so does the next press into the field
+    if (D.activeElement === el && el.select) { el.select(); el.__again = true; }      // what is typed next replaces the old value; so does the next press into the field
     if (units()) units().entryNote(el, text); SAY(text);
     var P = SETS.filter(function (x) { return !x.sub && x.mark && x.marked && x.root.contains(el); })[0], id = P && P.paneOf(el);
     if (id) { var was = P.marked(id); REFUSED = { el: el, P: P, id: id, st: was.st, why: was.why }; P.mark(id, 'bad', text); }
