@@ -8,7 +8,7 @@
 //   FL6  Chemical Injection: one tile per line, the picked line alone speaks, lines added and taken out, a search or an error opens tab and line
 'use strict';
 const F = require('./_ui63-frame'), WP = 'V66F1';
-const ROUTES = ['lineheat', 'pipesz', 'pipelife'];
+const ROUTES = ['lineheat', 'pipesz', 'pipelife', 'hydrate'];
 const go = (app, r) => { app.hook.nav(r); app.flush(1200); };
 const model = (app) => { const m = JSON.parse(JSON.stringify(app.win.WTS_reportModel.page({}))); return JSON.stringify([m.title, m.inputs, m.results], (k, v) => (k === 'src' || k === 'w' || k === 'h' || k === 'series' ? undefined : v)); };
 const tables = (app) => { const d = app.win.WTS_pageResults(); return JSON.stringify([d.inputs, d.results]) + app.win.WTS_resultsToCSV(d).replace(/\d{4}-\d\d-\d\d[ T][\d:.Z]*/g, ''); };
@@ -74,6 +74,18 @@ module.exports = [
       enter(app, 'wts_pl_seg1_dp', '5000'); app.flush(300); assert.match(m(1, 'stat'), /✗ INSPECT NOW/, 'entered: the pressure of this segment, no longer the default'); enter(app, 'wts_pl_seg1_dp', ''); app.flush(300); assert.strictEqual(shown(app, 'wts_pl_seg1_dp'), '5000'); assert.match(m(1, 'stat'), /⚠ CHECK DESIGN P/, 'emptied: the default again, entered by nobody');
       enter(app, 'wts_pl_seg1_dp', '2900'); app.flush(300); assert.ok(!/PRESSURE/.test(m(1, 'stat'))); enter(app, 'wts_pl_seg3_meas', '-1'); assert.strictEqual(shown(app, 'wts_pl_seg3_meas'), '0.6');
       go(app, 'wts'); go(app, 'pipelife'); const row = Array.from(W.WTS_takeFrom.menu('pipelife')).find((x) => /Simulator/.test(x.label)); assert.ok(!row.why); row.run(); app.click(app.find('.wts-take-f .wts-b--main')); app.flush(400); assert.ok(Math.abs(parseFloat(F.stored(app, app.$('wts_pl_qg'))) - W.WTS_lastCalc.inputs.Qg) < 1e-6); assert.strictEqual(F.stored(app, app.$('wts_pl_seg3_pseg')), String(Math.round(W.WTS_lastCalc.segs[2].P0)));
+    },
+  },
+  {
+    name: 'FL5 Hydrate Management: one row per point; the state follows the rate that is set; an emptied rate is the recommended one again; values go to Chemical Injection', wp: WP,
+    run(app, assert) {
+      app.flush(5); const W = app.win; go(app, 'hydrate'); const N = () => W.WTS_state.hydrate.nodes, a = () => answers(app, 'hydrate'), q = (k) => text(app.find('[data-hy="' + k + '"]'));
+      assert.strictEqual(q('rec_1'), N()[1].injection_rate_cc_min.toFixed(1)); assert.strictEqual(q('wt_1'), N()[1].wt_pct_needed.toFixed(1)); assert.strictEqual(a()['Governing point'], 'Separator BPV'); assert.strictEqual(a().State, 'Covered');
+      enter(app, 'wts_hydrate_inj_1', '500'); assert.strictEqual(a().State, 'Inhibitor missing'); assert.match(text(app.$('hy_status_1')), /MORE INHIBITOR/); enter(app, 'wts_hydrate_inj_1', ''); assert.strictEqual(shown(app, 'wts_hydrate_inj_1'), q('rec_1')); assert.strictEqual(a().State, 'Covered');
+      enter(app, 'wts_hydrate_inj_1', '500'); app.click(app.$('hy_all')); app.flush(50); assert.strictEqual(shown(app, 'wts_hydrate_inj_1'), q('rec_1'));
+      enter(app, 'hy_dn_P_1', ''); assert.strictEqual(shown(app, 'hy_dn_P_1'), '885'); enter(app, 'hy_dn_P_1', '-20'); assert.strictEqual(shown(app, 'hy_dn_P_1'), '885'); enter(app, 'hy_dn_T_1', '75'); assert.strictEqual(q('rec_1'), '0.0', 'the design follows the outlet');
+      assert.ok(app.$('hy_up_P_2').closest('.hy-ups') && !app.$('hy_up_P_0').closest('.hy-ups')); assert.match(text(app.$('hy_lines')), /⚠ The 5 °F margin is below/);
+      app.click(app.$('pgk_hydrate_send')); app.click(app.$('pgk_hydrate_send').nextElementSibling.querySelector('button')); app.flush(300); app.click(app.find('.wts-take-f .wts-b--main')); app.flush(50); assert.strictEqual(F.stored(app, app.$('cj_qg')), '25'); assert.strictEqual(F.stored(app, app.$('cj_pck')), '885');
     },
   },
 ];

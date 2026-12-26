@@ -142,6 +142,9 @@ module.exports = {
   pipelife: { kit: true, skip: ['example', 'edge'], wait: 400, free: ['wts_pl_qg', 'wts_pl_qo', 'wts_pl_qw', 'wts_pl_sand', 'wts_pl_sg', 'wts_pl_osg'], own: [
     ['thin wall, straight pipe', PERF('WTS_pipelife_compute', { wts_pl_seg4_meas: 0.28, wts_pl_model: 'dnv_straight' })], ['legacy fit, bypass', PERF('WTS_pipelife_compute', { wts_pl_model: 'legacy', wts_pl_c: 400, wts_pl_bypass: '1' })], ['a design pressure and a size', PERF('WTS_pipelife_compute', { wts_pl_seg1_dp: 5000, wts_pl_seg3_nps: '4', wts_pl_seg3_sch: '160' })],
     ['much gas', PERF('WTS_pipelife_compute', { wts_pl_qg: 40 })]] },
+  hydrate: { kit: true, skip: ['example', 'edge'], free: ['wts_hydrate_q', 'wts_hydrate_qw', 'wts_hydrate_sg', 'wts_hydrate_safety'], own: [
+    ['glycol, a target', PERF('WTS_hydrate_temp', { wts_hydrate_inhib: 'meg', hy_tgt_1: 30 })], ['a rate too small', PERF('WTS_hydrate_temp', { wts_hydrate_inj_1: 500 })], ['cold and high', PERF('WTS_hydrate_temp', { wts_hydrate_inhib: 'methanol', hy_dn_P_1: 4500, hy_dn_T_1: -10 })],
+    ['no free water', PERF('WTS_hydrate_temp', { wts_hydrate_qw: 0 })], ['little gas', PERF('WTS_hydrate_temp', { wts_hydrate_q: 5 })]] },
   // ── end lane F1 ──
   // the inlet temperature stands in °F since 6.6 and is stored in °C as before: it is entered by its stored value on both sides
   heater: { free: ['ih_ti'], own: [['inlet 24 °C', PERF('calcHeater', { ih_ti: 24 })]] },

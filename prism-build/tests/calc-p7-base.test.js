@@ -39,7 +39,7 @@ function trow(app, rootId, first) {
   if (!tr) throw new Error('no table row "' + first + '" in #' + rootId);
   return Array.prototype.map.call(tr.querySelectorAll('td'), (c) => String(c.textContent).trim());
 }
-function set(app, vals) { for (const k of Object.keys(vals)) app.input(k, String(vals[k])); }
+function set(app, vals) { for (const k of Object.keys(vals)) { app.input(k, String(vals[k])); app.flush(20); } }      // 6.6: a cell of a strip leaves the Field-units reading a moment later
 const B = (app) => app.win.WTS_baseConditions;
 const setBase = (app, key) => { B(app).set(key); app.flush(40); };
 const setMetric = (app, on) => app.win.WTS_units.setSystem(on ? 'metric' : 'imperial');
