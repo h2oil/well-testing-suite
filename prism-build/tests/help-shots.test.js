@@ -264,7 +264,7 @@ module.exports = [
     wp: WP, opts: false,
     run(app, assert) {
       const want = ['prismAnalyse', 'prismStep', 'prismDfit', 'buildupDemo', 'modbusSimDemo', 'wellosDemo', 'simReset', 'simRun', 'simFault', 'simRigup', 'simCard',
-        'simMenu', 'simView', 'quickReport', 'metric', 'wpJob', 'wellAdd', 'welldynRun', 'wellosSpread', 'schemWell'];   // 5.6.1: wellosSpread (Surge tank Spread view); 6.0: schemWell (Well Schematic Builder)
+        'simMenu', 'simTab', 'simEnter', 'simView', 'quickReport', 'metric', 'wpJob', 'wellAdd', 'welldynRun', 'wellosSpread', 'schemWell'];   // 5.6.1: wellosSpread (Surge tank Spread view); 6.0: schemWell (Well Schematic Builder); 6.4: simTab, simEnter (the tabs of the simulator, Enter in the values on top)
       assert.deepStrictEqual(Object.keys(HS.ACTIONS).sort(), want.slice().sort(), 'the initial set of named actions');
       want.forEach((k) => {
         assert.ok(['install', 'fixed'].indexOf(HS.ACTIONS[k].clock) >= 0, k + ' clock mode');
