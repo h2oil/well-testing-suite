@@ -615,7 +615,7 @@ module.exports.push(
       const app = pageApp(ctx), g = app.win, M = L4.FIXL(g).gasLift();
       openPage(app, M);
       assert.ok(app.el('wd_liftcard'), 'Lift card');
-      assert.strictEqual(app.el('wd_ramp_w').style.display, 'none', 'no ESP drive on a gas-lift well');
+      assert.strictEqual(app.el('wd_ramp_w').hidden, true, 'no ESP drive on a gas-lift well');
       const r = PP(app).scenario('glunload');
       assert.strictEqual(r.note, '');
       assert.deepStrictEqual(clone(r.events.map((e) => e.type)), ['open', 'gl']);
@@ -658,8 +658,8 @@ module.exports.push(
       assert.strictEqual(last.args.mode, 'pressure'); assert.strictEqual(last.args.pOpen_psig, 900); assert.strictEqual(last.args.pClose_psig, 320);
       // the ESP drive ramp on an ESP well
       openPage(app, L4.FIXL(g).esp());
-      assert.strictEqual(app.el('wd_ramp_w').style.display, '', 'ESP drive shown');
-      app.input('wd_hz', '50'); app.input('wd_ramp', '0.5'); app.click('wd_esp_go');
+      assert.strictEqual(app.el('wd_ramp_w').hidden, false, 'ESP drive shown');
+      app.input('wd_ramp', '0.5'); app.input('wd_hz', '50');      // 6.5: Hz is set by Enter, so the ramp comes first app.click('wd_esp_go');
       const es = PP(app).sim().log.filter((e) => e.type === 'esp').pop();
       assert.ok(es && es.args.freq === 50 && es.args.ramp_Hz_s === 0.5, 'setLift with the ramp: ' + JSON.stringify(es && es.args));
       PP(app).sim().run(20); g.calcWellDyn();

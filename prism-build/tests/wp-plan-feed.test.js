@@ -57,11 +57,11 @@ module.exports = [
       W.WTS_wp_model.write(app.toWin({ plan: PLAN(W.WTS_wp_model.read()) })); app.flush(60);
       app.hook.nav('welldyn'); app.flush(120);
       assert.ok(app.el('wd_root'), 'Well Dynamics open');
-      const ST = W.WTS_welldyn_page.state(); ST.rec = { count: () => 5 };                    // a recorded run (the banner rule, not a run)
+      const ST = W.WTS_welldyn_page.state(); W.WTS_welldyn_page.sim().run(300, {}); assert.ok(ST.rec.count() > 1);      // a recorded run
       assert.ok(!/well model changed/.test((app.el('wd_banner') || {}).textContent || ''), 'no banner before');
       W.WTS_wellperf_ext.plan.act('wpv_pl_adopt'); app.flush(40);
       assert.ok(W.WTS_wp_model.read().plan.adopted, 'adopted through the extension (the page model in memory)');
-      assert.ok(/The well model changed in Well Performance/.test(app.el('wd_banner').textContent), 'banner: ' + app.el('wd_banner').textContent);
+      assert.ok(/The well model changed in Nodal Analysis/.test(app.el('wd_banner').textContent), 'banner: ' + app.el('wd_banner').textContent);
     },
   },
   {

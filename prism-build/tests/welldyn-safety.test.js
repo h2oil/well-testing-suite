@@ -160,22 +160,22 @@ module.exports = [
       [['bean', -5, /between 0 and/], ['bean', 999, /between 0 and 128\/64/], ['psep', -500, /at least 0 psig/], ['psep', 5000, /below p̄r/], ['esp', 50, /no ESP/], ['gl', 300, /no gas lift/]].forEach(([ty, v, re]) => {
         const r = add(1, ty, v);
         assert.strictEqual(r, null, ty + ' ' + v + ' refused');
-        assert.match(app.el('wd_note').textContent, re, ty + ' ' + v + ': ' + app.el('wd_note').textContent);
+        assert.match(String(P(app).state().note || ''), re, ty + ' ' + v + ': ' + String(P(app).state().note || ''));
       });
       assert.strictEqual(P(app).state().events.length, n0, 'nothing listed');
       assert.ok(add(1, 'bean', 0) && add(1.5, 'bean', 24) && add(2, 'psep', 150), 'in-range values are added');
       assert.strictEqual(P(app).state().events.length, n0 + 3);
       // toolbar: the separator field goes through the same check
-      app.el('wd_psep').value = '-500';
+      app.input('wd_psep', '-500');
       app.click('wd_psep_go');
-      assert.match(app.el('wd_note').textContent, /at least 0 psig/, 'toolbar separator refused');
+      assert.match(String(P(app).state().note || ''), /at least 0 psig/, 'toolbar separator refused');
       // ESP well: 500 Hz refused, 45 Hz accepted
       openPage(app, 'esp');
       assert.strictEqual(add(1, 'esp', 500), null, 'ESP 500 Hz refused');
-      assert.match(app.el('wd_note').textContent, /between 30 and 90 Hz/);
+      assert.match(String(P(app).state().note || ''), /between 30 and 90 Hz/);
       assert.ok(add(1, 'esp', 45), 'ESP 45 Hz added');
       assert.strictEqual(add(1, 'bean', 32), null, 'no choke on the esp example');
-      assert.match(app.el('wd_note').textContent, /no surface choke/);
+      assert.match(String(P(app).state().note || ''), /no surface choke/);
       // the engine marks an event it did not act on, and the table says so
       const s = P(app).sim();
       s.setChoke(-5);

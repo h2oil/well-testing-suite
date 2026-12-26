@@ -111,12 +111,12 @@ S('wellperf', 'Steps ① to ③, then ④ Lift. Gas lift: design inputs, Design 
 S('wellperf', 'ESP: pump curve and setting depth, Target liquid rate, Size the stages; check the range, gas, motor and cable ([[wellperf#esp|ESP]]).', 'stages, frequency, motor load')] },
 { id: 'wdload', title: 'See when my gas well loads up', purpose: 'In time: when the well loads after a choke-back, and what unloads it.', steps: [
 S('wellperf', 'Set up the gas well (or load the Gas example) and check it solves.', 'operating point'),
-S('welldyn', 'Preset Gas-well loading, Play at ×1000 (bean halved at 1 h). Watch the state and Rate / critical rate ([[welldyn#loading|loading]]).', 'time to loading, critical rate'),
-S('welldyn', 'Bean up on the toolbar, or Foamer ppm On, and watch it unload; Mark the window and export the CSV.')] },
+S('welldyn', 'Scenario Gas-well loading, ▶ at ×1000 (bean halved at 1 h). Watch the state and Rate / critical rate ([[welldyn#loading|loading]]).', 'time to loading, critical rate'),
+S('welldyn', 'Type a larger Bean or 1000 ppm Foamer in the strip: it unloads. The flag marks the window, PDF ▾ gives the CSV.')] },
 { id: 'wdgl', title: 'Unload a gas-lift well step by step', purpose: 'Valve by valve from a killed well to lifting.', steps: [
 S('wellperf', 'Load the Gas lift example; when its valve design is done, Use this design in step ④ installs the valves.', 'installed valves'),
-S('welldyn', 'Preset Gas-lift unloading, Play; the Lift chart shows the casing pressure and the operating valve stepping down ([[welldyn#lift|Gas lift and ESP]]).', 'operating valve, casing pressure'),
-S('welldyn', 'Checks gives the distance from the nodal point; it closes as deeper valves take over (run longer to unload fully). Export or save a case.')] },
+S('welldyn', 'Scenario Gas-lift unloading, ▶; the Lift chart shows the casing pressure and the operating valve stepping down ([[welldyn#lift|Gas lift and ESP]]).', 'operating valve, casing pressure'),
+S('welldyn', 'Results, Checks gives the distance from the nodal point; it closes as deeper valves take over (run longer). Save a case or replay file.')] },
 { id: 'integ', title: 'Check the casing and tubing for a test', purpose: 'Burst, collapse and triaxial checks for the test pressures.', steps: [
 S('wellperf', 'Describe the well in step ③: survey, tubing, casing.', 'strings'),
 S('integrity', 'Grades and packer on ①, cases and pressures on ②; read the Integrity summary.', 'governing check')] },

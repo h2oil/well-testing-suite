@@ -48,6 +48,11 @@ const WP_STEPS = [['gas well', WP_NEW('gas')], ['bean for a rate', WP_SET([['wp_
 // since 6.5, so what `edge` does by position (first number empty, last choice) is done here by name
 const PERF = (calc, o) => `var v = ${JSON.stringify(o)}; Object.keys(v).forEach(function (id) { var e = document.getElementById(id), x = v[id]; if (!e) throw new Error(id); if (typeof x !== "number" || window.WTS_units.applyCanonical(e, x) === null) e.value = String(x); e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); }); window.${calc}();`;
 const COMMA = (calc) => ['comma as the decimal mark', `localStorage.setItem("wtspref_decimal_comma", "1"); window.${calc}();`], POINT = (st) => [st[0], 'localStorage.removeItem("wtspref_decimal_comma"); ' + st[1]];
+// Well Dynamics: an example of Nodal Analysis as the well of the page, then a run through the page's own hook, the same seconds on both pages
+const WD = (ex) => `var e = window.WTS_wellperf_page.examples()["${ex}"], t = JSON.parse(JSON.stringify(e.tables)); if (t.pump === "example") t.pump = JSON.parse(JSON.stringify(window.WTS_wp_esp.example()));
+  localStorage.removeItem("wts_wellperf_model"); window.WTS_wp_model.write(t); localStorage.setItem("wts_page_wellperf", JSON.stringify({ f: e.scalars })); window.WTS_welldyn_page.build();`;
+const WDRUN = (s) => `var P = window.WTS_welldyn_page; P.sim().run(${s}); P.step(); P.step();`;
+const WDSET = (o) => `var o = ${JSON.stringify(o)}; Object.keys(o).forEach(function (k) { var e = document.getElementById(k); if (e.type === "checkbox") e.checked = o[k]; else e.value = o[k]; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); });`;
 module.exports = {
   // ── shared ──
   home: { skip: ['calc', 'example', 'second', 'edge'] },
@@ -93,6 +98,15 @@ module.exports = {
     ['two-part curve', PERF('calcOilIPR', { oi_method: 'vogel', oi_pr: 4000, oi_pb: 3000, oi_q1: 1000, oi_pwf1: 3500, oi_pwfd: 2000, oi_qt: 4000 })],
     ['flow efficiency over 1', PERF('calcOilIPR', { oi_pr: 2400, oi_pb: 2400, oi_q1: 100, oi_pwf1: 1800, oi_fe: 1.3, oi_pwfd: 1200, oi_qt: 150 })],
     ['four points, future pressure', PERF('calcOilIPR', { oi_method: 'fetk', oi_fe: 1, oi_pr: 2000, oi_pwfd: 1000, oi_qt: 1000, oi_prf: 1800, oi_q1: 500, oi_pwf1: 1800, oi_q2: 900, oi_pwf2: 1600, oi_q3: 1200, oi_pwf3: 1400, oi_q4: 1480, oi_pwf4: 1200 })]] },
+  // ── welldyn (lane E1): the fields of the strip act on the well at once since 6.5, so `second` leaves them alone; the steps enter them the same way on both pages ──
+  welldyn: { kit: true, skip: ['calc', 'example', 'second', 'edge'], wait: 1200, own: [
+    ['gas lift', `${WD('gl')} window.WTS_welldyn_page.scenario("glunload"); ${WDRUN(1200)}`], ['pump', `${WD('esp')} window.WTS_welldyn_page.scenario("steady"); ${WDRUN(600)}`],
+    ['gas well', WD('gas')], ['it loads up', `window.WTS_welldyn_page.scenario("gasload"); ${WDRUN(7200)}`], ['shut in', `window.WTS_welldyn_page.shut(); ${WDRUN(1800)}`],
+    ['a case', `${WDSET({ wd_case_name: 'Loading A', wd_notes: 'Checked against the test of May' })} window.WTS_welldyn_page.caseSave();`],
+  ].concat(process.argv.includes('--compare') ? [      // the other parts look at the well that loaded up
+    ['own reservoir, static start', `${WDSET({ wd_resmode: 'transient', wd_k: 12, wd_h: 60, wd_phi: 0.14, wd_ct: 0.00012, wd_mu: 0.022, wd_rw: 0.354, wd_re: 1800, wd_S: 3, wd_cells: 40, wd_dur: 6, wd_temp: 'relax', wd_belfroid: true })} window.WTS_welldyn_page.build(); ${WDRUN(1200)}`],
+    ['a replay file, comma as the decimal mark', 'window.WTS_a11y.decimalComma(true); var P = window.WTS_welldyn_page; P.load(JSON.stringify(P.runFile())); window.calcWellDyn();'],
+  ] : []) },
   // ── buildup (lane E2) ──
   buildup: { wait: 4000 },
   // ── wellperf (lane C1) ──
@@ -101,7 +115,7 @@ module.exports = {
   // reached through the fields by name, because another part of the page is open.
   wellperf: { kit: true, wait: 1500, skip: ['calc', 'example', 'second', 'edge'], exports: [{ name: 'report', js: WP_REPORT }, { name: 'tables', js: 'window.WTS_wellperf_page.csv()' }], own: WP_STEPS },
   // ── pages with tabs of their own ──
-  prv: { tabs: 3 }, fluid: { tabs: 2 }, units: { tabs: 9 }, integrity: { tabs: 5 }, welldyn: { tabs: 6, tabsFrom: 601 },
+  prv: { tabs: 3 }, fluid: { tabs: 2 }, units: { tabs: 9 }, integrity: { tabs: 5 },
   bottomsup: { tabs: 1 },
   // ── live data: nothing is entered, no device is asked ──
   modbus: { skip: ['example', 'second', 'edge'] },

@@ -130,8 +130,8 @@ module.exports = [
       example(app, 'gas'); at(app, 'welldyn'); const P = () => app.win.WTS_welldyn_page.sim(), el = () => app.el('wd_psep'), psig = () => app.win.WTS_units.readInput('wd_psep');
       const p0 = P().state.psep_psig; near(assert, psig(), p0, 'as it opens');
       typeOver(app, el(), '60 b'); assert.ok(box(app)); app.click(app.el('wd_step')); app.key(boxIn(app), 'Escape'); app.flush(50); near(assert, psig(), p0, 'taken back'); assert.strictEqual(P().state.psep_psig, p0);
-      typeOver(app, el(), '60 bar'); app.key(boxIn(app), 'Enter'); app.flush(50); near(assert, psig(), 6000 / KPA, '60 bar in the box'); assert.strictEqual(P().state.psep_psig, p0, 'not before Set');
-      app.click(app.el('wd_psep_go')); app.click(app.el('wd_step')); near(assert, P().state.psep_psig, 6000 / KPA, 'set', 1e-6);
+      typeOver(app, el(), '60 bar'); app.key(boxIn(app), 'Enter'); app.flush(50); near(assert, psig(), 6000 / KPA, '60 bar in the box'); near(assert, P().state.psep_psig, 6000 / KPA, '6.5: Enter sets it, no Set button', 1e-6);
+      app.click(app.el('wd_step')); near(assert, P().state.psep_psig, 6000 / KPA, 'set', 1e-6);
       metric(app, true); near(assert, Number(el().value), 6000, 'kPa', 1e-4); near(assert, psig(), 6000 / KPA, 'Metric', 1e-9); app.click(app.el('wd_psep_go')); app.click(app.el('wd_step')); near(assert, P().state.psep_psig, 6000 / KPA, 'set again', 1e-9);
       metric(app, false); near(assert, psig(), 6000 / KPA, 'back', 1e-9);
       // a bean typed in the events card

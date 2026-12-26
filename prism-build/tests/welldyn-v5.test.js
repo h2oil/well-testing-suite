@@ -89,7 +89,7 @@ module.exports = [
       openPage(app, 'oil');
       let r = P(app).scenario('espstart');
       assert.ok(r && r.ok === false && r.code === 'RANGE', 'ESP preset refused on a well without an ESP');
-      assert.match(P(app).state().note, /^Preset not applied: This well has no ESP/);
+      assert.match(P(app).state().note, /^Scenario not loaded: This well has no ESP/);
       r = P(app).scenario('glunload');
       assert.ok(r && r.ok === false, 'gas-lift preset refused on a natural-flow well');
       assert.match(P(app).state().note, /no gas lift/);
@@ -104,7 +104,7 @@ module.exports = [
       r = P(app).scenario('glunload');
       assert.ok(r.ok, JSON.stringify(r));
       assert.deepStrictEqual(plain(r.events.map((e) => e.type)), ['open', 'gl'], 'gas-lift unloading: open with the lift gas on (WD4)');
-      assert.match(P(app).state().note, /No gas-lift valves are designed/);
+      assert.match(P(app).state().note, /No gas-lift valves designed in Nodal Analysis/);
       void M;
       // the ESP start preset on an ESP well is applied (open at t = 0, then the ESP command — WD4)
       openPage(app, 'esp');
@@ -129,9 +129,9 @@ module.exports = [
       P(app).build();
       playUntil(app, 0.05 * H);
       const sel = app.el('wd_bean');
-      assert.strictEqual(sel.value, '12', 'the select shows the engine bean (12 is not in the model list)');
-      sel.value = '24'; P(app).play(); P(app).pause();
-      assert.strictEqual(sel.value, '24', 'a bean picked but not yet Set survives Play / Pause');
+      assert.strictEqual(sel.value, '12', 'the field shows the engine bean');
+      app.input('wd_bean', '24'); P(app).play(); P(app).pause();
+      assert.strictEqual(sel.value, '24', 'a bean typed but not yet set survives Play / Pause');
       playUntil(app);
       const k = P(app).kpis().find((x) => x.l === 'Time');
       assert.ok(P(app).state().ended, 'ended');

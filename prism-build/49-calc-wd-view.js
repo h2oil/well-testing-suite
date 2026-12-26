@@ -338,7 +338,8 @@
                     ticks.forEach(function (tv) { var y = yLo + (tv - U.md.f(lo)) / ((U.md.f(hi) - U.md.f(lo)) || 1) * (yHi - yLo); ctx.beginPath(); ctx.moveTo(P.x, y); ctx.lineTo(P.x + P.w, y); ctx.stroke(); ctx.fillText(_num(tv, 0), P.x - 4, y); ops += 5; });
                 }
             }
-            ctx.save(); ctx.translate(11, P.y + P.h / 2); if (ctx.rotate) ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.fillText((V.view === 'schematic' ? 'MD' : 'TVD') + ' (' + U.md.lab + ')', 0, 0); ctx.restore(); ops += 6;
+            if (spec.spread) { ctx.textAlign = 'left'; if (sz.w >= 240) ctx.fillText((V.view === 'schematic' ? 'MD' : 'TVD') + ' (' + U.md.lab + ')', 4, P.y + P.h + 6); ops += 2; }      // 6.5: beside the numbers it lay on them
+            else { ctx.save(); ctx.translate(11, P.y + P.h / 2); if (ctx.rotate) ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.fillText((V.view === 'schematic' ? 'MD' : 'TVD') + ' (' + U.md.lab + ')', 0, 0); ctx.restore(); ops += 6; }
 
             var vis = g.cells.filter(function (c) { return c.vis; }), idx = vis.map(function (c) { return c.i; });
             var sc = _scaleOf(V.layer, frame, idx);
@@ -436,6 +437,7 @@
                 });
             }
             // interfaces when shut in: liquid top and gas cap
+            var taken = [];      // 6.5 spec.spread (the page): these names and those of the flow patterns never lie on each other
             function across(md, color, label, dash) {
                 if (!_fin(md) || md < g.md0 || md > g.md1) return;
                 var gc = null; vis.forEach(function (c) { if (md >= c.a && md <= c.b) gc = c; });
@@ -444,7 +446,9 @@
                 ctx.strokeStyle = color; ctx.lineWidth = 2; if (ctx.setLineDash) ctx.setLineDash(dash ? [4, 3] : []);
                 ctx.beginPath(); ctx.moveTo(q0[0], q0[1]); ctx.lineTo(q1[0], q1[1]); ctx.stroke(); if (ctx.setLineDash) ctx.setLineDash([]);
                 ctx.fillStyle = color; ctx.font = _font(10, '600'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-                ctx.fillText(label, Math.max(q0[0], q1[0]) + 4, (q0[1] + q1[1]) / 2 - 7); ops += 14;
+                var lx = Math.max(q0[0], q1[0]) + 4, ly = (q0[1] + q1[1]) / 2 - 7;
+                if (spec.spread) { taken.forEach(function (o) { if (ly < o.y1 + 7 && ly > o.y0 - 7) ly = o.y0 - 7; }); taken.push({ x0: lx, x1: lx + label.length * 6 + 4, y0: ly - 7, y1: ly + 7 }); }
+                ctx.fillText(label, lx, ly); ops += 14;
             }
             across(frame.liquidTopMd, PH.water, 'liquid top', false);
             across(frame.gasCapMd, T.yellow, 'gas cap', true);
@@ -491,7 +495,7 @@
             }
             // regime labels: one per run of equal regime, at the middle of the run, right of the pipe, no overlaps
             if (spec.labels !== false && rg) {
-                var boxes = [], runs = [], cur = null;
+                var boxes = taken.slice(), runs = [], cur = null;
                 vis.slice().sort(function (a, b) { return b.B - a.B; }).forEach(function (gc) {
                     var r = _regName(rg[gc.i]);
                     if (cur && cur.r === r) { cur.cells.push(gc); cur.L += gc.L; } else { cur = { r: r, cells: [gc], L: gc.L }; runs.push(cur); }
@@ -621,6 +625,7 @@
         V.pick = pick; V.select = select; V.info = info; V.infoLines = infoLines;
         V.layout = function () { if (!V.geo) draw(); return V.geo; };
         V.cellAt = function (i, s, u) { var gc = V.geo && V.geo.cells[i]; return gc && gc.vis ? pt(gc, s == null ? 0.5 : s, u || 0) : null; };
+        V.resize = function (w, h) { spec.w = w; spec.h = h; V.geo = null; draw(); return V; };      // 6.5: the box of the page changed; window, layer and picked cell stay
         V.destroy = function () { V.ls.forEach(function (l) { try { cv.removeEventListener(l[0], l[1], l[2]); } catch (e) { /* ignore */ } }); V.ls = []; V.destroyed = true; };
         return V;
     }
@@ -691,7 +696,7 @@
             if (e.key === '0') { setWindow(null, null); emit(); if (e.preventDefault) e.preventDefault(); return; }
             if (d && N.win) { setWindow(Z[0] + d, Z[1] + d); emit(); if (e.preventDefault) e.preventDefault(); }
         });
-        N.draw = draw; N.setWindow = setWindow; N.window = function () { return W().slice(); };
+        N.draw = draw; N.resize = function (w, h) { spec.w = w; spec.h = h; draw(); return N; }; N.setWindow = setWindow; N.window = function () { return W().slice(); };
         N.destroy = function () { N.ls.forEach(function (l) { try { cv.removeEventListener(l[0], l[1], l[2]); } catch (e) { /* ignore */ } }); N.ls = []; N.destroyed = true; };
         return N;
     }
@@ -807,7 +812,7 @@
         }
         var multi = Object.keys(cats).length > 1, p0 = series[0] && series[0].pts, span = win ? (win[1] - win[0]) / 3600 : (p0 && p0.length ? p0[p0.length - 1][0] - p0[0][0] : 1), short = span < 0.34;
         return _chart(cv, {
-            key: spec.key || ('wd-trend:' + keys.join(',')), aspect: spec.aspect || 0.34, minH: spec.minH || 200, maxH: spec.maxH || 320, w: spec.w || 640,
+            key: spec.key || ('wd-trend:' + keys.join(',')), aspect: spec.aspect || 0.34, minH: spec.minH || 200, maxH: spec.maxH || 320, w: spec.w || 640, h: spec.h, legend: spec.legend, ticks: spec.ticks,
             x: { label: 'time (h)', min: win ? win[0] / 3600 : undefined, max: win ? win[1] / 3600 : undefined, ticks: short ? _timeTicks : undefined, fmtR: function (v) { return _fmtT(v * 3600); },
                  fmt: function (v) { var s = _fmtT(v * 3600); return short ? s : s.replace(/:\d\d$/, ''); } },
             // 5.0 (welldyn48-11, partly): a mixed-unit chart titles its axis with the units only (the series names are in the legend) — the old
@@ -828,7 +833,7 @@
         var markers = [];
         if (spec.op && _fin(spec.op.q) && _fin(spec.op.p)) markers.push({ x: qc.f(spec.op.q), y: pc.f(spec.op.p), kind: 'filled', color: T.green, label: 'steady' });
         if (spec.live && _fin(spec.live.q) && _fin(spec.live.p)) markers.push({ x: qc.f(spec.live.q), y: pc.f(spec.live.p), kind: 'hollow', color: T.yellow, label: 'now', r: 7 });
-        return _chart(cv, { key: spec.key || 'wd-nodal', aspect: spec.aspect || 0.62, minH: 220, maxH: 420, w: spec.w || 520,
+        return _chart(cv, { key: spec.key || 'wd-nodal', aspect: spec.aspect || 0.62, minH: 220, maxH: 420, w: spec.w || 520, h: spec.h, legend: spec.legend, ticks: spec.ticks,
             x: { label: (spec.gas ? 'gas rate' : 'oil rate') + ' (' + qc.lab + ')', min: 0 }, y: { label: 'bottom-hole pressure (' + pc.lab + ')', min: 0 },
             series: series, markers: markers, readout: 'x', empty: 'No steady reference: the well has no stable operating point.' });
     }
@@ -844,7 +849,7 @@
         var markers = [];
         if (cur) markers.push({ x: cur[0], y: cur[1], kind: 'hollow', color: T.yellow, label: 'now', r: 7 });
         if (spec.op && _fin(spec.op.q) && _fin(spec.op.thp_psig)) markers.push({ x: qc.f(spec.op.q), y: pc.f(spec.op.thp_psig), kind: 'filled', color: T.green, label: 'steady' });
-        return _chart(cv, { key: spec.key || 'wd-whp', aspect: spec.aspect || 0.62, minH: 220, maxH: 420, w: spec.w || 520,
+        return _chart(cv, { key: spec.key || 'wd-whp', aspect: spec.aspect || 0.62, minH: 220, maxH: 420, w: spec.w || 520, h: spec.h, legend: spec.legend, ticks: spec.ticks,
             x: { label: m.label + ' (' + qc.lab + ')' }, y: { label: 'THP (' + pc.lab + ')' },
             series: [{ key: 'path', label: 'run path', color: T.accent, pts: _decimate(pts, 1200), width: 1.6 }], markers: markers, readout: 'near',
             empty: 'No recorded data yet: press Play.' });
@@ -873,7 +878,7 @@
         if (_fin(frame && frame.liquidTopMd)) hl.push({ y: U.md.f(frame.liquidTopMd), color: PH.water, label: 'liquid top' });
         if (_fin(frame && frame.gasCapMd)) hl.push({ y: U.md.f(frame.gasCapMd), color: T.yellow, label: 'gas cap', dash: [4, 3] });
         ((frame && frame.markers) || []).forEach(function (m) { if (m && _fin(m.md) && m.kind !== 'perf' && m.label) hl.push({ y: U.md.f(m.md), color: T.text2, label: String(m.label).slice(0, 18), dash: [2, 3] }); });
-        return _chart(cv, { key: spec.key || ('wd-depth:' + track), aspect: spec.aspect || 0.9, minH: 280, maxH: 520, w: spec.w || 480,
+        return _chart(cv, { key: spec.key || ('wd-depth:' + track), aspect: spec.aspect || 0.9, minH: 280, maxH: 520, w: spec.w || 480, h: spec.h, legend: spec.legend, ticks: spec.ticks,
             x: { label: track === 'pressure' ? 'pressure (' + U.p.lab + ')' : 'velocity (' + U.v.lab + ')' },
             x2: { label: 'liquid holdup α_L (–)', min: 0, max: 1 }, y: { label: 'MD (' + U.md.lab + ')', invert: true },
             series: series, hbands: hb, hlines: hl, readout: 'y', empty: 'No state to show yet.' });
