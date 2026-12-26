@@ -8,7 +8,7 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-modbus', routes: ['modbus'], build: function () {
 function flow(n) { return { kind: 'flow', name: n }; }
 var READ = { kind: 'manual', reason: 'the device answers a moment later: tests/help-livedata.test.js presses the buttons and reads the numbers' };
-return { guides: { modbus: { route: 'modbus', reviewed: 'v6.6', reviewedSrc: '6c2f1568', units: 'field',
+return { guides: { modbus: { route: 'modbus', reviewed: 'v6.6', reviewedSrc: 'd639a919', units: 'field',
 notice: 'Every tag reads in its own unit. A linked tag is turned into the units of the app. Limits, deadbands and stored data stay in the unit of the tag.',
 keywords: ['PLC', 'RTU', 'register', 'tag', 'bridge', 'RS-485', 'gateway', 'polling', 'scaling', 'word order', 'gas base', 'flat-line', 'totals', 'import', 'export'],
 purpose: 'Reads a PLC, RTU or flow computer over Modbus and gives every register a name, a unit, limits and a place in the app.',
@@ -98,7 +98,7 @@ outputs: ['Alarm in Mini WellOS~Tag, level, value and limit, with the time it ca
 verdicts: ['⚠~LOLO ≤ LO~The four limits are out of order. HI must be above LO, HIHI not below HI.'],
 method: ['A limit is checked at each reading. HI goes when the value is below HI less the deadband.', 'FLAT compares the highest and the lowest reading of the time you gave. A bad or stale reading starts it again.'],
 limits: ['Alarms are for eyes only. They shut nothing in and send no message.', 'They work while this page or Mini WellOS is open.', 'A two-state tag has no limits. An ESD valve that shuts is shown by itself.'],
-example: { title: 'Limits in the wrong order', noLoad: true, setup: ['Demo device, **Alarm limits**, first row: WHP with **HI** 3300 and **HIHI** 3500.', 'Type 3200 in **HIHI**.'], result: ['A line with ⚠ under the table names WHP and the right order of the four limits. The tab **Alarm limits** has a ⚠ too.', 'With 3500 both marks go.'], check: flow('limits') },
+example: { title: 'Limits in the wrong order', noLoad: true, setup: ['Demo device, **Alarm limits**, first row: [[glossary#fwhp|WHP]] with **HI** 3300 and **HIHI** 3500.', 'Type 3200 in **HIHI**.'], result: ['A line with ⚠ under the table names WHP and the right order of the four limits. The tab **Alarm limits** has a ⚠ too.', 'With 3500 both marks go.'], check: flow('limits') },
 problems: ['The alarm comes and goes all the time~The value sits on the limit. Raise **Deadband**.', 'FLAT on a healthy gauge~The band is wider than its movement, or the time is too short.', 'No alarm although the value is over the limit~The limit is in the unit of the tag, not of the app. For a gauge in bar type bar.',
 'A deadband below 0 is not taken~The field says so and keeps the value of before.'],
 related: ['wellos:alarms', 'modbus:tags'] },
@@ -132,7 +132,7 @@ related: ['modbus:bridge', 'modbus:tags'] },
 { id: 'sim', title: 'Demo device', keywords: ['demo', 'virtual slave', 'simulator', 'training', 'register map'],
 quick: ['Press **Demo device** on Devices, or under **+ Add ▾**.', 'Press **▶ Start live values** and open [[wellos]].', 'Back here, set **Value source** to Manual sliders.', 'Move **Wellhead pressure (WHP)** over 3300: an alarm comes up in Mini WellOS.', 'Set **Value source** back to the simulator model when you are done.'],
 inputs: ['Value source~mbc_s_source~~Well Test Simulator model~The model with the inputs of the page Well Test Simulator, waves for testing trends, or the sliders below.', 'Simulation speed~mbc_s_speed~~1×~How fast the model runs. Tanks fill 60 times faster at 60×.',
-'Wellhead pressure~mbc_s_whp~~3000 psig~The sliders count only with Manual sliders. HI of the demo tag is 3300, HIHI 3500.', 'Separator pressure~mbc_s_sep_p~~150 psig~Limits of the demo tag: 120, 165 and 180.', 'Gas rate~mbc_s_gas_rate~~10 MMSCFD~Moves GOR and the gas volume.', 'Oil rate~mbc_s_oil_rate~~1000 STB/d~Moves GOR and water cut.',
+'Wellhead pressure~mbc_s_whp~~3000 psig~The sliders count only with Manual sliders. HI of the demo tag is 3300, HIHI 3500.', 'Separator pressure~mbc_s_sep_p~~150 psig~Limits of the demo tag: 120, 165 and 180.', 'Gas rate~mbc_s_gas_rate~~10 MMSCFD~Moves [[glossary#gor|GOR]] and the gas volume.', 'Oil rate~mbc_s_oil_rate~~1000 STB/d~Moves GOR and water cut.',
 'Water rate~mbc_s_water_rate~~200 BPD~Moves the water cut: 16.7 % at these values.', 'Surge tank level~mbc_s_surge_lvl_a~~35 %~Compartment A. HI is 70, HIHI 90.', 'Gauge tank level~mbc_s_gauge_lvl_a~~30 %~T-301A. HI is 90, HIHI 97.', 'Separator liquid level~mbc_s_sep_liq_lvl~~56.2 %~HI is 75, HIHI 85.', 'ESD valve SDV-101 open~mbc_s_esd~~ticked~Without the tick the valve is shut and Mini WellOS shows it.'],
 outputs: ['Register map of the demo device~Name, table, address, type and unit of all demo registers: a pattern for your own list.', 'Surge tank demo device~Stands here with the demo of the template: its readings, **Trip ESD (demo)** and **Reset ESD (demo)**.'],
 verdicts: [], method: ['The device answers real Modbus questions inside the app, so every step of a site set-up can be tried: types, word order, scaling and errors.', 'The bottom-hole pressure of the demo is the wellhead pressure plus 2,400 psi. It is no calculation.'],
