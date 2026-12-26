@@ -8,6 +8,7 @@
 //   PK6  tabs: the report is the same from each; verdicts first, checks passed folded; blank rows, + Add segment, short tables
 //   PK7  a field that stores °C and shows °F: saved, calculated and reported in °C; typed units, unit button, Undo, both unit systems
 //   PK8  a block from a spreadsheet: right and down, its heading left out, one calculation, Undo; what is no number is said
+//   PK10 every number field of a page that calculates by itself: an entry changes the result or is refused; nothing is ever marked "Inputs changed"
 //   PK9  Take from and Send to of the table; the part of a page in a box over it
 'use strict';
 const F = require('./_ui63-frame'), WP = 'V66W0';
@@ -29,7 +30,7 @@ module.exports = [
       app.flush(5); const W = app.win;
       [['imperial', false], ['metric', true]].forEach(([sys, comma]) => {
         if (comma) app.storage.setItem('wtspref_decimal_comma', '1'); W.WTS_units.setSystem(sys);
-        ['aga3', 'tank', 'flowline'].forEach((r) => {
+        ['aga3', 'tank', 'flowline', 'gascalc', 'turbmeter'].forEach((r) => {
           plain(app, r); press(app); assert.ok(!W.WTS_pageKit.get(r)); const old = [ids(app).sort(), model(app), tables(app)]; assert.ok(old[1].length > 800, r + ' has a report');
           go(app, r); press(app); const K = W.WTS_pageKit.get(r); assert.ok(K, r + ' has the frame'); assert.deepStrictEqual(Array.from(K.lost), [], r + ': the table names every field');
           const now = ids(app); assert.strictEqual(new Set(now).size, now.length, r + ': no id twice'); assert.deepStrictEqual(now.sort(), old[0], r);
@@ -137,6 +138,23 @@ module.exports = [
       go(app, 'lineheat'); go(app, 'flowline'); assert.ok(!M()[2].why); M()[2].run(); assert.ok(app.find('.wts-take-ov')); app.click(app.find('.wts-take-f .wts-b--main')); app.flush(50); const s = W.WTS_state.lineheat; assert.ok(Math.abs(parseFloat(F.stored(app, app.$('fl_t0'))) - s.tIn) < 1e-3 && Math.abs(parseFloat(F.stored(app, app.$('fl_t1'))) - s.tArr) < 1e-3);
       enter(app, 'fl_qo', '1234'); app.click(app.$('pgk_flowline_send')); app.click(app.$('pgk_flowline_send').nextElementSibling.querySelector('button')); app.flush(300); assert.ok(app.$('lh_qo') && app.find('.wts-take-ov')); app.click(app.find('.wts-take-f .wts-b--main')); app.flush(50); assert.strictEqual(F.stored(app, app.$('lh_qo')), '1234');
       go(app, 'aga3'); const d = app.$('a_ps_t').closest('.wts-take-ov'); assert.strictEqual(d.hidden, true); assert.ok(d.classList.contains('rp-skip')); W.WTS_pageKit.get('aga3').open('prism'); assert.strictEqual(d.hidden, false); assert.strictEqual(W.document.activeElement.id, 'a_ps_t'); d.firstElementChild.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); assert.strictEqual(d.hidden, true);
+    },
+  },
+  {
+    name: 'PK10 on a page that calculates by itself every entry in a number field changes the result or is refused in words; no result is ever marked as out of date', wp: WP,
+    run(app, assert) {
+      app.flush(5); const W = app.win; const quiet = [];
+      ['aga3', 'tank', 'gascalc', 'turbmeter'].forEach((r) => {
+        go(app, r); const K = W.WTS_pageKit.get(r), res = () => K.res.map(text).join('|'), F0 = Array.from(app.$('pgBody').querySelectorAll('input[type=number][id]')).filter((e) => !e.closest('.wts-pane-off.rp-skip') && !e.disabled); assert.ok(F0.length >= 6, r);
+        F0.map((e) => e.id).forEach((id) => {
+          const el = app.$(id), was = shown(app, id), before = res(), v = was === '' ? '1.1' : String(+(parseFloat(was) * 0.97 + (parseFloat(was) ? 0 : 1)).toPrecision(4));
+          enter(app, id, v); app.flush(1200); const refused = shown(app, id) !== v; if (res() === before && !refused) quiet.push(r + ' ' + id);
+          assert.ok(!app.$('pgBody').querySelector('.wts-stale') && !app.$('pgStaleChip'), r + ' ' + id + ': marked'); if (!refused) { enter(app, id, was); app.flush(1200); assert.strictEqual(res(), before, r + ' ' + id + ': back to the first result'); }
+          assert.ok(el.isConnected);
+        });
+      });
+      assert.deepStrictEqual(quiet, ['aga3 a_N2', 'aga3 a_ps_t', 'gascalc gv_sg'], 'an entry that changes nothing: N2 (pale, says that it needs the Sutton pseudo-criticals), the duration in the PRiSM box, the gravity "for Z"');
+      go(app, 'aga3'); const N = app.$('a_N2').closest('.fg-item'), pale = () => /Sutton/.test(N.title + app.$('a_N2').title + text(N)); assert.ok(pale(), 'the reason stands at the field'); const c = app.$('a_pc'); c.value = 'sutton'; c.dispatchEvent(new W.CustomEvent('change', { bubbles: true, detail: { user: true } })); app.flush(1200); const r0 = text(app.$('a_res')); enter(app, 'a_N2', '9'); app.flush(1200); assert.notStrictEqual(text(app.$('a_res')), r0, 'with Sutton it counts'); assert.ok(!pale());
     },
   },
 ];

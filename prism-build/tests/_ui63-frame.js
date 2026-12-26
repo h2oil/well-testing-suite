@@ -2,7 +2,9 @@
 // (docs/UI-PLAN.md 3.5, 3.6; docs/ui63/frame-flow.js is the full trial). The harness knows no CSS and no sizes: nothing here needs a width.
 'use strict';
 // 6.6: Flowline has its own frame now (WTS_pageKit); these tests are about the kit under it, so the page stands here as it draws itself
-const go = (app, r) => { const P = app.win.WTS_pageKit, m = P && P.mount; if (P && r === 'flowline') P.mount = () => null; try { app.hook.nav(r); } finally { if (P) P.mount = m; } app.flush(300); };
+// bare = the page as it draws itself, without the frame of 6.6
+const bare = (app, r) => { const P = app.win.WTS_pageKit, m = P && P.mount; if (P) P.mount = () => null; try { app.hook.nav(r); } finally { if (P) P.mount = m; } app.flush(300); };
+const go = (app, r) => { if (r === 'flowline') return bare(app, r); app.hook.nav(r); app.flush(300); };
 const mk = (app, t, c, h) => { const e = app.win.document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
 // opens Flowline (calculated) and gives {root, bar, top, strip, body, res, cards, fg(id)}: bar and strip on top, every card in a pane, results at the right
 function frame(app, o) {
@@ -20,4 +22,4 @@ const key = (app, el, k, o) => { el.dispatchEvent(new app.win.KeyboardEvent('key
 const type = (app, el, v) => { if (app.win.document.activeElement !== el) el.focus(); el.dispatchEvent(new app.win.InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data: String(v).slice(-1) })); el.value = String(v); el.dispatchEvent(new app.win.InputEvent('input', { bubbles: true, inputType: 'insertText' })); app.flush(20); };
 const stored = (app, el) => { let v; app.win.WTS_units.runCanonical(() => { v = el.value; }); return v; };
 const saved = (app, r) => { app.win.WTS_pageAutosave.flush(); return JSON.parse(app.storage.getItem('wts_page_' + r)).f; };
-module.exports = { frame, go, mk, key, type, stored, saved };
+module.exports = { bare, frame, go, mk, key, type, stored, saved };

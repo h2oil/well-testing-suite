@@ -16315,11 +16315,11 @@ pipesz: {
         '.pgk .chart-wrap{margin:0 0 8px;padding:6px;overflow:hidden}.pgk .chart-wrap:last-child{margin-bottom:0}.pgk .chart-wrap>canvas[style]{display:block;max-width:none;margin:0}' +
         '.pgk .pgk-scroll{overflow:auto;max-width:100%}.pgk .pgk-scroll .dtable th{position:sticky;top:0;background:var(--bg2);z-index:1}.pgk .dtable th{text-transform:none;letter-spacing:0;font-size:11px;white-space:normal;vertical-align:bottom}.pgk .pgk-x{display:none}.pgk .pgk-col{margin-left:auto;min-height:0;height:24px;padding:0 8px;font-size:11.5px}' +
         '.pgk .rrow.has-give{flex-wrap:wrap}.pgk .pgk-give{display:flex;gap:4px;flex:1 1 100%;justify-content:flex-end;margin-top:-6px;padding-bottom:2px}.pgk .pgk-give>button{height:24px;min-height:0;padding:0 7px;font-size:11.5px}' +
-        '.pgk .pgk-pale .fg,.pgk .pgk-dim{opacity:.62}.pgk .pgk-why{font-size:12px;line-height:1.35;color:var(--yellow);margin:0 0 5px}.pgk .pgk-why:empty{display:none}.pgk .pgk-wait{font-size:12.5px;color:var(--text2);padding:4px 0}' +
+        '.pgk .wts-line input::placeholder{font-size:11px;letter-spacing:-.1px}.pgk :is(.pgk-pale .fg,.pgk-dim) :is(input,select){opacity:.6}.pgk :is(.pgk-pale .fg,.pgk-dim) label{font-style:italic}.pgk .pgk-why{font-size:12px;line-height:1.35;color:var(--yellow);margin:0 0 5px}.pgk .pgk-why:empty{display:none}.pgk .pgk-wait{font-size:12.5px;color:var(--text2);padding:4px 0}' +
         // tables with fields
         '.pgk .pgk-t{table-layout:auto;width:100%}.pgk .pgk-t .pgk-name{width:36%;min-width:124px}.pgk .pgk-t :is(td,th){padding:1px 5px 1px 0;font-size:12px}.pgk .pgk-t :is(input,select){width:100%;min-width:0;height:26px;padding:2px 6px;font-size:13px;box-sizing:border-box}.pgk .pgk-t input[type=number]{min-width:58px}.pgk .pgk-add{margin-top:5px;height:28px;min-height:0}' +
         // layout B: small calculators, one card each, two abreast
-        '.pgk-cards{columns:var(--pgk-n,2) 420px;column-gap:10px}.pgk-cards>.card{break-inside:avoid;margin:0 0 10px;padding:8px 12px 6px}.pgk-cards .card-title{margin-bottom:4px}.pgk-cards .wts-io{--wts-in:215px;--wts-out:225px;gap:0 14px}.pgk-cards .wts-io>.wts-out{flex-grow:1.35}.pgk-cards .info-bar{margin:0 0 4px;padding:0;border:0;background:none;font-size:11.5px;color:var(--text2)}.pgk-cards .rbox{margin:0;padding:0;border:0;background:none}.pgk-cards .fg.wts-line{--wts-fw:88px;--wts-uw:44px}.pgk .pgk-cards .wts-out .rrow .rv{font-size:12px}' +
+        '.wts-out>.wts-out--col+.wts-fold{margin-top:8px}.pgk-cards{columns:var(--pgk-n,2) 420px;column-gap:10px}.pgk-cards>.card{break-inside:avoid;margin:0 0 10px;padding:8px 12px 6px}.pgk-cards .card-title{margin-bottom:4px}.pgk-cards .wts-io{--wts-in:215px;--wts-out:225px;gap:0 14px}.pgk-cards .wts-io>.wts-out{flex-grow:1.35}.pgk-cards .info-bar{margin:0 0 4px;padding:0;border:0;background:none;font-size:11.5px;color:var(--text2)}.pgk-cards .rbox{margin:0;padding:0;border:0;background:none}.pgk-cards .fg.wts-line{--wts-fw:88px;--wts-uw:44px}.pgk .pgk-cards .wts-out .rrow .rv{font-size:12px}' +
         '.pgk .pgk-dlg .card{margin:0;padding:0;border:0;background:none}.pgk .pgk-dlg .wts-take{width:560px}' +
         '@media (pointer:coarse){.pgk .wts-fold-v{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.3;font-size:12px}.pgk-cards .wts-io{--wts-in:196px;--wts-out:215px;gap:0 10px}.pgk .pgk-t :is(input,select){padding:2px 4px}.pgk .pgk-t .pgk-name{min-width:104px}.pgk .pgk-t :is(td,th){padding-right:3px}.pgk .pgk-give>button,.pgk .pgk-col,.pgk .pgk-add{height:36px}.pgk .pgk-give{gap:6px}.pgk .pgk-t :is(input,select){height:36px;font-size:16px}.pgk .pgk-t input[type=number]{min-width:70px}.pgk .pgk-say .wts-fold-b{min-height:36px}}';
     function css() {
@@ -16442,9 +16442,11 @@ pipesz: {
         function fold(title, inner, o) { var s = mk('section', 'wts-fold', '<button type="button" class="wts-fold-b"><span class="wts-fold-t">' + esc(title) + '</span><span class="wts-fold-v"></span></button><div class="wts-fold-p"></div>'); each(inner, function (x) { s.lastChild.appendChild(x); }); F.folds.push({ el: s, o: o || {}, api: null }); return s; }
         F.folds = [];
         function box(items, into) {                   // items of the table → one card with heads, one-line fields, buttons and folds
+            var under = '';
             items.forEach(function (it) {
-                if (it.head) { var h = mk('div', 'fg-head', esc(it.head)); h.setAttribute('role', 'heading'); h.setAttribute('aria-level', '3'); if (!it.fold) into.appendChild(h); }
+                under = it.fold || it.head || under; if (it.head) { var h = mk('div', 'fg-head', esc(it.head)); h.setAttribute('role', 'heading'); h.setAttribute('aria-level', '3'); if (!it.fold) into.appendChild(h); }
                 var part = []; if (it.ids) part.push(group(it.ids, it.cols)); if (it.btn) part.push(button(it.btn)); if (it.el) { var x = find(it.el); if (x) part.push(x); }
+                if (under) part.forEach(function (p) { p.setAttribute('data-head', under); });      // the search box names a field by it
                 if (it.fold) into.appendChild(fold(it.fold, part, { key: route + '_' + (it.key || it.ids[0]), ids: it.ids, mark: it.mark, open: it.open, help: it.help })); else part.forEach(function (p) { into.appendChild(p); });
             }); return into;
         }
@@ -16499,6 +16501,8 @@ pipesz: {
         if (ord.length && (F.form !== 'B' || T.card)) (G.WTS_rpOrder = G.WTS_rpOrder || {})[route] = ord;
 
         each(root.querySelectorAll('.wts-line>.fg-item>select'), function (x) { if (list(x.options).some(function (o) { return words(o).length > 20; })) x.parentNode.classList.add('pgk-long'); });      // a list with long texts gets more of the line
+
+        each(root.querySelectorAll('.wts-line input[placeholder]'), function (i) { if (i.placeholder.length > 11 && !i.title) i.title = i.placeholder; });      // in a short field the end of it may be cut
 
         // connect
         CUR = F;
@@ -16638,7 +16642,7 @@ pipesz: {
     function fit(F) { var o = F.out; if (o && o.classList) { o.classList.remove('is-slide'); o.style.maxHeight = ''; } fitCharts(F); if (!o || !o.offsetHeight || !F.inn) return; var room = UI().room(), stack = F.inn.getBoundingClientRect().bottom <= o.getBoundingClientRect().top + 1, h = o.offsetHeight; F.slides = !stack && h > room + 3 && room >= 300; if (F.slides) { o.style.maxHeight = room + 'px'; o.classList.add('is-slide'); } }
     function fitCharts(F) {
         F.charts = F.charts.filter(function (c) { return c.cv.isConnected !== false; }); var out = F.out; if (!out || !out.offsetHeight) return;
-        var c = F.charts.filter(function (x) { return visible(x.cv); }), i = F.inn, stack = i && i.getBoundingClientRect().bottom <= out.getBoundingClientRect().top + 1, room = UI().room(), tall = list(out.querySelectorAll('.pgk-scroll')).filter(function (x) { return x.__tall && visible(x); });
+        var c = F.charts.filter(function (x) { return visible(x.cv); }), i = F.inn, stack = i && i.getBoundingClientRect().bottom <= out.getBoundingClientRect().top + 1, room = UI().room() - (stack ? i.offsetHeight + 10 : 0), tall = list(out.querySelectorAll('.pgk-scroll')).filter(function (x) { return x.__tall && visible(x); });
         tall.forEach(function (x) { x.style.maxHeight = ''; x.style.maxHeight = Math.max(170, room - (out.offsetHeight - x.offsetHeight)) + 'px'; });
         if (!c.length) return; var min = F.table.chartMin || 170, max = F.table.chartMax || 460; if (stack) { min = 230; max = Math.min(max, 320); }
         // the greatest height with which the results still fit (or are no longer than with the smallest charts): charts beside a long box take its height, two in one column share what is left
@@ -49144,7 +49148,7 @@ pipesz: {
         return [{ label: 'P after choke', value: ok ? F.val('Required pressure') : '—', open: 'well' },
             { label: 'Choke', value: !ch ? '—' : !ch.deliver ? 'Cannot deliver' : ch.critical ? 'Critical' : 'Subcritical', st: !ch ? null : !ch.deliver ? 'bad' : ch.critical ? 'ok' : 'warn', open: 'well' },
             { label: 'Line ΔP', title: 'Pressure drop, choke outlet to separator', value: ok ? F.val('Pressure drop, choke') : '—', open: 'well' },
-            { label: 'Erosional ratio', title: 'Highest erosional ratio of the well line', value: ero == null ? '—' : _fmt(ero, 2), st: ero == null ? null : ero > 1 ? 'bad' : 'ok', open: 'well' },
+            { label: 'Erosional ratio', title: 'Highest erosional ratio of the well line', value: ero == null ? '—' : _fmt(ero, 2), st: ero == null ? null : ero > 1 ? 'warn' : 'ok', open: 'well' },
             { label: 'Flare header P', value: ok ? F.val('Pressure at the PCV outlet') : '—', open: 'flare' },
             { label: 'Checks', value: !ok ? '—' : n.bad ? n.bad + ' not right' : n.warn ? n.warn + ' to look at' : 'all right', st: !ok ? null : n.bad ? 'bad' : n.warn ? 'warn' : 'ok', open: F.saysBy && !(F.saysBy.well || []).some(function (x) { return x.st !== 'ok'; }) && (F.saysBy.flare || []).some(function (x) { return x.st !== 'ok'; }) ? 'flare' : 'well' }];
     }

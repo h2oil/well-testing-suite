@@ -82,7 +82,7 @@ module.exports = [
     name: 'UP5 the closed line of a fold shows its values in both unit systems and with 1,5; what is inside stays in the report',
     wp: WP,
     run(app, assert) {
-      app.flush(5); const W = app.win, before = (() => { F.go(app, 'aga3'); return model(app); })(), ids = ['a_Tb', 'a_Pb'], card = app.$('a_Tb').closest('.card');
+      app.flush(5); const W = app.win, before = (() => { F.bare(app, 'aga3'); return model(app); })(), ids = ['a_Tb', 'a_Pb'], card = app.$('a_Tb').closest('.card');
       const p = F.mk(app, 'div', 'wts-fold-p'); Array.from(card.children).filter((c) => !c.classList.contains('card-title')).forEach((c) => p.appendChild(c)); card.classList.add('wts-fold'); card.querySelector('.card-title').classList.add('wts-vh');
       card.appendChild(F.mk(app, 'button', 'wts-fold-b', '<span class="wts-fold-t">Base</span><span class="wts-fold-v"></span>')); card.appendChild(p);
       const K = W.WTS_ui.fold(card, { key: 'aga3_base', ids }), line = () => card.querySelector('.wts-fold-v').textContent; assert.match(line(), /^60 °F · 14\.696 psia$/, line()); assert.strictEqual(model(app), before, 'closed, and in the report');

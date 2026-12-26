@@ -45,7 +45,7 @@ module.exports = [
     name: 'UD4 the search box finds the fields of the open page by label and heading, goes to the one that is picked, and lists every command of the header',
     wp: WP,
     run(app, assert) {
-      app.flush(5); const W = app.win, S = W.WTS_shell; F.go(app, 'aga3'); S.openPalette('static'); let hit = Array.from(S.search('static')).filter((x) => x.kind === 'field'); assert.strictEqual(hit[0].label, 'Static Pressure · Operating Conditions'); app.key('wtsPalIn', 'Enter'); app.flush(10); assert.strictEqual(W.document.activeElement.id, 'a_Ps'); assert.ok(app.$('a_Ps').classList.contains('wts-ring'));
+      app.flush(5); const W = app.win, S = W.WTS_shell; F.go(app, 'aga3'); S.openPalette('static'); let hit = Array.from(S.search('static')).filter((x) => x.kind === 'field'); assert.strictEqual(hit[0].label, 'Static Pressure · Readings'); app.key('wtsPalIn', 'Enter'); app.flush(10); assert.strictEqual(W.document.activeElement.id, 'a_Ps'); assert.ok(app.$('a_Ps').classList.contains('wts-ring'));
       app.$('a_Ps').dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true })); assert.ok(!app.$('a_Ps').classList.contains('wts-ring'));
       S.openPalette(); const ids = Array.from(S.search('')).filter((x) => x.kind === 'action').map((x) => x.id.slice(7)); W.WTS_header.table().forEach((c) => assert.ok(ids.includes(c.id), c.id)); assert.ok(!Array.from(S.search('')).some((x) => x.kind === 'field'), 'fields come with the first letter'); S.closePalette();
       // fields in tabs of the kit name their tab

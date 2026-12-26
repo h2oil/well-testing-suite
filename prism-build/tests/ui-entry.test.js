@@ -4,7 +4,7 @@
 'use strict';
 
 const WP = 'V63W0A';
-const go = (app, r) => { app.hook.nav(r); app.flush(300); };
+const go = require('./_ui63-frame').bare;      // the page as it draws itself: the test moves its fields by hand
 
 module.exports = [
   {

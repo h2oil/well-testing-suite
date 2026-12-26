@@ -1588,7 +1588,7 @@
         return [{ label: 'P after choke', value: ok ? F.val('Required pressure') : '—', open: 'well' },
             { label: 'Choke', value: !ch ? '—' : !ch.deliver ? 'Cannot deliver' : ch.critical ? 'Critical' : 'Subcritical', st: !ch ? null : !ch.deliver ? 'bad' : ch.critical ? 'ok' : 'warn', open: 'well' },
             { label: 'Line ΔP', title: 'Pressure drop, choke outlet to separator', value: ok ? F.val('Pressure drop, choke') : '—', open: 'well' },
-            { label: 'Erosional ratio', title: 'Highest erosional ratio of the well line', value: ero == null ? '—' : _fmt(ero, 2), st: ero == null ? null : ero > 1 ? 'bad' : 'ok', open: 'well' },
+            { label: 'Erosional ratio', title: 'Highest erosional ratio of the well line', value: ero == null ? '—' : _fmt(ero, 2), st: ero == null ? null : ero > 1 ? 'warn' : 'ok', open: 'well' },
             { label: 'Flare header P', value: ok ? F.val('Pressure at the PCV outlet') : '—', open: 'flare' },
             { label: 'Checks', value: !ok ? '—' : n.bad ? n.bad + ' not right' : n.warn ? n.warn + ' to look at' : 'all right', st: !ok ? null : n.bad ? 'bad' : n.warn ? 'warn' : 'ok', open: F.saysBy && !(F.saysBy.well || []).some(function (x) { return x.st !== 'ok'; }) && (F.saysBy.flare || []).some(function (x) { return x.st !== 'ok'; }) ? 'flare' : 'well' }];
     }

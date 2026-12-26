@@ -133,6 +133,7 @@ module.exports = {
     keys: {
       cheminj: { 'far first field': 1 },
       help: { covered: 14 },
+      flowline: { 'far first field': 1 },      // 6.6: three tabs, three menus and four answers stand before the strip, as on the next three
       gasdeliv: { 'far first field': 1 },      // gasdeliv, gaslift, oilipr: hub tabs, tool row (3 or 4 menus) and answers stand before the fields
       gaslift: { 'far first field': 1 },
       integrity: { 'far first field': 1 },

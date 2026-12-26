@@ -1587,7 +1587,7 @@ Host functions of `casing`, `bottomsup`, `chem`, `clientinfo` are written by thi
 
 ### 5.6 Guide for the lanes: a page through the frame (as built, release 6.6)
 
-> **Record, W0 (release 6.6).** Chapter 5 is written as "release 6.4"; its pages are those of 6.6. Built: `48-calc-pagekit.js` (`WTS_pageKit`), fields with a stored unit in `22-units.js`, `pasteGrid`, the page check for such pages, and three complete models: AGA-3 (`aga3`, layout A), Tank (`tank`, layout B), Flowline (`flowline`, tabs). Tests: `tests/ui-pagekit.test.js` (PK1 to PK9).
+> **Record, W0 (release 6.6).** Chapter 5 is written as "release 6.4"; its pages are those of 6.6. Built: `48-calc-pagekit.js` (`WTS_pageKit`), fields with a stored unit in `22-units.js`, `pasteGrid`, the page check for such pages, and three complete models: AGA-3 (`aga3`, layout A), Tank (`tank`, layout B), Flowline (`flowline`, tabs). Tests: `tests/ui-pagekit.test.js` (PK1 to PK10).
 > Different from 5.0: there is no host list `__LIVE`; a page says `live` in its own table. `pasteGrid` stands in `WTS_pageKit`, not in `WTS_ui`. bar and MPa in Metric (item 4) are not part of 6.6. The help topics of 6.3 are written by the lanes with their pages: a `data-help` key without a topic goes one level up, so nothing is empty before.
 
 **What the frame does.** A page draws itself as it always did. Its last line gives the drawing and a table to `WTS_pageKit.mount()`. The frame *moves* the fields, labels, buttons and result boxes that stand there into the new form. It writes none of them again: ids, labels, listeners, unit tags, autosave and the rows of the report stay. Without the file the page looks as before.
@@ -1654,6 +1654,7 @@ In `tests/_ui63-cases.js` the route gets `kit: true`; in `_ui63-allowed.js` one 
 - A field whose id is written wrong in the table is not lost: it stands in a card of its own and the console names it. `ui-check --layout` fails on it ("frame").
 - A test that writes `element.value = …` outside a page event types what is on the *screen*. For a field of `units` use `WTS_units.applyCanonical(element, 20)`.
 - `--compare` types by position (`second`, `edge`). Since fields stand in another order, `edge` empties another field: skip it and enter the case by name (`PERF(calc, {id: value})`). Fields of a strip and of `units` go into `free`.
+- A test that builds its own frame out of the page, or checks the marks of the page as it draws itself, opens it with `bare()` of `tests/_ui63-frame.js`; every other test opens the page with its frame. Tests that sweep over all pages (`report-snapshots`, `host-faults-stale`, `calc-v3-logic`, `ui-dashboard`) are run for every page with `live`: such a page has its result without a press, so a test that counts presses or captured pages changes on purpose.
 - A row of a table that a script fills shows itself after the next `change`. A page that restores rows by itself calls `F.after()`.
 - Answers longer than their tile are cut on a tablet, where nobody has a tooltip: short names.
 - Tests of the kit itself (`ui-strip`, `ui-panes`, …) build their frame on Flowline without this one (`tests/_ui63-frame.js`, `go`).
