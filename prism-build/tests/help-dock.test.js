@@ -110,8 +110,8 @@ module.exports = [
     Object.keys(C.guides).filter((r) => C.guides[r].topics).forEach((r) => C.guides[r].topics.forEach((t) => {
       if (!t.example || !t.example.set) return; n++;
       app.hook.nav('home'); app.storage.removeItem('wts_page_' + r); app.hook.nav(r); app.flush(100);
+      H.dock.open(r + ':' + t.id); app.click(app.find('#help_dock [data-help-ex]')); app.flush(100);      // 6.6: the button opens a tab whose fields are not drawn yet (PRV)
       Object.keys(t.example.set).forEach((id) => { if (!app.el(id)) out.push(r + ': no field ' + id); });
-      H.dock.open(r + ':' + t.id); app.click(app.find('#help_dock [data-help-ex]')); app.flush(100);
       const k = t.example.check, page = txt(app.el('pgBody'));
       (k.expectText || []).forEach((x) => { if (page.indexOf(x) < 0) out.push(r + ': page does not show ' + x); });
       Object.keys(k.expectState || {}).forEach((p) => { const v = p.split('.').reduce((a, y) => a && a[y], W.WTS_state), e = k.expectState[p]; if (typeof e === 'number' ? Math.abs(v / e - 1) > 0.002 : v !== e) out.push(r + ': ' + p + ' ' + v); });

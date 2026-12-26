@@ -4,8 +4,8 @@
 'use strict';
 module.exports = [
   'aga3', 'aircomp', 'analogsig', 'arc', 'bottomsup', 'cablesz', 'casing', 'chem', 'cheminj', 'choke', 'chokecnv', 'chokeflow', 'chokeperf',
-  'clientinfo', 'complfluids', 'dispersion', 'elec', 'esdhi', 'esdlo', 'flamearr', 'flare', 'flareghg', 'flowline', 'fluid', 'gascalc',
-  'gaspvt', 'gensz', 'h2sroe', 'heater', 'help', 'historian', 'home', 'hydrate', 'integrity', 'lineheat', 'liquidline', 'mcfshr', 'modbus', 'oilgas',
-  'orifice', 'pipelife', 'pipesz', 'prism', 'privacy', 'proving', 'prv', 'pumpsz', 'releasenotes', 'scale', 'sep', 'sephand', 'sepqc',
-  'seprate', 'solgor', 'tank', 'testlog', 'turbmeter', 'units', 'vdrop', 'vessel', 'welldyn', 'wellkill', 'wellos', 'wellperf', 'wells'
+  'clientinfo', 'complfluids', 'elec', 'esdhi', 'esdlo', 'flowline', 'fluid', 'gascalc',
+  'gaspvt', 'gensz', 'h2sroe', 'help', 'historian', 'home', 'hydrate', 'integrity', 'lineheat', 'liquidline', 'mcfshr', 'modbus', 'oilgas',
+  'orifice', 'pipelife', 'pipesz', 'prism', 'privacy', 'proving', 'pumpsz', 'releasenotes', 'scale', 'sepqc',
+  'solgor', 'tank', 'testlog', 'turbmeter', 'units', 'vdrop', 'vessel', 'welldyn', 'wellkill', 'wellos', 'wellperf', 'wells'
 ];

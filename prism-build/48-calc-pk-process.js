@@ -179,7 +179,7 @@
             bar: { tools: [{ id: 'fl_site', label: 'Site drawing…', title: 'A picture of the site under the side and plan views', more: true, run: function (f, b) { panel(site && site.classList.contains('is-shut')); } }],
                 take: { oilgas: from(OG, { hint: 'gas rate', map: { fl_flow: 'gas' } }),
                     flareghg: { label: 'Flare Emissions', hint: 'rate, heating value, weight', why: 'No result there yet', get: function () { var s = G.WTS_state && G.WTS_state.flareghg, r = s && G._feGas; return r && r.ts === s.ts ? r : null; }, map: { fl_flow: 'rate', fl_nhv: 'lhv', fl_mw: 'mw' } },
-                    dispersion: { label: 'Flare Plume & Dispersion', hint: 'tip height, wind, air', why: 'Nothing entered there yet', get: function () { var f = kit().saved('dispersion'); return f.ds_hs == null ? null : f; }, map: { fl_H: function (g) { return +g.ds_hs * FT; }, fl_W: function (g) { return +g.ds_u10 * 0.44704; }, fl_Ta: function (g) { return F2C(g.ds_ta); } } },
+                    dispersion: { label: 'SO2 / H2S Dispersion', hint: 'tip height, wind, air', why: 'Nothing entered there yet', get: function () { var f = kit().saved('dispersion'); return f.ds_hs == null ? null : f; }, map: { fl_H: function (g) { return +g.ds_hs * FT; }, fl_W: function (g) { return +g.ds_u10 * 0.44704; }, fl_Ta: function (g) { return F2C(g.ds_ta); } } },
                     sheet: { fl_flow: 'gas' }, sim: { fl_flow: 'gas' } },
                 more: function () { var no = G._flKeep ? null : 'No result yet'; return [{ label: 'Copy the distances', why: no, run: function () { kit().copyTable($(F.panes.id() === 'noise' ? 'fl_noi_s' : 'fl_rad_s').querySelector('table'), 'The distances are on the clipboard'); } }, { label: 'Distances as a CSV file', hint: 'radiation and noise, metres', why: no, run: function () { G.flareExportCSV(); } },
                     { label: 'Reset the view', run: api.reset }]; } }
@@ -204,7 +204,7 @@
         // the picture of the site: a panel under its button. While there is a picture its fields belong to the page (report, project), else they are not there.
         function panel(on) { if (!site) return; site.classList.toggle('is-shut', !on); if (on) { site.classList.remove('wts-pane-off'); site.removeAttribute('inert'); site.removeAttribute('aria-hidden'); site.style.display = 'block'; } else { site.style.display = api.hasImage() ? 'block' : 'none'; if (api.hasImage()) off(site); } $('fl_site').setAttribute('aria-expanded', on ? 'true' : 'false'); if (on) { if (G.WTS_units.unitButtons) G.WTS_units.unitButtons(site); var i = site.querySelector('.fl-pick,input,button'); if (i) i.focus({ preventScroll: true }); } }
         if (site) {
-            site.classList.add('fl-sitebox', 'is-shut'); F.root.querySelector('.wts-top').appendChild(site); $('fl_bgfields').className = 'fg wts-line'; $('fl_bgfields').style.display = api.hasImage() ? '' : 'none'; kit().units({ fl_bgW: ['length', 'm'], fl_bgH: ['length', 'm'], fl_bgOX: ['length', 'm'], fl_bgOY: ['length', 'm'] });
+            site.classList.add('fl-sitebox', 'is-shut'); site.setAttribute('data-help', 'drawing'); F.root.querySelector('.wts-top').appendChild(site); $('fl_bgfields').className = 'fg wts-line'; $('fl_bgfields').style.display = api.hasImage() ? '' : 'none'; kit().units({ fl_bgW: ['length', 'm'], fl_bgH: ['length', 'm'], fl_bgOX: ['length', 'm'], fl_bgOY: ['length', 'm'] });
             if (lab) { lab.className = 'wts-b fl-pick'; lab.childNodes[0].textContent = 'Choose a picture…'; lab.tabIndex = 0; lab.setAttribute('role', 'button'); lab.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); imp.click(); } }); }
             each(site.querySelectorAll(':scope>button'), function (b) { b.classList.remove('btn', 'btn-secondary', 'btn-export'); b.classList.add('wts-b'); b.removeAttribute('style'); if (/Apply/.test(b.textContent)) b.remove(); else { b.style.display = api.hasImage() ? '' : 'none'; b.id = 'fl_bgdel'; } });
             var x = mk('button', 'wts-b rp-skip', 'Close'); x.type = 'button'; x.addEventListener('click', function () { panel(false); $('fl_site').focus(); }); site.appendChild(x);
@@ -285,13 +285,13 @@
                     sr_qo: function (g) { return g.sh_qbasis === 'blpd' ? +g.sh_qo * (1 - +g.sh_bsw / 100) : g.sh_qo; }, sr_qg: 'sh_qg', sr_bsw: 'sh_bsw', sr_api: 'sh_api', sr_gsg: 'sh_gsg', sr_foam: 'sh_foam' } },
                 sheet: { sr_qo: 'oil', sr_qg: 'gas', sr_bsw: function (g) { return g.oil != null && g.water != null && g.oil + g.water > 0 ? 100 * g.water / (g.oil + g.water) : null; }, sr_p: 'psep', sr_t: 'tsep' },
                 sim: { sr_qo: 'oil', sr_qg: 'gas', sr_bsw: function (g) { return g.oil + g.water > 0 ? 100 * g.water / (g.oil + g.water) : null; }, sr_p: 'psep', sr_gsg: 'sg', sr_api: 'api' } } }
-        }); if (!F) return; F.out.classList.add('pk-grid'); $('sr_mist').options[0].label = 'No (knock-out)'; foldText(F, 'sr_z', function () { var e = st('seprate'), t = $('sr_z').value; return String(t).trim() !== '' ? t + ' entered' : e ? num(e.Z, 3) + ' calculated' : 'calculated'; });
+        }); if (!F) return; F.out.classList.add('pk-grid'); $('sr_mist').options[0].label = 'No (knock-out)'; $('sr_z').setAttribute('aria-label', 'Z-factor'); foldText(F, 'sr_z', function () { var e = st('seprate'), t = $('sr_z').value; return String(t).trim() !== '' ? t + ' entered' : e ? num(e.Z, 3) + ' calculated' : 'calculated'; });
     };
 
     // ── Separator Retention ──────────────────────────────────────────
     P.sep = function (body) {
         if (!kit()) return; css('wts_pk_process_css', CSS);
-        var F = kit().mount('sep', body, { live: [['calcSepRetention', 'sp_res']], width: '356px', left: [{ cols: 2, ids: ['sp_cap', 'sp_lvl', 'sp_basis', 'sp_q'] }], short: { sp_cap: 'Separator capacity', sp_lvl: 'Fluid level', sp_basis: 'The level is a', sp_q: 'Flow rate' },
+        var F = kit().mount('sep', body, { live: [['calcSepRetention', 'sp_res']], width: '356px', left: [{ cols: 2, ids: ['sp_cap', 'sp_lvl', 'sp_basis', 'sp_q'] }], short: { sp_cap: 'Separator capacity', sp_lvl: 'Fluid level', sp_basis: 'The level is a', sp_q: 'Flow rate' }, now: 'Retention Time',
             rules: { sp_cap: above('Separator capacity'), sp_lvl: ['Fluid level', 0, 100, '%'], sp_q: above('Flow rate') } }); if (F) { F.out.classList.add('pk-grid'); $('sp_basis').options[0].label = '% of the volume'; $('sp_basis').options[1].label = '% of the height (horizontal)'; }
     };
 

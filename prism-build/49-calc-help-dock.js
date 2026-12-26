@@ -304,6 +304,7 @@
     var U = G.WTS_units, x = cur && cur.ex, k = place0(), r = kept()[k], l, S = G.WTS_state || {}, say = G.WTS_ui && G.WTS_ui.say ? G.WTS_ui.say : function () {};
     if (cur.route !== route()) return;
     if (r) { putBack(k, r); calc(r.calc); exBtn(); say('Your values are back'); return; }
+    if (!$(Object.keys(x.set)[0])) { var tb = q('#pgBody [role=tab][data-help="' + cur.id + '"]'); if (tb) tb.click(); }      // a tab that is drawn when it is opened (PRV)
     l = Object.keys(x.set).map(function (id) { var e = $(id); return e ? { id: id, v: val(e), b: e.localName === 'input' && e.type !== 'checkbox' && U && U.entryNow ? U.entryNow(e) : null } : null; }).filter(Boolean); if (!l.length) return;
     var c = nowOf(l.map(function (v) { return v.id; })); l.forEach(function (v) { v.c = c[v.id]; });
     was = { k: k, s: {} }; Object.keys(S).forEach(function (n) { was.s[n] = S[n]; }); mine[k] = 1; r = { sys: sys(), calc: x.calc || '', had: !!snaps()[cur.route], l: l, n: {} }; busy = true;

@@ -126,4 +126,6 @@ module.exports = {
   gaslift, gasdeliv, oilipr,
   // ── buildup (lane E2) ──
   buildup,
+  // ── sephand, seprate, sep, heater, flare, prv, flamearr, dispersion, flareghg (lane P1 of 6.6) ──
+  ...require('./_help66-p1.js'),
 };

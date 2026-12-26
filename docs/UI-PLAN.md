@@ -1691,6 +1691,12 @@ In `tests/_ui63-cases.js` the route gets `kit: true`; in `_ui63-allowed.js` one 
 > Beside the text: *Example ▾* of rate data has a decline of one year with a closed answer (before, the button loaded a drawdown and left rate data); a closure set by hand is shown as the closure in results, answer, gradient and copy, with what the rules found under it (the report keeps its words); Efficiency & size says that a range needs an end; the title line asks the DFIT whether its result is old.
 > Written as limits, because no engine is touched (R1): the leak-off model does not read Well & rock, and the count of open holes uses 0.40 in and C_d 0.62. Caps: topic file 150.9 kB, text 742.2 / 254.5 kB, 2 kB over the 740 of 6.4.
 
+> **Record, lane P1 (release 6.6), help of the separator, flare and relief pages.** Built: `48-calc-help-t-separation.js` (`sephand` vessel, outlets, sens, strip; `seprate`; `heater`), `48-calc-help-t-flare.js` (`flare` rad, noise, drawing; `prv` gas, steam, liquid, inlet; `flamearr`), `48-calc-help-t-emissions.js` (`dispersion`, `flareghg`), and `sep` written again in `48-calc-help-t-process.js`. The guides left `48-calc-help-process.js`; `48-calc-help-flare.js` is gone, because nothing is left in it.
+> Different from 6.3: Flare Simulation has a third topic, `drawing`: the picture, the site drawing and its five fields belong to both tabs. A press in the picture or in the site panel opens it. A topic of a page with one topic has the name of the route; `page` lives on as an alias.
+> Tests: `tests/_help66-p1.js` (states, fields, all numbers of the texts in the flows). The examples hold stored values (°C, m, m/s), so HT6 also takes the stored value of a field. A page that draws a tab only when it is opened (PRV) says `open(app, id)` in its block; in the panel *Load this example* opens that tab first.
+> On the pages: the retention time is what stays in sight on the phone (`sep`), *Take from* of the flare calls SO2 / H2S Dispersion by its name, the Z-factor of Separator Rating has a name for a screen reader.
+> Written as limits, because no engine is touched (R1): a flare height of 0 is worked out as 30 m; the steam tab does not judge the back pressure; the background noise of the flare moves nothing.
+
 ### 6.1 Form of a topic
 
 Each module gets its own new file `48-calc-help-t-<route>.js` (Round 9, found by itself), owned by the module's lane, so no two lanes write in one file. `WTS_helpContent` is an object with a list `factories`:
