@@ -174,8 +174,10 @@ function finish(m) {
       ' (baseline best ' + b.startupMinMs + ' ms, ratio ' + b.startupRatio + ')');
   }
   if (fails.length) { fails.forEach((f) => console.error('[FAIL] ' + f)); process.exit(1); }
-  console.log('[ok] perf budget: bundles within +10 % of baseline (' + b.date + '), startup ratio ' + m.startupRatio +
-    ' ≤ ' + ratioLim.toFixed(2));
+  console.log('[ok] perf budget: bundles within +10 % of baseline (' + b.date + '), ' + (m.startupRatio <= ratioLim
+    ? 'startup ratio ' + m.startupRatio + ' ≤ ' + ratioLim.toFixed(2)
+    : 'startup ratio ' + m.startupRatio + ' over ' + ratioLim.toFixed(2) + ' (busy machine), best start ' + m.startupMinMs + ' ms within ' +
+      (b.startupMinMs + START_SLACK_MS).toFixed(0) + ' ms'));
 }
 
 // Optional real-engine numbers (Chromium via Playwright): DOMContentLoaded, script
