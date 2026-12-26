@@ -116,14 +116,13 @@
         .card-title {
             font-size: 13px; font-weight: 700; color: var(--accent);
             margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
-            text-transform: uppercase; letter-spacing: .5px;
         }
 
         /* ── Forms ── */
         .fg { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px,1fr)); gap: 14px; }
         .fg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px,1fr)); gap: 10px; }
         .fg-item { display: flex; flex-direction: column; }
-        .fg-item label { font-size: 11px; font-weight: 600; color: var(--text2); margin-bottom: 5px; text-transform: uppercase; letter-spacing: .3px; }
+        .fg-item label { font-size: 12px; font-weight: 500; color: var(--text2); margin-bottom: 5px; }   /* 6.6: normal letters; capitals turn µ into M and mD into MD */
         .fg-item input, .fg-item select, .fg-item textarea {
             background: var(--bg1); border: 1px solid var(--border); border-radius: 6px;
             padding: 9px 11px; color: var(--text); font-size: 13px; font-family: inherit; outline: none;
@@ -186,7 +185,7 @@
 
         /* ── Tables ── */
         .dtable { width: 100%; border-collapse: collapse; font-size: 12px; }
-        .dtable th { padding: 8px 10px; text-align: left; color: var(--text3); font-weight: 700; font-size: 10px; text-transform: uppercase; letter-spacing: .5px; border-bottom: 1px solid var(--border); }
+        .dtable th { padding: 8px 10px; text-align: left; color: var(--text3); font-weight: 600; font-size: 11px; border-bottom: 1px solid var(--border); }
         .dtable td { padding: 8px 10px; border-bottom: 1px solid var(--border); }
         .dtable tr:hover td { background: rgba(240,136,62,.03); }
 
@@ -475,7 +474,7 @@
             .page-body table.wts-stack tr:hover td { background: none; }
             .page-body table.wts-stack td[data-label]::before {
                 content: attr(data-label); flex: 0 1 45%; min-width: 0; text-align: left; font-size: 11px; font-weight: 600;
-                color: var(--text2); text-transform: uppercase; letter-spacing: .3px; overflow-wrap: anywhere;
+                color: var(--text2); overflow-wrap: anywhere;
             }
             .page-body table.wts-stack td > :where(input, select, textarea) { flex: 1 1 55%; min-width: 0; width: auto !important; max-width: 60%; }
             /* no font-weight here: the report engine reads a cell's computed weight (bold cells) */
