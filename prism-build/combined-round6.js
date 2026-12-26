@@ -150,6 +150,13 @@
   function back(btn) { var b = btn.getClientRects().length || !$('pgMoreBtn') || !$('pgMoreBtn').getClientRects().length ? btn : $('pgMoreBtn'); b.focus({ preventScroll: true }); }      // the button is not on the screen in the narrow header: the focus goes to its ⋯
   // a panel never leaves the window at its sides, whichever edge it hangs on (a list that opens to the right on a phone)
   function inside(p) { if (!p.style) return; p.style.marginLeft = p.style.marginRight = ''; if (/^(static|relative)$/.test(cs(p).position || '')) return; var r = p.getBoundingClientRect(), W = (D.documentElement && D.documentElement.clientWidth) || G.innerWidth || 0; if (!r.width || !W) return; var d = r.right > W - 8 ? r.right - W + 8 : r.left < 8 ? r.left - 8 : 0; if (r.left - d < 8) d = r.left - 8; if (!d) return; if (cs(p).left !== 'auto' && p.classList.contains('wts-p--l')) p.style.marginLeft = -d + 'px'; else p.style.marginRight = d + 'px'; }
+  // A menu longer than the room under its button gets the height that is there and slides inside; where there is little room it opens upwards, up to the top edge of the page body.
+  function tall(b, p) {
+    if (!p.style || !b.getBoundingClientRect) return; ['top', 'bottom', 'maxHeight'].forEach(function (k) { p.style[k] = ''; }); if (/^(static|relative)$/.test(cs(p).position || '')) return;
+    var r = p.getBoundingClientRect(), q = b.getBoundingClientRect(), H = G.innerHeight || 0, body = $('pgBody'), up, low = H - 8 - r.top; if (!r.height || !H || r.bottom <= H - 6) return;
+    up = q.top - 8 - (body && body.contains(b) ? Math.max(0, body.getBoundingClientRect().top) : 0);
+    if (up > low && low < 260) { p.style.top = 'auto'; p.style.bottom = 'calc(100% + 6px)'; p.style.maxHeight = Math.floor(up) + 'px'; } else p.style.maxHeight = Math.max(120, Math.floor(low)) + 'px';
+  }
   function MENU(btn, panel, o) {
     o = o || {}; var M = { btn: btn, panel: panel };
     function isOpen() { return o.isOpen ? o.isOpen() : !panel.hidden; }
@@ -157,7 +164,7 @@
     btn.setAttribute('aria-haspopup', o.group ? 'dialog' : 'menu'); btn.setAttribute('aria-expanded', 'false'); if (!o.show) panel.hidden = true; if (!o.group) panel.setAttribute('role', 'menu'); if (btn.parentNode) btn.parentNode.__menu = M; M.isOpen = isOpen; M.rows = o.rows;
     function items() { return [].filter.call(panel.querySelectorAll('button:not(:disabled),select,input,a[href]'), function (x) { return x.getClientRects().length; }); }
     M.close = function () { if (!isOpen()) return; var inside = panel.contains(D.activeElement); show(false); if (inside) back(btn); if (o.onClose) o.onClose(); };
-    M.open = function (kb) { closeMenus(M); if (o.rows || btn.classList.contains('wts-more')) ROWS(panel, moreRows(btn).concat(o.rows ? o.rows() : []), M); show(true); if (o.onOpen) o.onOpen(); inside(panel); if (kb) { var f = items()[0]; if (f) f.focus(); } };
+    M.open = function (kb) { closeMenus(M); if (o.rows || btn.classList.contains('wts-more')) ROWS(panel, moreRows(btn).concat(o.rows ? o.rows() : []), M); show(true); if (o.onOpen) o.onOpen(); inside(panel); tall(btn, panel); if (kb) { var f = items()[0]; if (f) f.focus(); } };
     btn.addEventListener('click', function (e) { if (isOpen()) M.close(); else M.open(e.detail === 0); });      // the press goes on up: a page that waits for its end (a held repaint, a drag) hears it
     btn.addEventListener('keydown', function (e) { if (e.key === 'ArrowDown' && !isOpen()) { e.preventDefault(); M.open(true); } });
     if (o.pick) panel.addEventListener('click', function (e) { var r = e.target && e.target.closest ? e.target.closest(o.pick) : null; if (r && !r.hasAttribute('data-stay') && r.getAttribute('aria-disabled') !== 'true' && r.parentNode.getAttribute('data-role') !== 'items') M.close(); }, true);      // 'items' (cloud): such a row opens its own list in the panel      // rows that stand in the page: the menu goes first, then the row does its work

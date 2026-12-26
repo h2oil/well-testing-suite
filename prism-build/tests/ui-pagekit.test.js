@@ -12,6 +12,7 @@
 //   PK9  Take from and Send to of the table; the part of a page in a box over it
 //   PK12 an error line leads to its field also when the calculation marks none; the tab of a field that is not right says so; the help lights a field of a later table row
 //   PK13 a press on a tile on top shows the line of the results its number stands in: tab open, lit for a moment; every tile with a number has one
+//   PK14 a menu longer than the room under its button: as high as the room, or upwards where there is little; back to the style sheet at the next opening
 //   PK11 phone: the main result stays in sight while one types, says an entry that is not right, leads to the results; not in the report; hints that fit their field
 'use strict';
 const F = require('./_ui63-frame'), WP = 'V66W0';
@@ -192,6 +193,15 @@ module.exports = [
       e = press('flowline', 'Flare header P'); assert.match(text(e), /flare header/i); assert.strictEqual(app.win.WTS_pageKit.get('flowline').panes.id(), 'flare'); assert.match(text(press(null, 'Checks')), /erosional velocity/);
       e = press('pipelife', 'Shortest life'); assert.strictEqual(e.tagName, 'TR'); assert.match(text(e), /^Choke → Heater.*9\.7 days/); assert.match(text(press('hydrate', 'Hydrate T there')), /^Separator BPV/);
       assert.ok(!/is-lit/.test(JSON.stringify(app.win.WTS_reportModel.page({})))); go(app, 'home'); app.flush(2500); assert.strictEqual(app.errors.length, 0);
+    },
+  },
+  {
+    name: 'PK14 a menu that is longer than the room under its button gets the height that is there; with little room it opens upwards, not above the page body; a short one stays as it is', wp: WP,
+    run(app, assert) {
+      app.flush(5); const W = app.win, D = W.document, body = app.$('pgBody'), box = D.createElement('span'); go(app, 'aga3'); box.innerHTML = '<button type="button">Lines</button><div class="wts-p"><button type="button">a</button></div>'; body.appendChild(box);
+      const b = box.firstChild, p = box.lastChild, H = W.innerHeight, rect = (e, t, h) => { e.getBoundingClientRect = () => ({ top: t, bottom: t + h, left: 20, right: 300, width: 280, height: h }); }; body.getBoundingClientRect = () => ({ top: 56, bottom: H, left: 0, right: 1000, width: 1000, height: H - 56 });
+      const open = (at, high) => { rect(b, at, 28); rect(p, at + 34, high); const M = W.WTS_ui.menu(b, p, {}); M.open(); const r = [p.style.top, p.style.bottom, p.style.maxHeight]; M.close(); return r; };
+      assert.deepStrictEqual(open(100, 300), ['', '', '']); assert.deepStrictEqual(open(H - 200, 700), ['auto', 'calc(100% + 6px)', H - 200 - 8 - 56 + 'px'], 'upwards'); assert.deepStrictEqual(open(100, H), ['', '', H - 8 - 134 + 'px'], 'downwards, as high as the room'); assert.deepStrictEqual(open(100, 200), ['', '', ''], 'the style sheet again'); delete body.getBoundingClientRect; box.remove();
     },
   },
 ];

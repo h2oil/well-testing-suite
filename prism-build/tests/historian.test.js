@@ -668,8 +668,10 @@ module.exports = [
       assert.ok(/Rows 1–100 of 181/.test(app.el('hist_pageinfo').textContent), app.el('hist_pageinfo').textContent);
       const firstCells = app.findAll('#hist_table tbody tr')[0].querySelectorAll('td');
       assert.strictEqual(firstCells[1].textContent, '1180'); assert.strictEqual(firstCells[2].textContent, '60');
+      assert.deepStrictEqual([app.el('hist_prev_btn').disabled, app.el('hist_next_btn').disabled], [true, false], 'first page: no way back');
       app.click('hist_next_btn');
       assert.strictEqual(app.findAll('#hist_table tbody tr').length, 81);
+      assert.deepStrictEqual([app.el('hist_prev_btn').disabled, app.el('hist_next_btn').disabled], [false, true], 'last page: no way on');
       app.click('hist_sort_btn');
       assert.strictEqual(app.findAll('#hist_table tbody tr')[0].querySelectorAll('td')[1].textContent, '1000', 'oldest first after sort');
       app.change(app.find('#hist_root [data-h="tq"]'), 'issues');
@@ -681,6 +683,7 @@ module.exports = [
       await settle(app);
       // 1-h view (T0 − 1 h … T0) holds data from T0 − 30 min: 5-min buckets T0−30 … T0 → 7 buckets
       assert.strictEqual(app.findAll('#hist_table tbody tr').length, 7);
+      assert.ok(app.el('hist_prev_btn').disabled && app.el('hist_next_btn').disabled, 'one page: nothing to turn');
       // copy
       app.click('hist_copy_btn');
       await settle(app);

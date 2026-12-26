@@ -11270,8 +11270,8 @@ function pageHtml() {
         '<div class="fg-item"><label>Quality filter</label><select id="hist_f_tq" data-h="tq">' + opts([['all', 'All values'], ['good', 'Good values only'], ['issues', 'Rows with stale or bad values']], V.tbl.qf) + '</select></div>' +
         '<div class="fg-item"><label>Rows per page</label><select id="hist_f_tps" data-h="tps">' + opts([[50, '50'], [100, '100'], [500, '500']], V.tbl.size) + '</select></div></div>' +
         '<div class="hist-tblwrap hist-box" id="hist_table_wrap" tabindex="0" role="region" aria-label="Data table"></div>' +
-        '<div class="hist-row is-low rp-skip"><button type="button" class="wts-b" id="hist_prev_btn">&#8249; Prev</button>' +
-        '<button type="button" class="wts-b" id="hist_next_btn">Next &#8250;</button><span id="hist_pageinfo" class="hist-muted" style="margin:0"></span>' +
+        '<div class="hist-row is-low rp-skip"><button type="button" class="wts-b" id="hist_prev_btn" disabled>&#8249; Prev</button>' +
+        '<button type="button" class="wts-b" id="hist_next_btn" disabled>Next &#8250;</button><span id="hist_pageinfo" class="hist-muted" style="margin:0"></span>' +
         '<button type="button" class="wts-b" id="hist_copy_btn">Copy table</button><span class="hist-muted" style="margin:0">&#9676; stale &#183; &#10007; bad or no value &#183; &#8224; 1-minute mean of older data</span>' +
         '<span id="hist_tbl_msg" class="hist-msg rp-skip" style="margin:0"></span></div></div>' +
 
@@ -11998,6 +11998,7 @@ function renderTablePage() {
     }
     if (!rows.length) h += '<tr><td colspan="' + (series.length + 1) + '">No rows in this time range.</td></tr>';
     wrap.innerHTML = h + '</tbody></table>';
+    var pb = $('hist_prev_btn'), nb = $('hist_next_btn'), at = document.activeElement; if (pb && nb) { pb.disabled = a <= 0; nb.disabled = b >= rows.length; if (at === nb && nb.disabled && !pb.disabled) pb.focus(); else if (at === pb && pb.disabled && !nb.disabled) nb.focus(); }
     var pi = $('hist_pageinfo');
     if (pi) pi.textContent = rows.length ? 'Rows ' + fmtCount(a + 1) + '–' + fmtCount(b) + ' of ' + fmtCount(rows.length) +
         (V.tbl.mode !== 'raw' ? ' · ' + (MODE_LABEL[V.tbl.mode] || V.tbl.mode) + ' per ' + bucketLabel(V.tbl.bucketMs) : '') : '';
@@ -14497,7 +14498,7 @@ G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-historian', routes: ['historian'], build: function () {
 var READ = { kind: 'manual', reason: 'the store answers a moment later: tests/help-livedata.test.js presses the buttons and reads the numbers' };
-return { guides: { historian: { route: 'historian', reviewed: 'v6.6', reviewedSrc: '6f959a2e', units: 'field',
+return { guides: { historian: { route: 'historian', reviewed: 'v6.6', reviewedSrc: 'c6fbdee6', units: 'field',
 notice: 'Values are stored in the unit they were read in. “Values in: app units” turns the chart, the table and the files into the units of the app. The store does not change.',
 keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'workbook', 'record'],
 purpose: 'Keeps every reading of the tags on this device for days and weeks: chart, table, files and backup.',
