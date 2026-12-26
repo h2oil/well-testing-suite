@@ -13395,6 +13395,7 @@ function renderARC(body){
       <div class="info-bar">Automatic Recirculation Control (ARC) valves protect centrifugal pumps from damage due to low flow conditions. They bypass flow back to suction when main flow drops below a setpoint.</div>
     </div></div></div>`;
     loadInputs('arc',['av_qn','av_qmin','av_api','av_pso','av_pdn','av_ret']);
+    if(window.WTS_utilityForms) window.WTS_utilityForms.arc(body);   // 6.6: the form of the page (48-calc-pk-utilities.js)
 }
 window.calcARC=function(){
     // Validation — blank/negative inputs previously produced NaN rows or a
