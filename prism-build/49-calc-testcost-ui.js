@@ -348,7 +348,7 @@
         if (act === 'delres') { p.resources.splice(i, 1); _stale(); _save(); _paint(); return; }
         if (act === 'fromplan') {
             var st = G.PRiSM_state, pl = st && st.design && st.design.plan;
-            if (!pl) return _msg('No kept test design: in PRiSM → Tools → Test programme run the plan and press "Cost this programme" (or "Keep for the report").');
+            if (!pl) return _msg('No kept test design: in PRiSM, More, Test programme run the plan and press "Cost this programme" (or "Keep for the report").');
             var r1 = _applyPlan(pl); if (!r1.ok) return _msg(r1.msg || 'Not applied.');
             _paint(); return;
         }

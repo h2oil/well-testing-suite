@@ -83,6 +83,8 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
     // names and values of the curves of a chart, and a reading under a set value: a tooltip is no cure
     [...g.querySelectorAll('.wtsl-cht .l>span,.wts-now')].filter(vis).forEach((e) => { if (e.scrollWidth > e.clientWidth + 1) add('legend', '"' + e.textContent.trim().slice(0, 60) + '" is cut'); });
     [...g.querySelectorAll('.wts-strip .fg-item')].filter(vis).forEach((c) => { const i = c.querySelector('input[data-wts-unit-cat]'); if (i && window.WTS_units.label(i.getAttribute('data-wts-unit-cat')) && !c.querySelector('.wts-u,.wts-u0') && !c.hasAttribute('data-say')) add('unit', name(i) + ' shows no unit'); });
+    // a short name of the strip that is squeezed, also one of no width at all (the look at cut texts passes over those)
+    [...g.querySelectorAll('.wts-strip .fg-item')].filter(vis).forEach((c) => { const l = c.querySelector('label'); if (l && l.scrollWidth > l.clientWidth + 1) add('strip', 'the name ' + (l.getAttribute('data-short') || name(l)) + ' is cut'); });
     // lists of tabs
     [...m.querySelectorAll('[role=tablist]')].filter(vis).forEach((l) => { if (!l.getAttribute('aria-label') && !l.getAttribute('aria-labelledby')) add('tablist', 'a list of tabs has no name: ' + l.textContent.trim().slice(0, 40)); if (l.classList.contains('wts-tabs')) { if (l.scrollWidth > l.clientWidth + 1 && H > 520 && [...l.parentElement.children].some((x) => x !== l && vis(x) && Math.abs(box(x).top - box(l).top) < 8)) add('tablist', 'the tabs do not fit beside the tools'); [...l.querySelectorAll('.wts-tab')].forEach((t) => { if (!t.getAttribute('data-help')) add('tab-help', 'tab "' + t.textContent.trim() + '" has no help'); }); } });
     // menus a page makes as a fold: opened, they stand on the page
@@ -95,9 +97,29 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
     return { found: out, screens: +(g.scrollHeight / Math.max(1, g.clientHeight)).toFixed(2), w: m.getAttribute('data-w'), h: m.getAttribute('data-h') };
   }
 
+  // a message of the app: there is one, its text can be read and its Undo pressed, wherever the page shows it (3.18)
+  async function message(p) {
+    await p.evaluate(() => window.WTS_ui.done('The example was loaded. Undo brings back what was here before.', { undo: () => {} })); await p.waitForTimeout(40);
+    const bad = await p.evaluate(() => {
+      const kit = [...document.querySelectorAll('.wts-msg')], line = document.querySelector('#pgBody .wts-status:not(.wts-pane-off) .wsb-msg'), own = line && line.getClientRects().length && line.textContent.trim() ? line : null, out = [], b = kit[0] || own; if (kit.length + !!own !== 1) return [kit.length + !!own + ' messages at once'];
+      const free = (e) => { const q = e.getBoundingClientRect(), at = (x) => document.elementFromPoint(x, q.top + q.height / 2); return q.width > 4 && q.height > 8 && [q.left + 3, q.left + q.width / 2, q.right - 3].every((x) => { const t = at(x); return t && (t === e || e.contains(t)); }); };
+      const t = b.querySelector('span,.wsb-msg-b'), u = [...b.querySelectorAll('button')].filter((x) => x.textContent.trim() === 'Undo')[0]; if (!free(t)) out.push('the message is covered'); if (kit[0] && t.scrollWidth > t.clientWidth + 1) out.push('the message is cut'); if (!u || !free(u)) out.push('Undo cannot be pressed'); return out;
+    });
+    await p.evaluate(() => window.WTS_ui.done(null)); return bad;
+  }
+  // the simulator with an alarm: the heads of the equipment card and of the alarm list begin below the alarm line
+  async function alarmLine(p) {
+    const press = (q) => p.evaluate((s) => { const b = [...document.querySelectorAll(s)].filter((e) => e.getClientRects().length)[0]; if (b) b.click(); return !!b; }, q), out = [];
+    await p.evaluate(() => window.WTS_panes.open('wts', 'live')); await press('#wtsl_tb [data-act=esd]'); await p.waitForTimeout(80); await press('[data-act=confirm-yes]'); await p.waitForTimeout(500);
+    const heads = (box) => p.evaluate((q) => { const l = document.getElementById('wtsl_al'), c = [...document.querySelectorAll(q)].filter((e) => e.getClientRects().length)[0]; if (!l || !l.getClientRects().length) return ['no alarm line']; if (!c) return ['no ' + q]; const b = l.getBoundingClientRect(), top = c.getBoundingClientRect().top; return [...c.querySelectorAll('button')].filter((e) => e.getClientRects().length && e.getBoundingClientRect().top < top + 60).filter((e) => { const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !(t && (t === e || e.contains(t))) || r.top < b.bottom - 1 && r.bottom > b.top + 1; }).map((e) => (e.getAttribute('aria-label') || e.textContent.trim()) + ' lies under the alarm line'); }, box);
+    if (await press('[data-act=alarms]')) { await p.waitForTimeout(150); out.push(...await heads('.wtsl-drawer')); await press('[data-act=alarms]'); await p.waitForTimeout(80); }
+    await p.evaluate(() => { const b = document.createElement('button'); b.setAttribute('data-act', 'focus'); b.setAttribute('data-v', 'separator'); b.style.cssText = 'position:absolute;width:1px;height:1px'; document.getElementById('wts_live').appendChild(b); b.click(); b.remove(); }); await p.waitForTimeout(150); out.push(...await heads('.wtsl-icard'));
+    await press('[data-act=card-close]'); await press('#wtsl_tb [data-act=esd]'); await p.waitForTimeout(300); return out;      // as it was: no card, the well open
+  }
+
   const FORMS = [      // [size, touch, forms]; menu: '0' shown, '1' hidden, null = as it starts
     ['1440x900', 0, ['menu', 'hidden', 'help']], ['1280x720', 0, ['menu', 'hidden', 'help']], ['1366x768', 0, ['menu', 'hidden']], ['1366x633', 0, ['menu', 'hidden']], ['1024x768', 0, ['start']], ['1920x1080', 0, ['start']], ['960x540', 0, ['start']], ['640x360', 0, ['start']],
-    ['820x1180', 1, ['hidden', 'menu']], ['1180x820', 1, ['hidden', 'menu']], ['390x844', 1, ['start']], ['844x390', 1, ['start']], ['320x568', 1, ['start']],
+    ['820x1180', 1, ['hidden', 'menu']], ['1180x820', 1, ['hidden', 'menu']], ['390x844', 1, ['start']], ['844x390', 1, ['start', 'help']], ['320x568', 1, ['start']],
   ];
   async function layout() {
     const J = Judge('layout'), pw = P.loadPlaywright(), srv = await P.startServer({ pageHtml: page() }), b = await P.launch(pw), want = arg('--size') ? arg('--size').split(',') : null, systems = arg('--sys', 'imperial,metric').split(','), t0 = Date.now(), screens = {}; let looks = 0, help = false, n = 0;
@@ -124,6 +146,8 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
               // the small tabs that come with this tab (PRiSM: the views of a step)
               if (j && tabs === top) for (const l of (await tabsOf(p)).filter((x) => x.sub && !seen[x.key])) { seen[l.key] = 1; for (const id of l.ids) if (id !== l.now) { await p.evaluate(([k, i]) => window.WTS_panes.open(k, i), [l.key, id]); await p.waitForTimeout(60); await look(j[1] + '/' + id); } await p.evaluate(([k, i]) => window.WTS_panes.open(k, i), [l.key, l.now]); } }
             await own(J, p, r, look);
+            (await message(p)).forEach((t) => J.fail(r, 'message', size + ', ' + form + ', ' + sys, t));
+            if (r === 'wts' && size === '844x390' && form === 'start') (await alarmLine(p)).forEach((t) => J.fail(r, 'alarm line', size + ', ' + sys, t));
             if (form === 'help') await p.evaluate(() => window.WTS_help.dock.close());
           }
           if (s.errors.length > e0) J.fail(r, 'page error', sys, s.errors.slice(e0).map((x) => x.message).join(' | ').slice(0, 200));
@@ -141,7 +165,7 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
   function goFields() {
     const S = window.WTS_shell, out = [], g = document.getElementById('pgBody'); S.openPalette(''); const L = [...S.search('')].concat([]), seen = {}; let n = 0; L.length = 0;
     [...g.querySelectorAll('input,select,textarea')].forEach((e) => { const w = (e.closest('.fg-item') && e.closest('.fg-item').querySelector('label') || {}).textContent; if (w) S.search(w.replace(/\(.*/, '').trim().split(/\s+/).slice(0, 3).join(' ')).forEach((x) => { if (x.kind === 'field' && !seen[x.id]) { seen[x.id] = 1; L.push(x); } }); });
-    S.closePalette(true);
+    S.closePalette(true); const more = (window.WTS_calcRegistry || {})[(document.querySelector('.nav-btn.active') || { dataset: {} }).dataset.p]; if (more && more.find) more.find().forEach((x) => L.push(Object.assign({}, x, { id: 'field:' + x.id })));
     L.forEach((x) => { n++; const id = x.id.slice(6); document.activeElement && document.activeElement.blur(); x.run(); const a = document.activeElement, q = a.getBoundingClientRect(), ok = a !== document.body && g.contains(a) && (!/^[a-z]/i.test(id) || a.id === id) && q.height > 0 && q.bottom > 0 && q.top < innerHeight && a.classList.contains('wts-ring'); a.classList && a.classList.remove('wts-ring'); if (!ok) out.push(x.label + ' (' + id + ') does not get the focus'); });
     return { n, bad: out };
   }

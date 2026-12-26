@@ -172,7 +172,7 @@ module.exports = [
       const c = mkCanvas(app, 600, 400);
       app.win.PRiSM_plot_bourdet(c, app.toWin({ t: [1, 2, 3, 4], dp: [-5, -4, -3, -2], deriv: [-1, -1, -1, -1] }), app.toWin({}));
       const tx = texts(frameOps(c));
-      assert.ok(tx.includes('No positive Δp — check test type / pi on Tab 1'), 'message: ' + tx.join(' | '));
+      assert.ok(tx.includes('No positive Δp — check the test type and pi in Data, Well & fluid'), 'message: ' + tx.join(' | '));
       assert.equal(c._prismAxes, null, 'no stale axes after an empty state');
     },
   },
@@ -240,7 +240,7 @@ module.exports = [
     run(app, assert) {
       const c = mkCanvas(app, 700, 420);
       app.win.PRiSM_plot_horner(c, app.toWin({ t: [0.1, 1, 10], p: [3500, 3800, 3950] }), app.toWin({}));
-      assert.ok(texts(frameOps(c)).includes('Set tp on Tab 1 → Well & Test'), 'tp-missing message');
+      assert.ok(texts(frameOps(c)).includes('Set tp in Data, Well & fluid'), 'tp-missing message');
 
       const dts = [0.01, 0.1, 1, 5, 10, 24, 48, 72];
       const tp = 24, m = -120.66, b = PI;
@@ -358,7 +358,7 @@ module.exports = [
       // Without rates or tp → message.
       const c4 = mkCanvas(app, 600, 400);
       app.win.PRiSM_plot_buildup_superposition(c4, app.toWin({ t: dts, p: p, tStart: 24 }), app.toWin({}));
-      assert.ok(texts(frameOps(c4)).some((x) => /Set tp on Tab 1/.test(x)));
+      assert.ok(texts(frameOps(c4)).some((x) => /Set tp in Data, Well & fluid/.test(x)));
       // helper export agrees
       const sx = app.win.PRiSM_plot_superposition_x(app.toWin([1]), app.toWin([{ t: 0, q: 850 }, { t: 24, q: 0 }]), 24);
       assert.near(sx.x[0], lg(25), 1e-12);

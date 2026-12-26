@@ -925,7 +925,7 @@
         var r = T.sendToPrism(null, {});
         if (!r.ok) return _hand(_esc((r.errors || ['Nothing to send.'])[0]));
         _hand('&#10003; ' + r.events.length + ' event' + (r.events.length === 1 ? '' : 's') + ' sent to PRiSM (' + _esc(r.fluid) + ' rates; a re-send updates them)' + (r.seed && r.seed.ok ? ', rate history seeded from them' : '') +
-            '. The sheet\'s t = 0 is taken as the dataset\'s t = 0.' + (r.warnings.length ? '<br>&#9888; ' + r.warnings.map(_esc).join('<br>&#9888; ') : ''));
+            '. The sheet\'s t = 0 is taken as the dataset\'s t = 0. In PRiSM they stand in Data, Gauges &amp; events.' + (r.warnings.length ? '<br>&#9888; ' + r.warnings.map(_esc).join('<br>&#9888; ') : ''));
     }
     function _toGd() {
         var T = G.WTS_testlog; if (!T) return;

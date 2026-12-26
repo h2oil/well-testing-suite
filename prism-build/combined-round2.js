@@ -5780,7 +5780,7 @@ function _localAnalysisData(ds, L) {
         ok: t.length >= 3, t: t, tAbs: t.slice(), p: p, dp: dp,
         deriv: _localBourdet(t, dp, L), L: L, sign: sign, pRef: p0,
         pRefSource: 'first-sample', testType: sign > 0 ? 'buildup' : 'drawdown', tp: null,
-        warnings: ['Δp is measured from the first sample — skin is biased (set pi on Tab 1).']
+        warnings: ['Δp is measured from the first sample — skin is biased (set pi in Data, Well & fluid).']
     };
 }
 
@@ -5957,7 +5957,7 @@ G.PRiSM_analysisKeys = {
             var q = cx.w('q'), B = cx.w('B'), mu = cx.w('mu'), h = cx.w('h'), kh;
             if (cx.pseudo()) {
                 var T = cx.rankine();
-                if (!T) return { error: 'Gas pseudo-pressure data: set the reservoir temperature on Tab 1.' };
+                if (!T) return { error: 'Gas pseudo-pressure data: set the reservoir temperature in Data, Well & fluid.' };
                 kh = 711 * q * T / y;                      // Δm′ plateau, psi²/cp
             } else {
                 kh = 70.6 * q * B * mu / y;                // Bourdet: Δp′ = 70.6 qBμ/kh
@@ -5975,7 +5975,7 @@ G.PRiSM_analysisKeys = {
                     v.S = 0.5 * (dpr / y - Math.log(0.0002637 * k * te / (phi * mu * ct * rw * rw)) - 0.80907);
                     if (ad.pRefSource && ad.pRefSource !== 'pi' && ad.pRefSource !== 'pwf0') {
                         warnings.push('Δp is measured from the ' + String(ad.pRefSource).replace('-', ' ') +
-                                      ', not pi — skin is biased. Set pi on Tab 1.');
+                                      ', not pi — skin is biased. Set pi in Data, Well & fluid.');
                     }
                 }
                 var tEnd = 0;
@@ -6324,7 +6324,7 @@ G.PRiSM_analysisKeys = {
             var tx;
             if (cx.plotKey === 'horner') {
                 var tp = cx.tp();
-                if (!tp) return { error: 'Needs the producing time tp (set it on Tab 1).' };
+                if (!tp) return { error: 'Needs the producing time tp (set it in Data, Well & fluid).' };
                 var ratio = pts[0].xKind === 'log' ? pts[0].x : Math.pow(10, pts[0].x);
                 if (!(ratio > 1)) return { error: 'Click to the right of Horner ratio 1.' };
                 tx = tp / (ratio - 1);
@@ -6396,7 +6396,7 @@ function _semilogLine(kind, pts, cx) {
     var q = cx.w('q'), B = cx.w('B'), mu = cx.w('mu'), h = cx.w('h'), kh;
     if (cx.pseudo()) {
         var T = cx.rankine();
-        if (!T) return { error: 'Gas pseudo-pressure data: set the reservoir temperature on Tab 1.' };
+        if (!T) return { error: 'Gas pseudo-pressure data: set the reservoir temperature in Data, Well & fluid.' };
         kh = 1637 * q * T / Math.abs(m);
     } else {
         kh = 162.6 * q * B * mu / Math.abs(m);
@@ -6418,13 +6418,13 @@ function _semilogLine(kind, pts, cx) {
             if (_num(pwf0)) {
                 v.S = 1.1513 * (Math.abs(v.p1hr - pwf0) / Math.abs(m) - logTerm() + Math.log10((tp + 1) / tp));
             } else {
-                warnings.push('Set pwf at shut-in (Tab 1) to compute skin.');
+                warnings.push('Set pwf at shut-in (Data, Well & fluid) to compute skin.');
             }
             var r0 = pts[0].xKind === 'log' ? pts[0].x : Math.pow(10, pts[0].x);
             var r1 = pts[1].xKind === 'log' ? pts[1].x : Math.pow(10, pts[1].x);
             if (r0 > 1 && r1 > 1) { t0 = tp / (r0 - 1); t1 = tp / (r1 - 1); }
         } else {
-            warnings.push('Set the producing time tp (Tab 1) to compute p1hr and skin.');
+            warnings.push('Set the producing time tp (Data, Well & fluid) to compute p1hr and skin.');
         }
     } else {
         v.p1hr = pts[0].y - m * x0;                     // line at Δt = 1 hr
@@ -6434,11 +6434,11 @@ function _semilogLine(kind, pts, cx) {
         } else if (_isBuildup(tt)) {
             var pw = cx.pwf0();
             if (_num(pw)) v.S = 1.1513 * (Math.abs(v.p1hr - pw) / Math.abs(m) - logTerm());
-            else warnings.push('Set pwf at shut-in (Tab 1) to compute skin.');
+            else warnings.push('Set pwf at shut-in (Data, Well & fluid) to compute skin.');
         } else {
             var pi = cx.pi();
             if (_num(pi)) v.S = 1.1513 * (Math.abs(pi - v.p1hr) / Math.abs(m) - logTerm());
-            else warnings.push('Set the initial pressure pi (Tab 1) to compute skin.');
+            else warnings.push('Set the initial pressure pi (Data, Well & fluid) to compute skin.');
         }
     }
     // Hand the clicked window to the semilog engine when it is available.
@@ -6564,8 +6564,8 @@ G.PRiSM_runAnalysisKey = function (keyName, points, opts) {
     var defaulted = usedKeys.filter(function (k) { return cx.well.defaulted.indexOf(k) !== -1; });
     var warnings = (res.warnings || []).slice();
     if (defaulted.length) {
-        warnings.unshift('Default inputs used (' + defaulted.map(function (k) { return WELL_LABEL[k]; }).join(', ') +
-                         ') — confirm them in Well & Test on Tab 1.');
+        warnings.unshift('Typical values used (' + defaulted.map(function (k) { return WELL_LABEL[k]; }).join(', ') +
+                         ') — confirm them in Data, Well & fluid.');
     }
     var inputs = {};
     usedKeys.forEach(function (k) { inputs[k] = cx.well.v[k]; });
@@ -7046,7 +7046,7 @@ var _PLOTS_SNAPSHOT = [
     { key: 'quarter',       fn: 'PRiSM_plot_quarter_root_time',     label: 'Quarter-root time',     mode: 'transient' },
     { key: 'spherical',     fn: 'PRiSM_plot_spherical',             label: 'Spherical',             mode: 'transient' },
     { key: 'sandface',      fn: 'PRiSM_plot_sandface_convolution',  label: 'Material-balance time', mode: 'transient' },
-    { key: 'superposition', fn: 'PRiSM_plot_buildup_superposition', label: 'Buildup superposition', mode: 'transient' },
+    { key: 'superposition', fn: 'PRiSM_plot_buildup_superposition', label: 'Build-up superposition', mode: 'transient' },
     { key: 'rateCart',      fn: 'PRiSM_plot_rate_time_cartesian',   label: 'Rate vs time (cart)',   mode: 'decline' },
     { key: 'rateSemi',      fn: 'PRiSM_plot_rate_time_semilog',     label: 'Rate vs time (semi)',   mode: 'decline' },
     { key: 'rateLog',       fn: 'PRiSM_plot_rate_time_loglog',      label: 'Rate vs time (log)',    mode: 'decline' },
@@ -11811,7 +11811,11 @@ G.PRiSM_refreshInterpretation = function PRiSM_refreshInterpretation() {
 if (typeof G.addEventListener === 'function' && !G.__prismInterpListeners) {
     G.__prismInterpListeners = true;
     ['prism:fit-updated', 'prism:well-changed'].forEach(function (evName) {
-        G.addEventListener(evName, function () { G.PRiSM_refreshInterpretation(); });
+        G.addEventListener(evName, function () {
+            G.PRiSM_refreshInterpretation();
+            var b = _hasDoc && document.getElementById ? document.getElementById('prism_interp_body') : null;      // the panel is open: it says what holds now
+            if (b && b.parentNode) G.PRiSM_renderInterpretationPanel(b.parentNode);
+        });
     });
 }
 
@@ -11868,14 +11872,15 @@ G.PRiSM_renderInterpretationPanel = function PRiSM_renderInterpretationPanel(con
         return;
     }
     var conf = interp.confidence || 'medium';
+    var fit = typeof G.PRiSM_getLastFit === 'function' ? G.PRiSM_getLastFit() : null, old = fit && fit.stale ? ' wts-old' : '';      // an input was changed after the fit: its findings read as from before, the reason stands among the cautions
     var h = [];
     h.push('<div class="prism-interp" id="prism_interp_body" role="region" aria-label="Interpretation">');
-    if (interp.headline) h.push('<div class="prism-interp-headline">' + _esc(interp.headline) + '</div>');
+    if (interp.headline) h.push('<div class="prism-interp-headline' + old + '">' + _esc(interp.headline) + '</div>');
     h.push('<div class="prism-interp-head"><span class="prism-interp-chip prism-interp-chip--' + _esc(conf) + '">' + _esc(CONF_LABEL[conf] || conf) + '</span>' +
            (interp.confidenceWhy ? '<span class="prism-interp-why">' + _esc(interp.confidenceWhy) + '</span>' : '') + '</div>');
-    h.push('<div class="prism-interp-text">' + _esc(interp.narrative || '') + '</div>');
+    h.push('<div class="prism-interp-text' + old + '">' + _esc(interp.narrative || '') + '</div>');
     if (interp.tags && interp.tags.length) {
-        h.push('<div class="prism-interp-h">Findings</div><div class="prism-interp-tags">');
+        h.push('<div class="prism-interp-h">Findings</div><div class="prism-interp-tags' + old + '">');
         interp.tags.forEach(function (t) {
             var sev = t.severity === 'good' || t.severity === 'warning' || t.severity === 'important' ? ' prism-interp-tag--' + t.severity : '';
             h.push('<span class="prism-interp-tag' + sev + '">' + _esc(t.param) + ' ' + _esc(_sig(t.value, 3)) + ' — ' + _esc(t.qualitative) + '</span>');

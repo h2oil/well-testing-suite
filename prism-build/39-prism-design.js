@@ -720,7 +720,7 @@
             var f = function (key, label, value) { return '<label>' + esc(label) + '<input type="number" step="any" data-dz="' + key + '" value="' + esc(value == null ? '' : value) + '"></label>'; };
             var c = function (key, label, on) { return '<label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" data-dz="' + key + '"' + (on ? ' checked' : '') + '>' + esc(label) + '</label>'; };
             var h = '<div class="prism-dz" id="prism_dz_root" data-dz-mount="' + mount + '">' +
-                '<div class="prism-dz-hint">Forward runs of a shipped model over your schedule. Well inputs (B, μ, ct, h, φ, rw) come from Tab 1 and are never changed here.</div>' +
+                '<div class="prism-dz-hint">Forward runs of a shipped model over your schedule. Well inputs (B, μ, ct, h, φ, rw) come from Data, Well &amp; fluid and are never changed here.</div>' +
                 '<div class="prism-dz-grid"><label>Model<select data-dz="model">' + _modelOptions(spec.model || 'homogeneous') + '</select></label>' +
                 f('k', 'k (md)', p.k) + f('S', 'Skin S', p.S) + f('C', 'Storage C (bbl/psi)', p.C) + f('xf', 'x_f or L_h (ft, frac / horizontal)', p.xf) + '</div>' +
                 '<div><b>Schedule</b></div>' + _schedHTML(spec.schedule || []) +

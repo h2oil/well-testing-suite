@@ -418,7 +418,7 @@
         el.innerHTML = '<div class="wsb-msg-b" data-act="msgmore" title="' + esc(lines.join(' ').slice(0, 600)) + '"><div style="color:var(' + (KIND_VAR[m.kind] || KIND_VAR.info) + ')">' + esc(lines[0]) + '</div>' + (few ? rest : rest.slice(0, 2)).map(note).join('') +
             (few ? '' : '<details><summary>' + esc('and ' + _plural(rest.length - 2, 'more note', 'more notes')) + '</summary>' + rest.slice(2).map(note).join('') + '</details>') + '</div>' +
             '<button type="button" class="wsb-btn wsb-msg-a" data-act="msgmore" aria-expanded="' + ST.msgAll + '" aria-label="Show the whole message">' + (ST.msgAll ? 'Less' : 'All') + '</button>' +
-            (m.undo && ST.undo.length ? '<button type="button" class="wsb-btn" data-act="undo" aria-label="Undo this change">Undo</button>' : '') +
+            (m.run ? '<button type="button" class="wsb-btn" data-act="msgundo" aria-label="Undo this change">Undo</button>' : m.undo && ST.undo.length ? '<button type="button" class="wsb-btn" data-act="undo" aria-label="Undo this change">Undo</button>' : '') +
             '<button type="button" class="wsb-btn wsb-msg-x" data-act="msgclose" aria-label="Hide the message"></button>';
         el.style.display = '';
         if (off && UIK && UIK.done) { ST.said = true; UIK.done(lines.join(' '), m.undo && ST.undo.length ? { undo: undo } : {}); }
@@ -426,6 +426,29 @@
         st.classList.add('has-msg'); st.classList[ST.msgAll ? 'add' : 'remove']('is-open');
         var b = el.querySelector('.wsb-msg-b'), a = el.querySelector('.wsb-msg-a');
         if (a) a.style.display = ST.msgAll || rest.length || (b && b.scrollWidth > b.clientWidth + 1) ? '' : 'none';
+    }
+    // a message of the app ("Results copied") takes the same one place (WTS_ui.done): one message at a time. On a tab without the line the kit shows it itself
+    function _sayApp(text, o) {
+        if (ST.view === 'report') return false;
+        if (text == null) { if (ST.msg && ST.msg.app) { ST.msg = null; _showMsg(); } return true; }
+        ST.msg = { text: String(text), kind: 'info', app: true, run: (o && typeof o.undo === 'function') ? o.undo : null }; ST.msgAll = false; _showMsg();
+        return true;
+    }
+    // the page or the well is left with a line that was typed and never applied: it is said on the next page, and it stands in the line again when the same well comes
+    // back in the same units
+    function _well() { try { var a = G.WTS_wells && G.WTS_wells.active ? G.WTS_wells.active() : ''; return String((a && a.id) || a || ''); } catch (e) { return ''; } }
+    function _leave(ev) {
+        var inp = $('wsb_cmd'), t = inp ? String(inp.value == null ? '' : inp.value).trim() : '', F = _F();
+        if (!$('wsb_root')) return;                      // another page is left: the text waits on
+        ST.left = null;
+        if (!t) return;
+        ST.left = { text: t, well: _well(), metric: !!(F && F.metric()) };
+        if (ev && ev.detail && Array.isArray(ev.detail.left)) ev.detail.left.push('\u201c' + (t.length > 90 ? t.slice(0, 88) + '\u2026' : t) + '\u201d');
+    }
+    function _lineBack() {
+        var L = ST.left, inp = $('wsb_cmd'), F = _F();
+        ST.left = null;
+        if (L && inp && L.well === _well() && L.metric === !!(F && F.metric())) inp.value = L.text;
     }
     function _flash(text, kind) {
         ST.msg = { text: String(text == null ? '' : text).slice(0, 600), kind: kind || 'info' }; ST.msgAll = false;
@@ -1421,7 +1444,7 @@
                 return '<button type="button" class="wsb-card" data-act="' + c.act + '" data-v="' + esc(c.v) + '"' + (c.id != null ? ' data-id="' + esc(c.id) + '"' : '') + '><b>' + esc(c.t) + '</b><span>' + esc(c.d) + '</span></button>';
             }).join('') + '</div>' +
             '<p class="wsb-hint">Or type it in the box above, one item after the other: <span class="wsb-code">' + esc(_exStart()) + '</span>, then <span class="wsb-code">' + ((F && F.metric()) ? 'packer at 2500 m' : 'packer at 8200 ft') + '</span>.</p>' +
-            (has ? '<div class="wsb-btns wsb-mid2"><button type="button" class="wsb-btn wsb-pri" data-act="sample" data-v="' + key + '">Load the example</button></div>' : '') +
+            (has ? '<div class="wsb-btns wsb-mid2"><button type="button" class="wsb-btn wsb-pri" data-act="sample" data-v="' + key + '">Example well</button></div>' : '') +
             (more.length ? '<details class="wsb-det"><summary>More example wells</summary><div class="wsb-cards">' + more.map(function (k) { return '<button type="button" class="wsb-card" data-act="sample" data-v="' + k + '"><b>' + esc(L.SAMPLES[k].name + (L.SAMPLES[k].what ? ' \u2014 ' + L.SAMPLES[k].what : '')) + '</b><span>' + esc(L.SAMPLES[k].desc || '') + '</span></button>'; }).join('') + '</div></details>' : '') + '</div>';
     }
     function _paintDraw(M) {
@@ -1430,7 +1453,7 @@
         var nosv = $('wsb_nosv'), noPath = _hasContent(M) && _isTrue(M) && !M.survey;
         if (nosv) {
             nosv.style.display = noPath ? '' : 'none';
-            nosv.innerHTML = noPath ? '<span>No survey yet, so the well is drawn vertical.</span> ' + UI.btn('Add a survey', 'survey') + (_wpSurvey() ? ' ' + UI.btn('Import it from Nodal Analysis', 'svimport') : '') : '';
+            nosv.innerHTML = noPath ? '<span>No survey yet, so the well is drawn vertical.</span> ' + UI.btn('Add a survey', 'survey') + (_wpSurvey() ? ' ' + UI.btn('Take it from Nodal Analysis', 'svimport') : '') : '';
         }
         if ($('wsb_probe')) { $('wsb_probe').style.display = _hasContent(M) ? '' : 'none'; if (/^(?:Press|Move over|Not to scale|Depth to scale|$)/.test($('wsb_probe').textContent)) _probeSay(_probeHint(), true); }
         if (!_hasContent(M)) {
@@ -2271,7 +2294,7 @@
         return '<p class="wsb-hint">' + esc('Paste or type one station per line: measured depth (' + lu + '), inclination and azimuth (degrees). A blank azimuth takes the nearest one known.') + '</p>' +
             '<textarea class="wsb-in wsb-ta" data-k="survey" rows="10" spellcheck="false" data-no-decimal-comma aria-label="Survey stations: measured depth, inclination, azimuth">' +
             esc(rows.map(_svLine).join('\n')) + '</textarea>' +
-            '<div class="wsb-btns">' + a.ui.btn('Use this survey', 'svgo', { pri: true }) + (_wpSurvey() ? a.ui.btn('Import it from Nodal Analysis', 'svimport') : '') + (sv ? a.ui.btn('Remove the survey', 'svdel') : '') + '</div>';
+            '<div class="wsb-btns">' + a.ui.btn('Use this survey', 'svgo', { pri: true }) + (_wpSurvey() ? a.ui.btn('Take it from Nodal Analysis', 'svimport') : '') + (sv ? a.ui.btn('Remove the survey', 'svdel') : '') + '</div>';
     }
     function _svBind(root) {
         if (root && typeof root.addEventListener === 'function') root.addEventListener('input', function (ev) { if (ev.target && ev.target === _svBox()) ST.sv.items = _svRead(ev.target.value); });
@@ -2316,7 +2339,7 @@
     function _wpImport() {
         var S = _S(), F = _F(), m = _wpModel();
         if (!m || !S.wp || typeof S.wp.importFrom !== 'function') { _flash('There is no Nodal Analysis model to read.', 'info'); return; }
-        commit(S.wp.importFrom(_M() || S.blank(), m, { fmt: F }), 'Import from Nodal Analysis');
+        commit(S.wp.importFrom(_M() || S.blank(), m, { fmt: F }), 'Take the strings from Nodal Analysis');
     }
     // the ways to start: the wizard of the well-data module (dialog start, arg {path}) when it is loaded, else the small dialogs of this file
     var START = { casing: ['startcasing', undefined], string: ['addstring', 'tubing'], test: ['addstring', 'work'], describe: ['describe', undefined] };
@@ -2854,6 +2877,7 @@
         else if (name === 'cmdhelp') { ST.helpOn = !ST.helpOn; _paintHelp(); }
         else if (name === 'fill') _fillCmd(v);
         else if (name === 'msgclose') { ST.msg = null; _showMsg(); }
+        else if (name === 'msgundo') { var mr = ST.msg && ST.msg.run; ST.msg = null; _showMsg(); if (mr) mr(); }
         else if (name === 'cutgo') _cutGo();
         else if (name === 'cutno') _cutNo();
         else if (name === 'land') _landGo(b);
@@ -3289,6 +3313,7 @@
             return;
         }
         body.innerHTML = _shell();
+        if ($('wsb_status')) $('wsb_status').__say = _sayApp;
         var root = $('wsb_root'), box = $('wsb_draw');
         if (root && typeof root.addEventListener === 'function') {
             // the page kit keeps the click of its menu buttons to itself, so a repaint held during that press ends here
@@ -3319,6 +3344,7 @@
             box.addEventListener('pointerleave', function () { if (!ST.drag && !ST.probe) _probeAt(null); });
         }
         try { _mount(root); } catch (e) { _log('mount', e); }
+        _lineBack();
         _paint('mount');
         // one calc per open: the host's restore runs hooks.after right after this; without the host the page calculates itself
         var AS = G.WTS_pageAutosave, hostRestores = false;
@@ -3335,6 +3361,28 @@
     }
 
     G.WTS_calcRegistry = G.WTS_calcRegistry || {};
+    // What the search box of the app (Ctrl+K) finds on this page besides the tabs: the parts of Well data, and the fields that stand there only while their part is open.
+    // [tab, part of Well data, name, data-k]
+    var FIND = [['well', 'ref', 'Depths are measured from', 'ref.datum'], ['well', 'ref', 'Rig or reference name', 'ref.name'], ['well', 'ref', 'Elevation above sea level', 'ref.elev_ft'], ['well', 'ref', 'Ground level', 'ref.gl_ft'],
+        ['well', 'ref', 'Offshore well', 'ref.offshore'], ['tally', '', 'Density of the fluid in the well', 'fluid'], ['sheet', '', 'Paper', 'paper'], ['sheet', '', 'Orientation', 'land'], ['sheet', '', 'Simple or true view on the sheet', 'views'],
+        ['sheet', '', 'Title of the drawing', 'doc-title'], ['sheet', '', 'Drawing number', 'doc-no'], ['sheet', '', 'Status of the drawing', 'doc-status'], ['sheet', '', 'Drawn by', 'doc-by'], ['sheet', '', 'Checked by', 'doc-chk'],
+        ['sheet', '', 'Approved by', 'doc-app'], ['sheet', '', 'Notes on the drawing', 'doc-notes'], ['sheet', '', 'New revision', 'rev-label'], ['sheet', '', 'Issued by', 'rev-by']];
+    function _goField(view, sec, k) {
+        if (view === 'well') _open('well', { sec: sec }); else _setView(view);
+        var r = $('wsb_root'), e = r ? r.querySelector(k ? '[data-k="' + k + '"]' : '.wsb-secs [data-v="' + sec + '"]') : null;      // a part of Well data: its small tab gets the focus
+        if (e && G.WTS_panes && G.WTS_panes.reveal) G.WTS_panes.reveal(e, { focus: true, ring: true }); else if (e) e.focus();
+    }
+    function _findList() {
+        var M = _M(), sea = !!(M && M.ref && M.ref.offshore), secs = (_X().wellview && _X().wellview.secs) || [], title = {}, out = [];
+        _views().forEach(function (v) { title[v.name] = v.title || v.name; });
+        secs.forEach(function (x) { var n = x[0] === 'wp' ? 'Strings from and to ' + x[1] : x[1]; title['well ' + x[0]] = x[1]; out.push({ id: '#' + x[0], label: n + ' · ' + title.well, names: [n], run: function () { _goField('well', x[0], ''); } }); });
+        FIND.concat(sea ? [['well', 'ref', 'Water depth', 'ref.water_ft']] : []).forEach(function (f) {
+            var n = f[3] === 'ref.gl_ft' && sea ? 'Seabed elevation' : f[2];
+            if (title[f[0]]) out.push({ id: { well: 'wsb_w_', tally: 'wsb_t_', sheet: 'wsb_s_' }[f[0]] + f[3].replace(/[.-]/g, '_'), label: n + ' · ' + (title[f[0] + ' ' + f[1]] || title[f[0]]), names: [n], run: function () { _goField(f[0], f[1], f[3]); } });
+        });
+        return out;
+    }
+
     G.WTS_calcRegistry.schematic = {
         key: 'schematic',
         title: 'Well Schematic Builder',
@@ -3346,6 +3394,7 @@
         status: _status,
         // silent + after: one calc per open. store: the page has no page scalars (every control is model-backed), so no page record is kept.
         hooks: { silent: true, store: function () { return true; }, after: function () { if ($('wsb_root')) G.calcSchematic(); } },
+        find: _findList,
         render: render
     };
 
@@ -3381,7 +3430,7 @@
             G.calcSchematic();
         });
         // another well or project: the session state belonged to the other model (the host renders the page again and reads the store)
-        ['wts:project-new', 'wts:project-loaded'].forEach(function (t) { document.addEventListener(t, function () { _forget(); if (t === 'wts:project-new') { ST.view = 'drawing'; ST.seen = true; } }); });
+        ['wts:project-new', 'wts:project-loaded'].forEach(function (t) { document.addEventListener(t, function () { _forget(); ST.left = null; if (t === 'wts:project-new') { ST.view = 'drawing'; ST.seen = true; } }); });
         document.addEventListener('wts:well-changed', function (ev) {
             var a = ev && ev.detail ? ev.detail.action : '';
             if (a === 'rename' || a === 'move' || a === 'tree' || a === 'remove') return;
@@ -3396,6 +3445,7 @@
         // a press released outside the page, or with another button, gets no click from it: the repaint held during the press (_changed)
         // runs now; a primary release inside the page is followed by its click, which runs it first thing (after reading its target)
         document.addEventListener('click', function (ev) { var t = ev.target; if (t && typeof t.closest === 'function' && t.closest('[data-help-field^="wsb_"]')) _names(); }, true);      // a field name pressed in the help: the field can be found
+        document.addEventListener('wts:page-leave', _leave);
         document.addEventListener('mouseup', function (ev) {
             if (!_held()) return;
             var root = $('wsb_root'), t = ev && ev.target;

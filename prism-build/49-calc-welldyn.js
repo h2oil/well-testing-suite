@@ -968,7 +968,8 @@
         ST.note = 'Sent to PRiSM: the build-up from ' + _hms(d.tShut_h * 3600) + ' (' + d.rows.length + ' points, ' + d.steps.length + ' rate steps' + (d.Bsrc === 'fluid' ? '; B ' + _fmt(d.well.B, 3) + ' from the fluid at p̄r' : '') + '). Provisional: the simulated transient takes its size from the IPR, so PRiSM\'s k is the one of the simulated slope, not necessarily the entered ' + _fmt(d.k_entered, 1) + ' md.';
         _renderNote();
         if (typeof G.WTS_nav === 'function') G.WTS_nav('prism');
-        if (typeof G.PRiSM_gotoStep === 'function') { try { G.PRiSM_gotoStep(3); } catch (e) { /* PRiSM decides */ } }
+        // on the plot, whatever small tab was open there last
+        try { if (typeof G.PRiSM_showView === 'function') G.PRiSM_showView(3, 'plot'); else if (typeof G.PRiSM_gotoStep === 'function') G.PRiSM_gotoStep(3); } catch (e) { /* PRiSM decides */ }
         return { ok: true, n: d.rows.length, steps: d.steps, tShut_h: d.tShut_h, pwf0: d.pwf0, q: d.q, well: d.well, Bsrc: d.Bsrc, gasIn: d.gasIn };
     }
     function _resWrite(src) {

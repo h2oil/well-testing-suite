@@ -20,6 +20,7 @@
 //   window.PRiSM_closeTools()
 //   window.PRiSM_listTools()            [{id,title,group,fn,available}]
 //   window.PRiSM_undo() / PRiSM_redo()  state snapshots (cap 50)
+//   window.PRiSM_recordChange(fn)       fn puts another record in place: one step with the record in it; returns its undo
 //   window.PRiSM_canUndo() / PRiSM_canRedo() / PRiSM_recordSnapshot(reason)
 //   window.PRiSM_getReportPins()        results pinned from the rail
 //
@@ -1092,7 +1093,7 @@
                 (f ? '<td class="is-model' + (o.off ? ' is-off' : '') + (f.stale ? ' wts-old' : '') + '">' + sub(b || '') + '</td>' : '') + '</tr>');
         }
         function note(html) { rows.push('<tr class="is-note"><td colspan="' + (1 + (sl ? 1 : 0) + (f ? 1 : 0)) + '">' + sub(html) + '</td></tr>'); }
-        if (!info.dataset) h.push('<div class="prism-rail-line">No data loaded. Load a file or try the demo data on step ①.</div>');
+        if (!info.dataset) h.push('<div class="prism-rail-line">No data loaded. Load a file or press Example in ① Data.</div>');
 
         var p = (f && f.phys) || {}, ci = (f && f.ci95) || {}, und = f ? undeterminedKeys(f) : [], held = (f && f.held) || [];
         var ND = '<span class="prism-rail-nd">not determined by the data</span>', HELD = '<span class="prism-rail-nd">held fixed — not determined by the data</span>';
@@ -1145,7 +1146,7 @@
             var per = f && f.period, lineHead = 'Line' + (sl && sl.method ? ' (' + esc(/^mdh$/i.test(sl.method) ? 'MDH' : String(sl.method).charAt(0).toUpperCase() + String(sl.method).slice(1)) + ')' : '');
             h.push('<table class="prism-rail-t" id="prism_rail_results"><thead><tr><th></th>' +
                 (sl ? '<th id="prism_rail_semilog"' + (ind ? ' class="is-ind"' : '') + '>' + lineHead + (ind ? ', indicative' : '') + '</th>' : '') +
-                (f ? '<th' + (f.stale ? ' title="' + esc(f.staleText) + '"' : '') + '>Model' + (f.stale ? ', old' : '') + (isNum(per) && f.kind !== 'rate' ? ', ' + esc(periodName(per)) : '') + '</th>' : '') +
+                (f ? '<th' + (f.stale ? ' title="' + esc(f.staleText) + '"' : '') + '>Model' + (f.stale ? ', old' : '') + (isNum(per) && f.kind !== 'rate' && (activePeriod() != null || f.stale) ? ', ' + esc(periodName(per)) : '') + '</th>' : '') +
                 '</tr></thead><tbody>' + rows.join('') + '</tbody></table>');
             if (f && !rows.length) h.push('<div class="prism-rail-line">The fit has no field-unit results (well inputs incomplete).</div>');
         }
@@ -1154,8 +1155,9 @@
         // the model in one line, what comes next to it, the checks
         var m = info.model, line = [];
         if (m) {
-            line.push('<b>' + esc(shownModel(m.key, m.name)) + '</b>', sourceChip(f.source));
-            if (m.converged === true) line.push('<span style="color:var(--green)">✓ converged</span>'); else if (m.converged === false) line.push('<span style="color:var(--yellow)">starting point</span>');
+            line.push('<b>' + esc(shownModel(m.key, m.name)) + '</b>', f.stale ? '<span class="wts-old">' + sourceChip(f.source) + '</span>' : sourceChip(f.source));
+            if (f.stale) line.push('<span style="color:var(--wts-warn)">' + ({ data: 'other data', model: 'another model' }[f.staleWhy] || 'inputs changed') + '</span>');
+            else if (m.converged === true) line.push('<span style="color:var(--green)">✓ converged</span>'); else if (m.converged === false) line.push('<span style="color:var(--yellow)">starting point</span>');
             if (isNum(m.r2)) line.push('<span class="prism-rail-k">R² ' + (m.r2 >= 0.9999 ? m.r2.toFixed(5) : m.r2.toFixed(4)) + '</span>');
         }
         var open = _checksOpen == null ? bad : _checksOpen;
@@ -1463,6 +1465,7 @@
             if (qb) { qb.style.display = back ? '' : 'none'; qb.textContent = tab ? '↺ table' : '↺ data'; qb.title = tab ? 'Take the rate of the table under Rates again' : 'Take the rate of the file again'; }
         });
         if (cooked && STRIP.S) STRIP.S.layout();
+        else if (STRIP.S && STRIP.S.again) STRIP.S.again();
     }
     // the rates typed or pasted under ① Data, Rates are in use in place of a rate column
     function typedRates() { return ((G.PRiSM && isArr(G.PRiSM.multiRate)) ? toArr(G.PRiSM.multiRate) : []).some(function (r) { return r && isNum(+r.q) && +r.q !== 0; }); }
@@ -1934,7 +1937,7 @@
             ui.step('data', 'run');
             if (pend) throw stop(pend + ' Pick the unit, or load other data.');
             var ds = G.PRiSM_dataset;
-            if (!ds || !isArr(ds.t) || !ds.t.length) throw stop('No data loaded — load a file or the demo data on step ①.');
+            if (!ds || !isArr(ds.t) || !ds.t.length) throw stop('No data loaded — load a file or press Example in ① Data.');
             well = getWell(ds);
             if (isRateOnly(ds)) {
                 if (typeof G.PRiSM_fitRate !== 'function') throw stop('Rate-only data: the decline fitting engine is not loaded.');
@@ -2397,7 +2400,7 @@
         if (!ds || !isArr(ds.t) || !ds.t.length) {
             host.innerHTML = '<div class="prism-wf" id="prism_fp_root"><div class="prism-wf-card">' +
                 '<div class="prism-wf-title">Flow periods</div>' +
-                '<div class="prism-rail-line">No data loaded yet. Load a file or the demo data first.</div>' +
+                '<div class="prism-rail-line">No data loaded yet. Load a file or press Example in ① Data first.</div>' +
                 '<div style="margin-top:10px;"><button type="button" class="prism-btn prism-btn--primary" id="prism_fp_goto_data">Go to step ① Data</button></div>' +
                 '</div></div>';
             var gb = $('prism_fp_goto_data');
@@ -2911,6 +2914,28 @@
         });
     }
 
+    // The record belongs to the step. Example and Clear (07) put another record, or none, in the place of the one in use: every step knows the number of the record
+    // it was made with, so ↶ and ↷ bring record, rates, periods and well values back together and never put the values of one record on another. A record that comes
+    // from elsewhere (a file, another page) is not kept: after an Example or Clear, or on top of the example itself, the steps before it end there.
+    var _rec = 0, _recTop = 0, _recs = {}, _inRec = false, _sample = false;
+    var SAME_REC = { crop: 1, tide: 1, 'tide-correction': 1, 'tide-reset': 1, deconvolution: 1, 'deconvolution-restore': 1, filter: 1, period: 1, undo: 1 };
+    function isSample() { var ds = G.PRiSM_dataset; return !!(ds && ds.source === 'sample'); }
+    function forget() { _undo.length = 0; _redo.length = 0; _recs = {}; _rec = _recTop = 0; _sample = isSample(); _cur = snapString(); syncUndoButtons(); }
+    // fn changes the record. One step; what comes back takes it (and all that was done since) back
+    function recordChange(fn) {
+        if (typeof G.PRiSM_recordKeep !== 'function') { fn(); return null; }
+        recordSnapshot('pre-record');
+        var was = _rec, no = ++_recTop;
+        _recs[was] = G.PRiSM_recordKeep(); _rec = no; _inRec = true; _userBatch++;
+        try { fn(); } finally { _userBatch--; _inRec = false; if (_userBatch === 0) recordSnapshot('record'); }
+        _sample = isSample();
+        var l = Object.keys(_recs).map(Number).sort(function (a, b) { return a - b; });      // the last four are kept: a record can be large
+        while (l.length > 4) { var old = l.shift(); delete _recs[old]; _undo = _undo.filter(function (x) { return recOf(x) > old; }); }
+        syncUndoButtons();
+        return function () { while (_rec !== was && _undo.length && _undo.some(function (x) { return recOf(x) === was; })) PRiSM_undo(); };
+    }
+    function recOf(str) { try { return JSON.parse(str).rec || 0; } catch (e) { return 0; } }
+
     function snapObject() {
         var s = st(), pvt = G.PRiSM_pvt, well = null;
         if (pvt && typeof pvt === 'object') {
@@ -2929,6 +2954,7 @@
             // Multi-rate table (rate history): seeded from the events log (39).
             multiRate: (G.PRiSM && Array.isArray(G.PRiSM.multiRate)) ? G.PRiSM.multiRate : []
         };
+        if (_rec) o.rec = _rec;
         var xs = undoExtras();
         if (xs.length) {
             o.extras = {};
@@ -2968,9 +2994,14 @@
     function restoreSnapshot(str) {
         var o;
         try { o = JSON.parse(str); } catch (e) { return false; }
-        var s = st();
+        var s = st(), no = o.rec || 0;
         _restoring = true;
         try {
+            if (no !== _rec && _recs[no] && typeof G.PRiSM_recordBack === 'function') {      // the record first: the values of this step then stand on it
+                _recs[_rec] = G.PRiSM_recordKeep(); _rec = no;
+                G.PRiSM_recordBack(_recs[no]); _sample = isSample();
+                if (G.WTS_ui && G.WTS_ui.done) G.WTS_ui.done(null);      // its message offers what is done now
+            }
             if (o.model != null && s.model !== o.model) s.model = o.model;   // plain assignment keeps the snapshot params
             s.params = o.params || {};
             s.paramFreeze = o.paramFreeze || {};
@@ -3075,6 +3106,11 @@
                 recordSnapshot(type);
             });
         });
+        G.addEventListener('prism:dataset-loaded', function (ev) {
+            var src = String((ev && ev.detail && ev.detail.source) || '');
+            if (_inRec || _restoring || SAME_REC[src]) return;
+            if (_userBatch === 0 && (_recTop > 0 || _sample || src === 'sample')) forget(); else _sample = isSample();      // the example a new page opens with is no step either
+        });
         // A new fit (type-curve Apply, regression), dataset or project makes the
         // Analyse panel's summary stale: close it (no-op while a run is going).
         ['prism:fit-updated', 'prism:dataset-loaded', 'prism:dataset-cleared'].forEach(function (type) {
@@ -3087,7 +3123,7 @@
         var other = function () { dropAnalyse('Analyse stopped: other data were opened while it ran. Press Analyse again.'); };
         ['prism:dataset-loaded', 'prism:dataset-cleared'].forEach(function (type) { G.addEventListener(type, other); });
         if (D && typeof D.addEventListener === 'function') {
-            ['wts:project-loaded', 'wts:project-new'].forEach(function (type) { D.addEventListener(type, other); });
+            ['wts:project-loaded', 'wts:project-new'].forEach(function (type) { D.addEventListener(type, other); D.addEventListener(type, forget); });      // another well or project: its values are not a step of this one
             // Bottom sheet: Escape or a tap outside it collapses the expanded sheet.
             D.addEventListener('keydown', function (ev) {
                 if (ev && (ev.key === 'Escape' || ev.key === 'Esc') && _sheetExpanded) {
@@ -3144,6 +3180,7 @@
     G.PRiSM_canRedo = function () { return _redo.length > 0; };
     G.PRiSM_recordSnapshot = recordSnapshot;
     G.PRiSM_undoBatch = PRiSM_undoBatch;
+    G.PRiSM_recordChange = recordChange;
     G.PRiSM_undoExtrasSync = syncUndoExtras;
     G.PRiSM_undoExtras = (G.PRiSM_undoExtras && typeof G.PRiSM_undoExtras === 'object') ? G.PRiSM_undoExtras : {};
     G.PRiSM_toolCatalogueExtra = isArr(G.PRiSM_toolCatalogueExtra) ? G.PRiSM_toolCatalogueExtra : [];
@@ -3153,7 +3190,7 @@
         getWell: getWell, getAnalysisData: getAnalysisData, getPeriods: getPeriods,
         localFit: localFit, lm: lm, fmt: fmt, snapshot: snapObject,
         undoDepth: function () { return { undo: _undo.length, redo: _redo.length }; },
-        _resetHistory: function () { _undo.length = 0; _redo.length = 0; _cur = snapString(); syncUndoButtons(); }
+        _resetHistory: forget
     };
 
     installListeners();

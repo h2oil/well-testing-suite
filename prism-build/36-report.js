@@ -150,9 +150,11 @@ function _today() {
     try { var d = new Date(); return d.toISOString().slice(0, 10) + ' ' + d.toTimeString().slice(0, 5); }
     catch (e) { return ''; }
 }
-function _slug(s) {
-    return String(s == null ? '' : s).replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+function _slug(s, max) {
+    return String(s == null ? '' : s).replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, max || 40);
 }
+// file name of a workbook or a data file: title with the whole model name, then the day (no time: a colon is not allowed in a file name)
+function _fileOf(title, ext) { return 'PRiSM_' + _slug(title || 'report', 120) + '_' + _today().slice(0, 10) + ext; }
 function _humanize(key) {
     var s = String(key || '').replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\s+/g, ' ').trim();
     return s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '';
@@ -2354,7 +2356,7 @@ function exportWorkbook(opts) {
     if (model.empty) return Promise.resolve({ ok: false, code: 'EMPTY', errors: ['load data in PRiSM first'] });
     return X.exportPage({ model: model, route: 'prism', now: opts.now }).then(function (r) {
         if (!r || !r.ok) return r;
-        r.filename = 'PRiSM_' + _slug(model.title || 'report') + '_' + _today() + '.xlsx';
+        r.filename = _fileOf(model.title, '.xlsx');
         var RM = G.WTS_reportModel;
         if (opts.save === false) return r;
         if (RM && typeof RM.save === 'function') return Promise.resolve(RM.save(r)).then(function () { return r; });
@@ -2413,7 +2415,7 @@ function _hdrCSV() {
     return false;
 }
 function _hdrJSON() {
-    var m = reportModel(), name = 'PRiSM_' + _slug(m.title || 'report') + '_' + _today().slice(0, 10) + '.json', text = JSON.stringify(m, null, 2);
+    var m = reportModel(), name = _fileOf(m.title, '.json'), text = JSON.stringify(m, null, 2);
     if (typeof saveBlobWithDialog === 'function' && typeof Blob === 'function') {      // host scope: file dialog / share sheet
         return saveBlobWithDialog(new Blob([text], { type: 'application/json' }), name, [{ description: 'JSON file', accept: { 'application/json': ['.json'] } }]);
     }

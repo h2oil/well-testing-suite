@@ -1951,7 +1951,7 @@ function PRiSM_plot_horner(canvas, data, opts) {
     const ctx = setup.ctx, plot = setup.plot;
     if (!PRiSM_plot_isData(data) || !PRiSM_plot_arr(data.p)) return PRiSM_plot_noData(setup, 'No build-up data');
     const tp = PRiSM_plot_pos(data.tp, opts.tp);
-    if (!(tp > 0)) return PRiSM_plot_noData(setup, 'Set tp on Tab 1 → Well & Test');
+    if (!(tp > 0)) return PRiSM_plot_noData(setup, 'Set tp in Data, Well & fluid');
     const xs = [], ys = [];
     for (let i = 0; i < data.t.length; i++) {
         const dt = data.t[i];
@@ -2116,7 +2116,7 @@ function PRiSM_plot_bourdet(canvas, data, opts) {
         if (isFinite(d) && d > 0) drPts.push([ti, d, 'Δp′']);
     }
     if (!dpPts.length && !drPts.length) {
-        return PRiSM_plot_noData(setup, 'No positive Δp — check test type / pi on Tab 1');
+        return PRiSM_plot_noData(setup, 'No positive Δp — check the test type and pi in Data, Well & fluid');
     }
     const allX = dpPts.map(function (p) { return p[0]; }).concat(drPts.map(function (p) { return p[0]; }));
     const allY = dpPts.map(function (p) { return p[1]; }).concat(drPts.map(function (p) { return p[1]; }));
@@ -2414,7 +2414,7 @@ function PRiSM_plot_buildup_superposition(canvas, data, opts) {
             shutIn = true; mode = 'tp';
         }
     }
-    if (!X) return PRiSM_plot_noData(setup, 'Set tp on Tab 1 → Well & Test (or load a rate history)');
+    if (!X) return PRiSM_plot_noData(setup, 'Set tp in Data, Well & fluid (or load a rate history)');
     const xs = [], ys = [];
     for (let i = 0; i < X.length && i < p.length; i++) {
         if (isFinite(X[i]) && isFinite(p[i])) { xs.push(X[i]); ys.push(p[i]); }

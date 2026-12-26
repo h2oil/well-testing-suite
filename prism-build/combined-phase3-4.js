@@ -777,6 +777,7 @@ function _normFit(f) {
     if (o.ci95 === undefined && o.CI95 !== undefined) o.ci95 = o.CI95;
     if (!o.modelKey && o.model) o.modelKey = o.model;
     if (!o.model && o.modelKey) o.model = o.modelKey;
+    if (f.staleVals) Object.defineProperty(o, 'staleVals', { configurable: true, enumerable: false, value: f.staleVals });      // for the screen only, never stored (33)
     return o;
 }
 function _setLastFit(fit) {
@@ -2780,6 +2781,7 @@ function _statusOf(fit, err) {
     if (err) return { cls: 'prism-bad', text: 'Regression error: ' + err };
     var r2 = _num(fit && fit.r2);
     if (!fit) return { cls: 'prism-bad', text: 'No result.' };
+    if (fit.stale) return { cls: 'prism-warn', text: (fit.staleWhy === 'data' ? 'Other data since this fit' : 'Inputs changed since this fit' + (fit.staleVals ? ': ' + fit.staleVals : '')) + '. Press Run fit.' };
     if (_isNum(r2) && r2 < 0.9) return { cls: 'prism-bad', text: 'Fit failed (R² ' + _fixed(r2, 4) + ') — parameters were not changed.' };
     if (fit.adopted === false) {
         var why = '';
@@ -2890,11 +2892,11 @@ function PRiSM_renderRegressTab(hostEl, ropts) {
             '<button type="button" class="wts-b" id="prism_regress_boot" title="Ranges by resampling (bootstrap): 200 fits"' + (hasLM && hasData ? '' : ' disabled') + '>Ranges</button>' +
             (isRate ? '' : '<label class="prism-field"><input type="checkbox" id="prism_reg_floatpi"' + (fo.floatPi ? ' checked' : '') + '><span>Estimate p<sub>i</sub></span></label>') +
           '</div>' +
-          '<div id="prism_regress_status" class="prism-msg ' + (status ? status.cls : '') + '" role="status" data-prism-status="' + (status ? status.cls.replace('prism-', '') : '') + '">' + (status ? _esc(status.text) : '') + '</div>' +
+          '<div id="prism_regress_status" class="prism-msg ' + (status ? status.cls : '') + '" role="status" data-prism-status="' + (status ? status.cls.replace('prism-', '') : '') + '"' + (fitForModel && fitForModel.stale ? ' data-old="1"' : '') + '>' + (status ? _esc(status.text) : '') + '</div>' +
         '</div>' +
         '<div class="card prism-w7" id="prism_others_card"><div class="card-title prism-row"><span>Other models</span><span class="wts-sp"></span><span class="prism-nb"><button type="button" class="wts-b wts-b--s" id="prism_regress_auto"' + (hasAuto && hasData ? '' : ' disabled') + '>Rank models</button></span></div>' +
           '<div id="prism_others">' + _othersHTML() + '</div></div>' +
-        fold('prism_fit_details', 'Details of the fit', '<div class="prism-w7" id="prism_regress_results">' + _fitResultsHTML(fitForModel) + '</div>') +
+        fold('prism_fit_details', 'Details of the fit', '<div class="prism-w7' + (fitForModel && fitForModel.stale ? ' wts-old' : '') + '" id="prism_regress_results">' + _fitResultsHTML(fitForModel) + '</div>') +
         fold('prism_fit_ranking', 'Ranking of all models', '<div class="prism-w7" id="prism_automatch_panel"><div class="prism-dim">Ranks candidate models against the data by AIC. The top results also appear as recommendations in the model library.</div></div>') +
         '</div>' +
         '<div class="prism-fit-r"><div class="card prism-w7" id="prism_fitplot_card">' +
@@ -2973,7 +2975,7 @@ var _fitFold = null;
 function _fitLine() {
     var f = _getLastFit(), st = _st();
     if (!f || f.modelKey !== st.model) return '';
-    return ['R² ' + (_isNum(f.r2) ? _fixed(f.r2, 5) : '—'), 'RMSE ' + _fmt(f.rmse, 3) + (f.kind === 'rate' ? '' : ' psi'), _isNum(f.aic) ? 'AIC ' + _fixed(f.aic, 0) : '', f.iterations != null ? f.iterations + ' iterations' : ''].filter(Boolean).join(' · ');
+    return [(f.stale ? 'before the change: ' : '') + 'R² ' + (_isNum(f.r2) ? _fixed(f.r2, 5) : '—'), 'RMSE ' + _fmt(f.rmse, 3) + (f.kind === 'rate' ? '' : ' psi'), _isNum(f.aic) ? 'AIC ' + _fixed(f.aic, 0) : '', f.iterations != null ? f.iterations + ' iterations' : ''].filter(Boolean).join(' · ');
 }
 // One table for the parameters: start value, result with its range, limits, fixed. The unit stands behind the name, the full name in the tooltip.
 var SHORT_NAME = { k: 'k', C: 'C', S: 'Skin S', pi: 'p<sub>i</sub>', xf: 'x<sub>f</sub>', Lh: 'L<sub>h</sub>' };
@@ -3015,6 +3017,10 @@ function _syncFitTable(fit) {
         if (c) { c.innerHTML = _fitCell(r, fit); c.classList.toggle('wts-old', !!(fit && fit.stale)); }
     });
     if (_fitFold) _fitFold.sum();
+    // an input was changed after the fit, or typed back: its status line and its details say so (a line that is not about an old fit stays)
+    var s = _el('prism_regress_status'), was = !!(fit && fit.stale), box = _el('prism_regress_results'), say;
+    if (s && fit && (was || s.getAttribute('data-old') === '1')) { say = _statusOf(fit); _setStatus(say.cls, say.text); if (was) s.setAttribute('data-old', '1'); }
+    if (box) box.classList.toggle('wts-old', was);
     var o = _el('prism_others'); if (o) { o.innerHTML = _othersHTML(); _wireOthers(); }
 }
 function _othersHTML() {
@@ -3033,6 +3039,7 @@ function _setStatus(cls, text) {
     var s = _el('prism_regress_status');
     if (!s) return;
     s.className = 'prism-msg ' + cls;
+    s.removeAttribute('data-old');
     s.setAttribute('data-prism-status', cls.replace('prism-', ''));
     s.textContent = text;
 }
@@ -8514,9 +8521,9 @@ var REGISTRY_ADDITIONS = {
         var pb = _byId('prism_data_parse');
         if (pb) pb.onclick = W.PRiSM_doParseData;
         var db = _byId('prism_data_demo');
-        if (db) db.onclick = _loadDemo;
+        if (db) db.onclick = function () { _swap(db, 'Press again to replace this record (Undo brings it back)', _loadDemo, 'The example was loaded. Undo brings back what was here before.'); };
         var cb = _byId('prism_data_clear');
-        if (cb) cb.onclick = _clearData;
+        if (cb) cb.onclick = function () { _swap(cb, 'Press again to clear the record (Undo brings it back)', _clearData, 'The record was cleared. Undo brings it back.'); };
         var rs = _byId('prism_rateonly_switch');
         if (rs) rs.onclick = function () {
             if (W.PRiSM && typeof W.PRiSM.setMode === 'function') W.PRiSM.setMode('decline');
@@ -8652,6 +8659,57 @@ var REGISTRY_ADDITIONS = {
     }
     if (typeof W.addEventListener === 'function') ['prism:dataset-loaded', 'prism:dataset-cleared', 'prism:period-changed', 'prism:well-changed'].forEach(function (t) { W.addEventListener(t, function () { if (_byId('prism_use_note')) _useNotes(); }); });
 
+    // ── Example and Clear take the record away (docs/UI-PLAN.md 4.3). A record that holds work is asked for first, as in the schematic: the first press writes the
+    // question into the button. The step (PRiSM_recordChange in 37) keeps the record with its rates, periods and well values, so one Undo, in the message or ↶,
+    // brings all of it back ──
+    function _ownWork() {                        // the example as it was loaded holds none
+        var ds = W.PRiSM_dataset, pv = (W.PRiSM_pvt && W.PRiSM_pvt.provenance) || {};
+        if (!ds || !ds.t || !ds.t.length) return false;
+        if (!(typeof PRiSM_isSampleData === 'function' && PRiSM_isSampleData(ds))) return true;
+        return !!((W.PRiSM && W.PRiSM.multiRate) || []).length || Object.keys(pv).some(function (k) { return pv[k] === 'user'; });
+    }
+    function _swap(b, ask, fn, said) {
+        var UI = W.WTS_ui || {}, own = _ownWork(), back;
+        if (own && UI.ask && UI.ask(b, ask)) return;
+        back = typeof W.PRiSM_recordChange === 'function' ? W.PRiSM_recordChange(fn) : (fn(), null);
+        if (own && UI.done) UI.done(said, back ? { undo: back } : {});
+    }
+    // what belongs to the record in use: the record before it was trimmed, the table that was read with its columns, units and steps, the text in the box, its name
+    // and its open question for a unit, the trim window
+    W.PRiSM_recordKeep = function () {
+        var ls = _ls(), C = W.PRiSM_cropState, ds = W.PRiSM_dataset || null, st = Object.assign({}, _getState()), ta = _byId('prism_data_paste'), o = null;
+        var get = function (k) { try { return ls ? ls.getItem(k) : null; } catch (e) { return null; } };
+        ['units', 'unitSource', 'cleanup', 'unknown'].forEach(function (k) { if (st[k]) st[k] = Object.assign({}, st[k]); });
+        if (st.mapping) st.mapping = st.mapping.slice();
+        try { o = JSON.parse(get('wts_prism') || 'null'); } catch (e) { o = null; }
+        return { ds: ds && C && C.owned === ds && C.fullDataset ? C.fullDataset : ds, cut: !!(ds && C && C.owned === ds && C.fullDataset), st: st, text: ta ? ta.value : String((o && o.prism_data_paste) || ''),
+                 note: get('wts_prism_units'), crop: get('wts_prism_crop'), off: get('wts_prism_sample_suppress'), mode: W.PRiSM && W.PRiSM.mode };
+    };
+    W.PRiSM_recordBack = function (k) {
+        var ls = _ls(), put = function (key, v) {
+            if (!ls) return;
+            try {
+                if (v == null) (typeof WTS_lsRemove === 'function' ? WTS_lsRemove(key) : ls.removeItem(key));   /* ls-raw: fallback */
+                else (typeof WTS_lsSet === 'function' ? WTS_lsSet(key, v, { raw: true }) : ls.setItem(key, v));   /* ls-raw: fallback */
+            } catch (e) { /* ignore */ }
+        }, ta = _byId('prism_data_paste');
+        _st = Object.assign({}, k.st);
+        if (ta) ta.value = k.text;
+        _persistText(k.text);
+        put('wts_prism_sample_suppress', k.off); put('wts_prism_crop', k.crop);
+        if (k.mode === 'decline' && W.PRiSM && W.PRiSM.mode !== 'decline' && typeof W.PRiSM.setMode === 'function') W.PRiSM.setMode('decline');
+        if (k.ds) {
+            _st.lastApplied = k.ds;
+            _commit(k.ds, 'undo');
+            if (k.cut && typeof W.PRiSM_restorePersistedCrop === 'function') { try { W.PRiSM_restorePersistedCrop(); } catch (e) { /* the whole record stands */ } }
+        } else {
+            W.PRiSM_dataset = null;
+            try { if (typeof CustomEvent === 'function') W.dispatchEvent(new CustomEvent('prism:dataset-cleared', { detail: { source: 'undo' } })); } catch (e) { /* ignore */ }
+        }
+        put('wts_prism_units', k.note);
+        if (_byId('prism_data_preview') && !(W.PRiSM && W.PRiSM.tab === 1)) { try { W.PRiSM_renderDataTabEnhanced(); } catch (e) { /* drawn when its step opens */ } }      // the step in sight is drawn by the undo itself
+    };
+
     function _loadDemo() {
         var ds = null;
         if (typeof W.PRiSM_loadDemoData === 'function') {
@@ -8668,10 +8726,10 @@ var REGISTRY_ADDITIONS = {
         if (fnl) fnl.textContent = '';
         if (ds && ds.t) {
             _closePaste();
-            _setMsg('<span style="color:var(--green);">Demo data loaded: ' + ds.t.length +
+            _setMsg('<span style="color:var(--green);">Example loaded: ' + ds.t.length +
                 ' points, homogeneous-reservoir drawdown (q = 850 STB/d, pi = 4200 psia).</span>');
         } else {
-            _setMsg('<span style="color:var(--red);">The demo data could not be loaded.</span>');
+            _setMsg('<span style="color:var(--red);">The example could not be loaded.</span>');
         }
         _renderRateOnlyBanner(W.PRiSM_dataset);
         return ds;

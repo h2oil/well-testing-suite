@@ -765,6 +765,7 @@ function _normFit(f) {
     if (o.ci95 === undefined && o.CI95 !== undefined) o.ci95 = o.CI95;
     if (!o.modelKey && o.model) o.modelKey = o.model;
     if (!o.model && o.modelKey) o.model = o.modelKey;
+    if (f.staleVals) Object.defineProperty(o, 'staleVals', { configurable: true, enumerable: false, value: f.staleVals });      // for the screen only, never stored (33)
     return o;
 }
 function _setLastFit(fit) {
@@ -2768,6 +2769,7 @@ function _statusOf(fit, err) {
     if (err) return { cls: 'prism-bad', text: 'Regression error: ' + err };
     var r2 = _num(fit && fit.r2);
     if (!fit) return { cls: 'prism-bad', text: 'No result.' };
+    if (fit.stale) return { cls: 'prism-warn', text: (fit.staleWhy === 'data' ? 'Other data since this fit' : 'Inputs changed since this fit' + (fit.staleVals ? ': ' + fit.staleVals : '')) + '. Press Run fit.' };
     if (_isNum(r2) && r2 < 0.9) return { cls: 'prism-bad', text: 'Fit failed (R² ' + _fixed(r2, 4) + ') — parameters were not changed.' };
     if (fit.adopted === false) {
         var why = '';
@@ -2878,11 +2880,11 @@ function PRiSM_renderRegressTab(hostEl, ropts) {
             '<button type="button" class="wts-b" id="prism_regress_boot" title="Ranges by resampling (bootstrap): 200 fits"' + (hasLM && hasData ? '' : ' disabled') + '>Ranges</button>' +
             (isRate ? '' : '<label class="prism-field"><input type="checkbox" id="prism_reg_floatpi"' + (fo.floatPi ? ' checked' : '') + '><span>Estimate p<sub>i</sub></span></label>') +
           '</div>' +
-          '<div id="prism_regress_status" class="prism-msg ' + (status ? status.cls : '') + '" role="status" data-prism-status="' + (status ? status.cls.replace('prism-', '') : '') + '">' + (status ? _esc(status.text) : '') + '</div>' +
+          '<div id="prism_regress_status" class="prism-msg ' + (status ? status.cls : '') + '" role="status" data-prism-status="' + (status ? status.cls.replace('prism-', '') : '') + '"' + (fitForModel && fitForModel.stale ? ' data-old="1"' : '') + '>' + (status ? _esc(status.text) : '') + '</div>' +
         '</div>' +
         '<div class="card prism-w7" id="prism_others_card"><div class="card-title prism-row"><span>Other models</span><span class="wts-sp"></span><span class="prism-nb"><button type="button" class="wts-b wts-b--s" id="prism_regress_auto"' + (hasAuto && hasData ? '' : ' disabled') + '>Rank models</button></span></div>' +
           '<div id="prism_others">' + _othersHTML() + '</div></div>' +
-        fold('prism_fit_details', 'Details of the fit', '<div class="prism-w7" id="prism_regress_results">' + _fitResultsHTML(fitForModel) + '</div>') +
+        fold('prism_fit_details', 'Details of the fit', '<div class="prism-w7' + (fitForModel && fitForModel.stale ? ' wts-old' : '') + '" id="prism_regress_results">' + _fitResultsHTML(fitForModel) + '</div>') +
         fold('prism_fit_ranking', 'Ranking of all models', '<div class="prism-w7" id="prism_automatch_panel"><div class="prism-dim">Ranks candidate models against the data by AIC. The top results also appear as recommendations in the model library.</div></div>') +
         '</div>' +
         '<div class="prism-fit-r"><div class="card prism-w7" id="prism_fitplot_card">' +
@@ -2961,7 +2963,7 @@ var _fitFold = null;
 function _fitLine() {
     var f = _getLastFit(), st = _st();
     if (!f || f.modelKey !== st.model) return '';
-    return ['R² ' + (_isNum(f.r2) ? _fixed(f.r2, 5) : '—'), 'RMSE ' + _fmt(f.rmse, 3) + (f.kind === 'rate' ? '' : ' psi'), _isNum(f.aic) ? 'AIC ' + _fixed(f.aic, 0) : '', f.iterations != null ? f.iterations + ' iterations' : ''].filter(Boolean).join(' · ');
+    return [(f.stale ? 'before the change: ' : '') + 'R² ' + (_isNum(f.r2) ? _fixed(f.r2, 5) : '—'), 'RMSE ' + _fmt(f.rmse, 3) + (f.kind === 'rate' ? '' : ' psi'), _isNum(f.aic) ? 'AIC ' + _fixed(f.aic, 0) : '', f.iterations != null ? f.iterations + ' iterations' : ''].filter(Boolean).join(' · ');
 }
 // One table for the parameters: start value, result with its range, limits, fixed. The unit stands behind the name, the full name in the tooltip.
 var SHORT_NAME = { k: 'k', C: 'C', S: 'Skin S', pi: 'p<sub>i</sub>', xf: 'x<sub>f</sub>', Lh: 'L<sub>h</sub>' };
@@ -3003,6 +3005,10 @@ function _syncFitTable(fit) {
         if (c) { c.innerHTML = _fitCell(r, fit); c.classList.toggle('wts-old', !!(fit && fit.stale)); }
     });
     if (_fitFold) _fitFold.sum();
+    // an input was changed after the fit, or typed back: its status line and its details say so (a line that is not about an old fit stays)
+    var s = _el('prism_regress_status'), was = !!(fit && fit.stale), box = _el('prism_regress_results'), say;
+    if (s && fit && (was || s.getAttribute('data-old') === '1')) { say = _statusOf(fit); _setStatus(say.cls, say.text); if (was) s.setAttribute('data-old', '1'); }
+    if (box) box.classList.toggle('wts-old', was);
     var o = _el('prism_others'); if (o) { o.innerHTML = _othersHTML(); _wireOthers(); }
 }
 function _othersHTML() {
@@ -3021,6 +3027,7 @@ function _setStatus(cls, text) {
     var s = _el('prism_regress_status');
     if (!s) return;
     s.className = 'prism-msg ' + cls;
+    s.removeAttribute('data-old');
     s.setAttribute('data-prism-status', cls.replace('prism-', ''));
     s.textContent = text;
 }

@@ -81,7 +81,7 @@ module.exports = [
       assert.strictEqual(el(app, 'prism_mrate_new_t').value, '12'); assert.strictEqual(W.PRiSM.multiRate.length, 0);
       const q = el(app, 'prism_mrate_new_q'); q.value = '0'; fire(app, q, 'input'); fire(app, q, 'change'); app.flush(300);
       assert.deepStrictEqual(JSON.parse(JSON.stringify(W.PRiSM.multiRate)), [{ t: 12, q: 0 }]); assert.strictEqual(el(app, 'prism_mrate_new_t').value, '', 'the next empty row is empty');
-      const n2 = el(app, 'prism_mrate_new_t'); n2.value = '20'; fire(app, n2, 'input'); app.click('prism_data_demo'); app.flush(500); W.PRiSM_renderTab(1); app.flush(200);
+      const n2 = el(app, 'prism_mrate_new_t'); n2.value = '20'; fire(app, n2, 'input'); app.click('prism_data_demo'); app.click('prism_data_demo'); app.flush(500);      /* over a record of one's own the first press asks (6.4 J4) */ W.PRiSM_renderTab(1); app.flush(200);
       assert.strictEqual(el(app, 'prism_mrate_new_t').value, '');
     },
   },
@@ -153,7 +153,7 @@ module.exports = [
     wp: 'V64-PRISM',
     run(app, assert) {
       load(app, record({ rates: false })); const W = app.win; W.PRiSM.multiRate = app.toWin([{ t: 0, q: 1450 }, { t: 36, q: 0 }]); W.PRiSM_showView(1, 'load'); app.flush(200);
-      app.click('prism_data_demo'); app.flush(500);
+      app.click('prism_data_demo'); app.click('prism_data_demo'); app.flush(500);      // the first press asks (6.4 J4)
       const c = el(app, 'prism_strip_q').closest('.fg-item'), note = el(app, 'prism_rates_note');
       assert.ok(c.classList.contains('is-table')); assert.strictEqual(+el(app, 'prism_strip_q').value, 1450); assert.ok(note.style.display !== 'none'); assert.includes(note.textContent, 'not those of the file');
       app.click('prism_rates_clear'); app.flush(300);

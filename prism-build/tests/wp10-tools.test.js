@@ -308,7 +308,7 @@ module.exports = [
       st.activePlot = 'bourdet';
       const r = run(app, 'radialPlateau', [{ x: 50, y: DP_PRIME }]);
       assert.ok(r.defaultInputs.length >= 4, 'q, B, μ, h flagged: ' + r.defaultInputs.join(','));
-      assert.match(r.warnings[0], /Default inputs used/);
+      assert.match(r.warnings[0], /Typical values used/);
       const host = app.document.createElement('div');
       app.document.body.appendChild(host);
       app.win.PRiSM_renderAnalysisKeyToolbar(host);

@@ -1090,7 +1090,7 @@
         html.push('<div style="margin-bottom:10px; padding:10px; background:' + T.panel + '; border-left:3px solid ' + T.blue + '; border-radius:4px; font-size:12px; color:' + T.text2 + '; line-height:1.55;">'
               +     'Finds the astronomical tide in offshore gauge pressures, fits amplitude and phase by least squares, '
               +     'and can replace the pressures with the tide-cleaned record. The M2 amplitude also gives an in-situ estimate of '
-              +     'total compressibility c<sub>t</sub>. Works best on long, steady records (observation gauges, late buildups); '
+              +     'total compressibility c<sub>t</sub>. Works best on long, steady records (observation gauges, late build-ups); '
               +     'the drift is removed with a straight line.'
               +   '</div>');
 

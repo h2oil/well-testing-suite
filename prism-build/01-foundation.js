@@ -707,8 +707,10 @@ function PRiSM_mountTabPanels(n) {
         head.id = card.id + '_head';
         head.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
         head.setAttribute('aria-controls', card.id + '_body');
-        head.innerHTML = '<span class="prism-panel-title">' + PRiSM_escHTML(spec.title || id) + '</span>' +
+        head.innerHTML = '<span class="prism-panel-title">' + PRiSM_escHTML(spec.title || id) + '</span>' + (typeof spec.count === 'function' ? '<span class="prism-panel-n"></span>' : '') +
                          '<span class="prism-panel-chev" aria-hidden="true">' + (collapsed ? '▸' : '▾') + '</span>';
+        // what the card holds, also while it is closed ("3 events"); PRiSM_panelCounts() writes it again
+        if (typeof spec.count === 'function') { card.__prismCount = () => { let t = ''; try { t = String(spec.count() || ''); } catch (e) { t = ''; } const c = head.querySelector('.prism-panel-n'); if (c && c.textContent !== t) c.textContent = t; }; card.__prismCount(); }
         const bodyEl = document.createElement('div');
         bodyEl.className = 'prism-panel-body';
         bodyEl.id = card.id + '_body';
@@ -1120,7 +1122,7 @@ const PRiSM_SHELL = (function () {
         '.prism-fname{flex:1 1 60px;min-width:0;font-size:12px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
         '#prism_data_paste{min-height:0;height:110px;width:100%;font-family:monospace;font-size:12px}#prism_paste_fold{margin:0 0 6px}#prism_data_msg,#prism_unit_msg,#prism_clean_msg{font-size:12px;line-height:16px;color:var(--text2);overflow-wrap:anywhere}#prism_data_msg{min-height:16px}#prism_unit_msg{margin-top:6px}',
         '#prism_workspace .card-title.prism-row{display:flex}',
-        '.prism-map{overflow:auto;max-height:max(150px,calc(var(--wts-room,600px) - 330px))}.prism-map table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px}.prism-map th{position:sticky;top:0;z-index:1;background:var(--bg2);text-align:left;font-size:11px;font-weight:500;color:var(--text3);padding:0 6px 3px 0}.prism-map th:nth-child(2){width:27%}.prism-map th:nth-child(3){width:33%}.prism-map th:nth-child(4){width:17%}',
+        '.prism-map{overflow:auto;max-height:max(150px,calc(var(--wts-room,600px) - 330px))}.prism-map table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px}.prism-map th{position:sticky;top:0;z-index:1;background:var(--bg2);text-align:left;font-size:11px;font-weight:500;color:var(--text3);padding:0 6px 3px 0}.prism-map th:nth-child(2){width:27%}.prism-map th:nth-child(3){width:33%}.prism-map th:nth-child(4){width:17%}.main[data-w=s] .prism-map th:nth-child(2){width:33%}.main[data-w=s] .prism-map th:nth-child(3){width:31%}',
         '.prism-map td{padding:2px 6px 2px 0;height:30px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.prism-map td:last-child,.prism-map th:last-child{padding-right:0}.prism-map label{display:block;margin:0;font-size:12px;font-weight:500;color:var(--text);text-transform:none;letter-spacing:0;line-height:13px;max-height:26px;white-space:normal;overflow:hidden;overflow-wrap:anywhere}.prism-map select{width:100%;height:26px;padding:1px 4px;font-size:12px;min-width:0}.prism-map select.is-open{border-color:var(--yellow);color:var(--yellow)}',
         '.prism-say{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:6px;font-size:12px;color:var(--yellow)}',
         '#prism_data_stats .rbox{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px;margin:8px 0 0;padding:0;border:0;background:none}#prism_data_stats .rrow{padding:2.5px 0;font-size:12px;gap:8px}#prism_data_stats .rv{font-family:inherit;font-weight:600;color:var(--text);white-space:nowrap}.main[data-w=l] #prism_data_stats .rbox{grid-template-columns:minmax(0,1fr)}#prism_record_canvas,#prism_rate_canvas{display:block;width:100%;border-radius:6px}',
@@ -1128,7 +1130,7 @@ const PRiSM_SHELL = (function () {
         '.prism-railwrap{position:sticky;top:calc(var(--wts-stick,0px) + 2px);min-width:0}',
         '.prism-rail{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;max-height:calc(var(--wts-room,100vh) - 2px);overflow:auto;font-size:12px;color:var(--text);min-width:0}',
         '.prism-railwrap--sheet{position:sticky;top:auto;bottom:calc(-1*var(--prism-foot,12px));z-index:28;margin:8px 0 calc(-1*var(--prism-foot,12px))}',
-        '#prism_strip_period{padding-left:5px;padding-right:0}',
+        '#prism_strip_period{padding-left:5px;padding-right:0;letter-spacing:-.2px}',
         '.prism-rail.prism-rail--sheet{max-height:none;overflow:visible;padding:0;border-bottom:0;background:var(--bg2);border-radius:10px 10px 0 0;box-shadow:0 -6px 18px rgba(0,0,0,.4)}',
         '.prism-rail-fb{display:flex;flex-direction:column;gap:8px}',
         '.prism-rail-fb-title{font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--text2)}',
@@ -1144,6 +1146,7 @@ const PRiSM_SHELL = (function () {
         '.prism-panel-head{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;background:transparent;border:0;color:var(--accent);font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;padding:6px 12px;cursor:pointer;text-align:left;min-height:34px}',
         '.prism-panel-body{padding:0 12px 10px;min-width:0}',
         // a card alone in its view needs no heading of its own: the small tab says it
+        '.prism-panel-n{margin-left:auto;font-size:12px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--text2)}',
         '.prism-panel.is-solo>.prism-panel-head{display:none}.prism-panel.is-solo>.prism-panel-body{padding-top:10px}',
         '.prism-error-card{border-color:var(--red)}',
         '.prism-error-note{font-size:12px;color:var(--red);line-height:1.5}',
@@ -1261,6 +1264,7 @@ const PRiSM_SHELL = (function () {
         if (bodyEl) bodyEl.classList.toggle('prism-body--narrow', narrow);
         if (wrap) {
             wrap.classList.toggle('prism-railwrap--sheet', narrow);
+            if (narrow) wrap.setAttribute('data-wts-low', ''); else wrap.removeAttribute('data-wts-low');      // a message of the app stands above it (WTS_ui.done)
             // the sheet lies on the lower edge of the page, whatever the page keeps free there (phone 24 px)
             const pg = byId('pgBody'), f = narrow && pg && typeof window.getComputedStyle === 'function' ? parseFloat(window.getComputedStyle(pg).paddingBottom) : NaN;
             if (f >= 0 && f < 60) wrap.style.setProperty('--prism-foot', f + 'px');
@@ -1535,7 +1539,7 @@ const PRiSM_SHELL = (function () {
         let html = '<div class="prism-rail-fb">' +
                    '<div class="prism-rail-fb-title">Results</div>' + rows.join('');
         if (missing.length) html += '<div class="prism-rail-fb-warn">⚠ Missing well inputs: ' + PRiSM_escHTML(missing.join(', ')) + '</div>';
-        if (!f) html += '<div class="prism-rail-fb-hint">' + (snap.has ? 'No fit yet — press ▶ Analyse or fit a model on step ④.' : 'Load a file or try the demo data on step ①.') + '</div>';
+        if (!f) html += '<div class="prism-rail-fb-hint">' + (snap.has ? 'No fit yet — press ▶ Analyse or fit a model on step ④.' : 'Load a file or press Example in ① Data.') + '</div>';
         html += '</div>';
         if (rail.classList.contains('prism-rail--sheet')) {
             rail.innerHTML =
@@ -1658,7 +1662,7 @@ const PRiSM_SHELL = (function () {
         const has = !!(ds && ds.t && ds.t.length);
         const n = has ? periodCount(ds) : 0;
         let msg;
-        if (!has) msg = 'No data is loaded yet. Load a file or try the demo data on step ① first.';
+        if (!has) msg = 'No data is loaded yet. Load a file or press Example in ① Data first.';
         else if (!ds.p) msg = 'This dataset has rates but no pressure — it is analysed as a rate history (decline).';
         else if (n <= 1) msg = 'The data is one flow period at a constant rate, so it is analysed as a single period.';
         else msg = 'The rate history has <b>' + n + ' flow periods</b>. Pick the period to analyse on step ③ (Diagnose); Δt restarts at the start of that period.';
@@ -1884,6 +1888,7 @@ if (typeof window !== 'undefined') {
     window.PRiSM_showView = function (step, id, panel) { return PRiSM_SHELL.showView(step, id, panel); };
     window.PRiSM_currentView = function () { return PRiSM_SHELL.currentView(); };
     window.PRiSM_viewRows = PRiSM_viewRows;
+    window.PRiSM_panelCounts = function () { if (typeof document !== 'undefined' && document.querySelectorAll) document.querySelectorAll('.prism-panel').forEach(c => { if (c.__prismCount) c.__prismCount(); }); };
     window.PRiSM_viewForTool = PRiSM_viewForTool;
     window.PRiSM_setStatus = function (text, tone) { return PRiSM_SHELL.setStatus(text, tone); };
     window.PRiSM_currentStep = function () { return PRiSM_SHELL.currentStep(); };
@@ -2056,7 +2061,8 @@ function PRiSM_commitDataset(ds, opts) {
     // provenance field to the store default so it shows amber on Well & Test.
     // Sources that derive a dataset from the current one keep the well inputs.
     const derived = { sample: 1, crop: 1, tide: 1, 'tide-correction': 1, 'tide-reset': 1,
-                      deconvolution: 1, 'deconvolution-restore': 1, filter: 1, period: 1 };
+                      deconvolution: 1, 'deconvolution-restore': 1, filter: 1, period: 1,
+                      undo: 1 };      // ↶ brings a record back together with its well values (37)
     if (!derived[src] && !PRiSM_isSampleData(ds)) PRiSM_releaseSampleInputs();
     PRiSM_emit('prism:dataset-loaded', { source: src, dataset: ds });
     return ds;

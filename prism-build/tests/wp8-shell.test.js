@@ -253,7 +253,7 @@ module.exports = [
       assert.equal(W.PRiSM_dataTabState().source, 'paste');
       // Demo data from rate-only mode returns to pressure-transient mode.
       W.PRiSM.setMode('decline');
-      app.click('prism_data_demo', { allowErrors: true });
+      app.click('prism_data_demo', { allowErrors: true }); app.click('prism_data_demo', { allowErrors: true });      // over a record of one's own the first press asks (6.4 J4)
       assert.equal(W.PRiSM.mode, 'transient');
       assert.equal(app.el('prism_testtype').value !== 'rate', true);
     },
@@ -677,7 +677,7 @@ module.exports = [
       assert.equal(ev('prism:dataset-loaded').length, 1);
       assert.equal(app.storage.getItem('wts_prism_sample_suppress'), null);
       assert.includes(app.el('prism_data_paste').value, '3861.4');
-      assert.includes(app.el('prism_data_msg').textContent, 'Demo data loaded');
+      assert.includes(app.el('prism_data_msg').textContent, 'Example loaded');      // the word of the button (6.4 J10)
       assert.equal(rec.length, 2);
       assert.includes(app.el('prism_step_btn_1').title, 'Demo data · 55 pts');
       assert.equal(ownErrors(app, ctx).length, 0);

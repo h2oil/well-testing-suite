@@ -2555,7 +2555,8 @@
         try { res = f(o); } catch (e) { res = { ok: false }; }
         if (!res || res.ok === false) { _status('bu_ai_status', 'bad', 'PRiSM could not open this build-up.'); return; }
         if (typeof G.WTS_nav === 'function') G.WTS_nav('prism');
-        if (typeof G.PRiSM_gotoStep === 'function') { try { G.PRiSM_gotoStep(3); } catch (e) { /* PRiSM decides */ } }
+        // on the plot, whatever small tab was open there last
+        try { if (typeof G.PRiSM_showView === 'function') G.PRiSM_showView(3, 'plot'); else if (typeof G.PRiSM_gotoStep === 'function') G.PRiSM_gotoStep(3); } catch (e) { /* PRiSM decides */ }
     }
     // file 55 carries calibrated expectations for the in-app cases (not the placeholder)
     function _calReady() {

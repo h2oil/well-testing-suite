@@ -1186,11 +1186,13 @@
         });
     }
 
+    function many(n, w) { return n ? n + ' ' + w + (n === 1 ? '' : 's') : ''; }
+    function counts() { if (typeof G.PRiSM_panelCounts === 'function') G.PRiSM_panelCounts(); }
     function registerPanels() {
         var specs = [
             [1, { id: 'prism_ct_builder', title: 'Total compressibility (ct) builder', order: 12, collapsed: true, render: renderCtBuilder }],
-            [1, { id: 'prism_gauge_register', title: 'Gauge register', order: 30, render: renderGaugeRegister }],
-            [1, { id: 'prism_events_log', title: 'Sequence of events', order: 35, render: renderEventsLog }],
+            [1, { id: 'prism_gauge_register', title: 'Gauge register', order: 30, render: renderGaugeRegister, count: function () { return many(ft().gauges.length, 'gauge'); } }],
+            [1, { id: 'prism_events_log', title: 'Sequence of events', order: 35, render: renderEventsLog, count: function () { return many(ft().events.length, 'event'); } }],
             [2, { id: 'prism_gauge_resolution', title: 'Gauge resolution check', order: 40, collapsed: true, when: function () { return ft().gauges.length > 0; }, render: renderGaugeCheckPanel }]
         ];
         specs.forEach(function (x) {
@@ -1212,9 +1214,9 @@
             _chkCache.key = null;
             rerender('prism_ft_gauges_root', renderGaugeRegister);
             rerender('prism_ft_gcheck_root', renderGaugeCheckPanel);
-            redraw();
+            counts(); redraw();
         });
-        on('prism:events-changed', function () { rerender('prism_ft_events_root', renderEventsLog); });
+        on('prism:events-changed', function () { counts(); rerender('prism_ft_events_root', renderEventsLog); });
         ['prism:fit-updated', 'prism:dataset-loaded', 'prism:period-changed', 'prism:well-changed'].forEach(function (type) {
             on(type, function () {
                 _chkCache.key = null;
