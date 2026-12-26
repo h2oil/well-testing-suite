@@ -108,8 +108,8 @@ module.exports = [
   {
     name: 'LR9 Mini WellOS: the drawing of the levels under All values stands only where a level is linked', wp: 'WPV66', opts: OPTS,
     async run(app, assert) {
-      const M = app.win.WTS_modbus, L = app.win.WTS_liveSpread, pane = async (cfg) => { cfg.devices.forEach((d) => { d.transport = 'sim'; }); M.saveConfig(cfg); app.storage.setItem('wts_wellos_ui', JSON.stringify({ source: 'modbus', view: '2d' })); app.hook.nav('wellos'); app.flush(600); await pump(app, 3); const p = app.el('wos_lvbox').getAttribute('data-wts-pane'); app.hook.nav('home'); app.flush(500); return p; };
-      assert.strictEqual(await pane(L.build(M.defaultConfig(), { template: 'surgeTank' }).config), 'none'); assert.strictEqual(await pane(M.demoConfig()), 'all'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0);
+      const M = app.win.WTS_modbus, none = M.demoConfig(), pane = async (cfg) => { cfg.devices.forEach((d) => { d.transport = 'sim'; }); M.saveConfig(cfg); app.storage.setItem('wts_wellos_ui', JSON.stringify({ source: 'modbus', view: '2d' })); app.hook.nav('wellos'); app.flush(600); await pump(app, 3); const p = app.el('wos_lvbox').getAttribute('data-wts-pane'); app.hook.nav('home'); app.flush(500); return p; };
+      none.tags.forEach((t) => { if (/_lvl/.test(t.link || '')) t.link = ''; }); assert.strictEqual(await pane(none), 'none'); assert.strictEqual(await pane(M.demoConfig()), 'all'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0);
     },
   },
   {
