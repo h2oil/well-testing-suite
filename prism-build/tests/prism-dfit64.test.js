@@ -25,6 +25,14 @@ async function decline(app, o) {
   app.win.PRiSM.setMode('decline'); app.flush(200); return settle(app, app.win.PRiSM_analyse());
 }
 
+// a record of one's own as text: the leak-off model with a closure of 6,500 psia, 5 bbl/min for 15 minutes, then 40 h of shut-in
+function own(app) {
+  const W = app.win, tp = 0.25, c = Object.assign(JSON.parse(JSON.stringify(W.PRiSM_dfit_lkDefaults())), { Ep: 4e6, hf: 60, hp: 45, k: 0.003, Cw: 0, sigmaC: 6500, pr: 4200, p0: 4200, schedule: [{ t: 0, q: 5 }, { t: tp, q: 0 }], tEnd: tp + 40 });
+  const sim = W.PRiSM_dfit_lkSimulate(app.toWin(c), app.toWin({ grid: 'display' })), at = []; if (!sim.ok) throw new Error('the model did not run'); for (let i = 1; i <= 450; i++) at.push(tp * i / 450); for (let d = 1 / 1800; d < 40; d = Math.max(d + 1 / 1800, d * 1.03)) at.push(tp + d);
+  const p = Array.from(W.PRiSM_dfit_lkSample(sim, app.toWin(at))), r = ['time (h),pressure (psia),rate (bbl/min)']; for (let i = 0; i < 60; i++) r.push((i / 1800).toFixed(6) + ',4200,0'); at.forEach((t, i) => r.push((60 / 1800 + t).toFixed(6) + ',' + p[i].toFixed(2) + ',' + (t <= tp + 1e-9 ? 5 : 0))); return r.join('\n');
+}
+const paste = (app, t) => { app.win.PRiSM_showView(1, app.win.PRiSM.mode === 'dfit' ? 'dfit-data' : 'load'); app.flush(100); app.input('prism_data_paste', t); app.click('prism_data_parse'); app.flush(900); };
+
 module.exports = [
   { name: 'PF1 DFIT small tabs: the views of every step, each mounted card in a view, every id once, short names in the bar, greyed tabs say why', wp: WP, integration: true, timeoutMs: 120000, async run(app, assert) {
     await dfit(app); const W = app.win;
@@ -213,5 +221,19 @@ module.exports = [
     const f = await decline(app); W.PRiSM_showView(1, 'load'); app.flush(200); const a = words(); assert.ok(a.some((t) => /^q \(STB\/d\)/.test(t)), a.join(' ')); assert.ok(!a.some((t) => /psia/.test(t)), 'no pressure axis: ' + a.join(' ')); assert.ok(!a.includes('2') || !a.includes('0.5'), a.join(' '));
     assert.ok(Math.round(W.PRiSM_state.lastFit.params.qi) === 1000 && W.PRiSM_state.lastFit.params.qi !== 1000 && f, String(W.PRiSM_state.lastFit.params.qi)); const r = txt(el(app, 'prism_rail')); assert.match(r, /1,000/); assert.doesNotMatch(r, /\de[+-]?3/, r);
     await decline(app, { p: true }); W.PRiSM_showView(1, 'load'); app.flush(200); assert.ok(words().some((t) => /^p \(psia\)/.test(t)));
+  } },
+  { name: 'PF19 a record of one\'s own on a fresh page is analysed at once (it was refused: "belong to another dataset", without a way out); after an example its set-up goes where nobody changed it, typed values stay; a test that holds work keeps its record and shows the way out', wp: WP, integration: true, timeoutMs: 180000, async run(app, assert) {
+    const W = app.win, T = () => W.PRiSM_dfit_test(), say = () => txt(el(app, 'prism_status')) + ' ' + txt(app.find('.wts-msg')), h = () => W.PRiSM_datasetHash(W.PRiSM_dataset);
+    app.openPRiSM(); app.flush(300); assert.strictEqual(W.PRiSM_dataset.source, 'sample'); const text = own(app);
+    app.select('prism_testtype', 'dfit'); app.flush(400); enter(app, 'datum', '9500'); paste(app, text); assert.strictEqual(T().inputs.datumTvd, 9500);
+    app.click('prism_analyse_btn'); await until(app, () => /Done|complete/.test(say()) || /belong/.test(say())); assert.doesNotMatch(say(), /belong/); assert.strictEqual(view(app), '3:dfit-closure'); assert.near(+el(app, 'prism_strip_closure').value, 6500, 60, 'closure of the record'); assert.strictEqual(W.PRiSM_state.dfit.tests.length, 1);
+    // an example, one value of its set-up changed, then the own record: the test takes it, the changed value stays, the rest of the example goes
+    const A = T().id; W.PRiSM_showView(1, 'dfit-tests'); app.flush(200); app.click('prism_dfit_test_add'); app.flush(300); assert.notStrictEqual(T().id, A, 'a second test');
+    W.PRiSM_dfit_ui.loadDemo('reference'); app.flush(300); await settle(app, W.PRiSM_analyse(app.toWin({ stay: true }))); assert.strictEqual(T().inputs.rock.hf, 50); assert.strictEqual(T().inputs.datumTvd, 10000); enter(app, 'hf', '61'); await settle(app, W.PRiSM_analyse(app.toWin({ stay: true })));
+    paste(app, text); assert.strictEqual(T().dsRef.kind, 'data-tab'); assert.strictEqual(T().inputs.rock.hf, 61, 'typed: stays'); assert.strictEqual(T().inputs.datumTvd, null, 'of the example: gone'); assert.strictEqual(Array.from(T().inputs.strings).length, 0); assert.match(say(), /set-up of the example/); const L = T().log.map((l) => l.reason).join(' | '); assert.match(L, /A record of the user in place of the example reference/);
+    await settle(app, W.PRiSM_analyse(app.toWin({ stay: true }))); assert.doesNotMatch(say(), /belong/); assert.near(+el(app, 'prism_strip_closure').value, 6500, 60);
+    // work: a closure set by hand. Another record does not take it away, Analyse says why and shows the button
+    enter(app, 'closure', '6450'); assert.strictEqual(T().picks.closure.p, 6450); const was = T().dsRef.hash, rows = text.split('\n'); paste(app, rows.slice(0, rows.length - 25).join('\n')); assert.strictEqual(T().dsRef.hash, was); assert.strictEqual(T().picks.closure.p, 6450);
+    app.click('prism_analyse_btn'); app.flush(300); assert.match(say(), /belong to another dataset/); assert.strictEqual(view(app), '1:dfit-tests'); app.click('prism_dfit_rebind'); app.flush(500); assert.notStrictEqual(T().dsRef.hash, was); await settle(app, W.PRiSM_analyse(app.toWin({ stay: true }))); assert.doesNotMatch(say(), /belong/); assert.strictEqual(+el(app, 'prism_strip_closure').value, 6450);
   } },
 ];

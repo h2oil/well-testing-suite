@@ -120998,14 +120998,34 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
     function _dsRefOf(ds, kind, id) {
         return { kind: kind || 'data-tab', id: id || null, name: _txt(ds.name || 'Data tab').slice(0, 80), hash: dsHash(ds), n: ds.t.length };
     }
+    function _dsRefFor(ds) { return _dsRefOf(ds, ds.source === 'dfit-demo' ? 'demo' : ds.source === 'gauge' ? 'gauge' : 'data-tab', ds.source === 'dfit-demo' ? (ds.demoName || null) : null); }
+    // what a test holds: '' nothing, 'quick' the results of a quick run or of an example, which another record may replace, 'work' a full analysis or something set by hand
+    function _holds(T) {
+        if (_byHand(T).length || (T.lk && T.lk.fit)) return 'work';
+        if (!T.summary) return '';
+        return _isObj(T.summary.unc) && !(T.dsRef && T.dsRef.kind === 'demo') ? 'work' : 'quick';
+    }
+    // The user has loaded a record over quick results or an example: the test takes it. The set-up of the example (datum, strings, fluid, rock …) goes where nobody
+    // changed it: it is that of another well
+    function _takeRecord(T, ds) {
+        var was = T.dsRef, inp = was.kind === 'demo' ? _demoInputs(was.id) : null, d = _defaults(), back = [], J = JSON.stringify;
+        if (inp) DEMO_INPUT_PATHS.forEach(function (path) {
+            var v = _getPath(inp, path), z = _getPath(d, path);
+            if (v == null || J(_getPath(T.inputs, path)) !== J(v) || J(z) === J(v)) return;
+            _setPath(T.inputs, path, z == null ? null : _clone(z)); back.push(path);
+        });
+        T.dsRef = _dsRefFor(ds); T.summary = null; _dropRun(); delete _st()._dfitWhatIf;
+        logEntry(T, 'dsRef', was.hash, T.dsRef.hash, was.kind === 'demo' ? 'A record of the user in place of the example ' + was.id : 'Another record loaded');
+        if (back.length) { logEntry(T, 'inputs', back.length + ' fields of the example', 'defaults', 'Set-up of the example taken back: ' + back.join(', ')); _say('The set-up of the example went with its record. Type datum, pipe, fluid and rock of your well.'); }
+    }
     // compare the active test's binding with the loaded dataset; returns 'bound' | 'other' | 'new' | 'none'
     function _checkBinding() {
         var T = test(), ds = G.PRiSM_dataset;
         if (!_hasData(ds)) return 'none';
         var h = dsHash(ds);
-        if (!T.dsRef || !T.dsRef.hash) {
-            var kind = (ds.source === 'dfit-demo') ? 'demo' : (ds.source === 'gauge' ? 'gauge' : 'data-tab');
-            T.dsRef = _dsRefOf(ds, kind, ds.source === 'dfit-demo' ? (ds.demoName || null) : null);
+        // a test that holds nothing yet takes the record that is loaded (until 6.4 it stayed with the sample of a new page, and the record of the user could not be analysed)
+        if (!T.dsRef || !T.dsRef.hash || (T.dsRef.hash !== h && !_holds(T))) {
+            T.dsRef = _dsRefFor(ds);
             if (T.summary) T.summary.forOtherDataset = false;
             return 'new';
         }
@@ -121017,9 +121037,10 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         var T = test(), ds = G.PRiSM_dataset;
         if (!_hasData(ds)) return { ok: false, code: 'NO_DATA', errors: ['Load a DFIT first.'], bad: [] };
         var old = T.dsRef ? T.dsRef.hash : null;
-        T.dsRef = _dsRefOf(ds, ds.source === 'dfit-demo' ? 'demo' : 'data-tab', ds.demoName || null);
+        T.dsRef = _dsRefFor(ds);
         logEntry(T, 'dsRef', old, T.dsRef.hash, reason || 'Decisions re-bound to the loaded dataset');
         if (T.summary) { T.summary.forOtherDataset = false; T.summary.stale = true; }
+        if (_status.level === 'warn') _setStatus('', 'info');
         _emit('prism:dfit-updated', { what: 'test', source: 'user' });
         return { ok: true, hash: T.dsRef.hash };
     }
@@ -121042,8 +121063,11 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         if (el) { el.textContent = _status.text; el.className = 'prism-dfit-status prism-dfit-status--' + _status.level; }
         // on the page the grey text of the bar says it; what needs a look stands in the message line too, where it cannot be cut
         var b = _inDfit() ? _byId('prism_status') : null;
-        if (b) { b.textContent = brief || _status.text; b.title = _status.text; b.classList.toggle('is-bad', _status.level === 'warn'); b.classList.toggle('is-good', _status.level === 'ok'); if (_status.level === 'warn') _say(_status.text); }
+        if (b) { b.textContent = brief || _status.text; b.title = _status.text; b.classList.toggle('is-bad', _status.level === 'warn'); b.classList.toggle('is-good', _status.level === 'ok'); if (_status.level === 'warn') { _say(_status.text); _told = _status.text; } else _untell(); }
     }
+    // a warning of this page goes with its reason: the next status takes it out of the message line, a message of somebody else stays
+    var _told = '';
+    function _untell() { var m = _told && typeof document !== 'undefined' && document.querySelector ? document.querySelector('.wts-msg') : null; if (m && m.firstChild && m.firstChild.textContent === _told) _say(null); _told = ''; }
     // "Done" belongs to the results that stand there: any change takes it away
     function _undone() { if (_status.level === 'ok') _setStatus('', 'info'); }
     // the reason a pipeline run failed, with the next step: the engine's first error, else its first stage warning
@@ -121279,6 +121303,8 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         if (!_hasData(ds)) { _setStatus('⚠ Load a DFIT first: paste or open a record on the Data step, or load a demo DFIT.', 'warn'); return resolved({ ok: false, code: 'NO_DATA', errors: ['Load a DFIT first.'], bad: [] }); }
         var T = test();
         var bind = _checkBinding();
+        // the way out stands on Tests & channels: re-bind, or another test for this record
+        if (bind === 'other' && !opts.stay && _inDfit() && typeof G.PRiSM_showView === 'function') G.PRiSM_showView(1, 'dfit-tests');
         if (bind === 'other') { _setStatus('⚠ The decisions of this test belong to another dataset: load it, or re-bind the test to the loaded data.', 'warn'); return resolved({ ok: false, code: 'OTHER_DATASET', errors: ['Decisions belong to another dataset.'], bad: [] }); }
         var mk = G.PRiSM_dfit_pipelineJob;
         if (typeof mk !== 'function') { _setStatus('⚠ The DFIT engines are not in this build.', 'warn'); return resolved({ ok: false, code: 'NO_ENGINE', errors: ['No pipeline.'], bad: [] }); }
@@ -121415,11 +121441,17 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
     var DEMO_INPUT_PATHS = ['datumTvd', 'strings', 'fluid.kind', 'fluid.rhoPpg', 'perfs.n', 'perfs.dIn', 'perfs.cd', 'rock.Ep', 'rock.EpSource',
                             'rock.hf', 'rock.hp', 'channels.primary',
                             'temp.model', 'temp.tauLoH', 'temp.tauHiH'];
+    function _demoInputs(name) {
+        var S = G.PRiSM_dfit_synth, spec = null, inp = null;
+        if (!S || typeof S.demoSpec !== 'function' || typeof S.inputsFor !== 'function') return null;
+        try { spec = S.demoSpec(name); spec = spec && spec.spec ? spec.spec : spec; inp = spec ? S.inputsFor(spec) : null; } catch (e) { inp = null; }
+        return _isObj(inp) && inp.ok !== false ? inp : null;
+    }
     function _applyDemoSetup(T, S, name) {
         if (!S || typeof S.demoSpec !== 'function' || typeof S.inputsFor !== 'function') return false;
-        var spec = null, inp = null, wl = null;
-        try { spec = S.demoSpec(name); spec = spec && spec.spec ? spec.spec : spec; inp = spec ? S.inputsFor(spec) : null; } catch (e) { inp = null; }
-        if (!_isObj(inp) || inp.ok === false) return false;
+        var spec = null, inp = _demoInputs(name);
+        try { spec = S.demoSpec(name); spec = spec && spec.spec ? spec.spec : spec; } catch (e) { spec = null; }
+        if (!inp || !spec) return false;
         var changed = [];
         DEMO_INPUT_PATHS.forEach(function (path) {
             var v = _getPath(inp, path);
@@ -122910,7 +122942,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         return { ok: true, fields: list.map(function (a) { return a.field; }) };
     }
     function _need(cond, msg) { if (!cond) { _setStatus('⚠ ' + msg, 'warn'); _toast(msg); } return !!cond; }
-    function _say(text) { var U = G.WTS_ui; if (U && typeof U.done === 'function' && _shell()) { try { U.done(_txt(text)); } catch (e) { /* no page */ } } }
+    function _say(text) { var U = G.WTS_ui; if (U && typeof U.done === 'function' && _shell()) { try { U.done(text == null ? null : _txt(text)); } catch (e) { /* no page */ } } }
     function _toast(msg) { _say('⚠ ' + _txt(msg)); var el = _byId('prism_dfit_msg'); if (el) { el.style.display = ''; el.textContent = '⚠ ' + _txt(msg); } }
     var ACTIONS = {
         analyse: function () { analyse(); },
@@ -123053,9 +123085,10 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         _wire(h);
         return h;
     }
+    function _isOther(T) { var ds = G.PRiSM_dataset; return !!(T.dsRef && T.dsRef.hash && _hasData(ds) && T.dsRef.hash !== dsHash(ds) && _holds(T)); }
     function _staleLine(T) {
         var s = T.summary;
-        if (s && s.forOtherDataset) return _verdict('warn', 'Decisions belong to another dataset: load it, or re-bind this test to the loaded data.') + _btn('prism_dfit_rebind', 'Re-bind to the loaded data', 'rebind');
+        if ((s && s.forOtherDataset) || _isOther(T)) return _verdict('warn', 'Decisions belong to another dataset: load it, or re-bind this test to the loaded data.') + _btn('prism_dfit_rebind', 'Re-bind to the loaded data', 'rebind');
         if (s && s.stale) return _verdict('warn', 'Results stale — press ▶ Analyse.');
         return '';
     }
@@ -124809,7 +124842,9 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
     function _onDatasetLoaded(e) {
         if (_job && _job.ds !== G.PRiSM_dataset) cancelAnalyse();      // its results would belong to the record before
         if (!_engaged()) return;
-        var b = _checkBinding(), src = (e && e.detail && e.detail.source) || '', T = test(), S = G.PRiSM_dfit_synth, spec = null;
+        var src = (e && e.detail && e.detail.source) || '', T = test(), S = G.PRiSM_dfit_synth, spec = null, ds = G.PRiSM_dataset;
+        if (_hasData(ds) && T.dsRef && T.dsRef.hash && T.dsRef.hash !== dsHash(ds) && _holds(T) === 'quick' && !/^(undo|restored|project|project-new|sample|dfit-demo)$/.test(src) && ds.source !== 'sample') _takeRecord(T, ds);
+        var b = _checkBinding();
         if ((!_inDfit() || !_hasData(G.PRiSM_dataset)) && !/^(restored|project|project-new|crop|tide|tide-correction|tide-reset|deconvolution|deconvolution-restore|filter|period)$/.test(src) && !_isDfitRecord(G.PRiSM_dataset)) _releaseC1();
         // an example that comes back with a reload brings its reservoir values again: without them its k is another one
         if (b === 'bound' && src === 'restored' && T.dsRef.kind === 'demo' && S && typeof S.demoSpec === 'function') { try { spec = S.demoSpec(T.dsRef.id); spec = spec && spec.spec ? spec.spec : spec; } catch (e2) { spec = null; } if (spec) _demoWell(S, spec, true); }
