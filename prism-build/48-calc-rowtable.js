@@ -2,13 +2,14 @@
 // WTS — Round-9 helper module (no page): WTS_rowTable — the look of pages whose table of fields takes the full width (release 6.6, docs/UI-PLAN.md 5.2):
 // Line Heat Loss, Hydrate Management, Pipe Service Life. A style sheet, scoped to two classes, and names for the search box; nothing in here calculates or listens.
 //   .rt-page   on the root of a frame of WTS_pageKit: the empty left side takes no room, so what stands "over the results" has the whole width
-//   names()    gives the fields of such a table a name for the search box
+//   names()    gives the fields of such a table a name for the search box, a screen reader and the box of taken values
+//   titles()   a list whose text does not fit, and a short name, say their whole text as title
 //   .rt        on a table with fields: numbers on one line, a dead field pale; on the phone one compact card per row, three values abreast
 // ════════════════════════════════════════════════════════════════════
 (function () {
     'use strict';
     var G = (typeof window !== 'undefined') ? window : globalThis, D = G.document || null, P = '.main[data-w=s] table.rt.wts-stack ';
-    var CSS = '.rt-page .wts-io{--wts-in:0px;gap:0}.rt-page .wts-in{min-height:4px;flex:0 0 0px}.main[data-w=s] .rt-page .wts-in{flex:1 1 100%}' +
+    var CSS = '.wts-take-r>span{line-height:1.2;padding:3px 0}.rt-page .wts-io{--wts-in:0px;gap:0}.rt-page .wts-in{min-height:4px;flex:0 0 0px}.main[data-w=s] .rt-page .wts-in{flex:1 1 100%}' +
         '.rt-page .pgk-say{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px}.rt-page .pgk-say>.wts-b{height:26px;min-height:0}.rt-page .pgk-say>.wts-fold{margin:0}.pgk table.rt tr.wts-row-off{display:none!important}' +
         '.pgk table.rt :is(input,select).input-err{border-color:var(--red);background:rgba(248,81,73,.06)}' +
         // a cell that belongs to the other tab (data-wts-pane): out of the table, still there for report, autosave and search
@@ -21,9 +22,15 @@
     // the fields of a table by name in the search box (Ctrl+K): "Design P · Choke → Heater"; called while the columns stand under their own headings
     function names(t, rowName) {
         var h = t && t.rows && t.rows[0]; if (!h) return; var head = function (c) { var x = c && c.firstChild ? (c.firstChild.nodeType === 3 ? c.firstChild.nodeValue : c.firstChild.textContent) : ''; return String(x || '').replace(/\s*\(.*$/, '').replace(/\s+/g, ' ').trim(); };
-        [].forEach.call(t.querySelectorAll('tbody tr'), function (r, i) { [].forEach.call(r.cells, function (c, k) { var e = c.querySelector('input,select'), n = head(h.cells[k]); if (e && n) e.setAttribute('data-find', n + ' · ' + rowName(r, i)); }); });
+        [].forEach.call(t.querySelectorAll('tbody tr'), function (r, i) { [].forEach.call(r.cells, function (c, k) { var e = c.querySelector('input,select'), n = head(h.cells[k]); if (!e || !n) return; e.setAttribute('data-find', n + ' · ' + rowName(r, i)); if (/^input$/i.test(e.tagName) && e.type === 'text') return; e.setAttribute('aria-label', rowName(r, i) + ', ' + n); }); });
     }
-    G.WTS_rowTable = { css: css, names: names };
+    // after a drawing. The name without its unit: the unit stands behind the field and may change
+    function titles(root) {
+        if (!root || !root.querySelectorAll) return; var bare = function (x) { return String(x.textContent || '').replace(/\s+/g, ' ').trim().replace(/\s*\((?:[^()]|\([^()]*\))*\)\s*$/, ''); };
+        [].forEach.call(root.querySelectorAll('select'), function (s) { var o = s.options[s.selectedIndex], t = o ? String(o.textContent).trim() : ''; if (t.length > 12) { s.title = t; s.__whole = t; } else if (s.__whole) { s.removeAttribute('title'); s.__whole = ''; } });
+        [].forEach.call(root.querySelectorAll('label[data-short]'), function (l) { var t = bare(l); if (t && t !== l.title) l.title = t; });
+    }
+    G.WTS_rowTable = { css: css, names: names, titles: titles };
 })();
 
 // === SELF-TEST ===

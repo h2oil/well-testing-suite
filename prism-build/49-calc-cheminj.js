@@ -1217,9 +1217,11 @@
             si: d.si, basis: basis, pGasColumn: pg, pTubShut: pts, pumpFlow: pumpFlow, pumpShut: pumpSi, governing: pumpSi >= pumpFlow ? 'shutin' : 'flowing', pump: Math.max(pumpFlow, pumpSi), pumpPeak: Math.max(pumpFlow, pumpSi) + frPk.dp - fr.dp,
             pBack: back, holdNeed: need, verdicts: vs, warnings: wn };
     }
+    // a name inside a sentence: small first letters, but MEG and DEG stay
+    function _low1w(s) { return String(s).split(' ').map(function (w) { return /[A-Z].*[A-Z]/.test(w) ? w : w.toLowerCase(); }).join(' '); }
     var BACKFLOW = 'Backflow: block valve, two check valves in series and a bleed at the tie-in. Size the tank vent for gas blow-by or fit a low-discharge-pressure trip; the pump PSV does not protect the tank.';
     function _thermalV(name, dPdT) {
-        return _V('warn', 'thermal', 'Thermal relief on any blockable liquid-full section, or a lock-open procedure: blocked-in ' + String(name).toLowerCase() + ' rises about ' + F.psiF(dPdT) + '.');
+        return _V('warn', 'thermal', 'Thermal relief on any blockable liquid-full section, or a lock-open procedure: blocked-in ' + _low1w(name) + ' rises about ' + F.psiF(dPdT) + '.');
     }
 
     // ── Drive gas (plan §4.12.3) ─────────────────────────────────────
@@ -1619,7 +1621,7 @@
             var ph = L.bases[u.basis] ? L.bases[u.basis].phase : null, phOk = true;
             if (ph === 'oil') phOk = pt.phases.oil; else if (ph === 'water') phOk = pt.phases.water; else if (ph === 'liquid') phOk = pt.phases.oil || pt.phases.water;
             else if (ph === 'gas') phOk = pt.phases.gas; else if (ph === 'thi') phOk = pt.phases.water || pt.phases.gas;
-            if (!phOk) lv.push(_V('bad', 'phase', 'No ' + (ph === 'liquid' ? 'liquid' : ph) + ' phase at the ' + pt.short.toLowerCase() + ': this dose basis does not apply here.'));
+            if (!phOk) lv.push(_V('bad', 'phase', 'No ' + (ph === 'thi' ? 'water or gas' : ph) + ' phase at the ' + pt.short.toLowerCase() + ': this dose basis does not apply here.'));
             r.verdicts.forEach(function (x) { lv.push(x); });
             // Oxidiser rules (§3.2 rule 9)
             if (c.oxidiser) {
@@ -1712,7 +1714,7 @@
             var prot = cover.filter(function (t) { return !t.protectWhy; });
             if (!prot.length && cover.length) hv.push(_V(nd.status === 'bad' ? 'bad' : 'warn', 'node_unprotected', nd.label + ' is not protected: ' + cover.map(function (t) { return t.protectWhy; }).join('; ') + '.'));
             else if (prot.length) hv.push(_V('ok', 'node_protected', nd.label + ' is protected by line ' + prot.map(function (t) { return t.n; }).join(', ') + ' (' + prot[0].chemShort + ', margin ' + F.dt(S.margin.used) + ').'));
-            else if (nd.status === 'bad') hv.push(_V('bad', 'node_risk', 'Hydrate risk at ' + nd.label.toLowerCase() + ': ' + F.t(nd.t_F) + ' is ' + F.dt(nd.sub) + ' below the hydrate temperature ' + F.t(nd.thyd) + ' (margin ' + F.dt(S.margin.used) + '). Inject upstream of ' + nd.label.toLowerCase() + '.'));
+            else if (nd.status === 'bad') hv.push(_V('bad', 'node_risk', 'Hydrate risk at ' + nd.label.toLowerCase() + ': ' + F.t(nd.t_F) + ' is ' + F.dt(nd.sub) + ' below the hydrate temperature ' + F.t(nd.thyd) + ' (margin ' + F.dt(S.margin.used) + '). Inject upstream of ' + nd.label.toLowerCase().replace(/^(?:start-up: )?downstream of choke/, 'the choke') + '.'));
             else hv.push(_V('warn', 'node_margin', nd.label + ' is within the ' + F.dt(S.margin.used) + ' hydrate margin (' + F.t(nd.t_F) + ' against ' + F.t(nd.thyd) + ').'));
         });
         if (!S.margin.refused) [S.shutin, S.startup].forEach(function (nd) {
@@ -2272,7 +2274,7 @@
             var si = _wrapOf('cj_dhsi_' + n); if (si && si.classList) si.classList.toggle('rp-skip', DHK.every(function (k) { return _sv('cj_' + k + '_' + n).trim() === ''; }));
             _show(_pgById('cj_advbox_' + n), _checked('cj_adv_' + n)); if (KIT) _tileShow(n, n <= nl);
             var dl = _pgById('cj_dose_' + n), lab = dl && dl.closest ? dl.closest('.fg-item').querySelector('label') : null;
-            if (lab) lab.innerHTML = _labText(_doseLabel(_sv('cj_basis_' + n)));   // the unit keeps its own letters (_labText)
+            if (lab) { lab.innerHTML = _labText(_doseLabel(_sv('cj_basis_' + n))); if (KIT || lab.hasAttribute('data-short')) _doseShort(n, lab); }   // the unit keeps its own letters (_labText)
         }
         // calibration: air pressure for an air-driven line, else SPM / % speed / % stroke
         var cl = parseInt(_sv('cj_cal_line'), 10) || 1, P = L.pump(_sv('cj_pump_' + cl)), air = !!(P && P.kind === 'airliquid');
@@ -2828,7 +2830,9 @@
     function _sized(cv, fn) { if (G.WTS_pageKit && G.WTS_pageKit.chart) G.WTS_pageKit.chart(cv, fn); else fn(cv); }
     var CJ_CSS = '#cj_root.pgk .cj-chip,#cj_root.pgk .cj-chartsel{display:none}#cj_root.pgk .cj-lab{margin:0;min-width:0;gap:2px}#cj_root.pgk .cj-lab label{font-size:12px;line-height:13px;text-transform:none;letter-spacing:0;font-weight:400;color:var(--text2);margin:0}#cj_root.pgk .cj-lab label[data-short]{font-size:0;line-height:0}#cj_root.pgk .cj-lab label[data-short]::before{content:attr(data-short);font-size:12px;line-height:13px}#cj_root.pgk .cj-info{margin:-5px 0}' +
         '#cj_root.pgk .cj-tog{margin-top:8px}#cj_root.pgk .cj-adv{margin-top:6px;padding-top:6px}#cj_root.pgk .cj-sub{margin:4px 0 1px;text-transform:none;letter-spacing:0;color:var(--accent)}#cj_root.pgk .cj-tw{margin:4px 0}#cj_root.pgk .cj-tw .dtable{min-width:0}#cj_root.pgk .chart-wrap canvas{max-width:none;margin:0}#cj_root.pgk .rrow{align-items:baseline}#cj_root.pgk .rrow .rl{flex:0 1 auto;min-width:36%}#cj_root.pgk .cj-hint{margin-top:6px}' +
-        '.cj-tiles{display:flex;gap:6px;margin:6px 0 0;padding:0;border:0;background:none;overflow-x:auto}.cj-tiles>.wts-tab{flex:1 1 0;min-width:148px;max-width:420px;height:auto;min-height:42px;display:block;text-align:left;padding:4px 10px;border:1px solid var(--border);border-left-width:3px;border-radius:6px;background:var(--bg2);color:var(--text);line-height:1.25}.cj-tiles>.wts-tab[aria-selected=true]{border-color:var(--accent);background:var(--bg2);color:var(--text)}.cj-tiles>.is-ok{border-left-color:var(--green)}.cj-tiles>.is-warn{border-left-color:var(--yellow)}.cj-tiles>.is-bad{border-left-color:var(--red)}.cj-tiles>[hidden]{display:none}.cj-tiles small{display:block;font-size:11px;font-weight:400;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cj-tiles b{display:block;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cj-tiles .is-bad b{color:var(--red)}' +
+        // a value that is a sentence reads like text; a list with long texts stands under its name
+        '#cj_root.pgk .rrow .rv.cj-t{color:var(--text);font-weight:400;text-align:left;flex:1 1 56%}#cj_root.pgk .rrow:has(.cj-t) .rl{flex:0 0 40%;min-width:0}#cj_root.pgk .wts-line>.cj-stack{grid-template-columns:minmax(0,1fr);row-gap:1px;padding:3px 0 2px}#cj_root.pgk .wts-line>.cj-stack>:is(select,.cj-lab,label){grid-column:1/-1}#cj_root.pgk .cj-stack>select{padding-right:0;letter-spacing:-.1px}#cj_root.pgk #cj_rb_summary .dtable :is(td,th){padding-left:5px;padding-right:5px}@media (max-height:760px){#cj_root.cj-t-stream .fg.wts-line{gap:1px 16px}#cj_root.cj-t-stream .wts-line>.cj-stack{padding-top:1px}}' +
+        '.cj-tiles{display:flex;gap:6px;margin:6px 0 0;padding:0;border:0;background:none;overflow-x:auto}.cj-tiles>.wts-tab{flex:1 1 0;min-width:156px;max-width:420px;height:auto;min-height:42px;display:block;text-align:left;padding:4px 10px;border:1px solid var(--border);border-left-width:3px;border-radius:6px;background:var(--bg2);color:var(--text);line-height:1.25}.cj-tiles>.wts-tab[aria-selected=true]{border-color:var(--accent);background:var(--bg2);color:var(--text)}.cj-tiles>.is-ok{border-left-color:var(--green)}.cj-tiles>.is-warn{border-left-color:var(--yellow)}.cj-tiles>.is-bad{border-left-color:var(--red)}.cj-tiles>[hidden]{display:none}.cj-tiles small{display:block;font-size:11px;font-weight:400;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cj-tiles b{display:block;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cj-tiles .is-bad b{color:var(--red)}' +
         '.cj-t-stream .wts-io{--wts-in:100%!important}.cj-t-stream .wts-in{columns:3 290px;column-gap:10px}#cj_root.pgk .wts-tabs{position:relative}#cj_root.pgk .wts-line>.fg-item>.cj-lab{grid-column:1}.cj-t-stream .wts-in>.card{break-inside:avoid}.cj-t-hydrate .wts-io{--wts-in:0px;gap:0}.cj-t-hydrate .wts-in{min-height:4px;flex:0 0 0px}.main[data-w=s] .cj-t-hydrate .wts-in{flex:1 1 100%}.cj-t-hydrate .wts-out,.cj-t-pump .wts-out{display:flex;flex-wrap:wrap;gap:0 10px;align-content:flex-start}.cj-t-hydrate .wts-out>*,.cj-t-pump .wts-out>*{flex:1 1 100%;min-width:0}.cj-t-hydrate .wts-out>#cj_res{flex:5 1 540px}.cj-t-hydrate .wts-out>#cj_charts{flex:3 1 330px}' +
         '#cj_root.pgk #cj_charts{padding:0;border:0;background:none;margin:0}.cj-t-lines .cj-line-b{columns:2 290px;column-gap:18px}.cj-line-b>.rbox-title{column-span:all}.cj-t-pump .cj-line-b{display:flex;flex-wrap:wrap;gap:0 18px}.cj-t-pump .cj-line-b>*{flex:1 1 280px;min-width:0}.cj-t-pump .cj-line-b>:is(.rbox-title,.is-wide,.wts-pane-off){flex:1 1 100%}.cj-line-b>.cj-sec.is-wide{column-span:all}.cj-line-b .rrow{break-inside:avoid}.cj-line-b .cj-subh,.cj-line-b .cj-sub{break-after:avoid}.main[data-w=s] .cj-tiles{margin-bottom:9px}.cj-t-summary #cj_rb_basis{columns:2 300px;column-gap:18px}#cj_rb_basis>.rbox-title{column-span:all}#cj_rb_basis>.rrow{break-inside:avoid;max-width:none}.cj-t-hydrate #cj_rb_spread{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:0 18px;align-items:start}.cj-t-hydrate #cj_rb_spread>:not(.rrow){grid-column:1/-1;min-width:0}' +
         '@media (pointer:coarse){#cj_root.pgk .cj-tog{min-height:26px;margin-top:2px}#cj_root.pgk .cj-tog input{width:20px;height:20px}#cj_root.pgk .cj-info,#cj_root.pgk .cj-info-chip{min-height:36px}.cj-tiles>.wts-tab{min-height:44px}}';
@@ -2839,51 +2843,77 @@
         _each(res.children, function (d, k) { if (d.className === 'cj-v') d.__tab = k ? 'lines' : 'summary'; });      // the headline of the page, then what holds for all lines
     }
     function _tileShow(n, on) { var b = _pgById('cj_tile_' + n); if (!b) return; b.hidden = !on; if (LINES && !on && LINES.id() === String(n)) LINES.open('1'); }
+    // why a line needs nothing, from the stream its dose counts on
+    function _noFlow(n) {
+        var B = _lib().bases[_sv('cj_basis_' + n)] || {}, q = function (id) { return Number(_sv(id)) > 0; }, no = { oil: q('cj_qo') ? '' : 'no oil rate', water: q('cj_qw') ? '' : 'no water rate', gas: q('cj_qg') ? '' : 'no gas rate', h2s: q('cj_h2s') ? '' : 'no H2S', thi: 'no inhibitor needed', liquid: q('cj_qo') || q('cj_qw') ? '' : 'no liquid rate' }[B.phase];
+        return no || 'nothing to treat';
+    }
     function _tiles(r) {
         if (!KIT || !LINES) return; var nl = Math.max(1, Math.min(NLINES, parseInt(_sv('cj_nlines'), 10) || 1)), L = _lib();
         for (var n = 1; n <= NLINES; n++) {
-            var b = _pgById('cj_tile_' + n), ln = r && r.lines[n - 1], c = L.find(_sv('cj_chem_' + n)), p = L.points.filter(function (x) { return x.key === _sv('cj_pt_' + n); })[0], lv = ln ? ln.level : null, sym = lv ? SYM[lv] + ' ' : '';
-            var rate = ln ? (ln.rate.gal_d > 0 ? _rq(ln.rate.gal_d) : _cap1(ln.zeroText || 'no flow')) : '—', set = ln && ln.rate.gal_d > 0 && ln.setting ? ' · ' + ln.setting : '', name = n + ' · ' + (c ? c.short : '') + (p ? ' · ' + p.short : '');
-            b.className = 'wts-tab' + (lv ? ' is-' + lv : ''); b.innerHTML = '<small>' + sym + _esc(name) + '</small><b>' + _esc(rate + (nl <= 3 ? set : '')) + '</b>'; b.title = 'Line ' + name + ': ' + rate + set; b.setAttribute('aria-label', 'Line ' + name + ', ' + rate + set + (lv === 'bad' ? ', not right' : lv === 'warn' ? ', needs a look' : ''));
+            var b = _pgById('cj_tile_' + n), ln = r && r.lines[n - 1], c = L.find(_sv('cj_chem_' + n)), p = L.points.filter(function (x) { return x.key === _sv('cj_pt_' + n); })[0], lv = ln && !(ln.level === 'ok' && !(ln.rate.gal_d > 0)) ? ln.level : null, sym = lv ? SYM[lv] + ' ' : '';
+            var rate = ln ? (ln.rate.gal_d > 0 ? _rq(ln.rate.gal_d) : _cap1(ln.zeroText || 'no flow: ' + _noFlow(n))) : '—', set = ln && ln.rate.gal_d > 0 && ln.setting ? ' · ' + ln.setting : '', name = n + ' · ' + (c ? c.short : '') + (p ? ' · ' + p.short : ''), small = nl > 3 ? n + ' · ' + (c ? c.short : '') : name;
+            b.className = 'wts-tab' + (lv ? ' is-' + lv : ''); b.innerHTML = '<small>' + sym + _esc(small) + '</small><b>' + _esc(rate + (nl <= 3 ? set : '')) + '</b>'; b.title = 'Line ' + name + ': ' + rate + set; b.setAttribute('aria-label', 'Line ' + name + ', ' + rate + set + (lv === 'bad' ? ', not right' : lv === 'warn' ? ', needs a look' : ''));
         }
         LINES.refresh(); KIT.after();
     }
     // after every drawing: what the picked line has to say, and the marks on the tabs
     function _dressed(F) {
+        if (G.WTS_rowTable) G.WTS_rowTable.titles(F.root);
         var by = F.saysBy || {}, n = LINES ? LINES.id() : '1', l = by['line' + n] || [], one = function (x) { return '<div class="pgk-l" style="color:' + x.c + '">' + x.h + '</div>'; }, look = l.filter(function (x) { return x.st === 'bad'; }).concat(l.filter(function (x) { return x.st === 'warn'; })), ok = l.filter(function (x) { return x.st === 'ok'; }), s = _pgById('cj_line_say');
         if (s) { var h = look.map(one).join('') + (ok.length ? '<section class="wts-fold"><button type="button" class="wts-fold-b"><span class="wts-fold-t">✓ ' + ok.length + (ok.length === 1 ? ' check passed' : ' checks passed') + '</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' + ok.map(one).join('') + '</div></section>' : ''); if (s.__h !== h) { s.__h = h; s.innerHTML = h; var f = s.querySelector('.wts-fold'); if (f) G.WTS_ui.fold(f, { key: 'pgk_checks' }); } }
-        if (F.panes) { var w = null; for (var k = 1; k <= NLINES; k++) (by['line' + k] || []).concat(k === 1 ? by.lines || [] : []).forEach(function (x) { if (x.st === 'bad') w = 'bad'; else if (x.st === 'warn' && !w) w = 'warn'; }); F.panes.mark('lines', w); if (w === 'bad') F.panes.mark('pump', 'bad'); }
+        F.count = { bad: 0, warn: 0, ok: 0 }; l.forEach(function (x) { F.count[x.st]++; });      // the mark in sight on the phone is the one of the picked line
+        if (F.panes) { var w = null; for (var k = 1; k <= NLINES; k++) (by['line' + k] || []).concat(k === 1 ? by.lines || [] : []).forEach(function (x) { if (x.st === 'bad') w = 'bad'; else if (x.st === 'warn' && !w && !/Planning estimate/.test(x.h)) w = 'warn'; }); F.panes.mark('lines', w); if (w === 'bad') F.panes.mark('pump', 'bad'); }
         _each(F.root.querySelectorAll('.input-err'), function (e) { if (F.panes && F.panes.paneOf(e)) F.panes.mark(F.panes.paneOf(e), 'bad'); });
     }
     function _pick(n) {                                     // the pump chart follows the line
         var c = _pgById('cj_chart_line'); if (c && c.value !== n) c.value = n; if (LAST) { _drawPump(LAST); } if (KIT) KIT.after();
     }
     function _count(k) { var n = parseInt(_sv('cj_nlines'), 10) || 1; if (n + k < 1 || n + k > NLINES) return; G.WTS_perfkit.change(k > 0 ? 'Line ' + (n + 1) + ' added' : 'Line ' + n + ' taken out', { cj_nlines: String(n + k) }, ''); if (k > 0) { LINES.open(String(n + 1)); KIT.tab('lines'); } }
-    function _need(e) {                                     // limits of a field, from the ranges of the calculation
-        var q = _rangeFor(e.id); if (!q) return null; var m = /_(\d)$/.test(e.id), lab = _bare(_labelOf(e.id)).replace(/, blank = .*$/, ''); return [(m ? 'Line ' + e.id.slice(-1) + ': ' : '') + lab, q.r[0], q.r[1], '', { blank: m || (e.getAttribute('value') || '') === '' }];
+    // The dose says what it is for the chosen basis: name, unit behind the field, and what an empty field means
+    function _doseShort(n, lab) {
+        var b = _sv('cj_basis_' + n), e = _pgById('cj_dose_' + n), B = _lib().bases[b] || {}, u = e.nextElementSibling;
+        lab.setAttribute('data-short', { wt_water: 'Rich wt %', gal_lb_h2s: 'Product per lb H2S', l_kg_h2s: 'Product per kg H2S', batch_gal: 'Batch volume' }[b] || 'Dose');
+        e.placeholder = { wt_water: 'from design', gal_lb_h2s: 'from design', l_kg_h2s: 'from design' }[b] || ''; e.title = _bare(_doseLabel(b));
+        if (!u || !u.classList || !u.classList.contains('wts-eu')) { u = document.createElement('span'); u.className = 'wts-u0 wts-eu rp-skip'; u.setAttribute('data-rp-nosnap', ''); e.parentNode.insertBefore(u, e.nextSibling); } u.textContent = u.title = B.unit || '';
     }
-    var LSHORT = { pt: 'Injection point', chem: 'Chemical', dose: 'Dose', lean: 'Lean strength', sgc: 'Product SG', eff: 'Utilisation (0–1)', stk: 'Stroke length', heads: 'Heads', pmax: 'Max. discharge P', q0: 'Free flow, full air', ratio: 'Pressure ratio', vcyc: 'Per cycle (in³)', tank: 'Tank, usable', act: 'Active content', wat: 'Water in product', peak: 'Peak factor', ve: 'Volumetric eff.', spmmax: 'Maximum SPM', actd: 'Actuator diameter', rod: 'Rod load (lbf)', dpq: 'Quill allowance', mawp: 'Lowest MAWP', o2: 'Dissolved O2 (ppm)',
+    function _need(e) {                                     // limits of a field, from the ranges of the calculation
+        var q = _rangeFor(e.id), d = /^cj_dose_(\d)$/.exec(e.id); if (!q) return null; if (d && _sv('cj_basis_' + d[1]) === 'wt_water') return ['Line ' + d[1] + ': Rich wt %, below the lean strength,', 0, (Number(_sv('cj_lean_' + d[1])) || 100) - 0.01, 'wt %', { above: true, blank: true }]; var m = /_(\d)$/.test(e.id), lab = _bare(_labelOf(e.id)).replace(/, blank = .*$/, ''); return [(m ? 'Line ' + e.id.slice(-1) + ': ' : '') + lab, q.r[0], q.r[1], '', { blank: m || (e.getAttribute('value') || '') === '' }];
+    }
+    var LSHORT = { pt: 'Injection point', chem: 'Chemical', lean: 'Lean strength', sgc: 'Product SG', eff: 'Utilisation (0–1)', stk: 'Stroke length', heads: 'Heads', pmax: 'Max. discharge P', q0: 'Free flow, full air', ratio: 'Pressure ratio', vcyc: 'Per cycle', tank: 'Tank, usable', act: 'Active content', wat: 'Water in product', peak: 'Peak factor', ve: 'Volumetric eff.', spmmax: 'Maximum SPM', actd: 'Actuator diameter', rod: 'Rod load', dpq: 'Quill allowance', mawp: 'Lowest MAWP', o2: 'Dissolved O2 (ppm)',
         dhcol: 'Column, TVD', dhlen: 'Line length', dhid: 'Smallest bore', dhcv: 'Valve opens at', dhpf: 'Tubing P, flowing', dhpm: 'Tubing P, lowest', dhsi: 'Fluid at shut-in', dhsg: 'Gradient, shut-in', dhsp: 'Shut-in P at depth', dhtc: 'T at depth' };
     var PSHORT = { cj_h2so: 'H2S in oil (ppm)', cj_h2sw: 'H2S in water (ppm)', cj_api: 'Oil / cond. gravity', cj_qo: 'Oil / cond. rate', cj_jt: 'Choke T from', cj_tck: 'Choke outlet T', cj_htr: 'Heater', cj_thtr: 'Heater outlet T', cj_tsep: 'Separator T', cj_psvsep: 'Separator PSV set', cj_whclass: 'Flowhead class', cj_haz: 'Pumps in hazardous area', cj_supgas: 'Pump drive gas', cj_pbpv: 'Flare line after BPV',
-        cj_margin: 'Hydrate margin', cj_fjt: 'J-T factor', cj_thsrc: 'Hydrate T from', cj_thuser: 'Hydrate T, user', cj_thuserp: 'at pressure', cj_h2scus: 'H2S target (ppm)', cj_pmpct: 'Pump P margin (%)', cj_pmabs: 'Pump P margin', cj_ratebasis: 'Rating basis', cj_psup: 'Air pressure available', cj_fc: 'MeOH loss to condensate', cj_glyloss: 'Glycol loss (%)', cj_sour: 'Sour adder', cj_band_g: 'Green up to (%)', cj_band_a: 'Amber up to (%)', cj_minf: 'Minimum-rate factor',
-        cj_cal_ml: 'Volume drawn (mL)', cj_cal_s: 'Time (s)', cj_cal_air: 'Air pressure', cj_cal_pd: 'Discharge pressure', cj_nlines: 'Injection lines' };
+        cj_margin: 'Hydrate margin', cj_fjt: 'J-T factor', cj_thsrc: 'Hydrate T from', cj_thuser: 'Hydrate T, user', cj_thuserp: 'at pressure', cj_h2scus: 'H2S target', cj_pmpct: 'Pump P margin (%)', cj_pmabs: 'Pump P margin', cj_ratebasis: 'Rating basis', cj_psup: 'Air pressure available', cj_fc: 'MeOH loss to condensate', cj_glyloss: 'Glycol loss (%)', cj_sour: 'Sour adder', cj_band_g: 'Green up to (%)', cj_band_a: 'Amber up to (%)', cj_minf: 'Minimum-rate factor',
+        cj_cal_ml: 'Volume drawn', cj_cal_s: 'Time', cj_cal_set: 'Setting in the test', cj_cal_air: 'Air pressure', cj_cal_pd: 'Discharge pressure', cj_nlines: 'Injection lines' };
+    // what an empty field stands for; the whole sentence is the title of name and field
+    var HOLD = { cj_dhcv: 'none', cj_mawp: 'as pump', cj_eff: 'by point', cj_ve: 'model', cj_spmmax: 'preset' };
+    // lists whose texts decide something stand under their name, over the whole line; a text that is still too long has a shorter one, the whole text is the title
+    var STACK = ['cj_wbasis', 'cj_jt', 'cj_thsrc', 'cj_method', 'cj_cond', 'cj_ratebasis', 'cj_pt_', 'cj_chem_', 'cj_basis_', 'cj_dhsi_'];
+    var SHORTER = { wh: 'Upstream of choke (upstream data header)', dh: 'Downhole: CIV / capillary / test-tree port', sepgas: 'Separator gas outlet (before BPV / meter)', flare: 'Flare / sales line after the BPV', sepoil: 'Separator oil outlet (before level valve)', wt_water: 'wt % in the water (from hydrate design)', auto: 'Larger: Hammerschmidt / Nielsen–Bucklin', tm: 'Correlation (Towler–Mokhatab)', all: 'All vapour water condenses' };
+    function _lists() {
+        STACK.forEach(function (k) { for (var n = 1; n <= (/_$/.test(k) ? NLINES : 1); n++) { var e = _pgById(/_$/.test(k) ? k + n : k), f = e && e.closest('.fg-item'); if (!f) continue; f.classList.add('cj-stack'); _each(e.options, function (o) { var t = String(o.textContent), s = SHORTER[o.value] || (t.length > 38 ? t.replace(/\s*\([^()]*\)\s*$/, '') : ''); if (s) { o.setAttribute('label', s); o.title = t; } }); } });
+        for (var m = 1; m <= NLINES; m++) _each((_pgById('cj_pump_' + m) || {}).options, function (o) { var t = String(o.textContent); if (/ metering pump$/.test(t)) { o.setAttribute('label', t.replace(/ metering pump$/, '')); o.title = t; } });
+    }
     function _tileHelp(id) { for (var n = 1; n <= NLINES; n++) { var b = _pgById('cj_tile_' + n); if (b) b.setAttribute('data-help', id); } }      // a tile picks a line, not a tab: the help stays at the open tab
     function _frame(root) {
         var P = G.WTS_pageKit; KIT = null; LINES = null; if (!P || !P.mount || !root || !root.querySelectorAll || !G.WTS_panes) return; var n, k, I = _info();
-        var short = {}; for (k in PSHORT) short[k] = PSHORT[k]; for (n = 1; n <= NLINES; n++) for (k in LSHORT) short['cj_' + k + '_' + n] = LSHORT[k];
+        var short = {}; for (k in PSHORT) short[k] = PSHORT[k]; for (n = 1; n <= NLINES; n++) for (k in LSHORT) if (k !== 'dose') short['cj_' + k + '_' + n] = LSHORT[k];
         var charts = _pgById('cj_charts'), notes = _pgById('cj_notes_res'), jump = root.querySelector('.cj-jump'); charts.remove(); notes.remove(); if (jump) jump.remove();
-        for (k in short) { var w = _wrapOf(k), lb = w && w.querySelector('.cj-lab>label'); if (lb) lb.setAttribute('data-short', short[k]); }
+        for (k in short) { var w = _wrapOf(k), lb = w && w.querySelector('label'); if (lb) lb.setAttribute('data-short', short[k]); }
+        _lists(); for (n = 1; n <= NLINES; n++) { for (k in HOLD) { var h = _pgById(k + '_' + n); if (h) { h.placeholder = HOLD[k]; h.title = _bare(_labelOf(h.id)); } } _doseShort(n, _wrapOf('cj_dose_' + n).querySelector('label')); }
+        _pgById('cj_pbpv').placeholder = '0'; _pgById('cj_pbpv').title = _bare(_labelOf('cj_pbpv'));
         if (document.head && !_pgById('wts_cj_css')) { var st = document.createElement('style'); st.id = 'wts_cj_css'; st.textContent = CJ_CSS; document.head.appendChild(st); }
-        var left = [{ tab: 'stream', card: 'Well stream' }, { tab: 'stream', card: 'Spread conditions' }, { tab: 'stream', card: 'Design basis' }]; for (n = 1; n <= NLINES; n++) left.push({ tab: 'lines', card: 'Injection line ' + n }); left.push({ tab: 'pump', card: 'Field calibration' }, { tab: 'summary', card: 'Injection lines' });
+        var left = [{ tab: 'stream', card: 'Well stream' }, { tab: 'stream', card: 'Spread conditions' }, { tab: 'stream', card: 'Design basis' }]; for (n = 1; n <= NLINES; n++) left.push({ tab: 'lines', card: 'Injection line ' + n, uw: 64 }); left.push({ tab: 'pump', card: 'Field calibration' }, { tab: 'summary', card: 'Injection lines' });
         _source();
         KIT = P.mount('cheminj', root, {
             res: ['cj_res'], width: '340px', out: '380px', uw: 58, start: 'lines', short: short, rules: _need, chartMin: 150, chartMax: 330,
             tabs: [{ id: 'stream', label: 'Stream and spread' }, { id: 'hydrate', label: 'Hydrate check' }, { id: 'lines', label: 'Lines' }, { id: 'pump', label: 'Pump' }, { id: 'summary', label: 'Summary' }],
             strip: { title: 'Well stream', keys: ['cj_qg', 'cj_fwhp', 'cj_pck'], cells: [['cj_sithp', 'SITHP', 50], ['cj_fwhp', 'WHP', 50], ['cj_fwht', 'WHT', 5], ['cj_qg', 'Gas', 0.5], ['cj_qw', 'Water', 5], ['cj_pck', 'P choke', 50], ['cj_psep', 'Sep P', 10], ['cj_tamb', 'Air T', 5]] },
             left: left, right: { stream: [], hydrate: [{ box: 'Spread hydrate check', wide: true }], lines: [{ box: 'Line ', wide: true }], pump: [{ box: 'Line ', wide: true }, 'Field calibration check'], summary: [{ box: 'Summary', wide: true }, { box: 'Design basis', wide: true }] },
+            checks: function () { var c = LAST && LAST.calibration, v = c && c.etaActual; return v > 1.0005 ? [{ st: 'warn', tab: 'pump', text: 'Line ' + c.line + ': the measured volumetric efficiency is ' + _nf(v, 3, 3) + ', above 1. A plunger pump cannot deliver more than its displacement: check volume, time and setting of the test before you use the corrected setting.' }] : []; },
             onTab: function (id, F) { ['stream', 'hydrate', 'lines', 'pump', 'summary'].forEach(function (t) { F.root.classList.toggle('cj-t-' + t, t === id); }); _tileHelp(id); if (F.panes) F.after(); },
             after: _dressed,
-            now: function () { var n = LINES ? LINES.id() : '1', ln = LAST && LAST.lines[n - 1], c = ln && _lib().find(ln.chem); return ln ? ['Line ' + n + (c ? ' · ' + c.short : ''), ln.rate.gal_d > 0 ? _rq(ln.rate.gal_d) : ln.zeroText || 'no flow'] : null; },      // phone: the rate of the picked line stays in sight
+            now: function () { var n = LINES ? LINES.id() : '1', ln = LAST && LAST.lines[n - 1], c = ln && _lib().find(ln.chem); return ln ? ['Line ' + n + (c ? ' · ' + c.short : ''), ln.rate.gal_d > 0 ? _rq(ln.rate.gal_d) : ln.zeroText || 'no flow: ' + _noFlow(n)] : null; },      // phone: the rate of the picked line stays in sight
             bar: { tools: [{ id: 'cj_addline', label: '+ Add line', brief: '+ Line', title: 'One more injection line, up to ' + NLINES, run: function () { _count(1); } }],
                 take: { sim: { cj_fwhp: 'whp', cj_fwht: 'wht', cj_qg: 'gas', cj_qo: 'oil', cj_qw: 'water', cj_sg: 'sg', cj_api: 'api', cj_pck: 'p2', cj_psep: 'psep' }, sheet: { cj_fwhp: 'whp', cj_fwht: 'wht', cj_qg: 'gas', cj_qo: 'oil', cj_qw: 'water', cj_psep: 'psep' },
                     hydrate: { label: 'Hydrate Management', hint: 'rates, gravity, P and T of the points', why: 'No result there yet', get: function () { return G.WTS_state && G.WTS_state.hydrate ? P.saved('hydrate') : null; }, map: { cj_qg: 'wts_hydrate_q', cj_qw: 'wts_hydrate_qw', cj_sg: 'wts_hydrate_sg', cj_fwhp: 'hy_up_P_0', cj_fwht: 'hy_up_T_0', cj_pck: 'hy_dn_P_1', cj_psep: 'hy_dn_P_2' } } },

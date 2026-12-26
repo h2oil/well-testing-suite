@@ -5,6 +5,8 @@
 //   FL3  Pipe Sizing: live, what does not count is pale, the size goes to Flowline (filled segments) and to the erosional check, with Undo
 //   FL4  Pipe Service Life: results in the row of the segment, the status names the check, Design P leads to its field, an emptied field, Take from
 //   FL5  Hydrate Management: one row per point, answers, a rate too small, Set to recommended, an emptied rate, values to and from Chemical Injection
+//   FL7–FL11 the findings of the check of 6.6 (F1-1 … F1-12): the dose names its quantity, one unit per field, an emptied wall, names in the box of taken values and the
+//        drop over the choke, lists with their whole text, a line without flow, the mark in sight, "Set all to recommended" with Undo
 //   FL6  Chemical Injection: one tile per line, the picked line alone speaks, lines added and taken out, a search or an error opens tab and line
 'use strict';
 const F = require('./_ui63-frame'), WP = 'V66F1';
@@ -99,6 +101,62 @@ module.exports = [
       K().tab('pump'); assert.ok(!off(app.$('cj_rb_line_2')) && !off(app.$('cj_chart_pump')) && off(app.$('cj_chart_hyd'))); app.click(tile(1)); assert.strictEqual(K().panes.id(), 'pump', 'on Pump the tile picks the line and stays there'); K().tab('stream');
       W.WTS_panes.reveal(app.$('cj_tank_2'), { focus: true }); assert.strictEqual(K().panes.id(), 'lines'); assert.strictEqual(tile(2).getAttribute('aria-selected'), 'true'); assert.ok(!off(app.$('cj_tank_2')));
       enter(app, 'cj_sg', '9'); assert.strictEqual(shown(app, 'cj_sg'), '0.65'); app.click(app.$('pgk_cheminj_more')); app.click(Array.from(app.$('pgk_cheminj_more').nextElementSibling.querySelectorAll('button')).find((x) => /Take out line 2/.test(text(x)))); app.flush(100); assert.strictEqual(F.stored(app, app.$('cj_nlines')), '1'); assert.ok(tile(2).hidden); assert.strictEqual(tile(1).getAttribute('aria-selected'), 'true'); K().tab('lines'); assert.ok(!off(app.$('cj_line_1')));
+    },
+  },
+  {
+    name: 'FL7 Chemical Injection: the dose says what it is for its basis, with unit and the meaning of empty; a gal/d figure is refused at the field; no short name of the five pages carries the unit of a field that converts', wp: WP,
+    run(app, assert) {
+      app.flush(5); const W = app.win; go(app, 'cheminj'); const e = app.$('cj_dose_1'), lab = () => e.closest('.fg-item').querySelector('label'), unit = () => text(e.closest('.fg-item').querySelector('.wts-u0'));
+      assert.strictEqual(lab().getAttribute('data-short'), 'Rich wt %'); assert.strictEqual(unit(), 'wt %'); assert.strictEqual(e.placeholder, 'from design'); assert.match(lab().title + e.title, /blank = hydrate design/);
+      const rate = W.WTS_state.cheminj.result.lines[0].rate.gal_d; enter(app, 'cj_dose_1', '160'); assert.strictEqual(shown(app, 'cj_dose_1'), ''); assert.strictEqual(W.WTS_state.cheminj.result.lines[0].rate.gal_d, rate); assert.match(text(app.find('.wts-ue-note') || W.document.body), /Line 1: Rich wt %, below the lean strength, has to be above 0 and at most 99\.99 wt %/);
+      pick(app, 'cj_chem_1', 'demulsifier'); assert.strictEqual(lab().getAttribute('data-short'), 'Dose'); assert.strictEqual(unit(), 'ppm v'); assert.strictEqual(e.placeholder, ''); pick(app, 'cj_chem_1', 'h2s_mea_triazine'); assert.match(lab().getAttribute('data-short'), /^Product per lb H2S$/); assert.strictEqual(unit(), 'gal/lb');
+      assert.strictEqual(app.$('cj_dhcv_1').placeholder, 'none'); assert.strictEqual(app.$('cj_mawp_1').placeholder, 'as pump'); assert.match(app.$('cj_mawp_1').title, /blank = pump rating/);
+      ROUTES.forEach((r) => { go(app, r); app.findAll('#pgBody label[data-short]').forEach((l) => { const f = l.closest('.fg-item').querySelector('input'), c = f && f.getAttribute('data-wts-unit-cat'); if (c) assert.ok(!/\([^)]*\)$/.test(l.getAttribute('data-short')) || !W.WTS_units.CATEGORIES[c] || l.getAttribute('data-short').indexOf('(' + W.WTS_units.CATEGORIES[c].imperial.label) < 0, r + ': ' + l.getAttribute('data-short')); }); });
+      ['vcyc', 'rod'].forEach((k) => { go(app, 'cheminj'); assert.ok(!/in³|lbf/.test(app.$('cj_' + k + '_1').closest('.fg-item').querySelector('label').getAttribute('data-short'))); });
+    },
+  },
+  {
+    name: 'FL8 Pipe Service Life: an emptied min-spec wall is that of the pipe size in the row; an emptied measured wall is refused and the reading before stays', wp: WP,
+    run(app, assert) {
+      app.flush(5); const W = app.win; go(app, 'pipelife'); const life = () => W.WTS_pipelife_lastReport.segments[3].remaining_service_life_days; pick(app, 'wts_pl_seg3_nps', '4'); app.flush(300); assert.strictEqual(shown(app, 'wts_pl_seg3_minspec'), '0.590'); const d = life();
+      enter(app, 'wts_pl_seg3_minspec', ''); app.flush(300); assert.strictEqual(Number(shown(app, 'wts_pl_seg3_minspec')), 0.59); assert.strictEqual(life(), d);
+      enter(app, 'wts_pl_seg3_meas', '0.63'); app.flush(300); const m = life(); assert.ok(m !== d); enter(app, 'wts_pl_seg3_meas', ''); app.flush(300); assert.strictEqual(shown(app, 'wts_pl_seg3_meas'), '0.63'); assert.strictEqual(life(), m);
+      assert.strictEqual(app.$('wts_pl_seg3_meas').getAttribute('aria-label'), 'Choke → Heater, Measured WT');
+    },
+  },
+  {
+    name: 'FL9 the box of taken values names each point and segment as the page does, leaves out rows with nothing on either side, and the drop over the choke comes with the wellhead pressure', wp: WP,
+    run(app, assert) {
+      app.flush(5); const W = app.win, box = () => app.findAll('.wts-take-r').map((x) => ({ name: text(x.children[1]), off: x.classList.contains('is-off'), next: text(x.children[3]) })), one = (l) => assert.strictEqual(new Set(l.map((x) => x.name)).size, l.length, l.map((x) => x.name).join(' | ')), cancel = () => app.click(app.find('.wts-take-f .wts-b'));
+      const menu = (r, k, t) => { app.click(app.$('pgk_' + r + '_' + k)); app.click(Array.from(app.$('pgk_' + r + '_' + k).nextElementSibling.querySelectorAll('button')).find((x) => text(x).indexOf(t) === 0)); app.flush(300); return box(); };
+      go(app, 'wts'); const L = W.WTS_lastCalc; go(app, 'hydrate'); let l = menu('hydrate', 'take', 'Well Test Simulator'); one(l); ['Inflow at the wellhead, P', 'Wellhead → choke, P out', 'Choke → heater, T out'].forEach((n) => assert.ok(l.some((x) => x.name === n), n)); assert.ok(!l.some((x) => /stream [PT]$/.test(x.name))); cancel();
+      go(app, 'lineheat'); l = menu('lineheat', 'take', 'Well Test Simulator'); one(l); assert.ok(l.some((x) => x.name === 'Choke manifold to heater: choke drop at inlet')); assert.ok(!l.some((x) => x.off)); app.click(app.find('.wts-take-f .wts-b--main')); app.flush(300);
+      const R = W.WTS_state.lineheat.result; assert.ok(Math.abs(R.pArr - L.segs[2].P0) < 0.1, 'the pressure behind the choke is that of the simulator'); assert.ok(Math.abs(R.tIn - L.segs[2].T0) < 5, R.tIn + ' against ' + L.segs[2].T0);
+      l = menu('lineheat', 'send', 'Hydrate Management'); one(l); cancel(); go(app, 'pipesz'); l = menu('pipesz', 'send', 'Flowline'); assert.strictEqual(l.length, 3); one(l); assert.ok(l.every((x) => /: inside diameter$/.test(x.name) && !x.off)); cancel();
+    },
+  },
+  {
+    name: 'FL10 Chemical Injection: long lists stand under their name with the whole text as title; a line without flow has no mark and says why; the mark in sight on the phone is that of the picked line; an efficiency above 1 is said', wp: WP,
+    run(app, assert) {
+      app.flush(5); const W = app.win; go(app, 'cheminj'); const K = () => W.WTS_pageKit.get('cheminj'), tile = (n) => app.$('cj_tile_' + n);
+      ['cj_jt', 'cj_wbasis', 'cj_thsrc', 'cj_method', 'cj_cond', 'cj_ratebasis', 'cj_pt_1', 'cj_basis_1'].forEach((id) => { const e = app.$(id), o = e.options[e.selectedIndex]; assert.ok(e.closest('.fg-item').classList.contains('cj-stack'), id); assert.strictEqual(e.title, o.textContent.trim(), id); });
+      assert.strictEqual(app.$('cj_pt_1').options[app.$('cj_pt_1').selectedIndex].textContent, 'Flowhead / upstream of choke (upstream data header)', 'the text of the report stays');
+      for (let i = 0; i < 5; i++) { app.click(app.$('cj_addline')); app.flush(100); } assert.match(text(tile(3)), /No flow: no oil rate$/); assert.strictEqual(tile(3).className, 'wts-tab'); assert.match(text(tile(5)), /^5 · .*No flow: no H2S$/); assert.strictEqual(tile(5).className, 'wts-tab');
+      app.click(tile(6)); const lv = W.WTS_state.cheminj.result.lines[5].level, now = app.find('.pgk-now'); assert.strictEqual(lv, 'warn'); assert.ok(now.classList.contains('is-warn') && !now.classList.contains('is-bad')); assert.match(text(now), /^Line 6/); app.click(tile(2)); assert.ok(now.classList.contains('is-bad'));
+      // words of the calculation: no program key, no doubled place
+      pick(app, 'cj_nlines', '1'); pick(app, 'cj_pt_1', 'sepoil'); const said = () => W.WTS_state.cheminj.result.lines[0].verdicts.concat(W.WTS_state.cheminj.result.verdicts, W.WTS_state.cheminj.result.hydrate.verdicts || []).map((v) => v.text).join('\n'); assert.match(said(), /No water or gas phase at the separator oil outlet/); assert.ok(!/No thi phase/.test(said()));
+      pick(app, 'cj_pt_1', 'sepgas'); assert.ok(!/upstream of downstream/.test(text(app.$('cj_res')))); pick(app, 'cj_chem_1', 'meg'); assert.ok(!/blocked-in meg/.test(text(app.$('cj_res'))));
+      pick(app, 'cj_pt_1', 'wh'); pick(app, 'cj_chem_1', 'meoh'); pick(app, 'cj_pump_1', 'pneu_plunger'); const eff = () => /measured volumetric efficiency is [\d.]+, above 1/.test(text(K().say.pump)); enter(app, 'cj_cal_ml', '40'); enter(app, 'cj_cal_s', '60'); enter(app, 'cj_cal_set', '20'); assert.ok(!eff()); enter(app, 'cj_cal_ml', '120'); assert.ok(eff());
+    },
+  },
+  {
+    name: 'FL11 Hydrate Management: the recommended rates are set with a message and an Undo that brings the typed ones back; the button is the main one while a rate is too small; tiles in the number format of the app', wp: WP,
+    run(app, assert) {
+      app.flush(5); const W = app.win; go(app, 'hydrate'); const rec = shown(app, 'wts_hydrate_inj_1'), msg = () => text(app.find('.wts-msg')), undo = () => { app.click(Array.from(app.findAll('.wts-msg button')).find((x) => text(x) === 'Undo')); app.flush(300); }, main = () => app.$('hy_all').classList.contains('wts-b--main');
+      assert.ok(!main()); assert.strictEqual(answers(app, 'hydrate')['Set now, sum'], W.WTS_fmtNum([0, 1, 2, 3].reduce((a, i) => a + parseFloat(shown(app, 'wts_hydrate_inj_' + i)), 0), 0, 0) + ' cc/min');
+      enter(app, 'wts_hydrate_inj_1', '500'); assert.ok(main()); enter(app, 'wts_hydrate_inj_1', '70000'); assert.ok(!main()); app.click(app.$('hy_all')); app.flush(300); assert.match(msg(), /^1 rate set to recommended/); assert.strictEqual(shown(app, 'wts_hydrate_inj_1'), rec);
+      undo(); assert.strictEqual(Number(shown(app, 'wts_hydrate_inj_1')), 70000); enter(app, 'wts_hydrate_q', '30'); assert.strictEqual(Number(shown(app, 'wts_hydrate_inj_1')), 70000, 'after Undo it is a typed rate again'); app.click(app.$('hy_all')); app.flush(300); enter(app, 'wts_hydrate_q', '25'); assert.strictEqual(shown(app, 'wts_hydrate_inj_1'), rec, 'set by the button it follows the calculation');
+      app.click(app.$('hy_all')); assert.match(msg(), /stand there already/);
     },
   },
 ];

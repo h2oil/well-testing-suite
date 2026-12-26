@@ -494,7 +494,7 @@
     function each(l, f) { [].slice.call(l).forEach(f); }
     // the table of segments takes the width of the page (48-calc-rowtable.js), the results stand under it: table and chart beside each other
     var CSS = '.lh-two{display:grid;grid-template:"t t" auto "a c" auto "f c" 1fr/minmax(0,3fr) minmax(0,2fr);gap:0 12px}.lh-two>.rbox-title{grid-area:t}.lh-two>.pgk-scroll{grid-area:a}.lh-two>.chart-wrap{grid-area:c;margin:0}.lh-two>.wts-fold{grid-area:f;align-self:start;margin:8px 0 0}.lh-two.is-all{grid-template:"t t" auto "a a" auto "f c" 1fr/minmax(0,1fr) minmax(0,1fr)}.main[data-w=s] .lh-two{display:block}' +
-        '#lh_root .pgk-t .pgk-name{width:28%}#lh_root .pgk-t select{min-width:136px}';
+        '#lh_root .pgk-t .pgk-name{width:28%}#lh_root .pgk-t select{min-width:136px}#lh_root:not(.rt-page) .wts-io{--wts-in:392px}@media (max-height:760px){#lh_root:not(.rt-page) .fg.wts-line{gap:1px 16px}}@media (pointer:coarse){.main[data-w=m] #lh_root .pgk-t input[type=number]{min-width:54px}.main[data-w=m] #lh_root .pgk-t select{min-width:146px;padding-right:0}.main[data-w=m] #lh_root .pgk-t .pgk-name{width:30%;min-width:206px}}';
     function _css() { if (G.WTS_rowTable) G.WTS_rowTable.css(); if (!document.head || _byId('lh_css')) return; var e = document.createElement('style'); e.id = 'lh_css'; e.textContent = CSS; document.head.appendChild(e); }
     function _table() {      // which cells of a segment stand abreast on the phone
         var t = _byId('lh_s1_len'); t = t && t.closest ? t.closest('table') : null; if (!t) return; t.classList.add('rt'); if (G.WTS_rowTable) G.WTS_rowTable.names(t, function (r, i) { return 'Segment ' + (i + 1); });
@@ -508,6 +508,14 @@
         depth: ['burial depth', 0, 100, '', { blank: true }], dpc: ['choke pressure drop', 0, 15000, '', { blank: true }] };
     function _rule(e) { var m = /^lh_s(\d)_(\w+)$/.exec(e.id), r = m && SEG_RULES[m[2]]; return r ? ['Segment ' + m[1] + ': ' + r[0]].concat(r.slice(1)) : RULES[e.id]; }
     function _firstChoke(r) { return r.segments.filter(function (s) { return s.dpc > 0; })[0] || r.segments[0]; }
+    // the wellhead pressure of another page comes with the drop over its choke (WHP less the pressure behind it), or an old drop would stand beside a new inlet
+    // pressure. It goes to the segment that has the choke, else to the second one, else to the first.
+    function _drops(map) {
+        SEG_IDS.forEach(function (s, i) { map[s.dpc] = function (v) { return i === _chokeRow() && v.whp > 0 && v.p2 != null && v.whp >= v.p2 ? v.whp - v.p2 : null; }; }); return map;
+    }
+    // the cooling over the choke as the simulator has it (real gas, the share of the liquids in it), in °F per psi: with the rule of thumb of 0.07 the same choke would read far colder here than there
+    function _simJt(v) { var L = G.WTS_lastCalc, a = L && L.segs && L.segs[1], c = a && v.whp > v.p2 ? (a.Tout - v.t2) / (v.whp - v.p2) : NaN; return isFinite(c) && c > 0 ? Number(c.toFixed(4)) : null; }
+    function _chokeRow() { var on = SEG_IDS.map(function (s, i) { return _num(s.dpc) > 0 ? i : -1; }).filter(function (i) { return i >= 0; }); return on.length ? on[0] : isNaN(_num(SEG_IDS[1].len)) ? 0 : 1; }
     var ST = function (k) { return function () { var r = _res(); return r ? Number(r[k].toFixed(2)) : null; }; };
     var FORM = {
         res: ['lh_res'], uw: 78, chartMin: 150, chartMax: 330,
@@ -516,18 +524,18 @@
         answers: _answers,
         left: [{ tab: 'line', card: 'Segments, Inlet', side: 'right', add: 'Add segment', paste: true, what: 'segments' },
             { tab: 'fluid', head: 'Fluids', ids: ['lh_api', 'lh_cpo', 'lh_sgg', 'lh_cpg', 'lh_sgw', 'lh_cpw', 'lh_jt'], cols: 2 }, { tab: 'fluid', head: 'Pipe', ids: ['lh_kp', 'lh_kins', 'lh_eps', 'lh_hi'], cols: 2 }, { tab: 'fluid', head: 'Soil (buried segments)', ids: ['lh_tsoil', 'lh_ksoil'], cols: 2 }],
-        short: { lh_cpo: 'Oil heat capacity', lh_cpw: 'Water heat capacity', lh_cpg: 'Gas heat capacity', lh_hi: 'Inside film (blank = none)', lh_kp: 'Pipe wall conductivity', lh_kins: 'Insulation conductivity', lh_tsoil: 'Soil temperature', lh_jt: 'J-T coefficient' },
+        short: { lh_cpo: 'Oil heat capacity', lh_cpw: 'Water heat capacity', lh_cpg: 'Gas heat capacity', lh_hi: 'Inside film (blank = none)', lh_kp: 'Pipe wall conductivity', lh_kins: 'Insulation conductivity', lh_eps: 'Outer emissivity (0–1)', lh_tsoil: 'Soil temperature', lh_jt: 'J-T coefficient' },
         rules: _rule,
         gate: [{ ids: ['lh_tsoil', 'lh_ksoil'], on: _has(['buried']), why: 'Counts only when a segment is buried' }, { ids: ['lh_kins'], on: function () { return SEG_IDS.some(function (s) { return _str(s.type) !== 'bare' && _num(s.ins) > 0; }); }, why: 'Counts only when a segment has insulation' }, { ids: ['lh_eps'], on: _has(['bare', 'ins']), why: 'Counts only for segments in air' }],
         echo: ['Inlet temperature'],
         right: { line: [{ box: 'Segment Temperatures', wide: true }], fluid: ['Arrival Temperature'] },
         tables: [{ box: 'Segment Temperatures', cols: [0, 5, 9, 11, 12] }],
         onTab: function (id, F) { F.root.classList.toggle('rt-page', id === 'line'); if (F.panes) F.after(); },
-        after: function (F) { _pale(); _dressBox(F); },
+        after: function (F) { if (G.WTS_rowTable) G.WTS_rowTable.titles(F.root); _pale(); _dressBox(F); },
         bar: {
-            take: { sim: { lh_p0: 'whp', lh_t0: 'wht', lh_qg: 'gas', lh_qo: 'oil', lh_qw: 'water', lh_sgg: 'sg', lh_api: 'api' }, sheet: { lh_p0: 'whp', lh_t0: 'wht', lh_qg: 'gas', lh_qo: 'oil', lh_qw: 'water' },
-                flowline: { label: 'Flowline Pressure Drop', hint: 'rates, gravities, WHP', why: 'No result there yet', get: function () { var s = G.WTS_state && G.WTS_state.flowline; return s && s.ok && G.WTS_pageKit ? G.WTS_pageKit.saved('flowline') : null; },
-                    map: { lh_p0: 'fl_pwh', lh_qg: 'fl_qg', lh_qo: 'fl_qo', lh_qw: 'fl_qw', lh_api: 'fl_api', lh_sgg: 'fl_sgg', lh_sgw: 'fl_sgw' } } },
+            take: { sim: _drops({ lh_p0: 'whp', lh_t0: 'wht', lh_qg: 'gas', lh_qo: 'oil', lh_qw: 'water', lh_sgg: 'sg', lh_api: 'api', lh_jt: _simJt }), sheet: _drops({ lh_p0: 'whp', lh_t0: 'wht', lh_qg: 'gas', lh_qo: 'oil', lh_qw: 'water' }),
+                flowline: { label: 'Flowline Pressure Drop', hint: 'rates, gravities, WHP', why: 'No values entered there yet', get: function () { var s = G.WTS_state && G.WTS_state.flowline, v = s && s.ok && G.WTS_pageKit ? G.WTS_pageKit.saved('flowline') : null; return v && v.fl_pwh ? Object.assign({}, v, { whp: parseFloat(v.fl_pwh), p2: s.p2Choke }) : null; },
+                    map: _drops({ lh_p0: 'fl_pwh', lh_qg: 'fl_qg', lh_qo: 'fl_qo', lh_qw: 'fl_qw', lh_api: 'fl_api', lh_sgg: 'fl_sgg', lh_sgw: 'fl_sgw' }) } },
             send: [{ to: 'flowline', label: 'Flowline Pressure Drop', hint: 'T after the choke, arrival T', why: function () { return _res() ? '' : 'No result yet'; }, map: { fl_t0: ST('tIn'), fl_t1: ST('tArr') } },
                 { to: 'hydrate', label: 'Hydrate Management', hint: 'rates, gravity, P and T at the wellhead and after the choke', why: function () { return _res() ? '' : 'No result yet'; },
                     map: { wts_hydrate_q: '#lh_qg', wts_hydrate_qw: '#lh_qw', wts_hydrate_sg: '#lh_sgg', hy_up_P_0: '#lh_p0', hy_up_T_0: '#lh_t0', hy_dn_P_0: '#lh_p0', hy_dn_T_0: '#lh_t0',
