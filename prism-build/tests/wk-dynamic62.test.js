@@ -17,7 +17,9 @@ const near = (assert, a, b, tol, m) => assert.ok(typeof a === 'number' && Math.a
 const open = (app) => { app.hook.nav('home'); app.flush(10); app.hook.nav('wellkill'); app.flush(60); if (!app.el('wk_root')) throw new Error('wellkill did not render'); };
 const set = (app, id, v) => { const e = app.el(id); if (!e) throw new Error('no #' + id); if (e.type === 'checkbox') app.check(id, !!v); else if (e.tagName === 'SELECT') app.select(id, String(v)); else app.change(id, String(v)); };
 const D = (app) => app.win.WTS_state.wkdyn, gpm = (app) => { const r = D(app).result; return r.ok && r.minRate ? r.minRate.gpm : null; };
-const res = (app) => app.el('wk_dkres').textContent, msg = (app) => app.el('wk_dk_pullmsg').textContent;
+// 6.6: what the report reads, without the heads of folds
+const bare = (e) => { const c = e.cloneNode(true); c.querySelectorAll('.rp-skip,.wts-fold-b').forEach((x) => x.remove()); return c.textContent; };
+const res = (app) => bare(app.el('wk_dkres')), msg = (app) => app.el('wk_dk_pullmsg').textContent;
 // 4-1/2" to 5,000 ft over 3-1/2" to 7,900 ft in 9-5/8" casing, perforations at 8,000 ft, 5,200 psig
 function well(app) {
   app.win.WTS_wp_model.write(app.toWin({ survey: [[0, 0], [8000, 8000]], strings: [{ kind: 'tubing', id: 3.958, od: 4.5, topMd: 0, botMd: 5000, rough: 0.0006 }, { kind: 'tubing', id: 2.992, od: 3.5, topMd: 5000, botMd: 7900, rough: 0.0006 },

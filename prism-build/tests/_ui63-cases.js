@@ -133,6 +133,11 @@ module.exports = {
   flowline: { kit: true, skip: ['example', 'edge'], free: ['fl_pwh', 'fl_qo', 'fl_qg', 'fl_qw', 'fl_t0', 'fl_t1', 'fl_psep'], own: [      // the strip leaves the Field-units reading a moment later: its fields one by one, by name
     ['coupled, a mistake', PERF('calcFlowline', { fl_tmode: 'heat', fl_api: '' })], ['a long line, more water', PERF('calcFlowline', { fl_api: 32, fl_qw: 2500, fl_pwh: 900, fl_w4_len: 900, fl_w4_id: 2.9, fl_w4_dz: 10 })],
     ['too little pressure', PERF('calcFlowline', { fl_tmode: 'linear', fl_pwh: 260 })]] },
+  // ── lane T2 (6.6): well kill, casing, integrity, bottoms up, cement and fluids, chemical ──
+  wellkill: { kit: true, skip: ['example', 'edge'], free: ['wk_pres', 'wk_kwo', 'wk_spm'], own: [
+    ['strip values', PERF('calcWellKill', { wk_pres: 5900, wk_kwo: 11.6, wk_spm: 55 })], ['shoe, tailpipe, bottom perforation', PERF('calcWellKill', { wk_tpmd: 9950, wk_stvd: 7000, wk_sfg: 14, wk_to: 'bot', wk_kwo: '' })],
+    ['dynamic kill with lists', 'var c = document.getElementById("wk_dk_on"); c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true }));' + PERF('calcWellKill', { wk_dk_curve: '200 5000\n400 4500\n600 3500\n800 2500', wk_dk_gppg: '9 9.5 10', wk_dk_ggpm: '300 600 900', wk_dk_hhp: 900 })],
+    ['too light, no speed', PERF('calcWellKill', { wk_kwo: 9, wk_spm: '' })], ['a mistake', PERF('calcWellKill', { wk_kwo: '', wk_fg: '' })]] },
   // the inlet temperature stands in °F since 6.6 and is stored in °C as before: it is entered by its stored value on both sides
   heater: { free: ['ih_ti'], own: [['inlet 24 °C', PERF('calcHeater', { ih_ti: 24 })]] },
   // ── pages with tabs of their own ──
