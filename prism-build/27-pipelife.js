@@ -989,9 +989,9 @@
         if (G.WTS_units && G.WTS_units.entryNote) G.WTS_units.entryNote(t, said);
     }
     function _answers() {
-        var t = function (id) { var e = _$(id); return e ? e.textContent : '—'; }, r = G.WTS_pipelife_lastReport, d = r && r.limiting_segment ? r.overall_min_life_days : null, s = t('wts_pl_status');
-        return [{ label: 'Limiting segment', value: t('wts_pl_lim'), open: 'life' }, { label: 'Shortest life', title: 'Shortest remaining life, to the min-spec wall', value: t('wts_pl_minlife'), st: d == null ? null : d < 30 ? 'bad' : d < 90 ? 'warn' : 'ok', open: 'life' },
-            { label: 'Status', value: s, st: s === 'ATTENTION' ? 'bad' : s === 'OK' ? 'ok' : s === '—' ? null : 'warn', open: 'life' }];
+        var t = function (id) { var e = _$(id); return e ? e.textContent : '—'; }, r = G.WTS_pipelife_lastReport, d = r && r.limiting_segment ? r.overall_min_life_days : null, s = t('wts_pl_status'), seg = r ? r.segments : [], at = function (i) { return i < 0 ? null : function () { return KIT.root.querySelector('[data-pl-m="' + i + '_stat"]').closest('tr'); }; }, lim = seg.map(function (x) { return x.applicable ? x.remaining_service_life_days : Infinity; }), first = lim.indexOf(Math.min.apply(null, lim)), stop = seg.map(function (x) { return x.applicable && !x.ok_to_operate; }).indexOf(true);
+        return [{ label: 'Limiting segment', value: t('wts_pl_lim'), at: at(first), open: 'life' }, { label: 'Shortest life', title: 'Shortest remaining life, to the min-spec wall', value: t('wts_pl_minlife'), at: at(first), st: d == null ? null : d < 30 ? 'bad' : d < 90 ? 'warn' : 'ok', open: 'life' },
+            { label: 'Status', value: s, at: at(stop >= 0 ? stop : first), st: s === 'ATTENTION' ? 'bad' : s === 'OK' ? 'ok' : s === '—' ? null : 'warn', open: 'life' }];
     }
     // results → the row of the segment. The status says which check it is.
     function _mirror() {

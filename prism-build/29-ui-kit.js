@@ -391,8 +391,8 @@
   // ── answers ──────────────────────────────────────────────────────────
   function ANSWERS(host, list, onPick) {                // list: [{label, value, st:'ok'|'warn'|'bad'|null, open, title, old}]
     while (host.children.length > list.length) host.lastChild.remove();
-    list.forEach(function (a, i) { var b = host.children[i]; if (!b) { b = mk('button', 'wts-a', '<span></span><b></b>'); b.type = 'button'; b.addEventListener('click', function () { if (onPick && b.__open) onPick(b.__open); }); host.appendChild(b); }
-      b.__open = a.open; b.className = 'wts-a' + (a.st ? ' is-' + a.st : '') + (a.old ? ' is-old' : ''); if (b.firstChild.textContent !== a.label) b.firstChild.textContent = a.label; if (b.lastChild.textContent !== a.value) b.lastChild.textContent = a.value; b.title = a.title || ''; b.setAttribute('aria-label', a.label + ' ' + a.value + (a.st === 'warn' ? ', needs a look' : a.st === 'bad' ? ', not right' : '') + (a.old ? ', old: inputs changed' : '')); });
+    list.forEach(function (a, i) { var b = host.children[i]; if (!b) { b = mk('button', 'wts-a', '<span></span><b></b>'); b.type = 'button'; b.addEventListener('click', function () { if (onPick && (b.__open || onPick.length > 1)) onPick(b.__open, b); }); host.appendChild(b); }
+      b.__open = a.open; b.__at = a.at || null; b.className = 'wts-a' + (a.st ? ' is-' + a.st : '') + (a.old ? ' is-old' : ''); if (b.firstChild.textContent !== a.label) b.firstChild.textContent = a.label; if (b.lastChild.textContent !== a.value) b.lastChild.textContent = a.value; b.title = a.title || ''; b.setAttribute('aria-label', a.label + ' ' + a.value + (a.st === 'warn' ? ', needs a look' : a.st === 'bad' ? ', not right' : '') + (a.old ? ', old: inputs changed' : '')); });
     var was = host.__h; host.__h = host.offsetHeight; if (host.__h !== was) { LAYOUT(); if (was !== undefined) REFIT(); }      // the row came, went or got another line: free height again, and what stands on the page already is drawn again
   }
   // ── old results: chip in the header, faded result with a chip in its title, run button orange ──

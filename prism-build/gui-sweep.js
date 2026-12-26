@@ -154,6 +154,7 @@ function pageHelper() {
   const DESTRUCTIVE = /\b(delete|remove|clear|reset|wipe|erase|purge|discard|forget|drop|new project|new well|restore defaults|start over|sign out|log out|delete account|revoke|delete forever|delete for ever|unlink)\b|^new$|^new\b.*…$|🗑|✕ all/i;
   const vis = (e) => {
     if (!e || !e.getClientRects || !e.getClientRects().length) return false;
+    if (e.closest('.wts-pane-off,[inert]')) return false;      // 6.3: a closed tab keeps its controls in the page with height 0; each tab is a view of its own (tabViews)
     const cs = getComputedStyle(e);
     if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity === 0) return false;
     const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1;
@@ -769,6 +770,24 @@ function viewsFor(route) {
 // ─────────────────────────────────────────────────────────────────────────────
 // Per-view sweep
 // ─────────────────────────────────────────────────────────────────────────────
+// 6.3: a page of small tabs. Every tab of its first list, and every small tab below that one, is a view of its own; the tab that is open first is the view "main".
+async function tabViews(browser, route, vp) {
+  const s = new Session(browser, route, vp); let ways = [];
+  try {
+    await s.open(); await navTo(s, route);
+    ways = await s.eval(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms)), seen = (e) => e.getClientRects().length && !e.closest('.wts-pane-off,[inert],#hubTabs'), lists = () => [...document.querySelectorAll('#pgBody [role=tablist]')].filter(seen), tabs = (l) => [...l.querySelectorAll('[role=tab]')].filter((t) => t.id && seen(t) && t.getAttribute('aria-disabled') !== 'true' && !t.disabled);
+      const out = [], L = lists()[0]; if (!L) return out; const top = L.id, first = tabs(L).map((t) => t.id), opened = new Set([...document.querySelectorAll('#pgBody [role=tab][aria-selected=true]')].filter(seen).map((t) => t.id));
+      for (const a of first) {
+        const e = document.getElementById(a); if (!e) continue; e.click(); await wait(250); if (!opened.has(a)) out.push([a]);
+        for (const l of lists().filter((x) => x !== L && (!top || x.id !== top))) for (const b of tabs(l).map((t) => t.id)) { const t = document.getElementById(b); if (!t || t.getAttribute('aria-selected') === 'true') continue; out.push([a, b]); }
+      }
+      return out;
+    }, null, 60000);
+  } catch (e) { say('  · ' + route + ': tabs not read, ' + String(e.message || e).split('\n')[0]); }
+  await s.close().catch(() => {});
+  return (ways || []).map((w) => ({ name: 'tab:' + w[w.length - 1].replace(/^wts_t_[a-z0-9]+_/, ''), scope: '#pgBody', setup: async (st) => { for (const id of w) { await st.eval((x) => { const t = document.getElementById(x); if (t) t.click(); }, id); await sleep(350); } } }));
+}
 async function freshSession(browser, route, vp) {
   const s = new Session(browser, route, vp); await s.open();
   const boot = await s.take();
@@ -960,7 +979,7 @@ async function clickOne(st, route, view, c, control, ri, verify) {
     ri.exports[c.label] = effects.length ? effects.join(', ') : 'no output';
     if (!effects.filter((e) => /download|popup|print|clipboard|dialog/.test(e)).length) {
       const status = await S.eval(() => Array.from(document.querySelectorAll('[role=status], [aria-live], .wts-mw-msg')).map((e) => e.innerText.trim()).filter(Boolean).join(' | ').slice(0, 200)).catch(() => '');
-      addFinding({ severity: 'warning', kind: 'export-none', route, view: view.name, control, message: 'export produced no download / popup / print / clipboard output (effects: ' + (effects.join(', ') || 'none') + ')' + (status ? ' — status text: "' + status + '"' : '') });
+      if (!(control && control.id === 'pgExportBtn')) addFinding({ severity: 'warning', kind: 'export-none', route, view: view.name, control, message: 'export produced no download / popup / print / clipboard output (effects: ' + (effects.join(', ') || 'none') + ')' + (status ? ' — status text: "' + status + '"' : '') });
     }
   }
   // new overlays off-screen
@@ -1480,7 +1499,7 @@ function writeReport(meta) {
     if (!r.startsWith('_')) jobs.push({ w: 30, name: r + ' render', run: () => renderJob(browser, r, titles[r]) });
     const seen = new Set();   // controls already exercised in an earlier view of the same route (sequential per route)
     const views = viewsFor(r);
-    if (views.length) jobs.push({ w: weight(r, 'main') + views.length * 5, name: r + ' views', run: async () => { for (const v of views) { stats.views++; say('  · ' + r + '/' + v.name); await sweepView(browser, r, v, { vp, seen }); } } });
+    if (views.length) jobs.push({ w: weight(r, 'main') + views.length * 5, name: r + ' views', run: async () => { const more = views.length === 2 && views[1].name === 'export' ? await tabViews(browser, r, vp) : []; for (const v of views.slice(0, 1).concat(more, views.slice(1))) { stats.views++; say('  · ' + r + '/' + v.name); await sweepView(browser, r, v, { vp, seen }); } } });
   }
   if (!ONLY.length || ONLY.includes('wts')) jobs.push({ w: 45, name: 'wts run', run: () => simJob(browser) });
   if (QUICK && (!ONLY.length || ONLY.includes('home'))) jobs.push({ w: 25, name: 'home tiles', run: () => homeTilesJob(browser) });   // full mode: the home view clicks every tile

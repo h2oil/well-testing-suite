@@ -2752,8 +2752,9 @@
         });
         st = w === 'bad' ? 'Inhibitor missing' : w === 'dry' ? 'No water entered' : w === 'warn' ? 'Within margin' : sum > 0 ? 'Covered' : 'None needed'; if (w === 'ok' && r.errors && r.errors.length) { w = 'bad'; st = 'Check the inputs'; }
         var all = _byId('hy_all'); if (all) all.classList.toggle('wts-b--main', st === 'Inhibitor missing' || st === 'Within margin');      // what people come for is the orange button while a rate is too small
-        return [{ label: 'Governing point', value: SHORT[g.k] }, { label: 'Hydrate T there', title: 'Hydrate temperature there, without inhibitor', value: _uT(g.n.T_hyd_no_inhibitor_F, 1) }, { label: 'Recommended', title: 'Recommended rate at the governing point', value: g.n.no_rate ? 'no rate' : _rate(g.n.injection_rate_cc_min), st: g.n.no_rate ? 'bad' : null },
-            { label: 'Set now, sum', value: _rate(sum) }, { label: 'State', title: 'With the rates that are set', value: st || E, st: w === 'dry' ? 'warn' : w }];
+        var row = function (k) { return function () { return _byId('hy_thyd_' + k).closest('.hy-row'); }; }, worst = r.nodes.map(function (n, k) { var t = (_byId('hy_status_' + k) || {}).textContent || ''; return /^(MORE|NO WATER)/.test(t) ? 2 : /^MARGINAL/.test(t) ? 1 : 0; }), low = worst.indexOf(2) >= 0 ? worst.indexOf(2) : worst.indexOf(1);
+        return [{ label: 'Governing point', value: SHORT[g.k], at: row(g.k) }, { label: 'Hydrate T there', at: row(g.k), title: 'Hydrate temperature there, without inhibitor', value: _uT(g.n.T_hyd_no_inhibitor_F, 1) }, { label: 'Recommended', at: row(g.k), title: 'Recommended rate at the governing point', value: g.n.no_rate ? 'no rate' : _rate(g.n.injection_rate_cc_min), st: g.n.no_rate ? 'bad' : null },
+            { label: 'Set now, sum', value: _rate(sum), at: function () { return KIT.root.querySelector('.hy-tab,.hy-t') || _byId('hy_thyd_0').closest('.hy-row').parentNode; } }, { label: 'State', at: row(low >= 0 ? low : g.k), title: 'With the rates that are set', value: st || E, st: w === 'dry' ? 'warn' : w }];
     }
     function _sources() {
         var V = function (id) { return function () { var e = _byId(id), v; if (!e) return null; var U = G.WTS_units; (U && U.runCanonical ? U.runCanonical : function (f) { return f(); })(function () { v = e.value; }); return v === '' ? null : v; }; }, S = function (r) { return G.WTS_pageKit.saved(r); };
@@ -4884,9 +4885,9 @@
         if (G.WTS_units && G.WTS_units.entryNote) G.WTS_units.entryNote(t, said);
     }
     function _answers() {
-        var t = function (id) { var e = _$(id); return e ? e.textContent : '—'; }, r = G.WTS_pipelife_lastReport, d = r && r.limiting_segment ? r.overall_min_life_days : null, s = t('wts_pl_status');
-        return [{ label: 'Limiting segment', value: t('wts_pl_lim'), open: 'life' }, { label: 'Shortest life', title: 'Shortest remaining life, to the min-spec wall', value: t('wts_pl_minlife'), st: d == null ? null : d < 30 ? 'bad' : d < 90 ? 'warn' : 'ok', open: 'life' },
-            { label: 'Status', value: s, st: s === 'ATTENTION' ? 'bad' : s === 'OK' ? 'ok' : s === '—' ? null : 'warn', open: 'life' }];
+        var t = function (id) { var e = _$(id); return e ? e.textContent : '—'; }, r = G.WTS_pipelife_lastReport, d = r && r.limiting_segment ? r.overall_min_life_days : null, s = t('wts_pl_status'), seg = r ? r.segments : [], at = function (i) { return i < 0 ? null : function () { return KIT.root.querySelector('[data-pl-m="' + i + '_stat"]').closest('tr'); }; }, lim = seg.map(function (x) { return x.applicable ? x.remaining_service_life_days : Infinity; }), first = lim.indexOf(Math.min.apply(null, lim)), stop = seg.map(function (x) { return x.applicable && !x.ok_to_operate; }).indexOf(true);
+        return [{ label: 'Limiting segment', value: t('wts_pl_lim'), at: at(first), open: 'life' }, { label: 'Shortest life', title: 'Shortest remaining life, to the min-spec wall', value: t('wts_pl_minlife'), at: at(first), st: d == null ? null : d < 30 ? 'bad' : d < 90 ? 'warn' : 'ok', open: 'life' },
+            { label: 'Status', value: s, at: at(stop >= 0 ? stop : first), st: s === 'ATTENTION' ? 'bad' : s === 'OK' ? 'ok' : s === '—' ? null : 'warn', open: 'life' }];
     }
     // results → the row of the segment. The status says which check it is.
     function _mirror() {

@@ -51,7 +51,7 @@
         '.pgk .rbox .wts-fold{margin:8px 0 0}.pgk .wts-fold-p>div{margin-top:4px!important}.pgk .info-bar{font-size:12px;line-height:1.4}' +
         '.pgk .chart-wrap{margin:0 0 8px;padding:6px;overflow:hidden}.pgk .chart-wrap:last-child{margin-bottom:0}.pgk .chart-wrap>canvas[style]{display:block;max-width:none;margin:0}' +
         '.pgk .pgk-scroll{overflow:auto;max-width:100%}.pgk .pgk-scroll .dtable th{position:sticky;top:0;background:var(--bg2);z-index:1}.pgk .dtable th{text-transform:none;letter-spacing:0;font-size:11px;white-space:normal;vertical-align:bottom}.pgk .pgk-x{display:none}.pgk .pgk-col{margin-left:auto;min-height:0;height:24px;padding:0 8px;font-size:11.5px}' +
-        '.pgk .rrow.has-give{flex-wrap:wrap}.pgk .pgk-give{display:flex;gap:4px;flex:1 1 100%;justify-content:flex-end;margin-top:-6px;padding-bottom:2px}.pgk .pgk-give>button{height:24px;min-height:0;padding:0 7px;font-size:11.5px}' +
+        '.pgk .is-lit{outline:1px solid var(--accent);outline-offset:1px;border-radius:3px;background:var(--bg4)}.pgk .rrow.has-give{flex-wrap:wrap}.pgk .pgk-give{display:flex;gap:4px;flex:1 1 100%;justify-content:flex-end;margin-top:-6px;padding-bottom:2px}.pgk .pgk-give>button{height:24px;min-height:0;padding:0 7px;font-size:11.5px}' +
         '.pgk .wts-line input::placeholder{font-size:11px;letter-spacing:-.1px}.pgk :is(.pgk-pale .fg,.pgk-dim) :is(input,select){opacity:.6}.pgk :is(.pgk-pale .fg,.pgk-dim) label{font-style:italic}.pgk .pgk-why{font-size:12px;line-height:1.35;color:var(--yellow);margin:0 0 5px}.pgk .pgk-why:empty{display:none}.pgk .pgk-wait{font-size:12.5px;color:var(--text2);padding:4px 0}' +
         // tables with fields
         '.pgk .pgk-t{table-layout:auto;width:100%}.pgk .pgk-t .pgk-name{width:46%;min-width:124px}.pgk .pgk-t :is(td,th){padding:1px 5px 1px 0;font-size:12px}.pgk .pgk-t :is(input,select){width:100%;min-width:0;height:26px;padding:2px 6px;font-size:13px;box-sizing:border-box}.pgk .pgk-t input[type=number]{min-width:58px}.pgk .pgk-add{margin-top:5px;height:28px;min-height:0}' +
@@ -403,8 +403,20 @@
         e.setAttribute('aria-label', (r[0] ? r[0] + ' ' : '') + r[1] + (c.bad || c.warn ? ', ' + ((c.bad || 0) + (c.warn || 0)) + ' to look at' : '') + ': go to the results');
     }
     function answers(F) {                             // answers: [[name, row of the result, {box, open, st}], …] or a function
-        var A = F.table.answers, l = typeof A === 'function' ? A(F) : A.map(function (a) { var o = a[2] || {}, v = F.val(a[1], o.box); return { label: a[0], value: v, st: v !== '—' && o.st ? o.st(v, F) : null, open: o.open, title: o.title }; }); l.forEach(function (a) { if (!a.title) a.title = a.label; }); UI().answers(F.ans, l, function (t) { F.tab(t); });
+        var A = F.table.answers, l = typeof A === 'function' ? A(F) : A.map(function (a) { var o = a[2] || {}, v = F.val(a[1], o.box); return { label: a[0], value: v, st: v !== '—' && o.st ? o.st(v, F) : null, open: o.open, title: o.title }; }); l.forEach(function (a) { if (!a.title) a.title = a.label; }); UI().answers(F.ans, l, function (t, b) { if (t) F.tab(t); shine(F, b, t); });
     }
+    // a press on a tile shows where its number stands: the line of the results comes into view and is lit for a moment (the same name, else the same number)
+    var LIT = 0;
+    function shine(F, b, t) {
+        var v = words(b.lastChild), n = words(b.firstChild).toLowerCase(), x0 = figure(v), best = null, top = 0, dp = (/\d\.(\d+)/.exec(v) || ['', ''])[1].length, long = v.replace(/\D/g, '').length > 2, at = b.__at; if (!v || v === '—') return;
+        if (at) best = typeof at === 'function' ? at() : at.nodeType ? at : F.root.querySelector(at);      // the page says where
+        else F.res.forEach(function (r) { each(r.querySelectorAll('.rrow,td'), function (e) {
+            if (e.closest('.wts-row-off')) return; var row = e.matches('.rrow'), z = words(row ? e.querySelector('.rv') : e), l = words(row ? e.querySelector('.rl') : (e.parentNode.cells || [e])[0]).toLowerCase(), p = e.closest('[data-wts-pane]'); if (!z) return;
+            var y = figure(z), named = !!l && (l.indexOf(n) === 0 || n.indexOf(l) === 0), s = z === v ? 4 : x0 !== null && y !== null && (long || named) && Number(y.toFixed(dp)) === x0 ? 2 : v.length > 3 && z.toLowerCase().indexOf(v.toLowerCase()) >= 0 ? 1 : 0; if (!s) return; if (named) s += 3; else if (l && l.indexOf(n.split(' ')[0]) >= 0) s += 1; if (t && p && p.getAttribute('data-wts-pane') === t) s += 2; if (s > top) { top = s; best = e; } }); });
+        each(F.root.querySelectorAll('.is-lit'), function (e) { e.classList.remove('is-lit'); }); if (!best) return;
+        G.WTS_panes.reveal(best); best.classList.add('is-lit'); if (LIT) clearTimeout(LIT); LIT = setTimeout(function () { LIT = 0; best.classList.remove('is-lit'); }, 2200);
+    }
+    function figure(s) { var m = /-?\d[\d,]*(?:\.\d+)?/.exec(String(s)); return m ? parseFloat(m[0].replace(/,/g, '')) : null; }
     // gate: [{card, on: function () → does it count now, why}]: fields that count for nothing in the open case are pale and say why; they can still be edited
     function gates(F) { (F.table.gate || []).forEach(function (g) {
         if (g.ids) { var ok = !!g.on(F); g.ids.forEach(function (i) { var e = $(i), f = e && e.closest('.fg-item'); if (!f) return; f.classList.toggle('pgk-dim', !ok); if (ok) f.removeAttribute('title'); else f.title = g.why; }); return; }

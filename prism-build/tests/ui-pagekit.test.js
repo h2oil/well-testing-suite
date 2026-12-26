@@ -11,6 +11,7 @@
 //   PK10 every number field of a page that calculates by itself: an entry changes the result or is refused; nothing is ever marked "Inputs changed"
 //   PK9  Take from and Send to of the table; the part of a page in a box over it
 //   PK12 an error line leads to its field also when the calculation marks none; the tab of a field that is not right says so; the help lights a field of a later table row
+//   PK13 a press on a tile on top shows the line of the results its number stands in: tab open, lit for a moment; every tile with a number has one
 //   PK11 phone: the main result stays in sight while one types, says an entry that is not right, leads to the results; not in the report; hints that fit their field
 'use strict';
 const F = require('./_ui63-frame'), WP = 'V66W0';
@@ -180,6 +181,17 @@ module.exports = [
       go(app, 'tank'); enter(app, 'tk_t1', '10'); enter(app, 'tk_t2', '5'); app.flush(1200); const l = line('tk_res'); assert.match(text(l), /End time must be after start time/); assert.ok(l.classList.contains('is-go')); app.$('tr_h').focus(); app.click(l); assert.ok(/^tk_t[12]$/.test(at()), at());
       go(app, 'flowline'); const tab = () => app.find('#wts_t_flowline_well'), was = text(tab()); enter(app, 'fl_w2_len', ''); app.flush(1200); assert.ok(app.$('fl_w2_len').classList.contains('input-err')); W.WTS_panes.open('flowline', 'flare'); assert.match(text(tab()), /^✗/, 'seen from another tab, before: ' + was);
       const D = W.WTS_help.dock; W.WTS_panes.open('flowline', 'well'); D.open(null); app.$('fl_w3_dz').focus(); app.click(app.$('fl_w3_dz')); app.flush(50); assert.strictEqual(app.find('#help_dock .is-lit').getAttribute('data-help-f'), 'fl_w1_dz'); D.close();
+    },
+  },
+  {
+    name: 'PK13 a press on a tile on top shows where its number stands: the line comes into view and is lit for a moment, on another tab too; a rounded number finds its line', wp: WP,
+    run(app, assert) {
+      app.flush(5); const lit = () => app.findAll('#pgBody .is-lit'), press = (r, n) => { if (r) go(app, r); app.click(app.findAll('#pgBody .wts-ans .wts-a').find((b) => text(b.firstChild) === n)); app.flush(30); const l = lit(); assert.strictEqual(l.length, 1, n + ': ' + l.length); assert.ok(!l[0].closest('.wts-pane-off'), n + ' on an open tab'); return l[0]; };
+      assert.match(text(press('oilgas', 'Gas')), /^Gas Rate ?3,792\.554/); app.flush(2500); assert.strictEqual(lit().length, 0, 'for a moment only');
+      let e = press('lineheat', 'T after choke'); assert.strictEqual(e.tagName, 'TD'); assert.match(text(e.parentNode), /^Choke manifold to heater/); assert.match(text(press(null, 'Hydrate margin')), /-22\.7/); assert.strictEqual(lit().length, 1, 'one line at a time');
+      e = press('flowline', 'Flare header P'); assert.match(text(e), /flare header/i); assert.strictEqual(app.win.WTS_pageKit.get('flowline').panes.id(), 'flare'); assert.match(text(press(null, 'Checks')), /erosional velocity/);
+      e = press('pipelife', 'Shortest life'); assert.strictEqual(e.tagName, 'TR'); assert.match(text(e), /^Choke → Heater.*9\.7 days/); assert.match(text(press('hydrate', 'Hydrate T there')), /^Separator BPV/);
+      assert.ok(!/is-lit/.test(JSON.stringify(app.win.WTS_reportModel.page({})))); go(app, 'home'); app.flush(2500); assert.strictEqual(app.errors.length, 0);
     },
   },
 ];
