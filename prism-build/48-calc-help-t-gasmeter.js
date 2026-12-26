@@ -73,7 +73,7 @@ notDocumented: [{ id: 'op_calc', why: 'the page calculates after every entry; th
 topics: [{ id: 'orifice', title: 'Orifice plate selection', alias: ['page'],
 quick: ['Type the **Target gas rate** you expect, then **Meter run ID**, **Static pressure** and **Flowing temperature**.',
 'Type the **Range, 0 to** of your differential transmitter, as it is set now.', 'Type **Gas gravity** and the impurities of the last analysis.',
-'Read **Orifice bore**. That is the plate to fit. A red line over it says that no plate fits.', 'Read the two rates under it. Between them you do not have to change the plate.',
+'Read **Orifice bore**. That is the plate to fit. A red line over it: no plate fits.', 'Read the two rates under it. Between them you do not have to change the plate.',
 'Press **Use →** in the row of the plate you fit. It goes to [[aga3]] for the readings.'],
 inputs: ['Target gas rate~op_q~q~5000~The rate you expect, at the base conditions. For a clean-up take the middle of the rates you expect.',
 'Meter run ID~op_D~L~4.026~Measured bore of the run, not the nominal size. At most {{48|lengthSmall}}.',
