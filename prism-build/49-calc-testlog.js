@@ -997,7 +997,8 @@
         _pvClose();
         ST.page = Math.max(0, Math.ceil(ST.rows.length / VIEW) - 1); ST.cur = ST.rows.length - 1;
         _commit(true);
-        var all = !M.bad.length; _note('Stored ' + n + ' row' + (n === 1 ? '' : 's') + '.' + (M.left.length ? ' Left out: ' + M.left.slice(0, 6).join('; ') + '.' : '') + _badText(M.bad) + (M.bad.length && ST.dlg ? ' Correct them here and press Read the table.' : ''), { undo: _undoOf({ added: added, gone: gone }) });
+        var all = !M.bad.length; _note('Stored ' + n + ' row' + (n === 1 ? '' : 's') + '.' + (M.left.length ? ' Left out: ' + M.left.slice(0, 6).join('; ') + '.' : '') + _badText(M.bad), { undo: _undoOf({ added: added, gone: gone }) });
+        var say = !all && ST.dlg ? ST.dlg.el.querySelector('.tl-dsay') : null; if (say) say.textContent += ' Correct ' + (M.bad.length === 1 ? 'it' : 'them') + ' here and press Read the table.';
         if (all) _dlgClose(); else if (ta && ta.focus && ST.dlg) ta.focus();
         return n;
     }
