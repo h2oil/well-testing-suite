@@ -155,7 +155,7 @@ module.exports = [
     },
   },
   {
-    name: 'interpretation panel is registered for Tab 6 (order 30, only when a fit exists)',
+    name: 'interpretation panel is registered for Tab 6 (order 30, only when a fit exists with its record)',
     wp: 'WP3',
     run(app, assert) {
       const w = app.win;
@@ -167,6 +167,9 @@ module.exports = [
       w.PRiSM_state.lastFit = null;
       if (typeof w.PRiSM_getLastFit !== 'function' || !w.PRiSM_getLastFit()) assert.equal(p.when(), false);
       w.PRiSM_state.lastFit = app.toWin({ modelKey: 'homogeneous', params: { Cd: 80, S: 2.5 }, r2: 0.99 });
+      w.PRiSM_dataset = null;
+      assert.equal(p.when(), false, 'the record of the fit was cleared (6.4)');
+      w.PRiSM_dataset = app.toWin({ t: [0, 1, 2], p: [4200, 4100, 4090] });
       assert.equal(p.when(), true);
       const host = app.document.createElement('div');
       p.render(host);
