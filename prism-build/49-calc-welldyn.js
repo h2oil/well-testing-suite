@@ -1345,6 +1345,8 @@
         var g = _byId('wd_live_g'); if (g) g.setAttribute('data-show', 'charts'); if (ST.show) ST.show.set('charts');
         if (ST.charts) ST.charts.open(k); else _onTab(k);
     }
+    // ? on a page nobody has touched opens Play the well; from the first press on a chart name the small tabs name their own topic
+    function _tabHelp(k) { TABS.forEach(function (t) { var e = _byId('wd_tab_' + t[0]); if (e) e.setAttribute('data-help', k || (t[0] === 'lift' ? 'lift' : 'charts')); }); }
     function _onTab(k) { ST.tab = k; _pref('tab', k); _renderLift(); if (ST.box) _fit(); _renderChart(); }
     function _trendKeys(tab, M) {
         var gas = _isGas(M), lift = M && M.lift ? M.lift.type : 'none';
@@ -1677,7 +1679,7 @@
     function _barHtml() {
         var sp = parseInt(_pref('speed'), 10); ST.speed = SPEEDS.indexOf(sp) !== -1 ? sp : DEF_SPEED;
         var menu = function (id, t, more, help) { return '<span class="wts-m"' + (more ? ' data-more="' + more + '"' : '') + '><button type="button" class="wts-b' + (id === 'wd_more' ? ' wts-more' : '') + '" id="' + id + '" data-help="' + help + '">' + t + '</button><div class="wts-p" data-help="' + help + '"></div></span>'; };
-        return '<div class="wts-bar rp-skip" id="wd_toolbar" role="toolbar" aria-label="Simulation controls" data-rp-nosnap>' +
+        return '<div class="wts-bar rp-skip" id="wd_toolbar" role="toolbar" aria-label="Simulation controls" data-help="live" data-rp-nosnap>' +
             '<button type="button" class="wts-b wts-b--ic wd-play" id="wd_play" aria-pressed="false" aria-keyshortcuts="Space">▶</button>' +
             '<span id="wd_speed" style="display:contents"></span>' +
             '<button type="button" class="wts-b" id="wd_step" data-more="" aria-keyshortcuts="." title="One step of the calculation (.)">Step</button>' +
@@ -1727,7 +1729,7 @@
             '<div class="card wd-ccard" data-help="charts"><div class="wts-row2"><div class="wts-tabs wts-tabs--sub" id="wd_tabs" aria-keyshortcuts="[ ]">' + TABS.map(function (t) { return '<button type="button" role="tab" class="wts-tab" id="wd_tab_' + t[0] + '" data-tab="' + t[0] + '" aria-controls="wd_cw_' + t[0] + '">' + _esc(t[1]) + '</button>'; }).join('') + '</div></div>' +
                 '<div class="wd-chartmsg" id="wd_chartmsg"></div><div class="wd-cbox" id="wd_cbox">' +
                 TABS.map(function (t) { return '<div class="wd-cw wd-cw-' + t[0] + ' chart-wrap" id="wd_cw_' + t[0] + '" data-wts-view="' + t[0] + '" role="tabpanel" aria-labelledby="wd_tab_' + t[0] + '"><canvas id="wd_cv_' + t[0] + '" tabindex="0" role="img" aria-label="' + _esc(t[1]) + ' chart"></canvas></div>'; }).join('') +
-                '</div><div class="wd-liftlive" id="wd_liftlive"></div></div></div></div>';
+                '</div><div class="wd-liftlive" id="wd_liftlive" data-help="lift"></div></div></div></div>';
         var res = '<div id="wd_res" class="wd-res" data-wts-pane="results" data-help="results"><div class="wd-rg">' +
             '<div class="wd-rkpi wts-pane-off"' + off + ' id="wd_rkpi"></div>' +
             '<div class="wd-rgrid"><div class="rbox" id="wd_rinp"></div><div class="rbox" id="wd_rsum"></div></div>' +
@@ -1798,6 +1800,7 @@
             var t = e.target, b = t && t.closest ? t.closest('button,[data-act]') : null;
             if (!b) return;
             var id = b.id, act = b.getAttribute('data-act');
+            if (b.getAttribute('data-tab')) _tabHelp();
             if (id === 'wd_play') { if (ST.playing) _pause('user'); else if (_takeWaiting()) _play(); return; }
             if (id === 'wd_step') { if (_takeWaiting()) _stepOnce(); return; }
             if (id === 'wd_shut') { _shutToggle(); return; }
@@ -1951,9 +1954,10 @@
         _bind();
         if (P) {
             var T = function (id, label, title) { return { id: id, label: label, title: title, help: id }; };
-            ST.charts = P(root, { key: 'wd_charts', sub: true, attr: 'data-wts-view', remember: false, start: ST.tab, label: 'Charts', tabs: TABS.map(function (t) { return { id: t[0], label: t[1], help: 'charts', el: _byId('wd_tab_' + t[0]) }; }), onOpen: function (id) { _onTab(id); } });
+            ST.charts = P(root, { key: 'wd_charts', sub: true, attr: 'data-wts-view', remember: false, start: ST.tab, label: 'Charts', tabs: TABS.map(function (t) { return { id: t[0], label: t[1], help: 'charts', el: _byId('wd_tab_' + t[0]) }; }), onOpen: function (id, was) { if (was) _tabHelp(); _onTab(id); } });
             ST.panes = P(root, { key: 'welldyn', host: _byId('wd_toolbar'), panel: root.querySelector('.wts-body'), label: 'Well Dynamics views', start: 'live', onOpen: function (id) { if (id === 'live') _refit(); },
                 tabs: [T('live', 'Live', 'The well in time: wellbore, rates and pressures'), T('setup', 'Set-up', 'Start, reservoir, events, cases'), T('results', 'Results', 'Summary, checks and states of the run')] });
+            _tabHelp('live');
         }
         if (K && K.layout) K.layout();
         // the host restores the autosaved scenario values silently and then calls hooks.after → one calcWellDyn() per open

@@ -118,6 +118,57 @@ const buildup = {
   }
 };
 
+// ── welldyn (lane E1): the wells are the examples of Nodal Analysis; the run goes through the engine of the page in one go (the page plays it in frames) ──
+const WD = (app) => app.win.WTS_welldyn_page, wdT = (app) => WD(app).sim().state.t;
+const wdWell = (app, k, more) => { const W = app.win, ex = W.WTS_wellperf_page.examples()[k], tb = JSON.parse(JSON.stringify(ex.tables)); if (tb.pump === 'example') tb.pump = JSON.parse(JSON.stringify(W.WTS_wp_esp.example()));
+  app.storage.removeItem('wts_wellperf_model'); W.WTS_wp_model.write(app.toWin(Object.assign(tb, more || {}))); app.storage.setItem('wts_page_wellperf', JSON.stringify({ f: ex.scalars })); if (more && more.glDesign) { const M = W.WTS_wp_model.read(), j = W.WTS_wp_gl.design(M, W.WTS_wp_system.solve(M)); for (let n = 0; n < 1000 && !j.step().done; n++); W.WTS_wp_model.write({ glValves: W.WTS_wp_gl.valvesFromDesign(j.result()) }); }
+  app.storage.removeItem('wts_page_welldyn'); if (!app.document.getElementById('wd_root')) app.hook.nav('welldyn'); WD(app).build(); app.flush(30); };
+const wdSet = (app, id, v) => { const e = app.el(id); e.focus(); if (e.tagName === 'SELECT') { e.value = v; app.fire(e, 'change'); app.key(id, 'Enter'); } else { app.input(id, String(v), { change: false }); app.key(id, 'Enter'); } app.flush(30); };
+const wdRun = (app, h) => { const d = h * 3600 - wdT(app); if (d > 0) WD(app).sim().run(d, {}); app.win.calcWellDyn(); app.flush(30); };
+const wdFor = (app, min) => wdRun(app, wdT(app) / 3600 + min / 60);
+const wdPick = (app, k) => { (app.el('wd_preset').value === k ? ['cycle', k] : [k]).forEach((x) => { wdSet(app, 'wd_preset', x); const b = app.find('[data-act="askyes"]'); if (b) app.click(b); app.flush(30); }); };      // the scenario that stands already is not loaded again: another one first
+const wdOpt = (app, id, v) => { const e = app.el(id); if (e.type === 'checkbox') { if (e.checked !== v) app.click(e); } else app.input(id, String(v)); app.fire(e, 'change'); app.flush(30); };
+const wdTab = (app, id) => { app.click('wts_t_welldyn_' + id); app.flush(30); };
+const wdAdd = (app, h, ty, v) => { app.input('wd_ev_t', String(h)); app.el('wd_ev_type').value = ty; app.input('wd_ev_v', String(v)); app.click(app.find('[data-act="evadd"]')); app.flush(30); };
+const wdFold = (app, id) => { const f = app.el(id); if (f.__wtsFold && f.__wtsFold.open) f.__wtsFold.open(true, true); else if (app.find('#' + id + ' .wts-fold-b').getAttribute('aria-expanded') !== 'true') app.click(app.find('#' + id + ' .wts-fold-b')); app.flush(30); };
+const wdState = (k, pre, sel, fn) => (app) => { wdWell(app, k); wdPick(app, pre); if (fn) fn(app); if (sel) app.click(sel); app.flush(30); };
+const TRANS = { wd_resmode: 'transient', wd_k: 50, wd_h: 40, wd_phi: 0.18, wd_ct: 0.000012, wd_mu: 0.8, wd_B: 1.2, wd_rw: 0.354, wd_re: 1500, wd_S: 0 };
+const wdTrans = (app) => { wdTab(app, 'setup'); Object.keys(TRANS).forEach((id) => wdOpt(app, id, TRANS[id])); };
+const wdStatic = (app, md) => { wdTab(app, 'setup'); wdOpt(app, 'wd_start', 'static'); wdOpt(app, 'wd_static', 'level'); if (md) wdOpt(app, 'wd_level', md); };
+const welldyn = {
+  topics: ['live', 'strip', 'states', 'charts', 'setup', 'events', 'lift', 'reservoir', 'cases', 'results'],
+  states: [['live', (app) => { wdWell(app, 'gas'); wdPick(app, 'gasload'); wdRun(app, 1.5); wdTab(app, 'live'); app.click(app.find('#wd_strip')); app.click('wts_t_welldyn_live'); }], ['live', (app) => { wdRun(app, 2); WD(app).scrub(3600); app.click('wts_t_welldyn_live'); }], ['live', (app) => { app.click('wd_back'); WD(app).mark(); wdFor(app, 5); WD(app).mark(); app.click('wts_t_welldyn_live'); }],
+    ['live', (app) => { app.storage.removeItem('wts_wellperf_model'); app.storage.removeItem('wts_page_wellperf'); WD(app).build(); app.click('wts_t_welldyn_live'); }],
+    ['strip', wdState('gas', 'steady', 'wd_bean', (app) => wdTab(app, 'live'))], ...['shutin', 'foamer', 'glunload', 'espstart'].map((p) => ['strip', wdState('gas', p, 'wd_psep')]), ['strip', wdState('gl', 'glunload', 'wd_glq')], ['strip', wdState('oil', 'gasload', 'wd_bean')], ['strip', wdState('esp', 'steady', 'wd_hz', (app) => wdRun(app, 0.1))],
+    ['states', wdState('gas', 'steady', 'wd_layer', (app) => { wdTab(app, 'live'); wdRun(app, 0.3); })], ...['rates', 'press', 'nodal', 'whp', 'depth', 'close'].map((t) => ['charts', (app) => { wdTab(app, 'live'); app.click('wd_tab_' + t); app.flush(30); }]),
+    ['setup', wdState('oil', 'steady', 'wd_start', (app) => { wdStatic(app); wdFold(app, 'wd_f_opt'); })], ['setup', wdState('esp', 'espstart', 'wd_start', (app) => { wdTab(app, 'setup'); wdFold(app, 'wd_f_opt'); })], ['events', wdState('gas', 'gasload', 'wd_ev_t', (app) => wdTab(app, 'setup'))],
+    ['lift', (app) => { wdTab(app, 'live'); wdFor(app, 30); app.click('wd_tab_lift'); app.flush(30); }], ...['timer', 'pressure'].map((m) => ['lift', (app) => { wdTab(app, 'setup'); wdFold(app, 'wd_f_cyc'); wdOpt(app, 'wd_cyc_mode', m); app.click('wd_cyc_mode'); }]), ['lift', (app) => { wdWell(app, 'gl'); wdPick(app, 'steady'); wdRun(app, 0.5); wdTab(app, 'results'); app.click('wd_liftcard'); }],
+    ['reservoir', wdState('oil', 'shutin', 'wd_k', (app) => { wdTab(app, 'setup'); wdOpt(app, 'wd_resmode', 'transient'); })], ['reservoir', (app) => { wdTrans(app); wdOpt(app, 'wd_S', 5); app.click('wd_reset'); wdRun(app, 2.5); app.click('wd_S'); }], ['cases', (app) => { app.input('wd_case_name', 'A'); app.click(app.find('[data-act="casesave"]')); app.flush(30); app.click('wd_case_name'); }],
+    ['results', (app) => { wdTab(app, 'setup'); app.click('wd_notes'); }], ['results', wdState('gas', 'gasload', null, (app) => { wdRun(app, 2); WD(app).rows('export')[0].run(); })], ['results', wdState('oil', 'steady', null, (app) => { wdRun(app, 0.5); wdTab(app, 'results'); })],
+    ['results', wdState('oil', 'steady', null, (app) => { wdStatic(app, 4000); wdOpt(app, 'wd_static', 'liquid'); app.click('wd_shut'); wdFor(app, 12); wdTab(app, 'results'); })], ['results', wdState('oil', 'steady', null, (app) => { wdStatic(app, 5000); app.click('wd_shut'); wdRun(app, 0.7); wdTab(app, 'results'); })], ['results', wdState('gas', 'glunload', null, (app) => wdTab(app, 'results'))]],
+  fields: { live: /^wd_scrub$/, strip: /^wd_(preset|bean|foam|glq|hz|psep|dur)$/, states: /^wd_layer$/, setup: /^wd_(start|static|liquid|level|cells|closure|temp|fallback|belfroid|backflow|ramp)$/, events: /^wd_ev_/, lift: /^wd_cyc_/, reservoir: /^wd_(resmode|prior|prior_h|k|h|phi|ct|mu|B|rw|re|S)$/, cases: /^wd_case_name$/, results: /^wd_(notes|csv_\w+)$/, charts: /^$/ },
+  menus: ['Take from \u25be', 'Send to \u25be', 'More \u25be', 'Marks \u25be', 'Save \u25be', 'PDF \u25be', 'Save as case\u2026', 'PRiSM', 'Save the run as a replay file', 'Open a replay file\u2026', 'CSV of the run\u2026', 'Load', 'Open', 'Static well', 'Steady flow', 'Bean-up steps', 'Shut-in build-up', 'Gas-well loading', 'Gas-lift unloading', 'Transient, radial', 'Steady (IPR)', 'PDF', 'Undo'],
+  old: ['run', 'scenario', 'loading', 'shutin', 'oil', 'lift', 'cycles', 'record'],
+  more: (app) => ' ' + (WD(app).state().note || '') + ' ' + ((app.document.getElementById('wd_banner') || {}).textContent || ''),
+  flows: {
+    live(app, say) { wdWell(app, 'gas'); wdPick(app, 'gasload'); wdRun(app, 0.95); say('7,491 Mscf/d'); say('Stable'); wdRun(app, 2); say('2,256 Mscf/d'); say('3,454 psig'); say('1:02:14'); say('Loading up'); },
+    strip(app, say) { wdWell(app, 'gas'); wdPick(app, 'steady'); wdRun(app, 2); say('7,491 Mscf/d'); wdSet(app, 'wd_psep', 1200); wdFor(app, 30); say('7,491 Mscf/d'); wdSet(app, 'wd_psep', 2500); wdFor(app, 30); say('6,009 Mscf/d'); say('4,516 psia'); },
+    states(app, say) { wdWell(app, 'gas'); wdPick(app, 'steady'); [[20, '5,573 Mscf/d', '1.46', 'Stable'], [16, '3,712 Mscf/d', '0.96', 'Marginal'], [14, '2,862 Mscf/d', '0.73', 'Loading up']].forEach((x) => { wdSet(app, 'wd_bean', x[0]); wdFor(app, 30); say(x[1]); say('Rate / critical' + x[2]); say('State' + x[3]); }); },
+    charts(app, say) { wdWell(app, 'oil'); wdPick(app, 'beanup'); wdRun(app, 0.9); say('492 STB/d'); say('419 psig'); wdRun(app, 1.9); say('645 STB/d'); say('390 psig'); wdRun(app, 4); say('916 STB/d'); say('321 psig'); },
+    setup(app, say) { wdWell(app, 'oil'); wdPick(app, 'steady'); wdStatic(app, 6000); app.click('wd_reset'); app.click('wd_shut'); wdRun(app, 3); say('916 STB/d'); say('0:21:110:33:06Dead'); wdStatic(app, 5000); app.click('wd_reset'); app.click('wd_shut'); wdRun(app, 0.6); say(/0:18:54[\d:]+Dead/);
+      wdPick(app, 'steady'); wdTab(app, 'setup'); wdOpt(app, 'wd_closure', 'driftflux'); wdRun(app, 2); say('603 STB/d'); wdOpt(app, 'wd_closure', 'corr'); wdWell(app, 'gas'); wdPick(app, 'steady'); wdOpt(app, 'wd_closure', 'driftflux'); wdRun(app, 2); say('8,427 Mscf/d'); wdOpt(app, 'wd_closure', 'corr'); },
+    events(app, say) { wdWell(app, 'oil'); wdPick(app, 'steady'); wdSet(app, 'wd_dur', 3); wdTab(app, 'setup'); wdAdd(app, 1, 'bean', 24); wdAdd(app, 2, 'shutin', ''); say('1:00:00Bean 24/64user'); say('(events edited)'); wdRun(app, 0.97); say('916 STB/d'); wdRun(app, 1.97); say('650 STB/d'); say('2,680 psia'); wdRun(app, 3); say('689 psig'); say('StateShut in'); },
+    lift(app, say) { wdWell(app, 'gas'); wdPick(app, 'gasload'); wdSet(app, 'wd_foam', 1000); wdRun(app, 8); say('Rate / critical0.53'); say('Loading up');
+      wdWell(app, 'gl', { glDesign: 1 }); wdPick(app, 'glunload'); wdRun(app, 3); say('Operating valvevalve 4'); say('Liquid rate0 STB/d'); wdRun(app, 4); say('Operating valvevalve 5'); say('1,105 psig'); say('1,010 STB/d');
+      wdWell(app, 'esp'); wdPick(app, 'espstart'); wdRun(app, 2); say('ESP ramping0:03:06'); say('1,852 STB/d'); say('1,609 psia'); say('73 %'); wdPick(app, 'steady'); wdSet(app, 'wd_hz', 35); wdRun(app, 1); say('tripped: underload'); },
+    reservoir(app, say) { wdWell(app, 'oil'); wdPick(app, 'steady'); wdTrans(app); wdPick(app, 'shutin'); wdRun(app, 10); ['p_ws 2,961 psia', 'k implied (IPR-sized) 50.2 md', '1 h 34 min \u2013 7 h 57 min after shut-in', 'S -0.2'].forEach((x) => say(x)); if (WD(app).rows('send')[0].why) throw new Error('the build-up can go to PRiSM: ' + WD(app).rows('send')[0].why);
+      wdTab(app, 'setup'); wdOpt(app, 'wd_k', ''); wdPick(app, 'shutin'); wdRun(app, 4); say('3,000 psia'); },
+    cases(app, say) { wdWell(app, 'gas'); wdPick(app, 'gasload'); wdRun(app, 2); say('Liquid in well18.4 bbl'); wdRun(app, 8); say('Liquid in well28 bbl'); say('Rate / critical0.53'); wdTab(app, 'setup'); app.input('wd_case_name', 'Loading A'); app.click(app.find('[data-act="casesave"]')); app.flush(30); say(/Loading A\d{4}-\d\d-\d\d \d\d:\d\d8 h 0 minLoading upLoad/); wdPick(app, 'steady'); app.click(app.find('[data-act="caseload"]')); app.flush(30); say('1:00:00Bean 12/64'); if (app.el('wd_dur').value !== '8') throw new Error('run time ' + app.el('wd_dur').value); },
+    results(app, say) { wdWell(app, 'oil'); wdPick(app, 'steady'); wdRun(app, 2); say('914 STB/d at 2,543 psia'); say('916 STB/d'); say('2,542 psia'); say('\u2713 Distance from the nodal operating point: rate 0.19 %, BHP 0.03 %'); }
+  }
+};
+// ── end welldyn ──
+
 module.exports = {
   // ── wts (lane A) ──
   wts: require('./_help63-wts.js'),
@@ -126,4 +177,6 @@ module.exports = {
   gaslift, gasdeliv, oilipr,
   // ── buildup (lane E2) ──
   buildup,
+  // ── welldyn (lane E1) ──
+  welldyn,
 };

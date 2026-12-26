@@ -1393,6 +1393,12 @@ Today 5.1 screens at 1440x900, 7.4 at 1280x720. What you steer and what you watc
 | Bean at 3 h | scroll of 3,100 px, 4 controls | tab, 3 fields, Add |
 | Read the checks | scroll of 2,300 px | tab |
 
+> **Record, lane E1 (release 6.5), help of Well Dynamics.** Built: `48-calc-help-t-welldyn.js`, the ten topics of 6.2; the old guide left `48-calc-help-production.js`, its links (`loading shutin oil lift cycles record`) and `run`, `scenario` live on as aliases. `welldyn` left `_help63-open.js`.
+> Different from 6.2: the small tab *Lift* names `lift` (table: `charts`), because the lift rows and the table of valves stand under its chart. Until a chart name is pressed for the first time the small tabs name `live`, so ? on a page nobody has touched opens "Play the well" with its quick start (`_tabHelp` in `49-calc-welldyn.js`). The bar names `live`.
+> The worked examples are done on the page by `flows` in `_help63-keys.js` with the example wells of Nodal Analysis. A run played at another speed can differ in the last digit from the printed one: the steps are cut at the end of a picture.
+> What the page showed while the examples were made, and the help says so: foamer set on a gas well at half its critical rate changes nothing (the task *See when my gas well loads up* said it unloads, corrected); liquid grows slowly while a well loads (18 bbl at 2 h, 28 at 8 h); a scenario that stands in the strip already is not loaded a second time; an oil well full of water stops after 4 min 31 s with back-flow on.
+> `help-shots.js`, action `welldynRun`: the examples of Nodal Analysis stand in a menu now, so they are pressed in the page. The three pictures are taken again.
+
 ### 4.6 Build-up Surveillance (`buildup`) · lane E2 · M to L · audit `welldyn-buildup.md` section 2
 
 Today 18.5 screens after an analysis at 1440x900, 25.1 at 1280x720. The skin chart, the reason for the page, lies 7.5 screens under *Analyse*.
