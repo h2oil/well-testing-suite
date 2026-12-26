@@ -52,6 +52,7 @@ const TEMP = { '°F': (n) => n, '°C': (n) => n * 1.8 + 32, K: (n) => (n - 273.1
 // n of unit u → the value in the unit `own` of the field; undefined when the table does not know it (that fails the test)
 function independent(cat, own, u, n) {
   if (u === own) return n;
+  if (cat === 'temperature@degC') return TEMP[u] && (TEMP[u](n) - 32) / 1.8;      // 6.6: a field that stores °C and shows the unit of the header
   if (cat === 'temperature') return TEMP[u] && TEMP[u](n);
   if (cat === 'tempAbsolute') return TEMP[u] && TEMP[u](n) + 459.67;
   if (cat === 'tempDelta' || cat === 'tempDiff') return { '°F': n, '°C': n * 1.8, K: n * 1.8, '°R': n }[u];
