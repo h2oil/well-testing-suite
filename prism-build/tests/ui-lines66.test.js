@@ -121,7 +121,7 @@ module.exports = [
       app.flush(5); const W = app.win; go(app, 'pipelife'); const life = () => W.WTS_pipelife_lastReport.segments[3].remaining_service_life_days; pick(app, 'wts_pl_seg3_nps', '4'); app.flush(300); assert.strictEqual(shown(app, 'wts_pl_seg3_minspec'), '0.590'); const d = life();
       enter(app, 'wts_pl_seg3_minspec', ''); app.flush(300); assert.strictEqual(Number(shown(app, 'wts_pl_seg3_minspec')), 0.59); assert.strictEqual(life(), d);
       enter(app, 'wts_pl_seg3_meas', '0.63'); app.flush(300); const m = life(); assert.ok(m !== d); enter(app, 'wts_pl_seg3_meas', ''); app.flush(300); assert.strictEqual(shown(app, 'wts_pl_seg3_meas'), '0.63'); assert.strictEqual(life(), m);
-      assert.strictEqual(app.$('wts_pl_seg3_meas').getAttribute('aria-label'), 'Choke → Heater, Measured WT');
+      assert.strictEqual(app.$('wts_pl_seg3_meas').getAttribute('aria-label'), 'Choke → Heater, Measured WT'); assert.match(app.$('wts_pl_model').title, /^DNV-RP-O501/); assert.strictEqual(app.$('wts_pl_model').getAttribute('aria-label'), 'Erosion Model', 'the title is not the name');
     },
   },
   {

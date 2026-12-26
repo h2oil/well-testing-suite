@@ -14,7 +14,7 @@ var PL = { wts_pl_qg: 10, wts_pl_qo: 1000, wts_pl_qw: 200, wts_pl_sand: 50, wts_
 wts_pl_seg4_pseg: 250, wts_pl_seg4_tseg: 150, wts_pl_seg4_nps: 4, wts_pl_seg4_sch: '80', wts_pl_seg4_meas: 0.337, wts_pl_seg4_minspec: 0.295 };
 return { guides: {
 
-hydrate: { route: 'hydrate', reviewed: V, reviewedSrc: '2bc2faa7', units: 'dual', keywords: ['methanol', 'glycol', 'MEG', 'inhibitor', 'ice', 'freezing', 'choke'],
+hydrate: { route: 'hydrate', reviewed: V, reviewedSrc: '7eb94bc5', units: 'dual', keywords: ['methanol', 'glycol', 'MEG', 'inhibitor', 'ice', 'freezing', 'choke'],
 purpose: 'Hydrate temperature at four points of the test spread, and the methanol or glycol rate that keeps each point free.',
 notDocumented: [{ pattern: '^hy_up_[PT]_[1-3]$', why: 'the pressure and temperature of the point before, kept for saved files; not on the screen' }, { id: 'hy_tgt_typed', why: 'marks which targets were typed; not on the screen' }],
 boldExempt: ['Enter', 'Undo'], refs: [{ std: 'Hammerschmidt (1934)', note: 'depression by an inhibitor' }, { std: 'Nielsen and Bucklin (1983)', note: 'depression at high strength' }, { std: 'Towler and Mokhatab (2005)', note: 'hydrate temperature from gas gravity' }],
@@ -93,7 +93,7 @@ limits: ['Blind tees and block elbows wear less than bends, valves with a reduce
 example: { title: 'One size up behind the choke', set: mix(PL, { wts_pl_seg3_nps: 4, wts_pl_seg3_meas: 0.674, wts_pl_seg3_minspec: 0.59 }), setup: ['Row Choke → Heater: NPS 4 in place of 3, still XXS, and **Measured WT** {{0.674|lengthSmall|3}} for the new pipe.'],
 result: ['Its life goes from 9.7 to 104.7 days, the speed from {{126|velocity|0}} to {{67|velocity|0}}.', 'Now Heater → Separator is the limit with 30.9 days. Without the new measured wall the row would show 17 days.'],
 check: page(mix(PL, { wts_pl_seg3_nps: 4, wts_pl_seg3_meas: 0.674, wts_pl_seg3_minspec: 0.59 }), { 'pipelife.segments.3.remaining_service_life_days': 104.73, 'pipelife.overall_min_life_days': 30.93 }) },
-problems: ['A new size gives a strange life~**Measured WT** still holds the old pipe. Type the wall of the new one.', 'A field in the box Operating Conditions is pale~It does not count for the chosen **Erosion Model**.', 'You emptied a field and a number came back~That is the typical value of the row, for **Min-spec WT** 87.5 % of the wall of the size you chose. An emptied **Measured WT** keeps the reading before.'] },
+problems: ['A new size gives a strange life~**Measured WT** still holds the old pipe. Type the wall of the new one.', 'A field in the box Operating Conditions is pale~It does not count for the chosen **Erosion Model**.', 'You emptied a field and a number came back~That is the typical value of the row. **Min-spec WT** takes 87.5 % of the wall of the size you chose. An emptied **Measured WT** keeps the reading before.'] },
 { id: 'strip', title: 'Driving values of the erosion', keywords: ['sand rate', 'gas rate'],
 quick: ['Press a value, type the new one, press **Enter**.', 'Watch **Shortest life**.', 'Try the rate you plan for tomorrow before you open the choke.', '**Take from ▾** copies the rates from the test sheet or the simulator.'],
 inputs: ['Gas~wts_pl_qg~~{{10|gasRate}}~The strongest lever: 20 % more gas halves the life. It brings more speed and more sand.', 'Oil~wts_pl_qo~Q~1000~Liquid adds to the speed. Three times the oil took a tenth off the life.', 'Water~wts_pl_qw~Q~200~Water rate at the separator.',

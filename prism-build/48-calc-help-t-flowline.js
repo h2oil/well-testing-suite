@@ -101,7 +101,7 @@ example: { title: 'A falling wellhead pressure', set: mix(FL, { fl_pwh: 360 }), 
 result: ['**P after choke** stays {{307.5|pressureG|1}}, but p2/p1 is now 0.86.', 'The choke is subcritical: a change at the separator reaches the well.'], check: page('calcFlowline', mix(FL, { fl_pwh: 360 }), { 'flowline.p2Choke': 307.48, 'flowline.chokeCritical': false }) },
 problems: ['Take from ▾ shows a source in grey~It has no result yet. The line under the name says what to do first.', 'The temperature after the choke is not known~Work it out on [[lineheat]] and take it from there.'] }] },
 
-lineheat: { route: 'lineheat', reviewed: V, reviewedSrc: '7aa83fa5', units: 'dual', keywords: ['heat loss', 'arrival temperature', 'insulation', 'buried', 'hydrate', 'Joule-Thomson'],
+lineheat: { route: 'lineheat', reviewed: V, reviewedSrc: '09771e28', units: 'dual', keywords: ['heat loss', 'arrival temperature', 'insulation', 'buried', 'hydrate', 'Joule-Thomson'],
 purpose: 'Temperature along a bare, insulated or buried line, with the cooling at chokes and a hydrate check for each piece.',
 notDocumented: [{ pattern: '^lh_s[2-6]_(name|len|od|wall|ins|type|depth|dpc)$', why: 'the other rows of the table, explained at row 1' }, { id: 'lh_calc', why: BTN }, { id: 'lh_gohyd', why: 'button beside the message about hydrates' }, { pattern: '^wts_t_', why: 'the tabs' }],
 boldExempt: ['Enter', 'Undo'], noRefs: 'Standard heat-transfer relations; the page names them under Method and limits.', related: ['flowline', 'hydrate', 'heater', 'cheminj'],

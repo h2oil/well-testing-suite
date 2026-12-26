@@ -28,6 +28,8 @@
     function titles(root) {
         if (!root || !root.querySelectorAll) return; var bare = function (x) { return String(x.textContent || '').replace(/\s+/g, ' ').trim().replace(/\s*\((?:[^()]|\([^()]*\))*\)\s*$/, ''); };
         [].forEach.call(root.querySelectorAll('select'), function (s) { var o = s.options[s.selectedIndex], t = o ? String(o.textContent).trim() : ''; if (t.length > 12) { s.title = t; s.__whole = t; } else if (s.__whole) { s.removeAttribute('title'); s.__whole = ''; } });
+        // a title is no name: a field whose label is not tied to it keeps the name of that label for a screen reader (50-a11y.js takes a title for the name)
+        [].forEach.call(root.querySelectorAll('.fg-item :is(input,select)[title]'), function (e) { if (e.getAttribute('aria-label') && !e.hasAttribute('data-a11y-auto')) return; var l = e.closest('.fg-item').querySelector('label'); if (l && !l.htmlFor && !l.contains(e)) { e.setAttribute('aria-label', String(l.textContent).replace(/\s+/g, ' ').trim()); e.removeAttribute('data-a11y-auto'); } });
         [].forEach.call(root.querySelectorAll('label[data-short]'), function (l) { var t = bare(l); if (t && t !== l.title) l.title = t; });
     }
     G.WTS_rowTable = { css: css, names: names, titles: titles };
