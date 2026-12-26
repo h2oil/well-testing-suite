@@ -339,6 +339,7 @@
     var RUN = { a_pD: '#op_D', a_Ps: '#op_P', a_Tf: '#op_T', a_SG: '#op_SG', a_sgb: '#op_sgb', a_CO2: '#op_CO2', a_H2S: '#op_H2S', a_N2: '#op_N2', a_Tb: '#op_Tb', a_Pb: '#op_Pb' };
     var FORM = {
         res: ['op_res'], now: 'Orifice bore', out: '440px',
+        gate: [{ ids: ['op_N2'], on: function () { return false; }, why: 'Recorded and sent on to Gas Orifice; the Z-factor here does not use it' }],
         left: [{ head: 'Target and run', cols: 2, ids: ['op_q', 'op_D', 'op_P', 'op_T'] }, { head: 'DP transmitter', cols: 2, ids: ['op_urv', 'op_des', 'op_lo', 'op_hi'] }, { head: 'Gas', cols: 2, ids: ['op_SG', 'op_CO2', 'op_H2S', 'op_N2'] },
             { fold: 'Site and base', key: 'base', cols: 2, ids: ['op_patm', 'op_sgb', 'op_Tb', 'op_Pb'] }],
         short: { op_D: 'Meter run ID', op_P: 'Static pressure', op_urv: 'Range, 0 to', op_des: 'Design DP (% of range)', op_SG: 'Gas gravity (air = 1)', op_patm: 'Local atmospheric pressure', op_Pb: 'Base pressure' },

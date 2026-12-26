@@ -657,7 +657,7 @@
     function _tab(t) { var F = _frame(); if (F) F.tab(t); }
     function _rules(e) {
         var m = /^pv_(iv|tp|pp|tm|pm)(\d+)$/.exec(e.id); if (m) return m[1] === 'iv' ? ['Meter volume of run ' + m[2], 0, Infinity, '', { above: true, blank: true }] : /t/.test(m[1]) ? [(m[1] === 'tp' ? 'Prover' : 'Meter') + ' temperature of run ' + m[2], -40, 300, '', { blank: true }] : [(m[1] === 'pp' ? 'Prover' : 'Meter') + ' pressure of run ' + m[2], 0, 3000, '', { blank: true }];
-        if (/^pv_u_/.test(e.id)) return [U_NAME[e.id] + ' U95', 0, Infinity, '%', { blank: true }];
+        if (/^pv_u_/.test(e.id)) return [U_NAME[e.id] + ' U95', 0, Infinity, '%'];
         return RULES[e.id];
     }
     var U_NAME = { pv_u_iv: 'Indicated volume', pv_u_mf: 'Meter factor', pv_u_tl: 'Line temperature', pv_u_api: 'Observed API', pv_u_bsw: 'BS&W', pv_u_shr: 'Shrinkage', pv_u_pl: 'Line pressure' };

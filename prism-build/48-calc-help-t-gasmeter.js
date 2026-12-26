@@ -67,7 +67,7 @@ refs: [{ std: 'AGA Report No. 3 / API MPMS Ch. 14.3', note: 'orifice flow equati
 shots: [{ id: 'view', view: 'both', alt: 'AGA-3 page: fields at the left, rate and factors at the right', caption: 'The page as it opens', callouts: [{ sel: '#a_dP', n: 1 }, { sel: '#a_pD', n: 2 }] },
 { id: 'res', view: 'desktop', target: '#a_res', alt: 'Flow Results, Intermediate Values and the factors', caption: 'Results for the values the page opens with', callouts: [{ sel: '#a_res .rbox', n: 3 }] }] },
 
-orifice: { route: 'orifice', reviewed: 'v6.6', reviewedSrc: '3461a178', units: 'dual', keywords: ['plate', 'bore', 'beta', 'DP cell', 'plate change', 'transmitter range'],
+orifice: { route: 'orifice', reviewed: 'v6.6', reviewedSrc: 'a888de10', units: 'dual', keywords: ['plate', 'bore', 'beta', 'DP cell', 'plate change', 'transmitter range'],
 purpose: 'Picks the orifice bore that keeps the differential inside your window of the transmitter range at a target gas rate.',
 notDocumented: [{ id: 'op_calc', why: 'the page calculates after every entry; the button has no place on the screen' }],
 topics: [{ id: 'orifice', title: 'Orifice plate selection', alias: ['page'],

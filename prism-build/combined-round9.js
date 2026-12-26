@@ -7517,6 +7517,7 @@ G.WTS_simRig = {
     var RUN = { a_pD: '#op_D', a_Ps: '#op_P', a_Tf: '#op_T', a_SG: '#op_SG', a_sgb: '#op_sgb', a_CO2: '#op_CO2', a_H2S: '#op_H2S', a_N2: '#op_N2', a_Tb: '#op_Tb', a_Pb: '#op_Pb' };
     var FORM = {
         res: ['op_res'], now: 'Orifice bore', out: '440px',
+        gate: [{ ids: ['op_N2'], on: function () { return false; }, why: 'Recorded and sent on to Gas Orifice; the Z-factor here does not use it' }],
         left: [{ head: 'Target and run', cols: 2, ids: ['op_q', 'op_D', 'op_P', 'op_T'] }, { head: 'DP transmitter', cols: 2, ids: ['op_urv', 'op_des', 'op_lo', 'op_hi'] }, { head: 'Gas', cols: 2, ids: ['op_SG', 'op_CO2', 'op_H2S', 'op_N2'] },
             { fold: 'Site and base', key: 'base', cols: 2, ids: ['op_patm', 'op_sgb', 'op_Tb', 'op_Pb'] }],
         short: { op_D: 'Meter run ID', op_P: 'Static pressure', op_urv: 'Range, 0 to', op_des: 'Design DP (% of range)', op_SG: 'Gas gravity (air = 1)', op_patm: 'Local atmospheric pressure', op_Pb: 'Base pressure' },
@@ -13850,7 +13851,7 @@ function mix(a, b) { return Object.assign({}, a, b); }
 function page(set, state, x) { return Object.assign({ kind: 'page', set: set, tol: 0.002, expectState: state }, x); }
 var CJ = { cj_sithp: 3500, cj_fwhp: 3000, cj_fwht: 110, cj_qg: 10, cj_qw: 2, cj_pck: 1000, cj_psep: 1000, cj_tamb: 60, cj_sg: 0.65, cj_h2s: 0, cj_co2: 0, cj_n2: 0, cj_qo: 0, cj_sgw: 1.05, cj_wbasis: 'free', cj_jt: 'ise', cj_htr: 'yes', cj_thtr: 90, cj_tsep: '', cj_psvsep: 1440, cj_whclass: '5000', cj_haz: 'yes', cj_supgas: 'air',
 cj_margin: 10, cj_fjt: 1.1, cj_thsrc: 'tm', cj_method: 'auto', cj_cond: 'buk', cj_pmpct: 10, cj_pmabs: 100, cj_ratebasis: 'credible', cj_days: 5, cj_psup: 100, cj_nlines: 1, cj_pt_1: 'wh', cj_chem_1: 'meoh', cj_basis_1: 'wt_water', cj_dose_1: '', cj_lean_1: 100, cj_sgc_1: 0.796, cj_pump_1: 'air_liquid', cj_q0_1: 30, cj_ratio_1: 100, cj_vcyc_1: 1, cj_tank_1: 275 };
-return { guides: { cheminj: { route: 'cheminj', reviewed: 'v6.6', reviewedSrc: 'fb89e463', units: 'dual',
+return { guides: { cheminj: { route: 'cheminj', reviewed: 'v6.6', reviewedSrc: '8d2a6f42', units: 'dual',
 keywords: ['methanol', 'MEG', 'pump', 'dosing', 'scavenger', 'triazine', 'corrosion inhibitor', 'demulsifier', 'downhole injection', 'capillary', 'drawdown', 'calibration', 'SPM', 'ppm'],
 purpose: 'Plans the injection of hydrate inhibitor, H2S scavenger and treating chemicals: rate, pump setting, pressure and stock for each line.',
 notDocumented: [{ pattern: '^cj_[a-z0-9]+_[2-6]$', why: 'lines 2 to 6 have the fields of line 1' }, { pattern: '^(wts_t_|cj_tile_)', why: 'the tabs and the tiles' }, { id: 'cj_chart_line', why: 'the chart follows the tile' }],
@@ -14438,7 +14439,7 @@ refs: [{ std: 'AGA Report No. 3 / API MPMS Ch. 14.3', note: 'orifice flow equati
 shots: [{ id: 'view', view: 'both', alt: 'AGA-3 page: fields at the left, rate and factors at the right', caption: 'The page as it opens', callouts: [{ sel: '#a_dP', n: 1 }, { sel: '#a_pD', n: 2 }] },
 { id: 'res', view: 'desktop', target: '#a_res', alt: 'Flow Results, Intermediate Values and the factors', caption: 'Results for the values the page opens with', callouts: [{ sel: '#a_res .rbox', n: 3 }] }] },
 
-orifice: { route: 'orifice', reviewed: 'v6.6', reviewedSrc: '3461a178', units: 'dual', keywords: ['plate', 'bore', 'beta', 'DP cell', 'plate change', 'transmitter range'],
+orifice: { route: 'orifice', reviewed: 'v6.6', reviewedSrc: 'a888de10', units: 'dual', keywords: ['plate', 'bore', 'beta', 'DP cell', 'plate change', 'transmitter range'],
 purpose: 'Picks the orifice bore that keeps the differential inside your window of the transmitter range at a target gas rate.',
 notDocumented: [{ id: 'op_calc', why: 'the page calculates after every entry; the button has no place on the screen' }],
 topics: [{ id: 'orifice', title: 'Orifice plate selection', alias: ['page'],
@@ -14624,7 +14625,7 @@ example: { title: 'A larger margin', set: mix(HY, { wts_hydrate_safety: 10 }), s
 check: page(mix(HY, { wts_hydrate_safety: 10 }), { 'hydrate.nodes.1.injection_rate_cc_min': 32333.9, 'hydrate.nodes.3.injection_rate_cc_min': 72935.8 }) },
 problems: ['The state says No water entered~Free water and gas rate are zero. Type at least one of them.', 'The values stand on another page already~**Take from ▾** copies them from the simulator, the test sheet or [[lineheat]]. **Send to ▾** brings yours to [[cheminj]].'] }] },
 
-pipelife: { route: 'pipelife', reviewed: V, reviewedSrc: 'd1c854ee', units: 'dual', keywords: ['erosion', 'sand', 'wall thickness', 'MAWP', 'remaining life', 'elbow'],
+pipelife: { route: 'pipelife', reviewed: V, reviewedSrc: '6732751d', units: 'dual', keywords: ['erosion', 'sand', 'wall thickness', 'MAWP', 'remaining life', 'elbow'],
 purpose: 'How long each pipe between wellhead and flare lasts against sand erosion, and whether its wall still holds the pressure.',
 notDocumented: [{ pattern: '^wts_pl_seg[1-5]_(mat|nps|sch|len|pseg|tseg|meas|minspec|fail|dp|dt)$', why: 'the other rows of the table, explained at the first row' }, { id: 'wts_pl_import', why: 'button of the old page: its values come with Take from' }, { pattern: '^wts_t_', why: 'the tabs' }],
 boldExempt: ['Enter', 'Undo'], refs: [{ std: 'DNV-RP-O501 (2015)', note: 'sand erosion in bends and straight pipe' }, { std: 'Salama (2000)', note: 'sand erosion in elbows' }, { std: 'ASME B31.3', note: 'allowable pressure' }, { std: 'ASME B36.10M', note: 'schedules and walls' }],
@@ -15806,7 +15807,7 @@ var LIQ = ['Commodity~pv_grp~~Crude oil~The table the liquid belongs to. The wro
 'Observed gravity~pv_api~a~32.5~As read on the hydrometer. Do not correct it: the page does.', 'Hydrometer temperature~pv_th~t~75~Of the oil in the hydrometer jar, not of the line.',
 'Equilibrium vapour pressure~pv_pe~p~0~Zero for oil that does not boil at {{0|pressureG}}. For live oil the pressure at which it starts to give gas.',
 'Round per MPMS 12.2~pv_round~~On~Rounds factors and volumes as the standard asks for a ticket. Leave it on.'];
-return { guides: { proving: { route: 'proving', reviewed: 'v6.6', reviewedSrc: 'cb0b4fa2', units: 'dual',
+return { guides: { proving: { route: 'proving', reviewed: 'v6.6', reviewedSrc: '794702c3', units: 'dual',
 keywords: ['meter factor', 'prover', 'repeatability', 'CTL', 'CPL', 'NSV', 'ticket', 'net standard volume', 'S&W', 'meter pulses'],
 purpose: 'Meter factor from prover runs, the volume of a ticket, the oil rate factor by factor, and its uncertainty.',
 notDocumented: [{ id: 'pv_calc', why: 'the page calculates after every entry; the button has no place on the screen' }, { id: 'pv_copy', why: 'stands in Take from now' }, { id: 'pv_addrun', why: 'button, described in the quick start' }], boldExempt: ['Enter', 'Tab'],
@@ -15900,7 +15901,7 @@ function sw(id, target, alt, caption, args, more, co, mask) { var o = { id: id, 
 function F(p, l) { return l.map(function (r) { var a = r.split('~'); return [a[1], p + a[0], '', a[2], a[3]].join('~'); }); }      // rows 'id~label~default~text'
 function flow(n) { return { kind: 'flow', name: n }; }      // done on the page by tests/_help63-keys.js
 var A1 = 'Load example well A-1: Save ▾, **Start…**, **Example wells**.', PH = 'A length marked ≈ is a placeholder: enter the real one.';
-return { guides: { schematic: { route: 'schematic', reviewed: 'v6.4', reviewedSrc: '084b01f2', units: 'dual',
+return { guides: { schematic: { route: 'schematic', reviewed: 'v6.4', reviewedSrc: 'e2e02285', units: 'dual',
 keywords: ['well schematic', 'wellbore diagram', 'completion', 'casing', 'tubing', 'tally', 'packer', 'test string', 'assembly'],
 purpose: 'Draws a well to depth from its casing, strings and tools, with a [[glossary#tally|tally]], checks, a drawing sheet and assembly records.',
 notDocumented: [['^wsb_d_s_d_', 'the other depths of the layout: explained as Conductor shoe'], ['^wsb_(d_(jt|tpl)$|w_(sv[pr]_|fp_|a_(sid|at)$|(l|ln|sf)_.*(name|note|phase|side|size)(_\\d+)?$))', 'names, notes and drawing details beside the rows of the topic; the paste boxes and the forms under Add have their own words'],
@@ -16435,7 +16436,7 @@ function F(l) { return l.map(function (r) { var a = r.split('~'); return [a[1], 
 function ex(title, name, setup, result) { return { title: title, noLoad: 1, setup: setup, result: result, check: { kind: 'flow', name: name } }; }
 function shot(id, view, t, alt, a, sc) { return { id: id, view: view, target: t, alt: alt, caption: alt, setup: [{ action: 'welldynRun', args: a }, { scroll: sc }] }; }
 var GAS = 'The gas example of [[wellperf]]: [[glossary#bean|bean]] 24, separator {{800|pressureG}}, reservoir {{5000|pressureA}}.', OIL = 'The oil example of [[wellperf]]: bean 32, separator {{100|pressureG}}, reservoir {{3000|pressureA}}.';
-return { guides: { welldyn: { route: 'welldyn', reviewed: 'v6.5', reviewedSrc: '624c0794', units: 'dual',
+return { guides: { welldyn: { route: 'welldyn', reviewed: 'v6.5', reviewedSrc: '9d9b33e8', units: 'dual',
 keywords: ['transient', 'liquid loading', 'unloading', 'shut-in', 'start-up', 'gas lift', 'ESP', 'replay', 'simulation in time'],
 purpose: 'Plays the well of Nodal Analysis in time: start-up, choke changes, shut-in, loading and unloading, foamer, cycles, gas lift and ESP.',
 notDocumented: [{ pattern: '^wd_csv_(to|every)$', why: 'explained with From of the same row' }],
@@ -42974,7 +42975,7 @@ integrity: {
         if (!u || !u.classList || !u.classList.contains('wts-eu')) { u = document.createElement('span'); u.className = 'wts-u0 wts-eu rp-skip'; u.setAttribute('data-rp-nosnap', ''); e.parentNode.insertBefore(u, e.nextSibling); } u.textContent = u.title = B.unit || '';
     }
     function _need(e) {                                     // limits of a field, from the ranges of the calculation
-        var q = _rangeFor(e.id), d = /^cj_dose_(\d)$/.exec(e.id); if (!q) return null; if (d && _sv('cj_basis_' + d[1]) === 'wt_water') return ['Line ' + d[1] + ': Rich wt %, below the lean strength,', 0, (Number(_sv('cj_lean_' + d[1])) || 100) - 0.01, 'wt %', { above: true, blank: true }]; var m = /_(\d)$/.test(e.id), lab = _bare(_labelOf(e.id)).replace(/, blank = .*$/, ''); return [(m ? 'Line ' + e.id.slice(-1) + ': ' : '') + lab, q.r[0], q.r[1], '', { blank: m || (e.getAttribute('value') || '') === '' }];
+        var q = _rangeFor(e.id), d = /^cj_dose_(\d)$/.exec(e.id); if (!q) return null; if (d && _sv('cj_basis_' + d[1]) === 'wt_water') return ['Line ' + d[1] + ': Rich wt %, below the lean strength,', 0, (Number(_sv('cj_lean_' + d[1])) || 100) - 0.01, 'wt %', { above: true, blank: true }]; var m = /_(\d)$/.test(e.id), lab = _bare(_labelOf(e.id)).replace(/, blank = .*$/, ''); return [(m ? 'Line ' + e.id.slice(-1) + ': ' : '') + lab, q.r[0], q.r[1], '', { blank: m ? !/^cj_(lean|sgc|q0|ratio|vcyc)_/.test(e.id) : (e.getAttribute('value') || '') === '' }];      // strength, SG and air pump come from the lists: emptied, the calculation takes the value of the list, so the one before stays
     }
     var LSHORT = { pt: 'Injection point', chem: 'Chemical', lean: 'Lean strength', sgc: 'Product SG', eff: 'Utilisation (0–1)', stk: 'Stroke length', heads: 'Heads', pmax: 'Max. discharge P', q0: 'Free flow, full air', ratio: 'Pressure ratio', vcyc: 'Per cycle', tank: 'Tank, usable', act: 'Active content', wat: 'Water in product', peak: 'Peak factor', ve: 'Volumetric eff.', spmmax: 'Maximum SPM', actd: 'Actuator diameter', rod: 'Rod load', dpq: 'Quill allowance', mawp: 'Lowest MAWP', o2: 'Dissolved O2 (ppm)',
         dhcol: 'Column, TVD', dhlen: 'Line length', dhid: 'Smallest bore', dhcv: 'Valve opens at', dhpf: 'Tubing P, flowing', dhpm: 'Tubing P, lowest', dhsi: 'Fluid at shut-in', dhsg: 'Gradient, shut-in', dhsp: 'Shut-in P at depth', dhtc: 'T at depth' };
@@ -58455,7 +58456,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _tab(t) { var F = _frame(); if (F) F.tab(t); }
     function _rules(e) {
         var m = /^pv_(iv|tp|pp|tm|pm)(\d+)$/.exec(e.id); if (m) return m[1] === 'iv' ? ['Meter volume of run ' + m[2], 0, Infinity, '', { above: true, blank: true }] : /t/.test(m[1]) ? [(m[1] === 'tp' ? 'Prover' : 'Meter') + ' temperature of run ' + m[2], -40, 300, '', { blank: true }] : [(m[1] === 'pp' ? 'Prover' : 'Meter') + ' pressure of run ' + m[2], 0, 3000, '', { blank: true }];
-        if (/^pv_u_/.test(e.id)) return [U_NAME[e.id] + ' U95', 0, Infinity, '%', { blank: true }];
+        if (/^pv_u_/.test(e.id)) return [U_NAME[e.id] + ' U95', 0, Infinity, '%'];
         return RULES[e.id];
     }
     var U_NAME = { pv_u_iv: 'Indicated volume', pv_u_mf: 'Meter factor', pv_u_tl: 'Line temperature', pv_u_api: 'Observed API', pv_u_bsw: 'BS&W', pv_u_shr: 'Shrinkage', pv_u_pl: 'Line pressure' };

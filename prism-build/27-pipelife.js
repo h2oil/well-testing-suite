@@ -773,8 +773,8 @@
     // must not read 3447. The rest is padding, border and the step arrows. The lists hold "Flexible hose" and "SCH 160". Below
     // the width where all twelve columns fit the table scrolls sideways.
     var CH = { len: 6.5, p: 7.5, t: 5.5, wt: 6.5 };       // 30.7848 m · 103421.4 kPa(g) = 15,000 psig · 121.11 °C · 17.1196 mm
-    function _numCell(id, val, step, min, ch) {
-        return '<td><input type="number" id="' + id + '" step="' + step + '"' +
+    function _numCell(id, val, step, min, ch, title) {
+        return '<td><input type="number" id="' + id + '" step="' + step + '"' + (title ? ' title="' + title + '"' : '') +
                (min != null ? ' min="' + min + '"' : '') + ' value="' + val + '"' +
                ' style="width:100%;min-width:calc(' + ch + 'ch + 28px)"></td>';
     }
@@ -786,7 +786,7 @@
             '<td><select id="' + p + 'mat" style="width:100%;min-width:calc(6.3em + 33px)">' + _materialOptions(seg.material) + '</select></td>' +
             '<td><select id="' + p + 'nps" style="width:100%;min-width:calc(1.2em + 33px)">' + _npsOptions(seg.nps_in) + '</select></td>' +
             '<td><select id="' + p + 'sch" style="width:100%;min-width:calc(4.1em + 33px)">' + _scheduleOptions(seg.sch) + '</select></td>' +
-            _numCell(p + 'len', seg.length_ft, 1, 0, CH.len) +
+            _numCell(p + 'len', seg.length_ft, 1, 0, CH.len, 'For your record: the life does not depend on the length') +
             _numCell(p + 'pseg', seg.p_seg_psig, 10, 0, CH.p) +
             _numCell(p + 'tseg', seg.t_seg_F, 5, -50, CH.t) +
             _numCell(p + 'meas', seg.measured_WT_in, 0.001, 0, CH.wt) +
@@ -975,7 +975,7 @@
     function _segName(i) { return DEFAULT_SEGMENTS[i].label.replace('->', '→'); }
     function _rule(e) {
         if (String(e.value).trim() === '' && !(e.validity && e.validity.badInput) && PL_TYP[e.id] !== undefined) return ['', -Infinity, Infinity, '', { blank: true }];      // an emptied field: _refill
-        var m = /^wts_pl_seg(\d+)_(\w+)$/.exec(e.id); return m && PL_NAMES[m[2]] ? [_segName(+m[1]) + ': ' + PL_NAMES[m[2]], /^(tseg|dt)$/.test(m[2]) ? -50 : 0, Infinity] : PL_RULES[e.id];
+        var m = /^wts_pl_seg(\d+)_(\w+)$/.exec(e.id); return m && PL_NAMES[m[2]] ? [_segName(+m[1]) + ': ' + PL_NAMES[m[2]], /^(tseg|dt)$/.test(m[2]) ? -50 : 0, Infinity, '', { above: /^(meas|minspec|fail|dp)$/.test(m[2]) }] : PL_RULES[e.id];
     }
     // An emptied field gets its typical value back at once: that is what the calculation takes for it. The min-spec wall follows the pipe size of the row. A
     // measured wall has no typical value: it is refused, and the one before stands again (review of 6.6, F1-3). A design pressure given back counts as entered by nobody.
@@ -1174,7 +1174,11 @@
                 // was = the source before the edit that is going on: a value typed with a unit and taken back (Esc in the box of
                 // 22-units.js) leaves the default a number nobody entered
                 (function (n) {
-                    var was = _dpSrc[n], mark = function (e) { _dpSrc[n] = 'typed'; if (e.type === 'change') was = 'typed'; };
+                    var was = _dpSrc[n], bad = false, mark = function (e) {
+                        if (e.type === 'change' && !(parseFloat(e.target.value) > 0)) { bad = true; _dpSrc[n] = was; return; }      // refused (0, empty): the value before comes back, and with it where it was from
+                        if (bad) { _dpSrc[n] = was; bad = e.type !== 'change'; return; }
+                        _dpSrc[n] = 'typed'; if (e.type === 'change') was = 'typed';
+                    };
                     el.addEventListener('focus',  function () { was = _dpSrc[n]; });
                     el.addEventListener('input',  mark);
                     el.addEventListener('change', mark);
