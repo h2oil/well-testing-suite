@@ -145,6 +145,10 @@ module.exports = {
   hydrate: { kit: true, skip: ['example', 'edge'], free: ['wts_hydrate_q', 'wts_hydrate_qw', 'wts_hydrate_sg', 'wts_hydrate_safety'], own: [
     ['glycol, a target', PERF('WTS_hydrate_temp', { wts_hydrate_inhib: 'meg', hy_tgt_1: 30 })], ['a rate too small', PERF('WTS_hydrate_temp', { wts_hydrate_inj_1: 500 })], ['cold and high', PERF('WTS_hydrate_temp', { wts_hydrate_inhib: 'methanol', hy_dn_P_1: 4500, hy_dn_T_1: -10 })],
     ['no free water', PERF('WTS_hydrate_temp', { wts_hydrate_qw: 0 })], ['little gas', PERF('WTS_hydrate_temp', { wts_hydrate_q: 5 })]] },
+  cheminj: { kit: true, skip: ['example', 'edge'], free: ['cj_sithp', 'cj_fwhp', 'cj_fwht', 'cj_qg', 'cj_qw', 'cj_pck', 'cj_psep', 'cj_tamb'], own: [
+    ['three lines, glycol, downhole', PERF('calcChemInj', { cj_nlines: '3', cj_chem_1: 'meg', cj_pt_3: 'dh', cj_dhcol_3: 6000, cj_dhlen_3: 6200, cj_dhid_3: 0.18, cj_dhpf_3: 3300, cj_chart_line: '2' })],
+    ['another pump, a calibration', PERF('calcChemInj', { cj_pump_1: 'pneu_plunger', cj_cal_ml: 120, cj_cal_s: 60, cj_cal_set: 20 })], ['user temperatures, advanced', PERF('calcChemInj', { cj_jt: 'user', cj_tck: 38, cj_h2s: 40, cj_lean_1: 85, cj_tank_1: 500 })],
+    ['a mistake', PERF('calcChemInj', { cj_sg: 9 })], ['put right, one line', PERF('calcChemInj', { cj_sg: 0.7, cj_nlines: '1', cj_qo: 300 })]] },
   // ── end lane F1 ──
   // the inlet temperature stands in °F since 6.6 and is stored in °C as before: it is entered by its stored value on both sides
   heater: { free: ['ih_ti'], own: [['inlet 24 °C', PERF('calcHeater', { ih_ti: 24 })]] },

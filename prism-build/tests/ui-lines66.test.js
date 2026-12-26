@@ -8,7 +8,7 @@
 //   FL6  Chemical Injection: one tile per line, the picked line alone speaks, lines added and taken out, a search or an error opens tab and line
 'use strict';
 const F = require('./_ui63-frame'), WP = 'V66F1';
-const ROUTES = ['lineheat', 'pipesz', 'pipelife', 'hydrate'];
+const ROUTES = ['lineheat', 'pipesz', 'pipelife', 'hydrate', 'cheminj'];
 const go = (app, r) => { app.hook.nav(r); app.flush(1200); };
 const model = (app) => { const m = JSON.parse(JSON.stringify(app.win.WTS_reportModel.page({}))); return JSON.stringify([m.title, m.inputs, m.results], (k, v) => (k === 'src' || k === 'w' || k === 'h' || k === 'series' ? undefined : v)); };
 const tables = (app) => { const d = app.win.WTS_pageResults(); return JSON.stringify([d.inputs, d.results]) + app.win.WTS_resultsToCSV(d).replace(/\d{4}-\d\d-\d\d[ T][\d:.Z]*/g, ''); };
@@ -86,6 +86,18 @@ module.exports = [
       enter(app, 'hy_dn_P_1', ''); assert.strictEqual(shown(app, 'hy_dn_P_1'), '885'); enter(app, 'hy_dn_P_1', '-20'); assert.strictEqual(shown(app, 'hy_dn_P_1'), '885'); enter(app, 'hy_dn_T_1', '75'); assert.strictEqual(q('rec_1'), '0.0', 'the design follows the outlet');
       assert.ok(app.$('hy_up_P_2').closest('.hy-ups') && !app.$('hy_up_P_0').closest('.hy-ups')); assert.match(text(app.$('hy_lines')), /⚠ The 5 °F margin is below/);
       app.click(app.$('pgk_hydrate_send')); app.click(app.$('pgk_hydrate_send').nextElementSibling.querySelector('button')); app.flush(300); app.click(app.find('.wts-take-f .wts-b--main')); app.flush(50); assert.strictEqual(F.stored(app, app.$('cj_qg')), '25'); assert.strictEqual(F.stored(app, app.$('cj_pck')), '885');
+    },
+  },
+  {
+    name: 'FL6 Chemical Injection: one tile per line; the picked line alone shows its fields, results and messages; lines are added and taken out; a jump to a field opens its tab and its line', wp: WP,
+    run(app, assert) {
+      app.flush(5); const W = app.win; go(app, 'cheminj'); const K = () => W.WTS_pageKit.get('cheminj'), off = (e) => !!e.closest('.wts-pane-off'), tile = (n) => app.$('cj_tile_' + n), L = () => W.WTS_state.cheminj.result.lines;
+      assert.strictEqual(K().panes.id(), 'lines'); assert.ok(!tile(1).hidden && tile(2).hidden); assert.match(text(tile(1)), /1 · .* gal\/d/); app.click(app.$('cj_addline')); app.flush(100); assert.strictEqual(F.stored(app, app.$('cj_nlines')), '2'); assert.ok(!tile(2).hidden); assert.strictEqual(tile(2).getAttribute('aria-selected'), 'true');
+      assert.ok(off(app.$('cj_line_1')) && !off(app.$('cj_line_2'))); assert.ok(off(app.$('cj_rb_line_1')) && !off(app.$('cj_rb_line_2'))); assert.strictEqual(app.$('cj_chart_line').value, '2');
+      const said = () => text(app.$('cj_line_say')); app.click(tile(1)); const one = said(); app.click(tile(2)); assert.notStrictEqual(said(), one); L()[1].verdicts.filter((v) => v.level !== 'ok').forEach((v) => assert.ok(said().indexOf(v.text.slice(0, 60)) >= 0, v.text));
+      K().tab('pump'); assert.ok(!off(app.$('cj_rb_line_2')) && !off(app.$('cj_chart_pump')) && off(app.$('cj_chart_hyd'))); app.click(tile(1)); assert.strictEqual(K().panes.id(), 'pump', 'on Pump the tile picks the line and stays there'); K().tab('stream');
+      W.WTS_panes.reveal(app.$('cj_tank_2'), { focus: true }); assert.strictEqual(K().panes.id(), 'lines'); assert.strictEqual(tile(2).getAttribute('aria-selected'), 'true'); assert.ok(!off(app.$('cj_tank_2')));
+      enter(app, 'cj_sg', '9'); assert.strictEqual(shown(app, 'cj_sg'), '0.65'); app.click(app.$('pgk_cheminj_more')); app.click(Array.from(app.$('pgk_cheminj_more').nextElementSibling.querySelectorAll('button')).find((x) => /Take out line 2/.test(text(x)))); app.flush(100); assert.strictEqual(F.stored(app, app.$('cj_nlines')), '1'); assert.ok(tile(2).hidden); assert.strictEqual(tile(1).getAttribute('aria-selected'), 'true'); K().tab('lines'); assert.ok(!off(app.$('cj_line_1')));
     },
   },
 ];
