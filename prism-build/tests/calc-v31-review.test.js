@@ -73,7 +73,8 @@ module.exports = [
     wp: 'V31',
     run(app, assert) {
       go(app, 'flare');
-      setAll(app, { fl_flow: 10, fl_nhv: 1000, fl_mw: 20, fl_eff: 100, fl_H: 5, fl_D: 0.5, fl_F: 0.2, fl_tau: 1, fl_W: 0, fl_Wd: 0, fl_Ta: 15 });
+      setAll(app, { fl_flow: 10, fl_nhv: 1000, fl_mw: 20, fl_eff: 100, fl_F: 0.2, fl_tau: 1, fl_W: 0, fl_Wd: 0 });
+      Object.entries({ fl_H: 5, fl_D: 0.5, fl_Ta: 15 }).forEach(([id, v]) => app.win.WTS_units.applyCanonical(app.el(id), v));      // 6.6: stored in m and °C as before, on the screen in the unit of the header
       press(app, 'calcFlare');
       // Q = 10e6/24 scf/h × 1000 Btu/scf = 4.16667e8 Btu/h = 122,113 kW = 1.22113e8 W
       const QkW = 10e6 / 24 * 1000 * 0.000293071, QW = 10e6 / 24 * 1000 * 0.29307107;

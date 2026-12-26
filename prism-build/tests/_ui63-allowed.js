@@ -14,8 +14,27 @@ module.exports = [
   { route: 'turbmeter', at: /^page\./, reason: 'what stands on the page is the new form itself: groups of fields, the hard stops as check lines', section: '5.1' },
   { route: 'flowline', at: /^page\./, reason: 'what stands on the page is the new form itself: three tabs, strip, answers, short tables', section: '5.2' },
   { route: 'flowline', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the charts of the report have the size they have on the page, which is the height left on the screen (they were 600 x 320 and 600 x 260)', section: '3.10, 5.2' },
-  { route: 'heater', at: /^page\.fields\.\d+$/, text: /^ih_ti \| /, reason: 'the inlet temperature is shown in the unit of the header; stored, calculated and reported in °C as before', section: '5.0 item 5' },
   // ── end aga3, tank, flowline ──
+  // ── lane P1 of 6.6 (separation, flare and relief) ──
+  { route: 'sephand', at: /^page\./, reason: 'what stands on the page is the new form itself: three tabs, strip, answers, tables in the unit of the header', section: '5.5' },
+  { route: 'sephand', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the picture of the vessel has the size it has on the page (it was 320 x 220)', section: '3.10, 5.5' },
+  { route: 'sephand', at: /^run\.shown$/, reason: 'the hash of the text with the size of the picture in it (line above); inputs, results and methods have equal hashes', section: '3.10, 5.5' },
+  { route: 'flare', at: /^page\./, reason: 'what stands on the page is the new form itself: two tabs, one drawing at a time, one table with the distances in the unit of the header', section: '5.5' },
+  { route: 'flare', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the two drawings have the size they have on the page, which is the height left on the screen (they were 560 and 460 px high)', section: '3.10, 5.5' },
+  { route: 'flare', at: /^((model|json)\.inputs\.1\.items\.[01]\.unit|csv@\d+)$/, reason: 'stack tip height and tip diameter carry the unit "m" they are stored in as unit of the row (Unit column of the CSV and JSON files); label, value and printed report are the same (the host reads the unit of a field with a stored unit from the field, of all others from the label, where one letter alone does not count)', section: '5.5' },
+  { route: 'flare', at: /^run\.(inputs|run)$/, reason: 'the hashes over the inputs with that unit in them; the hashes of results and methods are equal', section: '5.5' },
+  { route: 'flare', at: /^run\.shown$/, reason: 'the hash of the text with the size of the drawings in it (line above); inputs, results and methods have equal hashes', section: '3.10, 5.5' },
+  { route: 'dispersion', at: /^page\./, reason: 'what stands on the page is the new form itself: answers, the limits side by side, the chart before its table', section: '5.5' },
+  { route: 'dispersion', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the chart of the report has the size it has on the page (it was 600 x 340)', section: '3.10, 5.5' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_page_prv\.tabs\.0$/, reason: 'the tab that is open when the page is left; this check opens every tab of the new page and not those of the old one', section: '5.5' },
+  { route: 'dispersion', at: /^run\.shown$/, reason: 'the hash of the text with the size of the chart in it (line above); inputs, results and methods have equal hashes', section: '3.10, 5.5' },
+  { route: 'prv', at: /^page\./, reason: 'what stands on the page is the new form itself: fields left, the letter first in the result, its line marked in the table', section: '5.5' },
+  { route: 'seprate', at: /^page\./, reason: 'what stands on the page is the new form itself: fields left, the reason of the verdict as a line', section: '5.5' },
+  { route: 'sep', at: /^page\./, reason: 'what stands on the page is the new form itself: fields left, result right', section: '5.5' },
+  { route: 'flamearr', at: /^page\./, reason: 'what stands on the page is the new form itself: fields left, result right; the temperature in the unit of the header', section: '5.5' },
+  { route: 'heater', at: /^page\./, reason: 'what stands on the page is the new form itself: three groups of fields, result right; both temperatures in the unit of the header', section: '5.5' },
+  { route: 'flareghg', at: /^page\./, reason: 'what stands on the page is the new form itself: four components on a line, the total in the heading, the basis as a fold', section: '5.5' },
+  // ── end P1 ──
   // ── wellperf (lane C1) ──
   // The report holds the inputs of the whole well since 6.5 and no longer only those of the step that was open: tests/_ui63-cases.js reads the old page step by
   // step and compares every heading with all its lines. What is left:

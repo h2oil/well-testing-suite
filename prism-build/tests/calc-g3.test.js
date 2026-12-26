@@ -24,6 +24,7 @@ function setv(app, id, v) {
   if (!el) throw new Error('missing input #' + id);
   const U = app.win.WTS_units, cat = el.getAttribute('data-wts-unit-cat');      // 6.6: a field that stores °C and shows °F takes its stored value here
   if (cat && U.storedUnit(cat) && isFinite(parseFloat(v))) { U.applyCanonical(el, v); el.dispatchEvent(new app.win.Event('change', { bubbles: true })); return; }
+  if (el.closest('.wts-strip') && el.tagName !== 'SELECT') { el.value = String(v); el.dispatchEvent(new app.win.Event('change', { bubbles: true })); app.flush(5); return; }      // 6.6: a cell of the strip counts when it is finished
   if (el.tagName === 'SELECT') app.select(el, String(v)); else app.input(el, String(v));
 }
 function setAll(app, map) { Object.keys(map).forEach((k) => setv(app, k, map[k])); }

@@ -258,7 +258,7 @@ module.exports = [
       const a = W.WTS_state.seprate;
       app.hook.nav('sephand'); app.flush(10);
       for (const [k, v] of Object.entries({ sh_service: '2', sh_orient: 'H', sh_mist: 'no', sh_id: 36, sh_len: 10, sh_nll: 50, sh_hhll: 80, sh_p: 500, sh_t: (100 - 32) / 1.8,
-        sh_zmode: 'auto', sh_qbasis: 'bopd', sh_qo: 3000, sh_qg: 5, sh_gsg: 0.75, sh_api: 35, sh_bsw: 5, sh_foam: 'low', sh_emul: 'low' })) app.el(k).value = String(v);
+        sh_zmode: 'auto', sh_qbasis: 'bopd', sh_qo: 3000, sh_qg: 5, sh_gsg: 0.75, sh_api: 35, sh_bsw: 5, sh_foam: 'low', sh_emul: 'low' })) if (k === 'sh_t') W.WTS_units.applyCanonical(app.el(k), v); else app.el(k).value = String(v);      // 6.6: stored in °C, shown in °F
       W.calcSepHandling(); app.flush(10);
       const b = W.WTS_state.sephand;
       for (const f of ['Z', 'K', 'V_allow', 'V_gas', 'rho_gas', 'rho_liq', 'V_liq_ft3', 'retOil_min']) assert.near(b[f], a[f], 1e-6 * Math.abs(a[f]), 'same ' + f + ' on both pages');
@@ -331,7 +331,7 @@ module.exports = [
       assert.within(jtPerPsi, 0.03, 0.08, 'J-T cooling per psi in the natural-gas band: ' + jtPerPsi);
       assert.ok(/Minimum outlet temperature for the J-T target/.test(app.el('ih_res').textContent));
       // An outlet colder than the target is a ✗ with the duty at the target.
-      app.el('ih_to').value = '25'; W.calcHeater();
+      W.WTS_units.applyCanonical(app.el('ih_to'), 25); W.calcHeater();      // 6.6: stored in °C, on the screen in °F
       const t = app.el('ih_res').textContent;
       assert.ok(/✗ Outlet below the J-T target/.test(t) && /Process duty at the J-T target/.test(t), t.slice(-300));
     },

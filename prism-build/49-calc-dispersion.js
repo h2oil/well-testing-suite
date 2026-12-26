@@ -483,7 +483,8 @@
                 data: [{ x: xF, y: Math.log10(FLOOR) }, { x: xF, y: Math.log10(r.limits.h2sIdlh) }] });
         }
         try {
-            draw(cv, ds, { xLabel: 'Distance downwind (' + _lab('length', 'ft') + ')', yLabel: 'log10 concentration (ppm)', xMin: 0, xDec: 0, yDec: 1 });
+            var put = function (c) { draw(c, ds, { xLabel: 'Distance downwind (' + _lab('length', 'ft') + ')', yLabel: 'log10 concentration (ppm)', xMin: 0, xDec: 0, yDec: 1 }); };
+            if (G.WTS_pageKit) G.WTS_pageKit.chart(cv, put); else put(cv);
         } catch (e) { /* decorative */ }
     }
 
@@ -610,6 +611,7 @@
             '</div></div>';
         _tag(UNITS);
         var root = _byId('ds_root');
+        if (G.WTS_processForms) G.WTS_processForms.dispersion(root);      // 6.6: the form of the page (48-calc-pk-process.js)
         if (root && root.addEventListener) {
             root.addEventListener('change', function (e) {
                 if (e && e.target && /^ds_/.test(e.target.id || '')) G.calcDispersion();

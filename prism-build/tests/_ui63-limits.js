@@ -63,20 +63,20 @@ module.exports = {
     h2sroe: { '1440x900': 1.1, '1280x720': 1.4, '1366x768': 1.4, '1366x633': 1.7 },
     wellkill: { '1440x900': 3.5, '1280x720': 4.9, '1366x768': 4.4, '1366x633': 5.1 },
     complfluids: { '1440x900': 1.1, '1280x720': 1.5, '1366x768': 1.5, '1366x633': 1.6 },
-    sep: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
-    seprate: { '1440x900': 1.1, '1280x720': 1.5, '1366x768': 1.5, '1366x633': 1.6 },
-    sephand: { '1440x900': 4.2, '1280x720': 5.5, '1366x768': 5.2, '1366x633': 5.9 },
-    heater: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.2 },
+    sep: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: fields left, results right
+    seprate: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: fields left, results right
+    sephand: { '1440x900': 1, '1280x720': 1.1, '1366x768': 1.1, '1366x633': 1.2 },      // 6.6: each of the three tabs
+    heater: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: fields left, results right
     vessel: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     tank: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },      // 6.6: five cards
     pumpsz: { '1440x900': 1.1, '1280x720': 1.4, '1366x768': 1.4, '1366x633': 1.6 },
     arc: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     aircomp: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
-    flare: { '1440x900': 2.6, '1280x720': 3.5, '1366x768': 3.5, '1366x633': 3.9 },
-    flareghg: { '1440x900': 1.2, '1280x720': 1.5, '1366x768': 1.5, '1366x633': 1.8 },
-    dispersion: { '1440x900': 1.7, '1280x720': 2.1, '1366x768': 2.1, '1366x633': 2.5 },
-    prv: { '1440x900': 1.2, '1280x720': 1.5, '1366x768': 1.4, '1366x633': 1.7 },
-    flamearr: { '1440x900': 1, '1280x720': 1.1, '1366x768': 1.1, '1366x633': 1.3 },
+    flare: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: each of its tabs
+    flareghg: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: fields left, results right
+    dispersion: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: fields left, results right
+    prv: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: each of its tabs
+    flamearr: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: fields left, results right
     gascalc: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     fluid: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     gaspvt: { '1440x900': 2.1, '1280x720': 2.7, '1366x768': 2.7, '1366x633': 3.1 },
@@ -105,8 +105,6 @@ module.exports = {
       elec: { small: 4 },
       esdhi: { small: 2 },
       esdlo: { small: 2 },
-      flare: { small: 6 },
-      flareghg: { small: 1 },
       gasdeliv: { small: 4 },      // the four tabs of the hub: 27 px high on touch, a matter of the kit
       gaslift: { small: 4 },
       gensz: { small: 16 },
@@ -119,11 +117,7 @@ module.exports = {
       oilipr: { small: 4 },
       prism: { small: 5 },      // the buttons of the plot switch: 34 px in their box of 36 px
       proving: { small: 18 },
-      prv: { small: 3 },
       schematic: { small: 2 },      // Undo and × in the status line: 34 px in a line of 36 px
-      sep: { small: 3 },
-      sephand: { small: 3 },
-      seprate: { small: 3 },
       units: { small: 1 },
       vdrop: { small: 4 },
       wellos: { small: 11 },

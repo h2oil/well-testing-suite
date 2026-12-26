@@ -64,7 +64,6 @@ module.exports = {
   wells: { skip: ['example', 'second', 'edge'] },
   // efficiency and transmissivity x 1.1 are refused; the page then draws a picture with that sentence only, and whether the report takes such a
   // nearly empty picture hangs on its width (in 6.2.1 too)
-  flare: { free: ['fl_eff', 'fl_tau'], tabs: 3 },
   // ── wts (lane A) ──
   // the lists stand in another order since 6.4: `edge` takes the leg in service on both pages, `lists` sets the others by name
   wts: { wait: 1500, free: ['wts_dsRating'], own: [['lists', '[["wts_dsRating","15000"],["wts_ck2Pos","midcoil"],["wts_bypass","1"],["wts_sepByDest","line"],["wts_lpNps","4"],["wts_nps3","4"],["wts_sch3","80"],["wts_lineLaw","bb"],["wts_ckLaw","sachdeva"]].forEach(function (x) { var e = document.getElementById(x[0]); e.value = x[1]; if (e.selectedIndex < 0) throw new Error(x[0]); e.dispatchEvent(new Event("change", { bubbles: true })); });']] },
@@ -134,9 +133,22 @@ module.exports = {
     ['coupled, a mistake', PERF('calcFlowline', { fl_tmode: 'heat', fl_api: '' })], ['a long line, more water', PERF('calcFlowline', { fl_api: 32, fl_qw: 2500, fl_pwh: 900, fl_w4_len: 900, fl_w4_id: 2.9, fl_w4_dz: 10 })],
     ['too little pressure', PERF('calcFlowline', { fl_tmode: 'linear', fl_pwh: 260 })]] },
   // the inlet temperature stands in °F since 6.6 and is stored in °C as before: it is entered by its stored value on both sides
-  heater: { free: ['ih_ti'], own: [['inlet 24 °C', PERF('calcHeater', { ih_ti: 24 })]] },
   // ── pages with tabs of their own ──
-  prv: { tabs: 3 }, fluid: { tabs: 2 }, units: { tabs: 9 }, integrity: { tabs: 5 },
+  // ── lane P1 of 6.6 (separation, flare and relief) ──
+  sephand: { kit: true, skip: ['example', 'edge'], free: ['sh_t', 'sh_vlimg', 'sh_vliml', 'sh_vlimt', 'sh_vlimd', 'sh_qg', 'sh_qo', 'sh_bsw', 'sh_p', 'sh_pd'], own: [['vertical, two phases, total liquid', PERF('calcSepHandling', { sh_service: '2', sh_orient: 'V', sh_mist: 'no', sh_qbasis: 'blpd', sh_qo: 1500, sh_qg: 22, sh_foam: 'med' })],
+    ['passes with a warning', PERF('calcSepHandling', { sh_service: '4', sh_orient: 'H', sh_mist: 'yes', sh_foam: 'low', sh_qbasis: 'bopd', sh_qo: 900, sh_qg: 2, sh_gpcv: 4, sh_gline: 4, sh_gqty: '2', sh_zmode: 'manual', sh_zman: 0.88, sh_t: 25, sh_vlimg: 25 })]] },
+  flare: { kit: true, skip: ['example', 'edge'], free: ['fl_flow', 'fl_nhv', 'fl_eff', 'fl_tau', 'fl_H', 'fl_D', 'fl_V', 'fl_W', 'fl_Ta'], own: [['25 MMscfd, 20 m, 10 m/s from 270', PERF('calcFlare', { fl_flow: 25, fl_H: 20, fl_W: 10, fl_Wd: 270 })], ['a level of its own', 'document.getElementById("fl_cl").value = "15.77"; window.addFlareThreshold();'],
+    ['heavy gas, wide tip', PERF('calcFlare', { fl_flow: 60, fl_nhv: 1350, fl_mw: 26, fl_D: 0.6, fl_F: 0.3, fl_Ta: 38, fl_eta: 5 })], ['side view', 'document.getElementById("fl_t2").click();'], ['3D again', 'document.getElementById("fl_t1").click();']] },
+  prv: { kit: true, skip: ['example', 'edge'], own: [['balanced, fire case', PERF('calcPRVgas', { pg_vtype: 'balanced', pg_op: '21', pg_pb: 90, pg_rd: 'yes_cert' })], ['too large', PERF('calcPRVgas', { pg_w: 900000 })], ['steam', 'document.getElementById("prvt2").click();' + PERF('calcPRVsteam', { ps_type: 'sup', ps_t: 620, ps_w: 22000 })],
+    ['liquid, not certified', 'document.getElementById("prvt3").click();' + PERF('calcPRVliquid', { pl_cert: 'no', pl_mu: 80 })], ['inlet line', 'document.getElementById("prvt4").click();' + PERF('calcPRVinlet', { pi_id: 4.026, pi_rd: 'yes' })], ['gas again', 'document.getElementById("prvt1").click();' + PERF('calcPRVgas', { pg_w: 42000 })]] },
+  seprate: { kit: true, skip: ['example', 'edge'], own: [['vertical with a pad, Z typed', PERF('calcSepRate', { sr_orient: 'V', sr_mist: 'yes', sr_z: 0.9, sr_foam: 'med', sr_qg: 14 })], ['a field empty', PERF('calcSepRate', { sr_qo: '' })], ['long enough', PERF('calcSepRate', { sr_qo: 1500, sr_orient: 'H', sr_len: 15, sr_foam: 'low', sr_qg: 5, sr_z: '' })]] },
+  sep: { kit: true, skip: ['example', 'edge'], own: [['by height', PERF('calcSepRetention', { sp_basis: 'hh', sp_lvl: 25 })], ['a field empty', PERF('calcSepRetention', { sp_q: '' })]] },
+  flamearr: { kit: true, skip: ['example', 'edge'], free: ['fa_t'], own: [['in line, mesh, warm', PERF('calcFlameArr', { fa_type: 'il', fa_elem: 'mesh', fa_t: 45, fa_q: 2500 })], ['nothing fits', PERF('calcFlameArr', { fa_q: 90000, fa_dp: 0.1 })], ['own K', PERF('calcFlameArr', { fa_q: 800, fa_dp: 1, fa_elem: 'user', fa_k: 14 })]] },
+  heater: { kit: true, skip: ['example', 'edge'], free: ['ih_ti', 'ih_to'], own: [['inlet 24 °C', PERF('calcHeater', { ih_ti: 24 })], ['gas and a choke behind it', PERF('calcHeater', { ih_qg: 8, ih_pdn: 300, ih_p: 1400, ih_burn: '2' })], ['hot enough', PERF('calcHeater', { ih_to: 90, ih_gsg: 0.7 })], ['outlet below inlet', PERF('calcHeater', { ih_to: 20 })]] },
+  dispersion: { kit: true, skip: ['example', 'edge'], own: [['over the limits', PERF('calcDispersion', { ds_so2: 6000, ds_h2s: 60, ds_heat: 60, ds_cls: 'C' })], ['calm', PERF('calcDispersion', { ds_u10: 3, ds_cls: 'A' })], ['cold vent', PERF('calcDispersion', { ds_src: 'vent', ds_so2: 0, ds_h2s: 90, ds_u10: 8, ds_cls: 'F', ds_hs: 12 })], ['own limits', PERF('calcDispersion', { ds_lht: 5, ds_lhi: 50 })]] },
+  flareghg: { kit: true, skip: ['example', 'edge'], own: [['sour gas, liquid too', PERF('calcFlareGHG', { fe_h2s: 4, fe_c1: 78, fe_qo: 300, fe_gwp: 'ar6' })], ['total off', PERF('calcFlareGHG', { fe_co2: 12 })], ['all carbon', 'var e = document.getElementById("fe_ox1"); e.checked = true; e.dispatchEvent(new Event("change", { bubbles: true })); window.calcFlareGHG();'], ['a field empty', PERF('calcFlareGHG', { fe_hrs: '' })]] },
+  // ── end P1 ──
+  fluid: { tabs: 2 }, units: { tabs: 9 }, integrity: { tabs: 5 },
   bottomsup: { tabs: 1 },
   // ── live data: nothing is entered, no device is asked ──
   modbus: { skip: ['example', 'second', 'edge'] },
