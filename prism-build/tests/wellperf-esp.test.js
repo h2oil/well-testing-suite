@@ -30,6 +30,7 @@
 const S = require('./_wellperf-shapes');
 
 const WP = 'WP26';
+// ES15 (6.5): the advice of the range flags is the way the solve goes. Until 6.4 it said the opposite (upthrust: more stages; downthrust: fewer stages or a lower frequency)
 const app = (ctx) => S.sharedApp(ctx);
 const run = (job) => { let s, n = 0; do { s = job.step(); n++; } while (!s.done && n < 2000); return job.result(); };
 const txt = (e) => String(e && e.textContent || '').replace(/\s+/g, ' ').trim();
@@ -358,6 +359,17 @@ module.exports = [
       for (let i = 0; i < 2; i++) { A.click(A.find('[data-act="example"][data-ex="oil"]')); A.flush(30); }      // 6.5: the well was changed, so the first press asks
       assert.ok(A.el('wp_lift').value === 'none' && /wp-off/.test(A.el('wpe_rescard').className), 'Oil example: natural flow, pump card hidden');
       assert.strictEqual(A.consoleErrors().length, 0, 'no console errors: ' + A.consoleErrors().slice(0, 2).join(' | '));
+    },
+  },
+  {
+    name: 'ES15 up- and downthrust: every step the message names brings the pump back towards its range, and the message fits its line',
+    wp: WP, opts: false,
+    run(_a, assert, ctx) {
+      const G = app(ctx).win, at = (o, bean) => { const M = espWell(G, Object.assign({ natSep: false, visc: false }, o)); if (bean) M.surface.choke.bean64 = bean; const r = solve(G, M); assert.ok(r.ok, JSON.stringify(o) + ' ' + r.code); const L = r.lift; return { x: (L.Qin - L.range.qMin) / (L.range.qMax - L.range.qMin), say: (L.flags.find((f) => /THRUST/.test(f.code)) || {}).msg || '' }; };
+      const up = at({ stages: 400 }), down = at({ stages: 80 }, 24); assert.ok(up.x > 1 && /upthrust/.test(up.say) && down.x < 0 && /downthrust/.test(down.say));
+      [[/fewer stages/, { stages: 330 }], [/a lower frequency/, { stages: 400, freq: 54 }], [/a smaller bean/, { stages: 400 }, 20]].forEach(([w, o, b]) => { assert.match(up.say, w); assert.ok(at(o, b).x < up.x - 0.02, w + ' moves it to the left'); });
+      [[/more stages/, { stages: 95 }], [/a higher frequency/, { stages: 80, freq: 68 }], [/a larger bean/, { stages: 80 }, 28]].forEach(([w, o, b]) => { assert.match(down.say, w); assert.ok(at(o, b || 24).x > down.x + 0.02, w + ' moves it to the right'); });
+      [up, down].forEach((q) => assert.ok(q.say.length < 290 && /\.$/.test(q.say), q.say));
     },
   },
 ];
