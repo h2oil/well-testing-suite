@@ -17,8 +17,7 @@ boldExempt: [],
 refs: ['Bourdet, D. et al. (1989) — pressure derivative with the superposition time', 'Papatzacos (1987) — geometric skin of a well that is open in part'],
 related: ['prism', 'historian', 'oilipr', 'wellperf'],
 shots: [
-{ id: 'view', view: 'desktop', target: null, alt: 'Build-up Surveillance with the oil example loaded: gauge pressure left, rates right, the whole record under them', caption: 'Data, with the oil example', setup: [{ action: 'buildupDemo', args: 'oil' }] },
-{ id: 'view', view: 'phone', target: null, alt: 'The same page on a phone', caption: 'Data on a phone', setup: [{ action: 'buildupDemo', args: 'oil' }] },
+{ id: 'view', view: 'both', target: null, alt: 'Build-up Surveillance with the oil example loaded: gauge pressure, rates and the whole record under them', caption: 'Data, with the oil example', setup: [{ action: 'buildupDemo', args: 'oil' }] },
 { id: 'well', view: 'desktop', target: '#bu_card_well', alt: 'Well and fluid: twelve fields in rows', caption: 'Well and fluid', setup: [{ action: 'buildupDemo', args: 'oil' }, { click: '[data-wts-tab="well"]' }] },
 { id: 'res', view: 'desktop', target: '#bu_s_S5', alt: 'Trend: the skin against time with the two alert limits, k under it, the alerts at the right', caption: 'Trend of the oil example', setup: DEMO }],
 topics: [
