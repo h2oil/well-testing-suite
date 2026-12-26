@@ -470,7 +470,7 @@
     function _wb(id, label, cls, attr) { return '<button type="button" class="wts-b' + (cls ? ' ' + cls : '') + '"' + (id ? ' id="' + id + '"' : '') + (attr || '') + '>' + _esc(label) + '</button>'; }
     function _menuHtml(id, label, attr, cls) { return '<span class="wts-m"' + (attr || '') + '>' + _wb(id, label + ' ▾', cls) + '<div class="wts-p"></div></span>'; }
     function _markup() {
-        var nd = ' data-no-decimal-comma', np = ' data-no-persist', pane = function (id) { return ' data-wts-pane="' + id + '"'; };
+        var nd = ' data-no-decimal-comma', np = ' data-no-persist', pane = function (id) { return ' data-wts-pane="' + id + '"' + (id === 'settings' ? '' : ' data-help="' + id + '"'); };      // a card names the help topic of its tab
         return '<div id="bu_root" data-help="data">' + CSS +
             '<div class="wts-top"><div class="wts-bar rp-skip" id="bu_bar"><div id="bu_progress" class="is-soft" role="status" aria-live="polite"></div>' +
             _menuHtml('bu_take_btn', 'Take from', ' data-more="rare"') + _menuHtml('bu_send_btn', 'Send to', ' data-more="rare"') + _menuHtml('bu_more_btn', 'More', '', 'wts-more') + _wb('bu_run', 'Analyse', 'wts-b--main') + '</div>' +
@@ -929,7 +929,7 @@
         if (_st.missingTests && (id === 'S4' || (id === 'S1' && !sec._fb))) inner = '<div class="bu-detail-missing" style="color:var(--yellow)">⚠ ' + _esc(_cut(DETAIL_MISSING, 296)) + '</div>' + inner;
         if (FOLD_REP[id]) vh = true;
         if (fold) inner = _fold('bu_f_' + id, id === 'S3' ? 'Events, rates by day' : sec.title || id, inner);
-        return '<div class="rbox' + (fold ? ' bu-foldbox' : '') + '" id="bu_s_' + _esc(id) + '" data-sec="' + _esc(id) + '" data-wts-pane="' + (PANE_OF[id] || 'report') + '">' +
+        return '<div class="rbox' + (fold ? ' bu-foldbox' : '') + '" id="bu_s_' + _esc(id) + '" data-sec="' + _esc(id) + '" data-wts-pane="' + (PANE_OF[id] || 'report') + '" data-help="' + (PANE_OF[id] || 'report') + '">' +
             (id === 'S9' || id === 'S1' ? _wb('', 'Show evidence', 'bu-evb rp-skip', ' data-act="evidence"') : '') + '<div class="rbox-title' + (vh ? ' wts-vh' : '') + '" tabindex="-1">' + t + '</div>' + inner + '</div>';
     }
     var FOLD_REP = { S2: 1, S6: 1, S10: 1, S12: 1 }, _foIs = {};      // ⑥: long lists; only the first one is open, on a phone none, until somebody opens them
@@ -2843,6 +2843,7 @@
         var d = _byId('bu_dlg');
         if (!d) return;
         _dlgCtx = { ctx: ctx, opener: opener || null };
+        d.setAttribute('data-help', ctx.kind === 'findings' ? 'review' : 'tests');
         var title = _byId('bu_dlg_title'), body = _byId('bu_dlg_body'), act = _byId('bu_dlg_act');
         var pairs = [], gz = _gaugeZone();
         var tl = _byId('bu_dlg_time'), tlw = tl && tl.closest ? tl.closest('.fg-item') : null, tll = tlw && tlw.querySelector ? tlw.querySelector('label') : null;
@@ -2895,7 +2896,7 @@
         _dlgCtx = null;
         if (d) {
             if (typeof d.close === 'function' && d.open) { try { d.close(); } catch (e) { /* attribute below */ } }
-            d.removeAttribute('open');
+            d.removeAttribute('open'); d.removeAttribute('data-help');
         }
         var op = c && c.opener;
         if (op && op.isConnected === false && op.getAttribute) {   // the row may have been re-rendered: find its new button
