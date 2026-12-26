@@ -273,8 +273,7 @@ module.exports = [
       sys(app, 'metric');
       go(app, 'welldyn'); app.win.WTS_welldyn_page.build(); app.flush(20);
       const P = app.win.WTS_welldyn_page;
-      const opt = Array.from(app.el('wd_ev_type').options).find((o) => o.value === 'psep');
-      assert.match(String(opt.textContent), /kPa\(g\)/, 'event type label: ' + opt.textContent);
+      app.select('wd_ev_type', 'psep'); assert.match(String(app.el('wd_ev_v').closest('.fg-item').querySelector('label').textContent), /^Value \(kPa\(g\)\)$/, 'the unit of an event stands at its value (6.5)');
       assert.strictEqual(app.el('wd_ct').getAttribute('data-wts-unit-cat'), 'compressibility', 'c_t tagged');
       app.input('wd_ev_t', '1'); app.select('wd_ev_type', 'psep'); app.input('wd_ev_v', '5515.81');
       app.click(app.find('[data-act="evadd"]')); app.flush(10);

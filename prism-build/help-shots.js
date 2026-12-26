@@ -284,12 +284,14 @@ const ACTIONS = {
     const x = a || {}, ex = String(x.ex || 'oil');
     await s.page.evaluate(() => { window.confirm = () => true; if (typeof window.WTS_nav !== 'function') throw new Error('WTS_nav missing'); window.WTS_nav('wellperf'); });
     await s.advance(500);
-    await mustClick(s, '#pgBody [data-act=example][data-ex=' + ex + ']', 'Well Performance example ' + ex);
+    // the examples stand in a menu, the design card on another step of Nodal Analysis (6.5): both are pressed where they are
+    const press = async (sel, what) => { if (!await s.page.evaluate((q) => { const e = document.querySelector(q); if (e) e.click(); return !!e; }, sel)) throw new Error(what + ' not found: ' + sel); };
+    await press('#pgBody [data-act=example][data-ex=' + ex + ']', 'example of Nodal Analysis ' + ex);
     await until(s, () => s.page.evaluate(() => { const M = window.WTS_wp_model && window.WTS_wp_model.read(); return !!(M && M.res && M.res.pr > 0); }), 'the Well Performance example', 60000);
     if (ex === 'gl') {
       // the example designs the valves (a Job); "Use this design" installs them in the well model
       await until(s, () => s.page.evaluate(() => { const b = document.querySelector('#wpg_dcard [data-act="wpg_use"]'); return !!b && !b.disabled; }), 'the gas-lift valve design', 120000);
-      await mustClick(s, '#wpg_dcard [data-act="wpg_use"]', 'Use this design');
+      await press('#wpg_dcard [data-act="wpg_use"]', 'Use this design');
       await until(s, () => s.page.evaluate(() => { const M = window.WTS_wp_model.read(); return ((M.lift && M.lift.gl && M.lift.gl.valves) || []).length > 0; }), 'the installed valves', 30000);
     }
     await s.page.evaluate(() => window.WTS_nav('welldyn'));

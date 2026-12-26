@@ -391,12 +391,6 @@
     for (var i = 0; i < STRIPS.length; i++) if (STRIPS[i].el.contains(el)) return STRIPS[i].committed(el) || null;
     return LASTF && LASTF.el === el && el.closest && el.closest('[data-entry]') && shown(el) !== LASTF.now.v ? { v: LASTF.now.v, memo: LASTF.now.memo } : null;
   }
-  if (HAS) D.addEventListener('wts:unit-system-changed', function () { STRIPS.forEach(function (s) { if (here(s.el)) s.units(); }); if (LASTF) LASTF = { el: LASTF.el, prev: null, now: grab(LASTF.el) }; });      // the value remembered for the field with the focus was in the old unit
-  // the value that is set while another one is being typed, for the autosave; null = what stands in the field is set. A page whose rows wait for Enter too says so with data-entry on their root.
-  function committed(el) {
-    for (var i = 0; i < STRIPS.length; i++) if (STRIPS[i].el.contains(el)) return STRIPS[i].committed(el) || null;
-    return LASTF && LASTF.el === el && el.closest && el.closest('[data-entry]') && shown(el) !== LASTF.now.v ? { v: LASTF.now.v, memo: LASTF.now.memo } : null;
-  }
   function asSet(fn) { return STRIPS.filter(function (s) { return s.together && here(s.el) && s.waiting().length; }).reduce(function (f, s) { return function () { return s.asSet(f); }; }, fn)(); }      // a calculation that did not come from the strip
   // leave: true = the page or the well is left (said to the help panel first: an example it put into the fields goes out; a page adds to detail.left what was typed there
   // and never counted, as the line of the schematic does), 'units' = the unit system changes

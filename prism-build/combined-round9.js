@@ -26,7 +26,6 @@
 //   • 48-calc-help-metering
 //   • 48-calc-help-overview
 //   • 48-calc-help-process
-//   • 48-calc-help-production
 //   • 48-calc-help-safety
 //   • 48-calc-help-simcourse
 //   • 48-calc-help-start
@@ -39,6 +38,7 @@
 //   • 48-calc-help-t-process
 //   • 48-calc-help-t-schematic
 //   • 48-calc-help-t-start
+//   • 48-calc-help-t-welldyn
 //   • 48-calc-help-t-wellperf
 //   • 48-calc-help-t-wells
 //   • 48-calc-help-t-wts
@@ -12471,7 +12471,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "units": "view-d 1280 800 fb494e76,view-p 780 1688 fb0e167d",
     "vdrop": "view-d 1280 800 668354e8,view-p 780 1688 3b64f807",
     "vessel": "view-d 1280 800 b10e8827,view-p 780 1688 1f91d29a",
-    "welldyn": "gl-d 1280 800 f91d606b,run-d 1280 800 da600ad1,wb-p 512 752 c21391bb",
+    "welldyn": "gl-d 1280 800 a74fca56,run-d 1280 800 be03e8cf,wb-p 592 552 6179a31f",
     "wellkill": "res-d 509 240 4bd21b64,view-d 1280 800 5e8648cc,view-p 780 1688 f8a472ac",
     "wellos": "modbus-d 1014 153 9e919a25,spread-d 694 210 8b6adfbb,view-d 1280 800 f089dd06,view-p 780 1688 881806d5",
     "wellperf": "env-d 611 296 9a570149,esp-d 611 285 776a38e2,esp-p 764 586 fa72afaf,gld-d 611 258 247225fa,ltab-d 611 273 eb9f7a38,sys-d 611 466 463b27b9,wells-d 611 228 f0467cfc",
@@ -12963,94 +12963,6 @@ return { guides: g };
 })();
 
 // ─── END 48-calc-help-process ─────────────────────────────────────────────
-
-
-// ═══════════════════════════════════════════════════════════════════════
-// ─── BEGIN 48-calc-help-production ───────────────────────────────────────────
-// ═══════════════════════════════════════════════════════════════════════
-// Help content: Production & Reservoir (HELP-GUIDE-PLAN §4). Data only; built on the first Help open.
-(function () {
-'use strict';
-var G = (typeof window !== 'undefined') ? window : globalThis;
-G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
-G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
-G.WTS_helpContent.factories.push({ group: 'production', routes: ['welldyn'], build: function () {
-var V = 'v3.3.2', NC = 'the Calculate button';
-function sel(n, s) { return { sel: s, n: n }; }
-function inp(label, id, def, text) { var o = { label: label }; if (id) o.id = id; if (def) o.def = def; if (text) o.text = text; return o; }
-function vd(mark, match, text) { return { mark: mark, match: match, text: text }; }
-function o(l, t) { return { label: l, text: t }; }
-function rf(s, n) { var r = { std: s }; if (n) r.note = n; return r; }
-function pre(p) { return function (l, id, d, t) { return inp(l, p + id, d, t); }; }
-var B = pre('bu_');
-function view(alt, co) { return { id: 'view', view: 'both', alt: alt, caption: 'The page as it opens', callouts: co }; }
-function res(target, alt, caption, co, setup) { var o = { id: 'res', view: 'desktop', target: target, alt: alt, caption: caption }; if (co) o.callouts = co; if (setup) o.setup = setup; return o; }
-function crop(id, target, alt, caption, co) { return { id: id, view: 'desktop', target: target, alt: alt, caption: caption, callouts: co }; }
-function open(t) { return { t: 'Select **' + t + '** in **Production & Reservoir**.', shot: 'view' }; }
-function hub(t) { return { t: 'Open the **Well Performance** hub in **Production & Reservoir**, then the **' + t + '** tab.', shot: 'view' }; }
-
-function Y(l, id, d, t) { return inp(l, 'wd_' + id, d, t); }
-function ds(id, view, t, alt, a, sc) { return { id: id, view: view, target: t, alt: alt, caption: alt, setup: [{ action: 'welldynRun', args: a }, { scroll: sc }] }; }
-var PV = 'provisional — not verified against a published example';
-var welldyn = {
-  route: 'welldyn', reviewed: 'v6.5', reviewedSrc: 'fb3e42c1', units: 'dual',
-  keywords: ['transient', 'liquid loading', 'unloading', 'shut-in', 'start-up', 'gas lift', 'ESP', 'replay'],
-  purpose: 'Plays the well of Nodal Analysis in time: start-up, choke changes, shut-in and build-up, loading and unloading, foamer, cycles, gas lift and ESP.',
-  what: ['A 1-D transient model of the well on the same model as [[wellperf]]: no re-entry. Mass of gas, oil and water per cell along MD; pressure from the gradient correlation of the well, and a [[glossary#driftflux|drift flux]] model at low velocity. A steady run settles on the nodal operating point.',
-  'The reservoir is the steady IPR, or a transient radial model with superposition for shut-ins and [[glossary#afterflow|afterflow]]. Methods without a verified published example are labelled ' + PV + ' and are never a default.'],
-  when: ['How does the well start up, and where does it settle?', 'Does a gas well load up after a [[glossary#bean|bean]] change, with [[glossary#fallback|liquid fallback]], and does it recover?', 'Shut-in: afterflow, phase segregation and the build-up.', 'Foamer, [[glossary#intermittent|intermittent production]], gas-lift unloading valve by valve, ESP start-up.'],
-  steps: ['Set the well up in [[wellperf]] or load an example there. Then select Send to ▾, Well Dynamics there, or **Well Dynamics** in the menu. The bar names the well with ✓.',
-  { t: 'In the strip pick a **Scenario** and press Enter. **Set-up** holds the start, the reservoir in time and the events.', shot: 'gl' },
-  { t: '**▶**, **Step** or Space; speed ×1 to ×1000. The tab **Live** shows the values, the wellbore and the charts while the run plays.', shot: 'run' },
-  { t: 'On a phone a switch shows the **Wellbore** or the **Charts**.', shot: 'wb' },
-  'Change the well while it runs: type **Bean**, **Sep P**, **Foamer**, **Lift gas** or **Pump** in the strip and press Enter; **Shut in** closes the well. Each change is an event on the time line.',
-  'Press a moment on the time line to look back; **Continue from here** goes on from it. The flag (or M) twice marks a window.',
-  'The tab **Results** holds the summary and the **Checks**. Save ▾ keeps the run as a replay file, PDF ▾ gives the CSV, **Save case** keeps the scenario.'],
-  inputs: [Y('Preset', 'preset', 'Steady flow'), Y('Start', 'start', 'Steady flow (nodal point)', 'In the strip and Set-up. Or a static well: full of liquid, gas-filled or a liquid level.'), Y('Liquid top (MD)', 'level', null, 'For a liquid level start.'),
-  Y('Duration', 'dur', '4 h'), Y('Cells', 'cells', '60', '20–200 along MD.'), Y('Inflow in time', 'resmode', 'Steady inflow (IPR, default)', 'Transient radial needs k, h, φ, c_t, r_w, r_e (or Take from PRiSM).'),
-  Y('Prior history', 'prior', 'From the start'), Y('Temperature', 'temp', 'Frozen (default)', 'Relaxation: provisional.'), Y('Liquid fallback', 'fallback', 'Off', 'Provisional; on in the gas-well presets.'),
-  Y('Belfroid correction', 'belfroid', 'Off', 'Provisional.'), Y('Back-flow to the formation', 'backflow', 'On', 'Provisional.'), Y('Bean', 'bean', null, 'Strokes the choke in time.'),
-  Y('Foamer concentration', 'foam', '0', 'ppm; 0 = no foamer.'), Y('Lift-gas rate', 'glq', '{{600|gasRateSmall}}'), Y('ESP frequency', 'hz', '60'), Y('Trigger', 'cyc_mode', 'Timer (open / shut times)', 'Intermittent production.')],
-  notDocumented: [{ pattern: '^wd_(play|step|shut|bean_go|psep_go|foam_on|lift_go|esp_go|mark|file|reset|cont|back|marksb|take|send|more|scrub|go_wellperf|tab_\\w+|layer|csv_\\w+|ev_\\w+|case_name|notes)$', why: 'bar, time line, exports, events, cases (the steps)' },
-  { pattern: '^wts_t_welldyn_\\w+$', why: 'the tabs (the steps)' },
-  { pattern: '^wd_(psep|static|liquid|closure|prior_h|k|h|phi|ct|mu|B|rw|re|S|ramp|cyc_\\w+)$', why: 'details of the scenario, reservoir and lift cards' }],
-  outputs: [o('Tiles', 'State of the well, rate, wellhead and bottom-hole pressure, p̄r, rate over critical rate (gas), casing pressure (gas lift), pump intake (ESP), liquid in the well, time. A press opens the chart of the value.'),
-  o('Wellbore', 'The well on its true trajectory, cells coloured by phase, regime, pressure, holdup or velocity; liquid film, droplets and slugs move at the local velocity. Hover for a cell; Close-up for one cell.'),
-  o('Charts', 'Rates and pressures, IPR / VLP with the nodal point and the live point, THP against rate, Depth log, Lift, Close-up.'),
-  o('Run summary', 'Rates, pressures, cumulative volumes, time loading, the build-up, the distance from the nodal point, the state timeline.')],
-  verdicts: [vd('✗', 'set up in Nodal Analysis', 'Open Nodal Analysis and enter the well.'), vd('✗', 'Set up this well', 'The missing items are listed.'), vd('✓', 'from Nodal Analysis', 'The model is complete.'),
-  vd('✓', 'None active so far', 'Only verified methods so far.'), vd('⚠', 'provisional — not verified', 'Listed methods are provisional.'),
-  vd('✓', 'Distance from the nodal operating point', 'Within 2 % rate, 1 % BHP.'), vd('⚠', 'Distance from the nodal operating point', 'Outside 2 % / 1 %, or the run changed the well.'),
-  vd('✓', 'Mass balance error', 'Round-off.'), vd('⚠', 'Mass balance error', 'Report it.'), vd('✓', 'Well state at the end', 'Stable, lifting or running.'), vd('⚠', 'Well state at the end', 'Marginal, loading, heading, dying.'),
-  vd('✗', 'Well state at the end', 'Dead, tripped or stopped.'), vd('✗', 'The run stopped at', 'A time step failed or the engine stopped: the results end there. If an event came just before, **Continue from here** resumes before it without that event; otherwise change the settings and Reset.'),
-  vd('⚠', 'The entered k·h gives', 'The transient reservoir takes its size from the IPR.'), vd('⚠', 'The well model changed', 'Start again with the new one.')],
-  example: { title: 'The Oil example of Nodal Analysis', setup: ['Load **Oil** in Nodal Analysis (bean 32, p̄r {{3000|pressure}}), open Well Dynamics, press **▶** and run to 2 h.'],
-  result: ['Start-up for about 0.2 h, then Stable at {{916|liquidRate}}, BHP {{2542|pressure}}; the nodal point is {{914|liquidRate}} at {{2543|pressure}}: ✓ distance 0.2 % / 0.04 %.'],
-  check: { kind: 'compute', fn: 'WTS_wd_engine.create', input: { fluid: { type: 'oil', api: 35, sgg: 0.65, gor: 500, wc: 0.3, sgw: 1.07, psep_psig: 100, tsep_F: 80 },
-    res: { model: 'pi', pr: 3000, T_F: 200, params: { J: 2 } }, well: { survey: [[0, 0], [8000, 8000]], midPerfMd: 8000, strings: [{ kind: 'tubing', id: 2.441, od: 2.875, topMd: 0, botMd: 8000 }],
-    geo: { points: [[0, 60], [8000, 200]] }, heat: { tht_F: 120 } }, surface: { choke: { present: true, bean64: 32 }, psep_psig: 100, flowline: [{ len: 2000, id: 3, dz: 0 }] } },
-    expect: { ok: true, n: 60, 'R0.op.q': 914.0, 'R0.pwf': 2543.0, 'state.surface.qL': 914.0, 'state.surface.regime': 'critical' } } },
-  parts: [{ id: 'loading', title: 'Gas-well loading and unloading', what: ['Critical velocity per cell, Turner or Coleman by the nodal rule (provisional), with the Belfroid inclination correction as an option. States: stable, unloading, marginal, loading up, dead. With liquid fallback on, the liquid below the critical velocity falls back and builds up; a bean-up or foamer unloads it. See [[task#wdload|the task]].'] },
-  { id: 'shutin', title: 'Shut-in and build-up', what: ['**Shut in** or bean 0 closes the choke or wing valve and stops ESP or lift gas; afterflow, gas rises and liquid settles. With **Transient radial (superposition)** the BHP builds up; Send to ▾ hands it to [[prism]].'] },
-  { id: 'oil', title: 'Start-up and heading', what: ['From a static well (**Start with**: static) the well unloads its column and settles, or dies. A detector flags [[glossary#flowheading|flow heading]] when the wellhead pressure swings with a sustained amplitude (provisional; not seen on the example wells, which settle or die).'] },
-  { id: 'lift', title: 'Gas lift and ESP', what: ['Gas lift: the casing and the installed valves of the design in Nodal Analysis; valves open and close on their pressures and the operating valve steps down (provisional). ESP: the pump curve of the model at the drive frequency, ramp, pump-off, gas lock and underload (provisional). See [[task#wdgl|the task]].'] },
-  { id: 'cycles', title: 'Foamer and cycles', what: ['**Foamer** lowers the surface tension and so the critical rate (provisional). Intermittent production: a timer or pressure programme of shut-ins and reopenings (provisional controller).'] },
-  { id: 'record', title: 'Recorder, files and cases', what: ['Every run is recorded. The CSV has its columns, window and units. A replay file reopens the run with its events; **Save case** keeps the scenario in the well model and the project file.'] }],
-  boldExempt: ['Oil', 'Well Dynamics', '▶', 'Sep P'],
-  tips: ['Start with the steady preset: the run should settle on the nodal point; if not, check the well in Nodal Analysis.'],
-  pitfalls: ['p̄r and BHP are absolute, the wellhead pressure gauge.', 'Provisional methods give trends, not verified numbers.'],
-  refs: [rf('Turner, Hubbard and Dukler (1969)', 'loading'), rf('Coleman et al. (1991)', 'loading'), rf('Belfroid et al. (2008)', 'inclination'), rf('Shi et al. (2005)', 'drift flux'), rf('Thornhill-Craver', 'lift valves')],
-  related: ['wellperf', 'prism', 'gaslift', 'oilipr', 'gasdeliv'],
-  shots: [ds('run', 'desktop', 'viewport', 'Gas example after a choke-back: the strip, the tiles, the wellbore loading up and the rate chart', { ex: 'gas', preset: 'gasload', h: 3, tab: 'rates' }, '#wd_toolbar'),
-  ds('wb', 'phone', '#wd_cv_well', 'On a phone: the wellbore of the same run on its trajectory, with the regime labels and the liquid top', { ex: 'gas', preset: 'gasload', h: 3, tab: 'rates' }, '#wd_cv_well'),
-  ds('gl', 'desktop', 'viewport', 'Gas lift example after 4 h: the unloading strip, casing pressure on the Lift chart and the valves on the wellbore', { ex: 'gl', preset: 'glunload', h: 4, tab: 'lift' }, '#wd_timeline')]
-};
-
-return { guides: { welldyn: welldyn } };
-} });
-})();
-
-// ─── END 48-calc-help-production ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -13752,7 +13664,7 @@ S('wellperf', 'ESP: setting depth, Pump curve, then Target liquid rate and Size 
 { id: 'wdload', title: 'See when my gas well loads up', purpose: 'In time: when the well loads after a choke-back, and what unloads it.', steps: [
 S('wellperf', 'Set up the gas well, or press Examples ▾, Gas-condensate well. Check that it has a rate.', 'operating point'),
 S('welldyn', 'Scenario Gas-well loading, ▶ at ×1000 (bean halved at 1 h). Watch the state and Rate / critical rate ([[welldyn#loading|loading]]).', 'time to loading, critical rate'),
-S('welldyn', 'Type a larger Bean or 1000 ppm Foamer in the strip: it unloads. The flag marks the window, PDF ▾ gives the CSV.')] },
+S('welldyn', 'Type a larger Bean in the strip: it unloads. The flag marks the window, PDF ▾ gives the CSV.')] },
 { id: 'wdgl', title: 'Unload a gas-lift well step by step', purpose: 'Valve by valve from a killed well to lifting.', steps: [
 S('wellperf', 'Examples ▾, Gas-lift well: the valve design runs by itself. Then press Use this design: the valves are in the well.', 'installed valves'),
 S('welldyn', 'Scenario Gas-lift unloading, ▶; the Lift chart shows the casing pressure and the operating valve stepping down ([[welldyn#lift|Gas lift and ESP]]).', 'operating valve, casing pressure'),
@@ -15410,6 +15322,175 @@ limits: ['Settings belong to the device and are not in a project file. Standard 
 })();
 
 // ─── END 48-calc-help-t-start ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-help-t-welldyn ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// Help topics (docs/UI-PLAN.md 6.1, 6.2): Well Dynamics, 10 topics. The tabs, tiles, charts and boxes of the page name them with data-help.
+// Rows: topicOf() in 49-calc-help.js; tests/help-topics.test.js opens every tab and compares; the worked examples are done on the page by tests/_help63-keys.js.
+(function () {
+'use strict';
+var G = (typeof window !== 'undefined') ? window : globalThis;
+G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
+G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
+G.WTS_helpContent.factories.push({ group: 't-welldyn', routes: ['welldyn'], build: function () {
+function F(l) { return l.map(function (r) { var a = r.split('~'); return [a[1], a[0] && 'wd_' + a[0], '', a[2], a[3]].join('~'); }); }      // rows 'id~label~default~text'
+function ex(title, name, setup, result) { return { title: title, noLoad: 1, setup: setup, result: result, check: { kind: 'flow', name: name } }; }
+function shot(id, view, t, alt, a, sc) { return { id: id, view: view, target: t, alt: alt, caption: alt, setup: [{ action: 'welldynRun', args: a }, { scroll: sc }] }; }
+var GAS = 'The gas example of [[wellperf]]: [[glossary#bean|bean]] 24, separator {{800|pressureG}}, reservoir {{5000|pressureA}}.', OIL = 'The oil example of [[wellperf]]: bean 32, separator {{100|pressureG}}, reservoir {{3000|pressureA}}.';
+return { guides: { welldyn: { route: 'welldyn', reviewed: 'v6.5', reviewedSrc: '6be684fc', units: 'dual',
+keywords: ['transient', 'liquid loading', 'unloading', 'shut-in', 'start-up', 'gas lift', 'ESP', 'replay', 'simulation in time'],
+purpose: 'Plays the well of Nodal Analysis in time: start-up, choke changes, shut-in, loading and unloading, foamer, cycles, gas lift and ESP.',
+notDocumented: [{ pattern: '^wd_csv_(to|every)$', why: 'explained with From of the same row' }],
+boldExempt: ['Continue from here', 'Close the replay', 'Re-run and compare', 'Start from a static well', 'Start again with the new one', 'Reset to apply', 'Load it', 'Keep the run', 'Send it', 'Undo', 'Marks ▾', 'Lift gas', 'Pump', 'Open'],
+refs: [{ std: 'Turner, Hubbard and Dukler (1969)', note: 'critical rate' }, { std: 'Coleman et al. (1991)', note: 'critical rate at low pressure' }, { std: 'Belfroid et al. (2008)', note: 'inclined wells' }, { std: 'Shi et al. (2005)', note: 'drift flux' }, { std: 'Thornhill-Craver', note: 'gas through lift valves' }],
+related: ['wellperf', 'prism', 'gaslift', 'oilipr', 'gasdeliv'],
+shots: [shot('run', 'desktop', 'viewport', 'Gas example after a choke-back: the strip, the tiles, the wellbore loading up and the rate chart', { ex: 'gas', preset: 'gasload', h: 3, tab: 'rates' }, '#wd_toolbar'),
+shot('wb', 'phone', '#wd_cv_well', 'On a phone: the wellbore of the same run on its trajectory, with the regime labels and the liquid top', { ex: 'gas', preset: 'gasload', h: 3 }, '#wd_cv_well'),
+shot('gl', 'desktop', 'viewport', 'Gas lift example after 4 h: the strip, casing pressure on the Lift chart and the valves on the wellbore', { ex: 'gl', preset: 'glunload', h: 4, tab: 'lift' }, '#wd_timeline')],
+topics: [
+
+{ id: 'live', title: 'Play the well', alias: ['run', 'play'], shots: ['run', 'wb'], keywords: ['play', 'pause', 'speed', 'time line', 'look back', 'keyboard', 'mark'],
+quick: ['Set the well up in [[wellperf]], or load an example there. This page uses the same well, nothing is typed twice.', 'Choose a **Scenario** in the strip. It is loaded at once and sets start, events and run time. Over a recorded run the page asks first.', 'Pick a speed, for example **×300**, and press **▶**.',
+'Watch the tiles, the **Wellbore** and the charts. **Shut in** at the right end closes the well.', 'Press a moment on the coloured time line to look back at it.', 'Open **Results** and read the **Checks** before you use a number.'],
+inputs: F(['~▶ or ❚❚~~Plays and pauses. It first sets what still waits in the strip. At the end of a run it goes on for the same time again.', '~×1 to ×1000~×60~Seconds of the well per second on your clock. ×1000 plays an hour in under four seconds, if the device can follow.',
+'~Step~~One step of the calculation, from parts of a second up to a minute. For a close look at an opening or a closing.', '~Reset~~Starts again from 0:00:00. The run is not lost: **Undo** in the message brings it back. If you played a new one since, the two change places.', '~Shut in or Open~~Closes or opens the well at the present moment. The word says what a press does. Paused, it acts when you press ▶.',
+'scrub~Timeline~~The coloured bar. Press or drag to look back. Strip, tiles and drawings then show that moment. The strip is locked while you look.', '~Continue from here~~Goes on from the moment you look at. The run after it goes, so the button asks once.', '~Back to …~~Returns to the end of the run and unlocks the strip.',
+'~⚑~~Marks a window: press at its start and again at its end. **Marks ▾** then lists it, with a CSV button of its own.', '~Send to ▾~~Hands a build-up at the end of the run to [[prism]].', '~More ▾~~Marks, **Save as case…** and the way to Nodal Analysis.']),
+outputs: ['The clock~Time of the well since the start of the run, in hours, minutes and seconds.', 'Grey text~What was done to the well last, and from when. It stands in the bar, in a narrow window beside the time line. “at Play” means that it waits for ▶.', 'Orange ring on ▶~A change waits. Press ▶ to see what it does.', 'Colours of the time line~One colour per well state. The names are explained under Well states.'],
+verdicts: ['✗~Set up this well~The well is not complete. Open Nodal Analysis and enter what the line names.', '✗~No stable operating point~The well cannot flow steadily like this. Press **Start from a static well**, or change [[glossary#bean|bean]], separator or well.',
+'✗~The run stopped at~A step failed and the results end there. **Continue from here** goes on before the last event, without it. With no event before it, change the settings and press **Reset**.', '⚠~The well model changed~The run still has the old well. Press **Start again with the new one**.'],
+method: ['The well is cut into cells along its length. Gas, oil and water move from cell to cell, and the mass is checked at every step.', 'Fluid, inflow, pipe sizes, survey, choke and lift are those of [[wellperf]]. A steady run therefore settles on the operating point of that page.',
+'Keys: Space play or pause, a point for one step, S shut in or open, M mark.', 'More keys: + and − for the speed, ← and → look back, [ and ] the next chart.'],
+limits: ['One well at a time, and no injection wells.', 'Pressure waves are not modelled: do not use it for water hammer or surge.', 'The run is lost when the page is loaded again. Keep it with **Save ▾**, see [[welldyn#cases]].', 'The run pauses when you leave the page or hide the window.', 'The last digit depends a little on the speed, because the steps are cut differently.'],
+example: ex('A gas well is choked back', 'live', [GAS, 'Scenario **Gas-well loading**, speed ×1000, ▶ until 2 h.'], ['The well is Stable at {{7491|gasRateSmall}} until the [[glossary#bean|bean]] goes from 24 to 12 at 1:00:00.', 'Two minutes later the state is Loading up. At 2 h it makes about {{2256|gasRateSmall}} at a [[glossary#fwhp|THP]] of {{3454|pressureG}}.']),
+problems: ['The well does not flow after ▶~Look at the button at the right end. When it reads **Open**, the well is still shut: press it.', 'The run is slower than the speed I chose~The tile Time shows what the device reaches. Fewer grid cells help, see [[welldyn#setup]].', 'The strip is locked~You look at a past moment, or a replay file is open. Press Back to the end of the run, or close the replay.', 'I want the run of before~Press **Undo** in the message. It brings back run and inputs together.'],
+related: ['welldyn:strip', 'welldyn:states', 'welldyn:results', 'wellperf'] },
+
+{ id: 'strip', title: 'Scenario and driving values', keywords: ['bean', 'separator pressure', 'preset', 'run time', 'waiting value'],
+quick: ['Choose a **Scenario** first: it replaces start, events and run time.', 'Type a new **Bean** or **Sep P**. The numbers wait and nothing happens yet.', 'Press Enter once: all waiting numbers are set at one moment of the run.', 'Watch the charts. The change stands as an event under **Set-up**, **Events**.', 'Wrong number? Esc gives the old one back while it waits.'],
+inputs: F(['preset~Scenario~Steady flow~A ready run. Over a recorded run the page asks first: **Load it** or **Keep the run**.', '~Steady flow~~2 h without a change. Do this one first: it must stand on the nodal point.', '~Bean-up steps~~Starts two sizes under your [[glossary#bean|bean]], then one size up each hour. 4 h.', '~Shut-in build-up~~Shut in at 2 h, 10 h in all. With the reservoir values entered the pressure builds up as in a real test.',
+'~Gas-well loading~~The bean goes to half or less at 1 h, and liquid may fall back. 8 h.', '~Foamer~~1,000 ppm of foamer from 4 h on, 10 h in all.', '~Intermittent~~2 h open and 2 h shut, three times. 12 h.', '~Gas-lift unloading~~A killed well is opened with lift gas. Needs a gas lift well. 12 h.', '~ESP start~~A well full of water is opened and the pump runs up. Needs a well with a pump. 2 h.',
+'bean~Bean~your well~Choke size in 64ths of an inch, 0 to 128. A smaller bean raises THP and BHP and lowers the rate. 0 shuts the well at the choke. A well without a choke shows “no choke”.', 'foam~Foamer~0~Gas wells only. Parts per million of the water, 0 = off. See [[welldyn#lift]].', 'glq~Lift gas~your well~Gas lift wells only. Rate into the casing head, 0 = off.', 'hz~Pump~your well~Wells with a pump. Speed from 30 to 90 Hz, 0 = off.',
+'psep~Sep P~your well~Gauge pressure of the separator. A choke at critical flow does not feel it: then nothing moves until it is high enough.', 'dur~Run for~4 h~Length of the run, 0.02 to 10,000 h. A longer time changes no number of the run.']),
+outputs: ['The numbers in the strip~What the well runs with now. They follow scheduled events, and at a past moment they show that moment.', 'Set~Shown while numbers wait. It does the same as Enter.'],
+verdicts: ['⚠~meant for a gas well~The scenario runs, but an oil well has no critical rate. Take another one.', '⚠~Set gas lift in Nodal Analysis~The well has no gas lift. Choose it there under Lift, then load the scenario again.', '⚠~Set an ESP in Nodal Analysis~The well has no pump. Choose it there under Lift, then load the scenario again.',
+'⚠~No gas-lift valves designed~The gas enters at one point. For valve by valve, design valves in Nodal Analysis and press Use this design there.', '⚠~foamer acts only on a loading well~Take **Gas-well loading** and set the foamer before the bean is cut at 1 h.', '⚠~Transient reservoir needs~The shut-in runs with the steady inflow. Enter the values it names, see [[welldyn#reservoir]].', '⚠~Not used in this run~An event asks for something this well does not have. Choose a scenario for this well.'],
+method: ['While the run plays, a number waits until you press Enter. While it stands, ▶ and Step set the waiting numbers too.', 'Each number becomes an event at the present moment. The choke moves over some seconds, not at once.', 'A number outside its limits is refused with a sentence, and the old one comes back.'],
+limits: ['The well itself is changed in [[wellperf]] only. A bean typed here does not change the bean there.'],
+example: ex('Does the separator pressure matter?', 'strip', [GAS, 'Scenario **Steady flow**, ▶ to 2 h. Then set **Sep P** to {{1200|pressureG}}, play half an hour, and to {{2500|pressureG}} for another half hour.'], ['At {{1200|pressureG}} nothing changes: {{7491|gasRateSmall}}. The flow through the choke is critical.', 'At {{2500|pressureG}} the rate falls to {{6009|gasRateSmall}} and the BHP rises to {{4516|pressureA}}.']),
+problems: ['I chose the scenario that stands there already, and nothing changed~It is not loaded twice. Choose another one and then this one, or set the fields back under **Set-up**.', 'Nothing happens after I typed a number~It waits. Press Enter, or ▶ when the run stands.', 'I picked a scenario and the page asks something~A run is recorded. Load it takes its place; **Undo** brings it back.', 'My cell is not there~Foamer, lift gas and pump show only on a well that can use them. On the phone press the button that shows all values.'],
+related: ['welldyn:events', 'welldyn:lift', 'wellperf'] },
+
+{ id: 'states', title: 'Well states, tiles and wellbore', alias: ['loading', 'wellbore', 'tiles'], keywords: ['stable', 'loading up', 'marginal', 'dead', 'dying', 'heading', 'critical rate', 'liquid loading', 'flow regime', 'liquid level'],
+quick: ['Read **State** first: it says in one word what the well does.', 'On a gas well look at **Rate / critical**. Below 0.9 the well loads up, above 1.1 it lifts its liquid.', 'Watch **Liquid in well**. A number that keeps growing kills the well in the end.', 'Point at the **Wellbore**, or press a cell for its **Close-up**.', 'Press the tile of a rate or a pressure to open its chart.'],
+inputs: F(['layer~Colour by~Phase~What the colours of the well show. Phase: gas, oil and water. Flow regime: bubble, slug, annular and so on. Holdup: the share of liquid. Pressure and Velocity as a scale.']),
+outputs: ['State~The well state, with the bean under it. A new state must last 2 minutes before it shows; closing shows at once.', 'Gas or Liquid rate~Rate at surface, in standard conditions. Under it condensate or oil. It swings when liquid arrives in slugs.', 'THP~[[glossary#fwhp|Wellhead pressure]], gauge, before the choke.', 'BHP~Pressure at the middle of the perforations, absolute. Under it the reservoir pressure p̄r.',
+'Rate / critical~Gas rate over the [[glossary#critical|critical rate]] that lifts the liquid. Under it the critical rate q_c.', 'Casing P~Gas lift: pressure of the lift gas at the casing head.', 'Pump intake~Pump: pressure under the pump. It should stay well above {{50|pressureA}}.', 'Liquid in well~Oil, condensate and water between the end of the tubing and surface.', 'Time~The moment shown, and whether the run plays, stands or has ended.',
+'Start-up~The first 10 minutes after opening.', 'Stable~The well lifts what flows in.', 'Unloading~The liquid in the well gets less. Good.', 'Marginal~Gas well within 10 % of the critical rate. A small disturbance can tip it.', 'Loading up~Gas well below 0.9 of the critical rate. Open the bean, or lower the separator pressure if the choke feels it.',
+'Heading~Oil or gas lift well whose wellhead pressure swings and does not calm down. See [[glossary#flowheading|flow heading]].', 'Dying~Oil well: the rate falls more than 10 % an hour while liquid builds up.', 'Dead~No flow for 10 minutes. It needs lift, a larger bean, or a lower pressure at surface.', 'Shut in~Choke or wellhead is closed.',
+'Liquid top and gas cap~In a shut-in well: where the liquid stands, and where the gas over it begins.', 'Navigator~The narrow picture beside the well: the whole length. Drag its window to look at a part.'],
+verdicts: [], method: ['The critical rate follows Turner, and Coleman below a wellhead pressure of about {{500|pressure}}. It is worked out for every cell; the worst place in the tubing counts.', 'The drawing follows the true path of the well. The width of the pipe is 25 times too large, so that you can see something.', 'With the drawing in use: ↑ and ↓ pick a cell, Enter opens it, + and − zoom, 0 shows all.'],
+limits: ['The limits of 0.9 and 1.1 are rules of this page, not of a standard.', 'A gas lift or pump well shows the state of its lift instead, see [[welldyn#lift]].'],
+example: ex('Where does the gas well start to load?', 'states', [GAS, 'Scenario **Steady flow**. Set the bean to 20, 16 and 14, and play 30 minutes with each.'], ['{{5573|gasRateSmall}} at size 20: 1.46 times the critical rate, Stable.', '{{3712|gasRateSmall}} at size 16: 0.96, Marginal.', '{{2862|gasRateSmall}} at size 14: 0.73, Loading up. So this well should stay above size 16.']),
+problems: ['The state is Shut in, but I set a bean~The well was closed with the button. Press **Open**.', 'The well loads up, but the liquid hardly grows~It gathers slowly. In the gas example at bean 12 it goes from {{18|volume}} at 2 h to {{28|volume}} at 8 h. Play longer.', 'The well is dead. What now?~Try a larger bean, a lower separator pressure or lift. Go back to a moment before it died, change one thing and continue.'],
+related: ['welldyn:charts', 'welldyn:lift', 'wellperf'] },
+
+{ id: 'charts', title: 'Charts of the run', keywords: ['rate chart', 'IPR', 'VLP', 'depth log', 'close-up', 'THP against rate', 'sandface'],
+quick: ['Start with **Rates and pressures**: both against the time of the run.', 'Point at a curve to read time and values. Drag the line “now” to look back: strip and wellbore follow.', 'Open **IPR / VLP** to see how far the well is from its operating point.', '**Lift** has the critical rate of a gas well, the casing pressure or the pump.', 'Press a name in the legend to hide its curve.'],
+inputs: [],
+outputs: ['Rates and pressures~Rates on top, wellhead and bottom pressure under them. The sandface rate is what the formation gives. After a shut-in it goes on for a while: [[glossary#afterflow|afterflow]].', 'Pressures~The same pressures, larger. With casing pressure or pump intake when the well has them.',
+'IPR / VLP~Inflow and outflow of the well at the start. “steady” is the operating point, “now” is the well, the dashed line is its way.', 'THP vs rate~The wellhead pressure at each rate the run went through. Compare it with your test data.', 'Depth log~Pressure and share of liquid against depth, at the moment shown. The colours are the flow regimes.',
+'Lift~Gas well: rate over critical rate, liquid in the well, foamer. Gas lift: casing pressure, THP and lift gas. Pump: its speed.', 'Close-up~One cell: how the phases flow in it, with their speeds and the critical speed.', 'now~The dashed line: the moment shown. Drag it by its ring.', 'zoomed~Shown in a chart that was moved or enlarged with the wheel. Double-click shows all again.'],
+verdicts: [], method: ['The run is recorded every 10 seconds of the well, and at every event.', 'The curves of IPR / VLP belong to the well as it started. After a bean change the well settles beside the old point, and that is right.'],
+limits: ['One axis for all curves of a chart. Units stand at the axis, names in the legend.', 'The reports and the workbook print the run trend and the wellbore, not the chart you see.'],
+example: ex('Three beans on the oil well', 'charts', [OIL, 'Scenario **Bean-up steps**, ▶ to the end, then **THP vs rate**.'], ['{{492|liquidRate}} at {{419|pressureG}} with size 20.', '{{645|liquidRate}} at {{390|pressureG}} with size 24.', '{{916|liquidRate}} at {{321|pressureG}} with size 32, and “now” stands on “steady” again.']),
+problems: ['The chart is empty~Nothing is recorded yet. Press ▶.', 'The rate shows teeth~Liquid arrives at surface in pieces. Read the mean, not one tooth.', 'I see only one chart on the phone~Choose **Charts** in the switch over the drawing, then the small tab.'],
+related: ['welldyn:states', 'welldyn:lift'] },
+
+{ id: 'setup', title: 'Start and model options', alias: ['scenario', 'oil', 'start'], keywords: ['static well', 'kick-off', 'liquid level', 'cells', 'temperature', 'liquid fallback', 'Belfroid', 'back-flow'],
+quick: ['Leave **Start with** on Steady flow when the well flows already.', 'For a kick-off choose **Static well** and say what stands in it: liquid, gas, or a liquid level.', 'Type the depth of the level from your slickline or fluid shot.', 'Press **Open** at the right end of the bar, then **▶**. A static well starts shut.', 'Leave **Model options** as they are for the first run.'],
+inputs: F(['start~Start with~Steady flow (nodal point)~Steady: the well flows at its operating point. Static: it stands shut at reservoir pressure.', 'static~The well is~Full of liquid~Full of liquid is a killed well. Gas-filled is a well without liquid.', 'liquid~Liquid~Water~Water of the model or oil. Water is heavier: the same column holds the well harder.', 'level~Liquid top, MD~{{4000|length}}~Measured depth, not vertical. Too shallow a level makes the well look dead.',
+'cells~Grid cells along the well~60~20 to 200. More cells: finer picture, slower run. With 60 or 200 the example gives the same rate.', 'closure~Pressure-drop method~From Nodal Analysis~Leave it. [[glossary#driftflux|Drift flux]] everywhere is another model. Its steady rate is 12 % higher on the gas example, a third lower on the oil example.', 'temp~Temperature~Stays as at the start~Follows the flow: the well warms up and cools down. The critical rate moves a few percent.',
+'fallback~Liquid falls back when loading~off~Liquid that the gas cannot carry slides back down ([[glossary#fallback|liquid fallback]]). The scenarios Gas-well loading and Foamer tick it. The gas example at bean 12 holds {{28|volume}} after 8 h with it and {{32|volume}} without.', 'belfroid~Belfroid inclination correction~off~For deviated gas wells. It raises the critical rate, by about a third in the example.', 'backflow~Back-flow into the formation~on~Liquid may be pushed back when the pressure in the well is above the reservoir. Untick it for a well with a check valve or a plugged formation.', 'ramp~Pump speed ramp~1 Hz/s~Wells with a pump. How fast the drive runs up.']),
+outputs: ['Reset to apply~A value was changed after the run. The numbers on the page are the old ones until you press it.'],
+verdicts: ['⚠~The static column starts at BHP~The column is heavier than the reservoir can hold. Untick Back-flow into the formation, or start from a liquid level. Else the run may stop early.'],
+method: ['A static well starts with reservoir pressure at the perforations and the column you chose over it. Then the well either lifts the column and settles, or it dies.', 'Every option marked provisional has not been checked against a published example. It shows a trend, not a number for a design.'],
+limits: ['Start-up of an oil well depends strongly on the level. Try a level above and one below your best guess.', 'The well is opened at the bean of the strip. A slow opening needs events, see [[welldyn#events]].'],
+example: ex('How high may the water stand?', 'setup', [OIL, 'Static well, liquid level, water. Reset, **Open**, ▶ for 3 h.'], ['Level at {{6000|length}}: the well stops for some minutes, starts again and settles at {{916|liquidRate}}.', 'Level at {{5000|length}}: it flows for 19 minutes and dies. Swab or lift it first.']),
+problems: ['The state stays Shut in~A static well starts shut. Press **Open**, or plan the event Open at 0 h.', 'The run stops after some minutes with a well full of water~See the ⚠ about the static column. Start from a level, or untick the back-flow.', 'I changed an option and nothing moved~Press **Reset to apply**: the start and the options count from 0:00:00.'],
+related: ['welldyn:reservoir', 'welldyn:events', 'glossary#driftflux'] },
+
+{ id: 'events', title: 'Plan events in time', keywords: ['schedule', 'bean change', 'shut-in time', 'programme'],
+quick: ['Type the time in hours under **At (h)**, counted from the start of the run.', 'Pick the **Event**, for example Bean or Shut in.', 'Type the **Value**, a unit of your own after it if you like, and press **Add** or Enter.', 'Press **▶**. The well follows the list by itself.', 'The ✕ takes a planned event out, **Undo** brings it back.'],
+inputs: F(['ev_t~At~~Hours from the start, 0 or more. One and a half hours is 1.5. A time the run has passed is refused.', 'ev_type~Event~Bean~Bean, Shut in, Open, separator, foamer, lift gas or pump speed.', 'ev_v~Value~~The new value, not the change. Its unit stands at the field. Shut in and Open need none.']),
+outputs: ['Time and Event~What happens when. A change made in the strip stands here too.', 'Source~“scenario” came with the scenario, “user” is yours, “controller” is the intermittent programme or a pump trip.', 'applied~The well has done it.', 'ignored~The well cannot do it, and the words say why.', '(events edited)~Behind the name of the scenario: the list is no longer the one it came with.'],
+verdicts: ['⚠~Not used in this run~The event stands in the list, but this well has no choke, lift gas or pump for it. Take it out.'],
+method: ['The step of the calculation ends exactly at the time of an event, so nothing is smeared.', 'Opening and closing take some seconds, as with a real choke.'],
+limits: ['One list per well. It is kept with the page and in the project file.', 'Up to 200 events are kept. Use the intermittent programme for many cycles.'],
+example: ex('A choke-back, then a shut-in', 'events', [OIL, 'Scenario **Steady flow**, **Run for** 3 h. Add Bean 24 at 1 h and Shut in at 2 h, then ▶.'], ['Just before 1 h: {{916|liquidRate}}. Just before 2 h: {{650|liquidRate}} at a BHP of {{2680|pressureA}}.', 'At 3 h the state is Shut in and the wellhead stands at {{689|pressureG}}.']),
+problems: ['Events in the past cannot be added~Look back to a moment before it and press **Continue from here**, then add the event.', 'The scenario list lost my events~A new scenario brings its own list. The page asks before; **Undo** brings yours back.', 'Which wins, strip or list?~The later one. A planned event changes what you set in the strip before.'],
+related: ['welldyn:strip', 'welldyn:lift'] },
+
+{ id: 'lift', title: 'Foamer, cycles, gas lift and pump', alias: ['cycles', 'foamer'], shots: ['gl'], keywords: ['foamer', 'intermittent', 'plunger', 'unloading valves', 'operating valve', 'casing pressure', 'pump-off', 'underload', 'gas lock', 'heading'],
+quick: ['Set gas lift or the pump up in [[wellperf]] first, under Lift.', 'Load **Gas-lift unloading** or **ESP start** as **Scenario**, and press **▶**.', 'Open the small tab **Lift**: casing pressure and valves, or the pump speed.', 'For a weak gas well open **Intermittent programme…** under **Events**, fill in the times and press **Start the cycle now**.', 'Read **Lift status** in **Results**.'],
+inputs: F(['cyc_mode~Trigger~By time~By time: fixed hours. By pressure: opens when the well has built up enough, shuts when it gets weak.', 'cyc_open~Open for~2 h~Long enough to bring the liquid out, not longer.', 'cyc_shut~Shut for~2 h~Until the wellhead pressure has built up. Read it from a shut-in.', 'cyc_n~Cycles~3~How many times it opens. By time it needs a number, else the page asks for it. By pressure it may be empty: then it goes on until you stop it.',
+'cyc_pon~Open when THP (CHP) reaches~~Gauge. Wellhead pressure; on a gas lift well the casing pressure. Take it below the highest shut-in pressure, else the well never opens.', 'cyc_poff~Shut when THP falls below~~Gauge. Empty: only the gas rate shuts the well.', 'cyc_qoff~or the gas rate below~~Take it near the critical rate, so the well shuts before it loads.', 'cyc_minon~Minimum open~0.5 h~The well stays open at least so long.', 'cyc_minoff~Minimum shut~0.5 h~The well stays shut at least so long.',
+'~Start the cycle now~~Begins at the present moment of the run. The controller writes its own events.', '~Stop the cycle~~The well stays as it is then, open or shut.']),
+outputs: ['Gas lift~“installed valves”: the gas goes down the casing and enters valve by valve. “nodal injection point”: no valves are designed, the gas enters at one depth.', 'Casing pressure / lift gas~Gauge, at the casing head. The gas flows in until the kick-off pressure is reached.', 'Annulus liquid~The kill fluid still in the annulus, and the depth of its top. It must fall below the operating valve.', 'Operating valve~The valve that passes gas now. It goes deeper step by step. Valves above it must close.',
+'Table of valves~Open or closed, what passes, casing and tubing pressure at the valve, and the casing pressure that opens it.', 'ESP frequency~What the pump turns, and the speed you asked for.', 'Intake / discharge~Pressure under and over the pump. The rise must fit the pump curve.', 'Motor load / intake gas~Under 40 % load for 30 s the motor trips. More than 30 % gas at the intake gives a gas lock.',
+'Foamer~Foamer in the water at the end of the tubing, and how far it lowers the surface tension.', 'Last cycle~Liquid brought to surface, and how much less stood in the tubing. A minus sign: more stood there at the end than before.', 'Heading check~Looks for a swing of the wellhead pressure in the last 3 h. Three peaks of 5 % that do not fade are heading.',
+'Gas lift: unloading~Kill fluid still leaves the annulus, or a valve above the deepest one works.', 'Gas lift: lifting~One valve or the nodal point carries the well. The tile turns green when liquid reaches surface.', 'Gas lift: multipointing~More than one valve passes gas for 10 minutes. Gas is wasted: check the settings of the valves.', 'ESP pump-off~The intake runs dry. Slow the pump down or close it in for a while.', 'ESP gas lock~Too much gas at the intake.', 'ESP tripped~The motor ran nearly empty. Set the speed again to restart it.'],
+verdicts: [], method: ['Foamer rides with the water. It lowers the surface tension and with it the critical rate, by about an eighth at 1,000 ppm.', 'Gas through a valve follows Thornhill-Craver, liquid through it the orifice law. The dome pressure is that of the valve temperature.', 'The pump follows the curve of Nodal Analysis at its present speed.', 'All of these are provisional: good for the order of events and the trend, not for settings.'],
+limits: ['Foamer does not turn a well that is far below its critical rate. No water rises there to carry it up.', 'No plunger, rod pump or jet pump.', 'Gas-lift valves: casing-pressure operated and orifice only.'],
+example: ex('Three wells with lift', 'lift', ['Gas example, scenario **Gas-well loading** to 8 h, once without foamer, once with 1,000 ppm set at 0:00:00.', 'Gas lift example with its six designed valves, scenario **Gas-lift unloading** to 4 h.', 'ESP example, scenario **ESP start** to the end.'],
+['Foamer: 0.53 of the critical rate with it and without. The well still loads up: it is too far below.', 'Gas lift: at 3 h valve 4 works, at 4 h valve 5, with about {{1100|pressureG}} on the casing. The first liquid reaches surface after 3 h.', 'ESP: running after 3 minutes, {{1852|liquidRate}} at 2 h, intake {{1609|pressureA}}, motor load 73 %.']),
+problems: ['Foamer does nothing~The well is too far below critical. Open the bean first, then keep the foamer on.', 'The valves do not appear~Design them in Nodal Analysis and press Use this design. Then load the scenario again.', 'The pump trips~The speed is too low for the head: at 35 Hz the ESP example trips. Take a higher speed.', 'The cycle never opens the well~The opening pressure is above what the shut-in well reaches. Lower it.'],
+related: ['welldyn:events', 'gaslift', 'wellperf'] },
+
+{ id: 'reservoir', title: 'Reservoir in time and build-up', alias: ['shutin', 'build-up'], keywords: ['transient', 'permeability', 'superposition', 'afterflow', 'wellbore storage', 'design a build-up'],
+quick: ['Leave **Reservoir** on Steady (IPR) for flow, loading and lift.', 'For a shut-in choose **Transient, radial**.', 'Type the well values, from k down to [[glossary#skin|skin]], or press **Take from ▾** and PRiSM.', 'Watch the yellow line: it names what is still missing.', 'Load **Shut-in build-up** and press **▶**.', 'With **Send to ▾** and **PRiSM** you can analyse the build-up like a real one.'],
+inputs: F(['resmode~Reservoir~Steady (IPR)~Steady: the bottom pressure returns to reservoir pressure at once after a shut-in. Transient: it builds up over hours.', 'prior~Before the start~As it starts~What the well did before 0:00:00. Steady flow for a producer. No flow for a new well. Shut in after a long closing.', 'prior_h~for~720 h~How long. It counts for a build-up that lasts longer than the flow before it.',
+'k~Permeability k~~From a build-up ([[prism]]) or from core. It sets how fast the pressure moves out.', 'h~Net thickness h~~Thickness that flows, true vertical, from the logs.', 'phi~Porosity φ~~From the logs, as a fraction: 0.18, not 18.', 'ct~Compressibility c_t~~Oil, water, gas and rock together. About 1e-5 1/psi for oil. Gas is about one over the pressure.', 'mu~Viscosity μ~from the fluid~At reservoir conditions. Empty takes it from the fluid of the well.', 'B~Volume factor B~from the fluid~Used to read k from the build-up, and by PRiSM. Empty: PRiSM gets the one of the fluid.',
+'rw~Wellbore radius r_w~~Half the bit size. {{0.354|length|3}} belongs to a hole of {{8.5|lengthSmall|1}}.', 're~Drainage radius r_e~~Half the distance to the next well. A larger one flattens the build-up less soon.', 'S~Skin S~0~From a build-up. The size of the drawdown stays that of the inflow, so skin takes its share from the slope.']),
+outputs: ['Build-up, p_ws~Bottom pressure at the end of the shut-in.', 'dp/dln Δt~Slope of the build-up per unit of ln time. Flat for a while means [[glossary#iarf|radial flow]].', 'k implied (IPR-sized)~The k that this slope stands for.', 'Build-up IARF window~The hours in which the slope is flat, with k, skin and [[glossary#pstar|p*]] read from it.'],
+verdicts: ['⚠~Still needed~Enter these values. Until then the run cannot use the transient reservoir.', '⚠~The entered k·h gives~Your k·h does not fit the inflow of the well. Correct k, h or skin, or the PI in Nodal Analysis. Else the k read from the run is not yours.', '⚠~k and S are of a fit~The fit in PRiSM is older than its data. Run the analysis there again, then take the values.'],
+method: ['The transient reservoir is the line-source solution, summed over every change of rate. Its full drawdown is taken from the inflow of the well.', 'After closing, fluid still flows in and squeezes the gas in the well: afterflow. This hides the reservoir in the first minutes, as in a real test.'],
+limits: ['One homogeneous layer and radial flow. No fractures, faults or layers.', 'With **Steady (IPR)** there is nothing to analyse, and Send to PRiSM stays grey.', 'The method of adding up the rates is provisional.'],
+example: ex('Design a build-up on the oil well', 'reservoir', [OIL, 'Transient, k 50 md, h {{40|length}}, φ 0.18, c_t {{0.000012|compressibility|7}}, μ 0.8 cp, B 1.2, r_w {{0.354|length|3}}, r_e {{1500|length}}, skin 0.', 'Scenario **Shut-in build-up**, ▶ to 10 h.'],
+['8 h after closing the pressure is {{2961|pressureA}}, still {{39|pressure}} short of the reservoir.', 'Radial flow shows from about 1 h 35 min to 8 h and gives k about 50 md, skin −0.2. So 8 h are enough.', 'With **Steady (IPR)** the same shut-in stands at {{3000|pressureA}} within two hours.']),
+problems: ['PRiSM finds another k than I typed~See the ⚠ about k·h. The slope belongs to the inflow, so k·h must fit the PI.', 'Send to PRiSM is grey~The words beside it say why: no shut-in at the end, no flow before it, or a steady reservoir.', 'The pressure still rises at the end~Play longer: at the end of a run ▶ goes on for the same time again.'],
+related: ['prism', 'buildup', 'welldyn:results'] },
+
+{ id: 'cases', title: 'Cases and replays', alias: ['record', 'replay'], keywords: ['keep a run', 'compare', 'replay file', 'wdrun', 're-run'],
+quick: ['Play the run you want to keep.', 'Type a name under **Cases** in **Set-up** and press **Save case**. It keeps the scenario and the result in words.', '**Load** brings the scenario back. Press **▶** to see the run again.', 'To keep every number, open **Save ▾** and take **Save the run as a replay file**.', 'Send that file to a colleague: **Open a replay file…** shows the run on any device.'],
+inputs: F(['case_name~Case name~~Say what is different: “Bean 16, sep 800”. A case without a name is the first to go when the list is full.']),
+outputs: ['Duration and End state~Duration is the run time of the scenario, End state is how the run ended. A dash: it was saved without a run.', 'Load~Brings back start, options, reservoir, events and run time. The present run goes; **Undo** brings it back.', '✕~Deletes the case. Press twice.', 'Open a replay file…~Shows a recorded run with the well it was made with. Your own well is not changed.',
+'Re-run and compare~Calculates the replay again and says whether it gives the same numbers. A difference means another version or device.', 'Continue from here~Goes on from a moment of the replay, for a “what if”.', 'Close the replay~Your own scenario stands there again.'],
+verdicts: [], method: ['A case is part of the well: it goes into the project file and moves with the well.', 'A replay file holds the well, the scenario, all recorded values and a full picture every minute. Its name ends in .wdrun.'],
+limits: ['20 cases per well, 24 kB together. The oldest go first, and the message says so.', 'A large replay keeps fewer full pictures, so Continue from here jumps back further.', 'A replay file saved before version 6.5 can often be looked at only, not continued.', 'A case keeps no curves. For curves take the replay file or the CSV.'],
+example: ex('Keep a run as a case', 'cases', [GAS, 'Scenario **Gas-well loading**, ▶ to 8 h. Name it Loading A and press **Save case**.'], ['The list shows Loading A, 8 h 0 min, Loading up.', 'Load another scenario, then press Load at Loading A: the bean goes to 12 at 1 h again and the run time is 8 h.']),
+problems: ['The replay file could not be opened~It is not a file of this page, or it was cut on the way. Send it as an attachment, not as text.', 'The strip is locked~A replay is open. Go to a moment and press **Continue from here**, or press **Close the replay**.', 'Where is the button for a replay?~In the small arrow beside Save, at the top of the page.'],
+related: ['welldyn:results', 'start:saving'] },
+
+{ id: 'results', title: 'Results, checks and CSV', alias: ['checks', 'csv', 'export'], keywords: ['run summary', 'nodal distance', 'mass balance', 'provisional methods', 'CSV', 'report', 'engineer notes'],
+quick: ['Open **Results** when the run has ended or stands.', 'Read **Checks** from the top. ✗ and ⚠ come first.', 'Take the numbers from **Run summary**. They belong to the end of the run.', 'Look at **Provisional methods in this run** before a number goes into a report.', 'For your spreadsheet open **PDF ▾** and take **CSV of the run…**.'],
+inputs: F(['notes~Engineer notes~~On the tab Set-up. Where the values come from, what you decided. The report prints them under the method.', 'csv_from~From~start~Hours. From, To and Every cut the table: a window, and one line per so many seconds. Empty takes all.', 'csv_unit~Units~Same as the page~The columns name their unit.', '~The ticks~9 of 35~One column each. Download CSV writes them, All columns ticks every one.']),
+outputs: ['Rate range~Lowest and highest rate of the run. A short peak at the opening counts.', 'Highest THP / BHP~The highest pressures seen. Compare the THP with the rating of your wellhead.', 'Most liquid in the well~The largest amount that stood in the well.', 'Time loading / dead~Hours in these states. Zero is what you want.', 'Cumulative oil / water / gas~Produced at surface since 0:00:00.', 'State timeline~The last twelve states, with the time each began and ended.', 'Inputs~The well and the settings this run was made with.', 'Nodal operating point~Rate and pressure of Nodal Analysis for the well as it started.',
+'Settled or Still changing~How far rate and pressures moved in the last 10 minutes. Play longer when it still changes.', 'Distance from the nodal operating point~Mean of the last minutes against Nodal Analysis. It must be small on a steady run.'],
+verdicts: ['✓~Distance from the nodal~Within 2 % in rate and 1 % in BHP: the run stands where Nodal Analysis says.', '⚠~Distance from the nodal~Normal when bean, separator or lift were changed in the run: the words say so. Else play longer, or check the well.', '✓~Mass balance error~Nothing got lost in the calculation.', '⚠~Mass balance error~Do not use the run. Take other settings and tell us.',
+'✓~Well state at the end~The run ends in a state you can leave.', '⚠~Well state at the end~Marginal, loading, heading, dying, or lift gas that brings no liquid yet: the well will not stay like this. Play longer to see where it goes.', '✗~Well state at the end~Dead, tripped, or the run stopped. See [[welldyn#states]] for what to try.', '⚠~provisional — not verified~This method was not checked against a published example. Use the trend, and say so in the report.', '✓~None active so far~Only methods with a proof were used.'],
+method: ['The summary is written from the recorded values. The distance compares the mean of the last 10 minutes with the operating point.', 'A window that begins 10 minutes before the end tells whether the run has settled.'],
+limits: ['After a change of set-up or well the boxes are marked as old. They show the last run until you press **Reset**.', 'The model has not been checked against field data of your well. Compare it with a test before you rely on it.'],
+example: ex('Does the run agree with Nodal Analysis?', 'results', [OIL, 'Scenario **Steady flow**, ▶ to 2 h.'], ['Nodal operating point {{914|liquidRate}} at {{2543|pressureA}}; the run ends at {{916|liquidRate}} and {{2542|pressureA}}.', 'Distance 0.19 % in rate and 0.03 % in BHP: ✓.']),
+problems: ['The distance is large, but nothing was changed~The run has not settled, or a static start died. Look at the states.', 'The summary is empty~Nothing is recorded yet. Press ▶.', 'Where is the PDF?~**PDF** at the top prints summary, checks, inputs, events, wellbore and run trend. The strip and the tiles are not printed.'],
+related: ['welldyn:cases', 'wellperf', 'start:reports'] }
+] } } };
+} });
+})();
+
+// ─── END 48-calc-help-t-welldyn ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -98879,18 +98960,26 @@ Array.prototype.forEach.call(waiting, register);
     var LAYERS = [['phase', 'Phase'], ['regime', 'Flow regime'], ['pressure', 'Pressure'], ['holdup', 'Holdup'], ['velocity', 'Velocity']];
     var PRESETS = [['steady', 'Steady flow'], ['beanup', 'Bean-up steps'], ['shutin', 'Shut-in build-up'], ['gasload', 'Gas-well loading'],
         ['foamer', 'Foamer'], ['cycle', 'Intermittent'], ['glunload', 'Gas-lift unloading'], ['espstart', 'ESP start']];
-    var EV_TYPES = [['bean', 'Bean (/64 in)'], ['shutin', 'Shut in'], ['open', 'Open'], ['psep', 'Separator (psig)'], ['foamer', 'Foamer (ppm)'], ['gl', 'Lift gas (Mscf/d)'], ['esp', 'ESP (Hz)']];
+    var EV_TYPES = [['bean', 'Bean'], ['shutin', 'Shut in'], ['open', 'Open'], ['psep', 'Separator'], ['foamer', 'Foamer'], ['gl', 'Lift gas'], ['esp', 'ESP']];
     // 4.7 (audit welldyn-08): the events editor value is typed in the display units of its type (it was always read as
     // field units next to metric toolbar fields: 5,515 typed for 800 psig scheduled a 5,515 psig separator).
     var EV_CAT = { psep: ['pressureG', 'psig'], gl: ['gasRateSmall', 'Mscf/d'] };
-    function _evTypes() { return EV_TYPES.map(function (x) { var c = EV_CAT[x[0]]; return c ? [x[0], x[1].replace(/\([^()]*\)$/, '(' + _lab(c[0], c[1]) + ')')] : x; }); }
+    // the unit stands at the value (6.5): with a button for separator and lift gas, so "60 bar" can be typed there as in the strip
+    function _evUnit() {
+        var e = _byId('wd_ev_v'), sel = _byId('wd_ev_type'); if (!e || !sel) return;
+        var ty = sel.value, c = EV_CAT[ty], u = c ? _lab(c[0], c[1]) : { bean: '64ths', foamer: 'ppm', esp: 'Hz' }[ty] || '', none = ty === 'shutin' || ty === 'open', U = _U(), l = e.closest && e.closest('.fg-item') ? e.closest('.fg-item').querySelector('label') : null;
+        if (c) e.setAttribute('data-wts-entry', c[0] + '|' + u + '|' + u); else e.removeAttribute('data-wts-entry');
+        if (l) l.textContent = 'Value' + (u ? ' (' + u + ')' : ''); e.placeholder = none ? 'not needed' : ''; e.readOnly = none; if (none && e.value !== '') e.value = '';
+        if (U && U.unitButtons && e.closest) U.unitButtons(e.closest('.wd-evadd'));
+    }
     // 4.7 (audit welldyn-07): the CSV units follow the page by default ('page'); the old select (wd_csv_sys, autosaved with the
     // system of the visit that built it) is replaced, so a stale 'field' no longer wins after a switch to Metric.
     function _csvSys() { var v = _val('wd_csv_unit'); return v === 'metric' || v === 'field' ? v : (_metric() ? 'metric' : 'field'); }
-    function _evTypeLabels() {
-        var sel = _byId('wd_ev_type'); if (!sel || !sel.options) return;
-        var L = _evTypes();
-        for (var i = 0; i < sel.options.length; i++) for (var j = 0; j < L.length; j++) if (sel.options[i].value === L[j][0]) sel.options[i].textContent = L[j][1];
+    // a value typed there and not added yet stays the same pressure or rate in the other unit system, and has its own digits again on the way back
+    function _evFlip() {
+        var e = _byId('wd_ev_v'), sel = _byId('wd_ev_type'), c = e && sel ? EV_CAT[sel.value] : null, to = _metric() ? 'metric' : 'imperial', from = ST.evSys, U = _U(); ST.evSys = to;
+        if (!c || !from || from === to || !U || !U.convertCategory) return; var t = e.value, v = parseFloat(t), m = e.__ev; if (!_fin(v)) return;
+        e.value = m && m.now === t && m.sys === to ? m.was : String(Number(U.convertCategory(v, c[0], from, to).toPrecision(6))); e.__ev = { now: e.value, sys: from, was: t };
     }
     function _evValue(ty, v) {
         var c = EV_CAT[ty], U = _U();
@@ -98900,7 +98989,7 @@ Array.prototype.forEach.call(waiting, register);
     var ST = {
         M: null, mHash: null, optsHash: null, refs: {}, sim: null, rec: null, err: null, playing: false, ended: false, speed: DEF_SPEED, target: 0,
         lastTs: null, raf: 0, rafKind: null, frameN: 0, ach: { t0: null, s0: 0, w0: 0, val: null }, scrubT: null, wb: null, nav: null, tab: 'rates',
-        layer: 'phase', modelStale: false, settingsStale: false, run: null, runNote: null, markStart: null, trail: [], events: [], openCmd: true,
+        layer: 'phase', modelStale: false, settingsStale: false, run: null, runNote: null, markStart: null, trail: [], events: [],
         endT: 4 * 3600, lastState: null, live: '', note: '', loud: false, closeInfo: null, csvOpen: false, fail: null, ask: null, kept: null, madeBy: null, box: null,
         panes: null, charts: null, strip: null
     };
@@ -98948,6 +99037,7 @@ Array.prototype.forEach.call(waiting, register);
     function _metric() { var U = _U(); return !!(U && U.getSystem && U.getSystem() === 'metric'); }
     function _hasCat(cat) { var U = _U(); return !!(U && U.CATEGORIES && U.CATEGORIES[cat]); }
     function _dv(v, cat) { var U = _U(); return (_fin(v) && _metric() && _hasCat(cat) && U.convertCategory) ? U.convertCategory(v, cat, 'imperial', 'metric') : v; }
+    function _back(v, cat) { var U = _U(); return (_fin(v) && _metric() && _hasCat(cat) && U.convertCategory) ? Number(U.convertCategory(v, cat, 'metric', 'imperial').toPrecision(12)) : v; }
     function _lab(cat, imp) { var U = _U(); return (_metric() && _hasCat(cat)) ? U.CATEGORIES[cat].metric.label : imp; }
     function _fmt(v, d) {
         if (v == null || !_fin(v)) return '—';
@@ -98977,7 +99067,7 @@ Array.prototype.forEach.call(waiting, register);
     function _methodLabel(k) { var E = _E(), m = E && E.METHODS && E.METHODS[k]; return (m && m.label) || String(k).replace(/_/g, ' '); }
     function _modelStatus(M) {
         var notes = [], ok = true;
-        if (!M) return { ok: false, notes: ['the Well Performance model is not available'] };
+        if (!M) return { ok: false, notes: ['the well model is not available'] };
         if (!_fin(M.res.pr)) { ok = false; notes.push('average reservoir pressure p̄r needed'); }
         if (!M.well.strings || !M.well.strings.length) notes.push('no strings: the default tubing is used');
         if (!_fin(_midPerf(M))) notes.push('mid-perforation depth not set');
@@ -99025,13 +99115,15 @@ Array.prototype.forEach.call(waiting, register);
         }
         return { scalars: sc, tables: tb };
     }
-    function _modelFromFile(model) {
+    // meta: the mark the engine gives a snapshot takes in the size of the stored record too, and the page writes the name of the scenario into that record.
+    // A model built from the file has another size. The file says what the run had (modelMeta): without it Continue is refused although the well is the same
+    function _modelFromFile(model, meta) {
         var W = G.WTS_wp_model; if (!W || typeof W.read !== 'function' || typeof W.empty !== 'function') return null;
         var rec = W.empty();
         Object.keys((model && model.tables) || {}).forEach(function (k) { if (k !== 'dyn' && model.tables[k] != null) rec[k] = _clone(model.tables[k]); });
         var d = { wts_wellperf_model: JSON.stringify(rec) };
         var mem = { getItem: function (k) { return k in d ? d[k] : null; }, setItem: function (k, v) { d[k] = String(v); }, removeItem: function (k) { delete d[k]; } };
-        try { return W.read({ storage: mem, scalars: (model && model.scalars) || {} }); } catch (e) { return null; }
+        try { var M = W.read({ storage: mem, scalars: (model && model.scalars) || {} }); return M && _isObj(meta) ? Object.freeze(Object.assign({}, M, { meta: _clone(meta) })) : M; } catch (e) { return null; }
     }
 
     // ── settings (scenario scalars wd_*) ──────────────────────────────────────
@@ -99070,6 +99162,7 @@ Array.prototype.forEach.call(waiting, register);
     function _optsKey(set) { var o = _optsOf(set || _settings()), ev = o.events; delete o.events; return _hash(o) + '|' + _hash(ev); }
     // the parameters the transient reservoir still lacks, resolved as WTS_wd_res resolves them: the Scenario → Reservoir entries, then the
     // well's dyn.res, then the IPR parameters (μ comes from the fluid at p̄r when not entered; B is not used by the line source)
+    function _resName(k) { return { phi: 'φ', ct: 'c_t', rw: 'r_w', re: 'r_e' }[k] || k; }
     function _resComplete(r) {
         var M = ST.M || _read(), dr = (M && M.dyn && M.dyn.res) || {}, ip = (M && M.res && M.res.params) || {};
         var ALT = { k: ['k'], h: ['h'], phi: ['phi'], ct: ['ct'], rw: ['rw'], re: ['re'] };
@@ -99087,9 +99180,9 @@ Array.prototype.forEach.call(waiting, register);
         if (ST.sim && typeof ST.sim.dispose === 'function') { try { ST.sim.dispose(); } catch (e) { /* ignore */ } }
         ST.sim = null; ST.rec = null; ST.trail = []; ST.scrubT = null; ST.ended = false; ST.markStart = null; ST.lastState = null; ST.fail = null;
     }
-    var KEEP = ['sim', 'rec', 'M', 'mHash', 'optsHash', 'endT', 'run', 'runNote', 'runEv', 'runEv0', 'runWarnings', 'viewSim', 'events', 'presetKey', 'evEdited', 'scrubT', 'ended', 'fail', 'markStart', 'openCmd', 'createOpts',
+    var KEEP = ['sim', 'rec', 'M', 'mHash', 'optsHash', 'endT', 'run', 'runNote', 'runEv', 'runEv0', 'runWarnings', 'viewSim', 'events', 'presetKey', 'evEdited', 'scrubT', 'ended', 'fail', 'markStart', 'createOpts',
         'note', 'loud', 'err', 'trail', 'target', 'madeBy', 'modelStale', 'settingsStale', 'lastState', 'closeInfo'];
-    function _raw() { var o = {}; Object.keys(DEFS).forEach(function (id) { o[id] = _val(id); }); return o; }
+    function _raw() { return _canon(function () { var o = {}; Object.keys(DEFS).forEach(function (id) { o[id] = _val(id); }); return o; }); }      // Field units, as the record of the page: the unit system may change before they come back
     function _forget() { var K = ST.kept; ST.kept = null; if (!K) return; if (K.rec && K.rec.detach) K.rec.detach(); if (K.sim && K.sim !== ST.sim && K.sim.dispose) { try { K.sim.dispose(); } catch (e) { /* ignore */ } } }
     function _keep() {
         _pause('reset'); _forget();
@@ -99099,9 +99192,13 @@ Array.prototype.forEach.call(waiting, register);
     }
     function _undo() {
         var K = ST.kept; if (!K || !_byId('wd_root')) return false; ST.kept = null;
-        _dispose(); Object.keys(K.ctl).forEach(function (id) { _setCtl(id, K.ctl[id]); });
+        var t = _hasData() && !ST.run ? _span()[1] : null, tk = K.run || !K.rec || !K.rec.count() ? null : K.rec.span()[1];
+        if (t !== null) _keep(); else _dispose();                       // a run made since then changes places with the old one: Undo brings it back again
+        _canon(function () { Object.keys(K.ctl).forEach(function (id) { _setCtl(id, K.ctl[id]); }); });
         KEEP.forEach(function (k) { ST[k] = K[k]; }); ST.ask = null;
-        _syncScenario(); _checkOld(); _mountViews(); _renderAll(); _publish(); return true;
+        _syncScenario(); _checkOld(); _mountViews(); _renderAll(); _publish();
+        if (t !== null) _done((tk === null ? 'Brought back' : 'Run of ' + _hms(tk) + ' is back') + ', the one of ' + _hms(t) + ' taken off the page', true);
+        return true;
     }
     // "Undo" stands beside the message while there is something to bring back: a recorded run, a replay, or events typed by hand
     function _done(text, had) { var U = _UI(); if (U && U.done) U.done(text, had ? { undo: _undo } : null); else ST.note = text; }
@@ -99115,10 +99212,10 @@ Array.prototype.forEach.call(waiting, register);
         ST.endT = set.duration_s;
         ST.optsHash = _optsKey(set); ST.madeBy = _raw(); ST.ask = null;
         ST.modelStale = false; ST.settingsStale = false;
-        if (!ST.M) { ST.err = { code: 'NO_MODEL', msg: 'The Well Performance model is not available.' }; return false; }
+        if (!ST.M) { ST.err = { code: 'NO_MODEL', msg: 'The well model is not available.' }; return false; }
         if (!E) { ST.err = { code: 'MISSING_ENGINE', msg: 'The Well Dynamics engine is not available in this build.' }; return false; }
         var ms = _modelStatus(ST.M);
-        if (!ms.ok) { ST.err = { code: 'MODEL', msg: 'Set up this well in Well Performance first: ' + ms.notes.join('; ') + '.' }; return false; }
+        if (!ms.ok) { ST.err = { code: 'MODEL', msg: 'Set up this well in Nodal Analysis first: ' + ms.notes.join('; ') + '.' }; return false; }
         var opts = _optsOf(set);
         ST.createOpts = _clone(opts);                                   // the settings of this simulator (a replay file carries them)
         var ref = ST.refs[ST.mHash]; if (ref) opts.ref = ref;
@@ -99132,17 +99229,17 @@ Array.prototype.forEach.call(waiting, register);
         }
         ST.err = null;
         if (sim.ref && ST.mHash) ST.refs = (function () { var o = {}; o[ST.mHash] = sim.ref; return o; })();   // one cached reference (C7)
-        ST.sim = sim; ST.openCmd = !!(sim.state && sim.state.open);
+        ST.sim = sim;
         if (RC) { ST.rec = RC.create({ every_s: 10, snapEvery_s: 60, capMB: 32 }); ST.rec.attach(sim); }
         sim.on('state', _onState);
         ST.target = sim.state.t; ST.lastState = sim.state.well && sim.state.well.state;
-        _mountViews(); _hover(null);
+        _mountViews();
         return true;
     }
     function _refusal(code, r) {
         var m = {
             NO_STEADY: 'No stable operating point for this well at these settings: start from a static well (Set-up, Start).',
-            RV_NOT_IN_TRANSIENT: 'A vaporised-condensate (Rv) fluid is not simulated in time; switch the fluid to the wet-gas model in Well Performance.',
+            RV_NOT_IN_TRANSIENT: 'A vaporised-condensate (Rv) fluid is not simulated in time; switch the fluid to the wet-gas model in Nodal Analysis.',
             INJECTOR: 'Injection wells are not simulated in time.',
             GL_NOT_APPLICABLE: 'Gas lift does not apply to this well (Nodal Analysis, Lift).',
             ESP_NOT_APPLICABLE: 'The ESP does not apply to this well (Nodal Analysis, Lift).',
@@ -99153,7 +99250,7 @@ Array.prototype.forEach.call(waiting, register);
     }
     function _onState(d) {
         if (!d || !d.to) return;
-        var E = _E(), lab = (E && E.STATES && E.STATES[d.to] && E.STATES[d.to].label) || d.to;
+        _syncShut(); var E = _E(), lab = (E && E.STATES && E.STATES[d.to] && E.STATES[d.to].label) || d.to;
         ST.live = 'Well state: ' + lab + ' at ' + _hms(d.t); if (ST.playing) return;      // nothing is read out while a run plays
         var lr = _byId('wd_live'); if (lr) lr.textContent = ST.live;
     }
@@ -99181,8 +99278,8 @@ Array.prototype.forEach.call(waiting, register);
         var S = ST.sim.state;
         if (S.t >= ST.endT - 1e-9) { ST.endT = S.t + _settings().duration_s; ST.ended = false; }
         ST.note = String(ST.note || '').replace(/, at Play$/, ''); if (ST.loud) { ST.loud = false; ST.note = ''; }
-        ST.playing = true; ST.lastTs = null; ST.target = S.t; ST.ach = { t0: null, s0: S.t, w0: 0, val: null };
-        _syncToolbar();
+        _keepOn(); ST.playing = true; ST.lastTs = null; ST.target = S.t; ST.ach = { t0: null, s0: S.t, w0: 0, val: null };
+        _syncToolbar(); _renderNote();
         _req();
         _publish();
         return true;
@@ -99224,7 +99321,7 @@ Array.prototype.forEach.call(waiting, register);
         else if (ts - a.t0 >= 1000) { a.val = (S.t - a.s0) / ((ts - a.t0) / 1000); a.t0 = ts; a.s0 = S.t; }
         ST.frameN++;
         _drawLive(dw / 1000);
-        if (ST.frameN % 6 === 0) { _syncStrip(); _renderKpis(); _renderTimeline(); _renderChart(); }
+        if (ST.frameN % 6 === 0) { _syncStrip(); _syncShut(); _renderKpis(); _renderTimeline(); _renderChart(); }
         if (r && r.ok === false) { _onFail(r); return; }
         if ((r && r.stopped === 'end') || S.t >= ST.endT - 1e-9) { _pause('end'); return; }
         _req();
@@ -99285,11 +99382,10 @@ Array.prototype.forEach.call(waiting, register);
     function _act(fn) { if (!ST.sim && !_build('control')) { _renderAll(); return null; } var r = fn(ST.sim); _renderAll(); return r; }
     function _from(what) { ST.loud = false; ST.note = what + ' from ' + _hms(ST.sim ? ST.sim.state.t : 0) + (ST.playing ? '' : ', at Play'); }
     function _shutToggle() {
-        if (ST.scrubT !== null && ST.sim && !ST.fail) return _tell('You look at ' + _hms(ST.scrubT) + ' of the run. Go back to its end, or continue from here.');
+        if (ST.scrubT !== null && ST.sim && !ST.fail) return _tellLook();
         return _act(function (sim) {
             // 4.6.2: the toggle follows the well (a bean 0 or an intermittent programme may have shut it)
-            ST.openCmd = !(sim.state && sim.state.open);
-            var r = ST.openCmd ? sim.open() : sim.shutIn(); _from(ST.openCmd ? 'Open' : 'Shut in'); return r;
+            var open = !(sim.state && sim.state.open), r = open ? sim.open() : sim.shutIn(); _from(open ? 'Open' : 'Shut in'); return r;
         });
     }
     // ── range checks of a control value or an event (4.6.2, audit welldyn-03): {ok, args} or {ok:false, msg} with the reason shown in #wd_note.
@@ -99301,7 +99397,7 @@ Array.prototype.forEach.call(waiting, register);
     function _evCheck(type, v, M, field) {
         M = M || ST.M;
         var fu = function (x, cat, imp) { return field ? _fmt(x, 0) + ' ' + imp : _u(x, cat, 0, imp); };
-        var lift = M && M.lift ? M.lift.type : null, chk = !!(M && M.surface && M.surface.choke && M.surface.choke.present !== false), pr = M && M.res ? +M.res.pr : NaN;
+        var lift = M && M.lift ? M.lift.type : null, chk = !!(M && M.surface && M.surface.choke && M.surface.choke.present !== false), pr = M && M.res && _fin(M.res.pr) ? M.res.pr : NaN;
         var bad = function (msg) { return { ok: false, msg: msg }; };
         switch (type) {
             case 'bean':
@@ -99343,7 +99439,10 @@ Array.prototype.forEach.call(waiting, register);
         return T.length ? '⚠ Not used in this run: ' + T.slice(0, 3).join('; ') + (T.length > 3 ? '; and ' + (T.length - 3) + ' more events' : '') + '.' : '';
     }
     // a sentence that has to be read (refused, not possible, the run stopped): the line under the header; everything else is grey text in the bar
-    function _tell(msg) { ST.note = msg; ST.loud = true; _renderNote(); return { ok: false, code: 'RANGE', msg: msg }; }
+    // holds = while it is true: the sentence goes by itself with the moment or the replay it speaks of
+    function _tell(msg, holds) { ST.note = msg; ST.loud = true; ST.holds = holds ? { msg: msg, on: holds } : null; _renderNote(); return { ok: false, code: 'RANGE', msg: msg }; }
+    function _tellLook() { return _tell('You look at ' + _hms(ST.scrubT) + ' of the run. Go back to its end, or continue from here.', function () { return ST.scrubT !== null; }); }
+    function _hushOld() { var H = ST.holds; if (!H) return; if (H.msg !== ST.note || !ST.loud) ST.holds = null; else if (!H.on()) { ST.holds = null; ST.note = ''; ST.loud = false; } }
     // the cells of the strip: name, how the value reads as an event, how it is checked, how the running well gets it
     var CELLS = {
         wd_bean: { ev: 'bean', num: function () { return _numv('wd_bean'); }, set: function (sim, v) { return sim.setChoke(v); } },
@@ -99369,20 +99468,36 @@ Array.prototype.forEach.call(waiting, register);
         var U = _UI(), good = ids.filter(function (id) {
             var m = _cellBad(id); if (!m) return true;
             if (U && U.refuse) U.refuse(_byId(id), m); ST.note = m; ST.badSet = true; return false;
-        });
+        }), Sn = ST.sim && ST.sim.state;
+        // a well that is shut already does not take a bean of 0: the bean it has is the one of the next opening
+        if (good.indexOf('wd_bean') >= 0 && CELLS.wd_bean.num() === 0 && Sn && !Sn.open && !(Sn.ctl && Sn.ctl.beanShut) && ST.scrubT === null) {
+            var z = 'The well is shut already. The bean ' + _fmt(Sn.bean64, 1) + '/64 counts when it is opened.'; if (U && U.refuse) U.refuse(_byId('wd_bean'), z); ST.badSet = true; good = good.filter(function (id) { return id !== 'wd_bean'; });
+        }
         if (good.indexOf('wd_dur') >= 0) { _onSettings(); if (good.length === 1) { ST.loud = false; ST.note = 'Runs for ' + _fmt(_numv('wd_dur'), 2) + ' h'; _renderNote(); } }
         good = good.filter(function (id) { return !!CELLS[id]; });
         if (!good.length) return null;
-        if (ST.run && !ST.sim) { _syncStrip(); return _tell('A replay file is open: go to a moment and press Continue from here, then change the well.'); }
-        if (ST.scrubT !== null && !ST.fail) { _syncStrip(); return _tell('You look at ' + _hms(ST.scrubT) + ' of the run. Go back to its end, or continue from here.'); }
+        if (ST.run && !ST.sim) { _syncStrip(); return _tell('A replay file is open: go to a moment and press Continue from here, then change the well.', _isReplay); }
+        if (ST.scrubT !== null && !ST.fail) { _syncStrip(); return _tellLook(); }
+        if (!ST.sim && !_build('control')) {                             // no well to set it on: the number goes back, with the reason
+            var no = ST.err && ST.err.code !== 'MODEL' && ST.err.code !== 'NO_MODEL' ? ST.err.msg : 'This well is not set up yet: open Nodal Analysis first.';
+            _renderAll(); good.forEach(function (id) { if (U && U.refuse) U.refuse(_byId(id), no); }); _syncStrip(); return { ok: false, code: 'NO_SIM', msg: no };
+        }
         var vals = good.map(function (id) { return { id: id, v: CELLS[id].num() }; });
         return _act(function (sim) {
             var r = null, L = vals.map(function (x) { r = CELLS[x.id].set(sim, x.v); return _evLabel(r && r.event || { type: CELLS[x.id].ev, args: {} }); });
-            ST.openCmd = !!(sim.state && sim.state.open); _from(L.join(', ')); return r;
+            _from(L.join(', ')); return r;
         });
     }
     // WD4: an intermittent programme started now (timer or pressure trigger) or stopped (mode off)
+    function _askFor(id, msg) {                              // the sentence stands at the field that still needs something
+        var e = _byId(id), U = _U(); ST.note = msg; ST.loud = false; if (U && U.entryNote) U.entryNote(e, msg); if (_UI() && _UI().say) _UI().say(msg); if (e && e.focus) { e.focus({ preventScroll: true }); if (e.select) e.select(); } return null;
+    }
     function _cycleApply(off) {
+        if (!off) {                                          // a programme without its numbers never moves the well, and the bar said it had begun
+            var need = _val('wd_cyc_mode') === 'pressure' ? [['wd_cyc_pon', 'Enter the pressure at which the well opens.'], _fin(_numv('wd_cyc_qoff')) ? null : ['wd_cyc_poff', 'Enter the pressure or the gas rate at which the well shuts.']]
+                : [['wd_cyc_open', 'Enter how long the well stays open (h).'], ['wd_cyc_shut', 'Enter how long the well stays shut (h).'], ['wd_cyc_n', 'Enter how many times the well opens.']];
+            var miss = need.filter(function (x) { return x && !_fin(_numv(x[0])); })[0]; if (miss) return _askFor(miss[0], miss[1]);
+        }
         var a = off ? { mode: 'off' } : _canon(function () {
             return { mode: _val('wd_cyc_mode') === 'pressure' ? 'pressure' : 'timer', open_h: _numv('wd_cyc_open'), shut_h: _numv('wd_cyc_shut'), cycles: _numv('wd_cyc_n'),
                 pOpen_psig: _numv('wd_cyc_pon'), pClose_psig: _numv('wd_cyc_poff'), qClose_Mscfd: _numv('wd_cyc_qoff'), minOpen_h: _numv('wd_cyc_minon'), minShut_h: _numv('wd_cyc_minoff') };
@@ -99423,11 +99538,12 @@ Array.prototype.forEach.call(waiting, register);
         if (L && L.heading) rr('Heading check', L.heading.heading ? 'heading: ' + L.heading.pairs + ' THP peak pairs, period ' + _fmt((L.heading.period_s || 0) / 60, 0) + ' min' : 'no heading (' + (L.heading.pairs || 0) + ' peak pairs in ' + _hmin(Math.min(Math.max(0, S.t - (_fin(S.tOpen) ? S.tOpen : 0)), 10800)) + ')');
         return { rows: rows, tbl: tbl, lift: lift };
     }
+    function _long(v) { return String(v).length > 44 ? ' wd-rvt' : ''; }      // a text, not a value
     function _renderLift() {
         var h = _byId('wd_liftstat'), l = _byId('wd_liftlive'); if (!h) return;
-        var r = _liftRows(_vsim()), row = function (x) { return '<div class="rrow"><span class="rl">' + _esc(x[0]) + '</span><span class="rv">' + _esc(x[1]) + '</span></div>'; };
+        var r = _liftRows(_vsim()), row = function (x) { return '<div class="rrow"><span class="rl">' + _esc(x[0]) + '</span><span class="rv' + _long(x[1]) + '">' + _esc(x[1]) + '</span></div>'; };
         if (r.none) { h.innerHTML = '<div class="rbox-title">Lift status</div><div class="wd-hint">Press Play or Step: the lift state appears with the run.</div>'; if (l) l.innerHTML = ''; return; }
-        if (!r.rows.length) r.rows.push(['Lift', r.lift === 'none' ? 'natural flow — add foamer or an intermittent programme below' : '—']);
+        if (!r.rows.length) r.rows.push(['Lift', r.lift === 'none' ? 'natural flow — add foamer or an intermittent programme (Set-up, Events)' : '—']);
         h.innerHTML = '<div class="rbox-title">Lift status</div>' + r.rows.map(row).join('') + r.tbl;
         if (l) l.innerHTML = ST.tab === 'lift' && (r.rows.length > 1 || r.lift !== 'none') ? r.rows.map(row).join('') + r.tbl : '';      // the same rows beside the lift chart
     }
@@ -99435,7 +99551,7 @@ Array.prototype.forEach.call(waiting, register);
         if (!ST.sim && !_build('step')) { _renderAll(); return null; }
         if (ST.playing) _pause('step');
         if (ST.fail) { _tell(_failNote(ST.fail)); _renderAll(); return { ok: false, code: 'ENDED' }; }   // keeps the Continue point
-        ST.scrubT = null;
+        ST.scrubT = null; _keepOn(); ST.note = String(ST.note || '').replace(/, at Play$/, '');
         var r; try { r = ST.sim.step(); } catch (e) { r = { ok: false, code: 'ENGINE_ERROR' }; }
         ST.target = ST.sim.state.t;
         if (r && r.ok === false && r.code !== 'ENDED') { _onFail(r); return r; }       // 4.8: a failure reached with Step is handled as in Play
@@ -99466,8 +99582,9 @@ Array.prototype.forEach.call(waiting, register);
         if (!sn) { _tell('No snapshot at or before this moment: the recording can be viewed, not continued.'); _renderAll(); return { ok: false, code: 'NO_SNAPSHOT' }; }
         var later = _span()[1] > sn.t + 1e-6;
         if (later && btn && _UI() && _UI().ask && _UI().ask(btn, 'Press again: the run after ' + _hms(sn.t) + ' goes')) return { ok: false, code: 'ASKED' };
-        if (ST.run && !ST.sim) {                                       // a replay file: build its own simulator from the file's model
-            var M = _modelFromFile(ST.run.model), E = _E();
+        var fromFile = ST.run && !ST.sim, M0 = ST.M;
+        if (fromFile) {                                                // a replay file: build its own simulator from the file's model
+            var M = _modelFromFile(ST.run.model, ST.run.modelMeta), E = _E();
             if (!M || !E) return { ok: false, code: 'MISSING_ENGINE' };
             var o = _clone(ST.run.settings) || {};                   // the same options → the same model hash → the snapshot restores
             var sim = E.create(M, o);
@@ -99476,7 +99593,9 @@ Array.prototype.forEach.call(waiting, register);
         }
         var F = ST.fail, r = ST.sim.restore(sn);
         if (!r || !r.ok) {
-            ST.loud = true; ST.note = r && r.code === 'MODEL_MISMATCH' ? 'This snapshot belongs to another model or settings: Continue is not possible.' : 'The snapshot could not be restored (' + (r && r.code) + ').';
+            // nothing was continued: the file stays a recording to look at, and Play stays off
+            if (fromFile) { if (ST.sim.dispose) { try { ST.sim.dispose(); } catch (e) { /* ignore */ } } ST.sim = null; ST.M = M0; }
+            ST.loud = true; ST.note = r && r.code === 'MODEL_MISMATCH' ? (fromFile ? 'This file can be looked at, not continued: its pictures of the well do not fit the well stored in it.' : 'This snapshot belongs to another model or settings: Continue is not possible.') : 'The snapshot could not be restored (' + (r && r.code) + ').';
             _renderAll(); return r || { ok: false };
         }
         // the events at the snapshot's own time that the restored engine has not applied yet are dropped from the recording (they are
@@ -99496,7 +99615,6 @@ Array.prototype.forEach.call(waiting, register);
         }
         ST.fail = null;
         ST.scrubT = null; ST.target = sn.t; ST.ended = false; ST.endT = Math.max(ST.endT, sn.t + 60);
-        ST.openCmd = !!ST.sim.state.open;
         if (ST.run) ST.runNote = 'Continued from the replay file at ' + _hms(sn.t) + '.';
         ST.loud = !!refused;
         ST.note = refused ? 'Continued from ' + _hms(sn.t) + ' without the event "' + _evLabel(refused) + '" at ' + _hms(refused.t) + ' (refused).' : 'Goes on from ' + _hms(sn.t);
@@ -99544,15 +99662,29 @@ Array.prototype.forEach.call(waiting, register);
             if (o.textContent !== t) o.textContent = t;
         });
         if (!has && document.createElement) { var n = document.createElement('option'); n.setAttribute('value', k); n.textContent = _presetName(k); sel.appendChild(n); }
-        if (sel.value !== k) sel.value = k;
+        var ch = sel.value !== k; if (ch) sel.value = k;
+        _shortPreset(sel, ch);
     }
+    // on the phone the closed list always shows the short name; elsewhere the kit takes it where the long one has no room
+    var SH = { steady: 'Steady', beanup: 'Bean-up', shutin: 'Shut-in', gasload: 'Loading', foamer: 'Foamer', cycle: 'Cycles', glunload: 'Gas lift', espstart: 'ESP start', own: 'Own', replay: 'Replay' };
+    function _shortPreset(sel, changed) {
+        var m = document.querySelector('.main'), ph = !!m && m.getAttribute('data-w') === 's';
+        Array.prototype.forEach.call(sel.querySelectorAll('option'), function (o) {
+            var v = o.getAttribute('value'), want = ph ? (v === sel.value ? SH[v] : null) : undefined;
+            if (ph) { if (o.hasAttribute('data-short')) o.removeAttribute('data-short'); if (o.getAttribute('label') !== want) { if (want) o.setAttribute('label', want); else o.removeAttribute('label'); } }
+            else if (!o.hasAttribute('data-short')) { o.removeAttribute('label'); o.setAttribute('data-short', SH[v] || ''); changed = true; }
+        });
+        if (changed && ST.strip && ST.strip.again) ST.strip.again();
+    }
+    function _isReplay() { return !!ST.run && !ST.sim; }
     function _runKey() { return ST.run ? 'replay' : ST.presetKey || 'steady'; }
     // a new scenario loads at once; a recorded run and events changed by hand are only given up after a question. rest = values set with the same Enter
     function _presetPick(key, rest) {
         if (key === 'own' || key === 'replay') { _syncStrip(); return null; }
+        var no = _presetNo(_presetDef(key)); if (no) { _syncStrip(); return _tell('Scenario not loaded: ' + no); }      // before the question: what this well cannot follow is not asked for
         var ask = [_hasData() ? 'The run of ' + _hms(_span()[1]) + ' is discarded.' : '', ST.evEdited || ST.presetKey === 'own' ? 'The events you entered are replaced.' : ''].filter(Boolean).join(' ');
         var L = (rest || []).map(function (id) { return { id: id, v: CELLS[id] ? CELLS[id].num() : _numv(id) }; });
-        if (!ask) { var r0 = _preset(key); if (r0 && r0.ok) _putCells(L); return r0; }
+        if (!ask) { var r0 = _preset(key); if (r0 && r0.ok) { _putCells(L); if (!ST.kept && _UI() && _UI().done) _UI().done(''); } return r0; }
         ST.ask = { kind: 'preset', key: key, rest: L, text: 'Load ' + _presetName(key) + '? ' + ask, yes: 'Load it', no: _hasData() ? 'Keep the run' : 'Keep the events' };
         _syncStrip(); _banner(true); return { ok: false, code: 'ASKED' };
     }
@@ -99562,7 +99694,7 @@ Array.prototype.forEach.call(waiting, register);
         if (A.kind === 'prism') { _banner(); return yes ? _toPrism() : null; }
         if (!yes) { _syncStrip(); _banner(); return null; }
         var had = _worth(), K = _keep(), r = _preset(A.key);
-        if (!r || !r.ok) { ST.kept = K; _undo(); return r; }
+        if (!r || !r.ok) { var why = ST.note; ST.kept = K; _undo(); _tell(why); return r; }
         _putCells(A.rest);
         _done(_presetName(A.key) + ' loaded', had); return r;
     }
@@ -99581,19 +99713,22 @@ Array.prototype.forEach.call(waiting, register);
     // edited by hand = not (or no longer) the events of the preset
     function _evMark() { ST.evEdited = ST.presetKey === 'own' || !_evSame(ST.events, _presetDef(ST.presetKey || 'steady').ev); }
     function _evInStep() { return !!ST.sim && String(ST.optsHash).split('|')[1] === _optsKey().split('|')[1]; }
-    function _preset(key) {
-        var P = _presetDef(key);
-        key = P.key;
-        // 5.0 (welldyn48-03): a preset's events pass the same range checks as typed events; a lift preset on a well without that lift is refused
+    // 5.0 (welldyn48-03): a preset's events pass the same range checks as typed events; a lift preset on a well without that lift is refused. '' = it can be loaded
+    function _presetNo(P) {
         var Mp = ST.M || _read();
         for (var pi = 0; pi < P.ev.length; pi++) {
             var pe = P.ev[pi], pv = pe.type === 'esp' ? (pe.args && pe.args.freq) : (pe.type === 'gl' ? (pe.args && pe.args.qinj_Mscfd) : (pe.type === 'bean' ? (pe.args && pe.args.bean64) : null));
             if (pe.type !== 'esp' && pe.type !== 'gl' && pe.type !== 'bean') continue;
-            var pc = _evCheck(pe.type, pv, Mp, true);
-            if (!pc.ok) { _tell('Scenario not loaded: ' + pc.msg); _syncPresetSel(); return { ok: false, code: 'RANGE', msg: pc.msg }; }
+            var pc = _evCheck(pe.type, pv, Mp, true); if (!pc.ok) return pc.msg;
         }
+        return '';
+    }
+    function _preset(key) {
+        var P = _presetDef(key);
+        key = P.key;
+        var no = _presetNo(P); if (no) { _tell('Scenario not loaded: ' + no); _syncPresetSel(); return { ok: false, code: 'RANGE', msg: no }; }
         ST.presetKey = key; ST.evEdited = false;
-        Object.keys(P.set).forEach(function (id) { _setCtl(id, P.set[id]); });
+        _canon(function () { Object.keys(P.set).forEach(function (id) { _setCtl(id, P.set[id]); }); });      // the same well from the strip (a press on the page: the fields read Field units) and from a call
         _setCtl('wd_preset', key);
         ST.events = P.ev;
         ST.note = P.note; ST.loud = !!P.note;
@@ -99617,7 +99752,7 @@ Array.prototype.forEach.call(waiting, register);
                 ev = [{ t: 2 * H, type: 'shutin', args: {} }]; set.wd_dur = 10;
                 var miss = _resComplete(_settings().reservoir);
                 if (!miss.length) { set.wd_resmode = 'transient'; set.wd_prior = 'steady'; }
-                else note = 'Transient reservoir needs ' + miss.join(', ') + ' (Set-up, Reservoir in time): the build-up uses the IPR until they are entered.';
+                else note = 'Transient reservoir needs ' + miss.map(_resName).join(', ') + ' (Set-up, Reservoir in time): the build-up uses the IPR until they are entered.';
                 break;
             case 'gasload':
                 set.wd_fallback = true;
@@ -99637,7 +99772,7 @@ Array.prototype.forEach.call(waiting, register);
                 // WD4: killed to the static water level of the reservoir pressure (a column above it drains into the formation), opened with
                 // the lift gas on from t = 0 (WTS_wd_lift.balanceLevel)
                 var LFT = G.WTS_wd_lift, bl = LFT && typeof LFT.balanceLevel === 'function' && M ? LFT.balanceLevel(M) : null;
-                set.wd_start = 'static'; set.wd_static = bl ? 'level' : 'liquid'; set.wd_liquid = 'water'; set.wd_prior = 'none'; if (bl) set.wd_level = Math.round(_dv(bl.md, 'length'));   // the tagged input shows display units
+                set.wd_start = 'static'; set.wd_static = bl ? 'level' : 'liquid'; set.wd_liquid = 'water'; set.wd_prior = 'none'; if (bl) set.wd_level = _back(Math.round(_dv(bl.md, 'length')), 'length');   // a round number in the units shown, kept in Field units
                 var q = M && M.lift.gl && M.lift.gl.qinj_Mscfd ? M.lift.gl.qinj_Mscfd : 600;
                 ev = [{ t: 0, type: 'open', args: {} }, { t: 0, type: 'gl', args: { qinj_Mscfd: q, mode: 'valves' } }]; set.wd_dur = 12;
                 if (!M || M.lift.type !== 'gaslift') note = 'Set gas lift in Nodal Analysis, Lift, first.';
@@ -99720,7 +99855,7 @@ Array.prototype.forEach.call(waiting, register);
         var set = ST.run ? _clone(ST.run.settings) : (_clone(ST.createOpts) || _optsOf(_settings()));
         var meta = { model: ST.run ? _clone(ST.run.model) : _modelForFile(), settings: set, events: ST.rec.events(), well: { name: ST.run ? ST.run.well.name : _wellName() },
             engine: ST.sim && ST.sim.version, summary: _summary() };
-        var RC = _REC(), run = ST.rec.toFile(meta);
+        var RC = _REC(), run = ST.rec.toFile(meta), mm = ST.run ? ST.run.modelMeta : ST.sim && ST.sim.M && ST.sim.M.meta; if (mm) run.modelMeta = _clone(mm);
         ST.lastRun = run;
         if (download !== false) _download(JSON.stringify(run), _fname(RC ? RC.EXT : '.wdrun'), 'application/json');
         return run;
@@ -99737,7 +99872,7 @@ Array.prototype.forEach.call(waiting, register);
             (r.warnings.length ? ' ' + r.warnings.map(function (w) { return w.msg; }).join(' ') : '');
         ST.runWarnings = r.warnings; ST.runEv0 = _clone(ST.runEv);
         // the grid for the wellbore comes from a simulator of the file's model (no run); without an engine the recording still plays
-        var M = _modelFromFile(r.run.model), E = _E();
+        var M = _modelFromFile(r.run.model, r.run.modelMeta), E = _E();
         if (M && E) {
             var o = _clone(r.run.settings) || {}; o.events = [];
             try { var s = E.create(M, o); if (s && s.ok !== false) { ST.viewSim = s; ST.M = M; } } catch (e) { /* ignore */ }
@@ -99749,7 +99884,7 @@ Array.prototype.forEach.call(waiting, register);
     // the replay re-run (R25): a fresh simulator of the file's model and settings replays the file's events; compared at the samples
     function _rerun(maxWallMs) {
         if (!ST.run) return { ok: false, code: 'NO_RUN' };
-        var M = _modelFromFile(ST.run.model), E = _E(), RC = _REC();
+        var M = _modelFromFile(ST.run.model, ST.run.modelMeta), E = _E(), RC = _REC();
         if (!M || !E || !RC) return { ok: false, code: 'MISSING_ENGINE' };
         var o = _clone(ST.run.settings) || {};
         // the scenario events of the settings plus the interactive ones of the log (controller events are re-made by the engine)
@@ -99775,8 +99910,7 @@ Array.prototype.forEach.call(waiting, register);
     function _cases() { var C = G.WTS_wd_cases; return (C && typeof C.list === 'function') ? C.list(_read()) : []; }
     function _caseSave(name) {
         var C = G.WTS_wd_cases; if (!C) return { ok: false, code: 'MISSING_ENGINE' };
-        var set = _settings(), raw = {};
-        Object.keys(DEFS).forEach(function (id) { raw[id] = _val(id); }); if (ST.run) raw.wd_preset = ST.presetKey || 'steady';
+        var set = _settings(), raw = _raw(); if (ST.run) raw.wd_preset = ST.presetKey || 'steady';
         var c = C.make({ name: name != null ? name : _val('wd_case_name'), settings: { opts: _optsOf(set), controls: raw }, events: _clone(ST.events) || [], duration_s: set.duration_s,
             summary: _hasData() && !ST.run ? _summary() : null, note: '' });       // a replay is not a run of this scenario
         var r = C.save(c);
@@ -99788,7 +99922,7 @@ Array.prototype.forEach.call(waiting, register);
     function _caseLoad(id) {
         var c = _cases().filter(function (x) { return x.id === id; })[0]; if (!c) return { ok: false, code: 'NOT_FOUND' };
         var had = _worth(), ctl = c.settings && c.settings.controls; _keep();
-        if (_isObj(ctl)) Object.keys(ctl).forEach(function (k) { if (k in DEFS) _setCtl(k, ctl[k]); });
+        if (_isObj(ctl)) _canon(function () { Object.keys(ctl).forEach(function (k) { if (k in DEFS) _setCtl(k, ctl[k]); }); });
         ST.events = _clone(c.events) || [];
         _adoptEvents(null, _isObj(ctl) ? String(ctl.wd_preset || 'steady') : 'steady');
         _syncScenario();
@@ -99937,7 +100071,7 @@ Array.prototype.forEach.call(waiting, register);
         try {
             ST.wb = V.wellbore(cv, { grid: s.grid, traj: s.grid.traj, strings: M && M.well ? M.well.strings : [], layer: ST.layer, exaggerate: 25, aspect: 'true', labels: true, spread: true,
                 particles: { on: true, max: 300 }, reduced: _reduced(), liquid: _isGas(M) ? 'condensate' : 'oil', w: X.ww, h: X.wh,
-                onHover: function (info) { _hover(info); }, onSelect: function (i) { _select(i); }, onZoom: function (a, b) { if (ST.nav && ST.nav.setWindow) ST.nav.setWindow(a, b); } });
+                onHover: function (info) { _hover(info); }, onSelect: function (i) { _select(i); }, onZoom: function (a, b) { if (ST.nav && ST.nav.setWindow) ST.nav.setWindow(a, b); } }); _hover(null);
             if (nv && V.navigator) ST.nav = V.navigator(nv, { grid: s.grid, traj: s.grid.traj, w: X.nw, h: X.wh, onWindow: function (a, b) { if (ST.wb && ST.wb.setZoom) ST.wb.setZoom(a, b); } });
         } catch (e) { if (typeof console !== 'undefined') console.error('[welldyn] view', e); ST.wb = null; }
     }
@@ -99948,7 +100082,7 @@ Array.prototype.forEach.call(waiting, register);
     function _fit() {
         var g = _byId('wd_live_g'), U = _UI(), m = (typeof document !== 'undefined' && document.querySelector) ? document.querySelector('.main') : null, wb = _byId('wd_wbw'), cb = _byId('wd_cbox');
         if (!g || !wb || !cb || !U || !U.room || !(g.offsetWidth > 200)) return;
-        var kw = m ? m.getAttribute('data-w') : 'xl', H = U.room(g), stack = kw === 'm' && H >= 600;
+        ST.topH = _topH(); var kw = m ? m.getAttribute('data-w') : 'xl', H = U.room(g), stack = kw === 'm' && H >= 600;
         g.classList.toggle('is-stack', stack);
         g.style.height = kw === 's' ? '' : Math.max(m && m.getAttribute('data-h') === 'min' ? 190 : 230, H) + 'px';
         var X = { nw: kw === 's' ? 56 : 72, cw: cb.clientWidth, ch: cb.clientHeight, two: false };
@@ -99958,7 +100092,10 @@ Array.prototype.forEach.call(waiting, register);
         var cp = _byId('wd_cw_press'); if (cp) { cp.setAttribute('data-wts-view', X.two ? 'rates press' : 'press'); if (ST.charts) ST.charts.refresh(); }
         if (!same && ST.wb) { var cv = _byId('wd_cv_well'), nv = _byId('wd_cv_nav'); if (cv) cv.style.width = X.ww + 'px'; if (nv) nv.style.width = X.nw + 'px'; if (ST.wb.resize) ST.wb.resize(X.ww, X.wh); if (ST.nav && ST.nav.resize) ST.nav.resize(X.nw, X.wh); }
     }
-    function _refit() { if (!_byId('wd_root')) return; _fit(); _drawLive(0); _renderTimeline(); _renderChart(); }
+    // the rows over the drawings get their height with their content (and another one when a line comes or goes): then the free height is shared out again
+    function _topH() { var h = 0; ['wd_kpis', 'wd_timeline'].forEach(function (id) { var e = _byId(id); if (e && e.offsetHeight > 0) h += e.offsetHeight; }); return h; }
+    function _fitTop() { if (_topH() !== ST.topH && !(ST.panes && ST.panes.id() !== 'live')) { _fit(); _drawLive(0); } }
+    function _refit() { if (!_byId('wd_root')) return; _renderNote(); _syncPresetSel(); _fit(); _drawLive(0); _renderTimeline(); _renderChart(); }
     function _markers(s) {
         var g = s && s.grid, M = s && s.M, out = [];
         if (!g) return out;
@@ -99985,7 +100122,8 @@ Array.prototype.forEach.call(waiting, register);
         var fr = _frameData(dtWall);
         if (fr && ST.wb && ST.wb.draw) { try { ST.wb.draw(fr); } catch (e) { /* drawing never stops the run */ } }
         if (fr && ST.nav && ST.nav.draw) { try { ST.nav.draw(fr); } catch (e) { /* ignore */ } }
-        var tr = _byId('wd_tread'); if (tr) tr.textContent = _hms(_curT());
+        var t = _hms(_curT()), tr = _byId('wd_tread'), k = _byId('wd_kpis'), l = k && k.lastElementChild; if (tr) tr.textContent = t;
+        if (l && l.__time && l.children[1].textContent !== t) l.children[1].textContent = t;      // one clock: bar, drawing and tile in the same picture
     }
     function _hover(info) {
         var h = _byId('wd_hover'); if (!h) return;
@@ -100031,7 +100169,7 @@ Array.prototype.forEach.call(waiting, register);
     function _kpis() {
         var M = _vsim() ? (_vsim().M || ST.M) : ST.M, v = _vals(), gas = _isGas(M), out = [], rc = _rateCat(M);
         if (!v) return [{ l: 'Well state', v: ST.err ? 'Not running' : 'Paused', s: ST.err ? 'see the message above' : 'press Play', st: ST.err ? 'fail' : 'none' }];
-        var sk = _stateKey(v), si = _stateInfo(sk);
+        var sk = _stateKey(v), si = _stateInfo(sk); if (sk === 'gl_lifting' && !(v.qL >= 0.5)) si.st = 'info';      // a valve carries the well, but no liquid is at surface yet: nothing to be green about
         var chk0 = !!(M && M.surface && M.surface.choke && M.surface.choke.present !== false);
         // review fix: no 'bean 0/64' on a well with no surface choke (gas lift / ESP examples)
         // 4.6.2: a well with no choke is closed at the wellhead; a choked well with its bean stroking to 0 reads 'choke closing', not 'no choke'
@@ -100068,7 +100206,7 @@ Array.prototype.forEach.call(waiting, register);
             if (k.l === 'Rate / critical rate' && _stateKey(_vals()) === 'shutin') k.st = 'none';      // no rate is wanted while the well is shut
             var b = h.children[i], sub = String(k.s || '').split('\n')[0].replace(/ vertical$/, '');
             if (!b) { b = document.createElement('button'); b.setAttribute('type', 'button'); b.innerHTML = '<span class="kpi-l"></span><b class="kpi-v"></b><i class="kpi-s"></i>'; b.addEventListener('click', function () { if (b.__t) _setTab(b.__t); }); h.appendChild(b); }
-            b.__t = TILE[k.l] || null; var c = 'wts-a kpi wd-kpi' + (k.st === 'ok' ? ' is-ok' : k.st === 'warn' ? ' is-warn' : k.st === 'fail' ? ' is-bad' : '') + (old ? ' is-old' : ''); if (b.className !== c) b.className = c;
+            b.__t = TILE[k.l] || null; b.__time = k.l === 'Time'; var c = 'wts-a kpi wd-kpi' + (k.st === 'ok' ? ' is-ok' : k.st === 'warn' ? ' is-warn' : k.st === 'fail' ? ' is-bad' : '') + (old ? ' is-old' : ''); if (b.className !== c) b.className = c;
             [SHORT[k.l] || k.l, k.v, sub].forEach(function (t, n) { if (b.children[n].textContent !== t) b.children[n].textContent = t; });
             var ti = k.l + ': ' + k.v + (k.s ? ' — ' + String(k.s).replace(/\n/g, ' · ') : ''); if (b.title !== ti) { b.title = ti; b.setAttribute('aria-label', k.l + ' ' + k.v + (k.st === 'warn' ? ', needs a look' : k.st === 'fail' ? ', not right' : '') + (old ? ', old: inputs changed' : '')); }
         });
@@ -100096,7 +100234,7 @@ Array.prototype.forEach.call(waiting, register);
             p.textContent = ST.playing ? '❚❚' : '▶'; p.setAttribute('aria-pressed', ST.playing ? 'true' : 'false'); p.setAttribute('aria-label', ST.playing ? 'Pause' : 'Play'); p.title = ST.playing ? 'Pause (Space)' : 'Play (Space)'; p.disabled = dead;
             p.classList.toggle('wts-b--main', !ST.playing && !dead && !_old() && !ST.err); p.classList.toggle('is-ring', !ST.playing && / at Play$/.test(ST.note || ''));
         }
-        var s = _byId('wd_shut'); if (s) { var t = ST.openCmd ? 'Shut in' : 'Open'; if (s.textContent !== t) { if (U && U.text) U.text(s, t); else s.textContent = t; } s.disabled = dead; s.title = ST.openCmd ? 'Close the well now (S)' : 'Open the well now (S)'; }
+        _syncShut(); var s = _byId('wd_shut'); if (s) s.disabled = dead;
         var m = _byId('wd_mark'); if (m) { m.setAttribute('aria-pressed', ST.markStart === null ? 'false' : 'true'); m.setAttribute('aria-label', ST.markStart === null ? 'Mark the start of a window' : 'Mark the end of the window'); m.title = m.getAttribute('aria-label') + ' (M)'; m.disabled = !(ST.rec && ST.rec.count()); }
         var st = _byId('wd_step'); if (st) st.disabled = dead;
         var bk = _byId('wd_back'); if (bk) { bk.hidden = !look; bk.textContent = 'Back to ' + _hms(ST.sim ? ST.sim.state.t : 0); }
@@ -100109,8 +100247,19 @@ Array.prototype.forEach.call(waiting, register);
             if (x[0] === 'wd_ramp_w' || !park || !before) return;
             if (x[1] && e.parentNode === park) { before.parentNode.insertBefore(e, before); moved = true; } else if (!x[1] && e.parentNode !== park) { park.appendChild(e); moved = true; }
         });
-        if (moved && ST.strip) ST.strip.layout();
+        if (moved && ST.strip) { if (_U() && _U().unitButtons) _U().unitButtons(_byId('wd_strip')); ST.strip.layout(); }      // the unit of a cell that came back
         _syncStrip(); _syncOld();
+    }
+    // The word on the button is what a press does. It follows the well at the moment shown, whoever moved it: the button, an event of the list, the intermittent
+    // programme or a bean of 0
+    function _isOpen() {
+        if (ST.sim && ST.scrubT === null) return !!ST.sim.state.open;
+        var v = ST.rec && ST.rec.count() ? _vals() : null; return v && _fin(v.open) ? v.open !== 0 : !(ST.sim && !ST.sim.state.open);
+    }
+    function _syncShut() {
+        var s = _byId('wd_shut'), U = _UI(); if (!s) return; var on = _isOpen(), t = on ? 'Shut in' : 'Open';
+        if (s.textContent !== t) { if (U && U.text) U.text(s, t); else s.textContent = t; }
+        t = on ? 'Close the well now (S)' : 'Open the well now (S)'; if (s.title !== t) s.title = t;
     }
     // ── the strip shows what the well runs with: the value of the engine, or of the moment that is looked at. A cell that waits for Enter and the one
     // somebody types in are left alone ──
@@ -100133,11 +100282,11 @@ Array.prototype.forEach.call(waiting, register);
     }
     var CAT = { wd_psep: 'pressureG', wd_glq: 'gasRateSmall' };
     function _put(id, v) {                                   // writes a cell without an event; exact behind a rounded number
-        var e = _byId(id); if (!e) return; if (!_fin(v)) { if (e.value !== '') e.value = ''; e.__wdV = null; return; }
-        var U = _U(), now = U && U.displayValue ? U.displayValue(e) : e.value; if (e.__wdV === v && e.__wdT === now) return;
-        var r = CAT[id] && U && typeof U.applyCanonical === 'function' ? U.applyCanonical(e, v) : null;
-        if (r === null) e.value = String(Number(v.toPrecision(8)));
-        e.__wdV = v; e.__wdT = U && U.displayValue ? U.displayValue(e) : e.value;
+        var e = _byId(id); if (!e) return; if (!_fin(v)) { if (e.value !== '') e.value = ''; return; }
+        // the field stands for this value already: it is left alone, to the last digit (a value typed in Metric is stored with twelve)
+        var U = _U(), has = _canon(function () { return e.value === '' ? NaN : parseFloat(e.value); }); if (Math.abs(has - v) <= 1e-9 * Math.max(1e-6, Math.abs(v))) return;
+        if (!CAT[id] || !U || typeof U.applyCanonical !== 'function' || U.applyCanonical(e, v) === null) e.value = String(Number(v.toPrecision(12)));
+        if (ST.strip) { ST.strip.units(); if (ST.strip.waiting().indexOf(id) < 0) ST.strip.clear(e); }      // what the strip remembers of an entry, and its mark "set", belong to the number before
     }
     function _syncStrip() {
         _syncPresetSel();
@@ -100150,6 +100299,7 @@ Array.prototype.forEach.call(waiting, register);
             if (c) { c.classList.toggle('is-off', no); c.classList.toggle('is-locked', no || lock); c.title = why; }
             if (id === 'wd_bean') e.placeholder = no ? 'no choke' : '';
             if (w.indexOf(id) >= 0 || (ae === e && ST.strip && ST.strip.committed(e))) return;
+            if (lock && ST.strip && c && c.classList.contains('is-set')) ST.strip.clear(e);
             _put(id, o[id]);
         });
         // a replay has its own length: the one of the page's scenario cannot be changed while the file is open
@@ -100186,6 +100336,8 @@ Array.prototype.forEach.call(waiting, register);
         var g = _byId('wd_live_g'); if (g) g.setAttribute('data-show', 'charts'); if (ST.show) ST.show.set('charts');
         if (ST.charts) ST.charts.open(k); else _onTab(k);
     }
+    // ? on a page nobody has touched opens Play the well; from the first press on a chart name the small tabs name their own topic
+    function _tabHelp(k) { TABS.forEach(function (t) { var e = _byId('wd_tab_' + t[0]); if (e) e.setAttribute('data-help', k || (t[0] === 'lift' ? 'lift' : 'charts')); }); }
     function _onTab(k) { ST.tab = k; _pref('tab', k); _renderLift(); if (ST.box) _fit(); _renderChart(); }
     function _trendKeys(tab, M) {
         var gas = _isGas(M), lift = M && M.lift ? M.lift.type : 'none';
@@ -100224,7 +100376,7 @@ Array.prototype.forEach.call(waiting, register);
         if (!_byId('wd_root')) return;
         var ig = ST.run ? '' : _ignoredTxt();
         if (ST.ask) h = line(ST.ask.text) + act('askyes', ST.ask.yes) + act('askno', ST.ask.no);
-        else if (ST.err) h = line('✗ ' + ST.err.msg.replace(/in Well Performance first/, 'in Nodal Analysis first').replace(/The Well Performance model/, 'The well model')) + (ST.err.code === 'NO_STEADY' ? act('static', 'Start from a static well') : '') + (ST.err.code === 'MODEL' || ST.err.code === 'NO_MODEL' ? act('gowp', 'Open Nodal Analysis') : '');
+        else if (ST.err) h = line('✗ ' + ST.err.msg) + (ST.err.code === 'NO_STEADY' ? act('static', 'Start from a static well') : '') + (ST.err.code === 'MODEL' || ST.err.code === 'NO_MODEL' ? act('gowp', 'Open Nodal Analysis') : '');
         else if (ST.fail) h = line('✗ ' + (ST.note && ST.loud ? ST.note : _failNote(ST.fail)));
         else if (ST.loud && ST.note) h = line('⚠ ' + ST.note) + (ST.run ? act('closerun', 'Close the replay') : '') + '<button type="button" class="wts-b wts-b--ic" data-act="hush" aria-label="Close" title="Close">×</button>';
         else if (ST.modelStale) h = line('⚠ The well model changed in Nodal Analysis. The run on the page still has the old one.') + act('rebuild', 'Start again with the new one');
@@ -100239,10 +100391,17 @@ Array.prototype.forEach.call(waiting, register);
     var V_COL = { ok: 'green', warn: 'yellow', fail: 'red', info: 'text2' };
     function _vOpen(st) { return '<div class="wd-v ' + st + '" style="color:var(--' + (V_COL[st] || 'text2') + ')">'; }
     // the grey text of the bar: what was done to the well last ("Bean 12/64 from 1:00:16"), else what well it is
+    // Where the bar has no room for it whole, it stands on the row of the time line; with another tab open it is a message at the lower edge
     function _renderNote() {
-        var n = _byId('wd_note'), t = ST.loud ? '' : ST.note || '';
-        if (n) { if (n.textContent !== t) n.textContent = t; n.title = t; n.hidden = !t; }
-        _banner();
+        _hushOld();
+        var n = _byId('wd_note'), y = _byId('wd_say'), t = ST.loud ? '' : ST.note || '', low = false, was = y && !y.hidden, live = !ST.panes || ST.panes.id() === 'live', U = _UI();
+        if (n) {
+            if (n.textContent !== t) n.textContent = t; n.title = t; n.hidden = !t; n.classList.remove('is-low');
+            if (t && _byId('wd_toolbar').offsetWidth > 0) { low = !(n.offsetWidth > 0) || n.scrollWidth > n.clientWidth + 1; n.classList.toggle('is-low', low); }
+        }
+        if (y) { if (y.textContent !== t) y.textContent = t; y.title = t; y.hidden = !low || ST.scrubT !== null && !!ST.sim; if (was === y.hidden && live) _renderTimeline(); }
+        if (low && !live && t !== ST.saidLow && U && U.done) U.done(t);
+        ST.saidLow = t; _banner();
     }
     function _renderHeader() {
         var M = ST.run ? (_vsim() && _vsim().M) : ST.M, ms = _modelStatus(M);
@@ -100279,8 +100438,8 @@ Array.prototype.forEach.call(waiting, register);
         }
     }
     function _evAdd() {
-        if (ST.run && !ST.sim) { _tell('A replay file is open: go to a moment and press Continue from here, or close the replay to edit your own events.'); return null; }
-        var say = function (id, msg) { var e = _byId(id), U = _U(); ST.note = msg; ST.loud = false; if (U && U.entryNote) U.entryNote(e, msg); if (_UI() && _UI().say) _UI().say(msg); if (e && e.focus) { e.focus({ preventScroll: true }); if (e.select) e.select(); } return null; };
+        if (ST.run && !ST.sim) { _tell('A replay file is open: go to a moment and press Continue from here, or close the replay to edit your own events.', _isReplay); return null; }
+        var say = _askFor;
         var th = _numv('wd_ev_t'), ty = _val('wd_ev_type'), v = _evValue(ty, _canon(function () { return _numv('wd_ev_v'); }));
         if (!_fin(th) || th < 0) return say('wd_ev_t', 'Enter the event time in hours (0 or more).');
         var t = th * 3600, now = ST.sim ? ST.sim.state.t : 0;
@@ -100320,7 +100479,7 @@ Array.prototype.forEach.call(waiting, register);
         if (c) c.style.display = rm === 'transient' ? '' : 'none';
         var cm = _val('wd_cyc_mode') === 'pressure'; [['a', !cm], ['b', !cm], ['c', cm], ['d', cm], ['e', cm], ['f', cm], ['g', cm]].forEach(function (x) { var e = _byId('wd_cy_' + x[0]); if (e) e.hidden = !x[1]; });
         var miss = _byId('wd_res_miss');
-        if (miss) { var m = rm === 'transient' ? _resComplete(_settings().reservoir) : []; miss.textContent = m.length ? '⚠ Still needed: ' + m.map(function (k) { return { phi: 'φ', ct: 'c_t', rw: 'r_w', re: 'r_e' }[k] || k; }).join(', ') : ''; }
+        if (miss) { var m = rm === 'transient' ? _resComplete(_settings().reservoir) : []; miss.textContent = m.length ? '⚠ Still needed: ' + m.map(_resName).join(', ') : ''; }
         _renderEvents();
     }
     // 4.8.1 (audit welldyn48-02): a run stopped by a failed step (or an engine error) says so in the Checks and the run summary;
@@ -100347,6 +100506,7 @@ Array.prototype.forEach.call(waiting, register);
             out.push({ st: 'info', t: (gt.steady ? 'Settled' : 'Still changing') + ' — drift over the last 10 min: rate ' + _fmt(Math.abs(gt.dq) * 100, 2) + ' %, BHP ' + _u(Math.abs(gt.dp), 'pressure', 2, 'psi') + (_fin(gt.dthp) ? ', THP ' + _u(Math.abs(gt.dthp), 'pressure', 2, 'psi') : '') });   // 5.0 (welldyn48-08): THP shown
         if (sum && _fin(sum.massErr)) out.push({ st: Math.abs(sum.massErr) < 1e-6 ? 'ok' : 'warn', t: (Math.abs(sum.massErr) < 1e-6 ? '✓ ' : '⚠ ') + 'Mass balance error ' + sum.massErr.toExponential(1) + ' (cumulative, relative)' });
         if (ST.fail && sum) out.push({ st: 'fail', t: '✗ Well state at the end: ' + _stoppedLabel() + (sum.endState ? ' (last computed: ' + _stateInfo(sum.endState).label + ')' : '') });
+        else if (sum && sum.endState === 'gl_lifting' && !((sum.qo || 0) + (sum.qw || 0) >= 0.5)) out.push({ st: 'warn', t: '⚠ Well state at the end: ' + _stateInfo(sum.endState).label + ', no liquid at surface yet' });
         else if (sum && sum.endState) { var si = _stateInfo(sum.endState); out.push({ st: si.st === 'fail' ? 'fail' : si.st === 'warn' ? 'warn' : 'ok', t: (si.st === 'fail' ? '✗ ' : si.st === 'warn' ? '⚠ ' : '✓ ') + 'Well state at the end: ' + si.label }); }
         // 5.0 (welldyn48-07): the transient reservoir's k·h against the IPR it is sized from
         var kj = _khVsIpr(s);
@@ -100368,7 +100528,7 @@ Array.prototype.forEach.call(waiting, register);
         var h = _byId('wd_rsum'); if (!h) return;
         var sum = _summary(), s = _vsim(), M = s ? (s.M || ST.M) : ST.M, rc = _rateCat(M), set = ST.run ? (ST.run.settings || {}) : _settings();
         var rows = [];
-        var rr = function (l, v) { rows.push('<div class="rrow"><span class="rl">' + _esc(l) + '</span><span class="rv">' + _esc(v) + '</span></div>'); };
+        var rr = function (l, v) { rows.push('<div class="rrow"><span class="rl">' + _esc(l) + '</span><span class="rv' + _long(v) + '">' + _esc(v) + '</span></div>'); };
         // inputs
         var ih = _byId('wd_rinp');
         if (ih) {
@@ -100427,7 +100587,7 @@ Array.prototype.forEach.call(waiting, register);
         if (cw && fr) {
             try {
                 // fixed report size (WD-D15: 360 × 480 CSS px); a phone draws it at 270 × 360
-                var ph = _phone(), key = (ph ? 'p' : 'd');
+                var ph = _phone(), key = (ph ? 'p' : 'd') + (_metric() ? 'm' : '');
                 if (!ST.rwb || ST.rwb.__grid !== s.grid || ST.rwb.__key !== key) {
                     if (ST.rwb && ST.rwb.destroy) ST.rwb.destroy();
                     ST.rwb = V.wellbore(cw, { grid: s.grid, traj: s.grid.traj, strings: (s.M || ST.M).well.strings, layer: 'phase', exaggerate: 25, aspect: 'fit', labels: true, particles: { on: false, max: 0 }, reduced: true, liquid: _isGas(s.M || ST.M) ? 'condensate' : 'oil', w: ph ? 270 : 360, h: ph ? 360 : 480, fixed: true });
@@ -100441,7 +100601,7 @@ Array.prototype.forEach.call(waiting, register);
             try { V.trend(ct, ST.rec, { keys: _isGas(M) ? ['qg', 'thp', 'pwf'] : ['qL', 'thp', 'pwf'], window: [sp[0], Math.max(sp[1], sp[0] + 60)], cursor: _curT(), marks: ST.rec.marks(), w: 640, h: 220, fixed: !_phone() }); } catch (e) { /* ignore */ }
         }
     }
-    function _renderSlow() { _renderKpis(); _renderTimeline(); _renderChart(); _renderReport(); _renderEvents(); }
+    function _renderSlow() { _renderKpis(); _renderTimeline(); _fitTop(); _renderChart(); _renderReport(); _renderEvents(); }
     function _renderAll() {
         _renderHeader(); _banner(); _renderNote(); _syncToolbar(); _drawLive(0); _renderSlow(); _renderCases();
     }
@@ -100480,7 +100640,7 @@ Array.prototype.forEach.call(waiting, register);
         '#wd_root .wd-kpi>.kpi-s{display:block;height:13px;font-size:11px;line-height:13px;font-style:normal;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.main:is([data-h=low],[data-h=min]) #wd_root .wd-kpi>.kpi-s{display:none}',
         // time line
         '#wd_root .wd-tl{display:flex;align-items:center;gap:6px;height:32px;margin:0 0 6px}#wd_root .wd-tl>.wts-b,#wd_root .wd-tl>.wts-m>.wts-b{height:28px}#wd_root .wd-look{flex:none;font-size:12.5px;font-weight:600;color:var(--yellow);font-variant-numeric:tabular-nums;white-space:nowrap}',
-        '#wd_root .wd-tlbox{position:relative;flex:1 1 0;min-width:0;height:24px}#wd_root .wd-strip-c{display:block;width:100%;height:24px;border-radius:5px}#wd_root .wd-scrub{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;cursor:pointer;touch-action:none;-webkit-appearance:none;appearance:none;background:none}#wd_root .wd-scrub::-webkit-slider-thumb{-webkit-appearance:none;width:4px;height:24px}#wd_root .wd-scrub::-moz-range-thumb{width:4px;height:24px;border:0}#wd_root .wd-scrub:focus-visible+canvas{outline:2px solid var(--focus);outline-offset:1px}#wd_root .wd-scrub:disabled{cursor:default}',
+        '#wd_root .wd-say{flex:0 1 auto;max-width:46%;font-size:12.5px;color:var(--text2);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.main[data-w=s] #wd_root .wd-say{flex:1 1 100%;max-width:none;order:9;white-space:normal}#wd_root .wd-tlbox{position:relative;flex:1 1 0;min-width:0;height:24px}#wd_root .wd-strip-c{display:block;width:100%;height:24px;border-radius:5px}#wd_root .wd-scrub{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;cursor:pointer;touch-action:none;-webkit-appearance:none;appearance:none;background:none}#wd_root .wd-scrub::-webkit-slider-thumb{-webkit-appearance:none;width:4px;height:24px}#wd_root .wd-scrub::-moz-range-thumb{width:4px;height:24px;border:0}#wd_root .wd-scrub:focus-visible+canvas{outline:2px solid var(--focus);outline-offset:1px}#wd_root .wd-scrub:disabled{cursor:default}',
         '#wd_root .wd-mk{display:flex;gap:4px;align-items:center;margin:0 0 4px}#wd_root .wd-mk>.wts-row{flex:1 1 auto}#wd_root .wd-mk>.wts-b{height:32px}',
         // Live: wellbore and charts end at the lower edge of the page
         '#wd_root .wd-live{display:flex;gap:10px}#wd_root .wd-live>.card{margin:0;padding:8px 10px;display:flex;flex-direction:column;min-width:0;min-height:0}#wd_root .wd-wcard{flex:0 0 420px}#wd_root .wd-ccard{flex:1 1 0}#wd_root .wd-live.is-stack{flex-direction:column}#wd_root .wd-live.is-stack>.wd-wcard{flex:1 1 0}#wd_root .wd-live.is-stack>.wd-ccard{flex:1.4 1 0}.main[data-w=m] #wd_root .wd-live:not(.is-stack)>.wd-wcard{flex-basis:300px}',
@@ -100492,33 +100652,33 @@ Array.prototype.forEach.call(waiting, register);
         '#wd_root .wd-scen{padding:0;border:0;background:none;margin:0}#wd_root .wd-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:0 10px;align-items:start}#wd_root .wd-box,#wd_root .wd-scen .wd-card{margin:0 0 8px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg2);min-width:0}#wd_root :is(.wd-bt,.wd-scen .card-title:not(.wts-vh)){margin:0 0 6px;padding:0;border:0;font-size:12.5px;line-height:17px;font-weight:600;color:var(--accent);text-transform:none;letter-spacing:0}',
         '#wd_root .wts-line{--wts-fw:138px;--wts-uw:46px}#wd_root .wts-line>.fg-item.is-sel{grid-template-columns:minmax(0,1fr) minmax(0,190px)}#wd_root .wts-line>.fg-item.is-sel>select{grid-column:2}#wd_root .wd-line-s{--wts-fw:84px}',
         '#wd_root .wts-line label[data-short]{font-size:0;line-height:0;display:block;overflow:visible}#wd_root .wts-line label[data-short]::before{content:attr(data-short) "\\00a0";font-size:12px;line-height:14px}#wd_root .wts-line .wd-chk{grid-template-columns:minmax(0,1fr)}#wd_root .wts-line .wd-chk>label{display:flex;align-items:center;gap:7px;cursor:pointer}#wd_root .wts-line .wd-chk>label[data-short]::before{order:2}#wd_root .wd-chk input{width:15px;height:15px;flex:none;margin:0}',
-        '#wd_root .wd-tw{overflow:auto;max-width:100%}#wd_root .wd-evs{max-height:232px}#wd_root #wd_cases{max-height:160px}.main[data-w=l] #wd_root .wd-evs{max-height:128px}.main[data-w=l] #wd_root #wd_cases{max-height:92px}#wd_root .wd-tw .dtable{width:100%}#wd_root .wd-tw thead th{position:sticky;top:0;background:var(--bg2);z-index:1}#wd_root .wd-tw :is(td,th){font-size:12px;padding:3px 6px}#wd_root .wd-et tr.ro td{color:var(--text2)}#wd_root .wd-nw{white-space:nowrap}#wd_root .wd-tw .wts-b{height:24px;padding:0 8px}#wd_root .wd-tw .wts-b--ic{width:24px;padding:0}#wd_root .wd-none{font-size:0}#wd_root .wd-none::before{content:attr(data-short);font-size:12px;color:var(--text2)}',
-        '#wd_root .wd-evadd{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.5fr) minmax(0,.9fr) auto;gap:6px;align-items:end;margin:8px 0}#wd_root .wd-evadd label{font-size:11px;margin:0 0 2px;text-transform:none;letter-spacing:0;font-weight:500}#wd_root .wd-evadd :is(input,select){height:28px;padding:2px 7px;font-size:13px;width:100%}#wd_root .wd-evadd>.wts-b{height:28px}',
+        '#wd_root .wd-tw{overflow:auto;max-width:100%}#wd_root .wd-evs{max-height:232px}#wd_root #wd_cases{max-height:160px}.main[data-w=l] #wd_root .wd-evs{max-height:128px}.main[data-w=l] #wd_root #wd_cases{max-height:92px}#wd_root .wd-tw .dtable{width:100%}#wd_root .wd-tw thead th{position:sticky;top:0;background:var(--bg2);z-index:1}#wd_root :is(.wd-tw,.wd-rg,.wd-liftc,.wd-liftlive) th{text-transform:none;letter-spacing:0}#wd_root .wd-tw :is(td,th){font-size:12px;padding:3px 6px}#wd_root .wd-et tr.ro td{color:var(--text2)}#wd_root .wd-nw{white-space:nowrap}#wd_root .wd-tw .wts-b{height:24px;padding:0 8px}#wd_root .wd-tw .wts-b--ic{width:24px;padding:0}#wd_root .wd-tw td.wd-none{font-size:0;line-height:0}#wd_root .wd-tw td.wd-none::before{line-height:16px;content:attr(data-short);font-size:12px;color:var(--text2)}',
+        '#wd_root .wd-evadd{display:grid;grid-template-columns:minmax(0,.6fr) minmax(0,1fr) minmax(0,1.45fr) auto;gap:6px;align-items:end;margin:8px 0}#wd_root .wd-evadd label{font-size:11px;margin:0 0 2px;text-transform:none;letter-spacing:0;font-weight:500}#wd_root .wd-evadd :is(input,select){height:28px;padding:2px 7px;font-size:13px;width:100%}#wd_root .wd-evadd>.wts-b{height:28px}.main:is([data-w=s],[data-w=m]) #wd_root .wd-evadd{grid-template-columns:repeat(6,minmax(0,1fr))}.main:is([data-w=s],[data-w=m]) #wd_root .wd-evadd>:is(:nth-child(1),:nth-child(4)){grid-column:span 2}.main:is([data-w=s],[data-w=m]) #wd_root .wd-evadd>:is(:nth-child(2),:nth-child(3)){grid-column:span 4}',
         '#wd_root .wd-hint{font-size:12px;line-height:16px;color:var(--text2)}#wd_root .wd-need{color:var(--yellow)}#wd_root .wd-need:empty{display:none}#wd_root .wd-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}#wd_root .wd-name{display:flex;gap:6px;margin:0 0 8px}#wd_root .wd-name .fg-item{flex:1 1 0;min-width:0;margin:0}#wd_root .wd-name input{height:28px;padding:2px 7px;font-size:13px}#wd_root .wd-name label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#wd_root .wd-name>.wts-b{height:28px}',
         '#wd_root .wd-notesf{margin:0}#wd_root .wd-notesf label{font-size:0}#wd_root .wd-notesf label::before{content:attr(data-short);font-size:12.5px;font-weight:600;color:var(--accent);text-transform:none;letter-spacing:0}#wd_root .wd-notesf textarea{width:100%;min-height:58px;font-size:13px}#wd_root .wd-opts{margin:0 0 8px}',
         // Results: summary | checks and states | inputs and lift, under them the methods. The boxes stand in the page in the order the report prints them,
         // the grid of the page body gives them their places
         '#wd_root .wts-body{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:10px;align-items:start}#wd_root .wts-body>*{grid-column:1/-1;min-width:0}#wd_root .wd-res:not(.wts-pane-off),#wd_root .wd-res:not(.wts-pane-off) :is(.wd-rg,.wd-rgrid,.wd-rchk){display:contents}#wd_root .wd-rg .rbox{margin:0 0 8px;padding:8px 12px;min-width:0}#wd_root #wd_csvbox{order:1}#wd_root .wd-rg>.wts-pane-off{order:9;grid-column:1/-1}',
         '#wd_root #wd_rsum{order:2;grid-column:1;grid-row:2/5}#wd_root #wd_rverd{order:2;grid-column:2;grid-row:2}#wd_root #wd_rstates{order:2;grid-column:2;grid-row:3/5;max-height:236px;overflow:auto}#wd_root #wd_rinp{order:2;grid-column:3;grid-row:2/4}#wd_root .wd-liftc:not(.wts-pane-off){order:2;grid-column:3;grid-row:4;max-height:236px;overflow:auto}#wd_root #wd_rprov{order:3;grid-column:1/-1;grid-row:5;columns:3;column-gap:28px}#wd_root #wd_rprov>.rbox-title{column-span:all}#wd_root #wd_rprov>.wd-v{break-inside:avoid;margin:0;padding:2px 0}#wd_root .wd-res .wd-meth{order:4;grid-column:1/-1;grid-row:6}#wd_root #wd_csvbox{grid-row:1}',
-        '#wd_root #wd_rstates .dtable{width:100%}#wd_root #wd_rstates :is(td,th){padding:3px 8px}#wd_root :is(.wd-rg,.wd-liftc) .rrow{padding:3px 0;font-size:12.5px;max-width:none}#wd_root .wd-rg .rrow .rl{flex:0 1 auto}#wd_root .wd-rg .rrow .rv{text-align:right;min-width:0;overflow-wrap:anywhere}',
+        '#wd_root #wd_rstates .dtable{width:100%}#wd_root #wd_rstates :is(td,th){padding:3px 8px}#wd_root :is(.wd-rg,.wd-liftc) .rrow{padding:3px 0;font-size:12.5px;max-width:none}#wd_root :is(.wd-rg,.wd-liftc) .rrow .rl{flex:0 0 auto;max-width:46%}#wd_root .wd-rg .rrow .rv{text-align:right;min-width:0;overflow-wrap:anywhere}',
         '#wd_root #wd_cv_rwell{width:360px;height:480px}#wd_root #wd_cv_rtrend{width:640px;height:220px}.main[data-w=s] #wd_root #wd_cv_rwell{width:270px;height:360px}.main[data-w=s] #wd_root #wd_cv_rtrend{width:100%}',      // the two pictures of the report
-        '#wd_root .wd-rvt{font-family:inherit;font-weight:600}#wd_root .wd-v{font-size:12.5px;line-height:17px;margin:3px 0}#wd_root .wd-v.ok{color:var(--green)}#wd_root .wd-v.warn{color:var(--yellow)}#wd_root .wd-v.fail{color:var(--red)}#wd_root .wd-v.info{color:var(--text2)}#wd_root .wd-long{display:block;font-size:0;line-height:0}#wd_root .wd-long::before{content:attr(data-short);display:block;font-size:12px;line-height:16px}#wd_root #wd_rprov>.rbox-title::after{content:", not checked against a published example";font-weight:500;color:var(--text2)}#wd_root .wd-liftc{padding:8px 12px;margin:0 0 8px}#wd_root .wd-liftc>.card-title{display:none}#wd_root .wd-liftc .rbox{margin:0;padding:0;border:0;background:none}',
+        '#wd_root :is(.wd-rg,.wd-liftc,.wd-liftlive) .rrow .rv.wd-rvt{font-family:inherit;font-weight:400;color:var(--text);text-align:left;flex:1 1 0}#wd_root #wd_rinp .rl{flex:0 0 96px}#wd_root .wd-v{font-size:12.5px;line-height:17px;margin:3px 0}#wd_root .wd-v.ok{color:var(--green)}#wd_root .wd-v.warn{color:var(--yellow)}#wd_root .wd-v.fail{color:var(--red)}#wd_root .wd-v.info{color:var(--text2)}#wd_root .wd-long{display:block;font-size:0;line-height:0}#wd_root .wd-long::before{content:attr(data-short);display:block;font-size:12px;line-height:16px}#wd_root #wd_rprov>.rbox-title::after{content:", not checked against a published example";font-weight:500;color:var(--text2)}#wd_root .wd-liftc{padding:8px 12px;margin:0 0 8px}#wd_root .wd-liftc>.card-title{display:none}#wd_root .wd-liftc .rbox{margin:0;padding:0;border:0;background:none}',
         '#wd_root .wd-csv{padding:8px 12px;margin:0 0 8px;border:1px solid var(--accent);border-radius:8px;background:var(--bg2)}#wd_root .wd-csvcols{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:2px 12px;max-height:180px;overflow:auto;font-size:12px;margin:0 0 8px}#wd_root .wd-csvcols label{display:flex;gap:7px;align-items:center;min-height:24px;cursor:pointer}#wd_root .wd-csv .wts-line{--wts-n:4}',
         '#wd_root :is(canvas,.wd-go):focus-visible{outline:2px solid var(--focus);outline-offset:-2px}',
         // narrower page columns
-        '.main[data-w=l] #wd_root .wd-cols .wts-line{--wts-fw:104px;--wts-uw:36px}.main[data-w=m] #wd_root .wd-cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.main[data-w=m] #wd_root .wd-cols>:last-child{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:0 10px;align-items:start}.main[data-w=m] #wd_root .wd-cols>:last-child>:first-child{grid-row:1/3}.main[data-w=l] #wd_root #wd_tabs>.wts-tab{padding:0 7px}.main:not([data-w=xl]) #wd_root .wd-go{display:none}.main[data-w=l] #wd_root .wd-wcard{flex-basis:372px}.main[data-w=m] #wd_root .wts-body{grid-template-columns:repeat(2,minmax(0,1fr))}.main[data-w=m] #wd_root #wd_rinp{grid-column:1/-1;grid-row:5}.main[data-w=m] #wd_root .wd-liftc:not(.wts-pane-off){grid-column:1/-1;grid-row:6;max-height:none}.main[data-w=m] #wd_root #wd_rprov{grid-row:7;columns:2}.main[data-w=m] #wd_root .wd-res .wd-meth{grid-row:8}.main[data-w=m] #wd_root .wd-csv .wts-line{--wts-n:2}',
-        // phone: tiles two by two, wellbore or charts by a switch, one column
-        '.main[data-w=s] #wd_root .wd-showh{display:block;margin:0 0 6px}.main[data-w=s] #wd_root .wd-live{display:block}.main[data-w=s] #wd_root .wd-live[data-show=well]>.wd-ccard,.main[data-w=s] #wd_root .wd-live[data-show=charts]>.wd-wcard{display:none}.main[data-w=s] #wd_root :is(.wd-wbw,.wd-cbox){flex:none;overflow:visible}.main:is([data-w=s],[data-w=m],[data-w=l]) #wd_root #wd_note{display:none}.main[data-w=xl] #wd_root #wd_note:not([hidden])+.wd-go{display:none}.main:is([data-w=s],[data-w=m]) #wd_root .wd-kpis>:last-child{display:none}.main[data-w=s] #wd_root .wd-tl{flex-wrap:wrap;height:auto}.main[data-w=s] #wd_root .wd-tlbox{flex:1 1 200px;order:-1}',
-        '.main[data-w=s] #wd_root .wd-cols,.main[data-w=s] #wd_root .wd-cols>:last-child{display:block}.main[data-w=s] #wd_root .wts-body{grid-template-columns:minmax(0,1fr)}.main[data-w=s] #wd_root .wts-body :is(#wd_rsum,#wd_rverd,#wd_rstates,#wd_rinp,#wd_rprov,.wd-meth),.main[data-w=s] #wd_root .wts-body>.wd-liftc:not(.wts-pane-off){grid-column:1;grid-row:auto;max-height:none}.main[data-w=s] #wd_root #wd_rverd{order:1}.main[data-w=s] #wd_root #wd_rinp{order:4}.main[data-w=s] #wd_root .wd-res .wd-meth{order:5}.main[data-w=s] #wd_root #wd_rprov{columns:1}.main[data-w=s] #wd_root .wd-csv .wts-line{--wts-n:1}.main[data-w=s] #wd_root .wd-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.main[data-w=s] #wd_root .wd-liftlive{max-height:none}.main[data-w=s] #wd_root .wd-hover{display:none}',
+        '.main[data-w=l] #wd_root .wd-cols .wts-line{--wts-fw:104px;--wts-uw:36px}.main[data-w=l] #wd_root .wd-evadd{grid-template-columns:46px 100px minmax(0,1fr) auto}.main[data-w=m] #wd_root .wd-cols .wts-line{--wts-fw:104px;--wts-uw:40px}.main[data-w=m] #wd_root .wd-cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.main[data-w=m] #wd_root .wd-cols>:last-child{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:0 10px;align-items:start}.main[data-w=m] #wd_root .wd-cols>:last-child>:first-child{grid-row:1/3}.main[data-w=l] #wd_root #wd_tabs>.wts-tab{padding:0 7px}.main:not([data-w=xl]) #wd_root .wd-go{display:none}.main[data-w=l] #wd_root .wd-wcard{flex-basis:372px}.main[data-w=m] #wd_root .wts-body{grid-template-columns:repeat(2,minmax(0,1fr))}.main[data-w=m] #wd_root #wd_rinp{grid-column:1/-1;grid-row:5}.main[data-w=m] #wd_root .wd-liftc:not(.wts-pane-off){grid-column:1/-1;grid-row:6;max-height:none}.main[data-w=m] #wd_root #wd_rprov{grid-row:7;columns:2}.main[data-w=m] #wd_root .wd-res .wd-meth{grid-row:8}.main[data-w=m] #wd_root .wd-csv .wts-line{--wts-n:2}',
+        // phone: tiles three in a row (two on a very narrow one), wellbore or charts by a switch, one column
+        '.main[data-w=s] #wd_root .wd-showh{display:block;margin:0 0 6px}.main[data-w=s] #wd_root .wd-live{display:block}.main[data-w=s] #wd_root .wd-live[data-show=well]>.wd-ccard,.main[data-w=s] #wd_root .wd-live[data-show=charts]>.wd-wcard{display:none}.main[data-w=s] #wd_root :is(.wd-wbw,.wd-cbox){flex:none;overflow:visible}.main:is([data-w=s],[data-w=m],[data-w=l]) #wd_root #wd_note,#wd_root #wd_note.is-low{display:none}.main[data-w=xl] #wd_root #wd_note:not([hidden]):not(.is-low)+.wd-go{display:none}.main:is([data-w=s],[data-w=m]) #wd_root .wd-kpis>:last-child{display:none}.main[data-w=m] #wd_root .wd-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.main[data-w=s] #wd_root .wd-tl{flex-wrap:wrap;height:auto}.main[data-w=s] #wd_root .wd-tlbox{flex:1 1 200px;order:-1}',
+        '.main[data-w=s] #wd_root .wd-cols,.main[data-w=s] #wd_root .wd-cols>:last-child{display:block}.main[data-w=s] #wd_root .wts-body{grid-template-columns:minmax(0,1fr)}.main[data-w=s] #wd_root .wts-body :is(#wd_rsum,#wd_rverd,#wd_rstates,#wd_rinp,#wd_rprov,.wd-meth),.main[data-w=s] #wd_root .wts-body>.wd-liftc:not(.wts-pane-off){grid-column:1;grid-row:auto;max-height:none}.main[data-w=s] #wd_root #wd_rverd{order:1}.main[data-w=s] #wd_root #wd_rinp{order:4}.main[data-w=s] #wd_root .wd-res .wd-meth{order:5}.main[data-w=s] #wd_root #wd_rprov{columns:1}.main[data-w=s] #wd_root .wd-csv .wts-line{--wts-n:1}.main[data-w=s] #wd_root .wd-kpis{grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}.main[data-w=s] #wd_root .wd-kpi{padding:4px 7px}.main[data-w=s] #wd_root .wd-liftlive{max-height:none}.main[data-w=s] #wd_root .wd-hover{display:none}',
         // a phone held sideways: the drawings come first and are seen whole, the tiles and the time line stand under them
         '.main[data-h=min]:not([data-w=s]) #wd_root #wd_pane_live:not(.wts-pane-off){display:flex;flex-direction:column}.main[data-h=min]:not([data-w=s]) #wd_root .wd-live{order:-1;margin-bottom:8px}',
-        '@media (pointer:coarse){#wd_root :is(.wts-strip .fg-item,.wts-line>.fg-item)>:is(input,select),#wd_root :is(.wts-tabs--sub>.wts-tab,.wts-seg>button,.wts-tabs-n){height:36px}#wd_root .wts-tabs-n{min-width:36px}#wd_root .wts-fold-v{white-space:normal}#wd_root .wd-tl{height:38px}#wd_root .wd-tl>.wts-b,#wd_root .wd-tl>.wts-m>.wts-b,#wd_root .wd-evadd>.wts-b,#wd_root .wd-name>.wts-b,#wd_root .wd-tw .wts-b{height:36px}#wd_root .wd-tw .wts-b--ic{width:36px}#wd_root :is(.wd-tlbox,.wd-scrub){height:36px}#wd_root .wd-strip-c{margin:6px 0}#wd_root .wd-wh{height:36px}#wd_root .wd-wh select,#wd_root .wd-evadd :is(input,select),#wd_root .wd-name input{height:36px;font-size:16px}#wd_root .wd-notesf textarea{font-size:16px}#wd_root .wd-chk input{width:20px;height:20px}#wd_root .wts-line .wd-chk,#wd_root .wd-csvcols label{min-height:36px}#wd_root .wd-csvcols input{width:20px;height:20px}#wd_root .wd-hover{display:none}#wd_root .wd-go{height:36px}}',
+        '@media (pointer:coarse){#wd_root :is(.wts-strip .fg-item,.wts-line>.fg-item)>:is(input,select),#wd_root :is(.wts-tabs--sub>.wts-tab,.wts-seg>button,.wts-tabs-n){height:36px}#wd_root .wts-tabs-n{min-width:36px}#wd_root .wts-fold-b{height:auto;padding:7px 12px}#wd_root .wts-fold-v{white-space:normal;line-height:16px}#wd_root .wd-tl{height:38px}#wd_root .wd-tl>.wts-b,#wd_root .wd-tl>.wts-m>.wts-b,#wd_root .wd-evadd>.wts-b,#wd_root .wd-name>.wts-b,#wd_root .wd-tw .wts-b{height:36px}#wd_root .wd-tw .wts-b--ic{width:36px}#wd_root :is(.wd-tlbox,.wd-scrub){height:36px}#wd_root .wd-strip-c{margin:6px 0}#wd_root .wd-wh{height:36px}#wd_root .wd-wh select,#wd_root .wd-evadd :is(input,select),#wd_root .wd-name input{height:36px;font-size:16px}#wd_root .wd-notesf textarea{font-size:16px}#wd_root .wd-chk input{width:20px;height:20px}#wd_root .wts-line .wd-chk,#wd_root .wd-csvcols label{min-height:36px}#wd_root .wd-csvcols input{width:20px;height:20px}#wd_root .wd-hover{display:none}#wd_root .wd-go{height:36px}}',
         '@media (prefers-reduced-motion:reduce){#wd_root *{transition:none;animation:none}}'
     ].join('') + '</style>';
     function _barHtml() {
         var sp = parseInt(_pref('speed'), 10); ST.speed = SPEEDS.indexOf(sp) !== -1 ? sp : DEF_SPEED;
         var menu = function (id, t, more, help) { return '<span class="wts-m"' + (more ? ' data-more="' + more + '"' : '') + '><button type="button" class="wts-b' + (id === 'wd_more' ? ' wts-more' : '') + '" id="' + id + '" data-help="' + help + '">' + t + '</button><div class="wts-p" data-help="' + help + '"></div></span>'; };
-        return '<div class="wts-bar rp-skip" id="wd_toolbar" role="toolbar" aria-label="Simulation controls" data-rp-nosnap>' +
+        return '<div class="wts-bar rp-skip" id="wd_toolbar" role="toolbar" aria-label="Simulation controls" data-help="live" data-rp-nosnap>' +
             '<button type="button" class="wts-b wts-b--ic wd-play" id="wd_play" aria-pressed="false" aria-keyshortcuts="Space">▶</button>' +
             '<span id="wd_speed" style="display:contents"></span>' +
             '<button type="button" class="wts-b" id="wd_step" data-more="" aria-keyshortcuts="." title="One step of the calculation (.)">Step</button>' +
@@ -100529,9 +100689,9 @@ Array.prototype.forEach.call(waiting, register);
             '<button type="button" class="wts-b" id="wd_shut" data-end="" aria-keyshortcuts="S">Shut in</button></div>';
     }
     function _stripHtml() {
-        var M = ST.M, sh = { steady: 'Steady', beanup: 'Bean-up', shutin: 'Shut-in', gasload: 'Loading', foamer: 'Foamer', cycle: 'Cycles', glunload: 'Gas lift', espstart: 'ESP start' };
+        var M = ST.M;
         return '<div class="card wts-strip wd-strip" id="wd_strip" data-help="strip"><div class="card-title wts-vh">Scenario</div>' +
-            _fg('wd_preset', 'Preset', { short: 'Scenario', options: PRESETS.map(function (p) { return [p[0], p[1], '', sh[p[0]]]; }), attr: ' data-own' }) +
+            _fg('wd_preset', 'Preset', { short: 'Scenario', options: PRESETS.map(function (p) { return [p[0], p[1], '', SH[p[0]]]; }), attr: ' data-own' }) +
             _fg('wd_bean', 'Bean (/64 in)', { short: 'Bean', def: M && _hasChoke(M) ? M.surface.choke.bean64 : '', inc: 2, cls: 'rp-skip' }) +
             _fg('wd_foam', 'Foamer concentration (ppm)', { short: 'Foamer', def: 0, inc: 100, cls: 'rp-skip', wid: 'wd_foam_w', attr: ' hidden' }) +
             _fg('wd_glq', 'Lift-gas rate (Mscf/d)', { short: 'Lift gas', def: 600, inc: 50, cls: 'rp-skip', wid: 'wd_lift_gl', attr: ' hidden' }) +
@@ -100556,7 +100716,7 @@ Array.prototype.forEach.call(waiting, register);
         var fold = function (id, title, body, cls) { return '<section class="wts-fold' + (cls ? ' ' + cls : '') + '" id="' + id + '"><button type="button" class="wts-fold-b" data-rp-nosnap><span class="wts-fold-t">' + title + '</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' + body + '</div></section>'; };
         var live = '<div data-wts-pane="live" data-help="live" class="rp-skip" id="wd_pane_live"><div class="wts-ans wd-kpis rp-skip" id="wd_kpis" data-help="states"></div>' +
             '<div class="wd-tl rp-skip" id="wd_timeline"><span class="wd-look" id="wd_look" hidden></span>' +
-            '<span class="wd-tlbox"><input type="range" class="wd-scrub" id="wd_scrub" min="0" max="1000" step="1" value="1000" aria-label="Timeline: scrub to a recorded moment" aria-keyshortcuts="ArrowLeft ArrowRight Home End"><canvas class="wd-strip-c" id="wd_cv_strip" aria-label="Well state along the run"></canvas></span>' +
+            '<span class="wd-tlbox"><input type="range" class="wd-scrub" id="wd_scrub" min="0" max="1000" step="1" value="1000" aria-label="Timeline: scrub to a recorded moment" aria-keyshortcuts="ArrowLeft ArrowRight Home End"><canvas class="wd-strip-c" id="wd_cv_strip" aria-label="Well state along the run"></canvas></span><span class="wd-say" id="wd_say" hidden></span>' +
             '<button type="button" class="wts-b" id="wd_cont" hidden>Continue from here</button><button type="button" class="wts-b" id="wd_back" hidden>Back</button>' +
             '<span class="wts-m" id="wd_marksm" hidden><button type="button" class="wts-b" id="wd_marksb">Marks ▾</button><div class="wts-p"><div id="wd_marks"></div></div></span>' +
             '<button type="button" class="wts-b wts-b--ic" id="wd_mark" aria-pressed="false" aria-keyshortcuts="M">⚑</button></div>' +
@@ -100568,7 +100728,7 @@ Array.prototype.forEach.call(waiting, register);
             '<div class="card wd-ccard" data-help="charts"><div class="wts-row2"><div class="wts-tabs wts-tabs--sub" id="wd_tabs" aria-keyshortcuts="[ ]">' + TABS.map(function (t) { return '<button type="button" role="tab" class="wts-tab" id="wd_tab_' + t[0] + '" data-tab="' + t[0] + '" aria-controls="wd_cw_' + t[0] + '">' + _esc(t[1]) + '</button>'; }).join('') + '</div></div>' +
                 '<div class="wd-chartmsg" id="wd_chartmsg"></div><div class="wd-cbox" id="wd_cbox">' +
                 TABS.map(function (t) { return '<div class="wd-cw wd-cw-' + t[0] + ' chart-wrap" id="wd_cw_' + t[0] + '" data-wts-view="' + t[0] + '" role="tabpanel" aria-labelledby="wd_tab_' + t[0] + '"><canvas id="wd_cv_' + t[0] + '" tabindex="0" role="img" aria-label="' + _esc(t[1]) + ' chart"></canvas></div>'; }).join('') +
-                '</div><div class="wd-liftlive" id="wd_liftlive"></div></div></div></div>';
+                '</div><div class="wd-liftlive" id="wd_liftlive" data-help="lift"></div></div></div></div>';
         var res = '<div id="wd_res" class="wd-res" data-wts-pane="results" data-help="results"><div class="wd-rg">' +
             '<div class="wd-rkpi wts-pane-off"' + off + ' id="wd_rkpi"></div>' +
             '<div class="wd-rgrid"><div class="rbox" id="wd_rinp"></div><div class="rbox" id="wd_rsum"></div></div>' +
@@ -100581,7 +100741,7 @@ Array.prototype.forEach.call(waiting, register);
             '<div class="wd-hint rp-skip" id="wd_scen_rp" style="display:none;margin:0 0 8px">A replay file is open. The fields below are your own scenario; the settings of the replay stand under Results, Inputs.</div>' +
             '<div class="wd-cols"><div>' +
                 '<section class="wd-box" data-own data-help="setup"><h4 class="wd-bt">Start</h4><div class="fg wts-line">' +
-                _fg('wd_start', 'Start', { short: 'Start with', options: [['steady', 'Steady flow (nodal point)'], ['static', 'Static well']] }) +
+                _fg('wd_start', 'Start', { short: 'Start with', options: [['steady', 'Steady flow (nodal point)', 'Steady flow'], ['static', 'Static well']] }) +
                 _fg('wd_static', 'Static well', { short: 'The well is', options: [['liquid', 'Full of liquid'], ['gas', 'Gas-filled'], ['level', 'Liquid level']], wid: 'wd_static_w' }) +
                 _fg('wd_liquid', 'Liquid', { options: [['water', 'Water (the model\'s)'], ['oil', 'Oil']], wid: 'wd_liq_w' }) +
                 _fg('wd_level', 'Liquid top (MD)', { short: 'Liquid top, MD', unit: 'ft', wid: 'wd_level_w' }) + '</div></section>' +
@@ -100602,7 +100762,7 @@ Array.prototype.forEach.call(waiting, register);
                 _fg('wd_rw', 'Wellbore radius r_w', L('Wellbore radius r_w', 'ft')) + _fg('wd_re', 'Drainage radius r_e', L('Drainage radius r_e', 'ft')) + _fg('wd_S', 'Skin S', { short: 'Skin S', ph: '—' }) +
                 '</div><div class="wd-hint wd-need rp-skip" id="wd_res_miss"></div></section></div>' +
             '<div><section class="wd-box" data-help="events"><h4 class="wd-bt">Events</h4><div class="wd-tw wd-evs"><table class="dtable wd-et"><thead><tr><th>Time</th><th>Event</th><th>Source</th><th></th></tr></thead><tbody id="wd_evbody"></tbody></table></div>' +
-                '<div class="wd-evadd rp-skip">' + _fg('wd_ev_t', 'At', { unit: 'h', def: '' }) + _fg('wd_ev_type', 'Event', { options: _evTypes(), def: 'bean' }) + _fg('wd_ev_v', 'Value', { def: '' }) + '<button type="button" class="wts-b" data-act="evadd">Add</button></div>' +
+                '<div class="wd-evadd rp-skip">' + _fg('wd_ev_t', 'At', { unit: 'h', def: '' }) + _fg('wd_ev_type', 'Event', { options: EV_TYPES, def: 'bean' }) + _fg('wd_ev_v', 'Value', { def: '' }) + '<button type="button" class="wts-b" data-act="evadd">Add</button></div>' +
                 fold('wd_f_cyc', 'Intermittent programme…', '<div class="fg wts-line">' +
                     _fg('wd_cyc_mode', 'Trigger', { options: [['timer', 'Timer (open / shut times)', 'By time'], ['pressure', 'Pressure (open at / shut below)', 'By pressure']], def: 'timer' }) +
                     _fg('wd_cyc_open', 'Open for', { unit: 'h', def: 2, wid: 'wd_cy_a' }) + _fg('wd_cyc_shut', 'Shut for', { unit: 'h', def: 2, wid: 'wd_cy_b' }) + _fg('wd_cyc_n', 'Cycles', { def: 3 }) +
@@ -100634,11 +100794,14 @@ Array.prototype.forEach.call(waiting, register);
     function _focusBar() { var p = _byId('wd_play'); if (p && p.focus) p.focus({ preventScroll: true }); }
     // ▶ and Step run what the strip shows: what still waits there is set first (a scenario picked and not yet entered would else play the one before).
     // While a run plays, a number goes on waiting for Enter
-    function _takeWaiting() { if (ST.playing || !ST.strip || !ST.strip.waiting().length) return true; ST.badSet = false; ST.strip.send(); return !ST.ask && !ST.badSet; }
+    function _takeWaiting() { if (ST.playing || !ST.strip || !ST.strip.waiting().length) return true; var A = ST.ask; ST.badSet = false; ST.strip.send(); return (!ST.ask || ST.ask === A) && !ST.badSet; }
+    // the run goes on: a question whether to throw it away is answered by that
+    function _keepOn() { if (ST.ask && ST.ask.kind === 'preset') { ST.ask = null; _syncStrip(); _banner(); } }
     function _onClick(e) {
             var t = e.target, b = t && t.closest ? t.closest('button,[data-act]') : null;
             if (!b) return;
             var id = b.id, act = b.getAttribute('data-act');
+            if (b.getAttribute('data-tab')) _tabHelp();
             if (id === 'wd_play') { if (ST.playing) _pause('user'); else if (_takeWaiting()) _play(); return; }
             if (id === 'wd_step') { if (_takeWaiting()) _stepOnce(); return; }
             if (id === 'wd_shut') { _shutToggle(); return; }
@@ -100719,6 +100882,7 @@ Array.prototype.forEach.call(waiting, register);
             }
             if (/^wd_(k|h|phi|ct|mu|B|rw|re|S)$/.test(id)) _resWrite('user');
             if (id === 'wd_cyc_mode') { _syncScenario(); return; }
+            if (id === 'wd_ev_type') { _evUnit(); return; }
             if (id in DEFS) _onSettings();
         });
         root.addEventListener('input', function (e) {
@@ -100775,6 +100939,7 @@ Array.prototype.forEach.call(waiting, register);
         body.innerHTML = CSS + _bodyHtml();
         var U = _U(), K = _UI(), P = G.WTS_panes, root = _byId('wd_root');
         if (U && U.tagInput) [['wd_psep', 'pressureG'], ['wd_ct', 'compressibility'], ['wd_level', 'length'], ['wd_h', 'length'], ['wd_rw', 'length'], ['wd_re', 'length'], ['wd_glq', 'gasRateSmall'], ['wd_cyc_pon', 'pressureG'], ['wd_cyc_poff', 'pressureG'], ['wd_cyc_qoff', 'gasRateSmall']].forEach(function (x) { if (_byId(x[0])) U.tagInput(x[0], x[1]); });
+        ['wd_glq', 'wd_cyc_qoff'].forEach(function (id) { var e = _byId(id); if (e) e.setAttribute('data-wts-word', 'Mscf/d'); });      // one word for one unit on this page
         if (U && U.unitButtons) U.unitButtons(root);
         ST.wb = null; ST.nav = null; ST.rwb = null; ST.panes = null; ST.charts = null; ST.strip = null; ST.seg = null; ST.show = null;
         if (K && K.seg) {
@@ -100792,9 +100957,10 @@ Array.prototype.forEach.call(waiting, register);
         _bind();
         if (P) {
             var T = function (id, label, title) { return { id: id, label: label, title: title, help: id }; };
-            ST.charts = P(root, { key: 'wd_charts', sub: true, attr: 'data-wts-view', remember: false, start: ST.tab, label: 'Charts', tabs: TABS.map(function (t) { return { id: t[0], label: t[1], help: 'charts', el: _byId('wd_tab_' + t[0]) }; }), onOpen: function (id) { _onTab(id); } });
+            ST.charts = P(root, { key: 'wd_charts', sub: true, attr: 'data-wts-view', remember: false, start: ST.tab, label: 'Charts', tabs: TABS.map(function (t) { return { id: t[0], label: t[1], help: 'charts', el: _byId('wd_tab_' + t[0]) }; }), onOpen: function (id, was) { if (was) _tabHelp(); _onTab(id); } });
             ST.panes = P(root, { key: 'welldyn', host: _byId('wd_toolbar'), panel: root.querySelector('.wts-body'), label: 'Well Dynamics views', start: 'live', onOpen: function (id) { if (id === 'live') _refit(); },
                 tabs: [T('live', 'Live', 'The well in time: wellbore, rates and pressures'), T('setup', 'Set-up', 'Start, reservoir, events, cases'), T('results', 'Results', 'Summary, checks and states of the run')] });
+            _tabHelp('live');
         }
         if (K && K.layout) K.layout();
         // the host restores the autosaved scenario values silently and then calls hooks.after → one calcWellDyn() per open
@@ -100803,7 +100969,7 @@ Array.prototype.forEach.call(waiting, register);
         calcs++;
         if (!_byId('wd_root')) return;
         var M = _read(), h = _modelHash(M);
-        _syncScenario();
+        _syncScenario(); ST.evSys = _metric() ? 'metric' : 'imperial'; _evUnit();
         if (ST.run) { _fit(); if (!ST.wb) _mountViews(); _renderAll(); _publish(); return; }
         var oh = _optsKey();
         if (!ST.sim || h !== ST.mHash || oh !== ST.optsHash) {
@@ -100836,7 +101002,7 @@ Array.prototype.forEach.call(waiting, register);
             if (_hasData() || ST.playing) { ST.modelStale = true; _renderAll(); }
             else G.calcWellDyn();
         });
-        document.addEventListener('wts:unit-system-changed', function () { if (_byId('wd_root')) { _evTypeLabels(); _renderAll(); } });
+        document.addEventListener('wts:unit-system-changed', function () { if (_byId('wd_root')) { _evFlip(); _evUnit(); _mountViews(); _renderAll(); } });      // the drawings write their depths when they are made
         if (typeof G.addEventListener === 'function') G.addEventListener('resize', _refit);
         document.addEventListener('visibilitychange', function () { if (document.hidden && ST.playing) { _pause('hidden'); ST.note = 'Paused: the page was hidden.'; ST.loud = false; _renderNote(); } });
     }

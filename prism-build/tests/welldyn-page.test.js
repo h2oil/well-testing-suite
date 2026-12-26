@@ -275,9 +275,9 @@ module.exports = [
       open(app); play(app, 10);
       const t0 = P(app).sim().state.t;
       app.change('wd_bean', '24'); app.click('wd_bean_go');
-      app.click('wd_shut'); assert.strictEqual(txt(app.el('wd_shut')), 'Open');
+      app.click('wd_shut');
       app.input('wd_psep', '150'); app.click('wd_psep_go');
-      P(app).step();
+      P(app).step(); assert.strictEqual(txt(app.el('wd_shut')), 'Open', 'the word follows the well (the stand-in engine closes it with the next step)');
       const ev = P(app).rec().events();
       assert.deepStrictEqual(plain(ev.map((e) => e.type)), ['bean', 'shutin', 'psep']);
       ev.forEach((e) => { assert.strictEqual(e.src, 'user'); assert.strictEqual(e.t, t0); });
@@ -313,7 +313,7 @@ module.exports = [
       assert.strictEqual(r.events[2].args.bean64, 32, 'back to the model bean');
       assert.strictEqual(app.el('wd_dur').value, '4');
       r = PR('shutin');
-      assert.match(r.note, /Transient reservoir needs k, h, phi, ct, rw, re/);
+      assert.match(r.note, /Transient reservoir needs k, h, φ, c_t, r_w, r_e/);
       assert.strictEqual(app.el('wd_resmode').value, 'ipr');
       ['wd_k', 'wd_h', 'wd_phi', 'wd_ct', 'wd_mu', 'wd_B', 'wd_rw', 'wd_re'].forEach((id, i) => { app.el(id).value = String([50, 50, 0.2, 1.5e-5, 1, 1.2, 0.354, 1500][i]); });
       r = PR('shutin');
@@ -639,7 +639,7 @@ module.exports = [
       app.key('wd_root', ']'); assert.strictEqual(P(app).state().tab, 'press');
       app.key('wd_root', '['); assert.strictEqual(P(app).state().tab, 'rates');
       app.key('wd_root', 's'); assert.strictEqual(txt(app.el('wd_shut')), 'Shut in', '6.5: nothing is set while a past moment is looked at'); assert.match(note(app), /You look at/);
-      app.key('wd_root', 'End'); app.key('wd_root', 's'); assert.strictEqual(txt(app.el('wd_shut')), 'Open');
+      app.key('wd_root', 'End'); app.key('wd_root', 's'); P(app).step(); assert.strictEqual(txt(app.el('wd_shut')), 'Open');
       assert.ok(app.findAll('#wd_tabs [role="tab"]').length === 7);
       // PG23b (review fix, WCAG 2.1.4): on a focused chart tab, S does not shut in and the arrows move between the tabs (roving tabindex);
       // a focused toolbar button ignores the character shortcuts

@@ -112,7 +112,7 @@ S('wellperf', 'ESP: setting depth, Pump curve, then Target liquid rate and Size 
 { id: 'wdload', title: 'See when my gas well loads up', purpose: 'In time: when the well loads after a choke-back, and what unloads it.', steps: [
 S('wellperf', 'Set up the gas well, or press Examples ▾, Gas-condensate well. Check that it has a rate.', 'operating point'),
 S('welldyn', 'Scenario Gas-well loading, ▶ at ×1000 (bean halved at 1 h). Watch the state and Rate / critical rate ([[welldyn#loading|loading]]).', 'time to loading, critical rate'),
-S('welldyn', 'Type a larger Bean or 1000 ppm Foamer in the strip: it unloads. The flag marks the window, PDF ▾ gives the CSV.')] },
+S('welldyn', 'Type a larger Bean in the strip: it unloads. The flag marks the window, PDF ▾ gives the CSV.')] },
 { id: 'wdgl', title: 'Unload a gas-lift well step by step', purpose: 'Valve by valve from a killed well to lifting.', steps: [
 S('wellperf', 'Examples ▾, Gas-lift well: the valve design runs by itself. Then press Use this design: the valves are in the well.', 'installed valves'),
 S('welldyn', 'Scenario Gas-lift unloading, ▶; the Lift chart shows the casing pressure and the operating valve stepping down ([[welldyn#lift|Gas lift and ESP]]).', 'operating valve, casing pressure'),

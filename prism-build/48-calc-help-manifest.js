@@ -72,7 +72,7 @@
     "units": "view-d 1280 800 fb494e76,view-p 780 1688 fb0e167d",
     "vdrop": "view-d 1280 800 668354e8,view-p 780 1688 3b64f807",
     "vessel": "view-d 1280 800 b10e8827,view-p 780 1688 1f91d29a",
-    "welldyn": "gl-d 1280 800 f91d606b,run-d 1280 800 da600ad1,wb-p 512 752 c21391bb",
+    "welldyn": "gl-d 1280 800 a74fca56,run-d 1280 800 be03e8cf,wb-p 592 552 6179a31f",
     "wellkill": "res-d 509 240 4bd21b64,view-d 1280 800 5e8648cc,view-p 780 1688 f8a472ac",
     "wellos": "modbus-d 1014 153 9e919a25,spread-d 694 210 8b6adfbb,view-d 1280 800 f089dd06,view-p 780 1688 881806d5",
     "wellperf": "env-d 611 296 9a570149,esp-d 611 285 776a38e2,esp-p 764 586 fa72afaf,gld-d 611 258 247225fa,ltab-d 611 273 eb9f7a38,sys-d 611 466 463b27b9,wells-d 611 228 f0467cfc",

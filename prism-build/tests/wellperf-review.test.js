@@ -430,7 +430,7 @@ module.exports = [
     wp: WP, opts: false,
     run(_a, assert) {
       const f = S.files();
-      ['prism-build/48-calc-help-production.js', 'prism-build/48-calc-help-start.js', 'prism-build/tests/_wellperf-mock.js', 'prism-build/tests/wellperf-review.test.js'].forEach((x) => assert.ok(f.indexOf(x) !== -1, x));
+      ['prism-build/48-calc-help-t-wellperf.js', 'prism-build/48-calc-help-start.js', 'prism-build/tests/_wellperf-mock.js', 'prism-build/tests/wellperf-review.test.js'].forEach((x) => assert.ok(f.indexOf(x) !== -1, x));
     },
   },
 ];
