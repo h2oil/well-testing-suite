@@ -261873,7 +261873,7 @@ function wtsFrame(root){
     return F;
 }
 if(typeof document!=='undefined'&&document&&typeof document.addEventListener==='function')
-    document.addEventListener('wts:project-new',()=>{try{window.localStorage.removeItem('wtspref_tab_wts');}catch(e){}const r=$('wts_live');if(r&&r.__frame&&r.__frame.panes)r.__frame.panes.open('live');});   // a new project starts on Live
+    document.addEventListener('wts:project-new',()=>{__lsRemove('wtspref_tab_wts');const r=$('wts_live');if(r&&r.__frame&&r.__frame.panes)r.__frame.panes.open('live');});   // a new project starts on Live
 
 let wtsCkLegNow='adj';   // CK-101 leg in service of the last calcWTS ('adj' | 'fixed'), read by wtsDrawDiag
 window.calcWTS=function(){
