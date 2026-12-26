@@ -960,7 +960,7 @@
         var prs0 = (ad && ad.ok && ad.pRefSource) || (lf && lf.pRefSource);
         var shutRef = (info.testType === 'buildup' || info.testType === 'falloff') && prs0 && prs0 !== 'pi' && prs0 !== 'first-sample' && prs0 !== 'extrapolated';
         // A decline on rates alone uses neither the pressure nor the well and fluid inputs: no checks on them there
-        var rateOnly = hasData && !(isArr(ds.p) && ds.p.length) && !!(G.PRiSM && G.PRiSM.mode === 'decline');
+        var decl = curModeKey() === 'decline', rateOnly = hasData && !(isArr(ds.p) && ds.p.length) && decl;
         var defl = (well.defaulted || []).filter(function (k) { return !(shutRef && k === 'pi'); });
         // B, μ, ct from the correlations with fluid data nobody entered are typical values as well
         var est = Object.keys(well.typicalPvt || {}), lab = function (l) { return l.map(function (k) { return WELL_LABEL[k] || k; }).join(', '); };
@@ -977,7 +977,8 @@
             });
         }
         var prs = (ad && ad.ok && ad.pRefSource) || (lf && lf.pRefSource);
-        if (prs === 'first-sample') {
+        if (decl) { /* the reference pressure is a matter of pressure tests */ }
+        else if (prs === 'first-sample') {
             W.push({ id: 'pref', level: 'bad', action: 'data', text: 'Δp is measured from the first sample, so skin is biased. Enter the initial pressure pi.' });
         } else if (prs === 'extrapolated') {
             W.push({ id: 'pref', level: 'warn', action: 'data', text: 'Reference pressure extrapolated to t = 0 — skin may be biased. Enter pi to confirm.' });
@@ -991,13 +992,13 @@
         if (lf && lf.converged === false) {
             W.push({ id: 'noconv', level: 'warn', text: 'Fit did not converge — treat it as a starting point and refine.' });
         }
-        if (ad && ad.ok && isArr(ad.warnings)) {
+        if (ad && ad.ok && isArr(ad.warnings) && !decl) {      // what the reading of a flow period has to say means nothing for a decline
             toArr(ad.warnings).slice(0, 3).forEach(function (m, i) {
                 if (prs && /biased|first sample/i.test(m)) return;
                 W.push({ id: 'ad' + i, level: 'info', text: String(m) });
             });
         }
-        if (ad && !ad.ok && hasData && !rateOnly) W.push({ id: 'adfail', level: 'bad', text: ad.reason || 'Data cannot be analysed yet.' });
+        if (ad && !ad.ok && hasData && !decl) W.push({ id: 'adfail', level: 'bad', text: ad.reason || 'Data cannot be analysed yet.' });
         if (info.semilog && info.semilog.warnings.length) {
             info.semilog.warnings.slice(0, 3).forEach(function (m, i) {
                 if (W.some(function (x) { return x.text === m; })) return;
@@ -1015,9 +1016,16 @@
         var kh = info.fit && isNum(info.fit.phys.kh) ? info.fit.phys.kh : (info.semilog ? info.semilog.kh : null);
         var S = info.fit && isNum(info.fit.phys.S) ? info.fit.phys.S : (info.semilog ? info.semilog.S : null);
         var parts = [];
-        parts.push('kh ' + (isNum(kh) ? fmt(kh) : '—'));
-        parts.push('S ' + (isNum(S) ? S.toFixed(2) : '—'));
-        parts.push(info.model ? info.model.name : (hasData ? 'No fit yet' : 'No data'));
+        var dp = info.fit && info.fit.kind === 'rate' && info.fit.params;
+        if (dp) {      // a decline: first rate, exponent and EUR
+            var q0 = isNum(dp.qi) ? ['q_i ', dp.qi] : isNum(dp.q1) ? ['q_1 ', dp.q1] : null;
+            if (q0) parts.push(q0[0] + fmt(q0[1]));
+            parts.push(isNum(dp.b) ? 'b ' + fmt(dp.b, 3) : info.model.name);
+            if (isNum(info.fit.eur)) parts.push('EUR ' + fmt(info.fit.eur, 4));
+        } else {
+            if (!decl) { parts.push('kh ' + (isNum(kh) ? fmt(kh) : '—')); parts.push('S ' + (isNum(S) ? S.toFixed(2) : '—')); }
+            parts.push(info.model ? info.model.name : (hasData ? 'No fit yet' : 'No data'));
+        }
         if (W.length) parts.push('⚠' + W.length);
         info.summary = parts.join(' · ');
         return info;
@@ -1331,24 +1339,32 @@
     ];
     var RATE_CELLS = [
         { key: 'fluidType', short: 'Fluid', label: 'Fluid', list: [['oil', 'Oil'], ['gas', 'Gas'], ['water', 'Water']], get: function (w) { return (G.PRiSM_pvt && G.PRiSM_pvt.fluidType) || w.fluid || 'oil'; }, set: function (v) { setWell({ fluidType: v }, 'user'); } },
-        { key: 'tmin', short: 'Fit from', label: 'Fit window from (h)', entry: 'time|h', inc: 24, get: function () { return (st().fitOpts || {}).tmin; }, set: function (v) { fitWindow('tmin', v); } },
-        { key: 'tmax', short: 'Fit to', label: 'Fit window to (h)', entry: 'time|h', inc: 24, get: function () { return (st().fitOpts || {}).tmax; }, set: function (v) { fitWindow('tmax', v); } },
-        { key: 'qab', short: 'Econ. rate', label: 'Economic rate', inc: 1, get: function () { return (st().dcaOpts || {}).qab; }, set: economicRate }
+        { key: 'tmin', short: 'Fit from', label: 'Fit window from (h)', entry: 'time|h', inc: 24, get: function () { return (st().fitOpts || {}).tmin; }, check: function (v) { return windowRule('tmin', v); }, set: function (v) { fitWindow('tmin', v); } },
+        { key: 'tmax', short: 'Fit to', label: 'Fit window to (h)', entry: 'time|h', inc: 24, get: function () { return (st().fitOpts || {}).tmax; }, check: function (v) { return windowRule('tmax', v); }, set: function (v) { fitWindow('tmax', v); } },
+        { key: 'qab', short: 'Econ. rate', label: 'Economic rate', inc: 1, get: function () { return typeof G.PRiSM_dcaOpts === 'function' ? G.PRiSM_dcaOpts().qab : (st().dcaOpts || {}).qab; },
+          check: function (v) { return isNum(v) && !(v > 0) ? 'The economic rate has to be above 0. An empty cell means 1 % of the first rate.' : ''; }, set: economicRate }
     ];
     var STRIP = null;                 // {el, sig, S (the kit's strip), cells}
+    // the window of a decline fit: from 0, and the start before the end
+    function windowRule(k, v) {
+        var o = st().fitOpts || {}, a = k === 'tmin' ? v : o.tmin, b = k === 'tmax' ? v : o.tmax;
+        if (!isNum(v)) return '';
+        if (v < 0) return 'The time starts at 0: give the hours from the start of the record.';
+        return isNum(a) && isNum(b) && a >= b ? (k === 'tmin' ? 'The start has to be before the end of the window, ' + fmt(b, 5) + ' h.' : 'The end has to be after the start of the window, ' + fmt(isNum(a) ? a : 0, 5) + ' h.') : '';
+    }
+    G.PRiSM_fitWindowRule = windowRule;
     function fitWindow(k, v) {
         var s = st(), o = s.fitOpts || (s.fitOpts = { objective: 'dp+deriv', floatPi: false, tmin: null, tmax: null }), e = $('prism_reg_' + k);
         o[k] = isNum(v) ? v : null;
         if (e) e.value = isNum(v) ? String(v) : '';
         saveState();
+        refreshShell();      // a fit made with another window is out of date
     }
+    function refreshShell() { if (typeof G.PRiSM_refreshShell === 'function') { try { G.PRiSM_refreshShell(); } catch (e) { /* no page */ } } }
     function economicRate(v) {
-        var e = $('prism_dca_qab'), s = st(), o;
+        var e = $('prism_dca_qab');
         if (e && e.onchange) { e.value = isNum(v) ? String(v) : ''; e.onchange(); return; }          // the results panel is on the page: it stores and works out again
-        o = Object.assign({ tEndYears: null, dminOn: false, dminPct: 6 }, s.dcaOpts || {}, { qab: isNum(v) && v > 0 ? v : null });
-        s.dcaOpts = o;
-        try { if (typeof WTS_lsSet === 'function') WTS_lsSet('wts_prism_dca', JSON.stringify(o), { raw: true }); } catch (x) { /* kept in the state */ }
-        saveState();
+        if (typeof G.PRiSM_setDcaOpts === 'function') G.PRiSM_setDcaOpts({ qab: isNum(v) && v > 0 ? v : null });      // time limit and terminal decline stay as they are
     }
     function stripCells() {
         var ext = curModeExt();
@@ -1425,7 +1441,11 @@
         if (raw === String(t.__prismShown == null ? '' : t.__prismShown)) return;                    // the value that stands already (also after a refused entry)
         t.__prismTyped = false;
         if (c.key === 'period') { t.__prismShown = raw; setPeriod(raw === '' ? null : parseInt(raw, 10)); return; }
-        if (c.set) { t.__prismShown = raw; c.set(v); follow(); return; }
+        if (c.set) {
+            why = c.check ? c.check(v) || '' : '';
+            if (why) { G.WTS_ui.refuse(t, why); t.__prismRefused = true; return; }
+            t.__prismShown = raw; c.set(v); follow(); return;
+        }
         if (v == null && !/^(B|mu|ct)$/.test(c.key)) { fillStrip(getWell(), true); return; }          // these three fall back to the correlation; the others keep their value
         if (v != null && !isNum(v)) return;
         if (v != null) why = RULE[c.key] ? RULE[c.key](v) : v > 0 ? '' : 'This value has to be above 0.';
@@ -1896,11 +1916,11 @@
 
     // Races the rate models through the shared rate fitter (q as target).
     function declineRace(ds) {
-        var reg = G.PRiSM_MODELS || {}, rows = [];
+        var reg = G.PRiSM_MODELS || {}, rows = [], w = typeof G.PRiSM_rateFitWindow === 'function' ? G.PRiSM_rateFitWindow() : null;      // the window of the strip, in days
         Object.keys(reg).forEach(function (k) {
             if (!reg[k] || reg[k].kind !== 'rate') return;
             try {
-                var f = normaliseFit(G.PRiSM_fitRate(k, ds, {}));
+                var f = normaliseFit(G.PRiSM_fitRate(k, ds, w ? { window: w } : {}));
                 if (f && f.params && (isNum(f.r2) || isNum(f.aic))) {
                     f.modelKey = f.modelKey || k;
                     f.kind = 'rate';
@@ -1982,7 +2002,7 @@
                 ui.step('race', 'run');
                 res.candidates = declineRace(G.PRiSM_dataset);
                 ui.step('race', res.candidates.length ? 'ok' : 'fail', res.candidates.length ? 'best: ' + modelName(res.candidates[0].modelKey).toLowerCase() : 'no decline model fitted');
-                if (!res.candidates.length) throw stop('No decline model could be fitted to the rates.');
+                if (!res.candidates.length) throw stop(typeof G.PRiSM_rateFitWindow === 'function' && G.PRiSM_rateFitWindow() ? 'No decline model could be fitted to the rates of the fit window. It needs 3 rates or more: change Fit from and Fit to.' : 'No decline model could be fitted to the rates.');
                 return null;
             }
             if (opts.race === false || opts.engine === 'fallback' || !(sharedEngine() && typeof G.PRiSM_autoMatch === 'function')) {

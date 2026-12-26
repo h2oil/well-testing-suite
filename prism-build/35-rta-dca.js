@@ -2279,6 +2279,7 @@ var CSS = [
     '.prism-note{margin:6px 0;padding:6px 8px;border-left:3px solid var(--yellow);background:var(--bg2);color:var(--text2);font-size:12px;border-radius:4px;overflow-wrap:anywhere}',
     '.prism-note--err{border-left-color:var(--red)}',
     '.prism-muted{color:var(--text3);font-size:12px;overflow-wrap:anywhere}',
+    '.prism-io-r>.prism-muted:first-child{margin-bottom:8px}',
     '.prism-actions{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}',
     '.prism-btn{padding:7px 12px;border-radius:6px;border:1px solid var(--border);background:var(--bg2);color:var(--text);font-size:12px;cursor:pointer;min-height:34px}',
     '.prism-btn--primary{background:var(--accent);border-color:var(--accent);color:#fff}',
@@ -2364,6 +2365,24 @@ function _saveDcaOpts(o) {
     if (st) st.dcaOpts = _clone(o);
     _lsSet('wts_prism_dca', o);
 }
+// One place for the limits of a forecast: the panel, the strip and the results column read and write them here. setDcaOpts changes only what is given.
+G.PRiSM_dcaOpts = _dcaOpts;
+G.PRiSM_setDcaOpts = function (patch) {
+    var o = _dcaOpts(), k;
+    for (k in patch) if (_has(patch, k)) o[k] = patch[k];
+    _saveDcaOpts(o);
+    _followDca();
+    return o;
+};
+// every place that names the EUR says the same number at once
+function _followDca() {
+    try { if (typeof G.PRiSM_refreshShell === 'function') G.PRiSM_refreshShell(); else if (typeof G.PRiSM_renderStrip === 'function') G.PRiSM_renderStrip(); } catch (e) { /* no page */ }
+}
+// a decline fit of "Rate only" uses the fit window of the strip
+function _winOpts() {
+    var w = typeof G.PRiSM_rateFitWindow === 'function' ? G.PRiSM_rateFitWindow() : null;
+    return w ? { window: w, tminDays: w.tmin == null ? undefined : w.tmin, tmaxDays: w.tmax == null ? undefined : w.tmax } : {};
+}
 function _resultsOpts(o, extra) {
     var r = {};
     if (_pos(o.qab)) r.q_ab = o.qab;
@@ -2424,7 +2443,7 @@ function _line(id, label, ctl) { return '<div class="fg-item"><label for="' + id
 function _drawForecast(canvas, fit, res, ds) {
     var T = _theme(), u = res.units, tx = [], qy = [], mx = [], my = [], i;
     for (i = 0; i < ds.t.length; i++) if (+ds.q[i] > 0) { tx.push(+ds.t[i] / 24 / YEAR_D); qy.push(+ds.q[i]); }
-    var end = _pos(res.t_ab_days) ? res.t_ab_days : (res.forecast.length ? res.forecast[res.forecast.length - 1].t1 : res.t_last_days || 1);
+    var end = _pos(res.t_limit_days) ? res.t_limit_days : _pos(res.t_ab_days) ? res.t_ab_days : (res.forecast.length ? res.forecast[res.forecast.length - 1].t1 : res.t_last_days || 1);
     for (i = 0; i <= 160; i++) { var d0 = tx.length ? tx[0] * YEAR_D : 0, d = d0 + (end - d0) * i / 160, q = PRiSM_declineRate(fit.modelKey, fit.params, d, res.DminEffYr ? { DminEffYr: res.DminEffYr } : {}); if (_pos(q)) { mx.push(d / YEAR_D); my.push(q); } }
     var S = [{ x: tx, y: qy, color: T.accent, r: 2.6, label: 'Measured' }, { x: mx, y: my, color: T.blue, type: 'line', dash: [6, 4], width: 1.8, label: 'Forecast' }];
     if (_pos(res.q_ab)) S.push({ x: [0, end / YEAR_D], y: [res.q_ab, res.q_ab], color: T.yellow || T.red, type: 'line', width: 1.2, label: 'Economic rate' });
@@ -2532,7 +2551,7 @@ function PRiSM_renderDeclineResultsPanel(hostEl, popts) {
             var fb = _q(host, 'prism_dca_fit');
             if (fb) fb.onclick = function () {
                 var sel = _q(host, 'prism_dca_model'), key = sel ? sel.value : 'arps';
-                var f = PRiSM_fitDecline(key, G.PRiSM_dataset, {});
+                var f = PRiSM_fitDecline(key, G.PRiSM_dataset, _winOpts());
                 if (!f || f.ok === false) {
                     var m = _q(host, 'prism_dca_fitmsg');
                     if (m) m.innerHTML = _notes([(f && f.reason) || 'The decline fit failed.'], true);
@@ -2556,13 +2575,20 @@ function PRiSM_renderDeclineResultsPanel(hostEl, popts) {
             _line('prism_dca_dmin_on', 'Use a terminal decline', '<input type="checkbox" id="prism_dca_dmin_on"' + (o.dminOn ? ' checked' : '') + '>') +
             _line('prism_dca_dmin', 'Terminal decline (%/yr, effective)', '<input type="number" inputmode="decimal" step="any" min="0" max="99" id="prism_dca_dmin" value="' + o.dminPct + '"' + (o.dminOn ? '' : ' disabled') + '>') +
             '</div><div id="prism_dca_out"></div></div></div></div>';
+        if (G.WTS_units && typeof G.WTS_units.unitButtons === 'function') { try { G.WTS_units.unitButtons(host); } catch (e) { /* no units layer */ } }
         // P10/P50/P90 run automatically when cheap (see PRiSM_declineResults), else on the button.
         var res = PRiSM_declineResults(fit, ds, _resultsOpts(o));
         _renderDcaOut(host, fit, res);
+        if (fit.stale) G.PRiSM_markOld(_q(host, 'prism_dca_out'), true, '▶ Analyse');      // made with another fit window
         var last = res, cv = _q(host, 'prism_dca_canvas'), drawF = function () { if (cv && last.ok && ds) { try { _drawForecast(cv, fit, last, ds); } catch (e) { if (G.console) G.console.warn('PRiSM 35: forecast chart failed:', e && e.message); } } };
         drawF();
         _room('prism_dca_canvas', 'prism_dca_results', drawF);
-        var onChange = function () {
+        var onChange = function (ev) {
+            var t = ev && ev.target, v = t && t.type !== 'checkbox' ? parseFloat(t.value) : NaN, why = '';
+            if (_num(v) && t.id === 'prism_dca_qab' && !(v > 0)) why = 'The economic rate has to be above 0. An empty field means 1 % of the first rate.';
+            if (_num(v) && t.id === 'prism_dca_tend' && !(v > 0)) why = 'The time limit has to be above 0 years. An empty field means no limit.';
+            if (_num(v) && t.id === 'prism_dca_dmin' && !(v > 0 && v < 100)) why = 'The terminal decline goes from above 0 to below 100 % per year.';
+            if (why && G.WTS_ui && G.WTS_ui.refuse) { G.WTS_ui.refuse(t, why); return; }
             var qab = parseFloat((_q(host, 'prism_dca_qab') || {}).value);
             var te = parseFloat((_q(host, 'prism_dca_tend') || {}).value);
             var on = !!(_q(host, 'prism_dca_dmin_on') || {}).checked;
@@ -2573,9 +2599,10 @@ function PRiSM_renderDeclineResultsPanel(hostEl, popts) {
             _saveDcaOpts(no);
             var r = PRiSM_declineResults(fit, G.PRiSM_dataset, _resultsOpts(no));
             _renderDcaOut(host, fit, r);
+            if (fit.stale) G.PRiSM_markOld(_q(host, 'prism_dca_out'), true, '▶ Analyse');
             last = r; drawF();
             _dispatch('prism:decline-results', { results: r });
-            if (typeof G.PRiSM_renderStrip === 'function') { try { G.PRiSM_renderStrip(); } catch (e) { /* no strip */ } }      // the economic rate stands in the strip too
+            _followDca();      // the economic rate stands in the strip too, the EUR in the results column and in the line of the sheet
         };
         ['prism_dca_qab', 'prism_dca_tend', 'prism_dca_dmin_on', 'prism_dca_dmin'].forEach(function (id) {
             var el = _q(host, id);

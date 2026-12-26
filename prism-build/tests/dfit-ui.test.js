@@ -130,7 +130,7 @@ module.exports = [
       if (!hooks(w)) { skip('header #prism_testtype option and step labels after setMode("dfit")'); return; }
       app.openPRiSM(); app.flush(100);
       const sel = app.el('prism_testtype');
-      assert(sel && Array.from(sel.querySelectorAll('option')).some((o) => /DFIT \(fracture injection\)/.test(o.textContent)), 'header option');
+      assert(sel && Array.from(sel.querySelectorAll("option")).some((o) => o.value === "dfit" && o.textContent === "DFIT"), "header option: the short name, the list of the bar cut the long one");
       w.PRiSM.setMode('dfit'); app.flush(100);
       ['Data & events', 'ISIP & friction', 'Pre-closure', 'After-closure & model'].forEach((l, i) => assert(app.el('prism_step_btn_' + (i + 1)).title.indexOf(l) === 0, 'full name of the step in its tooltip: ' + l));
     },

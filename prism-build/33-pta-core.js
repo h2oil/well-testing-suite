@@ -1382,10 +1382,35 @@ function _rateNow(s) {
     if (s.qFromData !== false && ds && _isArr(ds.t) && ds.t.length) { try { q = _rateInfo(ds, (G.PRiSM_state || {}).activePeriod).qFlow; } catch (e) { q = null; } }
     return _pos(q) ? { q: q, data: true } : { q: _num(s.q) ? s.q : null, data: false };
 }
+// The fit window of rate data (Fit from / Fit to) is kept in hours; the rate fits count in days. → {tmin, tmax} in days, or null for the
+// whole record. Only for "Rate only (decline)": in every other kind of data the same two fields hold a shut-in time.
+G.PRiSM_rateFitWindow = function PRiSM_rateFitWindow() {
+    var o = (G.PRiSM_state && G.PRiSM_state.fitOpts) || {}, any = _num(o.tmin) || _num(o.tmax), eps = 1e-9;
+    if (!any || !G.PRiSM || G.PRiSM.mode !== 'decline') return null;
+    return { tmin: _num(o.tmin) ? o.tmin / 24 - eps * (1 + Math.abs(o.tmin)) : null, tmax: _num(o.tmax) ? o.tmax / 24 + eps * (1 + Math.abs(o.tmax)) : null };
+};
+// A decline fit is out of date when its first or last point is not the one the fit window picks now.
+function _rateChanges(f) {
+    var none = { changed: [], def: [], text: '' }, ds = G.PRiSM_dataset, w = f.windowDays || (f.timeUnit === 'd' ? f.window : null), st = G.PRiSM_state || {}, o = st.fitOpts || {};
+    if (!w || !_num(w.tmin) || !_num(w.tmax) || !G.PRiSM || G.PRiSM.mode !== 'decline' || !ds || !_isArr(ds.t) || !_isArr(ds.q)) return none;
+    var u = String(ds.timeUnit || 'h').charAt(0).toLowerCase(), k = u === 'd' ? 1 : u === 'h' ? 1 / 24 : 0, W = G.PRiSM_rateFitWindow() || {}, lo = Infinity, hi = -Infinity, first = Infinity, i, t;
+    if (!k) return none;
+    for (i = 0; i < ds.t.length; i++) {
+        t = +ds.t[i] * k;
+        if (!isFinite(t) || t < 0 || !(+ds.q[i] > 0) || (W.tmin != null && t < W.tmin) || (W.tmax != null && t > W.tmax)) continue;
+        if (t < lo) { first = lo; lo = t; } else if (t > lo && t < first) first = t;
+        if (t > hi) hi = t;
+    }
+    var near = function (a, b) { return Math.abs(a - b) <= 1e-6 * (1 + Math.abs(b)); };
+    if (near(hi, w.tmax) && (near(lo, w.tmin) || (lo === 0 && near(first, w.tmin)))) return none;      // some models start after t = 0
+    var show = function (v, none2) { return _num(v) ? +(+v).toPrecision(5) + ' h' : none2; };
+    return { changed: ['window'], def: [], text: 'The fit window changed since this fit: re-run the fit.', vals: 'Fit window ' + show(o.tmin, 'start') + ' to ' + show(o.tmax, 'end') };
+}
 // → {changed: [names], text} of a fit against the inputs of now; changed is empty while the fit still holds.
 function _fitChanges(f) {
     var none = { changed: [], def: [], text: '' };
-    if (!f || f.kind === 'rate') return none;
+    if (!f) return none;
+    if (f.kind === 'rate') return _rateChanges(f);
     var s = G.PRiSM_pvt || {}, was = f.inputs, ch = [], def;
     var w = _wellCore(null), now = w.provenance, qNow = _rateNow(s);
     if (!was) {

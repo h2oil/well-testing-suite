@@ -9817,7 +9817,7 @@ function _raceRate(ds, candidates, opts, useCore, failed) {
         try {
             var row;
             if (useCore && typeof G.PRiSM_fitRate === 'function' && opts.engine !== 'local') {
-                row = _normaliseEngineRow(key, G.PRiSM_fitRate(key, ds, { maxIter: opts.maxIter || 60 }));
+                row = _normaliseEngineRow(key, G.PRiSM_fitRate(key, ds, opts.rateWindow ? { maxIter: opts.maxIter || 60, window: opts.rateWindow } : { maxIter: opts.maxIter || 60 }));
                 row.kind = 'rate';
             } else {
                 row = _fitRateLocal(key, series, opts);

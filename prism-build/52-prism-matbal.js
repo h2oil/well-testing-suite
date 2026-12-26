@@ -577,7 +577,7 @@
         var saved = st().matbal;
         var inp = saved && saved.input ? clone(saved.input) : _defaultInput();
         var res = saved && saved.result ? saved.result : null;
-        var mount = ++_mounts;
+        var mount = ++_mounts, stale = false;      // stale: an input changed after the run, so the result is not the answer to what the fields say
         // the ids of the fields are the ones of the help; a second copy on the page (drawer over the tab) gets the number behind
         var other = typeof document !== 'undefined' && document.getElementById ? document.getElementById('prism_mb_fluid') : null, sfx = other && !(host.contains && host.contains(other)) ? '_' + mount : '';
         // one line per value; a unit that has others beside it is a button (data-wts-entry), any unit can be typed
@@ -604,15 +604,23 @@
                 '<label>Table (header row: p, Np, Gp, Wp, Winj, Bo, Rs, Bg, Bw, z, t)<textarea data-mb="table" spellcheck="false">' + esc(inp.table) + '</textarea></label>' +
                 '<div class="prism-mb-row"><button type="button" class="prism-ft-btn prism-ft-btn--primary" data-mb-act="run">Run</button>' +
                 '<button type="button" class="prism-ft-btn" data-mb-act="sample">Example table</button>' +
-                '<button type="button" class="prism-ft-btn" data-mb-act="keep"' + (res && res.ok ? '' : ' disabled') + '>Keep for the report</button></div>' +
+                '<button type="button" class="prism-ft-btn" data-mb-act="keep"' + (res && res.ok && !stale ? '' : ' disabled') + '>Keep for the report</button></div>' +
                 '<div data-mb="res">' + _resultHTML(res) + '</div></div></div></div>';
+            if (stale) mark();
             wire();      // every drawing makes a new root: its buttons have to work too (they did not after "Example table")
             if (G.WTS_units && typeof G.WTS_units.unitButtons === 'function') { try { G.WTS_units.unitButtons(host); } catch (e) { /* no units layer */ } }
+        }
+        // the result of before stays to be read, pale and with one line; it cannot be kept for the report until Run is pressed again
+        function mark() {
+            stale = true;
+            var root = _q(host, '[data-mb-mount="' + mount + '"]'), kb = _q(root, '[data-mb-act="keep"]');
+            if (typeof G.PRiSM_markOld === 'function') G.PRiSM_markOld(_q(root, '[data-mb="res"]'), true, 'Run');
+            if (kb) kb.disabled = true;
         }
         function wire() {
         var root = _q(host, '[data-mb-mount="' + mount + '"]');
         if (!root || typeof root.addEventListener !== 'function') return;
-        var old = function (ev) { var k = ev.target && ev.target.getAttribute ? ev.target.getAttribute('data-mb') : ''; if (k && k !== 'fluid' && typeof G.PRiSM_markOld === 'function') G.PRiSM_markOld(_q(root, '[data-mb="res"]'), true, 'Run'); };
+        var old = function (ev) { var k = ev.target && ev.target.getAttribute ? ev.target.getAttribute('data-mb') : ''; if (k && k !== 'res' && res) mark(); };
         root.addEventListener('input', old); root.addEventListener('change', old);
         // another fluid or aquifer: its own fields
         root.addEventListener('change', function (ev) {
@@ -625,14 +633,14 @@
             var t = ev && ev.target, act = t && t.getAttribute ? t.getAttribute('data-mb-act') : null;
             if (!act) return;
             inp = _readInput(root, inp);
-            if (act === 'sample') { inp.table = inp.fluid === 'gas' ? SAMPLE_GAS : SAMPLE_OIL; if (inp.fluid === 'gas') { inp.pi_psia = 3000; inp.zi = 0.85; } paint(); return; }
+            if (act === 'sample') { inp.table = inp.fluid === 'gas' ? SAMPLE_GAS : SAMPLE_OIL; if (inp.fluid === 'gas') { inp.pi_psia = 3000; inp.zi = 0.85; } stale = !!res; paint(); return; }
             if (act === 'run') {
-                res = runInput(inp);
+                res = runInput(inp); stale = false;
                 var box = _q(root, '[data-mb="res"]'); if (box) { box.classList.remove('wts-old'); box.innerHTML = _resultHTML(res); }
                 var kb = _q(root, '[data-mb-act="keep"]'); if (kb) kb.disabled = !(res && res.ok);
                 return;
             }
-            if (act === 'keep' && res && res.ok) {
+            if (act === 'keep' && res && res.ok && !stale) {
                 st().matbal = { v: 1, input: clone(inp), result: clone(res) };
                 if (typeof G.PRiSM_saveState === 'function') { try { G.PRiSM_saveState(); } catch (e) { /* storage optional */ } }
             }
