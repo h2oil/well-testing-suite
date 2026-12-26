@@ -8,7 +8,7 @@
 const WP = 'V63W0A';
 const go = (app, r) => { app.hook.nav(r); app.flush(300); };
 const saved = (app, r) => JSON.parse(app.storage.getItem('wts_page_' + r)).f;
-const PAGES = [['hydrate', '#wts_hydrate_gocj', /Chemical Injection/], ['wellperf', '#pgBody button', /Well Dynamics/]];
+const PAGES = [['hydrate', '#wts_hydrate_gocj', /Chemical Injection/], ['wellperf', '#wp_sendp button', /Well Dynamics/, '#wp_sendb']];      // 6.5: the link stands in the menu Send to
 
 module.exports = [
   {
@@ -18,8 +18,8 @@ module.exports = [
       app.flush(5); const W = app.win, U = W.WTS_units; let done = 0;
       ['metric', 'imperial'].forEach((sys) => {
         U.setSystem(sys);
-        PAGES.forEach(([r, sel, word]) => {
-          go(app, r);
+        PAGES.forEach(([r, sel, word, menu]) => {
+          go(app, r); if (menu) app.click(app.find(menu));
           const link = () => app.findAll(sel).filter((b) => word.test(b.textContent))[0];
           const fields = app.findAll('#pgBody input[data-wts-unit-cat]').filter((e) => e.id && !e.disabled && !e.readOnly && e.type === 'number' && parseFloat(U.displayValue(e)) > 0);
           assert.ok(link() && fields.length > 3, r + ': a link and fields with a unit');

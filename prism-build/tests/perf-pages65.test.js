@@ -78,7 +78,7 @@ module.exports = [
     menu(app, 'gd_take', 'Test Data Sheet'); const c = canon(app, ['gd_q1', 'gd_pwf1', 'gd_q3', 'gd_pwf3', 'gd_q4']); near(assert, c.gd_q1, 3000, 1e-6, 'q1'); near(assert, c.gd_pwf1, 1814.696, 1e-3, 'WHP 1,800 + 14.696'); near(assert, c.gd_q3, 7000, 1e-6, 'q3'); near(assert, c.gd_pwf3, 1264.696, 1e-3, 'pwf3'); assert.strictEqual(c.gd_q4, '');
     undo(app); assert.deepStrictEqual(canon(app, all), was);
     F.go(app, 'gaslift'); m = J(W.WTS_takeFrom.menu('gaslift').map((x) => [x.label, x.why || ''])); assert.deepStrictEqual(m, [['Nodal Analysis', 'no well is entered there yet']]);
-    F.go(app, 'wellperf'); app.click(app.find('.wp-exs button')); app.flush(800); F.go(app, 'gaslift'); menu(app, 'gl_take', 'Nodal Analysis'); const M = W.WTS_wp_model.read ? W.WTS_wp_model.read().M || W.WTS_wp_model.read() : null, box = take(app); assert.ok(box.length >= 8, box.join('\n'));
+    F.go(app, 'wellperf'); app.click(app.find('.wp-exs [data-ex=oil]')); app.flush(800); F.go(app, 'gaslift'); menu(app, 'gl_take', 'Nodal Analysis'); const M = W.WTS_wp_model.read ? W.WTS_wp_model.read().M || W.WTS_wp_model.read() : null, box = take(app); assert.ok(box.length >= 8, box.join('\n'));
     if (M && M.res) near(assert, canon(app, ['gl_pr']).gl_pr, M.res.pr - 14.696, 0.02, 'gauge reservoir pressure'); assert.ok(/values taken from Nodal Analysis/.test(note(app)), note(app)); undo(app); assert.strictEqual(canon(app, ['gl_pr']).gl_pr, '3000');
   } },
   { name: 'PP7 Send to Nodal Analysis: gas and oil inflow, lift gas and valves arrive there; Undo', wp: WP, run(app, assert) {

@@ -450,7 +450,7 @@ module.exports = [
           const fi = c.closest('.fg-item'), td = c.closest('td');
           const name = (fi && fi.querySelector('label') && text(fi.querySelector('label'))) ||
             (td && td.getAttribute('data-label')) || c.getAttribute('aria-label') || c.getAttribute('title') ||
-            (c.closest('label') && text(c.closest('label')));
+            (c.closest('label') && text(c.closest('label'))) || (c.id && text(body.querySelector('label[for="' + c.id + '"]') || { textContent: '' }));      // 6.5: a label that stands apart and names the field
           assert.ok(name, k + ': control ' + (c.id || c.tagName) + ' has a label');
         });
       });
