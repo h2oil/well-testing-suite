@@ -129,6 +129,7 @@ module.exports = {
       vdrop: { small: 4 },
       welldyn: { small: 35, stretched: 21 },
       wellos: { small: 11 },
+      wellperf: { small: 4 },      // the four tabs of the hub on touch: 27 px, drawn by the header of the page as on the other hubs
       wells: { small: 1 },
     },
     keys: {
@@ -151,6 +152,9 @@ module.exports = {
   },
   // ── the ways of the shared parts (3.2, 3.9, 3.14): clicks at most. The tasks of the modules come with them. ──
   tasks: [
+    { name: 'Nodal Analysis: the rate at another bean', route: 'wellperf', clicks: 1, do: [{ click: '#wp_bean' }, { type: '44' }, { key: 'Enter', wait: 900 }], check: 'WTS_wellperf_page.state().M.surface.choke.bean64 === 44' },
+    { name: 'Nodal Analysis: tubing sizes for a rate', route: 'wellperf', clicks: 4, do: [{ click: '#wp_steps [data-step="8"]' }, { click: '#wp_stl [data-st=tub]' }, { click: '#wp_tq' }, { type: '700' }, { key: 'Enter' }, { click: '#wp_solve', wait: 5000 }], check: 'document.querySelectorAll("#wp_tubres tr").length > 6' },
+    { name: 'Nodal Analysis: compare, tune, apply', route: 'wellperf', clicks: 5, do: [{ click: '#wp_steps [data-step="6"]' }, { click: '#wp_solve', wait: 2500 }, { click: '#wts_t_wellperf_s6_tune' }, { click: '#wp_solve', wait: 4000 }, { click: '[data-act=tuneapply]', wait: 800 }], check: 'Math.abs(WTS_wellperf_page.state().M.system.mult.hl - 1.064) < 0.001' },
     { name: 'Save the project', route: 'aga3', clicks: 1, do: [{ click: '[data-act=save]', wait: 400 }], check: '__out.some((x) => /\\.h2oilproj$/.test(x))' },
     { name: 'New project', route: 'aga3', clicks: 2, do: [{ click: '[data-role=filebtn]' }, { click: '[data-act=new]', wait: 300 }], check: '!localStorage.getItem("wts_aga3")' },
     { name: 'Metric', route: 'aga3', clicks: 2, do: [{ click: '#pgUnitsBtn' }, { click: '#wts_units_metric' }], check: 'WTS_units.getSystem() === "metric"' },

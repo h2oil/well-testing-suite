@@ -503,7 +503,7 @@
         // the two columns: each scrolls in its own box, the page itself does not
         '#wp_root .wp-io{--wts-in:min(440px,39%);--wts-out:380px;gap:0 14px}#wp_root .wp-io:not(.is-narrow){flex-wrap:nowrap}#wp_root .wp-io:not(.is-narrow)>.wp-in{flex:0 0 var(--wts-in)}#wp_root .wp-io[data-step-open="3"]{--wts-in:54%}#wp_root .wp-io[data-step-open="6"]{--wts-in:min(470px,42%)}#wp_root .wp-io[data-part="8:wcd"]{--wts-in:min(600px,50%)}#wp_root .wp-io{--wts-fw:112px}#wp_root .wp-in input::placeholder{font-size:11.5px}#wp_root #wpv_wcd_note{order:9}#wp_root #wplt_card{display:flex;flex-direction:column}#wp_root #wplt_card>.wp-note{order:9}' +
         '#wp_root .wp-io.is-narrow{display:block}#wp_root .wp-io>.wp-out{flex:1 1 0}#wp_root .wp-io:not(.is-narrow) :is(.wp-lbox,.wp-vbox){max-height:calc(var(--wts-room,640px) - 40px - var(--wp-top,0px));overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}#wp_root .wp-lbox{padding-right:8px}#wp_root .wp-vbox{position:relative}' +
-        '.main[data-h=low] #wp_root .wp-io:not(.is-narrow) :is(.wp-lbox,.wp-vbox){max-height:calc(var(--wts-room,640px) - 38px - var(--wp-top,0px))}#wp_root #wp_vrow{flex-wrap:nowrap}' +
+        '.main[data-h=low] #wp_root .wp-io .wts-row2{margin-bottom:2px}.main[data-h=low] #wp_root .wp-io:not(.is-narrow) :is(.wp-lbox,.wp-vbox){max-height:calc(var(--wts-room,640px) - 34px - var(--wp-top,0px))}#wp_root #wp_vrow{flex-wrap:nowrap}' +
         '#wp_root .wp-sides:empty{display:none}#wp_root .wp-sides .wts-tabs{margin:0}' +
         // the cards are flat: the small tab says what they are; the title stays for the report
         '#wp_root :is(.wp-in,.wp-out) :is(.card,.rbox){border:0;background:none;padding:0;margin:0 0 10px;box-shadow:none}#wp_root .wp-lbox .card:not(.wp-show)>.card-title,#wp_root .wp-lbox .wp-card-h>.card-title,#wp_root .wp-out .wp-card:not(.wp-show)>.card-title,#wp_root .wp-out .wp-card:not(.wp-show)>.wp-card-h>.card-title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);margin:0;padding:0}' +
@@ -520,7 +520,7 @@
         '#wp_root .wp-note{font-size:11.5px;line-height:16px;color:var(--text2);margin:4px 0 8px}#wp_root .wp-up{font-size:12px;color:var(--text2);margin:2px 0 8px}#wp_root .wp-lnk{border:0;background:none;padding:3px 0;font:inherit;color:var(--blue);cursor:pointer;text-decoration:underline;text-underline-offset:2px}' +
         // a table and its tools: one line over it
         '#wp_root .wp-tblock{margin:0 0 10px}#wp_root .wp-th{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:30px;font-size:12px}#wp_root .wp-th>b{font-weight:600;color:var(--text)}#wp_root :is(.wp-th,.wp-btns,.wp-fit) .wts-b{height:26px;font-size:12px;padding:0 9px}#wp_root .wp-btns{margin:6px 0 8px;gap:6px;align-items:center}' +
-        '#wp_root .wp-ed :is(th,td){padding:2px 4px}#wp_root .wp-ed th{font-size:11px;line-height:14px;text-transform:none;letter-spacing:0}#wp_root .wp-ed :is(input,select){height:26px;padding:2px 6px;font-size:12.5px;min-width:58px}#wp_root .wp-ed .wp-del{height:24px;width:24px;padding:0;border-color:transparent;background:none;color:var(--text2)}#wp_root .wp-tw{overflow:auto}' +
+        '#wp_root .wp-ed :is(th,td){padding:2px 4px}#wp_root .wp-ed th{font-size:11px;line-height:14px;text-transform:none;letter-spacing:0}#wp_root .wp-ed :is(input,select){height:26px;padding:2px 6px;font-size:12.5px;min-width:58px}#wp_root .wp-ed .wp-del{height:24px;width:24px;padding:0;border-color:transparent;background:none;color:var(--text2)}#wp_root .wp-tw{overflow:auto}#wp_root .wts-line>.fg-item:has(>#wp_midPerf){grid-column:1/-1}#wp_root [data-wts-sub=strings] .wts-line{--wts-fw:84px}#wp_root #wp_step_2 .wts-line{--wts-uw:62px}@media not all and (pointer:coarse){#wp_root #wp_tbl_strings :is(td,th){padding:2px 3px}#wp_root #wp_tbl_strings input{min-width:46px;padding:2px 4px}}' +
         // the hidden source of the main button
         '#wp_root .wp-run{display:none}#wp_root .wp-btns:not(:has(>:not(.wp-run))),#wp_root .wpb-go:not(:has(>:not(.wp-run))){display:none}' +
         // answers: the report and the tooltip have the second line
@@ -537,13 +537,15 @@
         '#wp_root :is(.wp-kpis:not(.wts-ans),.wp-cmpk){grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:6px;margin:0 0 8px}#wp_root :is(.wp-kpi:not(.wts-a),.wp-cmpc){padding:4px 8px 5px;border-radius:6px}#wp_root .wp-kpi:not(.wts-a)::after{top:4px;right:7px}#wp_root :is(.wp-kpi:not(.wts-a),.wp-cmpc) .kpi-l{font-size:11px;font-weight:500;line-height:15px;text-transform:none;letter-spacing:0;padding-right:12px}#wp_root :is(.wp-kpi:not(.wts-a),.wp-cmpc) .kpi-v{font-size:14px;line-height:18px;margin:0}#wp_root :is(.wp-kpi:not(.wts-a),.wp-cmpc) .kpi-s{font-size:11px;line-height:14px;margin:0}' +
         // the lines that say how a plot is used: behind the ⓘ of the row of views
         '#wp_vbox:not(.is-how) .wp-legend-hint.rp-skip{display:none}#wp_vbox .wp-legend-hint.rp-skip{font-size:12px;color:var(--text2);margin:2px 0 0;padding:5px 8px;border-left:2px solid var(--accent);position:sticky;bottom:0;background:var(--bg2);z-index:2}#wp_root #wp_vrow{position:relative;padding-right:30px}#wp_vrow .wp-how-b{position:absolute;right:0;top:2px}#wp_tuneres{display:flex;flex-direction:column}#wp_tuneres>*{flex:none}#wp_tuneres>.wp-v.info{order:3}#wp_tuneres>.wp-tw,#wp_tuneres>.wp-tcorr{order:4}#wp_root #wpv_wcd_card .dtable :is(td,th){padding:3px 4px}#wp_root .wp-in #wpv_wcd_card .dtable input:not([type=checkbox]){min-width:40px;padding:2px 3px}#wp_root .wp-in #wpv_wcd_card .dtable select{min-width:64px;padding:2px 3px}#wp_vrow .wp-how-b[hidden]{display:none}#wp_root .wp-out .wp-hint{font-size:11.5px;color:var(--text2)}' +
-        '#wp_root .wp-stl{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:4px;margin:0 0 8px}#wp_root .wp-stl .wts-tab{height:28px;justify-content:flex-start;border:1px solid var(--border);border-radius:6px;font-size:12px;padding:0 8px;margin:0;background:var(--bg2);color:var(--text)}#wp_root .wp-stl .wts-tab[aria-selected=true]{border-color:var(--accent);color:var(--accent);background:var(--bg3)}#wp_root .wp-stl .wts-tab[aria-disabled=true]{opacity:.55}#wp_root .wp-stl .wts-tabs-n{display:none!important}' +
+        // press areas; the spoken mark of a tab stays inside its tab (else a phone page gets wider)
+        '#wp_root .wts-tab{position:relative}#wp_steps .wts-tabs>.wts-tab{padding:0 9px}.main:is([data-w=l],[data-w=m]) #wp_root :is(.wp-in,.wp-out) .wts-tabs--sub>.wts-tab{padding:0 6px}.main[data-w=m] #wp_root .wp-io[data-step-open="3"]{--wts-in:53%}@media (max-width:340px){#wp_strip .wts-u{font-size:10px;letter-spacing:-.3px;min-width:25px;padding:0 2px;margin-right:-4px}}.main[data-w=s] #wp_root .wp-io{--wts-fw:96px}#wp_root .wp-lnk{padding:4px 0;min-height:24px}#wp_root .wts-line>.wp-check>label{min-height:24px;align-items:center}' +
+        '#wp_root .wp-stl{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:4px;margin:0 0 8px}#wp_root .wp-stl .wts-tab{height:28px;justify-content:flex-start;border:1px solid var(--border);border-radius:6px;font-size:12px;padding:0 8px;margin:0;background:var(--bg2);color:var(--text)}#wp_root .wp-stl .wts-tab[aria-selected=true]{border-color:var(--accent);color:var(--accent);background:var(--bg3)}#wp_root .wp-stl .wts-tab[aria-disabled=true]{opacity:.55}#wp_root .wp-stl .wts-tabs-n{display:none!important}' +
         '#wp_corrset{display:grid;grid-template-columns:minmax(0,1fr);font-size:12px}#wp_corrset label{color:var(--text);cursor:pointer;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#wp_corrset input{vertical-align:-2px;margin-right:7px}' +
         '#wp_dfitrow select{height:28px;padding:2px 6px;font-size:12px;max-width:200px}#wp_dfitrow .wts-b{height:28px!important}#wp_root .wp-perftvd{font-size:11.5px;color:var(--text2)}#wp_notes{width:100%;min-height:130px}' +
         '#wp_root .wp-tw .dtable th{text-transform:none;letter-spacing:0;font-size:11.5px;white-space:normal;vertical-align:bottom}#wp_root .wp-in .wp-tw .dtable:not(.wp-ed) :is(input:not([type=checkbox]),select){width:100%;min-width:58px;height:26px;padding:2px 6px;font-size:12.5px}#wp_root .wp-ed select{min-width:84px}#wp_root .wp-in .fg:not(.wts-line){display:block}#wp_root .wp-in .fg:not(.wts-line) label{font-size:12px;text-transform:none;letter-spacing:0;color:var(--text2);font-weight:500}#wp_root .wp-in textarea{width:100%;box-sizing:border-box}' +
         '#wp_exp .wts-row small{color:var(--text2);font-size:11.5px}#wp_stat{display:flex;flex-wrap:wrap;height:20px;overflow:hidden;white-space:nowrap;line-height:20px;text-overflow:clip}#wp_stat::before{content:"";width:0;height:20px}' +
         '#wp_root .wp-fchip{font-family:inherit;flex:1 1 120px;padding:4px 8px}#wp_root .wp-fchip .n{flex-wrap:wrap;gap:2px 5px}#wp_root .wp-fchip .n .wp-chip{margin:0}#wp_testrow:not(:empty){margin:0 0 6px}#wp_testrow .wp-tw{max-height:148px}' +
-        '@media (pointer:coarse){#wp_root .wp-seg button{height:36px;padding:0 11px}#wp_root .wp-tools select,#wp_dfitrow select{height:36px;font-size:16px}#wp_root .wp-i{width:36px;height:36px}#wp_root .wp-i::after{inset:10px}#wp_root .wp-in .wts-line>.fg-item>label{padding-right:36px}#wp_root :is(.wp-th,.wp-btns,.wp-fit) .wts-b{height:36px}#wp_root .wp-ed :is(input,select){height:36px;font-size:16px;min-width:72px}#wp_root .wp-ed .wp-del{height:36px;width:36px}#wp_root .wp-lnk{padding:10px 0}#wp_root .wp-stl .wts-tab{height:36px}#wp_corrset label{min-height:36px}#wp_root .wts-line>.wp-check{min-height:38px}}' +
+        '#wp_root #wpv_wcd_card td>label{display:flex;gap:7px;align-items:center}@media (pointer:coarse){#wp_root .wp-in .wp-ed select{min-width:104px}#wp_root .wp-in .wp-tw .dtable:not(.wp-ed) :is(input:not([type=checkbox]),select){height:36px;font-size:16px;min-width:72px}#wp_root .wp-in #wpv_wcd_card .dtable :is(input:not([type=checkbox]),select){font-size:16px;min-width:72px}#wp_root .wp-io:not(.is-narrow) :is(.wp-lbox,.wp-vbox),.main[data-h=low] #wp_root .wp-io:not(.is-narrow) :is(.wp-lbox,.wp-vbox){max-height:calc(var(--wts-room,640px) - 46px - var(--wp-top,0px))}#wp_root :is(.wts-tabs--sub>:is(.wts-tab,.wts-tabs-n),.wts-line>.fg-item>:is(input:not([type=checkbox]),select),.wts-strip .fg-item>:is(input,select),.wplt-ax :is(input,select)){height:36px}#wp_root .wts-line>.wp-check>label{min-height:36px}#wp_corrset label{white-space:normal;line-height:18px;padding:9px 0}#wp_root .wts-line>.fg-item:not(.wp-check)>label{-webkit-line-clamp:none;display:block;overflow:visible;line-height:13px}#wp_root .wp-in .wts-line{--wts-uw:64px}.main[data-w=s] #wp_root .wp-in .wts-line{--wts-uw:54px}#wp_dfitrow .wts-b{height:36px!important}#wp_root .wp-seg button{height:36px;padding:0 11px}#wp_root .wp-tools select,#wp_dfitrow select{height:36px;font-size:16px}#wp_root .wp-i{width:36px;height:36px}#wp_root .wp-i::after{inset:10px}#wp_root .wp-in .wts-line>.fg-item>label{padding-right:36px}#wp_root :is(.wp-th,.wp-btns,.wp-fit) .wts-b{height:36px}#wp_root .wp-ed :is(input,select){height:36px;font-size:16px;min-width:72px}#wp_root .wp-ed .wp-del{height:36px;width:36px}#wp_root .wp-lnk{padding:10px 0;min-height:36px}#wp_root .wp-stl .wts-tab{height:36px}#wp_root .wts-line>.wp-check{min-height:38px}}' +
         '@media print{#wp_root :is(.wp-lbox,.wp-vbox){max-height:none!important;overflow:visible!important;columns:auto!important}}' +
         '</style>';
 
@@ -3065,7 +3067,7 @@
         var z = _state(), has = function (e) { return !!(G.WTS_wellperf_ext || {})[e]; };
         if (n === 1) return [['fluid', 'Fluid'], ['pvt', 'PVT correlations']].concat(z.gas ? [['condensate', 'Condensate']] : [['labmatch', 'Lab match'], ['emulsion', 'Emulsion']]);
         if (n === 2) return [['inflow', 'Inflow']].concat(z.layers ? [['layers', 'Layers']] : []);
-        if (n === 3) return [['survey', 'Survey'], ['strings', 'Strings, perforations'], ['temp', 'Temperature']].concat(has('integrity') ? [['annuli', 'Annuli']] : [], has('plan') ? [['plan', 'Path plan']] : []);
+        if (n === 3) return [['survey', 'Survey'], ['strings', 'Strings, perfs'], ['temp', 'Temperature']].concat(has('integrity') ? [['annuli', 'Annuli']] : [], has('plan') ? [['plan', 'Path plan']] : []);
         if (n === 4) return (z.lift === 'gaslift' ? [['gaslift', 'Quick look'], ['gldesign', 'Valve design'], ['gldiag', 'Diagnosis']] : z.lift === 'esp' ? [['esp', 'Pump and motor'], ['curve', 'Pump curve'], ['espfreq', 'Frequency']] : [['natural', 'Natural flow']]).concat([['screen', 'Screening']]);
         if (n === 5) return [['surface', 'Surface'], ['corr', 'Correlations'], ['numerics', 'Numerics, ratings']];
         if (n === 6) return [['match', 'Comparison'], ['tune', 'Tuning']];
@@ -3075,7 +3077,7 @@
     var OWN = { '1:fluid': ['pvt', 'Properties'], '1:pvt': ['pvt', 'Properties'], '1:labmatch': ['lab', 'Lab match'], '1:emulsion': ['emul', 'Viscosity'], '1:condensate': ['cond', 'Condensate'], '2:inflow': ['ipr', 'Inflow'], '2:layers': ['ipr', 'Inflow'],
                 '3:temp': ['segs', 'Flow segments'], '3:annuli': ['integ', 'Limits'], '3:plan': ['plan', 'Path plan'], '4:gaslift': ['lift', 'Lift curve'], '4:gldesign': ['valves', 'Valves'], '4:gldiag': ['valves', 'Valves'], '4:esp': ['esp', 'Pump'], '4:curve': ['esp', 'Pump'], '4:espfreq': ['espf', 'Frequency'],
                 '4:screen': ['screen', 'Screening'], '6:match': ['match', 'Comparison'], '6:tune': ['tune', 'Tuning'], '7:tables': ['tables', 'Lift-curve tables'], '7:pvttab': ['pvtt', 'PVT table'], '8:glpc': ['lift', 'Result'], '8:espf': ['espf', 'Result'] };
-    var START = { '3:survey': 'well', '3:strings': 'well', '5:corr': 'prof' };
+    var START = { '7:notes': 'det', '3:survey': 'well', '3:strings': 'well', '5:corr': 'prof' };
     function _viewTabs(n, sub) {
         var own = OWN[n + ':' + sub] || (n === 8 ? ['r_' + sub, 'Result'] : n === 5 && sub === 'surface' && _state().tkind === 'tubingId' && /design|pressure/.test(_state().mode) ? ['r_tub', 'Tubing sizes'] : null);
         if (own && own[0] === 'cond' && !_state().rv) own = null;
@@ -3095,7 +3097,7 @@
         var o = { sig: sig }; FR.subs[n] = o;
         o.P = G.WTS_panes(sec, { key: 'wellperf_s' + n, attr: 'data-wts-sub', sub: true, label: 'Parts of ' + _stepName(n), host: host, start: L[0][0],
             tabs: L.map(function (x) { return n === 8 ? { id: x[0], label: x[1], el: sec.querySelector('#wp_stl [data-st="' + x[0] + '"]'), help: 'wellperf/st-' + x[0], when: function () { return !_studyWhy(x[0]); }, why: _studyWhy(x[0]) || 'Not for this well' } : { id: x[0], label: x[1], help: 'wellperf/' + x[0] }; }),
-            onOpen: function (id) { FR.sub[n] = id; if (n === 8 && STAB[id]) _plotsSet({ stTab: id }); if (FR.step === n) { var io = _byId('wp_io'); if (io && io.setAttribute) io.setAttribute('data-part', n + ':' + id); if (n === 8) { _tqShow(); _stripState(); } _mountViews(); _mainBtn(); if (n === 8 && STAB[id]) _ext('render', false); } } });
+            onOpen: function (id) { FR.sub[n] = id; if (FR.step === n) { if (n === 8 && STAB[id]) _plotsSet({ stTab: id }); var io = _byId('wp_io'); if (io && io.setAttribute) io.setAttribute('data-part', n + ':' + id); if (n === 8) { _tqShow(); _stripState(); } _mountViews(); _mainBtn(); if (n === 8 && STAB[id]) _ext('render', false); } } });
     }
     function _stepName(n) { return (STEPS.filter(function (x) { return x.n === n; })[0] || {}).label || ''; }
     function _mountViews() {
@@ -3143,7 +3145,8 @@
         STEPS.forEach(function (x) { var b = document.querySelector('#wp_steps [data-step="' + x.n + '"]'); if (b) b.setAttribute('aria-current', x.n === n ? 'step' : 'false'); });
         var io = _byId('wp_io'); if (io && io.setAttribute) io.setAttribute('data-step-open', n);
         if (io && io.setAttribute) io.setAttribute('data-part', n + ':' + (FR.sub[n] || ''));
-        _topRow(); _mountSubs(n); _tqShow(); _stripState(); _mountViews(); _mainBtn();
+        _topRow(); _mountSubs(n); if (n === 8 && STAB[FR.sub[8]] && _plots().stTab !== FR.sub[8]) { _plotsSet({ stTab: FR.sub[8] }); _ext('render', false); }      // the study that is open, kept with the page only once the step is
+        _tqShow(); _stripState(); _mountViews(); _mainBtn();
         if (n === 2 || n === 1) _renderStepResults();
     }
     // the test table of step ⑥ lies over both columns: they are lower by its height
@@ -3164,6 +3167,13 @@
         if (p[1]) { _plotsSet({ trTab: p[1] }); _renderTraverseCard(); }
         if (FR.V.ids().indexOf(p[0]) < 0) p[0] = p[0] === 'esp' ? 'checks' : 'sys';
         FR.V.open(p[0]); _showOut();
+    }
+    // the first field of a part gets the focus; a part without one: its small tab
+    function _firstIn(n, sub) {
+        var sec = _byId('wp_step_' + n), b = sec && sec.querySelector('[data-wts-sub="' + sub + '"]'), f = null;
+        if (b) f = Array.prototype.filter.call(b.querySelectorAll('input,select,textarea,button'), function (e) { return e.offsetWidth > 0 && !e.disabled && !e.classList.contains('wp-i'); })[0];
+        f = f || document.querySelector((n === 8 ? '#wp_stl' : '#wp_subs_' + n) + ' [aria-selected=true]'); if (!f) return;
+        if (G.WTS_panes && G.WTS_panes.reveal) G.WTS_panes.reveal(f, { focus: true, ring: true }); if (document.activeElement !== f) f.focus();
     }
     function _reveal(id) {
         var e = _byId(id), P = G.WTS_panes; if (!e) return; if (/^wp_tbl_/.test(id)) e = e.querySelector('input,select') || e;
@@ -3217,7 +3227,9 @@
     function _targetTxt() { var M = ST.M, q = M && M.system.target ? M.system.target.q : null, rc = _rateCat(); return _fin(q) ? _u(q, rc[0], 0, rc[1]) : 'a rate'; }
     function _mainBtn() {
         var b = _byId('wp_solve'), U = _kit(), i; if (!b) return; i = _mainInfo(); FR.main = i;
+        var br = _byId('wp_steps'), h0 = br && br.offsetHeight;
         if (U && U.text) U.text(b, i.t, i.brief); else b.textContent = i.t;
+        if (U && U.layout && br && br.offsetHeight !== h0) U.layout();      // a long text can take the tools to a second line: the free height is another one
         if (b.setAttribute) b.setAttribute('data-act', i.src ? 'main' : i.act);
         if (b.classList) { b.classList.toggle('wts-b--main', !!i.hot); b.classList.toggle('wts-b--stop', !!i.stop); }
         _emptyNote();
@@ -3272,7 +3284,7 @@
     // which cells of the line count now: hidden = not for this well; pale = it does not change the answer, and the tooltip says why
     function _stripState() {
         var st = _byId('wp_strip'), z = _state(); if (!st || !st.children) return;
-        Array.prototype.forEach.call(st.children, function (c) { if (c.classList && c.classList.contains('fg-item')) c.hidden = c.classList.contains('wp-off'); });
+        Array.prototype.forEach.call(st.children, function (c) { if (c.classList && c.classList.contains('fg-item')) { var na = c.hidden = c.classList.contains('wp-off'); if (na) c.setAttribute('data-na', ''); else if (c.removeAttribute) c.removeAttribute('data-na'); } });
         var why = { wp_psep: !z.choke ? 'The wellhead pressure is fixed: the separator does not count' : '', wp_pr: z.layers ? 'Each layer has its own pressure (step ② Reservoir, Layers)' : '', wp_gor: /^water/.test(z.type) ? 'Water only: the gas-oil ratio does not count' : '', wp_wc: /^water/.test(z.type) ? 'Water only: the water cut does not count' : '', wp_bean: z.mode === 'max' ? 'Maximum rate: no choke' : /design/.test(z.mode) && z.tkind === 'bean' ? 'The bean is what is solved for' : '' };
         Object.keys(why).forEach(function (id) { var e = _byId(id), c = e && e.closest ? e.closest('.fg-item') : null; if (!c || !c.classList) return; c.classList.toggle('is-off', !!why[id]); if (why[id]) c.setAttribute('title', why[id]); else c.removeAttribute('title'); });
         if (FR.strip && FR.strip.layout) FR.strip.layout();
@@ -3903,7 +3915,7 @@
         _loadExampleNow(ex, k);
         ST.exKey = _mkeyU(ST.M || _read());
         if (FR.exMenu) FR.exMenu.close();
-        if (U && U.done && btn) U.done('Example loaded: ' + ex.label, was ? { undo: function () { _unsnap(was); } } : {});
+        if (U && U.done && btn && was) U.done('Example loaded: ' + ex.label, { undo: function () { _unsnap(was); } });      // nothing of the user was replaced: the page says it by itself
     }
     function _loadExampleNow(ex, k) {
         var Mm = G.WTS_wp_model;
@@ -4528,14 +4540,14 @@
     // ── values that cannot be: refused with a sentence, the value from before comes back ──
     // [low, high, unit category, unit (Field), decimals]; low / high as the engines take them, a bound with '>' = greater than
     var LIMITS = { wp_wc: [0, 100, null, '%'], wp_bean: ['>0', 256, null, '/64 in'], wp_pr: ['>0', 30000, 'pressureA', 'psia'], wp_thp: [0, 20000, 'pressureG', 'psig'], wp_psep: [0, 20000, 'pressureG', 'psig'], wp_fpsep: [0, 20000, 'pressureG', 'psig'],
-                   wp_gor: [0, 1e6, 'gor', 'scf/STB'], wp_cgr: [0, 5000, 'cgr', 'STB/MMscf'], wp_wgr: [0, 1e5, 'cgr', 'STB/MMscf'], wp_tht: [-60, 700, 'temperature', '°F'], wp_tres: [32, 700, 'temperature', '°F'], wp_ftsep: [-60, 500, 'temperature', '°F'], wp_surfT: [-80, 200, 'temperature', '°F'], wp_tamb: [-80, 200, 'temperature', '°F'],
-                   wp_gl_qinj: [0, 1e5, 'gasRateSmall', 'Mscf/d'], wp_esp_freq: ['>0', 120, null, 'Hz'], wp_tq: ['>0', 1e7, 'rate', ''], wp_api: ['>0', 100, null, '°API'], wp_sgg: ['>0', 3, null, 'air = 1'], wp_sgw: ['>0', 2, null, 'water = 1'], wp_n2: [0, 100, null, 'mol %'], wp_co2: [0, 100, null, 'mol %'], wp_h2s: [0, 100, null, 'mol %'],
+                   wp_gor: [0, 50000, 'gor', 'scf/STB'], wp_cgr: [0, 2000, 'cgr', 'STB/MMscf'], wp_wgr: [0, 5000, 'cgr', 'STB/MMscf'], wp_tht: [-60, 700, 'temperature', '°F'], wp_tres: [32, 700, 'temperature', '°F'], wp_ftsep: [-60, 500, 'temperature', '°F'], wp_surfT: [-80, 200, 'temperature', '°F'], wp_tamb: [-80, 200, 'temperature', '°F'],
+                   wp_gl_qinj: [0, 1e5, 'gasRateSmall', 'Mscf/d'], wp_esp_freq: ['>0', 120, null, 'Hz'], wp_tq: ['>0', 1e7, 'rate', ''], wp_api: [5, 100, null, '°API'], wp_sgg: [0.55, 3, null, 'air = 1'], wp_sgw: ['>0', 2, null, 'water = 1'], wp_n2: [0, 100, null, 'mol %'], wp_co2: [0, 100, null, 'mol %'], wp_h2s: [0, 100, null, 'mol %'],
                    wp_gl_pinj: [0, 20000, 'pressureG', 'psig'], wp_gl_sg: ['>0', 3, null, 'air = 1'], wp_esp_stages: [0, 2000, null, ''], wp_perfTop: [0, 60000, 'length', 'ft'], wp_perfBot: [0, 60000, 'length', 'ft'], wp_midPerf: [0, 60000, 'length', 'ft'], wp_mult_hl: ['>0', 5, null, ''], wp_mult_f: ['>0', 5, null, ''], wp_ckcd: ['>0', 2, null, ''], wp_eroC: ['>0', 1000, null, ''] };
     function _refuse(t) {
         var L = LIMITS[t.id], U = _kit(), raw, v, lo, gt, f, name; if (!L || !U || !U.refuse || t.type !== 'number') return false;
         raw = _canon(function () { return String(t.value == null ? '' : t.value).trim(); }); if (raw === '') return false; v = parseFloat(raw); if (!_fin(v)) return false;
         gt = typeof L[0] === 'string'; lo = gt ? +L[0].slice(1) : L[0]; if ((gt ? v > lo : v >= lo - 1e-9) && v <= L[1] + 1e-9) return false;
-        var rc = L[2] === 'rate' ? _rateCat() : [L[2], L[3]]; f = function (x) { return _fmt(rc[0] ? _dv(x, rc[0]) : x, 0); };
+        var rc = L[2] === 'rate' ? _rateCat() : [L[2], L[3]]; f = function (x) { x = rc[0] ? _dv(x, rc[0]) : x; return _fmt(x, Math.abs(x) < 10 && x % 1 ? 2 : 0); };
         name = (document.querySelector('label[for="' + t.id + '"]') || { textContent: '' }).textContent.replace(/\s*\([^()]*(\([^()]*\)[^()]*)?\)\s*$/, '').replace(/(matched|tuned|from|fitted|PRiSM|Build-up).*$/, '').trim();
         U.refuse(t, name + (gt ? ' must be above ' + f(lo) + ' and at most ' : ' goes from ' + f(lo) + ' to ') + f(L[1]) + ' ' + (rc[0] ? _lab(rc[0], rc[1]) : rc[1]));
         return true;
@@ -4546,7 +4558,7 @@
                ['inj', 'Water injector', 'deviated, with a fracture-pressure limit'], ['esp', 'ESP well', 'deviated, electrical submersible pump'], ['gl', 'Gas-lift well', 'deviated, designs its unloading valves']];
     // the tool row (6.5): the eight steps, what the page is doing, Take from, Send to, Examples and the one main button, whose text and work follow the open tab
     function _barHtml() {
-        return '<div class="wts-bar rp-skip" id="wp_steps"><nav class="wts-tabs" aria-label="Steps of the nodal analysis">' + STEPS.map(function (x) { return '<button type="button" class="wts-tab" data-step="' + x.n + '" data-help="wellperf/' + x.sid + '">' + CIRC[x.n] + ' ' + x.label + '</button>'; }).join('') + '</nav>' +
+        return '<div class="wts-bar rp-skip" id="wp_steps"><nav class="wts-tabs" aria-label="Steps of the nodal analysis">' + STEPS.map(function (x) { return '<button type="button" class="wts-tab" id="wts_t_wellperf_' + x.n + '" data-step="' + x.n + '" data-help="wellperf/' + x.sid + '">' + CIRC[x.n] + ' ' + x.label + '</button>'; }).join('') + '</nav>' +
             '<span class="wp-sides" id="wp_sides"></span><span class="wts-sp"></span><span class="is-soft" id="wp_stat" role="status"></span>' +
             '<span class="wts-m" data-more="rare"><button type="button" class="wts-b" id="wp_takeb">Take from ▾</button><div class="wts-p" id="wp_takep"></div></span>' +
             '<span class="wts-m" data-more="rare"><button type="button" class="wts-b" id="wp_sendb">Send to ▾</button><div class="wts-p" id="wp_sendp"></div></span>' +
@@ -4923,8 +4935,8 @@
         render: function (body) { return G.renderWellPerf(body); },
         // the search box: every part of a step and every study by its name (the fields it finds by their labels and short names)
         find: function () {
-            var out = []; STEPS.forEach(function (x) { _subTabs(x.n).forEach(function (t) { out.push({ id: 'wp:' + x.n + ':' + t[0], label: t[1] + ' · ' + CIRC[x.n] + ' ' + x.label, names: [t[1]], run: function () { _goSub(x.n, t[0]); } }); }); });
-            return out.concat([['prof:loading', 'Liquid loading'], ['prof:map', 'Flow map'], ['prof:corr', 'Compare the correlations'], ['checks', 'Checks'], ['prof', 'Profile']].map(function (v) { return { id: 'wp:v:' + v[0], label: v[1] + ' · results', names: [v[1]], run: function () { _openView(v[0]); } }; }));
+            var out = []; STEPS.forEach(function (x) { _subTabs(x.n).forEach(function (t) { if (x.n !== 8 || !_studyWhy(t[0])) out.push({ id: '#wp:' + x.n + ':' + t[0], label: t[1] + ' · ' + CIRC[x.n] + ' ' + x.label, names: [t[1]], run: function () { _goSub(x.n, t[0]); _firstIn(x.n, t[0]); } }); }); });
+            return out.concat([['prof:loading', 'Liquid loading'], ['prof:map', 'Flow map'], ['prof:corr', 'Compare the correlations'], ['checks', 'Checks'], ['prof', 'Profile']].map(function (v) { return { id: '#wp:v:' + v[0], label: v[1] + ' · results', names: [v[1]], run: function () { _openView(v[0]); var t = document.querySelector('#wp_vrow [aria-selected=true]'); if (t && G.WTS_panes && G.WTS_panes.reveal) G.WTS_panes.reveal(t, { focus: true, ring: true }); else if (t) t.focus(); } }; }));
         }
     };
 

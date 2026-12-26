@@ -155,4 +155,15 @@ module.exports = [
       P(A).open(4, 'espfreq'); A.flush(30); assert.strictEqual(P(A).frame().V.ids()[0], 'espf');
     },
   },
+  {
+    name: 'WF10 kit: the line under the header waits for the end of a press (it would move the page under it); a press whose page moved still marks the number',
+    wp: WP, opts: false,
+    run(_a, assert, ctx) {
+      const A = start(ctx, 'oil'), U = A.win.WTS_ui, line = () => txt(A.el('pgNote')), e = A.el('wp_gor');
+      U.note({ id: 'wf10', text: 'A line for the test' }); assert.match(line(), /A line for the test/, 'without a press: at once'); U.note('wf10'); assert.ok(!/for the test/.test(line()));
+      fire(A, e, 'pointerdown'); U.note({ id: 'wf10', text: 'A line for the test' }); assert.ok(!/for the test/.test(line()), 'not in the middle of a press');
+      e.focus(); let marked = 0; e.select = () => { marked++; }; fire(A, A.el('wp_strip'), 'click'); assert.ok(marked >= 1, 'the click ended on the line of values: the number is marked all the same');
+      fire(A, e, 'pointerup'); A.flush(100); assert.match(line(), /A line for the test/, 'after the press'); U.note('wf10'); delete e.select;
+    },
+  },
 ];

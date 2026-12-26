@@ -251,6 +251,7 @@
     root.addEventListener('input', function (e) { e.target.__again = false; }, true);
     root.addEventListener('click', function (e) {
       var t = e.target, q = p; p = null; if (t !== (q && q.el) && t.closest && t.closest('label')) { p = q; return; }      // a press on the name: the browser presses its field next
+      if (q && t !== q.el && t.contains && t.contains(q.el)) t = q.el;      // the page moved under the press: the field has the focus all the same
       if (!q || q.el !== t || D.activeElement !== t || Math.abs((e.clientX || 0) - q.x) > 4 || Math.abs((e.clientY || 0) - q.y) > 4) return;
       t.__again = false; t.select(); var v = shown(t); setTimeout(function () { if (D.activeElement === t && shown(t) === v) t.select(); }, 0);
     });
@@ -409,6 +410,11 @@
     if (l) { if (m.parentNode !== l) l.appendChild(m); var s = m.firstChild, a = l.getBoundingClientRect(), r = m.getBoundingClientRect(); if (!(s.scrollWidth > s.clientWidth + 1 || l.scrollWidth > l.clientWidth + 1 || r.top > a.bottom - 6)) return; }
     if (!m.classList.contains('wts-layer')) { m.classList.add('wts-layer'); (MAIN() || D.body).appendChild(m); } FLOAT(m);
   }
+  if (HAS) D.addEventListener('focusin', function (e) {      // a field that gets the focus under a message moves out from under it
+    var m = D.querySelector('.wts-msg.wts-layer'), b = $('pgBody'), t = e.target; if (!m || !b || !b.contains(t)) return;
+    var r = t.getBoundingClientRect(), q = m.getBoundingClientRect(), x = t.parentElement; if (!(r.bottom > q.top && r.top < q.bottom && r.left < q.right && r.right > q.left)) return;
+    while (x && x !== b && !(x.scrollHeight > x.clientHeight + 1 && /auto|scroll/.test(cs(x).overflowY))) x = x.parentElement; if (x) x.scrollTop += r.bottom - q.top + 8;
+  });
   function FLOAT(m) {                                  // what lies at the lower edge: the help sheet, the results of a narrow page (data-wts-low), the status line
     var b = $('pgBody'), M = MAIN(); if (!M || !b) return; var y = M.getBoundingClientRect().bottom, edge = y - (parseFloat(cs(b).paddingBottom) || 0) - 20, low = y;
     [].filter.call(D.querySelectorAll('.help-dock.is-sheet,[data-wts-low],#pgBody .wts-status'), function (e) { return e.getClientRects().length && !e.closest('.wts-pane-off'); }).map(function (e) { return e.getBoundingClientRect(); })
@@ -435,6 +441,13 @@
   var NOTES = [];
   function NOTE(n, gone) {                              // needs a decision or blocks the result: one line under the header (34 px), one at a time
     if (typeof n === 'string') n = { id: n, gone: true }; NOTES = NOTES.filter(function (x) { return x.id !== n.id; }); if (!n.gone && gone !== null) { if (n.first) NOTES.unshift(n); else NOTES.push(n); }
+    if (DOWN && Date.now() - DOWN < 3000) LATE = true; else NOTELINE();
+  }
+  // The line moves the page by its height. Leaving a field with a press on another control writes it in the middle of that press, and the press would end beside
+  // what was aimed at: the line comes (or goes) when the finger or the button of the mouse is up again.
+  var DOWN = 0, LATE = false;
+  if (HAS) { D.addEventListener('pointerdown', function () { DOWN = Date.now(); }, true); ['pointerup', 'pointercancel'].forEach(function (k) { D.addEventListener(k, function () { setTimeout(function () { DOWN = 0; if (LATE) { LATE = false; NOTELINE(); } }, 40); }, true); }); }
+  function NOTELINE() {
     var h = $('pgNote'); if (!h) { var b = $('pgBody'); if (!b || !b.parentNode) return; h = mk('div', 'pg-note rp-skip'); h.id = 'pgNote'; b.parentNode.insertBefore(h, b); } h.textContent = ''; var x = NOTES[0]; if (x && x.el) { h.setAttribute('role', 'status'); x.el.removeAttribute('style'); x.el.className = 'pg-note-in'; var s0 = x.el.querySelector('span'); if (s0) s0.title = s0.textContent; h.appendChild(x.el); } else if (x) { h.setAttribute('role', x.bad ? 'alert' : 'status'); var t = mk('span', 'pg-note-t'); t.textContent = x.text; t.title = x.text; h.appendChild(t); (x.actions || []).forEach(function (a) { var q = mk('button', 'wts-b'); q.type = 'button'; q.textContent = a.label; if (a.why) { q.disabled = true; q.title = a.why; } q.addEventListener('click', a.run); h.appendChild(q); }); var c = mk('button', 'wts-b wts-b--ic', '×'); c.type = 'button'; c.setAttribute('aria-label', 'Close'); c.addEventListener('click', function () { NOTE(x.id); }); h.appendChild(c); } REFIT();
   }
 

@@ -279,7 +279,7 @@
             }).join('') + '</tr>';
         }).join('');
         return '<div class="card" id="wpv_int_card" data-no-persist><div class="card-title">Annulus pressure limits (screening)</div>' +
-            '<div class="wp-tw"><table class="dtable"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' +
+            '<div class="wp-tw" data-no-stack><table class="dtable"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' +
             '<div class="fg"><div class="fg-item"><label for="wpv_int_fgsrc">Fracture gradient source</label><select id="wpv_int_fgsrc"><option value="entered"' + (R.fgSource !== 'dfit' ? ' selected' : '') + '>Entered</option><option value="dfit"' + (R.fgSource === 'dfit' ? ' selected' : '') + '>DFIT closure gradient (provisional)</option></select></div>' +
             '<div class="fg-item"><label for="wpv_int_scp">Sustained casing pressure log (time h, pressure ' + _esc(_lab(U, 'pressureG', 'psig')) + ', bleed)</label><textarea id="wpv_int_scp" rows="3" placeholder="0 850&#10;0.5 120 bleed&#10;24 610">' + _esc(_scpText(U, R.scp)) + '</textarea></div></div>' +
             '<div class="rp-skip" id="wpv_int_link">' + _linkHtml() + '</div></div>';

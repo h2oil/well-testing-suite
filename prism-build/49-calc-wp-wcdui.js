@@ -81,7 +81,7 @@
             var ul = _lab(p, cat[0], cat[1]);
             return '<tr><td>' + _esc(KEY_T[k]) + (ul ? ' <span class="wp-u">(' + _esc(ul) + ')</span>' : '') + (why ? '<div class="wp-hint">' + _esc(why) + '</div>' : '') + '</td><td>' + sel + '</td>' + ins + '</tr>';
         }).join('');
-        return '<div class="card rp-skip" id="wpv_wcd_card" data-no-persist style="display:flex;flex-direction:column"><div class="card-title">Worst-case discharge — inputs</div>' +
+        return '<div class="card rp-skip" id="wpv_wcd_card" data-no-persist data-no-stack style="display:flex;flex-direction:column"><div class="card-title">Worst-case discharge — inputs</div>' +
             '<div class="wp-note" id="wpv_wcd_note">Each path flows with the choke and the flowline removed, from the lowest stable exit pressure (zero gauge, or the floor the solve allows). ' +
             'Weights of the paths that are on must sum to 1. Uncertain inputs are sampled independently with the seed (Monte Carlo). Provisional — engineering screening, not a regulatory submission.</div>' +
             '<div class="wp-tw"><table class="dtable"><thead><tr><th>Path</th><th>Weight</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +

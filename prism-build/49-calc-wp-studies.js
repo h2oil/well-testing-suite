@@ -214,7 +214,7 @@
         else if (tab === 'torn') _drawTorn(p);
         else if (tab === 'mat') _drawMat(p);
         else _drawCases(p);
-        var cw = _byId('wpb_cvw'); if (cw && cw.classList) cw.classList.toggle('wp-off', tab === 'torn' || (tab !== 'env' && tab !== 'fcst' && !has(tab)));
+        var cw = _byId('wpb_cvw'); if (cw && cw.classList && tab !== 'torn' && has(tab)) cw.classList.remove('wp-off');      // the plot of a run that has just ended
         _renderAll(p);
     }
 
