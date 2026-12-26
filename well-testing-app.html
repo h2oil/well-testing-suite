@@ -11456,6 +11456,7 @@ function renderElec(body){
       </div>
     </div>`;
     loadInputs('elec',['el_v','el_kw','el_pf','mp_d','mp_sl','mp_eff','mp_spm','mp_n']);
+    if(window.WTS_utilityForms) window.WTS_utilityForms.elec(body);   // 6.6: the form of the page (48-calc-pk-utilities.js)
 }
 window.calcElec=function(){
     const V=parseFloat($('el_v').value),kW=parseFloat($('el_kw').value),PF=parseFloat($('el_pf').value);
