@@ -124026,7 +124026,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         // were wrong by up to 18 % with a range of 0.02 %): no finding of this test
         var P = fit.params || {}, c = fit.cfg || {}, heldP = !_isNum(P.pr) && c.k > 0, heldK = !_isNum(P.KIc), ON = { sigmaC: 1, k: 1, Cw: 1, Sp: 1, Gamma: 1 };      // a gel without leak-off through the rock has no p_r in its model
         var only = [heldP ? 'p_r ' + _f(c.pr, 0) + ' psia' : '', heldK ? 'the held toughness' : ''].filter(Boolean).join(' and ');
-        return _table(['Parameter', 'Status', '±', 'Sentence'], id.rows.map(function (r) { return only && ON[r.param] ? [_name(r.param), 'not tested', '—', 'Holds only for ' + only + '.'] : [_name(r.param), r.status, _sig(r.pm, 3), r.text]; }), 'prism_dfit_tell_tbl') +
+        return _table(['Parameter', 'Status', '±', 'Sentence'], id.rows.map(function (r) { return only && ON[r.param] && r.status !== 'not' ? [_name(r.param), 'not tested', '—', 'Holds only for ' + only + '.'] : [_name(r.param), r.status, _sig(r.pm, 3), r.text]; }), 'prism_dfit_tell_tbl') +
                (only ? _note('Full record fits ' + [heldP ? 'p_r' : '', heldK ? 'the toughness' : ''].filter(Boolean).join(' and ') + ' too.') : '') +
                (id.sloppyText && !(only && _arr(fit.sloppy) && !fit.sloppy.length) ? _note(id.sloppyText) : '') +
                (_arr(id.voi) ? _table(['Information', 'Reduction', 'Sentence'], id.voi.map(function (v) { return [v.source, _f(v.reduction, 2), v.text]; })) : '') +
@@ -139935,7 +139935,7 @@ outputs: ['Closure methods~Eleven notes, one per row that can stand in the table
 method: ['Closure can be read in two schools: at the first contact of the walls, or at the end of closing. The notes say which method belongs to which.'], limits: ['A label is only as good as the cases it was tested on. The notes say where there was no test.'],
 related: ['prism:dfit-closure', 'prism:dfit-type'] }];
 
-return { guides: { prism: { route: 'prism', reviewed: 'v6.4', reviewedSrc: 'e4cb4d81', units: 'field', notice: 'PRiSM works in oilfield units: psia, hours, STB/d or Mscf/d, md, ft, cp. The Metric setting does not convert it. A field with a blue unit takes another unit behind the number, such as 12.8 m.',
+return { guides: { prism: { route: 'prism', reviewed: 'v6.4', reviewedSrc: 'b19d1a1d', units: 'field', notice: 'PRiSM works in oilfield units: psia, hours, STB/d or Mscf/d, md, ft, cp. The Metric setting does not convert it. A field with a blue unit takes another unit behind the number, such as 12.8 m.',
 keywords: ['well test analysis', 'pressure transient', 'PTA', 'derivative', 'skin', 'build-up', 'DFIT'],
 purpose: 'Interprets a pressure test: permeability, [[glossary#skin|skin]], reservoir pressure and what lies around the well.',
 refs: [{ std: 'Bourdet (1989, 2002)', note: 'derivative and models' }, { std: 'Agarwal, Al-Hussainy and Ramey (1970)', note: 'storage and skin' }, { std: 'Horner (1951)', note: 'semilog lines' }, { std: 'Standing (1947), Vasquez and Beggs (1980)', note: 'oil properties' }],

@@ -3380,7 +3380,7 @@
         // were wrong by up to 18 % with a range of 0.02 %): no finding of this test
         var P = fit.params || {}, c = fit.cfg || {}, heldP = !_isNum(P.pr) && c.k > 0, heldK = !_isNum(P.KIc), ON = { sigmaC: 1, k: 1, Cw: 1, Sp: 1, Gamma: 1 };      // a gel without leak-off through the rock has no p_r in its model
         var only = [heldP ? 'p_r ' + _f(c.pr, 0) + ' psia' : '', heldK ? 'the held toughness' : ''].filter(Boolean).join(' and ');
-        return _table(['Parameter', 'Status', '±', 'Sentence'], id.rows.map(function (r) { return only && ON[r.param] ? [_name(r.param), 'not tested', '—', 'Holds only for ' + only + '.'] : [_name(r.param), r.status, _sig(r.pm, 3), r.text]; }), 'prism_dfit_tell_tbl') +
+        return _table(['Parameter', 'Status', '±', 'Sentence'], id.rows.map(function (r) { return only && ON[r.param] && r.status !== 'not' ? [_name(r.param), 'not tested', '—', 'Holds only for ' + only + '.'] : [_name(r.param), r.status, _sig(r.pm, 3), r.text]; }), 'prism_dfit_tell_tbl') +
                (only ? _note('Full record fits ' + [heldP ? 'p_r' : '', heldK ? 'the toughness' : ''].filter(Boolean).join(' and ') + ' too.') : '') +
                (id.sloppyText && !(only && _arr(fit.sloppy) && !fit.sloppy.length) ? _note(id.sloppyText) : '') +
                (_arr(id.voi) ? _table(['Information', 'Reduction', 'Sentence'], id.voi.map(function (v) { return [v.source, _f(v.reduction, 2), v.text]; })) : '') +
