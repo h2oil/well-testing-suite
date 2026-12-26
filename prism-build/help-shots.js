@@ -140,20 +140,30 @@ const ACTIONS = {
     await s.page.evaluate((k) => { if (typeof window.PRiSM_gotoStep !== 'function') throw new Error('PRiSM_gotoStep missing'); window.PRiSM_gotoStep(k); }, +n);
     await s.advance(500);
   } },
-  // PRiSM DFIT mode: Test = DFIT, the demo DFIT (default 'reference'), Load demo DFIT, then ▶ Analyse DFIT until the status
-  // line reads "complete" (the pipeline runs on timers through PRiSM_autoInterp.drive, so the fake clock is advanced).
-  prismDfit: { clock: 'install', run: async (s, demo) => {
-    const pick = (id, v) => s.page.evaluate(([q, x]) => {
-      const e = document.getElementById(q);
-      if (!e) throw new Error('#' + q + ' missing');
-      e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true }));
-    }, [id, v]);
-    await pick('prism_testtype', 'dfit');
+  // One small tab of PRiSM: 'step:view', e.g. '3:dfit-closure' (PRiSM_viewRows lists them).
+  prismView: { clock: 'install', run: async (s, v) => {
+    await s.page.evaluate((a) => {
+      if (typeof window.PRiSM_showView !== 'function') throw new Error('PRiSM_showView missing');
+      const p = String(a).split(':');
+      window.PRiSM_showView(+p[0], p[1]);
+      const now = window.PRiSM_currentView && window.PRiSM_currentView();
+      const id = now && (now.id || now.view || now);
+      if (id && id !== p[1]) throw new Error('PRiSM shows ' + id + ', not ' + p[1]);
+    }, v);
     await s.advance(500);
-    await pick('prism_dfit_demo', demo || 'reference');
-    await mustClick(s, '#prism_dfit_demo_btn', 'Load demo DFIT');
+  } },
+  // PRiSM DFIT mode: Test = DFIT, the example (default 'reference'), then ▶ Analyse until the status line reads "complete"
+  // (the pipeline runs on timers through PRiSM_autoInterp.drive, so the fake clock is advanced).
+  prismDfit: { clock: 'install', run: async (s, demo) => {
+    await s.page.evaluate(() => {
+      const e = document.getElementById('prism_testtype');
+      if (!e) throw new Error('#prism_testtype missing');
+      e.value = 'dfit'; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await s.advance(500);
+    await s.page.evaluate((d) => { if (!window.PRiSM_dfit_ui || !window.PRiSM_dfit_ui.loadDemo(d)) throw new Error('the DFIT example ' + d + ' did not load'); }, demo || 'reference');
     await s.advance(1000);
-    await mustClick(s, '#prism_dfit_analyse', '▶ Analyse DFIT');
+    await mustClick(s, '#prism_analyse_btn', '▶ Analyse');
     await until(s, () => s.page.evaluate(() => { const e = document.getElementById('prism_dfit_status'); return !!e && /complete/i.test(e.textContent); }), 'the DFIT analysis');
     await s.advance(500);
   } },

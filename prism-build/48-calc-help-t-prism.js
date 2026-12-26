@@ -9,7 +9,7 @@ G.WTS_helpContent.factories.push({ group: 't-prism', routes: ['prism'], build: f
 var DEMO = '**Example** on ① Data, Load & check, then **▶ Analyse**.', ASYNC = { kind: 'manual', reason: 'the fit runs asynchronously: tests/help-prism.test.js presses the buttons and reads the numbers' };
 function ex(title, setup, result) { return { title: title, setup: setup, result: result, check: ASYNC }; }
 function sel(n, s) { return { sel: s, n: n }; }
-function df(id, t, c, n, more) { return { id: id, view: 'desktop', target: t, alt: c, caption: c, setup: [{ action: 'prismDfit' }].concat(n ? [{ action: 'prismStep', args: n }, { scroll: t }] : [], more || []) }; }
+function df(id, t, c, v, more) { return { id: id, view: 'desktop', target: t, alt: c, caption: c, setup: [{ action: 'prismDfit' }].concat(v ? [{ action: 'prismView', args: v }] : [], more || []) }; }   // v = 'step:view'
 
 // ── ① Data ──────────────────────────────────────────────────────────────
 var load = { id: 'load', title: 'Load & check', alias: ['step-1', 'prism'], keywords: ['gauge file', 'import', 'CSV', 'LAS', 'workbook', 'columns', 'units'],
@@ -609,7 +609,7 @@ shots: [{ id: 'view', view: 'both', alt: 'PRiSM with the example, step ① Data'
 { id: 'load', view: 'desktop', target: '#prism_load_card', alt: 'Load data card', caption: 'Load data', callouts: [sel(1, '#prism_data_demo')] },
 { id: 'rail', view: 'desktop', target: '#prism_rail', alt: 'Results after Analyse: line and model side by side', caption: 'The results beside the page after ▶ Analyse', setup: [{ action: 'prismAnalyse' }], callouts: [sel(3, '#prism_rail')] },
 { id: 'tools', view: 'desktop', target: 'viewport', alt: 'The drawer behind More', caption: 'More tools', setup: [{ click: '#prism_tools_btn' }, { waitFor: '#prism_tools_drawer' }] },
-df('dfit-tri', '#prism_panel_1_dfit-triage', 'Test triage', 1), df('dfit-board', '#prism_panel_2_dfit-board', 'Closure consensus', 3), df('dfit-aca', '#prism_dfit_cv_dfitAcaLogLog', 'After-closure log-log, step ④', 4),
+df('dfit-tri', '#prism_panel_1_dfit-triage', 'Test triage', '1:dfit-triage'), df('dfit-board', 'viewport', 'Closure: the plot and the methods side by side', '3:dfit-closure'), df('dfit-aca', 'viewport', 'After-closure: the plots of the late pressure and the range of p_i', '4:dfit-aca'),
 df('dfit-plan', '#prism_dfit_design_head', 'DFIT designer (pre-job): the design and its shut-in verdict', 0, [{ click: '#prism_tools_btn' }, { click: '[data-tool="dfit-designer"]' }, { click: '#prism_dfit_design_go' }, { waitFor: '#prism_dfit_design_head' }])],
 topics: [load, strip, well, rates, clean, gauges, stored, periods, plot, line, pick, gas, deconv, compare, fit, hand, models, skin, saved, interp, report, rail, tools, design, inverse, plt, usercurves].concat(RATE, DFIT) } } };
 } });
