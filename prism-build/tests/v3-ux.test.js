@@ -16,7 +16,8 @@ const { spawnSync } = require('child_process');
 const WP = 'UX';
 // 6.5: the test points of Gas Deliverability & AOF and Oil Well IPR stay a table on phones (four narrow columns, 4 screens as cards, 2 as a table; docs/UI-PLAN.md 4.4)
 // 6.6: the same for the segments of Flowline Pressure Drop (name and three numbers fit 320 px)
-const TABLE_PAGES = ['wts', 'pipelife', 'lineheat', 'proving', 'sepqc'];
+// and for the prover runs and the sample bottles (one line per run or bottle, 1.6 to 2.1 screens instead of 13; docs/UI-PLAN.md 5.1)
+const TABLE_PAGES = ['wts', 'pipelife', 'lineheat'];
 const OVERVIEW = ['home', 'clientinfo', 'releasenotes', 'privacy'];
 
 const text = (e) => String(e && e.textContent || '').replace(/\s+/g, ' ').trim();
@@ -351,7 +352,7 @@ module.exports = [
     name: 'UX stacked tables: labels follow rebuilt rows and the unit system (header unit labels)',
     wp: WP,
     run(app, assert) {
-      open(app, 'proving');
+      require('./_ui63-frame').bare(app, 'proving');      // 6.6: the page as it draws itself, its table still goes through the stacking pass
       const lab = () => app.find('#pv_runs tbody tr td:nth-child(2)').getAttribute('data-label');
       assert.ok(/\(bbl\)/.test(lab()), 'imperial header unit: ' + lab());
       const U = app.win.WTS_units;

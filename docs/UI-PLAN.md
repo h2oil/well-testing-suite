@@ -1511,6 +1511,9 @@ The heights below were measured by the audits with a header of 44 to 48 px; here
 | **Oil & Gas Rate** `oilgas` | A. Oil reading, Gas reading, Set once per test | `Next reading` (Current → Previous, empties Current) · Take from ▾ · Send to ▾ (PRiSM) | Oil, Gas, GOR, CGR; no list of readings here: the Test Data Sheet does that; rates with one decimal | 2.07 / 3.75 → 1 / 1 |
 | **Solution GOR** `solgor` | A | – | two labels no longer cut to the same text | 1.01 / 1.70 → 1 / 1 |
 
+> **Record, M1 (release 6.6).** Built: `orifice`, `mcfshr`, `solgor`, `oilgas`, `proving`, `sepqc`; tests `metering66.test.js` (MT1 to MT6). Different from the table: the plate table of `orifice` stands under the two boxes with all columns where there is room (1440), else with five columns beside the chart (1280); *Take from* of `oilgas` also has MCF & Shrinkage, Meter Proving, the Test Data Sheet and the simulator; `proving` sends its factor to `oilgas`; the correction of the gas rate has its own tile on `sepqc`, and `#sq_unc` stays one box in the report while its lines stand on two tabs. At 1280x720 the closed line *Method and limits* slides in the column of the results on `orifice`, `proving` (ticket) and `sepqc` (rates).
+> New helper `48-calc-gridpaste.js` (`WTS_gridPaste`): a pasted block or a text file into a table of fields, with its heading in any order, its units and the row number in front; what is not understood is refused or named. Use it in place of `pasteGrid` where people paste from other sheets.
+
 Hub order and routes stay (sidebar-nav pins them); no new names for the choke pages. Tests that move: as listed in the audits (section 9 / 8): `calc-g1`, `calc-f462-metering`, `calc-f48-metering`, `calc-orifice`, `calc-proving`, `calc-sepqc`, `uncert-page`, `v3-ux`, `calc-f481-metering`, help recipes that press a Calculate button.
 
 ### 5.2 Flowlines and safety · lane F · audit `flowlines-safety.md`
