@@ -139,7 +139,7 @@ module.exports = [
       const cells = A.findAll('#wp_senstbl .wp-heat [data-act="sens2cell"]');
       assert.strictEqual(cells.length, 8, '2 × 4 heat-map cells');
       { const sty = String(A.find('#wp_senstbl td.wp-hc').getAttribute('style') || ''); assert.ok(/rgba?\(/.test(sty), 'cells coloured by rate: ' + sty); }
-      const cv = A.el('wp_cv_tr'), sp = cv._wp.spec;
+      const cv = A.el('wp_cv_sens'), sp = cv._wp.spec;
       assert.ok(/^sens2:/.test(sp.key) && sp.series.filter((s) => s.legend !== false && s.label).length === 2, 'one rate line per p̄r value');
       A.click(cells[5]); A.flush(5);
       assert.ok(st.sensSel && st.sensSel.i === 1 && st.sensSel.j === 1, 'cell selected');
@@ -163,18 +163,18 @@ module.exports = [
       st.design = null;
       A.click(A.find('[data-act="design"]'));
       for (let i = 0; i < 80 && !st.design; i++) await A.flushAsync(1);
-      const dz = A.el('wp_design');
+      const dz = A.el('wp_tubres');
       assert.match(txt(dz), /smallest catalogue tubing that gives the target rate/);
-      assert.ok(A.findAll('#wp_design table tbody tr').length >= 8 && A.el('wp_cv_tub')._wp, 'table and chart');
+      assert.ok(A.findAll('#wp_tubres table tbody tr').length >= 8 && A.el('wp_cv_tub')._wp, 'table and chart');
       assert.strictEqual(txt(A.el('wp_designmsg')), '', 'message cleared');
       // review fix: no Use button on the current size; erosion ratio with two decimals on every row
-      A.findAll('#wp_design table tbody tr').forEach((tr) => {
+      A.findAll('#wp_tubres table tbody tr').forEach((tr) => {
         const cells = tr.querySelectorAll('td'), now = /\(now\)/.test(txt(cells[0]));
         if (now) assert.ok(!tr.querySelector('[data-act="usetub"]'), 'no Use on the current size');
         const er = txt(cells[cells.length - 2]);
         assert.ok(er === '—' || /^\d+\.\d{2}$/.test(er), 'erosion ratio 2 dp: ' + er);
       });
-      const ub = A.findAll('#wp_design [data-act="usetub"]')[0];
+      const ub = A.findAll('#wp_tubres [data-act="usetub"]')[0];
       A.click(ub); A.flush(30);
       const rec = JSON.parse(A.storage.getItem('wts_wellperf_model'));
       assert.ok(rec.strings.filter((x) => x.kind === 'tubing').every((x) => x.tubKey === ub.getAttribute('data-key')), 'strings written');

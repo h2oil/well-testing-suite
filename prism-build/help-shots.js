@@ -327,6 +327,11 @@ const ACTIONS = {
       await s.advance(300);
     }
   } },
+  // One place of Nodal Analysis: 'step:part[:view]', e.g. '8:env' or '5:surface:sys' (steps 1 to 6, 8 = Studies, 7 = Report).
+  wpView: { clock: 'fixed', run: async (s, v) => {
+    await s.page.evaluate((a) => { const p = String(a).split(':'); if (!window.WTS_wellperf_page || !window.WTS_wellperf_page.open) throw new Error('WTS_wellperf_page.open missing'); window.WTS_wellperf_page.open(+p[0], p[1], p[2]); }, v);
+    await s.advance(500);
+  } },
   // Well Performance Jobs (Studies, lift-curve tables, Run all wells, the gas-lift example's design): {click?, done} — click the
   // control (optional), then wait (real time, 120 s cap) until the `done` selector exists. The jsdom fingerprint does not run
   // these Jobs, so a shot using this action is browser-only (checked by its recipe hash).

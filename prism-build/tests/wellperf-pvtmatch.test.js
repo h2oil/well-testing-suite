@@ -342,7 +342,7 @@ module.exports = [
       sp.onHandle('pd', 3900, 'end'); A.flush(30);
       assert.strictEqual(G.WTS_wellperf_page.state().F.rv.pd, 3900, 'release commits the dew point');
       // emulsion on the oil example
-      A.click(A.find('[data-act="example"][data-ex="oil"]')); A.flush(30);
+      for (let i = 0; i < 2; i++) { A.click(A.find('[data-act="example"][data-ex="oil"]')); A.flush(30); }      // 6.5: the well was changed, so the first press asks
       A.select('wp_emul', 'brinkman'); A.flush(30);
       assert.ok(G.WTS_wellperf_page.state().F.emul && G.WTS_wellperf_page.state().F.emul.model === 'brinkman');
       const ek = txt(A.el('wp_emulk'));

@@ -44,14 +44,13 @@
 
     var CSS = '<style>' +
         '#wp_root .wpe-2c{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:var(--wp-gap);align-items:start}' +
-        '#wp_root .wpe-grp{grid-column:1/-1;font-size:10.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--text2);margin:6px 0 -2px;padding-top:6px;border-top:1px solid var(--border)}' +
-        '#wp_root .wpe-grp:first-child{border-top:0;padding-top:0;margin-top:0}' +
+        '#wp_root .wpe-grp{grid-column:1/-1;font-size:12px;font-weight:600;color:var(--text);margin:6px 0 0}' +
+        '#wp_root .wpe-grp:first-child{margin-top:0}#wp_root .wts-line>.wpe-md{grid-column:1/-1}' +
         '#wp_root .wpe-md{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 2px}#wp_root .wpe-md:empty{display:none}' +
         '#wp_root .wpe-pill{font-size:11px;font-weight:700;padding:3px 9px;border-radius:12px;background:var(--bg4);color:var(--text2);font-variant-numeric:tabular-nums;transition:background .2s,color .2s}' +
         '#wp_root .wpe-pill.ok{background:rgba(63,185,80,.14);color:var(--wp-ok)}#wp_root .wpe-pill.warn{background:rgba(210,153,34,.16);color:var(--wp-warn)}#wp_root .wpe-pill.fail{background:rgba(248,81,73,.15);color:var(--wp-fail)}' +
-        '#wp_root .wpe-go{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:10px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg3)}' +
-        '#wp_root .wpe-go .fg-item{margin:0;min-width:150px;flex:0 1 190px}#wp_root .wpe-go .btn{padding:7px 12px;font-size:12px}' +
-        '#wp_root .wpe-tbl input{width:100%;min-width:64px;padding:4px 6px;font-variant-numeric:tabular-nums;text-align:right}#wp_root .wpe-tbl td{padding:3px 4px}' +
+        '#wp_root .wpe-go{margin-top:6px}#wp_root .wpe-go>.wts-b{height:26px;justify-self:start}' +
+                '#wp_root .wpe-tbl input{width:100%;min-width:64px;padding:4px 6px;font-variant-numeric:tabular-nums;text-align:right}#wp_root .wpe-tbl td{padding:3px 4px}' +
         '#wp_root .wpe-tbl td.x{width:28px;text-align:center}#wp_root .wpe-tbl button.wpe-del{all:unset;cursor:pointer;color:var(--text3);font-weight:700;padding:2px 6px;border-radius:4px}' +
         '#wp_root .wpe-tbl button.wpe-del:hover,#wp_root .wpe-tbl button.wpe-del:focus-visible{color:var(--wp-fail);outline:1px solid var(--wp-fail)}' +
         '#wp_root .wpe-tbl tr.bep td{background:rgba(240,136,62,.08)}' +
@@ -61,11 +60,8 @@
         '#wp_root .wpe-flags{display:grid;gap:4px;margin-top:8px}' +
         '#wp_root .wpe-stage{display:flex;gap:2px;height:16px;margin:8px 0 2px;border-radius:4px;overflow:hidden;background:var(--bg4)}#wp_root .wpe-stage i{flex:1 1 0;transition:background .3s}' +
         '#wp_root .wpe-stagel{display:flex;justify-content:space-between;font-size:10.5px;color:var(--text3);font-variant-numeric:tabular-nums}' +
-        '#wp_root #wpe_setcard .fg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px;align-items:start}#wp_root #wpe_setcard .fg .fg-item{min-width:0}' +
-        '#wp_root #wpe_setcard .fg .wp-check{align-self:center}#wp_root #wpe_setcard .fg-item .wp-hint{font-size:11px}' +
         '#wp_root #wp_step_4>.wp-2c:has(>.card.wp-off){grid-template-columns:minmax(0,1fr)}' +
         '@media (max-width:900px){#wp_root .wpe-2c{grid-template-columns:minmax(0,1fr)}}' +
-        '@media (max-width:480px){#wp_root #wpe_setcard .fg{grid-template-columns:minmax(0,1fr)}}' +
         '@media (max-width:640px){#wp_root .wpe-go .fg-item{flex:1 1 100%}#wp_root .wpe-tbl input{min-width:52px;font-size:16px}}' +
         '@media (prefers-reduced-motion:reduce){#wp_root .wpe-pill,#wp_root .wpe-stage i{transition:none}}' +
         '</style>';
@@ -90,25 +86,25 @@
     // ── markup ────────────────────────────────────────────────────────────────
     function resHtml() {
         var p = P(); if (!p) return '';
-        return CSS + p.card('ESP — pump and system head',
-            '<div class="wp-cmpk" id="wpe_kpi"></div>' +
+        return CSS + p.view('esp espd espf', p.card('ESP — pump and system head',
+            '<div data-wts-view="esp"><div class="wp-cmpk" id="wpe_kpi"></div>' +
             '<div class="chart-wrap"><canvas id="wp_cv_esp" tabindex="0" aria-label="ESP pump plot: total head against the rate through the pump; the frequency fan, the recommended range, the head the well needs and the operating point; drag the frequency and stages rails to re-solve"></canvas></div>' +
             '<div class="wp-legend-hint rp-skip">Drag <b>FREQ</b> or <b>STAGES</b> on the top rails (or focus the plot, [ / ] then the arrows) and the well re-solves with the pump. Shaded: the recommended operating range across frequency; dashed: the frequency fan; blue: the head the well needs at each rate.</div>' +
             '<div class="wpe-stage rp-skip" id="wpe_stage" aria-hidden="true"></div><div class="wpe-stagel rp-skip" id="wpe_stagel"></div>' +
-            '<div class="rbox" id="wpe_sum" style="margin-top:10px"></div><div class="wpe-flags" id="wpe_flags"></div>' +
+            '</div><div data-wts-view="espd"><div class="rbox" id="wpe_sum"></div><div class="wpe-flags" id="wpe_flags"></div></div>' +
             // review fix (v4.5): the frequency sweep result lives here, inside #wp_res, so the report and the Quick Report carry it from any
             // step (the frequency list and the button stay in step ④)
-            '<div id="wpe_frres" class="wp-off" style="margin-top:12px"><div class="rbox-title">Rate against frequency</div><div class="wp-cmpk" id="wpe_frk"></div>' +
-            '<div class="chart-wrap"><canvas id="wp_cv_espf" tabindex="0" aria-label="Liquid rate against the ESP frequency; drag the frequency line to re-solve"></canvas></div><div id="wpe_sweep"></div></div>', { id: 'wpe_rescard', cls: 'wp-off' });
+            '<div id="wpe_frres" class="wp-off" data-wts-view="espf"><div class="rbox-title">Rate against frequency</div><div class="wp-cmpk" id="wpe_frk"></div>' +
+            '<div class="chart-wrap"><canvas id="wp_cv_espf" tabindex="0" aria-label="Liquid rate against the ESP frequency; drag the frequency line to re-solve"></canvas></div><div id="wpe_sweep"></div></div>', { id: 'wpe_rescard', cls: 'wp-off' }));
     }
     function stepHtml(n) {
         var p = P(); if (!p || n !== 4) return null;
         var awg = [['1/0', '#1/0'], ['1', '#1'], ['2', '#2'], ['4', '#4'], ['6', '#6']];
-        var setting = p.card('ESP — setting, pump and motor', '<div class="fg">' +
+        var setting = p.card('ESP — setting, pump and motor', '<div class="fg wts-line">' +
             '<div class="wpe-grp">Setting</div>' +
             _fgx('wp_esp_md', 'Pump setting depth MD', { unit: 'ft', ph: 'end of tubing', hint: 'Intake depth along the hole; the TVD, inclination and dogleg there are shown below.' }) +
             '<div class="wpe-md" id="wpe_mdinfo" aria-live="polite"></div>' +
-            _fgx('wp_esp_freq', 'Frequency', { unit: 'Hz', def: '60', step: '0.5' }) + _fgx('wp_esp_stages', 'Stages', { def: '', step: '1', ph: 'size below' }) +
+            _fgx('wp_esp_stages', 'Stages', { def: '', step: '1', ph: 'size below' }) +
             '<div class="wpe-grp">Gas and fluid</div>' +
             _fgx('wp_esp_sep', 'Gas separator efficiency', { unit: '%', def: '0', hint: '0 = no rotary separator.' }) +
             _fgx('wp_esp_nat', 'Natural gas separation at the intake (provisional)', { check: true, def: false }) +
@@ -117,22 +113,21 @@
             '<div class="wpe-grp">Motor and cable</div>' +
             _fgx('wp_esp_hp', 'Motor power (base frequency)', { unit: 'hp', ph: 'nameplate' }) + _fgx('wp_esp_volt', 'Motor voltage', { unit: 'V', ph: 'nameplate' }) +
             _fgx('wp_esp_amp', 'Motor current', { unit: 'A', ph: 'nameplate' }) +
-            _fgx('wp_esp_awg', 'Cable (copper)', { options: awg, def: '2' }) + _fgx('wp_esp_clen', 'Cable length', { unit: 'ft', ph: 'pump MD + 100' }) + '</div>' +
-            '<div class="wpe-go rp-skip">' + _fgx('wpv_esp_tq', 'Target liquid rate', { unit: 'bbl/d', ph: 'e.g. 1500' }) +
-            '<button type="button" class="btn btn-primary" data-act="espsize">Size the stages</button>' +
-            '<button type="button" class="btn btn-secondary" data-act="espfreq">Frequency for this rate</button>' +
-            '<button type="button" class="btn btn-secondary" data-act="espsweep">Rate against frequency</button></div>' +
+            _fgx('wp_esp_awg', 'Cable (copper)', { options: awg, def: '2' }) + _fgx('wp_esp_clen', 'Cable length', { unit: 'ft', ph: 'auto', hint: 'Empty: the pump MD + 100 ft.' }) + '</div>' +
+            '<div class="wpe-go fg wts-line rp-skip">' + _fgx('wpv_esp_tq', 'Target liquid rate', { unit: 'bbl/d', ph: 'e.g. 1500' }) +
+            '<button type="button" class="wts-b wp-run" data-act="espsize">Size the stages</button>' +
+            '<button type="button" class="wts-b" data-act="espfreq">Frequency for this rate</button></div>' +
             '<div id="wpe_msg" class="rp-skip" role="status" style="margin-top:8px"></div><div id="wpe_sized"></div>', { id: 'wpe_setcard' });
         var curve = p.card('Pump curve', '<div class="wpe-meta rp-skip" id="wpe_meta"></div><div class="wp-tw rp-skip"><table class="dtable wpe-tbl" id="wpe_tbl"></table></div>' +
-            '<div class="wpe-lib rp-skip"><button type="button" class="btn btn-secondary" data-act="espadd">Add row</button><button type="button" class="btn btn-secondary" data-act="espex">Example pump</button>' +
-            '<button type="button" class="btn btn-secondary" data-act="esppaste">Paste CSV</button><button type="button" class="btn btn-secondary" data-act="espclear">Clear</button></div>' +
-            '<div class="wpe-paste rp-skip" id="wpe_paste"><textarea id="wpe_pastet" aria-label="Pump curve rows: rate, head per stage, efficiency %, BHP per stage" placeholder="rate, head per stage, efficiency %, BHP per stage — one row per line (display units)"></textarea><button type="button" class="btn btn-primary" data-act="esppasteok" style="margin-top:6px">Use these rows</button></div>' +
+            '<div class="wpe-lib rp-skip"><button type="button" class="wts-b" data-act="espadd">Add row</button><button type="button" class="wts-b" data-act="espex">Example pump</button>' +
+            '<button type="button" class="wts-b" data-act="esppaste">Paste CSV</button><button type="button" class="wts-b" data-act="espclear">Clear</button></div>' +
+            '<div class="wpe-paste rp-skip" id="wpe_paste"><textarea id="wpe_pastet" aria-label="Pump curve rows: rate, head per stage, efficiency %, BHP per stage" placeholder="rate, head per stage, efficiency %, BHP per stage — one row per line (display units)"></textarea><button type="button" class="wts-b" data-act="esppasteok" style="margin-top:6px">Use these rows</button></div>' +
             '<div class="wpe-lib rp-skip"><label for="wpe_lib" style="font-size:11px;color:var(--text2)">Pump library (this device)</label><select id="wpe_lib" aria-label="Saved pumps"></select>' +
-            '<button type="button" class="btn btn-secondary" data-act="esplibload">Load</button><button type="button" class="btn btn-secondary" data-act="esplibsave">Save this pump</button><button type="button" class="btn btn-secondary" data-act="esplibdel">Remove</button></div>' +
+            '<button type="button" class="wts-b" data-act="esplibload">Load</button><button type="button" class="wts-b" data-act="esplibsave">Save this pump</button><button type="button" class="wts-b" data-act="esplibdel">Remove</button></div>' +
             '<div id="wpe_pumpsum" style="margin-top:8px"></div>', { id: 'wpe_curvecard' });
         var fr = p.card('Rate against frequency',
-            '<div class="wpe-go rp-skip">' + _fgx('wpv_esp_flist', 'Frequencies', { text: true, unit: 'Hz', def: FAN.join(' ') }) + '<span class="wp-hint" style="flex:1 1 220px;margin:0">One solve per frequency, each warm-started from the one before (a Job): the plot and table appear in the ESP results card. Points are coloured by the operating range: green inside, amber down- or upthrust.</span></div>', { id: 'wpe_frcard' });
-        return '<div data-lift="esp" class="wpe-wrap">' + '<div class="wpe-2c">' + setting + '<div>' + curve + fr + '</div></div></div>';
+            '<div class="fg wts-line rp-skip">' + _fgx('wpv_esp_flist', 'Frequencies', { text: true, unit: 'Hz', cls: 'wp-long', def: FAN.join(' ') }) + '</div><div class="wp-btns rp-skip"><button type="button" class="wts-b wp-run" data-act="espsweep">Run the frequencies</button></div><div class="wp-note rp-skip">One solve per frequency, each warm-started from the one before. Points are coloured by the operating range: green inside, amber down- or upthrust.</div>', { id: 'wpe_frcard' });
+        return p.sub('esp', setting, 'data-lift="esp"') + p.sub('curve', curve, 'data-lift="esp"') + p.sub('espfreq', fr, 'data-lift="esp"');
     }
 
     // ── render (every solve) ─────────────────────────────────────────────────
@@ -289,12 +284,12 @@
         bands = bands.filter(function (b) { return b.x1 > b.x0; }).map(function (b) { return { x0: b.x0, x1: b.x1, color: 'rgba(63,185,80,0.10)', label: 'in range' }; });
         if (L && rows.length) mk.push({ x: L.freq, y: Y(p.ST.R.rates.qL), kind: 'filled', color: T.blue, r: 6, halo: true, label: 'now ' + _qL(p, p.ST.R.rates.qL) });
         var fs = (s && s.rows || []).map(function (r) { return r.f; }).concat(L ? [L.freq] : []), fmin = fs.length ? Math.min.apply(null, fs) : 40, fmax = fs.length ? Math.max.apply(null, fs) : 70;
+        var box = _byId('wpe_frres'); if (box && box.classList) box.classList.toggle('wp-off', !(s && s.ok));      // open before the plot is drawn: it needs its width
         V.chart(cv, { key: 'espf:' + (p.metric() ? 'm' : 'i'), aspect: 0.5, minH: 200, maxH: 320, w: 560, readout: 'x',
             x: { label: 'Frequency (Hz)', min: Math.max(30, fmin - 2.5), max: Math.min(90, fmax + 2.5), short: 'f', fmtR: function (v) { return p.fmt(v, 1) + ' Hz'; } },
             y: { label: 'Liquid rate (' + p.lab('liquidRate', 'bbl/d') + ')', min: 0, short: 'q_L', fmtR: function (v) { return p.fmt(v, 0) + ' ' + p.lab('liquidRate', 'bbl/d'); } },
             series: ser, markers: mk, bands: bands, handles: L && rows.length ? [{ key: 'espF', kind: 'lineX', value: L.freq, min: 30, max: 90, step: 0.5, label: 'f', color: T.blue, fmt: function (v) { return p.fmt(v, 1) + ' Hz'; } }] : [], onHandle: _onHandle,
             legendNote: stale ? 'Faint curve: previous inputs — re-run' : null, empty: 'Run “Rate against frequency” (one solve per frequency).' });
-        var box = _byId('wpe_frres'); if (box && box.classList) box.classList.toggle('wp-off', !(s && s.ok));
         var fk = _byId('wpe_frk');
         if (fk) {
             var best = rows.filter(function (r) { return r.rangeStatus === 'ok'; }).sort(function (a, b) { return b.qL - a.qL; })[0] || rows.slice().sort(function (a, b) { return b.qL - a.qL; })[0];
@@ -409,7 +404,7 @@
             var box = _byId('wpe_sized');
             if (box) box.innerHTML = sz.ok ? '<div class="rbox" style="margin-top:8px"><div class="rbox-title">Stages for ' + _esc(_qL(p, q)) + '</div>' +
                 [['Stages needed', p.fmt(sz.stages, 0)], ['Total dynamic head', p.u(sz.tdh, 'length', 0, 'ft')], ['Head per stage there', p.u(sz.hPerStage, 'length', 1, 'ft')], ['Rate through the pump', _qL(p, sz.Qin) + (sz.rangeStatus === 'ok' ? ' (in range)' : ' (' + (sz.rangeStatus === 'down' ? 'downthrust' : 'upthrust') + ')')]]
-                    .map(function (r) { return '<div class="rrow"><span class="rl">' + _esc(r[0]) + '</span><span class="rv">' + _esc(r[1]) + '</span></div>'; }).join('') + '</div><div class="wp-btns rp-skip"><button type="button" class="btn btn-primary" data-act="espusestages" data-v="' + sz.stages + '">Use ' + sz.stages + ' stages</button></div>'
+                    .map(function (r) { return '<div class="rrow"><span class="rl">' + _esc(r[0]) + '</span><span class="rv">' + _esc(r[1]) + '</span></div>'; }).join('') + '</div><div class="wp-btns rp-skip"><button type="button" class="wts-b" data-act="espusestages" data-v="' + sz.stages + '">Use ' + sz.stages + ' stages</button></div>'
                 : p.vHtml({ st: 'fail', t: '✗ ' + ((sz.errors || [])[0] || 'no answer') });
             _summary(p);
             return true;
@@ -419,7 +414,7 @@
             if (!(q > 0)) { _msg('Enter the target liquid rate first.', 'warn'); return true; }
             _drive(p, p.call('WTS_wp_system.designFor', M, { freq: q }), 'Frequency for ' + _qL(p, q), function (r) {
                 var box = _byId('wpe_sized');
-                if (box) box.innerHTML = r && r.ok ? '<div class="rbox" style="margin-top:8px"><div class="rbox-title">Frequency for ' + _esc(_qL(p, q)) + '</div><div class="rrow"><span class="rl">Frequency</span><span class="rv">' + _esc(p.fmt(r.freq, 2)) + ' Hz (' + r.solves + ' solves)</span></div></div><div class="wp-btns rp-skip"><button type="button" class="btn btn-primary" data-act="espusefreq" data-v="' + (Math.round(r.freq * 10) / 10) + '">Use ' + p.fmt(Math.round(r.freq * 10) / 10, 1) + ' Hz</button></div>'
+                if (box) box.innerHTML = r && r.ok ? '<div class="rbox" style="margin-top:8px"><div class="rbox-title">Frequency for ' + _esc(_qL(p, q)) + '</div><div class="rrow"><span class="rl">Frequency</span><span class="rv">' + _esc(p.fmt(r.freq, 2)) + ' Hz (' + r.solves + ' solves)</span></div></div><div class="wp-btns rp-skip"><button type="button" class="wts-b" data-act="espusefreq" data-v="' + (Math.round(r.freq * 10) / 10) + '">Use ' + p.fmt(Math.round(r.freq * 10) / 10, 1) + ' Hz</button></div>'
                     : p.vHtml({ st: 'fail', t: '✗ ' + (((r && r.errors) || [])[0] || 'no frequency reaches this rate') });
             });
             return true;

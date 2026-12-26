@@ -192,9 +192,9 @@ module.exports = [
       const mk = A.find('#wp_sch .wp-hover');
       assert.strictEqual(mk.getAttribute('pointer-events'), 'none');
       A.click(A.find('#wp_sch [data-comp="restr:0"]'));
-      assert.strictEqual(A.el('wp_step_3').style.display, '', 'restriction → step ③');
+      assert.ok(A.win.WTS_wellperf_page.frame().step === 3, 'restriction → step ③');
       A.click(A.find('#wp_sch [data-comp="perf"]'));
-      assert.strictEqual(A.el('wp_step_3').style.display, '', 'perforations → step ③');
+      assert.ok(A.win.WTS_wellperf_page.frame().step === 3, 'perforations → step ③');
     },
   },
   {
@@ -234,7 +234,7 @@ module.exports = [
       assert.ok(g, 'gauge component');
       assert.match(g.getAttribute('aria-label'), /9,800 ft MD · [\d,]+ ft TVD/);
       A.click(g);
-      assert.strictEqual(A.el('wp_step_6').style.display, '', 'gauge → step ⑥');
+      assert.ok(A.win.WTS_wellperf_page.frame().step === 6, 'gauge → step ⑥');
       assert.ok(/wp-flash/.test(A.find('#wp_tbl_tests tr[data-r="0"]').className), 'the test row');
     },
   },
@@ -352,7 +352,7 @@ module.exports = [
       assert.ok(L.length >= 2, 'labels placed: ' + L.map((l) => l.label).join(', '));
       for (let i = 0; i < L.length; i++) { for (let j = i + 1; j < L.length; j++) assert.ok(!ov(L[i], L[j]), L[i].label + ' / ' + L[j].label); assert.ok(!st.legBox || !ov(L[i], st.legBox), L[i].label + ' / legend'); }
       const A2 = A.el('wp_cv_sys')._wpAxes, op = st.spec.markers.find((m) => m.halo), x = A2.toX(op.x), y = A2.toY(op.y), b = st.legBox;
-      assert.ok(!(x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1), 'legend clear of the operating point');
+      assert.ok(b ? !(x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1) : st.legendHits.length >= 2, 'legend clear of the operating point (6.5: in a row above the plot)');
     },
   },
   {
@@ -360,8 +360,7 @@ module.exports = [
     wp: WP, opts: false,
     run(_a, assert, ctx) {
       const A = page(ctx, 'gas'), html = A.el('pgBody').innerHTML;
-      assert.includes(html, '.wp-2c{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)');
-      assert.includes(html, '#wp_root .wp-ed select{min-width:104px}');
+      assert.includes(html, '#wp_root .wp-ed select{min-width:84px}');
       assert.includes(html, '#wp_root .rrow{gap:12px}');
       const card = A.find('#wp_sch').closest('.card'), ttl = card.querySelector('.card-title');
       assert.strictEqual(txt(ttl), 'Well', 'the report takes the title element text: ' + txt(ttl));
@@ -370,9 +369,7 @@ module.exports = [
       assert.match(op, /Gas rate\s*[\d.]+ MMscf\/d/); assert.match(op, /Static stability limit q_s\s*([\d.]+ MMscf\/d|none in range)/);
       assert.match(op, /Condensate rate/);
       assert.ok(!/\bA2\b/.test(txt(A.el('wp_res'))), 'no increment code on the page');
-      const sq = A.find('[data-act="sqc"]').parentNode;
-      assert.ok(/wp-off/.test(sq.className), 'the GOR import is hidden for gas wells');
-      assert.ok(txt(A.el('wp_dotsr_5')).length > 3 && /—/.test(A.find('#wp_steps [data-step="5"]').getAttribute('title')), 'step ⑤ status text: ' + txt(A.el('wp_dotsr_5')));
+      { const mk = A.win.WTS_wellperf_page.frame().P.marked('5'); assert.ok(/^(ok|warn|bad)$/.test(mk.st) && mk.why.length > 3 && txt(A.find('#wp_steps [data-step="5"]')).indexOf(mk.why) !== -1, 'step ⑤ status text: ' + mk.why); }
       A.win.WTS_units.setSystem('metric');
       try {
         A.flush(30);

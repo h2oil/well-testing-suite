@@ -251,6 +251,7 @@
     root.addEventListener('input', function (e) { e.target.__again = false; }, true);
     root.addEventListener('click', function (e) {
       var t = e.target, q = p; p = null; if (t !== (q && q.el) && t.closest && t.closest('label')) { p = q; return; }      // a press on the name: the browser presses its field next
+      if (q && t !== q.el && t.contains && t.contains(q.el)) t = q.el;      // the page moved under the press: the field has the focus all the same
       if (!q || q.el !== t || D.activeElement !== t || Math.abs((e.clientX || 0) - q.x) > 4 || Math.abs((e.clientY || 0) - q.y) > 4) return;
       t.__again = false; t.select(); var v = shown(t); setTimeout(function () { if (D.activeElement === t && shown(t) === v) t.select(); }, 0);
     });
@@ -409,6 +410,11 @@
     if (l) { if (m.parentNode !== l) l.appendChild(m); var s = m.firstChild, a = l.getBoundingClientRect(), r = m.getBoundingClientRect(); if (!(s.scrollWidth > s.clientWidth + 1 || l.scrollWidth > l.clientWidth + 1 || r.top > a.bottom - 6)) return; }
     if (!m.classList.contains('wts-layer')) { m.classList.add('wts-layer'); (MAIN() || D.body).appendChild(m); } FLOAT(m);
   }
+  if (HAS) D.addEventListener('focusin', function (e) {      // a field that gets the focus under a message moves out from under it
+    var m = D.querySelector('.wts-msg.wts-layer'), b = $('pgBody'), t = e.target; if (!m || !b || !b.contains(t)) return;
+    var r = t.getBoundingClientRect(), q = m.getBoundingClientRect(), x = t.parentElement; if (!(r.bottom > q.top && r.top < q.bottom && r.left < q.right && r.right > q.left)) return;
+    while (x && x !== b && !(x.scrollHeight > x.clientHeight + 1 && /auto|scroll/.test(cs(x).overflowY))) x = x.parentElement; if (x) x.scrollTop += r.bottom - q.top + 8;
+  });
   function FLOAT(m) {                                  // what lies at the lower edge: the help sheet, the results of a narrow page (data-wts-low), the status line
     var b = $('pgBody'), M = MAIN(); if (!M || !b) return; var y = M.getBoundingClientRect().bottom, edge = y - (parseFloat(cs(b).paddingBottom) || 0) - 20, low = y;
     [].filter.call(D.querySelectorAll('.help-dock.is-sheet,[data-wts-low],#pgBody .wts-status'), function (e) { return e.getClientRects().length && !e.closest('.wts-pane-off'); }).map(function (e) { return e.getBoundingClientRect(); })
@@ -435,6 +441,13 @@
   var NOTES = [];
   function NOTE(n, gone) {                              // needs a decision or blocks the result: one line under the header (34 px), one at a time
     if (typeof n === 'string') n = { id: n, gone: true }; NOTES = NOTES.filter(function (x) { return x.id !== n.id; }); if (!n.gone && gone !== null) { if (n.first) NOTES.unshift(n); else NOTES.push(n); }
+    if (DOWN && Date.now() - DOWN < 3000) LATE = true; else NOTELINE();
+  }
+  // The line moves the page by its height. Leaving a field with a press on another control writes it in the middle of that press, and the press would end beside
+  // what was aimed at: the line comes (or goes) when the finger or the button of the mouse is up again.
+  var DOWN = 0, LATE = false;
+  if (HAS) { D.addEventListener('pointerdown', function () { DOWN = Date.now(); }, true); ['pointerup', 'pointercancel'].forEach(function (k) { D.addEventListener(k, function () { setTimeout(function () { DOWN = 0; if (LATE) { LATE = false; NOTELINE(); } }, 40); }, true); }); }
+  function NOTELINE() {
     var h = $('pgNote'); if (!h) { var b = $('pgBody'); if (!b || !b.parentNode) return; h = mk('div', 'pg-note rp-skip'); h.id = 'pgNote'; b.parentNode.insertBefore(h, b); } h.textContent = ''; var x = NOTES[0]; if (x && x.el) { h.setAttribute('role', 'status'); x.el.removeAttribute('style'); x.el.className = 'pg-note-in'; var s0 = x.el.querySelector('span'); if (s0) s0.title = s0.textContent; h.appendChild(x.el); } else if (x) { h.setAttribute('role', x.bad ? 'alert' : 'status'); var t = mk('span', 'pg-note-t'); t.textContent = x.text; t.title = x.text; h.appendChild(t); (x.actions || []).forEach(function (a) { var q = mk('button', 'wts-b'); q.type = 'button'; q.textContent = a.label; if (a.why) { q.disabled = true; q.title = a.why; } q.addEventListener('click', a.run); h.appendChild(q); }); var c = mk('button', 'wts-b wts-b--ic', '×'); c.type = 'button'; c.setAttribute('aria-label', 'Close'); c.addEventListener('click', function () { NOTE(x.id); }); h.appendChild(c); } REFIT();
   }
 
@@ -461,6 +474,14 @@
   }
   function TITLE(kw) {                                 // where the title does not fit, and on a narrow page, the header shows the short name of the menu row (data-short); the text itself never changes
     var h = $('pgTitle'); if (!h || !h.classList) return; h.classList.remove('is-short'); if (h.getAttribute('data-short') && (kw === 's' || h.scrollWidth > h.clientWidth + 1)) h.classList.add('is-short');
+    MARK();
+  }
+  // the mark beside the title: where "⚠ Inputs changed" has no room it says "⚠ Old". The words in the page and the tooltip stay (the host writes them), only what is seen gets shorter.
+  function MARK() { var c = $('pgStaleChip'); if (!c || !c.classList || !real(c)) return; c.classList.remove('is-brief'); if (c.scrollWidth > c.clientWidth + 1) c.classList.add('is-brief'); }
+  function MARKS() {
+    var h = $('pgTitle'), host = h && h.parentNode, s; if (!HAS || !host || host.nodeType !== 1 || !G.MutationObserver || !D.head || !D.head.appendChild) return;
+    s = D.createElement('style'); s.textContent = '.page-header .v5-stale-chip.is-brief{font-size:0;min-width:58px}.page-header .v5-stale-chip.is-brief::before{content:"\\26A0  Old";font-size:11px;line-height:18px}'; D.head.appendChild(s);
+    new G.MutationObserver(MARK).observe(host, { childList: true });
   }
   var PANE = '[data-wts-pane],[data-wts-sub],[data-wts-view]';
   function over(el, body) {                            // what stands over el: inside its own pane, and what stands over that pane and belongs to no tab (small tabs, a heading, padding), up to the box of the panes
@@ -816,7 +837,7 @@
     if (G.addEventListener) G.addEventListener('resize', function () { SIDE._turn(); LAYOUT(); });
   }
   function person(e) { return !!(e.isTrusted || (e.detail && e.detail.user)) && !!(e.target && e.target.closest && !e.target.closest('[data-rp-nosnap],#sidebar')); }
-  function start() { HEADER._init(); SIDE._init(); cloudSays(); var m = MAIN(); if (m && m.nodeType === 1 && G.ResizeObserver) new G.ResizeObserver(LAYOUT).observe(m); LAYOUT(); }
+  function start() { MARKS(); HEADER._init(); SIDE._init(); cloudSays(); var m = MAIN(); if (m && m.nodeType === 1 && G.ResizeObserver) new G.ResizeObserver(LAYOUT).observe(m); LAYOUT(); }
 
   G.WTS_panes = PANES; G.WTS_sidebar = SIDE; G.WTS_header = HEADER; G.WTS_takeFrom = TAKEFROM;
   G.WTS_ui = { strip: STRIP, asSet: asSet, committed: committed, settle: settle, refuse: REFUSE, answers: ANSWERS, stale: STALE, staleWhy: staleWhy, menu: MENU, rows: ROWS, closeMenus: closeMenus, more: moreRows, seg: SEG, bar: BAR, text: TEXT, fold: FOLD, room: room, refit: REFIT, layout: LAYOUT, note: NOTE, done: DONE, ask: ASK, clear: CLEAR, say: SAY, take: TAKE, slide: slide, num: num, markOnPress: MARKPRESS,

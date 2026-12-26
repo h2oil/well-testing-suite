@@ -25,12 +25,12 @@ function open(A, ex) {
   A.hook.nav('wellperf'); A.flush(30);
   A.click(A.find('[data-act="example"][data-ex="' + (ex || 'oil') + '"]')); A.flush(30);
 }
-function tab(A, k) { A.click(A.find('#wpb_tabs [data-k="' + k + '"]')); A.flush(5); }
+function tab(A, k) { A.win.WTS_wellperf_page.goStep(8); A.click(A.find('#wp_stl [data-k="' + k + '"]')); A.flush(5); }
 const ST = (G) => G.WTS_wellperf_ext.studies.state();
 
 module.exports = [
   {
-    name: 'WST1 Studies card in #wp_res with five tabs, controls rp-skip, no study → no rows; lift screening matrix live in step ④',
+    name: 'WST1 Studies card in #wp_res, its five studies in the list of step ⑦, controls rp-skip, no study → no rows; lift screening matrix live in step ④',
     wp: WP, opts: false,
     run(_a, assert, ctx) {
       const A = app(ctx), G = A.win;
@@ -38,11 +38,11 @@ module.exports = [
       open(A, 'oil');
       const card = A.el('wpb_card');
       assert.ok(card && A.el('wp_res').contains(card), 'Studies card inside #wp_res');
-      assert.deepStrictEqual(A.findAll('#wpb_tabs [data-act="b27tab"]').map((b) => b.getAttribute('data-k')), ['env', 'fcst', 'torn', 'mat', 'cases']);
-      assert.ok(A.findAll('#wpb_card .wpb-ctl').every((e) => /rp-skip/.test(e.className)), 'controls are rp-skip');
+      assert.deepStrictEqual(A.findAll('#wp_stl [data-act="b27tab"]').map((b) => b.getAttribute('data-k')), ['env', 'fcst', 'torn', 'mat', 'cases']);
+      assert.ok(A.findAll('#wp_step_8 .wpb-ctl').length === 5 && A.findAll('#wp_step_8 .wpb-ctl').every((e) => /rp-skip/.test(e.className)), 'controls are rp-skip');
       assert.ok(!/Operating envelope|Depletion forecast|Tornado/.test(txt(A.el('wp_studies'))), 'no study rows before a run');
       tab(A, 'fcst');
-      assert.ok(!/wp-off/.test(A.find('[data-stab="fcst"]').className) && /wp-off/.test(A.find('[data-stab="env"]').className), 'one control block per tab');
+      assert.ok(!/wts-pane-off/.test(A.find('#wp_step_8 [data-wts-sub="fcst"]').className) && /wts-pane-off/.test(A.find('#wp_step_8 [data-wts-sub="env"]').className), 'one control block per study');
       assert.ok(A.el('wpv_fc_steps').value.split(' ').length === 6, 'steps suggested from the model p̄r: ' + A.el('wpv_fc_steps').value);
       tab(A, 'env');
       G.WTS_wellperf_page.goStep(4); A.flush(5);

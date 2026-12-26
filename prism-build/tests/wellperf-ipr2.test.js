@@ -340,7 +340,7 @@ module.exports = [
       app.storage.setItem('wts_buildup_state', JSON.stringify(st));
       app.hook.nav('wellperf'); app.flush(30);
       app.click(app.find('[data-act="example"][data-ex="oil"]')); app.flush(30);
-      app.click(app.find('[data-act="bu"]'));
+      app.win.WTS_takeFrom.menu('wellperf').find((r) => r.id === 'wellperf_buildup').run();      // 6.5: Take from ▾
       for (let i = 0; i < 10; i++) { await Promise.resolve(); app.flush(5); }
       assert.match(txt(app.el('wp_bumsg')), /Imported build-up B2/);
       assert.strictEqual(app.el('wp_ipr').value, 'darcyOil', 'switched to a k·h model');
@@ -376,7 +376,7 @@ module.exports = [
       app = app0(ctx); S.resetWellPerf(app);
       app.hook.nav('wellperf'); app.flush(30);
       const P = app.win.WTS_wellperf_page; P.budget(5000); P.resetJobs();
-      const ex = (k) => { app.click(app.find('[data-act="example"][data-ex="' + k + '"]')); app.flush(40); };
+      const ex = (k) => { const b = () => app.find('[data-act="example"][data-ex="' + k + '"]'); app.click(b()); app.flush(40); if (/Press again/.test(b().textContent)) { app.click(b()); app.flush(40); } };      // 6.5: a changed well asks first
       const st = () => app.win.WTS_state.wellperf, kp = () => app.findAll('#wp_kpis .kpi').map((k) => txt(k.querySelector('.kpi-l')));
       // horizontal: Joshi on the surveyed lateral (L blank = the perforated MD interval)
       ex('hz');

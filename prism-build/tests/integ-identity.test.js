@@ -19,7 +19,7 @@ const WP = 'V52L1';
 const J = (o) => JSON.parse(JSON.stringify(o));
 const h = (o) => crypto.createHash('sha256').update(typeof o === 'string' ? o : JSON.stringify(o)).digest('hex').slice(0, 16);
 const BASE = { maasp1: '8a6af98ec3c51268', validate50: '67fbf01800184aa6', read50: '8b8d6c288794a136', compute50: 'dd31c1f0be291114',
-  wpReport: '890739b1dc43dc1d', wpCardRes: 'c98bace50ecd55a3', casing0: '5839d0d01b907439', casing1: '5d71c3758df5c1f1', casing2: 'e85963785a8bd223' };
+  wpReport: '4cb1bb20ead753e5' /* 6.5: the report holds the inputs of every step, not only of the open one (docs/UI-PLAN.md 4.4); ui-check --compare compares every heading and row with 6.4 */, wpCardRes: 'c98bace50ecd55a3', casing0: '5839d0d01b907439', casing1: '5d71c3758df5c1f1', casing2: 'e85963785a8bd223' };
 const REC50 = { v: 1, survey: F.FIXTURE_RECORD.survey, strings: F.FIXTURE_RECORD.strings,
   integrity: { annuli: [{ name: 'A', G_ann_psi_ft: 0.4472, G_back_psi_ft: 0.465, bottom_tvd_ft: 10000, outer_key: 'casing-7-26', outer_grade: 'L80', inner_collapse_psi: '10000', wellhead_psi: 10000, shoe_tvd_ft: 10300, FG_psi_ft: 0.8 }],
     scp: [{ t_h: 0, p_psig: 850 }, { t_h: 0.5, p_psig: 120, event: 'bleed' }, { t_h: 24, p_psig: 610 }], v52x: { a: 1 } } };

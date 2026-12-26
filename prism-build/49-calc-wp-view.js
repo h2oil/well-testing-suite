@@ -201,6 +201,7 @@
 
     function _draw(cv) {
         var st = cv._wp, sp = st.spec, T = _theme();
+        var ft = G.WTS_wp_view && typeof G.WTS_wp_view.fit === 'function' ? G.WTS_wp_view.fit(cv) : null; if (ft) sp = Object.assign({}, sp, ft);      // 6.5: a page that owns the canvas gives it the height that is free ({h, legend}); other pages are not touched
         var cw = (cv.clientWidth > 200) ? cv.clientWidth : (sp.w || 640);
         cw = Math.min(cw, 1600);
         var ch = _fin(sp.h) && sp.h > 0 ? Math.round(Math.max(120, sp.h)) : Math.round(_clamp(cw * (sp.aspect || 0.62), sp.minH || 220, sp.maxH || 560));
@@ -351,7 +352,9 @@
             };
             // the marker / handle labels are avoided when there is room (from the top, else at the bottom of the plot); otherwise only
             // the legend and the other line labels
-            if (!settle(obst)) {
+            var clear = settle(obst), sx = lx0;
+            if (!clear) { lx0 = lx0 < x ? x + 1 : x - 14; lx1 = lx0 + 13; clear = lx0 >= P.x + 1 && lx1 <= P.x + P.w && settle(obst); if (!clear) { lx0 = sx; lx1 = sx + 13; } }      // 6.5: the other side of its line, when only that one is free (a low plot)
+            if (!clear) {
                 ys = P.y + P.h - 4 - tw;
                 if (ys < P.y + 4 || placed.concat(obst).some(hit)) settle(obstBase);
             }
@@ -480,7 +483,7 @@
         }
 
         // handles
-        st.handleHits = [];
+        st.handleHits = []; var tags = [];
         (sp.handles || []).forEach(function (h, i) {
             var hx, hy, focus = st.focusHandle === i, active = st.drag && st.drag.handle === i, col = h.color || T.accent;
             if (h.kind === 'point' || h.kind === 'pointXY') { hx = toX(h.x); hy = toY(h.value); }
@@ -532,7 +535,12 @@
             else if (h.kind === 'railX') { tx = _clamp(hx - tw / 2, 2, cw - tw - 2); ty = hy + 15; }
             else if (h.kind === 'pointX') { tx = _clamp(hx - tw / 2, P.x + 2, P.x + P.w - tw - 2); ty = hy - r - 12; }
             else if (h.kind === 'lineX') { tx = (hx + r + 6 + tw > P.x + P.w) ? hx - r - 6 - tw : hx + r + 6; ty = hy; }
-            else { tx = hx + r + 6; ty = hy - 14; }
+            else {
+                // several knobs close together: the first free place round the knob; with none left the name shows while the knob is held
+                var at = [[hx + r + 6, hy - 14], [hx + r + 6, hy], [hx + r + 6, hy + 14], [hx - r - 6 - tw, hy - 14], [hx - r - 6 - tw, hy], [hx - r - 6 - tw, hy + 14]], free = at.filter(function (q) { return q[0] > P.x && q[0] + tw < cw && !tags.some(function (g) { return q[0] < g.x1 && q[0] + tw > g.x0 && q[1] - 8 < g.y1 && q[1] + 8 > g.y0; }); })[0];
+                if (!free && !active && !focus && tags.length) { st.handleHits.push({ i: i, x: hx, y: hy, r: r + 7 }); return; }
+                tx = (free || at[0])[0]; ty = (free || at[0])[1]; tags.push({ x0: tx, x1: tx + tw, y0: ty - 8, y1: ty + 8 }, { x0: hx - r, x1: hx + r, y0: hy - r, y1: hy + r });
+            }
             if (h.kind !== 'railX' || active || focus) {
                 ctx.fillStyle = T.bg; ctx.globalAlpha = 0.85; ctx.fillRect(tx, ty - 8, tw, 16); ctx.globalAlpha = 1;
                 ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.fillText(txt, tx + 5, ty);
@@ -880,7 +888,7 @@
         var D = function (md) { var tv = tvdOf(md); return fmtMd(md) + ' MD' + (_fin(tv) ? ' · ' + fmtMd(tv) + ' TVD' : ''); };
         var traj = (S && Array.isArray(S.trajectory)) ? S.trajectory.filter(function (r) { return _fin(r.md) && _fin(r.tvd); }) : [];
         if (traj.length < 2) return { svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W0 + ' 120" width="100%" role="img" aria-label="Well schematic"><text x="' + (W0 / 2) + '" y="64" fill="' + T.text2 + '" font-size="13" text-anchor="middle">' + _esc(o.empty || 'Enter a survey and the strings (step ③) to draw the well.') + '</text></svg>', pts: [], width: W0, height: 120 };
-        var narrow = W0 < 520, pb = narrow ? Math.round(Math.min(W0 * 0.5, 230)) : 0;   // narrow: plan view below the section
+        var narrow = W0 < (o.fit ? 400 : 520), pb = narrow ? Math.round(Math.min(W0 * 0.5, 230)) : 0;   // narrow: plan view below the section
         var planW = narrow ? 0 : Math.round(W0 * 0.3), secW = W0 - planW - (narrow ? 0 : 12);
         var mL = 50, mR = 30, mT = 46, mB = 30;
         var tvdMax = traj.reduce(function (a, r) { return Math.max(a, r.tvd); }, 0) || 1;
@@ -896,7 +904,7 @@
         var ah = H0 - mT - mB - pb, aw = secW - mL - mR;
         // equal scale; a minimum horizontal span keeps a vertical well in the middle of the panel
         // a wide well keeps 6 % of the width each side for the strings and perforations (WPI3)
-        var spanH = Math.max((vmax - vmin) / 0.88, tvdMax * (aw / ah) * 0.999, 1), sc = Math.min(ah / tvdMax, aw / spanH);
+        var spanH = Math.max((vmax - vmin) / (o.fit ? 0.72 : 0.88), tvdMax * (aw / ah) * 0.999, 1), sc = Math.min(ah / tvdMax, aw / spanH);
         var cx0 = mL + aw / 2 - ((vmin + vmax) / 2) * sc;
         var X = function (v) { return cx0 + v * sc; }, Y = function (t) { return mT + t * sc; };
         var path = traj.map(function (r, i) { return { md: r.md, x: X(vs[i]), y: Y(r.tvd), tvd: r.tvd, inc: r.inc }; });

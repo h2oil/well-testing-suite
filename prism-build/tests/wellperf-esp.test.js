@@ -355,7 +355,7 @@ module.exports = [
       assert.ok(/ESP pump curve/.test(csv) && /ESP at the operating point/.test(csv) && /ESP rate against frequency/.test(csv), 'CSV sections');
       assert.ok(!BAD.test(txt(A.el('wpe_rescard'))) && !BAD.test(txt(A.el('wpe_setcard'))) && !BAD.test(txt(A.el('wpe_frcard'))), 'clean text');
       // another example without a lift type leaves the ESP behind
-      A.click(A.find('[data-act="example"][data-ex="oil"]')); A.flush(30);
+      for (let i = 0; i < 2; i++) { A.click(A.find('[data-act="example"][data-ex="oil"]')); A.flush(30); }      // 6.5: the well was changed, so the first press asks
       assert.ok(A.el('wp_lift').value === 'none' && /wp-off/.test(A.el('wpe_rescard').className), 'Oil example: natural flow, pump card hidden');
       assert.strictEqual(A.consoleErrors().length, 0, 'no console errors: ' + A.consoleErrors().slice(0, 2).join(' | '));
     },

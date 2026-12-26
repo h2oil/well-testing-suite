@@ -402,7 +402,7 @@ module.exports = [
       assert.ok(G.WTS_wellperf_page.calcs() > n0 && G.WTS_state.wellperf.ok, 'solved again');
       assert.strictEqual(G.WTS_wellperf_page.state().cmp.sel, 'dr', 'the table follows the selection');
       // gas example: closed forms and their agreement chip
-      A.click(A.find('[data-act="example"][data-ex="gas"]')); A.flush(30);
+      for (let i = 0; i < 2; i++) { A.click(A.find('[data-act="example"][data-ex="gas"]')); A.flush(30); }      // 6.5: the well was changed, so the first press asks
       A.click(A.find('#wp_trtabs [data-tab="corr"]')); A.flush(5);
       const Cg = G.WTS_wellperf_page.state().cmp;
       assert.ok(Cg.cf && Cg.cf.tz && Cg.cf.cs && Math.abs(Cg.cf.cs.pwf / Cg.cf.tz.pwf - 1) < 0.01, 'closed forms agree within 1 %');

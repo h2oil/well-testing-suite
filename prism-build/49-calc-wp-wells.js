@@ -71,7 +71,7 @@
         return '<div class="card wp-card"><div class="card-title">All wells in the project</div>' +
             '<div class="wp-notes">' + (n > 1 ? 'This project has ' + n + ' wells: ' + u.esc(w.map(function (x) { return x.name; }).join(', ')) + '. ' : 'This project has one well; add wells with the well menu in the page header. ') +
             'Each well is read from its own saved inputs (the open well from this page) and solved with its own model; no well is changed. The result — the operating points of every well on one map and a summary table — is part of the page report.</div>' +
-            '<div class="wp-btns rp-skip"><button type="button" class="btn btn-primary" data-act="wellsrun">Run all wells</button></div></div>';
+            '<div class="wp-btns rp-skip"><button type="button" class="wts-b wp-run" data-act="wellsrun">Run all wells</button></div></div>';
     }
 
     function _kpi(l, v, s, st) {
@@ -119,7 +119,7 @@
         var parts = [_rate(r), _fin(r.pwf) ? 'BHP ' + u.u(r.pwf, 'pressureA', 0, 'psia') : null, _fin(r.thp) ? 'THP ' + u.u(r.thp, 'pressureG', 0, 'psig') : null,
             r.well && _fin(r.well.midMd) ? 'mid-perf ' + _depth(r.well.midMd, r.well.midTvd) : null, r.well ? _dev(r.well) : null].filter(Boolean);
         return '<div class="wp-wsel"><span class="wp-cdot" style="background:' + _color(i) + '"></span><b>' + u.esc(r.name) + '</b><span class="wp-wsel-t">' + u.esc(r.status === 'ok' ? parts.join(' · ') : (r.error || 'no operating point')) + '</span>' +
-            (isOpen ? '<span class="wp-chip">open on this page</span>' : (r.id != null ? '<button type="button" class="btn btn-secondary" data-act="wellsopen" data-well="' + u.esc(r.id) + '">Open this well</button>' : '')) + '</div>';
+            (isOpen ? '<span class="wp-chip">open on this page</span>' : (r.id != null ? '<button type="button" class="wts-b" data-act="wellsopen" data-well="' + u.esc(r.id) + '">Open this well</button>' : '')) + '</div>';
     }
 
     // ── the map (three views) ──────────────────────────────────────────────────────────────────────────────────────
@@ -213,7 +213,7 @@
         var u = U(), n = _wells().length;
         if (!S.res) {
             host.className = 'wp-wells-host';
-            host.innerHTML = (n > 1 ? '<div class="wp-wells-cta rp-skip"><span>This project has ' + n + ' wells.</span><button type="button" class="btn btn-secondary" data-act="wellsrun">Run all wells</button><span class="wp-hint" style="margin:0">operating points of every well on one map</span></div>' : '') +
+            host.innerHTML = (n > 1 ? '<div class="wp-wells-cta rp-skip"><span>This project has ' + n + ' wells.</span><button type="button" class="wts-b wp-run" data-act="wellsrun">Run all wells</button><span class="wp-hint" style="margin:0">operating points of every well on one map</span></div>' : '') +
                 '<div id="wp_wellsjob" class="rp-skip"></div>' + (S.err ? u.vHtml({ st: 'fail', t: '✗ ' + S.err }) : '');
             return;
         }
@@ -228,7 +228,7 @@
             '<div class="chart-wrap"><canvas id="wp_cv_wells" aria-label="Map of the operating points of every well; click a point to pick a well" tabindex="0"></canvas></div>' +
             '<div class="wp-legend-hint rp-skip">Hover for each well\'s numbers (MD and TVD in the well-path view); click a point or a table row to pick a well; wheel or pinch to zoom, drag to pan, double-click to reset.</div>' +
             '<div id="wp_wsel" class="rp-skip">' + _selHtml() + '</div>' + _table() +
-            '<div class="wp-btns rp-skip"><button type="button" class="btn btn-secondary" data-act="wellsrun">Run again</button><button type="button" class="btn btn-secondary" data-act="wellscsv">Export CSV</button></div>' +
+            '<div class="wp-btns rp-skip"><button type="button" class="wts-b" data-act="wellsrun">Run again</button><button type="button" class="wts-b" data-act="wellscsv">Export CSV</button></div>' +
             '<div id="wp_wellsjob" class="rp-skip"></div>';
         _draw();
     }

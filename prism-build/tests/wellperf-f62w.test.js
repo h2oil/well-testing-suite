@@ -5,7 +5,8 @@
 const WP = 'F62W';
 const txt = (e) => String(e && e.textContent || '').replace(/\s+/g, ' ').trim();
 const go = (app, p) => { app.hook.nav(p); app.flush(60); };
-const example = (app, k) => { app.click(app.find('[data-act="example"][data-ex="' + k + '"]')); app.flush(100); };
+// 6.5: a well with entries of the user asks first, the second press loads
+const example = (app, k) => { const b = () => app.find('[data-act="example"][data-ex="' + k + '"]'); app.click(b()); app.flush(100); if (/Press again/.test(b().textContent)) { app.click(b()); app.flush(100); } };
 const S = (app) => app.win.WTS_wellperf_page.state();
 const survey = (app) => JSON.parse(JSON.stringify(S(app).M.well.survey || []));
 const paste = (app, t) => { app.el('wp_pastet_survey').value = t; app.click(app.find('[data-act="pasteok"][data-t="survey"]')); app.flush(100); return txt(app.el('wp_pastemsg_survey')); };

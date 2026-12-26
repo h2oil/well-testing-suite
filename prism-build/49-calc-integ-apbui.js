@@ -198,7 +198,7 @@
                 }
                 var L = a.limit;
                 if (L) {
-                    h += '<div class="rrow"><span class="rl">MAASP (Well Performance ①)</span><span class="rv">' + (L.maasp == null ? 'not entered' : _esc(_fmt(_dv(L.maasp, 'pressure'), 1)) + ' ' + _esc(_lab('pressure', 'psi')) + ' (' + _esc(L.governing || '') + ')') + '</span></div>' +
+                    h += '<div class="rrow"><span class="rl">MAASP (Nodal Analysis, Annuli)</span><span class="rv">' + (L.maasp == null ? 'not entered' : _esc(_fmt(_dv(L.maasp, 'pressure'), 1)) + ' ' + _esc(_lab('pressure', 'psi')) + ' (' + _esc(L.governing || '') + ')') + '</span></div>' +
                         '<div class="rrow"><span class="rl">Outer string burst / inner string collapse</span><span class="rv">' + (L.burstOuter == null ? '—' : _esc(_fmt(_dv(L.burstOuter, 'pressure'), 0))) + ' / ' + (L.collapseInner == null ? 'collapse rating needed' : _esc(_fmt(_dv(L.collapseInner, 'pressure'), 0))) + ' ' + _esc(_lab('pressure', 'psi')) + '</span></div>' +
                         '<div class="rrow"><span class="rl">Allowable (governing)</span><span class="rv">' + (L.allowable == null ? '—' : _esc(_fmt(_dv(L.allowable, 'pressure'), 1)) + ' ' + _esc(_lab('pressure', 'psi')) + ' (' + _esc(L.allowableBasis || '') + ')') + '</span></div>';
                 }
@@ -306,7 +306,7 @@
         return ['Annulus pressure build-up: dp = α·ΔT / (c + c_ann) per step; water and brine α and c from the B_w correlation (' + rng + '; salinity does not change them here), base oil and custom fluids from the entered values;',
             'ballooning by the thin-wall convention (Lamé optional); a liquid-full annulus that cools below 0 ' + pg + ' is floored at 0 ' + pg + ' and the void is the top-up volume (assumption);',
             'the annuli are uncoupled, the temperatures are steady (no transient heat-up), the cement and formation are rigid.',
-            'Checked against the annulus limit (MAASP) of Well Performance ① and the outer-string burst / inner-string collapse ratings; no collapse rating = "collapse rating needed", never a pass.'];
+            'Checked against the annulus limit (MAASP of Nodal Analysis, Annuli) and the outer-string burst / inner-string collapse ratings; no collapse rating = "collapse rating needed", never a pass.'];
     }
     function csv() {
         var r = last || run(); if (!r || !(r.annuli || []).length) return [];

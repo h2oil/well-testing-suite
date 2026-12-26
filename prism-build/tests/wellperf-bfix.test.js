@@ -125,6 +125,7 @@ module.exports = [
       A.click(A.find('[data-act="example"][data-ex="hz"]')); A.flush(40);
       assert.ok(A.el('wp_iprsbox').closest('#wp_res') && !/rp-skip/.test(A.el('wp_iprsbox').innerHTML.slice(0, 200)), 'inflow study in #wp_res');
       G.WTS_wellperf_page.goStep(3); A.flush(5);
+      Object.defineProperty(A.el('wp_sch'), 'clientWidth', { configurable: true, value: 460 });      // the box is on the page since 6.5; the harness gives every box 300 px
       A.click(A.find('[data-act="secpreset"][data-v="dev"]')); A.flush(30);
       assert.match(txt(A.el('wp_notesbox')), /per-section correlations by MD \/ inclination/);
       assert.ok(!/one correlation for the whole well/.test(txt(A.el('wp_notesbox'))), 'no single-correlation claim');

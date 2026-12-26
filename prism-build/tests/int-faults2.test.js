@@ -192,7 +192,7 @@ module.exports = [
       const W = app.win; load(app); W.PRiSM_setWell({ q: 1450, B: 1.28, mu: 0.9, h: H, phi: 0.19, ct: 1.4e-5, rw: 0.354, pi: 4350 }, { source: 'user' }); app.flush(300);
       W.PRiSM_state.model = 'homogeneous'; W.PRiSM_setLastFit(app.toWin({ modelKey: 'homogeneous', kind: 'pressure', source: 'regression', converged: true, r2: 0.9999, params: { Cd: 100, S: 6 }, phys: { k: 85, S: 6, C: 0.01, kh: 85 * H } })); app.flush(300);
       const take = () => {
-        example(app, 'oil'); app.click(app.find('[data-act="prism"]')); app.flush(100); const a = txt(app.el('wp_prismmsg')), k = Number(app.el('wp_ip_k').value);
+        example(app, 'oil'); W.WTS_takeFrom.menu('wellperf').find((r) => r.id === 'wellperf_prism').run(); app.flush(100); const a = txt(app.el('wp_prismmsg')), k = Number(app.el('wp_ip_k').value);
         at(app, 'welldyn'); W.WTS_welldyn_page.importPrism(); app.flush(50); return [a, W.WTS_welldyn_page.state().note, k, Number(app.el('wd_k').value)];
       };
       const a = take(); assert.match(a[0], /^✓ Imported/); assert.match(a[1], /^Imported \d+ reservoir/); assert.ok(!/out of date/.test(a[0] + a[1])); assert.deepStrictEqual(a.slice(2), [85, 85]);

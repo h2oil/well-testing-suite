@@ -493,19 +493,17 @@ module.exports = [
     },
   },
   {
-    name: 'PG18 cross-links both ways: Back to nodal analysis → wellperf; ▶ Play in time (step ⑤ and by the KPI strip) → welldyn',
+    name: 'PG18 cross-links both ways: Back to nodal analysis → wellperf; Send to ▾, Well Dynamics on Nodal Analysis (6.5: was ▶ Play in time) → welldyn',
     wp: WP,
     run(app, assert, ctx) {
       app = app0(ctx); fresh(app);
       open(app);
       app.click('wd_go_wellperf'); app.flush(30);
       assert.ok(app.el('wp_root'), 'on Well Performance');
-      const b = app.el('wp_go_welldyn'), k = app.el('wp_go_welldyn_k');
-      assert.ok(b && b.classList.contains('rp-skip') && b.closest('#wp_step_5'), 'in the step ⑤ header');
-      assert.ok(k && k.closest('.rp-skip'), 'by the KPI strip');
-      app.click(k); app.flush(30);
+      const send = () => { app.click('wp_sendb'); app.flush(30); const r = Array.from(app.document.querySelectorAll('#wp_sendp button')).filter((e) => /^Well Dynamics/.test(e.textContent.trim()))[0]; assert.ok(r, 'Send to ▾, Well Dynamics'); app.click(r); app.flush(30); };
+      assert.ok(app.el('wp_sendb').closest('.rp-skip'), 'not in the report'); send();
       assert.ok(app.el('wd_root'), 'on Well Dynamics');
-      app.click('wd_go_wellperf'); app.flush(30); app.click('wp_go_welldyn'); app.flush(30);
+      app.click('wd_go_wellperf'); app.flush(30); send();
       assert.ok(app.el('wd_root'));
       leave(app); fresh(app);
     },

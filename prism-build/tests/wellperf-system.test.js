@@ -452,7 +452,7 @@ module.exports = [
       assert.ok(cv._wp.spec.series.find((s) => s.key === 'vlp').pts.length > 10, 'outflow curve kept during the drag');
       P.handle('pr', 3200, 'end'); A.flush(30);
       assert.ok(pst.R.ok && !pst.R.tracked && pst.R.qs, 'release: full solve with q_s');
-      A.click(A.find('[data-act="example"][data-ex="gas"]')); A.flush(30);
+      for (let i = 0; i < 2; i++) { A.click(A.find('[data-act="example"][data-ex="gas"]')); A.flush(30); }      // 6.5: the well was changed, so the first press asks
       st = G.WTS_state.wellperf;
       assert.ok(st.ok && st.loading && isFinite(st.loading.margin), 'gas solved with loading');
       assert.match(txt(A.el('wp_verd')), /critical rate/);
