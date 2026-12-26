@@ -1583,6 +1583,8 @@ Tests that move: livedata-sgt LS9a (based on a frozen page: new base on purpose)
 | **Separator Retention, ARC, Air Compressor, Analog Signal** `sep arc aircomp analogsig` | unchanged, only live | – | | 1 / 1.24 to 1.54 → 1 / 1 |
 | **Help, Privacy, Release notes** | text pages, scroll | – | header and menu only | – |
 
+> **Record, P1 (release 6.6).** Built: `sephand`, `seprate`, `sep`, `flare`, `prv`, `dispersion`, `flareghg`, `flamearr`, `heater`, all in `48-calc-pk-process.js` (`WTS_processForms`; the last line of each render function calls it, without the file the page looks as before). Tests: `tests/process66.test.js` (PF1 to PF5). Different from the table above: the tiles of Separator Handling say Verdict, Gas velocity, Oil and Water retention, Slug volume and Outlets; the four parts of Pressure Relief keep their own `.tab-btn` for the saved page under the tabs of the kit, and a part that was only looked at is not in the report; the drawing of the flare stands beside its table and the rings on the ground of the 3D picture are the distance from the flame centre, which the note under the table says; Separator Retention has fields left and result right as well.
+
 Host functions of `casing`, `bottomsup`, `chem`, `clientinfo` are written by this lane after the tables of 5.3, because the host file has one owner at a time (7.3). Tests that move: audit section 8.
 
 ### 5.6 Guide for the lanes: a page through the frame (as built, release 6.6)

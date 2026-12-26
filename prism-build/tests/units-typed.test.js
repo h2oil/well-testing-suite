@@ -283,10 +283,11 @@ module.exports = [
     run(app, assert) {
       const U = app.win.WTS_units;
       const set = (id, t) => { const e = app.el(id); assert.ok(e, id); assert.ok(U.openEntry(e, t), id + ' opens'); const s = boxText(app); app.key(boxIn(app), 'Enter'); if (box(app)) { app.key(boxIn(app), 'Escape'); return { s }; } return { v: +app.el(id).value, s }; };
-      open(app, 'flare'); near(assert, set('fl_flow', '283.168 e3m3/d').v, 10, 'Flare gas rate, MMSCFD', 1e-5); near(assert, set('fl_W', '20 mph').v, 8.9408, 'wind m/s', 1e-5); near(assert, set('fl_H', '100 ft').v, 30.48, 'flare height m', 1e-6); near(assert, set('fl_Ta', '100 F').v, 37.77778, 'ambient °C', 1e-5);
+      open(app, 'flare'); const kept = (id, t) => { set(id, t); return +U.storedNow(app.el(id)); };      // 6.6: these fields stand in the unit of the header and keep the fixed unit in the record
+      near(assert, kept('fl_flow', '283.168 e3m3/d'), 10, 'Flare gas rate, MMSCFD', 1e-5); near(assert, kept('fl_W', '20 mph'), 8.9408, 'wind m/s', 1e-5); near(assert, kept('fl_H', '100 ft'), 30.48, 'flare height m', 1e-6); near(assert, kept('fl_Ta', '100 F'), 37.77778, 'ambient °C', 1e-5); near(assert, +app.el('fl_W').value, 20, 'mph on the screen', 1e-6);
       open(app, 'heater'); near(assert, set('ih_ti', '50 F').v, 50, 'heater inlet: °F on the screen since 6.6', 1e-6); near(assert, +U.storedNow(app.el('ih_ti')), 10, 'and °C in the record', 1e-6);
       open(app, 'pumpsz'); near(assert, set('ps_hs', '10 ft').v, 3.048, 'pump suction head m', 1e-6);
-      open(app, 'sephand'); near(assert, set('sh_t', '140 F').v, 60, 'separator °C', 1e-6);
+      open(app, 'sephand'); near(assert, kept('sh_t', '140 F'), 60, 'separator °C', 1e-6);
       app.openPRiSM(); app.flush(500); app.gotoTab(2); app.flush(500);
       const pi = app.el('prism_well_pi'); if (pi) near(assert, set('prism_well_pi', '300 bara').v, 30000 / 6.89476, 'PRiSM pi psia', 1e-6);
       const h = app.el('prism_well_h'); if (h) near(assert, set('prism_well_h', '10 m').v, 32.80840, 'PRiSM h ft', 1e-6);
