@@ -33060,7 +33060,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             if (v == null || J(_getPath(T.inputs, path)) !== J(v) || J(z) === J(v)) return;
             _setPath(T.inputs, path, z == null ? null : _clone(z)); back.push(path);
         });
-        T.dsRef = _dsRefFor(ds); T.summary = null; _dropRun(); delete _st()._dfitWhatIf;
+        T.dsRef = _dsRefFor(ds); T.summary = null; _dropRun(); delete _st()._dfitWhatIf; _undone();
         logEntry(T, 'dsRef', was.hash, T.dsRef.hash, was.kind === 'demo' ? 'A record of the user in place of the example ' + was.id : 'Another record loaded');
         if (back.length) { logEntry(T, 'inputs', back.length + ' fields of the example', 'defaults', 'Set-up of the example taken back: ' + back.join(', ')); _say('The set-up of the example went with its record. Type datum, pipe, fluid and rock of your well.'); }
     }
