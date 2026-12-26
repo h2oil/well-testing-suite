@@ -11369,6 +11369,7 @@ function renderVessel(body){
       </div>
     </div>`;
     loadInputs('vessel',['vs_p','vs_r','vs_s','vs_e','vs_ca','vh_p','vh_d','vh_s','vh_e','vh_ca']);
+    if(window.WTS_utilityForms) window.WTS_utilityForms.vessel(body);   // 6.6: the form of the page (48-calc-pk-utilities.js)
 }
 // Shared input checks for the shell / head cards (NaN inputs used to print "NaN in").
 function _vesselInputErrors(P,dim,dimLabel,S,E,CA){
