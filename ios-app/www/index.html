@@ -801,7 +801,7 @@ tr.wts-row-off{display:none}   /* a blank table row only: it is not in the repor
 .wts-notes{font-size:12px;line-height:1.5;color:var(--text2)}
 /* ── status line of a picture or drawing (30 px); messages of "done" stand in it ── */
 .wts-status{display:flex;align-items:center;gap:16px;height:30px;padding:0 10px;margin:6px 0 0;border:1px solid var(--border);border-radius:6px;font-size:12px;white-space:nowrap;overflow:hidden}
-.wts-msg{display:flex;align-items:center;gap:8px;min-width:0}.wts-msg>span{min-width:0;overflow:hidden;text-overflow:ellipsis}.wts-msg>button{flex:none}.wts-status>.wts-msg{flex:none;max-width:100%}@keyframes wts-msg-out{to{opacity:0}}.wts-msg.is-short{animation:wts-msg-out .4s 7s forwards}.wts-msg.is-short:is(:hover,:focus-within){animation-play-state:paused}
+.wts-msg{display:flex;align-items:center;gap:8px;min-width:0}.wts-msg>span{min-width:0;overflow:hidden;text-overflow:ellipsis}.wts-msg>button{flex:none}.wts-status>.wts-msg{flex:none;max-width:100%}@keyframes wts-msg-out{to{opacity:0}}.wts-msg.is-short{animation:wts-msg-out .4s 7s forwards}@keyframes wts-msg-wait{to{outline-offset:0}}.wts-msg:not(.is-short){animation:wts-msg-wait 60s}.wts-msg:is(:hover,:focus-within){animation-play-state:paused}
 @media (min-width:769px){.main{position:relative}}      /* the message stands in the working area, not behind the left menu */
 .wts-layer{position:absolute;left:12px;bottom:calc(12px + var(--wts-ib,0px));z-index:33;max-width:min(560px,calc(100% - 24px));box-sizing:border-box;padding:7px 8px 7px 12px;background:var(--bg2);border:1px solid var(--border-light);border-radius:8px;font-size:12.5px}
 .wts-msg button{height:24px;min-height:0;padding:0 8px;border:1px solid var(--border);border-radius:5px;background:var(--bg3);color:var(--text);font:inherit;font-size:12px;cursor:pointer}
@@ -64898,10 +64898,11 @@ _registerPanel(6, {
     o = o || {}; if (!HAS) return; var old = D.querySelector('.wts-msg'), line = lineNow(); if (old && old.remove) old.remove(); if (line && line.__say && line.__say(text || null, o) !== false) return; if (!text) return; SAY(text);
     var m = mk('div', 'wts-msg rp-skip', '<span></span>'); m.firstChild.textContent = text; m.firstChild.title = text; m.setAttribute('data-rp-nosnap', '');
     function b(t, f, l) { var x = mk('button', '', t); x.type = 'button'; if (l) x.setAttribute('aria-label', l); x.addEventListener('click', function () { m.remove(); if (f) f(); }); m.appendChild(x); }
-    if (o.undo) b('Undo', o.undo); b('×', null, 'Close'); SEAT(m); if (!o.undo) LEAVE(m);
+    if (o.undo) b('Undo', o.undo); b('×', null, 'Close'); SEAT(m); if (!o.undo) LEAVE(m); else m.addEventListener('animationend', function (e) { if (e.animationName === 'wts-msg-wait') m.__late = true; });
   }
   // A message with nothing to press but × goes by itself (6.5): it stood over the corner of a plot until it was closed. The style holds the time (7 s, it stands still under the
-  // pointer and while the focus is on it), so no timer waits here. A message with Undo stays.
+  // pointer and while the focus is on it), so no timer waits here. A message with Undo stays for a minute at least; after that it goes with the next press elsewhere on the page.
+  if (HAS) D.addEventListener('pointerdown', function (e) { var m = D.querySelector('.wts-msg'); if (m && m.__late && !m.contains(e.target)) m.remove(); }, true);
   function LEAVE(m) { m.classList.add('is-short'); m.addEventListener('animationend', function (e) { if (e.animationName === 'wts-msg-out') m.remove(); }); }
   function SEAT(m) {                                   // also after a change of the window or of the tab: the message leaves a line that is closed or has no room for it any more
     var l = m.classList.contains('wts-layer') ? null : lineNow();

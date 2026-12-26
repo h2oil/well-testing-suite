@@ -414,10 +414,11 @@
     o = o || {}; if (!HAS) return; var old = D.querySelector('.wts-msg'), line = lineNow(); if (old && old.remove) old.remove(); if (line && line.__say && line.__say(text || null, o) !== false) return; if (!text) return; SAY(text);
     var m = mk('div', 'wts-msg rp-skip', '<span></span>'); m.firstChild.textContent = text; m.firstChild.title = text; m.setAttribute('data-rp-nosnap', '');
     function b(t, f, l) { var x = mk('button', '', t); x.type = 'button'; if (l) x.setAttribute('aria-label', l); x.addEventListener('click', function () { m.remove(); if (f) f(); }); m.appendChild(x); }
-    if (o.undo) b('Undo', o.undo); b('×', null, 'Close'); SEAT(m); if (!o.undo) LEAVE(m);
+    if (o.undo) b('Undo', o.undo); b('×', null, 'Close'); SEAT(m); if (!o.undo) LEAVE(m); else m.addEventListener('animationend', function (e) { if (e.animationName === 'wts-msg-wait') m.__late = true; });
   }
   // A message with nothing to press but × goes by itself (6.5): it stood over the corner of a plot until it was closed. The style holds the time (7 s, it stands still under the
-  // pointer and while the focus is on it), so no timer waits here. A message with Undo stays.
+  // pointer and while the focus is on it), so no timer waits here. A message with Undo stays for a minute at least; after that it goes with the next press elsewhere on the page.
+  if (HAS) D.addEventListener('pointerdown', function (e) { var m = D.querySelector('.wts-msg'); if (m && m.__late && !m.contains(e.target)) m.remove(); }, true);
   function LEAVE(m) { m.classList.add('is-short'); m.addEventListener('animationend', function (e) { if (e.animationName === 'wts-msg-out') m.remove(); }); }
   function SEAT(m) {                                   // also after a change of the window or of the tab: the message leaves a line that is closed or has no room for it any more
     var l = m.classList.contains('wts-layer') ? null : lineNow();

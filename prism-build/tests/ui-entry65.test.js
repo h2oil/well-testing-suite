@@ -3,6 +3,7 @@
 //   UE1  the first press after a finished entry, one with a unit, a refused one, a value from the page and a focus set by the page marks the number; the next press sets the caret; typing keeps the caret
 //   UE2  a value that is refused by the press that leaves the page is said on the new page, an older refusal is not repeated
 //   UE4  the note under a refused field takes no press: the field that lies under it gets the first one
+//   UE5  a message with Undo stays for a minute; after that the next press elsewhere takes it away, never by itself
 //   UE3  the autosave keeps the value that is set while a row waits for Enter (data-entry), and only there
 'use strict';
 const WP = 'WPV65UE', F = require('./_ui63-frame.js'), CELLS = [['fl_pwh', 'Wellhead pressure', 'WHP', 'number', '', 'pressureG', 120], ['fl_qg', 'Gas rate', 'Qg', 'number', '', 'gasRate', 5]];
@@ -39,5 +40,11 @@ module.exports = [
   { name: 'UE4 the note under a refused field is not in the way of the next press', wp: WP, run(app, assert) {
     app.flush(5); app.hook.nav('gaslift'); app.flush(400); const e = app.el('gl_pwh'); e.focus(); app.win.WTS_ui.refuse(e, 'WHP goes from 0 to 3,000 psig'); const n = app.find('.wts-ue[role=alert]'); assert.ok(n && /3,000 psig/.test(n.textContent) && !n.querySelector('button,input'));
     const css = Array.from(app.win.document.querySelectorAll('style')).map((s) => s.textContent).join('\n'); assert.ok(css.includes('.wts-ue[role=alert]{pointer-events:none}')); app.document.dispatchEvent(new app.win.Event('mousedown', { bubbles: true })); assert.ok(!app.find('.wts-ue[role=alert]'), 'it goes with the next press');
+  } },
+  { name: 'UE5 a message with Undo: it stays, and once its minute is over it goes with the next press beside it', wp: WP, run(app, assert) {
+    app.flush(5); const W = app.win, D = W.document, at = () => app.find('.wts-msg'), end = (n) => { const e = new W.Event('animationend'); e.animationName = n; at().dispatchEvent(e); }; let undone = 0;
+    W.WTS_ui.done('Example loaded', { undo: () => undone++ }); point(app, D.body); app.flush(90000); assert.ok(at(), 'a press in the first minute leaves it'); end('wts-msg-out'); assert.ok(at()); end('wts-msg-wait'); app.flush(90000); assert.ok(at(), 'never by itself');
+    point(app, at().querySelector('button')); assert.ok(at(), 'a press on it'); app.click(at().querySelector('button')); assert.strictEqual(undone, 1); W.WTS_ui.done('Example loaded', { undo: () => undone++ }); end('wts-msg-wait'); point(app, D.body); assert.ok(!at()); assert.strictEqual(undone, 1);
+    const css = Array.from(D.querySelectorAll('style')).map((s) => s.textContent).join('\n'); assert.ok(css.includes('.wts-msg:not(.is-short){animation:wts-msg-wait 60s}'));
   } },
 ];
