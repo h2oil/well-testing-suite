@@ -263,7 +263,7 @@ module.exports = [
         app.hook.nav('home'); app.flush(10); app.hook.nav('wells'); app.flush(100);
         const pn = card().querySelector('[data-node-id="p1"]'), fn = card().querySelector('[data-node-id="f1"]');
         assert.strictEqual(pn.querySelector('b').textContent, 'Pad A-12', 'pad heading = the name');
-        assert.ok(/^pad \(p1\)$/.test(pn.querySelector('span.muted').textContent), 'kind as a muted tag: ' + pn.querySelector('span.muted').textContent);
+        assert.strictEqual(pn.querySelector('span.muted').textContent, 'pad', 'kind as a muted tag'); assert.strictEqual(pn.querySelector('span.muted').getAttribute('title'), 'p1', 'its number of the journal as the hint (6.6)');
         assert.strictEqual(fn.querySelector('b').textContent, 'Alpha', 'field heading = the name');
         assert.ok(!/Pad Pad/.test(card().textContent), 'no doubled kind word');
         W.renameNode('p1', 'Alpha'); app.hook.nav('home'); app.flush(10); app.hook.nav('wells'); app.flush(100);

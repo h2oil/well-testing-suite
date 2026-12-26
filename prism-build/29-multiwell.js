@@ -1169,39 +1169,37 @@
             var w = _find(reg, id);
             if (!w) return '';
             var at = (w.parent && _node(reg, w.parent)) ? w.parent : '';
-            return '<li><span>' + _esc(w.name) + (id === reg.active ? ' ✓' : '') + '</span> <label class="muted" style="font-size:12px">move to ' +
+            return '<li><span>' + _esc(w.name) + (id === reg.active ? ' ✓' : '') + '</span> <label class="muted">move to ' +
                 '<select data-mw-move="' + _esc(id) + '" aria-label="Move ' + _esc(w.name) + ' to">' + opts(at) + '</select></label></li>';
         };
         var nodeBtns = function (id) {
-            return ' <button type="button" class="btn btn-secondary btn-sm" data-mw-tree="ren" data-node="' + _esc(id) + '">Rename</button>' +
-                   ' <button type="button" class="btn btn-secondary btn-sm" data-mw-tree="del" data-node="' + _esc(id) + '">Remove</button>';
+            return ' <button type="button" class="wts-b" data-mw-tree="ren" data-node="' + _esc(id) + '">Rename</button>' +
+                   ' <button type="button" class="wts-b" data-mw-tree="del" data-node="' + _esc(id) + '">Remove</button>';
         };
         var list = function (ids) { return ids.length ? '<ul class="mw-tree-wells">' + ids.map(wellRow).join('') + '</ul>' : ''; };
-        var h = '<div class="card rp-skip" id="mw_tree_card"><div class="card-title">Fields and pads</div>';
-        if (!nodes.length) h += '<div class="muted" style="font-size:12px">No fields or pads yet: every well is in one flat list. Add a field, or group the wells by the field typed in Client &amp; Well Info.</div>';
+        var h = '<div class="card rp-skip" id="mw_tree_card" data-wts-pane="tree" data-help="tree"><div class="card-title wts-vh">Fields and pads</div>';
+        h += '<div class="mw-tools"><button type="button" class="wts-b" data-mw-tree="addf">Add field</button><button type="button" class="wts-b" data-mw-tree="addp">Add pad</button>' +
+             '<label>in <select data-mw-pad-field="1" aria-label="Field of the new pad"><option value="">(no field)</option>' +
+             t.fields.map(function (f) { return '<option value="' + _esc(f.id) + '">' + _esc(f.name) + '</option>'; }).join('') + '</select></label><span class="wts-sp"></span>' +
+             '<button type="button" class="wts-b" data-mw-tree="group">Group by Client &amp; Well Info field</button></div>' +
+             '<div id="mw_tree_msg" role="status"></div>';
+        if (!nodes.length) h += '<div class="muted">No fields or pads yet: every well is in one flat list. Add a field, or group the wells by the field typed in Client &amp; Well Info.</div>';
         h += '<div id="mw_tree">';
         t.fields.forEach(function (f) {
-            h += '<div class="mw-tree-node" data-node-id="' + _esc(f.id) + '"><b>' + _esc(f.name) + '</b> <span class="muted">field (' + _esc(f.id) + ')</span>' + nodeBtns(f.id) + list(f.wells);
+            h += '<div class="mw-tree-node" data-node-id="' + _esc(f.id) + '"><div class="mw-tree-h"><b>' + _esc(f.name) + '</b> <span class="muted" title="' + _esc(f.id) + '">field</span>' + nodeBtns(f.id) + '</div>' + list(f.wells);
             f.pads.forEach(function (p) {
-                h += '<div class="mw-tree-node" data-node-id="' + _esc(p.id) + '" style="margin-left:18px"><b>' + _esc(p.name) + '</b> <span class="muted">pad (' + _esc(p.id) + ')</span>' + nodeBtns(p.id) + list(p.wells) + '</div>';
+                h += '<div class="mw-tree-node" data-node-id="' + _esc(p.id) + '" style="margin-left:18px"><div class="mw-tree-h"><b>' + _esc(p.name) + '</b> <span class="muted" title="' + _esc(p.id) + '">pad</span>' + nodeBtns(p.id) + '</div>' + list(p.wells) + '</div>';
             });
             h += '</div>';
         });
         t.pads.forEach(function (p) {
-            h += '<div class="mw-tree-node" data-node-id="' + _esc(p.id) + '"><b>' + _esc(p.name) + '</b> <span class="muted">pad (' + _esc(p.id) + ', no field)</span>' + nodeBtns(p.id) + list(p.wells) + '</div>';
+            h += '<div class="mw-tree-node" data-node-id="' + _esc(p.id) + '"><div class="mw-tree-h"><b>' + _esc(p.name) + '</b> <span class="muted" title="' + _esc(p.id) + '">pad, no field</span>' + nodeBtns(p.id) + '</div>' + list(p.wells) + '</div>';
         });
         if (nodes.length && t.unassigned.length) h += '<div class="mw-tree-node"><b>Other wells</b>' + list(t.unassigned) + '</div>';
         else if (!nodes.length && reg.wells.length > 1) h += '<div class="mw-tree-node">' + list(t.unassigned) + '</div>';
-        h += '</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center">' +
-             '<button type="button" class="btn btn-secondary" data-mw-tree="addf">Add field</button>' +
-             '<label style="font-size:12px">Pad in <select data-mw-pad-field="1" aria-label="Field of the new pad"><option value="">(no field)</option>' +
-             t.fields.map(function (f) { return '<option value="' + _esc(f.id) + '">' + _esc(f.name) + '</option>'; }).join('') + '</select></label>' +
-             '<button type="button" class="btn btn-secondary" data-mw-tree="addp">Add pad</button>' +
-             '<button type="button" class="btn btn-secondary" data-mw-tree="group">Group by Client &amp; Well Info field</button></div>' +
-             '<div id="mw_tree_msg" role="status" style="min-height:16px;margin-top:6px;font-size:12px;color:var(--text2)"></div>' +
-             '<div style="font-size:12px;margin-top:6px"><b>Notes</b> Fields and pads group wells for the well switcher and the comparison table; ' +
+        h += '</div>' + _fold('What fields and pads do', '<div class="mw-note">Fields and pads group wells for the well list and the comparison table; ' +
              'every change is a journal entry. Removing a pad moves its wells to its field; removing a field leaves its wells unassigned. ' +
-             'Older versions open these projects with every well and its data but drop the grouping once they change or switch wells.</div></div>';
+             'Older versions open these projects with every well and its data but drop the grouping once they change or switch wells.</div>') + '</div>';
         return h;
     }
     function _treeDone(body, r, okText) {
@@ -1226,59 +1224,72 @@
             _treeDone(body, r.ok && !r.moved ? { ok: true, unchanged: true } : r, r.ok ? (r.moved ? r.moved + ' well' + (r.moved === 1 ? '' : 's') + ' grouped into ' + r.created.length + ' new field' + (r.created.length === 1 ? '' : 's') + '.' : 'No unassigned well has a field in Client & Well Info.') : null);
         }
     }
+    function _fold(title, html) { return '<section class="wts-fold"><button type="button" class="wts-fold-b"><span class="wts-fold-t">' + title + '</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' + html + '</div></section>'; }
+    var PCSS = '.mw .card{margin:0 0 8px;padding:8px 12px 10px}.mw .mw-wrap{overflow:auto;max-width:100%}.main:not([data-w=s]) .mw .mw-wrap{max-height:max(200px,calc(var(--wts-room,600px) - 116px))}.mw #mw_table{border-collapse:separate;border-spacing:0}.mw #mw_table th{position:sticky;top:0;z-index:1;background:var(--bg2);text-transform:none;font-size:12.5px;letter-spacing:0;padding:0 14px 0 8px;height:28px;white-space:nowrap}.mw #mw_table td{padding:3px 14px 3px 8px;height:20px;white-space:nowrap}' +
+        '.mw #mw_table :is(th,td):first-child{position:sticky;left:0;z-index:1;background:var(--bg3)}.mw #mw_table th:first-child{z-index:2}.mw #mw_table .is-active{background:var(--bg4)}.mw [data-mw-open]{display:inline-flex;align-items:center;min-height:24px;color:var(--blue);cursor:pointer;border-radius:4px}.mw [data-mw-open]:hover{text-decoration:underline}.mw [data-mw-open]:focus-visible{outline:2px solid var(--focus)}' +
+        // a row without a value takes no height on the screen; it stands in the table, so the report and the snapshot print it as before
+        '.mw #mw_table.is-short tr.is-none>td{height:0;padding:0;border:0;font-size:0;line-height:0;overflow:hidden}.mw .mw-none{margin:6px 0 0;border:0;background:none}.mw .mw-none>button{padding:0 8px;min-height:28px}.mw .mw-empty{font-size:13px;line-height:1.5;color:var(--text2);padding:6px 8px 8px}' +
+        '.mw .mw-foot>.wts-fold{margin:0}.mw .mw-foot{padding:0!important;border:0;background:none}.mw .mw-foot .wts-fold-p>div,.mw .mw-note{font-size:12px;line-height:1.5;color:var(--text2);max-width:110ch}' +
+        '.mw .mw-hint{padding:2px 8px 0}.mw .muted{font-size:12px;color:var(--text2)}.mw .mw-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 6px}.mw .mw-tools label{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:12px;text-transform:none;letter-spacing:0;font-weight:400}.mw select{height:28px;padding:0 6px;border:1px solid var(--border);border-radius:6px;background:var(--bg0);color:var(--text);font:inherit;font-size:12.5px;max-width:220px}' +
+        '.mw #mw_tree{columns:2 420px;column-gap:10px;margin:0 0 6px}.mw .mw-tree-node{break-inside:avoid;margin:0 0 8px;padding:6px 10px;border:1px solid var(--border);border-radius:6px}.mw .mw-tree-node>b{font-size:13px}.mw .mw-tree-h{display:flex;align-items:center;gap:6px;font-size:13px}.mw .mw-tree-h>.muted{margin-right:auto}.mw .mw-tree-h>.wts-b{height:26px;padding:0 8px;font-size:11.5px}.mw .mw-tree-wells{list-style:none;margin:4px 0 0;padding:0}.mw .mw-tree-wells li{display:flex;align-items:center;gap:8px;min-height:30px}.mw .mw-tree-wells li>span{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.mw .mw-tree-wells label{display:inline-flex;align-items:center;gap:6px;margin:0;text-transform:none;letter-spacing:0;font-weight:400;font-size:12px}.mw #mw_tree_msg{font-size:12.5px;color:var(--text)}.mw #mw_tree_msg:not(:empty){margin:0 0 6px}' +
+        '@media (pointer:coarse){.mw select,.mw .mw-tree-h>.wts-b,.mw .mw-none>button{height:36px}.mw select{font-size:16px}.mw #mw_table th,.mw [data-mw-open]{height:36px}.mw .mw-tree-wells li{min-height:42px}}';
+    function _pageCss() { if (!_hasDoc || document.getElementById('wts-mwp-css') || !document.head || !document.createElement) return; var st = document.createElement('style'); st.id = 'wts-mwp-css'; st.textContent = PCSS; document.head.appendChild(st); }
+    // 6.6 (docs/UI-PLAN.md 5.3): three tabs, Compare, Fields and pads, Batch run (cards of other modules); "+ Well" and "Share snapshot" in the tool row.
+    // The name of a well in the head of the table opens it. Results without a value in any well take no room until they are asked for.
     function renderPage(body) {
-        if (!body) return;
+        if (!body) return; _pageCss();
         var byId = function (id) { return _hasDoc ? document.getElementById(id) : null; };
         if (byId('pgTitle')) byId('pgTitle').textContent = 'Well Comparison';
         if (byId('pgSub')) byId('pgSub').textContent = 'Key results of every well in this project';
-        var t = table();
-        var h = '<div id="mw_root" data-no-persist="1">';
-        h += '<div class="card"><div class="card-title">Key results per well</div>' +
-             '<div style="overflow-x:auto"><table class="dtable" id="mw_table"><thead><tr><th>Result</th>' +
-             t.wells.map(function (w) { return '<th>' + _esc(w.name) + (w.active ? ' ✓' : '') + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        var t = table(), has = function (c) { return c != null && c !== '' && c !== '—'; }, none = [], all = t.rows.length + 1;
+        var row = function (key, label, c) { var no = !c.some(has); if (no) none.push(label); return '<tr data-row="' + key + '"' + (no ? ' class="is-none"' : '') + '><td>' + _esc(label) + '</td>' + c.map(function (x) { return '<td>' + _esc(x) + '</td>'; }).join('') + '</tr>'; };
+        var rows = t.rows.map(function (r, i) { return row(r.key, r.label, t.cells[i]); }).join('') + row('src', 'Rate source', t.rateSource);
+        var h = '<div id="mw_root" class="mw" data-no-persist="1" data-help="wells"><div class="wts-top"><div class="wts-bar"><span class="is-soft rp-skip" id="mw_msg" role="status"></span><span class="wts-sp"></span>' +
+             '<button type="button" class="wts-b" data-mw-act="snap" title="This table as a read-only page (.html) to send">Share snapshot</button><button type="button" class="wts-b wts-b--main" data-mw-act="new">+ Well</button></div></div><div class="wts-body">';
+        h += '<div class="card" data-wts-pane="compare" data-help="compare"><div class="card-title wts-vh">Key results per well</div>' +
+             (none.length === all ? '<div class="mw-empty rp-skip">No result yet in any well. Open a calculator page and work something out: its key results stand here, one column per well.</div>' : '') +
+             '<div class="mw-wrap"><table class="dtable is-short" id="mw_table" data-no-stack><thead><tr><th>Result</th>' +
+             t.wells.map(function (w) { return w.active ? '<th class="is-active" title="The well that is open">' + _esc(w.name) + ' ✓</th>' : '<th><span role="link" tabindex="0" data-mw-open="' + _esc(w.id) + '" title="Open ' + _esc(w.name) + '">' + _esc(w.name) + '</span></th>'; }).join('') + '</tr></thead><tbody>' +
              // 5.5: the first body row (the report walker keeps body rows; the column heads stay the well names)
-             (t.groups ? '<tr data-row="group"><td>Field / pad</td>' + t.groups.map(function (g) { return '<td>' + _esc(g) + '</td>'; }).join('') + '</tr>' : '');
-        t.rows.forEach(function (r, i) {
-            h += '<tr data-row="' + r.key + '"><td>' + _esc(r.label) + '</td>' + t.cells[i].map(function (c) { return '<td>' + _esc(c) + '</td>'; }).join('') + '</tr>';
-        });
-        h += '<tr data-row="src"><td>Rate source</td>' + t.rateSource.map(function (c) { return '<td>' + _esc(c) + '</td>'; }).join('') + '</tr>';
-        h += '</tbody></table></div>';
-        h += '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">' +
-             t.wells.filter(function (w) { return !w.active; }).map(function (w) {
-                 return '<button type="button" class="btn btn-secondary" data-mw-open="' + _esc(w.id) + '">Open ' + _esc(w.name) + '</button>';
-             }).join('') +
-             '<button type="button" class="btn btn-secondary" data-mw-act="new">New well</button>' +
-             '<button type="button" class="btn btn-primary" data-mw-act="snap">Share snapshot</button></div>' +
-             '<div id="mw_msg" role="status" style="min-height:16px;margin-top:6px;font-size:12px;color:var(--text2)"></div></div>';
+             (t.groups ? '<tr data-row="group"><td>Field / pad</td>' + t.groups.map(function (g) { return '<td>' + _esc(g) + '</td>'; }).join('') + '</tr>' : '') + rows + '</tbody></table></div>' +
+             (none.length ? '<div class="wts-fold mw-none rp-skip"><button type="button" class="wts-fold-b" id="mw_none" aria-expanded="false" data-rp-nosnap title="' + _esc(none.join(', ')) + '"><span class="wts-fold-t">' + none.length + (none.length === 1 ? ' result' : ' results') + ' without a value</span></button></div>' : '') + (t.wells.length > 1 ? '<div class="muted mw-hint rp-skip">The name of a well at the top of its column opens that well.</div>' : '') + '</div>';
         h += _treeCardHtml();
-        h += '<div class="card"><div><b>Notes</b> ✓ marks the active well. Values are each well\'s last saved calculation — ' +
+        h += '<div class="card mw-foot" data-wts-pane="compare">' + _fold('Where the values come from', '<div><b>Notes</b> ✓ marks the active well. Values are each well\'s last saved calculation — ' +
              'open a well and its calculator page to refresh them. The active well\'s values update as you calculate. ' +
              'k and skin come from the PRiSM last fit; rates from Oil &amp; Gas Rate, else Separator QC, else AGA-3. ' +
-             '“Share snapshot” saves this table as a read-only HTML file (no scripts).</div></div>';
-        h += '</div>';
+             '“Share snapshot” saves this table as a read-only HTML file (no scripts).</div>') + '</div>';
+        h += '</div></div>';
         body.innerHTML = h;
-        var root = byId('mw_root');
+        var root = byId('mw_root'), done = function (s) { var m = byId('mw_msg'); if (m) m.textContent = s; };
         if (!root || !root.addEventListener) return;
+        var openWell = function (id) { var r = switchTo(id); if (!r.ok) done(r.message || r.error); };
         root.addEventListener('click', function (e) {
+            var o = e.target && e.target.closest ? e.target.closest('[data-mw-open]') : null; if (o) { openWell(o.getAttribute('data-mw-open')); return; }
             var b = e.target && e.target.closest ? e.target.closest('button') : null;
             if (!b) return;
-            var msg = byId('mw_msg');
-            var open = b.getAttribute('data-mw-open'), act = b.getAttribute('data-mw-act');
-            if (open) { var r = switchTo(open); if (!r.ok && msg) msg.textContent = r.message || r.error; }
+            var act = b.getAttribute('data-mw-act');
+            if (b.id === 'mw_none') { var on = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', on ? 'true' : 'false'); byId('mw_table').classList.toggle('is-short', !on); }
             else if (act === 'new') _uiNew();
-            else if (act === 'snap') share('wells').then(function (r) { var m = byId('mw_msg'); if (m) m.textContent = r.ok ? 'Snapshot saved: ' + r.filename : r.cancelled ? '' : 'Snapshot failed.'; });
+            else if (act === 'snap') share('wells').then(function (r) { done(r.ok ? 'Snapshot saved: ' + r.filename : r.cancelled ? '' : 'Snapshot failed.'); });
             else if (b.hasAttribute('data-mw-tree')) _onTree(body, b);
         });
+        root.addEventListener('keydown', function (e) { var o = (e.key === 'Enter' || e.key === ' ') && e.target.getAttribute ? e.target.getAttribute('data-mw-open') : null; if (o) { e.preventDefault(); openWell(o); } });
         root.addEventListener('change', function (e) {   // 5.5: move selects of the Fields and pads card
             var sl = e.target;
             if (!sl || !sl.getAttribute || !sl.getAttribute('data-mw-move')) return;
             var r = move(sl.getAttribute('data-mw-move'), sl.value || null);
             _treeDone(body, r, r.ok ? 'Moved.' : null);
         });
-        // 5.5 Wave 0: extension cards (G.WTS_wellsPageExt), each in its own container after the built-in cards, in ascending `order`.
+        // 5.5 Wave 0: extension cards (G.WTS_wellsPageExt), each in its own container after the built-in cards, in ascending `order`. 6.6: the tab of each is its
+        // `pane` ('compare', 'tree'), without one it is Batch run, the only card of that kind until now.
+        var host = root.querySelector ? root.querySelector('.wts-body') || root : root, more = 0;
         (Array.isArray(G.WTS_wellsPageExt) ? G.WTS_wellsPageExt.slice() : []).filter(function (x) { return x && typeof x.render === 'function'; })
             .sort(function (x, y) { return (+x.order || 0) - (+y.order || 0); })
-            .forEach(function (x) { var d = document.createElement('div'); d.setAttribute('data-mw-ext', String(x.id || '')); root.appendChild(d); try { x.render(d); } catch (e) { _warn('[WTS_wells] page extension failed: ' + (x.id || '?'), e); } });
+            .forEach(function (x) { var d = document.createElement('div'); d.setAttribute('data-mw-ext', String(x.id || '')); d.setAttribute('data-wts-pane', x.pane || 'batch'); d.setAttribute('data-help', x.pane || 'batch'); if (!x.pane) more++; host.appendChild(d); try { x.render(d); } catch (e) { _warn('[WTS_wells] page extension failed: ' + (x.id || '?'), e); } });
+        var k = G.WTS_ui; if (!k || typeof G.WTS_panes !== 'function' || !root.querySelector || !root.querySelector('.wts-bar')) return;
+        G.WTS_panes(root, { key: 'wells', host: root.querySelector('.wts-bar'), label: 'Well Comparison views', start: 'compare', tabs: [{ id: 'compare', label: 'Compare', title: 'Key results, one column per well', help: 'compare' }, { id: 'tree', label: 'Fields and pads', title: 'Group the wells', help: 'tree' }]
+            .concat(more ? [{ id: 'batch', label: 'Batch run', title: 'Run a file of cases through the calculations', help: 'batch' }] : []) });
+        Array.prototype.slice.call(root.querySelectorAll('section.wts-fold')).forEach(function (f, i) { k.fold(f, { key: 'wells_' + i }); }); k.layout();
     }
 
     // ───────────────────────────────────────────────────────────────

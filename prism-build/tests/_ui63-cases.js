@@ -72,7 +72,7 @@ module.exports = {
   wells: { kit: true, skip: ['example', 'second', 'edge'], own: [
     ['three wells', `var W = window.WTS_wells, put = function (r) { localStorage.setItem('wts_mw_results', JSON.stringify({ v: 1, r: r })); };
       put({ oilgas: { oil: 1820.4, gas: 2410, gor: 1324 }, h2sroe: { x100: 812, x500: 391 }, buildup: { S: 4.2, dS: 1.1, alertCode: 'possible', k: 38 } }); W.rename(W.active(), 'Alpha-7H'); W.create('Beta-2');
-      put({ gasdeliv: { aof: 45210 }, wellkill: { kwf: 10.42 } }); W.create('Gamma <11> re-entry'); var f = W.addNode('field', 'Alpha').id || 'f1', p = W.addNode('pad', 'Pad 1', f).id || 'p1'; W.move('w1', p); W.move('w2', f); window.WTS_nav('home'); window.WTS_nav('wells');`],
+      put({ gasdeliv: { aof: 45210 }, wellkill: { kwf: 10.42 } }); W.create('Gamma-11 re-entry'); var f = W.addNode('field', 'Alpha').id || 'f1', p = W.addNode('pad', 'Pad 1', f).id || 'p1'; W.move('w1', p); W.move('w2', f); window.WTS_nav('home'); window.WTS_nav('wells');`],
     ['cases run', `document.getElementById('bt_text').value = JSON.stringify(window.WTS_calcApi.example()); document.getElementById('bt_run').click();`]] },
   // efficiency and transmissivity x 1.1 are refused; the page then draws a picture with that sentence only, and whether the report takes such a
   // nearly empty picture hangs on its width (in 6.2.1 too)
