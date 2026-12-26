@@ -1199,7 +1199,7 @@
     }
     function _dkOpen() { var e = _byId('wk_dk_on'); return !!(e && e.checked); }
     function _dkToggle() {
-        var on = _dkOpen(), card = _byId('wk_dkcard'), body = _byId('wk_dk_body');
+        var on = _dkOpen(), card = _byId('wk_dkcard'), body = _byId('wk_dk_body'); var what = _byId('wk_dk_what'); if (what) what.style.display = on ? 'none' : '';
         if (card && card.classList) card.classList.toggle('rp-skip', !on);
         if (body && body.style) body.style.display = on ? '' : 'none';
         if (!on) { var r = _byId('wk_dkres'); if (r) { r.innerHTML = ''; r.removeAttribute && r.removeAttribute('data-done'); } }
@@ -1357,6 +1357,10 @@
         var ph = ' placeholder="Kill sheet"';
         return '<div class="card rp-skip" id="wk_dkcard"><div class="card-title">Dynamic Kill</div>' +
             '<div class="fg"><div class="fg-item"><label for="wk_dk_on"><input type="checkbox" id="wk_dk_on"> Open the dynamic kill (kill rate and density to stop a flowing well; provisional)</label></div></div>' +
+            // what the tab is for, while it is empty (6.6)
+            '<div id="wk_dk_what" class="rp-skip">For a well that flows and cannot be shut in: the pump rate and mud weight the string must deliver to stop the flow while it goes on.<br>' +
+            'Needed: the inflow of the well, the path the flow takes to surface, the pipe the kill fluid is pumped through. <b>Take from, Nodal Analysis</b> brings them from its worst case.<br>' +
+            'A screening, not verified against a published example: plan the kill with your well control specialist.</div>' +
             '<div id="wk_dk_body" style="display:none"><div class="fg">' +
             _sel('wk_dk_path', 'Blowout path', [{ v: 'annulus', t: 'Annulus (casing × tubing)' }, { v: 'pipe', t: 'Pipe (tubing or casing bore)' }], 'annulus') +
             _fg('wk_dk_d2', 'Path ID / casing ID, blank = casing below packer (annulus) or tubing (pipe) (in)', '', ' min="0"' + ph) +
@@ -1407,7 +1411,7 @@
     var FORM = {
         res: ['wk_gres', 'wk_dkres', 'wk_res'], width: '480px', out: '410px', uw: 42,
         tabs: [{ id: 'sheet', label: 'Kill sheet' }, { id: 'pump', label: 'Pump schedule' }, { id: 'dynamic', label: 'Dynamic kill' }, { id: 'gradient', label: 'Gradient' }, { id: 'brines', label: 'Brines' }],
-        onTab: function (id, F) { F.out.parentNode.style.setProperty('--wts-in', { sheet: '480px', dynamic: '500px', brines: '100%' }[id] || '370px'); F.root.classList.toggle('wk-two', id === 'sheet' || id === 'dynamic'); if (F.panes) F.after(); },
+        onTab: function (id, F) { F.out.parentNode.style.setProperty('--wts-in', { sheet: 'max(480px,min(540px,46%))', dynamic: '500px', brines: '100%' }[id] || '370px'); F.root.classList.toggle('wk-two', id === 'sheet' || id === 'dynamic'); if (F.panes) F.after(); },
         strip: { title: 'Well & Kill Fluid', cells: [['wk_pres', 'Res. P', 50], ['wk_kwo', 'Kill MW', 0.1], ['wk_spm', 'Pump, spm', 5]] },
         answers: _answers,
         left: [{ tab: 'sheet', el: '#wk_take_box' }, { tab: 'sheet', head: 'Well and fluids', cols: 2, ids: ['wk_tvd', 'wk_ob', 'wk_wf', 'wk_fg', 'wk_ann', 'wk_stvd', 'wk_sfg'] },
@@ -1458,7 +1462,7 @@
         if (s) s.textContent = SUB;
         var btn = function (id) { return '<div class="btn-row"><button class="btn btn-primary" id="' + id + '" onclick="calcWellKill()">Calculate</button></div>'; };
         body.innerHTML =
-            '<div id="wk_root"><style>#wk_take_box,#wk_dk_pullmsg{font-size:12.5px;line-height:1.4}#wk_take_box .btn-row{margin:6px 0 4px}#wk_take_box:empty{display:none}#wk_take_box:empty+.fg-head{margin-top:0}.pgk #wk_root .fg.wts-line+.fg.wts-line,#wk_root.pgk .fg.wts-line+.fg.wts-line{margin-top:3px}#wk_root label[for=wk_dk_on]{display:inline-flex;min-height:28px;gap:8px;align-items:center;cursor:pointer}#wk_root label[for=wk_dk_on]::before{order:2}' +
+            '<div id="wk_root"><style>#wk_take_box,#wk_dk_pullmsg{font-size:12.5px;line-height:1.4}#wk_dk_what{font-size:12.5px;line-height:1.5;color:var(--text2);margin:2px 0 6px}#wk_dk_what b{color:var(--text)}#wk_take_box .btn-row{margin:6px 0 4px}#wk_take_box:empty{display:none}#wk_take_box:empty+.fg-head{margin-top:0}.pgk #wk_root .fg.wts-line+.fg.wts-line,#wk_root.pgk .fg.wts-line+.fg.wts-line{margin-top:3px}#wk_root label[for=wk_dk_on]{display:inline-flex;min-height:28px;gap:8px;align-items:center;cursor:pointer}#wk_root label[for=wk_dk_on]::before{order:2}' +
             '#wk_lim{display:flex;flex-direction:column}#wk_lim>.wk-fr{order:2}#wk_root.pgk .wk-fr{margin:8px 0 0}.wk-seg{margin:0 0 6px}#wk_root .dtable :is(td,th){padding:3px 6px}#wk_root :is(.wk-sch,#wk_dkres) .dtable td{white-space:nowrap}' +
             // two columns of fields in 500 px; a list with long words has a line of its own
             '.main:not([data-w=s]) #wk_root.wk-two .fg.wts-line.pgk-cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr);--wts-fw:88px}#wk_root .pgk-cols>:is(.pgk-long,.wk-long){grid-column:1/-1}#wk_root .wk-long:not(.wk-area){grid-template-columns:minmax(0,1fr) minmax(0,2.1fr)}#wk_root .wk-long input[type=text]{width:100%}#wk_root .fg-item.wk-tick{display:block;grid-column:1/-1;padding:2px 0 6px}#wk_kfbox{flex:1.6 1 335px}#wk_lim:not(.pgk-wide){flex:1 1 250px}#wk_root.pgk .wts-line>.fg-item.pgk-long{grid-template-columns:minmax(0,1fr) minmax(0,2.1fr)}.main[data-w=s] #wk_root.pgk .wts-line>.fg-item.pgk-long{grid-template-columns:minmax(0,1fr) minmax(0,3fr)}</style><div class="cols-2">' +
