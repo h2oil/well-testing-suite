@@ -4,7 +4,6 @@
 //               'route/*' = the tabs a page still draws itself, when they are longer than the page as it opens. No limit with all folds open.
 //   known       findings a page may still have until it gets its new form, by kind, with their number: one more fails, and a lane takes the lines of its page out.
 //               Not listed here and never let through: a page too wide, a control outside its card, a number that does not fit its field, a title that is cut.
-//               'stretched' of welldyn: its drawings keep the size of their first drawing when the window changes, in 6.2.1 too
 //   firstField  presses of Tab from ? to the first field of a page
 //   tasks       clicks on the way to a thing
 'use strict';
@@ -44,7 +43,8 @@ module.exports = {
     oilipr: { '1440x900': 1.1, '1280x720': 1.3, '1366x768': 1.3, '1366x633': 1.5 },
     gasdeliv: { '1440x900': 1.7, '1280x720': 2.1, '1366x768': 1.9, '1366x633': 2.3 },
     gaslift: { '1440x900': 2.8, '1280x720': 3.5, '1366x768': 3.5, '1366x633': 3.8 },
-    welldyn: { '1440x900': 3.5, '1280x720': 5, '1366x768': 5, '1366x633': 5.6 },
+    // welldyn, lane E1 (6.5): three tabs on one screen; at 1366x633 Results is longer with a long run on the page
+    ...Object.fromEntries(['welldyn', 'welldyn/live', 'welldyn/setup', 'welldyn/results', 'welldyn/*'].map((k) => [k, { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.2 }])),
     buildup: { '1440x900': 1.9, '1280x720': 2.5, '1366x768': 2.5, '1366x633': 2.9 },
     schematic: { '1440x900': 1.1, '1280x720': 1.2, '1366x768': 1.2, '1366x633': 1.2 },
     // schematic, lane D: the tab Report scrolls (4.2). The small tabs (row, checks, the sections of Well data) are opened after the last big one, so they are looked at
@@ -115,7 +115,7 @@ module.exports = {
       historian: { small: 31 },
       home: { small: 8 },
       hydrate: { small: 48 },
-      integrity: { small: 146 },      // 6.4 looks once more, at 844x390 with the help open: this page, modbus, proving and welldyn have a few more findings by that, in release 6.3 the same number
+      integrity: { small: 146 },      // 6.4 looks once more, at 844x390 with the help open: this page, modbus and proving have a few more findings by that, in release 6.3 the same number
       modbus: { small: 166 },
       oilipr: { small: 4 },
       prism: { small: 5 },      // the buttons of the plot switch: 34 px in their box of 36 px
@@ -127,7 +127,6 @@ module.exports = {
       seprate: { small: 3 },
       units: { small: 1 },
       vdrop: { small: 4 },
-      welldyn: { small: 35, stretched: 21 },
       wellos: { small: 11 },
       wellperf: { small: 67 },
       wells: { small: 1 },
@@ -138,7 +137,7 @@ module.exports = {
       help: { covered: 14 },
       integrity: { 'far first field': 1 },
       modbus: { 'far first field': 1 },
-      welldyn: { 'far first field': 1 },
+      welldyn: { 'far first field': 1 },      // as for wts: the bar of a running model stands before the values
       wellos: { 'far first field': 1 },
       wellperf: { 'far first field': 1, covered: 22 },
       wells: { 'far first field': 1 },
@@ -171,5 +170,12 @@ module.exports = {
     { name: 'Save the project on the phone', route: 'aga3', size: '390x844', touch: 1, clicks: 2, do: [{ click: '#pgMoreBtn' }, { click: '[data-act=save]', wait: 400 }], check: '__out.some((x) => /\\.h2oilproj$/.test(x))' },
     { name: 'Metric on the phone', route: 'aga3', size: '390x844', touch: 1, clicks: 2, do: [{ click: '#pgMoreBtn' }, { click: '#wts_units_metric' }], check: 'WTS_units.getSystem() === "metric"' },
     { name: 'A page from the dashboard of the phone', route: 'home', size: '390x844', touch: 1, clicks: 2, do: [{ click: '.dash-sec[data-group^=Metering] .dash-group-b' }, { click: '.dash-card[data-id=choke]', wait: 200 }], check: 'document.getElementById("pgTitle").textContent.indexOf("Dual Choke") === 0' },
+    // ── welldyn (lane E1): the page as _ui63-cases.js leaves it: the gas well has loaded up and stands shut in at 2 h 30 ──
+    { name: 'Open the well again', route: 'welldyn', clicks: 1, do: [{ click: '#wd_shut', wait: 200 }], check: 'WTS_welldyn_page.sim().state.t > 0 && document.getElementById("wd_shut").textContent.trim() === "Shut in"' },
+    { name: 'Separator pressure', route: 'welldyn', clicks: 1, do: [{ click: '#wd_psep' }, { type: '750' }, { key: 'Enter', wait: 200 }], check: 'WTS_welldyn_page.sim().state.psep_psig === 750' },
+    { name: 'A new run, played', route: 'welldyn', clicks: 3, do: [{ pick: ['#wd_preset', 'foamer'], wait: 200 }, { click: '[data-act=askyes]', wait: 300 }, { click: '#wd_play', wait: 700 }], check: 'WTS_welldyn_page.state().playing && WTS_welldyn_page.sim().state.t < 1800' },
+    { name: 'A bean at a later time', route: 'welldyn', clicks: 4, do: [{ click: '[data-wts-tab=setup]', wait: 200 }, { click: '#wd_ev_t' }, { type: '3' }, { click: '#wd_ev_v' }, { type: '24' }, { click: '[data-act=evadd]', wait: 200 }], check: 'WTS_welldyn_page.state().events.some((e) => e.t === 10800 && e.args.bean64 === 24)' },
+    { name: 'Read the checks of a run', route: 'welldyn', clicks: 1, do: [{ click: '[data-wts-tab=results]', wait: 200 }], check: 'document.getElementById("wd_rverd").getBoundingClientRect().bottom < innerHeight && /Mass balance/.test(document.getElementById("wd_rverd").textContent)' },
+    { name: 'The wellbore and then the charts on the phone', route: 'welldyn', size: '390x844', touch: 1, clicks: 1, do: [{ click: '#wd_showh button:has-text("Charts")', wait: 200 }], check: 'document.getElementById("wd_cv_rates").getClientRects().length > 0' },
   ],
 };

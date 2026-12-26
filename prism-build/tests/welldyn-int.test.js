@@ -63,7 +63,7 @@ module.exports = [
       const S = P(app).sim().state;
       assert.strictEqual(S.well.state, 'loading', 'loading after the choke-back: ' + st.join(' → '));
       assert.ok(S.loading.ratio < 0.8, 'rate below the critical rate: ' + S.loading.ratio);
-      app.el('wd_bean').value = '32'; app.el('wd_bean_go').click();
+      app.input('wd_bean', '32'); app.el('wd_bean_go').click();
       playTo(app, 8 * 3600);
       const k = st.indexOf('unloading');
       assert.ok(k > st.indexOf('loading'), 'unloading after the bean-up: ' + st.join(' → '));

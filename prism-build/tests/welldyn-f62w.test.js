@@ -14,6 +14,10 @@ const selText = (app) => { const s = app.el('wd_preset'); return txt(Array.from(
 const pick = (app, k) => { const s = app.el('wd_preset'); s.value = k; app.fire(s, 'change'); app.flush(30); };
 const run = (app, s) => { P(app).sim().run(s, {}); };
 
+// 6.5: the question of the message line; the reason of an old result (it stands in the title of the page and on the result boxes, and Reset is orange)
+const ask = (app) => { const b = app.find('[data-act="askyes"]'); return b ? txt(app.el('wd_banner')) : ''; };
+const old = (app) => (app.el('wd_rsum').classList.contains('wts-old') ? app.win.WTS_ui.staleWhy() : '');
+
 module.exports = [
   {
     name: 'F62W-6 Gas example, then ESP example: the separator box shows the 100 psig of the run, not the 800 psig left from before; Hz and lift gas as well',
@@ -53,11 +57,11 @@ module.exports = [
       pick(app, 'cycle'); assert.deepStrictEqual(evs(app).map((e) => e[1]), ['cycle'], 'without Apply'); assert.strictEqual(P(app).sim().opts.events[0].type, 'cycle', 'the simulator has it');
       app.input(app.el('wd_ev_t'), '5'); app.el('wd_ev_type').value = 'bean'; app.input(app.el('wd_ev_v'), '16'); app.click(app.find('[data-act="evadd"]'));
       assert.strictEqual(selText(app), 'Intermittent (events edited)');
-      const cf = app.win.confirm; let asked = ''; app.win.confirm = (m) => { asked = String(m); return false; };
-      pick(app, 'beanup'); assert.ok(/events you entered are replaced/.test(asked), asked);
+      // 6.5: the question stands in the message line of the page, with its two answers
+      pick(app, 'beanup'); assert.ok(/^Load Bean-up steps\? .*[Tt]he events you entered/.test(ask(app)), ask(app));
+      app.click(app.find('[data-act="askno"]')); assert.strictEqual(ask(app), '');
       assert.strictEqual(app.el('wd_preset').value, 'cycle', 'kept'); assert.strictEqual(evs(app).length, 2);
-      app.win.confirm = () => true; pick(app, 'beanup'); assert.strictEqual(selText(app), 'Bean-up steps'); assert.strictEqual(evs(app).length, 3);
-      app.win.confirm = cf;
+      pick(app, 'beanup'); app.click(app.find('[data-act="askyes"]')); assert.strictEqual(selText(app), 'Bean-up steps'); assert.strictEqual(evs(app).length, 3);
       // leaving and coming back keeps the truth
       app.flush(1000); go(app, 'home'); go(app, 'welldyn'); assert.strictEqual(selText(app), 'Bean-up steps'); assert.strictEqual(evs(app).length, 3);
     },
@@ -78,10 +82,10 @@ module.exports = [
     wp: WP,
     run(app, assert) {
       example(app, 'gas'); go(app, 'welldyn'); run(app, 60); app.click(app.el('wd_step'));
-      const ban = () => txt(app.el('wd_banner')), temp = (v) => { app.el('wd_temp').value = v; app.fire(app.el('wd_temp'), 'change'); app.flush(20); };
-      temp('relax'); assert.ok(/scenario settings changed/.test(ban())); temp('frozen'); assert.strictEqual(ban(), '');
+      const ban = () => old(app), temp = (v) => { app.el('wd_temp').value = v; app.fire(app.el('wd_temp'), 'change'); app.flush(20); };
+      temp('relax'); assert.strictEqual(ban(), 'Changed after this run: Temperature'); assert.ok(app.el('wd_rsum').classList.contains('wts-old') && /Reset to apply/.test(txt(app.el('wd_reset')))); temp('frozen'); assert.strictEqual(ban(), '');
       app.input(app.el('wd_ev_t'), '1'); app.el('wd_ev_type').value = 'bean'; app.input(app.el('wd_ev_v'), '16'); app.click(app.find('[data-act="evadd"]'));
-      go(app, 'home'); go(app, 'welldyn'); assert.ok(!/settings changed/.test(ban()), ban());
+      go(app, 'home'); go(app, 'welldyn'); assert.strictEqual(ban(), '');
     },
   },
   {
@@ -89,10 +93,10 @@ module.exports = [
     wp: WP,
     run(app, assert) {
       example(app, 'esp'); go(app, 'welldyn');
-      assert.ok(app.el('wd_bean').disabled && app.el('wd_bean_go').disabled); assert.ok(/no surface choke/.test(app.el('wd_bean').title)); assert.strictEqual(app.el('wd_bean').value, 'none');
+      assert.ok(app.el('wd_bean').readOnly && app.el('wd_bean').value === '' && app.el('wd_bean').placeholder === 'no choke'); assert.ok(/no surface choke/.test(app.el('wd_bean').closest('.fg-item').title), app.el('wd_bean').closest('.fg-item').title);      // 6.5: read-only, not switched off: a switched-off field is not saved
       example(app, 'gas'); go(app, 'welldyn');
       if (app.find('[data-act="rebuild"]')) app.click(app.find('[data-act="rebuild"]'));
-      assert.ok(!app.el('wd_bean').disabled && !app.el('wd_bean_go').disabled); assert.strictEqual(+app.el('wd_bean').value, P(app).sim().state.bean64); assert.ok(!app.find('#wd_bean option[value="none"]'));
+      assert.ok(!app.el('wd_bean').readOnly); assert.strictEqual(+app.el('wd_bean').value, P(app).sim().state.bean64);
     },
   },
   {
@@ -120,12 +124,12 @@ module.exports = [
     wp: WP,
     run(app, assert) {
       const W = app.win; example(app, 'gas'); go(app, 'welldyn'); pick(app, 'beanup'); run(app, 4000); app.click(app.el('wd_step')); const file = JSON.stringify(P(app).runFile(false));
-      W.confirm = () => true; pick(app, 'shutin'); assert.strictEqual(selText(app), 'Shut-in build-up');
+      pick(app, 'shutin'); app.click(app.find('[data-act="askyes"]')); assert.strictEqual(selText(app), 'Shut-in build-up');
       P(app).load(file); app.flush(30);
       const evTxt = () => txt(app.el('wd_evbody')), rep = () => JSON.stringify(W.WTS_reportModel.page());
       assert.strictEqual(selText(app), 'Replay file (Bean-up steps)'); assert.ok(!/Shut in/.test(evTxt()) && (evTxt().match(/Bean/g) || []).length === 2, evTxt());
       assert.ok(/Replay file \(Bean-up steps\)/.test(rep()) && !/Shut-in build-up/.test(rep()) && !/"Preset","Shut/.test(rep()));
-      app.input(app.el('wd_ev_t'), '9'); app.el('wd_ev_type').value = 'open'; app.click(app.find('[data-act="evadd"]')); assert.ok(/A replay file is open/.test(txt(app.el('wd_note'))), txt(app.el('wd_note')));
+      app.input(app.el('wd_ev_t'), '9'); app.el('wd_ev_type').value = 'open'; app.click(app.find('[data-act="evadd"]')); assert.ok(/A replay file is open/.test(P(app).state().note), P(app).state().note);
       app.flush(1000); go(app, 'home'); go(app, 'welldyn'); assert.strictEqual(selText(app), 'Replay file (Bean-up steps)');
       app.click(app.find('[data-act="closerun"]')); app.flush(30);
       assert.strictEqual(selText(app), 'Shut-in build-up'); assert.deepStrictEqual(evs(app).map((e) => [e[0], e[1]]), [[2, 'shutin']]); assert.ok(/Shut-in build-up/.test(rep()));
@@ -138,15 +142,15 @@ module.exports = [
     run(app, assert) {
       example(app, 'gas'); go(app, 'welldyn');
       const add = (h, type, v) => { app.input(app.el('wd_ev_t'), h); app.el('wd_ev_type').value = type; app.input(app.el('wd_ev_v'), v || ''); app.click(app.find('[data-act="evadd"]')); };
-      let asked = 0; app.win.confirm = () => { asked++; return true; };
+      // 6.5: the question is the message line
       pick(app, 'shutin'); add('5', 'open'); assert.strictEqual(selText(app), 'Shut-in build-up (events edited)');
       app.click(app.findAll('[data-act="evdel"]')[1]); assert.deepStrictEqual(evs(app).map((e) => [e[0], e[1]]), [[2, 'shutin']]); assert.strictEqual(selText(app), 'Shut-in build-up');
-      app.click(app.el('wd_reset')); app.flush(30); asked = 0; pick(app, 'cycle'); assert.strictEqual(asked, 0, 'nothing of yours is lost: no question');
+      app.click(app.el('wd_reset')); app.flush(30); pick(app, 'cycle'); assert.strictEqual(ask(app), '', 'nothing of yours is lost: no question');
       pick(app, 'steady'); run(app, 60); app.click(app.el('wd_step'));
-      const cells = (v) => { app.input(app.el('wd_cells'), v); app.fire(app.el('wd_cells'), 'change'); app.flush(20); }, ban = () => txt(app.el('wd_banner'));
-      cells('80'); assert.ok(/settings changed/.test(ban())); add('5', 'bean', '16'); assert.ok(/settings changed/.test(ban()), 'the event does not hide the changed setting');
-      cells('60'); assert.strictEqual(P(app).state().settingsStale, false); assert.ok(!/settings changed/.test(ban()), ban());
-      go(app, 'home'); go(app, 'welldyn'); assert.ok(!/settings changed/.test(ban()), ban());
+      const cells = (v) => { app.input(app.el('wd_cells'), v); app.fire(app.el('wd_cells'), 'change'); app.flush(20); }, ban = () => old(app);
+      cells('80'); assert.strictEqual(ban(), 'Changed after this run: Grid cells'); add('5', 'bean', '16'); assert.strictEqual(ban(), 'Changed after this run: Grid cells', 'the event does not hide the changed setting');
+      cells('60'); assert.strictEqual(P(app).state().settingsStale, false); assert.strictEqual(ban(), '');
+      go(app, 'home'); go(app, 'welldyn'); assert.strictEqual(ban(), '');
     },
   },
   // ── repair round 2 ──
@@ -165,7 +169,7 @@ module.exports = [
     wp: WP,
     run(app, assert) {
       for (const [ex, key, why] of [['gl', 'glunload', /Lift gas .*the well has no gas lift/], ['esp', 'espstart', /ESP .*the well has no ESP/]]) {
-        example(app, ex); go(app, 'welldyn'); pick(app, key); app.flush(1000);
+        example(app, ex); go(app, 'welldyn'); pick(app, key); if (ask(app)) app.click(app.find('[data-act="askyes"]')); app.flush(1000);
         assert.ok(!/Not used in this run/.test(txt(app.el('wd_banner'))), 'used on its own well');
         example(app, 'oil'); go(app, 'welldyn'); if (app.find('[data-act="rebuild"]')) app.click(app.find('[data-act="rebuild"]')); app.flush(30);
         assert.ok(/⚠ Not used in this run/.test(txt(app.el('wd_banner'))) && why.test(txt(app.el('wd_banner'))), txt(app.el('wd_banner')));

@@ -66,6 +66,9 @@ function open(app, k) {
   return app.el('wd_root');
 }
 const P = (app) => app.win.WTS_welldyn_page;
+// 6.5: the rows of the menus (Save ▾, PDF ▾, Send to ▾, More ▾) are made when a menu opens; the page's hook gives them by name
+const menuRow = (app, which, id) => { const r = P(app).rows(which).filter((x) => x.id === id)[0]; if (r && !r.why) r.run(); return r; };
+const note = (app) => String(P(app).state().note || '');
 function play(app, frames, dtMs) { P(app).play(); let ts = 1000; for (let i = 0; i < (frames || 30); i++) { ts += (dtMs || 50); P(app).frame(ts); } P(app).pause(); }
 function leave(app) { P(app).pause(); app.hook.nav('home'); app.flush(30); }
 
@@ -125,10 +128,10 @@ module.exports = [
       const sc = JSON.parse(app.storage.getItem('wts_page_wellperf')); sc.f.wp_pr = 3200; app.storage.setItem('wts_page_wellperf', JSON.stringify(sc));
       open(app, null);
       assert.strictEqual(P(app).sim().M.res.pr, 3000, 'the recorded run keeps its frozen model');
-      assert.match(txt(app.el('wd_banner')), /The well model changed in Well Performance/);
+      assert.match(txt(app.el('wd_banner')), /The well model changed in Nodal Analysis/);
       app.click(app.find('#wd_banner [data-act="rebuild"]'));
       assert.strictEqual(P(app).sim().M.res.pr, 3200, 'the new p̄r is read');
-      assert.match(txt(app.el('wd_model')), /✓ from Well Performance/);
+      assert.match(txt(app.el('wd_model')), /✓ from Nodal Analysis/);
       leave(app); fresh(app);
     },
   },
@@ -161,7 +164,7 @@ module.exports = [
       app.fire('document', 'wts:wellperf-model-changed', { keys: ['dyn'] });
       assert.ok(!/well model changed/.test(txt(app.el('wd_banner'))), 'dyn ignored');
       app.fire('document', 'wts:wellperf-model-changed', { keys: ['survey'] });
-      assert.match(txt(app.el('wd_banner')), /The well model changed in Well Performance/);
+      assert.match(txt(app.el('wd_banner')), /The well model changed in Nodal Analysis/);
       assert.strictEqual(P(app).sim(), sim, 'the run is kept');
       app.click(app.find('#wd_banner [data-act="rebuild"]'));
       assert.ok(P(app).sim() !== sim && P(app).sim().state.t === 0 && !/well model changed/.test(txt(app.el('wd_banner'))), 'rebuilt');
@@ -183,9 +186,9 @@ module.exports = [
       leave(app);
       const sc = JSON.parse(app.storage.getItem('wts_page_wellperf')); delete sc.f.wp_pr; app.storage.setItem('wts_page_wellperf', JSON.stringify(sc));
       open(app, null);
-      assert.match(txt(app.el('wd_banner')), /Set up this well in Well Performance first: average reservoir pressure p̄r needed/);
+      assert.match(txt(app.el('wd_banner')), /Set up this well in Nodal Analysis first: average reservoir pressure p̄r needed/);
       assert.ok(app.find('#wd_banner [data-act="gowp"]'), 'a link to Well Performance');
-      assert.match(txt(app.el('wd_model')), /✗ set up in Well Performance/);
+      assert.match(txt(app.el('wd_model')), /✗ set up in Nodal Analysis/);
       assert.strictEqual(app.consoleErrors().length, 0);
       leave(app); fresh(app);
     },
@@ -247,8 +250,10 @@ module.exports = [
     run(app, assert, ctx) {
       app = app0(ctx, { slow: 20 }); fresh(app);
       open(app);
-      assert.deepStrictEqual(Array.from(app.el('wd_speed').options).map((o) => o.value), ['1', '10', '60', '300', '1000']);
-      app.change('wd_speed', '1000');
+      // 6.5: the speed is a switch, one press
+      const sp = app.findAll('#wd_speed button').filter((b) => /^×\d+$/.test(txt(b)));
+      assert.deepStrictEqual(sp.map(txt).filter((x, i, a) => a.indexOf(x) === i), ['×1', '×10', '×60', '×300', '×1000']);
+      app.click(sp.filter((b) => txt(b) === '×1000')[0]);
       assert.strictEqual(app.storage.getItem('wtspref_wd_speed'), '1000');
       app.key('wd_root', '-'); assert.strictEqual(P(app).state().speed, 300);
       app.key('wd_root', '+'); assert.strictEqual(P(app).state().speed, 1000);
@@ -283,13 +288,13 @@ module.exports = [
       leave(app);
       // gas well: foamer
       open(app, 'gas');
-      assert.ok(app.el('wd_foam_w').style.display !== 'none', 'foamer shown for a gas well');
-      app.click('wd_foam_on'); P(app).step();
+      assert.ok(!app.el('wd_foam_w').hidden, 'foamer shown for a gas well');
+      app.input('wd_foam', '1000'); app.click('wd_foam_on'); P(app).step();      // 6.5: 0 = no foamer, any other number switches it on
       assert.strictEqual(P(app).rec().events().slice(-1)[0].type, 'foamer');
       leave(app);
       // gas lift: lift-gas rate
       open(app, 'gl');
-      assert.ok(app.el('wd_lift_gl').style.display !== 'none' && app.el('wd_lift_esp').style.display === 'none');
+      assert.ok(!app.el('wd_lift_gl').hidden && app.el('wd_lift_esp').hidden);
       app.input('wd_glq', '900'); app.click('wd_lift_go'); P(app).step();
       const e = P(app).rec().events().slice(-1)[0];
       assert.strictEqual(e.type, 'gl'); assert.strictEqual(e.args.qinj_Mscfd, 900);
@@ -322,7 +327,7 @@ module.exports = [
       // with a note and scheduled a lift event the well cannot take); the static-start lift presets on wells with the lift (open at t = 0, then
       // the lift command, WD4) are covered by welldyn-lift
       r = PR('glunload'); assert.ok(r.ok === false && r.code === 'RANGE', 'gas-lift preset refused on a natural-flow well');
-      assert.match(P(app).state().note, /^Preset not applied: This well has no gas lift/);
+      assert.match(P(app).state().note, /^Scenario not loaded: This well has no gas lift/);
       assert.ok(!P(app).state().events.some((e) => e.type === 'gl'), 'no lift event scheduled');
       r = PR('espstart'); assert.ok(r.ok === false && r.code === 'RANGE' && /no ESP/.test(P(app).state().note), 'ESP preset refused');
       r = PR('steady'); assert.strictEqual(r.events.length, 0); assert.strictEqual(app.el('wd_start').value, 'steady');
@@ -348,7 +353,7 @@ module.exports = [
       assert.ok(!/Shut in/.test(txt(app.el('wd_evbody'))));
       play(app, 25, 100);                                  // 25 × 0.1 s × 60 → 150 s
       app.input('wd_ev_t', '0.01'); app.click(app.find('[data-act="evadd"]'));
-      assert.match(txt(app.el('wd_note')), /Events in the past cannot be added/);
+      assert.match(note(app), /Events in the past cannot be added/);
       assert.strictEqual(P(app).state().events.length, 1);
       app.input('wd_ev_t', '1'); app.select('wd_ev_type', 'shutin'); app.click(app.find('[data-act="evadd"]'));
       assert.strictEqual(P(app).state().events.length, 2);
@@ -372,11 +377,13 @@ module.exports = [
       assert.strictEqual(P(app).sim().state.t, tEnd, 'engine untouched');
       assert.match(txt(app.el('wd_kpis')), /0:05:00/);
       assert.match(txt(app.el('wd_kpis')), /recorded moment/);
-      assert.ok(app.el('wd_cont').style.display !== 'none', 'Continue shown');
+      assert.ok(!app.el('wd_cont').hidden, 'Continue shown');
       assert.match(app.el('wd_scrub').getAttribute('aria-valuetext'), /^5 min — /);
-      const n0 = app.dialogs.length;
+      // 6.5: the button asks in its own text and wants a second press
       app.click('wd_cont');
-      assert.ok(app.dialogs.length > n0 && /Continue from 0:05:00/.test(app.dialogs[app.dialogs.length - 1].message), 'confirmed (later data exist)');
+      assert.match(txt(app.el('wd_cont')), /Press again: the run after 0:05:00 goes/, 'asked (later data exist)');
+      assert.strictEqual(P(app).sim().state.t, tEnd, 'nothing cut off yet');
+      app.click('wd_cont');
       assert.strictEqual(P(app).sim().state.t, 300); assert.ok(P(app).rec().span()[1] <= 300);
       assert.strictEqual(P(app).state().scrubT, null);
       assert.strictEqual(P(app).rec().events().length, 0, 'the later shut-in left the log');
@@ -417,8 +424,8 @@ module.exports = [
     run(app, assert, ctx) {
       app = app0(ctx); fresh(app);
       open(app); P(app).sim().run(1800);
-      app.click(app.find('[data-act="csvopen"]'));
-      assert.ok(app.el('wd_csvbox').style.display !== 'none');
+      menuRow(app, 'export', 'csvopen');
+      assert.ok(!app.el('wd_csvbox').hidden);
       app.findAll('#wd_csvcols input').forEach((c) => { c.checked = ['thp', 'qL'].indexOf(c.getAttribute('data-col')) !== -1; });
       app.input('wd_csv_from', '0.1'); app.input('wd_csv_to', '0.3'); app.input('wd_csv_every', '120');
       const nd = app.downloads.length;
@@ -431,7 +438,7 @@ module.exports = [
       assert.ok(rows.length >= 5 && rows.length <= 7 && +rows[0].split(',')[0] === 360, 'range and every: ' + rows.map((r) => r.split(',')[0]).join(' '));
       assert.strictEqual(app.storage.getItem('wtspref_wd_cols'), 'thp,qL');
       app.click(app.find('[data-act="csvclose"]'));
-      assert.strictEqual(app.el('wd_csvbox').style.display, 'none');
+      assert.strictEqual(app.el('wd_csvbox').hidden, true);
       leave(app); fresh(app);
     },
   },
@@ -442,7 +449,7 @@ module.exports = [
       app = app0(ctx); fresh(app);
       open(app); P(app).sim().run(1200);
       const nd = app.downloads.length;
-      app.click(app.find('[data-act="saverun"]'));
+      menuRow(app, 'file', 'saverun');
       const d = app.downloads[nd];
       assert.ok(d && /\.wdrun$/.test(d.filename) && d.type === 'application/json', 'saved: ' + (d && d.filename));
       const run = JSON.parse(d.content);
@@ -458,12 +465,12 @@ module.exports = [
       assert.match(txt(app.el('wd_banner')), /Replay of "<img/);
       assert.ok(P(app).state().scrubT === 1200 && /0:20:00/.test(txt(app.el('wd_kpis'))), 'shown at its end');
       assert.ok(app.el('wd_play').disabled, 'a replay is not played; Continue from here or Re-run');
-      P(app).scrub(600); app.click('wd_cont');
+      P(app).scrub(600); app.click('wd_cont'); app.click('wd_cont');      // 6.5: the first press asks
       assert.ok(P(app).sim() && P(app).sim().state.t === 600, 'continued from the file snapshot');
       app.click(app.find('[data-act="closerun"]'));
       assert.strictEqual(P(app).state().run, null);
       const bad = P(app).load('{"format":"other"}');
-      assert.ok(!bad.ok && /could not be opened/.test(txt(app.el('wd_note'))));
+      assert.ok(!bad.ok && /could not be opened/.test(note(app)));
       leave(app); fresh(app);
     },
   },
@@ -476,7 +483,7 @@ module.exports = [
       P(app).scenario('beanup'); P(app).sim().run(600);
       app.input('wd_case_name', 'Bean-up <b>');
       app.click(app.find('[data-act="casesave"]'));
-      assert.match(txt(app.el('wd_note')), /Case "Bean-up <b>" saved with this well/);
+      assert.match(note(app), /Case "Bean-up <b>" saved with this well/);
       const M = app.win.WTS_wp_model.read();
       assert.strictEqual(M.dyn.cases.length, 1);
       assert.ok(M.dyn.cases[0].summary && M.dyn.cases[0].events.length === 3);
@@ -487,6 +494,8 @@ module.exports = [
       app.click(app.find('#wd_cases [data-act="caseload"]'));
       assert.strictEqual(P(app).state().events.length, 3, 'events back');
       assert.strictEqual(app.el('wd_dur').value, '4');
+      app.click(app.find('#wd_cases [data-act="casedel"]'));
+      assert.strictEqual(app.win.WTS_wp_model.read().dyn.cases.length, 1, '6.5: the first press asks');
       app.click(app.find('#wd_cases [data-act="casedel"]'));
       assert.strictEqual(app.win.WTS_wp_model.read().dyn.cases.length, 0);
       leave(app); fresh(app);
@@ -517,20 +526,20 @@ module.exports = [
       app = app0(ctx); fresh(app);
       const labels = () => app.findAll('#wd_kpis .kpi-l').map(txt);
       open(app, 'oil');
-      assert.deepStrictEqual(labels(), ['Well state', 'Liquid rate', 'THP', 'BHP', 'Liquid in the well', 'Time']);
+      assert.deepStrictEqual(labels(), ['State', 'Liquid rate', 'THP', 'BHP', 'Liquid in well', 'Time']);
       leave(app);
       open(app, 'gas');
-      assert.deepStrictEqual(labels(), ['Well state', 'Gas rate', 'THP', 'BHP', 'Rate / critical rate', 'Liquid in the well', 'Time']);
+      assert.deepStrictEqual(labels(), ['State', 'Gas', 'THP', 'BHP', 'Rate / critical', 'Liquid in well', 'Time']);
       const kk = app.findAll('#wd_kpis .kpi')[4];
-      assert.match(txt(kk), /vertical .* Belfroid/);
-      assert.ok(!/in use/.test(txt(kk)), 'Belfroid off by default');
+      assert.match(kk.title, /vertical .* Belfroid/, '6.5: both q_c stand in the tooltip of the tile');
+      assert.ok(!/in use/.test(kk.title), 'Belfroid off by default');
       leave(app);
       open(app, 'gl');
-      assert.ok(labels().indexOf('Casing pressure') !== -1);
+      assert.ok(labels().indexOf('Casing P') !== -1);
       leave(app);
       open(app, 'esp');
       assert.ok(labels().indexOf('Pump intake') !== -1);
-      assert.ok(app.el('wd_lift_esp').style.display !== 'none');
+      assert.ok(!app.el('wd_lift_esp').hidden);
       app.findAll('#wd_kpis').forEach((e) => assert.ok(!BAD.test(txt(e)), txt(e)));
       leave(app); fresh(app);
     },
@@ -583,7 +592,7 @@ module.exports = [
         assert.ok(k.indexOf(U.CATEGORIES.pressureG.metric.label) !== -1 && k.indexOf(U.CATEGORIES.liquidRate.metric.label) !== -1, 'metric KPIs: ' + k);
         assert.ok(!/psig|STB\/d/.test(k), 'no field labels');
         assert.ok(txt(app.el('wd_rsum')).indexOf(U.CATEGORIES.pressure.metric.label) !== -1);
-        app.click(app.find('[data-act="csvopen"]'));
+        menuRow(app, 'export', 'csvopen');
         // 4.7 (audit welldyn-07): the CSV units default to "Same as the page" — the CSV follows the switch to Metric
         // without a selection (before: the select kept 'field' from the visit that built it)
         assert.strictEqual(app.el('wd_csv_unit').value, 'page', 'default: same as the page');
@@ -631,7 +640,8 @@ module.exports = [
       assert.ok(P(app).state().scrubT !== null, '← scrubs back');
       app.key('wd_root', ']'); assert.strictEqual(P(app).state().tab, 'press');
       app.key('wd_root', '['); assert.strictEqual(P(app).state().tab, 'rates');
-      app.key('wd_root', 's'); assert.strictEqual(txt(app.el('wd_shut')), 'Open');
+      app.key('wd_root', 's'); assert.strictEqual(txt(app.el('wd_shut')), 'Shut in', '6.5: nothing is set while a past moment is looked at'); assert.match(note(app), /You look at/);
+      app.key('wd_root', 'End'); app.key('wd_root', 's'); assert.strictEqual(txt(app.el('wd_shut')), 'Open');
       assert.ok(app.findAll('#wd_tabs [role="tab"]').length === 7);
       // PG23b (review fix, WCAG 2.1.4): on a focused chart tab, S does not shut in and the arrows move between the tabs (roving tabindex);
       // a focused toolbar button ignores the character shortcuts
@@ -643,26 +653,29 @@ module.exports = [
       app.key('wd_tab_press', 'End'); assert.strictEqual(P(app).state().tab, 'close', 'End → the last tab');
       app.key('wd_tab_close', 'Home'); assert.strictEqual(P(app).state().tab, 'rates', 'Home → the first tab');
       const sc0 = P(app).state().scrubT;
-      app.key('wd_mark', 'm'); app.key('wd_play', 'ArrowLeft');
-      assert.strictEqual(P(app).state().scrubT, sc0, 'a focused button: no scrub'); assert.strictEqual(P(app).state().markStart, null, 'a focused button: no mark');
+      app.key('wd_play', 'ArrowLeft'); assert.strictEqual(P(app).state().scrubT, sc0, 'a focused button: no scrub');
+      // 6.5 (plan 4.1 and 4.5): after Enter in the strip the focus is on Play, and the letters of the page work from every button of the bar, never in a field
+      app.key('wd_play', 'm'); assert.ok(P(app).state().markStart !== null, 'M from the bar marks'); app.key('wd_play', 'm'); assert.strictEqual(P(app).state().markStart, null);
+      const u0 = txt(app.el('wd_shut')); app.key('wd_psep', 's'); app.key('wd_ev_t', 's'); assert.strictEqual(txt(app.el('wd_shut')), u0, 'S in a field shuts nothing');
       leave(app); fresh(app);
     },
   },
   {
-    name: 'PG24 phone layout rules (≤ 600 px: one column, chart select, less-used toolbar items hidden); page text clean of NaN / undefined',
+    name: 'PG24 phone layout rules (one column, wellbore or charts by a switch); page text clean of NaN / undefined',
     wp: WP,
     run(app, assert, ctx) {
       app = app0(ctx); fresh(app);
       open(app, 'gas'); P(app).sim().run(900); app.win.calcWellDyn();
       const css = app.find('#wd_root').parentNode.querySelector('style').textContent;
-      assert.ok(/@media \(max-width:600px\)\{#wd_root \.wd-tb\{padding:6px\}#wd_root \.wd-tb \.wd-opt\{display:none\}/.test(css), 'toolbar options hidden on a phone');
-      assert.ok(/#wd_root \.wd-tabsel\{display:block;width:100%\}/.test(css), 'the chart tabs become a select');
-      assert.ok(/@media \(max-width:1100px\)\{#wd_root \.wd-main,#wd_root \.wd-cards,#wd_root \.wd-rgrid\{grid-template-columns:minmax\(0,1fr\)\}/.test(css), 'one column');
-      assert.ok(/\.wd-tw\{overflow-x:auto;max-width:100%\}/.test(css), 'tables scroll inside their cards');
+      // 6.5: the form of the page comes from the width of the page area (.main data-w), not from the window
+      assert.ok(/\.main\[data-w=s\] #wd_root \.wd-showh\{display:block/.test(css), 'wellbore or charts by a switch');
+      assert.ok(/\.main\[data-w=s\] #wd_root \.wd-cols,/.test(css) && /\.main\[data-w=s\] #wd_root \.wts-body\{grid-template-columns:minmax\(0,1fr\)\}/.test(css), 'one column');
+      assert.ok(/#wd_root \.wd-tw\{overflow:auto;max-width:100%\}/.test(css), 'tables scroll inside their boxes');
+      assert.ok(!/!important|:has\(/.test(css), 'R8');
       app.resize(390, 844);
       app.win.calcWellDyn();
       ['wd_root'].forEach((id) => assert.ok(!BAD.test(txt(app.el(id))), id + ': ' + (txt(app.el(id)).match(BAD) || [''])[0]));
-      app.select('wd_tabsel', 'press'); assert.strictEqual(P(app).state().tab, 'press');
+      app.click('wd_tab_press'); assert.strictEqual(P(app).state().tab, 'press');
       app.resize(1280, 800);
       assert.strictEqual(app.consoleErrors().length, 0, JSON.stringify(app.consoleErrors()).slice(0, 300));
       leave(app); fresh(app);

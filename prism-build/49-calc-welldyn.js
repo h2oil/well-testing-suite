@@ -690,7 +690,7 @@
     // while a replay is open the scenario fields stay the page's own: they are left out of the report, and a line says so
     function _syncReplay() {
         var c = _byId('wd_scen'), on = !!ST.run, h = _byId('wd_scen_rp'); if (h) h.style.display = on ? '' : 'none';
-        if (c && c.querySelectorAll) Array.prototype.forEach.call(c.querySelectorAll('[data-own]'), function (e) { if (e.classList) e.classList.toggle('rp-skip', on); });
+        c = _byId('wd_root'); if (c && c.querySelectorAll) Array.prototype.forEach.call(c.querySelectorAll('[data-own]'), function (e) { if (e.classList) e.classList.toggle('rp-skip', on); });
     }
     function _syncPresetSel() {
         _syncReplay();
@@ -801,7 +801,7 @@
                 ev = [{ t: 0, type: 'open', args: {} }, { t: 0, type: 'gl', args: { qinj_Mscfd: q, mode: 'valves' } }]; set.wd_dur = 12;
                 if (!M || M.lift.type !== 'gaslift') note = 'Set gas lift in Nodal Analysis, Lift, first.';
                 // 5.0 (welldyn48-09): without designed valves the unloading runs at the nodal injection point — say so
-                else if (!(M.lift.gl && Array.isArray(M.lift.gl.valves) && M.lift.gl.valves.length)) note = 'No gas-lift valves are designed (Nodal Analysis, Lift, Valve design): this run injects at the nodal balance point, not valve by valve.';
+                else if (!(M.lift.gl && Array.isArray(M.lift.gl.valves) && M.lift.gl.valves.length)) note = 'No gas-lift valves designed in Nodal Analysis: this run injects at the nodal point, not valve by valve.';
                 break;
             case 'espstart':
                 set.wd_start = 'static'; set.wd_static = 'liquid'; set.wd_liquid = 'water'; set.wd_prior = 'none';
@@ -1109,7 +1109,7 @@
         if (!g || !wb || !cb || !U || !U.room || !(g.offsetWidth > 200)) return;
         var kw = m ? m.getAttribute('data-w') : 'xl', H = U.room(g), stack = kw === 'm' && H >= 600;
         g.classList.toggle('is-stack', stack);
-        g.style.height = kw === 's' ? '' : Math.max(230, H) + 'px';
+        g.style.height = kw === 's' ? '' : Math.max(m && m.getAttribute('data-h') === 'min' ? 190 : 230, H) + 'px';
         var X = { nw: kw === 's' ? 56 : 72, cw: cb.clientWidth, ch: cb.clientHeight, two: false };
         X.ww = Math.max(140, wb.clientWidth - X.nw - 8); X.wh = kw === 's' ? Math.max(260, Math.min(430, H - 96)) : Math.max(120, wb.clientHeight);
         if (kw === 's') X.ch = X.wh; X.two = X.ch >= 316 && kw !== 's';
@@ -1261,7 +1261,14 @@
         var bk = _byId('wd_back'); if (bk) { bk.hidden = !look; bk.textContent = 'Back to ' + _hms(ST.sim ? ST.sim.state.t : 0); }
         var lk = _byId('wd_look'); if (lk) { lk.hidden = !look; lk.textContent = 'Looking at ' + _hms(_curT()); }
         var M = ST.M, lift = M && M.lift ? M.lift.type : 'none';
-        [['wd_lift_gl', lift === 'gaslift'], ['wd_lift_esp', lift === 'esp'], ['wd_foam_w', _isGas(M)], ['wd_ramp_w', lift === 'esp']].forEach(function (x) { var e = _byId(x[0]); if (e && e.hidden === x[1]) { e.hidden = !x[1]; if (ST.strip) ST.strip.layout(); } });
+        // a cell this well has no use for stands outside the strip (its field stays on the page: the record of the page keeps it)
+        var park = _byId('wd_park'), sep = _byId('wd_psep'), before = sep && sep.closest ? sep.closest('.fg-item') : null, moved = false;
+        [['wd_foam_w', _isGas(M)], ['wd_lift_gl', lift === 'gaslift'], ['wd_lift_esp', lift === 'esp'], ['wd_ramp_w', lift === 'esp']].forEach(function (x) {
+            var e = _byId(x[0]); if (!e) return; if (e.hidden === x[1]) { e.hidden = !x[1]; moved = true; }
+            if (x[0] === 'wd_ramp_w' || !park || !before) return;
+            if (x[1] && e.parentNode === park) { before.parentNode.insertBefore(e, before); moved = true; } else if (!x[1] && e.parentNode !== park) { park.appendChild(e); moved = true; }
+        });
+        if (moved && ST.strip) ST.strip.layout();
         _syncStrip(); _syncOld();
     }
     // ── the strip shows what the well runs with: the value of the engine, or of the moment that is looked at. A cell that waits for Enter and the one
@@ -1376,7 +1383,7 @@
         if (ST.ask) h = line(ST.ask.text) + act('askyes', ST.ask.yes) + act('askno', ST.ask.no);
         else if (ST.err) h = line('✗ ' + ST.err.msg.replace(/in Well Performance first/, 'in Nodal Analysis first').replace(/The Well Performance model/, 'The well model')) + (ST.err.code === 'NO_STEADY' ? act('static', 'Start from a static well') : '') + (ST.err.code === 'MODEL' || ST.err.code === 'NO_MODEL' ? act('gowp', 'Open Nodal Analysis') : '');
         else if (ST.fail) h = line('✗ ' + (ST.note && ST.loud ? ST.note : _failNote(ST.fail)));
-        else if (ST.loud && ST.note) h = line('⚠ ' + ST.note) + '<button type="button" class="wts-b wts-b--ic" data-act="hush" aria-label="Close" title="Close">×</button>';
+        else if (ST.loud && ST.note) h = line('⚠ ' + ST.note) + (ST.run ? act('closerun', 'Close the replay') : '') + '<button type="button" class="wts-b wts-b--ic" data-act="hush" aria-label="Close" title="Close">×</button>';
         else if (ST.modelStale) h = line('⚠ The well model changed in Nodal Analysis. The run on the page still has the old one.') + act('rebuild', 'Start again with the new one');
         else if (ig) h = line(ig.replace(/\.$/, '') + '. Choose a scenario for this well.');
         else if (ST.runNote) h = line('ℹ ' + ST.runNote) + (ST.run ? act('rerun', 'Re-run and compare') + act('closerun', 'Close the replay') : '<button type="button" class="wts-b wts-b--ic" data-act="hush" aria-label="Close" title="Close">×</button>');
@@ -1618,8 +1625,7 @@
         return '<div class="fg-item' + cl + '"' + head + '>' + lab + '<input type="number" step="any" inputmode="decimal" id="' + id + '" value="' + _esc(d == null ? '' : d) + '"' + (o.ph ? ' placeholder="' + _esc(o.ph) + '"' : '') + (o.entry ? ' data-wts-entry="' + o.entry + '"' : '') + (o.inc ? ' data-inc="' + o.inc + '"' : '') + '></div>';
     }
     // The report prints a moved field under its old heading, in the old order (table written by ui-check.js --write-order from release 6.4)
-    (G.WTS_rpOrder = G.WTS_rpOrder || {}).welldyn = [{ title: 'Scenario', ids: ['wd_preset', 'wd_start', 'wd_static', 'wd_liquid', 'wd_level', 'wd_dur', 'wd_cells', 'wd_closure', 'wd_temp', 'wd_fallback', 'wd_belfroid', 'wd_backflow',
-        'wd_resmode', 'wd_prior', 'wd_prior_h', 'wd_k', 'wd_h', 'wd_phi', 'wd_ct', 'wd_mu', 'wd_B', 'wd_rw', 'wd_re', 'wd_S'] }];
+    (G.WTS_rpOrder = G.WTS_rpOrder || {}).welldyn = [{ title: 'Scenario', ids: ['wd_preset', 'wd_start', 'wd_static', 'wd_liquid', 'wd_level', 'wd_dur', 'wd_cells', 'wd_closure', 'wd_temp', 'wd_fallback', 'wd_belfroid', 'wd_backflow'] }];      // then the reservoir and the events, as they stand on the page
     var CSS = '<style>' + [
         '#wd_root{outline:none}#wd_root [hidden]{display:none}',
         '#wd_root .wd-play{font-size:12px}#wd_root .wd-play.is-ring{outline:2px solid var(--accent);outline-offset:2px}#wd_root .wd-clock{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;padding:0 4px;min-width:52px;text-align:center}',
@@ -1643,7 +1649,7 @@
         '#wd_root .wd-scen{padding:0;border:0;background:none;margin:0}#wd_root .wd-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:0 10px;align-items:start}#wd_root .wd-box,#wd_root .wd-scen .wd-card{margin:0 0 8px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg2);min-width:0}#wd_root :is(.wd-bt,.wd-scen .card-title:not(.wts-vh)){margin:0 0 6px;padding:0;border:0;font-size:12.5px;line-height:17px;font-weight:600;color:var(--accent);text-transform:none;letter-spacing:0}',
         '#wd_root .wts-line{--wts-fw:138px;--wts-uw:46px}#wd_root .wts-line>.fg-item.is-sel{grid-template-columns:minmax(0,1fr) minmax(0,190px)}#wd_root .wts-line>.fg-item.is-sel>select{grid-column:2}#wd_root .wd-line-s{--wts-fw:84px}',
         '#wd_root .wts-line label[data-short]{font-size:0;line-height:0;display:block;overflow:visible}#wd_root .wts-line label[data-short]::before{content:attr(data-short) "\\00a0";font-size:12px;line-height:14px}#wd_root .wts-line .wd-chk{grid-template-columns:minmax(0,1fr)}#wd_root .wts-line .wd-chk>label{display:flex;align-items:center;gap:7px;cursor:pointer}#wd_root .wts-line .wd-chk>label[data-short]::before{order:2}#wd_root .wd-chk input{width:15px;height:15px;flex:none;margin:0}',
-        '#wd_root .wd-tw{overflow:auto;max-width:100%}#wd_root .wd-evs{max-height:232px}#wd_root .wd-tw .dtable{width:100%}#wd_root .wd-tw thead th{position:sticky;top:0;background:var(--bg2);z-index:1}#wd_root .wd-tw :is(td,th){font-size:12px;padding:3px 6px}#wd_root .wd-et tr.ro td{color:var(--text2)}#wd_root .wd-nw{white-space:nowrap}#wd_root .wd-tw .wts-b{height:24px;padding:0 8px}#wd_root .wd-tw .wts-b--ic{width:24px;padding:0}#wd_root .wd-none{font-size:0}#wd_root .wd-none::before{content:attr(data-short);font-size:12px;color:var(--text2)}',
+        '#wd_root .wd-tw{overflow:auto;max-width:100%}#wd_root .wd-evs{max-height:232px}#wd_root #wd_cases{max-height:160px}.main[data-w=l] #wd_root .wd-evs{max-height:128px}.main[data-w=l] #wd_root #wd_cases{max-height:92px}#wd_root .wd-tw .dtable{width:100%}#wd_root .wd-tw thead th{position:sticky;top:0;background:var(--bg2);z-index:1}#wd_root .wd-tw :is(td,th){font-size:12px;padding:3px 6px}#wd_root .wd-et tr.ro td{color:var(--text2)}#wd_root .wd-nw{white-space:nowrap}#wd_root .wd-tw .wts-b{height:24px;padding:0 8px}#wd_root .wd-tw .wts-b--ic{width:24px;padding:0}#wd_root .wd-none{font-size:0}#wd_root .wd-none::before{content:attr(data-short);font-size:12px;color:var(--text2)}',
         '#wd_root .wd-evadd{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.5fr) minmax(0,.9fr) auto;gap:6px;align-items:end;margin:8px 0}#wd_root .wd-evadd label{font-size:11px;margin:0 0 2px;text-transform:none;letter-spacing:0;font-weight:500}#wd_root .wd-evadd :is(input,select){height:28px;padding:2px 7px;font-size:13px;width:100%}#wd_root .wd-evadd>.wts-b{height:28px}',
         '#wd_root .wd-hint{font-size:12px;line-height:16px;color:var(--text2)}#wd_root .wd-need{color:var(--yellow)}#wd_root .wd-need:empty{display:none}#wd_root .wd-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}#wd_root .wd-name{display:flex;gap:6px;margin:0 0 8px}#wd_root .wd-name .fg-item{flex:1 1 0;min-width:0;margin:0}#wd_root .wd-name input{height:28px;padding:2px 7px;font-size:13px}#wd_root .wd-name label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#wd_root .wd-name>.wts-b{height:28px}',
         '#wd_root .wd-notesf{margin:0}#wd_root .wd-notesf label{font-size:0}#wd_root .wd-notesf label::before{content:attr(data-short);font-size:12.5px;font-weight:600;color:var(--accent);text-transform:none;letter-spacing:0}#wd_root .wd-notesf textarea{width:100%;min-height:58px;font-size:13px}#wd_root .wd-opts{margin:0 0 8px}',
@@ -1651,16 +1657,19 @@
         // the grid of the page body gives them their places
         '#wd_root .wts-body{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:10px;align-items:start}#wd_root .wts-body>*{grid-column:1/-1;min-width:0}#wd_root .wd-res:not(.wts-pane-off),#wd_root .wd-res:not(.wts-pane-off) :is(.wd-rg,.wd-rgrid,.wd-rchk){display:contents}#wd_root .wd-rg .rbox{margin:0 0 8px;padding:8px 12px;min-width:0}#wd_root #wd_csvbox{order:1}#wd_root .wd-rg>.wts-pane-off{order:9;grid-column:1/-1}',
         '#wd_root #wd_rsum{order:2;grid-column:1;grid-row:2/5}#wd_root #wd_rverd{order:2;grid-column:2;grid-row:2}#wd_root #wd_rstates{order:2;grid-column:2;grid-row:3/5;max-height:236px;overflow:auto}#wd_root #wd_rinp{order:2;grid-column:3;grid-row:2/4}#wd_root .wd-liftc:not(.wts-pane-off){order:2;grid-column:3;grid-row:4;max-height:236px;overflow:auto}#wd_root #wd_rprov{order:3;grid-column:1/-1;grid-row:5;columns:3;column-gap:28px}#wd_root #wd_rprov>.rbox-title{column-span:all}#wd_root #wd_rprov>.wd-v{break-inside:avoid;margin:0;padding:2px 0}#wd_root .wd-res .wd-meth{order:4;grid-column:1/-1;grid-row:6}#wd_root #wd_csvbox{grid-row:1}',
-        '#wd_root #wd_rstates .dtable{width:100%}#wd_root #wd_rstates :is(td,th){padding:3px 8px}#wd_root .wd-rg .rrow{padding:3px 0;font-size:12.5px}#wd_root .wd-rg .rrow .rl{flex:0 1 auto}#wd_root .wd-rg .rrow .rv{text-align:right;min-width:0;overflow-wrap:anywhere}',
+        '#wd_root #wd_rstates .dtable{width:100%}#wd_root #wd_rstates :is(td,th){padding:3px 8px}#wd_root :is(.wd-rg,.wd-liftc) .rrow{padding:3px 0;font-size:12.5px;max-width:none}#wd_root .wd-rg .rrow .rl{flex:0 1 auto}#wd_root .wd-rg .rrow .rv{text-align:right;min-width:0;overflow-wrap:anywhere}',
+        '#wd_root #wd_cv_rwell{width:360px;height:480px}#wd_root #wd_cv_rtrend{width:640px;height:220px}.main[data-w=s] #wd_root #wd_cv_rwell{width:270px;height:360px}.main[data-w=s] #wd_root #wd_cv_rtrend{width:100%}',      // the two pictures of the report
         '#wd_root .wd-rvt{font-family:inherit;font-weight:600}#wd_root .wd-v{font-size:12.5px;line-height:17px;margin:3px 0}#wd_root .wd-v.ok{color:var(--green)}#wd_root .wd-v.warn{color:var(--yellow)}#wd_root .wd-v.fail{color:var(--red)}#wd_root .wd-v.info{color:var(--text2)}#wd_root .wd-long{display:block;font-size:0;line-height:0}#wd_root .wd-long::before{content:attr(data-short);display:block;font-size:12px;line-height:16px}#wd_root #wd_rprov>.rbox-title::after{content:", not checked against a published example";font-weight:500;color:var(--text2)}#wd_root .wd-liftc{padding:8px 12px;margin:0 0 8px}#wd_root .wd-liftc>.card-title{display:none}#wd_root .wd-liftc .rbox{margin:0;padding:0;border:0;background:none}',
         '#wd_root .wd-csv{padding:8px 12px;margin:0 0 8px;border:1px solid var(--accent);border-radius:8px;background:var(--bg2)}#wd_root .wd-csvcols{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:2px 12px;max-height:180px;overflow:auto;font-size:12px;margin:0 0 8px}#wd_root .wd-csvcols label{display:flex;gap:7px;align-items:center;min-height:24px;cursor:pointer}#wd_root .wd-csv .wts-line{--wts-n:4}',
         '#wd_root :is(canvas,.wd-go):focus-visible{outline:2px solid var(--focus);outline-offset:-2px}',
         // narrower page columns
-        '.main[data-w=l] #wd_root .wd-cols .wts-line{--wts-fw:104px;--wts-uw:36px}.main[data-w=m] #wd_root .wd-cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.main[data-w=m] #wd_root .wd-cols>:last-child{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px;align-items:start}.main[data-w=l] #wd_root #wd_tabs>.wts-tab{padding:0 7px}.main:not([data-w=xl]) #wd_root .wd-go{display:none}.main[data-w=l] #wd_root .wd-wcard{flex-basis:372px}.main[data-w=m] #wd_root .wts-body{grid-template-columns:repeat(2,minmax(0,1fr))}.main[data-w=m] #wd_root #wd_rinp{grid-column:1/-1;grid-row:5}.main[data-w=m] #wd_root .wd-liftc:not(.wts-pane-off){grid-column:1/-1;grid-row:6;max-height:none}.main[data-w=m] #wd_root #wd_rprov{grid-row:7;columns:2}.main[data-w=m] #wd_root .wd-res .wd-meth{grid-row:8}.main[data-w=m] #wd_root .wd-csv .wts-line{--wts-n:2}',
+        '.main[data-w=l] #wd_root .wd-cols .wts-line{--wts-fw:104px;--wts-uw:36px}.main[data-w=m] #wd_root .wd-cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.main[data-w=m] #wd_root .wd-cols>:last-child{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:0 10px;align-items:start}.main[data-w=m] #wd_root .wd-cols>:last-child>:first-child{grid-row:1/3}.main[data-w=l] #wd_root #wd_tabs>.wts-tab{padding:0 7px}.main:not([data-w=xl]) #wd_root .wd-go{display:none}.main[data-w=l] #wd_root .wd-wcard{flex-basis:372px}.main[data-w=m] #wd_root .wts-body{grid-template-columns:repeat(2,minmax(0,1fr))}.main[data-w=m] #wd_root #wd_rinp{grid-column:1/-1;grid-row:5}.main[data-w=m] #wd_root .wd-liftc:not(.wts-pane-off){grid-column:1/-1;grid-row:6;max-height:none}.main[data-w=m] #wd_root #wd_rprov{grid-row:7;columns:2}.main[data-w=m] #wd_root .wd-res .wd-meth{grid-row:8}.main[data-w=m] #wd_root .wd-csv .wts-line{--wts-n:2}',
         // phone: tiles two by two, wellbore or charts by a switch, one column
         '.main[data-w=s] #wd_root .wd-showh{display:block;margin:0 0 6px}.main[data-w=s] #wd_root .wd-live{display:block}.main[data-w=s] #wd_root .wd-live[data-show=well]>.wd-ccard,.main[data-w=s] #wd_root .wd-live[data-show=charts]>.wd-wcard{display:none}.main[data-w=s] #wd_root :is(.wd-wbw,.wd-cbox){flex:none;overflow:visible}.main:is([data-w=s],[data-w=m],[data-w=l]) #wd_root #wd_note{display:none}.main[data-w=xl] #wd_root #wd_note:not([hidden])+.wd-go{display:none}.main:is([data-w=s],[data-w=m]) #wd_root .wd-kpis>:last-child{display:none}.main[data-w=s] #wd_root .wd-tl{flex-wrap:wrap;height:auto}.main[data-w=s] #wd_root .wd-tlbox{flex:1 1 200px;order:-1}',
-        '.main[data-w=s] #wd_root .wd-cols,.main[data-w=s] #wd_root .wd-cols>:last-child{display:block}.main[data-w=s] #wd_root .wts-body{grid-template-columns:minmax(0,1fr)}.main[data-w=s] #wd_root .wts-body :is(#wd_rsum,#wd_rverd,#wd_rstates,#wd_rinp,#wd_rprov,.wd-meth),.main[data-w=s] #wd_root .wts-body>.wd-liftc:not(.wts-pane-off){grid-column:1;grid-row:auto;max-height:none}.main[data-w=s] #wd_root #wd_rverd{order:1}.main[data-w=s] #wd_root #wd_rprov{columns:1}.main[data-w=s] #wd_root .wd-csv .wts-line{--wts-n:1}.main[data-w=s] #wd_root .wd-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.main[data-w=s] #wd_root .wd-liftlive{max-height:none}.main[data-w=s] #wd_root .wd-hover{display:none}',
-        '@media (pointer:coarse){#wd_root .wd-tl{height:38px}#wd_root .wd-tl>.wts-b,#wd_root .wd-tl>.wts-m>.wts-b,#wd_root .wd-evadd>.wts-b,#wd_root .wd-name>.wts-b,#wd_root .wd-tw .wts-b{height:36px}#wd_root .wd-tw .wts-b--ic{width:36px}#wd_root :is(.wd-tlbox,.wd-scrub){height:36px}#wd_root .wd-strip-c{margin:6px 0}#wd_root .wd-wh{height:36px}#wd_root .wd-wh select,#wd_root .wd-evadd :is(input,select),#wd_root .wd-name input{height:36px;font-size:16px}#wd_root .wd-notesf textarea{font-size:16px}#wd_root .wd-chk input{width:20px;height:20px}#wd_root .wts-line .wd-chk,#wd_root .wd-csvcols label{min-height:36px}#wd_root .wd-csvcols input{width:20px;height:20px}#wd_root .wd-hover{display:none}#wd_root .wd-go{height:36px}}',
+        '.main[data-w=s] #wd_root .wd-cols,.main[data-w=s] #wd_root .wd-cols>:last-child{display:block}.main[data-w=s] #wd_root .wts-body{grid-template-columns:minmax(0,1fr)}.main[data-w=s] #wd_root .wts-body :is(#wd_rsum,#wd_rverd,#wd_rstates,#wd_rinp,#wd_rprov,.wd-meth),.main[data-w=s] #wd_root .wts-body>.wd-liftc:not(.wts-pane-off){grid-column:1;grid-row:auto;max-height:none}.main[data-w=s] #wd_root #wd_rverd{order:1}.main[data-w=s] #wd_root #wd_rinp{order:4}.main[data-w=s] #wd_root .wd-res .wd-meth{order:5}.main[data-w=s] #wd_root #wd_rprov{columns:1}.main[data-w=s] #wd_root .wd-csv .wts-line{--wts-n:1}.main[data-w=s] #wd_root .wd-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.main[data-w=s] #wd_root .wd-liftlive{max-height:none}.main[data-w=s] #wd_root .wd-hover{display:none}',
+        // a phone held sideways: the drawings come first and are seen whole, the tiles and the time line stand under them
+        '.main[data-h=min]:not([data-w=s]) #wd_root #wd_pane_live:not(.wts-pane-off){display:flex;flex-direction:column}.main[data-h=min]:not([data-w=s]) #wd_root .wd-live{order:-1;margin-bottom:8px}',
+        '@media (pointer:coarse){#wd_root :is(.wts-strip .fg-item,.wts-line>.fg-item)>:is(input,select),#wd_root :is(.wts-tabs--sub>.wts-tab,.wts-seg>button,.wts-tabs-n){height:36px}#wd_root .wts-tabs-n{min-width:36px}#wd_root .wts-fold-v{white-space:normal}#wd_root .wd-tl{height:38px}#wd_root .wd-tl>.wts-b,#wd_root .wd-tl>.wts-m>.wts-b,#wd_root .wd-evadd>.wts-b,#wd_root .wd-name>.wts-b,#wd_root .wd-tw .wts-b{height:36px}#wd_root .wd-tw .wts-b--ic{width:36px}#wd_root :is(.wd-tlbox,.wd-scrub){height:36px}#wd_root .wd-strip-c{margin:6px 0}#wd_root .wd-wh{height:36px}#wd_root .wd-wh select,#wd_root .wd-evadd :is(input,select),#wd_root .wd-name input{height:36px;font-size:16px}#wd_root .wd-notesf textarea{font-size:16px}#wd_root .wd-chk input{width:20px;height:20px}#wd_root .wts-line .wd-chk,#wd_root .wd-csvcols label{min-height:36px}#wd_root .wd-csvcols input{width:20px;height:20px}#wd_root .wd-hover{display:none}#wd_root .wd-go{height:36px}}',
         '@media (prefers-reduced-motion:reduce){#wd_root *{transition:none;animation:none}}'
     ].join('') + '</style>';
     function _barHtml() {
@@ -1733,14 +1742,14 @@
                 _fg('wd_static', 'Static well', { short: 'The well is', options: [['liquid', 'Full of liquid'], ['gas', 'Gas-filled'], ['level', 'Liquid level']], wid: 'wd_static_w' }) +
                 _fg('wd_liquid', 'Liquid', { options: [['water', 'Water (the model\'s)'], ['oil', 'Oil']], wid: 'wd_liq_w' }) +
                 _fg('wd_level', 'Liquid top (MD)', { short: 'Liquid top, MD', unit: 'ft', wid: 'wd_level_w' }) + '</div></section>' +
-                '<section class="wd-box" data-help="events"><h4 class="wd-bt">Events</h4><div class="wd-tw wd-evs"><table class="dtable wd-et"><thead><tr><th>Time</th><th>Event</th><th>Source</th><th></th></tr></thead><tbody id="wd_evbody"></tbody></table></div>' +
-                '<div class="wd-evadd rp-skip">' + _fg('wd_ev_t', 'At', { unit: 'h', def: '' }) + _fg('wd_ev_type', 'Event', { options: _evTypes(), def: 'bean' }) + _fg('wd_ev_v', 'Value', { def: '' }) + '<button type="button" class="wts-b" data-act="evadd">Add</button></div>' +
-                fold('wd_f_cyc', 'Intermittent programme…', '<div class="fg wts-line">' +
-                    _fg('wd_cyc_mode', 'Trigger', { options: [['timer', 'Timer (open / shut times)', 'By time'], ['pressure', 'Pressure (open at / shut below)', 'By pressure']], def: 'timer' }) +
-                    _fg('wd_cyc_open', 'Open for', { unit: 'h', def: 2, wid: 'wd_cy_a' }) + _fg('wd_cyc_shut', 'Shut for', { unit: 'h', def: 2, wid: 'wd_cy_b' }) + _fg('wd_cyc_n', 'Cycles', { def: 3 }) +
-                    _fg('wd_cyc_pon', 'Open when THP (CHP) reaches', { unit: 'psig', def: '', wid: 'wd_cy_c' }) + _fg('wd_cyc_poff', 'Shut when THP falls below', { unit: 'psig', def: '', wid: 'wd_cy_d' }) +
-                    _fg('wd_cyc_qoff', 'or the gas rate below', { unit: 'Mscf/d', def: '', wid: 'wd_cy_e' }) + _fg('wd_cyc_minon', 'Minimum open', { unit: 'h', def: 0.5, wid: 'wd_cy_f' }) + _fg('wd_cyc_minoff', 'Minimum shut', { unit: 'h', def: 0.5, wid: 'wd_cy_g' }) +
-                    '</div><div class="wd-hint" style="margin-top:6px">Provisional controller. It begins at the present moment of the run.</div><div class="wd-acts"><button type="button" class="wts-b" data-act="cycgo">Start the cycle now</button><button type="button" class="wts-b" data-act="cycoff">Stop the cycle</button></div>', 'rp-skip" data-help="lift') + '</section></div>' +
+                fold('wd_f_opt', 'Model options', '<div class="fg wts-line">' +
+                _fg('wd_cells', 'Cells', { short: 'Grid cells along the well', unit: '20–200' }) +
+                _fg('wd_closure', 'Closure', { short: 'Pressure-drop method', options: [['corr', 'Gradient correlation (default)', 'From Nodal Analysis'], ['driftflux', 'Drift flux everywhere']] }) +
+                _fg('wd_temp', 'Temperature', { options: [['frozen', 'Frozen (default)', 'Stays as at the start'], ['relax', 'Relaxation (provisional)', 'Follows the flow (provisional)']] }) +
+                _fg('wd_fallback', 'Liquid fallback (provisional)', { check: true, short: 'Liquid falls back when loading (provisional)' }) +
+                _fg('wd_belfroid', 'Belfroid correction (provisional)', { check: true, short: 'Belfroid inclination correction (provisional)' }) +
+                _fg('wd_backflow', 'Back-flow to the formation (provisional)', { check: true, short: 'Back-flow into the formation (provisional)' }) +
+                _fg('wd_ramp', 'Frequency ramp', { short: 'Pump speed ramp', unit: 'Hz/s', def: 1, wid: 'wd_ramp_w', cls: 'rp-skip' }) + '</div>', 'wd-opts" data-own data-help="setup') + '</div>' +
             '<div><section class="wd-box" data-own data-help="reservoir" id="wd_resbox"><h4 class="wd-bt">Reservoir in time</h4><div class="fg wts-line">' +
                 _fg('wd_resmode', 'Inflow in time', { short: 'Reservoir', options: [['ipr', 'Steady inflow (IPR, default)', 'Steady (IPR)'], ['transient', 'Transient radial (superposition)', 'Transient, radial']] }) +
                 _fg('wd_prior', 'Prior history', { short: 'Before the start', options: [['auto', 'From the start', 'As it starts'], ['steady', 'Steady', 'Steady flow'], ['none', 'None', 'No flow'], ['shutin', 'Shut in']] }) +
@@ -1749,20 +1758,20 @@
                 _fg('wd_ct', 'Total compressibility c_t', L('Compressibility c_t', '1/psi')) + _fg('wd_mu', 'Viscosity μ', L('Viscosity μ', 'cp')) + _fg('wd_B', 'Formation volume factor B', L('Volume factor B', 'rb/STB')) +
                 _fg('wd_rw', 'Wellbore radius r_w', L('Wellbore radius r_w', 'ft')) + _fg('wd_re', 'Drainage radius r_e', L('Drainage radius r_e', 'ft')) + _fg('wd_S', 'Skin S', { short: 'Skin S', ph: '—' }) +
                 '</div><div class="wd-hint wd-need rp-skip" id="wd_res_miss"></div></section></div>' +
-            '<div><div class="card wd-card" id="wd_casecard" data-help="cases"><div class="card-title">Cases</div><div class="wd-name rp-skip"><div class="fg-item"><label for="wd_case_name">Case name</label><input type="text" id="wd_case_name" maxlength="60" placeholder="Name, e.g. Bean-up to 32/64"></div>' +
+            '<div><section class="wd-box" data-help="events"><h4 class="wd-bt">Events</h4><div class="wd-tw wd-evs"><table class="dtable wd-et"><thead><tr><th>Time</th><th>Event</th><th>Source</th><th></th></tr></thead><tbody id="wd_evbody"></tbody></table></div>' +
+                '<div class="wd-evadd rp-skip">' + _fg('wd_ev_t', 'At', { unit: 'h', def: '' }) + _fg('wd_ev_type', 'Event', { options: _evTypes(), def: 'bean' }) + _fg('wd_ev_v', 'Value', { def: '' }) + '<button type="button" class="wts-b" data-act="evadd">Add</button></div>' +
+                fold('wd_f_cyc', 'Intermittent programme…', '<div class="fg wts-line">' +
+                    _fg('wd_cyc_mode', 'Trigger', { options: [['timer', 'Timer (open / shut times)', 'By time'], ['pressure', 'Pressure (open at / shut below)', 'By pressure']], def: 'timer' }) +
+                    _fg('wd_cyc_open', 'Open for', { unit: 'h', def: 2, wid: 'wd_cy_a' }) + _fg('wd_cyc_shut', 'Shut for', { unit: 'h', def: 2, wid: 'wd_cy_b' }) + _fg('wd_cyc_n', 'Cycles', { def: 3 }) +
+                    _fg('wd_cyc_pon', 'Open when THP (CHP) reaches', { unit: 'psig', def: '', wid: 'wd_cy_c' }) + _fg('wd_cyc_poff', 'Shut when THP falls below', { unit: 'psig', def: '', wid: 'wd_cy_d' }) +
+                    _fg('wd_cyc_qoff', 'or the gas rate below', { unit: 'Mscf/d', def: '', wid: 'wd_cy_e' }) + _fg('wd_cyc_minon', 'Minimum open', { unit: 'h', def: 0.5, wid: 'wd_cy_f' }) + _fg('wd_cyc_minoff', 'Minimum shut', { unit: 'h', def: 0.5, wid: 'wd_cy_g' }) +
+                    '</div><div class="wd-hint" style="margin-top:6px">Provisional controller. It begins at the present moment of the run.</div><div class="wd-acts"><button type="button" class="wts-b" data-act="cycgo">Start the cycle now</button><button type="button" class="wts-b" data-act="cycoff">Stop the cycle</button></div>', 'rp-skip" data-help="lift') + '</section>' +
+                '<div class="card wd-card" id="wd_casecard" data-help="cases"><div class="card-title">Cases</div><div class="wd-name rp-skip"><div class="fg-item"><label for="wd_case_name">Case name</label><input type="text" id="wd_case_name" maxlength="60" placeholder="Name, e.g. Bean-up to 32/64"></div>' +
                 '<button type="button" class="wts-b" data-act="casesave">Save case</button></div><div id="wd_cases" class="rp-skip wd-tw wd-evs"></div></div>' +
-                '<section class="wd-box" data-help="results"><div class="fg-item wd-notesf"><label for="wd_notes" data-short="Engineer notes">Engineer notes (printed in the Notes)</label><textarea id="wd_notes" rows="2" placeholder="Assumptions, data sources, decisions…"></textarea></div></section>' +
-            fold('wd_f_opt', 'Model options', '<div class="fg wts-line">' +
-                _fg('wd_cells', 'Cells', { short: 'Grid cells along the well', unit: '20–200' }) +
-                _fg('wd_closure', 'Closure', { short: 'Pressure-drop method', options: [['corr', 'Gradient correlation (default)', 'From Nodal Analysis'], ['driftflux', 'Drift flux everywhere']] }) +
-                _fg('wd_temp', 'Temperature', { options: [['frozen', 'Frozen (default)', 'Stays as at the start'], ['relax', 'Relaxation (provisional)', 'Follows the flow (provisional)']] }) +
-                _fg('wd_fallback', 'Liquid fallback (provisional)', { check: true, short: 'Liquid falls back when loading (provisional)' }) +
-                _fg('wd_belfroid', 'Belfroid correction (provisional)', { check: true, short: 'Belfroid inclination correction (provisional)' }) +
-                _fg('wd_backflow', 'Back-flow to the formation (provisional)', { check: true, short: 'Back-flow into the formation (provisional)' }) +
-                _fg('wd_ramp', 'Frequency ramp', { short: 'Pump speed ramp', unit: 'Hz/s', def: 1, wid: 'wd_ramp_w', cls: 'rp-skip' }) + '</div>', 'wd-opts" data-own data-help="setup') + '</div></div></div>';
+                '<section class="wd-box" data-help="results"><div class="fg-item wd-notesf"><label for="wd_notes" data-short="Engineer notes">Engineer notes (printed in the Notes)</label><textarea id="wd_notes" rows="2" placeholder="Assumptions, data sources, decisions…"></textarea></div></section>' + '</div></div></div>';
         var liftc = _card('Lift and intermittent production', '<div class="rbox" id="wd_liftstat"></div>', { id: 'wd_liftcard', cls: 'wd-liftc', attr: ' data-wts-pane="results" data-help="lift"' });
         // the Set buttons of before: nothing to press, kept closed for the tests and for old links to them; each sends what waits in the strip
-        var kept = '<div class="wts-pane-off rp-skip"' + off + '>' + ['wd_bean_go', 'wd_psep_go', 'wd_foam_on', 'wd_lift_go', 'wd_esp_go'].map(function (id) { return '<button type="button" tabindex="-1" id="' + id + '" data-act="send">Set</button>'; }).join('') + '</div>';
+        var kept = '<div class="wts-pane-off rp-skip" id="wd_park"' + off + '>' + ['wd_bean_go', 'wd_psep_go', 'wd_foam_on', 'wd_lift_go', 'wd_esp_go'].map(function (id) { return '<button type="button" tabindex="-1" id="' + id + '" data-act="send">Set</button>'; }).join('') + '</div>';
         return '<div id="wd_root" tabindex="-1" data-help="live"><div class="wts-top">' + _barHtml() + _stripHtml() + '</div><div class="wts-body">' + live + _csvHtml() + res + scen + liftc + '</div>' + kept +
             '<input type="file" id="wd_file" accept=".wdrun,.json,application/json" style="display:none" aria-label="Open a replay file"><div class="wts-vh rp-skip" id="wd_live" aria-live="polite"></div></div>';
     }
@@ -1820,7 +1829,7 @@
             }
     }
     // the run starts again from 0:00:00; the one that stood here comes back with Undo
-    function _restart(why) { var had = _hasData() || !!ST.run, t = _span()[1]; if (had) _keep(); _build(why); if (!ST.loud) ST.note = ''; _renderAll(); _publish(); if (had) _done('Run of ' + _hms(t) + ' taken off the page', true); }
+    function _restart(why) { var had = _hasData() || !!ST.run, t = _span()[1]; if (had) _keep(); ST.note = ''; ST.loud = false; _build(why); _renderAll(); _publish(); if (had) _done('Run of ' + _hms(t) + ' taken off the page', true); }
     function _evDel(i) {
         var e = ST.events[i], key = ST.presetKey, ed = ST.evEdited, run = _hasData(); if (!e) return;
         ST.events.splice(i, 1); _evMark(); if (!run) _build('events'); else _checkOld();
@@ -1976,6 +1985,7 @@
         document.addEventListener('wts:wellperf-model-changed', function (e) {
             var k = e && e.detail && e.detail.keys;
             if (Array.isArray(k) && k.length === 1 && k[0] === 'dyn') return;     // the page's own case save (R17)
+            if (ST.loud && !ST.fail) { ST.note = ''; ST.loud = false; }      // it was said about the well before
             if (!_byId('wd_root')) { ST.mHash = null; return; }
             if (_hasData() || ST.playing) { ST.modelStale = true; _renderAll(); }
             else G.calcWellDyn();

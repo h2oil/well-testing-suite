@@ -63,6 +63,9 @@ function playUntil(app, tStop, maxFrames) {
   return n;
 }
 
+// 6.5: "Build-up to PRiSM" is a row of the menu Send to ▾ (grey with the reason while there is nothing to send)
+const offered = (app) => { const r = app.win.WTS_welldyn_page.rows('send')[0]; return r && r.id === 'toprism' && !r.why; };
+
 module.exports = [
   {
     name: 'WF1 a failed step stops cleanly with time, cause and event; Play does not spin; Continue from here refuses the event and runs on (audit welldyn-12)',
@@ -79,11 +82,11 @@ module.exports = [
       assert.ok(Math.abs(S.t - 1303.1) < 30, 'the step fails ≈ 0:21:43 on this build: ' + S.t.toFixed(1));
       assert.strictEqual(st.playing, false);
       assert.ok(st.fail && st.fail.ev && st.fail.ev.type === 'bean' && st.fail.ev.t === 720, 'the failure names the preceding bean event');
-      const note = app.el('wd_note').textContent;
+      const note = String(P(app).state().note || '');
       assert.match(note, /^The run stopped at 0:2\d:\d\d: the time step failed \(/, note);
       assert.match(note, /Bean 1\/64" at 0:12:00/);
       assert.match(note, /Continue from here resumes at 0:12:00/);
-      assert.strictEqual(app.el('wd_cont').style.display, '', 'Continue from here is offered');
+      assert.strictEqual(app.el('wd_cont').hidden, false, 'Continue from here is offered');
       // 4.7: Play after the failure set playing = true and requested frames forever with the time stuck
       const tF = S.t;
       const r = P(app).play();
@@ -128,8 +131,8 @@ module.exports = [
       const st = P(app).state();
       assert.ok(st.fail && st.fail.ev === null, 'no event before the failure');
       assert.strictEqual(st.scrubT, null, 'no scrub to a Continue point');
-      assert.strictEqual(app.el('wd_cont').style.display, 'none', 'Continue from here is not offered');
-      assert.match(app.el('wd_note').textContent, /pressure change above the limit\)\. No operating event preceded it, so the same settings fail again at the same moment: change the settings and Reset\./);
+      assert.strictEqual(app.el('wd_cont').hidden, true, 'Continue from here is not offered');
+      assert.match(String(P(app).state().note || ''), /pressure change above the limit\)\. No operating event preceded it, so the same settings fail again at the same moment: change the settings and Reset\./);
       assert.strictEqual(P(app).play(), false, 'Play is refused');
       assert.ok(!P(app).state().raf);
       P(app).build();
@@ -166,10 +169,10 @@ module.exports = [
       app.input('wd_dur', '4'); app.change('wd_dur', '4');
       P(app).build();
       assert.strictEqual(P(app).sim().res.mode, 'transient');
-      assert.strictEqual(app.el('wd_toprism').style.display, 'none', 'hidden before the shut-in');
+      assert.strictEqual(!!offered(app), false, 'not offered before the shut-in');
       playUntil(app);
       assert.ok(P(app).sim().state.t >= 4 * H - 60, 'ran to the end');
-      assert.strictEqual(app.el('wd_toprism').style.display, '', 'offered after the shut-in');
+      assert.strictEqual(!!offered(app), true, 'offered after the shut-in');
       const sum = P(app).summary();
       g.confirm = () => true;
       const r = P(app).toPrism();
@@ -206,16 +209,16 @@ module.exports = [
       const app = app0(ctx), g = app.win;
       openPage(app, 'oil');
       playUntil(app, 600);
-      assert.strictEqual(app.el('wd_toprism').style.display, 'none', 'no shut-in: hidden');
+      assert.strictEqual(!!offered(app), false, 'no shut-in: not offered');
       assert.strictEqual(P(app).toPrism().code, 'NONE');
       P(app).shut();
       playUntil(app, 1500);
       assert.strictEqual(P(app).sim().res.mode, 'ipr');
-      assert.strictEqual(app.el('wd_toprism').style.display, '', 'a shut-in: offered');
+      assert.strictEqual(!!offered(app), false, 'a shut-in on the IPR: the row stands there grey with its reason'); assert.match(P(app).rows('send')[0].why, /Transient/);
       const before = g.PRiSM_dataset;
       const r = P(app).toPrism();
       assert.strictEqual(r.code, 'IPR');
-      assert.match(app.el('wd_note').textContent, /IPR \(steady inflow\) reservoir: the BHP returns to p̄r without a pressure transient/);
+      assert.match(String(P(app).state().note || ''), /IPR \(steady inflow\) reservoir: the BHP returns to p̄r without a pressure transient/);
       assert.strictEqual(g.PRiSM_dataset, before, 'PRiSM untouched');
     },
   },
@@ -239,7 +242,7 @@ module.exports = [
       const st = P(app).state();
       assert.ok(st.fail && st.fail.ev && st.fail.ev.type === 'bean' && st.fail.ev.src === 'user' && Math.abs(st.fail.ev.t - tB) < 1e-9, 'the toolbar bean is named');
       assert.ok(st.fail.snapT !== null && st.fail.snapT <= tB, 'Continue point at or before the bean');
-      assert.match(app.el('wd_note').textContent, /pressure change above the limit\)\. It followed the event "Bean 24\/64"/);
+      assert.match(String(P(app).state().note || ''), /pressure change above the limit\)\. It followed the event "Bean 24\/64"/);
       assert.strictEqual(P(app).step().code, 'ENDED', 'Step after the failure does nothing');
       const c = P(app).cont();
       assert.ok(c.ok && c.refused && c.refused.src === 'user', 'refused on Continue: ' + JSON.stringify(c));
@@ -252,7 +255,7 @@ module.exports = [
       sim.run = function () { throw new Error('boom'); };
       P(app).play(); TS += 100; P(app).frame(TS); TS += 100; P(app).frame(TS);
       assert.strictEqual(P(app).state().playing, false);
-      assert.match(app.el('wd_note').textContent, /^The run stopped at \d+:\d\d:\d\d: the engine stopped with an error\./);
+      assert.match(String(P(app).state().note || ''), /^The run stopped at \d+:\d\d:\d\d: the engine stopped with an error\./);
       assert.strictEqual(P(app).play(), false, 'Play refused');
       assert.ok(!P(app).state().raf);
     },
