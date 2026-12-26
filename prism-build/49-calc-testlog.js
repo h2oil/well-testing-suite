@@ -217,10 +217,9 @@
     function _form() { var d = _doc(), m = d && d.querySelector ? d.querySelector('.main') : null; return !!(m && m.getAttribute && m.getAttribute('data-w') === 's'); }      // the phone: one reading as a form
 
     function _emptyHtml() {
-        var u = _ulab('pressureG', 'psig');
         return '<div class="tl-empty"><b>No readings yet</b><div>Type them hour by hour, or take over what is there already.</div><div class="tl-empty-b"><button type="button" class="wts-b" data-tl="add">+ Reading</button>' +
             '<button type="button" class="wts-b" data-tl="paste">Paste a table…</button><button type="button" class="wts-b" data-tl="file">From a file…</button><button type="button" class="wts-b" data-tl="hist">Historian tags…</button></div>' +
-            '<div>Enter goes to the next reading of the same hour, Ctrl+Enter begins the next hour. A cell takes another unit too: “' + (u === 'psig' ? '150 bar' : '2175 psi') + '”.</div></div>';
+            '<div>Enter goes to the next reading of the same hour, Ctrl+Enter begins the next hour. A cell takes another unit too: “150 bar”.</div></div>';
     }
     function _gridHtml() {
         var cols = _vis(), rows = ST.rows, n = rows.length, pages = Math.max(1, Math.ceil(n / VIEW)), num = _numbers(), F = ST.form = _form();

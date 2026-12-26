@@ -49,10 +49,11 @@
             '<button type="button" class="wts-b" id="bt_example">Example case file</button></div>' +
             '<div id="bt_prog" role="status" aria-live="polite" style="font-size:12.5px;color:var(--text2)"></div>' +
             '<div id="bt_msg" style="font-size:12.5px"></div>' +
-            '<details id="bt_fmt"><summary style="min-height:24px;line-height:24px;cursor:pointer;font-size:12.5px">Format of a case file</summary><pre id="bt_fmt_txt" style="white-space:pre-wrap;font-size:11px;max-height:max(180px,calc(var(--wts-room,600px) - 420px));overflow:auto">' +
-            _esc(A ? A.formatDoc() : 'The calculation API is not loaded in this build.') + '</pre></details>' +
             '</div>' +
-            '<div class="wts-out"><div id="bt_res"></div><div class="rp-skip" id="bt_none" style="font-size:12.5px;color:var(--text2);padding:4px 0">The results stand here after Run.</div></div></div></div>';
+            '<div class="wts-out"><div id="bt_res"></div><div class="rp-skip" id="bt_none" style="font-size:12.5px;color:var(--text2);padding:4px 0">The results stand here after Run.</div>' +
+            '<details id="bt_fmt" class="rp-skip"><summary style="min-height:24px;line-height:24px;cursor:pointer;font-size:12.5px">Format of a case file</summary><pre id="bt_fmt_txt" style="white-space:pre-wrap;font-size:11px;margin:4px 0 0;max-height:max(220px,calc(var(--wts-room,600px) - 110px));overflow:auto">' +
+            _esc(A ? A.formatDoc() : 'The calculation API is not loaded in this build.') + '</pre></details>' +
+            '</div></div></div>';
     }
 
     function _msg(html) { var m = _q('#bt_msg'); if (m) m.innerHTML = html; }
@@ -69,7 +70,7 @@
         ST.parsed = p;
         if (!p.ok) {
             _msg('<div class="val-error"><strong>The case file has errors:</strong><ul>' + p.errors.slice(0, 50).map(function (e) {
-                return '<li>' + _esc(e.code) + (e.id ? ' (case ' + _esc(e.id) + ')' : '') + ': ' + _esc(e.msg) + '</li>'; }).join('') + '</ul></div>');
+                return '<li>' + (e.id ? 'Case ' + _esc(e.id) + ': ' : '') + _esc(e.msg) + ' (' + _esc(e.code) + ')</li>'; }).join('') + '</ul></div>');
         } else {
             var by = {};
             p.cases.forEach(function (c) { by[c.engine] = (by[c.engine] || 0) + 1; });

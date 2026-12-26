@@ -21541,10 +21541,11 @@ pipesz: {
             '<button type="button" class="wts-b" id="bt_example">Example case file</button></div>' +
             '<div id="bt_prog" role="status" aria-live="polite" style="font-size:12.5px;color:var(--text2)"></div>' +
             '<div id="bt_msg" style="font-size:12.5px"></div>' +
-            '<details id="bt_fmt"><summary style="min-height:24px;line-height:24px;cursor:pointer;font-size:12.5px">Format of a case file</summary><pre id="bt_fmt_txt" style="white-space:pre-wrap;font-size:11px;max-height:max(180px,calc(var(--wts-room,600px) - 420px));overflow:auto">' +
-            _esc(A ? A.formatDoc() : 'The calculation API is not loaded in this build.') + '</pre></details>' +
             '</div>' +
-            '<div class="wts-out"><div id="bt_res"></div><div class="rp-skip" id="bt_none" style="font-size:12.5px;color:var(--text2);padding:4px 0">The results stand here after Run.</div></div></div></div>';
+            '<div class="wts-out"><div id="bt_res"></div><div class="rp-skip" id="bt_none" style="font-size:12.5px;color:var(--text2);padding:4px 0">The results stand here after Run.</div>' +
+            '<details id="bt_fmt" class="rp-skip"><summary style="min-height:24px;line-height:24px;cursor:pointer;font-size:12.5px">Format of a case file</summary><pre id="bt_fmt_txt" style="white-space:pre-wrap;font-size:11px;margin:4px 0 0;max-height:max(220px,calc(var(--wts-room,600px) - 110px));overflow:auto">' +
+            _esc(A ? A.formatDoc() : 'The calculation API is not loaded in this build.') + '</pre></details>' +
+            '</div></div></div>';
     }
 
     function _msg(html) { var m = _q('#bt_msg'); if (m) m.innerHTML = html; }
@@ -21561,7 +21562,7 @@ pipesz: {
         ST.parsed = p;
         if (!p.ok) {
             _msg('<div class="val-error"><strong>The case file has errors:</strong><ul>' + p.errors.slice(0, 50).map(function (e) {
-                return '<li>' + _esc(e.code) + (e.id ? ' (case ' + _esc(e.id) + ')' : '') + ': ' + _esc(e.msg) + '</li>'; }).join('') + '</ul></div>');
+                return '<li>' + (e.id ? 'Case ' + _esc(e.id) + ': ' : '') + _esc(e.msg) + ' (' + _esc(e.code) + ')</li>'; }).join('') + '</ul></div>');
         } else {
             var by = {};
             p.cases.forEach(function (c) { by[c.engine] = (by[c.engine] || 0) + 1; });
@@ -92836,10 +92837,9 @@ Array.prototype.forEach.call(waiting, register);
     function _form() { var d = _doc(), m = d && d.querySelector ? d.querySelector('.main') : null; return !!(m && m.getAttribute && m.getAttribute('data-w') === 's'); }      // the phone: one reading as a form
 
     function _emptyHtml() {
-        var u = _ulab('pressureG', 'psig');
         return '<div class="tl-empty"><b>No readings yet</b><div>Type them hour by hour, or take over what is there already.</div><div class="tl-empty-b"><button type="button" class="wts-b" data-tl="add">+ Reading</button>' +
             '<button type="button" class="wts-b" data-tl="paste">Paste a table…</button><button type="button" class="wts-b" data-tl="file">From a file…</button><button type="button" class="wts-b" data-tl="hist">Historian tags…</button></div>' +
-            '<div>Enter goes to the next reading of the same hour, Ctrl+Enter begins the next hour. A cell takes another unit too: “' + (u === 'psig' ? '150 bar' : '2175 psi') + '”.</div></div>';
+            '<div>Enter goes to the next reading of the same hour, Ctrl+Enter begins the next hour. A cell takes another unit too: “150 bar”.</div></div>';
     }
     function _gridHtml() {
         var cols = _vis(), rows = ST.rows, n = rows.length, pages = Math.max(1, Math.ceil(n / VIEW)), num = _numbers(), F = ST.form = _form();
