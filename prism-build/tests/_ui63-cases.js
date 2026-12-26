@@ -135,6 +135,13 @@ module.exports = {
     ['too little pressure', PERF('calcFlowline', { fl_tmode: 'linear', fl_pwh: 260 })]] },
   // the inlet temperature stands in °F since 6.6 and is stored in °C as before: it is entered by its stored value on both sides
   heater: { free: ['ih_ti'], own: [['inlet 24 °C', PERF('calcHeater', { ih_ti: 24 })]] },
+  // ── choke, chokeflow, chokeperf, chokecnv (lane M2) ──
+  choke: { kit: true, skip: ['example', 'edge'], own: [['multiphase', PERF('calcChoke', { c_ft: 'multi' })], ['choke 1 critical', PERF('calcChoke', { c_P3: 100, c_s1: 24, c_s2: 40, c_WC: 30, c_patm: 12.2 })], ['a mistake', PERF('calcChoke', { c_P3: 1600 })], ['gas, small pressure drop', PERF('calcChoke', { c_ft: 'gas', c_P3: 1400, c_SG: 0.8 })], ['a field empty', PERF('calcChoke', { c_SG: '' })]] },
+  chokeflow: { kit: true, skip: ['example', 'edge'], own: [['sub-critical, between two beans', PERF('calcChokeGas', { cf_cs: 45, cf_p2: 2400, cf_patm: 12.5 })], ['the gas is wrong, the oil is not', PERF('calcChokeGas', { cf_p2: 3100, cf_op: 900 }) + 'window.calcChokeOil();'], ['a field empty', PERF('calcChokeOil', { cf_p2: 200, cf_gor: '' }) + 'window.calcChokeGas();']] },
+  chokeperf: { kit: true, skip: ['example', 'edge'], own: [['sub-critical', PERF('calcChokePerf', { ck_p2: 1100, ck_cd: 0.84, ck_co2: 2, ck_patm: 12.2 })], ['measured rate, k and Z typed', PERF('calcChokePerf', { ck_p2: 300, ck_qmg: 4200, ck_k: 1.28, ck_z: 0.85, ck_n: 0.8, ck_pws: '' })], ['a mistake', PERF('calcChokePerf', { ck_sg: '' })],
+    ['oil well', PERF('calcChokePerf', { ck_sg: 0.7, ck_fluid: 'liquid', ck_wc: 30, ck_corr: 'ros', ck_pws: 2500, ck_qml: 900 })], ['oil well, not critical', PERF('calcChokePerf', { ck_p2: 1100, ck_qml: '' })], ['oil well without a downstream pressure, inches', PERF('calcChokePerf', { ck_p2: '', ck_sunit: 'in', ck_size: 0.375 })]] },
+  chokecnv: { kit: true, skip: ['example', 'edge'] },
+  // ── end choke pages ──
   // ── pages with tabs of their own ──
   prv: { tabs: 3 }, fluid: { tabs: 2 }, units: { tabs: 9 }, integrity: { tabs: 5 },
   bottomsup: { tabs: 1 },

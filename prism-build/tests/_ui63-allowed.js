@@ -16,6 +16,15 @@ module.exports = [
   { route: 'flowline', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the charts of the report have the size they have on the page, which is the height left on the screen (they were 600 x 320 and 600 x 260)', section: '3.10, 5.2' },
   { route: 'heater', at: /^page\.fields\.\d+$/, text: /^ih_ti \| /, reason: 'the inlet temperature is shown in the unit of the header; stored, calculated and reported in °C as before', section: '5.0 item 5' },
   // ── end aga3, tank, flowline ──
+  // ── choke, chokeflow, chokeperf, chokecnv (lane M2) ──
+  // every number, label and unit of the report, the tables and the files is equal
+  { route: 'choke', at: /^page\./, reason: 'what stands on the page is the new form itself: groups of fields, the rate and the controlling choke as answers', section: '5.1' },
+  { route: 'chokeflow', at: /^page\./, reason: 'what stands on the page is the new form itself: gas and oil as two groups, the coefficient table in its own box', section: '5.1' },
+  { route: 'chokeperf', at: /^page\./, reason: 'what stands on the page is the new form itself: two tabs, the four repeated inputs in one line', section: '5.1' },
+  { route: 'chokeperf', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the plot of the report has the size it has on the page, which is the height left on the screen (it was 600 x 340)', section: '3.10, 5.1' },
+  { route: 'chokeperf', at: /^run\.shown$/, reason: 'the hash of the page as shown holds the width and height of the plot (line above); hashes of inputs, outputs and methods and the fingerprint are equal', section: '3.10, 5.1' },
+  { route: 'chokecnv', at: /^page\./, reason: 'what stands on the page is the new form itself: a press on a size puts it into the fields', section: '5.1' },
+  // ── end choke pages ──
   // ── wellperf (lane C1) ──
   // The report holds the inputs of the whole well since 6.5 and no longer only those of the step that was open: tests/_ui63-cases.js reads the old page step by
   // step and compares every heading with all its lines. What is left:

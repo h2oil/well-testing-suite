@@ -526,7 +526,40 @@
         return h;
     }
 
+    // ── "Take from" of the choke pages (6.6): the values of one page under common names → the fields of another. Field units, as stored ──
+    // p1, p2 psig up- and downstream of one choke · t °F · sg · bean 64ths · cd · patm psia · gor, glr scf/STB · wc %
+    var TO = {
+        choke: { c_P1: 'p1', c_P3: 'p2', c_T: 't', c_s1: 'bean', c_cd1: 'cd', c_SG: 'sg', c_GOR: 'gor', c_WC: 'wc', c_API: 'api', c_patm: 'patm' },
+        chokeflow: { cf_cs: 'bean', cf_whp: 'p1', cf_p2: 'p2', cf_wht: 't', cf_sg: 'sg', cf_cd: 'cd', cf_op: 'p1', cf_ocs: 'bean', cf_gor: 'gor', cf_patm: 'patm' },
+        chokeperf: { ck_size: function (g) { return g.bean == null ? null : _str('ck_sunit') === 'in' ? g.bean / 64 : g.bean; }, ck_p1: 'p1', ck_p2: 'p2', ck_t: 't', ck_sg: 'sg', ck_cd: 'cd', ck_glr: 'glr', ck_wc: 'wc', ck_patm: 'patm' }
+    };
+    function _val(s) { return s == null || s === '' || !isFinite(+s) ? null : +s; }
+    function _liq(g) { if (g.gor != null && g.glr == null) g.glr = g.gor * (1 - (g.wc || 0) / 100); else if (g.glr != null && g.gor == null) g.gor = g.wc < 100 ? g.glr / (1 - (g.wc || 0) / 100) : null; return g; }
+    var FROM = {
+        choke: { label: 'Dual Choke Calculation', hint: 'pressures, temperature, gas, GOR', why: 'Nothing was entered there yet', get: function (f) { return f.c_P1 == null ? null : _liq({ p1: _val(f.c_P1), p2: _val(f.c_P3), t: _val(f.c_T), sg: _val(f.c_SG), cd: _val(f.c_cd1), gor: _val(f.c_GOR), wc: _val(f.c_WC), patm: _val(f.c_patm) }); } },
+        chokeflow: { label: 'Choke Flow Rates', hint: 'bean, pressures, temperature, gas, GOR', why: 'Nothing was entered there yet', get: function (f) { return f.cf_whp == null ? null : { p1: _val(f.cf_whp), p2: _val(f.cf_p2), t: _val(f.cf_wht), sg: _val(f.cf_sg), bean: _val(f.cf_cs), cd: _val(f.cf_cd), gor: _val(f.cf_gor), glr: _val(f.cf_gor), patm: _val(f.cf_patm) }; } },
+        chokeperf: { label: 'Choke Performance', hint: 'bean, pressures, temperature, gas, GLR', why: 'Nothing was entered there yet', get: function (f) { var b = _val(f.ck_size); return f.ck_p1 == null ? null : _liq({ p1: _val(f.ck_p1), p2: _val(f.ck_p2), t: _val(f.ck_t), sg: _val(f.ck_sg), bean: b != null && f.ck_sunit === 'in' ? b * 64 : b, cd: _val(f.ck_cd), glr: _val(f.ck_glr), wc: _val(f.ck_wc), patm: _val(f.ck_patm) }); } }
+    };
+    function _wet(g, k) { var l = (g.oil || 0) + (g.water || 0); return k === 'wc' ? (l > 0 ? 100 * (g.water || 0) / l : null) : g.gasM == null ? null : k === 'gor' ? (g.oil > 0 ? 1000 * g.gasM / g.oil : null) : l > 0 ? 1000 * g.gasM / l : null; }
+    // a long result row shows a short name with a chip; its whole text stays for the report and the screen reader
+    var CSS = '.pgk .wts-line>#ck_fluid_fg.pgk-long{grid-template-columns:44px minmax(0,1fr)}.pgk .ck-line{font-size:12px;color:var(--text2);margin:0 0 4px}.pgk .rrow>.rl[data-short]::before{content:attr(data-short)}.pgk .rrow>.rl[data-chip]::after{content:attr(data-chip);display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--yellow);border-radius:8px;color:var(--yellow);font-size:11px;line-height:15px}' +
+        // Choke Flow Rates: gas left, oil and the coefficient table right; the table takes the height of the gas results
+        '.main:is([data-w=xl],[data-w=l]) .pgk .cf-out{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto minmax(240px,1fr) auto;gap:0 8px}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>.pgk-say{grid-area:1/1/2/3}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>.wts-fold{grid-area:4/1/5/3}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>#cf_gres{grid-area:2/1/4/2}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>#cf_ores{grid-area:2/2/3/3}' +
+        '.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>.card{grid-area:3/2/4/3;display:flex;flex-direction:column;margin:0 0 8px}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out .cf-list{flex:1 1 0;min-height:0;max-height:none}.cf-list{position:relative;max-height:300px;overflow-y:auto}.pgk .cf-list th{position:sticky;top:0;background:var(--bg2)}' +
+        '.pgk tr.is-bean td{background:var(--bg4)}.pgk tr.is-bean td:first-child{box-shadow:inset 3px 0 0 var(--accent)}' +
+        '.pgk .cc-out{max-width:520px}.pgk .cc-out .dtable :is(td,th){padding:4px 10px}.pgk .cc-out tr[role=button]{cursor:pointer}.pgk .cc-out tr[role=button]:is(:hover,:focus-visible) td{background:var(--bg3)}.pgk .cc-out tr[role=button]:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}.pgk .pgk-hint{font-size:12px;color:var(--text2);margin:0 0 6px}@media (pointer:coarse){.pgk .cc-out .dtable td{height:36px;padding:0 10px}}';
+    function _css() { if (typeof document === 'undefined' || !document.head || !document.createElement || _byId('wts_choke_css')) return; var s = document.createElement('style'); s.id = 'wts_choke_css'; s.textContent = CSS; document.head.appendChild(s); }
+    function chokeTake(route) {
+        _css(); var to = TO[route], out = {}, P = G.WTS_pageKit, link = function (names) { var m = {}; Object.keys(to).forEach(function (id) { var n = to[id]; if (typeof n === 'function') { if (names.bean) m[id] = function (g) { return n({ bean: g[names.bean] == null ? null : g[names.bean] }); }; return; } var x = names[n]; if (x) m[id] = x; }); return m; };
+        var ratio = { gor: function (g) { return _wet(g, 'gor'); }, glr: function (g) { return _wet(g, 'glr'); }, wc: function (g) { return _wet(g, 'wc'); } };
+        out.sim = link(Object.assign({ p1: 'whp', p2: 'p2', t: 'wht', sg: 'sg', bean: 'bean', api: 'api' }, ratio)); out.sheet = link(Object.assign({ p1: 'whp', t: 'wht' }, ratio));
+        Object.keys(FROM).forEach(function (k) { if (k === route) return; var f = FROM[k], m = {}; Object.keys(to).forEach(function (id) { if (to[id] !== 'api' && !(k === 'choke' && (to[id] === 'bean' || id === 'ck_size'))) m[id] = to[id]; }); out[k] = { label: f.label, hint: f.hint, why: f.why, get: function () { return f.get(P && P.saved ? P.saved(k) : {}); }, map: m }; });
+        return out;
+    }
+    G.WTS_chokeTake = chokeTake; G.WTS_chokeCss = _css;
+
     var COLORS = ['#8b949e', '#f0883e', '#58a6ff', '#3fb950', '#d2a8ff'];
+    var _plain = null;                      // draws the plot of the last result on a canvas
     function _drawChart(r) {
         var cv = _byId('ck_chart');
         if (!cv || typeof drawLineChart !== 'function') return;   // host-scope helper when injected
@@ -554,7 +587,8 @@
         r.beanUp.forEach(function (b) { if (b.pwh != null) op.push({ x: _dv(b.pwh, 'pressureG'), y: _dv(b.q, qCat) }); });
         ds.push({ label: 'Operating points', color: '#ff7b72', data: op, points: true, width: 0.001 });
         try {
-            drawLineChart(cv, ds, { xLabel: 'Wellhead pressure (' + _lab('pressureG', 'psig') + ')', yLabel: 'Rate (' + _lab(qCat, r.fluid === 'gas' ? 'MSCF/D' : 'BPD') + ')', xMin: _dv(p0, 'pressureG'), yMin: 0, xDec: 0, yDec: 0 });
+            var draw = G.WTS_pageKit && G.WTS_pageKit.chart ? function (l, o) { _plain = function (c) { drawLineChart(c, l, o); }; G.WTS_pageKit.chart(cv, _plain); } : function (l, o) { drawLineChart(cv, l, o); };
+            draw(ds, { xLabel: 'Wellhead pressure (' + _lab('pressureG', 'psig') + ')', yLabel: 'Rate (' + _lab(qCat, r.fluid === 'gas' ? 'MSCF/D' : 'BPD') + ')', xMin: _dv(p0, 'pressureG'), yMin: 0, xDec: 0, yDec: 0 });
         } catch (e) { /* chart is cosmetic */ }
     }
 
@@ -673,7 +707,42 @@
                 if (e && e.target && /^ck_/.test(e.target.id || '')) G.calcChokePerf();
             });
         }
+        if (G.WTS_pageKit && root) { G.WTS_pageKit.mount('chokeperf', root, _form()); root.addEventListener('change', _other, true); }
         G.calcChokePerf();
+    }
+    // ── the form of the page (6.6: WTS_pageKit, docs/UI-PLAN.md chapter 5) ──
+    // the other unit of the bean: the size stays, its number changes with the unit
+    function _other(e) {
+        var t = e.target; if (!t || t.id !== 'ck_sunit' || !e.isTrusted) return; var b = _byId('ck_size'), v = parseFloat(b.value); if (!(v > 0)) return;
+        var inch = t.value === 'in'; if (inch ? v < 2 : v > 3) return;      // the number is already one of that unit
+        b.value = String(+(inch ? v / 64 : v * 64).toPrecision(8)); b.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    function _form() {
+        _css();
+        var gas = function () { return _str('ck_fluid') !== 'liquid'; }, R = {
+            ck_p1: ['Upstream pressure', 0, 20000, '', { above: true }], ck_t: ['Upstream temperature', -40, 400], ck_sg: ['Gas gravity', 0.55, 3], ck_cd: ['Discharge coefficient Cd', 0.5, 1.2], ck_k: ['Cp/Cv (k)', 1, 1.67, '', { above: true, blank: true }], ck_z: ['Z', 0.2, 2, '', { blank: true }],
+            ck_co2: ['CO2', 0, 95, 'mol %'], ck_h2s: ['H2S', 0, 95, 'mol %'], ck_n2: ['N2', 0, 95, 'mol %'], ck_glr: ['Gas–liquid ratio', 10, 100000], ck_wc: ['Water cut', 0, 99.99, '%'],
+            ck_pws: ['Shut-in wellhead pressure', 0, 20000, '', { blank: true }], ck_qmg: ['Measured gas rate', 0, Infinity, '', { above: true, blank: true }], ck_qml: ['Measured liquid rate', 0, Infinity, '', { above: true, blank: true }], ck_n: ['Exponent n', 0.5, 1], ck_patm: ['Atmospheric pressure', 4, 16, '', { blank: true }]
+        };
+        return {
+            res: ['ck_res'], now: function (F) { return gas() ? ['Gas rate', F.val('Gas rate')] : ['Liquid rate', F.val('Liquid rate')]; },
+            left: [{ head: 'Bean and pressures', ids: ['ck_fluid', 'ck_size', 'ck_sunit', 'ck_p1', 'ck_p2', 'ck_t'] }, { head: 'Fluid', ids: ['ck_sg', 'ck_glr', 'ck_wc', 'ck_corr'] }, { head: 'Bean-up', ids: ['ck_pws', 'ck_qmg', 'ck_qml', 'ck_n'] },
+                { fold: 'Cd, k, Z, impurities, site', key: 'cd', ids: ['ck_cd', 'ck_k', 'ck_z', 'ck_co2', 'ck_h2s', 'ck_n2', 'ck_patm'], mark: ['ck_k', 'ck_z'] }],
+            short: { ck_fluid: 'Flow', ck_sunit: 'Bean size in', ck_corr: 'Bean correlation', ck_p1: 'Upstream (WHP)', ck_pws: 'Shut-in WHP', ck_qmg: 'Measured gas rate', ck_qml: 'Measured liquid rate', ck_n: 'Exponent n (gas)', ck_patm: 'Atmospheric pressure', ck_k: 'Cp/Cv (k)', ck_z: 'Z upstream' },
+            rules: function (t) { return t.id === 'ck_size' ? (_str('ck_sunit') === 'in' ? ['Bean size in inches', 2 / 64, 3] : ['Bean size in 64ths', 2, 192]) : t.id === 'ck_p2' ? ['Downstream pressure', -_patmIn(), Infinity, '', { above: true, blank: !gas() }] : R[t.id]; },
+            tabs: [{ id: 'rate', label: 'Rate', title: 'Rate through the bean, critical or not' }, { id: 'beanup', label: 'Next beans', title: 'Rate and wellhead pressure on the next beans, with the plot' }],
+            right: { rate: [{ box: 'Gas Flow', wide: true }, { box: 'Multiphase', wide: true }], beanup: [{ box: 'Bean-up Planning', wide: true }] },
+            bar: { take: chokeTake('chokeperf') },
+            after: function (F) {
+                // while its tab is closed the plot has no size on the screen: the report gets it as it always was (600 x 340)
+                var cv = _byId('ck_chart'); if (cv && _plain && cv.closest('.wts-pane-off')) { cv.width = 600; cv.height = 340; cv.style.width = ''; cv.style.height = ''; try { _plain(cv); } catch (e) { /* cosmetic */ } }
+                // the box "Bean" repeats four inputs: it stays for the report, the screen has them in one line; "Checks" has its lines over the results
+                var hide = function (b) { b.removeAttribute('data-wts-pane'); b.classList.add('wts-pane-off'); b.setAttribute('inert', ''); b.setAttribute('aria-hidden', 'true'); }, B = {};
+                [].forEach.call(F.res[0].querySelectorAll('.rbox'), function (b) { var t = b.querySelector('.rbox-title'); B[t ? t.textContent.trim() : ''] = b; });
+                if (B.Checks) hide(B.Checks); var f = B['Gas Flow Through the Bean'] || B['Multiphase Bean Correlations']; if (!B.Bean || !f) return; hide(B.Bean);
+                if (f.querySelector('.ck-line')) return; var l = document.createElement('div'); l.className = 'ck-line rp-skip'; l.setAttribute('data-rp-nosnap', ''); l.textContent = F.val('Bean size', 'Bean') + ' · ' + F.val('Bean area', 'Bean') + ' · ' + F.val('Upstream', 'Bean') + (F.val('Downstream', 'Bean') === '—' ? '' : ' → ' + F.val('Downstream', 'Bean')); f.querySelector('.rbox-title').insertAdjacentElement('afterend', l);
+            }
+        };
     }
     G.renderChokePerf = render;
 

@@ -17,10 +17,10 @@ module.exports = {
     privacy: { '1440x900': 1.7, '1280x720': 2.2, '1366x768': 2.2, '1366x633': 2.5 },
     aga3: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: the frame of WTS_pageKit; results that do not fit slide in their own column (said by --layout)
     orifice: { '1440x900': 1.7, '1280x720': 2.1, '1366x768': 1.9, '1366x633': 2.4 },
-    choke: { '1440x900': 1, '1280x720': 1.3, '1366x768': 1.3, '1366x633': 1.4 },
-    chokeflow: { '1440x900': 1.4, '1280x720': 1.8, '1366x768': 1.8, '1366x633': 2 },
+    choke: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6 (lane M2): the choke pages in the frame of WTS_pageKit
+    chokeflow: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     chokecnv: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
-    chokeperf: { '1440x900': 1.5, '1280x720': 2.1, '1366x768': 1.9, '1366x633': 2.2 },
+    chokeperf: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     mcfshr: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     turbmeter: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     proving: { '1440x900': 2.4, '1280x720': 3.4, '1366x768': 3.2, '1366x633': 3.7 },
@@ -96,10 +96,6 @@ module.exports = {
       casing: { small: 2 },
       chem: { small: 1 },
       cheminj: { small: 25 },
-      choke: { small: 10 },
-      chokecnv: { small: 4 },
-      chokeflow: { small: 4 },
-      chokeperf: { small: 4 },
       clientinfo: { small: 3 },
       complfluids: { small: 1 },
       elec: { small: 4 },
@@ -133,6 +129,7 @@ module.exports = {
     keys: {
       cheminj: { 'far first field': 1 },
       help: { covered: 14 },
+      choke: { 'far first field': 1 },      // hub tabs, Take from and the answers stand before the fields, as on the next ones
       flowline: { 'far first field': 1 },      // 6.6: three tabs, three menus and four answers stand before the strip, as on the next three
       gasdeliv: { 'far first field': 1 },      // gasdeliv, gaslift, oilipr: hub tabs, tool row (3 or 4 menus) and answers stand before the fields
       gaslift: { 'far first field': 1 },
