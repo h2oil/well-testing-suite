@@ -5054,6 +5054,7 @@
         var fire = function (e) {
             if (KIT && e && e.type === 'input' && (e.isTrusted || typeof e.inputType === 'string')) return;      // 6.6: one calculation per finished entry
             if (t) clearTimeout(t);
+            if (KIT && e && e.type === 'change' && (e.isTrusted || (e.detail && e.detail.user))) { t = null; _canon(_calcPipeLife); return; }      // a finished entry: at once, a report made right after it holds its result
             // Timer callbacks run outside any canonical context — open one so
             // tagged inputs read (and _savePipeLifeState stores) imperial values.
             t = setTimeout(function () { t = null; _canon(_calcPipeLife); }, 150);

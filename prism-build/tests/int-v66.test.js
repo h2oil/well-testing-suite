@@ -3,6 +3,7 @@
 //   XV2  Pipe Service Life takes the pressure behind the gas valve for the flare line, not that of the separator (its gas was about six times too slow)
 //   XV3  Well Dynamics leaves values out that nobody entered in PRiSM, and the menus say when PRiSM still holds its sample data
 //   XV4  the pressure steps of the depletion forecast follow the reservoir pressure until somebody types others, also over a change of units and a reload
+//   XV5  a report made at once after a finished entry (PDF pressed with the field still open) holds the result of that entry, on every page and tab
 'use strict';
 const WP = 'V66INT';
 const txt = (e) => String((e && e.textContent) || '').replace(/\s+/g, ' ').trim();
@@ -68,6 +69,25 @@ module.exports = [
       W.WTS_units.setSystem('metric'); app.flush(300); assert.strictEqual(st(), '17240 15510 13790 12070 10340 8618'); pr('20000'); assert.strictEqual(st(), '20000 18000 16000 14000 12000 10000'); W.WTS_units.setSystem('imperial'); app.flush(300); assert.strictEqual(st(), '2901 2611 2321 2031 1740 1450', 'round numbers again');
       const B = app.reload(); B.hook.nav('wellperf'); B.flush(800); assert.strictEqual(B.el('wpv_fc_steps').value, '2901 2611 2321 2031 1740 1450'); B.input('wp_pr', '3000'); B.flush(600); assert.strictEqual(B.el('wpv_fc_steps').value, '3000 2700 2400 2100 1800 1500', 'after a reload too');
       B.change('wpv_fc_steps', '2800 2400 2000'); B.flush(200); B.input('wp_pr', '3300'); B.flush(600); assert.strictEqual(B.el('wpv_fc_steps').value, '2800 2400 2000');
+    },
+  },
+  {
+    name: 'XV5 a report made at once after a finished entry holds the result of that entry, on every page and in every tab', wp: WP, timeout: 180000,
+    run(app, assert) {
+      app.flush(5); const W = app.win, bad = [], body = app.$('pgBody'), U = W.WTS_units; let n = 0;
+      const R = [...new Set(app.findAll('.nav-btn[data-p]').map((b) => b.getAttribute('data-p')).concat(Object.keys(W.WTS_calcRegistry)))].filter((r) => !/^(home|help|releasenotes|privacy|account|admin|modbus|wellos|historian|prism|schematic|buildup|clientinfo|wells)$/.test(r));
+      const vis = (e) => { for (let x = e; x && x !== body; x = x.parentElement) { if (x.hidden || x.classList.contains('wts-pane-off') || (x.style && x.style.display === 'none')) return false; } return true; };
+      const said = () => { const o = {}, walk = (x, p) => { if (Array.isArray(x)) x.forEach((y) => walk(y, p)); else if (x && typeof x === 'object') { if (x.type === 'kv') o[p + ' | ' + x.label] = x.value; else if (x.type === 'table') o[p + ' | table'] = JSON.stringify(x.rows || x); else Object.keys(x).forEach((k) => walk(x[k], p + (x.title && k !== 'title' ? '/' + x.title : ''))); } }; walk(W.WTS_reportModel.page({}), ''); delete o['/Well Test Simulator/Rig-up | T-201 → T-301 transfer']; return o; };      // that line follows the running simulation
+      const press = () => { const K = W.WTS_pageKit.get(); if (K && K.live) return; Array.from(body.querySelectorAll('button')).filter((b) => vis(b) && /^\W*(calculate|calc|size|check|compute|estimate|solve)\b/i.test(b.textContent)).slice(0, 4).forEach((b) => app.click(b)); };
+      const enter = (id, v) => { const e = app.$(id); e.focus(); e.value = v; ['input', 'change'].forEach((t) => e.dispatchEvent(new W.CustomEvent(t, { bubbles: true, detail: { user: true } }))); };
+      R.forEach((r) => {
+        go(app, r); app.flush(2000); press(); app.flush(2000); const tabs = Array.from(body.querySelectorAll('[role=tab],.tab-btn')).filter((t) => t.id && vis(t)).map((t) => t.id);
+        (tabs.length ? tabs.slice(0, 8) : [null]).forEach((t) => {
+          if (t && app.$(t)) { app.click(app.$(t)); app.flush(900); } const e = Array.from(body.querySelectorAll('input[type=number][id]')).find((x) => vis(x) && !x.disabled && !x.readOnly && parseFloat(x.value)); if (!e) return; const id = e.id, was = U.displayValue(e);
+          enter(id, String(+(parseFloat(was) * 1.1).toPrecision(4))); const at = said(); app.flush(2500); const later = said(), k = Object.keys(later).filter((x) => later[x] !== at[x]); n++; if (k.length) bad.push(r + ' ' + id + ': ' + k[0] + ' ' + String(at[k[0]]).slice(0, 60) + ' / ' + String(later[k[0]]).slice(0, 60)); if (app.$(id)) { enter(id, was); app.flush(1500); }
+        });
+      });
+      assert.deepStrictEqual(bad, []); assert.ok(n >= 60, n + ' entries');
     },
   },
 ];
