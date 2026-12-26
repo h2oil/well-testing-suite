@@ -4241,7 +4241,8 @@
         }) : [];
         if (d.ok === false) return tests.length ? { ok: false, tests: tests } : null;
         var c = (d.closure && typeof d.closure === 'object') ? d.closure : {};
-        return { ok: true, closureGrad: _num(d.closureGrad), closureLabel: _DFIT_LABEL[c.label] ? c.label : null, closureMode: (c.mode === 'single' || c.mode === 'range') ? c.mode : 'none',
+        var hand = _num(c.hand) != null;      // set by hand: the gradient is that of the value in use, and no label of the rules belongs to it
+        return { ok: true, closureGrad: _num(d.closureGrad), closureLabel: !hand && _DFIT_LABEL[c.label] ? c.label : null, closureHand: hand || undefined, closureMode: (c.mode === 'single' || c.mode === 'range') ? c.mode : 'none',
                  pi: _num(d.pi), k: _num(d.k), kLo: _num(d.kLo), kHi: _num(d.kHi), tests: tests };
     }
     function _dfitK(r) { var x = r.dfit; if (!x || !x.ok) return null; return x.k != null ? x.k : null; }
@@ -4331,8 +4332,8 @@
         // PRiSM DFIT is field-unit only (docs/DFIT-PLAN.md §7.15): no unit category, values in psi/ft, psia and md
         { key: 'dfGrad', label: 'Closure gradient (DFIT)', src: 'PRiSM DFIT', get: function (r) { return r.dfit && r.dfit.ok ? r.dfit.closureGrad : null; },
           text: function (v, r) { return v == null ? '—' : _fmt(v, 3) + ' psi/ft' + _dfitNote(r); } },
-        { key: 'dfLabel', label: 'Closure label (DFIT)', src: 'PRiSM DFIT', get: function (r) { return r.dfit && r.dfit.ok ? r.dfit.closureLabel : null; },
-          text: function (v, r) { return v ? _DFIT_LABEL[v] + (r.dfit.closureMode === 'range' ? ' (range)' : '') : '—'; } },
+        { key: 'dfLabel', label: 'Closure label (DFIT)', src: 'PRiSM DFIT', get: function (r) { return r.dfit && r.dfit.ok ? (r.dfit.closureHand ? 'hand' : r.dfit.closureLabel) : null; },
+          text: function (v, r) { return v === 'hand' ? 'Set by hand' : v ? _DFIT_LABEL[v] + (r.dfit.closureMode === 'range' ? ' (range)' : '') : '—'; } },
         { key: 'dfPi', label: 'Reservoir pressure p_i (DFIT)', src: 'PRiSM DFIT', get: function (r) { return r.dfit && r.dfit.ok ? r.dfit.pi : null; },
           text: function (v) { return v == null ? '—' : _fmt(v, 0) + ' psia'; } },
         { key: 'dfK', label: 'Permeability k (DFIT after-closure)', src: 'PRiSM DFIT', get: _dfitK,

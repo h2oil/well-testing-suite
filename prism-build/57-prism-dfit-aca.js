@@ -2205,6 +2205,14 @@
         return { mode: c.mode || 'none', value: fin(c.value) ? c.value : null, range: c.range || null, label: run.consensus ? run.consensus.confidence : 'low',
                  families: c.families || {}, preferred: run.consensus ? run.consensus.preferred : null, userVote: c.userVote || null };
     }
+    // A closure set by hand (run.closureHand) is the one the fracture outputs are worked with. The report names it first and the one of the rules beside it (6.4:
+    // it printed the value of the rules as the result, above a net pressure that belonged to the other one).
+    function _rulesTxt(cl) { return cl.mode === 'single' ? fmt(cl.value, 0) + ' psia, ' + _pl(cl.label, _clOk(cl)) : cl.mode === 'range' ? fmt(cl.range.lo, 0) + '–' + fmt(cl.range.hi, 0) + ' psia, ' + _pl(cl.label, _clOk(cl)) : 'none found'; }
+    function _handVotes(h, cl) { return !!(h && h.family && (h.mode === 'family' ? cl.mode === 'range' : cl.userVote === h.family)); }
+    function _handTxt(h, cl) { return fmt(h.p, 0) + ' psia, ' + (h.mode === 'family' ? 'family ' + h.family + ', chosen by hand' : 'set by hand' + (h.family ? ' as ' + h.family : '')) + ' (' + (cl.userVote ? 'rules with this value: ' : 'rules: ') + _rulesTxt(cl) + ')'; }
+    // whose ranges the uncertainty run gives when a closure is set by hand
+    function _handUnc(h, cl) { return !h ? '' : _handVotes(h, cl) ? ' Family ' + h.family + ' is the closure ' + (h.mode === 'family' ? 'chosen' : 'set') + ' by hand.' : ' These ranges belong to the closure of the rules, not to the one set by hand: no range is worked out for that.'; }
+    G.PRiSM_dfit_handNote = function (run) { return run && run.closureHand && fin(run.closureHand.p) ? _txt(_handUnc(run.closureHand, _closureOf(run)).trim()) : ''; };      // the same words on the page
     function _counts(p) { return !!(p.vote && !p.replaced && !p.refused); }
     function _localGrade(run) {
         var tri = run.triage, cl = _closureOf(run), aca = run.aca && run.aca.ok !== false ? run.aca : null, why = [];
@@ -2245,11 +2253,12 @@
             }
             var piBr = aca && aca.pi && fin(aca.pi.hi) && fin(aca.pi.lo) ? ' [' + fmt(aca.pi.lo, 0) + '–' + fmt(aca.pi.hi, 0) + ']' : '';
             var piTxt = aca && aca.pi ? 'p_i ' + fmt(aca.pi.value, 0) + ' psia' + piBr + (aca.pi.label ? ' (' + _pl(aca.pi.label, _kCal('pi')) + ')' : '') : 'p_i not available';
-            var keyLine = cl.mode === 'single' ? 'DFIT · closure ' + fmt(cl.value, 0) + ' psia (single, ' + _pl(cl.label, _clOk(cl)) + ') · ' + piTxt
+            var hc = run.closureHand && fin(run.closureHand.p) ? run.closureHand : null;
+            var keyLine = hc ? 'DFIT · closure ' + _handTxt(hc, cl) + ' · ' + piTxt : cl.mode === 'single' ? 'DFIT · closure ' + fmt(cl.value, 0) + ' psia (single, ' + _pl(cl.label, _clOk(cl)) + ') · ' + piTxt
                 : cl.mode === 'range' ? 'DFIT · closure range ' + fmt(cl.range.lo, 0) + '–' + fmt(cl.range.hi, 0) + ' psia (medians ' + fmt(cl.range.medians ? cl.range.medians.low : null, 0) + ' / ' + fmt(cl.range.medians ? cl.range.medians.high : null, 0) + '; ' + _pl(cl.label, _clOk(cl)) + ') · ' + piTxt
                 : 'DFIT · closure not estimable · ' + piTxt;
             var keyRows = [
-                ['Closure', cl.mode === 'single' ? fmt(cl.value, 0) + ' psia (single, ' + _plLong(cl.label, _clOk(cl)) + ')' : cl.mode === 'range' ? fmt(cl.range.lo, 0) + '–' + fmt(cl.range.hi, 0) + ' psia (range, ' + _plLong(cl.label, _clOk(cl)) + ')' : 'not estimable'],
+                ['Closure', hc ? _handTxt(hc, cl) : cl.mode === 'single' ? fmt(cl.value, 0) + ' psia (single, ' + _plLong(cl.label, _clOk(cl)) + ')' : cl.mode === 'range' ? fmt(cl.range.lo, 0) + '–' + fmt(cl.range.hi, 0) + ' psia (range, ' + _plLong(cl.label, _clOk(cl)) + ')' : 'not estimable'],
                 ['ISIP', isip ? fmt(isip.value, 0) + ' psia' : '–'],
                 ['Net pressure', ch && fin(ch.pn) ? fmt(ch.pn, 0) + ' psi' : (cl.mode === 'range' ? 'per family (range mode)' : '–')],
                 ['p_i', aca && aca.pi ? fmt(aca.pi.value, 0) + ' psia (' + _plLong(aca.pi.label, _kCal('pi')) + ')' : '–'],
@@ -2258,9 +2267,11 @@
             // 10 headline
             if (want('dfit-headline')) {
                 var s1 = sec('dfit-headline', 'DFIT headline', 10), kv = { kind: 'kv', rows: [] }; s1.blocks.push(kv);
-                if (cl.mode === 'single') kvRow(s1, kv, 'Closure', cl.value, 0, 'psia', run.consensus ? 'consensus.value' : 'consensusLite.value', ['C1']);
-                else if (cl.mode === 'range') { kvRow(s1, kv, 'Closure (low end)', cl.range.lo, 0, 'psia', (run.consensus ? 'consensus' : 'consensusLite') + '.range.lo', ['C1']); kvRow(s1, kv, 'Closure (high end)', cl.range.hi, 0, 'psia', (run.consensus ? 'consensus' : 'consensusLite') + '.range.hi', ['C1']); }
-                else kv.rows.push(['Closure', 'not estimable', _evOk(EVI, ['C1'])]);
+                var cn = hc ? 'Closure by the rules' : 'Closure';
+                if (hc) kvRow(s1, kv, 'Closure, ' + (hc.mode === 'family' ? 'family ' + hc.family + ', chosen by hand' : 'set by hand'), hc.p, 0, 'psia', 'closureHand.p', ['F1']);
+                if (cl.mode === 'single') kvRow(s1, kv, cn, cl.value, 0, 'psia', run.consensus ? 'consensus.value' : 'consensusLite.value', ['C1']);
+                else if (cl.mode === 'range') { kvRow(s1, kv, cn + ' (low end)', cl.range.lo, 0, 'psia', (run.consensus ? 'consensus' : 'consensusLite') + '.range.lo', ['C1']); kvRow(s1, kv, cn + ' (high end)', cl.range.hi, 0, 'psia', (run.consensus ? 'consensus' : 'consensusLite') + '.range.hi', ['C1']); }
+                else kv.rows.push([cn, 'not estimable', _evOk(EVI, ['C1'])]);
                 if (isip) kvRow(s1, kv, 'ISIP', isip.value, 0, 'psia', 'isip.value', ['I1']);
                 if (ch) { kvRow(s1, kv, 'Net pressure', ch.pn, 0, 'psi', 'frac.chosen.pn', ['F1']); kvRow(s1, kv, 'Efficiency (α = ' + (ch.eta && ch.eta.alphaUsed === 1 ? '1' : '½') + ')', ch.eta ? ch.eta.matched : null, 3, '', 'frac.chosen.eta.matched', ['F1']);
                           kvRow(s1, kv, 'Closure gradient', ch.gradClosure, 3, 'psi/ft', 'frac.chosen.gradClosure', ['F1']); }
@@ -2281,13 +2292,14 @@
                         outs.forEach(function (o) { var u = unc.outputs[o[1]]; if (!u) return; tb2.rows.push([o[0], sig(u.p10, 5), sig(u.p50, 5), sig(u.p90, 5), u.unit, _evOk(EVI, [o[2]]).join(' ')]); });
                         s1.blocks.push(tb2);
                     }
-                    s1.blocks.push({ kind: 'notes', text: _txt(UNC_PROV + '.') });
+                    s1.blocks.push({ kind: 'notes', text: _txt(UNC_PROV + '.' + _handUnc(hc, cl)) });
                 }
                 var vl = cl.mode === 'single' ? (cl.label === 'high' && _clOk(cl) ? 'ok' : 'warn') : cl.mode === 'range' ? 'warn' : 'bad';
                 var vt = cl.mode === 'single' ? '✓ Closure ' + fmt(cl.value, 0) + ' psia (single, ' + _plLong(cl.label, _clOk(cl)) + ').'
                     : cl.mode === 'range' ? '⚠ Closure is a range ' + fmt(cl.range.lo, 0) + '–' + fmt(cl.range.hi, 0) + ' psia: every closure-dependent value is given per family.'
                     : '✗ No closure can be estimated from this falloff.';
                 if (vl !== 'ok' && cl.mode === 'single') vt = '⚠' + vt.slice(1);
+                if (hc) { vl = 'warn'; vt = '⚠ The closure is ' + _handTxt(hc, cl) + '. Net pressure, efficiency and the other fracture outputs are worked out with it.'; }
                 s1.blocks.push({ kind: 'verdict', level: vl, text: _txt(vt) });
             }
             // 11 closure board
@@ -2371,7 +2383,7 @@
                     else if (unc.mode === 'range') tbU.rows.push([k, fmtSig(u.p10, 4) + ' – ' + fmtSig(u.p90, 4), 'same', '–', u.unit, rnd(u.closureShare, 2), _evOk(EVI, ['U1']).join(' ')]);
                     else tbU.rows.push([k, sig(u.p10, 5), sig(u.p50, 5), sig(u.p90, 5), u.unit, drv ? drv.input : '–', _evOk(EVI, ['U1']).join(' ')]);
                 });
-                s9.blocks.push({ kind: 'notes', text: _txt(UNC_PROV + '. Seeded draws: n ' + unc.n + ', seed ' + unc.seed + (unc.mode === 'range' ? '; family weight F1 ' + fmt(unc.familyWeight.F1, 2) + ' (an interpretive weight, not a probability).' : '.')) });
+                s9.blocks.push({ kind: 'notes', text: _txt(UNC_PROV + '. Seeded draws: n ' + unc.n + ', seed ' + unc.seed + (unc.mode === 'range' ? '; family weight F1 ' + fmt(unc.familyWeight.F1, 2) + ' (an interpretive weight, not a probability).' : '.') + _handUnc(hc, cl)) });
             }
             // 19 hand-off and geomechanics
             if (want('dfit-handoff') && ch) {
@@ -2500,6 +2512,8 @@
             (run.picks || []).forEach(function (p) { L.push('# ' + p.method + ' (' + p.family + (_counts(p) ? ', votes' : '') + '): ' + fmt(p.p, 1) + ' psia at G ' + fmt(p.G, 3) + (p.band ? '; P10–P90 ' + fmt(p.band.p10, 1) + '–' + fmt(p.band.p90, 1) : '')); });
             if (run.isip && fin(run.isip.value)) L.push('# ISIP: ' + fmt(run.isip.value, 1) + ' psia (spread ' + fmt(run.isip.spread, 1) + ' psi, ' + _pl(run.isip.confidence, _kCal('isip')) + ')');
             L.push('# CLOSURE');
+            var hc = run.closureHand && fin(run.closureHand.p) ? run.closureHand : null;
+            if (hc) L.push('# ' + (hc.mode === 'family' ? 'family ' + hc.family + ', chosen by hand: ' : 'set by hand: ') + fmt(hc.p, 1) + ' psia, used for the results below; by the rules:');
             L.push('# ' + (cl.mode === 'single' ? 'single ' + fmt(cl.value, 1) + ' psia (' + _pl(cl.label, _clOk(cl)) + ')' : cl.mode === 'range' ? 'range ' + fmt(cl.range.lo, 1) + '–' + fmt(cl.range.hi, 1) + ' psia (' + _pl(cl.label, _clOk(cl)) + ')' : 'not estimable'));
             if (_clOk(cl)) { var hr0 = _cal().hitRate[cl.mode][cl.label]; L.push('# labels: closure label calibrated on the synthetic benchmark (' + Math.round(100 * hr0.p) + ' % right on ' + hr0.n + ' ' + cl.mode + ' cases); ISIP and p_i labels and the grade are rule labels, ' + PROV); }
             else L.push('# labels: rule labels, ' + PROV);
@@ -2507,7 +2521,7 @@
             (arrOk(tpl.log) ? tpl.log : []).forEach(function (e) { L.push('# log ' + e.seq + ' ' + (e.at || '') + ' ' + (e.who || '') + ': ' + e.item + ' ' + _logVal(e.old) + ' → ' + _logVal(e.new) + (e.reason ? ' (' + String(e.reason).replace(/[\r\n]+/g, ' ') + ')' : '')); });
             L.push('# RESULTS');
             if (ch) L.push('# p_n psi ' + fmt(ch.pn, 1) + '; eta ' + fmt(ch.eta ? ch.eta.matched : null, 4) + '; Gamma ' + fmt(ch.Gamma, 3) + '; CL ' + fmtSig(ch.geometry && ch.geometry.byModel.PKN ? ch.geometry.byModel.PKN.CL : null, 4) + '; xf ft ' + fmt(ch.geometry && ch.geometry.byModel.PKN ? ch.geometry.byModel.PKN.xf : null, 1));
-            if (run.unc && run.unc.outputs) L.push('# ' + UNC_PROV);
+            if (run.unc && run.unc.outputs) L.push('# ' + UNC_PROV + (hc ? '.' + _handUnc(hc, cl) : ''));
             if (run.unc && run.unc.outputs) Object.keys(run.unc.outputs).forEach(function (k) {
                 var u = run.unc.outputs[k];
                 L.push('# ' + k + ' ' + (u.byFamily ? 'F1 ' + fmtSig(u.byFamily.F1.p10, 5) + '/' + fmtSig(u.byFamily.F1.p50, 5) + '/' + fmtSig(u.byFamily.F1.p90, 5) + ' F2 ' + fmtSig(u.byFamily.F2.p10, 5) + '/' + fmtSig(u.byFamily.F2.p50, 5) + '/' + fmtSig(u.byFamily.F2.p90, 5)
@@ -2537,7 +2551,9 @@
         try {
             if (!run || !run.frac) return fail('BAD_INPUT', 'The frac sheet needs a run with fracture outputs.', ['frac']);
             var rows = [], unc = run.unc && run.unc.outputs ? run.unc : null, cl = _closureOf(run);
-            function uq(k, fam) { var u = unc && unc.outputs[k]; if (!u) return null; if (fam && u.byFamily) return u.byFamily[fam]; return fin(u.p50) ? u : null; }
+            // the chain of a closure set by hand has no ranges of its own: those of the rules' closure do not stand beside its values
+            var hc = run.closureHand && fin(run.closureHand.p) ? run.closureHand : null, own = !!hc && !_handVotes(hc, cl);
+            function uq(k, fam) { var u = unc && unc.outputs[k]; if (!u || (own && k !== 'pi' && (!fam || fam === 'by hand'))) return null; if (fam && u.byFamily) return u.byFamily[fam]; return fin(u.p50) ? u : null; }
             // column 3 is the point estimate ('value'), P10 / P50 / P90 come from the uncertainty ensemble (P50 appended as column
             // 8, blank without an ensemble): a point estimate is not the ensemble median, and labelling it P50 put P10 above it
             function row(name, fam, v, unit, lens, ev, ukey) { var u = ukey ? uq(ukey, fam) : null; rows.push([name, fam, u ? u.p10 : null, fin(v) ? v : null, u ? u.p90 : null, unit, lens, ev, u && fin(u.p50) ? u.p50 : null]); }
@@ -2559,7 +2575,7 @@
             }
             row('ISIP', null, run.isip ? run.isip.value : null, 'psia', 'default', 'I1', null);
             var any = run.frac.chosen || run.frac.byFamily && Object.keys(run.frac.byFamily).length;
-            if (cl.mode === 'range' && run.frac.byFamily) { ['F1', 'F2'].forEach(function (F) { chainRows(run.frac.byFamily[F], F); }); }
+            if (cl.mode === 'range' && run.frac.byFamily) { if (own) chainRows(run.frac.chosen, 'by hand'); ['F1', 'F2'].forEach(function (F) { chainRows(run.frac.byFamily[F], F); }); }
             else chainRows(run.frac.chosen || _firstFamily(run.frac.byFamily), null);
             if (run.frac.chosen || any) row('Γ = r_p·CL·A_f/C_sys', null, (run.frac.chosen || _firstFamily(run.frac.byFamily) || {}).Gamma, 'psi/√min', 'default', 'F1', 'Gamma');
             if (run.aca && run.aca.pi) row('p_i', null, run.aca.pi.value, 'psia', 'default', 'A1', 'pi');
@@ -2582,7 +2598,7 @@
             var ev = run.events, cl = _closureOf(run), fam = opts.family === 'F1' || opts.family === 'F2' || opts.family === 'F4' ? opts.family : null;
             var notes = [], blockers = [], aca = run.aca && run.aca.ok !== false ? run.aca : null;
             var f = fam && run.frac && run.frac.byFamily ? run.frac.byFamily[fam] : (run.frac ? run.frac.chosen : null);
-            if (cl.mode === 'range' && !fam) blockers.push('Range mode: choose the closure family whose chain is handed over.');
+            if (cl.mode === 'range' && !fam && !run.closureHand) blockers.push('Range mode: choose the closure family whose chain is handed over.');
             if (fam && !f) blockers.push('No fracture chain exists for family ' + fam + '.');
             var tpV = ev.tp && pos(ev.tp.veq) ? ev.tp.veq : (ev.tp && pos(ev.tp.pump) ? ev.tp.pump : null);
             var Vnet = (fin(ev.Vi) ? ev.Vi : 0) - (fin(ev.Vfill) ? ev.Vfill : 0) - (fin(ev.Vfb) ? ev.Vfb : 0);
@@ -3033,6 +3049,7 @@
             var pc = null, fam = null, method = 'consensus';
             if (uc && uc.mode === 'user' && fin(uc.p)) { pc = uc.p; fam = uc.family || null; method = uc.method || 'user'; }
             else if (uc && uc.mode === 'family' && uc.family && fams[uc.family] && fin(fams[uc.family].p50)) { pc = fams[uc.family].p50; fam = uc.family; method = uc.method || 'family'; }
+            if (fin(pc)) r.closureHand = { p: pc, family: fam, mode: uc.mode };      // set by hand: the report says so beside the closure of the rules
             else if (c.mode === 'single' && fin(c.value)) pc = c.value;
             var clsF = null;
             var fctx = function (f, m) { return { events: r.events, isip: r.isip, inputs: P.inputs, well: P.well, family: f, method: m, classification: clsF }; };

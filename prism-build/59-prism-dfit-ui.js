@@ -572,18 +572,19 @@
         var d = dstate(), T = test(), s = T.summary;
         var W = G.WTS_state = (G.WTS_state && typeof G.WTS_state === 'object') ? G.WTS_state : {};
         if (!s) { W.dfit = { ok: false, tests: _testRows(d) }; return W.dfit; }
-        var c = s.closure || {};
+        var c = s.closure || {}, hp = _handP(T, s), hand = _isNum(hp), cal = _clOk(c) && !hand;      // set by hand: that value is the one in use, here and on the pages that take it
         W.dfit = {
             ok: true, ts: (_run() && _run().events) ? _num(_run().events.ts) : null,
             isip: s.isip ? _num(s.isip.value) : null,
             closure: { mode: c.mode || 'none', value: _num(c.value), lo: _num(c.lo), hi: _num(c.hi), label: c.label || null,
-                       families: _clone(c.families) || {} },
-            closureGrad: _grad(_closureP(s), T), pn: _num(s.pn), eta: _num(s.eta), CL: _num(s.CL), Gamma: _num(s.Gamma), xf: _num(s.xf),
+                       families: _clone(c.families) || {}, hand: hand ? hp : null },
+            closureGrad: _grad(_useP(T, s), T), pn: _num(s.pn), eta: _num(s.eta), CL: _num(s.CL), Gamma: _num(s.Gamma), xf: _num(s.xf),
             pi: s.pi ? _num(s.pi.value) : null, piLabel: s.pi ? (s.pi.label || null) : null,
             khmu: _num(s.khmu), k: _num(s.k), kLo: _num(s.kLo), kHi: _num(s.kHi), triage: s.triage || null, grade: s.grade || null,
-            labelsCalibrated: _clOk(c) && _kCal('isip') && _kCal('pi') && _kCal('grade'),
-            labelNote: (_clOk(c) && _kCal('isip') && _kCal('pi') && _kCal('grade')) ? null
-                : (_clOk(c) ? 'the closure label is calibrated on the synthetic benchmark; ISIP and p_i labels and the grade are ' + PROV : 'closure, ISIP and p_i labels and the grade are ' + PROV),
+            labelsCalibrated: cal && _kCal('isip') && _kCal('pi') && _kCal('grade'),
+            labelNote: (cal && _kCal('isip') && _kCal('pi') && _kCal('grade')) ? null
+                : hand ? 'the closure is set by hand; ISIP and p_i labels and the grade are ' + PROV
+                : (cal ? 'the closure label is calibrated on the synthetic benchmark; ISIP and p_i labels and the grade are ' + PROV : 'closure, ISIP and p_i labels and the grade are ' + PROV),
             tests: _testRows(d), appVersion: _appVersion()
         };
         return W.dfit;
@@ -618,8 +619,9 @@
     function _testRows(d) {
         return d.tests.map(function (t) {
             var s = t.summary || null;
-            return { id: t.id, zone: t.zone || '', datumTvd: _num(t.inputs && t.inputs.datumTvd), closureGrad: _grad(_closureP(s), t),
-                     closureLabel: s && s.closure ? (s.closure.label || null) : null, pi: s && s.pi ? _num(s.pi.value) : null,
+            var hand = _isNum(_handP(t, s));
+            return { id: t.id, zone: t.zone || '', datumTvd: _num(t.inputs && t.inputs.datumTvd), closureGrad: _grad(_useP(t, s), t),
+                     closureLabel: s && s.closure && !hand ? (s.closure.label || null) : null, closureHand: hand, pi: s && s.pi ? _num(s.pi.value) : null,
                      k: s ? _num(s.k) : null, kRange: s && _isNum(s.kLo) && _isNum(s.kHi) ? [s.kLo, s.kHi] : null };
         });
     }
@@ -3293,7 +3295,8 @@
             if (o.bimodal && F) ['F1', 'F2'].forEach(function (f) { if (F[f]) rows.push([_name(k) + ', ' + f, _sig(F[f].p10, 4), _sig(F[f].p50, 4), _sig(F[f].p90, 4), o.unit || '']); });
             else rows.push([_name(k), _sig(o.p10, 4), _sig(o.p50, 4), _sig(o.p90, 4), o.unit || '']);
         });
-        return _verdict('warn', U.provisionalNote || 'P10 / P50 / P90 are provisional — not calibrated.') +
+        var hn = _fn('PRiSM_dfit_handNote'), hand = hn ? hn(run) : '';
+        return _verdict('warn', String(U.provisionalNote || 'P10 / P50 / P90 are provisional — not calibrated').replace(/\.?$/, '.') + (hand ? ' ' + hand : '')) +
                '<div class="prism-dfit-two"><div><div class="prism-sub">Results</div>' + _table(['Output', 'P10', 'P50', 'P90', 'Unit'], rows, 'prism_dfit_unc_tbl') + '</div><div><div class="prism-sub">What was varied</div>' +
                _table(['Input', 'Distribution', 'Provenance'], (U.inputs || []).map(function (i) { return [_name(i.name), i.dist, i.provenance || '—']; })) +
                _note(_f(U.n, 0) + ' draws, seed ' + _f(U.seed, 0) + ', mode ' + U.mode + '.') + '</div></div>';
@@ -3524,6 +3527,13 @@
     // =========================================================================
     // SECTION 14 — RAIL (§7.8), STATUS TICKS, REPORT (§2.10), TOOLS (§7.7)
     // =========================================================================
+    // the closure for a line of text: the one set by hand first, that of the rules beside it (as 57 _handTxt); null when none is set by hand
+    function _handSay(T, s) {
+        var hp = _handP(T, s), c = (s && s.closure) || {}, cp = T.picks.closure;
+        if (!_isNum(hp)) return null;
+        return _f(hp, 0) + ' psia, ' + (cp.mode === 'family' ? 'family ' + cp.family + ', chosen by hand' : 'set by hand' + (cp.family ? ' as ' + cp.family : '')) + ' (' + (c.userVote ? 'rules with this value: ' : 'rules: ') +
+               (c.mode === 'single' ? _f(c.value, 0) + ' psia, ' + _lab(c.label, _clOk(c)) : c.mode === 'range' ? _f(c.lo, 0) + '–' + _f(c.hi, 0) + ' psia, ' + _lab(c.label, _clOk(c)) : 'none found') + ')';
+    }
     function railRows() {
         var d = dstate(), T = test(), s = T.summary, run = _run(), z = _num(T.inputs.datumTvd), rows = [];
         if (d.tests.length > 1) rows.push(['Test', T.id + (T.zone ? ' · ' + T.zone : '') + ' (' + d.tests.length + ' tests)']);
@@ -3532,11 +3542,11 @@
         rows.push(['ISIP', s.isip ? _f(s.isip.value, 0) + ' ± ' + _f(s.isip.spread, 0) + ' psia' : '—']);
         var ctext = c.mode === 'single' ? _f(c.value, 0) + ' psia (' + _lab(c.label, _clOk(c)) + ')' :
                     (c.mode === 'range' ? _f(c.lo, 0) + '–' + _f(c.hi, 0) + ' psia (' + _lab(c.label, _clOk(c)) + '; medians ' + [c.families && c.families.F1, c.families && c.families.F2].filter(function (x) { return x && _isNum(x.p50); }).map(function (x) { return _f(x.p50, 0); }).join(' / ') + ')' : 'not reached');
-        var cp = T.picks.closure;
-        if (cp && cp.source === 'user') ctext += ' · user override';
+        var cp = T.picks.closure, hs = _handSay(T, s);
+        if (hs) ctext = hs; else if (cp && cp.source === 'user') ctext += ' · user override';
         if (_st()._dfitWhatIf) ctext += ' · what-if';
         rows.push(['Closure', ctext]);
-        var g = _grad(_closureP(s), T);
+        var g = _grad(_useP(T, s), T);
         rows.push(['Closure gradient', _isNum(g) ? _f(g, 3) + ' psi/ft (' + _f(g / 0.052, 2) + ' ppg)' : (z ? '—' : 'enter the datum TVD')]);
         rows.push(['Net pressure', _isNum(s.pn) ? _f(s.pn, 0) + ' psi' : '—']);
         rows.push(['Efficiency η', _isNum(s.eta) ? _f(s.eta, 3) : '—']);
@@ -3547,7 +3557,7 @@
         var kbT = _kBoundsTxt(s.kLo, s.kHi);
         rows.push(['k', _isNum(s.khmu) ? 'kh/μ ' + _sig(s.khmu, 3) + ' md·ft/cp' : (_isNum(s.k) && s.k > 0 ? _sig(s.k, 3) + ' md' + (kbT ? ' [' + kbT + ']' : '') : (kbT ? 'k ' + kbT + ' md' : '—'))]);
         rows.push(['Triage / grade', (s.triage || '—') + ' / ' + _gradeTxt(s.grade)]);
-        if (!(_clOk(c) && _kCal('isip') && _kCal('pi') && _kCal('grade'))) rows.push(['Labels', _clOk(c) ? 'closure label calibrated; ISIP, p_i and grade ' + PROV : PROV]);
+        if (!(_clOk(c) && _kCal('isip') && _kCal('pi') && _kCal('grade'))) rows.push(['Labels', hs ? 'closure set by hand; ISIP, p_i and grade ' + PROV : _clOk(c) ? 'closure label calibrated; ISIP, p_i and grade ' + PROV : PROV]);
         var fr = run && run.frac && run.frac.chosen;
         if (fr && fr.stressCal && _isNum(fr.stressCal.dSigmaTect)) rows.push(['Stress-log offset', _f(fr.stressCal.dSigmaTect, 0) + ' psi']);
         if (run && run.fast) rows.push(['Bands', 'stale — ▶ Analyse refreshes them']);
@@ -3740,8 +3750,9 @@
     function keyLine() {
         var s = results();
         if (!s || !s.closure) return '';
-        var c = s.closure, out = 'DFIT';
-        if (c.mode === 'single') out += ' · closure ' + _f(c.value, 0) + ' psia (single, ' + _lab(c.label, _clOk(c)) + ')';
+        var c = s.closure, out = 'DFIT', hs = _handSay(test(), s);
+        if (hs) out += ' · closure ' + hs;
+        else if (c.mode === 'single') out += ' · closure ' + _f(c.value, 0) + ' psia (single, ' + _lab(c.label, _clOk(c)) + ')';
         else if (c.mode === 'range') out += ' · closure range ' + _f(c.lo, 0) + '–' + _f(c.hi, 0) + ' psia (medians ' + [c.families && c.families.F2, c.families && c.families.F1].filter(function (x) { return x && _isNum(x.p50); }).map(function (x) { return _f(x.p50, 0); }).join(' / ') + '; ' + _lab(c.label, _clOk(c)) + ')';
         else out += ' · no closure yet';
         if (s.pi && _isNum(s.pi.value)) out += ' · p_i ' + _f(s.pi.value, 0) + ' psia' + (_isNum(s.pi.lo) && _isNum(s.pi.hi) ? ' [' + _f(s.pi.lo, 0) + '–' + _f(s.pi.hi, 0) + ']' : '') + (s.pi.label ? ' (' + _lab(s.pi.label, _kCal('pi')) + ')' : '');

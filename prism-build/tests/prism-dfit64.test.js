@@ -236,4 +236,23 @@ module.exports = [
     enter(app, 'closure', '6450'); assert.strictEqual(T().picks.closure.p, 6450); const was = T().dsRef.hash, rows = text.split('\n'); paste(app, rows.slice(0, rows.length - 25).join('\n')); assert.strictEqual(T().dsRef.hash, was); assert.strictEqual(T().picks.closure.p, 6450);
     app.click('prism_analyse_btn'); app.flush(300); assert.match(say(), /belong to another dataset/); assert.strictEqual(view(app), '1:dfit-tests'); app.click('prism_dfit_rebind'); app.flush(500); assert.notStrictEqual(T().dsRef.hash, was); await settle(app, W.PRiSM_analyse(app.toWin({ stay: true }))); assert.doesNotMatch(say(), /belong/); assert.strictEqual(+el(app, 'prism_strip_closure').value, 6450);
   } },
+  { name: 'PF20 a closure set by hand is the closure of the report, its key line, the exports and the pages that take the gradient; the one of the rules stands beside it, and whose ranges the uncertainty gives is said', wp: WP, integration: true, timeoutMs: 120000, async run(app, assert) {
+    const W = app.win, U = W.PRiSM_dfit_ui, T = () => W.PRiSM_dfit_test(), run = () => W.PRiSM_state._dfitRun, again = () => settle(app, W.PRiSM_analyse(app.toWin({ stay: true })));
+    app.openPRiSM(); W.PRiSM.setMode('dfit'); app.flush(100); U.loadDemo('reference'); app.flush(300); await again(); const D = 10000, isip = run().isip.value, plain = W.PRiSM_reportText();
+    assert.match(plain, /^Closure: 7,003 psia \(high\)$/m); assert.match(plain, /^✓ Closure 7,003 psia \(single, high\)\.$/m); assert.doesNotMatch(plain, /by hand/); assert.rel(W.WTS_state.dfit.closureGrad, 0.7003, 1e-3); assert.strictEqual(W.WTS_state.dfit.closure.hand, null);
+    enter(app, 'closure', '6900'); await again(); const t = W.PRiSM_reportText(), pn = Math.round(isip - 6900).toLocaleString('en-US'), S = '6,900 psia, set by hand (rules: 7,003 psia, high)';
+    ['Closure: ' + S, 'Closure gradient: 0.690 psi/ft (13.27 ppg)', 'Net pressure: ' + pn + ' psi', 'Closure, set by hand: 6,900 psia', 'Closure by the rules: 7,003 psia'].forEach((x) => assert.ok(t.split('\n').indexOf(x) >= 0, x));
+    assert.includes(t, 'DFIT · closure ' + S + ' · p_i'); assert.includes(t, '⚠ The closure is ' + S); assert.doesNotMatch(t, /✓ Closure|0\.700 psi\/ft/); assert.includes(t, 'These ranges belong to the closure of the rules, not to the one set by hand');
+    const h = txt({ textContent: W.PRiSM_buildReportHTML(app.toWin({ plots: false })).replace(/<[^>]*>/g, ' ') }); assert.includes(h, S); assert.ok(run().report.quoted.ok, 'every number of the report is that of the run'); assert.includes(W.PRiSM_reportKeyLine(), S);
+    W.PRiSM_showView(4, 'dfit-unc'); app.flush(200); assert.includes(txt(el(app, 'prism_main')), 'These ranges belong to the closure of the rules, not to the one set by hand');
+    // the pages that take it: Well Performance (injector), Well Integrity, Compare wells
+    const G = W.WTS_state.dfit; assert.rel(G.closureGrad, 6900 / D, 1e-9); assert.strictEqual(G.closure.hand, 6900); assert.strictEqual(G.labelsCalibrated, false); assert.match(G.labelNote, /^the closure is set by hand; /); assert.rel(W.WTS_wp_inj.fracFromDfit(9000).p, 0.69 * 9000, 1e-9); assert.rel(G.tests[0].closureGrad, 0.69, 1e-9); assert.strictEqual(G.tests[0].closureLabel, null);
+    // the exports: no range of the rules beside a value set by hand
+    const x = W.PRiSM_dfit_exportText(run(), app.toWin({})).text; assert.match(x, /# CLOSURE\n# set by hand: 6,900\.0 psia, used for the results below; by the rules:\n# single 7,002\.\d psia \(high\)/); const f = W.PRiSM_dfit_fracSheet(run()), row = (n, g) => Array.from(f.rows).map((r) => Array.from(r)).filter((r) => r[0] === n && (g === undefined || r[1] === g))[0];
+    assert.deepEqual(row('Closure stress').slice(1, 5), [null, null, 6900, null]); assert.near(row('Net pressure')[3], isip - 6900, 0.6); assert.strictEqual(row('Net pressure')[2], null); assert.ok(row('p_i')[2] !== null, 'the range of p_i does not hang on it');
+    // as F2 it votes: the ranges of that family are its own
+    W.PRiSM_dfit_setPick('closure', app.toWin({ mode: 'user', family: 'F2', method: 'user', p: 6900 }), app.toWin({ source: 'user', reason: 'test' })); app.flush(200); await again(); const v = W.PRiSM_reportText(); assert.match(v, /^Closure: 6,900 psia, set by hand as F2 \(rules with this value: 6,\d{3}–7,\d{3} psia, \w+, provisional\)$/m); assert.includes(v, 'Family F2 is the closure set by hand.'); assert.doesNotMatch(v, /These ranges belong/);
+    // and back
+    enter(app, 'closure', ''); await again(); assert.strictEqual(run().closureHand, undefined); assert.match(W.PRiSM_reportText(), /^Closure: 7,003 psia \(high\)$/m); assert.rel(W.WTS_state.dfit.closureGrad, 0.7003, 1e-3);
+  } },
 ];
