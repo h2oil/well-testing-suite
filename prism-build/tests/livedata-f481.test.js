@@ -46,7 +46,7 @@ module.exports = [
         assert.ok(ctl && ctl.root === app.el('mbc_root'), 'the page was rendered again (new root)');
         assert.strictEqual(M.station(), st0, 'the same shared station (4.8: released and disposed → null)');
         assert.ok(st0.isRunning(), 'still polling');
-        assert.match(String(app.find('[data-act="monitor"]').textContent), /Stop live monitor/, 'button: ' + app.find('[data-act="monitor"]').textContent);
+        assert.match(String(app.find('[data-act="monitor"]').textContent), /Stop live values/, 'button: ' + app.find('[data-act="monitor"]').textContent);
         assert.ok(ctl.monitoring(), 'the new controller owns the monitor');
         const t0 = W.Date.now();
         await st0.pollNow(); app.flush(5);

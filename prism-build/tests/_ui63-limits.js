@@ -51,9 +51,11 @@ module.exports = {
     // schematic, lane D: the tab Report scrolls (4.2). The small tabs (row, checks, the sections of Well data) are opened after the last big one, so they are looked at
     // with Report in front: the same length, and nothing is said about them here. Their own size is in prism-build/tests/schem-content.test.js and in the hand-over of 6.4
     ...Object.fromEntries(['report', 'row', 'checks', 'ref', 'casing', 'perfs', 'plugs', 'forms', 'marks', 'lines', 'survey', 'surface', 'wp'].map((k) => ['schematic/' + k, { '1440x900': 2.6, '1280x720': 3.3, '1366x768': 3.1, '1366x633': 3.7 }])),
-    wellos: { '1440x900': 3, '1280x720': 4, '1366x768': 4, '1366x633': 4.5 },
-    modbus: { '1440x900': 2.5, '1280x720': 3.3, '1366x768': 3.3, '1366x633': 3.5 },
-    historian: { '1440x900': 3.8, '1280x720': 4.8, '1366x768': 4.8, '1366x633': 3.9 },
+    wellos: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },      // 6.6: six panes, one picture
+    modbus: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: seven panes; the tag table slides in its own box
+    'modbus/bridge': { '1440x900': 1, '1280x720': 1.4, '1366x768': 1.3, '1366x633': 1.7 },      // a guide to read
+    historian: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: one bar, four panes
+    'historian/storage': { '1440x900': 1, '1280x720': 1.1, '1366x768': 1, '1366x633': 1.2 },      // not a daily tab: retention, engine and purge under each other
     esdhi: { '1440x900': 1, '1280x720': 1.2, '1366x768': 1.2, '1366x633': 1.5 },
     esdlo: { '1440x900': 1.4, '1280x720': 1.9, '1366x768': 1.9, '1366x633': 1 },
     hydrate: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
@@ -107,10 +109,10 @@ module.exports = {
       flareghg: { small: 1 },
       gensz: { small: 16 },
       help: { small: 188 },
-      historian: { small: 31 },
       home: { small: 8 },
       integrity: { small: 146 },      // 6.4 looks once more, at 844x390 with the help open: this page, modbus and proving have a few more findings by that, in release 6.3 the same number
       modbus: { small: 166 },
+      oilipr: { small: 4 },
       prism: { small: 5 },      // the buttons of the plot switch: 34 px in their box of 36 px
       prv: { small: 3 },
       schematic: { small: 2 },      // Undo and × in the status line: 34 px in a line of 36 px
@@ -119,7 +121,6 @@ module.exports = {
       seprate: { small: 3 },
       units: { small: 1 },
       vdrop: { small: 4 },
-      wellos: { small: 11 },
       wellperf: { small: 4 },      // the four tabs of the hub on touch: 27 px, drawn by the header of the page as on the other hubs
     },
     keys: {
@@ -132,18 +133,19 @@ module.exports = {
       integrity: { 'far first field': 1 },
       modbus: { 'far first field': 1 },
       oilgas: { 'far first field': 1 },      // 6.6: tool row and four answers stand before the readings, as on flowline
+      modbus: { 'far first field': 1 },      // the bar of a running page: add, import, live values, more, Mini WellOS
       oilipr: { 'far first field': 1 },
       testlog: { 'far first field': 1 },      // 6.6: four tabs, five buttons and seven answers stand before the fields; "+ Reading" and Enter lead into the sheet
       sepqc: { 'far first field': 1 },
       proving: { 'far first field': 1 },      // four tabs, five buttons and five answers stand before the runs
       welldyn: { 'far first field': 1 },      // as for wts: the bar of a running model stands before the values
-      wellos: { 'far first field': 1 },
       wells: { 'far first field': 1 },
       wts: { 'far first field': 1 },      // the bar of a running test stands before the values
     },
     access: {
       integrity: { contrast: 6 },
       wellos: { contrast: 14 },
+      testlog: { contrast: 14 },
     },
     app: {},
   },

@@ -716,7 +716,7 @@ module.exports = [
       app.key(cv, 'ArrowLeft');
       assert.near(V.from, kf - 0.1 * ks, 1, 'arrow-key pan');
       const n0 = app.downloads.length;
-      app.click('hist_png_btn');
+      app.win.WTS_header.rows('historian', 'export').filter((r) => r.label === 'Chart as picture')[0].run();      // 6.6: a row of PDF ▾
       assert.ok(app.downloads[n0] && /\.png$/.test(app.downloads[n0].filename), 'PNG download');
       // live refresh on new data
       app.click('hist_live_btn');
@@ -760,7 +760,7 @@ module.exports = [
       assert.ok(!/width:\s*[4-9]\d\dpx|width:\s*\d{4,}px/.test(html), 'no fixed widths above 340 px');
       const cv = app.el('hist_cv');
       assert.strictEqual(cv.width, 343 - 12, 'canvas follows the container width (minus the 6-px padding)');
-      assert.strictEqual(cv.height, 260, 'shorter chart on a phone');
+      assert.ok(cv.height >= 260 && cv.height <= 812, 'the height that is left on a phone, at least 260: ' + cv.height);      // 6.6: free height (docs/UI-PLAN.md 3.10)
       assert.ok(app.findAll('#hist_table tbody tr').length === 2, 'table rows');
       assert.ok(/\.hist \.fg\{grid-template-columns:1fr\}/.test(app.el('hist_css').textContent), 'single-column form on phones');
       app.hook.nav('home');

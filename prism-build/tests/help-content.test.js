@@ -30,13 +30,13 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
 const KB = 1000;
 const CAPS = {
   '49-calc-help.js': 58.1, '49-calc-help-dock.js': 42.1, '49-calc-help-print.js': 15.9, '48-calc-help-start.js': 24.7, '48-calc-help-overview.js': 7.65, '48-calc-help-metering.js': 6.05,
-  '48-calc-help-welltest.js': 7.9, '48-calc-help-livedata.js': 21.69, '48-calc-help-safety.js': 23.44, '48-calc-help-process.js': 18.55, '48-calc-help-flare.js': 12.42,
-  '48-calc-help-utilities.js': 18.8, '48-calc-help-simcourse.js': 42.15, '48-calc-help-wpcourse.js': 9.95, '48-calc-help-manifest.js': 9, '48-calc-help-t-start.js': 15.8,
-  '48-calc-help-t-metering.js': 11.3, '48-calc-help-t-process.js': 5.35, '48-calc-help-t-wells.js': 6.65, '48-calc-help-t-wts.js': 51.9, '48-calc-help-t-schematic.js': 57.7,
-  '48-calc-help-t-prism.js': 151.3, '48-calc-help-t-gaslift.js': 24.45, '48-calc-help-t-gasdeliv.js': 11.8, '48-calc-help-t-oilipr.js': 10.35, '48-calc-help-t-buildup.js': 43.56,
-  '48-calc-help-t-wellperf.js': 117, '48-calc-help-t-welldyn.js': 42, '48-calc-help-t-testlog.js': 32.6, '48-calc-help-t-wellpages.js': 12.2, '48-calc-help-t-flowline.js': 37.5,
-  '48-calc-help-t-hydrate.js': 21.9, '48-calc-help-t-cheminj.js': 34.5, '48-calc-help-t-gasmeter.js': 15.8, '48-calc-help-t-oilmeter.js': 20.3, '48-calc-help-t-proving.js': 16.5,
-  '48-calc-help-t-sepqc.js': 18,
+  '48-calc-help-welltest.js': 7.9, '48-calc-help-safety.js': 23.44, '48-calc-help-process.js': 18.55, '48-calc-help-flare.js': 12.42, '48-calc-help-utilities.js': 18.8,
+  '48-calc-help-simcourse.js': 42.15, '48-calc-help-wpcourse.js': 9.95, '48-calc-help-manifest.js': 9, '48-calc-help-t-start.js': 15.8, '48-calc-help-t-metering.js': 11.3,
+  '48-calc-help-t-process.js': 5.35, '48-calc-help-t-wells.js': 6.65, '48-calc-help-t-wts.js': 51.9, '48-calc-help-t-schematic.js': 57.7, '48-calc-help-t-prism.js': 151.3,
+  '48-calc-help-t-gaslift.js': 24.45, '48-calc-help-t-gasdeliv.js': 11.8, '48-calc-help-t-oilipr.js': 10.35, '48-calc-help-t-buildup.js': 43.56, '48-calc-help-t-wellperf.js': 117,
+  '48-calc-help-t-welldyn.js': 42, '48-calc-help-t-testlog.js': 32.6, '48-calc-help-t-wellpages.js': 12.2, '48-calc-help-t-flowline.js': 37.5, '48-calc-help-t-hydrate.js': 21.9,
+  '48-calc-help-t-cheminj.js': 34.5, '48-calc-help-t-gasmeter.js': 15.8, '48-calc-help-t-oilmeter.js': 20.3, '48-calc-help-t-proving.js': 16.5, '48-calc-help-t-sepqc.js': 18,
+  '48-calc-help-t-modbus.js': 31.6, '48-calc-help-t-wellos.js': 23.1, '48-calc-help-t-historian.js': 14.7,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
 // per-file cap rises by about 5 %; welltest (+4 kB) and simcourse (+1 kB) also carry the v3.3.1 DS-101 / T-202 content. The caps
@@ -251,7 +251,9 @@ const CAPS = {
 // new pages, Meter Proving and Sampling & GOR QC in one topic per tab). Their old texts left metering (19.05 → 6.05) and t-metering (29.8 → 11.3). Guides proving 20.5 and sepqc 22.2 KiB.
 // SUM_CAP 781.1 → 819.8 kB (measured 819,763), GZIP_CAP 267.7 → 279 kB (278,903). No new shot. Together with the other lanes the lead adds the differences.
 // 6.6, the join of T1, F1, M1 (lead): links to the glossary in t-flowline and t-cheminj, the panel lights a field of a later table row and leaves room for a box: +0.7 kB
-const SUM_CAP = 1074.9 * KB, GZIP_CAP = 364.6 * KB;
+// 6.6, lane V (docs/UI-PLAN.md 6.3; the same rule): live data in topics: Modbus 8 (seven tabs and the template box), Mini WellOS 7 (six tabs and the Viewer), Historian 4. Three new
+// files (31.6, 23.1 and 14.7 kB), the old file of the three (21.69 kB) is gone. SUM_CAP 781.1 -> 828.5 kB (measured 828,397), GZIP_CAP 267.7 -> 283.4 kB (after the repair of the lane). Together with the other lanes the lead adds the differences.
+const SUM_CAP = 1122.3 * KB, GZIP_CAP = 380.3 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 6.4: modules whose topics belong to their tabs. tests/help-topics.test.js opens every tab of them and checks labels, fields, bold words, marks and examples; here they
 // are read as texts only (their page opens empty, without the fields).
@@ -265,11 +267,12 @@ const guidePending = (app, r) => GUIDE_PENDING.includes(r);
 const OVERVIEW = ['home', 'help', 'clientinfo', 'wells', 'privacy', 'releasenotes'];
 // §4.1: manual examples only for the simulator, PRiSM fits, Live Data and Overview (buildup and cheminj have pure engines)
 const MANUAL_OK = ['wts', 'prism', 'wellos', 'modbus', 'historian'].concat(OVERVIEW);
-const PARTS = ['prism', 'wts', 'buildup', 'cheminj', 'modbus', 'wellperf', 'welldyn', 'schematic'];
+const PARTS = ['prism', 'wts', 'buildup', 'cheminj', 'wellperf', 'welldyn', 'schematic'];
 // serialised guide cap in kB (1024 bytes): 14 for a parts route, 6 otherwise; wellperf 23.5 since Q21 (owner, 2026-11-13)
-const GUIDE_CAP_KB = { wellkill: 8.36, historian: 6.1, wellos: 6.34, wts: 20.4 };   // 6.4 (its picture waits for the model): wellos measured 6,486 B   // 6.3 (the two simulator pictures): wellos measured 6,471 B   // 5.6.7: wellos measured 6,285 B   // 5.6.1: historian measured 6,238 B
 // 5.4 (P-O1): wellperf measured 26,107 B; 5.3 (O53-1): measured 24,459 / 6,693 B
-const TOPIC_CAP_KB = { wts: 60, schematic: 65, prism: 174.9, gaslift: 28.3, buildup: 48.4, wellperf: 135, welldyn: 45.8, testlog: 38, wells: 14, flowline: 24.7, lineheat: 16.3, pipelife: 15.25, cheminj: 47.2, proving: 20.5, sepqc: 22.2 };   // topics by tab, menu and card; measured in the join of 6.6: flowline 25,162 B, cheminj 48,2xx B
+// 5.4 (P-O1): wellperf measured 26,107 B; 5.3 (O53-1): measured 24,459 / 6,693 B
+const GUIDE_CAP_KB = { wellkill: 8.36, wts: 20.4 };   // 6.4 (its picture waits for the model): wellos measured 6,486 B   // 6.3 (the two simulator pictures): wellos measured 6,471 B   // 5.6.7: wellos measured 6,285 B   // 5.6.1: historian measured 6,238 B
+const TOPIC_CAP_KB = { wts: 60, schematic: 65, prism: 174.9, gaslift: 28.3, buildup: 48.4, wellperf: 135, welldyn: 45.8, testlog: 38, wells: 14, flowline: 24.7, lineheat: 16.3, pipelife: 15.25, cheminj: 47.2, proving: 20.5, sepqc: 22.2, modbus: 36, wellos: 25.5, historian: 17 };   // topics by tab, menu and card; measured in the join of 6.6: flowline 25,162 B, cheminj 48,2xx B
 // 6.4: PRiSM has one topic per small tab, and its fields stand on different tabs: labels, coverage, marks and examples are compared view by view in
 // the test file named here; this file keeps texts, links, sizes and pictures.
 const OWN_PAGE_TEST = { prism: 'help-prism.test.js' };

@@ -115,10 +115,11 @@ module.exports = [
     async run(app, assert) {
       const W = app.win, M = W.WTS_modbus, L = W.WTS_liveSpread;
       const BASE = ['Wellhead pressure', 'Bottom-hole gauge pressure', 'Separator pressure', 'Gas rate', 'Oil rate', 'Water rate', 'GOR (sep)', 'Water cut', 'Flare gas rate', 'Tank gas (FT-201)', 'Total GOR'];
+      const WITH = [BASE[0], 'Wellhead temperature'].concat(BASE.slice(1));      // 6.6: WHT has a tile while it is linked, behind WHP (page only, rp-skip)
       // the demo links surge_p: no surge tank tile (the 5.6.3 strip)
       M.saveConfig(M.demoConfig());
       let c = await openWellos(app, 'modbus');
-      deq(assert, kpiLabels(app), BASE, 'demo: the 5.6.3 strip');
+      deq(assert, kpiLabels(app), WITH, 'demo: the 5.6.3 strip and WHT');
       assert.ok(!app.find('#wos_orfwrap'), 'no orifice card with the demo');
       c.setSource('form'); await pump(app, 2);
       deq(assert, kpiLabels(app), BASE, 'Form data: the 5.6.3 strip');
@@ -126,7 +127,7 @@ module.exports = [
       // the plain template
       const T = setup(app);
       c = await openWellos(app, 'modbus');
-      deq(assert, kpiLabels(app), BASE.concat(['Surge tank pressure', 'Surge tank temperature', 'Surge tank differential', 'Annulus pressure']), 'the four tiles in template order');
+      deq(assert, kpiLabels(app), WITH.concat(['Surge tank pressure', 'Surge tank temperature', 'Surge tank differential', 'Annulus pressure']), 'the four tiles in template order');
       const k = app.el('wos_kpis').textContent;
       assert.match(k, /Surge tank pressure25\.0 psig/); assert.match(k, /Surge tank temperature86\.0 °F/); assert.match(k, /Surge tank differential50\.0 inH2O/); assert.match(k, /Annulus pressure150\.0 psig/);
       W.WTS_units.setSystem('metric'); c.updateUi(true);

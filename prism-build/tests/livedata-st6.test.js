@@ -192,7 +192,7 @@ module.exports = [
     },
   },
   {
-    name: 'ST4 Templates… panel: full template default and 5.6.1 markup + one option; the plain panel; apply, Undo, switch back',
+    name: 'ST4 template box: full template default with every field of 5.6.1; the plain template; apply closes the box, Undo beside the tags, switch back',      // 6.6: a box over the page
     wp: WP, timeoutMs: 120000, opts: { console: 'capture' },
     run(app, assert) {
       const { loadApp } = require('./_harness');
@@ -204,7 +204,10 @@ module.exports = [
       const [ctl, html] = panel(app);
       const ADDED = '<option value="surgeTank">Surge tank</option>';
       assert.ok(html.indexOf(ADDED) > 0, 'the new option');
-      assert.strictEqual(html.replace(ADDED, ''), oldHtml, 'full template panel = 5.6.1 plus one option');
+      // 6.6: the panel became a box with folds; every field of the panel of 5.6.1 is there with its default (port and unit id of the demo device apart)
+      const fields = (h) => (h.match(/data-f="\w+"[^>]*/g) || []).map((x) => { const f = /data-f="(\w+)"/.exec(x)[1], v = /value="([^"]*)"/.exec(x); return f + '=' + (v ? v[1] : ''); }).sort();
+      deq(assert, fields(html), fields(oldHtml));
+      assert.ok(!/✗/.test(app.find('#mbc_tpl_prev').textContent), 'a missing host is no error on opening');
       assert.strictEqual(ctl.tpl.key, 'surgeGauge', 'the full template stays the default');
       const before = app.storage.getItem('wts_modbus_config');
       // switch to the plain template
@@ -223,23 +226,26 @@ module.exports = [
       deq(assert, [dev.name, dev.host, dev.port, dev.unit, dev.order], ['modbus-1', '192.168.1.210', 502, 1, 'CDAB']);
       assert.strictEqual(cfg.tags.filter((t) => t.device === r.device).length, 6);
       assert.strictEqual(L.get(), null, 'no spread bound');
-      assert.match(app.find('#mbc_tpl_msg').innerHTML, /Surge tank: 1 device "modbus-1", 6 tags added \(6 linked to app variables\)/);
-      assert.ok(app.find('#mbc_tpl [data-act="tpl-undo"]'), 'Undo offered');
+      assert.strictEqual(app.find('#mbc_tpl').hidden, true, 'the box is closed');
+      assert.match(app.find('#mbc_tplline').innerHTML, /Surge tank: 1 device "modbus-1", 6 tags added \(6 linked to app variables\)/);
+      assert.ok(app.find('#mbc_tplline [data-act="tpl-undo"]'), 'Undo offered');
+      assert.strictEqual(app.find('#mbc_bar [aria-selected="true"]').getAttribute('data-wts-tab'), 'tags', 'the new tags are on show');
       // review fix: the hint names the page's own start button (no 'Start polling' button exists)
-      const hint = app.find('#mbc_tpl_msg').innerHTML;
-      assert.ok(hint.indexOf('Press ▶ Start live monitor above') >= 0 && hint.indexOf('Start polling') < 0, 'hint names the real button');
-      assert.ok(app.find('#mbc_bar').innerHTML.indexOf('▶ Start live monitor') >= 0, 'the bar holds that button');
-      app.click(app.find('#mbc_tpl [data-act="tpl-undo"]'));
+      const hint = app.find('#mbc_tplline').innerHTML;
+      assert.ok(hint.indexOf('Press ▶ Start live values') >= 0 && hint.indexOf('Start polling') < 0, 'hint names the real button');
+      assert.ok(app.find('#mbc_bar').innerHTML.indexOf('▶ Start live values') >= 0, 'the bar holds that button');
+      app.click(app.find('#mbc_tplline [data-act="tpl-undo"]'));
       assert.strictEqual(app.storage.getItem('wts_modbus_config'), before, 'undone byte for byte');
       // back to the full template: its fields and defaults return
+      ctl.openTemplate();
       app.change(app.find('#mbc_tpl select[data-f="key"]'), 'surgeGauge');
       assert.strictEqual(ctl.tpl.host, ''); assert.ok(app.find('#mbc_tpl input[data-f="factorA"]'), 'full template fields back');
       assert.match(app.find('#mbc_tpl').innerHTML, /Template — Surge tank with gauge tank and low gas skid/);
-      // review fix: the Mini WellOS banner button is 'Modbus templates…' (not the plain template's title) and opens the panel
+      // review fix: the Mini WellOS banner button is 'From a template…' (6.6: the words of + Add ▾ on the Modbus page) (not the plain template's title) and opens the panel
       app.hook.nav('wellos'); app.flush(10);
       app.click(app.find('[data-act="src"][data-src="modbus"]')); app.flush(300);
       const tb = app.find('#wos_banner [data-act="tpl"]');
-      assert.ok(tb, 'banner template button'); assert.strictEqual(tb.textContent, 'Modbus templates…');
+      assert.ok(tb, 'banner template button'); assert.strictEqual(tb.textContent, 'From a template…');
       assert.ok(!/Surge tank template/.test(app.find('#wos_banner').innerHTML), 'old label gone');
       app.click(tb); app.flush(10);
       assert.ok(app.find('#mbc_tpl select[data-f="key"]'), 'Templates panel open on the Modbus page');

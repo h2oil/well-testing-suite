@@ -124,18 +124,19 @@ module.exports = [
       deq(assert, R.gasUp[R.gasUp.length - 1], R.gasIn[0], 'gas line continuous'); deq(assert, R.liqDown[R.liqDown.length - 1], R.liqIn[0], 'liquid line continuous');
       // review F3: the gas line meets the side of the flare stack below its top
       assert.ok(R.flareTop < R.gasOut[1][1], 'stack continues above the gas inlet');
-      // review R2: the phone layout (two rows) draws each outlet as one line down to the second-row inlet
-      const pc = app.el('wos_psp'); pc.style.width = '390px'; clr(app, 'wos_psp'); await pump(app, 2);
-      assert.strictEqual(pc.width, 660, 'rows2 canvas');
-      const p2 = pipes(app, 'wos_psp'), R2 = X.ROUTE2;
-      assert.ok(has(p2, R2.gas) && has(p2, R2.liq), 'row connectors drawn');
-      // the connector ends meet the second-row inlets (translated by -540, +340)
-      const tr = (pt) => [pt[0] - 540, pt[1] + 340];
-      const onSeg = (pt, a, b) => (a[0] === b[0] && pt[0] === a[0] && pt[1] >= Math.min(a[1], b[1]) && pt[1] <= Math.max(a[1], b[1])) || (a[1] === b[1] && pt[1] === a[1] && pt[0] >= Math.min(a[0], b[0]) && pt[0] <= Math.max(a[0], b[0]));
-      assert.ok(onSeg(R2.gas[R2.gas.length - 1], tr(R.gasIn[0]), tr(R.gasIn[1])), 'gas connector joins the meter inlet');
-      assert.ok(onSeg(R2.liq[R2.liq.length - 1], tr(R.liqIn[0]), tr(R.liqIn[1])), 'liquid connector joins the header');
-      // clear of the source badge (top right): the gas runs at y ≥ 60 on row 1
-      assert.ok(R2.gas.slice(1, 3).every((pt) => pt[1] >= 60), 'below the badge');
+      // review R2, 6.6: below 1200 px the drawing has the size of its box and the same routing in it: one row, or the meter and the gauge tank under the well
+      const pc = app.el('wos_psp'), at = (w, h) => { const D = X.plan(X.layout(w, h)), T2 = D.tank, end = (l) => l[l.length - 1], mid = T2.x0 + Math.round(T2.w / 2); return { D, T2, end, mid }; };
+      for (const w of [340, 390, 640, 820, 1100]) {
+        pc.style.width = w + 'px'; pc.__h = 330; clr(app, 'wos_psp'); await pump(app, 2);
+        assert.strictEqual(pc.width, w, 'drawn at the size of its box'); const p2 = pipes(app, 'wos_psp'), { D, T2, end, mid } = at(w, 330);
+        ['well', 'esdOut', 'chokeOut', 'gas', 'gasOut', 'liq', 'dropA', 'dropB'].forEach((k) => assert.ok(has(p2, D[k]), w + ' px: pipe ' + k));
+        deq(assert, end(D.chokeOut), [T2.x0, D.cy], 'into the tank side'); deq(assert, D.gas[0], [mid, T2.y0], 'gas off the top'); deq(assert, D.liq[0], [mid, T2.y0 + T2.h], 'liquid off the bottom');
+        assert.strictEqual(end(D.gas)[0], D.meter.x0, 'the gas reaches the meter'); assert.strictEqual(end(D.gas)[1], D.gasOut[0][1]); assert.strictEqual(end(D.gasOut)[0], D.flareX, 'and the flare');
+        assert.strictEqual(end(D.liq)[1], D.dropA[0][1], 'the header feeds both compartments'); assert.strictEqual(end(D.dropB)[1], D.box.y0); assert.ok(D.box.x0 + D.box.step + D.box.w < D.side && D.side + 78 <= w && D.meter.x0 > (D.ph ? 0 : T2.x0 + T2.w) && D.box.y0 + D.box.h <= X.layout(w, 330).H, w + ' px: everything inside');
+        // letters keep their size: readings 12 px, names 11 px
+        const px = app.canvasLog('wos_psp').filter((c) => c.op === 'set' && c.prop === 'font').map((c) => +/(\d+)px/.exec(c.value)[1]); assert.ok(Math.min.apply(null, px) >= 11, w + ' px: no letter below 11 px');
+      }
+      pc.__h = 0;
       pc.style.width = '';
       ctl0.restore(); app.hook.nav('home'); app.flush(5000);
       assert.strictEqual(app.consoleErrors().length, 0, JSON.stringify(app.consoleErrors()).slice(0, 300));
@@ -316,8 +317,8 @@ module.exports = [
       const sz = mod('WHP').querySelector('[data-wosv="size"]');
       app.click(sz); assert.strictEqual(mod('WHP').style.gridColumn, 'span 2'); assert.match(mod('WHP').style.gridRow, /span 1/);
       app.click(mod('WHP').querySelector('[data-wosv="size"]')); assert.match(mod('WHP').style.gridRow, /span 2/);
-      assert.strictEqual(mod('WHP').querySelector('[data-wosv="size"]').textContent, 'L');
-      app.click(mod('WHP').querySelector('[data-wosv="size"]')); assert.strictEqual(mod('WHP').querySelector('[data-wosv="size"]').textContent, 'S');
+      assert.strictEqual(mod('WHP').querySelector('[data-wosv="size"]').textContent, 'Size L');
+      app.click(mod('WHP').querySelector('[data-wosv="size"]')); assert.strictEqual(mod('WHP').querySelector('[data-wosv="size"]').textContent, 'Size S');
       app.click(mod('WHP').querySelector('[data-wosv="size"]'));
       deq(assert, JSON.parse(app.storage.getItem(K)).mods.map((m) => m.size), ['s', 's', 's', 'm', 's', 's'], 'sizes saved');
       // hide: dimmed in Edit mode, left out after Done; show again
@@ -360,8 +361,8 @@ module.exports = [
         const pop = ov.querySelector('.wosv-pop'); assert.ok(pop, ty + ': settings open after adding');
         assert.ok(W.document.activeElement && pop.contains(W.document.activeElement), ty + ': focus in the settings');
         app.click(pop.querySelector('[data-wosv="popx"]'));
-        const lay = JSON.parse(app.storage.getItem(K)); ids[ty] = lay.mods[lay.mods.length - 1].id;
-        assert.strictEqual(lay.mods[lay.mods.length - 1].type, ty);
+        const lay = JSON.parse(app.storage.getItem(K)); ids[ty] = lay.mods[0].id;      // 6.6: a new tile stands first, in sight
+        assert.strictEqual(lay.mods[0].type, ty);
       });
       await pump(app, 3);
       const m = (ty) => ov.querySelector('[data-mod="' + ids[ty] + '"]');
@@ -568,7 +569,7 @@ module.exports = [
       try { app.click(mod('WHP').querySelector('[data-wosv="size"]')); } finally { M.lsWrite = lw; }
       assert.match(ov.querySelector('.wosv-note').textContent, /could not be saved/);
       assert.strictEqual(app.storage.getItem(K), saved, 'stored layout unchanged');
-      assert.strictEqual(mod('WHP').querySelector('[data-wosv="size"]').textContent, 'M', 'Edit mode shows the stored size, not the refused change');
+      assert.strictEqual(mod('WHP').querySelector('[data-wosv="size"]').textContent, 'Size M', 'Edit mode shows the stored size, not the refused change');
       // the drag handle is pointer-only (◀ ▶ do it from the keyboard)
       const h = ov.querySelector('[data-wosv="drag"]'); assert.strictEqual(h.getAttribute('tabindex'), '-1'); assert.strictEqual(h.getAttribute('aria-hidden'), 'true');
       V().close(true); ctl0.restore(); app.hook.nav('home'); app.flush(5000);

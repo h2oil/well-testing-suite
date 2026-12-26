@@ -4,7 +4,6 @@
 'use strict';
 module.exports = [
   'aircomp', 'analogsig', 'arc', 'bottomsup', 'cablesz', 'casing', 'chem', 'choke', 'chokecnv', 'chokeflow', 'chokeperf', 'complfluids', 'dispersion',
-  'elec', 'esdhi', 'esdlo', 'flamearr', 'flare', 'flareghg', 'fluid', 'gascalc', 'gaspvt', 'gensz', 'h2sroe', 'heater', 'help', 'historian', 'home',
-  'integrity', 'liquidline', 'modbus', 'prism', 'privacy', 'prv', 'pumpsz', 'releasenotes', 'scale', 'sep', 'sephand', 'seprate', 'tank', 'units', 'vdrop',
-  'vessel', 'wellkill', 'wellos'
+  'elec', 'esdhi', 'esdlo', 'flamearr', 'flare', 'flareghg', 'fluid', 'gascalc', 'gaspvt', 'gensz', 'h2sroe', 'heater', 'help', 'home', 'integrity',
+  'liquidline', 'prism', 'privacy', 'prv', 'pumpsz', 'releasenotes', 'scale', 'sep', 'sephand', 'seprate', 'tank', 'units', 'vdrop', 'vessel', 'wellkill'
 ];

@@ -100,11 +100,11 @@ module.exports = [
       tx = draw(300);
       assert.strictEqual(cv.width, 300, 'canvas width at 300 px');
       tx = draw(588);
-      assert.strictEqual(cv.width, 1100, 'desktop chart (588 CSS px at a 1280 px window) unchanged');
+      assert.strictEqual(cv.width, 588, 'desktop chart drawn at the size of its box (6.6; was 1100 stretched)');
       tx = draw(480);
-      assert.strictEqual(cv.width, 1100, 'wide chart from 480 px up');
-      assert.strictEqual(cv.height, 300, 'wide chart height');
-      assert.deepStrictEqual(outside(1100, 300), [], 'labels inside the wide chart');
+      assert.strictEqual(cv.width, 480, 'wide chart from 480 px up');
+      const hh = app.find('#wos_root').getAttribute && cv.height; assert.ok(hh >= 110, 'the height fit() gave: ' + hh);
+      assert.deepStrictEqual(outside(480, hh), [], 'labels inside the wide chart');
       assert.deepStrictEqual(app.errors.map((e) => e.message), [], 'no handler errors');
       app.hook.nav('home'); app.flush(5000);
     },

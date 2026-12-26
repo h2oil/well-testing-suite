@@ -180,7 +180,7 @@ function headHtml(S) {
         '<span class="wosv-pills"><span class="wosv-pill" data-wosv="comms"></span>' +
         '<span class="wosv-pill" data-wosv="last">Last sample —</span></span>' +
         '<span class="wosv-ctl">' + (st.edit ? (st.confirm ? '<span class="wosv-cf" role="status">Reset to the automatic layout?</span><button type="button" class="wosv-btn" data-wosv="resetok">Reset</button><button type="button" class="wosv-btn" data-wosv="resetno">Cancel</button>' :
-            '<button type="button" class="wosv-btn" data-wosv="add" title="Add a module" aria-label="Add module">＋<span class="wosv-lt"> Add module</span></button><button type="button" class="wosv-btn" data-wosv="reset" title="Reset to the automatic layout" aria-label="Reset to default">Reset<span class="wosv-lt"> to default</span></button><button type="button" class="wosv-btn" data-wosv="done">Done</button>') :
+            '<button type="button" class="wosv-btn" data-wosv="add" title="Add a tile" aria-label="Add tile">＋<span class="wosv-lt"> Add tile</span></button><button type="button" class="wosv-btn" data-wosv="reset" title="Reset to the automatic layout" aria-label="Reset to default">Reset<span class="wosv-lt"> to default</span></button><button type="button" class="wosv-btn" data-wosv="done">Done</button>') :
             '<button type="button" class="wosv-btn" data-wosv="edit" title="Arrange, resize, hide and add modules" aria-label="Edit layout">✎<span class="wosv-lt"> Edit layout</span></button><button type="button" class="wosv-btn" data-wosv="pause">' + (paused() ? '▶ Resume' : '❚❚ Pause') + '</button>') +
         '<button type="button" class="wosv-btn wosv-x" data-wosv="close" aria-label="Close the viewer" title="Close (Esc)">✕</button></span>';
 }
@@ -223,7 +223,7 @@ function buildLayout(S, g, cfg, cts, L) {
     // Edit mode lists every module in order: a module whose tag is not configured is a placeholder that can be removed or moved
     var items = st.edit ? res.all : shown.map(function (m) { return { m: m }; });
     var notes = L.notes.concat(res.dropped.length ? [(st.edit ? 'Tag not in the Modbus configuration (✕ removes the module): ' : 'Not shown — tag not in the Modbus configuration: ') + res.dropped.join('; ') + '.'] : []).concat(st.msg ? [st.msg] : []);
-    var empty = st.edit ? 'No modules — use ＋ Add module.' : res.mods.length ? 'Every module is hidden — ✎ Edit layout to show them.' : 'No modules to show — ✎ Edit layout to add some.';
+    var empty = st.edit ? 'No modules — use ＋ Add tile.' : res.mods.length ? 'Every module is hidden — ✎ Edit layout to show them.' : 'No modules to show — ✎ Edit layout to add some.';
     g.className = 'wosv-grid wosv-lay';
     // the notes sit above the grid (a grid row would take a whole tile height)
     var nb = st.el && st.el.querySelector('.wosv-nbox'), nh = notes.length ? '<div class="wosv-note" role="status">' + notes.map(esc).join('<br>') + '</div>' : '';
@@ -525,7 +525,7 @@ function chromeHtml(m) {
         '<button type="button" class="wosv-eb wosv-grab" data-wosv="drag" tabindex="-1" aria-hidden="true" title="Drag to move (or use ◀ ▶)">⠿</button>' +
         '<button type="button" class="wosv-eb" data-wosv="mvl" aria-label="Move left" title="Move left">◀</button>' +
         '<button type="button" class="wosv-eb" data-wosv="mvr" aria-label="Move right" title="Move right">▶</button>' +
-        '<button type="button" class="wosv-eb" data-wosv="size" aria-label="Size ' + SIZE_TXT[m.size] + ', change" title="Size: S 1×1, M 2×1, L 2×2">' + SIZE_TXT[m.size] + '</button>' +
+        '<button type="button" class="wosv-eb" data-wosv="size" aria-label="Size ' + SIZE_TXT[m.size] + ', change" title="Size: S 1×1, M 2×1, L 2×2">' + 'Size ' + SIZE_TXT[m.size] + '</button>' +
         '<button type="button" class="wosv-eb" data-wosv="hide" aria-pressed="' + (m.hidden ? 'true' : 'false') + '" title="' + (m.hidden ? 'Show' : 'Hide') + '">' + (m.hidden ? 'Show' : 'Hide') + '</button>' +
         '<button type="button" class="wosv-eb" data-wosv="set" aria-label="Settings" title="Settings">⚙</button>' +
         '<button type="button" class="wosv-eb" data-wosv="del" aria-label="Remove" title="Remove">✕</button></div>';
@@ -723,14 +723,14 @@ function editAct(S, a, id, b) {
     else if (a === 'set') { st.pop = id; st.pal = false; build(S); render(S, true); var f = st.el.querySelector('.wosv-pop input, .wosv-pop select'); if (f && f.focus) { try { f.focus(); } catch (x) {} } }
 }
 function addMod(S, type) {
-    var lay = work(S), cfg = config(S), cts = calcTiles(S), first = (cfg.tags || [])[0], m = { id: nextId(lay), type: type, size: type === 'trend' || type === 'alarms' ? 'm' : 's', hidden: false };
+    var lay = work(S), cfg = config(S), cts = calcTiles(S), used = {}, first = (lay.mods.forEach(function (x) { if (x.src) used[x.src] = 1; if (x.src2) used[x.src2] = 1; }), (cfg.tags || []).filter(function (t) { return !used['tag:' + t.id]; })[0] || (cfg.tags || [])[0]), m = { id: nextId(lay), type: type, size: type === 'trend' || type === 'alarms' ? 'm' : 's', hidden: false };
     if (lay.mods.length >= MODS_MAX) { st.msg = 'A layout holds at most ' + MODS_MAX + ' modules — remove one first.'; st.pal = false; build(S); render(S, true); return null; }
-    if (type === 'gauge' || type === 'trend') first = numTags(cfg)[0] || first;      // a number, not an on / off tag
+    if (type === 'gauge' || type === 'trend') first = numTags(cfg).filter(function (t) { return !used['tag:' + t.id]; })[0] || numTags(cfg)[0] || first;      // a number, not an on / off tag
     if (type === 'value' || type === 'gauge' || type === 'trend') { if (!first && !cts.length) { st.msg = 'Configure a Modbus tag first.'; build(S); return null; } m.src = first ? 'tag:' + first.id : cts[0].id; }
-    if (type === 'pair') { var t2 = (cfg.tags || [])[1]; if (!first) { st.msg = 'Configure a Modbus tag first.'; build(S); return null; } m.src = 'tag:' + first.id; m.src2 = t2 ? 'tag:' + t2.id : 'tag:' + first.id; }
+    if (type === 'pair') { var t2 = (cfg.tags || []).filter(function (t) { return t !== first && !used['tag:' + t.id]; })[0] || (cfg.tags || []).filter(function (t) { return t !== first; })[0]; if (!first) { st.msg = 'Configure a Modbus tag first.'; build(S); return null; } m.src = 'tag:' + first.id; m.src2 = t2 ? 'tag:' + t2.id : 'tag:' + first.id; }
     if (type === 'trend') m.win = 15;
     if (type === 'label') { m.title = 'Label'; m.text = ''; }
-    lay.mods.push(m); st.pal = false; st.pop = m.id;
+    lay.mods.unshift(m); st.pal = false; st.pop = m.id;      // first, so it is in sight
     commit(S);
     var f = st.el && st.el.querySelector('.wosv-pop input, .wosv-pop select'); if (f && f.focus) { try { f.focus(); } catch (x) {} }
     return m.id;
@@ -778,7 +778,7 @@ function popApply(S) {
     return true;
 }
 function palHtml() {
-    return '<div class="wosv-pal" role="dialog" aria-modal="false" aria-labelledby="wosv_pal_t"><div class="wosv-popt" id="wosv_pal_t">Add a module</div>' +
+    return '<div class="wosv-pal" role="dialog" aria-modal="false" aria-labelledby="wosv_pal_t"><div class="wosv-popt" id="wosv_pal_t">Add a tile</div>' +
         TYPE_ORDER.map(function (k) { return '<button type="button" class="wosv-btn wosv-palb" data-wosv="addt" data-type="' + k + '"><b>' + esc(TYPES[k].n) + '</b><span>' + esc(TYPES[k].d) + '</span></button>'; }).join('') +
         '<div class="wosv-popb"><button type="button" class="wosv-btn" data-wosv="palx">Close</button></div></div>';
 }
@@ -941,7 +941,7 @@ function open(ctx, opener) {
     var el = d.createElement('div');
     el.id = ID; el.className = 'wosv rp-skip';
     el.setAttribute('data-rp-nosnap', ''); el.setAttribute('data-no-persist', '');
-    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'wosv_title');
+    el.setAttribute('role', 'dialog'); el.setAttribute('data-help', 'viewer'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'wosv_title');
     el.setAttribute('tabindex', '-1');
     el.innerHTML = '<div class="wosv-head"></div><div class="wosv-body"><div class="wosv-nbox"></div><div class="wosv-grid"></div></div><div class="wosv-layer"></div>';
     el.addEventListener('click', onClick);

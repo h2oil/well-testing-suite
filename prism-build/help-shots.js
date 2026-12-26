@@ -186,6 +186,7 @@ const ACTIONS = {
   modbusSimDemo: { clock: 'install', run: async (s) => { await mustClick(s, '#pgBody [data-act=demo]', 'Load simulator demo'); await steps(s, 5000); } },
   // Data source = Modbus, then "Use the Modbus simulator demo" in the banner.
   wellosDemo: { clock: 'install', run: async (s) => {
+    await clickVisible(s, '#wos_srcb');                                     // 6.6: the sources stand in the menu of the bar
     await clickVisible(s, '#pgBody [data-act=src][data-src=modbus]');
     await s.advance(300);
     await mustClick(s, '#pgBody [data-act=demo]', 'Use the Modbus simulator demo');
@@ -200,6 +201,7 @@ const ACTIONS = {
   // 5.6.1: the Surge tank template on its demo device with a meter entry, then Modbus data (the Spread view opens the first time)
   wellosSpread: { clock: 'install', run: async (s) => {
     await s.page.evaluate(() => { const L = window.WTS_liveSpread; L.apply({ mode: 'new', transport: 'sim', bore_in: 1.5, pipeId_in: 3.068, sg: 0.65 }); });
+    await clickVisible(s, '#wos_srcb');                                     // 6.6: the sources stand in the menu of the bar
     await clickVisible(s, '#pgBody [data-act=src][data-src=modbus]');
     await s.advance(300);
     await steps(s, 8000);
