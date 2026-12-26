@@ -121,7 +121,7 @@ module.exports = [
       app.click(app.find('[data-act="logclear"]'));
       assert.match(text(app.el('wos_log')), /Log already empty/);
       app.click(app.find('[data-act="logstart"]')); app.flush(2100); app.click(app.find('[data-act="logstop"]'));
-      app.click(app.find('[data-act="logclear"]'));
+      app.click(app.find('[data-act="logclear"]')); app.click(app.find('[data-act="logclear"]'));      // 6.6: the first press asks
       assert.match(text(app.el('wos_log')), /Cleared \d+ row\(s\)/);
     }
   },

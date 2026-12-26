@@ -3321,6 +3321,7 @@ function injectCss() {
         // a list is as wide as the words it shows; before the first reading the column of live values has nothing to show
         '#mbc_tags:not(.has-live)[data-set=tags] :is(td[data-live],th[data-live-h]){display:none}@supports (field-sizing:content){.main:not([data-w=s]) #mbc_root .mb-box td>select{field-sizing:content;min-width:max-content}}#mbc_tags[data-set=tags][data-half=reg] td{padding-left:4px;padding-right:4px}#mbc_tags[data-set=tags][data-half=reg] input[data-f=address]{width:74px;min-width:0}#mbc_tags[data-set=tags][data-half=reg] input[data-f=unit]{width:78px;min-width:0}',
         '.main[data-w=l] #mbc_tags[data-set=tags][data-half=reg] td{padding-left:3px;padding-right:3px}.main[data-w=l] #mbc_tags[data-set=tags][data-half=reg] input[data-f=name]{width:104px;min-width:0}.main[data-w=l] #mbc_tags[data-set=tags][data-half=reg] input[data-f=address]{width:60px}.main[data-w=l] #mbc_tags[data-set=tags][data-half=reg] input[data-f=unit]{width:80px}.main[data-w=l] #mbc_tags[data-set=tags][data-half=reg] [data-act=tag-read]{font-size:0}.main[data-w=l] #mbc_tags[data-set=tags][data-half=reg] [data-act=tag-read]::after{content:"Read";font-size:11px}',
+        '#mbc_tags [data-act=tag-read],#mbc_tags [data-act=tag-del]{vertical-align:middle;min-height:24px}#mbc_root .mb-box tr>.mb-off>*{flex:none!important;min-width:190px!important;max-width:none!important}',
         // with live values the reading says the unit in full beside it: the two columns give the room
         '.main[data-w=l] #mbc_tags.has-live[data-set=tags][data-half=reg] td{padding-left:2px;padding-right:2px}.main[data-w=l] #mbc_tags.has-live[data-set=tags][data-half=reg] input[data-f=unit]{width:60px}.main[data-w=l] #mbc_tags.has-live[data-set=tags][data-half=reg] td[data-live]{font-size:11px}.main[data-w=l] #mbc_tags.has-live[data-set=tags][data-half=reg] :is([data-act=tag-read],[data-act=tag-del]){padding-left:7px;padding-right:7px}',
         '.main[data-w=m] #mbc_tags:is([data-set=alarms],[data-set=logging]) td:first-child input{width:100px}@media (pointer:coarse){.main[data-w=m] #mbc_tags .mb-box{max-height:max(240px,calc(var(--wts-room,600px) - 116px))}}',
@@ -3897,7 +3898,7 @@ function createController(root, n0) {
         ['dev', 'tag'].forEach(function (kind) {
             var seen = {};
             Array.prototype.forEach.call(root.querySelectorAll('[data-k="' + kind + '"]'), function (e) {
-                var f = e.getAttribute('data-f'), td = e.closest('td'), c = td && td.getAttribute('data-c'), y = td && td.getAttribute('data-y'); if (seen[f] || !e.id) return; seen[f] = 1;
+                var f = e.getAttribute('data-f'), td = e.closest('td'), c = td && td.getAttribute('data-c'), y = td && td.getAttribute('data-y'); if (seen[f] || !e.id || (td && td.getAttribute('data-x') === 'dev' && cfg.devices.length < 2)) return; seen[f] = 1;
                 var name = nameOf(kind, f), tab = kind === 'dev' ? 'devices' : c || 'tags', id = e.id;
                 out.push({ id: id, label: name + ' · ' + label[tab], names: [name], run: function () { C.tab(tab); if (kind === 'dev') { if (c) pickDev(c); } else if (y) pickHalf(y); var x = byId(id); if (x && G.WTS_panes && G.WTS_panes.reveal) G.WTS_panes.reveal(x, { focus: true, ring: true }); else if (x) x.focus(); } });
             });
@@ -4544,7 +4545,7 @@ function resHtml(S) {
 }
 var IDS = { wos_orf_d: 'lengthSmall', wos_orf_D: 'lengthSmall', wos_orf_pa: 'pressureBase' }, lastRes = '', mountSig = '';
 function entrySig() { var o = O(); return o ? JSON.stringify(o.get()) : ''; }
-function noteFold(w) { var K = G.WTS_ui, e = w.querySelector('.wos-mnote'); if (K && K.fold && e) K.fold(e, { key: 'wos_mnote', sum: function () { return 'AGA-3, base conditions, totals'; } }); }
+function noteFold(w) { var K = G.WTS_ui, e = w.querySelector('.wos-mnote'); if (K && K.fold && e) K.fold(e, { key: 'wos_mnote', sum: function () { return 'AGA-3, totals'; } }); }
 function fill(w) {
     w.innerHTML = cardHtml(); noteFold(w); mountSig = entrySig(); lastRes = '';
     var U = G.WTS_units; if (U && typeof U.tagInput === 'function') Object.keys(IDS).forEach(function (id) { try { U.tagInput(id, IDS[id]); } catch (e) {} });

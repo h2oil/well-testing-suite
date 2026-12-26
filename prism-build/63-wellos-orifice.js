@@ -116,7 +116,7 @@ function resHtml(S) {
 }
 var IDS = { wos_orf_d: 'lengthSmall', wos_orf_D: 'lengthSmall', wos_orf_pa: 'pressureBase' }, lastRes = '', mountSig = '';
 function entrySig() { var o = O(); return o ? JSON.stringify(o.get()) : ''; }
-function noteFold(w) { var K = G.WTS_ui, e = w.querySelector('.wos-mnote'); if (K && K.fold && e) K.fold(e, { key: 'wos_mnote', sum: function () { return 'AGA-3, base conditions, totals'; } }); }
+function noteFold(w) { var K = G.WTS_ui, e = w.querySelector('.wos-mnote'); if (K && K.fold && e) K.fold(e, { key: 'wos_mnote', sum: function () { return 'AGA-3, totals'; } }); }
 function fill(w) {
     w.innerHTML = cardHtml(); noteFold(w); mountSig = entrySig(); lastRes = '';
     var U = G.WTS_units; if (U && typeof U.tagInput === 'function') Object.keys(IDS).forEach(function (id) { try { U.tagInput(id, IDS[id]); } catch (e) {} });
