@@ -149,7 +149,8 @@ module.exports = {
   // ── the ways of the shared parts (3.2, 3.9, 3.14): clicks at most. The tasks of the modules come with them. ──
   tasks: [
     // lane P2 of 6.6
-    { name: 'Generator: one motor more', route: 'gensz', clicks: 1, do: [{ click: '.pk-mot .pgk-add', wait: 200 }], check: 'document.querySelectorAll("#gs_motors .fg-grid").length === 3 && !document.querySelector("#gs_res .wts-stale")' },
+    { name: 'Generator: one motor more', route: 'gensz', clicks: 1,      // the filled page has three motors
+      do: [{ click: '.pk-mot .pgk-add', wait: 200 }], check: 'document.querySelectorAll("#gs_motors .fg-grid").length === 4 && !document.querySelector("#gs_res .wts-stale")' },
     { name: 'Cable for 120 A over 250 m, all sizes', route: 'cablesz', clicks: 3, do: [{ click: '#cs_i' }, { type: '120' }, { key: 'Enter' }, { click: '#cs_l' }, { type: '820.21' }, { key: 'Enter', wait: 200 }, { click: '#cs_res .pgk-col', wait: 100 }], check: '/Recommended: 70 mm²/.test(document.getElementById("cs_res").textContent) && document.querySelectorAll("#cs_res td:not(.pgk-x)").length === 80' },
     { name: 'Pump: a pipe length in metres on a Field page', route: 'pumpsz', clicks: 1, do: [{ click: '#ps_ld + .wts-u' }, { type: '200 m' }, { key: 'Enter', wait: 200 }], check: 'Math.abs(+WTS_units.storedNow(document.getElementById("ps_ld")) - 200) < 1e-6' },
     { name: '150 bar in psi', route: 'units', clicks: 2, do: [{ click: '#pgBody .tab-btn:nth-child(3)', wait: 100 }, { click: '#uc_val' }, { type: '150 bar' }, { key: 'Enter', wait: 200 }], check: '/2,175\\.56/.test(document.getElementById("uc_res").value)' },
