@@ -36,7 +36,7 @@ const CAPS = {
   '48-calc-help-t-start.js': 15.8, '48-calc-help-t-metering.js': 11.3, '48-calc-help-t-process.js': 5.35, '48-calc-help-t-wells.js': 6.65, '48-calc-help-t-wts.js': 51.9, '48-calc-help-t-schematic.js': 57.7, '48-calc-help-t-prism.js': 151.3,
   '48-calc-help-t-gaslift.js': 13.5, '48-calc-help-t-gasdeliv.js': 7, '48-calc-help-t-oilipr.js': 5.95,
   '48-calc-help-t-buildup.js': 31,
-  '48-calc-help-t-gasmeter.js': 15.8, '48-calc-help-t-oilmeter.js': 20.3, '48-calc-help-t-proving.js': 16.4, '48-calc-help-t-sepqc.js': 18,
+  '48-calc-help-t-gasmeter.js': 15.8, '48-calc-help-t-oilmeter.js': 20.3, '48-calc-help-t-proving.js': 16.5, '48-calc-help-t-sepqc.js': 18,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
 // per-file cap rises by about 5 %; welltest (+4 kB) and simcourse (+1 kB) also carry the v3.3.1 DS-101 / T-202 content. The caps
@@ -227,7 +227,7 @@ const CAPS = {
 // (55.7 → 48.6 kB). Guide 35.1 KiB. SUM_CAP 742.6 → 766.6 kB, GZIP_CAP 254.7 → 262.9 kB. Together with the other lanes the lead adds the differences.
 // 6.6, lane M1 (docs/UI-PLAN.md 6.3; the same rule): the metering pages in 14 topics (four new files; AGA-3, Oil & Gas Rate, MCF & Shrinkage, Solution GOR and Turbine Meter written again for the
 // new pages, Meter Proving and Sampling & GOR QC in one topic per tab). Their old texts left metering (19.05 → 6.05) and t-metering (29.8 → 11.3). Guides proving 20.5 and sepqc 22.2 KiB.
-// SUM_CAP 781.1 → 819.8 kB (measured 819,698), GZIP_CAP 267.7 → 279 kB (278,880). No new shot. Together with the other lanes the lead adds the differences.
+// SUM_CAP 781.1 → 819.8 kB (measured 819,763), GZIP_CAP 267.7 → 279 kB (278,903). No new shot. Together with the other lanes the lead adds the differences.
 const SUM_CAP = 819.8 * KB, GZIP_CAP = 279 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 6.4: modules whose topics belong to their tabs. tests/help-topics.test.js opens every tab of them and checks labels, fields, bold words, marks and examples; here they

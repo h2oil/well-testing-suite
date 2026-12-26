@@ -6976,7 +6976,7 @@ function renderAGA3(body) {
     _prismSendWire('a',['gas'],()=>{ window.calcAGA3(); const s=(window.WTS_state||{}).aga3; return (s&&s.ok)?s.gas_mscfd:NaN; });
     // 6.6: the form of the page (WTS_pageKit, prism-build/48-calc-pagekit.js; the table is explained in docs/UI-PLAN.md, end of chapter 5)
     if(window.WTS_pageKit) window.WTS_pageKit.mount('aga3', body, {
-        live: [['calcAGA3','a_res']], now: 'Gas Rate (MMSCF/D)',
+        live: [['calcAGA3','a_res']], now: F => ['Gas Rate (Sm³/d)','Gas Rate (MMSCF/D)'].map(k => [k, F.val(k)]).find(x => x[1]!=='—') || null,   // in Metric the rate in Sm³
         left: [{ head:'Readings', ids:['a_dP','a_Ps','a_Tf','a_oD'] }, { head:'Meter run', ids:['a_pD','a_tap'] }, { head:'Gas', ids:['a_SG','a_CO2','a_H2S','a_N2'] },
             { fold:'Z and gas constants', key:'z', ids:['a_Z','a_sgb','a_pc','a_mu','a_k'], btn:'#a_usez', mark:['a_Z'] }, { fold:'Site and base', key:'base', ids:['a_Patm','a_Tb','a_Pb'] }],
         checks: () => { const n=$('a_notes'); return n ? n.textContent.replace(/^Notes:\s*/,'').split(/(?<=\.) (?=[A-Z⚠])/).filter(t => /^(Beta ratio|Pipe ID|Tpr|Ppr)\b/.test(t)).map(text => ({ st:'warn', text })) : []; },   // 6.6: these notes stand in a closed fold, so they are lines over the result as well
@@ -139857,7 +139857,7 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-gasmeter', routes: ['aga3', 'orifice'], build: function () {
 return { guides: {
 
-aga3: { route: 'aga3', reviewed: 'v6.6', reviewedSrc: '5ecad292', units: 'dual', keywords: ['orifice meter', 'gas rate', 'plate', 'flow computer', 'beta', 'differential'],
+aga3: { route: 'aga3', reviewed: 'v6.6', reviewedSrc: 'cf039877', units: 'dual', keywords: ['orifice meter', 'gas rate', 'plate', 'flow computer', 'beta', 'differential'],
 purpose: 'Gas rate through an orifice meter from the plate, the differential, the static pressure and the temperature.',
 notDocumented: [{ id: 'a_ps_go', why: 'button, described at the step start' }], boldExempt: ['Enter', 'Append rate step to PRiSM'],
 topics: [{ id: 'aga3', title: 'AGA-3 gas metering', alias: ['page'],
