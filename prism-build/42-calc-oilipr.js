@@ -435,7 +435,7 @@
             '<div class="wts-body wts-io" style="--wts-in:44%"><div class="wts-in">' +
             '<div class="card"><div class="card-title">Test Points</div><div class="fg wts-line">' +
             '<div class="fg-item pk-list"><label for="oi_method">IPR method</label><select id="oi_method">' + opts + '</select></div></div>' +
-            '<div class="pk-scroll" data-no-stack><table class="dtable pk-t" id="oi_pts"><thead><tr><th>#</th>' +
+            '<div class="pk-scroll" style="overflow-x:auto" data-no-stack><table class="dtable pk-t" id="oi_pts"><thead><tr><th>#</th>' +
             '<th data-wts-unit-label="liquidRate">Rate q (' + _lab('liquidRate', 'BPD') + ')</th>' +
             '<th data-wts-unit-label="pressureA">pwf, abs (' + _lab('pressureA', 'psia') + ')</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
             '<div class="pk-say">Vogel and straight-line PI use test point 1; Fetkovich fits every filled row.</div>' +
@@ -449,7 +449,7 @@
             _field('oi_qt', 'Target rate for pressure readout (BPD)', '150') +
             _field('oi_prf', 'Future average reservoir pressure (psia)', '', ' placeholder="none"') +
             '</div></div>' +
-            '</div><div class="wts-out"><div id="oi_vt"></div><div id="oi_res" class="pk-two" aria-live="off"></div></div></div>' + K.importBox('oi', 'Import test points') + '</div>';
+            '</div><div class="wts-out"><div id="oi_vt"></div><div id="oi_res" class="pk-two"></div></div></div>' + K.importBox('oi', 'Import test points') + '</div>';
         _tag(UNITS);
         IMP = K.importer('oi', CSV_SPEC, _applyCsv);
         var root = _byId('oi_root');
@@ -475,10 +475,10 @@
         var r = LAST, K = G.WTS_perfkit, t = K.text, sig = function (x) { return +x.toPrecision(7); }, rows = r && [{ id: 'wp_ftype', label: 'Fluid', value: 'oil', text: 'Oil' }], hint = '', q = function (x) { return t(x, 'liquidRate', 0, 'BPD'); };
         if (r) {
             var m = { 'pi': ['pi', 'Straight-line PI'], 'vogel-sat': ['vogel', 'Vogel with flow efficiency'], 'composite': ['composite', 'Composite (PI above pb, Vogel below)'], 'fetkovich': ['fetkovich', 'Fetkovich C and n'] }[r.mode], fe = _byId('oi_fe') ? K.vals(['oi_fe']).oi_fe : '';
-            rows.push({ id: 'wp_ipr', label: 'Inflow', value: m[0], text: m[1] }, { id: 'wp_pr', label: 'Reservoir pressure', value: r.pr });
+            rows.push({ id: 'wp_ipr', label: 'Inflow', value: m[0], text: m[1] }, { id: 'wp_pr', label: 'Reservoir pressure', value: r.table[0].pwf });
             if (r.mode === 'vogel-sat') { rows.push({ id: 'wp_ip_qmax', label: 'Vogel q max', value: sig(r.qmaxFE1) }, { id: 'wp_ip_FE', label: 'Flow efficiency FE', value: fe === '' ? 1 : +fe }); hint = 'q max ' + q(r.qmaxFE1); }
             else if (r.mode === 'fetkovich') { rows.push({ id: 'wp_ip_C', label: 'Coefficient C', value: sig(r.C) }, { id: 'wp_ip_n', label: 'Exponent n', value: sig(r.n) }); hint = 'n ' + _fix(r.n, 3); }
-            else { rows.push({ id: 'wp_ip_J', label: 'Productivity index J', value: sig(r.J) }); if (r.mode === 'composite') rows.push({ id: 'wp_respb', label: 'Bubble point', value: r.pb }); hint = 'J ' + t(r.J, 'productivityIndex', 3, 'BPD/psi'); }
+            else { rows.push({ id: 'wp_ip_J', label: 'Productivity index J', value: sig(r.J) }); if (r.mode === 'composite') rows.push({ id: 'wp_respb', label: 'Bubble point', value: +K.vals(['oi_pb']).oi_pb }); hint = 'J ' + t(r.J, 'productivityIndex', 3, 'BPD/psi'); }
         }
         return [{ label: 'Nodal Analysis', hint: hint, why: r ? null : 'nothing is worked out yet', run: function () { K.nodal(TITLE, 2, rows); } }];
     }
@@ -575,7 +575,7 @@
         });
 
         var qL = _lab('liquidRate', 'BPD'), pL = _lab('pressureA', 'psia'), anyHeld = false;
-        h += '<div class="rbox" data-wts-view="table"><div class="rbox-title">IPR Table</div><div class="pk-scroll"><table class="dtable" id="oi_tbl"><thead><tr>' +
+        h += '<div class="rbox" data-wts-view="table"><div class="rbox-title">IPR Table</div><div class="pk-scroll" style="overflow-x:auto"><table class="dtable" id="oi_tbl"><thead><tr>' +
             '<th>pwf (' + pL + ')</th><th>q (' + qL + ')</th>' + (r.future ? '<th>q future (' + qL + ')</th>' : '') + '</tr></thead><tbody>';
         r.table.forEach(function (row) {
             if (row.heldAtMax || row.heldFuture) anyHeld = true;

@@ -662,7 +662,8 @@
             r.valves.forEach(function (v) {
                 var Y = toY(v.d), X = toX(v.pvo);
                 ctx.fillStyle = '#e6edf3'; ctx.fillRect(X - 4, Y - 1.5, 8, 3);
-                ctx.textAlign = 'left'; ctx.fillText(String(v.n), X + 7, Y + 4);
+                ctx.fillStyle = '#0d1117'; ctx.fillRect(X + 5, Y - 6, 4 + 6 * String(v.n).length, 12);        // no line runs through the number
+                ctx.fillStyle = '#e6edf3'; ctx.textAlign = 'left'; ctx.fillText(String(v.n), X + 7, Y + 4);
             });
         } catch (e) { /* chart is cosmetic */ }
     }
@@ -733,7 +734,8 @@
         } }, { label: 'Nodal Analysis: valves', hint: r ? r.valves.length + (r.valves.length === 1 ? ' valve' : ' valves') : '', why: why || (dev ? 'the well there is deviated: these depths are vertical' : null), run: function () {
             var R = _K().vals(['gl_R']).gl_R, port = Math.sqrt(4 * R * TC.abellows_in2 / Math.PI) * 64, W = G.WTS_wp_model, raw = W.readRaw(), was = raw && raw.rec && raw.rec.glValves || [];
             var w = W.write({ glValves: r.valves.map(function (x) { return { md: Math.round(x.d * 10) / 10, port: Math.round(port), ptro: Math.round(x.ptro), R: +R, kind: 'ipo' }; }) }), k = G.WTS_ui; if (!w || !w.ok) { k.note({ id: 'glsend', text: 'Nodal Analysis did not take the valves: ' + ((w && w.errors || [])[0] || 'not stored') }); return; }
-            var go = function () { G.WTS_nav('wellperf'); if (G.WTS_wellperf_page && G.WTS_wellperf_page.goStep) G.WTS_wellperf_page.goStep(4); }; go();
+            var lift = null, go = function (l) { G.WTS_nav('wellperf'); if (G.WTS_wellperf_page && G.WTS_wellperf_page.goStep) G.WTS_wellperf_page.goStep(4); var e = _byId('wp_lift'); if (!e) return; if (lift === null) lift = e.value; if (l == null) l = lift; if (e.value !== l) _K().put({ wp_lift: l }); };
+            go('gaslift');      // the valves stand there only while the lift is Gas lift
             k.done(r.valves.length + ' valves sent to Nodal Analysis, as installed valves', { undo: function () { W.write({ glValves: was }); go(); k.done('The valves of before are back'); } });
         } }];
     }
@@ -779,7 +781,7 @@
             f('gl_minsp', 'Minimum valve spacing (ft)', ' min="0"') +
             f('gl_R', 'Valve port / bellows area ratio R (e.g. 1½-in valve, ¼-in port 0.067)', ' min="0" max="0.5"') +
             '</div><div class="btn-row wts-pane-off rp-skip" inert aria-hidden="true"><button class="btn btn-primary" id="gl_calc" tabindex="-1" onclick="calcGasLift()">Calculate</button></div></div></div>' +
-            '<div class="wts-out"><div id="gl_rt"></div><div class="pk-v rp-skip" id="gl_said" data-wts-view="chart valves"></div><div id="gl_res" aria-live="off"></div></div></div>' +
+            '<div class="wts-out"><div id="gl_rt"></div><div class="pk-v rp-skip" id="gl_said" data-wts-view="chart valves"></div><div id="gl_res"></div></div></div>' +
             '</div>';
         _tag(UNITS);
         var root = _byId('gl_root'), P = G.WTS_panes; F = { left: null, right: null, strip: null, hOpen: 0 };

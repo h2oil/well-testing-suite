@@ -14,7 +14,8 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const WP = 'UX';
-const TABLE_PAGES = ['wts', 'pipelife', 'flowline', 'lineheat', 'proving', 'sepqc', 'gasdeliv', 'oilipr'];
+// 6.5: the test points of Gas Deliverability & AOF and Oil Well IPR stay a table on phones (four narrow columns, 4 screens as cards, 2 as a table; docs/UI-PLAN.md 4.4)
+const TABLE_PAGES = ['wts', 'pipelife', 'flowline', 'lineheat', 'proving', 'sepqc'];
 const OVERVIEW = ['home', 'clientinfo', 'releasenotes', 'privacy'];
 
 const text = (e) => String(e && e.textContent || '').replace(/\s+/g, ' ').trim();

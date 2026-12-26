@@ -447,7 +447,7 @@
         var K = G.WTS_perfkit, L = '<div class="card"><div class="card-title">Test Points</div><div class="fg wts-line">' +
             '<div class="fg-item pk-list"><label for="gd_type">Test type</label>' + _select('gd_type', TYPES, 'faf') + '</div></div>';
         // the test points stand first, the values under them; the report keeps its two headings (WTS_rpOrder below)
-        L += '<div class="pk-scroll" data-no-stack><table class="dtable pk-t" id="gd_pts"><thead><tr>' +
+        L += '<div class="pk-scroll" style="overflow-x:auto" data-no-stack><table class="dtable pk-t" id="gd_pts"><thead><tr>' +
             '<th>#</th><th class="pk-k">Point type</th>' +
             '<th data-wts-unit-label="gasRateSmall">Rate q (MSCFD)</th>' +
             '<th data-wts-unit-label="pressureA">pwf, abs (psia)</th>' +
@@ -474,7 +474,7 @@
             _field('gd_pwfd', 'Flowing pressure for rate readout, absolute (psia)', 1000) +
             _field('gd_qt', 'Target rate for pressure readout (MSCFD)', 5000) + '</div></div>';
         var h = '<div id="gd_root" class="pk" data-help="page"><div class="wts-top">' + K.bar({ id: 'gd', imp: true, take: true, send: true, more: true }) + '<div class="wts-ans rp-skip" id="gd_ans"></div></div>' +
-            '<div class="wts-body wts-io" style="--wts-in:44%"><div class="wts-in">' + L + '</div><div class="wts-out"><div id="gd_vt"></div><div id="gd_res" class="pk-two" aria-live="off"></div></div></div>' + K.importBox('gd', 'Import test points') + '</div>';
+            '<div class="wts-body wts-io" style="--wts-in:44%"><div class="wts-in">' + L + '</div><div class="wts-out"><div id="gd_vt"></div><div id="gd_res" class="pk-two"></div></div></div>' + K.importBox('gd', 'Import test points') + '</div>';
         return h;
     }
 
@@ -605,7 +605,7 @@
             h += '<div class="pk-verd" data-wts-view="plot" style="color:' + (VCOL[x.level] || 'var(--yellow)') + '">' + x.text + '</div>';
         });
         // 4 — deliverability table (values written already converted)
-        h += '<div class="rbox" data-wts-view="table"><div class="rbox-title">Deliverability Table</div><div class="pk-scroll"><table class="dtable"><thead><tr>' +
+        h += '<div class="rbox" data-wts-view="table"><div class="rbox-title">Deliverability Table</div><div class="pk-scroll" style="overflow-x:auto"><table class="dtable"><thead><tr>' +
             '<th data-wts-unit-label="pressureA">pwf (' + _lab('pressureA', 'psia') + ')</th>' +
             '<th data-wts-unit-label="gasRateSmall">q (C and n) (' + _lab('gasRateSmall', 'MSCFD') + ')</th>' +
             '<th data-wts-unit-label="gasRateSmall">q (LIT) (' + _lab('gasRateSmall', 'MSCFD') + ')</th>' +
@@ -677,8 +677,8 @@
     function _answers(r) {
         var h = _byId('gd_ans'), k = G.WTS_ui, t = G.WTS_perfkit.text; if (!h || !k || !k.answers) return;
         var ok = !!r.ok, w = ok ? r.warnings.join(' ') : '', q = function (x) { return t(x, 'gasRateSmall', 0, 'MSCFD'); }, p = function (x) { return t(x, 'pressureA', 0, 'psia'); }, A = [
-            { label: 'AOF, C and n', value: ok ? q(r.cn.aof) : '—', st: !ok ? null : /long extrapolation|Single-point/.test(w) ? 'warn' : 'ok', title: 'Absolute open flow from the back-pressure equation' },
-            { label: 'AOF, LIT', value: ok && r.lit.ok ? q(r.lit.aof) : '—', st: !ok || r.type === 'single' ? null : r.lit.ok ? 'ok' : 'warn', title: ok && !r.lit.ok ? 'No usable LIT line' : 'Absolute open flow from a and b' },
+            { label: 'AOF C-n', value: ok ? q(r.cn.aof) : '—', st: !ok ? null : /long extrapolation|Single-point/.test(w) ? 'warn' : 'ok', title: 'Absolute open flow from the back-pressure equation' },
+            { label: 'AOF LIT', value: ok && r.lit.ok ? q(r.lit.aof) : '—', st: !ok || r.type === 'single' ? null : r.lit.ok ? 'ok' : 'warn', title: ok && !r.lit.ok ? 'No usable LIT line' : 'Absolute open flow from a and b' },
             { label: 'n', value: ok ? _fx(r.cn.n, 3) : '—', st: !ok ? null : r.cn.n >= 0.5 && r.cn.n <= 1 ? 'ok' : 'warn', title: 'Exponent, 0.5 (turbulent) to 1.0 (laminar)' },
             { label: 'C', value: ok ? r.cn.C.toExponential(3) : '—', title: 'Coefficient C in MSCFD/psia²ⁿ' }];
         if (ok && r.pwfDesign != null) A.push({ label: 'q at ' + p(r.pwfDesign), value: q(r.cn.qAtPwf), title: 'Rate from C and n at this flowing pressure' });

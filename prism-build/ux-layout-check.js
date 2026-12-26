@@ -39,7 +39,7 @@ const ROOT = path.resolve(__dirname, '..');
 const QUICK = has('--quick');
 const PHONE = has('--full') ? [320, 375, 390, 430] : [375];
 const SHOTS = arg('--shots');
-const TABLE_ROUTES = ['wts', 'pipelife', 'flowline', 'lineheat', 'proving', 'sepqc', 'gasdeliv', 'oilipr'];
+const TABLE_ROUTES = ['wts', 'pipelife', 'flowline', 'lineheat', 'proving', 'sepqc', 'gasdeliv', 'oilipr'], PLAIN = ['gasdeliv', 'oilipr'];      // PLAIN: their table stays a table on phones too (6.5)
 const targets = [];
 if (!has('--ios')) targets.push({ name: 'web', engine: 'chromium', ios: false });
 if (!has('--web')) targets.push({ name: 'ios', engine: 'webkit', ios: true });
@@ -173,7 +173,7 @@ function tableState() {
             if (TABLE_ROUTES.includes(r)) {
               const ts = await p.evaluate(tableState); summary.checks++;
               if (w === 375) reports[t.name + ':' + r] = await p.evaluate(reportModel);
-              if (!ts.length) fail(t.name + ' ' + w + 'px ' + r + ': no stacked input table');
+              if (!ts.length && !PLAIN.includes(r)) fail(t.name + ' ' + w + 'px ' + r + ': no stacked input table');
               ts.forEach((x) => {
                 st.tables++;
                 if (x.display !== 'block' || !x.rowsBlock || !x.cellsFlex || !x.headHidden || x.labelled < 2 || x.beforeOk !== x.needBefore || x.ctlOutside || x.tableW > x.vw)

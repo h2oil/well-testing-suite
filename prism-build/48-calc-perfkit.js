@@ -32,14 +32,13 @@
         '.pk .pk-say{font-size:12px;line-height:1.4;color:var(--text2);margin-top:6px}' +
         '.pk .pk-v>div{font-size:12.5px;line-height:1.4;margin:0 0 6px}.pk .pk-v button,.pk .pk-go{border:0;background:none;padding:0;min-height:24px;color:var(--blue);font:inherit;text-align:left;text-decoration:underline;cursor:pointer}' +
         '.pk .rbox .wts-fold{margin:8px 0 0}.pk .wts-fold-p>div{margin-top:4px!important}.pk .chart-wrap{margin:0 0 8px;padding:8px}.pk .chart-wrap>canvas[style]{max-width:none;margin:0}' +
-        '.pk .pk-scroll{overflow:auto;max-width:100%}.pk .pk-fix th:first-child,.pk .pk-fix td:first-child{position:sticky;left:0;background:var(--bg2);z-index:1}.pk .pk-fix{white-space:nowrap}.pk .pk-fix th{white-space:normal;vertical-align:bottom}' +
+        '.pk .pk-scroll{overflow:auto;max-width:100%}.pk .pk-fix th:first-child,.pk .pk-fix td:first-child{position:sticky;left:0;background:var(--bg2);z-index:1}.pk .pk-fix th{white-space:normal;vertical-align:bottom;text-transform:none;letter-spacing:0;font-size:10.5px}.pk .pk-fix td,.pk .pk-fix th{padding-left:0;padding-right:8px;line-height:1.35}.main:is([data-w=l],[data-w=m]) .pk .pk-fix td{font-size:11.5px;padding-right:5px}.main:is([data-w=l],[data-w=m]) .pk .pk-fix th{font-size:10px;padding-right:5px}.main[data-w=s] .pk .pk-fix{white-space:nowrap}' +
         '.pk .val-error li{margin:2px 0}.pk [hidden]{display:none}.pk .pk-imp .wts-take{width:640px}.pk .pk-imp [data-csv=toggle]{display:none}.pk .pk-imp .wts-csv{margin-top:0!important}' +
-        '.pk .pk-two{display:flex;flex-wrap:wrap}.pk .pk-two>*{flex:1 1 100%;min-width:0;box-sizing:border-box}.pk .pk-two>.pk-half{flex:1 1 calc(50% - 5px);min-width:250px;margin-right:0}.pk .pk-two>.pk-half+.pk-half{margin-left:10px}.main[data-w=s] .pk .pk-two>.pk-half{margin-left:0;flex-basis:100%}' +
+        '.pk .pk-two{display:flex;flex-wrap:wrap;column-gap:10px}.pk .pk-two>*{flex:1 1 100%;min-width:0;box-sizing:border-box}.pk .pk-two>.pk-half{flex:1 1 calc(50% - 5px);min-width:250px;margin-right:0}.main[data-w=s] .pk .pk-two>.pk-half{flex-basis:100%}' +
         '.pk .pk-half .rrow{padding:2px 0;gap:8px}.pk .pk-half .rrow .rv{font-size:12.5px}.pk .pk-half .rbox-title{font-size:12.5px;margin-bottom:3px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rbox-title{font-size:11.5px;letter-spacing:-.2px}.main:is([data-w=l],[data-w=m]) .pk .pk-half{padding:7px 9px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rrow{gap:6px;font-size:12px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rrow .rv{font-size:11.5px;white-space:nowrap}.pk .pk-t .pk-k{width:98px}.main[data-w=s] .pk .pk-t .pk-k{width:112px}' +
         '.pk .pk-two>.pk-verd{order:1;font-size:12.5px;line-height:1.4;margin:0 0 6px}.pk .pk-two>.chart-wrap{order:2}.pk .pk-two>.pk-half{order:3}.pk .pk-two>.pk-method{order:5}.pk .pk-two>.pk-method .wts-fold{margin:0 0 2px}' +
-        '.pk .wts-line>.pk-list{grid-template-columns:minmax(0,1fr) minmax(0,2.2fr)}.pk .wts-line>.pk-list>select{grid-column:2}.pk .fg.wts-line+.pk-scroll{margin-top:6px}.pk .pk-off>input{opacity:.5}' +
-        '.main[data-w=s] .pk .wts-line>.pk-list{grid-template-columns:minmax(0,1fr)}.main[data-w=s] .pk .wts-line>.pk-list>select{grid-column:1}' +
-        '@media (pointer:coarse){.pk .pk-t input,.pk .pk-t select{height:36px;font-size:16px;padding:2px 4px}.pk .pk-v button,.pk .pk-go{min-height:36px}}';
+        '.pk .wts-line>.pk-list{grid-template-columns:max-content minmax(0,1fr);column-gap:12px}.pk .wts-line>.fg-item>label{-webkit-line-clamp:3}.pk .wts-line>.pk-list>select{grid-column:2}.pk .fg.wts-line+.pk-scroll{margin-top:6px}.pk .pk-off>input{opacity:.5}' +
+        '@media (pointer:coarse){.pk .pk-t .pk-k{width:114px}.pk .pk-t input,.pk .pk-t select{height:36px;font-size:16px;padding:2px 4px}.pk .pk-v button,.pk .pk-go{min-height:36px}}';
     function css() {
         if (!D || !D.head || !D.createElement || $('wts_perfkit_css')) return;
         var s = D.createElement('style'); s.id = 'wts_perfkit_css'; s.textContent = CSS; D.head.appendChild(s);
@@ -135,7 +134,7 @@
     function chart(cv, h, draw) {
         var box = cv && cv.parentNode, s = box && G.getComputedStyle && box.clientWidth ? G.getComputedStyle(box) : null, w = s ? Math.floor(box.clientWidth - (parseFloat(s.paddingLeft) || 0) - (parseFloat(s.paddingRight) || 0)) : 0;
         if (!(w > 120) || !(h > 80) || typeof Proxy !== 'function') { draw(cv); return; }
-        var d = Math.max(1, Math.min(2, G.devicePixelRatio || 1)); cv.width = Math.round(w * d); cv.height = Math.round(h * d); cv.style.width = w + 'px'; cv.style.height = h + 'px';
+        var d = Math.max(1, Math.min(2, G.devicePixelRatio || 1)); cv.width = Math.round(w * d); cv.height = Math.round(h * d); cv.style.width = '100%'; cv.style.height = h + 'px';
         draw(new Proxy(cv, {
             get: function (t, k) { if (k === 'width') return w; if (k === 'height') return h; if (k === 'getContext') return function (n) { var c = t.getContext(n); if (c && c.setTransform) c.setTransform(d, 0, 0, d, 0, 0); return c; }; var v = t[k]; return typeof v === 'function' ? v.bind(t) : v; },
             set: function (t, k, v) { t[k] = v; return true; }
@@ -170,8 +169,9 @@
     function nodal(from, step, rows) {
         if (typeof G.WTS_nav !== 'function' || !UI()) return; G.WTS_nav('wellperf'); var P = G.WTS_wellperf_page; if (P && P.goStep) P.goStep(step);
         UI().take({ title: 'From ' + from, from: from, rows: rows.map(function (r) {
-            var e = $(r.id), c = e && e.getAttribute('data-wts-unit-cat'), now = !e ? '' : e.tagName === 'SELECT' ? ((e.options[e.selectedIndex] || {}).text || '') : shown(e) === '' ? '' : fmt(shown(e)) + (c && U() ? ' ' + U().label(c) : '');
-            var next = r.text || (c && metric() ? fmt(U().convertCategory(r.value, c, 'imperial', 'metric')) : fmt(r.value)) + (c && U() ? ' ' + U().label(c) : '');
+            var e = $(r.id), c = e && e.getAttribute('data-wts-unit-cat'), say = function (x) { return (c && metric() ? fmt(U().convertCategory(+x, c, 'imperial', 'metric')) : fmt(x)) + (c && U() ? ' ' + U().label(c) : ''); }, has = e && e.tagName !== 'SELECT' ? vals([r.id])[r.id] : '';
+            var now = !e ? '' : e.tagName === 'SELECT' ? ((e.options[e.selectedIndex] || {}).text || '') : has === '' ? '' : say(has);
+            var next = r.text || say(r.value);
             return { id: r.id, label: r.label, now: now, next: next, value: e ? r.value : null };
         }), done: function () { if (P && P.goStep) P.goStep(step); } });
     }
