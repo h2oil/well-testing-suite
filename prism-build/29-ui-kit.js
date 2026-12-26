@@ -288,9 +288,11 @@
         if (cut()) { btn.textContent = 'All ' + n + ' ▾'; btn.setAttribute('aria-label', 'All ' + n + ' values'); }
         if (cut()) { need = row.map(function (c) { return cellNeeds(c)[0]; }); while (row.length > 1 && sum() > el.clientWidth) { mark(row.pop(), 'strip', true); need.pop(); } row.forEach(function (c, i) { css(c, 'flex', '1 1 ' + need[i] + 'px'); }); }
       }
-      el.classList.remove('is-tight'); if ([].some.call(el.querySelectorAll('.fg-item'), function (c) { var l = c.querySelector('label'); return c.offsetWidth && l && l.scrollWidth > l.clientWidth + 1; })) el.classList.add('is-tight');       // no room for the ▾ behind the unit
+      lists(); el.classList.remove('is-tight'); if ([].some.call(el.querySelectorAll('.fg-item'), function (c) { var l = c.querySelector('label'); return c.offsetWidth && l && l.scrollWidth > l.clientWidth + 1; })) el.classList.add('is-tight');       // no room for the ▾ behind the unit
     };
     btn.addEventListener('click', function () { S.all = !S.all; LAYOUT(); });
+    // a list whose chosen text is too long for its cell shows the short form of that text (data-short of the option: "#12 DD"); the open list and the reports have the whole one
+    function lists() { [].forEach.call(el.querySelectorAll('.fg-item.is-list>select'), function (s) { var o = s.options[s.selectedIndex], n = o && o.getAttribute('data-short'); [].forEach.call(s.options, function (x) { if (x.hasAttribute('label') && x.hasAttribute('data-short')) x.removeAttribute('label'); }); if (n && cellNeeds(cellOf(s))[1]) o.setAttribute('label', n); }); }
     // a cell with several fields: S.pick(cell, id) says which one stands in the closed cell; S.cell(cell, on) opens or closes the box. All fields stay the page's own inputs.
     el.__openCell = function (w, on) { S.cell(w, on); };
     S.pick = function (w, id) { w.__pick = id; [].forEach.call(w.querySelectorAll('.fg-item'), function (c) { mark(c, 'cell', !w.__ph && k(inp(c)) !== id); }); };
@@ -341,8 +343,8 @@
     // An unfinished entry goes no further than this: autosave and units layer have heard it (they listen further up), the page has not. The autosave asks WTS_ui.committed(el) and keeps the value that is set.
     function quietly(t) { return !!o.together && !mine && !busy && t.matches('input,select') && !base(t); }                  // nobody typed here: a button of the page, an example, a jump from another page or the autosave wrote it. It counts at once, and the event goes on its way
     el.addEventListener('input', function (e) { if (quietly(e.target)) return; if (e.target.matches('input,select')) { if (!mine) { [].forEach.call(el.querySelectorAll('.is-set'), function (c) { c.classList.remove('is-set'); c.removeAttribute('data-say'); }); paint(e.target); } } e.stopPropagation(); }, true);
-    // on a phone held sideways a longer number may need more room than its cell has: the line is shared out again once
-    var again = 0; S.again = function () { if (MAIN() && MAIN().getAttribute('data-h') === 'min' && !again && G.requestAnimationFrame) again = G.requestAnimationFrame(function () { again = 0; if (here(el)) S.layout(); }); };
+    // another value may need more room than its cell has: a list looks again, and on a phone held sideways the line is shared out again
+    var again = 0; S.again = function () { if (!el.offsetWidth || again || !G.requestAnimationFrame) return; again = G.requestAnimationFrame(function () { again = 0; if (!here(el)) return; if (MAIN() && MAIN().getAttribute('data-h') === 'min') S.layout(); else lists(); }); };
     el.addEventListener('change', function (e) {
       var t = e.target; if (!t.matches('input,select')) return; S.again();
       if (quietly(t)) { if (o.onSet) o.onSet([{ key: k(t), el: t, from: null, to: shown(t), auto: false }]); return; }

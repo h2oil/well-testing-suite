@@ -781,7 +781,7 @@ module.exports = [
       // navigation spies: the page must go to PRiSM step 3 (rendering PRiSM itself is not this test's concern)
       const navs = [], steps = [];
       W.WTS_nav = function (p) { navs.push(p); };
-      W.PRiSM_gotoStep = function (n) { steps.push(n); };
+      W.PRiSM_showView = function (n, v) { steps.push(n, v); };      // 6.4 J6: the plot, whatever small tab was open there last
       W.calcBuildup();
       const a = P(app).state().analysis;
       const t = a.tests.filter((x) => x.status === 'interpreted' && x.result).slice(-1)[0];
@@ -820,7 +820,7 @@ module.exports = [
       assert.strictEqual(arg.well.q, t.Dq);
       assert.strictEqual(arg.well.testType, 'buildup');
       assert.strictEqual(navs[0], 'prism', 'navigated to PRiSM');
-      assert.strictEqual(steps[0], 3, 'PRiSM step 3 (Diagnose)');
+      assert.strictEqual(steps.join(), '3,plot', 'PRiSM step 3 (Diagnose), Plot');
       // declined confirm → nothing
       let n = 0;
       const nNav = navs.length;

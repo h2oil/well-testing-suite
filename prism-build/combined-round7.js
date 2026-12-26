@@ -13932,7 +13932,7 @@ function createController(vizEl, mopts) {
     }
     // ── insets for 32 (D23) ──────────────────────────────────────────
     function computeInsets() {
-        var ins = { top: 0, bottom: 0, left: 0, right: 0, card: null, keep: [] };          // bar, strip and lines stand outside the picture: only the open card or list takes room
+        var ins = { top: 0, bottom: 0, left: 0, right: 0, card: null };          // bar, strip and lines stand outside the picture: only the open card or list takes room
         if (rootEl.classList.contains('is-flat') && E.line) ins.top = E.line.offsetHeight || 0;      // but in a flat window the alarm line lies over it
         var pbox = mode === '2d' && !isClassic2d() ? E.sheet : E.view3d, side = cardId && E.card && !E.card.hidden ? E.card : drawerOpen && E.drawer && !E.drawer.hidden ? E.drawer : null;
         if (side && pbox) {
@@ -13940,7 +13940,7 @@ function createController(vizEl, mopts) {
             if (r.width > 0 && s.width > 0) ins.card = { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height };
         }
         // −, + and Fit on the corner of the picture (phone, low window): no label under them
-        if (E.zoomF && pbox) { var z = E.zoomF.getBoundingClientRect(), b = pbox.getBoundingClientRect(); if (z.width > 0 && b.width > 0) ins.keep.push({ x: z.left - b.left, y: z.top - b.top, w: z.width, h: z.height }); }
+        if (E.zoomF && pbox) { var z = E.zoomF.getBoundingClientRect(), b = pbox.getBoundingClientRect(); if (z.width > 0 && b.width > 0) ins.keep = [{ x: z.left - b.left, y: z.top - b.top, w: z.width, h: z.height }]; }
         return ins;
     }
     function pushInsets() { if (h3 || h2) { var ins = computeInsets(); both(function (h) { h.setInsets(ins); }); } }

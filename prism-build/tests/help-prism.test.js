@@ -147,7 +147,7 @@ module.exports = [
     W.PRiSM_openTools('plt'); app.flush(200); app.click('prism_plt_compute'); app.flush(800); { const m = /Layer 1 \(top\) [\d.,]+ ([\d.]+)/.exec(t('prism_tools_host')); assert.ok(m && +m[1] > 0.7 && +m[1] < 1, 'the top layer takes most: ' + (m && m[1])); } app.click('prism_tools_close');
     openView(app, 1, 'clean'); app.select('prism_clean_decim', 'log'); app.input('prism_clean_decimN', '20');
     // what the help warns of: the filter stays set for the next record
-    app.click('prism_clean_apply'); app.flush(400); W.PRiSM_showView(1, 'load'); app.click('prism_data_demo'); app.flush(800); assert.strictEqual(W.PRiSM_dataset.t.length, 20, 'Filter, thinning and trim stay set');
+    app.click('prism_clean_apply'); app.flush(400); W.PRiSM_showView(1, 'load'); app.click('prism_data_demo'); app.click('prism_data_demo'); app.flush(800); assert.ok(W.PRiSM_dataset.source === 'sample' && W.PRiSM_dataset.t.length === 20, 'Filter, thinning and trim stay set');      // a cleaned record holds work: the first press asks (6.4 J4)
     // S fixed at 0
     app.openPRiSM(); openView(app, 1, 'clean'); app.select('prism_clean_decim', 'none'); app.click('prism_clean_apply'); app.flush(400); await analyse(app); openView(app, 4, 'fit');
     app.check('prism_reg_freeze_S', true); app.input('prism_reg_S', '0'); app.change('prism_reg_S', '0'); app.click('prism_regress_run'); await until(() => /Fit failed/.test(t('prism_main'))); same('fit', t('prism_main'), [['R² 0.71', 'Fit failed (R² 0.71']]);
