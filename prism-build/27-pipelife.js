@@ -1127,8 +1127,11 @@
         for (var i = 0; i < map.length; i++) {
             var idx = map[i][0], sg = map[i][1], out = map[i][2];
             if (!sg) continue;
-            setV('wts_pl_seg' + idx + '_pseg', out ? sg.Pout : sg.P0, 0);
-            setV('wts_pl_seg' + idx + '_tseg', out ? sg.Tout : sg.T0, 0);
+            // the gas segment of the simulator ends at the gas valve PCV-101; the flare line behind it has its own pressure (flow.flareLine), close to that of
+            // the tip: with the separator pressure its gas was about six times too slow (6.5.1)
+            var FL = idx === 5 && lc.flow && lc.flow.flareLine && isFinite(lc.flow.flareLine.Pin_psig) ? lc.flow.flareLine : null;
+            setV('wts_pl_seg' + idx + '_pseg', FL ? FL.Pin_psig : out ? sg.Pout : sg.P0, FL ? 1 : 0);
+            setV('wts_pl_seg' + idx + '_tseg', FL && isFinite(FL.T) ? FL.T : out ? sg.Tout : sg.T0, 0);
             // Only carry pipe size across for rigid segments whose NPS/SCH exist here.
             if (idx >= 2) {
                 var npsEl = _$('wts_pl_seg' + idx + '_nps'), schEl = _$('wts_pl_seg' + idx + '_sch');

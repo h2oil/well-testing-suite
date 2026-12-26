@@ -21,7 +21,7 @@ return o;
 function N(p, w) { return { pattern: p, why: w || 'label and default on the page' }; }
 return { guides: {
 
-flare: Q('flare', '793614a3', 'radiation, exclusion zone, noise', 'API Standard 521', 'flareghg dispersion', {
+flare: Q('flare', '6a71e9cb', 'radiation, exclusion zone, noise', 'API Standard 521', 'flareghg dispersion', {
 notDocumented: [N('^fl_(t1|t2|he|hp|np|ns|mw|eff|nhv|F|V|tau|clbl|ambN)$|^fl_bg', 'tabs, drawing settings, or label and default on the page')],
 purpose: 'Flame length, radiation distances and noise around a flare or burner.',
 what: ['API 521 point-source method. Inputs stay in MMSCFD, BTU/SCF, m, m/s, Celsius.'],
@@ -30,7 +30,7 @@ steps: [P('Flare Simulation'), 'Enter **Gas Flow Rate** ①, the gas, **Stack Ti
 { t: 'Set wind and radiation; select **Calculate & Render** for the tables; the drawings follow at once.', shot: 'res' },
 'Switch **3D View** / **2D Elevation** ②; in 2D pick **Elevation (Side)** or **Plan (Bird’s Eye)**. Ctrl + scroll zooms.',
 'Optional: **+ Add** a level; **Import Drawing** for a site plan.'],
-inputs: L(['Gas Flow Rate|fl_flow|10 (MMSCFD)', 'Stack Tip Height|fl_H|30 m', 'Tip Diameter|fl_D|0.5 m', 'Wind Speed|fl_W|5 m/s',
+inputs: L(['Gas Flow Rate|fl_flow|10 (MMSCFD)', 'Stack Tip Height|fl_H|30 m|0 = at ground level.', 'Tip Diameter|fl_D|0.5 m', 'Wind Speed|fl_W|5 m/s',
 'Wind From|fl_Wd|0|Degrees.', 'Ambient Temp|fl_Ta|25 (°C)', 'Radiation level|fl_cl|15.77 kW/m²',
 'Noise Adj.|fl_eta|0 (dB)|Plus for steam assist, minus if enclosed.']),
 outputs: O(['API 521 Radiation Analysis Results|**Heat Release**, **Flame Length**, **Flame Tilt Angle**; each level’s radius from the flame centre and reach at grade.',
