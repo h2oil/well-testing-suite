@@ -10,6 +10,7 @@
 //   PK8  a block from a spreadsheet: right and down, its heading left out, one calculation, Undo; what is no number is said
 //   PK10 every number field of a page that calculates by itself: an entry changes the result or is refused; nothing is ever marked "Inputs changed"
 //   PK9  Take from and Send to of the table; the part of a page in a box over it
+//   PK11 phone: the main result stays in sight while one types, says an entry that is not right, leads to the results; not in the report; hints that fit their field
 'use strict';
 const F = require('./_ui63-frame'), WP = 'V66W0';
 const go = (app, r) => { app.hook.nav(r); app.flush(1200); };
@@ -155,6 +156,17 @@ module.exports = [
       });
       assert.deepStrictEqual(quiet, ['aga3 a_N2', 'aga3 a_ps_t', 'gascalc gv_sg'], 'an entry that changes nothing: N2 (pale, says that it needs the Sutton pseudo-criticals), the duration in the PRiSM box, the gravity "for Z"');
       go(app, 'aga3'); const N = app.$('a_N2').closest('.fg-item'), pale = () => /Sutton/.test(N.title + app.$('a_N2').title + text(N)); assert.ok(pale(), 'the reason stands at the field'); const c = app.$('a_pc'); c.value = 'sutton'; c.dispatchEvent(new W.CustomEvent('change', { bubbles: true, detail: { user: true } })); app.flush(1200); const r0 = text(app.$('a_res')); enter(app, 'a_N2', '9'); app.flush(1200); assert.notStrictEqual(text(app.$('a_res')), r0, 'with Sutton it counts'); assert.ok(!pale());
+    },
+  },
+  {
+    name: 'PK11 the line of the main result (phone): named row, follows every entry, says a mistake, leads to the results, stays out of report and save; none in form B or beside answers; short hints', wp: WP,
+    run(app, assert) {
+      app.flush(5); const W = app.win, now = () => app.find('.pgk-now'); go(app, 'aga3'); const e = now(), said = () => text(e.children[0]) + ' = ' + text(e.children[1]); assert.ok(e && !e.hidden && e.classList.contains('rp-skip')); assert.strictEqual(said(), 'Gas Rate (MMSCF/D) = ' + W.WTS_pageKit.get('aga3').val('Gas Rate (MMSCF/D)'));
+      const was = said(); enter(app, 'a_dP', '80'); app.flush(1200); assert.notStrictEqual(said(), was); assert.ok(!e.classList.contains('is-bad')); assert.ok(!/go to the results/.test(JSON.stringify(W.WTS_reportModel.page({}))));
+      app.$('a_dP').value = ''; app.change('a_dP'); app.flush(1200); if (app.find('#a_res .val-error')) { assert.match(said(), /✗ (1 entry is|\d+ entries are) not right/); assert.ok(e.classList.contains('is-bad')); }
+      let to = 0; const r = app.$('a_res'); r.scrollIntoView = () => to++; r.getClientRects = () => [1]; enter(app, 'a_dP', '50'); app.flush(1200); app.click(e); assert.strictEqual(to, 1);
+      go(app, 'turbmeter'); assert.match(text(now()), /^Selected Meter ?\d/); assert.match(now().getAttribute('aria-label'), /to look at/); const h = app.$('tm_dp'); assert.ok(h.placeholder.length <= 12 && /blank/.test(h.title), h.placeholder + ' / ' + h.title);
+      go(app, 'tank'); assert.strictEqual(now(), null); go(app, 'flowline'); assert.strictEqual(now(), null);
     },
   },
 ];

@@ -54,9 +54,11 @@
         '.pgk .rrow.has-give{flex-wrap:wrap}.pgk .pgk-give{display:flex;gap:4px;flex:1 1 100%;justify-content:flex-end;margin-top:-6px;padding-bottom:2px}.pgk .pgk-give>button{height:24px;min-height:0;padding:0 7px;font-size:11.5px}' +
         '.pgk .wts-line input::placeholder{font-size:11px;letter-spacing:-.1px}.pgk :is(.pgk-pale .fg,.pgk-dim) :is(input,select){opacity:.6}.pgk :is(.pgk-pale .fg,.pgk-dim) label{font-style:italic}.pgk .pgk-why{font-size:12px;line-height:1.35;color:var(--yellow);margin:0 0 5px}.pgk .pgk-why:empty{display:none}.pgk .pgk-wait{font-size:12.5px;color:var(--text2);padding:4px 0}' +
         // tables with fields
-        '.pgk .pgk-t{table-layout:auto;width:100%}.pgk .pgk-t .pgk-name{width:36%;min-width:124px}.pgk .pgk-t :is(td,th){padding:1px 5px 1px 0;font-size:12px}.pgk .pgk-t :is(input,select){width:100%;min-width:0;height:26px;padding:2px 6px;font-size:13px;box-sizing:border-box}.pgk .pgk-t input[type=number]{min-width:58px}.pgk .pgk-add{margin-top:5px;height:28px;min-height:0}' +
+        '.pgk .pgk-t{table-layout:auto;width:100%}.pgk .pgk-t .pgk-name{width:46%;min-width:124px}.pgk .pgk-t :is(td,th){padding:1px 5px 1px 0;font-size:12px}.pgk .pgk-t :is(input,select){width:100%;min-width:0;height:26px;padding:2px 6px;font-size:13px;box-sizing:border-box}.pgk .pgk-t input[type=number]{min-width:58px}.pgk .pgk-add{margin-top:5px;height:28px;min-height:0}' +
         // layout B: small calculators, one card each, two abreast
         '.wts-out>.wts-out--col+.wts-fold{margin-top:8px}.pgk-cards{columns:var(--pgk-n,2) 420px;column-gap:10px}.pgk-cards>.card{break-inside:avoid;margin:0 0 10px;padding:8px 12px 6px}.pgk-cards .card-title{margin-bottom:4px}.pgk-cards .wts-io{--wts-in:215px;--wts-out:225px;gap:0 14px}.pgk-cards .wts-io>.wts-out{flex-grow:1.35}.pgk-cards .info-bar{margin:0 0 4px;padding:0;border:0;background:none;font-size:11.5px;color:var(--text2)}.pgk-cards .rbox{margin:0;padding:0;border:0;background:none}.pgk-cards .fg.wts-line{--wts-fw:88px;--wts-uw:44px}.pgk .pgk-cards .wts-out .rrow .rv{font-size:12px}' +
+        // phone: the main result stays in sight over the fields while one types (form A without answers)
+        '.pgk-now{display:none}.main[data-w=s]:not([data-h=min]) .pgk-now:not([hidden]){display:flex;align-items:baseline;gap:8px;position:sticky;top:var(--wts-stick,-10px);z-index:29;width:100%;box-sizing:border-box;min-height:44px;margin:-10px 0 6px;padding:18px 2px 7px;border:0;border-bottom:1px solid var(--border);border-radius:0;background:var(--bg1);color:var(--text2);font:inherit;font-size:13px;text-align:left}.wts-top+.pgk-now{margin-top:-6px!important;padding-top:8px!important;min-height:36px!important}.pgk-now>span{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pgk-now>b{flex:1 0 auto;max-width:72%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--accent);font-size:15px;font-variant-numeric:tabular-nums}.pgk-now>i{flex:none;font-style:normal;color:var(--text2)}.pgk-now.is-bad>b{color:var(--red)}.pgk-now.is-warn>i{color:var(--yellow)}.main[data-w=s] .pgk-res{scroll-margin-top:36px}.main[data-w=s] #pgBody:has(.pgk-now:not([hidden])){scroll-padding-top:calc(var(--wts-stick,0px) + 52px)}' +
         '.pgk .pgk-dlg .card{margin:0;padding:0;border:0;background:none}.pgk .pgk-dlg .wts-take{width:560px}' +
         '@media (pointer:coarse){.pgk .wts-fold-v{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.3;font-size:12px}.pgk-cards .wts-io{--wts-in:196px;--wts-out:215px;gap:0 10px}.pgk .pgk-t :is(input,select){padding:2px 4px}.pgk .pgk-t .pgk-name{min-width:104px}.pgk .pgk-t :is(td,th){padding-right:3px}.pgk .pgk-give>button,.pgk .pgk-col,.pgk .pgk-add{height:36px}.pgk .pgk-give{gap:6px}.pgk .pgk-t :is(input,select){height:36px;font-size:16px}.pgk .pgk-t input[type=number]{min-width:70px}.pgk .pgk-say .wts-fold-b{min-height:36px}}';
     function css() {
@@ -239,7 +241,8 @@
 
         each(root.querySelectorAll('.wts-line>.fg-item>select'), function (x) { if (list(x.options).some(function (o) { return words(o).length > 20; })) x.parentNode.classList.add('pgk-long'); });      // a list with long texts gets more of the line
 
-        each(root.querySelectorAll('.wts-line input[placeholder]'), function (i) { if (i.placeholder.length > 11 && !i.title) i.title = i.placeholder; });      // in a short field the end of it may be cut
+        // a hint that is longer than its field ("blank = 5 psi, assumed") says the value only ("5 psi"), the whole sentence is the tooltip
+        each(root.querySelectorAll('.wts-line input[placeholder]'), function (i) { var p = i.placeholder; if (p.length <= 12) return; if (!i.title) i.title = p; p = p.replace(/^(blank|empty)\s*[=:]\s*/i, '').split(/[,;(]/)[0].trim(); if (p && p.length < i.placeholder.length) i.placeholder = p; });
 
         // connect
         CUR = F;
@@ -250,6 +253,10 @@
         F.sides = function () { return F.form === 'B' ? list(body.querySelectorAll('.card>.wts-io')) : [body.classList.contains('wts-io') ? body : body.querySelector('.wts-io')]; };
         F.val = function (t, b) { var r = null; F.res.some(function (x) { return list(x.querySelectorAll('.rrow')).some(function (y) { var h = b && y.closest('.rbox'); if ((b && !(h && titleOf(h) && begins(titleOf(h), b))) || !begins(y.querySelector('.rl'), t)) return false; r = y.querySelector('.rv'); return true; }); }); return r ? words(r) : '—'; };
         F.tab = function (t) { if (F.panes) F.panes.open(t); }; F.open = function (k) { if (F.dlg[k]) F.dlg[k].open(); };
+        if (F.form !== 'B' && !T.answers && T.now !== false && F.res.length) {      // see now()
+            var nw = mk('button', 'pgk-now rp-skip', '<span></span><b></b><i></i>'); nw.type = 'button'; nw.hidden = true; nw.setAttribute('data-rp-nosnap', ''); root.insertBefore(nw, body); F.nowEl = nw;
+            nw.addEventListener('click', function () { var x = F.res.filter(function (r) { return r.getClientRects().length && r.firstElementChild; })[0]; if (x && x.scrollIntoView) x.scrollIntoView({ block: 'start' }); });
+        }
         F.run = function (only) { runNow(F, only); }; F.after = function () { dress(F, true); }; F.rowsNow = rowsNow;
         keys(F, rowsNow);
         if (G.MutationObserver) { F.mo = new G.MutationObserver(function () { dress(F); }); F.res.forEach(function (r) { F.mo.observe(r, { childList: true }); }); }
@@ -323,7 +330,7 @@
             });
             says(F); (T.tables || []).forEach(function (t) { columns(F, t); });
             if (F.panes) F.panes.refresh(); each(F.root.querySelectorAll('.val-error li'), function (l) { l.classList.toggle('is-go', !!F.root.querySelector('.input-err')); });
-            if (T.after) T.after(F); if (F.ans) answers(F); marks(F); fit(F);
+            if (T.after) T.after(F); if (F.ans) answers(F); marks(F); now(F); fit(F);
         } finally { F.busy = false; F.key = F.res.map(function (r) { return r.firstElementChild; }); }
     }
     function place(F, r) {                            // right: {tab or '*': [title | {box, wide, tab2}]}: the order of the list is the order on the screen, not in the report
@@ -363,6 +370,16 @@
             if (!begins(y.querySelector('.rl'), g.row) || y.querySelector('.pgk-give')) return; var s = mk('span', 'pgk-give rp-skip');
             g.items.forEach(function (i) { var b = mk('button', 'wts-b', esc(i.label)); b.type = 'button'; b.title = i.title; b.setAttribute('aria-label', i.title); b.setAttribute('data-rp-nosnap', ''); b.addEventListener('click', function () { var v = i.value(r.id); if (v == null || !isFinite(v)) return; var o = {}; o[i.id] = String(Number((+v).toPrecision(7))); K().change(i.said || i.title, o, 'The value stands there already'); }); s.appendChild(b); }); y.classList.add('has-give'); y.appendChild(s);
         });
+    }
+    // now: name of a result row (beginning of its label), or function (F) → [name, value]; without it the first row of the results. An entry that is not right is said here too.
+    function now(F) {
+        var e = F.nowEl; if (!e) return; var q = F.table.now, r = null, bad = 0, all = [];
+        F.res.forEach(function (x) { var l = x.querySelector('.val-error'); if (l) bad += Math.max(1, l.querySelectorAll('li').length); all = all.concat(list(x.querySelectorAll('.rrow')).filter(function (y) { return y.querySelector('.rl') && words(y.querySelector('.rv')); })); });
+        if (bad) r = ['', bad === 1 ? '✗ 1 entry is not right' : '✗ ' + bad + ' entries are not right'];
+        else if (typeof q === 'function') { try { r = q(F); } catch (x) { r = null; } }
+        else { var y = all.filter(function (z) { return q ? begins(z.querySelector('.rl'), q) : !z.classList.contains('wts-pane-off'); })[0]; if (y) r = [words(y.querySelector('.rl')), words(y.querySelector('.rv'))]; }
+        e.hidden = !r || !r[1]; if (e.hidden) return; var c = F.count || {}; e.children[0].textContent = r[0]; e.children[1].textContent = r[1]; e.children[2].textContent = (c.bad ? '✗ ' : c.warn ? '⚠ ' : '') + '↓'; e.classList.toggle('is-bad', !!bad || !!c.bad); e.classList.toggle('is-warn', !c.bad && !!c.warn);
+        e.setAttribute('aria-label', (r[0] ? r[0] + ' ' : '') + r[1] + (c.bad || c.warn ? ', ' + ((c.bad || 0) + (c.warn || 0)) + ' to look at' : '') + ': go to the results');
     }
     function answers(F) {                             // answers: [[name, row of the result, {box, open, st}], …] or a function
         var A = F.table.answers, l = typeof A === 'function' ? A(F) : A.map(function (a) { var o = a[2] || {}, v = F.val(a[1], o.box); return { label: a[0], value: v, st: v !== '—' && o.st ? o.st(v, F) : null, open: o.open, title: o.title }; }); l.forEach(function (a) { if (!a.title) a.title = a.label; }); UI().answers(F.ans, l, function (t) { F.tab(t); });
