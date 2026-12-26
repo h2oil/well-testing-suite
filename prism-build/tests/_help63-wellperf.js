@@ -63,7 +63,7 @@ module.exports = {
     gaslift: /^wp_(lift|gl_(?!qinj).*)$/, gldesign: /^wp_gld_/, gldiag: /^wpv_gl/, esp: /^wp(_lift|_esp_(?!freq$).*|v_esp_tq|e_.*)$/, espfreq: /^wp(_lift|v_esp_flist)$/, screen: /^wp(_lift|v_sc_.*)$/,
     surface: /^wp(_(mode|tkind|node|choke|ckcorr|cksub|ckcd|ckrf|tamb)|v_ckfit)$/, corr: /^wp_(corr_(well|line)|mult_(hl|f))$/, numerics: /^wp(_(eroC|stepFt|refine)|t_rate_.*)$/, match: /^wp(v_mtest|_m_solve)$/, tune: /^wpv_t(corr|free)$/,
     sens: /^wpv_sv/, beans: /^wpt_beans$/, envelope: /^wpv_env_/, forecast: /^wpv_fc_/, tornado: /^wpv_tn_/, matrix: /^wpv_mx/, cases: /^wpv_case_/, wcd: /^wpv_wcd_/, allwells: /^wpw_/, tables: /^wp(_notes$|lt)/ },
-  menus: ['Examples \u25be', 'Take from \u25be', 'Send to \u25be', 'PDF \u25be', 'Oil well', 'Gas-condensate well', 'Two layers', 'ESP well', 'Gas-lift well', 'Undo', 'Enter', 'Esc', 'Cancel', 'Download CSV', 'Example'],
+  menus: ['Examples \u25be', 'More \u25be', 'Take from \u25be', 'Send to \u25be', 'PDF \u25be', 'Oil well', 'Gas-condensate well', 'Two layers', 'ESP well', 'Gas-lift well', 'Undo', 'Enter', 'Esc', 'Cancel', 'Download CSV', 'Example'],
   said: '.wp-stl', old: ['stability', 'loading', 'match', 'design', 'pvt', 'labmatch', 'rv', 'corr', 'temp', 'inflow', 'choke', 'gaslift', 'study', 'tune', 'studies', 'tables', 'gldesign', 'esp', 'plan', 'wcd', 'screen'],
   after: () => {}, reset: (app) => { now.delete(app); },
   flows: {

@@ -1613,6 +1613,11 @@ Host functions of `casing`, `bottomsup`, `chem`, `clientinfo` are written by thi
 > Beside the text: *Example ▾* of rate data has a decline of one year with a closed answer (before, the button loaded a drawdown and left rate data); a closure set by hand is shown as the closure in results, answer, gradient and copy, with what the rules found under it (the report keeps its words); Efficiency & size says that a range needs an end; the title line asks the DFIT whether its result is old.
 > Written as limits, because no engine is touched (R1): the leak-off model does not read Well & rock, and the count of open holes uses 0.40 in and C_d 0.62. Caps: topic file 150.9 kB, text 742.2 / 254.5 kB, 2 kB over the 740 of 6.4.
 
+> **Record, lane C1 (release 6.5), help of Nodal Analysis.** Built: the 40 topics of 6.2 in `48-calc-help-t-wellperf.js`; the old guide left `48-calc-help-production.js`, its part names live on as aliases, its tables left the panel (`49-calc-help-dock.js`). `data-help` stands on every tab, small tab, study, view, on the strip, the answers and the lift cards; the names are in `TOPIC`, `_viewTopic` and `_helpKeys` of `49-calc-wellperf.js`.
+> Tests 1 to 5, 7 and 8 of 6.5: `help-topics.test.js` with `tests/_help63-wellperf.js` (states by example, fields, 40 examples done on the page). HT1 to HT3 share one walk over the page; `WTS_HELP_ROUTE=wellperf` runs one route.
+> Beside the text: an example of the page now replaces everything of the well before it (enthalpy temperature, lists of the studies, plan, limits, cases); it asks first and Undo brings all back. Before, the numbers of a quick start were wrong after an earlier use of the page.
+> Caps: topic file 117 kB (over the 45 kB of 6.4, for the lead to confirm), text 872.5 / 297 kB.
+
 ### 6.1 Form of a topic
 
 Each module gets its own new file `48-calc-help-t-<route>.js` (Round 9, found by itself), owned by the module's lane, so no two lanes write in one file. `WTS_helpContent` is an object with a list `factories`:
