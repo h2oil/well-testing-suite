@@ -28,9 +28,10 @@ module.exports = {
     wts: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }, 'wts/live': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }, 'wts/setup': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 }, 'wts/results': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }, 'wts/trends': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.4: one screen per tab (4.1)
     testlog: { '1440x900': 1.7, '1280x720': 2.2, '1366x768': 2.2, '1366x633': 2.5 },
     bottomsup: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
-    casing: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },
-    integrity: { '1440x900': 1, '1280x720': 1.2, '1366x768': 1.2, '1366x633': 1.4 },
-    'integrity/*': { '1440x900': 1.4, '1280x720': 1.8, '1366x768': 1.7, '1366x633': 1.9 },
+    'bottomsup/*': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.3 },
+    casing: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
+    integrity: { '1440x900': 1, '1280x720': 1.2, '1366x768': 1.1, '1366x633': 1.4 },      // 6.6
+    'integrity/*': { '1440x900': 1.4, '1280x720': 1.8, '1366x768': 1.8, '1366x633': 2 },      // ④ with three steps: its result tables under the steps
     flowline: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: each of the three tabs
     lineheat: { '1440x900': 2.4, '1280x720': 3, '1366x768': 3, '1366x633': 3.4 },
     pipesz: { '1440x900': 1.2, '1280x720': 1.5, '1366x768': 1.5, '1366x633': 1.8 },
@@ -62,7 +63,8 @@ module.exports = {
     pipelife: { '1440x900': 1.8, '1280x720': 2.6, '1366x768': 2.4, '1366x633': 2.8 },
     h2sroe: { '1440x900': 1.1, '1280x720': 1.4, '1366x768': 1.4, '1366x633': 1.7 },
     wellkill: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },      // 6.6: each of the five tabs
-    complfluids: { '1440x900': 1.1, '1280x720': 1.5, '1366x768': 1.5, '1366x633': 1.6 },
+    complfluids: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
+    'complfluids/*': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.2 },
     sep: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     seprate: { '1440x900': 1.1, '1280x720': 1.5, '1366x768': 1.5, '1366x633': 1.6 },
     sephand: { '1440x900': 4.2, '1280x720': 5.5, '1366x768': 5.2, '1366x633': 5.9 },
@@ -91,17 +93,13 @@ module.exports = {
   },
   known: {
     layout: {                      // measured with the help panel shut and open (6.3, step "Together"): beside the open panel a page is narrower, so a few more small controls count
-      bottomsup: { small: 1 },
       cablesz: { small: 4 },
-      casing: { small: 2 },
-      chem: { small: 1 },
       cheminj: { small: 25 },
       choke: { small: 10 },
       chokecnv: { small: 4 },
       chokeflow: { small: 4 },
       chokeperf: { small: 4 },
       clientinfo: { small: 3 },
-      complfluids: { small: 1 },
       elec: { small: 4 },
       esdhi: { small: 2 },
       esdlo: { small: 2 },
@@ -114,7 +112,6 @@ module.exports = {
       historian: { small: 31 },
       home: { small: 8 },
       hydrate: { small: 48 },
-      integrity: { small: 146 },      // 6.4 looks once more, at 844x390 with the help open: this page, modbus and proving have a few more findings by that, in release 6.3 the same number
       modbus: { small: 166 },
       oilipr: { small: 4 },
       prism: { small: 5 },      // the buttons of the plot switch: 34 px in their box of 36 px
@@ -135,8 +132,8 @@ module.exports = {
       help: { covered: 14 },
       flowline: { 'far first field': 1 },      // 6.6: three tabs, three menus and four answers stand before the strip, as on the next three
       gasdeliv: { 'far first field': 1 },      // gasdeliv, gaslift, oilipr: hub tabs, tool row (3 or 4 menus) and answers stand before the fields
+      bottomsup: { 'far first field': 1 },      // 6.6: tabs, two menus and six answers stand before the first field
       gaslift: { 'far first field': 1 },
-      integrity: { 'far first field': 1 },
       modbus: { 'far first field': 1 },
       oilipr: { 'far first field': 1 },
       welldyn: { 'far first field': 1 },      // as for wts: the bar of a running model stands before the values
@@ -145,7 +142,6 @@ module.exports = {
       wts: { 'far first field': 1 },      // the bar of a running test stands before the values
     },
     access: {
-      integrity: { contrast: 6 },
       testlog: { contrast: 14 },
       wellos: { contrast: 14 },
     },

@@ -18,6 +18,21 @@ module.exports = [
   // ── end aga3, tank, flowline ──
   // ── lane T2 of 6.6 ──
   { route: 'wellkill', at: /^page\./, reason: 'what stands on the page is the new form itself: five tabs, strip, answers, friction as a fold, brines that reach the kill fluid', section: '5.3' },
+  { route: 'bottomsup', at: /^page\./, reason: 'what stands on the page is the new form itself: three tabs, sections as lines of two tables, answers, results without a press', section: '5.3' },
+  { route: 'bottomsup', at: /^state\.tabs/, reason: 'the tab Circulate or Trip is a tab of the page now and is kept as such on the device; the saved page has no list of tabs of its own any more', section: '3.6, 5.3' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_page_bottomsup\.tabs/, reason: 'the same in the project file; 6.5 opens such a file on Circulate', section: '3.6, 5.3' },
+  { route: 'casing', at: /^page\./, reason: 'what stands on the page is the new form itself: results at the right without a press, the reference as a fold', section: '5.3' },
+  { route: 'complfluids', at: /^page\./, reason: 'what stands on the page is the new form itself: three tabs, verdicts first, notes as folds', section: '5.3' },
+  { route: 'complfluids', at: /^run\.shown$/, reason: 'the hash of the embedded text, which holds the size of the chart (line above)', section: '3.10, 5.3' },
+  { route: 'chem', at: /^page\./, reason: 'what stands on the page is the new form itself: the products in a table to work in, results without a press', section: '5.3' },
+  { route: 'bottomsup', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the chart of the report has the size it has on the page, which is the height left on the screen', section: '3.10, 5.3' },
+  { route: 'complfluids', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the chart of the report has the size it has on the page, which is the height left on the screen', section: '3.10, 5.3' },
+  { route: 'integrity', at: /^page\./, reason: 'what stands on the page is the new form itself: every tab shows its own results, one line per load case, folds', section: '5.3' },
+  { route: 'integrity', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the limit plot of the report has the size it has on the page, which is the height left on the screen', section: '3.10, 5.3' },
+  { route: 'integrity', at: /^(model|csv|json|page)/, text: /Well Performance [①③]|Nodal Analysis, (Annuli|Well)/, reason: 'release 6.5 names the tab of Nodal Analysis in place of its step number (R2, named exception)', section: '2, 4.4' },
+  { route: 'integrity', at: /^(fingerprint|run(\.|$))/, reason: 'the hash follows the wording above; every heading, row and number is compared by model, csv and json', section: '2, 4.4' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.integrity\.results\./, text: /Well Performance [①③]|Nodal Analysis, (Annuli|Well)/, reason: 'the same wording in the page stored for the Quick Report', section: '2, 4.4' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.integrity\.inputs/, reason: 'the page stored for the Quick Report is taken after an entry and no longer by looking at another tab: it holds the inputs of the tab where the last entry was made', section: '3.15' },
   { route: 'wellkill', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the margin chart of the report has the size it has on the page (it was 560 x 220)', section: '3.10, 5.3' },
   // ── wellperf (lane C1) ──
   // The report holds the inputs of the whole well since 6.5 and no longer only those of the step that was open: tests/_ui63-cases.js reads the old page step by

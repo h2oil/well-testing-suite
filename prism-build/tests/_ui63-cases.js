@@ -7,6 +7,7 @@
 //   demo: a selector for the example button, own: [[name, function body run in the page], …] extra steps after `calc`;
 //   lists: selector of steps that are no [role=tablist] and no .tabs, tabs: how many tabs the page draws itself besides the open one (ui-check-tabs.js
 //   opens them all; fewer = the run fails), tabWait: ms after a tab,
+//   oldTabs: beginning of the ids of the old page's own tabs, or {tab here: id there}, when the report follows the open tab (Integrity, Bottoms Up),
 //   tabsFrom: the window width from which the tabs are there (Well Dynamics has a list in their place on the phone).
 // One marked block per route (7.4): a lane changes only the blocks of its own routes.
 'use strict';
@@ -54,6 +55,8 @@ const WD = (ex) => `var e = window.WTS_wellperf_page.examples()["${ex}"], t = JS
 const WDRUN = (s) => `var P = window.WTS_welldyn_page; P.sim().run(${s}); P.step(); P.step();`;
 const WDSET = (o) => `var o = ${JSON.stringify(o)}; Object.keys(o).forEach(function (k) { var e = document.getElementById(k); if (e.type === "checkbox") e.checked = o[k]; else e.value = o[k]; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); });`;
 const BU_SET = `var set = function (id, v) { var e = document.getElementById(id); if (e.type === "checkbox") e.checked = v; else e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); };`;      // buildup
+// Integrity reads the well of Nodal Analysis: the well of its fixture, stored on both sides
+const IG_F = require('./_v5x-52-shapes.js'), IG_SEED = `localStorage.setItem("wts_wellperf_model", ${JSON.stringify(JSON.stringify(IG_F.FIXTURE_RECORD))}); localStorage.setItem("wts_page_wellperf", ${JSON.stringify(JSON.stringify({ f: IG_F.FIXTURE_SCALARS }))}); `;
 module.exports = {
   // ── shared ──
   home: { skip: ['calc', 'example', 'second', 'edge'] },
@@ -138,11 +141,23 @@ module.exports = {
     ['strip values', PERF('calcWellKill', { wk_pres: 5900, wk_kwo: 11.6, wk_spm: 55 })], ['shoe, tailpipe, bottom perforation', PERF('calcWellKill', { wk_tpmd: 9950, wk_stvd: 7000, wk_sfg: 14, wk_to: 'bot', wk_kwo: '' })],
     ['dynamic kill with lists', 'var c = document.getElementById("wk_dk_on"); c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true }));' + PERF('calcWellKill', { wk_dk_curve: '200 5000\n400 4500\n600 3500\n800 2500', wk_dk_gppg: '9 9.5 10', wk_dk_ggpm: '300 600 900', wk_dk_hhp: 900 })],
     ['too light, no speed', PERF('calcWellKill', { wk_kwo: 9, wk_spm: '' })], ['a mistake', PERF('calcWellKill', { wk_kwo: '', wk_fg: '' })]] },
+  bottomsup: { kit: true, oldTabs: { circ: 'circ_tab1', trip: 'circ_tab2' }, skip: ['edge'], own: [['a mistake', PERF('calcBottomsUp', { bu_vol: 0 })], ['Quick time', PERF('calcBottomsUp', { bu_q: 7200, bu_vol: 212.5 })],
+    ['circulation in the report', 'document.getElementById("circ_on").click(); window.calcCirc();'],
+    ['two strings, reverse, PV and YP', PERF('calcCirc', { circ_s1_md: 9000, circ_s2_md: 10200, circ_s2_id: 1.995, circ_s2_od: 2.375, circ_h1_md: 9400, circ_h2_md: 10200, circ_h2_id: 4.09, circ_tvd: 9800, circ_mode: 'reverse', circ_fluid: 'pvyp', circ_back: 150, circ_frac: 12.5, circ_q: 126 })],
+    ['trip', 'window.calcCircSurge();' + PERF('calcCircSurge', { circ_vp: 120, circ_end: 'open', circ_pore: 9.6, circ_tfrac: 12.5 })], ['a section without a size', PERF('calcCirc', { circ_h2_id: '' })]] },
+  casing: { kit: true, own: [['other pipes', PERF('calcCasing', { ct_cas: '9', ct_tub: '6', ct_cl: 12000, ct_tl: 11500 })]] },
+  complfluids: { kit: true, skip: ['edge'], own: [['no target, much water', PERF('calcComplFluids', { cmf_tgt: '', cmf_vt: '', cmf_rho: 13.5, cmf_ra: 13 })], ['a mistake', PERF('calcComplFluids', { cmf_cid: 7.5, cmf_tgt: 18 })],
+    ['rheology in the report', PERF('calcComplFluids', { cmf_cid: 6.276, cmf_tgt: 12.5, cmf_vt: 300 }) + 'document.getElementById("cmf_rh_on").click(); window.calcRheology();'], ['other readings, a saved fluid', PERF('calcRheology', { cmf_rh_r600: 70, cmf_rh_r3: '', cmf_rh_ppg: 11 }) + 'document.getElementById("cmf_rh_name").value = "Mud A"; document.getElementById("cmf_rh_save").click();']] },
+  chem: { kit: true, skip: ['edge'], own: [['a product more, one less', 'document.getElementById("ch_prod").value = "Corrosion inhibitor"; document.getElementById("ch_ppm").value = "25"; addChem(); removeChem(0); calcChem();'], ['a mistake', PERF('calcChloride', { cl_d: 0 })], ['another sample', PERF('calcChloride', { cl_a: 12.4, cl_b: 0.3, cl_d: 5 })]] },
+  integrity: { kit: true, oldTabs: 'ig_tab_', skip: ['example', 'second', 'edge'], own: [
+    ['a well', IG_SEED + 'document.dispatchEvent(new CustomEvent("wts:wellperf-model-changed", { detail: {} }));'],
+    ['fields', PERF('calcIntegrity', { ig_ld_ptest: 4000, ig_ld_evac: 8000, ig_df_burst: 1.2, ig_r_1_coll: 5400, ig_fl_pk: 9.2, ig_pk_so: 12000, ig_pk_type: 'landed' })],
+    ['steps and annuli', 'document.querySelector("[data-act=tsf-defaults]").click(); document.querySelector("[data-act=tsf-add]").click(); document.querySelector("[data-act=apb-add]").click();' + PERF('calcIntegrity', { ig_tsf_s2_thp_psig: 1500, ig_tsf_s2_kind: 'flow', ig_apb_v_0: '60', ig_apb_p0: '100' }) + 'document.getElementById("ig_apb_on_B").click();'],
+    ...[2, 3, 4, 5, 6].map((n) => ['tab ' + n, 'document.getElementById("ig_tab_' + n + '").click();' + (n === 3 ? PERF('calcIntegrity', { ig_plotStr: '0' }) : '')])] },
   // the inlet temperature stands in °F since 6.6 and is stored in °C as before: it is entered by its stored value on both sides
   heater: { free: ['ih_ti'], own: [['inlet 24 °C', PERF('calcHeater', { ih_ti: 24 })]] },
   // ── pages with tabs of their own ──
-  prv: { tabs: 3 }, fluid: { tabs: 2 }, units: { tabs: 9 }, integrity: { tabs: 5 },
-  bottomsup: { tabs: 1 },
+  prv: { tabs: 3 }, fluid: { tabs: 2 }, units: { tabs: 9 },
   // ── live data: nothing is entered, no device is asked ──
   modbus: { skip: ['example', 'second', 'edge'] },
   historian: { skip: ['example', 'second', 'edge'] },
