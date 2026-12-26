@@ -101,7 +101,9 @@ module.exports = [
     const W = app.win; await dfit(app, 'reference'); W.PRiSM_showView(4, 'dfit-leakoff'); app.flush(200);
     assert.strictEqual(tab(app, 4, 'dfit-tell').getAttribute('aria-disabled'), 'true'); app.click('prism_dfit_lk_fit'); assert.ok(await until(app, () => el(app, 'prism_dfit_lk_fit_tbl')), 'fitted');
     assert.strictEqual(tab(app, 4, 'dfit-tell').getAttribute('aria-disabled'), 'false'); app.click(tab(app, 4, 'dfit-tell')); app.flush(200); assert.strictEqual(view(app), '4:dfit-tell');
-    assert.ok(el(app, 'prism_dfit_tell_tbl').querySelectorAll('tbody tr').length >= 2); assert.ok(/determined/.test(txt(el(app, 'prism_dfit_tell_tbl'))));
+    assert.ok(el(app, 'prism_dfit_tell_tbl').querySelectorAll('tbody tr').length >= 2);
+    // Falloff only holds the toughness and p_r: nothing of it is determined (the known records of PN13); Full record says what is
+    assert.ok(/not tested/.test(txt(el(app, 'prism_dfit_tell_tbl'))) && !/determined/.test(txt(el(app, 'prism_dfit_tell_tbl')))); W.PRiSM_showView(4, 'dfit-leakoff'); app.flush(200); const was = W.PRiSM_dfit_test().lk; app.select('prism_dfit_lk_preset', 'full'); app.click('prism_dfit_lk_fit'); assert.ok(await until(app, () => W.PRiSM_dfit_test().lk !== was)); W.PRiSM_showView(4, 'dfit-tell'); app.flush(200); assert.ok(/determined/.test(txt(el(app, 'prism_dfit_tell_tbl'))));
     const st = JSON.parse(JSON.stringify(W.PRiSM_dfit_test().lk.fit)); assert.ok(!('sloppy' in st) && !('design' in st), 'the test keeps the short form only');
   } },
   { name: 'PF7 examples of a DFIT in the menu of Load & check; the string table writes back in place; the typed rate table is not on the page of a DFIT', wp: WP, integration: true, timeoutMs: 120000, async run(app, assert) {
