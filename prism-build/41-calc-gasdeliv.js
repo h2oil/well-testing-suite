@@ -670,7 +670,7 @@
 
     // the test type beside Import; the shut-in pressures and the assumed n are pale while the type does not use them
     function _head(type) {
-        var k = _byId('gd_kind'), root = _byId('gd_root'), off = type !== 'miso', n = _byId('gd_nass'), ns = type !== 'single', tb = _byId('gd_pts'); if (tb && tb.classList) tb.classList.toggle('pk-wide', !off); if (k) k.textContent = TYPES[type] || '';
+        var k = _byId('gd_kind'), root = _byId('gd_root'), off = type !== 'miso', n = _byId('gd_nass'), ns = type !== 'single', tb = _byId('gd_pts'); if (tb && tb.classList) tb.classList.toggle('pk-wide', !off && _metric()); if (k) k.textContent = TYPES[type] || '';
         if (root && root.querySelectorAll) [].forEach.call(root.querySelectorAll('.gd-pws'), function (c) { c.classList.toggle('is-off', off); c.title = off ? 'Used only by a modified isochronal test' : ''; });
         n = n && n.closest ? n.closest('.fg-item') : null; if (n) { n.classList.toggle('pk-off', ns); n.title = ns ? 'Used only by a single-point test' : ''; }
     }

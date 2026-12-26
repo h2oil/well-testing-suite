@@ -5,7 +5,7 @@ var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-gasdeliv', routes: ['gasdeliv'], build: function () {
-return { guides: { gasdeliv: { route: 'gasdeliv', reviewed: 'v6.5', reviewedSrc: '24902668', units: 'dual',
+return { guides: { gasdeliv: { route: 'gasdeliv', reviewed: 'v6.5', reviewedSrc: '59d15a96', units: 'dual',
 keywords: ['AOF', 'absolute open flow', 'deliverability', 'back-pressure', 'isochronal', 'flow-after-flow', 'LIT', 'C and n'],
 purpose: 'Absolute open flow of a gas well from test points, by the back-pressure equation (C and n) and by LIT (a and b).',
 notDocumented: [{ pattern: '^gd_(k|q|pwf|pws)[2-6]$', why: 'the other rows of the table, explained at row 1' }, { id: 'gd_go', why: 'the page calculates after every entry; the button has no place on the screen' }, { pattern: '^wts_t_', why: 'the tabs' }],
@@ -13,8 +13,8 @@ boldExempt: ['Enter', 'Import rows', 'Paste a table', 'Clear the test points'],
 refs: [{ std: 'Rawlins and Schellhardt (1935)', note: 'back-pressure equation' }, { std: 'Houpeurt (1959)', note: 'LIT equation' }],
 related: ['testlog', 'wellperf', 'prism', 'gaspvt'],
 shots: [{ id: 'view', view: 'both', alt: 'Gas Deliverability & AOF: answers on top, test points at the left, plot at the right', caption: 'The page as it opens', callouts: [{ sel: '#gd_ans', n: 1 }, { sel: '#gd_type', n: 2 }] },
-{ id: 'points', view: 'desktop', target: '#gd_root .wts-in > .card:nth-child(1)', alt: 'Test type and test points', caption: 'Test Points' },
-{ id: 'res', view: 'desktop', target: '#gd_res', alt: 'Plot with both curves and the two equations', caption: 'Results of the default test' }],
+{ id: 'points', view: 'desktop', padTop: 0, target: '#gd_root .wts-in > .card:nth-child(1)', alt: 'Test type and test points', caption: 'Test Points' },
+{ id: 'res', view: 'desktop', padTop: 0, target: '#gd_res', alt: 'Plot with both curves and the two equations', caption: 'Results of the default test' }],
 topics: [{ id: 'page', title: 'Gas deliverability and AOF',
 quick: ['Pick the **Test type** at the left.', 'Type rate and pwf of each point, or bring them in with **Import ▾** or **Take from ▾**.', 'Type the **Average reservoir pressure** and the two readouts below the table.',
 'Read **AOF C-n**, **AOF LIT** and **n** on top, and the line over the plot.', 'Open **Table** for rates at eleven pressures. **Send to ▾** puts the inflow into [[wellperf]].'],

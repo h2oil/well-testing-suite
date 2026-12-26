@@ -130808,7 +130808,7 @@ G.WTS_simRig = {
 
     // the test type beside Import; the shut-in pressures and the assumed n are pale while the type does not use them
     function _head(type) {
-        var k = _byId('gd_kind'), root = _byId('gd_root'), off = type !== 'miso', n = _byId('gd_nass'), ns = type !== 'single', tb = _byId('gd_pts'); if (tb && tb.classList) tb.classList.toggle('pk-wide', !off); if (k) k.textContent = TYPES[type] || '';
+        var k = _byId('gd_kind'), root = _byId('gd_root'), off = type !== 'miso', n = _byId('gd_nass'), ns = type !== 'single', tb = _byId('gd_pts'); if (tb && tb.classList) tb.classList.toggle('pk-wide', !off && _metric()); if (k) k.textContent = TYPES[type] || '';
         if (root && root.querySelectorAll) [].forEach.call(root.querySelectorAll('.gd-pws'), function (c) { c.classList.toggle('is-off', off); c.title = off ? 'Used only by a modified isochronal test' : ''; });
         n = n && n.closest ? n.closest('.fg-item') : null; if (n) { n.classList.toggle('pk-off', ns); n.title = ns ? 'Used only by a single-point test' : ''; }
     }
@@ -137703,8 +137703,8 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "flowline": "res-d 1019 340 970740d1,view-d 1280 800 31f0cde2,view-p 780 1688 bc0854e8",
     "fluid": "view-d 1280 800 54e284c3,view-p 780 1688 20d23040",
     "gascalc": "view-d 1280 800 01654479,view-p 780 1688 bcf59f52",
-    "gasdeliv": "points-d 509 474 81e84fa1,res-d 514 723 90824e48,view-d 1280 800 320b03b1,view-p 780 1688 6d156a42",
-    "gaslift": "res-d 1019 444 3f4c2998,system-d 1014 268 96cfe04b,view-d 1280 800 9cbb784d,view-p 780 1688 7cfa97b9",
+    "gasdeliv": "points-d 456 309 7216cda5,res-d 565 571 e431d8f4,view-d 1280 800 2a402bf9,view-p 780 1688 eb637141",
+    "gaslift": "res-d 615 355 975e638c,system-d 406 305 d3073ad3,view-d 1280 800 f8a6e218,view-p 780 1688 1e923742",
     "gaspvt": "card-d 509 157 14d42b91,card-p 764 464 667626c6,view-d 1280 800 f6b0019b,view-p 780 1688 16298b5a",
     "gensz": "view-d 1280 800 c81463f2,view-p 780 1688 f999315e",
     "h2sroe": "res-d 484 370 e87ddc55,view-d 1280 800 a39a1de1,view-p 780 1688 d4b7dd41",
@@ -137718,7 +137718,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "mcfshr": "view-d 1280 800 11ca4b5f,view-p 780 1688 f63386e2",
     "modbus": "devs-d 989 83 cb0c1b88,sum-d 1014 189 8c9be118,view-d 1280 800 4dd7a53b,view-p 780 1688 1281890e",
     "oilgas": "gas-d 509 229 4bff9406,res-d 509 296 4d686707,view-d 1280 800 fbc43a0b,view-p 780 1688 cadfa76d",
-    "oilipr": "points-d 509 339 d0aea929,res-d 509 718 2e4aa77f,view-d 1280 800 bfe25f88,view-p 780 1688 c99253f2",
+    "oilipr": "points-d 456 241 ea660acd,res-d 565 571 bcede7f7,view-d 1280 800 7164a700,view-p 780 1688 fe0d0c1d",
     "orifice": "res-d 509 243 b5caaa15,tbl-d 484 265 facb33a4,view-d 1280 800 48ed0105,view-p 780 1688 c1b43036",
     "pipelife": "res-d 984 76 cfe17a1a,view-d 1280 800 6e188147,view-p 780 1688 05b0e890",
     "pipesz": "ero-d 484 348 c70d18f2,view-d 1280 800 21f9a238,view-p 780 1688 8f652695",
@@ -137751,7 +137751,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 233;
-  M.bytes = 9029618;   // total size of the image files (the offline download label)
+  M.bytes = 9034746;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -139303,7 +139303,7 @@ var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-gasdeliv', routes: ['gasdeliv'], build: function () {
-return { guides: { gasdeliv: { route: 'gasdeliv', reviewed: 'v6.5', reviewedSrc: '24902668', units: 'dual',
+return { guides: { gasdeliv: { route: 'gasdeliv', reviewed: 'v6.5', reviewedSrc: '59d15a96', units: 'dual',
 keywords: ['AOF', 'absolute open flow', 'deliverability', 'back-pressure', 'isochronal', 'flow-after-flow', 'LIT', 'C and n'],
 purpose: 'Absolute open flow of a gas well from test points, by the back-pressure equation (C and n) and by LIT (a and b).',
 notDocumented: [{ pattern: '^gd_(k|q|pwf|pws)[2-6]$', why: 'the other rows of the table, explained at row 1' }, { id: 'gd_go', why: 'the page calculates after every entry; the button has no place on the screen' }, { pattern: '^wts_t_', why: 'the tabs' }],
@@ -139311,8 +139311,8 @@ boldExempt: ['Enter', 'Import rows', 'Paste a table', 'Clear the test points'],
 refs: [{ std: 'Rawlins and Schellhardt (1935)', note: 'back-pressure equation' }, { std: 'Houpeurt (1959)', note: 'LIT equation' }],
 related: ['testlog', 'wellperf', 'prism', 'gaspvt'],
 shots: [{ id: 'view', view: 'both', alt: 'Gas Deliverability & AOF: answers on top, test points at the left, plot at the right', caption: 'The page as it opens', callouts: [{ sel: '#gd_ans', n: 1 }, { sel: '#gd_type', n: 2 }] },
-{ id: 'points', view: 'desktop', target: '#gd_root .wts-in > .card:nth-child(1)', alt: 'Test type and test points', caption: 'Test Points' },
-{ id: 'res', view: 'desktop', target: '#gd_res', alt: 'Plot with both curves and the two equations', caption: 'Results of the default test' }],
+{ id: 'points', view: 'desktop', padTop: 0, target: '#gd_root .wts-in > .card:nth-child(1)', alt: 'Test type and test points', caption: 'Test Points' },
+{ id: 'res', view: 'desktop', padTop: 0, target: '#gd_res', alt: 'Plot with both curves and the two equations', caption: 'Results of the default test' }],
 topics: [{ id: 'page', title: 'Gas deliverability and AOF',
 quick: ['Pick the **Test type** at the left.', 'Type rate and pwf of each point, or bring them in with **Import ▾** or **Take from ▾**.', 'Type the **Average reservoir pressure** and the two readouts below the table.',
 'Read **AOF C-n**, **AOF LIT** and **n** on top, and the line over the plot.', 'Open **Table** for rates at eleven pressures. **Send to ▾** puts the inflow into [[wellperf]].'],
@@ -139365,8 +139365,8 @@ boldExempt: ['Enter', 'Esc'],
 refs: [{ std: 'API RP 11V6', note: 'continuous gas lift design' }, { std: 'API RP 11V2', note: 'test-rack opening pressure' }],
 related: ['wellperf', 'oilipr', 'flowline'],
 shots: [{ id: 'view', view: 'both', alt: 'Gas Lift Quick Design: six values on top, the answers, inputs at the left, chart at the right', caption: 'The page as it opens', callouts: [{ sel: '#gl_strip', n: 1 }, { sel: '#gl_ans', n: 2 }] },
-{ id: 'system', view: 'desktop', target: '#gl_in', alt: 'Tab Lift system: pressures and valve data', caption: 'Lift system', setup: [{ click: '#wts_t_gaslift_in_lift' }] },
-{ id: 'res', view: 'desktop', target: '#gl_res', alt: 'Valve schedule with three valves', caption: 'Valve schedule', setup: [{ click: '#wts_t_gaslift_valves' }] }],
+{ id: 'system', view: 'desktop', padTop: 0, target: '#gl_in', alt: 'Tab Lift system: pressures and valve data', caption: 'Lift system', setup: [{ click: '#wts_t_gaslift_in_lift' }] },
+{ id: 'res', view: 'desktop', padTop: 0, target: '#gl_res', alt: 'Valve schedule with three valves', caption: 'Valve schedule', setup: [{ click: '#wts_t_gaslift_valves' }] }],
 topics: [
 { id: 'design', title: 'Gas lift design',
 quick: ['Fill in **Well and fluids** at the left, or press **Take from ▾** to copy the well of [[wellperf]].', 'Type the six driving values on top, from [[glossary#fwhp|WHP]] and [[glossary#gor|GOR]] to **P inj** and **Total GLR**. **Enter** sets each one.',
@@ -139644,8 +139644,8 @@ boldExempt: ['Enter', 'Import rows', 'Paste a table', 'Clear the test points', '
 refs: [{ std: 'Vogel (1968)', note: 'solution-gas drive' }, { std: 'Standing (1970)', note: 'flow efficiency' }, { std: 'Fetkovich (1973)', note: 'several test points' }],
 related: ['wellperf', 'gaslift', 'gasdeliv', 'buildup'],
 shots: [{ id: 'view', view: 'both', alt: 'Oil Well IPR: answers on top, test points at the left, the curve at the right', caption: 'The page as it opens', callouts: [{ sel: '#oi_ans', n: 1 }, { sel: '#oi_method', n: 2 }] },
-{ id: 'points', view: 'desktop', target: '#oi_root .wts-in > .card:nth-child(1)', alt: 'IPR method and test points', caption: 'Test Points' },
-{ id: 'res', view: 'desktop', target: '#oi_res', alt: 'IPR curve and result box', caption: 'Results for the values the page opens with' }],
+{ id: 'points', view: 'desktop', padTop: 0, target: '#oi_root .wts-in > .card:nth-child(1)', alt: 'IPR method and test points', caption: 'Test Points' },
+{ id: 'res', view: 'desktop', padTop: 0, target: '#oi_res', alt: 'IPR curve and result box', caption: 'Results for the values the page opens with' }],
 topics: [{ id: 'page', title: 'Oil well inflow',
 quick: ['Pick the **IPR method** at the left. The automatic choice suits most wells.', 'Type rate and pwf of the test in row 1, or bring points in with **Import ▾**.', 'Type **Average reservoir pressure** and **Bubble-point pressure**.',
 'Read **q max (AOF)** and the two readouts on top; the plot shows the curve.', 'Open **Table** for the rates at eleven pressures. **Send to ▾** puts the inflow into [[wellperf]].'],
@@ -141485,14 +141485,14 @@ pipesz: {
         '.pk .pk-t input,.pk .pk-t select{height:26px;padding:2px 6px;font-size:13px;width:100%;min-width:0;box-sizing:border-box}.pk .pk-t select{padding-right:2px}.pk .pk-t .is-off input{opacity:.45}' +
         '.pk .pk-say{font-size:12px;line-height:1.4;color:var(--text2);margin-top:6px}' +
         '.pk .pk-v>div{font-size:12.5px;line-height:1.4;margin:0 0 6px}.pk .pk-v button,.pk .pk-go{border:0;background:none;padding:0;min-height:24px;color:var(--blue);font:inherit;text-align:left;text-decoration:underline;cursor:pointer}' +
-        '.pk .rbox .wts-fold{margin:8px 0 0}.pk .wts-fold-p>div{margin-top:4px!important}.pk .chart-wrap{margin:0 0 8px;padding:8px}.pk .chart-wrap>canvas[style]{max-width:none;margin:0}' +
-        '.pk .pk-scroll{overflow:auto;max-width:100%}.pk .pk-fix td:first-child{position:sticky;left:0;background:var(--bg2);z-index:1}.pk .pk-fix th{white-space:normal;vertical-align:bottom;text-transform:none;letter-spacing:0;font-size:11px;position:sticky;top:0;background:var(--bg2);z-index:1}.pk .pk-fix td:nth-child(6){min-width:84px}.pk .pk-fix td,.pk .pk-fix th{padding-left:0;padding-right:8px;line-height:1.35}.main:is([data-w=l],[data-w=m]) .pk .pk-fix td{font-size:11.5px;padding-right:5px}.main:is([data-w=l],[data-w=m]) .pk .pk-fix th{padding-right:5px}.main[data-w=s] .pk .pk-fix{white-space:nowrap}' +
+        '.main[data-w] .pk #gl_res .rrow{padding:1px 0;line-height:17px}.pk #gl_res>.rbox{padding-top:8px;padding-bottom:8px}.pk .rbox .wts-fold{margin:8px 0 0}.pk .wts-fold-p>div{margin-top:4px!important}.pk .chart-wrap{margin:0 0 8px;padding:8px}.pk .chart-wrap>canvas[style]{max-width:none;margin:0}' +
+        '.pk .pk-scroll{overflow:auto;max-width:100%}.pk .pk-fix td:first-child{position:sticky;left:0;background:var(--bg2);z-index:1}.pk .pk-fix th{white-space:normal;vertical-align:bottom;text-transform:none;letter-spacing:0;font-size:11px;position:sticky;top:0;background:var(--bg2);z-index:1}.pk .pk-fix td:nth-child(6){min-width:84px}.pk .pk-fix td,.pk .pk-fix th{padding-left:0;padding-right:8px;line-height:1.35}.main:is([data-w=l],[data-w=m]) .pk .pk-fix td{font-size:11px;padding-right:4px}.main:is([data-w=l],[data-w=m]) .pk .pk-fix td:nth-child(6){min-width:66px}.main:is([data-w=l],[data-w=m]) .pk .pk-fix th{padding-right:4px;letter-spacing:-.2px}.main[data-w=s] .pk .pk-fix{white-space:nowrap}' +
         '.pk .val-error li{margin:2px 0}.pk [hidden]{display:none}.pk .pk-imp .wts-take{width:640px}.pk .pk-imp [data-csv=toggle]{display:none}.pk .pk-imp .wts-csv{margin-top:0!important}' +
         '.pk .pk-two{display:flex;flex-wrap:wrap;column-gap:10px}.pk .pk-two>*{flex:1 1 100%;min-width:0;box-sizing:border-box}.pk .pk-two>.pk-half{flex:1 1 calc(50% - 5px);min-width:250px;margin-right:0}.main[data-w=s] .pk .pk-two>.pk-half{flex-basis:100%}' +
-        '.pk .pk-half .rrow{padding:2px 0;gap:8px}.pk .pk-half .rrow .rv{font-size:12.5px;font-family:inherit;font-variant-numeric:tabular-nums}.pk .pk-half .rrow .rv.pk-long{white-space:normal!important;text-align:right}.main[data-w=m] #gd_root .wts-io{--wts-in:50%!important}.pk .pk-half .rbox-title{font-size:12.5px;margin-bottom:3px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rbox-title{font-size:11.5px;letter-spacing:-.2px}.main:is([data-w=l],[data-w=m]) .pk .pk-half{padding:7px 9px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rrow{gap:6px;font-size:12px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rrow .rv{font-size:11.5px;white-space:nowrap}.pk .pk-t .pk-k{width:98px}.pk .pk-t .pk-q{width:25%}' +
+        '.pk .pk-half .rrow{padding:2px 0;gap:8px}.pk .pk-half .rrow .rv{font-size:12.5px;font-family:inherit;font-variant-numeric:tabular-nums}.pk .pk-half .rrow .rv.pk-long{white-space:normal!important;text-align:right}.main[data-w=m] #gd_root .wts-io{--wts-in:47%!important;--wts-out:396px}.pk .pk-half .rbox-title{font-size:12.5px;margin-bottom:3px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rbox-title{font-size:11.5px;letter-spacing:-.2px}.main:is([data-w=l],[data-w=m]) .pk .pk-half{padding:7px 9px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rrow{gap:6px;font-size:12px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rrow .rv{font-size:11.5px;white-space:nowrap}.pk .pk-t .pk-k{width:98px}.pk .pk-t .pk-q{width:25%}' +
         '.pk .pk-two>.pk-verd{order:1;font-size:12.5px;line-height:1.4;margin:0 0 6px}.pk .pk-two>.chart-wrap{order:2}.pk .pk-two>.pk-half{order:3}.pk .pk-two>.pk-method{order:5}.pk .pk-two>.pk-method .wts-fold{margin:0 0 2px}' +
         '.pk .wts-line>.pk-list{grid-template-columns:max-content minmax(0,1fr);column-gap:12px}.pk .wts-line>.fg-item>label{-webkit-line-clamp:3}.pk .wts-line>.pk-list>select{grid-column:2}.pk .fg.wts-line+.pk-scroll{margin-top:6px}.pk .pk-off>input{opacity:.5}' +
-        '@media (pointer:coarse){.pk .pk-t{min-width:330px}.pk .pk-t.pk-wide{min-width:374px}.pk .pk-t .pk-k{width:106px}.pk .pk-t :is(td,th):first-child{width:14px}.pk .wts-line>.fg-item>:is(input,select),.pk .wts-tabs--sub>.wts-tab,.pk .wts-strip .fg-item>input{height:36px}.main[data-w=m] .pk .pk-t :is(td,th){padding-right:3px}.pk .pk-t input,.pk .pk-t select{height:36px;font-size:16px;padding:2px}.pk .pk-v button,.pk .pk-go{min-height:36px}}';
+        '@media (pointer:coarse){.pk #gd_pts{min-width:330px}.pk #gd_pts.pk-wide{min-width:374px}.pk .pk-t .pk-k{width:106px}.pk .pk-t :is(td,th):first-child{width:14px}.pk .wts-line>.fg-item>:is(input,select),.pk .wts-tabs--sub>.wts-tab,.pk .wts-strip .fg-item>input{height:36px}.main[data-w=m] .pk .pk-t :is(td,th){padding-right:3px}.pk .pk-t input,.pk .pk-t select{height:36px;font-size:16px;padding:2px}.pk .pk-v button,.pk .pk-go{min-height:36px}}';
     function css() {
         if (!D || !D.head || !D.createElement || $('wts_perfkit_css')) return;
         var s = D.createElement('style'); s.id = 'wts_perfkit_css'; s.textContent = CSS; D.head.appendChild(s);
@@ -141598,7 +141598,7 @@ pipesz: {
     function room(cv, above, below, min) {
         var k = UI(), out = cv && cv.closest && cv.closest('.wts-out'), io = out && out.parentNode, i = io && io.querySelector('.wts-in'); if (!k || !out || !out.offsetHeight) return 0;
         var h = k.room(), st = i && i.getBoundingClientRect().bottom <= out.getBoundingClientRect().top + 1; if (st) h -= i.offsetHeight + 8;
-        return Math.max(min || 240, Math.min(Math.floor(h - above - below), st ? 460 : 1e4));
+        return Math.max(st ? 280 : min || 240, Math.min(Math.floor(h - above - below), st ? 460 : 1e4));
     }
     // the plot of a page with result boxes under it (.pk-two): verdicts over it, boxes and the fold below; while its view is closed it keeps the height it had
     function under(cv, res, was) {
