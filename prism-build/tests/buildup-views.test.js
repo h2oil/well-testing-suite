@@ -16,6 +16,7 @@
 //   BV16 missing rates come before the question; one message, one full stop; the lines of ⑥ Report are said on the other tabs too; the line of the last run after a stopped check
 //   BV17 one list of findings; the evidence of an answer; the mark after the sign-off; the settings are found while their box is closed
 //   BV18 an alert nobody could judge (trend off, no counted build-up) is no green "none" on the page, in the report or in the text for the assistant
+//   BV19 "Water column is condensed water" counts in the wet-gas rate (until 6.4 nothing read the tick); without the tick the inputs are what they were
 //   BV10 plots: round steps, whole skin numbers, legend above the plot, twice the pixels for the report
 'use strict';
 const WP = 'WP6V', J = (x) => JSON.parse(JSON.stringify(x));
@@ -177,6 +178,12 @@ module.exports = [
     // the words for the other two reasons, from the numbers of the engine
     const t = (o) => RV.notJudged(app.toWin(Object.assign({}, J(P(app).state().analysis), { trend: Object.assign({}, J(P(app).state().analysis.trend), o) })));
     assert.match(t({ enabled: false, disabledReason: 'No test is labelled medium or high, so there is no trend.' }), /^no build-up has a medium or high k\/S label$/); assert.match(t({ enabled: true, disabledReason: null, baseline: { S: null } }), /since the latest workover counts yet$/); assert.strictEqual(t({ enabled: true, disabledReason: null }), '');
+    quiet(app, assert);
+  } },
+  { name: 'BV19 the tick for condensed water reaches the rates: 7.4 Mscf per bbl in the wet-gas rate, nothing for a dry gas', wp: WP, timeoutMs: 120000, async run(app, assert) {
+    go(app); example(app, 'gas'); assert.ok(!('wcond' in J(P(app).gather().input.well.gas)), 'no tick: the inputs, and so their hash, are those of before'); app.check('bu_a_wcond', true); const inp = P(app).gather().input; assert.strictEqual(inp.well.gas.wcond, true);
+    const D = app.win.WTS_buildup.data, rate = (cond, wcond) => { const rows = J(inp.allocation.rows).slice(0, 5).map((r) => Object.assign(r, { oil: cond, water: 20 })), r = D.rates(inp.record, app.toWin([]), app.toWin(rows), app.toWin({ fluid: 'gas', gas: { sg: 0.7, T_F: 200, apiCond: 50, Mo: 138, wcond } })); assert.ok(r.ok !== false, JSON.stringify(r.errors)); return [r.phaseBasis.used, r.steps[0].q]; };
+    const rich = rate(1000, false), wet = rate(1000, true), dry = rate(0, true); assert.strictEqual(rich[0], 'gasEq'); assert.ok(Math.abs(wet[1] - rich[1] - 7.4 * 20) < 0.5, rich[1] + ' -> ' + wet[1]); assert.deepStrictEqual(dry, rate(0, false));
     quiet(app, assert);
   } },
 ];

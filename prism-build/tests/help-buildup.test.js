@@ -30,7 +30,8 @@ module.exports = [
   } },
   { name: 'HB2 gas well and analysis settings: the effects the help names', wp: WP, opts: { console: 'capture' }, timeoutMs: 180000, run(app, assert) {
     open(app, 'gas'); const g = run(app); says(app, 'well', 'In a gas well the μ and B you type do not move k and skin', assert); tryOut(app, [['bu_mu', 0.03], ['bu_B', 0.8]], (r) => { assert.strictEqual(r.k, g.k); assert.strictEqual(r.S, g.S); }); says(app, 'well', 'A few degrees change k by less than 1 %', assert); tryOut(app, [['bu_tres', 226]], (r) => near(assert, r.k / g.k, 1, 0.01, 'temperature'));
-    says(app, 'data', 'The rates do not change with it', assert); tryOut(app, [['bu_a_wcond', true]], (r) => assert.strictEqual(r.k, g.k));
+    says(app, 'data', 'Gas wells with much condensate', assert); tryOut(app, [['bu_a_wcond', true]], (r) => assert.strictEqual(r.k, g.k));      // a dry gas: no change (the wet one: buildup-views BV19)
+   
     open(app, 'oil'); const o = run(app), eff = (text, list, fn) => { says(app, 'alerts', text, assert); tryOut(app, list, fn); }; assert.strictEqual(o.delta.confirmedAt, 'B9');
     eff('1 confirms at B8 instead of B9', [['bu_t_delta', 1]], (r) => assert.strictEqual(r.delta.confirmedAt, 'B8')); eff('with 0.3 five of nine tests lose it', [['bu_i_L', 0.3]], (r) => assert.strictEqual(r.low, 5)); eff('With 1 only one test of the example is left', [['bu_i_mincyc', 1]], (r) => assert.strictEqual(r.n - r.low, 1)); eff('Immediate confirms at the first test above the limit', [['bu_t_confirm', 'immediate']], (r) => assert.strictEqual(r.delta.confirmedAt, 'B8'));
     says(app, 'alerts', 'The answer gives the value', assert); tryOut(app, [['bu_t_price', 70]], () => { app.input('bu_qa_q', 'how much production is at stake?'); app.click('bu_qa_go'); app.flush(20); assert.match(T(app.el('bu_qa_out')), /Value [\d,]+ at the entered price/); });

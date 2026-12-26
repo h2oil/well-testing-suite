@@ -1382,6 +1382,7 @@
         if (woBad.length) { bad.push('bu_wo'); errors.push(_woText(woBad)); }      // never analysed with a date left out
         var gas = null;
         if (fl === 'gas') gas = { sg: v.bu_sg, T_F: v.bu_tres, co2: v.bu_co2 || 0, h2s: v.bu_h2s || 0, n2: v.bu_n2 || 0, pseudoTime: _checked('bu_ptime'), pdew: v.bu_pdew, apiCond: v.bu_api, Mo: v.bu_mo };
+        if (gas && _checked('bu_a_wcond')) gas.wcond = true;      // 6.5: the tick counts (7.4 Mscf per bbl of condensed water in the wet-gas rate); until 6.4 nothing read it
         var well = { fluid: fl, h: v.bu_h, phi: v.bu_phi, mu: v.bu_mu, B: v.bu_B, ct: _fin(v.bu_ct) ? Number((v.bu_ct * 1e-6).toPrecision(12)) : v.bu_ct, rw: v.bu_rw, re_ft: v.bu_re, Pb: fl === 'oil' ? v.bu_pb : null,
             Rs: fl === 'oil' ? v.bu_rs : null, gas: gas, Bw: _fin(v.bu_bw) ? v.bu_bw : 1.02, muw: _fin(v.bu_muw) ? v.bu_muw : 0.5, allocAccPct: v.bu_alloc_acc,
             driftPsiPerDay: v.bu_drift, defaulted: defaulted,

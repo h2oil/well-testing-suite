@@ -47,6 +47,8 @@ module.exports = [
   { route: 'welldyn', at: /^csv@\d+$/, text: /in (Well Performance|Nodal Analysis) first: |an intermittent programme (below|\(Set-up, Events\))/, section: '4.5', reason: 'the same two sentences in the table of the report' },
   { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.welldyn\.results\.\d+\.items\.\d+\.value$/, text: /^natural flow — add foamer or an intermittent programme (below|\(Set-up, Events\))$/, section: '4.5', reason: 'the same sentence in the page stored for the Quick Report' },
   { route: 'project', at: /^project\.storage\.keys\.wts_wellperf_model\.dyn\.cases\.\d+\.settings\.controls\.wd_level$/, section: '4.5', reason: 'a case keeps its depth in ft whoever saves it. The check calls the function in Metric without a press, and there release 6.4 wrote the number of the screen (741 m); with a press on Save case both write ft' },
+  { route: 'welldyn', at: /^(model|json)\.results\.\d+\.items\.\d+\.text$/, text: /^✗ No stable operating point for this well at these settings: start from a static well \((Scenario → Start|Set-up, Start)\)\.$/, section: '4.5', reason: 'the place of the field Start: it stood in the card Scenario, it stands on the tab Set-up now' },
+  { route: 'welldyn', at: /^csv@\d+$/, text: /start from a static well \(S/, section: '4.5', reason: 'the same sentence in the table of the report' },
   // ── end welldyn ──
   // ── buildup (lane E2) ──
   { route: 'buildup', at: /^page\./, reason: 'the page itself: six tabs, short names of the fields, one tab at a time. Report, tables, files and stored values are compared above', section: '4.6' },
@@ -55,6 +57,14 @@ module.exports = [
   // ── end buildup ──
   // ── integrity (lead): the annulus limits moved from step ① to the tab Annuli of Nodal Analysis ──
   { route: 'integrity', at: /^(model\.results\.\d+\.items\.\d+\.text|json\.results\..*\.text|csv@\d+)$/, text: /annulus limit \(MAASP/, reason: 'the note names the place where the limits stand now (Nodal Analysis, Annuli; until 6.4 Well Performance, step 1)', section: '4.4' },
+  { route: 'integrity', at: /^(model|json)\.results\.\d+\.items\.\d+\.(label|text)$/, text: /MAASP \((Well Performance ①|Nodal Analysis, Annuli)\)|\(MAASP\) entered on (Well Performance ①|Nodal Analysis, Annuli)/, reason: 'the same place, in the name of the row and in the warning when no limit is entered', section: '4.4' },
+  { route: 'integrity', at: /^csv@\d+$/, text: /MAASP \((Well Performance ①|Nodal Analysis, Annuli)\)/, reason: 'the same row in the table of the report', section: '4.4' },
+  { route: 'integrity', at: /^page\.lines\.\d+$/, text: /MAASP.*(Well Performance ①|Nodal Analysis, Annuli)/, reason: 'the same words on the page', section: '4.4' },
   { route: 'integrity', at: /^(fingerprint|run\.(outputs|shown|run)|project\..*integrity.*)$/, reason: 'the print of the page over the sentence above', section: '4.4' },
   // ── end integrity ──
+  // ── historian: the storage this device uses at the moment of the reading (the whole app, not a number of the page) ──
+  { route: 'historian', at: /^((model|json)\.results\.\d+\.items\.\d+\.value|page\.lines\.\d+)$/, text: /^(Site storage used \/ quota)?[\d.,]+ [kM]?B \/ [\d.,]+ GB$/, reason: 'storage used by all pages together: the saved pages of 6.5 are a few kB larger', section: '5.4' },
+  { route: 'historian', at: /^csv@\d+$/, text: /Site storage used/, reason: 'the same row in the table of the report', section: '5.4' },
+  { route: 'historian', at: /^(fingerprint|run\.(outputs|shown|run))$/, reason: 'the marks of the report over all its words move with that row; every row is compared by model', section: '5.4' },
+  // ── end historian ──
 ];
