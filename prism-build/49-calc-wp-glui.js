@@ -42,9 +42,7 @@
         drag: null, sdrag: null, noClick: false, msg: null };
 
     var CSS = '<style>' +
-        '#wp_root .wpg-ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 12px;align-items:end}' +
-        '#wp_root .wpg-ctl .fg-item{margin:0;min-width:0}#wp_root .wpg-ctl input,#wp_root .wpg-ctl select{width:100%;min-width:0}' +
-        '#wp_root .wpg-go{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0 4px}#wp_root .wpg-go .btn{padding:7px 13px;font-size:12px}' +
+                        '#wp_root .wpg-go{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0 4px}#wp_root .wpg-go .wts-b{height:26px}' +
         '#wp_root .wpg-seg{display:inline-flex;border:1px solid var(--border);border-radius:14px;overflow:hidden}#wp_root .wpg-seg button{font-size:11px;padding:4px 10px;border:0;background:transparent;color:var(--text2);cursor:pointer;transition:background .15s,color .15s}' +
         '#wp_root .wpg-seg button.on{background:var(--accent);color:var(--on-accent,#fff)}#wp_root .wpg-seg button:focus-visible{outline:2px solid var(--focus,#58a6ff);outline-offset:-2px}' +
         '#wp_root .wpg-read{min-height:18px;font-size:12px;color:var(--text2);margin:4px 2px;font-variant-numeric:tabular-nums}' +
@@ -111,20 +109,20 @@
         var p = P(); if (!p) return '';
         var tools = '<span class="wpg-seg" role="group" aria-label="Valve chart view"><button type="button" data-act="wpg_view" data-v="design">Design</button><button type="button" data-act="wpg_view" data-v="diag">Diagnosis</button></span> ' +
             '<span class="wpg-seg" role="group" aria-label="Depth axis"><button type="button" data-act="wpg_depth" data-v="tvd">TVD</button><button type="button" data-act="wpg_depth" data-v="md">MD</button></span>';
-        return CSS + '<div data-lift="gaslift">' + p.card('Gas-lift valves — design, throughput and diagnosis',
+        return CSS + p.view('valves', p.card('Gas-lift valves — design, throughput and diagnosis',
             '<div class="wp-kpis" id="wpg_kpi" aria-live="polite"></div>' +
             '<div class="chart-wrap"><canvas id="wp_cv_glv" tabindex="0" aria-label="Gas-lift valve chart: pressure against depth with the casing and tubing lines and a knob per valve; drag a knob up or down to move the valve"></canvas></div>' +
             '<div class="wpg-read rp-skip" id="wpg_read" aria-live="polite"></div>' +
             '<div id="wpg_tbl"></div><div id="wpg_verd"></div>' +
             '<div class="wp-legend-hint rp-skip">Drag a valve knob (or a mandrel on the well schematic) up or down and it moves along the hole — MD and TVD shown; a design valve is re-set on the same design lines, an installed valve keeps its setting. Keyboard: [ and ] pick a valve, arrows move it, Enter commits.</div>',
-            { tools: tools, id: 'wpg_card' }) + '</div>';
+            { tools: tools, id: 'wpg_card' }), 'data-lift="gaslift"');
     }
     function _fgx(p, id, label, o) { return p.fg(id, label, o || {}); }
     function stepHtml(n) {
         var p = P(); if (!p || n !== 4) return null;
         var portOpts = [['', 'from the design (1/4 in)']].concat(PORTS.map(function (x) { return [String(x), PORT_TXT[x] + ' in (' + x + '/64)']; }));
         var des = p.card('Gas-lift design — unloading valves',
-            '<div class="wpg-ctl">' +
+            '<div class="fg wts-line">' +
             _fgx(p, 'wp_gld_pko', 'Kickoff pressure (surface)', { unit: 'psig', ph: 'injection + 100' }) +
             _fgx(p, 'wp_gld_gs', 'Kill-fluid gradient', { unit: 'psi/ft', ph: '0.465' }) +
             _fgx(p, 'wp_gld_ftub', 'Design tubing effect', { unit: '%', ph: '20' }) +
@@ -134,26 +132,26 @@
             _fgx(p, 'wp_gld_R', 'Port / bellows R', { ph: 'from the port' }) +
             _fgx(p, 'wp_gld_qL', 'Design liquid rate', { unit: 'STB/d', ph: 'operating point' }) +
             _fgx(p, 'wp_gld_dmax', 'Deepest mandrel MD', { unit: 'ft', ph: 'packer − 30 ft' }) + '</div>' +
-            '<div class="wpg-go rp-skip"><button type="button" class="btn btn-primary" data-act="wpg_design">Design the valves</button>' +
-            '<button type="button" class="btn btn-secondary" data-act="wpg_use">Use this design</button>' +
-            '<button type="button" class="btn btn-secondary" data-act="wpg_port" style="display:none">Use the recommended port</button></div>' +
+            '<div class="wpg-go rp-skip"><button type="button" class="wts-b wp-run" data-act="wpg_design">Design the valves</button>' +
+            '<button type="button" class="wts-b" data-act="wpg_use">Use this design</button>' +
+            '<button type="button" class="wts-b" data-act="wpg_port" style="display:none">Use the recommended port</button></div>' +
             '<div id="wpg_msg" class="rp-skip" role="status"></div>' +
-            '<div class="wp-hint" style="margin:6px 0 4px">Spacing on the deviated path with the model\'s inflow, correlation and flowing temperatures (the injection pressure and rate above) — provisional, not verified against a published example. Installed valves (written to the well):</div>' +
+            '<div class="wp-hint" style="margin:6px 0 4px">Spacing on the deviated path with the model\'s inflow, correlation and flowing temperatures (the injection pressure of the quick look and the lift gas rate) — provisional, not verified against a published example. Installed valves (written to the well):</div>' +
             '<div id="wpg_edit" class="rp-skip"></div>' +
-            '<div class="wpg-go rp-skip"><button type="button" class="btn btn-secondary" data-act="wpg_add">Add a valve</button><button type="button" class="btn btn-secondary" data-act="wpg_clear">Remove all valves</button></div>',
+            '<div class="wpg-go rp-skip"><button type="button" class="wts-b" data-act="wpg_add">Add a valve</button><button type="button" class="wts-b" data-act="wpg_clear">Remove all valves</button></div>',
             { id: 'wpg_dcard' });
         var dx = p.card('Gas-lift diagnosis and gradient survey',
-            '<div class="wpg-ctl">' + '<div class="fg-item"><label for="wpv_gld_test">Test (CHP, THP, lift gas, rates)</label><select id="wpv_gld_test" aria-label="Test for the diagnosis"></select></div></div>' +
+            '<div class="fg wts-line">' + '<div class="fg-item"><label for="wpv_gld_test">Test (CHP, THP, lift gas, rates)</label><select id="wpv_gld_test" aria-label="Test for the diagnosis"></select></div></div>' +
             '<div class="wp-hint" id="wpg_testhint" style="margin:4px 0 10px"></div>' +
-            '<div class="wpg-sv rp-skip"><div class="wpg-ctl" style="grid-template-columns:1fr 1fr">' +
+            '<div class="wpg-sv rp-skip"><div class="fg wts-line">' +
             '<div class="fg-item"><label for="wpv_gls_axis">Survey depth</label><select id="wpv_gls_axis"><option value="md">MD</option><option value="tvd">TVD</option></select></div>' +
             '<div class="fg-item"><label for="wpv_gls_unit">Survey pressure</label><select id="wpv_gls_unit"><option value="psig">psig</option><option value="psia">psia</option></select></div></div>' +
             '<div class="fg-item" style="margin-top:8px"><label for="wpv_gls_text">Flowing gradient survey (depth, pressure, temperature — one stop per line; a header with m, bar or kPa is converted)</label>' +
             '<textarea id="wpv_gls_text" rows="5" placeholder="MD (ft), P (psig), T (°F)&#10;0, 160, 118&#10;2000, 520, 132&#10;…" spellcheck="false"></textarea></div>' +
-            '<div class="wpg-go"><button type="button" class="btn btn-primary" data-act="wpg_survey">Match the survey</button><button type="button" class="btn btn-secondary" data-act="wpg_svclear">Clear</button></div></div>' +
+            '<div class="wpg-go"><button type="button" class="wts-b wp-run" data-act="wpg_survey">Match the survey</button><button type="button" class="wts-b" data-act="wpg_svclear">Clear</button></div></div>' +
             '<div id="wpg_svres"></div>',
             { id: 'wpg_xcard' });
-        return '<div data-lift="gaslift" class="wp-2c">' + des + dx + '</div>';
+        return p.sub('gldesign', des, 'data-lift="gaslift"') + p.sub('gldiag', dx, 'data-lift="gaslift"');
     }
 
     // ── computations on a solve (cheap; the design itself is a Job on the button) ─────────────────────────
@@ -288,7 +286,7 @@
                     '<td><select data-glv="port" data-i="' + i + '" aria-label="Valve ' + (i + 1) + ' port">' + PORTS.map(function (x) { return '<option value="' + x + '"' + (+v.port === x ? ' selected' : '') + '>' + PORT_TXT[x] + '</option>'; }).join('') + '</select></td>' +
                     '<td><input type="number" step="any" inputmode="decimal" data-glv="ptro" data-i="' + i + '" aria-label="Valve ' + (i + 1) + ' test-rack opening pressure" value="' + _esc(_fin(+v.ptro) ? Math.round(p.dv(+v.ptro, 'pressureG')) : '') + '"></td>' +
                     '<td><select data-glv="kind" data-i="' + i + '" aria-label="Valve ' + (i + 1) + ' kind">' + [['ipo', 'IPO valve'], ['orifice', 'Orifice'], ['dummy', 'Dummy']].map(function (o) { return '<option value="' + o[0] + '"' + ((v.kind || 'ipo') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></td>' +
-                    '<td><button type="button" class="btn btn-secondary wp-del" data-act="wpg_del" data-i="' + i + '" aria-label="Remove valve ' + (i + 1) + '" title="Remove valve">&#10005;</button></td></tr>';
+                    '<td><button type="button" class="wts-b wp-del" data-act="wpg_del" data-i="' + i + '" aria-label="Remove valve ' + (i + 1) + '" title="Remove valve">&#10005;</button></td></tr>';
             }).join('') + '</tbody></table></div>';
         if (!h._wpg) {
             h._wpg = true;

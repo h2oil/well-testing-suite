@@ -59,11 +59,9 @@
     var CSS = '<style>' +
         '#wp_root .wpb-tabs{display:flex;gap:4px;flex-wrap:wrap}#wp_root .wpb-tabs button{font-size:11.5px;padding:5px 11px;border-radius:14px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;transition:background .15s,color .15s,border-color .15s}' +
         '#wp_root .wpb-tabs button.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#fff)}#wp_root .wpb-tabs button:hover:not(.on){border-color:var(--border-light);color:var(--text)}' +
-        '#wp_root .wpb-ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 12px;align-items:end;margin:4px 0 10px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg3)}' +
-        '#wp_root .wpb-ctl .fg-item{margin:0;min-width:0}#wp_root .wpb-ctl .fg-item label{font-size:10.5px}#wp_root .wpb-ctl input,#wp_root .wpb-ctl select{width:100%;min-width:0}#wp_root .wpb-ctl input[type=checkbox]{width:auto;flex:0 0 auto}' +
-        '#wp_root .wpb-ctl .wpb-go{display:flex;gap:6px;flex-wrap:wrap;align-items:center;grid-column:1/-1}#wp_root .wpb-ctl .wpb-go .btn{padding:7px 13px;font-size:12px}' +
-        '#wp_root .wpb-ctl .wpb-go .wp-hint{flex:1 1 220px;margin:0}#wp_root .wpb-ctl .wpb-wide{grid-column:span 2}#wp_root .wpb-ctl .wp-check label{margin-top:0}' +
-        '#wp_root .wpb-read{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:6px;margin:8px 0 2px}#wp_root .wpb-read:empty{display:none}' +
+        '#wp_root .wpb-ctl>:is(.wpb-go,.wp-note){grid-column:1/-1}' +
+                '#wp_root .wpb-go{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}#wp_root .wpb-go .wts-b{height:26px}' +
+                '#wp_root .wpb-read{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:6px;margin:8px 0 2px}#wp_root .wpb-read:empty{display:none}' +
         '#wp_root .wpb-rc{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:6px 9px;min-width:0;transition:border-color .15s}' +
         '#wp_root .wpb-rc .k{display:block;font-size:10px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.35px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
         '#wp_root .wpb-rc .v{display:block;font-size:14px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
@@ -92,24 +90,24 @@
         '#wp_root .wpb-rates{display:grid;gap:6px;margin:10px 0 4px}#wp_root .wpb-rate{display:grid;grid-template-columns:minmax(110px,170px) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:12px}' +
         '#wp_root .wpb-rate .t{height:12px;border-radius:6px;background:var(--bg4);overflow:hidden}#wp_root .wpb-rate .t i{display:block;height:100%;border-radius:6px;transition:width .3s}' +
         '#wp_root .wpb-rate b{font-variant-numeric:tabular-nums;color:var(--text)}' +
-        '@media (max-width:640px){#wp_root .wpb-ctl{grid-template-columns:repeat(2,minmax(0,1fr))}#wp_root .wpb-torn td.bar{min-width:110px}#wp_root .wpb-rate{grid-template-columns:minmax(0,1fr) auto}#wp_root .wpb-rate .t{grid-column:1/-1;order:3}}' +
+        '@media (max-width:640px){#wp_root .wpb-torn td.bar{min-width:110px}#wp_root .wpb-rate{grid-template-columns:minmax(0,1fr) auto}#wp_root .wpb-rate .t{grid-column:1/-1;order:3}}' +
         '</style>';
 
     // ── markup ────────────────────────────────────────────────────────────────
     function _fgx(id, label, o) { o = o || {}; var p = P(); return p ? p.fg(id, label, Object.assign({ def: o.def != null ? o.def : '' }, o)) : ''; }
     function _ctlEnv() {
-        return '<div class="wpb-ctl rp-skip" data-stab="env">' +
+        return '<div class="wpb-ctl fg wts-line rp-skip" data-stab="env">' +
             _fgx('wpv_env_dd', 'Maximum drawdown', { unit: 'psi', ph: 'none' }) + _fgx('wpv_env_pwf', 'Minimum pwf', { unit: 'psia', ph: 'none' }) +
             _fgx('wpv_env_qfo', 'Facility rate', { unit: 'STB/d', ph: 'none', data: 'data-for="oil water"' }) + _fgx('wpv_env_qfg', 'Facility rate', { unit: 'Mscf/d', ph: 'none', data: 'data-for="gas condensate"' }) +
             _fgx('wpv_env_ero', 'Erosional ratio limit', { def: '1' }) + _fgx('wpv_env_pb', 'Keep pwf above the bubble point', { check: true, def: false, data: 'data-for="oil"', cls: 'wpb-wide' }) +
-            '<div class="wpb-go"><button type="button" class="btn btn-primary" data-act="b27env">Run the operating envelope</button><span class="wp-hint">The wellhead deliverability on the surveyed well (one march per rate), the flowline back pressure and every limit. Drag the point along the curve; release for the bean.</span></div></div>';
+            '<div class="wpb-go"><button type="button" class="wts-b wp-run" data-act="b27env">Run the envelope</button></div><div class="wp-note">The wellhead deliverability on the surveyed well (one march per rate), the flowline back pressure and every limit. Drag the point along the curve; release for the bean.</div></div>';
     }
     function _ctlFc() {
-        return '<div class="wpb-ctl rp-skip" data-stab="fcst">' +
+        return '<div class="wpb-ctl fg wts-line rp-skip" data-stab="fcst">' +
             _fgx('wpv_fc_mode', 'Forecast', { options: [['steps', 'Future p̄r steps'], ['tank', 'Tank material balance (provisional)']], def: 'steps' }) +
-            _fgx('wpv_fc_steps', 'p̄r per step', { text: true, unit: 'psia', ph: 'e.g. 3000 2700 2400 2100', cls: 'wpb-steps' }) +
-            _fgx('wpv_fc_wc', 'Water cut per step (optional)', { text: true, unit: '%', ph: 'blank = the model', data: 'data-for="oil water"', cls: 'wpb-steps' }) +
-            _fgx('wpv_fc_gor', 'GOR per step (optional)', { text: true, unit: 'scf/STB', ph: 'blank = the model', data: 'data-for="oil"', cls: 'wpb-steps' }) +
+            _fgx('wpv_fc_steps', 'p̄r per step', { text: true, unit: 'psia', ph: 'e.g. 3000 2700 2400 2100', cls: 'wpb-steps wp-long' }) +
+            _fgx('wpv_fc_wc', 'Water cut per step (optional)', { text: true, unit: '%', ph: 'blank = the model', data: 'data-for="oil water"', cls: 'wpb-steps wp-long' }) +
+            _fgx('wpv_fc_gor', 'GOR per step (optional)', { text: true, unit: 'scf/STB', ph: 'blank = the model', data: 'data-for="oil"', cls: 'wpb-steps wp-long' }) +
             _fgx('wpv_fc_G', 'Gas in place G', { unit: 'Bscf', ph: 'required', data: 'data-for="gas condensate"', cls: 'wpb-tank' }) +
             _fgx('wpv_fc_N', 'Oil in place N', { unit: 'MMSTB', ph: 'required', data: 'data-for="oil"', cls: 'wpb-tank' }) +
             _fgx('wpv_fc_pi', 'Initial pressure p_i', { unit: 'psia', ph: 'p̄r', cls: 'wpb-tank' }) +
@@ -119,47 +117,53 @@
             _fgx('wpv_fc_years', 'Horizon', { unit: 'years', def: '10', cls: 'wpb-tank' }) + _fgx('wpv_fc_n', 'Time steps', { def: '24', cls: 'wpb-tank' }) +
             _fgx('wpv_fc_pab', 'Abandonment p̄r', { unit: 'psia', ph: 'none' }) +
             _fgx('wpv_fc_qabo', 'Abandonment rate', { unit: 'STB/d', ph: 'none', data: 'data-for="oil water"', cls: 'wpb-tank' }) + _fgx('wpv_fc_qabg', 'Abandonment rate', { unit: 'Mscf/d', ph: 'none', data: 'data-for="gas condensate"', cls: 'wpb-tank' }) +
-            '<div class="wpb-go"><button type="button" class="btn btn-primary" data-act="b27fc">Run the forecast</button><span class="wp-hint">Each step is a system solve warm-started from the step before; the tank mode steps time explicitly (gas p/Z, oil Havlena-Odeh with Corey gas flow above S_gc).</span></div></div>';
+            '<div class="wpb-go"><button type="button" class="wts-b wp-run" data-act="b27fc">Run the forecast</button></div><div class="wp-note">Each step is a system solve warm-started from the step before; the tank mode steps time explicitly (gas p/Z, oil Havlena-Odeh with Corey gas flow above S_gc).</div></div>';
     }
     function _ctlTorn() {
-        return '<div class="wpb-ctl rp-skip" data-stab="torn">' + _fgx('wpv_tn_frac', 'Range around the model', { unit: '±%', def: '20' }) +
-            '<div class="wpb-go"><button type="button" class="btn btn-primary" data-act="b27torn">Run the tornado</button><span class="wp-hint">p̄r ±half the range, water cut ±10 points, the bean ±8/64 in, skin −2 / +5, the next catalogue tubing size each side; the base is the single solve.</span></div></div>';
+        return '<div class="wpb-ctl fg wts-line rp-skip" data-stab="torn">' + _fgx('wpv_tn_frac', 'Range around the model', { unit: '±%', def: '20' }) +
+            '<div class="wpb-go"><button type="button" class="wts-b wp-run" data-act="b27torn">Run the tornado</button></div><div class="wp-note">p̄r ±half the range, water cut ±10 points, the bean ±8/64 in, skin −2 / +5, the next catalogue tubing size each side; the base is the single solve.</div></div>';
     }
     function _varOpts(sel) {
         var SN = G.WTS_wp_sens, p = P(), M = p && p.ST ? p.ST.M : null, list = SN && typeof SN.vars === 'function' ? SN.vars(M) : [];
         return '<option value="">— none —</option>' + list.map(function (v) { return '<option value="' + _esc(v.key) + '"' + (v.key === sel ? ' selected' : '') + (v.applicable ? '' : ' disabled') + '>' + _esc(p ? p.sensVarLabel(v.key) : v.label) + '</option>'; }).join('');
     }
     function _ctlMat() {
-        var defs = ['wc', 'pr', 'bean', 'gor'], h = '<div class="wpb-ctl rp-skip" data-stab="mat">';
+        var defs = ['wc', 'pr', 'bean', 'gor'], h = '<div class="wpb-ctl fg wts-line rp-skip" data-stab="mat">';
         defs.forEach(function (k, i) {
             h += '<div class="fg-item"><label for="wpv_mx' + (i + 1) + '">Variable ' + (i + 1) + (i >= 2 ? ' (optional)' : '') + '</label><select id="wpv_mx' + (i + 1) + '" data-mxk="' + i + '">' + _varOpts(i < 3 ? k : '') + '</select></div>' +
-                '<div class="fg-item"><label for="wpv_mxv' + (i + 1) + '">Values ' + (i + 1) + '</label><input id="wpv_mxv' + (i + 1) + '" type="text" spellcheck="false" autocomplete="off" placeholder="3–5 values"></div>';
+                '<div class="fg-item wp-long"><label for="wpv_mxv' + (i + 1) + '">Values ' + (i + 1) + '</label><input id="wpv_mxv' + (i + 1) + '" type="text" spellcheck="false" autocomplete="off" placeholder="3–5 values"></div>';
         });
-        return h + '<div class="wpb-go"><button type="button" class="btn btn-primary" data-act="b27mat">Run the matrix</button><span class="wp-hint" id="wpb_mxn">Full factorial, up to 1,000 cases, each warm-started from a solved neighbour.</span></div></div>';
+        return h + '<div class="wpb-go"><button type="button" class="wts-b wp-run" data-act="b27mat">Run the matrix</button></div><div class="wp-note" id="wpb_mxn">Full factorial, up to 1,000 cases, each warm-started from a solved neighbour.</div></div>';
     }
     function _ctlCases() {
-        return '<div class="wpb-ctl rp-skip" data-stab="cases">' + _fgx('wpv_case_name', 'Case name', { text: true, ph: 'e.g. Proposed 3-1/2 in tubing' }) +
+        return '<div class="wpb-ctl fg wts-line rp-skip" data-stab="cases">' + _fgx('wpv_case_name', 'Case name', { text: true, cls: 'wp-long', ph: 'e.g. Proposed 3-1/2 in tubing' }) +
             _fgx('wpv_case_kind', 'Kind', { options: [['base', 'Base'], ['matched', 'Matched'], ['proposed', 'Proposed'], ['other', 'Other']], def: 'proposed' }) +
-            '<div class="wpb-go"><button type="button" class="btn btn-primary" data-act="b27save">Save the current inputs as a case</button><button type="button" class="btn btn-secondary" data-act="b27compare">Compare the chosen cases</button>' +
-            '<span class="wp-hint">A case keeps every input and table of the model (not the tests), per well; up to 20.</span></div></div><div id="wpb_cases" class="rp-skip" data-stab="cases"></div>';
+            '<div class="wpb-go"><button type="button" class="wts-b" data-act="b27save">Save the current inputs as a case</button><button type="button" class="wts-b wp-run" data-act="b27compare">Compare the cases</button>' +
+            '</div><div class="wp-note">A case keeps every input and table of the model (not the tests), per well; up to 20.</div></div><div id="wpb_cases" class="rp-skip" data-stab="cases"></div>';
     }
+    // the inputs of one study (left side, step ⑦); its result is the card on the right
+    function ctlHtml(k) { return P() ? ({ env: _ctlEnv, fcst: _ctlFc, torn: _ctlTorn, mat: _ctlMat, cases: _ctlCases }[k] || function () { return ''; })() : ''; }
     function resHtml() {
         var p = P(); if (!p) return '';
-        var tabs = '<span class="wpb-tabs" id="wpb_tabs" role="tablist" aria-label="Studies">' + TABS.map(function (t) { return '<button type="button" role="tab" data-act="b27tab" data-k="' + t[0] + '">' + _esc(t[1]) + '</button>'; }).join('') + '</span>';
-        return CSS + p.card('Studies — envelope, forecast, tornado, matrix and cases',
-            _ctlEnv() + _ctlFc() + _ctlTorn() + _ctlMat() + _ctlCases() +
+        return CSS + p.view(TABS.map(function (t) { return 'r_' + t[0]; }).join(' '), p.card('Studies — envelope, forecast, tornado, matrix and cases',
             '<div id="wpb_msg" class="rp-skip" role="status"></div><div class="wp-cmpk" id="wpb_kpi"></div>' +
             '<div class="chart-wrap" id="wpb_cvw"><canvas id="wp_cv_st" tabindex="0" aria-label="Study plot"></canvas></div>' +
             '<div class="wpb-slider rp-skip wp-off" id="wpb_tslider"><label for="wpv_fc_t">Time</label><input type="range" id="wpv_fc_t" min="0" max="1" step="1" value="0" aria-label="Forecast time" aria-describedby="wpb_tval"><b id="wpb_tval">—</b></div>' +
-            '<div class="wpb-read" id="wpb_read" aria-live="polite"></div><div id="wpb_body"></div><div class="wp-legend-hint rp-skip" id="wpb_hint"></div>' +
-            '<div id="wpb_all"></div><div id="wpb_scr_r" class="rbox wp-off" style="margin-top:10px"></div>', { tools: tabs, id: 'wpb_card' });
+            '<div class="wpb-read" id="wpb_read" aria-live="polite"></div><div id="wpb_body"></div><div class="wp-legend-hint rp-skip" id="wpb_hint"></div>', { id: 'wpb_card' })) +
+            p.view('det', '<div id="wpb_all"></div>') + p.view('screen', '<div id="wpb_scr_r" class="rbox wp-off"></div>');
     }
     function stepHtml(n) {
         var p = P(); if (!p || n !== 4) return null;
-        return p.card('Lift screening', '<div class="wpb-ctl rp-skip">' + _fgx('wpv_sc_pwf', 'Pump potential at pwf', { unit: 'psia', ph: 'max(200, 10 % p̄r)' }) +
-            _fgx('wpv_sc_pinj', 'Screening injection pressure', { unit: 'psig', ph: 'step ④ value, else 1000' }) +
-            '<div class="wpb-go"><button type="button" class="btn btn-primary" data-act="b27scr">Compare the lift rates</button><span class="wp-hint">The matrix below follows every solve; the button adds the rate under natural flow, gas lift (performance curve) and ESP at the same conditions.</span></div></div>' +
-            '<div id="wpb_scmsg" class="rp-skip"></div><div id="wpb_scres"></div>', { id: 'wpb_sccard' });
+        return p.sub('screen', '<div class="wpb-ctl fg wts-line rp-skip">' + _fgx('wpv_sc_pwf', 'Pump potential at pwf', { unit: 'psia', ph: 'max(200, 10 % p̄r)' }) +
+            _fgx('wpv_sc_pinj', 'Screening injection pressure', { unit: 'psig', ph: 'quick look, else 1000' }) + '</div>' +
+            '<div class="wp-btns rp-skip"><button type="button" class="wts-b wp-run" data-act="b27scr">Compare the lift rates</button></div><div class="wp-note rp-skip">The screening follows every solve; the button adds the rate under natural flow, gas lift (performance curve) and ESP at the same conditions.</div><div id="wpb_scmsg" class="rp-skip"></div>');
+    }
+    function outHtml(n) { var p = P(); return !p || n !== 4 ? null : p.view('screen', p.card('Lift screening', '<div id="wpb_scres"></div>', { id: 'wpb_sccard' })); }
+    function has(k) { return !!{ env: S.env, fcst: S.fc, torn: S.torn, mat: S.mat, cases: S.cmp }[k]; }
+    // 6.5: is the result of a run button missing or made from other inputs? (the main button of the page is orange then)
+    function old(act) {
+        var p = P(), k = { b27env: ['env', 'envKey'], b27fc: ['fc', 'fcKey'], b27torn: ['torn', 'tornKey'], b27mat: ['mat', 'matKey'], b27scr: ['scr', 'scrKey'] }[act]; if (!p || !k) return null;
+        return !S[k[0]] || (S[k[1]] ? _stale(p, S[k[1]]) : false);
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────
@@ -190,12 +194,10 @@
     }
     function _syncTabs(p) {
         var tab = _tab();
-        Array.prototype.forEach.call(document.querySelectorAll('#wpb_tabs button'), function (b) { var on = b.getAttribute('data-k') === tab; if (b.classList) b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
-        Array.prototype.forEach.call(document.querySelectorAll('#wpb_card [data-stab]'), function (e) { if (e.classList) e.classList.toggle('wp-off', e.getAttribute('data-stab') !== tab); });
         var mode = (_byId('wpv_fc_mode') || {}).value === 'tank' ? 'tank' : 'steps';
-        Array.prototype.forEach.call(document.querySelectorAll('#wpb_card .wpb-steps, #wpb_card .wpb-tank'), function (e) { var isT = e.classList && e.classList.contains('wpb-tank'); if (e.style) e.style.display = (isT === (mode === 'tank')) ? '' : 'none'; });
+        Array.prototype.forEach.call(document.querySelectorAll('#wp_step_8 .wpb-steps, #wp_step_8 .wpb-tank'), function (e) { var isT = e.classList && e.classList.contains('wpb-tank'); if (e.style) e.style.display = (isT === (mode === 'tank')) ? '' : 'none'; });
         var ts = _byId('wpb_tslider'); if (ts && ts.classList) ts.classList.toggle('wp-off', !(tab === 'fcst' && S.fc && S.fc.ok && S.fc.rows.length > 1));
-        var cw = _byId('wpb_cvw'); if (cw && cw.classList) cw.classList.toggle('wp-off', tab === 'torn');
+        var cw = _byId('wpb_cvw'); if (cw && cw.classList) cw.classList.toggle('wp-off', tab === 'torn' || (tab !== 'env' && tab !== 'fcst' && !has(tab)));
         var cvs = _byId('wp_cv_st'); if (cvs && cvs.setAttribute) cvs.setAttribute('aria-label', STUDY_ARIA[tab] || 'Study plot');
         // the matrix variable lists follow the unit system (review fix v4.5: they kept the field-unit labels after a switch to Metric)
         for (var mi = 1; mi <= 4; mi++) { var ms = _byId('wpv_mx' + mi); if (ms && ms.tagName === 'SELECT') { var mv = ms.value, nh = _varOpts(mv); if (ms._wpbOpts !== nh) { ms.innerHTML = nh; ms.value = mv; ms._wpbOpts = nh; } } }
@@ -283,9 +285,9 @@
         if (released || S.envBean) {
             var b = S.envBean && Math.abs(S.envBean.q - a.q) < 1e-6 * Math.max(1, a.q) ? S.envBean : null;
             h += '<div class="wp-btns rp-skip" style="grid-column:1/-1;margin-top:2px">' + (M && M.surface.choke.present !== false
-                ? (b && b.ok ? '<span class="wpb-ck ok">Bean ' + _esc(p.fmt(b.bean, 1)) + '/64 in gives ' + _esc(p.u(b.q, rc[0], 0, rc[1])) + '</span><button type="button" class="btn btn-primary" data-act="adopt" data-id="wp_bean" data-v="' + Math.round(b.bean) + '" data-prov="the operating envelope">Use this bean</button>'
-                    : (b && !b.ok ? '<span class="wpb-ck warn">' + _esc((b.errors || [])[0] || 'no bean reaches this rate') + '</span>' : '<button type="button" class="btn btn-secondary" data-act="b27envbean" data-q="' + a.q + '">Bean for this rate</button>'))
-                : '<button type="button" class="btn btn-secondary" data-act="adopt" data-id="wp_thp" data-v="' + Math.round(a.thp) + '" data-prov="the operating envelope">Use this THP</button>') + '<span id="wpb_beanbox"></span></div>';
+                ? (b && b.ok ? '<span class="wpb-ck ok">Bean ' + _esc(p.fmt(b.bean, 1)) + '/64 in gives ' + _esc(p.u(b.q, rc[0], 0, rc[1])) + '</span><button type="button" class="wts-b" data-act="adopt" data-id="wp_bean" data-v="' + Math.round(b.bean) + '" data-prov="the operating envelope">Use this bean</button>'
+                    : (b && !b.ok ? '<span class="wpb-ck warn">' + _esc((b.errors || [])[0] || 'no bean reaches this rate') + '</span>' : '<button type="button" class="wts-b" data-act="b27envbean" data-q="' + a.q + '">Bean for this rate</button>'))
+                : '<button type="button" class="wts-b" data-act="adopt" data-id="wp_thp" data-v="' + Math.round(a.thp) + '" data-prov="the operating envelope">Use this THP</button>') + '<span id="wpb_beanbox"></span></div>';
         }
         rd.innerHTML = h;
     }
@@ -451,7 +453,7 @@
         var sb = S.tornSel ? r.bars.filter(function (b) { return b.key === S.tornSel; })[0] : null;
         if (sb) {
             var id = SENS_ID[sb.key];
-            h += '<div class="wp-btns rp-skip">' + (id ? '<button type="button" class="btn btn-secondary" data-act="adopt" data-id="' + id + '" data-v="' + sb.lo + '" data-prov="the tornado (low)">Use low (' + _esc(vfmt(sb, sb.lo)) + ')</button><button type="button" class="btn btn-secondary" data-act="adopt" data-id="' + id + '" data-v="' + sb.hi + '" data-prov="the tornado (high)">Use high (' + _esc(vfmt(sb, sb.hi)) + ')</button>'
+            h += '<div class="wp-btns rp-skip">' + (id ? '<button type="button" class="wts-b" data-act="adopt" data-id="' + id + '" data-v="' + sb.lo + '" data-prov="the tornado (low)">Use low (' + _esc(vfmt(sb, sb.lo)) + ')</button><button type="button" class="wts-b" data-act="adopt" data-id="' + id + '" data-v="' + sb.hi + '" data-prov="the tornado (high)">Use high (' + _esc(vfmt(sb, sb.hi)) + ')</button>'
                 : '<span class="wp-hint">' + _esc(sb.label) + ' is set in a table (step ② / ③), not a single input.</span>') + '</div>';
         }
         bd.innerHTML = h;
@@ -521,7 +523,7 @@
             var ids = [], vs = [];
             r.keys.forEach(function (k, d7) { if (SENS_ID[k]) { ids.push(SENS_ID[k]); vs.push(sc.values[k]); } });
             h += '<div class="wp-btns rp-skip"><span class="wpb-ck ok">Selected: ' + _esc(r.keys.map(function (k, d8) { return r.labels[d8].replace(/ \(.*\)$/, '') + ' ' + lab(d8, sc.idx[d8]); }).join(' · ')) + ' → ' + (sc.R.ok ? _esc(p.u(sc.R.q, rc[0], 0, rc[1])) : 'no flow') + '</span>' +
-                (ids.length ? '<button type="button" class="btn btn-primary" data-act="adopt" data-ids="' + ids.join(',') + '" data-vs="' + vs.join(',') + '" data-prov="the sensitivity matrix">Use these values</button>' : '') + '</div>';
+                (ids.length ? '<button type="button" class="wts-b" data-act="adopt" data-ids="' + ids.join(',') + '" data-vs="' + vs.join(',') + '" data-prov="the sensitivity matrix">Use these values</button>' : '') + '</div>';
         }
         if (best.length) h += '<div class="wp-hint" style="margin-top:8px">Best stable cases: ' + best.map(function (c) { return _esc(r.keys.map(function (k, d9) { return lab(d9, c.idx[d9]); }).join(' · ')) + ' → <b>' + p.fmt(p.dv(c.R.q, rc[0]), 0) + '</b>'; }).join(' &nbsp;|&nbsp; ') + ' ' + _esc(p.lab(rc[0], rc[1])) + '</div>';
         bd.innerHTML = h;
@@ -549,7 +551,7 @@
             var s = c.summary || {}, on = !!CASE_SEL[c.id], q = _qmain(M, s);
             return '<div class="wpb-case k-' + _esc(c.kind) + (on ? ' on' : '') + '"><div class="n"><span title="' + _esc(c.name) + '">' + _esc(c.name) + '</span><span class="wp-chip">' + _esc(KIND_LAB[c.kind] || c.kind) + '</span></div>' +
                 '<div class="q">' + (s.ok ? _esc(p.u(q, rc[0], 0, rc[1])) : '—') + '</div><div class="m">' + _esc(c.date || '') + (s.ok ? ' · pwf ' + _esc(p.u(s.pwf, 'pressureA', 0, 'psia')) : '') + '</div>' +
-                '<div class="a"><button type="button" class="btn ' + (on ? 'btn-primary' : 'btn-secondary') + '" data-act="b27csel" data-id="' + _esc(c.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + (on ? '✓ in comparison' : 'Compare') + '</button><button type="button" class="btn btn-secondary" data-act="b27load" data-id="' + _esc(c.id) + '">Load</button><button type="button" class="btn btn-secondary" data-act="b27del" data-id="' + _esc(c.id) + '" aria-label="Delete case ' + _esc(c.name) + '">Delete</button></div></div>';
+                '<div class="a"><button type="button" class="btn ' + (on ? 'btn-primary' : 'btn-secondary') + '" data-act="b27csel" data-id="' + _esc(c.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + (on ? '✓ in comparison' : 'Compare') + '</button><button type="button" class="wts-b" data-act="b27load" data-id="' + _esc(c.id) + '">Load</button><button type="button" class="wts-b" data-act="b27del" data-id="' + _esc(c.id) + '" aria-label="Delete case ' + _esc(c.name) + '">Delete</button></div></div>';
         }).join('') + '</div>' : '<div class="wp-v info">No case yet: name the current inputs and save them (base, matched to a test, proposed…).</div>';
         var series = [], markers = [];
         if (cmp && cmp.ok) {
@@ -836,7 +838,7 @@
     function resize() { var cv = _byId('wp_cv_st'); if (cv && G.WTS_wp_view) G.WTS_wp_view.redraw(cv); }
 
     G.WTS_wellperf_ext = G.WTS_wellperf_ext || {};
-    G.WTS_wellperf_ext.studies = { resHtml: resHtml, stepHtml: stepHtml, render: render, act: act, change: change, input: input, studies: studies, marks: marks, sysPlot: sysPlot, csv: csv, notes: notes, reset: reset, resize: resize,
+    G.WTS_wellperf_ext.studies = { resHtml: resHtml, stepHtml: stepHtml, outHtml: outHtml, ctlHtml: ctlHtml, old: old, has: has, render: render, act: act, change: change, input: input, studies: studies, marks: marks, sysPlot: sysPlot, csv: csv, notes: notes, reset: reset, resize: resize,
         state: function () { return S; }, TABS: TABS.map(function (t) { return t[0]; }) };
 })();
 

@@ -171,21 +171,21 @@ module.exports = [
     },
   },
   {
-    name: 'WPG7 hidden steps: the IPR canvas of step ② is drawn at its fixed size while hidden, but is left out of the report',
+    name: 'WPG7 closed steps: the IPR canvas of step ② is drawn while its step is closed, and the report has it from every step (6.5)',
     wp: WP,
     run(app, assert, ctx) {
       app = app0(ctx); fresh(app);
       open(app); example(app, 'oil');
       P(app).goStep(1);
-      assert.strictEqual(app.el('wp_step_2').style.display, 'none');
+      assert.ok(/wts-pane-off/.test(app.el('wp_step_2').className) && app.el('wp_step_2').hasAttribute('inert'), 'step ② is closed, not taken out');
       const cv = app.el('wp_cv_ipr');
-      assert.ok(cv.width >= 400 && cv.height >= 220, 'sized: ' + cv.width + '×' + cv.height);
+      assert.ok(cv.width >= 300 && cv.height >= 220, 'sized: ' + cv.width + '×' + cv.height);
       assert.ok(app.canvasLog(cv, 'lineTo').length > 10, 'IPR curve drawn');
       cv.__h2oilSnapshot = () => 'data:image/png;base64,AAAA';
       const m = app.win.collectPageReport(app.el('pgBody'), { charts: true });
-      assert.ok(!/Inflow performance/.test(JSON.stringify(m)), 'hidden step not in the report');
+      assert.ok(/Inflow performance/.test(JSON.stringify(m)), 'the report of step ① has the plot of step ②');
       P(app).goStep(2);
-      assert.ok(/Inflow performance/.test(JSON.stringify(app.win.collectPageReport(app.el('pgBody'), { charts: false }))), 'shown when it is the active step');
+      assert.ok(/Inflow performance/.test(JSON.stringify(app.win.collectPageReport(app.el('pgBody'), { charts: false }))), 'and so has the one of step ②');
       P(app).goStep(1);
       fresh(app);
     },
@@ -259,11 +259,11 @@ module.exports = [
       open(app); example(app, 'oil');
       P(app).budget(-1);                     // every solve now counts as slow
       app.change('wp_pr', '3050');
-      assert.ok(ST(app).slow && app.el('wp_solve'), 'Solve button shown: ' + txt(app.el('wp_banner')));
+      assert.ok(ST(app).slow && app.el('wp_solve'), 'Solve button shown: ' + txt(app.el('wp_stat')));
       const c0 = app.win.__WP_MOCK.calls.solve;
       app.change('wp_pr', '2950');
       assert.strictEqual(app.win.__WP_MOCK.calls.solve, c0, 'no solve on change');
-      assert.ok(/wp-stale/.test(app.el('wp_root').className) && /press Solve|Solve button/.test(txt(app.el('wp_banner'))), 'stale state');
+      assert.ok(/wp-stale/.test(app.el('wp_root').className) && /press the Solve button/.test(txt(app.el('wp_stat'))) && /wts-b--main/.test(app.el('wp_solve').className), 'stale state');
       assert.ok(ST(app).stale, 'WTS_state marks stale');
       app.click('wp_solve');
       assert.strictEqual(app.win.__WP_MOCK.calls.solve, c0 + 1, 'one solve');
@@ -339,10 +339,10 @@ module.exports = [
       assert.strictEqual(JSON.parse(app.storage.getItem('wtspref_wp_plots')).prop, 'pattern', 'device pref');
       // click a restriction → step ③ with the row highlighted
       app.click(app.find('#wp_sch [data-comp="restr:1"]'));
-      assert.strictEqual(app.el('wp_step_3').style.display, '', 'step ③ shown');
+      assert.ok(app.win.WTS_wellperf_page.frame().step === 3 && !/wts-pane-off/.test(app.el('wp_step_3').className), 'step ③ shown');
       assert.ok(/wp-flash/.test(app.find('#wp_tbl_restrictions tr[data-r="1"]').className), 'row highlighted');
       app.click(app.find('#wp_sch [data-comp="choke"]'));
-      assert.strictEqual(app.el('wp_step_5').style.display, '', 'choke → step ⑤');
+      assert.ok(app.win.WTS_wellperf_page.frame().step === 5, 'choke → step ⑤');
       // traverse: TVD / MD toggle, pattern bands, hydrate line
       app.click(app.find('#wp_depthseg [data-depth="md"]'));
       const tr = app.el('wp_cv_tr')._wp.spec;
@@ -382,7 +382,7 @@ module.exports = [
       const keepFW = app.win.WTS_wp_ipr.fromWell;
       app.win.WTS_wp_ipr.fromWell = () => app.toWin({ ok: true, spec: { model: 'pi', pr: null, T_F: 210, params: { J: 3.1 } }, provenance: { T_F: 'PRiSM', J: 'PRiSM fit' } });
       P(app).goStep(2);
-      app.click(app.find('[data-act="prism"]'));
+      app.win.WTS_takeFrom.menu('wellperf').find((r) => r.id === 'wellperf_prism').run();      // 6.5: Take from ▾ → PRiSM
       assert.strictEqual(app.el('wp_ip_J').value, '3.1');
       assert.match(txt(app.find('label[for="wp_ip_J"]')), /PRiSM fit/, 'provenance chip');
       assert.match(txt(app.el('wp_prismmsg')), /p̄r was not imported/);
@@ -393,7 +393,7 @@ module.exports = [
       try {
         app.change('wp_pr', '3000');
         assert.ok(!ST(app).ok && ST(app).stubs.indexOf('WTS_wp_system.solve') !== -1);
-        assert.match(txt(app.el('wp_banner')), /engines of this module are being installed/);
+        assert.match(txt(app.el('pgNote')), /engines of this module are being installed/);
         assert.ok(!BAD.test(txt(app.el('wp_res'))), 'clean waiting state');
       } finally { app.win.WTS_wp_system.solve = keep; }
       P(app).goStep(1);

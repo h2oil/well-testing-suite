@@ -43,9 +43,10 @@
     var PATM = 14.696, BUDGET_MS = 1000, LIVE_MS = 150;
     var STEPS = [
         { n: 1, sid: 'fluid', label: 'Fluid' }, { n: 2, sid: 'res', label: 'Reservoir' }, { n: 3, sid: 'well', label: 'Well' },
-        { n: 4, sid: 'lift', label: 'Lift' }, { n: 5, sid: 'system', label: 'System' }, { n: 6, sid: 'match', label: 'Match' }, { n: 7, sid: 'report', label: 'Report' }
+        { n: 4, sid: 'lift', label: 'Lift' }, { n: 5, sid: 'system', label: 'System' }, { n: 6, sid: 'match', label: 'Match' },
+        { n: 8, sid: 'studies', label: 'Studies' }, { n: 7, sid: 'report', label: 'Report' }      // 6.5: the studies have their own step; the numbers 1 to 7 of goStep keep their meaning
     ];
-    var CIRC = ['', '①', '②', '③', '④', '⑤', '⑥', '⑦'];
+    var CIRC = ['', '①', '②', '③', '④', '⑤', '⑥', '⑧', '⑦'];
     var calcs = 0, budgetMs = BUDGET_MS;
     var ST = { M: null, R: null, W: null, SC: null, I: null, F: null, chk: null, shut: null, loading: null, solveMs: 0, slow: false, stale: false,
                live: false, job: null, sens: null, beans: null, design: null, match: null, qc: null, prov: {}, lastErr: null, tune: null, tuneTests: null, tunePrev: null, tuneKey: null, untuned: null,
@@ -241,10 +242,9 @@
     function _listSave() { var AS = G.WTS_pageAutosave; try { if (AS && typeof AS.page === 'function' && AS.page() === 'wellperf' && typeof AS.flush === 'function') AS.flush(); } catch (e) {} }
     function _stringsHint() { return _metric() ? 'OD / ID in mm; roughness defaults to new steel (0.015 mm).' : 'OD / ID in inches; roughness defaults to new steel (0.0006 in).'; }
     function _relabelUntagged() {
-        var l = document.querySelector && document.querySelector('label[for="wp_gl_qlist"]');
-        if (l) l.textContent = 'Performance-curve rates (' + _lab('gasRateSmall', 'Mscf/d') + ')';
         // 4.7 (wellperf-03 / units-13): list inputs read in the display units; their captions follow
-        var q = function (id, txt) { var e = document.querySelector && document.querySelector('label[for="' + id + '"]'); if (e) e.textContent = txt; };
+        var q = function (id, txt) { var e = document.querySelector && document.querySelector('label[for="' + id + '"]'); if (e && e.textContent !== txt) e.textContent = txt; };
+        q('wp_gl_qlist', 'Performance-curve rates (' + _lab('gasRateSmall', 'Mscf/d') + ')');
         q('wpv_fc_steps', 'p̄r per step (' + _lab('pressureA', 'psia') + ')');
         q('wpv_fc_gor', 'GOR per step (optional) (' + _lab('gor', 'scf/STB') + ')');
         var h = _byId('wp_strings_hint'); if (h) h.textContent = _stringsHint();
@@ -260,6 +260,7 @@
     }
     function _setCtrl(id, v, canonical) {
         var e = _byId(id); if (!e) return false;
+        if (FR.strip && FR.strip.drop && SHORT[id]) FR.strip.drop(id);      // the page writes this cell now: the line must not keep the entry before it as the value that is set (autosave and report ask it)
         if (e.type === 'checkbox') { e.checked = !!v; return true; }
         if (canonical) _canon(function () { e.value = String(v); }); else e.value = String(v);
         return true;
@@ -278,7 +279,7 @@
     function _prefSet(k, v) { try { if (typeof G.WTS_lsSet === 'function') G.WTS_lsSet(k, JSON.stringify(v)); } catch (e) { /* device pref only */ } }
     function _plots() { var p = _prefGet('wtspref_wp_plots', null); return (p && typeof p === 'object') ? p : {}; }
     function _plotsSet(patch) { var p = _plots(); Object.keys(patch).forEach(function (k) { p[k] = patch[k]; }); _prefSet('wtspref_wp_plots', p); }
-    function _step() { var s = +_prefGet('wtspref_wp_step', 1); return (s >= 1 && s <= 7) ? s : 1; }
+    function _step() { var s = +_prefGet('wtspref_wp_step', 1); return (s >= 1 && s <= 8) ? s : 1; }
 
     // ── IPR parameters (union of the A1 models; the registry of WTS_wp_ipr decides which ones a model needs) ─────────
     var IP = {
@@ -349,23 +350,31 @@
     function _famLabel(slot, key) { var o = _famList(slot).filter(function (x) { return x.key === key; })[0]; return o ? o.label + (o.verified ? '' : ' (provisional)') : String(key || ''); }
 
     // ── markup builders ───────────────────────────────────────────────────────
+    // the fields of the line above the tabs: short name and the step of ↑ ↓ (Field units)
+    var SHORT = { wp_tq: ['Target rate', 50], wp_pr: ['p̄r', 50], wp_tht: ['THT', 5], wp_gor: ['GOR', 50], wp_wc: ['Water cut', 5], wp_cgr: ['CGR', 5], wp_wgr: ['WGR', 1], wp_bean: ['Bean', 2], wp_thp: ['THP', 10],
+                  wp_gl_qinj: ['Lift gas', 50], wp_esp_freq: ['Pump', 1], wp_psep: ['Sep P', 10] };
+    // 6.5: what a field means stands behind an ⓘ beside its name (pointer, touch), and the field names it as its description (screen readers)
+    function _hint(id, label, hint) {
+        return '<button type="button" class="wp-i rp-skip" tabindex="-1" data-hint="' + id + '_h" aria-expanded="false" aria-label="About ' + _esc(label) + '" title="' + _esc(String(hint).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()) + '">i</button>' +
+            '<div class="wp-hint" id="' + id + '_h" hidden>' + hint + '</div>';
+    }
     function _fg(id, label, o) {
         o = o || {};
-        var d = (o.def != null) ? o.def : _def(id), attrs = ' id="' + id + '"' + (o.title ? ' title="' + _esc(o.title) + '"' : '');
-        var cls = 'fg-item' + (o.cls ? ' ' + o.cls : ''), data = o.data ? ' ' + o.data : '';
-        var lab = '<label for="' + id + '">' + _esc(label) + (o.unit ? ' (' + _esc(o.unit) + ')' : '') + '</label>';
+        var d = (o.def != null) ? o.def : _def(id), sh = SHORT[id], attrs = ' id="' + id + '"' + (o.title ? ' title="' + _esc(o.title) + '"' : '') + (o.hint ? ' aria-describedby="' + id + '_h"' : '') + (sh ? ' data-inc="' + sh[1] + '"' : '');
+        var cls = 'fg-item' + (o.cls ? ' ' + o.cls : ''), data = o.data ? ' ' + o.data : '', hint = o.hint ? _hint(id, label, o.hint) : '';
+        var lab = '<label for="' + id + '"' + (sh ? ' data-short="' + sh[0] + '"' : '') + '>' + _esc(label) + (o.unit ? ' (' + _esc(o.unit) + ')' : '') + '</label>';
         if (o.options) {
             return '<div class="' + cls + '"' + data + '>' + lab + '<select' + attrs + '>' + o.options.map(function (op) {
                 var v = Array.isArray(op) ? op[0] : op, t = Array.isArray(op) ? op[1] : op;
                 return '<option value="' + _esc(v) + '"' + (String(v) === String(d) ? ' selected' : '') + (Array.isArray(op) && op[2] ? ' disabled' : '') + '>' + _esc(t) + '</option>';
-            }).join('') + '</select>' + (o.hint ? '<div class="wp-hint">' + o.hint + '</div>' : '') + '</div>';
+            }).join('') + '</select>' + hint + '</div>';
         }
         if (o.check) {
-            return '<div class="' + cls + ' wp-check"' + data + '><label for="' + id + '"><input type="checkbox"' + attrs + (d === true || d === 'true' ? ' checked' : '') + '> ' + _esc(label) + '</label>' + (o.hint ? '<div class="wp-hint">' + o.hint + '</div>' : '') + '</div>';
+            return '<div class="' + cls + ' wp-check"' + data + '><label for="' + id + '"><input type="checkbox"' + attrs + (d === true || d === 'true' ? ' checked' : '') + '> ' + _esc(label) + '</label>' + hint + '</div>';
         }
         if (o.area) return '<div class="' + cls + '"' + data + '>' + lab + '<textarea' + attrs + ' rows="' + (o.rows || 3) + '" placeholder="' + _esc(o.ph || '') + '">' + _esc(d) + '</textarea></div>';
         return '<div class="' + cls + '"' + data + '>' + lab + '<input' + attrs + ' type="' + (o.text ? 'text' : 'number') + '"' + (o.step ? ' step="' + o.step + '"' : ' step="any"') +
-            ' inputmode="decimal" value="' + _esc(d) + '"' + (o.ph ? ' placeholder="' + _esc(o.ph) + '"' : '') + '>' + (o.hint ? '<div class="wp-hint">' + o.hint + '</div>' : '') + '</div>';
+            ' inputmode="decimal" value="' + _esc(d) + '"' + (o.ph ? ' placeholder="' + _esc(o.ph) + '"' : '') + '>' + hint + '</div>';
     }
     function _card(title, body, o) {
         o = o || {};
@@ -373,36 +382,24 @@
         var head = o.tools ? '<div class="wp-card-h"><div class="card-title">' + _esc(title) + '</div><span class="wp-tools rp-skip">' + o.tools + '</span></div>' : '<div class="card-title">' + _esc(title) + '</div>';
         return '<div class="card wp-card' + (o.cls ? ' ' + o.cls : '') + '"' + (o.id ? ' id="' + o.id + '"' : '') + '>' + head + body + '</div>';
     }
+    // blocks of the page frame: _sub = a part of a step (small tab on the left), _view = a result (view on the right)
+    function _sub(id, html, data) { return '<div class="wp-blk" data-wts-sub="' + id + '"' + (data ? ' ' + data : '') + '>' + html + '</div>'; }
+    function _view(id, html, data) { return '<div class="wp-vblk" data-wts-view="' + id + '"' + (data ? ' ' + data : '') + '>' + html + '</div>'; }
+    function _btn(act, text, o) { o = o || {}; return '<button type="button" class="wts-b' + (o.run ? ' wp-run' : '') + '" data-act="' + act + '"' + (o.a || '') + (o.title ? ' title="' + _esc(o.title) + '"' : '') + '>' + text + '</button>'; }
 
     var CSS = '<style>' +
         '#wp_root{--wp-gap:14px;--wp-ok:var(--green,#3fb950);--wp-warn:var(--yellow,#d29922);--wp-fail:var(--red,#f85149)}' +
-        '#wp_root .wp-steps{position:sticky;top:-24px;z-index:5;display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-6px 0 14px;padding:8px 0;background:var(--bg1);overflow-x:auto;scrollbar-width:thin}' +
-        // review fix (v4.5): the example chips wrap as one group to a second line on desktop (they ran off-screen at 1280 px)
-        '#wp_root .wp-exs{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center;flex:0 1 auto;justify-content:flex-end;margin-left:auto}#wp_root .wp-exs button{padding:5px 10px;font-size:11.5px}' +
-        '#wp_root .wp-steps button{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:18px;border:1px solid var(--border);background:var(--bg3);color:var(--text2);font-size:12px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s,color .15s}' +
-        '#wp_root .wp-steps button:hover{border-color:var(--border-light);color:var(--text)}' +
-        '#wp_root .wp-steps button.active{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}' +
-        '#wp_root .wp-dot{width:8px;height:8px;border-radius:50%;background:var(--text3)}' +
-        '#wp_root .wp-dot.ok{background:var(--wp-ok)}#wp_root .wp-dot.warn{background:var(--wp-warn)}#wp_root .wp-dot.fail{background:var(--wp-fail)}' +
-        '#wp_root .wp-steps .wp-sp{flex:1 1 auto}' +
-        '#wp_root .wp-ex{font-size:12px}' +
         '#wp_root button:focus-visible,#wp_root select:focus-visible,#wp_root input:focus-visible,#wp_root canvas:focus-visible,#wp_root summary:focus-visible,#wp_root .wp-comp:focus-visible{outline:2px solid var(--focus,#58a6ff);outline-offset:2px}' +
-        '#wp_root .wp-gowd{margin-left:auto;padding:4px 11px;font-size:12px}#wp_root .wp-gowd-k{display:flex;justify-content:flex-end;margin:-6px 0 8px}' +
         '#wp_root .wp-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:8px;margin:0 0 var(--wp-gap)}' +
-        '#wp_root .wp-kpi{position:relative;background:var(--bg3);border:1px solid var(--border);border-left:3px solid var(--text3);border-radius:8px;padding:9px 12px 9px 12px;min-width:0;transition:border-color .2s}' +
-        '#wp_root .wp-kpi .kpi-l{font-size:10.5px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:16px}' +
-        '#wp_root .wp-kpi .kpi-v{font-size:17px;font-weight:700;color:var(--text);margin-top:3px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-        '#wp_root .wp-kpi .kpi-s{font-size:11px;color:var(--text3);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-        '#wp_root .wp-kpi::after{position:absolute;top:8px;right:9px;font-size:12px;font-weight:800}' +
-        '#wp_root .wp-kpi.st-ok{border-left-color:var(--wp-ok)}#wp_root .wp-kpi.st-ok::after{content:"\\2713";color:var(--wp-ok)}' +
-        '#wp_root .wp-kpi.st-warn{border-left-color:var(--wp-warn)}#wp_root .wp-kpi.st-warn::after{content:"!";color:var(--wp-warn)}' +
-        '#wp_root .wp-kpi.st-fail{border-left-color:var(--wp-fail)}#wp_root .wp-kpi.st-fail::after{content:"\\2715";color:var(--wp-fail)}' +
-        '#wp_root .wp-kpi.st-info{border-left-color:var(--blue)}' +
-        '#wp_root .wp-banner{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-radius:8px;margin:0 0 var(--wp-gap);font-size:13px;border:1px solid var(--border);background:var(--bg3)}' +
-        '#wp_root .wp-banner.warn{border-color:rgba(210,153,34,.45);background:rgba(210,153,34,.08)}#wp_root .wp-banner.fail{border-color:rgba(248,81,73,.45);background:rgba(248,81,73,.07)}' +
-        '#wp_root .wp-banner:empty{display:none}' +
-        '#wp_root .wp-bench{display:grid;grid-template-columns:minmax(300px,0.85fr) minmax(360px,1.25fr);gap:var(--wp-gap);align-items:start}' +
-        '#wp_root .wp-row3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr);gap:var(--wp-gap);align-items:start}' +
+        '#wp_root .wp-kpi:not(.wts-a){position:relative;background:var(--bg3);border:1px solid var(--border);border-left:3px solid var(--text3);border-radius:8px;padding:9px 12px 9px 12px;min-width:0;transition:border-color .2s}' +
+        '#wp_root .wp-kpi:not(.wts-a) .kpi-l{font-size:10.5px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:16px}' +
+        '#wp_root .wp-kpi:not(.wts-a) .kpi-v{font-size:17px;font-weight:700;color:var(--text);margin-top:3px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+        '#wp_root .wp-kpi:not(.wts-a) .kpi-s{font-size:11px;color:var(--text3);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+        '#wp_root .wp-kpi:not(.wts-a)::after{position:absolute;top:8px;right:9px;font-size:12px;font-weight:800}' +
+        '#wp_root .wp-kpi:not(.wts-a).st-ok{border-left-color:var(--wp-ok)}#wp_root .wp-kpi:not(.wts-a).st-ok::after{content:"\\2713";color:var(--wp-ok)}' +
+        '#wp_root .wp-kpi:not(.wts-a).st-warn{border-left-color:var(--wp-warn)}#wp_root .wp-kpi:not(.wts-a).st-warn::after{content:"!";color:var(--wp-warn)}' +
+        '#wp_root .wp-kpi:not(.wts-a).st-fail{border-left-color:var(--wp-fail)}#wp_root .wp-kpi:not(.wts-a).st-fail::after{content:"\\2715";color:var(--wp-fail)}' +
+        '#wp_root .wp-kpi:not(.wts-a).st-info{border-left-color:var(--blue)}' +
         '#wp_root .wp-card{margin-bottom:var(--wp-gap);padding:16px}' +
         '#wp_root .wp-card .card-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}' +
         '#wp_root .wp-card-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}#wp_root .wp-card-h .card-title{margin-bottom:0}' +
@@ -422,12 +419,7 @@
         '#wp_root .wp-legend-hint{font-size:11px;color:var(--text3);margin-top:6px;line-height:1.45}' +
         '#wp_root .wp-v{font-size:12.5px;line-height:1.45;padding:6px 0;border-bottom:1px solid var(--border)}#wp_root .wp-v:last-child{border-bottom:0}' +
         '#wp_root .wp-v.ok{color:var(--wp-ok)}#wp_root .wp-v.warn{color:var(--wp-warn)}#wp_root .wp-v.fail{color:var(--wp-fail)}#wp_root .wp-v.info{color:var(--text2)}' +
-        '#wp_root .wp-tabs{display:flex;gap:4px;flex-wrap:wrap}#wp_root .wp-tabs button{font-size:11.5px;padding:5px 10px;border-radius:14px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer}' +
-        '#wp_root .wp-tabs button.on{background:var(--bg4);color:var(--text);border-color:var(--border-light)}' +
         '#wp_root .wp-notes{font-size:12px;color:var(--text2);line-height:1.55;margin-top:4px}#wp_root .wp-notes b{color:var(--text)}' +
-        '#wp_root details.wp-drawer{background:var(--bg3);border:1px solid var(--border);border-radius:8px;margin-bottom:var(--wp-gap)}' +
-        '#wp_root details.wp-drawer>summary{cursor:pointer;padding:12px 16px;font-size:13px;font-weight:700;color:var(--text);list-style:none;display:flex;align-items:center;gap:8px}' +
-        '#wp_root details.wp-drawer>summary::before{content:"\\25B8";color:var(--accent);transition:transform .15s}#wp_root details.wp-drawer[open]>summary::before{transform:rotate(90deg)}' +
         '#wp_root .wp-drawer-b{padding:0 16px 14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}#wp_root .wp-drawer-b>*{min-width:0}' +
         '#wp_root .wp-tw{overflow-x:auto;max-width:100%}#wp_root .wp-tw .dtable td,#wp_root .wp-tw .dtable th{white-space:nowrap}' +
         '#wp_root .wp-tw .dtable td.num{text-align:right;font-variant-numeric:tabular-nums}' +
@@ -482,7 +474,6 @@
         '#wp_root .wp-heat td.wp-hc{padding:0;transition:background .2s}#wp_root .wp-heat td.wp-hc button{display:block;width:100%;min-width:52px;padding:6px 8px;border:0;background:transparent;color:var(--text);font:inherit;font-variant-numeric:tabular-nums;text-align:right;cursor:pointer;border-radius:4px}' +
         '#wp_root .wp-heat td.wp-hc button:hover{box-shadow:inset 0 0 0 1px var(--border-light)}#wp_root .wp-heat td.wp-hc.on button{box-shadow:inset 0 0 0 2px var(--accent);font-weight:700}' +
         '#wp_root .wp-heat th{white-space:nowrap}#wp_root table.wp-heat thead th:first-child,#wp_root table.wp-heat tbody th,#wp_root table.wp-sumgrid thead th:first-child,#wp_root table.wp-sumgrid tbody th{width:1%;white-space:nowrap}#wp_root .wp-heatleg{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--text2);margin-top:8px;flex-wrap:wrap}#wp_root .wp-heatleg i{display:inline-block;width:140px;height:8px;border-radius:4px}' +
-        '#wp_root .wp-sec{animation:wpfade .18s ease-out}@keyframes wpfade{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}' +
         '#wp_root .wp-sec-h{display:flex;align-items:baseline;gap:10px;margin:4px 0 12px;font-size:15px;font-weight:700;color:var(--text)}#wp_root .wp-sec-h span{font-size:12px;font-weight:500;color:var(--text3)}' +
         '#wp_root .wp-col{display:flex;flex-direction:column;min-width:0}' +
         '#wp_root .wp-fchips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 6px}' +
@@ -498,11 +489,8 @@
         '#wp_root .rbox{margin-top:0}' +
         '#wp_root .wp-pvtmg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--wp-gap);align-items:start;padding-top:12px}#wp_root .wp-pvtmg>:first-child{grid-column:1/-1}#wp_root .wp-pvtmg .wp-cmpt td:first-child{min-width:150px}' +
         '@media (max-width:900px){#wp_root .wp-pvtmg{grid-template-columns:minmax(0,1fr)}}' +
-        '#wp_root .wp-stale #wp_bench,#wp_root .wp-stale .wp-kpis{opacity:.55;transition:opacity .2s}' +
-        '@media (max-width:1180px){#wp_root .wp-row3{grid-template-columns:repeat(2,minmax(0,1fr))}#wp_root .wp-row3>:last-child{grid-column:1/-1}}' +
-        '@media (max-width:1000px){#wp_root .wp-bench,#wp_root .wp-2c{grid-template-columns:minmax(0,1fr)}}' +
-        '@media (max-width:640px){#wp_root .wp-row3{grid-template-columns:minmax(0,1fr)}#wp_root .wp-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#wp_root .wp-kpi .kpi-v{font-size:15px}' +
-        '#wp_root .wp-card{padding:12px}#wp_root .wp-steps{top:-14px;flex-wrap:nowrap}#wp_root .wp-exs{flex-wrap:nowrap;margin-left:0}#wp_root .wp-tools{margin-left:0;width:100%}#wp_root .wp-drawer-b{grid-template-columns:minmax(0,1fr)}}' +
+        '@media (max-width:640px){#wp_root .wp-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#wp_root .wp-kpi .kpi-v{font-size:15px}' +
+        '#wp_root .wp-drawer-b{grid-template-columns:minmax(0,1fr)}}' +
         // B (WP28): the all-wells card
         '#wp_root .wp-wells-cta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 14px;margin:0 0 var(--wp-gap);border:1px dashed var(--border-light);border-radius:8px;font-size:12.5px;color:var(--text2)}' +
         '#wp_root .wp-wells-host:empty{display:none}#wp_root .wp-wkpis{margin:10px 0 8px;grid-template-columns:repeat(auto-fit,minmax(136px,1fr))}#wp_root #wp_wsel:empty{display:none}' +
@@ -512,6 +500,48 @@
         '#wp_root .wp-wsel .wp-wsel-t{color:var(--text2);flex:1 1 240px}#wp_root .wp-wsel .btn{padding:5px 11px;font-size:12px}' +
         '@media (max-width:640px){#wp_root .wp-wkpis{grid-template-columns:repeat(2,minmax(0,1fr))}#wp_root .wp-wells .wp-tools{flex-wrap:wrap}}' +
         '@media (prefers-reduced-motion:reduce){#wp_root *,#wp_root *::before,#wp_root *::after{animation:none!important;transition:none!important}}' +
+        // ── 6.5: the page frame ──
+        // the two columns: each scrolls in its own box, the page itself does not
+        '#wp_root .wp-io{--wts-in:min(440px,39%);--wts-out:380px;gap:0 14px}#wp_root .wp-io:not(.is-narrow){flex-wrap:nowrap}#wp_root .wp-io:not(.is-narrow)>.wp-in{flex:0 0 var(--wts-in)}#wp_root .wp-io[data-step-open="3"]{--wts-in:54%}#wp_root .wp-io[data-step-open="6"]{--wts-in:min(470px,42%)}' +
+        '#wp_root .wp-io.is-narrow{display:block}#wp_root .wp-io>.wp-out{flex:1 1 0}#wp_root .wp-io:not(.is-narrow) :is(.wp-lbox,.wp-vbox){max-height:calc(var(--wts-room,640px) - 40px - var(--wp-top,0px));overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}#wp_root .wp-lbox{padding-right:8px}#wp_root .wp-vbox{position:relative}' +
+        '.main[data-h=low] #wp_root .wp-io:not(.is-narrow) :is(.wp-lbox,.wp-vbox){max-height:calc(var(--wts-room,640px) - 38px - var(--wp-top,0px))}#wp_root .wp-vrow{flex-wrap:nowrap}' +
+        '#wp_root .wp-sides:empty{display:none}#wp_root .wp-sides .wts-tabs{margin:0}' +
+        // the cards are flat: the small tab says what they are; the title stays for the report
+        '#wp_root :is(.wp-in,.wp-out) :is(.card,.rbox){border:0;background:none;padding:0;margin:0 0 10px;box-shadow:none}#wp_root .wp-lbox .card:not(.wp-show)>.card-title,#wp_root .wp-out .wp-card:not(.wp-show)>.card-title,#wp_root .wp-out .wp-card:not(.wp-show)>.wp-card-h>.card-title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);margin:0;padding:0}' +
+        '#wp_root .wp-out :is(.card-title,.rbox-title){font-size:12px;line-height:18px;margin:0 0 4px;padding:0;border:0;color:var(--text);font-weight:600;text-transform:none;letter-spacing:0}' +
+        '#wp_root .wp-card-h{gap:6px;margin:0 0 6px;min-height:28px}#wp_root .wp-tools{margin-left:0;font-size:12px;color:var(--text2);flex-wrap:wrap}#wp_root .wp-tools select{height:28px;font-size:12px;padding:2px 6px;max-width:190px}' +
+        '#wp_root .chart-wrap{padding:0;border:0;background:none;margin:0 0 6px}#wp_root .chart-wrap canvas{display:block;width:100%}' +
+        // small switches inside a view
+        '#wp_root .wp-seg{border-radius:6px;flex-wrap:nowrap}#wp_root .wp-seg button{height:26px;padding:0 9px;font-size:12px;line-height:1;white-space:nowrap}#wp_root .wp-seg button+button{border-left:1px solid var(--border)}#wp_root .wp-seg button.on{background:var(--bg4);color:var(--accent);font-weight:600}' +
+        // one line per field: name, ⓘ, value, unit
+        '#wp_root .wp-in .fg.wts-line{margin:0 0 6px}#wp_root .wp-in .fg-item{position:relative}#wp_root .wp-in .wts-line>.fg-item>label{padding-right:26px}#wp_root .wp-i{width:24px;height:24px;padding:0;border:0;background:none;color:var(--text2);cursor:pointer;font:italic 600 12px/16px Georgia,serif;display:inline-flex;align-items:center;justify-content:center;flex:none}' +
+        '#wp_root .wp-i::before{content:"";position:absolute}#wp_root .wp-i{position:relative}#wp_root .wp-i::after{content:"";position:absolute;inset:4px;border:1px solid var(--border-light);border-radius:50%}#wp_root .wp-i:is(:hover,[aria-expanded=true]){color:var(--accent)}#wp_root .wp-in .wts-line>.fg-item>.wp-i{grid-column:1!important;grid-row:1;justify-self:end}#wp_root .wp-in .wts-line>.fg-item>label{grid-row:1;grid-column:1}#wp_root .wp-in .wts-line>.fg-item>:is(input,select){grid-row:1;grid-column-start:2}#wp_root .wp-in .wts-line>.wp-check>label{grid-column:1/-1}#wp_root .wp-in .wts-line>.fg-item>:is(.wts-u,.wts-u0){grid-row:1;grid-column:3}' +
+        '#wp_root .wts-line>.wp-wide{grid-column:1/-1}#wp_root .wts-line>.wp-long{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}#wp_root .wts-line>.wp-long>input{grid-column:2}#wp_root .wts-line>.wp-check{min-height:27px}#wp_root .wts-line>.wp-check label{margin:0;display:flex;gap:8px;font-size:12px;-webkit-line-clamp:none;color:var(--text)}#wp_root .wts-line>.wp-check .wp-hint{flex:1 1 100%}' +
+        '#wp_root .wts-line>.fg-item>select{grid-column:2/-1}#wp_root .wp-in .wts-line>.fg-item:has(>select){grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}#wp_root .wp-in .wp-hint{font-size:11.5px;line-height:16px;color:var(--text2);margin:0 0 4px;padding:4px 8px;border-left:2px solid var(--border-light)}#wp_root .wp-in .wp-hint[hidden]{display:none}' +
+        '#wp_root .wp-note{font-size:11.5px;line-height:16px;color:var(--text2);margin:4px 0 8px}#wp_root .wp-up{font-size:12px;color:var(--text2);margin:2px 0 8px}#wp_root .wp-lnk{border:0;background:none;padding:3px 0;font:inherit;color:var(--blue);cursor:pointer;text-decoration:underline;text-underline-offset:2px}' +
+        // a table and its tools: one line over it
+        '#wp_root .wp-tblock{margin:0 0 10px}#wp_root .wp-th{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:30px;font-size:12px}#wp_root .wp-th>b{font-weight:600;color:var(--text)}#wp_root :is(.wp-th,.wp-btns,.wp-fit) .wts-b{height:26px;font-size:12px;padding:0 9px}#wp_root .wp-btns{margin:6px 0 8px;gap:6px;align-items:center}' +
+        '#wp_root .wp-ed :is(th,td){padding:2px 4px}#wp_root .wp-ed th{font-size:11px;line-height:14px;text-transform:none;letter-spacing:0}#wp_root .wp-ed :is(input,select){height:26px;padding:2px 6px;font-size:12.5px;min-width:58px}#wp_root .wp-ed .wp-del{height:24px;width:24px;padding:0;border-color:transparent;background:none;color:var(--text2)}#wp_root .wp-tw{overflow:auto}' +
+        // the hidden source of the main button
+        '#wp_root .wp-run{display:none}#wp_root .wp-btns:not(:has(>:not(.wp-run))),#wp_root .wpb-go:not(:has(>:not(.wp-run))){display:none}' +
+        // answers: the report and the tooltip have the second line
+        '#wp_kpis .kpi-s{display:none}#wp_kpis>.wts-pane-off{position:absolute!important;width:1px}#wp_kpis .wts-a{cursor:pointer}.main[data-w=s] #wp_kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.main[data-w=s] #wp_kpis .wts-a{padding:3px 6px 4px}' +
+        // the strip: a mark of the source is the tooltip of the cell
+        '#wp_strip .wp-chip,#wp_strip .wp-i,#wp_strip .wp-hint{display:none}' +
+        // view by view
+        '#wp_root .wp-loss{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--text2);margin-top:4px}#wp_root .wp-loss:empty{display:none}#wp_root .wp-loss-b{flex:1 1 0;display:flex;height:18px;border-radius:4px;overflow:hidden;min-width:0}#wp_root .wp-loss-b i{min-width:2px;overflow:hidden;font-style:normal;position:relative}#wp_root .wp-loss-b em{display:block;padding:0 6px;font-style:normal;font-size:11px;line-height:18px;font-weight:600;color:#0d1117;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+        '#wp_vbox[data-v=det]{columns:340px auto;column-gap:18px}#wp_vbox[data-v=det] .wp-vblk{break-inside:avoid}#wp_vbox[data-v=det] :is(#wp_drawer,#wp_case){break-inside:auto}#wp_vbox[data-v=checks]{columns:360px auto;column-gap:18px}#wp_root .wp-drawer-b{display:block;padding:0}#wp_root .wp-drawer-b>*{margin-bottom:10px;break-inside:avoid}#wp_root .wp-tw .dtable :is(td,th){padding:4px 7px;font-size:12px}' +
+        '#wp_root .rrow{padding:3px 0;font-size:12.5px;min-height:0}#wp_root #wp_verd .wp-v.fail{order:-2}#wp_root #wp_verd .wp-v.warn{order:-1}#wp_root #wp_verd{display:flex;flex-direction:column}#wp_root #wp_verd .rbox-title{order:-3}' +
+        '#wp_root .wp-studies{background:none;border:0;padding:0;margin:0}#wp_root .wp-empty{padding:26px 10px;color:var(--text2);font-size:12.5px;text-align:center}#wp_root .wp-empty[hidden]{display:none}#wp_root .wp-heat{margin:6px 0;padding:6px 10px}' +
+        '#wp_root .wp-liftv{display:flex;flex-direction:column}#wp_root .wp-liftv>#wp_glres{order:2}' +
+        '#wp_root .wp-stl{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:4px;margin:0 0 8px}#wp_root .wp-stl .wts-tab{height:28px;justify-content:flex-start;border:1px solid var(--border);border-radius:6px;font-size:12px;padding:0 8px;margin:0;background:var(--bg2);color:var(--text)}#wp_root .wp-stl .wts-tab[aria-selected=true]{border-color:var(--accent);color:var(--accent);background:var(--bg3)}#wp_root .wp-stl .wts-tab[aria-disabled=true]{opacity:.55}#wp_root .wp-stl .wts-tabs-n{display:none!important}' +
+        '#wp_corrset{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:0 12px;font-size:12px}#wp_corrset label{display:flex;gap:7px;align-items:center;min-height:25px;color:var(--text);cursor:pointer}' +
+        '#wp_dfitrow select{height:28px;padding:2px 6px;font-size:12px;max-width:200px}#wp_dfitrow .wts-b{height:28px!important}#wp_root .wp-perftvd{font-size:11.5px;color:var(--text2)}#wp_notes{width:100%;min-height:130px}' +
+        '#wp_root .wp-tw .dtable th{text-transform:none;letter-spacing:0;font-size:11.5px;white-space:normal;vertical-align:bottom}#wp_root .wp-in .wp-tw .dtable:not(.wp-ed) :is(input:not([type=checkbox]),select){width:100%;min-width:58px;height:26px;padding:2px 6px;font-size:12.5px}#wp_root .wp-ed select{min-width:84px}#wp_root .wp-in .fg:not(.wts-line){display:block}#wp_root .wp-in .fg:not(.wts-line) label{font-size:12px;text-transform:none;letter-spacing:0;color:var(--text2);font-weight:500}#wp_root .wp-in textarea{width:100%;box-sizing:border-box}' +
+        '#wp_exp .wts-row small{color:var(--text2);font-size:11.5px}#wp_stat{display:flex;flex-wrap:wrap;height:20px;overflow:hidden;white-space:nowrap;line-height:20px;text-overflow:clip}#wp_stat::before{content:"";width:0;height:20px}' +
+        '#wp_root .wp-fchip{font-family:inherit}#wp_testrow:not(:empty){margin:0 0 6px}#wp_testrow .wp-tw{max-height:148px}' +
+        '@media (pointer:coarse){#wp_root .wp-seg button{height:36px;padding:0 11px}#wp_root .wp-tools select,#wp_dfitrow select{height:36px;font-size:16px}#wp_root .wp-i{width:36px;height:36px}#wp_root .wp-i::after{inset:10px}#wp_root .wp-in .wts-line>.fg-item>label{padding-right:36px}#wp_root :is(.wp-th,.wp-btns,.wp-fit) .wts-b{height:36px}#wp_root .wp-ed :is(input,select){height:36px;font-size:16px;min-width:72px}#wp_root .wp-ed .wp-del{height:36px;width:36px}#wp_root .wp-lnk{padding:10px 0}#wp_root .wp-stl .wts-tab{height:36px}#wp_corrset label{min-height:36px}#wp_root .wts-line>.wp-check{min-height:38px}}' +
+        '@media print{#wp_root :is(.wp-lbox,.wp-vbox){max-height:none!important;overflow:visible!important;columns:auto!important}}' +
         '</style>';
 
     // ── examples (a vertical oil well and a deviated wet-gas well; the user's own data replaces them) ────────────
@@ -752,7 +782,7 @@
     function _renderTable(t) {
         var host = _byId('wp_tbl_' + t); if (!host) return;
         var M = ST.M || _read(), cols = TABLES[t](M), rows = _tableRows(M, t), extra = _extraCols(t, M);
-        var h = '<div class="wp-tw"><table class="dtable wp-ed" data-t="' + t + '"><thead><tr>' + cols.map(function (c) {
+        var h = '<div class="wp-tw" data-no-stack><table class="dtable wp-ed" data-t="' + t + '"><thead><tr>' + cols.map(function (c) {
             return '<th' + (c.nocase ? ' style="text-transform:none"' : '') + '>' + _esc(c.l) + (c.uh ? ' <span class="wp-u">(' + _esc(c.uh()) + ')</span>' : (c.u ? ' <span class="wp-u">(' + _esc(c.cat ? _lab(c.cat, c.u) : c.u) + ')</span>' : '')) + '</th>';
         }).join('') + (extra ? extra.head.map(function (x) { return '<th>' + x + '</th>'; }).join('') : '') + '<th></th></tr></thead><tbody>';
         var rowHtml = function (r, i) {
@@ -763,7 +793,7 @@
                 // 5.0 (wellperf-13): the stored canonical value travels with the cell; an unedited cell is re-read from it, not from its rounded text
                 var cv = _cellVal(c, v, r), keep = (!c.text && _fin(v)) ? ' data-v0="' + _esc(String(v)) + '" data-d0="' + _esc(cv) + '" data-c0="' + _esc(String(c.pct ? 'pct' : (_cCat(c, r) || ''))) + '"' : '';
                 return '<td><input data-t="' + t + '" data-c="' + c.k + '" aria-label="' + _esc(c.l) + '" ' + (c.text ? 'type="text"' : 'type="number" step="any" inputmode="decimal"') + ' value="' + _esc(cv) + '"' + keep + '></td>';
-            }).join('') + (extra ? extra.cells(r, i) : '') + '<td><button type="button" class="btn btn-secondary wp-del" data-del="' + t + '" data-r="' + i + '" aria-label="Delete row" title="Delete row">&#10005;</button></td></tr>';
+            }).join('') + (extra ? extra.cells(r, i) : '') + '<td><button type="button" class="wts-b wp-del" data-del="' + t + '" data-r="' + i + '" aria-label="Delete row" title="Delete row">&#10005;</button></td></tr>';
         };
         rows.forEach(function (r, i) { h += rowHtml(r, i); });
         if (!rows.length) h += rowHtml(null, 0);
@@ -970,6 +1000,7 @@
         if (ST.sens) ST.sens.stale = !!(ST.sensKey && ST.sensKey !== mk);
         if (ST.beans) ST.beans.stale = !!(ST.beansKey && ST.beansKey !== mk);
         if (ST.gl) ST.gl.stale = !!(ST.glKey && ST.glKey !== _glKey(M));
+        var ku = _mkeyU(M); _oldBox('wp_matchres', !!(ST.match && ST.matchKey !== ku)); _oldBox('wp_tuneres', !!(ST.tune && ST.tuneKey !== ku));
         if (!redraw || !_byId('wp_root')) return;
         if (ST.sens) _renderSensTable(); else _renderStudies();
         if (ST.beans) _renderBeans();
@@ -993,33 +1024,50 @@
     function _solveLive() { _liveCall = true; try { G.calcWellPerf(); } finally { _liveCall = false; } }
 
     // ── rendering of results ──────────────────────────────────────────────────
-    function _banner(kind, html) {
-        var b = _byId('wp_banner'); if (!b) return;
-        b.className = 'wp-banner rp-skip' + (kind ? ' ' + kind : '');
-        if (kind === 'fail' || kind === 'warn') b.setAttribute('style', 'color:var(--' + (kind === 'fail' ? 'red' : 'yellow') + ')'); else b.removeAttribute('style');
-        b.innerHTML = html || '';
+    // one line under the header (page kit): what blocks the result or needs a decision. Written only when it changes, so the page does not move
+    function _banner(kind, text, actions) {
+        var U = _kit(), k = (kind || '') + '|' + (text || ''); if (FR.note === k) return; var had = !!FR.note && FR.note !== '|'; FR.note = k;
+        if (!U || !U.note) return;
+        if (!text) { if (had) U.note('wellperf'); return; }
+        U.note({ id: 'wellperf', text: text, bad: kind === 'fail', actions: actions || [] });
     }
+    // slow device: the inputs have changed and the page waits for the main button
     function _renderStale() {
-        var root = _byId('wp_root'); if (root && root.classList) root.classList.add('wp-stale');
-        _banner('warn', '<span>⚠ Inputs changed. A solve takes about ' + _fmt(ST.solveMs, 0) + ' ms on this device, so the page waits for the Solve button.</span>' +
-            '<button type="button" class="btn btn-primary" id="wp_solve" data-act="solve">Solve</button>');
+        var root = _byId('wp_root'), U = _kit(); if (root && root.classList) root.classList.add('wp-stale');
+        if (U && U.stale) U.stale(true, { why: 'The inputs of Nodal Analysis changed after the last solve', boxes: _oldBoxes(), answers: _byId('wp_kpis') });
+        _status('Inputs changed: a solve takes about ' + _fx(ST.solveMs / 1000, 1) + ' s here, so press the Solve button');
+        _mainBtn();
+    }
+    function _oldBoxes() { return ['wp_op', 'wp_verd', 'wp_valid'].map(_byId).concat(Array.prototype.slice.call(document.querySelectorAll ? document.querySelectorAll('#wp_res .wp-card') : [])); }
+    function _status(t) { var e = _byId('wp_stat'); if (e && e.textContent !== (t || '')) { e.textContent = t || ''; if (e.setAttribute) e.setAttribute('title', t || ''); } }
+    // where a refused solve gets its missing value
+    function _fixFor(R) {
+        var t = String(((R && R.errors) || [])[0] || ''), M = ST.M, go = function (l, id) { return [{ label: l, run: function () { _reveal(id); } }]; };
+        if (/p̄r|reservoir pressure/i.test(t) || (M && !_fin(M.res.pr) && M.res.model !== 'layers')) return go('Enter p̄r', 'wp_pr');
+        if (/survey/i.test(t)) return go('Open the survey', 'wp_tbl_survey');
+        if (/perforat/i.test(t)) return go('Open the perforations', 'wp_midPerf');
+        if (/string|tubing/i.test(t)) return go('Open the strings', 'wp_tbl_strings');
+        if (/target/i.test(t)) return go('Enter the target rate', 'wp_tq');
+        return [];
     }
     function _renderAll(live) {
         var root = _byId('wp_root');
         if (root && root.classList) root.classList.remove('wp-stale');
         var R = ST.R, M = ST.M, ok = !!(R && R.ok);
-        // banner
-        if (ST.stubs && ST.stubs.length && !ok) _banner('warn', '<span>⚙ The calculation engines of this module are being installed (' + _esc(ST.stubs.slice(0, 3).join(', ')) + (ST.stubs.length > 3 ? ' …' : '') + '). Inputs are kept and the results appear as soon as they are available.</span>');
-        else if (ST.slow) _banner('warn', '<span>⏱ A solve took ' + _fmt(ST.solveMs, 0) + ' ms on this device, longer than the interactive budget: changes now wait for the Solve button.</span><button type="button" class="btn btn-primary" id="wp_solve" data-act="solve">Solve</button>');
-        else if (R && !ok && !_isStub(R)) _banner('fail', '<span>✗ ' + _esc(((R.errors || [])[0]) || (R.warnings && R.warnings[0] && R.warnings[0].msg) || 'No operating point for these inputs.') + '</span>');
-        else if (ST.chk && ST.chk.errors && ST.chk.errors.length) _banner('warn', '<span>⚠ ' + _esc(ST.chk.errors.slice(0, 3).join(' · ')) + '</span>');
+        var U = _kit(); if (U && U.stale && FR.wasOld) U.stale(false, { boxes: _oldBoxes(), answers: _byId('wp_kpis') }); FR.wasOld = false;
+        // one line for what blocks the result
+        if (ST.stubs && ST.stubs.length && !ok) _banner('warn', 'The calculation engines of this module are being installed (' + ST.stubs.slice(0, 3).join(', ') + (ST.stubs.length > 3 ? ' …' : '') + '). Inputs are kept and the results appear as soon as they are available.');
+        else if (R && !ok && !_isStub(R)) { var e0 = ((R.errors || [])[0]) || (R.warnings && R.warnings[0] && R.warnings[0].msg) || 'No operating point for these inputs.'; _banner('fail', _blank(M) ? '' : e0, _fixFor(R)); }
+        else if (ST.chk && ST.chk.errors && ST.chk.errors.length) _banner('warn', ST.chk.errors.slice(0, 3).join(' · '));
         else _banner('', '');
+        if (!live) _status(ST.slow ? 'Solved in ' + _fx(ST.solveMs / 1000, 1) + ' s: on this device changes wait for the Solve button' : ok ? 'Solved in ' + (ST.solveMs < 100 ? '< 0.1' : _fx(ST.solveMs / 1000, 1)) + ' s' : '');
         _renderKpis();
         _renderSystemPlot();
         if (!live) {
             _renderSchematic();
             _renderOp();
             _renderBreakdown();
+            _renderLoss();
             _renderVerdicts();
             _renderTraverseCard();
             _renderDrawer();
@@ -1028,12 +1076,14 @@
             _renderDots();
             _renderNotes();
             _renderCase();
-            if (ST.sens) _renderSensTable();
-            if (ST.beans) _renderBeans();
+            _renderSensTable();
+            _renderBeans();
             _renderGl();
             if (ST.tune) _renderTune();
             _ext('render', false);
             if (G.WTS_wp_wellsUi) G.WTS_wp_wellsUi.render();
+            _markDesign();
+            _mainBtn();
         } else { _renderOp(); _renderGl(); if (ST.heatDrag) _renderTraverseCard(); _ext('render', true); }
     }
 
@@ -1098,11 +1148,42 @@
         var m = null; p.forEach(function (r) { if (_fin(r.ero) && (m == null || r.ero > m)) m = r.ero; });
         return m;
     }
+    // the answers: one row of tiles. A figure that stands in the line of values above already is not shown twice (it stays for the report), a warning always is;
+    // where a tile leads: ANS_TO. More than seven → the least asked ones go first
+    var ANS_TO = { rate: 'sys', bhp: 'prof', thp: 'sys', tht: 'prof', dd: 'sys', gl: 'prof', esp: 'esp', load: 'prof:loading', ero: 'checks', hyd: 'checks', tune: 'prof', kb: 'checks' };
+    var ANS_SHORT = { load: 'Loading margin', hyd: 'Hydrate margin' };
+    function _ansHidden(ks) {
+        var M = ST.M, inStrip = { gor: 1, wc: 1, cgr: 1, tht: !!(M && !_heatAsked(M)), thp: !!(M && M.surface.choke.present === false) }, out = {}, n = 0;
+        ks.forEach(function (k) { if ((inStrip[k.k] && k.st !== 'warn' && k.st !== 'fail') || k.v === 'n/a') out[k.k] = 1; else n++; });
+        var most = _kit() && (FR.narrow || (G.innerHeight || 900) < 700) ? 6 : 7;
+        ['tune', 'tht', 'dd', 'thp'].forEach(function (k) { var x = ks.filter(function (y) { return y.k === k && !out[k] && y.st !== 'warn' && y.st !== 'fail'; })[0]; if (x && n > most) { out[k] = 1; n--; } });
+        return out;
+    }
     function _renderKpis() {
         var h = _byId('wp_kpis'); if (!h) return;
-        var ks = _kpis();
-        if (h.classList) h.classList.toggle('wp-k11', ks.length === 11 || ks.length === 12);     // a sixth column keeps the strip in two full rows
-        h.innerHTML = ks.map(function (k) { return _kpiHtml(k.l, k.v, k.s, k.st); }).join('');
+        var ks = _kpis(); if (_blank(ST.M)) ks.forEach(function (k) { k.st = 'none'; }); var hid = _ansHidden(ks), pd = _pendingDesign(), at = document.activeElement && h.contains && h.contains(document.activeElement) ? document.activeElement.getAttribute('data-ans') : null;
+        h.innerHTML = (pd ? '<button type="button" class="wts-a rp-skip is-ok" data-act="adopt" data-id="' + pd.id + '" data-v="' + pd.v + '" data-ans="design" title="' + _esc(pd.t) + '"><span>' + _esc(pd.l) + '</span><b>' + _esc(pd.txt) + '</b></button>' : '') +
+            ks.map(function (k) {
+                var st = { ok: ' is-ok', warn: ' is-warn', fail: ' is-bad' }[k.st] || '', say = k.st === 'warn' ? ', warning' : k.st === 'fail' ? ', limit exceeded' : '', tip = [k.title, k.s].filter(Boolean).join(' · ');
+                return '<button type="button" class="kpi wp-kpi wts-a st-' + (k.st || 'none') + st + (hid[k.k] ? ' wts-pane-off' : '') + '" data-ans="' + k.k + '"' + (hid[k.k] ? ' tabindex="-1" aria-hidden="true"' : '') + (tip ? ' title="' + _esc(tip) + '"' : '') + ' aria-label="' + _esc(k.l + ' ' + k.v + say + (k.s ? ', ' + k.s : '')) + '"><span class="kpi-l">' + _esc(k.l) + '</span><b class="kpi-v">' + _esc(k.v) + '</b>' + (k.s ? '<small class="kpi-s">' + _esc(k.s) + '</small>' : '') + '</button>';
+            }).join('');
+        if (at) { var b = h.querySelector('[data-ans="' + at + '"]'); if (b && b.focus) b.focus({ preventScroll: true }); }
+    }
+    // the answer of a design that is not used yet: it stands first, one press uses it
+    function _pendingDesign() {
+        var r = ST.design, t = ST.designAt; if (!r || !r.ok || !t || t.key !== _mkey(ST.M) || r.kind === 'tubingId' || t.kind === 'tubingId') return null;
+        var rc = _rateCat(), q = _u(t.q, rc[0], 0, rc[1]);
+        if (t.kind === 'thp') return { id: 'wp_thp', v: Math.round(r.thp), l: 'THP for ' + q + ': use it', txt: _u(r.thp, 'pressureG', 0, 'psig'), t: 'Press to use this wellhead pressure' };
+        if (t.kind === 'qinj') return { id: 'wp_gl_qinj', v: Math.round(r.qinj), l: 'Lift gas for ' + q + ': use it', txt: _u(r.qinj, 'gasRateSmall', 0, 'Mscf/d'), t: 'Press to use this lift gas rate' };
+        return { id: 'wp_bean', v: Math.round(r.bean), l: 'Bean for ' + q + ': use it', txt: _fmt(r.bean, 1) + '/64 in', t: 'Press to use the bean ' + Math.round(r.bean) + '/64 in' };
+    }
+    // the pressure losses in one line under the system plot; the whole table stands under Details
+    function _renderLoss() {
+        var h = _byId('wp_loss'), R = ST.R; if (!h) return;
+        var it = (R && R.ok && R.breakdown ? R.breakdown : []).filter(function (b) { return _fin(b.dp) && b.dp > 0; }), tot = it.reduce(function (a, b) { return a + b.dp; }, 0), V = G.WTS_wp_view, T = V ? V.theme() : {}, cols = [T.green, '#2dd4bf', T.blue, '#7dd3fc', T.purple, T.yellow, T.accent, T.red, T.text2];
+        h.innerHTML = tot > 0 ? '<span>Pressure losses</span><div class="wp-loss-b" role="img" aria-label="' + _esc(it.map(function (b) { return (BD_LABEL[b.key] || b.key) + ' ' + _u(b.dp, 'pressure', 0, 'psi'); }).join(', ')) + '">' + it.map(function (b, i) {
+            var pc = 100 * b.dp / tot, l = BD_LABEL[b.key] || b.key, v = _u(b.dp, 'pressure', 0, 'psi'); return '<i style="flex:' + b.dp.toFixed(2) + ' 1 0;background:' + cols[i % cols.length] + '" title="' + _esc(l + ' ' + v + ', ' + _fmt(pc, 0) + ' %') + '">' + (pc > 13 ? '<em>' + _esc(l) + ' ' + _esc(_fmt(_dv(b.dp, 'pressure'), 0)) + '</em>' : '') + '</i>';
+        }).join('') + '</div>' : '';
     }
 
     // System plot (IPR / outflow) with the drag handles
@@ -1296,13 +1377,14 @@
         var S = ST.SC && ST.SC.ok !== false && !_isStub(ST.SC) ? ST.SC : null, prop = _plots().prop || 'pressure';
         var sel = _byId('wpv_prop'); if (sel && sel.value !== prop) sel.value = prop;
         var w = (host.clientWidth > 260 && host.clientWidth < 900) ? host.clientWidth : 460, narrow = w < 520;
+        var UK = _kit(), fh = UK && !FR.narrow && host.clientWidth > 330 ? Math.max(330, U_room() - 34 - 44) : 0;
         var closure = '';
         if (S && S.trajectory && S.trajectory.length) {
             var l = S.trajectory[S.trajectory.length - 1];
             closure = 'TD ' + _u(l.md, 'length', 0, 'ft') + ' MD · ' + _u(l.tvd, 'length', 0, 'ft') + ' TVD · departure ' + _u(_fin(l.dep) ? l.dep : 0, 'length', 0, 'ft');
         }
         var o = {
-            prop: prop, width: w, height: narrow ? Math.round(w * 1.2) + Math.round(Math.min(w * 0.5, 230)) : Math.round(Math.max(470, w * 1.18)),
+            prop: prop, width: w, fit: !!fh, height: fh ? fh : narrow ? Math.round(w * 1.2) + Math.round(Math.min(w * 0.5, 230)) : Math.round(Math.max(470, w * 1.18)),
             fmt: { depthTick: _depthFmt, md: function (v) { return _u(v, 'length', 0, 'ft'); }, p: function (v) { return _fmt(_dv(v, 'pressure'), 0); }, t: function (v) { return _fmt(_dv(v, 'temperature'), 0); }, dte: function (v) { return _tempDiff(v); }, djt: function (v) { return _tdS(v); }, U: function (v) { return _fmt(_dv(v, 'heatTransferCoef'), 2); }, hl: function (v) { return _fmt(v, 2); }, vm: function (v) { return _fmt(_dv(v, 'velocity'), 1); } },
             labels: { tvd: 'TVD (' + _lab('length', 'ft') + ')', vs: 'Vertical section (' + _lab('length', 'ft') + '), equal scale', closure: '', earth: 'halo: earth (geotherm)', prop: { pressure: 'Pressure (' + _lab('pressureA', 'psia') + ')', temperature: 'Temperature (' + _lab('temperature', '°F') + ')', heatloss: 'Fluid − earth (' + _lab('tempDiff', '°F') + ')', jt: 'Enthalpy − relaxation (' + _lab('tempDiff', '°F') + ')', holdup: 'Liquid holdup (–)', velocity: 'Mixture velocity (' + _lab('velocity', 'ft/s') + ')', pattern: 'Flow pattern', none: '' }[prop] },
             empty: (ST.stubs && ST.stubs.indexOf('WTS_wp_well.build') !== -1) || _isStub(ST.SC) ? 'The well path engine draws the deviated well here once it is installed.' : 'Enter a survey and the strings (step ③) to draw the well.',
@@ -1328,6 +1410,7 @@
         var sr0 = _secRuns(); if (sr0) closure += (closure ? ' · ' : '') + 'correlations by section: ' + _secSummary(sr0);
         var cap = _byId('wp_sch_cap'); if (cap) cap.textContent = closure;
     }
+    function U_room() { var U = _kit(), v = _byId('wp_vbox'); return U && v ? U.room(v, {}) : 640; }
     function _schAt(md) {
         var S = ST.SC, res = { md: md };
         if (!S || !S.trajectory) return res;
@@ -1387,17 +1470,18 @@
             }
             step = m[1] === 'gauge' ? 6 : 3; focusSel = { t: t, r: r };
         }
-        else if (/^layer:\d+$/.test(comp || '')) { step = 3; focusSel = { t: 'hlayers', r: +comp.split(':')[1] }; }
-        else if (comp === 'perf') { step = 3; focusSel = { id: 'wp_perfTop' }; }
-        else if (comp === 'choke') { step = 5; focusSel = { id: 'wp_bean' }; }
+        else if (/^layer:\d+$/.test(comp || '')) focusSel = { t: 'hlayers', r: +comp.split(':')[1] };
+        else if (comp === 'perf') focusSel = { id: 'wp_perfTop' };
+        else if (comp === 'choke') { step = 5; focusSel = { id: _state().choke ? 'wp_bean' : 'wp_thp' }; }
         else if (comp === 'wellhead') { step = 5; focusSel = { id: 'wp_psep' }; }
         else if (comp === 'gl') { step = 4; focusSel = { id: 'wp_gl_qinj' }; }
-        else if (/^(esp|mandrel)(:\d+)?$/.test(comp || '')) { step = 4; _goStep(step, true); _ext('comp', comp); return; }   // B (WP25): the extension focuses the valve row
-        _goStep(step, true);
-        if (focusSel && focusSel.id) { var e = _byId(focusSel.id); if (e && e.focus) e.focus(); }
+        else if (/^(esp|mandrel)(:\d+)?$/.test(comp || '')) { _goSub(4, /^esp/.test(comp) ? 'esp' : 'gldesign'); _ext('comp', comp); return; }   // B (WP25): the extension focuses the valve row
+        _goStep(step);
+        if (focusSel && focusSel.id) _reveal(focusSel.id);
         else if (focusSel) {
-            var tbl = _byId('wp_tbl_' + focusSel.t), tr = tbl && tbl.querySelector('tr[data-r="' + focusSel.r + '"]');
-            if (tr) { if (tr.classList) { tr.classList.remove('wp-flash'); tr.classList.add('wp-flash'); } var inp = tr.querySelector('input,select'); if (inp && inp.focus) inp.focus(); if (tr.scrollIntoView) { try { tr.scrollIntoView({ block: 'center', behavior: _reduced() ? 'auto' : 'smooth' }); } catch (x) { /* ignore */ } } }
+            var tbl = _byId('wp_tbl_' + focusSel.t), tr = tbl && tbl.querySelector('tr[data-r="' + focusSel.r + '"]'), inp = tr && tr.querySelector('input,select');
+            if (tr && tr.classList) { tr.classList.remove('wp-flash'); tr.classList.add('wp-flash'); }
+            if (inp && G.WTS_panes && G.WTS_panes.reveal) G.WTS_panes.reveal(inp, { focus: true }); else if (inp && inp.focus) inp.focus();
         }
     }
     function _phone() { try { return !!(G.matchMedia && G.matchMedia('(max-width: 600px)').matches); } catch (e) { return false; } }
@@ -1552,7 +1636,7 @@
             },
             empty: 'No property for these inputs.'
         });
-        if (hclr) hclr.innerHTML = (kind === 'oil' && _fin(M.fluid.pbUser)) ? '<button type="button" class="btn btn-secondary" data-act="pbclear" style="font-size:11.5px;padding:4px 10px" title="Remove the bubble-point shift">Clear pb shift (' + _esc(_u(M.fluid.pbUser, 'pressureA', 0, 'psia')) + ')</button>' : '<span class="wp-hint" style="margin:0">Drag the pb handle, or use [ ] and the arrow keys on the plot, to shift the bubble point.</span>';
+        if (hclr) hclr.innerHTML = (kind === 'oil' && _fin(M.fluid.pbUser)) ? '<button type="button" class="wts-b" data-act="pbclear" style="font-size:11.5px;padding:4px 10px" title="Remove the bubble-point shift">Clear pb shift (' + _esc(_u(M.fluid.pbUser, 'pressureA', 0, 'psia')) + ')</button>' : '<span class="wp-hint" style="margin:0">Drag the pb handle, or use [ ] and the arrow keys on the plot, to shift the bubble point.</span>';
         if (kind !== 'oil') { if (hclr) hclr.innerHTML = ''; }
         // family chips, spread verdict and the comparison table
         var fam = d.fam && d.fam.rows ? d.fam.rows.filter(function (r) { return r.ok; }) : [];
@@ -1700,7 +1784,7 @@
         (f.flags || []).forEach(function (x) { out.push(_vHtml({ st: x.sev === 'fail' ? 'fail' : x.sev === 'warn' ? 'warn' : 'info', t: (x.sev === 'fail' ? '✗ ' : x.sev === 'warn' ? '⚠ ' : 'ℹ ') + x.msg })); });
         (f.warnings || []).filter(function (w) { return w.code === 'DIFF_FLASH' || w.code === 'DIFF_NO_SEP' || w.code === 'DIFF_NO_PB'; }).forEach(function (w) { out.push(_vHtml({ st: w.sev === 'info' ? 'info' : 'warn', t: (w.sev === 'info' ? 'ℹ ' : '⚠ ') + w.msg })); });
         var cur = ad && !(stF && stF.stale), same = cur && Math.abs(ad.mult.rs - f.match.mult.rs) < 1e-9 && Math.abs(ad.mult.bo - f.match.mult.bo) < 1e-9 && Math.abs(ad.mult.muo - f.match.mult.muo) < 1e-9 && !ad.edited && !ed;
-        out.push('<div class="wp-btns rp-skip" style="align-items:center">' + (same ? '<span class="wp-chip" style="margin:0;font-size:11.5px;padding:5px 11px;background:rgba(63,185,80,.15);color:var(--wp-ok)">✓ Applied to the model</span>' : '<button type="button" class="btn btn-primary" data-act="pvtadopt">' + (ed ? 'Apply the adjusted match' : 'Apply the match to the model') + '</button>') + (ad ? '<button type="button" class="btn btn-secondary" data-act="pvtunadopt">Remove the match</button>' : '') + '</div>');
+        out.push('<div class="wp-btns rp-skip" style="align-items:center">' + (same ? '<span class="wp-chip" style="margin:0;font-size:11.5px;padding:5px 11px;background:rgba(63,185,80,.15);color:var(--wp-ok)">✓ Applied to the model</span>' : '<button type="button" class="wts-b" data-act="pvtadopt">' + (ed ? 'Apply the adjusted match' : 'Apply the match to the model') + '</button>') + (ad ? '<button type="button" class="wts-b" data-act="pvtunadopt">Remove the match</button>' : '') + '</div>');
         // plot (property tabs, lab points, unmatched and matched curves, a / b rails)
         var cp = _plots().pvtmProp; if (!f.props[cp]) cp = PVTM_PROPS.filter(function (p) { return f.props[p[0]]; }).map(function (p) { return p[0]; })[0] || 'rs';
         out.push('<div class="wp-pvtbar rp-skip" style="margin-top:10px"><span class="wp-seg" role="group" aria-label="Property to plot">' + PVTM_PROPS.filter(function (p) { return f.props[p[0]]; }).map(function (p) { return '<button type="button" data-act="pvtmprop" data-k="' + p[0] + '" class="' + (p[0] === cp ? 'on' : '') + '" aria-pressed="' + (p[0] === cp) + '">' + p[1] + '</button>'; }).join('') + '</span></div>' +
@@ -1721,11 +1805,11 @@
             fam.map(function (x, i) {
                 var isS = x.key === sel;
                 return '<tr' + (isS ? ' class="wp-sel"' : '') + '><td>' + (i === 0 ? '★ ' : '') + _esc(x.label) + (x.verified ? '' : ' <span class="wp-chip prov" style="margin-left:4px">provisional</span>') + '</td><td class="num">' + (_fin(x.pbErrPct) ? (x.pbErrPct >= 0 ? '+' : '') + _fmt(x.pbErrPct, 1) + ' %' : '—') + '</td><td class="num">' + _mareTxt(x.mare.rs) + '</td><td class="num">' + _mareTxt(x.mare.bo) + '</td><td class="num"><b>' + _mareTxt(x.score) + '</b></td><td>' +
-                    (isS ? '<span class="wp-hint" style="margin:0">selected</span>' : '<button type="button" class="btn btn-secondary wp-use rp-skip" data-act="pvtusefam" data-k="' + _esc(x.key) + '">Use</button>') + '</td></tr>';
+                    (isS ? '<span class="wp-hint" style="margin:0">selected</span>' : '<button type="button" class="wts-b wp-use rp-skip" data-act="pvtusefam" data-k="' + _esc(x.key) + '">Use</button>') + '</td></tr>';
             }).join('') + '</tbody></table></div></div>');
         var vis = (r.rank && r.rank.viscosity || []).filter(function (x) { return x.ok && _fin(x.mare); }).slice(0, 6), cr = M.fluid.corr || {};
         if (vis.length) out.push('<div><div class="rbox-title" style="margin:0 0 4px">Viscosity pairs (dead + live oil) against the lab μo</div><div class="wp-tw"><table class="dtable wp-dense wp-cmpt"><thead><tr><th>Dead + live oil</th><th>Viscosity error</th><th></th></tr></thead><tbody>' +
-            vis.map(function (x, i) { var isS = x.muod === cr.muod && x.muo === cr.muo; return '<tr' + (isS ? ' class="wp-sel"' : '') + '><td>' + (i === 0 ? '★ ' : '') + _esc(x.label) + (x.verified ? '' : ' <span class="wp-chip prov" style="margin-left:4px">provisional</span>') + '</td><td class="num">' + _mareTxt(x.mare) + '</td><td>' + (isS ? '<span class="wp-hint" style="margin:0">selected</span>' : '<button type="button" class="btn btn-secondary wp-use rp-skip" data-act="pvtusevisc" data-d="' + _esc(x.muod) + '" data-l="' + _esc(x.muo) + '">Use</button>') + '</td></tr>'; }).join('') + '</tbody></table></div></div>');
+            vis.map(function (x, i) { var isS = x.muod === cr.muod && x.muo === cr.muo; return '<tr' + (isS ? ' class="wp-sel"' : '') + '><td>' + (i === 0 ? '★ ' : '') + _esc(x.label) + (x.verified ? '' : ' <span class="wp-chip prov" style="margin-left:4px">provisional</span>') + '</td><td class="num">' + _mareTxt(x.mare) + '</td><td>' + (isS ? '<span class="wp-hint" style="margin:0">selected</span>' : '<button type="button" class="wts-b wp-use rp-skip" data-act="pvtusevisc" data-d="' + _esc(x.muod) + '" data-l="' + _esc(x.muo) + '">Use</button>') + '</td></tr>'; }).join('') + '</tbody></table></div></div>');
         var ht = _byId('wp_pvtmtab'); if (ht) ht.innerHTML = out.join('') + '</div>';
     }
     function _pvtmCurve(match) {
@@ -2197,8 +2281,8 @@
                 if (g.gas90) row('Lift gas for 90 % of the gain', _u(g.gas90.qinj, qc[0], 0, qc[1]));
             }
             var warn = g ? (g.warnings || []).map(function (w) { return _vHtml({ st: w.sev === 'info' ? 'info' : 'warn', t: (w.sev === 'info' ? 'ℹ ' : '⚠ ') + w.msg }); }).join('') : '';
-            var btns = g && g.optimum && _glOn() ? '<div class="wp-btns rp-skip"><button type="button" class="btn btn-primary" data-act="glopt" data-v="' + g.optimum.qinj + '" data-prov="the optimum">Use the optimum</button>' +
-                (g.economic && g.economic.rule === 'slope' && g.economic.qinj !== g.optimum.qinj ? '<button type="button" class="btn btn-secondary" data-act="glopt" data-v="' + g.economic.qinj + '" data-prov="the economic point">Use the economic point</button>' : '') + '</div>' : '';
+            var btns = g && g.optimum && _glOn() ? '<div class="wp-btns rp-skip"><button type="button" class="wts-b" data-act="glopt" data-v="' + g.optimum.qinj + '" data-prov="the optimum">Use the optimum</button>' +
+                (g.economic && g.economic.rule === 'slope' && g.economic.qinj !== g.optimum.qinj ? '<button type="button" class="wts-b" data-act="glopt" data-v="' + g.economic.qinj + '" data-prov="the economic point">Use the economic point</button>' : '') + '</div>' : '';
             box.innerHTML = (g && g.stale ? '<div class="wp-stalechip" role="status">Curve from the previous inputs — re-run the performance curve</div>' : '') +
                 (rows.length ? '<div class="rbox"><div class="rbox-title">Gas-lift quick look</div>' + rows.join('') + '</div>' : '') + warn + btns;
         }
@@ -2264,9 +2348,24 @@
     }
 
     // Traverse / loading / choke / sensitivity / bean schedule card
+    // the plots of the sensitivity and of the bean schedule (step ⑦): only there once there is a result
+    function _sensSpec(T) {
+        if (ST.sens && ST.sens.two) return _sens2Spec(T);
+        var s = ST.sens, cs = (s && s.cases) || [], rc = _rateCat(), pts = cs.map(function (c) { return [_sensDv(s.key, +_sensVal(c)), _dv(c.R && c.R.q, rc[0])]; }).filter(function (p) { return _fin(p[0]) && _fin(p[1]); });
+        return { key: 'sens:' + (s && s.key), aspect: 0.55, minH: 220, maxH: 380, w: 640, readout: 'x', x: { label: _sensVarLabel(s && s.key), short: 'x' }, y: { label: 'Rate (' + _lab(rc[0], rc[1]) + ')', min: 0, short: 'q' },
+                 series: [{ key: 'q', label: 'Operating rate', color: T.accent, pts: pts }, { key: 'qp', label: '', legend: false, kind: 'points', color: T.accent, pts: pts }],
+                 markers: cs.filter(function (c) { return !(c.R && c.R.ok) || (c.R && c.R.stable === false); }).map(function (c) { return { x: _sensDv(s.key, +_sensVal(c)), y: c.R && c.R.ok ? _dv(c.R.q, rc[0]) : 0, kind: 'hollow', color: T.red, label: c.R && c.R.ok ? 'unstable' : 'no flow' }; }).filter(function (m) { return _fin(m.x); }) };
+    }
+    function _beanSpec(T) {
+        var bs = (ST.beans && Array.isArray(ST.beans.rows)) ? ST.beans.rows : [], rc = _rateCat(), pts = bs.map(function (b) { return [b.bean, _dv(b.q, rc[0])]; }).filter(function (p) { return _fin(p[1]); });
+        return { key: 'beans', aspect: 0.55, minH: 220, maxH: 380, w: 640, readout: 'x', x: { label: 'Bean (/64 in)', short: 'bean' }, y: { label: 'Rate (' + _lab(rc[0], rc[1]) + ')', min: 0, short: 'q' },
+                 series: [{ key: 'q', label: 'Rate', color: T.accent, pts: pts }, { key: 'qp', label: '', legend: false, kind: 'points', color: T.accent, pts: pts }],
+                 markers: bs.filter(function (b) { return b.stable === false && _fin(b.q); }).map(function (b) { return { x: b.bean, y: _dv(b.q, rc[0]), kind: 'hollow', color: T.red }; }) };
+    }
+    function _studyPlot(id, wrap, on, spec) { var w = _byId(wrap), cv = _byId(id), V = G.WTS_wp_view; if (w && w.classList) { w.classList.toggle('wp-off', !on); } if (on && cv && V) V.chart(cv, spec(V.theme())); }
     function _renderTraverseCard() {
         var cv = _byId('wp_cv_tr'), V = G.WTS_wp_view; if (!cv || !V) return;
-        var tab = _plots().trTab || 'traverse', T = V.theme(), dax = _plots().depth === 'md' ? 'md' : 'tvd';
+        var tab = /^(corr|map|loading|choke)$/.test(_plots().trTab || '') ? _plots().trTab : 'traverse', T = V.theme(), dax = _plots().depth === 'md' ? 'md' : 'tvd';
         Array.prototype.forEach.call(document.querySelectorAll('#wp_trtabs button'), function (b) { if (b.classList) b.classList.toggle('on', b.getAttribute('data-tab') === tab); b.setAttribute('aria-pressed', b.getAttribute('data-tab') === tab ? 'true' : 'false'); });
         Array.prototype.forEach.call(document.querySelectorAll('#wp_depthseg button'), function (b) { if (b.classList) b.classList.toggle('on', b.getAttribute('data-depth') === dax); });
         var seg = _byId('wp_depthseg'); if (seg && seg.classList) seg.classList.toggle('wp-off', !(tab === 'traverse' || tab === 'loading' || tab === 'corr'));
@@ -2288,24 +2387,6 @@
                      empty: (ST.M && !_isGasType(ST.M.fluid.type)) ? 'Liquid loading applies to gas and gas-condensate wells.' : 'The loading profile appears after a solve.' };
         } else if (tab === 'choke') {
             spec = _chokeSpec(T);
-        } else if (tab === 'sens' && ST.sens && ST.sens.two) {
-            spec = _sens2Spec(T);
-        } else if (tab === 'sens') {
-            var s = ST.sens, cs = (s && s.cases) || [], rc = _rateCat();
-            spec = { key: 'sens:' + (s && s.key), aspect: 0.55, minH: 220, maxH: 380, w: 640, readout: 'x',
-                     x: { label: _sensVarLabel(s && s.key), short: 'x' }, y: { label: 'Rate (' + _lab(rc[0], rc[1]) + ')', min: 0, short: 'q' },
-                     series: [{ key: 'q', label: 'Operating rate', color: T.accent, pts: cs.map(function (c) { return [_sensDv(s.key, +_sensVal(c)), _dv(c.R && c.R.q, rc[0])]; }).filter(function (p) { return _fin(p[0]) && _fin(p[1]); }) },
-                              { key: 'qp', label: '', legend: false, kind: 'points', color: T.accent, pts: cs.map(function (c) { return [_sensDv(s.key, +_sensVal(c)), _dv(c.R && c.R.q, rc[0])]; }).filter(function (p) { return _fin(p[0]) && _fin(p[1]); }) }],
-                     markers: cs.filter(function (c) { return !(c.R && c.R.ok) || (c.R && c.R.stable === false); }).map(function (c) { return { x: _sensDv(s.key, +_sensVal(c)), y: c.R && c.R.ok ? _dv(c.R.q, rc[0]) : 0, kind: 'hollow', color: T.red, label: c.R && c.R.ok ? 'unstable' : 'no flow' }; }).filter(function (m) { return _fin(m.x); }),
-                     empty: 'Run a sensitivity (step ⑤) to see the rate against the parameter.' };
-        } else if (tab === 'beans') {
-            var bs = (ST.beans && Array.isArray(ST.beans.rows)) ? ST.beans.rows : [], rc2 = _rateCat();
-            spec = { key: 'beans', aspect: 0.55, minH: 220, maxH: 380, w: 640, readout: 'x',
-                     x: { label: 'Bean (/64 in)', short: 'bean' }, y: { label: 'Rate (' + _lab(rc2[0], rc2[1]) + ')', min: 0, short: 'q' },
-                     series: [{ key: 'q', label: 'Rate', color: T.accent, pts: bs.map(function (b) { return [b.bean, _dv(b.q, rc2[0])]; }).filter(function (p) { return _fin(p[1]); }) },
-                              { key: 'qp', label: '', legend: false, kind: 'points', color: T.accent, pts: bs.map(function (b) { return [b.bean, _dv(b.q, rc2[0])]; }).filter(function (p) { return _fin(p[1]); }) }],
-                     markers: bs.filter(function (b) { return b.stable === false && _fin(b.q); }).map(function (b) { return { x: b.bean, y: _dv(b.q, rc2[0]), kind: 'hollow', color: T.red }; }),
-                     empty: 'Run the bean schedule (step ⑤) to see the rate at each bean.' };
         } else {
             var prof = (ok && R.traverse && R.traverse.profile) || [], dk = function (r) { return _dv(dax === 'md' ? r.md : (_fin(r.tvd) ? r.tvd : r.md), 'length'); };
             var hb = [], last = null;
@@ -2562,7 +2643,7 @@
                 '<td class="num">' + (_fin(r.dpEl) ? _fmt(_dv(r.dpEl, 'pressure'), 0) + ' / ' + _fmt(_dv(r.dpF, 'pressure'), 0) : '—') + '</td>' +
                 '<td>' + _patStrip(r) + '<span class="wp-u">' + _esc(r.patterns.join(', ')) + '</span></td>' +
                 '<td class="num">' + (o ? (o.ok ? _fmt(_dv(o.q, rc[0]), 0) + (o.stable ? '' : ' ⚠') : '<span title="' + _esc(o.msg || '') + '">no flow</span>') : '·') + '</td>' +
-                '<td class="rp-skip">' + (r.sel ? '<span class="wp-chip">in use</span>' : '<button type="button" class="btn btn-secondary wp-use" data-act="usecorr" data-v="' + _esc(r.key) + '" aria-label="Use ' + _esc(r.label) + '">Use</button>') + '</td></tr>';
+                '<td class="rp-skip">' + (r.sel ? '<span class="wp-chip">in use</span>' : '<button type="button" class="wts-b wp-use" data-act="usecorr" data-v="' + _esc(r.key) + '" aria-label="Use ' + _esc(r.label) + '">Use</button>') + '</td></tr>';
         }).join('');
         if (C.cf) [['tz', 'Average T-Z (closed form)'], ['cs', 'Cullender-Smith (closed form)']].forEach(function (x) {
             var c = C.cf[x[0]]; if (!c) return;
@@ -2570,7 +2651,7 @@
             rows += '<tr class="wp-cf"><td><span class="wp-cdot" style="background:' + (x[0] === 'cs' ? 'var(--text)' : 'var(--text3)') + '"></span>' + x[1] + ' <span class="wp-chip prov" title="' + _esc(PROVISIONAL_TXT) + '">provisional</span></td><td class="num">' + _fmt(_dv(c.pwf, 'pressure'), 0) + '</td><td class="num">' + (_fin(d) ? (d >= 0 ? '+' : '') + _fmt(_dv(d, 'pressure'), 0) : '—') + '</td><td colspan="3" class="wp-hint" style="margin:0">gas phase only, cross-check</td><td class="rp-skip"></td></tr>';
         });
         h.innerHTML = chips + '<div class="wp-tw"><table class="dtable wp-cmpt"><thead><tr><th>Correlation</th><th>BHP (' + _lab('pressureA', 'psia') + ')</th><th>Δ vs selected</th><th>Gravity / friction Δp</th><th>Flow pattern along the well (top → bottom)</th><th>Own op. rate (' + _lab(rc[0], rc[1]) + ')</th><th class="rp-skip"></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-            '<div class="wp-btns rp-skip"><button type="button" class="btn btn-secondary" data-act="corrop">' + (O ? 'Re-run' : 'Find') + ' the operating point of each correlation</button></div>' +
+            '<div class="wp-btns rp-skip"><button type="button" class="wts-b" data-act="corrop">' + (O ? 'Re-run' : 'Find') + ' the operating point of each correlation</button></div>' +
             '<div class="wp-hint">Each correlation is marched down the surveyed path from the solved wellhead pressure at the operating rate (hydrostatic on TVD, friction on MD). Provisional correlations have no verified published example yet. The operating points appear on the system plot as diamonds in the colours of this table.</div>';
     }
     // v4.5 WP21: the map switch — the Ros map (Duns & Ros regions, A2) or the map of Aziz-Govier-Fogarasi, Mukherjee-Brill or the
@@ -2835,7 +2916,7 @@
                 _heatSvg(R);
         } else if (_heatAsked(M)) html += '<div class="wp-v info">' + (R && R.ok && R.heat && R.heat.fallback ? '⚠ The ' + (M.well.heat.mode === 'enthalpy' ? 'enthalpy balance' : 'relaxation model') + ' needs a geotherm (the surface temperature and the reservoir temperature, or geothermal points): the linear profile is used.' : 'ℹ The relaxation profile appears after a solve (it depends on the rate).') + '</div>';
         var tests = ((M && M.tests) || []).filter(function (t) { return t.use !== false && _fin(+t.tht_F); });
-        html += '<div class="wp-btns rp-skip"><button type="button" class="btn btn-secondary" data-act="fitU"' + (tests.length ? '' : ' disabled title="Add a production test with a wellhead temperature (step ⑥)"') + '>Fit U to the test THT' + (tests.length > 1 ? 's' : '') + '</button></div>';
+        html += '<div class="wp-btns rp-skip"><button type="button" class="wts-b" data-act="fitU"' + (tests.length ? '' : ' disabled title="Add a production test with a wellhead temperature (step ⑥)"') + '>Fit U to the test THT' + (tests.length > 1 ? 's' : '') + '</button></div>';
         var uf = _ufitHtml();
         var hb = _byId('wp_heatbox'); if (hb) hb.innerHTML = html + uf;
         var h6 = _byId('wp_ufit6'); if (h6) h6.innerHTML = uf;
@@ -2916,7 +2997,7 @@
         if (f.ok && _fin(f.U)) {
             var ur = f.uRange || [f.U, f.U];
             out += _vHtml({ st: 'ok', t: '✓ U ' + _u(f.U, 'heatTransferCoef', 2, 'Btu/hr·ft²·°F') + (f.n > 1 ? ' (geometric mean of ' + f.n + ' tests, range ' + _fmt(_dv(ur[0], 'heatTransferCoef'), 2) + '–' + _fmt(_dv(ur[1], 'heatTransferCoef'), 2) + ')' : '') + ' reproduces the measured THT (1-D Brent on ln U' + ((f.rows || []).some(function (r) { return r.model === 'enthalpy'; }) ? ', with the J-T, gravity and kinetic source' : '') + ') — provisional.' }) +
-                '<div class="wp-btns rp-skip"><button type="button" class="btn btn-primary" data-act="adoptU" data-v="' + (+f.U.toPrecision(4)) + '">Use U = ' + _esc(_fmt(_dv(f.U, 'heatTransferCoef'), 2)) + '</button></div>';
+                '<div class="wp-btns rp-skip"><button type="button" class="wts-b" data-act="adoptU" data-v="' + (+f.U.toPrecision(4)) + '">Use U = ' + _esc(_fmt(_dv(f.U, 'heatTransferCoef'), 2)) + '</button></div>';
         }
         return out;
     }
@@ -2929,24 +3010,24 @@
         st[1] = (gas ? _fin(M.fluid.sgg) : (_fin(M.fluid.api) && _fin(M.fluid.gor))) ? ((ST.F && ST.F.validity || []).some(function (v) { return v.inRange === false; }) ? 'warn' : 'ok') : 'none';
         st[2] = _fin(M.res.pr) ? ((ST.I && ST.I.ok) ? 'ok' : (_isStub(ST.I) ? 'warn' : 'fail')) : 'none';
         st[3] = (M.well.survey.length >= 2 && M.well.strings.length) ? ((ST.W && ST.W.ok) ? ((ST.W.warnings || []).length ? 'warn' : 'ok') : (_isStub(ST.W) ? 'warn' : 'fail')) : 'none';
-        st[4] = 'ok';
-        st[5] = (R && R.ok) ? (_verdicts().some(function (v) { return v.st === 'fail'; }) ? 'fail' : _verdicts().some(function (v) { return v.st === 'warn'; }) ? 'warn' : 'ok') : (R && !_isStub(R) ? 'fail' : 'none');
+        st[4] = M.lift && M.lift.type !== 'none' ? (R && R.ok ? 'ok' : 'warn') : 'none';
+        st[5] = (R && R.ok) ? (_verdicts().some(function (v) { return v.st === 'fail'; }) ? 'fail' : _verdicts().some(function (v) { return v.st === 'warn'; }) ? 'warn' : 'ok') : (R && !_isStub(R) && !_blank(M) ? 'fail' : 'none');
         st[6] = M.tests.length ? (ST.match ? 'ok' : 'warn') : 'none';
-        st[7] = (R && R.ok) ? 'ok' : 'none';
+        st[7] = 'none';
+        st[8] = Object.keys(STAB).concat(STUDIES.map(function (x) { return x[0]; })).some(function (k) { return _hasStudy(k); }) ? 'ok' : 'none';
         return st;
     }
     var DOT_TXT = { ok: 'complete', warn: 'has warnings', fail: 'has a failed check', none: 'not started' };
     function _renderDots() {
-        var s = _stepStatus(), vs = null;
+        var s = _stepStatus(), vs = null; if (!FR.P) return;
         STEPS.forEach(function (x) {
-            var d = _byId('wp_dot_' + x.n), st = s[x.n] || 'none'; if (d) d.className = 'wp-dot ' + st;
-            var t = DOT_TXT[st];
+            var st = s[x.n] || 'none', t = DOT_TXT[st];
             if (x.n === 5 && (st === 'fail' || st === 'warn')) { vs = vs || _verdicts(); var nf = vs.filter(function (v) { return v.st === st; }).length; t = nf + ' check' + (nf === 1 ? '' : 's') + (st === 'fail' ? ' failed' : ' with a warning'); }
-            var sr = _byId('wp_dotsr_' + x.n); if (sr) sr.textContent = ' — ' + t;
-            var b = document.querySelector ? document.querySelector('#wp_steps [data-step="' + x.n + '"]') : null;
-            if (b && b.setAttribute) b.setAttribute('title', CIRC[x.n] + ' ' + x.label + ' — ' + t);
+            FR.P.mark(String(x.n), { ok: 'ok', warn: 'warn', fail: 'bad' }[st] || null, t);
         });
+        _badge();
     }
+    function _badge() { if (!FR.V || !FR.V.badge) return; var n = _verdicts().filter(function (v) { return v.st === 'fail' || v.st === 'warn'; }).length; FR.V.badge('checks', ST.R && ST.R.ok ? n : 0); }
     function _renderNotes() {
         var h = _byId('wp_notesbox'); if (!h) return;
         var M = ST.M, gas = M && _isGasType(M.fluid.type), user = '';
@@ -2967,20 +3048,182 @@
             (user ? '<div><b>Notes</b> ' + _esc(user) + '</div>' : '');
     }
 
-    // ── steps ─────────────────────────────────────────────────────────────────
-    function _goStep(n, scroll) {
-        n = (n >= 1 && n <= 7) ? n : 1;
-        STEPS.forEach(function (x) {
-            var s = _byId('wp_step_' + x.n); if (s) s.style.display = (x.n === n) ? '' : 'none';
-            var b = document.querySelector ? document.querySelector('#wp_steps [data-step="' + x.n + '"]') : null; if (b) { if (b.classList) b.classList.toggle('active', x.n === n); b.setAttribute('aria-current', x.n === n ? 'step' : 'false'); }
-        });
-        _prefSet('wtspref_wp_step', n);
-        if (n === 2 || n === 1) _renderStepResults();
-        if (scroll) { var s2 = _byId('wp_step_' + n); if (s2 && s2.scrollIntoView) { try { s2.scrollIntoView({ block: 'start', behavior: _reduced() ? 'auto' : 'smooth' }); } catch (e) { /* ignore */ } } }
+    // ── the page frame (6.5) ──────────────────────────────────────────────────
+    // Left: the inputs of the open step, its parts as small tabs. Right: one result at a time; every step keeps the view the user picked last.
+    // Every part stands in the page all the time (closed = height 0), so the report and the autosave do not depend on what is open.
+    // The number of a step: goStep(1 to 7) as before; ⑦ Studies is 8, and Report, which stands last, keeps 7.
+    var FR = { P: null, subs: {}, sub: {}, V: null, vk: '', view: {}, step: 1, narrow: false, side: null, strip: null, note: '' };
+    function _kit() { return G.WTS_ui && typeof G.WTS_panes === 'function' && typeof document !== 'undefined' ? G.WTS_ui : null; }
+    function _state() {
+        var type = (_byId('wp_ftype') || {}).value || 'oil', model = (_byId('wp_ipr') || {}).value || 'pi', m = _iprModels().filter(function (x) { return x.key === model; })[0];
+        return { type: type, gas: _isGasType(type), lift: (_byId('wp_lift') || {}).value || 'none', mode: (_byId('wp_mode') || {}).value || 'rate', tkind: (_byId('wp_tkind') || {}).value || 'bean', choke: !!(_byId('wp_choke') || {}).checked, layers: !!(m && m.needs.indexOf('layers') !== -1), rv: (_byId('wp_rvmode') || {}).value === 'table' };
     }
+    function _subTabs(n) {
+        var z = _state(), has = function (e) { return !!(G.WTS_wellperf_ext || {})[e]; };
+        if (n === 1) return [['fluid', 'Fluid'], ['pvt', 'PVT correlations']].concat(z.gas ? [['condensate', 'Condensate']] : [['labmatch', 'Lab match'], ['emulsion', 'Emulsion']]);
+        if (n === 2) return [['inflow', 'Inflow']].concat(z.layers ? [['layers', 'Layers']] : []);
+        if (n === 3) return [['survey', 'Survey'], ['strings', 'Strings, perforations'], ['temp', 'Temperature']].concat(has('integrity') ? [['annuli', 'Annuli']] : [], has('plan') ? [['plan', 'Path plan']] : []);
+        if (n === 4) return (z.lift === 'gaslift' ? [['gaslift', 'Quick look'], ['gldesign', 'Valve design'], ['gldiag', 'Diagnosis']] : z.lift === 'esp' ? [['esp', 'Pump and motor'], ['curve', 'Pump curve'], ['espfreq', 'Frequency']] : [['natural', 'Natural flow']]).concat([['screen', 'Screening']]);
+        if (n === 5) return [['surface', 'Surface'], ['corr', 'Correlations'], ['numerics', 'Numerics, ratings']];
+        if (n === 6) return [['match', 'Comparison'], ['tune', 'Tuning']];
+        if (n === 7) return [['notes', 'Notes'], ['tables', 'Lift-curve tables'], ['pvttab', 'PVT table']];
+        return STUDIES;
+    }
+    var OWN = { '1:fluid': ['pvt', 'Properties'], '1:pvt': ['pvt', 'Properties'], '1:labmatch': ['lab', 'Lab match'], '1:emulsion': ['emul', 'Viscosity'], '1:condensate': ['cond', 'Condensate'], '2:inflow': ['ipr', 'Inflow'], '2:layers': ['ipr', 'Inflow'],
+                '3:temp': ['segs', 'Flow segments'], '3:annuli': ['integ', 'Limits'], '3:plan': ['plan', 'Path plan'], '4:gaslift': ['lift', 'Lift curve'], '4:gldesign': ['valves', 'Valves'], '4:gldiag': ['valves', 'Valves'], '4:esp': ['esp', 'Pump'], '4:curve': ['esp', 'Pump'], '4:espfreq': ['espf', 'Rate and frequency'],
+                '4:screen': ['screen', 'Screening'], '6:match': ['match', 'Comparison'], '6:tune': ['tune', 'Tuning'], '7:tables': ['tables', 'Lift-curve tables'], '7:pvttab': ['pvt', 'Properties'], '8:glpc': ['lift', 'Result'], '8:espf': ['espf', 'Result'] };
+    var START = { '3:survey': 'well', '3:strings': 'well', '5:corr': 'prof' };
+    function _viewTabs(n, sub) {
+        var own = OWN[n + ':' + sub] || (n === 8 ? ['r_' + sub, 'Result'] : n === 5 && sub === 'surface' && _state().tkind === 'tubingId' && /design|pressure/.test(_state().mode) ? ['r_tub', 'Tubing sizes'] : null);
+        if (own && own[0] === 'cond' && !_state().rv) own = null;
+        return (own ? [own] : []).concat([['sys', 'System plot'], ['well', 'Well'], ['prof', 'Profile'], ['checks', 'Checks'], ['det', 'Details']]);
+    }
+    function _studyWhy(k) { var z = _state(); return k === 'glpc' && z.lift !== 'gaslift' ? 'Only with gas lift (step ④)' : k === 'espf' && z.lift !== 'esp' ? 'Only with an ESP (step ④)' : ''; }
+    function _hasStudy(k) {
+        var sx = ((G.WTS_wellperf_ext || {}).studies || {}), S0 = G.WTS_state && G.WTS_state.wellperf;
+        if (k === 'glpc') return !!ST.gl; if (k === 'sens') return !!(ST.sens && ST.sens.ok !== false); if (k === 'beans') return !!(ST.beans && (ST.beans.rows || []).length); if (k === 'tub') return !!(ST.design && ST.design.rows);
+        if (k === 'wells') return !!(S0 && S0.wells); if (k === 'wcd' || k === 'espf') { var e = _byId(k === 'wcd' ? 'wpv_wcd_rbox' : 'wpe_sweep'); return !!(e && (k === 'wcd' || e.innerHTML)); }
+        return typeof sx.has === 'function' ? !!sx.has(k) : false;
+    }
+    function _mountSubs(n) {
+        var host = _byId('wp_subs_' + n), sec = _byId('wp_step_' + n), L, sig, old = FR.subs[n]; if (!host || !sec) return;
+        L = _subTabs(n); sig = L.map(function (x) { return x[0]; }).join(); if (old && old.sig === sig) { if (n === 8) old.P.refresh(); return; }
+        if (old) old.P.destroy();
+        var o = { sig: sig }; FR.subs[n] = o;
+        o.P = G.WTS_panes(sec, { key: 'wellperf_s' + n, attr: 'data-wts-sub', sub: true, label: 'Parts of ' + _stepName(n), host: host, start: L[0][0],
+            tabs: L.map(function (x) { return n === 8 ? { id: x[0], label: x[1], el: sec.querySelector('#wp_stl [data-st="' + x[0] + '"]'), help: 'wellperf/st-' + x[0], when: function () { return !_studyWhy(x[0]); }, why: _studyWhy(x[0]) || 'Not for this well' } : { id: x[0], label: x[1], help: 'wellperf/' + x[0] }; }),
+            onOpen: function (id) { FR.sub[n] = id; if (n === 8 && STAB[id]) _plotsSet({ stTab: id }); if (FR.step === n) { _mountViews(); _mainBtn(); if (n === 8 && STAB[id]) _ext('render', false); } } });
+    }
+    function _stepName(n) { return (STEPS.filter(function (x) { return x.n === n; })[0] || {}).label || ''; }
+    function _mountViews() {
+        var n = FR.step, sub = FR.sub[n] || '', k = n + ':' + sub, out = _byId('wp_out'), host = _byId('wp_vrow'), L = _viewTabs(n, sub), sig = k + '|' + L.map(function (x) { return x[0]; }).join(); if (!out || !host || (FR.V && FR.vk === sig)) return;
+        if (FR.V) FR.V.destroy(); FR.V = null; FR.vk = sig;
+        FR.V = G.WTS_panes(out, { key: 'wellperf_v', attr: 'data-wts-view', sub: true, label: 'Results', host: host, remember: false, first: FR.view[k] || START[k] || L[0][0], tabs: L.map(function (x) { return { id: x[0], label: x[1], help: 'wellperf/v-' + x[0].replace(/^r_/, '') }; }),
+            onOpen: function (id, prev, P) { FR.view[k] = id; var b = _byId('wp_vbox'); if (b) { if (b.setAttribute) b.setAttribute('data-v', id.replace(/^r_.*/, 'r')); b.scrollTop = 0; } if (prev || FR.V) _refit(); } });
+        _badge(); _emptyNote(); _refit();
+    }
+    // a view that has nothing to show says why, and where the result comes from
+    function _emptyNote() {
+        var h = _byId('wp_empty'), id = FR.V ? FR.V.id() : '', k = id.indexOf('r_') === 0 ? id.slice(2) : { lift: 'glpc', espf: 'espf' }[id], t = '';
+        if (h) { if (k && !STAB[k] && !_hasStudy(k) && id !== 'lift') t = 'Nothing calculated yet: press the orange button at the top right.'; else if (id === 'tables' && !(G.WTS_wp_tables && G.WTS_wp_tables.state && (G.WTS_wp_tables.state() || {}).T)) t = 'No table yet: check the axes on the left and press Run lift table.'; else if (id === 'plan' && !(ST.M && ST.M.plan)) t = 'No plan yet: Build-hold or S-well on the left starts one.'; else if (id === 'match' && !ST.match) t = 'Nothing compared yet: enter a test in the table above and press Compare and QC.'; else if (id === 'tune' && !ST.tune) t = 'Not tuned yet: the tests need a gauge depth and a gauge pressure.';
+            if (h.textContent !== t) h.textContent = t; h.hidden = !t; }
+    }
+    function _mountFrame() {
+        var U = _kit(), root = _byId('wp_root'), b; if (!U || !root) return;
+        FR = { P: null, subs: {}, sub: {}, V: null, vk: '', view: FR.view || {}, step: 1, narrow: false, side: null, strip: null, note: '' };
+        if (_prefGet('wtspref_tab_wellperf', null) == null) { var was = +_prefGet('wtspref_wp_step', 0); if (was >= 1 && was <= 7) _prefSet('wtspref_tab_wellperf', was); }      // the step remembered by 6.4
+        FR.strip = U.strip(_byId('wp_strip'), { keys: ['wp_pr', 'wp_bean', 'wp_thp', 'wp_psep'] });
+        if (U.markOnPress) U.markOnPress(_byId('wp_in'));
+        if (G.WTS_wp_view) G.WTS_wp_view.fit = _fitCanvas;
+        U.menu(_byId('wp_takeb'), _byId('wp_takep'), { rows: function () { return G.WTS_takeFrom ? G.WTS_takeFrom.menu('wellperf') : []; } });
+        U.menu(_byId('wp_sendb'), _byId('wp_sendp'), { rows: function () { return [
+            { label: 'Well Dynamics', hint: 'play this well in time', why: G.WTS_calcRegistry && G.WTS_calcRegistry.welldyn ? null : 'Not in this version', run: function () { _act('welldyn'); } },
+            { label: 'Casing & Integrity', hint: 'load cases, annulus pressure', why: G.WTS_calcRegistry && G.WTS_calcRegistry.integrity ? null : 'Not in this version', run: function () { _act('gointegrity'); } }]; } });
+        FR.exMenu = U.menu(_byId('wp_exb'), _byId('wp_exp'), {});
+        FR.P = G.WTS_panes(root, { key: 'wellperf', attr: 'data-wts-pane', label: 'Steps of the nodal analysis', panel: _byId('wp_in'), start: '1',
+            tabs: STEPS.map(function (x) { return { id: String(x.n), label: CIRC[x.n] + ' ' + x.label, el: root.querySelector('#wp_steps [data-step="' + x.n + '"]'), help: 'wellperf/' + x.sid }; }),
+            onOpen: function (id) { _onStep(+id); } });
+        _sides();
+    }
+    function _onStep(n) {
+        FR.step = n; if (FR.P) _prefSet('wtspref_wp_step', n);
+        STEPS.forEach(function (x) { var b = document.querySelector('#wp_steps [data-step="' + x.n + '"]'); if (b) b.setAttribute('aria-current', x.n === n ? 'step' : 'false'); });
+        var io = _byId('wp_io'); if (io && io.setAttribute) io.setAttribute('data-step-open', n);
+        _topRow(); _mountSubs(n); _mountViews(); _mainBtn();
+        if (n === 2 || n === 1) _renderStepResults();
+    }
+    // the test table of step ⑥ lies over both columns: they are lower by its height
+    function _topRow() { var io = _byId('wp_io'), t = _byId('wp_testrow'), h = FR.step === 6 && !FR.narrow && t ? (t.offsetHeight || 0) + 6 : 0; FR.top = h; if (io && io.style && io.style.setProperty) io.style.setProperty('--wp-top', h + 'px'); }
+    // too narrow for two columns: Inputs | Results in the tool row
+    function _sides() {
+        var U = _kit(), io = _byId('wp_io'), host = _byId('wp_sides'); if (!U || !io || !host) return;
+        var w = io.clientWidth || 1200, nr = w < 790; if (nr === FR.narrow && (FR.side || !nr)) return;
+        FR.narrow = nr; if (io.classList) io.classList.toggle('is-narrow', nr);
+        if (nr && !FR.side) FR.side = G.WTS_panes(io, { key: 'wellperf_side', attr: 'data-wts-side', sub: true, label: 'Inputs or results', host: host, remember: false, start: 'in', tabs: [{ id: 'in', label: 'Inputs', help: 'wellperf/sides' }, { id: 'out', label: 'Results', help: 'wellperf/sides' }], onOpen: function () { if (FR.side) _refit(); } });
+        else if (!nr && FR.side) { FR.side.destroy(); FR.side = null; }
+        _renderKpis(); _refit();
+    }
+    function _showOut() { if (FR.side && FR.side.id() !== 'out') FR.side.open('out'); }
+    // a view of the right side; when the open step has no tab for it the system plot stays
+    function _openView(id) {
+        var p = String(id || '').split(':'); if (!FR.V) return;
+        if (p[1]) { _plotsSet({ trTab: p[1] }); _renderTraverseCard(); }
+        if (FR.V.ids().indexOf(p[0]) < 0) p[0] = p[0] === 'esp' ? 'checks' : 'sys';
+        FR.V.open(p[0]); _showOut();
+    }
+    function _reveal(id) {
+        var e = _byId(id), P = G.WTS_panes; if (!e) return; if (/^wp_tbl_/.test(id)) e = e.querySelector('input,select') || e;
+        if (P && P.reveal) P.reveal(e, { focus: true, ring: true }); else if (e.focus) e.focus();
+    }
+    // the plots take the height that is left (WTS_wp_view asks for every canvas of this page): below = what stands under it in its card, part = its share when two plots share a view
+    var FIT = { wp_cv_sys: { below: 52 }, wp_cv_tr: { below: 40 }, wp_cv_pvt: { part: 0.62, min: 230 }, wp_cv_ipr: { below: 60 }, wp_cv_iprs: { part: 0.6 }, wp_cv_glpc: { part: 0.6, min: 280 }, wp_cv_gldepth: { part: 0.36, min: 150 }, wp_cv_emul: { below: 70 }, wp_cv_rv: { part: 0.5 }, wp_cv_rvd: { part: 0.5 },
+                wp_cv_pvtm: { part: 0.55 }, wp_cv_sens: { part: 0.6 }, wp_cv_beans: { part: 0.55 }, wp_cv_tub: { part: 0.5 }, wp_cv_match: { part: 0.7, min: 260 }, wp_cv_tune: { part: 0.7, min: 260 }, wp_cv_tobj: { part: 0.7, min: 220 }, wp_cv_st: { part: 0.66, min: 240 }, wp_cv_esp: { part: 0.62, min: 260 }, wp_cv_espf: { part: 0.45 },
+                wp_cv_glv: { part: 0.62, min: 280 }, wpv_pl_cv: { below: 6 } };
+    function _fitCanvas(cv) {
+        var U = _kit(), root = _byId('wp_root'), o = cv && FIT[cv.id]; if (!U || !o || !root || !root.contains || !root.contains(cv) || !(cv.clientWidth > 200)) return null;
+        if (cv.__fit && cv._wp && cv._wp.drag) return cv.__fit;      // the plot keeps its size while something in it is dragged
+        return (cv.__fit = _fitSize(cv, U, o));
+    }
+    function _fitSize(cv, U, o) {
+        if (FR.narrow) return { legend: 'row', h: Math.round(Math.max(o.min || 260, Math.min(460, cv.clientWidth * 0.8))) };
+        if (U.room(_byId('wp_vbox'), {}) < 120) return null;      // no real sizes (test harness, a printed page): the plot keeps its own
+        var free = U.room(_byId('wp_vbox'), {}) - 26 - (FR.top || 0), off = o.part ? 0 : Math.max(0, U.room(_byId('wp_vbox'), {}) - U.room(cv, {})) + (o.below || 0);
+        return { legend: 'row', h: Math.round(Math.max(o.min || 220, Math.min(o.max || 760, o.part ? free * o.part : free - off))) };
+    }
+    var refitN = 0;
+    function _refit() {
+        if (refitN || typeof G.requestAnimationFrame !== 'function') return;
+        refitN = G.requestAnimationFrame(function () { refitN = 0; if (_byId('wp_root')) _redrawAll(); });
+    }
+    function _redrawAll() {
+        var V = G.WTS_wp_view; if (!V) return; _topRow();
+        Object.keys(FIT).forEach(function (id) { var c = _byId(id); if (c && c.clientWidth > 0) V.redraw(c); });
+        _renderSchematic(); _renderLoss(); _ext('resize'); if (G.WTS_wp_wellsUi) G.WTS_wp_wellsUi.redraw();
+    }
+    // ── the one main button: its text and work follow the open tab. The run button of a tab stands in its markup (class wp-run, not shown) and is pressed from here ──
+    var RUN_OLD = { glpc: function () { return !ST.gl || ST.gl.stale; }, sens: function () { return !ST.sens || ST.sens.stale; }, beans: function () { return !ST.beans || ST.beans.stale; }, match: function () { return !ST.match || ST.matchKey !== _mkeyU(ST.M); }, tune: function () { return !ST.tune || ST.tuneKey !== _mkeyU(ST.M); },
+                    design: function () { return !ST.designAt || ST.designAt.key !== _mkey(ST.M); }, tubsize: function () { return !ST.designAt || ST.designAt.key !== _mkey(ST.M) || !(ST.design && ST.design.rows); }, pvtmatch: function () { return !ST.pvtm; } };
+    function _runBtn() {
+        var sec = _byId('wp_step_' + FR.step), sub = FR.sub[FR.step] || ''; if (!sec || !sec.querySelectorAll) return null;
+        return Array.prototype.filter.call(sec.querySelectorAll('.wp-run'), function (b) { var w = b.closest('[data-wts-sub]'); return (!w || w.getAttribute('data-wts-sub') === sub) && !b.closest('.wp-off'); })[0] || null;
+    }
+    function _mainInfo() {
+        var z = _state(), b, act, old, e;
+        if (ST.job) return { act: 'cancel', t: 'Cancel', stop: true };
+        b = _runBtn(); act = b ? (b.getAttribute('data-act') || b.getAttribute('data-lt')) : '';
+        if (ST.stale && act !== 'design') b = null;
+        if (b) {
+            old = RUN_OLD[act] ? RUN_OLD[act]() : null; if (old == null) { e = _ext('old', act).filter(function (x) { return x != null; }); old = e.length ? !!e[0] : false; }
+            if (act === 'design') return { src: b, t: 'Solve for ' + _targetTxt(), brief: 'Solve', hot: old };
+            return { src: b, t: (b.textContent || '').trim(), hot: old };
+        }
+        if (/design|pressure/.test(z.mode)) { var d = document.querySelector('#wp_step_5 [data-act="design"]'); if (d) return { src: d, t: 'Solve for ' + _targetTxt(), brief: 'Solve', hot: ST.stale || RUN_OLD.design() }; }
+        return { act: 'solve', t: 'Solve', hot: ST.stale || !(ST.R && ST.R.ok) };
+    }
+    function _targetTxt() { var M = ST.M, q = M && M.system.target ? M.system.target.q : null, rc = _rateCat(); return _fin(q) ? _u(q, rc[0], 0, rc[1]) : 'a rate'; }
+    function _mainBtn() {
+        var b = _byId('wp_solve'), U = _kit(), i; if (!b) return; i = _mainInfo(); FR.main = i;
+        if (U && U.text) U.text(b, i.t, i.brief); else b.textContent = i.t;
+        if (b.setAttribute) b.setAttribute('data-act', i.src ? 'main' : i.act);
+        if (b.classList) { b.classList.toggle('wts-b--main', !!i.hot); b.classList.toggle('wts-b--stop', !!i.stop); }
+        _emptyNote();
+    }
+    function _oldBox(id, old) {
+        var h = _byId(id), c = h && h.querySelector ? h.querySelector('.wts-oldchip') : null; if (!h || !h.classList) return; old = old && !!h.innerHTML;
+        h.classList.toggle('wts-old', old); if (old && !c) h.insertAdjacentHTML('afterbegin', '<div class="rp-skip"><span class="wts-oldchip">Inputs changed</span></div>'); else if (!old && c) c.parentNode.remove();
+    }
+    // the design belongs to the inputs it was made with
+    function _markDesign() { var old = !!(ST.designAt && ST.designAt.key !== _mkey(ST.M)); _oldBox('wp_design', old); _oldBox('wp_designmsg', old); _oldBox('wp_tubres', old); }
+    // ── steps ─────────────────────────────────────────────────────────────────
+    function _goStep(n) {
+        n = (n >= 1 && n <= 8) ? n : 1;
+        if (FR.P) FR.P.open(String(n)); else { FR.step = n; _prefSet('wtspref_wp_step', n); }
+    }
+    function _goSub(n, sub) { _goStep(n); if (sub && FR.subs[n] && FR.subs[n].P) FR.subs[n].P.open(sub); }
     function _syncUi() {
         var root = _byId('wp_root'); if (!root) return;
         _relabelUntagged();
+        _tqShow();
         var type = (_byId('wp_ftype') || {}).value || 'oil', gas = _isGasType(type), model = (_byId('wp_ipr') || {}).value || 'pi';
         var m = _iprModels().filter(function (x) { return x.key === model; })[0], need = m ? m.needs : [];
         var choke = !!(_byId('wp_choke') || {}).checked, mode = (_byId('wp_mode') || {}).value || 'rate', ck = (_byId('wp_ckcorr') || {}).value || 'gilbert';
@@ -3007,7 +3250,18 @@
         ['wp_corr_well', 'wp_corr_line'].forEach(function (id) { var sel = _byId(id); if (!sel || !sel.options) return; Array.prototype.forEach.call(sel.options, function (o) { if (o.value === 'gasTZ' || o.value === 'gasCS') { o.disabled = !gas; o.title = gas ? '' : 'Not applicable: a dry-gas method for gas wells only'; } }); });
         var ic = _byId('wp_iprchip'); if (ic) ic.innerHTML = m && m.verified === false ? '<span class="wp-chip prov">provisional</span>' : '';
         Object.keys(ST.prov).forEach(function (id) { var lab = root.querySelector('label[for="' + id + '"]'); if (lab && !lab.querySelector('.wp-chip')) lab.insertAdjacentHTML('beforeend', '<span class="wp-chip">' + _esc(ST.prov[id]) + '</span>'); });
-        _goStep(_step(), false);
+        _stripState();
+        if (FR.P) { [1, 2, 3, 4, 5, 6, 7, 8].forEach(function (n) { if (FR.subs[n] || n === FR.step) _mountSubs(n); }); _mountViews(); _mainBtn(); }
+    }
+    // the target rate stands in the line while something is solved for a rate
+    function _tqShow() { var e = _byId('wp_tq'), c = e && e.closest ? e.closest('.fg-item') : null, z = _state(); if (c && c.classList) c.classList.toggle('wp-off', !(/design|pressure/.test(z.mode) || (FR.step === 8 && FR.sub[8] === 'tub'))); }
+    // which cells of the line count now: hidden = not for this well; pale = it does not change the answer, and the tooltip says why
+    function _stripState() {
+        var st = _byId('wp_strip'), z = _state(); if (!st || !st.children) return;
+        Array.prototype.forEach.call(st.children, function (c) { if (c.classList && c.classList.contains('fg-item')) c.hidden = c.classList.contains('wp-off'); });
+        var why = { wp_psep: !z.choke ? 'The wellhead pressure is fixed: the separator does not count' : '', wp_pr: z.layers ? 'Each layer has its own pressure (step ② Reservoir, Layers)' : '', wp_bean: z.mode === 'max' ? 'Maximum rate: no choke' : /design/.test(z.mode) && z.tkind === 'bean' ? 'The bean is what is solved for' : '' };
+        Object.keys(why).forEach(function (id) { var e = _byId(id), c = e && e.closest ? e.closest('.fg-item') : null; if (!c || !c.classList) return; c.classList.toggle('is-off', !!why[id]); if (why[id]) c.setAttribute('title', why[id]); else c.removeAttribute('title'); });
+        if (FR.strip && FR.strip.layout) FR.strip.layout();
     }
 
     // ── jobs (design, bean schedule, sensitivity, comparison) ────────────────
@@ -3023,9 +3277,9 @@
         var box = _byId(boxId || 'wp_jobbox');
         if (!job || typeof job.step !== 'function') { if (box) box.innerHTML = _vHtml({ st: 'warn', t: '⚠ ' + ((job && (job.errors || [])[0]) || (label + ' is not available yet.')) }); return; }
         var cancelled = false; ST.job = { cancel: function () { cancelled = true; } };
-        var show = function (p, l) { if (box) box.innerHTML = '<div class="wp-v info">' + _esc(label + ' — ' + (l || 'running')) + ' <button type="button" class="btn btn-secondary" data-act="cancel" style="padding:3px 9px;margin-left:8px">Cancel</button></div><div class="wp-prog"><i style="width:' + Math.round(100 * (p || 0)) + '%"></i></div>'; };
-        show(0);
-        var fin = function (res, err) { ST.job = null; if (box) box.innerHTML = err ? _vHtml({ st: err.code === 'CANCELLED' ? 'info' : 'fail', t: (err.code === 'CANCELLED' ? 'ℹ ' + label + ' cancelled.' : '✗ ' + label + ' failed: ' + (err.message || err.code || err)) }) : ''; if (!err) { onDone(res); if (!cancelled && kind !== null && res && res.ok !== false) _jobDone(kind === undefined ? 'job' : kind, label); } };
+        var show = function (p, l) { _status(label + ' ' + Math.round(100 * (p || 0)) + ' %'); if (box) box.innerHTML = '<div class="wp-v info">' + _esc(label + ' — ' + (l || 'running')) + ' <button type="button" class="wts-b" data-act="cancel" style="padding:3px 9px;margin-left:8px">Cancel</button></div><div class="wp-prog"><i style="width:' + Math.round(100 * (p || 0)) + '%"></i></div>'; };
+        show(0); _mainBtn();
+        var fin = function (res, err) { ST.job = null; _status(err ? '' : label + ' done'); if (box) box.innerHTML = err ? _vHtml({ st: err.code === 'CANCELLED' ? 'info' : 'fail', t: (err.code === 'CANCELLED' ? 'ℹ ' + label + ' cancelled.' : '✗ ' + label + ' failed: ' + (err.message || err.code || err)) }) : ''; if (!err) { onDone(res); if (!cancelled && kind !== null && res && res.ok !== false) _jobDone(kind === undefined ? 'job' : kind, label); } _renderDots(); _renderKpis(); _mainBtn(); };
         var AI = G.PRiSM_autoInterp;
         if (AI && typeof AI.drive === 'function') {
             AI.drive(job, { shouldCancel: function () { return cancelled; }, onProgress: show }).then(function (r) { fin(r); }, function (e) { fin(null, e || { code: 'FAILED' }); });
@@ -3036,27 +3290,31 @@
     function _act(act, btn) {
         if (_ext('act', act, btn).some(Boolean)) return;
         var M = ST.M || _read();
+        if (act === 'main') { var src = FR.main && FR.main.src; if (src) { _showOut(); if (FR.step === 8 || /^(glpc|match|tune)$/.test(src.getAttribute('data-act') || '')) { var v0 = _viewTabs(FR.step, FR.sub[FR.step] || '')[0]; if (FR.V && v0) FR.V.open(v0[0]); } src.click(); } return; }
+        if (act === 'goto') { _reveal(btn.getAttribute('data-id')); return; }
+        if (act === 'corrall' || act === 'corrnone') { var inUse = (ST.R && ST.R.corr && ST.R.corr.well) || (M.system.corr && M.system.corr.well) || 'bb'; Array.prototype.forEach.call(document.querySelectorAll('#wp_corrset [data-corr]'), function (c) { c.checked = act === 'corrall' || c.getAttribute('data-corr') === inUse; }); return; }
         if (act === 'solve') { _solveNow(); return; }
         if (act === 'cancel') { if (ST.job) ST.job.cancel(); return; }
         if (/^wells/.test(act)) { if (G.WTS_wp_wellsUi) G.WTS_wp_wellsUi.act(act, btn); return; }       // B (WP28)
-        if (act === 'example') { _loadExample(btn.getAttribute('data-ex')); return; }
+        if (act === 'example') { _loadExample(btn.getAttribute('data-ex'), btn); return; }
         if (act === 'welldyn') { if (typeof G.WTS_nav === 'function') G.WTS_nav('welldyn'); return; }   // v4.6 cross-link (both pages read the one model)
         if (act === 'csv') { _csv(); return; }
         if (act === 'bu') { _importBuildup(); return; }
-        if (act === 'design') {
-            var tk = M.system.target.kind, q = M.system.target.q, tgt = {}; tgt[tk === 'thp' ? 'thp' : tk === 'tubingId' ? 'tubingId' : tk === 'qinj' ? 'qinj' : 'bean'] = q;
+        if (act === 'design' || act === 'tubsize') {
+            var tk = act === 'tubsize' ? 'tubingId' : M.system.target.kind, q = M.system.target.q, tgt = {}; tgt[tk === 'thp' ? 'thp' : tk === 'tubingId' ? 'tubingId' : tk === 'qinj' ? 'qinj' : 'bean'] = q;
             // the message sits next to the design button (review fix: it appeared in the Studies box of the other card)
-            var b0 = _byId('wp_designmsg');
-            if (!_fin(q)) { if (b0) b0.innerHTML = _vHtml({ st: 'warn', t: '⚠ Enter the target rate first.' }); return; }
+            var b0 = _byId(act === 'tubsize' ? 'wp_tubmsg' : 'wp_designmsg');
+            if (!_fin(q)) { if (b0) b0.innerHTML = _vHtml({ st: 'warn', t: '⚠ Enter the target rate first.' }); _tqShow(); _stripState(); if (btn) _reveal('wp_tq'); return; }
             if (b0) b0.innerHTML = '';
             _drive(_jobOf(_call('WTS_wp_system.designFor', M, tgt)), function (r) {
-                ST.design = r;
+                ST.design = r; ST.designAt = { key: _mkey(M), kind: tk, q: q }; _markDesign();
                 if (tk === 'tubingId' || (r && r.kind === 'tubingId')) { _renderTubDesign(); return; }
                 var b = _byId('wp_design');
-                if (b && tk === 'qinj' && r && r.ok) { b.innerHTML = _vHtml({ st: 'ok', t: '✓ Lift gas ' + _u(r.qinj, 'gasRateSmall', 0, 'Mscf/d') + ' gives the target rate.' }) + '<div class="wp-btns"><button type="button" class="btn btn-primary" data-act="glopt" data-v="' + Math.round(r.qinj) + '" data-prov="the design">Use this lift-gas rate</button></div>'; return; }
+                if (b && tk === 'qinj' && r && r.ok) { b.innerHTML = _vHtml({ st: 'ok', t: '✓ Lift gas ' + _u(r.qinj, 'gasRateSmall', 0, 'Mscf/d') + ' gives the target rate.' }) + '<div class="wp-btns"><button type="button" class="wts-b" data-act="glopt" data-v="' + Math.round(r.qinj) + '" data-prov="the design">Use this lift-gas rate</button></div>'; if (b0) b0.innerHTML = b.innerHTML; return; }
                 if (b) b.innerHTML = (r && r.ok) ? _vHtml({ st: 'ok', t: '✓ ' + (tk === 'thp' ? 'Wellhead pressure ' + _u(r.thp, 'pressureG', 0, 'psig') : 'Bean ' + _fmt(r.bean, 1) + '/64 in') + ' gives the target rate.' }) +
-                    '<div class="wp-btns"><button type="button" class="btn btn-primary" data-act="adopt" data-id="' + (tk === 'thp' ? 'wp_thp' : 'wp_bean') + '" data-v="' + (tk === 'thp' ? Math.round(r.thp) : Math.round(r.bean)) + '">Use this ' + (tk === 'thp' ? 'THP' : 'bean') + '</button></div>'
+                    '<div class="wp-btns"><button type="button" class="wts-b" data-act="adopt" data-id="' + (tk === 'thp' ? 'wp_thp' : 'wp_bean') + '" data-v="' + (tk === 'thp' ? Math.round(r.thp) : Math.round(r.bean)) + '">Use this ' + (tk === 'thp' ? 'THP' : 'bean') + '</button></div>'
                     : ((r && r.errors && r.errors.length) ? r.errors.slice(0, 3).map(function (e, i) { return _vHtml({ st: i ? 'info' : 'warn', t: (i ? 'ℹ ' : '⚠ ') + e }); }).join('') : _vHtml({ st: 'warn', t: '⚠ No setting reaches the target rate.' }));
+                if (b0 && b) b0.innerHTML = b.innerHTML; _markDesign();      // the sentence stands beside the button as well
             }, 'Design');
             return;
         }
@@ -3066,7 +3324,7 @@
                 ST.beansKey = _mkey(M);
                 ST.maxQ = null;
                 if (ST.beans.rows.some(function (r) { return r.ok && r.regime === 'subcritical-bound'; })) { var mr = _call('WTS_wp_system.maxRate', M); ST.maxQ = mr && mr.ok ? mr.q : null; }
-                _plotsSet({ trTab: 'beans' }); _renderBeans(); _renderTraverseCard();
+                _renderBeans();
             }, 'Bean schedule');
             return;
         }
@@ -3089,10 +3347,9 @@
                     return;
                 }
                 ST.sens = r && typeof r === 'object' ? Object.assign({ key: key }, r) : null;
-                if (ST.sens && ST.sens.two) _plotsSet({ trTab: 'sens' });
                 ST.sensKey = _mkey(M);
                 if (G.WTS_state && G.WTS_state.wellperf) G.WTS_state.wellperf.sens = ST.sens;
-                _plotsSet({ trTab: 'sens' }); _renderTraverseCard(); _renderSystemPlot(); _renderSensTable();
+                _renderSystemPlot(); _renderSensTable();
             }, 'Sensitivity');
             return;
         }
@@ -3137,19 +3394,19 @@
             if (!e2 || !Mm) return;
             var strs = JSON.parse(JSON.stringify(M.well.strings || []));
             if (G.WTS_wp_well && typeof G.WTS_wp_well.innerTubing === 'function' && G.WTS_wp_well.innerTubing(strs).length) {       // the table is from the strings before; one size for both rows is wrong
-                var dn = _byId('wp_design'); if (dn) dn.insertAdjacentHTML('afterbegin', _vHtml({ st: 'warn', t: '⚠ The well now has a string inside the tubing: change its size and the size of the tubing in the strings table (step ③).' }));
+                var dn = _byId('wp_tubres'); if (dn) dn.insertAdjacentHTML('afterbegin', _vHtml({ st: 'warn', t: '⚠ The well now has a string inside the tubing: change its size and the size of the tubing in the strings table (step ③).' }));
                 return;
             }
             strs.forEach(function (x) { if (x && (x.kind || 'tubing') === 'tubing') { x.tubKey = tkey; x.id = e2.id; x.od = e2.od; x.wall = e2.wall; } });
             Mm.write({ strings: strs });
             _renderTable('strings');
-            var dm = _byId('wp_design'); if (dm) dm.insertAdjacentHTML('afterbegin', _vHtml({ st: 'ok', t: '✓ The tubing strings now use ' + (e2.label || tkey) + '.' }));
+            var dm = _byId('wp_tubres'); if (dm) dm.insertAdjacentHTML('afterbegin', _vHtml({ st: 'ok', t: '✓ The tubing strings now use ' + (e2.label || tkey) + '.' }));
             return;
         }
         if (act === 'sens2cell') {
             var ci = +btn.getAttribute('data-i'), cj = +btn.getAttribute('data-j');
             ST.sensSel = (ST.sensSel && ST.sensSel.i === ci && ST.sensSel.j === cj) ? null : { i: ci, j: cj };
-            _renderSensTable(); _plotsSet({ trTab: 'sens' }); _renderTraverseCard();
+            _renderSensTable();
             var nb2 = document.querySelector && document.querySelector('#wp_senstbl [data-act="sens2cell"][data-i="' + ci + '"][data-j="' + cj + '"]'); if (nb2 && nb2.focus) nb2.focus();
             return;
         }
@@ -3166,7 +3423,7 @@
             var ids = String(btn.getAttribute('data-ids') || btn.getAttribute('data-id') || '').split(','), vs = String(btn.getAttribute('data-vs') || btn.getAttribute('data-v') || '').split(','), done = [];
             var pv = btn.getAttribute('data-prov');
             ids.forEach(function (id, i) { var v = +vs[i]; if (id && _byId(id) && _fin(v)) { _setCtrl(id, +v.toPrecision(6), true); ST.prov[id] = pv || ('matched to test ' + ((ST.match && ST.match.test) || '')); done.push(id); } });
-            if (done.length) { _syncUi(); _commit(done[done.length - 1]); }
+            if (done.length) { _syncUi(); _commit(done[done.length - 1]); if (btn.getAttribute('data-ans') === 'design') { ST.designAt = null; var wd = _byId('wp_design'); if (wd) wd.innerHTML = ''; _setCtrl('wp_mode', 'rate'); _syncUi(); _commit('wp_mode'); } }
             return;
         }
         if (act === 'prism') { _importPrism(); return; }
@@ -3191,6 +3448,7 @@
     }
     function _renderBeans() {
         var h = _byId('wp_beans'); if (!h) return;
+        _studyPlot('wp_cv_beans', 'wp_beansw', _hasStudy('beans'), _beanSpec);
         var rows = (ST.beans && ST.beans.rows) || [], rc = _rateCat();
         var stale = ST.beans && ST.beans.stale ? '<div class="wp-stalechip" role="status">Results are from the previous inputs — re-run the bean schedule</div>' : '';
         var bnd = rows.some(function (r) { return r.ok && r.regime === 'subcritical-bound'; });
@@ -3201,7 +3459,7 @@
     // Tubing-size design result (A2, WP16): every catalogue size with its rate, the target line and the chosen size; "Use this
     // tubing" writes the size into the strings table (WTS_wp_model.write → one solve)
     function _renderTubDesign() {
-        var b = _byId('wp_design'), r = ST.design, V = G.WTS_wp_view; if (!b || !r) return;
+        var b = _byId('wp_tubres'), r = ST.design, V = G.WTS_wp_view; if (!b || !r) return;
         var rc = _rateCat(), gas = !!(ST.M && _isGasType(ST.M.fluid.type)), rows = r.rows || [];
         var head = r.ok ? _vHtml({ st: 'ok', t: '✓ ' + r.label + ' is the smallest catalogue tubing that gives the target rate (' + _u(r.q, rc[0], 0, rc[1]) + ' against ' + _u(r.target, rc[0], 0, rc[1]) + ').' })
             : (r.errors || []).slice(0, 2).map(function (e, i) { return _vHtml({ st: i ? 'info' : 'warn', t: (i ? 'ℹ ' : '⚠ ') + e }); }).join('');
@@ -3210,7 +3468,7 @@
                 var pick = r.ok && x.key === r.tubKey, cur = _fin(r.current) && Math.abs(x.id - r.current) < 1e-3;
                 return '<tr' + (pick ? ' style="font-weight:700;color:var(--accent)"' : '') + '><td>' + _esc(String(x.label).replace(/\s*\(ID [^)]*\)/, '').replace(/ tubing$/, '')) + (cur ? ' (now)' : '') + '</td><td class="num">' + _fmt(_dv(x.id, 'lengthSmall'), 3) + '</td><td class="num">' + (x.ok ? _fmt(_dv(x.q, rc[0]), 0) : '—') + '</td><td>' + (x.ok ? (x.stable ? '✓' : '✗') : '—') + '</td>' +
                     (gas ? '<td class="num">' + (_fin(x.loadingMargin) ? (x.loadingMargin >= 0 ? '+' : '') + _fmt(100 * x.loadingMargin, 0) + ' %' : '—') + '</td>' : '') + '<td class="num">' + (_fin(x.ero) ? _fx(x.ero, 2) : '—') + '</td>' +
-                    '<td class="rp-skip">' + (x.ok && !cur ? '<button type="button" class="btn btn-secondary" data-act="usetub" data-key="' + _esc(x.key) + '" style="padding:3px 9px">Use</button>' : '') + '</td></tr>';
+                    '<td class="rp-skip">' + (x.ok && !cur ? '<button type="button" class="wts-b" data-act="usetub" data-key="' + _esc(x.key) + '" style="padding:3px 9px">Use</button>' : '') + '</td></tr>';
             }).join('') + '</tbody></table></div>' : '';
         b.innerHTML = head + '<div class="chart-wrap rp-skip" style="margin-top:8px"><canvas id="wp_cv_tub" aria-label="Rate against the tubing inside diameter"></canvas></div>' + tb;
         var cv = _byId('wp_cv_tub'); if (!cv || !V) return;
@@ -3259,12 +3517,12 @@
                     '<div class="rrow"><span class="rl">' + _esc(l1) + ' · ' + _esc(l2) + '</span><span class="rv">' + _esc(_sv(s.key, v1, g.labelsX[sel.i]) + ' · ' + _sv(s.key2, v2, g.labelsY[sel.j])) + '</span></div>' +
                     (R.ok ? '<div class="rrow"><span class="rl">Rate</span><span class="rv">' + _esc(_u(R.q, rc[0], 0, rc[1])) + (R.stable ? '' : ' (unstable)') + '</span></div><div class="rrow"><span class="rl">pwf · THP</span><span class="rv">' + _esc(_u(R.pwf, 'pressureA', 0, 'psia') + ' · ' + _u(R.thp, 'pressureG', 0, 'psig')) + '</span></div>'
                         : _vHtml({ st: 'info', t: 'ℹ ' + (R.error || R.code || 'No operating point.') })) +
-                    (ids.length && R.ok ? '<div class="wp-btns rp-skip"><button type="button" class="btn btn-primary" data-act="adopt" data-prov="from the sensitivity" data-ids="' + ids.join(',') + '" data-vs="' + vs.join(',') + '">Use these values</button></div>' : '') + '</div>';
+                    (ids.length && R.ok ? '<div class="wp-btns rp-skip"><button type="button" class="wts-b" data-act="adopt" data-prov="from the sensitivity" data-ids="' + ids.join(',') + '" data-vs="' + vs.join(',') + '">Use these values</button></div>' : '') + '</div>';
             }
         }
         h.innerHTML = head + tb + leg + det;
     }
-    function _renderSensTable() { _renderSensTableBody(); _renderStudies(); }
+    function _renderSensTable() { _renderSensTableBody(); _studyPlot('wp_cv_sens', 'wp_sensw', _hasStudy('sens'), _sensSpec); _renderStudies(); }
     function _renderSensTableBody() {
         var h = _byId('wp_senstbl'); if (!h) return;
         if (ST.sens && ST.sens.two && ST.sens.grid) { _renderSens2Table(); return; }
@@ -3308,12 +3566,13 @@
         var pick = (_byId('wpv_mtest') || {}).value || '0', all = pick === 'all', t = all ? tests[0] : (tests[+pick] || tests[0]);
         var sf = (_byId('wp_m_solve') || {}).value || 'pr';
         var cmp = _call('WTS_wp_match.compare', M, all ? tests : t, corrs), qc = _call('WTS_wp_qc', M, M.tests || [], { corrKeys: corrs.length ? corrs : undefined }), ip = _call('WTS_wp_match.iprFromTest', M, t, sf);
-        ST.match = { compare: cmp, qc: qc, ipr: ip, test: all ? 'all' : t.id, solveFor: sf, all: all };
+        ST.match = { compare: cmp, qc: qc, ipr: ip, test: all ? 'all' : t.id, solveFor: sf, all: all }; ST.matchKey = _mkeyU(M);
         if (G.WTS_state && G.WTS_state.wellperf) G.WTS_state.wellperf.match = ST.match;
         _renderMatch();
-        _renderDots();
+        _renderDots(); _mainBtn();
     }
-    function _renderMatch() {
+    function _renderMatch() { _renderMatchBody(); _oldBox('wp_matchres', !!(ST.match && ST.matchKey !== _mkeyU(ST.M))); _emptyNote(); }
+    function _renderMatchBody() {
         var h = _byId('wp_matchres'), m = ST.match; if (!h || !m) return;
         var cmp = m.compare, qc = m.qc, ip = m.ipr, reg = G.WTS_flowline_corr || {}, out = [], tid = m.all ? 'all used tests' : 'test ' + m.test;
         // QC matrix: a chip per check, the score and the rank
@@ -3352,7 +3611,7 @@
             var vtxt = m.solveFor === 'pr' ? _u(ip.value, 'pressureA', 0, 'psia') : m.solveFor === 'J' ? (_isGasType((ST.M || {}).fluid && ST.M.fluid.type) ? _fmt(ip.value, 3) + ' Mscf/d/psi' : _u(ip.value, 'productivityIndex', 3, 'STB/d/psi')) : _fmt(ip.value, 2);
             var ids = Object.keys(ip.adopt || {}), vs = ids.map(function (k) { return ip.adopt[k]; });
             out.push(_vHtml({ st: 'ok', t: '✓ Back-calculated ' + NAME[m.solveFor] + ' from test ' + (ST.match.all ? (ST.match.compare && ST.match.compare.tests ? ST.match.compare.tests[0] : '') : ST.match.test) + ': ' + vtxt + ' (pwf ' + _u(ip.pwf, 'pressureA', 0, 'psia') + ' at the mid-perforations, ' + ip.method + (ip.param && ip.param !== 'pr' && ip.param !== m.solveFor ? '; model coefficient ' + ip.param : '') + ').' }) +
-                (ids.length ? '<div class="wp-btns rp-skip"><button type="button" class="btn btn-primary" data-act="adopt" data-ids="' + _esc(ids.join(',')) + '" data-vs="' + _esc(vs.join(',')) + '">Adopt into step ②</button></div>' : ''));
+                (ids.length ? '<div class="wp-btns rp-skip"><button type="button" class="wts-b" data-act="adopt" data-ids="' + _esc(ids.join(',')) + '" data-vs="' + _esc(vs.join(',')) + '">Adopt into step ②</button></div>' : ''));
         } else if (ip) out.push(_vHtml({ st: 'warn', t: '⚠ Back-calculation: ' + (((ip && ip.errors) || [])[0] || 'not available.') }));
         h.innerHTML = out.join('');
         _drawMatchPlot();
@@ -3484,7 +3743,7 @@
         out.push('<div class="wp-kpis wp-tkpis" id="wp_tunekpi" aria-live="polite"></div>');
         (r.flags || []).forEach(function (f) { if (f.code !== 'PROVISIONAL') out.push(_vHtml({ st: f.sev === 'warn' ? 'warn' : 'info', t: (f.sev === 'warn' ? '⚠ ' : 'ℹ ') + f.msg })); });
         if (!(r.flags || []).some(function (f) { return f.sev === 'warn'; })) out.push(_vHtml({ st: 'ok', t: '✓ Tuned: m_h ' + _fx(r.mult.hl, 3) + ', m_f ' + _fx(r.mult.f, 3) + ' bring the RMS error at the gauge from ' + _u(r.rms.untuned, 'pressure', 0, 'psi') + ' to ' + _fx(_dv(r.rms.tuned, 'pressure'), 1) + ' ' + _lab('pressure', 'psi') + ' (' + r.lm.iterations + ' LM iterations).' }));
-        out.push('<div class="wp-btns rp-skip"><button type="button" class="btn btn-primary" data-act="tuneapply">Apply to the model</button><button type="button" class="btn btn-secondary" data-act="tunereset">Reset to 1 (untuned)</button></div>');
+        out.push('<div class="wp-btns rp-skip"><button type="button" class="wts-b" data-act="tuneapply">Apply to the model</button><button type="button" class="wts-b" data-act="tunereset">Reset to 1 (untuned)</button></div>');
         // plots: traverses (handles) | objective
         out.push('<div class="wp-tplots"><div class="wp-card" style="margin:0"><div class="rbox-title" style="margin:0 0 6px">Tuned and untuned traverses against the gauges</div><div class="chart-wrap"><canvas id="wp_cv_tune" tabindex="0" aria-label="Tuned and untuned pressure traverses against depth for each test, with the gauge pressures; drag the m_h and m_f rails to re-march the tests"></canvas></div>' +
             '<div class="wp-hint rp-skip">Drag <b>m_h</b> or <b>m_f</b> on the top rails: the tests re-march live; on release the multiplier goes into the model and the well re-solves. Keyboard: [ and ] pick a rail, arrows move it, Enter commits.</div></div>' +
@@ -3595,10 +3854,38 @@
         if (h) h.innerHTML = _vHtml({ st: w && w.ok ? 'ok' : 'warn', t: w && w.ok ? '✓ Well geometry imported from DFIT test ' + sel.value + ' (' + (r.patch.survey || []).length + ' survey stations, ' + (r.patch.strings || []).length + ' strings).' : '⚠ The import was not saved.' });
         if (r.scalars && _fin(r.scalars.wp_midPerf)) _commit('wp_midPerf');
     }
-    function _loadExample(k) {
-        var ex = EXAMPLES[k], Mm = G.WTS_wp_model; if (!ex || !Mm) return;
-        var conf = (typeof G.confirm === 'function') ? G.confirm('Load the example "' + ex.label + '"? It replaces this well\'s Well Performance inputs.') : true;
-        if (!conf) return;
+    // everything the user has in this well on this page: the fields, the tables and the results
+    function _snap() {
+        var o = { c: {}, raw: null, st: {} }, root = _byId('wp_root');
+        _canon(function () { Array.prototype.forEach.call(root ? root.querySelectorAll('input[id],select[id],textarea[id]') : [], function (e) { if (/^wp(v|l|t)?_|^wplt_/.test(e.id) && !(e.closest && e.closest('[data-no-persist]'))) o.c[e.id] = e.type === 'checkbox' ? !!e.checked : e.value; }); });
+        try { o.raw = localStorage.getItem('wts_wellperf_model'); } catch (e) { o.raw = null; }
+        ['sens', 'sensKey', 'sensSel', 'beans', 'beansKey', 'match', 'matchKey', 'design', 'designAt', 'gl', 'glKey', 'tune', 'tuneKey', 'tuneTests', 'pvtm', 'pvtmKey', 'exKey', 'svFill'].forEach(function (k) { o.st[k] = ST[k]; }); o.prov = Object.assign({}, ST.prov);
+        return o;
+    }
+    function _unsnap(o) {
+        var Mm = G.WTS_wp_model; if (!o || !Mm) return;
+        ST.batch = (ST.batch || 0) + 1;
+        try {
+            if (o.raw == null) { try { localStorage.removeItem('wts_wellperf_model'); } catch (e) { /* no storage */ } } else if (typeof G.WTS_lsSet === 'function') G.WTS_lsSet('wts_wellperf_model', o.raw);
+            _canon(function () { Object.keys(o.c).forEach(function (id) { var e = _byId(id); if (!e) return; if (FR.strip && FR.strip.drop && SHORT[id]) FR.strip.drop(id); if (e.type === 'checkbox') e.checked = o.c[id]; else e.value = o.c[id]; }); });
+        } finally { ST.batch--; }
+        Object.keys(o.st).forEach(function (k) { ST[k] = o.st[k]; }); ST.prov = o.prov; Array.prototype.forEach.call(document.querySelectorAll('#wp_root label .wp-chip'), function (c) { c.remove(); });
+        ST.M = _read(); _renderAllTables(); _syncUi(); _commit('wp_ftype'); _renderMatch(); _renderTune();
+        if (typeof document !== 'undefined' && typeof CustomEvent === 'function') document.dispatchEvent(new CustomEvent('wts:wellperf-model-changed', { detail: { keys: ['plan', 'integrity', 'wcd', 'survey', 'strings', 'tests'], source: 'undo' } }));
+    }
+    function _blank(M) { return !M || (!(M.well.survey || []).length && !(M.well.strings || []).length && !(M.tests || []).length && !_fin(M.res.pr)); }
+    function _loadExample(k, btn) {
+        var ex = EXAMPLES[k], Mm = G.WTS_wp_model, U = _kit(), was; if (!ex || !Mm) return;
+        var own = !_blank(ST.M || _read()) && (ST.exKey !== _mkeyU(ST.M || _read()) || !!ST.svDraft);
+        if (own && U && U.ask && btn) { var sp = btn.querySelector('span') || btn; if (U.ask(sp, 'Press again to replace this well')) return; }
+        was = own ? _snap() : null;
+        _loadExampleNow(ex, k);
+        ST.exKey = _mkeyU(ST.M || _read());
+        if (FR.exMenu) FR.exMenu.close();
+        if (U && U.done && btn) U.done('Example loaded: ' + ex.label, was ? { undo: function () { _unsnap(was); } } : {});
+    }
+    function _loadExampleNow(ex, k) {
+        var Mm = G.WTS_wp_model;
         // the table write is batched (its model-changed event does not solve): the one committed change below runs the one solve
         ST.batch = (ST.batch || 0) + 1;
         var tb = JSON.parse(JSON.stringify(ex.tables));
@@ -3614,19 +3901,22 @@
         Object.keys(dflt).forEach(function (id) {
             var e = _byId(id); if (!e || e.type === 'checkbox') return;
             var d = e.tagName === 'SELECT' ? (Array.prototype.filter.call(e.options || [], function (o) { return o.defaultSelected; })[0] || (e.options || [])[0] || { value: '' }).value : e.defaultValue;
-            if (d != null && String(e.value) !== String(d)) e.value = String(d);
+            if (d != null && String(e.value) !== String(d)) _setCtrl(id, d, false);
         });
         // the study lists suggested for the previous model are suggested again for the example (empty → re-suggested on render)
         ['wpv_fc_steps', 'wpv_mxv1', 'wpv_mxv2', 'wpv_mxv3', 'wpv_mxv4'].forEach(function (id) { var e = _byId(id); if (e) e.value = ''; });
         Object.keys(ex.scalars).forEach(function (id) { _setCtrl(id, ex.scalars[id], typeof ex.scalars[id] === 'number'); });
-        ST.sens = null; ST.beans = null; ST.match = null; ST.prov = {};
+        ST.sens = null; ST.beans = null; ST.match = null; ST.prov = {}; ST.design = null; ST.designAt = null; ST.gl = null; ST.tune = null; ST.tuneTests = null; ST.untuned = null;
+        ['wp_matchres', 'wp_tuneres', 'wp_design', 'wp_designmsg', 'wp_tubres', 'wp_senstbl', 'wp_beans', 'wp_prismmsg', 'wp_bumsg', 'wp_fluidmsg', 'wp_dfitmsg', 'wp_svmsg', 'wp_glmsg'].forEach(function (id) { var h = _byId(id); if (h) { h.innerHTML = ''; if (h.classList) h.classList.remove('wts-old'); } });
+        Array.prototype.forEach.call(document.querySelectorAll ? document.querySelectorAll('#wp_root label .wp-chip') : [], function (c) { c.remove(); });
+        _ext('reset');
         _renderAllTables();
         _syncUi();
         _commit('wp_ftype');
         // the sensitivity values were suggested for the previous model (review fix): suggest them again for the example
         _sensSuggest(1); _sensSuggest(2);
         // the gas-lift example designs its valves straight away (a Job through the driver, like the button)
-        if (ex.design) { var gx = (G.WTS_wellperf_ext || {}).gldesign; if (gx && typeof gx.act === 'function' && ST.R && ST.R.ok) { _goStep(4, false); gx.act('wpg_design', null); } }
+        if (ex.design) { var gx = (G.WTS_wellperf_ext || {}).gldesign; if (gx && typeof gx.act === 'function' && ST.R && ST.R.ok) { _goSub(4, 'gldesign'); gx.act('wpg_design', null); } }
     }
     function _addRow(t) {
         var tbl = _byId('wp_tbl_' + t), tb = tbl && tbl.querySelector('tbody'); if (!tb) return;
@@ -3635,7 +3925,7 @@
         tb.insertAdjacentHTML('beforeend', '<tr data-r="' + n + '">' + cols.map(function (c) {
             if (c.opts) return '<td><select data-t="' + t + '" data-c="' + c.k + '" aria-label="' + _esc(c.l) + '">' + c.opts.map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select></td>';
             return '<td><input data-t="' + t + '" data-c="' + c.k + '" aria-label="' + _esc(c.l) + '" ' + (c.text ? 'type="text"' : 'type="number" step="any" inputmode="decimal"') + ' value=""></td>';
-        }).join('') + new Array(extra + 1).join('<td class="ro">—</td>') + '<td><button type="button" class="btn btn-secondary wp-del" data-del="' + t + '" data-r="' + n + '" aria-label="Delete row" title="Delete row">&#10005;</button></td></tr>');
+        }).join('') + new Array(extra + 1).join('<td class="ro">—</td>') + '<td><button type="button" class="wts-b wp-del" data-del="' + t + '" data-r="' + n + '" aria-label="Delete row" title="Delete row">&#10005;</button></td></tr>');
         var first = tb.querySelector('tr[data-r="' + n + '"] input, tr[data-r="' + n + '"] select'); if (first && first.focus) first.focus();
     }
     function _pasteApply(t) {
@@ -3877,7 +4167,7 @@
         if (old.length || conv.length) _writeTable('survey', conv);
         ST.M = _read();
         _renderTable('survey'); _renderSvMode();
-        if (msg) msg.innerHTML = rowsOverride ? _vHtml({ st: 'info', t: 'ℹ The previous survey rows are back.' }) : (old.length ? _vHtml({ st: 'ok', t: '✓ ' + conv.length + ' station(s) converted to ' + (m === 'mdtvd' ? 'MD · TVD' : 'MD · Inc · Azi') + '.' }) + '<div class="wp-btns rp-skip"><button type="button" class="btn btn-secondary" data-act="svundo">Undo</button></div>' : '');
+        if (msg) msg.innerHTML = rowsOverride ? _vHtml({ st: 'info', t: 'ℹ The previous survey rows are back.' }) : (old.length ? _vHtml({ st: 'ok', t: '✓ ' + conv.length + ' station(s) converted to ' + (m === 'mdtvd' ? 'MD · TVD' : 'MD · Inc · Azi') + '.' }) + '<div class="wp-btns rp-skip"><button type="button" class="wts-b" data-act="svundo">Undo</button></div>' : '');
     }
     function _renderSvMode() { var m = _surveyMode(ST.M || _read()); Array.prototype.forEach.call(document.querySelectorAll('#wp_svmode button'), function (b) { if (b.classList) b.classList.toggle('on', b.getAttribute('data-m') === m); }); }
     function _renderAllTables() { ['survey', 'strings', 'restrictions', 'geo', 'hlayers', 'flowline', 'tests', 'layers', 'lab', 'rv', 'emul', 'corrSections'].forEach(_renderTable); _labInputsFill(); _renderRatings(); _renderSvMode(); _renderDfitList(); _syncMatchTests(); }
@@ -4214,236 +4504,264 @@
         return o;
     }
 
-    // ── render ────────────────────────────────────────────────────────────────
-    function _stepsHtml() {
-        return '<nav class="wp-steps rp-skip" id="wp_steps" aria-label="Well performance steps">' + STEPS.map(function (s) {
-            return '<button type="button" data-step="' + s.n + '"><span class="wp-dot" id="wp_dot_' + s.n + '" aria-hidden="true"></span>' + CIRC[s.n] + ' ' + s.label + '<span class="wp-sr" id="wp_dotsr_' + s.n + '"></span></button>';
-        }).join('') + '<span class="wp-exs" role="group" aria-label="Examples"><span class="wp-ex">Examples: </span>' +
-            '<button type="button" data-act="example" data-ex="oil" title="Load the example vertical oil well">Oil</button><button type="button" data-act="example" data-ex="gas" title="Load the example deviated gas-condensate well">Gas</button>' +
-            '<button type="button" data-act="example" data-ex="hz" title="Load the example horizontal oil well (Joshi inflow on the surveyed lateral)">Horizontal</button><button type="button" data-act="example" data-ex="ml" title="Load the example two-layer oil well with crossflow">Layers</button><button type="button" data-act="example" data-ex="inj" title="Load the example deviated water injector with a fracture-pressure limit">Injector</button><button type="button" data-act="example" data-ex="esp" title="Load the example deviated oil well on an electrical submersible pump">ESP</button><button type="button" data-act="example" data-ex="gl" title="Load the example deviated oil well on gas lift and design its unloading valves">Gas lift</button></span></nav>';
+    // ── values that cannot be: refused with a sentence, the value from before comes back ──
+    // [low, high, unit category, unit (Field), decimals]; low / high as the engines take them, a bound with '>' = greater than
+    var LIMITS = { wp_wc: [0, 100, null, '%'], wp_bean: ['>0', 256, null, '/64 in'], wp_pr: ['>0', 30000, 'pressureA', 'psia'], wp_thp: [0, 20000, 'pressureG', 'psig'], wp_psep: [0, 20000, 'pressureG', 'psig'], wp_fpsep: [0, 20000, 'pressureG', 'psig'],
+                   wp_gor: [0, 1e6, 'gor', 'scf/STB'], wp_cgr: [0, 5000, 'cgr', 'STB/MMscf'], wp_wgr: [0, 1e5, 'cgr', 'STB/MMscf'], wp_tht: [-60, 700, 'temperature', '°F'], wp_tres: [32, 700, 'temperature', '°F'], wp_ftsep: [-60, 500, 'temperature', '°F'], wp_surfT: [-80, 200, 'temperature', '°F'], wp_tamb: [-80, 200, 'temperature', '°F'],
+                   wp_gl_qinj: [0, 1e5, 'gasRateSmall', 'Mscf/d'], wp_esp_freq: ['>0', 120, null, 'Hz'], wp_tq: ['>0', 1e7, 'rate', ''], wp_api: ['>0', 100, null, '°API'], wp_sgg: ['>0', 3, null, 'air = 1'], wp_sgw: ['>0', 2, null, 'water = 1'], wp_n2: [0, 100, null, 'mol %'], wp_co2: [0, 100, null, 'mol %'], wp_h2s: [0, 100, null, 'mol %'],
+                   wp_gl_pinj: [0, 20000, 'pressureG', 'psig'], wp_gl_sg: ['>0', 3, null, 'air = 1'], wp_esp_stages: [0, 2000, null, ''], wp_perfTop: [0, 60000, 'length', 'ft'], wp_perfBot: [0, 60000, 'length', 'ft'], wp_midPerf: [0, 60000, 'length', 'ft'], wp_mult_hl: ['>0', 5, null, ''], wp_mult_f: ['>0', 5, null, ''], wp_ckcd: ['>0', 2, null, ''], wp_eroC: ['>0', 1000, null, ''] };
+    function _refuse(t) {
+        var L = LIMITS[t.id], U = _kit(), raw, v, lo, gt, f, name; if (!L || !U || !U.refuse || t.type !== 'number') return false;
+        raw = _canon(function () { return String(t.value == null ? '' : t.value).trim(); }); if (raw === '') return false; v = parseFloat(raw); if (!_fin(v)) return false;
+        gt = typeof L[0] === 'string'; lo = gt ? +L[0].slice(1) : L[0]; if ((gt ? v > lo : v >= lo - 1e-9) && v <= L[1] + 1e-9) return false;
+        var rc = L[2] === 'rate' ? _rateCat() : [L[2], L[3]]; f = function (x) { return _fmt(rc[0] ? _dv(x, rc[0]) : x, 0); };
+        name = (document.querySelector('label[for="' + t.id + '"]') || { textContent: '' }).textContent.replace(/\s*\([^()]*(\([^()]*\)[^()]*)?\)\s*$/, '').replace(/(matched|tuned|from|fitted|PRiSM|Build-up).*$/, '').trim();
+        U.refuse(t, name + ' goes from ' + (gt ? 'above ' : '') + f(lo) + ' to ' + f(L[1]) + ' ' + (rc[0] ? _lab(rc[0], rc[1]) : rc[1]));
+        return true;
     }
+
+    // ── render ────────────────────────────────────────────────────────────────
+    var EXS = [['oil', 'Oil well', 'vertical, natural flow'], ['gas', 'Gas-condensate well', 'deviated'], ['hz', 'Horizontal oil well', 'Joshi inflow on the surveyed lateral'], ['ml', 'Two layers', 'oil, with crossflow'],
+               ['inj', 'Water injector', 'deviated, with a fracture-pressure limit'], ['esp', 'ESP well', 'deviated, electrical submersible pump'], ['gl', 'Gas-lift well', 'deviated, designs its unloading valves']];
+    // the tool row (6.5): the eight steps, what the page is doing, Take from, Send to, Examples and the one main button, whose text and work follow the open tab
+    function _barHtml() {
+        return '<div class="wts-bar rp-skip" id="wp_steps"><nav class="wts-tabs" aria-label="Steps of the nodal analysis">' + STEPS.map(function (x) { return '<button type="button" class="wts-tab" data-step="' + x.n + '" data-help="wellperf/' + x.sid + '">' + CIRC[x.n] + ' ' + x.label + '</button>'; }).join('') + '</nav>' +
+            '<span class="wp-sides" id="wp_sides"></span><span class="wts-sp"></span><span class="is-soft" id="wp_stat" role="status"></span>' +
+            '<span class="wts-m" data-more="rare"><button type="button" class="wts-b" id="wp_takeb">Take from ▾</button><div class="wts-p" id="wp_takep"></div></span>' +
+            '<span class="wts-m" data-more="rare"><button type="button" class="wts-b" id="wp_sendb">Send to ▾</button><div class="wts-p" id="wp_sendp"></div></span>' +
+            '<span class="wts-m wp-exs" data-more="rare"><button type="button" class="wts-b" id="wp_exb">Examples ▾</button><div class="wts-p" id="wp_exp">' + EXS.map(function (x) {
+                return '<button type="button" class="wts-row" role="menuitem" data-act="example" data-ex="' + x[0] + '"><span>' + x[1] + '</span><small>' + x[2] + '</small></button>'; }).join('') + '</div></span>' +
+            '<button type="button" class="wts-b wts-b--main" id="wp_solve" data-act="solve">Solve</button></div>';
+    }
+    // the values that drive the well, on every step: the page's own fields, one place each. Lift gas and pump frequency come and go with the lift, THP takes the place of the bean when no choke is in line
+    function _stripHtml() {
+        var gl = _fg('wp_gl_qinj', 'Lift-gas injection rate', { unit: 'Mscf/d', data: 'data-lift="gaslift"' }), hz = _fg('wp_esp_freq', 'Frequency', { unit: 'Hz', def: '60', step: '0.5', data: 'data-lift="esp"' });
+        return '<div class="card wts-strip" id="wp_strip" data-help="wellperf/strip"><div class="card-title wts-vh">Values of the well</div>' +
+            _fg('wp_tq', 'Target rate', { unit: 'STB/d or Mscf/d', data: 'data-tq="1"' }) + _fg('wp_pr', 'Average reservoir pressure p̄r', { unit: 'psia', ph: 'required' }) +
+            _fg('wp_tht', 'Flowing wellhead temperature', { unit: '°F', data: 'data-heat="linear"' }) +
+            _fg('wp_gor', 'Producing GOR', { unit: 'scf/STB', data: 'data-for="oil"' }) + _fg('wp_wc', 'Water cut', { unit: '%', data: 'data-for="oil water"' }) +
+            _fg('wp_cgr', 'Condensate-gas ratio', { unit: 'STB/MMscf', data: 'data-for="gas condensate"' }) + _fg('wp_wgr', 'Water-gas ratio', { unit: 'STB/MMscf', data: 'data-for="gas condensate"' }) +
+            _fg('wp_bean', 'Choke bean', { unit: '/64 in', data: 'data-choke="on"' }) + _fg('wp_thp', 'Wellhead pressure (fixed)', { unit: 'psig', data: 'data-choke="off"' }) + gl + hz + _fg('wp_psep', 'Separator pressure', { unit: 'psig' }) + '</div>';
+    }
+    function _up(ids, text) { return '<div class="wp-up rp-skip"' + (ids[2] ? ' ' + ids[2] : '') + '>' + text + ' <button type="button" class="wp-lnk" data-act="goto" data-id="' + ids[0] + '">' + ids[1] + '</button></div>'; }
     function _tableBlock(t, title, hint, o) {
         o = o || {};
-        return '<div class="wp-tblock rp-skip"><div class="wp-sec-h" style="font-size:13px">' + _esc(title) + (o.head || '') + '</div>' + (hint ? '<div class="wp-hint" style="margin:-6px 0 8px">' + hint + '</div>' : '') +
-            '<div id="wp_tbl_' + t + '"></div><div class="wp-btns"><button type="button" class="btn btn-secondary" data-act="add" data-t="' + t + '">+ Add row</button>' +
-            '<button type="button" class="btn btn-secondary" data-act="paste" data-t="' + t + '">Paste from a spreadsheet</button>' + (o.btns || '') + '</div>' +
-            '<div class="wp-paste" id="wp_paste_' + t + '"><textarea id="wp_pastet_' + t + '" aria-label="Paste rows" placeholder="Paste rows copied from a spreadsheet (columns in the order above, tab, comma or semicolon separated; header lines are skipped). The rows replace the table."></textarea>' +
-            '<div class="wp-btns"><button type="button" class="btn btn-primary" data-act="pasteok" data-t="' + t + '">Replace the table with these rows</button></div></div><div id="wp_pastemsg_' + t + '"></div></div>';
+        return '<div class="wp-tblock rp-skip"><div class="wp-th"><b>' + _esc(title) + '</b>' + (hint ? '<button type="button" class="wp-i rp-skip" tabindex="-1" data-hint="wp_th_' + t + '" aria-expanded="false" aria-label="About ' + _esc(title) + '">i</button>' : '') + '<span class="wts-sp"></span>' + (o.head || '') +
+            '<button type="button" class="wts-b" data-act="add" data-t="' + t + '">+ Row</button><button type="button" class="wts-b" data-act="paste" data-t="' + t + '" title="Paste rows from a spreadsheet">Paste…</button>' + (o.btns || '') + '</div>' + (hint ? '<div class="wp-hint" id="wp_th_' + t + '" hidden>' + hint + '</div>' : '') +
+            '<div class="wp-paste" id="wp_paste_' + t + '"><textarea id="wp_pastet_' + t + '" aria-label="Paste rows" placeholder="Paste rows copied from a spreadsheet (columns in the order below, tab, comma or semicolon separated; header lines are skipped). The rows replace the table."></textarea>' +
+            '<div class="wp-btns"><button type="button" class="wts-b" data-act="pasteok" data-t="' + t + '">Replace the table with these rows</button><button type="button" class="wts-b" data-act="paste" data-t="' + t + '">Cancel</button></div></div><div id="wp_pastemsg_' + t + '"></div><div id="wp_tbl_' + t + '"></div></div>';
     }
-    // ① B (WP23): the PVT lab match (oil), the condensate drop-out (wet gas) and the emulsion viscosity (oil with water)
-    function _pvtBHtml() {
-        var lab = '<div class="fg">' + _fg('wpl_T', 'Lab temperature', { unit: '°F', ph: 'required' }) + _fg('wpl_basis', 'Lab basis', { options: [['flash', 'Flash (separator) values'], ['differential', 'Differential liberation']] }) +
+    // the eight steps (left side). The parts of a step are its small tabs; every result stands on the right (_resHtml). The titles of the cards are the headings of the report
+    var L1 = '<div class="fg wts-line">';
+    function _s(n, label, parts) { return '<section id="wp_step_' + n + '" class="wp-sec" data-wts-pane="' + n + '" aria-label="' + label + '"><div class="wts-row2 rp-skip" id="wp_subs_' + n + '"></div><div class="wp-lbox">' + parts.join('') + '</div></section>'; }
+    function _fluidHtml() {
+        var fluid = _card('Fluid', L1 +
+            _fg('wp_ftype', 'Fluid type', { options: [['oil', 'Oil'], ['gas', 'Dry gas'], ['condensate', 'Gas-condensate (wet gas)'], ['water', 'Water'], ['gasinj', 'Gas injector'], ['waterinj', 'Water injector']] }) +
+            _fg('wp_api', 'Oil / condensate gravity', { unit: '°API', data: 'data-for="oil condensate"' }) + _fg('wp_sgg', 'Gas specific gravity', { unit: 'air = 1' }) +
+            _fg('wp_sggBasis', 'Gas gravity basis', { options: [['separator', 'Separator gas'], ['total', 'Total (well stream)']] }) +
+            _fg('wp_fpsep', 'Separator pressure (fluid)', { unit: 'psig' }) + _fg('wp_ftsep', 'Separator temperature', { unit: '°F' }) +
+            _fg('wp_sgw', 'Water specific gravity', { unit: 'water = 1' }) + _fg('wp_sal', 'Salinity', { unit: 'ppm' }) +
+            _fg('wp_n2', 'N₂', { unit: 'mol %' }) + _fg('wp_co2', 'CO₂', { unit: 'mol %' }) + _fg('wp_h2s', 'H₂S', { unit: 'mol %' }) +
+            _fg('wp_pbUser', 'Bubble point (optional)', { unit: 'psia', data: 'data-for="oil"', hint: 'Shifts the correlation to this pb (one point).' }) +
+            _fg('wp_bc', 'Condensate FVF B_c', { unit: _fvfLab(), data: 'data-for="condensate"' }) + '</div>' +
+            _up(['wp_gor', 'GOR and water cut', 'data-for="oil"'], 'In the line above:') + _up(['wp_wc', 'water cut', 'data-for="water"'], 'In the line above:') + _up(['wp_cgr', 'condensate and water per MMscf', 'data-for="gas condensate"'], 'In the line above:') + '<div id="wp_fluidmsg"></div>');
+        var corr = '<div class="rp-skip">' + L1 +
+            _fg('wp_corr_pb', 'Black-oil family (Pb, Rs, Bo)', { options: _famOpts('family'), data: 'data-for="oil"' }) + _fg('wp_corr_rs', 'Solution GOR and bubble point', { options: _famOpts('rs'), data: 'data-for="oil"' }) +
+            _fg('wp_corr_bo', 'Oil FVF', { options: _famOpts('bo'), data: 'data-for="oil"' }) + _fg('wp_corr_co', 'Undersaturated compressibility (Bo above pb)', { options: _famOpts('co'), data: 'data-for="oil"' }) +
+            _fg('wp_corr_muod', 'Dead-oil viscosity', { options: _famOpts('muod'), data: 'data-for="oil condensate"' }) + _fg('wp_corr_muo', 'Live-oil viscosity', { options: _famOpts('muo'), data: 'data-for="oil"' }) +
+            _fg('wp_corr_muou', 'Undersaturated viscosity', { options: [['vasquezBeggs', 'Vasquez-Beggs']], data: 'data-for="oil"' }) + _fg('wp_corr_sigma', 'Gas-oil surface tension', { options: _famOpts('sigma'), data: 'data-for="oil condensate"' }) +
+            _fg('wp_corr_z', 'Gas Z factor', { options: _famOpts('z') }) + _fg('wp_corr_mug', 'Gas viscosity', { options: _famOpts('mug') }) +
+            '</div><div class="wp-note">Options marked provisional have not been checked against a published worked example; the defaults are not provisional. The family selector sets Pb, Rs and Bo together.</div></div>';
+        var lab = L1 + _fg('wpl_T', 'Lab temperature', { unit: '°F', ph: 'required' }) + _fg('wpl_basis', 'Lab basis', { options: [['flash', 'Flash (separator) values'], ['differential', 'Differential liberation']] }) +
             _fg('wpl_pb', 'Lab bubble point', { unit: 'psia' }) + _fg('wpl_rsbF', 'Separator-test Rsb (flash)', { unit: 'scf/STB', hint: 'The lab oil\'s solution GOR; blank = the highest Rs of the table.' }) +
             _fg('wpl_bobF', 'Separator-test Bob (flash)', { unit: _fvfLab(), hint: 'With differential data: adjusts the table to flash (provisional).' }) + '</div>';
-        return '<div class="wp-2c" data-for="oil">' +
-            _card('PVT lab data', lab + _tableBlock('lab', 'Lab table', 'Pressure with any of Rs, Bo and μo at the lab temperature; Rs above the bubble point is the Rsb. Pressures in absolute units.',
-                { btns: '<button type="button" class="btn btn-secondary" data-act="labex" title="Synthetic example data for trying the match">Example lab data</button>' }) +
-                '<div class="wp-btns rp-skip"><button type="button" class="btn btn-primary" data-act="pvtmatch">Match to the lab data</button></div><div id="wp_pvtmjob" class="rp-skip" role="status"></div>' +
-                '<div class="wp-hint">Pb by a one-point factor, then Rs (below pb), Bo and μo each as a·y + b on the model matched so far (Levenberg-Marquardt, relative errors); every black-oil family and viscosity pair is ranked against the lab points. Apply sends the matched set into every solve.</div>') +
-            _card('PVT lab match', '<div id="wp_pvtmres" aria-live="polite"></div>') + '</div>' +
-            '<div class="wp-studies" data-for="oil"><div id="wp_pvtmtab"></div></div>' +
-            '<div class="wp-2c" data-for="gas condensate">' +
-            _card('Condensate drop-out', '<div class="fg">' + _fg('wp_rvmode', 'Condensate model', { options: [['none', 'Wet gas — no mass transfer (default)'], ['table', 'Modified black oil — Rv table (provisional)']] }) +
+        return [_sub('fluid', fluid), _sub('pvt', corr),
+            _sub('labmatch', _card('PVT lab data', lab + _tableBlock('lab', 'Lab table', 'Pressure with any of Rs, Bo and μo at the lab temperature; Rs above the bubble point is the Rsb. Pressures in absolute units.', { btns: _btn('labex', 'Example', { title: 'Synthetic example data for trying the match' }) }) +
+                '<div class="wp-btns rp-skip">' + _btn('pvtmatch', 'Match to the lab data', { run: 1 }) + '</div><div id="wp_pvtmjob" class="rp-skip" role="status"></div>' +
+                '<div class="wp-note rp-skip">Pb by a one-point factor, then Rs (below pb), Bo and μo each as a·y + b on the model matched so far (Levenberg-Marquardt, relative errors); every black-oil family and viscosity pair is ranked against the lab points. Apply sends the matched set into every solve.</div>'), 'data-for="oil"'),
+            _sub('condensate', _card('Condensate drop-out', L1 + _fg('wp_rvmode', 'Condensate model', { options: [['none', 'Wet gas — no mass transfer (default)'], ['table', 'Modified black oil — Rv table (provisional)']] }) +
                 _fg('wp_pdew', 'Dew point', { unit: 'psia', data: 'data-rv="table"', ph: 'from the table', hint: 'Blank = where the Rv table reaches the CGR. Drag it on the plot.' }) + '</div>' +
-                '<div data-rv="table">' + _tableBlock('rv', 'Vaporised condensate Rv', 'Lab constant-volume depletion: pressure and the condensate still in the gas (Rv ≤ CGR). Above the dew point all the condensate is vaporised.',
-                    { btns: '<button type="button" class="btn btn-secondary" data-act="rvex">Example Rv table</button>' }) + '</div>') + '</div>' +
-            '<div class="wp-2c" data-for="oil">' +
-            _card('Emulsion', '<div class="fg">' + _fg('wp_emul', 'Liquid viscosity', { options: [['none', 'Oil + water mixture (default)'], ['woelflin', 'Woelflin emulsion curves (provisional)'], ['brinkman', 'Brinkman emulsion (provisional)'], ['table', 'Emulsion table (μ_em / μo)']] }) +
+                '<div data-rv="table">' + _tableBlock('rv', 'Vaporised condensate Rv', 'Lab constant-volume depletion: pressure and the condensate still in the gas (Rv ≤ CGR). Above the dew point all the condensate is vaporised.', { btns: _btn('rvex', 'Example', { title: 'Example Rv table' }) }) + '</div>'), 'data-for="gas condensate"'),
+            _sub('emulsion', _card('Emulsion', L1 + _fg('wp_emul', 'Liquid viscosity', { options: [['none', 'Oil + water mixture (default)'], ['woelflin', 'Woelflin emulsion curves (provisional)'], ['brinkman', 'Brinkman emulsion (provisional)'], ['table', 'Emulsion table (μ_em / μo)']] }) +
                 _fg('wp_emulT', 'Emulsion', { options: [['loose', 'Loose'], ['medium', 'Medium'], ['tight', 'Tight']], data: 'data-emul="woelflin"' }) +
                 _fg('wp_emulInv', 'Inversion point', { unit: '% water', data: 'data-emul="woelflin brinkman"', hint: 'Water-continuous above it (Brinkman in water). Drag it on the plot.' }) + '</div>' +
-                '<div data-emul="table">' + _tableBlock('emul', 'Emulsion viscosity ratio', 'Water fraction of the liquid (%) and μ_emulsion / μ_oil from a lab or field measurement; held constant beyond the last row.',
-                    { btns: '<button type="button" class="btn btn-secondary" data-act="emulex">Example table</button>' }) + '</div>') +
-            _card('Liquid viscosity', '<div id="wp_emulk" aria-live="polite"></div><div class="chart-wrap" style="margin-top:8px"><canvas id="wp_cv_emul" tabindex="0" aria-label="Liquid viscosity over the oil viscosity against the water fraction for each emulsion model; drag the inversion point"></canvas></div>') + '</div>';
+                '<div data-emul="table">' + _tableBlock('emul', 'Emulsion viscosity ratio', 'Water fraction of the liquid (%) and μ_emulsion / μ_oil from a lab or field measurement; held constant beyond the last row.', { btns: _btn('emulex', 'Example', { title: 'Example table' }) }) + '</div>'), 'data-for="oil"')];
     }
-    function _sectionsHtml() {
-        var models = _iprModels(), wellCorr = _corrList('well'), lineCorr = _corrList('line');
-        var ipFields = Object.keys(IP).filter(function (k) { return !IP[k].table; }).map(function (k) { var d = IP[k]; return _fg('wp_ip_' + k, d.l, { unit: d.u || '', data: 'data-ip="' + k + '"', ph: d.ph }); }).join('');
-        var s1 = '<section id="wp_step_1" class="wp-sec"><div class="wp-sec-h">① Fluid <span>black-oil properties, gas gravity, water and impurities</span></div><div class="wp-2c">' +
-            _card('Fluid', '<div class="fg">' +
-                _fg('wp_ftype', 'Fluid type', { options: [['oil', 'Oil'], ['gas', 'Dry gas'], ['condensate', 'Gas-condensate (wet gas)'], ['water', 'Water'], ['gasinj', 'Gas injector'], ['waterinj', 'Water injector']] }) +
-                _fg('wp_api', 'Oil / condensate gravity', { unit: '°API', data: 'data-for="oil condensate"' }) + _fg('wp_sgg', 'Gas specific gravity', { unit: 'air = 1' }) +
-                _fg('wp_sggBasis', 'Gas gravity basis', { options: [['separator', 'Separator gas'], ['total', 'Total (well stream)']] }) +
-                _fg('wp_gor', 'Producing GOR', { unit: 'scf/STB', data: 'data-for="oil"' }) + _fg('wp_wc', 'Water cut', { unit: '%', data: 'data-for="oil water"' }) +
-                _fg('wp_cgr', 'Condensate-gas ratio', { unit: 'STB/MMscf', data: 'data-for="gas condensate"' }) + _fg('wp_wgr', 'Water-gas ratio', { unit: 'STB/MMscf', data: 'data-for="gas condensate"' }) +
-                _fg('wp_fpsep', 'Separator pressure (fluid)', { unit: 'psig' }) + _fg('wp_ftsep', 'Separator temperature', { unit: '°F' }) +
-                _fg('wp_sgw', 'Water specific gravity', { unit: 'water = 1' }) + _fg('wp_sal', 'Salinity', { unit: 'ppm' }) +
-                _fg('wp_n2', 'N₂', { unit: 'mol %' }) + _fg('wp_co2', 'CO₂', { unit: 'mol %' }) + _fg('wp_h2s', 'H₂S', { unit: 'mol %' }) +
-                _fg('wp_pbUser', 'Bubble point (optional)', { unit: 'psia', data: 'data-for="oil"', hint: 'Shifts the correlation to this pb (one point).' }) +
-                _fg('wp_bc', 'Condensate FVF B_c', { unit: _fvfLab(), data: 'data-for="condensate"' }) +
-                '</div><details class="rp-skip" style="margin-top:12px"><summary style="cursor:pointer;font-size:12px;color:var(--text2)">PVT correlations</summary><div class="fg" style="margin-top:10px">' +
-                _fg('wp_corr_pb', 'Black-oil family (Pb, Rs, Bo)', { options: _famOpts('family'), data: 'data-for="oil"' }) + _fg('wp_corr_rs', 'Solution GOR and bubble point', { options: _famOpts('rs'), data: 'data-for="oil"' }) +
-                _fg('wp_corr_bo', 'Oil FVF', { options: _famOpts('bo'), data: 'data-for="oil"' }) + _fg('wp_corr_co', 'Undersaturated compressibility (Bo above pb)', { options: _famOpts('co'), data: 'data-for="oil"' }) +
-                _fg('wp_corr_muod', 'Dead-oil viscosity', { options: _famOpts('muod'), data: 'data-for="oil condensate"' }) + _fg('wp_corr_muo', 'Live-oil viscosity', { options: _famOpts('muo'), data: 'data-for="oil"' }) +
-                _fg('wp_corr_muou', 'Undersaturated viscosity', { options: [['vasquezBeggs', 'Vasquez-Beggs']], data: 'data-for="oil"' }) + _fg('wp_corr_sigma', 'Gas-oil surface tension', { options: _famOpts('sigma'), data: 'data-for="oil condensate"' }) +
-                _fg('wp_corr_z', 'Gas Z factor', { options: _famOpts('z') }) + _fg('wp_corr_mug', 'Gas viscosity', { options: _famOpts('mug') }) +
-                '</div><div class="wp-hint" style="margin-top:4px">Options marked provisional have not been checked against a published worked example; the defaults are not provisional. The family selector sets Pb, Rs and Bo together.</div></details>' +
-                '<div class="wp-btns rp-skip" data-for="oil"><button type="button" class="btn btn-secondary" data-act="sqc">Use the Separator QC GOR</button></div><div id="wp_fluidmsg"></div>') +
-            '<div class="wp-col">' + _card('Fluid properties', '<div class="wp-pvtbar rp-skip"><span class="wp-seg" id="wp_pvtseg" role="group" aria-label="Property to plot"></span><span id="wp_pvtclr"></span></div>' +
-                '<div class="chart-wrap"><canvas id="wp_cv_pvt" tabindex="0" aria-label="Fluid properties against pressure at the reservoir temperature, every correlation family overlaid; drag the pb handle to shift the bubble point"></canvas></div>' +
-                '<div class="wp-fchips rp-skip" id="wp_pvtchips" role="group" aria-label="Black-oil correlation families"></div><div id="wp_pvtverd"></div><div id="wp_pvtcmp" style="margin-top:8px"></div>') +
-            _card('PVT at six pressures', '<div id="wp_pvt"></div>') + '</div></div>' + _pvtBHtml() + _ext('stepHtml', 1).join('') + '</section>';   // 5.0: step ① extension mount (the integrity card, WTS_wellperf_ext.integrity)
-        var s2 = '<section id="wp_step_2" class="wp-sec" style="display:none"><div class="wp-sec-h">② Reservoir <span>inflow model, reservoir pressure and its parameters</span></div><div class="wp-2c">' +
-            _card('Inflow', '<div class="fg">' +
-                _fg('wp_ipr', 'Inflow model', { options: models.map(function (m) { return [m.key, m.label + (m.kind === 'gas' ? ' (gas)' : '') + (m.verified ? '' : ' — provisional')]; }) }) +
-                _fg('wp_pr', 'Average reservoir pressure p̄r', { unit: 'psia', ph: 'required' }) + _fg('wp_tres', 'Reservoir temperature', { unit: '°F' }) +
-                _fg('wp_respb', 'Bubble point (composite)', { unit: 'psia' }) + ipFields + '</div><div id="wp_iprchip" class="rp-skip" style="margin-top:6px"></div>' +
-                '<div class="wp-btns rp-skip"><button type="button" class="btn btn-secondary" data-act="prism">Import from PRiSM</button><button type="button" class="btn btn-secondary" data-act="bu" title="k, h, skin and p̄r from the latest interpreted build-up of this well">Import from Build-up Surveillance</button></div><div id="wp_prismmsg"></div><div id="wp_bumsg"></div>') +
-            '<div class="wp-col">' + _card('Inflow performance', '<div class="chart-wrap"><canvas id="wp_cv_ipr" aria-label="Inflow performance relationship plot"></canvas></div><div id="wp_iprsum" style="margin-top:8px"></div>') +
-            '<div data-ip="layers">' + _card('Layers', _tableBlock('layers', 'Layers (commingled)', 'Top / bottom MD and p̄r per layer; J (oil) or LIT a, b (gas, p²), or k, h and S with rw and re from the inflow card. TVD comes from the deviation survey; the rate column is the operating point (negative = crossflow into the layer).')) + '</div>' +
-            '</div></div></section>';
-        var s3 = '<section id="wp_step_3" class="wp-sec" style="display:none"><div class="wp-sec-h">③ Well <span>deviation survey, strings, restrictions, perforations and temperature</span></div>' +
-            _card('Deviation survey', _tableBlock('survey', 'Survey stations', 'Minimum curvature gives TVD, departure and dog-leg severity for every station. Every depth on this page shows MD and TVD.',
-                { head: ' <span class="wp-seg" id="wp_svmode" style="margin-left:auto"><button type="button" data-act="svmode" data-m="mdinc">MD · Inc · Azi</button><button type="button" data-act="svmode" data-m="mdtvd">MD · TVD</button></span>',
-                  btns: '<select id="wpv_dfit" aria-label="DFIT test" style="max-width:260px"></select><button type="button" class="btn btn-secondary" data-act="dfit">Import well geometry from a DFIT test</button>' }) + '<div id="wp_svmsg" class="rp-skip"></div><div id="wp_dfitmsg"></div>') +
-            '<div class="wp-2c">' + _card('Strings and flow path', _tableBlock('strings', 'Tubing, casing and liners', '<span id="wp_strings_hint">' + _stringsHint() + '</span>') +
-                '<div class="fg" style="margin-top:12px">' + _fg('wp_path', 'Flow path', { options: [['tubing', 'Tubing'], ['annulus', 'Annulus']] }) + _fg('wp_datum', 'Depth datum', { options: [['RKB', 'RKB'], ['GL', 'Ground level'], ['MSL', 'Mean sea level']] }) + _fg('wp_datumOff', 'Datum offset', { unit: 'ft' }) + '</div>') +
-            _card('Restrictions and perforations', _tableBlock('restrictions', 'SSSV, nipples, sleeves, cross-overs, downhole chokes', 'Applied at the restriction depth with a homogeneous loss coefficient (K from β when blank).') +
-                '<div class="fg" style="margin-top:12px">' + _fg('wp_perfTop', 'Top perforation (MD)', { unit: 'ft' }) + _fg('wp_perfBot', 'Bottom perforation (MD)', { unit: 'ft' }) + _fg('wp_midPerf', 'Mid-perforation (MD) — the bottom node', { unit: 'ft' }) + '</div><div id="wp_perftvd" class="wp-perftvd" aria-live="polite" style="margin-top:8px"></div>') + '</div>' +
-            '<div class="wp-2c">' + _card('Temperature', '<div class="fg">' +
-                _fg('wp_heat', 'Temperature model', { options: [['linear', 'Linear between THT and the reservoir'], ['relax', 'Heat-transfer relaxation (Ramey / Hasan-Kabir)'], ['enthalpy', 'Enthalpy balance (J-T, gravity, kinetic; U by depth)']] }) +
-                _fg('wp_surfT', 'Surface temperature', { unit: '°F' }) +
-                _fg('wp_tht', 'Flowing wellhead temperature', { unit: '°F', data: 'data-heat="linear"' }) + _fg('wp_thtMeas', 'THT measured', { check: true, data: 'data-heat="linear"' }) +
+    function _wellHtml() {
+        return [_sub('survey', _card('Deviation survey', _tableBlock('survey', 'Survey stations', 'Minimum curvature gives TVD, departure and dog-leg severity for every station. Every depth on this page shows MD and TVD.',
+                { head: '<span class="wp-seg" id="wp_svmode"><button type="button" data-act="svmode" data-m="mdinc">MD · Inc · Azi</button><button type="button" data-act="svmode" data-m="mdtvd">MD · TVD</button></span>' }) + '<div id="wp_svmsg" class="rp-skip"></div>' +
+                '<div class="wp-btns rp-skip" id="wp_dfitrow"><select id="wpv_dfit" aria-label="DFIT test"></select>' + _btn('dfit', 'Take survey and strings from this DFIT test') + '</div><div id="wp_dfitmsg"></div>')),
+            _sub('strings', _card('Strings and flow path', _tableBlock('strings', 'Tubing, casing and liners', '<span id="wp_strings_hint">' + _stringsHint() + '</span>') +
+                '<div class="fg wts-line" style="--wts-n:2">' + _fg('wp_path', 'Flow path', { options: [['tubing', 'Tubing'], ['annulus', 'Annulus']] }) + _fg('wp_datum', 'Depth datum', { options: [['RKB', 'RKB'], ['GL', 'Ground level'], ['MSL', 'Mean sea level']] }) + _fg('wp_datumOff', 'Datum offset', { unit: 'ft' }) + '</div>') +
+                _card('Restrictions and perforations', _tableBlock('restrictions', 'SSSV, nipples, sleeves, cross-overs, downhole chokes', 'Applied at the restriction depth with a homogeneous loss coefficient (K from β when blank).') +
+                '<div class="fg wts-line" style="--wts-n:2">' + _fg('wp_perfTop', 'Top perforation (MD)', { unit: 'ft' }) + _fg('wp_perfBot', 'Bottom perforation (MD)', { unit: 'ft' }) + _fg('wp_midPerf', 'Mid-perforation (MD) — the bottom node', { unit: 'ft' }) + '</div><div id="wp_perftvd" class="wp-perftvd" aria-live="polite"></div>')),
+            _sub('temp', _card('Temperature', '<div class="fg wts-line" style="--wts-n:2">' +
+                _fg('wp_heat', 'Temperature model', { cls: 'wp-wide', options: [['linear', 'Linear between THT and the reservoir'], ['relax', 'Heat-transfer relaxation (Ramey / Hasan-Kabir)'], ['enthalpy', 'Enthalpy balance (J-T, gravity, kinetic; U by depth)']] }) +
+                _fg('wp_surfT', 'Surface temperature', { unit: '°F' }) + _fg('wp_thtMeas', 'THT measured', { check: true, data: 'data-heat="linear"' }) +
                 _fg('wp_Uto', 'Overall heat-transfer coefficient U', { unit: 'Btu/hr·ft²·°F', data: 'data-heat="relax"', hint: 'Drag U on the traverse, or fit it to a test THT.' }) +
                 _fg('wp_Ubasis', 'U basis', { options: [['to', 'Outside tubing radius (r_to·U_to)'], ['ti', 'Inside tubing radius (converted)']], data: 'data-heat="relax"' }) +
-                _fg('wp_tprod', 'Producing time', { unit: 'd', data: 'data-heat="relax"' }) +
-                _fg('wp_ke', 'Earth conductivity k_e', { unit: 'Btu/hr·ft·°F', data: 'data-heat="relax"' }) +
-                _fg('wp_alpha', 'Earth diffusivity α', { unit: 'ft²/hr', data: 'data-heat="relax"' }) +
-                _fg('wp_dwb', 'Hole diameter (optional)', { unit: 'in', data: 'data-heat="relax"', ph: 'largest string OD' }) + '</div>' +
-                '<div id="wp_heatbox" class="wp-heat" data-heat="relax" aria-live="polite"></div>' +
+                _fg('wp_tprod', 'Producing time', { unit: 'd', data: 'data-heat="relax"' }) + _fg('wp_ke', 'Earth conductivity k_e', { unit: 'Btu/hr·ft·°F', data: 'data-heat="relax"' }) +
+                _fg('wp_alpha', 'Earth diffusivity α', { unit: 'ft²/hr', data: 'data-heat="relax"' }) + _fg('wp_dwb', 'Hole diameter (optional)', { unit: 'in', data: 'data-heat="relax"', ph: 'largest string OD' }) + '</div>' +
+                _up(['wp_tht', 'wellhead temperature THT', 'data-heat="linear"'], 'In the line above:') +
                 _tableBlock('geo', 'Geothermal points', 'TVD and static temperature; at least the surface and the reservoir. The relaxation model reads the geotherm on TVD and relaxes along MD.') +
-                '<div data-heat="relax">' + _tableBlock('hlayers', 'Heat-transfer layers (U by depth)', 'Optional MD ranges with their own U (same basis as U above) and k_e — for example an insulated or a riser section. Outside the layers the U above applies. TVD shown.') + '</div>') +
-            _card('Flow segments', '<div id="wp_segs"></div>') + '</div>' + _ext('stepHtml', 3).join('') + '</section>';   // 5.4: step ③ extension mount (the well path plan card, WTS_wellperf_ext.plan)
-        var s4 = '<section id="wp_step_4" class="wp-sec" style="display:none"><div class="wp-sec-h">④ Lift <span>natural flow, the gas-lift quick look or an ESP</span></div><div class="wp-2c">' +
-            _card('Artificial lift', '<div class="fg">' + _fg('wp_lift', 'Lift type', { options: [['none', 'Natural flow'], ['gaslift', 'Gas lift (quick look)'], ['esp', 'ESP (electrical submersible pump)']] }) +
-                _fg('wp_gl_qinj', 'Lift-gas injection rate', { unit: 'Mscf/d', data: 'data-lift="gaslift"', hint: 'The operating point uses it; 0 = natural flow. Drag the line on the performance curve.' }) +
+                '<div data-heat="relax">' + _tableBlock('hlayers', 'Heat-transfer layers (U by depth)', 'Optional MD ranges with their own U (same basis as U above) and k_e — for example an insulated or a riser section. Outside the layers the U above applies. TVD shown.') + '</div>'))]
+            .concat(_ext('stepHtml', 1).map(function (h) { return _sub('annuli', h); })).concat(_ext('stepHtml', 3).map(function (h) { return _sub('plan', h); }));      // 5.0 annulus pressure limits (WTS_wellperf_ext.integrity), 5.4 the well path plan (.plan)
+    }
+    function _liftHtml() {
+        return ['<div class="wp-blk">' + _card('Artificial lift', L1 + _fg('wp_lift', 'Lift type', { options: [['none', 'Natural flow'], ['gaslift', 'Gas lift (quick look)'], ['esp', 'ESP (electrical submersible pump)']] }) + '</div>') + '</div>',
+            _sub('natural', '<div class="wp-note rp-skip">Choose gas lift for the quick look: the injection depth solved at every rate on the deviated path, the lift-gas performance curve with the optimum and economic points and the rate gain over natural flow. Unloading valves, valve throughput, diagnosis from a test and a gradient survey have their own tabs then. With an ESP the pump becomes a node of the system solve.</div>', 'data-lift="none"'),
+            _sub('gaslift', _card('Artificial lift', L1 +
                 _fg('wp_gl_pinj', 'Surface injection (casing) pressure', { unit: 'psig', data: 'data-lift="gaslift"', ph: 'required' }) +
                 _fg('wp_gl_sg', 'Lift-gas specific gravity', { unit: 'air = 1', data: 'data-lift="gaslift"' }) +
                 _fg('wp_gl_dpv', 'Valve pressure drop ΔP', { unit: 'psi', data: 'data-lift="gaslift"', hint: 'Casing less tubing pressure needed to inject.' }) +
                 _fg('wp_gl_packer', 'Packer (deepest injection) MD', { unit: 'ft', data: 'data-lift="gaslift"', hint: 'Blank = the end of the tubing.' }) +
-                _fg('wp_gl_qlist', 'Performance-curve rates', { text: true, unit: _lab('gasRateSmall', 'Mscf/d'), data: 'data-lift="gaslift"', ph: '0 250 500 … 5000 (12 points)' }) +
+                _fg('wp_gl_qlist', 'Performance-curve rates', { text: true, unit: _lab('gasRateSmall', 'Mscf/d'), data: 'data-lift="gaslift"', cls: 'wp-long', ph: '0 250 500 … 5000 (12 points)' }) +
                 _fg('wp_gl_incgor', 'Incremental GOR limit (economic point)', { unit: 'scf/STB', data: 'data-lift="gaslift"', hint: '0 = the maximum rate.' }) + '</div>' +
-                '<div class="wp-btns rp-skip" data-lift="gaslift"><button type="button" class="btn btn-primary" data-act="glpc">Run the gas-lift performance curve</button></div><div id="wp_glmsg" class="rp-skip"></div>' +
-                '<div id="wp_glres" data-lift="gaslift" style="margin-top:12px"></div>' +
-                '<div class="wp-hint" data-lift="esp" style="margin-top:10px">ESP: set the pump depth, frequency and stages and enter the pump curve below; the pump becomes a node of the system solve, and its plot (with the frequency and stages rails) sits in the results above.</div>' +
-                '<div class="wp-hint" data-lift="none" style="margin-top:10px">Choose gas lift for the quick look: the injection depth solved at every rate on the deviated path, the lift-gas performance curve with the optimum and economic points and the rate gain over natural flow. Unloading valves, valve throughput, diagnosis from a test and a gradient survey: the gas-lift design card of this step.</div>') +
-            _card('Gas-lift performance', '<div data-lift="gaslift"><div class="chart-wrap"><canvas id="wp_cv_glpc" aria-label="Gas-lift performance curve: liquid rate against the lift-gas rate; drag the line to change the injection rate"></canvas></div>' +
-                '<div class="chart-wrap" style="margin-top:8px"><canvas id="wp_cv_gldepth" aria-label="Injection depth against the lift-gas rate"></canvas></div>' +
-                '<div class="wp-legend-hint rp-skip">Drag the dashed <b>q_inj</b> line (or focus the plot, [ / ] then the arrows) and the well re-solves with that much lift gas.</div></div>' +
-                '<div class="wp-v info" data-lift="none">The performance curve appears here with gas lift selected.</div>') + '</div>' + _ext('stepHtml', 4).join('') + '</section>';
-        var s5 = '<section id="wp_step_5" class="wp-sec" style="display:none"><div class="wp-sec-h">⑤ System <span>node, surface boundary, correlations, ratings and studies</span>' + (G.WTS_calcRegistry && G.WTS_calcRegistry.welldyn ? '<button type="button" class="btn btn-secondary rp-skip wp-gowd" id="wp_go_welldyn" data-act="welldyn" title="Play this well in time on the Well Dynamics page (the same model)">▶ Play in time (Well Dynamics)</button>' : '') + '</div><div class="wp-2c">' +
-            _card('Surface and solve', '<div class="fg">' +
+                _up(['wp_gl_qinj', 'the lift gas rate; 0 = natural flow'], 'In the line above:') +
+                '<div class="wp-btns rp-skip">' + _btn('glpc', 'Run the curve', { run: 1, title: 'Run the gas-lift performance curve' }) + '</div><div id="wp_glmsg" class="rp-skip"></div>'), 'data-lift="gaslift"')].concat(_ext('stepHtml', 4));
+    }
+    function _surfHtml() {
+        var wellCorr = _corrList('well'), lineCorr = _corrList('line');
+        return [_sub('surface', _card('Surface and solve', L1 +
                 _fg('wp_mode', 'Solve for', { options: [['rate', 'Rate at these settings'], ['pressure', 'Pressures for a rate'], ['max', 'Maximum rate (no choke)'], ['design', 'Bean or THP for a target rate']] }) +
+                _fg('wp_tkind', 'Design variable', { options: [['bean', 'Bean'], ['thp', 'Wellhead pressure'], ['tubingId', 'Tubing size (catalogue scan)'], ['qinj', 'Lift-gas rate (gas lift)']], data: 'data-mode="design pressure"' }) +
                 _fg('wp_node', 'Solution node', { options: [['bottom', 'Bottom hole (mid-perf)'], ['wellhead', 'Wellhead'], ['separator', 'Separator']] }) +
                 _fg('wp_choke', 'Surface choke in line', { check: true }) +
-                _fg('wp_bean', 'Choke bean', { unit: '/64 in', data: 'data-choke="on"' }) +
                 _fg('wp_ckcorr', 'Choke model', { options: [['gilbert', 'Gilbert (critical)'], ['ros', 'Ros (critical)'], ['baxendell', 'Baxendell (critical)'], ['achong', 'Achong (critical)'], ['sachdeva', 'Sachdeva et al. (1986) — provisional']], data: 'data-choke="on"',
                     hint: '<span data-for="oil water">Critical correlations; below the critical ratio the rule underneath applies.</span><span data-for="gas condensate">Gas wells use the isentropic gas nozzle unless the two-phase Sachdeva model is chosen.</span>' }) +
                 _fg('wp_cksub', 'Sub-critical flow', { options: [['bound', 'Conservative bound p1 ≥ p2 / 0.588'], ['sachdeva', 'Continuous — Sachdeva (provisional)']], data: 'data-choke="on" data-for="oil water" data-ck="crit"',
                     hint: 'Default: the critical correlation with the conservative bound. The provisional Sachdeva option sets the regime from its critical ratio and scales its sub-critical branch to the correlation at the critical point.' }) +
                 _fg('wp_ckcd', 'Discharge coefficient Cd', { data: 'data-choke="on"', hint: 'Sachdeva 0.75 (to verify); gas nozzle 0.85 when outside 0.5–1.2.' }) +
                 _fg('wp_ckrf', 'Rate factor', { data: 'data-choke="on" data-ck="sach"', ph: '1', hint: 'Multiplies the Sachdeva rate; Fit matches it to a critical correlation at the operating point.' }) +
-                '<div class="fg-item rp-skip" data-choke="on" data-ck="sach"><label for="wpv_ckfit">Fit the rate factor to</label><div style="display:flex;gap:6px"><select id="wpv_ckfit" aria-label="Critical correlation to match">' +
+                '<div class="fg-item rp-skip" data-choke="on" data-ck="sach"><label for="wpv_ckfit">Fit the rate factor to</label><select id="wpv_ckfit" aria-label="Critical correlation to match">' +
                 [['gilbert', 'Gilbert'], ['ros', 'Ros'], ['baxendell', 'Baxendell'], ['achong', 'Achong']].map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') +
-                '</select><button type="button" class="btn btn-secondary" data-act="ckfit" style="padding:6px 10px">Fit</button></div><div id="wp_ckfitmsg"></div></div>' +
-                _fg('wp_thp', 'Wellhead pressure (fixed)', { unit: 'psig', data: 'data-choke="off"' }) +
-                _fg('wp_psep', 'Separator pressure', { unit: 'psig' }) + _fg('wp_tamb', 'Ambient temperature', { unit: '°F' }) +
-                _fg('wp_tkind', 'Design variable', { options: [['bean', 'Bean'], ['thp', 'Wellhead pressure'], ['tubingId', 'Tubing size (catalogue scan)'], ['qinj', 'Lift-gas rate (gas lift)']], data: 'data-mode="design pressure"' }) + _fg('wp_tq', 'Target rate', { unit: 'STB/d or Mscf/d', data: 'data-mode="design pressure"' }) +
-                '</div>' + _tableBlock('flowline', 'Flowline to the separator', 'Marched with the flowline correlation below.') +
-                '<div class="wp-btns rp-skip"><button type="button" class="btn btn-primary" data-act="design" data-mode="design pressure">Solve the design</button><button type="button" class="btn btn-secondary" data-act="solve">Solve now</button></div><div id="wp_designmsg" class="rp-skip" role="status"></div><div id="wp_design"></div>') +
-            _card('Correlations and numerics', '<div class="fg">' +
-                _fg('wp_corr_well', 'Well (vertical lift)', { options: [['', 'Default for the fluid']].concat(wellCorr.map(function (c) { return [c.key, c.label + (c.verified ? '' : ' — provisional')]; })), hint: 'Compare every correlation at the operating point, and see the flow-regime map, on the Traverse card (Correlations · Flow-regime map).' }) +
+                '</select><div class="wp-fit">' + _btn('ckfit', 'Fit') + '<span id="wp_ckfitmsg"></span></div></div>' + _fg('wp_tamb', 'Ambient temperature', { unit: '°F' }) + '</div>' +
+                _up(['wp_bean', 'bean and separator pressure', 'data-choke="on"'], 'In the line above:') + _up(['wp_thp', 'wellhead pressure', 'data-choke="off"'], 'In the line above:') +
+                '<div class="wp-btns rp-skip">' + _btn('design', 'Solve the design', { run: 1, a: ' data-mode="design pressure"' }) + '</div><div id="wp_designmsg" class="rp-skip" role="status"></div>' +
+                _tableBlock('flowline', 'Flowline to the separator', 'Marched with the flowline correlation (tab Correlations).'))),
+            _sub('corr', _card('Correlations and numerics', L1 +
+                _fg('wp_corr_well', 'Well (vertical lift)', { options: [['', 'Default for the fluid']].concat(wellCorr.map(function (c) { return [c.key, c.label + (c.verified ? '' : ' — provisional')]; })), hint: 'Compare every correlation at the operating point, and see the flow-regime map, under Profile on the right (Correlations, Flow map).' }) +
                 _fg('wp_corr_line', 'Flowline', { options: lineCorr.map(function (c) { return [c.key, c.label + (c.verified ? '' : ' — provisional')]; }) }) +
-                _fg('wp_mult_hl', 'Holdup multiplier m_h', { hint: '1 = as published; fitted to the tests in ⑥ Match (VLP tuning, 0.8–1.25).' }) + _fg('wp_mult_f', 'Friction multiplier m_f', { hint: 'Fitted only when the tests span at least 2:1 in rate (0.7–1.5).' }) +
-                _fg('wp_eroC', 'Erosional C', { unit: 'API RP 14E' }) + _fg('wp_stepFt', 'Step length', { unit: 'ft' }) + _fg('wp_refine', 'Refine steps', { check: true }) + '</div>' +
+                _fg('wp_mult_hl', 'Holdup multiplier m_h', { hint: '1 = as published; fitted to the tests in ⑥ Match (Tuning, 0.8–1.25).' }) + _fg('wp_mult_f', 'Friction multiplier m_f', { hint: 'Fitted only when the tests span at least 2:1 in rate (0.7–1.5).' }) + '</div>' +
                 '<div id="wp_secbar" class="wp-secwrap"></div>' +
-                _tableBlock('corrSections', 'Per-section correlations', 'Rows in order: the first row that covers a part of the path sets its correlation (an MD interval, or an inclination band in degrees from vertical); the well correlation above applies elsewhere. Drag a boundary on the Traverse plot.',
-                    { btns: '<button type="button" class="btn btn-secondary" data-act="secpreset" data-v="dev" title="Mukherjee-Brill where the hole is 30° or more from vertical">Deviated → Mukherjee-Brill</button>' +
-                        '<button type="button" class="btn btn-secondary" data-act="secpreset" data-v="mech" title="Ansari below 30°, Hasan-Kabir above">Mechanistic by inclination</button>' +
-                        '<button type="button" class="btn btn-secondary" data-act="secpreset" data-v="clear">Clear</button>' }) +
-                '<div class="wp-sec-h" style="font-size:13px;margin-top:14px">Equipment ratings</div><div class="fg rp-skip">' +
+                _tableBlock('corrSections', 'Per-section correlations', 'Rows in order: the first row that covers a part of the path sets its correlation (an MD interval, or an inclination band in degrees from vertical); the well correlation above applies elsewhere. Drag a boundary on the Profile plot.') +
+                '<div class="wp-btns rp-skip"><button type="button" class="wts-b" data-act="secpreset" data-v="dev" title="Mukherjee-Brill where the hole is 30° or more from vertical">Deviated → Mukherjee-Brill</button>' +
+                    '<button type="button" class="wts-b" data-act="secpreset" data-v="mech" title="Ansari below 30°, Hasan-Kabir above">Mechanistic by inclination</button><button type="button" class="wts-b" data-act="secpreset" data-v="clear">Clear</button></div>')),
+            _sub('numerics', _card('Correlations and numerics', L1 + _fg('wp_eroC', 'Erosional C', { unit: 'API RP 14E' }) + _fg('wp_stepFt', 'Step length', { unit: 'ft' }) + _fg('wp_refine', 'Refine steps', { check: true }) + '</div>') +
+                '<div class="rp-skip"><div class="wp-th"><b>Equipment ratings</b></div>' + L1 +
                 '<div class="fg-item"><label for="wpt_rate_wh">Wellhead rating (' + _esc(_lab('pressure', 'psi')) + ')</label><input id="wpt_rate_wh" data-rt="wellhead_psi" type="number" step="any" inputmode="decimal" placeholder="no default"></div>' +
-                '<div class="fg-item"><label for="wpt_rate_tht">Maximum THT (' + _esc(_lab('temperature', '°F')) + ')</label><input id="wpt_rate_tht" data-rt="tht_max_F" type="number" step="any" inputmode="decimal" placeholder="no default"></div>' +
-                '<div class="fg-item"><label for="wpt_beans">Bean list (/64 in)</label><input id="wpt_beans" data-rt="beans" type="text" placeholder="16 20 24 32 40 48"></div></div>' +
-                '<div class="wp-sec-h" style="font-size:13px;margin-top:14px">Studies</div><div class="fg rp-skip">' +
-                '<div class="fg-item"><label for="wpv_svar">Sensitivity variable</label><select id="wpv_svar">' + _sensDefs().map(function (v) { return '<option value="' + _esc(v[0]) + '">' + _esc(_sensVarLabel(v[0])) + '</option>'; }).join('') + '</select></div>' +
-                '<div class="fg-item"><label for="wpv_svals">Values (up to 10, in the variable\'s units)</label><input id="wpv_svals" type="text" value="0 20 40 60 80" spellcheck="false" autocomplete="off"></div>' +
-                '<div class="fg-item"><label for="wpv_svar2">Second variable (optional)</label><select id="wpv_svar2"><option value="">— none: one variable —</option>' + _sensDefs().map(function (v) { return '<option value="' + _esc(v[0]) + '">' + _esc(_sensVarLabel(v[0])) + '</option>'; }).join('') + '</select></div>' +
-                '<div class="fg-item" data-sv2="on"><label for="wpv_svals2">Second values (a rate line each)</label><input id="wpv_svals2" type="text" value="" spellcheck="false" autocomplete="off"></div></div>' +
-                '<div class="wp-btns rp-skip"><button type="button" class="btn btn-secondary" data-act="sens">Run sensitivity</button><button type="button" class="btn btn-secondary" data-act="beans">Bean schedule</button><button type="button" class="btn btn-secondary" data-act="csv">Export CSV</button></div>' +
-                '<div id="wp_jobbox" class="rp-skip"></div>') + '</div>' +
-            // study results full width (the two-variable heat map and the bean schedule need the room)
-            '<div class="wp-studies"><div id="wp_senstbl"></div><div id="wp_beans"></div></div>' + _ext('stepHtml', 5).join('') + '</section>';
-        var s6 = '<section id="wp_step_6" class="wp-sec" style="display:none"><div class="wp-sec-h">⑥ Match <span>production tests, correlation comparison, QC and IPR from a test</span></div>' +
-            _card('Production tests', _tableBlock('tests', 'Tests', 'Gauge MD and gauge pressure let the comparison rank the correlations at the gauge.') +
-                '<div class="fg rp-skip" style="margin-top:12px"><div class="fg-item"><label>Correlations to compare</label><div id="wp_corrset" style="display:flex;flex-wrap:wrap;gap:10px;font-size:12.5px">' +
-                wellCorr.map(function (c) { return '<label style="display:flex;gap:6px;align-items:center;text-transform:none;letter-spacing:0;color:var(--text)"><input type="checkbox" data-corr="' + _esc(c.key) + '" checked> ' + _esc(c.label) + '</label>'; }).join('') + '</div></div>' +
-                '<div class="fg-item"><label for="wpv_mtest">Test to compare</label><select id="wpv_mtest"><option value="0">first used test</option></select></div>' +
+                '<div class="fg-item"><label for="wpt_rate_tht">Maximum THT (' + _esc(_lab('temperature', '°F')) + ')</label><input id="wpt_rate_tht" data-rt="tht_max_F" type="number" step="any" inputmode="decimal" placeholder="no default"></div></div></div>')];
+    }
+    function _matchHtml() {
+        var wellCorr = _corrList('well');
+        return [_sub('match', '<div class="rp-skip">' + L1 + '<div class="fg-item"><label for="wpv_mtest">Test to compare</label><select id="wpv_mtest"><option value="0">first used test</option></select></div>' +
                 _fg('wp_m_solve', 'Back-calculate from the test', { options: [['pr', 'Reservoir pressure p̄r (coefficients held)'], ['J', 'Productivity (p̄r held)'], ['S', 'Skin S (k·h held, Darcy)']], def: 'pr' }) + '</div>' +
-                '<div class="wp-btns rp-skip"><button type="button" class="btn btn-primary" data-act="match">Compare and QC</button><button type="button" class="btn btn-secondary" data-act="fitU" data-heat="relax">Fit U to the test THTs</button></div><div id="wp_ufit6" class="rp-skip" data-heat="relax"></div><div class="wp-hint">Each correlation is marched from the measured THP down the surveyed path at the test\'s own rates and THT; the QC checks every test (used or not).</div><div id="wp_matchres" style="margin-top:10px"></div>') +
-            _card('VLP tuning', '<div class="fg rp-skip">' +
+                '<div class="wp-th"><b id="wp_corrset_l">Correlations to compare</b><span class="wts-sp"></span>' + _btn('corrall', 'All') + _btn('corrnone', 'Only the one in use') + '</div><div id="wp_corrset" role="group" aria-labelledby="wp_corrset_l">' +
+                wellCorr.map(function (c) { return '<label><input type="checkbox" data-corr="' + _esc(c.key) + '" checked> ' + _esc(c.label) + '</label>'; }).join('') + '</div>' +
+                '<div class="wp-btns">' + _btn('match', 'Compare and QC', { run: 1 }) + _btn('fitU', 'Fit U to the test THTs', { a: ' data-heat="relax"' }) + '</div><div id="wp_ufit6" data-heat="relax"></div>' +
+                '<div class="wp-note">Each correlation is marched from the measured THP down the surveyed path at the test\'s own rates and THT; the QC checks every test (used or not).</div></div>'),
+            _sub('tune', '<div class="rp-skip">' + L1 +
                 '<div class="fg-item"><label for="wpv_tcorr">Correlation to tune</label><select id="wpv_tcorr"><option value="">The model\'s well correlation</option>' + wellCorr.map(function (c) { return '<option value="' + _esc(c.key) + '">' + _esc(c.label + (c.verified ? '' : ' — provisional')) + '</option>'; }).join('') + '</select></div>' +
                 '<div class="fg-item"><label for="wpv_tfree">Multipliers to fit</label><select id="wpv_tfree"><option value="auto">Automatic (rule D10)</option><option value="hl">Holdup m_h only</option><option value="hlf">Holdup m_h and friction m_f</option></select></div></div>' +
-                '<div class="wp-btns rp-skip"><button type="button" class="btn btn-primary" data-act="tune">Tune to the tests</button></div>' +
-                '<div class="wp-hint">Levenberg-Marquardt fits the holdup multiplier (H_L\' = clamp(m_h·H_L, λ_L, 1)) and, when the tests span at least 2:1 in rate, the friction multiplier to the gauge pressures of the used tests; density, friction and acceleration are rebuilt inside the march on the surveyed path. Apply sends the multipliers into every solve.</div>' +
-                '<div id="wp_tunebox" class="rp-skip"></div><div class="rbox wp-tune" id="wp_tuneres" style="margin-top:10px"></div>') + '</section>';
-        var s7 = '<section id="wp_step_7" class="wp-sec" style="display:none"><div class="wp-sec-h">⑦ Report <span>what the page report and the Quick Report carry</span></div>' +
-            _card('Report', '<div class="wp-notes">The page report (PDF at the top of the page, workbook and charts under the arrow beside it) and the Quick Report carry the block at the top of this page: the KPI strip, the well schematic, the system plot, the operating point, the pressure-loss breakdown, the checks, the traverse card, the correlation validity, the case summary, the studies and tuning summary (PVT family, the PVT lab match, the condensate and emulsion models, temperature model and fitted U, gas-lift injection point, optimum, economic point and gain, VLP tuning m_h / m_f and RMS, the sensitivity grid), the last lift-curve table and the Notes. ' +
-                'Full tables (traverse, curves, sensitivity, bean schedule) are in the CSV.</div>' +
-                '<div class="fg" style="margin-top:12px">' + _fg('wp_notes', 'Engineer notes (printed in the Notes)', { area: true, rows: 4, def: '', ph: 'Assumptions, data sources, decisions…' }) + '</div>' +
-                '<div class="wp-btns rp-skip"><button type="button" class="btn btn-secondary" data-act="csv">Export CSV bundle</button></div>') +
-            // B (WP20): lift-curve tables and PVT tables (49-calc-wp-tables.js; its summary #wp_ltsum sits in #wp_res)
-            (G.WTS_wp_tables && typeof G.WTS_wp_tables.html === 'function' ? G.WTS_wp_tables.html() : '') +
-            (G.WTS_wp_wellsUi ? G.WTS_wp_wellsUi.stepHtml() : '') + '</section>';
-        return s1 + s2 + s3 + s4 + s5 + s6 + s7;
+                '<div class="wp-btns">' + _btn('tune', 'Tune to the tests', { run: 1 }) + '</div><div id="wp_tunebox"></div>' +
+                '<div class="wp-note">Levenberg-Marquardt fits the holdup multiplier (H_L\' = clamp(m_h·H_L, λ_L, 1)) and, when the tests span at least 2:1 in rate, the friction multiplier to the gauge pressures of the used tests; density, friction and acceleration are rebuilt inside the march on the surveyed path. Apply sends the multipliers into every solve.</div></div>')];
     }
+    // the studies: [key, name, shown for, ext key]; the first six run from this file, the others from their own
+    var STUDIES = [['glpc', 'Lift gas rate'], ['espf', 'Pump frequency'], ['sens', 'Sensitivity'], ['beans', 'Bean schedule'], ['tub', 'Tubing size'], ['env', 'Operating envelope'], ['fcst', 'Depletion forecast'], ['torn', 'Tornado'], ['mat', 'Matrix'], ['cases', 'Cases'], ['wcd', 'Worst case'], ['wells', 'All wells']];
+    var STAB = { env: 1, fcst: 1, torn: 1, mat: 1, cases: 1 };      // the studies of 49-calc-wp-studies.js
+    function _studiesHtml() {
+        var sx = (G.WTS_wellperf_ext || {}).studies, opts = _sensDefs().map(function (v) { return '<option value="' + _esc(v[0]) + '">' + _esc(_sensVarLabel(v[0])) + '</option>'; }).join('');
+        return ['<div class="wp-blk rp-skip"><div class="wp-stl" id="wp_stl" aria-label="Studies">' + STUDIES.map(function (x) { return '<button type="button" class="wts-tab" data-help="wellperf/st-' + x[0] + '"' + (STAB[x[0]] ? ' data-act="b27tab" data-k="' + x[0] + '"' : '') + ' data-st="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>',
+            _sub('glpc', '<div class="wp-note">Liquid rate against the lift gas rate, with the optimum and the economic point. Rates of the curve and the economic limit: ' + '<button type="button" class="wp-lnk" data-act="goto" data-id="wp_gl_qlist">④ Lift, Quick look</button>.</div><div class="wp-btns"><button type="button" class="wts-b wp-run" data-act="glpc">Run the curve</button></div>', 'data-lift="gaslift"'),
+            _sub('espf', '<div class="wp-note">Rate against the pump frequency. Frequencies: ' + '<button type="button" class="wp-lnk" data-act="goto" data-id="wpv_esp_flist">④ Lift, Frequency</button>.</div><div class="wp-btns"><button type="button" class="wts-b wp-run" data-act="espsweep">Run the frequencies</button></div>', 'data-lift="esp"'),
+            _sub('sens', '<div class="rp-skip">' + L1 + '<div class="fg-item"><label for="wpv_svar">Sensitivity variable</label><select id="wpv_svar">' + opts + '</select></div>' +
+                '<div class="fg-item wp-long"><label for="wpv_svals">Values (up to 10)</label><input id="wpv_svals" type="text" value="0 20 40 60 80" spellcheck="false" autocomplete="off"></div>' +
+                '<div class="fg-item"><label for="wpv_svar2">Second variable (optional)</label><select id="wpv_svar2"><option value="">— none: one variable —</option>' + opts + '</select></div>' +
+                '<div class="fg-item wp-long" data-sv2="on"><label for="wpv_svals2">Second values (a rate line each)</label><input id="wpv_svals2" type="text" value="" spellcheck="false" autocomplete="off"></div></div>' +
+                '<div class="wp-btns">' + _btn('sens', 'Run the sensitivity', { run: 1 }) + '</div></div>'),
+            _sub('beans', '<div class="rp-skip">' + L1 + '<div class="fg-item wp-long"><label for="wpt_beans">Bean list (/64 in)</label><input id="wpt_beans" data-rt="beans" type="text" placeholder="16 20 24 32 40 48"></div></div><div class="wp-btns">' + _btn('beans', 'Run the bean schedule', { run: 1 }) + '</div></div>'),
+            _sub('tub', '<div class="wp-note rp-skip">Every catalogue tubing size that fits the casing, solved for the target rate. The target rate stands in the line above.</div><div class="wp-btns rp-skip">' + _btn('tubsize', 'Compare the tubing sizes', { run: 1 }) + '</div><div id="wp_tubmsg" class="rp-skip" role="status"></div>')]
+            .concat(sx && typeof sx.ctlHtml === 'function' ? Object.keys(STAB).map(function (k) { return _sub(k, sx.ctlHtml(k)); }) : [])
+            .concat(_ext('stepHtml', 5).map(function (h) { return _sub('wcd', h); }))
+            .concat(G.WTS_wp_wellsUi ? [_sub('wells', G.WTS_wp_wellsUi.stepHtml())] : [])
+            .concat(['<div id="wp_jobbox" class="rp-skip"></div>']);
+    }
+    function _sectionsHtml() {
+        var models = _iprModels(), tb = G.WTS_wp_tables && typeof G.WTS_wp_tables.html === 'function' ? G.WTS_wp_tables.html() : null;
+        var ipFields = Object.keys(IP).filter(function (k) { return !IP[k].table; }).map(function (k) { var d = IP[k]; return _fg('wp_ip_' + k, d.l, { unit: d.u || '', data: 'data-ip="' + k + '"', ph: d.ph }); }).join('');
+        return _s(1, 'Fluid', _fluidHtml()) +
+            _s(2, 'Reservoir', [_sub('inflow', _card('Inflow', L1 +
+                _fg('wp_ipr', 'Inflow model', { options: models.map(function (m) { return [m.key, m.label + (m.kind === 'gas' ? ' (gas)' : '') + (m.verified ? '' : ' — provisional')]; }) }) +
+                _fg('wp_tres', 'Reservoir temperature', { unit: '°F' }) + _fg('wp_respb', 'Bubble point (composite)', { unit: 'psia' }) + ipFields + '</div><div id="wp_iprchip" class="rp-skip"></div>' +
+                _up(['wp_pr', 'the average reservoir pressure p̄r'], 'In the line above:') + '<div id="wp_prismmsg"></div><div id="wp_bumsg"></div>')),
+                _sub('layers', _card('Layers', _tableBlock('layers', 'Layers (commingled)', 'Top / bottom MD and p̄r per layer; J (oil) or LIT a, b (gas, p²), or k, h and S with rw and re from the inflow card. TVD comes from the deviation survey; the rate column is the operating point (negative = crossflow into the layer).')), 'data-ip="layers"')]) +
+            _s(3, 'Well', _wellHtml()) + _s(4, 'Lift', _liftHtml()) + _s(5, 'System', _surfHtml()) + _s(6, 'Match', _matchHtml()) + _s(8, 'Studies', _studiesHtml()) +
+            _s(7, 'Report', [_sub('notes', _card('Report', L1.replace('wts-line', '') + _fg('wp_notes', 'Engineer notes (printed in the Notes)', { area: true, rows: 6, def: '', ph: 'Assumptions, data sources, decisions…' }) + '</div>' +
+                '<div class="wp-btns rp-skip">' + _btn('csv', 'CSV bundle') + '</div>' +
+                '<div class="wp-note">The report of this page (PDF ▾ at the top) and the Quick Report hold every input of the well, the answers, the schematic, the system plot, the operating point, the pressure losses, the checks, the profile, the studies and tuning summary and the Notes, from whichever step they are made. Full tables (traverse, curves, sensitivity, bean schedule) are in the CSV.</div>'))]
+                .concat(tb ? [_sub('tables', tb.lift), _sub('pvttab', tb.pvt)] : []));
+    }
+    // the answers under the line of values: every key figure of the last solve
+    function _answersHtml() { return '<div class="wts-ans rp-ans" id="wp_kpis" aria-live="polite" data-help="wellperf/answers"></div>'; }
     function _resHtml() {
-        var prop = _plots().prop || 'pressure';
+        var prop = _plots().prop || 'pressure', tb = G.WTS_wp_tables && typeof G.WTS_wp_tables.html === 'function' ? G.WTS_wp_tables.html() : null;
+        var cvs = function (id, label, more) { return '<div class="chart-wrap"><canvas id="' + id + '" aria-label="' + label + '"' + (more || '') + '></canvas></div>'; }, H = function (t) { return '<button type="button" class="wp-i rp-skip" tabindex="-1" data-hint-text="' + _esc(t) + '" aria-label="How to use this plot" title="' + _esc(t) + '">i</button>'; };
         return '<div id="wp_res">' +
-            '<div class="wp-banner rp-skip" id="wp_banner"></div>' +
-            '<div class="wp-kpis" id="wp_kpis" aria-live="polite"></div>' +
-            // v4.6: the cross-link to Well Dynamics (the same well model played in time); a link, not a report item
-            (G.WTS_calcRegistry && G.WTS_calcRegistry.welldyn ? '<div class="wp-gowd-k rp-skip"><button type="button" class="btn btn-secondary wp-gowd" id="wp_go_welldyn_k" data-act="welldyn" title="Play this well in time on the Well Dynamics page (the same model)">▶ Play in time (Well Dynamics)</button></div>' : '') +
-            '<div class="wp-bench" id="wp_bench">' +
-            _card('Well', '<div class="wp-schw" id="wp_schw"><div id="wp_sch"></div><div class="wp-tip" id="wp_tip" role="status"></div></div><div class="wp-legend-hint" id="wp_sch_cap"></div>' +
-                '<div class="wp-legend-hint rp-skip">Hover the well for MD, TVD, inclination, pressure, temperature and holdup; click a string, restriction, the perforations, a gauge or the choke to edit it.</div>',
-                { tools: '<label for="wpv_prop" style="font-size:11px;color:var(--text2)">Colour by</label><select id="wpv_prop" aria-label="Colour the well by">' +
-                    [['pressure', 'Pressure'], ['temperature', 'Temperature'], ['heatloss', 'Fluid − earth ΔT'], ['jt', 'J-T + gravity ΔT'], ['holdup', 'Holdup'], ['velocity', 'Velocity'], ['pattern', 'Flow pattern'], ['correlation', 'Correlation'], ['none', 'None']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === prop ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' }) +
-            _card('System — inflow and outflow', '<div class="chart-wrap"><canvas id="wp_cv_sys" aria-label="System plot: inflow and outflow curves, operating point; drag the handles to change the reservoir pressure, the wellhead pressure, the bean or the water cut"></canvas></div>' +
-                '<div class="wp-legend-hint rp-skip">Drag a handle — <b>p̄r</b> on the inflow curve, <b>THP</b> on the right rail, <b>bean</b> and <b>WC</b> on the top rails — and the well re-solves. Wheel or pinch to zoom, drag to pan, double-click to reset; click the legend to hide a curve. Keyboard: [ and ] pick a handle, arrows move it, Enter commits.</div>') +
-            '</div>' +
-            '<div class="wp-row3">' +
-            '<div class="rbox" id="wp_op"></div>' +
-            _card('Pressure-loss breakdown', '<div class="chart-wrap"><canvas id="wp_cv_bd" aria-label="Pressure-loss breakdown"></canvas></div>', { cls: 'wp-bdcard' }) +
-            '<div class="rbox" id="wp_verd"></div>' +
-            '</div>' +
-            _card('Traverse', '<div class="chart-wrap"><canvas id="wp_cv_tr" aria-label="Gradient traverse: pressure and temperature against depth"></canvas></div><div class="wp-legend-hint" id="wp_trleg"></div><div id="wp_corrtbl" class="wp-corrtbl"></div>',
-                { tools: '<span class="wp-tabs" id="wp_trtabs" role="tablist">' + [['traverse', 'Pressure & temperature'], ['corr', 'Correlations'], ['map', 'Flow-regime map'], ['loading', 'Liquid loading'], ['choke', 'Choke'], ['sens', 'Sensitivity'], ['beans', 'Bean schedule']].map(function (t) { return '<button type="button" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</span>' +
-                    '<span class="wp-seg" id="wp_depthseg"><button type="button" data-depth="tvd">TVD</button><button type="button" data-depth="md">MD</button></span>' }) +
+            _view('well', _card('Well', '<div class="wp-schw" id="wp_schw"><div id="wp_sch"></div><div class="wp-tip" id="wp_tip" role="status"></div></div><div class="wp-legend-hint" id="wp_sch_cap"></div>',
+                { tools: '<label for="wpv_prop">Colour by</label><select id="wpv_prop" aria-label="Colour the well by">' +
+                    [['pressure', 'Pressure'], ['temperature', 'Temperature'], ['heatloss', 'Fluid − earth ΔT'], ['jt', 'J-T + gravity ΔT'], ['holdup', 'Holdup'], ['velocity', 'Velocity'], ['pattern', 'Flow pattern'], ['correlation', 'Correlation'], ['none', 'None']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === prop ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+                    H('Hover the well for MD, TVD, inclination, pressure, temperature and holdup; click a string, restriction, the perforations, a gauge or the choke to edit it.') })) +
+            _view('sys', _card('System — inflow and outflow', cvs('wp_cv_sys', 'System plot: inflow and outflow curves, operating point; drag the handles to change the reservoir pressure, the wellhead pressure, the bean or the water cut') +
+                '<div class="wp-loss rp-skip" id="wp_loss"></div>')) +
+            _view('det', '<div class="rbox" id="wp_op"></div>') +
+            _view('det', _card('Pressure-loss breakdown', cvs('wp_cv_bd', 'Pressure-loss breakdown'), { cls: 'wp-bdcard wp-show' })) +
+            _view('checks', '<div class="rbox" id="wp_verd"></div>') +
+            _view('prof', _card('Traverse', cvs('wp_cv_tr', 'Gradient traverse: pressure and temperature against depth') + '<div class="wp-legend-hint" id="wp_trleg"></div><div id="wp_corrtbl" class="wp-corrtbl"></div>',
+                { tools: '<span class="wp-seg" id="wp_trtabs">' + [['traverse', 'P and T'], ['corr', 'Correlations'], ['map', 'Flow map'], ['loading', 'Liquid loading'], ['choke', 'Choke']].map(function (t) { return '<button type="button" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</span>' +
+                    '<span class="wp-seg" id="wp_depthseg"><button type="button" data-depth="tvd">TVD</button><button type="button" data-depth="md">MD</button></span>' })) +
             _ext('resHtml').join('') +
-            // review fix (v4.5): the inflow-study plot and the condensate plots are results — inside #wp_res, so the page report and the
-            // Quick Report carry them from any step (their inputs stay in steps ① / ②)
-            '<div id="wp_iprsbox" class="wp-off">' + _card('Inflow study', '<div class="wp-hint" id="wp_iprs_t" style="margin:0 0 6px;font-weight:700;color:var(--text2)"></div><div class="chart-wrap"><canvas id="wp_cv_iprs" tabindex="0" aria-label="Inflow study plot with a drag handle on the model variable"></canvas></div><div class="wp-legend-hint rp-skip" id="wp_iprs_n"></div>', {}) + '</div>' +
-            '<div data-for="gas condensate" data-rv="table">' + _card('Condensate along the well', '<div id="wp_rvk" aria-live="polite"></div><div class="chart-wrap" style="margin-top:8px"><canvas id="wp_cv_rv" tabindex="0" aria-label="Vaporised and free condensate against pressure, with the dew point handle"></canvas></div>' +
-                '<div class="chart-wrap" style="margin-top:8px"><canvas id="wp_cv_rvd" tabindex="0" aria-label="Free condensate along the well at the operating point against depth"></canvas></div>' +
-                '<div class="wp-hint rp-skip">Drag the dew point on the left plot: the drop-out depth follows on release. The right plot reads MD and TVD along the deviated well (the TVD / MD switch of the traverse card).</div>') + '</div>' +
-            '<div class="rbox" id="wp_valid"></div>' +
-            '<div class="rbox wp-case" id="wp_case"></div>' +
-            '<div class="rbox wp-case" id="wp_studies"></div>' +
-            '<div class="rbox wp-case" id="wp_ltsum"></div>' +
-            (G.WTS_wp_wellsUi ? G.WTS_wp_wellsUi.html() : '') +                       // B (WP28): all wells — map of operating points
-            '<div class="wp-notes" id="wp_notesbox" style="margin:var(--wp-gap) 0"></div>' +
+            // review fix (v4.5): the inflow-study plot and the condensate plots are results — inside #wp_res, so the page report and the Quick Report carry them from any step
+            '<div id="wp_iprsbox" class="wp-off" data-wts-view="ipr">' + _card('Inflow study', '<div class="wp-hint" id="wp_iprs_t"></div>' + cvs('wp_cv_iprs', 'Inflow study plot with a drag handle on the model variable', ' tabindex="0"') + '<div class="wp-legend-hint rp-skip" id="wp_iprs_n"></div>', { cls: 'wp-show' }) + '</div>' +
+            _view('cond', _card('Condensate along the well', '<div id="wp_rvk" aria-live="polite"></div>' + cvs('wp_cv_rv', 'Vaporised and free condensate against pressure, with the dew point handle', ' tabindex="0"') + cvs('wp_cv_rvd', 'Free condensate along the well at the operating point against depth', ' tabindex="0"')), 'data-for="gas condensate" data-rv="table"') +
+            _view('checks', '<div class="rbox" id="wp_valid"></div>') + _view('det', '<div class="rbox wp-case" id="wp_case"></div>') + _view('det', '<div class="rbox wp-case" id="wp_studies"></div>') + _view('tables', '<div class="rbox wp-case" id="wp_ltsum"></div>') +
+            (G.WTS_wp_wellsUi ? _view('r_wells', G.WTS_wp_wellsUi.html()) : '') +
+            _view('det', '<div class="wp-notes" id="wp_notesbox"></div>') +
+            '</div>' +
+            // the results that belong to one step, in the order of the steps
+            '<div id="wp_res2">' +
+            _view('pvt', _card('Fluid properties', '<div class="wp-pvtbar rp-skip"><span class="wp-seg" id="wp_pvtseg" role="group" aria-label="Property to plot"></span><span id="wp_pvtclr"></span></div>' +
+                cvs('wp_cv_pvt', 'Fluid properties against pressure at the reservoir temperature, every correlation family overlaid; drag the pb handle to shift the bubble point', ' tabindex="0"') + '<div class="wp-fchips rp-skip" id="wp_pvtchips" role="group" aria-label="Black-oil correlation families"></div><div id="wp_pvtverd"></div><div id="wp_pvtcmp"></div>') +
+                _card('PVT at six pressures', '<div id="wp_pvt"></div>', { cls: 'wp-show' })) +
+            _view('lab', _card('PVT lab match', '<div id="wp_pvtmres" aria-live="polite"></div>') + '<div class="wp-studies"><div id="wp_pvtmtab"></div></div>', 'data-for="oil"') +
+            _view('emul', _card('Liquid viscosity', '<div id="wp_emulk" aria-live="polite"></div>' + cvs('wp_cv_emul', 'Liquid viscosity over the oil viscosity against the water fraction for each emulsion model; drag the inversion point', ' tabindex="0"')), 'data-for="oil"') +
+            _ext('outHtml', 1).join('') +
+            _view('ipr', _card('Inflow performance', cvs('wp_cv_ipr', 'Inflow performance relationship plot') + '<div id="wp_iprsum"></div>')) +
+            _view('segs', _card('Flow segments', '<div id="wp_segs"></div>')) +
+            _ext('outHtml', 3).join('') +
+            _view('lift', '<div data-lift="gaslift" class="wp-liftv"><div id="wp_glres"></div>' + _card('Gas-lift performance', cvs('wp_cv_glpc', 'Gas-lift performance curve: liquid rate against the lift-gas rate; drag the line to change the injection rate') + cvs('wp_cv_gldepth', 'Injection depth against the lift-gas rate')) + '</div>') +
+            _ext('outHtml', 4).join('') +
+            _view('r_sens', '<div class="wp-studies"><div class="chart-wrap" id="wp_sensw"><canvas id="wp_cv_sens" aria-label="Rate against the sensitivity variable"></canvas></div><div id="wp_senstbl"></div></div>') +
+            _view('r_beans', '<div class="wp-studies"><div class="chart-wrap" id="wp_beansw"><canvas id="wp_cv_beans" aria-label="Rate and wellhead pressure against the bean"></canvas></div><div id="wp_beans"></div></div>') +
+            _view('r_tub', '<div class="wp-studies"><div id="wp_tubres"></div></div>') +
+            _view('match', _card('Production tests', '<div id="wp_matchres"></div>')) +
+            _view('tune', _card('VLP tuning', '<div class="rbox wp-tune" id="wp_tuneres"></div>')) +
+            _view('segs', _card('Temperature', '<div id="wp_heatbox" class="wp-heat" data-heat="relax" aria-live="polite"></div>')) + _view('det', _card('Surface and solve', '<div id="wp_design"></div>', { cls: 'wp-show' })) +
+            (tb ? _view('tables', tb.res) : '') +
             '</div>' +
             '<div class="rp-skip" style="display:none" aria-hidden="true"><input type="text" id="wpls_sys" tabindex="-1" autocomplete="off" aria-hidden="true"></div>' +
-            '<details class="wp-drawer rp-skip" id="wp_drawer"><summary>Full results <span class="wp-hint" id="wp_drawer_sum" style="margin:0 0 0 6px"></span></summary><div class="wp-drawer-b" id="wp_drawer_b"></div></details>';
+            _view('det', '<div class="rp-skip" id="wp_drawer"><div class="wp-th"><b>Full results</b><span class="wp-hint" id="wp_drawer_sum"></span></div><div class="wp-drawer-b" id="wp_drawer_b"></div></div>') +
+            '';
     }
 
     function render(body) {
-        body.innerHTML = CSS + '<div id="wp_root">' + _stepsHtml() + _resHtml() + _sectionsHtml() + '</div>';
+        body.innerHTML = CSS + '<div id="wp_root" data-help="wellperf"><div class="wts-top">' + _barHtml() + _stripHtml() + _answersHtml() + '</div><div class="wts-body"><div id="wp_testrow" data-wts-pane="6">' + _tableBlock('tests', 'Production tests', 'Gauge MD and gauge pressure let the comparison rank the correlations at the gauge.') + '</div><div class="wts-io wp-io" id="wp_io">' +
+            '<div class="wts-in wp-in" id="wp_in" data-wts-side="in">' + _sectionsHtml() + '</div><div class="wts-out wp-out" id="wp_out" data-wts-side="out"><div class="wts-row2 rp-skip" id="wp_vrow"></div><div class="wp-vbox" id="wp_vbox"><div class="wp-empty rp-skip" id="wp_empty" hidden></div>' + _resHtml() + '</div></div></div></div></div>';
         // checkbox defaults (the model defaults; restore applies the saved values)
         _tag(UNITS);
         var lsys = _byId('wpls_sys'); if (lsys) lsys.value = _listSys();     // the restore puts back the system of saved lists (4.8.1)
         ST.M = _read();
         _renderAllTables();
+        _mountFrame();
         _syncUi();
         _sensFit();
         _bindRoot();
@@ -4474,17 +4792,20 @@
             if (t.getAttribute && t.getAttribute('data-corr')) return;
             if (t.id && t.id.indexOf('wpl_') === 0) { _labInputsWrite(); return; }
             if (!t.id || t.id.indexOf('wp_') !== 0) return;
+            if (_refuse(t)) return;
             if (t.id === 'wp_corr_pb' || t.id === 'wp_corr_rs') _famSync(t.id);
-            if (t.id === 'wp_ipr' || t.id === 'wp_ftype' || t.id === 'wp_choke' || t.id === 'wp_mode' || t.id === 'wp_heat' || t.id === 'wp_ckcorr' || t.id === 'wp_lift' || t.id === 'wp_rvmode' || t.id === 'wp_emul') _syncUi();
+            if (t.id === 'wp_ipr' || t.id === 'wp_ftype' || t.id === 'wp_choke' || t.id === 'wp_mode' || t.id === 'wp_heat' || t.id === 'wp_ckcorr' || t.id === 'wp_lift' || t.id === 'wp_rvmode' || t.id === 'wp_emul' || t.id === 'wp_tkind') _syncUi();
             if (t.id === 'wp_ftype') _renderTable('corrSections');        // the dry-gas keys are offered for gas wells only (WP21)
-            if (e.isTrusted && ST.prov[t.id]) { delete ST.prov[t.id]; var lab = root.querySelector('label[for="' + t.id + '"] .wp-chip'); if (lab && lab.parentNode) lab.parentNode.removeChild(lab); }
+            if ((e.isTrusted || (e.detail && e.detail.user)) && ST.prov[t.id]) { delete ST.prov[t.id]; var lab = root.querySelector('label[for="' + t.id + '"] .wp-chip'); if (lab && lab.parentNode) lab.parentNode.removeChild(lab); }
             G.calcWellPerf();
         });
         root.addEventListener('click', function (e) {
             if (G.WTS_wp_wellsUi && G.WTS_wp_wellsUi.onClick(e)) return;           // a row of the all-wells table (B, WP28)
             var t = e.target, b = t && t.closest ? t.closest('button,[data-comp]') : null;
             if (!b || !root.contains(b)) return;
-            if (b.getAttribute('data-step')) { _goStep(+b.getAttribute('data-step'), true); return; }
+            if (b.getAttribute('data-hint') || b.getAttribute('data-hint-text')) { _hintShow(b); return; }
+            if (b.getAttribute('data-ans') && b.getAttribute('data-ans') !== 'design') { _openView(ANS_TO[b.getAttribute('data-ans')] || 'checks'); return; }
+            if (b.getAttribute('data-step')) { if (!FR.P) _goStep(+b.getAttribute('data-step')); return; }
             if (b.getAttribute('data-comp')) { _editComp(b.getAttribute('data-comp')); return; }
             if (b.getAttribute('data-del')) {
                 var tn = b.getAttribute('data-del'), tr = b.closest('tr'); if (tr && tr.parentNode) tr.parentNode.removeChild(tr);
@@ -4503,11 +4824,19 @@
             var t = e.target;
             if ((e.key === 'Enter' || e.key === ' ') && t && t.getAttribute && t.getAttribute('data-comp')) { if (e.preventDefault) e.preventDefault(); _editComp(t.getAttribute('data-comp')); }
         });
+        // an entry that is not finished yet, or a field of the open study, may change what the main button does
+        root.addEventListener('focusin', function (e) { var t = e.target; if (t && t.id === 'wp_tq') _tqShow(); });
         var sw = _byId('wp_schw');
         if (sw) {
             sw.addEventListener('pointermove', _schHover);
             sw.addEventListener('pointerleave', function () { var tip = _byId('wp_tip'); if (tip) tip.className = 'wp-tip'; var mk = sw.querySelector('.wp-hover'); if (mk) mk.style.display = 'none'; });
         }
+    }
+    // ⓘ: the explanation under its field, or for a plot in one line over the results
+    function _hintShow(b) {
+        var id = b.getAttribute('data-hint'), h = id ? _byId(id) : null, U = _kit();
+        if (h) { h.hidden = !h.hidden; b.setAttribute('aria-expanded', h.hidden ? 'false' : 'true'); return; }
+        if (U && U.done) U.done(b.getAttribute('data-hint-text'));
     }
     // 5.0 (wellperf-12): only the edited field is written; the other rating keeps its stored canonical value (no re-read of rounded text)
     function _ratingWrite(el) {
@@ -4521,6 +4850,9 @@
         Mm.write({ rating: rt });
     }
 
+    // the report prints every field under the heading and in the order it had before 6.5 (some stand in the line above the tabs now)
+    (G.WTS_rpOrder = G.WTS_rpOrder || {}).wellperf = [{title:'Fluid',ids:['wp_ftype','wp_api','wp_sgg','wp_sggBasis','wp_gor','wp_wc','wp_cgr','wp_wgr','wp_fpsep','wp_ftsep','wp_sgw','wp_sal','wp_n2','wp_co2','wp_h2s','wp_pbUser','wp_bc']},{title:'PVT lab data',ids:[]},{title:'Condensate drop-out',ids:[]},{title:'Emulsion',ids:[]},{title:'Annulus pressure limits (screening)',ids:[]},{title:'Inflow',ids:['wp_ipr','wp_pr','wp_tres','wp_respb','wp_ip_J','wp_ip_qmax','wp_ip_FE','wp_ip_C','wp_ip_n','wp_ip_A','wp_ip_B','wp_ip_a','wp_ip_b','wp_ip_k','wp_ip_h','wp_ip_rw','wp_ip_re','wp_ip_S','wp_ip_D','wp_ip_L','wp_ip_kvkh','wp_ip_boxA','wp_ip_boxB','wp_ip_xPos','wp_ip_zPos','wp_ip_yMid','wp_ip_yb','wp_ip_xf','wp_ip_FcD','wp_ip_phi','wp_ip_ct','wp_ip_tFlow','wp_ip_II','wp_ip_pfrac']},{title:'Layers',ids:[]},{title:'Deviation survey',ids:[]},{title:'Strings and flow path',ids:[]},{title:'Restrictions and perforations',ids:[]},{title:'Temperature',ids:['wp_heat','wp_surfT','wp_tht','wp_thtMeas','wp_Uto','wp_Ubasis','wp_tprod','wp_ke','wp_alpha','wp_dwb']},{title:'Well path plan',ids:[]},{title:'Artificial lift',ids:['wp_lift','wp_gl_qinj','wp_gl_pinj','wp_gl_sg','wp_gl_dpv','wp_gl_packer','wp_gl_qlist','wp_gl_incgor']},{title:'ESP — setting, pump and motor',ids:['wp_esp_md','wp_esp_freq','wp_esp_stages','wp_esp_sep','wp_esp_nat','wp_esp_visc','wp_esp_od','wp_esp_hp','wp_esp_volt','wp_esp_amp','wp_esp_awg','wp_esp_clen']},{title:'Pump curve',ids:[]},{title:'Rate against frequency',ids:[]},{title:'Gas-lift design — unloading valves',ids:[]},{title:'Gas-lift diagnosis and gradient survey',ids:[]},{title:'Lift screening',ids:[]},{title:'Surface and solve',ids:['wp_mode','wp_node','wp_choke','wp_bean','wp_ckcorr','wp_cksub','wp_ckcd','wp_ckrf','wp_thp','wp_psep','wp_tamb','wp_tkind','wp_tq']},{title:'Correlations and numerics',ids:['wp_corr_well','wp_corr_line','wp_mult_hl','wp_mult_f','wp_eroC','wp_stepFt','wp_refine']},{title:'Production tests',ids:[]},{title:'Report',ids:[]}];
+
     // ── registry ──────────────────────────────────────────────────────────────
     G.WTS_wellperf_page = {
         calcs: function () { return calcs; },
@@ -4528,9 +4860,9 @@
         state: function () { return ST; },
         csv: function () { return _csv(); },
         handle: function (key, v, phase) { _onHandle(key, v, phase || 'move'); },
-        goStep: function (n) { _goStep(n, false); },
+        goStep: function (n) { _goStep(n); }, open: function (n, sub, view) { _goSub(n, sub); if (view) _openView(view); }, frame: function () { return FR; }, limits: function () { return LIMITS; },
         examples: function () { return JSON.parse(JSON.stringify(EXAMPLES)); },
-        resetJobs: function () { _ext('reset'); if (G.WTS_wp_wellsUi) G.WTS_wp_wellsUi.reset(); ST.sens = null; ST.beans = null; ST.match = null; ST.design = null; ST.gl = null; ST.sensSel = null; ST.prov = {}; ST.slow = false; ST.tune = null; ST.tuneTests = null; ST.tunePrev = null; ST.untuned = null; ST.pvtm = null; ST.pvtmEdit = null; ST.pvtmKey = null; ST.pvtmCache = null; },
+        resetJobs: function () { _ext('reset'); if (G.WTS_wp_wellsUi) G.WTS_wp_wellsUi.reset(); ST.sens = null; ST.beans = null; ST.match = null; ST.design = null; ST.designAt = null; ST.gl = null; ST.exKey = null; ST.sensSel = null; ST.prov = {}; ST.slow = false; ST.tune = null; ST.tuneTests = null; ST.tunePrev = null; ST.untuned = null; ST.pvtm = null; ST.pvtmEdit = null; ST.pvtmKey = null; ST.pvtmCache = null; },
         pvtmHandle: function (key, v, phase) { _pvtmHandle(key, v, phase || 'move'); },
         tuneHandle: function (key, v, phase) { _tuneHandle(key, v, phase || 'move'); },
         // the page helpers an extension (window.WTS_wellperf_ext) draws with — display units, cards, Jobs, the input path — ui() returns them all;
@@ -4538,11 +4870,11 @@
         ui: (function () {
             var f = function () {
                 return { ST: ST, PATM: PATM, PROVISIONAL: PROVISIONAL_TXT, byId: _byId, esc: _esc, fin: _fin, fmt: _fmt, fx: _fx, u: _u, dv: _dv, fromDisp: _fromDisp, lab: _lab, metric: _metric,
-                    rateCat: _rateCat, isGas: _isGasType, read: _read, card: _card, fg: _fg, kpiHtml: _kpiHtml, vHtml: _vHtml, drive: _drive, jobOf: _jobOf, call: _call, fn: _fn,
+                    rateCat: _rateCat, isGas: _isGasType, read: _read, card: _card, fg: _fg, sub: _sub, view: _view, mainBtn: _mainBtn, openView: _openView, reveal: _reveal, kpiHtml: _kpiHtml, vHtml: _vHtml, drive: _drive, jobOf: _jobOf, call: _call, fn: _fn,
                     setCtrl: _setCtrl, commit: _commit, syncUi: _syncUi, liveScalars: _liveScalars, plots: _plots, plotsSet: _plotsSet, mdTvdTxt: _mdTvdTxt, tvdAt: _tvdAt,
                     tempDiff: _tempDiff, msgU: _msgU, dls: _dls, phone: _phone, reduced: _reduced, parseList: _parseList, fmtListNum: _fmtListNum, decComma: _decComma, sensVarLabel: _sensVarLabel, sensDv: _sensDv,
                     renderSystemPlot: _renderSystemPlot, renderStudies: _renderStudies, renderSchematic: _renderSchematic, renderNotes: _renderNotes, renderAllTables: _renderAllTables,
-                    goStep: function (n) { _goStep(n, true); }, solveNow: _solveNow, mkey: _mkey,
+                    goStep: function (n) { _goStep(n); }, solveNow: _solveNow, mkey: _mkey,
                     solveLive: function () { if (!ST.slow && _liveMs() <= LIVE_MS) { _solveLive(); return true; } return false; } };
             };
             var w = { u: _u, dv: _dv, lab: _lab, fmt: _fmt, esc: _esc, vHtml: _vHtml, drive: function (job, onDone, label, boxId, kind) { _drive(job, onDone, label, boxId, kind); },
@@ -4569,6 +4901,15 @@
         render: function (body) { return G.renderWellPerf(body); }
     };
 
+    // what other pages can give this one (page kit: Take from ▾)
+    if (G.WTS_takeFrom && typeof G.WTS_takeFrom.register === 'function') {
+        G.WTS_takeFrom.register({ id: 'wellperf_prism', label: 'PRiSM', hint: 'p̄r, k, skin, inflow model', to: ['wellperf'], ready: function () { var r = _call('WTS_wp_ipr.fromWell'); return r && r.ok !== false ? { ok: true } : { ok: false, why: ((r && r.errors) || [])[0] || 'No PRiSM result yet' }; }, run: function () { _goSub(2, 'inflow'); _importPrism(); } });
+        G.WTS_takeFrom.register({ id: 'wellperf_buildup', label: 'Build-up Surveillance', hint: 'k, h, skin, p̄r of the latest build-up', to: ['wellperf'], ready: function () { return G.WTS_buildup && G.WTS_buildup.store ? { ok: true } : { ok: false, why: 'Not in this version' }; }, run: function () { _goSub(2, 'inflow'); _importBuildup(); } });
+        G.WTS_takeFrom.register({ id: 'wellperf_dfit', label: 'DFIT test', hint: 'survey, strings', to: ['wellperf'], ready: function () { var e = _byId('wpv_dfit'); return e && e.value ? { ok: true } : { ok: false, why: 'No DFIT test with a well record' }; }, run: function () { _goSub(3, 'survey'); _importDfit(); } });
+        G.WTS_takeFrom.register({ id: 'wellperf_sepqc', label: 'Separator & GOR QC', hint: 'GOR', to: ['wellperf'], ready: function () { var q = G.WTS_state && G.WTS_state.sepqc, g = q && (q.gor || (q.result && q.result.gor)); return _fin(g) ? { ok: true } : { ok: false, why: 'No result there yet' }; }, run: function () { _act('sqc'); _reveal('wp_gor'); } });
+    }
+    if (G.WTS_header && typeof G.WTS_header.items === 'function') G.WTS_header.items('wellperf', { export: function () { return [{ label: 'CSV bundle', hint: 'traverse, curves, studies', run: function () { _csv(); } }]; } });
+
     if (typeof document !== 'undefined' && document.addEventListener) {
         // a well switch or a project open (one solve per switch, §2.6). 29-multiwell (_after) and 29-project-save (open) emit
         // 'wts:project-loaded' {loaded, …} and 'wts:well-changed' {id, list} and then re-render the open page, whose silent restore
@@ -4582,6 +4923,8 @@
             if (!sw && (!dl || (ST.svDraft && !dl.some(function (w) { return w && String(w.id) === ST.svDraft.well; })))) ST.svDraft = null;
             if (!_byId('wp_root')) return;
             _ext('reset');
+            if (ST.job && ST.job.cancel) ST.job.cancel();      // a running calculation never lands in another well
+            ST.design = null; ST.designAt = null; ST.gl = null; ST.exKey = null; ['wp_design', 'wp_designmsg', 'wp_tubres'].forEach(function (id) { var x = _byId(id); if (x) x.innerHTML = ''; });
             ST.sens = null; ST.beans = null; ST.match = null; ST.prov = {}; ST.tune = null; ST.tunePrev = null; ST.untuned = null; var mr = _byId('wp_matchres'); if (mr) mr.innerHTML = ''; var tr0 = _byId('wp_tuneres'); if (tr0) tr0.innerHTML = '';
             var b1 = _byId('wp_senstbl'); if (b1) b1.innerHTML = ''; var b2 = _byId('wp_beans'); if (b2) b2.innerHTML = '';
             var d = e && e.detail, hostRerenders = !!(d && (Array.isArray(d.loaded) || Array.isArray(d.list)) && typeof G.WTS_rerender === 'function');
@@ -4614,9 +4957,7 @@
     if (typeof G.addEventListener === 'function') {
         G.addEventListener('resize', function () {
             if (!_byId('wp_root') || !G.WTS_wp_view) return;
-            ['wp_cv_sys', 'wp_cv_tr', 'wp_cv_ipr', 'wp_cv_iprs', 'wp_cv_match', 'wp_cv_glpc', 'wp_cv_gldepth', 'wp_cv_tub', 'wp_cv_tune', 'wp_cv_tobj', 'wp_cv_pvtm', 'wp_cv_rv', 'wp_cv_rvd', 'wp_cv_emul'].forEach(function (id) { var c = _byId(id); if (c) G.WTS_wp_view.redraw(c); });
-            _renderBreakdown(); _renderSchematic(); _ext('resize');
-            if (G.WTS_wp_wellsUi) G.WTS_wp_wellsUi.redraw();
+            _sides(); _redrawAll();
         });
     }
 })();

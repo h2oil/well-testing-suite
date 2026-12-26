@@ -196,7 +196,7 @@ module.exports = [
       assert.ok(!BAD.test(tb), 'table clean');
       const cvS = A.el('wp_cv_sys');
       assert.ok(cvS._wp && cvS._wp.spec.series.filter((s) => /^sens/.test(s.key)).length === 3, 'three inflow families on the system plot');
-      const cvT = A.el('wp_cv_tr');
+      const cvT = A.el('wp_cv_sens');
       assert.ok(cvT._wp && cvT._wp.spec.series.find((s) => s.key === 'q').pts.length === 3, 'rate vs p̄r plot');
       const bundle = G.WTS_wellperf_page.csv();
       assert.match(bundle, /Sensitivity: Reservoir pressure/); assert.match(bundle, /Sensitivity family curves \(inflow\)/);

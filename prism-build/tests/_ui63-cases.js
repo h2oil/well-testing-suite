@@ -23,6 +23,27 @@ const DFIT = (d) => `${MODE('dfit')} window.PRiSM_dfit_ui.loadDemo("${d}"); wind
 // PRiSM: --compare goes through all three modes one after the other; the parts that look at one state of the page take the pressure test, or UI_PRISM=rate | dfit
 const RATE_STEPS = [['rates only', RATES], ['decline', 'window.PRiSM_analyse();'], ['its last steps too', 'void 0;']],
   DFIT_STEPS = [['dfit', DFIT('reference')], ['dfit worked out', 'void 0;']].concat(process.argv.includes('--compare') ? [['dfit with a range', DFIT('contact')], ['range worked out', 'void 0;']] : []);
+const WP_SET = (l) => JSON.stringify(l) + '.forEach(function (x) { var e = document.getElementById(x[0]); if (!e) throw new Error(x[0]); if (e.type === "checkbox") e.checked = x[1]; else e.value = x[1]; e.dispatchEvent(new Event("change", { bubbles: true })); });';      // one after the other in one turn: only 'change', the unit layer lets go of an 'input' that stops in the strip in the next one
+const WP_EX = (k) => 'for (var i = 0; i < 2; i++) { var b = document.querySelector("[data-act=example][data-ex=' + k + ']"); if (i === 0 || /Press again/.test(b.textContent)) b.click(); }';      // a changed well asks first since 6.5
+const WP_ACT = (n, act) => 'WTS_wellperf_page.goStep(' + n + '); var b = document.querySelector("[data-act=' + act + ']"); if (!b) throw new Error("' + act + '"); b.click();';
+const WP_REPORT = `(function () {
+  var P = window.WTS_wellperf_page, neu = typeof P.frame === 'function', was = localStorage.getItem('wtspref_wp_step'), out = {}, order = [], charts = {};
+  function line(it) { if (it.type === 'chart') return 'chart'; if (it.type === 'table') return (it.head || []).join(' | ') + ' // ' + (it.rows || []).map(function (r) { return r.map(function (c) { return c && typeof c === 'object' ? c.t : c; }).join(' | '); }).join(' / ');
+    return [it.type, it.label, it.value, it.unit, it.text].filter(function (x) { return x !== undefined && x !== null && x !== ''; }).join(' | '); }
+  (neu ? [0] : [1, 2, 3, 4, 5, 6, 7]).forEach(function (n) {
+    if (n) P.goStep(n); var m = window.WTS_reportModel.page({});
+    ['inputs', 'results'].forEach(function (k) { (m[k] || []).forEach(function (s) { var h = k + ': ' + s.title, seen = {}; if (!out[h]) { out[h] = []; order.push(h); }
+      var had = out[h].concat(Array(charts[h] || 0).fill('chart')); (s.items || []).forEach(function (it) { var t = line(it), i = had.indexOf(t); if (i >= 0) had.splice(i, 1); else if (/^chart$/.test(t)) charts[h] = (charts[h] || 0) + 1; else out[h].push(t); }); }); });
+  });
+  if (!neu) { P.goStep(+was || 1); if (was === null) localStorage.removeItem('wtspref_wp_step'); }
+  out['order of the inputs'] = order.filter(function (h) { return /^inputs/.test(h); }); out['order of the results'] = order.filter(function (h) { return /^results/.test(h); }); out.charts = charts; return out;
+})()`;
+// resetJobs before every example: 6.4 left studies, designs and comparisons of the well before on the page (the page of 6.5 clears them)
+const WP_NEW = (k) => 'WTS_wellperf_page.resetJobs(); ["wp_design", "wp_matchres", "wp_tuneres"].forEach(function (id) { var e = document.getElementById(id); if (e) e.innerHTML = ""; });' + WP_EX(k);
+const WP_STEPS = [['gas well', WP_NEW('gas')], ['bean for a rate', WP_SET([['wp_mode', 'design'], ['wp_tq', '6000']]) + WP_ACT(5, 'design')], ['rate again', WP_SET([['wp_mode', 'rate']])],
+  ['horizontal well', WP_NEW('hz')], ['two layers', WP_NEW('ml')], ['injector', WP_NEW('inj')], ['pump', WP_NEW('esp')], ['pump at 55 Hz', WP_SET([['wp_esp_freq', '55']])], ['gas lift', WP_NEW('gl')], ['lift curve', WP_ACT(4, 'glpc')],
+  ['oil well', WP_NEW('oil')], ['no choke', WP_SET([['wp_choke', false], ['wp_thp', '210']])], ['heat transfer', WP_SET([['wp_choke', true], ['wp_heat', 'relax']])], ['bean and water cut', WP_SET([['wp_heat', 'linear'], ['wp_bean', '44'], ['wp_wc', '45'], ['wp_pr', '2900']])],
+  ['studies', WP_ACT(5, 'sens')], ['bean schedule', WP_ACT(5, 'beans')], ['comparison', WP_ACT(6, 'match')], ['tuning', WP_ACT(6, 'tune')], ['tuning used', 'var b = document.querySelector("[data-act=tuneapply]"); if (b) b.click();']];
 module.exports = {
   // ── shared ──
   home: { skip: ['calc', 'example', 'second', 'edge'] },
@@ -54,7 +75,10 @@ module.exports = {
   // ── buildup (lane E2) ──
   buildup: { wait: 4000 },
   // ── wellperf (lane C1) ──
-  wellperf: { wait: 1500, lists: '#wp_steps', tabs: 20, own: [['well', 'var b = document.querySelector(".wp-exs button"); if (b) b.click();']] },
+  // the report of 6.4 held the inputs and results of the step that was open; since 6.5 it holds those of the whole well from every step (R2, named exception).
+  // Both sides are therefore read as one list: heading → its lines, on the old page from its seven steps one after the other (WP_REPORT), and every state is
+  // reached through the fields by name, because another part of the page is open.
+  wellperf: { kit: true, wait: 1500, skip: ['calc', 'example', 'second', 'edge'], exports: [{ name: 'report', js: WP_REPORT }, { name: 'tables', js: 'window.WTS_wellperf_page.csv()' }], own: WP_STEPS },
   // ── pages with tabs of their own ──
   prv: { tabs: 3 }, fluid: { tabs: 2 }, units: { tabs: 9 }, integrity: { tabs: 5 }, welldyn: { tabs: 6, tabsFrom: 601 },
   bottomsup: { tabs: 1 },

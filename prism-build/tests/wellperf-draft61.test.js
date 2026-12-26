@@ -48,7 +48,7 @@ module.exports = [
       assert.strictEqual(M.active(), b); assert.ok(survey(app).length > 2, 'the copy has the same survey'); assert.ok(!has(), 'the draft of the other well is not shown here');
       M.switchTo(a); app.flush(100); go(app, 'wellperf');
       assert.ok(has(), 'back with its own well');
-      example(app, 'gas'); assert.ok(!has(), 'another survey takes its place');
+      example(app, 'gas'); assert.ok(has() && /Press again/.test(app.find('[data-ex="gas"]').textContent), 'a station that is being typed is work: the example asks first (6.5)'); example(app, 'gas'); assert.ok(!has(), 'another survey takes its place');
       half(app, 12345); assert.ok(has());
       app.document.dispatchEvent(new W.CustomEvent('wts:project-new', { detail: {} })); go(app, 'home'); go(app, 'wellperf'); assert.ok(!has(), 'a new project drops it');
       assert.strictEqual(app.errors.length, 0, app.errors.map((x) => x.message).join('; '));

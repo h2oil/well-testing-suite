@@ -157,15 +157,15 @@ module.exports = [
     },
   },
   {
-    name: 'WI6 the Well Performance step ① card: inputs → integrity key → governing limit, provisional verdict, Metric labels',
+    name: 'WI6 the Well Performance annuli card (step ③ since 6.5): inputs → integrity key → governing limit, provisional verdict, Metric labels',
     wp: WP,
     run(app, assert) {
       const W = app.win;
       app.storage.removeItem('wts_wellperf_model');
       app.hook.nav('wellperf'); app.flush(60);
       const card = app.el('wpv_int_card');
-      assert.ok(card, 'the card is mounted on step ①');
-      assert.ok(app.el('wp_step_1').innerHTML.indexOf('wpv_int_card') !== -1, 'inside step ①');
+      assert.ok(card, 'the card is mounted');
+      assert.ok(card.closest('#wp_step_3 [data-wts-sub="annuli"]'), 'step ③ Well, Annuli (6.5)');
       const set = (id, v) => { const e = app.el(id); e.value = String(v); app.fire(e, 'change'); app.flush(10); };
       set('wpv_int_A_G_ann_psi_ft', 0.468); set('wpv_int_A_shoe_tvd_ft', 5000); set('wpv_int_A_FG_psi_ft', 0.75);
       set('wpv_int_A_outer_burst_psi', 5020); set('wpv_int_A_DF_burst', 1.1); set('wpv_int_A_wellhead_psi', 5000);

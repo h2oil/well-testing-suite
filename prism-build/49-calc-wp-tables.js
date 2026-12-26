@@ -55,14 +55,14 @@
 
     // ── markup ────────────────────────────────────────────────────────────────
     var CSS = '<style>' +
-        '#wp_root #wp_ltsum:empty{display:none}#wp_root .wplt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px 14px}' +
+        '#wp_root #wp_ltsum:empty{display:none}#wp_root .wplt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:4px 14px}#wp_step_7 .fg-item label{font-size:12px;text-transform:none;letter-spacing:0;color:var(--text2);font-weight:500;margin:0}#wp_step_7 .fg-item :is(input,select){height:28px;padding:2px 7px;font-size:13px}#wp_step_7 .fg-item{margin:0}' +
         '#wp_root .wplt-ax{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:8px;align-items:end;min-width:0}#wp_root .wplt-ax>div{min-width:0}' +
         '#wp_root .wplt-ax input,#wp_root .wplt-ax select{width:100%;min-width:0}' +
-        '#wp_root .wplt-axes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:10px 18px;margin-top:10px}' +
+        '#wp_root .wplt-axes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:4px 18px;margin-top:6px}' +
         '#wp_root .wplt-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;font-size:12px;color:var(--text2)}' +
         '#wp_root .wplt-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:12px;background:var(--bg3);border:1px solid var(--border);font-variant-numeric:tabular-nums;transition:border-color .2s,color .2s}' +
         '#wp_root .wplt-pill.warn{border-color:rgba(210,153,34,.5);color:var(--yellow,#d29922)}#wp_root .wplt-pill b{color:var(--text)}' +
-        '#wp_root .wplt-fix{display:flex;align-items:center;min-height:36px;padding:0 10px;border:1px dashed var(--border);border-radius:6px;font-size:12px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+        '#wp_root .wplt-fix{display:flex;align-items:center;min-height:28px;padding:0 8px;border:1px dashed var(--border);border-radius:6px;font-size:12px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
         '#wp_root .wplt-kp{grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr))}' +
         '#wp_root .wplt-res{margin-top:12px}#wp_root .wplt-res:empty{display:none}' +
         '#wp_root .wplt-sl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:8px 16px;margin:8px 0 4px}' +
@@ -74,16 +74,17 @@
         '@media (prefers-reduced-motion:reduce){#wp_root .wplt-pill,#wp_root .wplt-res *{transition:none!important}}' +
         '</style>';
     function _opts(reg, sel) { return Object.keys(reg).map(function (k) { return '<option value="' + _esc(k) + '"' + (k === sel ? ' selected' : '') + ' title="' + _esc(reg[k].label) + '">' + _esc(k ? reg[k].label + ' · ' + reg[k].unit : 'None') + '</option>'; }).join(''); }
+    // 6.5: → {lift, pvt: the inputs (step ⑧), res: the result card (right side)}
     function html() {
-        var X = _X(); if (!X) return '';
+        var X = _X(); if (!X) return null;
         var ax = function (key, title, reg, def) {
             return '<div class="wplt-ax" data-ltax="' + key + '"><div class="fg-item"><label for="wplt_' + key + 't">' + _esc(title) + '</label><select id="wplt_' + key + 't">' + _opts(reg, def) + '</select></div>' +
                 '<div class="fg-item"><label for="wplt_' + key + 'v">Values</label><input id="wplt_' + key + 'v" type="text" spellcheck="false" autocomplete="off" inputmode="decimal" value=""></div></div>';
         };
-        return CSS +
-            '<div class="card wp-card" id="wplt_card"><div class="wp-card-h"><div class="card-title">Lift-curve tables</div><span class="wp-tools rp-skip"><span class="wp-chip" id="wplt_kind">producer</span></span></div>' +
-            '<div class="wp-notes rp-skip">BHP at the datum for every combination of rate, THP, water fraction, gas fraction and lift quantity — one top-down traverse each with the model\'s correlation, temperature model, tuning and deviated path (the THP is the boundary: no choke, flowline or separator). Export in the lift-curve table text format (producer / injector) or as CSV. Axis values are in the table\'s field units: rates STB/d (gas Mscf/d), THP psia, WC fraction, WGR and OGR STB/Mscf, GOR and GLR Mscf/STB, lift gas Mscf/d.</div>' +
-            '<div class="wplt-grid rp-skip" style="margin-top:10px">' +
+        var lift = CSS +
+            '<div class="card wp-card rp-skip" id="wplt_card"><div class="wp-card-h"><div class="card-title">Lift-curve tables</div><span class="wp-tools rp-skip"><span class="wp-chip" id="wplt_kind">producer</span></span></div>' +
+            '<div class="wp-note rp-skip">BHP at the datum for every combination of rate, THP, water fraction, gas fraction and lift quantity — one top-down traverse each with the model\'s correlation, temperature model, tuning and deviated path (the THP is the boundary: no choke, flowline or separator). Export in the lift-curve table text format (producer / injector) or as CSV. Axis values are in the table\'s field units: rates STB/d (gas Mscf/d), THP psia, WC fraction, WGR and OGR STB/Mscf, GOR and GLR Mscf/STB, lift gas Mscf/d.</div>' +
+            '<div class="wplt-grid rp-skip">' +
             '<div class="fg-item"><label for="wplt_no">Table number</label><input id="wplt_no" type="number" min="1" step="1" value="1"></div>' +
             '<div class="fg-item"><label for="wplt_datum">Datum MD (ft) — blank = mid-perforations</label><input id="wplt_datum" type="number" step="any" inputmode="decimal" value="" placeholder="mid-perforations"><div class="wp-hint" id="wplt_datumtvd" aria-live="polite"></div></div>' +
             '</div>' +
@@ -93,14 +94,15 @@
             '<div class="wplt-ax" data-ltax="thp"><div class="fg-item"><label>THP</label><div class="wplt-fix">Wellhead pressure · psia</div></div><div class="fg-item"><label for="wplt_thpv">Values</label><input id="wplt_thpv" type="text" spellcheck="false" autocomplete="off" inputmode="decimal" value=""></div></div>' +
             ax('wfr', 'Water fraction', X.WFR, 'WCT') + ax('gfr', 'Gas fraction', X.GFR, 'GOR') + ax('alq', 'Lift quantity', X.ALQ, '') + '</div>' +
             '<div class="wplt-meta rp-skip" id="wplt_meta" aria-live="polite"></div>' +
-            '<div class="wp-btns rp-skip"><button type="button" class="btn btn-secondary" data-lt="suggest">Fill from the model</button><button type="button" class="btn btn-primary" data-lt="run">Run lift table</button>' +
-            '<button type="button" class="btn btn-secondary" data-lt="txt" disabled>Download table (text)</button><button type="button" class="btn btn-secondary" data-lt="csv" disabled>Download CSV</button></div>' +
-            '<div id="wplt_job" class="rp-skip"></div><div class="wplt-res" id="wplt_res"></div></div>' +
+            '<div class="wp-btns rp-skip"><button type="button" class="wts-b" data-lt="suggest">Fill from the model</button><button type="button" class="wts-b wp-run" data-lt="run">Run lift table</button>' +
+            '<button type="button" class="wts-b" data-lt="txt" disabled>Download table (text)</button><button type="button" class="wts-b" data-lt="csv" disabled>Download CSV</button></div>' +
+            '<div id="wplt_job" class="rp-skip"></div></div>', pvt =
             '<div class="card wp-card" id="wplt_pvtcard"><div class="card-title">PVT table export</div>' +
             '<div class="wp-notes rp-skip">Rs, Bo, μo, co, Z, Bg, μg, Bw, μw and densities against pressure at the reservoir temperature, from the same fluid path as the traverse; the bubble point is always a row. CSV in the page\'s unit system; the black-oil PVT table text format (live oil, dry gas, water) in field units.</div>' +
             '<div class="wplt-pv rp-skip" style="margin-top:10px"><div class="fg-item"><label for="wplt_pvtn">Pressures</label><input id="wplt_pvtn" type="number" min="6" max="40" step="1" value="15"></div>' +
-            '<div class="wp-btns" style="margin-top:0"><button type="button" class="btn btn-secondary" data-lt="pvtcsv">Download PVT CSV</button><button type="button" class="btn btn-secondary" data-lt="pvttxt">Download PVT tables (text)</button></div></div>' +
+            '<div class="wp-btns" style="margin-top:0"><button type="button" class="wts-b" data-lt="pvtcsv">Download PVT CSV</button><button type="button" class="wts-b" data-lt="pvttxt">Download PVT tables (text)</button></div></div>' +
             '<div class="wplt-meta" id="wplt_pvtmeta" aria-live="polite"></div></div>';
+        return { lift: lift, pvt: pvt, res: '<div class="card wp-card" id="wplt_rescard"><div class="card-title">Lift-curve tables</div><div class="wplt-res" id="wplt_res"></div></div>' };
     }
 
     // ── spec from the controls ────────────────────────────────────────────────
@@ -175,7 +177,7 @@
         if (res0 && res0.ok === false) { if (box) box.innerHTML = _vh('warn', '⚠ ' + (res0.errors[0] || 'The lift table cannot run.')); return; }
         var cancelled = false, t0 = _now(), key = _mkey(M);
         S.job = { cancel: function () { cancelled = true; } };
-        var show = function (p, l) { if (box) box.innerHTML = '<div class="wp-v info">Lift-curve table — ' + _esc(l || 'running') + ' <button type="button" class="btn btn-secondary" data-lt="cancel" style="padding:3px 9px;margin-left:8px">Cancel</button></div><div class="wp-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(100 * (p || 0)) + '"><i style="width:' + Math.round(100 * (p || 0)) + '%"></i></div>'; };
+        var show = function (p, l) { if (box) box.innerHTML = '<div class="wp-v info">Lift-curve table — ' + _esc(l || 'running') + ' <button type="button" class="wts-b" data-lt="cancel" style="padding:3px 9px;margin-left:8px">Cancel</button></div><div class="wp-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(100 * (p || 0)) + '"><i style="width:' + Math.round(100 * (p || 0)) + '%"></i></div>'; };
         show(0); _meta();
         var fin = function (T, err) {
             S.job = null;
@@ -376,7 +378,7 @@
     function bind() {
         var card = _byId('wplt_card'), pc = _byId('wplt_pvtcard'); if (!card) return;
         S.T = null; S.key = null; S.stale = false; S.job = null;
-        [card, pc].forEach(function (el) {
+        [card, pc, _byId('wplt_rescard')].forEach(function (el) {
             if (!el || !el.addEventListener) return;
             el.addEventListener('click', function (e) { var b = e.target && e.target.closest ? e.target.closest('[data-lt]') : null; if (b && !b.disabled) _act(b.getAttribute('data-lt')); });
             el.addEventListener('change', function (e) { var t = e.target; if (!t || !t.id) return; if (t.id === 'wplt_pvtn') { _pvt(); return; } if (/^wplt_/.test(t.id)) _meta(); });

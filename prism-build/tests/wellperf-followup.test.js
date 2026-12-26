@@ -98,7 +98,7 @@ module.exports = [
       assert.ok(await runSens(A, 'wc', '20 40', 'pr', '2800 3000'), 're-run');
       assert.ok(!P(A).state().sens.stale && !STALE.test(txt(A.el('wp_senstbl'))), 'cleared');
       // tornado (Studies card)
-      A.click(A.find('#wpb_tabs [data-k="torn"]')); A.flush(5);
+      A.click(A.find('#wp_stl [data-k="torn"]')); A.flush(5);
       const t0 = SX().torn;
       A.click(A.find('[data-act="b27torn"]'));
       assert.ok(await wait(A, () => SX().torn && SX().torn !== t0), 'tornado ran');

@@ -282,8 +282,10 @@
             '<div class="wp-tw"><table class="dtable"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' +
             '<div class="fg"><div class="fg-item"><label for="wpv_int_fgsrc">Fracture gradient source</label><select id="wpv_int_fgsrc"><option value="entered"' + (R.fgSource !== 'dfit' ? ' selected' : '') + '>Entered</option><option value="dfit"' + (R.fgSource === 'dfit' ? ' selected' : '') + '>DFIT closure gradient (provisional)</option></select></div>' +
             '<div class="fg-item"><label for="wpv_int_scp">Sustained casing pressure log (time h, pressure ' + _esc(_lab(U, 'pressureG', 'psig')) + ', bleed)</label><textarea id="wpv_int_scp" rows="3" placeholder="0 850&#10;0.5 120 bleed&#10;24 610">' + _esc(_scpText(U, R.scp)) + '</textarea></div></div>' +
-            '<div id="wpv_int_res">' + resHtmlInner() + '</div><div class="rp-skip" id="wpv_int_link">' + _linkHtml() + '</div></div>';
+            '<div class="rp-skip" id="wpv_int_link">' + _linkHtml() + '</div></div>';
     }
+    // 6.5: the inputs stand on step ③ Well, Annuli; the limits on the right side (view Limits)
+    function outHtml(n) { return n !== 1 ? null : '<div class="wp-vblk" data-wts-view="integ"><div id="wpv_int_res">' + resHtmlInner() + '</div></div>'; }
     // 5.2/L1 (V52-D11): one link to the Well Integrity page and, once that page has computed, one verdict row read from WTS_state.integrity
     // (no recompute). Both sit in an .rp-skip box, so the Well Performance report and its snapshot are unchanged.
     var VERD_TXT = { ok: '✓ all load cases within the design factors', fail: '✗ a load case is below its design factor', needsRating: '⚠ a rating is needed', none: 'no load case' };
@@ -304,7 +306,7 @@
             row = '<div class="rrow"><span class="rl">Well Integrity (load cases)</span><span class="rv">' + _esc(S.verdict === 'needsRating' && S.needText ? '⚠ ' + S.needText : (VERD_TXT[S.verdict] || S.verdict)) +
                 (g ? ' — ' + _esc(_govText(g)) : '') + '</span></div>';
         }
-        return row + '<button type="button" class="btn btn-sm" data-act="gointegrity" id="wpv_int_go">Open Casing &amp; Integrity</button>';
+        return row + '<button type="button" class="wts-b" data-act="gointegrity" id="wpv_int_go">Open Casing &amp; Integrity</button>';
     }
     function resHtmlInner() {
         var U = _ui(), R = _rec();
@@ -382,7 +384,7 @@
     G.WTS_wellperf_ext = G.WTS_wellperf_ext || {};
     // 5.2/L1: the link button goes through the page's data-act route (WTS_wellperf_ext[*].act)
     function act(a) { if (a !== 'gointegrity') return false; if (typeof G.WTS_nav === 'function') G.WTS_nav('integrity'); return true; }
-    G.WTS_wellperf_ext.integrity = { stepHtml: stepHtml, change: change, render: render, csv: csv, act: act };
+    G.WTS_wellperf_ext.integrity = { stepHtml: stepHtml, outHtml: outHtml, change: change, render: render, csv: csv, act: act };
 })();
 // === SELF-TEST ===
 (function () {

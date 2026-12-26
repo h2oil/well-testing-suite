@@ -2,7 +2,7 @@
 // docs/V5X-PLAN.md §5.3.7 page part, Wave-0 W0-C1 ids wpv_wcd_* + data-no-persist) and the additive model key wcd (49-calc-wp-model.js).
 //
 //   WCP1 before a run: the wellperf report model equals the page without the WCD part (an inert part), no wpv_wcd id or input label in it;
-//        the inputs card is on step ⑤, .rp-skip and data-no-persist
+//        the inputs card is in step ⑦ Studies, .rp-skip and data-no-persist
 //   WCP2 a run (n = 8) through the page Job: the result rbox inside #wp_res carries the run spec, the per-path table, the label lines; studies()
 //        rows, csv() lines, notes(); WTS_state.wcd; the stale chip on wts:wellperf-model-changed
 //   WCP3 storage: change() writes M.wcd (wts_wellperf_model), nothing in wts_page_wellperf; the render re-fill from M.wcd wins after a revisit;
@@ -28,7 +28,7 @@ async function runWcd(app) {
 
 module.exports = [
   {
-    name: 'WCP1 before a run the wellperf report equals the page without the WCD part; no wpv_wcd id / label in it; the inputs card is on step ⑤, .rp-skip and data-no-persist',
+    name: 'WCP1 before a run the wellperf report equals the page without the WCD part; no wpv_wcd id / label in it; the inputs card is in step ⑦ Studies, .rp-skip and data-no-persist',
     wp: WP,
     opts: false,
     run(app, assert, ctx) {
@@ -42,7 +42,7 @@ module.exports = [
       assert.ok(!/wpv_wcd|Worst-case discharge/.test(cur.m), 'no WCD id or label in the report');
       assert.ok(cur.card && !base.card, 'the inputs card is there on the 5.3 page');
       assert.ok(cur.card.classList.contains('rp-skip') && cur.card.hasAttribute('data-no-persist'), '.rp-skip + data-no-persist (W0-C1)');
-      assert.ok(cur.card.closest('#wp_step_5'), 'on step ⑤ System');
+      assert.ok(cur.card.closest('#wp_step_8 [data-wts-sub="wcd"]'), 'in step ⑦ Studies, Worst case (6.5)');
       assert.strictEqual(cur.ids, 0, 'nothing in #wp_res before a run');
     },
   },

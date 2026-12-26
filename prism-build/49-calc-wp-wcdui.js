@@ -82,16 +82,16 @@
             return '<tr><td>' + _esc(KEY_T[k]) + (ul ? ' <span class="wp-u">(' + _esc(ul) + ')</span>' : '') + (why ? '<div class="wp-hint">' + _esc(why) + '</div>' : '') + '</td><td>' + sel + '</td>' + ins + '</tr>';
         }).join('');
         return '<div class="card rp-skip" id="wpv_wcd_card" data-no-persist><div class="card-title">Worst-case discharge — inputs</div>' +
-            '<div class="wp-hint">Each path flows with the choke and the flowline removed, from the lowest stable exit pressure (zero gauge, or the floor the solve allows). ' +
+            '<div class="wp-note">Each path flows with the choke and the flowline removed, from the lowest stable exit pressure (zero gauge, or the floor the solve allows). ' +
             'Weights of the paths that are on must sum to 1. Uncertain inputs are sampled independently with the seed (Monte Carlo). Provisional — engineering screening, not a regulatory submission.</div>' +
             '<div class="wp-tw"><table class="dtable"><thead><tr><th>Path</th><th>Weight</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
             '<div class="wp-tw"><table class="dtable"><thead><tr><th>Uncertain input</th><th>Distribution</th><th>Low</th><th>Mode</th><th>High</th><th>P90</th><th>P10</th></tr></thead><tbody>' + urows + '</tbody></table></div>' +
-            '<div class="fg">' +
+            '<div class="fg wts-line">' +
             '<div class="fg-item"><label for="wpv_wcd_n">Samples n (20–1000)</label><input id="wpv_wcd_n" type="number" step="1" min="20" max="1000" value="' + _esc(R.n) + '"></div>' +
             '<div class="fg-item"><label for="wpv_wcd_seed">Seed</label><input id="wpv_wcd_seed" type="number" step="1" min="0" value="' + _esc(R.seed) + '"></div>' +
             '<div class="fg-item wp-check"><label for="wpv_wcd_keep"><input type="checkbox" id="wpv_wcd_keep"' + (R.keepRestrictions ? ' checked' : '') + '> Keep the downhole restrictions</label></div>' +
             '<div class="fg-item wp-check"><label for="wpv_wcd_zskin"><input type="checkbox" id="wpv_wcd_zskin"' + (R.zeroSkin ? ' checked' : '') + '> Zero skin (Darcy inflow models)</label></div></div>' +
-            '<div class="wp-btns"><button type="button" class="btn btn-primary" data-act="wcdrun" id="wpv_wcd_run">Run worst-case discharge</button></div>' +
+            '<div class="wp-btns"><button type="button" class="wts-b wp-run" data-act="wcdrun" id="wpv_wcd_run">Run the worst case</button></div>' +
             '<div id="wpv_wcd_job" class="rp-skip"></div><div id="wpv_wcd_msg" class="rp-skip"></div></div>';
     }
 
@@ -193,7 +193,7 @@
         var p = P(); if (!S.res || S.stale || !p || !p.ST || !p.ST.M || typeof p.mkey !== 'function' || S.key == null) return;
         if (p.mkey(p.ST.M) !== S.key) { S.stale = true; if (G.WTS_state && G.WTS_state.wcd) G.WTS_state.wcd.stale = true; }
     }
-    function resHtml() { return (S.res && _C()) ? '<div id="wpv_wcd_wrap">' + _inner() + '</div>' : ''; }
+    function resHtml() { return (S.res && _C()) ? '<div id="wpv_wcd_wrap" data-wts-view="r_wcd">' + _inner() + '</div>' : ''; }
     // put the box into #wp_res after a run (resHtml was '' when the page rendered): before #wp_valid, the element that follows the
     // extension blocks in #wp_res
     function _mount() {
@@ -201,7 +201,7 @@
         if (!S.res) { if (w && w.parentNode) w.parentNode.removeChild(w); return; }
         if (!w) {
             var anchor = _byId('wp_valid'); if (!anchor || !anchor.parentNode || typeof document === 'undefined') return;
-            w = document.createElement('div'); w.id = 'wpv_wcd_wrap'; anchor.parentNode.insertBefore(w, anchor);
+            w = document.createElement('div'); w.id = 'wpv_wcd_wrap'; w.setAttribute('data-wts-view', 'r_wcd'); if (anchor.parentNode.id !== 'wp_res') anchor = anchor.parentNode; anchor.parentNode.insertBefore(w, anchor);
         }
         w.innerHTML = _inner();
         _drawHist();

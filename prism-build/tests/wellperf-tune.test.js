@@ -251,7 +251,7 @@ module.exports = [
       const st = G.WTS_state.wellperf;
       assert.ok(st.mult && Math.abs(st.mult.hl - r.mult.hl) < 1e-5 && st.tune.applied === true, 'state: multipliers applied');
       assert.ok(Math.abs(st.op.q - q0) > 1, 'the solve uses the multipliers: ' + q0.toFixed(0) + ' → ' + st.op.q.toFixed(0));
-      assert.ok(A.findAll('#wp_kpis .kpi').some((k) => /VLP m_h \/ m_f/.test(txt(k))), 'VLP tuning KPI chip'); assert.ok(A.el('wp_kpis').className.indexOf('wp-k11') !== -1, 'eleven chips: six columns');
+      assert.ok(A.findAll('#wp_kpis .kpi').some((k) => /VLP m_h \/ m_f/.test(txt(k))), 'VLP tuning KPI chip'); assert.ok(A.findAll('#wp_kpis .kpi').length === 11 && A.findAll('#wp_kpis .kpi').filter((k) => !/wts-pane-off/.test(k.className)).length <= 7, 'eleven figures for the report, at most seven tiles on the page (6.5)');
       const sys = A.el('wp_cv_sys')._wp.spec;
       assert.ok(sys.series.some((s) => s.key === 'vlpU' && s.pts.length > 3), 'untuned outflow on the system plot');
       assert.ok(sys.markers.some((m) => m.untuned === true), 'untuned operating point');

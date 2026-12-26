@@ -98,7 +98,7 @@
         if (!pl) {
             return '<div class="card rp-skip" id="wpv_pl_card" data-no-persist><div class="card-title">Well path plan</div>' +
                 '<div class="wp-hint">No plan — start from Build-hold or S-well. A plan designs the well path to targets on minimum curvature; "Use the plan as the survey" then feeds the solve, Well Dynamics, DFIT and the integrity checks.</div>' +
-                '<div class="wp-btns"><button type="button" class="btn btn-secondary" data-act="wpv_pl_tpl_bh">Build-hold</button><button type="button" class="btn btn-secondary" data-act="wpv_pl_tpl_s">S-well</button></div></div>';
+                '<div class="wp-btns"><button type="button" class="wts-b" data-act="wpv_pl_tpl_bh">Build-hold</button><button type="button" class="wts-b" data-act="wpv_pl_tpl_s">S-well</button></div></div>';
         }
         var o = _opts(M), L = function (cat, imp) { return _esc(_lab(p, cat, imp)); };
         var num = function (id, label, v, extra) { return '<div class="fg-item"><label for="' + id + '">' + label + '</label><input id="' + id + '" type="number" step="any" inputmode="decimal" value="' + _esc(_show(v)) + '"' + (extra || '') + '></div>'; };
@@ -135,25 +135,30 @@
         var uncH = o.unc ? '<div class="fg">' + [['sigSurf_ft', 'Surface position σ (' + L('length', 'ft') + ')', 'length'], ['misalign_deg', 'Misalignment δm (°)'], ['azi_deg', 'Azimuth error δA (°)'], ['depthScale', 'Depth scale ε (–)'], ['k', 'Ellipse factor k (σ)']].map(function (f) {
             return '<div class="fg-item"><label for="wpv_pl_u_' + f[0] + '">' + f[1] + '</label>' + tin('wpv_pl_u_' + f[0], f[2] ? _dv(p, _num(unc[f[0]]), f[2]) : _num(unc[f[0]]), f[1]) + '</div>'; }).join('') +
             '</div><div class="wp-hint">Position uncertainty: ' + PROV + ' (reference pending, owner item); no coefficient defaults.</div>' : '';
-        var tabs = [['plan', 'Plan view'], ['sec', 'Vertical section'], ['dls', 'DLS'], ['ladder', 'Ladder'], ['3d', '3D']].filter(function (t) { return t[0] !== 'ladder' || (S.scan && S.scan.ok); });
         return '<div class="card" id="wpv_pl_card"><div class="card-title">Well path plan</div>' + scal +
             '<div class="rp-skip" data-no-persist id="wpv_pl_edit">' + edit + uncH +
             '<div class="wp-tw"><table class="dtable"><thead><tr><th>Target</th><th>N (' + L('length', 'ft') + ')</th><th>E (' + L('length', 'ft') + ')</th><th>TVD below ' + _esc(_datum(M).datum) + ' (' + L('length', 'ft') + ')</th><th>Radius (' + L('length', 'ft') + ')</th></tr></thead><tbody>' + trows + '</tbody></table></div>' +
-            '<div class="wp-btns"><button type="button" class="btn btn-secondary" data-act="wpv_pl_tgt_add">+ Target</button>' + ((pl.targets || []).length > 1 ? '<button type="button" class="btn btn-secondary" data-act="wpv_pl_tgt_del">− Last target</button>' : '') + '</div>' +
+            '<div class="wp-btns"><button type="button" class="wts-b" data-act="wpv_pl_tgt_add">+ Target</button>' + ((pl.targets || []).length > 1 ? '<button type="button" class="wts-b" data-act="wpv_pl_tgt_del">− Last target</button>' : '') + '</div>' +
             '<div class="wp-tw" data-no-stack><table class="dtable"><thead><tr><th>#</th><th>Leg</th><th>Settings (DLS in °/100 ft)</th></tr></thead><tbody>' + lrows + '</tbody></table></div>' +
-            '<div class="wp-btns"><button type="button" class="btn btn-secondary" data-act="wpv_pl_leg_add" data-leg="hold">+ Hold</button><button type="button" class="btn btn-secondary" data-act="wpv_pl_leg_add" data-leg="curve">+ Curve</button><button type="button" class="btn btn-secondary" data-act="wpv_pl_leg_add" data-leg="toTarget">+ Build to target</button>' +
-            ((pl.legs || []).length ? '<button type="button" class="btn btn-secondary" data-act="wpv_pl_leg_del">− Last leg</button>' : '') + '<button type="button" class="btn btn-secondary" data-act="wpv_pl_clear">Remove the plan</button></div>' +
-            '<div class="wp-btns"><button type="button" class="btn btn-secondary" data-act="wpv_pl_design">Design</button><button type="button" class="btn btn-primary" data-act="wpv_pl_adopt">Use the plan as the survey</button>' +
-            (S.undo ? '<button type="button" class="btn btn-secondary" data-act="wpv_pl_undo">Undo</button>' : '') +
-            '<button type="button" class="btn btn-secondary" data-act="wpv_pl_cmp">Compare survey to plan</button><button type="button" class="btn btn-secondary" data-act="wpv_pl_scan">Scan offset wells</button>' +
-            '<button type="button" class="btn btn-secondary" data-act="wpv_pl_3d">Show 3D</button><button type="button" class="btn btn-secondary" data-act="wpv_pl_csv">CSV</button>' +
-            (_datumState(M, pl).some(function (x) { return x.code === 'DATUM_CHANGED'; }) ? '<button type="button" class="btn btn-secondary" data-act="wpv_pl_datum_keep">Keep targets in place</button>' : '') + '</div>' +
+            '<div class="wp-btns"><button type="button" class="wts-b" data-act="wpv_pl_leg_add" data-leg="hold">+ Hold</button><button type="button" class="wts-b" data-act="wpv_pl_leg_add" data-leg="curve">+ Curve</button><button type="button" class="wts-b" data-act="wpv_pl_leg_add" data-leg="toTarget">+ Build to target</button>' +
+            ((pl.legs || []).length ? '<button type="button" class="wts-b" data-act="wpv_pl_leg_del">− Last leg</button>' : '') + '<button type="button" class="wts-b" data-act="wpv_pl_clear">Remove the plan</button></div>' +
+            '<div class="wp-btns"><button type="button" class="wts-b" data-act="wpv_pl_design">Design</button><button type="button" class="wts-b" data-act="wpv_pl_adopt">Use the plan as the survey</button>' +
+            (S.undo ? '<button type="button" class="wts-b" data-act="wpv_pl_undo">Undo</button>' : '') +
+            '<button type="button" class="wts-b" data-act="wpv_pl_cmp">Compare survey to plan</button><button type="button" class="wts-b" data-act="wpv_pl_scan">Scan offset wells</button>' +
+            '<button type="button" class="wts-b" data-act="wpv_pl_3d">Show 3D</button><button type="button" class="wts-b" data-act="wpv_pl_csv">CSV</button>' +
+            (_datumState(M, pl).some(function (x) { return x.code === 'DATUM_CHANGED'; }) ? '<button type="button" class="wts-b" data-act="wpv_pl_datum_keep">Keep targets in place</button>' : '') + '</div>' +
             '<div id="wpv_pl_msg" role="status">' + (S.msg || '') + '</div><div id="wpv_pl_job"></div>' +
-            '<span class="wp-tabs" id="wpv_pl_tabs" role="tablist">' + tabs.map(function (t) { return '<button type="button" data-act="wpv_pl_tab" data-tab3="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</span></div>' +
-            '<div class="chart-wrap"' + (S.tab === '3d' ? ' style="display:none"' : '') + '><canvas id="wpv_pl_cv" aria-label="Well path plan: plan view, vertical section, DLS or the separation ladder; drag a target to re-design"></canvas></div>' +
-            '<div id="wpv_pl_3dhost" class="rp-skip"' + (S.tab === '3d' ? '' : ' style="display:none"') + '></div>' +
-            '<div class="wp-legend-hint rp-skip">Drag a target on the plan view (north / east) or the vertical section (displacement / TVD; the target keeps its azimuth from the slot) and the plan re-designs; keyboard: [ ] pick a target, arrows move it in y, Shift + arrows in x.</div></div>';
+            '</div></div>';
     }
+    // the views of the plan (right side): plan view, vertical section, DLS, ladder, 3D
+    function _viewHtml() {
+        if (!_plan(_M())) return '';
+        var tabs = [['plan', 'Plan view'], ['sec', 'Vertical section'], ['dls', 'DLS'], ['ladder', 'Ladder'], ['3d', '3D']].filter(function (t) { return t[0] !== 'ladder' || (S.scan && S.scan.ok); });
+        return '<div class="rp-skip wp-card-h"><span class="wp-tools"><span class="wp-seg" id="wpv_pl_tabs">' + tabs.map(function (t) { return '<button type="button" data-act="wpv_pl_tab" data-tab3="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</span></span></div>' +
+            '<div class="chart-wrap"' + (S.tab === '3d' ? ' style="display:none"' : '') + '><canvas id="wpv_pl_cv" aria-label="Well path plan: plan view, vertical section, DLS or the separation ladder; drag a target to re-design"></canvas></div>' +
+            '<div id="wpv_pl_3dhost" class="rp-skip"' + (S.tab === '3d' ? '' : ' style="display:none"') + '></div>';
+    }
+    function outHtml(n) { return n !== 3 || !_E() || !_Mm() ? null : '<div id="wpv_pl_view" class="wp-vblk" data-wts-view="plan">' + _viewHtml() + '</div>'; }
     // a page render replaces the 3D host: stepHtml frees the old view first
     function stepHtml(n) { if (n !== 3 || !_E() || !_Mm()) return null; _dispose3d(); S.sig = _sigOf(_M()); return '<div id="wpv_pl_wrap">' + _cardHtml() + '</div>'; }
     function _tagAll() {
@@ -166,6 +171,7 @@
         _dispose3d();
         var M = _M();
         S.sig = _sigOf(M);
+        var vw = _byId('wpv_pl_view'); if (vw) vw.innerHTML = _viewHtml();
         w.innerHTML = _cardHtml();             // the wp_pl_* values come from the live page scalars (M.planOpts, canonical)
         _tagAll();
     }
@@ -227,13 +233,13 @@
         h += _vline(p, 'warn', '⚠ Separation factor: ' + PROV + '; ' + SCREEN + '.' + (r.unc ? '' : ' Without position uncertainty only the centre-to-centre distance is shown.'));
         return h;
     }
-    function resHtml() { return (_E() && _plan(_M())) ? '<div id="wpv_pl_reswrap">' + _inner() + '</div>' : ''; }
+    function resHtml() { return (_E() && _plan(_M())) ? '<div id="wpv_pl_reswrap" data-wts-view="plan">' + _inner() + '</div>' : ''; }
     function _mountRes() {
         var w = _byId('wpv_pl_reswrap'), pl = _plan(_M());
         if (!pl || !_E()) { if (w && w.parentNode) w.parentNode.removeChild(w); return; }
         if (!w) {
             var anchor = _byId('wp_valid'); if (!anchor || !anchor.parentNode || typeof document === 'undefined') return;
-            w = document.createElement('div'); w.id = 'wpv_pl_reswrap'; anchor.parentNode.insertBefore(w, anchor);
+            w = document.createElement('div'); w.id = 'wpv_pl_reswrap'; w.setAttribute('data-wts-view', 'plan'); if (anchor.parentNode.id !== 'wp_res') anchor = anchor.parentNode; anchor.parentNode.insertBefore(w, anchor);
         }
         w.innerHTML = _inner();
     }
@@ -618,7 +624,7 @@
     function resize() { _drawView(); }
 
     var X = G.WTS_wellperf_ext = G.WTS_wellperf_ext || {};   // merge, never replace
-    X.plan = { stepHtml: stepHtml, resHtml: resHtml, render: render, act: act, change: change, input: input, marks: marks, targets: targets, csv: csv, notes: notes, reset: reset, resize: resize,
+    X.plan = { stepHtml: stepHtml, outHtml: outHtml, resHtml: resHtml, render: render, act: act, change: change, input: input, marks: marks, targets: targets, csv: csv, notes: notes, reset: reset, resize: resize,
         _test: { state: function () { return S; }, wells: function (list) { S.testWells = list || null; } } };
     if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf(NAME); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
     if (typeof document !== 'undefined' && document.addEventListener) {
