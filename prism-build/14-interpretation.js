@@ -329,8 +329,13 @@ function _skinAnalysis(modelKey, params, meta) {
     var pwf = meta.pwf;
     var args = { S: out.S_mech, kh: kh, k: phys.k, q: well.q, B: well.B, mu: well.mu, rw: well.rw,
                  pbar: pbar, pwf: pwf, testType: meta.testType, CD: phys.Cd };
-    var ss = null;
-    if (typeof G.PRiSM_skinSummary === 'function' && _pos(kh)) {
+    var ss = null, gas = well.fluid === 'gas' && meta.gas;
+    if (gas) {
+        // Gas in pseudo-pressure: skin drop, FE and DR go through the m(p) table, with the pressures of the key results (36). A drop in psi against
+        // pseudo-pressures read "FE 100 %" beside a skin of 7. There is no straight-line J for gas.
+        try { ss = G.PRiSM_gasSkinSummary({ S: out.S_mech, kh: kh, q: well.q, T_R: well.T_R, rw: well.rw, CD: gas.CD, pbar: gas.pbar, pwf: gas.pwf, table: gas.table }); } catch (e) { ss = null; }
+        ss = ss && _num(ss.dpS) ? { FE: ss.FE, DR: ss.DR, dpS: ss.dpS } : {};
+    } else if (typeof G.PRiSM_skinSummary === 'function' && _pos(kh)) {
         try { ss = G.PRiSM_skinSummary(args); } catch (e) { ss = null; }
     }
     function pick(o, names) {
@@ -344,7 +349,7 @@ function _skinAnalysis(modelKey, params, meta) {
     out.J = pick(ss, ['J']);
     out.J_ideal = pick(ss, ['J_ideal', 'Jideal']);
     if (ss) out.source = 'skinSummary';
-    if (!_num(out.FE) && _pos(kh) && _pos(well.q) && _pos(well.B) && _pos(well.mu) && _num(pbar) && _num(pwf)) {
+    if (!gas && !_num(out.FE) && _pos(kh) && _pos(well.q) && _pos(well.B) && _pos(well.mu) && _num(pbar) && _num(pwf)) {
         var dd = Math.abs(pbar - pwf);
         if (dd > 0) {
             out.dpS = 141.2 * well.q * well.B * well.mu * out.S_mech / kh;
@@ -840,6 +845,7 @@ G.PRiSM_interpretCurrentFit = function PRiSM_interpretCurrentFit() {
             well: well, testType: testType,
             pbar: (lf.phys && _num(lf.phys.pi)) ? lf.phys.pi : (_num(lf.pRef) && (lf.pRefSource === 'pi' || lf.pRefSource === 'floated') ? lf.pRef : well.pi),
             pwf: _pwfFor(testType, well, lf),
+            gas: well.fluid === 'gas' && typeof G.PRiSM_gasSkinRefs === 'function' && typeof G.PRiSM_gasSkinSummary === 'function' ? G.PRiSM_gasSkinRefs() : null,
             pRefSource: lf.pRefSource, source: lf.source, stale: !!lf.stale, staleText: lf.staleText || '', mode: lf.mode, warnings: lf.warnings,
             hold: lf.staleWhy === 'inputs' || lf.staleWhy === 'data' || !!(lf.inputs && _num(lf.inputs.q) && _num(well.q) && Math.abs(lf.inputs.q - well.q) > 1e-6 * Math.abs(well.q)),
             inputsDefaulted: lf.inputsDefaulted, inputsEstimated: well.typicalPvt || null,

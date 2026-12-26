@@ -2832,7 +2832,7 @@ function _fitResultsHTML(fit) {
         pRows += '<tr><td>' + _esc(pk) + '</td><td class="prism-num">' + _esc(_isNum(pv) ? _fmt(pv, 5) : String(pv)) + '</td><td class="prism-num">' +
             _esc(_ciText(pk, ci[pk], pv)) + '</td><td class="prism-num">' + _esc(fit.stderr && _isNum(fit.stderr[pk]) ? _fmt(fit.stderr[pk], 3) : '—') + '</td></tr>';
     }
-    var rmseUnit = fit.kind === 'rate' ? ' (rate units)' : ' psi';
+    var rmseUnit = fit.kind === 'rate' ? ' (rate units)' : ' ' + _fitUnit(fit);
     var isRateFit = fit.kind === 'rate';
     var stats = '<div class="prism-toolbar" style="font-size:12px;">' +
         '<span>R² <b class="prism-num">' + _esc(_isNum(fit.r2) ? _fixed(fit.r2, 5) : '—') + '</b></span>' +
@@ -2983,11 +2983,17 @@ function _fitTools() {
     U.menu(b, b.nextElementSibling, { rows: function () { var t = G.PRiSM && G.PRiSM.tab; return [{ label: 'Dimensionless parameters and presets', checked: t === 4 ? true : null, run: function () { _gotoTab(t === 4 ? 6 : 4); } }]; } });
 }
 var _fitFold = null;
+// the unit of the fit error: a gas test analysed with m(p) is fitted in psi²/cp (a fit of before 6.4 does not say it)
+function _fitUnit(f) {
+    if (f.dpUnit) return f.dpUnit;
+    if ((_getWell(G.PRiSM_dataset) || {}).fluid !== 'gas' || typeof G.PRiSM_getAnalysisData !== 'function') return 'psi';
+    try { var a = G.PRiSM_getAnalysisData(); return a && a.pseudo && a.dpUnit ? a.dpUnit : 'psi'; } catch (e) { return 'psi'; }
+}
 // the closed line of the details: how good the fit is
 function _fitLine() {
     var f = _getLastFit(), st = _st();
     if (!f || f.modelKey !== st.model) return '';
-    return [(f.stale ? 'before the change: ' : '') + 'R² ' + (_isNum(f.r2) ? _fixed(f.r2, 5) : '—'), 'RMSE ' + _fmt(f.rmse, 3) + (f.kind === 'rate' ? '' : ' psi'), _isNum(f.aic) ? 'AIC ' + _fixed(f.aic, 0) : '', f.iterations != null ? f.iterations + ' iterations' : ''].filter(Boolean).join(' · ');
+    return [(f.stale ? 'before the change: ' : '') + 'R² ' + (_isNum(f.r2) ? _fixed(f.r2, 5) : '—'), 'RMSE ' + _fmt(f.rmse, 3) + (f.kind === 'rate' ? '' : ' ' + _fitUnit(f)), _isNum(f.aic) ? 'AIC ' + _fixed(f.aic, 0) : '', f.iterations != null ? f.iterations + ' iterations' : ''].filter(Boolean).join(' · ');
 }
 // One table for the parameters: start value, result with its range, limits, fixed. The unit stands behind the name, the full name in the tooltip.
 var SHORT_NAME = { k: 'k', C: 'C', S: 'Skin S', pi: 'p<sub>i</sub>', xf: 'x<sub>f</sub>', Lh: 'L<sub>h</sub>' };

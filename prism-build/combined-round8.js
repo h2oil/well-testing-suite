@@ -7871,11 +7871,9 @@ function _skinGate(c, res, s) {
     s.why = old ? 're-run the fit, its ' + (f.staleWhy === 'inputs' ? 'inputs' : 'data') + ' have changed' : 'enter ' + need;
     return s;
 }
-function _skinBlockAll(c, res) {
-    var S = res.S, kh = res.kh, k = res.k, w = c.well || {};
-    var sl = c.semilog;
-    if (!_isNum(S)) return null;
-    var a = c.adata, tt = (a && a.testType) || w.testType;
+// The pressures a skin drop and a flow efficiency stand on.
+function _skinRefs(c, res) {
+    var a = c.adata, w = c.well || {}, sl = c.semilog, tt = (a && a.testType) || w.testType;
     var buildup = tt === 'buildup' || tt === 'falloff';
     var pbar = NaN, pwf = NaN;
     // Pressure-space reference: with gas pseudo-pressure a.pRef is in m(p)
@@ -7888,6 +7886,26 @@ function _skinBlockAll(c, res) {
         pbar = _num(res.pi, a && a.pRefSource === 'pi' ? aRefP : NaN, w.pi);
         if (a && a.p && a.p.length) pwf = a.p[a.p.length - 1];
     }
+    return { testType: tt, buildup: buildup, pbar: pbar, pwf: pwf };
+}
+// For the interpretation (14): the same pressures and the m(p) table of a gas test, so one report holds one flow efficiency.
+// null = the test in use is not gas analysed with m(p)
+G.PRiSM_gasSkinRefs = function PRiSM_gasSkinRefs() {
+    var w = null;
+    try { w = _getWell(G.PRiSM_dataset || null); } catch (e) { w = null; }
+    if (!w || w.fluid !== 'gas' || typeof G.PRiSM_mpTable !== 'function') return null;
+    try {
+        var c = _ctx(), a = c.adata;
+        if (!c.fit || !a || !a.pseudo || !a.mpSpec) return null;
+        var res = _physResults(c), R = _skinRefs(c, res);
+        return { pbar: R.pbar, pwf: R.pwf, CD: res.Cd, table: G.PRiSM_mpTable(a.mpSpec) };
+    } catch (e) { return null; }
+};
+function _skinBlockAll(c, res) {
+    var S = res.S, kh = res.kh, k = res.k, w = c.well || {};
+    var sl = c.semilog;
+    if (!_isNum(S)) return null;
+    var a = c.adata, R = _skinRefs(c, res), tt = R.testType, buildup = R.buildup, pbar = R.pbar, pwf = R.pwf;
     // Gas analysed in m(p): ΔpS and FE through the m(p) table (52-prism-gas.js).
     if (w.fluid === 'gas' && a && a.pseudo && a.mpSpec && typeof G.PRiSM_gasSkinSummary === 'function' &&
         typeof G.PRiSM_mpTable === 'function') {
@@ -8234,7 +8252,7 @@ function reportData() {
     model.skin = (c.kind !== 'rate') ? _skinBlock(c, res) : null;
     model.decomp = (c.kind !== 'rate' && _isNum(res.S)) ? _decomp(c, res) : null;
     model.stats = fit ? {
-        source: fit.source || 'regression', r2: fit.r2, rmse: fit.rmse, aic: fit.aic, dAIC: (_isNum(fit.dAICnext) && fit.dAICnext > 0) ? fit.dAICnext : ((_isNum(fit.dAIC) && fit.dAIC > 0) ? fit.dAIC : NaN), secondModelKey: fit.secondModelKey || '',
+        source: fit.source || 'regression', r2: fit.r2, rmse: fit.rmse, unit: fit.dpUnit || (a && a.pseudo && a.dpUnit) || 'psi', aic: fit.aic, dAIC: (_isNum(fit.dAICnext) && fit.dAICnext > 0) ? fit.dAICnext : ((_isNum(fit.dAIC) && fit.dAIC > 0) ? fit.dAIC : NaN), secondModelKey: fit.secondModelKey || '',
         iterations: _num(fit.iterations), converged: fit.converged, objective: fit.objective || '',
         window: fit.window || null, identifiable: fit.identifiable || null, elapsedMs: _num(fit.elapsedMs)
     } : null;
@@ -8844,7 +8862,7 @@ function _rpTable(head, rows) {
         '</tbody></table></div>';
 }
 function _statsPairs(m) {
-    var s = m.stats, u = m.kind === 'rate' ? m.units.q : 'psi', out = [];
+    var s = m.stats, u = m.kind === 'rate' ? m.units.q : (s && s.unit) || 'psi', out = [];
     if (m.model) out.push(['Model', m.model.label + ' (' + m.model.key + ')']);
     if (s) {
         out.push(['Result from', _sourceLabel(s.source)]);
@@ -12235,7 +12253,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 
         var adLine = ad && ad.ok
             ? fmt(ad.n) + ' points · Δt ' + fmt(ad.t[0], 2) + '–' + fmt(ad.t[ad.t.length - 1], 3) + ' h · ' +
-              esc(ad.testType || '') + ' · p_ref ' + fmt(ad.pRef, 5) + ' psia (' + esc(ad.pRefSource || '?') + ')'
+              esc(ad.testType || '') + ' · p_ref ' + fmt(ad.pseudo && isNum(ad.pRefPressure) ? ad.pRefPressure : ad.pRef, 5) + ' psia (' + esc(ad.pRefSource || '?') + ')'
             : esc((ad && ad.reason) || 'Nothing to analyse in this period.');
 
         host.innerHTML =

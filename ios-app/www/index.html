@@ -24549,7 +24549,7 @@ function _fitResultsHTML(fit) {
         pRows += '<tr><td>' + _esc(pk) + '</td><td class="prism-num">' + _esc(_isNum(pv) ? _fmt(pv, 5) : String(pv)) + '</td><td class="prism-num">' +
             _esc(_ciText(pk, ci[pk], pv)) + '</td><td class="prism-num">' + _esc(fit.stderr && _isNum(fit.stderr[pk]) ? _fmt(fit.stderr[pk], 3) : '—') + '</td></tr>';
     }
-    var rmseUnit = fit.kind === 'rate' ? ' (rate units)' : ' psi';
+    var rmseUnit = fit.kind === 'rate' ? ' (rate units)' : ' ' + _fitUnit(fit);
     var isRateFit = fit.kind === 'rate';
     var stats = '<div class="prism-toolbar" style="font-size:12px;">' +
         '<span>R² <b class="prism-num">' + _esc(_isNum(fit.r2) ? _fixed(fit.r2, 5) : '—') + '</b></span>' +
@@ -24700,11 +24700,17 @@ function _fitTools() {
     U.menu(b, b.nextElementSibling, { rows: function () { var t = G.PRiSM && G.PRiSM.tab; return [{ label: 'Dimensionless parameters and presets', checked: t === 4 ? true : null, run: function () { _gotoTab(t === 4 ? 6 : 4); } }]; } });
 }
 var _fitFold = null;
+// the unit of the fit error: a gas test analysed with m(p) is fitted in psi²/cp (a fit of before 6.4 does not say it)
+function _fitUnit(f) {
+    if (f.dpUnit) return f.dpUnit;
+    if ((_getWell(G.PRiSM_dataset) || {}).fluid !== 'gas' || typeof G.PRiSM_getAnalysisData !== 'function') return 'psi';
+    try { var a = G.PRiSM_getAnalysisData(); return a && a.pseudo && a.dpUnit ? a.dpUnit : 'psi'; } catch (e) { return 'psi'; }
+}
 // the closed line of the details: how good the fit is
 function _fitLine() {
     var f = _getLastFit(), st = _st();
     if (!f || f.modelKey !== st.model) return '';
-    return [(f.stale ? 'before the change: ' : '') + 'R² ' + (_isNum(f.r2) ? _fixed(f.r2, 5) : '—'), 'RMSE ' + _fmt(f.rmse, 3) + (f.kind === 'rate' ? '' : ' psi'), _isNum(f.aic) ? 'AIC ' + _fixed(f.aic, 0) : '', f.iterations != null ? f.iterations + ' iterations' : ''].filter(Boolean).join(' · ');
+    return [(f.stale ? 'before the change: ' : '') + 'R² ' + (_isNum(f.r2) ? _fixed(f.r2, 5) : '—'), 'RMSE ' + _fmt(f.rmse, 3) + (f.kind === 'rate' ? '' : ' ' + _fitUnit(f)), _isNum(f.aic) ? 'AIC ' + _fixed(f.aic, 0) : '', f.iterations != null ? f.iterations + ' iterations' : ''].filter(Boolean).join(' · ');
 }
 // One table for the parameters: start value, result with its range, limits, fixed. The unit stands behind the name, the full name in the tooltip.
 var SHORT_NAME = { k: 'k', C: 'C', S: 'Skin S', pi: 'p<sub>i</sub>', xf: 'x<sub>f</sub>', Lh: 'L<sub>h</sub>' };
@@ -27068,7 +27074,7 @@ function PRiSM_fitPhysical(modelKey, adata, well, opts) {
         mode: pm.mode || 'physical',
         params: params, phys: physOut, fitKeys: keys.slice(), frozen: Object.keys(freeze),
         ci95: ci95, stderr: stderr, corr: corrOut, corrKeys: best.freeKeys.slice(), identifiable: identifiable,
-        r2: r2, rmse: rmse, aic: best.aic, dAIC: 0,
+        r2: r2, rmse: rmse, aic: best.aic, dAIC: 0, dpUnit: adata.pseudo ? adata.dpUnit : undefined,      // the unit of rmse when it is not psi
         iterations: best.iterations, converged: convergedOut, stopReason: stopOut,
         settled: _lmSettled(best), atBoundKeys: _boundKeys(best, keys, freeze),
         stalledAtBound: stalledAtBound, inputsDefaulted: inputsDefaulted,
@@ -42672,8 +42678,13 @@ function _skinAnalysis(modelKey, params, meta) {
     var pwf = meta.pwf;
     var args = { S: out.S_mech, kh: kh, k: phys.k, q: well.q, B: well.B, mu: well.mu, rw: well.rw,
                  pbar: pbar, pwf: pwf, testType: meta.testType, CD: phys.Cd };
-    var ss = null;
-    if (typeof G.PRiSM_skinSummary === 'function' && _pos(kh)) {
+    var ss = null, gas = well.fluid === 'gas' && meta.gas;
+    if (gas) {
+        // Gas in pseudo-pressure: skin drop, FE and DR go through the m(p) table, with the pressures of the key results (36). A drop in psi against
+        // pseudo-pressures read "FE 100 %" beside a skin of 7. There is no straight-line J for gas.
+        try { ss = G.PRiSM_gasSkinSummary({ S: out.S_mech, kh: kh, q: well.q, T_R: well.T_R, rw: well.rw, CD: gas.CD, pbar: gas.pbar, pwf: gas.pwf, table: gas.table }); } catch (e) { ss = null; }
+        ss = ss && _num(ss.dpS) ? { FE: ss.FE, DR: ss.DR, dpS: ss.dpS } : {};
+    } else if (typeof G.PRiSM_skinSummary === 'function' && _pos(kh)) {
         try { ss = G.PRiSM_skinSummary(args); } catch (e) { ss = null; }
     }
     function pick(o, names) {
@@ -42687,7 +42698,7 @@ function _skinAnalysis(modelKey, params, meta) {
     out.J = pick(ss, ['J']);
     out.J_ideal = pick(ss, ['J_ideal', 'Jideal']);
     if (ss) out.source = 'skinSummary';
-    if (!_num(out.FE) && _pos(kh) && _pos(well.q) && _pos(well.B) && _pos(well.mu) && _num(pbar) && _num(pwf)) {
+    if (!gas && !_num(out.FE) && _pos(kh) && _pos(well.q) && _pos(well.B) && _pos(well.mu) && _num(pbar) && _num(pwf)) {
         var dd = Math.abs(pbar - pwf);
         if (dd > 0) {
             out.dpS = 141.2 * well.q * well.B * well.mu * out.S_mech / kh;
@@ -43183,6 +43194,7 @@ G.PRiSM_interpretCurrentFit = function PRiSM_interpretCurrentFit() {
             well: well, testType: testType,
             pbar: (lf.phys && _num(lf.phys.pi)) ? lf.phys.pi : (_num(lf.pRef) && (lf.pRefSource === 'pi' || lf.pRefSource === 'floated') ? lf.pRef : well.pi),
             pwf: _pwfFor(testType, well, lf),
+            gas: well.fluid === 'gas' && typeof G.PRiSM_gasSkinRefs === 'function' && typeof G.PRiSM_gasSkinSummary === 'function' ? G.PRiSM_gasSkinRefs() : null,
             pRefSource: lf.pRefSource, source: lf.source, stale: !!lf.stale, staleText: lf.staleText || '', mode: lf.mode, warnings: lf.warnings,
             hold: lf.staleWhy === 'inputs' || lf.staleWhy === 'data' || !!(lf.inputs && _num(lf.inputs.q) && _num(well.q) && Math.abs(lf.inputs.q - well.q) > 1e-6 * Math.abs(well.q)),
             inputsDefaulted: lf.inputsDefaulted, inputsEstimated: well.typicalPvt || null,
@@ -95749,11 +95761,9 @@ function _skinGate(c, res, s) {
     s.why = old ? 're-run the fit, its ' + (f.staleWhy === 'inputs' ? 'inputs' : 'data') + ' have changed' : 'enter ' + need;
     return s;
 }
-function _skinBlockAll(c, res) {
-    var S = res.S, kh = res.kh, k = res.k, w = c.well || {};
-    var sl = c.semilog;
-    if (!_isNum(S)) return null;
-    var a = c.adata, tt = (a && a.testType) || w.testType;
+// The pressures a skin drop and a flow efficiency stand on.
+function _skinRefs(c, res) {
+    var a = c.adata, w = c.well || {}, sl = c.semilog, tt = (a && a.testType) || w.testType;
     var buildup = tt === 'buildup' || tt === 'falloff';
     var pbar = NaN, pwf = NaN;
     // Pressure-space reference: with gas pseudo-pressure a.pRef is in m(p)
@@ -95766,6 +95776,26 @@ function _skinBlockAll(c, res) {
         pbar = _num(res.pi, a && a.pRefSource === 'pi' ? aRefP : NaN, w.pi);
         if (a && a.p && a.p.length) pwf = a.p[a.p.length - 1];
     }
+    return { testType: tt, buildup: buildup, pbar: pbar, pwf: pwf };
+}
+// For the interpretation (14): the same pressures and the m(p) table of a gas test, so one report holds one flow efficiency.
+// null = the test in use is not gas analysed with m(p)
+G.PRiSM_gasSkinRefs = function PRiSM_gasSkinRefs() {
+    var w = null;
+    try { w = _getWell(G.PRiSM_dataset || null); } catch (e) { w = null; }
+    if (!w || w.fluid !== 'gas' || typeof G.PRiSM_mpTable !== 'function') return null;
+    try {
+        var c = _ctx(), a = c.adata;
+        if (!c.fit || !a || !a.pseudo || !a.mpSpec) return null;
+        var res = _physResults(c), R = _skinRefs(c, res);
+        return { pbar: R.pbar, pwf: R.pwf, CD: res.Cd, table: G.PRiSM_mpTable(a.mpSpec) };
+    } catch (e) { return null; }
+};
+function _skinBlockAll(c, res) {
+    var S = res.S, kh = res.kh, k = res.k, w = c.well || {};
+    var sl = c.semilog;
+    if (!_isNum(S)) return null;
+    var a = c.adata, R = _skinRefs(c, res), tt = R.testType, buildup = R.buildup, pbar = R.pbar, pwf = R.pwf;
     // Gas analysed in m(p): ΔpS and FE through the m(p) table (52-prism-gas.js).
     if (w.fluid === 'gas' && a && a.pseudo && a.mpSpec && typeof G.PRiSM_gasSkinSummary === 'function' &&
         typeof G.PRiSM_mpTable === 'function') {
@@ -96112,7 +96142,7 @@ function reportData() {
     model.skin = (c.kind !== 'rate') ? _skinBlock(c, res) : null;
     model.decomp = (c.kind !== 'rate' && _isNum(res.S)) ? _decomp(c, res) : null;
     model.stats = fit ? {
-        source: fit.source || 'regression', r2: fit.r2, rmse: fit.rmse, aic: fit.aic, dAIC: (_isNum(fit.dAICnext) && fit.dAICnext > 0) ? fit.dAICnext : ((_isNum(fit.dAIC) && fit.dAIC > 0) ? fit.dAIC : NaN), secondModelKey: fit.secondModelKey || '',
+        source: fit.source || 'regression', r2: fit.r2, rmse: fit.rmse, unit: fit.dpUnit || (a && a.pseudo && a.dpUnit) || 'psi', aic: fit.aic, dAIC: (_isNum(fit.dAICnext) && fit.dAICnext > 0) ? fit.dAICnext : ((_isNum(fit.dAIC) && fit.dAIC > 0) ? fit.dAIC : NaN), secondModelKey: fit.secondModelKey || '',
         iterations: _num(fit.iterations), converged: fit.converged, objective: fit.objective || '',
         window: fit.window || null, identifiable: fit.identifiable || null, elapsedMs: _num(fit.elapsedMs)
     } : null;
@@ -96722,7 +96752,7 @@ function _rpTable(head, rows) {
         '</tbody></table></div>';
 }
 function _statsPairs(m) {
-    var s = m.stats, u = m.kind === 'rate' ? m.units.q : 'psi', out = [];
+    var s = m.stats, u = m.kind === 'rate' ? m.units.q : (s && s.unit) || 'psi', out = [];
     if (m.model) out.push(['Model', m.model.label + ' (' + m.model.key + ')']);
     if (s) {
         out.push(['Result from', _sourceLabel(s.source)]);
@@ -100113,7 +100143,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 
         var adLine = ad && ad.ok
             ? fmt(ad.n) + ' points · Δt ' + fmt(ad.t[0], 2) + '–' + fmt(ad.t[ad.t.length - 1], 3) + ' h · ' +
-              esc(ad.testType || '') + ' · p_ref ' + fmt(ad.pRef, 5) + ' psia (' + esc(ad.pRefSource || '?') + ')'
+              esc(ad.testType || '') + ' · p_ref ' + fmt(ad.pseudo && isNum(ad.pRefPressure) ? ad.pRefPressure : ad.pRef, 5) + ' psia (' + esc(ad.pRefSource || '?') + ')'
             : esc((ad && ad.reason) || 'Nothing to analyse in this period.');
 
         host.innerHTML =

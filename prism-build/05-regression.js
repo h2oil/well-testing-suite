@@ -2091,7 +2091,7 @@ function PRiSM_fitPhysical(modelKey, adata, well, opts) {
         mode: pm.mode || 'physical',
         params: params, phys: physOut, fitKeys: keys.slice(), frozen: Object.keys(freeze),
         ci95: ci95, stderr: stderr, corr: corrOut, corrKeys: best.freeKeys.slice(), identifiable: identifiable,
-        r2: r2, rmse: rmse, aic: best.aic, dAIC: 0,
+        r2: r2, rmse: rmse, aic: best.aic, dAIC: 0, dpUnit: adata.pseudo ? adata.dpUnit : undefined,      // the unit of rmse when it is not psi
         iterations: best.iterations, converged: convergedOut, stopReason: stopOut,
         settled: _lmSettled(best), atBoundKeys: _boundKeys(best, keys, freeze),
         stalledAtBound: stalledAtBound, inputsDefaulted: inputsDefaulted,
