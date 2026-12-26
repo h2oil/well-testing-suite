@@ -2091,7 +2091,7 @@ document.addEventListener('click', e => {
     __schedulePageSave();
 });
 function __flushIfDirty() { if(__pageDirty) __flushPageState(false); }
-if(typeof window.addEventListener === 'function') window.addEventListener('pagehide', __flushIfDirty);
+if(typeof window.addEventListener === 'function') window.addEventListener('pagehide', () => { __settle(false); __flushIfDirty(); });   // an entry still open when the window is closed or loaded again counts, as when the page is left
 document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'hidden') __flushIfDirty(); });
 document.addEventListener('app-backgrounded', __flushIfDirty);   // iOS bridge
 

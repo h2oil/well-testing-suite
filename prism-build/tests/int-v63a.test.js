@@ -98,7 +98,8 @@ module.exports = [
       ['imperial', 'metric'].forEach((sys) => {
         W.WTS_units.setSystem(sys); F.go(app, 'home'); F.go(app, 'aga3'); if (!D.isOpen()) D.open(null); const el = app.$('a_Ps');
         // by the panel: "Open this page" of another topic
-        F.type(app, el, sys === 'metric' ? '4000' : '580.25'); D.open('orifice'); app.click(app.find('#help_dock [data-help-open=orifice]')); app.flush(50); assert.strictEqual(app.hook.page(), 'orifice'); assert.strictEqual(D.topic(), 'orifice'); near(assert, saved('aga3', 'a_Ps'), sys === 'metric' ? 580.1509509 : 580.25, sys + ' by the panel'); assert.strictEqual(msg(), '');
+        F.type(app, el, sys === 'metric' ? '4000' : '580.25'); D.open('orifice'); if (W.document.activeElement !== el) app.fire(el, 'change');      // the focus is in the panel now: a browser sends the 'change' of the field, the harness does not
+        app.click(app.find('#help_dock [data-help-open=orifice]')); app.flush(50); assert.strictEqual(app.hook.page(), 'orifice'); assert.strictEqual(D.topic(), 'orifice'); near(assert, saved('aga3', 'a_Ps'), sys === 'metric' ? 580.1509509 : 580.25, sys + ' by the panel'); assert.strictEqual(msg(), '');
         // by the left menu, with the box open over the field
         F.go(app, 'aga3'); near(assert, F.stored(app, app.$('a_Ps')), sys === 'metric' ? 580.1509509 : 580.25, 'there again'); app.click(unit(app, 'a_Ps')); put(app, '41 bar'); down(app, app.find('#sidebar .nav-btn[data-p=choke]')); assert.strictEqual(app.hook.page(), 'choke'); assert.ok(!box(app)); assert.strictEqual(D.topic(), 'choke'); near(assert, saved('aga3', 'a_Ps'), 594.6547086, sys + ' by the menu');
         // an example loaded, then an entry half typed: that is his work, it stays

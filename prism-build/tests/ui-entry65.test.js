@@ -5,6 +5,7 @@
 //   UE4  the note under a refused field takes no press: the field that lies under it gets the first one
 //   UE5  a message with Undo stays for a minute; after that the next press elsewhere takes it away, never by itself
 //   UE3  the autosave keeps the value that is set while a row waits for Enter (data-entry), and only there
+//   UE6  an entry that is still open when the window is closed or loaded again counts, as when the page is left
 'use strict';
 const WP = 'WPV65UE', F = require('./_ui63-frame.js'), CELLS = [['fl_pwh', 'Wellhead pressure', 'WHP', 'number', '', 'pressureG', 120], ['fl_qg', 'Gas rate', 'Qg', 'number', '', 'gasRate', 5]];
 const point = (app, el, x) => { const e = new app.win.Event('pointerdown', { bubbles: true }); e.clientX = x || 0; el.dispatchEvent(e); };
@@ -47,4 +48,11 @@ module.exports = [
     point(app, at().querySelector('button')); assert.ok(at(), 'a press on it'); app.click(at().querySelector('button')); assert.strictEqual(undone, 1); W.WTS_ui.done('Example loaded', { undo: () => undone++ }); end('wts-msg-wait'); point(app, D.body); assert.ok(!at()); assert.strictEqual(undone, 1);
     const css = Array.from(D.querySelectorAll('style')).map((s) => s.textContent).join('\n'); assert.ok(css.includes('.wts-msg:not(.is-short){animation:wts-msg-wait 60s}'));
   } },
+  { name: 'UE6 an entry still open when the window is closed or loaded again counts, as when the page is left; a value that cannot be does not', wp: WP, run(app, assert) {
+    app.flush(5); const W = app.win, rec = (r) => JSON.parse(app.storage.getItem('wts_page_' + r)).f, key = (e, v) => { e.focus(); F.key(app, e, v.slice(-1)); app.input(e, v, { change: false }); };
+    app.hook.nav('gaslift'); app.flush(400); key(app.el('gl_pwh'), '175'); app.fire(W, 'pagehide'); assert.strictEqual(+rec('gaslift').gl_pwh, 175, 'a driving value');
+    key(app.el('gl_dperf'), '9100'); app.fire(W, 'pagehide'); assert.strictEqual(+rec('gaslift').gl_dperf, 9100, 'a row'); app.hook.nav('home'); app.flush(400);
+    app.hook.nav('aga3'); app.flush(400); key(app.el('a_Ps'), '581.5'); app.fire(W, 'pagehide'); assert.strictEqual(+rec('aga3').a_Ps, 581.5, 'a page of the frame');
+    app.hook.nav('gaslift'); app.flush(400); key(app.el('gl_pwh'), '4444'); app.fire(W, 'pagehide'); assert.strictEqual(+rec('gaslift').gl_pwh, 175, 'refused as ever');
+  } }
 ];
