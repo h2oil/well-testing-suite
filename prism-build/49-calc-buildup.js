@@ -129,7 +129,7 @@
         bu_cmp_hp: 'Open interval', bu_cmp_htop: 'Reservoir top to interval', bu_cmp_theta: 'Deviation', bu_cmp_kvlo: 'kv/kh low', bu_cmp_kvhi: 'kv/kh high', bu_cmp_lp: 'Perforation length', bu_cmp_rp: 'Perforation radius', bu_cmp_phase: 'Phasing', bu_wo: 'Workover dates',
         bu_src: 'Source', bu_g_file: 'File', bu_g_paste: 'Table', bu_h_tag: 'Tag', bu_h_from: 'From', bu_h_to: 'To', bu_demo_kind: 'Example', bu_g_t0: 'Elapsed time starts', bu_g_tz: 'Time zone', bu_g_tzoff: 'Offset from UTC', bu_g_tzname: 'Zone in use',
         bu_g_punit: 'Pressure unit', bu_rate_mode: 'Source', bu_a_file: 'File', bu_a_paste: 'Table', bu_pd_start: 'Production day starts', bu_pd_tz: 'Time zone of the day', bu_pd_tzoff: 'Offset from UTC', bu_pd_tzname: 'Zone in use', bu_a_wcond: 'Water is condensed water',
-        bu_hist_cumo: 'Volume before the data', bu_hist_cumg: 'Gas before the data', bu_t_delta: 'Delta alert at', bu_t_abs: 'Absolute alert at', bu_t_price: 'Value of a barrel', bu_t_basevar: 'Baseline uncertainty in the delta alert', bu_test_sel: 'Test',
+        bu_hist_cumo: 'Volume before the data', bu_hist_cumg: 'Gas before the data', bu_t_delta: 'Delta alert at', bu_t_abs: 'Absolute alert at', bu_t_price: 'Value per volume', bu_t_basevar: 'Baseline uncertainty in the delta alert', bu_test_sel: 'Test',
         bu_rep_detail: 'Tests in detail', bu_adv: 'Print the advanced settings in the report', bu_i_kheld: 'Fits with k held', bu_i_cheld: 'Refits with C held', bu_i_L: 'Smoothing L', bu_i_mincyc: 'Shortest IARF', bu_d_sig: 'Rise in σ',
         bu_sr_h: 'Net pay h', bu_sr_phi: 'Porosity φ', bu_sr_ct: 'Compressibility ct', bu_sr_rw: 'Wellbore radius rw', bu_sr_B: 'Volume factor B', bu_sr_mu: 'Viscosity μ', bu_sr_q: 'Rate', bu_a_cd: 'Date column'
     };
