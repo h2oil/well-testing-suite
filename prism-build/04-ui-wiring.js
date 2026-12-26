@@ -791,6 +791,7 @@ function _setLastFit(fit) {
     return f;
 }
 function _getLastFit() {
+    if (!_hasData(G.PRiSM_dataset)) return null;      // the step shows no result of a record that was cleared
     if (typeof G.PRiSM_getLastFit === 'function') { try { return _normFit(G.PRiSM_getLastFit()); } catch (e) { /* local */ } }
     return _normFit(_st().lastFit);
 }

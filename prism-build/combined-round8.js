@@ -4064,7 +4064,8 @@ function _normFit(f) {
     return o;
 }
 function _currentRateFit() {
-    var f = null;
+    var f = null, ds = G.PRiSM_dataset;
+    if (!(ds && ds.t && ds.t.length)) return null;      // the fit of a record that was cleared
     if (typeof G.PRiSM_getLastFit === 'function') {
         try { f = G.PRiSM_getLastFit(); } catch (e) { f = null; }
     }
@@ -10702,7 +10703,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             info.period = describePeriod(ad);
         }
         info.testType = (ad && ad.ok && ad.testType) || (well.testType && well.testType !== 'auto' ? well.testType : null);
-        var lf = getLastFit();
+        var lf = hasData ? getLastFit() : null;      // a cleared record takes its results off the screen; they stay in the state, so Undo brings both back
         if (lf) {
             var phys = lf.phys || {};
             info.fit = {
@@ -10732,7 +10733,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 }
             }
         }
-        var sl = curModeKey() === 'decline' ? null : s.semilog;      // rate data: the summary names q_i, D_i, b and EUR, not a straight line of the pressures
+        var sl = !hasData || curModeKey() === 'decline' ? null : s.semilog;      // rate data: the summary names q_i, D_i, b and EUR, not a straight line of the pressures
         if (sl && typeof sl === 'object') {
             var sk = sl.skin || sl.skinSummary || sl.deliverables || {};
             info.semilog = {
@@ -33030,7 +33031,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         return { ok: true, id: id, active: d.active };
     }
     function _dropRun() { var st = _st(); delete st._dfitRun; delete st._dfitWhatIf; }
-    function _run() { var r = _st()._dfitRun; return (r && r.ok) ? r : null; }
+    function _run() { var r = _st()._dfitRun; return (r && r.ok && _hasData(G.PRiSM_dataset)) ? r : null; }      // a cleared record takes its plots and results along; Undo brings both back
 
     // ── dataset binding (§2.9) ──
     function dsHash(ds) {
@@ -33478,6 +33479,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         return r;
     }
     function results() { var T = test(); return T.summary || null; }
+    function _shown() { return _hasData(G.PRiSM_dataset) ? results() : null; }      // for the strip and the bar: nothing without a record
 
     // ── demo datasets (49-calc-dfit-synth, WP5) committed with a role-header CSV in the Data-tab text (§2.9) ──
     var DEMOS = [['reference', 'Reference (normal leak-off)'], ['tight-linear', 'Tight, linear flow'], ['conventional-radial', 'Conventional, radial flow'],
@@ -36388,6 +36390,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         if (run && run.fast) rows.push(['Bands', 'stale — ▶ Analyse refreshes them']);
         if (s.stale) rows.push(['Results', 'stale — ▶ Analyse']);
         if (s.forOtherDataset) rows.push(['Decisions', 'belong to another dataset']);
+        else if (!_hasData(G.PRiSM_dataset)) rows.push(['Record', 'not loaded; these values are kept with test ' + T.id]);
         var H = G.PRiSM_dfit_hooks;
         if (H && typeof H.liveVerdict === 'function') { try { var lv = H.liveVerdict(); if (lv && lv.text) rows.push(['Live', _txt(lv.text)]); } catch (e) { /* 3.4b */ } }
         (H && _arr(H.railRows) ? H.railRows : []).forEach(function (fn) { if (typeof fn !== 'function') return; try { var r = fn(s, run); if (_arr(r) && r.length === 2) rows.push([_txt(r[0]), _txt(r[1])]); } catch (e) { /* 3.4b */ } });
@@ -36402,6 +36405,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         var c = s.closure || {}, z = _num(T.inputs.datumTvd), old = s.stale || s.forOtherDataset ? ' wts-old' : '', rows = [], hp = _handP(T, s), g = _grad(_useP(T, s), T);
         var row = function (name, unit, v, tag) { rows.push('<tr><td>' + name + (unit ? ' <small>' + _esc(unit) + '</small>' : '') + '</td><td class="is-model' + old + '">' + (v == null ? '—' : v) + (tag || '') + '</td></tr>'); };
         var note = function (t) { if (t) rows.push('<tr class="is-note"><td colspan="2">' + _esc(t) + '</td></tr>'); };
+        if (!_hasData(G.PRiSM_dataset)) old = ' wts-old';
         var up = T.picks.isip && T.picks.isip.source === 'user', cp = T.picks.closure && T.picks.closure.source === 'user';
         var hand = _tag('by hand', 'Set by hand, not by the rules');
         row('ISIP', 'psia', s.isip && _isNum(s.isip.value) ? _f(s.isip.value, 0) + ' <small>±' + _f(s.isip.spread, 0) + '</small>' : null, up ? hand : s.isip ? _labQ(s.isip.label || s.isip.confidence, _kCal('isip'), true) : '');
@@ -36457,13 +36461,13 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         if (!s) body = '<div class="prism-rail-line">' + (_hasData(G.PRiSM_dataset) ? 'No result yet. Press <b>▶ Analyse</b>.' : 'No DFIT loaded. Load a record or a demo on ① Data.') + '</div>';
         else {
             var on = !!_railChecks;
-            body = _railTable(T, s, run) +
+            body = (_hasData(G.PRiSM_dataset) ? '' : '<div class="prism-rail-line">No record loaded. These results are kept with test ' + _esc(T.id) + '.</div>') + _railTable(T, s, run) +
                 (W.length ? '<div class="prism-rail-m"><button type="button" class="prism-rail-checks" id="prism_dfit_rail_checks" aria-expanded="' + on + '" aria-controls="prism_dfit_rail_warn" data-rp-nosnap>⚠ ' + W.length + (W.length === 1 ? ' check ' : ' checks ') + (on ? '▴' : '▾') + '</button></div>' +
                     '<div id="prism_dfit_rail_warn" style="display:' + (on ? 'flex' : 'none') + ';flex-direction:column;gap:6px">' + W.map(function (w) { return '<div class="prism-rail-warn"><span>⚠ ' + _esc(_txt(w[0])) + '</span>' + w[1] + '</div>'; }).join('') + '</div>' : '') +
                 '<div class="prism-rail-actions">' + '<span class="prism-rail-k">Copy gradient</span>' + _btn('prism_dfit_rail_copy', 'Closure', 'copyGrad').replace('>', ' aria-label="Copy the closure gradient">') + _btn('prism_dfit_rail_copy_isip', 'ISIP', 'copyIsipGrad').replace('>', ' aria-label="Copy the ISIP gradient">') + '</div>';
         }
         if (sheet) {
-            var c = s && s.closure, hS = s ? _handP(T, s) : null, sum = !s ? 'DFIT results' : 'DFIT · Closure ' + (_isNum(hS) ? _f(hS, 0) + ' psia by hand' : c && c.mode === 'single' ? _f(c.value, 0) + ' psia' : c && c.mode === 'range' ? _f(c.lo, 0) + '–' + _f(c.hi, 0) + ' psia' : 'not reached') + (s.isip && _isNum(s.isip.value) ? ' · ISIP ' + _f(s.isip.value, 0) : '') + (s.pi && _isNum(s.pi.value) ? ' · pᵢ ' + _f(s.pi.value, 0) : '');
+            var c = s && s.closure, hS = s ? _handP(T, s) : null, sum = !s ? 'DFIT results' : !_hasData(G.PRiSM_dataset) ? 'DFIT · No record loaded' : 'DFIT · Closure ' + (_isNum(hS) ? _f(hS, 0) + ' psia by hand' : c && c.mode === 'single' ? _f(c.value, 0) + ' psia' : c && c.mode === 'range' ? _f(c.lo, 0) + '–' + _f(c.hi, 0) + ' psia' : 'not reached') + (s.isip && _isNum(s.isip.value) ? ' · ISIP ' + _f(s.isip.value, 0) : '') + (s.pi && _isNum(s.pi.value) ? ' · pᵢ ' + _f(s.pi.value, 0) : '');
             el.innerHTML = '<div id="prism_dfit_rail" class="prism-dfit-rail prism-dfit-rail--sheet"><button type="button" class="prism-rail-sheetbar" id="prism_dfit_rail_bar" aria-expanded="' + (_railOpen ? 'true' : 'false') + '" aria-controls="prism_dfit_rail_body">' +
                            '<span class="prism-rail-grip" aria-hidden="true"></span><span class="prism-rail-sum">' + _esc(sum) + '</span><span aria-hidden="true">' + (_railOpen ? '▾' : '▴') + '</span></button>' +
                            '<div id="prism_dfit_rail_body" class="prism-rail-body prism-dfit-rail-body" style="display:' + (_railOpen ? 'flex' : 'none') + '">' + body + '</div></div>';
@@ -36477,6 +36481,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
     }
     function status(snap) {
         var T = test(), s = T.summary, run = _run();
+        if (!_hasData(G.PRiSM_dataset)) return { 1: false, 2: false, 3: false, 4: false, 5: true };
         var tri = run && run.triage ? run.triage.light : (s && s.triage);
         return { 1: !!(_hasData(G.PRiSM_dataset) && run && run.prep && run.prep.ok !== false && tri !== 'red'),
                  2: !!((run && run.isip && run.isip.ok !== false && _isNum(run.isip.value)) || (T.picks.isip && _isNum(T.picks.isip.value))),
@@ -36913,11 +36918,11 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         { key: 'rate', short: 'Rate', label: 'Pump rate, highest (bbl/min)', unit: 'bbl/min', ro: true, get: function () { var v = _num(_ev().qMax); return v == null ? null : +v.toFixed(2); },
           title: function () { var q = _num(_ev().qEq); return 'From the rate record, not typed' + (q != null ? '. The analysis uses ' + _f(q, 2) + ' bbl/min, the rate that gives the same volume' : ''); } },
         { key: 'isip', main: true, short: 'ISIP', label: 'ISIP (psia)', entry: 'pressureA|psia', inc: 5, mark: function () { return _userPick('isip') ? 'by hand' : ''; }, title: function () { return _userPick('isip') ? HAND : 'Automatic. Type a value to set it by hand.'; },
-          get: function () { var u = _userPick('isip'), s = results(), v = u ? u.value : s && s.isip ? s.isip.value : null; return _isNum(v) ? u ? +v.toFixed(1) : Math.round(v) : null; },
+          get: function () { var u = _userPick('isip'), s = _shown(), v = u ? u.value : s && s.isip ? s.isip.value : null; return _isNum(v) ? u ? +v.toFixed(1) : Math.round(v) : null; },
           check: _pickRule, set: function (v) { if (v == null) { if (_userPick('isip')) setPick('isip', null, { source: 'user', reason: 'Override removed' }); } else { setPick('isip', { value: v, method: 'user' }, { source: 'user', reason: 'Typed in the strip' }); _sayOdd('isip'); } } },
         { key: 'closure', main: true, short: 'Closure', label: 'Closure pressure (psia)', entry: 'pressureA|psia', inc: 5, mark: function () { return _userPick('closure') ? 'by hand' : ''; }, title: function () { return _userPick('closure') ? HAND : 'Automatic. Type a value to set it by hand.'; },
-          note: function () { var c = (results() || {}).closure || {}; return c.mode === 'range' ? _f(c.lo, 0).replace(',', '') + '–' + _f(c.hi, 0).replace(',', '') : ''; },
-          get: function () { var u = _userPick('closure'), c = (results() || {}).closure || {}, v = u ? _handP(test(), results()) : c.mode === 'single' ? c.value : null; return _isNum(v) ? u ? +v.toFixed(1) : Math.round(v) : null; },
+          note: function () { var c = (_shown() || {}).closure || {}; return c.mode === 'range' ? _f(c.lo, 0).replace(',', '') + '–' + _f(c.hi, 0).replace(',', '') : ''; },
+          get: function () { var u = _userPick('closure'), c = (_shown() || {}).closure || {}, v = u ? _handP(test(), results()) : c.mode === 'single' ? c.value : null; return _isNum(v) ? u ? +v.toFixed(1) : Math.round(v) : null; },
           check: _pickRule, set: function (v) {
               if (v == null) { if (_userPick('closure')) setPick('closure', null, { source: 'user', reason: 'Override removed' }); return; }
               var d = _run() && _run().derivs;
@@ -36971,7 +36976,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             return P && typeof P.then === 'function' ? P.then(function (r) { if (r && r.ok !== false && _inDfit() && _shell() && !(opts && opts.stay) && typeof G.PRiSM_showView === 'function') G.PRiSM_showView(3, 'dfit-closure'); return r; }) : P;
         },
         cancel: function () { return cancelAnalyse('Cancelled — previous results kept.'); },
-        runState: function () { var T = test(), s = T.summary; return { done: !!(s && _run() && !_quick()), why: s && s.stale ? _whyOld(T) : _quick() && _run().quickWhy ? _whyQuick(T) : '' }; },
+        runState: function () { var T = test(), s = _shown(); return { done: !!(s && _run() && !_quick()), why: s && s.stale ? _whyOld(T) : _quick() && _run().quickWhy ? _whyQuick(T) : '' }; },
         sendTo: function () {
             var run = _run(), c = run ? _closureOf(run) : {}, why = run ? null : 'Press ▶ Analyse first';
             var row = function (label, hint, o) { return { label: label, hint: hint, why: why, run: function () { var r = applyHandoff('pta', o); if (r && r.ok === false && r.code !== 'DECLINED') _say('⚠ ' + r.errors[0]); } }; };
@@ -37043,6 +37048,12 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         if (b === 'other' || b === 'none') { _dropRun(); _refreshUI(); return; }
         if (_inDfit()) runFast('dataset');
         else _refreshUI();
+    }
+    // the record was cleared: a run on it stops and "Done" goes; what was found stays with the test, so Undo shows it again
+    function _onCleared() {
+        _recOf = { ds: null, h: null };
+        if (_job) cancelAnalyse();
+        if (_engaged()) { _undone(); _refreshUI(); }
     }
     function _onProject(e) {
         cancelAnalyse();
@@ -37118,6 +37129,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         if (_listening || typeof G.addEventListener !== 'function') return;
         _listening = true;
         G.addEventListener('prism:dataset-loaded', _onDatasetLoaded);
+        G.addEventListener('prism:dataset-cleared', _onCleared);
         G.addEventListener('prism:plot-hover', _onHover);
         if (HAS_DOC && typeof document.addEventListener === 'function') {
             document.addEventListener('wts:project-loaded', _onProject);

@@ -11909,9 +11909,10 @@ G.PRiSM_renderInterpretationPanel = function PRiSM_renderInterpretationPanel(con
     container.innerHTML = h.join('');
 };
 
-// Tab 6 panel (contract C7): shown once a fit exists.
+// Tab 6 panel (contract C7): shown once a fit exists, with its record.
 function _hasFit() {
-    var st = G.PRiSM_state;
+    var st = G.PRiSM_state, ds = G.PRiSM_dataset;
+    if (!(ds && ds.t && ds.t.length)) return false;
     if (typeof G.PRiSM_getLastFit === 'function') {
         try { var lf = G.PRiSM_getLastFit(); if (lf && lf.params) return true; } catch (e) { /* ignore */ }
     }

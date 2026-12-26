@@ -803,6 +803,7 @@ function _setLastFit(fit) {
     return f;
 }
 function _getLastFit() {
+    if (!_hasData(G.PRiSM_dataset)) return null;      // the step shows no result of a record that was cleared
     if (typeof G.PRiSM_getLastFit === 'function') { try { return _normFit(G.PRiSM_getLastFit()); } catch (e) { /* local */ } }
     return _normFit(_st().lastFit);
 }
@@ -8653,7 +8654,8 @@ var REGISTRY_ADDITIONS = {
             UX.menu(db, db.nextElementSibling, { rows: function () { return EX.examples().map(function (r) { return Object.assign({}, r, { run: function () { want = _swap(db, ASKX, r.run, SAIDX) ? r : null; } }); }); } });
         } else if (db) db.onclick = function () { _swap(db, ASKX, _loadDemo, SAIDX); };
         var cb = _byId('prism_data_clear');
-        if (cb) cb.onclick = function () { _swap(cb, 'Press again to clear the record (Undo brings it back)', _clearData, 'The record was cleared. Undo brings it back.'); };
+        if (cb) cb.onclick = function () { if (!W.PRiSM_dataset && !(_byId('prism_data_paste') || {}).value) return _clearData();      // nothing there: no step for Undo
+            _swap(cb, 'Press again to clear the record (Undo brings it back)', _clearData, 'The record was cleared. Undo brings it back.'); };
         var rs = _byId('prism_rateonly_switch');
         if (rs) rs.onclick = function () {
             if (W.PRiSM && typeof W.PRiSM.setMode === 'function') W.PRiSM.setMode('decline');

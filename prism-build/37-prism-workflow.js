@@ -892,7 +892,7 @@
             info.period = describePeriod(ad);
         }
         info.testType = (ad && ad.ok && ad.testType) || (well.testType && well.testType !== 'auto' ? well.testType : null);
-        var lf = getLastFit();
+        var lf = hasData ? getLastFit() : null;      // a cleared record takes its results off the screen; they stay in the state, so Undo brings both back
         if (lf) {
             var phys = lf.phys || {};
             info.fit = {
@@ -922,7 +922,7 @@
                 }
             }
         }
-        var sl = curModeKey() === 'decline' ? null : s.semilog;      // rate data: the summary names q_i, D_i, b and EUR, not a straight line of the pressures
+        var sl = !hasData || curModeKey() === 'decline' ? null : s.semilog;      // rate data: the summary names q_i, D_i, b and EUR, not a straight line of the pressures
         if (sl && typeof sl === 'object') {
             var sk = sl.skin || sl.skinSummary || sl.deliverables || {};
             info.semilog = {

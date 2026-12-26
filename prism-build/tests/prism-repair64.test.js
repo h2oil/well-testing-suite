@@ -185,4 +185,19 @@ module.exports = [
       assert.strictEqual(W.PRiSM_getWell().q, 700, 'nothing was set');
     },
   },
+  {
+    name: 'PR12 Clear takes the results off the screen with the record: no k, no "converged", no tick on step 4, nothing to pin; Undo brings both back',
+    wp: 'V64-PRISM',
+    run(app, assert) {
+      load(app, record()); const W = app.win; well(app, ALL); W.PRiSM_state.model = 'homogeneous'; W.PRiSM_state.activePeriod = 1; W.PRiSM_semilogAnalysis(W.PRiSM_getAnalysisData(), W.PRiSM_getWell(), {}); W.PRiSM_setLastFit(app.toWin(FIT())); app.flush(500);
+      const rail = () => el(app, 'prism_rail').textContent, tick = () => el(app, 'prism_step_tick_4').textContent, sum = () => W.PRiSM_railInfo().summary;
+      assert.includes(rail(), 'converged'); assert.strictEqual(tick(), '\u2713'); const before = sum(); assert.match(before, /^kh 3,?570 /); assert.ok(W.PRiSM_railInfo().semilog, 'line');
+      W.PRiSM_showView(1, 'load'); app.flush(200); app.click('prism_data_clear'); app.click('prism_data_clear'); app.flush(500);      // the first press asks
+      assert.ok(!W.PRiSM_dataset, 'cleared'); assert.includes(rail(), 'No data loaded'); assert.ok(!/converged|kh|Skin|R²/.test(rail()), rail());
+      assert.strictEqual(tick(), ''); assert.strictEqual(W.PRiSM_stepStatus()[4], false); assert.includes(sum(), 'No data'); assert.ok(!/3,?570/.test(sum()), sum());
+      assert.ok(!W.PRiSM_railInfo().headline); assert.ok(!app.document.querySelector('#prism_rail #prism_rail_pin'), 'nothing to pin'); assert.ok(!el(app, 'prism_workspace').textContent.includes('Inputs changed'));
+      W.PRiSM_undo(); app.flush(800);
+      assert.ok(W.PRiSM_dataset && W.PRiSM_dataset.t.length > 100, 'the record is back'); assert.includes(rail(), 'converged'); assert.strictEqual(tick(), '\u2713'); assert.strictEqual(sum(), before);
+    },
+  },
 ];

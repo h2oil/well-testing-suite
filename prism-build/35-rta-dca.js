@@ -393,7 +393,8 @@ function _normFit(f) {
     return o;
 }
 function _currentRateFit() {
-    var f = null;
+    var f = null, ds = G.PRiSM_dataset;
+    if (!(ds && ds.t && ds.t.length)) return null;      // the fit of a record that was cleared
     if (typeof G.PRiSM_getLastFit === 'function') {
         try { f = G.PRiSM_getLastFit(); } catch (e) { f = null; }
     }

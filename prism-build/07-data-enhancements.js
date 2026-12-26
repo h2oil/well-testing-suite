@@ -1423,7 +1423,8 @@
             UX.menu(db, db.nextElementSibling, { rows: function () { return EX.examples().map(function (r) { return Object.assign({}, r, { run: function () { want = _swap(db, ASKX, r.run, SAIDX) ? r : null; } }); }); } });
         } else if (db) db.onclick = function () { _swap(db, ASKX, _loadDemo, SAIDX); };
         var cb = _byId('prism_data_clear');
-        if (cb) cb.onclick = function () { _swap(cb, 'Press again to clear the record (Undo brings it back)', _clearData, 'The record was cleared. Undo brings it back.'); };
+        if (cb) cb.onclick = function () { if (!W.PRiSM_dataset && !(_byId('prism_data_paste') || {}).value) return _clearData();      // nothing there: no step for Undo
+            _swap(cb, 'Press again to clear the record (Undo brings it back)', _clearData, 'The record was cleared. Undo brings it back.'); };
         var rs = _byId('prism_rateonly_switch');
         if (rs) rs.onclick = function () {
             if (W.PRiSM && typeof W.PRiSM.setMode === 'function') W.PRiSM.setMode('decline');

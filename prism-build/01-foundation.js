@@ -1427,7 +1427,7 @@ const PRiSM_SHELL = (function () {
                 s[3] = !!(p && p.length >= 3 && snap.ds.t.length === p.length);
             }
         }
-        const f = snap.fit;
+        const f = snap.has ? snap.fit : null;      // a fit without its record is nothing done
         s[4] = !!(f && f.converged && !f.stale);
         return s;
     }
@@ -1496,7 +1496,7 @@ const PRiSM_SHELL = (function () {
         hist('PRiSM_undo', 'PRiSM_canUndo', 'prism_undo');
         hist('PRiSM_redo', 'PRiSM_canRedo', 'prism_redo');
         // ▶ Analyse is orange while there is no fit or the inputs changed after it (page kit 3.4, 3.11: chip in the header, reason in its tooltip)
-        const f = snap.fit, U = kit(), run = byId('prism_analyse_btn');
+        const f = snap.has ? snap.fit : null, U = kit(), run = byId('prism_analyse_btn');
         if (!U || !run) return;
         let why = f && f.stale ? f.staleVals || f.staleText || 'The data or the model changed after the fit' : '';
         if (!why && f && typeof window.PRiSM_fitPeriodNote === 'function') { try { why = window.PRiSM_fitPeriodNote(f, snap.adata) || ''; } catch (e) { why = ''; } }
@@ -1517,7 +1517,7 @@ const PRiSM_SHELL = (function () {
         for (let n = 1; n <= 5; n++) {
             const b = byId('prism_step_btn_' + n);
             if (!b) continue;
-            const active = (n === P.step), warn = n === 4 && !!snap.fit && !!snap.fit.stale;
+            const active = (n === P.step), warn = n === 4 && snap.has && !!snap.fit && !!snap.fit.stale;
             b.classList.toggle('is-active', active);
             b.classList.toggle('is-done', !!done[n] && n < 5);
             b.setAttribute('aria-selected', active ? 'true' : 'false');

@@ -260,4 +260,15 @@ module.exports = [
     // and back
     enter(app, 'closure', ''); await again(); assert.strictEqual(run().closureHand, undefined); assert.match(W.PRiSM_reportText(), /^Closure: 7,003 psia \(high\)$/m); assert.rel(W.WTS_state.dfit.closureGrad, 0.7003, 1e-3);
   } },
+  { name: 'PF21 Clear takes ticks, "Done", plots and results of a DFIT off the page with its record; what is kept with the test reads as old and says so, in the report too; Undo shows all of it again. A cleared decline leaves no result either', wp: WP, integration: true, timeoutMs: 120000, async run(app, assert) {
+    const W = app.win, ticks = () => [1, 2, 3, 4].map((n) => txt(el(app, 'prism_step_tick_' + n))).join('|'), rail = () => txt(el(app, 'prism_rail')), said = () => txt(el(app, 'prism_status')), clear = () => { app.click('prism_data_clear'); app.click('prism_data_clear'); app.flush(500); };      // the first press asks
+    await dfit(app, 'reference'); const was = [ticks(), rail(), el(app, 'prism_strip_closure').value]; assert.match(was[0], /\|✓\|✓\|✓$/); assert.match(said(), /Done/); assert.strictEqual(was[2], '7003'); assert.doesNotMatch(was[1], /No record/);
+    W.PRiSM_showView(1, 'dfit-data'); app.flush(200); clear(); assert.ok(!W.PRiSM_dataset);
+    assert.strictEqual(ticks(), '|||'); assert.strictEqual(said(), ''); assert.strictEqual(el(app, 'prism_strip_closure').value, ''); assert.strictEqual(el(app, 'prism_strip_isip').value, ''); assert.match(rail(), /^No record loaded\. These results are kept with test t1\. ?DFIT t1, old/);
+    W.PRiSM_showView(3, 'dfit-closure'); app.flush(200); assert.match(txt(el(app, 'prism_dfit_panel_board')), /Load a DFIT first\.$/); assert.ok(W.PRiSM_buildPlotData('dfitG').error || !W.PRiSM_buildPlotData('dfitG').data, 'no plot'); assert.includes(W.PRiSM_reportText(), 'not loaded; these values are kept with test t1');
+    W.PRiSM_undo(); app.flush(1200); assert.ok(W.PRiSM_dataset && W.PRiSM_dataset.t.length > 100); assert.strictEqual(ticks(), was[0]); assert.strictEqual(rail(), was[1]); assert.strictEqual(el(app, 'prism_strip_closure').value, '7003');
+    // rate data: no q_i, no EUR, no "converged" on step 4 or beside it
+    await decline(app); assert.match(rail(), /EUR.*converged/); W.PRiSM_showView(1, 'load'); app.flush(200); clear(); assert.match(rail(), /^No data loaded/); W.PRiSM_showView(4, 'fit'); app.flush(300);
+    assert.strictEqual(txt(el(app, 'prism_regress_status')), ''); assert.match(txt(el(app, 'prism_regress_results')), /^Run the regression/); assert.doesNotMatch(txt(el(app, 'prism_dca_out')), /\d{3}/); assert.strictEqual(txt(el(app, 'prism_step_tick_4')), '');
+  } },
 ];
