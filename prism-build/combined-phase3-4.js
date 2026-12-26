@@ -5498,6 +5498,7 @@ var _RATE_LIMITS = {
     duong:     { a: [[0, '0 = power law']] }
 };
 var _RATE_NEAR = 0.1;       // so far (in b, n or a) its own 95 % limit may reach from the natural limit; further, the data leave it open
+var _RATE_FAIR = 0.5;       // a range up to this part of the value is a result, also with a strong correlation
 var _RATE_OFF = 0.01;       // the derivative of b is taken this far inside the limit
 function _rateLimitOf(modelKey, best, key) {
     var L = (_RATE_LIMITS[modelKey] || {})[key], v = best.params[key];
@@ -5543,8 +5544,11 @@ function _rateRanges(modelKey, modelFn, data, best, bounds, freeze, logKeys) {
     if (held.length) { var h = stats(best.params, none.concat(held)); if (h && h.corr) use = h; else held = []; }
     if (!use) return out;
     out.ci95 = _copy(use.ci95); out.stderr = _copy(use.stderr); out.corr = use.corr; out.corrKeys = use.freeKeys.slice(); out.identifiable = {};
+    // with one held the others lean on each other more (q_i and D_i of b = 2: r = 0.986), and their own ranges carry that already: the correlation rule counts
+    // only where the range is wide
+    function narrow(k) { var c = use.ci95[k], w = c ? (c[1] - c[0]) / 2 : NaN; return held.length > 0 && isFinite(w) && w <= _RATE_FAIR * Math.abs(best.params[k]); }
     best.freeKeys.forEach(function (k) {
-        out.identifiable[k] = !!use.identifiable[k] && !best.atBound[k] && none.indexOf(k) < 0;
+        out.identifiable[k] = (!!use.identifiable[k] || narrow(k)) && !best.atBound[k] && none.indexOf(k) < 0;
         if (none.indexOf(k) >= 0) { out.ci95[k] = [NaN, NaN]; out.stderr[k] = NaN; }
     });
     at.forEach(function (k) {      // its own range goes one way

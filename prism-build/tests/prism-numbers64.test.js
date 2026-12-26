@@ -156,6 +156,12 @@ module.exports = [
     // the report of the short one says it
     await rates(app, series(20, 3, 0.05, 8, (x) => 1000 * Math.exp(-0.02 * x)).map((r) => [r[0], r[1].toFixed(4)])); const f = W.PRiSM_getLastFit(), t = W.PRiSM_reportText(); assert.strictEqual(f.modelKey + ' ' + f.params.b.toFixed(3) + ' ' + says(f) + lim(f), 'arps 0.000 b{}'); assert.ok(f.ci95.b[1] > 0.4, 'any b up to ' + f.ci95.b[1]);
     assert.includes(t, 'b ends at its limit (0 = exponential), but these data leave it open.'); assert.includes(t, 'Decline exponent b\t0 (0 to 0.538)'); assert.includes(html(W), 'Not resolved by the data: b '); show(app, 4, 'fit'); assert.includes(main(app), 'not determined');
+    // b held at 2: q_i and D_i lean on each other (r = 0.986) with ranges of 0.2 and 0.5 %. They are results; only a wide range with such a correlation is not
+    const T2 = []; for (let d = 1; d <= 987; d += 17) T2.push([d, Math.round(1000 / Math.sqrt(1 + 0.04 * d))]); assert.strictEqual(T2.length, 59);
+    await rates(app, T2); const g = W.PRiSM_getLastFit(), u = W.PRiSM_reportText(); assert.strictEqual(says(g) + lim(g), 'b{"b":"2 = linear flow"}'); assert.rel(g.params.qi, 1000, 5e-3); assert.rel(g.params.Di, 0.02, 1e-2);
+    assert.ok(!/Not resolved by the data: [^b]/.test(html(W)), 'the line of the PDF'); assert.includes(u, '2 = linear flow'); show(app, 4, 'fit'); assert.ok(!/not determined/.test(main(app)), main(app).slice(0, 900));
+    // measured from day 31 on, long after D_i was to be seen: held at 2 as well, D_i 0.09 to 1.3 1/d
+    const far = fit('arps', series(60, 17, 0.02, 3, (x) => 1000 / Math.sqrt(1 + 0.4 * (x + 30))).map((r) => [r[0] + 30, r[1]])); assert.strictEqual(says(far) + lim(far), 'qi Di b{"b":"2 = linear flow"}');
   } },
   { name: 'PN8 Rate only: no word of a pressure analysis; the preview says in one line what it needs; Rank models ranks declines', wp: WP, integration: true, timeoutMs: 120000, async run(app, assert) {
     const PRESS = /[Ff]ewer than 3 (samples|points)|Δp is measured from|derivative uses elapsed time/;
