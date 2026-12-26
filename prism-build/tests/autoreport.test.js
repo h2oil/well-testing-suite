@@ -72,7 +72,7 @@ module.exports = [
       assert.strictEqual(ev[0].label, 'Studies'); assert.strictEqual(ev[0].wellId, W.WTS_wells.active());
       // the call sites pass the plan's kinds (fixture EVENT.wellperf.callSites)
       const st = SRC('49-calc-wp-studies.js'), wl = SRC('49-calc-wp-wells.js');
-      assert.ok(/p\.drive\(p\.jobOf\(job\), done, label, 'wpb_msg', 'study'\)/.test(st), 'wp-studies _run → study');
+      assert.ok(/p\.drive\(p\.jobOf\(job\), (done|function \(r\) \{ done\(r\);[^}]*\}), label, 'wpb_msg', 'study'\)/.test(st), 'wp-studies _run → study');
       assert.ok(/'Lift screening', 'wpb_scmsg', 'screen'\)/.test(st), 'screening → screen');
       assert.ok(/'wpb_msg', null\);/.test(st), 'envelope bean → null');
       assert.ok(/u\.drive\(job, done, 'All wells', 'wp_wellsjob', 'wells'\)/.test(wl), 'wp-wells → wells');
