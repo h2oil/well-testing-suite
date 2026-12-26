@@ -121762,15 +121762,16 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         function render() {
             var tr = PRiSM_plot_axes(ctx, plot, scaleX, scaleY, { canvas: canvas, title: opts.title || 'Closure consensus strip' });
             if (typeof PRiSM_plot_clip === 'function') PRiSM_plot_clip(ctx, plot.x, plot.y, plot.w, plot.h); else ctx.save();
+            var words = canvas._dfitWords = [];
             if (c.mode === 'range' && _isNum(c.lo) && _isNum(c.hi)) {
                 ctx.save(); ctx.fillStyle = 'rgba(210,153,34,0.14)'; var a = tr.toX(c.lo), b = tr.toX(c.hi); ctx.fillRect(Math.min(a, b), plot.y, Math.abs(b - a), plot.h); ctx.restore();
-                (c.medians || []).forEach(function (m) { if (_isNum(m)) _vline(ctx, plot, tr.toX(m), '#d29922', [2, 3], _f(m, 0)); });
-            } else if (_isNum(c.value)) _vline(ctx, plot, tr.toX(c.value), '#3fb950', null, _f(c.value, 0));
+                (c.medians || []).forEach(function (m) { if (_isNum(m)) _vline(ctx, plot, tr.toX(m), '#d29922', [2, 3], _f(m, 0), words); });
+            } else if (_isNum(c.value)) _vline(ctx, plot, tr.toX(c.value), '#3fb950', null, _f(c.value, 0), words);
             if (data.friction) {
-                if (_isNum(data.friction.veto)) _vline(ctx, plot, tr.toX(data.friction.veto), '#f85149', [6, 3], 'μ veto');
-                if (_isNum(data.friction.warn)) _vline(ctx, plot, tr.toX(data.friction.warn), '#d29922', [6, 3], 'μ warn');
+                if (_isNum(data.friction.veto)) _vline(ctx, plot, tr.toX(data.friction.veto), '#f85149', [6, 3], 'μ veto', words);
+                if (_isNum(data.friction.warn)) _vline(ctx, plot, tr.toX(data.friction.warn), '#d29922', [6, 3], 'μ warn', words);
             }
-            if (_isNum(data.whatIf)) _vline(ctx, plot, tr.toX(data.whatIf), '#bc8cff', [3, 2], 'what-if');
+            if (_isNum(data.whatIf)) _vline(ctx, plot, tr.toX(data.whatIf), '#bc8cff', [3, 2], 'what-if', words);
             rows.forEach(function (r) {
                 var idx = parseInt(String(r.fam).slice(1), 10);
                 if (!(idx >= 0 && idx <= 4)) return;
@@ -122501,10 +122502,15 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         if (!ax || typeof ax.toX !== 'function' || !run) return;
         // the window repaint runs this hook again (reason 'view') with the new axes, which draws the marks
         // (the hooks after this one in the same loop then read the new axes through the shared info)
-        if (info.plotKey === 'dfitG' && info.reason !== 'view' && info.reason !== 'reset' && _applyGWindow(info.canvas, ax, lastKey)) {
-            try { info.axes = info.canvas._prismAxes || info.axes; } catch (e) { /* frozen info */ }
-            return;
+        if (info.plotKey === 'dfitG' && info.reason !== 'view' && info.reason !== 'reset') {
+            info.canvas._dfitMarked = false;
+            if (_applyGWindow(info.canvas, ax, lastKey)) {
+                try { info.axes = info.canvas._prismAxes || info.axes; } catch (e) { /* frozen info */ }
+                if (info.canvas._dfitMarked) return;
+                ax = info.canvas._prismAxes || ax;      // a picture of the report is drawn without a plot key: its repaint calls no hooks, so the marks come here (6.4: they were missing in the PDF)
+            }
         }
+        info.canvas._dfitMarked = true;
         var ctx = info.canvas.getContext && info.canvas.getContext('2d');
         if (!ctx) return;
         var d = run.derivs, T = test(), plot = ax.plot || { x: 0, y: 0, w: 300, h: 150 };

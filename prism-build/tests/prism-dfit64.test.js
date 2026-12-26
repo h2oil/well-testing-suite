@@ -245,6 +245,9 @@ module.exports = [
     assert.includes(t, 'DFIT · closure ' + S + ' · p_i'); assert.includes(t, '⚠ The closure is ' + S); assert.doesNotMatch(t, /✓ Closure|0\.700 psi\/ft/); assert.includes(t, 'These ranges belong to the closure of the rules, not to the one set by hand');
     const h = txt({ textContent: W.PRiSM_buildReportHTML(app.toWin({ plots: false })).replace(/<[^>]*>/g, ' ') }); assert.includes(h, S); assert.ok(run().report.quoted.ok, 'every number of the report is that of the run'); assert.includes(W.PRiSM_reportKeyLine(), S);
     W.PRiSM_showView(4, 'dfit-unc'); app.flush(200); assert.includes(txt(el(app, 'prism_main')), 'These ranges belong to the closure of the rules, not to the one set by hand');
+    // the pictures of the PDF have the mark too (the G-function plot had none), and two words never stand on each other
+    const at = (k) => Array.from(app.canvasLog(W.PRiSM_renderPlotToCanvas(k, 900, 480), 'fillText')).filter((x) => /^closure |by hand|^7,003$/.test(String(x[0]))).map((x) => [String(x[0]), Math.round(x[2])]);
+    ['dfitG', 'dfitStrip'].forEach((k) => { const w = at(k); assert.ok(w.some((x) => x[0] === 'by hand 6,900') && w.some((x) => /7,003/.test(x[0])), k + ' ' + JSON.stringify(w)); const h1 = w.filter((x) => /by hand/.test(x[0])).pop()[1], h2 = w.filter((x) => /7,003/.test(x[0])).pop()[1]; assert.ok(Math.abs(h1 - h2) >= 12, k + ': one line each ' + JSON.stringify(w)); });
     // the pages that take it: Well Performance (injector), Well Integrity, Compare wells
     const G = W.WTS_state.dfit; assert.rel(G.closureGrad, 6900 / D, 1e-9); assert.strictEqual(G.closure.hand, 6900); assert.strictEqual(G.labelsCalibrated, false); assert.match(G.labelNote, /^the closure is set by hand; /); assert.rel(W.WTS_wp_inj.fracFromDfit(9000).p, 0.69 * 9000, 1e-9); assert.rel(G.tests[0].closureGrad, 0.69, 1e-9); assert.strictEqual(G.tests[0].closureLabel, null);
     // the exports: no range of the rules beside a value set by hand
