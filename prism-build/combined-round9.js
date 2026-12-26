@@ -12631,7 +12631,7 @@ pitfalls: ['Favourites and Recent belong to this device. They are not in project
 noRefs: 'A start page; no calculation.', related: ['help', 'clientinfo'],
 shots: [{ id: 'view', view: 'desktop', alt: 'Dashboard with the job line, the search box and the list of modules', caption: 'The Dashboard as it opens', callouts: DASH },
 { id: 'phone', view: 'phone', alt: 'Dashboard on a phone with one group open', caption: 'On a phone: one group open', setup: [{ click: '.dash-sec[data-group] .dash-group-b' }, { click: '.dash-sec[data-group] .dc-fav' }], callouts: DASH }] },
-help: { route: 'help', reviewed: 'v6.3', reviewedSrc: 'e018f590', units: N, keywords: ['help', 'guide', 'user guide', 'manual', 'training', 'how to'],
+help: { route: 'help', reviewed: 'v6.3', reviewedSrc: 'a5fe8667', units: N, keywords: ['help', 'guide', 'user guide', 'manual', 'training', 'how to'],
 notDocumented: [{ id: 'help_q', why: 'search (step 4)' }, { id: 'help_back', why: 'Back (step 7)' }, { id: 'help_lb_x', why: 'closes a screenshot' },
 { id: 'help_offline', why: 'offline screenshots' }, { pattern: '^help_(print_|pm)', why: 'print (step 8)' }],
 purpose: 'Help beside every page, and here a guide for every module, with search, "How do I…" tasks, two training courses and field scenarios.',
@@ -13012,7 +13012,7 @@ function Y(l, id, d, t) { return inp(l, 'wd_' + id, d, t); }
 function ds(id, view, t, alt, a, sc) { return { id: id, view: view, target: t, alt: alt, caption: alt, setup: [{ action: 'welldynRun', args: a }, { scroll: sc }] }; }
 var PV = 'provisional — not verified against a published example';
 var welldyn = {
-  route: 'welldyn', reviewed: 'v5.1', reviewedSrc: '9ca8b7b5', units: 'dual',
+  route: 'welldyn', reviewed: 'v5.1', reviewedSrc: '11e23ab9', units: 'dual',
   keywords: ['transient', 'liquid loading', 'unloading', 'shut-in', 'start-up', 'gas lift', 'ESP', 'replay'],
   purpose: 'Plays a Well Performance well in time: start-up, choke changes, shut-in and build-up, loading and unloading, foamer, cycles, gas lift and ESP.',
   what: ['A 1-D transient model of the well on the same model as [[wellperf]]: no re-entry. Mass of gas, oil and water per cell along MD; pressure from the gradient correlation of the well, and a [[glossary#driftflux|drift flux]] model at low velocity. A steady run settles on the nodal operating point.',
@@ -13169,7 +13169,7 @@ var gaslift = {
 };
 
 var buildup = {
-  route: 'buildup', reviewed: 'v5.1', reviewedSrc: '12772576', units: 'dual',
+  route: 'buildup', reviewed: 'v5.1', reviewedSrc: '8338f9c8', units: 'dual',
   keywords: ['build-up', 'shut-in', 'permanent gauge', 'skin trend', 'sign-off'],
   purpose: 'Finds the shut-ins in permanent-gauge data, interprets each build-up and trends [[glossary#skin|skin]], k, [[glossary#pstar|p*]] and PI.',
   what: ['Each build-up gets an [[glossary#iarf|IARF]] window, semilog line, model match, S_err and confidence label. Alerts flag a skin change.',
@@ -14249,8 +14249,8 @@ quick: ['Press **Choose file…** and take the gauge file, or open **Paste from 
 'Type the well values in the strip above. A value marked ⚠ typical is not from your well.',
 'Press **▶ Analyse**. It picks the shut-in, draws the line, fits a model and opens the result.'],
 inputs: ['Choose file…~prism_data_file~~~CSV, TXT, LAS or workbook (.xlsx) from the gauge or the data system. Headings with a unit, such as Pressure (psig), save you work.',
-'Example~prism_data_demo~~~Loads a made-up drawdown of 55 points. It replaces your record and your well values, so with a record of your own it asks for a second press. ↶ brings all of it back.',
-'Clear~prism_data_clear~~~Takes the loaded record away, after a second press. ↶ brings it back with its rates, periods and well values.',
+'Example~prism_data_demo~~~Loads a made-up drawdown of 55 points in place of your record and well values. Over your own record, press twice. ↶ brings all back.',
+'Clear~prism_data_clear~~~Takes the record away: press twice. ↶ brings it back.',
 'Pasted rows~prism_data_paste~~~Paste two or three columns with their headings: time, pressure, rate. Then press Load data.', 'Load data~prism_data_parse~~~Reads the text in the box again.',
 'Detect again~prism_map_reset~~~Reads the columns from the headings again and drops your own choices.',
 'Holds~prism_mapcol_0~~~What the column is. Set columns you do not need to ignore. Pressure must be the downhole gauge: wellhead pressure is not made into bottom-hole pressure here.',
@@ -14360,7 +14360,7 @@ related: ['prism:plot', 'prism:rates', 'prism:design'] };
 
 var stored = { id: 'stored', title: 'Stored data', keywords: ['second gauge', 'datasets', 'prism file'],
 quick: ['**Save working data as gauge** keeps the record you have now under a name.', 'Load the next gauge on **Load & check** and save it too.', '**+ Sample from gauge** makes a smaller set, with its own hours, filter and thinning.', '**Activate** on a set puts it into use. **Diff vs…** shows two gauges against each other.'],
-inputs: ['Save working data as gauge~prism_dsets_add_working~~~Do it before you load another file: ↶ does not bring back a record that a file replaced.', 'Import .prism~prism_dsets_import~~~Opens a PRiSM file with its records and its analysis.', 'Export .prism~prism_dsets_export~~~A file with records and analysis of PRiSM only. Save in the header keeps the whole project.'],
+inputs: ['Save working data as gauge~prism_dsets_add_working~~~Do it before you load another file: ↶ does not undo that.', 'Import .prism~prism_dsets_import~~~Opens a PRiSM file with its records and its analysis.', 'Export .prism~prism_dsets_export~~~A file with records and analysis of PRiSM only. Save in the header keeps the whole project.'],
 outputs: ['Gauge Data~Records as loaded: points, hours, source.', 'Analysis Data~Sets made from a gauge. Only one is in use.'],
 method: ['Two gauges at different depths should differ by the same weight of fluid all the time. A difference that drifts means a gauge problem, or gas and water moving between them.'],
 limits: ['Workbook files are loaded on Load & check first, then saved here.', 'A record too large for the storage of the device has to be loaded again next time.'],
@@ -14830,7 +14830,7 @@ outputs: ['Closure methods~Eleven notes, one per row that can stand in the table
 method: ['Closure can be read in two schools: at the first contact of the walls, or at the end of closing. The notes say which method belongs to which.'], limits: ['A label is only as good as the cases it was tested on. The notes say where there was no test.'],
 related: ['prism:dfit-closure', 'prism:dfit-type'] }];
 
-return { guides: { prism: { route: 'prism', reviewed: 'v6.4', reviewedSrc: 'cfd73116', units: 'field', notice: 'PRiSM works in oilfield units: psia, hours, STB/d or Mscf/d, md, ft, cp. The Metric setting does not convert it. A field with a blue unit takes another unit behind the number, such as 12.8 m.',
+return { guides: { prism: { route: 'prism', reviewed: 'v6.4', reviewedSrc: 'aced78d9', units: 'field', notice: 'PRiSM works in oilfield units: psia, hours, STB/d or Mscf/d, md, ft, cp. The Metric setting does not convert it. A field with a blue unit takes another unit behind the number, such as 12.8 m.',
 keywords: ['well test analysis', 'pressure transient', 'PTA', 'derivative', 'skin', 'build-up', 'DFIT'],
 purpose: 'Interprets a pressure test: permeability, [[glossary#skin|skin]], reservoir pressure and what lies around the well.',
 refs: [{ std: 'Bourdet (1989, 2002)', note: 'derivative and models' }, { std: 'Agarwal, Al-Hussainy and Ramey (1970)', note: 'storage and skin' }, { std: 'Horner (1951)', note: 'semilog lines' }, { std: 'Standing (1947), Vasquez and Beggs (1980)', note: 'oil properties' }],
@@ -14950,7 +14950,7 @@ inputs: F('wsb_w_', ['ref_datum~Depths are measured from~RKB~The point the drill
 'sv_md_1~Measured depth~~Of the survey station, from the final survey report.', 'sv_inc_1~Inclination~~Degrees from vertical.', 'sv_azi_1~Azimuth~blank~Degrees from north. Without it the path is drawn in one plane.', 'sf_kind~Equipment~None drawn~Tree, flowhead or blowout preventer above the reference. It has no length in the tally.', 'sf_rating_psi~Working pressure~blank~From the nameplate. It is printed, not checked.']),
 outputs: ['ID / drift~From the pipe table for this size and weight.', 'Fit~The drift outside less the diameter of the string. Press it for the sentence.', 'Usual next string inside~A hint under the casing table: the size often run next, in its hole.', 'Protectors, all strings~A count from the joints. Lines on one side share a protector.', 'True vertical depth, dogleg~From the survey, with the [[glossary#closure|closure]], while you type it.'],
 verdicts: ['✓~Passes~The pipe body passes the string outside it. Couplings are not in it: look them up when the clearance is small.', '✗~would not pass~Wrong size or weight, or the string really does not go in. Check both lines.', '✗~is not larger than its pipe~Correct the hole size.', '✗~The bottom of a perforation interval must be below its top~The two depths are the wrong way round.', '✗~There is a gap~The liner starts below the shoe outside it: move its top up.', '⚠~is outside the string~The cement top does not stand between top and shoe.', '✓~stations read~Look at the column table, then **Put them in the table** and **Use this survey**.', '⚠~Sending replaces~The model holds strings already. Undo on this page does not bring those back.'],
-method: ['A size and weight from the list bring the bore and the drift of the pipe table. For any other size type them.', 'The survey is worked out with minimum curvature. It is only used after **Use this survey**.', 'Nodal Analysis has its own record of the well. **Send the strings** copies tubing and casing once, **Import the strings** copies back. Tools are not sent.', 'Two strings side by side: the deeper one is sent. An upper completion that ends inside a lower one is sent with it. Over the shared length the smaller bore counts.'],
+method: ['A size and weight from the list bring the bore and the drift of the pipe table. For any other size type them.', 'The survey is worked out with minimum curvature. It is only used after **Use this survey**.', 'Nodal Analysis has its own record of the well. **Send the strings** copies tubing and casing once, **Take the strings** copies back. Tools are not sent.', 'Two strings side by side: the deeper one is sent. An upper completion that ends inside a lower one is sent with it. Over the shared length the smaller bore counts.'],
 limits: ['Perforations are not sent to Nodal Analysis. When they differ by more than {{1|length}}, both intervals are named.', 'Sending is refused while that model holds integrity ratings. Clear them in [[integrity]] first.', 'A survey has up to 2,000 stations.'],
 example: { title: 'Does the liner still pass a heavier casing?', noLoad: 1, setup: ['Example well D-4, **Casing and open hole**. The production casing has the weight 47, the liner is a 7-inch pipe.', 'Change the weight of the production casing to 53.5.'], result: ['The bore gets smaller. The clearance of the liner falls from {{1.525|lengthSmall}} to {{1.379|lengthSmall}} and it still passes.'], check: flow('well') },
 problems: ['I changed the reference and the depths stayed~That is meant: it only renames the reference. To shift the well, correct the shoes.', 'My survey is not used~Press **Use this survey**. Until then the drawing stays vertical. Is it grey? Press **Put them in the table** first, or the button that asks for the unit.', 'How do I take a string out?~Press ✕ at the end of its row. Undo brings it back.'], related: ['wellperf'] },
@@ -15243,7 +15243,7 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-wts', routes: ['wts'], build: function () {
 function A(a, x) { return { action: a, args: x }; }
 function flow(n) { return { kind: 'flow', name: n }; }      // done on the page by tests/_help63-wts.js
-return { guides: { wts: { route: 'wts', reviewed: 'v6.4', reviewedSrc: 'a7368e5e', units: 'dual',
+return { guides: { wts: { route: 'wts', reviewed: 'v6.4', reviewedSrc: 'f2af8704', units: 'dual',
 keywords: ['simulator', 'training', 'alarm', 'trip', 'well test spread', 'production pressure', 'burner', 'upset', 'scenario', 'P&ID', 'CAD'],
 purpose: 'A well test spread that runs: change rates, chokes and valves and see pressures, levels, meters and alarms answer.',
 notDocumented: [{ pattern: '^wts_t_', why: 'the tabs' }, { pattern: '^wts_stby$', why: 'opens the cell Bean: explained in CK-101 choke manifold' }],
@@ -15625,7 +15625,7 @@ var V = 'v3.3.2', CALC = 'The page also updates on every change.';
 return { guides: {
 
 testlog: {
-  route: 'testlog', reviewed: 'v6.1', reviewedSrc: '695825ff', units: 'dual',
+  route: 'testlog', reviewed: 'v6.1', reviewedSrc: '9fcd7cf3', units: 'dual',
   keywords: ['readings', 'data sheet', 'flow period', 'clean-up', 'stability', 'cost', 'P50'],
   notDocumented: [{ pattern: '^tl_', why: 'set-up, tolerances, grid and hand-offs: on-page labels and Notes' }, { pattern: '^tc_', why: 'cost card: on-page labels and Notes' }],
   purpose: 'Test readings turned into net rates, [[glossary#gor|GOR]] and cumulatives per flow period, with stability and data checks.',
@@ -49800,14 +49800,12 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     return esc(fmtU(v, p[1], p[2] != null && p[2] !== '' ? +p[2] : null, o.field || p[3] === 'imp' ? 'imperial' : o.units));
   }
   function lk(go, lab, cur, sec) { return '<button type="button" class="help-a" data-help-go="' + esc(go) + '"' + (sec ? ' data-help-sec="' + esc(sec) + '"' : '') + (cur ? ' aria-current="true"' : '') + '>' + lab + '</button>'; }
-  // A target is a page, a list or one entry of them: 'choke', 'scenarios', 'task#daily', 'start#units', and a topic as the panel names it: 'prism:models'.
-  function partOf(g, id) { return topicOfKey(g, id) || arr(g && g.parts).filter(x => x && x.id === id)[0]; }
+  // 'choke', 'task#daily', 'start#units', a topic 'prism:models'
   function linkHTML(target, label, o) {
-    var t = String(target), i = t.search(/[#:]/), r = i === -1 ? t : t.slice(0, i), sec = i === -1 ? '' : t.slice(i + 1);
-    var lab = label;
+    var t = String(target).split(/[#:]/), r = t[0], sec = t[1] || '', lab = label;
     if (!lab) {
-      var en = /^(task|course|start)$/.test(r) ? sec && arr(C[r === 'task' ? 'tasks' : r]).filter(x => x.id === (r === 'start' ? startId(sec) : sec))[0] : sec && partOf(C.guides[norm(r)], sec);
-      lab = en ? md(en.title, o) : esc(sec && /^(glossary|fs|task|course|start)$/.test(r) ? sec : LT[r] || titleOf(norm(r)));
+      var g = C.guides[norm(r)], en = sec && (g ? topicOfKey(g, sec) || arr(g.parts).filter(x => x.id === sec)[0] : arr(C[r === 'task' ? 'tasks' : r]).filter(x => x.id === (r === 'start' ? startId(sec) : sec))[0]);
+      lab = en ? md(en.title, o) : esc(sec && !g ? sec : LT[r] || titleOf(norm(r)));
     }
     return lk(r, lab, 0, sec);
   }

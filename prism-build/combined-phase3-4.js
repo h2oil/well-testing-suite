@@ -2804,13 +2804,13 @@ function _statusOf(fit, err) {
     if (err) return { cls: 'prism-bad', text: 'Regression error: ' + err };
     var r2 = _num(fit && fit.r2);
     if (!fit) return { cls: 'prism-bad', text: 'No result.' };
-    if (fit.stale) return { cls: 'prism-warn', text: (fit.staleWhy === 'data' ? 'Other data since this fit' : 'Inputs changed since this fit' + (fit.staleVals ? ': ' + fit.staleVals : '')) + '. Press Run fit.' };
     if (_isNum(r2) && r2 < 0.9) return { cls: 'prism-bad', text: 'Fit failed (R² ' + _fixed(r2, 4) + ') — parameters were not changed.' };
     if (fit.adopted === false) {
         var why = '';
         (fit.warnings || []).forEach(function (m) { var mm = /Fit not adopted \((.*)\)/.exec(String(m)); if (mm) why = mm[1]; });
         return { cls: 'prism-bad', text: 'Fit not adopted' + (why ? ' (' + why + ')' : '') + ' — R² ' + (_isNum(r2) ? _fixed(r2, 4) : '—') + '; parameters were not changed.' };
     }
+    if (fit.stale) return { cls: 'prism-warn', text: (fit.staleWhy === 'data' ? 'Other data since this fit' : 'Inputs changed since this fit' + (fit.staleVals ? ': ' + fit.staleVals : '')) + '. Press Run fit.' };
     if (fit.converged === true && _isNum(r2) && r2 >= 0.99) return { cls: 'prism-ok', text: 'Fit converged — R² ' + _fixed(r2, 5) };
     return { cls: 'prism-warn', text: 'Fit finished ' + (fit.converged ? '' : 'without converging ') + '(R² ' + (_isNum(r2) ? _fixed(r2, 4) : '—') + ') — treat as a starting point.' };
 }
@@ -3058,7 +3058,7 @@ function _syncFitTable(fit) {
     if (_fitFold) _fitFold.sum();
     // an input was changed after the fit, or typed back: its status line and its details say so (a line that is not about an old fit stays)
     var s = _el('prism_regress_status'), was = !!(fit && fit.stale), box = _el('prism_regress_results'), say;
-    if (s && fit && (was || s.getAttribute('data-old') === '1')) { say = _statusOf(fit); _setStatus(say.cls, say.text); if (was) s.setAttribute('data-old', '1'); }
+    if (s && fit && !s.hasAttribute('data-run') && (was || s.getAttribute('data-old') === '1')) { say = _statusOf(fit); _setStatus(say.cls, say.text); if (was) s.setAttribute('data-old', '1'); }
     if (box) box.classList.toggle('wts-old', was);
     var o = _el('prism_others'); if (o) { o.innerHTML = _othersHTML(); _wireOthers(); }
 }
@@ -3078,7 +3078,7 @@ function _setStatus(cls, text) {
     var s = _el('prism_regress_status');
     if (!s) return;
     s.className = 'prism-msg ' + cls;
-    s.removeAttribute('data-old');
+    s.removeAttribute('data-old'); s.removeAttribute('data-run');
     s.setAttribute('data-prism-status', cls.replace('prism-', ''));
     s.textContent = text;
 }
@@ -3127,6 +3127,7 @@ function _runRegressionNow(extra) {
         var status = _statusOf(fit);
         _setStatus(status.cls, status.text + ' · ' + (fit.iterations != null ? fit.iterations + ' iterations · ' : '') + ms + ' ms' +
             (extra.bootstrap && !(fit.bootstrap || fit.percentiles || fit.pBands) ? ' · bootstrap bands not returned by this engine' : ''));
+        if (!good && _el('prism_regress_status')) _el('prism_regress_status').setAttribute('data-run', '1');      // a run that changed nothing: what it says stays, the fit before it is still in use
         var box = _el('prism_regress_results');
         if (box) box.innerHTML = _fitResultsHTML(shown);
         _syncFitTable(shown);
@@ -8804,11 +8805,11 @@ var REGISTRY_ADDITIONS = {
     // ── Example and Clear take the record away (docs/UI-PLAN.md 4.3). A record that holds work is asked for first, as in the schematic: the first press writes the
     // question into the button. The step (PRiSM_recordChange in 37) keeps the record with its rates, periods and well values, so one Undo, in the message or ↶,
     // brings all of it back ──
-    function _ownWork() {                        // an example as it was loaded holds none; a workspace mode says it for its own (DFIT: picks by hand)
+    function _ownWork() {                        // an example as it was loaded holds none; a workspace mode says what was set by hand in it (DFIT: picks)
         var ds = W.PRiSM_dataset, pv = (W.PRiSM_pvt && W.PRiSM_pvt.provenance) || {}, X = typeof PRiSM_activeModeExt === 'function' && PRiSM_activeModeExt();
         if (!ds || !ds.t || !ds.t.length) return false;
+        if (!(typeof PRiSM_isSampleData === 'function' && PRiSM_isSampleData(ds)) && ds.source !== 'dfit-demo' && ds.name !== DECLINE_EX && !(X && typeof X.isExample === 'function' && X.isExample())) return true;
         if (X && typeof X.ownWork === 'function') return !!X.ownWork();
-        if (!(typeof PRiSM_isSampleData === 'function' && PRiSM_isSampleData(ds)) && ds.source !== 'dfit-demo' && ds.name !== DECLINE_EX) return true;
         return !!((W.PRiSM && W.PRiSM.multiRate) || []).length || Object.keys(pv).some(function (k) { return pv[k] === 'user'; });
     }
     function _swap(b, ask, fn, said) {           // true = it asked, nothing is done yet

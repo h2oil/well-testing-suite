@@ -10,7 +10,7 @@
 //   IB8  a line typed in the schematic and never applied is said when the page is left and stands there again on the way back
 //   IB9  the simulator left while it is being opened: no error, and its late start touches no other page
 //   IB10 an input changed after a fit: status, model line and findings read as from before, until it is typed back or fitted again
-//   IB11 the strip on a phone held sideways: the cells that do not fit go as a whole, the button gives its words first
+//   IB11 the strip on a phone held sideways: the cells that do not fit go as a whole, the button gives its words first; a list whose text is too long shows its short form
 //   IB12 the labels of the solid picture keep clear of the boxes the page lays over it
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -160,7 +160,7 @@ module.exports = [
     },
   },
   {
-    name: 'IB11 the strip on a phone held sideways: with room all key cells stand; without it the button gives its words away, then the last cells go as a whole, and they come back with the room',
+    name: 'IB11 the strip on a phone held sideways: with room all key cells stand; without it the button gives its words away, then the last cells go as a whole, and they come back with the room; the period reads #2 BU where #2 build-up has no room',
     wp: WP, opts: { viewport: { width: 844, height: 390 } },
     run(app, assert) {
       const fr = F.frame(app, { strip: [['fl_pwh', 'WHP', 50], ['fl_qg', 'Gas', 1], ['fl_qo', 'Oil', 50], ['fl_qw', 'Water', 10]] }), U = app.win.WTS_ui, el = fr.strip, S = U.strip(el, app.toWin({ keys: ['fl_pwh', 'fl_qg', 'fl_qo'] })); app.find('.main').setAttribute('data-h', 'min'); let room = 800;
@@ -169,6 +169,9 @@ module.exports = [
       def(btn, 'offsetWidth', () => (/values/.test(btn.textContent) ? 94 : 54)); def(el, 'clientWidth', () => room); cells.forEach((c) => { const w = () => (shut(c) ? 0 : (room - btn.offsetWidth) / Math.max(1, stand())), l = c.querySelector('label'), i = c.querySelector('input'); def(c, 'offsetWidth', w); def(c, 'clientWidth', w); def(c, 'scrollWidth', w); def(i, 'offsetWidth', () => Math.max(54, w() - 76)); def(l, 'scrollWidth', () => 30); def(l, 'clientWidth', () => Math.max(0, Math.min(30, w() - 46 - i.offsetWidth))); });
       S.layout(); assert.strictEqual(stand(), 3); assert.strictEqual(btn.textContent, 'All 4 values ▾'); room = 460; S.layout(); assert.strictEqual(stand(), 3, 'the room of the button is enough'); assert.strictEqual(btn.textContent, 'All 4 ▾'); assert.strictEqual(btn.getAttribute('aria-label'), 'All 4 values');
       room = 340; S.layout(); assert.strictEqual(stand(), 2, 'one cell goes, none is cut'); assert.ok(shut(app.$('fl_qo').closest('.fg-item')), 'the last one'); room = 150; S.layout(); assert.strictEqual(stand(), 1, 'one always stands'); room = 800; S.layout(); assert.strictEqual(stand(), 3); assert.ok(!btn.hasAttribute('aria-label')); app.click(btn); assert.strictEqual(cells.filter((c) => !shut(c)).length, 4, 'all values');
+      // PRiSM: the chosen period in a narrow cell; the option keeps its whole text for reports and the open list
+      prism(app); app.win.PRiSM_state.activePeriod = 1; app.win.PRiSM_renderStrip(); app.flush(100); const sel = app.$('prism_strip_period'), o = () => sel.options[sel.selectedIndex]; assert.strictEqual(o().textContent, '#2 build-up'); assert.strictEqual(o().getAttribute('data-short'), '#2 BU'); let wide = 60;
+      const f2 = sel.closest('.fg-item'), P = app.win.PRiSM_renderStrip(); def(f2, 'offsetWidth', () => wide + 16); def(sel, 'offsetWidth', () => wide); app.win.WTS_ui.layout(); assert.strictEqual(o().getAttribute('label'), '#2 BU'); wide = 400; app.win.WTS_ui.layout(); assert.ok(!o().hasAttribute('label'), 'the whole word with room'); assert.strictEqual(o().textContent, '#2 build-up'); void P;
     },
   },
   {

@@ -1579,11 +1579,11 @@
     // ── Example and Clear take the record away (docs/UI-PLAN.md 4.3). A record that holds work is asked for first, as in the schematic: the first press writes the
     // question into the button. The step (PRiSM_recordChange in 37) keeps the record with its rates, periods and well values, so one Undo, in the message or ↶,
     // brings all of it back ──
-    function _ownWork() {                        // an example as it was loaded holds none; a workspace mode says it for its own (DFIT: picks by hand)
+    function _ownWork() {                        // an example as it was loaded holds none; a workspace mode says what was set by hand in it (DFIT: picks)
         var ds = W.PRiSM_dataset, pv = (W.PRiSM_pvt && W.PRiSM_pvt.provenance) || {}, X = typeof PRiSM_activeModeExt === 'function' && PRiSM_activeModeExt();
         if (!ds || !ds.t || !ds.t.length) return false;
+        if (!(typeof PRiSM_isSampleData === 'function' && PRiSM_isSampleData(ds)) && ds.source !== 'dfit-demo' && ds.name !== DECLINE_EX && !(X && typeof X.isExample === 'function' && X.isExample())) return true;
         if (X && typeof X.ownWork === 'function') return !!X.ownWork();
-        if (!(typeof PRiSM_isSampleData === 'function' && PRiSM_isSampleData(ds)) && ds.source !== 'dfit-demo' && ds.name !== DECLINE_EX) return true;
         return !!((W.PRiSM && W.PRiSM.multiRate) || []).length || Object.keys(pv).some(function (k) { return pv[k] === 'user'; });
     }
     function _swap(b, ask, fn, said) {           // true = it asked, nothing is done yet

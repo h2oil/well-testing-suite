@@ -1078,9 +1078,10 @@
 
     // '#2 build-up': a flow period by its number and kind
     var KIND = { Buildup: 'build-up', Falloff: 'fall-off', Drawdown: 'drawdown', Injection: 'injection', 'Shut-in': 'shut-in', 'Flow (rate change)': 'flow' };
-    function periodName(i, periods) {
+    var KIND_SHORT = { Buildup: 'BU', Falloff: 'FO', Drawdown: 'DD', Injection: 'inj.', 'Shut-in': 'SI', 'Flow (rate change)': 'flow' };      // where the cell of the strip is too narrow for the word
+    function periodName(i, periods, short) {
         var p = (periods || getPeriods())[i];
-        return '#' + (i + 1) + (p ? ' ' + (KIND[p.type] || String(p.type).toLowerCase()) : '');
+        return '#' + (i + 1) + (p ? ' ' + ((short ? KIND_SHORT : KIND)[p.type] || String(p.type).toLowerCase()) : '');
     }
 
     // p_i, r_w, c_t … read with real subscripts on the screen; report and files keep the plain letters
@@ -1193,7 +1194,7 @@
             else if (isNum(m.nextDAIC) && m.nextName) h.push('<div class="prism-rail-line">ΔAIC ' + fmt(m.nextDAIC, 3) + ' vs ' + esc(shownModel(m.nextKey, m.nextName)) + '</div>');
             else if (isNum(m.dAIC) && m.dAIC !== 0) h.push('<div class="prism-rail-line">ΔAIC ' + fmt(m.dAIC, 3) + '</div>');
         }
-        if (info.headline) h.push('<div class="prism-rail-headline" id="prism_rail_headline">“' + esc(info.headline) + '”</div>');
+        if (info.headline) h.push('<div class="prism-rail-headline' + (f && f.stale ? ' wts-old' : '') + '" id="prism_rail_headline">“' + esc(info.headline) + '”</div>');
 
         // Actions
         var canStart = !!(f && f.phys) || !!(sl && (isNum(sl.k) || isNum(sl.S)));
@@ -1501,7 +1502,8 @@
     function fillPeriods(sel) {
         var P = getPeriods(), a = activePeriod(), auto = _railAd && _railAd.ok && isNum(_railAd.periodIndex) ? _railAd.periodIndex : null, many = P.length > 1 && P.length <= 20;
         var none = !many ? (P.length > 1 ? 'Whole record' : P[0] && KIND[P[0].type] ? periodName(0, P) : 'Whole record') : auto != null && a == null ? periodName(auto, P) + ' · auto' : 'Automatic';
-        var html = '<option value="">' + esc(none) + '</option>' + (many ? P.map(function (p, i) { return '<option value="' + i + '">' + esc(periodName(i, P)) + '</option>'; }).join('') : '');
+        var brief = !many && P.length === 1 && P[0] && KIND[P[0].type] ? periodName(0, P, true) : many && auto != null && a == null ? periodName(auto, P, true) + ' auto' : '';
+        var html = '<option value=""' + (brief ? ' data-short="' + esc(brief) + '"' : '') + '>' + esc(none) + '</option>' + (many ? P.map(function (p, i) { return '<option value="' + i + '" data-short="' + esc(periodName(i, P, true)) + '">' + esc(periodName(i, P)) + '</option>'; }).join('') : '');
         if (sel.__html !== html) { sel.innerHTML = html; sel.__html = html; }
         if (a != null && !(many && P[a])) a = null;
         sel.value = sel.__prismShown = a == null ? '' : String(a);

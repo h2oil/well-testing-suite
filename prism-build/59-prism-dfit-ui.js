@@ -4026,8 +4026,9 @@
         panelAllow: ['crop', 'gauges', 'linetools'],
         panelsFirst: [1, 7],
         examples: function () { return DEMOS.map(function (x) { return { label: x[1], run: function () { if (loadDemo(x[0])) G.PRiSM_analyse({ stay: true }); } }; }); },
-        // Example asks first when something would go: a record of one's own, or something set by hand on an example
-        ownWork: function () { var T = st0Test(), ds = G.PRiSM_dataset; if (!_hasData(ds)) return false; return !(T && T.dsRef && T.dsRef.kind === 'demo' && T.dsRef.hash === dsHash(ds)) || _byHand(T).length > 0; },
+        // Example asks first when something would go: a record of one's own (this one is an example, also after a reload), or something set by hand on it
+        isExample: function () { var T = st0Test(), ds = G.PRiSM_dataset; return !!(T && T.dsRef && T.dsRef.kind === 'demo' && _hasData(ds) && T.dsRef.hash === dsHash(ds)); },
+        ownWork: function () { var T = st0Test(), ds = G.PRiSM_dataset; return !!(T && T.dsRef && _hasData(ds) && T.dsRef.hash === dsHash(ds) && _byHand(T).length); },
         noParts: ['prism_mrate_card'],      // the typed rate table: a DFIT reads the rates of the record and writes the table itself with every run
         // the built-in Tools that make sense on an injection + falloff record (no semilog / RTA / decline / model race / skin
         // check / deconvolution: they read the record as a PTA)

@@ -172,14 +172,12 @@
     return esc(fmtU(v, p[1], p[2] != null && p[2] !== '' ? +p[2] : null, o.field || p[3] === 'imp' ? 'imperial' : o.units));
   }
   function lk(go, lab, cur, sec) { return '<button type="button" class="help-a" data-help-go="' + esc(go) + '"' + (sec ? ' data-help-sec="' + esc(sec) + '"' : '') + (cur ? ' aria-current="true"' : '') + '>' + lab + '</button>'; }
-  // A target is a page, a list or one entry of them: 'choke', 'scenarios', 'task#daily', 'start#units', and a topic as the panel names it: 'prism:models'.
-  function partOf(g, id) { return topicOfKey(g, id) || arr(g && g.parts).filter(x => x && x.id === id)[0]; }
+  // 'choke', 'task#daily', 'start#units', a topic 'prism:models'
   function linkHTML(target, label, o) {
-    var t = String(target), i = t.search(/[#:]/), r = i === -1 ? t : t.slice(0, i), sec = i === -1 ? '' : t.slice(i + 1);
-    var lab = label;
+    var t = String(target).split(/[#:]/), r = t[0], sec = t[1] || '', lab = label;
     if (!lab) {
-      var en = /^(task|course|start)$/.test(r) ? sec && arr(C[r === 'task' ? 'tasks' : r]).filter(x => x.id === (r === 'start' ? startId(sec) : sec))[0] : sec && partOf(C.guides[norm(r)], sec);
-      lab = en ? md(en.title, o) : esc(sec && /^(glossary|fs|task|course|start)$/.test(r) ? sec : LT[r] || titleOf(norm(r)));
+      var g = C.guides[norm(r)], en = sec && (g ? topicOfKey(g, sec) || arr(g.parts).filter(x => x.id === sec)[0] : arr(C[r === 'task' ? 'tasks' : r]).filter(x => x.id === (r === 'start' ? startId(sec) : sec))[0]);
+      lab = en ? md(en.title, o) : esc(sec && !g ? sec : LT[r] || titleOf(norm(r)));
     }
     return lk(r, lab, 0, sec);
   }
