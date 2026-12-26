@@ -3181,140 +3181,69 @@ function renderHome(body) {
 // ═══════════════════════════════════════
 // CLIENT & WELL INFO
 // ═══════════════════════════════════════
+// Release 6.6 (docs/UI-PLAN.md 5.3): four cards on one screen, one line per field. The page keeps itself (PAGE_HOOKS.clientinfo writes h2oil_client_info with
+// every entry), so there is no Save button any more but the word "Kept"; saveClientInfo stays for exportSession, the logo tick and scripts.
 function renderClientInfo(body) {
     $('pgTitle').textContent='Client & Well Information';
     $('pgSub').textContent='Project details for PDF report exports';
-    body.innerHTML='';
 
     // Load saved info
     const ci = JSON.parse(localStorage.getItem('h2oil_client_info')||'{}');
+    const F = (id, label, hint, v, type) => `<div class="fg-item"><label for="${id}">${label}</label><input type="${type||'text'}" id="${id}" value="${_rEsc(v||'')}" placeholder="${hint}" autocomplete="off"></div>`;
+    const card = (title, inner, help) => `<div class="card" data-help="${help||'clientinfo'}"><div class="card-title">${title}</div>${inner}</div>`;
+    const fg = inner => `<div class="fg wts-line" style="--wts-fw:minmax(0,1.7fr);--wts-uw:0px">${inner}</div>`;
 
     body.innerHTML=`
-    <div class="cols-2">
+    <div id="ci_root" data-help="clientinfo">
+    <div class="wts-top"><div class="wts-bar"><span class="is-soft rp-skip" id="ci_kept" role="status">${localStorage.getItem('h2oil_client_info') ? 'Kept on this device' : 'What you type here is kept on this device and stands on every report'}</span><span class="wts-sp"></span>
+      <button type="button" class="wts-b" id="ci_start" data-rp-nosnap title="First steps with the suite">New here? First steps</button>
+      <span class="wts-m" data-end><button type="button" class="wts-b wts-more" id="ci_more">More ▾</button><div class="wts-p"></div></span></div></div>
+    <div class="wts-body cols-2">
       <div>
-        <div class="card">
-          <div class="card-title">Client Information</div>
-          <div class="fg">
-            <div class="fg-item"><label>Client / Company Name</label><input type="text" id="ci_client" value="${_rEsc(ci.client||'')}" placeholder="e.g. Client Energy Ltd"></div>
-            <div class="fg-item"><label>Contact Person</label><input type="text" id="ci_contact" value="${_rEsc(ci.contact||'')}" placeholder="e.g. John Smith"></div>
-            <div class="fg-item"><label>Client Email</label><input type="email" id="ci_email" value="${_rEsc(ci.email||'')}" placeholder="e.g. name@company.example"></div>
-            <div class="fg-item"><label>Client Reference / PO</label><input type="text" id="ci_ref" value="${_rEsc(ci.ref||'')}" placeholder="e.g. PO-2026-0042"></div>
-          </div>
-        </div>
-        <div class="card">
-          <div class="card-title">Well & Field Information</div>
-          <div class="fg">
-            <div class="fg-item"><label>Well Name</label><input type="text" id="ci_well" value="${_rEsc(ci.well||'')}" placeholder="e.g. Well-7H"></div>
-            <div class="fg-item"><label>Field / Block</label><input type="text" id="ci_field" value="${_rEsc(ci.field||'')}" placeholder="e.g. Alpha Field, Block 12"></div>
-            <div class="fg-item"><label>Operator</label><input type="text" id="ci_operator" value="${_rEsc(ci.operator||'')}" placeholder="e.g. Operator Energy Ltd"></div>
-            <div class="fg-item"><label>Country / Region</label><input type="text" id="ci_country" value="${_rEsc(ci.country||'')}" placeholder="e.g. Ghana, West Africa"></div>
-            <div class="fg-item"><label>Rig / Vessel</label><input type="text" id="ci_rig" value="${_rEsc(ci.rig||'')}" placeholder="e.g. Rig A"></div>
-          </div>
-        </div>
+        ${card('Client Information', fg(F('ci_client','Client / Company Name','e.g. Client Energy Ltd',ci.client) + F('ci_contact','Contact Person','e.g. John Smith',ci.contact) +
+            F('ci_email','Client Email','e.g. name@company.example',ci.email,'email') + F('ci_ref','Client Reference / PO','e.g. PO-2026-0042',ci.ref)))}
+        ${card('Well & Field Information', fg(F('ci_well','Well Name','e.g. Well-7H',ci.well) + F('ci_field','Field / Block','e.g. Alpha Field, Block 12',ci.field) + F('ci_operator','Operator','e.g. Operator Energy Ltd',ci.operator) +
+            F('ci_country','Country / Region','e.g. Ghana, West Africa',ci.country) + F('ci_rig','Rig / Vessel','e.g. Rig A',ci.rig)))}
       </div>
       <div>
-        <div class="card">
-          <div class="card-title">Report Prepared By</div>
-          <div class="fg">
-            <div class="fg-item"><label>Engineer Name</label><input type="text" id="ci_engineer" value="${_rEsc(ci.engineer||'')}" placeholder="Your name"></div>
-            <div class="fg-item"><label>Position / Title</label><input type="text" id="ci_position" value="${_rEsc(ci.position||'')}" placeholder="e.g. Well Test Engineer"></div>
-            <div class="fg-item"><label>Company</label><input type="text" id="ci_company" value="${_rEsc(ci.company||'H2Oil Engineering')}" placeholder="e.g. H2Oil Engineering"></div>
-            <div class="fg-item"><label>Email</label><input type="email" id="ci_eng_email" value="${_rEsc(ci.eng_email||'')}" placeholder="e.g. you@h2oil.co.uk"></div>
-          </div>
-        </div>
-        <div class="card">
-          <div class="card-title">Client Logo (for Report Cover Page)</div>
-          <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">
-            <div id="ci_logo_preview" style="width:160px;height:80px;border:1px dashed var(--border);border-radius:8px;display:flex;align-items:center;justify-content:center;background:var(--bg2);overflow:hidden">
-              ${ci.clientLogo ? '<img src="'+_safeImgSrc(ci.clientLogo)+'" style="max-width:150px;max-height:72px;object-fit:contain">' : '<span style="color:var(--text3);font-size:12px">No logo uploaded</span>'}
-            </div>
-            <div style="flex:1;min-width:150px">
-              <label class="btn btn-secondary" style="cursor:pointer;display:inline-block;margin-bottom:8px">&#128247; Upload Logo<input type="file" accept="image/*" style="display:none" onchange="uploadClientLogo(this)"></label>
-              <button class="btn btn-secondary" onclick="clearClientLogo()" style="margin-bottom:8px">Clear Logo</button>
-              <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2);margin:2px 0 6px;cursor:pointer"><input type="checkbox" id="ci_showlogo" ${ci.showLogo?'checked':''} onchange="saveClientInfo()"> Include client logo on PDF / PNG reports</label>
-              <div style="font-size:11px;color:var(--text3)">PNG or JPG. Off by default — reports use H2Oil branding only unless ticked.</div>
+        ${card('Report Prepared By', fg(F('ci_engineer','Engineer Name','Your name',ci.engineer) + F('ci_position','Position / Title','e.g. Well Test Engineer',ci.position) +
+            F('ci_company','Company','e.g. H2Oil Engineering',ci.company||'H2Oil Engineering') + F('ci_eng_email','Email','e.g. you@h2oil.co.uk',ci.eng_email,'email')))}
+        ${card('Client Logo (for Report Cover Page)', `
+          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+            <div id="ci_logo_preview" style="width:130px;height:62px;flex:none;border:1px dashed var(--border);border-radius:8px;display:flex;align-items:center;justify-content:center;background:var(--bg2);overflow:hidden;text-align:center">${__ciLogo(ci.clientLogo)}</div>
+            <div style="flex:1 1 220px;min-width:0">
+              <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="wts-b" id="ci_logo_pick">Choose a logo…</button><button type="button" class="wts-b" id="ci_logo_clear"${ci.clientLogo ? '' : ' disabled'} onclick="clearClientLogo()">Remove</button></div>
+              <label style="display:flex;align-items:center;gap:8px;min-height:24px;font-size:12px;color:var(--text2);margin:6px 0 0;cursor:pointer;text-transform:none;letter-spacing:0;font-weight:400"><input type="checkbox" id="ci_showlogo" ${ci.showLogo?'checked':''} onchange="saveClientInfo()"> Include client logo on PDF / PNG reports</label>
+              <div style="font-size:11.5px;color:var(--text2)">PNG or JPG. Without the tick a report shows the H2Oil mark only.</div>
             </div>
           </div>
-        </div>
-        <div class="card">
-          <div class="card-title">Notes</div>
-          <textarea class="data-textarea" id="ci_notes" placeholder="Additional notes for reports..." style="min-height:80px">${_rEsc(ci.notes||'')}</textarea>
-        </div>
+          <input type="file" id="ci_logo_file" accept="image/*" hidden data-no-persist onchange="uploadClientLogo(this)">`)}
+        ${card('Notes', `<textarea class="data-textarea" id="ci_notes" aria-label="Additional notes for reports..." placeholder="Additional notes for reports..." style="min-height:0;height:64px;display:block">${_rEsc(ci.notes||'')}</textarea>`)}
       </div>
     </div>
-    <div class="btn-row" style="margin-top:12px;flex-wrap:wrap">
-      <button class="btn btn-primary" onclick="saveClientInfo()">&#128190; Save Information</button>
-      <button class="btn btn-secondary" onclick="clearClientInfo()">Clear All</button>
-      <div style="border-left:1px solid var(--border);height:24px;margin:0 4px"></div>
-      <button class="btn-export" onclick="exportSession()">&#128228; Export Session (.txt)</button>
-      <label class="btn-export" style="cursor:pointer">&#128229; Import Session<input type="file" accept=".txt,.json,.h2oilproj" style="display:none" onchange="importSession(this)"></label>
-    </div>
-    <div id="ci_status" style="margin-top:8px"></div>
-    <div id="ci_import_status" style="margin-top:4px"></div>
-
-    <div class="card" style="margin-top:24px">
-      <div class="card-title">Getting Started</div>
-      <p style="color:var(--text2);font-size:13px;line-height:1.7;margin-bottom:12px">
-        Welcome to the <strong>H2Oil Well Testing Engineering Suite</strong> — a comprehensive collection of oil &amp; gas engineering calculators built for field engineers, well test supervisors, and operations teams.
-      </p>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-bottom:16px">
-        <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:14px">
-          <div style="font-weight:700;color:var(--accent);font-size:13px;margin-bottom:6px">1. Fill in Client &amp; Well Info</div>
-          <div style="font-size:12px;color:var(--text2);line-height:1.6">Complete the fields above with your client, well, and engineer details. This information is automatically included on all PDF report exports as a professional cover page.</div>
-        </div>
-        <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:14px">
-          <div style="font-weight:700;color:var(--accent);font-size:13px;margin-bottom:6px">2. Open a Page</div>
-          <div style="font-size:12px;color:var(--text2);line-height:1.6">Pick a page in the menu on the left; on a phone it is behind &#9776;. The menu has nine groups, from Overview to Fluids &amp; Utilities, and the Dashboard lists every page. The search &#9906; at the top finds pages by name; on a phone it is behind &#8943;.</div>
-        </div>
-        <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:14px">
-          <div style="font-weight:700;color:var(--accent);font-size:13px;margin-bottom:6px">3. Enter Parameters &amp; Calculate</div>
-          <div style="font-size:12px;color:var(--text2);line-height:1.6">Input your operating parameters and click the Calculate button. Results are displayed with engineering charts and data tables. All inputs are auto-saved to your browser so they persist between sessions.</div>
-        </div>
-        <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:14px">
-          <div style="font-weight:700;color:var(--accent);font-size:13px;margin-bottom:6px">4. Export Results</div>
-          <div style="font-size:12px;color:var(--text2);line-height:1.6">Use the <strong>PDF</strong> button in the title line of any calculator to export results. PDF reports include your client info cover page, charts, and data tables. The arrow beside it has the workbook, the charts as pictures, CSV and JSON. On a phone these are behind ⋯.</div>
-        </div>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-title">Frequently Asked Questions</div>
-      <div id="ci_faq" style="font-size:13px;color:var(--text2)">
-        <details style="border-bottom:1px solid var(--border);padding:10px 0">
-          <summary style="cursor:pointer;font-weight:600;color:var(--text);padding:2px 0">What calculators are available?</summary>
-          <p style="margin:8px 0 4px 16px;line-height:1.7">The suite includes 30+ modules covering: <strong>AGA-3 gas metering</strong>, <strong>choke sizing &amp; flow rates</strong>, <strong>separator retention &amp; rating</strong>, <strong>flare simulation</strong> (API 521 thermal radiation + noise contours), <strong>PRV/relief sizing</strong> (API 520), <strong>decline curve analysis</strong> (Arps, Duong, SE), <strong>pressure transient analysis</strong>, <strong>pump sizing</strong>, <strong>pipe sizing</strong>, <strong>cable sizing &amp; voltage drop</strong>, <strong>generator sizing</strong>, <strong>heater duty</strong>, <strong>solution GOR</strong>, <strong>oil &amp; gas rate calculations</strong>, <strong>unit conversions</strong>, and more.</p>
-        </details>
-        <details style="border-bottom:1px solid var(--border);padding:10px 0">
-          <summary style="cursor:pointer;font-weight:600;color:var(--text);padding:2px 0">Is my data saved?</summary>
-          <p style="margin:8px 0 4px 16px;line-height:1.7">Yes. All calculator inputs and client information are automatically saved to your browser's local storage. Your inputs and results leave this device only when you save, export or share them yourself. Clearing your browser data will reset all saved inputs: the <strong>Save</strong> button at the top writes everything into a project file.</p>
-        </details>
-        <details style="border-bottom:1px solid var(--border);padding:10px 0">
-          <summary style="cursor:pointer;font-weight:600;color:var(--text);padding:2px 0">How do I export a report?</summary>
-          <p style="margin:8px 0 4px 16px;line-height:1.7">Every calculator page has a <strong>PDF</strong> button in its title line. The PDF report opens a print-friendly page with your client details, charts, and results — use your browser's Print/Save as PDF. The arrow beside the button has the workbook, the charts as pictures, CSV and JSON. On a phone these are behind ⋯. Some modules (like Flare Simulation) also have dedicated CSV export options.</p>
-        </details>
-        <details style="border-bottom:1px solid var(--border);padding:10px 0">
-          <summary style="cursor:pointer;font-weight:600;color:var(--text);padding:2px 0">How does the Flare Simulation work?</summary>
-          <p style="margin:8px 0 4px 16px;line-height:1.7">The flare module uses a point-source radiation model per <strong>API 521</strong> with Brzustowski &amp; Sommer flame length and tilt correlations. It calculates thermal radiation contours at standard API 521 Table 5 thresholds and custom levels. The noise model uses thermoacoustic efficiency and hemispherical propagation. You can view results in interactive <strong>3D</strong> (rotate/zoom) or <strong>2D elevation</strong> (with background image overlay for site plans), plus a <strong>noise contour plan view</strong>.</p>
-        </details>
-        <details style="border-bottom:1px solid var(--border);padding:10px 0">
-          <summary style="cursor:pointer;font-weight:600;color:var(--text);padding:2px 0">Can I add a client logo to reports?</summary>
-          <p style="margin:8px 0 4px 16px;line-height:1.7">Yes. Upload a client logo (PNG or JPG) in the <strong>Client Logo</strong> section above and tick <strong>Include client logo on PDF / PNG reports</strong>. It then appears in the report header next to the project details. The logo is stored locally in your browser.</p>
-        </details>
-        <details style="border-bottom:1px solid var(--border);padding:10px 0">
-          <summary style="cursor:pointer;font-weight:600;color:var(--text);padding:2px 0">Does this app work offline?</summary>
-          <p style="margin:8px 0 4px 16px;line-height:1.7">Yes. The entire application is a single HTML file with no external dependencies. Once loaded, it works fully offline — no internet connection required. You can save the HTML file locally or bookmark the page for quick access.</p>
-        </details>
-        <details style="border-bottom:1px solid var(--border);padding:10px 0">
-          <summary style="cursor:pointer;font-weight:600;color:var(--text);padding:2px 0">What standards and correlations are used?</summary>
-          <p style="margin:8px 0 4px 16px;line-height:1.7">Key references include: <strong>AGA Report No. 3 / API 14.3</strong> (orifice metering), <strong>API 521</strong> (flare radiation), <strong>API 520 Part I</strong> (relief valve sizing), <strong>API 526</strong> (standard orifice sizes), <strong>API MPMS 5.3</strong> (turbine metering), <strong>Standing &amp; Vasquez-Beggs</strong> (PVT correlations), <strong>Darcy-Weisbach / Swamee-Jain</strong> (pipe friction), <strong>Souders-Brown</strong> (separator capacity), and <strong>Arps / Duong</strong> (decline curve models).</p>
-        </details>
-        <details style="padding:10px 0">
-          <summary style="cursor:pointer;font-weight:600;color:var(--text);padding:2px 0">Who built this?</summary>
-          <p style="margin:8px 0 4px 16px;line-height:1.7"><strong>H2Oil Engineering</strong> — well testing and engineering services. For enquiries, contact <strong>software@h2oil.co.uk</strong>.</p>
-        </details>
-      </div>
+    <div id="ci_status"></div>
+    <div id="ci_import_status"></div>
     </div>`;
+
+    const root = $('ci_root');
+    root.addEventListener('keydown', e => {                    // Enter goes to the next field
+        if(e.key !== 'Enter' || !e.target.matches || !e.target.matches('input:not([type=checkbox]):not([type=file])')) return;
+        e.preventDefault(); const l = [...root.querySelectorAll('.fg-item input, textarea')], n = l[l.indexOf(e.target) + 1]; if(n) { n.focus(); if(n.select) n.select(); }
+    });
+    $('ci_logo_pick').addEventListener('click', () => $('ci_logo_file').click());
+    $('ci_start').addEventListener('click', () => { const H = window.WTS_help; if(H && H.dock && H.dock.open) H.dock.open('start:quick'); else nav('help'); });
+    if(window.WTS_ui && WTS_ui.menu) WTS_ui.menu($('ci_more'), $('ci_more').nextElementSibling, { rows: () => {
+        const some = [...root.querySelectorAll('.fg-item input, textarea')].some(e => e.value.trim() && !(e.id === 'ci_company' && e.value === 'H2Oil Engineering')) || !!__readClientInfo().clientLogo;
+        return [{ label: 'Save a session file (.txt)', hint: 'all pages, for an older version', run: () => exportSession() },
+            { label: 'Open a session file…', hint: '.txt, .json, .h2oilproj', run: () => { const f = document.createElement('input'); f.type = 'file'; f.accept = '.txt,.json,.h2oilproj'; f.onchange = () => importSession(f); f.click(); } }, { sep: true },
+            { label: 'Clear this page', why: some ? null : 'The page is empty', run: () => clearClientInfo() }];
+    } });
 }
+function __ciLogo(src) { return src ? '<img src="'+_safeImgSrc(src)+'" alt="Client logo" style="max-width:120px;max-height:54px;object-fit:contain">' : '<span style="color:var(--text2);font-size:12px">No logo</span>'; }
+document.addEventListener('wts:autosaved', e => {              // the word that took the place of the Save button
+    const k = $('ci_kept'); if(!k || !e.detail || e.detail.page !== 'clientinfo') return;
+    const d = new Date(); k.textContent = '✓ Kept on this device, ' + String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+});
 
 window.saveClientInfo = function() {
     const ci = {
@@ -3329,39 +3258,38 @@ window.saveClientInfo = function() {
         clientLogo: (JSON.parse(localStorage.getItem('h2oil_client_info')||'{}')).clientLogo || ''
     };
     const ok = __lsSet('h2oil_client_info', JSON.stringify(ci));
-    $('ci_status').innerHTML = ok
-        ? '<span style="color:var(--green);font-weight:600">&#10003; Client info saved successfully</span>'
-        : '<span style="color:var(--red);font-weight:600">&#10007; Not saved — device storage is full (remove the client logo or press Save)</span>';
-    setTimeout(()=>{ const s=$('ci_status'); if(s) s.innerHTML=''; }, ok ? 2000 : 6000);
+    if(ok) { if($('ci_kept')) $('ci_kept').textContent = '✓ Kept on this device'; $('ci_status').innerHTML = ''; }
+    else $('ci_status').innerHTML = '<span style="color:var(--red);font-weight:600">&#10007; Not saved — device storage is full (remove the client logo or press Save)</span>';
 };
 
 window.uploadClientLogo = function(inp) {
     const f = inp.files[0]; if(!f) return;
-    const reader = new FileReader();
+    const reader = new FileReader(), prev = $('ci_logo_preview'), no = t => { if(prev) prev.innerHTML = '<span style="color:var(--red);font-size:11px;line-height:1.3">' + t + '</span>'; };
     reader.onload = function(e) {
+        const src = String(e.target.result || ''); inp.value = '';      // the same file can be chosen again
+        if(!/^data:image\//i.test(src)) { no('This file is no picture.'); return; }
         const ci = JSON.parse(localStorage.getItem('h2oil_client_info')||'{}');
-        ci.clientLogo = e.target.result;
-        const prev = $('ci_logo_preview');
-        if(!__lsSet('h2oil_client_info', JSON.stringify(ci))) {
-            if(prev) prev.innerHTML = '<span style="color:var(--red);font-size:12px">Logo not saved — it is too large for this device\'s storage. Try a smaller image (under ~500 KB).</span>';
-            return;
-        }
-        if(prev) prev.innerHTML = '<img src="'+e.target.result+'" style="max-width:150px;max-height:72px;object-fit:contain">';
+        ci.clientLogo = src;
+        if(!__lsSet('h2oil_client_info', JSON.stringify(ci))) { no('Too large for this device. Try a smaller picture (under ~500 KB).'); return; }
+        if(prev) prev.innerHTML = __ciLogo(src);
+        if($('ci_logo_clear')) $('ci_logo_clear').disabled = false;
     };
     reader.readAsDataURL(f);
 };
 
 window.clearClientLogo = function() {
-    const ci = JSON.parse(localStorage.getItem('h2oil_client_info')||'{}');
-    delete ci.clientLogo;
-    __lsSet('h2oil_client_info', JSON.stringify(ci));
-    const prev = $('ci_logo_preview');
-    if(prev) prev.innerHTML = '<span style="color:var(--text3);font-size:12px">No logo uploaded</span>';
+    const ci = JSON.parse(localStorage.getItem('h2oil_client_info')||'{}'), was = ci.clientLogo;
+    const put = src => { const c = JSON.parse(localStorage.getItem('h2oil_client_info')||'{}'); if(src) c.clientLogo = src; else delete c.clientLogo; __lsSet('h2oil_client_info', JSON.stringify(c));
+        if($('ci_logo_preview')) $('ci_logo_preview').innerHTML = __ciLogo(src); if($('ci_logo_clear')) $('ci_logo_clear').disabled = !src; };
+    put(''); if(was && window.WTS_ui && WTS_ui.done) WTS_ui.done('The logo is removed', { undo: () => put(was) });
 };
 
+// everything on the page goes, the logo too; Undo brings all of it back
 window.clearClientInfo = function() {
+    let was = null; try { WTS_pageAutosave.flush(); was = localStorage.getItem('h2oil_client_info'); } catch(e) {}
     __lsRemove('h2oil_client_info');
     nav('clientinfo');
+    if(was && window.WTS_ui && WTS_ui.done) WTS_ui.done('The page is empty', { undo: () => { __lsSet('h2oil_client_info', was); if(page === 'clientinfo') nav('clientinfo'); } });
 };
 
 // ═══════════════════════════════════════
