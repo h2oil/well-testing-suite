@@ -83124,8 +83124,8 @@ var CSS = [
 '.wtsl-p--rig,.wtsl-p--scen{min-width:300px}.wtsl-p--rig .wts-row{min-height:36px}.wtsl-p--rig .wts-row>span{white-space:nowrap}.wtsl-p--rig .wts-row>small{white-space:normal;max-width:170px}',
 /* strip: pins of the ratios */
 '.wts-strip .fg-item.is-calc{position:relative}.wts-strip .fg-item.is-calc>input{padding-right:24px}',
-/* 998 px: the row stays one line when a trip puts a number on Live and the longer Reset ESD beside it */
-'.main[data-w=l] #wtsl_tb .wts-tab{padding-inline:10px}',
+/* 998 px (a window of 1,280 with the menu): the row stays one line when an upset runs and a trip puts a number on Live and "Reset ESD" at the end */
+'.main[data-w=l] #wtsl_tb :is(.wts-tab,.wts-m>.wts-b,.wts-b--stop){padding-inline:8px}.main[data-w=l] #wtsl_tb .wtsl-pic>button{padding-inline:7px}',
 '.wts-pin{position:absolute;z-index:2;right:10px;top:16px;width:24px;height:24px;min-height:0;padding:0;border:0;border-radius:4px;background:none;color:var(--text3);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}.wts-pin[aria-pressed=true]{color:var(--accent)}.wts-pin:focus-visible{outline:2px solid var(--focus)}',
 '.wts-strip .fg-item.is-held:not(.is-set):not(.is-pending)>label::after{content:"held";font-size:11px;line-height:13px;color:var(--accent)}.main:is([data-w=xl],[data-w=l]) .wts-strip .fg-item.is-gor.is-held:not(.is-set):not(.is-pending)>label::after{content:none}.wts-pin[aria-pressed=true] svg{fill:currentColor}',
 '.wts-strip .wts-cell .wts-u{min-width:34px}.wts-strip .wts-u:focus-visible{outline:2px solid var(--focus)}',
@@ -98763,8 +98763,10 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 try {
                     var hcs = G.getComputedStyle(host);
                     padT = parseFloat(hcs.paddingTop) || 0; padB = parseFloat(hcs.paddingBottom) || 0;
+                    padT += parseFloat(hcs.getPropertyValue('--wts-stick')) || 0;      // the bar that stays in view
                 } catch (e) { /* no computed style */ }
-                avail = Math.min(r.bottom - padB, vh || r.bottom) - Math.max(r.top + padT, 0);
+                var box = wrap.parentNode, top = box && box.getBoundingClientRect ? box.getBoundingClientRect().top : 0;      // the sheet cannot rise above the box it sits in: on a phone held sideways that box starts half way down
+                avail = Math.min(r.bottom - padB, vh || r.bottom) - Math.max(r.top + padT, top, 0);
             }
             if (!(avail > 0)) avail = vh;
             if (!(avail > 0)) return;
@@ -100647,9 +100649,10 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 if (t && typeof wrap.contains === 'function' && !wrap.contains(t) && (!D.body || D.body.contains(t))) collapseSheet();
             }, true);
             if (typeof G.addEventListener === 'function') {
+                var refit = function () { var r = $('prism_rail'); if (_sheetExpanded && r && r.classList && r.classList.contains('prism-rail--sheet')) fitSheet(r); };
+                G.addEventListener('scroll', function (ev) { if (_sheetExpanded && ev && ev.target === scrollHost($('prism_railwrap'))) refit(); }, true);      // the page moved behind the open sheet
                 G.addEventListener('resize', function () {
-                    var r = $('prism_rail');
-                    if (_sheetExpanded && r && r.classList && r.classList.contains('prism-rail--sheet')) fitSheet(r);
+                    refit();
                     var hc = $('prism_fp_history'), fh = hc && $('prism_fp_root') && $('prism_fp_root').parentNode;      // step 2 drawn at another width (menu hidden, window turned): its plots again
                     if (hc && hc.__w && fh.clientWidth > 0 && Math.abs(canvasWidth(fh) - hc.__w) > 4 && !fh.contains(D.activeElement)) PRiSM_renderFlowPeriods(fh);
                 });
@@ -138560,7 +138563,7 @@ outputs: ['Designer shut-in~Long enough for the outcome you expect. Radial flow 
 refs: [],
 related: ['prism:dfit-data'] }];
 
-return { guides: { prism: { route: 'prism', reviewed: 'v6.4', reviewedSrc: '8d212638', units: 'field', notice: 'PRiSM works in oilfield units: psia, hours, STB/d or Mscf/d, md, ft, cp. The Metric setting does not convert it. A field with a blue unit takes another unit behind the number, such as 12.8 m.',
+return { guides: { prism: { route: 'prism', reviewed: 'v6.4', reviewedSrc: '6da3fbca', units: 'field', notice: 'PRiSM works in oilfield units: psia, hours, STB/d or Mscf/d, md, ft, cp. The Metric setting does not convert it. A field with a blue unit takes another unit behind the number, such as 12.8 m.',
 keywords: ['well test analysis', 'pressure transient', 'PTA', 'derivative', 'skin', 'build-up', 'DFIT'],
 purpose: 'Interprets a pressure test: permeability, [[glossary#skin|skin]], reservoir pressure and what lies around the well.',
 refs: [{ std: 'Bourdet (1989, 2002)', note: 'derivative and models' }, { std: 'Agarwal, Al-Hussainy and Ramey (1970)', note: 'storage and skin' }, { std: 'Horner (1951)', note: 'semilog lines' }, { std: 'Standing (1947), Vasquez and Beggs (1980)', note: 'oil properties' }],
@@ -138973,7 +138976,7 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-wts', routes: ['wts'], build: function () {
 function A(a, x) { return { action: a, args: x }; }
 function flow(n) { return { kind: 'flow', name: n }; }      // done on the page by tests/_help63-wts.js
-return { guides: { wts: { route: 'wts', reviewed: 'v6.4', reviewedSrc: '2cdb96b9', units: 'dual',
+return { guides: { wts: { route: 'wts', reviewed: 'v6.4', reviewedSrc: '5a5c35c1', units: 'dual',
 keywords: ['simulator', 'training', 'alarm', 'trip', 'well test spread', 'production pressure', 'burner', 'upset', 'scenario', 'P&ID', 'CAD'],
 purpose: 'A well test spread that runs: change rates, chokes and valves and see pressures, levels, meters and alarms answer.',
 notDocumented: [{ pattern: '^wts_t_', why: 'the tabs' }, { pattern: '^wts_stby$', why: 'opens the cell Bean: explained in CK-101 choke manifold' }],

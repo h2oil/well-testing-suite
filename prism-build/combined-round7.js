@@ -12169,8 +12169,8 @@ var CSS = [
 '.wtsl-p--rig,.wtsl-p--scen{min-width:300px}.wtsl-p--rig .wts-row{min-height:36px}.wtsl-p--rig .wts-row>span{white-space:nowrap}.wtsl-p--rig .wts-row>small{white-space:normal;max-width:170px}',
 /* strip: pins of the ratios */
 '.wts-strip .fg-item.is-calc{position:relative}.wts-strip .fg-item.is-calc>input{padding-right:24px}',
-/* 998 px: the row stays one line when a trip puts a number on Live and the longer Reset ESD beside it */
-'.main[data-w=l] #wtsl_tb .wts-tab{padding-inline:10px}',
+/* 998 px (a window of 1,280 with the menu): the row stays one line when an upset runs and a trip puts a number on Live and "Reset ESD" at the end */
+'.main[data-w=l] #wtsl_tb :is(.wts-tab,.wts-m>.wts-b,.wts-b--stop){padding-inline:8px}.main[data-w=l] #wtsl_tb .wtsl-pic>button{padding-inline:7px}',
 '.wts-pin{position:absolute;z-index:2;right:10px;top:16px;width:24px;height:24px;min-height:0;padding:0;border:0;border-radius:4px;background:none;color:var(--text3);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}.wts-pin[aria-pressed=true]{color:var(--accent)}.wts-pin:focus-visible{outline:2px solid var(--focus)}',
 '.wts-strip .fg-item.is-held:not(.is-set):not(.is-pending)>label::after{content:"held";font-size:11px;line-height:13px;color:var(--accent)}.main:is([data-w=xl],[data-w=l]) .wts-strip .fg-item.is-gor.is-held:not(.is-set):not(.is-pending)>label::after{content:none}.wts-pin[aria-pressed=true] svg{fill:currentColor}',
 '.wts-strip .wts-cell .wts-u{min-width:34px}.wts-strip .wts-u:focus-visible{outline:2px solid var(--focus)}',

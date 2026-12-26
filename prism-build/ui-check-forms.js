@@ -107,10 +107,18 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
     });
     await p.evaluate(() => window.WTS_ui.done(null)); return bad;
   }
+  const presses = (p) => (q) => p.evaluate((s) => { const b = [...document.querySelectorAll(s)].filter((e) => e.getClientRects().length)[0]; if (b) b.click(); return !!b; }, q);
+  const trip = async (p, press) => { await p.evaluate(() => window.WTS_panes.open('wts', 'live')); await press('#wtsl_tb [data-act=esd]'); await p.waitForTimeout(80); await press('[data-act=confirm-yes]'); await p.waitForTimeout(500); };
+  // the simulator with an upset on and the well shut in: its bar stays one line at 1,280 px with the menu shown, and the button says Reset ESD
+  async function tripBar(p) {
+    const press = presses(p), upset = async () => { await press('#wtsl_tb [data-act=scen]'); await p.waitForTimeout(80); await press('#wtsl_tb [data-act=fault]'); await p.keyboard.press('Escape'); await p.waitForTimeout(80); }, out = [];
+    await p.evaluate(() => window.WTS_panes.open('wts', 'live')); await upset(); await trip(p, press);
+    for (const t of ['live', 'setup']) { await p.evaluate((x) => window.WTS_panes.open('wts', x), t); await p.waitForTimeout(100); const m = await p.evaluate(() => { const b = document.getElementById('wtsl_tb'), w = (a) => b.querySelector('[data-act=' + a + ']').textContent.trim(); return [Math.round(b.getBoundingClientRect().height), w('esd'), w('scen')]; }); if (m[0] > 50) out.push(t + ': the bar takes ' + m[0] + ' px'); if (m[1] !== 'Reset ESD' || !/1/.test(m[2])) out.push(t + ': "' + m[1] + '", "' + m[2] + '"'); }
+    await p.evaluate(() => window.WTS_panes.open('wts', 'live')); await press('#wtsl_tb [data-act=esd]'); await p.waitForTimeout(300); await upset(); return out;      // as it was: no upset, the well open
+  }
   // the simulator with an alarm: the heads of the equipment card and of the alarm list begin below the alarm line
   async function alarmLine(p) {
-    const press = (q) => p.evaluate((s) => { const b = [...document.querySelectorAll(s)].filter((e) => e.getClientRects().length)[0]; if (b) b.click(); return !!b; }, q), out = [];
-    await p.evaluate(() => window.WTS_panes.open('wts', 'live')); await press('#wtsl_tb [data-act=esd]'); await p.waitForTimeout(80); await press('[data-act=confirm-yes]'); await p.waitForTimeout(500);
+    const press = presses(p), out = []; await trip(p, press);
     const heads = (box) => p.evaluate((q) => { const l = document.getElementById('wtsl_al'), c = [...document.querySelectorAll(q)].filter((e) => e.getClientRects().length)[0]; if (!l || !l.getClientRects().length) return ['no alarm line']; if (!c) return ['no ' + q]; const b = l.getBoundingClientRect(), top = c.getBoundingClientRect().top; return [...c.querySelectorAll('button')].filter((e) => e.getClientRects().length && e.getBoundingClientRect().top < top + 60).filter((e) => { const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !(t && (t === e || e.contains(t))) || r.top < b.bottom - 1 && r.bottom > b.top + 1; }).map((e) => (e.getAttribute('aria-label') || e.textContent.trim()) + ' lies under the alarm line'); }, box);
     if (await press('[data-act=alarms]')) { await p.waitForTimeout(150); out.push(...await heads('.wtsl-drawer')); await press('[data-act=alarms]'); await p.waitForTimeout(80); }
     await p.evaluate(() => { const b = document.createElement('button'); b.setAttribute('data-act', 'focus'); b.setAttribute('data-v', 'separator'); b.style.cssText = 'position:absolute;width:1px;height:1px'; document.getElementById('wts_live').appendChild(b); b.click(); b.remove(); }); await p.waitForTimeout(150); out.push(...await heads('.wtsl-icard'));
@@ -148,6 +156,7 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
             await own(J, p, r, look);
             (await message(p)).forEach((t) => J.fail(r, 'message', size + ', ' + form + ', ' + sys, t));
             if (r === 'wts' && size === '844x390' && form === 'start') (await alarmLine(p)).forEach((t) => J.fail(r, 'alarm line', size + ', ' + sys, t));
+            if (r === 'wts' && size === '1280x720' && form === 'menu') (await tripBar(p)).forEach((t) => J.fail(r, 'bar after a trip', size + ', ' + sys, t));
             if (form === 'help') await p.evaluate(() => window.WTS_help.dock.close());
           }
           if (s.errors.length > e0) J.fail(r, 'page error', sys, s.errors.slice(e0).map((x) => x.message).join(' | ').slice(0, 200));

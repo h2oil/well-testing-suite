@@ -12,6 +12,7 @@
 //   IB10 an input changed after a fit: status, model line and findings read as from before, until it is typed back or fitted again
 //   IB11 the strip on a phone held sideways: the cells that do not fit go as a whole, the button gives its words first; a list whose text is too long shows its short form
 //   IB12 the labels of the solid picture keep clear of the boxes the page lays over it
+//   IB13 the opened results of PRiSM on a phone held sideways end inside the window, whatever part of the page is in view
 'use strict';
 const fs = require('fs'), path = require('path');
 const F = require('./_ui63-frame'), UI = require('./_schem-ui.js');
@@ -181,6 +182,17 @@ module.exports = [
       const B = require('./_simview-cad-box.js'), hits = (f, k) => f.px0 < k.x + k.w && f.px1 > k.x && f.py0 < k.y + k.h && f.py1 > k.y, keep = [{ x: 680, y: 176, w: 130, h: 36 }], s = await B.start(app, 'R01', { insets: app.toWin({ keep }) }, { size: [828, 243] }); s.run(30); const p = s.h.peek(), box = (f) => ({ px0: f.x0 !== undefined ? f.x0 : f.x, px1: f.x1 !== undefined ? f.x1 : f.x + f.w, py0: f.y0 !== undefined ? f.y0 : f.y, py1: f.y1 !== undefined ? f.y1 : f.y + f.h });
       const seen = Array.from(p.flags).filter((f) => !f.off && Number.isFinite(box(f).px0)); assert.ok(seen.length >= 4, seen.length + ' labels'); seen.forEach((f) => assert.ok(!hits(box(f), keep[0]), f.tag + ' under the buttons')); assert.ok(Array.from(p.keep).some((k) => k.x0 === 676 && k.y1 === 216), 'the box with 4 px around it'); s.h.dispose && s.h.dispose();
       const V = app.win.WTS_simView, src = fs.readFileSync(path.join(__dirname, '..', '49-calc-simview.js'), 'utf8'); assert.ok(V && /if \(i\.keep && i\.keep\.length\) p\.insets\.keep = i\.keep/.test(src));
+    },
+  },
+  {
+    name: 'IB13 the opened results of PRiSM on a phone held sideways: the sheet is no higher than the room between the box it sits in, or the bar that stays, and the lower edge of the window; it follows when the page moves',
+    wp: WP, opts: { viewport: { width: 844, height: 390 } },
+    run(app, assert) {
+      prism(app); const g = app.$('pgBody'), wrap = app.$('prism_railwrap'), box = wrap.parentNode, rect = (t, b) => () => ({ left: 0, right: 844, width: 844, x: 0, top: t(), y: t(), bottom: b(), height: b() - t() }), HEAD = 37; let at = 150; assert.ok(app.$('prism_rail').classList.contains('prism-rail--sheet'));
+      g.style.overflowY = 'auto'; g.style.paddingTop = '10px'; Object.defineProperty(g, 'clientHeight', { configurable: true, get: () => 346 }); app.findAll('#pgBody .wts-top, #pgBody .wts-bar').forEach((e) => Object.defineProperty(e, 'offsetHeight', { configurable: true, get: () => 54 })); g.getBoundingClientRect = rect(() => 44, () => 390); box.getBoundingClientRect = rect(() => at, () => at + 900);
+      const list = () => app.$('prism_rail_body'), lay = () => { const h = parseFloat(list().style.maxHeight) || 200; list().getBoundingClientRect = rect(() => 390 - h, () => 390); wrap.getBoundingClientRect = rect(() => 390 - h - HEAD, () => 390); return h; };
+      app.click('prism_rail_sheetbar'); lay(); app.fire('window', 'resize'); app.flush(50); assert.strictEqual(list().style.display, 'flex'); const h0 = lay(); assert.ok(at + HEAD + h0 <= 390 && h0 >= 180, 'ends in the window: ' + h0);
+      at = -500; app.fire(g, 'scroll'); const h1 = lay(); assert.ok(h1 > h0 && 390 - h1 - HEAD >= 98, 'below the bar that stays: ' + h1); at = 150; app.fire(g, 'scroll'); assert.strictEqual(lay(), h0, 'back up');
     },
   },
 ];
