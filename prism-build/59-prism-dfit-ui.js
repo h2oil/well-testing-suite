@@ -3767,7 +3767,7 @@
         _ensureCss();
         return prev;
     }
-    function onLeave(next) { if (!_isDfitRecord(G.PRiSM_dataset)) _releaseC1(); cancelAnalyse(); if (_lkJob) _lkJob.cancelled = true; _closeOverride(); return next; }
+    function onLeave(next, chosen) { if (chosen && !_isDfitRecord(G.PRiSM_dataset)) _releaseC1(); cancelAnalyse(); if (_lkJob) _lkJob.cancelled = true; _closeOverride(); return next; }
     // the results stand, but labels, ranges and grade wait for ▶ Analyse: which pick was changed
     function _whyQuick(T) { var L = T.log || [], m = L[L.length - 1] || {}, n = { isip: 'ISIP', closure: 'Closure', aca: 'After-closure window' }[m.item]; return _run().quickWhy === 'what-if' ? 'What-if closure ' + (_st()._dfitWhatIf ? 'set' : 'cleared') + ' after ▶ Analyse' : (n || 'A mark') + ' changed by hand after ▶ Analyse'; }
     // the reason of an old result: the last input that was changed after the run, with its words
@@ -3935,7 +3935,7 @@
     function _onDatasetLoaded(e) {
         if (!_engaged()) return;
         var b = _checkBinding(), src = (e && e.detail && e.detail.source) || '', T = test(), S = G.PRiSM_dfit_synth, spec = null;
-        if (!_inDfit() && !/^(restored|crop|tide|tide-correction|tide-reset|deconvolution|deconvolution-restore|filter|period)$/.test(src) && !_isDfitRecord(G.PRiSM_dataset)) _releaseC1();
+        if ((!_inDfit() || !_hasData(G.PRiSM_dataset)) && !/^(restored|project|project-new|crop|tide|tide-correction|tide-reset|deconvolution|deconvolution-restore|filter|period)$/.test(src) && !_isDfitRecord(G.PRiSM_dataset)) _releaseC1();
         // an example that comes back with a reload brings its reservoir values again: without them its k is another one
         if (b === 'bound' && src === 'restored' && T.dsRef.kind === 'demo' && S && typeof S.demoSpec === 'function') { try { spec = S.demoSpec(T.dsRef.id); spec = spec && spec.spec ? spec.spec : spec; } catch (e2) { spec = null; } if (spec) _demoWell(S, spec, true); }
         if (b === 'other' || b === 'none') { _dropRun(); _refreshUI(); return; }

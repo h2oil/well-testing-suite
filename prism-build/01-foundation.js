@@ -1744,7 +1744,7 @@ const PRiSM_SHELL = (function () {
         const changed = prev !== m;
         const prevExt = changed ? extOf(prev) : null;
         if (prevExt && typeof prevExt.onLeave === 'function') {
-            try { prevExt.onLeave(m); } catch (e) { if (typeof console !== 'undefined') console.warn('PRiSM mode onLeave failed:', e); }
+            try { prevExt.onLeave(m, true); /* true: chosen on the page; opening a project calls it without */ } catch (e) { if (typeof console !== 'undefined') console.warn('PRiSM mode onLeave failed:', e); }
         }
         P.mode = m;
         if (body && body.querySelector && body.querySelector('#prism_shell')) renderPRiSM(body);
