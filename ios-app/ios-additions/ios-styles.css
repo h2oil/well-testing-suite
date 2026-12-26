@@ -466,5 +466,7 @@
         /* 6.3 welldyn:START */
         /* 6.3 welldyn:END */
         /* 6.3 buildup:START */
+        /* the box Analysis settings covers the window: clear of the status bar, the notch side and the home bar */
+        html.ios-app #bu_card_set.is-open { --wts-it: env(safe-area-inset-top); --wts-ib: env(safe-area-inset-bottom); padding-left: max(16px, calc(8px + env(safe-area-inset-left))) !important; padding-right: max(16px, calc(8px + env(safe-area-inset-right))) !important; }
         /* 6.3 buildup:END */
         /* end of section 17 */
