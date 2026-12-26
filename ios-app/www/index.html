@@ -13652,6 +13652,7 @@ function renderGenSz(body){
     </div></div>`;
     if(!window._genMotors||window._genMotors.length===0) window._genMotors=[{kw:30,method:'dol',qty:1},{kw:15,method:'sd',qty:2}];
     renderGenMotors();
+    if(window.WTS_utilityForms) window.WTS_utilityForms.gensz(body);   // 6.6: the form of the page (48-calc-pk-utilities.js)
 }
 function renderGenMotors(){
     const c=$('gs_motors');if(!c)return;
@@ -13659,12 +13660,16 @@ function renderGenMotors(){
         <input type="number" value="${m.kw}" onchange="window._genMotors[${i}].kw=parseFloat(this.value)" placeholder="kW" aria-label="Motor ${i+1} rating (kW)" title="Motor rating (kW)">
         <select onchange="window._genMotors[${i}].method=this.value" aria-label="Starting method" title="Starting method"><option value="dol"${m.method==='dol'?' selected':''}>DOL</option><option value="sd"${m.method==='sd'?' selected':''}>Star-Delta</option><option value="ss"${m.method==='ss'?' selected':''}>Soft Starter</option><option value="vfd"${m.method==='vfd'?' selected':''}>VFD</option></select>
         <input type="number" value="${m.qty}" min="1" onchange="window._genMotors[${i}].qty=parseInt(this.value)" placeholder="Qty" aria-label="Motor ${i+1} quantity" title="Quantity">
-        <button class="btn btn-secondary" style="padding:2px 6px" onclick="window._genMotors.splice(${i},1);renderGenMotors();genMotorsChanged()" aria-label="Remove motor ${i+1}" title="Remove motor">×</button>
+        <button class="btn btn-secondary" style="padding:2px 6px" onclick="dropGenMotor(${i})" aria-label="Remove motor ${i+1}" title="Remove motor">×</button>
     </div>`).join('');
 }
 window.renderGenMotors=renderGenMotors;
+window.dropGenMotor=function(i){
+    const was=window._genMotors.slice(),m=was[i];window._genMotors.splice(i,1);renderGenMotors();window.genMotorsChanged();
+    __ui('done','Motor '+(i+1)+(isFinite(m.kw)?' ('+m.kw+' kW)':'')+' is gone',{undo:()=>{if(!$('gs_motors'))return;window._genMotors=was;renderGenMotors();window.genMotorsChanged();}});
+};
 window.addGenMotor=function(){window._genMotors.push({kw:10,method:'dol',qty:1});renderGenMotors();window.genMotorsChanged();};
-window.genMotorsChanged=function(){_markStaleResult($('gs_nm'));};   // a motor more or less changes an input without an input event: the result is out of date
+window.genMotorsChanged=function(){if(window.WTS_utilityForms&&window.WTS_utilityForms.motors())return;_markStaleResult($('gs_nm'));};   // a motor more or less changes an input without an input event: the result is out of date
 window.calcGenSz=function(){
     const nmLoad=parseFloat($('gs_nm').value),PF=parseFloat($('gs_pf').value),V=parseFloat($('gs_v').value);
     // pf is kW/kVA, so it must lie in (0, 1] — pf > 1 would size the set below its kW load.
