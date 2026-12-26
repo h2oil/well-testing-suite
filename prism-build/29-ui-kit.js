@@ -138,10 +138,10 @@
   function inside(p) { if (!p.style) return; p.style.marginLeft = p.style.marginRight = ''; if (/^(static|relative)$/.test(cs(p).position || '')) return; var r = p.getBoundingClientRect(), W = (D.documentElement && D.documentElement.clientWidth) || G.innerWidth || 0; if (!r.width || !W) return; var d = r.right > W - 8 ? r.right - W + 8 : r.left < 8 ? r.left - 8 : 0; if (r.left - d < 8) d = r.left - 8; if (!d) return; if (cs(p).left !== 'auto' && p.classList.contains('wts-p--l')) p.style.marginLeft = -d + 'px'; else p.style.marginRight = d + 'px'; }
   // A menu longer than the room under its button gets the height that is there and slides inside; where there is little room it opens upwards, up to the top edge of the page body.
   function tall(b, p) {
-    if (!p.style || !b.getBoundingClientRect) return; ['top', 'bottom', 'maxHeight'].forEach(function (k) { p.style[k] = ''; }); if (/^(static|relative)$/.test(cs(p).position || '')) return;
+    if (!p.style || !b.getBoundingClientRect) return; if (p.__tall) { ['top', 'bottom', 'maxHeight'].forEach(function (k) { p.style[k] = ''; }); p.__tall = false; } if (/^(static|relative|fixed)$/.test(cs(p).position || '')) return;      // a fixed one has a place of its own (the menu of the well)
     var r = p.getBoundingClientRect(), q = b.getBoundingClientRect(), H = G.innerHeight || 0, body = $('pgBody'), up, low = H - 8 - r.top; if (!r.height || !H || r.bottom <= H - 6) return;
     up = q.top - 8 - (body && body.contains(b) ? Math.max(0, body.getBoundingClientRect().top) : 0);
-    if (up > low && low < 260) { p.style.top = 'auto'; p.style.bottom = 'calc(100% + 6px)'; p.style.maxHeight = Math.floor(up) + 'px'; } else p.style.maxHeight = Math.max(120, Math.floor(low)) + 'px';
+    p.__tall = true; if (up > low && low < 260) { p.style.top = 'auto'; p.style.bottom = 'calc(100% + 6px)'; p.style.maxHeight = Math.floor(up) + 'px'; } else p.style.maxHeight = Math.max(120, Math.floor(low)) + 'px';
   }
   function MENU(btn, panel, o) {
     o = o || {}; var M = { btn: btn, panel: panel };

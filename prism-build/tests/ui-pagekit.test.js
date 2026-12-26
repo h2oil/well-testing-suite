@@ -201,7 +201,7 @@ module.exports = [
     run(app, assert) {
       app.flush(5); const W = app.win, D = W.document, body = app.$('pgBody'), box = D.createElement('span'); go(app, 'aga3'); box.innerHTML = '<button type="button">Lines</button><div class="wts-p"><button type="button">a</button></div>'; body.appendChild(box);
       const b = box.firstChild, p = box.lastChild, H = W.innerHeight, rect = (e, t, h) => { e.getBoundingClientRect = () => ({ top: t, bottom: t + h, left: 20, right: 300, width: 280, height: h }); }; body.getBoundingClientRect = () => ({ top: 56, bottom: H, left: 0, right: 1000, width: 1000, height: H - 56 });
-      const open = (at, high) => { rect(b, at, 28); rect(p, at + 34, high); const M = W.WTS_ui.menu(b, p, {}); M.open(); const r = [p.style.top, p.style.bottom, p.style.maxHeight]; M.close(); return r; };
+      const open = (at, high) => { rect(b, at, 28); rect(p, at + 34, high); const M = W.WTS_ui.menu(b, p, {}); M.open(); const r = [p.style.top || '', p.style.bottom || '', p.style.maxHeight || '']; M.close(); return r; };
       assert.deepStrictEqual(open(100, 300), ['', '', '']); assert.deepStrictEqual(open(H - 200, 700), ['auto', 'calc(100% + 6px)', H - 200 - 8 - 56 + 'px'], 'upwards'); assert.deepStrictEqual(open(100, H), ['', '', H - 8 - 134 + 'px'], 'downwards, as high as the room'); assert.deepStrictEqual(open(100, 200), ['', '', ''], 'the style sheet again'); delete body.getBoundingClientRect; box.remove();
     },
   },

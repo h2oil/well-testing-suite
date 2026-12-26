@@ -676,9 +676,7 @@
     // In-memory state back to "no well loaded" (keeps the unit system).
     function _resetMemory() {
         var M = _I().modules();
-        var s = G.WTS_state;
-        if (s && typeof s === 'object') { for (var k in s) if (_own(s, k) && k !== 'units') delete s[k]; }
-        else G.WTS_state = {};
+        if (_I().forgetResults) _I().forgetResults();      // WTS_state and the results beside it (simulator …)
         try { if (Array.isArray(G._genMotors)) G._genMotors = []; } catch (e) {}
         ['pvt', 'prism_dataset', 'prism'].forEach(function (name) {
             if (M[name]) try { M[name].write(null); } catch (e) { _warn('[WTS_wells] reset ' + name, e); }

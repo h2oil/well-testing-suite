@@ -3,6 +3,7 @@
 //   XV2  Pipe Service Life takes the pressure behind the gas valve for the flare line, not that of the separator (its gas was about six times too slow)
 //   XV3  Well Dynamics leaves values out that nobody entered in PRiSM, and the menus say when PRiSM still holds its sample data
 //   XV4  the pressure steps of the depletion forecast follow the reservoir pressure until somebody types others, also over a change of units and a reload
+//   XV6  results of one well or project are never offered in another: after a change of well, New and Open the rows are grey until their page was opened here
 //   XV5  a report made at once after a finished entry (PDF pressed with the field still open) holds the result of that entry, on every page and tab
 'use strict';
 const WP = 'V66INT';
@@ -88,6 +89,18 @@ module.exports = [
         });
       });
       assert.deepStrictEqual(bad, []); assert.ok(n >= 60, n + ' entries');
+    },
+  },
+  {
+    name: 'XV6 results of one well or project are never offered in another: after a change of well, New and Open the simulator and the other pages count as not worked out yet', wp: WP,
+    async run(app, assert) {
+      app.flush(5); const W = app.win, P = W.WTS_project, names = ['WTS_lastCalc', 'WTS_pipelife_lastReport', '_agaLast', '_chokeLast', '_prvBy', '_prvLast', '_tankOut', '_ppSize', '_flKeep', '_shKeep'];
+      const fillAll = () => { ['wts', 'aga3', 'choke', 'prv', 'tank', 'pipesz', 'pipelife', 'lineheat', 'flowline', 'hydrate', 'dispersion', 'flare', 'home'].forEach((r) => { go(app, r); app.flush(1200); }); assert.ok(W.WTS_lastCalc && W.WTS_state.lineheat && W.WTS_state.flowline); };
+      const sim = (r) => { go(app, r); const l = rowsOf(app, bar(app, 'Take from')), x = l.find((y) => /^Well Test Simulator/.test(txt(y))); app.click(bar(app, 'Take from')); app.flush(20); return x; };
+      const clean = (at) => { assert.deepStrictEqual(names.filter((n) => W[n] != null), [], at); assert.deepStrictEqual(Object.keys(W.WTS_state).filter((k) => !/^(units|historian|ctx|modbus|station|pvt)$/.test(k) && W.WTS_state[k] != null && W.WTS_state[k].ok !== false), [], at); ['orifice', 'flowline', 'pipelife'].forEach((r) => { const x = sim(r); assert.ok(off(x), at + ', ' + r); assert.match(txt(x) + (x.title || ''), /Open the simulator once/, at); }); };
+      const saved = JSON.parse(JSON.stringify(P.payload({}))); fillAll(); assert.ok(!off(sim('orifice'))); go(app, 'home');
+      const id = W.WTS_wells.create('W2'); app.flush(200); W.WTS_wells.switchTo((id && id.id) || id); app.flush(1500); clean('change of well'); go(app, 'wts'); app.flush(1200); assert.ok(!off(sim('orifice')), 'the simulator of this well');
+      fillAll(); P.new(); app.flush(1500); clean('New'); fillAll(); const o = P.loadFromObject(saved, {}); app.flush(1500); if (o && o.then) await o; app.flush(1500); clean('Open');
     },
   },
 ];

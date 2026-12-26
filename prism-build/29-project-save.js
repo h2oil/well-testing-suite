@@ -280,6 +280,14 @@
     // global isn't there at save-time, the handler returns null and
     // the module is skipped in the output file.
     // ───────────────────────────────────────────────────────────────
+    // Results that pages keep for each other, in WTS_state and beside it (simulator, printed reports, sizes to send on). They belong to the well and the
+    // project they were worked out in: at a change of well, at New and at Open they go, or "Take from" offers the numbers of the other well (6.6).
+    var RESULTS = ['WTS_lastCalc', 'WTS_pipelife_lastReport', '_agaLast', '_chokeLast', '_prvBy', '_prvLast', '_tankOut', '_ppSize', '_flKeep', '_shKeep'];
+    function _forgetResults(isKept) {
+        var s = G.WTS_state, k;
+        if (s && typeof s === 'object') { for (k in s) if (_own(s, k) && k !== 'units' && !(isKept && isKept(k))) delete s[k]; } else G.WTS_state = {};
+        RESULTS.forEach(function (n) { try { if (G[n] != null) G[n] = null; } catch (e) { /* read only somewhere: nothing to forget */ } });
+    }
     function _ensureWTSState() {
         if (!G.WTS_state || typeof G.WTS_state !== 'object') G.WTS_state = {};
         return G.WTS_state;
@@ -861,6 +869,7 @@
         if (_own(mods, 'storage') && mods.storage != null && !isKept('storage') && !_own(mods, 'wells') && !isKept('wells') && MODULES.wells) {
             try { MODULES.wells.write(null); } catch (e) { _warn('[WTS_project] wells reset failed', e); }
         }
+        if (_own(mods, 'storage') && mods.storage != null && !isKept('storage')) _forgetResults(isKept);      // another project: no result of the one that was open
         // Apply in registry order (inputs → dataset → analysis → storage), not
         // in the file's key order, so dependent modules see their inputs.
         var order = listModules();
@@ -1327,7 +1336,7 @@
             } catch (e) { _warn('clear failed for ' + k, e); }
         }
         // Reset WTS_state to a blank object for non-module keys too.
-        try { G.WTS_state = {}; } catch (e) {}
+        _forgetResults();
         // In-memory row models that outlive a page render.
         try { if (Array.isArray(G._genMotors)) G._genMotors = []; } catch (e) {}
         _prismSync('project-new');
@@ -1598,6 +1607,7 @@
         _internals: {
             modules: function () { return MODULES; },
             applyPayload: _applyPayload,
+            forgetResults: _forgetResults,
             ls: _ls, lsKeys: _lsKeys, value: _value, lost: _withLost,
             isProjectKey: _isProjectKey, isLibraryKey: _isLibraryKey, isWellsKey: _isWellsKey, isPrefKey: _isPrefKey,
             guarded: _guarded, pageKeyMatch: _pageKeyMatch,
