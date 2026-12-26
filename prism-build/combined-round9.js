@@ -46857,21 +46857,33 @@ pipesz: {
     function run(text, rPr) { return '<w:r>' + (rPr ? '<w:rPr>' + rPr + '</w:rPr>' : '') + '<w:t xml:space="preserve">' + x(text) + '</w:t></w:r>'; }
     function para(text, style, rPr) { return '<w:p>' + (style ? '<w:pPr><w:pStyle w:val="' + style + '"/></w:pPr>' : '') + (text !== '' && text != null ? run(text, rPr) : '') + '</w:p>'; }
     function cellText(c) { return (c && typeof c === 'object') ? String(c.t == null ? '' : c.t) : String(c == null ? '' : c); }
-    function table(head, rows, widths) {
+    function table(head, rows, widths, sz) {      // widths (twentieths of a point) and sz (half points): only for a table that needs smaller letters or parts (6.5)
         var n = Math.max(head ? head.length : 0, rows.reduce(function (m, r) { return Math.max(m, r.length); }, 0)) || 1;
         var tw = 9000, cw = Math.floor(tw / n), grid = '';
         for (var i = 0; i < n; i++) grid += '<w:gridCol w:w="' + (widths && widths[i] ? widths[i] : cw) + '"/>';
-        var tc = function (t, bold, shade) {
-            return '<w:tc><w:tcPr><w:tcW w:w="' + cw + '" w:type="dxa"/>' + (shade ? '<w:shd w:val="clear" w:color="auto" w:fill="F2F4F6"/>' : '') + '</w:tcPr>' +
-                '<w:p><w:pPr><w:pStyle w:val="TableText"/></w:pPr>' + (t !== '' ? run(t, bold ? '<w:b/>' : '') : '') + '</w:p></w:tc>';
+        var tc = function (t, bold, shade, j) {
+            return '<w:tc><w:tcPr><w:tcW w:w="' + (widths && widths[j] ? widths[j] : cw) + '" w:type="dxa"/>' + (shade ? '<w:shd w:val="clear" w:color="auto" w:fill="F2F4F6"/>' : '') + '</w:tcPr>' +
+                '<w:p><w:pPr><w:pStyle w:val="TableText"/></w:pPr>' + (t !== '' ? run(t, (bold ? '<w:b/>' : '') + (sz ? '<w:sz w:val="' + sz + '"/>' : '')) : '') + '</w:p></w:tc>';
         };
         var tr = function (cells, isHead) {
             var out = '<w:tr>' + (isHead ? '<w:trPr><w:tblHeader/></w:trPr>' : '');
-            for (var j = 0; j < n; j++) out += tc(j < cells.length ? cellText(cells[j]) : '', isHead || (j === 0 && !isHead && cells[j] && cells[j].b), isHead);
+            for (var j = 0; j < n; j++) out += tc(j < cells.length ? cellText(cells[j]) : '', isHead || (j === 0 && !isHead && cells[j] && cells[j].b), isHead, j);
             return out + '</w:tr>';
         };
         return '<w:tbl><w:tblPr><w:tblStyle w:val="ReportTable"/><w:tblW w:w="' + tw + '" w:type="dxa"/><w:tblLook w:val="04A0"/></w:tblPr><w:tblGrid>' + grid + '</w:tblGrid>' +
             (head && head.length ? tr(head, true) : '') + rows.map(function (r) { return tr(r, false); }).join('') + '</w:tbl>' + para('', 'Spacer');
+    }
+
+    // A table that does not fit the page in 9 pt gets 8 or 7 pt, and one that does not fit then is written in parts (6.5; the same rule as the PDF, WTS_reportTable). Every other table is written as before.
+    var FIT = [{ b: 12, h: 12, ls: 0, p: 16, cls: '' }, { b: 10.7, h: 10.7, ls: 0, p: 16, cls: '16' }, { b: 9.4, h: 9.4, ls: 0, p: 16, cls: '14' }];
+    function tables(it) {
+        var head = Array.isArray(it.head) ? it.head.map(cellText) : null, rows = (it.rows || []).map(function (r) { return Array.isArray(r) ? r : []; }), X = G.WTS_reportTable, P = null;
+        try { P = X && X.parts ? X.parts({ head: head, rows: rows }, 600, FIT) : null; } catch (e) { P = null; }
+        if (!P || (P.length === 1 && !P[0].cls)) return table(head, rows);
+        return P.map(function (q) {
+            var all = q.w.reduce(function (a, b) { return a + b; }, 0), sz = parseInt(q.cls, 10) || 0;
+            return (q.note ? para(q.note, 'Note') : '') + table(q.head, q.rows, q.w.map(function (v) { return Math.floor(9000 * v / all); }), sz);
+        }).join('');
     }
 
     // page model (collectPageReport) → sections with parts
@@ -46955,7 +46967,7 @@ pipesz: {
                 if (!it || typeof it !== 'object') return;
                 if (it.type === 'kv') { kv.push(it); return; }
                 flush();
-                if (it.type === 'table') body += table(Array.isArray(it.head) ? it.head.map(cellText) : null, (it.rows || []).map(function (r) { return Array.isArray(r) ? r : []; }));
+                if (it.type === 'table') body += tables(it);
                 else if (it.type === 'note') body += para((it.title ? it.title + ' ' : '') + String(it.text || ''), 'Note');
                 else if ((it.type === 'chart' || it.type === 'img') && it.src) body += addPic(it.src, 6);
             });

@@ -1073,15 +1073,13 @@
                _esc(title) + '</h1><p>' + _esc(sub || '') + '</p>' + bodyHtml + '</body></html>';
     }
     function _wellsBody() {
-        var t = table();
-        var h = '<section class="rp-sec rp-out"><h2>Key results per well</h2><div class="rp-tblwrap"><table class="rp-tbl"><thead><tr><th>Result</th>' +
-            t.wells.map(function (w) { return '<th>' + _esc(w.name) + (w.active ? ' (active)' : '') + '</th>'; }).join('') + '</tr></thead><tbody>' +
-            (t.groups ? '<tr><td class="b">Field / pad</td>' + t.groups.map(function (g) { return '<td>' + _esc(g) + '</td>'; }).join('') + '</tr>' : '');
-        t.rows.forEach(function (r, i) {
-            h += '<tr><td class="b">' + _esc(r.label) + '</td>' + t.cells[i].map(function (c) { return '<td>' + _esc(c) + '</td>'; }).join('') + '</tr>';
-        });
-        h += '<tr><td class="b">Rate source</td>' + t.rateSource.map(function (c) { return '<td>' + _esc(c) + '</td>'; }).join('') + '</tr>';
-        h += '</tbody></table></div></section>';
+        var t = table(), X = G.WTS_reportTable, head = ['Result'].concat(t.wells.map(function (w) { return w.name + (w.active ? ' (active)' : ''); })),
+            rows = (t.groups ? [['Field / pad'].concat(t.groups)] : []).concat(t.rows.map(function (r, i) { return [r.label].concat(t.cells[i]); }), [['Rate source'].concat(t.rateSource)]);
+        // 6.5: the shared table of the reports: one column per well, so many wells are printed in parts that fit the paper
+        var tbl = X && X.html ? X.html({ head: head, rows: rows.map(function (r) { return r.map(function (c, k) { return { t: c, b: k === 0 }; }); }) })
+            : '<div class="rp-tblwrap"><table class="rp-tbl"><thead><tr>' + head.map(function (c) { return '<th>' + _esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+              rows.map(function (r) { return '<tr>' + r.map(function (c, k) { return '<td' + (k ? '' : ' class="b"') + '>' + _esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+        var h = '<section class="rp-sec rp-out"><h2>Key results per well</h2>' + tbl + '</section>';
         h += '<div class="rp-note n-blue"><b>Notes</b>Each value is the last calculation saved for that well (Gas Deliverability, Oil IPR, PRiSM last fit, ' +
              'Oil &amp; Gas Rate / Separator QC / AGA-3, Flare Emissions, H₂S ROE, Well Kill). “—” = not calculated for that well.</div>';
         return { html: h, n: t.wells.length };
