@@ -11756,8 +11756,8 @@ function renderSolGOR(body){
           <div class="fg-item"><label>Oil Line Temperature (&deg;F)</label><input type="number" id="sg_t" value="150"></div>
           <div class="fg-item"><label>Gas Gravity (air=1)</label><input type="number" id="sg_gg" value="0.75" step="0.01"></div>
           <div class="fg-item"><label>Oil API Gravity (&deg;API @ 60&deg;F)</label><input type="number" id="sg_api" value="35" step="0.1"></div>
-          <div class="fg-item"><label>Gas-Gravity Separator Pressure (psig)</label><input type="number" id="sg_psep" value="" placeholder="= separator pressure"></div>
-          <div class="fg-item"><label>Gas-Gravity Separator Temp (&deg;F)</label><input type="number" id="sg_tsep" value="" placeholder="= oil line temperature"></div>
+          <div class="fg-item"><label>Gas-Gravity Separator Pressure (psig)</label><input type="number" id="sg_psep" value="" placeholder="as above" title="Empty = the separator pressure above"></div>
+          <div class="fg-item"><label>Gas-Gravity Separator Temp (&deg;F)</label><input type="number" id="sg_tsep" value="" placeholder="as above" title="Empty = the oil line temperature above"></div>
         </div>
         <div class="btn-row"><button class="btn btn-primary" onclick="calcSolGOR()">Calculate</button></div>
         <div id="sg_res"></div>
@@ -11767,6 +11767,15 @@ function renderSolGOR(body){
         <div class="info-bar"><b>Vasquez & Beggs (1980):</b> Based on 600+ PVT measurements. Uses API-dependent coefficients (API &le; 30 vs &gt; 30). The correlation is fitted to the gas gravity of a 100 psig separator, so the entered gravity is first corrected with &gamma;gs = &gamma;g&middot;[1 + 5.912&times;10&#8315;&#8309;&middot;API&middot;Ts&middot;log10(Ps/114.7)] (Ps psia, Ts &deg;F), where Ps/Ts are the conditions of the separator the gas gravity was measured at. Leave those two fields blank to use the separator pressure and oil line temperature above; at 100 psig the gravity is used as entered.</div>
       </div></div></div>`;
     loadInputs('solgor',['sg_p','sg_t','sg_gg','sg_api','sg_psep','sg_tsep']);
+    // 6.6: the form of the page (WTS_pageKit, docs/UI-PLAN.md 5.6)
+    if(window.WTS_pageKit) window.WTS_pageKit.mount('solgor', body, {
+        live: [['calcSolGOR','sg_res']], now: 'Rs (Standing)',
+        left: [{ head:'Separator', cols:2, ids:['sg_p','sg_t'] }, { head:'Gas and oil', cols:2, ids:['sg_gg','sg_api'] }, { head:'Where the gas gravity was measured', cols:2, ids:['sg_psep','sg_tsep'] }],
+        short: { sg_api:'Oil gravity at 60 °F', sg_psep:'Pressure there', sg_tsep:'Temperature there' },
+        rules: { sg_p:['Separator pressure',0,Infinity,'',{above:true}], sg_t:['Oil line temperature',-459.67,Infinity,'',{above:true}], sg_gg:['Gas gravity',0,Infinity,'',{above:true}], sg_api:['Oil gravity',0,Infinity,'',{above:true}],
+            sg_psep:['Pressure where the gas gravity was measured',-14.7,Infinity,'',{above:true,blank:true}], sg_tsep:['Temperature where the gas gravity was measured',-459.67,Infinity,'',{above:true,blank:true}] },
+        fold: [['The two correlations','Correlations']]
+    });
 }
 window.calcSolGOR=function(){
     const P=parseFloat($('sg_p').value),T=parseFloat($('sg_t').value),gg=parseFloat($('sg_gg').value),API=parseFloat($('sg_api').value);
@@ -11845,6 +11854,53 @@ function renderOilGas(body){
     loadInputs('oilgas',['og_int','og_api','og_ht','og_m0','og_m1','og_olt','og_bsw','og_mf','og_sf','og_run','og_plate','og_sp','og_dp','og_gg','og_gt']);
     $('og_prism_host').innerHTML=_prismSendCard('og',['oil','gas']);
     _prismSendWire('og',['oil','gas'],ph=>{ window.calcOilGas(); const s=(window.WTS_state||{}).oilgas; return (s&&s.ok)?(ph==='gas'?s.gas_mscfd:s.oil_stbd):NaN; });
+    if(window.WTS_pageKit) window.WTS_pageKit.mount('oilgas', body, _ogForm());
+}
+// 6.6: the form of the page (WTS_pageKit, docs/UI-PLAN.md 5.6). What is read every half hour stands first, what is set once per test last.
+function _ogForm(){
+    const last=r=>{ const s=(window.WTS_state||{})[r]; return s&&s.ok?s:null; }, pk=window.WTS_pageKit;
+    const plus=(r,o)=>()=>{ const f=pk.saved(r), s=last(r); return f[o.has]==null?null:Object.assign({},f,s?o.more(s):{}); };
+    return {
+        live: [['calcOilGas','og_res']], columns: false,
+        left: [{ head:'Oil reading', cols:2, ids:['og_int','og_m0','og_m1','og_olt','og_bsw'] }, { head:'Gas reading', cols:2, ids:['og_dp','og_sp','og_gt','og_plate'] },
+            { head:'Set once per test', cols:2, ids:['og_run','og_gg','og_api','og_ht','og_mf','og_sf'] }],
+        short: { og_int:'Interval' },
+        rules: { og_int:['Interval',0,Infinity,'',{above:true}], og_m0:['Previous meter',-Infinity,Infinity], og_m1:['Current meter',-Infinity,Infinity], og_olt:['Oil line temperature',-459.67,Infinity,'',{above:true}], og_bsw:['BS&W',0,100,'%'],
+            og_dp:['Differential pressure',0,Infinity], og_sp:['Separator pressure',-Infinity,Infinity], og_gt:['Gas temperature',-459.67,Infinity,'',{above:true}], og_plate:['Orifice plate',0,Infinity,'',{above:true}], og_run:['Meter run',0,Infinity,'',{above:true}],
+            og_gg:['Gas gravity',0,Infinity,'',{above:true}], og_api:['API gravity',0,Infinity,'',{above:true}], og_ht:['Hydrometer temperature',-459.67,Infinity,'',{above:true}], og_mf:['Meter factor',0,Infinity,'',{above:true}], og_sf:['Shrinkage factor',0,Infinity,'',{above:true}] },
+        answers: () => { const s=last('oilgas'), a=(label,v,cat,dp,imp)=>({ label, value: s&&v!=null&&isFinite(v)?_uFmt(v,cat,dp,imp,1):'—' });
+            return [a('Oil',s&&s.oil_stbd,'liquidRate',1,'BPD'), a('Gas',s&&s.gas_mscfd,'gasRateSmall',1,'MSCFD'), a('GOR',s&&s.gor,'gor',0,'scf/bbl'), a('CGR',s&&s.gas_mscfd>0?s.oil_stbd/(s.gas_mscfd/1000):null,'cgr',1)]; },
+        fold: [['Method and limits','How It Works']],
+        bar: {
+            tools: [{ id:'og_next', label:'Next reading', title:'The current meter reading becomes the previous one; type the new one', run: _ogNext }],
+            take: {
+                aga3: { label:'AGA-3 Gas Metering', hint:'run, plate, gas, readings', why:'Nothing entered there yet', get: plus('aga3',{ has:'a_pD', more:()=>({}) }), map: { og_dp:'a_dP', og_sp:'a_Ps', og_gt:'a_Tf', og_plate:'a_oD', og_run:'a_pD', og_gg:'a_SG' } },
+                orifice: { label:'Orifice Plate Selection', hint:'run, plate, gas', why:'No plate selected there yet', get: () => { const s=last('orifice'); return s&&s.d?Object.assign({},pk.saved('orifice'),{ D:s.D, d:s.d }):null; }, map: { og_sp:'op_P', og_gt:'op_T', og_plate:'d', og_run:'D', og_gg:'op_SG' } },
+                mcfshr: { label:'MCF & Shrinkage %', hint:'shrinkage factor, meter factor', why:'No result there yet', get: _msLast, map: { og_mf:'mcf', og_sf:'sf' } },
+                proving: { label:'Meter Proving & NSV', hint:'meter factor', why:'No meter proved there yet', get: () => { const s=last('proving'); return s&&s.mf!=null?s:null; }, map: { og_mf:'mf' } },
+                sheet: { og_sp:'psep', og_gt:'tsep' }, sim: { og_sp:'psep', og_gg:'sg', og_api:'api' }
+            },
+            send: [{ label:'PRiSM rate history…', hint:'a rate as a new step', run: F => F.open('prism') }]
+        },
+        dialogs: { prism: { from:'#og_prism_host', title:'Send a rate to PRiSM' } },
+        after: _ogWaits
+    };
+}
+// Next reading: Current → Previous, Current empty and the cursor in it. One step back brings both readings back.
+function _ogNext(F){
+    const U=window.WTS_units, K=window.WTS_perfkit, m0=$('og_m0'), m1=$('og_m1'); if(!m0||!m1||!K) return;
+    const v=K.vals(['og_m0','og_m1']);
+    if(v.og_m1===''||!isFinite(parseFloat(v.og_m1))){ m1.focus(); U.entryNote(m1,'Type the current meter reading first'); return; }   // the message of the first press and its Undo stay
+    const s=(window.WTS_state||{}).oilgas; F.__ogLast=s&&s.ok?{ oil:s.oil_stbd, gas:s.gas_mscfd }:null;
+    K.change('Next reading: the current meter reading is the previous one now', { og_m0:v.og_m1, og_m1:'' }, '');
+    m1.focus(); if(m1.select) m1.select();
+}
+// between two readings nothing is wrong: the place of the results says what is missing (the list of errors stays for everything else)
+function _ogWaits(F){
+    const r=$('og_res'), e=r&&r.querySelectorAll('.val-error'); if(!r||!e.length) return;
+    const empty=id=>{ const x=$(id); return x&&(window.WTS_units?window.WTS_units.displayValue(x):x.value)===''; };
+    if(e.length!==1||!empty('og_m1')||empty('og_m0')) return;
+    const l=F.__ogLast; r.innerHTML='<div class="pgk-wait rp-skip">The rates stand here as soon as the current meter reading is typed.'+(l?' Last reading: oil '+_uFmt(l.oil,'liquidRate',1,'BPD',1)+', gas '+_uFmt(l.gas,'gasRateSmall',1,'MSCFD',1)+'.':'')+'</div>';
 }
 window.calcOilGas=function(){
     const ids=['og_int','og_api','og_ht','og_m0','og_m1','og_olt','og_bsw','og_mf','og_sf','og_run','og_plate','og_sp','og_dp','og_gg','og_gt'];
@@ -11938,10 +11994,26 @@ function renderMCFShr(body){
       <div class="info-bar"><b>Shrinkage %:</b> volume lost as gas leaves the oil in the tank.</div>
     </div></div></div>`;
     loadInputs('mcfshr',['ms_ti','ms_tf','ms_si','ms_sf','ms_ss','ms_api','ms_tm','ms_tt']);
+    // 6.6: the form of the page (WTS_pageKit, docs/UI-PLAN.md 5.6); the shrinkage goes to the Oil & Gas Rate page as a factor (15 % = 0.85)
+    const res=_msLast, no=()=>res()?'':'No result yet';
+    if(window.WTS_pageKit) window.WTS_pageKit.mount('mcfshr', body, {
+        live: [['calcMCFShr','ms_res']], now: 'MCF',
+        left: [{ head:'Turbine meter', cols:2, ids:['ms_ti','ms_tf'] }, { head:'Surge tank', cols:2, ids:['ms_si','ms_sf','ms_ss'] }, { head:'Temperature correction (all three, or none)', cols:2, ids:['ms_api','ms_tm','ms_tt'] }],
+        short: { ms_ti:'Reading at the start', ms_tf:'Reading at the end', ms_si:'Volume at the start', ms_sf:'Volume at the end', ms_ss:'Volume when stable', ms_api:'Oil gravity at 60 °F', ms_tm:'Meter temperature', ms_tt:'Tank temperature' },
+        rules: { ms_ti:['Turbine meter, start',-Infinity,Infinity], ms_tf:['Turbine meter, end',-Infinity,Infinity], ms_si:['Surge tank, start',-Infinity,Infinity], ms_sf:['Surge tank, end',-Infinity,Infinity], ms_ss:['Surge tank, stable',-Infinity,Infinity],
+            ms_api:['Oil gravity',0,100,'',{blank:true}], ms_tm:['Meter temperature',-40,300,'',{blank:true}], ms_tt:['Tank temperature',-40,300,'',{blank:true}] },
+        fold: [['What the two results mean','Definitions']],
+        bar: { send: [{ to:'oilgas', label:'Oil & Gas Rate', hint:'shrinkage factor', why: no, map: { og_sf: () => (res()||{}).sf } }, { to:'oilgas', label:'Oil & Gas Rate', hint:'shrinkage factor and meter factor', why: no, map: { og_sf: () => (res()||{}).sf, og_mf: () => (res()||{}).mcf } }] },
+        // the two answers first on the screen; in the report the rows keep their order
+        after: F => { const b=F.root.querySelector('#ms_res .rbox'); if(!b) return; b.style.display='flex'; b.style.flexDirection='column'; [...b.children].forEach(x => { x.style.order=x.matches('.rbox-title')?'0':/^(MCF|Shrinkage %)/.test(x.textContent.trim())?'1':'2'; }); }
+    });
 }
+// 6.6: the last result for "Send to" and "Take from". It hangs on WTS_state, so it goes with the well, and is not enumerable, so no file holds it.
+const _msKeep=v=>{ window.WTS_state=window.WTS_state||{}; Object.defineProperty(window.WTS_state,'_mcfshr',{value:v,enumerable:false,configurable:true}); }, _msLast=()=>(window.WTS_state||{})._mcfshr||null;
 __UNIT_RECALC.mcfshr=[['calcMCFShr','ms_res']];   // volumes follow the unit system (v3 logic audit)
 window.calcMCFShr=function(){
     saveInputs('mcfshr',['ms_ti','ms_tf','ms_si','ms_sf','ms_ss','ms_api','ms_tm','ms_tt']);
+    _msKeep(null);
     const ti=parseFloat($('ms_ti').value),tf=parseFloat($('ms_tf').value);
     const si=parseFloat($('ms_si').value),sf=parseFloat($('ms_sf').value),ss=parseFloat($('ms_ss').value);
     const errs=validate([['ms_ti','Turbine Meter Initial',['required']],['ms_tf','Turbine Meter Final',['required']],
@@ -11974,6 +12046,7 @@ window.calcMCFShr=function(){
     }
     const MCF=(surgeMoved*ctlT)/(metered*ctlM);   // meter factor = prover (tank) volume / metered volume (60 °F basis with CTL)
     const SHR=(1-stabMoved/surgeMoved)*100;       // = (final − stabilized)/(final − initial)
+    _msKeep({mcf:MCF,sf:1-SHR/100});   // sf = shrinkage factor of the Oil & Gas Rate page
     // G1 audit: volumes are canonical bbl here — show them with the active unit
     // (in Metric the inputs are m³, and an unlabelled bbl number read as m³ was 6.29× off).
     const vU=x=>{const f=window.WTS_units&&WTS_units.format?WTS_units.format(x,'volume'):{value:x,label:'bbl'};return fmt(f.value,3)+' '+(f.label||'bbl');};

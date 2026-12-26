@@ -36,7 +36,7 @@ module.exports = {
     pipesz: { '1440x900': 1.2, '1280x720': 1.5, '1366x768': 1.5, '1366x633': 1.8 },
     prism: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },      // 6.4: every small tab of a pressure test
     'prism/*': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },
-    oilgas: { '1440x900': 1.3, '1280x720': 1.7, '1366x768': 1.7, '1366x633': 2 },
+    oilgas: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.2 },
     solgor: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     wellperf: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },      // 6.5: every step and every small tab; long results scroll in their own box
     'wellperf/*': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },
@@ -138,6 +138,7 @@ module.exports = {
       gaslift: { 'far first field': 1 },
       integrity: { 'far first field': 1 },
       modbus: { 'far first field': 1 },
+      oilgas: { 'far first field': 1 },      // 6.6: tool row and four answers stand before the readings, as on flowline
       oilipr: { 'far first field': 1 },
       welldyn: { 'far first field': 1 },      // as for wts: the bar of a running model stands before the values
       wellos: { 'far first field': 1 },
