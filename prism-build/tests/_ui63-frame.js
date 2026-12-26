@@ -1,7 +1,8 @@
 // Test pages for the page kit (29-ui-kit.js): the tests build a small frame on the real Flowline page from its own inputs, as a lane does it
 // (docs/UI-PLAN.md 3.5, 3.6; docs/ui63/frame-flow.js is the full trial). The harness knows no CSS and no sizes: nothing here needs a width.
 'use strict';
-const go = (app, r) => { app.hook.nav(r); app.flush(300); };
+// 6.6: Flowline has its own frame now (WTS_pageKit); these tests are about the kit under it, so the page stands here as it draws itself
+const go = (app, r) => { const P = app.win.WTS_pageKit, m = P && P.mount; if (P && r === 'flowline') P.mount = () => null; try { app.hook.nav(r); } finally { if (P) P.mount = m; } app.flush(300); };
 const mk = (app, t, c, h) => { const e = app.win.document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
 // opens Flowline (calculated) and gives {root, bar, top, strip, body, res, cards, fg(id)}: bar and strip on top, every card in a pane, results at the right
 function frame(app, o) {

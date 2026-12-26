@@ -1525,9 +1525,12 @@
                 })) + '</div>';
         }
 
+        // 6.6: the chart one looks at (fl_view) shows the part that is picked; the two of the report are drawn beside it, whole, whatever is picked
+        var kit = _frame(), tab = function (t) { return kit ? ' data-wts-pane="' + t + '"' : ''; };
         h += '<div class="rbox"><div class="rbox-title">Pressure vs Distance</div>' +
-            '<div class="chart-wrap"><canvas id="fl_chart" width="600" height="320"></canvas></div>' +
-            (f && !f.lost ? '<div class="chart-wrap"><canvas id="fl_chart2" width="600" height="260"></canvas></div>' : '') +
+            (kit ? '<div class="chart-wrap rp-skip" data-wts-pane="well"><div id="fl_part" data-rp-nosnap></div><canvas id="fl_view" width="600" height="320"></canvas></div>' : '') +
+            '<div class="chart-wrap' + (kit ? ' wts-pane-off" aria-hidden="true' : '') + '"><canvas id="fl_chart" width="600" height="320"></canvas></div>' +
+            (f && !f.lost ? '<div class="chart-wrap"' + tab('flare') + '><canvas id="fl_chart2" width="600" height="260"></canvas></div>' : '') +
             _note('Beggs &amp; Brill (Payne) with Standing, DAK and Lee-Gonzalez-Eakin properties. The gas PCV holds the ' +
                 'separator pressure: the well line is marched back from it to the choke outlet and the choke takes WHP − P2 ' +
                 '(critical at p2/p1 ≤ 0.588 gas–liquid). The flare line is marched back from the tip (1 atm + tip drop) to ' +
@@ -1556,18 +1559,60 @@
         }
         ds.push({ label: 'Separator pressure', color: '#3fb950', points: false, width: 1, dash: [6, 4], data: [pt(0, r.psep), pt(L0, r.psep)] });
         if (r.choke && !r.choke.deliver) ds.push({ label: 'Wellhead pressure (too low)', color: '#f85149', points: false, width: 1, dash: [4, 4], data: [pt(0, r.pwh), pt(L0, r.pwh)] });
-        try {
-            draw(cv, ds, { xLabel: 'Distance from the choke outlet (' + _lab('length', 'ft') + ')', yLabel: 'Pressure (' + _lab('pressureG', 'psig') + ')', xMin: 0, xDec: 0, yDec: 0 });
-        } catch (e) { /* chart is cosmetic */ }
+        var opt = { xLabel: 'Distance from the choke outlet (' + _lab('length', 'ft') + ')', yLabel: 'Pressure (' + _lab('pressureG', 'psig') + ')', xMin: 0, xDec: 0, yDec: 0 };
+        try { _sized(cv, function (c) { draw(c, ds, opt); }); } catch (e) { /* chart is cosmetic */ }
+        _drawView(r, ds, opt, draw);
         var cv2 = _byId('fl_chart2');
         if (!cv2 || !f || f.lost) return;
         var d2 = [{ label: 'Flare line, downstream of the PCV', color: '#58a6ff', points: false, width: 2,
             data: f.profile.map(function (q) { return pt(q.x, q.p); }).concat(f.pOut > f.pEnd + 1e-9 ? [pt(f.length, f.pEnd)] : []) },
         { label: 'Flare tip back-pressure', color: '#d29922', points: false, width: 1, dash: [6, 4], data: [pt(0, f.pEnd), pt(f.length, f.pEnd)] }];
-        try {
-            draw(cv2, d2, { xLabel: 'Distance from the PCV outlet (' + _lab('length', 'ft') + ')', yLabel: 'Flare line pressure (' + _lab('pressureG', 'psig') + ')', xMin: 0, yMin: 0, xDec: 0, yDec: 1 });
-        } catch (e) { /* chart is cosmetic */ }
+        var o2 = { xLabel: 'Distance from the PCV outlet (' + _lab('length', 'ft') + ')', yLabel: 'Flare line pressure (' + _lab('pressureG', 'psig') + ')', xMin: 0, yMin: 0, xDec: 0, yDec: 1 };
+        try { _sized(cv2, function (c) { draw(c, d2, o2); }); } catch (e) { /* chart is cosmetic */ }
     }
+    // ── the form of the page (6.6: WTS_pageKit, docs/UI-PLAN.md chapter 5) ──
+    var PART = 'choke';                                       // what the chart on the page shows: line | choke | flare
+    function _frame() { return G.WTS_pageKit && G.WTS_pageKit.get ? G.WTS_pageKit.get('flowline') : null; }
+    function _sized(cv, fn) { if (G.WTS_pageKit && G.WTS_pageKit.chart) G.WTS_pageKit.chart(cv, fn); else fn(cv); }
+    function _drawView(r, ds, opt, draw) {
+        var cv = _byId('fl_view'), host = _byId('fl_part'); if (!cv || !host || !G.WTS_ui) return;
+        var show = function () {
+            var first = PART === 'line' && r.choke && r.choke.deliver ? Object.assign({}, ds[0], { data: ds[0].data.slice(1) }) : ds[0], l = [first].concat(ds.slice(1).filter(function (d) { return PART === 'flare' || !/flare line/.test(d.label); }));
+            _sized(cv, function (c) { draw(c, l, opt); });
+        };
+        G.WTS_ui.seg(host, { label: 'What the chart shows', small: true, value: PART, items: [{ id: 'line', label: 'Line only' }, { id: 'choke', label: 'With choke' }, { id: 'flare', label: 'With flare', why: r.flare ? null : 'No gas goes to the flare' }], onPick: function (k) { PART = k; show(); var F = _frame(); if (F) F.after(); } });
+        show();
+    }
+    function _answers(F) {
+        var R = G.WTS_state && G.WTS_state.flowline && G.WTS_state.flowline.result, ok = !!(R && R.ok), w = ok ? R.well : null, ero = w ? Math.max.apply(null, w.segments.map(function (s) { return +s.eroMax || 0; })) : null, n = F.count || {}, ch = ok ? R.choke : null;
+        return [{ label: 'P after choke', value: ok ? F.val('Required pressure') : '—', open: 'well' },
+            { label: 'Choke', value: !ch ? '—' : !ch.deliver ? 'Cannot deliver' : ch.critical ? 'Critical' : 'Subcritical', st: !ch ? null : !ch.deliver ? 'bad' : ch.critical ? 'ok' : 'warn', open: 'well' },
+            { label: 'Line pressure drop', value: ok ? F.val('Pressure drop, choke') : '—', open: 'well' },
+            { label: 'Highest erosional ratio', value: ero == null ? '—' : _fmt(ero, 2), st: ero == null ? null : ero > 1 ? 'bad' : 'ok', open: 'well' },
+            { label: 'Flare header P', value: ok ? F.val('Pressure at the PCV outlet') : '—', open: 'flare' },
+            { label: 'Checks', value: !ok ? '—' : n.bad ? n.bad + ' not right' : n.warn ? n.warn + ' to look at' : 'all right', st: !ok ? null : n.bad ? 'bad' : n.warn ? 'warn' : 'ok', open: F.saysBy && !(F.saysBy.well || []).some(function (x) { return x.st !== 'ok'; }) && (F.saysBy.flare || []).some(function (x) { return x.st !== 'ok'; }) ? 'flare' : 'well' }];
+    }
+    var LH = function (k) { return function (g) { return g[k]; }; };
+    var FORM = {
+        res: ['fl_res'], width: '430px', out: '440px',
+        tabs: [{ id: 'well', label: 'Well line' }, { id: 'flare', label: 'Flare line' }, { id: 'fluid', label: 'Fluid and heat' }],
+        strip: { title: 'Stream & Conditions', keys: ['fl_pwh', 'fl_qg', 'fl_psep'], cells: [['fl_pwh', 'WHP', 50], ['fl_qg', 'Gas', 0.5], ['fl_qo', 'Oil', 100], ['fl_qw', 'Water', 100], ['fl_t0', 'T choke', 5], ['fl_psep', 'Sep P', 10], ['fl_t1', 'Arrival T', 5]] },
+        answers: _answers,
+        left: [{ tab: 'well', card: 'Segments: Choke', add: 'Add segment', paste: true, what: 'segments' },
+            { tab: 'flare', card: 'Segments: Gas PCV', add: 'Add segment', paste: true, what: 'segments' }, { tab: 'flare', card: 'Flare System', note: 'About these values' },
+            { tab: 'fluid', head: 'Fluids', ids: ['fl_api', 'fl_sgg', 'fl_sgw'] }, { tab: 'fluid', head: 'Pipe and method', ids: ['fl_rough', 'fl_payne', 'fl_accel', 'fl_tmode'] }, { tab: 'fluid', card: 'Heat Loss', side: 'right', cols: 2, fw: 72, uw: 84 }],
+        echo: ['Wellhead pressure, upstream', 'Separator operating pressure', 'Temperature model', 'Separator gas to the flare', 'PCV inlet: separator pressure', 'Minimum design metal temperature'],
+        gate: [{ card: 'Heat Loss', on: function () { return _str('fl_tmode') === 'heat'; }, why: 'Counts only with the temperature model “Coupled P–T march”.' }],
+        right: { well: ['Line Summary', 'Pressure vs', { box: 'Segments: Choke', wide: true }], flare: ['Gas PCV and', 'Pressure vs', { box: 'Segments: PCV', wide: true }], fluid: ['Inlet Conditions'] },
+        tables: [{ box: 'Segments: Choke', cols: [0, 6, 7, 11, 12, 13] }, { box: 'Segments: PCV', cols: [0, 4, 5, 9, 10, 11, 12] }],
+        short: { fl_accel: 'Acceleration term (well line)', fl_psvset: 'Separator PSV set pressure', fl_xt: 'PCV factor xT (valve data)', fl_jt: 'Joule–Thomson along the line' },
+        bar: {
+            take: { sim: { fl_pwh: 'whp', fl_qg: 'gas', fl_qo: 'oil', fl_qw: 'water', fl_t0: 't2', fl_psep: 'psep', fl_t1: 'tarr', fl_sgg: 'sg', fl_api: 'api' }, sheet: { fl_pwh: 'whp', fl_qg: 'gas', fl_qo: 'oil', fl_qw: 'water', fl_psep: 'psep' },
+                lineheat: { label: 'Line Heat Loss', hint: 'the two temperatures', why: 'No result there yet', get: function () { var s = G.WTS_state && G.WTS_state.lineheat; return s && s.ok ? s : null; }, map: { fl_t0: LH('tIn'), fl_t1: LH('tArr') } } },
+            send: [{ to: 'lineheat', label: 'Line Heat Loss', hint: 'rates, gravities, WHP', map: { lh_qo: '#fl_qo', lh_qw: '#fl_qw', lh_qg: '#fl_qg', lh_api: '#fl_api', lh_sgg: '#fl_sgg', lh_sgw: '#fl_sgw', lh_p0: '#fl_pwh' } }],
+            more: function (F) { var all = !!F.all['Segments: Choke']; return [{ label: 'All columns of the segment tables', checked: all, view: true, run: function () { F.all['Segments: Choke'] = F.all['Segments: PCV'] = !all; F.after(); } }]; }
+        }
+    };
 
     function _calcImpl() {
         var root = _byId('fl_root');
@@ -1682,6 +1727,7 @@
                 if (e && e.target && /^fl_/.test(e.target.id || '')) G.calcFlowline();
             });
         }
+        if (G.WTS_pageKit && root) G.WTS_pageKit.mount('flowline', root, FORM);
         G.calcFlowline();
     }
     G.renderFlowline = render;

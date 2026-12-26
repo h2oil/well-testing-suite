@@ -44,6 +44,7 @@
 //   • 48-calc-help-utilities
 //   • 48-calc-help-welltest
 //   • 48-calc-help-wpcourse
+//   • 48-calc-pagekit
 //   • 48-calc-perfkit
 //   • 48-calc-wellbore
 //   • 48-calc-wellkill
@@ -16255,6 +16256,450 @@ pipesz: {
 })();
 
 // ─── END 48-calc-help-wpcourse ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-pagekit ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════════════
+// WTS — Round-9 helper module (no page): WTS_pageKit — one frame for the many small pages (release 6.6, docs/UI-PLAN.md chapter 5 and its guide at the
+// end). A page draws itself as it always did; its last line hands the drawing and a short table to mount(). The frame MOVES the fields, labels, buttons and
+// result boxes that are there into the form of the page kit (29-ui-kit.js). It writes none of them again: ids, labels, listeners, unit tags, autosave and
+// the rows of the report stay. Nothing in here calculates, and without this file every page looks and works as before.
+//
+//   mount(route, el, table) → F     el = #pgBody (a page of the host) or the root element of a plug-in page; the table is explained in the guide
+//   get(route)                      the frame of the page that is open: F.val(row, box) F.tab(id) F.open(dialog) F.run() F.after() F.lost
+//   units({id: [quantity, stored]}) fields that store °C, m, m/s and show the unit of the header
+//   chart(canvas, draw)             draws a chart at the size of its box: free height of the page, density of the screen; draws it again when that changes
+//   pasteGrid(table, {what})        a block of cells from a spreadsheet, from the focused cell to the right and down; one calculation; Undo
+//   copyTable(table, words)         the cells as text, for a spreadsheet
+//   isLive(route) · first() · typing()   asked by the host: does the page calculate by itself, is this its first run (writes nothing), is an entry open
+// Shared with the three pages of 48-calc-perfkit.js by calling it (WTS_perfkit): tool row, menus, keys of a field, exact way back, chart size.
+// ════════════════════════════════════════════════════════════════════
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis, D = G.document || null;
+    function $(id) { return D && D.getElementById ? D.getElementById(id) : null; }
+    function UI() { return G.WTS_ui || null; }
+    function K() { return G.WTS_perfkit || null; }
+    function U() { return G.WTS_units || null; }
+    function each(l, f) { [].forEach.call(l || [], f); }
+    function list(l) { return [].slice.call(l || []); }
+    function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    function mk(t, c, h) { var e = D.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; }
+    function words(e) { return e ? String(e.textContent || '').replace(/\s+/g, ' ').trim() : ''; }
+    function canon(fn) { var u = U(); return u && u.runCanonical ? u.runCanonical(fn) : fn(); }
+    function shown(e) { var u = U(); return u && u.displayValue ? u.displayValue(e) : String(e.value); }
+    function off(e) { e.classList.add('wts-pane-off'); e.setAttribute('inert', ''); e.setAttribute('aria-hidden', 'true'); }
+    function begins(e, t) { return words(e).toLowerCase().indexOf(String(t).toLowerCase()) === 0; }
+    function person(e) { return !!(e.isTrusted || (e.detail && e.detail.user)); }
+    function num(e) { return !!e && e.tagName === 'INPUT' && e.type === 'number'; }
+    var CTL = 'input,select,textarea';
+
+    var CSS = '.pgk{--wts-uw:54px}.pgk .wts-in,.pgk .wts-out{padding-top:0}.pgk [hidden]{display:none}' +
+        // the card that held fields and result together: it stays around both (the report hangs on it), the two sides are the boxes one sees
+        '.pgk .card.pgk-bare{padding:0;margin:0;border:0;background:none;box-shadow:none}' +
+        '.pgk .fg-head{font-size:11px;line-height:14px;font-weight:700;color:var(--accent);margin:8px 0 3px}.pgk .fg-head:first-child{margin-top:0}' +
+        '.pgk .wts-line>.fg-item>label[data-short]{font-size:0;line-height:0}.pgk .wts-line>.fg-item>label[data-short]::before{content:attr(data-short) "\\00a0";font-size:12px;line-height:13px}' +
+        '.pgk .wts-line>.fg-item.pgk-long{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}' +
+        '.pgk .wts-line>.fg-item>span:not(.wts-u):not(.wts-u0){font-size:11px!important;line-height:1.35;color:var(--text2)!important;margin:0 0 2px}' +
+        // folds inside the card of the fields: a line across it, no box in a box
+        '.pgk .pgk-box>.wts-fold{margin:6px -12px 0;border-width:1px 0 0;border-radius:0;background:none}.pgk .pgk-box>.wts-fold+.wts-fold{margin-top:0}.pgk .pgk-box>.wts-fold:last-child{margin-bottom:-8px}.pgk .wts-fold.is-marked .wts-fold-v{color:var(--yellow)}' +
+        '.pgk .wts-fold-p>.btn-row,.pgk .pgk-box>.btn-row{margin:6px 0 2px}.pgk .wts-fold-p>.card{margin:0;padding:0;border:0;background:none}' +
+        // results
+        '.pgk .cols-2.pgk-flat{display:contents}.pgk .rbox{overflow-wrap:break-word;break-inside:avoid}.pgk .wts-out .rrow .rl{min-width:36%}.pgk .wts-out .rrow{padding:2.5px 0;gap:10px}.pgk .wts-out .rrow .rv{text-align:right;font-size:12.5px;font-family:inherit;font-variant-numeric:tabular-nums}.pgk .wts-out .rrow .rv.pgk-n{white-space:nowrap;flex:none}.pgk .wts-out.is-slide{overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;box-sizing:border-box}.pgk .wts-in>.card>.wts-fold{margin:6px 0 0}.pgk .wts-out .rbox-title{margin-bottom:4px;font-size:12.5px;display:flex;align-items:center;gap:8px}' +
+        '.pgk-flex{display:flex;flex-wrap:wrap;align-items:flex-start;margin:0 -4px}.pgk-flex>*{flex:1 1 250px;min-width:0;box-sizing:border-box;order:var(--pgk-o,90)}.pgk .pgk-flex>*{margin:0 4px 8px}.pgk .pgk-flex>.pgk-wide{flex-basis:calc(100% - 8px)}.pgk .pgk-flex>.wts-pane-off{flex:0 0 calc(100% - 8px);order:99}.main[data-w=s] .pgk .pgk-flex>*{flex-basis:calc(100% - 8px)}' +
+        '.pgk .pgk-res>.val-error{flex-basis:100%}.pgk .val-error li.is-go{cursor:pointer;text-decoration:underline}' +
+        '.pgk .pgk-say{margin:0 0 8px}.pgk .pgk-say:empty{display:none}.pgk .pgk-l{font-size:12.5px;line-height:1.4;padding:1px 0 3px;max-width:110ch}.pgk .pgk-say .wts-fold{margin:2px 0 0;border:0;background:none}.pgk .pgk-say .wts-fold-b{min-height:26px;padding:0}.pgk .pgk-say .wts-fold-t{font-weight:500;color:var(--text2)}.pgk .pgk-say .wts-fold-p{padding:0 0 0 13px}' +
+        '.pgk .rbox .wts-fold{margin:8px 0 0}.pgk .wts-fold-p>div{margin-top:4px!important}.pgk .info-bar{font-size:12px;line-height:1.4}' +
+        '.pgk .chart-wrap{margin:0 0 8px;padding:6px;overflow:hidden}.pgk .chart-wrap:last-child{margin-bottom:0}.pgk .chart-wrap>canvas[style]{display:block;max-width:none;margin:0}' +
+        '.pgk .pgk-scroll{overflow:auto;max-width:100%}.pgk .pgk-scroll .dtable th{position:sticky;top:0;background:var(--bg2);z-index:1}.pgk .dtable th{text-transform:none;letter-spacing:0;font-size:11px;white-space:normal;vertical-align:bottom}.pgk .pgk-x{display:none}.pgk .pgk-col{margin-left:auto;min-height:0;height:24px;padding:0 8px;font-size:11.5px}' +
+        '.pgk .rrow.has-give{flex-wrap:wrap}.pgk .pgk-give{display:flex;gap:4px;flex:1 1 100%;justify-content:flex-end;margin-top:-6px;padding-bottom:2px}.pgk .pgk-give>button{height:24px;min-height:0;padding:0 7px;font-size:11.5px}' +
+        '.pgk .pgk-pale .fg{opacity:.62}.pgk .pgk-why{font-size:12px;line-height:1.35;color:var(--yellow);margin:0 0 5px}.pgk .pgk-why:empty{display:none}.pgk .pgk-wait{font-size:12.5px;color:var(--text2);padding:4px 0}' +
+        // tables with fields
+        '.pgk .pgk-t{table-layout:auto;width:100%}.pgk .pgk-t .pgk-name{width:36%;min-width:124px}.pgk .pgk-t :is(td,th){padding:1px 5px 1px 0;font-size:12px}.pgk .pgk-t :is(input,select){width:100%;min-width:0;height:26px;padding:2px 6px;font-size:13px;box-sizing:border-box}.pgk .pgk-t input[type=number]{min-width:58px}.pgk .pgk-add{margin-top:5px;height:28px;min-height:0}' +
+        // layout B: small calculators, one card each, two abreast
+        '.pgk-cards{columns:var(--pgk-n,2) 420px;column-gap:10px}.pgk-cards>.card{break-inside:avoid;margin:0 0 10px;padding:8px 12px 6px}.pgk-cards .card-title{margin-bottom:4px}.pgk-cards .wts-io{--wts-in:215px;--wts-out:225px;gap:0 14px}.pgk-cards .wts-io>.wts-out{flex-grow:1.35}.pgk-cards .info-bar{margin:0 0 4px;padding:0;border:0;background:none;font-size:11.5px;color:var(--text2)}.pgk-cards .rbox{margin:0;padding:0;border:0;background:none}.pgk-cards .fg.wts-line{--wts-fw:80px;--wts-uw:44px}.pgk .pgk-cards .wts-out .rrow .rv{font-size:12px}' +
+        '.pgk .pgk-dlg .card{margin:0;padding:0;border:0;background:none}.pgk .pgk-dlg .wts-take{width:560px}' +
+        '@media (pointer:coarse){.pgk .pgk-give>button,.pgk .pgk-col,.pgk .pgk-add{height:36px}.pgk .pgk-give{gap:6px}.pgk .pgk-t :is(input,select){height:36px;font-size:16px}.pgk .pgk-say .wts-fold-b{min-height:36px}}';
+    function css() {
+        if (!D || !D.head || !D.createElement || $('wts_pagekit_css')) return;
+        var s = D.createElement('style'); s.id = 'wts_pagekit_css'; s.textContent = CSS; D.head.appendChild(s);
+    }
+
+    var CUR = null, FIRST = false;                    // the frame of the page that is open; its first run is going on
+
+    // ── small readers ────────────────────────────────────────────────
+    function titleOf(b) { var t = b && b.querySelector ? b.querySelector('.card-title,.rbox-title') : null; return t && t.closest('.card,.rbox') === b ? t : null; }
+    function bare(e) { var c = e.cloneNode(true); each(c.querySelectorAll('button,' + CTL + ',.wts-u0'), function (n) { n.remove(); }); return words(c); }
+    // the name of a field without its unit, for messages
+    function nameOf(e) {
+        var i = e.closest('.fg-item'), l = i && i.querySelector('label'); if (l) return l.getAttribute('data-short') || words(l).replace(/\s*\([^()]*(?:\([^()]*\)[^()]*)*\)\s*$/, '');
+        var td = e.closest('td'), tb = td && td.closest('table'), h = tb && tb.rows[0] && tb.rows[0].cells[td.cellIndex]; return h ? words(h).replace(/\s*\([^()]*\)\s*$/, '') : 'This field';
+    }
+    // the fields of the page as they stood under their headings: the report goes on printing them there (WTS_rpOrder, 29-ui-kit / 3.15)
+    function order(root) {
+        var out = [], by = [];
+        each(root.querySelectorAll('.fg-item,table'), function (f) {
+            if (f.closest('.rp-skip') || f.closest('[id$="_res"]') || (f.tagName !== 'TABLE' && f.closest('table'))) return;
+            var c = f.querySelector(CTL), b = f.closest('.card,.rbox'); while (b && root.contains(b) && !titleOf(b)) b = b.parentElement && b.parentElement.closest('.card,.rbox');
+            if (!c || !b || !root.contains(b) || !titleOf(b)) return;
+            var x = by.filter(function (y) { return y.b === b; })[0]; if (!x) { x = { b: b, o: { title: bare(titleOf(b)), ids: [] } }; by.push(x); out.push(x.o); }
+            if (f.tagName !== 'TABLE' && c.id) x.o.ids.push(c.id);
+        });
+        out.merge = true;                             // notes of such a card that are left alone under its heading stay with its fields (collectPageReport)
+        return out;
+    }
+
+    // ── limits of a field, in words ──────────────────────────────────
+    // rule: [name, lowest, highest, unit word, {above, blank}] as in WTS_perfkit, in the unit that is stored. Without one the min / max of the field itself count.
+    function why(e, rule) {
+        var u = U(), cat = e.getAttribute('data-wts-unit-cat'), side = cat && u && u.shownSystem ? u.shownSystem(cat) : cat && u && u.getSystem() === 'metric' ? 'metric' : 'imperial', s = String(shown(e)).trim();
+        if (rule && isFinite(rule[1]) && isFinite(rule[2]) && side !== 'field' && K()) return K().why(e, rule);
+        if (e.validity && e.validity.badInput) return (rule ? rule[0] : nameOf(e)) + ' needs a number';
+        if (s === '') return '';                      // an empty field is for the calculation to say
+        var lo = rule ? rule[1] : parseFloat(e.getAttribute('min')), hi = rule ? rule[2] : parseFloat(e.getAttribute('max')), o = (rule && rule[4]) || {}, v = parseFloat(s), x = side === 'imperial' ? v : u.convertCategory(v, cat, side, 'imperial');
+        if (!isFinite(v)) return (rule ? rule[0] : nameOf(e)) + ' needs a number';
+        var low = isFinite(lo) && (o.above ? !(x > lo) : x < lo - 1e-9 * Math.max(1, Math.abs(lo))), high = isFinite(hi) && x > hi + 1e-9 * Math.max(1, Math.abs(hi)); if (!low && !high) return '';
+        var un = cat && u ? u.label(cat) : (rule && rule[3]) || '', w = function (y) { var z = side === 'imperial' ? y : u.convertCategory(y, cat, 'imperial', side); return (K() ? K().fmt(z) : String(z)) + (un ? ' ' + un : ''); }, n = rule ? rule[0] : nameOf(e);
+        return isFinite(lo) && isFinite(hi) ? n + ' goes from ' + w(lo).replace(' ' + un, '') + ' to ' + w(hi) : low ? n + (o.above ? ' has to be above ' + w(lo) : ' has to be ' + w(lo) + ' or more') : n + ' has to be ' + w(hi) + ' or less';
+    }
+
+    // ── values that go from page to page ─────────────────────────────
+    function textOf(id, v) {                          // a stored value as the field shows it
+        var e = $(id), u = U(), c = e && e.getAttribute('data-wts-unit-cat'); if (v == null || v === '') return '';
+        if (e && e.tagName === 'SELECT') { var o = list(e.options).filter(function (x) { return x.value === String(v); })[0]; return o ? words(o) : String(v); }
+        var x = c && u ? u.format(+v, c) : { value: +v, label: '' }, f = K() ? K().fmt(x.value) : String(x.value); return f + (x.label ? ' ' + x.label : '');
+    }
+    function stored(id) { var e = $(id), v = ''; canon(function () { v = e ? String(e.value) : ''; }); return v; }
+    function row(id, v) {
+        var e = $(id), l = e && e.closest('.fg-item') && e.closest('.fg-item').querySelector('label'), isList = e && e.tagName === 'SELECT'; if (!isList && v != null && isFinite(+v) && v !== '') v = Number((+v).toPrecision(7)); else if (!isList) v = null;
+        return { id: id, label: l ? words(l).replace(/\s*\([^()]*(?:\([^()]*\)[^()]*)*\)\s*$/, '') : nameOf(e), now: textOf(id, stored(id)), next: v == null ? '' : textOf(id, v), value: e && v != null ? v : null };
+    }
+    function rowsOf(map, get) { return Object.keys(map).map(function (id) { var m = map[id], v; try { v = typeof m === 'function' ? m(get) : get[m]; } catch (e) { v = null; } return $(id) ? row(id, v) : null; }).filter(Boolean); }
+    // two sources many pages share, in Field units (rates in STB/d, MMSCFD and Mscf/d; pressures psig; °F)
+    var SHARED = {
+        sim: { label: 'Well Test Simulator', hint: 'steady results', why: 'Open the simulator once: it has no result yet',
+            get: function () { var L = G.WTS_lastCalc, i = L && L.inputs, s = L && L.segs; if (!i || !s || !s.length) return null; var a = s[2] || {}, b = s[3] || {};
+                return { gas: i.Qg, gasM: i.Qg * 1000, oil: i.Qo, water: i.Qw, sg: i.SGg, api: i.API, whp: i.Pwh, wht: i.Twh, psep: i.Psep, p2: a.P0, t2: a.T0, tarr: b.Tout, bean: i.bean }; } },
+        // the readings of the last period; pressures and temperatures from its last row that has them
+        sheet: { label: 'Test Data Sheet', hint: 'last period', why: 'The Test Data Sheet has no period with rates',
+            get: function () { var T = G.WTS_testlog, r = null, l = []; try { r = T && T.periods ? T.periods() : null; } catch (e) { r = null; } l = r && r.periods ? r.periods : r || []; var p = list(l).filter(function (x) { return x && x.rates && (x.rates.oil_stbd != null || x.rates.gas_mscfd != null); }).pop(); if (!p) return null;
+                var q = p.rates, a = p.sepAtSample || {}, m = {}, S = G.WTS_testlog_page, R = []; try { R = S && S.state ? S.state().rows : []; } catch (e) { R = []; } (p.rows || []).forEach(function (i) { var x = R[i]; if (x) ['whp_psig', 'wht_F', 'sep_psig', 'sep_F', 'dsc_psig'].forEach(function (k) { if (x[k] != null && x[k] !== '' && isFinite(+x[k])) m[k] = +x[k]; }); });
+                return { name: p.id, gas: q.gas_mscfd == null ? null : q.gas_mscfd / 1000, gasM: q.gas_mscfd, oil: q.oil_stbd, water: q.water_bwpd, psep: a.sep_psig != null ? a.sep_psig : m.sep_psig, tsep: a.sep_F != null ? a.sep_F : m.sep_F, whp: m.whp_psig, wht: m.wht_F }; } }
+    };
+    function sources(route, take) {                   // take: {sim: {field: value name}, sheet: {…}, other: {label, hint, why, get, map, done}}
+        var T = G.WTS_takeFrom; if (!T || !take || take === true) return;
+        Object.keys(take).forEach(function (k) {
+            var own = take[k], S = SHARED[k] || own, map = SHARED[k] ? own : own.map, get = function () { try { return S.get(); } catch (e) { return null; } };
+            T.register({ id: route + '_' + k, label: S.label, hint: S.hint, to: [route], ready: function () { var g = get(); return g ? { ok: true, when: g.name || '' } : { ok: false, why: S.why || 'No result there yet' }; },
+                rows: function () { return rowsOf(map, get() || {}); }, done: own.done });
+        });
+    }
+    // the values another page has stored, in Field units: saved('orifice') → {op_D: '4.026', …}
+    function saved(route) { try { var r = JSON.parse(G.localStorage.getItem('wts_page_' + route) || 'null'); return (r && r.f) || {}; } catch (e) { return {}; } }
+    // to: {to: route, label, hint, map: {field there: '#field here' | function (F)}, why: function (F) → text, open: function after the page stands}
+    function sendRow(F, s) {
+        var w = s.why ? s.why(F) : ''; if (s.run) return { label: s.label, hint: s.hint, why: w || null, run: function () { s.run(F); } };
+        return { label: s.label, hint: s.hint, why: w || null, run: function () {
+            var v = {}; Object.keys(s.map).forEach(function (id) { var m = s.map[id]; v[id] = typeof m === 'function' ? m(F) : $(m.slice(1)) && $(m.slice(1)).value !== '' ? stored(m.slice(1)) : null; });
+            if (typeof G.WTS_nav !== 'function') return; G.WTS_nav(s.to); if (s.open) s.open();
+            UI().take({ title: 'From ' + F.title, from: F.title, rows: Object.keys(v).filter(function (id) { return $(id); }).map(function (id) { return row(id, v[id]); }), done: s.done });
+        } };
+    }
+
+    // ── the frame ────────────────────────────────────────────────────
+    function mount(route, el, T) {
+        if (!D || !el || !el.querySelectorAll || !UI() || !K() || typeof G.WTS_panes !== 'function') return null;
+        var plug = el.id !== 'pgBody', F = { route: route, table: T, live: T.live || null, charts: [], all: {}, dlg: {}, lost: [], title: words($('pgTitle')) || route, form: T.form || 'A' }; css();
+        var ord = order(el), given = (T.live || []).map(function (x) { return x[1]; }).concat(T.res || []), cards = list(el.querySelectorAll('.card')).filter(function (c) { return !c.closest('.rp-skip'); }), ids = list(el.querySelectorAll(CTL)).filter(function (e) { return e.id; });
+        if (T.units) units(T.units);
+        var root = plug ? el : mk('div'), old = list(el.childNodes); if (!plug) root.id = 'pgk_' + route; root.classList.add('pgk'); if (!root.hasAttribute('data-help')) root.setAttribute('data-help', T.help || route); F.root = root;
+        if (F.live) root.setAttribute('data-no-stale', '');        // it calculates at once: nothing on it is ever out of date
+        var closed = mk('div', 'rp-skip'); off(closed);            // the old buttons: a script, a test or a recipe of the help can still press them
+        var hold = mk('div'); old.forEach(function (n) { hold.appendChild(n); });
+        function cardBy(t) { return cards.filter(function (c) { return titleOf(c) && begins(titleOf(c), t); })[0] || null; }
+        function find(q) { return q && q.nodeType ? q : /^[#.\[]/.test(q) ? hold.querySelector(q) || root.querySelector(q) : cardBy(q); }
+        F.res = given.map(function (id) { return hold.querySelector('#' + id); }).filter(Boolean); F.res.forEach(function (r) { r.classList.add('pgk-res'); r.setAttribute('aria-live', 'off'); });
+
+        // top: tool row, driving values, answers
+        var top = mk('div', 'wts-top'), id = 'pgk_' + route, B = T.bar, bar = null;
+        if (B || T.tabs) {
+            B = B || {}; sources(route, B.take); id = B.id || id; top.innerHTML = K().bar({ id: id, imp: !!B.imp, take: !!B.take, send: !!B.send, more: !!B.more, say: B.say || '' }); bar = top.firstChild;
+            if (T.tabs && !B.imp && !B.say) { var gone = bar.querySelector('#' + id + '_kind'); if (gone) gone.remove(); }
+            (B.tools || []).forEach(function (t) { var b = mk('button', 'wts-b' + (t.main ? ' wts-b--main' : '')); b.type = 'button'; b.id = t.id; b.textContent = t.label; if (t.brief) { b.setAttribute('data-brief', t.brief); b.setAttribute('data-long', t.label); } if (t.title) b.title = t.title; if (t.more) b.setAttribute('data-more', ''); b.addEventListener('click', function () { t.run(F, b); }); bar.insertBefore(b, bar.querySelector('.wts-sp')); });
+        }
+        if (T.strip) {
+            var st = mk('div', 'card wts-strip', '<div class="card-title wts-vh">' + esc(T.strip.title || 'Driving values') + '</div>'); st.setAttribute('data-help', T.strip.help || 'strip'); F.stripEl = st;
+            T.strip.cells.forEach(function (c) { var e = hold.querySelector('#' + c[0]), f = e && e.closest('.fg-item'); if (!f) { F.lost.push(c[0] + ' (strip)'); return; } var l = f.querySelector('label'); if (l && c[1]) l.setAttribute('data-short', c[1]); if (c[2]) e.setAttribute('data-inc', c[2]); st.appendChild(f); }); top.appendChild(st);
+        }
+        if (T.answers) { F.ans = mk('div', 'wts-ans rp-skip'); top.appendChild(F.ans); }
+
+        // a group of one-line fields
+        function group(ids2, n) { var g = mk('div', 'fg wts-line'); if (n) g.style.setProperty('--wts-n', n); ids2.forEach(function (i) { var e = hold.querySelector('#' + i), f = e && e.closest('.fg-item'); if (!f) { F.lost.push(i); return; } if (T.short && T.short[i]) { var l = f.querySelector('label'); if (l) l.setAttribute('data-short', T.short[i]); } g.appendChild(f); }); return g; }
+        function button(q) { var b = hold.querySelector(q), r = mk('div', 'btn-row'); if (b) r.appendChild(b); return r; }
+        function fold(title, inner, o) { var s = mk('section', 'wts-fold', '<button type="button" class="wts-fold-b"><span class="wts-fold-t">' + esc(title) + '</span><span class="wts-fold-v"></span></button><div class="wts-fold-p"></div>'); each(inner, function (x) { s.lastChild.appendChild(x); }); F.folds.push({ el: s, o: o || {}, api: null }); return s; }
+        F.folds = [];
+        function box(items, into) {                   // items of the table → one card with heads, one-line fields, buttons and folds
+            items.forEach(function (it) {
+                if (it.head) { var h = mk('div', 'fg-head', esc(it.head)); h.setAttribute('role', 'heading'); h.setAttribute('aria-level', '3'); if (!it.fold) into.appendChild(h); }
+                var part = []; if (it.ids) part.push(group(it.ids, it.cols)); if (it.btn) part.push(button(it.btn)); if (it.el) { var x = find(it.el); if (x) part.push(x); }
+                if (it.fold) into.appendChild(fold(it.fold, part, { key: route + '_' + (it.key || it.ids[0]), ids: it.ids, mark: it.mark, open: it.open, help: it.help })); else part.forEach(function (p) { into.appendChild(p); });
+            }); return into;
+        }
+        function inputTable(c, it) {                  // a table of fields: compact, its blank rows out of sight behind "+ Add …"
+            var t = c.querySelector('table'); if (!t) return; t.classList.add('pgk-t'); each(t.querySelectorAll(CTL), function (i) { i.style.minWidth = ''; i.style.width = ''; if (i.type === 'text' && i.closest('td')) i.closest('td').classList.add('pgk-name'); });
+            if (it.add) { var b = mk('button', 'wts-b pgk-add rp-skip', esc('+ ' + it.add)); b.type = 'button'; c.appendChild(b); F.rows.push({ t: t, b: b }); b.addEventListener('click', function () { var r = list(t.querySelectorAll('tr.wts-row-off'))[0]; if (r) { r.classList.remove('wts-row-off'); var f = r.querySelector(CTL); if (f) f.focus(); } rowsNow(true); }); }
+            if (it.paste) pasteGrid(t, { what: it.what });
+        }
+        F.rows = [];
+        function blank(r) { var c = list(r.querySelectorAll('input')).filter(function (i) { return i.type !== 'checkbox' && i.type !== 'hidden'; }); return c.length > 0 && c.every(function (i) { return shown(i) === ''; }); }
+        function rowsNow(keep) { F.rows.forEach(function (x) { var l = list(x.t.querySelectorAll('tbody tr')); if (!keep) l.forEach(function (r, i) { r.classList.toggle('wts-row-off', i > 0 && blank(r) && !(D.activeElement && r.contains(D.activeElement))); }); x.b.disabled = !l.some(function (r) { return r.classList.contains('wts-row-off'); }); x.b.title = x.b.disabled ? 'The table is full' : ''; }); }
+
+        var body;
+        if (F.form === 'B') {
+            // several small calculators: every card stays, its fields left and its result right inside it
+            body = mk('div', 'pgk-cards wts-body'); if (T.cols) body.style.setProperty('--pgk-n', T.cols);
+            (T.cards ? T.cards.map(find) : cards.filter(function (c) { return !(c.parentElement && c.parentElement.closest('.card')); })).forEach(function (c) {
+                if (!c) return; var r = c.querySelector('.pgk-res'), io = mk('div', 'wts-io'), a = mk('div', 'wts-in'), z = mk('div', 'wts-out'), spec = (T.card || {})[words(titleOf(c))] || {}; c.setAttribute('data-help', spec.help || T.help || route); body.appendChild(c);
+                each(list(c.querySelectorAll('.btn-row')), function (b) { shut(b); }); if (!r) return;
+                each(list(c.querySelectorAll('.fg')), function (g) { g.classList.add('wts-line'); a.appendChild(g); each(g.querySelectorAll(CTL), function (i) { var l = T.short && T.short[i.id] && i.closest('.fg-item').querySelector('label'); if (l) l.setAttribute('data-short', T.short[i.id]); }); });
+                if (spec.left) { var bx = mk('div', 'pgk-box'); box(spec.left, bx); a.insertBefore(bx, a.firstChild); each(list(a.querySelectorAll('.fg')), function (g) { if (!g.children.length) g.remove(); }); }
+                each(c.querySelectorAll('.pgk-keep'), function (b) { a.appendChild(b); }); io.appendChild(a); z.appendChild(r); io.appendChild(z); c.appendChild(io);
+            });
+        } else {
+            // one calculator: inputs left in one card, results right
+            body = mk('div', 'wts-io'); var inn = mk('div', 'wts-in'), out = mk('div', 'wts-out'), now = null, nowTab = null, side = [], host = F.res[0] && F.res[0].closest('.card'); F.out = out; F.inn = inn; if (T.width) body.style.setProperty('--wts-in', T.width); if (T.out) body.style.setProperty('--wts-out', T.out);
+            if (T.uw) root.style.setProperty('--wts-uw', T.uw + 'px');
+            (T.left || []).forEach(function (it) {
+                if (it.card !== undefined) { var c = cardBy(it.card); now = null; if (!c) { F.lost.push('card ' + it.card); return; } if (it.tab) c.setAttribute('data-wts-pane', it.tab); if (it.help) c.setAttribute('data-help', it.help); if (it.vh) titleOf(c).classList.add('wts-vh'); if (it.line !== false) each(c.querySelectorAll('.fg'), function (g) { g.classList.add('wts-line'); each(g.querySelectorAll(CTL), function (i) { var l = T.short && T.short[i.id] && i.closest('.fg-item') && i.closest('.fg-item').querySelector('label'); if (l) l.setAttribute('data-short', T.short[i.id]); }); }); each(c.querySelectorAll('.btn-row'), shut); if (it.note) { var txt = list(c.children).filter(function (x) { return x.tagName === 'DIV' && !x.matches('.card-title,.fg,.btn-row') && !x.querySelector(CTL + ',table'); }); if (txt.length) c.appendChild(fold(it.note, txt, { key: route + '_note' })); } if (it.cols) each(c.querySelectorAll('.fg'), function (g) { g.style.setProperty('--wts-n', it.cols); }); if (it.uw) c.style.setProperty('--wts-uw', it.uw + 'px'); if (it.fw) c.style.setProperty('--wts-fw', it.fw + 'px'); inputTable(c, it); if (it.side === 'right') side.push(c); else inn.appendChild(c); return; }
+                if (!now || nowTab !== (it.tab || null) || it.box) { now = mk('div', 'card pgk-box'); nowTab = it.tab || null; if (it.tab) now.setAttribute('data-wts-pane', it.tab); inn.appendChild(now); } if (it.help && !it.fold) now.setAttribute('data-help', it.help);
+                box([it], now);
+            });
+            side.forEach(function (c) { out.appendChild(c); });      // a card of fields that has more room beside the results
+            F.say = {}; (T.tabs || [{ id: '' }]).forEach(function (t) { var s = mk('div', 'pgk-say rp-skip'); s.setAttribute('data-no-persist', ''); if (t.id) s.setAttribute('data-wts-pane', t.id); F.say[t.id] = s; out.appendChild(s); });
+            F.res.forEach(function (r) { if (T.right) r.classList.add('pgk-flex'); else if (T.columns !== false) r.classList.add('wts-out--col'); out.appendChild(r); });
+            body.appendChild(inn); body.appendChild(out);
+            if (host) { titleOf(host).classList.add('wts-vh'); host.classList.add('pgk-bare', 'wts-body'); host.appendChild(body); body = host; } else body.classList.add('wts-body');
+        }
+        function shut(b) { var keep = (T.keep || []).filter(function (q) { return b.querySelector(q); }); if (keep.length) { var r = mk('div', 'btn-row pgk-keep'); keep.forEach(function (q) { r.appendChild(b.querySelector(q)); }); b.parentNode.insertBefore(r, b); } closed.appendChild(b); }
+
+        // what stands behind a row of a menu: a part of the page in a box over it (its fields go on being saved)
+        Object.keys(T.dialogs || {}).forEach(function (k) { var o = T.dialogs[k], x = hold.querySelector(o.from); if (!x) return; F.dlg[k] = dialog(x, o.title); root.appendChild(F.dlg[k].el); });
+        // the rest of the old page: buttons out of sight, cards without fields after the results, and no field is ever lost
+        each(list(hold.querySelectorAll('.btn-row')), shut);
+        (T.fold || []).forEach(function (f) { var x = find(f[1] || f[0]); if (x) { if (titleOf(x)) titleOf(x).classList.add('wts-vh'); (F.out || body).appendChild(fold(f[0], [x], { key: route + '_x' })); } });
+        cards.forEach(function (c) { if (!hold.contains(c) || (c.parentElement && c.parentElement.closest('.card'))) return; var f = c.querySelector(CTL); if (f || !words(c).replace(words(titleOf(c)), '').trim()) return; (F.out || body).appendChild(c); });
+        ids.forEach(function (e) { if (!hold.contains(e)) return; var p = e.closest('.fg-item') || e, g = body.querySelector('.pgk-rest') || (F.inn || body).appendChild(mk('div', 'card pgk-rest')); F.lost.push(e.id); g.appendChild(p); });
+        if (F.lost.length && typeof console !== 'undefined') console.warn('[pageKit] ' + route + ': not named in the table: ' + F.lost.join(', '));
+        each(list(hold.childNodes), function (n) { closed.appendChild(n); });
+        root.innerHTML = ''; if (top.childNodes.length) root.appendChild(top); root.appendChild(body); each(Object.keys(F.dlg), function (k) { root.appendChild(F.dlg[k].el); }); root.appendChild(closed); if (!plug) el.appendChild(root);
+        if (ord.length && (F.form !== 'B' || T.card)) (G.WTS_rpOrder = G.WTS_rpOrder || {})[route] = ord;
+
+        each(root.querySelectorAll('.wts-line>.fg-item>select'), function (x) { if (list(x.options).some(function (o) { return words(o).length > 20; })) x.parentNode.classList.add('pgk-long'); });      // a list with long texts gets more of the line
+
+        // connect
+        CUR = F;
+        if (T.tabs) F.panes = G.WTS_panes(root, { key: route, host: bar, label: T.tabsLabel || F.title + ' views', start: T.start || T.tabs[0].id, tabs: T.tabs.map(function (t) { return { id: t.id, label: t.label, title: t.title || '', help: t.help || t.id }; }), onOpen: function (t) { later(F); if (T.onTab) T.onTab(t, F); } });
+        if (F.stripEl) { F.strip = UI().strip(F.stripEl, { keys: T.strip.keys || [] }); }
+        F.folds.forEach(function (f) { if (f.o.help) f.el.setAttribute('data-help', f.o.help); f.api = UI().fold(f.el, { key: f.o.key, ids: f.o.ids, open: f.o.open }); });
+        if (bar && T.bar) K().menus(id, { imp: function () { return T.bar.imp(F); }, take: function () { return G.WTS_takeFrom ? G.WTS_takeFrom.menu(route) : []; }, send: function () { return (typeof T.bar.send === 'function' ? T.bar.send(F) : T.bar.send).map(function (s) { return s.map || s.run ? sendRow(F, s) : s; }); }, more: function () { return T.bar.more(F); } });
+        F.val = function (t, b) { var r = null; F.res.some(function (x) { return list(x.querySelectorAll('.rrow')).some(function (y) { var h = b && y.closest('.rbox'); if ((b && !(h && titleOf(h) && begins(titleOf(h), b))) || !begins(y.querySelector('.rl'), t)) return false; r = y.querySelector('.rv'); return true; }); }); return r ? words(r) : '—'; };
+        F.tab = function (t) { if (F.panes) F.panes.open(t); }; F.open = function (k) { if (F.dlg[k]) F.dlg[k].open(); };
+        F.run = function (only) { runNow(F, only); }; F.after = function () { dress(F, true); }; F.rowsNow = rowsNow;
+        keys(F, rowsNow);
+        if (G.MutationObserver) { F.mo = new G.MutationObserver(function () { dress(F); }); F.res.forEach(function (r) { F.mo.observe(r, { childList: true }); }); }
+        K().live(root, function () { fit(F); });
+        rowsNow(); if (!F.live) dress(F);
+        return F;
+    }
+
+    // ── a part of the page in a box over it ──────────────────────────
+    function dialog(x, title) {
+        var ov = mk('div', 'wts-take-ov pgk-dlg rp-skip', '<div class="wts-take" role="dialog" aria-modal="true"><h3 class="wts-take-h">' + esc(title) + '</h3><div></div><div class="wts-take-f"><button type="button" class="wts-b">Close</button></div></div>'), b = ov.firstChild, back = null; ov.hidden = true; ov.setAttribute('data-rp-nosnap', ''); b.setAttribute('aria-label', title);
+        b.children[1].appendChild(x); each(x.querySelectorAll('.card-title'), function (t) { t.classList.add('wts-vh'); });
+        function close() { if (ov.hidden) return; ov.hidden = true; if (back && back.isConnected !== false && back.focus) back.focus({ preventScroll: true }); }
+        function open() { back = D.activeElement; ov.hidden = false; var f = b.querySelector(CTL + ',button'); if (f) f.focus({ preventScroll: true }); }
+        b.lastChild.firstChild.addEventListener('click', close); ov.addEventListener('pointerdown', function (e) { if (e.target === ov) close(); });
+        ov.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; } if (e.key !== 'Tab') return;
+            var a = list(b.querySelectorAll(CTL + ',button')).filter(function (y) { return !y.disabled && y.getClientRects().length && y.tabIndex >= 0; }), n = a.indexOf(D.activeElement); if (a.length && n === (e.shiftKey ? 0 : a.length - 1)) { e.preventDefault(); a[e.shiftKey ? a.length - 1 : 0].focus(); }
+        });
+        return { el: ov, open: open, close: close };
+    }
+
+    // ── fields: one calculation per finished entry ───────────────────
+    function keys(F, rowsNow) {
+        var root = F.root, T = F.table;
+        root.addEventListener('input', function (e) { if (num(e.target) && person(e)) F.typing = true; });
+        root.addEventListener('change', function (e) {             // a value that cannot be: the one before comes back and the reason stands at the field
+            var t = e.target; F.typing = false; if (!num(t) || !t.id || !person(e) || t.closest('.rp-skip')) return;
+            var w = why(t, typeof T.rules === 'function' ? T.rules(t) : (T.rules || {})[t.id]); if (!w) return; e.stopImmediatePropagation(); UI().refuse(t, w);
+        });
+        K().entry(root, {}, function () {});
+        root.addEventListener('change', function (e) {
+            var t = e.target; if (!t || !t.matches || !t.matches(CTL) || t.closest('.rp-skip') || (!t.id && !F.live)) return;
+            rowsNow(true); marks(F); if (F.live && !FIRST) { var c = F.form === 'B' && person(e) ? t.closest('.card') : null; wait(F, c); } else if (!F.live) dress(F);
+        });
+        root.addEventListener('click', function (e) {              // a line of an error list leads to its field
+            var l = e.target && e.target.closest ? e.target.closest('.val-error li') : null; if (!l) return; var b = list(root.querySelectorAll('.input-err')), n = list(l.parentNode.children).indexOf(l), f = b[Math.min(n, b.length - 1)]; if (f) G.WTS_panes.reveal(f, { focus: true, ring: true });
+        });
+    }
+    function wait(F, card) { var ms = F.table.wait; if (!ms) { runNow(F, card); return; } clearTimeout(F.t); F.t = setTimeout(function () { if (F === CUR) runNow(F, card); }, ms); }
+    function runNow(F, card) {
+        if (!F.live) return; F.typing = false;
+        F.live.forEach(function (x) { var r = $(x[1]); if (!r || (card && !card.contains(r)) || typeof G[x[0]] !== 'function') return; try { canon(function () { G[x[0]](); }); } catch (e) { if (typeof console !== 'undefined') console.warn('[pageKit] ' + x[0], e); } });
+        dress(F, true);
+    }
+    // the page as it opens: the saved values are back. Nothing is written, and the page does not count as calculated (Quick Report, job list)
+    function firstRun(F) {
+        FIRST = true; try { runNow(F); } finally { FIRST = false; }
+        var blankField = list(F.root.querySelectorAll('input[type=number].input-err')).some(function (e) { return shown(e) === ''; }); if (!blankField) return;
+        F.res.forEach(function (r) { if (r.querySelector('.val-error')) r.innerHTML = '<div class="pgk-wait rp-skip">The result stands here as soon as the fields at the left are filled in.</div>'; }); each(F.root.querySelectorAll('.input-err'), function (e) { e.classList.remove('input-err'); });
+    }
+
+    // ── results: which tab, which order, verdicts first, notes folded, long tables short ──
+    var MARK = /^(✓|✔|✗|✘|⚠)/, NOTE = /^(rationale|notes?|assumptions|basis)\b/i;
+    function dress(F, force) {
+        if (F.busy) return; var T = F.table, key = F.res.map(function (r) { return r.firstElementChild; }), same = F.key && key.every(function (k, i) { return k === F.key[i]; }); if (same && !force) return; F.busy = true;
+        try {
+            F.res.forEach(function (r) {
+                each(list(r.children), function (c) { if (c.matches('.cols-2')) { c.classList.add('pgk-flat'); if (T.right) while (c.firstChild) r.insertBefore(c.firstChild, c); } });
+                each(r.querySelectorAll('.rbox,.info-bar,.cols-2'), function (c) { if (c.style && c.style.marginTop) c.style.marginTop = ''; });
+                each(r.querySelectorAll('.export-bar'), function (c) { off(c); c.classList.add('rp-skip'); });
+                each(list(r.querySelectorAll('table')), function (t) { var p = t.parentNode; if (p.classList.contains('pgk-scroll')) return; if (p.tagName === 'DIV' && /auto/.test((p.style && (p.style.overflowX || p.style.overflow)) || '') && p.children.length === 1) { p.classList.add('pgk-scroll'); return; } var w = mk('div', 'pgk-scroll'); p.insertBefore(w, t); w.appendChild(t); });
+                each(list(r.querySelectorAll('div,p')), function (d) {      // "Notes …": folded, its text stays in the report; a warning in it keeps it open
+                    var h = d.firstElementChild; if (!h || h.tagName !== 'B' || !NOTE.test(words(h)) || d.closest('.wts-fold,.rp-skip') || d.querySelector('div,table')) return;
+                    if (/⚠/.test(d.textContent)) return; var s = mk('section', 'wts-fold', '<button type="button" class="wts-fold-b"><span class="wts-fold-t">Method and limits</span><span class="wts-fold-v"></span></button><div class="wts-fold-p"></div>'); d.parentNode.insertBefore(s, d); s.lastChild.appendChild(d); UI().fold(s, { key: 'pgk_method' });
+                });
+                if (F.form === 'B') { var ct = r.closest('.card'), rt = r.querySelector('.rbox-title'); ct = ct && titleOf(ct); if (ct && rt && (begins(ct, words(rt)) || words(ct).toLowerCase().indexOf(words(rt).toLowerCase()) >= 0)) rt.classList.add('wts-vh'); }      // the card says it already
+                each(r.querySelectorAll('.rrow'), function (y) { var v = y.querySelector('.rv'), l = y.querySelector('.rl'); if (v) v.classList.toggle('pgk-n', words(v).length <= 22);
+                    if (l && (T.echo || []).some(function (x) { return begins(l, x); })) off(y); });      // a row that only repeats an input: out of sight, in the report
+                place(F, r); (T.give || []).forEach(function (g) { if (!g.res || r.id === g.res) give(F, r, g); });
+            });
+            says(F); (T.tables || []).forEach(function (t) { columns(F, t); });
+            if (F.panes) F.panes.refresh(); each(F.root.querySelectorAll('.val-error li'), function (l) { l.classList.toggle('is-go', !!F.root.querySelector('.input-err')); });
+            if (T.after) T.after(F); if (F.ans) answers(F); marks(F); fit(F);
+        } finally { F.busy = false; F.key = F.res.map(function (r) { return r.firstElementChild; }); }
+    }
+    function place(F, r) {                            // right: {tab or '*': [title | {box, wide, tab2}]}: the order of the list is the order on the screen, not in the report
+        var R = F.table.right; if (!R) return; var first = F.table.tabs ? F.table.tabs[0].id : '';
+        each(r.children, function (b) {
+            if (b.matches('.val-error,.pgk-wait')) return; var t = titleOf(b) || b, tabs = [], n = 90, wide = !b.matches('.rbox');
+            Object.keys(R).forEach(function (k) { R[k].forEach(function (x, i) { var o = typeof x === 'string' ? { box: x } : x; if (/^[#.]/.test(o.box) ? !b.matches(o.box) : !begins(t, o.box)) return; if (k !== '*') tabs.push(k); n = i + 1; wide = !!o.wide; }); });
+            if (F.table.tabs && !(b.matches('.wts-pane-off') && !b.hasAttribute('data-wts-pane'))) b.setAttribute('data-wts-pane', tabs.join(' ') || first); if (b.style && b.style.setProperty) b.style.setProperty('--pgk-o', n); b.classList.toggle('pgk-wide', wide);
+        });
+    }
+    function says(F) {                                // ✗ and ⚠ first and open, "n checks passed ▸" as a fold. The lines of the result keep their place, closed, for the report
+        var by = {}, B = F.form === 'B'; F.count = { bad: 0, warn: 0, ok: 0 }; F.saysBy = by;
+        F.res.forEach(function (r) {
+            each(list(r.querySelectorAll('div,p')), function (d) {
+                if (d.closest('.rrow,.wts-fold,.rp-skip,.val-error,table,.kpi,.chart-wrap') || d.querySelector('div,table,' + CTL + ',canvas,svg') || d.matches('.rbox-title,.rbox')) return; var t = words(d), m = MARK.exec(t), c = String((d.style && d.style.color) || ''), loose = d.parentNode === r && /--(yellow|red)/.test(c); if (!t || t.length > 700 || (!m && !loose)) return;
+                var st = m ? { '✓': 'ok', '✔': 'ok', '⚠': 'warn' }[m[1]] || 'bad' : /red/.test(c) ? 'bad' : 'warn', p = d.closest('[data-wts-pane]'), k = B ? r.id : d.__tab || (p && F.root.contains(p) ? p.getAttribute('data-wts-pane').split(/\s+/)[0] : F.table.tabs ? F.table.tabs[0].id : ''); d.__tab = k; d.removeAttribute('data-wts-pane'); F.count[st]++; (by[k] = by[k] || []).push({ st: st, h: d.innerHTML, c: c }); off(d);
+            });
+        });
+        if (B) F.res.forEach(function (r) { var s = r.previousElementSibling; if (!s && by[r.id]) { s = mk('div', 'pgk-say rp-skip'); s.setAttribute('data-no-persist', ''); r.parentNode.insertBefore(s, r); } if (s) lines(s, by[r.id] || []); });
+        else Object.keys(F.say).forEach(function (k) { lines(F.say[k], by[k] || []); if (F.panes) { var l = by[k] || [], w = l.some(function (x) { return x.st === 'bad'; }) ? 'bad' : l.some(function (x) { return x.st === 'warn'; }) ? 'warn' : null; F.panes.mark(k, w); } });
+    }
+    function lines(s, l) {
+        var ok = l.filter(function (x) { return x.st === 'ok'; }), look = l.filter(function (x) { return x.st === 'bad'; }).concat(l.filter(function (x) { return x.st === 'warn'; })), one = function (x) { return '<div class="pgk-l"' + (x.c ? ' style="color:' + esc(x.c) + '"' : '') + '>' + x.h + '</div>'; }, h = look.map(one).join('') + (ok.length ? '<section class="wts-fold"><button type="button" class="wts-fold-b"><span class="wts-fold-t"></span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' + ok.map(one).join('') + '</div></section>' : '');
+        if (s.__h === h) return; s.__h = h; s.innerHTML = h; var f = s.querySelector('.wts-fold'); if (f) { f.querySelector('.wts-fold-t').textContent = ok.length === 1 ? '✓ 1 check passed' : '✓ ' + ok.length + ' checks passed'; UI().fold(f, { key: 'pgk_checks' }); }
+    }
+    function columns(F, t) {                          // {box, cols: [columns that stand at first], tall}
+        var b = null; F.res.some(function (r) { b = list(r.querySelectorAll('.rbox')).filter(function (x) { return titleOf(x) && begins(titleOf(x), t.box); })[0] || null; return !!b; }); var tb = b && b.querySelector('table'); if (!tb) return;
+        if (t.cols) {
+            var n = tb.rows[0] ? tb.rows[0].cells.length : 0, all = !!F.all[t.box], btn = b.querySelector('.pgk-col'); if (!btn) { btn = mk('button', 'wts-b pgk-col rp-skip'); btn.type = 'button'; btn.setAttribute('data-rp-nosnap', ''); titleOf(b).appendChild(btn); btn.addEventListener('click', function () { F.all[t.box] = !F.all[t.box]; columns(F, t); fit(F); }); }
+            btn.textContent = 'All ' + n + ' columns'; btn.setAttribute('aria-pressed', all ? 'true' : 'false'); each(tb.rows, function (r) { each(r.cells, function (c, i) { c.classList.toggle('pgk-x', !all && t.cols.indexOf(i) < 0); }); });
+        }
+        if (t.tall) tb.parentNode.__tall = true;
+    }
+    function give(F, r, g) {                          // small buttons behind a result row hand its value to a field of the page
+        each(r.querySelectorAll('.rrow'), function (y) {
+            if (!begins(y.querySelector('.rl'), g.row) || y.querySelector('.pgk-give')) return; var s = mk('span', 'pgk-give rp-skip');
+            g.items.forEach(function (i) { var b = mk('button', 'wts-b', esc(i.label)); b.type = 'button'; b.title = i.title; b.setAttribute('aria-label', i.title); b.setAttribute('data-rp-nosnap', ''); b.addEventListener('click', function () { var v = i.value(r.id); if (v == null || !isFinite(v)) return; var o = {}; o[i.id] = String(Number((+v).toPrecision(7))); K().change(i.said || i.title, o, 'The value stands there already'); }); s.appendChild(b); }); y.classList.add('has-give'); y.appendChild(s);
+        });
+    }
+    function answers(F) {                             // answers: [[name, row of the result, {box, open, st}], …] or a function
+        var A = F.table.answers, l = typeof A === 'function' ? A(F) : A.map(function (a) { var o = a[2] || {}, v = F.val(a[1], o.box); return { label: a[0], value: v, st: v !== '—' && o.st ? o.st(v, F) : null, open: o.open, title: o.title }; }); UI().answers(F.ans, l, function (t) { F.tab(t); });
+    }
+    // gate: [{card, on: function () → does it count now, why}]: fields that count for nothing in the open case are pale and say why; they can still be edited
+    function gates(F) { (F.table.gate || []).forEach(function (g) { var c = list(F.root.querySelectorAll('.card')).filter(function (x) { return titleOf(x) && begins(titleOf(x), g.card); })[0]; if (!c) return; var on = !!g.on(F), n = c.querySelector('.pgk-why'); c.classList.toggle('pgk-pale', !on); if (!n) { n = mk('div', 'pgk-why rp-skip'); titleOf(c).insertAdjacentElement('afterend', n); } n.textContent = on ? '' : g.why; }); }
+    function marks(F) { gates(F); F.folds.forEach(function (f) { if (f.o.mark) f.el.classList.toggle('is-marked', f.o.mark.some(function (i) { var e = $(i); return e && shown(e) !== ''; })); if (f.api) f.api.sum(); }); }
+
+    // ── size: charts take the height that is left ────────────────────
+    function visible(e) { return e.offsetHeight > 0 && !e.closest('.wts-pane-off'); }
+    // what does not fit even with the charts at their smallest slides in the column of the results; the fields stay where they are
+    function fit(F) { var o = F.out; if (o && o.classList) { o.classList.remove('is-slide'); o.style.maxHeight = ''; } fitCharts(F); if (!o || !o.offsetHeight || !F.inn) return; var room = UI().room(), stack = F.inn.getBoundingClientRect().bottom <= o.getBoundingClientRect().top + 1, h = o.offsetHeight; F.slides = !stack && h > room + 3 && room >= 300; if (F.slides) { o.style.maxHeight = room + 'px'; o.classList.add('is-slide'); } }
+    function fitCharts(F) {
+        F.charts = F.charts.filter(function (c) { return c.cv.isConnected !== false; }); var out = F.out; if (!out || !out.offsetHeight) return;
+        var c = F.charts.filter(function (x) { return visible(x.cv); }), i = F.inn, stack = i && i.getBoundingClientRect().bottom <= out.getBoundingClientRect().top + 1, room = UI().room(), tall = list(out.querySelectorAll('.pgk-scroll')).filter(function (x) { return x.__tall && visible(x); });
+        tall.forEach(function (x) { x.style.maxHeight = ''; x.style.maxHeight = Math.max(170, room - (out.offsetHeight - x.offsetHeight)) + 'px'; });
+        if (!c.length) return; var min = F.table.chartMin || 170, max = F.table.chartMax || 460; if (stack) { min = 230; max = Math.min(max, 320); }
+        // the greatest height with which the results still fit (or are no longer than with the smallest charts): charts beside a long box take its height, two in one column share what is left
+        var set = function (h) { c.forEach(function (x) { x.cv.style.height = h + 'px'; }); return out.offsetHeight; }, lim = Math.max(room, set(min)), lo = min, hi = max, m; if (set(hi) <= lim + 1) lo = hi; else while (hi - lo > 4) { m = (lo + hi) >> 1; if (set(m) <= lim + 1) lo = m; else hi = m; } c.forEach(function (x) { size(x, lo); });
+        F.sizes = F.sizes || {}; c.forEach(function (x) { F.sizes[x.cv.id] = x.cv.offsetHeight; });      // charts side by side: the whole of what is left is for each
+    }
+    function size(x, h) { K().chart(x.cv, Math.round(h), x.draw); }
+    function chart(cv, draw) {
+        var F = CUR && cv && CUR.root.contains(cv) && CUR.root.isConnected !== false ? CUR : null; if (!F || !K()) { draw(cv); return; }
+        F.charts = F.charts.filter(function (c) { return c.cv !== cv && c.cv.isConnected !== false && c.cv.id !== cv.id; }); var x = { cv: cv, draw: draw }; F.charts.push(x); size(x, (F.sizes = F.sizes || {})[cv.id] || 240);
+    }
+    function later(F) { if (F.res && F.charts) fit(F); }
+
+    // ── fields that store another unit ───────────────────────────────
+    function units(map) { var u = U(); if (!u || !u.tagInput) return; Object.keys(map).forEach(function (id) { u.tagInput(id, map[id][0], { stored: map[id][1] }); }); }
+
+    // ── a block of cells from a spreadsheet ──────────────────────────
+    function cells(text) {
+        var l = String(text || '').replace(/\r\n?/g, '\n').split('\n').filter(function (x) { return x.trim() !== ''; }), sep = l.some(function (x) { return x.indexOf('\t') >= 0; }) ? '\t' : l.some(function (x) { return x.indexOf(';') >= 0; }) ? ';' : null;
+        return l.map(function (x) { return (sep ? x.split(sep) : /^[\s\d.,+\-eE%]+$/.test(x) ? x.trim().split(/\s+/) : [x]).map(function (c) { return c.trim().replace(/^"(.*)"$/, '$1'); }); });
+    }
+    function number(s) { var f = G.WTS_numFormat, dc = !!(f && f.decimalComma && f.decimalComma()); return f && f.parse ? f.parse(s, dc) : /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(s) ? parseFloat(s) : NaN; }
+    function pasteGrid(table, o) {
+        if (!table || table.__wtsPaste || !table.addEventListener) return; table.__wtsPaste = true; o = o || {};
+        table.addEventListener('paste', function (e) { var d = e.clipboardData, t = d ? d.getData('text') : ''; if (!e.target.matches || !e.target.matches(CTL) || !/[\t\n;]/.test(String(t).trim())) return; e.preventDefault(); e.stopPropagation(); paste(table, e.target, t, o); });
+        table.addEventListener('keydown', function (e) {           // Enter goes down the column, as in a spreadsheet
+            if (e.key !== 'Enter' || !num(e.target) || !o.down) return; var td = e.target.closest('td'), r = td && td.parentNode.nextElementSibling, n = r && !r.classList.contains('wts-row-off') && r.cells[td.cellIndex] && r.cells[td.cellIndex].querySelector('input'); if (!n) return; e.preventDefault(); e.stopPropagation(); n.focus(); if (n.select) n.select();
+        });
+    }
+    function paste(table, at, text, o) {
+        var B = cells(text), u = U(), usable = function (r) { return list(r.querySelectorAll(CTL)).filter(function (i) { return !i.disabled && !i.readOnly && i.type !== 'hidden' && !i.closest('.rp-skip,[hidden]'); }); }, R = list(table.querySelectorAll('tbody tr')).filter(function (r) { return usable(r).length; }); if (!R.length) R = list(table.rows).filter(function (r) { return usable(r).length; });
+        var r0 = R.indexOf(at.closest('tr')), c0 = usable(R[r0]).indexOf(at), was = [], bad = [], rows = 0, over = 0, wide = 0, head = false;
+        if (B.length > 1 && B[0].every(function (x, k) { var i = usable(R[r0])[c0 + k]; return !i || !num(i) || !isFinite(number(x)); }) && B[0].some(function (x, k) { return num(usable(R[r0])[c0 + k]); }) && B[0].some(function (x) { return x !== ''; })) { B.shift(); head = true; }      // its heading row
+        B.forEach(function (l, j) {
+            var r = R[r0 + j]; if (!r) { over++; return; } r.classList.remove('wts-row-off'); var I = usable(r); rows++; wide = Math.max(wide, l.length - (I.length - c0));
+            l.forEach(function (x, k) {
+                var i = I[c0 + k]; if (!i) return; var b = { el: i, v: i.type === 'checkbox' ? i.checked : num(i) && u ? u.entryNow(i) : { v: i.value } };
+                if (i.tagName === 'SELECT') { var p = list(i.options).filter(function (q) { return q.value.toLowerCase() === x.toLowerCase() || words(q).toLowerCase() === x.toLowerCase(); })[0]; if (!p) { if (x !== '') bad.push(x); return; } was.push(b); i.value = p.value; return; }
+                if (i.type === 'checkbox') { was.push(b); i.checked = /^(1|x|yes|y|true|on|✓)$/i.test(x); return; }
+                if (num(i) && x !== '') { var n = number(x); if (!isFinite(n)) { bad.push(x); return; } x = String(n); }
+                was.push(b); if (num(i) && u) u.typeInto(i, x); else i.value = x;
+            });
+        });
+        if (!was.length) { UI().done('Nothing was pasted: ' + (bad.length ? '“' + bad[0] + '” is no number here' : 'no cell fits there')); return 0; }
+        var send = function () { was.forEach(function (b) { b.el.dispatchEvent(new CustomEvent('input', { bubbles: true, detail: { user: true } })); }); was[was.length - 1].el.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { user: true } })); }; send();
+        UI().done('Pasted ' + rows + ' row' + (rows === 1 ? '' : 's') + (o.what ? ' of ' + o.what : '') + (head ? ', without its heading' : '') + '.' + (bad.length ? ' Left out: ' + bad.slice(0, 3).join(', ') + '.' : '') + (over ? ' ' + over + ' more row' + (over === 1 ? '' : 's') + ' did not fit.' : '') + (wide > 0 ? ' Columns at the right did not fit.' : ''), { undo: function () { was.forEach(function (b) { if (b.el.type === 'checkbox') b.el.checked = b.v; else if (num(b.el) && u) { u.typeInto(b.el, b.v.v); b.el.__wts_memo = b.v.memo || null; } else b.el.value = b.v.v; }); send(); } });
+        return rows;
+    }
+    function copyTable(t, said) {
+        if (!t) return; var s = list(t.rows).map(function (r) { return list(r.cells).map(words).join('\t'); }).join('\n'), ok = function () { UI().done(said || 'The table is on the clipboard'); }, no = function () { UI().done('The clipboard is not open to this page'); };
+        try { if (G.navigator && G.navigator.clipboard && G.navigator.clipboard.writeText) { var p = G.navigator.clipboard.writeText(s); if (p && p.then) p.then(ok, no); else ok(); } else no(); } catch (e) { no(); }
+    }
+
+    if (D && D.addEventListener) {
+        D.addEventListener('h2oil:pagechange', function () {       // the saved values are back in the fields
+            if (!CUR || CUR.root.isConnected === false || !$('pgBody') || !$('pgBody').contains(CUR.root)) { CUR = null; return; }
+            CUR.rowsNow(); if (CUR.live) firstRun(CUR); else dress(CUR); marks(CUR);
+        });
+        D.addEventListener('wts:page-leave', function () { var a = D.activeElement; if (CUR && CUR.typing && a && CUR.root.contains(a) && num(a)) a.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { user: true } })); });      // left while a number is being typed: it counts
+        D.addEventListener('wts:unit-system-changed', function () { if (CUR && CUR.root.isConnected !== false) dress(CUR, true); });
+    }
+
+    G.WTS_pageKit = { mount: mount, get: function (r) { return CUR && (!r || CUR.route === r) && CUR.root.isConnected !== false ? CUR : null; }, units: units, chart: chart, pasteGrid: pasteGrid, copyTable: copyTable, saved: saved, SOURCES: SHARED,
+        isLive: function (r) { return !!(CUR && CUR.live && (!r || CUR.route === r)); }, first: function () { return FIRST; }, typing: function () { return !!(CUR && CUR.live && CUR.typing); }, _cells: cells, _why: why };
+})();
+
+// ─── END 48-calc-pagekit ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -48630,9 +49075,12 @@ pipesz: {
                 })) + '</div>';
         }
 
+        // 6.6: the chart one looks at (fl_view) shows the part that is picked; the two of the report are drawn beside it, whole, whatever is picked
+        var kit = _frame(), tab = function (t) { return kit ? ' data-wts-pane="' + t + '"' : ''; };
         h += '<div class="rbox"><div class="rbox-title">Pressure vs Distance</div>' +
-            '<div class="chart-wrap"><canvas id="fl_chart" width="600" height="320"></canvas></div>' +
-            (f && !f.lost ? '<div class="chart-wrap"><canvas id="fl_chart2" width="600" height="260"></canvas></div>' : '') +
+            (kit ? '<div class="chart-wrap rp-skip" data-wts-pane="well"><div id="fl_part" data-rp-nosnap></div><canvas id="fl_view" width="600" height="320"></canvas></div>' : '') +
+            '<div class="chart-wrap' + (kit ? ' wts-pane-off" aria-hidden="true' : '') + '"><canvas id="fl_chart" width="600" height="320"></canvas></div>' +
+            (f && !f.lost ? '<div class="chart-wrap"' + tab('flare') + '><canvas id="fl_chart2" width="600" height="260"></canvas></div>' : '') +
             _note('Beggs &amp; Brill (Payne) with Standing, DAK and Lee-Gonzalez-Eakin properties. The gas PCV holds the ' +
                 'separator pressure: the well line is marched back from it to the choke outlet and the choke takes WHP − P2 ' +
                 '(critical at p2/p1 ≤ 0.588 gas–liquid). The flare line is marched back from the tip (1 atm + tip drop) to ' +
@@ -48661,18 +49109,60 @@ pipesz: {
         }
         ds.push({ label: 'Separator pressure', color: '#3fb950', points: false, width: 1, dash: [6, 4], data: [pt(0, r.psep), pt(L0, r.psep)] });
         if (r.choke && !r.choke.deliver) ds.push({ label: 'Wellhead pressure (too low)', color: '#f85149', points: false, width: 1, dash: [4, 4], data: [pt(0, r.pwh), pt(L0, r.pwh)] });
-        try {
-            draw(cv, ds, { xLabel: 'Distance from the choke outlet (' + _lab('length', 'ft') + ')', yLabel: 'Pressure (' + _lab('pressureG', 'psig') + ')', xMin: 0, xDec: 0, yDec: 0 });
-        } catch (e) { /* chart is cosmetic */ }
+        var opt = { xLabel: 'Distance from the choke outlet (' + _lab('length', 'ft') + ')', yLabel: 'Pressure (' + _lab('pressureG', 'psig') + ')', xMin: 0, xDec: 0, yDec: 0 };
+        try { _sized(cv, function (c) { draw(c, ds, opt); }); } catch (e) { /* chart is cosmetic */ }
+        _drawView(r, ds, opt, draw);
         var cv2 = _byId('fl_chart2');
         if (!cv2 || !f || f.lost) return;
         var d2 = [{ label: 'Flare line, downstream of the PCV', color: '#58a6ff', points: false, width: 2,
             data: f.profile.map(function (q) { return pt(q.x, q.p); }).concat(f.pOut > f.pEnd + 1e-9 ? [pt(f.length, f.pEnd)] : []) },
         { label: 'Flare tip back-pressure', color: '#d29922', points: false, width: 1, dash: [6, 4], data: [pt(0, f.pEnd), pt(f.length, f.pEnd)] }];
-        try {
-            draw(cv2, d2, { xLabel: 'Distance from the PCV outlet (' + _lab('length', 'ft') + ')', yLabel: 'Flare line pressure (' + _lab('pressureG', 'psig') + ')', xMin: 0, yMin: 0, xDec: 0, yDec: 1 });
-        } catch (e) { /* chart is cosmetic */ }
+        var o2 = { xLabel: 'Distance from the PCV outlet (' + _lab('length', 'ft') + ')', yLabel: 'Flare line pressure (' + _lab('pressureG', 'psig') + ')', xMin: 0, yMin: 0, xDec: 0, yDec: 1 };
+        try { _sized(cv2, function (c) { draw(c, d2, o2); }); } catch (e) { /* chart is cosmetic */ }
     }
+    // ── the form of the page (6.6: WTS_pageKit, docs/UI-PLAN.md chapter 5) ──
+    var PART = 'choke';                                       // what the chart on the page shows: line | choke | flare
+    function _frame() { return G.WTS_pageKit && G.WTS_pageKit.get ? G.WTS_pageKit.get('flowline') : null; }
+    function _sized(cv, fn) { if (G.WTS_pageKit && G.WTS_pageKit.chart) G.WTS_pageKit.chart(cv, fn); else fn(cv); }
+    function _drawView(r, ds, opt, draw) {
+        var cv = _byId('fl_view'), host = _byId('fl_part'); if (!cv || !host || !G.WTS_ui) return;
+        var show = function () {
+            var first = PART === 'line' && r.choke && r.choke.deliver ? Object.assign({}, ds[0], { data: ds[0].data.slice(1) }) : ds[0], l = [first].concat(ds.slice(1).filter(function (d) { return PART === 'flare' || !/flare line/.test(d.label); }));
+            _sized(cv, function (c) { draw(c, l, opt); });
+        };
+        G.WTS_ui.seg(host, { label: 'What the chart shows', small: true, value: PART, items: [{ id: 'line', label: 'Line only' }, { id: 'choke', label: 'With choke' }, { id: 'flare', label: 'With flare', why: r.flare ? null : 'No gas goes to the flare' }], onPick: function (k) { PART = k; show(); var F = _frame(); if (F) F.after(); } });
+        show();
+    }
+    function _answers(F) {
+        var R = G.WTS_state && G.WTS_state.flowline && G.WTS_state.flowline.result, ok = !!(R && R.ok), w = ok ? R.well : null, ero = w ? Math.max.apply(null, w.segments.map(function (s) { return +s.eroMax || 0; })) : null, n = F.count || {}, ch = ok ? R.choke : null;
+        return [{ label: 'P after choke', value: ok ? F.val('Required pressure') : '—', open: 'well' },
+            { label: 'Choke', value: !ch ? '—' : !ch.deliver ? 'Cannot deliver' : ch.critical ? 'Critical' : 'Subcritical', st: !ch ? null : !ch.deliver ? 'bad' : ch.critical ? 'ok' : 'warn', open: 'well' },
+            { label: 'Line pressure drop', value: ok ? F.val('Pressure drop, choke') : '—', open: 'well' },
+            { label: 'Highest erosional ratio', value: ero == null ? '—' : _fmt(ero, 2), st: ero == null ? null : ero > 1 ? 'bad' : 'ok', open: 'well' },
+            { label: 'Flare header P', value: ok ? F.val('Pressure at the PCV outlet') : '—', open: 'flare' },
+            { label: 'Checks', value: !ok ? '—' : n.bad ? n.bad + ' not right' : n.warn ? n.warn + ' to look at' : 'all right', st: !ok ? null : n.bad ? 'bad' : n.warn ? 'warn' : 'ok', open: F.saysBy && !(F.saysBy.well || []).some(function (x) { return x.st !== 'ok'; }) && (F.saysBy.flare || []).some(function (x) { return x.st !== 'ok'; }) ? 'flare' : 'well' }];
+    }
+    var LH = function (k) { return function (g) { return g[k]; }; };
+    var FORM = {
+        res: ['fl_res'], width: '430px', out: '440px',
+        tabs: [{ id: 'well', label: 'Well line' }, { id: 'flare', label: 'Flare line' }, { id: 'fluid', label: 'Fluid and heat' }],
+        strip: { title: 'Stream & Conditions', keys: ['fl_pwh', 'fl_qg', 'fl_psep'], cells: [['fl_pwh', 'WHP', 50], ['fl_qg', 'Gas', 0.5], ['fl_qo', 'Oil', 100], ['fl_qw', 'Water', 100], ['fl_t0', 'T choke', 5], ['fl_psep', 'Sep P', 10], ['fl_t1', 'Arrival T', 5]] },
+        answers: _answers,
+        left: [{ tab: 'well', card: 'Segments: Choke', add: 'Add segment', paste: true, what: 'segments' },
+            { tab: 'flare', card: 'Segments: Gas PCV', add: 'Add segment', paste: true, what: 'segments' }, { tab: 'flare', card: 'Flare System', note: 'About these values' },
+            { tab: 'fluid', head: 'Fluids', ids: ['fl_api', 'fl_sgg', 'fl_sgw'] }, { tab: 'fluid', head: 'Pipe and method', ids: ['fl_rough', 'fl_payne', 'fl_accel', 'fl_tmode'] }, { tab: 'fluid', card: 'Heat Loss', side: 'right', cols: 2, fw: 72, uw: 84 }],
+        echo: ['Wellhead pressure, upstream', 'Separator operating pressure', 'Temperature model', 'Separator gas to the flare', 'PCV inlet: separator pressure', 'Minimum design metal temperature'],
+        gate: [{ card: 'Heat Loss', on: function () { return _str('fl_tmode') === 'heat'; }, why: 'Counts only with the temperature model “Coupled P–T march”.' }],
+        right: { well: ['Line Summary', 'Pressure vs', { box: 'Segments: Choke', wide: true }], flare: ['Gas PCV and', 'Pressure vs', { box: 'Segments: PCV', wide: true }], fluid: ['Inlet Conditions'] },
+        tables: [{ box: 'Segments: Choke', cols: [0, 6, 7, 11, 12, 13] }, { box: 'Segments: PCV', cols: [0, 4, 5, 9, 10, 11, 12] }],
+        short: { fl_accel: 'Acceleration term (well line)', fl_psvset: 'Separator PSV set pressure', fl_xt: 'PCV factor xT (valve data)', fl_jt: 'Joule–Thomson along the line' },
+        bar: {
+            take: { sim: { fl_pwh: 'whp', fl_qg: 'gas', fl_qo: 'oil', fl_qw: 'water', fl_t0: 't2', fl_psep: 'psep', fl_t1: 'tarr', fl_sgg: 'sg', fl_api: 'api' }, sheet: { fl_pwh: 'whp', fl_qg: 'gas', fl_qo: 'oil', fl_qw: 'water', fl_psep: 'psep' },
+                lineheat: { label: 'Line Heat Loss', hint: 'the two temperatures', why: 'No result there yet', get: function () { var s = G.WTS_state && G.WTS_state.lineheat; return s && s.ok ? s : null; }, map: { fl_t0: LH('tIn'), fl_t1: LH('tArr') } } },
+            send: [{ to: 'lineheat', label: 'Line Heat Loss', hint: 'rates, gravities, WHP', map: { lh_qo: '#fl_qo', lh_qw: '#fl_qw', lh_qg: '#fl_qg', lh_api: '#fl_api', lh_sgg: '#fl_sgg', lh_sgw: '#fl_sgw', lh_p0: '#fl_pwh' } }],
+            more: function (F) { var all = !!F.all['Segments: Choke']; return [{ label: 'All columns of the segment tables', checked: all, view: true, run: function () { F.all['Segments: Choke'] = F.all['Segments: PCV'] = !all; F.after(); } }]; }
+        }
+    };
 
     function _calcImpl() {
         var root = _byId('fl_root');
@@ -48787,6 +49277,7 @@ pipesz: {
                 if (e && e.target && /^fl_/.test(e.target.id || '')) G.calcFlowline();
             });
         }
+        if (G.WTS_pageKit && root) G.WTS_pageKit.mount('flowline', root, FORM);
         G.calcFlowline();
     }
     G.renderFlowline = render;

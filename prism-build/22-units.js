@@ -450,6 +450,17 @@
         return result;
     }
 
+    // 6.6: a field whose page has always STORED another unit than the Field unit of its quantity (Heater: °C). tagInput(id, 'temperature', {stored: 'degC'}) gives it a
+    // quantity of its own, 'temperature@degC', made when it is first asked for and out of every list of quantities: 'imperial' is the STORED unit there, as it is the
+    // stored unit for all the others, 'metric' the Metric one, 'field' the one that is shown in Field units. So every reader that takes 'imperial' for "as stored" is
+    // right, and only the places that ask for the unit on the screen go through _shown(): in Field units the field reads 68 °F, holds, saves, calculates and reports 20 °C.
+    function _storedCat(category, stored) {
+        var base = CATEGORIES[category], key = category + '@' + stored, d = base && _entryDef(category, stored); if (!base || !d) return category;
+        if (!CATEGORIES[key]) Object.defineProperty(CATEGORIES, key, { enumerable: false, configurable: true, value: { of: category, imperial: { unit: stored, label: d.u, factor: d.f, offset: d.o || 0 }, metric: base.metric, field: base.imperial } });
+        return key;
+    }
+    function _shown(category, system) { var c = CATEGORIES[category]; system = system || _state.system; return system === 'imperial' && c && c.field ? 'field' : system; }
+
     function convertCategory(value, category, fromSystem, toSystem) {
         if (fromSystem === toSystem) return value;
         var cat = CATEGORIES[category];
@@ -1117,10 +1128,10 @@
     function _format(canonicalValue, category) {
         var cat = CATEGORIES[category];
         if (!cat) return { value: canonicalValue, unit: '', label: '' };
-        var sys = _state.system;
+        var sys = _shown(category);
         var displayValue = (sys === 'imperial')
             ? canonicalValue
-            : convertCategory(canonicalValue, category, 'imperial', 'metric');
+            : convertCategory(canonicalValue, category, 'imperial', sys);
         return {
             value: displayValue,
             unit:  cat[sys].unit,
@@ -1131,7 +1142,7 @@
     function _label(category) {
         var cat = CATEGORIES[category];
         if (!cat) return '';
-        return cat[_state.system].label;
+        return cat[_shown(category)].label;
     }
 
     // Rounding applied when an input is flipped between systems. A
@@ -1143,7 +1154,7 @@
         if (cfg && typeof cfg.dp === 'number') return Number(value.toFixed(cfg.dp));
         var r = (Math.abs(value) >= 100) ? Number(value.toFixed(1)) : Number(value.toFixed(4));
         // a small value (a roughness of 0.0015 mm = 0.0000590551 in) must not read 0.0001 while 0.0000590551 is calculated
-        return system === 'imperial' && Math.abs(r - value) > 1e-3 * Math.abs(value) ? Number(value.toPrecision(6)) : r;
+        return system !== 'metric' && Math.abs(r - value) > 1e-3 * Math.abs(value) ? Number(value.toPrecision(6)) : r;
     }
 
     // Convert one input element's displayed value fromSys -> toSys.
@@ -1173,8 +1184,8 @@
     function _setMemo(el, cat, sys, orig, canon) {
         el.__wts_memo = { cat: cat, sys: sys, orig: orig, shown: String(_nget(el)), canon: canon, k: _gasK };
     }
-    function _canonOf(v, cat) {           // metric number → canonical text (12 significant digits)
-        var c = convertCategory(v, cat, 'metric', 'imperial');
+    function _canonOf(v, cat, from) {     // shown number → canonical text (12 significant digits)
+        var c = convertCategory(v, cat, from || _shown(cat), 'imperial');
         return (typeof c === 'number' && isFinite(c)) ? String(Number(c.toPrecision(12))) : null;
     }
     function _convertInputEl(el, cat, fromSys, toSys) {
@@ -1192,7 +1203,7 @@
         var converted = canon === null ? convertCategory(raw, cat, fromSys, toSys)
             : (toSys === 'imperial' ? parseFloat(canon) : convertCategory(parseFloat(canon), cat, 'imperial', toSys));
         if (typeof converted !== 'number' || !isFinite(converted)) return;
-        if (canon === null) canon = fromSys === 'imperial' ? cur : _canonOf(raw, cat);
+        if (canon === null) canon = fromSys === 'imperial' ? cur : _canonOf(raw, cat, fromSys);
         try { _nset(el, _roundForDisplay(converted, cat, toSys)); } catch (e) { return; }
         _setMemo(el, cat, fromSys, cur, canon);
     }
@@ -1255,7 +1266,7 @@
         var shown = String(_nget(el));
         var memo = el.__wts_memo;
         if (memo && memo.cat === cat && memo.shown === shown && memo.canon != null) return String(memo.canon);
-        if (_state.system === 'imperial') return shown;
+        if (_shown(cat) === 'imperial') return shown;
         if (memo && memo.cat === cat && memo.sys === 'imperial' && memo.shown === shown) return String(memo.orig);
         var n = parseFloat(shown);
         if (shown === '' || !isFinite(n)) return shown;
@@ -1279,13 +1290,14 @@
         if (!cat || !CATEGORIES[cat] || !el.__wts_flipped) return null;
         var s = (v == null) ? '' : String(v), n = parseFloat(s), shownNew;
         if (s === '' || !isFinite(n)) return null;
-        if (_state.system === 'imperial') {
+        var sys = _shown(cat);
+        if (sys === 'imperial') {
             shownNew = _tidyText(s);
             if (shownNew === s) return null;
         } else {
-            var d = convertCategory(n, cat, 'imperial', _state.system);
+            var d = convertCategory(n, cat, 'imperial', sys);
             if (typeof d !== 'number' || !isFinite(d)) return null;
-            shownNew = String(_roundForDisplay(d, cat, _state.system));
+            shownNew = String(_roundForDisplay(d, cat, sys));
         }
         var before = String(_nget(el));
         // Canonical value the field stands for right now (memo-exact or re-derived).
@@ -1301,7 +1313,8 @@
     }
     function _accSet(v) {
         var cat = this.getAttribute && this.getAttribute('data-wts-unit-cat');
-        if (!cat || _ctxDepth === 0 || _state.system === 'imperial') {
+        var sys = cat ? _shown(cat) : _state.system;
+        if (!cat || _ctxDepth === 0 || sys === 'imperial') {
             _inDesc.set.call(this, v);
             if (_state.system === 'imperial') this.__wts_memo = null;   // a text set by a page is canonical as it stands
             return;
@@ -1309,9 +1322,9 @@
         // Inside a canonical context an assignment is canonical imperial.
         var s = (v == null) ? '' : String(v), n = parseFloat(s);
         if (s === '' || !isFinite(n)) { _inDesc.set.call(this, v); return; }
-        var d = convertCategory(n, cat, 'imperial', 'metric');
+        var d = convertCategory(n, cat, 'imperial', sys);
         if (typeof d !== 'number' || !isFinite(d)) { _inDesc.set.call(this, v); return; }
-        _inDesc.set.call(this, _roundForDisplay(d, cat, 'metric'));
+        _inDesc.set.call(this, _roundForDisplay(d, cat, sys));
         _setMemo(this, cat, 'imperial', s, s);
     }
     function _installAccessor(el) {
@@ -1427,7 +1440,7 @@
     function _unitTexts(cat, into) {
         var out = into || {};
         if (!cat) return out;
-        ['imperial', 'metric'].forEach(function (s) {
+        ['imperial', 'metric', 'field'].forEach(function (s) {
             var c = cat[s];
             if (!c) return;
             if (c.label) out[String(c.label).trim().toLowerCase()] = true;
@@ -1595,15 +1608,19 @@
     // The tag is also used by the Calculate-button wrapper to find
     // every input that needs swapping. Tagging is idempotent.
     // ───────────────────────────────────────────────────────────────
-    function tagInput(elementId, category) {
+    //   opts.stored = the unit the page has always kept in this field ('degC', 'm', 'm/s'): the screen follows the header, everything
+    //   behind it (calculation, saved value, report, min / max of the field) stays in that unit.
+    function tagInput(elementId, category, opts) {
         var el = _byId(elementId);
         if (!el) return false;
+        if (opts && opts.stored) category = _storedCat(category, opts.stored);
         try {
             if (el.dataset) el.dataset.wtsUnitCat = category;
             else if (el.setAttribute) el.setAttribute('data-wts-unit-cat', category);
         } catch (e) {}
         // Update the visible label to match current system.
         var labelEl = _findLabelFor(el);
+        if (labelEl && CATEGORIES[category] && CATEGORIES[category].field && !el.__wtsLabel) el.__wtsLabel = (labelEl.textContent || '').replace(/\s+/g, ' ').trim();      // the label of the report: it says the stored unit
         if (labelEl) _updateLabelText(labelEl, category);
         // A freshly rendered node holds a canonical (imperial) value —
         // HTML default, loadInputs() or the page-autosave restore — so
@@ -1612,7 +1629,7 @@
         // reads it.)
         if (!el.__wts_flipped) {
             el.__wts_flipped = true;
-            if (_state.system !== 'imperial' && 'value' in el) _convertInputEl(el, category, 'imperial', _state.system);
+            if (_shown(category) !== 'imperial' && 'value' in el) _convertInputEl(el, category, 'imperial', _shown(category));
             else if (_isInputEl(el)) {
                 var t0 = String(_nget(el)), t1 = _tidyText(t0);
                 if (t1 !== t0) { _nset(el, t1); _setMemo(el, category, 'imperial', t0, t0); }
@@ -1827,7 +1844,7 @@
             var cat = (el.dataset && el.dataset.wtsUnitCat) ||
                       (el.getAttribute && el.getAttribute('data-wts-unit-cat'));
             if (!cat || (only && !only(cat))) continue;
-            _convertInputEl(el, cat, fromSys, toSys);
+            _convertInputEl(el, cat, _shown(cat, fromSys), _shown(cat, toSys));
             el.__wts_flipped = true;
             if (relabel) {
                 var lab = _findLabelFor(el);
@@ -2717,6 +2734,7 @@
     }
     // {spelling: unit def}, [listed defs] of a category now (the gas factors move with the Sm³ basis). def: {u: name, f, o, own, hide, basis, gas}
     function _entryTable(cat) {
+        if (CATEGORIES[cat] && CATEGORIES[cat].of) cat = CATEGORIES[cat].of;      // a field with a stored unit takes every unit of its quantity
         var C = CATEGORIES[cat], T = { by: {}, list: [], amb: null, frac: false }, seen = {};
         function put(d, keys) {
             if (!d.hide && !seen[d.u]) { seen[d.u] = 1; T.list.push(d); }
@@ -2830,7 +2848,7 @@
             if (isFinite(fr) && T.frac && T.frac !== 2) { n = fr; d = T.by['in']; note.push('read as inches'); }
             else if (isFinite(n)) {
                 hadUnit = false;
-                k = _ukey(opts.unit || (cat === 'size64' ? '64ths' : CATEGORIES[cat][_state.system].label || CATEGORIES[cat][_state.system].unit));
+                k = _ukey(opts.unit || (cat === 'size64' ? '64ths' : CATEGORIES[cat][_shown(cat)].label || CATEGORIES[cat][_shown(cat)].unit));
                 d = T.by[k] || { u: '', f: 1, o: 0, own: true };
             }
         }
@@ -2968,7 +2986,7 @@
         var cat = el.getAttribute('data-wts-unit-cat'), lab = _entryLabel(el), a = el.getAttribute('data-wts-entry');
         if ((!cat || cat === 'count') && /\b64ths\b|\/\s*64\b/i.test(lab)) return { cat: 'size64', unit: '64ths', label: lab };
         if (cat && CATEGORIES[cat]) {
-            var w0 = _state.system === 'imperial' && el.getAttribute('data-wts-word');      // the word of the page for the field unit of this field: stock-tank oil in STB/d
+            var w0 = _state.system === 'imperial' && !CATEGORIES[cat].field && el.getAttribute('data-wts-word');      // the word of the page for the field unit of this field: stock-tank oil in STB/d
             return w0 ? { cat: cat, tagged: true, label: lab, unit: CATEGORIES[cat].imperial.label, word: w0 } : { cat: cat, tagged: true, label: lab };
         }
         var F = ENTRY_FIELDS[_currentRoute || _detectRoute()] || {}, f = null;
@@ -2984,8 +3002,8 @@
     // canonical value → the text the field will show, and its unit
     function _entryShown(spec, c) {
         if (spec.tagged) {
-            var cfg = CATEGORIES[spec.cat][_state.system], v = _state.system === 'imperial' ? c : convertCategory(c, spec.cat, 'imperial', 'metric');
-            if (_state.system !== 'imperial') v = _roundForDisplay(v, spec.cat, 'metric');
+            var sys = _shown(spec.cat), cfg = CATEGORIES[spec.cat][sys], v = sys === 'imperial' ? c : convertCategory(c, spec.cat, 'imperial', sys);
+            if (sys !== 'imperial') v = _roundForDisplay(v, spec.cat, sys);
             else if (typeof cfg.dp === 'number') v = Number(v.toFixed(cfg.dp));
             else if (Math.abs(v) < 1e6) v = Number(v.toPrecision(6)); else v = Number(v.toFixed(1));
             return { text: String(v), v: v, unit: cfg.label };
@@ -3483,6 +3501,11 @@
         // tagged inputs read/write canonical imperial values.
         runCanonical: function (fn, self, args) { return runCanonical(fn, self, args); },
         inCanonicalContext: function () { return _ctxDepth > 0; },
+        // 6.6, a field with a stored unit (tagInput's opts.stored): storedUnit(cat) → '°C', '' for every other quantity; shownSystem(cat) = the side of
+        // convertCategory that stands on the screen ('imperial' = as stored, 'field', 'metric'); storedNow(el) = the stored number as text, for a report.
+        storedUnit: function (cat) { var c = CATEGORIES[cat]; return c && c.field ? c.imperial.label : ''; },
+        shownSystem: function (cat) { return _shown(cat); },
+        storedNow: function (el) { var cat = el.getAttribute('data-wts-unit-cat'), t = String(_canonicalText(el, cat)), n = parseFloat(t); return t === '' || !isFinite(n) ? t : String(Number(n.toPrecision(7))) === String(n) ? t : String(_roundForDisplay(n, cat, 'field')); },
         // The text actually on screen for an input, in any context.
         displayValue: function (el) { return el ? String(_nget(el)) : ''; },
         // Restore a stored canonical value into a flipped tagged input (4.6.2).
