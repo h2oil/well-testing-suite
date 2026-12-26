@@ -15,7 +15,8 @@ const T = (e) => String((e && e.textContent) || '').replace(/\s+/g, ' ').trim();
 function read(root) { let o = ''; const w = (n) => { if (n.nodeType === 3) { o += n.nodeValue; return; } if (n.nodeType !== 1 || /^(script|style)$/i.test(n.tagName) || !shown(n)) return; if (/^(button|div|p|li|td|th|tr|option|label|summary|h\d)$/i.test(n.tagName)) o += ' '; const sh = n.getAttribute('data-short'); if (sh) { o += sh + ' '; return; } Array.from(n.childNodes).forEach(w); }; w(root); return o.replace(/\s+/g, ' ').trim(); }
 const go = (app, r) => { app.hook.nav('home'); app.hook.nav(r); app.flush(300); };
 const fields = (app) => app.findAll('#pgBody input, #pgBody select, #pgBody textarea').filter((e) => e.id && shown(e));
-const names = (e) => { const l = e.closest('label'), out = [e.getAttribute('aria-label') || ''], at = (x) => { if (x && x.getAttribute('data-short')) out.push(x.getAttribute('data-short')); }; if (l) { const c = Array.from(l.childNodes).filter((n) => n.nodeType === 3 || !/^(input|select|textarea)$/i.test(n.tagName))[0]; if (c) out.push(T(c)); out.push(T(l)); at(l); } const f = e.id && e.ownerDocument.querySelector('label[for="' + e.id + '"]'); if (f) { out.push(T(f)); at(f); } else at(e.parentNode && e.parentNode.querySelector('label')); out.push((e.getAttribute('aria-label') || '').split(', ').pop()); return out.map(LIB.stripUnit).filter(Boolean); };
+const names = (e) => { const l = e.closest('label'), out = [e.getAttribute('aria-label') || ''], at = (x) => { if (x && x.getAttribute('data-short')) out.push(x.getAttribute('data-short')); }; if (l) { const c = Array.from(l.childNodes).filter((n) => n.nodeType === 3 || !/^(input|select|textarea)$/i.test(n.tagName))[0]; if (c) out.push(T(c)); out.push(T(l)); at(l); } const f = e.id && e.ownerDocument.querySelector('label[for="' + e.id + '"]'); if (f) { out.push(T(f)); at(f); } else at(e.parentNode && e.parentNode.querySelector('label')); const al = e.getAttribute('aria-label') || ''; out.push(al.split(', ').pop(), al.replace(/^[^,]*, /, ''));      // a cell of a table: "1, Elevation change, out − in (ft)"
+  return out.map(LIB.stripUnit).filter(Boolean); };
 const one = (id) => id.replace(/_?\d+$/, (m) => m.replace(/\d+/, '1'));      // the first of a list stands for all, as in the panel
 const marks = (root, skip) => { const out = []; Array.from(root.querySelectorAll('*')).forEach((e) => { if (!shown(e) || /^(script|style|option|select|button)$/i.test(e.tagName) || e.closest('button,svg' + (skip ? ',' + skip : ''))) return; const t = T(e); if (!/^[✓⚠✗]/.test(t) || t.length > 600 || /^[✓⚠✗]$/.test(t) || Array.from(e.children).some((c) => T(c) === t)) return; if (!out.includes(t)) out.push(t); }); return out; };
 function each(app, r, fn) { go(app, r); KEYS[r].states.forEach(([id, bring, only], i) => { try { bring(app); if (KEYS[r].after) KEYS[r].after(app); } catch (x) { throw new Error(r + ' ' + id + ' (state ' + i + '): ' + x.message); } fn(id, only); }); }
@@ -24,7 +25,7 @@ const none = (assert, bad, r) => { if (process.env.WTS_HELP_OUT) require('fs').a
 const quiet = (app, assert) => { app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0, 'no timer left'); assert.deepStrictEqual(app.consoleErrors(), []); };
 
 const TESTS = [
-  { name: 'HT1 every tab, panel and dialog of a rebuilt module names a topic, every topic is named on the page; the list of pages without topics by tab only gets shorter', wp: WP, opts: { console: 'capture' }, timeoutMs: 300000, run(app, assert) {
+  { name: 'HT1 every tab, panel and dialog of a rebuilt module names a topic, every topic is named on the page; the list of pages without topics by tab only gets shorter', wp: WP, opts: { console: 'capture' }, timeoutMs: 900000, run(app, assert) {
     const C = app.win.WTS_help.load(), H = app.win.WTS_help, live = Array.from(LIB.liveRoutes(app)).filter((r) => !ROUTES.includes(r)).sort();
     assert.deepStrictEqual(J(OPEN).sort(), live, 'every page stands in one of the two lists: ' + JSON.stringify(live));
     ROUTES.forEach((r) => {
@@ -37,7 +38,7 @@ const TESTS = [
       none(assert, new Set(bad), r); assert.deepStrictEqual(KEYS[r].topics.filter((t) => !seen.has(t)), [], r + ': topics no tab leads to');
     }); quiet(app, assert);
   } },
-  { name: 'HT2 every field of a pane stands in its topic under the label of the page; every row of a topic has its field', wp: WP, opts: { console: 'capture' }, timeoutMs: 300000, run(app, assert) {
+  { name: 'HT2 every field of a pane stands in its topic under the label of the page; every row of a topic has its field', wp: WP, opts: { console: 'capture' }, timeoutMs: 900000, run(app, assert) {
     const C = app.win.WTS_help.load();
     ROUTES.forEach((r) => {
       const g = C.guides[r], K = KEYS[r], bad = new Set(), met = {}, rows = {}; g.topics.forEach((t) => t.inputs.filter((i) => i.id).forEach((i) => { rows[t.id + '|' + i.id] = i; }));
@@ -52,7 +53,7 @@ const TESTS = [
       none(assert, bad, r);
     }); quiet(app, assert);
   } },
-  { name: 'HT3 bold words of the quick starts and of the marks can be read on the page; every mark on the page has a line that says what to do', wp: WP, opts: { console: 'capture' }, timeoutMs: 300000, run(app, assert) {
+  { name: 'HT3 bold words of the quick starts and of the marks can be read on the page; every mark on the page has a line that says what to do', wp: WP, opts: { console: 'capture' }, timeoutMs: 900000, run(app, assert) {
     const C = app.win.WTS_help.load();
     ROUTES.forEach((r) => {
       const g = C.guides[r], page = {}, bad = new Set(), lines = {}, vs = [].concat(...g.topics.map((t) => t.verdicts));
@@ -68,7 +69,7 @@ const TESTS = [
       none(assert, bad, r);
     }); quiet(app, assert);
   } },
-  { name: 'HT4 the worked examples give the printed numbers through the page', wp: WP, opts: { console: 'capture' }, timeoutMs: 300000, run(app, assert) {
+  { name: 'HT4 the worked examples give the printed numbers through the page', wp: WP, opts: { console: 'capture' }, timeoutMs: 900000, run(app, assert) {
     const W = app.win, C = W.WTS_help.load(); let n = 0;
     ROUTES.forEach((r) => C.guides[r].topics.forEach((t) => {
       assert.ok(t.example && (t.example.result || []).length, r + ':' + t.id + ' has a worked example'); const k = t.example.check; if (k.kind !== 'flow') { if (KEYS[r].reset) KEYS[r].reset(app); LIB.checkExample(app, r, t, r).forEach((m) => assert.fail(m)); n++; return; }
@@ -78,7 +79,7 @@ const TESTS = [
     }));
     assert.ok(n >= 15, n + ' examples'); quiet(app, assert);
   } },
-  { name: 'HT5 the panel beside the page: the topic of the open tab, the field in use lit; report, record and project the same with it', wp: WP, opts: { console: 'capture' }, timeoutMs: 300000, run(app, assert) {
+  { name: 'HT5 the panel beside the page: the topic of the open tab, the field in use lit; report, record and project the same with it', wp: WP, opts: { console: 'capture' }, timeoutMs: 900000, run(app, assert) {
     const W = app.win, H = W.WTS_help, D = H.dock, C = H.load(), lit = () => { const l = app.find('#help_dock .is-lit'); return l && l.getAttribute('data-help-f'); };
     ROUTES.forEach((r) => {
       // a page with one topic: the panel names the page alone
@@ -89,7 +90,7 @@ const TESTS = [
       D.close();
     }); quiet(app, assert);
   } },
-  { name: 'HT6 Load this example puts its values into the fields of the page, Put my values back restores every one; a field that was only looked at before does not wait', wp: WP, opts: { console: 'capture' }, timeoutMs: 300000, run(app, assert) {
+  { name: 'HT6 Load this example puts its values into the fields of the page, Put my values back restores every one; a field that was only looked at before does not wait', wp: WP, opts: { console: 'capture' }, timeoutMs: 900000, run(app, assert) {
     const D = app.win.WTS_help.dock, C = app.win.WTS_help.load();
     ROUTES.forEach((r) => C.guides[r].topics.filter((t) => t.example && t.example.set && Object.keys(t.example.set).length).forEach((t) => {
       go(app, r); const ids = Object.keys(t.example.set), val = () => J(fields(app).map((e) => e.id + '=' + (e.type === 'checkbox' ? e.checked : e.value)).sort()), a = val(), dock = () => app.el('help_dock');

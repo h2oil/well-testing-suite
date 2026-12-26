@@ -2698,6 +2698,11 @@
             answers: _answers, rules: _rule, left: [{ ids: ids }],
             bar: { take: ends.take, send: ends.send, tools: [{ id: 'hy_all', label: 'Set all to recommended', brief: 'Set all', title: 'Every point gets its recommended rate', run: function () { _byId('wts_hydrate_setall').click(); } }] }
         }); (KIT ? KIT.root : root).appendChild(mark); if (!KIT) return;
+        // the fields under the names one reads on the page, for the search box (Ctrl+K), a screen reader and the help: "Choke → heater, P out"
+        [].forEach.call(root.querySelectorAll('.fg-item input[id]'), function (e) {
+            var m = /^(hy_dn_P|hy_dn_T|hy_tgt|wts_hydrate_inj)_(\d)$/.exec(e.id), w = /^hy_up_([PT])_0$/.exec(e.id), row = m ? SHORT[+m[2]] : 'Inflow at the wellhead', n = m ? { hy_dn_P: 'P out', hy_dn_T: 'T out', hy_tgt: 'Target T', wts_hydrate_inj: 'Set, cc/min' }[m[1]] : w ? HY_NAMES[w[1]] : null;
+            if (n) { e.setAttribute('aria-label', row + ', ' + n); e.setAttribute('data-find', n + ' · ' + row); }
+        });
         var U = G.WTS_rowTable; if (U) U.css(); if (document.head && !_byId('wts_hy_css')) { var st = document.createElement('style'); st.id = 'wts_hy_css'; st.textContent = HY_CSS; document.head.appendChild(st); }
         KIT.root.classList.add('rt-page'); var out = KIT.out, tab = _el('card hy-tab'), closed = _el('rp-skip wts-pane-off'), old = [].filter.call(out.querySelectorAll('.card'), function (c) { return c !== tab; }), fg = function (id) { var f = _byId(id).closest('.fg-item'); f.style.cssText = ''; f.querySelector('label').classList.add('wts-vh'); return f; }, off = function (x) { x.classList.add('wts-pane-off'); x.setAttribute('inert', ''); x.setAttribute('aria-hidden', 'true'); return x; };
         off(closed); out.insertBefore(tab, out.firstChild); tab.setAttribute('data-help', 'points'); var head = _el('hy-row hy-h rp-skip'); for (i = 0; i < 11; i++) head.appendChild(_el('')); tab.appendChild(head);

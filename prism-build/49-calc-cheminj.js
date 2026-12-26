@@ -2867,6 +2867,7 @@
     var PSHORT = { cj_h2so: 'H2S in oil (ppm)', cj_h2sw: 'H2S in water (ppm)', cj_api: 'Oil / cond. gravity', cj_qo: 'Oil / cond. rate', cj_jt: 'Choke T from', cj_tck: 'Choke outlet T', cj_htr: 'Heater', cj_thtr: 'Heater outlet T', cj_tsep: 'Separator T', cj_psvsep: 'Separator PSV set', cj_whclass: 'Flowhead class', cj_haz: 'Pumps in hazardous area', cj_supgas: 'Pump drive gas', cj_pbpv: 'Flare line after BPV',
         cj_margin: 'Hydrate margin', cj_fjt: 'J-T factor', cj_thsrc: 'Hydrate T from', cj_thuser: 'Hydrate T, user', cj_thuserp: 'at pressure', cj_h2scus: 'H2S target (ppm)', cj_pmpct: 'Pump P margin (%)', cj_pmabs: 'Pump P margin', cj_ratebasis: 'Rating basis', cj_psup: 'Air pressure available', cj_fc: 'MeOH loss to condensate', cj_glyloss: 'Glycol loss (%)', cj_sour: 'Sour adder', cj_band_g: 'Green up to (%)', cj_band_a: 'Amber up to (%)', cj_minf: 'Minimum-rate factor',
         cj_cal_ml: 'Volume drawn (mL)', cj_cal_s: 'Time (s)', cj_cal_air: 'Air pressure', cj_cal_pd: 'Discharge pressure', cj_nlines: 'Injection lines' };
+    function _tileHelp(id) { for (var n = 1; n <= NLINES; n++) { var b = _pgById('cj_tile_' + n); if (b) b.setAttribute('data-help', id); } }      // a tile picks a line, not a tab: the help stays at the open tab
     function _frame(root) {
         var P = G.WTS_pageKit; KIT = null; LINES = null; if (!P || !P.mount || !root || !root.querySelectorAll || !G.WTS_panes) return; var n, k, I = _info();
         var short = {}; for (k in PSHORT) short[k] = PSHORT[k]; for (n = 1; n <= NLINES; n++) for (k in LSHORT) short['cj_' + k + '_' + n] = LSHORT[k];
@@ -2880,7 +2881,7 @@
             tabs: [{ id: 'stream', label: 'Stream and spread' }, { id: 'hydrate', label: 'Hydrate check' }, { id: 'lines', label: 'Lines' }, { id: 'pump', label: 'Pump' }, { id: 'summary', label: 'Summary' }],
             strip: { title: 'Well stream', keys: ['cj_qg', 'cj_fwhp', 'cj_pck'], cells: [['cj_sithp', 'SITHP', 50], ['cj_fwhp', 'WHP', 50], ['cj_fwht', 'WHT', 5], ['cj_qg', 'Gas', 0.5], ['cj_qw', 'Water', 5], ['cj_pck', 'P choke', 50], ['cj_psep', 'Sep P', 10], ['cj_tamb', 'Air T', 5]] },
             left: left, right: { stream: [], hydrate: [{ box: 'Spread hydrate check', wide: true }], lines: [{ box: 'Line ', wide: true }], pump: [{ box: 'Line ', wide: true }, 'Field calibration check'], summary: [{ box: 'Summary', wide: true }, { box: 'Design basis', wide: true }] },
-            onTab: function (id, F) { ['stream', 'hydrate', 'lines', 'pump', 'summary'].forEach(function (t) { F.root.classList.toggle('cj-t-' + t, t === id); }); if (F.panes) F.after(); },
+            onTab: function (id, F) { ['stream', 'hydrate', 'lines', 'pump', 'summary'].forEach(function (t) { F.root.classList.toggle('cj-t-' + t, t === id); }); _tileHelp(id); if (F.panes) F.after(); },
             after: _dressed,
             now: function () { var n = LINES ? LINES.id() : '1', ln = LAST && LAST.lines[n - 1], c = ln && _lib().find(ln.chem); return ln ? ['Line ' + n + (c ? ' · ' + c.short : ''), ln.rate.gal_d > 0 ? _rq(ln.rate.gal_d) : ln.zeroText || 'no flow'] : null; },      // phone: the rate of the picked line stays in sight
             bar: { tools: [{ id: 'cj_addline', label: '+ Add line', brief: '+ Line', title: 'One more injection line, up to ' + NLINES, run: function () { _count(1); } }],
@@ -2895,11 +2896,12 @@
         var top = root.querySelector('.wts-top'), box = document.createElement('div'); box.className = 'cj-tiles rp-skip'; box.setAttribute('data-help', 'lines'); var T2 = [];
         for (n = 1; n <= NLINES; n++) { var b = document.createElement('button'); b.type = 'button'; b.id = 'cj_tile_' + n; b.hidden = n > 1; b.className = 'wts-tab'; b.innerHTML = '<small>Line ' + n + '</small><b>—</b>'; box.appendChild(b); T2.push({ id: String(n), label: 'Line ' + n, el: b, when: (function (m) { return function () { return m <= (parseInt(_sv('cj_nlines'), 10) || 1); }; })(n) }); _pgById('cj_line_' + n).setAttribute('data-cj-line', n); }
         top.appendChild(box);
+        _tileHelp(KIT.panes.id());
         LINES = G.WTS_panes(root, { key: 'cj_line', sub: true, attr: 'data-cj-line', label: 'Injection lines', remember: false, start: '1', tabs: T2, onOpen: function (id) { _pick(id); } });
         box.addEventListener('click', function (e) { var o = KIT.panes.id(); if (e.target.closest('.wts-tab') && o !== 'lines' && o !== 'pump') KIT.tab('lines'); });
         // the charts and the notes back in their place in the report
         var out = KIT.out, res = _pgById('cj_res'), say = document.createElement('div'); say.id = 'cj_line_say'; say.className = 'pgk-say rp-skip'; say.setAttribute('data-wts-pane', 'lines pump'); say.setAttribute('data-no-persist', ''); out.insertBefore(say, res); out.insertBefore(charts, res.nextSibling);
-        charts.setAttribute('data-wts-pane', 'hydrate pump'); charts.querySelector('.card-title').classList.add('wts-vh'); var bx = charts.querySelectorAll('.rbox'); bx[0].setAttribute('data-wts-pane', 'hydrate'); bx[1].setAttribute('data-wts-pane', 'pump');
+        charts.setAttribute('data-wts-pane', 'hydrate pump'); charts.querySelector('.card-title').classList.add('wts-vh'); var bx = charts.querySelectorAll('.rbox'); bx[0].setAttribute('data-wts-pane', 'hydrate'); bx[1].setAttribute('data-wts-pane', 'pump'); var cs = charts.querySelector('.cj-chartsel'); if (cs) cs.setAttribute('data-wts-pane', 'pump');
         var fo = document.createElement('section'); fo.className = 'wts-fold'; fo.setAttribute('data-wts-pane', 'summary'); fo.innerHTML = '<button type="button" class="wts-fold-b"><span class="wts-fold-t">Method and limits</span><span class="wts-fold-v"></span></button><div class="wts-fold-p"></div>'; out.appendChild(fo); fo.lastChild.appendChild(notes); G.WTS_ui.fold(fo, { key: 'pgk_method' });
         KIT.panes.refresh();
     }
