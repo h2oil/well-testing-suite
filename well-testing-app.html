@@ -13731,6 +13731,7 @@ function renderCableSz(body){
       <div class="info-bar">Voltage drop must be &le; 5%</div>
     </div></div></div>`;
     loadInputs('cablesz',['cs_sys','cs_v','cs_i','cs_pf','cs_l','cs_lay','cs_amb']);
+    if(window.WTS_utilityForms) window.WTS_utilityForms.cablesz(body);   // 6.6: the form of the page (48-calc-pk-utilities.js)
 }
 window.calcCableSz=function(){
     saveInputs('cablesz',['cs_sys','cs_v','cs_i','cs_pf','cs_l','cs_lay','cs_amb']);
@@ -13743,7 +13744,7 @@ window.calcCableSz=function(){
     if(!(PF>0&&PF<=1)) return csErr('Power factor must be greater than 0 and no more than 1.');
     if(!(L>=0)) return csErr('Enter a one-way length &ge; 0 m.');
     if(!isFinite(amb)) return csErr('Enter an ambient temperature.');
-    if(amb>60) return csErr('Ambient above 60 &deg;C exceeds the 70 &deg;C PVC derating range (IEC 60364-5-52 Table B.52.14) — no cable in this table is rated for it.');
+    if(amb>60) return csErr('Ambient above 60 &deg;C (140 &deg;F) exceeds the 70 &deg;C PVC derating range (IEC 60364-5-52 Table B.52.14) — no cable in this table is rated for it.');
     // Ambient-temperature correction, 70 °C PVC, reference 30 °C — IEC 60364-5-52
     // Table B.52.14 (= BS 7671 Table 4B1 above 30 °C), taken at the upper end of each
     // band. Was 1.08 at ≤25 °C (table: 1.06) and 0.67 for every ambient > 50 °C
