@@ -133,4 +133,15 @@ module.exports = [
       const e = app.el('tl_tol'); e.value = ''; app.fire(e, 'input', { user: true }); app.fire(e, 'change', { user: true }); assert.strictEqual(e.value, '5'); e.value = '-3'; app.fire(e, 'change', { user: true }); assert.notStrictEqual(app.win.WTS_testlog_store.load().setup.tol.tol_pct, -3);
     },
   },
+  {
+    name: 'TLF11 the help follows the cell: one cell at a time has an id made of its column, it is in no record; a name pressed in the panel finds its cell; the boxes and menus name their topic',
+    wp: WP,
+    run(app, assert) {
+      seed(app, [row(0, 16, 100), row(1, 16, 100)]); open(app); const H = app.win.WTS_help, use = (r, k) => { const c = cell(app, r, k); c.focus(); app.fire(c, 'focusin'); app.click(c); app.flush(20); return c; }, named = () => app.findAll('#tl_grid .tl-cell').filter((e) => e.id).map((e) => e.id + '/' + e.getAttribute('data-r'));
+      use(0, 'whp_psig'); assert.deepStrictEqual(named(), ['tl_r_whp_psig/0']); use(1, 'oil.rate_stbd'); assert.deepStrictEqual(named(), ['tl_r_oil_rate_stbd/1']); assert.strictEqual(H.resolve().key + ' ' + H.resolve().field, 'testlog:readings tl_r_oil_rate_stbd');
+      H.dock.open(null); app.flush(20); app.click(app.find('#help_dock [data-help-field="tl_r_sep_F"]')); app.flush(20); assert.deepStrictEqual(named(), ['tl_r_sep_F/1'], 'the row used last'); H.dock.close();
+      app.win.WTS_pageAutosave.flush(); assert.ok(!/tl_r_/.test(app.storage.getItem('wts_page_testlog') + app.storage.getItem('wts_testlog_rows')), 'stored nowhere');
+      app.click('tl_bar_send'); app.flush(10); assert.strictEqual(H.resolve().key, 'testlog:handoff'); app.win.WTS_ui.closeMenus(); app.click(menu(app, 'imp', /^Paste/)); app.flush(10); assert.strictEqual(H.resolve().key, 'testlog:import'); assert.strictEqual(app.errors.length, 0);
+    },
+  },
 ];

@@ -139151,7 +139151,7 @@ S('proving', 'Liquid meter factor from the prover runs.', 'meter factor'),
 S('sepqc', 'Separator GOR and sample checks.')] },
 { id: 'daily', title: 'Prepare the daily report', purpose: 'One PDF for the day.', steps: [
 S('wells', 'Make sure the right well is active.'),
-S('clientinfo', 'Check the names for the head of the report.'),
+S('clientinfo', 'Check the names for the report head.'),
 S('', 'Calculate the day’s pages: each calculation is captured for the report.', 'snapshots'),
 S('', 'Quick Report ▾ → Daily well-test report.')] },
 { id: 'workbook', title: 'Export a workbook and check it later', purpose: 'An editable .xlsx with the numbers, charts and a run snapshot.', steps: [
@@ -139298,7 +139298,7 @@ var faq = [
 { id: 'saved', q: 'Is my work saved?', a: ['Yes, on this device, as you type. To keep a copy or move it, save a project file ([[start#saving|Saving work]]).'] },
 { id: 'device', q: 'How do I move my work to another device?', a: ['Save on the first device, then Open… in the list beside Save on the other one.'] },
 { id: 'metric', q: 'Why does a value change when I select Metric?', a: ['It is the same value converted. Calculations always run in oilfield units ([[start#units|Units]]).'] },
-{ id: 'header', q: 'Why is the client name missing from my report?', a: ['The report takes the names of the well that is open. Look at the well in the header, then at [[clientinfo]].'] },
+{ id: 'header', q: 'Why is the client name missing from my report?', a: ['The report takes the names of the well that is open. See the well in the header, then [[clientinfo]].'] },
 { id: 'offline', q: 'Does the app work offline?', a: ['Yes. The web version works offline after the first visit; the iOS app always does. A few optional parts download a code library the first time they are used.'] },
 { id: 'restart', q: 'How do I start again?', a: ['Press Save, then New project in the list beside it. A new well also starts with empty pages.'] },
 { id: 'contact', q: 'Who do I contact?', a: ['{{email}}. Please quote the version shown under the logo.'] }];
@@ -140910,7 +140910,7 @@ inputs: [],
 outputs: ['PRiSM~Start, choke and rate of each period; a shut-in with rate 0; samples. The oil rate goes, or the gas rate for a gas well. Sent again, they are replaced, not doubled.', 'Gas Deliverability~Rate, wellhead pressure as absolute, and the pressure of the shut-in before. Stable periods go as stabilised points.',
 'Nodal Analysis~Oil, water and gas rate, wellhead pressure and temperature, choke, casing pressure. A test of the same name is replaced.'],
 verdicts: [],
-method: ['The hour 0 of the sheet is the hour 0 of the gauge record in PRiSM. Start both at the same moment, or shift the record there.'],
+method: ['The hour 0 of the sheet is the hour 0 of the gauge record in PRiSM. Let both begin at the same moment, or the rates stand beside the wrong pressures.'],
 limits: ['Gas Deliverability gets wellhead pressures: the sheet has no bottom-hole gauge. Type the sandface pressures there for the real AOF.', 'A period that holds several choke sizes goes over with a warning.'],
 example: { title: 'Four readings to Nodal Analysis', noLoad: 1, setup: ['The four hours of the example in [[testlog#readings]]. Press **Send to ▾**, **Nodal Analysis**.'], result: ['The message says: 1 production test from the Test Data Sheet.', 'The test is called P1: oil {{1133.4|liquidRate|1}}, gas {{2559.8|gasRateSmall|1}}, wellhead pressure {{1461|pressureG}}, choke 32.'], check: FLOW('handoff') },
 problems: ['I sent it by mistake~The message on the next page has **Undo** for Gas Deliverability and Nodal Analysis. In PRiSM delete the events under Gauges & events.', 'The gas line is grey~No flow period has both a gas rate and a wellhead pressure.', 'I need the steps for the casing checks~[[integrity]] takes the periods from its own side.'], related: ['prism', 'gasdeliv', 'wellperf', 'integrity'] }
