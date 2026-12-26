@@ -1,10 +1,10 @@
 {
-  "date": "2026-12-25",
+  "date": "2026-12-26",
   "bytes": {
-    "html": 20318171,
-    "www": 19990312,
-    "mainScript": 20178489,
-    "htmlGzip": 5817832
+    "html": 20994898,
+    "www": 20667039,
+    "mainScript": 20854009,
+    "htmlGzip": 6040849
   },
   "compileMs": 389.3,
   "startupMs": 197.8,
