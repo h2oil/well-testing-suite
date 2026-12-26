@@ -124,6 +124,17 @@ module.exports = {
   // Both sides are therefore read as one list: heading → its lines, on the old page from its seven steps one after the other (WP_REPORT), and every state is
   // reached through the fields by name, because another part of the page is open.
   wellperf: { kit: true, wait: 1500, skip: ['calc', 'example', 'second', 'edge'], exports: [{ name: 'report', js: WP_REPORT }, { name: 'tables', js: 'window.WTS_wellperf_page.csv()' }], own: WP_STEPS },
+  // ── the frame of WTS_pageKit (6.6): aga3, tank, flowline (W0). `second` types with one entry each and `edge` empties the first field of the page, which is another one since the
+  // fields stand in another order: what `edge` does is done here by name
+  aga3: { kit: true, skip: ['example', 'edge'], own: [['a field empty', 'var e = document.getElementById("a_SG"); e.value = ""; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true }));'],
+    ['pipe taps, ideal gravity, Z typed', '[["a_SG","0.82"],["a_tap","pipe"],["a_sgb","ideal"],["a_Z","0.9"]].forEach(function (x) { var e = document.getElementById(x[0]); e.value = x[1]; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); });']] },
+  tank: { kit: true, skip: ['example'] }, gascalc: { kit: true, skip: ['example'] },
+  turbmeter: { kit: true, skip: ['example', 'edge'], own: [['water, a field empty', PERF('calcTurbMeter', { tm_liq: 'water', tm_mu: '' })], ['too thick', PERF('calcTurbMeter', { tm_mu: 45 })], ['wide range, low pressure', PERF('calcTurbMeter', { tm_liq: 'oil', tm_mu: 12, tm_qmin: 100, tm_p: 4, tm_dp: 6, tm_pv: 9 })]] },
+  flowline: { kit: true, skip: ['example', 'edge'], free: ['fl_pwh', 'fl_qo', 'fl_qg', 'fl_qw', 'fl_t0', 'fl_t1', 'fl_psep'], own: [      // the strip leaves the Field-units reading a moment later: its fields one by one, by name
+    ['coupled, a mistake', PERF('calcFlowline', { fl_tmode: 'heat', fl_api: '' })], ['a long line, more water', PERF('calcFlowline', { fl_api: 32, fl_qw: 2500, fl_pwh: 900, fl_w4_len: 900, fl_w4_id: 2.9, fl_w4_dz: 10 })],
+    ['too little pressure', PERF('calcFlowline', { fl_tmode: 'linear', fl_pwh: 260 })]] },
+  // the inlet temperature stands in °F since 6.6 and is stored in °C as before: it is entered by its stored value on both sides
+  heater: { free: ['ih_ti'], own: [['inlet 24 °C', PERF('calcHeater', { ih_ti: 24 })]] },
   // ── pages with tabs of their own ──
   prv: { tabs: 3 }, fluid: { tabs: 2 }, units: { tabs: 9 }, integrity: { tabs: 5 },
   bottomsup: { tabs: 1 },

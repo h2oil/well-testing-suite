@@ -19,7 +19,9 @@
 
 const WP = 'V62FH';
 const NOT = /^(home|help|clientinfo|wells|privacy|releasenotes|account|admin|gaevents|wts|prism|dca|pta|units|chokecnv|esdhi|esdlo|hydrate|liquidline|pipelife)$/;   // no Calculate button, or live
-const go = (app, r) => { app.hook.nav(r); app.flush(300); };
+// 6.6: a page in the frame of WTS_pageKit calculates by itself and marks nothing (ui-pagekit PK2, PK10). What is tested here is the page as it draws itself: the marks
+// of a page with a Calculate button, which is what stands there without that file and on pages that wait for their frame.
+const go = (app, r) => { if (app.win.WTS_pageKit) app.win.WTS_pageKit.mount = () => null; app.hook.nav(r); app.flush(300); };
 const calcAll = (app) => app.findAll('#pgBody button[onclick]').filter((b) => /^(window\.)?(calc[A-Z]\w*\(\)|sgToAPI|apiToSG|kwToHP|hpToKW)/.test(b.getAttribute('onclick'))).forEach((b) => { app.click(b, { allowErrors: true }); });
 const BOX = '[id$="_res"], [id$="_res2"], #cf_gres, #cf_ores, #ch_tbl';
 const text = (m) => JSON.stringify(m);

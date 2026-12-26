@@ -87,6 +87,14 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
     [...g.querySelectorAll('.wts-strip .fg-item')].filter(vis).forEach((c) => { const i = c.querySelector('input[data-wts-unit-cat]'); if (i && window.WTS_units.label(i.getAttribute('data-wts-unit-cat')) && !c.querySelector('.wts-u,.wts-u0') && !c.hasAttribute('data-say')) add('unit', name(i) + ' shows no unit'); });
     // a short name of the strip that is squeezed, also one of no width at all (the look at cut texts passes over those)
     [...g.querySelectorAll('.wts-strip .fg-item')].filter(vis).forEach((c) => { const l = c.querySelector('label'); if (l && l.scrollWidth > l.clientWidth + 1) add('strip', 'the name ' + (l.getAttribute('data-short') || name(l)) + ' is cut'); });
+    // a page in the frame of WTS_pageKit (6.6), with tabs or without, one calculator or several cards: nothing got lost, no old button in sight, the names of the
+    // fields are whole, and on a wide page every result stands beside its fields
+    const F = window.WTS_pageKit && window.WTS_pageKit.get(); if (F) {
+      if (F.lost.length) add('frame', 'fields that its table does not name: ' + F.lost.join(' '));
+      [...g.querySelectorAll('button[onclick]')].filter((e) => /^\s*(window\.)?calc[A-Z]/.test(e.getAttribute('onclick')) && vis(e) && F.live && F.live.some((x) => e.getAttribute('onclick').indexOf(x[0] + '(') >= 0)).forEach((e) => add('frame', 'the old button ' + name(e) + ' is in sight'));
+      [...g.querySelectorAll('.wts-line>.fg-item>label')].filter(vis).forEach((l) => { if (l.scrollHeight > l.clientHeight + 3) add('frame', 'the name ' + (l.getAttribute('data-short') || l.textContent.trim()).slice(0, 40) + ' needs more than two lines'); });
+      if (W >= 1280 && !o.help) F.sides().filter((x) => vis(x)).forEach((x) => { const a = x.querySelector('.wts-in'), b = x.querySelector('.wts-out'); if (a && b && b.offsetHeight > 4 && a.offsetHeight > 4 && box(b).top >= box(a).bottom - 2) add('frame', 'the result stands under its fields: ' + (x.closest('.card') || x).textContent.trim().slice(0, 30)); });
+    }
     // lists of tabs
     [...m.querySelectorAll('[role=tablist]')].filter(vis).forEach((l) => { if (!l.getAttribute('aria-label') && !l.getAttribute('aria-labelledby')) add('tablist', 'a list of tabs has no name: ' + l.textContent.trim().slice(0, 40)); if (l.classList.contains('wts-tabs')) { if (l.scrollWidth > l.clientWidth + 1 && H > 520 && [...l.parentElement.children].some((x) => x !== l && vis(x) && Math.abs(box(x).top - box(l).top) < 8)) add('tablist', 'the tabs do not fit beside the tools'); [...l.querySelectorAll('.wts-tab')].forEach((t) => { if (!t.getAttribute('data-help')) add('tab-help', 'tab "' + t.textContent.trim() + '" has no help'); }); } });
     // menus a page makes as a fold: opened, they stand on the page
@@ -96,7 +104,7 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
     [...g.querySelectorAll('.rbox *')].forEach((e) => { if (![...e.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim()) || !vis(e) || e.closest('svg,sub,sup')) return; const f = parseFloat(getComputedStyle(e).fontSize); if (f < 11 && f > 0) add('letters', '"' + e.textContent.trim().slice(0, 30) + '" ' + f + ' px'); });
     // pictures drawn for another shape of box
     [...g.querySelectorAll('canvas')].filter(vis).forEach((c) => { if (!c.width || !c.height || (c.width === 300 && c.height === 150)) return; const k = (c.clientWidth / c.width) / (c.clientHeight / c.height); if (Math.abs(k - 1) > 0.02) add('stretched', name(c) + ' is stretched by ' + Math.round(Math.abs(k - 1) * 100) + ' %'); });
-    return { found: out, screens: +(g.scrollHeight / Math.max(1, g.clientHeight)).toFixed(2), w: m.getAttribute('data-w'), h: m.getAttribute('data-h') };
+    return { found: out, slides: !!(F && F.slides), screens: +(g.scrollHeight / Math.max(1, g.clientHeight)).toFixed(2), w: m.getAttribute('data-w'), h: m.getAttribute('data-h') };
   }
 
   // a message of the app: there is one, its text can be read and its Undo pressed, wherever the page shows it (3.18)
@@ -132,7 +140,7 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
     ['820x1180', 1, ['hidden', 'menu']], ['1180x820', 1, ['hidden', 'menu']], ['390x844', 1, ['start']], ['844x390', 1, ['start', 'help']], ['320x568', 1, ['start']],
   ];
   async function layout() {
-    const J = Judge('layout'), pw = P.loadPlaywright(), srv = await P.startServer({ pageHtml: page() }), b = await P.launch(pw), want = arg('--size') ? arg('--size').split(',') : null, systems = arg('--sys', 'imperial,metric').split(','), t0 = Date.now(), screens = {}; let looks = 0, help = false, n = 0;
+    const J = Judge('layout'), pw = P.loadPlaywright(), srv = await P.startServer({ pageHtml: page() }), b = await P.launch(pw), want = arg('--size') ? arg('--size').split(',') : null, systems = arg('--sys', 'imperial,metric').split(','), t0 = Date.now(), screens = {}, slid = {}; let looks = 0, help = false, n = 0;
     try {
       for (const touch of [0, 1]) for (const sys of systems) {
         const list = FORMS.filter((f) => f[1] === touch && (!want || want.includes(f[0]))); if (!list.length) continue;
@@ -147,7 +155,7 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
             const all = await tabsOf(p), top = all.filter((l) => !l.sub), tabs = top.length ? top : all, seen = {}, jobs = tabs.length ? [].concat(...tabs.map((l) => l.ids.map((id) => [l.key, id]))) : [null];
             const look = async (tab) => {
               const j = tab ? [0, tab.replace(/[^A-Za-z0-9/ ]/g, '').replace(/ +/g, ' ').trim()] : null, where = size + (form === 'start' ? '' : ', ' + form) + ', ' + sys + (tab ? ', ' + tab : ''), M = await p.evaluate('(' + 'function(o){return measure(o);' + measure.toString() + '}' + ')(' + JSON.stringify({ touch, help: form === 'help' }) + ')'); looks++;
-              M.found.forEach(([k, t]) => J.add(r, k, where, t));
+              M.found.forEach(([k, t]) => J.add(r, k, where, t)); if (M.slides && form === 'menu') (slid[r] = slid[r] || {})[size + (tab ? ' ' + tab : '')] = 1;
               const key = r + (j ? '/' + j[1] : ''); (screens[key] = screens[key] || {})[size + (form === 'hidden' ? ' hidden' : form === 'help' ? ' help' : '')] = Math.max(M.screens, (screens[key][size + (form === 'hidden' ? ' hidden' : form === 'help' ? ' help' : '')] || 0));
               const lim = form === 'menu' && !/^folds open/.test(tab || '') && ((tab && LIM.screens[r + '/*']) || LIM.screens[key] || LIM.screens[r]); if (lim && lim[size] && M.screens > lim[size] + 0.1) J.fail(r, 'screens', where, M.screens + ' screens, the limit is ' + lim[size]);
               if (shots && sys === 'imperial') await p.screenshot({ path: path.join(shots, 'lay-' + r + (j ? '-' + j[1].replace(/[/ ]+/g, '_').slice(-40) : '') + '-' + size + '-' + form + '.png') });
@@ -167,6 +175,7 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
       }
     } finally { await b.close(); await srv.close(); }
     if (arg('--screens')) fs.writeFileSync(arg('--screens'), JSON.stringify(screens, null, 1));
+    Object.keys(slid).forEach((r) => say('[note] ' + r + ': the results slide in their own column at ' + Object.keys(slid[r]).join(', ')));
     if (!help) say('[note] help open: not looked at (this page has no help panel)');
     return J.end('layout: ' + n + ' pages, ' + looks + ' looks');
   }

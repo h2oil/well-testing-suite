@@ -14,7 +14,7 @@ const crypto = require('crypto');
 const WP = 'V5W0';
 // route → the calc to run once after the page is shown (host Calculate-button pages); null = the page computes on render.
 const PAGES = {
-  aga3: 'calcAGA3', oilgas: 'calcOilGas', choke: 'calcChoke', gascalc: 'calcGasVel', seprate: 'calcSepRate',
+  aga3: 'calcAGA3', oilgas: 'calcOilGas', choke: 'calcChoke', gascalc: ['calcGasVel', 'calcGasQuick', 'calcGasGrad', 'calcGasGradSimple'], seprate: 'calcSepRate',
   flareghg: null, esdhi: '#wts_esdhi_calc', hydrate: null, gasdeliv: null, oilipr: null,   // '#id' = press that button
 };
 // Pinned 2026-12-05 on v5/w0 (= 4.8.1 7e658e3 + Wave 0, no report change); --sources and --html give the same values.
@@ -23,10 +23,12 @@ const PAGES = {
 // for (hydrate a9e62d82f169a805 → aa872476354ab00c; a typed target still appears). The two Quick Report templates that carry the
 // Hydrate page follow (tpl:all c0b61e8c5a2a26a8 → dbaa186f497ae0e8, tpl:final df5ea701cde52e7e → 0ff7428031fa07df); tpl:daily,
 // the nine other pages and their result-block counts are unchanged.
+// Re-pinned at 6.6: Gas Calculations works out its four small calculators as it opens, so all four are pinned and no longer only the velocity (gascalc 529a4f9bcdfa1f95 →
+// 5ad69257ca56e47b, the same hash as the page of 6.5 after its four buttons; tpl:all, which carries the page, dbaa186f497ae0e8 → cbab4ddd2438cf82). All others unchanged.
 const PINS = {
-  aga3: 'abaf9924810ca406', oilgas: 'e7719e71fdbe59a3', choke: '8309da969ae3ec16', gascalc: '529a4f9bcdfa1f95', seprate: 'db8019da3f6b76f8',
+  aga3: 'abaf9924810ca406', oilgas: 'e7719e71fdbe59a3', choke: '8309da969ae3ec16', gascalc: '5ad69257ca56e47b', seprate: 'db8019da3f6b76f8',
   flareghg: 'f7e293c89837d229', esdhi: 'd3d19683793a3f9c', hydrate: 'aa872476354ab00c', gasdeliv: '1d8629cb2ffe8399', oilipr: 'ff259c24f7cc7f49',
-  'tpl:all': 'dbaa186f497ae0e8', 'tpl:daily': '18d0d00a220e9277', 'tpl:final': '0ff7428031fa07df',
+  'tpl:all': 'cbab4ddd2438cf82', 'tpl:daily': '18d0d00a220e9277', 'tpl:final': '0ff7428031fa07df',
 };
 const h16 = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
 
@@ -35,7 +37,7 @@ function capture(app) {
   Object.keys(PAGES).forEach((r) => {
     app.hook.nav(r); app.flush(200);
     if (PAGES[r] && PAGES[r][0] === '#') { app.click(PAGES[r].slice(1)); app.flush(50); }
-    else if (PAGES[r] && typeof W[PAGES[r]] === 'function') { W[PAGES[r]](); app.flush(50); }
+    else if (PAGES[r]) [].concat(PAGES[r]).forEach((f) => { if (typeof W[f] === 'function') { W[f](); app.flush(50); } });
     const m = W.collectPageReport(app.el('pgBody'), { charts: false });
     out[r] = h16(JSON.stringify({ title: m.title, subtitle: m.subtitle, inputs: m.inputs, results: m.results, notes: m.notes }));
     out['n:' + r] = m.results.length;

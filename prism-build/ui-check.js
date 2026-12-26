@@ -64,9 +64,12 @@ function doStep(o) {
 }
 // what leaves the page on both sides; the files a page makes itself in place of the readers above, when its case names them
 async function readBoth(S, route, advance) {
+  // 6.6: a page that calculates by itself (WTS_pageKit, live) is compared after a press of its Calculate buttons on both sides: the old page has no result before
+  if (await S[1].page.evaluate((r) => !!(window.WTS_pageKit && window.WTS_pageKit.isLive(r)), route)) { LIVE[route] = 1; await Promise.all(S.map((s) => s.page.evaluate(() => { [...document.querySelectorAll('#pgBody button[onclick]')].filter((b) => /^\s*(window\.)?calc[A-Z]/.test(b.getAttribute('onclick')) && !/UseZ/.test(b.getAttribute('onclick')) && !b.closest('[data-pane-off]')).forEach((b) => b.click()); }))); await Promise.all(S.map((s) => advance(s, 250))); }
   const R = await Promise.all(S.map((s) => s.page.evaluate(readPage, route))), C = require('./tests/_ui63-cases.js')[route] || {};
   return C.exports ? EXPORTS.add(S, R, route, C.exports, (ms) => Promise.all(S.map((s) => advance(s, ms)))) : R;
 }
+const LIVE = {};
 const routesOf = (p) => p.evaluate(() => [...new Set([...document.querySelectorAll('#sidebar .nav-btn[data-p]')].map((b) => b.dataset.p))].filter((r) => !/^(account|admin)$/.test(r)));
 
 // ── comparing ─────────────────────────────────────────────────────────────
@@ -152,6 +155,7 @@ async function compare() {
   const by = {}; bad.forEach((d) => { (by[d.route] = by[d.route] || []).push(d); });
   Object.keys(by).forEach((r) => { console.log('FAIL ' + r + ' (' + by[r].length + ')'); by[r].slice(0, flag('--verbose') ? 40 : 4).forEach((d) => console.log('     ' + d.sys + ', ' + d.step + ', ' + d.at + '\n       old ' + JSON.stringify(d.old) + '\n       new ' + JSON.stringify(d.new))); });
   ALLOWED.forEach((x, i) => { if (!used.has(i) && !only) console.log('[note] allowed difference not met: ' + x.route + ' ' + (x.at || x.added)); });
+  if (Object.keys(LIVE).length) console.log('[note] pages that calculate by themselves, compared after a press of Calculate on both sides: ' + Object.keys(LIVE).join(' '));
   if (EXPORTS.sum()) console.log('[note] files the pages make themselves, compared: ' + EXPORTS.sum());
   if (Object.keys(sizeOnly).length) console.log('[note] charts drawn at another width (up to 12 %): ' + Object.keys(sizeOnly).join(' '));
   if (Object.keys(empty).length) console.log('[note] pages without a report in their last state: ' + Object.keys(empty).join(' '));

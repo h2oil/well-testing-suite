@@ -38,7 +38,7 @@
         '.pgk .card.pgk-bare{padding:0;margin:0;border:0;background:none;box-shadow:none}' +
         '.pgk .fg-head{font-size:11px;line-height:14px;font-weight:700;color:var(--accent);margin:8px 0 3px}.pgk .fg-head:first-child{margin-top:0}' +
         '.pgk .wts-line>.fg-item>label[data-short]{font-size:0;line-height:0}.pgk .wts-line>.fg-item>label[data-short]::before{content:attr(data-short) "\\00a0";font-size:12px;line-height:13px}' +
-        '.pgk .wts-line>.fg-item.pgk-long{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}' +
+        '.pgk .fg.wts-line.pgk-cols{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}.pgk .wts-line>.fg-item.pgk-long{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}' +
         '.pgk .wts-line>.fg-item>span:not(.wts-u):not(.wts-u0){font-size:11px!important;line-height:1.35;color:var(--text2)!important;margin:0 0 2px}' +
         // folds inside the card of the fields: a line across it, no box in a box
         '.pgk .pgk-box>.wts-fold{margin:6px -12px 0;border-width:1px 0 0;border-radius:0;background:none}.pgk .pgk-box>.wts-fold+.wts-fold{margin-top:0}.pgk .pgk-box>.wts-fold:last-child{margin-bottom:-8px}.pgk .wts-fold.is-marked .wts-fold-v{color:var(--yellow)}' +
@@ -52,13 +52,13 @@
         '.pgk .chart-wrap{margin:0 0 8px;padding:6px;overflow:hidden}.pgk .chart-wrap:last-child{margin-bottom:0}.pgk .chart-wrap>canvas[style]{display:block;max-width:none;margin:0}' +
         '.pgk .pgk-scroll{overflow:auto;max-width:100%}.pgk .pgk-scroll .dtable th{position:sticky;top:0;background:var(--bg2);z-index:1}.pgk .dtable th{text-transform:none;letter-spacing:0;font-size:11px;white-space:normal;vertical-align:bottom}.pgk .pgk-x{display:none}.pgk .pgk-col{margin-left:auto;min-height:0;height:24px;padding:0 8px;font-size:11.5px}' +
         '.pgk .rrow.has-give{flex-wrap:wrap}.pgk .pgk-give{display:flex;gap:4px;flex:1 1 100%;justify-content:flex-end;margin-top:-6px;padding-bottom:2px}.pgk .pgk-give>button{height:24px;min-height:0;padding:0 7px;font-size:11.5px}' +
-        '.pgk .pgk-pale .fg{opacity:.62}.pgk .pgk-why{font-size:12px;line-height:1.35;color:var(--yellow);margin:0 0 5px}.pgk .pgk-why:empty{display:none}.pgk .pgk-wait{font-size:12.5px;color:var(--text2);padding:4px 0}' +
+        '.pgk .pgk-pale .fg,.pgk .pgk-dim{opacity:.62}.pgk .pgk-why{font-size:12px;line-height:1.35;color:var(--yellow);margin:0 0 5px}.pgk .pgk-why:empty{display:none}.pgk .pgk-wait{font-size:12.5px;color:var(--text2);padding:4px 0}' +
         // tables with fields
         '.pgk .pgk-t{table-layout:auto;width:100%}.pgk .pgk-t .pgk-name{width:36%;min-width:124px}.pgk .pgk-t :is(td,th){padding:1px 5px 1px 0;font-size:12px}.pgk .pgk-t :is(input,select){width:100%;min-width:0;height:26px;padding:2px 6px;font-size:13px;box-sizing:border-box}.pgk .pgk-t input[type=number]{min-width:58px}.pgk .pgk-add{margin-top:5px;height:28px;min-height:0}' +
         // layout B: small calculators, one card each, two abreast
-        '.pgk-cards{columns:var(--pgk-n,2) 420px;column-gap:10px}.pgk-cards>.card{break-inside:avoid;margin:0 0 10px;padding:8px 12px 6px}.pgk-cards .card-title{margin-bottom:4px}.pgk-cards .wts-io{--wts-in:215px;--wts-out:225px;gap:0 14px}.pgk-cards .wts-io>.wts-out{flex-grow:1.35}.pgk-cards .info-bar{margin:0 0 4px;padding:0;border:0;background:none;font-size:11.5px;color:var(--text2)}.pgk-cards .rbox{margin:0;padding:0;border:0;background:none}.pgk-cards .fg.wts-line{--wts-fw:80px;--wts-uw:44px}.pgk .pgk-cards .wts-out .rrow .rv{font-size:12px}' +
+        '.pgk-cards{columns:var(--pgk-n,2) 420px;column-gap:10px}.pgk-cards>.card{break-inside:avoid;margin:0 0 10px;padding:8px 12px 6px}.pgk-cards .card-title{margin-bottom:4px}.pgk-cards .wts-io{--wts-in:215px;--wts-out:225px;gap:0 14px}.pgk-cards .wts-io>.wts-out{flex-grow:1.35}.pgk-cards .info-bar{margin:0 0 4px;padding:0;border:0;background:none;font-size:11.5px;color:var(--text2)}.pgk-cards .rbox{margin:0;padding:0;border:0;background:none}.pgk-cards .fg.wts-line{--wts-fw:88px;--wts-uw:44px}.pgk .pgk-cards .wts-out .rrow .rv{font-size:12px}' +
         '.pgk .pgk-dlg .card{margin:0;padding:0;border:0;background:none}.pgk .pgk-dlg .wts-take{width:560px}' +
-        '@media (pointer:coarse){.pgk .pgk-give>button,.pgk .pgk-col,.pgk .pgk-add{height:36px}.pgk .pgk-give{gap:6px}.pgk .pgk-t :is(input,select){height:36px;font-size:16px}.pgk .pgk-say .wts-fold-b{min-height:36px}}';
+        '@media (pointer:coarse){.pgk .wts-fold-v{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.3;font-size:12px}.pgk-cards .wts-io{--wts-in:196px;--wts-out:215px;gap:0 10px}.pgk .pgk-t :is(input,select){padding:2px 4px}.pgk .pgk-t .pgk-name{min-width:104px}.pgk .pgk-t :is(td,th){padding-right:3px}.pgk .pgk-give>button,.pgk .pgk-col,.pgk .pgk-add{height:36px}.pgk .pgk-give{gap:6px}.pgk .pgk-t :is(input,select){height:36px;font-size:16px}.pgk .pgk-t input[type=number]{min-width:70px}.pgk .pgk-say .wts-fold-b{min-height:36px}}';
     function css() {
         if (!D || !D.head || !D.createElement || $('wts_pagekit_css')) return;
         var s = D.createElement('style'); s.id = 'wts_pagekit_css'; s.textContent = CSS; D.head.appendChild(s);
@@ -94,7 +94,7 @@
         var u = U(), cat = e.getAttribute('data-wts-unit-cat'), side = cat && u && u.shownSystem ? u.shownSystem(cat) : cat && u && u.getSystem() === 'metric' ? 'metric' : 'imperial', s = String(shown(e)).trim();
         if (rule && isFinite(rule[1]) && isFinite(rule[2]) && side !== 'field' && K()) return K().why(e, rule);
         if (e.validity && e.validity.badInput) return (rule ? rule[0] : nameOf(e)) + ' needs a number';
-        if (s === '') return '';                      // an empty field is for the calculation to say
+        if (s === '') return rule && !(rule[4] || {}).blank ? rule[0] + ' needs a number' : '';      // without a rule an empty field is for the calculation to say
         var lo = rule ? rule[1] : parseFloat(e.getAttribute('min')), hi = rule ? rule[2] : parseFloat(e.getAttribute('max')), o = (rule && rule[4]) || {}, v = parseFloat(s), x = side === 'imperial' ? v : u.convertCategory(v, cat, side, 'imperial');
         if (!isFinite(v)) return (rule ? rule[0] : nameOf(e)) + ' needs a number';
         var low = isFinite(lo) && (o.above ? !(x > lo) : x < lo - 1e-9 * Math.max(1, Math.abs(lo))), high = isFinite(hi) && x > hi + 1e-9 * Math.max(1, Math.abs(hi)); if (!low && !high) return '';
@@ -150,6 +150,7 @@
         if (!D || !el || !el.querySelectorAll || !UI() || !K() || typeof G.WTS_panes !== 'function') return null;
         var plug = el.id !== 'pgBody', F = { route: route, table: T, live: T.live || null, charts: [], all: {}, dlg: {}, lost: [], title: words($('pgTitle')) || route, form: T.form || 'A' }; css();
         var ord = order(el), given = (T.live || []).map(function (x) { return x[1]; }).concat(T.res || []), cards = list(el.querySelectorAll('.card')).filter(function (c) { return !c.closest('.rp-skip'); }), ids = list(el.querySelectorAll(CTL)).filter(function (e) { return e.id; });
+        if (U() && U().applyManifest) U().applyManifest(route);      // the units of a host page are tagged now and not after the drawing: the closed folds and the first result read them
         if (T.units) units(T.units);
         var root = plug ? el : mk('div'), old = list(el.childNodes); if (!plug) root.id = 'pgk_' + route; root.classList.add('pgk'); if (!root.hasAttribute('data-help')) root.setAttribute('data-help', T.help || route); F.root = root;
         if (F.live) root.setAttribute('data-no-stale', '');        // it calculates at once: nothing on it is ever out of date
@@ -173,7 +174,7 @@
         if (T.answers) { F.ans = mk('div', 'wts-ans rp-skip'); top.appendChild(F.ans); }
 
         // a group of one-line fields
-        function group(ids2, n) { var g = mk('div', 'fg wts-line'); if (n) g.style.setProperty('--wts-n', n); ids2.forEach(function (i) { var e = hold.querySelector('#' + i), f = e && e.closest('.fg-item'); if (!f) { F.lost.push(i); return; } if (T.short && T.short[i]) { var l = f.querySelector('label'); if (l) l.setAttribute('data-short', T.short[i]); } g.appendChild(f); }); return g; }
+        function group(ids2, n) { var g = mk('div', 'fg wts-line'); if (n) g.classList.add('pgk-cols'); ids2.forEach(function (i) { var e = hold.querySelector('#' + i), f = e && e.closest('.fg-item'); if (!f) { F.lost.push(i); return; } if (T.short && T.short[i]) { var l = f.querySelector('label'); if (l) l.setAttribute('data-short', T.short[i]); } g.appendChild(f); }); return g; }
         function button(q) { var b = hold.querySelector(q), r = mk('div', 'btn-row'); if (b) r.appendChild(b); return r; }
         function fold(title, inner, o) { var s = mk('section', 'wts-fold', '<button type="button" class="wts-fold-b"><span class="wts-fold-t">' + esc(title) + '</span><span class="wts-fold-v"></span></button><div class="wts-fold-p"></div>'); each(inner, function (x) { s.lastChild.appendChild(x); }); F.folds.push({ el: s, o: o || {}, api: null }); return s; }
         F.folds = [];
@@ -185,13 +186,13 @@
             }); return into;
         }
         function inputTable(c, it) {                  // a table of fields: compact, its blank rows out of sight behind "+ Add …"
-            var t = c.querySelector('table'); if (!t) return; t.classList.add('pgk-t'); each(t.querySelectorAll(CTL), function (i) { i.style.minWidth = ''; i.style.width = ''; if (i.type === 'text' && i.closest('td')) i.closest('td').classList.add('pgk-name'); });
+            var t = c.querySelector('table'); if (!t) return; t.classList.add('pgk-t'); if (!it.stack && t.rows[0] && t.rows[0].cells.length <= 6) t.setAttribute('data-no-stack', ''); if (!t.closest('.pgk-scroll') && t.parentNode.tagName === 'DIV' && t.parentNode !== c) t.parentNode.classList.add('pgk-scroll'); each(t.querySelectorAll(CTL), function (i) { i.style.minWidth = ''; i.style.width = ''; if (i.type === 'text' && i.closest('td')) i.closest('td').classList.add('pgk-name'); });
             if (it.add) { var b = mk('button', 'wts-b pgk-add rp-skip', esc('+ ' + it.add)); b.type = 'button'; c.appendChild(b); F.rows.push({ t: t, b: b }); b.addEventListener('click', function () { var r = list(t.querySelectorAll('tr.wts-row-off'))[0]; if (r) { r.classList.remove('wts-row-off'); var f = r.querySelector(CTL); if (f) f.focus(); } rowsNow(true); }); }
             if (it.paste) pasteGrid(t, { what: it.what });
         }
         F.rows = [];
         function blank(r) { var c = list(r.querySelectorAll('input')).filter(function (i) { return i.type !== 'checkbox' && i.type !== 'hidden'; }); return c.length > 0 && c.every(function (i) { return shown(i) === ''; }); }
-        function rowsNow(keep) { F.rows.forEach(function (x) { var l = list(x.t.querySelectorAll('tbody tr')); if (!keep) l.forEach(function (r, i) { r.classList.toggle('wts-row-off', i > 0 && blank(r) && !(D.activeElement && r.contains(D.activeElement))); }); x.b.disabled = !l.some(function (r) { return r.classList.contains('wts-row-off'); }); x.b.title = x.b.disabled ? 'The table is full' : ''; }); }
+        function rowsNow(keep) { F.rows.forEach(function (x) { var l = list(x.t.querySelectorAll('tbody tr')); if (!keep) l.forEach(function (r, i) { r.classList.toggle('wts-row-off', i > 0 && blank(r) && !(D.activeElement && r.contains(D.activeElement))); }); else l.forEach(function (r) { if (!blank(r)) r.classList.remove('wts-row-off'); }); x.b.disabled = !l.some(function (r) { return r.classList.contains('wts-row-off'); }); x.b.title = x.b.disabled ? 'The table is full' : ''; }); }
 
         var body;
         if (F.form === 'B') {
@@ -209,7 +210,7 @@
             body = mk('div', 'wts-io'); var inn = mk('div', 'wts-in'), out = mk('div', 'wts-out'), now = null, nowTab = null, side = [], host = F.res[0] && F.res[0].closest('.card'); F.out = out; F.inn = inn; if (T.width) body.style.setProperty('--wts-in', T.width); if (T.out) body.style.setProperty('--wts-out', T.out);
             if (T.uw) root.style.setProperty('--wts-uw', T.uw + 'px');
             (T.left || []).forEach(function (it) {
-                if (it.card !== undefined) { var c = cardBy(it.card); now = null; if (!c) { F.lost.push('card ' + it.card); return; } if (it.tab) c.setAttribute('data-wts-pane', it.tab); if (it.help) c.setAttribute('data-help', it.help); if (it.vh) titleOf(c).classList.add('wts-vh'); if (it.line !== false) each(c.querySelectorAll('.fg'), function (g) { g.classList.add('wts-line'); each(g.querySelectorAll(CTL), function (i) { var l = T.short && T.short[i.id] && i.closest('.fg-item') && i.closest('.fg-item').querySelector('label'); if (l) l.setAttribute('data-short', T.short[i.id]); }); }); each(c.querySelectorAll('.btn-row'), shut); if (it.note) { var txt = list(c.children).filter(function (x) { return x.tagName === 'DIV' && !x.matches('.card-title,.fg,.btn-row') && !x.querySelector(CTL + ',table'); }); if (txt.length) c.appendChild(fold(it.note, txt, { key: route + '_note' })); } if (it.cols) each(c.querySelectorAll('.fg'), function (g) { g.style.setProperty('--wts-n', it.cols); }); if (it.uw) c.style.setProperty('--wts-uw', it.uw + 'px'); if (it.fw) c.style.setProperty('--wts-fw', it.fw + 'px'); inputTable(c, it); if (it.side === 'right') side.push(c); else inn.appendChild(c); return; }
+                if (it.card !== undefined) { var c = cardBy(it.card); now = null; if (!c) { F.lost.push('card ' + it.card); return; } if (it.tab) c.setAttribute('data-wts-pane', it.tab); if (it.help) c.setAttribute('data-help', it.help); if (it.vh) titleOf(c).classList.add('wts-vh'); if (it.line !== false) each(c.querySelectorAll('.fg'), function (g) { g.classList.add('wts-line'); each(g.querySelectorAll(CTL), function (i) { var l = T.short && T.short[i.id] && i.closest('.fg-item') && i.closest('.fg-item').querySelector('label'); if (l) l.setAttribute('data-short', T.short[i.id]); }); }); each(c.querySelectorAll('.btn-row'), shut); if (it.note) { var txt = list(c.children).filter(function (x) { return x.tagName === 'DIV' && !x.matches('.card-title,.fg,.btn-row') && !x.querySelector(CTL + ',table'); }); if (txt.length) c.appendChild(fold(it.note, txt, { key: route + '_note' })); } if (it.cols) each(c.querySelectorAll('.fg'), function (g) { g.classList.add('pgk-cols'); }); if (it.uw) c.style.setProperty('--wts-uw', it.uw + 'px'); if (it.fw) c.style.setProperty('--wts-fw', it.fw + 'px'); inputTable(c, it); if (it.side === 'right') side.push(c); else inn.appendChild(c); return; }
                 if (!now || nowTab !== (it.tab || null) || it.box) { now = mk('div', 'card pgk-box'); nowTab = it.tab || null; if (it.tab) now.setAttribute('data-wts-pane', it.tab); inn.appendChild(now); } if (it.help && !it.fold) now.setAttribute('data-help', it.help);
                 box([it], now);
             });
@@ -217,7 +218,7 @@
             F.say = {}; (T.tabs || [{ id: '' }]).forEach(function (t) { var s = mk('div', 'pgk-say rp-skip'); s.setAttribute('data-no-persist', ''); if (t.id) s.setAttribute('data-wts-pane', t.id); F.say[t.id] = s; out.appendChild(s); });
             F.res.forEach(function (r) { if (T.right) r.classList.add('pgk-flex'); else if (T.columns !== false) r.classList.add('wts-out--col'); out.appendChild(r); });
             body.appendChild(inn); body.appendChild(out);
-            if (host) { titleOf(host).classList.add('wts-vh'); host.classList.add('pgk-bare', 'wts-body'); host.appendChild(body); body = host; } else body.classList.add('wts-body');
+            if (host) { titleOf(host).classList.add('wts-vh'); host.classList.add('pgk-bare', 'wts-body'); each(list(host.querySelectorAll('.btn-row')), function (b) { if (!b.closest('.wts-io')) shut(b); }); each(list(host.querySelectorAll('.fg')), function (g) { if (!g.children.length) g.remove(); }); host.remove(); host.appendChild(body); body = host; } else body.classList.add('wts-body');
         }
         function shut(b) { var keep = (T.keep || []).filter(function (q) { return b.querySelector(q); }); if (keep.length) { var r = mk('div', 'btn-row pgk-keep'); keep.forEach(function (q) { r.appendChild(b.querySelector(q)); }); b.parentNode.insertBefore(r, b); } closed.appendChild(b); }
 
@@ -225,6 +226,7 @@
         Object.keys(T.dialogs || {}).forEach(function (k) { var o = T.dialogs[k], x = hold.querySelector(o.from); if (!x) return; F.dlg[k] = dialog(x, o.title); root.appendChild(F.dlg[k].el); });
         // the rest of the old page: buttons out of sight, cards without fields after the results, and no field is ever lost
         each(list(hold.querySelectorAll('.btn-row')), shut);
+        (T.hide || []).forEach(function (q) { var x = find(q); if (x) closed.appendChild(x); });
         (T.fold || []).forEach(function (f) { var x = find(f[1] || f[0]); if (x) { if (titleOf(x)) titleOf(x).classList.add('wts-vh'); (F.out || body).appendChild(fold(f[0], [x], { key: route + '_x' })); } });
         cards.forEach(function (c) { if (!hold.contains(c) || (c.parentElement && c.parentElement.closest('.card'))) return; var f = c.querySelector(CTL); if (f || !words(c).replace(words(titleOf(c)), '').trim()) return; (F.out || body).appendChild(c); });
         ids.forEach(function (e) { if (!hold.contains(e)) return; var p = e.closest('.fg-item') || e, g = body.querySelector('.pgk-rest') || (F.inn || body).appendChild(mk('div', 'card pgk-rest')); F.lost.push(e.id); g.appendChild(p); });
@@ -241,6 +243,7 @@
         if (F.stripEl) { F.strip = UI().strip(F.stripEl, { keys: T.strip.keys || [] }); }
         F.folds.forEach(function (f) { if (f.o.help) f.el.setAttribute('data-help', f.o.help); f.api = UI().fold(f.el, { key: f.o.key, ids: f.o.ids, open: f.o.open }); });
         if (bar && T.bar) K().menus(id, { imp: function () { return T.bar.imp(F); }, take: function () { return G.WTS_takeFrom ? G.WTS_takeFrom.menu(route) : []; }, send: function () { return (typeof T.bar.send === 'function' ? T.bar.send(F) : T.bar.send).map(function (s) { return s.map || s.run ? sendRow(F, s) : s; }); }, more: function () { return T.bar.more(F); } });
+        F.sides = function () { return F.form === 'B' ? list(body.querySelectorAll('.card>.wts-io')) : [body.classList.contains('wts-io') ? body : body.querySelector('.wts-io')]; };
         F.val = function (t, b) { var r = null; F.res.some(function (x) { return list(x.querySelectorAll('.rrow')).some(function (y) { var h = b && y.closest('.rbox'); if ((b && !(h && titleOf(h) && begins(titleOf(h), b))) || !begins(y.querySelector('.rl'), t)) return false; r = y.querySelector('.rv'); return true; }); }); return r ? words(r) : '—'; };
         F.tab = function (t) { if (F.panes) F.panes.open(t); }; F.open = function (k) { if (F.dlg[k]) F.dlg[k].open(); };
         F.run = function (only) { runNow(F, only); }; F.after = function () { dress(F, true); }; F.rowsNow = rowsNow;
@@ -268,7 +271,7 @@
     // ── fields: one calculation per finished entry ───────────────────
     function keys(F, rowsNow) {
         var root = F.root, T = F.table;
-        root.addEventListener('input', function (e) { if (num(e.target) && person(e)) F.typing = true; });
+        root.addEventListener('input', function (e) { if (num(e.target) && (person(e) || typeof e.inputType === 'string')) F.typing = true; });
         root.addEventListener('change', function (e) {             // a value that cannot be: the one before comes back and the reason stands at the field
             var t = e.target; F.typing = false; if (!num(t) || !t.id || !person(e) || t.closest('.rp-skip')) return;
             var w = why(t, typeof T.rules === 'function' ? T.rules(t) : (T.rules || {})[t.id]); if (!w) return; e.stopImmediatePropagation(); UI().refuse(t, w);
@@ -329,6 +332,7 @@
     }
     function says(F) {                                // ✗ and ⚠ first and open, "n checks passed ▸" as a fold. The lines of the result keep their place, closed, for the report
         var by = {}, B = F.form === 'B'; F.count = { bad: 0, warn: 0, ok: 0 }; F.saysBy = by;
+        var more = F.table.checks && !F.res.some(function (r) { return r.querySelector('.val-error'); }) ? F.table.checks(F) || [] : []; more.forEach(function (x) { var k = x.tab || (F.table.tabs ? F.table.tabs[0].id : B ? x.res : ''); F.count[x.st]++; (by[k] = by[k] || []).push({ st: x.st, h: { ok: '✓ ', warn: '⚠ ', bad: '✗ ' }[x.st] + esc(x.text), c: 'var(--' + { ok: 'green', warn: 'yellow', bad: 'red' }[x.st] + ')' }); });      // check lines the page has only as numbers
         F.res.forEach(function (r) {
             each(list(r.querySelectorAll('div,p')), function (d) {
                 if (d.closest('.rrow,.wts-fold,.rp-skip,.val-error,table,.kpi,.chart-wrap') || d.querySelector('div,table,' + CTL + ',canvas,svg') || d.matches('.rbox-title,.rbox')) return; var t = words(d), m = MARK.exec(t), c = String((d.style && d.style.color) || ''), loose = d.parentNode === r && /--(yellow|red)/.test(c); if (!t || t.length > 700 || (!m && !loose)) return;
@@ -357,10 +361,12 @@
         });
     }
     function answers(F) {                             // answers: [[name, row of the result, {box, open, st}], …] or a function
-        var A = F.table.answers, l = typeof A === 'function' ? A(F) : A.map(function (a) { var o = a[2] || {}, v = F.val(a[1], o.box); return { label: a[0], value: v, st: v !== '—' && o.st ? o.st(v, F) : null, open: o.open, title: o.title }; }); UI().answers(F.ans, l, function (t) { F.tab(t); });
+        var A = F.table.answers, l = typeof A === 'function' ? A(F) : A.map(function (a) { var o = a[2] || {}, v = F.val(a[1], o.box); return { label: a[0], value: v, st: v !== '—' && o.st ? o.st(v, F) : null, open: o.open, title: o.title }; }); l.forEach(function (a) { if (!a.title) a.title = a.label; }); UI().answers(F.ans, l, function (t) { F.tab(t); });
     }
     // gate: [{card, on: function () → does it count now, why}]: fields that count for nothing in the open case are pale and say why; they can still be edited
-    function gates(F) { (F.table.gate || []).forEach(function (g) { var c = list(F.root.querySelectorAll('.card')).filter(function (x) { return titleOf(x) && begins(titleOf(x), g.card); })[0]; if (!c) return; var on = !!g.on(F), n = c.querySelector('.pgk-why'); c.classList.toggle('pgk-pale', !on); if (!n) { n = mk('div', 'pgk-why rp-skip'); titleOf(c).insertAdjacentElement('afterend', n); } n.textContent = on ? '' : g.why; }); }
+    function gates(F) { (F.table.gate || []).forEach(function (g) {
+        if (g.ids) { var ok = !!g.on(F); g.ids.forEach(function (i) { var e = $(i), f = e && e.closest('.fg-item'); if (!f) return; f.classList.toggle('pgk-dim', !ok); if (ok) f.removeAttribute('title'); else f.title = g.why; }); return; }
+        var c = list(F.root.querySelectorAll('.card')).filter(function (x) { return titleOf(x) && begins(titleOf(x), g.card); })[0]; if (!c) return; var on = !!g.on(F), n = c.querySelector('.pgk-why'); c.classList.toggle('pgk-pale', !on); if (!n) { n = mk('div', 'pgk-why rp-skip'); titleOf(c).insertAdjacentElement('afterend', n); } n.textContent = on ? '' : g.why; }); }
     function marks(F) { gates(F); F.folds.forEach(function (f) { if (f.o.mark) f.el.classList.toggle('is-marked', f.o.mark.some(function (i) { var e = $(i); return e && shown(e) !== ''; })); if (f.api) f.api.sum(); }); }
 
     // ── size: charts take the height that is left ────────────────────

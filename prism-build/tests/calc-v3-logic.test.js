@@ -167,6 +167,7 @@ module.exports = [
     name: 'v3 stale results: an edited input dims the old result and keeps it out of the report until Calculate',
     wp: 'V3L',
     run(app, assert) {
+      app.win.WTS_pageKit.mount = () => null;              // 6.6: the page without its frame, with its Calculate buttons; in the frame it calculates by itself (ui-pagekit)
       go(app, 'tank');
       setAll(app, { tr_h: 48, tr_l: 120, tr_w: 60, tr_fl: 24 });
       press(app, 'calcRectTank');

@@ -1587,8 +1587,8 @@
         var R = G.WTS_state && G.WTS_state.flowline && G.WTS_state.flowline.result, ok = !!(R && R.ok), w = ok ? R.well : null, ero = w ? Math.max.apply(null, w.segments.map(function (s) { return +s.eroMax || 0; })) : null, n = F.count || {}, ch = ok ? R.choke : null;
         return [{ label: 'P after choke', value: ok ? F.val('Required pressure') : '—', open: 'well' },
             { label: 'Choke', value: !ch ? '—' : !ch.deliver ? 'Cannot deliver' : ch.critical ? 'Critical' : 'Subcritical', st: !ch ? null : !ch.deliver ? 'bad' : ch.critical ? 'ok' : 'warn', open: 'well' },
-            { label: 'Line pressure drop', value: ok ? F.val('Pressure drop, choke') : '—', open: 'well' },
-            { label: 'Highest erosional ratio', value: ero == null ? '—' : _fmt(ero, 2), st: ero == null ? null : ero > 1 ? 'bad' : 'ok', open: 'well' },
+            { label: 'Line ΔP', title: 'Pressure drop, choke outlet to separator', value: ok ? F.val('Pressure drop, choke') : '—', open: 'well' },
+            { label: 'Erosional ratio', title: 'Highest erosional ratio of the well line', value: ero == null ? '—' : _fmt(ero, 2), st: ero == null ? null : ero > 1 ? 'bad' : 'ok', open: 'well' },
             { label: 'Flare header P', value: ok ? F.val('Pressure at the PCV outlet') : '—', open: 'flare' },
             { label: 'Checks', value: !ok ? '—' : n.bad ? n.bad + ' not right' : n.warn ? n.warn + ' to look at' : 'all right', st: !ok ? null : n.bad ? 'bad' : n.warn ? 'warn' : 'ok', open: F.saysBy && !(F.saysBy.well || []).some(function (x) { return x.st !== 'ok'; }) && (F.saysBy.flare || []).some(function (x) { return x.st !== 'ok'; }) ? 'flare' : 'well' }];
     }
@@ -1600,12 +1600,12 @@
         answers: _answers,
         left: [{ tab: 'well', card: 'Segments: Choke', add: 'Add segment', paste: true, what: 'segments' },
             { tab: 'flare', card: 'Segments: Gas PCV', add: 'Add segment', paste: true, what: 'segments' }, { tab: 'flare', card: 'Flare System', note: 'About these values' },
-            { tab: 'fluid', head: 'Fluids', ids: ['fl_api', 'fl_sgg', 'fl_sgw'] }, { tab: 'fluid', head: 'Pipe and method', ids: ['fl_rough', 'fl_payne', 'fl_accel', 'fl_tmode'] }, { tab: 'fluid', card: 'Heat Loss', side: 'right', cols: 2, fw: 72, uw: 84 }],
-        echo: ['Wellhead pressure, upstream', 'Separator operating pressure', 'Temperature model', 'Separator gas to the flare', 'PCV inlet: separator pressure', 'Minimum design metal temperature'],
+            { tab: 'fluid', head: 'Fluids', ids: ['fl_api', 'fl_sgg', 'fl_sgw'] }, { tab: 'fluid', head: 'Pipe and method', ids: ['fl_rough', 'fl_payne', 'fl_accel', 'fl_tmode'] }, { tab: 'fluid', card: 'Heat Loss', side: 'right', cols: 2, uw: 78 }],
+        echo: ['Wellhead pressure, upstream', 'Separator operating pressure', 'Temperature model', 'Separator gas to the flare', 'PCV inlet: separator pressure', 'Minimum design metal temperature', 'Line length, PCV'],
         gate: [{ card: 'Heat Loss', on: function () { return _str('fl_tmode') === 'heat'; }, why: 'Counts only with the temperature model “Coupled P–T march”.' }],
         right: { well: ['Line Summary', 'Pressure vs', { box: 'Segments: Choke', wide: true }], flare: ['Gas PCV and', 'Pressure vs', { box: 'Segments: PCV', wide: true }], fluid: ['Inlet Conditions'] },
         tables: [{ box: 'Segments: Choke', cols: [0, 6, 7, 11, 12, 13] }, { box: 'Segments: PCV', cols: [0, 4, 5, 9, 10, 11, 12] }],
-        short: { fl_accel: 'Acceleration term (well line)', fl_psvset: 'Separator PSV set pressure', fl_xt: 'PCV factor xT (valve data)', fl_jt: 'Joule–Thomson along the line' },
+        short: { fl_accel: 'Acceleration term (well line)', fl_psvset: 'Separator PSV set pressure', fl_xt: 'PCV factor xT (valve data)', fl_jt: 'J-T in line', fl_tair: 'Air temp.', fl_eps: 'Emissivity', fl_wall: 'Wall thickness', fl_ins: 'Insulation (0 = none)', fl_kp: 'Pipe k', fl_kins: 'Insulation k', fl_cpo: 'Oil cp', fl_cpw: 'Water cp', fl_cpg: 'Gas cp' },
         bar: {
             take: { sim: { fl_pwh: 'whp', fl_qg: 'gas', fl_qo: 'oil', fl_qw: 'water', fl_t0: 't2', fl_psep: 'psep', fl_t1: 'tarr', fl_sgg: 'sg', fl_api: 'api' }, sheet: { fl_pwh: 'whp', fl_qg: 'gas', fl_qo: 'oil', fl_qw: 'water', fl_psep: 'psep' },
                 lineheat: { label: 'Line Heat Loss', hint: 'the two temperatures', why: 'No result there yet', get: function () { var s = G.WTS_state && G.WTS_state.lineheat; return s && s.ok ? s : null; }, map: { fl_t0: LH('tIn'), fl_t1: LH('tArr') } } },

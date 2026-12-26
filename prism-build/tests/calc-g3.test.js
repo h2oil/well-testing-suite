@@ -22,6 +22,8 @@ function go(app, route, metric) {
 function setv(app, id, v) {
   const el = app.el(id);
   if (!el) throw new Error('missing input #' + id);
+  const U = app.win.WTS_units, cat = el.getAttribute('data-wts-unit-cat');      // 6.6: a field that stores °C and shows °F takes its stored value here
+  if (cat && U.storedUnit(cat) && isFinite(parseFloat(v))) { U.applyCanonical(el, v); el.dispatchEvent(new app.win.Event('change', { bubbles: true })); return; }
   if (el.tagName === 'SELECT') app.select(el, String(v)); else app.input(el, String(v));
 }
 function setAll(app, map) { Object.keys(map).forEach((k) => setv(app, k, map[k])); }

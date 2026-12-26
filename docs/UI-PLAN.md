@@ -1585,6 +1585,79 @@ Tests that move: livedata-sgt LS9a (based on a frozen page: new base on purpose)
 
 Host functions of `casing`, `bottomsup`, `chem`, `clientinfo` are written by this lane after the tables of 5.3, because the host file has one owner at a time (7.3). Tests that move: audit section 8.
 
+### 5.6 Guide for the lanes: a page through the frame (as built, release 6.6)
+
+> **Record, W0 (release 6.6).** Chapter 5 is written as "release 6.4"; its pages are those of 6.6. Built: `48-calc-pagekit.js` (`WTS_pageKit`), fields with a stored unit in `22-units.js`, `pasteGrid`, the page check for such pages, and three complete models: AGA-3 (`aga3`, layout A), Tank (`tank`, layout B), Flowline (`flowline`, tabs). Tests: `tests/ui-pagekit.test.js` (PK1 to PK9).
+> Different from 5.0: there is no host list `__LIVE`; a page says `live` in its own table. `pasteGrid` stands in `WTS_pageKit`, not in `WTS_ui`. bar and MPa in Metric (item 4) are not part of 6.6. The help topics of 6.3 are written by the lanes with their pages: a `data-help` key without a topic goes one level up, so nothing is empty before.
+
+**What the frame does.** A page draws itself as it always did. Its last line gives the drawing and a table to `WTS_pageKit.mount()`. The frame *moves* the fields, labels, buttons and result boxes that stand there into the new form. It writes none of them again: ids, labels, listeners, unit tags, autosave and the rows of the report stay. Without the file the page looks as before.
+It does by itself, with nothing in the table: one-line fields · unit buttons · report under the old headings (`WTS_rpOrder`) · the old Calculate buttons out of sight · Enter, Esc, first press marks the number · ✗ and ⚠ lines first and open, "✓ n checks passed" as a fold · "Notes …" as the fold *Method and limits* (one with a ⚠ in it stays open) · tables in boxes that slide sideways · an error list whose lines lead to their field · charts at the free height · a result column that slides in its own box where even the smallest charts do not fit · phone and tablet forms.
+
+```js
+// host page: the last lines of its render function (after loadInputs)          plug-in page: at the end of render, BEFORE its first calculation
+if(window.WTS_pageKit) window.WTS_pageKit.mount('tank', body, { … });         if (G.WTS_pageKit && root) G.WTS_pageKit.mount('flowline', root, FORM);
+```
+
+**The table.** Every key may be left out.
+
+| Key | What it says |
+|---|---|
+| `form` | `'A'` one calculator: fields left, results right (default) · `'B'` several small calculators: one card each, fields left and result right inside it, two abreast (`cols: 3` for three) |
+| `live` | `[['calcAGA3','a_res'], …]`: function and result box. The page then calculates by itself: once when it opens (nothing is written, it does not count as calculated), then once per finished entry; in form B only the card of the entry. Leave it out for a page that has its own `change` listener (all plug-in pages) and give `res: ['fl_res']` instead |
+| `wait` | ms to wait before a live calculation (Flare: 150) |
+| `tabs` | `[{id, label, title, help}]`; `help` is the id when it is missing. `start`: tab of the first visit. `onTab(id, F)` |
+| `left` | list, from top to bottom: `{head, ids:[…]}` a small heading with fields · `{fold:'Site and base', key, ids, mark:['a_Z'], open}` rarely changed fields (the closed line shows the values, yellow while a field of `mark` is filled) · `{card:'Segments: Choke'}` a whole card of the old page, by the beginning of its title. Each item may have `tab`, `help`, `btn:'#a_usez'` (a button of the old page that belongs to these fields), `cols: 2` (two columns of fields where they fit), `box: true` (begin a new card). Only for `card`: `add:'Add segment'` (blank rows out of sight behind "+ Add segment"), `paste: true` with `what:'segments'`, `note:'About these values'` (its explaining text as a fold), `side:'right'` (stands over the results), `fw`, `uw` (width of field and unit), `vh: true` (title not shown), `line: false` (keep its fields as they are) |
+| `right` | order of the result boxes on the screen, by the beginning of their titles: `{well: ['Line Summary', {box:'Segments: Choke', wide:true}], flare: […]}`, or `{'*': […]}` on a page without tabs. The report keeps its order. Without `right` the boxes flow in columns of 300 px. A box that is not named stands on the first tab, last |
+| `tables` | `[{box, cols:[0,6,7]}]` columns of a long result table that stand at first, "All 15 columns" beside its title · `{box, tall:true}` it slides in the height that is left |
+| `hide` | `['Hard Stops']` an old card that goes from the screen and never was in the report (try `--compare`) |
+| `echo` | `['Separator operating pressure', …]` result rows that only repeat an input: out of sight, in the report |
+| `fold` | `[['Method and limits', 'Vapour Pressure Basis']]` an old card without fields (by title, or a selector) as a fold under the results |
+| `strip` | `{keys:[three ids], cells:[[id, 'WHP', step], …], title}` the driving values; short names of at most ten characters, order of 3.5 |
+| `answers` | `[['Gas rate', 'Gas Rate (MSCF/D)', {box, open:'tab', st: function (value, F) → 'ok'|'warn'|'bad'|null}], …]` the first text is the name, the second the beginning of the result row; or `function (F)` that gives the list of `WTS_ui.answers`. At most seven, names of at most about 15 characters |
+| `short` | `{id: 'short name'}` where a label needs more than two lines or two labels are cut to the same text. The label itself stays |
+| `rules` | `{id: [name, lowest, highest, unit word, {above, blank}]}` in the stored unit; `Infinity` = no limit, `above` = the lowest itself does not count, `blank` = may be empty. A value outside is refused in words and the one before comes back. Without a rule the `min` and `max` of the field count. Take the limits from the `validate()` list or the messages of the calculation, never invent one |
+| `units` | `{ih_ti: ['temperature','degC']}` a field that stores °C, m or m/s and shows the unit of the header |
+| `gate` | `[{card, on: function () {…}, why}]` a card whose fields count for nothing in the open case is pale and says why · `{ids:['tm_api'], on, why}` the same for single fields (the reason is their tooltip) |
+| `checks` | function (F) → `[{st:'ok'|'warn'|'bad', text, tab, res}]`: check lines the page has only as numbers in its result; they stand among the verdict lines, not in the report |
+| `bar` | `{take, send, imp, more, tools, say}`; leave `bar` out when the page has none of them ("–" in the tables above). `take: {sim: {field: name}, sheet: {field: name}, orifice: {label, hint, why, get, map}}`: `sim` (steady result of the simulator) and `sheet` (last period of the Test Data Sheet) are there, names `gas` MMSCFD, `gasM` Mscf/d, `oil`, `water`, `whp`, `wht`, `psep`, for `sim` also `p2 t2 tarr sg api bean`, for `sheet` also `tsep`; any other source gives `get()` → its values in Field units or null, and `map: {field here: name or function}`. `WTS_pageKit.saved('orifice')` gives the fields another page has stored. `send: [{to:'lineheat', label, hint, map: {field there: '#field here' or function (F)}}]` opens that page and asks there; `{label, hint, why, run}` does what you like. `imp` and `more`: functions that give rows of `WTS_ui.menu`. `tools: [{id, label, brief, title, main, run}]` |
+| `dialogs` | `{prism: {from:'#a_prism_host', title}}` a part of the old page in a box over it, opened with `F.open('prism')` from a menu row |
+| `give` | `[{row:'Fluid Volume', res, items:[{label, title, id, value: function (box id)}]}]` small buttons under a result row that write its value (stored unit) into a field |
+| `card`, `cards` | only form B. `cards: ['Gas Velocity', …]` the order of the cards; `card: {'Gas Velocity': {left:[…], help}}` heads and folds inside one |
+| `keep` | `['#gv_usez']` buttons of the old page that stay in sight under the fields of their card (form B; in form A use `btn`) |
+| `width`, `out`, `uw`, `columns`, `chartMin`, `chartMax`, `help`, `after(F)` | width of the left side ('348px'), least width of the right side, width of the units, `false` = results in one column, limits of the chart height (170, 460), help key of the page, a function after each drawing of the results |
+
+`F`, which the functions get (also `WTS_pageKit.get(route)`): `F.val(row, box)` text of a result row · `F.count` {bad, warn, ok} verdict lines · `F.tab(id)` · `F.open(dialog)` · `F.run()` calculate · `F.after()` dress the results again · `F.panes` the tab list · `F.lost` fields the table does not name (must be empty; they stand in a card of their own, so nothing is lost).
+
+**Three models.** AGA-3 (`renderAGA3` in the host): 16 lines, layout A, two folds, rules, a source of its own, PRiSM in a box. Tank (`renderTank`): 5 lines, layout B, `give`. Flowline (`FORM` in `49-calc-flowline.js`): tabs, strip, answers by function, tables with rows to add, short tables, a chart with a switch.
+
+**What a lane writes by hand**
+1. *Charts.* Where the page draws: `WTS_pageKit.chart(canvas, function (c) { drawLineChart(c, series, options); })` in place of `drawLineChart(canvas, series, options)`. The canvas gets the size of its box and is drawn again when that changes. Without a frame it is drawn as before.
+2. *A choice of what a chart shows* (Flowline: Line only, With choke, With flare). The report takes the canvas it always took. So the picture one looks at is a second canvas in an `rp-skip` box, and the one of the report is drawn beside it, closed (`_drawView` in `49-calc-flowline.js`).
+3. *A joint table* (fields and results in one row), a drawing (SVG, 3D), a switch in the bar: `after(F)` and the page's own code; see 5.2, rule for joint tables.
+4. *Values for `give` and `take`* that stand only in a text: the calculation keeps them (`_tankKeep`, `WTS_state.<route>`). A calculation is not changed for it, only what it leaves behind.
+5. *Help*: topics `48-calc-help-t-<route>.js` (6.1), a block in `tests/_help63-keys.js`, the route out of `_help63-open.js`.
+
+**A page in five commands** (`S` = the scratch folder, `O` = the old page)
+```bash
+bash $S/w4/rebuild.sh $PWD 9                                                                       # 9 = plug-in files; a change of the host page alone needs it too (www, user guide)
+bash $S/slot.sh node prism-build/ui-check.js --compare --old $O --route turbmeter                  # report, tables, saved values, project file: equal
+bash $S/slot.sh node prism-build/ui-check.js --layout --keys --access --tasks --app --route turbmeter --shots $S/v66w/<lane>/shots
+bash $S/slot.sh node prism-build/accept-test.js --html --integration --file ui-pagekit.test.js     # and every test file that names the route: grep -l "'turbmeter'\|calcTurbMeter" prism-build/tests/*.test.js
+node prism-build/smoke-test.js && node prism-build/rebuild-check.js
+```
+In `tests/_ui63-cases.js` the route gets `kit: true`; in `_ui63-allowed.js` one line for `page.` (what stands on the page is the new form) and, with a chart, one for its size; in `_ui63-limits.js` its limits become 1 and its lines under `known` go. Anything else that differs means the table or the page is wrong. A page with `live` is compared after a press of Calculate on both sides by itself.
+
+**Traps**
+- The old card that held fields *and* result stays around both (`.pgk-bare`), because the report files loose lines of a result under its heading. Do not take it apart by hand.
+- No field with an id inside a `*_res` box, no result row in a card of fields (3.7).
+- `order` in CSS moves a box on the screen only. Do not change the order in which a calculation writes its boxes.
+- A field whose id is written wrong in the table is not lost: it stands in a card of its own and the console names it. `ui-check --layout` fails on it ("frame").
+- A test that writes `element.value = …` outside a page event types what is on the *screen*. For a field of `units` use `WTS_units.applyCanonical(element, 20)`.
+- `--compare` types by position (`second`, `edge`). Since fields stand in another order, `edge` empties another field: skip it and enter the case by name (`PERF(calc, {id: value})`). Fields of a strip and of `units` go into `free`.
+- A row of a table that a script fills shows itself after the next `change`. A page that restores rows by itself calls `F.after()`.
+- Answers longer than their tile are cut on a tablet, where nobody has a tooltip: short names.
+- Tests of the kit itself (`ui-strip`, `ui-panes`, …) build their frame on Flowline without this one (`tests/_ui63-frame.js`, `go`).
+
 ---------------------------------------------------------------------------------------------------------------------------------------------------
 ## 6. Help
 ---------------------------------------------------------------------------------------------------------------------------------------------------
