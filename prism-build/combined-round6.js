@@ -75,7 +75,7 @@
       var b = mk('button', 'wts-tabs-n ' + x[0], x[1]); b.type = 'button'; b.tabIndex = -1; b.setAttribute('aria-hidden', 'true'); b.setAttribute('aria-label', x[2] < 0 ? 'Show the tabs before' : 'Show the next tabs'); b.setAttribute('data-rp-nosnap', '');
       b.addEventListener('click', function () { list.scrollLeft += x[2] * (list.clientWidth - 70); }); if (x[2] < 0) list.insertBefore(b, list.firstChild); else list.appendChild(b); });
     function see() { var r = list.scrollWidth - list.clientWidth; list.classList.toggle('has-prev', r > 4 && list.scrollLeft > 4); list.classList.toggle('has-next', r > 4 && r - list.scrollLeft > 4); }
-    if (!list.__slide) { list.__slide = see; list.addEventListener('scroll', see, { passive: true }); } see();
+    if (!list.__slide) { list.__slide = function () { if (!HELD) see(); }; list.addEventListener('scroll', see, { passive: true }); } if (!HELD) see();
   }
   function intoSight(list, t) { var a = t.offsetLeft - list.offsetLeft - 38, z = a + t.offsetWidth + 76; if (list.scrollLeft > a) list.scrollLeft = a; else if (list.scrollLeft + list.clientWidth < z) list.scrollLeft = z - list.clientWidth; }
   function PANES(root, o) {
@@ -98,9 +98,9 @@
     P.open = function (id, opt) {
       var t = tabs.filter(function (x) { return x.id === id && usable(x); })[0] || tabs.filter(usable)[0]; if (!t) return false;
       var prev = cur, b = $('pgBody'); if (!o.sub && prev && b) at[prev] = b.scrollTop;
-      cur = t.id; P.refresh(); intoSight(list, t.el); if (list.__slide) list.__slide();
+      cur = t.id; P.refresh(); if (HELD) HLIST.push([list, t.el]); else { intoSight(list, t.el); if (list.__slide) list.__slide(); }
       if (o.remember !== false && !(opt && opt.quiet)) ls('wtspref_tab_' + key, cur);
-      if (prev !== cur) { LAYOUT(); if (!o.sub && prev && b) b.scrollTop = at[cur] || 0; if (o.onOpen) o.onOpen(cur, prev, P); D.dispatchEvent(new CustomEvent('wts:pane-changed', { detail: { route: route(), key: key, id: cur, prev: prev } })); }
+      if (prev !== cur) { LAYOUT(); if (!o.sub && prev && b) b.scrollTop = at[cur] || 0; if (o.onOpen) o.onOpen(cur, prev, P); told({ route: route(), key: key, id: cur, prev: prev }); }
       return true;
     };
     P.mark = function (id, st, why) { tabs.forEach(function (t) { if (t.id !== id || t.mk === (st || '') + (why || '')) return; t.mk = (st || '') + (why || ''); t.mkS = st || null; t.mkW = why || ''; var d = t.el.querySelector('.wts-mk'), h = t.el.querySelector('.wts-vh'); if (d) d.remove(); if (h) h.remove(); if (!st) return; d = mk('span', 'wts-mk is-' + st, { ok: '✓', warn: '⚠', bad: '✗' }[st]); d.setAttribute('aria-hidden', 'true'); t.el.insertBefore(d, t.el.firstChild); h = mk('span', 'wts-vh'); h.textContent = ', ' + (why || { ok: 'done', warn: 'needs a look', bad: 'not right' }[st]); t.el.appendChild(h); }); fit(list); };
@@ -108,7 +108,7 @@
     P.badge = function (id, n) { tabs.forEach(function (t) { if (t.id !== id || (t.n || 0) === (n || 0)) return; t.n = n; var d = t.el.querySelector('.wts-n'); if (!n) { if (d) d.remove(); return; } if (!d) { d = mk('span', 'wts-n'); t.el.insertBefore(d, t.el.querySelector('.wts-vh')); } d.textContent = n; }); fit(list); };       // things that need a look; none = no number
     P.name = function (id) { var t = tabs.filter(function (x) { return x.id === id; })[0]; return t ? t.label || t.el.textContent.trim() : ''; };
     P.paneOf = function (el) { var e = el.closest('[' + attr + ']'); while (e && !root.contains(e)) e = null; return e ? P.idOf(e)[0] : null; };
-    list.addEventListener('click', function (e) { var b = e.target.closest('.wts-tab'); if (!b || !list.contains(b)) return; if (b.getAttribute('aria-disabled') === 'true') { NOTE({ id: 'why', text: b.title }); return; } P.open(b.getAttribute('data-wts-tab')); });
+    list.addEventListener('click', function (e) { var b = e.target.closest('.wts-tab'); if (!b || !list.contains(b)) return; if (b.getAttribute('aria-disabled') === 'true') { DONE(b.title); return; } P.open(b.getAttribute('data-wts-tab')); });
     if (G.MutationObserver) { P._mo = new G.MutationObserver(function () { P.refresh(); }); P._mo.observe(root, { childList: true, subtree: true }); }
     P.destroy = function () { if (P._mo) P._mo.disconnect(); if (SETS.indexOf(P) >= 0) SETS.splice(SETS.indexOf(P), 1); [].forEach.call(root.querySelectorAll('[' + attr + ']'), function (el) { mark(el, key, false); }); if (own) list.remove(); };      // its closed panes open again, its own buttons go: a list with other tabs can take its place
     TIDY(); SETS.push(P); slide(list);
@@ -116,7 +116,7 @@
     return P;
   }
   PANES.register = function (r) { r.sub = !!r.sub; SETS.push(r); return r; };      // a list with its own switch: {key, root, attr?, id(), idOf(el) → [ids] or null, open(id)}
-  PANES.changed = function (key, id, prev) { LAYOUT(); D.dispatchEvent(new CustomEvent('wts:pane-changed', { detail: { route: route(), key: key, id: id, prev: prev } })); };
+  PANES.changed = function (key, id, prev) { LAYOUT(); told({ route: route(), key: key, id: id, prev: prev }); };
   PANES.reveal = function (el, opt) {                  // opens every tab, sub-tab and fold around el, outermost first; scrolls the page body only
     opt = opt || {}; if (el.dispatchEvent) el.dispatchEvent(new CustomEvent('wts:reveal', { bubbles: true }));      // a page that hides a field by its state (the item is out) shows it now
     var chain = [], had = D.activeElement === el; for (var e = el; e && e.nodeType === 1; e = e.parentElement) chain.unshift(e);
@@ -227,7 +227,7 @@
     if (T && T.__slide) { var on = T.querySelector('[aria-selected=true]'); if (on) intoSight(T, on); T.__slide(); }
   }
 
-  function fit(e) { var r = e.closest('.wts-bar,.wts-row2'); if (r) BAR(r); else if (e.__slide) e.__slide(); }
+  function fit(e) { if (HELD) { WISH = true; return; } var r = e.closest('.wts-bar,.wts-row2'); if (r) BAR(r); else if (e.__slide) e.__slide(); }
   // The text of a button that changes (Analyse / Cancel, Solve / Solve for 700 STB/d, Upsets 1): always through this call. The bar keeps the long text of a button with a short form and would write an old one back.
   function TEXT(b, long, brief) {
     if (brief) { b.setAttribute('data-brief', brief); b.setAttribute('data-long', long); b.setAttribute('aria-label', long.replace(/\s*▾\s*$/, '')); b.title = long; } else if (b.hasAttribute('data-brief')) { ['data-brief', 'data-long', 'aria-label', 'title'].forEach(function (a) { b.removeAttribute(a); }); b.__long = null; }
@@ -251,8 +251,8 @@
   // together: a finished entry only waits; Enter in any cell or the button sends all waiting cells in one go to onSet([{key, el, from, to, auto}]); no 'change' reaches the page.
   var STRIPS = [];
   // The first press into a number field marks what stands in it, so the next digits take its place ("4350" typed over never becomes "43504400"); a second one
-  // sets the caret, a drag marks what it marks. A press on the name of the field counts too, and the press after a refused entry, where the focus stayed in the
-  // field. Whether the user has dragged is read from the way of the pointer: the browser counts the marked number of a field that was left as the selection of
+  // sets the caret, a drag marks what it marks. A press on the name of the field counts too, and so does the press after a finished or refused entry or one with a
+  // unit, where the focus stayed in the field or a program gave it back: the number that stands there is the one that is set, and the next digits replace it. Whether the user has dragged is read from the way of the pointer: the browser counts the marked number of a field that was left as the selection of
   // the page. A number still marked from before would get its caret only after the click: the old mark goes with the press, and the new one is set once more after it.
   function MARKPRESS(root) {
     if (!root || root.__wtsMark || !root.addEventListener) return; root.__wtsMark = true;
@@ -262,12 +262,14 @@
       p = num(t) && (D.activeElement !== t || t.__again) ? { el: t, x: e.clientX || 0, y: e.clientY || 0 } : null;
       if (p && G.getSelection) { var s = G.getSelection(); if (s && s.removeAllRanges) s.removeAllRanges(); }
     });
-    root.addEventListener('input', function (e) { e.target.__again = false; }, true);
+    root.addEventListener('focusin', function (e) { e.target.__again = true; }, true);
+    root.addEventListener('change', function (e) { e.target.__again = true; }, true);
+    root.addEventListener('input', function (e) { if (!mine) e.target.__again = false; }, true);      // typing; not what the kit gives back
     root.addEventListener('click', function (e) {
       var t = e.target, q = p; p = null; if (t !== (q && q.el) && t.closest && t.closest('label')) { p = q; return; }      // a press on the name: the browser presses its field next
       if (q && t !== q.el && t.contains && t.contains(q.el)) t = q.el;      // the page moved under the press: the field has the focus all the same
-      if (!q || q.el !== t || D.activeElement !== t || Math.abs((e.clientX || 0) - q.x) > 4 || Math.abs((e.clientY || 0) - q.y) > 4) return;
-      t.__again = false; t.select(); var v = shown(t); setTimeout(function () { if (D.activeElement === t && shown(t) === v) t.select(); }, 0);
+      if (!q || q.el !== t || D.activeElement !== t) return; t.__again = false; if (Math.abs((e.clientX || 0) - q.x) > 4 || Math.abs((e.clientY || 0) - q.y) > 4) return;
+      t.select(); var v = shown(t); setTimeout(function () { if (D.activeElement === t && shown(t) === v) t.select(); }, 0);
     });
   }
   // the width in which a cell shows its name and its whole number: [needs, is cut now]
@@ -291,7 +293,7 @@
     if (G.WTS_units && G.WTS_units.unitButtons) G.WTS_units.unitButtons(el);      // the unit of every cell: blue = can be pressed, grey = there is only one
     [].forEach.call(el.querySelectorAll('.fg-item'), function (c) { var i = inp(c); if (i && keys.indexOf(k(i)) >= 0) top(c).classList.add('is-key'); if (i && i.tagName === 'SELECT' && !c.querySelector('.wts-u,.wts-u0')) c.classList.add('is-list'); });
     S.layout = function () {
-      var m = MAIN(), short = keys.length && (m.getAttribute('data-w') === 's' || m.getAttribute('data-h') === 'min'); el.classList.toggle('is-short', !!short); el.classList.toggle('is-all', S.all); var n = 0;
+      if (HELD) { WISH = true; return; } var m = MAIN(), short = keys.length && (m.getAttribute('data-w') === 's' || m.getAttribute('data-h') === 'min'); el.classList.toggle('is-short', !!short); el.classList.toggle('is-all', S.all); var n = 0;
       [].forEach.call(el.children, function (c) { if (c === btn || c.classList.contains('card-title') || c.classList.contains('is-open')) return; if (!c.hidden) n++; mark(c, 'strip', short && !S.all && !c.classList.contains('is-key')); });
       var per = Math.max(3, Math.floor((el.clientWidth || 1000) / (mq('(pointer:coarse)') ? 112 : 99))), rows = Math.ceil(n / per); el.style.setProperty('--wts-cols', Math.ceil(n / rows));
       btn.textContent = S.all ? 'Fewer values ▴' : 'All ' + n + ' values ▾'; btn.setAttribute('aria-expanded', S.all ? 'true' : 'false'); btn.removeAttribute('aria-label');
@@ -319,7 +321,7 @@
     S.outside = function (t) { [].forEach.call(el.querySelectorAll('.wts-cell.is-open'), function (w) { if (!w.contains(t)) S.cell(w, false); }); };
     var box = null; if (o.together) { box = mk('div', 'wts-setbox rp-skip', '<div hidden role="status"><span></span><button type="button" class="wts-b wts-b--main">Set</button></div>'); el.after(box); box.querySelector('button').addEventListener('click', function () { send(); }); }
     function look(t, st, say) {                        // st: '' | 'pending' | 'set'
-      var c = cellOf(t); if (!c) return; c.classList.toggle('is-pending', st === 'pending'); c.classList.toggle('is-set', st === 'set'); c.classList.remove('is-narrow'); if (st === 'set') { var l = c.querySelector('label'); if (l && l.scrollWidth > l.clientWidth + 1) c.classList.add('is-narrow'); } if (say) c.setAttribute('data-say', say); else c.removeAttribute('data-say');
+      var c = cellOf(t); if (!c) return; c.classList.toggle('is-pending', st === 'pending'); c.classList.toggle('is-set', st === 'set'); if (st === 'set') t.__again = true; c.classList.remove('is-narrow'); if (st === 'set') { var l = c.querySelector('label'); if (l && l.scrollWidth > l.clientWidth + 1) c.classList.add('is-narrow'); } if (say) c.setAttribute('data-say', say); else c.removeAttribute('data-say');
     }
     function count() { if (!box) return; var n = wait.filter(function (w) { return !w.auto; }).length || wait.length, d = box.firstChild; d.hidden = !n; if (n) { d.firstChild.textContent = 'Enter sets ' + (n === 1 ? 'it' : 'them'); d.lastChild.textContent = n === 1 ? 'Set 1 value' : 'Set ' + n + ' values'; } }
     function paint(t) {                                // after each key
@@ -381,14 +383,23 @@
       else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && t.tagName === 'INPUT' && t.getAttribute('data-inc')) { e.preventDefault(); step(t, e.key === 'ArrowUp'); }
     });
     MARKPRESS(el);
-    TIDY(); STRIPS.push(S); S.layout(); return S;
+    TIDY(); STRIPS.push(S); if (HELD) WISH = true; else S.layout(); return S;
   }
   if (HAS) D.addEventListener('wts:unit-system-changed', function () { STRIPS.forEach(function (s) { if (here(s.el)) s.units(); }); });
-  function committed(el) { for (var i = 0; i < STRIPS.length; i++) { var c = STRIPS[i].el.contains(el) && STRIPS[i].committed(el); if (c) return c; } return null; }
+  // the value that is set while another one is being typed, for the autosave; null = what stands in the field is set. A page whose rows wait for Enter too says so with data-entry on their root.
+  function committed(el) {
+    for (var i = 0; i < STRIPS.length; i++) if (STRIPS[i].el.contains(el)) return STRIPS[i].committed(el) || null;
+    return LASTF && LASTF.el === el && el.closest && el.closest('[data-entry]') && shown(el) !== LASTF.now.v ? { v: LASTF.now.v, memo: LASTF.now.memo } : null;
+  }
   function asSet(fn) { return STRIPS.filter(function (s) { return s.together && here(s.el) && s.waiting().length; }).reduce(function (f, s) { return function () { return s.asSet(f); }; }, fn)(); }      // a calculation that did not come from the strip
   // leave: true = the page or the well is left (said to the help panel first: an example it put into the fields goes out; a page adds to detail.left what was typed there
   // and never counted, as the line of the schematic does), 'units' = the unit system changes
-  function settle(leave) { var left = [], ev; if (leave === true && D && D.dispatchEvent && G.CustomEvent) { ev = new G.CustomEvent('wts:page-leave', { detail: { left: [] } }); D.dispatchEvent(ev); left = left.concat((ev.detail && ev.detail.left) || []); } STRIPS.forEach(function (s) { if (!here(s.el)) return; s.settle(); if (leave && s.together && s.waiting().length) left = left.concat(s.back()); }); return left.length ? 'Not set: ' + left.join(', ') : null; }      // the caller shows the sentence with done() when the new page or unit stands (a page change clears an older message)
+  // An entry that is refused because the page is left would be lost without a word (the note stands at a field that goes): it is said on the new page too. The press on the
+  // tab of another page takes the focus out of the field first, so a refusal of the same press counts as well (PRESS = number of the last press or key).
+  var LEFT = null, PRESS = 0, SAIDNO = null;
+  if (HAS) ['pointerdown', 'keydown'].forEach(function (t) { D.addEventListener(t, function () { PRESS++; }, true); });
+  function settle(leave) { var left = [], ev, a; LEFT = leave === true ? [] : null; if (LEFT && SAIDNO && SAIDNO.press === PRESS && here(SAIDNO.el)) LEFT.push(SAIDNO.say); if (leave === true && D && D.dispatchEvent && G.CustomEvent) { ev = new G.CustomEvent('wts:page-leave', { detail: { left: [] } }); D.dispatchEvent(ev); left = left.concat((ev.detail && ev.detail.left) || []); } STRIPS.forEach(function (s) { if (!here(s.el)) return; s.settle(); if (leave && s.together && s.waiting().length) left = left.concat(s.back()); }); a = D && D.activeElement; if (leave === true && a && a.matches && a.matches('#pgBody [data-entry] input')) a.blur();      // an open entry of a row counts too
+    left = left.concat(LEFT || []); LEFT = null; return left.length ? 'Not set: ' + left.join(', ') : null; }      // the caller shows the sentence with done() when the new page or unit stands (a page change clears an older message)
 
   // ── answers ──────────────────────────────────────────────────────────
   function ANSWERS(host, list, onPick) {                // list: [{label, value, st:'ok'|'warn'|'bad'|null, open, title, old}]
@@ -463,7 +474,7 @@
   // The line moves the page by its height. Leaving a field with a press on another control writes it in the middle of that press, and the press would end beside
   // what was aimed at: the line comes (or goes) when the finger or the button of the mouse is up again.
   var DOWN = 0, LATE = false;
-  if (HAS) { D.addEventListener('pointerdown', function () { DOWN = Date.now(); }, true); ['pointerup', 'pointercancel'].forEach(function (k) { D.addEventListener(k, function () { setTimeout(function () { DOWN = 0; if (LATE) { LATE = false; NOTELINE(); } }, 40); }, true); }); }
+  if (HAS) { D.addEventListener('pointerdown', function () { DOWN = Date.now(); }, true); ['pointerup', 'pointercancel'].forEach(function (k) { D.addEventListener(k, function () { DOWN = 0; if (LATE) { LATE = false; setTimeout(NOTELINE, 40); } }, true); }); }      // only a line that waits needs the moment after the press
   function NOTELINE() {
     var h = $('pgNote'); if (!h) { var b = $('pgBody'); if (!b || !b.parentNode) return; h = mk('div', 'pg-note rp-skip'); h.id = 'pgNote'; b.parentNode.insertBefore(h, b); } h.textContent = ''; var x = NOTES[0]; if (x && x.el) { h.setAttribute('role', 'status'); x.el.removeAttribute('style'); x.el.className = 'pg-note-in'; var s0 = x.el.querySelector('span'); if (s0) s0.title = s0.textContent; h.appendChild(x.el); } else if (x) { h.setAttribute('role', x.bad ? 'alert' : 'status'); var t = mk('span', 'pg-note-t'); t.textContent = x.text; t.title = x.text; h.appendChild(t); (x.actions || []).forEach(function (a) { var q = mk('button', 'wts-b'); q.type = 'button'; q.textContent = a.label; if (a.why) { q.disabled = true; q.title = a.why; } q.addEventListener('click', a.run); h.appendChild(q); }); var c = mk('button', 'wts-b wts-b--ic', '×'); c.type = 'button'; c.setAttribute('aria-label', 'Close'); c.addEventListener('click', function () { NOTE(x.id); }); h.appendChild(c); } REFIT();
   }
@@ -477,15 +488,22 @@
     var w = $('wts_well_host'), bar = $('mobHeader'), more = $('pgMoreBtn'), up = mq('(max-width:768px) and (min-height:481px)'); if (!w || !bar || !more || (w.parentNode === bar) === up) return;
     if (up) bar.appendChild(w); else more.parentNode.insertBefore(w, more); bar.classList.toggle('has-well', up);
   }
-  function LAYOUT() { LAY(); var m = HAS && D.querySelector('.wts-msg'); if (m) SEAT(m); }
+  function LAYOUT() { if (HELD) { WISH = true; return; } LAY(); var m = HAS && D.querySelector('.wts-msg'); if (m) SEAT(m); }
+  // WTS_ui.layout.hold(fn): a page that mounts several lists of tabs measures once, at the end, and not after each of them. Inside, a wish for a layout is only noted.
+  var HELD = 0, WISH = false, HLIST = [], HEVT = null;
+  function told(d) { if (HELD) { HEVT = d; return; } D.dispatchEvent(new CustomEvent('wts:pane-changed', { detail: d })); }      // several lists at once: one message, the last one
+  LAYOUT.held = function () { return HELD > 0; };
+  LAYOUT.hold = function (fn, late) {                  // late: a page that is being drawn; the app asks for the layout itself when the page stands, so nothing is measured here
+    HELD++; try { return fn(); } finally { if (!--HELD) { var l = HLIST, w = WISH, d = HEVT; HLIST = []; WISH = false; HEVT = null; if (!late) { if (w) LAYOUT(); l.forEach(function (x) { if (here(x[0]) && !x[0].closest('.wts-row2,.wts-bar') && x[1].getAttribute('aria-selected') === 'true') { intoSight(x[0], x[1]); x[0].__slide(); } }); if (d) told(d); } } }
+  };
   function LAY() {
     WELLS(); var m = MAIN(), b = $('pgBody'); if (!m || !b) return;
     var w = real(m) ? m.clientWidth : 1200, kw = w >= 1160 ? 'xl' : w >= 1000 ? 'l' : w >= 600 ? 'm' : 's', h = G.innerHeight || 900, kh = h <= 520 ? 'min' : h < 700 ? 'low' : 'ok';
     if (m.getAttribute('data-w') !== kw) { m.setAttribute('data-w', kw); closeMenus(); }
     if (m.getAttribute('data-h') !== kh && !typing()) m.setAttribute('data-h', kh); TITLE(kw);                  // the screen keyboard makes the window low: not while someone types
     var t = b.querySelector('.wts-top'); if (!t) { b.classList.remove('wts-loose'); css(b, '--wts-stick', null); css(b, '--wts-room', room() + 'px'); return; }
-    TIDY(); STRIPS.forEach(function (s) { if (here(s.el)) s.layout(); }); BAR(t.querySelector('.wts-bar')); [].forEach.call(b.querySelectorAll('.wts-row2'), BAR);
-    [].forEach.call(b.querySelectorAll('.wts-tabs'), function (l) { if (l.__slide) l.__slide(); });
+    TIDY(); STRIPS.forEach(function (s) { if (here(s.el)) s.layout(); }); BAR(t.querySelector('.wts-bar')); [].forEach.call(b.querySelectorAll('.wts-row2'), function (r) { if (!r.closest('.wts-pane-off')) BAR(r); });      // a row in a closed pane is measured when its tab opens (every opening asks for a layout)
+    [].forEach.call(b.querySelectorAll('.wts-tabs'), function (l) { if (l.__slide && !l.closest('.wts-pane-off')) l.__slide(); });
     b.classList.remove('wts-loose'); if (kw === 's' || kh === 'min' || t.offsetHeight > .3 * b.clientHeight) b.classList.add('wts-loose');
     var f = fixed(b); css(b, '--wts-stick', (f ? f.offsetHeight - 10 : 0) + 'px'); css(b, '--wts-room', room() + 'px');
   }
@@ -538,9 +556,9 @@
   }
   function grab(t) { return { v: shown(t), memo: memo(t) }; }
   function REFUSE(el, text) {
-    if (!el || refusing) return; var s = STRIPS.filter(function (x) { return x.el.contains(el); })[0], b = s && s.together && s.drop(el.id || el.getAttribute('data-k')) || s &&      /* a cell that waits goes back to the value that is set */ s.was.filter(function (w) { return w.el === el; })[0] || (LASTF && LASTF.el === el ? LASTF.prev : null);
+    if (!el || refusing) return; SAIDNO = { el: el, press: PRESS, say: shown(el) + ' (' + text + ')' }; if (LEFT) LEFT.push(SAIDNO.say); var s = STRIPS.filter(function (x) { return x.el.contains(el); })[0], b = s && s.together && s.drop(el.id || el.getAttribute('data-k')) || s &&      /* a cell that waits goes back to the value that is set */ s.was.filter(function (w) { return w.el === el; })[0] || (LASTF && LASTF.el === el ? LASTF.prev : null);
     refusing = true; try { giveBack(el, b, true); } finally { refusing = false; } LASTF = { el: el, prev: null, now: grab(el) }; if (s) { s.clear(el); s.bad = true; }
-    if (D.activeElement === el && el.select) { el.select(); el.__again = true; }      // what is typed next replaces the old value; so does the next press into the field
+    el.__again = true; if (D.activeElement === el && el.select) el.select();      // what is typed next replaces the old value; so does the next press into the field
     if (units()) units().entryNote(el, text); SAY(text);
     var P = SETS.filter(function (x) { return !x.sub && x.mark && x.marked && x.root.contains(el); })[0], id = P && P.paneOf(el);
     if (id) { var was = P.marked(id); REFUSED = { el: el, P: P, id: id, st: was.st, why: was.why }; P.mark(id, 'bad', text); }
@@ -551,6 +569,7 @@
   // (Field units) value or the option of a list; null = "not known there", greyed and never written; rows whose two texts are equal are not listed.
   // Lists and ticks are written first (each sends its 'change', a page may show other fields for it), then all numbers, then the last number sends one
   // 'input' + 'change': one calculation. A page that stores field by field asks for `each: true`.
+  // why = the reason of a greyed row; write(rows) = the page writes the ticked rows itself (tables), with its own message and Undo.
   var TAKEBOX = null;
   function TAKE(o) {
     if (!HAS) return null; if (TAKEBOX) TAKEBOX.close(); closeMenus();
@@ -559,12 +578,12 @@
     var ov = mk('div', 'wts-take-ov rp-skip'), b = mk('div', 'wts-take'), h = mk('h3', 'wts-take-h'), T = mk('div', 'wts-take-l'), f = mk('div', 'wts-take-f'), go = mk('button', 'wts-b wts-b--main'), no = mk('button', 'wts-b', 'Cancel');
     ov.setAttribute('data-rp-nosnap', ''); ov.setAttribute('data-no-persist', ''); b.setAttribute('role', 'dialog'); b.setAttribute('aria-modal', 'true'); b.setAttribute('aria-labelledby', 'wts_take_h'); h.id = 'wts_take_h'; h.textContent = o.title || 'Take values'; go.type = no.type = 'button';
     rows.forEach(function (r) {
-      var l = mk('label', 'wts-take-r' + (can(r) ? '' : ' is-off'), '<input type="checkbox"><span></span><s></s><b></b>'), c = l.children; c[0].checked = can(r); c[0].disabled = !can(r); c[1].textContent = r.label; c[2].textContent = r.now == null || r.now === '' ? '–' : num(String(r.now)); c[3].textContent = can(r) ? num(String(r.next)) : 'not known there'; r.__box = c[0]; T.appendChild(l);
+      var l = mk('label', 'wts-take-r' + (can(r) ? '' : ' is-off'), '<input type="checkbox"><span></span><s></s><b></b>'), c = l.children; c[0].checked = can(r); c[0].disabled = !can(r); c[1].textContent = r.label; c[2].textContent = r.now == null || r.now === '' ? '–' : num(String(r.now)); c[3].textContent = can(r) ? num(String(r.next)) : r.why || 'not known there'; r.__box = c[0]; T.appendChild(l);
     });
     function picked() { return rows.filter(function (r) { return can(r) && r.__box.checked; }); }
     function count() { var n = picked().length; go.textContent = 'Take ' + n + (n === 1 ? ' value' : ' values'); go.disabled = !n; }
     function close() { TAKEBOX = null; ov.remove(); if (back && back.focus && here(back)) back.focus({ preventScroll: true }); }
-    T.addEventListener('change', count); no.addEventListener('click', close); go.addEventListener('click', function () { var l = picked(); close(); write(l, o); });
+    T.addEventListener('change', count); no.addEventListener('click', close); go.addEventListener('click', function () { var l = picked(); close(); if (o.write) o.write(l); else write(l, o); });
     ov.addEventListener('pointerdown', function (e) { if (e.target === ov) close(); });
     b.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; } if (e.key !== 'Tab') return; var a = [].filter.call(b.querySelectorAll('input,button'), function (x) { return !x.disabled; }), k = a.indexOf(D.activeElement); if (k === (e.shiftKey ? 0 : a.length - 1)) { e.preventDefault(); a[e.shiftKey ? a.length - 1 : 0].focus(); } });
     f.appendChild(no); f.appendChild(go); b.appendChild(h); b.appendChild(T); b.appendChild(f); ov.appendChild(b); D.body.appendChild(ov); count(); go.focus({ preventScroll: true }); return (TAKEBOX = { el: ov, close: close });

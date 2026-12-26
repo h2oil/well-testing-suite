@@ -54,7 +54,6 @@
         '#wp_root .wpe-tbl td.x{width:28px;text-align:center}#wp_root .wpe-tbl button.wpe-del{all:unset;cursor:pointer;color:var(--text3);font-weight:700;padding:2px 6px;border-radius:4px}' +
         '#wp_root .wpe-tbl button.wpe-del:hover,#wp_root .wpe-tbl button.wpe-del:focus-visible{color:var(--wp-fail);outline:1px solid var(--wp-fail)}' +
         '#wp_root .wpe-tbl tr.bep td{background:rgba(240,136,62,.08)}' +
-        '#wp_root .wpe-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px 12px;margin-bottom:8px}#wp_root .wpe-meta .fg-item{margin:0}' +
         '#wp_root .wpe-lib{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}#wp_root .wpe-lib select{min-width:160px;flex:1 1 160px}#wp_root .wpe-lib .btn{padding:5px 10px;font-size:11.5px}' +
         '#wp_root .wpe-paste{display:none;margin-top:8px}#wp_root .wpe-paste.on{display:block}#wp_root .wpe-paste textarea{width:100%;min-height:92px;font-family:ui-monospace,monospace;font-size:12px}' +
         '#wp_root .wpe-flags{display:grid;gap:4px;margin-top:8px}' +
@@ -91,7 +90,7 @@
             '<div class="chart-wrap"><canvas id="wp_cv_esp" tabindex="0" aria-label="ESP pump plot: total head against the rate through the pump; the frequency fan, the recommended range, the head the well needs and the operating point; drag the frequency and stages rails to re-solve"></canvas></div>' +
             '<div class="wp-legend-hint rp-skip">Drag <b>FREQ</b> or <b>STAGES</b> on the top rails (or focus the plot, [ / ] then the arrows) and the well re-solves with the pump. Shaded: the recommended operating range across frequency; dashed: the frequency fan; blue: the head the well needs at each rate.</div>' +
             '<div class="wpe-stage rp-skip" id="wpe_stage" aria-hidden="true"></div><div class="wpe-stagel rp-skip" id="wpe_stagel"></div>' +
-            '</div><div data-wts-view="espd"><div class="rbox" id="wpe_sum"></div><div class="wpe-flags" id="wpe_flags"></div></div>' +
+            '</div><div data-wts-view="espd"><div class="rbox wp-txt" id="wpe_sum"></div><div class="wpe-flags" id="wpe_flags"></div></div>' +
             // review fix (v4.5): the frequency sweep result lives here, inside #wp_res, so the report and the Quick Report carry it from any
             // step (the frequency list and the button stay in step ④)
             '<div id="wpe_frres" class="wp-off" data-wts-view="espf"><div class="rbox-title">Rate against frequency</div><div class="wp-cmpk" id="wpe_frk"></div>' +
@@ -113,12 +112,12 @@
             '<div class="wpe-grp">Motor and cable</div>' +
             _fgx('wp_esp_hp', 'Motor power (base frequency)', { unit: 'hp', ph: 'nameplate' }) + _fgx('wp_esp_volt', 'Motor voltage', { unit: 'V', ph: 'nameplate' }) +
             _fgx('wp_esp_amp', 'Motor current', { unit: 'A', ph: 'nameplate' }) +
-            _fgx('wp_esp_awg', 'Cable (copper)', { options: awg, def: '2' }) + _fgx('wp_esp_clen', 'Cable length', { unit: 'ft', ph: 'auto', hint: 'Empty: the pump MD + 100 ft.' }) + '</div>' +
+            _fgx('wp_esp_awg', 'Cable (copper)', { options: awg, def: '2' }) + _fgx('wp_esp_clen', 'Cable length', { unit: 'ft', ph: 'auto', hint: 'Empty: the pump depth MD + ' + (p.metric() ? '30.5 m.' : '100 ft.') }) + '</div>' +
             '<div class="wpe-go fg wts-line rp-skip">' + _fgx('wpv_esp_tq', 'Target liquid rate', { unit: 'bbl/d', ph: 'e.g. 1500' }) +
             '<button type="button" class="wts-b wp-run" data-act="espsize">Size the stages</button>' +
             '<button type="button" class="wts-b" data-act="espfreq">Frequency for this rate</button></div>' +
             '<div id="wpe_msg" class="rp-skip" role="status" style="margin-top:8px"></div><div id="wpe_sized"></div>', { id: 'wpe_setcard' });
-        var curve = p.card('Pump curve', '<div class="wpe-meta rp-skip" id="wpe_meta"></div><div class="wp-tw rp-skip"><table class="dtable wpe-tbl" id="wpe_tbl"></table></div>' +
+        var curve = p.card('Pump curve', '<div class="wpe-meta fg wts-line rp-skip" id="wpe_meta" data-no-persist></div><div class="wp-tw rp-skip"><table class="dtable wpe-tbl" id="wpe_tbl"></table></div>' +
             '<div class="wpe-lib rp-skip"><button type="button" class="wts-b" data-act="espadd">Add row</button><button type="button" class="wts-b" data-act="espex">Example pump</button>' +
             '<button type="button" class="wts-b" data-act="esppaste">Paste CSV</button><button type="button" class="wts-b" data-act="espclear">Clear</button></div>' +
             '<div class="wpe-paste rp-skip" id="wpe_paste"><textarea id="wpe_pastet" aria-label="Pump curve rows: rate, head per stage, efficiency %, BHP per stage" placeholder="rate, head per stage, efficiency %, BHP per stage — one row per line (display units)"></textarea><button type="button" class="wts-b" data-act="esppasteok" style="margin-top:6px">Use these rows</button></div>' +
@@ -289,12 +288,13 @@
             x: { label: 'Frequency (Hz)', min: Math.max(30, fmin - 2.5), max: Math.min(90, fmax + 2.5), short: 'f', fmtR: function (v) { return p.fmt(v, 1) + ' Hz'; } },
             y: { label: 'Liquid rate (' + p.lab('liquidRate', 'bbl/d') + ')', min: 0, short: 'q_L', fmtR: function (v) { return p.fmt(v, 0) + ' ' + p.lab('liquidRate', 'bbl/d'); } },
             series: ser, markers: mk, bands: bands, handles: L && rows.length ? [{ key: 'espF', kind: 'lineX', value: L.freq, min: 30, max: 90, step: 0.5, label: 'f', color: T.blue, fmt: function (v) { return p.fmt(v, 1) + ' Hz'; } }] : [], onHandle: _onHandle,
-            legendNote: stale ? 'Faint curve: previous inputs — re-run' : null, empty: 'Run “Rate against frequency” (one solve per frequency).' });
+            legendNote: stale ? 'Faint curve: inputs changed' : null, empty: 'Run “Rate against frequency” (one solve per frequency).' });
         var fk = _byId('wpe_frk');
         if (fk) {
             var best = rows.filter(function (r) { return r.rangeStatus === 'ok'; }).sort(function (a, b) { return b.qL - a.qL; })[0] || rows.slice().sort(function (a, b) { return b.qL - a.qL; })[0];
             fk.innerHTML = best ? '<div class="wp-cmpc st-' + (best.rangeStatus === 'ok' ? 'ok' : 'warn') + '"><span class="kpi-l">Best in range</span><span class="kpi-v">' + _esc(p.fmt(best.f, 1) + ' Hz · ' + _qL(p, best.qL)) + '</span><em class="kpi-s">' + _esc(rows.length + ' frequencies' + (stale ? ' · previous inputs' : '')) + '</em></div>' : '';
         }
+        if (p.oldBox) p.oldBox('wpe_frres', !!(s && s.ok) && stale);
         var tb = _byId('wpe_sweep');
         if (tb) tb.innerHTML = s && s.ok ? '<div class="wp-tw"><table class="dtable"><thead><tr><th>Hz</th><th>Liquid (' + _esc(p.lab('liquidRate', 'bbl/d')) + ')</th><th>Intake (' + _esc(p.lab('pressureG', 'psig')) + ')</th><th>Gas in</th><th>Pump hp</th><th>Motor load</th><th>Range</th></tr></thead><tbody>' +
             s.rows.map(function (r) { return '<tr><td>' + p.fmt(r.f, 1) + '</td><td class="num">' + (r.ok ? p.fmt(p.dv(r.qL, 'liquidRate'), 0) : 'no flow') + '</td><td class="num">' + (r.ok ? p.fmt(p.dv(r.pInt - p.PATM, 'pressureG'), 0) : '—') + '</td><td class="num">' + (r.ok ? p.fmt(r.gvf * 100, 1) + ' %' : '—') + '</td><td class="num">' + (r.ok ? p.fmt(p.dv(r.bhp, 'power'), 0) : '—') + '</td><td class="num">' + (_fin(r.load) ? p.fmt(r.load * 100, 0) + ' %' : '—') + '</td><td>' + (r.ok ? (r.rangeStatus === 'ok' ? '✓ inside' : (r.rangeStatus === 'down' ? '⚠ downthrust' : '⚠ upthrust')) : '—') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '';
@@ -318,7 +318,7 @@
                     '<td class="x"><button type="button" class="wpe-del" data-act="espdel" data-i="' + i + '" aria-label="Delete row ' + (i + 1) + '">×</button></td></tr>';
             }).join('') + '</tbody>';
         var mv = function (k, cat) { var v = rec ? rec[k] : null; return _fin(v) ? String(+(+(cat ? p.dv(v, cat) : v)).toPrecision(6)) : ''; };
-        var fi = function (k, label, unit, cat, ph, text) { return '<div class="fg-item"><label>' + _esc(label) + (unit ? ' (' + _esc(unit) + ')' : '') + '<input type="' + (text ? 'text' : 'text') + '" ' + (text ? '' : 'inputmode="decimal" ') + 'data-wpem="' + k + '" value="' + _esc(k === 'name' ? (rec && rec.name || '') : mv(k, cat)) + '" placeholder="' + _esc(ph || '') + '"></label></div>'; };
+        var fi = function (k, label, unit, cat, ph, text) { return '<div class="fg-item' + (text ? ' wp-long' : '') + '"><label for="wpem_' + k + '">' + _esc(label) + (unit ? ' (' + _esc(unit) + ')' : '') + '</label><input id="wpem_' + k + '" type="text" ' + (text ? '' : 'inputmode="decimal" ') + 'data-wpem="' + k + '" value="' + _esc(k === 'name' ? (rec && rec.name || '') : mv(k, cat)) + '" placeholder="' + _esc(ph || '') + '"></div>'; };
         meta.innerHTML = fi('name', 'Pump name', '', null, 'e.g. 400-stage design', true) + fi('f0', 'Base frequency', 'Hz', null, '60') +
             fi('qMin', 'Range from', p.lab('liquidRate', 'bbl/d'), 'liquidRate', '70 % BEP') + fi('qMax', 'Range to', p.lab('liquidRate', 'bbl/d'), 'liquidRate', '130 % BEP') + fi('od_in', 'OD', p.lab('lengthSmall', 'in'), 'lengthSmall', '4.0');
         _pumpSum(p);

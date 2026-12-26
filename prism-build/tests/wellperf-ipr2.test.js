@@ -340,7 +340,10 @@ module.exports = [
       app.storage.setItem('wts_buildup_state', JSON.stringify(st));
       app.hook.nav('wellperf'); app.flush(30);
       app.click(app.find('[data-act="example"][data-ex="oil"]')); app.flush(30);
-      app.win.WTS_takeFrom.menu('wellperf').find((r) => r.id === 'wellperf_buildup').run();      // 6.5: Take from ▾
+      app.win.WTS_takeFrom.menu('wellperf').find((r) => r.id === 'wellperf_buildup').run();
+      for (let i = 0; i < 10; i++) { await Promise.resolve(); app.flush(5); }
+      assert.strictEqual(app.el('wp_ipr').value, 'pi', 'nothing is written before the button of the box');
+      app.click(app.find('.wts-take-f .wts-b--main'));      // 6.5: Take from ▾ opens the box with now / new / a tick each
       for (let i = 0; i < 10; i++) { await Promise.resolve(); app.flush(5); }
       assert.match(txt(app.el('wp_bumsg')), /Imported build-up B2/);
       assert.strictEqual(app.el('wp_ipr').value, 'darcyOil', 'switched to a k·h model');

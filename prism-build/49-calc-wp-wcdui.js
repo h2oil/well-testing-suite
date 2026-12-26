@@ -30,7 +30,9 @@
     var PATH_T = { tubing: 'Tubing (open tubing, choke and flowline removed)', annulus: 'Annulus (casing × tubing)', openhole: 'Open hole (string out)' };
     var KEY_T = { pr: 'Reservoir pressure p̄r', kmult: 'Permeability multiplier on k·h', skin: 'Skin S', gor: 'Producing GOR', cgr: 'Condensate-gas ratio', wc: 'Water cut' };
     var KEY_CAT = { pr: ['pressureA', 'psia'], kmult: [null, '×'], skin: [null, ''], gor: ['gor', 'scf/STB'], cgr: ['cgr', 'STB/MMscf'], wc: ['percent', '%'] };
-    var DIST_T = { none: 'none', uniform: 'uniform (low, high)', tri: 'triangular (low, mode, high)', logn: 'lognormal (P90, P10)' };
+    var DIST_T = { none: 'none', uniform: 'uniform', tri: 'triangular', logn: 'lognormal' };
+    // the values a distribution reads: only those stand in the row (the others keep what was typed)
+    var USES = { none: [], uniform: ['lo', 'hi'], tri: ['lo', 'mode', 'hi'], logn: ['p90', 'p10'] }, F_T = { lo: 'Low', mode: 'Mode', hi: 'High', p90: 'P90', p10: 'P10' };
     var FIELDS = ['lo', 'mode', 'hi', 'p90', 'p10'];
     var S = { res: null, stale: false, ts: null, key: null };   // key: the page's model key (ui().mkey) of the run — the Studies rule for staleness
 
@@ -76,16 +78,16 @@
             var sel = '<select id="wpv_wcd_d_' + k + '" aria-label="' + _esc(KEY_T[k] + ' distribution') + '"' + (why ? ' disabled title="' + _esc(why) + '"' : '') + '>' +
                 Object.keys(DIST_T).map(function (d) { return '<option value="' + d + '"' + (u.dist === d ? ' selected' : '') + '>' + _esc(DIST_T[d]) + '</option>'; }).join('') + '</select>';
             var ins = FIELDS.map(function (f) {
-                return '<td><input id="wpv_wcd_' + f + '_' + k + '" type="number" step="any" inputmode="decimal" aria-label="' + _esc(KEY_T[k] + ' ' + ({ lo: 'low', hi: 'high', p90: 'P90', p10: 'P10' }[f] || f)) + '" value="' + _esc(_show(_dv(p, u[f], cat[0]))) + '"' + (why ? ' disabled' : '') + '></td>';
+                return '<span class="wpw-v' + ((USES[u.dist] || []).indexOf(f) < 0 ? ' wp-off' : '') + '" data-f="' + f + '"><label for="wpv_wcd_' + f + '_' + k + '">' + F_T[f] + '</label><input id="wpv_wcd_' + f + '_' + k + '" type="number" step="any" inputmode="decimal" aria-label="' + _esc(KEY_T[k] + ' ' + ({ lo: 'low', hi: 'high', p90: 'P90', p10: 'P10' }[f] || f)) + '" value="' + _esc(_show(_dv(p, u[f], cat[0]))) + '"' + (why ? ' disabled' : '') + '></span>';
             }).join('');
             var ul = _lab(p, cat[0], cat[1]);
-            return '<tr><td>' + _esc(KEY_T[k]) + (ul ? ' <span class="wp-u">(' + _esc(ul) + ')</span>' : '') + (why ? '<div class="wp-hint">' + _esc(why) + '</div>' : '') + '</td><td>' + sel + '</td>' + ins + '</tr>';
+            return '<tr><td>' + _esc(KEY_T[k]) + (ul ? ' <span class="wp-u">(' + _esc(ul) + ')</span>' : '') + '</td><td>' + sel + '</td><td class="wpw-vs' + (why ? ' is-why' : '') + '">' + (why ? '<span class="wpw-why">' + _esc(why) + '</span>' : '') + ins + '</td></tr>';
         }).join('');
         return '<div class="card rp-skip" id="wpv_wcd_card" data-no-persist data-no-stack style="display:flex;flex-direction:column"><div class="card-title">Worst-case discharge — inputs</div>' +
             '<div class="wp-note" id="wpv_wcd_note">Each path flows with the choke and the flowline removed, from the lowest stable exit pressure (zero gauge, or the floor the solve allows). ' +
             'Weights of the paths that are on must sum to 1. Uncertain inputs are sampled independently with the seed (Monte Carlo). Provisional — engineering screening, not a regulatory submission.</div>' +
             '<div class="wp-tw"><table class="dtable"><thead><tr><th>Path</th><th>Weight</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-            '<div class="wp-tw"><table class="dtable"><thead><tr><th>Uncertain input</th><th>Distribution</th><th>Low</th><th>Mode</th><th>High</th><th>P90</th><th>P10</th></tr></thead><tbody>' + urows + '</tbody></table></div>' +
+            '<div class="wp-tw"><table class="dtable"><thead><tr><th>Uncertain input</th><th>Distribution</th><th>Values</th></tr></thead><tbody>' + urows + '</tbody></table></div>' +
             '<div class="fg wts-line">' +
             '<div class="fg-item"><label for="wpv_wcd_n">Samples n (20–1000)</label><input id="wpv_wcd_n" type="number" step="1" min="20" max="1000" value="' + _esc(R.n) + '"></div>' +
             '<div class="fg-item"><label for="wpv_wcd_seed">Seed</label><input id="wpv_wcd_seed" type="number" step="1" min="0" value="' + _esc(R.seed) + '"></div>' +
@@ -97,6 +99,8 @@
 
     // the size, shoe and roughness of the open hole stand there while that path is on
     function _ohShow(on) { var r = (_byId('wpv_wcd_hole') || {}).closest ? _byId('wpv_wcd_hole').closest('tr') : null; if (r && r.classList) r.classList.toggle('wp-off', !on); }
+
+    function _valShow(k, dist) { FIELDS.forEach(function (f) { var e = _byId('wpv_wcd_' + f + '_' + k), s = e && e.closest ? e.closest('.wpw-v') : null; if (s && s.classList) s.classList.toggle('wp-off', (USES[dist] || []).indexOf(f) < 0); }); }
 
     // one edited control → one field of the stored record
     function _patch(el) {
@@ -114,7 +118,7 @@
         if ((m = /^wpv_wcd_(d|lo|mode|hi|p90|p10)_(pr|kmult|skin|gor|cgr|wc)$/.exec(id))) {
             var k = m[2], u = _unc(R, k);
             if (!R.unc.some(function (x) { return x.key === k; })) { u = { key: k, dist: 'none', lo: null, mode: null, hi: null, p90: null, p10: null }; R.unc.push(u); }
-            if (m[1] === 'd') u.dist = raw || 'none';
+            if (m[1] === 'd') { u.dist = raw || 'none'; _valShow(k, u.dist); }
             else u[m[1]] = num == null ? null : _fromD(p, num, KEY_CAT[k][0]);
             R.unc.sort(function (a, b) { return KEYS.indexOf(a.key) - KEYS.indexOf(b.key); });
             return R;
@@ -141,7 +145,7 @@
         put('wpv_wcd_hole', _show(_dv(p, oh.holeId_in, 'lengthSmall'))); put('wpv_wcd_shoe', _show(_dv(p, oh.shoeMd, 'length'))); put('wpv_wcd_ohr', _show(_dv(p, oh.rough_in, 'lengthSmall')));
         KEYS.forEach(function (k) {
             var u = _unc(R, k), why = ap[k];
-            put('wpv_wcd_d_' + k, u.dist || 'none');
+            put('wpv_wcd_d_' + k, u.dist || 'none'); _valShow(k, u.dist || 'none');
             var d = _byId('wpv_wcd_d_' + k); if (d) { d.disabled = !!why; if (why) d.setAttribute('title', why); else d.removeAttribute('title'); }
             FIELDS.forEach(function (f) { put('wpv_wcd_' + f + '_' + k, _show(_dv(p, u[f], KEY_CAT[k][0]))); var e = _byId('wpv_wcd_' + f + '_' + k); if (e) e.disabled = !!why; });
         });
@@ -163,14 +167,14 @@
         var p = P(), r = S.res; if (!p || !r) return '';
         var row = function (l, v) { return '<div class="rrow"><span class="rl">' + _esc(l) + '</span><span class="rv">' + _esc(v) + '</span></div>'; };
         var warn = function (t) { return '<div class="wp-v warn" style="color:var(--yellow)">⚠ ' + _esc(t) + '</div>'; };
-        var sp = r.spec || {}, h = '<div class="rbox" id="wpv_wcd_rbox"><div class="rbox-title">Worst-case discharge' + (S.stale ? ' <span class="wp-stalechip rp-skip" id="wpv_wcd_stale" role="status">inputs changed — re-run</span>' : '') + '</div>';
+        var sp = r.spec || {}, h = '<div class="rbox' + (S.stale ? ' wts-old' : '') + '" id="wpv_wcd_rbox"><div class="rbox-title">Worst-case discharge' + (S.stale ? ' <span class="wts-oldchip rp-skip" id="wpv_wcd_stale" role="status">Inputs changed</span>' : '') + '</div>';
         if (!r.paths) { h += '<div class="wp-v fail" style="color:var(--red)">✗ ' + _esc((r.errors || [])[0] || r.code || 'no result') + '</div></div>'; return h; }
         var on = r.paths.filter(function (x) { return x.on; });
-        h += row('Paths (weight)', on.map(function (x) { return x.label + ' ' + p.fmt(x.w, 3); }).join(' · ') || 'none');
+        h += '<div class="wp-txt">'; h += row('Paths (weight)', on.map(function (x) { return x.label + ' ' + p.fmt(x.w, 3); }).join(' · ') || 'none');
         var act = (sp.unc || []).filter(function (u) { return u.dist !== 'none'; });
         h += row('Uncertain inputs', act.length ? act.map(function (u) { return KEY_T[u.key] + ': ' + _distTxt(p, u); }).join('; ') : 'none (percentiles = the base rate)');
         h += row('Samples n / seed', String(r.n) + ' / ' + String(r.seed));
-        h += row('Options', (sp.keepRestrictions ? 'restrictions kept' : 'restrictions dropped') + ', ' + (sp.zeroSkin ? 'zero skin' : 'skin as entered') + ', choke and flowline removed');
+        h += row('Options', (sp.keepRestrictions ? 'restrictions kept' : 'restrictions dropped') + ', ' + (sp.zeroSkin ? 'zero skin' : 'skin as entered') + ', choke and flowline removed') + '</div>';
         var c = _rc(r), rl = _lab(p, c[0], c[1]);
         h += '<div class="wp-tw"><table class="dtable"><thead><tr><th>Path</th><th>Base (' + _esc(rl) + ')</th><th>P90 (low)</th><th>P50</th><th>P10 (high)</th><th>Mean</th><th>Failed</th><th>Floor-up</th><th>Exit Mach &gt; 1.05</th><th>Exit (' + _esc(_lab(p, 'pressureG', 'psig')) + ')</th></tr></thead><tbody>' +
             on.map(function (x) {
@@ -182,7 +186,8 @@
         h += row('Probability-weighted rate (on the means)', r.weighted ? _q(p, r, r.weighted.q) : '✗ the weights of the paths that are on do not sum to 1');
         if (r.maxP10) h += row('Highest credible rate (largest P10)', _q(p, r, r.maxP10.q) + ' — ' + ((r.paths.filter(function (x) { return x.key === r.maxP10.key; })[0] || {}).label || r.maxP10.key));
         if (_fin(r.aof)) h += row('Sandface AOF (upper bound, no wellbore)', _q(p, r, r.aof));
-        h += '<div class="chart-wrap"><canvas id="wp_cv_wcd" width="640" height="220" aria-label="Worst-case discharge: histogram of the sampled rates per path"></canvas></div>';
+        // without an uncertain input every path is one solve: a histogram of one number says nothing
+        if (!act.length) h += '<div class="wp-v info">ℹ No spread: one solve per path. Give an input a distribution to see the histogram.</div>'; else h += '<div class="chart-wrap"><canvas id="wp_cv_wcd" width="640" height="220" aria-label="Worst-case discharge: histogram of the sampled rates per path"></canvas></div>';
         on.forEach(function (x) {
             if (!x.ok) h += '<div class="wp-v fail" style="color:var(--red)">✗ ' + _esc(x.label + ': ' + (x.reason || 'does not flow')) + '</div>';
             (x.notes || []).forEach(function (n) { h += warn(x.label + ': ' + n.msg); });
@@ -280,9 +285,10 @@
         var w = _byId('wpv_wcd_wrap'); if (w && w.parentNode) w.parentNode.removeChild(w);
     }
     function resize() { _drawHist(); }
+    function old(a) { if (a !== 'wcdrun') return null; _staleCheck(); return !S.res || S.stale; }      // the main button of the page is orange then
 
     var X = G.WTS_wellperf_ext = G.WTS_wellperf_ext || {};   // merge, never replace
-    X.wcd = { stepHtml: stepHtml, resHtml: resHtml, render: render, act: act, change: change, studies: studies, csv: csv, notes: notes, reset: reset, resize: resize };
+    X.wcd = { stepHtml: stepHtml, resHtml: resHtml, render: render, act: act, change: change, studies: studies, csv: csv, notes: notes, reset: reset, resize: resize, old: old };
     if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf(NAME); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
     if (typeof document !== 'undefined' && document.addEventListener) {
         document.addEventListener('wts:wellperf-model-changed', function () {

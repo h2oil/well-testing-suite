@@ -4,7 +4,7 @@
 const P = (app) => app.win.WTS_wellperf_page, txt = (e) => String((e && e.textContent) || '').replace(/\s+/g, ' ').trim();
 function sync(app) {
   const AI = app.win.PRiSM_autoInterp; if (AI.__sync) return; AI.__sync = AI.drive;
-  AI.drive = (job, o) => { let s, n = 0; do { s = job.step(); n++; } while (!s.done && n < 200000); if (o && o.onProgress) o.onProgress(1, ''); const r = job.result(); return { then: (ok) => { ok(r); return { then() {}, catch() {} }; }, catch() {} }; };
+  AI.drive = (job, o) => { let s, n = 0; do { s = job.step(); n++; } while (!s.done && n < 200000); if (o && o.onProgress) o.onProgress(1, ''); const r = job.result(); return { then: (ok) => { if (ok) ok(r); return { then() {}, catch() {} }; }, catch() {} }; };
 }
 const put = (app, id, v) => { const e = app.el(id); if (!e) throw new Error('no field ' + id); if (e.type === 'checkbox') { if (e.checked !== v) { e.checked = v; app.fire(e, 'change'); } } else { e.value = String(v); if (e.tagName === 'INPUT') app.fire(e, 'input'); app.fire(e, 'change'); } app.flush(80); return e; };
 const example = (app, k) => { const b = app.find('[data-act="example"][data-ex="' + k + '"]'); app.click(b); app.flush(60); if (/again/.test(txt(b))) app.click(b); app.flush(3000); };
@@ -60,7 +60,7 @@ module.exports = {
   fields: {
     fluid: /^wp_(ftype|api|sgg|sggBasis|fpsep|ftsep|sgw|sal|n2|co2|h2s|pbUser|bc)$/, strip: /^wp_(pr|tht|gor|wc|cgr|wgr|bean|thp|gl_qinj|esp_freq|psep|tq)$/, pvt: /^wp_corr_(?!well$|line$)/, labmatch: /^wpl_/, emulsion: /^wp_emul/, condensate: /^wp_(rvmode|pdew)$/,
     inflow: /^wp_(ipr|tres|respb|ip_.*)$/, layers: /^x$/, survey: /^wpv_dfit$/, strings: /^wp(_(path|datum|datumOff|perfTop|perfBot|midPerf)|v_prop)$/, temp: /^wp_(heat|surfT|thtMeas|Uto|Ubasis|tprod|ke|alpha|dwb)$/, annuli: /^wpv_int_/, plan: /^wpv?_pl_/,
-    gaslift: /^wp_(lift|gl_(?!qinj).*)$/, gldesign: /^wp_gld_/, gldiag: /^wpv_gl/, esp: /^wp(_lift|_esp_(?!freq$).*|v_esp_tq|e_.*)$/, espfreq: /^wp(_lift|v_esp_flist)$/, screen: /^wp(_lift|v_sc_.*)$/,
+    gaslift: /^wp_(lift|gl_(?!qinj).*)$/, gldesign: /^wp_gld_/, gldiag: /^wpv_gl/, esp: /^wp(_lift|_esp_(?!freq$).*|v_esp_tq|em?_.*)$/, espfreq: /^wp(_lift|v_esp_flist)$/, screen: /^wp(_lift|v_sc_.*)$/,
     surface: /^wp(_(mode|tkind|node|choke|ckcorr|cksub|ckcd|ckrf|tamb)|v_ckfit)$/, corr: /^wp_(corr_(well|line)|mult_(hl|f))$/, numerics: /^wp(_(eroC|stepFt|refine)|t_rate_.*)$/, match: /^wp(v_mtest|_m_solve)$/, tune: /^wpv_t(corr|free)$/,
     sens: /^wpv_sv/, beans: /^wpt_beans$/, envelope: /^wpv_env_/, forecast: /^wpv_fc_/, tornado: /^wpv_tn_/, matrix: /^wpv_mx/, cases: /^wpv_case_/, wcd: /^wpv_wcd_/, allwells: /^wpw_/, tables: /^wp(_notes$|lt)/ },
   menus: ['Examples \u25be', 'More \u25be', 'Take from \u25be', 'Send to \u25be', 'PDF \u25be', 'Oil well', 'Gas-condensate well', 'Two layers', 'ESP well', 'Gas-lift well', 'Undo', 'Enter', 'Esc', 'Cancel', 'Download CSV', 'Example'],

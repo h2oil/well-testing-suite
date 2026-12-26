@@ -242,7 +242,7 @@ module.exports = [
       assert.ok(sp.y.invert && /TVD/.test(sp.y.label) && sp.markers.some((m) => /gauge/.test(m.label)), 'depth axis + gauge marker');
       assert.deepStrictEqual(plain(sp.handles.map((h) => h.key)), ['hl', 'f'], 'm_h and m_f rails');
       const ob = A.el('wp_cv_tobj')._wp.spec;
-      assert.ok(ob.series[0].pts.length >= 5 && ob.bands.length === 1 && ob.markers[0].label === 'LM optimum', 'objective plot');
+      assert.ok(ob.series[0].pts.length >= 5 && ob.bands.length === 1 && !ob.markers[0].label && ob.vlines[0].label === 'fitted ' + ob.vlines[0].x.toFixed(3), 'objective plot: the optimum has its name on the line, once');
       assert.match(txt(A.el('wp_tunebox')), /^$|tuning/i);
       // Apply → controls, one solve, KPI chip, untuned reference on the plots, verdict, case row, provenance chip
       const q0 = G.WTS_state.wellperf.op.q;

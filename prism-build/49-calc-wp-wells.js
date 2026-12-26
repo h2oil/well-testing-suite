@@ -65,6 +65,7 @@
     }
 
     // ── markup ─────────────────────────────────────────────────────────────────────────────────────────────────────
+    function old() { return !S.res || !!_stale(); }      // for the main button of the page
     function html() { return '<div id="wp_wells" class="wp-wells-host"></div>'; }
     function stepHtml() {
         var u = U(), w = _wells(), n = Math.max(1, w.length);
@@ -223,13 +224,13 @@
         host.className = 'card wp-card wp-wells';
         host.innerHTML = '<div class="wp-card-h"><div class="card-title">All wells — operating points</div><span class="wp-tools rp-skip">' + tools + '</span></div>' +
             '<div class="wp-hint">' + u.esc((c.n || 0) + ' well' + (c.n === 1 ? '' : 's') + ' solved with their own saved inputs (read only)' + (S.res.ts ? ', ' + new Date(S.res.ts).toLocaleString() : '') + (S.res.cancelled ? ' — cancelled, partial' : '')) + '</div>' +
-            (stale ? '<span class="wp-stalechip">Previous inputs: ' + u.esc(stale) + ' — run again</span>' : '') +
             '<div class="wp-kpis wp-wkpis">' + _kpis() + '</div>' +
             '<div class="chart-wrap"><canvas id="wp_cv_wells" aria-label="Map of the operating points of every well; click a point to pick a well" tabindex="0"></canvas></div>' +
             '<div class="wp-legend-hint rp-skip">Hover for each well\'s numbers (MD and TVD in the well-path view); click a point or a table row to pick a well; wheel or pinch to zoom, drag to pan, double-click to reset.</div>' +
             '<div id="wp_wsel" class="rp-skip">' + _selHtml() + '</div>' + _table() +
             '<div class="wp-btns rp-skip"><button type="button" class="wts-b" data-act="wellsrun">Run again</button><button type="button" class="wts-b" data-act="wellscsv">Export CSV</button></div>' +
             '<div id="wp_wellsjob" class="rp-skip"></div>';
+        if (u.oldBox || (typeof u === 'function' && u().oldBox)) { (u.oldBox || u().oldBox)(host, !!stale); var oc = host.querySelector && host.querySelector('.wts-oldchip'); if (oc) oc.title = 'Made before ' + stale; }
         _draw();
     }
 
@@ -300,7 +301,7 @@
         return L;
     }
 
-    G.WTS_wp_wellsUi = {
+    G.WTS_wp_wellsUi = { old: old,
         html: html, stepHtml: stepHtml, render: render, act: act, onKey: onKey, onClick: onClick, select: select, summary: summary, csvLines: csvLines,
         redraw: function () { if (S.res) _draw(); }, state: function () { return S; }, reset: function () { S.res = null; S.sel = null; S.err = null; }, spec: _spec, VERSION: '1.0.0'
     };

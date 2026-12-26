@@ -267,6 +267,9 @@
         if (!_num(a.outer_burst_psi) && (a.outer_key || a.outer_grade)) { s.outer = { key: a.outer_key || null, grade: a.outer_grade || null }; delete s.outer_burst_psi; }
         return s;
     }
+    // 6.5: a limits card nobody has used is no part of a report: it stands there from the first value on
+    function _used(R) { R = R || {}; return R.fgSource === 'dfit' || !!(R.scp && R.scp.length) || !!(Array.isArray(R.ratings) && R.ratings.length) || (R.annuli || []).some(function (a) { return a && FIELDS.some(function (f) { return a[f[0]] != null && a[f[0]] !== ''; }); }); }
+    function _mark() { var u = _used(_rec()); ['wpv_int_card', 'wpv_int_res'].forEach(function (id) { var e = _byId(id); if (e && e.classList) e.classList.toggle('rp-skip', !u); }); }
     function stepHtml(n) {
         if (n !== 1) return null;
         var U = _ui(), R = _rec(), rows = (R.annuli && R.annuli.length) ? R.annuli : [{ name: 'A' }];
@@ -278,14 +281,14 @@
                 return '<td><input id="wpv_int_' + nm + '_' + f[0] + '" data-int="' + nm + '" data-f="' + f[0] + '" ' + (TEXTF[f[0]] ? 'type="text"' : 'type="number" step="any" inputmode="decimal"') + ' value="' + _esc(txt) + '" aria-label="' + _esc('Annulus ' + nm + ', ' + f[1]) + '"></td>';
             }).join('') + '</tr>';
         }).join('');
-        return '<div class="card" id="wpv_int_card" data-no-persist><div class="card-title">Annulus pressure limits (screening)</div>' +
+        return '<div class="card' + (_used(R) ? '' : ' rp-skip') + '" id="wpv_int_card" data-no-persist><div class="card-title">Annulus pressure limits (screening)</div>' +
             '<div class="wp-tw" data-no-stack><table class="dtable"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' +
-            '<div class="fg"><div class="fg-item"><label for="wpv_int_fgsrc">Fracture gradient source</label><select id="wpv_int_fgsrc"><option value="entered"' + (R.fgSource !== 'dfit' ? ' selected' : '') + '>Entered</option><option value="dfit"' + (R.fgSource === 'dfit' ? ' selected' : '') + '>DFIT closure gradient (provisional)</option></select></div>' +
-            '<div class="fg-item"><label for="wpv_int_scp">Sustained casing pressure log (time h, pressure ' + _esc(_lab(U, 'pressureG', 'psig')) + ', bleed)</label><textarea id="wpv_int_scp" rows="3" placeholder="0 850&#10;0.5 120 bleed&#10;24 610">' + _esc(_scpText(U, R.scp)) + '</textarea></div></div>' +
+            '<div class="fg wts-line wpi-line"><div class="fg-item"><label for="wpv_int_fgsrc">Fracture gradient source</label><select id="wpv_int_fgsrc"><option value="entered"' + (R.fgSource !== 'dfit' ? ' selected' : '') + '>Entered</option><option value="dfit"' + (R.fgSource === 'dfit' ? ' selected' : '') + '>DFIT closure gradient (provisional)</option></select></div>' +
+            '<div class="fg-item"><label for="wpv_int_scp">Sustained casing pressure log (time h, pressure ' + _esc(_lab(U, 'pressureG', 'psig')) + ', bleed)</label><textarea id="wpv_int_scp" rows="2" placeholder="0 850&#10;0.5 120 bleed&#10;24 610">' + _esc(_scpText(U, R.scp)) + '</textarea></div></div>' +
             '<div class="rp-skip" id="wpv_int_link">' + _linkHtml() + '</div></div>';
     }
     // 6.5: the inputs stand on step ③ Well, Annuli; the limits on the right side (view Limits)
-    function outHtml(n) { return n !== 1 ? null : '<div class="wp-vblk" data-wts-view="integ"><div id="wpv_int_res">' + resHtmlInner() + '</div></div>'; }
+    function outHtml(n) { return n !== 1 ? null : '<div class="wp-vblk" data-wts-view="integ"><div id="wpv_int_res"' + (_used(_rec()) ? '' : ' class="rp-skip"') + '>' + resHtmlInner() + '</div></div>'; }
     // 5.2/L1 (V52-D11): one link to the Well Integrity page and, once that page has computed, one verdict row read from WTS_state.integrity
     // (no recompute). Both sit in an .rp-skip box, so the Well Performance report and its snapshot are unchanged.
     var VERD_TXT = { ok: '✓ all load cases within the design factors', fail: '✗ a load case is below its design factor', needsRating: '⚠ a rating is needed', none: 'no load case' };
@@ -355,7 +358,7 @@
         var Mm = G.WTS_wp_model; if (!Mm || typeof Mm.write !== 'function') return true;
         var R = _patch(el); if (!R) return true;
         var r = Mm.write({ integrity: R });
-        var box = _byId('wpv_int_res'); if (box) box.innerHTML = (r && !r.ok ? '<div class="wp-v fail" style="color:var(--red)">✗ ' + _esc((r.errors || []).join(' ') || r.code) + '</div>' : '') + resHtmlInner();
+        var box = _byId('wpv_int_res'); if (box) box.innerHTML = (r && !r.ok ? '<div class="wp-v fail" style="color:var(--red)">✗ ' + _esc((r.errors || []).join(' ') || r.code) + '</div>' : '') + resHtmlInner(); _mark();
         return true;
     }
     // the inputs are refilled from the stored record in the display units on every page render (a unit switch, a well switch, a project
@@ -372,7 +375,7 @@
         });
         var fs = _byId('wpv_int_fgsrc'); if (fs && fs !== ae) fs.value = R.fgSource === 'dfit' ? 'dfit' : 'entered';
         var ta = _byId('wpv_int_scp'); if (ta && ta !== ae) ta.value = _scpText(U, R.scp);
-        var box = _byId('wpv_int_res'); if (box) box.innerHTML = resHtmlInner();
+        var box = _byId('wpv_int_res'); if (box) box.innerHTML = resHtmlInner(); _mark();
         var lk = _byId('wpv_int_link'); if (lk) lk.innerHTML = _linkHtml();
     }
     function csv() {
