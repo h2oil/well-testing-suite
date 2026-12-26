@@ -12155,6 +12155,7 @@ function renderPumpSz(body){
       </div>
     </div></div>`;
     loadInputs('pumpsz',['ps_q','ps_liq','ps_api','ps_mu','ps_t','ps_ps','ps_pd','ps_hs','ps_hd','ps_ls','ps_ld','ps_pipe','ps_eff','ps_vp']);
+    if(window.WTS_utilityForms) window.WTS_utilityForms.pumpsz(body);   // 6.6: the form of the page (48-calc-pk-utilities.js)
 }
 window.calcPumpSz=function(){
     const ids=['ps_q','ps_liq','ps_api','ps_mu','ps_t','ps_ps','ps_pd','ps_hs','ps_hd','ps_ls','ps_ld','ps_pipe','ps_eff','ps_vp'];
@@ -12208,6 +12209,7 @@ window.calcPumpSz=function(){
     const mu_cP=mu*1000;
     const pumpType=mu_cP>200?'Positive Displacement':mu_cP>100?'Borderline — Consider PD':'Centrifugal';
     const stages=Math.ceil(TDH/50);
+    window._pumpsz={V,TDH,hf_suc,hf_dis,NPSHa};   // 6.6: the page shows heads in the unit of the header; the report keeps m
     $('ps_res').innerHTML=`<div class="rbox" style="margin-top:12px"><div class="rbox-title">Pump Sizing Results</div>
         <div class="rrow"><span class="rl">Flow Rate</span><span class="rv">${fmt(Q_m3s*3600,2)} m&sup3;/h (${fmt(Q_bpd,0)} BPD)</span></div>
         <div class="rrow"><span class="rl">Fluid Density</span><span class="rv">${fmt(rho,1)} kg/m&sup3;</span></div>
