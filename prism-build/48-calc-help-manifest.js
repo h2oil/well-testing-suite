@@ -52,12 +52,12 @@
     "orifice": "res-d 509 243 b5caaa15,tbl-d 484 265 facb33a4,view-d 1280 800 48ed0105,view-p 780 1688 c1b43036",
     "pipelife": "res-d 984 76 cfe17a1a,view-d 1280 800 6e188147,view-p 780 1688 05b0e890",
     "pipesz": "ero-d 484 348 c70d18f2,view-d 1280 800 21f9a238,view-p 780 1688 8f652695",
-    "prism": "dfit-aca-d 654 257 0f1e7d21,dfit-board-d 680 750 bb178ec6,dfit-plan-d 561 225 bbbc753b,dfit-tri-d 680 750 345784ce,load-d 342 454 0c283d60,rail-d 341 739 c0d472ef,tools-d 1280 800 ba79e119,view-d 1280 800 9ed6ed6a,view-p 780 1688 a99de0dc",
+    "prism": "dfit-aca-d 1280 800 2730b71f,dfit-board-d 1280 800 c02167eb,dfit-plan-d 561 225 bbbc753b,dfit-tri-d 716 593 bc44443d,load-d 362 200 52bf9bc1,rail-d 341 739 c0d472ef,tools-d 1280 800 be566ff0,view-d 1280 800 4ef19440,view-p 780 1688 809c7813",
     "privacy": "view-d 1280 800 1b289846,view-p 780 1688 a61918fc",
     "proving": "res-d 509 420 7b8d3ae6,view-d 1280 800 042b2d0e,view-p 780 1688 4cab3562",
     "prv": "inlet-d 479 306 3da127b5,load-d 509 213 19329601,res-d 479 352 bd36792b,view-d 1280 800 782dc4e0,view-p 780 1688 094390d9",
     "pumpsz": "view-d 1280 800 b4f6be9f,view-p 780 1688 655e7dca",
-    "releasenotes": "view-d 1280 800 f07a5250,view-p 780 1688 942858df",
+    "releasenotes": "view-d 1280 800 5b1fcd57,view-p 780 1688 74e623e6",
     "scale": "card-d 509 157 91349167,card-p 764 448 38e250e2,view-d 1280 800 6a64b362,view-p 780 1688 5ccf19ad",
     "scenarios": "fs-1-cushion-d 1012 558 32d47ff8,fs-1-rigup-d 261 636 8ef1c86b,fs-3-rigup-d 261 594 54692797",
     "schematic": "rec-d 1014 566 b4bbe377,sheet-d 704 580 4c1955a3,tally-d 1014 433 d1ad4bc1,true-d 706 587 8b0cada4,view-d 1280 800 e31a5154",
@@ -74,14 +74,14 @@
     "vessel": "view-d 1280 800 b10e8827,view-p 780 1688 1f91d29a",
     "welldyn": "gl-d 1280 800 f91d606b,run-d 1280 800 da600ad1,wb-p 512 752 c21391bb",
     "wellkill": "res-d 509 240 4bd21b64,view-d 1280 800 5e8648cc,view-p 780 1688 f8a472ac",
-    "wellos": "modbus-d 1014 153 9e919a25,spread-d 694 210 8b6adfbb,view-d 1280 800 e5c66d20,view-p 780 1688 d570b87a",
+    "wellos": "modbus-d 1014 153 9e919a25,spread-d 694 210 8b6adfbb,view-d 1280 800 f089dd06,view-p 780 1688 881806d5",
     "wellperf": "env-d 980 487 100869e2,esp-d 962 439 1c1385ce,esp-p 676 758 9610a807,gld-d 962 569 c9bae506,ltab-d 980 427 cace88ef,sys-d 550 435 02038af2,wells-d 962 529 83ed2e64",
     "wells": "view-d 1280 800 4120e174,view-p 780 1688 19b14ef5",
     "wts": "card-d 296 542 35b8407f,card-p 760 832 04490395,rigup-d 1014 602 6bbe88c1,tb-d 1014 752 e0ddefbb,view-d 1280 800 91d3f0a4,view-p 780 1688 dcc609ec"
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 233;
-  M.bytes = 8993986;   // total size of the image files (the offline download label)
+  M.bytes = 9029618;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base

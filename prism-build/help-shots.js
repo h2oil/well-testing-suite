@@ -191,6 +191,12 @@ const ACTIONS = {
     await mustClick(s, '#pgBody [data-act=demo]', 'Use the Modbus simulator demo');
     await steps(s, 5000);
   } },
+  // 6.4: Mini WellOS as it opens, but not before its solid model stands: until then the stage says "Loading 3D view…" over an empty picture
+  wellosPicture: { clock: 'install', run: async (s) => {
+    await until(s, () => s.page.evaluate(() => { const e = document.getElementById('wos_stage'); return !!e && !/Loading 3D view/.test(e.innerText); }), 'the picture of Mini WellOS');
+    await steps(s, 1000);
+    if (s.render) await s.render();
+  } },
   // 5.6.1: the Surge tank template on its demo device with a meter entry, then Modbus data (the Spread view opens the first time)
   wellosSpread: { clock: 'install', run: async (s) => {
     await s.page.evaluate(() => { const L = window.WTS_liveSpread; L.apply({ mode: 'new', transport: 'sim', bore_in: 1.5, pipeId_in: 3.068, sg: 0.65 }); });

@@ -13781,6 +13781,35 @@ window.calcVDrop=function(){
 // so write &amp; for a literal ampersand. Scope: engineering, usability and
 // platform changes only; aim for 3-10 items per release.
 const RELEASE_NOTES = [
+    { ver:'v6.4', date:'2026-12-26', title:'Simulator, Well Schematic Builder and PRiSM on one screen',
+      note:'The three big modules have a new page: small tabs instead of long scrolling, the values you change most in one line at the top, one row of tools, and help for every tab. Your inputs, results, reports and saved files are the same; the few corrected results are listed below.',
+      items:[
+        ['calc', 'Well Test Simulator: four tabs', 'Live, Set-up, Steady results, Trends &amp; log. The picture fills the screen, and nothing covers it: alarms stand in one line above it, tanks and totals in one line below. The test keeps running while you look at another tab.'],
+        ['calc', 'Well Test Simulator: ten values on top', 'Wellhead pressure and temperature, rates, GOR, water cut, bean, heater and separator stand on every tab, with what the test does now under each. Change several, press Enter once, and the running test takes them together. GOR and water cut can be typed; the pin holds the ratio when a rate changes.'],
+        ['calc', 'Well Test Simulator: CAD model and live P&amp;ID', 'The 3D button opens the CAD model, the 2D button the live P&amp;ID with instruments, interlocks and alarms, also in Mini WellOS. The views used until now stand in View, Picture, as Classic 3D and Classic 2D.'],
+        ['calc', 'Well Test Simulator: trends and event list', 'Six charts with their alarm limits for the last 48 hours of the test, and a list of up to 5,000 events, trips and changes that can be saved as CSV.'],
+        ['calc', 'Well Schematic Builder: six tabs', 'Well data, Drawing, Tally, Sheet, Assemblies, Report. The whole well is in sight when you open it. Type a depth in At depth, press an item, and it stands there. All casing strings are in one table, one line each, with the clearance at the end of the line.'],
+        ['calc', 'Well Schematic Builder: a new well in two steps', 'First the casing, then the string. A picked row shows top, length and bottom on one line: type the top and the tool moves.'],
+        ['prism', 'PRiSM: five steps in one line', 'Data, Flow periods, Diagnose, Model &amp; fit, Report, with small tabs inside each step. The flow period, initial pressure, rate, net pay, porosity, wellbore radius, B, viscosity and compressibility stand on top in every step, and each takes any unit.'],
+        ['prism', 'PRiSM: line and model side by side', 'The straight line and the fitted model stand in one table, and values more than 10 % apart are marked. Drag one of the two marks of the straight line, or type one end; the other end stays.'],
+        ['prism', 'PRiSM: rate data', 'The results name initial rate, decline, b and EUR. The fit window and the economic rate stand on top, the forecast is drawn, and rate-transient, type curves and material balance have tabs of their own.'],
+        ['prism', 'PRiSM: DFIT', 'All closure methods stand in one table beside the G-function plot, and the closure marker can be dragged. Datum, ISIP, closure, fracture height and rock values can be typed on top in every step; a value set by hand is marked. Send to hands pressure, permeability and rates to the pressure test.'],
+        ['ux', 'Help for every tab', 'In these three modules ? opens the help of the tab you are in: a quick start on top, then every field, result and mark, what to do next, the method, its limits and a worked example. The simulator course follows the new page.'],
+        ['prism', 'PRiSM: how sure is the result', 'Values nobody entered are marked typical, and the confidence is then medium at most, on the page and in the report. A fit made with other inputs says which value changed. A result the data do not determine says so.'],
+        ['prism', 'PRiSM: data and rates', 'Columns and units stand in one table and count at once. Rates can be typed row by row, with their unit, or pasted from a spreadsheet.'],
+        ['ux', 'Phone and tablet', 'The three modules have their own form for small screens: the values you need most in sight, the others behind one press, and larger fields and buttons.'],
+        ['fix', 'PRiSM: rate data', 'The fit window counts in Analyse and in Run fit; before, Analyse passed it over and Run fit read hours as days. EUR is the same beside the page, in the forecast and in the report as soon as a limit changes. Impossible limits are refused.'],
+        ['fix', 'PRiSM: decline report', 'A decline with b at 0 keeps the ranges of initial rate and decline; the report called them not resolved. The fit window is given in hours; before, days were printed as hours. Axes, headings and files have their right units, and nothing of a pressure analysis stands in Rate only.'],
+        ['fix', 'PRiSM: DFIT leak-off model', 'The model and its history match use the rock, fluid, closure, reservoir pressure and pump steps of your test; before, they took typical values whatever you had typed. The card says what comes from the test, what is assumed, and when a match does not test the closure or does not follow the record. A match from an earlier release is marked: press Fit again.'],
+        ['fix', 'PRiSM: your own DFIT record', 'A record you paste or open on a fresh page is analysed at once; before, PRiSM could say that it belongs to another dataset and stop. Loaded over an example, the set-up of the example goes and the values you typed stay.'],
+        ['fix', 'PRiSM: a closure set by hand', 'It is the closure of the report, its pictures and its files, with that of the rules beside it; before, the report printed the closure of the rules above the net pressure of yours. Well Performance, Well Integrity and the comparison of wells take its gradient. Set as F1, F2 or F4 it counts for that family.'],
+        ['fix', 'PRiSM: DFIT', 'The number of open perforations uses the hole size, discharge coefficient and density you typed. A step-rate test gives parting rate and extension pressure. Structural spread shows its ranges, and the report prints Leak-off type and Leak-off model when their box is ticked.'],
+        ['fix', 'PRiSM: gas tests', 'The interpretation takes the flow efficiency from the pseudo-pressure, as the key results do; it could say 100 % beside a skin of 7. The reference pressure on Flow periods and the misfit of a gas fit have their right unit, and the files name pseudo-pressure as such.'],
+        ['fix', 'PRiSM: Example and Clear', 'They ask before they take your own record away. Undo brings back the record with its rates, trim, well values and, in a DFIT, the closure and ISIP you set by hand.'],
+        ['ux', 'Where things went', 'Simulator: Scenarios is Upsets, Reset and the cushion are in Start, colour, labels, legend and quality in View, all data in Set-up. Well Schematic: files are under Save, sheets and tally files under the arrow beside PDF, survey, perforations and formations in Well data. PRiSM: Tools is More, Export is the arrow beside PDF, Try demo data is Example.'],
+        ['ux', 'Known limits', 'The other modules keep their present page until their turn; Nodal Analysis, gas lift, deliverability, Well Dynamics and Build-up Surveillance are next. Checked in a test browser at computer, tablet and phone size, not yet on a real iPhone or iPad.'],
+        ['ux', 'Version', 'The App Store version is 6.4.'],
+      ] },
     { ver:'v6.3', date:'2026-12-25', title:'New header, a left menu that hides, units in the fields, help beside the page',
       note:'Every page has one line at the top with everything you need, the left menu can be hidden for a bigger page, a press on the unit in a field converts what you type, and the help opens beside your work at the step you are in.',
       items:[
@@ -137343,7 +137372,7 @@ pitfalls: ['A value shown as — is not linked: use **Link to app variable** on 
 refs: [{ std: 'ANSI/ISA-18.2', note: 'alarm states and acknowledgement' }],
 related: ['modbus', 'historian', 'prism', 'wts'],
 shots: [
-{ id: 'view', view: 'both', alt: 'Mini WellOS in Form data: tiles and process view', caption: 'The page as it opens',
+{ id: 'view', view: 'both', alt: 'Mini WellOS in Form data: tiles and process view', caption: 'The page as it opens', setup: [{ action: 'wellosPicture' }],
 callouts: [{ sel: '#wos_head [data-src="modbus"]', n: 1 }, { sel: '#wos_head [data-speed="10"]', n: 2 }, { sel: '#wos_head [data-view="2d"]', n: 3 }] },
 { id: 'modbus', view: 'desktop', target: '#wos_kpis', alt: 'Tiles fed by the Modbus simulator demo', caption: 'Modbus data from the virtual slave', setup: [{ action: 'wellosDemo' }] },
 { id: 'spread', view: 'desktop', target: '#wos_stage', alt: 'Spread view of the Surge tank template on its demo device', caption: 'The Spread view', setup: [{ action: 'wellosSpread' }] }]
@@ -137575,12 +137604,12 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "orifice": "res-d 509 243 b5caaa15,tbl-d 484 265 facb33a4,view-d 1280 800 48ed0105,view-p 780 1688 c1b43036",
     "pipelife": "res-d 984 76 cfe17a1a,view-d 1280 800 6e188147,view-p 780 1688 05b0e890",
     "pipesz": "ero-d 484 348 c70d18f2,view-d 1280 800 21f9a238,view-p 780 1688 8f652695",
-    "prism": "dfit-aca-d 654 257 0f1e7d21,dfit-board-d 680 750 bb178ec6,dfit-plan-d 561 225 bbbc753b,dfit-tri-d 680 750 345784ce,load-d 342 454 0c283d60,rail-d 341 739 c0d472ef,tools-d 1280 800 ba79e119,view-d 1280 800 9ed6ed6a,view-p 780 1688 a99de0dc",
+    "prism": "dfit-aca-d 1280 800 2730b71f,dfit-board-d 1280 800 c02167eb,dfit-plan-d 561 225 bbbc753b,dfit-tri-d 716 593 bc44443d,load-d 362 200 52bf9bc1,rail-d 341 739 c0d472ef,tools-d 1280 800 be566ff0,view-d 1280 800 4ef19440,view-p 780 1688 809c7813",
     "privacy": "view-d 1280 800 1b289846,view-p 780 1688 a61918fc",
     "proving": "res-d 509 420 7b8d3ae6,view-d 1280 800 042b2d0e,view-p 780 1688 4cab3562",
     "prv": "inlet-d 479 306 3da127b5,load-d 509 213 19329601,res-d 479 352 bd36792b,view-d 1280 800 782dc4e0,view-p 780 1688 094390d9",
     "pumpsz": "view-d 1280 800 b4f6be9f,view-p 780 1688 655e7dca",
-    "releasenotes": "view-d 1280 800 f07a5250,view-p 780 1688 942858df",
+    "releasenotes": "view-d 1280 800 5b1fcd57,view-p 780 1688 74e623e6",
     "scale": "card-d 509 157 91349167,card-p 764 448 38e250e2,view-d 1280 800 6a64b362,view-p 780 1688 5ccf19ad",
     "scenarios": "fs-1-cushion-d 1012 558 32d47ff8,fs-1-rigup-d 261 636 8ef1c86b,fs-3-rigup-d 261 594 54692797",
     "schematic": "rec-d 1014 566 b4bbe377,sheet-d 704 580 4c1955a3,tally-d 1014 433 d1ad4bc1,true-d 706 587 8b0cada4,view-d 1280 800 e31a5154",
@@ -137597,14 +137626,14 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "vessel": "view-d 1280 800 b10e8827,view-p 780 1688 1f91d29a",
     "welldyn": "gl-d 1280 800 f91d606b,run-d 1280 800 da600ad1,wb-p 512 752 c21391bb",
     "wellkill": "res-d 509 240 4bd21b64,view-d 1280 800 5e8648cc,view-p 780 1688 f8a472ac",
-    "wellos": "modbus-d 1014 153 9e919a25,spread-d 694 210 8b6adfbb,view-d 1280 800 e5c66d20,view-p 780 1688 d570b87a",
+    "wellos": "modbus-d 1014 153 9e919a25,spread-d 694 210 8b6adfbb,view-d 1280 800 f089dd06,view-p 780 1688 881806d5",
     "wellperf": "env-d 980 487 100869e2,esp-d 962 439 1c1385ce,esp-p 676 758 9610a807,gld-d 962 569 c9bae506,ltab-d 980 427 cace88ef,sys-d 550 435 02038af2,wells-d 962 529 83ed2e64",
     "wells": "view-d 1280 800 4120e174,view-p 780 1688 19b14ef5",
     "wts": "card-d 296 542 35b8407f,card-p 760 832 04490395,rigup-d 1014 602 6bbe88c1,tb-d 1014 752 e0ddefbb,view-d 1280 800 91d3f0a4,view-p 780 1688 dcc609ec"
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 233;
-  M.bytes = 8993986;   // total size of the image files (the offline download label)
+  M.bytes = 9029618;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
