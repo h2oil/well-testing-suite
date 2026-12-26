@@ -21,6 +21,7 @@ module.exports = [
   { route: 'lineheat', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the chart of the report has the size it has on the page, which is the height left on the screen (it was 600 x 320)', section: '3.10, 5.2' },
   { route: 'lineheat', at: /^run\.shown$/, reason: 'the hash of the exported text, which holds the size of the chart above (the comparison leaves it out by itself only when one size stays within 12 %)', section: '3.10' },
   { route: 'pipesz', at: /^page\./, reason: 'what stands on the page is the new form itself: two calculators, fields left and result right in each', section: '5.5' },
+  { route: 'pipelife', at: /^page\./, reason: 'what stands on the page is the new form itself: two tabs over one table, results of a segment in its row', section: '5.2' },
   // ── end lane F1 ──
   // ── wellperf (lane C1) ──
   // The report holds the inputs of the whole well since 6.5 and no longer only those of the step that was open: tests/_ui63-cases.js reads the old page step by

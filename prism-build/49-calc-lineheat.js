@@ -497,7 +497,7 @@
         '#lh_root .pgk-t .pgk-name{width:28%}#lh_root .pgk-t select{min-width:136px}';
     function _css() { if (G.WTS_rowTable) G.WTS_rowTable.css(); if (!document.head || _byId('lh_css')) return; var e = document.createElement('style'); e.id = 'lh_css'; e.textContent = CSS; document.head.appendChild(e); }
     function _table() {      // which cells of a segment stand abreast on the phone
-        var t = _byId('lh_s1_len'); t = t && t.closest ? t.closest('table') : null; if (!t) return; t.classList.add('rt');
+        var t = _byId('lh_s1_len'); t = t && t.closest ? t.closest('table') : null; if (!t) return; t.classList.add('rt'); if (G.WTS_rowTable) G.WTS_rowTable.names(t, function (r, i) { return 'Segment ' + (i + 1); });
         each(t.querySelectorAll('tbody tr'), function (r) { r.cells[0].classList.add('rt-no'); r.cells[6].classList.add('rt-2'); });
     }
     var RULES = { lh_qo: ['Oil rate', 0, 200000], lh_qw: ['Water rate', 0, 200000], lh_qg: ['Gas rate', 0, 500], lh_api: ['Oil gravity', 10, 70, '°API'], lh_sgg: ['Gas gravity', 0.55, 1.5], lh_sgw: ['Water specific gravity', 0.95, 1.3],

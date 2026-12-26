@@ -950,10 +950,113 @@
 
         _dpSrc = DEFAULT_SEGMENTS.map(function () { return 'default'; });
         _loadPipeLifeState();
+        _frame(body);
         _wirePipeLife();
-        _calcPipeLife();
+        if (KIT) _canon(_calcPipeLife); else _calcPipeLife();      // with the frame the units are on the fields already
     }
     G.renderPipeLife = renderPipeLife;
+
+    // ───────────────────────────────────────────────────────────────
+    // The form of the page (6.6: WTS_pageKit, docs/UI-PLAN.md 5.2): two tabs over one table. Life = flowing conditions, measured wall and the
+    // results of a segment in one row; Pipe data = its pipe, limits and design values. The results in the row are a second copy (rp-skip); the
+    // table under Results stays, closed, for the report.
+    // ───────────────────────────────────────────────────────────────
+    var KIT = null, MIRROR = ['vel', 'ero', 'rsl', 'ttf', 'mawp', 'stat'];
+    var PL_CSS = '#pgBody .pgk .pl-tbl{min-width:0!important}.pl-tbl td:first-child{font-size:12px}.pgk .pl-tbl input[data-p]{min-width:78px}.pgk .pl-tbl input[data-w]{min-width:66px}.pl-tbl .pl-2{display:block;font-size:11px;font-weight:400;color:var(--text2);white-space:nowrap}.pl-tbl td.pl-m{font-variant-numeric:tabular-nums;white-space:nowrap}' +
+        '.pl-say{font-size:12.5px;line-height:1.4;color:var(--yellow);margin:0 0 6px}.pl-say:empty{display:none}.pl-res{padding:0!important;border:0!important;background:none!important}#wts_pl_warns>div{padding:3px 10px!important;margin-bottom:3px!important;line-height:1.4;max-width:none}#wts_pl_warns .wts-b{height:24px;min-height:0;padding:0 8px;font-size:11.5px;margin-left:8px}' +
+        '#wts_pl_warns,.pl-res{display:flex;flex-direction:column}#wts_pl_warns{order:1;margin:0!important}#wts_pl_model_line{order:2;margin:4px 0 8px!important}.pgk .pl-tbl select[id$=_nps]{min-width:58px}.pgk .pl-tbl select[id$=_sch]{min-width:92px}.pgk .pl-tbl select[id$=_mat]{min-width:118px}#pgk_pipelife .pgk-cols{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}.pl-ti{font-size:0!important}.pl-ti::before{content:"Pipe segments";font-size:12.5px}' +
+        '.main[data-w=s] .pgk .pl-tbl :is(select,input){min-width:0!important}.main[data-w=s] .pgk .pl-tbl select[id$=_sch]{padding-left:3px!important;padding-right:0!important}.main[data-w=m] .pl-tbl th{white-space:normal!important}.main[data-w=m] .pl-tbl :is(td,th){padding-left:2px!important;padding-right:2px!important}.main[data-w=m] .pl-tbl td:first-child{min-width:78px!important;padding-left:4px!important;font-size:11.5px}.main[data-w=m] .pl-tbl td.pl-m{font-size:11.5px}.main[data-w=m] .pgk .pl-tbl input{padding:2px 3px!important}.main[data-w=m] .pgk .pl-tbl input[data-p]{min-width:73px}.main[data-w=m] .pgk .pl-tbl input[data-w]{min-width:62px}.main[data-w=m] .pgk .pl-tbl select[id$=_sch]{min-width:102px;padding-left:4px}' +
+        '@media (pointer:coarse){#wts_pl_warns .wts-b{height:36px}}.main[data-w=s] .pl-tbl [data-pl-m$=_stat] .pl-2{display:inline;margin-left:6px}.main[data-w=m] .pgk .pl-tbl [data-pl-m$=_stat]{white-space:normal}.main[data-w=s] #pgk_pipelife .wts-strip{grid-template-columns:repeat(2,minmax(0,1fr))}';
+    var PL_RULES = { wts_pl_sand: ['Sand production', 0, Infinity], wts_pl_dp: ['Sand particle size', 1, Infinity, 'µm'], wts_pl_rd: ['Bend radius R/D', 0.5, Infinity], wts_pl_c: ['Legacy fit constant', 50, 2000],
+        wts_pl_qg: ['Gas rate', 0, Infinity], wts_pl_qo: ['Oil / condensate rate', 0, Infinity], wts_pl_qw: ['Water rate', 0, Infinity], wts_pl_sg: ['Gas SG', 0.55, 1.2], wts_pl_osg: ['Oil / condensate SG', 0.5, 1.1] };
+    var PL_NAMES = { len: 'length', pseg: 'flowing pressure', tseg: 'flowing temperature', meas: 'measured wall', minspec: 'min-spec wall', fail: 'failure wall', dp: 'design pressure', dt: 'design temperature' };
+    function _segName(i) { return DEFAULT_SEGMENTS[i].label.replace('->', '→'); }
+    function _rule(e) {
+        if (String(e.value).trim() === '' && !(e.validity && e.validity.badInput)) return ['', -Infinity, Infinity, '', { blank: true }];      // an emptied field: _refill
+        var m = /^wts_pl_seg(\d+)_(\w+)$/.exec(e.id); return m && PL_NAMES[m[2]] ? [_segName(+m[1]) + ': ' + PL_NAMES[m[2]], /^(tseg|dt)$/.test(m[2]) ? -50 : 0, Infinity] : PL_RULES[e.id];
+    }
+    // An emptied field gets its typical value back at once: that is what the calculation takes for it. A design pressure given back counts as entered by nobody.
+    var PL_TYP = {};
+    function _refill(e) {
+        var t = e.target, m, v; if (!t || t.type !== 'number' || !(e.isTrusted || (e.detail && e.detail.user)) || String(t.value).trim() !== '' || (t.validity && t.validity.badInput) || PL_TYP[t.id] === undefined) return;
+        e.stopImmediatePropagation(); v = PL_TYP[t.id]; if (!(G.WTS_units && G.WTS_units.applyCanonical && G.WTS_units.applyCanonical(t, +v) !== null)) t.value = v;
+        t.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { user: true } }));      // a finished entry like any other: the kit knows it as the value before the next one
+        m = /^wts_pl_seg(\d+)_dp$/.exec(t.id); if (m) setTimeout(function () { _dpSrc[+m[1]] = 'default'; _canon(_calcPipeLife); }, 0);
+        if (G.WTS_units && G.WTS_units.entryNote) G.WTS_units.entryNote(t, 'Emptied: the typical value stands here again');
+    }
+    function _answers() {
+        var t = function (id) { var e = _$(id); return e ? e.textContent : '—'; }, r = G.WTS_pipelife_lastReport, d = r && r.limiting_segment ? r.overall_min_life_days : null, s = t('wts_pl_status');
+        return [{ label: 'Limiting segment', value: t('wts_pl_lim'), open: 'life' }, { label: 'Shortest life', title: 'Shortest remaining life, to the min-spec wall', value: t('wts_pl_minlife'), st: d == null ? null : d < 30 ? 'bad' : d < 90 ? 'warn' : 'ok', open: 'life' },
+            { label: 'Status', value: s, st: s === 'ATTENTION' ? 'bad' : s === 'OK' ? 'ok' : s === '—' ? null : 'warn', open: 'life' }];
+    }
+    // results → the row of the segment. The status says which check it is.
+    function _mirror() {
+        var rep = G.WTS_pipelife_lastReport; if (!KIT || !rep) return; var esc = _esc;
+        rep.segments.forEach(function (r, i) {
+            var q = function (k) { return KIT.root.querySelector('[data-pl-m="' + i + '_' + k + '"]'); }, src = function (k) { return _$('wts_pl_seg' + i + '_' + k); };
+            var pipe = src('pipe').textContent.split(' · '); q('pipe').innerHTML = esc(pipe[0]) + '<span class="pl-2">ID ' + esc(pipe[1] || '') + '</span>';
+            MIRROR.forEach(function (k) { var a = q(k), b = src(k); a.textContent = b.textContent; a.style.color = b.style.color || ''; });
+            q('mawp').innerHTML = esc(src('mawp').textContent) + (r.applicable ? '<span class="pl-2">design ' + esc(_fmt(_uval(r.design_pressure_psig, 'pressureG'), 0)) + '</span>' : ''); q('mawp').style.color = r.applicable && r.pressure_below_design ? (r.design_p_entered ? 'var(--red)' : 'var(--yellow)') : '';
+            if (!r.applicable) return; var c = [], life = r.remaining_service_life_days;
+            if (r.failure_WT_in >= r.measured_WT_in || r.min_spec_WT_in > r.measured_WT_in) c.push('WALL'); if (life < 90) c.push('LIFE'); if (r.pressure_below_design) c.push('PRESSURE'); if (r.velocity_advisory) c.push('VELOCITY');
+            q('stat').innerHTML = (!r.ok_to_operate ? '✗ ' : c.length ? '⚠ ' : '✓ ') + esc(src('stat').textContent) + (c.length ? '<span class="pl-2">' + c.join(', ') + '</span>' : '');
+        });
+        ['wts_pl_schnote', 'wts_pl_matnote'].forEach(function (id) { var a = KIT.root.querySelector('[data-pl-say="' + id + '"]'), b = _$(id); if (a && b) a.textContent = b.textContent; });
+        // a message about the design pressure leads to its field on the other tab
+        [].forEach.call(_$('wts_pl_warns').children, function (l) { var n = +l.getAttribute('data-seg'), b; l.style.order = /--red/.test(l.style.borderLeft || l.getAttribute('style')) ? '-1' : '0'; if (!/design pressure/.test(l.textContent) || l.querySelector('button')) return; b = document.createElement('button'); b.type = 'button'; b.className = 'wts-b rp-skip'; b.setAttribute('data-rp-nosnap', ''); b.setAttribute('data-pl-go', 'wts_pl_seg' + n + '_dp'); b.textContent = 'Change Design P'; l.appendChild(b); });
+        KIT.after();
+    }
+    function _frame(body) {
+        var P = G.WTS_pageKit, root = body.firstElementChild && body.querySelector('.pl-tbl') ? body : null; KIT = null; PL_TYP = {}; if (!P || !P.mount || !root || !root.querySelectorAll) return;
+        DEFAULT_SEGMENTS.forEach(function (d, i) { var p = 'wts_pl_seg' + i + '_'; PL_TYP[p + 'len'] = d.length_ft; PL_TYP[p + 'pseg'] = d.p_seg_psig; PL_TYP[p + 'tseg'] = d.t_seg_F; PL_TYP[p + 'meas'] = d.measured_WT_in; PL_TYP[p + 'minspec'] = d.min_spec_WT_in; PL_TYP[p + 'fail'] = d.failure_WT_in; PL_TYP[p + 'dp'] = d.design_p_psig; PL_TYP[p + 'dt'] = d.design_T_F; });
+        [].forEach.call(root.querySelectorAll('.fg-item input[type=number]'), function (e) { PL_TYP[e.id] = e.getAttribute('value'); });
+        var tb = root.querySelector('.pl-tbl'), src = _$('wts_pl_res').querySelector('table'), LIFE = [5, 6, 7], cell = function (t, h) { var c = document.createElement(t); c.className = 'rp-skip pl-m'; c.setAttribute('data-wts-pane', 'life'); if (h) c.innerHTML = h; return c; };
+        tb.classList.add('rt'); if (G.WTS_rowTable) G.WTS_rowTable.names(tb, function (r, i) { return _segName(i); }); [].forEach.call(tb.rows, function (r, k) {
+            [].forEach.call(r.cells, function (c, n) { if (n) c.setAttribute('data-wts-pane', LIFE.indexOf(n) >= 0 ? 'life' : 'pipe'); });
+            var head = k === 0, i = +r.getAttribute('data-seg-idx'), add = function (key, n) { var c = cell(head ? 'th' : 'td', head ? src.rows[0].cells[n].innerHTML : ''); if (!head) c.setAttribute('data-pl-m', i + '_' + key); return c; };
+            var seg = r.cells[0]; MIRROR.forEach(function (key, n) { r.appendChild(add(key, n + 2)); }); r.insertBefore(add('pipe', 1), seg.nextSibling); if (head) { r.cells[1].innerHTML = 'Pipe'; var hn = r.cells.length; r.cells[hn - 4].innerHTML = 'Life<div>to min-spec</div>'; r.cells[hn - 3].innerHTML = 'To failure<div>to failure WT</div>'; r.cells[hn - 1].innerHTML = 'Status'; } else { r.cells[0].classList.add('rt-1'); r.cells[r.cells.length - 1].classList.add('rt-2'); r.querySelector('select[id$=_mat]').closest('td').classList.add('rt-2'); }
+            if (!head) [].forEach.call(r.querySelectorAll('input'), function (e) { e.setAttribute(/_(pseg|dp)$/.test(e.id) ? 'data-p' : 'data-w', ''); });
+        });
+        if (G.WTS_rowTable) G.WTS_rowTable.css(); if (document.head && !_$('wts_pl_css')) { var st = document.createElement('style'); st.id = 'wts_pl_css'; st.textContent = PL_CSS; document.head.appendChild(st); }
+        var cards = root.querySelectorAll('.card'), geo = cards[0], sep = cards[cards.length - 1], res = _$('wts_pl_res'); _source();
+        KIT = P.mount('pipelife', root, {
+            tabs: [{ id: 'life', label: 'Life' }, { id: 'pipe', label: 'Pipe data' }],
+            strip: { title: 'Operating Conditions', keys: ['wts_pl_qg', 'wts_pl_sand'], cells: [['wts_pl_qg', 'Gas', 0.5], ['wts_pl_qo', 'Oil', 50], ['wts_pl_qw', 'Water', 50], ['wts_pl_sand', 'Sand', 5], ['wts_pl_sg', 'Gas SG', 0.01], ['wts_pl_osg', 'Oil SG', 0.01]] },
+            answers: _answers, rules: _rule,
+            left: [{ card: 'Pipe Segments', side: 'right' }, { card: 'Operating Conditions', side: 'right', tab: 'pipe', cols: 2 }],
+            short: { wts_pl_dp: 'Sand particle size (µm)', wts_pl_rd: 'Bend radius R/D', wts_pl_gf: 'Geometry factor', wts_pl_c: 'Legacy constant c' },
+            gate: [{ ids: ['wts_pl_c'], on: function () { return _$('wts_pl_model').value === 'legacy'; }, why: 'Counts only with the legacy calibrated fit' }, { ids: ['wts_pl_rd', 'wts_pl_gf'], on: function () { return _$('wts_pl_model').value === 'dnv_bend'; }, why: 'Counts only with the DNV pipe bend' },
+                { ids: ['wts_pl_dp'], on: function () { return /^(dnv_bend|salama)$/.test(_$('wts_pl_model').value); }, why: 'Counts only with the DNV pipe bend and Salama' }],
+            after: function (F) { var r = G.WTS_pipelife_lastReport, s = _$('wts_pl_status'); if (F.panes && r && s) F.panes.mark('life', s.textContent === 'ATTENTION' ? 'bad' : s.textContent === 'OK' ? null : 'warn'); },
+            bar: { take: { sheet: { wts_pl_qg: 'gas', wts_pl_qo: 'oil', wts_pl_qw: 'water' } } }
+        }); if (!KIT) return;
+        tb.closest('.card').querySelector('.card-title').classList.add('pl-ti'); KIT.root.classList.add('rt-page'); var out = KIT.out, say = document.createElement('div'); say.className = 'rp-skip'; say.innerHTML = '<div class="pl-say" data-pl-say="wts_pl_schnote"></div><div class="pl-say" data-pl-say="wts_pl_matnote"></div>'; out.insertBefore(say, out.firstChild);
+        // the result card keeps model line and messages in sight; tiles and table are closed: they stand in the answers and in the rows
+        res.querySelector('.card-title').classList.add('wts-vh'); res.classList.add('pl-res'); res.setAttribute('data-wts-pane', 'life'); [res.children[1], res.children[2]].forEach(function (x) { x.classList.add('wts-pane-off'); x.setAttribute('inert', ''); x.setAttribute('aria-hidden', 'true'); });
+        [geo, sep].forEach(function (c) { c.style.cssText = 'padding:0;margin:0 0 6px;border:0;background:none'; }); var fo = document.createElement('section'); fo.className = 'wts-fold'; fo.innerHTML = '<button type="button" class="wts-fold-b"><span class="wts-fold-t">Method and limits</span><span class="wts-fold-v"></span></button><div class="wts-fold-p"></div>'; out.appendChild(fo); var about = tb.closest('.card').lastElementChild; if (about && !about.querySelector('table')) fo.lastChild.appendChild(about); fo.lastChild.appendChild(geo); fo.lastChild.appendChild(sep); G.WTS_ui.fold(fo, { key: 'pgk_method' });
+        var imp = _$('wts_pl_import'), gone = document.createElement('div'); gone.className = 'rp-skip wts-pane-off'; gone.setAttribute('inert', ''); gone.setAttribute('aria-hidden', 'true'); if (imp) { imp.parentNode.insertBefore(gone, imp); gone.appendChild(imp); }
+        KIT.root.addEventListener('change', _refill, true);
+        KIT.root.addEventListener('click', function (e) { var b = e.target && e.target.closest ? e.target.closest('[data-pl-go]') : null; if (b) G.WTS_panes.reveal(_$(b.getAttribute('data-pl-go')), { focus: true, ring: true }); });
+        KIT.panes.refresh();
+    }
+    // Take from ▾, Well Test Simulator: rates, flowing P and T of every segment, and the pipe where its size exists here (as the old button took them)
+    function _simValues() {
+        var lc = G.WTS_lastCalc; if (!lc || !lc.segs || !lc.inputs) return null; var s = lc.segs, o = {}, inp = lc.inputs, put = function (id, v, dp) { if (isFinite(v)) o[id] = dp != null ? Number(Number(v).toFixed(dp)) : +v; };
+        put('wts_pl_qg', inp.Qg); put('wts_pl_qo', inp.Qo); put('wts_pl_qw', inp.Qw); put('wts_pl_sg', inp.SGg);
+        [[0, s[0], false], [1, s[0], true], [2, s[1], false], [3, s[2], false], [4, s[3], false], [5, s[4], false]].forEach(function (m) {
+            var i = m[0], g = m[1], p = 'wts_pl_seg' + i + '_', a = _$(p + 'nps'), b = _$(p + 'sch'), has = function (l, v) { return !!l && [].some.call(l.options, function (x) { return x.value === String(v); }); }; if (!g) return;
+            put(p + 'pseg', m[2] ? g.Pout : g.P0, 0); put(p + 'tseg', m[2] ? g.Tout : g.T0, 0);
+            if (i >= 2 && has(a, g.nps) && has(b, g.sch) && (a.value !== String(g.nps) || b.value !== String(g.sch))) { o[p + 'nps'] = String(g.nps); o[p + 'sch'] = String(g.sch); put(p + 'meas', getNominalWT(g.nps, g.sch), 3); put(p + 'minspec', getNominalWT(g.nps, g.sch) * 0.875, 3); }
+        }); return o;
+    }
+    function _source() {
+        if (!G.WTS_takeFrom) return; var U = G.WTS_units, WORD = { nps: 'NPS', sch: 'schedule' }, OP = { wts_pl_qg: 'Gas rate', wts_pl_qo: 'Oil / condensate rate', wts_pl_qw: 'Water rate', wts_pl_sg: 'Gas SG' };
+        G.WTS_takeFrom.register({ id: 'pipelife_wts', label: 'Well Test Simulator', hint: 'rates, flowing P and T, pipe sizes', to: ['pipelife'], ready: function () { return _simValues() ? { ok: true } : { ok: false, why: 'Open the simulator once: it has no result yet' }; },
+            rows: function () {
+                var o = _simValues() || {}, txt = function (e, v) { var c = e.getAttribute('data-wts-unit-cat'), f = c && U ? U.format(+v, c) : { value: +v, label: '' }; return e.tagName === 'SELECT' ? String(v) : String(+Number(f.value).toPrecision(6)) + (f.label ? ' ' + f.label : ''); };
+                return Object.keys(o).map(function (id) { var e = _$(id), m = /^wts_pl_seg(\d+)_(\w+)$/.exec(id), now; _canon(function () { now = e.value; }); return { id: id, label: m ? _segName(+m[1]) + ': ' + (WORD[m[2]] || PL_NAMES[m[2]]) : OP[id], now: txt(e, now), next: txt(e, o[id]), value: o[id] }; });
+            } });
+    }
 
     // ───────────────────────────────────────────────────────────────
     // Persistence — localStorage + WTS_state.pipelife (project Save)
@@ -1047,7 +1150,8 @@
         if (typeof document === 'undefined') return;
         var ids = _allInputIds();
         var t = null;
-        var fire = function () {
+        var fire = function (e) {
+            if (KIT && e && e.type === 'input' && (e.isTrusted || typeof e.inputType === 'string')) return;      // 6.6: one calculation per finished entry
             if (t) clearTimeout(t);
             // Timer callbacks run outside any canonical context — open one so
             // tagged inputs read (and _savePipeLifeState stores) imperial values.
@@ -1224,7 +1328,7 @@
             set(p + 'stat', st[0], st[1]);
             if (r.warnings && r.warnings.length) {
                 for (var w = 0; w < r.warnings.length; w++) {
-                    warnHtml.push('<div style="padding:6px 12px;border-left:3px solid ' + (r.ok_to_operate ? 'var(--yellow, #d29922)' : 'var(--red, #f85149)') +
+                    warnHtml.push('<div data-seg="' + i + '" style="padding:6px 12px;border-left:3px solid ' + (r.ok_to_operate ? 'var(--yellow, #d29922)' : 'var(--red, #f85149)') +
                         ';background:rgba(248,81,73,.06);border-radius:4px;margin-bottom:4px;font-size:12px;color:var(--text2)">' +
                         '<strong style="color:var(--text)">' + _esc(r.label.replace('->', '→')) + ':</strong> ' + _esc(r.warnings[w]) + '</div>');
                 }
@@ -1252,6 +1356,7 @@
         }
         set('wts_pl_status', !ok ? 'ATTENTION' : askP ? 'CHECK DESIGN P' : 'OK',
             !ok ? 'var(--red, #f85149)' : askP ? 'var(--yellow, #d29922)' : 'var(--green, #3fb950)');
+        _mirror();
     }
 
     // Unit flip / standard-conditions change: re-label the unit captions and

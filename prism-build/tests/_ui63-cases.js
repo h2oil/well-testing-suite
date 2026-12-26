@@ -139,6 +139,9 @@ module.exports = {
     ['a mistake', PERF('calcLineHeat', { lh_s5_wall: '', lh_s2_dpc: 900 })]] },
   pipesz: { kit: true, skip: ['example', 'edge'], own: [['gas', PERF('calcPipeSz', { pp_fluid: 'gas', pp_sg: 0.7 })], ['gas, warm and dense', PERF('calcPipeSz', { pp_t: 140, pp_p: 1800, pp_qg: 40 })], ['gravity 8', PERF('calcPipeSz', { pp_fluid: 'liquid', pp_sg: 8 })],
     ['too much for every size', PERF('calcPipeSz', { pp_sg: 0.86, pp_ql: 400000 })], ['sand', PERF('calcPipeErosion', { ev_sol: 'sand', ev_sand: 40, ev_ql: 7000 })], ['a field empty', PERF('calcPipeErosion', { ev_z: '' })]] },
+  pipelife: { kit: true, skip: ['example', 'edge'], wait: 400, free: ['wts_pl_qg', 'wts_pl_qo', 'wts_pl_qw', 'wts_pl_sand', 'wts_pl_sg', 'wts_pl_osg'], own: [
+    ['thin wall, straight pipe', PERF('WTS_pipelife_compute', { wts_pl_seg4_meas: 0.28, wts_pl_model: 'dnv_straight' })], ['legacy fit, bypass', PERF('WTS_pipelife_compute', { wts_pl_model: 'legacy', wts_pl_c: 400, wts_pl_bypass: '1' })], ['a design pressure and a size', PERF('WTS_pipelife_compute', { wts_pl_seg1_dp: 5000, wts_pl_seg3_nps: '4', wts_pl_seg3_sch: '160' })],
+    ['much gas', PERF('WTS_pipelife_compute', { wts_pl_qg: 40 })]] },
   // ── end lane F1 ──
   // the inlet temperature stands in °F since 6.6 and is stored in °C as before: it is entered by its stored value on both sides
   heater: { free: ['ih_ti'], own: [['inlet 24 °C', PERF('calcHeater', { ih_ti: 24 })]] },
