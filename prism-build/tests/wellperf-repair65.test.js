@@ -154,4 +154,15 @@ module.exports = [
       }
     },
   },
+  {
+    name: 'WR12 a scenario chosen in Well Dynamics is no work of the user: another example loads at the first press; a saved case makes it ask',
+    wp: WP, opts: false,
+    run(_a, assert, ctx) {
+      for (const [dyn, asks] of [[{ v: 1, cases: [], res: null, preset: 'glunload' }, false], [{ v: 1, cases: [{ id: 'c1', name: 'Case 1', events: [] }], res: null, preset: 'glunload' }, true]]) {
+        const A = start(ctx, 'gl'), M = A.win.WTS_wp_model; assert.strictEqual(A.el('wp_lift').value, 'gaslift'); M.write({ dyn }); A.flush(100);
+        const b = A.find('[data-act="example"][data-ex="oil"]'); A.click(b); A.flush(4000);
+        assert.strictEqual(A.el('wp_lift').value, asks ? 'gaslift' : 'none', asks ? 'a saved case' : 'a scenario alone'); assert.strictEqual(!!(M.readRaw().rec || {}).dyn, asks);
+      }
+    },
+  },
 ];

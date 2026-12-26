@@ -4037,7 +4037,7 @@
     var EX_MORE = ['plan', 'integrity', 'wcd', 'cases', 'dyn'];      // records of the well before that no example has
     function _loadExample(k, btn) {
         var ex = EXAMPLES[k], Mm = G.WTS_wp_model, U = _kit(), was; if (!ex || !Mm) return;
-        var rec = typeof Mm.readRaw === 'function' ? (Mm.readRaw().rec || {}) : {}, more = EX_MORE.some(function (t) { var v = rec[t]; return Array.isArray(v) ? v.length : !!v; });      // a plan, limits, cases of this well: they are not part of the solve, so the key does not see them
+        var rec = typeof Mm.readRaw === 'function' ? (Mm.readRaw().rec || {}) : {}, more = EX_MORE.some(function (t) { var v = rec[t]; if (t === 'dyn') v = v && ((v.cases || []).length || v.res); return Array.isArray(v) ? v.length : !!v; });      // a plan, limits, cases of this well: they are not part of the solve, so the key does not see them (the scenario chosen in Well Dynamics alone is no work)
         var own = !_blank(ST.M || _read()) && (ST.exStudy !== _studySig() || ST.exKey !== _mkeyU(ST.M || _read()) || !!ST.svDraft || more);
         if (own && U && U.ask && btn) { var sp = btn.querySelector('span') || btn; if (U.ask(sp, 'Press again to replace this well')) return; }
         was = own ? _snap() : null;
