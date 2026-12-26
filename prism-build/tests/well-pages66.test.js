@@ -78,5 +78,7 @@ module.exports = [
     act('tsf-defaults'); const two = rows(); assert.ok(two.length >= 2, 'the two standard steps'); assert.deepStrictEqual(ids(), two);
     act('tsf-add'); assert.strictEqual(rows().length, two.length + 1); assert.deepStrictEqual(ids(), rows(), 'a new step stands in the list at once');
     app.change('ig_tsf_s' + two.length + '_id', 'flow'); app.flush(50); assert.ok(ids().includes('flow'), 'a new name too');
+    app.select('ig_tsf_s' + two.length + '_kind', 'flow'); app.change('ig_tsf_s' + two.length + '_thp_psig', '300'); app.change('ig_tsf_s' + two.length + '_q', '1000'); app.flush(50);
+    const used = app.findAll('#ig_res .rrow').filter((r) => r.querySelector('.rl').textContent.trim() === 'Step')[0].querySelector('.rv').textContent.trim(); assert.ok(/^flow/.test(used), used); assert.strictEqual(app.el('ig_tsf_annstep').value, 'flow', 'the list names the step the result is worked out for');
   } },
 ];
