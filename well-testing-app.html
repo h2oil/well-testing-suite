@@ -64939,7 +64939,7 @@ _registerPanel(6, {
   function MARK() { var c = $('pgStaleChip'); if (!c || !c.classList || !real(c)) return; c.classList.remove('is-brief'); if (c.scrollWidth > c.clientWidth + 1) c.classList.add('is-brief'); }
   function MARKS() {
     var h = $('pgTitle'), host = h && h.parentNode, s; if (!HAS || !host || host.nodeType !== 1 || !G.MutationObserver || !D.head || !D.head.appendChild) return;
-    s = D.createElement('style'); s.textContent = '.page-header .v5-stale-chip.is-brief{font-size:0;min-width:46px}.page-header .v5-stale-chip.is-brief::before{content:"\\26A0  Old";font-size:11px;line-height:18px}'; D.head.appendChild(s);
+    s = D.createElement('style'); s.textContent = '.page-header .v5-stale-chip.is-brief{font-size:0;min-width:58px}.page-header .v5-stale-chip.is-brief::before{content:"\\26A0  Old";font-size:11px;line-height:18px}'; D.head.appendChild(s);
     new G.MutationObserver(MARK).observe(host, { childList: true });
   }
   var PANE = '[data-wts-pane],[data-wts-sub],[data-wts-view]';
@@ -138221,7 +138221,7 @@ function wj(id, t, alt, ex, n, click, done, pre, view, sc) {
   o.mask = ['#wp_steps']; o.padTop = 0; if (view) o.view = view; return o;
 }
 var wellperf = {
-  route: 'wellperf', reviewed: 'v6.1', reviewedSrc: '26b93fce', units: 'dual',
+  route: 'wellperf', reviewed: 'v6.1', reviewedSrc: 'c2e61828', units: 'dual',
   keywords: ['nodal analysis', 'VLP', 'IPR', 'operating point', 'liquid loading', 'deviation survey', 'ESP pump', 'gas-lift design', 'lift curve tables', 'heat-transfer U layers', 'lift screening'],
   purpose: 'Nodal analysis: the rate where the inflow meets the lift through the tubing, choke and flowline to the separator.',
   what: ['The crossing of the inflow (IPR) and the outflow is the operating point. The lift marches on the inclination of each segment: gravity on TVD, friction on MD.',
@@ -227392,6 +227392,7 @@ Array.prototype.forEach.call(waiting, register);
     function _redrawAll() {
         var V = G.WTS_wp_view; if (!V) return; _topRow();
         Object.keys(FIT).forEach(function (id) { var c = _byId(id); if (c && c.clientWidth > 0) V.redraw(c); });
+        var bd = _byId('wp_cv_bd'); if (bd && bd.clientWidth > 200 && !bd.closest('.wts-pane-off') && FR.bdW !== bd.clientWidth) { FR.bdW = bd.clientWidth; _renderBreakdown(); }      // drawn while its view was closed it has another size
         _renderSchematic(); _renderLoss(); _ext('resize'); if (G.WTS_wp_wellsUi) G.WTS_wp_wellsUi.redraw();
     }
     // ── the one main button: its text and work follow the open tab. The run button of a tab stands in its markup (class wp-run, not shown) and is pressed from here ──

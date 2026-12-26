@@ -3202,6 +3202,7 @@
     function _redrawAll() {
         var V = G.WTS_wp_view; if (!V) return; _topRow();
         Object.keys(FIT).forEach(function (id) { var c = _byId(id); if (c && c.clientWidth > 0) V.redraw(c); });
+        var bd = _byId('wp_cv_bd'); if (bd && bd.clientWidth > 200 && !bd.closest('.wts-pane-off') && FR.bdW !== bd.clientWidth) { FR.bdW = bd.clientWidth; _renderBreakdown(); }      // drawn while its view was closed it has another size
         _renderSchematic(); _renderLoss(); _ext('resize'); if (G.WTS_wp_wellsUi) G.WTS_wp_wellsUi.redraw();
     }
     // ── the one main button: its text and work follow the open tab. The run button of a tab stands in its markup (class wp-run, not shown) and is pressed from here ──
