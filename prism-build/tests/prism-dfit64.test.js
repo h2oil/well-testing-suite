@@ -131,7 +131,7 @@ module.exports = [
     await decline(app); W.PRiSM_showView(3, 'mb'); app.flush(200); const press = (t) => { app.findAll('#prism_main [data-mb-act]').filter((b) => txt(b) === t)[0].click(); app.flush(200); };
     press('Example table'); press('Run'); const res = () => app.document.querySelector('#prism_main [data-mb=res]'); assert.includes(txt(res()), '299.32 MMSTB'); app.input('prism_mb_Boi', '1.32'); assert.strictEqual(old(res()), 'true|An input changed. Press Run again.'); press('Run'); assert.strictEqual(old(res()), 'false|');
     await dfit(app, 'reference'); W.PRiSM_showView(4, 'dfit-leakoff'); app.flush(200); app.click('prism_dfit_lk_sim'); app.flush(300); const lk = () => el(app, 'prism_dfit_lk_out'); assert.strictEqual(old(lk()), 'false|');
-    app.input('prism_dfit_sb_V', '30'); assert.strictEqual(old(lk()), 'true|An input changed. Press Simulate again.'); app.click('prism_dfit_lk_sim'); app.flush(300); assert.strictEqual(old(lk()), 'false|'); assert.includes(txt(lk()), '30.00');
+    app.input('prism_dfit_sb_V', '30'); assert.strictEqual(old(lk()), 'true|An input changed. Press Simulate again.'); app.click('prism_dfit_lk_sim'); app.flush(300); assert.strictEqual(old(lk()), 'false|'); assert.includes(txt(lk()), 'Leaked volume (bbl)29.79');      // 30.00 until the sandbox took the rock, the closure and the storage of the test
   } },
   { name: 'PF11 the drawer of a DFIT: five tools, the search finds the others and the small tabs under their DFIT names', wp: WP, integration: true, timeoutMs: 120000, async run(app, assert) {
     await dfit(app); app.win.PRiSM_openTools(); app.flush(100); const vis = () => app.findAll('#prism_tools_list [data-tool]').filter((b) => b.style.display !== 'none');
