@@ -6045,13 +6045,26 @@ function _commitRateFit(fit) {
     if (typeof G.PRiSM_drawActivePlot === 'function') { try { G.PRiSM_drawActivePlot(); } catch (e3) { /* ignore */ } }
 }
 
+// The column beside a chart is no higher than the chart: what does not fit scrolls there, the page stands still.
+function _side(cv, H) {
+    var io = cv.closest ? cv.closest('.prism-io') : null, r = io && io.querySelector('.prism-io-r'), l = io && io.querySelector('.prism-io-l'); if (!r || !l) return;
+    if (r.offsetTop < l.offsetTop + 40 && r.offsetLeft > l.offsetLeft + 40) r.style.maxHeight = (H + (l.offsetHeight > H ? Math.min(60, l.offsetHeight - cv.offsetHeight) : 0)) + 'px'; else r.style.maxHeight = '';
+}
 // A chart of a panel takes the free height of its small tab (PRiSM_roomCharts of 04-ui-wiring.js); without measured sizes its CSS height stays.
 function _room(id, box, draw, min) {
     var R = G.PRiSM_roomCharts = G.PRiSM_roomCharts || {};
-    R[id] = { box: box, get min() { return document.querySelector('.main[data-w=s]') ? 270 : min || 200; }, max: 900, below: 20, draw: function (cv, W, H) { cv.style.height = H + 'px'; draw(); } };
+    R[id] = { box: box, get min() { return document.querySelector('.main[data-w=s]') ? 270 : min || 200; }, max: 900, below: 20, draw: function (cv, W, H) { cv.style.height = H + 'px'; _side(cv, H); draw(); } };
     if (typeof G.PRiSM_fitPlots === 'function') { try { G.PRiSM_fitPlots(); } catch (e) { /* not on the page yet */ } }
 }
 G.PRiSM_roomChart = _room;
+// A field changed after a run: the results in box turn pale and one line says what to press; the next run writes the box anew (on = false).
+G.PRiSM_markOld = function (box, on, run) {
+    if (!box || !box.classList) return;
+    var l = box.querySelector ? box.querySelector('.prism-oldline') : null;
+    if (!on) { box.classList.remove('wts-old'); if (l && l.remove) l.remove(); return; }
+    if (l || !String(box.textContent || '').trim()) return;
+    box.classList.add('wts-old'); l = document.createElement('div'); l.className = 'prism-oldline rp-skip'; l.setAttribute('role', 'status'); l.style.cssText = 'font-size:12px;color:var(--wts-warn,#d29922);padding:2px 0 4px'; l.textContent = 'An input changed. Press ' + run + ' again.'; box.insertBefore(l, box.firstChild);
+};
 function _line(id, label, ctl) { return '<div class="fg-item"><label for="' + id + '">' + label + '</label>' + ctl + '</div>'; }
 // rate history and forecast, for the panel Forecast & EUR
 function _drawForecast(canvas, fit, res, ds) {
@@ -12453,13 +12466,16 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         dr.setAttribute('aria-modal', 'true');
         dr.setAttribute('aria-labelledby', 'prism_tools_title');
         dr.setAttribute('data-help', 'tools');           // the open tool has a topic of its own: HELP_OF, else its id
+        // a workspace mode names its own steps and the tools that stand on its list (ext.toolsListed); its other tools are found by the search only
+        var mxd = typeof G.PRiSM_activeModeExt === 'function' ? G.PRiSM_activeModeExt() : null, listed = mxd && mxd.toolsListed ? toArr(mxd.toolsListed) : null;
+        var late = function (t) { return !!listed && !t.view && listed.indexOf(t.id) === -1; };
         var groups = [], byGroup = {};
-        tools.filter(function (t) { return !t.view; }).forEach(function (t) {
+        tools.filter(function (t) { return !t.view && !late(t); }).forEach(function (t) {
             if (!byGroup[t.group]) { byGroup[t.group] = []; groups.push(t.group); }
             byGroup[t.group].push(t);
         });
         // on the list: the tools without a place on the steps; the search finds the others too and says where they are
-        var STEP = ['', '① Data', '② Flow periods', '③ Diagnose', '④ Model & fit', '⑤ Report'];
+        var STEP = ['', '① Data', '② Flow periods', '③ Diagnose', '④ Model & fit', '⑤ Report'].map(function (n, i) { var x = mxd && mxd.steps && mxd.steps[i]; return x ? n.charAt(0) + ' ' + (x.label || x) : n; });
         var list = groups.map(function (g) {
             return '<div class="prism-tool-group">' + esc(g) + '</div>' + byGroup[g].map(function (t) {
                 return '<button type="button" class="prism-tool-item" data-tool="' + esc(t.id) + '">' + esc(t.title) +
@@ -12468,6 +12484,8 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         }).join('') + '<div class="prism-tool-group" data-view="" style="display:none;">On the steps</div>' + tools.filter(function (t) { return t.view; }).map(function (t) {
             return '<button type="button" class="prism-tool-item" data-tool="' + esc(t.id) + '" data-view="' + t.view.view + '" style="display:none;">' + esc(t.title) +
                 '<small>' + esc(STEP[t.view.step] + ' ▸ ' + t.view.label) + '</small></button>';
+        }).join('') + (tools.some(late) ? '<div class="prism-tool-group" data-view="" style="display:none;">Other tools</div>' : '') + tools.filter(late).map(function (t) {
+            return '<button type="button" class="prism-tool-item" data-tool="' + esc(t.id) + '" data-view="" style="display:none;">' + esc(t.title) + (t.sub ? '<small>' + esc(t.sub) + '</small>' : '') + '</button>';
         }).join('');
         dr.innerHTML =
             '<div class="prism-drawer-head">' +
@@ -16746,6 +16764,10 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         '.prism-gas-note { font-size:11.5px; color:var(--text2); line-height:1.45; }',
         '.prism-gas-warn { font-size:12px; color:var(--yellow, #d29922); }',
         '.prism-gas-bad { font-size:12px; color:var(--red, #f85149); }',
+        '.prism-gas .fg.wts-line { margin:0; } .prism-gas-pts { max-height:150px; overflow:auto; } .prism-gas-pts input, .prism-gas-pts select { padding:4px 5px; } .prism-gas .prism-gas-pts :is(th,td) { padding:3px 4px; white-space:normal; vertical-align:bottom; } .prism-gas-pts.is-gas table { table-layout:fixed; } .prism-gas-pts.is-gas :is(th,td):first-child { display:none; } .prism-gas-pts.is-gas th:last-child { width:102px; } .prism-gas-pts.is-gas :is(input,select) { font-size:12px; padding:4px 3px; }',
+        '.prism-gas .prism-io-r .prism-gas-kv { display:block; } .prism-gas .prism-io-r .prism-gas-kv > div { display:flex; flex-wrap:wrap; gap:0 8px; align-items:baseline; background:none; border:0; border-top:1px solid var(--border); border-radius:0; padding:4px 0; }',
+        '.prism-gas .prism-io-r .k { flex:1 1 90px; font-size:12px; color:var(--text2); } .prism-gas .prism-io-r .v { font-size:12.5px; text-align:right; margin-left:auto; }',
+        '.prism-gas details > summary { cursor:pointer; font-size:12px; color:var(--text2); min-height:28px; padding:5px 0; }',
         '.prism-gas canvas { width:100%; height:240px; display:block; background:var(--bg1); border-radius:6px; }'
     ].join('\n');
     function ensureCss() {
@@ -16776,7 +16798,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             h += '<div class="prism-gas-note">' + esc(b.reason || 'Gas basis unavailable.') + '</div></div>';
             host.innerHTML = h; return;
         }
-        h += '<div class="prism-gas-note">Gas is analysed in pseudo-pressure m(p) = 2∫p/(μZ)dp (psi²/cp). The models, the straight line (kh = 1637·q·T/|m|) and the fit work in Δm(p); p1hr, p* and the skin pressure drop are converted back to psia with the same m(p) table.</div>';
+        var note = '<div class="prism-gas-note">Gas is analysed in pseudo-pressure m(p) = 2∫p/(μZ)dp (psi²/cp). The models, the straight line (kh = 1637·q·T/|m|) and the fit work in Δm(p); p1hr, p* and the skin pressure drop are converted back to psia with the same m(p) table.</div>';
         h += kv([
             ['Reservoir temperature', fmt(b.T_F, 4) + ' °F'], ['Gas gravity', fmt(b.SG_g, 4)],
             ['Tpc / Ppc (Sutton)', fmt(b.Tpc, 4) + ' °R / ' + fmt(b.Ppc, 4) + ' psia'],
@@ -16786,15 +16808,15 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             ['Reference pressure (Δt = 0)', isNum(b.pRefPressure) ? fmt(b.pRefPressure, 5) + ' psia' : '—'],
             ['Pseudo-pressure in use', b.pseudo ? 'yes' : 'no']
         ]);
-        h += '<label class="prism-gas-note" style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="prism_gas_pt"' + (opts.pseudoTime ? ' checked' : '') + '> ' +
-             'Use normalised pseudo-time t<sub>a</sub> = (μ·ct)<sub>ref</sub>∫dt/(μ·ct) for the analysed period (large pressure changes, long storage)</label>';
+        h += '<label class="prism-gas-note" style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="prism_gas_pt"' + (opts.pseudoTime ? ' checked' : '') + '> <span>' +
+             'Use normalised pseudo-time t<sub>a</sub> = (μ·ct)<sub>ref</sub>∫dt/(μ·ct) for the analysed period (large pressure changes, long storage)</span></label>';
         if (b.pseudoTime && b.pseudoTimeInfo) {
             var pi = b.pseudoTimeInfo;
             h += '<div class="prism-gas-note">Pseudo-time on: normalised at ' + esc(fmt(pi.pNorm, 5)) + ' psia, Sg = ' + esc(fmt(pi.Sg, 3)) +
                  '; (μct)ref/(μct) ranges ' + esc(fmt(pi.ratioMin, 4)) + '–' + esc(fmt(pi.ratioMax, 4)) + '.</div>';
             if (pi.warning) h += warnList([pi.warning]);
         }
-        h += '<div class="prism-gas-note">' + esc(b.correlations) + '. Pseudo-time: Agarwal (1979), Lee &amp; Holditch (1982); ct(p) = ct,ref + Sg·(cg(p) − cg,ref).</div>';
+        h += '<details><summary>How it works</summary>' + note + '<div class="prism-gas-note">' + esc(b.correlations) + '. Pseudo-time: Agarwal (1979), Lee &amp; Holditch (1982); ct(p) = ct,ref + Sg·(cg(p) − cg,ref).</div></details>';
         h += '</div>';
         host.innerHTML = h;
         var cb = $('prism_gas_pt');
@@ -16802,7 +16824,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
     }
 
     // ── Skin vs rate ─────────────────────────────────────────────────────────
-    function drawScatter(canvas, pts, line, labels) {
+    function drawScatter(canvas, pts, line, labels, curves) {      // curves: [{pts, color, dash}], drawn through their points
         if (!canvas || typeof canvas.getContext !== 'function') return;
         var ctx; try { ctx = canvas.getContext('2d'); } catch (e) { ctx = null; }
         if (!ctx) return;
@@ -16813,12 +16835,13 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         var pad = { l: 52, r: 12, t: 12, b: 36 };
         var P = { x: pad.l, y: pad.t, w: Math.max(40, w - pad.l - pad.r), h: Math.max(40, h - pad.t - pad.b) };
         ctx.fillStyle = '#0d1117'; ctx.fillRect(0, 0, w, h);
-        var xs = pts.map(function (p) { return p[0]; }).concat([0]), ys = pts.map(function (p) { return p[1]; });
+        var all = (curves || []).reduce(function (a, c) { return a.concat(c.pts); }, pts), xs = all.map(function (p) { return p[0]; }).concat([0]), ys = all.map(function (p) { return p[1]; });
+        if (curves) ys.push(0);
         if (line) ys = ys.concat([line.a, line.a + line.b * Math.max.apply(null, xs)]);
         var x0 = 0, x1 = Math.max.apply(null, xs) * 1.1 || 1;
         var y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
         if (!(y1 > y0)) { y0 -= 1; y1 += 1; }
-        var pdY = 0.1 * (y1 - y0); y0 -= pdY; y1 += pdY;
+        var pdY = 0.1 * (y1 - y0); y0 -= curves ? 0 : pdY; y1 += pdY;
         var toX = function (v) { return P.x + (v - x0) / (x1 - x0) * P.w; };
         var toY = function (v) { return P.y + P.h - (v - y0) / (y1 - y0) * P.h; };
         ctx.strokeStyle = '#30363d'; ctx.lineWidth = 1; ctx.strokeRect(P.x + 0.5, P.y + 0.5, P.w, P.h);
@@ -16837,9 +16860,14 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             ctx.beginPath(); ctx.moveTo(toX(x0), toY(line.a + line.b * x0)); ctx.lineTo(toX(x1), toY(line.a + line.b * x1)); ctx.stroke();
             if (ctx.setLineDash) ctx.setLineDash([]);
         }
-        ctx.fillStyle = '#58a6ff';
+        (curves || []).forEach(function (c) {
+            ctx.strokeStyle = c.color; ctx.lineWidth = 2; if (ctx.setLineDash) ctx.setLineDash(c.dash || []);
+            ctx.beginPath(); c.pts.forEach(function (p, i) { if (i) ctx.lineTo(toX(p[0]), toY(p[1])); else ctx.moveTo(toX(p[0]), toY(p[1])); }); ctx.stroke(); if (ctx.setLineDash) ctx.setLineDash([]);
+        });
+        (curves || []).forEach(function (c, i) { if (!c.name) return; ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.fillStyle = c.color; ctx.fillText(c.name, P.x + P.w - 8, P.y + 8 + 16 * i); });
+        ctx.fillStyle = curves ? '#f0883e' : '#58a6ff';
         pts.forEach(function (p) { ctx.beginPath(); ctx.arc(toX(p[0]), toY(p[1]), 4, 0, 2 * Math.PI); ctx.fill(); });
-        try { canvas._prismAxes = { toX: toX, toY: toY, plot: { x: P.x, y: P.y, w: P.w, h: P.h }, plotKey: 'skinVsRate', scaleX: { kind: 'lin', min: x0, max: x1 }, scaleY: { kind: 'lin', min: y0, max: y1 } }; } catch (e) { /* ignore */ }
+        try { canvas._prismAxes = { toX: toX, toY: toY, plot: { x: P.x, y: P.y, w: P.w, h: P.h }, plotKey: curves ? 'deliverability' : 'skinVsRate', scaleX: { kind: 'lin', min: x0, max: x1 }, scaleY: { kind: 'lin', min: y0, max: y1 } }; } catch (e) { /* ignore */ }
     }
 
     function rateSkinHTML(r) {
@@ -16860,19 +16888,21 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         return h;
     }
 
+    // a chart that fills the free height of its small tab (35-rta-dca.js); without it the CSS height stays
+    function _roomOf(id, box, draw) { if (typeof G.PRiSM_roomChart === 'function') { try { G.PRiSM_roomChart(id, box, draw, 170); } catch (e) { /* not on the page */ } } draw(); }
     var _lastRateSkin = null;
     function renderRateSkinPanel(host) {
         if (!host) return;
         ensureCss();
         var cur = _lastRateSkin && _lastRateSkin.datasetHash === dsHash() ? _lastRateSkin : null;
-        var h = '<div class="prism-gas" id="prism_rs_root">' +
-            '<div class="prism-gas-note">Each flow period (and each build-up) is analysed with its own straight line; its apparent skin S′ is plotted against the rate that drove it and S′ = S + D·q is fitted. D is the non-Darcy (turbulence) coefficient; S is the rate-independent skin used for the skin decomposition.</div>' +
-            '<div class="prism-gas-grid"><label>Periods<select id="prism_rs_include"><option value="all">Flow periods and build-ups</option><option value="flow">Flow periods only</option><option value="buildup">Build-ups only</option></select></label></div>' +
-            '<div class="prism-gas-btns"><button type="button" class="prism-gas-btn prism-gas-btn--primary" id="prism_rs_run">Analyse each period</button></div>' +
-            '<div class="chart-wrap"><canvas id="prism_rs_canvas" width="480" height="240"></canvas></div>' +
-            '<div id="prism_rs_out">' + rateSkinHTML(cur) + '</div></div>';
+        var h = '<div class="prism-gas" id="prism_rs_root"><div class="prism-io"><div class="prism-io-l">' +
+            '<div class="chart-wrap"><canvas id="prism_rs_canvas" width="480" height="240"></canvas></div></div><div class="prism-io-r">' +
+            '<div class="fg wts-line"><div class="fg-item"><label for="prism_rs_include">Periods</label><select id="prism_rs_include"><option value="all">Flow periods and build-ups</option><option value="flow">Flow periods only</option><option value="buildup">Build-ups only</option></select></div></div>' +
+            '<div class="prism-gas-btns" style="margin:6px 0"><button type="button" class="prism-gas-btn prism-gas-btn--primary" id="prism_rs_run">Analyse each period</button></div>' +
+            '<div id="prism_rs_out">' + rateSkinHTML(cur) + '</div>' +
+            '<details><summary>How it works</summary><div class="prism-gas-note">Each flow period (and each build-up) is analysed with its own straight line; its apparent skin S′ is plotted against the rate that drove it and S′ = S + D·q is fitted. D is the non-Darcy (turbulence) coefficient; S is the rate-independent skin used for the skin decomposition.</div></details></div></div></div>';
         host.innerHTML = h;
-        if (cur) paintRateSkin(cur);
+        _roomOf('prism_rs_canvas', 'prism_rs_root', function () { paintRateSkin(_lastRateSkin && _lastRateSkin.datasetHash === dsHash() ? _lastRateSkin : null); });
         var run = $('prism_rs_run');
         if (run) run.onclick = function () {
             var inc = $('prism_rs_include');
@@ -16884,7 +16914,8 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
     }
     function paintRateSkin(r) {
         var c = $('prism_rs_canvas');
-        if (!c || !r || !r.rows.length) return;
+        if (!c) return;
+        if (!r || !r.rows.length) { drawScatter(c, [], null, { x: 'Rate q', y: 'Apparent skin S′' }); return; }
         drawScatter(c, r.rows.map(function (x) { return [x.q, x.S]; }), r.ok ? { a: r.fit.S, b: r.fit.D } : null,
                     { x: 'Rate q (' + r.rateUnit + ')', y: 'Apparent skin S′' });
     }
@@ -16903,8 +16934,8 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 ['LIT a', res.lit.ok ? fmt(res.lit.a, 4) + ' psia²/(Mscf/d)' : '—'], ['LIT b', res.lit.ok ? fmt(res.lit.b, 4) + ' psia²/(Mscf/d)²' : '—'],
                 ['AOF (LIT)', res.lit.ok ? fmt(res.lit.aof, 5) + ' Mscf/d' : (res.lit.reason || '—')]
             ]);
-            h += '<div class="prism-gas-tw"><table id="prism_dl_table"><thead><tr><th>pwf (psia)</th><th>q back-pressure (Mscf/d)</th><th>q LIT (Mscf/d)</th></tr></thead><tbody>' +
-                res.table.map(function (x) { return '<tr><td>' + esc(fmt(x.pwf, 5)) + '</td><td>' + esc(fmt(x.qCn, 5)) + '</td><td>' + esc(fmt(x.qLit, 5)) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+            h += '<details><summary>Table of the curve</summary><div class="prism-gas-tw"><table id="prism_dl_table"><thead><tr><th>pwf (psia)</th><th>q back-pressure (Mscf/d)</th><th>q LIT (Mscf/d)</th></tr></thead><tbody>' +
+                res.table.map(function (x) { return '<tr><td>' + esc(fmt(x.pwf, 5)) + '</td><td>' + esc(fmt(x.qCn, 5)) + '</td><td>' + esc(fmt(x.qLit, 5)) + '</td></tr>'; }).join('') + '</tbody></table></div></details>';
             h += (res.verdicts || []).map(function (v) { return '<div class="' + (v.level === 'ok' ? 'prism-gas-note' : 'prism-gas-warn') + '">' + esc(v.text) + '</div>'; }).join('');
         } else {
             var modeLabel = { 'vogel-sat': 'Vogel (saturated)', composite: 'Composite (PI above pb, Vogel below)', fetkovich: 'Fetkovich', pi: 'Straight-line PI' }[res.mode] || res.mode;
@@ -16915,11 +16946,20 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 ['Productivity index J', isNum(res.J) ? fmt(res.J, 4) + ' STB/d/psi' : '—'],
                 ['Maximum rate qmax', fmt(res.qmax, 5) + ' STB/d']
             ]);
-            h += '<div class="prism-gas-tw"><table id="prism_dl_table"><thead><tr><th>pwf (psia)</th><th>q (STB/d)</th></tr></thead><tbody>' +
-                res.table.map(function (x) { return '<tr><td>' + esc(fmt(x.pwf, 5)) + '</td><td>' + esc(fmt(x.q, 5)) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+            h += '<details><summary>Table of the curve</summary><div class="prism-gas-tw"><table id="prism_dl_table"><thead><tr><th>pwf (psia)</th><th>q (STB/d)</th></tr></thead><tbody>' +
+                res.table.map(function (x) { return '<tr><td>' + esc(fmt(x.pwf, 5)) + '</td><td>' + esc(fmt(x.q, 5)) + '</td></tr>'; }).join('') + '</tbody></table></div></details>';
         }
         h += warnList(r.warnings.filter(function (w) { return !/^✓/.test(w); }));
         return h;
+    }
+    // the inflow curve of the last run with the test points
+    function paintDeliv() {
+        var c = $('prism_dl_canvas'), r = _lastDeliv, gas = !!(r && r.kind === 'gas'); if (!c) return;
+        if (!r || !r.ok || !r.result || !r.result.table) { drawScatter(c, pointsFromForm().filter(function (p) { return isNum(p.q) && isNum(p.pwf); }).map(function (p) { return [p.q, p.pwf]; }), null, { x: 'Rate q', y: 'pwf (psia)' }, []); return; }
+        var T = r.result.table, take = function (k) { return T.filter(function (x) { return isNum(x[k]) && isNum(x.pwf); }).map(function (x) { return [x[k], x.pwf]; }); };
+        var pts = ((r.input && r.input.points) || []).filter(function (p) { return isNum(num(p.q)) && isNum(num(p.pwf)); }).map(function (p) { return [num(p.q), num(p.pwf)]; });
+        drawScatter(c, pts, null, { x: 'Rate q (' + (gas ? 'Mscf/d' : 'STB/d') + ')', y: 'pwf (psia)' },
+            (gas ? [{ pts: take('qCn'), color: '#58a6ff', name: 'back-pressure' }, { pts: take('qLit'), color: '#3fb950', dash: [6, 4], name: 'LIT' }] : [{ pts: take('q'), color: '#58a6ff', name: '' }]).filter(function (x) { return x.pts.length; }));
     }
     function pointsFromForm() {
         var pts = [];
@@ -16941,41 +16981,43 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         var sameData = saved && saved.datasetHash === dsHash() && saved.kind === (gas ? 'gas' : 'oil');
         var inp = sameData ? saved.input : null;
         var pts = (inp && inp.points && inp.points.length) ? inp.points : (auto.ok ? auto.points : []);
-        var h = '<div class="prism-gas" id="prism_dl_root">' +
-            '<div class="prism-gas-note">' + (gas
+        var how = '<details><summary>How it works</summary><div class="prism-gas-note">' + (gas
                 ? 'AOF and deliverability from the flow periods of this test, computed with the same engine as the Gas Deliverability calculator (back-pressure C·(p̄r² − pwf²)ⁿ and LIT a·q + b·q²).'
-                : 'Inflow performance from the flow periods of this test, computed with the same engine as the Oil Well IPR calculator (PI, Vogel / composite with Standing FE, Fetkovich).') + '</div>';
+                : 'Inflow performance from the flow periods of this test, computed with the same engine as the Oil Well IPR calculator (PI, Vogel / composite with Standing FE, Fetkovich).') + '</div></details>';
+        var h = '<div class="prism-gas" id="prism_dl_root">';
         if (!auto.ok && !pts.length) {
-            host.innerHTML = h + '<div class="prism-gas-note">' + esc(auto.reason || 'No flow periods.') + '</div></div>';
+            host.innerHTML = h + '<div class="prism-gas-note">' + esc(auto.reason || 'No flow periods.') + '</div>' + how + '</div>';
             return;
         }
         var prV = inp ? inp.pr : auto.pr;
-        h += '<div class="prism-gas-grid">' +
-            '<label>p̄r (psia)<input id="prism_dl_pr" type="number" step="any" value="' + (isNum(prV) ? +prV.toPrecision(7) : '') + '"></label>';
+        var item = function (id, label, ctl) { return '<div class="fg-item"><label for="' + id + '">' + label + '</label>' + ctl + '</div>'; };
+        var P = ' data-wts-entry="pressureA|psia"', field = function (id, label, v, more) { return item(id, label, '<input id="' + id + '" type="number" step="any" value="' + v + '"' + (more || '') + '>'); };
+        h += '<div class="prism-io"><div class="prism-io-l"><canvas id="prism_dl_canvas" width="480" height="240"></canvas></div><div class="prism-io-r"><div class="fg wts-line">' +
+            field('prism_dl_pr', 'p̄r (psia)', isNum(prV) ? +prV.toPrecision(7) : '', P);
         if (gas) {
             var typ = (inp && inp.type) || auto.type || 'faf';
-            h += '<label>Test type<select id="prism_dl_type">' + [['faf', 'Flow-after-flow'], ['iso', 'Isochronal'], ['miso', 'Modified isochronal'], ['single', 'Single point']].map(function (o) {
+            h += item('prism_dl_type', 'Test type', '<select id="prism_dl_type">' + [['faf', 'Flow-after-flow'], ['iso', 'Isochronal'], ['miso', 'Modified isochronal'], ['single', 'Single point']].map(function (o) {
                     return '<option value="' + o[0] + '"' + (o[0] === typ ? ' selected' : '') + '>' + o[1] + '</option>';
-                }).join('') + '</select></label>' +
-                '<label>AOF back-pressure (psia)<input id="prism_dl_pb" type="number" step="any" value="' + (inp && isNum(inp.pb) ? inp.pb : (isNum(auto.pb) ? auto.pb : 14.65)) + '"></label>';
+                }).join('') + '</select>') +
+                field('prism_dl_pb', 'AOF back-pressure (psia)', inp && isNum(inp.pb) ? inp.pb : (isNum(auto.pb) ? auto.pb : 14.65), P);
         } else {
             var pbV = inp && isNum(num(inp.pb)) ? num(inp.pb) : null;
-            h += '<label>Bubble point pb (psia)<input id="prism_dl_pbub" type="number" step="any" value="' + (isNum(pbV) ? pbV : '') + '" placeholder="from PVT"></label>' +
-                 '<label>Flow efficiency FE<input id="prism_dl_fe" type="number" step="any" value="' + (inp && isNum(inp.fe) ? inp.fe : '') + '" placeholder="1.0 if left empty"></label>';
+            h += field('prism_dl_pbub', 'Bubble point pb (psia)', isNum(pbV) ? pbV : '', P + ' placeholder="from PVT"') +
+                 field('prism_dl_fe', 'Flow efficiency FE', inp && isNum(inp.fe) ? inp.fe : '', ' placeholder="1.0 if left empty"');
         }
         h += '</div>';
-        h += '<div class="prism-gas-tw"><table><thead><tr><th>#</th><th>q (' + esc(gas ? 'Mscf/d' : 'STB/d') + ')</th><th>pwf (psia)</th>' + (gas ? '<th>pws before (psia)</th><th>Point</th>' : '') + '</tr></thead><tbody>' +
+        h += '<div class="prism-gas-tw prism-gas-pts' + (gas ? ' is-gas' : '') + '"><table><thead><tr><th>#</th><th>q (' + esc(gas ? 'Mscf/d' : 'STB/d') + ')</th><th>pwf (psia)</th>' + (gas ? '<th>pws before (psia)</th><th>Point</th>' : '') + '</tr></thead><tbody>' +
             pts.map(function (p, i) {
-                return '<tr><td>' + (i + 1) + '</td><td><input id="prism_dl_q' + i + '" type="number" step="any" value="' + (isNum(num(p.q)) ? +num(p.q).toPrecision(7) : '') + '"></td>' +
-                    '<td><input id="prism_dl_pwf' + i + '" type="number" step="any" value="' + (isNum(num(p.pwf)) ? +num(p.pwf).toPrecision(7) : '') + '"></td>' +
-                    (gas ? '<td><input id="prism_dl_pws' + i + '" type="number" step="any" value="' + (isNum(num(p.pws)) ? +num(p.pws).toPrecision(7) : '') + '"></td>' +
-                           '<td><select id="prism_dl_k' + i + '"><option value="trans"' + (p.kind === 'trans' ? ' selected' : '') + '>Transient</option><option value="stab"' + (p.kind !== 'trans' ? ' selected' : '') + '>Stabilised</option></select></td>' : '') +
+                var cell = function (id, v, name) { return '<td><input id="' + id + i + '" type="number" step="any" aria-label="' + name + ', point ' + (i + 1) + '" value="' + (isNum(num(v)) ? +num(v).toPrecision(7) : '') + '"></td>'; };
+                return '<tr><td>' + (i + 1) + '</td>' + cell('prism_dl_q', p.q, 'Rate') + cell('prism_dl_pwf', p.pwf, 'Flowing pressure') +
+                    (gas ? cell('prism_dl_pws', p.pws, 'Shut-in pressure before') +
+                           '<td><select id="prism_dl_k' + i + '" aria-label="Kind of point ' + (i + 1) + '"><option value="trans"' + (p.kind === 'trans' ? ' selected' : '') + '>Transient</option><option value="stab"' + (p.kind !== 'trans' ? ' selected' : '') + '>Stabilised</option></select></td>' : '') +
                     '</tr>';
             }).join('') + '</tbody></table></div>' +
-            '<div class="prism-gas-btns"><button type="button" class="prism-gas-btn prism-gas-btn--primary" id="prism_dl_run">' + (gas ? 'Compute AOF' : 'Compute IPR') + '</button>' +
+            '<div class="prism-gas-btns" style="margin:6px 0"><button type="button" class="prism-gas-btn prism-gas-btn--primary" id="prism_dl_run">' + (gas ? 'Compute AOF' : 'Compute IPR') + '</button>' +
             '<button type="button" class="prism-gas-btn" id="prism_dl_reset">Points from the flow periods</button></div>' +
             warnList(auto.warnings) +
-            '<div id="prism_dl_out">' + delivHTML(_lastDeliv && _lastDeliv.kind === (gas ? 'gas' : 'oil') ? _lastDeliv : null) + '</div></div>';
+            '<div id="prism_dl_out">' + delivHTML(_lastDeliv && _lastDeliv.kind === (gas ? 'gas' : 'oil') ? _lastDeliv : null) + '</div>' + how + '</div></div></div>';
         host.innerHTML = h;
         var run = $('prism_dl_run');
         if (run) run.onclick = function () {
@@ -16984,8 +17026,13 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             else { input.pb = num(($('prism_dl_pbub') || {}).value); input.fe = num(($('prism_dl_fe') || {}).value); input.method = input.points.length > 1 && !isNum(input.pb) ? 'fetk' : undefined; }
             var r = gas ? gasDeliverability(input) : oilDeliverability(input);
             _lastDeliv = r;
-            var o = $('prism_dl_out'); if (o) o.innerHTML = delivHTML(r);
+            var o = $('prism_dl_out'); if (o) { o.classList.remove('wts-old'); o.innerHTML = delivHTML(r); }
+            paintDeliv();
         };
+        var root = $('prism_dl_root'), old = function (e) { if (e.target && e.target.id && typeof G.PRiSM_markOld === 'function') G.PRiSM_markOld($('prism_dl_out'), true, gas ? 'Compute AOF' : 'Compute IPR'); };
+        if (root && root.addEventListener) { root.addEventListener('input', old); root.addEventListener('change', old); }
+        if (G.WTS_units && typeof G.WTS_units.unitButtons === 'function') { try { G.WTS_units.unitButtons(host); } catch (e) { /* no units layer */ } }
+        _roomOf('prism_dl_canvas', 'prism_dl_root', paintDeliv);
         var reset = $('prism_dl_reset');
         if (reset) reset.onclick = function () {
             var s = st();
@@ -17725,13 +17772,15 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         var inp = saved && saved.input ? clone(saved.input) : _defaultInput();
         var res = saved && saved.result ? saved.result : null;
         var mount = ++_mounts;
+        // the ids of the fields are the ones of the help; a second copy on the page (drawer over the tab) gets the number behind
+        var other = typeof document !== 'undefined' && document.getElementById ? document.getElementById('prism_mb_fluid') : null, sfx = other && !(host.contains && host.contains(other)) ? '_' + mount : '';
         // one line per value; a unit that has others beside it is a button (data-wts-entry), any unit can be typed
         var UN = { 'psia': 'pressureA|psia', '1/psi': 'compressibility|1/psi', '°F': 'temperature|°F', 'md': 'permeability|md', 'cp': 'viscosity|cp', 'ft': 'length|ft' };
         var f = function (k, label, v) {
-            var m = /\(([^(),]+)(?:,[^()]*)?\)$/.exec(label), id = 'prism_mb_' + k + '_' + mount;
+            var m = /\(([^(),]+)(?:,[^()]*)?\)$/.exec(label), id = 'prism_mb_' + k + sfx;
             return '<div class="fg-item"><label for="' + id + '">' + esc(label) + '</label><input type="number" inputmode="decimal" step="any" id="' + id + '" data-mb="' + k + '"' + (m && UN[m[1]] ? ' data-wts-entry="' + UN[m[1]] + '"' : '') + ' value="' + esc(v == null ? '' : v) + '"></div>';
         };
-        var list = function (k, label, opts) { return '<div class="fg-item"><label for="prism_mb_' + k + '_' + mount + '">' + label + '</label><select id="prism_mb_' + k + '_' + mount + '" data-mb="' + k + '">' + opts + '</select></div>'; };
+        var list = function (k, label, opts) { return '<div class="fg-item"><label for="prism_mb_' + k + sfx + '">' + label + '</label><select id="prism_mb_' + k + sfx + '" data-mb="' + k + '">' + opts + '</select></div>'; };
         var some = function (on, html) { return '<div class="fg wts-line prism-mb-l"' + (on ? '' : ' style="display:none"') + '>' + html + '</div>'; };
         function paint() {
             var a = inp.aquifer || {}, isGas = inp.fluid === 'gas', aq = !!inp.aqModel;
@@ -17739,7 +17788,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 some(true, list('fluid', 'Fluid', '<option value="oil"' + (inp.fluid !== 'gas' ? ' selected' : '') + '>Oil (Havlena-Odeh)</option>' +
                 '<option value="gas"' + (inp.fluid === 'gas' ? ' selected' : '') + '>Gas (p/z)</option>') + f('pi_psia', 'p_i (psia)', inp.pi_psia)) +
                 some(!isGas, f('Boi', 'B_oi (rb/STB)', inp.Boi) + f('Rsi', 'R_si (scf/STB)', inp.Rsi) + f('m', 'Gas cap m', inp.m)) +
-                some(isGas, f('zi', 'z_i (gas)', inp.zi) + f('T_F', 'T (°F, gas)', inp.T_F) + '<div class="fg-item"><label for="prism_mb_ov_' + mount + '">Overpressured correction</label><input type="checkbox" id="prism_mb_ov_' + mount + '" data-mb="overpressured"' + (inp.overpressured ? ' checked' : '') + '></div>') +
+                some(isGas, f('zi', 'z_i (gas)', inp.zi) + f('T_F', 'T (°F, gas)', inp.T_F) + '<div class="fg-item"><label for="prism_mb_ov' + sfx + '">Overpressured correction</label><input type="checkbox" id="prism_mb_ov' + sfx + '" data-mb="overpressured"' + (inp.overpressured ? ' checked' : '') + '></div>') +
                 some(true, f('Bgi', 'B_gi (rb/Mscf)', inp.Bgi) + f('cw', 'c_w (1/psi)', inp.cw) + f('cf', 'c_f (1/psi)', inp.cf) + f('Swi', 'S_wi', inp.Swi)) +
                 some(true, list('aqModel', 'Aquifer', '<option value="">None (volumetric)</option>' +
                 ['fetkovich', 'veh', 'carterTracy'].map(function (m) { return '<option value="' + m + '"' + (inp.aqModel === m ? ' selected' : '') + '>' + esc(AQ_TITLE[m]) + '</option>'; }).join(''))) +
@@ -17757,6 +17806,8 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         function wire() {
         var root = _q(host, '[data-mb-mount="' + mount + '"]');
         if (!root || typeof root.addEventListener !== 'function') return;
+        var old = function (ev) { var k = ev.target && ev.target.getAttribute ? ev.target.getAttribute('data-mb') : ''; if (k && k !== 'fluid' && typeof G.PRiSM_markOld === 'function') G.PRiSM_markOld(_q(root, '[data-mb="res"]'), true, 'Run'); };
+        root.addEventListener('input', old); root.addEventListener('change', old);
         // another fluid or aquifer: its own fields
         root.addEventListener('change', function (ev) {
             var k = ev && ev.target && ev.target.getAttribute ? ev.target.getAttribute('data-mb') : '';
@@ -17771,7 +17822,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             if (act === 'sample') { inp.table = inp.fluid === 'gas' ? SAMPLE_GAS : SAMPLE_OIL; if (inp.fluid === 'gas') { inp.pi_psia = 3000; inp.zi = 0.85; } paint(); return; }
             if (act === 'run') {
                 res = runInput(inp);
-                var box = _q(root, '[data-mb="res"]'); if (box) box.innerHTML = _resultHTML(res);
+                var box = _q(root, '[data-mb="res"]'); if (box) { box.classList.remove('wts-old'); box.innerHTML = _resultHTML(res); }
                 var kb = _q(root, '[data-mb-act="keep"]'); if (kb) kb.disabled = !(res && res.ok);
                 return;
             }
@@ -34517,6 +34568,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         root._dfitWired = true;
         root.addEventListener('change', _onMatchModel);
         root.addEventListener('change', _onInputChange);
+        root.addEventListener('input', function (e) { if (e.target && e.target.getAttribute && e.target.getAttribute('data-dfit-sb') && typeof G.PRiSM_markOld === 'function') G.PRiSM_markOld(_byId('prism_dfit_lk_out'), true, 'Simulate'); });
         root.addEventListener('click', _onAction);
     }
 
@@ -35304,6 +35356,10 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         cfg.tEnd = tEnd;
         return cfg;
     }
+    // names on the page for the short keys of the engine (the report and the exports keep theirs)
+    var OUT_NAME = { closure: 'Closure', isip: 'ISIP', pn: 'Net pressure p_n', eta: 'Efficiency η_G', etaF: 'Efficiency η_f', Csys: 'Storage C_sys', AfCf: 'Fracture storage A_f·c_f', Rvis: 'Visibility R_vis', xf: 'Half-length x_f', CL: 'Leak-off C_L', Gamma: 'Γ', k: 'k', pi: 'p_i', kh: 'kh',
+        Ep: 'E′', hf: 'Height h_f', hp: 'Permeable height h_p', mu: 'Viscosity μ', ct: 'c_t', phi: 'Porosity φ', VwCw: 'Well storage V_w·c_w', tp: 'Pumping time t_p', Cw: 'Wall coefficient C_w', sigmaC: 'Closure stress (psia)' };
+    function _name(k) { return OUT_NAME[k] || k; }
     function _lkHTML() {
         var d = dstate();
         if (!_isObj(d.sandbox)) d.sandbox = { V: 25, q: 5, tEnd: 300 };
@@ -35314,17 +35370,18 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                    '<div class="prism-dfit-bar">' + _btn('prism_dfit_lk_sim', 'Simulate', 'lkSim', 'btn-primary') + '</div>';
         var cfg = _sandboxCfg(), qf = _fn('PRiSM_dfit_lkQuick'), qr = null;
         if (cfg && qf) { try { qr = qf(cfg); } catch (e) { qr = null; } }
+        html += '<div id="prism_dfit_lk_out">';
         if (qr && _arr(qr.rows)) html += _table(['After', 'Δt (min)', 'Leak-off rate (bbl/min)'], qr.rows.map(function (r) { return [r.label, _f(r.dtMin, 1), _sig(r.qL, 3)]; }), 'prism_dfit_lk_quick') +
                                          _rbox('Quick answers', [_rrow('Leaked volume (bbl)', _f(qr.VL, 2)), _rrow('Efficiency η', _f(qr.eta, 3)), _rrow('Closure time (h)', _f(qr.tc, 2)), _rrow('xf (ft)', _f(qr.xf, 1))]);
         else if (!cfg) html += _verdict('warn', 'The leak-off model is not available in this build yet.');
-        html += '</div>';
+        html += '</div></div>';
         html += '<div><div class="prism-sub">History match</div><div class="fg wts-line"><div class="fg-item"><label for="prism_dfit_lk_preset">Preset</label><select id="prism_dfit_lk_preset">' +
                 [['falloff', 'Falloff only'], ['full', 'Full record'], ['geometry', 'Geometry'], ['pdl', 'Pressure-dependent leak-off'], ['spurt', 'Spurt']].map(function (o) { return '<option value="' + o[0] + '">' + _esc(o[1]) + '</option>'; }).join('') +
                 '</select></div></div><div class="prism-dfit-bar">' + _btn('prism_dfit_lk_fit', 'Fit', 'lkFit', 'btn-primary') + _btn('prism_dfit_lk_struct', 'Structural spread', 'lkStruct') + _btn('prism_dfit_lk_cancel', 'Cancel', 'lkCancel') + '</div>';
         var T = test(), fit = T.lk && T.lk.fit;
         if (fit && fit.params) html += _table(['Parameter', 'Value', '95 % CI', 'Inflated CI'], Object.keys(fit.params).map(function (k) {
             var ci = fit.ci95 && fit.ci95[k], cj = fit.ci95Inflated && fit.ci95Inflated[k];
-            return [k, _sig(fit.params[k], 4), ci ? _sig(ci[0], 4) + ' – ' + _sig(ci[1], 4) : '—', cj ? _sig(cj[0], 4) + ' – ' + _sig(cj[1], 4) : '—'];
+            return [_name(k), _sig(fit.params[k], 4), ci ? _sig(ci[0], 4) + ' – ' + _sig(ci[1], 4) : '—', cj ? _sig(cj[0], 4) + ' – ' + _sig(cj[1], 4) : '—'];
         }), 'prism_dfit_lk_fit_tbl');
         var SS = fit && fit.groups && fit.groups.structural;
         if (_isObj(SS)) {
@@ -35392,12 +35449,12 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         if (!U || U.ok === false) return _note(run ? 'The uncertainty runs with the full ▶ Analyse (not with fast updates): press ▶ Analyse.' : 'Press ▶ Analyse first.');
         var rows = Object.keys(U.outputs || {}).map(function (k) {
             var o = U.outputs[k];
-            if (o.bimodal && o.byFamily) return [k, 'F1 ' + _f(o.byFamily.F1 && o.byFamily.F1.p50, 3) + ' / F2 ' + _f(o.byFamily.F2 && o.byFamily.F2.p50, 3), '—', '—', o.unit || ''];
-            return [k, _sig(o.p10, 4), _sig(o.p50, 4), _sig(o.p90, 4), o.unit || ''];
+            if (o.bimodal && o.byFamily) return [_name(k), 'F1 ' + _f(o.byFamily.F1 && o.byFamily.F1.p50, 3) + ' / F2 ' + _f(o.byFamily.F2 && o.byFamily.F2.p50, 3), '—', '—', o.unit || ''];
+            return [_name(k), _sig(o.p10, 4), _sig(o.p50, 4), _sig(o.p90, 4), o.unit || ''];
         });
         return _verdict('warn', U.provisionalNote || 'P10 / P50 / P90 are provisional — not calibrated.') +
                '<div class="prism-dfit-two"><div><div class="prism-sub">Results</div>' + _table(['Output', 'P10', 'P50', 'P90', 'Unit'], rows, 'prism_dfit_unc_tbl') + '</div><div><div class="prism-sub">What was varied</div>' +
-               _table(['Input', 'Distribution', 'Provenance'], (U.inputs || []).map(function (i) { return [i.name, i.dist, i.provenance || '—']; })) +
+               _table(['Input', 'Distribution', 'Provenance'], (U.inputs || []).map(function (i) { return [_name(i.name), i.dist, i.provenance || '—']; })) +
                _note(_f(U.n, 0) + ' draws, seed ' + _f(U.seed, 0) + ', mode ' + U.mode + '.') + '</div></div>';
     }
     // the match of this session with everything identify() asks for; the test stores only its parameters (6.4: the short form gave no answer at all)
@@ -35410,7 +35467,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             else { try { id = f(fit, {}); } catch (e) { id = null; } _idOf = { fit: fit, f: f, id: id }; }      // worked out once per fit: the part is written with every refresh
         }
         if (!id || !_arr(id.rows)) return _note('Run the history match (Leak-off model) to see which parameters this test determines.');
-        return _table(['Parameter', 'Status', '±', 'Sentence'], id.rows.map(function (r) { return [r.param, r.status, _sig(r.pm, 3), r.text]; }), 'prism_dfit_tell_tbl') +
+        return _table(['Parameter', 'Status', '±', 'Sentence'], id.rows.map(function (r) { return [_name(r.param), r.status, _sig(r.pm, 3), r.text]; }), 'prism_dfit_tell_tbl') +
                (id.sloppyText ? _note(id.sloppyText) : '') +
                (_arr(id.voi) ? _table(['Information', 'Reduction', 'Sentence'], id.voi.map(function (v) { return [v.source, _f(v.reduction, 2), v.text]; })) : '') +
                (_arr(id.extend) && id.extend.length && id.extend.every(function (x) { return x.pFixed; }) ? _note('A longer shut-in is not judged here: p_i was held in this match.') : _arr(id.extend) ? _table(['Shut-in (d)', 'σ(p_i) (psi)', 'k range (md)', 'P(radial)'], id.extend.map(function (x) { return [_f(x.tEndD, 1), _f(x.sdPi, 0), x.kRange ? _sig(x.kRange[0], 2) + ' – ' + _sig(x.kRange[1], 2) : '—', _f(x.pRadial, 2)]; })) : '');
@@ -36138,6 +36195,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         noParts: ['prism_mrate_card'],      // the typed rate table: a DFIT reads the rates of the record and writes the table itself with every run
         // the built-in Tools that make sense on an injection + falloff record (no semilog / RTA / decline / model race / skin
         // check / deconvolution: they read the record as a PTA)
+        toolsListed: ['pvt', 'dfit-sandbox', 'dfit-designer', 'dfit-replay', 'dfit-notes'],      // the drawer shows these, its search finds the others
         toolAllow: ['pvt', 'crop', 'tide', 'gauges', 'datasets', 'project', 'gaugecheck', 'dsets', 'overlays', 'diff', 'clipboard', 'plottools'],
         plotsTab: {
             hide: ['period', 'timeFn', 'overlay', 'L'],      // the derivative of a DFIT has its own window: Bourdet window L under Events and time base

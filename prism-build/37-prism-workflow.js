@@ -2749,13 +2749,16 @@
         dr.setAttribute('aria-modal', 'true');
         dr.setAttribute('aria-labelledby', 'prism_tools_title');
         dr.setAttribute('data-help', 'tools');           // the open tool has a topic of its own: HELP_OF, else its id
+        // a workspace mode names its own steps and the tools that stand on its list (ext.toolsListed); its other tools are found by the search only
+        var mxd = typeof G.PRiSM_activeModeExt === 'function' ? G.PRiSM_activeModeExt() : null, listed = mxd && mxd.toolsListed ? toArr(mxd.toolsListed) : null;
+        var late = function (t) { return !!listed && !t.view && listed.indexOf(t.id) === -1; };
         var groups = [], byGroup = {};
-        tools.filter(function (t) { return !t.view; }).forEach(function (t) {
+        tools.filter(function (t) { return !t.view && !late(t); }).forEach(function (t) {
             if (!byGroup[t.group]) { byGroup[t.group] = []; groups.push(t.group); }
             byGroup[t.group].push(t);
         });
         // on the list: the tools without a place on the steps; the search finds the others too and says where they are
-        var STEP = ['', '① Data', '② Flow periods', '③ Diagnose', '④ Model & fit', '⑤ Report'];
+        var STEP = ['', '① Data', '② Flow periods', '③ Diagnose', '④ Model & fit', '⑤ Report'].map(function (n, i) { var x = mxd && mxd.steps && mxd.steps[i]; return x ? n.charAt(0) + ' ' + (x.label || x) : n; });
         var list = groups.map(function (g) {
             return '<div class="prism-tool-group">' + esc(g) + '</div>' + byGroup[g].map(function (t) {
                 return '<button type="button" class="prism-tool-item" data-tool="' + esc(t.id) + '">' + esc(t.title) +
@@ -2764,6 +2767,8 @@
         }).join('') + '<div class="prism-tool-group" data-view="" style="display:none;">On the steps</div>' + tools.filter(function (t) { return t.view; }).map(function (t) {
             return '<button type="button" class="prism-tool-item" data-tool="' + esc(t.id) + '" data-view="' + t.view.view + '" style="display:none;">' + esc(t.title) +
                 '<small>' + esc(STEP[t.view.step] + ' ▸ ' + t.view.label) + '</small></button>';
+        }).join('') + (tools.some(late) ? '<div class="prism-tool-group" data-view="" style="display:none;">Other tools</div>' : '') + tools.filter(late).map(function (t) {
+            return '<button type="button" class="prism-tool-item" data-tool="' + esc(t.id) + '" data-view="" style="display:none;">' + esc(t.title) + (t.sub ? '<small>' + esc(t.sub) + '</small>' : '') + '</button>';
         }).join('');
         dr.innerHTML =
             '<div class="prism-drawer-head">' +

@@ -578,13 +578,15 @@
         var inp = saved && saved.input ? clone(saved.input) : _defaultInput();
         var res = saved && saved.result ? saved.result : null;
         var mount = ++_mounts;
+        // the ids of the fields are the ones of the help; a second copy on the page (drawer over the tab) gets the number behind
+        var other = typeof document !== 'undefined' && document.getElementById ? document.getElementById('prism_mb_fluid') : null, sfx = other && !(host.contains && host.contains(other)) ? '_' + mount : '';
         // one line per value; a unit that has others beside it is a button (data-wts-entry), any unit can be typed
         var UN = { 'psia': 'pressureA|psia', '1/psi': 'compressibility|1/psi', '°F': 'temperature|°F', 'md': 'permeability|md', 'cp': 'viscosity|cp', 'ft': 'length|ft' };
         var f = function (k, label, v) {
-            var m = /\(([^(),]+)(?:,[^()]*)?\)$/.exec(label), id = 'prism_mb_' + k + '_' + mount;
+            var m = /\(([^(),]+)(?:,[^()]*)?\)$/.exec(label), id = 'prism_mb_' + k + sfx;
             return '<div class="fg-item"><label for="' + id + '">' + esc(label) + '</label><input type="number" inputmode="decimal" step="any" id="' + id + '" data-mb="' + k + '"' + (m && UN[m[1]] ? ' data-wts-entry="' + UN[m[1]] + '"' : '') + ' value="' + esc(v == null ? '' : v) + '"></div>';
         };
-        var list = function (k, label, opts) { return '<div class="fg-item"><label for="prism_mb_' + k + '_' + mount + '">' + label + '</label><select id="prism_mb_' + k + '_' + mount + '" data-mb="' + k + '">' + opts + '</select></div>'; };
+        var list = function (k, label, opts) { return '<div class="fg-item"><label for="prism_mb_' + k + sfx + '">' + label + '</label><select id="prism_mb_' + k + sfx + '" data-mb="' + k + '">' + opts + '</select></div>'; };
         var some = function (on, html) { return '<div class="fg wts-line prism-mb-l"' + (on ? '' : ' style="display:none"') + '>' + html + '</div>'; };
         function paint() {
             var a = inp.aquifer || {}, isGas = inp.fluid === 'gas', aq = !!inp.aqModel;
@@ -592,7 +594,7 @@
                 some(true, list('fluid', 'Fluid', '<option value="oil"' + (inp.fluid !== 'gas' ? ' selected' : '') + '>Oil (Havlena-Odeh)</option>' +
                 '<option value="gas"' + (inp.fluid === 'gas' ? ' selected' : '') + '>Gas (p/z)</option>') + f('pi_psia', 'p_i (psia)', inp.pi_psia)) +
                 some(!isGas, f('Boi', 'B_oi (rb/STB)', inp.Boi) + f('Rsi', 'R_si (scf/STB)', inp.Rsi) + f('m', 'Gas cap m', inp.m)) +
-                some(isGas, f('zi', 'z_i (gas)', inp.zi) + f('T_F', 'T (°F, gas)', inp.T_F) + '<div class="fg-item"><label for="prism_mb_ov_' + mount + '">Overpressured correction</label><input type="checkbox" id="prism_mb_ov_' + mount + '" data-mb="overpressured"' + (inp.overpressured ? ' checked' : '') + '></div>') +
+                some(isGas, f('zi', 'z_i (gas)', inp.zi) + f('T_F', 'T (°F, gas)', inp.T_F) + '<div class="fg-item"><label for="prism_mb_ov' + sfx + '">Overpressured correction</label><input type="checkbox" id="prism_mb_ov' + sfx + '" data-mb="overpressured"' + (inp.overpressured ? ' checked' : '') + '></div>') +
                 some(true, f('Bgi', 'B_gi (rb/Mscf)', inp.Bgi) + f('cw', 'c_w (1/psi)', inp.cw) + f('cf', 'c_f (1/psi)', inp.cf) + f('Swi', 'S_wi', inp.Swi)) +
                 some(true, list('aqModel', 'Aquifer', '<option value="">None (volumetric)</option>' +
                 ['fetkovich', 'veh', 'carterTracy'].map(function (m) { return '<option value="' + m + '"' + (inp.aqModel === m ? ' selected' : '') + '>' + esc(AQ_TITLE[m]) + '</option>'; }).join(''))) +
@@ -610,6 +612,8 @@
         function wire() {
         var root = _q(host, '[data-mb-mount="' + mount + '"]');
         if (!root || typeof root.addEventListener !== 'function') return;
+        var old = function (ev) { var k = ev.target && ev.target.getAttribute ? ev.target.getAttribute('data-mb') : ''; if (k && k !== 'fluid' && typeof G.PRiSM_markOld === 'function') G.PRiSM_markOld(_q(root, '[data-mb="res"]'), true, 'Run'); };
+        root.addEventListener('input', old); root.addEventListener('change', old);
         // another fluid or aquifer: its own fields
         root.addEventListener('change', function (ev) {
             var k = ev && ev.target && ev.target.getAttribute ? ev.target.getAttribute('data-mb') : '';
@@ -624,7 +628,7 @@
             if (act === 'sample') { inp.table = inp.fluid === 'gas' ? SAMPLE_GAS : SAMPLE_OIL; if (inp.fluid === 'gas') { inp.pi_psia = 3000; inp.zi = 0.85; } paint(); return; }
             if (act === 'run') {
                 res = runInput(inp);
-                var box = _q(root, '[data-mb="res"]'); if (box) box.innerHTML = _resultHTML(res);
+                var box = _q(root, '[data-mb="res"]'); if (box) { box.classList.remove('wts-old'); box.innerHTML = _resultHTML(res); }
                 var kb = _q(root, '[data-mb-act="keep"]'); if (kb) kb.disabled = !(res && res.ok);
                 return;
             }

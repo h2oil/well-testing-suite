@@ -310,6 +310,12 @@ function _under(cv, box) {                  // what stands under the canvas insi
     }
     return h;
 }
+// closed cards of the same small tab that stand over the card of the chart (the kit takes them for other tabs)
+function _cardsOver(cv) {
+    var c = cv.closest('[data-panel-id]'), h = 0; if (!c) return 0;
+    for (var p = c.previousElementSibling, y = c.getBoundingClientRect().top; p; p = p.previousElementSibling) if (p.hasAttribute('data-wts-view') && p.offsetHeight && p.getBoundingClientRect().bottom <= y + 1) h += p.offsetHeight + (parseFloat(G.getComputedStyle(p).marginBottom) || 0);
+    return h;
+}
 function _measured() { var m = document.querySelector && document.querySelector('.main'), h = m && document.querySelector('.page-header'); return !!(m && h && m.clientWidth && m.offsetHeight > h.offsetHeight && G.WTS_ui && G.WTS_ui.room); }
 function PRiSM_fitPlots() {
     if (typeof document === 'undefined' || !_measured()) return;
@@ -331,7 +337,7 @@ function PRiSM_fitPlots() {
         if (!open(k) || !b || !b.contains(k)) continue;
         k.style.width = '100%'; k.style.maxWidth = '';
         var W = k.parentElement.clientWidth - (parseFloat(G.getComputedStyle(k.parentElement).paddingLeft) || 0) - (parseFloat(G.getComputedStyle(k.parentElement).paddingRight) || 0);
-        var H = M_S() ? Math.max(o.min, 200) : U.room(k, { min: o.min, max: o.max, below: _under(k, b) + sheet + (o.below || 0) });
+        var H = M_S() ? Math.max(o.min, 200) : U.room(k, { min: o.min, max: o.max, above: _cardsOver(k), below: _under(k, b) + sheet + (o.below || 0) });
         if (k.__room === W + 'x' + H && !o.always) continue;
         k.__room = W + 'x' + H;
         try { o.draw(k, W, H); } catch (e) { if (typeof console !== 'undefined') console.warn('PRiSM chart ' + id + ' failed:', e); }
@@ -1916,7 +1922,7 @@ function _plotTools(host, o) {
 function _plotNotes() {
     var ds = G.PRiSM_dataset, ad = (_hasData(ds) && ds.p) ? _getAData(ds, _adOpts()) : null, n = _el('prism_plot_notes'), b = _el('prism_plot_banner'), periods = _periodList(ds, ad);
     var notes = (ad && ad.warnings && ad.warnings.length) ? ad.warnings.slice(0, 4) : [];
-    if (periods.length > MAX_PICKER_PERIODS) notes.push('Rate changes ' + periods.length + ' times — analyse the whole record, or use the rate-transient tools.');
+    if (periods.length > MAX_PICKER_PERIODS && _mode() !== 'decline') notes.push('Rate changes ' + periods.length + ' times — analyse the whole record, or use the rate-transient tools.');
     if (n) n.innerHTML = notes.map(function (x) { return '<div>⚠ ' + _esc(x) + '</div>'; }).join('');
     if (b) { b.innerHTML = _hasData(ds) && _mode() !== 'decline' ? _wellBanner(_getWell(ds), 'plot') : ''; _wireGotoData(b); }
     PRiSM_fitPlots();
@@ -2984,6 +2990,7 @@ function _fitLine() {
 }
 // One table for the parameters: start value, result with its range, limits, fixed. The unit stands behind the name, the full name in the tooltip.
 var SHORT_NAME = { k: 'k', C: 'C', S: 'Skin S', pi: 'p<sub>i</sub>', xf: 'x<sub>f</sub>', Lh: 'L<sub>h</sub>' };
+var SHORT_RATE = { qi: 'q<sub>i</sub>', Di: 'D<sub>i</sub>', b: 'b', reD: 'r<sub>e</sub>/r<sub>wa</sub>' };      // rate data; the full name stands in the tooltip
 function _limitText(r) {
     var n = function (v) { if (!_isNum(v)) return ''; var a = Math.abs(v); return a !== 0 && (a >= 1e4 || a < 1e-2) ? v.toExponential(0).replace('e+', 'e') : String(+v.toPrecision(3)); };
     return r.options ? '' : (_isNum(r.min) || _isNum(r.max)) ? n(r.min) + ' to ' + n(r.max) : '';
@@ -3000,11 +3007,11 @@ function _fitCell(r, fit) {
 function _fitTableHTML(rows, fit) {
     var st = _st(), old = !!(fit && fit.stale);
     var body = rows.map(function (r) {
-        var id = 'prism_reg_' + r.key, unit = r.unit && r.unit !== '-' ? r.unit : '', input = r.options
+        var id = 'prism_reg_' + r.key, unit = r.unit && r.unit !== '-' ? (r.unit === 'STB/d or Mscf/d' ? ((G.PRiSM_getWell && G.PRiSM_getWell()) || {}).fluid === 'gas' ? 'Mscf/d' : 'STB/d' : r.unit) : '', input = r.options
             ? '<select id="' + id + '" data-prism-pkey="' + _esc(r.key) + '" data-prism-phys="0" aria-label="' + _esc(r.label) + '">' + r.options.map(function (o) { return '<option value="' + _esc(o) + '"' + (String(r.value) === String(o) ? ' selected' : '') + '>' + _esc(o) + '</option>'; }).join('') + '</select>'
             : '<input type="number" step="any" id="' + id + '" data-prism-pkey="' + _esc(r.key) + '" data-prism-phys="' + (r.phys ? 1 : 0) + '" value="' + _esc(_valueStr(r.value)) + '" aria-label="' + _esc(r.label + ', start value') + '">';
         var fz = r.freezeKey ? '<label class="prism-hit"><input type="checkbox" id="prism_reg_freeze_' + r.key + '" data-prism-fkey="' + _esc(r.freezeKey) + '"' + (st.paramFreeze[r.freezeKey] || (r.freezeKey === 'C' && st.paramFreeze.Cd) ? ' checked' : '') + ' aria-label="Fix ' + _esc(r.label) + '"></label>' : '';
-        return '<tr><td title="' + _esc(r.label + (unit ? ' (' + unit + ')' : '')) + '"><span class="prism-pn">' + (SHORT_NAME[r.key] || _esc(_mode() === 'decline' ? String(r.label).replace(/\s*\([^()]*\)$/, '') : r.label)) + '</span>' + (unit ? ' <small>' + _esc(unit) + '</small>' : '') + '</td>' +
+        return '<tr><td title="' + _esc(r.label + (unit ? ' (' + unit + ')' : '')) + '"><span class="prism-pn">' + ((_mode() === 'decline' ? SHORT_RATE : SHORT_NAME)[r.key] || _esc(_mode() === 'decline' ? String(r.label).replace(/\s*\([^()]*\)$/, '') : r.label)) + '</span>' + (unit ? ' <small>' + _esc(unit) + '</small>' : '') + '</td>' +
             '<td>' + input + '</td><td data-fit-of="' + _esc(r.key) + '"' + (old ? ' class="wts-old"' : '') + '>' + _fitCell(r, fit) + '</td>' +
             '<td class="prism-lim">' + _esc(_limitText(r)) + '</td><td>' + fz + '</td></tr>';
     }).join('');

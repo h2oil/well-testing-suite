@@ -120,4 +120,24 @@ module.exports = [
     app.input(q('Boi'), '1.4'); q('fluid').value = 'gas'; app.change(q('fluid'), 'gas'); assert.ok(!shown('Boi') && shown('zi')); assert.strictEqual(q('Boi').value, '1.4');
     q('aqModel').value = 'fetkovich'; app.change(q('aqModel'), 'fetkovich'); assert.ok(shown('aq_k_md'));
   } },
+  { name: 'PF10 a changed field marks the answer beside it old until its button is pressed: deliverability, material balance, sandbox; the known inflow curve', wp: WP, integration: true, timeoutMs: 120000, async run(app, assert) {
+    const W = app.win, old = (e) => e.classList.contains('wts-old') + '|' + txt(e.querySelector('.prism-oldline'));
+    // the example: J 0.7656 STB/d/psi, pb 2,383.3 psia, qmax 2,404.6 STB/d (as in the help and in wp15-gas); the curve starts at p̄r and the test point lies on it
+    app.openPRiSM(); app.gotoTab(1); app.click('prism_data_demo'); app.flush(800); W.PRiSM_showView(3, 'gas'); app.flush(200); app.click('prism_dl_run'); app.flush(200);
+    const out = el(app, 'prism_dl_out'); assert.includes(txt(out), '0.7656 STB/d/psi'); assert.includes(txt(out), '2404.6 STB/d'); assert.strictEqual(old(out), 'false|');
+    const ax = el(app, 'prism_dl_canvas')._prismAxes; assert.strictEqual(ax.plotKey, 'deliverability'); assert.ok(ax.scaleX.max > 2404.6 && ax.scaleY.max >= 4200 && ax.scaleY.min === 0);
+    assert.strictEqual(el(app, 'prism_dl_table').querySelectorAll('tbody tr').length, 11); assert.ok(el(app, 'prism_dl_pr').getAttribute('data-wts-entry'));
+    app.input('prism_dl_fe', '0.8'); assert.strictEqual(old(out), 'true|An input changed. Press Compute IPR again.'); app.click('prism_dl_run'); app.flush(200); assert.strictEqual(old(el(app, 'prism_dl_out')), 'false|'); assert.ok(txt(el(app, 'prism_dl_out')).indexOf('0.8 (entered') !== -1 || /0\.8 \(/.test(txt(el(app, 'prism_dl_out'))));
+    await decline(app); W.PRiSM_showView(3, 'mb'); app.flush(200); const press = (t) => { app.findAll('#prism_main [data-mb-act]').filter((b) => txt(b) === t)[0].click(); app.flush(200); };
+    press('Example table'); press('Run'); const res = () => app.document.querySelector('#prism_main [data-mb=res]'); assert.includes(txt(res()), '299.32 MMSTB'); app.input('prism_mb_Boi', '1.32'); assert.strictEqual(old(res()), 'true|An input changed. Press Run again.'); press('Run'); assert.strictEqual(old(res()), 'false|');
+    await dfit(app, 'reference'); W.PRiSM_showView(4, 'dfit-leakoff'); app.flush(200); app.click('prism_dfit_lk_sim'); app.flush(300); const lk = () => el(app, 'prism_dfit_lk_out'); assert.strictEqual(old(lk()), 'false|');
+    app.input('prism_dfit_sb_V', '30'); assert.strictEqual(old(lk()), 'true|An input changed. Press Simulate again.'); app.click('prism_dfit_lk_sim'); app.flush(300); assert.strictEqual(old(lk()), 'false|'); assert.includes(txt(lk()), '30.00');
+  } },
+  { name: 'PF11 the drawer of a DFIT: five tools, the search finds the others and the small tabs under their DFIT names', wp: WP, integration: true, timeoutMs: 120000, async run(app, assert) {
+    await dfit(app); app.win.PRiSM_openTools(); app.flush(100); const vis = () => app.findAll('#prism_tools_list [data-tool]').filter((b) => b.style.display !== 'none');
+    assert.strictEqual(vis().map((b) => b.getAttribute('data-tool')).sort().join(' '), 'dfit-designer dfit-notes dfit-replay dfit-sandbox pvt');
+    const find = (q) => { const s = el(app, 'prism_tools_search'); s.value = q; s.oninput(); return vis().map((b) => txt(b)); };
+    assert.ok(find('tide').length >= 1, 'a tool that has no place in a DFIT is still found'); assert.ok(find('crop').some((t) => /① Data & events ▸ Trim/.test(t)), find('crop').join(' / ')); assert.strictEqual(find('zzz').length, 0);
+    find('design'); app.findAll('#prism_tools_list [data-tool=dfit-designer]')[0].click(); app.flush(100); assert.strictEqual(el(app, 'prism_tools_drawer').getAttribute('data-help'), 'dfit-designer');
+  } },
 ];

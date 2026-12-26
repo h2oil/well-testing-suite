@@ -2106,6 +2106,7 @@
         root._dfitWired = true;
         root.addEventListener('change', _onMatchModel);
         root.addEventListener('change', _onInputChange);
+        root.addEventListener('input', function (e) { if (e.target && e.target.getAttribute && e.target.getAttribute('data-dfit-sb') && typeof G.PRiSM_markOld === 'function') G.PRiSM_markOld(_byId('prism_dfit_lk_out'), true, 'Simulate'); });
         root.addEventListener('click', _onAction);
     }
 
@@ -2893,6 +2894,10 @@
         cfg.tEnd = tEnd;
         return cfg;
     }
+    // names on the page for the short keys of the engine (the report and the exports keep theirs)
+    var OUT_NAME = { closure: 'Closure', isip: 'ISIP', pn: 'Net pressure p_n', eta: 'Efficiency η_G', etaF: 'Efficiency η_f', Csys: 'Storage C_sys', AfCf: 'Fracture storage A_f·c_f', Rvis: 'Visibility R_vis', xf: 'Half-length x_f', CL: 'Leak-off C_L', Gamma: 'Γ', k: 'k', pi: 'p_i', kh: 'kh',
+        Ep: 'E′', hf: 'Height h_f', hp: 'Permeable height h_p', mu: 'Viscosity μ', ct: 'c_t', phi: 'Porosity φ', VwCw: 'Well storage V_w·c_w', tp: 'Pumping time t_p', Cw: 'Wall coefficient C_w', sigmaC: 'Closure stress (psia)' };
+    function _name(k) { return OUT_NAME[k] || k; }
     function _lkHTML() {
         var d = dstate();
         if (!_isObj(d.sandbox)) d.sandbox = { V: 25, q: 5, tEnd: 300 };
@@ -2903,17 +2908,18 @@
                    '<div class="prism-dfit-bar">' + _btn('prism_dfit_lk_sim', 'Simulate', 'lkSim', 'btn-primary') + '</div>';
         var cfg = _sandboxCfg(), qf = _fn('PRiSM_dfit_lkQuick'), qr = null;
         if (cfg && qf) { try { qr = qf(cfg); } catch (e) { qr = null; } }
+        html += '<div id="prism_dfit_lk_out">';
         if (qr && _arr(qr.rows)) html += _table(['After', 'Δt (min)', 'Leak-off rate (bbl/min)'], qr.rows.map(function (r) { return [r.label, _f(r.dtMin, 1), _sig(r.qL, 3)]; }), 'prism_dfit_lk_quick') +
                                          _rbox('Quick answers', [_rrow('Leaked volume (bbl)', _f(qr.VL, 2)), _rrow('Efficiency η', _f(qr.eta, 3)), _rrow('Closure time (h)', _f(qr.tc, 2)), _rrow('xf (ft)', _f(qr.xf, 1))]);
         else if (!cfg) html += _verdict('warn', 'The leak-off model is not available in this build yet.');
-        html += '</div>';
+        html += '</div></div>';
         html += '<div><div class="prism-sub">History match</div><div class="fg wts-line"><div class="fg-item"><label for="prism_dfit_lk_preset">Preset</label><select id="prism_dfit_lk_preset">' +
                 [['falloff', 'Falloff only'], ['full', 'Full record'], ['geometry', 'Geometry'], ['pdl', 'Pressure-dependent leak-off'], ['spurt', 'Spurt']].map(function (o) { return '<option value="' + o[0] + '">' + _esc(o[1]) + '</option>'; }).join('') +
                 '</select></div></div><div class="prism-dfit-bar">' + _btn('prism_dfit_lk_fit', 'Fit', 'lkFit', 'btn-primary') + _btn('prism_dfit_lk_struct', 'Structural spread', 'lkStruct') + _btn('prism_dfit_lk_cancel', 'Cancel', 'lkCancel') + '</div>';
         var T = test(), fit = T.lk && T.lk.fit;
         if (fit && fit.params) html += _table(['Parameter', 'Value', '95 % CI', 'Inflated CI'], Object.keys(fit.params).map(function (k) {
             var ci = fit.ci95 && fit.ci95[k], cj = fit.ci95Inflated && fit.ci95Inflated[k];
-            return [k, _sig(fit.params[k], 4), ci ? _sig(ci[0], 4) + ' – ' + _sig(ci[1], 4) : '—', cj ? _sig(cj[0], 4) + ' – ' + _sig(cj[1], 4) : '—'];
+            return [_name(k), _sig(fit.params[k], 4), ci ? _sig(ci[0], 4) + ' – ' + _sig(ci[1], 4) : '—', cj ? _sig(cj[0], 4) + ' – ' + _sig(cj[1], 4) : '—'];
         }), 'prism_dfit_lk_fit_tbl');
         var SS = fit && fit.groups && fit.groups.structural;
         if (_isObj(SS)) {
@@ -2981,12 +2987,12 @@
         if (!U || U.ok === false) return _note(run ? 'The uncertainty runs with the full ▶ Analyse (not with fast updates): press ▶ Analyse.' : 'Press ▶ Analyse first.');
         var rows = Object.keys(U.outputs || {}).map(function (k) {
             var o = U.outputs[k];
-            if (o.bimodal && o.byFamily) return [k, 'F1 ' + _f(o.byFamily.F1 && o.byFamily.F1.p50, 3) + ' / F2 ' + _f(o.byFamily.F2 && o.byFamily.F2.p50, 3), '—', '—', o.unit || ''];
-            return [k, _sig(o.p10, 4), _sig(o.p50, 4), _sig(o.p90, 4), o.unit || ''];
+            if (o.bimodal && o.byFamily) return [_name(k), 'F1 ' + _f(o.byFamily.F1 && o.byFamily.F1.p50, 3) + ' / F2 ' + _f(o.byFamily.F2 && o.byFamily.F2.p50, 3), '—', '—', o.unit || ''];
+            return [_name(k), _sig(o.p10, 4), _sig(o.p50, 4), _sig(o.p90, 4), o.unit || ''];
         });
         return _verdict('warn', U.provisionalNote || 'P10 / P50 / P90 are provisional — not calibrated.') +
                '<div class="prism-dfit-two"><div><div class="prism-sub">Results</div>' + _table(['Output', 'P10', 'P50', 'P90', 'Unit'], rows, 'prism_dfit_unc_tbl') + '</div><div><div class="prism-sub">What was varied</div>' +
-               _table(['Input', 'Distribution', 'Provenance'], (U.inputs || []).map(function (i) { return [i.name, i.dist, i.provenance || '—']; })) +
+               _table(['Input', 'Distribution', 'Provenance'], (U.inputs || []).map(function (i) { return [_name(i.name), i.dist, i.provenance || '—']; })) +
                _note(_f(U.n, 0) + ' draws, seed ' + _f(U.seed, 0) + ', mode ' + U.mode + '.') + '</div></div>';
     }
     // the match of this session with everything identify() asks for; the test stores only its parameters (6.4: the short form gave no answer at all)
@@ -2999,7 +3005,7 @@
             else { try { id = f(fit, {}); } catch (e) { id = null; } _idOf = { fit: fit, f: f, id: id }; }      // worked out once per fit: the part is written with every refresh
         }
         if (!id || !_arr(id.rows)) return _note('Run the history match (Leak-off model) to see which parameters this test determines.');
-        return _table(['Parameter', 'Status', '±', 'Sentence'], id.rows.map(function (r) { return [r.param, r.status, _sig(r.pm, 3), r.text]; }), 'prism_dfit_tell_tbl') +
+        return _table(['Parameter', 'Status', '±', 'Sentence'], id.rows.map(function (r) { return [_name(r.param), r.status, _sig(r.pm, 3), r.text]; }), 'prism_dfit_tell_tbl') +
                (id.sloppyText ? _note(id.sloppyText) : '') +
                (_arr(id.voi) ? _table(['Information', 'Reduction', 'Sentence'], id.voi.map(function (v) { return [v.source, _f(v.reduction, 2), v.text]; })) : '') +
                (_arr(id.extend) && id.extend.length && id.extend.every(function (x) { return x.pFixed; }) ? _note('A longer shut-in is not judged here: p_i was held in this match.') : _arr(id.extend) ? _table(['Shut-in (d)', 'σ(p_i) (psi)', 'k range (md)', 'P(radial)'], id.extend.map(function (x) { return [_f(x.tEndD, 1), _f(x.sdPi, 0), x.kRange ? _sig(x.kRange[0], 2) + ' – ' + _sig(x.kRange[1], 2) : '—', _f(x.pRadial, 2)]; })) : '');
@@ -3727,6 +3733,7 @@
         noParts: ['prism_mrate_card'],      // the typed rate table: a DFIT reads the rates of the record and writes the table itself with every run
         // the built-in Tools that make sense on an injection + falloff record (no semilog / RTA / decline / model race / skin
         // check / deconvolution: they read the record as a PTA)
+        toolsListed: ['pvt', 'dfit-sandbox', 'dfit-designer', 'dfit-replay', 'dfit-notes'],      // the drawer shows these, its search finds the others
         toolAllow: ['pvt', 'crop', 'tide', 'gauges', 'datasets', 'project', 'gaugecheck', 'dsets', 'overlays', 'diff', 'clipboard', 'plottools'],
         plotsTab: {
             hide: ['period', 'timeFn', 'overlay', 'L'],      // the derivative of a DFIT has its own window: Bourdet window L under Events and time base

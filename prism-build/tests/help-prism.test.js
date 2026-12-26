@@ -6,6 +6,7 @@
 //   HP4  the worked examples: the buttons are pressed as written and the numbers of the help are read from the page (6.5 test 4)
 //   HP5  the panel shows the topic of the open view, step, strip cell, results column and tool (6.5 test 6), and leaves no trace in state or report (test 5)
 //   HP7  three quick starts that need a fold opened or a field emptied first, done as written
+//   HP8  the same as HP2 and HP3 for rate data and DFIT (lane B2)   HP9  the worked examples of rate data and DFIT
 //   HP6  no sentence over 20 words, no step number of another module (6.5 test 7)
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -16,13 +17,24 @@ const low = (s) => String(s).toLowerCase().replace(/ᵢ/g, 'i').replace(/\s+/g, 
 const VIEWS = [[1, 'load'], [1, 'well'], [1, 'rates'], [1, 'clean'], [1, 'gauges'], [1, 'stored'], [2, null], [3, 'plot'], [3, 'line'], [3, 'pick'], [3, 'gas'], [3, 'deconv'], [3, 'compare'],
   [4, 'fit'], [4, 'hand'], [4, 'models'], [4, 'skin'], [4, 'saved'], [4, 'interp'], [5, null]];
 const TOOLS = ['design', 'inverse', 'plt', 'usercurves'];
-const LANE_B2 = ['rta', 'dfit-data', 'dfit-closure', 'dfit-aca', 'dfit-report'];      // their views come with lane B2
+// rate data and DFIT (lane B2): their own steps and small tabs; the reference DFIT and 60 rates on a known decline with a flowing pressure
+const RATE = [[3, 'rta'], [3, 'tc'], [3, 'mb'], [4, 'forecast']];
+const DFIT = [[1, 'dfit-data'], [1, 'dfit-tests'], [1, 'dfit-well'], [1, 'dfit-triage'], [2, 'dfit-isip'], [2, 'dfit-hammer'], [2, 'dfit-steps'], [2, 'dfit-net'], [3, 'dfit-closure'], [3, 'dfit-type'], [3, 'dfit-size'], [3, 'dfit-whatif'],
+  [4, 'dfit-aca'], [4, 'dfit-leakoff'], [4, 'dfit-unc'], [5, null]];
+const DTOOLS = ['dfit-sandbox', 'dfit-designer', 'dfit-replay', 'dfit-notes'];
+const isB2 = (id) => /^dfit-/.test(id) || ['rta', 'tc', 'mb', 'forecast'].includes(id);
+async function rate(app, p) {
+  const r = ['time (d),oil rate (STB/d)' + (p ? ',pressure (psia)' : '')];
+  for (let i = 0; i < 60; i++) { const t = 1 + i * 30.4, q = 1200 / Math.pow(1 + 0.8 * 0.003 * t, 1.25); r.push(t + ',' + q.toFixed(3) + (p ? ',' + (1500 + 1500 * Math.exp(-t / 500)).toFixed(2) : '')); }
+  app.openPRiSM(); app.gotoTab(1); app.flush(100); app.input('prism_data_paste', r.join('\n')); app.click('prism_data_parse'); app.flush(800); app.win.PRiSM.setMode('decline'); app.flush(200); await analyse(app);
+}
+async function dfit(app) { app.openPRiSM(); app.flush(100); app.win.PRiSM.setMode('dfit'); app.flush(100); app.win.PRiSM_dfit_ui.loadDemo('reference'); app.flush(400); await analyse(app); }
 // Table cells that repeat: the row that explains them.
 const REPEAT = [[/^prism_mapcol_\d+$/, 'prism_mapcol_0'], [/^prism_unit_(rate_g|rate_phase|surface|annulus|temperature|\w+)$/, 'prism_unit_rate'], [/^prism_mrate_(t|q|del)_?\d+$/, 'prism_mrate_new_t'], [/^prism_ft_primary/, 'prism_ft_g_serial'], [/^prism_dl_(q|pwf|pws|k)\d+$/, 'prism_dl_q0'],
   [/^prism_fp_(sel|ovl)_\d+$/, 'prism_fp_all'], [/^prism_sl_d[qs]_\d+$/, 'prism_sl_dq_0'], [/^prism_reg_(freeze_)?\w+$/, 'prism_reg_k']];
 
 // Controls that stay in the page behind the buttons of 6.4, never on the screen (older tests and saved pages use them).
-const BEHIND = ['prism_map_apply', 'prism_plot_picker', 'prism_plot_overlay', 'prism_plot_autofit', 'prism_plot_period', 'prism_plot_timefn', 'prism_sl_plot'];
+const BEHIND = ['prism_dfit_analyse', 'prism_dfit_cancel', 'prism_dfit_demo', 'prism_dfit_demo_btn', 'prism_dfit_axislock', 'prism_dfit_ppd', 'prism_map_apply', 'prism_plot_picker', 'prism_plot_overlay', 'prism_plot_autofit', 'prism_plot_period', 'prism_plot_timefn', 'prism_sl_plot'];
 // Named by the heading of a column, or without the sign and the number in front.
 const HEADING = { prism_dl_run: 'Compute IPR', prism_pvt_SG_g: 'Solution-gas SG', prism_mapcol_0: 'Holds', prism_rail_checks: 'checks' };
 function none(bad) { if (bad.length) throw new Error(bad.length + ' findings: ' + bad.join(' ;; ')); }
@@ -67,10 +79,14 @@ module.exports = [
     const ids = app.findAll('#prism_tools_list [data-tool]').filter((b) => !b.hasAttribute('data-view')).map((b) => b.getAttribute('data-tool')); app.win.PRiSM_closeTools && app.win.PRiSM_closeTools();
     assert.ok(TOOLS.every((t) => ids.includes(t)), ids.join(' '));
     ids.forEach((t) => { app.win.PRiSM_openTools(t); app.flush(200); const k = app.el('prism_tools_drawer').getAttribute('data-help'); if (!topic(app, k)) bad.push('tool ' + t + ' → ' + k); seen.add(k); app.click('prism_tools_close'); });
-    // the steps of the DFIT mode
-    app.win.PRiSM.mode = 'dfit'; const E = app.win.PRiSM_modeExt.dfit; [1, 2, 3, 4, 5].forEach((n) => { if (!topic(app, E.help[n])) bad.push('DFIT step ' + n + ' → ' + E.help[n]); }); app.win.PRiSM.mode = 'transient';
+    // rate data and DFIT: the same, small tab by small tab
+    const walk = (V, name) => V.forEach(([st, v]) => { openView(app, st, v); if (v) assert.strictEqual(app.win.PRiSM_currentView().id, v, name + ' ' + v); look(name + ' ' + st + ' ' + v); const k = app.el('prism_main').getAttribute('data-help'); if (!topic(app, k)) bad.push(name + ' ' + v + ' → ' + k); seen.add(k); app.findAll('#pgBody [data-help]').forEach((e) => seen.add(e.getAttribute('data-help'))); });
+    await rate(app, true); walk(RATE, 'rate'); await dfit(app); walk(DFIT, 'dfit');
+    const E = app.win.PRiSM_modeExt.dfit; [1, 2, 3, 4, 5].forEach((n) => { if (!topic(app, E.help[n])) bad.push('DFIT step ' + n + ' → ' + E.help[n]); });
+    app.win.PRiSM_openTools(); app.flush(100); const dt = app.findAll('#prism_tools_list [data-tool]').filter((b) => !b.hasAttribute('data-view')).map((b) => b.getAttribute('data-tool')); app.click('prism_tools_close');
+    assert.strictEqual(dt.slice().sort().join(' '), ['pvt'].concat(DTOOLS).sort().join(' '), 'the drawer of a DFIT'); DTOOLS.forEach((t) => { app.win.PRiSM_openTools(t); app.flush(200); const k = app.el('prism_tools_drawer').getAttribute('data-help'); assert.strictEqual(k, t); if (!topic(app, k)) bad.push('tool ' + t); seen.add(k); app.click('prism_tools_close'); });
     none(bad);
-    const unused = g.topics.filter((t) => !seen.has(t.id) && !(t.alias || []).some((a) => seen.has(a)) && !LANE_B2.includes(t.id)).map((t) => t.id);
+    const unused = g.topics.filter((t) => !seen.has(t.id) && !(t.alias || []).some((a) => seen.has(a))).map((t) => t.id);
     assert.strictEqual(unused.join(' '), '');
   } },
   { name: 'HP2 every control with an id in a view stands in the topic of that view, under the label of the page', wp: WP, integration: true, timeoutMs: 300000, async run(app, assert) {
@@ -96,7 +112,7 @@ module.exports = [
     assert.ok(used.size > 150, used.size + ' controls compared');
     // and the other way round: an id in the help exists in the sources
     const src = ['01-foundation', '04-ui-wiring', '07-data-enhancements', '11-polish', '12-data-crop', '15-diagnostic-annotations', '16-pvt', '17-deconvolution', '18-tide-analysis', '19-data-managers', '20-plt-inverse', '34-semilog-skin', '36-report', '37-prism-workflow', '39-prism-fieldtools', '39-prism-design', '51-prism-workspace', '52-prism-gas', '54-prism-skin', '09-interference-multilateral', '10-specialised-solvers'].map((f) => fs.readFileSync(path.join(__dirname, '..', f + '.js'), 'utf8')).join('\n');
-    guide(app).topics.forEach((t) => t.inputs.forEach((i) => { if (!LANE_B2.includes(t.id) && i.id && !used.has(t.id + '/' + i.id) && !src.includes(i.id)) bad.push(t.id + ': #' + i.id + ' is in no view and in no source'); }));
+    guide(app).topics.forEach((t) => t.inputs.forEach((i) => { if (!isB2(t.id) && !/^(DFIT|Rate data):/.test(i.text || '') && i.id && !used.has(t.id + '/' + i.id) && !src.includes(i.id)) bad.push(t.id + ': #' + i.id + ' is in no view and in no source'); }));
     none(bad);
   } },
   { name: 'HP3 bold words of a quick start can be read in that view, and every mark quotes words of the module', wp: WP, integration: true, timeoutMs: 240000, async run(app, assert) {
@@ -106,10 +122,10 @@ module.exports = [
     where.strip = where.fit; where.rail = where.fit;
     ['tools'].concat(TOOLS).forEach((t) => { app.win.PRiSM_openTools(t === 'tools' ? undefined : t); app.flush(200); where[t] = shownText(app.el('prism_tools_drawer')) + ' | ' + where.models; app.click('prism_tools_close'); });
     const EX = { load: ['Enter rates'], gas: ['Compute AOF'], deconv: ['Converged', 'RMSE'], stored: ['Activate', 'Diff vs…'], design: ['Met in the last period'], interp: ['Analyst comments'], tools: ['‹ Tools'], rail: ['⚠ checks', 'old'], rates: ['Enter'], plt: ['Two-layer reservoir with crossflow'] };
-    guide(app).topics.filter((t) => !LANE_B2.includes(t.id)).forEach((t) => t.quick.forEach((q) => (q.match(/\*\*([^*]+)\*\*/g) || []).forEach((b) => { const p = b.slice(2, -2); if (low(where[t.id]).indexOf(low(p)) === -1 && (EX[t.id] || []).indexOf(p) === -1) bad.push(t.id + ': "' + p + '"'); })));
+    guide(app).topics.filter((t) => !isB2(t.id)).forEach((t) => t.quick.forEach((q) => (q.match(/\*\*([^*]+)\*\*/g) || []).forEach((b) => { const p = b.slice(2, -2); if (low(where[t.id]).indexOf(low(p)) === -1 && (EX[t.id] || []).indexOf(p) === -1) bad.push(t.id + ': "' + p + '"'); })));
     none(bad);
     const all = (app.html || '').replace(/<\/?(b|sub|i)>/g, '');
-    guide(app).topics.filter((t) => !/^dfit/.test(t.id)).forEach((t) => t.verdicts.forEach((v) => { if (all.indexOf(v.match) === -1) bad.push(t.id + ' mark "' + v.match + '"'); }));
+    guide(app).topics.forEach((t) => t.verdicts.forEach((v) => { if (all.indexOf(v.match) === -1) bad.push(t.id + ' mark "' + v.match + '"'); }));
     none(bad);
   } },
   { name: 'HP4 the worked examples: the buttons pressed as written give the numbers of the help', wp: WP, integration: true, timeoutMs: 400000, async run(app, assert) {
@@ -167,9 +183,50 @@ module.exports = [
     app.hook.nav('home'); app.flush(100); assert.ok(!app.el('prism_tools_drawer'), 'the drawer goes with the page'); D.close();
     ['step-1', 'step-2', 'step-3', 'step-4', 'step-5', 'dfit', 'tools', 'dfit-closure', 'dfit-aca', 'dfit-report'].forEach((k) => assert.ok(topic(app, k), 'old link prism#' + k));
   } },
+  { name: 'HP8 rate data and DFIT: every control stands in its topic under the label of the page, bold words can be read there', wp: WP, integration: true, timeoutMs: 300000, async run(app, assert) {
+    const bad = [], used = new Set(), where = {}, bar = () => [app.el('prism_header'), app.el('prism_row2'), app.el('prism_strip'), app.document.querySelector('.topbar') || app.document.querySelector('.main')].map(txt).join(' | ');
+    const REP = [[/^prism_dfit_str_\d+_\w+$/, 'prism_dfit_str_0_key'], [/^prism_mapcol_\d+$/, 'prism_mapcol_0'], [/^prism_unit_/, 'prism_unit_rate'], [/^prism_mb_aq_(k_md|phi|mu_cp|ct|h_ft)$/, 'prism_mb_aq_k_md'], [/^prism_mb_aq_r[oe]_ft$/, 'prism_mb_aq_ro_ft'], [/^prism_mb_aq_(Wei_mrb|J)$/, 'prism_mb_aq_Wei_mrb'], [/^prism_dfit_mm_/, 'prism_dfit_mm_infiniteFrac']];
+    const check = (id, root) => {
+      const t = topic(app, id), rows = {}; t.inputs.forEach((i) => { if (i.id) rows[i.id] = i; });
+      shownIn(root, 'input[id],select[id],textarea[id],button[id]').forEach((e) => {
+        if (/_head$|^wts_t_|^prism_tools_(close|back)$|^wts_fold/.test(e.id) && !rows[e.id] || e.type === 'hidden' || BEHIND.includes(e.id) || e.classList.contains('wts-u')) return;
+        if (!rows[e.id]) { if (!REP.some((x) => x[0].test(e.id) && rows[x[1]])) bad.push(id + ': #' + e.id + ' (' + (labelOf(app, e) || '').slice(0, 40) + ') is not in the topic'); return; }
+        used.add(id + '/' + e.id); if (REP.some((x) => x[1] === e.id)) return;
+        const n = (x) => low(stripUnit(String(x || ''))).replace(/[’']/g, '′').replace(/▾|▸/g, ''), have = n(rows[e.id].label), page = n(HEADING[e.id] || labelOf(app, e));
+        if (page && page !== have && !page.startsWith(have) && !have.startsWith(page)) bad.push(id + ': #' + e.id + ' reads "' + page + '", the help says "' + have + '"');
+      });
+    };
+    const go = (V) => V.forEach(([st, v]) => { openView(app, st, v); const k = app.el('prism_main').getAttribute('data-help'); check(k, app.el('prism_main')); if (/^dfit-(closure|type)$/.test(k)) check(k, app.el('prism_viewtools')); where[k] = (where[k] || '') + bar() + ' | ' + shownText(app.el('prism_main'), true) + ' | ' + txt(app.el('prism_railwrap')); });
+    await rate(app, true); app.win.PRiSM_setWell(app.toWin({ pi: 4200, h: 42, phi: 0.19, B: 1.28, mu: 0.9, ct: 1.4e-5, rw: 0.354 }), app.toWin({ source: 'user' })); app.flush(300); openView(app, 3, 'tc'); app.click('prism_rtatc_match'); app.flush(1500); go(RATE); check('strip', app.el('prism_strip'));
+    openView(app, 3, 'mb'); app.select('prism_mb_aqModel', 'fetkovich'); app.flush(100); check('mb', app.el('prism_main')); app.select('prism_mb_fluid', 'gas'); app.flush(100); check('mb', app.el('prism_main')); assert.strictEqual(app.document.activeElement.id, 'prism_mb_fluid');
+    await dfit(app); go(DFIT); check('strip', app.el('prism_strip'));
+    DTOOLS.forEach((t) => { app.win.PRiSM_openTools(t); app.flush(200); check(t, app.el('prism_tools_host')); where[t] = shownText(app.el('prism_tools_drawer')) + ' ' + where['dfit-closure']; app.click('prism_tools_close'); });
+    const EX = { 'dfit-data': ['Tests & channels'], 'dfit-triage': ['Apply fix', 'It is real'], 'dfit-leakoff': ['What this test can tell'], forecast: ['Rate only (decline)'], 'dfit-notes': ['Method notes'], 'dfit-sandbox': ['Leak-off sandbox'], 'dfit-replay': ['Replay a recorded DFIT'] };
+    guide(app).topics.filter((t) => isB2(t.id)).forEach((t) => { t.quick.forEach((q) => (q.match(/\*\*([^*]+)\*\*/g) || []).forEach((b) => { const p = b.slice(2, -2); if (low(where[t.id]).indexOf(low(p)) === -1 && (EX[t.id] || []).indexOf(p) === -1) bad.push(t.id + ': "' + p + '" cannot be read in the view'); }));
+      t.inputs.forEach((i) => { if (i.id && i.id !== 'prism_dca_boot' && !used.has(t.id + '/' + i.id)) bad.push(t.id + ': #' + i.id + ' is in no view'); }); });
+    none(bad); assert.ok(used.size > 150, used.size + ' controls compared');
+  } },
+  { name: 'HP9 rate data and DFIT: the worked examples, the numbers of the help are on the page', wp: WP, integration: true, timeoutMs: 300000, async run(app, assert) {
+    const W = app.win, bad = [], page = () => shownText(app.el('prism_main'), true), help = (id) => { const e = topic(app, id).example; return e.result.join(' '); };
+    const same = (id, pg, pairs) => pairs.forEach(([h, g]) => { if (help(id).indexOf(h) === -1) bad.push(id + ': the help does not say "' + h + '"'); if (pg.indexOf(g) === -1) bad.push(id + ': the page does not say "' + g + '"'); });
+    const until = async (f) => { for (let i = 0; i < 1500 && !f(); i++) { app.flush(20); await new Promise((r) => setImmediate(r)); } app.flush(200); return f(); };
+    // closed form: 1200 / (0.003 · 0.2) · (1 − (12/1200)^0.2) = 1,203,786 and with 50 STB/d 940,776
+    await rate(app); openView(app, 4, 'forecast'); same('forecast', page(), [['1,203,786', 'EUR 1,203,786']]); app.input('prism_dca_qab', '50'); app.change('prism_dca_qab', '50'); app.flush(300); same('forecast', page(), [['940,776', 'EUR 940,776']]);
+    openView(app, 3, 'mb'); const press = (t) => { app.findAll('#prism_main button').filter((b) => txt(b) === t)[0].click(); app.flush(200); }; press('Example table'); press('Run'); same('mb', page(), [['299.32 MMSTB', '299.32 MMSTB'], ['oil 0.599', 'depletion 0.599'], ['0.401', 'expansion 0.401']]);
+    await dfit(app); openView(app, 1, 'dfit-triage'); same('dfit-triage', page(), [['Grade B', 'grade B'], ['3.30 times', '3.30 times'], ['11 passed', '11 passed'], ['9 without data', '9 without data']]);
+    openView(app, 2, 'dfit-isip'); same('dfit-isip', page(), [['7,599.1', '7,599.1'], ['7,599.0', '7,599.0'], ['7,601.3', '7,601.3']]); openView(app, 2, 'dfit-steps'); same('dfit-steps', page(), [['7,601.3', '7,601.3'], ['9.5 / 11.8 / 14.9', '9.5 / 11.8 / 14.9']]);
+    openView(app, 3, 'dfit-closure'); same('dfit-closure', page(), [['7,003 psia', '7,003 psia'], ['0.700 psi/ft', '0.700 psi/ft'], ['97 % right on 101', '97 % right on 101'], ['6,855', '6,855'], ['7,046', '7,046']]);
+    openView(app, 3, 'dfit-type'); same('dfit-type', page(), [['0.84', '0.84'], ['0.979', '0.979']]); openView(app, 3, 'dfit-size'); same('dfit-size', page(), [['596 psi', '596'], ['0.896', '0.896'], ['17.91', '17.91'], ['5.696', '5.696'], ['131.4', '131.4'], ['1.79e-4', '1.79e-4']]);
+    openView(app, 4, 'dfit-aca'); same('dfit-aca', page(), [['4,496', '4,496'], ['4,491 to 4,721', '4,491 – 4,721'], ['0.00143 and 0.0334', '0.00143 – 0.0334']]); same('dfit-data', page() + ' 7,599 7,003 596 0.898 Grade B', [['4,496', '4,496'], ['4,491 and 4,721', '4,491 – 4,721']]);
+    openView(app, 4, 'dfit-unc'); same('dfit-unc', page(), [['6,998 / 7,002 / 7,007', '6,998'], ['72.8', '72.75'], ['110', '110.4'], ['163', '162.7']]);
+    openView(app, 4, 'dfit-leakoff'); app.click('prism_dfit_lk_sim'); await until(() => /0\.586/.test(page())); same('dfit-leakoff', page(), [['0.586', '0.586'], ['0.0701', '0.0701'], ['5.12 h', '5.12'], ['133.8', '133.8']]);
+    const tool = () => shownText(app.el('prism_tools_host'), true); W.PRiSM_openTools('dfit-designer'); app.flush(200); app.click('prism_dfit_design_go'); await until(() => /Checklist/.test(tool())); same('dfit-designer', tool(), [['P50 3.6 h', '3.6'], ['P50 1.5 d', '1.5 d'], ['40 bbl at 5 bbl/min', '40 bbl at 5 bbl/min'], ['140 days', '140 days']]); app.click('prism_tools_close');
+    W.PRiSM_openTools('dfit-replay'); app.flush(200); app.click('prism_dfit_replay_go'); await until(() => /Confirmed closure/.test(tool())); same('dfit-replay', tool(), [['6.22 h', '6.22'], ['7.09 h', '7.09'], ['not reached', 'not reached']]);
+    none(bad);
+  } },
   { name: 'HP6 short sentences, no step number of another module, no program words', wp: WP, integration: true, run(app, assert) {
     const bad = [], long = []; let n = 0;
-    guide(app).topics.filter((t) => !LANE_B2.includes(t.id)).forEach((t) => [].concat(t.quick, t.inputs.map((x) => x.text), t.outputs.map((x) => x.text), t.verdicts.map((x) => x.text), t.method, t.limits, t.problems.map((x) => x.q + ' ' + x.a), t.example ? t.example.result : []).forEach((x) => {
+    guide(app).topics.forEach((t) => [].concat(t.quick, t.inputs.map((x) => x.text), t.outputs.map((x) => x.text), t.verdicts.map((x) => x.text), t.method, t.limits, t.problems.map((x) => x.q + ' ' + x.a), t.example ? t.example.result : []).forEach((x) => {
       if (/\b(localStorage|dataset hash|regress_|undefined|null)\b/.test(x)) bad.push(t.id + ': ' + x);
       if (/(Nodal|Well Performance|Build-up Surveillance)[^.]*[①-⑦]/.test(x)) bad.push(t.id + ': step number of another module: ' + x);
       String(x).split(/(?<=[.!?:])\s+/).forEach((q) => { n++; const w = q.replace(/\[\[[^\]|]*\|([^\]]+)\]\]/g, '$1').split(/\s+/).length; if (w > 20) long.push(t.id + ' (' + w + '): ' + q); });

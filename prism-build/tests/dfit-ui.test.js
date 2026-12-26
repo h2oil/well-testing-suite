@@ -526,7 +526,7 @@ module.exports = [
       const bar = sh.querySelector('#prism_dfit_rail_bar'), body = sh.querySelector('#prism_dfit_rail_body');
       assert(bar && body && body.style.display === 'none' && /^DFIT · Closure/.test(bar.textContent.replace(/^\s+/, '')), 'collapsed sheet bar: ' + (bar && bar.textContent));
       app.click(bar);
-      assert.strictEqual(sh.querySelector('#prism_dfit_rail_body').style.display, 'block', 'tap opens the sheet');
+      assert.notStrictEqual(sh.querySelector('#prism_dfit_rail_body').style.display, 'none', 'tap opens the sheet');      // 6.4: a column (flex), its lines keep one distance
       app.click(sh.querySelector('#prism_dfit_rail_bar'));
       assert(/max-width:600px/.test(w.PRiSM_dfit_ui.css()) && /#prism_dfit_cv_dfitStrip\{height:160px/.test(w.PRiSM_dfit_ui.css()), 'phone rules (strip 160 px)');
     },

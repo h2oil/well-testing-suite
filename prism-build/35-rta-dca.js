@@ -2399,13 +2399,26 @@ function _commitRateFit(fit) {
     if (typeof G.PRiSM_drawActivePlot === 'function') { try { G.PRiSM_drawActivePlot(); } catch (e3) { /* ignore */ } }
 }
 
+// The column beside a chart is no higher than the chart: what does not fit scrolls there, the page stands still.
+function _side(cv, H) {
+    var io = cv.closest ? cv.closest('.prism-io') : null, r = io && io.querySelector('.prism-io-r'), l = io && io.querySelector('.prism-io-l'); if (!r || !l) return;
+    if (r.offsetTop < l.offsetTop + 40 && r.offsetLeft > l.offsetLeft + 40) r.style.maxHeight = (H + (l.offsetHeight > H ? Math.min(60, l.offsetHeight - cv.offsetHeight) : 0)) + 'px'; else r.style.maxHeight = '';
+}
 // A chart of a panel takes the free height of its small tab (PRiSM_roomCharts of 04-ui-wiring.js); without measured sizes its CSS height stays.
 function _room(id, box, draw, min) {
     var R = G.PRiSM_roomCharts = G.PRiSM_roomCharts || {};
-    R[id] = { box: box, get min() { return document.querySelector('.main[data-w=s]') ? 270 : min || 200; }, max: 900, below: 20, draw: function (cv, W, H) { cv.style.height = H + 'px'; draw(); } };
+    R[id] = { box: box, get min() { return document.querySelector('.main[data-w=s]') ? 270 : min || 200; }, max: 900, below: 20, draw: function (cv, W, H) { cv.style.height = H + 'px'; _side(cv, H); draw(); } };
     if (typeof G.PRiSM_fitPlots === 'function') { try { G.PRiSM_fitPlots(); } catch (e) { /* not on the page yet */ } }
 }
 G.PRiSM_roomChart = _room;
+// A field changed after a run: the results in box turn pale and one line says what to press; the next run writes the box anew (on = false).
+G.PRiSM_markOld = function (box, on, run) {
+    if (!box || !box.classList) return;
+    var l = box.querySelector ? box.querySelector('.prism-oldline') : null;
+    if (!on) { box.classList.remove('wts-old'); if (l && l.remove) l.remove(); return; }
+    if (l || !String(box.textContent || '').trim()) return;
+    box.classList.add('wts-old'); l = document.createElement('div'); l.className = 'prism-oldline rp-skip'; l.setAttribute('role', 'status'); l.style.cssText = 'font-size:12px;color:var(--wts-warn,#d29922);padding:2px 0 4px'; l.textContent = 'An input changed. Press ' + run + ' again.'; box.insertBefore(l, box.firstChild);
+};
 function _line(id, label, ctl) { return '<div class="fg-item"><label for="' + id + '">' + label + '</label>' + ctl + '</div>'; }
 // rate history and forecast, for the panel Forecast & EUR
 function _drawForecast(canvas, fit, res, ds) {
