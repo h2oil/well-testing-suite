@@ -3921,7 +3921,7 @@
 <p><b>Too short, then long enough</b></p>
 <ul><li>The opening values: 36 in (914 mm) by 10 ft (3.05 m), 500 psig (3447 kPa(g)), 3000 BPD (477 m³/d), 5 MMSCFD (142 10³ Sm³/d). Then <b>Length, seam to seam</b> 15 ft (4.57 m).</li></ul>
 <p>Result:</p>
-<ul><li>At 10 ft (3.05 m) the liquid has 2.07 of 3 min: FAIL. The gas needs 0.46 ft/s (0.14 m/s) of 1.51 ft/s (0.46 m/s).</li><li>At 15 ft (4.57 m) it has 3.11 min: PASS.</li></ul>
+<ul><li>At 10 ft (3.05 m) the liquid has 2.07 of 3 min: FAIL. The gas runs at 0.46 ft/s (0.14 m/s), allowed is 1.51 ft/s (0.46 m/s).</li><li>At 15 ft (4.57 m) it has 3.11 min: PASS.</li></ul>
 <p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
 </section>
 <section class="help-sec" id="help-seprate-problems"><h4>Problems</h4>
@@ -4026,7 +4026,7 @@
 <p><b>Seven times the gas</b></p>
 <ul><li>The opening values, but <b>Gas</b> 35 MMSCFD (991 10³ Sm³/d).</li></ul>
 <p>Result:</p>
-<ul><li>Gas velocity 2.38 ft/s (0.73 m/s) of 2.3 ft/s (0.7 m/s): ✗. The vessel would have to be 42.7 in (1084.6 mm) wide.</li><li>At 30 MMSCFD (850 10³ Sm³/d) the vessel holds the gas; the outlets do not.</li></ul>
+<ul><li>Gas velocity 2.38 ft/s (0.73 m/s) of 2.30 ft/s (0.70 m/s): ✗. The vessel would have to be 42.7 in (1084.6 mm) wide.</li><li>At 30 MMSCFD (850 10³ Sm³/d) the vessel holds the gas; the outlets do not.</li></ul>
 <p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
 </section>
 <section class="help-sec" id="help-sephand-strip-problems"><h5>Problems</h5>
@@ -4058,7 +4058,7 @@
 <p><b>A gas well with a choke behind the heater</b></p>
 <ul><li>The opening values with <b>Gas Rate</b> 5 MMSCFD (142 10³ Sm³/d), <b>Outlet temperature</b> 86 °F (30 °C) and <b>Pressure after the choke</b> 100 psig (689 kPa(g)).</li></ul>
 <p>Result:</p>
-<ul><li>Fired duty 1.121 MMBtu/hr (328.533 kW), but ✗: the outlet has to be 94 °F (34.4 °C).</li><li>The opening values without gas need 4.376 MMBtu/hr (1282.479 kW) and 31.71 gal/hr of diesel: Large.</li></ul>
+<ul><li>Fired duty 1.121 MMBtu/hr, but ✗: the outlet has to be 94 °F (34.4 °C).</li><li>The opening values without gas need 4.376 MMBtu/hr and 31.71 gal/hr of diesel: Large.</li></ul>
 <p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
 </section>
 <section class="help-sec" id="help-heater-problems"><h4>Problems</h4>
@@ -4287,7 +4287,7 @@
 <p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
 </section>
 <section class="help-sec" id="help-flare-rad-problems"><h5>Problems</h5>
-<dl class="help-f"><div><dt>Everything is “not reached”. Is the pad safe?</dt><dd>At grade yes, for this rate and wind. Try the highest rate and the strongest wind, then judge high places with the last column.</dd></div><div><dt>The rings in the 3D picture lie on the ground although grade is not reached</dt><dd>They show the distance from the flame centre. Go by the table.</dd></div><div><dt>An oil burner in place of gas</dt><dd>A spray flame radiates more: raise <b>Fraction radiated F</b> to 0.3 or above, and ask the burner supplier.</dd></div></dl></section>
+<dl class="help-f"><div><dt>Everything is “not reached”. Is the pad safe?</dt><dd>From the heat at grade yes, for this rate and wind. Try the highest rate and the strongest wind, then judge high places with the last column.</dd></div><div><dt>The rings in the 3D picture lie on the ground although grade is not reached</dt><dd>They show the distance from the flame centre. Go by the table.</dd></div><div><dt>An oil burner in place of gas</dt><dd>A spray flame radiates more: raise <b>Fraction radiated F</b> to 0.3 or above, and ask the burner supplier.</dd></div></dl></section>
 </section>
 <section class="help-part" id="help-flare-noise"><h4>Noise: who needs ear protection</h4>
 <section class="help-sec" id="help-flare-noise-quick"><h5>Quick start</h5>
@@ -4419,7 +4419,7 @@
 <figure class="help-fig" data-help-shot="prv/inlet"><picture><img class="help-img" src="img/prv/inlet-d.webp?v=3da127b5" width="479" height="306" alt="Inlet line over the limit of 3 %"></picture><figcaption>Inlet line</figcaption></figure>
 </section>
 <section class="help-sec" id="help-prv-gas-fields"><h5>Fields</h5>
-<dl class="help-f"><div data-help-f="pg_ps"><dt>Set Pressure <small>250 psig (1724 kPa(g))</small></dt><dd>Pressure at which the valve opens, not higher than the design pressure of the vessel.</dd></div><div data-help-f="pg_op"><dt>Overpressure <small>10 %</small></dt><dd>Rise above the set pressure while it blows. 16 %: several valves together.</dd></div><div data-help-f="pg_pb"><dt>Back Pressure <small>30 psig (207 kPa(g))</small></dt><dd>At the outlet of the valve while it blows, with the flare line running. Not the pressure of a quiet line.</dd></div><div data-help-f="pg_t"><dt>Relieving temperature <small>300 °F (149 °C)</small></dt><dd>Of the gas at the valve while it blows. 300 °F (149 °C) in place of 100 °F (37.8 °C) needs 16 % more area.</dd></div><div data-help-f="pg_mw"><dt>Molecular Weight <small>28.97</small></dt><dd>The field opens with air. Type that of your gas: 20 in place of 28.97 needs 20 % more area.</dd></div><div data-help-f="pg_k"><dt>Heat ratio k <small>1.4</small></dt><dd>Cp over Cv: air 1.4, natural gas about 1.27. A lower value needs a little more area.</dd></div><div data-help-f="pg_z"><dt>Z-factor <small>1.0</small></dt><dd>1 is the safe choice below about 1000 psig (6895 kPa(g)): a smaller Z needs less area. Value from Gas PVT (see <a class="bk-x" href="#help-gaspvt-top">Chapter 10.3</a>).</dd></div><div data-help-f="pg_w"><dt>Mass flow to relieve <small>50000 lb/hr (22680 kg/hr)</small></dt><dd>All gas that can reach the vessel in the worst case. 1 MMSCFD (28.3 10³ Sm³/d) of gas with a weight of 20 is 2196 lb/hr (996 kg/hr).</dd></div><div data-help-f="pg_vtype"><dt>Valve Type <small>Conventional</small></dt><dd>Balanced bellows and pilot valves stand a high back pressure. The page lowers a bellows valve above 30 % of the set pressure.</dd></div><div data-help-f="pg_rd"><dt>Rupture disk upstream <small>No</small></dt><dd>A disk before the valve takes some capacity: 5 % with a certified pair, 10 % without.</dd></div></dl></section>
+<dl class="help-f"><div data-help-f="pg_ps"><dt>Set Pressure <small>250 psig (1724 kPa(g))</small></dt><dd>Pressure at which the valve opens, not higher than the design pressure of the vessel.</dd></div><div data-help-f="pg_op"><dt>Overpressure <small>10 %</small></dt><dd>Rise above the set pressure while it blows. 16 %: several valves together.</dd></div><div data-help-f="pg_pb"><dt>Back Pressure <small>30 psig (207 kPa(g))</small></dt><dd>At the outlet of the valve while it blows, with the flare line running. Not the pressure of a quiet line.</dd></div><div data-help-f="pg_t"><dt>Relieving temperature <small>300 °F (149 °C)</small></dt><dd>Of the gas at the valve while it blows. 300 °F (149 °C) in place of 100 °F (37.8 °C) needs 16 % more area.</dd></div><div data-help-f="pg_mw"><dt>Molecular Weight <small>28.97</small></dt><dd>The field opens with air. Type that of your gas: 20 in place of 28.97 needs 20 % more area.</dd></div><div data-help-f="pg_k"><dt>Heat ratio k <small>1.4</small></dt><dd>Cp over Cv: air 1.4, natural gas about 1.27. A lower value needs a little more area.</dd></div><div data-help-f="pg_z"><dt>Z-factor <small>1.0</small></dt><dd>1 is the safe choice below about 1000 psig (6895 kPa(g)): a smaller Z needs less area. Value from Gas PVT (see <a class="bk-x" href="#help-gaspvt-top">Chapter 10.3</a>).</dd></div><div data-help-f="pg_w"><dt>Mass flow to relieve <small>50000 lb/hr (22680 kg/hr)</small></dt><dd>All gas that can reach the vessel in the worst case. 1 MMSCFD (28.3 10³ Sm³/d) of gas with a weight of 20 is 2196 lb/hr (996 kg/hr).</dd></div><div data-help-f="pg_vtype"><dt>Valve Type <small>Conventional</small></dt><dd>Balanced bellows and pilot valves stand a high back pressure. Above 30 % of the set pressure the page lowers the capacity of a bellows valve.</dd></div><div data-help-f="pg_rd"><dt>Rupture disk upstream <small>No</small></dt><dd>A disk before the valve takes some capacity: 5 % with a certified pair, 10 % without.</dd></div></dl></section>
 <section class="help-sec" id="help-prv-gas-marks"><h5>Results and marks</h5>
 <dl class="help-f"><div><dt>Large letter</dt><dd>The orifice after API 526, with its area and the area you need.</dd></div><div><dt>Flow Regime</dt><dd>Critical: the back pressure does not hold the gas. Subcritical, in yellow: it does, and more area is needed.</dd></div><div><dt>Relieving Pressure</dt><dd>Set pressure and overpressure, as absolute pressure.</dd></div><div><dt>Kb, Kc</dt><dd>Loss by back pressure and by the rupture disk.</dd></div><div><dt>Required Area A</dt><dd>Before it is rounded up to a letter.</dd></div></dl></section>
 <section class="help-sec" id="help-prv-gas-method"><h5>Method</h5>
@@ -4532,7 +4532,7 @@
 <p class="help-note">ISO 16852 (test and flow curve).</p>
 </section>
 <section class="help-sec" id="help-flamearr-limits"><h4>Limits</h4>
-<ul><li>The flow curve of the maker goes first. ISO 16852 asks him for it.</li><li>A dirty or wet element takes much more. Leave room and clean it.</li><li>Not a choice between deflagration and detonation type: that follows from the pipe run.</li></ul>
+<ul><li>The flow curve of the maker goes first. ISO 16852 asks for it.</li><li>A dirty or wet element takes much more. Leave room and clean it.</li><li>Not a choice between deflagration and detonation type: that follows from the pipe run.</li></ul>
 </section>
 <section class="help-sec" id="help-flamearr-example"><h4>Example</h4>
 <p><b>The vent the page opens with</b></p>

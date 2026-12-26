@@ -227,8 +227,8 @@ const CAPS = {
 // (55.7 → 48.6 kB). Guide 35.1 KiB. SUM_CAP 742.6 → 766.6 kB, GZIP_CAP 254.7 → 262.9 kB. Together with the other lanes the lead adds the differences.
 // 6.6, lane P1 (docs/UI-PLAN.md 6.3; the same rule): Separator Handling (4 topics), Separator Rating, Indirect Heater (t-separation), Flare Simulation (3), PRV (4), Flame Arrestor (t-flare),
 // Dispersion, Flare Emissions (t-emissions), Separator Retention written again for its new page (t-process). Their old texts left process (18.55 → 9.95); the file flare is gone (12.42 → 0).
-// Guide sephand 18.2 KiB. SUM_CAP 781.1 → 822 kB (measured 821,996), GZIP_CAP 267.7 → 280.7 kB (280,596). The dock 42.65 → 42.8: its example button opens a tab that is not drawn yet. No new shot. Together with the other lanes the lead adds the differences.
-const SUM_CAP = 822 * KB, GZIP_CAP = 280.7 * KB;
+// Guide sephand 18.2 KiB. SUM_CAP 781.1 → 822.1 kB (measured 822,017), GZIP_CAP 267.7 → 280.7 kB (280,607). The dock 42.65 → 42.8: its example button opens a tab that is not drawn yet. No new shot. Together with the other lanes the lead adds the differences.
+const SUM_CAP = 822.1 * KB, GZIP_CAP = 280.7 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 6.4: modules whose topics belong to their tabs. tests/help-topics.test.js opens every tab of them and checks labels, fields, bold words, marks and examples; here they
 // are read as texts only (their page opens empty, without the fields).
