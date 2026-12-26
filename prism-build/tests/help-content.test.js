@@ -34,7 +34,7 @@ const CAPS = {
   '48-calc-help-safety.js': 38.36, '48-calc-help-process.js': 18.55, '48-calc-help-flare.js': 12.42, '48-calc-help-utilities.js': 18.8,
   '48-calc-help-simcourse.js': 42.15, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 9,
   '48-calc-help-t-start.js': 15.8, '48-calc-help-t-metering.js': 29.8, '48-calc-help-t-process.js': 5.35, '48-calc-help-t-wells.js': 6.65, '48-calc-help-t-wts.js': 51.9, '48-calc-help-t-schematic.js': 57.7, '48-calc-help-t-prism.js': 151.3,
-  '48-calc-help-t-gaslift.js': 13.5, '48-calc-help-t-gasdeliv.js': 7, '48-calc-help-t-oilipr.js': 5.95,
+  '48-calc-help-t-gaslift.js': 24.45, '48-calc-help-t-gasdeliv.js': 11.8, '48-calc-help-t-oilipr.js': 10.35,
   '48-calc-help-t-buildup.js': 43.56,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
@@ -228,7 +228,10 @@ const CAPS = {
 // guide 35.1 → 47 KiB, SUM_CAP 781.1 → 792.4 kB, GZIP_CAP 267.7 → 271.8 kB (this lane alone: +11.3 / +4.1 kB; the lead adds the differences of the other lanes).
 // Repair after the check: the marks of a read that failed, of no build-up found and of a test taken out, PI ratio and PI check apart. t-buildup 42.4 → 43.56 kB (measured 43,554), guide 47 → 48.4 KiB,
 // SUM_CAP 792.4 → 793.6 kB (793,516), GZIP_CAP 271.8 → 272.1 kB (272,067): +1.2 / +0.3 kB.
-const SUM_CAP = 793.6 * KB, GZIP_CAP = 272.1 * KB;
+// 6.5, lane C2, the help step: the three pages in depth (where a value comes from, what it moves with numbers of the engine, every row, line and mark, by hand checks, problems). Measured: gaslift 13.5 → 24.25 kB
+// (guide 17 → 28.3 KiB), gasdeliv 7 → 11.78, oilipr 5.95 → 10.33. SUM_CAP 781.1 → 801.1 kB, GZIP_CAP 267.7 → 274.2 kB. No new shot. Repair: gaslift 24.45 (valves of a deviated well, marks of the injection point).
+// 6.5, the join of the repaired lanes: the differences added (E2 +12.5 / +4.4 kB, C2 +20 / +6.5 kB)
+const SUM_CAP = 813.6 * KB, GZIP_CAP = 278.6 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 6.4: modules whose topics belong to their tabs. tests/help-topics.test.js opens every tab of them and checks labels, fields, bold words, marks and examples; here they
 // are read as texts only (their page opens empty, without the fields).
@@ -246,7 +249,7 @@ const PARTS = ['prism', 'wts', 'buildup', 'cheminj', 'modbus', 'wellperf', 'well
 // serialised guide cap in kB (1024 bytes): 14 for a parts route, 6 otherwise; wellperf 23.5 since Q21 (owner, 2026-11-13)
 const GUIDE_CAP_KB = { wellperf: 25.57, wellkill: 8.36, historian: 6.1, wellos: 6.34, wts: 20.4 };   // 6.4 (its picture waits for the model): wellos measured 6,486 B   // 6.3 (the two simulator pictures): wellos measured 6,471 B   // 5.6.7: wellos measured 6,285 B   // 5.6.1: historian measured 6,238 B
 // 5.4 (P-O1): wellperf measured 26,107 B; 5.3 (O53-1): measured 24,459 / 6,693 B
-const TOPIC_CAP_KB = { wts: 60, schematic: 65, prism: 174.9, gaslift: 17, buildup: 48.4 };   // 16, 15, 53, 4 and 7 topics by tab, menu and card
+const TOPIC_CAP_KB = { wts: 60, schematic: 65, prism: 174.9, gaslift: 28.3, buildup: 48.4 };   // 16, 15, 53, 4 and 7 topics by tab, menu and card
 // 6.4: PRiSM has one topic per small tab, and its fields stand on different tabs: labels, coverage, marks and examples are compared view by view in
 // the test file named here; this file keeps texts, links, sizes and pictures.
 const OWN_PAGE_TEST = { prism: 'help-prism.test.js' };

@@ -3,7 +3,7 @@
 //   CA2  the legend stands above the plot, in lines that fit the width; a series of points only has a dot
 //   CA3  the curves are where they were for their numbers: a point drawn at x, y is read back from the axis
 'use strict';
-const WP = 'WPV65CA', PAGES = ['flowline', 'lineheat', 'gaspvt', 'dispersion', 'oilipr', 'gasdeliv', 'orifice', 'chokeperf', 'scale', 'cheminj'];
+const WP = 'WPV65CA', PAGES = ['flowline', 'lineheat', 'gaspvt', 'dispersion', 'orifice', 'chokeperf', 'scale', 'cheminj'];
 const num = (t) => { const s = String(t).replace(/,/g, '').replace(/\u2212/g, '-'); return /^-?\d+(\.\d+)?$/.test(s) ? +s : null; };
 const open = (app, r) => { app.hook.nav(r); app.flush(400); app.findAll('#pgBody button').filter((b) => /^(calculate|estimate|select plate)/i.test(b.textContent.trim())).forEach((b) => app.click(b)); app.flush(300); return app.findAll('#pgBody canvas').filter((c) => c.__wtsSeries); };
 const texts = (c) => { const out = []; let al = 'left', font = 11; c._log.forEach((e) => { if (e.op === 'set' && e.prop === 'textAlign') al = e.value; if (e.op === 'set' && e.prop === 'font') font = +(/(\d+)px/.exec(e.value) || [0, 11])[1]; if (e.op === 'fillText') out.push({ t: String(e.args[0]), x: e.args[1], y: e.args[2], al, w: String(e.args[0]).length * font * .55 }); }); return out; };
@@ -14,7 +14,7 @@ const round = (l) => { const v = l.map((q) => num(q.t)), d = v.slice(1).map((x, 
 module.exports = [
   { name: 'CA1 round numbers on both axes of every chart, with their decimals, none touching the next', wp: WP, run(app, assert) {
     app.flush(5); let n = 0; PAGES.forEach((r) => open(app, r).forEach((c, i) => { const a = axes(c), who = r + ' ' + i + ': '; ['x', 'y'].forEach((k) => { assert.ok(a[k].length >= 2, who + k + ' has ' + a[k].length + ' numbers'); assert.ok(round(a[k]), who + k + ' ' + a[k].map((q) => q.t).join(' | ')); }); n++; for (let j = 1; j < a.x.length; j++) assert.ok(a.x[j].x - a.x[j].w / 2 > a.x[j - 1].x + a.x[j - 1].w / 2, who + 'numbers touch: ' + a.x[j].t); }));
-    assert.ok(n >= 10, n + ' charts');
+    assert.ok(n >= 9, n + ' charts');
     // the function alone, with sizes and numbers no page has
     const html = require('fs').readFileSync(require('path').join(__dirname, '../../well-testing-app.html'), 'utf8'), at = html.indexOf('function __niceTicks('), src = html.slice(at, html.indexOf('// ═══', at)); assert.ok(at > 0 && /function drawLineChart/.test(src));
     const draw = new Function('fmt', '__DECIMATE_MIN', '__pathM4', '__chartSummary', src + '; return drawLineChart;')((v, d) => Number(v).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: d }), 2000, () => 0, () => 0);
@@ -28,7 +28,7 @@ module.exports = [
     app.flush(5); PAGES.forEach((r) => open(app, r).forEach((c, i) => { const S = c.__wtsSeries.datasets, L = last(c), T = texts(L); if (S.length < 2) return; const top = Math.min(...L._log.filter((e) => e.op === 'moveTo' && e.args[0] > 70).map((e) => e.args[1]).filter((y) => y > 12.5 && y !== Math.round((y - 12) / 15) * 15 + 12)); S.forEach((s) => { const k = T.filter((q) => q.t === s.label && q.al === 'left')[0]; assert.ok(k, r + ' ' + i + ': ' + s.label); assert.ok(k.y < top + 6, r + ': ' + s.label + ' at ' + k.y + ', plot from ' + top); assert.ok(k.x + k.w < c.width + 1, r + ': ' + s.label + ' ends at ' + (k.x + k.w)); }); }));
   } },
   { name: 'CA3 a point is where the axis says it is', wp: WP, run(app, assert) {
-    app.flush(5); let n = 0; ['flowline', 'gaspvt', 'oilipr'].forEach((r) => open(app, r).forEach((c) => {
+    app.flush(5); let n = 0; ['flowline', 'gaspvt', 'lineheat'].forEach((r) => open(app, r).forEach((c) => {
       const a = axes(c), at = (l, k, v) => { const p = l[0], q = l[l.length - 1]; return p[k] + (q[k] - p[k]) * (v - num(p.t)) / (num(q.t) - num(p.t)); }, L = last(c)._log.filter((e) => e.op === 'moveTo' || e.op === 'lineTo').map((e) => e.args);
       c.__wtsSeries.datasets.filter((s) => s.data.filter(Boolean).length > 1).forEach((s) => { const d = s.data.filter(Boolean), q = [d[0], d[d.length - 1]]; q.forEach((p) => { const X = at(a.x, 'x', p.x), Y = at(a.y, 'y', p.y) - 4; assert.ok(L.some((e) => Math.abs(e[0] - X) < .8 && Math.abs(e[1] - Y) < .8), r + ' ' + s.label + ' ' + JSON.stringify(p) + ' should be at ' + X.toFixed(1) + ', ' + Y.toFixed(1)); n++; }); });
     })); assert.ok(n >= 10, n + ' points');

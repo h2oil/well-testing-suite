@@ -23,14 +23,17 @@ module.exports = [
     app.flush(5); const W = app.win, D = W.document, U = W.WTS_ui, msg = () => { const m = D.querySelector('.wts-msg>span'); return m ? m.textContent : ''; };
     const page = () => { app.hook.nav('gaslift'); app.flush(400); const e = app.el('gl_pwh'); e.focus(); return e; }, leave = (r) => { app.hook.nav(r); app.flush(400); };
     const say = (x) => x.dispatchEvent(new W.CustomEvent('change', { bubbles: true, detail: { user: true } }));      // as the browser sends it when a person leaves the field
-    let e = page(); F.key(app, e, '4'); app.input(e, '4444', { change: false }); point(app, D.body); say(e); assert.notStrictEqual(e.value, '4444', 'refused by the press'); leave('gasdeliv'); assert.match(msg(), /^Not set: 4444 \(.*3,000 psig\)/, 'the same press');
-    e = page(); F.key(app, e, '4'); app.input(e, '4444', { change: false }); leave('gasdeliv'); assert.match(msg(), /^Not set: 4444 \(.*3,000 psig\)$/, 'left by a key or a link: the entry was still open');
+    let e = page(); F.key(app, e, '4'); app.input(e, '4444', { change: false }); point(app, D.body); say(e); assert.notStrictEqual(e.value, '4444', 'refused by the press'); leave('gasdeliv'); assert.match(msg(), /^Not set: WHP 4444 \(goes from 0 to 3,000 psig\)$/, 'the same press');
+    e = page(); F.key(app, e, '4'); app.input(e, '4444', { change: false }); leave('gasdeliv'); assert.match(msg(), /^Not set: WHP 4444 \(goes from 0 to 3,000 psig\)$/, 'left by a key or a link: the entry was still open');
     e = page(); F.key(app, e, '4'); app.input(e, '4444', { change: false }); say(e); point(app, D.body); leave('gasdeliv'); assert.strictEqual(msg(), '', 'seen on its own page before');
     e = page(); app.input(e, '150', { change: false }); leave('gasdeliv'); assert.strictEqual(msg(), '', 'a good value counts'); app.hook.nav('gaslift'); app.flush(400); assert.strictEqual(+app.el('gl_pwh').value, 150);
+    e = page(); F.key(app, e, '4'); app.input(e, '4444', { change: false }); W.WTS_wells.create('Second'); app.flush(400); assert.match(msg(), /^Not set: WHP 4444/, 'a new well'); app.hook.nav('gaslift'); app.flush(400); app.input('gl_dperf', '99999', { change: false }); app.el('gl_dperf').focus(); assert.strictEqual(W.WTS_ui.settle(), null);
   } },
   { name: 'UE3 the autosave keeps the value that is set while a row waits for Enter, and only on a page that says so', wp: WP, run(app, assert) {
     app.flush(5); const U = app.win.WTS_ui, box = F.mk(app, 'div', '', '<div data-entry><input type="number" id="ue_c" value="8000"></div><input type="number" id="ue_d" value="7">'); app.$('pgBody').appendChild(box);
     const c = app.$('ue_c'), d = app.$('ue_d'); c.focus(); assert.strictEqual(U.committed(c), null); app.input(c, '99999', { change: false }); assert.strictEqual(U.committed(c).v, '8000'); assert.ok(!U.committed(c).waits); app.change(c, '99999'); assert.strictEqual(U.committed(c), null, 'finished');
+    // the units change while the field has the focus: the value that is set is remembered in the unit of the screen
+    app.hook.nav('gaslift'); app.flush(400); const g = app.el('gl_dperf'); g.focus(); app.win.WTS_units.setSystem('metric'); app.flush(50); const was = app.win.WTS_units.displayValue(g); app.input(g, '7', { change: false }); assert.strictEqual(U.committed(g).v, was); app.win.WTS_units.setSystem('imperial'); app.flush(50); app.hook.nav('home'); app.flush(200); app.$('pgBody').appendChild(box);
     d.focus(); app.input(d, '9', { change: false }); assert.strictEqual(U.committed(d), null, 'other pages count at once');
   } },
   { name: 'UE4 the note under a refused field is not in the way of the next press', wp: WP, run(app, assert) {

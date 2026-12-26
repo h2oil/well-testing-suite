@@ -820,7 +820,7 @@
 
     function create(name, opts) {
         if (!_I()) return { ok: false, error: 'unavailable' };
-        _left();
+        var left = _left();
         opts = opts || {};
         var reg = _readReg(), ls = _ls();
         if (_storeBusy()) return { ok: false, error: 'busy', message: _busyMsg() };
@@ -855,6 +855,7 @@
         if (!wrote) _warn('[WTS_wells] could not write the well list');
         _after(opts.duplicate ? 'well-duplicate' : 'well-new', id);
         if (wrote) _journal(_wellText(nw) + (opts.duplicate ? ' duplicated from ' + _wellText(src) : ' created') + (par ? ' on ' + _nodeText(reg, _node(reg, par)) : ''));
+        if (left) G.WTS_ui.done(left);
         return { ok: true, id: id, name: nm };
     }
 
