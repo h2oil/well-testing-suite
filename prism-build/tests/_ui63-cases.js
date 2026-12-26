@@ -35,6 +35,7 @@ const WP_REPORT = `(function () {
     ['inputs', 'results'].forEach(function (k) { (m[k] || []).forEach(function (s) { var h = k + ': ' + s.title, seen = {}; if (!out[h]) { out[h] = []; order.push(h); }
       var had = out[h].concat(Array(charts[h] || 0).fill('chart')); (s.items || []).forEach(function (it) { var t = line(it), i = had.indexOf(t); if (i >= 0) had.splice(i, 1); else if (/^chart$/.test(t)) charts[h] = (charts[h] || 0) + 1; else out[h].push(t); }); }); });
   });
+  var part = /: (Annulus pressure limits|Annulus limits at surface|Studies — envelope)/; order = order.filter(function (h) { return !part.test(h) && out[h].length; });      // since 6.5 these three are in the report only when they were used, and no empty plot is: named in _ui63-allowed.js, not once more in the order
   if (!neu) { P.goStep(+was || 1); if (was === null) localStorage.removeItem('wtspref_wp_step'); }
   out['order of the inputs'] = order.filter(function (h) { return /^inputs/.test(h); }); out['order of the results'] = order.filter(function (h) { return /^results/.test(h); }); out.charts = charts; return out;
 })()`;

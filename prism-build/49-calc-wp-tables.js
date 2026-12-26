@@ -79,7 +79,7 @@
         var X = _X(); if (!X) return null;
         var ax = function (key, title, reg, def) {
             return '<div class="wplt-ax" data-ltax="' + key + '"><div class="fg-item"><label for="wplt_' + key + 't">' + _esc(title) + '</label><select id="wplt_' + key + 't">' + _opts(reg, def) + '</select></div>' +
-                '<div class="fg-item"><label for="wplt_' + key + 'v">Values</label><input id="wplt_' + key + 'v" type="text" spellcheck="false" autocomplete="off" inputmode="decimal" value=""></div></div>';
+                '<div class="fg-item"><label for="wplt_' + key + 'v" title="' + _esc(title + ' values of the lift-curve table') + '">Values</label><input id="wplt_' + key + 'v" type="text" spellcheck="false" autocomplete="off" inputmode="decimal" value=""></div></div>';
         };
         var lift = CSS +
             '<div class="card wp-card rp-skip" id="wplt_card"><div class="wp-card-h"><div class="card-title">Lift-curve tables</div><span class="wp-tools rp-skip"><span class="wp-chip" id="wplt_kind">producer</span></span></div>' +
@@ -91,7 +91,7 @@
             // 5.0 (wellperf-18, partly): the lift-curve file format is field units by design — said once in Metric, next to the inputs
             (_metric() ? '<div class="wp-v info rp-skip" id="wplt_fieldnote">ℹ Lift-curve tables are a field-unit file format: the datum, the wellhead pressure and the axis values are entered in the format\'s own units shown in each label; the export stays in field units.</div>' : '') +
             '<div class="wplt-axes rp-skip">' + ax('flo', 'Rate', X.FLO, 'OIL') +
-            '<div class="wplt-ax" data-ltax="thp"><div class="fg-item"><label>THP</label><div class="wplt-fix">Wellhead pressure · psia</div></div><div class="fg-item"><label for="wplt_thpv">Values</label><input id="wplt_thpv" type="text" spellcheck="false" autocomplete="off" inputmode="decimal" value=""></div></div>' +
+            '<div class="wplt-ax" data-ltax="thp"><div class="fg-item"><label>THP</label><div class="wplt-fix">Wellhead pressure · psia</div></div><div class="fg-item"><label for="wplt_thpv" title="THP values of the lift-curve table">Values<span class="wts-vh"> of the THP axis of the lift-curve table</span></label><input id="wplt_thpv" type="text" spellcheck="false" autocomplete="off" inputmode="decimal" value=""></div></div>' +
             ax('wfr', 'Water fraction', X.WFR, 'WCT') + ax('gfr', 'Gas fraction', X.GFR, 'GOR') + ax('alq', 'Lift quantity', X.ALQ, '') + '</div>' +
             '<div class="wplt-meta rp-skip" id="wplt_meta" aria-live="polite"></div>' +
             '<div class="wp-btns rp-skip"><button type="button" class="wts-b" data-lt="suggest">Fill from the model</button><button type="button" class="wts-b wp-run" data-lt="run">Run lift table</button>' +
@@ -178,7 +178,7 @@
         var cancelled = false, t0 = _now(), key = _mkey(M);
         S.job = { cancel: function () { cancelled = true; } };
         var show = function (p, l) { if (box) box.innerHTML = '<div class="wp-v info">Lift-curve table — ' + _esc(l || 'running') + ' <button type="button" class="wts-b" data-lt="cancel" style="padding:3px 9px;margin-left:8px">Cancel</button></div><div class="wp-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(100 * (p || 0)) + '"><i style="width:' + Math.round(100 * (p || 0)) + '%"></i></div>'; };
-        show(0); _meta();
+        show(0); _meta(); _ui('mainBtn');
         var fin = function (T, err) {
             S.job = null;
             if (box) box.innerHTML = err ? _vh(err.code === 'CANCELLED' ? 'info' : 'fail', err.code === 'CANCELLED' ? 'ℹ Lift-curve table cancelled.' : '✗ Lift-curve table failed: ' + (err.message || err.code || err)) : '';
@@ -186,12 +186,13 @@
                 if (!T || !T.ok) { if (box) box.innerHTML = _vh('fail', '✗ ' + ((T && T.errors && T.errors[0]) || 'no table')); }
                 else { T.wallMs = _now() - t0; S.T = T; S.key = key; S.stale = false; S.sel = { w: _near(T.axes.wfr, _modelAx(M, T, 'wfr')), g: _near(T.axes.gfr, _modelAx(M, T, 'gfr')), a: 0 }; S.cursor = null; }
             }
-            _meta(); _renderRes(); _renderSum(); _btns();
+            _meta(); _renderRes(); _renderSum(); _btns(); _ui('mainBtn');      // the page takes its "no table yet" away and the main button back
         };
         var AI = G.PRiSM_autoInterp;
         if (AI && typeof AI.drive === 'function') AI.drive(job, { shouldCancel: function () { return cancelled; }, onProgress: show }).then(function (r) { fin(r); }, function (e) { fin(null, e || { code: 'FAILED' }); });
         else { try { var s, n = 0; do { s = job.step(); n++; } while (!s.done && !cancelled && n < 1e6); fin(cancelled ? null : job.result(), cancelled ? { code: 'CANCELLED' } : null); } catch (e) { fin(null, e); } }
     }
+    function _ui(fn) { var P = G.WTS_wellperf_page, u = P && typeof P.ui === 'function' ? P.ui() : null; if (u && typeof u[fn] === 'function') return u[fn].apply(null, Array.prototype.slice.call(arguments, 1)); }
     function _near(ax, v) { if (!_fin(v)) return 0; var b = 0; ax.forEach(function (x, i) { if (Math.abs(x - v) < Math.abs(ax[b] - v)) b = i; }); return b; }
     // the model's own value on a fraction axis (to open the slice the model sits in, and to know when the inflow overlay applies)
     function _modelAx(M, T, which) {
@@ -211,7 +212,8 @@
         if (which === 'alq') return s.alq.type ? s.alq.type + ' ' + _fmt(v, 0) + ' ' + _X().ALQ[s.alq.type].unit : 'none';
         return String(v);
     }
-    function _renderRes() {
+    function _renderRes() { _renderResBody(); _ui('oldBox', 'wplt_res', S.stale); }
+    function _renderResBody() {
         var h = _byId('wplt_res'), T = S.T; if (!h) return;
         if (!T || !T.ok) { h.innerHTML = ''; return; }
         var s = T.spec, prod = s.kind === 'prod', nF = T.filled.length, mt = T.monotone;
@@ -229,7 +231,7 @@
                 return '<div><label for="wpltv_' + p[0] + '">' + _esc(p[2]) + ' <b id="wpltv_' + p[0] + 'l">' + _esc(_axLabel(T, p[1], S.sel[p[0]])) + '</b></label><input type="range" id="wpltv_' + p[0] + '" data-ltsl="' + p[0] + '" min="0" max="' + (n - 1) + '" step="1" value="' + S.sel[p[0]] + '"' + (n < 2 ? ' disabled' : '') + ' aria-valuetext="' + _esc(_axLabel(T, p[1], S.sel[p[0]])) + '"></div>';
             }).join('') + '</div>';
         }
-        h.innerHTML = (S.stale ? '<div class="wp-stalechip" role="status">Table from the previous inputs — run it again</div>' : '') + k + sl +
+        h.innerHTML = k + sl +
             '<div class="chart-wrap"><canvas id="wplt_cv" aria-label="Lift-curve table: BHP against rate, one curve per THP; drag the rate line to read every THP\'s BHP; sliders pick the slice"></canvas></div>' +
             '<div class="wplt-read" id="wplt_read" aria-live="polite"></div>' +
             '<div class="wp-legend-hint rp-skip">Wheel or pinch to zoom, drag to pan, double-click to reset; click the legend to hide a curve; drag the rate line (or [ ] and the arrow keys) to read the BHP at every THP. Hollow points are filled (not computed).</div>' +
@@ -285,7 +287,7 @@
         V.chart(cv, { key: 'wplt:' + T.spec.kind + ':' + (_metric() ? 'm' : 'i'), aspect: 0.56, minH: 240, maxH: 400, w: 560, readout: 'x',
             x: { label: X.FLO[T.spec.flo.type].label + ' (' + _lab(rc[0], rc[1]) + ')', min: qMin, max: xs(qMax * 1.02), short: 'q', fmtR: function (v) { return _fmt(v, 0) + ' ' + _lab(rc[0], rc[1]); } },
             y: { label: 'BHP at the datum (' + _lab('pressureA', 'psia') + ')', short: 'BHP', fmtR: function (v) { return _fmt(v, 0) + ' ' + _lab('pressureA', 'psia'); } },
-            series: ser, markers: mk, handles: handles, legendNote: narrow ? null : (S.stale ? 'Previous inputs — run the table again' : (ipr ? 'Dots on the inflow: the operating point at each THP' : null)),
+            series: ser, markers: mk, handles: handles, legendNote: narrow ? null : (S.stale ? 'Inputs changed' : (ipr ? 'Dots on the inflow: the operating point at each THP' : null)),
             onHandle: _onHandle,
             empty: 'Run the lift table to see BHP against rate.' });
         _readout();

@@ -1,6 +1,6 @@
 // Well Performance 4.6.1 follow-up (docs/WELL-PERFORMANCE-PLAN.md §18.4) — the open items of A1 / A2, on the REAL engines.
 //
-// WFU1 stale study results: a 1-variable sensitivity is marked "previous inputs — re-run" on any input change, also when the page
+// WFU1 stale study results: a 1-variable sensitivity is marked "Inputs changed" on any input change, also when the page
 //      waits for the Solve button (a slow device: marked at once, no solve), stays marked after Solve, and the mark clears on a re-run
 // WFU2 two-variable sensitivity (heat map) and the tornado of the Studies card: marked on an input change, cleared on a re-run
 // WFU3 all used tests (RMS): WTS_wp_match.compare keeps each test's march per correlation (perTest[].profile) and the test
@@ -17,7 +17,7 @@ const txt = (e) => String(e && e.textContent || '').replace(/\s+/g, ' ').trim();
 const plain = (x) => (x === undefined ? x : JSON.parse(JSON.stringify(x)));
 const app = (ctx) => S.sharedApp(ctx);
 const P = (A) => A.win.WTS_wellperf_page;
-const STALE = /previous inputs/i;
+const STALE = /inputs changed/i;      // 6.5: one word on every old result (was "previous inputs — re-run …")
 async function wait(A, cond, n) { for (let i = 0; i < (n || 300) && !cond(); i++) await A.flushAsync(1); return cond(); }
 function page(ctx, ex) {
   const A = app(ctx);
@@ -47,7 +47,7 @@ function same(a, b, path, out) {
 
 module.exports = [
   {
-    name: 'WFU1 1-variable sensitivity: marked "previous inputs — re-run" on an input change, at once when the page waits for Solve (no solve), still after Solve; a re-run clears it',
+    name: 'WFU1 1-variable sensitivity: marked "Inputs changed" on an input change, at once when the page waits for Solve (no solve), still after Solve; a re-run clears it',
     wp: WP, opts: false,
     async run(_a, assert, ctx) {
       const A = page(ctx, 'oil');
@@ -56,7 +56,7 @@ module.exports = [
       // a normal input change (the page solves at once)
       A.change('wp_pr', '3200'); A.flush(10);
       assert.ok(P(A).state().sens.stale, 'stale after an input change');
-      assert.match(txt(A.el('wp_senstbl')), /previous inputs — re-run the sensitivity/);
+      assert.match(txt(A.el('wp_senstbl')), /Inputs changed/);
       assert.ok(A.el('wp_cv_sys')._wp.spec.series.filter((s) => /^sens/.test(s.key)).every((s) => s.stale === true), 'family faint on the system plot');
       // re-run → cleared
       assert.ok(await runSens(A, 'wc', '20 30 40'), 'sensitivity re-run');
@@ -72,7 +72,7 @@ module.exports = [
       assert.ok(P(A).state().stale && P(A).state().R === solved, 'no solve: the page waits for Solve');
       assert.ok(P(A).calcs() > calcs, 'the change reached the page');
       assert.ok(P(A).state().sens.stale, 'stale at once (4.6.1: before, only after the next solve)');
-      assert.match(txt(A.el('wp_senstbl')), /previous inputs — re-run the sensitivity/, 'chip shown without a solve');
+      assert.match(txt(A.el('wp_senstbl')), /Inputs changed/, 'chip shown without a solve');
       A.click('wp_solve'); A.flush(10);
       assert.ok(P(A).state().sens.stale && STALE.test(txt(A.el('wp_senstbl'))), 'still stale after Solve');
       P(A).budget(1e6);
@@ -94,7 +94,7 @@ module.exports = [
       assert.ok(P(A).state().sens.two && A.find('#wp_senstbl table.wp-heat'), 'heat map drawn');
       assert.ok(!STALE.test(txt(A.el('wp_senstbl'))), 'no chip');
       A.change('wp_gor', '550'); A.flush(10);
-      assert.ok(P(A).state().sens.stale && /previous inputs — re-run the sensitivity/.test(txt(A.el('wp_senstbl'))), 'heat map marked');
+      assert.ok(P(A).state().sens.stale && /Inputs changed/.test(txt(A.el('wp_senstbl'))), 'heat map marked');
       assert.ok(await runSens(A, 'wc', '20 40', 'pr', '2800 3000'), 're-run');
       assert.ok(!P(A).state().sens.stale && !STALE.test(txt(A.el('wp_senstbl'))), 'cleared');
       // tornado (Studies card)
@@ -104,7 +104,7 @@ module.exports = [
       assert.ok(await wait(A, () => SX().torn && SX().torn !== t0), 'tornado ran');
       assert.ok(!STALE.test(txt(A.el('wpb_kpi'))), 'fresh tornado: no chip');
       A.change('wp_gor', '600'); A.flush(10);
-      assert.match(txt(A.el('wpb_kpi')), /previous inputs — re-run/, 'tornado marked');
+      assert.match(txt(A.find('#wpb_card .wts-oldchip')), /Inputs changed/, 'tornado marked');
       assert.ok(A.find('#wpb_body .wpb-stale'), 'tornado table dimmed');
       // Solve-button mode: marked at once
       A.click(A.find('[data-act="b27torn"]'));
@@ -119,7 +119,7 @@ module.exports = [
       const solved = P(A).state().R;
       A.change('wp_gor', '640'); A.flush(10);
       assert.ok(P(A).state().R === solved, 'no solve');
-      assert.match(txt(A.el('wpb_kpi')), /previous inputs — re-run/, 'tornado marked at once without a solve');
+      assert.match(txt(A.find('#wpb_card .wts-oldchip')), /Inputs changed/, 'tornado marked at once without a solve');
       P(A).budget(1e6);
       assert.strictEqual(A.consoleErrors().length, 0, 'no console errors');
     },

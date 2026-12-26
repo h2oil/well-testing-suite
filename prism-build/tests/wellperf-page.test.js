@@ -373,7 +373,7 @@ module.exports = [
       try {
         app.document.dispatchEvent(new app.win.CustomEvent('wts:project-loaded', { detail: {} }));
         assert.match(txt(app.el('wpv_dfit')), /t1/);
-        app.click(app.find('[data-act="dfit"]'));
+        app.click(app.find('[data-act="dfit"]')); app.click(app.find('.wts-take-f .wts-b--main'));      // 6.5: the box with now / new / a tick each; nothing is written before this button
         assert.deepStrictEqual(plain(P(app).state().M.well.survey), dg.expect.patch.survey, 'survey from the DFIT test');
         assert.strictEqual(P(app).state().M.well.midPerfMd, 9500, 'mid-perf from the DFIT datum');
         assert.match(txt(app.el('wp_dfitmsg')), /imported from DFIT test t1/);
@@ -382,7 +382,7 @@ module.exports = [
       const keepFW = app.win.WTS_wp_ipr.fromWell;
       app.win.WTS_wp_ipr.fromWell = () => app.toWin({ ok: true, spec: { model: 'pi', pr: null, T_F: 210, params: { J: 3.1 } }, provenance: { T_F: 'PRiSM', J: 'PRiSM fit' } });
       P(app).goStep(2);
-      app.win.WTS_takeFrom.menu('wellperf').find((r) => r.id === 'wellperf_prism').run();      // 6.5: Take from ▾ → PRiSM
+      app.win.WTS_takeFrom.menu('wellperf').find((r) => r.id === 'wellperf_prism').run(); app.click(app.find('.wts-take-f .wts-b--main'));      // 6.5: the box with now / new / a tick each; nothing is written before this button
       assert.strictEqual(app.el('wp_ip_J').value, '3.1');
       assert.match(txt(app.find('label[for="wp_ip_J"]')), /PRiSM fit/, 'provenance chip');
       assert.match(txt(app.el('wp_prismmsg')), /p̄r was not imported/);

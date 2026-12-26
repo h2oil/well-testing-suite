@@ -1315,6 +1315,14 @@ Nodal Analysis | Oil Well IPR | Gas Deliverability & AOF | Gas Lift Quick Design
 **Files**: `49-calc-wellperf.js`, `49-calc-wp-view.js` (after W0a), `-wp-studies.js`, `-wp-wcdui.js`, `-wp-integrity.js` (card place only), `-wp-planui.js`, `-wp-espui.js`, `-wp-glui.js`, `-wp-tables.js`, `-wp-wells.js`, `-wp-export.js` (labels), the three lines of the integrity files above. No other engine file.
 **Tests that move**: wellperf-page WPG1 (order), WPG6 and WPG7 (inputs of all steps), WPG8 (snapshot size), WPG10, WPG11; wellperf-studies, wellperf-tune, wp-plan-page, wp-plan-identity (text of the page), wcd-page, wp-integrity (step 3), wellperf-course, integ-apbui, explain; help shots `sys, wells, ltab, env, gld, esp`, course wp1 to wp3 (they name Traverse and ⑦ Report). **Must stay**: all `wp_*`, `wpv_*`, `wpl_*`, `wpt_*`, `wpe_*`, `wp_gld_*`, `wp_esp_*` ids, `goStep(1…7)`, `#wp_trtabs [data-tab]`, `WTS_wellperf_ext`, `wellperf-validate --gate --check`.
 
+> **Record, lane C1 after the pictures and the checkers (release 6.5).** *Take from*: PRiSM, Build-up, Separator QC and DFIT come through the box with now and new and an *Undo*; page defaults of PRiSM are not offered, a model that does not
+> fit the kind of well is greyed with its reason (the box asks nothing when all values are the same). *Results stay*: comparison, tuning, design and the answers of *Solve for* are drawn again after another page; the bean taken from the design does not make
+> the design old, and the mode or the target rate does not make a comparison old. One mark for every old result: the chip "Inputs changed" in the title of its box. *Solve* on an unfinished well names what is missing, each with a link to its field, and the
+> system plot is that sentence instead of empty axes. *Report*: the annulus limits and the studies are part of it from the first value and the first run on (before that a card without a value and an empty plot were printed). *Plots*: names of points, bands and
+> vertical lines do not lie on another; only on this page, a page without `WTS_wp_view.fit` draws as before (`wp-view-xy` VX4). *Kit*: `WTS_ui.layout.hold(fn)` works out the page once at the end of a change instead of after each step; closed panes of this page
+> are left out of the layout by the browser (`content-visibility`). Opening the page, median: blank 1.05 and with the oil example 0.87 of the time of 6.4 (1.90 and 2.00 before). `ui-check --layout` has one finding more: `reach` = a block that stands out to
+> the right of its box. Pump frequency on the page 30 to 90 Hz, as the engine says. Tests: `wellperf-repair65` WR1 to WR10.
+
 #### Gas Lift Quick Design (`gaslift`), C2
 
 No first-level tabs. Bar: `… [Take from ▾] [Send to ▾] [More ▾]`. Strip: WHP `gl_pwh` · Oil `gl_qo` · Water `gl_qw` · GOR `gl_gor` · P inj `gl_pso` · Total GLR `gl_glr`. Answers: Injection point · Lift gas · Min GLR · Valves · BHP. Left `--wts-in:min(440px,39%)`: small tabs *Well and fluids* (15 rows), *Lift system* (10 rows); right views *Chart* · *Valve schedule* · *Numbers*, verdict line above. Room 640 / 460 less small tabs: 15 rows = 450 px, less six in the strip: fits.
@@ -1612,6 +1620,11 @@ Host functions of `casing`, `bottomsup`, `chem`, `clientinfo` are written by thi
 > Every number stands on the page: `help-prism` HP9 presses the examples as written, all seven of the DFIT, and the cases "one input changed" (height, barrier, tide, B_oi, c_f, S_wi, volume of the sandbox, range of k of the designer). HP1, HP3, HP6 and HP8 are tests 1 to 3, 5 to 7 of 6.5 for these topics.
 > Beside the text: *Example ▾* of rate data has a decline of one year with a closed answer (before, the button loaded a drawdown and left rate data); a closure set by hand is shown as the closure in results, answer, gradient and copy, with what the rules found under it (the report keeps its words); Efficiency & size says that a range needs an end; the title line asks the DFIT whether its result is old.
 > Written as limits, because no engine is touched (R1): the leak-off model does not read Well & rock, and the count of open holes uses 0.40 in and C_d 0.62. Caps: topic file 150.9 kB, text 742.2 / 254.5 kB, 2 kB over the 740 of 6.4.
+
+> **Record, lane C1 (release 6.5), help of Nodal Analysis.** Built: the 40 topics of 6.2 in `48-calc-help-t-wellperf.js`; the old guide left `48-calc-help-production.js`, its part names live on as aliases, its tables left the panel (`49-calc-help-dock.js`). `data-help` stands on every tab, small tab, study, view, on the strip, the answers and the lift cards; the names are in `TOPIC`, `_viewTopic` and `_helpKeys` of `49-calc-wellperf.js`.
+> Tests 1 to 5, 7 and 8 of 6.5: `help-topics.test.js` with `tests/_help63-wellperf.js` (states by example, fields, 40 examples done on the page). HT1 to HT3 share one walk over the page; `WTS_HELP_ROUTE=wellperf` runs one route.
+> Beside the text: an example of the page now replaces everything of the well before it (enthalpy temperature, lists of the studies, plan, limits, cases); it asks first and Undo brings all back. Before, the numbers of a quick start were wrong after an earlier use of the page.
+> Caps: topic file 117 kB (over the 45 kB of 6.4, for the lead to confirm), text 872.5 / 297 kB.
 
 ### 6.1 Form of a topic
 

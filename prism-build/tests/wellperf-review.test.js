@@ -339,8 +339,8 @@ module.exports = [
       A.change('wp_pr', '3200'); A.flush(10);
       assert.ok(st.sens.stale, 'stale after an input change');
       assert.ok(A.el('wp_cv_sys')._wp.spec.series.filter((s) => /^sens/.test(s.key)).every((s) => s.stale === true && !/previous inputs/.test(s.label)), 'family marked stale (no suffix per entry)');
-      assert.match(String(A.el('wp_cv_sys')._wp.spec.legendNote), /previous inputs/, 'one legend note instead (review fix: long entries were cut at 390 px)');
-      assert.match(txt(A.el('wp_senstbl')), /Results are from the previous inputs/);
+      assert.match(String(A.el('wp_cv_sys')._wp.spec.legendNote), /inputs changed/, 'one legend note instead (review fix: long entries were cut at 390 px)');
+      assert.ok(/wts-old/.test(A.el('wp_senstbl').className)); assert.match(txt(A.find('#wp_senstbl .wts-oldchip')), /^Inputs changed$/);      // 6.5: one mark, one word on every old result
     },
   },
   {

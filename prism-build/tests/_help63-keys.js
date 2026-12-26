@@ -130,6 +130,8 @@ module.exports = {
   schematic,
   // ── gaslift, gasdeliv, oilipr (lane C2) ──
   gaslift, gasdeliv, oilipr,
+  // ── wellperf (lane C1) ──
+  wellperf: require('./_help63-wellperf.js'),
   // ── buildup (lane E2) ──
   buildup,
 };
