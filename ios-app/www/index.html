@@ -12122,6 +12122,7 @@ function renderAnalogSig(body){
       <div class="info-bar"><b>Process Value (PV):</b> Scaled engineering units (e.g., PSI, &deg;C, BPD).</div>
     </div></div></div>`;
     loadInputs('analogsig',['as_type','as_val','as_lo','as_hi']);
+    if(window.WTS_utilityForms) window.WTS_utilityForms.analogsig(body);   // 6.6: the form of the page (48-calc-pk-utilities.js)
 }
 window.calcAnalogSig=function(){
     saveInputs('analogsig',['as_type','as_val','as_lo','as_hi']);
@@ -12138,9 +12139,11 @@ window.calcAnalogSig=function(){
     // The bands diagnose a MEASURED loop current, so they apply to a mA input only
     // (v3 logic audit: a process value of 110 % was reported as a transmitter fault).
     const span = (pct<0||pct>1) ? `<div class="info-bar" style="margin-top:8px">Signal is outside the calibrated 0–100 % span (${pct<0?'under':'over'}-range, ${fmt(pct*100,1)} %).</div>` : '';
+    // 6.6: a result stands beside it, so on the page it is a check line and not an entry that is not right
+    const fault = window.WTS_pageKit&&window.WTS_pageKit.isLive('analogsig') ? 'as-fault rp-skip' : 'val-error';
     const warn = type!=='mA' ? span
-               : (mA<=3.6||mA>=21) ? `<div class="val-error">${fmt(mA,2)} mA is in the NAMUR NE 43 failure band (≤ 3.6 or ≥ 21 mA) — check the loop/transmitter.</div>`
-               : (mA<3.8||mA>20.5) ? `<div class="val-error">${fmt(mA,2)} mA is outside the NAMUR NE 43 measuring range (3.8–20.5 mA).</div>`
+               : (mA<=3.6||mA>=21) ? `<div class="${fault}">${fmt(mA,2)} mA is in the NAMUR NE 43 failure band (≤ 3.6 or ≥ 21 mA) — check the loop/transmitter.</div>`
+               : (mA<3.8||mA>20.5) ? `<div class="${fault}">${fmt(mA,2)} mA is outside the NAMUR NE 43 measuring range (3.8–20.5 mA).</div>`
                : span;
     $('as_res').innerHTML=warn+`<div class="rbox" style="margin-top:12px"><div class="rbox-title">Conversion Results</div>
         <div class="rrow"><span class="rl">Current (mA)</span><span class="rv">${fmt(mA,3)} mA</span></div>
