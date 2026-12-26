@@ -1544,7 +1544,7 @@
 
     function _notesHTML(ctx) {
         var ad = ctx.ad;
-        if (!ad) return '';
+        if (!ad || (G.PRiSM && G.PRiSM.mode === 'decline')) return '';      // "Rate only": what the reading of a flow period says is no matter of a decline
         var list = ad.ok ? (ad.warnings || []) : [ad.reason].concat(ad.warnings || []);
         list = list.filter(Boolean).slice(0, 3);
         if (!list.length) return '';
@@ -11162,7 +11162,8 @@ _registerPanel(6, {
             children.push(b('LastFit', { model: lf.modelKey || lf.model || null, source: lf.source || null },
                             lfChildren.length ? lfChildren : null, 2));
         }
-        if (st.semilog && typeof st.semilog === 'object') {
+        // "Rate only": that there is no straight line through the pressures says nothing about a decline (6.4)
+        if (st.semilog && typeof st.semilog === 'object' && !(st.semilog.ok === false && G.PRiSM && G.PRiSM.mode === 'decline')) {
             // Δp_skin, FE, DR, J and rw′ wait for the inputs they need, as on the rail and in the report (34 PRiSM_skinNeeds)
             var sl = st.semilog, need = '';
             try { need = typeof G.PRiSM_skinNeeds === 'function' ? G.PRiSM_skinNeeds(typeof G.PRiSM_getWell === 'function' ? G.PRiSM_getWell() : null, sl).text : ''; } catch (e) { need = ''; }

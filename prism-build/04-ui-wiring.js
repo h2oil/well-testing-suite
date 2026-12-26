@@ -1422,6 +1422,7 @@ function _buildTransient(plotKey, entry, ds, st) {
         if (ov && ov.p) out.data.overlay = { t: ad.t, p: ad.t.map(function (x) { return _interpLogX(x, ov.t, ov.p); }) };
     } else if (kind === 'history') {
         out.data = { t: ds.t, p: ds.p, q: ds.q || null, periods: _fixedPeriods(ds) };
+        Object.assign(out.opts, _rateOpts(ds));
         if (ov && ov.p) {
             var t0 = _isNum(ad.tStart) ? ad.tStart : 0;
             out.data.overlay = { t: ov.t.map(function (x) { return x + t0; }), p: ov.p };
@@ -1437,8 +1438,14 @@ function _buildTransient(plotKey, entry, ds, st) {
     return out;
 }
 
+// the rates of a plot in the unit of the well (6.4: the axis said STB/d for a gas well too)
+function _rateOpts(ds) {
+    var f = (_getWell(ds) || {}).fluid;
+    return f === 'gas' ? { rateUnit: 'Mscf/d' } : f === 'water' ? { rateUnit: 'bbl/d', volumeUnit: 'bbl' } : {};
+}
 function _buildDecline(plotKey, entry, ds, st) {
-    var out = { plotKey: plotKey, data: null, opts: { timeUnit: 'd', xLabel: 'Time (days)' }, error: null };
+    var out = { plotKey: plotKey, data: null, opts: Object.assign({ timeUnit: 'd', xLabel: 'Time (days)' }, _rateOpts(ds)), error: null };
+    if (plotKey === 'rateCum' || plotKey === 'typeCurve') delete out.opts.xLabel;      // their axis is not a time: cumulative production, tD = Di·t
     if (!ds.q) { out.error = 'This plot needs rate data (q).'; return out; }
     out.data = { t: _daysOf(ds), q: _arr(ds.q), p: ds.p || null };
     var m = _MODELS()[st.model];
@@ -2472,7 +2479,7 @@ function _drawParamPreview(units) {
             var rc = PRiSM_evalModelCurve(st.model, st.params, {});
             if (!rc) throw new Error('model evaluation failed');
             var data = (_hasData(ds) && ds.q) ? { t: _daysOf(ds), q: _arr(ds.q), overlay: { t: rc.t, q: rc.q } } : { t: rc.t, q: rc.q };
-            _plotInto(canvas, 'PRiSM_plot_rate_time_loglog', data, { hover: true, dragZoom: true, showLegend: true, timeUnit: 'd', xLabel: 'Time (days)', title: 'Model preview — ' + PRiSM_modelDisplayName(st.model) });
+            _plotInto(canvas, 'PRiSM_plot_rate_time_loglog', data, Object.assign({ hover: true, dragZoom: true, showLegend: true, timeUnit: 'd', xLabel: 'Time (days)', title: 'Model preview — ' + PRiSM_modelDisplayName(st.model) }, _rateOpts(ds)));
             if (note) note.textContent = 'Rate model over ' + _fmt(rc.t[0], 3) + '–' + _fmt(rc.t[rc.t.length - 1], 4) + ' days.';
             return;
         }
@@ -3007,9 +3014,10 @@ function _fitCell(r, fit) {
     var v = r.phys ? (fit.phys || {})[r.key] : (fit.params || {})[r.key];
     if (r.key === 'pi' && !_isNum(v)) v = (fit.phys || {}).pi;
     if (!_isNum(v)) return '<span class="prism-dim">—</span>';
-    var ci = _ciText(r.key, (fit.ci95 || {})[r.key], v), open = (fit.identifiable || {})[r.key] === false;
+    var ci = _ciText(r.key, (fit.ci95 || {})[r.key], v), open = (fit.identifiable || {})[r.key] === false, lim = (fit.atLimit || {})[r.key];
     return '<b class="prism-num">' + _esc(r.phys ? _fmtPhys(r.key, v) : _fmt(v, 4)) + '</b>' + (ci !== '—' ? ' <span class="prism-num prism-dim">' + _esc(ci.replace('± ', '±')) + '</span>' : '') +
-        (open ? '<div class="prism-warn" title="not identifiable: the data do not determine this value">not determined</div>' : '');
+        (lim ? '<div class="prism-dim" title="The best fit ends at this limit. The ranges of the other parameters hold for this value">at its limit (' + _esc(lim) + ')</div>'
+             : open ? '<div class="prism-warn" title="not identifiable: the data do not determine this value">not determined</div>' : '');
 }
 function _fitTableHTML(rows, fit) {
     var st = _st(), old = !!(fit && fit.stale);
@@ -3143,7 +3151,7 @@ function _drawRegressPlots() {
         var rc = PRiSM_evalModelCurve(st.model, st.params, {});
         var days = _daysOf(ds);
         _plotInto(c1, 'PRiSM_plot_rate_time_loglog', { t: days, q: _arr(ds.q), overlay: rc ? { t: rc.t, q: rc.q } : null },
-            Object.assign({ timeUnit: 'd', xLabel: 'Time (days)', title: 'Rate and model' }, small));
+            Object.assign({ timeUnit: 'd', xLabel: 'Time (days)', title: 'Rate and model' }, _rateOpts(ds), small));
         var qm = null;
         try { qm = _arr(entry.pd(days.map(function (x) { return x > 0 ? x : 1e-6; }), st.params)); } catch (e) { qm = null; }
         if (qm && c2) {

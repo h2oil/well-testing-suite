@@ -209,7 +209,7 @@ module.exports = [
       t.inputs.forEach((i) => { if (i.id && !/^prism_(dca_boot|dfit_rail_bar)$/.test(i.id) && !used.has(t.id + '/' + i.id)) bad.push(t.id + ': #' + i.id + ' is in no view'); }); });
     none(bad); assert.ok(used.size > 150, used.size + ' controls compared');
   } },
-  { name: 'HP9 rate data and DFIT: the worked examples, the numbers of the help are on the page', wp: WP, integration: true, timeoutMs: 400000, async run(app, assert) {
+  { name: 'HP9 rate data and DFIT: the worked examples, the numbers of the help are on the page', wp: WP, integration: true, timeoutMs: 400000, async run(app, assert, ctx) {
     const W = app.win, bad = [], page = () => shownText(app.el('prism_main'), true), rail = () => shownText(app.el('prism_railwrap'), true), help = (id) => JSON.stringify(topic(app, id));
     const same = (id, pg, pairs) => pairs.forEach((p) => { const [h, g] = Array.isArray(p) ? p : [p, p]; if (help(id).indexOf(h) === -1) bad.push(id + ': the help does not say "' + h + '"'); if (pg.indexOf(g) === -1) bad.push(id + ': the page does not say "' + g + '": ' + pg.slice(0, 160)); });
     const until = async (f) => { for (let i = 0; i < 1500 && !f(); i++) { app.flush(20); await new Promise((r) => setImmediate(r)); } app.flush(200); return f(); };
@@ -230,14 +230,16 @@ module.exports = [
     same('dfit-data', rail(), ['7,599', '7,003', '0.700', ['596 psi', '596'], '0.898', '4,496', ['grade B', 'Grade B']]);
     openView(app, 1, 'dfit-triage'); same('dfit-triage', page(), [['Grade B', 'grade B'], 'caution', ['3.30 times', '3.30 times'], ['11 passed', '11 passed'], ['9 without data', '9 without data'], ['1.6 minutes', '1.6 min']]);
     openView(app, 2, 'dfit-isip'); same('dfit-isip', page(), ['7,599.1', '7,599.0', '7,601.3']); openView(app, 2, 'dfit-hammer'); same('dfit-isip', page(), ['9.084', '10,308', '10,000', ['207 psi where 58', '58 / 207']]);
-    openView(app, 2, 'dfit-steps'); same('dfit-steps', page(), ['7,601.3', '1.47', '140', '9.5 / 11.8 / 14.9']);
+    openView(app, 2, 'dfit-steps'); same('dfit-steps', page(), ['7,601.3', '1.47', '140', '9.8 / 12.2 / 15.4']);      // 9.5 / 11.8 / 14.9 until 6.4: 0.40 in holes with C_d 0.62 whatever was typed, the example has 0.60
     openView(app, 3, 'dfit-closure'); same('dfit-closure', page(), [['7,003 psia', '7,003 psia'], '0.700 psi/ft', '97 % right on 101', '6,855', '7,046']);
     openView(app, 3, 'dfit-whatif'); set('prism_dfit_whatif_p', '6900'); app.click('prism_dfit_whatif_go'); app.flush(300); same('dfit-closure', page(), [['699 instead', '699'], '112.1', '1.16']); app.click('prism_dfit_whatif_clear'); app.flush(300); openView(app, 4, 'dfit-unc'); assert.match(page(), /The uncertainty runs with the full ▶ Analyse/); await analyse(app);      // a quick change runs no draws, as the help says
     openView(app, 3, 'dfit-type'); same('dfit-type', page(), ['0.84', '0.66', '0.979', '1.002']); openView(app, 3, 'dfit-size'); same('dfit-size', page(), [['596 psi', '596'], '0.896', '17.91', '5.696', '131.4', '0.112', '1.79e-4', '115.7 ft']);
     openView(app, 4, 'dfit-aca'); same('dfit-aca', page(), ['4,496', ['4,491 to 4,721', '4,491 – 4,721'], ['0.00143 and 0.0334', '0.00143 – 0.0334']]);
     openView(app, 4, 'dfit-unc'); same('dfit-unc', page(), [['6,998 / 7,002 / 7,007', '6,998 7,002 7,007'], ['4,493 / 4,496 / 4,643', '4,493 4,496 4,643'], ['72.8 / 110 / 163', '72.75 110.4 162.7']]);
-    openView(app, 4, 'dfit-leakoff'); app.click('prism_dfit_lk_sim'); await until(() => /0\.586/.test(page())); same('dfit-leakoff', page(), ['0.586', '0.0701', '5.12', '133.8']); same('dfit-sandbox', page(), ['5.12', '133.8']); app.select('prism_dfit_lk_preset', 'falloff'); app.click('prism_dfit_lk_fit'); await until(() => app.el('prism_dfit_lk_fit_tbl')); same('dfit-leakoff', page(), ['6,877', ['5,764 to 7,991', '5,764 – 7,991']]);
-    set('prism_dfit_sb_V', '50'); app.click('prism_dfit_lk_sim'); await until(() => /251\.8/.test(page())); same('dfit-sandbox', page(), ['5.74', '251.8']);
+    // the model takes the values of the test (until 6.4 it was the example of the engine, whatever was loaded: 0.586, 0.0701, 5.12 h, 133.8 ft, fit 6,877)
+    openView(app, 4, 'dfit-leakoff'); same('dfit-leakoff', page(), ['0.639', '0.0620', '6.32', '132.9']); assert.strictEqual(app.el('prism_dfit_sb_V').value, '26.9'); app.select('prism_dfit_lk_preset', 'full'); app.click('prism_dfit_lk_fit'); await until(() => app.el('prism_dfit_lk_fit_tbl')); same('dfit-leakoff', page(), ['7,039', ['7,005 to 7,073', '7,005 – 7,073']]);
+    // the sandbox without a record keeps typical values
+    { const two = ctx.loadApp(), say = () => shownText(two.el('prism_main'), true), sim = (v) => { two.input('prism_dfit_sb_V', v); two.change('prism_dfit_sb_V', v); two.click('prism_dfit_lk_sim'); two.flush(300); }; two.openPRiSM(); two.flush(200); two.select('prism_testtype', 'dfit'); two.flush(300); openView(two, 4, 'dfit-leakoff'); sim('25'); same('dfit-sandbox', say(), ['5.12', '133.8']); sim('50'); same('dfit-sandbox', say(), ['5.74', '251.8']); }
     // the results column and Send to
     app.click('prism_dfit_rail_copy'); app.flush(60); let ask = ''; W.confirm = (m) => { ask = m; return false; }; W.PRiSM_modeExt.dfit.sendTo()[0].run(); same('dfit-report', ask, [['tp 0.0915', 'tp = 0.0915'], ['7,599.09', 'pwf0 = 7,599.09'], ['4,495.63', 'pi = 4,495.62'], ['B 1,', 'B = 1.0'], 'infiniteFrac']);
     const sheet = W.PRiSM_dfit_fracSheet(W.PRiSM_state._dfitRun); if (sheet && sheet.csv) same('dfit-report', sheet.csv, ['6997.7', '7002.63', ['7006.95', '7006.95'], ['0.0001445', '0.0001445'], ['0.0001792', '0.0001791'], ['0.0003229', '0.0003228']]); else bad.push('dfit-report: no sheet');

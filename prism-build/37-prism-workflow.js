@@ -2465,6 +2465,7 @@
         var adLine = ad && ad.ok
             ? fmt(ad.n) + ' points · Δt ' + fmt(ad.t[0], 2) + '–' + fmt(ad.t[ad.t.length - 1], 3) + ' h · ' +
               esc(ad.testType || '') + ' · p_ref ' + fmt(ad.pseudo && isNum(ad.pRefPressure) ? ad.pRefPressure : ad.pRef, 5) + ' psia (' + esc(ad.pRefSource || '?') + ')'
+            : G.PRiSM && G.PRiSM.mode === 'decline' ? 'Needs at least 3 pressures in one flow period. The decline is fitted to the rates and does not use this preview.'
             : esc((ad && ad.reason) || 'Nothing to analyse in this period.');
 
         host.innerHTML =

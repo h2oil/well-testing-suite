@@ -17,6 +17,10 @@ module.exports = [
   { route: 'project', at: /^project\.prism\.interp\.(narrative|confidence)/, section: '4.3', reason: 'the same sentence in the saved interpretation' },
   { route: 'project', at: /^project\.(prism|storage\.keys\.wts_prism_state)\.(tab|step|periodFlags|branches)/, section: '4.3', reason: 'the tool opens every small tab of the new page and none of the old one, which has none: the last one stays open, and looking at Flow periods and Saved fits leaves their empty lists, as in the old page' },
   { route: 'project', at: /^project\.(prism|storage\.keys\.wts_prism_state)\.dfit\.(sandbox|report)$/, section: '4.3', reason: 'the tool opens Leak-off model and Report of a DFIT on the new page only (small tabs of the kit); both write their defaults when they are shown, as in the old page' },
+  // lane N, corrected statements (tests/prism-numbers64.test.js): the report of a decline
+  { route: 'prism', at: /^exports\.(pdf|copy|json|report)\./, text: /\d–[\d,]+ h/, section: '4.3', reason: 'the fit window of a decline is given in hours like the strip and the analysed period; until 6.3 the days of the fit stood there with the unit h (1.00–1795 h for 24.0–43070 h)' },
+  { route: 'prism', at: /^exports\.(pdf|copy|json|report)\./, text: /Model parameters/, section: '4.3', reason: 'q_i, D_i and b of a decline are in STB/d and 1/day, so the heading no longer calls them dimensionless; for a pressure model it is as before' },
+  { route: 'prism', at: /^exports\.(json|report)\./, text: /Time \(days\)|Cumulative production \(STB\)/, section: '4.3', reason: 'the horizontal axis of the rate against cumulative production is barrels; it was named "Time (days)"' },
   // ── schematic ──
   // the page as it is read (fields and lines in sight), nothing else: report, record, CSV, JSON, run hashes and project file stay equal
   { route: 'schematic', at: /^page(\.|:)/, reason: 'new page: Well data and Report are tabs, the six tiles became the facts line and the checks, tools stand in menus', section: '4.2' },

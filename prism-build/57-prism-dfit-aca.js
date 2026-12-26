@@ -2195,6 +2195,7 @@
     var PROV = 'provisional — not yet calibrated';
     function _cal() { var c = G.PRiSM_dfit_cal; return (c && c.calibrated === true) ? c : null; }
     function _clCal(mode, l) { var c = _cal(), h = c && c.hitRate && c.hitRate[mode] && c.hitRate[mode][l]; return !!(h && h.met === true && h.target != null); }
+    function _clOk(cl) { return !cl.userVote && _clCal(cl.mode, cl.label); }      // the benchmark has no value set by hand in it
     function _kCal(kind) { var c = _cal(); return !!(c && c.labels && c.labels[kind] === true); }
     function _pl(l, ok) { return (l && l !== 'not-estimable' && !ok) ? l + ', provisional' : l; }
     function _plLong(l, ok) { return (l && l !== 'not-estimable' && !ok) ? l + ', ' + PROV : l; }
@@ -2202,8 +2203,9 @@
     function _closureOf(run) {
         var c = run.consensus || run.consensusLite || {};
         return { mode: c.mode || 'none', value: fin(c.value) ? c.value : null, range: c.range || null, label: run.consensus ? run.consensus.confidence : 'low',
-                 families: c.families || {}, preferred: run.consensus ? run.consensus.preferred : null };
+                 families: c.families || {}, preferred: run.consensus ? run.consensus.preferred : null, userVote: c.userVote || null };
     }
+    function _counts(p) { return !!(p.vote && !p.replaced && !p.refused); }
     function _localGrade(run) {
         var tri = run.triage, cl = _closureOf(run), aca = run.aca && run.aca.ok !== false ? run.aca : null, why = [];
         var light = tri && tri.light ? tri.light : null, piL = aca && aca.pi ? aca.pi.label : null;
@@ -2243,11 +2245,11 @@
             }
             var piBr = aca && aca.pi && fin(aca.pi.hi) && fin(aca.pi.lo) ? ' [' + fmt(aca.pi.lo, 0) + '–' + fmt(aca.pi.hi, 0) + ']' : '';
             var piTxt = aca && aca.pi ? 'p_i ' + fmt(aca.pi.value, 0) + ' psia' + piBr + (aca.pi.label ? ' (' + _pl(aca.pi.label, _kCal('pi')) + ')' : '') : 'p_i not available';
-            var keyLine = cl.mode === 'single' ? 'DFIT · closure ' + fmt(cl.value, 0) + ' psia (single, ' + _pl(cl.label, _clCal(cl.mode, cl.label)) + ') · ' + piTxt
-                : cl.mode === 'range' ? 'DFIT · closure range ' + fmt(cl.range.lo, 0) + '–' + fmt(cl.range.hi, 0) + ' psia (medians ' + fmt(cl.range.medians ? cl.range.medians.low : null, 0) + ' / ' + fmt(cl.range.medians ? cl.range.medians.high : null, 0) + '; ' + _pl(cl.label, _clCal(cl.mode, cl.label)) + ') · ' + piTxt
+            var keyLine = cl.mode === 'single' ? 'DFIT · closure ' + fmt(cl.value, 0) + ' psia (single, ' + _pl(cl.label, _clOk(cl)) + ') · ' + piTxt
+                : cl.mode === 'range' ? 'DFIT · closure range ' + fmt(cl.range.lo, 0) + '–' + fmt(cl.range.hi, 0) + ' psia (medians ' + fmt(cl.range.medians ? cl.range.medians.low : null, 0) + ' / ' + fmt(cl.range.medians ? cl.range.medians.high : null, 0) + '; ' + _pl(cl.label, _clOk(cl)) + ') · ' + piTxt
                 : 'DFIT · closure not estimable · ' + piTxt;
             var keyRows = [
-                ['Closure', cl.mode === 'single' ? fmt(cl.value, 0) + ' psia (single, ' + _plLong(cl.label, _clCal(cl.mode, cl.label)) + ')' : cl.mode === 'range' ? fmt(cl.range.lo, 0) + '–' + fmt(cl.range.hi, 0) + ' psia (range, ' + _plLong(cl.label, _clCal(cl.mode, cl.label)) + ')' : 'not estimable'],
+                ['Closure', cl.mode === 'single' ? fmt(cl.value, 0) + ' psia (single, ' + _plLong(cl.label, _clOk(cl)) + ')' : cl.mode === 'range' ? fmt(cl.range.lo, 0) + '–' + fmt(cl.range.hi, 0) + ' psia (range, ' + _plLong(cl.label, _clOk(cl)) + ')' : 'not estimable'],
                 ['ISIP', isip ? fmt(isip.value, 0) + ' psia' : '–'],
                 ['Net pressure', ch && fin(ch.pn) ? fmt(ch.pn, 0) + ' psi' : (cl.mode === 'range' ? 'per family (range mode)' : '–')],
                 ['p_i', aca && aca.pi ? fmt(aca.pi.value, 0) + ' psia (' + _plLong(aca.pi.label, _kCal('pi')) + ')' : '–'],
@@ -2281,8 +2283,8 @@
                     }
                     s1.blocks.push({ kind: 'notes', text: _txt(UNC_PROV + '.') });
                 }
-                var vl = cl.mode === 'single' ? (cl.label === 'high' && _clCal('single', 'high') ? 'ok' : 'warn') : cl.mode === 'range' ? 'warn' : 'bad';
-                var vt = cl.mode === 'single' ? '✓ Closure ' + fmt(cl.value, 0) + ' psia (single, ' + _plLong(cl.label, _clCal(cl.mode, cl.label)) + ').'
+                var vl = cl.mode === 'single' ? (cl.label === 'high' && _clOk(cl) ? 'ok' : 'warn') : cl.mode === 'range' ? 'warn' : 'bad';
+                var vt = cl.mode === 'single' ? '✓ Closure ' + fmt(cl.value, 0) + ' psia (single, ' + _plLong(cl.label, _clOk(cl)) + ').'
                     : cl.mode === 'range' ? '⚠ Closure is a range ' + fmt(cl.range.lo, 0) + '–' + fmt(cl.range.hi, 0) + ' psia: every closure-dependent value is given per family.'
                     : '✗ No closure can be estimated from this falloff.';
                 if (vl !== 'ok' && cl.mode === 'single') vt = '⚠' + vt.slice(1);
@@ -2293,7 +2295,7 @@
                 var s2 = sec('dfit-board', 'Closure board', 11), tbB = { kind: 'table', head: ['Method', 'Family', 'Vote', 'Closure (psia)', 'P10', 'P90', 'Ev.'], ev: true, rows: [] };
                 s2.blocks.push(tbB);
                 run.picks.forEach(function (p, i) {
-                    tbB.rows.push([p.method, p.family, p.vote ? 'yes' : 'no', rnd(p.p, 0), p.band ? rnd(p.band.p10, 0) : null, p.band ? rnd(p.band.p90, 0) : null, _evOk(EVI, p.ev).join(' ')]);
+                    tbB.rows.push([p.method, p.family, _counts(p) ? 'yes' : 'no', rnd(p.p, 0), p.band ? rnd(p.band.p10, 0) : null, p.band ? rnd(p.band.p90, 0) : null, _evOk(EVI, p.ev).join(' ')]);
                     if (fin(p.p)) q(s2, 0, tbB.rows.length - 1, 3, 'picks[' + i + '].p', 0, 'pick ' + p.method);
                 });
                 if (run.consensus && run.consensus.counterfactual && run.consensus.counterfactual.text) s2.blocks.push({ kind: 'notes', text: _txt(run.consensus.counterfactual.text) });
@@ -2495,11 +2497,11 @@
             L.push('# EVENTS');
             L.push('# pump start h: ' + fmtSig(ev.tStart, 9) + '; breakdown h: ' + fmtSig(ev.tb, 9) + '; shut-in h: ' + fmtSig(ev.ts, 9) + '; Vi bbl: ' + fmtSig(ev.Vi, 6) + '; Vi* bbl: ' + fmtSig(ev.ViStar, 6) + '; tp h: ' + (ev.tp ? fmtSig(ev.tp.pump, 6) : '–'));
             L.push('# PICKS');
-            (run.picks || []).forEach(function (p) { L.push('# ' + p.method + ' (' + p.family + (p.vote ? ', votes' : '') + '): ' + fmt(p.p, 1) + ' psia at G ' + fmt(p.G, 3) + (p.band ? '; P10–P90 ' + fmt(p.band.p10, 1) + '–' + fmt(p.band.p90, 1) : '')); });
+            (run.picks || []).forEach(function (p) { L.push('# ' + p.method + ' (' + p.family + (_counts(p) ? ', votes' : '') + '): ' + fmt(p.p, 1) + ' psia at G ' + fmt(p.G, 3) + (p.band ? '; P10–P90 ' + fmt(p.band.p10, 1) + '–' + fmt(p.band.p90, 1) : '')); });
             if (run.isip && fin(run.isip.value)) L.push('# ISIP: ' + fmt(run.isip.value, 1) + ' psia (spread ' + fmt(run.isip.spread, 1) + ' psi, ' + _pl(run.isip.confidence, _kCal('isip')) + ')');
             L.push('# CLOSURE');
-            L.push('# ' + (cl.mode === 'single' ? 'single ' + fmt(cl.value, 1) + ' psia (' + _pl(cl.label, _clCal(cl.mode, cl.label)) + ')' : cl.mode === 'range' ? 'range ' + fmt(cl.range.lo, 1) + '–' + fmt(cl.range.hi, 1) + ' psia (' + _pl(cl.label, _clCal(cl.mode, cl.label)) + ')' : 'not estimable'));
-            if (_clCal(cl.mode, cl.label)) { var hr0 = _cal().hitRate[cl.mode][cl.label]; L.push('# labels: closure label calibrated on the synthetic benchmark (' + Math.round(100 * hr0.p) + ' % right on ' + hr0.n + ' ' + cl.mode + ' cases); ISIP and p_i labels and the grade are rule labels, ' + PROV); }
+            L.push('# ' + (cl.mode === 'single' ? 'single ' + fmt(cl.value, 1) + ' psia (' + _pl(cl.label, _clOk(cl)) + ')' : cl.mode === 'range' ? 'range ' + fmt(cl.range.lo, 1) + '–' + fmt(cl.range.hi, 1) + ' psia (' + _pl(cl.label, _clOk(cl)) + ')' : 'not estimable'));
+            if (_clOk(cl)) { var hr0 = _cal().hitRate[cl.mode][cl.label]; L.push('# labels: closure label calibrated on the synthetic benchmark (' + Math.round(100 * hr0.p) + ' % right on ' + hr0.n + ' ' + cl.mode + ' cases); ISIP and p_i labels and the grade are rule labels, ' + PROV); }
             else L.push('# labels: rule labels, ' + PROV);
             if (run.classification && run.classification.ok !== false && run.classification.type) L.push('# leak-off type: ' + _typeTxt(run.classification));
             (arrOk(tpl.log) ? tpl.log : []).forEach(function (e) { L.push('# log ' + e.seq + ' ' + (e.at || '') + ' ' + (e.who || '') + ': ' + e.item + ' ' + _logVal(e.old) + ' → ' + _logVal(e.new) + (e.reason ? ' (' + String(e.reason).replace(/[\r\n]+/g, ' ') + ')' : '')); });
@@ -2740,6 +2742,7 @@
                 triage: run.triage && run.triage.light ? run.triage.light : null, grade: run.grade && run.grade.letter ? run.grade.letter : null,
                 unc: { seed: unc ? unc.seed : (fin(run.seed) ? run.seed : 1), n: unc ? unc.n : 0 }, gdpdgN: { x: gx, y: gy }
             };
+            if (cl.userVote) s.closure.userVote = cl.userVote;
             if (s.isip.value != null && s.isip.spread == null) s.isip.spread = 0;
             var o = {}; RESULT_KEYS.forEach(function (kk) { o[kk] = s[kk]; });
             s.resultHash = hashOf(o, 'display').h;
@@ -2841,7 +2844,7 @@
                 try { d = G.PRiSM_dfit_derivs(r.prep, r.events, dO); } catch (e) { d = null; }
                 if (!d || d.ok === false) { rows.push({ alpha: al, ok: false }); return; }
                 var pk = null;
-                try { pk = G.PRiSM_dfit_closurePicks(d, { ramps: P.extra.ramps, lkFit: P.opts.lkFit || null, user: {}, events: r.events, isip: r.isip, inputs: P.inputs, well: P.well }); } catch (e2) { pk = null; }
+                try { pk = G.PRiSM_dfit_closurePicks(d, { ramps: P.extra.ramps, lkFit: P.opts.lkFit || null, user: _userVote(P), events: r.events, isip: r.isip, inputs: P.inputs, well: P.well }); } catch (e2) { pk = null; }
                 try { cl = arrOk(pk) ? G.PRiSM_dfit_consensusLite(pk, d, _ctxOf(P)) : null; } catch (e3) { cl = null; }
                 if (!cl || cl.mode === 'none') { rows.push({ alpha: al, ok: false }); return; }
             }
@@ -2899,6 +2902,27 @@
                 ' G-decade (under ' + SHORT_DEC + '): the closure may be an artefact of the α choice. The label is capped at low and is not calibrated.'), ['C1']));
         }
     }
+    // Plan 3.0: a closure set by hand as F1, F2 or F4 is the member of that family and votes. Set without a family, or one end of a range
+    // ("Use the F1 end"), it replaces the closure used and the rules stay as they are. (Until 6.4 the marks of the plots were passed here,
+    // so no closure set by hand ever voted.)
+    function _userVote(P) {
+        var c = P.picks && P.picks.closure;
+        return c && c.mode === 'user' && fin(c.p) && /^F[124]$/.test(String(c.family || '')) ? { p: c.p, dt: c.dt, family: c.family, reason: c.reason } : null;
+    }
+    // the method whose place a closure set by hand takes no longer counts; one outside the bounds of the test does not count itself. These two
+    // marks are for the tables only, the engine goes by its own rule (one voting member per family, a value set by hand first)
+    function _handTakes(P) {
+        var ps = P.run.picks || [], u = ps.filter(function (p) { return p && p.method === 'user'; })[0];
+        if (u && !u.admissible) u.refused = true;
+        else if (u) ps.forEach(function (p) { if (p !== u && p.family === u.family && p.vote) p.replaced = true; });
+    }
+    function _handVoted(P) {
+        var c = P.run.consensus, q = P.run.consensusLite, u = (P.run.picks || []).filter(function (p) { return p && p.method === 'user' && _counts(p); })[0];
+        if (u && q && q.ok !== false) q.userVote = u.family;      // the quick update shows this one
+        if (!u || !c || c.ok === false) return;
+        c.userVote = u.family; c.calibrated = false; c.hitRate = null;
+        c.label = c.confidence + ' (provisional — a closure set by hand counts as ' + u.family + ')';
+    }
     function _ctxOf(P) { var r = P.run; return { events: r.events, isip: r.isip, inputs: P.inputs, well: P.well, prep: r.prep, user: P.picks.closure, ramps: P.extra.ramps, lkFit: P.opts.lkFit || null }; }
     var STAGES = [
         { id: 'prepare', fn: function (P) {
@@ -2938,9 +2962,10 @@
             // step tests first: the step-down coefficients {b, β} seed the friction bleed-off term of the water-hammer fit
             if (ev && arrOk(ev.steps)) {
                 var down = ev.steps.filter(function (s) { return s.dir === 'down'; }), up = ev.steps.filter(function (s) { return s.dir === 'up'; });
-                if (down.length >= 3) P.extra.stepDown = _wb('stepDown', [down.map(function (s) { return { q: s.q, p: s.pSettled, n: s.n, t: s.t1 }; }), { beta: 0.5, drift: true, perfs: I.perfs, rhoPpg: I.fluid && I.fluid.rhoPpg }], P.W);
+                if (down.length >= 3) P.extra.stepDown = _wb('stepDown', [down.map(function (s) { return { q: s.q, p: s.pSettled, n: s.n, t: s.t1 }; }), { beta: 0.5, drift: true, perfs: I.perfs, cdMean: I.perfs && I.perfs.cd, rhoPpg: I.fluid && I.fluid.rhoPpg }], P.W);
                 if (up.length >= 3) P.extra.stepRate = _wb('stepRate', [up.map(function (s) { return { q: s.q, t0: s.t0, t1: s.t1 }; }), { seed: r.seed, t: r.prep.t, p: r.prep.pw }], P.W);
             }
+            r.stepDown = P.extra.stepDown || null; r.stepRate = P.extra.stepRate || null;      // Step tests of the page shows these
             // integration: hammerQuick gets the wellbore column, the shut-in rate, V_w·c_w and tp, and the step-down {b, β, q_t} (or
             // fitBleed:true when there is no step-down), so the wave ISIP can be accepted under §4.4 instead of being an upper estimate;
             // the valve closing time comes from the dataset metadata when the logger recorded it
@@ -2989,19 +3014,20 @@
             var r = P.run, dO = {}; for (var k in P.dOpts) dO[k] = P.dOpts[k];
             if (r.isip && fin(r.isip.value)) { dO.isip = r.isip.value; r.derivs = _call('PRiSM_dfit_derivs', [r.prep, r.events, dO], P.W, 'DERIVS_FAILED'); r.counts.refits++; }
             else r.derivs = P.d0;
-            var pk = _call('PRiSM_dfit_closurePicks', [r.derivs, { ramps: P.extra.ramps, lkFit: P.opts.lkFit || null, user: P.picks.user || {}, events: r.events, isip: r.isip, inputs: P.inputs, well: P.well }], P.W, 'PICKS_FAILED');
-            r.picks = arrOk(pk) ? pk : [];
+            var pk = _call('PRiSM_dfit_closurePicks', [r.derivs, { ramps: P.extra.ramps, lkFit: P.opts.lkFit || null, user: _userVote(P), events: r.events, isip: r.isip, inputs: P.inputs, well: P.well }], P.W, 'PICKS_FAILED');
+            r.picks = arrOk(pk) ? pk : []; _handTakes(P);
             r.consensusLite = _call('PRiSM_dfit_consensusLite', [r.picks, r.derivs, _ctxOf(P)], P.W, 'CONSENSUS_FAILED');
+            _handVoted(P);
         } },
         { id: 'consensus', skipFast: true, job: true, fn: function (P) {
             var r = P.run, c = _call('PRiSM_dfit_consensus', [r.picks, r.derivs, _ctxOf(P)], P.W, 'CONSENSUS_FAILED');
             r.consensus = c && c.ok !== false ? c : null;
-            _alphaCheck(P);
+            _alphaCheck(P); _handVoted(P);
         }, start: function (P) {
             var r = P.run;
             if (!realFn(G.PRiSM_dfit_consensusJob)) return null;
             try { return G.PRiSM_dfit_consensusJob(r.picks, r.derivs, _ctxOf(P)); } catch (e) { return null; }
-        }, finish: function (P, res) { P.run.consensus = res && res.ok !== false ? res : null; if (res && res.ok === false) P.W.push(W('CONSENSUS_FAILED', 'warn', 'consensus: ' + (res.errors && res.errors[0] || res.code), [])); _alphaCheck(P); } },
+        }, finish: function (P, res) { P.run.consensus = res && res.ok !== false ? res : null; if (res && res.ok === false) P.W.push(W('CONSENSUS_FAILED', 'warn', 'consensus: ' + (res.errors && res.errors[0] || res.code), [])); _alphaCheck(P); _handVoted(P); } },
         { id: 'frac', fn: function (P) {
             var r = P.run, c = r.consensus || (r.consensusLite && r.consensusLite.ok !== false ? r.consensusLite : null) || {}, uc = P.picks.closure, fams = c.families || {};
             var pc = null, fam = null, method = 'consensus';
