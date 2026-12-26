@@ -666,9 +666,15 @@
 
     // ── the form of the page (6.6: WTS_pageKit, docs/UI-PLAN.md chapter 5) ──
     var _last = null;                                  // the last result, for the answers
+    var _strip = null;                                 // the line of equipment on the screen (23-esd-hipilot.js); the drawing itself stays for the report
+    function _drawStrip(i, r) {
+        if (!_strip) return; var bad = r.protection_status === 'red' ? 'bad' : 'ok', ro = isFinite(i.ro_size_64ths) && i.ro_size_64ths > 0;
+        _strip.innerHTML = G.WTS_flowLine.html([{ name: 'Separator', sub: _u(i.sepDesignPressure_psig, 'pressureG', 0, 'psig') }, { name: 'LCV', sub: i.lcv_size_in + ' in' }, { name: 'RO', sub: ro ? i.ro_size_64ths.toFixed(0) + '/64 in' : 'none', st: r.ro_required ? bad : null }, { name: 'Tank', sub: _u(i.tank_design_pressure_psig, 'pressureG', 0, 'psig'), st: bad }, { name: 'Vent', sub: i.vent_NPS + ' in' }],
+            'Gas that blows by the LCV goes through the RO into the tank and leaves through the vent.', 60);
+    }
     var CSS = '.main:is([data-w=xl],[data-w=l],[data-w=m]) #wts_ll_results{display:flex;flex-wrap:wrap;gap:0 8px;align-items:flex-start}.main:is([data-w=xl],[data-w=l],[data-w=m]) #wts_ll_results>.card{flex:1 1 250px;min-width:0}.main:is([data-w=xl],[data-w=l],[data-w=m]) #wts_ll_results>.card:first-child{flex:1.7 1 330px}#wts_ll_root .wts-out{display:flex;flex-direction:column}#wts_ll_root .wts-out>.ll-draw{order:3;margin:0!important}#wts_ll_root .ll-draw svg{display:block;margin:0 auto}' +
         '#wts_ll_results .card{display:flex;flex-direction:column;padding:8px 12px}#wts_ll_results .card>*{order:2}#wts_ll_results .card>.card-title{order:0}#wts_ll_results .card>.ll-why{order:1;margin:0 0 6px!important;font-size:12.5px!important;line-height:1.4;border-left:3px solid var(--green)!important}#wts_ll_results .card>.ll-why.ll-red{border-left-color:var(--red)!important;color:var(--red)!important}#wts_ll_results td{padding:3px 0 3px 6px!important}#wts_ll_results td:first-child{padding-left:0!important}.main:is([data-w=xl],[data-w=l],[data-w=m]) #wts_ll_results .card:first-child table:first-of-type td:first-child{white-space:nowrap}#wts_ll_results .card>.ll-why{color:var(--text)!important}' +
-        '.main:is([data-w=xl],[data-w=l]) #wts_ll_root .ll-draw svg{max-height:max(130px,calc(100vh - 560px))}';
+        '#wts_ll_root .fs-host{order:3;padding:8px 0;border:1px solid var(--border);border-radius:8px;background:var(--bg2)}';
     function _css() { if (typeof document === 'undefined' || !document.head || !document.createElement || _$('wts_ll_css')) return; var s = document.createElement('style'); s.id = 'wts_ll_css'; s.textContent = CSS; document.head.appendChild(s); }
     function _mountKit(root) {
         var P = G.WTS_pageKit; if (!P || !root || !root.querySelectorAll) return false; _css();
@@ -692,7 +698,8 @@
                 esdhi: { label: 'ESD Hi-Pilot', hint: 'gas gravity and rate', why: 'Nothing was entered there yet', get: function () { var f = P.saved('esdhi'); return f.wts_esdhi_sg == null ? null : f; }, map: { wts_ll_sg_gas: 'wts_esdhi_sg', wts_ll_q_gas: 'wts_esdhi_q' } } } }
         });
         if (!F) return false; rec.length = 2; F.folds.forEach(function (f) { if (f.api) f.api.sum(); });      // the closed line has room for the two rates only
-        F.res[0].style.marginTop = ''; if (draw && F.out) F.out.insertBefore(draw, F.res[0]);      // the drawing stands first in the report, last on the screen
+        F.res[0].style.marginTop = ''; if (draw && F.out) F.out.insertBefore(draw, F.res[0]);      // the drawing stands first in the report; the screen has the line of equipment, last
+        _strip = G.WTS_flowLine && draw ? G.WTS_flowLine.host(draw) : null;
         return true;
     }
 
@@ -756,9 +763,9 @@
             + '<polygon points="45,110 ' + (45 + Math.min(220, fl.x_ft * 4)) + ',' + (120 - Math.min(80, fl.y_ft * 3)) + ' '
             +    (45 + Math.min(220, fl.x_ft * 4)) + ',' + (120 - Math.min(80, fl.y_ft * 3) + 20) + ' 45,118" '
             +    'fill="rgba(248,81,73,0.25)" stroke="#f85149" stroke-width="1"/>'
-            + '<text x="60"  y="135" fill="#8b949e" font-size="9">x = '  + lenU(fl.x_ft) + '</text>'
-            + '<text x="170" y="40"  fill="#8b949e" font-size="9">y = '  + lenU(fl.y_ft) + '</text>'
-            + '<text x="170" y="55"  fill="#8b949e" font-size="9">s = '  + lenU(fl.s_ft) + '</text>'
+            + '<text x="60"  y="134" fill="#8b949e" font-size="12">x = '  + lenU(fl.x_ft) + '</text>'
+            + '<text x="170" y="18"  fill="#8b949e" font-size="12">y = '  + lenU(fl.y_ft) + '</text>'
+            + '<text x="170" y="34"  fill="#8b949e" font-size="12">s = '  + lenU(fl.s_ft) + '</text>'
             + '</svg>';
 
         var html = ''
@@ -817,6 +824,7 @@
 
         var out = _$('wts_ll_results');
         if (out) out.innerHTML = html;
+        _drawStrip(inputs, r);
     }
 
     // ────────────────────────────────────────────────────────────

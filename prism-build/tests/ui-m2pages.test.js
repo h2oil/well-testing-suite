@@ -6,6 +6,7 @@
 //   MP5  the pilots: a location brings its values, Undo brings the own ones back, also after two locations; PASS and FAIL stand first and are never folded
 //   MP6  Liquid Line: protected or not, known numbers; fields without effect stand apart and change no result
 //   MP7  Choke Conversions: a press on a size fills the three fields, Undo; Choke Flow Rates: the rows of the bean in use, an error in the gas leaves the oil
+//   MP9  the line of equipment: chosen section with both pressures, taps of the lo-pilot, orifice and tank by the verdict; whose numbers a preset shows; the drawing stays in the report
 //   MP8  H2S: open flow taken from Gas Deliverability, SO2 sent to Dispersion
 'use strict';
 const F = require('./_ui63-frame'), WP = 'V66M2';
@@ -119,6 +120,19 @@ module.exports = [
       app.win.WTS_state.gasdeliv = { aofCn: 12500 }; take(app, 'h2sroe', 'Gas Deliverability & AOF'); assert.strictEqual(+val(app, 'hs_q'), 12.5);
       const s = app.win.WTS_state.h2sroe.so2, b = app.$('pgk_h2sroe_send'); app.click(b); app.flush(50); const row = Array.from(app.win.document.querySelectorAll('.wts-p .wts-row')).filter((x) => /Dispersion, flare/.test(text(x)))[0]; app.click(row); app.flush(800);
       app.click(app.win.document.querySelector('.wts-take-f .wts-b--main')); app.flush(100); assert.ok(Math.abs(val(app, 'ds_so2') - s.so2_lbhr) < 1e-3 * s.so2_lbhr); assert.ok(Math.abs(val(app, 'ds_h2s') - s.h2s_lbhr) < 1e-3 * s.h2s_lbhr);
+    },
+  },
+  {
+    name: 'MP9 the line of equipment shows the chosen section, its pressures and the verdict; a verdict on preset values says so until one is typed; the drawing stays in the report', wp: WP,
+    run(app, assert) {
+      app.flush(5); const q = (s) => app.$('pgBody').querySelector(s), on = () => text(q('.fs-i.is-on .fs-b')), from = () => text(q('.fs-from'));
+      go(app, 'esdhi'); assert.strictEqual(on(), 'Heater'); assert.strictEqual(text(q('.fs-t')), 'Hi-pilot 112 psigRV 125 psig'); assert.ok(q('.fs-t').classList.contains('is-bad'));
+      assert.ok(/preset "Direct Steam Heater Shell", not of your well/.test(from())); enter(app, 'wts_esdhi_q', 4); assert.strictEqual(from(), ''); assert.ok(q('.fs-t').classList.contains('is-ok')); pick(app, 'wts_esdhi_loc', 'separator_inlet'); assert.strictEqual(on(), 'Separator');
+      assert.ok(q('#wts_esdhi_svg svg') && q('#wts_esdhi_svg').classList.contains('wts-pane-off') && q('.fs-host').classList.contains('rp-skip'));
+      go(app, 'esdlo'); assert.strictEqual(text(q('.fs-p.is-on')), 'PSL C'); assert.ok(/not those of your well/.test(from())); pick(app, 'wts_esdlo_location', 'upstreamChoke'); assert.strictEqual(text(q('.fs-p.is-on')), 'PSL B'); enter(app, 'wts_esdlo_volume', 9000); assert.strictEqual(from(), '');
+      go(app, 'liquidline'); const names = () => Array.from(q('.fs').querySelectorAll('.fs-i'), (x) => text(x)).join(' '); assert.strictEqual(names(), 'Separator1440 psig LCV4 in RO58/64 in Tank50 psig Vent6 in'); assert.strictEqual(app.$('pgBody').querySelectorAll('.fs-i.is-ok').length, 2); enter(app, 'wts_ll_ro_size', 90); assert.strictEqual(app.$('pgBody').querySelectorAll('.fs-i.is-bad').length, 2);
+      go(app, 'choke'); assert.ok(q('#c_res .wts-fold .info-bar'), 'the method is a fold'); pick(app, 'c_ft', 'multi'); assert.ok(app.win._chokeLast.qBasis === 'sub' ? q('#c_res .info-bar') && !q('#c_res .wts-fold .info-bar') : true, 'provisional: its text stays open');
+      go(app, 'chokeperf'); assert.strictEqual(app.$('ck_pws').closest('[data-wts-pane]').getAttribute('data-wts-pane'), 'beanup');
     },
   },
 ];

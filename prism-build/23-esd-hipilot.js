@@ -750,6 +750,39 @@
         _srcLine();
     }
     G.renderESDHiPilot = renderESDHiPilot;
+    // ── the line of equipment on the screen (6.6; also ESD Lo-Pilot and Liquid Line / RO): boxes that go to a second row on a narrow page, letters
+    //    of 11 px everywhere. The drawing of the report stays what it was, out of sight. items: [{name, sub, on, st, top: [lines], tap: {name, on}}] ──
+    var FLOW_CSS = '.fs{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));align-items:end;gap:8px 0;padding:2px 14px 4px;overflow:hidden}.fs-i{display:flex;flex-direction:column;min-width:0;padding:0 5px;font-size:11px;line-height:14px;text-align:center}' +
+        '.fs-b{position:relative;display:block}.fs-b::before{content:"";position:absolute;left:-5px;right:-5px;top:12px;height:3px;background:var(--text3)}.fs-i:first-child .fs-b::before{left:50%}.fs-i:last-child .fs-b::before{right:50%}.fs-i+.fs-i .fs-b::after{content:"";position:absolute;left:-6px;top:9px;border:5px solid transparent;border-left:6px solid var(--text2);border-right:0}' +
+        '.fs-b>b{position:relative;display:block;padding:6px 1px;border:1px solid var(--border);border-radius:5px;background:var(--bg3);color:var(--text);font-weight:600;white-space:nowrap}.fs-i.is-on b{background:var(--accent);border-color:var(--accent);color:#0d1117}.fs-i.is-ok b{border-color:var(--green)}.fs-i.is-bad b{border-color:var(--red);color:var(--red)}.fs-s{color:var(--text2);margin-top:3px;white-space:nowrap;min-height:14px}' +
+        '.fs-t{align-self:center;width:max-content;margin-bottom:9px;padding:3px 6px;border:1px solid var(--blue);border-radius:5px;color:var(--text);position:relative;font-weight:600}.fs-t::after{content:"";position:absolute;left:50%;top:100%;height:9px;border-left:2px dashed var(--blue)}.fs-t.is-ok,.fs-t.is-ok::after{border-color:var(--green)}.fs-t.is-bad,.fs-t.is-bad::after{border-color:var(--red)}' +
+        '.fs-p{align-self:flex-start;margin:0 0 -14px -6px;padding:0 0 16px 4px;border-left:2px solid var(--text2);color:var(--text2);position:relative;z-index:1}.fs-p.is-on{border-color:var(--accent);color:var(--accent);font-weight:700}.fs-c{font-size:12px;line-height:16px;color:var(--text2);margin:2px 14px 0;text-align:left}.fs-from{font-size:12.5px;line-height:17px;color:var(--text2);margin:0 0 8px}.fs-from:empty{display:none}';
+    function _flow(items, say, min) {
+        if (_hasDoc && document.head && !document.getElementById('wts_flow_css')) { var s = document.createElement('style'); s.id = 'wts_flow_css'; s.textContent = FLOW_CSS; document.head.appendChild(s); }
+        var cls = function (x) { return x ? ' is-' + x : ''; }, subs = items.some(function (x) { return x.sub; });
+        return '<div class="fs"' + (min ? ' style="grid-template-columns:repeat(auto-fit,minmax(' + min + 'px,1fr))"' : '') + ' role="img" aria-label="' + _esc(items.map(function (x) { return x.name + (x.sub ? ' ' + x.sub : '') + (x.tap && x.tap.on ? ', ' + x.tap.name + ' chosen' : '') + (x.top ? ', ' + x.top.join(', ') : ''); }).join(' → ')) + '">' + items.map(function (x) {
+            return '<div class="fs-i' + (x.on ? ' is-on' : '') + cls(x.st) + '">' + (x.top ? '<div class="fs-t' + cls(x.topSt) + '">' + x.top.map(_esc).join('<br>') + '</div>' : '') + (x.tap ? '<div class="fs-p' + (x.tap.on ? ' is-on' : '') + '">' + _esc(x.tap.name) + '</div>' : '') +
+                '<div class="fs-b"><b>' + _esc(x.name) + '</b></div>' + (subs ? '<div class="fs-s">' + _esc(x.sub || '') + '</div>' : '') + '</div>'; }).join('') + '</div>' + (say ? '<div class="fs-c">' + _esc(say) + '</div>' : '');
+    }
+    // the drawing for the report goes out of sight, the line of equipment takes its place
+    function _flowHost(svgBox) {
+        svgBox.classList.add('wts-pane-off'); svgBox.setAttribute('inert', ''); svgBox.setAttribute('aria-hidden', 'true');
+        var d = document.createElement('div'); d.className = 'fs-host rp-skip'; d.setAttribute('data-rp-nosnap', ''); svgBox.parentNode.insertBefore(d, svgBox.nextSibling); return d;
+    }
+    if (_hasWin) G.WTS_flowLine = { html: _flow, host: _flowHost };
+    var _strip = null, _from = null;
+    function _drawStrip(key, hp, rd, pass) {
+        if (!_strip) return; var at = key === 'heater_tubes' ? 'heater_shell' : key, P = function (v) { return _u(v, 'pressureG', 0, 'psig'); };
+        _strip.innerHTML = _flow([['wellhead', 'Wellhead'], ['choke_us', 'ESD/SSV'], ['sand_filter', 'Sand filter'], ['choke_ds', 'Choke'], ['heater_shell', 'Heater'], ['separator_inlet', 'Separator'], ['flare', 'Flare']].map(function (x) {
+            var on = x[0] === at, it = { name: x[1], sub: _stageSubLabel(x[0]).replace(' sep.', ''), on: on }; if (on && _isNum(hp)) { it.top = ['Hi-pilot ' + P(hp)].concat(_isNum(rd) ? ['RV ' + P(rd)] : []); it.topSt = pass === true ? 'ok' : pass === false ? 'bad' : ''; } return it; }));
+    }
+    // whose numbers these are, as long as nobody typed one: the verdict of a preset is not that of the own well
+    function _sayFrom(i) {
+        if (!_from) return; var l = document.getElementById('wts_esdhi_loc'), p = l && LOCATIONS[l.value], near = function (a, b) { return Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b)); };
+        var own = !p || l.value === 'custom' || !near(i.sectionVolume_ft3, p.volume_ft3) || !near(i.hiPilotSetting_psig, p.hp_psig) || !near(i.rdSetting_psig, p.rd_psig) || !near(i.mawp_psig, p.mawp_psig) || !near(i.gasFlowRate_MMscfd, SHEET.q) || !near(i.gasSG, SHEET.sg) || !near(i.esdResponseTime_s, 5);
+        _from.textContent = own ? '' : 'Values of the preset "' + p.label.replace(/ *\(.*$/, '') + '", not of your well. Type your own.';
+    }
+
     // ── the form of the page (6.6: WTS_pageKit, docs/UI-PLAN.md chapter 5) ──
     var _loc = 'heater_shell';                         // the location before a choice in the list, for Undo
     var _res = null;                                   // the result on the page
@@ -766,14 +799,13 @@
     }
     G.calcESDHiPilot = function () { if (document.getElementById('wts_esdhi_root')) { _srcLine(); _onCalculate(); } };
     var CSS = '.main:is([data-w=xl],[data-w=l],[data-w=m]) #wts_esdhi_results{columns:2 270px;column-gap:10px}.main[data-w] #wts_esdhi_results>*{break-inside:avoid}.main[data-w] #wts_esdhi_results>:first-child:not(.val-error){column-span:all}' +
-        '#wts_esdhi_root .pgk-say ul{margin:0 0 0 16px;padding:0}#wts_esdhi_root .pgk-scroll>table{margin:0 0 8px!important}#wts_esdhi_root #wts_esdhi_src{line-height:1.35}#wts_esdhi_root #wts_esdhi_src:empty{display:none}#wts_esdhi_results{margin-bottom:8px}#wts_esdhi_root .dtable{display:table;width:100%}#wts_esdhi_root .dtable :is(td,th){padding:3px 8px}#wts_esdhi_root .dtable td:last-child{text-align:right}#wts_esdhi_root .wts-out>.card{padding:6px 12px 4px}#wts_esdhi_root .wts-out>.card>.card-title{margin-bottom:2px;padding-bottom:4px}#wts_esdhi_root .wts-line>.fg-item.pgk-long{grid-template-columns:52px minmax(0,1fr)}' +
-        '.main:is([data-w=xl],[data-w=l]) #wts_esdhi_svg svg{max-height:max(130px,calc(100vh - 560px))}';
+        '#wts_esdhi_root .pgk-say ul{margin:0 0 0 16px;padding:0}#wts_esdhi_root .pgk-scroll>table{margin:0 0 8px!important}#wts_esdhi_root #wts_esdhi_src{line-height:1.35}#wts_esdhi_root #wts_esdhi_src:empty{display:none}#wts_esdhi_results{margin-bottom:8px}#wts_esdhi_root .dtable{display:table;width:100%}#wts_esdhi_root .dtable :is(td,th){padding:3px 8px}#wts_esdhi_root .dtable td:last-child{text-align:right}#wts_esdhi_root .wts-out>.card{padding:6px 12px 4px}#wts_esdhi_root .wts-out>.card>.card-title{margin-bottom:2px;padding-bottom:4px}#wts_esdhi_root .wts-line>.fg-item.pgk-long{grid-template-columns:52px minmax(0,1fr)}';
     function _css() { if (!_hasDoc || !document.head || !document.createElement || document.getElementById('wts_esdhi_css')) return; var s = document.createElement('style'); s.id = 'wts_esdhi_css'; s.textContent = CSS; document.head.appendChild(s); }
     function _mountKit(root) {
-        var P = G.WTS_pageKit; if (!P || !root || !root.querySelectorAll) return false; _way = null;
-        root.removeAttribute('style'); _css();
+        var P = G.WTS_pageKit; _strip = _from = null; if (!P || !root || !root.querySelectorAll) return false; _way = null;
+        root.removeAttribute('style'); _css(); _strip = _flowHost(document.getElementById('wts_esdhi_svg')); _from = document.createElement('div'); _from.className = 'fs-from rp-skip'; _from.setAttribute('data-rp-nosnap', '');
         _res = null; var st = function () { return _res && !_res.error ? _res : null; };
-        return !!P.mount('esdhi', root, {
+        var F = P.mount('esdhi', root, {
             live: [['calcESDHiPilot', 'wts_esdhi_results']], columns: false,
             left: [{ ids: ['wts_esdhi_loc'] }, { head: 'Section and gas', ids: ['wts_esdhi_volume', 'wts_esdhi_temp', 'wts_esdhi_q', 'wts_esdhi_sg'] },
                 { head: 'Settings', ids: ['wts_esdhi_hp', 'wts_esdhi_rd', 'wts_esdhi_mawp', 'wts_esdhi_tresp'], el: '#wts_esdhi_src' }],
@@ -794,6 +826,8 @@
             // the table "Inputs" repeats the eight fields beside it: closed, in the report
             after: function (F) { var t = F.res[0].querySelector('table'); if (t && /^Inputs/.test(t.textContent.trim())) { t = t.closest('.pgk-scroll') || t; t.classList.add('wts-pane-off'); t.setAttribute('inert', ''); t.setAttribute('aria-hidden', 'true'); } }
         });
+        if (F && F.out) F.out.insertBefore(_from, F.out.firstChild);
+        return !!F;
     }
 
     G.WTS_pageRecalc = G.WTS_pageRecalc || {};
@@ -871,6 +905,7 @@
             ? G.WTS_state.esdHiPilot.pass : null;
         var box = document.getElementById('wts_esdhi_svg');
         if (box) box.innerHTML = _schematicSVG(key, hp, rd, passNow);
+        _drawStrip(key, hp, rd, passNow);
     }
 
     // ───────────────────────────────────────────────────────────────
@@ -899,7 +934,7 @@
         // Render result block.
         var resBox = document.getElementById('wts_esdhi_results');
         if (!resBox) return;
-        resBox.innerHTML = _renderResultHTML(inputs, result);
+        resBox.innerHTML = _renderResultHTML(inputs, result); _sayFrom(inputs);
         _redrawSVG();
     }
 

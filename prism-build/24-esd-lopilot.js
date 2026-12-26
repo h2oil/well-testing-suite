@@ -599,7 +599,7 @@
                 if (w) w.value = d2.whsip;
             }
             var sch = document.getElementById('wts_esdlo_schematic');
-            if (sch) sch.innerHTML = _schematicSVG(key);
+            if (sch) sch.innerHTML = _schematicSVG(key); _drawStrip(key);
         }
 
         var locSel = document.getElementById('wts_esdlo_location');
@@ -657,19 +657,31 @@
     var _way = null;                                   // {was: the own values, now: those of the location over them}
     var LOC_IDS = ['wts_esdlo_location', 'wts_esdlo_volume', 'wts_esdlo_pflow', 'wts_esdlo_whsip'];
     var ALL_IDS = LOC_IDS.concat(['wts_esdlo_qleak', 'wts_esdlo_temp', 'wts_esdlo_sg', 'wts_esdlo_tresp', 'wts_esdlo_margin', 'wts_esdlo_psl']);
-    function _drawLoc() { var sel = document.getElementById('wts_esdlo_location'), sch = document.getElementById('wts_esdlo_schematic'); if (sel && sch) sch.innerHTML = _schematicSVG(sel.value); }
+    var _strip = null, _from = null;
+    function _drawLoc() { var sel = document.getElementById('wts_esdlo_location'), sch = document.getElementById('wts_esdlo_schematic'); if (sel && sch) { sch.innerHTML = _schematicSVG(sel.value); _drawStrip(sel.value); } }
+    // the line of equipment with the three taps of a lo-pilot (23-esd-hipilot.js); the drawing itself stays for the report
+    function _drawStrip(key) {
+        if (!_strip) return; var tap = { 'Sand filter': ['PSL A', 'downstreamSSV'], Choke: ['PSL B', 'upstreamChoke'], Heater: ['PSL C', 'upstreamHeaterChoke'] };
+        _strip.innerHTML = G.WTS_flowLine.html(['Wellhead', 'ESD/SSV', 'Sand filter', 'Choke', 'Heater', 'Separator', 'Flare KO', 'Flare'].map(function (n) { var t = tap[n]; return t ? { name: n, tap: { name: t[0], on: t[1] === key } } : { name: n }; }),
+            { downstreamSSV: 'PSL A, downstream of the SSV: small trapped volume, highest sensitivity.', upstreamChoke: 'PSL B, upstream of the choke: small trapped volume, high sensitivity.', upstreamHeaterChoke: 'PSL C, upstream of the heater choke: large trapped volume, lower sensitivity.' }[key] || 'Own location: enter the values of the section by hand.');
+    }
+    // whose numbers these are, as long as nobody typed one
+    function _sayFrom(i) {
+        if (!_from) return; var l = document.getElementById('wts_esdlo_location'), d = l && l.value !== 'custom' && DEFAULTS[l.value], near = function (a, b) { return Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b)); };
+        _from.textContent = d && near(i.sectionVolume_ft3, d.volume) && near(i.sectionFlowingPressure_psig, d.pflow) && near(i.detectableLeakRate_MMscfd, 25) && near(i.esdResponseTime_s, 5) && near(i.gasSG, 0.78) ? 'Values this page starts with for the location, not those of your well. Type your own.' : '';
+    }
     var CSS = '.main:is([data-w=xl],[data-w=l]) #wts_esdlo_root .wts-out{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:0 8px;align-items:start}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_results{display:contents}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_root .wts-out>*,.main:is([data-w=xl],[data-w=l]) #wts_esdlo_results>*{grid-column:1/-1;margin-bottom:8px;order:5}' +
         '.main:is([data-w=xl],[data-w=l]) #wts_esdlo_root .wts-out>.lo-status{grid-area:1/1/2/2}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_results>.rbox{grid-area:2/1/3/2}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_results>.pgk-scroll{grid-area:1/2/4/3}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_results>.val-error{grid-area:1/2/2/3}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_root .wts-out>.lo-draw{order:4}' +
         '.main:is([data-w=m],[data-w=s]) #wts_esdlo_root .wts-out{display:flex;flex-direction:column}.main:is([data-w=m],[data-w=s]) #wts_esdlo_root .wts-out>*{order:2}.main:is([data-w=m],[data-w=s]) #wts_esdlo_root .wts-out>.lo-status{order:1}.main:is([data-w=m],[data-w=s]) #wts_esdlo_root .wts-out>.lo-draw{order:3}.main:is([data-w=m],[data-w=s]) #wts_esdlo_results{display:flex;flex-direction:column;gap:8px}.main:is([data-w=m],[data-w=s]) #wts_esdlo_results>.rbox{order:-1}' +
-        '#wts_esdlo_root .lo-status{padding:8px 12px}#wts_esdlo_root .lo-draw{padding:0;border:0;background:none}#wts_esdlo_root .pgk-box>.info-bar{margin:8px 0 0;padding:0;border:0;background:none;color:var(--text2);font-size:11.5px;line-height:1.4}#wts_esdlo_root .wts-line>.fg-item.pgk-long{grid-template-columns:72px minmax(0,1fr)}#wts_esdlo_root .dtable td{padding:3px 0}#wts_esdlo_root .dtable td:last-child{padding-left:8px;font-family:inherit!important;font-variant-numeric:tabular-nums;white-space:nowrap}#wts_esdlo_root .dtable tr:last-child td{white-space:normal}' +
-        '.main:is([data-w=xl],[data-w=l]) #wts_esdlo_schematic svg{max-height:max(150px,calc(100vh - 570px))}';
+        '#wts_esdlo_root .lo-sec>.wts-u0{font-size:0}#wts_esdlo_root .lo-sec>.wts-u0::after{content:"s";font-size:11px}#wts_esdlo_root .lo-status{padding:8px 12px}#wts_esdlo_root .pgk-box>.info-bar{margin:8px 0 0;padding:0;border:0;background:none;color:var(--text2);font-size:11.5px;line-height:1.4}#wts_esdlo_root .wts-line>.fg-item.pgk-long{grid-template-columns:72px minmax(0,1fr)}#wts_esdlo_root .dtable td{padding:3px 0}#wts_esdlo_root .dtable td:last-child{padding-left:8px;font-family:inherit!important;font-variant-numeric:tabular-nums;white-space:nowrap}#wts_esdlo_root .dtable tr:last-child td{white-space:normal}';
     function _css() { if (!_hasDoc || !document.head || !document.createElement || document.getElementById('wts_esdlo_css')) return; var s = document.createElement('style'); s.id = 'wts_esdlo_css'; s.textContent = CSS; document.head.appendChild(s); }
     G.calcESDLoPilot = function () { if (document.getElementById('wts_esdlo_root')) _runCalc(); };
     function _mountKit(root) {
         var P = G.WTS_pageKit; if (!P || !root || !root.querySelectorAll) return false; _way = null; _css();
         var rc = document.getElementById('wts_esdlo_resultcard'), st = document.getElementById('wts_esdlo_status').closest('.card'), dr = document.getElementById('wts_esdlo_schematic').closest('.card'); rc.style.display = ''; st.classList.add('lo-status'); dr.classList.add('lo-draw'); [st, dr].forEach(function (c) { c.querySelector('.card-title').classList.add('wts-vh'); });
+        var sec = document.getElementById('wts_esdlo_tresp').closest('.fg-item'); _strip = G.WTS_flowLine ? G.WTS_flowLine.host(document.getElementById('wts_esdlo_schematic')) : null; _from = document.createElement('div'); _from.className = 'fs-from rp-skip'; _from.setAttribute('data-rp-nosnap', '');
         _res = null; var last = function () { return _res && !_res.error ? _res : null; };
-        return !!P.mount('esdlo', root, {
+        var F = P.mount('esdlo', root, {
             live: [['calcESDLoPilot', 'wts_esdlo_results']], columns: false,
             left: [{ ids: ['wts_esdlo_location'] }, { head: 'Trapped section', ids: ['wts_esdlo_volume', 'wts_esdlo_pflow', 'wts_esdlo_whsip', 'wts_esdlo_temp', 'wts_esdlo_sg'] }, { head: 'Leak and pilot', ids: ['wts_esdlo_qleak', 'wts_esdlo_tresp', 'wts_esdlo_margin', 'wts_esdlo_psl'], el: '.info-bar' }],
             short: { wts_esdlo_location: 'Location', wts_esdlo_pflow: 'Flowing pressure', wts_esdlo_temp: 'Gas temperature', wts_esdlo_whsip: 'WHSIP (reference)', wts_esdlo_tresp: 'Detection time', wts_esdlo_margin: 'False-trip margin', wts_esdlo_psl: 'PSL to check' },
@@ -687,6 +699,8 @@
                 tools: [{ id: 'wts_esdlo_preset', label: 'Reset defaults', title: 'Puts the values this page started with back into all fields', run: function () { document.getElementById('wts_esdlo_reset_btn').click(); } }]
             }
         });
+        if (F) { var s0 = document.getElementById('wts_esdlo_status'); if (sec) sec.classList.add('lo-sec'); s0.parentNode.insertBefore(_from, s0); _drawLoc(); }
+        return !!F;
     }
     G.WTS_pageRecalc = G.WTS_pageRecalc || {};
     G.WTS_pageRecalc.esdlo = function () {
@@ -721,6 +735,7 @@
         var S = G.WTS_state, had = S ? S.esdLoPilot : undefined, r = _res = G.WTS_esdLoPilot_compute(inputs);
         if (G.WTS_pageKit && G.WTS_pageKit.first && G.WTS_pageKit.first()) { if (had === undefined) delete G.WTS_state.esdLoPilot; else G.WTS_state.esdLoPilot = had; }      // 6.6: the result a page shows on opening is nobody's calculation: not for reports or the project file
 
+        _sayFrom(inputs);
         if (r.error) {
             var rcE = document.getElementById('wts_esdlo_resultcard');
             var rdE = document.getElementById('wts_esdlo_results');

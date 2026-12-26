@@ -7564,7 +7564,8 @@ function renderChoke(body) {
             return (!ok ? [{ label:'Rate', value:'—' }] : gas ? [{ label:'Gas rate', value:q(r.Qgas,'gasRateSmall','MSCF/D',1,0) }]
                 : [{ label:'Oil rate', value:q(r.Qoil,'liquidRate','BPD',1,1), st:sub?'warn':null, title:sub?'Provisional: see the line under the results':'' }, { label:'Liquid rate', value:q(r.Qliq,'liquidRate','BPD',1,1), st:sub?'warn':null, title:sub?'Provisional: see the line under the results':'' }])
               .concat([{ label:'Controlling choke', value:ok?'Choke '+r.ctl+', '+(r.ctlCrit?'critical':'sub-critical'):'—' }, { label:'Between (P2)', value:ok?q(r.P2,'pressureG','psig',1,0):'—' }, { label:'Equivalent choke', value:ok?fmt(r.deq64,1)+'/64 in':'—' }]); },
-        bar: { take: window.WTS_chokeTake ? window.WTS_chokeTake('choke') : null }
+        bar: { take: window.WTS_chokeTake ? window.WTS_chokeTake('choke') : null },
+        after: F => _ckNote(F, 'Method and limits', !!(window._chokeLast && window._chokeLast.ft!=='gas' && window._chokeLast.qBasis==='sub'))
     });
 }
 window.calcChoke = function(){
@@ -10786,12 +10787,19 @@ function renderChokeFlow(body){
             rules: { cf_cs:['Choke size in 64ths',2,128], cf_whp:['Wellhead pressure',0,20000,'',{above:true}], cf_wht:['Wellhead temperature',-40,400], cf_sg:['Gas gravity',0.55,3], cf_cd:['Choke Cd',0.5,1.2], cf_patm:['Atmospheric pressure',4,16],
                 cf_ocs:['Choke size in 64ths',0,Infinity,'',{above:true}], cf_op:['Upstream pressure',0,Infinity,'',{above:true}], cf_gor:['GOR',0,Infinity,'',{above:true}] },
             bar: { take: window.WTS_chokeTake ? window.WTS_chokeTake('chokeflow') : null },
-            after: () => _cfBean()
+            after: F => { _cfBean(); _ckNote(F,'Standard volumes'); }
         });
         if(K && K.out) K.out.classList.add('cf-out');
         const n=$('cf_tbl') && $('cf_tbl').closest('.card').querySelector('.info-bar'), P=window.WTS_perfkit;
         if(K && n && P) { const f=document.createElement('div'); f.innerHTML=P.fold('','About this table'); f.querySelector('.wts-fold-p').appendChild(n.cloneNode(true)); n.replaceWith(f.firstChild); P.folds($('cf_tbl').closest('.card'),'cf_note'); }
     }
+}
+// text about the method is a fold under the results, as on the other pages; it stays in the report. A line that warns or says "provisional" stays open
+function _ckNote(F, title, open) {
+    if(!window.WTS_ui || !window.WTS_ui.fold) return;
+    F.res.forEach(r => r.querySelectorAll('.info-bar').forEach(d => {
+        if(d.closest('.wts-fold') || /⚠/.test(d.textContent) || open) return; const s=document.createElement('section'); s.className='wts-fold';
+        s.innerHTML='<button type="button" class="wts-fold-b"><span class="wts-fold-t">'+title+'</span><span class="wts-fold-v"></span></button><div class="wts-fold-p"></div>'; d.parentNode.insertBefore(s,d); s.lastChild.appendChild(d); window.WTS_ui.fold(s,{ key:'pgk_method' }); }));
 }
 // the row of the bean in use, or the two rows around it (the coefficient between them is interpolated)
 function _cfBean() {
@@ -12123,7 +12131,7 @@ function renderChokeCnv(body){
     // 6.6: the three linked fields left, the sizes right; a press on a size puts it into the fields
     if(!window.WTS_pageKit) return;
     const K=window.WTS_pageKit.mount('chokecnv', body, { left:[{ head:'Enter any one value', ids:['cc_64','cc_in','cc_mm'] }], rules:{ cc_64:['Size',0,Infinity,'/64 in',{blank:true}], cc_in:['Size',0,Infinity,'in',{blank:true}], cc_mm:['Size',0,Infinity,'mm',{blank:true}] } });
-    if(!K) return; if(K.out) K.out.classList.add('cc-out'); if(window.WTS_chokeCss) window.WTS_chokeCss();
+    if(!K) return; if(K.root) K.root.classList.add('cc-page'); if(K.out) K.out.classList.add('cc-out'); if(window.WTS_chokeCss) window.WTS_chokeCss();
     const t=$('cc_tbl'), rows=[...t.rows].slice(1), ids=['cc_64','cc_in','cc_mm'], hint=document.createElement('div');
     hint.className='pgk-hint rp-skip'; hint.textContent='Press a size to put it into the fields.'; t.closest('.pgk-scroll,.card').insertBefore(hint, t.parentNode===t.closest('.card')?t:t.closest('.card').children[1]);
     const mark=()=>{ const s=parseFloat($('cc_64').value); rows.forEach(r=>{ const on=parseFloat(r.cells[0].textContent)===s; r.classList.toggle('is-bean',on); r.setAttribute('aria-pressed',on?'true':'false'); }); };
@@ -60326,6 +60334,39 @@ _registerPanel(6, {
         _srcLine();
     }
     G.renderESDHiPilot = renderESDHiPilot;
+    // ── the line of equipment on the screen (6.6; also ESD Lo-Pilot and Liquid Line / RO): boxes that go to a second row on a narrow page, letters
+    //    of 11 px everywhere. The drawing of the report stays what it was, out of sight. items: [{name, sub, on, st, top: [lines], tap: {name, on}}] ──
+    var FLOW_CSS = '.fs{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));align-items:end;gap:8px 0;padding:2px 14px 4px;overflow:hidden}.fs-i{display:flex;flex-direction:column;min-width:0;padding:0 5px;font-size:11px;line-height:14px;text-align:center}' +
+        '.fs-b{position:relative;display:block}.fs-b::before{content:"";position:absolute;left:-5px;right:-5px;top:12px;height:3px;background:var(--text3)}.fs-i:first-child .fs-b::before{left:50%}.fs-i:last-child .fs-b::before{right:50%}.fs-i+.fs-i .fs-b::after{content:"";position:absolute;left:-6px;top:9px;border:5px solid transparent;border-left:6px solid var(--text2);border-right:0}' +
+        '.fs-b>b{position:relative;display:block;padding:6px 1px;border:1px solid var(--border);border-radius:5px;background:var(--bg3);color:var(--text);font-weight:600;white-space:nowrap}.fs-i.is-on b{background:var(--accent);border-color:var(--accent);color:#0d1117}.fs-i.is-ok b{border-color:var(--green)}.fs-i.is-bad b{border-color:var(--red);color:var(--red)}.fs-s{color:var(--text2);margin-top:3px;white-space:nowrap;min-height:14px}' +
+        '.fs-t{align-self:center;width:max-content;margin-bottom:9px;padding:3px 6px;border:1px solid var(--blue);border-radius:5px;color:var(--text);position:relative;font-weight:600}.fs-t::after{content:"";position:absolute;left:50%;top:100%;height:9px;border-left:2px dashed var(--blue)}.fs-t.is-ok,.fs-t.is-ok::after{border-color:var(--green)}.fs-t.is-bad,.fs-t.is-bad::after{border-color:var(--red)}' +
+        '.fs-p{align-self:flex-start;margin:0 0 -14px -6px;padding:0 0 16px 4px;border-left:2px solid var(--text2);color:var(--text2);position:relative;z-index:1}.fs-p.is-on{border-color:var(--accent);color:var(--accent);font-weight:700}.fs-c{font-size:12px;line-height:16px;color:var(--text2);margin:2px 14px 0;text-align:left}.fs-from{font-size:12.5px;line-height:17px;color:var(--text2);margin:0 0 8px}.fs-from:empty{display:none}';
+    function _flow(items, say, min) {
+        if (_hasDoc && document.head && !document.getElementById('wts_flow_css')) { var s = document.createElement('style'); s.id = 'wts_flow_css'; s.textContent = FLOW_CSS; document.head.appendChild(s); }
+        var cls = function (x) { return x ? ' is-' + x : ''; }, subs = items.some(function (x) { return x.sub; });
+        return '<div class="fs"' + (min ? ' style="grid-template-columns:repeat(auto-fit,minmax(' + min + 'px,1fr))"' : '') + ' role="img" aria-label="' + _esc(items.map(function (x) { return x.name + (x.sub ? ' ' + x.sub : '') + (x.tap && x.tap.on ? ', ' + x.tap.name + ' chosen' : '') + (x.top ? ', ' + x.top.join(', ') : ''); }).join(' → ')) + '">' + items.map(function (x) {
+            return '<div class="fs-i' + (x.on ? ' is-on' : '') + cls(x.st) + '">' + (x.top ? '<div class="fs-t' + cls(x.topSt) + '">' + x.top.map(_esc).join('<br>') + '</div>' : '') + (x.tap ? '<div class="fs-p' + (x.tap.on ? ' is-on' : '') + '">' + _esc(x.tap.name) + '</div>' : '') +
+                '<div class="fs-b"><b>' + _esc(x.name) + '</b></div>' + (subs ? '<div class="fs-s">' + _esc(x.sub || '') + '</div>' : '') + '</div>'; }).join('') + '</div>' + (say ? '<div class="fs-c">' + _esc(say) + '</div>' : '');
+    }
+    // the drawing for the report goes out of sight, the line of equipment takes its place
+    function _flowHost(svgBox) {
+        svgBox.classList.add('wts-pane-off'); svgBox.setAttribute('inert', ''); svgBox.setAttribute('aria-hidden', 'true');
+        var d = document.createElement('div'); d.className = 'fs-host rp-skip'; d.setAttribute('data-rp-nosnap', ''); svgBox.parentNode.insertBefore(d, svgBox.nextSibling); return d;
+    }
+    if (_hasWin) G.WTS_flowLine = { html: _flow, host: _flowHost };
+    var _strip = null, _from = null;
+    function _drawStrip(key, hp, rd, pass) {
+        if (!_strip) return; var at = key === 'heater_tubes' ? 'heater_shell' : key, P = function (v) { return _u(v, 'pressureG', 0, 'psig'); };
+        _strip.innerHTML = _flow([['wellhead', 'Wellhead'], ['choke_us', 'ESD/SSV'], ['sand_filter', 'Sand filter'], ['choke_ds', 'Choke'], ['heater_shell', 'Heater'], ['separator_inlet', 'Separator'], ['flare', 'Flare']].map(function (x) {
+            var on = x[0] === at, it = { name: x[1], sub: _stageSubLabel(x[0]).replace(' sep.', ''), on: on }; if (on && _isNum(hp)) { it.top = ['Hi-pilot ' + P(hp)].concat(_isNum(rd) ? ['RV ' + P(rd)] : []); it.topSt = pass === true ? 'ok' : pass === false ? 'bad' : ''; } return it; }));
+    }
+    // whose numbers these are, as long as nobody typed one: the verdict of a preset is not that of the own well
+    function _sayFrom(i) {
+        if (!_from) return; var l = document.getElementById('wts_esdhi_loc'), p = l && LOCATIONS[l.value], near = function (a, b) { return Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b)); };
+        var own = !p || l.value === 'custom' || !near(i.sectionVolume_ft3, p.volume_ft3) || !near(i.hiPilotSetting_psig, p.hp_psig) || !near(i.rdSetting_psig, p.rd_psig) || !near(i.mawp_psig, p.mawp_psig) || !near(i.gasFlowRate_MMscfd, SHEET.q) || !near(i.gasSG, SHEET.sg) || !near(i.esdResponseTime_s, 5);
+        _from.textContent = own ? '' : 'Values of the preset "' + p.label.replace(/ *\(.*$/, '') + '", not of your well. Type your own.';
+    }
+
     // ── the form of the page (6.6: WTS_pageKit, docs/UI-PLAN.md chapter 5) ──
     var _loc = 'heater_shell';                         // the location before a choice in the list, for Undo
     var _res = null;                                   // the result on the page
@@ -60342,14 +60383,13 @@ _registerPanel(6, {
     }
     G.calcESDHiPilot = function () { if (document.getElementById('wts_esdhi_root')) { _srcLine(); _onCalculate(); } };
     var CSS = '.main:is([data-w=xl],[data-w=l],[data-w=m]) #wts_esdhi_results{columns:2 270px;column-gap:10px}.main[data-w] #wts_esdhi_results>*{break-inside:avoid}.main[data-w] #wts_esdhi_results>:first-child:not(.val-error){column-span:all}' +
-        '#wts_esdhi_root .pgk-say ul{margin:0 0 0 16px;padding:0}#wts_esdhi_root .pgk-scroll>table{margin:0 0 8px!important}#wts_esdhi_root #wts_esdhi_src{line-height:1.35}#wts_esdhi_root #wts_esdhi_src:empty{display:none}#wts_esdhi_results{margin-bottom:8px}#wts_esdhi_root .dtable{display:table;width:100%}#wts_esdhi_root .dtable :is(td,th){padding:3px 8px}#wts_esdhi_root .dtable td:last-child{text-align:right}#wts_esdhi_root .wts-out>.card{padding:6px 12px 4px}#wts_esdhi_root .wts-out>.card>.card-title{margin-bottom:2px;padding-bottom:4px}#wts_esdhi_root .wts-line>.fg-item.pgk-long{grid-template-columns:52px minmax(0,1fr)}' +
-        '.main:is([data-w=xl],[data-w=l]) #wts_esdhi_svg svg{max-height:max(130px,calc(100vh - 560px))}';
+        '#wts_esdhi_root .pgk-say ul{margin:0 0 0 16px;padding:0}#wts_esdhi_root .pgk-scroll>table{margin:0 0 8px!important}#wts_esdhi_root #wts_esdhi_src{line-height:1.35}#wts_esdhi_root #wts_esdhi_src:empty{display:none}#wts_esdhi_results{margin-bottom:8px}#wts_esdhi_root .dtable{display:table;width:100%}#wts_esdhi_root .dtable :is(td,th){padding:3px 8px}#wts_esdhi_root .dtable td:last-child{text-align:right}#wts_esdhi_root .wts-out>.card{padding:6px 12px 4px}#wts_esdhi_root .wts-out>.card>.card-title{margin-bottom:2px;padding-bottom:4px}#wts_esdhi_root .wts-line>.fg-item.pgk-long{grid-template-columns:52px minmax(0,1fr)}';
     function _css() { if (!_hasDoc || !document.head || !document.createElement || document.getElementById('wts_esdhi_css')) return; var s = document.createElement('style'); s.id = 'wts_esdhi_css'; s.textContent = CSS; document.head.appendChild(s); }
     function _mountKit(root) {
-        var P = G.WTS_pageKit; if (!P || !root || !root.querySelectorAll) return false; _way = null;
-        root.removeAttribute('style'); _css();
+        var P = G.WTS_pageKit; _strip = _from = null; if (!P || !root || !root.querySelectorAll) return false; _way = null;
+        root.removeAttribute('style'); _css(); _strip = _flowHost(document.getElementById('wts_esdhi_svg')); _from = document.createElement('div'); _from.className = 'fs-from rp-skip'; _from.setAttribute('data-rp-nosnap', '');
         _res = null; var st = function () { return _res && !_res.error ? _res : null; };
-        return !!P.mount('esdhi', root, {
+        var F = P.mount('esdhi', root, {
             live: [['calcESDHiPilot', 'wts_esdhi_results']], columns: false,
             left: [{ ids: ['wts_esdhi_loc'] }, { head: 'Section and gas', ids: ['wts_esdhi_volume', 'wts_esdhi_temp', 'wts_esdhi_q', 'wts_esdhi_sg'] },
                 { head: 'Settings', ids: ['wts_esdhi_hp', 'wts_esdhi_rd', 'wts_esdhi_mawp', 'wts_esdhi_tresp'], el: '#wts_esdhi_src' }],
@@ -60370,6 +60410,8 @@ _registerPanel(6, {
             // the table "Inputs" repeats the eight fields beside it: closed, in the report
             after: function (F) { var t = F.res[0].querySelector('table'); if (t && /^Inputs/.test(t.textContent.trim())) { t = t.closest('.pgk-scroll') || t; t.classList.add('wts-pane-off'); t.setAttribute('inert', ''); t.setAttribute('aria-hidden', 'true'); } }
         });
+        if (F && F.out) F.out.insertBefore(_from, F.out.firstChild);
+        return !!F;
     }
 
     G.WTS_pageRecalc = G.WTS_pageRecalc || {};
@@ -60447,6 +60489,7 @@ _registerPanel(6, {
             ? G.WTS_state.esdHiPilot.pass : null;
         var box = document.getElementById('wts_esdhi_svg');
         if (box) box.innerHTML = _schematicSVG(key, hp, rd, passNow);
+        _drawStrip(key, hp, rd, passNow);
     }
 
     // ───────────────────────────────────────────────────────────────
@@ -60475,7 +60518,7 @@ _registerPanel(6, {
         // Render result block.
         var resBox = document.getElementById('wts_esdhi_results');
         if (!resBox) return;
-        resBox.innerHTML = _renderResultHTML(inputs, result);
+        resBox.innerHTML = _renderResultHTML(inputs, result); _sayFrom(inputs);
         _redrawSVG();
     }
 
@@ -61178,7 +61221,7 @@ _registerPanel(6, {
                 if (w) w.value = d2.whsip;
             }
             var sch = document.getElementById('wts_esdlo_schematic');
-            if (sch) sch.innerHTML = _schematicSVG(key);
+            if (sch) sch.innerHTML = _schematicSVG(key); _drawStrip(key);
         }
 
         var locSel = document.getElementById('wts_esdlo_location');
@@ -61236,19 +61279,31 @@ _registerPanel(6, {
     var _way = null;                                   // {was: the own values, now: those of the location over them}
     var LOC_IDS = ['wts_esdlo_location', 'wts_esdlo_volume', 'wts_esdlo_pflow', 'wts_esdlo_whsip'];
     var ALL_IDS = LOC_IDS.concat(['wts_esdlo_qleak', 'wts_esdlo_temp', 'wts_esdlo_sg', 'wts_esdlo_tresp', 'wts_esdlo_margin', 'wts_esdlo_psl']);
-    function _drawLoc() { var sel = document.getElementById('wts_esdlo_location'), sch = document.getElementById('wts_esdlo_schematic'); if (sel && sch) sch.innerHTML = _schematicSVG(sel.value); }
+    var _strip = null, _from = null;
+    function _drawLoc() { var sel = document.getElementById('wts_esdlo_location'), sch = document.getElementById('wts_esdlo_schematic'); if (sel && sch) { sch.innerHTML = _schematicSVG(sel.value); _drawStrip(sel.value); } }
+    // the line of equipment with the three taps of a lo-pilot (23-esd-hipilot.js); the drawing itself stays for the report
+    function _drawStrip(key) {
+        if (!_strip) return; var tap = { 'Sand filter': ['PSL A', 'downstreamSSV'], Choke: ['PSL B', 'upstreamChoke'], Heater: ['PSL C', 'upstreamHeaterChoke'] };
+        _strip.innerHTML = G.WTS_flowLine.html(['Wellhead', 'ESD/SSV', 'Sand filter', 'Choke', 'Heater', 'Separator', 'Flare KO', 'Flare'].map(function (n) { var t = tap[n]; return t ? { name: n, tap: { name: t[0], on: t[1] === key } } : { name: n }; }),
+            { downstreamSSV: 'PSL A, downstream of the SSV: small trapped volume, highest sensitivity.', upstreamChoke: 'PSL B, upstream of the choke: small trapped volume, high sensitivity.', upstreamHeaterChoke: 'PSL C, upstream of the heater choke: large trapped volume, lower sensitivity.' }[key] || 'Own location: enter the values of the section by hand.');
+    }
+    // whose numbers these are, as long as nobody typed one
+    function _sayFrom(i) {
+        if (!_from) return; var l = document.getElementById('wts_esdlo_location'), d = l && l.value !== 'custom' && DEFAULTS[l.value], near = function (a, b) { return Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b)); };
+        _from.textContent = d && near(i.sectionVolume_ft3, d.volume) && near(i.sectionFlowingPressure_psig, d.pflow) && near(i.detectableLeakRate_MMscfd, 25) && near(i.esdResponseTime_s, 5) && near(i.gasSG, 0.78) ? 'Values this page starts with for the location, not those of your well. Type your own.' : '';
+    }
     var CSS = '.main:is([data-w=xl],[data-w=l]) #wts_esdlo_root .wts-out{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:0 8px;align-items:start}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_results{display:contents}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_root .wts-out>*,.main:is([data-w=xl],[data-w=l]) #wts_esdlo_results>*{grid-column:1/-1;margin-bottom:8px;order:5}' +
         '.main:is([data-w=xl],[data-w=l]) #wts_esdlo_root .wts-out>.lo-status{grid-area:1/1/2/2}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_results>.rbox{grid-area:2/1/3/2}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_results>.pgk-scroll{grid-area:1/2/4/3}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_results>.val-error{grid-area:1/2/2/3}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_root .wts-out>.lo-draw{order:4}' +
         '.main:is([data-w=m],[data-w=s]) #wts_esdlo_root .wts-out{display:flex;flex-direction:column}.main:is([data-w=m],[data-w=s]) #wts_esdlo_root .wts-out>*{order:2}.main:is([data-w=m],[data-w=s]) #wts_esdlo_root .wts-out>.lo-status{order:1}.main:is([data-w=m],[data-w=s]) #wts_esdlo_root .wts-out>.lo-draw{order:3}.main:is([data-w=m],[data-w=s]) #wts_esdlo_results{display:flex;flex-direction:column;gap:8px}.main:is([data-w=m],[data-w=s]) #wts_esdlo_results>.rbox{order:-1}' +
-        '#wts_esdlo_root .lo-status{padding:8px 12px}#wts_esdlo_root .lo-draw{padding:0;border:0;background:none}#wts_esdlo_root .pgk-box>.info-bar{margin:8px 0 0;padding:0;border:0;background:none;color:var(--text2);font-size:11.5px;line-height:1.4}#wts_esdlo_root .wts-line>.fg-item.pgk-long{grid-template-columns:72px minmax(0,1fr)}#wts_esdlo_root .dtable td{padding:3px 0}#wts_esdlo_root .dtable td:last-child{padding-left:8px;font-family:inherit!important;font-variant-numeric:tabular-nums;white-space:nowrap}#wts_esdlo_root .dtable tr:last-child td{white-space:normal}' +
-        '.main:is([data-w=xl],[data-w=l]) #wts_esdlo_schematic svg{max-height:max(150px,calc(100vh - 570px))}';
+        '#wts_esdlo_root .lo-sec>.wts-u0{font-size:0}#wts_esdlo_root .lo-sec>.wts-u0::after{content:"s";font-size:11px}#wts_esdlo_root .lo-status{padding:8px 12px}#wts_esdlo_root .pgk-box>.info-bar{margin:8px 0 0;padding:0;border:0;background:none;color:var(--text2);font-size:11.5px;line-height:1.4}#wts_esdlo_root .wts-line>.fg-item.pgk-long{grid-template-columns:72px minmax(0,1fr)}#wts_esdlo_root .dtable td{padding:3px 0}#wts_esdlo_root .dtable td:last-child{padding-left:8px;font-family:inherit!important;font-variant-numeric:tabular-nums;white-space:nowrap}#wts_esdlo_root .dtable tr:last-child td{white-space:normal}';
     function _css() { if (!_hasDoc || !document.head || !document.createElement || document.getElementById('wts_esdlo_css')) return; var s = document.createElement('style'); s.id = 'wts_esdlo_css'; s.textContent = CSS; document.head.appendChild(s); }
     G.calcESDLoPilot = function () { if (document.getElementById('wts_esdlo_root')) _runCalc(); };
     function _mountKit(root) {
         var P = G.WTS_pageKit; if (!P || !root || !root.querySelectorAll) return false; _way = null; _css();
         var rc = document.getElementById('wts_esdlo_resultcard'), st = document.getElementById('wts_esdlo_status').closest('.card'), dr = document.getElementById('wts_esdlo_schematic').closest('.card'); rc.style.display = ''; st.classList.add('lo-status'); dr.classList.add('lo-draw'); [st, dr].forEach(function (c) { c.querySelector('.card-title').classList.add('wts-vh'); });
+        var sec = document.getElementById('wts_esdlo_tresp').closest('.fg-item'); _strip = G.WTS_flowLine ? G.WTS_flowLine.host(document.getElementById('wts_esdlo_schematic')) : null; _from = document.createElement('div'); _from.className = 'fs-from rp-skip'; _from.setAttribute('data-rp-nosnap', '');
         _res = null; var last = function () { return _res && !_res.error ? _res : null; };
-        return !!P.mount('esdlo', root, {
+        var F = P.mount('esdlo', root, {
             live: [['calcESDLoPilot', 'wts_esdlo_results']], columns: false,
             left: [{ ids: ['wts_esdlo_location'] }, { head: 'Trapped section', ids: ['wts_esdlo_volume', 'wts_esdlo_pflow', 'wts_esdlo_whsip', 'wts_esdlo_temp', 'wts_esdlo_sg'] }, { head: 'Leak and pilot', ids: ['wts_esdlo_qleak', 'wts_esdlo_tresp', 'wts_esdlo_margin', 'wts_esdlo_psl'], el: '.info-bar' }],
             short: { wts_esdlo_location: 'Location', wts_esdlo_pflow: 'Flowing pressure', wts_esdlo_temp: 'Gas temperature', wts_esdlo_whsip: 'WHSIP (reference)', wts_esdlo_tresp: 'Detection time', wts_esdlo_margin: 'False-trip margin', wts_esdlo_psl: 'PSL to check' },
@@ -61266,6 +61321,8 @@ _registerPanel(6, {
                 tools: [{ id: 'wts_esdlo_preset', label: 'Reset defaults', title: 'Puts the values this page started with back into all fields', run: function () { document.getElementById('wts_esdlo_reset_btn').click(); } }]
             }
         });
+        if (F) { var s0 = document.getElementById('wts_esdlo_status'); if (sec) sec.classList.add('lo-sec'); s0.parentNode.insertBefore(_from, s0); _drawLoc(); }
+        return !!F;
     }
     G.WTS_pageRecalc = G.WTS_pageRecalc || {};
     G.WTS_pageRecalc.esdlo = function () {
@@ -61300,6 +61357,7 @@ _registerPanel(6, {
         var S = G.WTS_state, had = S ? S.esdLoPilot : undefined, r = _res = G.WTS_esdLoPilot_compute(inputs);
         if (G.WTS_pageKit && G.WTS_pageKit.first && G.WTS_pageKit.first()) { if (had === undefined) delete G.WTS_state.esdLoPilot; else G.WTS_state.esdLoPilot = had; }      // 6.6: the result a page shows on opening is nobody's calculation: not for reports or the project file
 
+        _sayFrom(inputs);
         if (r.error) {
             var rcE = document.getElementById('wts_esdlo_resultcard');
             var rdE = document.getElementById('wts_esdlo_results');
@@ -63286,9 +63344,15 @@ _registerPanel(6, {
 
     // ── the form of the page (6.6: WTS_pageKit, docs/UI-PLAN.md chapter 5) ──
     var _last = null;                                  // the last result, for the answers
+    var _strip = null;                                 // the line of equipment on the screen (23-esd-hipilot.js); the drawing itself stays for the report
+    function _drawStrip(i, r) {
+        if (!_strip) return; var bad = r.protection_status === 'red' ? 'bad' : 'ok', ro = isFinite(i.ro_size_64ths) && i.ro_size_64ths > 0;
+        _strip.innerHTML = G.WTS_flowLine.html([{ name: 'Separator', sub: _u(i.sepDesignPressure_psig, 'pressureG', 0, 'psig') }, { name: 'LCV', sub: i.lcv_size_in + ' in' }, { name: 'RO', sub: ro ? i.ro_size_64ths.toFixed(0) + '/64 in' : 'none', st: r.ro_required ? bad : null }, { name: 'Tank', sub: _u(i.tank_design_pressure_psig, 'pressureG', 0, 'psig'), st: bad }, { name: 'Vent', sub: i.vent_NPS + ' in' }],
+            'Gas that blows by the LCV goes through the RO into the tank and leaves through the vent.', 60);
+    }
     var CSS = '.main:is([data-w=xl],[data-w=l],[data-w=m]) #wts_ll_results{display:flex;flex-wrap:wrap;gap:0 8px;align-items:flex-start}.main:is([data-w=xl],[data-w=l],[data-w=m]) #wts_ll_results>.card{flex:1 1 250px;min-width:0}.main:is([data-w=xl],[data-w=l],[data-w=m]) #wts_ll_results>.card:first-child{flex:1.7 1 330px}#wts_ll_root .wts-out{display:flex;flex-direction:column}#wts_ll_root .wts-out>.ll-draw{order:3;margin:0!important}#wts_ll_root .ll-draw svg{display:block;margin:0 auto}' +
         '#wts_ll_results .card{display:flex;flex-direction:column;padding:8px 12px}#wts_ll_results .card>*{order:2}#wts_ll_results .card>.card-title{order:0}#wts_ll_results .card>.ll-why{order:1;margin:0 0 6px!important;font-size:12.5px!important;line-height:1.4;border-left:3px solid var(--green)!important}#wts_ll_results .card>.ll-why.ll-red{border-left-color:var(--red)!important;color:var(--red)!important}#wts_ll_results td{padding:3px 0 3px 6px!important}#wts_ll_results td:first-child{padding-left:0!important}.main:is([data-w=xl],[data-w=l],[data-w=m]) #wts_ll_results .card:first-child table:first-of-type td:first-child{white-space:nowrap}#wts_ll_results .card>.ll-why{color:var(--text)!important}' +
-        '.main:is([data-w=xl],[data-w=l]) #wts_ll_root .ll-draw svg{max-height:max(130px,calc(100vh - 560px))}';
+        '#wts_ll_root .fs-host{order:3;padding:8px 0;border:1px solid var(--border);border-radius:8px;background:var(--bg2)}';
     function _css() { if (typeof document === 'undefined' || !document.head || !document.createElement || _$('wts_ll_css')) return; var s = document.createElement('style'); s.id = 'wts_ll_css'; s.textContent = CSS; document.head.appendChild(s); }
     function _mountKit(root) {
         var P = G.WTS_pageKit; if (!P || !root || !root.querySelectorAll) return false; _css();
@@ -63312,7 +63376,8 @@ _registerPanel(6, {
                 esdhi: { label: 'ESD Hi-Pilot', hint: 'gas gravity and rate', why: 'Nothing was entered there yet', get: function () { var f = P.saved('esdhi'); return f.wts_esdhi_sg == null ? null : f; }, map: { wts_ll_sg_gas: 'wts_esdhi_sg', wts_ll_q_gas: 'wts_esdhi_q' } } } }
         });
         if (!F) return false; rec.length = 2; F.folds.forEach(function (f) { if (f.api) f.api.sum(); });      // the closed line has room for the two rates only
-        F.res[0].style.marginTop = ''; if (draw && F.out) F.out.insertBefore(draw, F.res[0]);      // the drawing stands first in the report, last on the screen
+        F.res[0].style.marginTop = ''; if (draw && F.out) F.out.insertBefore(draw, F.res[0]);      // the drawing stands first in the report; the screen has the line of equipment, last
+        _strip = G.WTS_flowLine && draw ? G.WTS_flowLine.host(draw) : null;
         return true;
     }
 
@@ -63376,9 +63441,9 @@ _registerPanel(6, {
             + '<polygon points="45,110 ' + (45 + Math.min(220, fl.x_ft * 4)) + ',' + (120 - Math.min(80, fl.y_ft * 3)) + ' '
             +    (45 + Math.min(220, fl.x_ft * 4)) + ',' + (120 - Math.min(80, fl.y_ft * 3) + 20) + ' 45,118" '
             +    'fill="rgba(248,81,73,0.25)" stroke="#f85149" stroke-width="1"/>'
-            + '<text x="60"  y="135" fill="#8b949e" font-size="9">x = '  + lenU(fl.x_ft) + '</text>'
-            + '<text x="170" y="40"  fill="#8b949e" font-size="9">y = '  + lenU(fl.y_ft) + '</text>'
-            + '<text x="170" y="55"  fill="#8b949e" font-size="9">s = '  + lenU(fl.s_ft) + '</text>'
+            + '<text x="60"  y="134" fill="#8b949e" font-size="12">x = '  + lenU(fl.x_ft) + '</text>'
+            + '<text x="170" y="18"  fill="#8b949e" font-size="12">y = '  + lenU(fl.y_ft) + '</text>'
+            + '<text x="170" y="34"  fill="#8b949e" font-size="12">s = '  + lenU(fl.s_ft) + '</text>'
             + '</svg>';
 
         var html = ''
@@ -63437,6 +63502,7 @@ _registerPanel(6, {
 
         var out = _$('wts_ll_results');
         if (out) out.innerHTML = html;
+        _drawStrip(inputs, r);
     }
 
     // ────────────────────────────────────────────────────────────
@@ -167458,12 +167524,12 @@ pipesz: {
     };
     function _wet(g, k) { var l = (g.oil || 0) + (g.water || 0); return k === 'wc' ? (l > 0 ? 100 * (g.water || 0) / l : null) : g.gasM == null ? null : k === 'gor' ? (g.oil > 0 ? 1000 * g.gasM / g.oil : null) : l > 0 ? 1000 * g.gasM / l : null; }
     // a long result row shows a short name with a chip; its whole text stays for the report and the screen reader
-    var CSS = '.pgk .wts-line>#ck_fluid_fg.pgk-long{grid-template-columns:44px minmax(0,1fr)}.pgk .ck-line{font-size:12px;color:var(--text2);margin:0 0 4px}.pgk .rrow>.rl[data-short]::before{content:attr(data-short)}.pgk .rrow>.rl[data-chip]::after{content:attr(data-chip);display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--yellow);border-radius:8px;color:var(--yellow);font-size:11px;line-height:15px}' +
+    var CSS = '.pgk .wts-line>#ck_fluid_fg.pgk-long{grid-template-columns:44px minmax(0,1fr)}@media (pointer:coarse){.pgk .wts-line>#ck_sunit_fg{grid-template-columns:84px minmax(0,1fr)}}.pgk .ck-line{font-size:12px;color:var(--text2);margin:0 0 4px}.pgk .rrow>.rl[data-short]::before{content:attr(data-short)}.pgk .rrow>.rl[data-chip]::after{content:attr(data-chip);display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--yellow);border-radius:8px;color:var(--yellow);font-size:11px;line-height:15px}' +
         // Choke Flow Rates: gas left, oil and the coefficient table right; the table takes the height of the gas results
         '.main:is([data-w=xl],[data-w=l]) .pgk .cf-out{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto minmax(240px,1fr) auto;gap:0 8px}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>.pgk-say{grid-area:1/1/2/3}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>.wts-fold{grid-area:4/1/5/3}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>#cf_gres{grid-area:2/1/4/2}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>#cf_ores{grid-area:2/2/3/3}' +
         '.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>.card{grid-area:3/2/4/3;display:flex;flex-direction:column;margin:0 0 8px}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out .cf-list{flex:1 1 0;min-height:0;max-height:none}.cf-list{position:relative;max-height:300px;overflow-y:auto}.pgk .cf-list>table,.pgk .cc-out .dtable{display:table;width:100%}.pgk .cf-list th{position:sticky;top:0;background:var(--bg2)}' +
         '.pgk tr.is-bean td{background:var(--bg4)}.pgk tr.is-bean td:first-child{box-shadow:inset 3px 0 0 var(--accent)}' +
-        '.pgk .cc-out{max-width:520px}.pgk .cc-out .dtable :is(td,th){padding:4px 10px}.pgk .cc-out tr[role=button]{cursor:pointer}.pgk .cc-out tr[role=button]:is(:hover,:focus-visible) td{background:var(--bg3)}.pgk .cc-out tr[role=button]:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}.pgk .pgk-hint{font-size:12px;color:var(--text2);margin:0 0 6px}@media (pointer:coarse){.pgk .cc-out .dtable td{height:36px;padding:0 10px}}';
+        '.pgk .cc-out{max-width:520px}.main:is([data-w=xl],[data-w=l],[data-w=m]) .cc-page .wts-io>.wts-in{flex:0 0 296px}.pgk .cc-out .dtable :is(td,th){padding:4px 10px}.pgk .cc-out tr[role=button]{cursor:pointer}.pgk .cc-out tr[role=button]:is(:hover,:focus-visible) td{background:var(--bg3)}.pgk .cc-out tr[role=button]:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}.pgk .pgk-hint{font-size:12px;color:var(--text2);margin:0 0 6px}@media (pointer:coarse){.pgk .cc-out .dtable td{height:36px;padding:0 10px}}';
     function _css() { if (typeof document === 'undefined' || !document.head || !document.createElement || _byId('wts_choke_css')) return; var s = document.createElement('style'); s.id = 'wts_choke_css'; s.textContent = CSS; document.head.appendChild(s); }
     function chokeTake(route) {
         _css(); var to = TO[route], out = {}, P = G.WTS_pageKit, link = function (names) { var m = {}; Object.keys(to).forEach(function (id) { var n = to[id]; if (typeof n === 'function') { if (names.bean) m[id] = function (g) { return n({ bean: g[names.bean] == null ? null : g[names.bean] }); }; return; } var x = names[n]; if (x) m[id] = x; }); return m; };
@@ -167642,8 +167708,9 @@ pipesz: {
         };
         return {
             res: ['ck_res'], now: function (F) { return gas() ? ['Gas rate', F.val('Gas rate')] : ['Liquid rate', F.val('Liquid rate')]; },
-            left: [{ head: 'Bean and pressures', ids: ['ck_fluid', 'ck_size', 'ck_sunit', 'ck_p1', 'ck_p2', 'ck_t'] }, { head: 'Fluid', ids: ['ck_sg', 'ck_glr', 'ck_wc', 'ck_corr'] }, { head: 'Bean-up', ids: ['ck_pws', 'ck_qmg', 'ck_qml', 'ck_n'] },
-                { fold: 'Cd, k, Z, impurities, site', key: 'cd', ids: ['ck_cd', 'ck_k', 'ck_z', 'ck_co2', 'ck_h2s', 'ck_n2', 'ck_patm'], mark: ['ck_k', 'ck_z'] }],
+            left: [{ head: 'Bean and pressures', ids: ['ck_fluid', 'ck_size', 'ck_sunit', 'ck_p1', 'ck_p2', 'ck_t'] }, { head: 'Fluid', ids: ['ck_sg', 'ck_glr', 'ck_wc', 'ck_corr'] },
+                { fold: 'Cd, k, Z, impurities, site', key: 'cd', ids: ['ck_cd', 'ck_k', 'ck_z', 'ck_co2', 'ck_h2s', 'ck_n2', 'ck_patm'], mark: ['ck_k', 'ck_z'] },
+                { head: 'Bean-up', tab: 'beanup', ids: ['ck_pws', 'ck_qmg', 'ck_qml', 'ck_n'] }],
             short: { ck_fluid: 'Flow', ck_sunit: 'Bean size in', ck_corr: 'Bean correlation', ck_p1: 'Upstream (WHP)', ck_pws: 'Shut-in WHP', ck_qmg: 'Measured gas rate', ck_qml: 'Measured liquid rate', ck_n: 'Exponent n (gas)', ck_patm: 'Atmospheric pressure', ck_k: 'Cp/Cv (k)', ck_z: 'Z upstream' },
             rules: function (t) { return t.id === 'ck_size' ? (_str('ck_sunit') === 'in' ? ['Bean size in inches', 2 / 64, 3] : ['Bean size in 64ths', 2, 192]) : t.id === 'ck_p2' ? ['Downstream pressure', -_patmIn(), Infinity, '', { above: true, blank: !gas() }] : R[t.id]; },
             tabs: [{ id: 'rate', label: 'Rate', title: 'Rate through the bean, critical or not' }, { id: 'beanup', label: 'Next beans', title: 'Rate and wellhead pressure on the next beans, with the plot' }],
