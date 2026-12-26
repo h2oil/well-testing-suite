@@ -127,7 +127,7 @@
     function _kit() { return !!(CUR && CUR.host === 'testlog' && G.WTS_panes && G.WTS_ui && G.WTS_ui.layout); }
     function _frame(view) {
         var root = $('tc_root'), bar = $('tc_tabs'); if (!_kit() || !CUR.open || !root || !bar || !root.querySelector || !root.querySelector('[data-wts-view]')) return;
-        CUR.views = G.WTS_panes(root, { key: 'testcost', sub: true, attr: 'data-wts-view', host: bar, label: 'Programme and estimate', remember: false, first: view || CUR.view || 'prog', tabs: [{ id: 'prog', label: 'Programme', help: 'cost' }, { id: 'est', label: 'Time & cost', help: 'estimate' }], onOpen: function (id) { if (CUR) CUR.view = id; if (id === 'est') _chart(); } });
+        CUR.views = G.WTS_panes(root, { key: 'testcost', sub: true, attr: 'data-wts-view', host: bar, label: 'Programme and estimate', remember: false, first: view || CUR.view || 'prog', tabs: [{ id: 'prog', label: 'Programme', help: 'cost' }, { id: 'est', label: 'Time & cost', help: 'cost' }], onOpen: function (id) { if (CUR) CUR.view = id; if (id === 'est') _chart(); } });
         _main();
     }
     // Estimate is the orange button until its numbers stand there
@@ -140,20 +140,22 @@
 
     // ── markup ───────────────────────────────────────────────────────────
     function _opt(v, label, cur) { return '<option value="' + _esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + _esc(label) + '</option>'; }
-    function _cell(k, j, v, w, attr) { return '<td><input type="text" inputmode="decimal" class="tc-in" data-' + attr + '="' + j + '" data-k="' + k + '" value="' + _esc(_in(v)) + '" style="width:' + (w || 5) + 'em" aria-label="' + _esc(k) + '"></td>'; }
+    // what a cell is called, for a reader of the screen and for the help (its id while it is used, see mount)
+    var WORDS = { lo: 'Low', ml: 'Most likely', hi: 'High', actual_h: 'Actual', perHour: 'Per hour', fixed: 'Fixed', rate_day: 'Rate per day', mob: 'Mobilisation', demob: 'Demobilisation', from: 'From', to: 'To' };
+    function _cell(k, j, v, w, attr) { return '<td><input type="text" inputmode="decimal" class="tc-in" data-' + attr + '="' + j + '" data-k="' + k + '" value="' + _esc(_in(v)) + '" style="width:' + (w || 5) + 'em" aria-label="' + _esc(WORDS[k]) + (attr === 'tc-s' ? ', step ' : ', resource ') + (j + 1) + '"></td>'; }
     function _stepsHtml(p) {
         var per = CUR.host === 'testlog' ? _periods() : [], hl = _esc(_hl());
         var h = '<div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_steps" data-no-stack><thead><tr><th>#</th><th>Kind</th><th>Step</th><th>Low (' + hl + ')</th><th>Most likely (' + hl + ')</th><th>High (' + hl + ')</th><th>Source</th>' +
             (CUR.host === 'testlog' ? '<th>Test period</th><th>Actual (' + hl + ')</th>' : '') + '<th>Per hour</th><th>Fixed</th><th></th></tr></thead><tbody>';
         p.steps.forEach(function (s, j) {
             var d = s.dur || {};
-            h += '<tr data-tc-row="' + j + '"><td>' + (j + 1) + '</td><td><select class="tc-in" data-tc-s="' + j + '" data-k="kind" aria-label="kind">' + KINDS.map(function (k) { return _opt(k, KL[k], s.kind); }).join('') + '</select></td>' +
-                '<td><input type="text" class="tc-in" data-tc-s="' + j + '" data-k="label" maxlength="60" value="' + _esc(s.label || '') + '" style="width:9em" aria-label="step"></td>' +
+            h += '<tr data-tc-row="' + j + '"><td>' + (j + 1) + '</td><td><select class="tc-in" data-tc-s="' + j + '" data-k="kind" aria-label="Kind, step ' + (j + 1) + '">' + KINDS.map(function (k) { return _opt(k, KL[k], s.kind); }).join('') + '</select></td>' +
+                '<td><input type="text" class="tc-in" data-tc-s="' + j + '" data-k="label" maxlength="60" value="' + _esc(s.label || '') + '" style="width:9em" aria-label="Step ' + (j + 1) + '"></td>' +
                 _cell('lo', j, d.lo, 4.5, 'tc-s') + _cell('ml', j, d.ml, 4.5, 'tc-s') + _cell('hi', j, d.hi, 4.5, 'tc-s') +
                 '<td><span class="tc-chip">' + _esc(s.src === 'plan' ? 'plan' : (s.src === 'rule' ? 'rule' : 'user')) + '</span></td>';
             if (CUR.host === 'testlog') {
                 var ids = per.map(function (x) { return String(x.id); }); if (s.periodId && ids.indexOf(String(s.periodId)) === -1) ids.push(String(s.periodId));
-                h += '<td><select class="tc-in" data-tc-s="' + j + '" data-k="periodId" aria-label="test period">' + _opt('', '—', String(s.periodId || '')) + ids.map(function (x) { return _opt(x, x, String(s.periodId || '')); }).join('') + '</select></td>' +
+                h += '<td><select class="tc-in" data-tc-s="' + j + '" data-k="periodId" aria-label="Test period, step ' + (j + 1) + '">' + _opt('', '—', String(s.periodId || '')) + ids.map(function (x) { return _opt(x, x, String(s.periodId || '')); }).join('') + '</select></td>' +
                     _cell('actual_h', j, s.actual_h, 4.5, 'tc-s');
             }
             h += _cell('perHour', j, s.perHour || 0, 5, 'tc-s') + _cell('fixed', j, s.fixed || 0, 6, 'tc-s') +
@@ -164,11 +166,11 @@
     }
     function _resHtml(p) {
         var so = p.steps.map(function (s, j) { return [s.id, (j + 1) + ' ' + (s.label || KL[s.kind] || s.kind)]; });
-        var sel = function (i, k, v) { return '<select class="tc-in" data-tc-r="' + i + '" data-k="' + k + '" aria-label="' + k + '">' + so.map(function (o) { return _opt(o[0], o[1], v); }).join('') + '</select>'; };
+        var sel = function (i, k, v) { return '<select class="tc-in" data-tc-r="' + i + '" data-k="' + k + '" aria-label="' + WORDS[k] + ', resource ' + (i + 1) + '">' + so.map(function (o) { return _opt(o[0], o[1], v); }).join('') + '</select>'; };
         var h = '<div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_rtab" data-no-stack><thead><tr><th>Resource</th><th>Kind</th><th>Rate per day</th><th>From</th><th>To</th><th>Mobilisation</th><th>Demobilisation</th><th></th></tr></thead><tbody>';
         p.resources.forEach(function (r, i) {
-            h += '<tr><td><input type="text" class="tc-in" data-tc-r="' + i + '" data-k="name" maxlength="60" value="' + _esc(r.name || '') + '" style="width:10em" aria-label="resource"></td>' +
-                '<td><select class="tc-in" data-tc-r="' + i + '" data-k="kind" aria-label="resource kind">' + RK.map(function (k) { return _opt(k, k, r.kind); }).join('') + '</select></td>' +
+            h += '<tr><td><input type="text" class="tc-in" data-tc-r="' + i + '" data-k="name" maxlength="60" value="' + _esc(r.name || '') + '" style="width:10em" aria-label="Resource ' + (i + 1) + '"></td>' +
+                '<td><select class="tc-in" data-tc-r="' + i + '" data-k="kind" aria-label="Kind, resource ' + (i + 1) + '">' + RK.map(function (k) { return _opt(k, k, r.kind); }).join('') + '</select></td>' +
                 _cell('rate_day', i, r.rate_day || 0, 6, 'tc-r') + '<td>' + sel(i, 'from', r.from) + '</td><td>' + sel(i, 'to', r.to) + '</td>' +
                 _cell('mob', i, r.mob || 0, 6, 'tc-r') + _cell('demob', i, r.demob || 0, 6, 'tc-r') +
                 '<td><button type="button" class="btn btn-secondary" data-tc-act="delres" data-tc-i="' + i + '" aria-label="Delete resource ' + (i + 1) + '">×</button></td></tr>';
@@ -337,6 +339,8 @@
         all('[data-tc-act="concept"]').forEach(function (b, i) { b.textContent = CUR.S.concepts[i].name || ('Concept ' + (i + 1)); });
         all('#tc_rtab select[data-k="from"],#tc_rtab select[data-k="to"]').forEach(function (s) { Array.prototype.slice.call(s.options).forEach(function (o, j) { var x = p.steps[j]; if (x) o.textContent = (j + 1) + ' ' + (x.label || KL[x.kind] || x.kind); }); });
     }
+    // the cell in use has an id made of its column, one at a time: the help panel lights that line; a name pressed in the help finds the first cell of its column
+    function _named(t) { if (!CUR) return; if (CUR.named) CUR.named.removeAttribute('id'); t.id = (t.getAttribute('data-tc-s') != null ? 'tc_s_' : 'tc_r_') + t.getAttribute('data-k'); CUR.named = t; }
     function _onClick(ev) {
         var t = ev && ev.target; if (!t || !t.getAttribute || !CUR) return;
         var b = (typeof t.closest === 'function') ? t.closest('[data-tc-act]') : t; if (!b || !b.getAttribute) return;
@@ -454,6 +458,7 @@
             el.__tcWired = true;
             el.addEventListener('change', function (ev) { _onChange(ev); });
             el.addEventListener('click', function (ev) { _onClick(ev); });
+            el.addEventListener('focusin', function (ev) { var t = ev.target; if (t && t.getAttribute && !t.id && t.getAttribute('data-k')) _named(t); });
         }
         if (CUR.open && _E()) { var p = S.concepts[S.active]; if (p.steps.length) _run(); }
         _paintRes(); _frame();
@@ -489,6 +494,10 @@
     }
     var d0 = _doc();
     if (d0 && typeof d0.addEventListener === 'function') {
+        d0.addEventListener('click', function (ev) {
+            var b = ev.target && ev.target.closest ? ev.target.closest('[data-help-field^="tc_s_"],[data-help-field^="tc_r_"]') : null, id = b && b.getAttribute('data-help-field'); if (!b || !$('tc_root') || $(id)) return;
+            var e = d0.querySelector('#tc_root [data-tc-' + id.charAt(3) + '][data-k="' + id.slice(5) + '"]'); if (e) _named(e);
+        }, true);
         d0.addEventListener('wts:testlog-changed', function () {
             if (!CUR || !CUR.open || CUR.host !== 'testlog' || !CUR.est || !$('tc_root') || !_E()) return;
             var p = CUR.S.concepts[CUR.S.active], sig = JSON.stringify(_actFor(p));

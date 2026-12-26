@@ -4,44 +4,9 @@
 var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
-G.WTS_helpContent.factories.push({ group: 'welltest', routes: ['testlog', 'casing', 'integrity', 'flowline', 'lineheat', 'pipesz'], build: function () {
+G.WTS_helpContent.factories.push({ group: 'welltest', routes: ['casing', 'integrity', 'flowline', 'lineheat', 'pipesz'], build: function () {
 var V = 'v3.3.2', CALC = 'The page also updates on every change.';
 return { guides: {
-
-testlog: {
-  route: 'testlog', reviewed: 'v6.1', reviewedSrc: '9fcd7cf3', units: 'dual',
-  keywords: ['readings', 'data sheet', 'flow period', 'clean-up', 'stability', 'cost', 'P50'],
-  notDocumented: [{ pattern: '^tl_', why: 'set-up, tolerances, grid and hand-offs: on-page labels and Notes' }, { pattern: '^tc_', why: 'cost card: on-page labels and Notes' }],
-  purpose: 'Test readings turned into net rates, [[glossary#gor|GOR]] and cumulatives per flow period, with stability and data checks.',
-  what: ['One row per reading. A period gives its net rates, GOR and volumes; checks flag gaps, frozen gauges and gauge disagreement.'],
-  when: ['During the test: is the period stable?', 'After it: periods for the report, [[prism]] and [[gasdeliv]].'],
-  steps: [
-    { t: 'Select **Test Data Sheet** in **Well Test & Flowlines**.' },
-    { t: 'Fill **Set-up** ①: oil and gas reading, meter factor, shrinkage.' },
-    { t: 'Type or paste a row per reading in **Readings** ②; mark the events.' },
-    { t: 'Or paste a table with headings and units in any order and select **Append pasted rows**. A preview shows each column; nothing is stored until you select Store. What cannot be read is named. If 05/12 can mean two dates, the day comes first: write 2026-12-05.' },
-    { t: '**Fill from historian**: each tag in its own unit, absolute pressures taken to gauge. Pressures, temperatures and rates are step means; meters and choke are the last reading at the row time, else blank. A tag without a unit is asked about.' },
-    { t: 'Read the periods and checks; use **Hand-offs** ⑥.' },
-    { t: 'Open **Programme & cost** ⑦: From the test design or From the rule set fills the steps. Enter low / most-likely / high hours, resources with day rates, then Estimate.' },
-  ],
-  inputs: [{ label: 'Readings', text: 'Time, choke, pressures, meter readings or rates, [[glossary#bsw|BS&W]], sand.' },
-    { label: 'Tolerances', text: 'Your stability and clean-up criteria: advice, not a standard.' }],
-  outputs: [{ label: 'Periods', text: 'Net rates, GOR, cumulatives, stable or not, ±U95 (provisional). A rate from two meter readings counts from the earlier reading, so rows with only pressures between them lose no hours; any other rate counts from the row before.' },
-    { label: 'CUM_GAP, INTERVAL_SPANS', text: 'Information: hours that no rate covers and what a meter moved between two periods; a rate averaged over more than its period, or over a shut-in. Nothing is filled in.' },
-    { label: 'CHOKE_MIX', text: 'Several choke sizes in one flow period: **Start a period at each choke change** splits it (Undo).' },
-    { label: 'Sand erosion', text: 'With a flowline ID: at the atmospheric pressure of the sheet, else the site setting, else {{14.696|pressureA|3}}.' },
-    { label: 'Programme & cost', text: 'Most-likely, mean and P10 / P50 / P90 time and cost, per step and resource; up to four concepts ranked by P50; cost to date from finished periods.' }],
-  verdicts: [{ mark: '✓', match: 'No data-check', text: 'No gap, frozen gauge or gauge disagreement found.' }],
-  example: { title: 'One hour on the oil meter',
-    setup: ['{{50|volume}}, meter factor 1, 35 °API at {{60|temperature}}, BS&W 2 %, shrinkage 0.95.'],
-    result: ['**1,117.2 STB/d** net oil.'],
-    check: { kind: 'compute', fn: 'WTS_testlog.compute', tol: 1e-6, input: [{ t: 0, bsw_pct: 2, oil: { mode: 'meter', m0_bbl: 1000, m1_bbl: 1050, interval_min: 60, mf: 1, api_obs: 35, t_hyd_F: 60, t_line_F: 60, shrink: 0.95 } }],
-      expect: { 'rows.0.oil_stbd': 1117.2 } } },
-  tips: ['Log the separator conditions on the sample row.', 'No rates ship: the estimate is from your rates and durations, not a quotation.'],
-  pitfalls: ['Linked delays: compare the P90 with Fully correlated.', 'Rows between meter readings: cumulatives are higher than before 6.2.'],
-  noRefs: 'Rate chain of [[oilgas]]; tolerances are yours.',
-  related: ['oilgas', 'aga3', 'prism'],
-},
 
 casing: {
   route: 'casing', reviewed: V, reviewedSrc: '4dac2cfe', units: 'dual',

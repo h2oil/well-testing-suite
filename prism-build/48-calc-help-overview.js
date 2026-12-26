@@ -4,7 +4,7 @@
 var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
-G.WTS_helpContent.factories.push({ group: 'overview', routes: ['home', 'help', 'clientinfo', 'wells', 'privacy', 'releasenotes'], build: function () {
+G.WTS_helpContent.factories.push({ group: 'overview', routes: ['home', 'help', 'privacy', 'releasenotes'], build: function () {
 var R = 'v3.3.2', N = 'none', DASH = [{ sel: '#dash_search', n: 1 }, { sel: '#dash_quick', n: 2 }, { sel: '.dash-sec[data-group] .dash-card', n: 3 }];
 function v(alt, cap, co) { return [{ id: 'view', view: 'both', alt: alt, caption: cap, callouts: co }]; }
 return { guides: {
@@ -45,41 +45,6 @@ tips: ['Select a screenshot to enlarge it.', 'Each guide ends with the version i
 noRefs: 'Help pages only.', related: ['home'],
 shots: v('Help page with the search box, the contents list and the landing view', 'Help as it opens',
 [{ sel: '#help_q', n: 1 }, { sel: '#help_toc', n: 2 }, { sel: '#help_root .help-links [data-help-go="start"]', n: 3 }]) },
-clientinfo: { route: 'clientinfo', reviewed: R, reviewedSrc: '7c998f55', units: N, keywords: ['client', 'well name', 'report header', 'cover page', 'logo', 'engineer'],
-notDocumented: [{ pattern: '^ci_(contact|email|ref|country|rig|position|company|eng_email)$', why: 'printed in the header as typed' }, { id: 'ci_notes', why: 'free notes (Notes card)' }],
-purpose: 'Client, well and engineer details for the cover and header of every PDF, PNG and Quick Report.',
-what: ['Each well keeps its own details, and they travel in project files. The optional client logo goes on the report cover.'],
-when: ['At the start of a job, before the first report.', 'When the client, well or rig changes.'],
-steps: [{ t: 'Select **Client & Well Info** in **Overview**.', shot: 'view' },
-{ t: 'Fill in **Client Information** ① and **Well & Field Information**.' },
-{ t: 'Fill in **Report Prepared By** with your own details.' },
-{ t: 'For a logo, select **Upload Logo**, then tick **Include client logo on PDF / PNG reports**.' },
-{ t: 'Select **Save Information**. Reports use the saved details.' }],
-inputs: [{ label: 'Client / Company Name', id: 'ci_client', text: 'Shown as Client in the report header.' }, { label: 'Well Name', id: 'ci_well' },
-{ label: 'Field / Block', id: 'ci_field' }, { label: 'Operator', id: 'ci_operator' }, { label: 'Engineer Name', id: 'ci_engineer', text: 'Shown as Prepared by.' },
-{ label: 'Include client logo on PDF / PNG reports', id: 'ci_showlogo', text: 'Off by default: reports then carry the app branding only.' }],
-outputs: [{ label: 'Report header', text: 'Blank fields are left out.' }],
-tips: ['A new project keeps the Report Prepared By fields.', 'Export Session and Import Session move these details and every page input as one file.'],
-pitfalls: ['Clear All empties every field at once, with no question asked.', 'Use a small logo (under about 500 kB): device storage is limited.'],
-noRefs: 'No calculation.', related: ['wells', 'home'],
-shots: v('Client & Well Information page with the client and well cards', 'Client & Well Information', [{ sel: '#ci_client', n: 1 }]) },
-wells: { route: 'wells', reviewed: R, reviewedSrc: '4e460de4', units: N, keywords: ['multi-well', 'compare wells', 'campaign', 'snapshot', 'field', 'pad', 'batch', 'case file'],
-notDocumented: [{ pattern: '^bt_', why: 'Batch run card: on-page labels and Format' }],
-purpose: 'Key results of every well in the project, side by side.',
-what: ['Each well keeps its own inputs and results. The list in the header switches the well; the dots beside it create, rename, copy and delete.'],
-when: ['A project holds several wells, for example a campaign.', 'To share a read-only table of results.'],
-steps: [{ t: 'Select **Well Comparison** in **Overview**, or Compare wells behind the dots beside the well name.', shot: 'view' },
-{ t: 'Read **Key results per well** ①. ✓ marks the active well.' },
-{ t: 'Open with a well name switches to that well.' },
-{ t: 'Select **New well** to add one. The app asks for its name and opens it with empty inputs.' },
-{ t: 'Select **Share snapshot** to save the table as a read-only file.' },
-{ t: 'In **Fields and pads**, **Add field** / **Add pad** and move wells; the list in the header then shows them by field and pad. **Group by Client & Well Info field** builds fields from the typed names.' },
-{ t: 'In **Batch run from a case file**, open or paste a .json case file, **Validate**, then **Run**. Format lists the calculations, fields and units.' }],
-outputs: [{ label: 'Key results per well', text: 'Each well’s last saved results; — where a page was not run.' }, { label: 'Rate source', text: 'The page the rates came from.' }],
-tips: ['To refresh a well, open it and then its calculator page.', 'Batch run checks each case against the expected values in the file and changes no page.'],
-pitfalls: ['Delete this well cannot be undone unless you saved a project file.'],
-noRefs: 'No calculation.', related: ['clientinfo', 'home'],
-shots: v('Well Comparison table with one well', 'Well Comparison', [{ sel: '#mw_table', n: 1 }]) },
 privacy: { route: 'privacy', reviewed: R, reviewedSrc: '81a6adac', units: N, keywords: ['privacy', 'data', 'offline', 'analytics', 'storage'],
 purpose: 'How the app handles your data: every calculation runs on your device.',
 what: ['No account needed: inputs stay on this device. Optional web accounts (web version only) keep encrypted projects in the US and EU.'],

@@ -126,4 +126,6 @@ module.exports = {
   gaslift, gasdeliv, oilipr,
   // ── buildup (lane E2) ──
   buildup,
+  // ── testlog, clientinfo, wells (lane T1 of 6.6): last, because the examples of wells add wells ──
+  ...require('./_help63-t1.js'),
 };

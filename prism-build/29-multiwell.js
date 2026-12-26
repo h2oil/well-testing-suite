@@ -1244,7 +1244,7 @@
         var t = table(), has = function (c) { return c != null && c !== '' && c !== '—'; }, none = [], all = t.rows.length + 1;
         var row = function (key, label, c) { var no = !c.some(has); if (no) none.push(label); return '<tr data-row="' + key + '"' + (no ? ' class="is-none"' : '') + '><td>' + _esc(label) + '</td>' + c.map(function (x) { return '<td>' + _esc(x) + '</td>'; }).join('') + '</tr>'; };
         var rows = t.rows.map(function (r, i) { return row(r.key, r.label, t.cells[i]); }).join('') + row('src', 'Rate source', t.rateSource);
-        var h = '<div id="mw_root" class="mw" data-no-persist="1" data-help="wells"><div class="wts-top"><div class="wts-bar"><span class="is-soft rp-skip" id="mw_msg" role="status"></span><span class="wts-sp"></span>' +
+        var h = '<div id="mw_root" class="mw" data-no-persist="1" data-help="compare"><div class="wts-top"><div class="wts-bar"><span class="is-soft rp-skip" id="mw_msg" role="status"></span><span class="wts-sp"></span>' +
              '<button type="button" class="wts-b" data-mw-act="snap" title="This table as a read-only page (.html) to send">Share snapshot</button><button type="button" class="wts-b wts-b--main" data-mw-act="new">+ Well</button></div></div><div class="wts-body">';
         h += '<div class="card" data-wts-pane="compare" data-help="compare"><div class="card-title wts-vh">Key results per well</div>' +
              (none.length === all ? '<div class="mw-empty rp-skip">No result yet in any well. Open a calculator page and work something out: its key results stand here, one column per well.</div>' : '') +

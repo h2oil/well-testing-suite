@@ -4,7 +4,7 @@
 //
 //   Form of release 6.6 (docs/UI-PLAN.md 5.3): one tool row (Import ▾ Columns ▾ Send to ▾ More ▾ + Reading), the answers of one period, four tabs.
 //   Set-up      how oil, gas and water are read, stability, clean-up criteria — id'd controls, autosaved to wts_page_testlog by the host.
-//   Readings    the sheet: cells have NO ids (they are not page scalars) and it is .rp-skip (kept out of reports); the rows are stored canonical (field
+//   Readings    the sheet: cells have NO ids but the one in use (they are not page scalars) and it is .rp-skip (kept out of reports); the rows are stored canonical (field
 //     units) in wts_testlog_rows through WTS_lsSet (≤ 400 kB; a larger sheet is not saved and a line says so), with the choice of columns as `view`
 //     when one was made. A cell converts from the display unit system only when it is edited (no round-trip drift), shows few decimals while nobody is
 //     in it and takes another unit ("150 bar"). Entry by keys alone: see "typing in the sheet". On the phone one reading is a form.
@@ -318,6 +318,8 @@
         '.tl .tc-h{font-size:12.5px;color:var(--text2);margin:8px 0 2px}.tl .tc-h b{color:var(--accent)}.main:not([data-w=s]) .tl .tc-slide{max-height:max(200px,calc(var(--wts-room,600px) - 170px));overflow:auto}.tl :is(#tc_steps,#tc_rtab){width:auto}.tl :is(#tc_steps,#tc_rtab) :is(th,td){padding:0 6px 0 0;height:28px;text-transform:none;border:0}.tl :is(#tc_steps,#tc_rtab) :is(input,select){height:26px;padding:2px 6px;font-size:13px;box-sizing:border-box}.tl :is(#tc_steps,#tc_rtab) .btn{height:26px;min-height:0;min-width:26px;padding:0 6px}' +
         '.tl #tc_res{display:flex;flex-wrap:wrap;gap:0 10px;align-items:flex-start}.main:not([data-w=s]) .tl #tc_res:not(.wts-pane-off){max-height:max(240px,calc(var(--wts-room,600px) - 84px));overflow:auto}.tl #tc_res>.rbox{flex:1 1 430px;min-width:0;box-sizing:border-box;padding:8px 12px}.tl #tc_res>.info-bar{flex:1 1 100%;font-size:12px;line-height:1.4;margin:0!important}.tl #tc_res .rrow{max-width:none;padding:2.5px 0}.tl #tc_res .rrow .rv{font-family:inherit;font-size:12.5px;font-variant-numeric:tabular-nums}.tl #tc_res .chart-wrap{height:auto!important;margin:8px 0 0;padding:6px}.tl #tc_res .chart-wrap>canvas[style]{max-width:none}.tl #tc_res .dtable :is(th,td){text-transform:none;padding:2px 8px 2px 0}' +
         // boxes over the page
+        // the help panel lies at the right of a dialog, on a narrow screen under it: the dialog makes room, so its buttons can be pressed
+        'body:has(#help_dock.is-over:not(.is-sheet)) .tl .tl-dlg{padding-right:calc(clamp(320px,100vw - 480px,400px) + 16px)}body:has(#help_dock.is-over.is-sheet) .tl .tl-dlg{padding-bottom:64vh}' +
         '.tl .tl-dlg .wts-take{width:760px}.tl .tl-dlg textarea{display:block;width:100%;height:120px;box-sizing:border-box;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--bg0);color:var(--text);font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical}.tl .tl-p{font-size:12.5px;line-height:1.45;color:var(--text2);margin:0 0 8px}.tl .tl-order{display:block;font-size:12px;color:var(--text)}.tl .tl-dsay{font-size:12.5px;line-height:1.45;margin:8px 0 0}.tl .tl-dsay:empty{display:none}.tl .tl-dlg .btn-row{margin:8px 0 0}.tl #tl_hist{--wts-fw:150px;--wts-uw:0px}.tl #tl_hist .fg-item{grid-template-columns:minmax(0,1fr) minmax(0,190px)}.tl #tl_hist .fg-item>input{grid-column:2;height:28px;box-sizing:border-box;padding:2px 7px;width:100%;min-width:0;font-size:13px}.main:not([data-w=s]) .tl #tl_hist{grid-template-columns:1fr 1fr}' +
         // the phone: one reading as a form
         '.tl .tl-fnav{display:flex;gap:6px;padding:8px}.tl .tl-fnav select{flex:1 1 0;min-width:0;height:36px;padding:0 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);font:inherit;font-size:16px;text-overflow:ellipsis}.tl .tl-fm,.tl .tl-fm tbody{display:block;width:100%}.tl .tl-fm tbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;padding:0 8px 10px;box-sizing:border-box}.tl .tl-fm tr{display:block;min-width:0}.tl .tl-fm tr.tl-w{grid-column:1/-1}.tl .tl-fm :is(th,td){display:block;padding:0;border:0;background:none;text-align:left}.tl .tl-fm th{font-size:12px;line-height:16px;font-weight:500;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
@@ -359,7 +361,7 @@
             _fg('tl_sand_id', 'Flowline ID for the sand erosion check (in; blank = no check)', '', ' placeholder="no check"', 'Flowline ID, sand erosion check') + '</div>' +
             _foldHtml('Viscosity, k, pseudo-criticals', '<div class="fg wts-line">' + _fg('tl_mu', 'Gas viscosity (cP; blank = 0.012)', '', ' placeholder="0.012"', 'Gas viscosity (cP)') + _fg('tl_k', 'Isentropic exponent k (blank = 1.3)', '', ' placeholder="1.3"', 'Isentropic exponent k') +
                 _sel('tl_pc', 'Pseudo-criticals', [['standing', 'Standing (AGA-3 page default)'], ['sutton', 'Sutton']], 'standing') + '</div>') + '</div>' +
-            '<div class="card" data-help="criteria"><div class="card-title wts-vh">' + T2 + '</div><div class="tl-h">When is a period stable</div><div class="fg wts-line">' +
+            '<div class="card" data-help="setup"><div class="card-title wts-vh">' + T2 + '</div><div class="tl-h">When is a period stable</div><div class="fg wts-line">' +
             _fg('tl_win', 'Stability window (rated rows)', 3, ' min="2"') + _fg('tl_tol', 'Stability tolerance (± %)', 5) + '</div>' +
             '<div class="tl-h">Clean-up criteria (yours, not a standard)</div><div class="fg wts-line"><div class="fg-item"><label for="tl_cleanup">Clean-up periods (ids, e.g. P1)</label><input type="text" id="tl_cleanup" value=""></div>' +
             _fg('tl_c_rows', 'Criteria hold on the last n rows', 3) + _fg('tl_c_bsw', 'BS&amp;W at most (%)', '') + _fg('tl_c_sand', 'Sand at most (lb/1000 bbl)', '') +
@@ -368,10 +370,10 @@
             _foldHtml('Limits of the data checks', '<div class="fg wts-line">' + _fg('tl_gap', 'Largest time gap (h)', 2) + _fg('tl_frozen', 'Frozen value: identical rows', 4, ' min="3"') + _fg('tl_dual', 'Dual WHP gauges: largest difference (psi)', 5) + _fg('tl_clockmin', 'Clock vs elapsed time (min)', 10) +
                 _fg('tl_mass', 'Water balance tolerance (%)', 5) + '</div>') + '</div></div>';
     }
-    function _box(id, label, l, more) { return '<span class="wts-m"' + (more || '') + '><button type="button" class="wts-b' + (/_more$/.test(id) ? ' wts-more' : '') + '" id="' + id + '">' + label + ' ▾</button><div class="wts-p' + (l ? ' wts-p--l' : '') + '"></div></span>'; }
+    function _box(id, label, l, more, help) { return '<span class="wts-m"' + (more || '') + '><button type="button" class="wts-b' + (/_more$/.test(id) ? ' wts-more' : '') + '" id="' + id + '">' + label + ' ▾</button><div class="wts-p' + (l ? ' wts-p--l' : '') + '"' + (help ? ' data-help="' + help + '"' : '') + '></div></span>'; }
     function render(body) {
         if (!body) return; _css();
-        var h = '<div id="tl_root" class="tl" data-help="testlog"><div class="wts-top"><div class="wts-bar">' + _box(ID + '_imp', 'Import', true) + _box(ID + '_col', 'Columns', true, ' data-more') + '<span class="wts-sp"></span>' + _box(ID + '_send', 'Send to', false, ' data-more="rare"') + _box(ID + '_more', 'More', false, ' data-end') +
+        var h = '<div id="tl_root" class="tl" data-help="setup"><div class="wts-top"><div class="wts-bar">' + _box(ID + '_imp', 'Import', true, '', 'import') + _box(ID + '_col', 'Columns', true, ' data-more', 'readings') + '<span class="wts-sp"></span>' + _box(ID + '_send', 'Send to', false, ' data-more="rare"', 'handoff') + _box(ID + '_more', 'More', false, ' data-end', 'readings') +
             '<button type="button" class="wts-b wts-b--main" id="tl_add" title="A new row: the time goes on by the last step, the choke stays (Ctrl+Enter)">+ Reading</button></div><div class="wts-ans rp-skip" id="tl_ans" data-help="readings"></div></div><div class="wts-body">' + _setHtml() +
             '<div class="card tl-card" data-wts-pane="readings" data-help="readings"><div class="card-title wts-vh">② Readings</div><div class="rp-skip" data-rp-nosnap data-no-persist data-entry><div id="tl_gridhost"></div></div></div>' +
             '<div id="tl_res" aria-live="off"></div><div class="wts-status rp-skip" id="tl_status" data-wts-pane="readings"><span id="tl_count"></span><span class="tl-tip">Enter: next reading of the row · Ctrl+Enter: new row · ↑ ↓: same column · another unit can be typed</span></div></div>';
@@ -556,8 +558,10 @@
         var i = +t.getAttribute('data-r'), k = t.getAttribute('data-k'), cols = _vis(), j = cols.map(function (c) { return c.k; }).indexOf(k), n = cols.slice(j + 1).filter(_measured)[0];
         if (n) _focusCell(i, n.k); else { var b = $('tl_add'); if (b && b.focus) b.focus(); }
     }
+    // the cell in use has an id made of its column (one at a time, not a page scalar), so the help panel beside the page lights the line of that column
+    function _named(t, c) { if (ST.named && ST.named !== t && ST.named.removeAttribute) ST.named.removeAttribute('id'); t.id = 'tl_r_' + c.k.replace('.', '_'); ST.named = t; }
     function _onFocus(ev) {
-        var t = ev.target; if (!_isCell(t)) return; var i = +t.getAttribute('data-r'), c = _colOf(t.getAttribute('data-k')), r = ST.rows[i]; if (!c || !r) return; ST.at = i;
+        var t = ev.target; if (!_isCell(t)) return; var i = +t.getAttribute('data-r'), c = _colOf(t.getAttribute('data-k')), r = ST.rows[i]; if (!c || !r) return; ST.at = i; _named(t, c);
         if (c.type !== 'sel') { if (!c.type) t.value = _exact(r, c); if (!ST.press && t.select) t.select(); } ST.edit = { el: t, text: t.value };
     }
     function _onBlur(ev) {
@@ -717,7 +721,7 @@
         var D = ST.dlg; if (!D) return; ST.dlg = null; D.el.hidden = true; if (D.back && D.back.focus && D.back.isConnected !== false) D.back.focus({ preventScroll: true });
         if (D.last && G.WTS_ui && G.WTS_ui.done) G.WTS_ui.done(D.last.text, D.last.o); if (D.last) { if (ST.panes) ST.panes.open('readings'); _toEnd(); }
     }
-    function _dlgHtml(n, title, html) { return '<div class="wts-take-ov rp-skip tl-dlg" id="tl_dlg_' + n + '" data-rp-nosnap data-no-persist data-help="import" hidden><div class="wts-take" role="dialog" aria-modal="true" aria-labelledby="tl_dlg_' + n + '_h"><h3 class="wts-take-h" id="tl_dlg_' + n + '_h">' + title + '</h3>' + html + '<div class="tl-dsay" role="status"></div><div class="wts-take-f"><button type="button" class="wts-b" data-x>Close</button></div></div></div>'; }
+    function _dlgHtml(n, title, html) { return '<div class="wts-take-ov rp-skip tl-dlg" id="tl_dlg_' + n + '" data-rp-nosnap data-no-persist hidden><div class="wts-take" role="dialog" data-help="import" aria-modal="true" aria-labelledby="tl_dlg_' + n + '_h"><h3 class="wts-take-h" id="tl_dlg_' + n + '_h">' + title + '</h3>' + html + '<div class="tl-dsay" role="status"></div><div class="wts-take-f"><button type="button" class="wts-b" data-x>Close</button></div></div></div>'; }
     function _dlgWire(e) {
         if (!e || !e.addEventListener) return;
         e.addEventListener('pointerdown', function (x) { if (x.target === e) _dlgClose(); });
@@ -1359,7 +1363,7 @@
     function _resHtml(c, P, Fd, cu) {
         // nothing on the sheet: nothing was judged, so no ✓ and nothing to print
         if (!c.rows.length) return '<div class="rbox rp-skip" data-wts-pane="checks"><div class="tl-l">Nothing to check yet: the sheet has no readings.</div></div>' + _method();
-        var h = '<div class="rbox tl-per" data-wts-pane="readings" data-help="periods"><div class="rbox-title" data-short="Flow periods">③ Flow periods and stabilised rates</div>', lf = '';
+        var h = '<div class="rbox tl-per" data-wts-pane="readings" data-help="readings"><div class="rbox-title" data-short="Flow periods">③ Flow periods and stabilised rates</div>', lf = '';
         if (!P.length) h += '<div class="info-bar">No flow period yet: no row has a time.</div>';
         else {
             var anyU = P.some(function (p) { return p.u95; });
@@ -1469,6 +1473,11 @@
     }
     if (typeof document !== 'undefined' && document.addEventListener) {
         document.addEventListener('wts:unit-system-changed', function () { if ($('tl_root') && Array.isArray(ST.rows)) { ST.edit = null; G.calcTestLog(); _renderGrid(); } });
+        // the name of a column pressed in the help: its cell in the row used last gets the id, so the panel finds it and rings it
+        document.addEventListener('click', function (ev) {
+            var b = ev.target && ev.target.closest ? ev.target.closest('[data-help-field^="tl_r_"]') : null; if (!b || !$('tl_root') || !Array.isArray(ST.rows)) return;
+            var id = b.getAttribute('data-help-field'), c = _vis().filter(function (x) { return 'tl_r_' + x.k.replace('.', '_') === id; })[0], q = c ? '#tl_grid .tl-cell[data-k="' + c.k + '"]' : '', e = c ? document.querySelector(q + '[data-r="' + ST.at + '"]') || document.querySelector(q) : null; if (e) _named(e, c);
+        }, true);
         // the page is left: a grey row goes, what was typed in it is on the sheet already
         document.addEventListener('wts:page-leave', function () { if (!_mounted()) return; var a = document.activeElement; if (_isCell(a)) a.blur(); _dropDrafts(); });
         // 6.2: a change of the site atmospheric pressure (Settings) works the open sheet out again: orifice gas and sand check follow it when the

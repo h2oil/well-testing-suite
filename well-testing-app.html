@@ -3084,11 +3084,11 @@ function renderClientInfo(body) {
     // Load saved info
     const ci = JSON.parse(localStorage.getItem('h2oil_client_info')||'{}');
     const F = (id, label, hint, v, type) => `<div class="fg-item"><label for="${id}">${label}</label><input type="${type||'text'}" id="${id}" value="${_rEsc(v||'')}" placeholder="${hint}" autocomplete="off"></div>`;
-    const card = (title, inner, help) => `<div class="card" data-help="${help||'clientinfo'}"><div class="card-title">${title}</div>${inner}</div>`;
+    const card = (title, inner) => `<div class="card" data-help="page"><div class="card-title">${title}</div>${inner}</div>`;
     const fg = inner => `<div class="fg wts-line" style="--wts-fw:minmax(0,1.7fr);--wts-uw:0px">${inner}</div>`;
 
     body.innerHTML=`
-    <div id="ci_root" data-help="clientinfo">
+    <div id="ci_root" data-help="page">
     <div class="wts-top"><div class="wts-bar"><span class="is-soft rp-skip" id="ci_kept" role="status">${localStorage.getItem('h2oil_client_info') ? 'Kept on this device' : 'What you type here is kept on this device and stands on every report'}</span><span class="wts-sp"></span>
       <button type="button" class="wts-b" id="ci_start" data-rp-nosnap title="First steps with the suite">New here? First steps</button>
       <span class="wts-m" data-end><button type="button" class="wts-b wts-more" id="ci_more">More ▾</button><div class="wts-p"></div></span></div></div>
@@ -69500,7 +69500,7 @@ _registerPanel(6, {
         var t = table(), has = function (c) { return c != null && c !== '' && c !== '—'; }, none = [], all = t.rows.length + 1;
         var row = function (key, label, c) { var no = !c.some(has); if (no) none.push(label); return '<tr data-row="' + key + '"' + (no ? ' class="is-none"' : '') + '><td>' + _esc(label) + '</td>' + c.map(function (x) { return '<td>' + _esc(x) + '</td>'; }).join('') + '</tr>'; };
         var rows = t.rows.map(function (r, i) { return row(r.key, r.label, t.cells[i]); }).join('') + row('src', 'Rate source', t.rateSource);
-        var h = '<div id="mw_root" class="mw" data-no-persist="1" data-help="wells"><div class="wts-top"><div class="wts-bar"><span class="is-soft rp-skip" id="mw_msg" role="status"></span><span class="wts-sp"></span>' +
+        var h = '<div id="mw_root" class="mw" data-no-persist="1" data-help="compare"><div class="wts-top"><div class="wts-bar"><span class="is-soft rp-skip" id="mw_msg" role="status"></span><span class="wts-sp"></span>' +
              '<button type="button" class="wts-b" data-mw-act="snap" title="This table as a read-only page (.html) to send">Share snapshot</button><button type="button" class="wts-b wts-b--main" data-mw-act="new">+ Well</button></div></div><div class="wts-body">';
         h += '<div class="card" data-wts-pane="compare" data-help="compare"><div class="card-title wts-vh">Key results per well</div>' +
              (none.length === all ? '<div class="mw-empty rp-skip">No result yet in any well. Open a calculator page and work something out: its key results stand here, one column per well.</div>' : '') +
@@ -125431,6 +125431,8 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 //   • 48-calc-help-t-process
 //   • 48-calc-help-t-schematic
 //   • 48-calc-help-t-start
+//   • 48-calc-help-t-testlog
+//   • 48-calc-help-t-wellpages
 //   • 48-calc-help-t-wells
 //   • 48-calc-help-t-wts
 //   • 48-calc-help-utilities
@@ -138105,7 +138107,7 @@ Sr('Recombination GOR box', ['#sq_res .rbox:nth-child(3) .rrow:nth-child(2)~2'],
 var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
-G.WTS_helpContent.factories.push({ group: 'overview', routes: ['home', 'help', 'clientinfo', 'wells', 'privacy', 'releasenotes'], build: function () {
+G.WTS_helpContent.factories.push({ group: 'overview', routes: ['home', 'help', 'privacy', 'releasenotes'], build: function () {
 var R = 'v3.3.2', N = 'none', DASH = [{ sel: '#dash_search', n: 1 }, { sel: '#dash_quick', n: 2 }, { sel: '.dash-sec[data-group] .dash-card', n: 3 }];
 function v(alt, cap, co) { return [{ id: 'view', view: 'both', alt: alt, caption: cap, callouts: co }]; }
 return { guides: {
@@ -138146,41 +138148,6 @@ tips: ['Select a screenshot to enlarge it.', 'Each guide ends with the version i
 noRefs: 'Help pages only.', related: ['home'],
 shots: v('Help page with the search box, the contents list and the landing view', 'Help as it opens',
 [{ sel: '#help_q', n: 1 }, { sel: '#help_toc', n: 2 }, { sel: '#help_root .help-links [data-help-go="start"]', n: 3 }]) },
-clientinfo: { route: 'clientinfo', reviewed: R, reviewedSrc: '7c998f55', units: N, keywords: ['client', 'well name', 'report header', 'cover page', 'logo', 'engineer'],
-notDocumented: [{ pattern: '^ci_(contact|email|ref|country|rig|position|company|eng_email)$', why: 'printed in the header as typed' }, { id: 'ci_notes', why: 'free notes (Notes card)' }],
-purpose: 'Client, well and engineer details for the cover and header of every PDF, PNG and Quick Report.',
-what: ['Each well keeps its own details, and they travel in project files. The optional client logo goes on the report cover.'],
-when: ['At the start of a job, before the first report.', 'When the client, well or rig changes.'],
-steps: [{ t: 'Select **Client & Well Info** in **Overview**.', shot: 'view' },
-{ t: 'Fill in **Client Information** ① and **Well & Field Information**.' },
-{ t: 'Fill in **Report Prepared By** with your own details.' },
-{ t: 'For a logo, select **Upload Logo**, then tick **Include client logo on PDF / PNG reports**.' },
-{ t: 'Select **Save Information**. Reports use the saved details.' }],
-inputs: [{ label: 'Client / Company Name', id: 'ci_client', text: 'Shown as Client in the report header.' }, { label: 'Well Name', id: 'ci_well' },
-{ label: 'Field / Block', id: 'ci_field' }, { label: 'Operator', id: 'ci_operator' }, { label: 'Engineer Name', id: 'ci_engineer', text: 'Shown as Prepared by.' },
-{ label: 'Include client logo on PDF / PNG reports', id: 'ci_showlogo', text: 'Off by default: reports then carry the app branding only.' }],
-outputs: [{ label: 'Report header', text: 'Blank fields are left out.' }],
-tips: ['A new project keeps the Report Prepared By fields.', 'Export Session and Import Session move these details and every page input as one file.'],
-pitfalls: ['Clear All empties every field at once, with no question asked.', 'Use a small logo (under about 500 kB): device storage is limited.'],
-noRefs: 'No calculation.', related: ['wells', 'home'],
-shots: v('Client & Well Information page with the client and well cards', 'Client & Well Information', [{ sel: '#ci_client', n: 1 }]) },
-wells: { route: 'wells', reviewed: R, reviewedSrc: '4e460de4', units: N, keywords: ['multi-well', 'compare wells', 'campaign', 'snapshot', 'field', 'pad', 'batch', 'case file'],
-notDocumented: [{ pattern: '^bt_', why: 'Batch run card: on-page labels and Format' }],
-purpose: 'Key results of every well in the project, side by side.',
-what: ['Each well keeps its own inputs and results. The list in the header switches the well; the dots beside it create, rename, copy and delete.'],
-when: ['A project holds several wells, for example a campaign.', 'To share a read-only table of results.'],
-steps: [{ t: 'Select **Well Comparison** in **Overview**, or Compare wells behind the dots beside the well name.', shot: 'view' },
-{ t: 'Read **Key results per well** ①. ✓ marks the active well.' },
-{ t: 'Open with a well name switches to that well.' },
-{ t: 'Select **New well** to add one. The app asks for its name and opens it with empty inputs.' },
-{ t: 'Select **Share snapshot** to save the table as a read-only file.' },
-{ t: 'In **Fields and pads**, **Add field** / **Add pad** and move wells; the list in the header then shows them by field and pad. **Group by Client & Well Info field** builds fields from the typed names.' },
-{ t: 'In **Batch run from a case file**, open or paste a .json case file, **Validate**, then **Run**. Format lists the calculations, fields and units.' }],
-outputs: [{ label: 'Key results per well', text: 'Each well’s last saved results; — where a page was not run.' }, { label: 'Rate source', text: 'The page the rates came from.' }],
-tips: ['To refresh a well, open it and then its calculator page.', 'Batch run checks each case against the expected values in the file and changes no page.'],
-pitfalls: ['Delete this well cannot be undone unless you saved a project file.'],
-noRefs: 'No calculation.', related: ['clientinfo', 'home'],
-shots: v('Well Comparison table with one well', 'Well Comparison', [{ sel: '#mw_table', n: 1 }]) },
 privacy: { route: 'privacy', reviewed: R, reviewedSrc: '81a6adac', units: N, keywords: ['privacy', 'data', 'offline', 'analytics', 'storage'],
 purpose: 'How the app handles your data: every calculation runs on your device.',
 what: ['No account needed: inputs stay on this device. Optional web accounts (web version only) keep encrypted projects in the US and EU.'],
@@ -139218,7 +139185,7 @@ S('proving', 'Liquid meter factor from the prover runs.', 'meter factor'),
 S('sepqc', 'Separator GOR and sample checks.')] },
 { id: 'daily', title: 'Prepare the daily report', purpose: 'One PDF for the day.', steps: [
 S('wells', 'Make sure the right well is active.'),
-S('clientinfo', 'Check the header details and select Save Information.'),
+S('clientinfo', 'Check the names for the head of the report.'),
 S('', 'Calculate the day’s pages: each calculation is captured for the report.', 'snapshots'),
 S('', 'Quick Report ▾ → Daily well-test report.')] },
 { id: 'workbook', title: 'Export a workbook and check it later', purpose: 'An editable .xlsx with the numbers, charts and a run snapshot.', steps: [
@@ -139365,7 +139332,7 @@ var faq = [
 { id: 'saved', q: 'Is my work saved?', a: ['Yes, on this device, as you type. To keep a copy or move it, save a project file ([[start#saving|Saving work]]).'] },
 { id: 'device', q: 'How do I move my work to another device?', a: ['Save on the first device, then Open… in the list beside Save on the other one.'] },
 { id: 'metric', q: 'Why does a value change when I select Metric?', a: ['It is the same value converted. Calculations always run in oilfield units ([[start#units|Units]]).'] },
-{ id: 'header', q: 'Why is the client name missing from my report?', a: ['Select **Save Information** in [[clientinfo]]: reports use the saved details.'] },
+{ id: 'header', q: 'Why is the client name missing from my report?', a: ['The report takes the names of the well that is open. Look at the well in the header, then at [[clientinfo]].'] },
 { id: 'offline', q: 'Does the app work offline?', a: ['Yes. The web version works offline after the first visit; the iOS app always does. A few optional parts download a code library the first time they are used.'] },
 { id: 'restart', q: 'How do I start again?', a: ['Press Save, then New project in the list beside it. A new well also starts with empty pages.'] },
 { id: 'contact', q: 'Who do I contact?', a: ['{{email}}. Please quote the version shown under the logo.'] }];
@@ -140810,11 +140777,11 @@ limits: ['Clearing the site data of the browser removes everything that is not i
 problems: ['How do I move to another device?~Save here, then Open… there.', 'I want to start again~Save, then New project in the list beside Save.', 'Can I share a project?~Yes, send the file. The other person opens it in the app.'], related: ['clientinfo', 'start#wells'] },
 
 { id: 'reports', title: 'Reports and exports', names: { marks: 'The forms' }, keywords: ['pdf', 'print', 'workbook', 'xlsx', 'csv', 'png', 'template', 'daily report', 'check report'],
-quick: ['Fill in [[clientinfo]] first and press Save Information there: these details go on every report.', 'Press **PDF** for the page you are on. A print-ready page opens: save it as a PDF file.', 'The arrow beside PDF has the other forms: **Workbook**, **Charts**, **CSV table**, **JSON data** and **Copy results**. In [[prism]] they hold the analysis.', 'Press **Quick Report** for one PDF of every page that has a result.', 'The arrow beside Quick Report picks a template: daily, final, or your own.'],
+quick: ['Fill in [[clientinfo]] first: these details go on every report.', 'Press **PDF** for the page you are on. A print-ready page opens: save it as a PDF file.', 'The arrow beside PDF has the other forms: **Workbook**, **Charts**, **CSV table**, **JSON data** and **Copy results**. In [[prism]] they hold the analysis.', 'Press **Quick Report** for one PDF of every page that has a result.', 'The arrow beside Quick Report picks a template: daily, final, or your own.'],
 outputs: ['Workbook .xlsx~A sheet per table, charts you can edit, and a record of inputs and results that can be checked later.', 'Charts .png~The drawings and plots as a picture.', 'CSV table, JSON data~For another program.', 'Copy results~The numbers as text for a mail or a sheet.', 'Templates~All captured pages, daily or final well-test report, or your own choice of pages and blocks. A template can also build the report when a run ends.',
 'Check report…~In the template list. Give it a report file: it says whether the values were changed since the export. It finds edits; it is not a signature.'],
 limits: ['A result that is older than its inputs is left out, or marked, until you calculate again.', 'The client logo stands on the report only when it is ticked in [[clientinfo]].'],
-problems: ['A page is missing in the Quick Report~It has no result yet for this well. Open it and calculate.', 'The client name is missing~Press Save Information on Client & Well Info: reports use the saved details.', 'I need one report for all wells~Compare wells on [[wells]], or a job report per well.'], related: ['task#daily', 'task#workbook'] },
+problems: ['A page is missing in the Quick Report~It has no result yet for this well. Open it and calculate.', 'The client name is missing~Reports take the names of the well that is open. Look at the well in the header, then at [[clientinfo]].', 'I need one report for all wells~Compare wells on [[wells]], or a job report per well.'], related: ['task#daily', 'task#workbook'] },
 
 { id: 'search', title: 'Search', names: { marks: 'What it finds' }, keywords: ['ctrl+k', 'find', 'command'],
 quick: ['Press **Ctrl+K**, or the magnifier in the header.', 'Type part of a page name or of a command, for example gas, nodal or save.', 'Choose with ↑ and ↓ and press Enter. Esc closes the box.', 'The search field in the menu on the left finds pages only.'],
@@ -140830,6 +140797,233 @@ limits: ['Settings belong to the device and are not in a project file. Standard 
 })();
 
 // ─── END 48-calc-help-t-start ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-help-t-testlog ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// Help topics (docs/UI-PLAN.md 6.1, 6.3): Test Data Sheet, six topics: the four tabs, the hand-offs and the import (its boxes lie over the page and need a help of their own).
+// Rows: topicOf() in 49-calc-help.js. The page names its topics with data-help; a cell has an id made of its column while it is used (tl_r_…, tc_s_…, tc_r_…).
+(function () {
+'use strict';
+var G = (typeof window !== 'undefined') ? window : globalThis;
+G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
+G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
+G.WTS_helpContent.factories.push({ group: 't-testlog', routes: ['testlog'], build: function () {
+var FLOW = function (n) { return { kind: 'flow', name: n }; };
+return { guides: { testlog: { route: 'testlog', reviewed: 'v6.6', reviewedSrc: '3d6263af', units: 'dual',
+keywords: ['readings', 'data sheet', 'hourly readings', 'flow period', 'clean-up', 'stability', 'cost', 'P50', 'well test log'],
+purpose: 'Hourly readings turned into net rates, [[glossary#gor|GOR]] and volumes per flow period, with a check of the data.',
+notDocumented: [{ pattern: '^wts_t_', why: 'the tabs' }],
+noRefs: 'Oil as on [[oilgas]], orifice gas as on [[aga3]]. What counts as stable or clean is your own limit.',
+related: ['oilgas', 'aga3', 'prism'],
+topics: [
+{ id: 'setup', title: 'Set-up', alias: ['criteria'], keywords: ['meter factor', 'shrinkage', 'orifice', 'tolerance', 'clean-up criteria', 'stability window', 'site pressure', 'sand erosion'],
+quick: ['Choose **Oil reading**: a counter that runs on, or a rate that is known already.', 'For a counter type the **Meter factor** of the last proving and the **Shrinkage factor**.', 'Choose **Gas reading**. For an orifice type **Meter run ID**, **Orifice bore** and **Gas gravity**.',
+'Choose **Water reading**: from the [[glossary#bsw|BS&W]], a water meter or a rate.', 'Say what stable means for you: **Stability window** and **Stability tolerance**.', 'Open **Readings** and press **+ Reading**.'],
+inputs: ['Oil reading~tl_oilmode~~Meter readings~What stands in the column for oil. A counter is typed as it stands; the page takes the differences.',
+'Meter factor~tl_mf~~1~From the last proving ([[proving]]), between 0.5 and 1.5. The oil rate goes straight with it: 1.02 reads 2 % more.',
+'Shrinkage factor~tl_shrink~~1~Stock-tank barrels left of one separator barrel, from the lab or a shrinkage test. With 1 the rate of a live oil is too high.',
+'Oil gravity~tl_api~~blank~As read on the hydrometer. Blank: no temperature correction of the volume, and no ±U95 for oil.',
+'Hydrometer temperature~tl_thyd~t~60~Of the sample while you read the hydrometer. It brings the gravity to {{60|temperature}}.',
+'Oil line / meter temperature~tl_tline~t~60~Of the oil in the meter. It counts only with a gravity. At 35 °API {{100|temperature}} takes 1.9 % off the rate.',
+'Oil meter reads gross liquid~tl_gross~~off~For a two-phase separator with a second water reading. The tick turns the check Water balance on. It changes no rate.',
+'Water reading~tl_watmode~~BS&W~**From the BS&W of a liquid meter**: the BS&W share of the oil counter. The other two add a water column to the sheet.',
+'Gas reading~tl_gasmode~~Orifice~Orifice needs differential, static pressure and temperature every hour. Take **Rate** when another page or a flow computer gives it.',
+'Meter run ID~tl_D~L~4.026~The measured inside diameter, not the nominal size.',
+'Orifice bore~tl_d~L~2~Stamped on the plate. {{2.125|lengthSmall|3}} typed for {{2|lengthSmall|3}} reads 14 % more gas.',
+'Gas gravity~tl_sg~~0.65~Of the separator gas, air = 1. From the chromatograph or a gravity balance. 0.75 in place of 0.65 reads 6 % less.',
+'CO2~tl_co2~~0~Share of the separator gas, from the detector tube or the analysis. 10 % moves the rate by less than 0.2 %.', 'H2S~tl_h2s~~0~As CO2. Type it in mol %, not in ppm: 10,000 ppm is 1 %.', 'N2~tl_n2~~0~From the gas analysis. Hardly moves the rate.',
+'Local atmospheric pressure~tl_patm~A~blank~Added to the static gauge pressure, between {{4|pressureA}} and {{16|pressureA}}. Blank: the site value under Units ([[start#units]]), else {{14.696|pressureA|3}}.',
+'Flowline ID, sand erosion check~tl_sand_id~L~blank~Inside diameter of the line behind the choke. With it, and readings in the column Sand, velocity and erosion stand under the periods.',
+'Gas viscosity~tl_mu~~0.012~For the orifice equation. 0.02 in place of 0.012 reads 0.1 % more.', 'Isentropic exponent k~tl_k~~1.3~Leave it blank unless the analysis gives another one. 1.2 changes the rate by 0.02 %.',
+'Pseudo-criticals~tl_pc~~Standing~How the Z of the orifice is found. Sutton is meant for richer gas. Take the one your report names.',
+'Stability window~tl_win~~3~How many of the last readings with a rate are compared. More of them make a period harder to pass.',
+'Stability tolerance~tl_tol~~5 %~The farthest any of them may stand from their mean. Oil, gas and water are each judged by it.',
+'Clean-up periods~tl_cleanup~~blank~Names from the table of periods, with a comma: P1, P2. They are marked as clean-up and may hold several choke sizes.',
+'Criteria hold on the last n rows~tl_c_rows~~3~So many of the last readings of the sheet must meet every limit below.', 'BS&W at most~tl_c_bsw~~blank~From the test programme. Blank: BS&W is not judged.',
+'Sand at most~tl_c_sand~~blank~Judged on the column Sand.', 'Chlorides~tl_c_cl~~—~Falling: no reading above the one before it, the last below the first. Flat: all within 5 %. Flat at the value of the formation water says that the load is back.',
+'Load fluid recovered at least~tl_c_load~~blank~Water of the whole sheet as a share of the fluid pumped. Needs the next field too.', 'Load fluid pumped~tl_c_loadbbl~v~blank~Completion fluid, [[glossary#cushion|cushion]] and pills that have to come back.',
+'WHP steady within~tl_c_whp~~blank~Farthest a wellhead pressure of the last readings may stand from their mean, in %.',
+'Largest time gap~tl_gap~~2 h~A longer pause between two readings is named under Checks. Set it above your reading step.', 'Frozen value~tl_frozen~~4~So many equal pressures or temperatures in a row are named. Raise it for a separator on a steady controller.',
+'Dual WHP gauges: largest difference~tl_dual~P~5~For the column **Second wellhead gauge**. Take the accuracy of the two gauges together.', 'Clock vs elapsed time~tl_clockmin~~10 min~For sheets with a clock and a time in hours.', 'Water balance tolerance~tl_mass~~5 %~Between the water of the BS&W and the second water reading.'],
+outputs: ['Pale fields~They count for nothing with the chosen reading. A line over them says why.', 'Folded lines~**Viscosity, k, pseudo-criticals** and **Limits of the data checks** show their values while closed.'],
+verdicts: [],
+method: ['Oil: difference of the counter × meter factor × temperature factor × (1 − BS&W) × shrinkage, for 24 hours. The temperature factor is API MPMS 11.1, Table 6A.',
+'Gas: AGA-3 with flange taps, as on [[aga3]]. Standard conditions are those under Units, else {{60|temperature}} and {{14.73|pressureBase|2}}.'],
+limits: ['The set-up counts for every reading of the sheet, also the earlier ones.', 'The temperature factor is the one for crude oil.', 'Tank dips are not worked out: type the volume as a counter, or the rate.'],
+example: { title: 'One hour on the oil meter', noLoad: 1, setup: ['Both temperatures {{60|temperature}}. **Shrinkage factor** 0.95, **Oil gravity** 35.', 'The counter goes from {{1000|volumeReading}} to {{1050|volumeReading}} in one hour, BS&W 2 %.'],
+result: ['Oil {{1117.2|liquidRate|1}} and water {{24|liquidRate|1}}.', 'By hand: 50 × 0.95 × 0.98 × 24 = 1,117.2.'], check: FLOW('setup') },
+problems: ['The plate or the meter factor was changed during the test~The set-up counts for the whole sheet, so the earlier rates change too. Work the gas out on [[aga3]] and take **Rate** as gas reading.',
+'A value jumps back~It was outside its range. The line at the field names the range.', 'The rate differs from Oil & Gas Rate~Compare meter factor, shrinkage, BS&W and the standard conditions. Both pages use the same equations.',
+'The counter is in cubic metres~Press **Field units ▾** in the header and take Metric. In a pasted table the unit stands in the heading.'], related: ['proving', 'solgor'] },
+{ id: 'readings', title: 'Readings', alias: ['periods', 'grid'], keywords: ['new reading', 'enter key', 'keyboard', 'choke change', 'shut-in', 'cumulative', 'stable', 'WGR', 'CGR', 'phone', 'insert a row', 'delete a row'],
+quick: ['An old test on the sheet? Press **More ▾**, **Clear the sheet**. **Undo** brings it back.', 'Press **+ Reading**. In the first row press the cell under **Choke** and type the size, 32 or 1/2".', '**Enter** goes to the next reading of the row: pressures, counter, BS&W, gas. Type each one.',
+'After the last cell **Enter** stands on **+ Reading**; **Enter** again begins the next hour with the same choke.', 'Choke changed? Type the new size. **Event** turns to choke and a new period begins.', 'Read rates and **Stable** over the sheet. They need four readings in a period.'],
+inputs: ['Time~tl_r_t~~last step~Hours since the test began. 2:30 and 90 min are taken too. The step of the last two readings is offered again.',
+'Clock~tl_r_clock~~hidden~Time of day, or day with time. 5/12/2026 is read with the day first and the cell says so.', 'Event~tl_r_event_type~~—~open, choke and close start a new period; close makes it a shut-in. sampling and note do not.',
+'Period name~tl_r_period~~P1, P2 …~Your own name, such as MF1. A new name starts a new period.', 'Choke~tl_r_choke_64~~~Size in 64ths of an inch, 0 to 192. A fraction or a size with its unit is turned into it.',
+'Wellhead pressure~tl_r_whp_psig~~~Upstream of the choke, gauge. Behind an absolute reading type its unit, psia or bara.', 'Second wellhead gauge~tl_r_whp2_psig~~hidden~A second gauge at the same place. The checks compare the two.', 'Wellhead temperature~tl_r_wht_F~~~Upstream of the choke, with the well flowing.',
+'Casing pressure~tl_r_csg_psig~~hidden~Annulus at surface. Goes to [[wellperf]] with the test.', 'Pressure downstream of the choke~tl_r_dsc_psig~~hidden~Between choke and separator. The sand check and the check of the rate for the choke take it.',
+'Separator pressure~tl_r_sep_psig~~~As read. Equal values on four rows are named as frozen; for a steady controller raise that limit in Set-up.', 'Separator temperature~tl_r_sep_F~~~Of the gas or the liquid in the vessel.',
+'Oil meter reading~tl_r_oil_m1_bbl~~~The counter as it stands. Barrels of the hour typed here give wrong rates.', 'Oil rate~tl_r_oil_rate_stbd~~~Net stock-tank rate. Meter factor, shrinkage and BS&W are not applied again.',
+'BS&W~tl_r_bsw_pct~~~From the centrifuge, in %. Of a counter it goes off the oil and becomes the water. 1 point more takes about 1 % off the oil.',
+'Gas differential, hw~tl_r_gas_hw_inH2O~~~Over the orifice plate. The rate goes with its root: 10 % too high reads 5 % too much gas.', 'Gas static pressure~tl_r_gas_ps_psig~~~At the plate, gauge. The atmospheric pressure is added for you.', 'Gas temperature~tl_r_gas_tf_F~~~In the meter run.',
+'Gas rate~tl_r_gas_rate_mscfd~~~When Set-up takes the gas as a rate. A unit such as MMscf/d may be typed behind the number.', 'Water meter reading~tl_r_water_m1_bbl~~~The counter as it stands, when Set-up has a water meter.', 'Water rate~tl_r_water_rate_bwpd~~~When Set-up takes the water as a rate.',
+'Sand~tl_r_sand_pptb~~hidden~From the sand trap or the filter, pounds in 1,000 barrels of liquid.', 'H2S~tl_r_h2s_ppm~~hidden~For the log only. The orifice takes the gas composition from Set-up.', 'CO2~tl_r_co2_pct~~hidden~For the log only, as H2S.', 'Chlorides~tl_r_cl_ppm~~hidden~Of the water. The clean-up criteria read it.',
+'Sample~tl_r_sample_id~~hidden~Number of the bottle. The separator conditions of that row are kept with it.', 'Kind of sample~tl_r_sample_kind~~hidden~oil, gas or water.', 'Remark~tl_r_remark~~hidden~Up to 300 characters. Say here why an odd reading is true.'],
+outputs: ['Oil, Gas, Water, GOR~The grey columns, worked out for this row. The first row of a counter has no rate: it needs two readings.', 'Tiles over the sheet~One period: the last flow period, or the one you press in **Flow periods**. Its readings carry an orange mark.',
+'Cum~Oil and gas of this period alone. The row that opens a period adds nothing.', 'Stable~✓ yes, ⚠ no, or a dash while there are too few readings. The tile names the worst of oil, gas and water.',
+'±U95~A screening estimate of the meter uncertainty from usual input errors. Oil needs an oil gravity in Set-up.', 'WGR, CGR~In the line of the last flow period: water and oil for each million of gas.', 'Sand erosion~Largest erosion and velocity of the last flow period, when Set-up has a flowline ID.'],
+verdicts: ['✓~is stable~The mean of the last readings can go into the report. **Send to ▾** hands it on.', '⚠~is not yet stable~Flow on. The line names the stream that still moves. A small water rate moves with every BS&W sample.',
+'⚠~no stability verdict yet~Too few readings with a rate after the one that opened the period. Go on reading.', '⚠~choke sizes~The choke changed inside the period. Press **Start a period at each choke change**; it has an Undo.',
+'⚠~Sand erosion above~Cut the rate or take a larger line. [[pipesz]] shows the limits for this line.', '⚠~Sand erosion not worked out~The line gives the reason, mostly an atmospheric pressure out of range in Set-up.'],
+method: ['A period begins at open, choke or close, or at a new period name. Its rates are the mean of its last readings, as many as the stability window says. The row that opens it does not count.',
+'A rate from a counter covers the time since the reading before it. A typed or orifice rate covers the time since the row before. No hour counts twice.'],
+limits: ['At most 5,000 readings, shown 400 at a time.', 'A shut-in has no word on stability. Bottom-hole gauges belong in [[prism]].', 'The sheet of each well stands alone. The list in the header changes the well.'],
+example: { title: 'Four hours on a 32/64 choke', noLoad: 1, setup: ['Set-up as it opens: 2 in 4.026 orifice, gravity 0.65, both factors 1.', 'Counter {{1000|volumeReading}}, {{1052|volumeReading}}, {{1103|volumeReading}}, {{1154|volumeReading}}. hw {{42|pressureSmall60}}, {{41|pressureSmall60}}, {{40|pressureSmall60}}, {{40|pressureSmall60}}.', 'BS&W 8 %, static {{248|pressureG}}, gas {{88|temperature}} on every row.'],
+result: ['Oil {{1133.4|liquidRate|1}}, gas {{2559.8|gasRateSmall|1}}, water {{98.6|liquidRate|1}}, GOR {{2258|gor|0}}.', 'Stable: yes, the last three stand within ±1.3 % of their mean. Oil of the period: {{141.7|volume|1}}.'], check: FLOW('readings') },
+problems: ['A grey row stands at the end~It holds only a time and a choke. It is not stored, counted or printed until a reading is typed.', 'A column is missing~**Columns ▾** has sets for a separator test, clean-up and a gas well, and every column alone. The line under the sheet says when hidden columns hold values.',
+'A cell refuses my number~The line at the cell names the limits. The old value stands there again.', 'One wrong press~**Esc** gives the old value of the cell back. Clear, Delete, Paste and Import have **Undo**.', 'I forgot an hour~Go into the row after it, then **More ▾** and **Insert a row above**. The time is set halfway.',
+'On the phone I see one reading~‹ and › or the list between them go to the others. The keys work the same.', 'The well is shut in~Add a reading and set **Event** to close. When it flows again, take open.'], related: ['choke', 'glossary#gor'] },
+{ id: 'import', title: 'Paste, file and historian', alias: ['paste', 'historian'], keywords: ['paste a table', 'spreadsheet', 'csv', 'headings', 'units in the heading', 'historian tags', 'fill rows', 'date', 'import'],
+quick: ['In the spreadsheet copy the rows with their headings. Write the unit behind each name: WHP (barg).', 'Press **Import ▾**, **Paste a table…**, paste into the box and press **Read the table**.', 'Check the preview: each column with its first values as they will be stored.', 'Press **Store**. Rows that could not be read stay in the box with the reason. **Undo** takes the rest back.',
+'A file: **From a file…**, .csv or .txt, with the same preview.', 'Live Data: **Historian tags…**, two times, the tag names, then **Fill rows**.'],
+inputs: ['Rows to paste~tl_paste~~~Tab, semicolon or comma between the cells. Without headings the columns must stand in the order the box shows.',
+'From~tl_h_from~~~First row, in the time zone of the well when it has one, else of this device.', 'To~tl_h_to~~~Last row.', 'Row every~tl_h_step~~60 min~At least 1. A mean covers the step that begins at the time of the row.',
+'WHP tag~tl_h_whp~~~The name exactly as in [[modbus]]. The unit comes with the tag.', 'WHT tag~tl_h_wht~~~Mean over the step.', 'Casing tag~tl_h_csg~~~Mean over the step.', 'Downstream choke pressure tag~tl_h_dsc~~~Mean over the step.', 'Separator pressure tag~tl_h_sep~~~Mean over the step.', 'Separator temperature tag~tl_h_sept~~~Mean over the step.',
+'Choke tag~tl_h_choke~~~Last reading before the row. The tag must have a unit: 1/64 in, in or mm.', 'Oil meter tag~tl_h_mo~~~The counter. Last reading before the row, never a mean.', 'Oil rate tag~tl_h_qo~~~Stands there when Set-up takes the oil as a rate.', 'Gas differential tag~tl_h_hw~~~Of the orifice. Mean over the step.', 'Gas static pressure tag~tl_h_ps~~~Of the orifice.', 'Gas temperature tag~tl_h_tf~~~Of the meter run.',
+'Gas rate tag~tl_h_qg~~~Stands there when Set-up takes the gas as a rate.', 'Water meter tag~tl_h_mw~~~The counter, as the oil meter.', 'Water rate tag~tl_h_qw~~~Stands there when Set-up takes the water as a rate.'],
+outputs: ['Heading, Column, First values~What was found in your table and where it goes. Read the first line against your sheet.', 'Message after Store~How many rows came, what was left out and why.'],
+verdicts: ['⚠~Left out~This column does not come over. Correct the heading or its unit in the box and read the table again.', '⚠~Not stored~These rows hold a word where a number belongs. Correct them in the box.', '⚠~only a time or a choke~The empty rows at the end of the sheet give way to the table. Nothing is lost.',
+'⚠~No time column~Without a time the rows stand outside every period. Add a heading such as Time (h).', '⚠~The times start at~The table begins before the end of the sheet. Is it pasted twice, or the wrong day?'],
+method: ['Common names are known: WHP, THP, wellhead pressure; oil meter; hw, differential. Units are read from the heading and turned into those of the sheet.', 'An absolute pressure is taken to gauge with the atmospheric pressure of the sheet. A date fills Clock, and the time in hours goes on from the last row.',
+'Counters and choke from the historian: the last reading, at most 35 minutes old. If it is older than 5 minutes, the next reading must follow within 35 minutes.'],
+limits: ['05/12/2026 can be read in two ways: the day comes first, and the preview says so. 2026-12-05 is always clear.', 'Oil and gas come only in the form chosen in Set-up: a rate column needs **Rate** there.', 'Workbooks: copy the cells, or save the sheet as .csv.'],
+example: { title: 'A table with two faults', noLoad: 1, setup: ['Headings: Time (h), WHP (barg), Oil meter (bbl), DP. Rows: 0, 100, 1000, 5 · 1, 99, abc, 5 · 2, 98, 1190, 5.'],
+result: ['DP is left out, because it has no unit. Row 2 is not stored: “abc” is not a number.', 'The first pressure stands there as {{1450.38|pressureG|2}}. Two rows can be stored.'], check: FLOW('import') },
+problems: ['None of the headings is known~Use short names with a unit, or paste the rows without headings in the order of the box.', 'My numbers have a decimal comma~The page sees it in the columns. The preview says how the numbers were read.', 'The historian asks about a unit~The tag was recorded without one. Press **Fill rows** again to accept what is named, or give the tag its unit first.',
+'I pasted into a cell~A block from a spreadsheet fills the columns you see, from that cell on. One value goes into the cell alone.', 'I want the sheet in another project~**More ▾**, **Readings as .csv**. That file comes back with every column.'], related: ['historian', 'modbus'] },
+{ id: 'checks', title: 'Checks', keywords: ['time gap', 'frozen value', 'two gauges', 'water balance', 'out of range', 'clean-up', 'hours without a rate', 'CUM_GAP', 'INTERVAL_SPANS', 'CHOKE_MIX', 'CHOKE_RATE', 'FROZEN'],
+quick: ['The number beside **Checks** says how many things want a look. Open the tab.', 'Read the **Finding**. Press a number under **Rows**: the sheet opens at that reading.', 'A typing error: correct the cell. The finding goes away by itself.', 'A true reading: leave it and say why in **Remark** (**Columns ▾** shows it).',
+'For a word on clean-up type your limits in **Set-up**, **Clean-up criteria**.'],
+inputs: [],
+outputs: ['Time gap~Two readings lie farther apart than your limit. An hour may be missing.', 'Frozen value~A pressure or temperature did not move at all. Look at the gauge, its valve and its battery.', 'Two gauges~The two wellhead gauges disagree. Check the zero of both.', 'Clock~Clock and time in hours drift apart. Often a wrong date after midnight.',
+'Water balance~The water of the BS&W and the water meter disagree. Look at the BS&W sample and the interface level.', 'Rate for the choke~The rate is more than 30 % off the choke equation of [[chokeperf]]. Look for a wrong size, a worn bean or a plugged one. Provisional.',
+'Choke sizes~One period holds several sizes, so its volumes, and perhaps its rates, mix them.', 'Out of range~A value that cannot be, mostly from a pasted table. Or a time that goes back.', 'Hours without a rate~The volumes leave these hours out. Nothing is guessed. Type the missing reading if you have it.',
+'Volume over a change~A counter was not read when the choke changed. The rate is a mean over both sides.', 'Clean-up~Each of your limits with the value on the last readings.'],
+verdicts: ['✓~No data-check findings~None of the checks found anything. It says nothing on what no column shows.', '⚠~Gap of~Look for the missing hour. For readings that are meant to lie apart raise the limit in Set-up.', '⚠~reads the same value~Tap the gauge or read it with one more decimal. For a steady controller raise the limit.', '⚠~gauges differ~Find the one that is wrong before you report the pressure.',
+'⚠~Clock time and elapsed time~Correct the clock or the hour of these rows. The hours count for the rates.', '⚠~Water from the liquid meter~Take a new BS&W sample; check the water meter.', '⚠~choke sizes~Go to **Readings** and press **Start a period at each choke change**.', '⚠~out of range~Press the row and correct the value.', '⚠~Time does not increase~Rows are out of order or a time is typed wrong.',
+'⚠~below the previous reading~The counter went back. Typing error, or the counter was set to zero: put its new start into the first row after it.', '⚠~no time~This row counts in no period. Type its hour.', '⚠~Local atmospheric pressure~The orifice gives no gas rate with it. Correct it in Set-up or under Units.',
+'✓~(criterion~Met on the last readings.', '⚠~(criterion~Not met. The limit stands in brackets.', '✓~Clean-up complete~All your limits are met. Divert to the separator if the programme agrees.', '⚠~Clean-up not yet complete~One limit is not met, or there are too few readings for it.'],
+method: ['Every check reads the whole sheet after each entry. The limits are your own and stand in Set-up under **Limits of the data checks**.'],
+limits: ['The check of the rate for the choke needs a wellhead pressure and a rate. Rows below critical flow are passed over.', 'The report prints the short code of a check, such as TIME_GAP, beside the same words.'],
+example: { title: 'A missing hour and a high BS&W', noLoad: 1, setup: ['Readings at 0, 1, 2 and 5 hours, each with BS&W 8 %.', 'In Set-up **BS&W at most** 5 and **WHP steady within** 3.'], result: ['Time gap: 3.00 h before row 4, more than the 2.00 h allowed.', 'BS&W 8.00 against 5.00 is not met, the pressure is. Clean-up is not yet complete.'], check: FLOW('checks') },
+problems: ['There is no word on clean-up~No limit is set. Without one nothing is judged.', 'A finding stays though it is right~The checks do not know your reason. Write it under Remark; it goes into the report.', 'Hours without a rate after every choke change~Read the counter at the moment of the change and type it into the row with the new choke.'], related: ['chokeperf'] },
+{ id: 'cost', title: 'Programme & cost', alias: ['estimate'], keywords: ['time and cost', 'day rate', 'P10', 'P50', 'P90', 'rig-up', 'budget', 'concept', 'estimate at completion', 'cost to date', 'rule set'],
+quick: ['Press **Open the programme** when it stands there. Old steps? **+ Concept** begins an empty one.', 'Press **+ Step** for each flow and shut-in. Give its **Kind** and hours: low, most likely, high.', 'Press **From the rule set**: rig-up and clean-up come before them, sampling and rig-down after.', 'Type your own hours over the examples, and your day rates under **Resources**.',
+'Press **Estimate**. Read P50 as the middle and P90 as the careful number.', 'Keep it with **Record estimate**. A changed step empties the result: press **Estimate** again.'],
+inputs: ['Concept name~tc_cname~~Concept 1~Up to four concepts stand side by side, such as a short and a long test.', 'Currency~tc_cur~~blank~A word of at most 8 characters that is printed behind the money. Nothing is converted.', 'Samples~tc_n~~4,000~How often the test is played through. More make the percentiles steadier, not truer.', 'Seed~tc_seed~~1~The same seed gives the same numbers again. Change it to see how much they move.',
+'Step durations~tc_corr~~Independent~Fully correlated: all steps run late together, as with one slow crew. It shows the widest spread.', 'Rule set~tc_rules~~Example~Where **From the rule set** takes its hours. **Save durations as my rule set** keeps your own on this device.',
+'Kind~tc_s_kind~~~What the step is. The rule set replaces only rig-up, clean-up, sampling and rig-down.', 'Step~tc_s_label~~~Its name in the tables.', 'Low~tc_s_lo~~~Hours when everything goes well.', 'Most likely~tc_s_ml~~~Hours you would bet on. Between low and high.', 'High~tc_s_hi~~~Hours when it goes badly, waiting included.',
+'Test period~tc_s_periodId~~—~The period of the sheet that is this step. The page then counts its true hours.', 'Actual~tc_s_actual_h~~~True hours of a finished step. It beats the test period.', 'Per hour~tc_s_perHour~~0~Money that runs only in this step, such as standby gas.', 'Fixed~tc_s_fixed~~0~Money paid once for this step.',
+'Resource~tc_r_name~~~Test package, crew, gauges, sampling.', 'Kind of a resource~~~~Only a word for the table.', 'Rate per day~tc_r_rate_day~~0~Your price. A day counts by the hour: half a day costs half.', 'From~tc_r_from~~~First step it is paid for.', 'To~tc_r_to~~~Last step it is paid for. A step added later stands after it and costs nothing until you change this.',
+'Mobilisation~tc_r_mob~~0~Paid once, when its first step begins.', 'Demobilisation~tc_r_demob~~0~Paid once, at the end.'],
+outputs: ['Most likely~All steps with their most likely hours. Few tests end that early.', 'Mean~Mean of low, most likely and high, step by step.', 'P10, P50, P90~In 10, 50 and 90 of 100 runs the test takes less than this. Time and money are ranked apart.', 'Cost to date and estimate at completion~When a step has a test period or true hours: money spent now, and at the end.',
+'Cost by step~Where the money goes. The share is of the mean.', 'Concepts compared~With two concepts or more: ranked by P50, and how often one is cheaper than the other.'],
+verdicts: ['⚠~not a quotation~Always there: the numbers are as good as your rates and hours.', '✗~durations need~Low, most likely and high of this step are not in order. Correct them and press Estimate.', '⚠~samples raised~Fewer than 100 samples say little. Type 4,000.', '⚠~beyond the high duration~The step took longer than your worst case. Ask why, and raise the later ones if the reason stays.', '⚠~have different steps~The concepts are compared step by step. Copy a concept and change it, then both have the same steps.'],
+method: ['Each run draws the hours of every step between low and high, with most around the most likely. Money = hours × all rates that run then, plus what is paid once.', 'A finished period lasts until the next one begins. An open one counts the hours up to the last reading.'],
+limits: ['The steps follow one after the other: work side by side is not covered.', 'No prices come with the app. The example hours are examples.', 'At most 40 steps, 30 resources and 4 concepts.'],
+example: { title: 'One flow and one build-up', noLoad: 1, setup: ['Steps: Flow 20, 24, 36 hours and Shut-in 48, 48, 60 hours. Then **From the rule set**.', '**Currency** USD. Well-test package 15,000 a day and 20,000 mobilisation, crew 6,000 a day.'],
+result: ['Most likely 105.0 h and 111,875 USD. P50 115.1 h and 120,697 USD, P90 122.1 h and 126,863 USD.', 'With **Fully correlated** P90 is 135,220 USD.'], check: FLOW('cost') },
+problems: ['The most likely cost lies below P10~Your high values stand farther away than your low ones, so tests run late more often than early.', 'A step costs nothing~No resource runs over it. Look at **To** of each resource.', '**From the test design** finds nothing~Plan the test in [[prism]], More, Test programme, and press Cost this programme there.',
+'Where does my recorded estimate stand?~In the journal of the project, with its P50 and P90.'], related: ['prism'] },
+{ id: 'handoff', title: 'Send to other pages', alias: ['send', 'hand-offs'], keywords: ['send to PRiSM', 'events', 'test points', 'production test', 'nodal analysis', 'gas deliverability', 'integrity steps'],
+quick: ['Look at the periods first. Each goes over with the mean of its last readings, stable or not.', 'Press **Send to ▾**. A grey line says what is missing.', '**PRiSM**: every period becomes an event with its rate, and the rate history is filled.', '**Gas Deliverability**: every gas period becomes a test point.', '**Nodal Analysis**: every flow period becomes a production test. The page opens where they stand.'],
+inputs: [],
+outputs: ['PRiSM~Start, choke and rate of each period; a shut-in with rate 0; samples. The oil rate goes, or the gas rate for a gas well. Sent again, they are replaced, not doubled.', 'Gas Deliverability~Rate, wellhead pressure as absolute, and the pressure of the shut-in before. Stable periods go as stabilised points.',
+'Nodal Analysis~Oil, water and gas rate, wellhead pressure and temperature, choke, casing pressure. A test of the same name is replaced.'],
+verdicts: [],
+method: ['The hour 0 of the sheet is the hour 0 of the gauge record in PRiSM. Start both at the same moment, or shift the record there.'],
+limits: ['Gas Deliverability gets wellhead pressures: the sheet has no bottom-hole gauge. Type the sandface pressures there for the real AOF.', 'A period that holds several choke sizes goes over with a warning.'],
+example: { title: 'Four readings to Nodal Analysis', noLoad: 1, setup: ['The four hours of the example in [[testlog#readings]]. Press **Send to ▾**, **Nodal Analysis**.'], result: ['The message says: 1 production test from the Test Data Sheet.', 'The test is called P1: oil {{1133.4|liquidRate|1}}, gas {{2559.8|gasRateSmall|1}}, wellhead pressure {{1461|pressureG}}, choke 32.'], check: FLOW('handoff') },
+problems: ['I sent it by mistake~The message on the next page has **Undo** for Gas Deliverability and Nodal Analysis. In PRiSM delete the events under Gauges & events.', 'The gas line is grey~No flow period has both a gas rate and a wellhead pressure.', 'I need the steps for the casing checks~[[integrity]] takes the periods from its own side.'], related: ['prism', 'gasdeliv', 'wellperf', 'integrity'] }
+] } } };
+} });
+})();
+
+// ─── END 48-calc-help-t-testlog ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-help-t-wellpages ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// Help topics (docs/UI-PLAN.md 6.1, 6.3): Well Comparison (one topic per tab) and Client & Well Info. Rows: topicOf() in 49-calc-help.js. The pages name their topics with data-help.
+(function () {
+'use strict';
+var G = (typeof window !== 'undefined') ? window : globalThis;
+G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
+G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
+G.WTS_helpContent.factories.push({ group: 't-wellpages', routes: ['wells', 'clientinfo'], build: function () {
+var FLOW = function (n) { return { kind: 'flow', name: n }; };
+return { guides: {
+wells: { route: 'wells', reviewed: 'v6.6', reviewedSrc: 'd47a4193', units: 'none', keywords: ['multi-well', 'compare wells', 'campaign', 'snapshot', 'field', 'pad', 'batch', 'case file'],
+purpose: 'Key results of every well of the project side by side, their fields and pads, and a run of many cases from a file.',
+noRefs: 'No calculation of its own.', related: ['clientinfo', 'start#wells', 'home'],
+shots: [{ id: 'view', view: 'both', alt: 'Well Comparison table with one well', caption: 'Well Comparison', callouts: [{ sel: '#mw_table', n: 1 }] }],
+topics: [
+{ id: 'compare', title: 'Compare wells', keywords: ['key results', 'open a well', 'share snapshot', 'read-only', 'new well', 'rate source'],
+quick: ['Press **+ Well** and give the well its name. It opens with empty pages.', 'Work something out for it, for example its [[glossary#gor|GOR]] on [[oilgas]]. Come back here.', 'Read down a column for one well, across for one result.', 'Press the name of a well at the top of its column: that well opens.', '**Share snapshot** saves the table as a page anybody can open and nobody can change.'],
+inputs: [],
+outputs: ['✓ beside a name~The well that is open now. Everything you type goes into it.', 'A dash~This result was never worked out for the well.', 'Results without a value~No well has them. Press the line to see their names; the report prints them all.', 'Field / pad~Stands there as soon as one field or pad exists.',
+'Oil rate, Gas rate, GOR~From [[oilgas]] when it has a result, else [[sepqc]], else [[aga3]].', 'Rate source~Which of these pages the rates came from. Compare rates only with the same source.', 'Permeability and skin~Of the last fit in [[prism]]. The lines of [[buildup]] and the DFIT stand apart.'],
+verdicts: [],
+method: ['The page keeps the last result of each well. It works nothing out again.'],
+limits: ['A result may be older than the inputs of its well. Open the well and the page to make sure.', 'The snapshot is a picture of now. It does not follow later changes.'],
+example: { title: 'Two oil wells', noLoad: 1, setup: ['Alpha-7H: on [[oilipr]] one test of {{100|liquidRate}} at {{1800|pressureA}}, reservoir and bubble point {{2400|pressureA}}.', 'Beta-2: the same, but {{200|liquidRate}}.'], result: ['The row Oil qmax reads {{250|liquidRate}} and {{500|liquidRate}}.'], check: FLOW('compare') },
+problems: ['My inputs are gone~You are in another well. Its name stands in the header.', 'I deleted a well~Open the project file you saved last. Without a file it is gone.', 'Where do I rename or copy a well?~The three dots beside the name in the header: [[start#wells]].'], related: ['oilgas', 'prism'] },
+{ id: 'tree', title: 'Fields and pads', keywords: ['group wells', 'add field', 'add pad', 'move a well', 'unassigned'],
+quick: ['Field names typed on [[clientinfo]]? Press **Group by Client & Well Info field**: each well goes to its field.', 'Or press **Add field** and type a name.', 'For a pad choose its field beside **Add pad**, then press the button.', 'Give each well its place with the list **move to** in its row.', 'The list of wells in the header is now sorted by field and pad.'],
+inputs: ['Field of the new pad~~~(no field)~A pad may also stand alone.', 'move to~~~Unassigned~Where the well stands. Its results stay. A blank field name on [[clientinfo]] is filled with the new one.'],
+outputs: ['Field / pad~A row of the table on **Compare**, in the report and in the snapshot.', 'Other wells~Those without a place.'],
+verdicts: [],
+method: ['Removing a pad gives its wells to its field. Removing a field leaves them without a place. No well is deleted, and every change stands in the project journal.'],
+limits: ['At most 50 fields and 200 pads.', 'A project opened from the cloud comes without fields and pads.'],
+example: { title: 'One field from the typed names', noLoad: 1, setup: ['Two wells with the field Alpha on [[clientinfo]]. Press **Group by Client & Well Info field**.'], result: ['The message says: 2 wells grouped into 1 new field. The table on **Compare** begins with the row Field / pad.'], check: FLOW('tree') },
+problems: ['The button groups nothing~No well without a place has a field on [[clientinfo]]. Type it there first.', 'The field is spelled in two ways~Two fields are made. Move the wells into one and remove the other.'], related: ['clientinfo'] },
+{ id: 'batch', title: 'Batch run', keywords: ['case file', 'json', 'expected values', 'validate', 'many cases', 'test cases', 'hash'],
+quick: ['Press **Example case file** and open what it saves: one case for each calculation.', 'Change the inputs, or add cases with an id of their own.', 'Choose the file under **Case file**, or paste its text. It is read at once.', 'Press **Run**. The table has one line for each case.', 'Keep the numbers with **Results .csv** or the workbook.'],
+inputs: ['Case file~bt_file~~~A .json file of at most 2 MB and 500 cases. After a change choose it again.', 'or paste the case file~bt_text~~~The same text. **Run** turns orange when it changed after the last run.'],
+outputs: ['Ran~The calculation took the inputs. It says nothing on whether they make sense.', 'Expected~Against the values under “expect” in the file. Without them a dash.', 'Key results~The first three results, in field units. The files hold all of them.', 'Outputs hash~A short word made of all results. The same word on two days: nothing has changed.'],
+verdicts: ['✓~read~The file is in order. Press Run.', '⚠~read as~The units line of the file is not known. Give a unit with the value itself.', '✓~Every case ran~Nothing to do.', '⚠~did not run~Look for ✗ in the column **Ran**: it names the input.', '⚠~missed an expected value~The column **Expected** names the result that differs. Is the calculation newer, or an input different?',
+'✓~met~The value agrees within the tolerance of the case.', '✗~pBot~This result is not the expected one. Compare it with the file.', '✗~BAD_FIELD~An input that the calculation does not know, or a missing one. See **Format of a case file**.'],
+method: ['Five calculations can be run: pressure gradient, well kill, flare emissions, H2S radius and programme cost. A run changes no page and no stored value.', 'Expected numbers agree within 1 part in 10⁹ unless the case has its own “tol”.'],
+limits: ['Values are in field units, or with their unit beside them. Standard gas quantities only in field units.', 'Results are kept until you leave the app; the journal has one line for each run.'],
+example: { title: 'The example file', noLoad: 1, setup: ['Press **Example case file**, choose the saved file and press **Run**.'], result: ['5 cases, 5 ran. The well kill asks for 10.76923 lb/gal and is rounded up to 10.8.'], check: FLOW('batch') },
+problems: ['The file is no JSON~The message says where reading stopped. Mostly a comma is missing or one too many.', 'An id is refused~Letters, figures, dot, dash and underline, at most 40, and each id once.', 'I want nodal analysis for all wells~That is **All wells** in [[wellperf]].'], related: ['wellkill', 'flareghg', 'h2sroe', 'testlog#cost'] }] },
+clientinfo: { route: 'clientinfo', reviewed: 'v6.6', reviewedSrc: '381b3ecc', units: 'none', keywords: ['client', 'well name', 'report header', 'cover page', 'logo', 'engineer', 'session file'],
+purpose: 'Client, well and your own name, as they stand at the head of every report.',
+notDocumented: [{ id: 'ci_logo_file', why: 'the file field behind Choose a logo' }],
+noRefs: 'No calculation.', related: ['wells', 'start#reports'],
+shots: [{ id: 'view', view: 'both', alt: 'Client & Well Information page with the client and well cards', caption: 'Client & Well Information', callouts: [{ sel: '#ci_client', n: 1 }] }],
+topics: [
+{ id: 'page', title: 'Client & Well Info', alias: ['clientinfo'],
+quick: ['Look at the name of the well in the header: each well has its own details.', 'Type **Client / Company Name**, **Well Name** and **Field / Block**. **Enter** goes to the next field.', 'Type your own name under **Report Prepared By**.', 'There is nothing to save: the line on top says **Kept on this device**.', 'Press **PDF** on any page and look at the head of the report.'],
+inputs: ['Client / Company Name~ci_client~~~As the client writes it. Stands first in every report.', 'Contact Person~ci_contact~~~Who receives the report. Printed with the e-mail as Client contact.', 'Client Email~ci_email~~~Printed beside the contact. Nothing is sent to it.', 'Client Reference / PO~ci_ref~~~Order or contract number, so that the report can be filed.',
+'Well Name~ci_well~~~The official name, for example Well-7H ST1. The first well of a project takes it as its name in the header. Later rename it there; this field follows while both are the same.', 'Field / Block~ci_field~~~Also used on [[wells]] to group the wells by field: write it the same way everywhere.', 'Operator~ci_operator~~~When it is not the client.', 'Country / Region~ci_country~~~Printed in the head, for reports that leave the country.', 'Rig / Vessel~ci_rig~~~Where the test was run. Goes into the title block of [[schematic]] too.',
+'Engineer Name~ci_engineer~~~Yours. Printed as Prepared by.', 'Position / Title~ci_position~~~Printed behind the name.', 'Company~ci_company~~H2Oil Engineering~Of the person who prepares the report.', 'Email~ci_eng_email~~~Where the client can ask.',
+'Include client logo on PDF / PNG reports~ci_showlogo~~off~Without the tick the report carries the H2Oil mark alone, also when a logo is chosen.', 'Additional notes for reports~ci_notes~~~Printed under the head of every report: scope, reference levels, remarks. Do not keep private notes here.'],
+outputs: ['Line on top~When the page was kept last.', 'Report head~Every field that is filled. Blank ones are left out, so nothing has to be typed.'],
+verdicts: ['✓~Kept on this device~Your entries are stored. **Save** in the header puts them into the project file too.', '✗~Not saved~The storage of the device is full. Remove the logo, or save the project and clear old wells.'],
+method: ['The details belong to the well that is open. They go into project files, reports, the workbook and the title block of the schematic.'],
+limits: ['A logo of more than about 500 kB may not fit on the device. Take a small PNG or JPG.', 'A new project keeps the fields under Report Prepared By and empties the others.'],
+example: { title: 'The head of a report', noLoad: 1, setup: ['Client Client Energy Ltd, well Well-7H, field Alpha, engineer A. Tester. Then **PDF** on a page with a result.'], result: ['The report begins with Client, Well, Field / Block, Prepared by and Company; the empty fields are not there.'], check: FLOW('page') },
+problems: ['The names are missing in my report~The report takes the well that is open. Look at the name in the header.', 'I pressed Clear this page~Press **Undo** in the message: every field and the logo come back.', 'The same client for all wells~Fill in the first well before you add the others: a new well takes over everything but name and notes. For a well that is there already, press the three dots beside its name in the header. Copy the inputs of this page from the other well.', 'I got a session file (.txt) from an older version~**More ▾**, **Open a session file…**. To pass work on today use a project file: [[start#saving]].'] }] }
+} };
+} });
+})();
+
+// ─── END 48-calc-help-t-wellpages ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -141270,44 +141464,9 @@ shots: S('Analog Signal', ['#as_type', '#as_lo']) })
 var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
-G.WTS_helpContent.factories.push({ group: 'welltest', routes: ['testlog', 'casing', 'integrity', 'flowline', 'lineheat', 'pipesz'], build: function () {
+G.WTS_helpContent.factories.push({ group: 'welltest', routes: ['casing', 'integrity', 'flowline', 'lineheat', 'pipesz'], build: function () {
 var V = 'v3.3.2', CALC = 'The page also updates on every change.';
 return { guides: {
-
-testlog: {
-  route: 'testlog', reviewed: 'v6.1', reviewedSrc: '9fcd7cf3', units: 'dual',
-  keywords: ['readings', 'data sheet', 'flow period', 'clean-up', 'stability', 'cost', 'P50'],
-  notDocumented: [{ pattern: '^tl_', why: 'set-up, tolerances, grid and hand-offs: on-page labels and Notes' }, { pattern: '^tc_', why: 'cost card: on-page labels and Notes' }],
-  purpose: 'Test readings turned into net rates, [[glossary#gor|GOR]] and cumulatives per flow period, with stability and data checks.',
-  what: ['One row per reading. A period gives its net rates, GOR and volumes; checks flag gaps, frozen gauges and gauge disagreement.'],
-  when: ['During the test: is the period stable?', 'After it: periods for the report, [[prism]] and [[gasdeliv]].'],
-  steps: [
-    { t: 'Select **Test Data Sheet** in **Well Test & Flowlines**.' },
-    { t: 'Fill **Set-up** ①: oil and gas reading, meter factor, shrinkage.' },
-    { t: 'Type or paste a row per reading in **Readings** ②; mark the events.' },
-    { t: 'Or paste a table with headings and units in any order and select **Append pasted rows**. A preview shows each column; nothing is stored until you select Store. What cannot be read is named. If 05/12 can mean two dates, the day comes first: write 2026-12-05.' },
-    { t: '**Fill from historian**: each tag in its own unit, absolute pressures taken to gauge. Pressures, temperatures and rates are step means; meters and choke are the last reading at the row time, else blank. A tag without a unit is asked about.' },
-    { t: 'Read the periods and checks; use **Hand-offs** ⑥.' },
-    { t: 'Open **Programme & cost** ⑦: From the test design or From the rule set fills the steps. Enter low / most-likely / high hours, resources with day rates, then Estimate.' },
-  ],
-  inputs: [{ label: 'Readings', text: 'Time, choke, pressures, meter readings or rates, [[glossary#bsw|BS&W]], sand.' },
-    { label: 'Tolerances', text: 'Your stability and clean-up criteria: advice, not a standard.' }],
-  outputs: [{ label: 'Periods', text: 'Net rates, GOR, cumulatives, stable or not, ±U95 (provisional). A rate from two meter readings counts from the earlier reading, so rows with only pressures between them lose no hours; any other rate counts from the row before.' },
-    { label: 'CUM_GAP, INTERVAL_SPANS', text: 'Information: hours that no rate covers and what a meter moved between two periods; a rate averaged over more than its period, or over a shut-in. Nothing is filled in.' },
-    { label: 'CHOKE_MIX', text: 'Several choke sizes in one flow period: **Start a period at each choke change** splits it (Undo).' },
-    { label: 'Sand erosion', text: 'With a flowline ID: at the atmospheric pressure of the sheet, else the site setting, else {{14.696|pressureA|3}}.' },
-    { label: 'Programme & cost', text: 'Most-likely, mean and P10 / P50 / P90 time and cost, per step and resource; up to four concepts ranked by P50; cost to date from finished periods.' }],
-  verdicts: [{ mark: '✓', match: 'No data-check', text: 'No gap, frozen gauge or gauge disagreement found.' }],
-  example: { title: 'One hour on the oil meter',
-    setup: ['{{50|volume}}, meter factor 1, 35 °API at {{60|temperature}}, BS&W 2 %, shrinkage 0.95.'],
-    result: ['**1,117.2 STB/d** net oil.'],
-    check: { kind: 'compute', fn: 'WTS_testlog.compute', tol: 1e-6, input: [{ t: 0, bsw_pct: 2, oil: { mode: 'meter', m0_bbl: 1000, m1_bbl: 1050, interval_min: 60, mf: 1, api_obs: 35, t_hyd_F: 60, t_line_F: 60, shrink: 0.95 } }],
-      expect: { 'rows.0.oil_stbd': 1117.2 } } },
-  tips: ['Log the separator conditions on the sample row.', 'No rates ship: the estimate is from your rates and durations, not a quotation.'],
-  pitfalls: ['Linked delays: compare the P90 with Fully correlated.', 'Rows between meter readings: cumulatives are higher than before 6.2.'],
-  noRefs: 'Rate chain of [[oilgas]]; tolerances are yours.',
-  related: ['oilgas', 'aga3', 'prism'],
-},
 
 casing: {
   route: 'casing', reviewed: V, reviewedSrc: '4dac2cfe', units: 'dual',
@@ -216197,7 +216356,7 @@ Array.prototype.forEach.call(waiting, register);
     function _kit() { return !!(CUR && CUR.host === 'testlog' && G.WTS_panes && G.WTS_ui && G.WTS_ui.layout); }
     function _frame(view) {
         var root = $('tc_root'), bar = $('tc_tabs'); if (!_kit() || !CUR.open || !root || !bar || !root.querySelector || !root.querySelector('[data-wts-view]')) return;
-        CUR.views = G.WTS_panes(root, { key: 'testcost', sub: true, attr: 'data-wts-view', host: bar, label: 'Programme and estimate', remember: false, first: view || CUR.view || 'prog', tabs: [{ id: 'prog', label: 'Programme', help: 'cost' }, { id: 'est', label: 'Time & cost', help: 'estimate' }], onOpen: function (id) { if (CUR) CUR.view = id; if (id === 'est') _chart(); } });
+        CUR.views = G.WTS_panes(root, { key: 'testcost', sub: true, attr: 'data-wts-view', host: bar, label: 'Programme and estimate', remember: false, first: view || CUR.view || 'prog', tabs: [{ id: 'prog', label: 'Programme', help: 'cost' }, { id: 'est', label: 'Time & cost', help: 'cost' }], onOpen: function (id) { if (CUR) CUR.view = id; if (id === 'est') _chart(); } });
         _main();
     }
     // Estimate is the orange button until its numbers stand there
@@ -216210,20 +216369,22 @@ Array.prototype.forEach.call(waiting, register);
 
     // ── markup ───────────────────────────────────────────────────────────
     function _opt(v, label, cur) { return '<option value="' + _esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + _esc(label) + '</option>'; }
-    function _cell(k, j, v, w, attr) { return '<td><input type="text" inputmode="decimal" class="tc-in" data-' + attr + '="' + j + '" data-k="' + k + '" value="' + _esc(_in(v)) + '" style="width:' + (w || 5) + 'em" aria-label="' + _esc(k) + '"></td>'; }
+    // what a cell is called, for a reader of the screen and for the help (its id while it is used, see mount)
+    var WORDS = { lo: 'Low', ml: 'Most likely', hi: 'High', actual_h: 'Actual', perHour: 'Per hour', fixed: 'Fixed', rate_day: 'Rate per day', mob: 'Mobilisation', demob: 'Demobilisation', from: 'From', to: 'To' };
+    function _cell(k, j, v, w, attr) { return '<td><input type="text" inputmode="decimal" class="tc-in" data-' + attr + '="' + j + '" data-k="' + k + '" value="' + _esc(_in(v)) + '" style="width:' + (w || 5) + 'em" aria-label="' + _esc(WORDS[k]) + (attr === 'tc-s' ? ', step ' : ', resource ') + (j + 1) + '"></td>'; }
     function _stepsHtml(p) {
         var per = CUR.host === 'testlog' ? _periods() : [], hl = _esc(_hl());
         var h = '<div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_steps" data-no-stack><thead><tr><th>#</th><th>Kind</th><th>Step</th><th>Low (' + hl + ')</th><th>Most likely (' + hl + ')</th><th>High (' + hl + ')</th><th>Source</th>' +
             (CUR.host === 'testlog' ? '<th>Test period</th><th>Actual (' + hl + ')</th>' : '') + '<th>Per hour</th><th>Fixed</th><th></th></tr></thead><tbody>';
         p.steps.forEach(function (s, j) {
             var d = s.dur || {};
-            h += '<tr data-tc-row="' + j + '"><td>' + (j + 1) + '</td><td><select class="tc-in" data-tc-s="' + j + '" data-k="kind" aria-label="kind">' + KINDS.map(function (k) { return _opt(k, KL[k], s.kind); }).join('') + '</select></td>' +
-                '<td><input type="text" class="tc-in" data-tc-s="' + j + '" data-k="label" maxlength="60" value="' + _esc(s.label || '') + '" style="width:9em" aria-label="step"></td>' +
+            h += '<tr data-tc-row="' + j + '"><td>' + (j + 1) + '</td><td><select class="tc-in" data-tc-s="' + j + '" data-k="kind" aria-label="Kind, step ' + (j + 1) + '">' + KINDS.map(function (k) { return _opt(k, KL[k], s.kind); }).join('') + '</select></td>' +
+                '<td><input type="text" class="tc-in" data-tc-s="' + j + '" data-k="label" maxlength="60" value="' + _esc(s.label || '') + '" style="width:9em" aria-label="Step ' + (j + 1) + '"></td>' +
                 _cell('lo', j, d.lo, 4.5, 'tc-s') + _cell('ml', j, d.ml, 4.5, 'tc-s') + _cell('hi', j, d.hi, 4.5, 'tc-s') +
                 '<td><span class="tc-chip">' + _esc(s.src === 'plan' ? 'plan' : (s.src === 'rule' ? 'rule' : 'user')) + '</span></td>';
             if (CUR.host === 'testlog') {
                 var ids = per.map(function (x) { return String(x.id); }); if (s.periodId && ids.indexOf(String(s.periodId)) === -1) ids.push(String(s.periodId));
-                h += '<td><select class="tc-in" data-tc-s="' + j + '" data-k="periodId" aria-label="test period">' + _opt('', '—', String(s.periodId || '')) + ids.map(function (x) { return _opt(x, x, String(s.periodId || '')); }).join('') + '</select></td>' +
+                h += '<td><select class="tc-in" data-tc-s="' + j + '" data-k="periodId" aria-label="Test period, step ' + (j + 1) + '">' + _opt('', '—', String(s.periodId || '')) + ids.map(function (x) { return _opt(x, x, String(s.periodId || '')); }).join('') + '</select></td>' +
                     _cell('actual_h', j, s.actual_h, 4.5, 'tc-s');
             }
             h += _cell('perHour', j, s.perHour || 0, 5, 'tc-s') + _cell('fixed', j, s.fixed || 0, 6, 'tc-s') +
@@ -216234,11 +216395,11 @@ Array.prototype.forEach.call(waiting, register);
     }
     function _resHtml(p) {
         var so = p.steps.map(function (s, j) { return [s.id, (j + 1) + ' ' + (s.label || KL[s.kind] || s.kind)]; });
-        var sel = function (i, k, v) { return '<select class="tc-in" data-tc-r="' + i + '" data-k="' + k + '" aria-label="' + k + '">' + so.map(function (o) { return _opt(o[0], o[1], v); }).join('') + '</select>'; };
+        var sel = function (i, k, v) { return '<select class="tc-in" data-tc-r="' + i + '" data-k="' + k + '" aria-label="' + WORDS[k] + ', resource ' + (i + 1) + '">' + so.map(function (o) { return _opt(o[0], o[1], v); }).join('') + '</select>'; };
         var h = '<div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_rtab" data-no-stack><thead><tr><th>Resource</th><th>Kind</th><th>Rate per day</th><th>From</th><th>To</th><th>Mobilisation</th><th>Demobilisation</th><th></th></tr></thead><tbody>';
         p.resources.forEach(function (r, i) {
-            h += '<tr><td><input type="text" class="tc-in" data-tc-r="' + i + '" data-k="name" maxlength="60" value="' + _esc(r.name || '') + '" style="width:10em" aria-label="resource"></td>' +
-                '<td><select class="tc-in" data-tc-r="' + i + '" data-k="kind" aria-label="resource kind">' + RK.map(function (k) { return _opt(k, k, r.kind); }).join('') + '</select></td>' +
+            h += '<tr><td><input type="text" class="tc-in" data-tc-r="' + i + '" data-k="name" maxlength="60" value="' + _esc(r.name || '') + '" style="width:10em" aria-label="Resource ' + (i + 1) + '"></td>' +
+                '<td><select class="tc-in" data-tc-r="' + i + '" data-k="kind" aria-label="Kind, resource ' + (i + 1) + '">' + RK.map(function (k) { return _opt(k, k, r.kind); }).join('') + '</select></td>' +
                 _cell('rate_day', i, r.rate_day || 0, 6, 'tc-r') + '<td>' + sel(i, 'from', r.from) + '</td><td>' + sel(i, 'to', r.to) + '</td>' +
                 _cell('mob', i, r.mob || 0, 6, 'tc-r') + _cell('demob', i, r.demob || 0, 6, 'tc-r') +
                 '<td><button type="button" class="btn btn-secondary" data-tc-act="delres" data-tc-i="' + i + '" aria-label="Delete resource ' + (i + 1) + '">×</button></td></tr>';
@@ -216407,6 +216568,8 @@ Array.prototype.forEach.call(waiting, register);
         all('[data-tc-act="concept"]').forEach(function (b, i) { b.textContent = CUR.S.concepts[i].name || ('Concept ' + (i + 1)); });
         all('#tc_rtab select[data-k="from"],#tc_rtab select[data-k="to"]').forEach(function (s) { Array.prototype.slice.call(s.options).forEach(function (o, j) { var x = p.steps[j]; if (x) o.textContent = (j + 1) + ' ' + (x.label || KL[x.kind] || x.kind); }); });
     }
+    // the cell in use has an id made of its column, one at a time: the help panel lights that line; a name pressed in the help finds the first cell of its column
+    function _named(t) { if (!CUR) return; if (CUR.named) CUR.named.removeAttribute('id'); t.id = (t.getAttribute('data-tc-s') != null ? 'tc_s_' : 'tc_r_') + t.getAttribute('data-k'); CUR.named = t; }
     function _onClick(ev) {
         var t = ev && ev.target; if (!t || !t.getAttribute || !CUR) return;
         var b = (typeof t.closest === 'function') ? t.closest('[data-tc-act]') : t; if (!b || !b.getAttribute) return;
@@ -216524,6 +216687,7 @@ Array.prototype.forEach.call(waiting, register);
             el.__tcWired = true;
             el.addEventListener('change', function (ev) { _onChange(ev); });
             el.addEventListener('click', function (ev) { _onClick(ev); });
+            el.addEventListener('focusin', function (ev) { var t = ev.target; if (t && t.getAttribute && !t.id && t.getAttribute('data-k')) _named(t); });
         }
         if (CUR.open && _E()) { var p = S.concepts[S.active]; if (p.steps.length) _run(); }
         _paintRes(); _frame();
@@ -216559,6 +216723,10 @@ Array.prototype.forEach.call(waiting, register);
     }
     var d0 = _doc();
     if (d0 && typeof d0.addEventListener === 'function') {
+        d0.addEventListener('click', function (ev) {
+            var b = ev.target && ev.target.closest ? ev.target.closest('[data-help-field^="tc_s_"],[data-help-field^="tc_r_"]') : null, id = b && b.getAttribute('data-help-field'); if (!b || !$('tc_root') || $(id)) return;
+            var e = d0.querySelector('#tc_root [data-tc-' + id.charAt(3) + '][data-k="' + id.slice(5) + '"]'); if (e) _named(e);
+        }, true);
         d0.addEventListener('wts:testlog-changed', function () {
             if (!CUR || !CUR.open || CUR.host !== 'testlog' || !CUR.est || !$('tc_root') || !_E()) return;
             var p = CUR.S.concepts[CUR.S.active], sig = JSON.stringify(_actFor(p));
@@ -218016,7 +218184,7 @@ Array.prototype.forEach.call(waiting, register);
 //
 //   Form of release 6.6 (docs/UI-PLAN.md 5.3): one tool row (Import ▾ Columns ▾ Send to ▾ More ▾ + Reading), the answers of one period, four tabs.
 //   Set-up      how oil, gas and water are read, stability, clean-up criteria — id'd controls, autosaved to wts_page_testlog by the host.
-//   Readings    the sheet: cells have NO ids (they are not page scalars) and it is .rp-skip (kept out of reports); the rows are stored canonical (field
+//   Readings    the sheet: cells have NO ids but the one in use (they are not page scalars) and it is .rp-skip (kept out of reports); the rows are stored canonical (field
 //     units) in wts_testlog_rows through WTS_lsSet (≤ 400 kB; a larger sheet is not saved and a line says so), with the choice of columns as `view`
 //     when one was made. A cell converts from the display unit system only when it is edited (no round-trip drift), shows few decimals while nobody is
 //     in it and takes another unit ("150 bar"). Entry by keys alone: see "typing in the sheet". On the phone one reading is a form.
@@ -218330,6 +218498,8 @@ Array.prototype.forEach.call(waiting, register);
         '.tl .tc-h{font-size:12.5px;color:var(--text2);margin:8px 0 2px}.tl .tc-h b{color:var(--accent)}.main:not([data-w=s]) .tl .tc-slide{max-height:max(200px,calc(var(--wts-room,600px) - 170px));overflow:auto}.tl :is(#tc_steps,#tc_rtab){width:auto}.tl :is(#tc_steps,#tc_rtab) :is(th,td){padding:0 6px 0 0;height:28px;text-transform:none;border:0}.tl :is(#tc_steps,#tc_rtab) :is(input,select){height:26px;padding:2px 6px;font-size:13px;box-sizing:border-box}.tl :is(#tc_steps,#tc_rtab) .btn{height:26px;min-height:0;min-width:26px;padding:0 6px}' +
         '.tl #tc_res{display:flex;flex-wrap:wrap;gap:0 10px;align-items:flex-start}.main:not([data-w=s]) .tl #tc_res:not(.wts-pane-off){max-height:max(240px,calc(var(--wts-room,600px) - 84px));overflow:auto}.tl #tc_res>.rbox{flex:1 1 430px;min-width:0;box-sizing:border-box;padding:8px 12px}.tl #tc_res>.info-bar{flex:1 1 100%;font-size:12px;line-height:1.4;margin:0!important}.tl #tc_res .rrow{max-width:none;padding:2.5px 0}.tl #tc_res .rrow .rv{font-family:inherit;font-size:12.5px;font-variant-numeric:tabular-nums}.tl #tc_res .chart-wrap{height:auto!important;margin:8px 0 0;padding:6px}.tl #tc_res .chart-wrap>canvas[style]{max-width:none}.tl #tc_res .dtable :is(th,td){text-transform:none;padding:2px 8px 2px 0}' +
         // boxes over the page
+        // the help panel lies at the right of a dialog, on a narrow screen under it: the dialog makes room, so its buttons can be pressed
+        'body:has(#help_dock.is-over:not(.is-sheet)) .tl .tl-dlg{padding-right:calc(clamp(320px,100vw - 480px,400px) + 16px)}body:has(#help_dock.is-over.is-sheet) .tl .tl-dlg{padding-bottom:64vh}' +
         '.tl .tl-dlg .wts-take{width:760px}.tl .tl-dlg textarea{display:block;width:100%;height:120px;box-sizing:border-box;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--bg0);color:var(--text);font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical}.tl .tl-p{font-size:12.5px;line-height:1.45;color:var(--text2);margin:0 0 8px}.tl .tl-order{display:block;font-size:12px;color:var(--text)}.tl .tl-dsay{font-size:12.5px;line-height:1.45;margin:8px 0 0}.tl .tl-dsay:empty{display:none}.tl .tl-dlg .btn-row{margin:8px 0 0}.tl #tl_hist{--wts-fw:150px;--wts-uw:0px}.tl #tl_hist .fg-item{grid-template-columns:minmax(0,1fr) minmax(0,190px)}.tl #tl_hist .fg-item>input{grid-column:2;height:28px;box-sizing:border-box;padding:2px 7px;width:100%;min-width:0;font-size:13px}.main:not([data-w=s]) .tl #tl_hist{grid-template-columns:1fr 1fr}' +
         // the phone: one reading as a form
         '.tl .tl-fnav{display:flex;gap:6px;padding:8px}.tl .tl-fnav select{flex:1 1 0;min-width:0;height:36px;padding:0 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);font:inherit;font-size:16px;text-overflow:ellipsis}.tl .tl-fm,.tl .tl-fm tbody{display:block;width:100%}.tl .tl-fm tbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;padding:0 8px 10px;box-sizing:border-box}.tl .tl-fm tr{display:block;min-width:0}.tl .tl-fm tr.tl-w{grid-column:1/-1}.tl .tl-fm :is(th,td){display:block;padding:0;border:0;background:none;text-align:left}.tl .tl-fm th{font-size:12px;line-height:16px;font-weight:500;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
@@ -218371,7 +218541,7 @@ Array.prototype.forEach.call(waiting, register);
             _fg('tl_sand_id', 'Flowline ID for the sand erosion check (in; blank = no check)', '', ' placeholder="no check"', 'Flowline ID, sand erosion check') + '</div>' +
             _foldHtml('Viscosity, k, pseudo-criticals', '<div class="fg wts-line">' + _fg('tl_mu', 'Gas viscosity (cP; blank = 0.012)', '', ' placeholder="0.012"', 'Gas viscosity (cP)') + _fg('tl_k', 'Isentropic exponent k (blank = 1.3)', '', ' placeholder="1.3"', 'Isentropic exponent k') +
                 _sel('tl_pc', 'Pseudo-criticals', [['standing', 'Standing (AGA-3 page default)'], ['sutton', 'Sutton']], 'standing') + '</div>') + '</div>' +
-            '<div class="card" data-help="criteria"><div class="card-title wts-vh">' + T2 + '</div><div class="tl-h">When is a period stable</div><div class="fg wts-line">' +
+            '<div class="card" data-help="setup"><div class="card-title wts-vh">' + T2 + '</div><div class="tl-h">When is a period stable</div><div class="fg wts-line">' +
             _fg('tl_win', 'Stability window (rated rows)', 3, ' min="2"') + _fg('tl_tol', 'Stability tolerance (± %)', 5) + '</div>' +
             '<div class="tl-h">Clean-up criteria (yours, not a standard)</div><div class="fg wts-line"><div class="fg-item"><label for="tl_cleanup">Clean-up periods (ids, e.g. P1)</label><input type="text" id="tl_cleanup" value=""></div>' +
             _fg('tl_c_rows', 'Criteria hold on the last n rows', 3) + _fg('tl_c_bsw', 'BS&amp;W at most (%)', '') + _fg('tl_c_sand', 'Sand at most (lb/1000 bbl)', '') +
@@ -218380,10 +218550,10 @@ Array.prototype.forEach.call(waiting, register);
             _foldHtml('Limits of the data checks', '<div class="fg wts-line">' + _fg('tl_gap', 'Largest time gap (h)', 2) + _fg('tl_frozen', 'Frozen value: identical rows', 4, ' min="3"') + _fg('tl_dual', 'Dual WHP gauges: largest difference (psi)', 5) + _fg('tl_clockmin', 'Clock vs elapsed time (min)', 10) +
                 _fg('tl_mass', 'Water balance tolerance (%)', 5) + '</div>') + '</div></div>';
     }
-    function _box(id, label, l, more) { return '<span class="wts-m"' + (more || '') + '><button type="button" class="wts-b' + (/_more$/.test(id) ? ' wts-more' : '') + '" id="' + id + '">' + label + ' ▾</button><div class="wts-p' + (l ? ' wts-p--l' : '') + '"></div></span>'; }
+    function _box(id, label, l, more, help) { return '<span class="wts-m"' + (more || '') + '><button type="button" class="wts-b' + (/_more$/.test(id) ? ' wts-more' : '') + '" id="' + id + '">' + label + ' ▾</button><div class="wts-p' + (l ? ' wts-p--l' : '') + '"' + (help ? ' data-help="' + help + '"' : '') + '></div></span>'; }
     function render(body) {
         if (!body) return; _css();
-        var h = '<div id="tl_root" class="tl" data-help="testlog"><div class="wts-top"><div class="wts-bar">' + _box(ID + '_imp', 'Import', true) + _box(ID + '_col', 'Columns', true, ' data-more') + '<span class="wts-sp"></span>' + _box(ID + '_send', 'Send to', false, ' data-more="rare"') + _box(ID + '_more', 'More', false, ' data-end') +
+        var h = '<div id="tl_root" class="tl" data-help="setup"><div class="wts-top"><div class="wts-bar">' + _box(ID + '_imp', 'Import', true, '', 'import') + _box(ID + '_col', 'Columns', true, ' data-more', 'readings') + '<span class="wts-sp"></span>' + _box(ID + '_send', 'Send to', false, ' data-more="rare"', 'handoff') + _box(ID + '_more', 'More', false, ' data-end', 'readings') +
             '<button type="button" class="wts-b wts-b--main" id="tl_add" title="A new row: the time goes on by the last step, the choke stays (Ctrl+Enter)">+ Reading</button></div><div class="wts-ans rp-skip" id="tl_ans" data-help="readings"></div></div><div class="wts-body">' + _setHtml() +
             '<div class="card tl-card" data-wts-pane="readings" data-help="readings"><div class="card-title wts-vh">② Readings</div><div class="rp-skip" data-rp-nosnap data-no-persist data-entry><div id="tl_gridhost"></div></div></div>' +
             '<div id="tl_res" aria-live="off"></div><div class="wts-status rp-skip" id="tl_status" data-wts-pane="readings"><span id="tl_count"></span><span class="tl-tip">Enter: next reading of the row · Ctrl+Enter: new row · ↑ ↓: same column · another unit can be typed</span></div></div>';
@@ -218568,8 +218738,10 @@ Array.prototype.forEach.call(waiting, register);
         var i = +t.getAttribute('data-r'), k = t.getAttribute('data-k'), cols = _vis(), j = cols.map(function (c) { return c.k; }).indexOf(k), n = cols.slice(j + 1).filter(_measured)[0];
         if (n) _focusCell(i, n.k); else { var b = $('tl_add'); if (b && b.focus) b.focus(); }
     }
+    // the cell in use has an id made of its column (one at a time, not a page scalar), so the help panel beside the page lights the line of that column
+    function _named(t, c) { if (ST.named && ST.named !== t && ST.named.removeAttribute) ST.named.removeAttribute('id'); t.id = 'tl_r_' + c.k.replace('.', '_'); ST.named = t; }
     function _onFocus(ev) {
-        var t = ev.target; if (!_isCell(t)) return; var i = +t.getAttribute('data-r'), c = _colOf(t.getAttribute('data-k')), r = ST.rows[i]; if (!c || !r) return; ST.at = i;
+        var t = ev.target; if (!_isCell(t)) return; var i = +t.getAttribute('data-r'), c = _colOf(t.getAttribute('data-k')), r = ST.rows[i]; if (!c || !r) return; ST.at = i; _named(t, c);
         if (c.type !== 'sel') { if (!c.type) t.value = _exact(r, c); if (!ST.press && t.select) t.select(); } ST.edit = { el: t, text: t.value };
     }
     function _onBlur(ev) {
@@ -218729,7 +218901,7 @@ Array.prototype.forEach.call(waiting, register);
         var D = ST.dlg; if (!D) return; ST.dlg = null; D.el.hidden = true; if (D.back && D.back.focus && D.back.isConnected !== false) D.back.focus({ preventScroll: true });
         if (D.last && G.WTS_ui && G.WTS_ui.done) G.WTS_ui.done(D.last.text, D.last.o); if (D.last) { if (ST.panes) ST.panes.open('readings'); _toEnd(); }
     }
-    function _dlgHtml(n, title, html) { return '<div class="wts-take-ov rp-skip tl-dlg" id="tl_dlg_' + n + '" data-rp-nosnap data-no-persist data-help="import" hidden><div class="wts-take" role="dialog" aria-modal="true" aria-labelledby="tl_dlg_' + n + '_h"><h3 class="wts-take-h" id="tl_dlg_' + n + '_h">' + title + '</h3>' + html + '<div class="tl-dsay" role="status"></div><div class="wts-take-f"><button type="button" class="wts-b" data-x>Close</button></div></div></div>'; }
+    function _dlgHtml(n, title, html) { return '<div class="wts-take-ov rp-skip tl-dlg" id="tl_dlg_' + n + '" data-rp-nosnap data-no-persist hidden><div class="wts-take" role="dialog" data-help="import" aria-modal="true" aria-labelledby="tl_dlg_' + n + '_h"><h3 class="wts-take-h" id="tl_dlg_' + n + '_h">' + title + '</h3>' + html + '<div class="tl-dsay" role="status"></div><div class="wts-take-f"><button type="button" class="wts-b" data-x>Close</button></div></div></div>'; }
     function _dlgWire(e) {
         if (!e || !e.addEventListener) return;
         e.addEventListener('pointerdown', function (x) { if (x.target === e) _dlgClose(); });
@@ -219371,7 +219543,7 @@ Array.prototype.forEach.call(waiting, register);
     function _resHtml(c, P, Fd, cu) {
         // nothing on the sheet: nothing was judged, so no ✓ and nothing to print
         if (!c.rows.length) return '<div class="rbox rp-skip" data-wts-pane="checks"><div class="tl-l">Nothing to check yet: the sheet has no readings.</div></div>' + _method();
-        var h = '<div class="rbox tl-per" data-wts-pane="readings" data-help="periods"><div class="rbox-title" data-short="Flow periods">③ Flow periods and stabilised rates</div>', lf = '';
+        var h = '<div class="rbox tl-per" data-wts-pane="readings" data-help="readings"><div class="rbox-title" data-short="Flow periods">③ Flow periods and stabilised rates</div>', lf = '';
         if (!P.length) h += '<div class="info-bar">No flow period yet: no row has a time.</div>';
         else {
             var anyU = P.some(function (p) { return p.u95; });
@@ -219481,6 +219653,11 @@ Array.prototype.forEach.call(waiting, register);
     }
     if (typeof document !== 'undefined' && document.addEventListener) {
         document.addEventListener('wts:unit-system-changed', function () { if ($('tl_root') && Array.isArray(ST.rows)) { ST.edit = null; G.calcTestLog(); _renderGrid(); } });
+        // the name of a column pressed in the help: its cell in the row used last gets the id, so the panel finds it and rings it
+        document.addEventListener('click', function (ev) {
+            var b = ev.target && ev.target.closest ? ev.target.closest('[data-help-field^="tl_r_"]') : null; if (!b || !$('tl_root') || !Array.isArray(ST.rows)) return;
+            var id = b.getAttribute('data-help-field'), c = _vis().filter(function (x) { return 'tl_r_' + x.k.replace('.', '_') === id; })[0], q = c ? '#tl_grid .tl-cell[data-k="' + c.k + '"]' : '', e = c ? document.querySelector(q + '[data-r="' + ST.at + '"]') || document.querySelector(q) : null; if (e) _named(e, c);
+        }, true);
         // the page is left: a grey row goes, what was typed in it is on the sheet already
         document.addEventListener('wts:page-leave', function () { if (!_mounted()) return; var a = document.activeElement; if (_isCell(a)) a.blur(); _dropDrafts(); });
         // 6.2: a change of the site atmospheric pressure (Settings) works the open sheet out again: orifice gas and sand check follow it when the
