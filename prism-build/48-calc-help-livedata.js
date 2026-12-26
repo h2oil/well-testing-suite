@@ -7,7 +7,6 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 'livedata', routes: ['wellos', 'modbus', 'historian'], build: function () {
 function V(m, k, t) { var v = { mark: m, text: t }; if (k) v.match = k; return v; }
 function I(l, d, t) { var v = { label: l, text: t }; if (d) v.def = d; return v; }
-function nd(why, ids) { return ids.split(' ').map(function (x) { return { id: 'hist_' + x, why: why }; }); }
 var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
@@ -166,21 +165,21 @@ historian: {
 route: 'historian', reviewed: 'v6.1.1', reviewedSrc: 'b79711d4', units: 'field',
 notice: 'Values are stored in the unit they were recorded in. “Values in: app units” shows the trend, table and export in the app units (Field units or Metric).',
 keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'xlsx'],
-notDocumented: nd('button, in the steps', 'demo_btn demohist_btn refresh_btn modbus_btn modbus_btn2 custom_apply live_btn reset_btn png_btn prev_btn next_btn copy_btn sort_btn export_btn import_btn ret_btn engine_btn persist_btn purge_btn clear_btn'),
+notDocumented: [{ pattern: '^wts_t_', why: 'the tabs' }, { pattern: '^hist_\\w+_btn2?$|^hist_custom_apply$', why: 'button, in the steps' }],
 purpose: 'Records, trends, tabulates and exports tag data from Modbus, Mini WellOS and the Well Test form, on this device.',
 what: ['It records the [[modbus]] tags; the [[wellos]] and Well Test form values only while **Log form data** is ticked. Times are UTC, shown in local time.'],
 when: ['Review a test, tag by tag, over hours or days.', 'Export data for a report or PRiSM.', 'Back up before clearing a device or changing the engine.'],
 steps: [
 { t: 'Select **Historian** in **Live Data**.', shot: 'view' },
-'No data yet? Select **Start demo data** ① or **Add 24 h of demo history**. **Refresh** reloads the status.',
-'Set up live tags (**Modbus configuration →**), or tick **Log form data**.',
-'Under **Trend**, pick the range ② and tags. **Custom** needs From, To, **Apply range**.',
+'No data yet? Select **demo data** ①; **Start demo data**, **Add 24 h of demo history** and **Refresh** stand on **Storage** too.',
+'Set up live tags (**Modbus set-up →**), or tick **Log form data**.',
+'Pick the range ② and the **Tags**. **Custom** needs From, To, **Apply range**.',
 '**Live** follows the newest sample. Drag to pan, wheel or pinch to zoom; **Reset zoom**.',
-'Set **Values** and **Layout**; **Export PNG**.',
-'In the **Data table**, page with **‹ Prev** / **Next ›**, sort by the **Time** heading, or **Copy (tab-separated)**.',
-{ t: 'Under **Export and restore**, choose format, range, tags and values, then **Export** ③.', shot: 'export' },
+'Set **Values** and **Layout**. **PDF ▾** also saves the samples or the chart.',
+'On **Table**, page with **‹ Prev** / **Next ›**, sort by the **Time** heading, or **Copy table**.',
+{ t: 'On **Export & restore**, choose format, range, tags and values, then **Export** ③.', shot: 'export' },
 'To restore, choose the file and **Restore mode**, then **Restore**.',
-'Under **Storage and retention**, set the limits and select **Apply retention**. A new **Storage engine** applies only after **Switch engine (moves the data)**.',
+'On **Storage**, set the limits and select **Apply retention**. A new **Storage engine** applies only after **Switch engine**, which moves the data.',
 'Select **Request persistent storage**, or a browser may clear the data when low on space.'],
 inputs: [
 I('Values', 'Auto', 'Raw, or time-weighted or sample mean, min, max or last.'),
@@ -220,8 +219,8 @@ refs: [{ std: 'Steinarsson (2013)', note: 'trend downsampling' }],
 related: ['modbus', 'wellos', 'prism'],
 shots: [
 { id: 'view', view: 'both', alt: 'Historian status, demo buttons, trend', caption: 'The page as it opens',
-callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time range"]', n: 2 }] },
-{ id: 'export', view: 'desktop', target: '#hist_root > .card:nth-child(4)', alt: 'Export and restore card', caption: 'Export and restore', callouts: [{ sel: '#hist_export_btn', n: 3 }] }]
+callouts: [{ sel: '#hist_start [data-do="demo"]', n: 1 }, { sel: '#hist_root [data-seg="Time range"]', n: 2 }] },
+{ id: 'export', view: 'desktop', target: '#hist_root [data-wts-pane="restore"]', setup: [{ click: '#wts_t_historian_restore' }], alt: 'Export and restore card', caption: 'Export and restore', callouts: [{ sel: '#hist_export_btn', n: 3 }] }]
 }
 
 } };

@@ -16,6 +16,10 @@ module.exports = [
   { route: 'flowline', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the charts of the report have the size they have on the page, which is the height left on the screen (they were 600 x 320 and 600 x 260)', section: '3.10, 5.2' },
   { route: 'heater', at: /^page\.fields\.\d+$/, text: /^ih_ti \| /, reason: 'the inlet temperature is shown in the unit of the header; stored, calculated and reported in °C as before', section: '5.0 item 5' },
   // ── end aga3, tank, flowline ──
+  // ── historian, modbus, wellos (lane V of 6.6) ──
+  { route: 'historian', at: /^page\./, reason: 'what stands on the page is the new form itself: one bar, four panes, the tags in a panel', section: '5.4' },
+  { route: 'historian', at: /^model\.\w+\.\d+\.items\.\d+\.(w|h)$/, reason: 'the trend of the report has the height it has on the page, which is what is left of the screen (it was 340)', section: '3.10, 5.4' },
+  // ── end historian, modbus, wellos ──
   // ── wellperf (lane C1) ──
   // The report holds the inputs of the whole well since 6.5 and no longer only those of the step that was open: tests/_ui63-cases.js reads the old page step by
   // step and compares every heading with all its lines. What is left:

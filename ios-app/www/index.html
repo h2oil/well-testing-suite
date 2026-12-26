@@ -136544,9 +136544,9 @@ var CSS = [
     '.hist .hist-cursor div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '.hist .hist-legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--text2);margin-top:8px}',
     '.hist .hist-legend b{color:var(--text);font-weight:600}',
-    '.hist .hist-tblwrap{overflow-x:auto;max-width:100%;margin-top:8px}',
+    '.hist .hist-tblwrap{overflow-x:auto;max-width:100%}',
     '.hist .hist-tblwrap .dtable td,.hist .hist-tblwrap .dtable th{white-space:nowrap;font-variant-numeric:tabular-nums}',
-    '.hist .hist-sort{background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:0;text-transform:inherit;letter-spacing:inherit}',
+    '.hist .hist-sort{background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:0;min-height:24px;text-transform:inherit;letter-spacing:inherit}',
     '.hist .hist-badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;background:rgba(88,166,255,.12);color:var(--blue);margin-right:6px}',
     '.hist .hist-status{font-size:12.5px;color:var(--text2);line-height:1.7}',
     '.hist .hist-banner{margin-top:10px;padding:8px 12px;border-radius:8px;font-size:12.5px;border-left:3px solid var(--yellow);background:rgba(210,153,34,.08);color:var(--text)}',
@@ -136558,6 +136558,17 @@ var CSS = [
     '.hist .hist-custom label{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text2)}',
     '.hist .fg-item{min-width:0;overflow:hidden}.hist .fg-item input,.hist .fg-item select,.hist .hist-custom input{min-width:0;max-width:100%}',
     '.hist input[type=file]{width:100%;overflow:hidden}',
+    // the page in panes (6.6): bar and panes are the kit's; here only what is the historian's own
+    '.hist .card{padding:8px 12px;margin:0 0 8px}.hist .rbox{margin:0 0 8px;padding:8px 12px}.hist .hist-custom{margin:0 0 6px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg2)}.hist .hist-custom input{height:30px;padding:2px 8px;font-size:13px}',
+    '.hist .hist-opts{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 6px}.hist .hist-opts .fg-item{display:flex;flex-direction:row;align-items:center;gap:6px;overflow:visible}.hist .hist-opts .fg-item label{margin:0;font-size:12px;font-weight:500;text-transform:none;letter-spacing:0;white-space:nowrap}.hist .hist-opts select{height:28px;width:auto;padding:2px 6px;font-size:12.5px}',
+    '.hist .hist-opts .hist-muted{margin:0;flex:1 1 200px;min-width:0;text-align:right}.hist .hist-legend{margin:0 0 6px;align-items:center;min-height:24px;gap:2px 14px}.hist .hist-legend .hist-key{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}',
+    '.hist .hist-off{width:24px;height:24px;min-height:0;padding:0;border:0;border-radius:4px;background:none;color:var(--text2);font:inherit;font-size:14px;line-height:1;cursor:pointer}@media (hover:hover){.hist .hist-off:hover{color:var(--red);background:var(--bg4)}}',
+    '.hist .hist-f{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:6px 12px}.hist .hist-2{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}.hist .hist-h{margin:0 0 6px;font-size:12.5px;font-weight:600;color:var(--text)}.main:is([data-w=m],[data-w=s]) .hist .hist-2{grid-template-columns:minmax(0,1fr);gap:16px}.main[data-w=s] .hist .hist-f{grid-template-columns:minmax(0,1fr)}.main[data-w=s] .hist .hist-trend{display:flex;flex-direction:column}.main[data-w=s] .hist .hist-trend>.hist-opts{order:3;margin:8px 0 0}.main[data-w=s] .hist .wts-line>.hist-wide{grid-template-columns:minmax(0,1fr)}.main[data-w=s] .hist .wts-line>.hist-wide>select{grid-column:1}',
+    '.hist .hist-box{overflow:auto;margin:6px 0 0;border:1px solid var(--border);border-radius:6px;max-height:max(240px,calc(var(--wts-room,600px) - 172px))}.hist .hist-box .dtable{margin:0}.hist .hist-box thead th{position:sticky;top:0;z-index:1;background:var(--bg3)}.hist .hist-box:empty{display:none}.hist #hist_tags_wrap{max-height:max(190px,calc(var(--wts-room,600px) - 330px))}',
+    '.hist .hist-tags{width:340px;padding:8px}.hist .hist-tags>input{width:100%;height:32px;box-sizing:border-box;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);font:inherit;font-size:13px}.hist .hist-tags .hist-chips{display:block;margin:6px 0 0}.hist .hist-grp{display:flex;width:100%;align-items:center;gap:6px;min-height:28px;padding:0 4px;border:0;background:none;color:var(--text2);font:inherit;font-size:11.5px;font-weight:600;text-align:left;cursor:pointer}.hist .hist-grp span{margin-left:auto;font-weight:400}',
+    '.hist .hist-tags .hist-chip{display:flex;width:100%;min-height:28px;border:0;border-radius:5px;padding:2px 6px;background:none;font-family:inherit;text-align:left;color:var(--text2)}.hist .hist-tags .hist-chip.on{color:var(--text);background:var(--bg4)}.hist .hist-tags .hist-chip em{margin-left:auto;font-style:normal;font-variant-numeric:tabular-nums;color:var(--text2);white-space:nowrap}.hist .hist-tags .hist-chip b{font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.hist .hist-start{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 6px;padding:8px 10px;border:1px dashed var(--border-light);border-radius:8px;font-size:13px}.hist .hist-start[hidden]{display:none}.hist .hist-row.is-low{margin:8px 0 0}.hist .hist-wait{color:var(--yellow);font-size:12px}.hist .wts-fold .hist-notes{margin:0;padding:0;border:0;background:none}',
+    '@media (pointer:coarse){.hist .hist-opts select,.hist .hist-custom input,.hist .hist-tags>input{height:36px;font-size:16px}.hist .hist-off{width:36px;height:36px}.hist .hist-sort{min-height:36px;min-width:44px}.hist .hist-grp,.hist .hist-tags .hist-chip{min-height:40px}.hist .btn-sm{min-height:36px}}',
     '@media (max-width:600px){.hist canvas.hist-cv{height:260px}.hist .fg{grid-template-columns:1fr}.hist .hist-seg button{padding:7px 8px}}'
 ].join('\n');
 function ensureCss() {
@@ -136575,102 +136586,151 @@ function seg(name, items, cur) {
 }
 function opts(list, cur) { return list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(cur) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); }
 var AGG_OPTS = [['twa', 'Time-weighted mean per bucket'], ['avg', 'Sample mean per bucket'], ['min', 'Minimum per bucket'], ['max', 'Maximum per bucket'], ['last', 'Last value per bucket']];
+// 6.6 (docs/UI-PLAN.md 5.4): one bar and four panes. Range, Live and Tags serve the trend, the table, the export and the purge alike, so they stand in the bar.
+// Every card keeps its heading and its rows: the report is the one of before. A closed pane stays in the page (WTS_panes).
 function pageHtml() {
     var ranges = PRESETS.map(function (p) { return [p[0], p[2]]; }).concat([['custom', 'Custom']]);
-    return '<div id="hist_root" class="hist">' +
-        '<div class="card"><div class="card-title">Historian status</div>' +
-        '<div id="hist_status" class="hist-status">Opening the historian store…</div>' +
-        '<div id="hist_banner" class="hist-banner" style="display:none"></div>' +
-        '<div class="hist-row rp-skip">' +
-        '<button type="button" class="btn btn-secondary btn-sm" id="hist_modbus_btn" style="display:none">Modbus configuration &#8594;</button>' +
-        '<label class="hist-chk"><input type="checkbox" data-h="logform"' + (FORM.on ? ' checked' : '') + '> Log form data (Well Test form + live simulator)</label>' +
-        '<button type="button" class="btn btn-secondary btn-sm" id="hist_demo_btn">' + (DEMOLIVE.timer !== null ? '&#9632; Stop demo data' : '&#9654; Start demo data') + '</button>' +
-        '<button type="button" class="btn btn-secondary btn-sm" id="hist_demohist_btn">Add 24 h of demo history</button>' +
-        '<button type="button" class="btn btn-secondary btn-sm" id="hist_refresh_btn">Refresh</button></div>' +
-        '<div class="hist-muted rp-skip">Tags and polling rates are set on the Modbus page; this page records, trends, tabulates and exports what it receives.</div></div>' +
-
-        '<div class="card"><div class="card-title">Trend</div>' +
-        '<div class="hist-row rp-skip">' + seg('Time range', ranges, V.preset) +
-        '<button type="button" class="btn btn-secondary btn-sm" id="hist_live_btn" aria-pressed="' + V.live + '">' + (V.live ? '&#9679; Live' : '&#9675; Live off') + '</button></div>' +
+    return '<div id="hist_root" class="hist" data-help="historian"><div class="wts-top"><div class="wts-bar" id="hist_bar">' +
+        '<span id="hist_range" data-help="trend">' + seg('Time range', ranges, V.preset) + '</span>' +
+        '<button type="button" class="wts-b" id="hist_live_btn" data-rp-nosnap aria-pressed="' + V.live + '" title="Follow the time: the window ends at now">Live</button>' +
+        '<span class="wts-m" data-help="tags"><button type="button" class="wts-b" id="hist_tags_btn">Tags &#9662;</button><div class="wts-p wts-p--l hist-tags rp-skip" id="hist_tagpanel" aria-label="Tags on the trend">' +
+        '<input type="search" data-h="find" aria-label="Find a tag" placeholder="Find a tag" autocomplete="off" spellcheck="false">' +
+        '<div class="hist-chips" id="hist_tagpick" role="group" aria-label="Tags on the trend"></div><div class="hist-muted" id="hist_tag_note" role="status"></div></div></span>' +
+        '<span class="wts-sp"></span><span class="is-soft" id="hist_say"></span>' +
+        '<span class="wts-m"><button type="button" class="wts-b wts-more" id="hist_more_btn">More &#9662;</button><div class="wts-p"></div></span></div>' +
         '<div class="hist-row hist-custom rp-skip" id="hist_custom" style="display:' + (V.preset === 'custom' ? 'flex' : 'none') + '">' +
         '<label>From <input type="datetime-local" step="1" data-h="from"></label><label>To <input type="datetime-local" step="1" data-h="to"></label>' +
-        '<button type="button" class="btn btn-secondary btn-sm" id="hist_custom_apply">Apply range</button></div>' +
-        '<div class="fg" style="margin-top:12px">' +
-        '<div class="fg-item"><label>Values</label><select data-h="agg">' + opts([['auto', 'Auto (raw or bucket means)'], ['raw', 'Raw samples (LTTB)']].concat(AGG_OPTS), V.agg) + '</select></div>' +
-        '<div class="fg-item"><label>Layout</label><select data-h="layout">' + opts([['stacked', 'One lane per unit'], ['overlay', 'Overlay, one axis per unit']], V.layout) + '</select></div></div>' +
-        '<div class="hist-chips rp-skip" id="hist_tagpick" role="group" aria-label="Tags on the trend"></div>' +
-        '<div class="chart-wrap"><canvas id="hist_cv" class="hist-cv" tabindex="0" role="img" aria-label="Historian trend"></canvas>' +
-        '<div id="hist_cursor" class="hist-cursor" style="display:none"></div></div>' +
-        '<div id="hist_legend" class="hist-legend"></div>' +
-        '<div class="hist-row rp-skip"><button type="button" class="btn btn-secondary btn-sm" id="hist_reset_btn">Reset zoom</button>' +
-        '<button type="button" class="btn btn-secondary btn-sm" id="hist_png_btn">Export PNG</button>' +
-        '<label class="hist-chk">Values in <select data-h="units" aria-label="Values in">' + opts([['tag', 'tag units (as recorded)'], ['app', 'app units (Field / Metric)']], dispMode()) + '</select></label><span class="hist-muted" id="hist_trend_info"></span></div>' +
-        '<div class="hist-muted rp-skip">Drag to pan, mouse wheel or pinch to zoom, double-click to reset. Keyboard on the chart: &#8592; &#8594; pan, + &#8722; zoom, 0 reset.</div></div>' +
+        '<button type="button" class="wts-b" id="hist_custom_apply">Apply range</button><span class="hist-msg" id="hist_custom_msg" style="margin:0"></span></div>' +
+        '</div><div class="wts-body" id="hist_body">' +
 
-        '<div class="card"><div class="card-title">Data table</div>' +
-        '<div class="fg">' +
+        '<div class="card hist-trend" data-wts-pane="trend" data-help="trend"><div class="card-title wts-vh">Trend</div>' +
+        '<div class="hist-start rp-skip" id="hist_start" hidden><span>Nothing is recorded yet. Record from</span>' +
+        '<button type="button" class="wts-b" data-do="modbus">Modbus set-up &#8594;</button><button type="button" class="wts-b" data-do="form">the form and the simulator</button><button type="button" class="wts-b" data-do="demo">demo data</button></div>' +
+        '<div class="hist-opts">' +
+        '<div class="fg-item"><label>Values</label><select data-h="agg">' + opts([['auto', 'Auto (raw or bucket means)'], ['raw', 'Raw samples (LTTB)']].concat(AGG_OPTS), V.agg) + '</select></div>' +
+        '<div class="fg-item"><label>Layout</label><select data-h="layout">' + opts([['stacked', 'One lane per unit'], ['overlay', 'Overlay, one axis per unit']], V.layout) + '</select></div>' +
+        '<div class="fg-item rp-skip"><label>Values in</label><select data-h="units">' + opts([['tag', 'tag units (as recorded)'], ['app', 'app units (Field / Metric)']], dispMode()) + '</select></div>' +
+        '<button type="button" class="wts-b rp-skip" id="hist_reset_btn" title="The whole time range again (double-click on the chart, or 0)">Reset zoom</button>' +
+        '<span class="hist-muted rp-skip" id="hist_trend_info"></span></div>' +
+        '<div id="hist_legend" class="hist-legend"></div>' +
+        '<div class="chart-wrap"><canvas id="hist_cv" class="hist-cv" tabindex="0" role="img" aria-label="Historian trend" title="Drag to pan, mouse wheel or pinch to zoom, double-click for the whole range. Keys: &#8592; &#8594; pan, + &#8722; zoom, 0 whole range"></canvas>' +
+        '<div id="hist_cursor" class="hist-cursor" style="display:none"></div></div></div>' +
+
+        '<div class="card" data-wts-pane="table" data-help="table"><div class="card-title wts-vh">Data table</div>' +
+        '<div class="hist-f">' +
         '<div class="fg-item"><label>Table rows</label><select data-h="tmode">' + opts([['raw', 'Raw samples, time-aligned']].concat(AGG_OPTS), V.tbl.mode) + '</select></div>' +
         '<div class="fg-item"><label>Bucket</label><select data-h="tbucket">' + opts([[0, 'Auto'], [1000, '1 s'], [10000, '10 s'], [60000, '1 min'], [300000, '5 min'], [900000, '15 min'], [3600000, '1 h'], [86400000, '1 day']], V.tbl.bucket) + '</select></div>' +
         '<div class="fg-item"><label>Quality filter</label><select data-h="tq">' + opts([['all', 'All values'], ['good', 'Good values only'], ['issues', 'Rows with stale or bad values']], V.tbl.qf) + '</select></div>' +
         '<div class="fg-item"><label>Rows per page</label><select data-h="tps">' + opts([[50, '50'], [100, '100'], [500, '500']], V.tbl.size) + '</select></div></div>' +
-        '<div class="hist-muted">Time range and tags: as on the trend above. &#9676; = stale value, &#10007; = bad / no value, &#8224; = 1-minute mean of downsampled data.</div>' +
-        '<div class="hist-tblwrap" id="hist_table_wrap"></div>' +
-        '<div class="hist-row rp-skip"><button type="button" class="btn btn-secondary btn-sm" id="hist_prev_btn">&#8249; Prev</button>' +
-        '<span id="hist_pageinfo" class="hist-muted" style="margin:0"></span>' +
-        '<button type="button" class="btn btn-secondary btn-sm" id="hist_next_btn">Next &#8250;</button>' +
-        '<button type="button" class="btn btn-secondary btn-sm" id="hist_copy_btn">Copy (tab-separated)</button></div>' +
-        '<div id="hist_tbl_msg" class="hist-msg rp-skip"></div></div>' +
+        '<div class="hist-tblwrap hist-box" id="hist_table_wrap" tabindex="0" role="region" aria-label="Data table"></div>' +
+        '<div class="hist-row is-low rp-skip"><button type="button" class="wts-b" id="hist_prev_btn">&#8249; Prev</button>' +
+        '<button type="button" class="wts-b" id="hist_next_btn">Next &#8250;</button><span id="hist_pageinfo" class="hist-muted" style="margin:0"></span>' +
+        '<button type="button" class="wts-b" id="hist_copy_btn">Copy table</button><span class="hist-muted" style="margin:0">&#9676; stale &#183; &#10007; bad or no value &#183; &#8224; 1-minute mean of older data</span>' +
+        '<span id="hist_tbl_msg" class="hist-msg rp-skip" style="margin:0"></span></div></div>' +
 
-        '<div class="card"><div class="card-title">Export and restore</div>' +
-        '<div class="fg">' +
+        '<div class="card" data-wts-pane="restore" data-help="restore"><div class="card-title wts-vh">Export and restore</div><div class="hist-2">' +
+        '<div><div class="hist-h rp-skip">Export</div>' +
+        '<div class="hist-f">' +
         '<div class="fg-item"><label>Export format</label><select data-h="xfmt">' + opts([['csv', 'CSV, one row per sample'], ['csvwide', 'CSV, one column per tag'],
-            ['xlsx', 'Excel workbook (.xlsx)'], ['sqlite', 'Database backup (.sqlite)'], ['json', 'Database backup (.json)']], 'csv') + '</select></div>' +
+            ['xlsx', 'Workbook (.xlsx)'], ['sqlite', 'Database backup (.sqlite)'], ['json', 'Database backup (.json)']], 'csv') + '</select></div>' +
         '<div class="fg-item"><label>Export range</label><select data-h="xrange">' + opts([['view', 'Trend time range'], ['all', 'All data']], 'view') + '</select></div>' +
         '<div class="fg-item"><label>Export tags</label><select data-h="xtags">' + opts([['sel', 'Tags on the trend'], ['all', 'All tags']], 'sel') + '</select></div>' +
         '<div class="fg-item"><label>Export values</label><select data-h="xagg">' + opts([['raw', 'Raw samples']].concat(AGG_OPTS), 'raw') + '</select></div></div>' +
         '<div class="hist-row rp-skip"><label class="hist-chk"><input type="checkbox" data-h="xnative"' + (lsGet(HIST_NATIVE_PREF) === '1' ? ' checked' : '') + '> Write without the library download (.xlsx, up to 2,000,000 cells)</label></div>' +
-        '<div class="hist-row rp-skip"><button type="button" class="btn btn-primary btn-sm" id="hist_export_btn">Export</button>' +
-        '<span class="hist-muted" style="margin:0">Raw exports include the 1-min rollups of downsampled history (source “rollup”); database backups hold every tag and all data.</span></div>' +
-        '<div class="fg rp-skip" style="margin-top:14px">' +
+        '<div class="hist-row rp-skip"><button type="button" class="wts-b wts-b--main" id="hist_export_btn">Export</button></div>' +
+        '<div class="hist-muted rp-skip">Raw exports include the 1-minute means of older data (source “rollup”). A database backup holds every tag and all data.</div></div>' +
+        '<div class="rp-skip"><div class="hist-h">Restore</div><div class="hist-f is-1" style="grid-template-columns:minmax(0,1fr)">' +
         '<div class="fg-item"><label>Restore from a file</label><input type="file" data-h="file" accept=".csv,.txt,.tsv,.xlsx,.xls,.sqlite,.sqlite3,.db,.json"></div>' +
         '<div class="fg-item"><label>Restore mode</label><select data-h="imode">' + opts([['merge', 'Merge into the current data'], ['replace', 'Replace all current data']], 'merge') + '</select></div>' +
         '<div class="fg-item"><label>Same tag and time already stored</label><select data-h="idup">' + opts([['skip', 'Keep the stored value'], ['overwrite', 'Overwrite with the file value']], 'skip') + '</select></div></div>' +
-        '<div class="hist-row rp-skip"><button type="button" class="btn btn-primary btn-sm" id="hist_import_btn">Restore</button>' +
-        '<span class="hist-muted" style="margin:0">Accepts this page’s CSV / Excel exports and .sqlite / .json backups.</span></div>' +
+        '<div class="hist-row"><button type="button" class="wts-b" id="hist_import_btn">Restore</button></div>' +
+        '<div class="hist-muted">Takes the CSV files and workbooks exported here, and .sqlite / .json backups.</div></div></div>' +
         '<div id="hist_io_res" class="hist-msg"></div></div>' +
 
+        '<div class="wts-io" data-wts-pane="storage" data-help="storage" style="--wts-in:424px"><div class="wts-in">' +
+        '<div class="card"><div class="card-title">Historian status</div>' +
+        '<div id="hist_status" class="hist-status">Opening the historian store…</div>' +
+        '<div id="hist_banner" class="hist-banner" style="display:none"></div>' +
+        '<div class="hist-row is-low rp-skip"><label class="hist-chk"><input type="checkbox" data-h="logform"' + (FORM.on ? ' checked' : '') + '> Log form data (Well Test form + live simulator)</label></div>' +
+        '<div class="hist-row is-low rp-skip"><button type="button" class="wts-b" id="hist_demo_btn">' + (DEMOLIVE.timer !== null ? '&#9632; Stop demo data' : '&#9654; Start demo data') + '</button>' +
+        '<button type="button" class="wts-b" id="hist_demohist_btn">Add 24 h of demo history</button>' +
+        '<button type="button" class="wts-b" id="hist_refresh_btn">Refresh</button></div></div>' +
+
         '<div class="card"><div class="card-title">Storage and retention</div>' +
-        '<div class="fg">' +
+        '<div class="fg wts-line" style="--wts-uw:30px;--wts-fw:178px">' +
         '<div class="fg-item"><label>Keep data for (days, 0 = forever)</label><input type="number" min="0" step="1" data-h="days"></div>' +
         '<div class="fg-item"><label>Downsample raw data older than (days, 0 = never)</label><input type="number" min="0" step="1" data-h="dsdays"></div>' +
         '<div class="fg-item"><label>Max raw rows (0 = no limit)</label><input type="number" min="0" step="1000" data-h="maxrows"></div>' +
-        '<div class="fg-item"><label>Storage engine</label><select data-h="engine">' + opts([['auto', 'Automatic (best available)'], ['opfs', ENGINE_LABEL.opfs], ['sqljs', ENGINE_LABEL.sqljs],
+        '<div class="fg-item hist-wide"><label>Storage engine</label><select data-h="engine">' + opts([['auto', 'Automatic (best available)'], ['opfs', ENGINE_LABEL.opfs], ['sqljs', ENGINE_LABEL.sqljs],
             ['idb', ENGINE_LABEL.idb], ['memory', ENGINE_LABEL.memory]], getSettings().engine) + '</select></div></div>' +
-        '<div class="hist-row rp-skip"><button type="button" class="btn btn-secondary btn-sm" id="hist_ret_btn">Apply retention</button>' +
-        '<button type="button" class="btn btn-secondary btn-sm" id="hist_engine_btn">Switch engine (moves the data)</button>' +
-        '<button type="button" class="btn btn-secondary btn-sm" id="hist_persist_btn">Request persistent storage</button></div>' +
+        '<div class="hist-row is-low rp-skip"><button type="button" class="wts-b" id="hist_ret_btn">Apply retention</button>' +
+        '<button type="button" class="wts-b" id="hist_engine_btn" title="Moves all data to the engine chosen above">Switch engine</button>' +
+        '<button type="button" class="wts-b" id="hist_persist_btn">Request persistent storage</button></div><div class="hist-wait rp-skip" id="hist_wait"></div>' +
         '<div id="hist_set_msg" class="hist-msg"></div>' +
-        '<div class="fg rp-skip" style="margin-top:14px">' +
+        '<div class="fg wts-line rp-skip" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border);--wts-uw:0px;--wts-fw:190px">' +
         '<div class="fg-item"><label>Purge data older than</label><input type="datetime-local" step="1" data-h="pbefore"></div>' +
         '<div class="fg-item"><label>Purge which tags</label><select data-h="ptags">' + opts([['sel', 'Tags on the trend'], ['all', 'All tags']], 'sel') + '</select></div></div>' +
-        '<div class="hist-row rp-skip"><button type="button" class="btn btn-secondary btn-sm" id="hist_purge_btn">Purge</button>' +
-        '<button type="button" class="btn btn-secondary btn-sm" id="hist_clear_btn">Delete all historian data</button></div></div>' +
+        '<div class="hist-row is-low rp-skip"><button type="button" class="wts-b" id="hist_purge_btn">Purge</button>' +
+        '<button type="button" class="wts-b" id="hist_clear_btn" style="color:var(--red)">Delete all historian data</button></div></div></div>' +
 
-        '<div id="hist_res">' +
+        '<div class="wts-out" id="hist_res">' +
         '<div class="rbox"><div class="rbox-title">Historian summary</div><div id="hist_summary"></div></div>' +
-        '<div class="rbox"><div class="rbox-title">Tag logging status</div><div class="hist-tblwrap" id="hist_tags_wrap"></div>' +
-        '<div class="hist-row rp-skip"><button type="button" class="btn btn-secondary btn-sm" id="hist_modbus_btn2" style="display:none">Configure tags and polling on the Modbus page &#8594;</button></div></div></div>' +
+        '<div class="rbox"><div class="rbox-title">Tag logging status</div><div class="hist-tblwrap hist-box" id="hist_tags_wrap" tabindex="0" role="region" aria-label="Tag logging status"></div>' +
+        '<div class="hist-row is-low rp-skip"><button type="button" class="wts-b" id="hist_modbus_btn2" style="display:none" title="Tags, polling rates and connections">Modbus set-up &#8594;</button></div></div></div></div>' +
 
+        '<section class="wts-fold" data-wts-pane="table restore" id="hist_method" data-help="method"><button type="button" class="wts-fold-b"><span class="wts-fold-t">Method and limits</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' +
         '<div class="hist-notes"><b>Notes</b> Times are stored in UTC and shown in local time. Bucket average, minimum, maximum and last use the good samples; ' +
         'a bucket with only stale samples uses those and is marked stale; with neither it is a gap. The average is the time-weighted mean (a value counts until the next one, for 1 h at most) or the sample mean, as chosen under Values; ' +
         'Auto takes the time-weighted mean, and the sample mean above ' + TWA_AUTO_MAX / 1000 + ' thousand rows per tag. Mini WellOS form data is recorded only while “Log form data” is ticked. ' +
         'Raw samples older than the downsample age become 1-minute rollups; data older than the retention age is deleted (checked after a write, at most every 10 min). ' +
         'Browsers may clear site data when storage is short: request persistent storage and export backups.</div>' +
-        '</div>';
+        '</div></section>' +
+        '</div></div>';
 }
+// what the kit does with this markup: tabs, the switch, the two menus, the fold, the rows of PDF ▾. Without the kit every pane stands open, as before 6.6
+var UIP = { tabs: null, seg: null, menu: null, risk: '' };
+function dress(root) {
+    var K = G.WTS_ui, P = G.WTS_panes, bar = $('hist_bar');
+    UIP = { tabs: null, seg: null, menu: null, risk: '' };
+    if (!K || typeof P !== 'function' || !bar) return;
+    var h = $('hist_range'), ranges = PRESETS.map(function (p) { return { id: p[0], label: p[2] }; }).concat([{ id: 'custom', label: 'Custom', title: 'From … to …' }]);
+    h.innerHTML = '';
+    UIP.seg = K.seg(h, { label: 'Time range', short: true, items: ranges, value: V.preset, onPick: onRange });
+    if (UIP.seg && UIP.seg.el) { var e = UIP.seg.el; h.parentNode.insertBefore(e, h); h.parentNode.removeChild(h); e.setAttribute('data-seg', 'Time range'); e.setAttribute('data-rp-nosnap', ''); e.setAttribute('data-help', 'trend'); }
+    UIP.menu = K.menu($('hist_tags_btn'), $('hist_tagpanel'), { group: true, onOpen: function () { V.find = ''; var f = pageEl('[data-h="find"]'); if (f) f.value = ''; tagNote(''); drawTags(true); } });
+    K.menu($('hist_more_btn'), $('hist_more_btn').nextElementSibling, { rows: moreRows });
+    K.fold($('hist_method'), { key: 'hist_method', sum: function () { return 'means, gaps, retention'; } });
+    UIP.tabs = P(root, { key: 'historian', host: bar, label: 'Historian', tabs: [
+        { id: 'trend', label: 'Trend', help: 'trend' }, { id: 'table', label: 'Table', help: 'table' },
+        { id: 'restore', label: 'Export & restore', help: 'restore' }, { id: 'storage', label: 'Storage', help: 'storage' }],
+        start: 'trend', onOpen: function (id) { root.setAttribute('data-help', id); if (id === 'trend') drawTrend(); } });
+    root.setAttribute('data-help', UIP.tabs.id());
+}
+function hasModbus() { return !!(G.WTS_calcRegistry && G.WTS_calcRegistry.modbus) || !!(hasDoc() && document.querySelector && document.querySelector('.nav-btn[data-p="modbus"]')); }
+function moreRows() {
+    var demo = DEMOLIVE.timer !== null;
+    return [{ head: 'Record' },
+        { label: 'Log form data', hint: 'form and simulator', checked: FORM.on, stay: true, run: function () { setFormLogging(!FORM.on); } },
+        { label: demo ? 'Stop demo data' : 'Start demo data', hint: 'tags DEMO.*', run: function () { demoToggle(); } },
+        { label: 'Add 24 h of demo history', hint: 'tags DEMO.*', run: demoDay },
+        hasModbus() ? { label: 'Modbus set-up →', hint: 'tags and polling', run: goModbus } : null,
+        { sep: true }, { label: 'Refresh', run: function () { G.calcHistorian(); } }];
+}
+// PDF ▾: the samples of the window and tags on show, without a way over the pane
+function fileRows() {
+    var n = (V.tags || []).length, why = n ? null : 'No tags on the trend', what = n + (n === 1 ? ' tag, ' : ' tags, ') + spanText();
+    var one = function (label, fmt, hint) { return { label: label, hint: hint, why: why, run: function () { exportNow(fmt); } }; };
+    return [{ head: 'Samples on the trend: ' + what }, one('CSV, one row per sample', 'csv'), one('CSV, one column per tag', 'csvwide'), one('Workbook (.xlsx) of the samples', 'xlsx'),
+        { label: 'Chart as picture', why: why, run: function () { exportPNG(); } }, { label: 'Copy the data table', why: why, run: function () { copyTable(); } },
+        { label: 'Other range, tags or means…', run: function () { if (UIP.tabs) UIP.tabs.open('restore'); var x = pageEl('[data-h="xfmt"]'); if (x && x.focus) x.focus(); } },
+        { head: 'All data' }, { label: 'Database backup (.sqlite)', run: function () { exportNow('sqlite'); } }, { label: 'Database backup (.json)', run: function () { exportNow('json'); } }];
+}
+function spanText() { for (var i = 0; i < PRESETS.length; i++) if (PRESETS[i][0] === V.preset) return 'last ' + PRESETS[i][2]; return fmtLocal(V.from) + ' to ' + fmtLocal(V.to); }
+if (G.WTS_header && typeof G.WTS_header.items === 'function') G.WTS_header.items('historian', { export: fileRows });
 function setMsg(id, ok, text) {
     var el = $(id);
     if (!el) return;
+    if (text && G.WTS_ui && G.WTS_ui.done && el.closest && el.closest('.wts-pane-off')) { G.WTS_ui.done((ok === true ? '✓ ' : ok === false ? '✗ ' : '') + text); if (ok === null) return; }   // its tab is closed
     el.innerHTML = text ? '<div style="color:var(' + (ok === true ? '--green' : ok === false ? '--red' : '--yellow') + ')">' +
         (ok === true ? '&#10003; ' : ok === false ? '&#10007; ' : '&#9888; ') + esc(text) + '</div>' : '';
 }
@@ -136678,16 +136738,28 @@ function updateButtons() {
     var b = $('hist_demo_btn');
     if (b) b.innerHTML = DEMOLIVE.timer !== null ? '&#9632; Stop demo data' : '&#9654; Start demo data';
     var lv = $('hist_live_btn');
-    if (lv) { lv.innerHTML = V.live ? '&#9679; Live' : '&#9675; Live off'; lv.setAttribute('aria-pressed', String(V.live)); }
-    var r = pageEl('[data-seg="Time range"]');
-    if (r) Array.prototype.forEach.call(r.querySelectorAll('button'), function (x) {
-        var on = x.getAttribute('data-v') === V.preset;
-        x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on));
-    });
-    var c = $('hist_custom');
-    if (c) c.style.display = V.preset === 'custom' ? 'flex' : 'none';
-    var hasModbus = !!(G.WTS_calcRegistry && G.WTS_calcRegistry.modbus) || !!(hasDoc() && document.querySelector && document.querySelector('.nav-btn[data-p="modbus"]'));
-    ['hist_modbus_btn', 'hist_modbus_btn2'].forEach(function (id) { var e = $(id); if (e) e.style.display = hasModbus ? '' : 'none'; });
+    if (lv) lv.setAttribute('aria-pressed', String(V.live));
+    if (UIP.seg) {
+        UIP.seg.set(V.preset);
+        var bs = UIP.seg.el.querySelectorAll('.wts-seg>button'), any = Array.prototype.some.call(bs, function (x) { return x.getAttribute('aria-checked') === 'true'; }), sb = UIP.seg.el.querySelector('.wts-m>button');
+        if (!any && bs[0]) { bs[0].tabIndex = 0; if (sb) sb.textContent = 'Zoomed ▾'; }          // a zoomed window is none of the ranges; the switch stays reachable with Tab
+    } else {
+        var r = pageEl('[data-seg="Time range"]');
+        if (r) Array.prototype.forEach.call(r.querySelectorAll('button'), function (x) {
+            var on = x.getAttribute('data-v') === V.preset;
+            x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on));
+        });
+    }
+    var c = $('hist_custom'), cs = c && c.style.display;
+    if (c) { c.style.display = V.preset === 'custom' ? 'flex' : 'none'; if (cs !== c.style.display) { fillCustom(); if (G.WTS_ui && G.WTS_ui.layout) { G.WTS_ui.layout(); G.WTS_ui.refit(); } } }
+    var e = $('hist_modbus_btn2');
+    if (e) e.style.display = hasModbus() ? '' : 'none';
+}
+function fillCustom() {
+    var loc = function (ms) { var d = new Date(ms); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + 'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds()); };
+    var f = pageEl('[data-h="from"]'), t = pageEl('[data-h="to"]');
+    if (f) f.value = loc(V.from);
+    if (t) t.value = loc(V.to);
 }
 function goModbus() {
     var b = hasDoc() && document.querySelector ? document.querySelector('.nav-btn[data-p="modbus"]') : null;
@@ -136704,6 +136776,8 @@ function refreshStatus() {
                 (lib ? esc(lib.name) + (lib.vfs ? ' · VFS ' + esc(lib.vfs) : '') + ' · ' + (lib.verified ? 'SHA-384 verified' : 'bundled copy (not hash-checked)') + ' · ' : '') +
                 fmtCount(s.samples) + ' samples · ' + s.tags + ' tags' + (s.buffer ? ' · ' + fmtCount(s.buffer) + ' waiting to be written' : '');
         }
+        var say = $('hist_say');
+        if (say) { say.textContent = fmtCount(s.samples) + (s.samples === 1 ? ' sample · ' : ' samples · ') + s.tags + (s.tags === 1 ? ' tag' : ' tags'); say.title = s.label + (s.last ? ', last sample ' + fmtLocal(s.last) : ''); }
         var warn = [];
         if (s.spoolFor) warn.push('&#9888; The ' + esc(ENGINE_LABEL[s.spoolFor]) + ' store is not available in this session (' + esc(s.reasons[0] || 'unavailable') +
             '). New samples go to IndexedDB and are merged into it automatically next time it opens.');
@@ -136713,6 +136787,10 @@ function refreshStatus() {
         if (s.lastError) warn.push('&#10007; Last write failed: ' + esc(s.lastError));
         var bn = $('hist_banner');
         if (bn) { bn.innerHTML = warn.join('<br>'); bn.style.display = warn.length ? '' : 'none'; }
+        // what puts data at risk is also said over every tab, once; the rest stands under Storage
+        var K = G.WTS_ui, risk = s.lastError ? 'The last write to the historian failed: ' + s.lastError : s.engine === 'memory' ? 'The historian keeps its data in memory only: it is lost when the page closes. Export a backup to keep it.' :
+            s.spoolFor ? 'The historian store is not available in this session. New samples are kept apart and join it the next time it opens.' : '';
+        if (K && K.note && UIP.risk !== risk) { UIP.risk = risk; if (risk) K.note({ id: 'hist', text: risk, bad: !!s.lastError, actions: [{ label: 'Open Storage', run: function () { if (UIP.tabs) UIP.tabs.open('storage'); } }] }); else K.note('hist'); }
         var R = s.retention, rr = function (l, v) { return '<div class="rrow"><span class="rl">' + esc(l) + '</span><span class="rv">' + esc(v) + '</span></div>'; };
         var use = s.storage || {};
         var sm = $('hist_summary');
@@ -136727,7 +136805,7 @@ function refreshStatus() {
             rr('Retention', (R.days ? R.days + ' days' : 'forever') + '; raw kept ' + (R.downsampleAfterDays ? R.downsampleAfterDays + ' days, then 1-min rollups' : 'until deleted') +
                 '; raw row cap ' + (s.effectiveMaxRows ? fmtCount(s.effectiveMaxRows) : 'none')) +
             rr('Last write', s.lastFlush ? fmtLocal(s.lastFlush) + ' (' + fmtCount(s.written) + ' samples written this session)' : '—');
-        var setIf = function (sel, v) { var el = pageEl(sel); if (el && (!hasDoc() || document.activeElement !== el)) el.value = String(v); };
+        var setIf = function (sel, v) { var el = pageEl(sel); if (el && !el.__typed && (!hasDoc() || document.activeElement !== el)) el.value = String(v); };      // a value that waits for its button stays
         setIf('[data-h="days"]', R.days); setIf('[data-h="dsdays"]', R.downsampleAfterDays); setIf('[data-h="maxrows"]', R.maxRows); setIf('[data-h="engine"]', s.enginePref);
         updateButtons();
         return s;
@@ -136739,24 +136817,63 @@ function refreshTags() {
         var recorded = list.filter(function (x) { return x.count > 0 || x.rollups > 0 || x.last !== null; }).map(function (x) { return x.tag; });
         if (V.tags === null) {
             var pref = recorded.filter(function (n) { return !/^DEMO\./.test(n); });
-            V.tags = (pref.length ? pref : recorded).slice(0, 4);
+            var real = pref.filter(function (n) { var x = list.filter(function (y) { return y.tag === n; })[0]; return x && x.source !== 'form'; });
+            V.tags = firstChoice(real, list) || firstChoice(pref, list) || (real.length ? real : pref.length ? pref : recorded).slice(0, 4);
         }
         V.tags = V.tags.filter(function (n) { return recorded.indexOf(n) >= 0 || list.some(function (x) { return x.tag === n; }); }).slice(0, MAX_TREND_TAGS);
         V.tags.forEach(assignSlot);
         if (!pageMounted()) return list;
-        var pick = $('hist_tagpick');
-        if (pick) {
-            pick.innerHTML = recorded.length ? recorded.map(function (n) {
-                var on = V.tags.indexOf(n) >= 0, x = list.filter(function (y) { return y.tag === n; })[0] || {};
-                return '<button type="button" class="hist-chip' + (on ? ' on' : '') + '" data-tag="' + esc(n) + '" aria-pressed="' + on + '">' +
-                    '<span class="hist-sw" style="background:' + (on ? colorOf(n) : 'transparent') + ';border:1px solid ' + (on ? colorOf(n) : 'var(--border-light)') + '"></span>' +
-                    esc(n) + (x.unit ? ' <span style="color:var(--text3)"' + unitTitle(n, x.unit) + '>' + esc(shownUnit(n, x.unit)) + '</span>' : '') + '</button>';
-            }).join('') : '<span class="hist-muted" style="margin:0">No data recorded yet — start Modbus polling, tick “Log form data”, or add demo data.</span>';
-        }
+        drawTags();
         renderTagTable(list);
         saveView();
         return list;
     });
+}
+// the first trend of a well: WHP, gas rate, tank or separator pressure, as far as they are recorded (measured values before those of the form)
+function firstChoice(names, list) {
+    var link = {}, M = G.WTS_modbus;
+    try { ((M && M.getTags && M.getTags()) || []).forEach(function (t) { if (t.link) link[t.name] = t.link; }); } catch (e) {}
+    var pick = function (links, re) { return names.filter(function (n) { return links.indexOf(link[n]) >= 0; })[0] || names.filter(function (n) { return re.test(n); })[0]; };
+    var out = [pick(['whp', 'Pwh'], /(^|[._ ])whp$/i), pick(['gas_rate', 'gas'], /(^|[._ ])(calc_|q)?(orf_)?gas_?(rate)?$|(^|[._ ])qg$/i), pick(['surge_p', 'sep_p', 'psep'], /(^|[._ ])(stp|surge_p|sep_p|psep)$/i)].filter(Boolean);
+    return out.length > 1 ? uniq(out) : null;
+}
+function tagNote(t) { var n = $('hist_tag_note'); if (n) n.textContent = t || 'Up to ' + MAX_TREND_TAGS + ' tags on the trend'; }
+function groupOf(x) {
+    if (x.source === 'demo' || x.device === 'demo') return 'Demo data';
+    if (x.source === 'form' || x.device === 'simulator' || x.device === 'form') return 'Form data and simulator';
+    if (/^CALC_/.test(x.tag)) return 'Calculated';
+    return x.device || 'Other tags';
+}
+// The list of tags in its panel: groups by where a tag comes from, the well first; form and demo closed as long as the well has tags. While samples come in only
+// the values are written again, so a press, the search text and the focus stay.
+function drawTags(all) {
+    var pick = $('hist_tagpick'), list = V.tagList || [], tmap = modbusTagMap(), K = G.WTS_ui;
+    if (!pick) return;
+    var rec = list.filter(function (x) { return x.count > 0 || x.rollups > 0 || x.last !== null; }), q = String(V.find || '').trim().toLowerCase(), open = V.grp || (V.grp = {});
+    var hit = q ? rec.filter(function (x) { return (x.tag + ' ' + (x.desc || '') + ' ' + (x.unit || '')).toLowerCase().indexOf(q) >= 0; }) : rec, G0 = {}, names = [];
+    hit.forEach(function (x) { var g = groupOf(x); if (!G0[g]) { G0[g] = []; names.push(g); } G0[g].push(x); });
+    var rank = function (g) { return g === 'Demo data' ? 3 : g === 'Form data and simulator' ? 2 : g === 'Calculated' ? 1 : 0; };
+    names.sort(function (a, b) { return rank(a) - rank(b) || (a < b ? -1 : 1); });
+    var well = names.some(function (g) { return rank(g) < 2; }), isOpen = function (g) { return !!q || (open[g] === undefined ? rank(g) < 2 || !well : open[g]); };
+    var b = $('hist_tags_btn'), n = (V.tags || []).length;
+    if (b) { var lt = 'Tags ' + n + ' of ' + rec.length + ' ▾'; if (K && K.text && UIP.tabs) K.text(b, lt, 'Tags ' + n + ' ▾'); else b.textContent = lt; }
+    var st = $('hist_start'); if (st && st.hidden !== !!rec.length) { st.hidden = !!rec.length; if (K && K.refit) K.refit(); }
+    var last = function (x) { return stateText(x.tag, x.lastValue, tmap) || (x.lastValue === null || x.lastValue === undefined ? '—' : fmtShort(x.lastValue)) + ' ' + (shownUnit(x.tag, x.unit) || ''); };
+    var sig = JSON.stringify([q, names.map(function (g) { return [g, isOpen(g), G0[g].map(function (x) { return [x.tag, x.unit, V.tags.indexOf(x.tag) >= 0 ? V.slots[x.tag] : -1]; })]; })]);
+    if (!all && pick.__sig === sig) { hit.forEach(function (x) { var c = pick.__v && pick.__v[x.tag], t = last(x); if (c && c.textContent !== t) c.textContent = t; }); return; }
+    var had = hasDoc() && pick.contains && pick.contains(document.activeElement) ? document.activeElement : null, key = had && (had.getAttribute('data-tag') || had.getAttribute('data-grp'));
+    pick.__sig = sig;
+    pick.innerHTML = rec.length ? names.map(function (g) {
+        var on = isOpen(g);
+        return '<button type="button" class="hist-grp" data-grp="' + esc(g) + '" aria-expanded="' + on + '">' + (on ? '&#9662; ' : '&#9656; ') + esc(g) + '<span>' + G0[g].length + '</span></button>' + G0[g].map(function (x) {
+            var o = V.tags.indexOf(x.tag) >= 0;
+            return '<button type="button" class="hist-chip' + (o ? ' on' : '') + '" data-tag="' + esc(x.tag) + '" aria-pressed="' + o + '"' + (on ? '' : ' style="display:none"') + (x.desc ? ' title="' + esc(x.desc) + '"' : '') + '>' +
+                '<span class="hist-sw" style="background:' + (o ? colorOf(x.tag) : 'transparent') + ';border:1px solid ' + (o ? colorOf(x.tag) : 'var(--border-light)') + '"></span><b>' + esc(x.tag) + '</b><em' + unitTitle(x.tag, x.unit) + '>' + esc(last(x)) + '</em></button>';
+        }).join('');
+    }).join('') + (hit.length ? '' : '<div class="hist-muted">No tag with these letters.</div>') : '<span class="hist-muted" style="margin:0">No data recorded yet — start Modbus polling, tick “Log form data”, or add demo data.</span>';
+    pick.__v = {};
+    Array.prototype.forEach.call(pick.querySelectorAll('[data-tag]'), function (c) { pick.__v[c.getAttribute('data-tag')] = c.querySelector('em'); });
+    if (key) Array.prototype.forEach.call(pick.querySelectorAll('button'), function (c) { if ((c.getAttribute('data-tag') || c.getAttribute('data-grp')) === key && c.focus) c.focus({ preventScroll: true }); });
 }
 function renderTagTable(list) {
     var w = $('hist_tags_wrap');
@@ -136797,7 +136914,8 @@ function fetchTrend() {
         var info = $('hist_trend_info');
         if (info) {
             var modes = uniq(d.series.map(function (s) { return s.mode === 'raw' ? (s.decimated ? 'raw, LTTB-decimated' : 'raw') : s.mode + ' per ' + bucketLabel(s.bucketMs); }));
-            info.textContent = fmtLocal(V.from) + ' → ' + fmtLocal(V.to) + ' · ' + modes.join(', ');
+            var a = fmtLocal(V.from), b = fmtLocal(V.to), day = a.split(' ')[0] === b.split(' ')[0];
+            info.textContent = a + ' → ' + (day ? b.split(' ').slice(1).join(' ') : b) + ' · ' + modes.join(', ');
         }
         drawTrend();
     }).catch(function (e) { var info = $('hist_trend_info'); if (info) info.textContent = '✗ ' + errMsg(e); });
@@ -136812,7 +136930,8 @@ function cvSize(cv) {
     // The canvas is width:100% of .chart-wrap's content box (6-px padding each side).
     var pw = cv.parentNode && cv.parentNode.clientWidth ? cv.parentNode.clientWidth - 12 : 0;
     var w = Math.max(220, Math.round(pw > 0 ? pw : (cv.clientWidth || 600)));
-    var narrow = w < 560, h = narrow ? 260 : 340;
+    var narrow = w < 560, h = narrow ? 260 : 340, K = G.WTS_ui;
+    if (UIP.tabs && K && K.room && cv.closest && cv.getBoundingClientRect && cv.getBoundingClientRect().width > 0) h = K.room(cv.closest('.chart-wrap'), { below: 34, min: narrow ? 260 : 280 });      // the height that is left, the same whichever tab is open
     if (cv.width !== Math.round(w * dpr)) cv.width = Math.round(w * dpr);
     if (cv.height !== Math.round(h * dpr)) cv.height = Math.round(h * dpr);
     if (cv.style && cv.style.height !== h + 'px') cv.style.height = h + 'px';      // 6.3: the box follows the drawing (it hangs on the page column now, not on the window)
@@ -137012,11 +137131,12 @@ function renderLegend(series) {
     var parts = series.map(function (s) {
         var last = null;
         for (var i = s.t.length - 1; i >= 0; i--) if (s.t[i] <= V.to && s.v[i] !== null && s.q[i] !== 2) { last = s.v[i]; break; }
-        return '<span><span class="hist-sw" style="background:' + colorOf(s.tag) + '"></span> <b>' + esc(s.tag) + '</b>' + (s.unit ? ' (' + esc(s.unit) + ')' : '') +
-            (last !== null ? ' — ' + esc(stateText(s.tag, last, tmap) || fmtShort(last)) : '') + '</span>';
+        return '<span class="hist-key"><span class="hist-sw" style="background:' + colorOf(s.tag) + '"></span> <b>' + esc(s.tag) + '</b>' + (s.unit ? ' (' + esc(s.unit) + ')' : '') +
+            (last !== null ? ' — ' + esc(stateText(s.tag, last, tmap) || fmtShort(last)) : '') + '<button type="button" class="hist-off rp-skip" data-off="' + esc(s.tag) + '" aria-label="Take ' + esc(s.tag) + ' off the trend" title="Take off the trend">&#215;</button></span>';
     });
     if (series.length) parts.push('<span style="color:var(--text3)">dashed = stale · red ticks = bad / no value' + (series.some(function (s) { return !!s.min; }) ? ' · band = min–max per bucket' : '') + '</span>');
-    el.innerHTML = parts.join('');
+    var h = parts.join('');
+    if (el.__h !== h) { el.__h = h; el.innerHTML = h; }
 }
 function setView(from, to, live, keepPreset) {
     var span = Math.min(400 * DAY, Math.max(1000, to - from));
@@ -137029,10 +137149,6 @@ function setView(from, to, live, keepPreset) {
 function onRange(p) {
     if (p === 'custom') {
         V.preset = 'custom'; V.live = false;
-        var f = pageEl('[data-h="from"]'), t = pageEl('[data-h="to"]');
-        var loc = function (ms) { var d = new Date(ms); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + 'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds()); };
-        if (f && !f.value) f.value = loc(V.from);
-        if (t && !t.value) t.value = loc(V.to);
         updateButtons(); saveView();
         return;
     }
@@ -137043,7 +137159,8 @@ function onRange(p) {
 function applyCustom() {
     var f = pageEl('[data-h="from"]'), t = pageEl('[data-h="to"]');
     var a = parseTime(f && f.value), b = parseTime(t && t.value);
-    if (!isFinite(a) || !isFinite(b) || b <= a) { setMsg('hist_tbl_msg', false, 'Enter a custom range with “To” after “From”.'); return; }
+    if (!isFinite(a) || !isFinite(b) || b <= a) { setMsg('hist_custom_msg', false, 'Enter a custom range with “To” after “From”.'); return; }
+    setMsg('hist_custom_msg', true, '');
     V.preset = 'custom';
     setView(a, b, false, true);
 }
@@ -137051,7 +137168,7 @@ function zoomAt(x, f) {
     var g = V.geo;
     if (!g) return;
     var span = V.to - V.from, ns = Math.min(400 * DAY, Math.max(1000, span * f));
-    if (V.live) { setView(V.to - ns, V.to, true, true); return; }            // live: keep the right edge on "now"
+    if (V.live) { V.preset = 'zoom'; setView(V.to - ns, V.to, true, true); return; }            // live: the right edge stays on “now”; the window is none of the ranges any more
     var t = g.fromX(Math.min(g.plot.x + g.plot.w, Math.max(g.plot.x, x)));
     var from = t - (t - V.from) * ns / span;
     setView(from, from + ns, false);
@@ -137154,9 +137271,10 @@ function toggleTag(tag) {
     var i = V.tags.indexOf(tag);
     if (i >= 0) { V.tags.splice(i, 1); delete V.slots[tag]; }
     else {
-        if (V.tags.length >= MAX_TREND_TAGS) { setMsg('hist_tbl_msg', null, 'Up to ' + MAX_TREND_TAGS + ' tags on the trend — use the table or an export for more.'); return; }
+        if (V.tags.length >= MAX_TREND_TAGS) { tagNote(MAX_TREND_TAGS + ' tags are on the trend: take one off first. An export takes all tags.'); return; }
         V.tags.push(tag); assignSlot(tag);
     }
+    tagNote('');
     saveView();
     refreshTags().then(function () { requestDraw(); scheduleTrend(0); scheduleTable(0); });
 }
@@ -137253,10 +137371,33 @@ function doExport() {
     setMsg('hist_io_res', null, 'Exporting…');
     var p = fmt === 'csv' ? exportCSV(o) : fmt === 'csvwide' ? exportCSV(Object.assign(o, { layout: 'wide' })) : fmt === 'xlsx' ? exportXLSX(o)
         : exportDb({ format: fmt === 'json' ? 'json' : 'sqlite' });
-    return p.then(function (r) {
-        if (r && r.empty) { setMsg('hist_io_res', false, 'No samples to export' + (range !== 'all' ? ' in the time window shown' : '') + (o.tags ? ' for the selected tags' : '') + ' — nothing was downloaded.'); return; }
-        setMsg('hist_io_res', true, 'Exported ' + (r.rows !== undefined ? fmtCount(r.rows) + ' rows' : fmtBytes(r.size)) + ' to ' + r.filename + (r.rows !== undefined && o.units === 'app' ? ' (values in app units)' : '') + '.');
-    }, function (e) { setMsg('hist_io_res', false, errMsg(e)); });
+    return p.then(function (r) { exported(r, o, range); }, function (e) { setMsg('hist_io_res', false, errMsg(e)); });
+}
+function exported(r, o, range) {
+    if (r && r.empty) { setMsg('hist_io_res', false, 'No samples to export' + (range !== 'all' ? ' in the time window shown' : '') + (o.tags ? ' for the selected tags' : '') + ' — nothing was downloaded.'); return; }
+    setMsg('hist_io_res', true, 'Exported ' + (r.rows !== undefined ? fmtCount(r.rows) + ' rows' : fmtBytes(r.size)) + ' to ' + r.filename + (r.rows !== undefined && o.units === 'app' ? ' (values in app units)' : '') + '.');
+}
+// from PDF ▾: the raw samples of the tags and the window on show, or the whole database
+function exportNow(fmt) {
+    var db = fmt === 'sqlite' || fmt === 'json', o = db ? {} : { tags: (V.tags || []).slice(), agg: 'raw', skipEmpty: true, units: dispMode(), from: V.from, to: V.to };
+    setMsg('hist_io_res', null, 'Exporting…');
+    return (db ? exportDb({ format: fmt }) : fmt === 'xlsx' ? exportXLSX(o) : exportCSV(fmt === 'csvwide' ? Object.assign(o, { layout: 'wide' }) : o))
+        .then(function (r) { exported(r, o, db ? 'all' : 'view'); }, function (e) { setMsg('hist_io_res', false, errMsg(e)); });
+}
+// a value typed under Storage that still waits for its button
+var WAITS = { days: ['hist_ret_btn', 'Keep data for'], dsdays: ['hist_ret_btn', 'Downsample after'], maxrows: ['hist_ret_btn', 'Max raw rows'], engine: ['hist_engine_btn', 'Storage engine'] };
+function waiting() { return Object.keys(WAITS).filter(function (k) { var e = pageEl('[data-h="' + k + '"]'); return e && e.__typed; }); }
+function showWaits() {
+    var w = waiting(), el = $('hist_wait'), eng = w.indexOf('engine') >= 0, ret = w.length > (eng ? 1 : 0);
+    if (el) el.textContent = w.length ? 'Not applied yet: press ' + (ret ? '“Apply retention”' : '') + (ret && eng ? ' and ' : '') + (eng ? '“Switch engine”' : '') + '.' : '';
+}
+function applied(keys) { keys.forEach(function (k) { var e = pageEl('[data-h="' + k + '"]'); if (e) e.__typed = false; }); showWaits(); }
+function demoToggle() { if (DEMOLIVE.timer !== null) demoStop(); else { demoStart(); if (V.tags && !V.tags.length) V.tags = null; } updateButtons(); }
+function demoDay() {
+    var b = $('hist_demohist_btn');
+    if (b) b.disabled = true;
+    return demoHistory(24, 10000).then(function (n) { if (b) b.disabled = false; if (V.tags && !V.tags.length) V.tags = null; setMsg('hist_set_msg', true, 'Added ' + fmtCount(n) + ' demo samples (24 h at 10 s, tags DEMO.*).'); return refreshAll(); },
+        function (er) { if (b) b.disabled = false; setMsg('hist_set_msg', false, errMsg(er)); });
 }
 function doImport() {
     var inp = pageEl('[data-h="file"]'), f = inp && inp.files && inp.files[0];
@@ -137282,6 +137423,7 @@ function applyRetention() {
     var o = { days: val('[data-h="days"]'), downsampleAfterDays: val('[data-h="dsdays"]'), maxRows: val('[data-h="maxrows"]') };
     return setRetention(o).then(function (r) {
         var x = r.result || {};
+        applied(['days', 'dsdays', 'maxrows']);
         setMsg('hist_set_msg', true, 'Retention saved. This run: ' + fmtCount(x.deleted + x.deletedRollups) + ' old rows deleted, ' + fmtCount(x.rolledUp + x.capped) + ' raw samples downsampled or capped.');
         return refreshAll();
     }, function (e) { setMsg('hist_set_msg', false, errMsg(e)); });
@@ -137291,6 +137433,7 @@ function doSwitchEngine() {
     if (to !== 'auto' && to !== E.engine && typeof G.confirm === 'function' && !G.confirm('Move all historian data from ' + ENGINE_LABEL[E.engine] + ' to ' + ENGINE_LABEL[to] + '?')) return Promise.resolve();
     setMsg('hist_set_msg', null, 'Switching the storage engine…');
     return switchEngine(to).then(function (r) {
+        applied(['engine']);
         setMsg('hist_set_msg', true, to === 'auto' ? 'Engine choice set to automatic (current: ' + ENGINE_LABEL[r.engine] + ').' :
             'Now using ' + ENGINE_LABEL[r.engine] + (r.moved ? '; moved ' + fmtCount(r.moved) + ' samples and ' + fmtCount(r.rollups) + ' rollups.' : '.'));
         return refreshAll();
@@ -137323,12 +137466,15 @@ function wire(root) {
         var b = e.target && e.target.closest ? e.target.closest('button') : null;
         if (!b || !root.contains(b)) return;
         var sg = b.parentNode && b.parentNode.getAttribute ? b.parentNode.getAttribute('data-seg') : null;
-        if (sg) { onRange(b.getAttribute('data-v')); return; }
+        if (sg && !UIP.seg) { onRange(b.getAttribute('data-v')); return; }
         if (b.hasAttribute('data-tag')) { toggleTag(b.getAttribute('data-tag')); return; }
+        if (b.hasAttribute('data-off')) { toggleTag(b.getAttribute('data-off')); return; }
+        if (b.hasAttribute('data-grp')) { var gk = b.getAttribute('data-grp'); (V.grp || (V.grp = {}))[gk] = b.getAttribute('aria-expanded') !== 'true'; drawTags(true); return; }
+        if (b.hasAttribute('data-do')) { var dk = b.getAttribute('data-do'); if (dk === 'modbus') goModbus(); else if (dk === 'form') setFormLogging(true); else { if (V.tags && !V.tags.length) V.tags = null; demoDay().then(function () { if (DEMOLIVE.timer === null) demoToggle(); }); } return; }
         switch (b.id) {
-            case 'hist_modbus_btn': case 'hist_modbus_btn2': goModbus(); break;
-            case 'hist_demo_btn': if (DEMOLIVE.timer !== null) demoStop(); else { demoStart(); if (V.tags && !V.tags.length) V.tags = null; } break;
-            case 'hist_demohist_btn': b.disabled = true; demoHistory(24, 10000).then(function (n) { b.disabled = false; if (V.tags && !V.tags.length) V.tags = null; setMsg('hist_set_msg', true, 'Added ' + fmtCount(n) + ' demo samples (24 h at 10 s, tags DEMO.*).'); return refreshAll(); }, function (er) { b.disabled = false; setMsg('hist_set_msg', false, errMsg(er)); }); break;
+            case 'hist_modbus_btn2': goModbus(); break;
+            case 'hist_demo_btn': demoToggle(); break;
+            case 'hist_demohist_btn': demoDay(); break;
             case 'hist_refresh_btn': G.calcHistorian(); break;
             case 'hist_live_btn': if (V.live) { V.live = false; updateButtons(); saveView(); } else { var sp = V.to - V.from; var n = Date.now(); setView(n - sp, n, true, true); } break;
             case 'hist_custom_apply': applyCustom(); break;
@@ -137336,7 +137482,7 @@ function wire(root) {
             case 'hist_png_btn': exportPNG(); break;
             case 'hist_prev_btn': if (V.tbl.page > 0) { V.tbl.page--; renderTablePage(); } break;
             case 'hist_next_btn': if ((V.tbl.page + 1) * V.tbl.size < (V.tbl.rows || []).length) { V.tbl.page++; renderTablePage(); } break;
-            case 'hist_sort_btn': V.tbl.desc = !V.tbl.desc; (V.tbl.rows || []).reverse(); V.tbl.page = 0; renderTablePage(); saveView(); break;
+            case 'hist_sort_btn': V.tbl.desc = !V.tbl.desc; (V.tbl.rows || []).reverse(); V.tbl.page = 0; renderTablePage(); saveView(); if ($('hist_sort_btn') && $('hist_sort_btn').focus) $('hist_sort_btn').focus({ preventScroll: true }); break;
             case 'hist_copy_btn': copyTable(); break;
             case 'hist_export_btn': doExport(); break;
             case 'hist_import_btn': doImport(); break;
@@ -137347,6 +137493,11 @@ function wire(root) {
             case 'hist_clear_btn': doPurge(true); break;
             default: break;
         }
+    });
+    root.addEventListener('input', function (e) {
+        var h = e.target && e.target.getAttribute ? e.target.getAttribute('data-h') : null;
+        if (h === 'find') { V.find = e.target.value; drawTags(true); }
+        else if (h && WAITS[h]) { e.target.__typed = true; showWaits(); }
     });
     root.addEventListener('change', function (e) {
         var el = e.target, h = el && el.getAttribute ? el.getAttribute('data-h') : null;
@@ -137368,9 +137519,10 @@ function render(body) {
     loadView();
     body.innerHTML = pageHtml();
     var root = $('hist_root');
-    if (root) wire(root);
+    if (root) { dress(root); wire(root); }
     if (V.live || !(V.to > V.from)) { var now = Date.now(); V.to = now; V.from = now - presetMs(V.preset === 'custom' || V.preset === 'zoom' ? V.lastPreset : V.preset); }
     updateButtons();
+    fillCustom();
     drawTrend();
     G.calcHistorian();
 }
@@ -137395,6 +137547,7 @@ if (hasDoc() && typeof document.addEventListener === 'function') {
     document.addEventListener('wts:modbus-samples', function (e) { var d = e && e.detail; if (d) record(d); });
     document.addEventListener('wts:calc', function (e) { if (FORM.on) { record(formSamples(e && e.detail, Date.now())); simArm(); } });
     document.addEventListener('wts:historian-updated', onUpdated);
+    document.addEventListener('wts:page-leave', function (e) { if (!pageMounted() || !e.detail || !e.detail.left) return; waiting().forEach(function (k) { var x = pageEl('[data-h="' + k + '"]'); e.detail.left.push(WAITS[k][1] + ' ' + (x.options ? x.options[x.selectedIndex].text : x.value)); }); });
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') onHide(); });
     document.addEventListener('app-backgrounded', onHide);
 }
@@ -137604,7 +137757,6 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 'livedata', routes: ['wellos', 'modbus', 'historian'], build: function () {
 function V(m, k, t) { var v = { mark: m, text: t }; if (k) v.match = k; return v; }
 function I(l, d, t) { var v = { label: l, text: t }; if (d) v.def = d; return v; }
-function nd(why, ids) { return ids.split(' ').map(function (x) { return { id: 'hist_' + x, why: why }; }); }
 var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
@@ -137763,21 +137915,21 @@ historian: {
 route: 'historian', reviewed: 'v6.1.1', reviewedSrc: 'b79711d4', units: 'field',
 notice: 'Values are stored in the unit they were recorded in. “Values in: app units” shows the trend, table and export in the app units (Field units or Metric).',
 keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'xlsx'],
-notDocumented: nd('button, in the steps', 'demo_btn demohist_btn refresh_btn modbus_btn modbus_btn2 custom_apply live_btn reset_btn png_btn prev_btn next_btn copy_btn sort_btn export_btn import_btn ret_btn engine_btn persist_btn purge_btn clear_btn'),
+notDocumented: [{ pattern: '^wts_t_', why: 'the tabs' }, { pattern: '^hist_\\w+_btn2?$|^hist_custom_apply$', why: 'button, in the steps' }],
 purpose: 'Records, trends, tabulates and exports tag data from Modbus, Mini WellOS and the Well Test form, on this device.',
 what: ['It records the [[modbus]] tags; the [[wellos]] and Well Test form values only while **Log form data** is ticked. Times are UTC, shown in local time.'],
 when: ['Review a test, tag by tag, over hours or days.', 'Export data for a report or PRiSM.', 'Back up before clearing a device or changing the engine.'],
 steps: [
 { t: 'Select **Historian** in **Live Data**.', shot: 'view' },
-'No data yet? Select **Start demo data** ① or **Add 24 h of demo history**. **Refresh** reloads the status.',
-'Set up live tags (**Modbus configuration →**), or tick **Log form data**.',
-'Under **Trend**, pick the range ② and tags. **Custom** needs From, To, **Apply range**.',
+'No data yet? Select **demo data** ①; **Start demo data**, **Add 24 h of demo history** and **Refresh** stand on **Storage** too.',
+'Set up live tags (**Modbus set-up →**), or tick **Log form data**.',
+'Pick the range ② and the **Tags**. **Custom** needs From, To, **Apply range**.',
 '**Live** follows the newest sample. Drag to pan, wheel or pinch to zoom; **Reset zoom**.',
-'Set **Values** and **Layout**; **Export PNG**.',
-'In the **Data table**, page with **‹ Prev** / **Next ›**, sort by the **Time** heading, or **Copy (tab-separated)**.',
-{ t: 'Under **Export and restore**, choose format, range, tags and values, then **Export** ③.', shot: 'export' },
+'Set **Values** and **Layout**. **PDF ▾** also saves the samples or the chart.',
+'On **Table**, page with **‹ Prev** / **Next ›**, sort by the **Time** heading, or **Copy table**.',
+{ t: 'On **Export & restore**, choose format, range, tags and values, then **Export** ③.', shot: 'export' },
 'To restore, choose the file and **Restore mode**, then **Restore**.',
-'Under **Storage and retention**, set the limits and select **Apply retention**. A new **Storage engine** applies only after **Switch engine (moves the data)**.',
+'On **Storage**, set the limits and select **Apply retention**. A new **Storage engine** applies only after **Switch engine**, which moves the data.',
 'Select **Request persistent storage**, or a browser may clear the data when low on space.'],
 inputs: [
 I('Values', 'Auto', 'Raw, or time-weighted or sample mean, min, max or last.'),
@@ -137817,8 +137969,8 @@ refs: [{ std: 'Steinarsson (2013)', note: 'trend downsampling' }],
 related: ['modbus', 'wellos', 'prism'],
 shots: [
 { id: 'view', view: 'both', alt: 'Historian status, demo buttons, trend', caption: 'The page as it opens',
-callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time range"]', n: 2 }] },
-{ id: 'export', view: 'desktop', target: '#hist_root > .card:nth-child(4)', alt: 'Export and restore card', caption: 'Export and restore', callouts: [{ sel: '#hist_export_btn', n: 3 }] }]
+callouts: [{ sel: '#hist_start [data-do="demo"]', n: 1 }, { sel: '#hist_root [data-seg="Time range"]', n: 2 }] },
+{ id: 'export', view: 'desktop', target: '#hist_root [data-wts-pane="restore"]', setup: [{ click: '#wts_t_historian_restore' }], alt: 'Export and restore card', caption: 'Export and restore', callouts: [{ sel: '#hist_export_btn', n: 3 }] }]
 }
 
 } };

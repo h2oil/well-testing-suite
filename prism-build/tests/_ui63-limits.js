@@ -53,7 +53,8 @@ module.exports = {
     ...Object.fromEntries(['report', 'row', 'checks', 'ref', 'casing', 'perfs', 'plugs', 'forms', 'marks', 'lines', 'survey', 'surface', 'wp'].map((k) => ['schematic/' + k, { '1440x900': 2.6, '1280x720': 3.3, '1366x768': 3.1, '1366x633': 3.7 }])),
     wellos: { '1440x900': 3, '1280x720': 4, '1366x768': 4, '1366x633': 4.5 },
     modbus: { '1440x900': 2.5, '1280x720': 3.3, '1366x768': 3.3, '1366x633': 3.5 },
-    historian: { '1440x900': 3.8, '1280x720': 4.8, '1366x768': 4.8, '1366x633': 3.9 },
+    historian: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: one bar, four panes
+    'historian/storage': { '1440x900': 1, '1280x720': 1.1, '1366x768': 1, '1366x633': 1.2 },      // not a daily tab: retention, engine and purge under each other
     esdhi: { '1440x900': 1, '1280x720': 1.2, '1366x768': 1.2, '1366x633': 1.5 },
     esdlo: { '1440x900': 1.4, '1280x720': 1.9, '1366x768': 1.9, '1366x633': 1 },
     hydrate: { '1440x900': 1.5, '1280x720': 2, '1366x768': 2, '1366x633': 2.2 },
@@ -111,7 +112,6 @@ module.exports = {
       gaslift: { small: 4 },
       gensz: { small: 16 },
       help: { small: 188 },
-      historian: { small: 31 },
       home: { small: 8 },
       hydrate: { small: 48 },
       integrity: { small: 146 },      // 6.4 looks once more, at 844x390 with the help open: this page, modbus and proving have a few more findings by that, in release 6.3 the same number

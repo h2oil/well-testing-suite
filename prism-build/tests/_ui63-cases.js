@@ -140,6 +140,8 @@ module.exports = {
   bottomsup: { tabs: 1 },
   // ── live data: nothing is entered, no device is asked ──
   modbus: { skip: ['example', 'second', 'edge'] },
-  historian: { skip: ['example', 'second', 'edge'] },
+  historian: { skip: ['example', 'second', 'edge'], wait: 16000, own: [['a store without a disk', 'window.confirm = function () { return true; }; window.WTS_historian.switchEngine("memory");'], ['an hour of samples', `var H = window.WTS_historian, t0 = Date.UTC(2026, 10, 1, 6), b = [];
+    for (var i = 0; i < 300; i++) [['WHP', 848 + 8 * Math.sin(i / 40), 'psig'], ['WHT', 142 + 2 * Math.sin(i / 90), 'degF'], ['PT-9', 145 + Math.sin(i / 15), 'psig']].forEach(function (x) { b.push({ tag: x[0], device: 'modbus-1', unit: x[2], t: t0 + i * 12000, v: x[1], q: i % 97 === 0 ? 'stale' : 'good' }); });
+    H.setRetention({ days: 0, maxRows: 0, downsampleAfterDays: 0 }); H._internal.V.tags = ['WHP', 'WHT', 'PT-9']; H.record(b); H._internal.setView(t0, t0 + 3600000, false); H.flush().then(window.calcHistorian);`], ['the samples on show', 'window.calcHistorian();']] },
   wellos: { skip: ['example', 'second', 'edge'] },
 };
