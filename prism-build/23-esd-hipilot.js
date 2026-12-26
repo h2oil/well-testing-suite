@@ -649,7 +649,7 @@
           +              sgDefault + '" step="0.01" min="0.5" max="1.5">'
           + '          </div>'
           + '          <div class="fg-item">'
-          + '            <label>Hi-Pilot Setting (psig)</label>'
+          + '            <label for="wts_esdhi_hp">Hi-Pilot Setting (psig)</label>'
           + '            <input type="number" id="wts_esdhi_hp" title="Set at least 10 % below MAWP (≤ 90 % of MAWP)" value="'
           +              defaultPreset.hp_psig + '" step="1" min="0">'
           + '          </div>'

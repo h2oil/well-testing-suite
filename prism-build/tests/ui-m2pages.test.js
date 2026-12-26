@@ -64,7 +64,7 @@ module.exports = [
       go(app, 'chokeflow'); no('chokeflow', 'cf_cs', 200, /Choke size in 64ths goes from 2 to 128/);
       go(app, 'chokeperf'); no('chokeperf', 'ck_n', 2, /Exponent n goes from 0\.5 to 1/); no('chokeperf', 'ck_wc', '', /Water cut needs a number/); enter(app, 'ck_pws', ''); assert.strictEqual(val(app, 'ck_pws'), '', 'may be empty: the wellhead pressure is held');
       go(app, 'esdhi'); no('esdhi', 'wts_esdhi_sg', 3, /Gas gravity goes from 0\.5 to 1\.5/); no('esdhi', 'wts_esdhi_volume', 0, /Section volume has to be above 0 ft³/);
-      go(app, 'liquidline'); no('liquidline', 'wts_ll_sep_p', '', /Separator pressure needs a number/); no('liquidline', 'wts_ll_ro_cd', 2, /goes from 0\.5 to 1/);
+      go(app, 'liquidline'); no('liquidline', 'wts_ll_sep_p', '', /Separator pressure needs a number/); no('liquidline', 'wts_ll_ro_cd', 2, /goes from 0\.5 to 1/); no('liquidline', 'wts_ll_ro_size', '', /RO size in 64ths needs a number/);      // empty would be judged as 58/64; no orifice is 0
       go(app, 'h2sroe'); no('h2sroe', 'hs_fce', 20, /Combustion efficiency goes from 50 to 100/);
       app.win.WTS_units.setSystem('metric'); go(app, 'chokeperf'); no('chokeperf', 'ck_t', 300, /Upstream temperature goes from -40 to 204\.44 °C/);
     },
@@ -100,7 +100,7 @@ module.exports = [
     run(app, assert) {
       app.flush(5); go(app, 'liquidline'); assert.ok(/Protected/.test(ans(app)[0]) && /61\.6\/64/.test(ans(app)[4]), ans(app).join(' | ')); const res = () => text(app.$('wts_ll_results'));
       const was = res(); ['wts_ll_q_gas', 'wts_ll_qoil', 'wts_ll_sg_oil'].forEach((id, i) => enter(app, id, [12, 5000, 0.9][i])); assert.strictEqual(res(), was, 'no result depends on them'); assert.strictEqual(app.$('wts_ll_gor').value, '2400');
-      enter(app, 'wts_ll_ro_size', 90); assert.ok(/NOT PROTECTED/.test(ans(app)[0])); assert.ok(app.$('wts_ll_results').querySelector('.ll-red')); pick(app, 'wts_ll_lcv', '1'); assert.ok(/Protected/.test(ans(app)[0]) && /no RO needed/.test(ans(app)[4]), ans(app).join(' | '));
+      enter(app, 'wts_ll_ro_size', 90); assert.ok(/NOT PROTECTED/.test(ans(app)[0])); assert.ok(app.$('wts_ll_results').querySelector('.ll-red')); enter(app, 'wts_ll_ro_size', 0); assert.ok(/NOT PROTECTED/.test(ans(app)[0]), 'no orifice'); pick(app, 'wts_ll_lcv', '1'); assert.ok(/Protected/.test(ans(app)[0]) && /no RO needed/.test(ans(app)[4]), ans(app).join(' | '));
     },
   },
   {

@@ -419,7 +419,7 @@
         _css(); ['hs_roe_res', 'hs_so2_res', 'hs_scv_res'].forEach(function (id) { var r = _byId(id); if (r) r.style.marginTop = ''; });
         var so2 = function () { var s = G.WTS_state && G.WTS_state.h2sroe; return s && s.so2 && s.so2.ok ? s.so2 : null; }, vent = function () { var s = G.WTS_state && G.WTS_state.h2sroe; return s && s.roe && s.roe.ok ? s.roe : null; };
         return {
-            form: 'B', res: ['hs_roe_res', 'hs_so2_res', 'hs_scv_res'],
+            form: 'B', res: ['hs_roe_res', 'hs_so2_res', 'hs_scv_res'], card: { 'Radius of Exposure': { help: 'roe' }, 'SO2 from Flaring Sour Gas': { help: 'so2' }, 'H2S Scavenger Dosing (triazine-type)': { help: 'scav' } },
             short: { hs_ratio: 'Product per H2S removed', hs_q: 'Max. escape rate', hs_fce: 'Combustion eff.', hs_sout: 'Target outlet H2S' },
             rules: { hs_q: ['Maximum escape rate', 0, 10000, '', { above: true }], hs_ppm: ['H2S in gas', 0, 1e6, 'ppm', { above: true }], hs_fq: ['Gas to flare', 0, 500, '', { above: true }], hs_fppm: ['H2S in flared gas', 0, 1e6, 'ppm'], hs_fce: ['Combustion efficiency', 50, 100, '%'],
                 hs_sq: ['Gas to treat', 0, 500, '', { above: true }], hs_sin: ['Inlet H2S', 0, 100000, 'ppm', { above: true }], hs_sout: ['Target outlet H2S', 0, 100000, 'ppm'], hs_ratio: ['Product consumption', 0.1, 10] },

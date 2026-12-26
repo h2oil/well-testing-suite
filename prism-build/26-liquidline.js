@@ -685,7 +685,7 @@
                 { head: 'Vent line', ids: ['wts_ll_vent_nps', 'wts_ll_vent_sch', 'wts_ll_vent_len', 'wts_ll_wind'], el: '.ll-note:not(.ll-rec)' },
                 { fold: 'Recorded only', key: 'rec', ids: rec, el: '.ll-rec' }],
             short: { wts_ll_ro_cd: 'RO discharge coefficient', wts_ll_vent_nps: 'Vent size, NPS', wts_ll_vent_len: 'Vent length', wts_ll_vent_sch: 'Vent schedule', wts_ll_tank_p: 'Tank design pressure' },
-            rules: { wts_ll_sep_p: ['Separator pressure', 0, Infinity, '', { above: true }], wts_ll_t_oil: ['Oil temperature', -459.6, Infinity], wts_ll_sg_gas: ['Gas gravity', 0, Infinity, '', { above: true }], wts_ll_ro_size: ['RO size in 64ths', 0, Infinity, '', { blank: true }], wts_ll_ro_cd: ['RO discharge coefficient', 0.5, 1],
+            rules: { wts_ll_sep_p: ['Separator pressure', 0, Infinity, '', { above: true }], wts_ll_t_oil: ['Oil temperature', -459.6, Infinity], wts_ll_sg_gas: ['Gas gravity', 0, Infinity, '', { above: true }], wts_ll_ro_size: ['RO size in 64ths', 0, Infinity], wts_ll_ro_cd: ['RO discharge coefficient', 0.5, 1],
                 wts_ll_tank_p: ['Tank design pressure', 0, Infinity], wts_ll_vent_len: ['Vent length', 0, Infinity, '', { above: true }], wts_ll_wind: ['Wind velocity', 0, Infinity], wts_ll_q_gas: ['Gas flow rate', 0, Infinity], wts_ll_qoil: ['Oil rate', 0, Infinity, '', { above: true }], wts_ll_sg_oil: ['Oil gravity', 0, Infinity, '', { above: true }] },
             answers: function () {
                 var r = _last, q = function (v) { return v == null || !isFinite(v) ? '—' : _u(v, 'gasRate', 2, 'MMscfd', 0); }; if (!r) return [{ label: 'Tank', value: '—' }];

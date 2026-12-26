@@ -126,4 +126,6 @@ module.exports = {
   gaslift, gasdeliv, oilipr,
   // ── buildup (lane E2) ──
   buildup,
+  // ── choke, chokeflow, chokeperf, chokecnv, esdhi, esdlo, liquidline, h2sroe (lane M2 of 6.6) ──
+  ...require('./_help66-m2.js'),
 };

@@ -30,12 +30,13 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
 const KB = 1000;
 const CAPS = {
   '49-calc-help.js': 58, '49-calc-help-dock.js': 42.65, '49-calc-help-print.js': 15.9, '48-calc-help-start.js': 24.3, '48-calc-help-overview.js': 11.7,
-  '48-calc-help-metering.js': 19.05, '48-calc-help-welltest.js': 27.4, '48-calc-help-production.js': 36.65, '48-calc-help-livedata.js': 21.69,
-  '48-calc-help-safety.js': 38.36, '48-calc-help-process.js': 18.55, '48-calc-help-flare.js': 12.42, '48-calc-help-utilities.js': 18.8,
+  '48-calc-help-metering.js': 15.6, '48-calc-help-welltest.js': 27.4, '48-calc-help-production.js': 36.65, '48-calc-help-livedata.js': 21.69,
+  '48-calc-help-safety.js': 27.2, '48-calc-help-process.js': 18.55, '48-calc-help-flare.js': 12.42, '48-calc-help-utilities.js': 18.8,
   '48-calc-help-simcourse.js': 42.15, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 9,
-  '48-calc-help-t-start.js': 15.8, '48-calc-help-t-metering.js': 29.8, '48-calc-help-t-process.js': 5.35, '48-calc-help-t-wells.js': 6.65, '48-calc-help-t-wts.js': 51.9, '48-calc-help-t-schematic.js': 57.7, '48-calc-help-t-prism.js': 151.3,
+  '48-calc-help-t-start.js': 15.8, '48-calc-help-t-metering.js': 19.7, '48-calc-help-t-process.js': 5.35, '48-calc-help-t-wells.js': 6.65, '48-calc-help-t-wts.js': 51.9, '48-calc-help-t-schematic.js': 57.7, '48-calc-help-t-prism.js': 151.3,
   '48-calc-help-t-gaslift.js': 13.5, '48-calc-help-t-gasdeliv.js': 7, '48-calc-help-t-oilipr.js': 5.95,
   '48-calc-help-t-buildup.js': 31,
+  '48-calc-help-t-choke.js': 25.4, '48-calc-help-t-esd.js': 19.9, '48-calc-help-t-h2sroe.js': 9.3,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
 // per-file cap rises by about 5 %; welltest (+4 kB) and simcourse (+1 kB) also carry the v3.3.1 DS-101 / T-202 content. The caps
@@ -224,7 +225,10 @@ const CAPS = {
 // (55.7 → 43.75 kB). SUM_CAP 742.6 → 757.1 kB (measured 757,016), GZIP_CAP 254.7 → 259.5 kB.
 // 6.5, lane E2 (docs/UI-PLAN.md 6.2; the same rule): Build-up Surveillance in seven topics, one per tab and one for limits and settings (new file t-buildup, 31 kB); its guide left production
 // (55.7 → 48.6 kB). Guide 35.1 KiB. SUM_CAP 742.6 → 766.6 kB, GZIP_CAP 254.7 → 262.9 kB. Together with the other lanes the lead adds the differences.
-const SUM_CAP = 781.1 * KB, GZIP_CAP = 267.7 * KB;
+// 6.6, lane M2 (docs/UI-PLAN.md 6.3; the same rule): the four choke pages in five topics (new file t-choke), ESD Hi-Pilot, ESD Lo-Pilot and Liquid Line / RO in one each (t-esd), H2S Safety in
+// three (t-h2sroe), written again for the new pages. Their old texts left metering (19.05 → 15.6), t-metering (29.8 → 19.7) and safety (38.36 → 27.2). No new shot. SUM_CAP 781.1 → 810.4 kB,
+// GZIP_CAP 267.7 → 275.8 kB. Together with the other lanes the lead adds the differences.
+const SUM_CAP = 810.4 * KB, GZIP_CAP = 275.8 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 6.4: modules whose topics belong to their tabs. tests/help-topics.test.js opens every tab of them and checks labels, fields, bold words, marks and examples; here they
 // are read as texts only (their page opens empty, without the fields).
@@ -555,7 +559,7 @@ function verdictLines(root) {
   const out = [];
   Array.from(root.querySelectorAll('*')).forEach((e) => {
     const tag = String(e.localName).toLowerCase();
-    if (tag === 'script' || tag === 'style' || tag === 'option' || tag === 'select') return;
+    if (tag === 'script' || tag === 'style' || tag === 'option' || tag === 'select' || (e.closest && e.closest('button'))) return;      // 6.6: "✓ 3 checks passed" and the result in sight on the phone are buttons
     const t = txt(e);
     // a mark on its own (a status cell of the cheminj line summary, a tile icon on home) is not a verdict sentence
     if (!/^[✓⚠✗]/.test(t) || t.length > 600 || /^[✓⚠✗]\uFE0F?$/.test(t)) return;
@@ -642,7 +646,7 @@ function pageIssues(app, r, g) {
   const ndId = new Set(nd.filter((x) => x && x.id).map((x) => x.id)), ndRe = nd.filter((x) => x && x.pattern).map((x) => new RegExp(x.pattern));
   Array.from(root.querySelectorAll('input[id], select[id], textarea[id], button[id]')).forEach((el) => {
     const id = el.id;
-    if (ids.has(id) || ndId.has(id) || ndRe.some((re) => re.test(id))) return;
+    if (/^pgk_/.test(id) || ids.has(id) || ndId.has(id) || ndRe.some((re) => re.test(id))) return;      // pgk_: the menus of the page frame
     e('control #' + id + ' is on the page but not in inputs[] or notDocumented (page → guide)');
   });
   // shot selectors (recipes that open menus are checked by the shots tool)
@@ -731,7 +735,7 @@ function guideIssues(app, r, g, ctx, warn) {
   const h = srcHash(r);
   if (!h) out.push(r + ': no source file found for reviewedSrc');
   else if (g.reviewedSrc !== h) out.push('guide ' + r + ' not re-reviewed since its page changed (reviewedSrc ' + g.reviewedSrc + ', page source now ' + h + ')');
-  return BYTAB[r] ? out : out.concat(pageIssues(app, r, g));
+  return BYTAB[r] && g.topics ? out : out.concat(pageIssues(app, r, g));      // the model guide of the tests has the old form: it is always held against its page
 }
 function otherIssues(C, ctx) {
   let out = [];
