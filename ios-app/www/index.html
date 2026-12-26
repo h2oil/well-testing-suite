@@ -82458,7 +82458,7 @@ var CSS = [
 '.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-alarm[data-sev=alarm]{background:#3a1113}.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-alarm[data-sev=warn]{background:#342708}.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-alarm[data-sev=hyd]{background:#0c213c}',
 '.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-alarm.banner.trip{background:#461012}.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-alarm.banner.manual{background:#3a2b06}.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-alarm.isrtn{opacity:1;filter:saturate(.45)}',
 /* the trends on a phone: two beside each other at the foot, low ones, the name on a line of its own above the value (nothing is cut, and the height stays the same);
-   the picture keeps its height above them (--trh: pushInsets) */
+   the picture keeps its height above them, and below a notice (--trh: pushInsets) */
 '.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-tr .l b{line-height:1.3}.wtsl-viz[data-bp=sm][data-pic]:not([data-pic^=classic]) .wtsl-trends{grid-template-columns:repeat(2,minmax(0,1fr))}.wtsl-viz[data-bp=sm][data-pic]:not([data-pic^=classic]) .wtsl-tr .l span{display:block}.wtsl-viz[data-bp=sm][data-pic]:not([data-pic^=classic]) .wtsl-tr canvas{height:28px}.wtsl-viz[data-bp=sm][data-pic]:not([data-pic^=classic]):not(.is-max) .wtsl-stage{height:calc(clamp(320px,58vh,480px) + var(--trh,0px))}',
 /* …and they get the height of the window below the header (--wts-it and --wts-ib: the insets of the app on a phone or tablet). A phone keeps its heights */
 '@media (min-width:769px){.wtsl-viz[data-pic]:not([data-pic^=classic]):not(.is-max){height:clamp(560px,calc(100vh - 84px - var(--wts-it,0px) - var(--wts-ib,0px)),900px)}',
@@ -82469,7 +82469,7 @@ var CSS = [
    Alone each of them may be as wide as it needs, together (data-share) each has its half. On a phone the band is missing: a message stands over the sky of the 3D picture, over the foot of the sheet */
 '.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm]) .wtsl-alarm{left:10px;transform:none;max-width:calc(100% - 20px)}.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm])[data-paused] .wtsl-alarm{left:92px;max-width:calc(100% - 102px)}.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm])[data-share] .wtsl-alarm{max-width:calc(50% - 14px)}.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm])[data-share][data-paused] .wtsl-alarm{max-width:calc(50% - 96px)}',
 '.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm]) .wtsl-toasts{left:auto;right:10px;bottom:auto;top:calc(55px + var(--tbx,0px));align-items:flex-end;max-width:min(640px,calc(100% - 102px))}.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm])[data-share] .wtsl-toasts{max-width:calc(50% - 14px)}.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm]) .wtsl-toast{max-width:100%;flex-wrap:nowrap}.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm]) .wtsl-icard{top:calc(106px + var(--tbx,0px))}',
-'.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm]) .wtsl-notice{left:auto;right:10px;top:calc(55px + var(--tbx,0px));max-width:calc(50% - 14px)}',
+'.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-notice{flex-wrap:nowrap}.wtsl-viz[data-pic]:not([data-pic^=classic]) .wtsl-notice .wtsl-b{flex:none}.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm]) .wtsl-notice{left:auto;right:10px;top:calc(55px + var(--tbx,0px));max-width:calc(100% - 102px)}.wtsl-viz[data-pic]:not([data-pic^=classic]):not([data-bp=sm])[data-share] .wtsl-notice{max-width:calc(50% - 14px)}',
 '.wtsl-viz[data-bp=sm][data-pic]:not([data-pic^=classic]):not([data-sheet]) .wtsl-toasts{top:10px;bottom:auto}.wtsl-viz[data-bp=sm][data-pic]:not([data-pic^=classic]) .wtsl-paused{display:none}',      // the tile CLOCK says PAUSED
 'body.wtsl-max{overflow:hidden!important}',
 '.wtsl-viz.is-max{position:fixed;inset:0;z-index:1000;height:auto!important;border-radius:0;',
@@ -82482,7 +82482,7 @@ var CSS = [
 '.wtsl-rig-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}',
 '@media (max-width:760px){.wtsl-rig-list{grid-template-columns:minmax(0,1fr)}}',
 '.wtsl-rig .rrow.wtsl-rig-row{gap:10px;padding:6px 0}',
-'.wtsl-rig .wtsl-rig-row .rl{flex:1 1 auto;min-width:0;font-size:13px}',
+'.wtsl-rig .wtsl-rig-row .rl{flex:1 1 auto;min-width:0;font-size:13px;position:relative}',        // holds its hidden words (H-101): without it they lengthen the whole page area
 '.wtsl-rig .wtsl-rig-row .rv{font-size:12px;font-weight:600;white-space:nowrap;color:var(--green,#3fb950)}',
 '.wtsl-rig .wtsl-rig-row.off .rv{color:var(--yellow,#d29922)}.wtsl-rig .wtsl-rig-row.info .rv{color:var(--text2,#8b949e);white-space:normal;text-align:right}',
 '.wtsl-rig .wtsl-rig-row.off .rl{color:var(--text2,#8b949e)}',
@@ -83956,9 +83956,12 @@ function createController(vizEl, mopts) {
         E.notice.innerHTML = '<span>' + esc(msg) + '</span>' +
             (withRetry ? '<button type="button" data-wts-ui class="wtsl-b acc" data-act="retry">Retry</button>' : '') +
             '<button type="button" data-wts-ui class="wtsl-b ic" data-act="notice-close" aria-label="Dismiss" title="Dismiss">' + ICON.x + '</button>';
-        show(E.notice, true);
+        show(E.notice, true); noticed();
     }
-    function hideNotice() { show(E.notice, false); }
+    function hideNotice() { show(E.notice, false); noticed(); }
+    function noticed() { shareBand(); if (bp === 'sm') pushInsets(); }
+    // on a phone the sheet begins below a notice: it stays until it is closed, and the first tags stand at the top
+    function noticePx() { return bp === 'sm' && mode === '2d' && !isClassic2d() && E.notice && !E.notice.hidden ? E.notice.offsetHeight + 6 : 0; }
     function toast(msg, kind, actions, ms) {
         if (!E.toasts) return;
         var t = mk('div', 'wtsl-toast' + (kind ? ' ' + kind : ''));
@@ -83970,7 +83973,10 @@ function createController(vizEl, mopts) {
         later(function () { t.classList.add('gone'); later(function () { if (t.parentNode) t.parentNode.removeChild(t); shareBand(); }, 320); }, ms || 4000);
         shareBand();
     }
-    function shareBand() { if (E.alarm && !E.alarm.hidden && E.toasts && E.toasts.children.length) setAttr(vizEl, 'data-share', ''); else vizEl.removeAttribute('data-share'); }
+    function shareBand() {
+        var said = (E.toasts && E.toasts.children.length) || (E.notice && !E.notice.hidden);
+        if (said && E.alarm && !E.alarm.hidden) setAttr(vizEl, 'data-share', ''); else vizEl.removeAttribute('data-share');
+    }
 
     // The toolbar wraps to a second row where its buttons do not fit (3D view at 1280–1440 px: Labels, Legend, Trends, Quality and
     // Max were cut off). The overlays below it and the free area of the 3D view move down by that row (--tbx). In the 2D view that row
@@ -84001,6 +84007,7 @@ function createController(vizEl, mopts) {
         var coarse = !!(G.matchMedia && G.matchMedia('(pointer:coarse)').matches);
         var ins = { top: overlay ? (coarse ? 106 : 98) + tbx : 8, bottom: overlay ? 76 : 8, left: 0, right: 0, card: null };
         if (!classicNow() && E.trends && !E.trends.hidden) ins.bottom += E.trends.offsetHeight + 4;      // a new picture ends above the trends
+        ins.top += noticePx();
         if (overlay) ins.band = 46;                                                                      // between the toolbar and the picture: messages come and go there
         var pbox = mode === '2d' && !isClassic2d() ? E.sheet : E.view3d;
         if (cardId && E.card && !E.card.hidden && pbox) {
@@ -84012,7 +84019,7 @@ function createController(vizEl, mopts) {
     var trh = 0;
     function pushInsets() {
         fitBar();
-        var t = bp === 'sm' && !classicNow() && E.trends && !E.trends.hidden ? E.trends.offsetHeight + 4 : 0;
+        var t = (bp === 'sm' && !classicNow() && E.trends && !E.trends.hidden ? E.trends.offsetHeight + 4 : 0) + noticePx();
         if (t !== trh) { trh = t; try { vizEl.style.setProperty('--trh', t + 'px'); } catch (e) {} }
         if (h3 || h2) { var ins = computeInsets(); both(function (h) { h.setInsets(ins); }); }
     }
@@ -137376,7 +137383,7 @@ var V = 'v3.3.2', CALC = 'The page also updates on every change.';
 return { guides: {
 
 wts: {
-  route: 'wts', reviewed: 'v6.3', reviewedSrc: '45be7794', units: 'dual',
+  route: 'wts', reviewed: 'v6.3', reviewedSrc: '000e6273', units: 'dual',
   keywords: ['simulator', 'training', 'rig-up', 'alarm', 'trip', 'surge tank', 'gauge tank', 'production pressure', 'burner', 'desander', 'sand', 'T-202', 'heater choke', 'CK-102', 'cushion', 'production line', 'FT-201', 'GOR2'],
   notDocumented: [{ pattern: '^wts_(nps|sch|len)[1-6]$', why: 'Pipe Segments table (Form inputs part)' },
     { pattern: '^wtsl_cush_', why: 'Cushion unload dialog (device prefs)' }],
