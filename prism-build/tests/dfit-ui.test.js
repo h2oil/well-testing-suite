@@ -274,7 +274,9 @@ module.exports = [
       } else assert(/rate channel|ramp/.test(cy.error), 'cycles: ' + cy.error);
       w.PRiSM_state._dfitRun = R;
       // sandbox fracture schematic (§6.1): an SVG scaled by L(t) and w̄(t), shut-in by default, following the model-plot hover
-      w.PRiSM_state._dfitLk = app.toWin(JSON.parse(JSON.stringify(S.FIX.samples.LkResult)));
+      // (6.4: a run of the model is kept with its test, record and values, so it comes from Simulate and not from a hand-made state)
+      assert.strictEqual(U.schematic(null), '', 'no run of the model yet');
+      U.lkSimulate();
       const sv0 = U.schematic(null);
       assert(/^<svg[^>]+role="img"[^>]+aria-label="Fracture schematic \(PKN ellipse section\)/.test(sv0) && !BANNED.test(sv0), 'schematic SVG at shut-in');
       const sb = app.document.createElement('div'); sb.id = 'prism_dfit_lk_schem'; h.appendChild(sb);
@@ -285,9 +287,13 @@ module.exports = [
       const rx = (t) => +((/<ellipse[^>]+rx="([\d.]+)"/.exec(t) || [])[1]);
       assert(rx(svA) > 0 && rx(svB) > rx(svA), 'the schematic grows with L(t): ' + rx(svA) + ' → ' + rx(svB));
       assert(/L 1\.0 ft/.test(svA) && /L 131\.0 ft/.test(svB), 'the schematic labels L at the hovered time');
-      w.PRiSM_state._dfitLkGeo = 'radial';
+      const frac = w.PRiSM_dfit_frac;      // the fixture has no volume to size a fracture with: the shape is given
+      w.PRiSM_dfit_frac = function () { const r = frac.apply(null, arguments); r.geometry.model = 'radial'; return r; };
+      U.setInput('rock.hf', 80);
+      assert.strictEqual(U.schematic(0.05), '', 'the run was made with another height');
+      U.lkSimulate();
       assert(/<circle/.test(U.schematic(0.05)), 'radial disc');
-      delete w.PRiSM_state._dfitLk; delete w.PRiSM_state._dfitLkGeo;
+      w.PRiSM_dfit_frac = frac;
     },
   },
   {

@@ -32927,6 +32927,8 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             if (typeof t.zone !== 'string') t.zone = '';
         });
         if (!tests.some(function (t) { return t.id === d.active; })) d.active = tests[0].id;
+        // until 6.4 the three values of the sandbox stood with the well: they go to the test that is open
+        if (_own(d, 'sandbox')) { tests.forEach(function (t) { if (t.id === d.active && _isObj(d.sandbox) && !_isObj(t.sandbox)) t.sandbox = d.sandbox; }); delete d.sandbox; }
         if (!('plan' in d)) d.plan = null;
         if (!('live' in d)) d.live = null;
         return d;
@@ -32996,6 +32998,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         _batch('begin');
         d.tests.splice(i, 1);
         if (d.active === id) { d.active = d.tests[Math.max(0, i - 1)].id; _dropRun(); }
+        delete _lkOf[id];
         _emit('prism:dfit-updated', { what: 'test', source: 'user' });
         _batch('end');
         _refreshUI();
@@ -33528,6 +33531,10 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                 said = 'Taken back with the new record: ' + own.join(', ') + ' set by hand.';
             }
             if (o.inputs !== false) _applyDemoSetup(T, S, name);
+        } else if (S && typeof S.demoSpec === 'function') {
+            // the example of a test that is opened again: its inputs are the test's, its reservoir values stand with the well and may be those of the example of another test
+            var again = null; try { again = S.demoSpec(name); } catch (e3) { again = null; }
+            _demoWell(S, again && again.spec ? again.spec : again, false);
         }
         _batch('end');
         _refreshUI();
@@ -34262,7 +34269,6 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         return { data: { series: [{ x: L.x, y: L.y, color: C.p, dots: true, r: 2, label: L.form === 'radial' ? 'y_rad' : 'y_lin' }], xName: "t′", yName: 'y' },
                  opts: { title: 'Leak plot', xLabel: "t′", yLabel: L.form === 'radial' ? 'y_rad' : 'y_lin' } };
     };
-    function _lk() { var r = _st()._dfitLk; return (r && r.ok && _arr(r.t)) ? r : null; }
     var NEED_LK = 'Press Simulate to draw this plot.';
     // the bottomhole pressures of the run on the clock of the model: the two shut-ins fall together
     function _lkData(run, r, ds) {
@@ -34273,35 +34279,37 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         for (i = 0; i < T0.length; i++) { t.push(T0[i] - t0); p.push(_isNum(Y[i]) ? Y[i] : null); }
         return { t: t, p: p };
     }
-    B.dfitLkP = function (run, T, ds) {
-        var r = _lk();
-        if (!r) return { error: NEED_LK };
-        var s = [{ x: r.t, y: r.pw, color: C.d2, label: (_st()._dfitLkOf || 'model') + ' p_w' }], d = _lkData(run, r, ds);
+    function _lkPlot(L, run, ds) {
+        var r = L.r;
+        if (!r) return { error: L.why };
+        var s = [{ x: r.t, y: r.pw, color: C.d2, label: L.of + ' p_w' }], d = _lkData(run, r, ds);
         if (d) s.unshift({ x: d.t, y: d.p, color: C.p, dots: true, r: 1.5, label: 'data' });
         return { data: { series: s, xName: 't', yName: 'p' }, opts: { title: 'Leak-off model: pressure', xLabel: 't since pump start (h)', yLabel: 'Pressure (psia)' } };
-    };
+    }
+    B.dfitLkP = function (run, T, ds) { return _lkPlot(_lkShown(), run, ds); };
+    B.dfitLkFit = function (run, T, ds) { return _lkPlot(_lkShown('match'), run, ds); };      // for the report: the match its table is about, whatever was simulated after it
     B.dfitLkQ = function () {
-        var r = _lk();
-        if (!r) return { error: NEED_LK };
+        var L = _lkShown(), r = L.r;
+        if (!r) return { error: L.why };
         return { data: { x: r.t, layers: [{ label: 'in fracture V_f', y: r.Vf, color: 'rgba(88,166,255,0.55)' }, { label: 'leaked (Carter) V_Lc', y: r.VLc, color: 'rgba(63,185,80,0.55)' },
                                           { label: 'leaked (wall) V_Lw', y: r.VLw, color: 'rgba(210,153,34,0.55)' }, { label: 'spurt V_S', y: r.VS, color: 'rgba(188,140,255,0.55)' }] },
                  opts: { title: 'Volume partition', xLabel: 't since pump start (h)', yLabel: 'Volume (bbl)' }, fn: 'PRiSM_plot_dfitStack' };
     };
     B.dfitLkG = function () {
-        var r = _lk();
-        if (!r || !_arr(r.Ggen)) return { error: NEED_LK };
+        var L = _lkShown(), r = L.r;
+        if (!r || !_arr(r.Ggen)) return { error: L.why || NEED_LK };
         return { data: { series: [{ x: r.Ggen, y: r.pw, color: C.d2, label: 'model p_w' }], xName: 'G', yName: 'p' }, opts: { title: 'Leak-off model on G', xLabel: 'G-function', yLabel: 'Pressure (psia)' } };
     };
     B.dfitLkGeom = function () {
-        var r = _lk();
-        if (!r) return { error: NEED_LK };
+        var L = _lkShown(), r = L.r;
+        if (!r) return { error: L.why };
         var wm = 0; (r.W || []).forEach(function (v) { if (_isNum(v) && v > wm) wm = v; });
         return { data: { series: [{ x: r.t, y: r.L, color: C.p, label: 'half-length L (ft)' }, { x: r.t, y: r.W, axis: 'R', color: C.d2, label: 'w̄ (in)' }],
                          yR: _scaleR(0, (wm || 0.1) * 1.2, 'Average width (in)'), xName: 't', yName: 'L' }, opts: { title: 'Leak-off model geometry', xLabel: 't since pump start (h)', yLabel: 'Half-length (ft)' } };
     };
     B.dfitLkRes = function (run, T, ds) {
-        var r = _lk(), f = _fn('PRiSM_dfit_lkSample'), d = r && f ? _lkData(run, r, ds) : null;
-        if (!d) return { error: NEED_LK };
+        var L = _lkShown(), r = L.r, f = _fn('PRiSM_dfit_lkSample'), d = r && f ? _lkData(run, r, ds) : null;
+        if (!d) return { error: L.why || NEED_LK };
         var tt = d.t, m = null;
         try { m = f(r, tt); } catch (e) { m = null; }
         if (!_arr(m)) return { error: NEED_LK };
@@ -34330,7 +34338,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         ['dfitFL', 'After-closure F_L', 'lin', 'lin', 4], ['dfitFR', 'After-closure F_R', 'lin', 'lin', 4], ['dfitImpLin', 'Impulse linear', 'lin', 'lin', 4],
         ['dfitImpRad', 'Impulse radial', 'lin', 'lin', 4], ['dfitPiTraj', 'p_i trajectory', 'log', 'lin', 4], ['dfitCrDeriv', 'Constant-rate equivalent', 'log', 'log', 4],
         ['dfitLeakPlot', 'Leak plot', 'lin', 'lin', 4], ['dfitLkP', 'Leak-off model: pressure', 'lin', 'lin', 4], ['dfitLkQ', 'Leak-off model: volumes', 'lin', 'lin', 4],
-        ['dfitLkG', 'Leak-off model: G', 'lin', 'lin', 4], ['dfitLkGeom', 'Leak-off model: geometry', 'lin', 'lin', 4], ['dfitLkRes', 'Leak-off model: residuals', 'lin', 'lin', 4],
+        ['dfitLkG', 'Leak-off model: G', 'lin', 'lin', 4], ['dfitLkGeom', 'Leak-off model: geometry', 'lin', 'lin', 4], ['dfitLkRes', 'Leak-off model: residuals', 'lin', 'lin', 4], ['dfitLkFit', 'Leak-off model: match', 'lin', 'lin', 4],
         ['dfitPlan', 'Planned corridor', 'log', 'lin', 0]
     ];
     var STEP3_PLOTS = ['dfitG', 'dfitSqrt', 'dfitLogLog', 'dfitCompliance', 'dfitH', 'dfitPdpdt', 'dfitHistory', 'dfitGradient', 'dfitStrip'];
@@ -34339,7 +34347,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         if (!b) return { data: null, opts: {}, error: 'Unknown DFIT plot.' };
         var run = _run(), T = test(), ds = G.PRiSM_dataset;
         var needsRun = !(key === 'dfitHistory' || key === 'dfitConv' || key === 'dfitGradient' || key === 'dfitStress' || key === 'dfitOverlay' ||
-                         key === 'dfitPlan' || key === 'dfitLkP' || key === 'dfitLkQ' || key === 'dfitLkG' || key === 'dfitLkGeom');
+                         key === 'dfitPlan' || key === 'dfitLkP' || key === 'dfitLkFit' || key === 'dfitLkQ' || key === 'dfitLkG' || key === 'dfitLkGeom');
         if (needsRun && !run) return { data: null, opts: {}, error: _hasData(ds) ? NEED_RUN : 'Load a DFIT first (Data step), or load a demo DFIT.' };
         var r;
         try { r = b(run || {}, T, ds, extra || {}); } catch (e) { r = { error: 'Plot data failed: ' + _txt(e && e.message) }; }
@@ -35701,86 +35709,177 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
     // active test, as its analysis uses them. (Until 6.4 it was always the example of the engine, whatever test was loaded.) What the test does
     // not know keeps the default of the engine; `from` and `assumed` name both on the card. Units of PRiSM_dfit_lkDefaults (58): E′ psi, ft, cp,
     // 1/psi, md, storage bbl/psi, toughness psi·√in, pressures psia, time h, rate bbl/min.
-    var _lkTough = null;      // {key, v}: the toughness that gives the model the ISIP of the test, found once per set of values
+    var _lkTough = [];        // [{key, v}]: the toughness that gives the model the ISIP of the test, found once per set of values
+    var K_LIM = [500, 50000];      // the limits of the history match for this parameter
+    // → { k, off }: off = ISIP of the model less the one of the test (psi) when no toughness inside the limits gives it, else 0
     function _toughOf(cfg, isip) {
         var f = _fn('PRiSM_dfit_lkSimulate'), key = JSON.stringify([cfg, isip]);
-        if (_lkTough && _lkTough.key === key) return _lkTough.v;
+        for (var j = 0; j < _lkTough.length; j++) if (_lkTough[j].key === key) return _lkTough[j].v;
         if (!f || !_isNum(isip)) return null;
         var at = function (k) { var c = _clone(cfg), r = null; c.KIc = k; try { r = f(c, { grid: { dt0: 1 / 3600, r: 1.15, maxFrac: 0.05, nShut: 10 } }); } catch (e) { r = null; } return r && r.ok && r.events && _isNum(r.events.isip) ? r.events.isip - isip : null; };
-        var a = 500, b = 50000, fa = at(a), fb = at(b), k = null;      // the limits of the history match for this parameter
+        var a = K_LIM[0], b = K_LIM[1], fa = at(a), fb = at(b), k = null, off = 0;
         if (fa !== null && fb !== null) {
-            if (fa >= 0) k = a; else if (fb <= 0) k = b;
+            if (fa >= 0) { k = a; off = fa; } else if (fb <= 0) { k = b; off = fb; }
             for (var i = 0; k === null && i < 25; i++) {
                 var m = i % 3 === 2 ? 0.5 * (a + b) : a - fa * (b - a) / (fb - fa), fm = at(m);
                 if (fm === null) break;
                 if (Math.abs(fm) < 0.5 || b - a < 1) k = m; else if (fm < 0) { a = m; fa = fm; } else { b = m; fb = fm; }
             }
         }
-        _lkTough = { key: key, v: k };
-        return k;
+        _lkTough.push({ key: key, v: k === null ? null : { k: k, off: Math.abs(off) < 0.5 ? 0 : off } });
+        if (_lkTough.length > 6) _lkTough.shift();
+        return _lkTough[_lkTough.length - 1].v;
     }
+    // The pumping of the record as the model gets it → { t0, schedule }: its rate steps from the start of the pumps to the shut-in (a rate holds from the sample before to its
+    // own, equal rates are one step, as in 56), with the volume of the analysis: without the barrels that only fill the pipe, less a flowback. Injections that 56 counts as one
+    // come with the pause between them. Every step costs the match time: rates that differ by the scatter of the meter only are one step, and there are PUMP_MAX at most. What
+    // is joined changes the rate least and keeps its volume.
+    var PUMP_MAX = 12;
+    function _lkPump(run) {
+        var P = run && run.prep, ev = (run && run.events) || {}, C = _arr(ev.cycles) || [], last = C[C.length - 1], one = !(C.length > 1 && last && !last.closedBefore), t0 = one ? ev.tStart : C[0].tStart;
+        if (!P || !_arr(P.t) || !_arr(P.q) || !_isNum(t0) || !_isNum(ev.ts)) return null;
+        var S = [], i, k, at = t0, fill = _num(ev.Vfill) || 0, X = [], V = 0, W = 0, want = (_num(ev.Vi) || 0) - fill - (_num(ev.Vfb) || 0);
+        for (i = 0; i < P.t.length && at < ev.ts - 1e-12; i++) if (P.t[i] > at) { k = Math.min(P.t[i], ev.ts); S.push([k - at, P.q[i] > 0 && isFinite(P.q[i]) ? P.q[i] : 0]); at = k; }
+        // the first rate holds from a start set by hand, the last one to the shut-in (a logger that writes zero with the shut-in sample): as 56 counts the volume
+        var a = 0, b = S.length - 1;
+        while (a <= b && !S[a][1]) a++;
+        while (b > a && !S[b][1]) b--;
+        if (a > b) return null;
+        S.forEach(function (x, j) { if (j < a) x[1] = S[a][1]; else if (j > b) x[1] = S[b][1]; });
+        at = t0;
+        S.forEach(function (x) {
+            var v = 60 * x[0] * x[1], d;
+            if (fill > 1e-9 && v > 0 && at >= ev.tStart - 1e-12) { d = Math.min(1, fill / v) * x[0]; fill -= Math.min(fill, v); X.push([d, 0]); if (x[0] - d > 1e-12) X.push([x[0] - d, x[1]]); }
+            else X.push([x[0], x[1]]);
+            at += x[0];
+        });
+        while (X.length && !X[0][1]) t0 += X.shift()[0];
+        X.forEach(function (x) { V += 60 * x[0] * x[1]; W += x[0]; });
+        if (!(V > 0) || !(want > 0)) return null;
+        // the scatter of the meter from one reading to the next: a step or a steady ramp is none, and a few readings cannot tell
+        var mid = function (L) { L = L.slice().sort(function (x, y) { return x - y; }); return L.length ? L[L.length >> 1] : 0; }, dq = X.slice(1).map(function (x, j) { return x[1] - X[j][1]; }), m = mid(dq);
+        var sd = X.length < 30 ? 0 : 1.4826 / Math.SQRT2 * mid(dq.map(function (x) { return Math.abs(x - m); })), q = V / W / 60, tol = W * q * q * Math.max(1e-5, Math.min(1e-3, 16 * sd * sd / q / q / X.length));
+        for (;; tol *= 2) {
+            for (k = -1; k !== X.length;) {
+                k = X.length;
+                var c = X.slice(1).map(function (x, j) { return x[0] * X[j][0] / (x[0] + X[j][0]) * (x[1] - X[j][1]) * (x[1] - X[j][1]); }), Y = [];
+                for (i = 0; i < X.length; i++) {
+                    if (i < c.length && c[i] <= tol && !(c[i - 1] < c[i]) && !(c[i + 1] < c[i])) { var w = X[i][0] + X[i + 1][0]; Y.push([w, (X[i][0] * X[i][1] + X[i + 1][0] * X[i + 1][1]) / w]); i++; }
+                    else Y.push(X[i]);
+                }
+                X = Y;
+            }
+            if (X.length <= PUMP_MAX) break;
+        }
+        at = 0;
+        var R = X.map(function (x) { var r = { t: at, q: x[1] * want / V }; at += x[0]; return r; });
+        R.push({ t: at, q: 0 });
+        return { t0: t0, schedule: R, all: !one };
+    }
+    // The reservoir pressure of the model with its source, for the line of the card. An after-closure p_i counts as in the hand-off: with the label medium or high. Then come the p_i typed
+    // on Well & fluid and the typed prior gradient, only then an after-closure p_i with a low label. Where 57 found neither a line nor a bracket ("No p_i estimate is possible", or
+    // storage: the upper edge is then 'data') its value is only the middle of what is left, and no estimate. Nobody gave the last two of the list.
+    function _lkPr(run, I, w, pc, def) {
+        var A = run && run.aca, p = A && A.ok !== false && A.pi ? A.pi : {}, z = _num(I.datumTvd), src = (w.provenance || {}).pi, pre = _num(I.priors.piGrad);
+        var none = !!(A && A.brackets && A.brackets.edges && A.brackets.edges.hi === 'data'), v = none ? null : _num(p.value), sure = p.label === 'high' || p.label === 'medium';
+        return [[sure ? v : null, 'after-closure, ' + p.label], [src === 'sample' ? null : _num(w.pi), src === 'user' ? 'typed' : 'p_i of the well'], [z && pre ? pre * z : null, 'prior gradient'], [sure ? null : v, 'after-closure, low'],
+                [z ? 0.052 * (_num(I.fluid.rhoPpg) || 8.43) * z : null, 'hydrostatic', true], [def, '', true]].filter(function (x) { return _isNum(x[0]) && x[0] > 0 && x[0] < pc - 1; })[0] || [Math.max(1, pc - 500), '', true];
+    }
+    var _baseOf = null;      // the last set of values and what it was made of: card, plots, drawing and report ask for it one after the other
     function _lkBase() {
-        var f = _fn('PRiSM_dfit_lkDefaults'), cfg = null;
+        var T = test(), run = _run(), w = _well(), made = JSON.stringify([T.id, T.inputs, w.pi, w.phi, w.ct, w.mu, w.provenance, w.typicalPvt || null]), f = _fn('PRiSM_dfit_lkDefaults'), cfg = null;
+        if (_baseOf && _baseOf.run === run && _baseOf.made === made && _baseOf.f === f) return _baseOf.out;
         if (f) { try { cfg = f(); } catch (e) { cfg = null; } }
         if (!_okRes(cfg) || cfg.code) return null;
         cfg = _clone(cfg);
-        var run = _run(), F = run && run.frac, use = F && (F.chosen || (F.byFamily && (F.byFamily.F1 || F.byFamily.F2 || F.byFamily.F4))), ev = (run && run.events) || {}, fk = _fn('PRiSM_dfit_frac');
-        var out = { cfg: cfg, test: false, none: run ? 'No closure in this test yet' : 'No test analysed', from: [], assumed: [] };
-        if (!use || !_isNum(use.pClosure) || !fk || !_arr(ev.schedule) || ev.schedule.length < 2) return out;      // no test analysed yet: the typical values of the engine
-        var I = _clampInputs(_clone(test().inputs)), R = I.rock, w = _well(), z = _num(I.datumTvd), from = out.from, no = out.assumed;
+        var F = run && run.frac, use = F && (F.chosen || (F.byFamily && (F.byFamily.F1 || F.byFamily.F2 || F.byFamily.F4))), ev = (run && run.events) || {}, fk = _fn('PRiSM_dfit_frac');
+        var has = !!(use && _isNum(use.pClosure) && fk), pump = has ? _lkPump(run) || (_arr(ev.schedule) && ev.schedule.length > 1 ? { t0: ev.schedule[0].t, schedule: ev.schedule.map(function (x) { return { t: x.t - ev.schedule[0].t, q: x.q }; }) } : null) : null;
+        // without a closure and a pumping of its own (no run yet) the test still gives its rock, fluid and reservoir values
+        var out = { cfg: cfg, test: !!pump, none: !run ? 'No test analysed' : has ? 'No pump rate in this record' : 'No closure in this test yet', from: [], assumed: [], more: '', K1: cfg.KIc };      // K1: the toughness for the sandbox
+        var I = _clampInputs(_clone(T.inputs)), D = _defaults(), R = I.rock, from = out.from, no = out.assumed, pc = pump ? use.pClosure : cfg.sigmaC;
         var take = function (key, name, v, def) { if (_isNum(v) && v > 0) { cfg[key] = v; from.push(name); } else no.push(name + ' ' + def); return cfg[key]; };
-        var pc = use.pClosure;
-        cfg.sigmaC = pc; from.push('closure' + (F.chosen ? '' : ' (' + (use.family || 'F1') + ')'));
-        // reservoir pressure: the after-closure p_i, a typed p_i, the prior gradient; else hydrostatic, as the analysis of the test takes it
-        var A = run.aca, hyd = z ? 0.052 * (_num(I.fluid.rhoPpg) || 8.43) * z : null;
-        var P = [[A && A.ok !== false && A.pi ? _num(A.pi.value) : null, 'p_i'], [_num(w.pi), 'typed p_i'], [z && _num(I.priors.piGrad) ? I.priors.piGrad * z : null, 'prior p_i'], [hyd, ''], [cfg.pr, '']].filter(function (x) { return _isNum(x[0]) && x[0] > 0 && x[0] < pc - 1; })[0];
-        cfg.pr = P ? P[0] : pc - 500;
-        if (P && P[1]) from.push(P[1]); else no.push('p_r ' + _f(cfg.pr, 0) + ' psia' + (P && P[0] === hyd ? ' (hydrostatic)' : ''));
+        cfg.sigmaC = pc; if (pump) from.push('closure' + (F.chosen ? '' : ' (' + (use.family || 'F1') + ')')); else no.push('closure ' + _f(pc, 0) + ' psia');
+        var pr = _lkPr(pump ? run : null, I, w, pc, cfg.pr);
+        cfg.pr = pr[0]; (pr[2] ? no : from).push('p_r ' + _f(cfg.pr, 0) + ' psia' + (pr[1] ? ' (' + pr[1] + ')' : ''));
         take('Ep', 'E′', _num(R.Ep), _f(cfg.Ep / 1e6, 0) + ' Mpsi'); if (_isNum(R.nu)) cfg.nu = R.nu;
         take('hf', 'h_f', _num(R.hf), cfg.hf + ' ft');
         if (_isNum(R.hp)) take('hp', 'h_p', R.hp); else if (_isNum(R.hf)) { cfg.hp = R.hf; no.push('h_p = h_f'); } else no.push('h_p ' + cfg.hp + ' ft');
-        take('muCp', 'μ', _num(I.fluid.muCp), cfg.muCp + ' cp');
-        // φ, c_t and the reservoir viscosity as the analysis reads them: nobody entered a value that is marked default or estimated
+        // the value of the input table is nobody's entry
+        if (_num(I.fluid.muCp) > 0) cfg.muCp = I.fluid.muCp;
+        var cp = (cfg.muCp % 1 ? _sig(cfg.muCp, 3) : _f(cfg.muCp, 0)) + ' cp';
+        if (cfg.muCp === _getPath(D, 'fluid.muCp')) no.push('μ ' + cp); else from.push('μ');
+        if (I.fluid.kind === 'gel') out.more = 'n′ and K′ of the gel are not in this model: it pumps a fluid of ' + cp + '.';
+        // φ, c_t and the reservoir viscosity as the analysis reads them: nobody entered a value that is marked default or estimated. Before a run one of an example (of a pressure test) is none either
         [['phi', 'φ', ''], ['ct', 'c_t', ' 1/psi'], ['muRes', 'reservoir μ', ' cp']].forEach(function (x) {
-            var k = x[0] === 'muRes' ? 'mu' : x[0], v = _num(w[k]), guess = (w.provenance || {})[k] === 'default' || !!(w.typicalPvt && w.typicalPvt[k]);
-            if (!_isNum(v) || !(v > 0)) v = cfg[x[0]], guess = true;
+            var k = x[0] === 'muRes' ? 'mu' : x[0], v = _num(w[k]), src = (w.provenance || {})[k], guess = src === 'default' || (src === 'sample' && !pump) || !!(w.typicalPvt && w.typicalPvt[k]);
+            if (!_isNum(v) || !(v > 0) || (guess && !pump)) v = cfg[x[0]], guess = true;
             cfg[x[0]] = v; if (guess) no.push(x[1] + ' ' + _sig(v, 3) + x[2]); else from.push(x[1]);
         });
-        take('VwCw', 'storage', _num(use.VwCw), _sig(cfg.VwCw, 2) + ' bbl/psi');
-        var sd = run.stepDown;
-        if (sd && sd.ok !== false && !sd.refused && sd.a > 0 && sd.b > 0) { cfg.nwb = { a: sd.a, b: sd.b, beta: _num(sd.beta) || 0.5 }; from.push('near-well loss'); }
-        // size, geometry and leak-off of this closure with these values: k from C_L (the fluid builds no wall), a gel leaks through its wall
-        var ctx = { events: run.events, isip: run.isip, inputs: I, well: w, classification: run.classification && run.classification.type === 'pdl' ? run.classification : null }, fr = null;
-        R.Ep = cfg.Ep; R.hf = cfg.hf; R.hp = cfg.hp;
-        try { fr = fk(pc, run.derivs, ctx); } catch (e) { fr = null; }
-        var g = fr && fr.geometry && fr.geometry.byModel ? fr.geometry : null, CL = g && g.byModel[g.model] ? _num(g.byModel[g.model].CL) : null;
-        if (g) { cfg.geometry = g.model; if (g.model === 'radial' && _isNum(R.barrierSpacing)) cfg.hf = R.barrierSpacing; }
-        if (CL > 0) {
-            cfg.k = null;
-            if (I.fluid.kind === 'gel') { cfg.Cw = CL; cfg.CL = cfg.wc = null; } else { cfg.Cw = 0; cfg.CL = CL; cfg.wc = 1; }
-            from.push('leak-off');
-        } else no.push('leak-off ' + _sig(cfg.Cw, 2) + ' ft/√min');
-        // pumping of the record (the constant rate with the same volume) and the pressure it started from
-        var t0 = ev.schedule[0].t;
-        cfg.schedule = ev.schedule.map(function (x) { return { t: x.t - t0, q: x.q }; });
-        cfg.tEnd = cfg.schedule[cfg.schedule.length - 1].t + 300;
-        if (_num(ev.pStart) > 0 && ev.pStart < pc) cfg.p0 = ev.pStart;
-        var K = _toughOf(cfg, run.isip && run.isip.ok !== false ? _num(run.isip.value) : null);
-        if (_isNum(K)) { cfg.KIc = K; from.push('toughness (from the ISIP)'); } else no.push('toughness ' + _f(cfg.KIc, 0) + ' psi·√in');
-        out.test = true; out.run = run; out.t0 = t0;
+        if (!pump) no.push('storage ' + _sig(cfg.VwCw, 2) + ' bbl/psi', 'leak-off ' + _sig(cfg.Cw, 2) + ' ft/√min', 'toughness ' + _f(cfg.KIc, 0) + ' psi·√in');
+        else {
+            take('VwCw', 'storage', _num(use.VwCw), _sig(cfg.VwCw, 2) + ' bbl/psi');
+            var sd = run.stepDown;
+            if (sd && sd.ok !== false && !sd.refused && sd.a > 0 && sd.b > 0) { cfg.nwb = { a: sd.a, b: sd.b, beta: _num(sd.beta) || 0.5 }; from.push('near-well loss'); }
+            // size, geometry and leak-off of this closure with these values: k from C_L (the fluid builds no wall), a gel leaks through its wall
+            var ctx = { events: run.events, isip: run.isip, inputs: I, well: w, classification: run.classification && run.classification.type === 'pdl' ? run.classification : null }, fr = null;
+            R.Ep = cfg.Ep; R.hf = cfg.hf; R.hp = cfg.hp;
+            try { fr = fk(pc, run.derivs, ctx); } catch (e) { fr = null; }
+            var g = fr && fr.geometry && fr.geometry.byModel ? fr.geometry : null, CL = g && g.byModel[g.model] ? _num(g.byModel[g.model].CL) : null;
+            if (g) { cfg.geometry = g.model; if (g.model === 'radial' && _isNum(R.barrierSpacing)) cfg.hf = R.barrierSpacing; }
+            if (CL > 0) {
+                cfg.k = null;
+                if (I.fluid.kind === 'gel') { cfg.Cw = CL; cfg.CL = cfg.wc = null; } else { cfg.Cw = 0; cfg.CL = CL; cfg.wc = 1; }
+                from.push('leak-off');
+            } else no.push('leak-off ' + _sig(cfg.Cw, 2) + ' ft/√min');
+            // pumping of the record and the pressure it started from
+            cfg.schedule = pump.schedule;
+            cfg.tEnd = cfg.schedule[cfg.schedule.length - 1].t + 300;
+            var p0 = _num(ev.pStart);
+            if (pump.all) { var P = run.prep; for (var i = 0; i < P.t.length && P.t[i] <= pump.t0 + 1e-12; i++) if (_isNum(P.pw[i])) p0 = P.pw[i]; }      // before the first of the injections
+            if (p0 > 0 && p0 < pc) cfg.p0 = p0;
+            // the match pumps the steps, the sandbox one rate: each gets the toughness that gives the ISIP of the test with its own pumping (a lower last rate leaves less friction in the fracture)
+            var isip = run.isip && run.isip.ok !== false ? _num(run.isip.value) : null, c1 = _clone(cfg), K, K1, KL;
+            if (_arr(ev.schedule) && ev.schedule.length > 1) { c1.schedule = ev.schedule.map(function (x) { return { t: x.t - ev.schedule[0].t, q: x.q }; }); c1.tEnd = c1.schedule[c1.schedule.length - 1].t + 300; }
+            K1 = _toughOf(c1, isip); K = _toughOf(cfg, isip); KL = K1 && K1.off ? K1 : K && K.off ? K : null;
+            if (K1) out.K1 = K1.k;
+            if (K) cfg.KIc = K.k;
+            if (K1 && K && !KL) from.push('toughness (from the ISIP)');
+            else no.push('toughness ' + (KL && KL !== K1 ? 'of the match ' : '') + _f(KL ? KL.k : out.K1, 0) + ' psi·√in' + (KL ? ', its ' + (KL.k === K_LIM[0] ? 'lower' : 'upper') + ' limit: the ISIP of the model is ' + _f(Math.abs(KL.off), 0) + ' psi too ' + (KL.off > 0 ? 'high' : 'low') : ''));
+            out.run = run; out.t0 = pump.t0;
+        }
+        _baseOf = { run: run, made: made, f: f, out: out };
         return out;
     }
     // the values a match started from, to tell whether they still are those of the test (its end is set by the record, not by an input)
     function _cfgKey(c) { return JSON.stringify(c, function (k, v) { return k === 'tEnd' ? undefined : _isNum(v) ? +v.toPrecision(6) : v; }); }
+    // A run of the model belongs to one test, one record and one set of values: a match and the last run of the sandbox are kept per test for this session, with the hash of the
+    // record and the values they were made with. { match: {res, geo, ds, key, lk, fit}, model: {res, geo, ds, key}, last: 'match' | 'model' }, res null when it could not be drawn; the test itself stores the short form (T.lk).
+    var _lkOf = {}, _recOf = { ds: null, h: null };
+    function _recHash() { var ds = G.PRiSM_dataset; if (_recOf.ds !== ds || !ds) _recOf = { ds: ds, h: dsHash(ds) }; return _recOf.h; }      // of the loaded record
+    function _sbKey(B) { var c = B && _sandboxCfg(B); return c ? _cfgKey(c) + c.tEnd : ''; }
+    // why a match is not one of what stands on the page now ('' = it is)
+    function _lkOld(ds, key, B) {
+        if (ds && ds !== _recHash()) return 'The record changed after this match. Press Fit again.';
+        return key && (B && B.test ? key !== _cfgKey(B.cfg) : !!_run()) ? 'An input or the closure of the test changed after this match. Press Fit again.' : '';
+    }
+    // the curve that may be drawn now → { r, of, geo } or { r: null, why: the words in its place }. of: 'match' = that one only, else the last one made
+    function _lkShown(of) {
+        var M = _lkOf[test().id] || {}, k = of || M.last, m = M[k], B = m ? _lkBase() : null, why = '';
+        if (!m || !m.res) return { r: null, why: NEED_LK };
+        if (k === 'match') why = m.lk === test().lk ? _lkOld(m.ds, m.key, B) : NEED_LK;
+        else if (m.ds !== _recHash() || m.key !== _sbKey(B)) why = NEED_LK;
+        return why ? { r: null, why: why } : { r: m.res, of: k, geo: m.geo };
+    }
+    function _lkKeep(id, k, m) { var M = _lkOf[id] || (_lkOf[id] = {}); if (!(m.res && m.res.ok && _arr(m.res.t))) m.res = null; M[k] = m; M.last = k; }
     // highest rate of the injection that is analysed (the last one of a record with two)
     function _qTop(run) {
         var P = run && run.prep, ev = run && run.events, m = 0;
         if (P && _arr(P.t) && _arr(P.q) && _isNum(ev.tStart) && _isNum(ev.ts)) for (var i = 0; i < P.t.length; i++) if (P.t[i] >= ev.tStart - 1e-9 && P.t[i] <= ev.ts + 1e-9 && P.q[i] > m) m = P.q[i];
         return m || (ev ? _num(ev.qEq) : null);
     }
-    // The three fields of the sandbox. A typed value stays; else the volume and the rate of the test, else typical values.
+    // The three fields of the sandbox belong to the test. A typed value stays; else the volume and the rate of the test, else typical values.
     function _sbVals(base) {
-        var d = dstate(), sb = _isObj(d.sandbox) ? d.sandbox : (d.sandbox = {}), def = { V: 25, q: 5, tEnd: 300 }, ev = base && base.test ? base.run.events : {}, o = {};
+        var T = test(), sb = _isObj(T.sandbox) ? T.sandbox : (T.sandbox = {}), def = { V: 25, q: 5, tEnd: 300 }, ev = base && base.test ? base.run.events : {}, o = {};
         // until 6.4 nothing said what was typed: a value that is not the typical one was
         if (!_isObj(sb.typed)) { sb.typed = {}; Object.keys(def).forEach(function (k) { if (_isNum(sb[k]) && sb[k] !== def[k]) sb.typed[k] = true; }); }
         if (_num(ev.Vi) > 0) def.V = +ev.Vi.toFixed(1);
@@ -35794,15 +35893,15 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         if (!base) return null;
         var v = _sbVals(base), cfg = _clone(base.cfg);
         cfg.schedule = [{ t: 0, q: v.q }, { t: v.V / v.q / 60, q: 0 }];
-        cfg.tEnd = v.tEnd;
+        cfg.tEnd = v.tEnd; cfg.KIc = base.K1;
         return cfg;
     }
     // the short line of the card: what came from the test, what is assumed
     function _lkFromHTML(B) {
         if (!B) return '';
-        var c = B.cfg, all = 'Geometry ' + c.geometry + ', closure ' + _f(c.sigmaC, 0) + ' psia, p_r ' + _f(c.pr, 0) + ' psia, E′ ' + _sig(c.Ep / 1e6, 3) + ' Mpsi, h_f ' + _sig(c.hf, 3) + ' ft, h_p ' + _sig(c.hp, 3) + ' ft, μ ' + _sig(c.muCp, 3) + ' cp, reservoir μ ' + _sig(c.muRes, 3) + ' cp, φ ' + _sig(c.phi, 3) + ', c_t ' + _sig(c.ct, 3) + ' 1/psi, storage ' + _sig(c.VwCw, 3) + ' bbl/psi, toughness ' + _f(c.KIc, 0) + ' psi·√in';
-        return '<div class="prism-dfit-note" id="prism_dfit_lk_from" title="' + _esc(all) + '">' + _esc(B.test ? 'From the test: ' + B.from.join(', ') + '. Assumed: ' + (B.assumed.length ? B.assumed.join(', ') : 'nothing') + '.'
-            : B.none + ': typical values. E′ ' + _sig(c.Ep / 1e6, 3) + ' Mpsi, h_f ' + _sig(c.hf, 3) + ' ft, h_p ' + _sig(c.hp, 3) + ' ft, closure ' + _f(c.sigmaC, 0) + ' psia, p_r ' + _f(c.pr, 0) + ' psia.') + '</div>';
+        var c = B.cfg, all = 'Geometry ' + c.geometry + ', closure ' + _f(c.sigmaC, 0) + ' psia, p_r ' + _f(c.pr, 0) + ' psia, E′ ' + _sig(c.Ep / 1e6, 3) + ' Mpsi, h_f ' + _sig(c.hf, 3) + ' ft, h_p ' + _sig(c.hp, 3) + ' ft, μ ' + _sig(c.muCp, 3) + ' cp, reservoir μ ' + _sig(c.muRes, 3) + ' cp, φ ' + _sig(c.phi, 3) + ', c_t ' + _sig(c.ct, 3) + ' 1/psi, storage ' + _sig(c.VwCw, 3) + ' bbl/psi, toughness ' + _f(B.K1, 0) + ' psi·√in' + (B.test && c.schedule.length > 2 ? ' (' + _f(c.KIc, 0) + ' in the match, which pumps the ' + (c.schedule.length - 1) + ' rate steps of the record)' : '');
+        return '<div class="prism-dfit-note" id="prism_dfit_lk_from" title="' + _esc(all) + '">' + _esc((B.from.length ? (B.test ? 'From the test: ' : B.none + '. From the inputs: ') + B.from.join(', ') + '. Assumed: ' + (B.assumed.length ? B.assumed.join(', ') : 'nothing') + '.'
+            : B.none + ': typical values. E′ ' + _sig(c.Ep / 1e6, 3) + ' Mpsi, h_f ' + _sig(c.hf, 3) + ' ft, h_p ' + _sig(c.hp, 3) + ' ft, closure ' + _f(c.sigmaC, 0) + ' psia, p_r ' + _f(c.pr, 0) + ' psia.') + (B.more ? ' ' + B.more : '')) + '</div>';
     }
     // names on the page for the short keys of the engine (the report and the exports keep theirs)
     var OUT_NAME = { closure: 'Closure', isip: 'ISIP', pn: 'Net pressure p_n', eta: 'Efficiency η_G', etaF: 'Efficiency η_f', Csys: 'Storage C_sys', AfCf: 'Fracture storage A_f·c_f', Rvis: 'Visibility R_vis', xf: 'Half-length x_f', CL: 'Leak-off C_L', Gamma: 'Γ', k: 'k', pi: 'p_i', kh: 'kh',
@@ -35815,20 +35914,20 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
     var LK_PRESET = { falloff: 'Falloff only', full: 'Full record', geometry: 'Geometry', pdl: 'Pressure-dependent leak-off', spurt: 'Spurt' };
     // what a match does not say: before its table (old, or made with other inputs) and after it (closure held, or not determined). The card and the report print the same words
     function _lkWarn(T, B) {
-        var L = T.lk, fit = L && L.fit, top = '', end = '';
+        var L = T.lk, fit = L && L.fit, top = '', end = '', other = false;
         if (!fit || !fit.params) return { top: '', end: '' };
         // a match stored by an earlier release stays as it was and says so
         if (L.basis !== 'test') top = 'This match is from before a correction' + (fit.at ? ' (' + String(fit.at).slice(0, 10) + ')' : '') + '. It took typical values of rock, fluid and pumping, not those of this test. Press Fit again.';
-        else if (B && B.test && L.cfg && _cfgKey(L.cfg) !== _cfgKey(B.cfg)) top = 'An input or the closure of the test changed after this match. Press Fit again.';
+        else { top = _lkOld(L.ds, L.cfg ? _cfgKey(L.cfg) : '', B); other = !!L.ds && L.ds !== _recHash(); }
         if (L.basis === 'test') {
-            var wS = fit.ci95Inflated && fit.ci95Inflated.sigmaC, c0 = L.cfg && _num(L.cfg.sigmaC);
+            var wS = fit.ci95Inflated && fit.ci95Inflated.sigmaC, c0 = L.cfg && _num(L.cfg.sigmaC), pr0 = _isNum(fit.params.k) && !_isNum(fit.params.pr) && L.cfg ? _num(L.cfg.pr) : null;      // p_r counts with leak-off through the rock only
             // the toughness comes from ISIP less closure: held, it brings the match back to the closure it was given, right or wrong
-            if (!_isNum(fit.params.KIc)) end = 'This match does not test the closure: the toughness was held at the value that belongs to ' + (c0 ? _f(c0, 0) + ' psia' : 'the closure it started from') +
-                                               (!_isNum(fit.params.pr) && L.cfg && _isNum(L.cfg.pr) ? ', p_r at ' + _f(L.cfg.pr, 0) + ' psia' : '') + '. The ranges hold for these values only. Full record fits them too.';
+            if (!_isNum(fit.params.KIc)) end = 'This match does not test the closure: the toughness was held at ' + (L.cfg && (L.cfg.KIc <= K_LIM[0] || L.cfg.KIc >= K_LIM[1]) ? 'its limit, ' + _f(L.cfg.KIc, 0) + ' psi·√in' : 'the value that belongs to ' + (c0 ? _f(c0, 0) + ' psia' : 'the closure it started from')) +
+                                               (pr0 ? ', p_r at ' + _f(pr0, 0) + ' psia. The ranges hold for these values only. Full record fits them too.' : '. The ranges hold for this value only. Full record fits it too.');
             // wider than the band in which the benchmark still counts a closure as partly right (75 psi to either side)
             else if (!_arr(wS) || !(wS[1] - wS[0] <= 150)) end = _arr(wS) ? 'These data do not determine the closure with this model: its range is ' + _f(wS[1] - wS[0], 0) + ' psi wide.' : 'These data do not determine the closure with this model: it has no range.';
         }
-        return { top: top, end: end };
+        return { top: top, end: end, other: other };      // other: a match of another record, its values are not shown
     }
     function _lkHTML() {
         var B = _lkBase(), sb = _sbVals(B);
@@ -35849,6 +35948,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         var T = test(), fit = T.lk && T.lk.fit;
         var W = _lkWarn(T, B);
         if (W.top) html += _verdict('warn', W.top);
+        if (W.other) fit = null;
         if (fit && fit.params) html += _table(['Parameter', 'Value', '95 % CI', 'Inflated CI'], Object.keys(fit.params).map(function (k) {
             var ci = fit.ci95 && fit.ci95[k], cj = fit.ci95Inflated && fit.ci95Inflated[k];
             return [_lkName(k), _sig(fit.params[k], 4), ci ? _sig(ci[0], 4) + ' – ' + _sig(ci[1], 4) : '—', cj ? _sig(cj[0], 4) + ' – ' + _sig(cj[1], 4) : '—'];
@@ -35864,7 +35964,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             var rr = function (k, lab, dp) { var v = SS[k]; return [lab, _arr(v) && _isNum(v[0]) && _isNum(v[1]) ? (dp == null ? _sig(v[0], 3) + ' – ' + _sig(v[1], 3) : _f(v[0], dp) + ' – ' + _f(v[1], dp)) : '—']; };
             html += _table(['Structural spread' + (_isNum(SS.n) ? ': ' + SS.n + ' of 6 laws for closing walls and leak-off fit as well as the best' : ''), 'Range'], [rr('sigmaC', 'σ_c (psia)', 0), rr('pr', 'p_r (psia)', 0), rr('k', 'k (md)'), rr('CLeq', 'CL equivalent (ft/√min)')], 'prism_dfit_lk_struct_tbl');
         }
-        if (fit && fit.groups && fit.groups.text) html += _note(_txt(fit.groups.text));
+        if (fit && fit.groups && fit.groups.text) html += _note(_txt(fit.params && !_isNum(fit.params.KIc) ? String(fit.groups.text).replace(/^This falloff fixes Γ/, 'With the held toughness Γ') : fit.groups.text));
         return _io(_segRow('lk') + _big(_seg.lk, 260) + _schemHTML(), html + '</div>');
     }
     // ── fracture schematic of the sandbox (§6.1): inline SVG (PKN ellipse section, KGD rectangle, radial disc) scaled by L(t) and w̄(t)
@@ -35875,11 +35975,11 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         return ts !== null ? _nearestIdx(r.t, ts) : r.t.length - 1;
     }
     function schematicSVG(t) {
-        var r = _lk();
+        var shown = _lkShown(), r = shown.r;
         if (!r || !_arr(r.L) || !r.L.length) return '';
         var i = _schemIndex(r, t);
         if (i < 0) return '';
-        var geo = (_st()._dfitLkGeo) || ((_sandboxCfg() || {}).geometry) || 'PKN';
+        var geo = shown.geo || 'PKN';
         var Lmax = 0, Wmax = 0;
         r.L.forEach(function (v) { if (_isNum(v) && v > Lmax) Lmax = v; });
         (r.W || []).forEach(function (v) { if (_isNum(v) && v > Wmax) Wmax = v; });
@@ -35936,25 +36036,29 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                _note(_f(U.n, 0) + ' draws, seed ' + _f(U.seed, 0) + ', mode ' + U.mode + '.') + '</div></div>';
     }
     // the match of this session with everything identify() asks for; the test stores only its parameters (6.4: the short form gave no answer at all)
-    var _idOf = null, _lkFull = null;
-    function _fullFit(T) { return _lkFull && T && T.lk && T.lk.fit && _lkFull.id === T.id && _lkFull.preset === T.lk.preset ? _lkFull.fit : null; }
+    var _idOf = null;
+    function _fullFit(T) { var m = T && T.lk && T.lk.fit ? (_lkOf[T.id] || {}).match : null; return m && m.lk === T.lk ? m.fit : null; }
     function _tellHTML() {
-        var T = test(), fit = _fullFit(T), f = _fn('PRiSM_dfit_identify'), id = null;
+        var T = test(), fit = _fullFit(T), f = _fn('PRiSM_dfit_identify'), id = null, old = fit ? _lkWarn(T, _lkBase()).top : '';
+        if (old) return _verdict('warn', old);
         if (fit && f) {
             if (_idOf && _idOf.fit === fit && _idOf.f === f) id = _idOf.id;
             else { try { id = f(fit, {}); } catch (e) { id = null; } _idOf = { fit: fit, f: f, id: id }; }      // worked out once per fit: the part is written with every refresh
         }
         if (!id || !_arr(id.rows)) return _note('Run the history match (Leak-off model) to see which parameters this test determines.');
-        // with the toughness held the match brings back the closure it was given (6.4): that is no finding of this test
-        var held = !_isNum(fit.params && fit.params.KIc);
-        return _table(['Parameter', 'Status', '±', 'Sentence'], id.rows.map(function (r) { return held && r.param === 'sigmaC' ? [_name(r.param), 'not tested', '—', 'This match does not test the closure: the toughness was held. Full record fits it too.'] : [_name(r.param), r.status, _sig(r.pm, 3), r.text]; }), 'prism_dfit_tell_tbl') +
-               (id.sloppyText ? _note(id.sloppyText) : '') +
+        // with the toughness held the match brings back the closure it was given (6.4), and the leak-off and Γ that go with it and with a held p_r (on known records they
+        // were wrong by up to 18 % with a range of 0.02 %): no finding of this test
+        var P = fit.params || {}, c = fit.cfg || {}, heldP = !_isNum(P.pr) && c.k > 0, heldK = !_isNum(P.KIc), ON = { sigmaC: 1, k: 1, Cw: 1, Sp: 1, Gamma: 1 };      // a gel without leak-off through the rock has no p_r in its model
+        var only = [heldP ? 'p_r ' + _f(c.pr, 0) + ' psia' : '', heldK ? 'the held toughness' : ''].filter(Boolean).join(' and ');
+        return _table(['Parameter', 'Status', '±', 'Sentence'], id.rows.map(function (r) { return only && ON[r.param] ? [_name(r.param), 'not tested', '—', 'Holds only for ' + only + '.'] : [_name(r.param), r.status, _sig(r.pm, 3), r.text]; }), 'prism_dfit_tell_tbl') +
+               (only ? _note('Full record fits ' + [heldP ? 'p_r' : '', heldK ? 'the toughness' : ''].filter(Boolean).join(' and ') + ' too.') : '') +
+               (id.sloppyText && !(only && _arr(fit.sloppy) && !fit.sloppy.length) ? _note(id.sloppyText) : '') +
                (_arr(id.voi) ? _table(['Information', 'Reduction', 'Sentence'], id.voi.map(function (v) { return [v.source, _f(v.reduction, 2), v.text]; })) : '') +
-               (_arr(id.extend) && id.extend.length && id.extend.every(function (x) { return x.pFixed; }) ? _note('A longer shut-in is not judged here: p_i was held in this match.') : _arr(id.extend) ? _table(['Shut-in (d)', 'σ(p_i) (psi)', 'k range (md)', 'P(radial)'], id.extend.map(function (x) { return [_f(x.tEndD, 1), _f(x.sdPi, 0), x.kRange ? _sig(x.kRange[0], 2) + ' – ' + _sig(x.kRange[1], 2) : '—', _f(x.pRadial, 2)]; })) : '');
+               (_arr(id.extend) && id.extend.length && id.extend.every(function (x) { return x.pFixed; }) ? _note('A longer shut-in is not judged here: p_i was held in this match.') : _arr(id.extend) ? _table(['Shut-in (d)', 'σ(p_i) (psi)', 'k range (md)', 'P(radial)'], id.extend.map(function (x) { return [_f(x.tEndD, 1), _f(x.sdPi, 0), x.kRange ? _sig(x.kRange[0], 2) + ' – ' + _sig(x.kRange[1], 2) : '—', _f(x.pRadial, 2)]; })) + (only ? _note('The k range holds only for ' + only + '.') : '') : '');
     }
     function _readSandbox(B) {
         _sbVals(B);
-        var sb = dstate().sandbox, E = {}, v;
+        var sb = test().sandbox, E = {}, v;
         ['V', 'q', 'tEnd'].forEach(function (k) {
             var el = E[k] = _byId('prism_dfit_sb_' + k); if (!el) return;
             if (!String(el.value == null ? '' : el.value).trim()) sb.typed[k] = false;      // emptied: the value of the test again
@@ -35971,7 +36075,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         var r = null;
         try { r = f(cfg, { grid: 'display' }); } catch (e) { r = null; }
         if (!_need(r && r.ok !== false, 'The leak-off model run failed: ' + _txt((r && (r.why || (r.errors && r.errors[0]))) || 'no result'))) return null;
-        _st()._dfitLk = r; _st()._dfitLkGeo = cfg.geometry || 'PKN'; _st()._dfitLkOf = 'model';
+        _lkKeep(test().id, 'model', { res: r, geo: cfg.geometry || 'PKN', ds: _recHash(), key: _sbKey(B) });
         _emit('prism:dfit-model-updated', { kind: 'simulate', ok: true });
         _refreshUI();
         return r;
@@ -35982,28 +36086,32 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         if (!_need(_hasData(ds) && run, 'Load a DFIT and press ▶ Analyse before the history match.')) return null;
         var B = _lkBase(), P = run.prep;
         if (!_need(typeof mk === 'function' && !mk._dfitStub && B, 'The history match is not available in this build yet.')) return null;
-        if (!_need(B.test && P && _arr(P.t) && _arr(P.pw), 'The history match starts from a closure and there is none. Set one on Closure.')) return null;
+        if (!_need(B.test && P && _arr(P.t) && _arr(P.pw), /rate/.test(B.none) ? 'The history match needs the pump rate and this record has none.' : 'The history match starts from a closure and there is none. Set one on Closure.')) return null;
         var sel = _byId('prism_dfit_lk_preset'), preset = sel ? sel.value : 'falloff';
         // the bottomhole pressures of the run, without the gaps, on the clock of the pumping schedule of the record
         var cfg = _clone(B.cfg), tt = [], pp = [], job = null;
         for (var i = 0; i < P.t.length; i++) if (_isNum(P.t[i]) && _isNum(P.pw[i])) { tt.push(P.t[i] - B.t0); pp.push(P.pw[i]); }
         cfg.tEnd = Math.max(tt.length ? tt[tt.length - 1] : 0, cfg.schedule[cfg.schedule.length - 1].t + 0.01);
-        try { job = mk({ t: tt, p: pp }, cfg, preset, o.structural ? { seed: 1, structural: true } : { seed: 1 }); } catch (e) { job = null; }
+        // its time limit is for a job that never ends: a slow phone gets the same match as a fast computer (rate steps make a run longer)
+        try { job = mk({ t: tt, p: pp }, cfg, preset, o.structural ? { seed: 1, budgetMs: 30000, structural: true } : { seed: 1, budgetMs: 30000 }); } catch (e) { job = null; }
         if (!_need(job && typeof job.step === 'function', 'The history match could not start.')) return null;
-        var me = _lkJob = { cancelled: false };
-        var T = test();
+        var T = test(), rec = _recHash();
+        if (_lkJob && _lkJob.T === T) _lkJob.cancelled = true;      // a match of this test that still runs: this one takes its place
+        var me = _lkJob = { cancelled: false, T: T };
         var finish = function (fit) {
             if (_lkJob === me) _lkJob = null;
+            // meanwhile the test went away (deleted, another well or project), or it got another record: the match belongs to nothing that stands here
+            if (_findTest(T.id) !== T) return null;
+            if (!T.dsRef || T.dsRef.hash !== rec) { _setStatus('⚠ The record changed while the match ran. Press Fit again.', 'warn'); return null; }
             if (!fit || fit.ok === false) { _setStatus('⚠ The history match failed.', 'warn'); return fit; }
             _batch('begin');
             var grp = _clone(fit.groups) || {};
             if (o.structural && _isObj(fit.structural)) grp.structural = _clone(fit.structural);
-            T.lk = { cfg: cfg, preset: preset, basis: 'test', fit: { params: fit.params, ci95: fit.ci95, ci95Inflated: fit.ci95Inflated, groups: grp, chi2: fit.chi2, rmse: _num(fit.rmse), at: _nowISO() }, gridN: null };
-            _lkFull = { id: T.id, preset: preset, fit: fit };      // the whole match, for "What this test can tell"; the test keeps the short form above
-            // the plots show the match, not the last sandbox run
+            T.lk = { cfg: cfg, preset: preset, basis: 'test', ds: rec, fit: { params: fit.params, ci95: fit.ci95, ci95Inflated: fit.ci95Inflated, groups: grp, chi2: fit.chi2, rmse: _num(fit.rmse), at: _nowISO() }, gridN: null };
+            // the plots of this test show the match, not the last run of its sandbox; the whole match is for "What this test can tell", the test keeps the short form above
             var sim = _fn('PRiSM_dfit_lkSimulate'), r = null;
             if (sim && fit.cfg) { try { r = sim(fit.cfg, { grid: 'display' }); } catch (e) { r = null; } }
-            if (r && r.ok) { _st()._dfitLk = r; _st()._dfitLkGeo = cfg.geometry || 'PKN'; _st()._dfitLkOf = 'match'; }
+            _lkKeep(T.id, 'match', { res: r, geo: cfg.geometry || 'PKN', ds: rec, key: _cfgKey(cfg), lk: T.lk, fit: fit });
             logEntry(T, 'lk.fit', null, preset, o.structural ? 'History match with the structural spread' : 'History match');
             _emit('prism:dfit-model-updated', { kind: 'fit', ok: true });
             _emit('prism:dfit-updated', { what: 'all', source: 'user' });
@@ -36315,6 +36423,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         if (_isNum(g.Gamma) && g.Gamma > 0) kv.push(['Γ (psi/√min)', _f(g.Gamma, 2)]);
         var blocks = [{ kind: 'kv', rows: kv }, { kind: 'table', head: ['Parameter', 'Value', '95 % range'], rows: rows }];
         var W = _lkWarn(T, _lkBase());
+        if (W.other) return null;
         [W.top, W.end].forEach(function (t) { if (t) blocks.push({ kind: 'verdict', level: 'warn', text: t }); });
         return { id: 'dfit-lk', title: title, order: order, blocks: blocks };
     }
@@ -36388,8 +36497,8 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
                         { key: 'dfitLogLog', title: 'Log-log diagnostic' }, { key: 'dfitStrip', title: 'Closure strip' }, { key: 'dfitAcaLogLog', title: 'After-closure log-log' },
                         { key: 'dfitPiTraj', title: 'p_i trajectory' }];
     function reportPlots() {
-        var out = REPORT_PLOTS.slice(), T = test();
-        if (T.lk && T.lk.fit && _st()._dfitLk) out.push({ key: 'dfitLkP', title: 'Leak-off model' });
+        var out = REPORT_PLOTS.slice();
+        if (_lkShown('match').r) out.push({ key: 'dfitLkFit', title: 'Leak-off model' });
         if (dstate().tests.length >= 2) out.push({ key: 'dfitStress', title: 'Gradients against depth' });
         return out;
     }
@@ -36831,6 +36940,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         events: ['prism:dfit-updated']
     };
     function _onDatasetLoaded(e) {
+        _recOf = { ds: null, h: null };
         if (_job && _job.ds !== G.PRiSM_dataset) cancelAnalyse();      // its results would belong to the record before
         if (!_engaged()) return;
         var b = _checkBinding(), src = (e && e.detail && e.detail.source) || '', T = test(), S = G.PRiSM_dfit_synth, spec = null;
@@ -36844,7 +36954,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
     function _onProject(e) {
         cancelAnalyse();
         _dropRun();
-        delete _st()._dfitLk; delete _st()._dfitLkGeo; delete _st()._dfitLkOf;
+        _lkOf = {}; _recOf = { ds: null, h: null }; if (_lkJob) _lkJob.cancelled = true;
         if (e && e.type === 'wts:project-new') { var st = _st(); delete st.dfit; }
         else if (_engaged()) { dstate(); _checkBinding(); }
         else {

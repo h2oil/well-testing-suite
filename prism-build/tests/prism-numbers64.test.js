@@ -47,6 +47,27 @@ function falloff(app) {
   const p = J(W.PRiSM_dfit_lkSample(sim, app.toWin(at.map((x) => (x === null ? 0 : x))))).map((v, i) => (at[i] === null ? ROCK.pr : v) + 0.3 * g());
   return { sim, ds: { t, p, q: q.map((x) => x * 1440), name: 'Known fall-off' } };
 }
+// a record made by the model itself for the rock R5: rate steps [[minutes, bbl/min]…], hours of shut-in, 3 minutes of rest before, 0.3 psi of noise
+const R5 = { Ep: 4e6, nu: 0.25, hf: 60, hp: 45, muCp: 1, k: 0.003, sigmaC: 6500, pr: 4200, VwCw: 0.0012, phi: 0.08, ct: 1.2e-5, muRes: 0.5, pBd: 7700, KIc: 12000 };
+const R5_INPUTS = { datumTvd: 9500, 'rock.Ep': 4, 'rock.hf': 60, 'rock.hp': 45 }, R5_WELL = { phi: 0.08, ct: 1.2e-5, mu: 0.5, h: 45 };
+function pumped(app, steps, hours, seed) {
+  const W = app.win, sch = []; let end = 0; steps.forEach(([m, q]) => { sch.push({ t: end, q }); end += m / 60; }); sch.push({ t: end, q: 0 });
+  const c = Object.assign(J(W.PRiSM_dfit_lkDefaults()), R5, { Cw: 0, p0: R5.pr, schedule: sch, tEnd: end + 80 }), sim = W.PRiSM_dfit_lkSimulate(app.toWin(c), app.toWin({ grid: 'display' })), g = gauss(seed || 7), t = [], q = [], at = [], n = Math.round(end * 3600);
+  for (let i = 0; i <= 180; i += 2) { t.push(i / 3600); q.push(0); at.push(null); }
+  for (let i = 1; i <= n; i++) { const x = end * i / n; t.push(0.05 + x); q.push(sch.filter((r) => r.t < x - 1e-9).pop().q); at.push(x); }
+  for (let d = 1 / 3600; d < hours; d = Math.max(d + 1 / 3600, d * 1.03)) { t.push(0.05 + end + d); q.push(0); at.push(end + d); }
+  const true_ = J(W.PRiSM_dfit_lkSample(sim, app.toWin(at.map((x) => x || 0)))).map((v, i) => (at[i] === null ? R5.pr : v)), p = true_.map((v) => v + 0.3 * g());
+  return { sim, true: true_, ds: { t, p, q: q.map((x) => x * 1440), name: 'Known record' } };
+}
+const again = (app) => { app.win.PRiSM_dfit_ui.refresh(); app.flush(200); };
+const fromLine = (app) => { show(app, 4, 'dfit-leakoff'); again(app); return txt(el(app, 'prism_dfit_lk_from')); };
+// "What this test can tell": the rows of its table, or its words when there is none
+const tellPart = (app) => { show(app, 4, 'dfit-tell'); return seen(el(app, 'prism_dfit_part_tell')); };
+const tellRows = (app) => { show(app, 4, 'dfit-tell'); const t = el(app, 'prism_dfit_tell_tbl'), o = {}; if (t) Array.from(t.querySelectorAll('tbody tr')).forEach((r) => { const c = Array.from(r.children).map(txt); o[c[0]] = c.slice(1); }); return t ? o : null; };
+const fitTable = (app) => { const t = el(app, 'prism_dfit_lk_fit_tbl'); return t ? txt(t) : ''; };
+const curve = (app, key) => { const b = app.win.PRiSM_dfit_ui.buildPlot(key || 'dfitLkP'); return b.error || J(b.data.series[b.data.series.length - 1]); };
+const drawing = (app) => { const e = el(app, 'prism_dfit_lk_schem_svg'); return e ? (/ (L|R) ([\d.]+) ft/.exec(e.getAttribute('aria-label')) || [])[2] : ''; };
+const CHANGED = 'An input or the closure of the test changed after this match. Press Fit again.', OTHER = 'The record changed after this match. Press Fit again.', NO_CURVE = 'Press Simulate to draw this plot.';
 
 // ── decline ──
 async function rates(app, rows, o) {
@@ -72,7 +93,7 @@ module.exports = [
   { name: 'PN1 leak-off model: a fall-off made by the model itself for another rock gives back its k and closure within the stated range; with the values of before it does not', wp: WP, integration: true, timeoutMs: 120000, async run(app, assert) {
     const W = app.win, K = falloff(app); await record(app, K.ds, ROCK_INPUTS, ROCK_WELL);
     show(app, 4, 'dfit-leakoff'); const from = el(app, 'prism_dfit_lk_from');
-    assert.strictEqual(txt(from), 'From the test: closure, p_i, E′, h_f, h_p, μ, φ, c_t, reservoir μ, storage, leak-off, toughness (from the ISIP). Assumed: nothing.');
+    assert.strictEqual(txt(from), 'From the test: closure, p_r 3,998 psia (after-closure, low), E′, h_f, h_p, μ, φ, c_t, reservoir μ, storage, leak-off, toughness (from the ISIP). Assumed: nothing.');
     ['E′ 3.00 Mpsi', 'h_f 100 ft', 'h_p 80.0 ft', 'reservoir μ 0.400 cp', 'c_t 1.40e-5 1/psi', 'storage 0.00150 bbl/psi'].forEach((x) => assert.includes(from.title, x));
     const lk = await match(app, 'full'), P = lk.fit.params, R = lk.fit.ci95Inflated, inside = (k, v) => assert.within(v, R[k][0], R[k][1], k);
     inside('k', ROCK.k); inside('sigmaC', ROCK.sigmaC); assert.near(P.k, 0.004, 0.00004); assert.near(P.sigmaC, 6200, 1); assert.near(P.pr, 4000, 2); assert.near(P.KIc, 14000, 140); assert.ok(lk.fit.rmse < 0.6, 'the 0.3 psi of noise: ' + lk.fit.rmse);
@@ -104,7 +125,7 @@ module.exports = [
     app.openPRiSM(); app.flush(100); W.PRiSM.setMode('dfit'); app.flush(100); show(app, 4, 'dfit-leakoff');
     if (el(app, 'prism_dfit_lk_from')) assert.match(from(), /^No test analysed: typical values\. E′ 5\.00 Mpsi, h_f 50\.0 ft/);
     await record(app, K.ds, { datumTvd: 9000 }); show(app, 4, 'dfit-leakoff');
-    const a = from().split('. Assumed: '); assert.match(a[0], /^From the test: closure, p_i/); assert.ok(!/E′|h_f|h_p|φ|c_t/.test(a[0]), a[0]); ['E′ 5 Mpsi', 'h_f 50 ft', 'h_p 40 ft', 'φ ', 'c_t ', 'reservoir μ '].forEach((x) => assert.includes(a[1], x));
+    const a = from().split('. Assumed: '); assert.match(a[0], /^From the test: closure, p_r 3,998 psia \(after-closure, low\), storage/); assert.ok(!/E′|h_f|h_p|φ|c_t/.test(a[0]), a[0]); ['E′ 5 Mpsi', 'h_f 50 ft', 'h_p 40 ft', 'φ ', 'c_t ', 'reservoir μ '].forEach((x) => assert.includes(a[1], x));
   } },
   { name: 'PN4 an old project keeps its match of the leak-off model as it was and says that it is from before the correction; a new match does not say it, also after a reload; changed inputs mark it', wp: WP, integration: true, timeoutMs: 180000, async run(app, assert, ctx) {
     const W = app.win; await example(app, 'reference'); show(app, 4, 'dfit-leakoff');
@@ -208,5 +229,81 @@ module.exports = [
     const D = W.PRiSM_dataset, n = Array.from(D.t).findIndex((x) => x > 2.5), cut = { t: J(D.t).slice(0, n), p: J(D.p).slice(0, n), q: J(D.q).slice(0, n), timeUnit: 'h', rateUnit: D.rateUnit, name: 'Cut' };
     W.PRiSM_commitDataset(app.toWin(cut), app.toWin({ source: 'paste' })); app.flush(300); W.PRiSM_dfit_ui.rebind(); app.flush(100); W.PRiSM_setWell(app.toWin({ phi: 0.06, ct: 1e-5, mu: 0.5 }), app.toWin({ source: 'user' })); await hand(6600);
     await match(app, 'full'); assert.match(lkCard(app), /These data do not determine the closure with this model: (its range is [\d,]+ psi wide|it has no range)\./);
+  } },
+  { name: 'PN12 p_r of the leak-off model: a p_i from after closure with a low label does not go before the typed one, the known k comes back; the line names the source', wp: WP, integration: true, timeoutMs: 180000, async run(app, assert, ctx) {
+    // 13.6 h of shut-in: too short, after closure reads 4,517 psia (true 4,200), label low
+    const W = app.win, set = W.PRiSM_dfit_ui.setInput; await record(app, pumped(app, [[15, 5]], 13.6).ds, R5_INPUTS, R5_WELL); const pi = run(app).aca.pi; assert.strictEqual(pi.label, 'low'); assert.near(pi.value, 4517, 5);
+    // nothing typed: the low one; then the prior gradient; then the typed p_i, which goes before both
+    assert.match(fromLine(app), /^From the test: closure, p_r 4,51\d psia \(after-closure, low\), E′/); set('priors.piGrad', 0.45); assert.includes(fromLine(app), 'p_r 4,275 psia (prior gradient)'); W.PRiSM_setWell(app.toWin({ pi: 4200 }), app.toWin({ source: 'user' })); app.flush(200);
+    assert.includes(fromLine(app), 'From the test: closure, p_r 4,200 psia (typed), E′, h_f, h_p, φ, c_t, reservoir μ, storage, leak-off, toughness (from the ISIP). Assumed: μ 1 cp.');
+    const lk = await match(app, 'falloff'); assert.strictEqual(lk.cfg.pr, 4200); assert.rel(lk.fit.params.k, R5.k, 0.05, 'it was 0.0042 md with 4,517 psia'); assert.ok(lk.fit.rmse < 5, 'the curve lies on the data, it left them by 25 psi: ' + lk.fit.rmse);
+    // 7.7 h: the engine has neither a line nor a bracket, the middle of its open range (3,058 psia) is no estimate: the water column. The same for the closure range of the example Contact
+    const b = ctx.loadApp(); await record(b, pumped(b, [[15, 5]], 7.7).ds, R5_INPUTS, R5_WELL); assert.near(run(b).aca.pi.value, 3058, 5); const line = fromLine(b); assert.near(0.052 * 8.43 * 9500, 4164, 1); assert.includes(line, 'Assumed: p_r 4,164 psia (hydrostatic), μ 1 cp.'); assert.ok(!/after-closure/.test(line), line);
+    b.win.PRiSM_setWell(b.toWin({ pi: 4200 }), b.toWin({ source: 'user' })); b.flush(200); assert.includes(fromLine(b), 'p_r 4,200 psia (typed)');
+    const d = ctx.loadApp(); await example(d, 'contact'); assert.match(run(d).aca.pi.reasons[0], /No p_i estimate is possible/); assert.includes(fromLine(d), 'Assumed: p_r 4,384 psia (hydrostatic), μ 1 cp.');
+    // one with the label medium goes first; the p_i of the built-in pressure example is nobody's
+    const c = ctx.loadApp(); await example(c, 'reference'); assert.includes(fromLine(c), 'p_r 4,496 psia (after-closure, medium)'); c.win.PRiSM_setWell(c.toWin({ pi: 4000 }), c.toWin({ source: 'user' })); c.flush(200); assert.includes(fromLine(c), 'p_r 4,496 psia (after-closure, medium)');
+  } },
+  { name: 'PN13 "What this test can tell": with the toughness and p_r held neither k nor closure is called determined, it names what they hold for; Full record determines them', wp: WP, integration: true, timeoutMs: 180000, async run(app, assert) {
+    await record(app, pumped(app, [[15, 5]], 13.6).ds, R5_INPUTS, R5_WELL); show(app, 4, 'dfit-leakoff'); assert.strictEqual(el(app, 'prism_dfit_lk_preset').value, 'falloff', 'the default'); let k = (await match(app, 'falloff')).fit.params.k, t = tellRows(app); const pr = Math.round(run(app).aca.pi.value).toLocaleString('en-US'); assert.match(pr, /^4,51\d$/);
+    assert.ok(k > 1.3 * R5.k, 'nothing typed, p_r 300 psi too high: k ' + k); ['k', 'Closure stress (psia)', 'Γ'].forEach((x) => assert.strictEqual(t[x].join(' | '), 'not tested | — | Holds only for p_r ' + pr + ' psia and the held toughness.')); assert.strictEqual(Object.keys(t).length, 3); const all = tellPart(app); assert.ok(!/determined/.test(all.split('Information')[0]), all.slice(0, 600)); assert.includes(all, 'Full record fits p_r and the toughness too.'); assert.includes(all, 'The k range holds only for p_r ' + pr + ' psia and the held toughness.');
+    const f = (await match(app, 'full')).fit; t = tellRows(app); assert.strictEqual(t.k[0] + ' ' + t['Closure stress (psia)'][0], 'determined determined'); assert.near(f.params.k, R5.k, parseFloat(t.k[1])); assert.near(f.params.sigmaC, R5.sigmaC, 1.5); assert.ok(!/Holds only|holds only/.test(tellPart(app)));
+  } },
+  { name: 'PN14 "What this test can tell" belongs to the inputs and the record of the match: other inputs or another record show the words of the card and no table', wp: WP, integration: true, timeoutMs: 240000, async run(app, assert) {
+    const W = app.win, set = W.PRiSM_dfit_ui.setInput; await example(app, 'reference'); await match(app, 'full'); const was = JSON.stringify(tellRows(app)); assert.match(was, /Closure stress is determined to ±3\d psi/);
+    set('rock.Ep', 8); set('rock.hf', 90); await analyse(app); assert.strictEqual(tellRows(app), null); assert.strictEqual(tellPart(app), '⚠ ' + CHANGED); show(app, 4, 'dfit-leakoff'); assert.includes(lkCard(app), CHANGED); assert.strictEqual(curve(app), CHANGED); assert.strictEqual(drawing(app), '');
+    set('rock.Ep', 5); set('rock.hf', 50); await analyse(app); assert.strictEqual(JSON.stringify(tellRows(app)), was, 'the same inputs again: the same match'); assert.strictEqual(curve(app).label, 'match p_w');
+    W.PRiSM_dfit_ui.loadDemo('conventional-radial'); app.flush(300); assert.includes(tellPart(app), OTHER); await analyse(app); assert.strictEqual(tellRows(app), null); assert.strictEqual(tellPart(app), '⚠ ' + OTHER);
+    show(app, 4, 'dfit-leakoff'); assert.includes(lkCard(app), OTHER); assert.strictEqual(fitTable(app), '', 'no values of another record'); assert.strictEqual(curve(app), OTHER); const rep = W.PRiSM_reportText(); assert.ok(!/^Leak-off model$/m.test(rep) && !/7,038/.test(rep)); assert.ok(!Array.from(W.PRiSM_modeExt.dfit.reportPlots).some((p) => p.title === 'Leak-off model'));
+  } },
+  { name: 'PN15 two tests, two matches: card, plots, drawing and report of each show its own; a match that ends after the test or the record was changed goes to its own test or nowhere', wp: WP, integration: true, timeoutMs: 240000, async run(app, assert) {
+    const W = app.win, U = W.PRiSM_dfit_ui, look = () => { show(app, 4, 'dfit-leakoff'); const c = curve(app), p = Array.from(W.PRiSM_modeExt.dfit.reportPlots).find((x) => x.title === 'Leak-off model'); return { table: fitTable(app), curve: c.y ? c.label + ' ' + c.y[c.y.length - 1].toFixed(2) : c, drawing: drawing(app), report: p ? curve(app, p.key).y.slice(-1)[0].toFixed(2) : 'none', part: (W.PRiSM_reportText().match(/^Closure stress \(psia\).*$/m) || ['none'])[0] }; };
+    await example(app, 'reference'); await match(app, 'full'); const one = look(); assert.match(one.table, /Closure stress \(psia\)7,038/); assert.match(one.curve, /^match p_w 4\d{3}\./); assert.match(one.part, /7,038/); assert.strictEqual(one.report, one.curve.split(' ').pop());
+    // a run of the sandbox: on the plot it is called model, the report keeps the match
+    app.input('prism_dfit_sb_V', '60'); app.click('prism_dfit_lk_sim'); app.flush(300); const sim = look(); assert.match(sim.curve, /^model p_w/); assert.strictEqual(sim.report, one.report); assert.ok(sim.drawing > one.drawing); app.input('prism_dfit_sb_V', ''); app.click('prism_dfit_lk_sim'); await match(app, 'full');
+    // the second test: nothing of the first one
+    W.PRiSM_dfit_addTest(app.toWin({})); app.flush(200); U.loadDemo('tight-linear'); app.flush(300); await analyse(app); assert.strictEqual(JSON.stringify(look()), JSON.stringify({ table: '', curve: NO_CURVE, drawing: '', report: 'none', part: 'none' })); assert.ok(!test(app).lk);
+    // its Fit is pressed, then the first test is opened while it runs
+    app.select('prism_dfit_lk_preset', 'full'); app.click('prism_dfit_lk_fit'); W.PRiSM_dfit_selectTest('t1'); app.flush(1); const T2 = W.PRiSM_state.dfit.tests[1]; await until(app, () => T2.lk); assert.near(T2.lk.fit.params.sigmaC, 7530, 60); assert.strictEqual(W.PRiSM_state.dfit.active, 't1'); await analyse(app); assert.strictEqual(JSON.stringify(look()), JSON.stringify(one), 'the first test shows its own match');
+    W.PRiSM_dfit_selectTest('t2'); app.flush(300); await analyse(app); const two = look(); assert.ok(two.table && two.table !== one.table && two.curve !== one.curve && two.drawing !== one.drawing && two.part !== one.part); assert.match(two.curve, /^match p_w/); assert.strictEqual(two.report, two.curve.split(' ').pop()); assert.near(run(app).consensus.value, 7530, 1);
+    // each curve lies on the record of its own test: the closures are 530 psi apart
+    const off = () => { const r = curve(app, 'dfitLkRes'), y = r.y.filter((v, i) => v !== null && r.x[i] > 1); return Math.sqrt(y.reduce((m, v) => m + v * v, 0) / y.length); }; assert.ok(off() < 100, 't2 ' + off()); W.PRiSM_dfit_selectTest('t1'); app.flush(300); assert.ok(off() < 100, 't1 ' + off());
+    // another record comes into the test while its match runs: that match is not stored
+    const T1 = test(app), old = T1.lk; show(app, 4, 'dfit-leakoff'); app.click('prism_dfit_lk_fit'); U.loadDemo('conventional-radial'); for (let i = 0; i < 60; i++) { app.flush(20); await new Promise((r) => setImmediate(r)); } assert.strictEqual(T1.lk, old); assert.includes(U.statusText(), 'The record changed while the match ran. Press Fit again.'); await analyse(app); const now = look(); assert.strictEqual(now.table + '|' + now.curve + '|' + now.drawing + '|' + now.report + '|' + now.part, '|' + OTHER + '||none|none');
+  } },
+  { name: 'PN16 the match pumps the rate steps of the record: three steps, up or down, give back the known k and closure within their own range', wp: WP, integration: true, timeoutMs: 240000, async run(app, assert, ctx) {
+    for (const steps of [[[5, 8], [5, 5], [5, 2]], [[5, 2], [5, 5], [5, 8]]]) {
+      const a = steps[0][1] === 8 ? app : ctx.loadApp(), name = steps.map((x) => x[1]).join('/'), K = pumped(a, steps, 78, 3); await record(a, K.ds, R5_INPUTS, R5_WELL); const lk = await match(a, 'full'), P = lk.fit.params, C = lk.fit.ci95Inflated, sch = J(lk.cfg.schedule);
+      assert.within(R5.k, C.k[0], C.k[1], name + ' k ' + P.k); assert.within(R5.sigmaC, C.sigmaC[0], C.sigmaC[1], name + ' closure ' + P.sigmaC); assert.rel(P.k, R5.k, 0.005); assert.near(P.sigmaC, R5.sigmaC, 1); assert.near(P.pr, R5.pr, 2);
+      assert.strictEqual(sch.map((x) => (x.t * 60).toFixed(1) + ' ' + x.q.toFixed(2)).join(', '), steps.map((x, i) => (5 * i).toFixed(1) + ' ' + x[1].toFixed(2)).join(', ') + ', 15.0 0.00'); assert.near(sch.slice(0, -1).reduce((v, x, i) => v + x.q * 60 * (sch[i + 1].t - x.t), 0), run(a).events.Vi, 1e-6, 'the volume of the record');
+      // the same start values on ten records that differ by their noise: the truth is inside the ranges of most (the grid of the match costs a part of the 95 %). As one rate of the same volume (until now): of none
+      const ev = run(a).events, one = Object.assign(J(lk.cfg), { schedule: J(ev.schedule).map((x) => ({ t: x.t - ev.schedule[0].t, q: x.q })) }), n = { k: 0, sigmaC: 0, one: 0 };
+      for (let i = 11; i <= 20; i++) {
+        const g = gauss(i), p = K.true.map((v) => v + 0.3 * g()), fit = (cfg, t0) => a.win.PRiSM_dfit_lkFit(a.toWin({ t: K.ds.t.map((x) => x - t0), p }), a.toWin(cfg), 'full', a.toWin({ seed: 1 })), inside = (f, k) => (f.ci95Inflated[k][0] <= R5[k] && R5[k] <= f.ci95Inflated[k][1] ? 1 : 0);
+        const f = fit(lk.cfg, 0.05); n.k += inside(f, 'k'); n.sigmaC += inside(f, 'sigmaC'); n.one += inside(fit(one, ev.schedule[0].t), 'k');
+      }
+      assert.ok(n.k >= 7 && n.sigmaC >= 7 && n.one === 0, name + ' ' + JSON.stringify(n));
+    }
+    // a meter that scatters by 3 % makes no steps of its own; a ramp of the last minute has at most 12, with its volume
+    const b = ctx.loadApp(), g = gauss(5), D = pumped(b, [[15, 5]], 20).ds; D.q = D.q.map((q, i) => (q ? q * (1 + 0.03 * g()) : 0)); await record(b, D, R5_INPUTS, R5_WELL); let lk = await match(b, 'full'); assert.strictEqual(lk.cfg.schedule.length, 2); assert.near(lk.cfg.schedule[0].q * 60 * lk.cfg.schedule[1].t, run(b).events.Vi, 1e-6);
+    const c = ctx.loadApp(), E = pumped(c, [[14, 5]].concat(Array.from({ length: 30 }, (x, i) => [1 / 30, 5 - i / 6])), 20).ds; await record(c, E, R5_INPUTS, R5_WELL); lk = await match(c, 'full'); assert.within(lk.cfg.schedule.length - 1, 6, 12); assert.near(J(lk.cfg.schedule).slice(0, -1).reduce((v, x, i) => v + x.q * 60 * (lk.cfg.schedule[i + 1].t - x.t), 0), run(c).events.Vi, 1e-6); assert.rel(lk.fit.params.k, R5.k, 0.02); assert.near(lk.fit.params.sigmaC, R5.sigmaC, 3);
+  } },
+  { name: 'PN17 the line of the card: typed rock and fluid count before the first Analyse, a default is assumed, a toughness at its limit says by how much the ISIP is missed, a gel says what the model leaves out', wp: WP, integration: true, timeoutMs: 240000, async run(app, assert, ctx) {
+    const W = app.win, set = W.PRiSM_dfit_ui.setInput; app.openPRiSM(); app.flush(100); W.PRiSM.setMode('dfit'); app.flush(100); assert.match(fromLine(app), /^No test analysed: typical values\. E′ 5\.00 Mpsi, h_f 50\.0 ft/); set('rock.Ep', 4); set('rock.hf', 60);
+    assert.match(fromLine(app), /^No test analysed\. From the inputs: E′, h_f\. Assumed: closure 7,000 psia, p_r 4,500 psia, h_p = h_f, μ 1 cp, φ 0\.0600, c_t .* storage .* leak-off .* toughness 14,000 psi·√in\.$/);
+    // the quick answers are those of this rock
+    const c = J(W.PRiSM_dfit_lkDefaults()); Object.assign(c, { Ep: 4e6, hf: 60, hp: 60, schedule: [{ t: 0, q: 5 }, { t: 25 / 5 / 60, q: 0 }], tEnd: 300 }); const q = W.PRiSM_dfit_lkQuick(app.toWin(c)); assert.includes(lkCard(app), 'xf (ft) ' + q.xf.toFixed(1)); assert.includes(lkCard(app), 'Closure time (h) ' + q.tc.toFixed(2)); assert.ok(Math.abs(q.xf - 133.8) > 30, 'not the typical 133.8 ft');
+    set('fluid.muCp', 3); W.PRiSM_setWell(app.toWin({ phi: 0.09, ct: 1.4e-5, mu: 0.4 }), app.toWin({ source: 'user' })); app.flush(200); assert.match(fromLine(app), /From the inputs: E′, h_f, μ, φ, c_t, reservoir μ\. Assumed: closure/);
+    // the reference example with 60 cp and 25 ft: no toughness gives its ISIP
+    const b = ctx.loadApp(); await example(b, 'reference'); assert.includes(fromLine(b), 'Assumed: μ 1 cp.'); b.win.PRiSM_dfit_ui.setInput('fluid.muCp', 60); b.win.PRiSM_dfit_ui.setInput('rock.hf', 25); await analyse(b); const m = /toughness 500 psi·√in, its lower limit: the ISIP of the model is (\d+) psi too high/.exec(fromLine(b)); assert.ok(m, fromLine(b)); assert.near(+m[1], 409, 3); assert.ok(!/from the ISIP/.test(fromLine(b)));
+    await match(b, 'falloff'); assert.includes(lkCard(b), 'the toughness was held at its limit, 500 psi·√in, p_r at 4,496 psia.');
+    b.win.PRiSM_dfit_ui.setInput('fluid.kind', 'gel'); b.win.PRiSM_dfit_ui.setInput('fluid.nPrime', 0.6); b.win.PRiSM_dfit_ui.setInput('fluid.muCp', 1); assert.includes(fromLine(b), 'n′ and K′ of the gel are not in this model: it pumps a fluid of 1 cp.');
+  } },
+  { name: 'PN18 the volume and rate typed in the sandbox belong to the test, not to the well; an old project gives them to the test that was open', wp: WP, integration: true, timeoutMs: 240000, async run(app, assert, ctx) {
+    const W = app.win, f = (a) => { show(a, 4, 'dfit-leakoff'); return ['V', 'q', 'tEnd'].map((k) => sb(a, k)).join(' '); }; await example(app, 'reference'); assert.strictEqual(f(app), '26.9 5 300'); app.input('prism_dfit_sb_V', '60'); app.input('prism_dfit_sb_q', '8'); app.click('prism_dfit_lk_sim'); app.flush(300); assert.strictEqual(f(app), '60 8 300');
+    W.PRiSM_dfit_addTest(app.toWin({})); app.flush(200); W.PRiSM_dfit_ui.loadDemo('tight-linear'); app.flush(300); await analyse(app); assert.strictEqual(f(app), '17.3 3.48 300', 'the second test has its own'); assert.ok(!('sandbox' in W.PRiSM_state.dfit)); W.PRiSM_dfit_selectTest('t1'); app.flush(300); assert.strictEqual(f(app), '60 8 300');
+    // stored by an earlier release beside the tests, test 2 was open
+    W.PRiSM_dfit_selectTest('t2'); app.flush(300); const d = W.PRiSM_state.dfit; Array.from(d.tests).forEach((t) => { delete t.sandbox; }); d.sandbox = app.toWin({ V: 40, q: 5, tEnd: 300 }); W.PRiSM_saveState(); app.flush(3000); const X = ctx.loadApp({ storage: app.storage }); X.openPRiSM(); X.flush(500); await analyse(X);
+    assert.strictEqual(f(X), '40 3.48 300', 'only the value that is not the typical one was typed'); assert.ok(!('sandbox' in X.win.PRiSM_state.dfit)); X.win.PRiSM_dfit_selectTest('t1'); X.flush(300); await analyse(X); assert.strictEqual(f(X), '26.9 5 300');
   } },
 ];
