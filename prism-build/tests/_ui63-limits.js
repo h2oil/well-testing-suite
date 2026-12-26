@@ -4,8 +4,7 @@
 //               'route/*' = the tabs a page still draws itself, when they are longer than the page as it opens. No limit with all folds open.
 //   known       findings a page may still have until it gets its new form, by kind, with their number: one more fails, and a lane takes the lines of its page out.
 //               Not listed here and never let through: a page too wide, a control outside its card, a number that does not fit its field, a title that is cut.
-//               'stretched' of prism and welldyn: these drawings keep the size of their first drawing when the window changes, in 6.2.1 too; 'covered' of prism:
-//               its summary bar at the foot of the phone page.
+//               'stretched' of welldyn: its drawings keep the size of their first drawing when the window changes, in 6.2.1 too
 //   firstField  presses of Tab from ? to the first field of a page
 //   tasks       clicks on the way to a thing
 'use strict';
@@ -119,10 +118,10 @@ module.exports = {
       integrity: { small: 139 },
       modbus: { small: 157 },
       oilipr: { small: 4 },
-      prism: { small: 70 },      // only parts of the kit on touch: strip cells 32 px, small tabs, switch and arrows 34 px
+      prism: { small: 5 },      // the buttons of the plot switch: 34 px in their box of 36 px
       proving: { small: 17 },
       prv: { small: 3 },
-      schematic: { small: 11 },
+      schematic: { small: 2 },      // Undo and × in the status line: 34 px in a line of 36 px
       sep: { small: 3 },
       sephand: { small: 3 },
       seprate: { small: 3 },
@@ -148,7 +147,7 @@ module.exports = {
     access: {
       integrity: { contrast: 6 },
       testlog: { contrast: 14 },
-      wellos: { contrast: 11 },
+      wellos: { contrast: 14 },
       wellperf: { contrast: 1 },
     },
     app: {},

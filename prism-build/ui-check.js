@@ -9,7 +9,7 @@
 //     hidden and the help open (when the new page has them); then the new project file in both. What stands on the page beside each field and in the
 //     results is compared too (`page`), as the report of some pages does not read all of it.
 //     A page with exports of its own (exports: ['pdf', …] in its case) gets the files compared too, line by line (ui-check-exports.js).
-//     Wanted differences stand in tests/_ui63-allowed.js with their reason. The old build of 6.3 is the page of release 6.2.1 (45ba272).
+//     Wanted differences stand in tests/_ui63-allowed.js with their reason. The old build of 6.4 is the page of release 6.3 (b7cae70).
 //   node prism-build/ui-check.js --write-order <route> --old <old html>
 //     Prints the table for moved fields, WTS_rpOrder[route], from the old page (3.15).
 //   node prism-build/ui-check.js --list            the pages

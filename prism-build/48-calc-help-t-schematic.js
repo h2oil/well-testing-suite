@@ -10,7 +10,7 @@ function sw(id, target, alt, caption, args, more, co, mask) { var o = { id: id, 
 function F(p, l) { return l.map(function (r) { var a = r.split('~'); return [a[1], p + a[0], '', a[2], a[3]].join('~'); }); }      // rows 'id~label~default~text'
 function flow(n) { return { kind: 'flow', name: n }; }      // done on the page by tests/_help63-keys.js
 var A1 = 'Load example well A-1: Save ▾, **Start…**, **Example wells**.', PH = 'A length marked ≈ is a placeholder: enter the real one.';
-return { guides: { schematic: { route: 'schematic', reviewed: 'v6.4', reviewedSrc: 'fe958754', units: 'dual',
+return { guides: { schematic: { route: 'schematic', reviewed: 'v6.4', reviewedSrc: '9306c909', units: 'dual',
 keywords: ['well schematic', 'wellbore diagram', 'completion', 'casing', 'tubing', 'tally', 'packer', 'test string', 'assembly'],
 purpose: 'Draws a well to depth from its casing, strings and tools, with a [[glossary#tally|tally]], checks, a drawing sheet and assembly records.',
 notDocumented: [['^wsb_d_s_d_', 'the other depths of the layout: explained as Conductor shoe'], ['^wsb_(d_(jt|tpl)$|w_(sv[pr]_|fp_|a_(sid|at)$|(l|ln|sf)_.*(name|note|phase|side|size)(_\\d+)?$))', 'names, notes and drawing details beside the rows of the topic; the paste boxes and the forms under Add have their own words'],

@@ -35,7 +35,7 @@ module.exports = {
     // a build-up of the closed form (k 85 md, S 6) with the wellbore radius left at its typical value
     ['build-up', BUILDUP], ['fit of the build-up', 'window.PRiSM_analyse();'], ['its last steps', 'void 0;'], ['net pay changed after the fit', 'window.PRiSM_setWell({ h: 84 }, { source: "user" });']] },
   // ── schematic (lane D): its own examples; the report of the well, once in the True view and once with a comma as the decimal mark ──
-  schematic: { skip: ['calc', 'example', 'second', 'edge'], own: [
+  schematic: { kit: true, skip: ['calc', 'example', 'second', 'edge'], own: [
     ['three strings and tubing', 'window.WTS_schem_page.load(window.WTS_schem_lib.SAMPLES.a1.build(), "t");'],
     ['test string', 'window.WTS_schem_page.load(window.WTS_schem_lib.SAMPLES.h8.build(), "t");'],
     ['string inside', 'window.WTS_schem_page.load(window.WTS_schem_lib.SAMPLES.i9.build(), "t");'],
