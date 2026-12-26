@@ -12418,7 +12418,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "choke": "res-d 1014 230 76e759f8,view-d 1280 800 729ca8f3,view-p 780 1688 4a2ec06c",
     "chokecnv": "view-d 1280 800 f59836f5,view-p 780 1688 52f4f65b",
     "chokeflow": "view-d 1280 800 856c503d,view-p 780 1688 ec000fd1",
-    "chokeperf": "res-d 509 98 e71da4d9,view-d 1280 800 6ed277f4,view-p 780 1688 02280f77",
+    "chokeperf": "res-d 509 98 e71da4d9,view-d 1280 800 6ed277f4,view-p 780 1688 ff7c3026",
     "clientinfo": "view-d 1280 800 75aff2cd,view-p 780 1688 5e8660a2",
     "complfluids": "res-d 479 148 19fd07b6,view-d 1280 800 b9435170,view-p 780 1688 0b2191c4",
     "course": "ex1-view-d 1280 800 d624d235,ex1-view-p 780 1688 a6ee127c,ex10-t202-d 296 542 048e4e41,ex11-ck102-d 296 542 092af0ef,ex11-ck2d-d 1012 558 5f265f58,ex2-ck101-d 296 542 b3f6bb1a,ex2-ck3d-d 1012 558 0569ea2c,ex4-alarms-d 376 542 c9e72122,ex4-scen-d 316 458 6c2f2e04,ex4-v101-d 296 542 03c19e7f,ex5-more-p 780 1688 8c717a35,ex5-reset-d 253 132 4aef7bc8,ex5-trends-d 1014 628 0c715b59,ex5-viewmenu-d 477 704 0663c1a2,ex6-events-d 376 542 8727175b,ex6-t301-d 296 542 db7d9e74,ex7-t201-d 296 542 2a201984,ex8-temp3d-d 1012 558 52215200,ex9-ds101-d 296 542 6fdc64fb",
@@ -12480,7 +12480,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 233;
-  M.bytes = 9019886;   // total size of the image files (the offline download label)
+  M.bytes = 9054770;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
