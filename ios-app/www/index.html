@@ -706,7 +706,7 @@
 .wts-tabs:not(.wts-tabs--sub)>.wts-tab[aria-selected=true]:focus-visible,.wts-seg:not(.wts-seg--in)>button[aria-checked=true]:focus-visible{outline-color:var(--on-accent)}
 .wts-tabs-n{display:none;position:sticky;right:0;flex:none;width:34px;margin-left:-34px;min-height:0;border:0;padding:0 7px 0 0;background:linear-gradient(90deg,transparent,var(--bg2) 50%);color:var(--text);font:inherit;font-size:17px;line-height:1;text-align:right;cursor:pointer}
 .wts-tabs-n.is-prev{right:auto;left:0;margin:0 -34px 0 0;padding:0 0 0 7px;text-align:left;background:linear-gradient(270deg,transparent,var(--bg2) 50%);z-index:1}
-.wts-tabs--sub>.wts-tabs-n,.hub-tabs>.wts-tabs-n{background:linear-gradient(90deg,transparent,var(--bg1) 50%)}.wts-tabs--sub>.wts-tabs-n.is-prev,.hub-tabs>.wts-tabs-n.is-prev{background:linear-gradient(270deg,transparent,var(--bg1) 50%)}
+.wts-tabs--sub>.wts-tabs-n,.hub-tabs>.wts-tabs-n{background:linear-gradient(90deg,transparent,var(--bg1) 50%)}.wts-tabs--sub>.wts-tabs-n.is-prev,.hub-tabs>.wts-tabs-n.is-prev{background:linear-gradient(270deg,transparent,var(--bg1) 50%)}.hub-tabs>.wts-tabs-n{box-shadow:16px 0 0 var(--bg1)}.hub-tabs>.wts-tabs-n.is-prev{box-shadow:-16px 0 0 var(--bg1)}   /* the arrow also covers the margin beside it */
 .has-next>.wts-tabs-n:not(.is-prev),.has-prev>.wts-tabs-n.is-prev{display:block}
 /* small tabs and the tools of the view on two lines, on one in a low window */
 .wts-row2{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 6px}.wts-row2>.wts-tabs--sub{flex:1 1 100%;margin:0}.wts-row2>*{flex-shrink:0}.wts-row2>.wts-tabs--sub{flex-shrink:1}
@@ -1311,6 +1311,8 @@ tr.wts-row-off{display:none}   /* a blank table row only: it is not in the repor
         /* 6.3 welldyn:START */
         /* 6.3 welldyn:END */
         /* 6.3 buildup:START */
+        /* the box Analysis settings covers the window: clear of the status bar, the notch side and the home bar */
+        html.ios-app #bu_card_set.is-open { --wts-it: env(safe-area-inset-top); --wts-ib: env(safe-area-inset-bottom); padding-left: max(16px, calc(8px + env(safe-area-inset-left))) !important; padding-right: max(16px, calc(8px + env(safe-area-inset-right))) !important; }
         /* 6.3 buildup:END */
         /* end of section 17 */
 
@@ -159925,7 +159927,7 @@ pipesz: {
             { label: 'k', value: _fin(f.k) ? fmt(f.k, 'permeability', 1) : '—', open: 'tests', title: last ? 'Permeability of ' + last.id : '' },
             { label: 'Status', value: _isStale ? 'Draft, stale' : stt === 'SIGNED' ? 'Signed off' : stt === 'CHANGED' ? 'Changed since' : 'Draft', st: stt === 'SIGNED' && !_isStale ? 'ok' : stt === 'CHANGED' ? 'warn' : null, open: 'review', title: stt === 'SIGNED' ? 'Signed off ' + String((_st.signoff && _st.signoff.at) || '').slice(0, 10) : 'Not signed off' }];
         if (n) L.splice(3, 0, { label: n + ' typical ' + (n === 1 ? 'value' : 'values'), value: def.map(function (k) { return TYP_SYM[k] || k; }).join(', '), st: 'warn', open: 'typical', title: 'Not typed by anybody: ' + def.map(function (k) { return DEFAULTED_NAMES[k] || k; }).join(', ') + '. Press to look at them.' });
-        L.push({ label: 'Baseline skin', value: bS !== null ? _nf(bS, 2) : '—', open: 'trend' }, { label: 'Confidence', value: cf, st: /^low/.test(cf) ? 'warn' : null, open: 'tests', title: last ? 'Label of ' + last.id : '' });
+        L.push({ label: 'Baseline skin', value: bS !== null ? _nf(bS, 2) : '—', open: 'trend', title: 'The skin the change is measured from' }, { label: 'Confidence', value: cf, st: /^low/.test(cf) ? 'warn' : null, open: 'tests', title: last ? 'Label of ' + last.id : '' });
         if (tr.onset && tr.onset.date) L.push({ label: 'Onset', value: String(tr.onset.date), open: 'trend', title: 'The day the skin began to rise' });
         L.forEach(function (x) { x.old = _isStale; if (_isStale && x.st === 'ok') x.st = null; });
         K.answers(host, L, function (o) { if (o === 'typical') _toTypical(); else _show(o); });
@@ -160156,7 +160158,7 @@ pipesz: {
         else {
             var charts = [], x = document.createElement('div'); x.innerHTML = _s4Html(sec, charts, true);
             old.parentNode.replaceChild(x.querySelector('.bu-grp') || x, old);
-            _folds(s4); _pickGroup(); _drawChartsAsync(charts);
+            _folds(s4); _pickGroup(); _drawChartsAsync(charts, true);
         }
         _tools(); _snap(); _flush();
         if (!(o && o.keep) && s4) { var row = s4.querySelector('tr[aria-selected=true]'); if (row && row.scrollIntoView && row.getClientRects().length && _view() === 'tests') row.scrollIntoView({ block: 'nearest' }); }
@@ -161382,16 +161384,19 @@ pipesz: {
         var f = { bu_ch_skin: _skinChart, bu_ch_k: _kChart, bu_ch_pi: _piChart, bu_ch_j: _jChart, bu_ch_pwf: _pwfChart, bu_ch_ov: _ovChart, bu_ch_rate: _rateChart }[String(c.id).toLowerCase()];
         if (f) f(cv, a); else if (c.block) _blockChart(cv, c.block);
     }
-    function _drawChartsAsync(list) {
-        var tok = ++_chartTok, i = 0, n = list.length;
+    // more: these charts first, then those that still wait (a test picked while the page was being drawn left the plots of the trend empty)
+    var _chartQ = [];
+    function _drawChartsAsync(list, more) {
+        var q = more ? list.concat(_chartQ.filter(function (c) { return !list.some(function (x) { return x.id === c.id; }); })) : list.slice(), tok = ++_chartTok, n = q.length;
+        _chartQ = q;
         if (!n) return;
         var job = {
             step: function () {
-                if (tok === _chartTok && i < n) { try { _drawOne(list[i]); } catch (e) { if (typeof console !== 'undefined' && console.error) console.error('[buildup] chart ' + list[i].id, e); } }
-                i++;
-                return { done: i >= n || tok !== _chartTok, progress: Math.min(1, i / n), label: 'Drawing charts' };
+                var c = tok === _chartTok ? q.shift() : null;
+                if (c) { try { _drawOne(c); } catch (e) { if (typeof console !== 'undefined' && console.error) console.error('[buildup] chart ' + c.id, e); } }
+                return { done: !q.length || tok !== _chartTok, progress: Math.min(1, 1 - q.length / n), label: 'Drawing charts' };
             },
-            result: function () { return null; }, cancel: function () { i = n; }
+            result: function () { return null; }, cancel: function () { /* what waits is drawn with the next call */ }
         };
         _drive(job, { shouldCancel: function () { return tok !== _chartTok || !_root(); } }).then(null, function () { /* superseded */ });
     }
@@ -230460,7 +230465,7 @@ Array.prototype.forEach.call(waiting, register);
     var EX_MORE = ['plan', 'integrity', 'wcd', 'cases', 'dyn'];      // records of the well before that no example has
     function _loadExample(k, btn) {
         var ex = EXAMPLES[k], Mm = G.WTS_wp_model, U = _kit(), was; if (!ex || !Mm) return;
-        var rec = typeof Mm.readRaw === 'function' ? (Mm.readRaw().rec || {}) : {}, more = EX_MORE.some(function (t) { var v = rec[t]; return Array.isArray(v) ? v.length : !!v; });      // a plan, limits, cases of this well: they are not part of the solve, so the key does not see them
+        var rec = typeof Mm.readRaw === 'function' ? (Mm.readRaw().rec || {}) : {}, more = EX_MORE.some(function (t) { var v = rec[t]; if (t === 'dyn') v = v && ((v.cases || []).length || v.res); return Array.isArray(v) ? v.length : !!v; });      // a plan, limits, cases of this well: they are not part of the solve, so the key does not see them (the scenario chosen in Well Dynamics alone is no work)
         var own = !_blank(ST.M || _read()) && (ST.exStudy !== _studySig() || ST.exKey !== _mkeyU(ST.M || _read()) || !!ST.svDraft || more);
         if (own && U && U.ask && btn) { var sp = btn.querySelector('span') || btn; if (U.ask(sp, 'Press again to replace this well')) return; }
         was = own ? _snap() : null;

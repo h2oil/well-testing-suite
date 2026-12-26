@@ -17,6 +17,7 @@
 //   BV17 one list of findings; the evidence of an answer; the mark after the sign-off; the settings are found while their box is closed
 //   BV18 an alert nobody could judge (trend off, no counted build-up) is no green "none" on the page, in the report or in the text for the assistant
 //   BV19 "Water column is condensed water" counts in the wet-gas rate (until 6.4 nothing read the tick); without the tick the inputs are what they were
+//   BV20 a test picked while the page is still being drawn: the plots of the trend are drawn all the same
 //   BV10 plots: round steps, whole skin numbers, legend above the plot, twice the pixels for the report
 'use strict';
 const WP = 'WP6V', J = (x) => JSON.parse(JSON.stringify(x));
@@ -178,6 +179,14 @@ module.exports = [
     // the words for the other two reasons, from the numbers of the engine
     const t = (o) => RV.notJudged(app.toWin(Object.assign({}, J(P(app).state().analysis), { trend: Object.assign({}, J(P(app).state().analysis.trend), o) })));
     assert.match(t({ enabled: false, disabledReason: 'No test is labelled medium or high, so there is no trend.' }), /^no build-up has a medium or high k\/S label$/); assert.match(t({ enabled: true, disabledReason: null, baseline: { S: null } }), /since the latest workover counts yet$/); assert.strictEqual(t({ enabled: true, disabledReason: null }), '');
+    quiet(app, assert);
+  } },
+  { name: 'BV20 a test picked while the page is still being drawn leaves no plot empty', wp: WP, timeoutMs: 120000, async run(app, assert) {
+    await analysed(app); const ids = ['bu_ch_skin', 'bu_ch_k', 'bu_ch_pi', 'bu_ch_ov', 'bu_ch_rate', 'bu_ch_ll', 'bu_ch_sl'], ink = () => ids.filter((id) => !(app.el(id) && app.el(id)._log && app.el(id)._log.length > 20));
+    assert.deepStrictEqual(ink(), [], 'all drawn after the analysis');
+    app.win.calcBuildup(); const cv = app.el('bu_ch_skin'); assert.ok(!cv._log || cv._log.length < 5, 'new, not drawn yet'); const ts = P(app).state().analysis.tests.filter((x) => x.status === 'interpreted'); app.el('bu_test_sel').value = ts[1].id; user(app, app.el('bu_test_sel'), 'change');
+    for (let k = 0; k < 40; k++) await app.flushAsync(20);
+    assert.strictEqual(app.el('bu_ch_skin'), cv, 'the trend was not made new by the pick'); assert.deepStrictEqual(ink(), [], 'every plot is drawn');
     quiet(app, assert);
   } },
   { name: 'BV19 the tick for condensed water reaches the rates: 7.4 Mscf per bbl in the wet-gas rate, nothing for a dry gas', wp: WP, timeoutMs: 120000, async run(app, assert) {

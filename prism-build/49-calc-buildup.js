@@ -658,7 +658,7 @@
             { label: 'k', value: _fin(f.k) ? fmt(f.k, 'permeability', 1) : '—', open: 'tests', title: last ? 'Permeability of ' + last.id : '' },
             { label: 'Status', value: _isStale ? 'Draft, stale' : stt === 'SIGNED' ? 'Signed off' : stt === 'CHANGED' ? 'Changed since' : 'Draft', st: stt === 'SIGNED' && !_isStale ? 'ok' : stt === 'CHANGED' ? 'warn' : null, open: 'review', title: stt === 'SIGNED' ? 'Signed off ' + String((_st.signoff && _st.signoff.at) || '').slice(0, 10) : 'Not signed off' }];
         if (n) L.splice(3, 0, { label: n + ' typical ' + (n === 1 ? 'value' : 'values'), value: def.map(function (k) { return TYP_SYM[k] || k; }).join(', '), st: 'warn', open: 'typical', title: 'Not typed by anybody: ' + def.map(function (k) { return DEFAULTED_NAMES[k] || k; }).join(', ') + '. Press to look at them.' });
-        L.push({ label: 'Baseline skin', value: bS !== null ? _nf(bS, 2) : '—', open: 'trend' }, { label: 'Confidence', value: cf, st: /^low/.test(cf) ? 'warn' : null, open: 'tests', title: last ? 'Label of ' + last.id : '' });
+        L.push({ label: 'Baseline skin', value: bS !== null ? _nf(bS, 2) : '—', open: 'trend', title: 'The skin the change is measured from' }, { label: 'Confidence', value: cf, st: /^low/.test(cf) ? 'warn' : null, open: 'tests', title: last ? 'Label of ' + last.id : '' });
         if (tr.onset && tr.onset.date) L.push({ label: 'Onset', value: String(tr.onset.date), open: 'trend', title: 'The day the skin began to rise' });
         L.forEach(function (x) { x.old = _isStale; if (_isStale && x.st === 'ok') x.st = null; });
         K.answers(host, L, function (o) { if (o === 'typical') _toTypical(); else _show(o); });
@@ -889,7 +889,7 @@
         else {
             var charts = [], x = document.createElement('div'); x.innerHTML = _s4Html(sec, charts, true);
             old.parentNode.replaceChild(x.querySelector('.bu-grp') || x, old);
-            _folds(s4); _pickGroup(); _drawChartsAsync(charts);
+            _folds(s4); _pickGroup(); _drawChartsAsync(charts, true);
         }
         _tools(); _snap(); _flush();
         if (!(o && o.keep) && s4) { var row = s4.querySelector('tr[aria-selected=true]'); if (row && row.scrollIntoView && row.getClientRects().length && _view() === 'tests') row.scrollIntoView({ block: 'nearest' }); }
@@ -2115,16 +2115,19 @@
         var f = { bu_ch_skin: _skinChart, bu_ch_k: _kChart, bu_ch_pi: _piChart, bu_ch_j: _jChart, bu_ch_pwf: _pwfChart, bu_ch_ov: _ovChart, bu_ch_rate: _rateChart }[String(c.id).toLowerCase()];
         if (f) f(cv, a); else if (c.block) _blockChart(cv, c.block);
     }
-    function _drawChartsAsync(list) {
-        var tok = ++_chartTok, i = 0, n = list.length;
+    // more: these charts first, then those that still wait (a test picked while the page was being drawn left the plots of the trend empty)
+    var _chartQ = [];
+    function _drawChartsAsync(list, more) {
+        var q = more ? list.concat(_chartQ.filter(function (c) { return !list.some(function (x) { return x.id === c.id; }); })) : list.slice(), tok = ++_chartTok, n = q.length;
+        _chartQ = q;
         if (!n) return;
         var job = {
             step: function () {
-                if (tok === _chartTok && i < n) { try { _drawOne(list[i]); } catch (e) { if (typeof console !== 'undefined' && console.error) console.error('[buildup] chart ' + list[i].id, e); } }
-                i++;
-                return { done: i >= n || tok !== _chartTok, progress: Math.min(1, i / n), label: 'Drawing charts' };
+                var c = tok === _chartTok ? q.shift() : null;
+                if (c) { try { _drawOne(c); } catch (e) { if (typeof console !== 'undefined' && console.error) console.error('[buildup] chart ' + c.id, e); } }
+                return { done: !q.length || tok !== _chartTok, progress: Math.min(1, 1 - q.length / n), label: 'Drawing charts' };
             },
-            result: function () { return null; }, cancel: function () { i = n; }
+            result: function () { return null; }, cancel: function () { /* what waits is drawn with the next call */ }
         };
         _drive(job, { shouldCancel: function () { return tok !== _chartTok || !_root(); } }).then(null, function () { /* superseded */ });
     }
