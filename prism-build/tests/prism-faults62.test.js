@@ -30,7 +30,7 @@ function load(app, text) {
   app.openPRiSM(); app.gotoTab(1); app.flush(100);
   app.input('prism_data_paste', text); app.click('prism_data_parse'); app.flush(800);
 }
-const plain = (h) => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const plain = (h) => String(h || '').replace(/<sub>([^<]*)<\/sub>/g, '_$1').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const text = (app, id) => { const e = app.document.getElementById(id); return e ? plain(e.innerHTML) : ''; };
 const rail = (app) => { app.flush(800); return text(app, 'prism_rail'); };
 const ev = (app, el, type, x) => el.dispatchEvent(Object.assign(new app.win.Event(type, { bubbles: true }), x || {}));
@@ -60,7 +60,8 @@ module.exports = [
       near(assert, sl.k, K, 0.02, 'drawdown k'); near(assert, sl.S, S, 0.04, 'drawdown S');
       assert(sl.window.t1 <= TP + 1e-9, 'the window lies inside the drawdown');
       const r = rail(app);
-      assert(/#1 Drawdown/.test(r) && /Straight line · MDH/.test(r) && !/HORNER/.test(r), r);
+      const per = app.document.querySelector('#prism_strip select');      // 6.4: the strip names the period, the head of the rail the method
+      assert(/^#1 drawdown/i.test(per.options[per.selectedIndex].textContent) && /Line \(MDH\)/.test(r) && !/Horner/i.test(r), r + ' · ' + per.innerHTML);
       const t0 = app.document.getElementById('prism_sl_t0');
       assert(!t0 || t0.value === '', 'the window typed for the other period is cleared');
       // a fit of the build-up is marked while the drawdown is shown
@@ -100,7 +101,7 @@ module.exports = [
       app.flush(800);
       const sl = W.PRiSM_state.semilog;
       assert.strictEqual(sl.testType, 'buildup'); assert.strictEqual(sl.method, 'horner'); near(assert, sl.k, K, 0.02, 'k');
-      const r = rail(app), k = /HORNER .*? k ([\d.]+) md/.exec(r);
+      const r = rail(app), k = /Line \(Horner\).*? k md ([\d.]+)/.exec(r);
       const rep = W.PRiSM_reportData();
       assert(k, r); near(assert, +k[1], K, 0.02, 'k on the rail'); near(assert, rep.semilog.k, sl.k, 1e-9, 'the same line in the report'); near(assert, rep.res.k, K, 0.02, 'report k before a fit');
       const n = seen.length; rate(app, 0, 'q', '1450');
@@ -140,7 +141,7 @@ module.exports = [
       fitted(W);
       const sl = W.PRiSM_state.semilog;
       near(assert, sl.dpS, dpS, 0.04, 'ΔpS'); near(assert, sl.FE, fe, 0.04, 'FE'); near(assert, sl.J, Q / dd, 0.02, 'J');
-      r = rail(app); assert(/Δp_skin \d/.test(r) && /FE 0\.\d/.test(r) && / J \d/.test(r) && !/enter h/.test(r), r);
+      r = rail(app); assert(/Δp_skin psi \d/.test(r) && /FE 0\.\d/.test(r) && / J STB\/d\/psi \d/.test(r) && !/enter h/.test(r), r);
       d = W.PRiSM_reportData(); near(assert, d.skin.FE, fe, 0.02, 'report FE'); assert(!/default/.test(d.results.filter((q) => q.key === 'k')[0].note));
     },
   },
@@ -216,14 +217,14 @@ module.exports = [
       const a = x('dfitStepDown'); assert(/^\[\d/.test(a), a); assert.strictEqual(x('dfitStepDown'), a); assert.strictEqual(x('dfitStepDown'), a);
       run.events.steps = [1, 2, 3, 4, 5].map((q, i) => ({ dir: 'up', q: q, t0: i * 0.1, t1: i * 0.1 + 0.1, pSettled: 5000 + 300 * q, n: 20 }));
       const u = x('dfitStepRate'); assert.strictEqual(x('dfitStepRate'), u, 'step-rate, second call'); assert(!/Cannot read/.test(u), u);
-      const want = ['', 'dfit', 'dfit-closure', 'dfit-closure', 'dfit-aca', 'dfit-report'];
-      const D = W.WTS_help.dock;                       // 6.3: the ? button opens the panel beside the page; it follows the step and the mode
+      const want = ['', 'dfit-data', 'dfit-closure', 'dfit-closure', 'dfit-aca', 'dfit-report'];
+      const D = W.WTS_help.dock;                       // 6.3: the ? button opens the panel beside the page; it follows the step and the mode. 6.4: the topic of the step
       for (let s = 1; s <= 5; s++) {
         W.PRiSM_gotoStep(s); app.flush(100); if (s === 1) app.click('pgHelpBtn'); app.flush(100);
         assert.strictEqual(D.isOpen() && D.topic(), 'prism:' + want[s], 'step ' + s);
       }
       D.close(); W.PRiSM.setMode('transient'); W.PRiSM_gotoStep(2); app.flush(100); app.click('pgHelpBtn'); app.flush(100);
-      assert.strictEqual(D.topic(), 'prism:step-2');
+      assert.strictEqual(D.topic(), 'prism:periods');
     },
   },
   {
@@ -238,7 +239,7 @@ module.exports = [
       assert(!/no pressure column|Defaulted inputs|Missing inputs/.test(rail(app)), rail(app));
       W.PRiSM_analyse({}); await app.flushAsync(6000);
       const r = rail(app);
-      assert(/EUR [\d,]+ STB/.test(r) && !/no pressure column|Defaulted inputs/.test(r), r);
+      assert(/EUR STB [\d,]+/.test(r) && !/no pressure column|Defaulted inputs/.test(r), r);
     },
   },
   {
@@ -284,12 +285,12 @@ module.exports = [
     },
   },
   {
-    name: 'PF11 (P10, P14) style rules: the fit-window labels stay in a row beside the decline panel styles; step ④ tabs are never narrower than a word',
+    name: 'PF11 (P10, P14) style rules: the fit-window labels stay in a row beside the decline panel styles; the small tabs of a step never break a word',
     wp: 'WPF62P',
     run(app, assert) {
       load(app, record(true)); app.win.PRiSM_gotoStep(4, { tab: 6 }); app.flush(500);
       const css = Array.from(app.document.querySelectorAll('style')).map((s) => s.textContent).join('\n');
-      assert(/\.prism-w7 \.prism-field\{[^}]*flex-direction:row/.test(css)); assert(/\.prism-subtabs \.tab-btn\{min-width:min-content/.test(css));
+      assert(/\.prism-w7 \.prism-field\{[^}]*flex-direction:row/.test(css)); assert(/\.wts-tab\{[^}]*white-space:nowrap/.test(css.replace(/\s*([{};:])\s*/g, '$1')), 'the kit tab (6.4: the wide model tabs are gone)');
     },
   },
   // ── second round: findings of the review of this lane ──
@@ -310,7 +311,7 @@ module.exports = [
         b.openPRiSM(); await settle(b, 30);
         const sl = b.win.PRiSM_state.semilog;
         ['method', 'k', 'S', 'FE', 'J', 'pStar'].forEach((k) => assert.strictEqual(sl[k], was[k], k + ' after the reload'));
-        assert(/Straight line · HORNER/.test(rail(b)) && /FE 0\.57/.test(rail(b)), rail(b));
+        assert(/Line \(Horner\)/.test(rail(b)) && /FE 0\.57/.test(rail(b)), rail(b));
         assert(/horner/i.test(b.win.PRiSM_reportData().semilog.method));
         b.win.PRiSM_state.activePeriod = 1; b.win.PRiSM_saveState(); await settle(b, 30);
         const c = b.reload();
@@ -439,7 +440,7 @@ module.exports = [
       names.forEach((n) => assert(x.indexOf('name="' + n + '">' + W.PRiSM_state.semilog[n] + '<') > 0, n)); assert(!/needs/.test(x));
       load(app, record(false)); W.PRiSM_pvt = W.PRiSM_pvt_defaults(); W.PRiSM_pvt_compute(); W.PRiSM_semilogAnalysis(null, null, {}); assert(/Δp_skin, FE, J — enter/.test(rail(app)), rail(app));
       W.PRiSM_state.semilog.indicative = true; W.PRiSM_renderRail(); const r = text(app, 'prism_rail');
-      assert(/Note indicative/.test(r) && !/Δp_skin, FE, J — enter/.test(r), r);
+      assert(/Indicative: see the checks/.test(r) && !/Δp_skin, FE, J — enter/.test(r), r);
     },
   },
   {

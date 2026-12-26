@@ -774,7 +774,9 @@ module.exports = [
       const inCatalogue = w.PRiSM_listTools().some((t) => t.fn === 'PRiSM_renderSkinCheckPanel' && t.group !== 'More');
       assert.strictEqual(typeof w.PRiSM_renderSkinCheckPanel === 'function', inCatalogue, 'export follows the catalogue');
       w.PRiSM_openTools(mine[0].id);
-      assert(app.el('prism_tools_panel').querySelector('#prism_skc_root'), 'the drawer shows the card');
+      app.flush(300);
+      const v = w.PRiSM_currentView();      // 6.4: the card has a small tab of its own on step 4, the search of the drawer jumps there
+      assert.strictEqual(w.PRiSM_currentStep() + ':' + ((v && v.id) || v), '4:skin'); assert(app.el('prism_skc_root'), 'the card stands on step 4');
       w.PRiSM_closeTools();
     },
   },
@@ -807,7 +809,7 @@ module.exports = [
       ['Automatic IARF window (L = 0.1 cycle)', 'Straight line through the window', 'Line vs match', 'Line vs derivative plateau (sanity check)',
        'Skin uncertainty S_err', 'Input sensitivity (analytic)', 'Confidence', 'Calibrated on build-ups; indicative for drawdowns.',
        'Δp skin', 'Flow efficiency', 'PI ratio', 'Mechanical skin', 'Expected IARF reach', 'Run C-held refits',
-       'Use this window in the straight-line panel'].forEach((s) => assert.includes(html, s));
+       'Use this window for the straight line'].forEach((s) => assert.includes(html, s));
       assert(!BAD_TEXT.test(body.textContent), 'no null/NaN/undefined text: ' + (body.textContent.match(BAD_TEXT) || [])[0]);
       // The spec handed to the engine: build-up, PRiSM's own C2 data, measured/tabled rate with R3/R4 'n/a'.
       if (eng.stubbed) {
@@ -1084,7 +1086,9 @@ module.exports = [
       const titles = tools.map((t) => t.title.toLowerCase());
       assert.strictEqual(new Set(titles).size, titles.length, 'no duplicate titles');
       w.PRiSM_openTools(mine[0].id);
-      assert(app.el('prism_tools_panel').querySelector('#prism_skc_root'), 'the drawer shows the card');
+      app.flush(300);
+      const v = w.PRiSM_currentView();      // 6.4: the card has a small tab of its own on step 4, the search of the drawer jumps there
+      assert.strictEqual(w.PRiSM_currentStep() + ':' + ((v && v.id) || v), '4:skin'); assert(app.el('prism_skc_root'), 'the card stands on step 4');
       w.PRiSM_closeTools();
     },
   },

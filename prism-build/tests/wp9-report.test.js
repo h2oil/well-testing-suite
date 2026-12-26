@@ -147,7 +147,7 @@ module.exports = [
       assert.ok(Math.sqrt(ss / n) < 1, 'RMS residual ' + Math.sqrt(ss / n));
       assert.ok(r.rows.every((row) => row[2] === 850), 'q column filled');
       app.renderTab(7);
-      app.click('prism_report_csv');
+      app.win.PRiSM_headerRows().find((r) => r.id === 'csv').run();      // 6.4: PDF ▾ of the header (was a button of step ⑤)
       const d = app.downloads[app.downloads.length - 1];
       assert.ok(d && /\.csv$/.test(d.filename), 'csv downloaded');
       assert.equal(d.content.split('\n')[0], lines[0]);
@@ -182,7 +182,7 @@ module.exports = [
       setSemilog(app);
       app.renderTab(7);
       const before = app.opened.length;
-      app.click('prism_report_pdf');
+      app.win.PRiSM_headerRows().find((r) => r.id === 'pdf').run();
       assert.equal(app.opened.length, before + 1, 'one print window opened');
       const html = app.opened[app.opened.length - 1].html();
       assert.includes(html, 'Engineering calculation report');   // host cover

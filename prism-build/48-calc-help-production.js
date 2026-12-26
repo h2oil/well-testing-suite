@@ -4,7 +4,7 @@
 var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
-G.WTS_helpContent.factories.push({ group: 'production', routes: ['prism', 'wellperf', 'welldyn', 'gasdeliv', 'oilipr', 'gaslift', 'buildup'], build: function () {
+G.WTS_helpContent.factories.push({ group: 'production', routes: ['wellperf', 'welldyn', 'gasdeliv', 'oilipr', 'gaslift', 'buildup'], build: function () {
 var V = 'v3.3.2', NC = 'the Calculate button';
 function sel(n, s) { return { sel: s, n: n }; }
 function inp(label, id, def, text) { var o = { label: label }; if (id) o.id = id; if (def) o.def = def; if (text) o.text = text; return o; }
@@ -18,90 +18,6 @@ function res(target, alt, caption, co, setup) { var o = { id: 'res', view: 'desk
 function crop(id, target, alt, caption, co) { return { id: id, view: 'desktop', target: target, alt: alt, caption: caption, callouts: co }; }
 function open(t) { return { t: 'Select **' + t + '** in **Production & Reservoir**.', shot: 'view' }; }
 function hub(t) { return { t: 'Open the **Well Performance** hub in **Production & Reservoir**, then the **' + t + '** tab.', shot: 'view' }; }
-
-function df(id, t, c, n, more) {
-  return { id: id, view: 'desktop', target: t, alt: c, caption: c,
-    setup: [{ action: 'prismDfit' }].concat(n ? [{ action: 'prismStep', args: n }, { scroll: t }] : [], more || []) };
-}
-var prism = {
-  route: 'prism', reviewed: 'v6.1', reviewedSrc: 'b44857c7', units: 'field',
-  keywords: ['well test analysis', 'pressure transient', 'PTA', 'derivative', 'skin', 'DFIT'],
-  purpose: 'Interprets a pressure test: load the data, pick the period, read the derivative, fit a model, report k, [[glossary#skin|skin]] and storage.',
-  what: ['Five steps, ① Data to ⑤ Report, in the step bar.',
-  'The results rail shows the latest fit and straight line. **Tools** holds the specialist panels.'],
-  when: ['After a build-up, drawdown, injection or fall-off test.', 'To check for damage before or after a stimulation.', 'With rate-only data, for decline analysis and EUR.',
-  'After a [[glossary#dfit|DFIT]] ([[prism#dfit|DFIT mode]]).'],
-  steps: [open('PRiSM — Well Test Analysis'),
-  { t: 'Select **Try demo data** ① or **Load data**.', shot: 'load' },
-  'Fill in **Well & Test**: test type, rate, h, φ, B, μ, ct and rw.',
-  { t: 'Select **▶ Analyse** ②: PRiSM picks the period, fits a model, fills the rail ③.', shot: 'rail' },
-  'Check each step with the step bar ④: [[prism#step-2|Flow periods]], [[prism#step-3|Diagnose]], [[prism#step-4|Model & fit]].',
-  'Open **Report** (⑤) to export the results.'],
-  outputs: [o('k, kh', 'Permeability (md), flow capacity (md·ft), 95 % range.'),
-  o('Skin S', 'Positive: damage; negative: stimulation. With Δp_skin, FE and DR.'),
-  o('C, C_D', 'Wellbore storage (bbl/psi) and C_D.'),
-  o('r_inv', 'How far the test saw.'),
-  o('Straight line', 'Semilog m, k and S (MDH, Horner or superposition): checks the model.')],
-  example: { title: 'The demo drawdown', setup: ['**Try demo data** (55 points, 850 STB/d, pi 4,200 psia, h 35 ft), then **▶ Analyse**.'],
-  result: ['Homogeneous, ✓ converged, R² 1.00000: k 45.0 md, S +2.50, C 8.47e-4 bbl/psi, r_inv 1,549 ft.', 'Straight line (MDH): m 121 psi/cycle, k 45.0 md, S +2.49, FE 0.76.'],
-  check: { kind: 'manual', reason: 'PRiSM fit: ▶ Analyse runs asynchronously; read from the page with the demo data' } },
-  tips: ['Run ▶ Analyse, then refine the period, window and model.', 'If line and model differ by over 5 % in k, check the [[glossary#iarf|IARF]] window.'],
-  pitfalls: ['A field marked **sample** holds a demo value: enter yours.'],
-  verdicts: [vd('✓', '✓', 'Step-bar tick: the step has what it needs.')],
-  refs: [rf('Bourdet (1989, 2002)', 'derivative and models'), rf('Agarwal, Al-Hussainy and Ramey (1970)', 'storage and skin'), rf('Horner (1951)', 'semilog lines')],
-  related: ['buildup', 'oilipr', 'gasdeliv', 'historian'],
-  boldExempt: ['Use all data', 'Crop data…', 'Plot', 'Straight-line analysis & skin', 'Model library', 'Find best models', 'Run regression', 'Export PDF'],
-  notDocumented: [{ pattern: '^prism_(step_|undo|redo|export|tools|analyse|testtype|panel_|rail_)', why: 'header, step bar, card heads, rail' },
-  { pattern: '^prism_(data_(file|paste|clear)|rateonly|sheet|mapcol|map_reset|unit_|rate_phase|clean_|mrate|crop_[it]|crop_reset)', why: 'step-1 loader, mapping, cleanup, crop' },
-  { pattern: '^prism_well_', why: 'Well & Test rows (label in a badge span)' },
-  { pattern: '^prism_ft_', why: 'step-1 gauge and event rows' }],
-  shots: [view('PRiSM with the demo data, step ① Data', [sel(2, '#prism_analyse_btn'), sel(4, '#prism_step_btn_1')]),
-  crop('load', '#prism_load_card', 'Load Data card, step ①', 'Load Data', [sel(1, '#prism_data_demo')]),
-  { id: 'rail', view: 'desktop', target: '#prism_rail', alt: 'Results rail after Analyse: k, skin, storage, straight line', caption: 'The results rail after ▶ Analyse',
-    setup: [{ action: 'prismAnalyse' }], callouts: [sel(3, '#prism_rail')] },
-  { id: 'tools', view: 'desktop', target: 'viewport', alt: 'The Tools drawer', caption: 'The Tools drawer',
-    setup: [{ click: '#prism_tools_btn' }, { waitFor: '#prism_tools_drawer' }] },
-  df('dfit-tri', '#prism_panel_1_dfit-triage', 'Test triage', 1), df('dfit-board', '#prism_panel_2_dfit-board', 'Closure consensus', 3),
-  df('dfit-aca', '#prism_dfit_cv_dfitAcaLogLog', 'After-closure log-log, step ④', 4), df('dfit-plan', '#prism_dfit_design_head', 'DFIT designer (pre-job): the design and its shut-in verdict', 0, [{ click: '#prism_tools_btn' },
-    { click: '[data-tool="dfit-designer"]' }, { click: '#prism_dfit_design_go' }, { waitFor: '#prism_dfit_design_head' }])],
-  parts: [
-  { id: 'step-1', title: '① Data', what: ['Load the record, check how it was read, enter the well and fluid.'],
-    steps: ['Select **Load data** (file or paste) or **Try demo data**. A unit that older releases do not know is kept as converted numbers in the box.', 'Check **Column Mapping** and **Units**, then **Apply mapping**. The unit is read from the heading; one that is not known is asked for, and **Analyse** waits. A pressure without a or g is taken as absolute, no unit as psia: the page says so, with “Read as gauge”.',
-      'Drop bad points with **Cleanup** or **Crop & trim the record**.', 'Fill **Well & Test**; **Estimate from PVT…** gives B, μ, ct.',
-      'Fill the **Gauge register** and the **Sequence of events**.'],
-    inputs: [inp('Test type', null, 'Drawdown (demo)', 'Or Buildup, Injection, Falloff, Auto-detect.'), inp('Rate q', null, null, 'STB/d or Mscf/d; can come from the data.'),
-      inp('h, φ, rw, B, μ, ct', null, null, 'ft, fraction, ft, RB/STB, cp, 1/psi.'), inp('pi, tp, shut-in time, pwf at shut-in', null, null, 'Build-ups: from the data if blank.'),
-      inp('Try demo data', 'prism_data_demo'), inp('Load data', 'prism_data_parse', null, 'File or pasted text.'), inp('Apply mapping', 'prism_map_apply'),
-      inp('Confirm crop', 'prism_crop_apply'), inp('Gauge register', null, null, 'Serial, type, range, resolution, accuracy, calibration, depth.'),
-      inp('Sequence of events', null, null, 'Opens, shut-ins, rate changes, notes.')] },
-  { id: 'step-2', title: '② Flow periods', what: ['One band per flow period; the selected one is analysed.'],
-    steps: ['Pick a period band or row.', 'Select **Use all data** to clear it, or **Crop data…** to trim.', 'Leave t_p blank to use the rate history.'],
-    tips: ['After several rates, enter them in **Multi-Rate History (optional)** on step ①.'] },
-  { id: 'step-3', title: '③ Diagnose', what: ['Δp and the Bourdet derivative. Flat: radial flow (IARF). Unit slope: storage. Half slope: linear flow.'],
-    steps: ['Choose the plot in **Plot**: log-log, MDH, Horner, history and more.', 'In **Straight-line analysis & skin**, run the line and read k and S; Δp_skin, FE and J show once their inputs are entered.', 'Line tools pick a plateau, slope or boundary.'],
-    verdicts: [{ mark: '✓', text: 'Derivative-plateau check: the line and the derivative level agree.' }, { mark: '⚠', text: 'No unit-slope points: C is not determined from the data.' }] },
-  { id: 'step-4', title: '④ Model & fit', what: ['**Model** (46 models), **Parameters**, **Type-curve match** and **Regression** (fit with 95 % ranges).'],
-    steps: ['In **Model library** select **Find best models**, or pick one.', 'Set start values in **Parameters**; fix what you know.', 'Select **Run regression**; read R², ΔAIC and the Skin check card.'],
-    verdicts: [{ mark: '✓', text: 'converged: the fit settled.' }], tips: ['Prefer the simplest model; ΔAIC below about 2 does not separate two.'] },
-  { id: 'step-5', title: '⑤ Report', what: ['Summary, results with source and 95 % range, plots, skin check.'],
-    steps: ['Fit a model on step ④; without a fit the report gives the straight line. Rates or inputs changed: fit again.', 'Select **Export PDF**, or export CSV or XML.', 'Client and well names come from [[clientinfo]].'] },
-  { id: 'tools', title: 'Tools drawer', what: ['PVT, tide, datasets, deconvolution, gas m(p), deliverability, rate-transient, plot tools, decline, saved fits.'],
-    steps: ['Select **Tools**, then a panel; it opens on its own step.', 'Use deconvolution for multi-rate data.', 'Save and compare fits in the fit workspace.'] },
-  { id: 'dfit', title: 'DFIT mode', what: ['Fracture injection falloff: [[glossary#isip|ISIP]], [[glossary#closure|closure]], [[glossary#netp|net pressure]], [[glossary#fluideff|fluid efficiency]], leak-off, p_i and k. Field units only.'],
-    steps: ['Select Test **DFIT (fracture injection)**.', 'Load demo DFIT fills the well and analyses at once. Or load your record (rate in bbl/min), enter the datum TVD and wellbore, tick psig channels and select ▶ Analyse DFIT.',
-      { t: 'Read the triage checks, re-pump verdict and grade A–D (provisional).', shot: 'dfit-tri' }, 'A blunder card: Apply fix or It is real (logged).'],
-    example: { title: 'Reference demo', result: ['ISIP 7,599 psia; closure 7,003 psia (0.700 psi/ft, high, calibrated); pn 596 psi; η 0.898; p_i 4,496 psia [4,491–4,721] (medium, provisional); grade B, provisional.'],
-      check: { kind: 'manual', reason: 'asynchronous DFIT run' } },
-    refs: [rf('Nolte (1979), SPE 8341'), rf('Barree, Barree and Craig (2009), SPE 107877'), rf('Nolte, Maniere and Owens (1997), SPE 38676')] },
-  { id: 'dfit-closure', title: 'DFIT ② ISIP & friction, ③ Pre-closure', what: ['ISIP from wave, falloff and step-down. Closure from every method, in [[glossary#family|families]] F0–F4: one value within τ, else a range with both ends carried. Calibrated closure labels show a hit rate; rest provisional.'],
-    steps: [{ t: 'Read the closure board: strip, label, methods, Why, stability.', shot: 'dfit-board' }, 'The [[glossary#gfunction|G-function]] plot opens on closure (Reset view: all).', 'A pick under the frictional limit is vetoed.',
-      'Override with Use another value and a reason.', 'Read the provisional leak-off type ([[glossary#pdl|PDL]]…), η, pn, [[glossary#rvis|R_vis]], CL, geometry, what-if.'] },
-  { id: 'dfit-aca', title: 'DFIT ④ After closure & model', what: ['[[glossary#aca|After-closure]] p_i with bracket; kh/μ or k bounds; leak check.'],
-    steps: [{ t: 'Set the origin; read the log-log, F_L, F_R and [[glossary#impulse|impulse]] plots.', shot: 'dfit-aca' }, 'Tab Leak-off model: Simulate in the sandbox, or History match, Fit.',
-      'Tab Uncertainty: P10/P50/P90 of each output.', 'Tab What this test can tell (after a fit).'] },
-  { id: 'dfit-report', title: 'DFIT ⑤ Report, Tools', what: ['PDF, picks, frac-design CSV; a Quick Report key line; [[wells]] shows the closure gradient.'],
-    steps: ['Open in PTA (transient) hands over p_i only if labelled high or medium; with a closure range pick the F1 or F2 chain.', { t: 'Tools: designer, sandbox, replay, water hammer, notes. Designer shut-in fits the expected outcome; radial flow needs longer.', shot: 'dfit-plan' }, 'Spurt is not separable: η is an upper bound.'] }]
-};
 
 function W(l, id, d, t) { return inp(l, 'wp_' + id, d, t); }
 function ws(id, t, alt, ex, more) { return { id: id, view: 'desktop', target: t, alt: alt, caption: alt, setup: [{ click: '#wp_steps [data-ex=' + ex + ']' }].concat(more || []) }; }
@@ -424,7 +340,7 @@ var buildup = {
   res('#bu_s_S1', 'Summary of the oil demo: skin, baseline, alerts', 'The oil demo after Analyse', null, [{ action: 'buildupDemo', args: 'oil' }, { click: '#bu_run' }, { waitFor: '#bu_res[data-done="1"]' }])]
 };
 
-return { guides: { prism: prism, wellperf: wellperf, welldyn: welldyn, gasdeliv: gasdeliv, oilipr: oilipr, gaslift: gaslift, buildup: buildup } };
+return { guides: { wellperf: wellperf, welldyn: welldyn, gasdeliv: gasdeliv, oilipr: oilipr, gaslift: gaslift, buildup: buildup } };
 } });
 })();
 

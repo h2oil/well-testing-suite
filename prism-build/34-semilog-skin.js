@@ -1266,6 +1266,7 @@
             if (!canvas || !axes || typeof axes.toX !== 'function' || typeof axes.toY !== 'function') return;
             var line = plotLine(plotKey);
             if (!line) return;
+            if (canvas.id === 'prism_plot_canvas') _owner(canvas);
             var ctx = canvas.getContext && canvas.getContext('2d');
             if (!ctx) return;
             var pl = axes.plot || { x: 0, y: 0, w: canvas.width, h: canvas.height };
@@ -1292,16 +1293,57 @@
             [w0, w1].forEach(function (xv) {
                 var px = axes.toX(xv);
                 if (!isNum(px)) return;
-                ctx.beginPath(); ctx.moveTo(px + 0.5, pl.y); ctx.lineTo(px + 0.5, pl.y + pl.h); ctx.stroke();
+                var kb = canvas._prismKeyBox, cut = kb && px > kb.x0 && px < kb.x1;      // not through the word for p*
+                ctx.beginPath(); ctx.moveTo(px + 0.5, pl.y); if (cut) { ctx.lineTo(px + 0.5, kb.y0); ctx.moveTo(px + 0.5, kb.y1); } ctx.lineTo(px + 0.5, pl.y + pl.h); ctx.stroke();
             });
             if (ctx.setLineDash) ctx.setLineDash([]);
             var r = _state().semilog;
-            ctx.fillStyle = '#58a6ff'; ctx.font = '11px sans-serif'; ctx.textAlign = 'left';
+            ctx.fillStyle = '#58a6ff'; ctx.font = '11px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
             var label = 'm = ' + _fmt(r.m, 4) + ' psi/cycle' + (isNum(r.k) ? '  k = ' + _fmt(r.k, 3) + ' md' : '') +
                 (isNum(r.S) ? '  S = ' + _fmt(r.S, 3) : '');
-            ctx.fillText(label, pl.x + 8, pl.y + pl.h - 8);
+            var sm = pl.w < 420; if (sm) ctx.font = '10px sans-serif';
+            var lw = (ctx.measureText(label) || {}).width || 0;
+            ctx.save(); ctx.fillStyle = 'rgba(13,17,23,0.85)'; ctx.fillRect(pl.x + 4, pl.y + pl.h - 30, lw + 8, 17); ctx.restore();
+            ctx.fillText(label, pl.x + 8, pl.y + pl.h - 18);
             ctx.restore();
         } catch (e) { /* never break a plot */ }
+    }
+    // The two marks of the window can be dragged while the view Straight line is open: the time under the pointer goes into its field, which
+    // works the line out again. Everywhere else the plot keeps its own gestures.
+    var HIT = 9, _drag = null;
+    function _lineOpen() { try { return !!(G.PRiSM_currentView && (G.PRiSM_currentView() || {}).id === 'line'); } catch (e) { return false; } }
+    function _dtOf(key, x, line) { return key === 'horner' ? (x > 1 && isNum(line.tp) ? line.tp / (x - 1) : null) : x; }
+    function _owner(canvas) {
+        if (!canvas || canvas._prismPointerOwner || typeof canvas.addEventListener !== 'function') return;
+        var X = function (ev) { var b = canvas.getBoundingClientRect(); return b.width ? (ev.clientX - b.left) * ((canvas._prismAxes && canvas._prismAxes.cssW) || canvas.clientWidth || b.width) / b.width : NaN; };
+        var over = function (ev) {
+            var ax = canvas._prismAxes, key = ax && ax.plotKey, line = ax && _lineOpen() ? plotLine(key) : null, x = X(ev);
+            if (!line || !isNum(x)) return null;
+            var a = Math.abs(ax.toX(key === 'horner' ? line.x0 : line.t0) - x), b = Math.abs(ax.toX(key === 'horner' ? line.x1 : line.t1) - x);
+            return Math.min(a, b) > HIT ? null : { key: key, line: line, id: a <= b ? 'prism_sl_t0' : 'prism_sl_t1' };
+        };
+        canvas.addEventListener('pointermove', function (ev) { if (!_drag && ev.pointerType !== 'touch') { var on = !!over(ev); if (on !== !!canvas.__slCur) { canvas.__slCur = on; canvas.style.cursor = on ? 'ew-resize' : ''; } } });
+        canvas._prismPointerOwner = function (ev) {
+            var d = over(ev);
+            if (!d) return false;
+            _drag = d; d.dt = null; d.was = (_byId(d.id) || {}).value || '';
+            try { canvas.setPointerCapture(ev.pointerId); } catch (e) { /* the pointer stays with the plot */ }
+            var move = function (e) {
+                var ax = canvas._prismAxes, dt = ax && _dtOf(d.key, ax.fromX(X(e)), d.line);
+                if (!(dt > 0)) return;
+                d.dt = +dt.toPrecision(3); d.px = X(e);
+                var f = _byId(d.id); if (f) f.value = d.dt;
+                if (typeof G.PRiSM_plot_overlay === 'function') G.PRiSM_plot_overlay(canvas, function (ctx) { var pl = canvas._prismAxes.plot; ctx.save(); ctx.strokeStyle = '#d29922'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(d.px, pl.y); ctx.lineTo(d.px, pl.y + pl.h); ctx.stroke(); ctx.fillStyle = '#d29922'; ctx.font = '12px sans-serif'; ctx.textAlign = d.px > pl.x + pl.w - 70 ? 'right' : 'left'; ctx.fillText('Δt ' + d.dt + ' h', d.px + (ctx.textAlign === 'right' ? -6 : 6), pl.y + 28); ctx.restore(); });
+            };
+            var end = function (e) {
+                ['pointermove', 'pointerup', 'pointercancel'].forEach(function (t, i) { canvas.removeEventListener(t, i ? end : move); });
+                _drag = null;
+                var f = _byId(d.id);
+                if (f && d.dt != null && e.type === 'pointerup' && f.onchange) f.onchange(); else { if (f && d.dt != null) f.value = d.was; _redrawPlot(); }
+            };
+            canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
+            return true;
+        };
     }
     _postDraw._prismId = 'semilog-line';
 
@@ -1363,10 +1405,10 @@
         '.prism-sl-btns{display:flex;flex-wrap:wrap;gap:6px}' +
         '.prism-sl-tablewrap{overflow-x:auto;max-width:100%}' +
         '.prism-sl-table{width:100%;border-collapse:collapse;font-size:12px}' +
-        '.prism-sl-table td{padding:4px 6px;border-bottom:1px solid var(--border);color:var(--text);vertical-align:top}' +
-        '.prism-sl-table td.prism-sl-l{color:var(--text2)}' +
-        '.prism-sl-table td.prism-sl-v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}' +
-        '.prism-sl-warn{font-size:12px;color:var(--yellow);background:var(--bg2);border:1px solid var(--border);border-radius:4px;padding:6px 8px;margin:6px 0}' +
+        '.prism-sl-table td{padding:2px 0;line-height:17px;border-bottom:1px solid var(--border);color:var(--text);vertical-align:top}' +
+        '.prism-sl-table td.prism-sl-l{color:var(--text2);padding-right:6px}' +
+        '.prism-sl-table td.prism-sl-v{text-align:right;font-variant-numeric:tabular-nums}' +
+        '.prism-sl-warn{font-size:11.5px;line-height:15px;color:var(--yellow);margin:5px 0}' +
         '.prism-sl-badge{display:inline-block;font-size:11px;padding:2px 7px;border-radius:10px;margin:2px 4px 2px 0;border:1px solid var(--border)}' +
         '.prism-sl-ok{color:var(--green)}.prism-sl-bad{color:var(--red)}' +
         '.prism-sl-note{font-size:11px;color:var(--text3);margin:4px 0}' +
@@ -1382,8 +1424,11 @@
         (document.head || document.body || document.documentElement).appendChild(s);
     }
 
+    var SHORT = [[/^Semilog slope m \(psi\/cycle\)/, 'm (psi/cycle)', 'prism_help_m'], [/^Semilog slope m/, 'm'], [/^Flow efficiency FE/, 'FE', 'prism_help_FE'], [/^Damage ratio DR/, 'DR', 'prism_help_DR'], [/^Window Δt/, 'Window'], [/^Permeability k/, 'k'], [/^p at 1 h on the line, p1hr/, 'p at 1 h'], [/^Extrapolated pressure p\*/, 'p*', 'prism_help_pstar'],
+        [/^Skin pressure drop ΔpS/, 'ΔpS', 'prism_help_dpS'], [/^Productivity index J/, 'J', 'prism_help_J'], [/^Undamaged J_ideal/, 'J ideal', 'prism_help_Jideal'], [/^Effective wellbore radius rw′/, 'rw′', 'prism_help_rwa'],
+        [/^Radius of investigation at (.*) \(ft\)$/, 'r<sub>inv</sub> at $1 (ft)', 'prism_help_rinv'], [/^Storage C from unit slope/, 'C, unit slope', 'prism_help_C'], [/^Dimensionless storage CD/, 'C<sub>D</sub>', 'prism_help_Cd'], [/^Line fit R²/, 'R²']];
     function _resultsHTML(r) {
-        if (!r) return '<div class="prism-sl-note">Press “Analyse straight line” to compute.</div>';
+        if (!r) return '<div class="prism-sl-note">No straight line yet.</div>';
         if (!r.ok) return '<div class="prism-sl-warn">' + _esc(r.reason || 'Analysis not possible') + '</div>';
         var gas = !!(r.pseudo && r.fluid === 'gas');
         var rows = [
@@ -1410,7 +1455,9 @@
         rows.push(['Line fit R²', _fmt(r.r2, 5)]);
         var html = '<div class="prism-sl-tablewrap"><table class="prism-sl-table" id="prism_sl_table">';
         rows.forEach(function (row) {
-            html += '<tr><td class="prism-sl-l">' + row[0] + '</td><td class="prism-sl-v">' + row[1] + '</td></tr>';
+            // the short name on the screen, the full one in the tooltip
+            var sh = SHORT.filter(function (x) { return x[0].test(row[0]); })[0];
+            html += '<tr><td class="prism-sl-l" title="' + row[0] + '"' + (sh && sh[2] ? ' data-wts-help="' + sh[2] + '"' : '') + '>' + (sh ? row[0].replace(sh[0], sh[1]) : row[0]) + '</td><td class="prism-sl-v"' + (row[0] === 'Method' ? ' title="' + row[1] + '"' : '') + '>' + (row[0] === 'Method' ? row[1].replace(/ \(p vs [^—]*/, '') : row[1]) + '</td></tr>';
         });
         html += '</table></div>';
         if (nd) html += '<div class="prism-sl-warn" id="prism_sl_need">⚠ ΔpS, FE, DR, J and rw′ are not shown: enter ' + _esc(need.text) + ' (default values now, also used for k and S).</div>';
@@ -1418,7 +1465,7 @@
         if (isNum(c.dpPrime_r)) {
             var okCls = c.pass ? 'prism-sl-ok' : (c.pass === null ? '' : 'prism-sl-bad');
             html += '<div id="prism_sl_cross" style="margin-top:6px">' +
-                '<span class="prism-sl-badge ' + okCls + '">' + (c.pass ? '✓' : (c.pass === null ? '—' : '✗')) + ' Derivative-plateau check' + (c.pass === null ? ' (not compared: k / S not computed)' : '') + '</span>' +
+                '<span class="prism-sl-badge ' + okCls + '">' + (c.pass ? '✓' : (c.pass === null ? '—' : '✗')) + ' Derivative plateau' + (c.pass === null ? ' (not compared: k / S not computed)' : '') + '</span>' +
                 '<span class="prism-sl-badge">plateau Δp′ ' + _fmt(c.dpPrime_r, 4) + ' psi</span>' +
                 '<span class="prism-sl-badge">k ' + _fmt(c.k_ll, 4) + ' md (' + (isNum(c.khDiffPct) ? c.khDiffPct.toFixed(1) + ' %' : '—') + ')</span>' +
                 '<span class="prism-sl-badge">S ' + _fmt(c.S_ll, 3) + ' (ΔS ' + (isNum(c.dS) ? c.dS.toFixed(2) : '—') + ')</span></div>';
@@ -1456,34 +1503,36 @@
         var d = _decompDefaults();
         function opt(v, label) { return '<option value="' + v + '"' + ((o.method || 'auto') === v ? ' selected' : '') + '>' + label + '</option>'; }
         function num(id, label, val, ph) {
-            return '<label class="prism-sl-field">' + label + '<input id="' + id + '" type="number" step="any" inputmode="decimal" value="' +
-                (isNum(val) ? val : '') + '" placeholder="' + (ph || '') + '"></label>';
+            return '<div class="fg-item"><label for="' + id + '">' + label + '</label><input id="' + id + '" type="number" step="any" inputmode="decimal" value="' +
+                (isNum(val) ? val : '') + '" placeholder="' + (ph || '') + '"></div>';
         }
+        var ph = function (v, n) { return r && r.ok ? String(_fmt(v, n)) : 'auto'; };
+        var win = function (id, label, val, p, extra) { return '<div class="fg-item"><label for="' + id + '">' + label + '</label><input id="' + id + '" type="number" step="any" inputmode="decimal" value="' + (isNum(val) ? val : '') + '" placeholder="' + p + '"><span class="wts-u0">h</span></div>' + (extra || ''); };
         var html = '<div id="prism_sl_root" class="prism-sl">' +
-            '<div class="prism-sl-note">Fits a straight line to the radial-flow part of the data and derives permeability, skin and the skin-related results. The window is picked automatically from the flat part of the derivative; you can override it.</div>' +
-            '<div class="prism-sl-row">' +
-            '<label class="prism-sl-field">Method<select id="prism_sl_method">' +
-            opt('auto', 'Automatic (from test type)') + opt('mdh', 'MDH — Δp vs log Δt') + opt('horner', 'Horner — build-up') +
-            opt('superposition', 'Superposition — multi-rate') + opt('agarwal', 'Agarwal equivalent time') +
-            '</select></label>' +
-            num('prism_sl_t0', 'Window start Δt (h)', mw.t0, r && r.ok ? String(_fmt(r.window.t0, 3)) : 'auto') +
-            num('prism_sl_t1', 'Window end Δt (h)', mw.t1, r && r.ok ? String(_fmt(r.window.t1, 4)) : 'auto') +
+            '<div class="prism-one">Line through the radial-flow part. Drag its two marks on the plot, or type them.</div>' +
+            '<div class="fg wts-line" style="--wts-fw:96px;--wts-uw:14px">' +
+            '<div class="fg-item"><label for="prism_sl_method" title="Automatic takes the method from the test type. MDH: Δp against log Δt. Horner: a build-up after one rate. Superposition: several rates. Agarwal: equivalent time.">Method</label><select id="prism_sl_method" style="grid-column:2/-1">' +
+            opt('auto', 'Automatic') + opt('mdh', 'MDH (Δt)') + opt('horner', 'Horner') +
+            opt('superposition', 'Superposition') + opt('agarwal', 'Agarwal') +
+            '</select></div>' +
+            win('prism_sl_t0', 'Line from Δt', mw.t0, r && r.ok ? ph(r.window.t0, 3) : 'auto') +
+            win('prism_sl_t1', 'Line to Δt', mw.t1, r && r.ok ? ph(r.window.t1, 4) : 'auto') +
             '</div>' +
-            '<div class="prism-sl-btns" style="margin-bottom:8px">' +
-            '<button type="button" class="btn btn-primary" id="prism_sl_run">Analyse straight line</button>' +
-            '<button type="button" class="btn btn-secondary" id="prism_sl_auto">Auto window</button>' +
-            '<button type="button" class="btn btn-secondary" id="prism_sl_plot">Show on semilog plot</button>' +
+            '<div class="prism-sl-btns" style="margin:6px 0">' +
+            '<span class="prism-nb"><button type="button" class="wts-b wts-b--s" id="prism_sl_auto">Auto window</button></span>' +
+            '<span class="prism-nb"><button type="button" class="wts-b wts-b--s" id="prism_sl_run">Work out</button></span>' +
+            '<button type="button" class="prism-hid" id="prism_sl_plot">Show on semilog plot</button>' +
             '</div>' +
-            '<div id="prism_sl_warn">' + _warnHTML(r) + '</div>' +
             '<div id="prism_sl_results">' + _resultsHTML(r) + '</div>' +
-            '<div class="prism-sl-btns" style="margin-top:8px">' +
-            '<button type="button" class="btn btn-secondary" id="prism_sl_seed">Use as regression start values</button>' +
-            '<button type="button" class="btn btn-secondary" id="prism_sl_report">Store in report</button>' +
+            '<div id="prism_sl_warn">' + _warnHTML(r) + '</div>' +
+            '<div class="prism-sl-btns" style="margin-top:6px">' +
+            '<span class="prism-nb"><button type="button" class="wts-b wts-b--s" id="prism_sl_seed" title="Start values of the regression: k, S and C of this line">Use as start values</button></span>' +
+            '<span class="prism-nb"><button type="button" class="wts-b wts-b--s" id="prism_sl_report">Store in report</button></span>' +
             '</div>' +
             '<div id="prism_sl_msg" class="prism-sl-note"></div>' +
             // ── Skin decomposition sub-card ──
-            '<details class="prism-sl-sub" id="prism_sl_decomp"><summary>Skin decomposition (mechanical vs geometric vs rate-dependent)</summary>' +
-            '<div class="prism-sl-row">' +
+            '<section class="wts-fold" id="prism_sl_decomp"><button type="button" class="wts-fold-b" data-rp-nosnap><span class="wts-fold-t">Split the skin</span><span class="wts-fold-v">mechanical, geometric, rate</span></button><div class="wts-fold-p">' +
+            '<div class="fg wts-line" style="--wts-fw:84px;--wts-uw:0px;margin-bottom:6px">' +
             num('prism_sl_h', 'Net pay h (ft)', d.h) + num('prism_sl_hp', 'Perforated interval hp (ft)', d.hp, 'full') +
             num('prism_sl_rw', 'Wellbore radius rw (ft)', d.rw) + num('prism_sl_kvkh', 'kv/kh', d.kvkh) +
             num('prism_sl_theta', 'Well deviation θ (deg)', d.theta, '0') + num('prism_sl_xf', 'Fracture half-length xf (ft)', d.xf, 'none') +
@@ -1499,7 +1548,7 @@
             '<div class="prism-sl-btns" style="margin-top:6px"><button type="button" class="btn btn-secondary" id="prism_sl_drow">Add period</button>' +
             '<button type="button" class="btn btn-secondary" id="prism_sl_dfit">Fit S and D</button></div>' +
             '<div id="prism_sl_dout"></div></div>' +
-            '</details>' +
+            '</div></section>' +
             '</div>';
         return html;
     }
@@ -1511,8 +1560,19 @@
         return isNum(v) ? v : null;
     }
 
+    // One end typed or dragged: the other one stays where it stands (the end of the window in use goes into its field). An emptied field
+    // takes the end in use back; "Auto window" empties both.
+    function _bothEnds() {
+        var r = _state().semilog, a = _byId('prism_sl_t0'), b = _byId('prism_sl_t1'), t0 = _readNum('prism_sl_t0'), t1 = _readNum('prism_sl_t1');
+        if (!a || !b || (!isNum(t0) && !isNum(t1))) return;
+        // six figures, outwards: the points at the ends stay in the window
+        var six = function (v, up) { var p = v > 0 ? Math.pow(10, 5 - Math.floor(Math.log(v) / Math.LN10 + 1e-12)) : 1; return +((up ? Math.ceil(v * p - 1e-6) : Math.floor(v * p + 1e-6)) / p).toPrecision(6); };
+        if (r && r.ok && r.window) { if (!isNum(t0) && isNum(r.window.t0)) a.value = t0 = six(r.window.t0, false); if (!isNum(t1) && isNum(r.window.t1)) b.value = t1 = six(r.window.t1, true); }
+        if (isNum(t0) && isNum(t1) && t0 > t1) { a.value = t1; b.value = t0; }      // one mark was drawn past the other
+    }
     function _currentOpts() {
         var o = {};
+        _bothEnds();
         var m = _byId('prism_sl_method');
         if (m && m.value && m.value !== 'auto') o.method = m.value;
         var t0 = _readNum('prism_sl_t0'), t1 = _readNum('prism_sl_t1');
@@ -1667,6 +1727,8 @@
         }
         host.innerHTML = _panelHTML();
         _wirePanel();
+        var fd = _byId('prism_sl_decomp');
+        if (fd && fd.querySelector && fd.querySelector('.wts-fold-b') && G.WTS_ui && G.WTS_ui.fold) G.WTS_ui.fold(fd, {});
     }
 
     // ═══════════════════════════════════════════════════════════════

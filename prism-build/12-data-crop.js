@@ -317,8 +317,8 @@
         var container = cropState.container;
         var maxW = 800;
         var availW = (container && container.clientWidth) ? container.clientWidth : maxW;
-        var cssW = Math.max(200, Math.min(maxW, availW));
-        var cssH = cssW < 480 ? 220 : 300;
+        var cssW = Math.max(200, cropState.roomH ? availW : Math.min(maxW, availW));
+        var cssH = cropState.roomH || (cssW < 480 ? 220 : 300);      // roomH: the free height of the page (PRiSM_fitPlots in 04)
         var setup = _setupCanvas(canvas, { width: cssW, height: cssH });
         var ctx = setup.ctx;
         if (!ctx) return;
@@ -686,14 +686,14 @@
             try {
                 var res = G.PRiSM_applyCrop(cropState.t_start, cropState.t_end);
                 _flashMessage('prism_crop_msg',
-                    'Cropped dataset of ' + (res ? res.t.length : '?') + ' points active.', 'green');
+                    'Trimmed: ' + (res ? res.t.length : '?') + ' points in use.', 'green');
             } catch (e) {
                 _flashMessage('prism_crop_msg', 'Crop failed: ' + (e && e.message), 'red');
             }
         };
         if (reset) reset.onclick = function () {
             G.PRiSM_resetCrop();
-            _flashMessage('prism_crop_msg', 'Crop reset — full dataset restored.', 'text2');
+            _flashMessage('prism_crop_msg', 'The whole record is in use again.', 'text2');
         };
     }
 
@@ -721,7 +721,15 @@
         return '    ' + parts.join(', ');
     }
 
+    // the closed line of the fold: "388 of 388 points · 0 to 107.6 h"
+    function _keepText() {
+        var snap = cropState.fullDataset;
+        if (!snap || !snap.t || !snap.t.length) return '';
+        var i0 = cropState.i_start, i1 = cropState.i_end;
+        return (i1 - i0) + ' of ' + snap.t.length + ' points · ' + _eng(snap.t[i0], 4) + ' to ' + _eng(snap.t[Math.max(i0, i1 - 1)], 4) + ' h';
+    }
     function _renderPreviewBlock() {
+        if (cropState.fold) cropState.fold.sum();
         var pre = _byId('prism_crop_preview');
         if (!pre) return;
         var snap = cropState.fullDataset;
@@ -772,46 +780,39 @@
     // SECTION 7 — PUBLIC API
     // ═══════════════════════════════════════════════════════════════
 
-    var INPUT_STYLE = 'width:120px; max-width:100%; padding:4px 6px; background:var(--bg1, #0d1117); color:var(--text, #c9d1d9); ' +
-                      'border:1px solid var(--border, #30363d); border-radius:4px; font-family:monospace; font-size:12px;';
-    var LABEL_STYLE = 'display:flex; flex-direction:column; gap:3px; font-size:11px; color:var(--text2, #8b949e);';
-
     G.PRiSM_renderCropTool = function PRiSM_renderCropTool(container) {
         if (!_hasDoc) return;
         if (!container) return;
         cropState.container = container;
 
+        var field = function (id, label, step, unit) { return '<div class="fg-item' + (step === '1' ? ' is-row' : '') + '"><label for="' + id + '">' + label + '</label><input type="number" id="' + id + '" step="' + step + '"' + (step === '1' ? ' min="0"' : '') + '><span class="wts-u0">' + unit + '</span></div>'; };
         container.innerHTML =
               '<div class="prism-crop-card">'
-            +   '<div style="font-size:12px; color:var(--text2, #8b949e); margin-bottom:10px; line-height:1.5;">'
-            +     'Drag across the chart to choose the part of the record to keep, or type the limits. '
-            +     '<b style="color:var(--text, #c9d1d9);">Confirm crop</b> makes it the active dataset; '
-            +     '<b style="color:var(--text, #c9d1d9);">Reset</b> brings the full record back.'
-            +   '</div>'
+            +   '<div class="prism-one">Drag the two marks, or type the limits. <b>Trim</b> uses that part, <b>Whole record</b> brings all of it back.</div>'
             +   '<canvas id="prism_crop_canvas" width="800" height="300" aria-label="Crop chart: drag to select the time window" '
             +     'style="display:block; width:100%; max-width:100%; background:var(--bg1, #0d1117); border:1px solid var(--border, #30363d); '
             +     'border-radius:6px; touch-action:none;"></canvas>'
-            +   '<div class="prism-crop-controls" style="margin-top:10px; display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end;">'
-            +     '<label style="' + LABEL_STYLE + '">t start (h)'
-            +       '<input type="number" id="prism_crop_tstart" step="0.001" style="' + INPUT_STYLE + '"></label>'
-            +     '<label style="' + LABEL_STYLE + '">t end (h)'
-            +       '<input type="number" id="prism_crop_tend" step="0.001" style="' + INPUT_STYLE + '"></label>'
-            +     '<label style="' + LABEL_STYLE + '">first row'
-            +       '<input type="number" id="prism_crop_istart" min="0" step="1" style="' + INPUT_STYLE.replace('120px', '90px') + '"></label>'
-            +     '<label style="' + LABEL_STYLE + '">last row (excl.)'
-            +       '<input type="number" id="prism_crop_iend" min="0" step="1" style="' + INPUT_STYLE.replace('120px', '90px') + '"></label>'
-            +     '<button id="prism_crop_apply" type="button" class="btn btn-primary" style="padding:8px 14px; font-size:12px;">Confirm crop</button>'
-            +     '<button id="prism_crop_reset" type="button" class="btn btn-secondary" style="padding:8px 14px; font-size:12px;">Reset</button>'
-            +     '<span id="prism_crop_msg" role="status" aria-live="polite" style="font-size:12px; color:var(--text2, #8b949e);"></span>'
+            +   '<div class="fg wts-line prism-crop-controls">'
+            +     field('prism_crop_tstart', 'From', '0.001', 'h') + field('prism_crop_istart', 'Row from', '1', '')
+            +     field('prism_crop_tend', 'To', '0.001', 'h') + field('prism_crop_iend', 'Up to row', '1', '')
             +   '</div>'
-            +   '<pre id="prism_crop_preview" '
-            +     'style="margin-top:12px; padding:10px; background:var(--bg1, #0d1117); color:var(--text, #c9d1d9); '
+            +   '<div class="prism-row prism-gap">'
+            +     '<button id="prism_crop_apply" type="button" class="wts-b" title="Confirm crop: the part between the marks becomes the record in use">Trim</button>'
+            +     '<button id="prism_crop_reset" type="button" class="wts-b" title="Reset: the whole record again">Whole record</button>'
+            +     '<span id="prism_crop_msg" class="prism-one" role="status" aria-live="polite"></span>'
+            +   '</div>'
+            +   '<section class="wts-fold" id="prism_crop_fold" style="margin:8px 0 0"><button type="button" class="wts-fold-b" data-rp-nosnap><span class="wts-fold-t">What stays</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">'
+            +     '<pre id="prism_crop_preview" style="margin:0; padding:8px; background:var(--bg1, #0d1117); color:var(--text, #c9d1d9); '
             +     'border:1px solid var(--border, #30363d); border-radius:6px; font-size:11px; '
             +     'font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace; '
             +     'max-height:240px; overflow:auto; white-space:pre; max-width:100%;">'
             +     'No dataset loaded yet.'
-            +   '</pre>'
+            +   '</pre></div></section>'
             + '</div>';
+        var foldEl = container.querySelector('#prism_crop_fold');
+        if (foldEl && foldEl.querySelector('.wts-fold-b') && G.WTS_ui && G.WTS_ui.fold) cropState.fold = G.WTS_ui.fold(foldEl, { sum: _keepText, onOpen: function () { if (G.PRiSM_fitPlots) G.PRiSM_fitPlots(); } });
+        G.PRiSM_roomCharts = G.PRiSM_roomCharts || {};
+        G.PRiSM_roomCharts.prism_crop_canvas = { box: 'prism_tab_1_panels', min: 150, max: 460, draw: function (c, w, h) { if (c === cropState.canvas) { cropState.roomH = h; _drawCropChart(); } } };
 
         cropState.canvas = container.querySelector ? container.querySelector('#prism_crop_canvas') : _byId('prism_crop_canvas');
         _wireCanvasEvents(cropState.canvas);

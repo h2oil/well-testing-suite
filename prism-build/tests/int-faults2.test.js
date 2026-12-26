@@ -1,6 +1,6 @@
 // Fault-fix release on 6.2.1: the seams between its two parts (PRiSM, well pages) and the parts of 6.2.1 and 6.2 they stand on.
 //   IG1  PRiSM: a default typed with its unit counts as entered on Enter; typed and taken back (Esc, or left while the box is open) it stays a default;
-//        the same number typed again still confirms it; a unit in the rate table is refused and changes nothing
+//        the same number typed again still confirms it; a rate typed with its unit goes into the rate table, another unit is refused and changes nothing
 //   IG2  PRiSM: all five header buttons through the page header: without data, with data, in DFIT without and with a result
 //   IG3  Test Data Sheet: the choke events, the site pressure and the cumulatives of 6.2 together: no barrel goes missing without a word, the site pressure moves none
 //   IG4  Well Dynamics: a toolbar box typed with its unit, taken back, set, and looked at in the other unit system
@@ -48,7 +48,7 @@ const HEAD = [['pdf', 'exportPagePDF'], ['png', 'exportPagePNG'], ['csv', 'expor
 
 module.exports = [
   {
-    name: 'IG1 PRiSM: a default typed with its unit is entered on Enter and stays a default when it is taken back; a unit in the rate table is refused in words',
+    name: 'IG1 PRiSM: a default typed with its unit is entered on Enter and stays a default when it is taken back; a rate typed with its unit goes into the rate table, a length is refused',
     wp: WP, opts: { console: 'capture' },
     run(app, assert) {
       const W = app.win; load(app);
@@ -71,9 +71,12 @@ module.exports = [
       const n = seen.length, k0 = W.PRiSM_state.semilog.k; assert.strictEqual(W.PRiSM_state.semilog.method, 'horner');
       typeOver(app, cell(0, 'q'), '9 m'); assert.ok(box(app)); app.key(boxIn(app), 'Escape'); app.flush(300);
       assert.deepStrictEqual([seen.length, cell(0, 'q').value, W.PRiSM_state.semilog.k], [n, '1450', k0], 'taken back');
-      typeOver(app, cell(0, 'q'), '461 m3/d'); app.key(boxIn(app), 'Enter'); assert.match(txt(box(app)), /Type the number only/, 'oil or gas is not known here: refused in words');
-      app.key(boxIn(app), 'Escape'); app.flush(300); app.input(cell(0, 'q'), '2900'); app.flush(300);
-      near(assert, W.PRiSM_state.semilog.k, 2 * k0, 'twice the rate, twice the permeability', 1e-9); assert.strictEqual(seen.length, n + 1, 'said once');
+      typeOver(app, cell(0, 'q'), '9 m'); app.key(boxIn(app), 'Enter'); assert.ok(box(app), 'a length is no rate: refused'); assert.strictEqual(seen.length, n);
+      app.key(boxIn(app), 'Escape'); app.flush(300);
+      // 6.4: the head of the table says what is entered (oil here), so a rate is taken with its unit: 461.07 m3/d = 2,900 STB/d
+      typeOver(app, cell(0, 'q'), '461.0697 m3/d'); app.key(boxIn(app), 'Enter'); app.flush(300); near(assert, parseFloat(cell(0, 'q').value), 2900, '461.07 m3/d', 1e-4);
+      const n2 = seen.length; assert.strictEqual(n2, n + 1, 'said once'); app.input(cell(0, 'q'), '2900'); app.flush(300);
+      near(assert, W.PRiSM_state.semilog.k, 2 * k0, 'twice the rate, twice the permeability', 1e-9); assert.strictEqual(seen.length, n2 + 1, 'said once');
       assert.strictEqual(app.consoleErrors().length, 0);
     },
   },

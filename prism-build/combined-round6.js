@@ -16,7 +16,7 @@
 // Round 6, first in the FILES list. No CSS in here: the rules stand at the end of the main style sheet of the host page (UI63:START … END).
 //
 //   WTS_ui        strip · committed · settle · refuse · stale · staleWhy · answers · layout · bar · text · menu · rows · closeMenus · more ·
-//                 seg · slide · fold · room · refit · note · clear · done · say · take · num · asSet
+//                 seg · slide · fold · room · refit · note · clear · done · say · take · num · asSet · markOnPress
 //   WTS_panes     tabs and their panes (root, options); .register .changed .reveal .list .open
 //   WTS_sidebar   the left menu shown or hidden: hide show pop hold state (needs #navHideBtn and #navOpenBtn in the page)
 //   WTS_header    items page rows only table saveState (the mark in Save) openUnits hint
@@ -100,7 +100,7 @@
       var prev = cur, b = $('pgBody'); if (!o.sub && prev && b) at[prev] = b.scrollTop;
       cur = t.id; P.refresh(); intoSight(list, t.el); if (list.__slide) list.__slide();
       if (o.remember !== false && !(opt && opt.quiet)) ls('wtspref_tab_' + key, cur);
-      if (prev !== cur) { LAYOUT(); if (!o.sub && prev && b) b.scrollTop = at[cur] || 0; if (o.onOpen) o.onOpen(cur, prev); D.dispatchEvent(new CustomEvent('wts:pane-changed', { detail: { route: route(), key: key, id: cur, prev: prev } })); }
+      if (prev !== cur) { LAYOUT(); if (!o.sub && prev && b) b.scrollTop = at[cur] || 0; if (o.onOpen) o.onOpen(cur, prev, P); D.dispatchEvent(new CustomEvent('wts:pane-changed', { detail: { route: route(), key: key, id: cur, prev: prev } })); }
       return true;
     };
     P.mark = function (id, st, why) { tabs.forEach(function (t) { if (t.id !== id || t.mk === (st || '') + (why || '')) return; t.mk = (st || '') + (why || ''); t.mkS = st || null; t.mkW = why || ''; var d = t.el.querySelector('.wts-mk'), h = t.el.querySelector('.wts-vh'); if (d) d.remove(); if (h) h.remove(); if (!st) return; d = mk('span', 'wts-mk is-' + st, { ok: '✓', warn: '⚠', bad: '✗' }[st]); d.setAttribute('aria-hidden', 'true'); t.el.insertBefore(d, t.el.firstChild); h = mk('span', 'wts-vh'); h.textContent = ', ' + (why || { ok: 'done', warn: 'needs a look', bad: 'not right' }[st]); t.el.appendChild(h); }); fit(list); };
@@ -206,7 +206,7 @@
     [].forEach.call(bar.querySelectorAll('.is-in-more'), function (t) {
       if (t.__seg) { out.push({ head: t.__seg.label }); t.__seg.items.forEach(function (x) { out.push({ label: x.label, checked: x.id === t.__seg.value(), why: x.why, view: true, run: function () { t.__seg.pick(x.id); } }); }); return; }
       var q = t.__menu && t.__menu.rows ? t.__menu.rows() : null; if (q && q.length <= 8) { out.push({ head: t.querySelector('.wts-b').textContent.replace(/\s*▾\s*$/, '') }); out = out.concat(q); return; }      // a short menu stands in More with its heading: no menu inside a menu
-      var b = t.matches('button') ? t : t.querySelector('.wts-b'), l = (b.getAttribute('aria-label') || b.textContent).replace(/\s*▾\s*$/, '').trim(); out.push({ label: l, hint: t.__menu ? '▸' : '', why: b.getAttribute('aria-disabled') === 'true' ? b.title : null, run: function () { if (t.__menu) t.__menu.open(true); else b.click(); } });
+      var b = t.matches('button') ? t : t.querySelector('.wts-b'), l = (b.getAttribute('aria-label') || b.textContent).replace(/\s*▾\s*$/, '').trim(); out.push({ label: l, checked: b.hasAttribute('aria-pressed') ? b.getAttribute('aria-pressed') === 'true' : null, hint: t.__menu ? '▸' : '', why: b.getAttribute('aria-disabled') === 'true' ? b.title : null, run: function () { if (t.__menu) t.__menu.open(true); else b.click(); } });
     });
     if (out.length) out.push({ sep: true }); return out;
   }
@@ -250,6 +250,25 @@
   // simple: a finished entry (Enter, Tab, leaving, ↑ ↓, a list) gives the page exactly one 'change'.
   // together: a finished entry only waits; Enter in any cell or the button sends all waiting cells in one go to onSet([{key, el, from, to, auto}]); no 'change' reaches the page.
   var STRIPS = [];
+  // The first press into a number field marks what stands in it, so the next digits take its place ("4350" typed over never becomes "43504400"); a second one
+  // sets the caret, a drag marks what it marks. A press on the name of the field counts too, and the press after a refused entry, where the focus stayed in the
+  // field. Whether the user has dragged is read from the way of the pointer: the browser counts the marked number of a field that was left as the selection of
+  // the page. A number still marked from before would get its caret only after the click: the old mark goes with the press, and the new one is set once more after it.
+  function MARKPRESS(root) {
+    if (!root || root.__wtsMark || !root.addEventListener) return; root.__wtsMark = true;
+    var p = null, num = function (t) { return t && t.nodeType === 1 && t.matches('input[type=number]') && !t.disabled && !t.readOnly; };
+    root.addEventListener('pointerdown', function (e) {
+      var t = e.target, lb = t.closest && t.closest('label'); if (lb && num(lb.control)) t = lb.control;
+      p = num(t) && (D.activeElement !== t || t.__again) ? { el: t, x: e.clientX || 0, y: e.clientY || 0 } : null;
+      if (p && G.getSelection) { var s = G.getSelection(); if (s && s.removeAllRanges) s.removeAllRanges(); }
+    });
+    root.addEventListener('input', function (e) { e.target.__again = false; }, true);
+    root.addEventListener('click', function (e) {
+      var t = e.target, q = p; p = null; if (t !== (q && q.el) && t.closest && t.closest('label')) { p = q; return; }      // a press on the name: the browser presses its field next
+      if (!q || q.el !== t || D.activeElement !== t || Math.abs((e.clientX || 0) - q.x) > 4 || Math.abs((e.clientY || 0) - q.y) > 4) return;
+      t.__again = false; t.select(); var v = shown(t); setTimeout(function () { if (D.activeElement === t && shown(t) === v) t.select(); }, 0);
+    });
+  }
   function STRIP(el, o) {
     o = o || {}; var S = { el: el, together: !!o.together, all: false, was: [] }, keys = o.keys || [], open = null, wait = [], busy = false;           // open = the entry under the cursor, wait = [{el, v, memo}] with the value that is set
     function cellOf(t) { return t.closest('.fg-item'); }
@@ -264,7 +283,7 @@
     S.layout = function () {
       var m = MAIN(), short = keys.length && (m.getAttribute('data-w') === 's' || m.getAttribute('data-h') === 'min'); el.classList.toggle('is-short', !!short); el.classList.toggle('is-all', S.all); var n = 0;
       [].forEach.call(el.children, function (c) { if (c === btn || c.classList.contains('card-title') || c.classList.contains('is-open')) return; if (!c.hidden) n++; mark(c, 'strip', short && !S.all && !c.classList.contains('is-key')); });
-      var per = Math.max(3, Math.floor((el.clientWidth || 1000) / 99)), rows = Math.ceil(n / per); el.style.setProperty('--wts-cols', Math.ceil(n / rows));
+      var per = Math.max(3, Math.floor((el.clientWidth || 1000) / (mq('(pointer:coarse)') ? 112 : 99))), rows = Math.ceil(n / per); el.style.setProperty('--wts-cols', Math.ceil(n / rows));
       btn.textContent = S.all ? 'Fewer values ▴' : 'All ' + n + ' values ▾'; btn.setAttribute('aria-expanded', S.all ? 'true' : 'false');
       el.classList.remove('is-tight'); if ([].some.call(el.querySelectorAll('.fg-item'), function (c) { var l = c.querySelector('label'); return c.offsetWidth && l && l.scrollWidth > l.clientWidth + 1; })) el.classList.add('is-tight');       // no room for the ▾ behind the unit
     };
@@ -339,18 +358,8 @@
         var id = t.id; finish(t); if (mq('(pointer:coarse)')) return; var n = t.isConnected ? t : $(id); if (n) { n.focus({ preventScroll: true }); if (n.select) n.select(); } }      // leaving the field gives exactly one 'change'; on touch the keyboard closes
       else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && t.tagName === 'INPUT' && t.getAttribute('data-inc')) { e.preventDefault(); step(t, e.key === 'ArrowUp'); }
     });
-    // the first press into a value marks it, so the next number replaces it; a second press sets the caret, a drag marks what it marks
-    MARK(el);
+    MARKPRESS(el);
     TIDY(); STRIPS.push(S); S.layout(); return S;
-  }
-  // The first press into a value marks it, so the next number replaces it; also the press after a refused entry, where the focus stayed in the field. Whether
-  // the user has dragged is read from the way of the pointer: the browser counts the marked number of a field that was left as the selection of the page. A
-  // number still marked from before would get its caret only after the click: the old mark goes with the press, and the new one is set once more after it.
-  function MARK(el) {
-    var first = null, x = 0, y = 0;
-    el.addEventListener('pointerdown', function (e) { var t = e.target; first = t.tagName === 'INPUT' && !/^(checkbox|radio|range)$/.test(t.type) && !t.readOnly && (D.activeElement !== t || t.__again) ? t : null; x = e.clientX || 0; y = e.clientY || 0; if (first && G.getSelection) { var s = G.getSelection(); if (s && s.removeAllRanges) s.removeAllRanges(); } });
-    el.addEventListener('input', function (e) { e.target.__again = false; }, true);
-    el.addEventListener('click', function (e) { var t = first; first = null; if (t && e.target === t && t.select && Math.abs((e.clientX || 0) - x) + Math.abs((e.clientY || 0) - y) < 5) { t.__again = false; t.select(); var v = shown(t); setTimeout(function () { if (D.activeElement === t && shown(t) === v) t.select(); }, 0); } });
   }
   if (HAS) D.addEventListener('wts:unit-system-changed', function () { STRIPS.forEach(function (s) { if (here(s.el)) s.units(); }); });
   function committed(el) { for (var i = 0; i < STRIPS.length; i++) { var c = STRIPS[i].el.contains(el) && STRIPS[i].committed(el); if (c) return c; } return null; }
@@ -566,7 +575,7 @@
     };
     // The menus of the header. Their markup stands in the page (PDF, units, ⋯) or comes from its module (Save, well, Quick Report).
     function groups(panel, r, list) {                  // the module's rows, asked again at every opening: {role: which}
-      Object.keys(list).forEach(function (k) { var g = panel.querySelector('[data-role="' + k + '"]'); if (!g) return; var l = H.rows(r, list[k]); ROWS(g, l.length ? [].concat(l[0].head ? l : k === 'file' ? [{ head: pageName(r) }].concat(l) : l, k === 'export' ? [] : [{ sep: true }]) : [], { close: closeMenus, open: function () { groups(panel, r, list); } }); if (l.length && k === 'export') g.insertBefore(mk('hr', 'wts-sep'), g.firstChild); g.hidden = !l.length; });
+      Object.keys(list).forEach(function (k) { var g = panel.querySelector('[data-role="' + k + '"]'); if (!g) return; var l = H.rows(r, list[k]); ROWS(g, l.length ? [].concat(l[0].head ? l : k === 'file' ? [{ head: pageName(r) }].concat(l) : l, k === 'export' ? [] : [{ sep: true }]) : [], { close: closeMenus, open: function () { groups(panel, r, list); } }); if (l.length && k === 'export' && !H.only(r)) g.insertBefore(mk('hr', 'wts-sep'), g.firstChild);      /* rows that stand in place of the common ones need no line above them */ g.hidden = !l.length; });
       var c = panel.querySelector('[data-role="common"]'); if (c) c.hidden = H.only(r);
     }
     function pageName(r) { return typeof __hubLabel === 'function' ? __hubLabel(r) : r; }
@@ -774,7 +783,7 @@
   function start() { HEADER._init(); SIDE._init(); cloudSays(); var m = MAIN(); if (m && m.nodeType === 1 && G.ResizeObserver) new G.ResizeObserver(LAYOUT).observe(m); LAYOUT(); }
 
   G.WTS_panes = PANES; G.WTS_sidebar = SIDE; G.WTS_header = HEADER; G.WTS_takeFrom = TAKEFROM;
-  G.WTS_ui = { strip: STRIP, mark: MARK, asSet: asSet, committed: committed, settle: settle, refuse: REFUSE, answers: ANSWERS, stale: STALE, staleWhy: staleWhy, menu: MENU, rows: ROWS, closeMenus: closeMenus, more: moreRows, seg: SEG, bar: BAR, text: TEXT, fold: FOLD, room: room, refit: REFIT, layout: LAYOUT, note: NOTE, done: DONE, clear: CLEAR, say: SAY, take: TAKE, slide: slide, num: num,
+  G.WTS_ui = { strip: STRIP, asSet: asSet, committed: committed, settle: settle, refuse: REFUSE, answers: ANSWERS, stale: STALE, staleWhy: staleWhy, menu: MENU, rows: ROWS, closeMenus: closeMenus, more: moreRows, seg: SEG, bar: BAR, text: TEXT, fold: FOLD, room: room, refit: REFIT, layout: LAYOUT, note: NOTE, done: DONE, clear: CLEAR, say: SAY, take: TAKE, slide: slide, num: num, markOnPress: MARKPRESS,
     count: function () { return { lists: SETS.length, strips: STRIPS.length, folds: FOLDS.length, menus: MENUS.length }; } };      // for the tests: nothing may grow while the app stays open
   if (HAS) start();
 })();

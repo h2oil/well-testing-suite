@@ -64,7 +64,7 @@ const WTS_shell = (function () {
         const sn = snapOf(route), at = sn && sn.at ? String(sn.at) : null;
         if (!st && route === 'prism') {   // the fit itself knows whether data, model or period changed after it was made
             let f = null; try { f = typeof window.PRiSM_getLastFit === 'function' ? window.PRiSM_getLastFit() : null; } catch (x) { f = null; }
-            if (f && f.stale) return { state: 'stale', at: at, text: ('Inputs changed: ' + (f.staleWhy || 'the data or the model after the fit')).slice(0, 80), next: { route: route, label: 'Recalculate' } };
+            if (f && f.stale) return { state: 'stale', at: at, text: ('Inputs changed: ' + (f.staleVals || 'the data or the model after the fit')).slice(0, 80), next: { route: route, label: 'Recalculate' } };
         }
         if (!st || typeof st !== 'object') {
             const v = at && open !== true ? verdict(sn) : null;
@@ -80,8 +80,7 @@ const WTS_shell = (function () {
     }
     function markStale(routes, why) {
         const now = Date.now();
-        const hasFit = r => r === 'prism' && typeof window.PRiSM_getLastFit === 'function' && !!window.PRiSM_getLastFit();
-        routes.forEach(r => { if (snapOf(r) || hasFit(r) || ((window.WTS_calcRegistry || {})[r] && (window.WTS_state || {})[r])) stale[r] = { at: now, why: why }; });
+        routes.forEach(r => { if (snapOf(r) || ((window.WTS_calcRegistry || {})[r] && (window.WTS_state || {})[r])) stale[r] = { at: now, why: why }; });
         chip();
     }
     // The chip in the title line has this one writer: the reason a module gave for the open page (WTS_ui.stale), else a result on the page that waits for
@@ -418,7 +417,8 @@ const WTS_shell = (function () {
         });
         // PRiSM events are dispatched on window (PRiSM_emit)
         if (typeof window.addEventListener === 'function') {
-            window.addEventListener('prism:well-changed', () => markStale(['prism'], 'Well & Test inputs'));
+            // no rule of its own for PRiSM: the fit knows what it was made with (PRiSM_getLastFit().stale), the page gives the reason (WTS_ui.stale)
+            window.addEventListener('prism:well-changed', chip);
             window.addEventListener('prism:fit-updated', () => { delete stale.prism; chip(); });
             ['prism:dataset-loaded', 'prism:model-changed', 'prism:period-changed'].forEach(t => window.addEventListener(t, () => { if (page === 'prism') chip(); }));
         }

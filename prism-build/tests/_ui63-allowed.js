@@ -2,6 +2,7 @@
 // One line each: { route: 'x' | '*', at: RegExp on "part path" of the difference, reason, section }. An entry without reason or section fails the run.
 // One marked block per route (7.4): a lane changes only the blocks of its own routes.
 'use strict';
+// `text` (a RegExp, optional) must fit the old and the new text of the difference.
 module.exports = [
   // ── wts (lane A) ── against the page of 6.2.2. The first two came with the new pictures; the next four are the same two words seen by hashes and by the
   // CSV. So the page is compared with the page before the frame (8a9a539) as well: there only the state of the running test may differ
@@ -14,6 +15,10 @@ module.exports = [
   { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.wts\.results\.0\.items\.9\.value$/, reason: 'the same line in the stored report', section: '2 (R2)' },
   { route: 'project', at: /^project\.wts\.(flow\.seq|sim\.(cum|rates|designVsLive|levels|nodes|sep|t|clock)\b.*)$/, reason: 'the state of the running test at the moment of saving; the number of calculations before it', section: '4.1' },
   { route: 'wts', at: /^page\./, reason: 'what stands on the page is the new form itself: tabs, the ten values on top, other places. The values are compared by state, model, csv, json and project; label and unit of every field by help-topics HT2 and wts-content64 CT6', section: '4.1' },
+  // ── prism (lanes B1, B2) ──
+  { route: 'prism', at: /^exports\.(pdf|copy|json|report)\./, text: /(shows|is consistent with) a |Confidence (in this interpretation )?is /, section: '4.3', reason: 'the interpretation says at most "medium", with the reason in the same sentence, while k and S rest on a typical value that nobody entered or the data do not determine a result; the verb of its first sentence goes with that word. No number changes' },
+  { route: 'project', at: /^project\.prism\.interp\.(narrative|confidence)/, section: '4.3', reason: 'the same sentence in the saved interpretation' },
+  { route: 'project', at: /^project\.(prism|storage\.keys\.wts_prism_state)\.(tab|step|periodFlags|branches)/, section: '4.3', reason: 'the tool opens every small tab of the new page and none of the old one, which has none: the last one stays open, and looking at Flow periods and Saved fits leaves their empty lists, as in the old page' },
   // ── shared ──
   { route: 'home', at: /^page\.lines(\.|$)/, reason: 'the Job card is the job line now: it has no heading, a page without results is named in the line', section: '3.14' },
   // ── simulator ── (one text, no number: the pressure drop over LCV-201 follows 1,5 as all other numbers do, 173.4 -> 173,4 kPa)

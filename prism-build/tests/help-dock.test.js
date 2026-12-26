@@ -43,7 +43,6 @@ module.exports = [
     Object.keys(N).forEach((r) => N[r].forEach((x) => { if (!has(r, x[1])) bad.push(r + ':' + x[1]); }));
     Object.keys(W).forEach((r) => W[r].forEach((x) => { if (!has(r, x[1])) bad.push(r + ':' + x[1]); }));
     Object.keys(S).forEach((r) => S[r].forEach((x) => { if (x && !has(r, x)) bad.push(r + ':' + x); }));
-    grab('CARD3').forEach((x) => { if (!has('wts', x[1])) bad.push('wts:' + x[1]); });
     ['step-1', 'step-2', 'step-3', 'step-4', 'step-5', 'tools', 'dfit', 'dfit-closure', 'dfit-aca', 'dfit-report'].forEach((x) => { if (!has('prism', x)) bad.push('prism:' + x); });
     assert.deepStrictEqual(bad, []);
     assert.deepStrictEqual(J(C.start.map((s) => s.id).slice(0, 9)), ['quick', 'screen', 'dashboard', 'units', 'wells', 'saving', 'reports', 'search', 'settings']);
@@ -55,8 +54,8 @@ module.exports = [
     app.hook.nav('schematic'); app.flush(300);
     assert.strictEqual(H.resolve().key, 'schematic:quick', 'an empty well: the first steps'); app.click('wsb_vt_sheet'); assert.strictEqual(H.resolve().key, 'schematic:sheet');
     app.hook.nav('prism'); app.flush(300);
-    app.win.PRiSM_gotoStep(2); assert.strictEqual(H.resolve().key, 'prism:step-2');
-    const m0 = app.win.PRiSM.mode; app.win.PRiSM.mode = 'dfit'; assert.strictEqual(H.resolve().key, 'prism:dfit-closure', 'DFIT ② is not step ② of the pressure test'); app.win.PRiSM_gotoStep(1); assert.strictEqual(H.resolve().key, 'prism:dfit'); app.win.PRiSM_gotoStep(3); assert.strictEqual(H.resolve().key, 'prism:dfit-closure'); app.win.PRiSM.mode = m0;
+    app.win.PRiSM_gotoStep(2); assert.strictEqual(H.resolve().key, 'prism:periods');      // 6.4: the views carry the key of their topic
+    const m0 = app.win.PRiSM.mode; app.win.PRiSM.mode = 'dfit'; app.win.PRiSM_gotoStep(2); assert.strictEqual(H.resolve().key, 'prism:dfit-closure', 'DFIT ② is not step ② of the pressure test'); app.win.PRiSM_gotoStep(1); assert.strictEqual(H.resolve().key, 'prism:dfit'); app.win.PRiSM_gotoStep(3); assert.strictEqual(H.resolve().key, 'prism:dfit-closure'); app.win.PRiSM.mode = m0;
     app.hook.nav('bottomsup'); app.flush(50);
     assert.strictEqual(H.resolve().key, 'bottomsup');
     const root = app.find('#pgBody .cols-2'), c = app.el('circ_root'), f = app.el('circ_on');
@@ -200,9 +199,9 @@ module.exports = [
   } },
   { name: 'HD14 after one level up or a link the panel follows the next step, tab or field; steps the page changes itself; the circulation card', wp: WP, run(app, assert) {
     const W = app.win, H = W.WTS_help, D = H.dock, up = () => app.click(app.find('#help_dock [data-dock=up]'));
-    app.hook.nav('prism'); app.flush(300); H.openCurrent(); assert.strictEqual(D.topic(), 'prism:step-1');
-    [2, 3, 4, 5].forEach((n) => { W.PRiSM_gotoStep(n); app.flush(50); assert.strictEqual(D.topic(), 'prism:step-' + n, 'a step the page opens itself'); });
-    up(); assert.strictEqual(D.topic(), 'prism'); app.flush(50); assert.strictEqual(D.topic(), 'prism', 'stays while nothing moves'); app.click('prism_step_btn_3'); app.flush(50); assert.strictEqual(D.topic(), 'prism:step-3');
+    app.hook.nav('prism'); app.flush(300); H.openCurrent(); assert.strictEqual(D.topic(), 'prism:load');
+    [2, 3, 4, 5].forEach((n) => { W.PRiSM_gotoStep(n); app.flush(50); assert.strictEqual(D.topic(), 'prism:' + ['periods', 'plot', 'fit', 'report'][n - 2], 'a step the page opens itself'); });
+    up(); assert.strictEqual(D.topic(), 'prism:load'); app.flush(50); assert.strictEqual(D.topic(), 'prism:load', 'stays while nothing moves'); app.click('prism_step_btn_3'); app.flush(50); assert.strictEqual(D.topic(), 'prism:plot');
     app.hook.nav('wellperf'); app.flush(300); app.click(app.find('#wp_steps [data-step="4"]')); app.flush(100); H.openCurrent(); if (!D.isOpen()) H.openCurrent();
     const at4 = D.topic(); assert.strictEqual(at4, 'wellperf:gaslift'); up(); assert.strictEqual(D.topic(), 'wellperf'); app.click(app.find('#wp_steps [data-step="6"]')); app.flush(100); assert.strictEqual(D.topic(), 'wellperf:match');
     app.click(app.find('#wp_steps [data-step="1"]')); app.flush(100); assert.strictEqual(D.topic(), 'wellperf', 'step 1 opens the quick start'); assert.strictEqual(D.secs('wellperf')[0].id, 'quick'); assert.strictEqual(D.secs('wellperf:pvt')[0].id, 'quick');

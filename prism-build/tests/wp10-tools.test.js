@@ -299,7 +299,7 @@ module.exports = [
     },
   },
   {
-    name: 'default inputs: no Well & Test store → amber "default inputs" warning on the result and the toolbar',
+    name: 'default inputs: no Well & Test store → amber "default inputs" warning on the result',
     wp: 'WP10',
     run(app, assert) {
       app.win.PRiSM_getWell = undefined;
@@ -312,12 +312,8 @@ module.exports = [
       const host = app.document.createElement('div');
       app.document.body.appendChild(host);
       app.win.PRiSM_renderAnalysisKeyToolbar(host);
-      assert.ok(host.querySelector('[data-prism-akey-defaults]'), 'toolbar shows the default-inputs banner');
+      assert.equal(host.querySelector('[data-prism-akey-defaults]'), null, '6.4: no box of its own; the strip marks typical values and the rail names them');
       assert.includes(host.innerHTML, 'default inputs', 'result row carries the chip');
-      // With a complete well the banner disappears.
-      stubWell(app);
-      app.win.PRiSM_renderAnalysisKeyToolbar(host);
-      assert.equal(host.querySelector('[data-prism-akey-defaults]'), null);
     },
   },
   {

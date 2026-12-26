@@ -33,19 +33,14 @@
       [/lab/i, 'labmatch'], [/drop-out|emulsion/i, 'rv'], [/^inflow/i, 'inflow'], [/gas-lift (valve|design)/i, 'gldesign'], [/gas-lift perf/i, 'gaslift'], [/^esp|pump/i, 'esp'], [/^temperature$/i, 'temp'], [/flow-regime|correlations/i, 'corr'],
       [/liquid loading/i, 'loading'], [/^choke$/i, 'choke'], [/sensitivity/i, 'study'], [/surface and solve|bean schedule/i, 'design']],
     welldyn: [[/^lift/i, 'lift'], [/^cases|export/i, 'record']],
-    modbus: [[/^devices/i, 'devices'], [/^tags/i, 'tags'], [/writes/i, 'writes'], [/^import/i, 'io'], [/setup guide|simulator|register map|web|modbus rtu|ios app|hardware|troubleshooting/i, 'setup']],
-    schematic: [[/^checks|checklist/i, 'checks']],
-    wts: [[/^rig-up/i, 'rigup'], [/./, 'inputs']]
+    modbus: [[/^devices/i, 'devices'], [/^tags/i, 'tags'], [/writes/i, 'writes'], [/^import/i, 'io'], [/setup guide|simulator|register map|web|modbus rtu|ios app|hardware|troubleshooting/i, 'setup']]
   };
   // Parts found by what the last press was in: [selector, part, 'open' = it only has to be on the screen].
   var WHERE = {
-    schematic: [['#wsb_vt_tally[aria-selected=true]', 'tally', 'open'], ['#wsb_vt_sheet[aria-selected=true]', 'sheet', 'open'], ['#wsb_vt_assemblies[aria-selected=true]', 'assemblies', 'open'], ['.wsb-cmdin,.wsb-cmdx,#wsb_cmd_pv,#wsb_help', 'typing'], ['#wsb_rail,#wsb_railb', 'library'], ['#wsb_vm', 'views']],
-    wts: [['#wtsl_tb [data-act=rigmenu]', 'rigup'], ['#wtsl_tb [data-act=alarms],#wtsl_tb [data-act=esd],#wtsl_alarm', 'alarms'], ['#wtsl_tb', 'toolbar'], ['#wtsl_hud', 'hud'], ['#wtsl_card', 'cards'], ['#wtsl_rigup', 'rigup'], ['#wtsl_stage,#wtsl_trends', 'views']],
     bottomsup: [['#circ_root', 'circ']],
     modbus: [['#mbc_tpl', 'template'], ['#mbc_guide', 'setup']],
     welldyn: [['#wd_tab_lift', 'lift'], ['#wd_liftcard', 'lift']]
   };
-  var CARD3 = [[/DS-101/, 'desander'], [/T-202/, 'surge2'], [/CK-102/, 'ck2'], [/FT-201|LP flare/i, 'lp']];      // equipment card of the simulator
   // Step of the page → part. Only parts that are the step; a part on one card of a step (PVT correlations, more inflow models) comes with that card (BYNAME).
   var STEP = { wellperf: ['', '', '', '', 'gaslift', 'design', 'match', ''] };
   // Lines of a quick start by a word in them, where the guide has no part of its own.
@@ -80,15 +75,8 @@
     return out;
   }
   function old(r, L, tabs) {                          // pages without data-help
-    if (r === 'prism') {
-      var m = G.PRiSM && G.PRiSM.mode, s = 0; try { s = G.PRiSM_currentStep ? G.PRiSM_currentStep() : 0; } catch (x) { s = 0; }
-      return m === 'dfit' ? ['dfit', 'dfit', 'dfit-closure', 'dfit-closure', 'dfit-aca', 'dfit-report'][s] || 'dfit' : s ? 'step-' + s : '';
-    }
     var W = WHERE[r] || [], N = BYNAME[r] || [], i, n = L ? L.closest('[role=tab],#wp_trtabs button,#wpb_tabs button') : null;
-    for (i = 0; i < W.length; i++) if (W[i][2] === 'open' ? vis(q(W[i][0])) : L && L.closest(W[i][0])) {
-      if (W[i][1] === 'cards') { var c = txt($('wtsl_card')), h = CARD3.filter(function (x) { return x[0].test(c.slice(0, 60)); })[0]; return h ? h[1] : 'cards'; }
-      return W[i][1];
-    }
+    for (i = 0; i < W.length; i++) if (W[i][2] === 'open' ? vis(q(W[i][0])) : L && L.closest(W[i][0])) return W[i][1];
     if (n && n.closest('#wpb_tabs')) return 'studies';
     if (L && !L.closest('#wp_steps')) { n = n ? txt(n) : boxOf(L); for (i = 0; n && i < N.length; i++) if (N[i][0].test(n)) return N[i][1]; }
     if (STEP[r] && (!L || L.closest('#wp_steps'))) { var st = q('#wp_steps [aria-current=step]'); if (st) return STEP[r][+st.getAttribute('data-step')] || ''; }

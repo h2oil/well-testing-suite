@@ -29,7 +29,7 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
     for (const x of C.own || []) { await s.page.evaluate(doStep, { step: null, js: x[1] }); await s.page.waitForTimeout(Math.min(C.wait || 400, 1500)); }
     if (r === 'prism') { await s.page.waitForFunction(() => document.querySelector('#prism_analyse_progress.is-done, #prism_analyse_progress[style*="none"]') !== null, null, { timeout: 8000 }).catch(() => {}); await s.page.evaluate(() => { const x = document.getElementById('prism_analyse_close'); if (x) x.click(); }); }      // its progress box stays open over the page until it is closed
   }
-  const tabsOf = (p) => p.evaluate(() => (window.WTS_panes ? window.WTS_panes.list().map((l) => ({ key: l.key, ids: l.ids, now: l.id })) : []));
+  const tabsOf = (p) => p.evaluate(() => (window.WTS_panes ? window.WTS_panes.list().map((l) => ({ key: l.key, ids: l.ids, now: l.id, sub: l.sub })) : []));
 
   // ── what is known: a page that waits for its new form may have as many findings of a kind as today, never more ──
   function Judge(part) {
@@ -42,11 +42,11 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
         Object.keys(seen).forEach((k) => {
           const [route, kind] = k.split('|'), list = Object.keys(seen[k]), lim = ((known[route] || known['*'] || {})[kind]) || 0;
           (out[route] = out[route] || {})[kind] = list.length;
-          if (list.length > lim) list.slice(0, 6).forEach((w) => bad.push({ route, kind, where: seen[k][w][0] + (seen[k][w].length > 1 ? ' and ' + (seen[k][w].length - 1) + ' more' : ''), what: w + (lim ? '   (' + list.length + ', known ' + lim + ')' : '') }));
+          if (list.length > lim) list.slice(0, flag('--verbose') ? 200 : 6).forEach((w) => bad.push({ route, kind, where: seen[k][w][0] + (seen[k][w].length > 1 ? ' and ' + (seen[k][w].length - 1) + ' more' : ''), what: w + (lim ? '   (' + list.length + ', known ' + lim + ')' : '') }));
         });
         if (arg('--out')) fs.writeFileSync(arg('--out'), JSON.stringify({ found: out, bad }, null, 1));
         const by = {}; bad.forEach((b) => { (by[b.route] = by[b.route] || []).push(b); });
-        Object.keys(by).forEach((r) => { say('FAIL ' + r + ' (' + by[r].length + ')'); by[r].slice(0, flag('--verbose') ? 60 : 8).forEach((b) => say('     ' + b.kind + ' · ' + b.where + ' · ' + b.what)); });
+        Object.keys(by).forEach((r) => { say('FAIL ' + r + ' (' + by[r].length + ')'); by[r].slice(0, flag('--verbose') ? 400 : 8).forEach((b) => say('     ' + b.kind + ' · ' + b.where + ' · ' + b.what)); });
         say('[note] ' + TABS.sum(OWN)); OWN = {};
         say(bad.length ? '[FAIL] ' + name + ': ' + bad.length + ' findings on ' + Object.keys(by).length + ' pages' : '[ok] ' + name);
         return bad.length ? 1 : 0;
@@ -111,7 +111,7 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
           for (const [size, , forms] of list) for (const form of forms) {
             if (form === 'help' && !help) continue; const [w, h] = sizeOf(size);
             await p.setViewportSize({ width: w, height: h }); await p.evaluate((f) => { document.activeElement && document.activeElement.blur(); const S = window.WTS_sidebar; if (f === 'start') { localStorage.removeItem('wts_ui_nav_hidden'); const off = innerWidth < 1000 || innerHeight <= 480; document.body.classList.toggle('nav-off', off && innerWidth > 768); document.body.classList.remove('nav-pop'); window.WTS_ui.refit(); } else if (f === 'hidden') S.hide(); else S.show(); if (f === 'help') window.WTS_help.openCurrent(); }, form); await p.waitForTimeout(/^(wts|prism|historian|wellperf|buildup)$/.test(r) ? 180 : 70);
-            const tabs = await tabsOf(p), jobs = tabs.length ? [].concat(...tabs.map((l) => l.ids.map((id) => [l.key, id]))) : [null];
+            const all = await tabsOf(p), top = all.filter((l) => !l.sub), tabs = top.length ? top : all, seen = {}, jobs = tabs.length ? [].concat(...tabs.map((l) => l.ids.map((id) => [l.key, id]))) : [null];
             const look = async (tab) => {
               const j = tab ? [0, tab.replace(/[^A-Za-z0-9/ ]/g, '').replace(/ +/g, ' ').trim()] : null, where = size + (form === 'start' ? '' : ', ' + form) + ', ' + sys + (tab ? ', ' + tab : ''), M = await p.evaluate('(' + 'function(o){return measure(o);' + measure.toString() + '}' + ')(' + JSON.stringify({ touch, help: form === 'help' }) + ')'); looks++;
               M.found.forEach(([k, t]) => J.add(r, k, where, t));
@@ -119,7 +119,9 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
               const lim = form === 'menu' && !/^folds open/.test(tab || '') && ((tab && LIM.screens[r + '/*']) || LIM.screens[key] || LIM.screens[r]); if (lim && lim[size] && M.screens > lim[size] + 0.1) J.fail(r, 'screens', where, M.screens + ' screens, the limit is ' + lim[size]);
               if (shots && sys === 'imperial') await p.screenshot({ path: path.join(shots, 'lay-' + r + (j ? '-' + j[1].replace(/[/ ]+/g, '_').slice(-40) : '') + '-' + size + '-' + form + '.png') });
             };
-            for (const j of jobs) { if (j) { await p.evaluate(([k, id]) => window.WTS_panes.open(k, id), j); await p.waitForTimeout(60); } await look(j && j[1]); }
+            for (const j of jobs) { if (j) { await p.evaluate(([k, id]) => window.WTS_panes.open(k, id), j); await p.waitForTimeout(60); } await look(j && String(j[1]));
+              // the small tabs that come with this tab (PRiSM: the views of a step)
+              if (j && tabs === top) for (const l of (await tabsOf(p)).filter((x) => x.sub && !seen[x.key])) { seen[l.key] = 1; for (const id of l.ids) if (id !== l.now) { await p.evaluate(([k, i]) => window.WTS_panes.open(k, i), [l.key, id]); await p.waitForTimeout(60); await look(j[1] + '/' + id); } await p.evaluate(([k, i]) => window.WTS_panes.open(k, i), [l.key, l.now]); } }
             await own(J, p, r, look);
             if (form === 'help') await p.evaluate(() => window.WTS_help.dock.close());
           }
@@ -166,7 +168,7 @@ module.exports = function (T) {                         // T: arg, flag, SEED, d
             const got = new Set(log.map((x) => x[0])), dir = back ? 'back' : 'forward', cut = (x) => x.replace(/^\d+ /, '');
             all.filter((x) => !got.has(x)).forEach((x) => J.add(r, 'not reached', at0 + ' ' + dir, cut(x)));
             log.filter((x) => x[1]).forEach((x) => J.add(r, 'closed tab', at0 + ' ' + dir, cut(x[0]))); log.filter((x) => !x[2]).forEach((x) => J.add(r, 'covered', at0 + ' ' + dir, cut(x[0]) + ' lies under ' + x[3]));
-            if (!back && !tab && size === '1440x900') { const g1 = await p.evaluate(() => { const e = document.querySelector('#pgBody input:not([type=hidden]):not(:disabled),#pgBody select'); return e && window.__walk.id(e); }), i = log.findIndex((x) => x[0] === g1); if (g1 && all.includes(g1) && i >= LIM.firstField + (await p.evaluate(() => document.querySelector('.main').classList.contains('has-hub')))) J.add(r, 'far first field', size, i + 1 + ' presses from ? to ' + cut(g1)); }
+            if (!back && !tab && size === '1440x900') { const g1 = await p.evaluate(() => { const e = document.querySelector('#pgBody input:not([type=hidden]):not(:disabled),#pgBody select'); return e && window.__walk.id(e); }), i = log.findIndex((x) => x[0] === g1); if (g1 && all.includes(g1) && i >= LIM.firstField + (await p.evaluate(() => document.querySelector('.main').classList.contains('has-hub') + 2 * !!document.querySelector('#pgBody .wts-bar')))) J.add(r, 'far first field', size, i + 1 + ' presses from ? to ' + cut(g1)); }
           } };
           await walk('');
           if (size !== '820x1180') await own(J, p, r, async (tab) => { if (tab !== 'folds open' || size === '1440x900') await walk(tab); }, true);      // each tab once forward, on the wide and on the narrow page

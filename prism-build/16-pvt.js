@@ -1443,13 +1443,6 @@
         deconvolution: { label: 'deconv.',  color: PVT_THEME.accent }
     };
 
-    var S_INPUT  = 'width:100%; box-sizing:border-box; min-width:0; padding:6px 8px; background:' + PVT_THEME.bg + '; color:' + PVT_THEME.text +
-                   '; border:1px solid ' + PVT_THEME.border + '; border-radius:4px; font-family:monospace; font-size:13px;';
-    var S_LABEL  = 'display:flex; flex-direction:column; gap:3px; min-width:0; font-size:11px; color:' + PVT_THEME.muted + ';';
-    var S_GRID   = 'display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:10px;';
-    var S_SECT   = 'font-weight:600; font-size:11px; color:' + PVT_THEME.accent + '; margin:12px 0 6px; text-transform:uppercase; letter-spacing:0.5px;';
-    var S_BTN    = 'padding:6px 12px; background:' + PVT_THEME.panel + '; color:' + PVT_THEME.text + '; border:1px solid ' + PVT_THEME.border +
-                   '; border-radius:4px; cursor:pointer; font-size:12px; min-height:32px;';
     var S_BTN_SM = 'padding:1px 7px; background:transparent; color:' + PVT_THEME.warn + '; border:1px solid ' + PVT_THEME.warn +
                    '; border-radius:10px; cursor:pointer; font-size:10px; line-height:16px;';
 
@@ -1496,7 +1489,7 @@
 
     var CARD = { host: null, drawerOpen: false };   // mounted card host + drawer state
 
-    var TT_LABEL = { drawdown: 'Drawdown', buildup: 'Buildup', injection: 'Injection', falloff: 'Falloff', auto: 'Auto-detect' };
+    var TT_LABEL = { drawdown: 'Drawdown', buildup: 'Build-up', injection: 'Injection', falloff: 'Fall-off', auto: 'Auto-detect' };
 
     function _chipHTML(ctx) {
         var set = ctx.pvt.testType || 'auto';
@@ -1527,6 +1520,11 @@
                     ' to review (' + _esc(w.defaulted.join(', ')) + ')</span>' +
                     ' <button type="button" id="prism_well_accept_all" style="' + S_BTN_SM + '">Accept all</button>';
         }
+        // B, μ, ct worked out from fluid data that nobody entered are typical values too
+        var est = Object.keys(w.typicalPvt || {});
+        if (est.length) {
+            extra += ' <span id="prism_well_estimated" title="Not entered: ' + _esc(w.typicalPvt[est[est.length - 1]].join(', ')) + '" style="color:' + PVT_THEME.warn + ';">· ' + est.map(function (k) { return { mu: 'μ', ct: 'ct' }[k] || k; }).join(', ') + ' from typical fluid data</span> <button type="button" data-well-estimates style="' + S_BTN_SM + '" title="Take the estimates as the values of this well">Use estimates</button>';
+        }
         return main + extra;
     }
 
@@ -1545,39 +1543,41 @@
         var ad = ctx.ad;
         if (!ad || !ad.ok) return '';
         var isShut = ad.testType === 'buildup' || ad.testType === 'falloff';
-        if (key === 'tp')    return isShut ? (_isPos(ad.tp) ? 'auto: ' + _fmtSig(ad.tp, 4) + ' h (from data)' : 'needed for buildups') : 'buildups only';
-        if (key === 'tShut') return isShut ? 'auto: ' + _fmtSig(ad.tShut, 4) + ' h (from data)' : 'buildups only';
-        if (key === 'pwf0')  return isShut ? 'auto: ' + _fmtSig(ad.pwf0, 5) + ' psia (from data)' : 'buildups only';
+        if (key === 'tp')    return isShut ? (_isPos(ad.tp) ? 'auto: ' + _fmtSig(ad.tp, 4) + ' h (from data)' : 'needed for build-ups') : 'build-ups only';
+        if (key === 'tShut') return isShut ? 'auto: ' + _fmtSig(ad.tShut, 4) + ' h (from data)' : 'build-ups only';
+        if (key === 'pwf0')  return isShut ? 'auto: ' + _fmtSig(ad.pwf0, 5) + ' psia (from data)' : 'build-ups only';
         return '';
     }
 
+    // One line per value (page kit: .fg.wts-line): name with its source mark, field, unit. A unit with others beside it is a button:
+    // a press opens the entry box, where any unit can be typed (the table of the fields is in 22-units.js).
+    function _unitHTML(unit) {
+        var U = G.WTS_units, more = /^(psia|h|ft|cp|1\/psi|STB\/d|Mscf\/d)$/.test(unit);
+        return !unit ? '' : more && U && U.openEntry && !U.unitButtons ? '<button type="button" class="wts-u" tabindex="-1" data-well-unit aria-label="Unit ' + _esc(unit) + ', press to type another unit" data-rp-nosnap>' + _esc(unit) + '</button>' : more && U && U.unitButtons ? '' : '<span class="wts-u0">' + _esc(unit) + '</span>';
+    }
     function _numField(key, label, unit, value, opts) {
         opts = opts || {};
-        var v = _isFiniteNum(value) ? String(value) : '';
-        return '<label style="' + S_LABEL + '">' +
-               '<span style="display:flex; flex-wrap:wrap; align-items:center; gap:4px;">' +
-                 '<span>' + label + ' <span style="color:' + PVT_THEME.text3 + ';">(' + unit + ')</span></span>' +
-                 '<span data-badge-for="' + key + '">' + _badgeHTML(key, opts.prov) + '</span>' +
-               '</span>' +
-               '<input type="number" inputmode="decimal" id="prism_well_' + key + '" data-well-key="' + key + '"' +
+        var v = _isFiniteNum(value) ? String(value) : '', id = 'prism_well_' + key;
+        return '<div class="fg-item"><label for="' + id + '"><span>' + label + ' <span class="wts-lu">(' + unit + ')</span></span> <span data-badge-for="' + key + '">' + _badgeHTML(key, opts.prov) + '</span></label>' +
+               '<input type="number" inputmode="decimal" id="' + id + '" data-well-key="' + key + '"' +
                  ' value="' + _esc(v) + '"' + (opts.step != null ? ' step="' + opts.step + '"' : '') +
                  ' placeholder="' + _esc(opts.placeholder || '') + '"' + (opts.disabled ? ' disabled' : '') +
-                 (opts.invalid ? ' aria-invalid="true" title="Invalid: must be greater than 0"' : '') +
-                 ' style="' + S_INPUT + (opts.disabled ? ' opacity:0.7;' : '') + (opts.invalid ? ' border-color:' + PVT_THEME.warn + ';' : '') + '">' +
-               '</label>';
+                 (opts.invalid ? ' aria-invalid="true" title="Invalid: must be greater than 0"' : opts.placeholder ? ' title="' + _esc(opts.placeholder) + '"' : '') + '>' + _unitHTML(unit) + '</div>';
     }
 
     function _selectField(key, label, options, value, prov) {
-        var html = '<label style="' + S_LABEL + '">' +
-                   '<span style="display:flex; flex-wrap:wrap; align-items:center; gap:4px;"><span>' + label + '</span>' +
-                   '<span data-badge-for="' + key + '">' + _badgeHTML(key, prov) + '</span></span>' +
-                   '<select id="prism_well_' + key + '" data-well-key="' + key + '" style="' + S_INPUT + '">';
+        var id = 'prism_well_' + key, html = '<div class="fg-item"><label for="' + id + '"><span>' + label + '</span> <span data-badge-for="' + key + '">' + _badgeHTML(key, prov) + '</span></label>' +
+                   '<select id="' + id + '" data-well-key="' + key + '">';
         for (var i = 0; i < options.length; i++) {
             html += '<option value="' + options[i][0] + '"' + (options[i][0] === value ? ' selected' : '') + '>' + options[i][1] + '</option>';
         }
-        return html + '</select></label>';
+        return html + '</select></div>';
     }
 
+    function _pvtLine(pvt) {
+        var c = pvt._computed;
+        return !c || !c.timestamp ? 'B, μ, c<sub>t</sub> from gravity, GOR and temperature' : 'B ' + _fmtSig(c.B, 4) + ' · μ ' + _fmtSig(c.mu, 3) + ' cp · c<sub>t</sub> ' + _fmtSig(c.ct, 3) + ' 1/psi';
+    }
     function _renderDrawerInputsHTML(pvt) {
         var groups = GROUP_ORDER[pvt.fluidType] || GROUP_ORDER.oil;
         var html = '';
@@ -1587,13 +1587,12 @@
                 return f.group === grp && (f.fluids === '*' || f.fluids === pvt.fluidType);
             });
             if (!fields.length) continue;
-            html += '<div style="' + S_SECT + ' margin-top:8px;">' + GROUP_LABELS[grp] + '</div><div style="' + S_GRID + '">';
+            html += '<div class="prism-sub">' + GROUP_LABELS[grp] + '</div><div class="fg wts-line prism-two">';
             for (var j = 0; j < fields.length; j++) {
                 var f = fields[j], v = pvt[f.key];
-                html += '<label style="' + S_LABEL + '"><span>' + f.label + ' <span style="color:' + PVT_THEME.text3 + ';">(' + f.units + ')</span></span>' +
-                        '<input type="number" inputmode="decimal" data-pvt-field="' + f.key + '" value="' + (_isFiniteNum(v) ? v : '') + '"' +
-                        (f.step != null ? ' step="' + f.step + '"' : '') + (f.allowNull ? ' placeholder="(auto)"' : '') +
-                        ' style="' + S_INPUT + '"></label>';
+                html += '<div class="fg-item"><label for="prism_pvt_' + f.key + '">' + f.label + ' <span class="wts-lu">(' + f.units + ')</span></label>' +
+                        '<input type="number" inputmode="decimal" id="prism_pvt_' + f.key + '" data-pvt-field="' + f.key + '" value="' + (_isFiniteNum(v) ? v : '') + '"' +
+                        (f.step != null ? ' step="' + f.step + '"' : '') + (f.allowNull ? ' placeholder="auto"' : '') + '><span class="wts-u0">' + (f.units === '-' ? '' : f.units) + '</span></div>';
             }
             html += '</div>';
         }
@@ -1664,72 +1663,58 @@
         var html = '';
         html += '<div id="prism_well_card" class="prism-well-card" style="color:' + PVT_THEME.text + '; font-size:13px; min-width:0; max-width:100%; overflow-wrap:anywhere;">';
         // Header: chip + summary + notes.
-        html += '<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">' +
+        html += '<div class="prism-row">' +
                   '<span data-well-chip>' + _chipHTML(ctx) + '</span>' +
                   '<span id="prism_well_summary" style="font-size:12px;">' + _summaryHTML(ctx) + '</span>' +
                 '</div>';
         html += '<div id="prism_well_notes">' + _notesHTML(ctx) + '</div>';
+        var bad = function (k) { return ((w.invalid || []).indexOf(k) >= 0); };
 
-        // Test.
-        html += '<div style="' + S_SECT + '">Test</div><div style="' + S_GRID + '">';
+        // Test and rate at the left, well and fluid at the right.
+        html += '<div class="prism-two prism-gap"><div class="fg wts-line">';
         html += _selectField('testType', 'Test type',
-                             [['auto', 'Auto-detect'], ['drawdown', 'Drawdown'], ['buildup', 'Buildup'],
-                              ['injection', 'Injection'], ['falloff', 'Falloff']], pvt.testType || 'auto', null);
-        html += _numField('pi', 'Initial reservoir pressure pi', 'psia', pvt.p_res, { prov: prov.pi, step: 1 });
-        html += _numField('tp', 'Producing time tp', 'h', pvt.tp, { placeholder: _autoText('tp', ctx), step: 'any' });
+                             [['auto', 'Auto-detect'], ['drawdown', 'Drawdown'], ['buildup', 'Build-up'],
+                              ['injection', 'Injection'], ['falloff', 'Fall-off']], pvt.testType || 'auto', null);
+        html += _numField('pi', 'Initial reservoir pressure p<sub>i</sub>', 'psia', pvt.p_res, { prov: prov.pi, step: 1 });
+        html += _numField('q', 'Rate q', qUnit, qFromData ? qData : pvt.q,
+                            { prov: prov.q, step: 'any', disabled: qFromData, placeholder: qFromData ? '' : 'before shut-in' });
+        html += '<div class="fg-item"><label for="prism_well_q_fromdata">Rate from the data' + (qData == null ? ' <span style="color:' + PVT_THEME.text3 + ';">(no rate column)</span>' : '') + '</label>' +
+                  '<input type="checkbox" id="prism_well_q_fromdata"' + (pvt.qFromData !== false ? ' checked' : '') + '></div>';
+        html += _numField('tp', 'Producing time t<sub>p</sub>', 'h', pvt.tp, { placeholder: _autoText('tp', ctx), step: 'any' });
         html += _numField('tShut', 'Shut-in time', 'h', pvt.tShut, { placeholder: _autoText('tShut', ctx), step: 'any' });
-        html += _numField('pwf0', 'pwf at shut-in', 'psia', pvt.pwf0, { placeholder: _autoText('pwf0', ctx), step: 'any' });
-        html += '</div>';
-
-        // Well.
-        html += '<div style="' + S_SECT + '">Well</div><div style="' + S_GRID + '">';
-        html += '<div style="display:flex; flex-direction:column; gap:3px; min-width:0;">' +
-                  _numField('q', 'Rate q', qUnit, qFromData ? qData : pvt.q,
-                            { prov: prov.q, step: 'any', disabled: qFromData, placeholder: qFromData ? '' : 'rate before shut-in' }) +
-                  '<label style="font-size:11px; color:' + PVT_THEME.muted + '; display:flex; align-items:center; gap:4px;">' +
-                    '<input type="checkbox" id="prism_well_q_fromdata"' + (pvt.qFromData !== false ? ' checked' : '') + '> from data' +
-                    (qData == null ? ' <span style="color:' + PVT_THEME.text3 + ';">(no rate column)</span>' : '') +
-                  '</label>' +
-                '</div>';
-        html += _numField('rw', 'Wellbore radius rw', 'ft', pvt.rw, { prov: prov.rw, step: 'any', invalid: ((w.invalid || []).indexOf('rw') >= 0) });
-        html += _numField('h', 'Net pay h', 'ft', pvt.h, { prov: prov.h, step: 'any', invalid: ((w.invalid || []).indexOf('h') >= 0) });
-        html += _numField('phi', 'Porosity φ', 'fraction', pvt.phi, { prov: prov.phi, step: 'any', invalid: ((w.invalid || []).indexOf('phi') >= 0) });
-        html += '</div>';
-
-        // Fluid.
-        html += '<div style="' + S_SECT + '">Fluid</div><div style="' + S_GRID + '">';
+        html += _numField('pwf0', 'p<sub>wf</sub> at shut-in', 'psia', pvt.pwf0, { placeholder: _autoText('pwf0', ctx), step: 'any' });
+        html += '</div><div class="fg wts-line">';
+        html += _numField('h', 'Net pay h', 'ft', pvt.h, { prov: prov.h, step: 'any', invalid: bad('h') });
+        html += _numField('phi', 'Porosity φ', 'fraction', pvt.phi, { prov: prov.phi, step: 'any', invalid: bad('phi') });
+        html += _numField('rw', 'Wellbore radius r<sub>w</sub>', 'ft', pvt.rw, { prov: prov.rw, step: 'any', invalid: bad('rw') });
         html += _selectField('fluidType', 'Fluid', [['oil', 'Oil'], ['gas', 'Gas'], ['water', 'Water']], fl, null);
-        var inv = (ctx.w && ctx.w.invalid) || [];
-        html += _numField('B', 'Formation volume factor B', bUnit, (eff.overB || inv.indexOf('B') >= 0) ? pvt[eff.fieldB] : null,
-                          { prov: prov.B, step: 'any', invalid: inv.indexOf('B') >= 0, placeholder: _isPos(c.B) ? 'auto: ' + _fmtSig(c.B, 4) + ' (PVT)' : '' });
-        html += _numField('mu', 'Viscosity μ', 'cp', (eff.overMu || inv.indexOf('mu') >= 0) ? pvt[eff.fieldMu] : null,
-                          { prov: prov.mu, step: 'any', invalid: inv.indexOf('mu') >= 0, placeholder: _isPos(c.mu) ? 'auto: ' + _fmtSig(c.mu, 4) + ' (PVT)' : '' });
-        html += _numField('ct', 'Total compressibility ct', '1/psi', (eff.overCt || inv.indexOf('ct') >= 0) ? pvt.ct : null,
-                          { prov: prov.ct, step: 'any', invalid: inv.indexOf('ct') >= 0, placeholder: _isPos(c.ct) ? 'auto: ' + _fmtSig(c.ct, 3) + ' (PVT)' : '' });
-        html += '</div>';
-        html += '<div style="margin-top:10px; display:flex; flex-wrap:wrap; gap:8px;">' +
-                  '<button type="button" id="prism_well_pvt_btn" style="' + S_BTN + '" aria-expanded="' + (CARD.drawerOpen ? 'true' : 'false') + '">' +
-                    (CARD.drawerOpen ? 'Hide PVT estimate' : 'Estimate from PVT…') + '</button>' +
-                '</div>';
+        html += _numField('B', 'Formation volume factor B', bUnit, (eff.overB || bad('B')) ? pvt[eff.fieldB] : null,
+                          { prov: prov.B, step: 'any', invalid: bad('B'), placeholder: _isPos(c.B) ? 'auto: ' + _fmtSig(c.B, 4) + ' (PVT)' : '' });
+        html += _numField('mu', 'Viscosity μ', 'cp', (eff.overMu || bad('mu')) ? pvt[eff.fieldMu] : null,
+                          { prov: prov.mu, step: 'any', invalid: bad('mu'), placeholder: _isPos(c.mu) ? 'auto: ' + _fmtSig(c.mu, 4) + ' (PVT)' : '' });
+        html += _numField('ct', 'Total compressibility c<sub>t</sub>', '1/psi', (eff.overCt || bad('ct')) ? pvt.ct : null,
+                          { prov: prov.ct, step: 'any', invalid: bad('ct'), placeholder: _isPos(c.ct) ? 'auto: ' + _fmtSig(c.ct, 3) + ' (PVT)' : '' });
+        html += '</div></div>';
 
-        // Drawer (correlations + dimensional check).
-        html += '<div id="prism_well_pvt_drawer" style="margin-top:10px; padding:10px; border:1px solid ' + PVT_THEME.border +
-                '; border-radius:6px; background:' + PVT_THEME.bg + ';' + (CARD.drawerOpen ? '' : ' display:none;') + '">';
-        html += '<div style="font-size:12px; color:' + PVT_THEME.muted + ';">Correlations at pi and reservoir temperature. ' +
-                '"Use estimates" copies B, μ and ct into the fields above.</div>';
+        // Correlations and dimensional check: a fold whose closed line shows the estimates.
+        html += '<section class="wts-fold prism-gap" id="prism_well_pvt_fold"><button type="button" class="wts-fold-b" id="prism_well_pvt_btn" aria-expanded="' + (CARD.drawerOpen ? 'true' : 'false') + '" data-rp-nosnap>' +
+                '<span class="wts-fold-t">Estimate from PVT…</span><span class="wts-fold-v">' + _pvtLine(pvt) + '</span></button>' +
+                '<div class="wts-fold-p" id="prism_well_pvt_drawer"' + (CARD.drawerOpen ? '' : ' style="display:none;"') + '>';
+        html += '<div class="prism-one">Correlations at p<sub>i</sub> and reservoir temperature. ' +
+                '"Use estimates" copies B, μ and c<sub>t</sub> into the fields above.</div>';
         html += '<div data-pvt-inputs>' + _renderDrawerInputsHTML(pvt) + '</div>';
-        html += '<div style="display:flex; flex-wrap:wrap; gap:8px; margin:10px 0;">' +
-                  '<button type="button" data-pvt-act="compute" style="' + S_BTN + '">Compute</button>' +
-                  '<button type="button" id="prism_well_pvt_use" style="' + S_BTN + '">Use estimates for B, μ, ct</button>' +
-                  '<button type="button" data-pvt-act="apply" style="' + S_BTN + '">Convert current fit</button>' +
-                  '<button type="button" data-pvt-act="reset" style="' + S_BTN + '">Reset to defaults</button>' +
+        html += '<div class="prism-row" style="margin:8px 0;">' +
+                  '<button type="button" class="wts-b" data-pvt-act="compute">Compute</button>' +
+                  '<button type="button" class="wts-b" id="prism_well_pvt_use">Use estimates for B, μ, ct</button>' +
+                  '<button type="button" class="wts-b" data-pvt-act="apply">Convert current fit</button>' +
+                  '<button type="button" class="wts-b" data-pvt-act="reset">Reset to defaults</button>' +
                 '</div>';
         html += '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px;">' +
                   '<div data-pvt-computed>' + _renderComputedHTML(pvt) + '</div>' +
                   '<div data-pvt-dim><div style="color:' + PVT_THEME.muted + '; font-size:12px; font-style:italic;">' +
                     '"Convert current fit" turns the latest dimensionless fit into field units.</div></div>' +
                 '</div>';
-        html += '</div>';
+        html += '</div></section>';
         html += '</div>';
         return html;
     }
@@ -1766,10 +1751,12 @@
                    tp: _autoText('tp', ctx), tShut: _autoText('tShut', ctx), pwf0: _autoText('pwf0', ctx) };
         for (var k in ph) {
             var inp = host.querySelector('#prism_well_' + k);
-            if (inp) inp.setAttribute('placeholder', ph[k]);
+            if (inp) { inp.setAttribute('placeholder', ph[k]); if (inp.getAttribute('aria-invalid') !== 'true') inp.title = ph[k]; }
         }
         var comp = host.querySelector('[data-pvt-computed]');
         if (comp) comp.innerHTML = _renderComputedHTML(ctx.pvt);
+        var ln = host.querySelector('#prism_well_pvt_fold .wts-fold-v');
+        if (ln) ln.innerHTML = _pvtLine(ctx.pvt);
     }
 
     // The browser sends no 'change' when the typed number equals the one that stood there, so typing a default value again
@@ -1822,6 +1809,8 @@
     function _onClick(host, ev) {
         var el = ev && ev.target;
         if (!el || !el.closest) return;
+        var un = el.closest('[data-well-unit]');
+        if (un) { G.WTS_units.openEntry(un.previousElementSibling); return; }
         var acc = el.closest('[data-well-accept]');
         if (acc) {
             G.PRiSM_acceptWellDefaults([acc.getAttribute('data-well-accept')], { origin: 'card' });
@@ -1837,12 +1826,11 @@
             if (dr) dr.style.display = CARD.drawerOpen ? '' : 'none';
             var b = host.querySelector('#prism_well_pvt_btn');
             if (b) {
-                b.textContent = CARD.drawerOpen ? 'Hide PVT estimate' : 'Estimate from PVT…';
                 b.setAttribute('aria-expanded', CARD.drawerOpen ? 'true' : 'false');
             }
             return;
         }
-        if (el.closest('#prism_well_pvt_use')) {
+        if (el.closest('#prism_well_pvt_use') || el.closest('[data-well-estimates]')) {
             var c;
             try { c = G.PRiSM_pvt_compute(); } catch (e) { c = null; }
             if (c) {
@@ -1885,10 +1873,12 @@
         var ctx = _cardContext();
         container.innerHTML = _cardHTML(ctx);
         CARD.host = container;
+        if (G.WTS_units && G.WTS_units.unitButtons) G.WTS_units.unitButtons(container);
         if (!container.__prismWellWired && container.addEventListener) {
             container.__prismWellWired = true;
             container.addEventListener('change', function (ev) { _onChange(container, ev); });
             container.addEventListener('input', _onInput);
+            container.addEventListener('wts:entry-undone', function (ev) { if (ev.target) ev.target.__prismTyped = false; });      // the typing was taken back: nothing is confirmed
             container.addEventListener('focusout', function (ev) { _onLeave(container, ev); });
             // typed with a unit and taken back in the box of 22-units.js (Esc, or while the box is open): nobody entered it
             container.addEventListener('wts:entry-undone', function (ev) { if (ev && ev.target) ev.target.__prismTyped = false; });

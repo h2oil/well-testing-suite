@@ -8,6 +8,7 @@
 //     with every tab opened (those of the kit and those a page draws itself, with Calculate pressed in each) and once with all folds open; the menu
 //     hidden and the help open (when the new page has them); then the new project file in both. What stands on the page beside each field and in the
 //     results is compared too (`page`), as the report of some pages does not read all of it.
+//     A page with exports of its own (exports: ['pdf', …] in its case) gets the files compared too, line by line (ui-check-exports.js).
 //     Wanted differences stand in tests/_ui63-allowed.js with their reason. The old build of 6.3 is the page of release 6.2.1 (45ba272).
 //   node prism-build/ui-check.js --write-order <route> --old <old html>
 //     Prints the table for moved fields, WTS_rpOrder[route], from the old page (3.15).
@@ -23,6 +24,7 @@
 const fs = require('fs');
 const path = require('path');
 const P = require('./pw-session');
+const EXPORTS = require('./ui-check-exports.js');
 const TABS = require('./ui-check-tabs.js');
 
 const argv = process.argv.slice(2);
@@ -59,6 +61,11 @@ function doStep(o) {
   if (o.step === 'edge') { const ids = nums(), s = [...g.querySelectorAll('select')].filter((e) => e.id && free.indexOf(e.id) < 0 && vis(e) && !e.disabled && !e.multiple && e.options.length > 1 && !e.closest('[data-no-persist]'))[0]; if (!ids.length && !s) return false; if (s) { s.selectedIndex = s.options.length - 1; s.dispatchEvent(new Event('change', { bubbles: true })); } const e = ids.length && document.getElementById(ids[0]); if (e) put(e, ''); calc(); return true; }
   if (o.js) { (0, eval)('(function(){' + o.js + '\n})()'); return true; }
   return false;
+}
+// what leaves the page on both sides; the files a page makes itself in place of the readers above, when its case names them
+async function readBoth(S, route, advance) {
+  const R = await Promise.all(S.map((s) => s.page.evaluate(readPage, route))), C = require('./tests/_ui63-cases.js')[route] || {};
+  return C.exports ? EXPORTS.add(S, R, route, C.exports, (ms) => Promise.all(S.map((s) => advance(s, ms)))) : R;
 }
 const routesOf = (p) => p.evaluate(() => [...new Set([...document.querySelectorAll('#sidebar .nav-btn[data-p]')].map((b) => b.dataset.p))].filter((r) => !/^(account|admin)$/.test(r)));
 
@@ -97,7 +104,7 @@ async function compare() {
     const all = []; Object.keys(A).concat(Object.keys(B)).filter((k, i, a) => a.indexOf(k) === i).forEach((k) => diff(A[k], B[k], k, all));
     let left = sizes(all, anySize); if (left.length < all.length) { sizeOnly[route] = 1; left = left.filter((d) => d.at !== 'run.shown'); }      // `shown` is the hash of the embedded text with the size of the charts in it
 
-    left.forEach((d) => { const k = ALLOWED.findIndex((x) => (x.route === '*' || x.route === route) && x.at.test(d.at)); if (k >= 0) { used.add(k); return; } bad.push(Object.assign({ route, sys, step }, d)); });
+    left.forEach((d) => { const k = ALLOWED.findIndex((x) => (x.route === '*' || x.route === route) && x.at.test(d.at) && (!x.text || (x.text.test(String(d.old)) && x.text.test(String(d.new))))); if (k >= 0) { used.add(k); return; } bad.push(Object.assign({ route, sys, step }, d)); });
     if (flag('--verbose')) console.log('   ' + route + ' ' + sys + ' ' + step + (left.length ? '  ' + left.length + ' differences' : ''));
   };
   try {
@@ -113,7 +120,7 @@ async function compare() {
           const jobs = st === 'open' ? [['open']] : st === 'own' ? (C.own || []) : (C.skip || []).includes(st) ? [] : [[st]];
           for (const [name, js] of jobs) {
             if (st !== 'open') { const did = await both(S, (s) => s.page.evaluate(doStep, { step: js ? null : st, js, free: C.free, demo: C.demo })); if (!did[0] && !did[1]) continue; if (did[0] !== did[1]) bad.push({ route: r, sys, step: name, at: 'step', old: did[0], new: did[1] }); await both(S, (s) => advance(s, wait)); }
-            const [A, B] = await both(S, (s) => s.page.evaluate(readPage, r)); check(r, sys, name, A, B);
+            const [A, B] = await readBoth(S, r, advance); check(r, sys, name, A, B);
           }
         }
         await variants(S, r, sys, check, advance, (d) => bad.push(d));      // in its last state
@@ -128,7 +135,7 @@ async function compare() {
         await both(S, async (s) => { await s.page.evaluate((f) => { window.WTS_project.loadFromObject(f); }, file[1]); await advance(s, 1500); });
         for (const r of routes) {
           await both(S, async (s) => { await P.navTo(s, r); await advance(s, CASES[r] && CASES[r].wait || 250); });
-          const [A, B] = await both(S, (s) => s.page.evaluate(readPage, r)); check(r, sys, 'file opened', A, B);
+          const [A, B] = await readBoth(S, r, advance); check(r, sys, 'file opened', A, B);
         }
       }
       await both(S, (s) => s.close());
@@ -139,6 +146,7 @@ async function compare() {
   const by = {}; bad.forEach((d) => { (by[d.route] = by[d.route] || []).push(d); });
   Object.keys(by).forEach((r) => { console.log('FAIL ' + r + ' (' + by[r].length + ')'); by[r].slice(0, flag('--verbose') ? 40 : 4).forEach((d) => console.log('     ' + d.sys + ', ' + d.step + ', ' + d.at + '\n       old ' + JSON.stringify(d.old) + '\n       new ' + JSON.stringify(d.new))); });
   ALLOWED.forEach((x, i) => { if (!used.has(i) && !only) console.log('[note] allowed difference not met: ' + x.route + ' ' + x.at); });
+  if (EXPORTS.sum()) console.log('[note] files the pages make themselves, compared: ' + EXPORTS.sum());
   if (Object.keys(sizeOnly).length) console.log('[note] charts drawn at another width (up to 12 %): ' + Object.keys(sizeOnly).join(' '));
   if (Object.keys(empty).length) console.log('[note] pages without a report in their last state: ' + Object.keys(empty).join(' '));
   if (FORMS['menu hidden'] < FORMS.pages) bad.push({ route: '(tool)', sys: '', step: 'menu hidden', at: 'not looked at on ' + (FORMS.pages - FORMS['menu hidden']) + ' pages', old: null, new: null });
@@ -153,7 +161,7 @@ const FORMS = { pages: 0, own: {}, folds: 0, 'menu hidden': 0, 'help open': 0 };
 // Both clocks go on together and the old page is read again each time: a report carries its time, and a running test goes on.
 async function variants(S, route, sys, check, advance, fault) {
   FORMS.pages++; const s = S[1], both = (L, f) => Promise.all(L.map(f)), p = s.page, W = p.viewportSize(), on = async (ms) => { await both(S, (x) => advance(x, ms)); };
-  const look = async (name) => { await on(250); const [A, B] = await both(S, (x) => x.page.evaluate(readPage, route)); delete A.state; delete B.state; check(route, sys, name, A, B, true); };
+  const look = async (name) => { await on(250); const [A, B] = await readBoth(S, route, advance); delete A.state; delete B.state; check(route, sys, name, A, B, true); };
   // the tabs the page draws itself, with their Calculate buttons
   const O = await TABS.walk(S.map((x) => x.page), route, on, async (name) => { if (!((CASES[route] || {}).skip || []).includes('calc') && name !== 'folds open') { await both(S, (x) => x.page.evaluate(doStep, { step: 'calc' })); await on(150); } await look('tab ' + name); });
   FORMS.own[route] = Math.max(FORMS.own[route] || 0, O.n); FORMS.folds += O.folds; O.bad.forEach((t) => fault({ route, sys, step: 'tabs', at: t, old: null, new: null }));

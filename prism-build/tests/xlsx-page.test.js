@@ -131,16 +131,15 @@ module.exports = [
       assert.strictEqual(bd.series[0].data.length, a.t.length, 'one point per analysed sample');
       assert.ok(Math.abs(bd.series[0].data[3].x - a.t[3]) < 1e-12 && Math.abs(bd.series[0].data[3].y - a.dp[3]) < 1e-12, 'series = the analysis data (C2)');
       assert.ok(bd.series.some((s) => s.label === 'Model Δp'), 'the model overlay of the fit');
-      // the Tab-7 button
-      W.PRiSM_renderReportTab(app.el('prism_tab_7'));
-      const btn = app.el('prism_report_xlsx');
-      assert.ok(btn && /\.xlsx workbook/.test(btn.textContent), 'Tab-7 ".xlsx workbook" button');
+      // 6.4: the workbook stands under PDF ▾ of the header (was a button of step ⑤)
+      const btn = W.PRiSM_headerRows().find((r) => r.id === 'xlsx');
+      assert.ok(btn && btn.label === 'Workbook' && btn.hint === '.xlsx', 'row "Workbook .xlsx"');
       const n0 = app.downloads.length;
-      app.click(btn);
+      btn.run();
       for (let i = 0; i < 5; i++) { await new Promise((r) => setImmediate(r)); app.flush(20); }
       const d = app.downloads[n0];
       assert.ok(d && /^PRiSM_.*\.xlsx$/.test(d.filename) && d.bytes, 'downloaded ' + (d && d.filename));
-      assert.ok(/Workbook ready/.test(app.el('prism_report_msg').innerHTML), 'message');
+      assert.ok(/Workbook ready/.test(app.el('prism_status').textContent), 'message');
       const rd = await W.WTS_xlsx.read(d.bytes);
       const cs = Object.keys(rd.sheets).filter((n) => /^C\d /.test(n));
       assert.ok(cs.some((n) => /Log-log/.test(n)) && cs.some((n) => /Semilog|MDH/.test(n)), 'chart sheets ' + cs.join(' | '));

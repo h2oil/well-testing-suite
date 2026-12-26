@@ -901,8 +901,7 @@
     var STYLE_ID = 'prism_ft_style';
     var CSS = [
         '.prism-ft { display:flex; flex-direction:column; gap:10px; font-size:12.5px; color:var(--text); min-width:0; }',
-        '.prism-ft-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:8px; }',
-        '.prism-ft-grid label { display:flex; flex-direction:column; gap:3px; font-size:11px; color:var(--text2); }',
+        '.prism-ft-grid.fg.wts-line { --wts-n:3; --wts-fw:104px; --wts-uw:0px; } .main[data-w=l] .prism-ft-grid.fg.wts-line { --wts-n:2; } @media (pointer:coarse) { .prism-ft-grid.fg.wts-line { --wts-n:2; } .main[data-w=s] .prism-ft-grid.fg.wts-line { --wts-n:1; } }',
         '.prism-ft input, .prism-ft select { width:100%; min-width:0; background:var(--bg1); border:1px solid var(--border); color:var(--text); border-radius:6px; padding:6px 7px; font:inherit; font-size:12.5px; }',
         '.prism-ft-tw { overflow-x:auto; max-width:100%; -webkit-overflow-scrolling:touch; }',
         '.prism-ft table { width:100%; border-collapse:collapse; font-size:12px; }',
@@ -932,8 +931,12 @@
     function val(id) { var e = $(id); return e ? e.value : ''; }
     function msg(kind, text) { return '<div class="prism-ft-msg prism-ft-msg--' + kind + '">' + text + '</div>'; }
     function field(id, label, value, type, extra) {
-        return '<label>' + esc(label) + '<input id="' + id + '" type="' + (type || 'number') + '" step="any" value="' + esc(value == null ? '' : value) + '"' + (extra || '') + '></label>';
+        return '<div class="fg-item"><label for="' + id + '">' + esc(label) + '</label><input id="' + id + '" type="' + (type || 'number') + '" step="any" value="' + esc(value == null ? '' : value) + '"' + (extra || '') + '></div>';
     }
+    function pickField(id, label, opts) { return '<div class="fg-item"><label for="' + id + '">' + esc(label) + '</label><select id="' + id + '">' + opts + '</select></div>'; }
+    // the form behind a table: a fold, open while the table is empty
+    function foldHTML(id, title, body) { return '<section class="wts-fold" id="' + id + '" style="margin:0"><button type="button" class="wts-fold-b" data-rp-nosnap><span class="wts-fold-t">' + title + '</span><span class="wts-fold-v"></span></button><div class="wts-fold-p prism-ft">' + body + '</div></section>'; }
+    function fold(id, open) { var e = $(id); if (e && e.querySelector && e.querySelector('.wts-fold-b') && G.WTS_ui && G.WTS_ui.fold) G.WTS_ui.fold(e, { open: open }); }
     function rerender(rootId, fn) {
         var root = $(rootId);
         if (root && root.parentNode) { try { fn(root.parentNode); } catch (e) { /* ignore */ } }
@@ -960,9 +963,9 @@
             h += '<div class="prism-ft-hint">No gauges yet. Add the gauge whose data you analyse; its resolution is checked against the expected semilog slope and the late-time data.</div>';
         }
         var types = Object.keys(GAUGE_TYPES).map(function (k) { return '<option value="' + k + '">' + GAUGE_TYPES[k] + '</option>'; }).join('');
-        h += '<div class="prism-ft-grid">' +
+        h += foldHTML('prism_ft_g_form', 'Add a gauge', '<div class="fg wts-line prism-ft-grid">' +
              field('prism_ft_g_serial', 'Serial', '', 'text') +
-             '<label>Type<select id="prism_ft_g_type">' + types + '</select></label>' +
+             pickField('prism_ft_g_type', 'Type', types) +
              field('prism_ft_g_range', 'Range (psi)', '') +
              field('prism_ft_g_res', 'Resolution (psi)', '') +
              field('prism_ft_g_acc', 'Accuracy (psi)', '') +
@@ -973,11 +976,12 @@
              field('prism_ft_g_bat', 'Battery life (h)', '') +
              field('prism_ft_g_smp', 'Sample interval (s)', '') +
              '</div><div class="prism-ft-row"><button type="button" class="prism-ft-btn prism-ft-btn--primary" id="prism_ft_g_add">Add gauge</button>' +
-             '<span id="prism_ft_g_msg" class="prism-ft-hint"></span></div>';
+             '<span id="prism_ft_g_msg" class="prism-ft-hint"></span></div>');
         var chk = gaugeResolutionCheck();
         h += '<div id="prism_ft_g_check">' + checkSummaryHTML(chk) + '</div>';
         h += '</div>';
         host.innerHTML = h;
+        fold('prism_ft_g_form', !f.gauges.length);
         var root = $('prism_ft_gauges_root');
         if (!root || typeof root.addEventListener !== 'function') return;
         root.addEventListener('click', function (ev) {
@@ -1037,8 +1041,8 @@
         ensureStyle();
         var f = ft();
         var h = '<div class="prism-ft" id="prism_ft_events_root">';
-        h += '<div class="prism-ft-grid">' + field('prism_ft_clock', 'Clock at t = 0 (UTC, YYYY-MM-DD HH:MM)', clockText(f.clockZero), 'text') +
-             '<label>&nbsp;<button type="button" class="prism-ft-btn" id="prism_ft_clock_set">Set clock</button></label></div>';
+        h += '<div class="fg wts-line prism-ft-grid" style="--wts-n:2;--wts-fw:140px">' + field('prism_ft_clock', 'Clock at t = 0 (UTC, YYYY-MM-DD HH:MM)', clockText(f.clockZero), 'text') +
+             '<div class="prism-ft-row"><button type="button" class="prism-ft-btn" id="prism_ft_clock_set">Set clock</button></div></div>';
         if (f.events.length) {
             h += '<div class="prism-ft-tw"><table><thead><tr><th>t (h)</th><th>Clock</th><th>Event</th><th>Rate</th><th>Choke (/64 in)</th><th>Note</th><th>Source</th><th></th></tr></thead><tbody>';
             f.events.forEach(function (e) {
@@ -1052,15 +1056,16 @@
             h += '<div class="prism-ft-hint">No events yet. Log tool open / close, choke and rate changes, sampling and gauge runs; the history and diagnostic plots show them as markers.</div>';
         }
         var types = Object.keys(EVENT_TYPES).map(function (k) { return '<option value="' + k + '">' + EVENT_TYPES[k] + '</option>'; }).join('');
-        h += '<div class="prism-ft-grid">' +
-             '<label>Event<select id="prism_ft_e_type">' + types + '</select></label>' +
+        h += foldHTML('prism_ft_e_form', 'Add an event', '<div class="fg wts-line prism-ft-grid">' +
+             pickField('prism_ft_e_type', 'Event', types) +
              field('prism_ft_e_t', 't (h, dataset clock)', '') +
              field('prism_ft_e_time', 'or clock (UTC)', '', 'text') +
              field('prism_ft_e_q', 'Rate (STB/d or Mscf/d)', '') +
              field('prism_ft_e_choke', 'Choke (/64 in)', '') +
              field('prism_ft_e_note', 'Note', '', 'text') +
              '</div><div class="prism-ft-row">' +
-             '<button type="button" class="prism-ft-btn" id="prism_ft_e_add">Add event</button>' +
+             '<button type="button" class="prism-ft-btn" id="prism_ft_e_add">Add event</button></div>');
+        h += '<div class="prism-ft-row">' +
              '<button type="button" class="prism-ft-btn prism-ft-btn--primary" id="prism_ft_seed">Seed flow periods from events</button>' +
              '<button type="button" class="prism-ft-btn" id="prism_ft_undo"' + ((typeof G.PRiSM_canUndo === 'function' && G.PRiSM_canUndo()) ? '' : ' disabled') + '>Undo</button>' +
              '<button type="button" class="prism-ft-btn" id="prism_ft_e_clear">Clear events</button></div>' +
@@ -1068,6 +1073,7 @@
              '<div class="prism-ft-hint">Seeding writes the rate schedule (open → rate, choke / rate change → new rate, close → 0) to the multi-rate table that drives the flow periods; Undo restores the previous table.</div>';
         h += '</div>';
         host.innerHTML = h;
+        fold('prism_ft_e_form', !f.events.length);
         var root = $('prism_ft_events_root');
         if (!root || typeof root.addEventListener !== 'function') return;
         root.addEventListener('click', function (ev) {
@@ -1149,10 +1155,10 @@
         }).join('');
         var h = '<div class="prism-ft" id="prism_ft_ct_root">' +
             '<div class="prism-ft-hint">ct = So·co + Sw·cw + Sg·cg + cf. Blank fields come from Well &amp; Test and the PVT correlations (Vasquez-Beggs co, Osif / Dodson-Standing cw, real-gas cg).</div>' +
-            '<div class="prism-ft-grid">' +
+            '<div class="fg wts-line prism-ft-grid">' +
             field('prism_ft_ct_So', 'So', inp.So) + field('prism_ft_ct_Sw', 'Sw', inp.Sw) + field('prism_ft_ct_Sg', 'Sg', inp.Sg) +
             field('prism_ft_ct_co', 'co (1/psi)', inp.co) + field('prism_ft_ct_cw', 'cw (1/psi)', inp.cw) + field('prism_ft_ct_cg', 'cg (1/psi)', inp.cg) +
-            '<label>Rock compressibility<select id="prism_ft_ct_method">' + methods + '</select></label>' +
+            pickField('prism_ft_ct_method', 'Rock compressibility', methods) +
             field('prism_ft_ct_phi', 'φ (fraction)', inp.phi) + field('prism_ft_ct_cf', 'cf (1/psi, entered)', inp.cf) +
             '</div><div class="prism-ft-row"><button type="button" class="prism-ft-btn" id="prism_ft_ct_calc">Calculate</button>' +
             '<button type="button" class="prism-ft-btn prism-ft-btn--primary" id="prism_ft_ct_apply">Write ct to Well &amp; Test</button></div>' +
@@ -1185,7 +1191,7 @@
             [1, { id: 'prism_ct_builder', title: 'Total compressibility (ct) builder', order: 12, collapsed: true, render: renderCtBuilder }],
             [1, { id: 'prism_gauge_register', title: 'Gauge register', order: 30, render: renderGaugeRegister }],
             [1, { id: 'prism_events_log', title: 'Sequence of events', order: 35, render: renderEventsLog }],
-            [2, { id: 'prism_gauge_resolution', title: 'Gauge resolution check', order: 40, when: function () { return ft().gauges.length > 0; }, render: renderGaugeCheckPanel }]
+            [2, { id: 'prism_gauge_resolution', title: 'Gauge resolution check', order: 40, collapsed: true, when: function () { return ft().gauges.length > 0; }, render: renderGaugeCheckPanel }]
         ];
         specs.forEach(function (x) {
             if (typeof G.PRiSM_registerTabPanel === 'function') {

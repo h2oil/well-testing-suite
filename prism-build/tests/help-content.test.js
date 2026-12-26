@@ -29,11 +29,11 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
   .map((g) => '48-calc-help-' + g + '.js');
 const KB = 1000;
 const CAPS = {
-  '49-calc-help.js': 58, '49-calc-help-dock.js': 43.95, '49-calc-help-print.js': 15.9, '48-calc-help-start.js': 24.3, '48-calc-help-overview.js': 11.7,
-  '48-calc-help-metering.js': 19.05, '48-calc-help-welltest.js': 27.4, '48-calc-help-production.js': 66.8, '48-calc-help-livedata.js': 21.69,
+  '49-calc-help.js': 58, '49-calc-help-dock.js': 42.65, '49-calc-help-print.js': 15.9, '48-calc-help-start.js': 24.3, '48-calc-help-overview.js': 11.7,
+  '48-calc-help-metering.js': 19.05, '48-calc-help-welltest.js': 27.4, '48-calc-help-production.js': 55.7, '48-calc-help-livedata.js': 21.69,
   '48-calc-help-safety.js': 38.36, '48-calc-help-process.js': 18.55, '48-calc-help-flare.js': 12.42, '48-calc-help-utilities.js': 18.8,
   '48-calc-help-simcourse.js': 42.15, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 9,
-  '48-calc-help-t-start.js': 15.8, '48-calc-help-t-metering.js': 29.8, '48-calc-help-t-process.js': 5.35, '48-calc-help-t-wells.js': 6.65, '48-calc-help-t-wts.js': 51.9, '48-calc-help-t-schematic.js': 57.7,
+  '48-calc-help-t-start.js': 15.8, '48-calc-help-t-metering.js': 29.8, '48-calc-help-t-process.js': 5.35, '48-calc-help-t-wells.js': 6.65, '48-calc-help-t-wts.js': 51.9, '48-calc-help-t-schematic.js': 57.7, '48-calc-help-t-prism.js': 80.1,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
 // per-file cap rises by about 5 %; welltest (+4 kB) and simcourse (+1 kB) also carry the v3.3.1 DS-101 / T-202 content. The caps
@@ -206,7 +206,12 @@ const CAPS = {
 // production, 86.7 → 66.8, measured 66,591 B). Raised by the measured need: SUM_CAP 528.2 → 565.2 kB, GZIP_CAP 182.3 → 194.6 kB. The file is over the 45 kB of 6.4 for one module: the lead's word is asked for.
 // Repair after the check: steps for a narrow page, the survey and the release (schematic 57.3 → 57.7, SUM_CAP 565.2 → 565.6 kB).
 // 6.4, join of lane D (same rule): both needs together. SUM_CAP 603.6 kB (measured 603,535), GZIP_CAP 207.7 kB (207,644).
-const SUM_CAP = 603.6 * KB, GZIP_CAP = 207.7 * KB;
+// 6.4, PRiSM (docs/UI-PLAN.md 6.2, 6.4; the same rule): 27 topics of pressure tests and tools, one per small tab, with every field, result and mark; rate data and DFIT keep their
+// old text as five topics until lane B2 writes them. New file t-prism 79.4 kB (80.1 with the repairs: typed rates in use, trim, typical PVT values); the old guide left production (86.7 → 75.8). Serialised guide 91 kB (GUIDE_CAP_KB). Over the 45 kB
+// a module may have without the lead's word: reported in the hand-over. SUM_CAP 528.2 → 597 kB, GZIP_CAP 182.3 → 206.5 kB. No new shot.
+// 6.4, join of PRiSM (same rule): the needs of the three modules together. Production without the guides of PRiSM and the schematic 55.7 kB; the panel without its tables for the old
+// pages of the simulator, PRiSM and the schematic 42.65 kB. SUM_CAP 671.3 kB (measured 671,239), GZIP_CAP 230.4 kB (230,317); the plan's estimate for 6.4 is 740 / 260.
+const SUM_CAP = 671.3 * KB, GZIP_CAP = 230.4 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 6.4: modules whose topics belong to their tabs. tests/help-topics.test.js opens every tab of them and checks labels, fields, bold words, marks and examples; here they
 // are read as texts only (their page opens empty, without the fields).
@@ -224,7 +229,10 @@ const PARTS = ['prism', 'wts', 'buildup', 'cheminj', 'modbus', 'wellperf', 'well
 // serialised guide cap in kB (1024 bytes): 14 for a parts route, 6 otherwise; wellperf 23.5 since Q21 (owner, 2026-11-13)
 const GUIDE_CAP_KB = { wellperf: 25.57, wellkill: 8.36, historian: 6.1, wellos: 6.32, wts: 20.4 };   // 6.3 (the two simulator pictures): wellos measured 6,471 B   // 5.6.7: wellos measured 6,285 B   // 5.6.1: historian measured 6,238 B
 // 5.4 (P-O1): wellperf measured 26,107 B; 5.3 (O53-1): measured 24,459 / 6,693 B
-const TOPIC_CAP_KB = { wts: 60, schematic: 65 };   // 16 and 15 topics by tab, menu and card
+const TOPIC_CAP_KB = { wts: 60, schematic: 65, prism: 91 };   // 16, 15 and 32 topics by tab, menu and card
+// 6.4: PRiSM has one topic per small tab, and its fields stand on different tabs: labels, coverage, marks and examples are compared view by view in
+// the test file named here; this file keeps texts, links, sizes and pictures.
+const OWN_PAGE_TEST = { prism: 'help-prism.test.js' };
 const guideCap = (r) => GUIDE_CAP_KB[r] || (PARTS.indexOf(r) !== -1 ? 14 : 6);
 const SRC_OVERRIDE = { wts: ['31-wts-sim.js', '32-wts-3d.js', '38-wts-live.js', '40-calc-simrig.js', '49-calc-simview.js', '49-calc-simview-cad.js', '49-calc-simview-pid.js'] };
 const SEC_KEYS = ['top', 'what', 'when', 'steps', 'inputs', 'results', 'example', 'tips', 'refs', 'related'];
@@ -475,7 +483,9 @@ SRC_OVERRIDE.welldyn = ['49-calc-welldyn.js'];
 SRC_OVERRIDE.schematic = ['49-calc-schem.js'].concat(fs.readdirSync(BUILD).filter((f) => /^49-calc-schem-ui-.*\.js$/.test(f)).sort());
 // PRiSM: the files that render or wire the steps the guide documents; buildup (key: PG_KEY): the page and its engines
 SRC_OVERRIDE.prism = ['01-foundation.js', '04-ui-wiring.js', '07-data-enhancements.js', '12-data-crop.js', '16-pvt.js', '33-pta-core.js',
-  '34-semilog-skin.js', '36-report.js', '37-prism-workflow.js', '39-prism-fieldtools.js', '54-prism-skin.js', '59-prism-dfit-ui.js'];
+  '34-semilog-skin.js', '36-report.js', '37-prism-workflow.js', '39-prism-fieldtools.js', '54-prism-skin.js', '59-prism-dfit-ui.js',
+  // 6.4: the topics also explain the line tools, the overlays, the tide, stored data, deconvolution, the tools of the drawer, saved fits and the gas cards
+  '11-polish.js', '14-interpretation.js', '15-diagnostic-annotations.js', '17-deconvolution.js', '18-tide-analysis.js', '19-data-managers.js', '20-plt-inverse.js', '39-prism-design.js', '51-prism-workspace.js', '52-prism-gas.js'];
 SRC_OVERRIDE.buildup = fs.readdirSync(BUILD).filter((f) => /^49-calc-buildup.*\.js$/.test(f)).sort();
 function srcTexts(route) {
   if (SRC_OVERRIDE[route]) return SRC_OVERRIDE[route].map((f) => ({ name: f, text: readSrc(f) }));
@@ -600,6 +610,7 @@ function pageIssues(app, r, g) {
   goFresh(app, r);
   const root = pageRoot(app);
   if (!root) return [r + ': page did not render'];
+  if (OWN_PAGE_TEST[r] && fs.existsSync(path.join(__dirname, OWN_PAGE_TEST[r]))) return out;
   const A = (x) => (Array.isArray(x) ? x : []);
   const all = A(g.inputs).concat([].concat.apply([], A(g.parts).map((p) => A(p && p.inputs))));
   const ids = new Set(all.filter((i) => i.id).map((i) => i.id));

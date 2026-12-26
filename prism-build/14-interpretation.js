@@ -460,7 +460,22 @@ function _confidenceVerb(level) {
     return 'tentatively suggests';
 }
 
-function _confidenceStatement(level) {
+// Why the confidence cannot be high (6.4): k and S are worked out with these inputs, so one that nobody entered, or a result
+// that the data do not determine, caps it at medium. The reason stands in the same line as the word.
+var K_S_INPUTS = { q: 'q', B: 'B', mu: 'μ', h: 'h', phi: 'φ', ct: 'ct', rw: 'rw' };
+function _confidenceLimits(fitMeta) {
+    var out = [], and = function (l) { return l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0]; };
+    var def = fitMeta && fitMeta.mode !== 'scale' && Array.isArray(fitMeta.inputsDefaulted) ? fitMeta.inputsDefaulted.filter(function (k) { return K_S_INPUTS[k]; }).map(function (k) { return K_S_INPUTS[k]; }) : [];
+    if (def.length) out.push(and(def) + (def.length > 1 ? ' are typical values' : ' is a typical value') + ' that nobody entered');
+    var est = fitMeta && fitMeta.mode !== 'scale' && fitMeta.inputsEstimated ? Object.keys(fitMeta.inputsEstimated).filter(function (k) { return K_S_INPUTS[k] && def.indexOf(K_S_INPUTS[k]) < 0; }).map(function (k) { return K_S_INPUTS[k]; }) : [];
+    if (est.length) out.push(and(est) + (est.length > 1 ? ' come' : ' comes') + ' from PVT estimates with typical fluid data that nobody entered');
+    var id = (fitMeta && fitMeta.identifiable) || {}, open = Object.keys(id).filter(function (k) { return id[k] === false && k.slice(0, 2) !== '__'; });
+    if (open.length) out.push('the data do not determine ' + and(open));
+    return out;
+}
+
+function _confidenceStatement(level, why) {
+    if (why && level !== 'low') return 'Confidence is medium: ' + why;
     if (level === 'high')   return 'Confidence in this interpretation is high';
     if (level === 'medium') return 'Confidence is moderate — longer flow periods would tighten the ranges';
     return 'Confidence is low — treat this interpretation as preliminary';
@@ -589,7 +604,7 @@ G.PRiSM_buildNarrative = function PRiSM_buildNarrative(tags, modelKey, ctx) {
 
     if (_num(phys.rinv)) clauses.push('The test investigated about ' + _sig(phys.rinv, 2) + ' ft from the well.');
 
-    clauses.push(_confidenceStatement(conf) + '.');
+    clauses.push(_confidenceStatement(conf, ctx.confidenceWhy) + '.');
     if (!modelKnown) clauses.push('Note: model "' + (modelKey || '?') + '" is not in the PRiSM registry — this is a generic interpretation.');
     return clauses.join(' ');
 };
@@ -670,10 +685,11 @@ G.PRiSM_interpretFit = function PRiSM_interpretFit(modelKey, params, CI95, fitMe
         if (sRule) tags.unshift(_makeTag('S', skin.S_mech, CI95.S || [NaN, NaN], sRule));
     }
 
-    var confidence = _confidenceLevel(tags, fitMeta);
+    var confidence = _confidenceLevel(tags, fitMeta), why = _confidenceLimits(fitMeta).join('; ');
+    if (why && confidence === 'high') confidence = 'medium';
     var cautions = _buildCautions(tags, fitMeta, modelKnown, modelKey, skin);
     var narrative = G.PRiSM_buildNarrative(tags, modelKey, {
-        confidence: confidence, phys: phys, ci95: CI95, identifiable: ident, skin: skin });
+        confidence: confidence, confidenceWhy: why, phys: phys, ci95: CI95, identifiable: ident, skin: skin });
 
     var actions = _skinActions(skin, modelKey, params).concat(_actionsForTags(tags));
     // Reassurance only when EVERY skin term is acceptable.
@@ -698,14 +714,15 @@ G.PRiSM_interpretFit = function PRiSM_interpretFit(modelKey, params, CI95, fitMe
         }
     }
 
-    return {
+    // confidenceWhy stands beside the word on the page; the saved interpretation and the exports keep their keys (the sentence carries the reason)
+    return Object.defineProperty({
         tags: tags, narrative: narrative, headline: _headline(skin, tags, modelKey, fitMeta),
         actions: actions, confidence: confidence, cautions: cautions,
         skin: { S_total: skin.S_total, S_pseudo: skin.S_pseudo, S_mech: skin.S_mech, Sf: skin.Sf,
                 FE: skin.FE, DR: skin.DR, dpS: skin.dpS, J: skin.J, J_ideal: skin.J_ideal, rwEff: skin.rwEff },
         modelKey: modelKey, modelName: _plainName(modelKey), source: fitMeta.source || null,
         timestamp: new Date().toISOString()
-    };
+    }, 'confidenceWhy', { value: why, configurable: true });
 };
 
 function _buildCautions(tags, fitMeta, modelKnown, modelKey, skin) {
@@ -825,7 +842,7 @@ G.PRiSM_interpretCurrentFit = function PRiSM_interpretCurrentFit() {
             pwf: _pwfFor(testType, well, lf),
             pRefSource: lf.pRefSource, source: lf.source, stale: !!lf.stale, staleText: lf.staleText || '', mode: lf.mode, warnings: lf.warnings,
             hold: lf.staleWhy === 'inputs' || lf.staleWhy === 'data' || !!(lf.inputs && _num(lf.inputs.q) && _num(well.q) && Math.abs(lf.inputs.q - well.q) > 1e-6 * Math.abs(well.q)),
-            inputsDefaulted: lf.inputsDefaulted,
+            inputsDefaulted: lf.inputsDefaulted, inputsEstimated: well.typicalPvt || null,
             geom: (st && (st.skinGeom || (st.semilog && st.semilog.geom))) || null,
             D: (st && st.semilog && _num(st.semilog.D)) ? st.semilog.D : undefined
         };
@@ -858,8 +875,8 @@ if (typeof G.addEventListener === 'function' && !G.__prismInterpListeners) {
 // ════════════════════════════════════════════════════════════════════
 
 var PANEL_CSS =
-    '.prism-interp{background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:12px;color:var(--text);font-size:13px;line-height:1.5;min-width:0;overflow-wrap:anywhere}' +
-    '.prism-interp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}' +
+    '.prism-interp{background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:8px 12px;color:var(--text);font-size:13px;line-height:1.45;min-width:0;overflow-wrap:anywhere}' +
+    '.prism-interp-head{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;margin-bottom:6px}.prism-interp-why{font-size:12px;color:var(--text2)}' +
     '.prism-interp-title{font-weight:700;font-size:14px}' +
     '.prism-interp-chip{display:inline-block;padding:2px 10px;border-radius:12px;font-size:11px;border:1px solid var(--border);color:var(--text2)}' +
     '.prism-interp-chip--high{color:var(--green);border-color:var(--green)}' +
@@ -867,7 +884,7 @@ var PANEL_CSS =
     '.prism-interp-chip--low{color:var(--yellow);border-color:var(--yellow)}' +
     '.prism-interp-headline{font-weight:600;margin-bottom:6px}' +
     '.prism-interp-text{padding:8px 10px;background:var(--bg1);border-left:3px solid var(--accent);border-radius:4px;margin-bottom:10px}' +
-    '.prism-interp-h{font-weight:600;font-size:11px;color:var(--text3);margin:8px 0 4px;text-transform:uppercase;letter-spacing:.5px}' +
+    '.prism-interp-h{font-weight:600;font-size:11px;color:var(--text3);margin:6px 0 3px;text-transform:uppercase;letter-spacing:.5px}' +
     '.prism-interp-tags{display:flex;flex-wrap:wrap;gap:6px}' +
     '.prism-interp-tag{display:inline-block;padding:3px 9px;border-radius:12px;font-size:11px;border:1px solid var(--border);color:var(--text2);max-width:100%}' +
     '.prism-interp-tag--good{color:var(--green);border-color:var(--green)}' +
@@ -906,10 +923,10 @@ G.PRiSM_renderInterpretationPanel = function PRiSM_renderInterpretationPanel(con
     }
     var conf = interp.confidence || 'medium';
     var h = [];
-    h.push('<div class="prism-interp" id="prism_interp_body">');
-    h.push('<div class="prism-interp-head"><span class="prism-interp-title">Interpretation</span>' +
-           '<span class="prism-interp-chip prism-interp-chip--' + _esc(conf) + '">' + _esc(CONF_LABEL[conf] || conf) + '</span></div>');
+    h.push('<div class="prism-interp" id="prism_interp_body" role="region" aria-label="Interpretation">');
     if (interp.headline) h.push('<div class="prism-interp-headline">' + _esc(interp.headline) + '</div>');
+    h.push('<div class="prism-interp-head"><span class="prism-interp-chip prism-interp-chip--' + _esc(conf) + '">' + _esc(CONF_LABEL[conf] || conf) + '</span>' +
+           (interp.confidenceWhy ? '<span class="prism-interp-why">' + _esc(interp.confidenceWhy) + '</span>' : '') + '</div>');
     h.push('<div class="prism-interp-text">' + _esc(interp.narrative || '') + '</div>');
     if (interp.tags && interp.tags.length) {
         h.push('<div class="prism-interp-h">Findings</div><div class="prism-interp-tags">');

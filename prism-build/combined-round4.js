@@ -2973,11 +2973,13 @@
         var F = ENTRY_FIELDS[_currentRoute || _detectRoute()] || {}, f = null;
         [F, ENTRY_FIELDS['*']].forEach(function (x) { if (f === null && el.id && Object.prototype.hasOwnProperty.call(x, el.id)) f = x[el.id]; });
         if (a && a.indexOf('|') > 0) f = a.split('|');      // category | unit | the word the page uses for it
-        if (f === '') { var q = _labelUnitOf(lab); f = /^(stb|bbl)\/d$|^bpd$/i.test(q) ? ['liquidRate', 'bbl/d'] : /^mscf\/d$|^mscfd$/i.test(q) ? ['gasRateSmall', 'MSCFD'] : null; }
+        if (f === '') { var q = _labelUnitOf(lab); f = /^(stb|bbl)\/d$|^bpd$/i.test(q) ? ['liquidRate', 'bbl/d', q] : /^mscf\/d$|^mscfd$/i.test(q) ? ['gasRateSmall', 'MSCFD', q] : null; }
         if (f && CATEGORIES[f[0]]) return { cat: f[0], unit: f[1], word: f[2] || '', label: lab };
         return { cat: null, unit: _labelUnitOf(lab), label: lab };
     }
     function _entryDef(cat, unit) { var T = _entryTable(cat); return (T && T.by[_ukey(unit)]) || null; }
+    // the word the page uses for its unit (STB/d on a page that says STB/d, where the table says BPD): in the box, on its button and in its messages
+    function _entryWord(spec, u) { var d = spec && spec.word && spec.cat && u ? _entryDef(spec.cat, spec.unit) : null; return d && (d.u === u || _ukey(spec.unit) === _ukey(u)) ? spec.word : u; }
     // canonical value → the text the field will show, and its unit
     function _entryShown(spec, c) {
         if (spec.tagged) {
@@ -3015,9 +3017,10 @@
             return _entryErr('Type the number only' + (u ? ': this field is in ' + u : '') + '.');
         }
         var r = parseEntry(spec.cat, text, { atm: _entryAtm(el), unit: spec.tagged ? '' : spec.unit });
-        if (r.error) return r;
+        var own = spec.word ? (_entryDef(spec.cat, spec.unit) || {}).u : '', say = function (t) { return own ? t.split(/( |, )/).map(function (w) { return w === own ? spec.word : w === own + '.' ? spec.word + '.' : w; }).join('') : t; };
+        if (r.error) { r.error = say(r.error); return r; }
         var bad = _entryRange(el, spec, r);
-        if (bad) return _entryErr(bad);
+        if (bad) return _entryErr(say(bad));
         r.shown = _entryShown(spec, r.value);
         // typed in the field's own unit: the number as typed, exactly as if it had been typed in the field
         if (_ukey(r.unit) === _ukey(r.shown.unit)) { r.plain = true; r.shown = { text: String(r.n), v: r.n, unit: r.shown.unit }; }
@@ -3103,19 +3106,19 @@
         if (!_ue) return null;
         var U = _ue, t = U.inp.value.trim(), as = U.unit && (isFinite(_entryNum(t)) || (U.unit === 'in' && isFinite(_entryFrac(t)))) ? U.unit : '';      // a bare number is read in the unit that is marked
         var r = _entryRead(U.el, U.spec, as ? t + ' ' + as : U.inp.value), q = U.res;
-        if (as && !r.error) { r.num = t; r.basisNote = 'read as ' + as + (r.basisNote ? '; ' + r.basisNote : ''); }
-        else if (!t) { r.partial = true; if (U.unit) r.error = 'Type a number in ' + U.unit + '.'; }
+        if (as && !r.error) { r.num = t; r.basisNote = 'read as ' + _entryWord(U.spec, as) + (r.basisNote ? '; ' + r.basisNote : ''); }
+        else if (!t) { r.partial = true; if (U.unit) r.error = 'Type a number in ' + _entryWord(U.spec, U.unit) + '.'; }
         else if (!r.error && r.unit !== U.unit) U.unit = null;                    // another unit was typed: the pressed one no longer counts
         var on = r.error ? (t ? '' : U.unit || U.own) : r.unit;
         while (q.firstChild) q.removeChild(q.firstChild);
         q.className = 'wts-ue-r' + (r.error ? (r.partial ? ' part' : ' bad') : '');
-        q.appendChild(document.createTextNode(r.error || '= ' + _n6(r.shown.v, _dpOf(r.shown.text)) + (r.shown.unit === '64ths' ? '/64 in' : r.shown.unit ? ' ' + r.shown.unit : '')));
+        q.appendChild(document.createTextNode(r.error || '= ' + _n6(r.shown.v, _dpOf(r.shown.text)) + (r.shown.unit === '64ths' ? '/64 in' : r.shown.unit ? ' ' + _entryWord(U.spec, r.shown.unit) : '')));
         if (r.basisNote) { var sm = document.createElement('small'); sm.textContent = r.basisNote; q.appendChild(document.createTextNode(' ')); q.appendChild(sm); }
         U.inp.setAttribute('aria-invalid', r.error ? 'true' : 'false');
         while (U.units.firstChild) U.units.removeChild(U.units.firstChild);
         var L = r.choices ? r.choices.map(function (c) { return c.unit; }) : (U.spec.units ? U.spec.units(r) : U.spec.cat ? entryUnits(U.spec.cat).map(function (x) { return x.unit; }) : []);
         if (L.length > 1 || r.choices) L.forEach(function (u) {
-            var b = document.createElement('button'); b.type = 'button'; b.textContent = u; if (u === on) b.className = 'on'; b.setAttribute('aria-pressed', u === on ? 'true' : 'false');
+            var b = document.createElement('button'); b.type = 'button'; b.textContent = _entryWord(U.spec, u); if (u === on) b.className = 'on'; b.setAttribute('aria-pressed', u === on ? 'true' : 'false');
             b.addEventListener('click', function () { _uePick(u); }); U.units.appendChild(b);
         });
         U.units.style.display = U.units.firstChild ? '' : 'none';
@@ -3138,7 +3141,7 @@
             // the unit in the box can start with digits itself (283 10³ Sm³/d): the number is the one that was read, else the first one
             if (U.last && !U.last.error && U.last.num != null) k = U.last.num;
             else if (k && !isFinite(_entryNum(k)) && !isFinite(_entryFrac(k)) && k.indexOf(',') === -1) { k = k.split(/[\s\u00a0\u202f]+/)[0]; }
-            U.inp.value = k ? k + ' ' + u : ''; n = k.length;
+            U.inp.value = k ? k + ' ' + _entryWord(U.spec, u) : ''; n = k.length;
         }
         _ueShow();
         try { U.inp.focus(); if (n > 0 && U.inp.setSelectionRange) U.inp.setSelectionRange(sel ? 0 : n, n); } catch (e) {}      // typed next: over the converted number, or on at the end of the own one
@@ -3150,7 +3153,7 @@
         if (!isFinite(c) || !d) return String(_nget(U.el));
         if (d.atm) c -= d.atm * _entryAtm(U.el).psia;
         var v = Number(_entryFromCanon(s.cat, d, c).toPrecision(6)), t = String(v);
-        return (_entryDc() ? t.replace('.', ',') : t) + ' ' + d.u;
+        return (_entryDc() ? t.replace('.', ',') : t) + ' ' + _entryWord(s, d.u);
     }
     function _ueClose(focus) {
         var U = _ue; if (!U) return;
@@ -3267,7 +3270,7 @@
         else _ue.filled = inp.value = _ueText(_ue, (spec.cat && _ueLast(spec.cat)) || (spec.tagged ? _label(spec.cat) : spec.unit) || '');
         if (spec.cat) {                  // the value is shown in the last unit used: a number typed over it is in that unit too, and the box says so
             var d0 = _entryDef(spec.cat, spec.tagged ? _label(spec.cat) : spec.unit), i0 = inp.value.indexOf(' '), u0 = text == null && i0 > 0 ? inp.value.slice(i0 + 1) : ''; _ue.own = d0 ? d0.u : '';
-            if (u0 && u0 !== _ue.own) _ue.unit = u0;
+            if (u0 && u0 !== _entryWord(spec, _ue.own)) _ue.unit = u0;
         }
         inp.addEventListener('input', _ueShow);
         ov.addEventListener('keydown', _ueKey);
