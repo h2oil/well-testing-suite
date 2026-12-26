@@ -150,13 +150,14 @@ module.exports = [
       const cases = [['aga3', 'calcAGA3', 'a_res'], ['choke', 'calcChoke', 'c_res'], ['chokeflow', 'calcChokeGas', 'cf_gres'],
         ['chokeflow', 'calcChokeOil', 'cf_ores'], ['gascalc', 'calcGasVel', 'gv_res'], ['gascalc', 'calcGasQuick', 'gq_res'],
         ['gascalc', 'calcGasGrad', 'gg_res'], ['gascalc', 'calcGasGradSimple', 'gs_res']];
+      const dress = (rt) => { const F = app.win.WTS_pageKit && app.win.WTS_pageKit.get(rt); if (F) F.after(); };      // 6.6: a page in the frame folds its notes after each drawing (the browser sees that by itself)
       for (const [rt, fn, res] of cases) {
-        sys(app, 'imperial'); go(app, rt); app.win[fn](); app.flush(20);
+        sys(app, 'imperial'); go(app, rt); app.win[fn](); dress(rt); app.flush(20);
         const a = app.el(res).textContent;
         assert.ok(app.findAll('#' + res + ' .rrow').length > 0, fn + ' shows rows');
         sys(app, 'metric');
         const b = app.el(res).textContent;
-        go(app, 'home'); go(app, rt); app.win[fn](); app.flush(20);
+        go(app, 'home'); go(app, rt); app.win[fn](); dress(rt); app.flush(20);
         const c = app.el(res).textContent;
         assert.ok(a !== b, fn + ': result re-rendered on the switch');
         assert.strictEqual(b, c, fn + ': switched result equals a fresh metric calculation');

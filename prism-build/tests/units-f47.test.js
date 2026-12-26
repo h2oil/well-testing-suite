@@ -315,7 +315,9 @@ module.exports = [
       const ALLOW = {
     "chokeflow": { c: {"MSCFD":1}, why: "formula caption Q(MSCFD) = … (field-unit correlation)" },
     "testlog": { c: {"lb":2,"bbl":2}, why: "sand concentration lb/1000 bbl: no metric category (5.0 Test Data Sheet)" },
-    "turbmeter": { c: {"psig":1,"psi":3,"psia":5}, why: "API MPMS 5.3 basis note (field-unit formula)" },
+    "turbmeter": { c: {"psig":1,"psi":3,"psia":6,"BPD":1}, why: "API MPMS 5.3 basis note (field-unit formula); 6.6: the result stands there on opening, its note names the rated minimum in BPD and the 0.3 psia screening value" },
+    "aga3": { c: {"SCF":3,"MSCF":1,"MMSCF":1,"lb":1,"psia":1}, why: "6.6: the result stands there on opening: gas rate in contract units beside the Sm³ rows, density in both units, AGA factor table" },
+    "tank": { c: {"bbl":4}, why: "6.6: the result stands there on opening: strapping factor in bbl/in beside L/cm" },
     "proving": { c: {"°F":7,"psi":3}, why: "imperial companions of metric values (dual)" },
     "sepqc": { c: {"STB":1,"bbl":1}, why: "GOR-per-STB definition note" },
     "wts": { c: {"psig":2,"lb":2,"bbl":2,"psi":2,"°F":1}, why: "6.4: each of these stands twice in the page text, in the label of the reports and beside the field; deliberately field-unit inputs (D28: Surge Tank Pressure 0–30 psig, sand rate lb/1000 bbl, desander rating class) and the T (°F) companion column" },

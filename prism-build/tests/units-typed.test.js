@@ -284,7 +284,7 @@ module.exports = [
       const U = app.win.WTS_units;
       const set = (id, t) => { const e = app.el(id); assert.ok(e, id); assert.ok(U.openEntry(e, t), id + ' opens'); const s = boxText(app); app.key(boxIn(app), 'Enter'); if (box(app)) { app.key(boxIn(app), 'Escape'); return { s }; } return { v: +app.el(id).value, s }; };
       open(app, 'flare'); near(assert, set('fl_flow', '283.168 e3m3/d').v, 10, 'Flare gas rate, MMSCFD', 1e-5); near(assert, set('fl_W', '20 mph').v, 8.9408, 'wind m/s', 1e-5); near(assert, set('fl_H', '100 ft').v, 30.48, 'flare height m', 1e-6); near(assert, set('fl_Ta', '100 F').v, 37.77778, 'ambient °C', 1e-5);
-      open(app, 'heater'); near(assert, set('ih_ti', '50 F').v, 10, 'heater inlet °C', 1e-6);
+      open(app, 'heater'); near(assert, set('ih_ti', '50 F').v, 50, 'heater inlet: °F on the screen since 6.6', 1e-6); near(assert, +U.storedNow(app.el('ih_ti')), 10, 'and °C in the record', 1e-6);
       open(app, 'pumpsz'); near(assert, set('ps_hs', '10 ft').v, 3.048, 'pump suction head m', 1e-6);
       open(app, 'sephand'); near(assert, set('sh_t', '140 F').v, 60, 'separator °C', 1e-6);
       app.openPRiSM(); app.flush(500); app.gotoTab(2); app.flush(500);
@@ -489,7 +489,8 @@ module.exports = [
     name: 'UT25 Esc brings the value back and with it the marks: the result of the same inputs is not "out of date"; a mark from an earlier edit stays',
     wp: WP,
     run(app, assert) {
-      open(app, 'aga3'); app.find('[onclick*="calcAGA3("]').click(); app.flush(50); const el = app.el('a_dP'), old = () => app.findAll('#a_res .wts-stale').length;
+      app.flush(5); require('./_ui63-frame').bare(app, 'aga3'); app.flush(500);      // the page as it draws itself: in the frame it calculates by itself and is never marked
+      app.find('[onclick*="calcAGA3("]').click(); app.flush(50); const el = app.el('a_dP'), old = () => app.findAll('#a_res .wts-stale').length;
       assert.strictEqual(old(), 0); clear(app, el); typeReal(app, el, '60 mb'); assert.ok(old() > 0, 'marked while typing'); app.key(boxIn(app), 'Escape'); assert.strictEqual(String(el.value), '50'); assert.strictEqual(old(), 0, 'taken back'); assert.strictEqual(app.findAll('#a_res > .rp-skip').length, 0, 'and in the exports again');
       app.input('a_Tf', '70'); const n = old(); assert.ok(n > 0); clear(app, el); typeReal(app, el, '60 mb'); app.key(boxIn(app), 'Escape'); assert.strictEqual(old(), n, 'the other edit still counts');
     },

@@ -39,7 +39,7 @@ const ROOT = path.resolve(__dirname, '..');
 const QUICK = has('--quick');
 const PHONE = has('--full') ? [320, 375, 390, 430] : [375];
 const SHOTS = arg('--shots');
-const TABLE_ROUTES = ['wts', 'pipelife', 'flowline', 'lineheat', 'proving', 'sepqc', 'gasdeliv', 'oilipr'], PLAIN = ['gasdeliv', 'oilipr'];      // PLAIN: their table stays a table on phones too (6.5)
+const TABLE_ROUTES = ['wts', 'pipelife', 'flowline', 'lineheat', 'proving', 'sepqc', 'gasdeliv', 'oilipr'], PLAIN = ['gasdeliv', 'oilipr', 'flowline'];      // PLAIN: their table stays a table on phones too (6.5; the segments of Flowline 6.6)
 const targets = [];
 if (!has('--ios')) targets.push({ name: 'web', engine: 'chromium', ios: false });
 if (!has('--web')) targets.push({ name: 'ios', engine: 'webkit', ios: true });

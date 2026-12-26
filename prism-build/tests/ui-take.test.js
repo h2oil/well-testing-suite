@@ -6,7 +6,7 @@
 
 const WP = 'V63W0B', F = require('./_ui63-frame');
 const canon = (app, id) => F.stored(app, app.$(id));
-const box = (app) => app.find('.wts-take-ov');
+const box = (app) => app.find('.wts-take-ov:not([hidden])');
 const rowsOf = (app) => Array.from(app.findAll('.wts-take-r'), (r) => Array.from(r.children, (c) => (c.tagName === 'INPUT' ? (c.checked ? 'x' : c.disabled ? '-' : 'o') : c.textContent)).join('|'));
 const go = (app) => app.click(app.find('.wts-take-f .wts-b--main'));
 

@@ -46,7 +46,7 @@ module.exports = [
     wp: WP,
     run(app, assert) {
       app.flush(5); const W = app.win; F.go(app, 'flowline'); assert.ok(!chip(app)); W.WTS_ui.stale(true, { why: 'WHP 3000 to 2000 psig' }); assert.strictEqual(chip(app).textContent, '⚠ Inputs changed'); assert.strictEqual(chip(app).title, 'Inputs changed: WHP 3000 to 2000 psig'); W.WTS_snapshotNow(); assert.ok(chip(app), 'a new snapshot does not take the reason of a module away'); W.WTS_ui.stale(false); assert.ok(!chip(app));
-      W.WTS_ui.stale(true, { why: 'x' }); F.go(app, 'aga3'); assert.ok(!chip(app), 'the reason goes with the page'); const calc = app.find('#pgBody button[onclick^="calcAGA3"]'); app.click(calc); app.flush(5); app.input('a_dP', '77'); assert.ok(app.find('#pgBody .wts-stale')); assert.match(chip(app).title, /press Calculate/); app.click(calc); assert.ok(!app.find('#pgBody .wts-stale')); assert.ok(!chip(app), 'gone with the new result');
+      W.WTS_ui.stale(true, { why: 'x' }); F.bare(app, 'aga3'); assert.ok(!chip(app), 'the reason goes with the page'); const calc = app.find('#pgBody button[onclick^="calcAGA3"]'); app.click(calc); app.flush(5); app.input('a_dP', '77'); assert.ok(app.find('#pgBody .wts-stale')); assert.match(chip(app).title, /press Calculate/); app.click(calc); assert.ok(!app.find('#pgBody .wts-stale')); assert.ok(!chip(app), 'gone with the new result');
       app.flush(1000); W.WTS_shell.markStale(['aga3'], 'standard conditions'); assert.strictEqual(chip(app).title, 'Inputs changed: standard conditions'); assert.strictEqual(app.findAll('.v5-stale-chip').length, 1);
     },
   },
