@@ -3286,13 +3286,26 @@
     var LK_UNIT = { k: 'Permeability k (md)', Cw: 'Wall coefficient C_w (ft/√min)', Ep: 'E′ (psi)', hf: 'Fracture height h_f (ft)', sh: 'Contact scale (psi)', sc: 'Contact scale (psi)', VwCw: 'Well storage V_w·c_w (bbl/psi)' };
     function _lkName(k) { return LK_UNIT[k] || _name(k); }
     var LK_PRESET = { falloff: 'Falloff only', full: 'Full record', geometry: 'Geometry', pdl: 'Pressure-dependent leak-off', spurt: 'Spurt' };
+    // A match is no result when the model does not follow the falloff (a pause in the pumping, contact of the walls): misfit over 5 % of the fall from the ISIP to the lowest
+    // pressure (ASSUMED; the examples that the model can follow have 0.4 to 3.8 %). Without this the table could say "determined" about a curve far from the data.
+    var LK_MISFIT = 0.05;
+    function _fallOf(run) {
+        var P = run && run.prep, ts = run && run.events && run.events.ts, hi = run && run.isip && run.isip.value, lo = Infinity;
+        if (!P || !_arr(P.pw) || !_isNum(ts) || !_isNum(hi)) return null;
+        for (var i = 0; i < P.pw.length; i++) if (P.t[i] > ts && _isNum(P.pw[i]) && P.pw[i] < lo) lo = P.pw[i];
+        return hi > lo ? hi - lo : null;
+    }
     // what a match does not say: before its table (old, or made with other inputs) and after it (closure held, or not determined). The card and the report print the same words
     function _lkWarn(T, B) {
         var L = T.lk, fit = L && L.fit, top = '', end = '', other = false;
         if (!fit || !fit.params) return { top: '', end: '' };
         // a match stored by an earlier release stays as it was and says so
         if (L.basis !== 'test') top = 'This match is from before a correction' + (fit.at ? ' (' + String(fit.at).slice(0, 10) + ')' : '') + '. It took typical values of rock, fluid and pumping, not those of this test. Press Fit again.';
-        else { top = _lkOld(L.ds, L.cfg ? _cfgKey(L.cfg) : '', B); other = !!L.ds && L.ds !== _recHash(); }
+        else {
+            top = _lkOld(L.ds, L.cfg ? _cfgKey(L.cfg) : '', B); other = !!L.ds && L.ds !== _recHash();
+            var fall = _fallOf(_run());
+            if (!top && _isNum(fit.rmse) && fall && fit.rmse > LK_MISFIT * fall) top = 'The model does not follow this record: misfit ' + _f(fit.rmse, 0) + ' psi over a fall of ' + _f(fall, 0) + ' psi. Do not use the values of this match.';
+        }
         if (L.basis === 'test') {
             var wS = fit.ci95Inflated && fit.ci95Inflated.sigmaC, c0 = L.cfg && _num(L.cfg.sigmaC), pr0 = _isNum(fit.params.k) && !_isNum(fit.params.pr) && L.cfg ? _num(L.cfg.pr) : null;      // p_r counts with leak-off through the rock only
             // the toughness comes from ISIP less closure: held, it brings the match back to the closure it was given, right or wrong

@@ -115,11 +115,11 @@ module.exports = {
       historian: { small: 31 },
       home: { small: 8 },
       hydrate: { small: 48 },
-      integrity: { small: 139 },
-      modbus: { small: 157 },
+      integrity: { small: 146 },      // 6.4 looks once more, at 844x390 with the help open: this page, modbus, proving and welldyn have a few more findings by that, in release 6.3 the same number
+      modbus: { small: 166 },
       oilipr: { small: 4 },
       prism: { small: 5 },      // the buttons of the plot switch: 34 px in their box of 36 px
-      proving: { small: 17 },
+      proving: { small: 18 },
       prv: { small: 3 },
       schematic: { small: 2 },      // Undo and × in the status line: 34 px in a line of 36 px
       sep: { small: 3 },
@@ -127,7 +127,7 @@ module.exports = {
       seprate: { small: 3 },
       units: { small: 1 },
       vdrop: { small: 4 },
-      welldyn: { small: 34, stretched: 20 },
+      welldyn: { small: 35, stretched: 21 },
       wellos: { small: 11 },
       wellperf: { small: 67 },
       wells: { small: 1 },

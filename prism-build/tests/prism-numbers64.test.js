@@ -316,4 +316,10 @@ module.exports = [
     W.PRiSM_dfit_selectTest('t2'); app.flush(300); const d = W.PRiSM_state.dfit; Array.from(d.tests).forEach((t) => { delete t.sandbox; }); d.sandbox = app.toWin({ V: 40, q: 5, tEnd: 300 }); W.PRiSM_saveState(); app.flush(3000); const X = ctx.loadApp({ storage: app.storage }); X.openPRiSM(); X.flush(500); await analyse(X);
     assert.strictEqual(f(X), '40 3.48 300', 'only the value that is not the typical one was typed'); assert.ok(!('sandbox' in X.win.PRiSM_state.dfit)); X.win.PRiSM_dfit_selectTest('t1'); X.flush(300); await analyse(X); assert.strictEqual(f(X), '26.9 5 300');
   } },
+  { name: 'PN19 a match that does not follow the record is no result: the card, the report and "What this test can tell" say so (contact example, 11 % of the fall), the examples that the model follows do not', wp: WP, integration: true, timeoutMs: 180000, async run(app, assert) {
+    const W = app.win, NO = /The model does not follow this record: misfit 3\d\d psi over a fall of 3,1\d\d psi\. Do not use the values of this match\./, tell = () => { show(app, 4, 'dfit-tell'); return main(app); };
+    await example(app, 'contact'); await match(app, 'falloff'); assert.match(lkCard(app), NO); assert.match(tell(), NO); assert.ok(!/determined to/.test(txt(el(app, 'prism_dfit_part_tell') || el(app, 'prism_main')))); assert.match(W.PRiSM_reportText(), NO);
+    for (const d of ['reference', 'conventional-radial']) { await example(app, d); for (const p of ['falloff', 'full']) { await match(app, p); assert.ok(!/does not follow/.test(lkCard(app)), d + ' ' + p); } }
+    assert.match(tell(), /determined/);
+  } },
 ];
