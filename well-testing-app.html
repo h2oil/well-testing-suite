@@ -27380,7 +27380,7 @@ function PRiSM_fitRate(modelKey, ds, opts) {
         modelKey: modelKey, model: modelKey, kind: 'rate', source: 'regression', mode: 'rate',
         params: params, phys: phys, fitKeys: best.freeKeys.slice(), frozen: Object.keys(freeze),
         ci95: ranges.ci95, stderr: ranges.stderr, corr: ranges.corr, corrKeys: ranges.corrKeys,
-        identifiable: ranges.identifiable, atLimit: ranges.atLimit,
+        identifiable: ranges.identifiable, atLimit: Object.keys(ranges.atLimit).length ? ranges.atLimit : undefined,      // stored only when there is one
         r2: r2, rmse: rmse, aic: best.aic, dAIC: 0,
         iterations: best.iterations, converged: best.converged, stopReason: best.stopReason,
         settled: _lmSettled(best), atBoundKeys: _boundKeys(best, Object.keys(bounds), freeze),
