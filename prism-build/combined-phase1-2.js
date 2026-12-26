@@ -4505,7 +4505,7 @@ function PRiSM_plot_axes(ctx, plot, scaleX, scaleY, opts) {
 
 // ─────────────────────────────────────────────────────────────────────
 // LEGEND — top-right, drawn AFTER all series so it sits on top.
-// items: [ { label, color, dash:bool, marker:'line'|'dot' } ]
+// items: [ { label, color, dash:bool, marker:'line'|'dot' } ]; opts.at: 'tr' (as always) | 'tl' | 'bl' | 'br'
 // ─────────────────────────────────────────────────────────────────────
 function PRiSM_plot_legend(ctx, items, plot, opts) {
     if (!items || !items.length) return;
@@ -4519,8 +4519,9 @@ function PRiSM_plot_legend(ctx, items, plot, opts) {
     items.forEach(function (it) { maxW = Math.max(maxW, ctx.measureText(it.label).width || 0); });
     const boxW = Math.min(plot.w - 8, swatch + 6 + maxW + padX * 2);
     const boxH = items.length * lineH + padY * 2 - 4;
-    const bx = plot.x + plot.w - boxW - (narrow ? 4 : 8);
-    const by = plot.y + (narrow ? 4 : 8);
+    const at = String(opts.at || 'tr'), gap = narrow ? 4 : 8;
+    const bx = at.charAt(1) === 'l' ? plot.x + gap : plot.x + plot.w - boxW - gap;
+    const by = at.charAt(0) === 'b' ? plot.y + plot.h - boxH - gap : plot.y + gap;
     if (ctx.canvas) ctx.canvas._prismLegendBox = { x: bx, y: by, w: boxW, h: boxH };      // the regime labels keep clear of it (15)
     ctx.fillStyle = 'rgba(13,17,23,0.85)';
     ctx.fillRect(bx, by, boxW, boxH);

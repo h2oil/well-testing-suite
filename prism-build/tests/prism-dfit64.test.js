@@ -146,4 +146,14 @@ module.exports = [
     enter(app, 'closure', '6900'); app.win.PRiSM_showView(3, 'dfit-closure'); app.flush(200); assert.match(txt(el(app, 'prism_dfit_rail_t')), /Closure psia6,900 ?by hand/);
     app.win.PRiSM_openTools('dfit-designer'); app.flush(100); assert.ok(app.find('.prism-dfit-dr label[for=prism_dfit_dr_mu10]'), 'the class that keeps μ small'); app.click('prism_tools_close');
   } },
+  { name: 'PF13 ISIP plot: the legend covers no word of the ISIP lines; a plot without such words keeps it at the top right', wp: WP, integration: true, timeoutMs: 120000, async run(app, assert) {
+    const W = app.win, cover = (cv) => { const b = cv._prismLegendBox, w = (cv._log || []).filter((e) => e.op === 'fillText' && /^(lp|sd|wh|g|bleed|tangent) [\d,]+$/.test(String(e.args[0]))).map((e) => [String(e.args[0]), e.args[1], e.args[2]]);
+      return { b: b, n: w.length, under: w.filter((x) => x[2] > b.y && x[2] - 12 < b.y + b.h && x[1] > b.x && x[1] - 6.5 * x[0].length < b.x + b.w).map((x) => x[0]) }; };
+    await dfit(app, 'reference'); W.PRiSM_showView(2, 'dfit-isip'); app.flush(300);
+    const d = W.PRiSM_buildPlotData('dfitIsip'); assert.ok(d && d.data && d.data.hlines.length >= 4, 'four ways to the ISIP');
+    [[760, 620], [420, 340], [340, 260]].forEach((z) => { const cv = app.document.createElement('canvas'); cv.width = z[0]; cv.height = z[1]; cv.style.width = z[0] + 'px'; cv.style.height = z[1] + 'px'; app.document.body.appendChild(cv);
+      assert.ok(W.PRiSM_plot_dfitDual(cv, d.data, d.opts)); const c = cover(cv); assert.ok(c.n >= 4, z + ': ' + c.n + ' words'); assert.deepStrictEqual(c.under, [], z + ' ' + JSON.stringify(c.b));
+      const e = app.document.createElement('canvas'); e.width = z[0]; e.height = z[1]; app.document.body.appendChild(e); W.PRiSM_plot_dfitDual(e, Object.assign({}, d.data, { hlines: [] }), d.opts); const a = e._prismAxes.plot, b = e._prismLegendBox;
+      assert.ok(b.x > a.x + a.w / 2 && b.y < a.y + a.h / 2, 'without words at the top right as always ' + JSON.stringify(b)); });
+  } },
 ];

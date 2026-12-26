@@ -12484,12 +12484,12 @@ function cushShown(st) { var c = cushOf(st); return !!(c && c.phase !== 'off'); 
 var _rigSrc = null, _rigList = null;
 function rigItems() {
     var S = G.WTS_sim;
-    // 6.3: H-101 is shown as a line heater; the engine's own list still adds "(steam exchanger)", and so does the printed Rig-up card (old), which reads as before
+    // the page shows the short name; the words behind it in the engine's own list ("(steam exchanger)", "/ data header") stay in the printed Rig-up card (old), which reads as before
     if (S && _rigSrc === S.RIGUP && _rigList) return _rigList;
     if (S && Array.isArray(S.RIGUP) && S.RIGUP.length) return (_rigSrc = S.RIGUP, _rigList = S.RIGUP.map(function (r) {
-        if (!r || !/ \(steam exchanger\)$/.test(r.name)) return r;
+        if (!r || !/ \(.*\)$| \/ data header$/.test(r.name)) return r;
         var o = {}; for (var k in r) if (Object.prototype.hasOwnProperty.call(r, k)) o[k] = r[k];
-        o.name = r.name.replace(/ \(.*$/, ''); o.old = r.name.slice(o.name.length); return o;
+        o.name = r.name.replace(/ \(.*$| \/ data header$/, ''); o.old = r.name.slice(o.name.length); return o;
     }));
     return RIG_FALLBACK.map(function (r) {
         var it = { key: r[0], tag: r[1], name: r[2], locked: !!r[3], why: '' };
@@ -13104,6 +13104,8 @@ function createController(vizEl, mopts) {
         });
         return { ru: ru, req: req, items: items, rows: rows, nOut: nOut, extras: extras, noSurge: noSurge, refused: refused };
     }
+    // the rest of a long name, for the tooltip (H-101 is a line heater on the page)
+    function rigOld(it) { return it.old && !/steam/.test(it.old) ? it.old : ''; }
     // the words of a row in the narrow card; the whole sentence stands in the report and in the tooltip
     function rigShort(t) {
         var m = /→ ([^→]+)/.exec(t); if (m) return 'out → ' + m[1].trim().replace(/^surge tank /, '').replace('burner / flare line', 'burner');
@@ -13130,11 +13132,11 @@ function createController(vizEl, mopts) {
             var it = m.it;
             if (it.optional) {
                 // out → rp-skip (not 'off'): a default page report keeps exactly the v3.3 rows
-                return '<div class="rrow wtsl-rig-row opt' + (m.inRig ? '' : ' rp-skip') + '" data-k="' + esc(it.key) + '"><span class="rl" title="' + esc(it.tag + ' · ' + it.name) + '"><b>' + esc(it.tag) + '</b> · ' + esc(it.name) + '</span>' +
+                return '<div class="rrow wtsl-rig-row opt' + (m.inRig ? '' : ' rp-skip') + '" data-k="' + esc(it.key) + '"><span class="rl" title="' + esc(it.tag + ' · ' + it.name + rigOld(it)) + '"><b>' + esc(it.tag) + '</b> · ' + esc(it.name) + (it.old ? '<span class="wts-vh">' + esc(it.old) + '</span>' : '') + '</span>' +
                     '<span class="rv' + (/^(In service( \(required\))?|Not in the spread)$/.test(m.txt) ? ' is-plain"' : '" data-s="' + esc(rigShort(m.txt)) + '" title="' + esc(m.txt) + '"') + '>' + esc(m.txt) + '</span><button type="button" class="wtsl-sw" role="switch" data-rig="' + esc(it.key) + '" aria-checked="' + m.checked + '"' +
                     ' aria-label="' + esc(it.tag + ' ' + it.name + ' in the rig-up') + '" title="' + esc(m.tip) + '"' + (m.dis ? ' disabled' : '') + '><i></i></button></div>';
             }
-            return '<div class="rrow wtsl-rig-row' + (m.inRig ? '' : ' off') + '" data-k="' + esc(it.key) + '"><span class="rl" title="' + esc(it.tag + ' · ' + it.name) + '"><b>' + esc(it.tag) + '</b> · ' + esc(it.name) + (it.old ? '<span class="wts-vh">' + esc(it.old) + '</span>' : '') + '</span>' +
+            return '<div class="rrow wtsl-rig-row' + (m.inRig ? '' : ' off') + '" data-k="' + esc(it.key) + '"><span class="rl" title="' + esc(it.tag + ' · ' + it.name + rigOld(it)) + '"><b>' + esc(it.tag) + '</b> · ' + esc(it.name) + (it.old ? '<span class="wts-vh">' + esc(it.old) + '</span>' : '') + '</span>' +
                 '<span class="rv' + (/^(In service( \(required\))?|Not in the spread)$/.test(m.txt) ? ' is-plain"' : '" data-s="' + esc(rigShort(m.txt)) + '" title="' + esc(m.txt) + '"') + '>' + esc(m.txt) + '</span><button type="button" class="wtsl-sw" role="switch" data-rig="' + esc(it.key) + '" aria-checked="' + m.checked + '"' +
                 ' aria-label="' + esc(it.tag + ' ' + it.name + ' in the rig-up') + '" title="' + esc(m.tip) + '"' + (m.dis ? ' disabled' : '') + '><i></i></button></div>';
         });

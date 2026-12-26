@@ -33462,6 +33462,28 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             taken.push(at); ctx.textBaseline = 'bottom'; ctx.fillText(label, plot.x + plot.w - 4, at + 12, 180); }
         ctx.restore();
     }
+    // the legend stands at the top right; where the words of a level line stand there (four ISIP lines), it takes the corner that covers the least of the data
+    function _legendAt(items, plot, lines, series, tr, yOf) {
+        var nw = !!plot.narrow, g = nw ? 4 : 8, h = items.length * (nw ? 14 : 16) + (nw ? 4 : 8), w = 0;
+        items.forEach(function (it) { w = Math.max(w, 6.2 * String(it.label).length); });
+        w = Math.min(plot.w - 8, w + (nw ? 32 : 40));
+        var hits = function (y0) { return lines.some(function (y) { return y < y0 + h && y + 12 > y0; }); };
+        if (!hits(plot.y + g)) return 'tr';
+        var best = 'tr', few = Infinity;
+        ['bl', 'br', 'tl'].forEach(function (c) {
+            var x0 = c.charAt(1) === 'l' ? plot.x + g : plot.x + plot.w - g - w, y0 = c.charAt(0) === 'b' ? plot.y + plot.h - h - g : plot.y + g, n = 0;
+            if (c === 'br' && hits(y0)) return;
+            series.forEach(function (s) {
+                var ty = yOf(s.axis), x = s.x, y = s.y; if (!ty || !_arr(x) || !_arr(y)) return;
+                for (var i = 0; i < x.length && i < y.length; i++) for (var k = 0; k < (i && x.length < 60 ? 8 : 1); k++) {      // a line of a few points counts between them, too
+                    var f = k / 8, X = tr.toX(k ? x[i - 1] + (x[i] - x[i - 1]) * f : x[i]), Y = ty(k ? y[i - 1] + (y[i] - y[i - 1]) * f : y[i]);
+                    if (X >= x0 && X <= x0 + w && Y >= y0 && Y <= y0 + h) n++;
+                }
+            });
+            if (n < few) { few = n; best = c; }
+        });
+        return best;
+    }
     // Dual-axis DFIT plot. data = {series:[{x, y, axis:'L'|'R', color, dash, dots, width, label}], bands:[{x, lo, hi, axis, color}],
     //   vlines:[{x, color, dash, label}], hlines:[{y, axis, color, dash, label}], shade:[{x0, x1, color}], hbands:[{y0, y1, axis, color}],
     //   markers:[{x, y, axis, color, label, hollow}],
@@ -33525,7 +33547,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             ctx.restore();
             if (opts.showLegend !== false && typeof PRiSM_plot_legend === 'function') {
                 var items = series.filter(function (s) { return s.label; }).map(function (s) { return { label: s.label, color: s.color || _theme('accent', '#f0883e'), dash: !!s.dash, marker: s.dots ? 'dot' : 'line' }; });
-                if (items.length) PRiSM_plot_legend(ctx, items.slice(0, 6), plot);
+                if (items.length) PRiSM_plot_legend(ctx, items.slice(0, 6), plot, { at: _legendAt(items.slice(0, 6), plot, lines, series, tr, yOf) });
             }
         }
         PRiSM_plot_finish(setup, render, { scaleX: scaleX, scaleY: scaleY, points: points, plotKey: opts.plotKey || data.plotKey || null, data: data,
