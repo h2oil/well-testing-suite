@@ -1,6 +1,6 @@
 // Release 5.3 lane 5.3/L1 — the Fluid rheology card on Cement & Completion Fluids (docs/V5X-PLAN.md §5.3.6 K3a; fixture _v5x-53-shapes.js).
 //
-//   FR1 the card sits after the brine card, starts closed and .rp-skip; opened it fits the six dial readings (PV 22 cp, YP 12, n_p 0.71947,
+//   FR1 the card is the tab Fluid rheology since 6.6 (before: a card after the brines, opened by its tick); not ticked it is .rp-skip; it fits the six dial readings (PV 22 cp, YP 12, n_p 0.71947,
 //       K_p 0.40875, n_a 0.49494, HB τy 2.1356 / n 0.75445 / K 0.30922), names the best fit (information only), draws the rheogram and carries
 //       the D17 label; WTS_state.hydraulics.fit; bad readings → a message.
 //   FR2 the project fluid list wts_rheo_fluids: save (entry shape, name ≤ 24, escaped in the table — no markup created), same name updates,
@@ -19,6 +19,7 @@ const crypto = require('crypto');
 
 const WP = 'V53L1';
 const F = require('./_v5x-53-shapes.js');
+const { bare } = require('./_ui63-frame.js');
 const FROZEN = fs.readFileSync(path.join(__dirname, '_v53-frozen', '49-calc-fluids.js'), 'utf8');
 const halfUnit = (v) => { const s = String(v), i = s.indexOf('.'); return 0.5 * Math.pow(10, -(i < 0 ? 0 : s.length - i - 1)) * (1 + 1e-7); };
 const near = (assert, got, want, m, tol) => { const t = tol == null ? halfUnit(want) : tol; assert.ok(typeof got === 'number' && Math.abs(got - want) <= t, m + ': ' + got + ' vs ' + want + ' (tol ' + t + ')'); };
@@ -44,13 +45,13 @@ module.exports = [
     wp: WP,
     run(app, assert) {
       open(app);
-      const card = app.el('cmf_rh_card'), brine = app.el('cmf_bres');
-      assert.ok(card && brine, 'card present');
-      const col = brine.closest('.card').parentNode;
-      assert.ok(col.contains(card) && Array.from(col.children).indexOf(card) > Array.from(col.children).indexOf(brine.closest('.card')), 'after the brine card');
-      assert.ok(/rp-skip/.test(card.className) && !app.el('cmf_rh_on').checked && app.el('cmf_rh_body').style.display === 'none', 'closed and .rp-skip');
-      assert.ok(!app.el('cmf_rh_res').getAttribute('data-done'), 'nothing calculated while closed');
-      openCard(app);
+      const card = app.el('cmf_rh_card'), P = app.win.WTS_pageKit.get('complfluids');
+      assert.ok(card && P && P.lost.length === 0, 'card present, every field in its place');
+      assert.strictEqual(Array.from(app.win.WTS_panes.list().find((l) => l.key === 'complfluids').ids).join(' '), 'cement brine rheo', 'three tabs');
+      assert.ok(card.getAttribute('data-wts-pane') === 'rheo' && /rp-skip/.test(card.className) && /rp-skip/.test(app.el('cmf_rh_res').className) && !app.el('cmf_rh_on').checked, 'on its own tab, not ticked = not in the report');
+      assert.ok(!app.el('cmf_rh_res').getAttribute('data-done'), 'nothing calculated before the tab is opened');
+      P.tab('rheo'); app.flush(10); assert.ok(app.el('cmf_rh_res').getAttribute('data-done') === '1' && /rp-skip/.test(card.className), 'the tab shows the fit without the tick');
+      openCard(app); assert.ok(!/rp-skip/.test(app.el('cmf_rh_res').className), 'the tick takes the fit into the report');
       assert.ok(!/rp-skip/.test(card.className) && app.el('cmf_rh_res').getAttribute('data-done') === '1', 'opening fits');
       const X = F.FIT;
       near(assert, rvNum(app, 'Bingham plastic viscosity PV'), X.pv_cp, 'PV'); near(assert, rvNum(app, 'Bingham yield point YP'), X.yp_dial, 'YP');
@@ -116,7 +117,7 @@ module.exports = [
       const run = (over, fn) => { const a = ctx.loadApp(over ? { sourceOverrides: { '49-calc-fluids.js': over } } : {}); try { return fn(a); } finally { if (a.dispose) a.dispose(); } };
       const take = (a) => {
         const W = a.win, out = { eng: inputs.map((i) => J(W.WTS_complfluids_compute(a.toWin(i)))), cem: inputs.map((i) => J(W.WTS_cement_slurry(a.toWin(i.cement)))), bl: inputs.map((i) => J(W.WTS_brine_blend(a.toWin(i.blend)))) };
-        open(a);
+        bare(a, 'complfluids');      // as the page draws itself: the frame of 6.6 only moves these boxes
         out.cres = a.el('cmf_cres').innerHTML; out.bres = a.el('cmf_bres').innerHTML;
         const st = J(Object.assign({}, W.WTS_state.complfluids)); delete st.ts; out.state = st;
         out.card = !!a.el('cmf_rh_card');

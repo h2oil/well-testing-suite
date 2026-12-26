@@ -199,6 +199,8 @@
     function _warn(t) { return '<div style="color:var(--yellow)">⚠ ' + t + '</div>'; }
     function _bad(t) { return '<div style="color:var(--red)">✗ ' + t + '</div>'; }
     function _note(t) { return '<div style="margin-top:10px;font-size:12px;color:var(--text2)"><b>Notes</b> ' + t + '</div>'; }
+    // the same as a closed line: the frame folds the notes of what is printed, and the rheology is not until it is ticked
+    function _fold(t) { return '<section class="wts-fold"><button type="button" class="wts-fold-b"><span class="wts-fold-t">Method and limits</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' + _note(t) + '</div></section>'; }
     function _tbl(head, rows) {
         return '<div style="overflow-x:auto"><table class="dtable"><thead><tr>' + head.map(function (h) { return '<th>' + h + '</th>'; }).join('') +
             '</tr></thead><tbody>' + rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') +
@@ -344,19 +346,20 @@
     function _rhCard() {
         var f = '';
         RH_R.forEach(function (r) { f += _fg('cmf_rh_' + r[0], 'Dial reading θ' + r[1] + ' (' + r[1] + ' rpm)', RH_DEF[r[0]], ' min="0"'); });
+        // 6.6: the card is the left side of the tab "Fluid rheology"; its tick says whether fit and readings stand in the report
         return '<div class="card rp-skip" id="cmf_rh_card">' +
-            '<div class="card-title" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between"><span>Fluid Rheology</span>' +
-            '<span class="rp-skip"><label for="cmf_rh_on" style="font-size:12px;font-weight:600;cursor:pointer"><input type="checkbox" id="cmf_rh_on"> Open</label></span></div>' +
-            '<div id="cmf_rh_closed" style="font-size:12px;color:var(--text2)">Fit rotational-viscometer dial readings to Newtonian, Bingham plastic, power-law and Herschel-Bulkley models and save the fluid for the circulation card. Open to use (' + RH_LABEL + ').</div>' +
-            '<div id="cmf_rh_body" style="display:none">' +
+            '<div class="card-title"><span>Fluid Rheology</span> <span>Open</span></div>' +      // "Open" was the word at the tick; reports have carried it in this heading since 5.3, so it stays (nobody sees it here)
+            '<label class="cmf-on rp-skip" for="cmf_rh_on"><input type="checkbox" id="cmf_rh_on"> <span>Include in the report</span> <i>provisional</i></label>' +
+            '<div id="cmf_rh_closed" class="rp-skip">Dial readings of the rotational viscometer give the constants of four flow models. A saved fluid can be picked on Bottoms Up (Circulate, Trip) and Well Kill.</div>' +
+            '<div id="cmf_rh_body">' +
             '<div class="fg">' + f +
             _fg('cmf_rh_ppg', 'Fluid density (ppg)', '10', ' min="0"') +
             _fg('cmf_rh_t', 'Test temperature, information (°F)', '120') +
             '</div>' +
             '<div class="btn-row"><button type="button" class="btn btn-primary" id="cmf_rh_calc">Fit</button></div>' +
-            '<div id="cmf_rh_res" style="margin-top:14px"></div>' +
-            '<div class="rp-skip" style="margin-top:12px"><div style="font-size:12px;font-weight:600;color:var(--text2)">Project fluid list (up to ' + RH_MAX + ', shared by the whole project)</div><div class="fg">' +
-            '<div class="fg-item"><label for="cmf_rh_name">Fluid name</label><input type="text" id="cmf_rh_name" maxlength="' + RH_NAME + '" value=""></div>' +
+            '<div id="cmf_rh_res"></div>' +
+            '<div class="rp-skip"><div class="fg-head">Project fluid list, up to ' + RH_MAX + ', the same for all wells</div><div class="fg">' +
+            '<div class="fg-item cmf-name"><label for="cmf_rh_name">Fluid name</label><input type="text" id="cmf_rh_name" maxlength="' + RH_NAME + '" value=""></div>' +
             _sel('cmf_rh_model', 'Model the fluid uses', RH_MODELS, 'powerLaw') +
             '<div class="fg-item"><label for="cmf_rh_list">Saved fluids</label><select id="cmf_rh_list" data-no-persist></select></div>' +
             '</div><div class="btn-row"><button type="button" class="btn btn-secondary" id="cmf_rh_save">Save as fluid</button>' +
@@ -367,16 +370,13 @@
     }
     function _rhIsOpen() { var c = _byId('cmf_rh_on'); return !!(c && c.checked); }
     function _rhOpen() {
-        var card = _byId('cmf_rh_card'), on = _rhIsOpen(), b = _byId('cmf_rh_body'), cl = _byId('cmf_rh_closed');
-        if (!card) return;
-        if (card.classList) { if (on) card.classList.remove('rp-skip'); else card.classList.add('rp-skip'); }
-        if (b) b.style.display = on ? '' : 'none';
-        if (cl) cl.style.display = on ? 'none' : '';
+        var on = _rhIsOpen();
+        ['cmf_rh_card', 'cmf_rh_res'].forEach(function (id) { var e = _byId(id); if (e && e.classList) { if (on) e.classList.remove('rp-skip'); else e.classList.add('rp-skip'); } });
     }
     function _rhReadings() { var o = {}; RH_R.forEach(function (r) { var v = _num('cmf_rh_' + r[0]); o[r[0]] = isFinite(v) ? v : null; }); return o; }
     function _rhDone() { var r = _byId('cmf_rh_res'); return !!(r && r.getAttribute && r.getAttribute('data-done') === '1'); }
     function _rhChange(id) {
-        if (id === 'cmf_rh_on') { _rhOpen(); if (_rhIsOpen() && !_rhDone()) G.calcRheology(); return; }
+        if (id === 'cmf_rh_on') { _rhOpen(); if (_rhIsOpen() && !_rhDone()) G.calcRheology(); return; }      // also when the saved page comes back: the report holds the fit then
         if (id === 'cmf_rh_name' || id === 'cmf_rh_list' || id === 'cmf_rh_model') return;
         if (_rhDone()) G.calcRheology();
     }
@@ -454,7 +454,8 @@
             { label: 'Bingham', color: '#58a6ff', data: curve(function (g) { return fit.bingham.ty + K0 * fit.bingham.pv_cp * g; }) },
             { label: 'Power law', color: '#3fb950', data: curve(function (g) { return fit.powerLaw.pipe.K * Math.pow(g, fit.powerLaw.pipe.n); }) }];
         if (fit.hb) ds.push({ label: 'Herschel-Bulkley', color: '#f0883e', data: curve(function (g) { return fit.hb.ty + fit.hb.K * Math.pow(g, fit.hb.n); }) });
-        try { draw(cv, ds, { xLabel: 'Shear rate (1/s)', yLabel: 'Shear stress (' + (_metric() ? 'Pa' : 'lbf/100 ft²') + ')', xDec: 0, yDec: 1 }); } catch (e) {}
+        var go = function (c) { try { draw(c, ds, { xLabel: 'Shear rate (1/s)', yLabel: 'Shear stress (' + (_metric() ? 'Pa' : 'lbf/100 ft²') + ')', xDec: 0, yDec: 1 }); } catch (e) {} };
+        if (G.WTS_pageKit && G.WTS_pageKit.chart) G.WTS_pageKit.chart(cv, go); else go(cv);
     }
     function _rhCalc() {
         var res = _byId('cmf_rh_res'); if (!res) return null;
@@ -483,11 +484,12 @@
             (fit.hb ? _row('Herschel-Bulkley τy', _rhShear(fit.hb.ty)) + _row('Herschel-Bulkley n', _fmt(fit.hb.n, 5)) + _row('Herschel-Bulkley K', _rhK(fit.hb.K)) : '') +
             _tbl(['Model', 'Residual sum of squares'], rss) +
             '<div class="chart-wrap"><canvas id="cmf_rh_chart" width="560" height="260" style="max-width:100%"></canvas></div>' +
-            _note('Every fit is ' + RH_LABEL + '. Shear stress τ = 1.0678·θ lbf/100 ft², shear rate 1.7033·rpm s⁻¹. PV = θ600 − θ300; YP = θ300 − PV in dial units ' +
+            _fold('Every fit is ' + RH_LABEL + '. Shear stress τ = 1.0678·θ lbf/100 ft², shear rate 1.7033·rpm s⁻¹. PV = θ600 − θ300; YP = θ300 − PV in dial units ' +
                 '(×1.0678 for τy). Power law: pipe n = 3.32·log(θ600/θ300), annulus n = 0.657·log(θ100/θ3). Herschel-Bulkley: τy from 2θ3 − θ6, three-point fit. ' +
                 'The best fit is information only; the model a page uses is chosen there. Readings are used at their test temperature (no temperature correction).') +
             '</div>';
         res.setAttribute('data-done', '1');
+        if (G.WTS_perfkit && G.WTS_perfkit.folds) G.WTS_perfkit.folds(res, 'cmf_method');
         _rhChart(fit);
         G.WTS_state = G.WTS_state || {};
         G.WTS_state.hydraulics = G.WTS_state.hydraulics || {};
@@ -496,6 +498,33 @@
     }
     G.calcRheology = function () { return _canon(_rhCalc); };
     G.WTS_complfluidsRheo = { KEY: RH_KEY, MAX: RH_MAX, list: _rhStored, save: function () { return _canon(_rhSave); } };
+
+    // ── the form of the page (6.6): three jobs, three tabs; fields left, results right (48-calc-pagekit.js) ──
+    var FORM = {
+        res: ['cmf_cres', 'cmf_bres', 'cmf_rh_res'], width: '390px', out: '440px',
+        tabs: [{ id: 'cement', label: 'Cement' }, { id: 'brine', label: 'Brine blend' }, { id: 'rheo', label: 'Fluid rheology' }],
+        left: [{ tab: 'cement', head: 'Hole and casing', ids: ['cmf_dh', 'cmf_od', 'cmf_cid', 'cmf_shoe', 'cmf_toc', 'cmf_track', 'cmf_ex'] }, { tab: 'cement', head: 'Slurry', ids: ['cmf_rho', 'cmf_sgc', 'cmf_sack'] },
+            { tab: 'brine', head: 'Brine A', ids: ['cmf_a', 'cmf_ra', 'cmf_va'] }, { tab: 'brine', head: 'Brine B', ids: ['cmf_b', 'cmf_rb', 'cmf_vb'] }, { tab: 'brine', head: 'For a target density', ids: ['cmf_tgt', 'cmf_vt'] },
+            { tab: 'rheo', card: 'Fluid Rheology', vh: true }],
+        right: { cement: ['Slurry Design', { box: 'Slurry Volume', wide: true }], brine: [{ box: 'Brine Blend', wide: true }], rheo: [{ box: 'Rheology Fit', wide: true }] },
+        keep: ['#cmf_rh_save', '#cmf_rh_load', '#cmf_rh_del'], chartMin: 200, chartMax: 420,
+        short: { cmf_a: 'Brine', cmf_b: 'Brine', cmf_ra: 'Density', cmf_rb: 'Density', cmf_va: 'Volume', cmf_vb: 'Volume', cmf_tgt: 'Target density, optional', cmf_vt: 'Final blend volume', cmf_rh_t: 'Test temperature (information)',
+            cmf_rh_r600: 'Dial reading θ600', cmf_rh_r300: 'Dial reading θ300', cmf_rh_r200: 'Dial reading θ200', cmf_rh_r100: 'Dial reading θ100', cmf_rh_r6: 'Dial reading θ6', cmf_rh_r3: 'Dial reading θ3', cmf_rh_model: 'Model it uses' },
+        // the limits are those of cement() and blend(); the ones between two fields are said by the calculation
+        rules: { cmf_dh: ['Hole diameter', 0, 48, 'in', { above: true }], cmf_od: ['Casing OD', 0, 30, 'in', { above: true }], cmf_cid: ['Casing ID', 0, Infinity, 'in', { above: true }], cmf_shoe: ['Casing shoe depth', 0, 40000, 'ft', { above: true }], cmf_toc: ['Top of cement', 0, Infinity, 'ft'],
+            cmf_track: ['Shoe track length', 0, Infinity, 'ft'], cmf_ex: ['Open-hole excess', 0, 300, '%'], cmf_rho: ['Slurry density', 8.83, Infinity, 'ppg', { above: true }], cmf_sgc: ['Cement specific gravity', 2, 4, ''], cmf_sack: ['Sack weight', 0, 200, 'lb', { above: true }],
+            cmf_ra: ['Brine A density', 6, 25, 'ppg'], cmf_rb: ['Brine B density', 6, 25, 'ppg'], cmf_va: ['Brine A volume', 0, 1e5, 'bbl'], cmf_vb: ['Brine B volume', 0, 1e5, 'bbl'], cmf_tgt: ['Target density', 6, 25, 'ppg', { blank: true }], cmf_vt: ['Final blend volume', 0, 1e5, 'bbl', { above: true, blank: true }] },
+        now: function (F) { var t = F.panes ? F.panes.id() : 'cement', q = t === 'brine' ? ['Blend density', 'Brine Blend'] : t === 'rheo' ? ['Bingham plastic viscosity PV', 'Rheology Fit'] : ['Total slurry', 'Slurry Volume'], v = F.val(q[0], q[1]); return v === '—' ? null : [q[0].replace('Bingham plastic viscosity PV', 'Plastic viscosity'), v.split(' · ')[0]]; },
+        onTab: function (id) { if (id === 'rheo' && _byId('cmf_rh_res') && !_rhDone()) G.calcRheology(); }
+    };
+    // the lines of the fit (no reading for a model, a negative yield point) are printed under the heading of their fields, not under the cement
+    function _rhOwn() {
+        var r = _byId('cmf_rh_res'), w = document.createElement('div'); if (!r || !r.parentNode || r.closest('#cmf_rh_card')) return;
+        w.className = 'card pgk-bare'; w.innerHTML = '<div class="card-title wts-vh">Fluid Rheology Open</div>'; r.parentNode.insertBefore(w, r); w.appendChild(r);
+    }
+    var CSS = '#cmf_root .fg-item.pgk-long{grid-template-columns:58px minmax(0,1fr)}#cmf_root .cmf-on{display:flex;align-items:center;gap:8px;min-height:24px;font-size:12.5px;cursor:pointer;color:var(--text)}#cmf_root .cmf-on input{margin:0}#cmf_root .cmf-on i{font-style:normal;color:var(--text2);margin-left:auto;font-size:12px}#cmf_rh_closed{font-size:12px;line-height:1.4;color:var(--text2);margin:2px 0 6px}#cmf_root .cmf-keep,#cmf_rh_card .btn-row{margin:6px 0 4px;display:flex;flex-direction:row;flex-wrap:wrap;gap:6px}#cmf_rh_card .fg-head{margin:8px 0 3px}#cmf_root .cmf-name{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}#cmf_rh_card .btn-row .btn{width:auto;height:28px;min-height:0;padding:0 10px;font-size:12px}#cmf_rh_card .dtable :is(td,th){font-size:11.5px;padding:3px 6px 3px 0}#cmf_rh_msg{font-size:12.5px;line-height:1.4}' +
+        '#cmf_rh_res .rbox{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 16px;align-content:start}#cmf_rh_res .rbox>*{grid-column:1}#cmf_rh_res .rbox>:is(.rbox-title,.wts-fold){grid-column:1/-1}#cmf_rh_res .rbox>.chart-wrap{grid-column:2;grid-row:2/span 14;margin:0;align-self:start}.main:is([data-w=m],[data-w=s]) #cmf_rh_res .rbox{display:block}' +
+        '@media (pointer:coarse){#cmf_root .cmf-on{min-height:36px}#cmf_rh_card .btn-row .btn{height:36px}}';
 
     function _brineOpt(b) { return b.name + ' (max ' + _u(b.ppg, 'densityLiquid', 1, 'ppg', 3) + ')'; }
     function render(body) {
@@ -510,7 +539,7 @@
         function idx(re, def) { for (var k = 0; k < bl.length; k++) if (re.test(bl[k].name)) return String(k); return def; }
         var btn = '<div class="btn-row"><button class="btn btn-primary" onclick="calcComplFluids()">Calculate</button></div>';
         body.innerHTML =
-            '<div id="cmf_root"><div class="cols-2">' +
+            '<div id="cmf_root"><style>' + CSS + '</style><div class="cols-2">' +
             '<div>' +
             '<div class="card"><div class="card-title">Cement Slurry</div><div class="fg">' +
             _fg('cmf_dh', 'Hole diameter (in)', '8.5', ' min="0"') +
@@ -523,7 +552,7 @@
             _fg('cmf_rho', 'Slurry density (ppg)', '15.8', ' min="0"') +
             _fg('cmf_sgc', 'Cement specific gravity', '3.14', ' min="0"') +
             _fg('cmf_sack', 'Sack weight (lb)', '94', ' min="0"') +
-            '</div>' + btn.replace('<button', '<button id="cmf_calc"') + '<div id="cmf_cres" style="margin-top:14px"></div></div>' +
+            '</div>' + btn.replace('<button', '<button id="cmf_calc"') + '<div id="cmf_cres"></div></div>' +
             '</div>' +
             '<div>' +
             '<div class="card"><div class="card-title">Brine Blending</div><div class="fg">' +
@@ -535,13 +564,14 @@
             _fg('cmf_vb', 'Brine B volume (bbl)', '100', ' min="0"') +
             _fg('cmf_tgt', 'Target density, optional (ppg)', '13.0', ' min="0"') +
             _fg('cmf_vt', 'Final blend volume for the target (bbl)', '300', ' min="0"') +
-            '</div>' + btn.replace('<button', '<button id="cmf_bcalc"') + '<div id="cmf_bres" style="margin-top:14px"></div></div>' +
+            '</div>' + btn.replace('<button', '<button id="cmf_bcalc"') + '<div id="cmf_bres"></div></div>' +
             _rhCard() +
             '</div>' +
             '</div></div>';
         _tag(UNITS);
         _tag(RH_UNITS);
         var root = _byId('cmf_root');
+        if (root && G.WTS_pageKit) { _byId('cmf_rh_card').classList.remove('rp-skip'); G.WTS_pageKit.mount('complfluids', root, FORM); _rhOwn(); }      // before the listeners below: a value that cannot be is refused first
         if (root && root.addEventListener) {
             root.addEventListener('change', function (e) {
                 var id = (e && e.target && e.target.id) || '';
@@ -556,6 +586,8 @@
         _rhList();
         _rhOpen();
         G.calcComplFluids();
+        var F = G.WTS_pageKit ? G.WTS_pageKit.get('complfluids') : null;
+        if (F && F.panes && F.panes.id() === 'rheo' && !_rhDone()) G.calcRheology();
     }
     G.renderComplFluids = render;
 
