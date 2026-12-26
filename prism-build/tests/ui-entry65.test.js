@@ -2,6 +2,7 @@
 // number that stood there: viscosity "2 mPa.s", then 1 = 21 cp; WHP 5000 refused, then 5 = 1205 psig.
 //   UE1  the first press after a finished entry, one with a unit, a refused one, a value from the page and a focus set by the page marks the number; the next press sets the caret; typing keeps the caret
 //   UE2  a value that is refused by the press that leaves the page is said on the new page, an older refusal is not repeated
+//   UE4  the note under a refused field takes no press: the field that lies under it gets the first one
 //   UE3  the autosave keeps the value that is set while a row waits for Enter (data-entry), and only there
 'use strict';
 const WP = 'WPV65UE', F = require('./_ui63-frame.js'), CELLS = [['fl_pwh', 'Wellhead pressure', 'WHP', 'number', '', 'pressureG', 120], ['fl_qg', 'Gas rate', 'Qg', 'number', '', 'gasRate', 5]];
@@ -31,5 +32,9 @@ module.exports = [
     app.flush(5); const U = app.win.WTS_ui, box = F.mk(app, 'div', '', '<div data-entry><input type="number" id="ue_c" value="8000"></div><input type="number" id="ue_d" value="7">'); app.$('pgBody').appendChild(box);
     const c = app.$('ue_c'), d = app.$('ue_d'); c.focus(); assert.strictEqual(U.committed(c), null); app.input(c, '99999', { change: false }); assert.strictEqual(U.committed(c).v, '8000'); assert.ok(!U.committed(c).waits); app.change(c, '99999'); assert.strictEqual(U.committed(c), null, 'finished');
     d.focus(); app.input(d, '9', { change: false }); assert.strictEqual(U.committed(d), null, 'other pages count at once');
+  } },
+  { name: 'UE4 the note under a refused field is not in the way of the next press', wp: WP, run(app, assert) {
+    app.flush(5); app.hook.nav('gaslift'); app.flush(400); const e = app.el('gl_pwh'); e.focus(); app.win.WTS_ui.refuse(e, 'WHP goes from 0 to 3,000 psig'); const n = app.find('.wts-ue[role=alert]'); assert.ok(n && /3,000 psig/.test(n.textContent) && !n.querySelector('button,input'));
+    const css = Array.from(app.win.document.querySelectorAll('style')).map((s) => s.textContent).join('\n'); assert.ok(css.includes('.wts-ue[role=alert]{pointer-events:none}')); app.document.dispatchEvent(new app.win.Event('mousedown', { bubbles: true })); assert.ok(!app.find('.wts-ue[role=alert]'), 'it goes with the next press');
   } },
 ];
