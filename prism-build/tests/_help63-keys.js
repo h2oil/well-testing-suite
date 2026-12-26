@@ -244,4 +244,6 @@ module.exports = {
   ...require('./_help63-t1.js'),
   // ── lane F1 (6.6) ──
   flowline, lineheat, pipesz, hydrate, pipelife, cheminj,
+  // ── aga3, orifice, oilgas, mcfshr, turbmeter, solgor, proving, sepqc (lane M1 of 6.6) ──
+  ...require('./_help66-m1.js'),
 };

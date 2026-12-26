@@ -108,7 +108,11 @@ module.exports = [
       // 6.3: a kept result that says FAIL (Separator Rating at its defaults) is 'warn' on the dashboard; here it only counts that it is not out of date
       const wait = () => app.flush(2000), shown = (id) => !!app.el(id).querySelector('.rrow');
       const open = (p, fn) => { go(app, p); const tab = { calcPRVsteam: 'prvt2', calcPRVliquid: 'prvt3' }[fn]; if (tab) { app.el(tab).click(); app.flush(5); } };
-      for (const [p, fn, res, v] of [['oilgas', 'calcOilGas', 'og_res', { og_sp: 10 }], ['seprate', 'calcSepRate', 'sr_res', {}], ['sephand', 'calcSepHandling', 'sh_res', { sh_p: 10, sh_pd: 0 }], ['prv', 'calcPRVgas', 'pg_res', {}], ['prv', 'calcPRVsteam', 'ps_res', {}]]) {
+      // Oil & Gas Rate calculates by itself since 6.6: its result stands there after the return, so the new site pressure is worked out and captured at once
+      site(app, null); open('oilgas'); set(app, { og_sp: 10 }); w.calcOilGas(); w.WTS_snapshotNow(); wait(); const old0 = JSON.stringify(snaps().oilgas.results); go(app, 'home'); open('oilgas');
+      assert.ok(shown('og_res'), 'oilgas: the result stands there after the return'); assert.strictEqual(state('oilgas'), 'result'); assert.strictEqual(JSON.stringify(snaps().oilgas.results), old0, 'opening the page captures nothing');
+      site(app, 12.2); wait(); assert.match(app.el('og_res').textContent, /12\.200 psia \(site setting\)/); assert.strictEqual(state('oilgas'), 'result'); assert.match(JSON.stringify(snaps().oilgas.results), /12\.200 psia \(site setting\)/, 'oilgas: captured again');
+      for (const [p, fn, res, v] of [['seprate', 'calcSepRate', 'sr_res', {}], ['sephand', 'calcSepHandling', 'sh_res', { sh_p: 10, sh_pd: 0 }], ['prv', 'calcPRVgas', 'pg_res', {}], ['prv', 'calcPRVsteam', 'ps_res', {}]]) {
         const what = p + ' ' + fn; site(app, null); open(p, fn); set(app, v); w[fn](); w.WTS_snapshotNow(); wait(); const old = JSON.stringify(snaps()[p].results);
         go(app, 'home'); assert.strictEqual(state(p), 'result', what); open(p, fn); assert.ok(!shown(res), what + ': no result after the return');
         site(app, 12.2); wait(); assert.ok(!shown(res), what + ': none is put there'); assert.strictEqual(state(p), 'stale', what + ', open'); assert.match(w.WTS_shell.status(p).text, /site atmospheric pressure/);

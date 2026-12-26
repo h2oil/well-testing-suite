@@ -16,15 +16,15 @@ module.exports = {
     ...Object.fromEntries(['wells', 'wells/compare', 'wells/tree', 'wells/batch'].map((k) => [k, { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }])),      // 6.6, lane T1
     privacy: { '1440x900': 1.7, '1280x720': 2.2, '1366x768': 2.2, '1366x633': 2.5 },
     aga3: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: the frame of WTS_pageKit; results that do not fit slide in their own column (said by --layout)
-    orifice: { '1440x900': 1.7, '1280x720': 2.1, '1366x768': 1.9, '1366x633': 2.4 },
+    orifice: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     choke: { '1440x900': 1, '1280x720': 1.3, '1366x768': 1.3, '1366x633': 1.4 },
     chokeflow: { '1440x900': 1.4, '1280x720': 1.8, '1366x768': 1.8, '1366x633': 2 },
     chokecnv: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     chokeperf: { '1440x900': 1.5, '1280x720': 2.1, '1366x768': 1.9, '1366x633': 2.2 },
     mcfshr: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     turbmeter: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
-    proving: { '1440x900': 2.4, '1280x720': 3.4, '1366x768': 3.2, '1366x633': 3.7 },
-    sepqc: { '1440x900': 2.6, '1280x720': 3.3, '1366x768': 3.3, '1366x633': 3.8 },
+    proving: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.2 },      // 6.6: each of the four tabs
+    sepqc: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.2 },      // 6.6: each of the four tabs
     wts: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }, 'wts/live': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }, 'wts/setup': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 }, 'wts/results': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }, 'wts/trends': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.4: one screen per tab (4.1)
     ...Object.fromEntries(['testlog', 'testlog/setup', 'testlog/readings', 'testlog/checks', 'testlog/cost'].map((k) => [k, { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 }])),      // 6.6, lane T1: each tab; the sheet slides in its own box
     bottomsup: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
@@ -36,7 +36,7 @@ module.exports = {
     pipesz: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     prism: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },      // 6.4: every small tab of a pressure test
     'prism/*': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },
-    oilgas: { '1440x900': 1.3, '1280x720': 1.7, '1366x768': 1.7, '1366x633': 2 },
+    oilgas: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.2 },
     solgor: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     wellperf: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },      // 6.5: every step and every small tab; long results scroll in their own box
     'wellperf/*': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },
@@ -112,7 +112,6 @@ module.exports = {
       integrity: { small: 146 },      // 6.4 looks once more, at 844x390 with the help open: this page, modbus and proving have a few more findings by that, in release 6.3 the same number
       modbus: { small: 166 },
       prism: { small: 5 },      // the buttons of the plot switch: 34 px in their box of 36 px
-      proving: { small: 18 },
       prv: { small: 3 },
       schematic: { small: 2 },      // Undo and × in the status line: 34 px in a line of 36 px
       sep: { small: 3 },
@@ -132,8 +131,11 @@ module.exports = {
       gaslift: { 'far first field': 1 },
       integrity: { 'far first field': 1 },
       modbus: { 'far first field': 1 },
+      oilgas: { 'far first field': 1 },      // 6.6: tool row and four answers stand before the readings, as on flowline
       oilipr: { 'far first field': 1 },
       testlog: { 'far first field': 1 },      // 6.6: four tabs, five buttons and seven answers stand before the fields; "+ Reading" and Enter lead into the sheet
+      sepqc: { 'far first field': 1 },
+      proving: { 'far first field': 1 },      // four tabs, five buttons and five answers stand before the runs
       welldyn: { 'far first field': 1 },      // as for wts: the bar of a running model stands before the values
       wellos: { 'far first field': 1 },
       wells: { 'far first field': 1 },
@@ -183,6 +185,8 @@ module.exports = {
     { name: 'Test Data Sheet on the phone: one more reading', route: 'testlog', size: '390x844', touch: 1, clicks: 2, do: [{ click: '#wts_t_testlog_readings' }, { click: '#tl_add' }, { type: '1800' }, { key: 'Enter', wait: 200 }], check: 'WTS_testlog.rows().length === 11 && WTS_testlog.rows()[10].whp_psig === 1800' },
     { name: 'Client & Well Info: the name of the well', route: 'clientinfo', clicks: 1, do: [{ click: '#ci_well' }, { key: 'Control+a' }, { type: 'Beta-2' }, { key: 'Enter', wait: 1500 }], check: 'JSON.parse(localStorage.h2oil_client_info).well === "Beta-2"' },
     { name: 'Well Comparison: open another well', route: 'wells', clicks: 1, do: [{ click: '#mw_table [data-mw-open=w2]', wait: 500 }], check: 'WTS_wells.active() === "w2" && !!document.getElementById("mw_table")' },
+    // orifice (lane M1, 6.6): in Metric the short plate table shows every number whole, its buttons too
+    { name: 'Orifice in Metric: the plate table is not cut', route: 'orifice', size: '1280x720', seed: { wts_unit_system: 'metric' }, clicks: 1, do: [{ click: '#op_SG' }, { type: '0.65' }, { key: 'Enter', wait: 300 }], check: '(() => { const b = document.querySelector("#op_res table").parentNode; return WTS_units.getSystem() === "metric" && document.querySelectorAll("#op_res .op-go").length === 7 && b.scrollWidth <= b.clientWidth + 1 && [...document.querySelectorAll(".pgk .wts-fold-v")].every((e) => e.scrollWidth <= e.clientWidth + 1); })()' },
     // ── welldyn (lane E1): the page as _ui63-cases.js leaves it: the gas well has loaded up and stands shut in at 2 h 30 ──
     { name: 'Open the well again', route: 'welldyn', clicks: 1, do: [{ click: '#wd_shut', wait: 200 }], check: 'WTS_welldyn_page.sim().state.t > 0 && document.getElementById("wd_shut").textContent.trim() === "Shut in"' },
     { name: 'Separator pressure', route: 'welldyn', clicks: 1, do: [{ click: '#wd_psep' }, { type: '750' }, { key: 'Enter', wait: 200 }], check: 'WTS_welldyn_page.sim().state.psep_psig === 750' },

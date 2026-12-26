@@ -3,8 +3,8 @@
 // 'prism' stays here for good: its 32 topics have a test of their own, tests/help-prism.test.js, which opens every view and every card.
 'use strict';
 module.exports = [
-  'aga3', 'aircomp', 'analogsig', 'arc', 'bottomsup', 'cablesz', 'casing', 'chem', 'choke', 'chokecnv', 'chokeflow', 'chokeperf', 'complfluids',
-  'dispersion', 'elec', 'esdhi', 'esdlo', 'flamearr', 'flare', 'flareghg', 'fluid', 'gascalc', 'gaspvt', 'gensz', 'h2sroe', 'heater', 'help', 'historian',
-  'home', 'integrity', 'liquidline', 'mcfshr', 'modbus', 'oilgas', 'orifice', 'prism', 'privacy', 'proving', 'prv', 'pumpsz', 'releasenotes', 'scale', 'sep',
-  'sephand', 'sepqc', 'seprate', 'solgor', 'tank', 'turbmeter', 'units', 'vdrop', 'vessel', 'wellkill', 'wellos'
+  'aircomp', 'analogsig', 'arc', 'bottomsup', 'cablesz', 'casing', 'chem', 'choke', 'chokecnv', 'chokeflow', 'chokeperf', 'complfluids', 'dispersion',
+  'elec', 'esdhi', 'esdlo', 'flamearr', 'flare', 'flareghg', 'fluid', 'gascalc', 'gaspvt', 'gensz', 'h2sroe', 'heater', 'help', 'historian', 'home',
+  'integrity', 'liquidline', 'modbus', 'prism', 'privacy', 'prv', 'pumpsz', 'releasenotes', 'scale', 'sep', 'sephand', 'seprate', 'tank', 'units', 'vdrop',
+  'vessel', 'wellkill', 'wellos'
 ];

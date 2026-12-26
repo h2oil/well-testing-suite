@@ -233,7 +233,7 @@
         function shut(b) { var keep = (T.keep || []).filter(function (q) { return b.querySelector(q); }); if (keep.length) { var r = mk('div', 'btn-row pgk-keep'); keep.forEach(function (q) { r.appendChild(b.querySelector(q)); }); b.parentNode.insertBefore(r, b); } closed.appendChild(b); }
 
         // what stands behind a row of a menu: a part of the page in a box over it (its fields go on being saved)
-        Object.keys(T.dialogs || {}).forEach(function (k) { var o = T.dialogs[k], x = hold.querySelector(o.from); if (!x) return; F.dlg[k] = dialog(x, o.title); root.appendChild(F.dlg[k].el); });
+        Object.keys(T.dialogs || {}).forEach(function (k) { var o = T.dialogs[k], x = hold.querySelector(o.from); if (!x) return; F.dlg[k] = dialog(x, o.title); F.dlg[k].el.firstChild.setAttribute('data-help', o.help || T.help || route); root.appendChild(F.dlg[k].el); });
         // the rest of the old page: buttons out of sight, cards without fields after the results, and no field is ever lost
         each(list(hold.querySelectorAll('.btn-row')), shut);
         (T.hide || []).forEach(function (q) { var x = find(q); if (x) closed.appendChild(x); });

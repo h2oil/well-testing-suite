@@ -20,6 +20,7 @@
 //   • 45-calc-orifice
 //   • 46-calc-gaspvt
 //   • 47-calc-historian
+//   • 48-calc-gridpaste
 //   • 48-calc-help-flare
 //   • 48-calc-help-livedata
 //   • 48-calc-help-manifest
@@ -34,12 +35,16 @@
 //   • 48-calc-help-t-flowline
 //   • 48-calc-help-t-gasdeliv
 //   • 48-calc-help-t-gaslift
+//   • 48-calc-help-t-gasmeter
 //   • 48-calc-help-t-hydrate
 //   • 48-calc-help-t-metering
 //   • 48-calc-help-t-oilipr
+//   • 48-calc-help-t-oilmeter
 //   • 48-calc-help-t-prism
 //   • 48-calc-help-t-process
+//   • 48-calc-help-t-proving
 //   • 48-calc-help-t-schematic
+//   • 48-calc-help-t-sepqc
 //   • 48-calc-help-t-start
 //   • 48-calc-help-t-testlog
 //   • 48-calc-help-t-welldyn
@@ -7431,7 +7436,7 @@ G.WTS_simRig = {
         h += _field('op_P', 'Static (line) pressure (psig)', 500);
         h += _field('op_T', 'Flowing temperature (°F)', 80);
         // 5.0 (units-48-07, metering-i05): blank = the site setting (WTS_baseConditions.patm), else 14.696 — the one rule of every page
-        h += _field('op_patm', 'Local atmospheric pressure (psia)', '', ' min="4" max="16" placeholder="blank = site setting or 14.696"');
+        h += _field('op_patm', 'Local atmospheric pressure (psia)', '', ' min="4" max="16" placeholder="site" title="Empty = the site setting, or 14.696 psia without one"');
         h += '</div></div>';
         h += '<div class="card"><div class="card-title">Gas Composition</div><div class="fg">';
         h += _field('op_SG', 'Gas specific gravity (air = 1)', 0.65, ' min="0.5" max="1.8"');
@@ -7472,9 +7477,72 @@ G.WTS_simRig = {
                 if (id && id.indexOf(P) === 0) G.calcOrificeSelect();
             });
         }
+        var F = G.WTS_pageKit && root ? G.WTS_pageKit.mount('orifice', root, FORM) : null;
+        if (F && G.WTS_perfkit) { _wide(F); G.WTS_perfkit.live(_byId('op_res'), function () { if (_wide(F)) F.after(); }); }
         G.calcOrificeSelect();
     }
     G.renderOrificeSelect = renderOrificeSelect;
+
+    // ── the form of the page (6.6: WTS_pageKit, docs/UI-PLAN.md 5.6) ──
+    function _last(route) { var s = G.WTS_state && G.WTS_state[route]; return s && s.ok ? s : null; }
+    function _plate() { var s = _last('orifice'); return s && s.d ? s : null; }
+    function _noPlate() { return _plate() ? '' : 'No plate selected yet'; }
+    // a plate of the table goes to the AGA-3 page: the box there shows the plate of now and the new one, and asks
+    function _toAga3(d) {
+        if (typeof G.WTS_nav !== 'function' || !G.WTS_ui) return; G.WTS_nav('aga3'); var e = _byId('a_oD'), U = G.WTS_units; if (!e) return;
+        var say = function (v) { var x = U && U.format ? U.format(+v, 'lengthSmall') : { value: +v, label: 'in' }; return _fmt(x.value, 3) + ' ' + (x.label || 'in'); }, now = _canon(function () { return e.value; });
+        G.WTS_ui.take({ title: 'From ' + TITLE, from: TITLE, rows: [{ id: 'a_oD', label: 'Orifice diameter', now: now === '' ? '' : say(now), next: say(d), value: d }] });
+    }
+    // all columns over the whole width with the chart below where there is room for it, else five of them beside the chart; "All 7 columns" is the user's choice
+    function _wide(F) {
+        var U = G.WTS_ui, w = F.out && F.out.clientWidth, side = w && F.inn.getBoundingClientRect().bottom > F.out.getBoundingClientRect().top, on = !!(w >= 700 && side && U && U.room() >= 690); if (!w || F.__own || F.__auto === on) return false; F.__auto = on; F.all['Plate-Change'] = on; return true;
+    }
+    // the plate table: behind each row a small button that offers this plate to the AGA-3 page (not in the report)
+    function _plateTable(F) {
+        var tb = F.root.querySelector('#op_res table.dtable'), r = _plate(); if (!tb || !r) return;
+        var box = tb.closest('.rbox'), all = box.querySelector('.pgk-col'), wide = !!F.all['Plate-Change'], ch = F.root.querySelector('#op_res .chart-wrap');
+        box.style.flex = wide ? '1 1 calc(100% - 8px)' : _metric() ? '1 1 392px' : '1 1 372px'; if (ch) { ch.style.flex = wide ? '1 1 calc(100% - 8px)' : '1 1 210px'; ch.style.margin = '0 4px 8px'; }
+        if (all && !all.__op) { all.__op = true; all.addEventListener('click', function () { F.__own = true; F.after(); }); }
+        var P = G.WTS_gridPaste, U = G.WTS_units; if (P && U) { var v = function (id) { return U.displayValue(_byId(id)) + ' ' + U.label(UNITS[id]); }; P.closed('op_Tb', _byId('op_sgb').value === 'ideal' ? 'ideal gravity · ' + v('op_Tb') : v('op_Tb') + ' · ' + v('op_Pb')); P.lists(F.root, { op_sgb: 100 }); }
+        if (tb.querySelector('.op-go')) return;
+        var slim = !wide && box.clientWidth > 0 && box.clientWidth < 380, pad = slim ? '2px' : '4px';      // a phone: the row and its button fit
+        [].forEach.call(tb.rows, function (tr, i) {
+            [].forEach.call(tr.cells, function (x) { x.style.paddingLeft = x.style.paddingRight = pad; if (i) { x.style.whiteSpace = 'nowrap'; x.style.fontVariantNumeric = 'tabular-nums'; } }); if (!i) { if (!slim) tr.cells[5].style.minWidth = '62px'; return; } var c = tr.cells[6], d = parseFloat(tr.cells[1].textContent), b = document.createElement('button'); c.style.paddingTop = c.style.paddingBottom = '1px'; c.style.paddingRight = '0';
+            b.type = 'button'; b.className = 'wts-b pgk-col rp-skip op-go'; b.textContent = slim ? '→' : 'Use →'; b.title = 'Use the ' + _boreTxt(d) + ' plate on the AGA-3 page'; b.setAttribute('aria-label', b.title); b.setAttribute('data-rp-nosnap', ''); b.style.cssText = slim ? 'margin:0 0 0 2px;min-width:36px;padding:0' : 'margin:0 0 0 4px'; var n = document.createElement('span'); n.style.cssText = 'display:inline-block;min-width:' + (_metric() ? 50 : 42) + 'px'; while (c.firstChild) n.appendChild(c.firstChild); c.appendChild(n);
+            b.addEventListener('click', function () { _toAga3(d); }); c.appendChild(b);
+        });
+    }
+    var RUN = { a_pD: '#op_D', a_Ps: '#op_P', a_Tf: '#op_T', a_SG: '#op_SG', a_sgb: '#op_sgb', a_CO2: '#op_CO2', a_H2S: '#op_H2S', a_N2: '#op_N2', a_Tb: '#op_Tb', a_Pb: '#op_Pb' };
+    var FORM = {
+        res: ['op_res'], now: 'Orifice bore', out: '440px',
+        left: [{ head: 'Target and run', cols: 2, ids: ['op_q', 'op_D', 'op_P', 'op_T'] }, { head: 'DP transmitter', cols: 2, ids: ['op_urv', 'op_des', 'op_lo', 'op_hi'] }, { head: 'Gas', cols: 2, ids: ['op_SG', 'op_CO2', 'op_H2S', 'op_N2'] },
+            { fold: 'Site and base', key: 'base', cols: 2, ids: ['op_patm', 'op_sgb', 'op_Tb', 'op_Pb'] }],
+        short: { op_D: 'Meter run ID', op_P: 'Static pressure', op_urv: 'Range, 0 to', op_des: 'Design DP (% of range)', op_SG: 'Gas gravity (air = 1)', op_patm: 'Local atmospheric pressure', op_Pb: 'Base pressure' },
+        right: { '*': ['Selected Plate', 'Exact Bore', 'Plate-Change', { box: '.chart-wrap' }] }, tables: [{ box: 'Plate-Change', cols: [0, 1, 4, 5, 6] }],
+        rules: {
+            op_q: ['Target gas rate', 0, Infinity, '', { above: true }], op_D: ['Meter run ID', 0, 48, 'in', { above: true }], op_T: ['Flowing temperature', -459.67, Infinity, '', { above: true }], op_patm: ['Atmospheric pressure', 4, 16, '', { blank: true }],
+            op_SG: ['Gas gravity', 0.5, 1.8], op_CO2: ['CO2', 0, 100, '%'], op_N2: ['N2', 0, 100, '%'], op_H2S: ['H2S', 0, 100, '%'], op_urv: ['Transmitter range', 0, Infinity, '', { above: true }], op_lo: ['Low limit', 0, 100, '% of range', { above: true }],
+            op_hi: ['High limit', 0, 100, '% of range', { above: true }], op_des: ['Design differential', 0, 100, '% of range', { above: true }], op_Tb: ['Base temperature', -459.67, Infinity, '', { above: true }], op_Pb: ['Base pressure', 0, Infinity, '', { above: true }]
+        },
+        bar: {
+            take: {
+                aga3: { label: 'AGA-3 Gas Metering', hint: 'run, gas, rate', why: 'Nothing entered there yet',
+                    get: function () { var f = G.WTS_pageKit.saved('aga3'), s = _last('aga3'); return f.a_pD == null ? null : Object.assign({}, f, { q: s ? s.gas_mscfd : null }); },
+                    map: { op_q: 'q', op_D: 'a_pD', op_P: 'a_Ps', op_T: 'a_Tf', op_SG: 'a_SG', op_sgb: 'a_sgb', op_CO2: 'a_CO2', op_N2: 'a_N2', op_H2S: 'a_H2S', op_patm: 'a_Patm', op_Tb: 'a_Tb', op_Pb: 'a_Pb' } },
+                oilgas: { label: 'Oil & Gas Rate', hint: 'run, gas, rate', why: 'Nothing entered there yet',
+                    get: function () { var f = G.WTS_pageKit.saved('oilgas'), s = _last('oilgas'); return f.og_run == null ? null : Object.assign({}, f, { q: s ? s.gas_mscfd : null }); },
+                    map: { op_q: 'q', op_D: 'og_run', op_P: 'og_sp', op_T: 'og_gt', op_SG: 'og_gg' } },
+                sheet: { op_q: 'gasM', op_P: 'psep', op_T: 'tsep' }, sim: { op_q: 'gasM', op_P: 'psep', op_SG: 'sg' }
+            },
+            send: [
+                { to: 'aga3', label: 'AGA-3 Gas Metering', hint: 'this plate', why: _noPlate, map: { a_oD: function () { return (_plate() || {}).d; } } },
+                { to: 'aga3', label: 'AGA-3 Gas Metering', hint: 'plate, run, gas', why: _noPlate, map: Object.assign({ a_oD: function () { return (_plate() || {}).d; } }, RUN) },
+                { to: 'oilgas', label: 'Oil & Gas Rate', hint: 'this plate', why: _noPlate, map: { og_plate: function () { return (_plate() || {}).d; } } }
+            ],
+            more: function () { var t = _byId('op_res') && _byId('op_res').querySelector('table.dtable'); return [{ label: 'Copy the plate table', why: t ? null : 'No result yet', run: function () { var c = t.cloneNode(true); [].forEach.call(c.querySelectorAll('.op-go'), function (b) { b.remove(); }); G.WTS_pageKit.copyTable(c, 'The plate table is on the clipboard'); } }]; }
+        },
+        after: _plateTable
+    };
 
     function _readInputs() {
         return {
@@ -7561,7 +7629,9 @@ G.WTS_simRig = {
         ds.push({ label: _fmt(r.hi, 0) + ' % limit', color: '#8b949e', data: [{ x: 0, y: r.hi }, { x: xm, y: r.hi }], points: false, dash: [6, 4], width: 1 });
         ds.push({ label: 'Target rate', color: '#d2a8ff', data: [{ x: _dv(r.q, 'gasRateSmall'), y: 0 }, { x: _dv(r.q, 'gasRateSmall'), y: 100 }], points: false, dash: [3, 3], width: 1 });
         try {
-            drawLineChart(cv, ds, { xLabel: 'Gas rate (' + _lab('gasRateSmall', 'MSCFD') + ')', yLabel: 'DP (% of range)', xMin: 0, yMin: 0, yMax: 100, xDec: 0, yDec: 0 });
+            var opt = { xLabel: 'Gas rate (' + _lab('gasRateSmall', 'MSCFD') + ')', yLabel: 'DP (% of range)', xMin: 0, yMin: 0, yMax: 100, xDec: 0, yDec: 0 }, mm = ds.map(function (x) { return x.label.replace(/ [\d.]+" \(([\d.]+ mm)\)$/, ' $1'); }),
+                draw = function (c) { if (c.width / Math.max(1, G.devicePixelRatio || 1) > 330) { drawLineChart(c, ds, opt); return; } drawLineChart(c, ds.map(function (x, i) { return Object.assign({}, x, { label: mm[i] }); }), opt); var t = c.__wtsSeries; if (t && t.datasets) t.datasets.forEach(function (x, i) { x.label = ds[i].label; }); };      // a small chart: one unit in its legend; the workbook keeps the whole name
+            if (G.WTS_pageKit && G.WTS_pageKit.chart) G.WTS_pageKit.chart(cv, draw); else draw(cv);
         } catch (e) { /* chart is cosmetic */ }
     }
 
@@ -12019,6 +12089,165 @@ G.WTS_calcRegistry.historian = {
 
 
 // ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-gridpaste ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════════════
+// WTS — Round-9 helper module (no page): WTS_gridPaste — a pasted block or a text file into a table of fields, with its heading and its units
+// (release 6.6: prover runs of Meter Proving, sample bottles of Sampling & GOR QC). WTS_pageKit.pasteGrid takes bare numbers in the units of the
+// table; this one also reads a heading in any order, a unit in the heading or behind a number, and the number of the row in front.
+//
+//   read(text, cols, {at, sys})  → {rows: [[value | null, …]], heads, notes: [], bad: [], error}    values in Field units, texts as typed
+//        cols: [{name, cat, names: [words], text: true, list: {value: /words/}}]   at: first column when there is no heading (0)
+//   box(id, title, hint)         markup of the box over the page
+//   mount({id, table, cols, ids, max, what, over})  → {open(file)}
+//        ids(row, col) → id of the field; Import fills the table from its first row and empties the rows below; a block pasted into a cell goes from
+//        that cell to the right and down and leaves the rest. One calculation, one message, Undo puts everything back.
+//        A line of averages or totals is no row and is named. A column with a list may say what it is without a word in the block: guess(row, values, given) → value.
+// Small parts the metering pages share:
+//   write(text, values, none) · offer(text, back)   values with a way back. A second press leaves the Undo of the first one; after an Undo the one before stands there again;
+//                                what was typed in between comes out with a word and can come back
+//   closed(id, text)             the closed line of the fold around that field says this
+//   aside(line, title)           a line that is always there: as a fold with that title, or out of sight without one. It stays in the report
+//   lists(root, {id: px})        a list with long texts gets the line, its name px wide; the whole text is its tooltip
+//   wrong(F)                     a tab with a field that is not right shows ✗
+// ════════════════════════════════════════════════════════════════════
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis, D = G.document || null;
+    function $(id) { return D && D.getElementById ? D.getElementById(id) : null; }
+    function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    function key(s) { return String(s || '').toLowerCase().replace(/&/g, ' ').replace(/[^a-z0-9#]+/g, ' ').trim(); }
+    function isNum(s) { return /^[-+]?(\d[\d.,\u00a0' ]*|\.\d+)([eE][-+]?\d+)?$/.test(String(s).trim()); }
+
+    // the cells of the text: tab, semicolon, comma or spaces between them
+    function cells(text) {
+        var t = String(text || '').replace(/^\ufeff/, '').replace(/\r\n?/g, '\n').replace(/\n+$/, ''), l = t.split('\n').filter(function (x) { return x.trim() !== ''; });
+        if (!l.length) return [];
+        var sep = /\t/.test(t) ? '\t' : /;/.test(t) ? ';' : null, W = /^\s*([a-z][a-z. ]*?)[:\s]+(?=[-+.\d])/i;
+        if (!sep && l.every(function (x) { var y = x.replace(W, function (m, w) { return SUM.test(w) ? '0 ' : m; }); return /^[\s\d.,+\-eE]+$/.test(y) && /\d\s+[-+.\d]/.test(y.trim()); })) return l.map(function (x) { var w = W.exec(x); return (w ? [w[1].trim()] : []).concat((w ? x.slice(w[0].length) : x).trim().split(/\s+/)); });
+        if (!sep && l.some(function (x) { return /,/.test(x); })) sep = ',';
+        if (!sep) return l.map(function (x) { return [x.trim()]; });
+        return l.map(function (x) {                       // a cell in quotation marks may hold the separator
+            var out = [], c = '', q = false; for (var i = 0; i < x.length; i++) { var h = x[i]; if (h === '"') q = !q; else if (h === sep && !q) { out.push(c.trim()); c = ''; } else c += h; } out.push(c.trim()); return out;
+        });
+    }
+    // "Prover P (psig)", "Tp [°C]", "Meter T, °F" → name and unit
+    function head(h) {
+        var m = /^(.*?)\s*[([]\s*([^)\]]*(?:\([^)]*\))?[^)\]]*)\s*[)\]]\s*$/.exec(h) || /^(.*?),\s*(\S+)$/.exec(h); return m && m[1] ? { name: key(m[1]), unit: m[2].trim() } : { name: key(h), unit: '' };
+    }
+    // the last lines of a sheet: averages, totals, limits
+    var SUM = /^((averages?|avg|means?|medians?|totals?|standard deviation|repeatability)\b.*|(sum|min(imum)?|max(imum)?|range|spread|std(\.? ?dev)?|deviation|limits?|results?)\b\D*)$/i;
+    function firstOf(r) { return r.filter(function (c) { return c !== ''; })[0] || ''; }
+    function col(cols, name) { for (var i = 0; i < cols.length; i++) if (key(cols[i].name) === name || (cols[i].names || []).some(function (n) { return key(n) === name; })) return i; return -1; }
+
+    function read(text, cols, o) {
+        o = o || {}; var U = G.WTS_units, R = cells(text), out = { rows: [], notes: [], bad: [], error: '', heads: false }, at = o.at || 0; if (!R.length) { out.error = 'There is nothing to read'; return out; }
+        var gone = []; R.forEach(function (r, k) { r.n = k; }); R = R.filter(function (r) { var w = firstOf(r); if (isNum(w) || !SUM.test(w) || !r.some(function (c) { return isNum(c); })) return true; gone.push(w); return false; });
+        if (gone.length) out.notes.push((gone.length === 1 ? 'line' : 'lines') + ' “' + gone.join('”, “') + '” left out: not a ' + (o.what || 'row')); if (!R.length) { out.error = 'There is no row in it'; return out; }
+        var width = R.reduce(function (m, r) { return Math.max(m, r.length); }, 0), map = [], units = [], i, H = R[0].map(head), hits = H.map(function (h) { return col(cols, h.name); }), n = hits.filter(function (x) { return x >= 0; }).length, words = R[0].every(function (c) { return c === '' || !isNum(c); }), LEAD = /^(run|bottle|row|no|nr|number|run no|run number|bottle no|n|#)$/;
+        if (words && (n >= 2 || (n === 1 && width === 1) || R[0].some(function (c, k) { return /^(run|no|nr|#)$/.test(H[k].name); }))) {
+            out.heads = true; R.shift();
+            hits.forEach(function (c, k) { if (c >= 0 && map.indexOf(c) >= 0) out.error = out.error || 'Two columns are called “' + cols[c].name + '”'; map[k] = c; units[k] = H[k].unit; });
+            if (!n) { map = []; for (i = 0; i < width; i++) map[i] = i ? i - 1 : -1; } else hits.forEach(function (c, k) { if (c < 0 && R.some(function (r) { return r[k]; }) && !(LEAD.test(H[k].name) && !k)) out.notes.push('column “' + (H[k].name || k + 1) + '” is not used'); });
+            if (R[0] && R[0].every(function (c) { return c === '' || !isNum(c); }) && R[0].some(function (c, k) { return map[k] >= 0 && cols[map[k]].cat && c && U && !U.parseEntry(cols[map[k]].cat, '1 ' + c).error; })) R.shift().forEach(function (c, k) { if (c && !units[k]) units[k] = c.replace(/^[([]|[)\]]$/g, ''); });
+        } else {
+            var lead = at === 0 && width === cols.length + 1 && R.every(function (r, k) { return r[0] === String(k + 1) || +r[0] === +R[0][0] + k; });      // 1, 2, 3 … in front: the number of the run
+            for (i = 0; i < width; i++) map[i] = lead ? i - 1 : at + i; if (words && R.length > 1 && !cols.slice(at).some(function (c, k) { return (c.text || c.list) && k < width; })) { out.error = 'The heading was not understood. The columns are: ' + cols.map(function (c) { return c.name; }).join(', '); return out; }
+        }
+        if (out.error) return out;
+        map.forEach(function (c, k) { if (c >= 0 && c < cols.length && units[k] && cols[c].cat && U) { var p = U.parseEntry(cols[c].cat, '1 ' + units[k]); if (p.error) out.error = out.error || '“' + units[k] + '” over ' + cols[c].name + ' is not a unit this column knows'; } });
+        if (out.error) return out;
+        if (map.some(function (c, k) { return c >= cols.length && R.some(function (r) { return r[k]; }); })) out.notes.push('the columns at the right did not fit');
+        var top = R.length ? R[0].n : 0; R.forEach(function (r) {
+            var j = r.n - top, v = cols.map(function () { return undefined; });      // undefined = not in the block, null = empty cell
+            map.forEach(function (c, k) {
+                var C = cols[c], x = r[k]; if (!C || c < 0) return; if (x === undefined || x === '' || x === '-' || x === '–' || x === '—') { v[c] = null; return; }
+                if (C.text) { v[c] = x; return; }
+                if (C.list) { var q = Object.keys(C.list).filter(function (y) { return C.list[y].test(x); })[0]; if (q) v[c] = q; else out.bad.push('row ' + (j + 1) + ', ' + C.name + ': “' + x + '”'); return; }
+                var p = U && C.cat ? U.parseEntry(C.cat, units[k] && isNum(x) ? x + ' ' + units[k] : x) : isNum(x) ? { value: parseFloat(x) } : { error: 1 };
+                if (p.error || !isFinite(p.value)) out.bad.push('row ' + (j + 1) + ', ' + C.name + ': “' + x + '”'); else v[c] = p.value;
+            });
+            out.rows.push(v);
+        });
+        return out;
+    }
+
+    function box(id, title, hint) {
+        return '<div class="wts-take-ov rp-skip" id="' + id + '_pastebox" data-rp-nosnap data-no-persist hidden><div class="wts-take" role="dialog" aria-modal="true" aria-labelledby="' + id + '_paste_h"><h3 class="wts-take-h" id="' + id + '_paste_h">' + esc(title) + '</h3>' +
+            '<div style="font-size:12.5px;line-height:1.45;color:var(--text2);margin-bottom:8px">' + hint + '</div><textarea rows="8" spellcheck="false" aria-label="' + esc(title) + '" style="width:100%;box-sizing:border-box;font-family:monospace;font-size:13px"></textarea>' +
+            '<div role="alert" style="font-size:12.5px;color:var(--red);min-height:18px;margin-top:4px"></div><input type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" tabindex="-1" aria-hidden="true" style="display:none">' +
+            '<div class="wts-take-f"><button type="button" class="wts-b" data-gp="file">Open a file…</button><span style="flex:1"></span><button type="button" class="wts-b" data-gp="x">Cancel</button><button type="button" class="wts-b wts-b--main" data-gp="go">Fill the table</button></div></div></div>';
+    }
+    function mount(o) {
+        var t = o.table, b = $(o.id + '_pastebox'), back = null, K = G.WTS_perfkit, UI = G.WTS_ui; if (!t || !K || !UI) return { open: function () {} };
+        // rows → values of fields; over: the rows below the block are emptied
+        function put(r, r0, all) {
+            var v = {}, over = 0, used = 0, ask = {}; r.rows.forEach(function (x, j) { if (r0 + j >= o.max) { over++; return; } used++; x.forEach(function (y, c) {
+                if (y === undefined && !all) return; var C = o.cols[c], id = o.ids(r0 + j, c); if (!$(id)) return; if (y != null) { v[id] = String(y); return; }
+                if (!C.list) { v[id] = ''; return; } if (!all || !C.guess) return; var g = C.guess(r0 + j, x, true); v[id] = g || C.guess(r0 + j, null); (ask[c] = ask[c] || []).push(g ? 0 : r0 + j + 1); }); });      // the choice that stood in the row before is of another one
+            if (all) for (var j = r0 + used; j < o.max; j++) o.cols.forEach(function (C, c) { var id = o.ids(j, c); if ($(id) && (!C.list || C.guess)) v[id] = C.list ? C.guess(j, null) : ''; });
+            Object.keys(ask).forEach(function (c) { var n = ask[c].filter(Boolean), w = o.cols[c].name.toLowerCase(); r.notes.push(n.length ? w + ' of ' + (n.length === 1 ? o.what[0] : o.what[1]) + ' ' + n.join(', ') + ' is a guess: check it' : w + ' taken from the values: check it'); });
+            var bad = r.bad.length ? ' Not read: ' + r.bad.slice(0, 3).join('; ') + (r.bad.length > 3 ? ' and ' + (r.bad.length - 3) + ' more' : '') + '.' : '';
+            write(used + ' ' + (used === 1 ? o.what[0] : o.what[1]) + ' filled in.' + bad + (over ? ' ' + over + ' more did not fit, the table has ' + o.max + ' rows.' : '') + (r.notes.length ? ' ' + r.notes.join('; ').replace(/^./, function (c) { return c.toUpperCase(); }) + '.' : ''), v, 'These values stand there already.' + bad); if (o.done) o.done();
+        }
+        t.addEventListener('paste', function (e) {
+            var d = e.clipboardData, x = d ? String(d.getData('text') || '') : '', f = e.target; if (!f || !f.matches || !f.matches('input,select') || !/[\t\n;]/.test(x.trim())) return; e.preventDefault(); e.stopPropagation(); var tr = f.closest('tr'), r0 = -1, c0 = 0;
+            for (var j = 0; j < o.max; j++) for (var c = 0; c < o.cols.length; c++) if (o.ids(j, c) === f.id) { r0 = j; c0 = c; } if (!tr || r0 < 0) return;
+            var r = read(x, o.cols, { at: c0, what: o.what[0] }); if (r.error || !r.rows.length) { UI.done('Nothing was pasted. ' + (r.error || 'There is no row in it') + '.'); return; } put(r, r0, false);
+        }, true);
+        if (!b) return { open: function () {} };
+        var ta = b.querySelector('textarea'), say = b.querySelector('[role=alert]'), fi = b.querySelector('input[type=file]');
+        function close() { if (b.hidden) return; b.hidden = true; if (back && back.isConnected !== false && back.focus) back.focus({ preventScroll: true }); }
+        function go() { var r = read(ta.value, o.cols, { at: 0, what: o.what[0] }); if (r.error || !r.rows.length) { say.textContent = (r.error || 'There is no row in it') + '.'; ta.focus(); return; } if (!r.rows.some(function (x) { return x.some(function (y) { return y != null; }); })) { say.textContent = 'No value was read' + (r.bad.length ? ': ' + r.bad[0] : '') + '.'; return; } close(); put(r, 0, true); ta.value = ''; }
+        function file(f) { if (!f) return; if (f.size > 1048576) { say.textContent = 'This file is larger than 1 MB: it is no table of this kind.'; return; } if (/\.(xlsx?|ods|pdf|docx?)$/i.test(f.name)) { say.textContent = 'Only text files (.csv, .txt) are read here. In a workbook mark the cells, copy them and paste them above.'; return; } var R = new G.FileReader(); R.onload = function () { ta.value = String(R.result || ''); say.textContent = ''; go(); }; R.onerror = function () { say.textContent = 'The file cannot be read.'; }; R.readAsText(f); }
+        fi.addEventListener('change', function (e) { e.stopPropagation(); var f = fi.files && fi.files[0]; file(f); fi.value = ''; });      // empty again: the same file can be chosen a second time
+        ['input', 'change'].forEach(function (n) { ta.addEventListener(n, function (e) { e.stopPropagation(); if (n === 'input') say.textContent = ''; }); });
+        b.addEventListener('click', function (e) { var a = e.target.closest ? e.target.closest('[data-gp]') : null; if (!a) return; a = a.getAttribute('data-gp'); if (a === 'x') close(); else if (a === 'go') go(); else fi.click(); });
+        b.addEventListener('pointerdown', function (e) { if (e.target === b) close(); });
+        b.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; } if (e.key !== 'Tab') return;
+            var a = [].filter.call(b.querySelectorAll('textarea,button'), function (x) { return x.getClientRects().length; }), n = a.indexOf(D.activeElement); if (a.length && n === (e.shiftKey ? 0 : a.length - 1)) { e.preventDefault(); a[e.shiftKey ? a.length - 1 : 0].focus(); }
+        });
+        return { open: function (pick) { back = D.activeElement; say.textContent = ''; b.hidden = false; ta.focus({ preventScroll: true }); if (pick) fi.click(); }, close: close };
+    }
+
+    // ── small parts ──────────────────────────────────────────────────
+    var LAST = null;      // the message with an Undo that stands there
+    function show(o) { G.WTS_ui.done(o.text, { undo: function () { LAST = null; var s = o.back(), b = o.before; if (b) show(s ? { text: s.text + ' ' + b.first, first: b.first, back: b.back, before: b.before } : b); else if (s) G.WTS_ui.done(s.text, { undo: s.undo }); } }); o.msg = D.querySelector('.wts-msg'); LAST = o; }
+    function standing() { return LAST && LAST.msg && LAST.msg.isConnected !== false ? LAST : null; }
+    function offer(text, back) { show({ text: text, first: text, back: back, before: standing() }); }
+    function nameOf(e) { var i = e.closest('.fg-item'), l = i && i.querySelector('label'); return (e.getAttribute('aria-label') || (l && l.textContent) || e.id).replace(/\s*\([^()]*(?:\([^()]*\)[^()]*)*\)\s*$/, '').replace(/\s+/g, ' ').trim(); }
+    function shown(e) { if (e.tagName === 'SELECT') { var o = e.options[e.selectedIndex]; return o ? o.textContent.trim() : ''; } var U = G.WTS_units; return U && U.displayValue ? U.displayValue(e) : e.value; }
+    function write(text, next, none) {
+        var K = G.WTS_perfkit, UI = G.WTS_ui, ids = Object.keys(next); if (!K || !UI) return false; var was = K.vals(ids);
+        if (Object.keys(was).every(function (k) { var x = String(was[k]), y = String(next[k]); return x === y || (x !== '' && y !== '' && Math.abs(+x - +y) <= 1e-9 * Math.max(1, Math.abs(+y))); })) { if (!standing()) UI.done(none); return false; }
+        K.put(next); var set = K.vals(ids);
+        offer(text, function () {
+            var now = K.vals(ids), typed = ids.filter(function (k) { return now[k] !== undefined && now[k] !== set[k] && now[k] !== was[k]; }), l = typed.map(function (k) { return nameOf($(k)) + ' ' + (shown($(k)) || 'empty'); }); K.put(was);
+            return typed.length ? { text: 'Undone. Typed after it and out again: ' + l.slice(0, 3).join(', ') + (l.length > 3 ? ' and ' + (l.length - 3) + ' more' : '') + '.', undo: function () { K.put(now); } } : null;
+        }); return true;
+    }
+    function closed(id, text) { var e = $(id), s = e && e.closest('.wts-fold'), v = s && s.querySelector('.wts-fold-b .wts-fold-v'); if (!v) return; if (!v.__own) { var n = v.cloneNode(false); n.__own = true; v.parentNode.replaceChild(n, v); v = n; } v.textContent = text; }
+    function aside(d, title) {
+        var s = D.createElement('section'); s.className = 'wts-fold'; s.innerHTML = '<button type="button" class="wts-fold-b"><span class="wts-fold-t"></span><span class="wts-fold-v"></span></button><div class="wts-fold-p"></div>'; d.parentNode.insertBefore(s, d); s.lastChild.appendChild(d);
+        if (title) { s.querySelector('.wts-fold-t').textContent = title; G.WTS_ui.fold(s, { key: 'pgk_aside' }); } else { s.classList.add('wts-pane-off'); s.setAttribute('inert', ''); s.setAttribute('aria-hidden', 'true'); }
+    }
+    function lists(root, map) {
+        var big = !!(G.matchMedia && G.matchMedia('(pointer:coarse)').matches);
+        Object.keys(map || {}).forEach(function (id) { var e = $(id), g = e && e.closest('.fg-item'); if (!g || g.__wide) return; g.__wide = true; g.style.gridColumn = '1 / -1'; if (big) { g.style.gridTemplateColumns = 'minmax(0,1fr)'; e.style.gridColumn = '1 / -1'; g.style.rowGap = '2px'; } else g.style.gridTemplateColumns = map[id] + 'px minmax(0,1fr)'; });      // with the larger letters of a touch screen the name stands over it
+        [].forEach.call(root.querySelectorAll('.wts-line select'), function (e) { e.title = shown(e); });
+    }
+    function wrong(F) { if (F.panes) [].forEach.call(F.root.querySelectorAll('.input-err'), function (e) { var p = e.closest('[data-wts-pane]'); if (p && F.root.contains(p)) p.getAttribute('data-wts-pane').split(/\s+/).forEach(function (t) { F.panes.mark(t, 'bad', 'an entry is not right'); }); });
+        var l = F.root.querySelectorAll('.val-error li'), U = G.WTS_units, e = [].filter.call(F.root.querySelectorAll('.input-err'), function (x) { return shown(x) !== '' && x.getClientRects().length; })[0];      // a phone: the lines stand far below the fields, so one is said at its field too
+        if (l.length === 1 && e && U && U.entryNote && l[0].getClientRects().length && l[0].getBoundingClientRect().top > G.innerHeight) U.entryNote(e, l[0].textContent);
+    }
+    G.WTS_gridPaste = { read: read, box: box, mount: mount, cells: cells, write: write, offer: offer, closed: closed, aside: aside, lists: lists, wrong: wrong };
+})();
+
+// ─── END 48-calc-gridpaste ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 48-calc-help-flare ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // Help: Flare & Relief.
@@ -12525,7 +12754,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
 var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
-G.WTS_helpContent.factories.push({ group: 'metering', routes: ['orifice', 'chokeperf', 'turbmeter', 'proving', 'sepqc'], build: function () {
+G.WTS_helpContent.factories.push({ group: 'metering', routes: ['chokeperf'], build: function () {
 var K = { p: 'pressureG', P: 'pressure', A: 'pressureA', b: 'pressureBase', d: 'pressureSmall60', t: 'temperature', L: 'lengthSmall', q: 'gasRateSmall', Q: 'liquidRate',
 v: 'volume', r: 'volumeReading', '%': 'percent', s: 'sg', a: 'api', g: 'gor', n: 'count', x: 'dimensionless', u: 'viscosity', m: 'timeMin' };
 function sp(s) { return s.split('~'); }
@@ -12551,39 +12780,6 @@ var DEF = 'The default inputs', RES = 'Results for the default inputs';
 var BTN = '#pgBody .btn-primary', CALC = { click: BTN };
 function W(r) { return [CALC, { waitFor: '#' + r + ' .rbox' }]; }
 return { guides: {
-orifice: Gd('orifice', '95fc1fbe', {
-notDocumented: [B('op_calc', 5)],
-purpose: 'Picks the orifice bore that keeps the differential inside your window of the transmitter range at a target gas rate.',
-what: ['Inverse [[aga3]]: the exact bore for the design differential, then the nearest 0.125" plate inside the limits.'],
-when: ['Before a test: the plate for the expected rate.', 'During a test: the differential nears a range end.'],
-steps: [M('Orifice Plate Selection'), 'Enter the **Target gas rate** ① and the meter run, line and gas data.',
-'Enter the **Transmitter range, 0 to** of your DP cell.', 'Set the window: **Low limit**, **High limit** and **Design differential**.',
-'Select **Select Plate**. The page updates on every change.', { t: 'Read the verdict, then the **Orifice bore** ②.', shot: 'res' },
-{ t: 'Plan plate changes with the **Plate-Change Points** table ③.', shot: 'tbl' }],
-inputs: ['Target gas rate~op_q~q~5000~At the base conditions.', 'Meter run internal diameter~op_D~L~4.026',
-'Static (line) pressure~op_P~p~500', 'Flowing temperature~op_T~t~80', 'Local atmospheric pressure~op_patm~b~~Blank: site setting.', 'Gas specific gravity~op_SG~~0.65', 'Gas gravity basis~op_sgb~~Real',
-'CO2~op_CO2~~0.5 %', 'N2~op_N2~~1.0 %~Not in the Z correction.', 'H2S~op_H2S~~0 %', 'Transmitter range, 0 to~op_urv~d~200~DP cell upper range value.',
-'Low limit~op_lo~~20 %', 'High limit~op_hi~~80 %', 'Design differential~op_des~~50 %~Where the target rate should sit.',
-'Base temperature~op_Tb~t~60~Follows the standard conditions of the Units menu.', 'Base pressure, absolute~op_Pb~b~14.696'],
-outputs: ['Orifice bore, Beta ratio~The plate to fit and d/D (AGA-3: 0.10 to 0.75).',
-'Exact Bore & Neighbours~The next plates.', 'Plate-Change Points~Rates at the window limits.'],
-verdicts: ['✓~of range at the target rate — inside~Inside the window. Fit it; confirm the bore on site.',
-'✗~plate lands inside~No plate fits. Widen the window or change the range.', '✗~keeps the differential below~Too much gas: use a larger run or a higher range.',
-'✗~lifts the differential above~Too little gas: use a smaller run or a lower range.', '⚠~at the target rate — above 0.2~x1 above 0.2: Y1 is outside its validated range.',
-'⚠~x1 exceeds 0.2~Line pressure is low for this range.', '⚠~below the AGA-3 minimum~Run below {{2|lengthSmall}}: an estimate only.',
-'⚠~straight lengths~β above 0.6: check the straight lengths.'],
-verdictCases: [{ op_q: '50000' }, { op_lo: '49', op_hi: '51' }, { op_q: '20' }, { op_P: '50' }, { op_P: '20', op_urv: '400', op_q: '1500' }, { op_P: '10', op_urv: '400' }, { op_D: '1.5', op_q: '500' }],
-example: { title: DEF, setup: ['{{5000|gasRateSmall}}, {{4.026|lengthSmall}} run, {{500|pressureG}}, {{80|temperature}}, gravity 0.65, cell 0 to {{200|pressureSmall60}}.'],
-result: ['✓ {{1.875|lengthSmall|3}} plate, β 0.466, {{97.2|pressureSmall60|1}} = 48.6 % of range.', 'Change down below {{3214|gasRateSmall}}, up above {{6406|gasRateSmall}}.'],
-check: { kind: 'compute', fn: 'WTS_orifice_compute', tol: 0.001, input: { q: 5000, D: 4.026, Ps: 500, TfF: 80, SG: 0.65, co2: 0.5, n2: 1, h2s: 0, urv: 200 },
-expect: { inWindow: true, 'chosen.d': 1.875, 'chosen.beta': 0.4657, 'chosen.hw': 97.16, 'chosen.pct': 48.58, 'chosen.qLo': 3213.6, 'chosen.qHi': 6405.7 } } },
-pitfalls: ['Enter the measured tube bore ({{4.026|lengthSmall}}), not the nominal size.'],
-refs: [{ std: 'AGA Report No. 3 / API MPMS Ch. 14.3', note: 'β limits' }, { std: 'ISO 5167-1 and -2', note: 'DP range' }],
-related: ['aga3', 'proving', 'sepqc'],
-shots: [Sv('Orifice Plate Selection, default inputs', ['#op_q~1']),
-Sr('Selected Plate box', ['#op_res .rbox:nth-child(2) .rrow:nth-child(2)~2'], { target: '#op_res .rbox:nth-child(2)' }),
-Sh('tbl', 'desktop', 'Plate-change table', RES, ['#op_res table.dtable~3'], { target: '#op_res table.dtable' })]
-}),
 chokeperf: Gd('chokeperf', '017c8b74', {
 notDocumented: [{ id: 'ck_calc', why: 'Calculate button: optional, the page updates on every change (step 6)' }, { id: 'ck_patm', why: 'site atmosphere, blank = 14.696' }],
 purpose: 'Critical-flow check, gas and multiphase rate through a [[glossary#bean|bean]], and a bean-up plan.',
@@ -12612,82 +12808,6 @@ refs: [{ std: 'Gilbert, Ros, Baxendell, Achong', note: 'bean correlations' }],
 related: ['choke', 'gaspvt', 'wts'],
 shots: [Sv('Choke Performance page, default inputs', ['#ck_fluid~1', '#ck_size~2']),
 Sr('Checks box', ['#ck_res .rbox:nth-child(3) > div:nth-child(2)~3'], { target: '#ck_res .rbox:nth-child(3)' })]
-}),
-turbmeter: Gd('turbmeter', '18458f4b', {
-purpose: 'Sizes a liquid turbine meter; checks viscosity, Reynolds number and back pressure (MPMS 5.3).',
-what: ['The smallest meter that covers Qmax; a note when Qmin is below its range.'],
-when: ['Choosing a liquid meter.', 'Low rates read badly.'],
-steps: [M('Turbine Meter'), 'Choose the **Liquid Type** ①; enter gravity, temperature and viscosity.',
-'Enter **Qmin** ②, **Qmax** and the **Operating Pressure**.', 'For live crude, enter the **True Vapour Pressure, abs**.', { t: 'Select **Calculate**. Read Re and the back pressure ③.', shot: 'res' }],
-inputs: ['Liquid Type~tm_liq~~Crude Oil', 'API Gravity~tm_api~a~35', 'Temperature~tm_tf~t~104', 'Viscosity~tm_mu~u~5',
-'Qmin~tm_qmin~Q~500', 'Qmax~tm_qmax~Q~8000', 'Operating Pressure~tm_p~p~500', 'Local Atmospheric Pressure~tm_patm~A~14.7', 'True Vapour Pressure, abs~tm_pv~A~~Blank: a default per liquid.', 'Meter Pressure Drop at Qmax~tm_dp~P'],
-outputs: ['Re @ Qmin~LOW below 10,000.', 'Back Pressure Margin~LOW below the MPMS 5.3 minimum.'],
-example: { title: DEF, setup: ['Crude, {{500|liquidRate}} to {{8000|liquidRate}} at {{500|pressureG}}.'], result: ['3-inch meter; Re 2,511 LOW; margin {{514.4|pressure|1}} OK.'],
-check: { kind: 'page', calc: 'calcTurbMeter', set: {}, expectText: ['Selected Meter: 3"', 'Re @ Qmin2,511 LOW', 'Cavitation Margin514.4 psi OK'] } },
-pitfalls: ['Separator crude is at its bubble point: vapour pressure = separator pressure.'],
-refs: [{ std: 'API MPMS Ch. 5.3', note: 'turbine meters' }],
-related: ['proving', 'mcfshr'],
-shots: [Sv('Turbine Meter page, default inputs', ['#tm_liq~1', '#tm_qmin~2']),
-Sr('Selected meter box', ['#tm_res .rbox .rrow:nth-child(5)~3'], { target: '#tm_res .rbox', setup: W('tm_res').concat({ scroll: '#tm_res' }) })]
-}),
-proving: Gd('proving', '44dec83e', {
-notDocumented: [{ pattern: '^pv_(iv|tp|pp|tm|pm)\\d+$', why: 'Prover Runs cells (step 3)' }, { pattern: '^pv_a(int|api|ht|m0|m1|t|bsw|mf|shr|p|gas)$', why: 'Audit inputs: the same as on Oil & Gas Rate (step 5)' }, { pattern: '^pv_u_', why: 'Rate Uncertainty inputs' }, B('pv_calc', 6)],
-purpose: 'Meter factor from prover runs, repeatability, CTL and CPL, and the net standard volume ticket.',
-what: ['Average data method, MPMS 4.8 repeatability, the ticket, and the [[oilgas]] chain factor by factor.'],
-when: ['Proving the oil meter.', 'Checking a ticket.'],
-steps: [M('Meter Proving & NSV'), 'In **Liquid and Prover**, set the **Commodity group** ①, **Observed gravity** ② and prover data.',
-'In **Prover Runs**, enter one row per run.', 'In **Measurement Ticket**, enter the readings, temperature, pressure and S&W.',
-'For the audit, select **Copy from Oil & Gas Rate** or type the inputs.', { t: 'Read the ✓ ✗ lines in each box ③.', shot: 'res' }],
-inputs: ['Commodity group~pv_grp~~Crude oil (Table 6A)', 'Observed gravity~pv_api~a~32.5', 'Hydrometer temperature~pv_th~t~75', 'Equilibrium vapour pressure~pv_pe~p~0',
-'Prover base volume~pv_bpv~r~50', 'Prover steel~pv_steel~~Carbon steel', 'Prover inside diameter~pv_pid~L~15.25', 'Prover wall thickness~pv_wall~L~0.375',
-'Previous meter factor~pv_prev~~1.0005~Blank: no change check.', 'Meter-factor change limit~pv_mft~%~0.25', 'Round per API MPMS 12.2~pv_round~~On',
-'Opening meter reading~pv_to~r~125000', 'Closing meter reading~pv_tc~r~131250.4', 'Average meter temperature~pv_ttm~t~78', 'Average meter pressure~pv_tpm~p~100',
-'S&W~pv_tsw~%~0.35', 'Meter factor~pv_tmf~~~Blank: proven.', 'Copy from Oil & Gas Rate~pv_copy'],
-outputs: ['Meter Proving~Meter factor, repeatability.', 'Net Standard Volume~IV to NSV.'],
-verdicts: ['✓~is within the~Repeatability inside the MPMS 4.8 limit.', '✗~exceeds the~Do more runs or find the cause.', '✓~Meter factor changed~Within the change limit.',
-'⚠~Meter factor changed~Beyond the limit: check the meter.', '✓~rounded to the API MPMS 12.2~Rounded per MPMS 12.2.', '⚠~rounding is off~Unrounded values.',
-'✓~Same chain and factors~The Oil & Gas Rate chain.', '✗~At least three prover runs~Too few runs.', '✗~No meter factor~Prove the meter or type a factor.',
-'⚠~is outside the~Density does not fit the group.', '⚠~Screening estimate~±U95 is provisional.'],
-verdictCases: [{ pv_iv2: '49.99', pv_prev: '1.003', pv_round: false }, { pv_iv3: '', pv_iv4: '', pv_iv5: '', pv_amf: '' }, { pv_prev: '1.01' }, { pv_grp: 'gasoline' }],
-example: { title: 'The default five runs', setup: ['Crude, {{50|volume}} prover, runs near {{78|temperature}}.'],
-result: ['MF 1.0012; repeatability 0.0400 % ✓.', 'NSV {{6188.04|volume|2}}; audit rate {{97.72|liquidRate|2}}.'],
-check: { kind: 'page', set: {}, tol: 0.001, expectState: { 'proving.mf': 1.0012, 'proving.rangePct': 0.04, 'proving.nsv': 6188.04, 'proving.auditRate': 97.723 } } },
-pitfalls: ['IVm is pulses ÷ nominal K-factor, not a corrected volume.'],
-refs: [{ std: 'API MPMS Ch. 4.8, 11.1, 12.2', note: 'proving, CTL/CPL, ticket' }],
-related: ['oilgas', 'mcfshr'],
-shots: [Sv('Meter Proving page', ['#pv_grp~1', '#pv_api~2']),
-Sr('Net Standard Volume ticket', ['#pv_res .rbox:nth-child(3) > div:last-child~3'], { target: '#pv_res .rbox:nth-child(3)' })]
-}),
-sepqc: Gd('sepqc', 'f7d21e49', {
-notDocumented: [{ pattern: '^sq_b(id|k|po|to|ps|sg)\\d+$', why: 'Sample Bottles cells (step 5)' }, { pattern: '^sq_(u|mp|sqw|b[pt][ml]$)', why: 'Rate Uncertainty and Meter Reconciliation inputs' }, B('sq_calc', 6)],
-purpose: 'Corrects the gas rate and [[glossary#gor|GOR]] for the laboratory and checks the sample bottles (API RP 44).',
-what: ['Laboratory gravity and Z, shrinkage, GOR on both bases, then each bottle and the duplicates.'],
-when: ['Before samples go to the laboratory.', 'Laboratory gravity differs from the meter.'],
-steps: [M('Sampling & GOR QC'), 'In **Separator and Rates**, enter the **Separator pressure** ①, conditions, rates and **Oil rate basis**.',
-'In **Gas Gravity and Z**, set the meter type and gravities.', 'Choose the **Shrinkage source** and tolerances.', 'In **Sample Bottles**, enter one row per bottle.',
-{ t: 'Read the recombination GOR ②, then the bottle checks.', shot: 'res' }],
-inputs: ['Separator pressure~sq_psep~p~500', 'Separator temperature~sq_tsep~t~100', 'Stock-tank oil gravity~sq_api~a~40', 'Field gas rate~sq_qg~q~5000',
-'Oil rate~sq_qo~Q~2000', 'Oil rate basis~sq_basis~~Separator conditions (metered)', 'Gas meter type~sq_mtype', 'Field gas gravity used by the meter~sq_sgf~s~0.70',
-'Laboratory gas gravity~sq_sgl~s~~Blank: mean of gas bottles.', 'Laboratory CO2~sq_co2~%~2', 'Laboratory H2S~sq_h2s~%~0', 'Laboratory N2~sq_n2~%~0.5',
-'Field Z-factor~sq_zf~~~Blank: calculated.', 'Laboratory Z-factor~sq_zl', 'Shrinkage source~sq_shrm~~Standing Bo at separator conditions',
-'Shrinkage factor, typed~sq_shr~~0.90', 'Opening-pressure tolerance~sq_tolo~%~5', 'Saturation-pressure tolerance~sq_tols~%~5', 'Duplicate-agreement tolerance~sq_told~%~2'],
-outputs: ['Shrinkage and GOR~GOR on both bases.', 'Sample Validity~A ✓ ⚠ ✗ per bottle.'],
-verdicts: ['✓~Recombine the separator gas~The GOR for the laboratory.', '✓~opening pressure within~No leak.', '✓~saturation pressure within~At separator equilibrium.', '✓~agree within~Duplicates agree.',
-'✓~All sample checks passed~Ready for the laboratory.', '✓~✓~Verdict column: passed.~x', '⚠~⚠~Verdict column: a warning.~x', '✗~✗~Verdict column: failed.~x',
-'✗~below the expected value~Leak or lost gas.', '⚠~above the expected value~Check temperature and filling.',
-'⚠~not at separator temperature~Indicative only.', '✗~below separator pressure~Gas lost from the sample.',
-'✗~above separator pressure~Free gas or no equilibrium.', '⚠~no laboratory saturation~Not measured yet.', '⚠~only checked for oil~Not checked.',
-'✗~differ by~Resample.', '⚠~Fewer than two~No duplicate pair.', '⚠~change the gas rate by~Report the corrected GOR.',
-'✗~check(s) failed~Resample or reject those bottles.', '⚠~No check failed~Review the warnings.', '⚠~Screening estimate~±U95 is provisional.', '✓~standard conditions agree~Same base.'],
-verdictCases: [{ sq_sgf: '0.75' }, { sq_bpo1: '400', sq_bto1: '120' }, { sq_bps2: '520', sq_bps3: '470', sq_bsg3: '0.80', sq_bpo2: '560' }, { sq_bps1: '', sq_bsg4: '', sq_bps2: '400' }, { sq_bps1: '600' }],
-example: { title: DEF, setup: ['{{500|pressureG}}, {{5000|gasRateSmall}}, {{2000|liquidRate}}, meter gravity 0.70.'],
-result: ['Gas rate −3.09 % to {{4845.6|gasRateSmall|1}}; S 0.9350.', 'Recombine at {{2422.8|gor|1}} of separator liquid.'],
-check: { kind: 'page', set: {}, tol: 0.0005, expectState: { 'sepqc.S': 0.93498, 'sepqc.qGasCorr': 4845.59, 'sepqc.gorSepCorr': 2422.8, 'sepqc.fails': 0, 'sepqc.warns': 1 } } },
-pitfalls: ['A metered separator oil rate is not a stock-tank rate.'],
-refs: [{ std: 'API RP 44', note: 'reservoir fluid sampling' }],
-related: ['aga3', 'oilgas', 'solgor'],
-shots: [Sv('Sampling and GOR QC page', ['#sq_psep~1']),
-Sr('Recombination GOR box', ['#sq_res .rbox:nth-child(3) .rrow:nth-child(2)~2'], { target: '#sq_res .rbox:nth-child(3)' })]
 })
 } };
 } });
@@ -14303,6 +14423,126 @@ problems: ['The well there is deviated~The vertical depths of this page are turn
 
 
 // ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-help-t-gasmeter ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// Help topics (docs/UI-PLAN.md 6.1, 6.3): AGA-3 Gas Metering and Orifice Plate Selection, one topic each. Rows: topicOf() in 49-calc-help.js.
+(function () {
+'use strict';
+var G = (typeof window !== 'undefined') ? window : globalThis;
+G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
+G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
+G.WTS_helpContent.factories.push({ group: 't-gasmeter', routes: ['aga3', 'orifice'], build: function () {
+return { guides: {
+
+aga3: { route: 'aga3', reviewed: 'v6.6', reviewedSrc: 'cf039877', units: 'dual', keywords: ['orifice meter', 'gas rate', 'plate', 'flow computer', 'beta', 'differential'],
+purpose: 'Gas rate through an orifice meter from the plate, the differential, the static pressure and the temperature.',
+notDocumented: [{ id: 'a_ps_go', why: 'button, described at the step start' }], boldExempt: ['Enter', 'Append rate step to PRiSM'],
+topics: [{ id: 'aga3', title: 'AGA-3 gas metering', alias: ['page'],
+quick: ['Type **Pipe Internal Dia** from the meter-run certificate and **Orifice Diameter** as stamped on the plate.',
+'Type the three readings: **Diff Pressure**, **Static Pressure** and **Flowing Temp**.',
+'Type **Gas Specific Gravity**, **CO2**, **H2S** and **N2** of the last analysis.',
+'Open **Site and base** once. Check the air pressure of the site and the base of the contract.',
+'Read the rate in **Flow Results**. It follows every entry; there is nothing to press.',
+'Read the lines over the results. A ⚠ says what is outside the range of the method.'],
+inputs: ['Diff Pressure~a_dP~d~50~Average over the reading, not a peak. The rate goes with its square root: 2 % more differential is 1 % more rate.',
+'Static Pressure~a_Ps~p~500~Gauge pressure at the upstream tap. An absolute reading typed here makes the rate too high, 1.6 % in the example.',
+'Flowing Temp~a_Tf~t~80~At the thermowell of the run. {{10|tempDelta}} too high reads 1.2 % low.',
+'Orifice Diameter~a_oD~L~2.0~Bore of the plate that is in the carrier now. {{2|lengthSmall|3}} typed as {{2.125|lengthSmall|3}} reads 14 % high. Change it here at every plate change.',
+'Pipe Internal Dia~a_pD~L~4.026~Measured bore of the meter run, not the nominal size. A small error moves the rate little; the wrong run does not.',
+'Tap Type~a_tap~~Flange Taps~The method is made for flange taps. With pipe taps the page takes the same coefficient, so the rate is only approximate.',
+'Gas Specific Gravity~a_SG~s~0.65~Air = 1, from the analysis or the gravitometer, 0.5 to 1.8. A heavier gas lowers the rate: 0.70 in place of 0.65 reads 3 % less.',
+'CO2~a_CO2~%~0.5~Mol % of the analysis. It moves the rate through Z only: 5 % in place of 0.5 % is 0.2 % less rate.',
+'H2S~a_H2S~%~0~Mol % of the analysis. It acts like CO2. The two together are at most 100 %.',
+'N2~a_N2~%~1.0~Mol %. It counts only with the Sutton choice; else the field is pale. Leave it in: the report shows it.',
+'Z-factor override~a_Z~~~Leave it empty: the page works Z out. A typed Z stays in use for every later reading, and the closed line turns yellow.',
+'Gas gravity basis~a_sgb~~Real~Real is a measured gravity. Choose ideal only when the laboratory gives molecular weight over that of air.',
+'Pseudo-criticals~a_pc~~Standing~Standing suits normal separator gas. Take Sutton for a gas heavier than 0.75.',
+'Gas Viscosity~a_mu~u~0.012~Leave it for natural gas. It moves only the discharge coefficient, and that very little.',
+'Isentropic Exponent k~a_k~~1.3~Leave it for natural gas. It moves only the expansion factor.',
+'Local Atmospheric Pressure~a_Patm~A~14.696~Air pressure at the site, {{4|pressureA}} to {{16|pressureA}}. It counts most at low line pressure: at {{50|pressureG}} a site with {{12.2|pressureA|1}} reads 2 % less.',
+'Base Temp~a_Tb~t~60~Of the contract or the report, not of the line.',
+'Base Pressure~a_Pb~~{{14.696|pressureBase|3}}~Of the contract. {{14.65|pressureBase|2}} and {{14.73|pressureBase|2}} give rates 0.5 % apart.',
+'Step start, hours on the PRiSM data clock~a_ps_t~~~In the box of **Send to ▾**, **PRiSM rate history**. Type when this rate began, later than the last step in [[prism]]. Then press **Append rate step to PRiSM**.'],
+outputs: ['Gas Rate~The same rate per hour, per day in thousands and per day in millions, at your base conditions.', 'Beta Ratio~Bore over pipe. The method holds from 0.10 to 0.75.',
+'Discharge Coeff~About 0.60. Far from it: check the bore and the pipe.', 'Expansion Factor (Y1)~Close to 1. Well below it the differential is high for the line pressure.',
+'Z-Factor, Z Source~The compressibility in use, and whether it was worked out or typed.', 'Static Pressure, absolute Pf1~Your gauge pressure with the air pressure added. Compare it with the flow computer.',
+'Pipe Reynolds No.~Below 4,000 the rate is not reliable.', 'AGA-3 Factors~The factors one by one, to compare with a flow computer line by line. **More ▾** copies the table.'],
+verdicts: ['⚠~is above 0.2~The differential is too high for the line pressure. Fit a larger bore, or raise the pressure at the meter.',
+'⚠~is below 4,000~Too little gas for this run. Use a smaller run and do not report this rate.',
+'⚠~The RG equation gives Cd~The coefficient left its range and is held at the edge. Check the bore and the pipe.',
+'⚠~Z is overridden~A typed Z is in use. Empty the field to go back to the calculated one.',
+'⚠~outside the AGA-3 RG range~The plate is too small or too large for this run. Pick another one on [[orifice]].',
+'⚠~below the AGA-3 minimum~The run is smaller than {{2|lengthSmall}}. Take the rate as an estimate.',
+'⚠~DAK range~The gas is near its dew point or far from normal conditions. Check that the meter sees dry gas, or type a Z from an analysis.',
+'⚠~dense-phase~The gas is almost as dense as a liquid. Type a Z from an analysis.',
+'⚠~outside the usual 0.005~The viscosity is not one of natural gas. Check the unit you typed.'],
+method: ['The rate is the product of the factors in the table and √(differential × absolute static pressure).',
+'The discharge coefficient is the Reader-Harris/Gallagher equation for flange taps. It is worked out again until the Reynolds number fits.',
+'Z is Dranchuk and Abou-Kassem with the Wichert and Aziz correction for CO2 and H2S. Fpv is √(Zb / Zf).',
+'**Use calculated Z** puts the Z of [[gaspvt]] at your pressure and temperature into the field. Press it again after a change.'],
+limits: ['Dry gas only. Liquid in the gas makes the plate read high.', 'Runs of {{2|lengthSmall}} and larger, beta 0.10 to 0.75, x1 (differential over absolute pressure) up to 0.2.',
+'The plate is not corrected for its own thermal expansion.', 'One reading at a time. For a whole test use [[testlog]].'],
+example: { title: 'The values the page opens with', set: { a_pD: 4.026, a_oD: 2, a_tap: 'flange', a_dP: 50, a_Ps: 500, a_Tf: 80, a_Patm: 14.696, a_SG: 0.65, a_sgb: 'real', a_CO2: 0.5, a_H2S: 0, a_N2: 1, a_pc: 'standing', a_mu: 0.012, a_k: 1.3, a_Z: '', a_Tb: 60, a_Pb: 14.696 }, calc: 'calcAGA3',
+setup: ['{{2|lengthSmall}} plate in a {{4.026|lengthSmall}} run, {{50|pressureSmall60}}, {{500|pressureG}}, {{80|temperature}}, gravity 0.65.'],
+result: ['{{4122.5|gasRateSmall|1}}. Beta 0.4968, Cd 0.6031, Y1 0.99884, Z 0.9153.', 'The same readings with {{2.125|lengthSmall|3}} typed for the plate give {{4702.5|gasRateSmall|1}}, 14 % too much.'],
+check: { kind: 'flow', name: 'page' } },
+problems: ['The rate differs from the flow computer~Compare base pressure, gravity basis and Z first. Then go down the factor table line by line.',
+'The differential jumps~Average it over a minute or more. A peak reads high.', 'A value does not stay~The line at the field names the limits. The value of before is back.',
+'Gravity above 0.75~The notes under **Method and limits** say what Sutton would give. In the example with 0.85 it is 1.3 % less.',
+'Send to PRiSM refuses the step~Its start has to be later than the last step there. Earlier steps are never changed.'] }],
+refs: [{ std: 'AGA Report No. 3 / API MPMS Ch. 14.3', note: 'orifice flow equation' }], related: ['orifice', 'oilgas', 'gaspvt', 'sepqc'],
+shots: [{ id: 'view', view: 'both', alt: 'AGA-3 page: fields at the left, rate and factors at the right', caption: 'The page as it opens', callouts: [{ sel: '#a_dP', n: 1 }, { sel: '#a_pD', n: 2 }] },
+{ id: 'res', view: 'desktop', target: '#a_res', alt: 'Flow Results, Intermediate Values and the factors', caption: 'Results for the values the page opens with', callouts: [{ sel: '#a_res .rbox', n: 3 }] }] },
+
+orifice: { route: 'orifice', reviewed: 'v6.6', reviewedSrc: '3461a178', units: 'dual', keywords: ['plate', 'bore', 'beta', 'DP cell', 'plate change', 'transmitter range'],
+purpose: 'Picks the orifice bore that keeps the differential inside your window of the transmitter range at a target gas rate.',
+notDocumented: [{ id: 'op_calc', why: 'the page calculates after every entry; the button has no place on the screen' }],
+topics: [{ id: 'orifice', title: 'Orifice plate selection', alias: ['page'],
+quick: ['Type the **Target gas rate** you expect, then **Meter run ID**, **Static pressure** and **Flowing temperature**.',
+'Type the **Range, 0 to** of your differential transmitter, as it is set now.', 'Type **Gas gravity** and the impurities of the last analysis.',
+'Read **Orifice bore**. That is the plate to fit. A red line over it: no plate fits.', 'Read the two rates under it. Between them you do not have to change the plate.',
+'Press **Use →** in the row of the plate you fit. It goes to [[aga3]] for the readings.'],
+inputs: ['Target gas rate~op_q~q~5000~The rate you expect, at the base conditions. For a clean-up take the middle of the rates you expect.',
+'Meter run ID~op_D~L~4.026~Measured bore of the run, not the nominal size. At most {{48|lengthSmall}}.',
+'Static pressure~op_P~p~500~Gauge pressure at the upstream tap. A higher one needs a smaller plate.',
+'Flowing temperature~op_T~t~80~At the thermowell. {{40|tempDelta}} more raises the differential by about 10 %.',
+'Range, 0 to~op_urv~d~200~Upper end of the range the transmitter is set to now, not the largest it can do. A smaller range asks for a larger plate.',
+'Design DP~op_des~~50 %~Where the target rate should sit in the range. Take less when the rate will go up, more when it will go down.',
+'Low limit~op_lo~~20 %~Below it the reading gets uncertain. 20 % of the range is 45 % of its rate.', 'High limit~op_hi~~80 %~Above it a slug drives the transmitter over its range.',
+'Gas gravity~op_SG~~0.65~Air = 1, 0.5 to 1.8. A heavier gas gives more differential for the same rate.', 'CO2~op_CO2~~0.5 %~Mol % of the analysis. It changes Z, and that very little.',
+'H2S~op_H2S~~0 %~Mol % of the analysis. The three impurities together are at most 100 %.', 'N2~op_N2~~1.0 %~For the record only: it is not in the Z of this page.',
+'Local atmospheric pressure~op_patm~b~~Empty takes the site pressure of the Units menu, else {{14.696|pressureBase|3}}. It matters at low line pressure.',
+'Gas gravity basis~op_sgb~~Real~Real is a measured gravity. Ideal is molecular weight over that of air.',
+'Base temperature~op_Tb~t~60~Of the contract. It follows the standard conditions of the Units menu until you type your own.', 'Base pressure~op_Pb~~{{14.696|pressureBase|3}}~Of the contract, absolute. The target rate has to be at the same base.'],
+outputs: ['Orifice bore~The nearest plate in steps of an eighth of an inch that stays inside your window.', 'Beta ratio~Bore over pipe, 0.10 to 0.75. Above 0.6 the straight lengths get long.',
+'Differential at target rate~What the transmitter will read, also in % of its range.', 'Rate at 20 % of range~Go one plate down when the rate falls below it.', 'Rate at 80 % of range~Go one plate up when the rate rises above it.',
+'Exact Bore & Neighbours~The bore that meets the design exactly, and the next plate on each side.', 'Plate-Change Points~The same two rates for seven plates. **All 7 columns** shows bore ratio and differential too.',
+'The chart~Differential over rate for three plates. The dashed lines are your limits and the target rate.'],
+verdicts: ['✓~of range at the target rate — inside~The plate reads inside the window. Fit it and check the stamp on the plate.', '✗~plate lands inside~The window is narrower than one plate step. Widen it or set another range.',
+'✗~keeps the differential below~Too much gas for this run. Take a larger run, a higher range, or two runs.', '✗~lifts the differential above~Too little gas for this run. Take a smaller run or a lower range.',
+'⚠~at the target rate — above 0.2~The differential is too high for the line pressure. Lower the range or raise the pressure.', '⚠~x1 exceeds 0.2~At the high limit the method leaves its range. Lower the high limit or the range.',
+'⚠~below the AGA-3 minimum~The run is smaller than {{2|lengthSmall}}. Take the plate as an estimate.', '⚠~straight lengths~Beta is above 0.6. Check the upstream straight length, or take a larger run.'],
+method: ['The calculation of [[aga3]] runs backwards. It finds the bore that passes the target rate at the design differential.', 'That bore is rounded to the nearest plate. If the plate falls outside the window, the plate inside it that is closest to the design is taken.',
+'The plate-change points are the rates at your low and high limit.'],
+limits: ['Flange taps, dry gas, beta 0.10 to 0.75.', 'The page knows every eighth of an inch. Look first which plates are in the box.', 'A window of 20 % to 80 % is field practice, not a rule of the standard.'],
+example: { title: 'The values the page opens with', set: { op_q: 5000, op_D: 4.026, op_P: 500, op_T: 80, op_patm: '', op_SG: 0.65, op_sgb: 'real', op_CO2: 0.5, op_N2: 1, op_H2S: 0, op_urv: 200, op_lo: 20, op_hi: 80, op_des: 50, op_Tb: 60, op_Pb: 14.696 }, calc: 'calcOrificeSelect',
+setup: ['{{5000|gasRateSmall}} in a {{4.026|lengthSmall}} run at {{500|pressureG}} and {{80|temperature}}. Transmitter 0 to {{200|pressureSmall60}}.'],
+result: ['Plate {{1.875|lengthSmall|3}}, beta 0.4657. It reads {{97.2|pressureSmall60|1}}, 48.6 % of the range.', 'Change down below {{3214|gasRateSmall}}, change up above {{6406|gasRateSmall}}.', 'With {{8000|gasRateSmall}} as target the plate is {{2.25|lengthSmall|3}}.'],
+check: { kind: 'flow', name: 'page' } },
+problems: ['The plate you need is not in the box~Look at the row of the plate you have. If its % of range lies inside your limits, use it.', 'The rate will change a lot during the test~Set **Design DP** so that both rates lie between the two change points. Else plan the plate change before.',
+'The page and the meter disagree~Compare base conditions, gravity basis and transmitter range. The page uses the same method as [[aga3]].', 'The page wants the design between the limits~Raise the high limit or lower **Design DP**. A design outside the window has no plate.'] }],
+refs: [{ std: 'AGA Report No. 3 / API MPMS Ch. 14.3', note: 'orifice equation, beta limits' }, { std: 'ISO 5167-1 and -2', note: 'working range of the differential' }], related: ['aga3', 'oilgas', 'sepqc'],
+shots: [{ id: 'view', view: 'both', alt: 'Orifice Plate Selection: fields at the left, plate, chart and table at the right', caption: 'The page as it opens', callouts: [{ sel: '#op_q', n: 1 }, { sel: '#op_urv', n: 2 }] },
+{ id: 'res', view: 'desktop', alt: 'Selected Plate box', caption: 'The plate for the values the page opens with', target: '#op_res .rbox', callouts: [{ sel: '#op_res .rbox .rrow', n: 3 }] },
+{ id: 'tbl', view: 'desktop', alt: 'Plate-change table with a button per plate', caption: 'Rates at which to change the plate', target: '#op_res table.dtable', callouts: [{ sel: '#op_res table.dtable .op-go', n: 4 }] }] }
+} };
+} });
+})();
+
+// ─── END 48-calc-help-t-gasmeter ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 48-calc-help-t-hydrate ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // Help topics (docs/UI-PLAN.md 6.1, 6.3): Hydrate Management (2), Pipe Service Life (3). Rows: topicOf() in 49-calc-help.js. The pages name their topics with data-help.
@@ -14418,112 +14658,19 @@ problems: ['You have only pounds of sand per day~Divide it by the gas rate in mi
 // ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 48-calc-help-t-metering ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
-// Help topics (docs/UI-PLAN.md 6.1): the rate and meter pages of daily work. Rows: topicOf() in 49-calc-help.js.
+// Help topics (docs/UI-PLAN.md 6.1): the choke pages of daily work. Rows: topicOf() in 49-calc-help.js.
 (function () {
 'use strict';
 var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
-G.WTS_helpContent.factories.push({ group: 't-metering', routes: ['aga3', 'choke', 'chokeflow', 'chokecnv', 'mcfshr', 'oilgas', 'solgor'], build: function () {
+G.WTS_helpContent.factories.push({ group: 't-metering', routes: ['choke', 'chokeflow', 'chokecnv'], build: function () {
 var BTN = '#pgBody .btn-primary';
 function C(l) { return l.map(function (s, i) { return { sel: s, n: i + 1 }; }); }
 function view(alt, l, x) { return Object.assign({ id: 'view', view: 'both', alt: alt, caption: 'The page as it opens', callouts: C(l) }, x); }
 function res(t, sel, alt, n, x) { return Object.assign({ id: 'res', view: 'desktop', target: t, alt: alt, caption: 'Results for the values the page opens with', setup: [{ click: BTN }, { waitFor: sel }] }, n ? { callouts: [n] } : {}, x); }
 var V = 'v6.3', ATM = 'Air pressure at the site. It turns gauge into absolute pressure: it matters at low line pressure and at altitude.';
 return { guides: {
-
-aga3: { route: 'aga3', reviewed: V, reviewedSrc: '9d833a59', units: 'dual', keywords: ['orifice meter', 'gas rate', 'plate', 'flow computer', 'beta'],
-notDocumented: [{ id: 'a_ps_go', why: 'button, described under Fields' }], boldExempt: ['Flow Results'],
-purpose: 'Gas rate through an orifice meter from the plate, the differential, the static pressure and the temperature.',
-topics: [{ id: 'page', title: 'AGA-3 gas metering',
-quick: ['Type the **Pipe Internal Dia** from the meter-run certificate and the **Orifice Diameter** stamped on the plate.',
-'Type the three readings: **Diff Pressure**, **Static Pressure** and **Flowing Temp**.',
-'Type the **Gas Specific Gravity** and the **CO2**, **H2S** and **N2** of the last analysis.',
-'Press **Calculate Gas Rate** and read the rate in **Flow Results**.',
-'Read the lines under the results: ⚠ and the notes say what is outside the range of the method.'],
-inputs: ['Pipe Internal Dia~a_pD~L~4.026~Measured bore of the meter run, not the nominal size. A small error here moves the rate little; a wrong run does not.',
-'Orifice Diameter~a_oD~L~2.0~Bore of the plate that is in the carrier now. The rate goes with its square: {{2|lengthSmall}} typed as {{2.125|lengthSmall}} reads 14 % high. Change it here at every plate change.',
-'Tap Type~a_tap~~Flange Taps~The method is made for flange taps. With pipe taps the page uses the same coefficient, so the rate is only approximate.',
-'Diff Pressure~a_dP~d~50~Average over the reading, not a peak. The rate goes with its square root: 2 % on the differential is 1 % on the rate.',
-'Static Pressure~a_Ps~p~500~Gauge pressure at the upstream tap. If your transmitter reads absolute, take off the local atmosphere first.',
-'Flowing Temp~a_Tf~t~80~At the thermowell of the run. {{10|tempDelta}} too high reads about 1 % low.',
-'Local Atmospheric Pressure~a_Patm~A~14.696~' + ATM,
-'Gas Specific Gravity~a_SG~s~0.65~Air = 1. From the gas analysis or the gravitometer, between 0.5 and 1.8. The rate goes with one over its square root, a little less because Z moves too.',
-'Gas gravity basis~a_sgb~~Real~Real is the measured gravity. Choose ideal only when it is the molecular weight divided by 28.9625.',
-'CO2~a_CO2~%~0.5~Mol % of the analysis. It changes Z.', 'H2S~a_H2S~%~0~Mol % of the analysis. It changes Z. CO2 and H2S together can be at most 100 %.', 'N2~a_N2~%~1.0~Mol %. It enters Z only with the Sutton choice.',
-'Pseudo-criticals~a_pc~~Standing~Standing suits normal separator gas, Sutton rich gas (gravity above about 0.75). The notes tell you when the two give another rate.',
-'Gas Viscosity~a_mu~u~0.012~Leave it as it is for natural gas. It only moves the discharge coefficient through the Reynolds number.',
-'Isentropic Exponent k~a_k~~1.3~Leave 1.3 for natural gas. It only moves the expansion factor.',
-'Z-factor override~a_Z~~~Leave it blank: the page works Z out. A typed Z stays in use, also for the next reading, until you clear it.',
-'Use calculated Z~a_usez~~~Puts the Z of the Gas PVT page at your pressure and temperature into the field above. Press it again after a change.',
-'Base Temp~a_Tb~t~60~Of the contract or the report, not of the line.', 'Base Pressure~a_Pb~b~14.696~Of the contract. {{14.65|pressureBase}} and {{14.73|pressureBase}} give rates 0.5 % apart.',
-'Step start, hours on the PRiSM data clock~a_ps_t~~~Only to send the rate to [[prism]]: when this rate began, after the last step there. Then press Append rate step to PRiSM.'],
-outputs: ['Gas Rate~At the base conditions you typed, per hour and per day.', 'Beta Ratio~Bore over pipe. The method holds from 0.10 to 0.75.', 'Discharge Coeff~About 0.60. Far from it: check the bore and the pipe.',
-'Expansion Factor (Y1)~Close to 1. Well below it the differential is high for the line pressure.', 'Z-Factor, Z Source~The compressibility in use, and whether it was worked out or typed.',
-'Pipe Reynolds No.~Below 4,000 the rate is not reliable.', 'AGA-3 Factors~The factors one by one, to compare with a flow computer line by line.'],
-verdicts: ['⚠~is above 0.2~The differential is too high for the line pressure. Fit a larger bore, or raise the pressure at the meter.', '⚠~is below 4,000~Too little gas for this run. Use a smaller run; do not report this rate.',
-'⚠~The RG equation gives Cd~Check the bore and the pipe size: the coefficient left its range and is held at the edge.', '⚠~Z is overridden~A typed Z is in use. Clear the field to go back to the calculated one.'],
-method: ['The factor form of the report: the rate is the product of the factors in the table and √(differential × absolute static pressure). The discharge coefficient is the Reader-Harris/Gallagher equation for flange taps, worked out again until the Reynolds number fits.',
-'Z is Dranchuk and Abou-Kassem with the Wichert and Aziz correction for CO2 and H2S. Fpv is √(Zb / Zf).'],
-limits: ['Dry gas only: liquid carry-over makes the plate read high.', 'Runs of {{2|lengthSmall}} and larger, beta 0.10 to 0.75, differential over static (x1) up to 0.2.', 'The plate is not corrected for its own thermal expansion.'],
-example: { title: 'The values the page opens with', set: { a_pD: 4.026, a_oD: 2, a_tap: 'flange', a_dP: 50, a_Ps: 500, a_Tf: 80, a_Patm: 14.696, a_SG: 0.65, a_sgb: 'real', a_CO2: 0.5, a_H2S: 0, a_N2: 1, a_pc: 'standing', a_mu: 0.012, a_k: 1.3, a_Z: '', a_Tb: 60, a_Pb: 14.696 }, calc: 'calcAGA3',
-setup: ['{{2|lengthSmall}} plate in a {{4.026|lengthSmall}} run, {{50|pressureSmall60}}, {{500|pressureG}}, {{80|temperature}}, gravity 0.65.'],
-result: ['{{4122.5|gasRateSmall|1}}. Beta 0.4968, Cd 0.6031, Y1 0.99884, Z 0.9153.'],
-check: { kind: 'compute', fn: 'WTS_aga3_compute', tol: 0.001, input: { D: 4.026, d: 2, hw: 50, Ps: 500, TfF: 80, SG: 0.65, co2: 0.5, h2s: 0, n2: 1, TbF: 60, Pb: 14.696, tap: 'flange' },
-expect: { Qmscfd: 4122.54, beta: 0.49677, Cd: 0.6031, Y1: 0.99884, Z: 0.91533 } } },
-problems: ['The rate differs from the flow computer~Compare base pressure, gravity basis and Z first, then the factors one by one.', 'The differential jumps~Average it over a minute or more. A peak reads high.',
-'The rate is right but the result is grey~An input changed after the last calculation. Press Calculate Gas Rate again.'] }],
-refs: [{ std: 'AGA Report No. 3 / API MPMS Ch. 14.3', note: 'orifice flow equation' }], related: ['orifice', 'gaspvt', 'sepqc'],
-shots: [view('AGA-3 page as it opens', ['#a_pD', '#a_dP']), res('#a_res > .cols-2', '#a_res .rbox', 'Flow Results and Intermediate Values', { sel: '#a_res .rbox:nth-child(1)', n: 3 })] },
-
-oilgas: { route: 'oilgas', reviewed: V, reviewedSrc: '4c59ce87', units: 'dual', keywords: ['GOR', 'CGR', 'meter', 'VCF', 'shrinkage', 'separator reading'],
-purpose: 'Oil rate from two meter readings, orifice gas rate and their ratio ([[glossary#gor|GOR]]), for one reading at the separator.',
-topics: [{ id: 'page', title: 'Oil and gas rate',
-quick: ['In **Oil Rate** type the minutes between the two readings and both meter readings.', 'Type the hydrometer reading as **API Gravity**, its temperature, and the **Oil Line Temp** at the meter.',
-'Type [[glossary#bsw|BS&W]], then **Meter Factor** and **Shrinkage Factor**: 1 where you have none.', 'In **Gas Rate** type run, plate, **Sep Pressure**, **Diff Pressure**, **Gas Gravity** and **Gas Temp**.',
-'Press **Calculate** and read **Combined Results**.'],
-inputs: ['Calc Interval~og_int~~60 min~Minutes between the previous and the current meter reading. The volume is scaled to a day with it, so ten minutes typed as an hour reads six times low.',
-'API Gravity~og_api~~35~As read on the hydrometer. The page corrects it to {{60|temperature}} with the temperature of the next field.', 'Hydrometer Temp~og_ht~t~80~Of the oil in the hydrometer jar, not of the line.',
-'Previous Meter~og_m0~r~1000~Reading of the oil meter at the start of the interval.', 'Current Meter~og_m1~r~1004.5~Reading at the end. Read it at the full minute: on a short interval a small slip moves the rate a lot.',
-'Oil Line Temp~og_olt~t~120~At the meter. It corrects the volume to {{60|temperature}}; hotter oil gives fewer standard barrels.', 'BS&W~og_bsw~~2 %~Water and solids in the metered oil, in % of volume. It is taken off the oil.',
-'Meter Factor~og_mf~~1.0~From the last proving run ([[proving]]). 1 means the meter is taken as it reads.', 'Shrinkage Factor~og_sf~~0.95~Stock-tank volume over metered volume, below 1: gas that still leaves the oil after the meter. From [[mcfshr]]: 1 less the shrinkage.',
-'Meter Run~og_run~L~4~Measured bore of the gas run, for example {{4.026|lengthSmall}}.', 'Orifice Plate~og_plate~L~2~Bore of the plate in the carrier now. The rate goes with its square.',
-'Sep Pressure~og_sp~p~500~Gauge pressure at the gas meter. The site atmospheric pressure turns it into absolute.', 'Diff Pressure~og_dp~d~50~Average over the interval. The gas rate goes with its square root.',
-'Gas Gravity~og_gg~~0.75~Air = 1, a measured (real) gravity.', 'Gas Temp~og_gt~t~100~At the thermowell of the gas run.',
-'Rate to send~og_ps_ph~~Oil rate~Which of the two rates goes to [[prism]].', 'Step start, hours on the PRiSM data clock~og_ps_t~~~When this rate began, after the last step there.', 'Append rate step to PRiSM~og_ps_go~~~Adds the rate as a new step. Earlier steps are never changed.'],
-outputs: ['Oil Rate~Stock-tank barrels per day, after meter factor, shrinkage, BS&W and temperature.', 'Corrected API, VCF~The corrected gravity and the volume factor of the line temperature.', 'Gas Rate, Cd, Z, Fpv~The same method as [[aga3]], flange taps.',
-'GOR, CGR~Gas over oil and oil over gas. A dash means that one of the two is zero.', 'Gas volume basis~The standard conditions of the gas. Change them in the Units menu of the header.'],
-verdicts: ['⚠~outside the Dranchuk~Pressure or temperature is outside the range of Z. Take the gas rate as approximate, or use a Z from an analysis on [[aga3]].', '⚠~is above 0.2~The differential is too high for the line pressure: a larger plate.', '⚠~is below 4,000~Too little gas for this run: do not report the gas rate.'],
-method: ['Oil: meter difference × meter factor × shrinkage × (1 − BS&W) × VCF, scaled to a day. The tables are the 1980 crude oil tables 5A and 6A.', 'Gas: the orifice method of the AGA-3 page. This page has no CO2, H2S or N2: for sour or rich gas use [[aga3]].'],
-limits: ['One reading at a time. For a whole test use [[testlog]].', 'The gas volume is at {{14.73|pressureBase}} unless you choose other standard conditions; the AGA-3 page opens with {{14.696|pressureBase}}.', 'Without a [[start#units|site pressure]] the atmosphere is taken as {{14.696|pressureA|3}}. The result names it.'],
-example: { title: 'The values the page opens with', set: { og_int: 60, og_api: 35, og_ht: 80, og_m0: 1000, og_m1: 1004.5, og_olt: 120, og_bsw: 2, og_mf: 1, og_sf: 0.95, og_run: 4, og_plate: 2, og_sp: 500, og_dp: 50, og_gg: 0.75, og_gt: 100 }, calc: 'calcOilGas',
-setup: ['{{4.5|volume|1}} in 60 min, API 35, BS&W 2 %. Plate {{2|lengthSmall}}, {{500|pressureG}}, {{50|pressureSmall60}}.'],
-result: ['Oil {{97.7|liquidRate|1}} (VCF 0.9719), gas {{3792.6|gasRateSmall|1}} (Cd 0.60315), GOR {{38809|gor}}.'],
-check: { kind: 'page', calc: 'calcOilGas', expectState: { 'oilgas.ok': true, 'oilgas.oil_stbd': 97.72, 'oilgas.gas_mscfd': 3792.55, 'oilgas.gor': 38809 }, tol: 0.001 } },
-problems: ['The GOR looks far too high~Look at the oil first: a short interval with a small meter difference makes the oil rate, and so the ratio, uncertain.', 'The gas rate differs from AGA-3~Another base pressure, or the gas analysis that only the AGA-3 page takes.'] }],
-boldExempt: ['Combined Results'],
-refs: [{ std: 'API MPMS Ch. 11.1', note: 'API gravity and volume correction' }, { std: 'AGA Report No. 3', note: 'orifice gas rate' }], related: ['aga3', 'testlog', 'proving', 'solgor', 'prism'],
-shots: [view('Oil & Gas Rate page', ['#og_m1']), { id: 'gas', view: 'desktop', target: '#pgBody .cols-2 > div > .card:nth-child(2)', alt: 'Gas Rate card', caption: 'Gas Rate', callouts: [{ sel: '#og_dp', n: 2 }] }, res('#og_res', '#og_res .rbox', 'Combined Results: oil, gas, GOR, CGR')] },
-
-mcfshr: { route: 'mcfshr', reviewed: V, reviewedSrc: '25f7c25f', units: 'dual', keywords: ['meter correction factor', 'shrinkage', 'surge tank', 'tank check'],
-purpose: 'Checks the oil meter against the surge tank and measures how much the oil shrinks in the tank.',
-topics: [{ id: 'page', title: 'Meter factor and shrinkage',
-quick: ['Line the oil meter up to the empty side of the surge tank. Note **Turbine Meter Initial** and **Surge Tank Initial Volume** together.', 'Fill for a while, stop, and note **Turbine Meter Final** and **Surge Tank Final Volume** together.',
-'Wait until the level no longer falls and note **Surge Tank Stabilized Volume**.', 'Press **Calculate** and read **MCF** and **Shrinkage %**.', 'Meter and tank at different temperatures? Fill in **Temperature Correction** as well.'],
-inputs: ['Turbine Meter Initial~ms_ti~r~1000~Meter reading when the tank starts to fill.', 'Turbine Meter Final~ms_tf~r~1010~Reading when it stops. It must be above the first.',
-'Surge Tank Initial Volume~ms_si~r~50~Volume in the tank at the start, read from the strapping table. A level in inches is not a volume.', 'Surge Tank Final Volume~ms_sf~r~60~Volume straight after filling, before the gas has left.',
-'Surge Tank Stabilized Volume~ms_ss~r~58.5~Volume when the level has settled. It lies between the initial and the final volume.',
-'Oil Gravity~ms_api~a~~At {{60|temperature}}. Only for the temperature correction: fill in this and both temperatures, or none.', 'Meter Temperature~ms_tm~t~~Of the oil at the meter while filling.', 'Tank Temperature~ms_tt~t~~Of the oil in the tank at the final reading.'],
-outputs: ['Metered Volume, Surge Tank Volume Moved~The two volumes that are compared.', 'MCF~Tank volume over metered volume. Above 1 the meter reads low. Use it as the meter factor on [[oilgas]] and [[testlog]].', 'Shrinkage %~The part of the volume that was gas. The shrinkage factor on other pages is 1 less this share.',
-'CTL at the Meter, CTL at the Tank~Only with the temperature correction: the factors that bring both volumes to {{60|temperature}}.'],
-method: ['MCF = volume moved in the tank ÷ metered volume. Shrinkage = (final − stabilized) ÷ (final − initial). The temperature factors are the crude oil table 6A, as on [[proving]].'],
-limits: ['A field check, not a meter proving: the tank is only as good as its strapping table.', 'Small volumes carry the reading error of the level: move as much as the job allows.'],
-example: { title: 'The meter reads low', set: { ms_ti: 1000, ms_tf: 1009.5, ms_si: 50, ms_sf: 60, ms_ss: 58.5, ms_api: '', ms_tm: '', ms_tt: '' }, calc: 'calcMCFShr',
-setup: ['Meter {{1000|volume}} to {{1009.5|volume}}; tank {{50|volume}} to {{60|volume}}, settles at {{58.5|volume}}.'], result: ['MCF 1.052632, shrinkage 15 %.'],
-check: { kind: 'page', calc: 'calcMCFShr', set: { ms_tf: '1009.5' }, expectText: ['MCF1.052632', 'Shrinkage %15 %'] } },
-problems: ['Stabilized level must lie between…~The settled volume is above the final or below the first one. Check the strapping table and which side you read.', 'MCF far from 1~Look for gas through the meter, a leaking tank valve and the wrong strapping table before you trust the factor.'] }],
-noRefs: 'The definitions of the page; temperature factors as on Meter Proving.', related: ['proving', 'oilgas', 'testlog'],
-shots: [view('MCF and Shrinkage page', ['#ms_ti', '#ms_ss', BTN])] },
 
 chokeflow: { route: 'chokeflow', reviewed: V, reviewedSrc: '23ae0dfc', units: 'dual', keywords: ['bean', 'gas rate', 'Gilbert', 'Ros', 'choke coefficient'],
 purpose: 'What a fixed choke passes: dry gas from the pressures on both sides, oil by two published [[glossary#bean|bean]] formulas.',
@@ -14581,22 +14728,7 @@ limits: ['Only the bore. A worn bean flows like a larger one: measure it, or tun
 example: { title: 'A 32/64 bean', set: { cc_64: 32 }, setup: ['Type 32 in Size.'], result: ['0.5000 in, 12.70 mm.'], check: { kind: 'page', set: { cc_64: '32' }, expectValues: { cc_in: '0.5000', cc_mm: '12.70' } } },
 problems: ['A bean of 12 mm in 64ths?~30.24: there is no such bean. Type the real bore, not the nearest size, into the rate pages.'] }],
 noRefs: 'A unit conversion.', related: ['chokeflow', 'chokeperf'],
-shots: [view('Choke Size Conversions page', ['#cc_64', '#pgBody .dtable'])] },
-
-solgor: { route: 'solgor', reviewed: V, reviewedSrc: '46e17935', units: 'dual', keywords: ['Rs', 'solution gas', 'gas-oil ratio', 'tank gas'],
-purpose: 'How much gas is still dissolved in the separator oil: the gas that comes out later in the tank.',
-topics: [{ id: 'page', title: 'Gas left in the oil',
-quick: ['Type **Separator Pressure** and **Oil Line Temperature**, where the oil leaves the separator.', 'Type **Gas Gravity** and **Oil API Gravity**.', 'Was the gas gravity measured at another separator? Type its pressure and temperature, else leave them blank.', 'Press **Calculate** and compare the two results.'],
-inputs: ['Separator Pressure~sg_p~p~500~Twice the pressure leaves more than twice the gas in the oil.', 'Oil Line Temperature~sg_t~t~150~Colder oil holds more gas.', 'Gas Gravity~sg_gg~~0.75~Of the separator gas, air = 1.', 'Oil API Gravity~sg_api~~35~At {{60|temperature}}. Lighter oil holds more gas.',
-'Gas-Gravity Separator Pressure~sg_psep~p~~Where the gravity was measured. Blank: the separator pressure above.', 'Gas-Gravity Separator Temp~sg_tsep~t~~Where the gravity was measured. Blank: the oil line temperature above.'],
-outputs: ['Rs (Standing), Rs (Vasquez & Beggs)~Gas dissolved per barrel of stock-tank oil. Add it to the separator [[glossary#gor|GOR]] to get the total.', 'Gas Gravity (V&B)~The gravity that Vasquez and Beggs use, brought to a {{100|pressureG}} separator.', 'API Bracket~They have one set of numbers up to 30 °API and one above.'],
-method: ['Standing (1947) with the gravity as typed. Vasquez and Beggs (1980) with the gravity corrected to {{100|pressureG}}.'],
-limits: ['A correlation, not a measurement. If the two differ by more than 15 % use a laboratory value.', 'For oil in balance with its gas. An oil that is far from it, for example after a short stay in the separator, holds more.'],
-example: { title: 'The values the page opens with', set: { sg_p: 500, sg_t: 150, sg_gg: 0.75, sg_api: 35, sg_psep: '', sg_tsep: '' }, calc: 'calcSolGOR', setup: ['{{500|pressureG}}, {{150|temperature}}, gravity 0.75, API 35.'], result: ['Standing {{102.7|gor|1}}, Vasquez and Beggs {{104.8|gor|1}} with gravity 0.9018.'],
-check: { kind: 'page', calc: 'calcSolGOR', expectIds: { sg_res: 102.7 }, expectText: ['104.8 scf/STB', '0.9018'], tol: 0.002 } },
-problems: ['Tank gas is much higher than this~Look for gas carry-under: too little time in the separator ([[sep]]) or a low liquid level.'] }],
-refs: [{ std: 'Standing (1947)' }, { std: 'Vasquez and Beggs (1980)' }], related: ['oilgas', 'sep', 'gaspvt'],
-shots: [view('Solution GOR page', ['#sg_p']), { id: 'calc', view: 'desktop', target: '#pgBody .cols-2 > div > .card:first-child', alt: 'Inputs and Calculate', caption: 'Inputs', callouts: [{ sel: '#sg_p', n: 1 }, { sel: BTN, n: 2 }] }, res('#sg_res .rbox', '#sg_res .rbox', 'Solution GOR Results: Rs by both correlations')] }
+shots: [view('Choke Size Conversions page', ['#cc_64', '#pgBody .dtable'])] }
 } };
 } });
 })();
@@ -14663,6 +14795,125 @@ related: [] }] } } };
 })();
 
 // ─── END 48-calc-help-t-oilipr ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-help-t-oilmeter ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// Help topics (docs/UI-PLAN.md 6.1, 6.3): the oil side of the metering pages: Oil & Gas Rate, MCF & Shrinkage, Turbine Meter, Solution GOR. Rows: topicOf() in 49-calc-help.js.
+(function () {
+'use strict';
+var G = (typeof window !== 'undefined') ? window : globalThis;
+G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
+G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
+G.WTS_helpContent.factories.push({ group: 't-oilmeter', routes: ['mcfshr', 'oilgas', 'solgor', 'turbmeter'], build: function () {
+return { guides: {
+
+oilgas: { route: 'oilgas', reviewed: 'v6.6', reviewedSrc: '33e57bf5', units: 'dual', keywords: ['GOR', 'CGR', 'meter', 'VCF', 'shrinkage', 'separator reading', 'next reading'],
+purpose: 'Oil rate from two meter readings, orifice gas rate and their ratio, for one reading at the separator.',
+notDocumented: [{ id: 'og_ps_go', why: 'button, described at the step start' }, { id: 'og_next', why: 'button, described in the quick start' }], boldExempt: ['Append rate step to PRiSM'],
+topics: [{ id: 'oilgas', title: 'Oil and gas rate', alias: ['page'],
+quick: ['Fill in **Set once per test** first: run, gravities, **Meter Factor** and **Shrinkage Factor**. Where you have none, type 1.',
+'In **Oil reading** type **Interval**, **Previous Meter**, **Current Meter**, **Oil Line Temp** and [[glossary#bsw|BS&W]].', 'In **Gas reading** type **Diff Pressure**, **Sep Pressure**, **Gas Temp** and the plate.',
+'Read **Oil**, **Gas** and [[glossary#gor|GOR]] on top. They follow every entry.', 'For the next half hour press **Next reading** and type the new meter reading. The old one has moved up.'],
+inputs: ['Interval~og_int~m~60~Minutes between the two meter readings. Ten minutes left as an hour reads six times low.',
+'Previous Meter~og_m0~~{{1000|volume|2}}~Oil meter at the start of the interval. **Next reading** fills it for you.', 'Current Meter~og_m1~~{{1004.5|volume|2}}~Oil meter at the end. Read it at the full minute: {{0.1|volume|2}} here is 2 % of the rate in the example.',
+'Oil Line Temp~og_olt~t~120~At the meter. {{10|tempDelta}} hotter gives 0.5 % fewer standard barrels.', 'BS&W~og_bsw~%~2~Water and solids in the metered oil, from the centrifuge. It is taken off the oil.',
+'Diff Pressure~og_dp~d~50~Average over the interval, not a peak. The gas rate goes with its square root.', 'Sep Pressure~og_sp~p~500~Gauge pressure at the gas meter. The site pressure of the Units menu makes it absolute.',
+'Gas Temp~og_gt~t~100~At the thermowell of the gas run, not of the separator.', 'Orifice Plate~og_plate~L~2~Bore of the plate in the carrier now. One plate size off is 14 % on the gas rate.',
+'Meter Run~og_run~L~4~Measured bore of the gas run. {{4.026|lengthSmall|3}} is common for a four-inch run.', 'Gas Gravity~og_gg~s~0.75~Air = 1, a measured gravity.',
+'API Gravity~og_api~a~35~As read on the hydrometer. Do not correct it: the page does.', 'Hydrometer Temp~og_ht~t~80~Of the oil in the hydrometer jar, not of the line.',
+'Meter Factor~og_mf~x~1.0~From the last proving on [[proving]], or from [[mcfshr]]. 1 takes the meter as it reads.',
+'Shrinkage Factor~og_sf~x~0.95~Stock-tank volume over metered volume, below 1. It is not the shrinkage in %: 15 % is typed as 0.85.',
+'Rate to send~og_ps_ph~~Oil rate~In the box of **Send to ▾**, **PRiSM rate history**. Which of the two rates goes to [[prism]].',
+'Step start, hours on the PRiSM data clock~og_ps_t~~~When this rate began, later than the last step there. Then press **Append rate step to PRiSM**.'],
+outputs: ['Oil~Stock-tank oil per day, after meter factor, shrinkage, BS&W and temperature.', 'Gas~The method of [[aga3]] with flange taps, at the base named in the results.', 'GOR, CGR~Gas over oil and oil over gas. A dash means that one of the two is zero.',
+'VCF~The factor that brings the volume to {{60|temperature}}. The corrected gravity stands over it.', 'Discharge Coeff (Cd), Z-Factor~To compare with the flow computer.', 'Gas volume basis~The standard conditions of the gas. Change them in the Units menu of the header.'],
+verdicts: ['⚠~outside the Dranchuk~Pressure or temperature is outside the range of Z. Take the gas rate as approximate, or use [[aga3]] with a Z from an analysis.',
+'⚠~is above 0.2~The differential is too high for the line pressure. Fit a larger plate.', '⚠~is below 4,000~Too little gas for this run. Do not report the gas rate. With zero differential the line always stands here.'],
+method: ['Oil: meter difference × meter factor × shrinkage × (1 − BS&W) × VCF, brought to a day. The tables are 5A and 6A of the 1980 crude oil tables.', 'Gas: the orifice method of [[aga3]], without CO2, H2S and N2.'],
+limits: ['One reading at a time. For a whole test use [[testlog]].', 'For sour or rich gas take [[aga3]]: this page has no analysis.', 'The gas volume is at {{14.73|pressureBase|2}} unless you choose other standard conditions. The AGA-3 page opens with {{14.696|pressureBase|3}}, 0.2 % apart.',
+'The water of the separator is not on this page. BS&W is only what is left in the oil.'],
+example: { title: 'The values the page opens with', set: { og_int: 60, og_api: 35, og_ht: 80, og_m0: 1000, og_m1: 1004.5, og_olt: 120, og_bsw: 2, og_mf: 1, og_sf: 0.95, og_run: 4, og_plate: 2, og_sp: 500, og_dp: 50, og_gg: 0.75, og_gt: 100 }, calc: 'calcOilGas',
+setup: ['{{4.5|volume|2}} in 60 minutes, API 35, BS&W 2 %. Plate {{2|lengthSmall}}, {{500|pressureG}}, {{50|pressureSmall60}}.'],
+result: ['Oil {{97.7|liquidRate|1}} (VCF 0.9719), gas {{3792.6|gasRateSmall|1}} (Cd 0.60315), GOR {{38809|gor}}.', 'Then **Next reading** and {{1009.1|volume|2}}: oil {{99.9|liquidRate|1}}.'],
+check: { kind: 'flow', name: 'page' } },
+problems: ['The GOR looks far too high~Look at the oil first. A short interval with a small meter difference makes the oil rate uncertain, and so the ratio.', 'The gas rate differs from AGA-3~Another base pressure, or the analysis that only [[aga3]] takes.',
+'The page says that the current reading is below the previous one~The meter went over its end or was reset. Type 0 as previous reading and the volume of the interval as current one.', 'You pressed Next reading too early~Press **Undo** in the message: both readings come back.'] }],
+refs: [{ std: 'API MPMS Ch. 11.1', note: 'API gravity and volume correction' }, { std: 'AGA Report No. 3', note: 'orifice gas rate' }], related: ['aga3', 'testlog', 'proving', 'mcfshr', 'solgor'],
+shots: [{ id: 'view', view: 'both', alt: 'Oil & Gas Rate: four answers on top, readings at the left, results at the right', caption: 'The page as it opens', callouts: [{ sel: '#og_m1', n: 1 }] },
+{ id: 'gas', view: 'desktop', target: '#pgBody .wts-in', alt: 'The readings of oil and gas, and what is set once per test', caption: 'The fields', callouts: [{ sel: '#og_dp', n: 2 }] }, { id: 'res', view: 'desktop', target: '#og_res', alt: 'Combined Results: oil, gas, GOR, CGR', caption: 'Results for the values the page opens with', callouts: [] }] },
+
+mcfshr: { route: 'mcfshr', reviewed: 'v6.6', reviewedSrc: 'cb02f52a', units: 'dual', keywords: ['meter correction factor', 'shrinkage', 'surge tank', 'tank check', 'strapping table'],
+purpose: 'Checks the oil meter against the surge tank and measures how much the oil shrinks in the tank.',
+topics: [{ id: 'mcfshr', title: 'Meter factor and shrinkage', alias: ['page'],
+quick: ['Line the oil meter up to the tank. Note meter and tank together: **Reading at the start** and **Volume at the start**.', 'Fill for a while, stop, and note both again: **Reading at the end** and **Volume at the end**.',
+'Wait until the level no longer falls and note **Volume when stable**.', 'Read **MCF** and **Shrinkage %**. They follow every entry.', 'Meter and tank at different temperatures? Fill in all three fields of the temperature correction.',
+'Press **Send to ▾** to put the factors into [[oilgas]].'],
+inputs: ['Reading at the start~ms_ti~~{{1000|volume|2}}~Oil meter when the tank starts to fill.', 'Reading at the end~ms_tf~~{{1010|volume|2}}~Oil meter when filling stops. It has to be above the first one.',
+'Volume at the start~ms_si~~{{50|volume|2}}~From the strapping table of the tank. A level in inches is not a volume.', 'Volume at the end~ms_sf~~{{60|volume|2}}~Straight after filling, before the gas has left. Wait here and the factor reads low.',
+'Volume when stable~ms_ss~~{{58.5|volume|2}}~When the level has settled. It lies between the first and the last volume.', 'Oil gravity~ms_api~a~~Only for the temperature correction. Fill in this field and both temperatures, or none.',
+'Meter temperature~ms_tm~t~~Of the oil at the meter while filling, {{-40|temperature}} to {{300|temperature}}.', 'Tank temperature~ms_tt~t~~Of the oil in the tank at the last volume.'],
+outputs: ['MCF~Tank volume over metered volume. Above 1 the meter reads low.', 'Shrinkage %~The part of the volume that was gas. [[oilgas]] wants a factor: 15 % goes there as 0.85.',
+'Metered Volume, Surge Tank Volume Moved~The two volumes that are compared.', 'CTL at the Meter, CTL at the Tank~Only with the temperature correction. They bring both volumes to {{60|temperature}}.'],
+method: ['MCF is the volume moved in the tank over the metered volume. Shrinkage is what the level fell after filling, over the volume moved.', 'The temperature factors are the crude oil table 6A, as on [[proving]].'],
+limits: ['A field check, not a meter proving. The tank is only as good as its strapping table.', 'Move as much as the job allows. {{0.1|volume|2}} of error on {{10|volume}} is 1 % of the factor.', 'The shrinkage is that of the surge tank, at its pressure and temperature.'],
+example: { title: 'The meter reads low', set: { ms_ti: 1000, ms_tf: 1009.5, ms_si: 50, ms_sf: 60, ms_ss: 58.5, ms_api: '', ms_tm: '', ms_tt: '' }, calc: 'calcMCFShr',
+setup: ['Meter {{1000|volume}} to {{1009.5|volume|2}}. Tank {{50|volume}} to {{60|volume}}, settles at {{58.5|volume|1}}.'],
+result: ['MCF 1.052632, shrinkage 15 %.', 'With oil of 35 °API, meter at {{120|temperature}} and tank at {{100|temperature}} the MCF is 1.063022.'], check: { kind: 'flow', name: 'page' } },
+problems: ['The page says that the stable volume does not fit~It has to lie between start and end. Check the strapping table and the side of the tank you read.', 'MCF far from 1~Look for gas through the meter, a leaking tank valve and the wrong strapping table before you trust the factor.',
+'The page asks for gravity and temperatures~One of the three fields is filled in. Fill in all three, or empty them.'] }],
+noRefs: 'The definitions of the page; temperature factors as on Meter Proving.', related: ['proving', 'oilgas', 'testlog'],
+shots: [{ id: 'view', view: 'both', alt: 'MCF and Shrinkage: meter and tank volumes at the left, the two results at the right', caption: 'The page as it opens', callouts: [{ sel: '#ms_ti', n: 1 }, { sel: '#ms_ss', n: 2 }] }] },
+
+turbmeter: { route: 'turbmeter', reviewed: 'v6.6', reviewedSrc: '2502cbc9', units: 'dual', keywords: ['liquid meter', 'meter size', 'cavitation', 'back pressure', 'Reynolds number', 'viscosity'],
+purpose: 'Picks the size of a liquid turbine meter and checks viscosity, Reynolds number and back pressure (MPMS 5.3).',
+topics: [{ id: 'turbmeter', title: 'Turbine meter sizing', alias: ['page'],
+quick: ['Choose the **Liquid Type** and type **Temperature** and **Viscosity** at the meter.', 'Type **Qmin** and **Qmax**: the lowest and the highest rate of the test, not the average.', 'Type the **Operating Pressure** at the meter.',
+'Crude from a separator? Type its **True vapour pressure** too: about the separator pressure, absolute.', 'Read **Selected Meter** and the lines over it. Every ✗ says what to change.'],
+inputs: ['Liquid Type~tm_liq~~Crude Oil~It sets the density, and the vapour pressure when that field is empty.', 'API gravity~tm_api~a~35~Of the oil at {{60|temperature}}. Pale for water and diesel: it does not count there.',
+'Temperature~tm_tf~t~104~Of the liquid at the meter.', 'Viscosity~tm_mu~u~5~At the temperature of the meter, not of the tank. Twice the viscosity halves the Reynolds number. Above 30 no turbine meter is offered.',
+'True vapour pressure~tm_pv~A~~Absolute, at the meter temperature. Empty takes {{0.3|pressureA|1}} for crude, which is right for tank oil only.',
+'Qmin~tm_qmin~Q~500~Lowest rate you want to measure. It decides the Reynolds number.', 'Qmax~tm_qmax~Q~8000~Highest rate, with slugs. It decides the size.', 'Operating Pressure~tm_p~p~500~Gauge pressure at the meter at the highest rate.',
+'Meter drop at Qmax~tm_dp~P~~From the data sheet of the meter. Empty takes {{5|pressure}}, which is an assumption.', 'Local Atmospheric Pressure~tm_patm~A~14.7~Air pressure at the site. It counts only in the cavitation margin.'],
+outputs: ['Selected Meter~The smallest size that takes your highest rate.', 'Meter Range~The rates this size measures well. A **Qmin** below it reads with a larger error.', 'Velocity~In the meter bore at both rates.', 'Re @ Qmin~Reynolds number at the lowest rate. From 10,000 the meter reads in a straight line.',
+'Minimum Back Pressure~What the pressure at the meter has to be at least.', 'Back Pressure Margin~Operating pressure less that minimum.', 'Cavitation Margin~Absolute pressure less vapour pressure. The back pressure is the stricter check.', 'Vapour Pressure~The value in use and where it comes from.'],
+verdicts: ['✗~Reynolds number at Qmin is below~The meter factor moves at low rates. Measure warmer oil, raise the lowest rate, or prove the meter at that rate.', '✓~Reynolds number at Qmin is~Nothing to do.',
+'✗~Back pressure is below~The liquid flashes in the meter and it reads high. Put the meter before the level valve and low under the separator. If that is not enough, take a mass meter.', '✓~Back pressure is above~Nothing to do, as long as the vapour pressure is the real one.',
+'✗~Cavitation margin is below~The liquid boils in the meter. Raise the pressure at the meter or cool the liquid.', '✓~Cavitation margin is above~Nothing to do, as long as the vapour pressure is the real one.', '✓~Viscosity is 30~A turbine meter can measure this liquid.',
+'✗~above the largest meter~No size of the table takes this rate. Use parallel runs.', '⚠~rated minimum~The low rates lie outside the straight range. Use a second, smaller run for them.', '⚠~vapour pressure is assumed~The margins are only right for tank oil. Type the real value for crude from a separator.'],
+method: ['Minimum back pressure = 2 × meter drop + 1.25 × vapour pressure (MPMS 5.3).', 'The Reynolds number uses the bore of the meter, the density at the meter and your viscosity.', 'Water density is Kell (1975), its vapour pressure the Antoine equation. Oil and diesel have simple screening values.'],
+limits: ['Five sizes from {{2|lengthSmall}} to {{8|lengthSmall}} with typical ranges. The data sheet of the maker counts.', 'Viscosity above 30 cp: the page refuses and names a positive-displacement meter.', 'Gas in the liquid is not covered. It makes every turbine meter read high.'],
+example: { title: 'Crude straight from a separator', set: { tm_liq: 'oil', tm_api: 35, tm_tf: 104, tm_mu: 5, tm_qmin: 500, tm_qmax: 8000, tm_p: 500, tm_patm: 14.7, tm_pv: 514.7, tm_dp: '' }, calc: 'calcTurbMeter',
+setup: ['{{500|liquidRate}} to {{8000|liquidRate}} at {{500|pressureG}}. Vapour pressure {{514.7|pressureA|1}}, the separator pressure.'],
+result: ['Three-inch meter. Reynolds number 2,511 at the lowest rate, too low.', 'Minimum back pressure {{653.4|pressureG|1}}, so {{153.4|pressure|1}} are missing.', 'With the vapour pressure left empty the margin reads {{489.6|pressure|1}}: right for tank oil only.'], check: { kind: 'flow', name: 'page' } },
+problems: ['The page offers a size larger than you expect~The highest rate decides. Type the highest steady rate, not one slug.', 'The page refuses the viscosity~Above 30 cp the rotor no longer follows the flow. Heat the oil or take another kind of meter.', 'The Reynolds number is low at every size~A smaller meter raises it a little. Prove the meter at the low rate on [[proving]] and use that factor.'] }],
+refs: [{ std: 'API MPMS Ch. 5.3', note: 'turbine meters, back pressure' }], related: ['proving', 'mcfshr', 'oilgas'],
+shots: [{ id: 'view', view: 'both', alt: 'Turbine Meter: liquid, flow and pressure at the left, the selected meter at the right', caption: 'The page as it opens', callouts: [{ sel: '#tm_liq', n: 1 }, { sel: '#tm_qmin', n: 2 }] },
+{ id: 'res', view: 'desktop', alt: 'Selected meter with its margins', caption: 'Results for the values the page opens with', target: '#tm_res .rbox', callouts: [{ sel: '#tm_res .rbox .rrow', n: 3 }] }] },
+
+solgor: { route: 'solgor', reviewed: 'v6.6', reviewedSrc: 'e2e33238', units: 'dual', keywords: ['Rs', 'solution gas', 'gas-oil ratio', 'tank gas', 'flash gas'],
+purpose: 'How much gas is still dissolved in the separator oil: the gas that comes out later in the tank.',
+topics: [{ id: 'solgor', title: 'Gas left in the oil', alias: ['page'],
+quick: ['Type **Separator Pressure** and **Oil Line Temperature**, where the oil leaves the separator.', 'Type **Gas Gravity** and **Oil gravity at 60 °F**.',
+'Was the gas gravity measured at another separator? Type its pressure and temperature. Else leave **Pressure there** and **Temperature there** empty.', 'Read the two results. Add one of them to the separator [[glossary#gor|GOR]] to get the total.'],
+inputs: ['Separator Pressure~sg_p~p~500~Of the last vessel before the tank. Twice the pressure leaves 2.2 to 2.4 times the gas in the oil.', 'Oil Line Temperature~sg_t~t~150~Of the oil that leaves the separator. Colder oil holds more gas.',
+'Gas Gravity~sg_gg~s~0.75~Of the separator gas, air = 1.', 'Oil gravity~sg_api~a~35~Stock-tank oil. Lighter oil holds more gas: 45 in place of 35 °API is 41 % to 55 % more.',
+'Pressure there~sg_psep~p~~Pressure of the separator where the gas gravity was measured. Empty takes the separator pressure above. Only Vasquez and Beggs use it.', 'Temperature there~sg_tsep~t~~Temperature of that separator. Empty takes the oil line temperature above.'],
+outputs: ['Rs (Standing), Rs (Vasquez & Beggs)~Gas dissolved per barrel of stock-tank oil, by two methods.', 'Gas Gravity (V&B)~The gravity that Vasquez and Beggs use, brought to a {{100|pressureG}} separator.', 'API Bracket~They have one set of numbers up to 30 °API and one above.'],
+method: ['Standing (1947) with the gravity as typed.', 'Vasquez and Beggs (1980) with the gravity brought to {{100|pressureG}}.'],
+limits: ['A correlation, not a measurement. If the two are more than 15 % apart use a laboratory value.', 'For oil in balance with its gas. After a short stay in the separator the oil holds more.', 'Below {{100|pressureG}} the two methods drift apart: at {{25|pressureG}} and {{100|temperature}} one gives twice the other.'],
+example: { title: 'The values the page opens with', set: { sg_p: 500, sg_t: 150, sg_gg: 0.75, sg_api: 35, sg_psep: '', sg_tsep: '' }, calc: 'calcSolGOR', setup: ['{{500|pressureG}}, {{150|temperature}}, gas gravity 0.75, oil 35 °API.'],
+result: ['Standing {{102.7|gor|1}}, Vasquez and Beggs {{104.8|gor|1}} with gravity 0.9018.', 'At {{1000|pressureG}} it is {{226.2|gor|1}} and {{252.5|gor|1}}.'], check: { kind: 'flow', name: 'page' } },
+problems: ['Tank gas is much higher than this~Look for gas carried under with the oil: too little time in the separator ([[sep]]) or a low liquid level.', 'The two results are far apart~Check the gravity first. A gas gravity from another separator needs its own pressure and temperature.'] }],
+refs: [{ std: 'Standing (1947)' }, { std: 'Vasquez and Beggs (1980)' }], related: ['oilgas', 'sepqc', 'sep', 'gaspvt'],
+shots: [{ id: 'view', view: 'both', alt: 'Solution GOR: six fields at the left, two results at the right', caption: 'The page as it opens', callouts: [{ sel: '#sg_p', n: 1 }] },
+{ id: 'calc', view: 'desktop', alt: 'The fields of the page', caption: 'Inputs', target: '#pgBody .wts-in', callouts: [{ sel: '#sg_p', n: 1 }] }, { id: 'res', view: 'desktop', alt: 'Solution GOR Results: both correlations', caption: 'Results for the values the page opens with', target: '#sg_res .rbox', callouts: [] }] }
+} };
+} });
+})();
+
+// ─── END 48-calc-help-t-oilmeter ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -15335,6 +15586,103 @@ shots: [{ id: 'view', view: 'both', alt: 'Unit Conversions', caption: 'The page 
 
 
 // ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-help-t-proving ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// Help topics (docs/UI-PLAN.md 6.1, 6.3): Meter Proving & NSV, one topic per tab. Rows: topicOf() in 49-calc-help.js.
+(function () {
+'use strict';
+var G = (typeof window !== 'undefined') ? window : globalThis;
+G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
+G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
+G.WTS_helpContent.factories.push({ group: 't-proving', routes: ['proving'], build: function () {
+var RUNS = [[49.95, 78.2, 95, 78, 100], [49.96, 78.2, 95, 78, 100], [49.95, 78.3, 95, 78.1, 100], [49.97, 78.3, 95, 78.1, 100], [49.96, 78.2, 95, 78, 100]];
+function set(o) { var s = { pv_grp: 'crude', pv_api: 32.5, pv_th: 75, pv_pe: 0, pv_bpv: 50, pv_steel: 'cs', pv_pid: 15.25, pv_wall: 0.375, pv_prev: 1.0005, pv_mft: 0.25 };
+  RUNS.forEach(function (r, k) { ['iv', 'tp', 'pp', 'tm', 'pm'].forEach(function (x, c) { s['pv_' + x + (k + 1)] = r[c]; }); }); return Object.assign(s, o); }
+var CHAIN = { pv_aint: 60, pv_aapi: 35, pv_aht: 80, pv_am0: 1000, pv_am1: 1004.5, pv_at: 120, pv_absw: 2, pv_amf: 1, pv_ashr: 0.95, pv_ap: '', pv_agas: '' };
+var LIQ = ['Commodity~pv_grp~~Crude oil~The table the liquid belongs to. The wrong one gives a warning under Liquid Properties on **Ticket volume**.',
+'Observed gravity~pv_api~a~32.5~As read on the hydrometer. Do not correct it: the page does.', 'Hydrometer temperature~pv_th~t~75~Of the oil in the hydrometer jar, not of the line.',
+'Equilibrium vapour pressure~pv_pe~p~0~Zero for oil that does not boil at {{0|pressureG}}. For live oil the pressure at which it starts to give gas.',
+'Round per MPMS 12.2~pv_round~~On~Rounds factors and volumes as the standard asks for a ticket. Leave it on.'];
+return { guides: { proving: { route: 'proving', reviewed: 'v6.6', reviewedSrc: 'cb0b4fa2', units: 'dual',
+keywords: ['meter factor', 'prover', 'repeatability', 'CTL', 'CPL', 'NSV', 'ticket', 'net standard volume', 'S&W', 'meter pulses'],
+purpose: 'Meter factor from prover runs, the volume of a ticket, the oil rate factor by factor, and its uncertainty.',
+notDocumented: [{ id: 'pv_calc', why: 'the page calculates after every entry; the button has no place on the screen' }, { id: 'pv_copy', why: 'stands in Take from now' }, { id: 'pv_addrun', why: 'button, described in the quick start' }], boldExempt: ['Enter', 'Tab'],
+refs: [{ std: 'API MPMS Ch. 4.8', note: 'repeatability of the runs' }, { std: 'API MPMS Ch. 11.1, 11.2.1', note: 'CTL and CPL' }, { std: 'API MPMS Ch. 12.2', note: 'meter factor, ticket, rounding' }],
+related: ['oilgas', 'mcfshr', 'turbmeter', 'sepqc'],
+shots: [{ id: 'view', view: 'both', alt: 'Meter Proving: five answers, the prover runs at the left, checks and factors at the right', caption: 'The page as it opens', callouts: [{ sel: '#pv_iv1', n: 1 }] },
+{ id: 'res', view: 'desktop', padTop: 0, target: '#pv_res', alt: 'The ticket: from the indicated volume to the net standard volume', caption: 'Ticket volume', setup: [{ click: '#wts_t_proving_ticket' }] }],
+topics: [
+{ id: 'runs', title: 'Prover runs', alias: ['proving'],
+quick: ['Type one line per run: **Meter volume**, then temperature and pressure of prover and meter. **Enter** goes down, **Tab** to the right.', 'Or press **Import ▾** and paste the runs from your sheet. The heading may name columns and units.',
+'Type **Observed gravity** and **Hydrometer temperature** of the oil.', 'Open **Prover and limit of the change** once and copy the volume from the prover certificate.', 'Read **Meter factor**, **Repeatability** and **Change** on top. Red: do more runs before you use the factor.',
+'Press **Send to ▾** to put the factor into [[oilgas]].'],
+inputs: ['Run 1 meter volume~pv_iv1~~{{49.95|volume|3}}~Pulses over the nominal K-factor, not a corrected volume. A run counts as soon as this cell is filled in.', 'Run 1 prover temperature~pv_tp1~t~78.2~Average of prover inlet and outlet during the run.',
+'Run 1 prover pressure~pv_pp1~p~95~Average at the prover. It also stretches the pipe of the prover.', 'Run 1 meter temperature~pv_tm1~t~78.0~At the meter during the run. {{1|tempDelta}} too high on every run lifts the factor by 0.04 %.', 'Run 1 meter pressure~pv_pm1~p~100~At the meter during the run.'].concat(LIQ, [
+'Previous meter factor~pv_prev~~1.0005~From the last proving of this meter with this oil. Empty: no comparison.', 'Prover base volume~pv_bpv~~{{50|volume|2}}~From the calibration certificate, at {{60|temperature}} and no pressure. The factor goes in step with it.',
+'Prover steel~pv_steel~~Carbon steel~From the certificate. Stainless grows more with heat: in the example 304 lifts the factor by 0.02 %.', 'Prover inside diameter~pv_pid~L~15.25~Of the prover pipe. Only for the small stretch with pressure.', 'Prover wall thickness~pv_wall~L~0.375~Of the prover pipe, less than half the diameter.',
+'Limit of the change~pv_mft~%~0.25~How far the factor may move from the last proving before the page warns. It is your rule or that of the contract.']),
+outputs: ['Meter factor~True volume over metered volume. Above 1 the meter reads low.', 'Repeatability~Largest less smallest run factor, over the smallest. The limit depends on the number of runs.',
+'Change~How far the factor moved since the last proving.', 'Run MF~The factor of each run. One run far from the others is the one to look at. **All 14 columns** shows its correction factors.',
+'Averages and factors~The steps from prover and meter volume to the factor, to compare with a hand calculation.', 'Range of meter volumes~The same check on the plain meter volumes.'],
+verdicts: ['✓~is within the~The runs repeat well enough. Use the factor.', '✗~exceeds the~Do more runs: the limit is wider with more of them. If one run stands out, look for its cause and do not just delete it.', '✓~Meter factor changed~Inside your limit.',
+'⚠~Meter factor changed~The meter moved more than your limit. Check it for wear or dirt, and check the oil: another viscosity moves the factor too.', '✗~At least three prover runs~Fill in more runs. The standard asks for three, five is usual.'],
+method: ['Factor of a run = prover volume × its corrections, over meter volume × its corrections. The corrections bring both to {{60|temperature}} and no pressure.', 'The final factor uses the averages of all runs (average data method).',
+'Limit by number of runs: 3 runs 0.02 %, 4 runs 0.03 %, 5 runs 0.05 %, 6 runs 0.06 %, 10 runs 0.12 %.'],
+limits: ['Up to 10 runs, pipe prover free to grow.', 'Temperatures {{-40|temperature}} to {{300|temperature}}, pressures up to {{3000|pressureG}}.', 'The factor holds for this oil, this rate and this temperature. Prove again when one of them changes.'],
+example: { title: 'Five runs on a {{50|volume}} prover', set: set({}), calc: 'calcProving', setup: ['Crude of 32.5 °API at {{75|temperature}}. Five runs near {{78|temperature}} and {{100|pressureG}}.'],
+result: ['Meter factor 1.0012, repeatability 0.0400 %, limit 0.05 %.', 'Change 0.070 % from 1.0005.', 'Without the fifth run the limit is 0.03 % and the same runs fail.', 'With {{50.02|volume|3}} in run 4 the repeatability is 0.1401 % and red.'], check: { kind: 'flow', name: 'runs' } },
+problems: ['All results are gone~One field is wrong, perhaps on another tab. Press the red line: it opens the tab and marks the field.', 'A pasted table lands in the wrong column~Paste it with **Import ▾** and keep its heading. Without one the order is that of the table.',
+'You cleared the runs by mistake~Press **Undo** in the message.', 'The runs drift in one direction~The temperature has not settled. Circulate longer, then start again.'] },
+
+{ id: 'ticket', title: 'Ticket volume',
+quick: ['Open **Ticket volume**.', 'Type **Opening meter reading** and **Closing meter reading** of the ticket.', 'Type **Average meter temperature** and **Average meter pressure** over the ticket, and **S&W** of the sample.',
+'Leave **Meter factor** empty to use the one of the prover runs.', 'Read **Net std volume** on top. The table shows every step to it.'],
+inputs: ['Opening meter reading~pv_to~~{{125000|volume|2}}~Meter total at the start.', 'Closing meter reading~pv_tc~~{{131250.4|volume|2}}~Meter total at the end. It has to be above the first.',
+'Average meter temperature~pv_ttm~t~78~Weighted with the flow over the whole ticket. {{10|tempDelta}} more gives 0.45 % less volume.', 'Average meter pressure~pv_tpm~p~100~At the meter over the whole ticket. {{400|pressure}} more gives 0.2 % more volume.',
+'S&W~pv_tsw~%~0.35~Sediment and water in % of volume, from the sample. It is taken off at the end.', 'Meter factor~pv_tmf~~~Empty takes the proven factor. Type one only when this meter was proved elsewhere.'].concat(LIQ),
+outputs: ['Net standard volume~Oil at {{60|temperature}} and no pressure, without sediment and water. This number goes on the ticket.', 'Gross standard volume~The same with sediment and water.', 'S&W volume~The difference of the two.',
+'CTL, CPL~Factors for temperature and pressure of the liquid.', 'CCF~The product of all factors.', 'Liquid Properties~Gravity and density at {{60|temperature}}. Compare them with the laboratory.'],
+verdicts: ['✓~rounded to the API MPMS 12.2~Every step is rounded as the standard asks.', '⚠~rounding is off~The volume may differ from a ticket in the last digits. Tick **Round per MPMS 12.2** for a ticket.',
+'✗~No meter factor~Prove the meter on **Prover runs**, or type a factor.', '⚠~is outside the~The density does not fit the chosen table. Check **Commodity** and **Observed gravity**.'],
+method: ['Indicated volume × CTL × CPL × meter factor = gross standard volume.', 'Gross volume × (1 − S&W) = net standard volume.'],
+limits: ['One ticket with one average temperature and pressure.', 'Volumes are rounded to two decimals of a barrel, factors to four.', 'Not a custody-transfer document. Sign the ticket of your own system.'],
+example: { title: 'A ticket with the proven factor', set: set({ pv_to: 125000, pv_tc: 131250.4, pv_ttm: 78, pv_tpm: 100, pv_tsw: 0.35, pv_tmf: '' }), calc: 'calcProving', setup: ['{{125000|volume}} to {{131250.4|volume|1}} at {{78|temperature}} and {{100|pressureG}}, S&W 0.35 %.'],
+result: ['Factor of all corrections 0.9935, gross {{6209.77|volume|2}}.', 'Net standard volume {{6188.04|volume|2}}.', 'At {{88|temperature}} it would be {{6160.01|volume|2}}.'], check: { kind: 'flow', name: 'ticket' } },
+problems: ['The volume differs from the flow computer~Compare gravity at {{60|temperature}} first, then CTL, then the meter factor. The table shows them line by line.', 'The meter passed its highest number~Add one full turn of the counter to the closing reading.'] },
+
+{ id: 'chain', title: 'Oil rate chain',
+quick: ['Open **Oil rate chain**.', 'Press **Take from ▾** to copy the readings of [[oilgas]], or type them.', 'Read the table from top to bottom: meter factor, temperature, [[glossary#bsw|BS&W]], shrinkage. Each line shows the volume after it.', 'Compare it with your own sheet: the first line that differs is the error.', 'Read **Net oil** on top: the same rate as on [[oilgas]]. With a gas rate the [[glossary#gor|GOR]] stands under the table.'],
+inputs: ['Calc interval~pv_aint~m~60~Minutes between the two meter readings.', 'API gravity~pv_aapi~a~35~As read on the hydrometer. It is another field than the gravity of the prover runs.', 'Hydrometer temperature~pv_aht~t~80~Of the oil in the jar.',
+'Previous meter~pv_am0~~{{1000|volume|2}}~Reading at the start of the interval.', 'Current meter~pv_am1~~{{1004.5|volume|2}}~Reading at the end. Not below the first.', 'Oil line temperature~pv_at~t~120~At the meter.', 'BS&W~pv_absw~%~2~Water and solids in the metered oil.',
+'Meter factor~pv_amf~~1.0~Empty takes the proven factor of this page. In the example that is 0.12 % more oil.', 'Shrinkage factor~pv_ashr~~0.95~Stock-tank volume over metered volume, below 1. It goes straight into the rate.',
+'Line pressure for CPL~pv_ap~p~~Gauge pressure at the meter. Fill it in to see the rate with the pressure correction too.', 'Gas rate for GOR~pv_agas~q~~Fill it in to get the gas-oil ratio under the table.'],
+outputs: ['Net oil rate~Stock-tank barrels per day after every factor.', 'GOR~Only with a gas rate.', 'The table~Volume after meter factor, temperature, BS&W and shrinkage, then the rate per day. With a line pressure one more line stands at the end.'],
+verdicts: ['✓~Same chain and factors~The calculation of Oil & Gas Rate, line by line.', '✗~No meter factor for the audit~Prove the meter on **Prover runs**, or type a factor.'],
+method: ['Meter difference × meter factor × temperature factor × (1 − BS&W) × shrinkage × 1440 over the minutes.', 'The temperature factor is table 6A, the corrected gravity table 5A.'],
+limits: ['Oil & Gas Rate does not correct for line pressure. The line with it is for information.', 'Crude oil only, whatever **Commodity** says on the other tabs.'],
+example: { title: 'One hour at the separator', set: set(CHAIN), calc: 'calcProving', setup: ['{{1000|volume}} to {{1004.5|volume|2}} in 60 minutes at {{120|temperature}}. BS&W 2 %, shrinkage 0.95.'],
+result: ['{{97.72|liquidRate|2}} net oil.', 'With {{500|pressureG}} line pressure the last line says {{98.01|liquidRate|2}}.', 'With the meter factor empty it is {{97.84|liquidRate|2}}.'], check: { kind: 'flow', name: 'chain' } },
+problems: ['The rate differs from Oil & Gas Rate~Press **Take from ▾** again. The fields here are a copy and do not follow that page.', 'The gas-oil ratio is missing~Type the gas rate in **Gas rate for GOR**.'] },
+
+{ id: 'unc', title: 'Uncertainty of the oil rate',
+quick: ['Open **Uncertainty**. It belongs to the rate of **Oil rate chain**.', 'Type for each reading how far it may be off, in %. The values that stand there are a start, not a rule.', 'Read **Expanded uncertainty U95** and the rate with its ±.', 'Read the column **Share**: the largest one is the reading to improve.'],
+inputs: ['Indicated volume U95~pv_u_iv~~0.1 %~Meter and reading together. On a short interval take the smallest step of the counter over the volume.', 'Meter factor U95~pv_u_mf~~0.05 %~From the proving. A meter that was not proved: 1 % or more.',
+'Line temperature U95~pv_u_tl~~0.1 %~Of the absolute temperature: 0.1 % is about {{0.6|tempDelta|1}}.', 'Observed API U95~pv_u_api~~0.5 %~Of the reading. It counts very little.', 'BS&W U95~pv_u_bsw~~10 %~Of the BS&W itself: 10 % of 2 % is 0.2 % of volume. 50 % here doubles the total in the example.',
+'Shrinkage U95~pv_u_shr~~0.5 %~A shrinkage from a correlation is less certain than one that was measured.', 'Line pressure U95~pv_u_pl~~1 %~Counts only when the chain has a line pressure.'],
+outputs: ['Net oil rate~The rate with its ± in the same unit.', 'Expanded uncertainty U95~95 of 100 rates lie inside this ±, if your entries are right.', 'Sensitivity S~How much the rate moves per 1 % of the reading. The minus of BS&W: more water, less oil.', 'Share~Part of the total that comes from this reading.'],
+verdicts: ['⚠~Screening estimate~This line always stands here. The entries are your judgement and the method was not checked against a published example.', '⚠~adds nothing~The value itself is zero, so a share of it is zero too. Type the smallest BS&W you could see.'],
+method: ['Each reading is moved by its uncertainty and the chain is worked out again. The changes are added as squares, coverage factor 2.'],
+limits: ['Random and constant errors are not told apart.', 'The readings are taken as independent of each other.', 'It says nothing about a wrong plate, a leaking valve or gas in the oil.'],
+example: { title: 'Where the uncertainty comes from', set: set(Object.assign({ pv_u_iv: 0.1, pv_u_mf: 0.05, pv_u_tl: 0.1, pv_u_api: 0.5, pv_u_bsw: 10, pv_u_shr: 0.5, pv_u_pl: 1 }, CHAIN)), calc: 'calcProving', setup: ['The hour of **Oil rate chain** with the values that stand in the fields.'],
+result: ['{{97.72|liquidRate|2}} ± {{0.54|liquidRate|2}}, 0.552 %.', 'Shrinkage alone is 82 % of it, BS&W 13.7 %.', 'With 1 % on the indicated volume the total is 1.138 %.'], check: { kind: 'flow', name: 'unc' } },
+problems: ['There is no budget~The oil rate chain has no result. Open **Oil rate chain** and correct the red line.', 'Which number goes to the client?~The rate with its ±, and the sentence that the entries are a judgement.', 'You want it for the gas-oil ratio~Take it over on [[sepqc]]: its tab Uncertainty adds the gas.'] }] } } };
+} });
+})();
+
+// ─── END 48-calc-help-t-proving ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 48-calc-help-t-schematic ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // Help topics (docs/UI-PLAN.md 6.1, 6.2): Well Schematic Builder, 15 topics. The tabs and panels of the page name them with data-help.
@@ -15541,6 +15889,97 @@ sw('rec', '[data-wsb-ext="shop"]', 'Assembly record with serial numbers and meas
 
 
 // ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-help-t-sepqc ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// Help topics (docs/UI-PLAN.md 6.1, 6.3): Sampling & GOR QC, one topic per tab. Rows: topicOf() in 49-calc-help.js.
+(function () {
+'use strict';
+var G = (typeof window !== 'undefined') ? window : globalThis;
+G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
+G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
+G.WTS_helpContent.factories.push({ group: 't-sepqc', routes: ['sepqc'], build: function () {
+var B = [['A-101', 'oil', 495, 100, 505, ''], ['A-102', 'oil', 490, 100, 498, ''], ['G-201', 'gas', 470, 70, '', 0.752], ['G-202', 'gas', 468, 70, '', 0.748]];
+function set(o) { var s = { sq_psep: 500, sq_tsep: 100, sq_api: 40, sq_qg: 5000, sq_qo: 2000, sq_basis: 'sep', sq_mtype: 'dp', sq_sgf: 0.7, sq_sgl: '', sq_co2: 2, sq_h2s: 0, sq_n2: 0.5, sq_zf: '', sq_zl: '', sq_shrm: 'standing', sq_shr: 0.9, sq_tolo: 5, sq_tols: 5, sq_told: 2 };
+  B.forEach(function (r, k) { ['bid', 'bk', 'bpo', 'bto', 'bps', 'bsg'].forEach(function (x, c) { s['sq_' + x + (k + 1)] = r[c]; }); }); return Object.assign(s, o); }
+return { guides: { sepqc: { route: 'sepqc', reviewed: 'v6.6', reviewedSrc: 'ee3e2264', units: 'dual',
+keywords: ['sampling', 'recombination', 'shrinkage', 'laboratory', 'bottle', 'PVT', 'multiphase meter', 'uncertainty', 'saturation pressure', 'opening pressure'],
+purpose: 'Corrects gas rate and [[glossary#gor|GOR]] with the laboratory gas, checks the sample bottles, and compares a multiphase meter.',
+notDocumented: [{ id: 'sq_calc', why: 'the page calculates after every entry; the button has no place on the screen' }, { id: 'sq_uaga', why: 'stands in Take from now' }, { id: 'sq_upv', why: 'stands in Take from now' }, { id: 'sq_addb', why: 'button, described in the quick start' }], boldExempt: ['Enter', 'Tab'],
+refs: [{ std: 'API RP 44', note: 'sampling of reservoir fluids' }, { std: 'AGA Report No. 3', note: 'gravity and Z in the gas rate' }], related: ['aga3', 'oilgas', 'solgor', 'proving', 'wellperf'],
+shots: [{ id: 'view', view: 'both', alt: 'Sampling and GOR QC: five answers, separator and gravities at the left, results at the right', caption: 'The page as it opens', callouts: [{ sel: '#sq_psep', n: 1 }] },
+{ id: 'res', view: 'desktop', padTop: 0, target: '#sq_res', alt: 'Sample validity: four bottles with their checks', caption: 'Sample bottles', setup: [{ click: '#wts_t_sepqc_bottles' }] }],
+topics: [
+{ id: 'rates', title: 'Rates and GOR', alias: ['sepqc'],
+quick: ['Type **Separator pressure**, **Separator temperature**, **Field gas rate** and **Oil rate** of the hour the samples were taken.', 'Say with **Oil rate at** what the oil rate is: as metered, or stock-tank oil.',
+'Choose the kind of **Gas meter** and type the gravity its computer used in **Field gravity of the meter**.', 'Leave **Laboratory gravity** empty: the page takes the mean of the gas bottles.', 'Read **Recombine at** on top. Give this number to the laboratory with the bottles.'],
+inputs: ['Separator pressure~sq_psep~p~500~Gauge pressure while sampling. The bottles are checked against it.', 'Separator temperature~sq_tsep~t~100~Of the separator while sampling, not of the bottle.',
+'Field gas rate~sq_qg~q~5000~As the meter gave it, with its own gravity and Z.', 'Oil rate~sq_qo~Q~2000~Same hour as the gas rate. 5 % more oil is 5 % less gas-oil ratio.',
+'Oil rate at~sq_basis~~Separator~Metered oil of a separator is not stock-tank oil. The wrong choice moves the ratio by the shrinkage, 6.5 % in the example.', 'Oil gravity~sq_api~a~40~Stock-tank oil. It moves only the calculated shrinkage.',
+'Gas meter~sq_mtype~~Differential~It decides how the new gravity acts. An orifice goes with its square root, a mass meter in step, a turbine not at all.',
+'Field gravity of the meter~sq_sgf~s~0.70~The number set in the flow computer, not the one you measured today.', 'Laboratory gravity~sq_sgl~s~~From the laboratory report. Empty takes the mean of the gas bottles.',
+'Source~sq_shrm~~Standing~Calculated, or the value you type. A separator test of the laboratory is better than the calculation.', 'Typed shrinkage factor~sq_shr~~0.90~Stock-tank volume over separator volume, above 0.3 and up to 1. Pale until **Source** is the typed value.',
+'CO2~sq_co2~%~2~Mol % of the laboratory. It acts through Z: 10 in place of 2 is 0.6 % less gas.', 'H2S~sq_h2s~%~0~Mol % of the laboratory.', 'N2~sq_n2~%~0.5~Mol % of the laboratory. All three have to stay below 95 % together.',
+'Field Z-factor~sq_zf~~~The Z the flow computer used. Empty: worked out from the field gravity without impurities.', 'Laboratory Z-factor~sq_zl~~~From the report. Empty: worked out from gravity and analysis.'],
+outputs: ['Gas rate, corrected~The field rate with gravity and Z of the laboratory.', 'Correction~How much that changes the rate. Yellow above 2 %.', 'GOR, corrected~Separator gas over stock-tank oil.', 'Recombine at~Separator gas over separator liquid. The laboratory mixes the two samples in this ratio.',
+'Shrinkage factor S~Stock-tank volume per separator volume.', 'Field GOR~With the rate as metered, on both bases.', 'Total producing GOR estimate~Corrected ratio plus the gas that still leaves the oil in the tank. **Send to ▾** puts it into [[wellperf]].'],
+verdicts: ['✓~Recombine the separator gas~Write it on the sample sheet.', '⚠~change the gas rate by~Report the corrected ratio, and set the new gravity in the flow computer.', '⚠~still counts in the mean~Type **Laboratory gravity**, or empty the cell of the ✗ bottle.', '✓~All sample checks passed~The bottles can go to the laboratory.'],
+method: ['Orifice: rate × √(field gravity ÷ laboratory gravity) × √(field Z ÷ laboratory Z).', 'Turbine or ultrasonic: rate × field Z ÷ laboratory Z. Mass meter: rate × field gravity ÷ laboratory gravity.', 'Shrinkage is one over the oil volume factor of Standing (1947) at separator conditions.'],
+limits: ['The correction repairs gravity and Z only. A wrong plate or a wet gas stays wrong.', 'The gas left in the oil is a correlation. The total ratio is an estimate.', 'Rates have to be stable. A sample from a slugging separator is worth nothing.'],
+example: { title: 'The values the page opens with', set: set({}), calc: 'calcSepQC', setup: ['{{5000|gasRateSmall}} with gravity 0.70 in the meter, {{2000|liquidRate}} oil as metered, {{500|pressureG}} and {{100|temperature}}. The gas bottles have 0.75.'],
+result: ['Gas rate {{4845.6|gasRateSmall|1}}, 3.09 % less.', 'Shrinkage 0.9350, corrected ratio {{2591.3|gor|1}}.', 'Recombine at {{2422.8|gor|1}} of separator liquid.', 'With a mass meter the correction would be 6.67 %.'], check: { kind: 'flow', name: 'rates' } },
+problems: ['The correction is larger than you expect~Look at **Field gravity of the meter**. Often the flow computer still has the gravity of the last job.', 'The laboratory asks for the ratio per stock-tank barrel~Give both numbers and the shrinkage. The boxes show them side by side.', 'The page asks for a laboratory gravity~There is no gas bottle with a gravity. Type it, or fill in a bottle on **Sample bottles**.'] },
+
+{ id: 'bottles', title: 'Sample bottles',
+quick: ['Open **Sample bottles** and type one line per bottle: **Bottle ID**, **Type**, opening pressure and temperature.', 'Add what the laboratory measures later: saturation pressure for oil, gravity for gas.', 'Or press **Import ▾** and paste the list from your sheet.',
+'Read **Sample Validity**. Do not send a ✗ bottle. Its gravity still counts: empty the cell, or type one under **Rates and GOR**.', 'Take at least two bottles of oil and two of gas. Only then the page can compare them.'],
+inputs: ['Bottle 1 ID~sq_bid1~~A-101~Number on the bottle. A row with only a number does not count.', 'Bottle 1 type~sq_bk1~~Oil~Separator liquid or separator gas. The two are checked in different ways.',
+'Bottle 1 opening pressure~sq_bpo1~p~495~What the bottle shows when it is opened, before sending or in the laboratory.', 'Bottle 1 opening temperature~sq_bto1~t~100~Of the bottle at that moment. Oil has to be warmed to the separator temperature first.',
+'Bottle 1 saturation pressure~sq_bps1~p~505~Of the laboratory, at separator temperature. For oil only.', 'Bottle 1 gas gravity~sq_bsg1~s~~Of the laboratory, for gas only. The mean of all gas bottles corrects the gas rate.',
+'Opening pressure~sq_tolo~%~5~How far the pressure may be off the expected one.', 'Saturation pressure~sq_tols~%~5~How far it may be off the separator pressure.', 'Between duplicates~sq_told~%~2~Largest less smallest, over the mean.'],
+outputs: ['Expected~For oil the separator pressure. For gas the separator pressure cooled to the bottle temperature.', 'Deviation~Opening pressure against the expected one, in absolute pressure.', 'vs separator~Saturation pressure against the separator pressure.', 'Bottles~On top: how many bottles pass every check.'],
+verdicts: ['✓~opening pressure within~No sign of a leak.', '✗~below the expected value~The bottle leaked or was not full. Check valve and temperature, then take a new sample.', '⚠~above the expected value~Warmer than you typed, or filled too full. Read the temperature again. Too full is dangerous.',
+'⚠~not at separator temperature~Warm the bottle to the separator temperature and read again.', '✓~saturation pressure within~The oil was in balance with its gas when it was taken.', '✗~below separator pressure~Gas got lost. Do not use this bottle.',
+'✗~above separator pressure~Free gas came with the oil, or the separator was not in balance. Take a new one with a lower rate or a higher level.', '⚠~no laboratory saturation~Type it when the laboratory has it.', '⚠~only checked for oil~Empty the cell, or correct the type.',
+'✓~agree within~Two bottles say the same.', '✗~differ by~One of them is wrong. Take a third, or leave the odd one out.', '⚠~Fewer than two~Take a second bottle, or fill in its missing number.', '⚠~No sample bottles~Fill in one line per bottle.', '✗~check(s) failed~Take new samples or leave these bottles out. Look for the ✗ in the table.', '⚠~still counts in the mean~Empty the gravity of the ✗ bottle, or type one under **Rates and GOR**.',
+'✓~All sample checks passed~Send them.', '✓~✓~The bottle passed.', '⚠~⚠~The bottle has a yellow line.', '✗~✗~The bottle failed a check.'],
+method: ['A gas bottle keeps its volume, so its pressure goes with the absolute temperature.', 'Oil taken from a separator boils at the separator pressure. So its saturation pressure has to be that pressure.'],
+limits: ['Six bottles at a time.', 'The limits are yours: the standard gives no fixed numbers.', 'The gas check leaves Z out. That is a small error at separator pressure, a larger one above {{1500|pressureG}}.'],
+example: { title: 'Two bottles of oil, two of gas', set: set({}), calc: 'calcSepQC', setup: ['Separator {{500|pressureG}} and {{100|temperature}}. Gas bottles opened at {{70|temperature}}.'],
+result: ['Expected for gas {{472.4|pressureG|1}}. The bottles show {{470|pressureG}} and {{468|pressureG}}: good.', 'Oil bottles agree within 1.36 %, gas bottles within 0.53 %.', 'With {{400|pressureG}} in bottle 1 its opening pressure is 19.4 % low: ✗.'], check: { kind: 'flow', name: 'bottles' } },
+problems: ['A bottle is not in the table of results~It has no pressure and no gravity yet.', 'All gas bottles are too low~The bottle temperature is missing: the page then takes the separator temperature. Type it.', 'Pasted columns are in another order~Keep the heading when you paste with **Import ▾**.'] },
+
+{ id: 'unc', title: 'Uncertainty of the rates',
+quick: ['Open **Uncertainty** and type **Gas rate U95** and **Oil rate U95** in %.', 'Do you not know them? Press **Take from ▾**: AGA-3 works out the gas, Meter Proving the oil.', 'Read the ratio with its ±.', 'For the gas from AGA-3 look at the second table: the largest share is the reading to improve.'],
+inputs: ['Gas rate U95~sq_ugas~~0.66 %~A clean orifice run is about 0.7 %. Wet gas, slugs or an old plate: 2 % to 5 %.', 'Oil rate U95~sq_uoil~~1.0 %~With a proved meter about 0.5 %, without one 1 % to 3 %.', 'Cd~sq_ua_cd~~0.44 %~Of the discharge coefficient, from the standard. These nine count when you take the gas from AGA-3.',
+'Y~sq_ua_y~~0.03 %~Expansion factor. More at a high differential and low pressure.', 'd~sq_ua_d~~0.05 %~Bore of the plate. It counts about twice.', 'D~sq_ua_dd~~0.25 %~Bore of the run. It counts very little, 0.15 times.', 'ΔP~sq_ua_dp~~0.5 %~Of the reading, not of the range. Low in the range it is several %. It counts half.',
+'P~sq_ua_p~~0.5 %~Absolute static pressure. It counts half.', 'T~sq_ua_t~~0.25 %~Absolute temperature: 0.25 % is about {{1.4|tempDelta|1}}. It counts two thirds.', 'G~sq_ua_g~~0.6 %~Gas gravity. It counts half.', 'Z~sq_ua_z~~0.1 %~More for rich or sour gas. It counts half.'],
+outputs: ['Gas rate, Oil rate~Each with its ± in the same unit.', 'Stock-tank GOR~The two uncertainties added as squares.', 'Orifice gas budget~Only after **Take from ▾**: every reading of [[aga3]] with its share.'],
+verdicts: ['⚠~Screening estimate~Always there. The entries are your judgement, the method was not checked against a published example.', '⚠~sits on an engine limit~Too little gas on [[aga3]] for this method. The rows with a dash are not in the total: do not use this budget.'],
+method: ['Each reading of the orifice is moved by its uncertainty and the rate worked out again. The changes are added as squares, coverage factor 2.'],
+limits: ['Gas and oil are taken as independent, though both use separator pressure and temperature.', 'It covers the meters, not the way the sample was taken.', 'The number taken from another page is a copy. Take it again after a change there.'],
+example: { title: 'Ratio from two meters', set: set({ sq_ugas: 0.66, sq_uoil: 1 }), calc: 'calcSepQC', setup: ['Gas 0.66 %, oil 1.0 %, the rates of **Rates and GOR**.'], result: ['{{2591|gor}} ± {{31|gor}}, 1.20 %.', 'With 2 % on the gas it is 2.24 %.', 'Taken from AGA-3 as that page opens, the gas is 0.660 %.'], check: { kind: 'flow', name: 'unc' } },
+problems: ['The nine fields change nothing~They count at the moment you press **Take from ▾**. Change them first, then take the gas again.', 'Meter Proving is pale in the list~Open that page once. Its oil rate chain needs a result.'] },
+
+{ id: 'mpfm', title: 'Multiphase meter',
+quick: ['Open **Multiphase meter** and type its **Oil rate**, **Gas rate** and **Water rate** for the same hour as the separator.', 'Type **Its U95** from the data sheet of the meter.', 'Type the **Water rate** of the separator to compare water too.', 'Read bias and En per phase. Up to 1 the two agree.', 'Check **Standard conditions**: meter and laboratory have to use the same.'],
+inputs: ['Oil rate~sq_mpo~Q~~Of the multiphase meter, on the same basis as **Oil rate at** says for the separator.', 'Gas rate~sq_mpg~q~~Of the multiphase meter. It is compared with the corrected gas rate, not with the field rate.', 'Water rate~sq_mpw~Q~~Of the multiphase meter. Needs the separator water below.',
+'Its U95~sq_mpu~~5 %~One number for all three phases. The gas share of the flow decides it: read the data sheet.', 'Water rate~sq_sqw~Q~~Of the separator, for the same hour. Pale until the multiphase meter has one.', 'Its U95~sq_uw~~2 %~Of the separator water rate.',
+'Oil bias then~sq_mpprev~~~Bias of the oil at the last check of this meter, in %.', 'Days since then~sq_mpdays~n~~Together with the bias it gives the drift per day.',
+'Meter: base temperature~sq_btm~t~60~Standard temperature of the gas volumes in the field.', 'Meter: base pressure~sq_bpm~~{{14.696|pressureBase|3}}~Standard pressure of the gas volumes in the field, absolute.', 'Laboratory: temperature~sq_btl~t~60~From the first page of the laboratory report.', 'Laboratory: pressure~sq_bpl~~{{14.696|pressureBase|3}}~From the same page. {{14.73|pressureBase|2}} against {{14.696|pressureBase|3}} is 0.23 %.'],
+outputs: ['Bias~Multiphase meter against separator, in % of the separator.', 'En~The difference over both uncertainties together. Within ±1 it can be chance.', 'Oil bias drift~Change of the bias per day since the last check.', 'Meter → laboratory standard volume factor~Multiply the field gas volume by it to get the one of the laboratory.'],
+verdicts: ['✓~consistent within~The meters agree. The bias can be chance.', '⚠~the meters disagree~More than chance. Look at separator level, water in the oil and the fluid data set in the multiphase meter.', '✓~standard conditions agree~One base for both.', '⚠~standard conditions differ~Bring all gas volumes to one base before the recombination. The factor stands in the line above.', '✗~combined uncertainty is zero~Both uncertainties are zero. Type a real one.'],
+method: ['En = difference ÷ √(U² of one meter + U² of the other). Each U is in the unit of the rate.'],
+limits: ['The two meters have to see the same flow at the same time. Allow for the travel time between them.', 'One comparison is no calibration. Look at several rates.'],
+example: { title: 'Three phases compared', set: set({ sq_ugas: 0.66, sq_uoil: 1, sq_mpo: 1950, sq_mpg: 5000, sq_mpw: 310, sq_mpu: 5, sq_sqw: 300, sq_uw: 2 }), calc: 'calcSepQC', setup: ['Multiphase meter {{1950|liquidRate}} oil, {{5000|gasRateSmall}} gas, {{310|liquidRate}} water. Separator water {{300|liquidRate}}.'],
+result: ['Oil −2.50 %, En 0.50. Water 3.33 %, En 0.60. Gas 3.19 %, En 0.61. All agree.', 'With {{1800|liquidRate}} oil En is 2.17: the meters disagree.'], check: { kind: 'flow', name: 'mpfm' } },
+problems: ['Water is not compared~Both water rates have to be typed: that of the multiphase meter and that of the separator.', 'The gas bias looks wrong~The separator gas here is the corrected one. Look at **Correction** on top.', 'There is no drift~Type the bias of the last check and the days since then, and an oil rate of today.'] }] } } };
+} });
+})();
+
+// ─── END 48-calc-help-t-sepqc ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 48-calc-help-t-start ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // Help topics (docs/UI-PLAN.md 6.1): Getting started. Rows: topicOf() in 49-calc-help.js; the older chapters are in 48-calc-help-start.js.
@@ -15555,10 +15994,10 @@ return { start: [
 quick: ['Pick a page in the menu on the left, or press **Ctrl+K** and type its name.', 'Type your values. They are kept on this device as you type.', 'Another unit in your hand? Type it with the number: 150 bar, then Enter.',
 'Press the calculate button when the page has one, and read the result. ✓ is fine, ⚠ needs a look, ✗ is not right.', '**PDF** in the header makes the report of this page, **Quick Report** one report of all pages with results.', '**Save** writes the whole project into one file. Do it before you clear the browser or change the device.'],
 method: ['Every calculation runs on your device. Nothing you type is sent to a server: see [[privacy]].'],
-example: { title: 'Try it: one separator reading', setup: ['Open [[oilgas]]. It opens with an example: 60 minutes, meter {{1000|volume}} to {{1004.5|volume|1}}, plate {{2|lengthSmall}}, {{500|pressureG}}, {{50|pressureSmall60}}.', 'Press Calculate.'],
+example: { title: 'Try it: one separator reading', setup: ['Open [[oilgas]]. It opens with an example: 60 minutes, meter {{1000|volume}} to {{1004.5|volume|1}}, plate {{2|lengthSmall}}, {{500|pressureG}}, {{50|pressureSmall60}}.', 'The results stand at the right at once: this page calculates by itself.'],
 result: ['Oil {{97.7|liquidRate|1}}, gas {{3792.554|gasRateSmall|3}}, GOR {{38809|gor|0}}.'] },
 problems: ['The result went grey~An input changed after it was worked out. Calculate again: until then reports leave the old result out.', 'Which page do I need?~[[tasks|How do I…]] lists the usual jobs with their pages in order.'], related: ['tasks', 'start#screen', 'start#units'],
-shots: [{ id: 'first', view: 'desktop', route: 'oilgas', target: '#og_res', alt: 'Combined Results box of Oil & Gas Rate with the example inputs', caption: 'Oil & Gas Rate: the results for the example inputs', setup: [{ click: 'button[onclick="calcOilGas()"]' }, { waitFor: '#og_res .rbox' }] }] },
+shots: [{ id: 'first', view: 'desktop', route: 'oilgas', target: '#og_res', alt: 'Combined Results box of Oil & Gas Rate with the example inputs', caption: 'Oil & Gas Rate: the results for the example inputs', setup: [{ waitFor: '#og_res .rbox' }] }] },
 
 { id: 'screen', title: 'The screen', names: { marks: 'What is where' }, keywords: ['header', 'menu', 'sidebar', 'full width', 'hide the menu', 'toolbar', 'inputs changed'],
 quick: ['One line at the top holds everything that is the same on every page: well, **Save**, units, **PDF**, **Quick Report**, search and settings.', 'The small icon beside the logo hides the menu, and the page takes the full width.',
@@ -17309,7 +17748,7 @@ integrity: {
         function shut(b) { var keep = (T.keep || []).filter(function (q) { return b.querySelector(q); }); if (keep.length) { var r = mk('div', 'btn-row pgk-keep'); keep.forEach(function (q) { r.appendChild(b.querySelector(q)); }); b.parentNode.insertBefore(r, b); } closed.appendChild(b); }
 
         // what stands behind a row of a menu: a part of the page in a box over it (its fields go on being saved)
-        Object.keys(T.dialogs || {}).forEach(function (k) { var o = T.dialogs[k], x = hold.querySelector(o.from); if (!x) return; F.dlg[k] = dialog(x, o.title); root.appendChild(F.dlg[k].el); });
+        Object.keys(T.dialogs || {}).forEach(function (k) { var o = T.dialogs[k], x = hold.querySelector(o.from); if (!x) return; F.dlg[k] = dialog(x, o.title); F.dlg[k].el.firstChild.setAttribute('data-help', o.help || T.help || route); root.appendChild(F.dlg[k].el); });
         // the rest of the old page: buttons out of sight, cards without fields after the results, and no field is ever lost
         each(list(hold.querySelectorAll('.btn-row')), shut);
         (T.hide || []).forEach(function (q) { var x = find(q); if (x) closed.appendChild(x); });
@@ -57491,19 +57930,27 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         };
     }
 
+    // limits in a message: in the units of the page
+    function _inUnits(t) { t = t.replace(/^Audit trail: /, 'Oil rate chain: '); if (!_metric()) return t; return t.replace(/between ([-\d.,]+) and ([\d.,]+) (psig|°F)/g, function (m, a, b, u) { var c = u === 'psig' ? 'pressureG' : 'temperature', x = function (v) { return _fmt(G.WTS_units.format(+v.replace(/,/g, ''), c).value, 0); }; return 'between ' + x(a) + ' and ' + x(b) + ' ' + _lab(c, u); }); }
+    // the cells of a run that are empty or outside their limits
+    function _wrongCells(n) {
+        var out = [['iv', 0, Infinity], ['tp', -40, 300], ['pp', 0, 3000], ['tm', -40, 300], ['pm', 0, 3000]].filter(function (c) { var v = _num('pv_' + c[0] + n); return !(_fin(v) && v >= c[1] && v <= c[2]) || (c[0] === 'iv' && !(v > 0)); }).map(function (c) { return 'pv_' + c[0] + n; });
+        return out.length ? out : ['pv_iv' + n];
+    }
+    var _last = null;      // the result on the page: answers and error list read it
     function _calcImpl() {
         var root = _byId('pv_root'), res = _byId('pv_res');
         if (!root) return null;
         var ins = root.querySelectorAll ? root.querySelectorAll('input,select') : [];
         for (var i = 0; i < ins.length; i++) if (ins[i].classList) ins[i].classList.remove('input-err');
-        var r = compute(_readInputs());
+        var r = compute(_readInputs()); _last = r;
         G.WTS_state = G.WTS_state || {};
         if (!r.ok) {
             G.WTS_state.proving = { ok: false, errors: r.errors.slice(), mf: null, ts: Date.now() };
-            var items = r.errors.map(function (e) { return '<li>' + e.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</li>'; }).join('');
+            var items = r.errors.map(function (e) { return '<li>' + _inUnits(e).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</li>'; }).join('');
             r.bad.forEach(function (k) {
                 var m = /^run(\d+)$/.exec(k);
-                var ids = m ? ['pv_iv' + m[1], 'pv_tp' + m[1], 'pv_pp' + m[1], 'pv_tm' + m[1], 'pv_pm' + m[1]] : [IDS[k]];
+                var ids = m ? _wrongCells(m[1]) : [IDS[k]];
                 ids.forEach(function (id) { var el = _byId(id); if (el && el.classList) el.classList.add('input-err'); });
             });
             if (res) { res.innerHTML = '<div class="val-error"><strong>Please fix the following:</strong><ul>' + items + '</ul></div>'; res.setAttribute('data-done', '1'); } var unc0 = _byId('pv_unc'); if (unc0) unc0.innerHTML = '';
@@ -57520,6 +57967,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (res) { res.innerHTML = _resultsHtml(r); res.setAttribute('data-done', '1'); }
         // 5.0 (L2): the rate-uncertainty box sits beside the results (#pv_unc), so the result tables above are unchanged
         var unc = _byId('pv_unc'); if (unc) unc.innerHTML = _uncHtml(r);
+        if (unc && _frame() && G.WTS_gridPaste) [].forEach.call(unc.querySelectorAll('.rbox>div'), function (d) { if (/^⚠ Screening estimate/.test(d.textContent)) G.WTS_gridPaste.aside(d, 'Screening estimate, provisional'); });      // a note that always stands there is no warning
         return r;
     }
     G.calcProving = function () { return _canon(_calcImpl); };
@@ -57565,7 +58013,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             _sel('pv_steel', 'Prover steel', stOpts, 'cs') +
             _fg('pv_pid', 'Prover inside diameter (in)', '15.25') +
             _fg('pv_wall', 'Prover wall thickness (in)', '0.375') +
-            _fg('pv_prev', 'Previous meter factor (optional)', '1.0005', ' placeholder="blank = skip"') +
+            _fg('pv_prev', 'Previous meter factor (optional)', '1.0005', ' placeholder="none" title="Empty = no comparison"') +
             _fg('pv_mft', 'Meter-factor change limit (%)', '0.25') +
             '<div class="fg-item"><label for="pv_round">Round per API MPMS 12.2</label><input type="checkbox" id="pv_round" checked></div>' +
             '</div></div>';
@@ -57595,7 +58043,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             _fg('pv_ttm', 'Average meter temperature (°F)', '78.0') +
             _fg('pv_tpm', 'Average meter pressure (psig)', '100') +
             _fg('pv_tsw', 'S&W (%)', '0.35') +
-            _fg('pv_tmf', 'Meter factor (blank = proven)', '', ' placeholder="blank = proven"') +
+            _fg('pv_tmf', 'Meter factor (blank = proven)', '', ' placeholder="proven" title="Empty = the proven factor of the prover runs"') +
             '</div></div>';
         // #18 audit trail
         h += '<div class="card"><div class="card-title">Oil &amp; Gas BS&amp;W / Shrinkage Audit Trail</div><div class="fg">' +
@@ -57606,10 +58054,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             _fg('pv_am1', 'Current meter (bbl)', '1004.5') +
             _fg('pv_at', 'Oil line temperature (°F)', '120') +
             _fg('pv_absw', 'BS&W (%)', '2') +
-            _fg('pv_amf', 'Meter factor (blank = proven)', '1.0') +
+            _fg('pv_amf', 'Meter factor (blank = proven)', '1.0', ' placeholder="proven" title="Empty = the proven factor of the prover runs"') +
             _fg('pv_ashr', 'Shrinkage factor', '0.95') +
-            _fg('pv_ap', 'Oil line pressure for CPL (psig, optional)', '', ' placeholder="blank = no CPL"') +
-            _fg('pv_agas', 'Gas rate for GOR (MSCFD, optional)', '', ' placeholder="blank = skip"') +
+            _fg('pv_ap', 'Oil line pressure for CPL (psig, optional)', '', ' placeholder="no CPL" title="Empty = no pressure correction"') +
+            _fg('pv_agas', 'Gas rate for GOR (MSCFD, optional)', '', ' placeholder="no GOR" title="Empty = no GOR"') +
             '</div>' +
             '<div class="btn-row"><button class="btn btn-secondary" id="pv_copy" onclick="copyOilGasToProving()">Copy from Oil &amp; Gas Rate</button>' +
             '<button class="btn btn-primary" id="pv_calc" onclick="calcProving()">Calculate</button></div>' +
@@ -57624,7 +58072,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             _fg('pv_u_bsw', 'BS&W U95 (% of the BS&W value)', String(DU.bsw)) +
             _fg('pv_u_shr', 'Shrinkage U95 (%)', String(DU.shr)) +
             _fg('pv_u_pl', 'Line pressure U95 (% of absolute, with CPL)', String(DU.pLine)) +
-            '</div><div class="info-bar" style="margin-top:8px">The budget perturbs the audit-trail chain above (each input ± its uncertainty) and combines the rows as a root sum of squares, k = 2. Your judgement sets the input uncertainties.</div></div>';
+            '</div><div class="info-bar" style="margin-top:8px">The budget perturbs the chain of the tab Oil rate chain (each input ± its uncertainty) and combines the rows as a root sum of squares, k = 2. Your judgement sets the input uncertainties.</div></div>';
         h += '</div><div style="min-width:0"><div id="pv_res"></div><div id="pv_unc"></div></div></div></div>';
         return h;
     }
@@ -57642,9 +58090,97 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 if (e && e.target && /^pv_/.test(e.target.id || '')) G.calcProving();
             });
         }
+        _mount(root);
         G.calcProving();
     }
     G.renderProving = render;
+
+    // ── the form of the page (6.6: WTS_pageKit, docs/UI-PLAN.md 5.6) ──
+    var RUN_COLS = [{ name: 'Meter volume', cat: 'volumeReading', names: ['iv', 'ivm', 'meter volume ivm', 'indicated volume', 'volume', 'meter vol'] },
+        { name: 'Prover T', cat: 'temperature', names: ['tp', 'prover temperature', 'prover temp', 't prover'] }, { name: 'Prover P', cat: 'pressureG', names: ['pp', 'prover pressure', 'prover press', 'p prover'] },
+        { name: 'Meter T', cat: 'temperature', names: ['tm', 'meter temperature', 'meter temp', 't meter'] }, { name: 'Meter P', cat: 'pressureG', names: ['pm', 'meter pressure', 'meter press', 'p meter'] }];
+    var RUN_K = ['iv', 'tp', 'pp', 'tm', 'pm'], PASTE = null;
+    function _runIds() { var l = []; for (var k = 1; k <= NR; k++) RUN_K.forEach(function (x) { l.push('pv_' + x + k); }); return l; }
+    function _frame() { return G.WTS_pageKit && G.WTS_pageKit.get ? G.WTS_pageKit.get('proving') : null; }
+    function _tab(t) { var F = _frame(); if (F) F.tab(t); }
+    function _rules(e) {
+        var m = /^pv_(iv|tp|pp|tm|pm)(\d+)$/.exec(e.id); if (m) return m[1] === 'iv' ? ['Meter volume of run ' + m[2], 0, Infinity, '', { above: true, blank: true }] : /t/.test(m[1]) ? [(m[1] === 'tp' ? 'Prover' : 'Meter') + ' temperature of run ' + m[2], -40, 300, '', { blank: true }] : [(m[1] === 'pp' ? 'Prover' : 'Meter') + ' pressure of run ' + m[2], 0, 3000, '', { blank: true }];
+        if (/^pv_u_/.test(e.id)) return [U_NAME[e.id] + ' U95', 0, Infinity, '%', { blank: true }];
+        return RULES[e.id];
+    }
+    var U_NAME = { pv_u_iv: 'Indicated volume', pv_u_mf: 'Meter factor', pv_u_tl: 'Line temperature', pv_u_api: 'Observed API', pv_u_bsw: 'BS&W', pv_u_shr: 'Shrinkage', pv_u_pl: 'Line pressure' };
+    var RULES = { pv_api: ['Observed gravity', 0, 100], pv_th: ['Hydrometer temperature', 0, 300], pv_pe: ['Equilibrium vapour pressure', -14.696, 1000], pv_bpv: ['Prover base volume', 0, 10000, '', { above: true }], pv_pid: ['Prover inside diameter', 0, 60, '', { above: true }], pv_wall: ['Prover wall thickness', 0, Infinity, '', { above: true }],
+        pv_prev: ['Previous meter factor', 0.5, 1.5, '', { above: true, blank: true }], pv_mft: ['Meter-factor change limit', 0, 10, '%', { above: true }], pv_to: ['Opening meter reading', -Infinity, Infinity], pv_tc: ['Closing meter reading', -Infinity, Infinity], pv_ttm: ['Average meter temperature', -40, 300], pv_tpm: ['Average meter pressure', 0, 3000],
+        pv_tsw: ['S&W', 0, 99.99, '%'], pv_tmf: ['Meter factor', 0.5, 1.5, '', { above: true, blank: true }], pv_aint: ['Interval', 0, Infinity, '', { above: true }], pv_aapi: ['API gravity', 0, 100, '', { above: true }], pv_aht: ['Hydrometer temperature', -459.67, Infinity], pv_am0: ['Previous meter', -Infinity, Infinity], pv_am1: ['Current meter', -Infinity, Infinity],
+        pv_at: ['Oil line temperature', -459.67, Infinity], pv_absw: ['BS&W', 0, 100, '%'], pv_amf: ['Meter factor', 0, Infinity, '', { above: true, blank: true }], pv_ashr: ['Shrinkage factor', 0, Infinity, '', { above: true }], pv_ap: ['Oil line pressure', 0, 3000, '', { blank: true }], pv_agas: ['Gas rate', 0, Infinity, '', { blank: true }] };
+    function _answers() {
+        var r = _last && _last.ok ? _last : null, p = r && r.prove && r.prove.ok ? r.prove : null, t = r && r.ticket && r.ticket.ok ? r.ticket : null, a = r && r.audit && r.audit.ok ? r.audit : null, ch = p && p.mfChangePct != null ? p.mfChangePct : null;
+        return [{ label: 'Meter factor', value: p ? _fx(p.mf, r.round ? 4 : 6) : '—', open: 'runs' },
+            { label: 'Repeatability', value: p ? _fx(p.rangePct, 3) + ' %' : '—', st: p ? (p.repeatOk ? 'ok' : 'bad') : null, open: 'runs', title: p ? 'Repeatability over ' + p.runs.length + ' runs, limit ' + _fx(p.limitPct, 2) + ' %' : 'Repeatability' },
+            { label: 'Change', value: ch != null ? _fx(ch, 3) + ' %' : '—', st: ch != null ? (Math.abs(ch) <= p.mfTol ? 'ok' : 'warn') : null, open: 'runs', title: 'Change of the meter factor from the previous proving' + (p ? ', limit ' + _fx(p.mfTol, 2) + ' %' : '') },
+            { label: 'Net std volume', value: t ? _u(t.nsv, 'volume', 2, 'bbl', 2) : '—', open: 'ticket', title: 'Net standard volume of the ticket' },
+            { label: 'Net oil', value: a ? _u(a.rate, 'liquidRate', 1, 'BPD', 2) : '—', open: 'chain', title: 'Net oil rate of the oil rate chain' }];
+    }
+    function _write(t, v, none) { return (G.WTS_gridPaste ? G.WTS_gridPaste.write : G.WTS_perfkit.change)(t, v, none); }
+    // the example: the values the page opens with
+    function _example() {
+        var v = { pv_grp: 'crude', pv_api: 32.5, pv_th: 75, pv_pe: 0, pv_bpv: 50, pv_steel: 'cs', pv_pid: 15.25, pv_wall: 0.375, pv_prev: 1.0005, pv_mft: 0.25 };
+        for (var k = 1; k <= NR; k++) RUN_K.forEach(function (x, c) { var d = DEF_RUNS[k - 1]; v['pv_' + x + k] = d ? d[c] : ''; });
+        _write('Example: five runs with their liquid and prover. Your values came out of the fields.', v, 'The example stands there already'); _tab('runs');
+    }
+    function _clear() { var v = {}; _runIds().forEach(function (i) { v[i] = ''; }); _write('The runs are cleared. Liquid, prover and limits stay.', v, 'There is no run to clear'); _tab('runs'); }
+    function _shown(id) { var U = G.WTS_units, e = _byId(id), c = e.getAttribute('data-wts-unit-cat'), v = U.displayValue(e), n = parseFloat(v); return (isFinite(n) ? String(+n.toPrecision(6)) : '?') + (c ? ' ' + U.label(c) : ''); }
+    // rows a tester rarely looks at stand in a fold of the box: order and rows of the report stay
+    function _after(F) {
+        var res = _byId('pv_res'), box = [].filter.call(res.children, function (b) { var t = b.querySelector('.rbox-title'); return t && /^\s*Meter Proving/.test(t.textContent); })[0], UI = G.WTS_ui, rows = box ? [].filter.call(box.children, function (x) { return x.classList.contains('rrow'); }) : [];
+        var a = rows.map(function (x) { return x.querySelector('.rl').textContent; }), i = a.indexOf('Prover base volume'), z = a.findIndex(function (x) { return /^ISVm/.test(x); });
+        if (i >= 0 && z > i && UI && UI.fold) {
+            var d = document.createElement('section'); d.className = 'wts-fold'; d.innerHTML = '<button type="button" class="wts-fold-b"><span class="wts-fold-t">Averages and factors</span><span class="wts-fold-v"></span></button><div class="wts-fold-p"></div>';
+            box.insertBefore(d, rows[i]); rows.slice(i, z + 1).forEach(function (x) { d.lastChild.appendChild(x); }); box.style.display = 'flex'; box.style.flexDirection = 'column'; d.style.order = '2'; UI.fold(d, { key: 'proving_avg' });
+        }
+        var u = _byId('pv_unc'); if (u && !u.firstElementChild && _last && _last.ok) u.innerHTML = '<div class="pgk-wait rp-skip" data-wts-pane="unc">No budget: the oil rate chain has no result yet.</div>';
+        var P = G.WTS_gridPaste; if (P) { P.closed('pv_bpv', _shown('pv_bpv') + ' · limit ' + _shown('pv_mft')); P.lists(F.root, { pv_grp: 142 }); P.wrong(F); }
+        var li = res.querySelectorAll('.val-error li'); [].forEach.call(li, function (l, k) { l.setAttribute('data-k', (_last && _last.keys && _last.keys[k]) || ''); });
+    }
+    function _mount(root) {
+        var K = G.WTS_pageKit, P = G.WTS_gridPaste; if (!K || !root || !root.querySelector) return; var t = _byId('pv_runs');
+        K.pasteGrid(t, { what: 'runs', down: true }); if (P) root.insertAdjacentHTML('beforeend', P.box('pv', 'Prover runs from a table', 'One row per run: meter volume, prover T, prover P, meter T, meter P. A heading may name the columns in any order and give their units (<b>Prover P (bar)</b>); without units the numbers are read in the units of the table. Up to ' + NR + ' runs; they take the place of the runs that stand there.'));
+        var bx = _byId('pv_pastebox'), F = K.mount('proving', root, FORM); if (!F) { if (bx) bx.remove(); return; } if (bx) { bx.firstChild.setAttribute('data-help', 'runs'); root.appendChild(bx); }
+        PASTE = P ? P.mount({ id: 'pv', table: t, cols: RUN_COLS, max: NR, what: ['run', 'runs'], ids: function (r, c) { return 'pv_' + RUN_K[c] + (r + 1); }, done: function () { _tab('runs'); } }) : null;
+        ['pv_to', 'pv_aint', 'pv_u_iv'].forEach(function (i) { var g = _byId(i).closest('.fg'); if (g) g.style.gridTemplateColumns = 'repeat(auto-fit,minmax(min(100%,290px),1fr))'; });      // long names: two columns only where they keep to two lines
+        F.rows[0].b.style.display = 'none';                         // "+ Run" stands in the bar
+        var ck = _byId('pv_round'); if (ck) ck.style.cssText = 'width:20px;height:24px;justify-self:start';
+        var m = _byId('pv_copymsg'); if (m) m.classList.add('wts-pane-off');      // says what the old Copy button did
+        root.addEventListener('click', function (e) {              // a line of the error list leads to its own field, also on another tab
+            var l = e.target && e.target.closest ? e.target.closest('.val-error li') : null, k = l && l.getAttribute('data-k'); if (!k) return; var q = /^run(\d+)$/.exec(k), i = q ? RUN_K.map(function (x) { return 'pv_' + x + q[1]; }).filter(function (id) { return _byId(id).classList.contains('input-err'); })[0] || 'pv_iv' + q[1] : IDS[k], x = _byId(i); if (!x) return;
+            e.stopPropagation(); G.WTS_panes.reveal(x, { focus: true, ring: true });
+        }, true);
+    }
+    var FORM = {
+        res: ['pv_res', 'pv_unc'], width: '500px', out: '430px', start: 'runs',
+        tabs: [{ id: 'runs', label: 'Prover runs' }, { id: 'ticket', label: 'Ticket volume' }, { id: 'chain', label: 'Oil rate chain' }, { id: 'unc', label: 'Uncertainty' }],
+        answers: _answers, rules: _rules, after: _after,
+        left: [{ tab: 'runs', card: 'Prover Runs', add: 'Run', note: 'Which runs count' },
+            { tab: 'ticket', card: 'Measurement Ticket', fw: 108, cols: 2 }, { tab: 'chain', card: 'Oil & Gas BS&W', vh: true, fw: 94, cols: 2 }, { tab: 'unc', card: 'Rate Uncertainty', note: 'About these uncertainties', fw: 94, cols: 2 },
+            { tab: 'runs ticket', head: 'Liquid', cols: 2, ids: ['pv_grp', 'pv_api', 'pv_th'], box: true }, { tab: 'runs ticket', fold: 'Vapour pressure and rounding', key: 'round', cols: 2, ids: ['pv_pe', 'pv_round'] },
+            { tab: 'runs', cols: 2, ids: ['pv_prev'], box: true }, { tab: 'runs', fold: 'Prover and limit of the change', key: 'prover', cols: 2, ids: ['pv_bpv', 'pv_steel', 'pv_pid', 'pv_wall', 'pv_mft'] }],
+        short: { pv_grp: 'Commodity (MPMS 11.1)', pv_round: 'Round per MPMS 12.2', pv_prev: 'Previous meter factor', pv_pe: 'Equilibrium vapour pressure', pv_mft: 'Limit of the change', pv_ap: 'Line pressure for CPL', pv_agas: 'Gas rate for GOR', pv_tmf: 'Meter factor', pv_amf: 'Meter factor', pv_u_pl: 'Line pressure U95 (% abs.)', pv_u_bsw: 'BS&W U95 (% of its value)', pv_u_tl: 'Line temperature U95 (% abs.)' },
+        right: { runs: [{ box: 'Meter Proving', wide: true }, '-', { box: 'Method and limits', wide: true }], ticket: [{ box: 'Net Standard', wide: true }, { box: 'Liquid Properties', wide: true }, { box: 'Method and limits', wide: true }], chain: [{ box: 'Oil & Gas BS&W', wide: true }, '-', { box: 'Method and limits', wide: true }], unc: [{ box: 'Rate Uncertainty', wide: true }] },
+        tables: [{ box: 'Meter Proving', cols: [0, 1, 8, 11, 12, 13] }],
+        bar: {
+            tools: [{ id: 'pv_addrun', label: '+ Run', title: 'One more row for a prover run', run: function (F) { _tab('runs'); if (F.rows[0].b.disabled) { G.WTS_ui.done('The table is full: ' + NR + ' runs'); return; } F.rows[0].b.click(); } }],
+            imp: function () { return [{ label: 'Paste a table…', hint: 'prover runs', run: function () { if (PASTE) PASTE.open(); } }, { label: 'From a file…', hint: 'prover runs, .csv', run: function () { if (PASTE) PASTE.open(true); } }]; },
+            take: { oilgas: { label: 'Oil & Gas Rate', hint: 'readings and factors for the oil rate chain', why: 'Nothing entered there yet', done: function () { _tab('chain'); },
+                get: function () { var f = G.WTS_pageKit.saved('oilgas'); if (f.og_int == null) { try { f = JSON.parse(G.localStorage.getItem('wts_oilgas') || 'null') || {}; } catch (e) { f = {}; } } return f.og_int == null ? null : f; },
+                map: Object.keys(OG_MAP).reduce(function (o, k) { o[OG_MAP[k]] = k; return o; }, {}) } },
+            send: [{ to: 'oilgas', label: 'Oil & Gas Rate', hint: 'proven meter factor', why: function () { return _last && _last.ok && _last.prove && _last.prove.ok ? '' : 'No meter proved yet'; }, map: { og_mf: function () { return _last.prove.mf; } } }],
+            more: function () {
+                var p = _last && _last.ok && _last.prove && _last.prove.ok ? _last.prove : null, any = _runIds().some(function (i) { var e = _byId(i); return e && e.value !== ''; });
+                return [{ label: 'Example', hint: 'five runs', run: _example }, { label: 'Clear the runs', why: any ? null : 'No run is filled in', run: _clear },
+                    { label: 'Copy the factor line', why: p ? null : 'No meter proved yet', run: function () { var x = 'MF ' + _fx(p.mf, _last.round ? 4 : 6) + ', ' + p.runs.length + ' runs, ' + _fx(p.rangePct, 3) + ' %', d = function () { G.WTS_ui.done('On the clipboard: ' + x); }, no = function () { G.WTS_ui.done('The clipboard is not open to this page'); }; try { G.navigator.clipboard.writeText(x).then(d, no); } catch (e) { no(); } } }];
+            }
+        }
+    };
 
     G.WTS_calcRegistry = G.WTS_calcRegistry || {};
     G.WTS_calcRegistry.proving = {
@@ -88796,12 +89332,13 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         };
     }
 
+    var _last = null;      // the result on the page: answers and error list read it
     function _calcImpl() {
         var root = _byId('sq_root'), res = _byId('sq_res');
         if (!root) return null;
         var ins = root.querySelectorAll ? root.querySelectorAll('input,select') : [];
         for (var i = 0; i < ins.length; i++) if (ins[i].classList) ins[i].classList.remove('input-err');
-        var r = compute(_readInputs());
+        var r = compute(_readInputs()); _last = r;
         G.WTS_state = G.WTS_state || {};
         if (!r.ok) {
             G.WTS_state.sepqc = { ok: false, errors: r.errors.slice(), ts: Date.now() };
@@ -88823,7 +89360,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         };
         if (res) { res.innerHTML = _resultsHtml(r); res.setAttribute('data-done', '1'); }
         // 5.0 (L2): the rate-uncertainty box sits beside the results (#sq_unc), so the result tables above are unchanged
-        var unc = _byId('sq_unc'); if (unc) unc.innerHTML = _uncHtml(r);
+        var unc = _byId('sq_unc'); if (unc) unc.innerHTML = _uncHtml(r); if (res) _onTabs(r, res, unc);
         return r;
     }
     G.calcSepQC = function () { return _canon(_calcImpl); };
@@ -89023,9 +89560,129 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 if (id === 'sq_uaga') G.sepqcGasFromAga3(); else if (id === 'sq_upv') G.sepqcOilFromProving();
             });
         }
+        _mount(root);
         G.calcSepQC();
     }
     G.renderSepQC = render;
+
+    // ── the form of the page (6.6: WTS_pageKit, docs/UI-PLAN.md 5.6) ──
+    // the orifice budget is worked out from the AGA-3 page of the open well: with another well or project it goes
+    if (typeof document !== 'undefined' && document.addEventListener) ['wts:well-changed', 'wts:project-loaded', 'wts:project-new'].forEach(function (n) { document.addEventListener(n, function () { _agaBudget = null; }); });
+    var B_COLS = [{ name: 'Bottle ID', text: true, names: ['id', 'bottle', 'bottle no', 'sample', 'sample id', 'cylinder', 'serial', 'serial no'] }, { name: 'Type', list: { oil: /^((sep(arator|\.)?|stock[ -]?tank)[ -]+)?(o$|oil|liq|cond|crude)/i, gas: /^(sep(arator|\.)?[ -]+)?(g$|gas|vapou?r)/i }, names: ['kind', 'phase', 'fluid', 'sample type'], guess: function (r, x) { return x ? (x[4] != null && x[5] == null ? 'oil' : x[5] != null && x[4] == null ? 'gas' : null) : r < 2 ? 'oil' : 'gas'; } },
+        { name: 'Opening pressure', cat: 'pressureG', names: ['opening p', 'open p', 'p open', 'opening press', 'pressure opening'] }, { name: 'Opening temperature', cat: 'temperature', names: ['opening t', 'open t', 't open', 'opening temp'] },
+        { name: 'Saturation pressure', cat: 'pressureG', names: ['sat p', 'saturation p', 'psat', 'lab saturation p at sep t', 'bubble point', 'bubble point pressure', 'pb'] }, { name: 'Gas gravity', cat: 'sg', names: ['sg', 'gravity', 'lab gas gravity', 'gas sg'] }];
+    var B_K = ['bid', 'bk', 'bpo', 'bto', 'bps', 'bsg'], PASTE = null;
+    function _frame() { return G.WTS_pageKit && G.WTS_pageKit.get ? G.WTS_pageKit.get('sepqc') : null; }
+    function _tab(t) { var F = _frame(); if (F) F.tab(t); }
+    var RULES = { sq_psep: ['Separator pressure', 0, 15000], sq_tsep: ['Separator temperature', -20, 350], sq_api: ['Oil gravity', 5, 90], sq_qg: ['Field gas rate', 0, Infinity, '', { above: true }], sq_qo: ['Oil rate', 0, Infinity, '', { above: true }], sq_sgf: ['Field gas gravity', 0.55, 2], sq_sgl: ['Laboratory gas gravity', 0.55, 2, '', { blank: true }],
+        sq_co2: ['Laboratory CO2', 0, 99.99, 'mol %'], sq_h2s: ['Laboratory H2S', 0, 99.99, 'mol %'], sq_n2: ['Laboratory N2', 0, 99.99, 'mol %'], sq_zf: ['Field Z-factor', 0.2, 2, '', { above: true, blank: true }], sq_zl: ['Laboratory Z-factor', 0.2, 2, '', { above: true, blank: true }], sq_shr: ['Shrinkage factor', 0.3, 1, '', { above: true }],
+        sq_tolo: ['Opening-pressure limit', 0, 50, '%', { above: true }], sq_tols: ['Saturation-pressure limit', 0, 50, '%', { above: true }], sq_told: ['Limit for duplicates', 0, 50, '%', { above: true }], sq_mpprev: ['Oil bias', -Infinity, Infinity, '%', { blank: true }], sq_mpdays: ['Days since that verification', 0, Infinity, '', { above: true, blank: true }],
+        sq_btm: ['Meter base temperature', -459.67, Infinity], sq_btl: ['Laboratory standard temperature', -459.67, Infinity], sq_bpm: ['Meter base pressure', 0, Infinity, '', { above: true }], sq_bpl: ['Laboratory standard pressure', 0, Infinity, '', { above: true }] };
+    var NAMES = { sq_ugas: 'Gas rate U95', sq_uoil: 'Oil rate U95', sq_uw: 'U95 of the separator water rate', sq_mpu: 'U95 of the multiphase meter', sq_mpo: 'Oil rate of the multiphase meter', sq_mpg: 'Gas rate of the multiphase meter', sq_mpw: 'Water rate of the multiphase meter', sq_sqw: 'Water rate of the separator' };
+    function _rules(e) {
+        var m = /^sq_b(po|to|ps|sg)(\d)$/.exec(e.id); if (m) return [{ po: 'Opening pressure', to: 'Opening temperature', ps: 'Saturation pressure', sg: 'Gas gravity' }[m[1]] + ' of bottle ' + m[2]].concat(m[1] === 'to' ? [-20, 350] : m[1] === 'sg' ? [0.55, 2] : [0, 15000], ['', { blank: true }]);
+        if (/^sq_(ugas|uoil|uw|mpu|ua_)/.test(e.id)) return [NAMES[e.id] || 'U95 of ' + e.closest('.fg-item').querySelector('label').textContent.replace(/\s*\(.*$/, ''), 0, Infinity, '%']; if (NAMES[e.id]) return [NAMES[e.id], 0, Infinity, '', { blank: true }]; return RULES[e.id];
+    }
+    function _answers() {
+        var r = _last && _last.ok ? _last : null, n = r ? r.bottles.length : 0, ok = r ? r.bottles.filter(function (b) { return b.verdict === 'ok'; }).length : 0;
+        return [{ label: 'Gas rate, corrected', value: r ? _u(r.qGasCorr, 'gasRateSmall', 1, 'MSCFD', 0) : '—', open: 'rates', title: 'Gas rate with the gravity and Z of the laboratory' },
+            { label: 'Correction', value: r ? (r.gasCorrPct >= 0 ? '+' : '') + _fmt(r.gasCorrPct, 2) + ' %' : '—', st: r && Math.abs(r.gasCorrPct) > 2 ? 'warn' : null, open: 'rates', title: 'Corrected gas rate against the field rate' },
+            { label: 'GOR, corrected', value: r ? _u(r.gorSTCorr, 'gor', 0, 'scf/STB', 1) : '—', open: 'rates', title: 'Stock-tank GOR with the corrected gas rate' },
+            { label: 'Recombine at', value: r ? _u(r.gorSepCorr, 'gor', 0, 'scf/sep bbl', 1) : '—', open: 'rates', title: 'Recombination GOR for the laboratory: separator gas per volume of separator liquid' },
+            { label: 'Bottles', value: r ? (n ? ok + ' of ' + n + ' good' : 'none entered') : '—', st: r && n ? _bottleState(r) : null, open: 'bottles', title: 'Sample bottles that pass every check' }];
+    }
+    // Which tab a line belongs to, said before the frame sorts the lines. The gas rate has one check among those of the bottles, and the box of the
+    // uncertainties holds two subjects: each line stands on its own tab, in the report they stay where they were.
+    function _bottleState(r) { var l = r.checks.filter(function (c) { return !GASRATE.test(c.text); }).map(function (c) { return c.level; }); return l.indexOf('bad') >= 0 ? 'bad' : l.indexOf('warn') >= 0 ? 'warn' : 'ok'; }
+    var GASRATE = /^Laboratory gravity and Z change/;
+    function _onTabs(r, res, unc) {
+        if (!_frame() || !res.querySelectorAll) return; var MK = /^[✓⚠✗]\s*/, P = G.WTS_gridPaste;
+        if (P && unc) [].forEach.call(unc.querySelectorAll('.rbox>div'), function (d) { if (/^⚠ Screening estimate/.test(d.textContent)) P.aside(d, 'Screening estimate, provisional'); });      // a note that always stands there is no warning
+        [].forEach.call(res.querySelectorAll('.rbox>div'), function (d) { var t = d.textContent.replace(MK, ''); if (GASRATE.test(t) || (/^No check failed; review/.test(t) && _bottleState(r) === 'ok')) d.__tab = 'rates'; if (P && /^No check failed; review/.test(t)) P.aside(d); });      // the lines it speaks of stand there
+        var b = unc && unc.querySelector('.rbox'), mp = false, h = null, first = null; if (!b) return;
+        [].slice.call(b.children).forEach(function (x, i) {
+            var t = x.textContent; if (i && x.classList.contains('rbox-title')) { mp = true; h = x; } if (/^Meter → laboratory/.test(t) || /^[✓⚠✗] Meter and laboratory standard conditions/.test(t)) mp = true; if (mp && !first) first = x;
+            if (MK.test(t)) x.__tab = mp ? 'mpfm' : 'unc'; else x.setAttribute('data-wts-pane', mp ? 'mpfm' : 'unc');
+        });
+        if (h) return; [['rbox-title', 'Multiphase Meter vs Separator'], ['pgk-wait', 'No rate of the multiphase meter is entered. With one, its bias and |En| against the separator stand here.']].forEach(function (x) { var d = document.createElement('div'); d.className = x[0] + ' rp-skip'; d.textContent = x[1]; d.setAttribute('data-wts-pane', 'mpfm'); b.insertBefore(d, first); });
+    }
+    // a gas bottle that failed: its gravity still counts in the mean
+    function _failedGas() { var r = _last && _last.ok ? _last : null; return r && r.sgLabSrc === 'bottles' ? r.bottles.filter(function (b) { return b.kind === 'gas' && b.verdict === 'bad' && _fin(b.sg); }) : []; }
+    var STILL = 'its gravity still counts in the mean of the gas bottles. Empty the cell, or type the gravity under Rates and GOR.';
+    function _more() {
+        var l = _failedGas(), n = l.map(function (b) { return b.row; }).join(' and '); if (!l.length) return [];
+        return [{ st: 'warn', tab: 'bottles', text: 'Bottle ' + n + ' failed, but ' + (l.length > 1 ? STILL.replace('its gravity still counts', 'their gravities still count').replace('the cell', 'the cells') : STILL) }, { st: 'warn', tab: 'rates', text: 'Laboratory gravity: bottle ' + n + ' failed, but still counts in the mean. Type the gravity here, or empty ' + (l.length > 1 ? 'the cells' : 'the cell') + ' on Sample bottles.' }];
+    }
+    function _after(F) {
+        var bad = _failedGas().map(function (b) { return String(b.row); }), P = G.WTS_gridPaste; if (P) { P.lists(F.root, LISTS); P.wrong(F); }
+        [].forEach.call(_byId('sq_res').querySelectorAll('table.dtable tr'), function (tr) { [].forEach.call(tr.cells, function (c, i) { c.style.paddingLeft = c.style.paddingRight = '5px'; if (i === 1 && c.textContent.length <= 12) c.style.whiteSpace = 'nowrap'; if (c.textContent === '✗' && tr.cells.length === 10) c.title = 'Do not send this bottle.' + (bad.indexOf(tr.cells[0].textContent) >= 0 ? ' Its' + STILL.slice(3) : ''); }); });
+        [].forEach.call(_byId('sq_res').querySelectorAll('.val-error li'), function (l, k) { l.setAttribute('data-k', (_last && _last.keys && _last.keys[k]) || ''); });
+    }
+    // the two uncertainties of other pages: worked out by the functions the old buttons called; Undo brings the number and the budget of before back
+    function _fromPage(fn, id) {
+        var K = G.WTS_perfkit, was = K.vals([id]), b = _agaBudget, ok = G[fn](), m = _byId('sq_umsg'), t = m ? m.textContent : ''; if (!ok) { G.WTS_ui.done(t); return; }
+        _tab('unc'); var back = function () { _agaBudget = b; K.put(was); }; if (G.WTS_gridPaste) G.WTS_gridPaste.offer(t, back); else G.WTS_ui.done(t, { undo: back });
+    }
+    var LISTS = { sq_basis: 76, sq_mtype: 70, sq_shrm: 48 };
+    var IN = { rates: '356px', bottles: '560px', unc: '380px', mpfm: '420px' };
+    function _wide(t, F) { var io = F.out && F.out.parentNode; if (io && io.style) { io.style.setProperty('--wts-in', IN[t] || IN.rates); if (G.WTS_ui && G.WTS_ui.refit) G.WTS_ui.refit(); } }
+    function _mount(root) {
+        var K = G.WTS_pageKit, P = G.WTS_gridPaste, T = G.WTS_takeFrom; if (!K || !root || !root.querySelector) return; var t = _byId('sq_bottles'); if (t) t.setAttribute('data-no-stack', '');      // one line per bottle on the phone too: it slides in its box
+        K.pasteGrid(t, { what: 'bottles', down: true }); if (P) root.insertAdjacentHTML('beforeend', P.box('sq', 'Sample bottles from a table', 'One row per bottle: ID, type (oil or gas), opening pressure, opening temperature, saturation pressure, gas gravity. A heading may name the columns in any order and give their units (<b>Opening pressure (bar)</b>); without units the numbers are read in the units of the table. Up to ' + NB + ' bottles; they take the place of those that stand there.'));
+        var bx = _byId('sq_pastebox'), F = K.mount('sepqc', root, FORM); if (!F) { if (bx) bx.remove(); return; } if (bx) { bx.firstChild.setAttribute('data-help', 'bottles'); root.appendChild(bx); } _wide(F.panes ? F.panes.id() : 'rates', F);
+        PASTE = P ? P.mount({ id: 'sq', table: t, cols: B_COLS, max: NB, what: ['bottle', 'bottles'], ids: function (r, c) { return 'sq_' + B_K[c] + (r + 1); }, done: function () { _tab('bottles'); } }) : null;
+        F.rows[0].b.style.display = 'none';                         // "+ Bottle" stands in the bar
+        [].forEach.call(t.querySelectorAll('.pgk-name'), function (c) { c.classList.remove('pgk-name'); c.style.width = '92px'; }); for (var k = 1; k <= NB; k++) { var y = _byId('sq_bid' + k), z = _byId('sq_bk' + k); if (y) y.style.minWidth = '84px'; if (z) z.style.minWidth = '66px'; ['bpo', 'bps'].forEach(function (n) { var e = _byId('sq_' + n + k); if (e) e.style.minWidth = '80px'; }); }
+        for (k = 1; k <= NB; k++) { var g = _byId('sq_bsg' + k); if (g) g.title = 'Counts in the mean of the gas bottles as long as it stands here, also when the bottle is ✗'; }
+        var x = _byId('sq_umsg'), w = x && x.closest('.wts-fold'); if (w) { w.setAttribute('data-wts-pane', 'unc'); if (F.panes) F.panes.refresh(); }
+        if (T) {
+            var aga = function () { return K.saved('aga3').a_pD != null; }, pv = function () { var q = G.WTS_state && G.WTS_state.uncert && G.WTS_state.uncert.proving; return !!(q && q.ok); };
+            T.register({ id: 'sepqc_agaU', label: 'AGA-3 Gas Metering, uncertainty', hint: 'for Gas rate U95', to: ['sepqc'], ready: function () { return aga() ? { ok: true } : { ok: false, why: 'Nothing entered there yet' }; }, run: function () { _fromPage('sepqcGasFromAga3', 'sq_ugas'); } });
+            T.register({ id: 'sepqc_pvU', label: 'Meter Proving & NSV, uncertainty', hint: 'for Oil rate U95', to: ['sepqc'], ready: function () { return pv() ? { ok: true } : { ok: false, why: 'Open that page once: it has no budget yet' }; }, run: function () { _fromPage('sepqcOilFromProving', 'sq_uoil'); } });
+        }
+        root.addEventListener('click', function (e) {              // a line of the error list leads to its own field, also on another tab
+            var l = e.target && e.target.closest ? e.target.closest('.val-error li') : null, k = l && l.getAttribute('data-k'); if (!k) return; var q = /^b(\d+)$/.exec(k), y = q ? ['bpo', 'bto', 'bps', 'bsg'].map(function (z) { return _byId('sq_' + z + q[1]); }).filter(function (z) { return z && z.classList.contains('input-err'); })[0] || _byId('sq_bpo' + q[1]) : _byId(IDS[k]); if (!y) return;
+            e.stopPropagation(); G.WTS_panes.reveal(y, { focus: true, ring: true });
+        }, true);
+    }
+    var _saved = function (r, has, more) { return function () { var f = G.WTS_pageKit.saved(r), s = G.WTS_state && G.WTS_state[r]; return f[has] == null ? null : Object.assign({}, f, s && s.ok ? more(s) : {}); }; };
+    var FORM = {
+        res: ['sq_res', 'sq_unc'], width: IN.rates, out: '420px', start: 'rates', onTab: function (t, F) { _wide(t, F); },
+        tabs: [{ id: 'rates', label: 'Rates and GOR' }, { id: 'bottles', label: 'Sample bottles' }, { id: 'unc', label: 'Uncertainty' }, { id: 'mpfm', label: 'Multiphase meter' }],
+        answers: _answers, rules: _rules, checks: _more, after: _after,
+        left: [{ tab: 'rates', head: 'Separator', cols: 2, ids: ['sq_psep', 'sq_tsep', 'sq_qg', 'sq_qo', 'sq_basis', 'sq_api'] }, { tab: 'rates', head: 'Gas gravity', cols: 2, ids: ['sq_mtype', 'sq_sgf', 'sq_sgl'] }, { tab: 'rates', head: 'Shrinkage', cols: 2, ids: ['sq_shrm', 'sq_shr'] },
+            { tab: 'rates', fold: 'Laboratory gas and Z', key: 'lab', cols: 2, ids: ['sq_co2', 'sq_h2s', 'sq_n2', 'sq_zf', 'sq_zl'], mark: ['sq_zf', 'sq_zl'] },
+            { tab: 'bottles', card: 'Sample Bottles', add: 'Bottle', note: 'What a bottle needs' }, { tab: 'bottles', head: 'Limits', cols: 2, ids: ['sq_tolo', 'sq_tols', 'sq_told'], box: true },
+            { tab: 'unc', head: 'Rates', cols: 2, ids: ['sq_ugas', 'sq_uoil'], box: true }, { tab: 'unc', head: 'Inputs of the orifice budget (U95 %)', cols: 2, ids: ['sq_ua_cd', 'sq_ua_y', 'sq_ua_d', 'sq_ua_dd', 'sq_ua_dp', 'sq_ua_p', 'sq_ua_t', 'sq_ua_g', 'sq_ua_z'] },
+            { tab: 'mpfm', head: 'Multiphase meter', cols: 2, ids: ['sq_mpo', 'sq_mpg', 'sq_mpw', 'sq_mpu'], box: true }, { tab: 'mpfm', head: 'Water of the separator', cols: 2, ids: ['sq_sqw', 'sq_uw'] }, { tab: 'mpfm', head: 'Previous verification', cols: 2, ids: ['sq_mpprev', 'sq_mpdays'] },
+            { tab: 'mpfm', head: 'Standard conditions', cols: 2, ids: ['sq_btm', 'sq_bpm', 'sq_btl', 'sq_bpl'] }],
+        short: { sq_api: 'Oil gravity', sq_basis: 'Oil rate at', sq_sgf: 'Field gravity of the meter', sq_sgl: 'Laboratory gravity', sq_mtype: 'Gas meter', sq_co2: 'CO2 (mol %)', sq_h2s: 'H2S (mol %)', sq_n2: 'N2 (mol %)', sq_zf: 'Field Z-factor', sq_zl: 'Laboratory Z-factor', sq_shrm: 'Source', sq_shr: 'Typed shrinkage factor',
+            sq_tolo: 'Opening pressure', sq_tols: 'Saturation pressure', sq_told: 'Between duplicates', sq_ugas: 'Gas rate U95', sq_uoil: 'Oil rate U95', sq_mpo: 'Oil rate', sq_mpg: 'Gas rate', sq_mpw: 'Water rate', sq_mpu: 'Its U95', sq_sqw: 'Water rate', sq_uw: 'Its U95', sq_mpprev: 'Oil bias then', sq_mpdays: 'Days since then',
+            sq_btm: 'Meter: base temperature', sq_bpm: 'Meter: base pressure', sq_btl: 'Laboratory: temperature', sq_bpl: 'Laboratory: pressure' },
+        gate: [{ ids: ['sq_shr'], on: function () { return _str('sq_shrm') === 'user'; }, why: 'Counts only with the source “Typed value”' }, { ids: ['sq_sqw', 'sq_uw'], on: function () { return isFinite(_num('sq_mpw')); }, why: 'Counts only with a water rate of the multiphase meter' }, { ids: ['sq_mpdays'], on: function () { return isFinite(_num('sq_mpprev')); }, why: 'Counts only with the oil bias of the previous verification' }],
+        right: { rates: ['Gas Rate Re', 'Shrinkage and GOR', { box: 'Recombination', wide: true }, { box: 'Method and limits', wide: true }], bottles: [{ box: 'Sample Validity', wide: true }, '-', '-', { box: 'Method and limits', wide: true }], unc: [{ box: 'Rate Uncertainty', wide: true }], mpfm: [{ box: 'Rate Uncertainty', wide: true }] },
+        tables: [{ box: 'Sample Validity', cols: [1, 2, 3, 5, 6, 7, 9] }],
+        fold: [['About these uncertainties', 'Rate Uncertainty and Meter']],
+        bar: {
+            tools: [{ id: 'sq_addb', label: '+ Bottle', title: 'One more row for a sample bottle', run: function (F) { _tab('bottles'); if (F.rows[0].b.disabled) { G.WTS_ui.done('The table is full: ' + NB + ' bottles'); return; } F.rows[0].b.click(); } }],
+            imp: function () { return [{ label: 'Paste a table…', hint: 'sample bottles', run: function () { if (PASTE) PASTE.open(); } }, { label: 'From a file…', hint: 'sample bottles, .csv', run: function () { if (PASTE) PASTE.open(true); } }]; },
+            take: {
+                aga3: { label: 'AGA-3 Gas Metering', hint: 'gas rate, gravity, separator', why: 'Nothing entered there yet', done: function () { _tab('rates'); }, get: _saved('aga3', 'a_pD', function (s) { return { q: s.gas_mscfd }; }), map: { sq_qg: 'q', sq_psep: 'a_Ps', sq_tsep: 'a_Tf', sq_sgf: 'a_SG' } },
+                oilgas: { label: 'Oil & Gas Rate', hint: 'rates, gravity, separator', why: 'Nothing entered there yet', done: function () { _tab('rates'); }, get: _saved('oilgas', 'og_int', function (s) { return { qg: s.gas_mscfd, qo: s.oil_stbd, st: 'st' }; }), map: { sq_qg: 'qg', sq_qo: 'qo', sq_basis: 'st', sq_psep: 'og_sp', sq_tsep: 'og_gt', sq_sgf: 'og_gg' } },
+                sheet: { sq_qg: 'gasM', sq_qo: 'oil', sq_basis: function (g) { return g.oil == null ? null : 'st'; }, sq_psep: 'psep', sq_tsep: 'tsep' }
+            },
+            send: [{ label: 'Nodal Analysis', hint: 'total GOR', why: function () { return _last && _last.ok ? '' : 'No result yet'; }, run: function () { G.WTS_perfkit.nodal(TITLE, 1, [{ id: 'wp_gor', label: 'Producing GOR', value: +_last.gorTotal.toPrecision(5) }]); } }],
+            more: function () {
+                var any = false; for (var k = 1; k <= NB; k++) ['bid', 'bpo', 'bto', 'bps', 'bsg'].forEach(function (x) { var e = _byId('sq_' + x + k); if (e && e.value !== '') any = true; });
+                return [{ label: 'Example', hint: 'four bottles', run: _example }, { label: 'Clear the bottles', why: any ? null : 'No bottle is entered', run: function () { _write('The bottles are cleared.', _bottleVals([]), 'There is no bottle to clear'); _tab('bottles'); } }];
+            }
+        }
+    };
+    function _bottleVals(l) { var v = {}; for (var k = 1; k <= NB; k++) { var d = l[k - 1] || ['', k <= 2 ? 'oil' : 'gas', '', '', '', '']; B_K.forEach(function (x, c) { v['sq_' + x + k] = d[c]; }); } return v; }
+    function _write(t, v, none) { return (G.WTS_gridPaste ? G.WTS_gridPaste.write : G.WTS_perfkit.change)(t, v, none); }
+    function _example() {
+        _write('Example: a separator with four bottles. Your values came out of the fields.', Object.assign({ sq_psep: 500, sq_tsep: 100, sq_api: 40, sq_qg: 5000, sq_qo: 2000, sq_basis: 'sep', sq_mtype: 'dp', sq_sgf: 0.7, sq_sgl: '', sq_co2: 2, sq_h2s: 0, sq_n2: 0.5, sq_zf: '', sq_zl: '', sq_shrm: 'standing', sq_shr: 0.9, sq_tolo: 5, sq_tols: 5, sq_told: 2 }, _bottleVals(DEF_B)), 'The example stands there already');
+    }
 
     G.WTS_calcRegistry = G.WTS_calcRegistry || {};
     G.WTS_calcRegistry.sepqc = {

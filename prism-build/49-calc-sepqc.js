@@ -410,12 +410,13 @@
         };
     }
 
+    var _last = null;      // the result on the page: answers and error list read it
     function _calcImpl() {
         var root = _byId('sq_root'), res = _byId('sq_res');
         if (!root) return null;
         var ins = root.querySelectorAll ? root.querySelectorAll('input,select') : [];
         for (var i = 0; i < ins.length; i++) if (ins[i].classList) ins[i].classList.remove('input-err');
-        var r = compute(_readInputs());
+        var r = compute(_readInputs()); _last = r;
         G.WTS_state = G.WTS_state || {};
         if (!r.ok) {
             G.WTS_state.sepqc = { ok: false, errors: r.errors.slice(), ts: Date.now() };
@@ -437,7 +438,7 @@
         };
         if (res) { res.innerHTML = _resultsHtml(r); res.setAttribute('data-done', '1'); }
         // 5.0 (L2): the rate-uncertainty box sits beside the results (#sq_unc), so the result tables above are unchanged
-        var unc = _byId('sq_unc'); if (unc) unc.innerHTML = _uncHtml(r);
+        var unc = _byId('sq_unc'); if (unc) unc.innerHTML = _uncHtml(r); if (res) _onTabs(r, res, unc);
         return r;
     }
     G.calcSepQC = function () { return _canon(_calcImpl); };
@@ -637,9 +638,129 @@
                 if (id === 'sq_uaga') G.sepqcGasFromAga3(); else if (id === 'sq_upv') G.sepqcOilFromProving();
             });
         }
+        _mount(root);
         G.calcSepQC();
     }
     G.renderSepQC = render;
+
+    // ── the form of the page (6.6: WTS_pageKit, docs/UI-PLAN.md 5.6) ──
+    // the orifice budget is worked out from the AGA-3 page of the open well: with another well or project it goes
+    if (typeof document !== 'undefined' && document.addEventListener) ['wts:well-changed', 'wts:project-loaded', 'wts:project-new'].forEach(function (n) { document.addEventListener(n, function () { _agaBudget = null; }); });
+    var B_COLS = [{ name: 'Bottle ID', text: true, names: ['id', 'bottle', 'bottle no', 'sample', 'sample id', 'cylinder', 'serial', 'serial no'] }, { name: 'Type', list: { oil: /^((sep(arator|\.)?|stock[ -]?tank)[ -]+)?(o$|oil|liq|cond|crude)/i, gas: /^(sep(arator|\.)?[ -]+)?(g$|gas|vapou?r)/i }, names: ['kind', 'phase', 'fluid', 'sample type'], guess: function (r, x) { return x ? (x[4] != null && x[5] == null ? 'oil' : x[5] != null && x[4] == null ? 'gas' : null) : r < 2 ? 'oil' : 'gas'; } },
+        { name: 'Opening pressure', cat: 'pressureG', names: ['opening p', 'open p', 'p open', 'opening press', 'pressure opening'] }, { name: 'Opening temperature', cat: 'temperature', names: ['opening t', 'open t', 't open', 'opening temp'] },
+        { name: 'Saturation pressure', cat: 'pressureG', names: ['sat p', 'saturation p', 'psat', 'lab saturation p at sep t', 'bubble point', 'bubble point pressure', 'pb'] }, { name: 'Gas gravity', cat: 'sg', names: ['sg', 'gravity', 'lab gas gravity', 'gas sg'] }];
+    var B_K = ['bid', 'bk', 'bpo', 'bto', 'bps', 'bsg'], PASTE = null;
+    function _frame() { return G.WTS_pageKit && G.WTS_pageKit.get ? G.WTS_pageKit.get('sepqc') : null; }
+    function _tab(t) { var F = _frame(); if (F) F.tab(t); }
+    var RULES = { sq_psep: ['Separator pressure', 0, 15000], sq_tsep: ['Separator temperature', -20, 350], sq_api: ['Oil gravity', 5, 90], sq_qg: ['Field gas rate', 0, Infinity, '', { above: true }], sq_qo: ['Oil rate', 0, Infinity, '', { above: true }], sq_sgf: ['Field gas gravity', 0.55, 2], sq_sgl: ['Laboratory gas gravity', 0.55, 2, '', { blank: true }],
+        sq_co2: ['Laboratory CO2', 0, 99.99, 'mol %'], sq_h2s: ['Laboratory H2S', 0, 99.99, 'mol %'], sq_n2: ['Laboratory N2', 0, 99.99, 'mol %'], sq_zf: ['Field Z-factor', 0.2, 2, '', { above: true, blank: true }], sq_zl: ['Laboratory Z-factor', 0.2, 2, '', { above: true, blank: true }], sq_shr: ['Shrinkage factor', 0.3, 1, '', { above: true }],
+        sq_tolo: ['Opening-pressure limit', 0, 50, '%', { above: true }], sq_tols: ['Saturation-pressure limit', 0, 50, '%', { above: true }], sq_told: ['Limit for duplicates', 0, 50, '%', { above: true }], sq_mpprev: ['Oil bias', -Infinity, Infinity, '%', { blank: true }], sq_mpdays: ['Days since that verification', 0, Infinity, '', { above: true, blank: true }],
+        sq_btm: ['Meter base temperature', -459.67, Infinity], sq_btl: ['Laboratory standard temperature', -459.67, Infinity], sq_bpm: ['Meter base pressure', 0, Infinity, '', { above: true }], sq_bpl: ['Laboratory standard pressure', 0, Infinity, '', { above: true }] };
+    var NAMES = { sq_ugas: 'Gas rate U95', sq_uoil: 'Oil rate U95', sq_uw: 'U95 of the separator water rate', sq_mpu: 'U95 of the multiphase meter', sq_mpo: 'Oil rate of the multiphase meter', sq_mpg: 'Gas rate of the multiphase meter', sq_mpw: 'Water rate of the multiphase meter', sq_sqw: 'Water rate of the separator' };
+    function _rules(e) {
+        var m = /^sq_b(po|to|ps|sg)(\d)$/.exec(e.id); if (m) return [{ po: 'Opening pressure', to: 'Opening temperature', ps: 'Saturation pressure', sg: 'Gas gravity' }[m[1]] + ' of bottle ' + m[2]].concat(m[1] === 'to' ? [-20, 350] : m[1] === 'sg' ? [0.55, 2] : [0, 15000], ['', { blank: true }]);
+        if (/^sq_(ugas|uoil|uw|mpu|ua_)/.test(e.id)) return [NAMES[e.id] || 'U95 of ' + e.closest('.fg-item').querySelector('label').textContent.replace(/\s*\(.*$/, ''), 0, Infinity, '%']; if (NAMES[e.id]) return [NAMES[e.id], 0, Infinity, '', { blank: true }]; return RULES[e.id];
+    }
+    function _answers() {
+        var r = _last && _last.ok ? _last : null, n = r ? r.bottles.length : 0, ok = r ? r.bottles.filter(function (b) { return b.verdict === 'ok'; }).length : 0;
+        return [{ label: 'Gas rate, corrected', value: r ? _u(r.qGasCorr, 'gasRateSmall', 1, 'MSCFD', 0) : '—', open: 'rates', title: 'Gas rate with the gravity and Z of the laboratory' },
+            { label: 'Correction', value: r ? (r.gasCorrPct >= 0 ? '+' : '') + _fmt(r.gasCorrPct, 2) + ' %' : '—', st: r && Math.abs(r.gasCorrPct) > 2 ? 'warn' : null, open: 'rates', title: 'Corrected gas rate against the field rate' },
+            { label: 'GOR, corrected', value: r ? _u(r.gorSTCorr, 'gor', 0, 'scf/STB', 1) : '—', open: 'rates', title: 'Stock-tank GOR with the corrected gas rate' },
+            { label: 'Recombine at', value: r ? _u(r.gorSepCorr, 'gor', 0, 'scf/sep bbl', 1) : '—', open: 'rates', title: 'Recombination GOR for the laboratory: separator gas per volume of separator liquid' },
+            { label: 'Bottles', value: r ? (n ? ok + ' of ' + n + ' good' : 'none entered') : '—', st: r && n ? _bottleState(r) : null, open: 'bottles', title: 'Sample bottles that pass every check' }];
+    }
+    // Which tab a line belongs to, said before the frame sorts the lines. The gas rate has one check among those of the bottles, and the box of the
+    // uncertainties holds two subjects: each line stands on its own tab, in the report they stay where they were.
+    function _bottleState(r) { var l = r.checks.filter(function (c) { return !GASRATE.test(c.text); }).map(function (c) { return c.level; }); return l.indexOf('bad') >= 0 ? 'bad' : l.indexOf('warn') >= 0 ? 'warn' : 'ok'; }
+    var GASRATE = /^Laboratory gravity and Z change/;
+    function _onTabs(r, res, unc) {
+        if (!_frame() || !res.querySelectorAll) return; var MK = /^[✓⚠✗]\s*/, P = G.WTS_gridPaste;
+        if (P && unc) [].forEach.call(unc.querySelectorAll('.rbox>div'), function (d) { if (/^⚠ Screening estimate/.test(d.textContent)) P.aside(d, 'Screening estimate, provisional'); });      // a note that always stands there is no warning
+        [].forEach.call(res.querySelectorAll('.rbox>div'), function (d) { var t = d.textContent.replace(MK, ''); if (GASRATE.test(t) || (/^No check failed; review/.test(t) && _bottleState(r) === 'ok')) d.__tab = 'rates'; if (P && /^No check failed; review/.test(t)) P.aside(d); });      // the lines it speaks of stand there
+        var b = unc && unc.querySelector('.rbox'), mp = false, h = null, first = null; if (!b) return;
+        [].slice.call(b.children).forEach(function (x, i) {
+            var t = x.textContent; if (i && x.classList.contains('rbox-title')) { mp = true; h = x; } if (/^Meter → laboratory/.test(t) || /^[✓⚠✗] Meter and laboratory standard conditions/.test(t)) mp = true; if (mp && !first) first = x;
+            if (MK.test(t)) x.__tab = mp ? 'mpfm' : 'unc'; else x.setAttribute('data-wts-pane', mp ? 'mpfm' : 'unc');
+        });
+        if (h) return; [['rbox-title', 'Multiphase Meter vs Separator'], ['pgk-wait', 'No rate of the multiphase meter is entered. With one, its bias and |En| against the separator stand here.']].forEach(function (x) { var d = document.createElement('div'); d.className = x[0] + ' rp-skip'; d.textContent = x[1]; d.setAttribute('data-wts-pane', 'mpfm'); b.insertBefore(d, first); });
+    }
+    // a gas bottle that failed: its gravity still counts in the mean
+    function _failedGas() { var r = _last && _last.ok ? _last : null; return r && r.sgLabSrc === 'bottles' ? r.bottles.filter(function (b) { return b.kind === 'gas' && b.verdict === 'bad' && _fin(b.sg); }) : []; }
+    var STILL = 'its gravity still counts in the mean of the gas bottles. Empty the cell, or type the gravity under Rates and GOR.';
+    function _more() {
+        var l = _failedGas(), n = l.map(function (b) { return b.row; }).join(' and '); if (!l.length) return [];
+        return [{ st: 'warn', tab: 'bottles', text: 'Bottle ' + n + ' failed, but ' + (l.length > 1 ? STILL.replace('its gravity still counts', 'their gravities still count').replace('the cell', 'the cells') : STILL) }, { st: 'warn', tab: 'rates', text: 'Laboratory gravity: bottle ' + n + ' failed, but still counts in the mean. Type the gravity here, or empty ' + (l.length > 1 ? 'the cells' : 'the cell') + ' on Sample bottles.' }];
+    }
+    function _after(F) {
+        var bad = _failedGas().map(function (b) { return String(b.row); }), P = G.WTS_gridPaste; if (P) { P.lists(F.root, LISTS); P.wrong(F); }
+        [].forEach.call(_byId('sq_res').querySelectorAll('table.dtable tr'), function (tr) { [].forEach.call(tr.cells, function (c, i) { c.style.paddingLeft = c.style.paddingRight = '5px'; if (i === 1 && c.textContent.length <= 12) c.style.whiteSpace = 'nowrap'; if (c.textContent === '✗' && tr.cells.length === 10) c.title = 'Do not send this bottle.' + (bad.indexOf(tr.cells[0].textContent) >= 0 ? ' Its' + STILL.slice(3) : ''); }); });
+        [].forEach.call(_byId('sq_res').querySelectorAll('.val-error li'), function (l, k) { l.setAttribute('data-k', (_last && _last.keys && _last.keys[k]) || ''); });
+    }
+    // the two uncertainties of other pages: worked out by the functions the old buttons called; Undo brings the number and the budget of before back
+    function _fromPage(fn, id) {
+        var K = G.WTS_perfkit, was = K.vals([id]), b = _agaBudget, ok = G[fn](), m = _byId('sq_umsg'), t = m ? m.textContent : ''; if (!ok) { G.WTS_ui.done(t); return; }
+        _tab('unc'); var back = function () { _agaBudget = b; K.put(was); }; if (G.WTS_gridPaste) G.WTS_gridPaste.offer(t, back); else G.WTS_ui.done(t, { undo: back });
+    }
+    var LISTS = { sq_basis: 76, sq_mtype: 70, sq_shrm: 48 };
+    var IN = { rates: '356px', bottles: '560px', unc: '380px', mpfm: '420px' };
+    function _wide(t, F) { var io = F.out && F.out.parentNode; if (io && io.style) { io.style.setProperty('--wts-in', IN[t] || IN.rates); if (G.WTS_ui && G.WTS_ui.refit) G.WTS_ui.refit(); } }
+    function _mount(root) {
+        var K = G.WTS_pageKit, P = G.WTS_gridPaste, T = G.WTS_takeFrom; if (!K || !root || !root.querySelector) return; var t = _byId('sq_bottles'); if (t) t.setAttribute('data-no-stack', '');      // one line per bottle on the phone too: it slides in its box
+        K.pasteGrid(t, { what: 'bottles', down: true }); if (P) root.insertAdjacentHTML('beforeend', P.box('sq', 'Sample bottles from a table', 'One row per bottle: ID, type (oil or gas), opening pressure, opening temperature, saturation pressure, gas gravity. A heading may name the columns in any order and give their units (<b>Opening pressure (bar)</b>); without units the numbers are read in the units of the table. Up to ' + NB + ' bottles; they take the place of those that stand there.'));
+        var bx = _byId('sq_pastebox'), F = K.mount('sepqc', root, FORM); if (!F) { if (bx) bx.remove(); return; } if (bx) { bx.firstChild.setAttribute('data-help', 'bottles'); root.appendChild(bx); } _wide(F.panes ? F.panes.id() : 'rates', F);
+        PASTE = P ? P.mount({ id: 'sq', table: t, cols: B_COLS, max: NB, what: ['bottle', 'bottles'], ids: function (r, c) { return 'sq_' + B_K[c] + (r + 1); }, done: function () { _tab('bottles'); } }) : null;
+        F.rows[0].b.style.display = 'none';                         // "+ Bottle" stands in the bar
+        [].forEach.call(t.querySelectorAll('.pgk-name'), function (c) { c.classList.remove('pgk-name'); c.style.width = '92px'; }); for (var k = 1; k <= NB; k++) { var y = _byId('sq_bid' + k), z = _byId('sq_bk' + k); if (y) y.style.minWidth = '84px'; if (z) z.style.minWidth = '66px'; ['bpo', 'bps'].forEach(function (n) { var e = _byId('sq_' + n + k); if (e) e.style.minWidth = '80px'; }); }
+        for (k = 1; k <= NB; k++) { var g = _byId('sq_bsg' + k); if (g) g.title = 'Counts in the mean of the gas bottles as long as it stands here, also when the bottle is ✗'; }
+        var x = _byId('sq_umsg'), w = x && x.closest('.wts-fold'); if (w) { w.setAttribute('data-wts-pane', 'unc'); if (F.panes) F.panes.refresh(); }
+        if (T) {
+            var aga = function () { return K.saved('aga3').a_pD != null; }, pv = function () { var q = G.WTS_state && G.WTS_state.uncert && G.WTS_state.uncert.proving; return !!(q && q.ok); };
+            T.register({ id: 'sepqc_agaU', label: 'AGA-3 Gas Metering, uncertainty', hint: 'for Gas rate U95', to: ['sepqc'], ready: function () { return aga() ? { ok: true } : { ok: false, why: 'Nothing entered there yet' }; }, run: function () { _fromPage('sepqcGasFromAga3', 'sq_ugas'); } });
+            T.register({ id: 'sepqc_pvU', label: 'Meter Proving & NSV, uncertainty', hint: 'for Oil rate U95', to: ['sepqc'], ready: function () { return pv() ? { ok: true } : { ok: false, why: 'Open that page once: it has no budget yet' }; }, run: function () { _fromPage('sepqcOilFromProving', 'sq_uoil'); } });
+        }
+        root.addEventListener('click', function (e) {              // a line of the error list leads to its own field, also on another tab
+            var l = e.target && e.target.closest ? e.target.closest('.val-error li') : null, k = l && l.getAttribute('data-k'); if (!k) return; var q = /^b(\d+)$/.exec(k), y = q ? ['bpo', 'bto', 'bps', 'bsg'].map(function (z) { return _byId('sq_' + z + q[1]); }).filter(function (z) { return z && z.classList.contains('input-err'); })[0] || _byId('sq_bpo' + q[1]) : _byId(IDS[k]); if (!y) return;
+            e.stopPropagation(); G.WTS_panes.reveal(y, { focus: true, ring: true });
+        }, true);
+    }
+    var _saved = function (r, has, more) { return function () { var f = G.WTS_pageKit.saved(r), s = G.WTS_state && G.WTS_state[r]; return f[has] == null ? null : Object.assign({}, f, s && s.ok ? more(s) : {}); }; };
+    var FORM = {
+        res: ['sq_res', 'sq_unc'], width: IN.rates, out: '420px', start: 'rates', onTab: function (t, F) { _wide(t, F); },
+        tabs: [{ id: 'rates', label: 'Rates and GOR' }, { id: 'bottles', label: 'Sample bottles' }, { id: 'unc', label: 'Uncertainty' }, { id: 'mpfm', label: 'Multiphase meter' }],
+        answers: _answers, rules: _rules, checks: _more, after: _after,
+        left: [{ tab: 'rates', head: 'Separator', cols: 2, ids: ['sq_psep', 'sq_tsep', 'sq_qg', 'sq_qo', 'sq_basis', 'sq_api'] }, { tab: 'rates', head: 'Gas gravity', cols: 2, ids: ['sq_mtype', 'sq_sgf', 'sq_sgl'] }, { tab: 'rates', head: 'Shrinkage', cols: 2, ids: ['sq_shrm', 'sq_shr'] },
+            { tab: 'rates', fold: 'Laboratory gas and Z', key: 'lab', cols: 2, ids: ['sq_co2', 'sq_h2s', 'sq_n2', 'sq_zf', 'sq_zl'], mark: ['sq_zf', 'sq_zl'] },
+            { tab: 'bottles', card: 'Sample Bottles', add: 'Bottle', note: 'What a bottle needs' }, { tab: 'bottles', head: 'Limits', cols: 2, ids: ['sq_tolo', 'sq_tols', 'sq_told'], box: true },
+            { tab: 'unc', head: 'Rates', cols: 2, ids: ['sq_ugas', 'sq_uoil'], box: true }, { tab: 'unc', head: 'Inputs of the orifice budget (U95 %)', cols: 2, ids: ['sq_ua_cd', 'sq_ua_y', 'sq_ua_d', 'sq_ua_dd', 'sq_ua_dp', 'sq_ua_p', 'sq_ua_t', 'sq_ua_g', 'sq_ua_z'] },
+            { tab: 'mpfm', head: 'Multiphase meter', cols: 2, ids: ['sq_mpo', 'sq_mpg', 'sq_mpw', 'sq_mpu'], box: true }, { tab: 'mpfm', head: 'Water of the separator', cols: 2, ids: ['sq_sqw', 'sq_uw'] }, { tab: 'mpfm', head: 'Previous verification', cols: 2, ids: ['sq_mpprev', 'sq_mpdays'] },
+            { tab: 'mpfm', head: 'Standard conditions', cols: 2, ids: ['sq_btm', 'sq_bpm', 'sq_btl', 'sq_bpl'] }],
+        short: { sq_api: 'Oil gravity', sq_basis: 'Oil rate at', sq_sgf: 'Field gravity of the meter', sq_sgl: 'Laboratory gravity', sq_mtype: 'Gas meter', sq_co2: 'CO2 (mol %)', sq_h2s: 'H2S (mol %)', sq_n2: 'N2 (mol %)', sq_zf: 'Field Z-factor', sq_zl: 'Laboratory Z-factor', sq_shrm: 'Source', sq_shr: 'Typed shrinkage factor',
+            sq_tolo: 'Opening pressure', sq_tols: 'Saturation pressure', sq_told: 'Between duplicates', sq_ugas: 'Gas rate U95', sq_uoil: 'Oil rate U95', sq_mpo: 'Oil rate', sq_mpg: 'Gas rate', sq_mpw: 'Water rate', sq_mpu: 'Its U95', sq_sqw: 'Water rate', sq_uw: 'Its U95', sq_mpprev: 'Oil bias then', sq_mpdays: 'Days since then',
+            sq_btm: 'Meter: base temperature', sq_bpm: 'Meter: base pressure', sq_btl: 'Laboratory: temperature', sq_bpl: 'Laboratory: pressure' },
+        gate: [{ ids: ['sq_shr'], on: function () { return _str('sq_shrm') === 'user'; }, why: 'Counts only with the source “Typed value”' }, { ids: ['sq_sqw', 'sq_uw'], on: function () { return isFinite(_num('sq_mpw')); }, why: 'Counts only with a water rate of the multiphase meter' }, { ids: ['sq_mpdays'], on: function () { return isFinite(_num('sq_mpprev')); }, why: 'Counts only with the oil bias of the previous verification' }],
+        right: { rates: ['Gas Rate Re', 'Shrinkage and GOR', { box: 'Recombination', wide: true }, { box: 'Method and limits', wide: true }], bottles: [{ box: 'Sample Validity', wide: true }, '-', '-', { box: 'Method and limits', wide: true }], unc: [{ box: 'Rate Uncertainty', wide: true }], mpfm: [{ box: 'Rate Uncertainty', wide: true }] },
+        tables: [{ box: 'Sample Validity', cols: [1, 2, 3, 5, 6, 7, 9] }],
+        fold: [['About these uncertainties', 'Rate Uncertainty and Meter']],
+        bar: {
+            tools: [{ id: 'sq_addb', label: '+ Bottle', title: 'One more row for a sample bottle', run: function (F) { _tab('bottles'); if (F.rows[0].b.disabled) { G.WTS_ui.done('The table is full: ' + NB + ' bottles'); return; } F.rows[0].b.click(); } }],
+            imp: function () { return [{ label: 'Paste a table…', hint: 'sample bottles', run: function () { if (PASTE) PASTE.open(); } }, { label: 'From a file…', hint: 'sample bottles, .csv', run: function () { if (PASTE) PASTE.open(true); } }]; },
+            take: {
+                aga3: { label: 'AGA-3 Gas Metering', hint: 'gas rate, gravity, separator', why: 'Nothing entered there yet', done: function () { _tab('rates'); }, get: _saved('aga3', 'a_pD', function (s) { return { q: s.gas_mscfd }; }), map: { sq_qg: 'q', sq_psep: 'a_Ps', sq_tsep: 'a_Tf', sq_sgf: 'a_SG' } },
+                oilgas: { label: 'Oil & Gas Rate', hint: 'rates, gravity, separator', why: 'Nothing entered there yet', done: function () { _tab('rates'); }, get: _saved('oilgas', 'og_int', function (s) { return { qg: s.gas_mscfd, qo: s.oil_stbd, st: 'st' }; }), map: { sq_qg: 'qg', sq_qo: 'qo', sq_basis: 'st', sq_psep: 'og_sp', sq_tsep: 'og_gt', sq_sgf: 'og_gg' } },
+                sheet: { sq_qg: 'gasM', sq_qo: 'oil', sq_basis: function (g) { return g.oil == null ? null : 'st'; }, sq_psep: 'psep', sq_tsep: 'tsep' }
+            },
+            send: [{ label: 'Nodal Analysis', hint: 'total GOR', why: function () { return _last && _last.ok ? '' : 'No result yet'; }, run: function () { G.WTS_perfkit.nodal(TITLE, 1, [{ id: 'wp_gor', label: 'Producing GOR', value: +_last.gorTotal.toPrecision(5) }]); } }],
+            more: function () {
+                var any = false; for (var k = 1; k <= NB; k++) ['bid', 'bpo', 'bto', 'bps', 'bsg'].forEach(function (x) { var e = _byId('sq_' + x + k); if (e && e.value !== '') any = true; });
+                return [{ label: 'Example', hint: 'four bottles', run: _example }, { label: 'Clear the bottles', why: any ? null : 'No bottle is entered', run: function () { _write('The bottles are cleared.', _bottleVals([]), 'There is no bottle to clear'); _tab('bottles'); } }];
+            }
+        }
+    };
+    function _bottleVals(l) { var v = {}; for (var k = 1; k <= NB; k++) { var d = l[k - 1] || ['', k <= 2 ? 'oil' : 'gas', '', '', '', '']; B_K.forEach(function (x, c) { v['sq_' + x + k] = d[c]; }); } return v; }
+    function _write(t, v, none) { return (G.WTS_gridPaste ? G.WTS_gridPaste.write : G.WTS_perfkit.change)(t, v, none); }
+    function _example() {
+        _write('Example: a separator with four bottles. Your values came out of the fields.', Object.assign({ sq_psep: 500, sq_tsep: 100, sq_api: 40, sq_qg: 5000, sq_qo: 2000, sq_basis: 'sep', sq_mtype: 'dp', sq_sgf: 0.7, sq_sgl: '', sq_co2: 2, sq_h2s: 0, sq_n2: 0.5, sq_zf: '', sq_zl: '', sq_shrm: 'standing', sq_shr: 0.9, sq_tolo: 5, sq_tols: 5, sq_told: 2 }, _bottleVals(DEF_B)), 'The example stands there already');
+    }
 
     G.WTS_calcRegistry = G.WTS_calcRegistry || {};
     G.WTS_calcRegistry.sepqc = {

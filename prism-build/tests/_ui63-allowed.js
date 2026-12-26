@@ -38,6 +38,16 @@ module.exports = [
   { route: 'cheminj', at: /^(fingerprint|run\.(outputs|run))$/, reason: 'fingerprint and hashes follow that sentence; every number and every other text is compared in the model, the tables and the JSON', section: '3.17' },
   { route: 'project', at: /^project\./, text: /blocked-in ([MDT]EG|[mdt]eg) rises/, reason: 'the same sentence in the saved results', section: '3.17' },
   // ── end lane F1 ──
+  // ── orifice, mcfshr, solgor, oilgas, proving, sepqc (lane M1 of 6.6) ──
+  { route: 'orifice', at: /^page\./, reason: 'what stands on the page is the new form itself: groups of fields, short plate table beside the chart, a button per plate', section: '5.1' },
+  { route: 'orifice', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the chart of the report has the size it has on the page, which is the height left on the screen (it was 600 x 320)', section: '3.10, 5.1' },
+  { route: 'orifice', at: /^run\.shown$/, reason: 'the hash of the text with the size of the chart in it (line above); inputs, results and methods have equal hashes', section: '3.10, 5.1' },
+  { route: 'solgor', at: /^page\./, reason: 'what stands on the page is the new form itself: three groups of fields, the correlations as a fold', section: '5.1' },
+  { route: 'oilgas', at: /^page\./, reason: 'what stands on the page is the new form itself: the readings first, the values set once per test last', section: '5.1' },
+  { route: 'mcfshr', at: /^page\./, reason: 'what stands on the page is the new form itself: MCF and shrinkage first, the definitions as a fold', section: '5.1' },
+  { route: 'proving', at: /^page\./, reason: 'what stands on the page is the new form itself: four tabs, the runs that are used, six columns of the run table first', section: '5.1' },
+  { route: 'sepqc', at: /^page\./, reason: 'what stands on the page is the new form itself: four tabs, seven columns of the bottle checks first, the uncertainty and the multiphase meter apart', section: '5.1' },
+  // ── end M1 ──
   // ── wellperf (lane C1) ──
   // The report holds the inputs of the whole well since 6.5 and no longer only those of the step that was open: tests/_ui63-cases.js reads the old page step by
   // step and compares every heading with all its lines. What is left:
