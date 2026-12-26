@@ -58,11 +58,11 @@ module.exports = [
     const m0 = app.win.PRiSM.mode; app.win.PRiSM.mode = 'dfit'; app.win.PRiSM_gotoStep(2); assert.strictEqual(H.resolve().key, 'prism:dfit-isip', 'DFIT ② is not step ② of the pressure test'); app.win.PRiSM_gotoStep(1); assert.strictEqual(H.resolve().key, 'prism:dfit-data'); app.win.PRiSM_gotoStep(3); assert.strictEqual(H.resolve().key, 'prism:dfit-closure'); app.win.PRiSM.mode = m0;
     app.hook.nav('bottomsup'); app.flush(50);
     assert.strictEqual(H.resolve().key, 'bottomsup');
-    const root = app.find('#pgBody .cols-2'), c = app.el('circ_root'), f = app.el('circ_on');
-    c.setAttribute('data-help', 'circ'); root.setAttribute('data-help', 'nothing-of-that-name');
+    const F6 = app.win.WTS_pageKit.get('bottomsup'), f = app.el('circ_on');      // 6.6: tabs of the page name the topics
+    app.el('bu_q').closest('.card').setAttribute('data-help', 'nothing-of-that-name'); F6.tab('circ'); app.flush(50);
     app.click(f); const r = H.resolve();
     assert.strictEqual(r.key, 'bottomsup:circ', 'the pane of the field'); assert.strictEqual(r.field, 'circ_on');
-    app.click('bu_q'); assert.strictEqual(H.resolve().key, 'bottomsup', 'a key without a topic: one level up, never an empty panel');
+    F6.tab('quick'); app.click('bu_q'); assert.strictEqual(H.resolve().key, 'bottomsup', 'a key without a topic: one level up, never an empty panel');
     const dl = D.createElement('div'); dl.setAttribute('role', 'dialog'); dl.setAttribute('data-help', 'start:reports'); D.body.appendChild(dl);
     assert.strictEqual(H.resolve().key, 'start:reports', 'a dialog on top wins'); dl.remove();
     app.click('wtsSetBtn'); app.flush(50); assert.strictEqual(H.resolve().key, 'start:settings');
@@ -206,10 +206,11 @@ module.exports = [
     const at4 = D.topic(); assert.strictEqual(at4, 'wellperf:gaslift'); up(); assert.strictEqual(D.topic(), 'wellperf'); app.click(app.find('#wp_steps [data-step="6"]')); app.flush(100); assert.strictEqual(D.topic(), 'wellperf:match');
     app.click(app.find('#wp_steps [data-step="1"]')); app.flush(100); assert.strictEqual(D.topic(), 'wellperf', 'step 1 opens the quick start'); assert.strictEqual(D.secs('wellperf')[0].id, 'quick'); assert.strictEqual(D.secs('wellperf:pvt')[0].id, 'quick');
     app.hook.nav('bottomsup'); app.flush(100); assert.strictEqual(D.topic(), 'bottomsup:time');
+    const F6 = app.win.WTS_pageKit.get('bottomsup'); F6.tab('circ'); app.flush(50);      // 6.6: the card stands on two tabs of the page
     app.click('circ_on'); app.flush(50); assert.strictEqual(D.topic(), 'bottomsup:circ'); app.click('circ_rho'); app.flush(50);
     const lit = app.findAll('#help_dock .is-lit'); assert.ok(lit.length === 1 && lit[0].getAttribute('data-help-f') === 'circ_rho', lit.length + ' lit');
-    app.click(app.findAll('#circ_root [role=tab]')[1]); app.flush(50); assert.strictEqual(D.topic(), 'bottomsup:circ');
-    app.click('bu_vol'); app.flush(50); assert.strictEqual(D.topic(), 'bottomsup:time'); app.click(app.find('#help_dock [data-help-go=casing]')); assert.strictEqual(D.topic(), 'casing'); app.flush(50); assert.strictEqual(D.topic(), 'casing');
+    F6.tab('trip'); app.flush(50); assert.strictEqual(D.topic(), 'bottomsup:circ');
+    F6.tab('quick'); app.click('bu_vol'); app.flush(50); assert.strictEqual(D.topic(), 'bottomsup:time'); app.click(app.find('#help_dock [data-help-go=casing]')); assert.strictEqual(D.topic(), 'casing'); app.flush(50); assert.strictEqual(D.topic(), 'casing');
     app.click('bu_q'); app.flush(50); assert.strictEqual(D.topic(), 'bottomsup:time', 'a press in a field of the page');
   } },
   { name: 'HD15 F1 over the well menu; from the bottom where no room is beside a drawer or a dialog; the button one level up keeps its arrow', wp: WP, opts: { viewport: { width: 820, height: 1180 } }, run(app, assert) {

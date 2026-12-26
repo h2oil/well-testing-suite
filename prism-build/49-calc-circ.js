@@ -90,7 +90,7 @@
     function _ok(t) { return '<div style="color:var(--green)">✓ ' + t + '</div>'; }
     function _warn(t) { return '<div style="color:var(--yellow)">⚠ ' + t + '</div>'; }
     function _bad(t) { return '<div style="color:var(--red)">✗ ' + t + '</div>'; }
-    function _note(t) { return '<div style="margin-top:10px;font-size:12px;color:var(--text2)"><b>Notes</b> ' + t + '</div>'; }
+    function _note(t) { return '<section class="wts-fold"><button type="button" class="wts-fold-b"><span class="wts-fold-t">Method and limits</span><span class="wts-fold-v"></span></button><div class="wts-fold-p"><div style="font-size:12px;color:var(--text2)"><b>Notes</b> ' + t + '</div></div></section>'; }
     function _tbl(head, rows) {
         return '<div style="overflow-x:auto;max-width:100%"><table class="dtable"><thead><tr>' + head.map(function (h) { return '<th>' + h + '</th>'; }).join('') +
             '</tr></thead><tbody>' + rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') +
@@ -136,81 +136,76 @@
         var e = root.querySelector('#circ_' + c + i + (c === 's' ? '_tub' : '_cas'));
         if (e && e.options.length < 2) e.innerHTML = _opts(_tubOpts(c === 's' ? 'string' : 'hole'), '');
     }
+    // 6.6: the card has its two sides (inputs, results) and stands on the tabs Circulate and Trip of the page; its sections are lines of two tables. Every field keeps its
+    // label (read out and printed) and its old place in the report (WTS_rpOrder in form())
     function _html() {
-        var s = '', h = '';
+        var s = '', h = '', n = function (i) { return '<span class="circ-n" aria-hidden="true">' + i + '</span>'; };
         for (var i = 1; i <= NROW; i++) {
-            var sec = function (k) { return i > NOLD ? '<div class="circ-sec rp-skip" data-circ-row="' + k + i + '" style="margin-top:8px;display:none">' : '<div class="circ-sec" style="margin-top:8px">'; };
-            s += sec('s') + '<div style="font-size:12px;font-weight:600;color:var(--text2)">String section ' + i + (i === 1 ? ' (from surface)' : ' (below the one above; blank = none)') + '</div><div class="fg">' +
+            var sec = function (k) { return '<div class="circ-sec' + (i > NOLD ? ' rp-skip' : '') + '" data-circ-row="' + k + i + '"' + (i > NOLD ? ' style="display:none"' : '') + ' role="group" aria-label="' + (k === 's' ? 'String section ' : 'Hole or casing section ') + i + (i === 1 ? ', from surface' : ', below the one above') + '">' + n(i) + '<div class="fg">'; };
+            s += sec('s') +
                 _sel('circ_s' + i + '_tub', 'Size', i > NOLD ? NOSIZE : _tubOpts('string'), '') +
                 _fg('circ_s' + i + '_md', 'Bottom MD (ft)', i === 1 ? '10000' : '', ' min="0"') +
                 _fg('circ_s' + i + '_id', 'ID (in)', i === 1 ? '2.992' : '', ' min="0"') +
                 _fg('circ_s' + i + '_od', 'OD (in)', i === 1 ? '3.5' : '', ' min="0"') +
                 _fg('circ_s' + i + '_rough', 'Roughness (in)', i === 1 ? '0.0018' : '', ' min="0"') + '</div></div>';
-            h += sec('h') + '<div style="font-size:12px;font-weight:600;color:var(--text2)">Hole / casing section ' + i + (i === 1 ? ' (from surface)' : ' (below the one above; blank = none)') + '</div><div class="fg">' +
+            h += sec('h') +
                 _sel('circ_h' + i + '_cas', 'Size', i > NOLD ? NOSIZE : _tubOpts('hole'), '') +
                 _fg('circ_h' + i + '_md', 'Bottom MD (ft)', i === 1 ? '10000' : '', ' min="0"') +
                 _fg('circ_h' + i + '_id', 'ID / hole diameter (in)', i === 1 ? '6.276' : '', ' min="0"') +
                 _fg('circ_h' + i + '_rough', 'Roughness (in)', i === 1 ? '0.0018' : '', ' min="0"') + '</div></div>';
         }
+        var head = function (k) { return '<div class="circ-h rp-skip" aria-hidden="true"><span></span><span>' + (k === 's' ? 'String, from surface down' : 'Casing and hole') + '</span><span data-cu="length">Bottom MD</span><span data-cu="lengthSmall">ID</span><span data-cu="lengthSmall">' + (k === 's' ? 'OD' : '') + '</span><span data-cu="lengthSmall">Roughness</span></div>'; };
+        var add = function (k, t) { return '<button type="button" class="wts-b circ-add rp-skip" data-circ-add="' + k + '">+ ' + t + '</button>'; };
         return '' +
-            '<div class="card-title" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">' +
-              '<span>Circulation hydraulics</span>' +
-              '<span class="rp-skip"><label for="circ_on" style="font-size:12px;font-weight:600;cursor:pointer"><input type="checkbox" id="circ_on"> Open</label></span></div>' +
-            '<div id="circ_closed" style="font-size:12px;color:var(--text2)">Pump pressure, BHP and ECD while circulating or reverse circulating the test string, bottoms-up both ways, and surge / swab while tripping. Open to use (' + LABEL + ').</div>' +
-            '<div id="circ_body" style="display:none">' +
-              '<div class="info-bar" style="margin-bottom:10px">Every result on this card is ' + LABEL + ' (engineering screening). Readings are used at their test temperature.</div>' +
-              '<div class="tabs" role="tablist"><button type="button" class="tab-btn active" id="circ_tab1" data-circ-tab="1">① Circulate</button>' +
-                '<button type="button" class="tab-btn" id="circ_tab2" data-circ-tab="2">② Trip (surge / swab)</button></div>' +
-              '<div id="circ_fluid_box"><div class="fg">' +
-                _sel('circ_fluid', 'Fluid', _fluidOpts(), 'newtonian') +
-                _fg('circ_rho', 'Fluid density (ppg)', '10', ' min="0"') +
-                '<div class="fg-item" id="circ_mu_box"><label for="circ_mu">Viscosity (cp)</label><input type="number" id="circ_mu" value="1.5" step="any" min="0"></div>' +
-                '<div class="fg-item" id="circ_pv_box" style="display:none"><label for="circ_pv">Plastic viscosity PV (cp)</label><input type="number" id="circ_pv" value="22" step="any" min="0"></div>' +
-                '<div class="fg-item" id="circ_yp_box" style="display:none"><label for="circ_yp">Yield point YP (dial units)</label><input type="number" id="circ_yp" value="12" step="any" min="0"></div>' +
-              '</div></div>' +
-              // 5.3 review: the tabs switch only their own inputs; the shared geometry and both result boxes stay visible (reports / snapshots)
-              '<div id="circ_geom">' +
-                '<div class="fg">' +
-                  _sel('circ_tvdsrc', 'MD to TVD', [{ v: 'linear', t: 'Linear to the string bottom TVD' }, { v: 'model', t: 'Survey of the Well Performance well model' }, { v: 'schem', t: 'Survey of the well schematic' }], 'linear') +
+            '<div class="card-title wts-vh"><span>Circulation hydraulics</span> <span>Open</span></div>' +      // "Open" was the word at the tick; reports have carried it in this heading since 5.3, so it stays
+            '<div id="circ_closed" class="rp-skip" style="display:none"></div>' +
+            '<div class="wts-pane-off rp-skip" inert aria-hidden="true"><button type="button" id="circ_tab1" data-circ-tab="1" tabindex="-1">Circulate</button><button type="button" id="circ_tab2" data-circ-tab="2" tabindex="-1">Trip</button>' +
+                '<button type="button" id="circ_calc" tabindex="-1">Calculate</button><button type="button" id="circ_scalc" tabindex="-1">Calculate</button><button type="button" id="circ_take" tabindex="-1">Take the strings and survey from Nodal Analysis</button><button type="button" id="circ_take_schem" tabindex="-1">Take the strings from the schematic</button></div>' +
+            '<div id="circ_body"><div class="wts-io">' +
+            '<div class="wts-in" id="circ_in">' +
+              '<div class="card" data-help="drive"><label class="circ-on rp-skip" for="circ_on"><input type="checkbox" id="circ_on"> <span>Include in the report</span> <i>provisional, engineering screening</i></label>' +
+                '<div class="fg wts-line circ-two">' +
+                  '<div data-circ-t="1" class="circ-w">' + _sel('circ_mode', 'Direction', [{ v: 'forward', t: 'Forward (down the string, up the annulus)' }, { v: 'reverse', t: 'Reverse (down the annulus, up the string)' }], 'forward') + '</div>' +
+                  '<div data-circ-t="2" class="circ-w" style="display:none">' + _sel('circ_end', 'String end', [{ v: 'closed', t: 'Closed end' }, { v: 'open', t: 'Open end (inner flow ignored, ASSUMED)' }], 'closed') + '</div>' +
+                  '<div class="circ-w" id="circ_fluid_box">' + _sel('circ_fluid', 'Fluid', _fluidOpts(), 'newtonian') + '</div>' +
+                  '<div data-circ-t="1">' + _fg('circ_q', 'Circulation rate (gpm)', '84', ' min="0"') + '</div>' +
+                  '<div data-circ-t="2" style="display:none">' + _fg('circ_vp', 'Trip speed (ft/min)', '90', ' min="0"') + '</div>' +
+                  _fg('circ_rho', 'Fluid density (ppg)', '10', ' min="0"') +
+                  '<div class="fg-item" id="circ_mu_box"><label for="circ_mu">Viscosity (cp)</label><input type="number" id="circ_mu" value="1.5" step="any" min="0"></div>' +
+                  '<div class="fg-item" id="circ_pv_box" style="display:none"><label for="circ_pv" data-short="Plastic viscosity">Plastic viscosity PV (cp)</label><input type="number" id="circ_pv" value="22" step="any" min="0"></div>' +
+                  '<div class="fg-item" id="circ_yp_box" style="display:none"><label for="circ_yp" data-short="Yield point, dial">Yield point YP (dial units)</label><input type="number" id="circ_yp" value="12" step="any" min="0"></div>' +
+                  _fg('circ_back', 'Back pressure at the outlet (psi)', '0', ' min="0"').replace('<label for="circ_back">', '<label for="circ_back" data-short="Back pressure">') +
+                '</div></div>' +
+              '<div class="card" id="circ_geom" data-help="strings">' +
+                '<div class="circ-tbl">' + head('s') + s + add('s', 'Add string section') + '</div>' +
+                '<div class="circ-tbl">' + head('h') + h + add('h', 'Add hole section') + '</div>' +
+                '<div class="fg wts-line circ-two circ-tvd"><div class="circ-w">' +
+                  _sel('circ_tvdsrc', 'MD to TVD', [{ v: 'linear', t: 'Linear to the string bottom TVD' }, { v: 'model', t: 'Survey of the Well Performance well model' }, { v: 'schem', t: 'Survey of the well schematic' }], 'linear') + '</div>' +
                   _fg('circ_tvd', 'String bottom TVD (ft)', '10000', ' min="0"') +
-                  _fg('circ_back', 'Back pressure at the outlet (psi)', '0', ' min="0"') +
                 '</div>' +
-                '<div id="circ_flow_box" class="rp-skip" style="display:none"><div class="fg">' +
-                  _sel('circ_flow', 'Flow with the string inside', [{ v: '', t: 'Choose' }, { v: 'in', t: 'Through it, the space around it is shut' }, { v: 'host', t: 'The tubing alone' }], '') + '</div>' +
+                '<div id="circ_flow_box" class="rp-skip" style="display:none"><div class="fg wts-line circ-two"><div class="circ-w">' +
+                  _sel('circ_flow', 'Flow with the string inside', [{ v: '', t: 'Choose' }, { v: 'in', t: 'Through it, the space around it is shut' }, { v: 'host', t: 'The tubing alone' }], '') + '</div></div>' +
                   '<div style="font-size:12px;color:var(--text2)">Down the inner string and back up around it is not worked out here.</div></div>' +
-                '<div style="overflow-x:auto;max-width:100%">' + s + h + '</div>' +
-                '<div class="btn-row"><button type="button" class="btn btn-secondary" id="circ_take">Take the strings and survey from the Well Performance well model</button> ' +
-                  '<button type="button" class="btn btn-secondary" id="circ_take_schem">Take the strings from the schematic</button></div>' +
                 '<div id="circ_src" class="rp-skip"></div>' +
                 '<div id="circ_msg" class="rp-skip"></div>' +
                 '<div class="rp-skip" style="display:none"><input type="text" id="circ_inner" value="" aria-hidden="true" tabindex="-1"><input type="text" id="circ_schem" value="" aria-hidden="true" tabindex="-1"></div>' +
               '</div>' +
-              '<div id="circ_t1">' +
-                '<div class="fg">' +
-                  _sel('circ_mode', 'Direction', [{ v: 'forward', t: 'Forward (down the string, up the annulus)' }, { v: 'reverse', t: 'Reverse (down the annulus, up the string)' }], 'forward') +
-                  _fg('circ_q', 'Circulation rate (gpm)', '84', ' min="0"') +
+              '<div class="card" data-help="limits"><div class="fg wts-line circ-two">' +
+                '<div id="circ_t1" data-circ-t="1" class="circ-g">' +
                   _fg('circ_surf', 'Surface-line Δp (psi)', '0', ' min="0"') +
                   _fg('circ_tools', 'Tool Δp (psi)', '0', ' min="0"') +
-                  _fg('circ_frac', 'Fracture EMW at bottom, optional (ppg)', '', ' min="0"') +
+                  _fg('circ_frac', 'Fracture EMW at bottom, optional (ppg)', '', ' min="0" placeholder="optional"').replace('<label for="circ_frac">', '<label for="circ_frac" data-short="Fracture EMW">') +
                 '</div>' +
-                '<div class="btn-row"><button type="button" class="btn btn-primary" id="circ_calc">Calculate</button></div>' +
-              '</div>' +
-              '<div id="circ_t2" style="display:none">' +
-                '<div class="fg">' +
-                  _fg('circ_vp', 'Trip speed (ft/min)', '90', ' min="0"') +
-                  _sel('circ_end', 'String end', [{ v: 'closed', t: 'Closed end' }, { v: 'open', t: 'Open end (inner flow ignored, ASSUMED)' }], 'closed') +
-                  _fg('circ_kc', 'Clinging constant K_c (ASSUMED 0.45)', '0.45', ' min="0" max="1"') +
-                  _fg('circ_pore', 'Pore-pressure EMW, optional (ppg)', '', ' min="0"') +
-                  _fg('circ_tfrac', 'Fracture EMW, optional (ppg)', '', ' min="0"') +
-                '</div>' +
-                '<div style="font-size:12px;color:var(--text2)">The string, hole, fluid, TVD and back pressure are the inputs above.</div>' +
-                '<div class="btn-row"><button type="button" class="btn btn-primary" id="circ_scalc">Calculate</button></div>' +
-              '</div>' +
-              '<div id="circ_results">' +
-                '<div id="circ_res" style="margin-top:12px"></div>' +
-                '<div id="circ_sres" style="margin-top:12px"></div>' +
-              '</div>' +
-            '</div>';
+                '<div id="circ_t2" data-circ-t="2" class="circ-g" style="display:none">' +
+                  _fg('circ_pore', 'Pore-pressure EMW, optional (ppg)', '', ' min="0" placeholder="optional"').replace('<label for="circ_pore">', '<label for="circ_pore" data-short="Pore EMW">') +
+                  _fg('circ_tfrac', 'Fracture EMW, optional (ppg)', '', ' min="0" placeholder="optional"').replace('<label for="circ_tfrac">', '<label for="circ_tfrac" data-short="Fracture EMW">') +
+                  _fg('circ_kc', 'Clinging constant K_c (ASSUMED 0.45)', '0.45', ' min="0" max="1"').replace('<label for="circ_kc">', '<label for="circ_kc" data-short="Clinging const. K_c">') +
+                '</div></div></div>' +
+            '</div>' +
+            '<div class="wts-out" id="circ_results">' +
+              '<div id="circ_res" data-wts-pane="circ" aria-live="off"></div>' +
+              '<div id="circ_sres" data-wts-pane="trip" aria-live="off"></div>' +
+            '</div></div></div>';
     }
 
     // ── reading the card ───────────────────────────────────────────────────────────────────────────────────────────
@@ -478,12 +473,13 @@
         if (!root) return;
         ['s', 'h'].forEach(function (c) {
             for (var used = false, i = NROW; i > NOLD; i--) {
-                used = used || ['md', 'id'].concat(c === 's' ? ['od'] : []).some(function (f) { return _fin(_num('circ_' + c + i + '_' + f)); });
+                used = used || i <= (ADDED[c] || 0) || ['md', 'id'].concat(c === 's' ? ['od'] : []).some(function (f) { return _fin(_num('circ_' + c + i + '_' + f)); });
                 if (used) _fillList(root, c, i);
                 _show(root.querySelector('[data-circ-row="' + c + i + '"]'), used);
             }
         });
         _show(box, !!(k && k.inn.length && !_edited(k)));
+        _lines(root);
         if (!line) return;
         if (k) {
             var ch = _changed(k), md = _key('circ_s', ['md']).reduce(function (a, r) { return _fin(r[0]) ? r[0] : a; }, NaN);
@@ -493,6 +489,16 @@
                 '<div class="btn-row"><button type="button" class="btn btn-secondary" id="circ_vert">Yes, vertical to ' + _u(md, 'length', 0, 'ft', 1) + '</button></div>';
         }
         line.innerHTML = h;
+    }
+    // the lines of the two tables: blank ones are out of sight (closed, so that what the report prints of them stays); "+ Add" brings the next one
+    var ADDED = {};
+    function _lines(root) {
+        ['s', 'h'].forEach(function (c) {
+            var last = 1; for (var i = 1; i <= NROW; i++) if (i <= (ADDED[c] || 1) || ['md', 'id'].concat(c === 's' ? ['od'] : []).some(function (f) { return _fin(_num('circ_' + c + i + '_' + f)); })) last = i;
+            for (i = 2; i <= NOLD; i++) { var r = root.querySelector('[data-circ-row="' + c + i + '"]'); if (r && r.classList) { r.classList.toggle('wts-pane-off', i > last); if (i > last) r.setAttribute('aria-hidden', 'true'); else r.removeAttribute('aria-hidden'); [].forEach.call(r.querySelectorAll('input,select'), function (x) { if (i > last) x.setAttribute('tabindex', '-1'); else x.removeAttribute('tabindex'); }); } }
+            var b = root.querySelector('[data-circ-add="' + c + '"]'); if (b) { b.disabled = last >= NROW; b.setAttribute('data-next', last + 1); }
+        });
+        var U = G.WTS_units; [].forEach.call(root.querySelectorAll('[data-cu]'), function (e) { var t = e.getAttribute('data-ct') || e.textContent; e.setAttribute('data-ct', t); if (t) e.textContent = t + ' (' + (_metric() && U ? U.label(e.getAttribute('data-cu')) : e.getAttribute('data-cu') === 'length' ? 'ft' : 'in') + ')'; });
     }
     function _show(el, on) {
         if (!el) return;
@@ -510,8 +516,22 @@
         var data = r.profile.map(function (p) { return { x: cx(p.md, 'length'), y: cx(p.ecd, 'densityLiquid') }; });
         var ds = [{ label: 'Annulus ECD (without back pressure)', color: '#f0883e', data: data }];
         if (r.frac_ppg) ds.push({ label: 'Fracture EMW', color: '#f85149', dash: [6, 4], data: [{ x: data[0].x, y: cx(r.frac_ppg, 'densityLiquid') }, { x: data[data.length - 1].x, y: cx(r.frac_ppg, 'densityLiquid') }] });
-        try { draw(cv, ds, { xLabel: 'MD (' + (met ? 'm' : 'ft') + ')', yLabel: 'Annulus ECD (' + (met ? 'kg/L' : 'ppg') + ')', yDec: 3, xDec: 0 }); } catch (e) {}
+        CHART = function (c) { try { draw(c, ds, { xLabel: 'MD (' + (met ? 'm' : 'ft') + ')', yLabel: 'Annulus ECD (' + (met ? 'kg/L' : 'ppg') + ')', yDec: 3, xDec: 0 }); } catch (e) {} };
+        _chart();
     }
+    var CHART = null;
+    // the chart takes the height that is left beside the rows; what does not fit slides in the column of the results
+    function _chart() {
+        var cv = _byId('circ_chart'), K = G.WTS_perfkit, k = G.WTS_ui, o = _byId('circ_results'); if (!cv || !CHART) return; if (!K || !k || !k.room || !o || !o.offsetHeight || !cv.offsetHeight) { CHART(cv); _fit(); return; }
+        cv.style.height = '180px'; o.style.maxHeight = ''; o.classList.remove('is-slide'); var side = !_under(), h = side ? Math.max(180, Math.min(420, k.room() - (o.offsetHeight - cv.offsetHeight) - 4)) : 240; K.chart(cv, h, CHART); _fit();
+    }
+    function _under() { var a = _byId('circ_in'), b = _byId('circ_results'); return !(a && b && a.offsetHeight && a.getBoundingClientRect().bottom > b.getBoundingClientRect().top + 1); }
+    function _fit() {
+        var o = _byId('circ_results'), i = _byId('circ_in'), k = G.WTS_ui; if (!o || !i || !k || !k.room || !o.offsetHeight) return;
+        [o, i].forEach(function (x) { x.style.maxHeight = ''; x.classList.remove('is-slide'); }); if (_under()) return;
+        var r = k.room(); if (r > 260) [o, i].forEach(function (x) { if (x.offsetHeight > r + 2) { x.style.maxHeight = r + 'px'; x.classList.add('is-slide'); } });
+    }
+    function _after() { var r = _byId('circ_root'), K = G.WTS_perfkit; if (r && K) K.folds(r, 'circ_method'); if (r) [].forEach.call(r.querySelectorAll('select'), function (x) { var o = x.options[x.selectedIndex]; x.title = o ? o.textContent : ''; }); if (FRAME && G.WTS_pageKit.get('bottomsup') === FRAME) FRAME.after(); _fit(); }
     function _calcCirc() {
         var res = _byId('circ_res'); if (!res) return null;
         var H = _H();
@@ -569,7 +589,7 @@
             _row('Annulus volume', _u(r.bottomsUp.annulus_bbl, 'volume', 2, 'bbl', 3)) +
             _row('Bottoms-up, forward (annulus)', _fmt(r.bottomsUp.fwd_min, 1) + ' min') +
             _row('Bottoms-up, reverse (string)', _fmt(r.bottomsUp.rev_min, 1) + ' min') +
-            '<div class="btn-row rp-skip"><button type="button" class="btn btn-secondary" id="circ_usevol">Use the string volume above (Tubing Volume)</button></div>' +
+            '<div class="btn-row rp-skip"><button type="button" class="btn btn-secondary" id="circ_usevol">Use the string volume for Quick time</button></div>' +
             '</div>' +
             _note('Fluid: ' + rs.name + '. ' + LABEL + '. Pressures are gauge. Forward: BHP = back pressure + 0.052·ρ·TVD + Δp annulus; reverse: + Δp string. ' +
                 'ECD = (BHP − back pressure)/(0.052·TVD); the fracture verdict uses the EMW incl. back pressure. Newtonian: Fanning / Colebrook in the string ' +
@@ -704,6 +724,8 @@
         if (!r || !r.ok || !el) return false;
         _setVal('bu_vol', String(Math.round(r.bottomsUp.string_bbl * 100) / 100));
         if (typeof G.calcBottomsUp === 'function') G.calcBottomsUp();
+        if (el.dispatchEvent) el.dispatchEvent(new Event('input', { bubbles: true }));
+        if (FRAME) { FRAME.after(); G.WTS_ui.done('Quick time now counts with ' + _u(r.bottomsUp.string_bbl, 'volume', 2, 'bbl', 3)); }
         return true;
     }
 
@@ -713,15 +735,12 @@
         var root = _byId('circ_root'), on = _isOpen(), b = _byId('circ_body'), cl = _byId('circ_closed');
         if (!root) return;
         if (root.classList) { if (on) root.classList.remove('rp-skip'); else root.classList.add('rp-skip'); }
-        if (b) b.style.display = on ? '' : 'none';
-        if (cl) cl.style.display = on ? 'none' : '';
+        if (!G.WTS_pageKit) { if (b) b.style.display = on ? '' : 'none'; if (cl) cl.style.display = on ? 'none' : ''; }
     }
     function _tab(n) {
-        [1, 2].forEach(function (k) {
-            var b = _byId('circ_tab' + k), p = _byId('circ_t' + k);
-            if (b && b.classList) { if (k === n) b.classList.add('active'); else b.classList.remove('active'); }
-            if (p) p.style.display = k === n ? '' : 'none';
-        });
+        var root = _byId('circ_root'); if (!root) return;
+        [].forEach.call(root.querySelectorAll('[data-circ-t]'), function (p) { p.style.display = p.getAttribute('data-circ-t') === String(n) ? '' : 'none'; });
+        [1, 2].forEach(function (k) { var b = _byId('circ_tab' + k); if (b && b.classList) b.classList.toggle('active', k === n); });
     }
     function _fluidUi() {
         var f = _str('circ_fluid'), mu = _byId('circ_mu_box'), pv = _byId('circ_pv_box'), yp = _byId('circ_yp_box');
@@ -739,7 +758,7 @@
         if (m[1] === 's') _setVal(p + 'od', e.od);
     }
     function _done(id) { var r = _byId(id); return !!(r && r.getAttribute && r.getAttribute('data-done') === '1'); }
-    function _recalc() { if (!_isOpen()) return; G.calcCirc(); if (_done('circ_sres')) G.calcCircSurge(); }
+    function _recalc() { G.calcCirc(); if (_done('circ_sres')) G.calcCircSurge(); }
 
     function _bind(root) {
         if (!root || !root.addEventListener) return;
@@ -747,18 +766,25 @@
             var t = e && e.target, id = (t && t.id) || '';
             if (!/^circ_/.test(id)) return;
             if (id === 'circ_on') { _applyOpen(); if (_isOpen() && !_done('circ_res')) G.calcCirc(); return; }
+            if (t.type === 'number' && (e.isTrusted || (e.detail && e.detail.user)) && G.WTS_pageKit && G.WTS_pageKit._why) { var no = G.WTS_pageKit._why(t, null); if (no) { e.stopPropagation(); G.WTS_ui.refuse(t, no); return; } }
             if (/^circ_[sh]\d_(tub|cas)$/.test(id)) _fillSize(t);
             if (id === 'circ_fluid') _fluidUi();
             if (id === 'circ_flow') _canon(_pickFlow);
             _canon(_schemUi);
             if (_done('circ_res') || _done('circ_sres')) _recalc();
         });
+        // the search box goes to a field of a line that is still closed: the line opens
+        root.addEventListener('focusin', function (e) { var r = e.target.closest ? e.target.closest('.circ-sec.wts-pane-off') : null, m = r && /^([sh])(\d)$/.exec(r.getAttribute('data-circ-row')); if (m) { ADDED[m[1]] = +m[2]; _lines(root); } });
         root.addEventListener('click', function (e) {
             var t = e && e.target; if (!t) return;
             var b = (typeof t.closest === 'function') ? t.closest('button') : t;
+            if (b && b.getAttribute && b.getAttribute('data-circ-add')) {
+                var c = b.getAttribute('data-circ-add'), nx = +b.getAttribute('data-next'); ADDED[c] = nx; _canon(_schemUi); _fit();
+                var f = root.querySelector('[data-circ-row="' + c + nx + '"] select'); if (f && f.focus) f.focus(); return;
+            }
             if (!b || !b.id) return;
-            if (b.id === 'circ_tab1') _tab(1);
-            else if (b.id === 'circ_tab2') { _tab(2); if (_isOpen() && !_done('circ_sres')) G.calcCircSurge(); }
+            if (b.id === 'circ_tab1') { if (FRAME && FRAME.panes) FRAME.tab('circ'); else _tab(1); }
+            else if (b.id === 'circ_tab2') { if (FRAME && FRAME.panes) FRAME.tab('trip'); else _tab(2); if (!_done('circ_sres')) G.calcCircSurge(); }
             else if (b.id === 'circ_calc') G.calcCirc();
             else if (b.id === 'circ_scalc') G.calcCircSurge();
             else if (b.id === 'circ_take') _canon(_take);
@@ -798,7 +824,7 @@
         var root = document.createElement('div');
         root.id = 'circ_root';
         root.className = 'card rp-skip';
-        root.setAttribute('style', 'margin-top:16px');
+        FRAME = null; ADDED = {};
         root.innerHTML = _html();
         ['s', 'h'].forEach(function (c) { for (var i = NOLD + 1; i <= NROW; i++) if (carried['circ_' + c + i + (c === 's' ? '_tub' : '_cas')]) _fillList(root, c, i); });
         _put(root, carried);
@@ -813,12 +839,75 @@
         return { ok: true, restored: Object.keys(carried).length };
     }
 
-    G.calcCirc = function () { return _canon(_calcCirc); };
-    G.calcCircSurge = function () { return _canon(_calcSurge); };
-    G.WTS_circUi = { VERSION: VERSION, mount: mount, calc: function () { return G.calcCirc(); }, surge: function () { return G.calcCircSurge(); },
+    G.calcCirc = function () { var r = _canon(_calcCirc); _after(); return r; };
+    G.calcCircSurge = function () { var r = _canon(_calcSurge); _after(); return r; };
+    // ── the form of the page (6.6): Quick time is the calculator of the host in the frame of the small pages, Circulate and Trip are this card with its two sides ──
+    var FRAME = null, IDS = ['circ_fluid', 'circ_rho', 'circ_mu', 'circ_pv', 'circ_yp', 'circ_tvdsrc', 'circ_tvd', 'circ_back', 'circ_flow'];
+    (function () {
+        for (var c = 0; c < 2; c++) for (var i = 1; i <= NROW; i++) (c ? ['cas', 'md', 'id', 'rough'] : ['tub', 'md', 'id', 'od', 'rough']).forEach(function (f) { IDS.push('circ_' + (c ? 'h' : 's') + i + '_' + f); });
+        IDS = IDS.concat(['circ_mode', 'circ_q', 'circ_surf', 'circ_tools', 'circ_frac', 'circ_vp', 'circ_end', 'circ_kc', 'circ_pore', 'circ_tfrac']);
+    })();
+    var CSS = '#circ_root.card{padding:0;margin:0;border:0;background:none;box-shadow:none}#circ_root .wts-io{--wts-in:500px;--wts-out:430px;--wts-uw:44px;--wts-fw:84px}#circ_root .wts-in,#circ_root .wts-out{padding-top:0}#circ_root .is-slide{overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;box-sizing:border-box}' +
+        '#circ_root .circ-on{display:flex;align-items:center;gap:8px;min-height:24px;font-size:12.5px;margin:0 0 6px;cursor:pointer;color:var(--text)}#circ_root .circ-on input{margin:0}#circ_root .circ-on i{font-style:normal;color:var(--text2);margin-left:auto;font-size:12px}' +
+        '#circ_root .circ-two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#circ_root .circ-w{grid-column:1/-1}#circ_root .circ-w>.fg-item{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.6fr);align-items:center;gap:0 8px}#circ_root .wts-line :is(.circ-g,[data-circ-t]:not(.circ-w))>.fg-item{display:grid;grid-template-columns:minmax(0,1fr) var(--wts-fw,96px) var(--wts-uw,50px);align-items:center;gap:0 6px}#circ_root .circ-two .fg-item>label{font-size:12px;line-height:13px;text-transform:none;letter-spacing:0;margin:0;color:var(--text2)}#circ_root .circ-two .fg-item>:is(input,select){height:26px;padding:2px 8px;font-size:13px;margin:0;width:100%;min-width:0;box-sizing:border-box}#circ_root .circ-two .wts-u{position:static;margin:0;height:24px;border:0;background:none;padding:0;text-align:left}' +
+        '#circ_root .circ-two label[data-short]{font-size:0;line-height:0}#circ_root .circ-two label[data-short]::before{content:attr(data-short) "\\00a0";font-size:12px;line-height:13px}#circ_root .circ-g{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3px 12px}' +
+        '#circ_root .circ-tbl{margin:0 0 8px}#circ_root .circ-h,#circ_root .circ-sec{display:grid;grid-template-columns:14px minmax(0,1fr);gap:0 5px;align-items:center}#circ_root .circ-h{grid-template-columns:14px minmax(90px,1fr) 76px 66px 66px 68px;font-size:11px;line-height:13px;font-weight:600;color:var(--text2);align-items:end;margin:0 0 3px}#circ_root .circ-h>span:nth-child(2){color:var(--accent);font-size:12px}#circ_root .circ-sec{margin:0 0 3px}#circ_root .circ-n{font-size:12px;color:var(--text2)}' +
+        '#circ_root .circ-sec .fg{display:grid;grid-template-columns:minmax(90px,1fr) 76px 66px 66px 68px;gap:0 5px;margin:0}#circ_root .circ-sec .fg-item{min-width:0;margin:0}#circ_root .circ-sec label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#circ_root [data-circ-row^=h] .fg-item:last-child{grid-column:5}#circ_root .circ-sec :is(input,select){height:26px;padding:2px 5px!important;font-size:12.5px;width:100%;min-width:0;box-sizing:border-box}#circ_root .circ-sec :is(.wts-u,.wts-u0){display:none}#circ_root .circ-sec input{appearance:textfield;-moz-appearance:textfield}#circ_root .circ-sec input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}#circ_root .circ-add{height:26px;min-height:0;font-size:12px;margin:2px 0 0 19px}' +
+        '#circ_root .rrow{padding:2.5px 0}#circ_root .rrow .rv{text-align:right;font-size:12.5px;font-family:inherit;font-variant-numeric:tabular-nums}#circ_root .rbox-title{font-size:12.5px;margin-bottom:4px}#circ_root :is(#circ_res,#circ_sres)>div:not(.rbox):not(.val-error){font-size:12.5px;line-height:1.4;margin:0 0 6px}#circ_root .dtable :is(td,th){padding:3px 7px 3px 0;font-size:11.5px;text-transform:none;letter-spacing:0;white-space:nowrap}#circ_root .dtable :is(td,th):nth-child(-n+3){white-space:normal}#circ_root .chart-wrap{padding:6px;margin:6px 0 0}#circ_root :is(#circ_msg,#circ_src){font-size:12.5px;line-height:1.4}#circ_root .btn-row{margin:6px 0 2px}' +
+        '.main[data-w=s] #circ_root :is(.circ-two,.circ-g){grid-template-columns:minmax(0,1fr)}.main[data-w=s] #circ_root .circ-h{grid-template-columns:12px repeat(4,minmax(0,1fr))}.main[data-w=s] #circ_root .circ-h>span:nth-child(2){grid-column:2/-1;margin-bottom:3px}.main[data-w=s] #circ_root .circ-h>span:nth-child(3){grid-column:2}.main[data-w=s] #circ_root .circ-sec{grid-template-columns:12px minmax(0,1fr);margin-bottom:8px}.main[data-w=s] #circ_root .circ-sec .fg{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 5px}.main[data-w=s] #circ_root .circ-sec .fg-item:first-child{grid-column:1/-1}.main[data-w=s] #circ_root [data-circ-row^=h] .fg-item:last-child{grid-column:4}' +
+        '@media (pointer:coarse){#circ_root .circ-two .fg-item>:is(input,select),#circ_root .circ-sec :is(input,select){height:36px;font-size:16px}#circ_root .circ-sec :is(input,select){padding:2px 3px!important;letter-spacing:-.3px}.main:not([data-w=s]) #circ_root .circ-sec .fg{grid-template-columns:minmax(90px,1fr) 88px 84px 84px 76px}.main:not([data-w=s]) #circ_root .circ-h{grid-template-columns:14px minmax(90px,1fr) 88px 84px 84px 76px}.main[data-w=s] #circ_root .circ-sec input{padding:2px 1px!important;letter-spacing:-.9px}#circ_root .circ-add,#circ_root .circ-on{min-height:36px;height:36px}#circ_root .wts-io{--wts-fw:96px}}';
+    function _sum(F) {
+        var H = (G.WTS_state && G.WTS_state.hydraulics) || {}, c = _done('circ_res') ? H.circulate : null, s = _done('circ_sres') ? H.surge : null, q = F.val('Bottoms Up Time'), d = '—', ok = c && c.ok;
+        return _canon(function () { return [
+            { label: 'Quick time', value: q === d ? d : q.replace(/minutes$/, 'min'), open: 'quick', title: 'Bottoms-up time of the rate and volume on Quick time' },
+            { label: 'Pump pressure', value: ok ? _p(c.pump_psi) : d, open: 'circ' }, { label: 'BHP', value: ok ? _p(c.bhp_psi) : d, open: 'circ', title: 'Bottom-hole pressure while circulating' },
+            { label: 'ECD', value: ok ? _u(c.ecd_ppg, 'densityLiquid', 2, 'ppg', 3) : d, open: 'circ', st: ok && c.fracOk != null ? (c.fracOk ? 'ok' : 'bad') : null, title: 'Equivalent circulating density at the string bottom, without back pressure' },
+            { label: 'Bottoms-up', value: ok ? _fmt(c.mode === 'forward' ? c.bottomsUp.fwd_min : c.bottomsUp.rev_min, 1) + ' min' : d, open: 'circ', title: 'Bottoms-up time at the circulation rate, in the direction chosen' },
+            { label: 'Swab / surge (' + (_metric() && G.WTS_units ? G.WTS_units.label('densityLiquid') : 'ppg') + ')', value: s && s.ok ? [s.swabEmw, s.surgeEmw].map(function (v) { return _u(v, 'densityLiquid', 2, 'ppg', 3).replace(/\s*[^\d\s]+$/, ''); }).join(' / ') : d, open: 'trip', st: s && s.ok && (s.swabOk != null || s.surgeOk != null) ? (s.swabOk === false || s.surgeOk === false ? 'bad' : 'ok') : null, title: 'Equivalent mud weights while tripping' }]; });
+    }
+    // what a take replaces can be put back
+    function _taken(root, before, what) {
+        if (!G.WTS_ui || !G.WTS_ui.done || JSON.stringify(_carry(root)) === JSON.stringify(before)) return;
+        G.WTS_ui.done(what, { undo: function () { if (_byId('circ_root') !== root) return; _canon(function () { _ctrls(root).forEach(function (el) { if (!(el.id in before)) return; var v = before[el.id]; if (el.type === 'checkbox') el.checked = !!v; else if (el.type === 'number') _setVal(el.id, v); else el.value = v; }); }); _msg(''); _fluidUi(); _canon(_schemUi); _recalc(); root.dispatchEvent(new Event('input', { bubbles: true })); } });
+    }
+    function _takeRun(f, what) { return function () { if (FRAME) FRAME.tab(FRAME.panes && FRAME.panes.id() === 'trip' ? 'trip' : 'circ'); var root = _byId('circ_root'), was = _carry(root); _canon(f); _taken(root, was, what); _fit(); }; }
+    if (G.WTS_takeFrom && G.WTS_takeFrom.register) {
+        G.WTS_takeFrom.register({ id: 'bottomsup_well', label: 'Nodal Analysis', hint: 'strings, casing, survey', to: ['bottomsup'],
+            ready: function () { var M = null; try { M = G.WTS_wp_model.read(); } catch (e) { M = null; } return M && M.well && Array.isArray(M.well.strings) && M.well.strings.length ? { ok: true } : { ok: false, why: 'The well has no strings there yet' }; }, run: _takeRun(_take, 'Strings and survey taken from Nodal Analysis') });
+        G.WTS_takeFrom.register({ id: 'bottomsup_schematic', label: 'Well Schematic', hint: 'strings, casing, survey', to: ['bottomsup'],
+            ready: function () { var M = null; try { M = G.WTS_schem.store.read(); } catch (e) { M = null; } return M ? { ok: true } : { ok: false, why: 'This well has no schematic yet' }; }, run: _takeRun(_takeSchem, 'Strings taken from the well schematic') });
+    }
+    function form(body, live) {
+        var root = _byId('circ_root'), K = G.WTS_pageKit; if (!root || !K) return null; root.remove();
+        var F = K.mount('bottomsup', body, {
+            live: live, width: '380px', start: 'quick', now: 'Bottoms Up Time',
+            tabs: [{ id: 'quick', label: 'Quick time' }, { id: 'circ', label: 'Circulate' }, { id: 'trip', label: 'Trip', help: 'circ' }],
+            left: [{ tab: 'quick', ids: ['bu_q', 'bu_vol'] }], right: { quick: ['Results'] }, echo: ['Flow Rate'], fold: [['What this time tells', 'Notes']],
+            rules: { bu_q: ['Flow rate', 0, Infinity, 'BPD', { above: true }], bu_vol: ['Tubing volume', 0, Infinity, 'bbl', { above: true }] },
+            answers: _sum, onTab: function (id) { if (id === 'quick') return; _tab(id === 'trip' ? 2 : 1); if (!_byId('circ_root')) return; if (!_done('circ_res')) G.calcCirc(); if (id === 'trip' && !_done('circ_sres')) G.calcCircSurge(); _chart(); },
+            bar: { take: true, more: function () { return [
+                { label: 'Circulation in the report', checked: _isOpen(), run: function () { var c = _byId('circ_on'); c.checked = !c.checked; c.dispatchEvent(new Event('input', { bubbles: true })); c.dispatchEvent(new Event('change', { bubbles: true })); } },
+                { label: 'Copy the section table', why: _done('circ_res') && _byId('circ_res').querySelector('table') ? null : 'No circulation worked out yet', run: function () { K.copyTable(_byId('circ_res').querySelector('table'), 'The section table is on the clipboard'); } }]; } }
+        });
+        if (!F) { body.appendChild(root); return null; }
+        var st = document.createElement('style'); st.textContent = CSS; F.root.appendChild(st); F.root.appendChild(root); root.setAttribute('data-wts-pane', 'circ trip'); root.setAttribute('data-help', 'circ');
+        var od = G.WTS_rpOrder && G.WTS_rpOrder.bottomsup; if (od) od.push({ title: 'Circulation hydraulics Open', ids: IDS });
+        FRAME = F; F.panes.refresh(); _keys(root); if (G.WTS_perfkit && G.WTS_perfkit.live) G.WTS_perfkit.live(root, function () { _chart(); });
+        // the note card has no field: it belongs to Quick time
+        [].forEach.call(F.root.querySelectorAll('.wts-out>.wts-fold'), function (x) { x.setAttribute('data-wts-pane', 'quick'); }); F.panes.refresh();
+        var id = F.panes.id(); if (id !== 'quick') { _tab(id === 'trip' ? 2 : 1); if (!_done('circ_res')) G.calcCirc(); if (id === 'trip' && !_done('circ_sres')) G.calcCircSurge(); } else _after();
+        return F;
+    }
+    // the kit leaves fields alone that are not in the report: the keys of a field work here with and without the tick
+    function _keys(root) {
+        var was = null, U = G.WTS_units; if (G.WTS_ui && G.WTS_ui.markOnPress) G.WTS_ui.markOnPress(root);
+        root.addEventListener('focusin', function (e) { var t = e.target; was = t.type === 'number' && U && U.entryNow ? { el: t, v: U.entryNow(t).v, memo: U.entryNow(t).memo } : null; });
+        root.addEventListener('keydown', function (e) { var t = e.target; if (e.key !== 'Escape' || !root.classList.contains('rp-skip') || !was || was.el !== t || U.entryNow(t).v === was.v) return; e.preventDefault(); e.stopPropagation(); U.entryBack(t, false, was); if (t.select) t.select(); });
+    }
+    G.WTS_circUi = { VERSION: VERSION, mount: mount, form: form, calc: function () { return G.calcCirc(); }, surge: function () { return G.calcCircSurge(); },
         take: function () { return _canon(_take); }, takeSchem: function () { return _canon(_takeSchem); }, useVolume: _useVol, FLUIDS_KEY: FLUIDS_KEY };
     if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf(NAME); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
     if (typeof document !== 'undefined' && document.addEventListener) {
-        document.addEventListener('wts:unit-system-changed', function () { if (_byId('circ_root') && (_done('circ_res') || _done('circ_sres'))) _recalc(); });
+        document.addEventListener('wts:unit-system-changed', function () { if (!_byId('circ_root')) return; _canon(_schemUi); if (_done('circ_res') || _done('circ_sres')) _recalc(); });
     }
 })();

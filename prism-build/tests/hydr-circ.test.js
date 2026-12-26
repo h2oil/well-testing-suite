@@ -104,11 +104,12 @@ module.exports = [
       const t0 = Date.now(); open(app);
       const body = app.el('pgBody'), roots = () => app.findAll('#pgBody [id="circ_root"]');
       assert.strictEqual(roots().length, 1, 'one #circ_root');
-      const kids = Array.from(body.children);
-      assert.ok(kids.length === 2 && /cols-2/.test(kids[0].className) && kids[1].id === 'circ_root', 'appended after the legacy cols-2 grid');
-      ['bu_q', 'bu_vol', 'bu_res'].forEach((id) => assert.ok(app.el(id) && kids[0].contains(app.el(id)), id + ' in the legacy grid'));
-      assert.ok(/rp-skip/.test(app.el('circ_root').className) && app.el('circ_on').checked === false, 'closed and .rp-skip');
-      assert.strictEqual(app.el('circ_body').style.display, 'none', 'body hidden');
+      // 6.6: the card stands on the tabs Circulate and Trip, the calculator of the host on Quick time; the tick says only whether the card is in the report
+      const P = W.WTS_pageKit.get('bottomsup'), R = app.el('circ_root');
+      assert.ok(P && P.lost.length === 0 && P.panes.id() === 'quick' && R.getAttribute('data-wts-pane') === 'circ trip' && R.classList.contains('wts-pane-off'), 'opens on Quick time');
+      ['bu_q', 'bu_vol', 'bu_res'].forEach((id) => assert.ok(app.el(id) && !R.contains(app.el(id)) && !app.el(id).closest('.wts-pane-off'), id + ' on Quick time'));
+      assert.ok(/rp-skip/.test(R.className) && app.el('circ_on').checked === false, 'not ticked and .rp-skip');
+      P.tab('circ'); app.flush(5); assert.ok(!R.classList.contains('wts-pane-off') && app.el('circ_res').getAttribute('data-done') === '1' && /rp-skip/.test(R.className), 'Circulate shows its numbers without the tick'); P.tab('quick');
       W.WTS_circUi.mount(body); app.flush(5);
       assert.strictEqual(roots().length, 1, 'a second mount replaces in place');
       open(app); assert.strictEqual(roots().length, 1, 'a re-render gives one root');
@@ -259,12 +260,11 @@ module.exports = [
     },
   },
   {
-    name: 'HC8 phone 390 px: section rows and tables scroll inside their own wrapper; the chart is at most 100 % wide',
+    name: 'HC8 phone 390 px: section rows are lines of a table that fits, result tables scroll inside their own wrapper; the chart is at most 100 % wide',
     wp: WP, opts: { hostPatches: ['v53'], viewport: { width: 390, height: 844 } },
     run(app, assert) {
       open(app); openCard(app);
-      const wrap = app.find('#circ_geom > div[style*="overflow-x"]');
-      assert.ok(wrap && /overflow-x:\s*auto/.test(wrap.getAttribute('style')) && /max-width:\s*100%/.test(wrap.getAttribute('style')), 'section rows scroll in their wrapper');
+      assert.ok(app.findAll('#circ_geom .circ-sec').length === 10 && !app.find('#circ_geom [style*="overflow-x"]') && /\.main\[data-w=s\] #circ_root \.circ-sec \.fg\{grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/.test(app.findAll('#pgBody style').map((s) => s.textContent).join('')), 'on the phone the size stands over its four numbers, nothing slides');
       const t = app.find('#circ_res table.dtable');
       assert.ok(t && /overflow-x:\s*auto/.test(t.parentNode.getAttribute('style')) && /max-width:\s*100%/.test(t.parentNode.getAttribute('style')), 'table wrapper');
       assert.ok(/max-width:\s*100%/.test(app.el('circ_chart').getAttribute('style')), 'chart max-width 100 %');
