@@ -25,7 +25,7 @@ const RATE_STEPS = [['rates only', RATES], ['decline', 'window.PRiSM_analyse();'
   DFIT_STEPS = [['dfit', DFIT('reference')], ['dfit worked out', 'void 0;']].concat(process.argv.includes('--compare') ? [['dfit with a range', DFIT('contact')], ['range worked out', 'void 0;']] : []);
 // gaslift, gasdeliv, oilipr: values by name in Field units ('' = empty, a word = the choice of a list), one event each, then the calculation; the fields stand in another order
 // since 6.5, so what `edge` does by position (first number empty, last choice) is done here by name
-const PERF = (calc, o) => `var v = ${JSON.stringify(o)}; Object.keys(v).forEach(function (id) { var e = document.getElementById(id), x = v[id]; if (!e) throw new Error(id); if (typeof x === "number") window.WTS_units.applyCanonical(e, x); else e.value = x; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); }); window.${calc}();`;
+const PERF = (calc, o) => `var v = ${JSON.stringify(o)}; Object.keys(v).forEach(function (id) { var e = document.getElementById(id), x = v[id]; if (!e) throw new Error(id); if (typeof x !== "number" || window.WTS_units.applyCanonical(e, x) === null) e.value = String(x); e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); }); window.${calc}();`;
 module.exports = {
   // ── shared ──
   home: { skip: ['calc', 'example', 'second', 'edge'] },

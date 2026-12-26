@@ -487,14 +487,14 @@
         if (b) b.textContent = r.ok ? MODE_LABEL[r.mode] : METHOD_LABEL[m && m.value] || '';
         var ok = !!r.ok, q = function (x) { return t(x, 'liquidRate', 0, 'BPD'); }, p = function (x) { return t(x, 'pressureA', 0, 'psia'); }, warn = ok && r.verdicts.filter(function (v) { return v.level !== 'ok'; })[0], A = [{ label: 'q max (AOF)', value: ok ? q(r.qmax) : '—', st: !ok ? null : warn ? 'warn' : 'ok', title: warn ? warn.text : 'Rate at zero flowing pressure' }];
         if (ok && isFinite(inp.pwfDesign)) A.push({ label: 'q at ' + p(inp.pwfDesign), value: q(r.qAtPwf), title: 'Rate at this flowing pressure' });
-        if (ok && isFinite(inp.qTarget)) A.push({ label: 'pwf at ' + q(inp.qTarget), value: r.pwfAtQ == null ? 'above q max' : p(r.pwfAtQ), st: r.pwfAtQ == null ? 'bad' : null, title: 'Flowing pressure at this rate' });
+        if (ok && isFinite(inp.qTarget)) A.push({ label: 'pwf at ' + _fmt(_disp(inp.qTarget, 'liquidRate'), 0), value: r.pwfAtQ == null ? 'above q max' : p(r.pwfAtQ), st: r.pwfAtQ == null ? 'bad' : null, title: 'Flowing pressure at ' + q(inp.qTarget) });
         if (ok && r.J != null) A.push({ label: 'J', value: t(r.J, 'productivityIndex', _metric() ? 5 : 3, 'BPD/psi'), title: 'Productivity index' });
         if (ok && r.n != null) A.push({ label: 'n', value: _fix(r.n, 3), st: r.n >= 0.5 && r.n <= 1 ? 'ok' : 'warn', title: 'Fetkovich exponent' });
         if (ok && r.future) A.push({ label: 'q max, future', value: q(r.future.qmax), title: 'At the future reservoir pressure' });
         k.answers(h, A.map(function (a) { a.open = 'plot'; return a; }), function (id) { if (VIEW) VIEW.open(id); });
     }
 
-    function _row(label, value) { return '<div class="rrow"><span class="rl">' + label + '</span><span class="rv">' + value + '</span></div>'; }
+    function _row(label, value) { return '<div class="rrow"><span class="rl">' + label + '</span><span class="rv' + (value.length > 30 ? ' pk-long' : '') + '">' + value + '</span></div>'; }
 
     function _readInputs() {
         var pts = [];

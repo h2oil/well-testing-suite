@@ -11,6 +11,7 @@
 //   vals(ids) · put(vals)          the stored values of fields, and back exactly (Example, Clear, Import and their Undo), one calculation
 //   importer(root, id, spec, apply)   the paste / file box over the page; the host's own importer stands in it
 //   chart(cv, h, draw)             draws a canvas at the size of its box and the density of the screen
+//   tall(el, min)                  the same height for a long table: it slides in its own box
 //   room(cv, above, below, min)    free height for it, also when the results stand under the inputs
 //   errors(res, r, label)          the list "Please fix the following", each line leads to its field
 //   fold(title, html, key) · folds(root)   "Method and limits": closed, its text stays in the report
@@ -27,18 +28,18 @@
     function canon(fn) { var u = U(); return u && u.runCanonical ? u.runCanonical(fn) : fn(); }
 
     var CSS = '.pk{--wts-uw:54px}.pk .wts-in,.pk .wts-out{padding-top:0}.pk .card>.fg.wts-line+.fg.wts-line{margin-top:3px}' +
-        '.pk .pk-t td{padding:0 4px 0 0;height:27px}.pk .pk-t th{padding:2px 4px 4px 0;font-size:10.5px;text-transform:none;letter-spacing:0;white-space:normal}.pk .pk-t td:first-child,.pk .pk-t th:first-child{width:18px;color:var(--text2)}' +
+        '.pk .pk-t td{padding:0 4px 0 0;height:27px}.pk .pk-t{table-layout:fixed}.pk .pk-t th{padding:2px 4px 4px 0;font-size:11px;text-transform:none;letter-spacing:0;white-space:normal}.pk .pk-t td:first-child,.pk .pk-t th:first-child{width:18px;color:var(--text2)}' +
         '.pk .pk-t input,.pk .pk-t select{height:26px;padding:2px 6px;font-size:13px;width:100%;min-width:0;box-sizing:border-box}.pk .pk-t select{padding-right:2px}.pk .pk-t .is-off input{opacity:.45}' +
         '.pk .pk-say{font-size:12px;line-height:1.4;color:var(--text2);margin-top:6px}' +
         '.pk .pk-v>div{font-size:12.5px;line-height:1.4;margin:0 0 6px}.pk .pk-v button,.pk .pk-go{border:0;background:none;padding:0;min-height:24px;color:var(--blue);font:inherit;text-align:left;text-decoration:underline;cursor:pointer}' +
         '.pk .rbox .wts-fold{margin:8px 0 0}.pk .wts-fold-p>div{margin-top:4px!important}.pk .chart-wrap{margin:0 0 8px;padding:8px}.pk .chart-wrap>canvas[style]{max-width:none;margin:0}' +
-        '.pk .pk-scroll{overflow:auto;max-width:100%}.pk .pk-fix th:first-child,.pk .pk-fix td:first-child{position:sticky;left:0;background:var(--bg2);z-index:1}.pk .pk-fix th{white-space:normal;vertical-align:bottom;text-transform:none;letter-spacing:0;font-size:10.5px}.pk .pk-fix td,.pk .pk-fix th{padding-left:0;padding-right:8px;line-height:1.35}.main:is([data-w=l],[data-w=m]) .pk .pk-fix td{font-size:11.5px;padding-right:5px}.main:is([data-w=l],[data-w=m]) .pk .pk-fix th{font-size:10px;padding-right:5px}.main[data-w=s] .pk .pk-fix{white-space:nowrap}' +
+        '.pk .pk-scroll{overflow:auto;max-width:100%}.pk .pk-fix td:first-child{position:sticky;left:0;background:var(--bg2);z-index:1}.pk .pk-fix th{white-space:normal;vertical-align:bottom;text-transform:none;letter-spacing:0;font-size:11px;position:sticky;top:0;background:var(--bg2);z-index:1}.pk .pk-fix td:nth-child(6){min-width:84px}.pk .pk-fix td,.pk .pk-fix th{padding-left:0;padding-right:8px;line-height:1.35}.main:is([data-w=l],[data-w=m]) .pk .pk-fix td{font-size:11.5px;padding-right:5px}.main:is([data-w=l],[data-w=m]) .pk .pk-fix th{padding-right:5px}.main[data-w=s] .pk .pk-fix{white-space:nowrap}' +
         '.pk .val-error li{margin:2px 0}.pk [hidden]{display:none}.pk .pk-imp .wts-take{width:640px}.pk .pk-imp [data-csv=toggle]{display:none}.pk .pk-imp .wts-csv{margin-top:0!important}' +
         '.pk .pk-two{display:flex;flex-wrap:wrap;column-gap:10px}.pk .pk-two>*{flex:1 1 100%;min-width:0;box-sizing:border-box}.pk .pk-two>.pk-half{flex:1 1 calc(50% - 5px);min-width:250px;margin-right:0}.main[data-w=s] .pk .pk-two>.pk-half{flex-basis:100%}' +
-        '.pk .pk-half .rrow{padding:2px 0;gap:8px}.pk .pk-half .rrow .rv{font-size:12.5px}.pk .pk-half .rbox-title{font-size:12.5px;margin-bottom:3px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rbox-title{font-size:11.5px;letter-spacing:-.2px}.main:is([data-w=l],[data-w=m]) .pk .pk-half{padding:7px 9px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rrow{gap:6px;font-size:12px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rrow .rv{font-size:11.5px;white-space:nowrap}.pk .pk-t .pk-k{width:98px}.main[data-w=s] .pk .pk-t .pk-k{width:112px}' +
+        '.pk .pk-half .rrow{padding:2px 0;gap:8px}.pk .pk-half .rrow .rv{font-size:12.5px;font-family:inherit;font-variant-numeric:tabular-nums}.pk .pk-half .rrow .rv.pk-long{white-space:normal!important;text-align:right}.main[data-w=m] #gd_root .wts-io{--wts-in:50%!important}.pk .pk-half .rbox-title{font-size:12.5px;margin-bottom:3px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rbox-title{font-size:11.5px;letter-spacing:-.2px}.main:is([data-w=l],[data-w=m]) .pk .pk-half{padding:7px 9px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rrow{gap:6px;font-size:12px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rrow .rv{font-size:11.5px;white-space:nowrap}.pk .pk-t .pk-k{width:98px}.pk .pk-t .pk-q{width:25%}' +
         '.pk .pk-two>.pk-verd{order:1;font-size:12.5px;line-height:1.4;margin:0 0 6px}.pk .pk-two>.chart-wrap{order:2}.pk .pk-two>.pk-half{order:3}.pk .pk-two>.pk-method{order:5}.pk .pk-two>.pk-method .wts-fold{margin:0 0 2px}' +
         '.pk .wts-line>.pk-list{grid-template-columns:max-content minmax(0,1fr);column-gap:12px}.pk .wts-line>.fg-item>label{-webkit-line-clamp:3}.pk .wts-line>.pk-list>select{grid-column:2}.pk .fg.wts-line+.pk-scroll{margin-top:6px}.pk .pk-off>input{opacity:.5}' +
-        '@media (pointer:coarse){.pk .pk-t .pk-k{width:114px}.pk .pk-t input,.pk .pk-t select{height:36px;font-size:16px;padding:2px 4px}.pk .pk-v button,.pk .pk-go{min-height:36px}}';
+        '@media (pointer:coarse){.pk .pk-t{min-width:330px}.pk .pk-t.pk-wide{min-width:374px}.pk .pk-t .pk-k{width:106px}.pk .pk-t :is(td,th):first-child{width:14px}.pk .wts-line>.fg-item>:is(input,select),.pk .wts-tabs--sub>.wts-tab,.pk .wts-strip .fg-item>input{height:36px}.main[data-w=m] .pk .pk-t :is(td,th){padding-right:3px}.pk .pk-t input,.pk .pk-t select{height:36px;font-size:16px;padding:2px}.pk .pk-v button,.pk .pk-go{min-height:36px}}';
     function css() {
         if (!D || !D.head || !D.createElement || $('wts_perfkit_css')) return;
         var s = D.createElement('style'); s.id = 'wts_perfkit_css'; s.textContent = CSS; D.head.appendChild(s);
@@ -151,7 +152,12 @@
         var w = cv && cv.closest ? cv.closest('.chart-wrap') : null, out = res && res.closest ? res.closest('.wts-out') : null; if (!w || !out || !w.offsetHeight || w.classList.contains('wts-pane-off')) return was;
         var tall = function (q) { return [].reduce.call(res.querySelectorAll(q), function (a, e) { return Math.max(a, e.offsetHeight + 8); }, 0); }, sum = function (q) { return [].reduce.call(res.querySelectorAll(q), function (a, e) { return a + (e.offsetHeight ? e.offsetHeight + (parseFloat(G.getComputedStyle(e).marginBottom) || 0) : 0); }, 0); };
         var l = res.querySelectorAll('.pk-half'), side = l.length < 2 || l[1].offsetTop < l[0].offsetTop + l[0].offsetHeight - 2, over = res.getBoundingClientRect().top - out.getBoundingClientRect().top + sum('.pk-verd');
-        return room(cv, over, (side ? tall('.pk-half') : sum('.pk-half')) + sum('.pk-method') + (w.offsetHeight - cv.offsetHeight) + 9, 200);
+        return room(cv, over, (side ? tall('.pk-half') : sum('.pk-half')) + sum('.pk-method') + (w.offsetHeight - cv.offsetHeight) + 9, 170);
+    }
+    // a long table slides in a box of its own: it gets what is left of the page, unless the inputs stand over the results
+    function tall(el, min) {
+        var out = el && el.closest ? el.closest('.wts-out') : null, box = el && el.closest ? el.closest('[data-wts-view]') : null; if (!out || !box || !box.offsetHeight || box.classList.contains('wts-pane-off')) return;
+        el.style.maxHeight = ''; el.style.maxHeight = room(el, box.getBoundingClientRect().top - out.getBoundingClientRect().top, box.offsetHeight - el.offsetHeight + 10, min || 170) + 'px';
     }
     var LIVE = [];                                                                                           // the page that is open: drawn again when its room changes
     function live(root, draw) { LIVE = LIVE.filter(function (x) { return x.root.isConnected && x.root !== root; }); LIVE.push({ root: root, draw: draw }); }
@@ -176,7 +182,7 @@
         }), done: function () { if (P && P.goStep) P.goStep(step); } });
     }
 
-    G.WTS_perfkit = { css: css, bar: bar, menus: menus, entry: entry, why: why, vals: vals, put: put, change: change, importBox: importBox, importer: importer, chart: chart, room: room, under: under, live: live, errors: errors, goTo: goTo, fold: fold, folds: folds, text: text, fmt: fmt, nodal: nodal, esc: esc };
+    G.WTS_perfkit = { css: css, bar: bar, menus: menus, entry: entry, why: why, vals: vals, put: put, change: change, importBox: importBox, importer: importer, chart: chart, room: room, under: under, tall: tall, live: live, errors: errors, goTo: goTo, fold: fold, folds: folds, text: text, fmt: fmt, nodal: nodal, esc: esc };
 })();
 
 // === SELF-TEST ===

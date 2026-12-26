@@ -30,7 +30,10 @@
 //   • 48-calc-help-safety
 //   • 48-calc-help-simcourse
 //   • 48-calc-help-start
+//   • 48-calc-help-t-gasdeliv
+//   • 48-calc-help-t-gaslift
 //   • 48-calc-help-t-metering
+//   • 48-calc-help-t-oilipr
 //   • 48-calc-help-t-prism
 //   • 48-calc-help-t-process
 //   • 48-calc-help-t-schematic
@@ -5326,7 +5329,7 @@ G.WTS_simRig = {
         // the test points stand first, the values under them; the report keeps its two headings (WTS_rpOrder below)
         L += '<div class="pk-scroll" style="overflow-x:auto" data-no-stack><table class="dtable pk-t" id="gd_pts"><thead><tr>' +
             '<th>#</th><th class="pk-k">Point type</th>' +
-            '<th data-wts-unit-label="gasRateSmall">Rate q (MSCFD)</th>' +
+            '<th class="pk-q" data-wts-unit-label="gasRateSmall">Rate q (MSCFD)</th>' +
             '<th data-wts-unit-label="pressureA">pwf, abs (psia)</th>' +
             '<th data-wts-unit-label="pressureA">pws before flow, abs (psia)</th>' +
             '</tr></thead><tbody>';
@@ -5547,7 +5550,7 @@ G.WTS_simRig = {
 
     // the test type beside Import; the shut-in pressures and the assumed n are pale while the type does not use them
     function _head(type) {
-        var k = _byId('gd_kind'), root = _byId('gd_root'), off = type !== 'miso', n = _byId('gd_nass'), ns = type !== 'single'; if (k) k.textContent = TYPES[type] || '';
+        var k = _byId('gd_kind'), root = _byId('gd_root'), off = type !== 'miso', n = _byId('gd_nass'), ns = type !== 'single', tb = _byId('gd_pts'); if (tb && tb.classList) tb.classList.toggle('pk-wide', !off); if (k) k.textContent = TYPES[type] || '';
         if (root && root.querySelectorAll) [].forEach.call(root.querySelectorAll('.gd-pws'), function (c) { c.classList.toggle('is-off', off); c.title = off ? 'Used only by a modified isochronal test' : ''; });
         n = n && n.closest ? n.closest('.fg-item') : null; if (n) { n.classList.toggle('pk-off', ns); n.title = ns ? 'Used only by a single-point test' : ''; }
     }
@@ -5559,7 +5562,7 @@ G.WTS_simRig = {
             { label: 'n', value: ok ? _fx(r.cn.n, 3) : '—', st: !ok ? null : r.cn.n >= 0.5 && r.cn.n <= 1 ? 'ok' : 'warn', title: 'Exponent, 0.5 (turbulent) to 1.0 (laminar)' },
             { label: 'C', value: ok ? r.cn.C.toExponential(3) : '—', title: 'Coefficient C in MSCFD/psia²ⁿ' }];
         if (ok && r.pwfDesign != null) A.push({ label: 'q at ' + p(r.pwfDesign), value: q(r.cn.qAtPwf), title: 'Rate from C and n at this flowing pressure' });
-        if (ok && r.qTarget != null) A.push({ label: 'pwf at ' + q(r.qTarget), value: r.cn.qAboveAof ? 'above AOF' : p(r.cn.pwfAtQ), st: r.cn.qAboveAof ? 'bad' : null, title: 'Flowing pressure from C and n at this rate' });
+        if (ok && r.qTarget != null) A.push({ label: 'pwf at ' + _fmt(_dv(r.qTarget, 'gasRateSmall'), 0), value: r.cn.qAboveAof ? 'above AOF' : p(r.cn.pwfAtQ), st: r.cn.qAboveAof ? 'bad' : null, title: 'Flowing pressure from C and n at ' + q(r.qTarget) });
         k.answers(h, A.map(function (a) { a.open = 'plot'; return a; }), function (id) { if (V) V.open(id); });
     }
 
@@ -6121,14 +6124,14 @@ G.WTS_simRig = {
         if (b) b.textContent = r.ok ? MODE_LABEL[r.mode] : METHOD_LABEL[m && m.value] || '';
         var ok = !!r.ok, q = function (x) { return t(x, 'liquidRate', 0, 'BPD'); }, p = function (x) { return t(x, 'pressureA', 0, 'psia'); }, warn = ok && r.verdicts.filter(function (v) { return v.level !== 'ok'; })[0], A = [{ label: 'q max (AOF)', value: ok ? q(r.qmax) : '—', st: !ok ? null : warn ? 'warn' : 'ok', title: warn ? warn.text : 'Rate at zero flowing pressure' }];
         if (ok && isFinite(inp.pwfDesign)) A.push({ label: 'q at ' + p(inp.pwfDesign), value: q(r.qAtPwf), title: 'Rate at this flowing pressure' });
-        if (ok && isFinite(inp.qTarget)) A.push({ label: 'pwf at ' + q(inp.qTarget), value: r.pwfAtQ == null ? 'above q max' : p(r.pwfAtQ), st: r.pwfAtQ == null ? 'bad' : null, title: 'Flowing pressure at this rate' });
+        if (ok && isFinite(inp.qTarget)) A.push({ label: 'pwf at ' + _fmt(_disp(inp.qTarget, 'liquidRate'), 0), value: r.pwfAtQ == null ? 'above q max' : p(r.pwfAtQ), st: r.pwfAtQ == null ? 'bad' : null, title: 'Flowing pressure at ' + q(inp.qTarget) });
         if (ok && r.J != null) A.push({ label: 'J', value: t(r.J, 'productivityIndex', _metric() ? 5 : 3, 'BPD/psi'), title: 'Productivity index' });
         if (ok && r.n != null) A.push({ label: 'n', value: _fix(r.n, 3), st: r.n >= 0.5 && r.n <= 1 ? 'ok' : 'warn', title: 'Fetkovich exponent' });
         if (ok && r.future) A.push({ label: 'q max, future', value: q(r.future.qmax), title: 'At the future reservoir pressure' });
         k.answers(h, A.map(function (a) { a.open = 'plot'; return a; }), function (id) { if (VIEW) VIEW.open(id); });
     }
 
-    function _row(label, value) { return '<div class="rrow"><span class="rl">' + label + '</span><span class="rv">' + value + '</span></div>'; }
+    function _row(label, value) { return '<div class="rrow"><span class="rl">' + label + '</span><span class="rv' + (value.length > 30 ? ' pk-long' : '') + '">' + value + '</span></div>'; }
 
     function _readInputs() {
         var pts = [];
@@ -12984,7 +12987,7 @@ return { guides: g };
 var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
-G.WTS_helpContent.factories.push({ group: 'production', routes: ['wellperf', 'welldyn', 'gasdeliv', 'oilipr', 'gaslift', 'buildup'], build: function () {
+G.WTS_helpContent.factories.push({ group: 'production', routes: ['wellperf', 'welldyn', 'buildup'], build: function () {
 var V = 'v3.3.2', NC = 'the Calculate button';
 function sel(n, s) { return { sel: s, n: n }; }
 function inp(label, id, def, text) { var o = { label: label }; if (id) o.id = id; if (def) o.def = def; if (text) o.text = text; return o; }
@@ -12992,7 +12995,7 @@ function vd(mark, match, text) { return { mark: mark, match: match, text: text }
 function o(l, t) { return { label: l, text: t }; }
 function rf(s, n) { var r = { std: s }; if (n) r.note = n; return r; }
 function pre(p) { return function (l, id, d, t) { return inp(l, p + id, d, t); }; }
-var L = pre('gl_'), D = pre('gd_'), I = pre('oi_'), B = pre('bu_');
+var B = pre('bu_');
 function view(alt, co) { return { id: 'view', view: 'both', alt: alt, caption: 'The page as it opens', callouts: co }; }
 function res(target, alt, caption, co, setup) { var o = { id: 'res', view: 'desktop', target: target, alt: alt, caption: caption }; if (co) o.callouts = co; if (setup) o.setup = setup; return o; }
 function crop(id, target, alt, caption, co) { return { id: id, view: 'desktop', target: target, alt: alt, caption: caption, callouts: co }; }
@@ -13164,109 +13167,6 @@ var welldyn = {
   ds('gl', 'desktop', 'viewport', 'Gas lift example after 4 h: the unloading strip, casing pressure on the Lift chart and the valves on the wellbore', { ex: 'gl', preset: 'glunload', h: 4, tab: 'lift' }, '#wd_timeline')]
 };
 
-var gasdeliv = {
-  route: 'gasdeliv', reviewed: V, reviewedSrc: '3e785da5', units: 'dual',
-  keywords: ['AOF', 'deliverability', 'back-pressure', 'isochronal'],
-  purpose: 'AOF and deliverability of a gas well from test points, by C and n and by LIT.',
-  what: ['Fits q = C (p̄r² − pwf²)ⁿ and p̄r² − pwf² = a·q + b·q² to the points, then tabulates both curves.'],
-  when: ['After a flow-after-flow, isochronal or modified isochronal test.', 'For a single-point AOF with an assumed n.'],
-  steps: [hub('Gas Deliverability & AOF'), 'Pick the **Test type** ①; enter p̄r and the AOF back-pressure.',
-  { t: 'Fill **Test Points** ② (or **Insert example**, or paste and **Import rows**).', shot: 'points' }, { t: 'Select **Calculate**; read the verdict and both equations ③.', shot: 'res' },
-  'Read the **Deliverability Table**.'],
-  inputs: [D('Test type', 'type', 'Flow-after-flow'), D('Average reservoir pressure, absolute', 'pr', '{{1952|pressureA}}'),
-  D('AOF back-pressure, absolute', 'pb', '{{14.65|pressureA|2}}'), D('Assumed exponent n, single-point only', 'nass', '0.85'),
-  D('Flowing pressure for rate readout, absolute', 'pwfd', '{{1000|pressureA}}'), D('Target rate for pressure readout', 'qt', '{{5000|gasRateSmall}}'),
-  inp('Point type, q, pwf, pws', null, null, 'One row per point; pws for modified isochronal transients. Absolute.')],
-  notDocumented: [{ pattern: '^gd_(k|q|pwf|pws)[1-6]$', why: 'Test Points cells (input "Point type, q, pwf, pws")' }, { id: 'gd_go', why: NC }],
-  outputs: [o('Exponent n, Coefficient C', 'n from 0.5 (turbulent) to 1.0 (laminar).'), o('a, b, Non-Darcy share', 'LIT terms.'), o('AOF', 'From each method.')],
-  verdicts: [vd('✓', 'within the physical range', 'n is between 0.5 and 1.0.'), vd('⚠', 'is outside 0.5–1.0', 'Check stabilisation and liquid loading.'),
-  vd('⚠', 'LIT coefficient b', 'No non-Darcy flow: LIT not reported.'), vd('⚠', 'LIT coefficient a', 'Stabilised and transient points disagree.'),
-  vd('⚠', 'Points scatter', 'Check each reading.'), vd('⚠', 'largest test drawdown', 'The AOF is a long extrapolation.'),
-  vd('⚠', 'Single-point AOF', 'Confirm with a multipoint test.'), vd('⚠', 'More than one stabilised', 'The last stabilised point is used.')],
-  verdictCases: [{ set: { gd_type: 'single' } }, { set: { gd_q2: '3000' } }, { set: { gd_pwf1: '1940', gd_pwf2: '1935', gd_pwf3: '1930' } }],
-  example: { title: 'The default test', setup: ['p̄r {{1952|pressure}}; {{2624.6|gasRateSmall|1}} at {{1700|pressure}}, {{4154.7|gasRateSmall|1}} at {{1500|pressure}}, {{5425.1|gasRateSmall|1}} at {{1300|pressure}}.'],
-  result: ['✓ n 0.870; AOF {{9033.5|gasRateSmall|1}} (C and n), {{8682|gasRateSmall}} (LIT), non-Darcy 28.5 %.', '{{6932|gasRateSmall}} at {{1000|pressure}}.'],
-  check: { kind: 'compute', fn: 'WTS_gasdeliv_compute', tol: 0.001,
-    input: { type: 'faf', pr: 1952, pb: 14.65, nAssumed: 0.85, pwfDesign: 1000, qTarget: 5000, points: [{ row: 1, kind: 'stab', q: 2624.6, pwf: 1700 }, { row: 2, kind: 'stab', q: 4154.7, pwf: 1500 }, { row: 3, kind: 'stab', q: 5425.1, pwf: 1300 }] },
-    expect: { ok: true, 'cn.n': 0.87, 'cn.aof': 9033.5, 'lit.aof': 8682, 'cn.qAtPwf': 6932, 'lit.nonDarcyPct': 28.517 } } },
-  tips: ['Above about {{2000|pressure}}, use pseudo-pressure in [[prism]].'], pitfalls: ['Enter absolute pressures, not gauge.'],
-  refs: [rf('Rawlins and Schellhardt (1935)', 'back-pressure'), rf('Houpeurt (1959)', 'LIT')],
-  related: ['prism', 'oilipr', 'gaspvt'],
-  shots: [view('Gas Deliverability page', [sel(1, '#gd_type')]),
-  crop('points', '#gd_root .cols-2 > div > .card:nth-child(2)', 'Test Points table', 'Test Points', [sel(2, '#gd_pts')]),
-  res('#gd_res', 'Back-pressure and LIT results', 'Default test', [sel(3, '#gd_res .rbox')])]
-};
-
-var oilipr = {
-  route: 'oilipr', reviewed: V, reviewedSrc: '68b917b6', units: 'dual',
-  keywords: ['IPR', 'inflow performance', 'Vogel', 'productivity index'],
-  purpose: 'Inflow performance of an oil well from test points: PI, Vogel or composite, or Fetkovich, with a future IPR.',
-  what: ['Vogel / composite: Vogel when the bubble point is at or above p̄r, else a PI line above it and Vogel below.'],
-  when: ['After a flowing test: qmax, rate at a pwf.', 'Before an artificial-lift design ([[gaslift]]).'],
-  steps: [hub('Oil Well IPR'), 'Pick the **IPR method** ①; enter p̄r and the bubble point.',
-  { t: 'Enter the test points in **Test Points** ②; Fetkovich uses every row.', shot: 'points' }, { t: 'Select **Calculate**; read the result and the **IPR Table** ③.', shot: 'res' }],
-  inputs: [I('IPR method', 'method', 'Vogel / composite (automatic)'), I('Average reservoir pressure', 'pr', '{{2400|pressureA}}'),
-  I('Bubble-point pressure', 'pb', '{{2400|pressureA}}'), I('Flow efficiency FE, Standing', 'fe', '1.0', '0.3 to 2.0.'),
-  I('Flowing pressure for rate readout', 'pwfd', '{{1200|pressureA}}'), I('Target rate for pressure readout', 'qt', '{{150|liquidRate}}'),
-  I('Future average reservoir pressure', 'prf', null, 'Blank = none.'), inp('Rate q, pwf', null, '{{100|liquidRate}} at {{1800|pressureA}}', 'Up to four points.')],
-  notDocumented: [{ pattern: '^oi_(q|pwf)[1-4]$', why: 'Test Points cells (input "Rate q, pwf")' }, { id: 'oi_go', why: NC }],
-  outputs: [o('Maximum rate qmax (AOF)', 'Rate at zero pwf.'), o('J, q_b, Fetkovich n and C', 'Fit terms.'), o('Rate at pwf, pwf at q', 'Readouts.')],
-  verdicts: [vd('⚠', 'below the bubble point', 'A PI line overstates it: use Vogel.'), vd('⚠', 'Future IPR is available', 'Saturated Vogel or Fetkovich only.'),
-  vd('⚠', 'FE > 1 curve', 'Rate held at qmax below the limit.'), vd('⚠', 'FE ignored', 'Saturated Vogel only.'),
-  vd('⚠', 'One point', 'n assumed 1.0.'), vd('⚠', 'Fetkovich exponent', 'Check stabilisation.'), vd('✗', 'Target rate exceeds', 'Not achievable.')],
-  verdictCases: [{ set: { oi_method: 'pi', oi_prf: '2000' } }, { set: { oi_fe: '1.3' } }, { set: { oi_pb: '1500', oi_fe: '0.8' } }, { set: { oi_method: 'fetk', oi_q2: '110', oi_pwf2: '1000' } }, { set: { oi_method: 'fetk' } }],
-  example: { title: 'Saturated Vogel (defaults)', setup: ['p̄r = bubble point = {{2400|pressure}}; {{100|liquidRate}} at {{1800|pressure}}.'],
-  result: ['qmax {{250|liquidRate}}; {{175|liquidRate}} at {{1200|pressure}}; {{1423.4|pressure|1}} for {{150|liquidRate}}.'],
-  check: { kind: 'compute', fn: 'WTS_oilipr_compute', tol: 0.001, input: { method: 'vogel', pr: 2400, pb: 2400, fe: 1, pwfDesign: 1200, qTarget: 150, points: [{ q: 100, pwf: 1800 }] },
-    expect: { ok: true, mode: 'vogel-sat', qmax: 250, qAtPwf: 175, pwfAtQ: 1423.37 } } },
-  tips: ['Take p̄r from a build-up ([[buildup]]).'],
-  refs: [rf('Vogel (1968)'), rf('Standing (1970)', 'flow efficiency'), rf('Fetkovich (1973)')],
-  related: ['gasdeliv', 'gaslift', 'prism'],
-  shots: [view('Oil Well IPR page', [sel(1, '#oi_method')]),
-  crop('points', '#oi_root .cols-2 > div > .card:nth-child(2)', 'Test Points table', 'Test Points', [sel(2, '#oi_pts')]), res('#oi_res', 'IPR result, table and chart', 'Results for the defaults', [sel(3, '#oi_tbl')])]
-};
-
-var gaslift = {
-  route: 'gaslift', reviewed: V, reviewedSrc: '88f71dfd', units: 'dual',
-  keywords: ['gas lift', 'artificial lift', 'unloading', 'valve spacing'],
-  purpose: 'Screening design of continuous gas lift: point of injection, gas needed, valve spacing and schedule.',
-  what: ['Balances the gas column against the flowing traverse ([[flowline]] engine), then spaces and sets the valves.'],
-  when: ['Can the well be lifted at the target rate, with how much gas?', 'To draft a valve schedule.'],
-  steps: [hub('Gas Lift Design'), 'Fill **Well, Fluids & Inflow** ①, with the [[glossary#gor|GOR]].', { t: 'Fill **Gas Lift System** ②: pressures, target GLR, valve data.', shot: 'system' },
-  { t: 'Select **Calculate** and read the verdicts ③.', shot: 'res' }, 'Read the **Valve Schedule** and **Pressure vs Depth**.'],
-  inputs: [L('Target oil rate', 'qo', '{{800|liquidRate}}'), L('Water rate', 'qw', '{{400|liquidRate}}'), L('Formation GOR', 'gor', '{{300|gor}}'),
-  L('Oil gravity', 'api', '35'), L('Formation gas gravity, air = 1', 'sgg', '0.7'), L('Water specific gravity', 'sgw', '1.07'),
-  L('Static reservoir pressure', 'pr', '{{3000|pressureG}}'), L('Productivity index, liquid', 'pi', '{{2|productivityIndex}}'),
-  L('Mid-perforation depth, TVD', 'dperf', '{{8000|length}}'), L('Deepest mandrel depth, above the packer', 'dmax', '{{7700|length}}'),
-  L('Tubing', 'tub', '2-7/8 tubing, ID {{2.441|lengthSmall|3}}'), L('Tubing roughness', 'rough', '{{0.0018|lengthSmall|4}}'),
-  L('Flowing wellhead pressure', 'pwh', '{{120|pressureG}}'), L('Flowing wellhead temperature', 'twh', '{{110|temperature}}'),
-  L('Bottomhole temperature', 'bht', '{{190|temperature}}'), L('Injection gas gravity, air = 1', 'sginj', '0.65'),
-  L('Kickoff injection pressure at surface', 'pko', '{{1100|pressureG}}', 'Used only to unload.'), L('Operating injection pressure at surface', 'pso', '{{1000|pressureG}}'),
-  L('Target total GLR', 'glr', '{{800|gor}}', 'Formation plus injection gas.'), L('Casing − tubing differential at the operating valve', 'dpv', '{{100|pressure}}'),
-  L('Surface pressure drop per valve', 'dpdrop', '{{25|pressure}}'), L('Kill-fluid gradient', 'gs', '{{0.465|pressureGradient|3}}'),
-  L('Design tubing effect at surface, share of p_so − p_wh', 'ftub', '20 %'), L('Minimum valve spacing', 'minsp', '{{250|length}}'),
-  L('Valve port / bellows area ratio R', 'R', '0.067', 'From the valve data.')],
-  notDocumented: [{ id: 'gl_calc', why: NC }],
-  outputs: [o('Point of injection (operating valve)', 'Operating valve depth.'), o('Injection gas rate at target GLR', 'And the minimum GLR.'),
-  o('Valve Schedule', 'Depth, opening pressures, dome and test-rack setting.')],
-  verdicts: [vd('✓', 'The target GLR lifts', 'It flows at the target.'), vd('✗', 'does not lift', 'Raise the GLR to the minimum.'),
-  vd('✗', 'No total GLR', 'Friction dominates.'), vd('⚠', 'flows naturally', 'No lift needed.'),
-  vd('⚠', 'below the deepest mandrel', 'Operating valve at that mandrel.'), vd('⚠', 'not above the formation GLR', 'No injection gas needed.'),
-  vd('✓', 'unload the well', 'The valves reach it.'), vd('✗', 'Unloading stops', 'Raise injection pressure or cut the drop per valve.')],
-  verdictCases: [{ set: { gl_glr: '150' } }, { set: { gl_dmax: '3000' } }, { set: { gl_qo: '3000', gl_qw: '1000', gl_pi: '10', gl_tub: 'tubing-1.9-2.9' } }],
-  example: { title: 'The default well', setup: ['{{800|liquidRate}} oil, {{400|liquidRate}} water, injection {{1000|pressureG}}, GLR {{800|gor}}.'],
-  result: ['Point of injection {{4002|length}}; gas {{0.72|gasRate|2}}; minimum GLR {{331|gor}}.', '✓ Tubing {{771|pressureG}} there, the well supports {{944|pressureG}}; ✓ 3 valves.'],
-  check: { kind: 'compute', fn: 'WTS_gaslift_compute', tol: 0.002,
-    input: { qo: 800, qw: 400, gor: 300, api: 35, sgg: 0.7, sgw: 1.07, sginj: 0.65, pr: 3000, pi: 2, dperf: 8000, dmax: 7700, tub: 'tubing-2.875-6.5', rough: 0.0018,
-      pwh: 120, twh: 110, bht: 190, pko: 1100, pso: 1000, glr: 800, dpv: 100, dpdrop: 25, gs: 0.465, ftub: 20, minsp: 250, R: 0.067 },
-    expect: { ok: true, lifts: true, qinj: 0.72, glrMin: 330.9, poiValve: 4002, pAbove: 770.9, pBelow: 943.6, 'valves.length': 3 } } },
-  pitfalls: ['Screening only: confirm with valve data, ratings and a nodal analysis.'],
-  refs: [rf('API RP 11V6', 'continuous gas lift design')],
-  related: ['oilipr', 'flowline'],
-  shots: [view('Gas Lift Quick Design inputs', [sel(1, '#gl_qo')]),
-  crop('system', '#gl_root > .card:nth-child(2)', 'Gas Lift System card', 'Gas Lift System', [sel(2, '#gl_pso')]), res('#gl_res .rbox', 'Point of injection and the lift verdict', 'Default well', [sel(3, '#gl_res .rbox')])]
-};
-
 var buildup = {
   route: 'buildup', reviewed: 'v5.1', reviewedSrc: '8338f9c8', units: 'dual',
   keywords: ['build-up', 'shut-in', 'permanent gauge', 'skin trend', 'sign-off'],
@@ -13320,7 +13220,7 @@ var buildup = {
   res('#bu_s_S1', 'Summary of the oil demo: skin, baseline, alerts', 'The oil demo after Analyse', null, [{ action: 'buildupDemo', args: 'oil' }, { click: '#bu_run' }, { waitFor: '#bu_res[data-done="1"]' }])]
 };
 
-return { guides: { wellperf: wellperf, welldyn: welldyn, gasdeliv: gasdeliv, oilipr: oilipr, gaslift: gaslift, buildup: buildup } };
+return { guides: { wellperf: wellperf, welldyn: welldyn, buildup: buildup } };
 } });
 })();
 
@@ -14136,6 +14036,150 @@ return { start: start, tasks: tasks, glossary: glossary, faq: faq };
 
 
 // ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-help-t-gasdeliv ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// Help topics (docs/UI-PLAN.md 6.1, 6.2): Gas Deliverability & AOF, one topic. Rows: topicOf() in 49-calc-help.js. The page names its topics with data-help.
+(function () {
+'use strict';
+var G = (typeof window !== 'undefined') ? window : globalThis;
+G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
+G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
+G.WTS_helpContent.factories.push({ group: 't-gasdeliv', routes: ['gasdeliv'], build: function () {
+return { guides: { gasdeliv: { route: 'gasdeliv', reviewed: 'v6.5', reviewedSrc: '24902668', units: 'dual',
+keywords: ['AOF', 'absolute open flow', 'deliverability', 'back-pressure', 'isochronal', 'flow-after-flow', 'LIT', 'C and n'],
+purpose: 'Absolute open flow of a gas well from test points, by the back-pressure equation (C and n) and by LIT (a and b).',
+notDocumented: [{ pattern: '^gd_(k|q|pwf|pws)[2-6]$', why: 'the other rows of the table, explained at row 1' }, { id: 'gd_go', why: 'the page calculates after every entry; the button has no place on the screen' }, { pattern: '^wts_t_', why: 'the tabs' }],
+boldExempt: ['Enter', 'Import rows', 'Paste a table', 'Clear the test points'],
+refs: [{ std: 'Rawlins and Schellhardt (1935)', note: 'back-pressure equation' }, { std: 'Houpeurt (1959)', note: 'LIT equation' }],
+related: ['testlog', 'wellperf', 'prism', 'gaspvt'],
+shots: [{ id: 'view', view: 'both', alt: 'Gas Deliverability & AOF: answers on top, test points at the left, plot at the right', caption: 'The page as it opens', callouts: [{ sel: '#gd_ans', n: 1 }, { sel: '#gd_type', n: 2 }] },
+{ id: 'points', view: 'desktop', target: '#gd_root .wts-in > .card:nth-child(1)', alt: 'Test type and test points', caption: 'Test Points' },
+{ id: 'res', view: 'desktop', target: '#gd_res', alt: 'Plot with both curves and the two equations', caption: 'Results of the default test' }],
+topics: [{ id: 'page', title: 'Gas deliverability and AOF',
+quick: ['Pick the **Test type** at the left.', 'Type rate and pwf of each point, or bring them in with **Import ▾** or **Take from ▾**.', 'Type the **Average reservoir pressure** and the two readouts below the table.',
+'Read **AOF C-n**, **AOF LIT** and **n** on top, and the line over the plot.', 'Open **Table** for rates at eleven pressures. **Send to ▾** puts the inflow into [[wellperf]].'],
+inputs: ['Test type~gd_type~~Flow-after-flow (conventional)~How the well was tested. It decides which points draw the slope and which one fixes the curve.',
+'Point 1 type~gd_k1~~Stabilised~Transient: the pressure was still falling when the rate changed. An isochronal test needs one stabilised point.',
+'Point 1 rate q~gd_q1~q~2624.6~At standard conditions, stable over the period.', 'Point 1 flowing pressure pwf~gd_pwf1~A~1700~At the end of the flow period, at the sandface, absolute.',
+'Point 1 shut-in pressure before flow pws~gd_pws1~A~~Only for a modified isochronal test: the pressure just before this flow, absolute.',
+'Average reservoir pressure, absolute~gd_pr~A~1952~From the initial shut-in or a build-up. The AOF moves with its square.', 'AOF back-pressure, absolute~gd_pb~~{{14.65|pressureA|2}}~Pressure at which the AOF is read, one atmosphere by custom.',
+'Assumed exponent n, single-point only~gd_nass~~0.85~Used when there is only one point. 0.5 is turbulent, 1.0 laminar. Type what the neighbours show.',
+'Flowing pressure for rate readout, absolute~gd_pwfd~A~1000~The page gives the rate at this pressure.', 'Target rate for pressure readout~gd_qt~q~5000~The page gives the flowing pressure this rate needs.'],
+outputs: ['AOF C-n~From q = C (p̄r² − pwf²)ⁿ.', 'AOF LIT~From p̄r² − pwf² = a·q + b·q². Usually the lower and safer one.', 'n~From 0.5 (turbulent) to 1.0 (laminar).', 'C~Coefficient of the first equation in Field units. Metric adds a second line.',
+'Non-Darcy share of drawdown at AOF~The part of the drawdown that turbulence takes.', 'Fit R²~Close to 1 when the points lie on one line.'],
+verdicts: ['✓~within the physical range~n is between 0.5 and 1.0.', '⚠~is outside 0.5–1.0~Points not stable, or liquid in the well. Check each reading.', '⚠~LIT coefficient b~No turbulence in these points. Use the C and n result.',
+'⚠~LIT coefficient a~Stabilised and transient points do not fit together. Check their types.', '⚠~Points scatter~One reading is off. Look at the plot for the point beside the line.',
+'⚠~largest test drawdown~The test drew the well down little, so the AOF is a long guess. Give it as a range.', '⚠~Single-point AOF~It hangs on the assumed n. Confirm it with a test of several rates.', '⚠~More than one stabilised~The last stabilised point fixes the curve.'],
+method: ['C and n: a straight line through the points on logarithmic scales. LIT: a straight line of (p̄r² − pwf²)/q against q.', 'Isochronal tests: the transient points give the slope, the stabilised point moves the line.'],
+limits: ['Squares of pressure hold below about {{2000|pressureA}}. Above that use the gas analysis of [[prism]].', 'Absolute pressures only. Add the site pressure to a gauge reading.', 'The rates keep the base conditions they were measured at.'],
+example: { title: 'A flow-after-flow test with three rates', set: { gd_type: 'faf', gd_k1: 'stab', gd_q1: 2624.6, gd_pwf1: 1700, gd_k2: 'stab', gd_q2: 4154.7, gd_pwf2: 1500, gd_k3: 'stab', gd_q3: 5425.1, gd_pwf3: 1300, gd_pr: 1952, gd_pb: 14.65, gd_nass: 0.85, gd_pwfd: 1000, gd_qt: 5000 }, calc: 'calcGasDeliv',
+setup: ['Reservoir {{1952|pressureA}}. {{2624.6|gasRateSmall|1}} at {{1700|pressureA}}, {{4154.7|gasRateSmall|1}} at {{1500|pressureA}}, {{5425.1|gasRateSmall|1}} at {{1300|pressureA}}.'],
+result: ['n 0.870. AOF {{9033.5|gasRateSmall|1}} by C and n, {{8682|gasRateSmall}} by LIT; turbulence takes 28.5 %.', '{{6932|gasRateSmall}} at {{1000|pressureA}}; {{1371.1|pressureA|1}} for {{5000|gasRateSmall}}.'],
+check: { kind: 'compute', fn: 'WTS_gasdeliv_compute', tol: 0.001,
+input: { type: 'faf', pr: 1952, pb: 14.65, nAssumed: 0.85, pwfDesign: 1000, qTarget: 5000, points: [{ row: 1, kind: 'stab', q: 2624.6, pwf: 1700 }, { row: 2, kind: 'stab', q: 4154.7, pwf: 1500 }, { row: 3, kind: 'stab', q: 5425.1, pwf: 1300 }] },
+expect: { ok: true, 'cn.n': 0.87, 'cn.aof': 9033.5, 'lit.aof': 8682, 'cn.qAtPwf': 6932, 'cn.pwfAtQ': 1371.1, 'lit.nonDarcyPct': 28.517 } } },
+problems: ['Your points are in a file or a spreadsheet~Press **Import ▾**, then **Paste a table**. Name the columns q, pwf and pws, with units in brackets. **Import rows** fills the table.', 'The points are on the Test Data Sheet~Press **Take from ▾**. The last six flow periods with a pressure come over; Undo gives your points back.',
+'A new test, but the old points stand there~Press **More ▾**, **Clear the test points**. Undo brings them back.', 'The two AOF values are far apart~The test did not go deep enough. Quote the lower one and plan a higher rate.'] }] } } };
+} });
+})();
+
+// ─── END 48-calc-help-t-gasdeliv ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-help-t-gaslift ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// Help topics (docs/UI-PLAN.md 6.1, 6.2): Gas Lift Quick Design, four topics. Rows: topicOf() in 49-calc-help.js. The page names its topics with data-help.
+(function () {
+'use strict';
+var G = (typeof window !== 'undefined') ? window : globalThis;
+G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
+G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
+G.WTS_helpContent.factories.push({ group: 't-gaslift', routes: ['gaslift'], build: function () {
+var DEF = { gl_qo: 800, gl_qw: 400, gl_gor: 300, gl_api: 35, gl_sgg: 0.7, gl_sgw: 1.07, gl_pr: 3000, gl_pi: 2, gl_dperf: 8000, gl_dmax: 7700, gl_tub: 'tubing-2.875-6.5', gl_rough: 0.0018, gl_pwh: 120, gl_twh: 110, gl_bht: 190, gl_sginj: 0.65, gl_pko: 1100, gl_pso: 1000, gl_glr: 800, gl_dpv: 100, gl_dpdrop: 25, gl_gs: 0.465, gl_ftub: 20, gl_minsp: 250, gl_R: 0.067 };
+function set(o) { return Object.assign({}, DEF, o); }
+function calc(o, expect) { var i = {}, s = set(o); Object.keys(s).forEach(function (k) { i[k.slice(3)] = s[k]; }); return { kind: 'compute', fn: 'WTS_gaslift_compute', tol: 0.002, input: i, expect: expect }; }
+return { guides: { gaslift: { route: 'gaslift', reviewed: 'v6.5', reviewedSrc: '8b6983d7', units: 'dual',
+keywords: ['gas lift', 'artificial lift', 'unloading', 'valve spacing', 'injection point', 'dome pressure', 'test rack'],
+purpose: 'Screening design of continuous gas lift: injection point, lift gas, valve depths and valve settings.',
+notDocumented: [{ id: 'gl_calc', why: 'the page calculates after every entry; the button has no place on the screen' }, { pattern: '^wts_t_', why: 'the tabs' }],
+boldExempt: ['Enter', 'Esc'],
+refs: [{ std: 'API RP 11V6', note: 'continuous gas lift design' }, { std: 'API RP 11V2', note: 'test-rack opening pressure' }],
+related: ['wellperf', 'oilipr', 'flowline'],
+shots: [{ id: 'view', view: 'both', alt: 'Gas Lift Quick Design: six values on top, the answers, inputs at the left, chart at the right', caption: 'The page as it opens', callouts: [{ sel: '#gl_strip', n: 1 }, { sel: '#gl_ans', n: 2 }] },
+{ id: 'system', view: 'desktop', target: '#gl_in', alt: 'Tab Lift system: pressures and valve data', caption: 'Lift system', setup: [{ click: '#wts_t_gaslift_in_lift' }] },
+{ id: 'res', view: 'desktop', target: '#gl_res', alt: 'Valve schedule with three valves', caption: 'Valve schedule', setup: [{ click: '#wts_t_gaslift_valves' }] }],
+topics: [
+{ id: 'design', title: 'Gas lift design',
+quick: ['Fill in **Well and fluids** at the left, or press **Take from ▾** to copy the well of [[wellperf]].', 'Type the six driving values on top, from [[glossary#fwhp|WHP]] and [[glossary#gor|GOR]] to **P inj** and **Total GLR**. **Enter** sets each one.',
+'Read the five answers under them. Red or yellow: read the line over the chart.', 'Open **Valve schedule** for depths and settings, **Numbers** for every result.', 'Send the design to [[wellperf]] with **Send to ▾** to see it on the full well.'],
+inputs: ['Static reservoir pressure~gl_pr~p~3000~Gauge, at the depth of the perforations. From a build-up ([[buildup]]) or a static gradient.',
+'Productivity index, liquid~gl_pi~~{{2|productivityIndex}}~Liquid rate over drawdown, from a flowing test. The page uses a straight line, also below the bubble point.',
+'Mid-perforation depth, TVD~gl_dperf~l~8000~Vertical depth. In a deviated well do not type the measured depth.',
+'Deepest mandrel depth, above the packer~gl_dmax~l~7700~Gas cannot enter deeper than this. Leave room over the packer.',
+'Tubing~gl_tub~~2-7/8 tubing, ID {{2.441|lengthSmall|3}}~The inside diameter is what counts. A size too small needs more gas and may not lift at all.',
+'Tubing roughness~gl_rough~~{{0.0018|lengthSmall|4}}~Clean steel. Raise it for old or scaled pipe.',
+'Flowing wellhead temperature~gl_twh~t~110~At the target rate, not shut in. It moves the dome setting of the upper valves.',
+'Bottomhole temperature~gl_bht~t~190~At the perforations. Between the two the page draws a straight line.',
+'Oil gravity~gl_api~~35~Stock-tank oil at {{60|temperature}}.', 'Formation gas gravity, air = 1~gl_sgg~~0.7~Gas of the well, not the lift gas.', 'Water specific gravity~gl_sgw~~1.07~Fresh water is 1. Salty water is heavier and needs more lift.'],
+outputs: ['Injection point~Depth of the operating valve: the deepest place where casing pressure still beats tubing pressure.', 'Lift gas~Gas to inject for the total GLR you ask for, formation gas taken off.',
+'Min GLR~The smallest total GLR that still lifts the rate. A dash: no gas rate does it.', 'Valves~How many valves bring the gas down to the injection point.', 'BHP~Flowing pressure at the perforations for the target rate.',
+'Pressure vs Depth~The blue line has to meet the green one at the injection point. If it ends to the right of it, the well does not lift.'],
+verdicts: ['✓~The target GLR lifts~The well flows at your rate. The line shows how much pressure is to spare.', '✗~does not lift~Raise **Total GLR** to at least **Min GLR**, or lower the rate.',
+'✗~No total GLR~Friction eats the gain. Take a larger tubing, a lower rate or a higher **P inj**.', '⚠~flows naturally~The well needs no gas at this rate. Try the rate you really want.',
+'⚠~below the deepest mandrel~Gas could enter deeper than your mandrel allows. The design stops at the mandrel.', '⚠~not above the formation GLR~The well brings this much gas by itself. Raise **Total GLR**.'],
+method: ['Below the injection point the formation gas alone lifts, above it the total GLR. Both are marched along the tubing with the Beggs and Brill correlation of [[flowline]].',
+'Casing pressure is a static gas column with real-gas Z. The injection point is where it exceeds the tubing pressure by the differential of the valve.'],
+limits: ['Vertical depths only: a deviated well belongs in [[wellperf]].', 'The inflow is a straight line. For a well below its bubble point take the rate from [[oilipr]].', 'A screening. Confirm with the data of the valve maker and the casing rating.'],
+example: { title: 'The well the page opens with', set: DEF, calc: 'calcGasLift',
+setup: ['{{800|liquidRate}} oil and {{400|liquidRate}} water, **P inj** {{1000|pressureG}}, **Total GLR** {{800|gor}}, **WHP** {{120|pressureG}}.'],
+result: ['Injection point {{4002|length}}, lift gas {{0.72|gasRate|2}}, minimum GLR {{331|gor}}, 3 valves, BHP {{2400|pressureG}}.', 'Tubing {{771|pressureG}} at the injection point; the well supports {{944|pressureG}}, so it lifts.'],
+check: calc({}, { ok: true, lifts: true, qinj: 0.72, glrMin: 330.9, poiValve: 4002, pAbove: 770.9, pBelow: 943.6, pwf: 2400, 'valves.length': 3 }) },
+problems: ['The page says that something has to be fixed~Press the blue line: it opens the tab and marks the field.', 'The rate is higher than the reservoir can give~The liquid rate over the PI is more than the reservoir pressure. Lower the rate or check the PI.',
+'The numbers differ from Nodal Analysis~That page uses your survey, your correlation and the inflow below the bubble point. Trust it for the final rate.'] },
+{ id: 'strip', title: 'Driving values of the lift',
+quick: ['Press a value: its number is marked. Type the new one and press **Enter**.', 'Watch **Injection point**, **Lift gas** and **Min GLR** change at once.', '**Esc** gives the old value back.', 'Press a unit to read all fields in the other system. You can also type a unit behind a number.'],
+inputs: ['WHP~gl_pwh~p~120~Flowing wellhead pressure, before the choke. Every drop here moves the injection point down.', 'Oil~gl_qo~Q~800~The rate you want, not the rate of today.', 'Water~gl_qw~Q~400~Water that comes with this oil rate.',
+'GOR~gl_gor~g~300~Of the formation only: take the lift gas off a rate measured while lifting.', 'P inj~gl_pso~p~1000~Operating injection pressure at the casing head, with the gas flowing.',
+'Total GLR~gl_glr~g~800~All gas over all liquid in the tubing above the injection point.'],
+outputs: ['Injection point~Moves down with a higher **P inj** and a lower **WHP**.', 'Lift gas~Total GLR less formation GLR, times the liquid rate.'],
+verdicts: [], method: ['Every finished entry calculates once. The chart, the schedule and the report follow.'], limits: ['A value outside its range is refused with a sentence that names the range. The old value stays.'],
+example: { title: 'What a higher wellhead pressure costs', set: set({ gl_pwh: 200 }), calc: 'calcGasLift', setup: ['The well of the page, but **WHP** {{200|pressureG}} in place of {{120|pressureG}}.'],
+result: ['Injection point {{3911|length}} in place of {{4002|length}}, 4 valves in place of 3.', 'The minimum GLR goes from {{331|gor}} to {{570|gor}}.'],
+check: calc({ gl_pwh: 200 }, { ok: true, poiValve: 3911, glrMin: 569.8, 'valves.length': 4 }) },
+problems: ['A value does not stay~Read the line at the field: it names the range. Type a number inside it.', 'More gas does not help~Beyond some GLR friction grows faster than the column gets lighter. Compare **Min GLR** with your **Total GLR**.'] },
+{ id: 'lift', title: 'Lift system',
+quick: ['Open **Lift system** at the left.', 'Type the **Kickoff injection pressure** and the gravity of the lift gas.', 'Take the differential and the area ratio from the data sheet of the valve.', 'Read the **Valve schedule** at the right after each change.'],
+inputs: ['Injection gas gravity, air = 1~gl_sginj~~0.65~A heavier gas gives more pressure at depth.', 'Kickoff injection pressure at surface~gl_pko~p~1100~The highest pressure you have to unload the well. It sets the first valve only.',
+'Casing − tubing differential at the operating valve~gl_dpv~P~100~Pressure kept in hand so that gas always flows in. Less than {{50|pressure}} makes the lift unstable.',
+'Surface pressure drop per valve~gl_dpdrop~P~25~Each valve opens at this much less than the one above, so the upper ones close. Too much and the design stops high.',
+'Kill-fluid gradient~gl_gs~~{{0.465|pressureGradient|3}}~Of the fluid that stands in the well before unloading. {{0.433|pressureGradient|3}} is fresh water.',
+'Design tubing effect at surface, share of p_so − p_wh~gl_ftub~~20 %~Safety on the tubing pressure used for spacing. More brings the valves closer together.',
+'Minimum valve spacing~gl_minsp~l~250~No two valves stand closer than this.', 'Valve port / bellows area ratio R~gl_R~~0.067~Port area over bellows area, from the data sheet. It turns opening pressure into dome pressure.'],
+outputs: ['Valve Schedule~Depths and settings follow these values.'], verdicts: [],
+method: ['The first valve stands where the kill fluid balances the kickoff pressure. Each next one starts from the design tubing line and uses the operating pressure less one drop per valve.'],
+limits: ['Valves opened by injection pressure with a nitrogen dome. Valves opened by production pressure are not covered.'],
+example: { title: 'A larger drop per valve', set: set({ gl_dpdrop: 50 }), calc: 'calcGasLift', setup: ['The well of the page, but {{50|pressure}} drop per valve in place of {{25|pressure}}.'],
+result: ['The operating valve moves up from {{4002|length}} to {{3819|length}}.', 'Its test-rack pressure is {{868|pressureG}} in place of {{916|pressureG}}.'],
+check: calc({ gl_dpdrop: 50 }, { ok: true, poiValve: 3819.2, 'valves.2.ptro': 868.2 }) },
+problems: ['You do not know the area ratio~Leave 0.067, a common 1½ in valve with a ¼ in port. Correct it before the valves are set in the shop.', 'The valves stand too close together~Raise the kickoff pressure or lower the design tubing effect.'] },
+{ id: 'valves', title: 'Valve schedule',
+quick: ['Open **Valve schedule** at the right.', 'Read depth and role: the last row is the operating valve.', 'Give the shop the column **Test-rack opening**.', 'Press **Send to ▾** and **Nodal Analysis: valves** to put them into the well of [[wellperf]].'],
+inputs: [], outputs: ['Surface opening~Casing pressure at surface that opens this valve.', 'Casing opening at depth~The same pressure with the gas column added.', 'Design tubing~Tubing pressure used for the spacing.', 'Dome at T~Nitrogen pressure in the bellows at well temperature.',
+'Ct (N2)~Turns the dome pressure at depth into the one at {{60|temperature}}.', 'Test-rack opening~Pressure to set the valve to in the shop, at {{60|temperature}}.', 'Surface closing~Below this casing pressure the valve closes.'],
+verdicts: ['✓~unload the well~The valves reach the injection point.', '✗~Unloading stops~The casing pressure falls short. Raise **P inj** or lower the drop per valve.'],
+method: ['Dome pressure = opening pressure × (1 − R) + tubing pressure × R. Test-rack pressure = dome pressure at {{60|temperature}} ÷ (1 − R).'],
+limits: ['The dome is corrected with the real-gas Z of nitrogen. The table of the maker may differ by a few psi.'],
+example: { title: 'The three valves of the page', set: DEF, calc: 'calcGasLift', setup: ['The well the page opens with.'], result: ['Valves at {{2240|length}}, {{3299|length}} and {{4002|length}}.', 'Test-rack opening {{944|pressureG}}, {{932|pressureG}} and {{916|pressureG}}.'],
+check: calc({}, { 'valves.0.d': 2239.8, 'valves.1.d': 3299.2, 'valves.2.d': 4002, 'valves.0.ptro': 943.6, 'valves.1.ptro': 931.8, 'valves.2.ptro': 916 }) },
+problems: ['The list Send to shows the valves in grey~The well there is deviated: these depths are vertical. Design the valves in [[wellperf]].', 'A valve is missing in the table~Slide the table inside its box. It keeps the page in place.'] }] } } };
+} });
+})();
+
+// ─── END 48-calc-help-t-gaslift ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 48-calc-help-t-metering ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // Help topics (docs/UI-PLAN.md 6.1): the rate and meter pages of daily work. Rows: topicOf() in 49-calc-help.js.
@@ -14322,6 +14366,53 @@ shots: [view('Solution GOR page', ['#sg_p']), { id: 'calc', view: 'desktop', tar
 })();
 
 // ─── END 48-calc-help-t-metering ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-help-t-oilipr ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// Help topics (docs/UI-PLAN.md 6.1, 6.2): Oil Well IPR, one topic. Rows: topicOf() in 49-calc-help.js. The page names its topics with data-help.
+(function () {
+'use strict';
+var G = (typeof window !== 'undefined') ? window : globalThis;
+G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
+G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
+G.WTS_helpContent.factories.push({ group: 't-oilipr', routes: ['oilipr'], build: function () {
+return { guides: { oilipr: { route: 'oilipr', reviewed: 'v6.5', reviewedSrc: '8f02487f', units: 'dual',
+keywords: ['IPR', 'inflow performance', 'Vogel', 'productivity index', 'Fetkovich', 'q max', 'flow efficiency', 'future IPR'],
+purpose: 'Inflow of an oil well from test points: straight line, Vogel or composite, or Fetkovich, today and at a lower reservoir pressure.',
+notDocumented: [{ pattern: '^oi_(q|pwf)[2-4]$', why: 'the other rows of the table, explained at row 1' }, { id: 'oi_go', why: 'the page calculates after every entry; the button has no place on the screen' }, { pattern: '^wts_t_', why: 'the tabs' }],
+boldExempt: ['Enter', 'Import rows', 'Paste a table', 'Clear the test points', 'J'],
+refs: [{ std: 'Vogel (1968)', note: 'solution-gas drive' }, { std: 'Standing (1970)', note: 'flow efficiency' }, { std: 'Fetkovich (1973)', note: 'several test points' }],
+related: ['wellperf', 'gaslift', 'gasdeliv', 'buildup'],
+shots: [{ id: 'view', view: 'both', alt: 'Oil Well IPR: answers on top, test points at the left, the curve at the right', caption: 'The page as it opens', callouts: [{ sel: '#oi_ans', n: 1 }, { sel: '#oi_method', n: 2 }] },
+{ id: 'points', view: 'desktop', target: '#oi_root .wts-in > .card:nth-child(1)', alt: 'IPR method and test points', caption: 'Test Points' },
+{ id: 'res', view: 'desktop', target: '#oi_res', alt: 'IPR curve and result box', caption: 'Results for the values the page opens with' }],
+topics: [{ id: 'page', title: 'Oil well inflow',
+quick: ['Pick the **IPR method** at the left. The automatic choice suits most wells.', 'Type rate and pwf of the test in row 1, or bring points in with **Import ▾**.', 'Type **Average reservoir pressure** and **Bubble-point pressure**.',
+'Read **q max (AOF)** and the two readouts on top; the plot shows the curve.', 'Open **Table** for the rates at eleven pressures. **Send to ▾** puts the inflow into [[wellperf]].'],
+inputs: ['IPR method~oi_method~~Vogel / composite (automatic)~Automatic: a straight line above the bubble point, Vogel below. Fetkovich needs two or more points at different rates.',
+'Test point 1 rate q~oi_q1~Q~100~Stable liquid rate of the test.', 'Test point 1 flowing pressure pwf, absolute~oi_pwf1~A~1800~At the perforations at that rate, absolute.',
+'Average reservoir pressure~oi_pr~A~2400~Of the drainage area today, absolute. From a build-up.', 'Bubble-point pressure~oi_pb~A~2400~At or above the reservoir pressure the whole curve is Vogel. Below it the upper part is straight.',
+'Flow efficiency FE, Standing~oi_fe~~1.0~1 is an undamaged well. Below 1 is damage, above 1 a stimulated well. It counts only when the whole curve is Vogel.',
+'Flowing pressure for rate readout~oi_pwfd~A~1200~The page gives the rate at this pressure.', 'Target rate for pressure readout~oi_qt~Q~150~The page gives the flowing pressure this rate needs.',
+'Future average reservoir pressure~oi_prf~A~~Leave it empty for today only. A lower pressure draws the second curve.'],
+outputs: ['q max (AOF)~Rate at zero flowing pressure. The well never gives this much.', 'J~Productivity index, where the curve is straight.', 'n~Exponent of the Fetkovich line, 0.5 to 1.0.', 'q max, future~The same at the future reservoir pressure.'],
+verdicts: ['⚠~below the bubble point~A straight line promises too much here. Take the automatic method.', '⚠~Future IPR is available~Take the automatic method with a bubble point at the reservoir pressure, or Fetkovich.',
+'⚠~FE > 1 curve~Below that pressure the rate is held at the maximum of an undamaged well.', '⚠~FE ignored~The efficiency counts only when the whole curve is Vogel.', '⚠~One point~n is taken as 1.0. Add a second point.',
+'⚠~Fetkovich exponent~Points not stable, or a wrong pressure. Check each reading.', '✗~Target rate exceeds~The reservoir cannot give this rate. Read **q max (AOF)**.'],
+method: ['Vogel: q / q max = 1 − 0.2 x − 0.8 x², with x = pwf / p̄r. Composite: q = J (p̄r − pwf) above the bubble point and Vogel below it.', 'Fetkovich: q = C (p̄r² − pwf²)ⁿ. The future curve takes q max down with the cube of the pressure ratio, or C with the ratio.'],
+limits: ['Liquid rate with little water: Vogel was made for oil and its gas.', 'The page prints rates in BPD, which is STB/d of liquid.'],
+example: { title: 'A saturated well with one test point', set: { oi_method: 'vogel', oi_q1: 100, oi_pwf1: 1800, oi_pr: 2400, oi_pb: 2400, oi_fe: 1, oi_pwfd: 1200, oi_qt: 150, oi_prf: '' }, calc: 'calcOilIPR',
+setup: ['Reservoir and bubble point {{2400|pressureA}}. The test gave {{100|liquidRate}} at {{1800|pressureA}}.'],
+result: ['q max {{250|liquidRate}}. {{175|liquidRate}} at {{1200|pressureA}}; {{1423.4|pressureA|1}} for {{150|liquidRate}}.'],
+check: { kind: 'compute', fn: 'WTS_oilipr_compute', tol: 0.001, input: { method: 'vogel', pr: 2400, pb: 2400, fe: 1, pwfDesign: 1200, qTarget: 150, points: [{ q: 100, pwf: 1800 }] }, expect: { ok: true, mode: 'vogel-sat', qmax: 250, qAtPwf: 175, pwfAtQ: 1423.37 } } },
+problems: ['Your points are in a file or a spreadsheet~Press **Import ▾**, then **Paste a table**. Name the columns q and pwf, with units in brackets. **Import rows** fills the table.', 'The rate at a pressure is higher than the well ever gave~The curve is the reservoir alone. The tubing limits the real rate: see [[wellperf]].',
+'Rows 2 to 4 change nothing~Only Fetkovich uses them. The other methods take row 1.'] }] } } };
+} });
+})();
+
+// ─── END 48-calc-help-t-oilipr ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -16115,6 +16206,7 @@ pipesz: {
 //   vals(ids) · put(vals)          the stored values of fields, and back exactly (Example, Clear, Import and their Undo), one calculation
 //   importer(root, id, spec, apply)   the paste / file box over the page; the host's own importer stands in it
 //   chart(cv, h, draw)             draws a canvas at the size of its box and the density of the screen
+//   tall(el, min)                  the same height for a long table: it slides in its own box
 //   room(cv, above, below, min)    free height for it, also when the results stand under the inputs
 //   errors(res, r, label)          the list "Please fix the following", each line leads to its field
 //   fold(title, html, key) · folds(root)   "Method and limits": closed, its text stays in the report
@@ -16131,18 +16223,18 @@ pipesz: {
     function canon(fn) { var u = U(); return u && u.runCanonical ? u.runCanonical(fn) : fn(); }
 
     var CSS = '.pk{--wts-uw:54px}.pk .wts-in,.pk .wts-out{padding-top:0}.pk .card>.fg.wts-line+.fg.wts-line{margin-top:3px}' +
-        '.pk .pk-t td{padding:0 4px 0 0;height:27px}.pk .pk-t th{padding:2px 4px 4px 0;font-size:10.5px;text-transform:none;letter-spacing:0;white-space:normal}.pk .pk-t td:first-child,.pk .pk-t th:first-child{width:18px;color:var(--text2)}' +
+        '.pk .pk-t td{padding:0 4px 0 0;height:27px}.pk .pk-t{table-layout:fixed}.pk .pk-t th{padding:2px 4px 4px 0;font-size:11px;text-transform:none;letter-spacing:0;white-space:normal}.pk .pk-t td:first-child,.pk .pk-t th:first-child{width:18px;color:var(--text2)}' +
         '.pk .pk-t input,.pk .pk-t select{height:26px;padding:2px 6px;font-size:13px;width:100%;min-width:0;box-sizing:border-box}.pk .pk-t select{padding-right:2px}.pk .pk-t .is-off input{opacity:.45}' +
         '.pk .pk-say{font-size:12px;line-height:1.4;color:var(--text2);margin-top:6px}' +
         '.pk .pk-v>div{font-size:12.5px;line-height:1.4;margin:0 0 6px}.pk .pk-v button,.pk .pk-go{border:0;background:none;padding:0;min-height:24px;color:var(--blue);font:inherit;text-align:left;text-decoration:underline;cursor:pointer}' +
         '.pk .rbox .wts-fold{margin:8px 0 0}.pk .wts-fold-p>div{margin-top:4px!important}.pk .chart-wrap{margin:0 0 8px;padding:8px}.pk .chart-wrap>canvas[style]{max-width:none;margin:0}' +
-        '.pk .pk-scroll{overflow:auto;max-width:100%}.pk .pk-fix th:first-child,.pk .pk-fix td:first-child{position:sticky;left:0;background:var(--bg2);z-index:1}.pk .pk-fix th{white-space:normal;vertical-align:bottom;text-transform:none;letter-spacing:0;font-size:10.5px}.pk .pk-fix td,.pk .pk-fix th{padding-left:0;padding-right:8px;line-height:1.35}.main:is([data-w=l],[data-w=m]) .pk .pk-fix td{font-size:11.5px;padding-right:5px}.main:is([data-w=l],[data-w=m]) .pk .pk-fix th{font-size:10px;padding-right:5px}.main[data-w=s] .pk .pk-fix{white-space:nowrap}' +
+        '.pk .pk-scroll{overflow:auto;max-width:100%}.pk .pk-fix td:first-child{position:sticky;left:0;background:var(--bg2);z-index:1}.pk .pk-fix th{white-space:normal;vertical-align:bottom;text-transform:none;letter-spacing:0;font-size:11px;position:sticky;top:0;background:var(--bg2);z-index:1}.pk .pk-fix td:nth-child(6){min-width:84px}.pk .pk-fix td,.pk .pk-fix th{padding-left:0;padding-right:8px;line-height:1.35}.main:is([data-w=l],[data-w=m]) .pk .pk-fix td{font-size:11.5px;padding-right:5px}.main:is([data-w=l],[data-w=m]) .pk .pk-fix th{padding-right:5px}.main[data-w=s] .pk .pk-fix{white-space:nowrap}' +
         '.pk .val-error li{margin:2px 0}.pk [hidden]{display:none}.pk .pk-imp .wts-take{width:640px}.pk .pk-imp [data-csv=toggle]{display:none}.pk .pk-imp .wts-csv{margin-top:0!important}' +
         '.pk .pk-two{display:flex;flex-wrap:wrap;column-gap:10px}.pk .pk-two>*{flex:1 1 100%;min-width:0;box-sizing:border-box}.pk .pk-two>.pk-half{flex:1 1 calc(50% - 5px);min-width:250px;margin-right:0}.main[data-w=s] .pk .pk-two>.pk-half{flex-basis:100%}' +
-        '.pk .pk-half .rrow{padding:2px 0;gap:8px}.pk .pk-half .rrow .rv{font-size:12.5px}.pk .pk-half .rbox-title{font-size:12.5px;margin-bottom:3px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rbox-title{font-size:11.5px;letter-spacing:-.2px}.main:is([data-w=l],[data-w=m]) .pk .pk-half{padding:7px 9px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rrow{gap:6px;font-size:12px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rrow .rv{font-size:11.5px;white-space:nowrap}.pk .pk-t .pk-k{width:98px}.main[data-w=s] .pk .pk-t .pk-k{width:112px}' +
+        '.pk .pk-half .rrow{padding:2px 0;gap:8px}.pk .pk-half .rrow .rv{font-size:12.5px;font-family:inherit;font-variant-numeric:tabular-nums}.pk .pk-half .rrow .rv.pk-long{white-space:normal!important;text-align:right}.main[data-w=m] #gd_root .wts-io{--wts-in:50%!important}.pk .pk-half .rbox-title{font-size:12.5px;margin-bottom:3px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rbox-title{font-size:11.5px;letter-spacing:-.2px}.main:is([data-w=l],[data-w=m]) .pk .pk-half{padding:7px 9px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rrow{gap:6px;font-size:12px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rrow .rv{font-size:11.5px;white-space:nowrap}.pk .pk-t .pk-k{width:98px}.pk .pk-t .pk-q{width:25%}' +
         '.pk .pk-two>.pk-verd{order:1;font-size:12.5px;line-height:1.4;margin:0 0 6px}.pk .pk-two>.chart-wrap{order:2}.pk .pk-two>.pk-half{order:3}.pk .pk-two>.pk-method{order:5}.pk .pk-two>.pk-method .wts-fold{margin:0 0 2px}' +
         '.pk .wts-line>.pk-list{grid-template-columns:max-content minmax(0,1fr);column-gap:12px}.pk .wts-line>.fg-item>label{-webkit-line-clamp:3}.pk .wts-line>.pk-list>select{grid-column:2}.pk .fg.wts-line+.pk-scroll{margin-top:6px}.pk .pk-off>input{opacity:.5}' +
-        '@media (pointer:coarse){.pk .pk-t .pk-k{width:114px}.pk .pk-t input,.pk .pk-t select{height:36px;font-size:16px;padding:2px 4px}.pk .pk-v button,.pk .pk-go{min-height:36px}}';
+        '@media (pointer:coarse){.pk .pk-t{min-width:330px}.pk .pk-t.pk-wide{min-width:374px}.pk .pk-t .pk-k{width:106px}.pk .pk-t :is(td,th):first-child{width:14px}.pk .wts-line>.fg-item>:is(input,select),.pk .wts-tabs--sub>.wts-tab,.pk .wts-strip .fg-item>input{height:36px}.main[data-w=m] .pk .pk-t :is(td,th){padding-right:3px}.pk .pk-t input,.pk .pk-t select{height:36px;font-size:16px;padding:2px}.pk .pk-v button,.pk .pk-go{min-height:36px}}';
     function css() {
         if (!D || !D.head || !D.createElement || $('wts_perfkit_css')) return;
         var s = D.createElement('style'); s.id = 'wts_perfkit_css'; s.textContent = CSS; D.head.appendChild(s);
@@ -16255,7 +16347,12 @@ pipesz: {
         var w = cv && cv.closest ? cv.closest('.chart-wrap') : null, out = res && res.closest ? res.closest('.wts-out') : null; if (!w || !out || !w.offsetHeight || w.classList.contains('wts-pane-off')) return was;
         var tall = function (q) { return [].reduce.call(res.querySelectorAll(q), function (a, e) { return Math.max(a, e.offsetHeight + 8); }, 0); }, sum = function (q) { return [].reduce.call(res.querySelectorAll(q), function (a, e) { return a + (e.offsetHeight ? e.offsetHeight + (parseFloat(G.getComputedStyle(e).marginBottom) || 0) : 0); }, 0); };
         var l = res.querySelectorAll('.pk-half'), side = l.length < 2 || l[1].offsetTop < l[0].offsetTop + l[0].offsetHeight - 2, over = res.getBoundingClientRect().top - out.getBoundingClientRect().top + sum('.pk-verd');
-        return room(cv, over, (side ? tall('.pk-half') : sum('.pk-half')) + sum('.pk-method') + (w.offsetHeight - cv.offsetHeight) + 9, 200);
+        return room(cv, over, (side ? tall('.pk-half') : sum('.pk-half')) + sum('.pk-method') + (w.offsetHeight - cv.offsetHeight) + 9, 170);
+    }
+    // a long table slides in a box of its own: it gets what is left of the page, unless the inputs stand over the results
+    function tall(el, min) {
+        var out = el && el.closest ? el.closest('.wts-out') : null, box = el && el.closest ? el.closest('[data-wts-view]') : null; if (!out || !box || !box.offsetHeight || box.classList.contains('wts-pane-off')) return;
+        el.style.maxHeight = ''; el.style.maxHeight = room(el, box.getBoundingClientRect().top - out.getBoundingClientRect().top, box.offsetHeight - el.offsetHeight + 10, min || 170) + 'px';
     }
     var LIVE = [];                                                                                           // the page that is open: drawn again when its room changes
     function live(root, draw) { LIVE = LIVE.filter(function (x) { return x.root.isConnected && x.root !== root; }); LIVE.push({ root: root, draw: draw }); }
@@ -16280,7 +16377,7 @@ pipesz: {
         }), done: function () { if (P && P.goStep) P.goStep(step); } });
     }
 
-    G.WTS_perfkit = { css: css, bar: bar, menus: menus, entry: entry, why: why, vals: vals, put: put, change: change, importBox: importBox, importer: importer, chart: chart, room: room, under: under, live: live, errors: errors, goTo: goTo, fold: fold, folds: folds, text: text, fmt: fmt, nodal: nodal, esc: esc };
+    G.WTS_perfkit = { css: css, bar: bar, menus: menus, entry: entry, why: why, vals: vals, put: put, change: change, importBox: importBox, importer: importer, chart: chart, room: room, under: under, tall: tall, live: live, errors: errors, goTo: goTo, fold: fold, folds: folds, text: text, fmt: fmt, nodal: nodal, esc: esc };
 })();
 
 // ─── END 48-calc-perfkit ─────────────────────────────────────────────
@@ -49199,7 +49296,7 @@ pipesz: {
         _K().folds(res, 'gaslift_notes');
         if (F.right) F.right.refresh();
         SAID = null; _say(said); _answers(r);
-        _chart(r);
+        _fit();
     }
 
     // the verdicts over the three views: what is not right first; the same lines stand in the results, so nothing of it is printed twice
@@ -49214,7 +49311,7 @@ pipesz: {
         var t = _K().text, some = !!(r && r.ok), v = function (x) { return some ? x : '—'; };
         var A = [
             { label: 'Injection point', value: v(some && t(r.poiValve, 'length', 0, 'ft')), st: !some ? null : r.poi > r.dmax + 1e-6 ? 'warn' : 'ok', title: some && r.poi > r.dmax + 1e-6 ? 'Held by the deepest mandrel; the point of balance lies deeper' : 'Depth of the operating valve', open: 'chart' },
-            { label: 'Lift gas', value: v(some && t(r.qinj, 'gasRate', 3, 'MMSCFD')), st: !some ? null : !r.lifts ? 'bad' : r.glr <= r.glrF ? 'warn' : 'ok', title: !some ? '' : r.lifts ? 'Injection gas for the target GLR' : 'This GLR does not lift the target rate', open: 'numbers' },
+            { label: 'Lift gas', value: v(some && t(r.qinj, 'gasRate', G.WTS_units && G.WTS_units.getSystem() === 'metric' ? 1 : 3, 'MMSCFD')), st: !some ? null : !r.lifts ? 'bad' : r.glr <= r.glrF ? 'warn' : 'ok', title: !some ? '' : r.lifts ? 'Injection gas for the target GLR' : 'This GLR does not lift the target rate', open: 'numbers' },
             { label: 'Min GLR', value: v(some && (r.glrMin == null ? '—' : t(r.glrMin, 'gor', 0, 'scf/STB'))), st: !some ? null : r.glrMinNote === 'none' ? 'bad' : null, title: 'Smallest total GLR that lifts the target rate', open: 'numbers' },
             { label: 'Valves', value: v(some && String(r.valves.length)), st: !some ? null : r.spacingFail || (r.valves.length >= MAXV && !r.reachesPoi) ? 'bad' : 'ok', title: some && r.spacingFail ? 'The unloading stops before the point of injection' : 'Valves down to the point of injection', open: 'valves' },
             { label: 'BHP', value: v(some && t(r.pwf, 'pressureG', 0, 'psig')), st: null, title: 'Flowing bottomhole pressure at the target rate', open: 'numbers' }];
@@ -49223,13 +49320,14 @@ pipesz: {
 
     // Own pressure–depth plot: pressure across, depth down (drawLineChart has no inverted axis). Drawn at the size of its box; the legend has a row of its
     // own over the plot, so no line and no number lies under it.
+    function _fit(id) { if (!id || id === 'chart') _chart(LAST); if (!id || id === 'valves') _K().tall(_byId('gl_res').querySelector('.pk-scroll')); }
     function _chart(r) {
         var cv = _byId('gl_chart'), K = _K(), res = _byId('gl_res'), w = cv && cv.parentNode, pane = w && w.parentNode;
         if (!cv || !cv.getContext) return;
         var open = !!(pane && pane.classList && !pane.classList.contains('wts-pane-off') && pane.offsetHeight), h = F.hOpen;
         if (open) {                                                       // what the box needs beside the picture: its title, the fold, paddings
             var out = res.closest('.wts-out'), over = pane.getBoundingClientRect().top - out.getBoundingClientRect().top, rest = pane.offsetHeight - cv.offsetHeight;
-            h = F.hOpen = K.room(cv, over, rest + 10, 230);
+            h = F.hOpen = K.room(cv, over, rest + 10, 200);
         }
         K.chart(cv, h, function (c) { _plot(c, r); });
     }
@@ -49290,9 +49388,10 @@ pipesz: {
                 ctx.fillStyle = '#c9d1d9'; ctx.font = '11px sans-serif'; ctx.textAlign = 'left'; ctx.fillText(s.label, s.x + 22, s.y);
             });
             // valves
+            var lastY = -99, side = 0;
             r.valves.forEach(function (v) {
-                var Y = toY(v.d), X = toX(v.pvo);
-                ctx.fillStyle = '#e6edf3'; ctx.fillRect(X - 4, Y - 1.5, 8, 3);
+                var Y = toY(v.d), X = toX(v.pvo), x0 = X; side = Y - lastY < 12 ? side + 1 : 0; lastY = Y; X += side * 15;      // valves close together: their numbers stand side by side
+                ctx.fillStyle = '#e6edf3'; ctx.fillRect(x0 - 4, Y - 1.5, 8, 3);
                 ctx.fillStyle = '#0d1117'; ctx.fillRect(X + 5, Y - 6, 4 + 6 * String(v.n).length, 12);        // no line runs through the number
                 ctx.fillStyle = '#e6edf3'; ctx.textAlign = 'left'; ctx.fillText(String(v.n), X + 7, Y + 4);
             });
@@ -49420,11 +49519,11 @@ pipesz: {
             F.strip = k.strip(_byId('gl_strip'), { keys: ['gl_pwh', 'gl_qo', 'gl_pso'] });
             K.entry(root, RULES, function () { G.calcGasLift(); });
             F.left = P(_byId('gl_in'), { key: 'gaslift_in', sub: true, attr: 'data-wts-sub', host: _byId('gl_lt'), label: 'Inputs', remember: false, tabs: [{ id: 'well', label: 'Well and fluids', help: 'design' }, { id: 'lift', label: 'Lift system', help: 'lift' }] });
-            F.right = P(root, { key: 'gaslift', sub: true, attr: 'data-wts-view', host: _byId('gl_rt'), panel: _byId('gl_res'), label: 'Results', remember: false, onOpen: function (id) { if (id === 'chart' && LAST) _chart(LAST); },
+            F.right = P(root, { key: 'gaslift', sub: true, attr: 'data-wts-view', host: _byId('gl_rt'), panel: _byId('gl_res'), label: 'Results', remember: false, onOpen: function (id) { if (LAST) _fit(id); },
                 tabs: [{ id: 'chart', label: 'Chart', help: 'design' }, { id: 'valves', label: 'Valve schedule', help: 'valves' }, { id: 'numbers', label: 'Numbers', help: 'design' }] });
             K.goTo(root); root.addEventListener('click', function (e) { var b = e.target && e.target.closest ? e.target.closest('[data-view]') : null; if (b && F.right) F.right.open(b.getAttribute('data-view')); });
             K.menus('gl', { take: function () { return G.WTS_takeFrom ? G.WTS_takeFrom.menu('gaslift') : []; }, send: _sendRows, more: function () { return [{ label: 'Example', hint: 'the well of the help', run: function () { K.change('The example well stands in the fields', EX, 'The example stands in the fields already'); } }]; } });
-            K.live(root, function () { if (LAST) _chart(LAST); });
+            K.live(root, function () { if (LAST) _fit(); });
         }
         G.calcGasLift();
     }

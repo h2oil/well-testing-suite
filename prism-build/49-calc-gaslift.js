@@ -568,7 +568,7 @@
         _K().folds(res, 'gaslift_notes');
         if (F.right) F.right.refresh();
         SAID = null; _say(said); _answers(r);
-        _chart(r);
+        _fit();
     }
 
     // the verdicts over the three views: what is not right first; the same lines stand in the results, so nothing of it is printed twice
@@ -583,7 +583,7 @@
         var t = _K().text, some = !!(r && r.ok), v = function (x) { return some ? x : '—'; };
         var A = [
             { label: 'Injection point', value: v(some && t(r.poiValve, 'length', 0, 'ft')), st: !some ? null : r.poi > r.dmax + 1e-6 ? 'warn' : 'ok', title: some && r.poi > r.dmax + 1e-6 ? 'Held by the deepest mandrel; the point of balance lies deeper' : 'Depth of the operating valve', open: 'chart' },
-            { label: 'Lift gas', value: v(some && t(r.qinj, 'gasRate', 3, 'MMSCFD')), st: !some ? null : !r.lifts ? 'bad' : r.glr <= r.glrF ? 'warn' : 'ok', title: !some ? '' : r.lifts ? 'Injection gas for the target GLR' : 'This GLR does not lift the target rate', open: 'numbers' },
+            { label: 'Lift gas', value: v(some && t(r.qinj, 'gasRate', G.WTS_units && G.WTS_units.getSystem() === 'metric' ? 1 : 3, 'MMSCFD')), st: !some ? null : !r.lifts ? 'bad' : r.glr <= r.glrF ? 'warn' : 'ok', title: !some ? '' : r.lifts ? 'Injection gas for the target GLR' : 'This GLR does not lift the target rate', open: 'numbers' },
             { label: 'Min GLR', value: v(some && (r.glrMin == null ? '—' : t(r.glrMin, 'gor', 0, 'scf/STB'))), st: !some ? null : r.glrMinNote === 'none' ? 'bad' : null, title: 'Smallest total GLR that lifts the target rate', open: 'numbers' },
             { label: 'Valves', value: v(some && String(r.valves.length)), st: !some ? null : r.spacingFail || (r.valves.length >= MAXV && !r.reachesPoi) ? 'bad' : 'ok', title: some && r.spacingFail ? 'The unloading stops before the point of injection' : 'Valves down to the point of injection', open: 'valves' },
             { label: 'BHP', value: v(some && t(r.pwf, 'pressureG', 0, 'psig')), st: null, title: 'Flowing bottomhole pressure at the target rate', open: 'numbers' }];
@@ -592,13 +592,14 @@
 
     // Own pressure–depth plot: pressure across, depth down (drawLineChart has no inverted axis). Drawn at the size of its box; the legend has a row of its
     // own over the plot, so no line and no number lies under it.
+    function _fit(id) { if (!id || id === 'chart') _chart(LAST); if (!id || id === 'valves') _K().tall(_byId('gl_res').querySelector('.pk-scroll')); }
     function _chart(r) {
         var cv = _byId('gl_chart'), K = _K(), res = _byId('gl_res'), w = cv && cv.parentNode, pane = w && w.parentNode;
         if (!cv || !cv.getContext) return;
         var open = !!(pane && pane.classList && !pane.classList.contains('wts-pane-off') && pane.offsetHeight), h = F.hOpen;
         if (open) {                                                       // what the box needs beside the picture: its title, the fold, paddings
             var out = res.closest('.wts-out'), over = pane.getBoundingClientRect().top - out.getBoundingClientRect().top, rest = pane.offsetHeight - cv.offsetHeight;
-            h = F.hOpen = K.room(cv, over, rest + 10, 230);
+            h = F.hOpen = K.room(cv, over, rest + 10, 200);
         }
         K.chart(cv, h, function (c) { _plot(c, r); });
     }
@@ -659,9 +660,10 @@
                 ctx.fillStyle = '#c9d1d9'; ctx.font = '11px sans-serif'; ctx.textAlign = 'left'; ctx.fillText(s.label, s.x + 22, s.y);
             });
             // valves
+            var lastY = -99, side = 0;
             r.valves.forEach(function (v) {
-                var Y = toY(v.d), X = toX(v.pvo);
-                ctx.fillStyle = '#e6edf3'; ctx.fillRect(X - 4, Y - 1.5, 8, 3);
+                var Y = toY(v.d), X = toX(v.pvo), x0 = X; side = Y - lastY < 12 ? side + 1 : 0; lastY = Y; X += side * 15;      // valves close together: their numbers stand side by side
+                ctx.fillStyle = '#e6edf3'; ctx.fillRect(x0 - 4, Y - 1.5, 8, 3);
                 ctx.fillStyle = '#0d1117'; ctx.fillRect(X + 5, Y - 6, 4 + 6 * String(v.n).length, 12);        // no line runs through the number
                 ctx.fillStyle = '#e6edf3'; ctx.textAlign = 'left'; ctx.fillText(String(v.n), X + 7, Y + 4);
             });
@@ -789,11 +791,11 @@
             F.strip = k.strip(_byId('gl_strip'), { keys: ['gl_pwh', 'gl_qo', 'gl_pso'] });
             K.entry(root, RULES, function () { G.calcGasLift(); });
             F.left = P(_byId('gl_in'), { key: 'gaslift_in', sub: true, attr: 'data-wts-sub', host: _byId('gl_lt'), label: 'Inputs', remember: false, tabs: [{ id: 'well', label: 'Well and fluids', help: 'design' }, { id: 'lift', label: 'Lift system', help: 'lift' }] });
-            F.right = P(root, { key: 'gaslift', sub: true, attr: 'data-wts-view', host: _byId('gl_rt'), panel: _byId('gl_res'), label: 'Results', remember: false, onOpen: function (id) { if (id === 'chart' && LAST) _chart(LAST); },
+            F.right = P(root, { key: 'gaslift', sub: true, attr: 'data-wts-view', host: _byId('gl_rt'), panel: _byId('gl_res'), label: 'Results', remember: false, onOpen: function (id) { if (LAST) _fit(id); },
                 tabs: [{ id: 'chart', label: 'Chart', help: 'design' }, { id: 'valves', label: 'Valve schedule', help: 'valves' }, { id: 'numbers', label: 'Numbers', help: 'design' }] });
             K.goTo(root); root.addEventListener('click', function (e) { var b = e.target && e.target.closest ? e.target.closest('[data-view]') : null; if (b && F.right) F.right.open(b.getAttribute('data-view')); });
             K.menus('gl', { take: function () { return G.WTS_takeFrom ? G.WTS_takeFrom.menu('gaslift') : []; }, send: _sendRows, more: function () { return [{ label: 'Example', hint: 'the well of the help', run: function () { K.change('The example well stands in the fields', EX, 'The example stands in the fields already'); } }]; } });
-            K.live(root, function () { if (LAST) _chart(LAST); });
+            K.live(root, function () { if (LAST) _fit(); });
         }
         G.calcGasLift();
     }

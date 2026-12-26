@@ -30,10 +30,11 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
 const KB = 1000;
 const CAPS = {
   '49-calc-help.js': 58, '49-calc-help-dock.js': 42.65, '49-calc-help-print.js': 15.9, '48-calc-help-start.js': 24.3, '48-calc-help-overview.js': 11.7,
-  '48-calc-help-metering.js': 19.05, '48-calc-help-welltest.js': 27.4, '48-calc-help-production.js': 55.7, '48-calc-help-livedata.js': 21.69,
+  '48-calc-help-metering.js': 19.05, '48-calc-help-welltest.js': 27.4, '48-calc-help-production.js': 43.75, '48-calc-help-livedata.js': 21.69,
   '48-calc-help-safety.js': 38.36, '48-calc-help-process.js': 18.55, '48-calc-help-flare.js': 12.42, '48-calc-help-utilities.js': 18.8,
   '48-calc-help-simcourse.js': 42.15, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 9,
   '48-calc-help-t-start.js': 15.8, '48-calc-help-t-metering.js': 29.8, '48-calc-help-t-process.js': 5.35, '48-calc-help-t-wells.js': 6.65, '48-calc-help-t-wts.js': 51.9, '48-calc-help-t-schematic.js': 57.7, '48-calc-help-t-prism.js': 151.3,
+  '48-calc-help-t-gaslift.js': 13.5, '48-calc-help-t-gasdeliv.js': 6.95, '48-calc-help-t-oilipr.js': 5.95,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
 // per-file cap rises by about 5 %; welltest (+4 kB) and simcourse (+1 kB) also carry the v3.3.1 DS-101 / T-202 content. The caps
@@ -218,7 +219,9 @@ const CAPS = {
 // guide 91 → 174.6 KiB, SUM_CAP 671.3 → 742.2 kB (measured 742,199), GZIP_CAP 230.4 → 254.5 kB (254,440). 2 kB over the plan's "about 740": for the lead. No new shot.
 // 6.4, the numbers of rate data and DFIT (lead): the match that does not follow the record, the source of p_r, a closure set by hand in the report. t-prism 151.3 kB (measured 151,202), topics of the
 // guide 174.9 KiB, SUM_CAP 742.6 kB (742,530), GZIP_CAP 254.7 kB (254,603). All raises of 6.4 stand for the owner's sign-off.
-const SUM_CAP = 742.6 * KB, GZIP_CAP = 254.7 * KB;
+// 6.5, lane C2 (docs/UI-PLAN.md 6.2; the same rule): Gas Lift in four topics, Gas Deliverability & AOF and Oil Well IPR in one each (three new files), their guides left production
+// (55.7 → 43.75 kB). SUM_CAP 742.6 → 757 kB, GZIP_CAP 254.7 → 259.5 kB.
+const SUM_CAP = 757 * KB, GZIP_CAP = 259.5 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 6.4: modules whose topics belong to their tabs. tests/help-topics.test.js opens every tab of them and checks labels, fields, bold words, marks and examples; here they
 // are read as texts only (their page opens empty, without the fields).
@@ -236,7 +239,7 @@ const PARTS = ['prism', 'wts', 'buildup', 'cheminj', 'modbus', 'wellperf', 'well
 // serialised guide cap in kB (1024 bytes): 14 for a parts route, 6 otherwise; wellperf 23.5 since Q21 (owner, 2026-11-13)
 const GUIDE_CAP_KB = { wellperf: 25.57, wellkill: 8.36, historian: 6.1, wellos: 6.34, wts: 20.4 };   // 6.4 (its picture waits for the model): wellos measured 6,486 B   // 6.3 (the two simulator pictures): wellos measured 6,471 B   // 5.6.7: wellos measured 6,285 B   // 5.6.1: historian measured 6,238 B
 // 5.4 (P-O1): wellperf measured 26,107 B; 5.3 (O53-1): measured 24,459 / 6,693 B
-const TOPIC_CAP_KB = { wts: 60, schematic: 65, prism: 174.9 };   // 16, 15 and 53 topics by tab, menu and card
+const TOPIC_CAP_KB = { wts: 60, schematic: 65, prism: 174.9, gaslift: 17 };   // 16, 15 and 53 topics by tab, menu and card
 // 6.4: PRiSM has one topic per small tab, and its fields stand on different tabs: labels, coverage, marks and examples are compared view by view in
 // the test file named here; this file keeps texts, links, sizes and pictures.
 const OWN_PAGE_TEST = { prism: 'help-prism.test.js' };

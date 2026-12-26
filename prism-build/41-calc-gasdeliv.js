@@ -449,7 +449,7 @@
         // the test points stand first, the values under them; the report keeps its two headings (WTS_rpOrder below)
         L += '<div class="pk-scroll" style="overflow-x:auto" data-no-stack><table class="dtable pk-t" id="gd_pts"><thead><tr>' +
             '<th>#</th><th class="pk-k">Point type</th>' +
-            '<th data-wts-unit-label="gasRateSmall">Rate q (MSCFD)</th>' +
+            '<th class="pk-q" data-wts-unit-label="gasRateSmall">Rate q (MSCFD)</th>' +
             '<th data-wts-unit-label="pressureA">pwf, abs (psia)</th>' +
             '<th data-wts-unit-label="pressureA">pws before flow, abs (psia)</th>' +
             '</tr></thead><tbody>';
@@ -670,7 +670,7 @@
 
     // the test type beside Import; the shut-in pressures and the assumed n are pale while the type does not use them
     function _head(type) {
-        var k = _byId('gd_kind'), root = _byId('gd_root'), off = type !== 'miso', n = _byId('gd_nass'), ns = type !== 'single'; if (k) k.textContent = TYPES[type] || '';
+        var k = _byId('gd_kind'), root = _byId('gd_root'), off = type !== 'miso', n = _byId('gd_nass'), ns = type !== 'single', tb = _byId('gd_pts'); if (tb && tb.classList) tb.classList.toggle('pk-wide', !off); if (k) k.textContent = TYPES[type] || '';
         if (root && root.querySelectorAll) [].forEach.call(root.querySelectorAll('.gd-pws'), function (c) { c.classList.toggle('is-off', off); c.title = off ? 'Used only by a modified isochronal test' : ''; });
         n = n && n.closest ? n.closest('.fg-item') : null; if (n) { n.classList.toggle('pk-off', ns); n.title = ns ? 'Used only by a single-point test' : ''; }
     }
@@ -682,7 +682,7 @@
             { label: 'n', value: ok ? _fx(r.cn.n, 3) : '—', st: !ok ? null : r.cn.n >= 0.5 && r.cn.n <= 1 ? 'ok' : 'warn', title: 'Exponent, 0.5 (turbulent) to 1.0 (laminar)' },
             { label: 'C', value: ok ? r.cn.C.toExponential(3) : '—', title: 'Coefficient C in MSCFD/psia²ⁿ' }];
         if (ok && r.pwfDesign != null) A.push({ label: 'q at ' + p(r.pwfDesign), value: q(r.cn.qAtPwf), title: 'Rate from C and n at this flowing pressure' });
-        if (ok && r.qTarget != null) A.push({ label: 'pwf at ' + q(r.qTarget), value: r.cn.qAboveAof ? 'above AOF' : p(r.cn.pwfAtQ), st: r.cn.qAboveAof ? 'bad' : null, title: 'Flowing pressure from C and n at this rate' });
+        if (ok && r.qTarget != null) A.push({ label: 'pwf at ' + _fmt(_dv(r.qTarget, 'gasRateSmall'), 0), value: r.cn.qAboveAof ? 'above AOF' : p(r.cn.pwfAtQ), st: r.cn.qAboveAof ? 'bad' : null, title: 'Flowing pressure from C and n at ' + q(r.qTarget) });
         k.answers(h, A.map(function (a) { a.open = 'plot'; return a; }), function (id) { if (V) V.open(id); });
     }
 
