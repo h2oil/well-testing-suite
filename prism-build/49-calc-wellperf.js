@@ -4026,7 +4026,7 @@
         var Mm = G.WTS_wp_model; if (!o || !Mm) return;
         ST.batch = (ST.batch || 0) + 1;
         try {
-            if (o.raw == null) { try { localStorage.removeItem('wts_wellperf_model'); } catch (e) { /* no storage */ } } else if (typeof G.WTS_lsSet === 'function') G.WTS_lsSet('wts_wellperf_model', o.raw);
+            if (o.raw == null) { if (typeof G.WTS_lsRemove === 'function') G.WTS_lsRemove('wts_wellperf_model'); } else if (typeof G.WTS_lsSet === 'function') G.WTS_lsSet('wts_wellperf_model', o.raw);
             _canon(function () { Object.keys(o.c).forEach(function (id) { var e = _byId(id); if (!e) return; if (FR.strip && FR.strip.drop && SHORT[id]) FR.strip.drop(id); if (e.type === 'checkbox') e.checked = o.c[id]; else e.value = o.c[id]; }); });
         } finally { ST.batch--; }
         Object.keys(o.st).forEach(function (k) { ST[k] = o.st[k]; }); ST.prov = o.prov; Array.prototype.forEach.call(document.querySelectorAll('#wp_root label .wp-chip'), function (c) { c.remove(); });

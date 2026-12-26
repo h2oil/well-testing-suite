@@ -105077,7 +105077,7 @@ Array.prototype.forEach.call(waiting, register);
         var Mm = G.WTS_wp_model; if (!o || !Mm) return;
         ST.batch = (ST.batch || 0) + 1;
         try {
-            if (o.raw == null) { try { localStorage.removeItem('wts_wellperf_model'); } catch (e) { /* no storage */ } } else if (typeof G.WTS_lsSet === 'function') G.WTS_lsSet('wts_wellperf_model', o.raw);
+            if (o.raw == null) { if (typeof G.WTS_lsRemove === 'function') G.WTS_lsRemove('wts_wellperf_model'); } else if (typeof G.WTS_lsSet === 'function') G.WTS_lsSet('wts_wellperf_model', o.raw);
             _canon(function () { Object.keys(o.c).forEach(function (id) { var e = _byId(id); if (!e) return; if (FR.strip && FR.strip.drop && SHORT[id]) FR.strip.drop(id); if (e.type === 'checkbox') e.checked = o.c[id]; else e.value = o.c[id]; }); });
         } finally { ST.batch--; }
         Object.keys(o.st).forEach(function (k) { ST[k] = o.st[k]; }); ST.prov = o.prov; Array.prototype.forEach.call(document.querySelectorAll('#wp_root label .wp-chip'), function (c) { c.remove(); });
@@ -118608,7 +118608,7 @@ Array.prototype.forEach.call(waiting, register);
     function _applicable(M, key) {
         var d = VARS[key];
         if (!d) return 'unknown sensitivity variable ' + String(key).slice(0, 40);
-        if (M && d.types.indexOf(_type(M)) === -1) return d.label + ' does not apply to a ' + _type(M) + ' well.';
+        if (M && d.types.indexOf(_type(M)) === -1) return d.label + ' does not apply to a' + (/^[aeio]/.test(_type(M)) ? 'n ' : ' ') + _type(M) + ' well.';
         if (M && (key === 'skin' || key === 'kh') && !_darcy(M)) return 'needs a Darcy inflow model in step ②';
         if (M && key === 'J' && ['pi', 'composite'].indexOf(_get(M, ['res', 'model'], '')) === -1) return 'needs the straight-line (pi) or composite inflow model';
         if (M && key === 'tubingId' && !_tubings(M).length) return 'the well has no tubing string';
@@ -122536,6 +122536,10 @@ Array.prototype.forEach.call(waiting, register);
         var x2r = x2a ? (st.view && st.view.x20 != null ? [st.view.x20, st.view.x21] : (lock && lock.x2r ? lock.x2r : _range(x2a, _extent(sp, hidden, 'x2'), 0.05))) : null;
         var rnd = sp.ticks === 'round', nx = narrow ? 4 : 7, ny = Math.min(narrow ? 5 : 7, Math.max(2, Math.floor(P.h / 24)));      // 6.5: a low plot has fewer numbers beside it
         if (rnd && !st.view && !lock) { xr = _roundTo(xr, xa, nx); yr = _roundTo(yr, ya, ny); }
+        if (ya.label && ctx.measureText) {      // 6.5: numbers of six and more signs (35,000 in kPa) stand beside the title of the axis, not under it
+            var yw = (rnd && !ya.log ? _roundTicks(yr[0], yr[1], ny) : _ticks(yr[0], yr[1], ny, ya.log)).map(function (v) { return String((ya.fmt || _fmtTick)(v)); }).filter(function (t) { return t.length > 5; });
+            if (yw.length) { ctx.font = font(11); var wide = Math.min(40, Math.ceil(Math.max.apply(null, yw.map(function (t) { return ctx.measureText(t).width; })) + (narrow ? 24 : 27)) - m.l); if (wide > 0) { P.x += wide; P.w = Math.max(40, P.w - wide); } }
+        }
         if (sp.equalScale && !xa.log && !ya.log) { var eq = _equal(xr, yr, P); xr = eq.xr; yr = eq.yr; }   // 5.4: 1 unit of x = 1 unit of y on screen
         st.lastR = { xr: xr, yr: yr, x2r: x2r };
         var L = function (v, log) { return log ? Math.log(v) / Math.LN10 : v; }, IL = function (v, log) { return log ? Math.pow(10, v) : v; };
@@ -122767,7 +122771,7 @@ Array.prototype.forEach.call(waiting, register);
         if (legRow) {
             ctx.font = font(11, '600'); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
             legRow.items.forEach(function (it) {
-                var s = it.s, x = P.x + it.x, y = 9 + it.row * 18;
+                var s = it.s, x = m.l + it.x, y = 9 + it.row * 18;
                 ctx.globalAlpha = hidden[s.key] ? 0.35 : 1; ctx.strokeStyle = s.color || T.accent; ctx.fillStyle = s.color || T.accent; ctx.lineWidth = 3;
                 if (s.kind === 'points') { ctx.beginPath(); if (ctx.arc) ctx.arc(x + 8, y, 4, 0, Math.PI * 2); ctx.fill(); }
                 else if (s.kind === 'poly') { ctx.globalAlpha *= 0.45; if (ctx.fillRect) ctx.fillRect(x, y - 5, 16, 10); ctx.globalAlpha = hidden[s.key] ? 0.35 : 1; }
@@ -122775,7 +122779,7 @@ Array.prototype.forEach.call(waiting, register);
                 ctx.fillStyle = T.text; ctx.fillText(s.label, x + 20, y); ctx.globalAlpha = 1;
                 st.legendHits.push({ key: s.key, x0: x - 4, x1: x + it.w, y0: y - 9, y1: y + 9 });
             });
-            if (sp.legendNote) { ctx.fillStyle = T.text2; ctx.font = font(10, 'italic 600'); ctx.fillText(sp.legendNote, P.x, 9 + legRow.rows * 18); }
+            if (sp.legendNote) { ctx.fillStyle = T.text2; ctx.font = font(10, 'italic 600'); ctx.fillText(sp.legendNote, m.l, 9 + legRow.rows * 18); }
         }
         if (leg.length && legBox) {
             ctx.font = font(11, '600'); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
@@ -125590,7 +125594,7 @@ Array.prototype.forEach.call(waiting, register);
                 var bad = _distBad(u); if (bad) { warnings.push(_w('WCD_DIST_BAD', u.key + ': ' + bad + ' — the row is off.')); off[u.key] = 1; return; }
                 var vk = u.key === 'kmult' ? 'kh' : u.key, d = V[vk], why = null;
                 if (!d) why = 'unknown variable';
-                else if (d.types.indexOf(M.fluid.type) === -1) why = d.label + ' does not apply to a ' + M.fluid.type + ' well.';
+                else if (d.types.indexOf(M.fluid.type) === -1) why = d.label + ' does not apply to a' + (/^[aeio]/.test(M.fluid.type) ? 'n ' : ' ') + M.fluid.type + ' well.';
                 else if (probe.ok) { var Mt = _clone(probe.M), b = d.base(Mt); why = (vk === 'kh' && !_fin(b)) ? 'The k·h variable needs a Darcy inflow model (darcyOil or darcyGas) in step ②.' : d.apply(Mt, _fin(b) ? b : 1); }
                 if (why) { off[u.key] = 1; warnings.push(_w('WCD_VAR_UNSUPPORTED', u.key + ': ' + why)); }
             });

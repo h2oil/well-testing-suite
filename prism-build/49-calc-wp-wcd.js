@@ -243,7 +243,7 @@
                 var bad = _distBad(u); if (bad) { warnings.push(_w('WCD_DIST_BAD', u.key + ': ' + bad + ' — the row is off.')); off[u.key] = 1; return; }
                 var vk = u.key === 'kmult' ? 'kh' : u.key, d = V[vk], why = null;
                 if (!d) why = 'unknown variable';
-                else if (d.types.indexOf(M.fluid.type) === -1) why = d.label + ' does not apply to a ' + M.fluid.type + ' well.';
+                else if (d.types.indexOf(M.fluid.type) === -1) why = d.label + ' does not apply to a' + (/^[aeio]/.test(M.fluid.type) ? 'n ' : ' ') + M.fluid.type + ' well.';
                 else if (probe.ok) { var Mt = _clone(probe.M), b = d.base(Mt); why = (vk === 'kh' && !_fin(b)) ? 'The k·h variable needs a Darcy inflow model (darcyOil or darcyGas) in step ②.' : d.apply(Mt, _fin(b) ? b : 1); }
                 if (why) { off[u.key] = 1; warnings.push(_w('WCD_VAR_UNSUPPORTED', u.key + ': ' + why)); }
             });

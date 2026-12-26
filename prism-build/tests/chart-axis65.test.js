@@ -2,6 +2,7 @@
 //   CA1  every number on an axis is a multiple of a step of 1, 2, 2.5 or 5 times a power of ten, written with the decimals it needs; the numbers do not touch each other, also on a narrow chart
 //   CA2  the legend stands above the plot, in lines that fit the width; a series of points only has a dot
 //   CA3  the curves are where they were for their numbers: a point drawn at x, y is read back from the axis
+//   CA4  the plots of the well pages (WTS_wp_view): wide numbers (35,000 in kPa) stand beside the title of the axis; with short numbers the plot starts where it did
 'use strict';
 const WP = 'WPV65CA', PAGES = ['flowline', 'lineheat', 'gaspvt', 'dispersion', 'orifice', 'chokeperf', 'scale', 'cheminj'];
 const num = (t) => { const s = String(t).replace(/,/g, '').replace(/\u2212/g, '-'); return /^-?\d+(\.\d+)?$/.test(s) ? +s : null; };
@@ -32,5 +33,11 @@ module.exports = [
       const a = axes(c), at = (l, k, v) => { const p = l[0], q = l[l.length - 1]; return p[k] + (q[k] - p[k]) * (v - num(p.t)) / (num(q.t) - num(p.t)); }, L = last(c)._log.filter((e) => e.op === 'moveTo' || e.op === 'lineTo').map((e) => e.args);
       c.__wtsSeries.datasets.filter((s) => s.data.filter(Boolean).length > 1).forEach((s) => { const d = s.data.filter(Boolean), q = [d[0], d[d.length - 1]]; q.forEach((p) => { const X = at(a.x, 'x', p.x), Y = at(a.y, 'y', p.y) - 4; assert.ok(L.some((e) => Math.abs(e[0] - X) < .8 && Math.abs(e[1] - Y) < .8), r + ' ' + s.label + ' ' + JSON.stringify(p) + ' should be at ' + X.toFixed(1) + ', ' + Y.toFixed(1)); n++; }); });
     })); assert.ok(n >= 10, n + ' points');
+  } },
+  { name: 'CA4 plots of the well pages: wide numbers stand beside the title of the axis', wp: WP, run(app, assert) {
+    app.flush(5); const V = app.win.WTS_wp_view, D = app.win.document, x0 = (hi, w, more) => { const c = D.createElement('canvas'); D.body.appendChild(c); Object.defineProperty(c, 'clientWidth', { value: w, configurable: true }); V.chart(c, app.toWin(Object.assign({ key: 'ca4', w, aspect: 0.5, x: { label: 'time (h)' }, y: { label: 'kPa(g) · kPa(a)' }, series: [{ key: 's', label: 'THP', color: '#f80', pts: [[0, hi / 2], [10, hi]] }] }, more || {})));
+      const ctx = c.getContext('2d'), P = c._wpAxes.plot, l = c._log, set = {}, L = []; l.forEach((e) => { if (e.op === 'set') set[e.prop] = e.value; if (e.op === 'fillText' && set.textAlign === 'right' && /^-?[\d.,]+[kM]?$/.test(e.args[0])) L.push(e.args[1] - ctx.measureText(e.args[0]).width); });
+      const T = l.filter((e) => e.op === 'translate')[0]; assert.ok(L.length > 1 && T, hi + ' at ' + w + ': ' + L.length + ' numbers'); assert.ok(Math.min(...L) >= T.args[0] + 7, hi + ' at ' + w + ': the numbers start at ' + Math.min(...L) + ', the title stands at ' + T.args[0]); assert.ok(P.x + P.w <= w, 'inside'); return P.x; };
+    [640, 380].forEach((w) => { const was = x0(4000, w); assert.strictEqual(was, w < 460 ? 56 : 60); [35000, 400000, 4e6].forEach((hi) => { x0(hi, w); x0(hi, w, { legend: 'row' }); }); });
   } },
 ];
