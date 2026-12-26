@@ -11,9 +11,13 @@
 //       markers drawn as crosses at their absolute value (never logged as negative).
 //   overlay(canvas, tests[, opts])  rate-normalised Δp/q and Δp′/q of every test
 //       tests = [{id, dt:[], dpq:[], derivq:[], color?}]   (opts: xLabel, yLabel)
-//   trend(canvas, spec)  time-axis chart through drawLineChart: spec = {datasets:[{label, color,
-//       data:[{x,y}], dash, points, width}], thresholds:[{label, y, color, dash}], xLabel, yLabel,
-//       yDec, xDec, xMin, xMax}; thresholds become 2-point datasets.
+//   trend(canvas, spec)  time-axis chart: spec = {datasets:[{label, color, data:[{x,y}], dash, points,
+//       width}], thresholds:[{label, y, color, dash}], xLabel, yLabel, yInt, xMin, xMax}. Round steps on both
+//       axes (0, 20, 40 days; whole numbers with yInt), decimals from the step.
+//
+// 6.5: the legend stands in a row above the plot, never over the curves. A canvas may carry __buView {w, h, s}: its size
+// on the screen and the density of the screen, so letters keep their size and nothing is stretched; without it the
+// canvas is drawn 1 : 1 at its own width and height.
 //
 // Series arrive already converted to display units (the page uses WTS_units.convertCategory);
 // labels arrive in display units too. Every renderer sets role="img" and an aria-label summary.
@@ -25,51 +29,57 @@
     var B = G.WTS_buildup = G.WTS_buildup || {};
     var P = B.plot = B.plot || {};
 
-    var BG = '#0d1117', GRID = '#21262d', TICK = '#6e7681', AXIS = '#8b949e';
+    var BG = '#0d1117', GRID = '#21262d', TICK = '#8b949e', AXIS = '#8b949e';
     // distinct hues first (blue, orange, green, purple, red, yellow, cyan, pink), lighter variants after; beyond 8 series
     // the overlay also switches to open markers, so no two tests look alike
     var PALETTE = ['#58a6ff', '#f0883e', '#3fb950', '#d2a8ff', '#ff7b72', '#e3b341', '#39c5cf', '#f778ba', '#a5d6ff', '#ffa657', '#56d364', '#bc8cff'];
     var OPEN_FROM = 8;
 
-    // A legend in a box (the background at 88 % opacity), so data and threshold lines never strike through the labels.
-    // entries [{label, color, dash, kind: 'line'|'point'|'deriv'|'open'|'bar'}]; cover: rows to hide underneath (the
-    // host legend's swatches).
-    function _legend(c, entries, x0, y0, cover) {
-        if (!c) return;
+    // The size to draw in: that of the screen, scaled to the pixels of the canvas.
+    function _view(cv, c) {
+        var v = cv && cv.__buView, o = v && v.w > 0 && v.h > 0 ? { w: v.w, h: v.h, s: v.s || 1 } : { w: cv.width || 720, h: cv.height || 300, s: 1 };
+        if (c && typeof c.setTransform === 'function') c.setTransform(o.s, 0, 0, o.s, 0, 0);
+        return o;
+    }
+    // The legend in one row above the plot (more rows only where the width is not enough). entries [{label, color, dash,
+    // kind: 'line'|'point'|'deriv'|'open'|'bar'}]. c = null only counts. → height in px
+    function _legendRow(c, entries, x0, y0, maxW, draw) {
         var list = (entries || []).filter(function (e) { return e && e.label; });
-        var rows = Math.max(list.length, cover || 0);
-        if (!rows) return;
-        c.font = '11px sans-serif';
-        var w = 0;
-        list.forEach(function (e) {
-            var s = String(e.label), m = 0;
-            try { m = (typeof c.measureText === 'function' && c.measureText(s)) ? c.measureText(s).width : 0; } catch (x) { m = 0; }
-            w = Math.max(w, m || s.length * 6);
-        });
-        var a0 = c.globalAlpha;
-        c.globalAlpha = 0.88; c.fillStyle = BG;
-        c.fillRect(x0 - 6, y0 - 8, Math.max(40, w) + 30, rows * 16 + 6);
-        c.globalAlpha = a0 == null ? 1 : a0;
+        if (!list.length) return 0;
+        if (c) c.font = '11px sans-serif';
+        var x = x0, y = y0, rows = 1;
         list.forEach(function (e, i) {
-            var y = y0 + i * 16, col = e.color || PALETTE[i % PALETTE.length];
-            c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 2;
-            if (typeof c.setLineDash === 'function') c.setLineDash(e.dash || []);
-            if (e.kind === 'point' || e.kind === 'open') { c.beginPath(); c.arc(x0 + 6, y + 1.5, 3, 0, Math.PI * 2); if (e.kind === 'open') { c.lineWidth = 1.5; c.stroke(); } else c.fill(); }
-            else if (e.kind === 'deriv') { c.beginPath(); c.moveTo(x0 + 6, y - 1.7); c.lineTo(x0 + 9, y + 3.9); c.lineTo(x0 + 3, y + 3.9); c.closePath(); c.fill(); }
-            else if (e.kind === 'bar') { c.beginPath(); c.moveTo(x0 + 6, y - 4); c.lineTo(x0 + 6, y + 7); c.moveTo(x0 + 2, y - 4); c.lineTo(x0 + 10, y - 4); c.moveTo(x0 + 2, y + 7); c.lineTo(x0 + 10, y + 7); c.stroke(); }
-            else { c.beginPath(); c.moveTo(x0, y + 1.5); c.lineTo(x0 + 12, y + 1.5); c.stroke(); }
-            if (typeof c.setLineDash === 'function') c.setLineDash([]);
-            c.fillStyle = AXIS; c.textAlign = 'left'; c.fillText(String(e.label), x0 + 16, y + 4);
+            var s = String(e.label), m = 0;
+            try { m = (c && typeof c.measureText === 'function' && c.measureText(s)) ? c.measureText(s).width : 0; } catch (q) { m = 0; }
+            var w = 18 + (m || s.length * 6) + 14;
+            if (x > x0 && x + w - 14 > x0 + maxW) { x = x0; y += 15; rows++; }
+            if (draw && c) {
+                var col = e.color || PALETTE[i % PALETTE.length];
+                c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 2;
+                if (typeof c.setLineDash === 'function') c.setLineDash(e.dash || []);
+                if (e.kind === 'point' || e.kind === 'open') { c.beginPath(); c.arc(x + 6, y, 3, 0, Math.PI * 2); if (e.kind === 'open') { c.lineWidth = 1.5; c.stroke(); } else c.fill(); }
+                else if (e.kind === 'deriv') { c.beginPath(); c.moveTo(x + 6, y - 3.2); c.lineTo(x + 9, y + 2.4); c.lineTo(x + 3, y + 2.4); c.closePath(); c.fill(); }
+                else if (e.kind === 'bar') { c.beginPath(); c.moveTo(x + 6, y - 5); c.lineTo(x + 6, y + 5); c.moveTo(x + 2, y - 5); c.lineTo(x + 10, y - 5); c.moveTo(x + 2, y + 5); c.lineTo(x + 10, y + 5); c.stroke(); }
+                else { c.beginPath(); c.moveTo(x, y); c.lineTo(x + 13, y); c.stroke(); }
+                if (typeof c.setLineDash === 'function') c.setLineDash([]);
+                c.fillStyle = AXIS; c.textAlign = 'left'; c.fillText(s, x + 18, y + 4);
+            }
+            x += w;
         });
+        return rows * 15;
     }
-    // Decimals that keep the 6 tick steps of a range distinct (drawLineChart widens y by 8 %, x by 5 %).
-    function _autoDec(lo, hi, pad) {
-        if (!_fin(lo) || !_fin(hi)) return 0;
-        var r = (hi - lo) * (1 + 2 * pad);
-        if (!(r > 0)) return 0;
-        return Math.max(0, Math.min(4, Math.ceil(-Math.log(r / 6) / Math.LN10 + 1e-9)));
+    // Round steps: 1, 2, 2.5 or 5 times a power of ten, about n of them; whole: never a step under 1. → {v: [values], dec}
+    function _ticks(lo, hi, n, whole) {
+        var span = hi - lo;
+        if (!(span > 0) || !_fin(span)) return { v: [lo], dec: 0 };
+        var raw = span / Math.max(1, n), p = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10 + 1e-9)), m = raw / p;
+        var st = (m <= 1.0001 ? 1 : m <= 2.0001 ? 2 : m <= 2.5001 ? 2.5 : m <= 5.0001 ? 5 : 10) * p;
+        if (whole && st < 1) st = 1; else if (whole && st === 2.5) st = 5;
+        var dec = 0; while (dec < 8 && Math.abs(st * Math.pow(10, dec) - Math.round(st * Math.pow(10, dec))) > 1e-6) dec++;
+        var out = [], k0 = Math.ceil(lo / st - 1e-9), k1 = Math.floor(hi / st + 1e-9);
+        for (var k = k0; k <= k1 && out.length < 60; k++) out.push(k === 0 ? 0 : k * st);
+        return { v: out, dec: dec };
     }
-
     function _fin(x) { return typeof x === 'number' && isFinite(x); }
     function _ctx(cv) { try { return cv && typeof cv.getContext === 'function' ? cv.getContext('2d') : null; } catch (e) { return null; } }
     function _num(v, d) {
@@ -112,8 +122,13 @@
         var label = 'Log-log chart of ' + (o.yLabel || 'pressure change and derivative') + ' against ' + (o.xLabel || 'shut-in time') + ': ' + npts + ' points';
         var c = _ctx(cv);
         if (!c) { _aria(cv, label); return { ok: false, points: npts }; }
-        var W = cv.width || 720, H = cv.height || 300;
-        var pad = { t: 24, r: 18, b: 46, l: 66 }, pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+        var view = _view(cv, c), W = view.w, H = view.h;
+        var leg = series.map(function (s, si) {
+            return s.label ? { label: String(s.label), color: s.color || PALETTE[si % PALETTE.length], dash: s.dash,
+                kind: s.kind === 'model' ? 'line' : (s.open ? 'open' : (s.kind === 'deriv' ? 'deriv' : 'point')) } : null;
+        });
+        if (o.band && _fin(o.band.dt0) && o.bandLabel) leg.push({ label: String(o.bandLabel), color: 'rgba(63,185,80,0.55)', kind: 'line' });
+        var pad = { t: 14 + _legendRow(c, leg, 52, 12, W - 66), r: 14, b: 38, l: 52 }, pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
         c.fillStyle = BG; c.fillRect(0, 0, W, H);
         var bx = _bounds(xs), by = _bounds(ys);
         if (!bx || !by) {
@@ -135,7 +150,7 @@
         for (d = bx.lo; d <= bx.hi; d++) {
             v = Math.pow(10, d);
             c.beginPath(); c.moveTo(lx(v), pad.t); c.lineTo(lx(v), pad.t + ph); c.stroke();
-            c.textAlign = 'center'; c.fillText(_decTick(v), lx(v), H - pad.b + 16);
+            c.textAlign = 'center'; c.fillText(_decTick(v), lx(v), H - pad.b + 14);
             if (d < bx.hi) for (k = 2; k < 10; k++) { var xm = lx(k * v); c.strokeStyle = 'rgba(33,38,45,0.6)'; c.beginPath(); c.moveTo(xm, pad.t); c.lineTo(xm, pad.t + ph); c.stroke(); c.strokeStyle = GRID; }
         }
         for (d = by.lo; d <= by.hi; d++) {
@@ -144,8 +159,8 @@
             c.textAlign = 'right'; c.fillText(_decTick(v), pad.l - 6, ly(v) + 4);
         }
         c.fillStyle = AXIS; c.font = '12px sans-serif'; c.textAlign = 'center';
-        if (o.xLabel) c.fillText(o.xLabel, pad.l + pw / 2, H - 8);
-        if (o.yLabel) { c.save(); c.translate(14, pad.t + ph / 2); c.rotate(-Math.PI / 2); c.fillText(o.yLabel, 0, 0); c.restore(); }
+        if (o.xLabel) c.fillText(o.xLabel, pad.l + pw / 2, H - 7);
+        if (o.yLabel) { c.save(); c.translate(12, pad.t + ph / 2); c.rotate(-Math.PI / 2); c.fillText(o.yLabel, 0, 0); c.restore(); }
         // series
         series.forEach(function (s, si) {
             var col = s.color || PALETTE[si % PALETTE.length], dt = s.dt || [], y = s.y || [];
@@ -180,11 +195,7 @@
             var px = lx(m.dt), py = ly(Math.abs(m.y));
             c.beginPath(); c.moveTo(px - 3, py - 3); c.lineTo(px + 3, py + 3); c.moveTo(px + 3, py - 3); c.lineTo(px - 3, py + 3); c.stroke();
         });
-        // legend (in a box, marker or line style per series)
-        _legend(c, series.map(function (s, si) {
-            return s.label ? { label: String(s.label), color: s.color || PALETTE[si % PALETTE.length], dash: s.dash,
-                kind: s.kind === 'model' ? 'line' : (s.open ? 'open' : (s.kind === 'deriv' ? 'deriv' : 'point')) } : null;
-        }), pad.l + 12, pad.t + 10, 0);
+        _legendRow(c, leg, pad.l, 12, W - 66, true);
         var xr = 'over ' + (o.xLabel || 'time') + ' ' + _decTick(Math.pow(10, bx.lo)) + ' to ' + _decTick(Math.pow(10, bx.hi));
         _aria(cv, label + ', ' + xr + (o.band && _fin(o.band.dt0) ? ', IARF window shaded' : '') + '.');
         return { ok: true, points: npts };
@@ -207,105 +218,93 @@
         return r;
     }
 
-    // ── time-axis charts (drawLineChart) ──
-    function _dlc() {
-        if (typeof drawLineChart === 'function') return drawLineChart;   // eslint-disable-line no-undef
-        return typeof G.drawLineChart === 'function' ? G.drawLineChart : null;
-    }
-    // drawLineChart's frame (host): pads 30/20/50/70 px and widens the given bounds by 5 % (x) and 8 % (y).
-    function _frame(cv, b) {
-        var W = cv.width || 720, H = cv.height || 300, pad = { t: 30, r: 20, b: 50, l: 70 }, pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
-        var x0 = b.xMin, x1 = b.xMax, y0 = b.yMin, y1 = b.yMax;
-        if (x0 === x1) x1 = x0 + 1;
-        if (y0 === y1) y1 = y0 + 1;
-        var xp = (x1 - x0) * 0.05, yp = (y1 - y0) * 0.08;
-        x0 -= xp; x1 += xp; y0 -= yp; y1 += yp;
-        return { x: function (v) { return pad.l + (v - x0) / (x1 - x0) * pw; }, y: function (v) { return pad.t + ph - (v - y0) / (y1 - y0) * ph; } };
-    }
+    // ── time-axis charts ──
     function _minMax(a) {
         var lo = Infinity, hi = -Infinity;
         for (var i = 0; i < a.length; i++) { if (a[i] < lo) lo = a[i]; if (a[i] > hi) hi = a[i]; }
         return lo <= hi ? [lo, hi] : null;
     }
     // spec.datasets[].hollow: points drawn as open circles (for example excluded tests), no line;
-    // spec.bars [{x, lo, hi}] (+ barsLabel, barsColor): vertical range bars with caps. Both are drawn over the
-    // drawLineChart frame, with a legend entry each.
+    // spec.bars [{x, lo, hi}] (+ barsLabel, barsColor): vertical range bars with caps, with a legend entry.
     function trend(cv, spec) {
         spec = spec || {};
-        var ds = [], hollow = [], bars = [];
+        var ds = [], hollow = [], bars = [], xs = [], ys = [], n = 0;
         (spec.datasets || []).forEach(function (d) {
             var data = (d.data || []).filter(function (p) { return p && _fin(p.x) && _fin(p.y); });
+            n += data.length;
             if (!data.length) return;
-            if (d.hollow) hollow.push({ label: d.label || '', color: d.color || '#8b949e', data: data });
-            else ds.push({ label: d.label || '', color: d.color, data: data, dash: d.dash, points: d.points, width: d.width });
+            (d.hollow ? hollow : ds).push({ label: d.label || '', color: d.color || (d.hollow ? AXIS : PALETTE[ds.length % PALETTE.length]), data: data, dash: d.dash, points: d.points, width: d.width });
+            data.forEach(function (p) { xs.push(p.x); ys.push(p.y); });
         });
-        (spec.bars || []).forEach(function (b) { if (b && _fin(b.x) && _fin(b.lo) && _fin(b.hi)) bars.push({ x: b.x, lo: Math.min(b.lo, b.hi), hi: Math.max(b.lo, b.hi) }); });
-        var xs = [], ys = [];
-        ds.concat(hollow).forEach(function (d) { d.data.forEach(function (p) { xs.push(p.x); ys.push(p.y); }); });
-        bars.forEach(function (b) { xs.push(b.x); ys.push(b.lo, b.hi); });
-        var xr = _minMax(xs);
-        var xMin = _fin(spec.xMin) ? spec.xMin : (xr ? xr[0] : 0);
-        var xMax = _fin(spec.xMax) ? spec.xMax : (xr ? xr[1] : 1);
-        (spec.thresholds || []).forEach(function (t) {
-            if (t && _fin(t.y)) { ds.push({ label: t.label || '', color: t.color || '#8b949e', data: [{ x: xMin, y: t.y }, { x: xMax, y: t.y }], dash: t.dash || [6, 4], points: false, width: 1.5 }); ys.push(t.y); }
-        });
+        (spec.bars || []).forEach(function (b) { if (b && _fin(b.x) && _fin(b.lo) && _fin(b.hi)) { bars.push({ x: b.x, lo: Math.min(b.lo, b.hi), hi: Math.max(b.lo, b.hi) }); xs.push(b.x); ys.push(b.lo, b.hi); } });
+        var th = (spec.thresholds || []).filter(function (t) { return t && _fin(t.y); });
+        var xr = _minMax(xs), c = _ctx(cv), any = !!xr;
+        th.forEach(function (t) { ys.push(t.y); });
         var yr = _minMax(ys);
-        var n = 0;
-        (spec.datasets || []).forEach(function (d) { n += (d.data || []).filter(function (p) { return p && _fin(p.x) && _fin(p.y); }).length; });
-        var f = _dlc(), c = _ctx(cv);
-        if (!ds.length && hollow.length) ds.push({ label: '', color: 'rgba(0,0,0,0)', data: hollow[0].data.slice(0, 1), points: false, width: 0.01 });   // a frame to draw on
-        if (!ds.length || !c) {
-            if (c) {
-                var W = cv.width || 720, H = cv.height || 300;
-                c.fillStyle = BG; c.fillRect(0, 0, W, H);
-                c.fillStyle = TICK; c.font = '12px sans-serif'; c.textAlign = 'center';
-                c.fillText('No data to plot', W / 2, H / 2);
-            }
-            _aria(cv, 'Chart of ' + (spec.yLabel || 'value') + ' against ' + (spec.xLabel || 'days') + ': no data.');
-            return { ok: false, points: 0 };
-        }
-        if (f) {
-            var bnd = { xMin: xMin, xMax: xMax, yMin: _fin(spec.yMin) ? spec.yMin : (yr ? yr[0] : 0), yMax: _fin(spec.yMax) ? spec.yMax : (yr ? yr[1] : 1) };
-            // tick decimals: the caller's (a floor), raised until the 6 tick steps of the range read differently
-            var o = { xLabel: spec.xLabel || '', yLabel: spec.yLabel || '',
-                yDec: Math.max(_fin(spec.yDec) ? spec.yDec : 0, _autoDec(bnd.yMin, bnd.yMax, 0.08)),
-                xDec: Math.max(_fin(spec.xDec) ? spec.xDec : 0, _autoDec(bnd.xMin, bnd.xMax, 0.05)) };
-            o.xMin = bnd.xMin; o.xMax = bnd.xMax; o.yMin = bnd.yMin; o.yMax = bnd.yMax;
-            // Our own boxed legend replaces drawLineChart's (drawn with blank labels underneath and covered): line and dash
-            // style per series, open circles and range bars with their own symbols.
-            var leg = ds.map(function (d) { return d.label ? { label: d.label, color: d.color, dash: d.dash, kind: d.points === false ? 'line' : (d.width != null && d.width < 0.1 ? 'point' : 'line') } : null; });
-            hollow.forEach(function (h) { if (h.label) leg.push({ label: h.label + ' (open circles)', color: h.color, kind: 'open' }); });
-            if (bars.length) leg.push({ label: spec.barsLabel || 'Range', color: spec.barsColor || '#79c0ff', kind: 'bar' });
-            var hostDs = ds.map(function (d) { return { label: '', color: d.color, data: d.data, dash: d.dash, points: d.points, width: d.width }; });
-            try {
-                f(cv, hostDs, o);
-                var fr = _frame(cv, bnd);
-                if (typeof c.setLineDash === 'function') c.setLineDash([]);
-                c.lineWidth = 1.5;
-                c.strokeStyle = spec.barsColor || '#79c0ff';
-                bars.forEach(function (b) {
-                    var x = fr.x(b.x), ya = fr.y(b.lo), yb = fr.y(b.hi);
-                    c.beginPath(); c.moveTo(x, ya); c.lineTo(x, yb); c.moveTo(x - 4, ya); c.lineTo(x + 4, ya); c.moveTo(x - 4, yb); c.lineTo(x + 4, yb); c.stroke();
-                });
-                hollow.forEach(function (h) {
-                    c.strokeStyle = h.color;
-                    h.data.forEach(function (p) { c.beginPath(); c.arc(fr.x(p.x), fr.y(p.y), 4, 0, Math.PI * 2); c.stroke(); });
-                });
-                _legend(c, leg, 80, 40, hostDs.length > 1 ? hostDs.length : 0);   // last, at drawLineChart's legend origin (pad.l + 10, pad.t + 10)
-            } catch (e) { /* drawing is best effort */ }
-        }
         // our own summary (the page's placeholder label is not one): series names and point counts
         var parts = (spec.datasets || []).filter(function (d) { return d && d.label; }).map(function (d) {
             return d.label + ' ' + (d.data || []).filter(function (p) { return p && _fin(p.x) && _fin(p.y); }).length;
         });
         if (bars.length) parts.push((spec.barsLabel || 'Range') + ' ' + bars.length);
         _aria(cv, 'Chart of ' + (spec.yLabel || 'value') + ' against ' + (spec.xLabel || 'days') + ': ' + n + ' points' + (parts.length ? ' (' + parts.join(', ') + ')' : '') + '.');
+        if (!c) return { ok: false, points: n };
+        var view = _view(cv, c), W = view.w, H = view.h;
+        c.fillStyle = BG; c.fillRect(0, 0, W, H);
+        if (!any || !yr) {
+            c.fillStyle = TICK; c.font = '12px sans-serif'; c.textAlign = 'center';
+            c.fillText('No data to plot', W / 2, H / 2);
+            return { ok: false, points: n };
+        }
+        var leg = ds.map(function (d) { return { label: d.label, color: d.color, dash: d.dash, kind: (d.width != null && d.width < 0.5) || d.points === 'only' ? 'point' : 'line' }; })
+            .concat(hollow.map(function (d) { return { label: d.label, color: d.color, kind: 'open' }; }))
+            .concat(bars.length ? [{ label: spec.barsLabel || 'Range', color: spec.barsColor || '#79c0ff', kind: 'bar' }] : [])
+            .concat(th.map(function (t) { return { label: t.label || '', color: t.color || AXIS, dash: t.dash || [6, 4] }; }));
+        var x0 = _fin(spec.xMin) ? spec.xMin : xr[0], x1 = _fin(spec.xMax) ? spec.xMax : xr[1], y0 = yr[0], y1 = yr[1];
+        if (x0 === x1) { x0 -= 0.5; x1 += 0.5; }
+        if (y0 === y1) { var dy = Math.max(1e-6, Math.abs(y0) * 0.001, spec.yInt ? 1 : 0.5); y0 -= dy; y1 += dy; }
+        var xp = (x1 - x0) * 0.03, yp = (y1 - y0) * 0.07, d0 = xr[0], d1 = xr[1];
+        x0 -= xp; x1 += xp; y0 -= yp; y1 += yp;
+        var padT = 14 + _legendRow(c, leg, 60, 12, W - 74), ph = H - padT - 38;
+        var ty = _ticks(y0, y1, Math.max(2, Math.min(7, ph / 34)), !!spec.yInt), tw = 0;
+        c.font = '11px sans-serif';
+        ty.v.forEach(function (v) { var m = 0, q = _num(v, ty.dec); try { m = typeof c.measureText === 'function' ? c.measureText(q).width : 0; } catch (e) { m = 0; } tw = Math.max(tw, m || q.length * 6); });
+        var pad = { t: padT, r: 14, b: 38, l: Math.max(44, Math.round(tw) + 30) }, pw = W - pad.l - pad.r;
+        var fx = function (v) { return pad.l + (v - x0) / (x1 - x0) * pw; }, fy = function (v) { return pad.t + ph - (v - y0) / (y1 - y0) * ph; };
+        var tx = _ticks(x0, x1, Math.max(2, Math.min(9, pw / 70)), false);
+        c.strokeStyle = GRID; c.lineWidth = 1; c.fillStyle = TICK;
+        c.textAlign = 'right';
+        ty.v.forEach(function (v) { var y = fy(v); c.beginPath(); c.moveTo(pad.l, y); c.lineTo(pad.l + pw, y); c.stroke(); c.fillText(_num(v, ty.dec), pad.l - 6, y + 4); });
+        c.textAlign = 'center';
+        tx.v.forEach(function (v) { var x = fx(v); c.beginPath(); c.moveTo(x, pad.t); c.lineTo(x, pad.t + ph); c.stroke(); c.fillText(_num(v, tx.dec), x, pad.t + ph + 14); });
+        c.fillStyle = AXIS; c.font = '12px sans-serif';
+        if (spec.xLabel) c.fillText(spec.xLabel, pad.l + pw / 2, H - 7);
+        if (spec.yLabel) { c.save(); c.translate(12, pad.t + ph / 2); c.rotate(-Math.PI / 2); c.fillText(spec.yLabel, 0, 0); c.restore(); }
+        var dashed = function (d) { if (typeof c.setLineDash === 'function') c.setLineDash(d || []); };
+        th.forEach(function (t) { c.strokeStyle = t.color || AXIS; c.lineWidth = 1.5; dashed(t.dash || [6, 4]); c.beginPath(); c.moveTo(fx(d0), fy(t.y)); c.lineTo(fx(d1), fy(t.y)); c.stroke(); });
+        ds.forEach(function (d) {
+            c.strokeStyle = d.color; c.fillStyle = d.color; c.lineWidth = d.width || 2; dashed(d.dash);
+            c.beginPath();
+            d.data.forEach(function (p, i) { if (i) c.lineTo(fx(p.x), fy(p.y)); else c.moveTo(fx(p.x), fy(p.y)); });
+            c.stroke(); dashed(null);
+            if (d.points !== false) d.data.forEach(function (p) { c.beginPath(); c.arc(fx(p.x), fy(p.y), 3, 0, Math.PI * 2); c.fill(); });
+        });
+        dashed(null);
+        if (bars.length) {
+            c.strokeStyle = spec.barsColor || '#79c0ff'; c.lineWidth = 1.5;
+            bars.forEach(function (b) {
+                var x = fx(b.x), a0 = fy(b.lo), a1 = fy(b.hi);
+                c.beginPath(); c.moveTo(x, a0); c.lineTo(x, a1); c.moveTo(x - 4, a0); c.lineTo(x + 4, a0); c.moveTo(x - 4, a1); c.lineTo(x + 4, a1); c.stroke();
+            });
+        }
+        hollow.forEach(function (d) { c.strokeStyle = d.color; c.lineWidth = 1.5; d.data.forEach(function (p) { c.beginPath(); c.arc(fx(p.x), fy(p.y), 4, 0, Math.PI * 2); c.stroke(); }); });
+        _legendRow(c, leg, pad.l, 12, W - 74, true);
         return { ok: true, points: n };
     }
 
     P.loglog = loglog;
     P.overlay = overlay;
     P.trend = trend;
+    P.ticks = _ticks;
     P.PALETTE = PALETTE.slice();
 })();
 

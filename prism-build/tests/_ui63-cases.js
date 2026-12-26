@@ -53,6 +53,7 @@ const WD = (ex) => `var e = window.WTS_wellperf_page.examples()["${ex}"], t = JS
   localStorage.removeItem("wts_wellperf_model"); window.WTS_wp_model.write(t); localStorage.setItem("wts_page_wellperf", JSON.stringify({ f: e.scalars })); window.WTS_welldyn_page.build();`;
 const WDRUN = (s) => `var P = window.WTS_welldyn_page; P.sim().run(${s}); P.step(); P.step();`;
 const WDSET = (o) => `var o = ${JSON.stringify(o)}; Object.keys(o).forEach(function (k) { var e = document.getElementById(k); if (e.type === "checkbox") e.checked = o[k]; else e.value = o[k]; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); });`;
+const BU_SET = `var set = function (id, v) { var e = document.getElementById(id); if (e.type === "checkbox") e.checked = v; else e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); };`;      // buildup
 module.exports = {
   // ── shared ──
   home: { skip: ['calc', 'example', 'second', 'edge'] },
@@ -108,7 +109,16 @@ module.exports = {
     ['a replay file, comma as the decimal mark', 'window.WTS_a11y.decimalComma(true); var P = window.WTS_welldyn_page; P.load(JSON.stringify(P.runFile())); window.calcWellDyn();'],
   ] : []) },
   // ── buildup (lane E2) ──
-  buildup: { wait: 4000 },
+  // An older build-up is not picked here: until 6.4 its charts stood beside the numbers of the latest one (buildup-views.test.js looks at it).
+  // The clock stands still (the audit trail writes the time of each entry); a table of the user's, the oil example, all build-ups in the report, an input changed after the analysis, the gas example
+  buildup: { kit: true, wait: 4000, skip: ['example'], own: [
+    ['own table', `var R = Date, T0 = R.now() - R.now() % 6e5; window.Date = class extends R { constructor() { if (arguments.length) super(...arguments); else super(T0); } static now() { return T0; } }; ${BU_SET} set("bu_src", "paste"); set("bu_g_tz", "utc"); var o = ["time,pressure (psig),rate"]; for (var i = 0; i < 900; i++) o.push(new Date(Date.UTC(2026, 0, 1) + i * 6e5).toISOString().slice(0, 19) + "," + (i < 500 ? 3200 - 40 * Math.log(1 + i) : 2951 + 95 * Math.log(1 + (i - 500) * 3)).toFixed(2) + "," + (i < 500 ? 900 : 0)); set("bu_g_paste", o.join("\\n")); document.getElementById("bu_g_load").click();`],
+    ['own table analysed', 'document.getElementById("bu_run").click();'], ['its results', 'void 0;'],
+    ['oil example analysed', `${BU_SET} document.getElementById("bu_demo_load").click(); document.getElementById("bu_run").click();`], ['its last steps', 'void 0;'],
+    ['engineer', `${BU_SET} set("bu_eng", "A. Tester");`], ['all build-ups', `${BU_SET} set("bu_rep_detail", "all"); set("bu_adv", true);`],
+    ['net pay changed', `${BU_SET} set("bu_h", "84"); set("bu_t_delta", "3");`], ['analysed again', 'document.getElementById("bu_run").click();'], ['its last steps too', 'void 0;'],
+    ['gas example', `${BU_SET} set("bu_rep_detail", "selected"); set("bu_test_sel", ""); set("bu_demo_kind", "gas"); document.getElementById("bu_demo_load").click(); document.getElementById("bu_run").click();`], ['gas, its last steps', 'void 0;'],
+  ] },
   // ── wellperf (lane C1) ──
   // the report of 6.4 held the inputs and results of the step that was open; since 6.5 it holds those of the whole well from every step (R2, named exception).
   // Both sides are therefore read as one list: heading → its lines, on the old page from its seven steps one after the other (WP_REPORT), and every state is

@@ -33,14 +33,13 @@ async function load(app, bytes) {
 
 module.exports = [
   {
-    name: 'F62W-13 before the first analysis the pills Tests, Trend, Review and Report are off and say when they come',
+    name: 'F62W-13 before the first analysis the tabs Tests, Trend, Review and Report are off and say when they come',
     wp: WP,
     run(app, assert) {
       app.hook.nav('buildup'); app.flush(60);
-      const L = app.findAll('#bu_root .bu-jump a').map((a) => [txt(a), a.getAttribute('aria-disabled') === 'true', a.getAttribute('href')]);
-      assert.deepStrictEqual(L.map((x) => x.slice(0, 2)), [['Data', false], ['Well', false], ['Depth & completion', false], ['Settings', false], ['Tests', true], ['Trend', true], ['Review', true], ['Report', true]]);
-      assert.ok(L.filter((x) => x[1]).every((x) => x[2] === null));
-      assert.strictEqual(app.find('.bu-jump a[data-to="bu_s_S5"]').getAttribute('title'), 'Appears after the analysis');
+      const L = app.findAll('#bu_root .wts-tab').map((a) => [a.getAttribute('data-wts-tab'), a.getAttribute('aria-disabled') === 'true', a.getAttribute('title')]);
+      assert.deepStrictEqual(L.map((x) => x.slice(0, 2)), [['data', false], ['well', false], ['tests', true], ['trend', true], ['review', true], ['report', true]]);
+      assert.ok(L.filter((x) => x[1]).every((x) => x[2] === 'Press Analyse first'));
       assert.strictEqual(app.errors.length, 0);
     },
   },
