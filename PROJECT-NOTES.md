@@ -6,6 +6,32 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 ---
 
 
+## 2026-12-26 — v6.5 "Nodal Analysis, gas lift, deliverability, Well Dynamics and Build-up on one screen" (both platforms)
+
+Third release of the new page layout (docs/UI-PLAN.md 4.4 to 4.6, with a record per step). Six modules more: Nodal Analysis, Gas Lift Quick Design, Gas Deliverability & AOF, Oil Well IPR, Well Dynamics, Build-up Surveillance. Four lanes (C1, C2, E1, E2), each built, looked at in the browser by the lead, written help for,
+checked by somebody who had not built it, repaired; then joined and compared with 6.4. The look stays. No new page, no engine method (D17 does not apply), no server change, no DB migration.
+
+- **Same numbers**: `ui-check.js --compare` puts the page of 6.4 and the new one side by side: 1298 states, 44,956 report rows on 70 pages. Wanted differences, each with its reason in `tests/_ui63-allowed.js`: empty cards and studies nobody ran are not printed (Nodal Analysis: annulus limits, operating envelope); the
+  inputs of every step are; `MAASP of Nodal Analysis, Annuli` in Casing & Integrity; two sentences of Well Dynamics, two of Gas Lift; and the corrections named below.
+- **Nodal Analysis** (49-calc-wellperf.js, 49-calc-wp-*.js): steps Fluid, Reservoir, Well, Lift, System, Match, Studies, Report (`goStep` 1 to 7 keep their meaning, Studies is 8), small tabs per step, results as views (Properties, PVT table, System plot, Well, Profile, Checks, Details); strip p̄r, THT, GOR, water cut,
+  bean, separator pressure, plus lift gas or pump speed, CGR / WGR for gas; one main button that is orange only when a result is missing or old; twelve studies in one list. Take from PRiSM, Build-up, DFIT, Separator & GOR QC through a box with now and new, one tick per value, Undo. Comparison, tuning, designs and study results
+  stay when another page is opened and go with their well. Opening takes 242 ms against 263 ms in 6.4 (`WTS_ui.layout.hold`: a page that mounts nine lists of tabs measures once).
+- **Gas Lift, Gas Deliverability, Oil Well IPR** (49-calc-gaslift, 41-calc-gasdeliv, 42-calc-oilipr on the new `48-calc-perfkit.js`): answers and strip on top, chart / valve schedule / numbers, plot / table; import from a file or by paste with Undo; to and from Nodal Analysis (valves of a deviated well are turned to MD along its
+  survey), points from the Test Data Sheet.
+- **Well Dynamics** (49-calc-welldyn.js): Live, Set-up, Results; strip Scenario, Bean, Foamer or Lift gas or Pump, Sep P, Run for; wellbore beside two charts at the free height; a press on the time line looks back, Continue from here goes on; one Undo for run and inputs; replay files hold the size of the stored well record,
+  so that they go on after another scenario (files of 6.4 open as recordings).
+- **Build-up Surveillance** (49-calc-buildup.js, -review.js, -plot.js): Data, Well, Tests, Trend, Review, Report; key results over every tab; files read when chosen; typical values marked before the first analysis; a changed alert limit runs the analysis by itself; one list of findings.
+- **Help**: `48-calc-help-t-wellperf.js` (40 topics), `-t-welldyn.js` (10), `-t-buildup.js` (7), `-t-gaslift.js` (4), `-t-gasdeliv.js`, `-t-oilipr.js`: quick start, every field, result and mark with what to do next, method, limits, worked example, problems; the examples are done on the page by `help-topics`. With them the last
+  guide left `48-calc-help-production.js`; that file is gone.
+- **Shared parts**: `window.WTS_reportTable` (a table wider than the paper gets smaller letters in two steps, else it is printed in parts, "Continued: columns 10 to 15 of 15"; PDF, Quick Report, Compare wells, .docx, picture); the picture export shortens nothing; `drawLineChart` and `WTS_wp_view` have round axis steps, the legend
+  above and room for wide numbers beside the axis title; kit: the first press marks the number after every finished entry, "Not set: …" on the page one goes to, a message with Undo goes after a minute with the next press beside it, a greyed tab says why.
+- **Corrected** (wrong in 6.4 and before): (1) wide tables ran over the edge of the paper (Meter Proving, Flowline, Line Heat Loss, lift screening, gas-lift valves, Build-up, Pipe Service Life, Modbus tags, Compare wells from about ten wells on); the picture export cut heads and long values. (2) Build-up: the report of a
+  picked older test had the numbers of the latest one beside the plots of the picked one. (3) Build-up: "✓ … skin alert: none" also when nothing could be judged (no baseline, trend off, nothing or only one build-up since the workover, which is then its own baseline); now "⚠ … not judged" with the reason in verdicts, rows, the answer to the question, the text for the assistant and Well Comparison (`review.notJudged(an, 'delta' | 'absolute')`, `WTS_state.buildup.alertCode` 'notjudged', test BV18); the tick "Water column is condensed water" reached no engine, now it adds 7.4 Mscf per bbl to the wet-gas rate (BV19; without the tick the inputs and their hash are unchanged). (4) Build-up: a workover date in another
+  form was left out in silence. (5) Nodal Analysis: advice for a pump outside its range the wrong way round since 4.5 (ES15 checks it against the solve). (6) Nodal Analysis: studies of the well before stood in the report after a change of well from another page. (7) Well Dynamics: the liquid level of "Gas-lift unloading" was read as feet in
+  Metric (741 instead of 2,431 ft). (8) Gas Lift: advice that could not be followed; field units inside sentences in Metric. Three sentences of the first draft of these notes blamed 6.4 for faults that only the new page had had on the way; an independent check of every sentence against both pages found them.
+- Known limits: see CLAUDE.md, 6.5. Checked in Chromium only, at computer, tablet and phone size, no WebKit, no device, no screen reader.
+- Pictures: 233 files, 9,061,198 bytes. Text of the help 936 kB raw / 318.6 kB packed (caps) (caps raised by the measured need; the topic file of Nodal Analysis has 117 kB; owner sign-off pending). Counts: 4862 tests in 510 files; page 21.53 MB, new size baseline.
+
 ## 2026-12-26 — v6.4 "Simulator, Well Schematic Builder and PRiSM on one screen" (both platforms)
 
 Second release of the new page layout (docs/UI-PLAN.md 4.1 to 4.3, with a record per step). The owner approved the trial pictures ("Yes, build this layout"), chose the simulator pictures 1 and 5 and asked for less scrolling, an easier way to edit units and flows

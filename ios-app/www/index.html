@@ -13842,6 +13842,31 @@ window.calcVDrop=function(){
 // so write &amp; for a literal ampersand. Scope: engineering, usability and
 // platform changes only; aim for 3-10 items per release.
 const RELEASE_NOTES = [
+    { ver:'v6.5', date:'2026-12-26', title:'Nodal Analysis, gas lift, deliverability, Well Dynamics and Build-up on one screen',
+      note:'Six more modules have the new page: small tabs instead of long scrolling, one row of tools, help for every tab, and in most of them the values you change most in one line on top. Your inputs, results and saved files are the same; the corrected places are listed below. Two of them concern reports you may have sent: wide tables that were cut, and the Build-up report of an older test.',
+      items:[
+        ['calc', 'Nodal Analysis: eight steps, one screen', 'Fluid, Reservoir, Well, Lift, System, Match, Studies, Report. Inputs stand on the left, results on the right: system plot, well, profile, checks and details. Reservoir pressure, wellhead temperature, GOR, water cut, bean and separator pressure stand in one line on top, with lift gas or pump speed when the well has them: press one, type, Enter.'],
+        ['calc', 'Nodal Analysis: one button and one list of studies', 'One button runs what the open tab is about; it is orange while a result is missing or old. All twelve studies stand in one list, from sensitivity and tubing size to the depletion forecast and the worst case; a study that does not fit the well is grey and says why.'],
+        ['calc', 'Take from and Send to', 'Nodal Analysis takes values from PRiSM, Build-up Surveillance, a DFIT test and Separator &amp; GOR QC; Gas Lift takes the well from Nodal Analysis; Gas Deliverability takes its points from the Test Data Sheet. You see the value now beside the new one, tick what you want, and Undo takes it back. Lift gas, valves, inflow and deliverability go to Nodal Analysis in the same way.'],
+        ['calc', 'Gas Lift, Gas Deliverability and Oil Well IPR', 'Answers on top, on Gas Lift also the values you change most, inputs beside the plot, each page on one screen. Test points are typed, pasted or opened from a file. The valve table names each unit once. Example, Clear and Import can be undone.'],
+        ['calc', 'Well Dynamics: Live, Set-up, Results', 'The wellbore, the rates and the pressures are in view together while the well plays. Scenario, bean, separator pressure, run time and foamer, lift gas or pump speed stand in one line: type them and press Enter once. Press a moment on the time line to look back, and Continue from here goes on from it.'],
+        ['calc', 'Well Dynamics: Undo and replay', 'Undo brings back the run with its inputs after Reset, a new scenario, a loaded case or a replay file. A replay file can be continued after any scenario. A planned event takes a value with its unit, for example 60 bar.'],
+        ['calc', 'Build-up Surveillance: six tabs', 'Data, Well, Tests, Trend, Review, Report, with the skin, its change and the permeability on top of every tab. A gauge or rate file is read as soon as you choose it and drawn over its whole length; after Analyse a dot marks each closing found. One press on a row of the tests shows that build-up with its plots.'],
+        ['calc', 'Build-up Surveillance: fewer presses', 'Well values nobody typed are marked and shown before the first analysis. A changed alert limit works by itself. When no build-up can be interpreted, the page says why.'],
+        ['ux', 'Help for every tab', 'In these six modules ? opens the help of the tab you are in: a quick start on top, then every field, result and mark, what to do next, the method, its limits and a worked example. Nodal Analysis alone has 40 topics.'],
+        ['ux', 'Charts and typing', 'The axes have round numbers, and the legend stands above the plot, not on the curves. The first press on a value marks the whole number, so you type over it. A value that is not possible is refused with its range; when you leave the page with one open, the next page says that it was not set.'],
+        ['ux', 'Phone and tablet', 'The six modules have their own form for small screens: the values you need most in sight, the others behind one press, and larger fields and buttons.'],
+        ['fix', 'Reports: wide tables were cut', 'Tables with many columns ran over the edge of the paper in the PDF and the Quick Report, and the picture export shortened long texts. Tables now fit or go on below, and nothing is shortened. It concerned Meter Proving, Flowline Pressure Drop, Line Heat Loss, the lift screening of Nodal Analysis, the gas-lift valve table, Build-up Surveillance, Pipe Service Life, the Modbus tags, and Compare wells from about ten wells on. Print such reports again.'],
+        ['fix', 'Build-up Surveillance: report of an older test', 'With an older build-up picked, the report printed the numbers of the latest one beside the plots of the picked one. Check such reports.'],
+        ['fix', 'Build-up Surveillance: skin alerts', 'Page and report said that there is no skin alert also when nobody could judge it, because no test was good enough for a baseline, only one build-up counted since a workover, or the trend was switched off. They now say not judged, and why, and so does Well Comparison. A workover date in another form was left out without a word; it is refused now, with the right form. The tick for condensed water of a gas well with much condensate counts in the rate; before, nothing read it.'],
+        ['fix', 'Nodal Analysis: pump outside its range', 'The advice was wrong since version 4.5: the number of stages the wrong way round, and the frequency for a pump too far to the left. Too far to the right (upthrust) needs fewer stages, a lower frequency or a smaller bean; too far to the left (downthrust) needs more stages, a higher frequency or a larger bean.'],
+        ['fix', 'Nodal Analysis: studies of another well', 'The studies of the well before no longer stand in the report after another file or well was opened from another page.'],
+        ['fix', 'Well Dynamics', 'Gas-lift unloading chosen in Metric started with a wrong liquid level, because metres were read as feet: run such a case again. A gas-lift run that ends without liquid at the surface has no green tick any more.'],
+        ['fix', 'Gas Lift Quick Design', 'Advice that cannot be followed is gone. In Metric the numbers inside the sentences are Metric too.'],
+        ['ux', 'Where things went', 'Nodal Analysis: all studies are in step 7, gas lift and pump in Lift, annulus limits in Well, lift-curve and PVT tables in Report. Well Dynamics: start, reservoir, events and cases are in Set-up; replay file and CSV are under the arrows beside Save and PDF. Build-up: the alert limits stand beside the trend, all other limits in More, Analysis settings. Gas Lift, Gas Deliverability and Oil Well IPR: Example is in More, on the two test pages Clear too.'],
+        ['ux', 'Known limits', 'The other modules keep their present page until their turn, and they are next. Checked in a test browser at computer, tablet and phone size, not yet on a real iPhone or iPad.'],
+        ['ux', 'Version', 'The App Store version is 6.5.'],
+      ] },
     { ver:'v6.4', date:'2026-12-26', title:'Simulator, Well Schematic Builder and PRiSM on one screen',
       note:'The three big modules have a new page: small tabs instead of long scrolling, the values you change most in one line at the top, one row of tools, and help for every tab. Your inputs, results, reports and saved files are the same; the few corrected results are listed below.',
       items:[
@@ -137821,7 +137846,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "proving": "res-d 509 420 7b8d3ae6,view-d 1280 800 042b2d0e,view-p 780 1688 4cab3562",
     "prv": "inlet-d 479 306 3da127b5,load-d 509 213 19329601,res-d 479 352 bd36792b,view-d 1280 800 782dc4e0,view-p 780 1688 094390d9",
     "pumpsz": "view-d 1280 800 b4f6be9f,view-p 780 1688 655e7dca",
-    "releasenotes": "view-d 1280 800 5b1fcd57,view-p 780 1688 74e623e6",
+    "releasenotes": "view-d 1280 800 01d834da,view-p 780 1688 ef66bee9",
     "scale": "card-d 509 157 91349167,card-p 764 448 38e250e2,view-d 1280 800 6a64b362,view-p 780 1688 5ccf19ad",
     "scenarios": "fs-1-cushion-d 1012 558 32d47ff8,fs-1-rigup-d 261 636 8ef1c86b,fs-3-rigup-d 261 594 54692797",
     "schematic": "rec-d 1014 566 b4bbe377,sheet-d 704 580 4c1955a3,tally-d 1014 433 d1ad4bc1,true-d 706 587 8b0cada4,view-d 1280 800 e31a5154",
@@ -137845,7 +137870,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 233;
-  M.bytes = 9054770;   // total size of the image files (the offline download label)
+  M.bytes = 9061198;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
