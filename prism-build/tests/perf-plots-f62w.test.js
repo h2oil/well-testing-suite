@@ -8,11 +8,11 @@ const open = (app, k) => { app.hook.nav(k); app.flush(60); const b = app.find('#
 function check(app, assert, id) {
   const cv = app.el(id); assert.ok(cv && cv._log, id);
   const all = texts(cv), xt = all.filter((e) => num(e.t) !== null && Math.abs(e.y - (cv.height - 30)) < 1), yt = all.filter((e) => num(e.t) !== null && Math.abs(e.x - 62) < 1);
-  [xt, yt].forEach((L) => { assert.strictEqual(L.length, 7); const v = L.map((e) => num(e.t)); assert.strictEqual(v[0], 0, 'from zero'); assert.ok(v.every(round) && Math.abs((v[6] - v[5]) - (v[1] - v[0])) < 1e-6, v.join()); });
+  [xt, yt].forEach((L) => { assert.ok(L.length >= 2, L.length + ' numbers'); const v = L.map((e) => num(e.t)); assert.strictEqual(v[0], 0, 'from zero'); assert.ok(v.every(round) && v.every((x, i) => Math.abs(x - i * v[1]) < 1e-6), v.join()); /* 6.5: as many round numbers as have room (chart-axis65) */ });
   // the legend stands above the highest point of every curve
-  const lg = all.filter((e) => Math.abs(e.x - 96) < 1).map((e) => e.y); assert.ok(lg.length >= 2, 'legend');
+  const lg = all.filter((e) => e.y < 40 && num(e.t) === null && e.x >= 90).map((e) => e.y); /* 6.5: a line of its own above the plot */ assert.ok(lg.length >= 2, 'legend');
   const plot = cv._log.filter((e) => (e.op === 'arc' || e.op === 'lineTo') && e.args[0] >= 70 && e.args[0] < 200 && e.args[1] > 31 && e.args[1] < 289), leg = Math.max(...lg);
-  const pts = []; let on = false; cv._log.forEach((e) => { if (e.op === 'beginPath') on = true; if (on && e.op === 'arc') pts.push(e.args); });
+  const pts = []; let on = false; cv._log.forEach((e) => { if (e.op === 'beginPath') on = true; if (on && e.op === 'arc' && e.args[1] > 20) pts.push(e.args); }); /* the dot of the legend itself stands higher */
   assert.ok(plot && pts.every((p) => p[1] > leg - 4 || p[0] > 200), 'test points clear of the legend');
 }
 module.exports = [
