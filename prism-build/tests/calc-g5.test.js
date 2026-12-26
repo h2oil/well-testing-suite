@@ -20,7 +20,9 @@ function setv(app, vals) {
   for (const id of Object.keys(vals)) {
     const el = app.el(id);
     if (!el) throw new Error('no input #' + id);
-    el.value = String(vals[id]);            // display text (outside a canonical context)
+    const U = app.win.WTS_units, c = el.getAttribute('data-wts-unit-cat');
+    if (c && U.storedUnit(c)) U.applyCanonical(el, Number(vals[id]));      // 6.6: heads, lengths, temperatures are stored in m and °C and shown in the unit of the header
+    else el.value = String(vals[id]);            // display text (outside a canonical context)
   }
 }
 function calc(app, fnName) {

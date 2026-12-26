@@ -1661,6 +1661,10 @@ In `tests/_ui63-cases.js` the route gets `kit: true`; in `_ui63-allowed.js` one 
 - Answers longer than their tile are cut on a tablet, where nobody has a tooltip: short names.
 - Tests of the kit itself (`ui-strip`, `ui-panes`, …) build their frame on Flowline without this one (`tests/_ui63-frame.js`, `go`).
 
+> **Record, lane P2 (release 6.6).** Fluid Properties, Gas PVT, Scale, Vessel, Pump Sizing, ARC Valve, Air Compressor, Generator, Cable, Voltage Drop, Electrical & Pumps and Analog Signal go from the table of the frame; the tables stand in `48-calc-pk-utilities.js` (`WTS_utilityForms.<route>`), one line at the end of each render function calls them. Tests: `tests/utilities66.test.js` (UT1 to UT8).
+> Different from 5.5: ARC, Air Compressor and Analog Signal have the frame too (fields left, result and guide right) and not only the live result. Fluid Properties: with the tabs gone the report would hold what nobody used, so a calculator with typical values says "typical values, not in the report"; an own value or a press on these words puts it in. Unit Conversions keeps its form: a press on a row of the reference copies the number, an emptied field gets its number back.
+> Pump Sizing, Cable, Voltage Drop: heads, lengths and temperatures stand in the unit of the header and are stored in m and °C; the heads of the result read "781.7 ft (238.3 m)" in Field units on the screen and in m in the report. Fields that count for nothing in the calculation (temperature of Pump Sizing, API gravity of the ARC valve, pressure of the compressor) are pale and say so.
+
 ---------------------------------------------------------------------------------------------------------------------------------------------------
 ## 6. Help
 ---------------------------------------------------------------------------------------------------------------------------------------------------

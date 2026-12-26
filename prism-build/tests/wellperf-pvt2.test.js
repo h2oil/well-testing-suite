@@ -110,7 +110,7 @@ module.exports = [
         assert.near(rowNum('sg_res', 'Vasquez'), L.Rs_vasquezBeggs(api, g100, p + 14.7, t), 0.051, 'Rs with the gravity given');
       });
       // the Bubble Point page's corrected gravity is the same relation (psig in)
-      app.hook.nav('fluid'); app.click('flt2');
+      app.hook.nav('fluid');
       [['bp_api', 45], ['bp_gor', 300], ['bp_gg', 0.7], ['bp_st', 110], ['bp_sp', 500], ['bp_rt', 440]].forEach(([k, v]) => app.input(k, String(v)));
       app.win.calcBubblePoint();
       assert.near(rowNum('bp_res', 'Corrected Gas Gravity'), L.sg_gas100_vasquezBeggs(0.7, 45, 110, 500), 5.1e-5);

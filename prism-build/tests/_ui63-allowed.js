@@ -16,6 +16,29 @@ module.exports = [
   { route: 'flowline', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the charts of the report have the size they have on the page, which is the height left on the screen (they were 600 x 320 and 600 x 260)', section: '3.10, 5.2' },
   { route: 'heater', at: /^page\.fields\.\d+$/, text: /^ih_ti \| /, reason: 'the inlet temperature is shown in the unit of the header; stored, calculated and reported in °C as before', section: '5.0 item 5' },
   // ── end aga3, tank, flowline ──
+  // ── lane P2 of 6.6: Fluids & Utilities, Vessel, Pump, ARC, Air Compressor ──
+  { route: 'fluid', at: /^page\./, reason: 'what stands on the page is the new form itself: fields left, result right, verdicts first', section: '5.5' },
+  { route: 'gaspvt', at: /^page\./, reason: 'what stands on the page is the new form itself: fields left, result right, verdicts first', section: '5.5' },
+  { route: 'scale', at: /^page\./, reason: 'what stands on the page is the new form itself: fields left, result right, verdicts first', section: '5.5' },
+  { route: 'vessel', at: /^page\./, reason: 'what stands on the page is the new form itself: fields left, result right, verdicts first', section: '5.5' },
+  { route: 'pumpsz', at: /^page\./, reason: 'what stands on the page is the new form itself: fields left, result right, verdicts first, heads and lengths in the unit of the header', section: '5.5' },
+  { route: 'arc', at: /^page\./, reason: 'what stands on the page is the new form itself: fields left, result right, verdicts first', section: '5.5' },
+  { route: 'aircomp', at: /^page\./, reason: 'what stands on the page is the new form itself: fields left, result right, verdicts first', section: '5.5' },
+  { route: 'gensz', at: /^page\./, reason: 'what stands on the page is the new form itself: fields left, result right, verdicts first', section: '5.5' },
+  { route: 'cablesz', at: /^page\./, reason: 'what stands on the page is the new form itself: fields left, result right, verdicts first, heads and lengths in the unit of the header', section: '5.5' },
+  { route: 'vdrop', at: /^page\./, reason: 'what stands on the page is the new form itself: fields left, result right, verdicts first, heads and lengths in the unit of the header', section: '5.5' },
+  { route: 'elec', at: /^page\./, reason: 'what stands on the page is the new form itself: fields left, result right, verdicts first', section: '5.5' },
+  { route: 'units', at: /^page\./, reason: 'the numbers of the reference can be pressed: the row says what a press does', section: '5.5' },
+  { route: 'analogsig', at: /^page\./, reason: 'what stands on the page is the new form itself: fields left, result right, verdicts first', section: '5.5' },
+  { route: 'gaspvt', at: /^(model\.results\.\d+\.items\.\d+\.(w|h)|run\.shown)$/, reason: 'the chart of the report has the size it has on the page, which is the height left on the screen (it was 600 x 320), and the hash of the text with that size in it', section: '3.10, 5.5' },
+  { route: 'scale', at: /^(model\.results\.\d+\.items\.\d+\.(w|h)|run\.shown)$/, reason: 'the chart of the report has the size it has on the page, which is the height left on the screen (it was 600 x 340), and the hash of the text with that size in it', section: '3.10, 5.5' },
+  { route: 'pumpsz', at: /^((model|json)\.inputs\.\d+\.items\.\d+\.unit|csv@\d+|run\.(inputs|run|shown))$/, reason: 'heads and lengths: the unit "m" stands in the Unit column of the CSV and JSON files, where one letter in brackets did not count before, and in the hashes over the inputs; label, value and printed report are the same', section: '5.0 item 5' },
+  { route: 'cablesz', at: /^((model|json)\.inputs\.\d+\.items\.\d+\.unit|csv@\d+|run\.(inputs|run|shown))$/, reason: 'cable length: the unit "m" stands in the Unit column of the CSV and JSON files, where one letter in brackets did not count before, and in the hashes over the inputs; label, value and printed report are the same', section: '5.0 item 5' },
+  { route: 'vdrop', at: /^((model|json)\.inputs\.\d+\.items\.\d+\.unit|csv@\d+|run\.(inputs|run|shown))$/, reason: 'cable length: the unit "m" stands in the Unit column of the CSV and JSON files, where one letter in brackets did not count before, and in the hashes over the inputs; label, value and printed report are the same', section: '5.0 item 5' },
+  { route: 'fluid', at: /^state\.(tabs(\.|$)|f\.(bp|sf)_)/, reason: 'the three tabs are four open cards: the page has no open tab to save, and all its fields are saved from the first visit on', section: '5.5' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_page_fluid\.tabs/, reason: 'the same in the project file', section: '5.5' },
+  { route: 'project', at: /^project\.storage\.keys\.(wts_elec\.el_(v|kw|pf)|wts_vessel\.vs_\w+)$/, reason: 'the small record of a card is written by the calculation that ran last (the second card of the page); every value stands in wts_page_elec and wts_page_vessel, which come first', section: '5.0 item 1' },
+  // ── end lane P2 ──
   // ── wellperf (lane C1) ──
   // The report holds the inputs of the whole well since 6.5 and no longer only those of the step that was open: tests/_ui63-cases.js reads the old page step by
   // step and compares every heading with all its lines. What is left:

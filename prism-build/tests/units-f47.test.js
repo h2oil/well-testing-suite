@@ -344,6 +344,8 @@ module.exports = [
     "flare": { c: {"MMSCFD":1,"BTU":1,"SCF":1}, why: "flare inputs are native field units with SI companions" },
     "flareghg": { c: {"scf":1}, why: "basis note \"Standard volumes (scf, 10³ Sm³)\"" },
     "dispersion": { c: {"ft":1}, why: "companion (330 ft) of 100 m" },
+    "fluid": { c: {"psia":2,"psig":1,"°F":1}, why: "6.6: the bubble point calculator stands open on opening: its formula caption (Pb in psia, T in °F) and the 100 psig separator of the gravity correction" },
+    "pumpsz": { c: {"BPD":1}, why: "6.6: the result stands there on opening: the flow in BPD beside m³/h" },
     "prv": { c: {"in²":1}, why: "API 526 orifice table (in² and mm² columns)" },
     "gascalc": { c: {"MSCF":1,"MMSCFD":1,"psia":1,"psi":1,"ft":1}, why: "field-unit formula captions (Q(MMSCFD) ≈ …, psi/ft)" },
     "gaspvt": { c: {"psia":3,"°F":3,"ft/s":1}, why: "standard conditions note and the NIST reference value" },

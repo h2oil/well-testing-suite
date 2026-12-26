@@ -193,9 +193,9 @@ module.exports = [
       app.click('prvt3'); app.flush(10); assert.ok(app.find('#pg_res .wts-stale'), 'the mark stays when the tab is closed'); assert.ok(/Not in this export/.test(text(w.WTS_pageResults().results)));
       w.WTS_snapshotNow(); assert.ok(/Liquid — /.test(text(w.WTS_reportModel.stored('prv'))), 'Quick Report too');
       go(app, 'fluid'); app.click(app.find('[onclick="calcAPIcorr()"]')); const api = app.el('fp_res').textContent;
-      app.click('flt2'); app.click(app.find('[onclick="calcBubblePoint()"]')); app.click('flt3'); app.click(app.find('[onclick="calcShrinkage()"]'));
-      app.click('flt1'); assert.strictEqual(app.el('fp_res').textContent, api);
-      const f = w.WTS_pageResults().results.map((s) => s.title); ['API Gravity — Corrected to 60°F', 'Bubble Point — Bubble Point Results', 'Shrinkage Factor — Shrinkage Results'].forEach((t) => assert.ok(f.indexOf(t) !== -1, t + ' in ' + f.join(' | ')));
+      app.click(app.find('[onclick="calcBubblePoint()"]')); app.click(app.find('[onclick="calcShrinkage()"]'));      // 6.6: four open calculators, no tabs (what the report holds in the frame: utilities66 UT2)
+      assert.strictEqual(app.el('fp_res').textContent, api);
+      const f = w.WTS_pageResults().results.map((s) => s.title); ['Corrected to 60°F', 'Bubble Point Results', 'Shrinkage Results'].forEach((t) => assert.ok(f.indexOf(t) !== -1, t + ' in ' + f.join(' | ')));
       // a unit switch converts and recalculates the closed tabs as well
       w.WTS_units.setSystem('metric'); app.flush(500); assert.ok(/kPa\(a\)/.test(app.el('bp_res').textContent)); assert.ok(/°C/.test(app.el('bp_st').parentNode.textContent)); w.WTS_units.setSystem('imperial'); app.flush(500);
       assert.deepStrictEqual(app.consoleErrors(), []);
@@ -290,8 +290,8 @@ module.exports = [
       app.flush(5); const A = app.win.WTS_a11y, open = () => app.find('#pgBody .tab-btn.active').id, full = (id) => !!(app.el(id) && app.el(id).textContent.trim().length > 40);
       go(app, 'prv'); ['prvt1', 'prvt2', 'prvt3', 'prvt4'].forEach((t) => { app.click(t); app.flush(20); }); app.win.calcPRVgas(); app.win.calcPRVsteam(); app.win.calcPRVinlet(); app.click('prvt2'); app.input('ps_ps', '615'); app.win.calcPRVsteam(); app.flush(20);
       A.decimalComma(true); app.flush(50); assert.strictEqual(open(), 'prvt2'); assert.deepStrictEqual(['pg_res', 'ps_res', 'pi_res'].map(full), [true, true, true]); assert.ok(!full('pl_res'), 'never calculated'); assert.strictEqual(String(app.el('ps_ps').value), '615'); assert.ok(/\d,\d/.test(app.el('pg_res').textContent), 'in the new format');
-      go(app, 'fluid'); ['flt1', 'flt2', 'flt3'].forEach((t) => { app.click(t); app.flush(20); }); app.win.calcAPIcorr(); app.win.calcBubblePoint(); app.win.calcShrinkage(); app.flush(20); A.decimalComma(false); app.flush(50);
-      assert.strictEqual(open(), 'flt3'); assert.deepStrictEqual(['fp_res', 'bp_res', 'sf_res'].map(full), [true, true, true]);
+      go(app, 'fluid'); app.win.calcAPIcorr(); app.win.calcBubblePoint(); app.win.calcShrinkage(); app.flush(20); A.decimalComma(false); app.flush(50);
+      assert.deepStrictEqual(['fp_res', 'bp_res', 'sf_res'].map(full), [true, true, true]);
       go(app, 'mcfshr'); app.win.calcMCFShr(); app.flush(1000); A.decimalComma(true); app.flush(50); assert.ok(full('ms_res'), 'MCF & Shrinkage'); A.decimalComma(false); app.flush(20); assert.deepStrictEqual(app.consoleErrors(), []);
     },
   },

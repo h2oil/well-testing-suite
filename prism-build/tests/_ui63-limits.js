@@ -69,7 +69,7 @@ module.exports = {
     heater: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.2 },
     vessel: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     tank: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },      // 6.6: five cards
-    pumpsz: { '1440x900': 1.1, '1280x720': 1.4, '1366x768': 1.4, '1366x633': 1.6 },
+    pumpsz: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     arc: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     aircomp: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     flare: { '1440x900': 2.6, '1280x720': 3.5, '1366x768': 3.5, '1366x633': 3.9 },
@@ -79,11 +79,11 @@ module.exports = {
     flamearr: { '1440x900': 1, '1280x720': 1.1, '1366x768': 1.1, '1366x633': 1.3 },
     gascalc: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     fluid: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
-    gaspvt: { '1440x900': 2.1, '1280x720': 2.7, '1366x768': 2.7, '1366x633': 3.1 },
+    gaspvt: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     chem: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
-    scale: { '1440x900': 2.3, '1280x720': 3, '1366x768': 3, '1366x633': 3.4 },
-    gensz: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.2 },
-    cablesz: { '1440x900': 1, '1280x720': 1.3, '1366x768': 1.3, '1366x633': 1.4 },
+    scale: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
+    gensz: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
+    cablesz: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     vdrop: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     elec: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     units: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
@@ -92,7 +92,6 @@ module.exports = {
   known: {
     layout: {                      // measured with the help panel shut and open (6.3, step "Together"): beside the open panel a page is narrower, so a few more small controls count
       bottomsup: { small: 1 },
-      cablesz: { small: 4 },
       casing: { small: 2 },
       chem: { small: 1 },
       cheminj: { small: 25 },
@@ -102,14 +101,12 @@ module.exports = {
       chokeperf: { small: 4 },
       clientinfo: { small: 3 },
       complfluids: { small: 1 },
-      elec: { small: 4 },
       esdhi: { small: 2 },
       esdlo: { small: 2 },
       flare: { small: 6 },
       flareghg: { small: 1 },
       gasdeliv: { small: 4 },      // the four tabs of the hub: 27 px high on touch, a matter of the kit
       gaslift: { small: 4 },
-      gensz: { small: 16 },
       help: { small: 188 },
       historian: { small: 31 },
       home: { small: 8 },
@@ -124,8 +121,6 @@ module.exports = {
       sep: { small: 3 },
       sephand: { small: 3 },
       seprate: { small: 3 },
-      units: { small: 1 },
-      vdrop: { small: 4 },
       wellos: { small: 11 },
       wellperf: { small: 4 },      // the four tabs of the hub on touch: 27 px, drawn by the header of the page as on the other hubs
       wells: { small: 1 },
@@ -153,6 +148,12 @@ module.exports = {
   },
   // ── the ways of the shared parts (3.2, 3.9, 3.14): clicks at most. The tasks of the modules come with them. ──
   tasks: [
+    // lane P2 of 6.6
+    { name: 'Generator: one motor more', route: 'gensz', clicks: 1, do: [{ click: '.pk-mot .pgk-add', wait: 200 }], check: 'document.querySelectorAll("#gs_motors .fg-grid").length === 3 && !document.querySelector("#gs_res .wts-stale")' },
+    { name: 'Cable for 120 A over 250 m, all sizes', route: 'cablesz', clicks: 3, do: [{ click: '#cs_i' }, { type: '120' }, { key: 'Enter' }, { click: '#cs_l' }, { type: '820.21' }, { key: 'Enter', wait: 200 }, { click: '#cs_res .pgk-col', wait: 100 }], check: '/Recommended: 70 mm²/.test(document.getElementById("cs_res").textContent) && document.querySelectorAll("#cs_res td:not(.pgk-x)").length === 80' },
+    { name: 'Pump: a pipe length in metres on a Field page', route: 'pumpsz', clicks: 1, do: [{ click: '#ps_ld + .wts-u' }, { type: '200 m' }, { key: 'Enter', wait: 200 }], check: 'Math.abs(+WTS_units.storedNow(document.getElementById("ps_ld")) - 200) < 1e-6' },
+    { name: '150 bar in psi', route: 'units', clicks: 2, do: [{ click: '#pgBody .tab-btn:nth-child(3)', wait: 100 }, { click: '#uc_val' }, { type: '150 bar' }, { key: 'Enter', wait: 200 }], check: '/2,175\\.56/.test(document.getElementById("uc_res").value)' },
+    // end lane P2
     { name: 'Nodal Analysis: the rate at another bean', route: 'wellperf', clicks: 1, do: [{ click: '#wp_bean' }, { type: '44' }, { key: 'Enter', wait: 900 }], check: 'WTS_wellperf_page.state().M.surface.choke.bean64 === 44' },
     { name: 'Nodal Analysis: tubing sizes for a rate', route: 'wellperf', clicks: 4, do: [{ click: '#wp_steps [data-step="8"]' }, { click: '#wp_stl [data-st=tub]' }, { click: '#wp_tq' }, { type: '700' }, { key: 'Enter' }, { click: '#wp_solve', wait: 5000 }], check: 'document.querySelectorAll("#wp_tubres tr").length > 6' },
     { name: 'Nodal Analysis: compare, tune, apply', route: 'wellperf', clicks: 5, do: [{ click: '#wp_steps [data-step="6"]' }, { click: '#wp_solve', wait: 2500 }, { click: '#wts_t_wellperf_s6_tune' }, { click: '#wp_solve', wait: 4000 }, { click: '[data-act=tuneapply]', wait: 800 }], check: 'Math.abs(WTS_wellperf_page.state().M.system.mult.hl - 1.064) < 0.001' },
