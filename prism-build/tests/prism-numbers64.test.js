@@ -158,13 +158,17 @@ module.exports = [
     assert.includes(t, 'b ends at its limit (0 = exponential), but these data leave it open.'); assert.includes(t, 'Decline exponent b\t0 (0 to 0.538)'); assert.includes(html(W), 'Not resolved by the data: b '); show(app, 4, 'fit'); assert.includes(main(app), 'not determined');
   } },
   { name: 'PN8 Rate only: no word of a pressure analysis; the preview says in one line what it needs; Rank models ranks declines', wp: WP, integration: true, timeoutMs: 120000, async run(app, assert) {
-    const W = app.win; await rates(app, series(53, 7, 0.003, 2).map((r) => [r[0], r[1].toFixed(4)]));
-    [[1, 'load'], [1, 'well'], [1, 'rates']].forEach(([s, v]) => { show(app, s, v); assert.ok(!/fewer than 3 samples/.test(main(app)), v); });
-    W.PRiSM_gotoStep(2); app.flush(300); assert.ok(!/fewer than 3 samples/.test(main(app))); assert.includes(main(app), 'Needs at least 3 pressures in one flow period. The decline is fitted to the rates and does not use this preview.');
+    const PRESS = /[Ff]ewer than 3 (samples|points)|Δp is measured from|derivative uses elapsed time/;
+    // with the flowing pressure in the file, as in the example "Decline of one year": one pressure per rate step
+    const W = app.win; await rates(app, series(53, 7, 0.003, 2).map((r) => [r[0], r[1].toFixed(4), 1500]), { head: 'time (d),oil rate (STB/d),pressure (psia)' });
+    [[1, 'load'], [1, 'well'], [1, 'rates']].forEach(([s, v]) => { show(app, s, v); assert.ok(!PRESS.test(main(app)), v); });
+    W.PRiSM_gotoStep(2); app.flush(300); assert.ok(!PRESS.test(main(app))); assert.includes(main(app), 'Needs at least 3 pressures in one flow period. The decline is fitted to the rates and does not use this preview.');
     show(app, 4, 'fit'); app.click('prism_regress_auto'); await until(app, () => /Ranking done|unavailable|fail/i.test(txt(el(app, 'prism_regress_status')))); assert.match(txt(el(app, 'prism_regress_status')), /Ranking done/);
     assert.ok(Array.from(W.PRiSM_state.autoMatch.ranked).every((r) => W.PRiSM_MODELS[r.modelKey].kind === 'rate'), 'decline models only');
+    // the report and the files of a decline do not say it either
+    [W.PRiSM_reportText(), html(W), JSON.stringify(W.PRiSM_reportModel()), W.PRiSM_exportXML().xmlString].forEach((x, i) => assert.ok(x.length > 500 && !PRESS.test(x), 'output ' + i));
     // a pressure test keeps the warning
-    W.PRiSM.setMode('transient'); app.flush(300); show(app, 1, 'well'); assert.match(main(app), /no pressure|fewer than 3 samples|pressures?/i);
+    W.PRiSM.setMode('transient'); app.flush(300); show(app, 1, 'well'); assert.match(main(app), PRESS);
   } },
   { name: 'PN9 units of a decline in the report and its exports: the fit window in hours, the axes of what is drawn, Mscf/d for gas, no pressure rows', wp: WP, integration: true, timeoutMs: 120000, async run(app, assert) {
     // 1 to 365 days, weekly: 24 to 8,760 h
