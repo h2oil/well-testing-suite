@@ -650,7 +650,7 @@
         if (!a) { if (host.children.length) K.answers(host, []); return; }
         var ok = _interpreted(), last = ok[ok.length - 1] || null, f = last ? last.result.final || {} : {}, tr = a.trend || {}, al = tr.alerts || {};
         var bS = tr.baseline && _fin(tr.baseline.S) ? tr.baseline.S : null, lv = function (x) { return !x || !x.status || x.status === 'none' ? null : x.status === 'confirmed' ? 'bad' : 'warn'; };
-        var nj = B.review && B.review.notJudged ? B.review.notJudged(a) : '', tip = function (n, x) { return !x || !x.status || x.status === 'none' ? n + (nj ? ' alert: not judged, ' + nj : ' alert: none') : n + ' alert ' + x.status + (x.confirmedAt || x.raisedAt ? ' at ' + (x.confirmedAt || x.raisedAt) : ''); };
+        var tip = function (n, x) { var nj = B.review && B.review.notJudged ? B.review.notJudged(a, n.toLowerCase()) : ''; return !x || !x.status || x.status === 'none' ? n + (nj ? ' alert: not judged, ' + nj : ' alert: none') : n + ' alert ' + x.status + (x.confirmedAt || x.raisedAt ? ' at ' + (x.confirmedAt || x.raisedAt) : ''); };
         var se = last && last.result.sErr && _fin(last.result.sErr.value) ? ' ± ' + _nf(last.result.sErr.value, 2) : '', cf = last && last.result.confidence ? String(last.result.confidence.headline || '—') : '—';
         var stt = _status2(), n = (def || []).length, L = [
             { label: 'Skin', value: _fin(f.S) ? _nf(f.S, 2) + se : '—', st: lv(al.absolute), open: 'trend', title: (last ? 'Latest build-up, ' + last.id + ' of ' + (last.date || '') + '. ' : '') + tip('Absolute', al.absolute) },
@@ -1722,7 +1722,7 @@
                 r.sErr ? V(r.sErr.value, null, 2, t.id + '·U1:value') : '—', r.confidence ? String(r.confidence.headline || '—') : '—'];
         });
         var stt = _status2() || 'DRAFT', ex = tr.excludedLow || { n: 0 };
-        var nj = B.review && B.review.notJudged ? B.review.notJudged(a) : '', alertTxt = function (x) { return (nj && (!x.status || x.status === 'none') ? 'not judged, ' + nj : String(x.status || 'none')) + (x.raisedAt ? ', raised at ' + x.raisedAt : '') + (x.confirmedAt ? ', confirmed at ' + x.confirmedAt : ''); };
+        var alertTxt = function (x, w) { var nj = B.review && B.review.notJudged ? B.review.notJudged(a, w) : ''; return (nj && (!x.status || x.status === 'none') ? 'not judged, ' + nj : String(x.status || 'none')) + (x.raisedAt ? ', raised at ' + x.raisedAt : '') + (x.confirmedAt ? ', confirmed at ' + x.confirmedAt : ''); };
         return { title: PG_TITLE, subtitle: '', status: stt, signature: null, reproducibility: null, _fallback: true,
             sections: [
                 { id: 'S1', title: 'Summary', blocks: [
@@ -1734,8 +1734,8 @@
                     { text: 'k', cat: 'permeability' }, { text: 'S', cat: null }, { text: 'S_err', cat: null }, { text: 'Confidence', cat: null }], rows: rows, ev: [] }] },
                 { id: 'S5', title: 'Trend and alerts', blocks: [{ kind: 'kv', rows: [
                     { label: 'Baseline skin', value: V(bS, null, 2, 'T1:S'), ev: ['T1'] },
-                    { label: 'Delta skin alert', value: alertTxt(d), ev: ['T2'] },
-                    { label: 'Absolute skin alert', value: alertTxt(ab) + (ab.basis ? ' (' + ab.basis + ' skin)' : ''), ev: ['T3'] },
+                    { label: 'Delta skin alert', value: alertTxt(d, 'delta'), ev: ['T2'] },
+                    { label: 'Absolute skin alert', value: alertTxt(ab, 'absolute') + (ab.basis ? ' (' + ab.basis + ' skin)' : ''), ev: ['T3'] },
                     { label: 'Low tests excluded', value: _fin(ex.n) && ex.n ? String(ex.n) : 'none', ev: ['T16'] }] }] },
                 { id: 'S11', title: 'Sign-off', blocks: [{ kind: 'verdict', level: stt === 'SIGNED' ? 'ok' : 'warn',
                     template: stt === 'SIGNED' ? 'Signed off.' : (stt === 'CHANGED' ? 'DRAFT — changed after sign-off.' : 'DRAFT — not signed off.'), values: {}, ev: [] }] }
@@ -2150,7 +2150,8 @@
             baseline: { S: bS }, dS: (last && bS != null && _fin(last.result.final.S)) ? last.result.final.S - bS : null,
             delta: { status: d.status || 'none', at: d.confirmedAt || d.raisedAt || null },
             absolute: { status: ab.status || 'none', at: ab.confirmedAt || ab.raisedAt || null, basis: ab.basis || 'total' },
-            alertCode: RANK[code] != null ? code : 'none', onsetDate: tr.onset ? tr.onset.date || null : null,
+            alertCode: code === 'none' && B.review && B.review.notJudged && B.review.notJudged(a) ? 'notjudged' : RANK[code] != null ? code : 'none',      // Well Comparison: "Not judged"
+            onsetDate: tr.onset ? tr.onset.date || null : null,
             recentPer30d: tr.recent && _fin(tr.recent.slopePer30d) ? tr.recent.slopePer30d : null,
             signed: stt === 'SIGNED', hash8: String(a.resultHash || '').slice(0, 8),
             kMedian: a.baseline && _fin(a.baseline.k) ? a.baseline.k : _median(ks)
@@ -3346,7 +3347,7 @@
         if (t.id === 'bu_rep_detail') { G.calcBuildup(); _snap(); return; }
         _syncUi();
         if (/^bu_g_(tfmt|t0|tz|tzoff|punit|c[tpTq])$|^bu_patm$/.test(t.id) && _person(e) && _mem.record && _val('bu_src') === 'file' && _mem.recordText) _status('bu_g_status', 'warn', 'Press Read again: the data still stands as it was read before.');
-        if (/^bu_a_(gunit|dayfirst|wcond|c[doghw])$/.test(t.id) && _person(e) && _mem.allocText) _status('bu_a_status', 'warn', 'Press Read again: the rates still stand as they were read before.');
+        if (/^bu_a_(gunit|dayfirst|c[doghw])$/.test(t.id) && _person(e) && _mem.allocText) _status('bu_a_status', 'warn', 'Press Read again: the rates still stand as they were read before.');
         if (DISPLAY_ONLY[t.id]) return;
         if (_st) _st.touched[t.id] = 1;
         // text and number fields were already compared on their 'input' event

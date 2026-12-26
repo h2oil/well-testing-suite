@@ -53,7 +53,8 @@ module.exports = [
   // ── buildup (lane E2) ──
   { route: 'buildup', at: /^page\./, reason: 'the page itself: six tabs, short names of the fields, one tab at a time. Report, tables, files and stored values are compared above', section: '4.6' },
   { route: 'buildup', at: /^(model|json)\.results\.\d+\.items\.\d+\.text$/, text: /^(✓ (Delta|Absolute) skin alert.*: none \(threshold |⚠ (Delta|Absolute) skin alert.*: not judged, |Skin is near the baseline: baseline —|There is no baseline yet: )/, reason: 'corrected: nothing could be judged here (a rate table, no baseline), and 6.4 said "none" with a green tick', section: '4.6' },
-  { route: 'buildup', at: /^(model|json)\.results\.\d+\.items\.\d+\.(sem|level)$/, text: /^(green|amber|ok|warn)$/, reason: 'the colour of these lines', section: '4.6' },
+  { route: 'buildup', step: /^(own table analysed|its results)$/, at: /^(model|json)\.results\.\d+\.items\.\d+\.value$/, text: /^(none( on total skin \(may include geometric pseudo-skin\))?; raised at —, confirmed at —; threshold |not judged, )/, reason: 'the rows of these two alerts say the same', section: '4.6' },
+  { route: 'buildup', step: /^(own table analysed|its results)$/, at: /^(model|json)\.results\.\d+\.items\.\d+\.(sem|level)$/, text: /^(green|amber|ok|warn)$/, reason: 'the colour of these lines', section: '4.6' },
   { route: 'buildup', at: /^csv@\d+$/, text: /skin alert/, reason: 'the same lines in the table of the report', section: '4.6' },
   { route: 'buildup', step: /^(own table analysed|its results)$/, at: /^(fingerprint|run\.(outputs|shown|run))$/, reason: 'the marks of the report over all its words, in the states with these lines', section: '4.6' },
   { route: 'buildup', at: /^model\.(results|inputs)\..*\.(w|h)$/, reason: 'the charts have the size of their box on the screen; until 6.4 every one was 720 x 300, stretched', section: '4.6' },
