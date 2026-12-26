@@ -1784,15 +1784,17 @@ Release notes 6.3 and 6.4, PROJECT-NOTES, the project memory file in the root (s
 > *Page check*: compared with 6.3, only these differ: the picture of the report of the simulator and of Mini WellOS (the P&ID, 2400 x 1500) with its heading, one sentence of the PRiSM interpretation (never "high" confidence on a typical value), the state of a running test at the moment of saving. The check for numbers in lists (lane A) found the casing table of the schematic: weights in kg/m and 13-3/8" on a phone had no room; widened, and the narrowest phone has three fields in a line.
 > *Left as it is*: DFIT and rate data stand in the new frame with their old cards (step 1 of a DFIT 7 screens, step 5 9 screens long); lane B2 rebuilds them.
 
-> **Record, repairs after the check of the joined page** (17 findings; tests `int-v64.test.js` IB1 to IB12, all red on the page as it was checked).
+> **Record, repairs after the check of the joined page** (17 findings; tests `int-v64.test.js` IB1 to IB13, all red on the page as it was checked).
 > *Help*: "See also" names topics by their titles, also in the printed guide, and opens them; `linkHTML` reads `prism:models` like `prism#models`.
 > *Messages*: the rule of 3.18 above. The status line of the simulator shows whole readings only: a part that has no room goes out of sight as a whole.
-> *Phone held sideways*: head of the equipment card and of the alarm list begin below the alarm line. The strip has one line there: closed cells had kept their padding (about 70 px of 490); now each cell gets the width its name and number need, "All 9 values" becomes "All 9", and the last cells go when that is not enough.
+> *Phone held sideways*: head of the equipment card and of the alarm list begin below the alarm line. The strip has one line there: closed cells had kept their padding (about 70 px of 490); now each cell gets the width its name and number need, "All 9 values" becomes "All 9", and the last cells go when that is not enough. The opened results of PRiSM end inside the window and below the bar, also while the page moves (`fitSheet`).
 > *PRiSM, Example and Clear*: ask first; record, trim, rates, period and well values go and come back together, with *Undo* and with the arrows. Two things that 6.3 did too are gone: after *Clear* and a reload the record was back; after a change of the well the arrow led into the steps of the other well.
 > *PRiSM*: a build-up handed over opens Diagnose, Plot; the head reads "Model" over the whole record; the closed cards of gauges and events say how many they hold; an input changed after a fit greys all of it, status line, model line, details and findings, and an open Interpretation is written again at once; the workbook is named after the whole model and the day.
 > *Schematic*: a typed line that was not applied is said on the next page and stands there again on the way back; the depth columns of the casing table have room for 8 characters.
+> *Bar of the simulator*: the button says "Reset ESD" at every width; with an upset on and the well shut in the bar is one line down to a window of 1,258 px with the menu shown (*measured*).
+> *Trends & log in a low window*: the charts had grown with the list beside them (12 lines: 186 px instead of 130 px each) and stood stretched after a press on *Alarms*; they are 160 px high now and the list scrolls in a box of at most 420 px.
 > *Pictures of the simulator*: labels keep clear of what the page lays over the picture (`insets.keep`, boxes) and of the line "Outside: …".
-> *Gate*: `ui-check --layout` also looks at a message on every page and size, at the names of the strip, at the phone held sideways with the help open, and at the alarm line.
+> *Gate*: `ui-check --layout` also looks at a message on every page and size, at the names of the strip, at the phone held sideways with the help open, at the alarm line, and at the bar after a trip.
 > *Left*: the flow efficiency of a gas fit in the PRiSM report (100 % in the interpretation, 0.337 in the key results; the same in 6.3) changes a report text: the lead decides in which release. DFIT: lane B2.
 
 ### 7.6 Gates (one after the other, nothing beside them)

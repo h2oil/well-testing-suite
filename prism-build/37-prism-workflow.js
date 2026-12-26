@@ -1270,8 +1270,10 @@
                 try {
                     var hcs = G.getComputedStyle(host);
                     padT = parseFloat(hcs.paddingTop) || 0; padB = parseFloat(hcs.paddingBottom) || 0;
+                    padT += parseFloat(hcs.getPropertyValue('--wts-stick')) || 0;      // the bar that stays in view
                 } catch (e) { /* no computed style */ }
-                avail = Math.min(r.bottom - padB, vh || r.bottom) - Math.max(r.top + padT, 0);
+                var box = wrap.parentNode, top = box && box.getBoundingClientRect ? box.getBoundingClientRect().top : 0;      // the sheet cannot rise above the box it sits in: on a phone held sideways that box starts half way down
+                avail = Math.min(r.bottom - padB, vh || r.bottom) - Math.max(r.top + padT, top, 0);
             }
             if (!(avail > 0)) avail = vh;
             if (!(avail > 0)) return;
@@ -3185,9 +3187,10 @@
                 if (t && typeof wrap.contains === 'function' && !wrap.contains(t) && (!D.body || D.body.contains(t))) collapseSheet();
             }, true);
             if (typeof G.addEventListener === 'function') {
+                var refit = function () { var r = $('prism_rail'); if (_sheetExpanded && r && r.classList && r.classList.contains('prism-rail--sheet')) fitSheet(r); };
+                G.addEventListener('scroll', function (ev) { if (_sheetExpanded && ev && ev.target === scrollHost($('prism_railwrap'))) refit(); }, true);      // the page moved behind the open sheet
                 G.addEventListener('resize', function () {
-                    var r = $('prism_rail');
-                    if (_sheetExpanded && r && r.classList && r.classList.contains('prism-rail--sheet')) fitSheet(r);
+                    refit();
                     var hc = $('prism_fp_history'), fh = hc && $('prism_fp_root') && $('prism_fp_root').parentNode;      // step 2 drawn at another width (menu hidden, window turned): its plots again
                     if (hc && hc.__w && fh.clientWidth > 0 && Math.abs(canvasWidth(fh) - hc.__w) > 4 && !fh.contains(D.activeElement)) PRiSM_renderFlowPeriods(fh);
                 });
