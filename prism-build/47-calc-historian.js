@@ -2651,16 +2651,16 @@ var AGG_OPTS = [['twa', 'Time-weighted mean per bucket'], ['avg', 'Sample mean p
 // Every card keeps its heading and its rows: the report is the one of before. A closed pane stays in the page (WTS_panes).
 function pageHtml() {
     var ranges = PRESETS.map(function (p) { return [p[0], p[2]]; }).concat([['custom', 'Custom']]);
-    return '<div id="hist_root" class="hist" data-help="historian"><div class="wts-top"><div class="wts-bar" id="hist_bar">' +
+    return '<div id="hist_root" class="hist" data-no-persist data-help="historian"><div class="wts-top"><div class="wts-bar" id="hist_bar">' +
         '<span id="hist_range" data-help="trend">' + seg('Time range', ranges, V.preset) + '</span>' +
         '<button type="button" class="wts-b" id="hist_live_btn" data-rp-nosnap aria-pressed="' + V.live + '" title="Follow the time: the window ends at now">Live</button>' +
         '<span class="wts-m" data-help="tags"><button type="button" class="wts-b" id="hist_tags_btn">Tags &#9662;</button><div class="wts-p wts-p--l hist-tags rp-skip" id="hist_tagpanel" aria-label="Tags on the trend">' +
-        '<input type="search" data-h="find" aria-label="Find a tag" placeholder="Find a tag" autocomplete="off" spellcheck="false">' +
+        '<input type="search" id="hist_f_find" data-h="find" aria-label="Find a tag" placeholder="Find a tag" autocomplete="off" spellcheck="false">' +
         '<div class="hist-chips" id="hist_tagpick" role="group" aria-label="Tags on the trend"></div><div class="hist-muted" id="hist_tag_note" role="status"></div></div></span>' +
         '<span class="wts-sp"></span><span class="is-soft" id="hist_say"></span>' +
         '<span class="wts-m"><button type="button" class="wts-b wts-more" id="hist_more_btn">More &#9662;</button><div class="wts-p"></div></span></div>' +
         '<div class="hist-row hist-custom rp-skip" id="hist_custom" style="display:' + (V.preset === 'custom' ? 'flex' : 'none') + '">' +
-        '<label>From <input type="datetime-local" step="1" data-h="from"></label><label>To <input type="datetime-local" step="1" data-h="to"></label>' +
+        '<label>From <input type="datetime-local" step="1" id="hist_f_from" data-h="from"></label><label>To <input type="datetime-local" step="1" id="hist_f_to" data-h="to"></label>' +
         '<button type="button" class="wts-b" id="hist_custom_apply">Apply range</button><span class="hist-msg" id="hist_custom_msg" style="margin:0"></span></div>' +
         '</div><div class="wts-body" id="hist_body">' +
 
@@ -2668,9 +2668,9 @@ function pageHtml() {
         '<div class="hist-start rp-skip" id="hist_start" hidden><span>Nothing is recorded yet. Record from</span>' +
         '<button type="button" class="wts-b" data-do="modbus">Modbus set-up &#8594;</button><button type="button" class="wts-b" data-do="form">the form and the simulator</button><button type="button" class="wts-b" data-do="demo">demo data</button></div>' +
         '<div class="hist-opts">' +
-        '<div class="fg-item"><label>Values</label><select data-h="agg">' + opts([['auto', 'Auto (raw or bucket means)'], ['raw', 'Raw samples (LTTB)']].concat(AGG_OPTS), V.agg) + '</select></div>' +
-        '<div class="fg-item"><label>Layout</label><select data-h="layout">' + opts([['stacked', 'One lane per unit'], ['overlay', 'Overlay, one axis per unit']], V.layout) + '</select></div>' +
-        '<div class="fg-item rp-skip"><label>Values in</label><select data-h="units">' + opts([['tag', 'tag units (as recorded)'], ['app', 'app units (Field / Metric)']], dispMode()) + '</select></div>' +
+        '<div class="fg-item"><label>Values</label><select id="hist_f_agg" data-h="agg">' + opts([['auto', 'Auto (raw or bucket means)'], ['raw', 'Raw samples (LTTB)']].concat(AGG_OPTS), V.agg) + '</select></div>' +
+        '<div class="fg-item"><label>Layout</label><select id="hist_f_layout" data-h="layout">' + opts([['stacked', 'One lane per unit'], ['overlay', 'Overlay, one axis per unit']], V.layout) + '</select></div>' +
+        '<div class="fg-item rp-skip"><label>Values in</label><select id="hist_f_units" data-h="units">' + opts([['tag', 'tag units (as recorded)'], ['app', 'app units (Field / Metric)']], dispMode()) + '</select></div>' +
         '<button type="button" class="wts-b rp-skip" id="hist_reset_btn" title="The whole time range again (double-click on the chart, or 0)">Reset zoom</button>' +
         '<span class="hist-muted rp-skip" id="hist_trend_info"></span></div>' +
         '<div id="hist_legend" class="hist-legend"></div>' +
@@ -2679,10 +2679,10 @@ function pageHtml() {
 
         '<div class="card" data-wts-pane="table" data-help="table"><div class="card-title wts-vh">Data table</div>' +
         '<div class="hist-f">' +
-        '<div class="fg-item"><label>Table rows</label><select data-h="tmode">' + opts([['raw', 'Raw samples, time-aligned']].concat(AGG_OPTS), V.tbl.mode) + '</select></div>' +
-        '<div class="fg-item"><label>Bucket</label><select data-h="tbucket">' + opts([[0, 'Auto'], [1000, '1 s'], [10000, '10 s'], [60000, '1 min'], [300000, '5 min'], [900000, '15 min'], [3600000, '1 h'], [86400000, '1 day']], V.tbl.bucket) + '</select></div>' +
-        '<div class="fg-item"><label>Quality filter</label><select data-h="tq">' + opts([['all', 'All values'], ['good', 'Good values only'], ['issues', 'Rows with stale or bad values']], V.tbl.qf) + '</select></div>' +
-        '<div class="fg-item"><label>Rows per page</label><select data-h="tps">' + opts([[50, '50'], [100, '100'], [500, '500']], V.tbl.size) + '</select></div></div>' +
+        '<div class="fg-item"><label>Table rows</label><select id="hist_f_tmode" data-h="tmode">' + opts([['raw', 'Raw samples, time-aligned']].concat(AGG_OPTS), V.tbl.mode) + '</select></div>' +
+        '<div class="fg-item"><label>Bucket</label><select id="hist_f_tbucket" data-h="tbucket">' + opts([[0, 'Auto'], [1000, '1 s'], [10000, '10 s'], [60000, '1 min'], [300000, '5 min'], [900000, '15 min'], [3600000, '1 h'], [86400000, '1 day']], V.tbl.bucket) + '</select></div>' +
+        '<div class="fg-item"><label>Quality filter</label><select id="hist_f_tq" data-h="tq">' + opts([['all', 'All values'], ['good', 'Good values only'], ['issues', 'Rows with stale or bad values']], V.tbl.qf) + '</select></div>' +
+        '<div class="fg-item"><label>Rows per page</label><select id="hist_f_tps" data-h="tps">' + opts([[50, '50'], [100, '100'], [500, '500']], V.tbl.size) + '</select></div></div>' +
         '<div class="hist-tblwrap hist-box" id="hist_table_wrap" tabindex="0" role="region" aria-label="Data table"></div>' +
         '<div class="hist-row is-low rp-skip"><button type="button" class="wts-b" id="hist_prev_btn">&#8249; Prev</button>' +
         '<button type="button" class="wts-b" id="hist_next_btn">Next &#8250;</button><span id="hist_pageinfo" class="hist-muted" style="margin:0"></span>' +
@@ -2692,18 +2692,18 @@ function pageHtml() {
         '<div class="card" data-wts-pane="restore" data-help="restore"><div class="card-title wts-vh">Export and restore</div><div class="hist-2">' +
         '<div><div class="hist-h rp-skip">Export</div>' +
         '<div class="hist-f">' +
-        '<div class="fg-item"><label>Export format</label><select data-h="xfmt">' + opts([['csv', 'CSV, one row per sample'], ['csvwide', 'CSV, one column per tag'],
+        '<div class="fg-item"><label>Export format</label><select id="hist_f_xfmt" data-h="xfmt">' + opts([['csv', 'CSV, one row per sample'], ['csvwide', 'CSV, one column per tag'],
             ['xlsx', 'Workbook (.xlsx)'], ['sqlite', 'Database backup (.sqlite)'], ['json', 'Database backup (.json)']], 'csv') + '</select></div>' +
-        '<div class="fg-item"><label>Export range</label><select data-h="xrange">' + opts([['view', 'Trend time range'], ['all', 'All data']], 'view') + '</select></div>' +
-        '<div class="fg-item"><label>Export tags</label><select data-h="xtags">' + opts([['sel', 'Tags on the trend'], ['all', 'All tags']], 'sel') + '</select></div>' +
-        '<div class="fg-item"><label>Export values</label><select data-h="xagg">' + opts([['raw', 'Raw samples']].concat(AGG_OPTS), 'raw') + '</select></div></div>' +
-        '<div class="hist-row rp-skip"><label class="hist-chk"><input type="checkbox" data-h="xnative"' + (lsGet(HIST_NATIVE_PREF) === '1' ? ' checked' : '') + '> Write without the library download (.xlsx, up to 2,000,000 cells)</label></div>' +
+        '<div class="fg-item"><label>Export range</label><select id="hist_f_xrange" data-h="xrange">' + opts([['view', 'Trend time range'], ['all', 'All data']], 'view') + '</select></div>' +
+        '<div class="fg-item"><label>Export tags</label><select id="hist_f_xtags" data-h="xtags">' + opts([['sel', 'Tags on the trend'], ['all', 'All tags']], 'sel') + '</select></div>' +
+        '<div class="fg-item"><label>Export values</label><select id="hist_f_xagg" data-h="xagg">' + opts([['raw', 'Raw samples']].concat(AGG_OPTS), 'raw') + '</select></div></div>' +
+        '<div class="hist-row rp-skip"><label class="hist-chk"><input type="checkbox" id="hist_f_xnative" data-h="xnative"' + (lsGet(HIST_NATIVE_PREF) === '1' ? ' checked' : '') + '> Write without the library download (.xlsx, up to 2,000,000 cells)</label></div>' +
         '<div class="hist-row rp-skip"><button type="button" class="wts-b wts-b--main" id="hist_export_btn">Export</button></div>' +
         '<div class="hist-muted rp-skip">Raw exports include the 1-minute means of older data (source “rollup”). A database backup holds every tag and all data.</div></div>' +
         '<div class="rp-skip"><div class="hist-h">Restore</div><div class="hist-f is-1" style="grid-template-columns:minmax(0,1fr)">' +
-        '<div class="fg-item"><label>Restore from a file</label><input type="file" data-h="file" accept=".csv,.txt,.tsv,.xlsx,.xls,.sqlite,.sqlite3,.db,.json"></div>' +
-        '<div class="fg-item"><label>Restore mode</label><select data-h="imode">' + opts([['merge', 'Merge into the current data'], ['replace', 'Replace all current data']], 'merge') + '</select></div>' +
-        '<div class="fg-item"><label>Same tag and time already stored</label><select data-h="idup">' + opts([['skip', 'Keep the stored value'], ['overwrite', 'Overwrite with the file value']], 'skip') + '</select></div></div>' +
+        '<div class="fg-item"><label>Restore from a file</label><input type="file" id="hist_f_file" data-h="file" accept=".csv,.txt,.tsv,.xlsx,.xls,.sqlite,.sqlite3,.db,.json"></div>' +
+        '<div class="fg-item"><label>Restore mode</label><select id="hist_f_imode" data-h="imode">' + opts([['merge', 'Merge into the current data'], ['replace', 'Replace all current data']], 'merge') + '</select></div>' +
+        '<div class="fg-item"><label>Same tag and time already stored</label><select id="hist_f_idup" data-h="idup">' + opts([['skip', 'Keep the stored value'], ['overwrite', 'Overwrite with the file value']], 'skip') + '</select></div></div>' +
         '<div class="hist-row"><button type="button" class="wts-b" id="hist_import_btn">Restore</button></div>' +
         '<div class="hist-muted">Takes the CSV files and workbooks exported here, and .sqlite / .json backups.</div></div></div>' +
         '<div id="hist_io_res" class="hist-msg"></div></div>' +
@@ -2712,25 +2712,25 @@ function pageHtml() {
         '<div class="card"><div class="card-title">Historian status</div>' +
         '<div id="hist_status" class="hist-status">Opening the historian store…</div>' +
         '<div id="hist_banner" class="hist-banner" style="display:none"></div>' +
-        '<div class="hist-row is-low rp-skip"><label class="hist-chk"><input type="checkbox" data-h="logform"' + (FORM.on ? ' checked' : '') + '> Log form data (Well Test form + live simulator)</label></div>' +
+        '<div class="hist-row is-low rp-skip"><label class="hist-chk"><input type="checkbox" id="hist_f_logform" data-h="logform"' + (FORM.on ? ' checked' : '') + '> Log form data (Well Test form + live simulator)</label></div>' +
         '<div class="hist-row is-low rp-skip"><button type="button" class="wts-b" id="hist_demo_btn">' + (DEMOLIVE.timer !== null ? '&#9632; Stop demo data' : '&#9654; Start demo data') + '</button>' +
         '<button type="button" class="wts-b" id="hist_demohist_btn">Add 24 h of demo history</button>' +
         '<button type="button" class="wts-b" id="hist_refresh_btn">Refresh</button></div></div>' +
 
         '<div class="card"><div class="card-title">Storage and retention</div>' +
         '<div class="fg wts-line" style="--wts-uw:30px;--wts-fw:178px">' +
-        '<div class="fg-item"><label>Keep data for (days, 0 = forever)</label><input type="number" min="0" step="1" data-h="days"></div>' +
-        '<div class="fg-item"><label>Downsample raw data older than (days, 0 = never)</label><input type="number" min="0" step="1" data-h="dsdays"></div>' +
-        '<div class="fg-item"><label>Max raw rows (0 = no limit)</label><input type="number" min="0" step="1000" data-h="maxrows"></div>' +
-        '<div class="fg-item hist-wide"><label>Storage engine</label><select data-h="engine">' + opts([['auto', 'Automatic (best available)'], ['opfs', ENGINE_LABEL.opfs], ['sqljs', ENGINE_LABEL.sqljs],
+        '<div class="fg-item"><label>Keep data for (days, 0 = forever)</label><input type="number" min="0" step="1" id="hist_f_days" data-h="days"></div>' +
+        '<div class="fg-item"><label>Downsample raw data older than (days, 0 = never)</label><input type="number" min="0" step="1" id="hist_f_dsdays" data-h="dsdays"></div>' +
+        '<div class="fg-item"><label>Max raw rows (0 = no limit)</label><input type="number" min="0" step="1000" id="hist_f_maxrows" data-h="maxrows"></div>' +
+        '<div class="fg-item hist-wide"><label>Storage engine</label><select id="hist_f_engine" data-h="engine">' + opts([['auto', 'Automatic (best available)'], ['opfs', ENGINE_LABEL.opfs], ['sqljs', ENGINE_LABEL.sqljs],
             ['idb', ENGINE_LABEL.idb], ['memory', ENGINE_LABEL.memory]], getSettings().engine) + '</select></div></div>' +
         '<div class="hist-row is-low rp-skip"><button type="button" class="wts-b" id="hist_ret_btn">Apply retention</button>' +
         '<button type="button" class="wts-b" id="hist_engine_btn" title="Moves all data to the engine chosen above">Switch engine</button>' +
         '<button type="button" class="wts-b" id="hist_persist_btn">Request persistent storage</button></div><div class="hist-wait rp-skip" id="hist_wait"></div>' +
         '<div id="hist_set_msg" class="hist-msg"></div>' +
         '<div class="fg wts-line rp-skip" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border);--wts-uw:0px;--wts-fw:190px">' +
-        '<div class="fg-item"><label>Purge data older than</label><input type="datetime-local" step="1" data-h="pbefore"></div>' +
-        '<div class="fg-item"><label>Purge which tags</label><select data-h="ptags">' + opts([['sel', 'Tags on the trend'], ['all', 'All tags']], 'sel') + '</select></div></div>' +
+        '<div class="fg-item"><label>Purge data older than</label><input type="datetime-local" step="1" id="hist_f_pbefore" data-h="pbefore"></div>' +
+        '<div class="fg-item"><label>Purge which tags</label><select id="hist_f_ptags" data-h="ptags">' + opts([['sel', 'Tags on the trend'], ['all', 'All tags']], 'sel') + '</select></div></div>' +
         '<div class="hist-row is-low rp-skip"><button type="button" class="wts-b" id="hist_purge_btn">Purge</button>' +
         '<button type="button" class="wts-b" id="hist_clear_btn" style="color:var(--red)">Delete all historian data</button></div></div></div>' +
 

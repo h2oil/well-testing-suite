@@ -125474,7 +125474,6 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 //   • 46-calc-gaspvt
 //   • 47-calc-historian
 //   • 48-calc-help-flare
-//   • 48-calc-help-livedata
 //   • 48-calc-help-manifest
 //   • 48-calc-help-metering
 //   • 48-calc-help-overview
@@ -125486,12 +125485,15 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
 //   • 48-calc-help-t-buildup
 //   • 48-calc-help-t-gasdeliv
 //   • 48-calc-help-t-gaslift
+//   • 48-calc-help-t-historian
 //   • 48-calc-help-t-metering
+//   • 48-calc-help-t-modbus
 //   • 48-calc-help-t-oilipr
 //   • 48-calc-help-t-prism
 //   • 48-calc-help-t-process
 //   • 48-calc-help-t-schematic
 //   • 48-calc-help-t-start
+//   • 48-calc-help-t-wellos
 //   • 48-calc-help-t-wells
 //   • 48-calc-help-t-wts
 //   • 48-calc-help-utilities
@@ -136624,16 +136626,16 @@ var AGG_OPTS = [['twa', 'Time-weighted mean per bucket'], ['avg', 'Sample mean p
 // Every card keeps its heading and its rows: the report is the one of before. A closed pane stays in the page (WTS_panes).
 function pageHtml() {
     var ranges = PRESETS.map(function (p) { return [p[0], p[2]]; }).concat([['custom', 'Custom']]);
-    return '<div id="hist_root" class="hist" data-help="historian"><div class="wts-top"><div class="wts-bar" id="hist_bar">' +
+    return '<div id="hist_root" class="hist" data-no-persist data-help="historian"><div class="wts-top"><div class="wts-bar" id="hist_bar">' +
         '<span id="hist_range" data-help="trend">' + seg('Time range', ranges, V.preset) + '</span>' +
         '<button type="button" class="wts-b" id="hist_live_btn" data-rp-nosnap aria-pressed="' + V.live + '" title="Follow the time: the window ends at now">Live</button>' +
         '<span class="wts-m" data-help="tags"><button type="button" class="wts-b" id="hist_tags_btn">Tags &#9662;</button><div class="wts-p wts-p--l hist-tags rp-skip" id="hist_tagpanel" aria-label="Tags on the trend">' +
-        '<input type="search" data-h="find" aria-label="Find a tag" placeholder="Find a tag" autocomplete="off" spellcheck="false">' +
+        '<input type="search" id="hist_f_find" data-h="find" aria-label="Find a tag" placeholder="Find a tag" autocomplete="off" spellcheck="false">' +
         '<div class="hist-chips" id="hist_tagpick" role="group" aria-label="Tags on the trend"></div><div class="hist-muted" id="hist_tag_note" role="status"></div></div></span>' +
         '<span class="wts-sp"></span><span class="is-soft" id="hist_say"></span>' +
         '<span class="wts-m"><button type="button" class="wts-b wts-more" id="hist_more_btn">More &#9662;</button><div class="wts-p"></div></span></div>' +
         '<div class="hist-row hist-custom rp-skip" id="hist_custom" style="display:' + (V.preset === 'custom' ? 'flex' : 'none') + '">' +
-        '<label>From <input type="datetime-local" step="1" data-h="from"></label><label>To <input type="datetime-local" step="1" data-h="to"></label>' +
+        '<label>From <input type="datetime-local" step="1" id="hist_f_from" data-h="from"></label><label>To <input type="datetime-local" step="1" id="hist_f_to" data-h="to"></label>' +
         '<button type="button" class="wts-b" id="hist_custom_apply">Apply range</button><span class="hist-msg" id="hist_custom_msg" style="margin:0"></span></div>' +
         '</div><div class="wts-body" id="hist_body">' +
 
@@ -136641,9 +136643,9 @@ function pageHtml() {
         '<div class="hist-start rp-skip" id="hist_start" hidden><span>Nothing is recorded yet. Record from</span>' +
         '<button type="button" class="wts-b" data-do="modbus">Modbus set-up &#8594;</button><button type="button" class="wts-b" data-do="form">the form and the simulator</button><button type="button" class="wts-b" data-do="demo">demo data</button></div>' +
         '<div class="hist-opts">' +
-        '<div class="fg-item"><label>Values</label><select data-h="agg">' + opts([['auto', 'Auto (raw or bucket means)'], ['raw', 'Raw samples (LTTB)']].concat(AGG_OPTS), V.agg) + '</select></div>' +
-        '<div class="fg-item"><label>Layout</label><select data-h="layout">' + opts([['stacked', 'One lane per unit'], ['overlay', 'Overlay, one axis per unit']], V.layout) + '</select></div>' +
-        '<div class="fg-item rp-skip"><label>Values in</label><select data-h="units">' + opts([['tag', 'tag units (as recorded)'], ['app', 'app units (Field / Metric)']], dispMode()) + '</select></div>' +
+        '<div class="fg-item"><label>Values</label><select id="hist_f_agg" data-h="agg">' + opts([['auto', 'Auto (raw or bucket means)'], ['raw', 'Raw samples (LTTB)']].concat(AGG_OPTS), V.agg) + '</select></div>' +
+        '<div class="fg-item"><label>Layout</label><select id="hist_f_layout" data-h="layout">' + opts([['stacked', 'One lane per unit'], ['overlay', 'Overlay, one axis per unit']], V.layout) + '</select></div>' +
+        '<div class="fg-item rp-skip"><label>Values in</label><select id="hist_f_units" data-h="units">' + opts([['tag', 'tag units (as recorded)'], ['app', 'app units (Field / Metric)']], dispMode()) + '</select></div>' +
         '<button type="button" class="wts-b rp-skip" id="hist_reset_btn" title="The whole time range again (double-click on the chart, or 0)">Reset zoom</button>' +
         '<span class="hist-muted rp-skip" id="hist_trend_info"></span></div>' +
         '<div id="hist_legend" class="hist-legend"></div>' +
@@ -136652,10 +136654,10 @@ function pageHtml() {
 
         '<div class="card" data-wts-pane="table" data-help="table"><div class="card-title wts-vh">Data table</div>' +
         '<div class="hist-f">' +
-        '<div class="fg-item"><label>Table rows</label><select data-h="tmode">' + opts([['raw', 'Raw samples, time-aligned']].concat(AGG_OPTS), V.tbl.mode) + '</select></div>' +
-        '<div class="fg-item"><label>Bucket</label><select data-h="tbucket">' + opts([[0, 'Auto'], [1000, '1 s'], [10000, '10 s'], [60000, '1 min'], [300000, '5 min'], [900000, '15 min'], [3600000, '1 h'], [86400000, '1 day']], V.tbl.bucket) + '</select></div>' +
-        '<div class="fg-item"><label>Quality filter</label><select data-h="tq">' + opts([['all', 'All values'], ['good', 'Good values only'], ['issues', 'Rows with stale or bad values']], V.tbl.qf) + '</select></div>' +
-        '<div class="fg-item"><label>Rows per page</label><select data-h="tps">' + opts([[50, '50'], [100, '100'], [500, '500']], V.tbl.size) + '</select></div></div>' +
+        '<div class="fg-item"><label>Table rows</label><select id="hist_f_tmode" data-h="tmode">' + opts([['raw', 'Raw samples, time-aligned']].concat(AGG_OPTS), V.tbl.mode) + '</select></div>' +
+        '<div class="fg-item"><label>Bucket</label><select id="hist_f_tbucket" data-h="tbucket">' + opts([[0, 'Auto'], [1000, '1 s'], [10000, '10 s'], [60000, '1 min'], [300000, '5 min'], [900000, '15 min'], [3600000, '1 h'], [86400000, '1 day']], V.tbl.bucket) + '</select></div>' +
+        '<div class="fg-item"><label>Quality filter</label><select id="hist_f_tq" data-h="tq">' + opts([['all', 'All values'], ['good', 'Good values only'], ['issues', 'Rows with stale or bad values']], V.tbl.qf) + '</select></div>' +
+        '<div class="fg-item"><label>Rows per page</label><select id="hist_f_tps" data-h="tps">' + opts([[50, '50'], [100, '100'], [500, '500']], V.tbl.size) + '</select></div></div>' +
         '<div class="hist-tblwrap hist-box" id="hist_table_wrap" tabindex="0" role="region" aria-label="Data table"></div>' +
         '<div class="hist-row is-low rp-skip"><button type="button" class="wts-b" id="hist_prev_btn">&#8249; Prev</button>' +
         '<button type="button" class="wts-b" id="hist_next_btn">Next &#8250;</button><span id="hist_pageinfo" class="hist-muted" style="margin:0"></span>' +
@@ -136665,18 +136667,18 @@ function pageHtml() {
         '<div class="card" data-wts-pane="restore" data-help="restore"><div class="card-title wts-vh">Export and restore</div><div class="hist-2">' +
         '<div><div class="hist-h rp-skip">Export</div>' +
         '<div class="hist-f">' +
-        '<div class="fg-item"><label>Export format</label><select data-h="xfmt">' + opts([['csv', 'CSV, one row per sample'], ['csvwide', 'CSV, one column per tag'],
+        '<div class="fg-item"><label>Export format</label><select id="hist_f_xfmt" data-h="xfmt">' + opts([['csv', 'CSV, one row per sample'], ['csvwide', 'CSV, one column per tag'],
             ['xlsx', 'Workbook (.xlsx)'], ['sqlite', 'Database backup (.sqlite)'], ['json', 'Database backup (.json)']], 'csv') + '</select></div>' +
-        '<div class="fg-item"><label>Export range</label><select data-h="xrange">' + opts([['view', 'Trend time range'], ['all', 'All data']], 'view') + '</select></div>' +
-        '<div class="fg-item"><label>Export tags</label><select data-h="xtags">' + opts([['sel', 'Tags on the trend'], ['all', 'All tags']], 'sel') + '</select></div>' +
-        '<div class="fg-item"><label>Export values</label><select data-h="xagg">' + opts([['raw', 'Raw samples']].concat(AGG_OPTS), 'raw') + '</select></div></div>' +
-        '<div class="hist-row rp-skip"><label class="hist-chk"><input type="checkbox" data-h="xnative"' + (lsGet(HIST_NATIVE_PREF) === '1' ? ' checked' : '') + '> Write without the library download (.xlsx, up to 2,000,000 cells)</label></div>' +
+        '<div class="fg-item"><label>Export range</label><select id="hist_f_xrange" data-h="xrange">' + opts([['view', 'Trend time range'], ['all', 'All data']], 'view') + '</select></div>' +
+        '<div class="fg-item"><label>Export tags</label><select id="hist_f_xtags" data-h="xtags">' + opts([['sel', 'Tags on the trend'], ['all', 'All tags']], 'sel') + '</select></div>' +
+        '<div class="fg-item"><label>Export values</label><select id="hist_f_xagg" data-h="xagg">' + opts([['raw', 'Raw samples']].concat(AGG_OPTS), 'raw') + '</select></div></div>' +
+        '<div class="hist-row rp-skip"><label class="hist-chk"><input type="checkbox" id="hist_f_xnative" data-h="xnative"' + (lsGet(HIST_NATIVE_PREF) === '1' ? ' checked' : '') + '> Write without the library download (.xlsx, up to 2,000,000 cells)</label></div>' +
         '<div class="hist-row rp-skip"><button type="button" class="wts-b wts-b--main" id="hist_export_btn">Export</button></div>' +
         '<div class="hist-muted rp-skip">Raw exports include the 1-minute means of older data (source “rollup”). A database backup holds every tag and all data.</div></div>' +
         '<div class="rp-skip"><div class="hist-h">Restore</div><div class="hist-f is-1" style="grid-template-columns:minmax(0,1fr)">' +
-        '<div class="fg-item"><label>Restore from a file</label><input type="file" data-h="file" accept=".csv,.txt,.tsv,.xlsx,.xls,.sqlite,.sqlite3,.db,.json"></div>' +
-        '<div class="fg-item"><label>Restore mode</label><select data-h="imode">' + opts([['merge', 'Merge into the current data'], ['replace', 'Replace all current data']], 'merge') + '</select></div>' +
-        '<div class="fg-item"><label>Same tag and time already stored</label><select data-h="idup">' + opts([['skip', 'Keep the stored value'], ['overwrite', 'Overwrite with the file value']], 'skip') + '</select></div></div>' +
+        '<div class="fg-item"><label>Restore from a file</label><input type="file" id="hist_f_file" data-h="file" accept=".csv,.txt,.tsv,.xlsx,.xls,.sqlite,.sqlite3,.db,.json"></div>' +
+        '<div class="fg-item"><label>Restore mode</label><select id="hist_f_imode" data-h="imode">' + opts([['merge', 'Merge into the current data'], ['replace', 'Replace all current data']], 'merge') + '</select></div>' +
+        '<div class="fg-item"><label>Same tag and time already stored</label><select id="hist_f_idup" data-h="idup">' + opts([['skip', 'Keep the stored value'], ['overwrite', 'Overwrite with the file value']], 'skip') + '</select></div></div>' +
         '<div class="hist-row"><button type="button" class="wts-b" id="hist_import_btn">Restore</button></div>' +
         '<div class="hist-muted">Takes the CSV files and workbooks exported here, and .sqlite / .json backups.</div></div></div>' +
         '<div id="hist_io_res" class="hist-msg"></div></div>' +
@@ -136685,25 +136687,25 @@ function pageHtml() {
         '<div class="card"><div class="card-title">Historian status</div>' +
         '<div id="hist_status" class="hist-status">Opening the historian store…</div>' +
         '<div id="hist_banner" class="hist-banner" style="display:none"></div>' +
-        '<div class="hist-row is-low rp-skip"><label class="hist-chk"><input type="checkbox" data-h="logform"' + (FORM.on ? ' checked' : '') + '> Log form data (Well Test form + live simulator)</label></div>' +
+        '<div class="hist-row is-low rp-skip"><label class="hist-chk"><input type="checkbox" id="hist_f_logform" data-h="logform"' + (FORM.on ? ' checked' : '') + '> Log form data (Well Test form + live simulator)</label></div>' +
         '<div class="hist-row is-low rp-skip"><button type="button" class="wts-b" id="hist_demo_btn">' + (DEMOLIVE.timer !== null ? '&#9632; Stop demo data' : '&#9654; Start demo data') + '</button>' +
         '<button type="button" class="wts-b" id="hist_demohist_btn">Add 24 h of demo history</button>' +
         '<button type="button" class="wts-b" id="hist_refresh_btn">Refresh</button></div></div>' +
 
         '<div class="card"><div class="card-title">Storage and retention</div>' +
         '<div class="fg wts-line" style="--wts-uw:30px;--wts-fw:178px">' +
-        '<div class="fg-item"><label>Keep data for (days, 0 = forever)</label><input type="number" min="0" step="1" data-h="days"></div>' +
-        '<div class="fg-item"><label>Downsample raw data older than (days, 0 = never)</label><input type="number" min="0" step="1" data-h="dsdays"></div>' +
-        '<div class="fg-item"><label>Max raw rows (0 = no limit)</label><input type="number" min="0" step="1000" data-h="maxrows"></div>' +
-        '<div class="fg-item hist-wide"><label>Storage engine</label><select data-h="engine">' + opts([['auto', 'Automatic (best available)'], ['opfs', ENGINE_LABEL.opfs], ['sqljs', ENGINE_LABEL.sqljs],
+        '<div class="fg-item"><label>Keep data for (days, 0 = forever)</label><input type="number" min="0" step="1" id="hist_f_days" data-h="days"></div>' +
+        '<div class="fg-item"><label>Downsample raw data older than (days, 0 = never)</label><input type="number" min="0" step="1" id="hist_f_dsdays" data-h="dsdays"></div>' +
+        '<div class="fg-item"><label>Max raw rows (0 = no limit)</label><input type="number" min="0" step="1000" id="hist_f_maxrows" data-h="maxrows"></div>' +
+        '<div class="fg-item hist-wide"><label>Storage engine</label><select id="hist_f_engine" data-h="engine">' + opts([['auto', 'Automatic (best available)'], ['opfs', ENGINE_LABEL.opfs], ['sqljs', ENGINE_LABEL.sqljs],
             ['idb', ENGINE_LABEL.idb], ['memory', ENGINE_LABEL.memory]], getSettings().engine) + '</select></div></div>' +
         '<div class="hist-row is-low rp-skip"><button type="button" class="wts-b" id="hist_ret_btn">Apply retention</button>' +
         '<button type="button" class="wts-b" id="hist_engine_btn" title="Moves all data to the engine chosen above">Switch engine</button>' +
         '<button type="button" class="wts-b" id="hist_persist_btn">Request persistent storage</button></div><div class="hist-wait rp-skip" id="hist_wait"></div>' +
         '<div id="hist_set_msg" class="hist-msg"></div>' +
         '<div class="fg wts-line rp-skip" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border);--wts-uw:0px;--wts-fw:190px">' +
-        '<div class="fg-item"><label>Purge data older than</label><input type="datetime-local" step="1" data-h="pbefore"></div>' +
-        '<div class="fg-item"><label>Purge which tags</label><select data-h="ptags">' + opts([['sel', 'Tags on the trend'], ['all', 'All tags']], 'sel') + '</select></div></div>' +
+        '<div class="fg-item"><label>Purge data older than</label><input type="datetime-local" step="1" id="hist_f_pbefore" data-h="pbefore"></div>' +
+        '<div class="fg-item"><label>Purge which tags</label><select id="hist_f_ptags" data-h="ptags">' + opts([['sel', 'Tags on the trend'], ['all', 'All tags']], 'sel') + '</select></div></div>' +
         '<div class="hist-row is-low rp-skip"><button type="button" class="wts-b" id="hist_purge_btn">Purge</button>' +
         '<button type="button" class="wts-b" id="hist_clear_btn" style="color:var(--red)">Delete all historian data</button></div></div></div>' +
 
@@ -137787,241 +137789,6 @@ S('res', 'Recommended size', '#fa_res .rbox', 0, [{ click: B('calcFlameArr') }])
 })();
 
 // ─── END 48-calc-help-flare ─────────────────────────────────────────────
-
-
-// ═══════════════════════════════════════════════════════════════════════
-// ─── BEGIN 48-calc-help-livedata ───────────────────────────────────────────
-// ═══════════════════════════════════════════════════════════════════════
-// Help: Live Data. Data only.
-(function () {
-'use strict';
-var G = (typeof window !== 'undefined') ? window : globalThis;
-G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
-G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
-G.WTS_helpContent.factories.push({ group: 'livedata', routes: ['wellos', 'modbus', 'historian'], build: function () {
-function V(m, k, t) { var v = { mark: m, text: t }; if (k) v.match = k; return v; }
-function I(l, d, t) { var v = { label: l, text: t }; if (d) v.def = d; return v; }
-var LIVE = 'Live values; read from the page for v3.3.2.';
-return { guides: {
-
-wellos: {
-route: 'wellos', reviewed: 'v6.3', reviewedSrc: '3e688bf1', units: 'dual', notDocumented: [{ pattern: '^wts_t_|^wos_(srcb|send|more|ser|unl)$', why: 'tabs, menus' }],
-keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale', 'cumulative', 'totaliser', 'flat-line', 'viewer', 'full screen', 'annulus', 'surge tank', 'orifice'],
-boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack', 'Alarms CSV', 'Spread', 'Save meter entry', 'Save gauge tank', 'Reset gas total', 'Viewer', 'Save orifice entry', 'Tank gas', 'Edit layout', 'Add tile', 'Generic', 'Meter', 'Alarms and events (.csv)'],
-purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
-what: ['**Form data** runs the simulator model from the [[wts]] inputs or the sample well. **Modbus data** shows the tags linked on [[modbus]], each with a quality mark. The [[historian]] records the tags; form values while **Log form data** is ticked.'],
-when: ['Watch a live test from the gauges and the PLC, alarms in one list.', 'Train a crew on the simulator model before hardware is connected.', 'Send a gauge pressure trend to PRiSM.'],
-steps: [
-{ t: 'Select **Mini WellOS** in **Live Data**.', shot: 'view' },
-'Open the source menu ①: **Form data** or **Modbus data**, the speed (**1×**, **10×**, **60×**) or **Pause polling**.',
-{ t: 'In **Modbus data** with no tags linked, select **Use the Modbus simulator demo** in the banner (virtual slave).', shot: 'modbus' },
-'On **Live**, pick the picture ②: **3D** or **2D** (2D without 3D).',
-{ t: 'With the [[modbus#template|gauge tank and gas skid template]] in Modbus data, **Spread** shows its mimic. On **Meter**, enter plate and gas SG, **Save meter entry** (applies from now); **Save gauge tank** for the factors; **Reset gas total**. Plain Surge tank template: 2D spread (or **Generic**).', shot: 'spread' },
-'With STD linked, **Meter** takes the bore, pipe ID and SG (0.65 if empty); **Save orifice entry**. Its AGA-3 rate (a screening estimate) also fills **Tank gas**, the CSV log and the Viewer.',
-'**All values** lists the **Live variables** (quality, source). In Modbus data, **Viewer** shows every tag and calculated value full screen with alarm colour and trend; Esc closes it. **Edit layout**: drag or ◀ ▶, size, hide, ⚙ settings; **Add tile** (gauge, trend, pair, label…).',
-'Under **Trends**, tick up to six variables in **Lines** and pick the window.',
-'Under **Alarms**: **Ack** or **Acknowledge all**; **Events** keeps the history; **Alarms and events (.csv)** under **More** saves both.',
-'Under **Cumulative volumes**, read the oil, gas and water totals; **Reset totals** sets them back to zero.',
-'Under **Logging**: **Start logging**, then **Download CSV** (rows kept across pages).',
-'**Send to** gives a pressure over the trend window ([[glossary#fwhp|WHP]] first) to PRiSM and opens it.'],
-inputs: [
-I('Data source', 'Form data', 'The simulator model, or the linked Modbus tags.'),
-I('Speed', '1×', 'Form data only.'),
-I('Trends', 0, 'Up to six variables; window 5 min, 30 min, 2 h or 12 h.'),
-I('Pressure gauge', 'Wellhead pressure (WHP)', 'The pressure sent to PRiSM.')],
-outputs: [
-I('Tiles', 0, 'Wellhead, bottom-hole gauge and separator pressure, the three rates, [[glossary#gor|GOR]] (sep), water cut, flare gas rate; tank gas (FT-201), total GOR: Form data, or the surge tank orifice in Modbus data.'),
-I('Surge tank and annulus tiles', 0, 'Modbus data, while linked: STP (beside STT or STD), STT, STD, ANNP of the [[modbus#template|Surge tank template]].'),
-I('Quality', 0, 'good = fresh; stale = no update for 3 poll intervals; bad = comms error, exception or unit mismatch; — = not linked.'),
-I('Alarms', 0, 'HI, HIHI, LO, LOLO from the tag limits, FLAT (a stuck value, see [[modbus#tags|Tags]]), or simulator alarms; UNACKNOWLEDGED, acknowledged or normal. The tile turns amber (HI, LO, FLAT) or red.'),
-I('Spread view', 0, 'KPIs: WHP, choke, surge tank P and level, gauge tank A / B / total volume, fill rate (5 min slope), skid gas rate (AGA-3; unit chosen on the card), cumulative gas, ESD valve. The CALC_* values go to the CSV log and the [[historian]]. Without the template, or in Form data: 2D.'),
-I('Cumulative volumes', 0, 'The rates added up over time. Modbus data: from the linked tags on every poll, also with this page closed. Form data: over simulated time. A stale or bad reading is not counted. Kept on this device, not in project files.')],
-verdicts: [
-V('✓', 'points (', 'The trend window is a PRiSM dataset now.'),
-V('✗', 'Need at least 3 samples', 'Wait, or widen the window.'),
-V('✗', 'PRiSM is not available', 'Open PRiSM once, or reload the app.'),
-V('✗', 'PRiSM rejected', 'Pick a window with a pressure change.')],
-example: { title: 'Form data, default simulator inputs', setup: ['**Form data**, speed 1×.'],
-result: ['Wellhead {{3000|pressureG}}, separator about {{150|pressureG}}; gas {{10|gasRate|1}}, oil about {{1000|liquidRate}}, water cut 16.7 %.'],
-check: { kind: 'manual', reason: LIVE } },
-tips: ['In Modbus data the 3D and 2D views show linked readings only; the rest reads — in grey.', '3D is a CAD model of the spread, 2D its P&ID. **View** has zoom, legend and, under Picture, the views of before: Classic 3D and Classic 2D. The choice holds for [[wts]] too.'],
-pitfalls: ['A value shown as — is not linked: use **Link to app variable** on [[modbus]]. An older Surge tank set-up offers to link them in the banner.'],
-refs: [{ std: 'ANSI/ISA-18.2', note: 'alarm states and acknowledgement' }],
-related: ['modbus', 'historian', 'prism', 'wts'],
-shots: [
-{ id: 'view', view: 'both', alt: 'Mini WellOS in Form data: tiles and process view', caption: 'The page as it opens', setup: [{ action: 'wellosPicture' }],
-callouts: [{ sel: '#wos_srcb', n: 1 }, { sel: '#wos_vt [data-view="2d"]', n: 2 }] },
-{ id: 'modbus', view: 'desktop', target: '#wos_kpis', alt: 'Tiles fed by the Modbus simulator demo', caption: 'Modbus data from the virtual slave', setup: [{ action: 'wellosDemo' }] },
-{ id: 'spread', view: 'desktop', target: '#wos_stage', alt: 'Spread view of the Surge tank template on its demo device', caption: 'The Spread view', setup: [{ action: 'wellosSpread' }] }]
-},
-
-modbus: {
-route: 'modbus', reviewed: 'v6.1.1', reviewedSrc: 'fdbed0cf', units: 'field', notDocumented: [{ pattern: '^wts_t_|^mbc_(add|imp|go|state|more|wellos)$', why: 'tabs, menus' }],
-notice: 'Each tag reads in its own units; a linked tag is converted to field units (psig, °F, MMSCFD, bbl/d). The state menu of the bar shows the live column as recorded or in the app units (Field units or Metric); limits and stored data stay in tag units.',
-keywords: ['PLC', 'RTU', 'register', 'tag', 'bridge', 'RS-485', 'gateway', 'polling', 'scaling', 'word order', 'gas base', 'flat-line', 'totals'],
-boldExempt: ['Test read', 'Live values', 'Reset totals', 'Connection', 'Add to configuration', 'Undo template', 'Trip ESD (demo)', 'Reset ESD (demo)'],
-purpose: 'Connects PLCs, RTUs and gauges over Modbus TCP or RTU, scales registers into tags and links them to app variables.',
-what: ['Add devices, then one tag per register. A linked tag feeds [[wellos]]; the [[historian]] records it. The page is read-only unless writes are enabled.'],
-when: ['Before a test: map the gauge or PLC registers.', 'Training with no hardware: load the simulator.', 'A value reads wrong: check table, address, type and word order.'],
-steps: [
-{ t: 'Select **Modbus Config** in **Live Data**.', shot: 'view' },
-'No hardware? Select **Demo device** ①: 37 tags on the virtual slave.',
-'Otherwise select **+ Add device**, one row per device ([[modbus#devices|Devices]]).',
-'Select **+ Add tag** for each register and link it ([[modbus#tags|Tags]]).',
-{ t: 'Select **Test** at the end of the device row ②; **Status** shows the result. **Test read** on **Tags** checks one tag.', shot: 'devs' },
-'Select **Live values** to poll. The menu beside it: Pause polling (every page), Poll now, units of the live column, **Reset totals**.',
-{ t: 'On **Test & write**, read the **Configuration summary** ③: the issues are listed under it; a highlighted row has the reason as a tooltip.', shot: 'sum' },
-'Open [[wellos]] and set its data source to **Modbus data**.'],
-outputs: [
-I('Configuration summary', 0, 'Devices, tags, linked variables, addressing, writes, polling.'),
-I('Live value, Status', 0, 'Scaled value in the tag units (or the app units), marked stale or bad; a rate tag adds its cumulative volume after Σ. Device idle, online or the last error.')],
-verdicts: [
-V('✓', 'Configuration is valid', 'Every device and tag passed the checks.'),
-V('⚠', 'configuration issue', 'Fix the highlighted rows.'),
-V('✓', 'Simulator demo loaded', 'The demo replaced the configuration.')],
-example: { title: 'The simulator demo', setup: ['Select **Demo device**.'],
-result: ['1 device, 37 tags, 34 of 34 app variables linked.', 'The bottom-hole gauge tag is in barg; Mini WellOS shows about {{5400|pressureG}} in field units.'],
-check: { kind: 'manual', reason: LIVE } },
-tips: ['The **Built-in Modbus simulator (virtual slave)** card: its live values and a register map to copy.'],
-pitfalls: ['A switched-off device or one without tags is not polled.'],
-refs: [{ std: 'Modbus Application Protocol Specification V1.1b3', note: 'tables, function codes, exceptions' }],
-related: ['wellos', 'historian'],
-parts: [
-{ id: 'devices', title: 'Devices', inputs: [
-I('Transport', 'Built-in simulator (virtual slave)', 'WebSocket bridge (web), Web Serial (RTU) or iOS native TCP.'),
-I('Host / IP, Port', '502', 'The device (PLC) address.'),
-I('Bridge URL / serial', 0, 'Use the bridge PC\'s IP, not its name; serial: baud, parity, stop bits.'),
-I('Unit id', '1', 'The slave address; a gateway needs the RS-485 address.'),
-I('Poll, Timeout', '1000 ms', 'Poll 100 ms to 60 s; stale after 3 missed polls.'),
-I('Byte / word order', 'ABCD', 'CDAB word swap, BADC byte swap, DCBA little-endian.')] },
-{ id: 'tags', title: 'Tags', inputs: [
-I('Register addressing', '0-based', '1-based uses PLC numbers: 40001 is holding register 0.'),
-I('Register table, Data type', 'Holding, FLOAT32', 'Coil, discrete input, input or holding register; 16, 32 or 64 bit.'),
-I('Scaling', 'None', 'Raw → Eng: a line through two points. Gain / offset: value × gain + offset.'),
-I('LOLO, LO, HI, HIHI', 0, 'Alarm limits for [[wellos]], with a deadband; not for on/off tags.'),
-I('Gas base', 'Not named', 'Standard conditions of a gas rate or volume tag, referred to the standard conditions of the app; not named: volume factor only.'),
-I('Flat-line (s) · band', '0', 'FLAT alarm when readings stay within the band for the whole window (stuck sensor); 0 s = off. A bad or stale reading restarts it.'),
-I('Link to app variable', '— not linked —', 'The app value the tag feeds; Log sends it to the [[historian]].')] },
-{ id: 'writes', title: 'Writes', steps: [
-'Tick **Enable writes (FC05 / 06 / 15 / 16)** and confirm.',
-'Choose the **Tag to write** and a value.',
-'Select **Write…** and confirm.'],
-inputs: [{ label: 'Tag to write', id: 'mbc_wtag_sel', text: 'Coils and holding registers only.' }],
-verdicts: [V('✗', 'Writes are disabled', 'Tick **Enable writes** first.'), V('✓', 'Wrote', 'The device took the value.'),
-V('✗', 'Choose a writable tag', 'Pick a coil or holding tag; type a number.'),
-V('✗', 'Modbus exception', 'Refused; exception 01: the bridge is read-only (Troubleshooting).')] },
-{ id: 'template', title: 'Templates',
-what: ['**+ Add** → “From a template…” → **Surge tank with gauge tank and low gas skid**: one device, 13 tags (7 linked to app variables). Well → ESD valve → choke → surge tank; gas off the top to the low gas skid (orifice, [[aga3|AGA-3]]) → flare; liquid to gauge tank compartments A | B. Float32 CDAB holding registers 40001–40024 (1-based), surge tank level Int16 × 0.1 %, ESD valve on coil 00001. Points: ESD valve, choke size, [[glossary#fwhp|WHP]], WHT, choke downstream pressure, surge tank pressure, temperature and level, gauge tank A and B level, gas meter DP, static pressure and temperature.', '**Surge tank**: the WellOS data sources map, six channels on modbus-1 (192.168.1.210:502, unit 1): Float32 low word first (CDAB) holding registers 40003–40015 (1-based) — WHP and STP (surge tank pressure) psig, WHT and STT °C, STD inH2O, ANNP (annulus) psig. All six are linked to the app; tags only (no calculated values, no Spread view). A preview lists the tags first.'],
-steps: [
-'Select “From a template…” under **+ Add**, or **Template** on an empty page.',
-'Choose the template, then the **Connection**: bridge or iOS native with the Host / IP, or the demo device (read-only).',
-'With other tags: add alongside (a prefix, e.g. ST_, clears names in use), replace same names, or replace all (asks first). An empty or demo-only configuration is replaced.',
-'Select **Add to configuration**; **Undo template** (also under **More**) restores the old one while the page is open.',
-'Demo device: **Trip ESD (demo)** / **Reset ESD (demo)** on the simulator card.',
-'Open [[wellos]] in Modbus data for the Spread view.'],
-inputs: [
-I('Gauge tank A / B factor (bbl/in)', '1.67', 'Capacity ÷ height (100 bbl over 60 in); HI / HIHI at 90 % / 95 % of the height (assumed).'),
-I('Orifice bore, pipe ID, gas SG', 0, 'Optional; also in [[wellos]].')],
-verdicts: [V('✗', 'already in use', 'Give a tag name prefix or replace the same names.'), V('⚠', 'Not linked', 'Another tag already feeds that variable.')],
-tips: ['Gauge tank levels show in in / cm in app units, never as a choke size. A gas meter static pressure in psia or bar(a) is referred to the skid atmosphere.'] },
-{ id: 'io', title: 'Import / export', steps: [
-'Under **More**: Export configuration saves all, Export tags the tag list.',
-'**Import** reads both: a configuration replaces the present one, tags are added.',
-'**More**, Clear all: asks first; Undo brings them back.'],
-verdicts: [V('✓', 'Imported', 'Issues are in the summary.'),
-V('✗', 'Not valid JSON', 'Not a configuration file.'),
-V('✗', 'CSV', 'The CSV needs name and address columns; export one to see the layout.')] },
-{ id: 'setup', title: 'Real equipment',
-what: ['Follow the **Connecting to real equipment — setup guide** card: install, check, troubleshooting.'],
-steps: [
-'Web: install the bridge on a PC on the device network, then select **Check bridge**.',
-'iOS app: transport **Modbus TCP (iOS app, native)**; no bridge.',
-'RS-485: **Modbus RTU via Web Serial** in a desktop browser; **Test** asks for the port.'],
-verdicts: [
-V('✓', 'Any device IP / port', 'It listens on this PC only.'),
-V('✓', 'is running at', 'The bridge answered.'),
-V('⚠', 'is running at', 'Read the warnings below it.'),
-V('✗', 'NOT in the allow-list', 'Re-run the installer with that device or any device.'),
-V('✗', 'No bridge answered', 'Install or start the bridge; check the URL.'),
-V('✗', 'No answer from', 'As above.'),
-V('✗', 'Something answered', 'Another program or an old bridge: re-install, or change the port.'),
-V('✗', 'refused', 'Open the app from {{site}} or localhost; use the bridge PC\'s IP.'),
-V('✗', '403 Forbidden', 'An old bridge: install the current one.')] }],
-shots: [
-{ id: 'view', view: 'both', alt: 'Modbus Configuration with no devices', caption: 'The page as it opens', callouts: [{ sel: '#mbc_root [data-act="demo"]', n: 1 }] },
-{ id: 'devs', view: 'desktop', target: '#mbc_devs', alt: 'Virtual slave device row and status', caption: 'Devices after the demo',
-setup: [{ action: 'modbusSimDemo' }], callouts: [{ sel: '#mbc_devs tr[data-row="dev"]', n: 2 }] },
-{ id: 'sum', view: 'desktop', target: '#mbc_res .rbox', alt: 'Demo configuration summary', caption: 'Configuration summary',
-setup: [{ action: 'modbusSimDemo' }, { click: '#wts_t_modbus_write' }], callouts: [{ sel: '#mbc_res .rbox-title', n: 3 }] }]
-},
-
-historian: {
-route: 'historian', reviewed: 'v6.1.1', reviewedSrc: '9c202d52', units: 'field',
-notice: 'Values are stored in the unit they were recorded in. “Values in: app units” shows the trend, table and export in the app units (Field units or Metric).',
-keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'xlsx'],
-notDocumented: [{ pattern: '^wts_t_', why: 'the tabs' }, { pattern: '^hist_\\w+_btn2?$|^hist_custom_apply$', why: 'button, in the steps' }],
-purpose: 'Records, trends, tabulates and exports tag data from Modbus, Mini WellOS and the Well Test form, on this device.',
-what: ['It records the [[modbus]] tags; the [[wellos]] and Well Test form values only while **Log form data** is ticked. Times are UTC, shown in local time.'],
-when: ['Review a test, tag by tag, over hours or days.', 'Export data for a report or PRiSM.', 'Back up before clearing a device or changing the engine.'],
-steps: [
-{ t: 'Select **Historian** in **Live Data**.', shot: 'view' },
-'No data yet? Select **demo data** ①; **Start demo data**, **Add 24 h of demo history** and **Refresh** stand on **Storage** too.',
-'Set up live tags (**Modbus set-up →**), or tick **Log form data**.',
-'Pick the range ② and the **Tags**. **Custom** needs From, To, **Apply range**.',
-'**Live** follows the newest sample. Drag to pan, wheel or pinch to zoom; **Reset zoom**.',
-'Set **Values** and **Layout**. PDF ▾ also saves the samples or the chart.',
-'On **Table**, page with **‹ Prev** / **Next ›**, sort by the **Time** heading, or **Copy table**.',
-{ t: 'On **Export & restore**, choose format, range, tags and values, then **Export** ③.', shot: 'export' },
-'To restore, choose the file and **Restore mode**, then **Restore**.',
-'On **Storage**, set the limits and select **Apply retention**. A new **Storage engine** applies only after **Switch engine**, which moves the data.',
-'Select **Request persistent storage**, or a browser may clear the data when low on space.'],
-inputs: [
-I('Values', 'Auto', 'Raw, or time-weighted or sample mean, min, max or last.'),
-I('Values in', 'tag units (as recorded)', 'Or app units: converted for the trend, table and export; stored data does not change. Also the Modbus live column.'),
-I('Export format', 'CSV, one row per sample', 'Or a column per tag, .xlsx, or a .sqlite / .json backup. The .xlsx tick writes it without the library download, up to 2,000,000 cells.'),
-I('Restore mode', 'Merge into the current data', 'Replace deletes all current data first.'),
-I('Keep data for', '30 days', '0 = for ever.'),
-I('Downsample raw data older than', '7 days', 'Into 1-minute rollups.'),
-I('Storage engine', 'Automatic (best available)', 'Memory only is not saved.')],
-outputs: [
-I('Historian status', 0, 'Engine, samples, tags, samples waiting.'),
-I('Tag logging status', 0, 'Per tag: unit, samples, last value, quality, logging.'),
-I('Table marks', 0, '◌ stale, ✗ bad or none, † 1-minute mean.')],
-verdicts: [
-V('✓', 'Exported', 'The file is saved.'),
-V('✗', 'No samples to export', 'Widen the range.'),
-V('✗', 'No tags selected', 'Choose All tags or tick tags.'),
-V('✓', 'Restored', 'Counts: new, overwritten, kept.'),
-V('⚠', 'older than the retention', 'Raise Keep data for first.'),
-V('✗', 'Choose a file', 'Choose the file.'),
-V('✗', 'Not a ', 'Use a historian backup or export.'),
-V('✗', 'column', 'A CSV needs a time column (time_utc) and value columns.'),
-V('✓', 'Retention saved', 'Applies now and at every run.'),
-V('✓', 'Now using', 'The data moved.'),
-V('✗', 'Could not switch', 'The data stays; keep Automatic.'),
-V('✓', 'storage granted', 'The data is kept.'),
-V('✗', 'persistent storage', 'Export backups often.'),
-V('✓', 'Deleted', 'Done.'),
-V('✗', 'custom range', 'Set To after From.'),
-V('✗', 0, 'Other ✗ lines (as under the trend): a store error. Reload; export a backup.')],
-example: { title: 'Demo history', setup: ['On an empty historian, select **Add 24 h of demo history**.'],
-result: ['Four DEMO tags, a sample every 10 s for 24 h; about 1 in 97 stale, 1 in 331 bad.'],
-check: { kind: 'manual', reason: 'Asynchronous storage; the set follows from the page generator.' } },
-tips: ['Buckets use the good samples; time-weighted holds each until the next.'],
-pitfalls: ['**Purge** and **Delete all historian data** cannot be undone: export a backup first.'],
-refs: [{ std: 'Steinarsson (2013)', note: 'trend downsampling' }],
-related: ['modbus', 'wellos', 'prism'],
-shots: [
-{ id: 'view', view: 'both', alt: 'Historian status, demo buttons, trend', caption: 'The page as it opens',
-callouts: [{ sel: '#hist_start [data-do="demo"]', n: 1 }, { sel: '#hist_root [data-seg="Time range"]', n: 2 }] },
-{ id: 'export', view: 'desktop', target: '#hist_root [data-wts-pane="restore"]', setup: [{ click: '#wts_t_historian_restore' }], alt: 'Export and restore card', caption: 'Export and restore', callouts: [{ sel: '#hist_export_btn', n: 3 }] }]
-}
-
-} };
-} });
-})();
-
-// ─── END 48-calc-help-livedata ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -139863,6 +139630,85 @@ problems: ['The list Send to shows the valves in grey~The well there is deviated
 
 
 // ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-help-t-historian ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// Help topics (docs/UI-PLAN.md 6.1, 6.3): Historian, one topic per tab. Rows: topicOf() in 49-calc-help.js. The page names its topics with data-help, its fields have the ids hist_f_*.
+// tests/help-topics.test.js opens every tab; the store answers a moment later, so tests/help-livedata.test.js does the examples and reads the numbers.
+(function () {
+'use strict';
+var G = (typeof window !== 'undefined') ? window : globalThis;
+G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
+G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
+G.WTS_helpContent.factories.push({ group: 't-historian', routes: ['historian'], build: function () {
+var READ = { kind: 'manual', reason: 'the store answers a moment later: tests/help-livedata.test.js presses the buttons and reads the numbers' };
+return { guides: { historian: { route: 'historian', reviewed: 'v6.6', reviewedSrc: '977a5008', units: 'field',
+notice: 'Values are stored in the unit they were read in. “Values in: app units” turns the chart, the table and the files into the units of the app. The store does not change.',
+keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'workbook', 'record'],
+purpose: 'Keeps every reading of the tags on this device for days and weeks: chart, table, files and backup.',
+notDocumented: [{ pattern: '^wts_t_', why: 'the tabs' }, { pattern: '^hist_\\w+_btn2?$|^hist_custom_apply$', why: 'buttons, named in the texts' }],
+boldExempt: ['Enter', 'Esc'],
+refs: [{ std: 'Steinarsson (2013)', note: 'choice of the points of a long line' }],
+related: ['modbus', 'wellos', 'prism'],
+shots: [
+{ id: 'view', view: 'both', alt: 'Historian status, demo buttons, trend', caption: 'The page as it opens', callouts: [{ sel: '#hist_start [data-do="demo"]', n: 1 }, { sel: '#hist_root [data-seg="Time range"]', n: 2 }] },
+{ id: 'export', view: 'desktop', target: '#hist_root [data-wts-pane="restore"]', setup: [{ click: '#wts_t_historian_restore' }], alt: 'Export and restore card', caption: 'Export and restore', callouts: [{ sel: '#hist_export_btn', n: 3 }] }],
+topics: [
+{ id: 'trend', title: 'Trend', alias: ['tags', 'historian'], keywords: ['chart', 'zoom', 'range', 'live', 'gap', 'stale'],
+quick: ['Nothing recorded yet? Press **Modbus set-up →** for your gauges, or **demo data** to try the page.', 'Press **Tags** and tick up to eight. The list has a search and is sorted by device.', 'Choose the range, from **5 min** to **7 d**. **Custom** takes From and To, then **Apply range**.',
+'Rest the pointer on the chart: it reads every line at that moment.', 'Drag to move, turn the wheel to zoom. **Reset zoom** brings the range back, **Live** the present.', 'Need the numbers? Open **Table**, or take a file from PDF ▾ in the header.'],
+inputs: ['Find a tag~hist_f_find~~~Part of the name, the description or the unit: psig finds all gauge pressures.', 'From~hist_f_from~~~Start of your own range, in the time of this device.', 'To~hist_f_to~~~End of it. It must be later than From.',
+'Values~hist_f_agg~~Auto~Auto shows every reading as long as they fit on the screen, else means. Take Maximum to find short peaks that a mean hides.', 'Layout~hist_f_layout~~One lane per unit~Lanes keep the lines apart. Overlay lays them over each other, with one axis per unit.', 'Values in~hist_f_units~~tag units~As recorded, or in the units of the app. It holds for table and files too.'],
+outputs: ['Legend~Colour, tag, unit and last value. × takes the line off the chart, not out of the store.', 'Dashed line~The reading was stale: old, but not yet refused.', 'Red marks at the foot~No valid reading at that time.', 'Band~Lowest and highest value inside each step, when means are drawn. A wide band means a restless signal.',
+'Line above the chart~Range and way of drawing, such as “twa per 2 min”: a time-weighted mean for every 2 minutes.', 'Samples and tags~At the right of the bar: what the store holds.'],
+verdicts: ['✗~custom range~Set To later than From.', '✗~could not~The store has a fault. Reload the page, then save a backup under Export & restore.', '✓~Added~Four tags DEMO.* now hold 24 hours of made-up values.'],
+method: ['A mean is weighted with time: each reading counts until the next one, for one hour at most.', 'Where a line has more readings than the screen has points, those are drawn that keep its shape. No value is changed.'],
+limits: ['Eight tags on one chart.', 'Recording needs an open page with live values: [[wellos]] or [[modbus]]. A gap in the line is a time without them.', 'The simulator and the form are recorded only while Log form data is ticked under Storage.'],
+example: { title: 'A day of demo data', noLoad: true, setup: ['Under **More ▾** press Add 24 h of demo history, then choose **24 h**.'], result: ['34,564 samples of 4 tags: wellhead pressure 2,790 to 2,910 psig and more, separator about 150 psig.', 'The line above the chart ends with “twa per 2 min”.'], check: READ },
+problems: ['The chart says that there is no data~The range holds none. Look under Storage when the last sample came.', 'A tag is missing in the list~It was never recorded. Tick **Log** for it under Logging in [[modbus]].', 'The chart runs away while I read~**Live** is on. Press it, or drag the chart.', 'A peak of the gauge is not there~The chart draws means. Set Values to Maximum, or zoom in.'],
+related: ['historian:table', 'modbus:logging'] },
+{ id: 'table', title: 'Table', alias: ['method'], keywords: ['rows', 'copy', 'bucket', 'mean', 'spreadsheet'],
+quick: ['Choose tags and range in the bar, as for the trend.', 'Set **Table rows**: raw samples, or a mean per step.', 'For an hourly report take the time-weighted mean and a **Bucket** of 1 h.', 'Press **Copy table** and paste it into a spreadsheet.'],
+inputs: ['Table rows~hist_f_tmode~~Raw samples~Raw puts all tags of one moment in a row. The others give one row per step.', 'Bucket~hist_f_tbucket~~Auto~Length of a step: 1 s to 1 day. For rates take 1 h or 1 day.', 'Quality filter~hist_f_tq~~All values~Only good values, or only the rows with a fault, to see when a gauge failed.', 'Rows per page~hist_f_tps~~100~Only what stands on the screen. Copy takes the whole range.'],
+outputs: ['Time~Press the heading to turn the order round.', '◌~Stale value.', '✗~Bad, or no value.', '†~Mean of one minute: older data are kept like that.', 'Rows 1–100 of~Number of rows in the range.'],
+verdicts: ['✓~to the clipboard~Go to the spreadsheet and paste.', '✗~clipboard is not available~The browser does not allow it. Take a file instead, under Export & restore.'],
+method: ['A step uses its good readings. With stale ones only it is marked stale, with none it stays empty.', 'The first and the last step may be cut by the range. Their mean counts only the time inside it.'],
+limits: ['Copy takes 50,000 rows at most.'],
+example: { title: 'Hourly means of the demo day', noLoad: true, setup: ['Demo history, range **24 h**.', '**Table rows**: time-weighted mean, **Bucket** 1 h.'], result: ['24 or 25 rows, the first and the last of them cut. DEMO.WHP reads 2850 psig in the full hours, within 1 psi.'], check: READ },
+problems: ['Many empty cells~The tags are not read at the same moment. Take a bucket of 10 s or 1 min.', 'The mean differs from the one of the spreadsheet~That one counts readings, this one counts time. They differ when the readings are not even.'],
+related: ['historian:trend', 'historian:restore'] },
+{ id: 'restore', title: 'Export & restore', alias: ['export'], keywords: ['CSV', 'workbook', 'backup', 'import', 'sqlite'],
+quick: ['For a report take **CSV, one column per tag**, or the workbook. For a backup take **Database backup**.', 'Set range and tags. Trend time range means what stands in the bar.', 'Press **Export**. The line under it names the file and the number of rows.', 'To bring data back choose the file and press **Restore**.', 'Leave **Restore mode** on merge, unless you want to lose what is here.'],
+inputs: ['Export format~hist_f_xfmt~~CSV, one row per sample~One row per sample keeps quality and unit of each. One column per tag is easier in a spreadsheet. A backup holds all tags and all time.', 'Export range~hist_f_xrange~~Trend time range~All data may be a large file.', 'Export tags~hist_f_xtags~~Tags on the trend~Tick more in the bar, or take all.',
+'Export values~hist_f_xagg~~Raw samples~A mean per step makes the file small. Never for a build-up.', 'Write without the library download~hist_f_xnative~~off~For a PC without internet. The workbook is then made by the app itself.',
+'Restore from a file~hist_f_file~~~A CSV or workbook made here, or a backup. Other files need a column with the time and one with values.', 'Restore mode~hist_f_imode~~Merge~Replace deletes everything first. It asks before.', 'Same tag and time already stored~hist_f_idup~~Keep~Overwrite only when the file is the better one.'],
+outputs: ['File name~historian, date and time. Times in the file are UTC.', 'source~Raw, or rollup for the one-minute means of older data.', 'new samples · already stored~What the file brought, and what was there before.'],
+verdicts: ['✓~Exported~The file is in your downloads.', '✗~No samples to export~Widen the range, or choose other tags.', '✗~No tags selected~Tick tags in the bar, or take All tags.', '✓~Restored~Compare the counts with the export.', '⚠~older than the retention~Raise Keep data for under Storage, before they are deleted.', '✗~Choose a file~Press the field and take a file.', '✗~Not a~This is no backup of the Historian.', '✗~column~The file needs a heading with time and values.', '✗~Too many rows~A workbook holds 1,048,575 rows. Take CSV, a shorter range or a mean.', '⚠~Exporting~Wait. A long range takes some seconds.', '⚠~Restoring~Wait until the counts come.'],
+method: ['A backup is a database file that this page reads back without loss, on any device.'],
+limits: ['The store belongs to this browser and this device. To another PC it goes only as a backup.', 'Without the library a workbook holds at most 2,000,000 cells.', 'PRiSM reads the CSV with one column per tag. Give it one pressure at a time.'],
+example: { title: 'Out and in again', noLoad: true, setup: ['Demo history, range **24 h**, tags on the trend. Press **Export**.', 'Choose that file and press **Restore**.'], result: ['The restore counts 0 new samples: all rows of the file are already stored.'], check: READ },
+problems: ['The time in the file is some hours off~It is UTC. The page shows the time of the device.', 'The spreadsheet shows one column only~It expects another separator. Import the file as comma separated.', 'The restore added nothing~The samples were there already. Take Overwrite if the file is right.'],
+related: ['historian:storage', 'prism:load'] },
+{ id: 'storage', title: 'Storage', keywords: ['retention', 'engine', 'delete', 'purge', 'space', 'form data'],
+quick: ['Look at **Tag logging status**: every tag you need must say Logging.', 'Press **Request persistent storage** before a long test, or the browser may clear the data.', 'Set **Keep data for** to more days than the job lasts, then press **Apply retention**.', 'Save a backup every day under Export & restore.', 'Old demo data? Set **Purge which tags** and a date, then **Purge**.'],
+inputs: ['Log form data~hist_f_logform~~off~Records the results of the form and of the running simulator. For training only: mixed with a real well it confuses.', 'Keep data for~hist_f_days~~30~Days. Older data are deleted. 0 keeps them for ever.', 'Downsample raw data older than~hist_f_dsdays~~7~Days. After that one mean per minute is kept. Give 30 or more for a long build-up.',
+'Max raw rows~hist_f_maxrows~~5,000,000~The oldest rows are turned into minutes first when there are more. At least 1,000, or 0 for no limit.', 'Storage engine~hist_f_engine~~Automatic~Change it only when the page tells you to. Memory only loses everything on closing.',
+'Purge data older than~hist_f_pbefore~~~Everything before this moment goes.', 'Purge which tags~hist_f_ptags~~Tags on the trend~Look at the bar first: which tags are ticked?'],
+outputs: ['Historian status~The engine and what it holds.', 'Downsampled 1-min rows~Data older than the limit, as minutes.', 'Raw row cap~The lowest of your limit and that of the engine: 1,000,000 for SQLite in IndexedDB, 2,000,000 for IndexedDB, 200,000 for memory.', 'Last write~The store writes every two seconds.',
+'Idle — last sample~No new value for that time. Is the page with live values open?', 'Not applied yet~A number was typed and waits for its button.'],
+verdicts: ['✓~Retention saved~The line says how many old rows went.', '✗~must be a whole number~Correct the field that is named.', '✗~Max raw rows must be~Type 0, or 1,000 and more.', '✓~Now using~All data moved.', '✓~Engine choice~The page takes the best one by itself.', '✗~Could not switch~Nothing was lost. Leave it on Automatic.', '✓~storage granted~The browser keeps the data.', '✗~persistent storage~It may agree later. Until then save a backup every day.',
+'✓~Deleted~They are gone. Only a backup brings them back.', '✗~date first~Type the moment before which data may go.', '✗~No tags selected~Tick tags in the bar, or take All tags.', '⚠~Using~The best engine could not start; the reason stands behind it. This one works as well, with a lower limit of rows.', '⚠~not available in this session~New samples are kept apart and join the store next time.', '⚠~Memory only~Save a backup before you close.', '✗~Last write failed~The disk may be full. Save a backup, then purge.', '⚠~Switching~Wait, do not close the page.'],
+method: ['The limits are applied when you press the button, and every ten minutes while data come in.'],
+limits: ['37 tags read once a second make 1,000,000 rows in 7.5 hours. A log deadband, or a slower poll, makes them last.', 'Purge and Delete all cannot be undone.', 'The store is not part of a project file.'],
+example: { title: 'Keep a job for two months', noLoad: true, setup: ['Type 60 in **Keep data for** and press **Apply retention**.'], result: ['✓ Retention saved. The summary says: 60 days; raw kept 7 days, then 1-min rollups.'], check: READ },
+problems: ['The data of last week are only minutes~Raw data are kept for 7 days. Raise that number before a long test.', 'All data are gone~The site data of the browser were cleared. Restore the last backup.', 'It is open in two windows~One of them writes apart and joins later. Close one.', 'The limit stands but nothing happens~It waits for its button. Read the yellow line.'],
+related: ['historian:restore', 'modbus:logging'] }] } } };
+} });
+})();
+
+// ─── END 48-calc-help-t-historian ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 48-calc-help-t-metering ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // Help topics (docs/UI-PLAN.md 6.1): the rate and meter pages of daily work. Rows: topicOf() in 49-calc-help.js.
@@ -140049,6 +139895,186 @@ shots: [view('Solution GOR page', ['#sg_p']), { id: 'calc', view: 'desktop', tar
 })();
 
 // ─── END 48-calc-help-t-metering ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-help-t-modbus ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// Help topics (docs/UI-PLAN.md 6.1, 6.3): Modbus set-up, one topic per tab and one for the template box. Rows: topicOf() in 49-calc-help.js. The page names its topics with
+// data-help and its fields with fid() in 62-modbus-page.js; tests/help-topics.test.js and tests/help-livedata.test.js compare both with the page.
+(function () {
+'use strict';
+var G = (typeof window !== 'undefined') ? window : globalThis;
+G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
+G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
+G.WTS_helpContent.factories.push({ group: 't-modbus', routes: ['modbus'], build: function () {
+function flow(n) { return { kind: 'flow', name: n }; }
+var READ = { kind: 'manual', reason: 'the device answers a moment later: tests/help-livedata.test.js presses the buttons and reads the numbers' };
+return { guides: { modbus: { route: 'modbus', reviewed: 'v6.6', reviewedSrc: 'fa31e1c0', units: 'field',
+notice: 'Every tag reads in its own unit. A linked tag is turned into the units of the app. Limits, deadbands and stored data stay in the unit of the tag.',
+keywords: ['PLC', 'RTU', 'register', 'tag', 'bridge', 'RS-485', 'gateway', 'polling', 'scaling', 'word order', 'gas base', 'flat-line', 'totals', 'import', 'export'],
+purpose: 'Reads a PLC, RTU or flow computer over Modbus and gives every register a name, a unit, limits and a place in the app.',
+notDocumented: [{ pattern: '^wts_t_', why: 'the tabs' }, { pattern: '^mbc_(add|imp|go|state|more|wellos)$', why: 'menus and buttons of the bar, explained as results of Devices' }],
+boldExempt: ['Enter', 'Esc', 'Windows protected your PC', 'More info', 'Run anyway', 'Undo'],
+refs: [{ std: 'Modbus Application Protocol Specification V1.1b3', note: 'tables, function codes, exceptions' }, { std: 'ANSI/ISA-18.2', note: 'alarm limits and deadband' }],
+related: ['wellos', 'historian'],
+shots: [
+{ id: 'view', view: 'both', alt: 'Modbus Configuration with no devices', caption: 'The page as it opens', callouts: [{ sel: '#mbc_root [data-act="demo"]', n: 1 }] },
+{ id: 'devs', view: 'desktop', target: '#mbc_devs', alt: 'Virtual slave device row and status', caption: 'Devices after the demo', setup: [{ action: 'modbusSimDemo' }], callouts: [{ sel: '#mbc_devs tr[data-row="dev"]', n: 2 }] },
+{ id: 'sum', view: 'desktop', target: '#mbc_res .rbox', alt: 'Demo configuration summary', caption: 'Configuration summary', setup: [{ action: 'modbusSimDemo' }, { click: '#wts_t_modbus_write' }], callouts: [{ sel: '#mbc_res .rbox-title', n: 3 }] }],
+topics: [
+{ id: 'devices', title: 'Devices', alias: ['io', 'modbus'], keywords: ['host', 'IP address', 'port 502', 'unit id', 'poll', 'timeout', 'import', 'export', 'clear'],
+quick: ['No hardware? Press **Demo device**, then **▶ Start live values**. 37 tags read at once.',
+'Your own PLC: press **Another device**, or **+ Add device** when one is there. Set **Transport** first.',
+'Type **Host / IP**, **Port** and **Unit id** from the sheet of the PLC engineer.',
+'Add its registers under **Tags**. A device without a tag is not read.',
+'Come back and press **Test** in its row. **Status** must say OK with the number of tags.',
+'Press **▶ Start live values**, then **Mini WellOS →** to see them.'],
+inputs: ['Name~mbc_d_name_1~~Device 1~Any name you know it by. It stands in alarms, in the log and in the Historian.',
+'Transport~mbc_d_transport_1~~Built-in simulator~In a browser take the WebSocket bridge. In the iPhone or iPad app take iOS native. Web Serial is for a cable to RS-485.',
+'Host / IP~mbc_d_host_1~~~Address of the PLC on the site network, such as 192.168.1.10. Not the address of the bridge PC.',
+'Port~mbc_d_port_1~~502~Nearly always 502. A gateway may use another one: ask who set it up.',
+'Bridge URL~mbc_d_url_1~~ws://127.0.0.1:8502~Where the bridge program runs. Leave it when the bridge is on this PC. For another PC use its IP address, not its name.',
+'Baud~mbc_d_baud_1~~19200~Speed of the RS-485 line. It must be the same on all devices of the line.',
+'Parity~mbc_d_parity_1~~8E1 (even)~From the device sheet. Wrong parity gives no answer at all.', 'Stop bits~mbc_d_stopBits_1~~1 stop bit~Two are common when there is no parity.',
+'Unit id~mbc_d_unit_1~~1~Slave address, 0 to 255. Behind a gateway it is the RS-485 address of the instrument. A wrong one gives a timeout.',
+'On~mbc_d_enabled_1~~ticked~Take the tick away for a device that is not on site. It is not read then and gives no alarm.',
+'Poll~mbc_d_pollMs_1~~1000 ms~Time between two readings, 100 ms to 60 s. One second is enough for a well test. Faster fills the Historian and loads the PLC.',
+'Timeout~mbc_d_timeoutMs_1~~1000 ms~How long to wait for an answer, 50 to 30,000 ms. Raise it for radio or a satellite line.',
+'Retries~mbc_d_retries_1~~1~Asked again this often before the device counts as failed, 0 to 5.',
+'Byte / word order~mbc_d_order_1~~ABCD~How 32-bit numbers are packed. Many PLCs send the low word first: CDAB. A wrong one gives absurd values, not an error.',
+'Max gap~mbc_d_maxGap_1~~4~Unused registers read along to save questions, 0 to 100. Set 0 when the PLC refuses addresses that do not exist.'],
+outputs: ['Status~Idle, testing, connecting, online, partial or error, with the time of the last answer or the reason. Partial: some registers are refused.',
+'OK — 37 tags in 7 block read(s)~The answer to Test: all tags came, neighbours together in one question.',
+'Live values button~Starts the readings, for this page and for the Historian. Leaving the page stops them, unless Mini WellOS shows Modbus data.',
+'State button~Beside it while values run: pause, one reading now, units of the live column, reset of the totals.',
+'Import ▾~A configuration takes the place of the present one. A tag list is added to it.', 'More ▾~Saves the whole set-up or the tag list as a file, takes a template back, clears everything. Clear asks first and can be undone.',
+'Bridge line~With a bridge device: whether the bridge was found, and the button Check bridge.'],
+verdicts: ['✓~Demo device loaded~Press ▶ Start live values to read it.', '✓~Imported~Look at the marks on the tabs: they show rows that need a correction.', '✗~Not valid JSON~This is not a set-up file. Take the one made by Export configuration.',
+'✗~CSV~The list needs at least the columns name and address. Export one to see the layout.', '⚠~host / IP address is required~Type the address of the PLC in that row.', '⚠~bridge URL must start with~Write it as ws://address:port. The field went back to this PC.',
+'⚠~RTU unit id must be~On a serial line the address goes from 1 to 247.'],
+method: ['Registers that lie close together are read in one question. A device that fails is tried again after 1 second, then after 2, 4 and so on, at most 30.',
+'A value is stale after three missed readings, or after one reading time and all retries if that is longer.'],
+limits: ['At most 32 devices and 2,000 tags.', 'Values run while this page or Mini WellOS is open. The app does not read in the background.', 'The set-up belongs to the well and goes along in project files.'],
+example: { title: 'The demo device', noLoad: true, setup: ['On an empty page press **Demo device**, then **Test**.'], result: ['Virtual slave, 1 device, 37 tags. The answer: OK — 37 tags in 7 block read(s).', 'With live values the wellhead reads about 3000 psig and the separator about 150 psig.'], check: READ },
+problems: ['Test says there are no tags on this device yet~Open **Tags** and add one register. Then test again.', 'No response from unit 1~Host and port answer, the instrument does not. Check the unit id, then the cable or the gateway.',
+'Cannot reach the Modbus bridge~The bridge is not running, or its address differs. Open **Bridge help** and press **Check bridge**.', 'The demo took the place of my set-up~Press **Undo** in the line at the top. The page asks before it replaces tags.',
+'The same file is not read twice~It is: choose it again. An import can also be taken back with **Undo**.'],
+related: ['modbus:tags', 'modbus:bridge', 'modbus:template'] },
+{ id: 'tags', title: 'Tags', keywords: ['register', 'address', '40001', 'float', 'word order', 'scaling', 'link', 'test read'],
+quick: ['Set **Register addressing** first: 1-based when the list of the PLC says 40001.', 'Press **+ Add tag**. Type the name, then **Register table**, **Address** and **Data type** from the register list.',
+'Type the unit the register really has. Pick the place in the app under **Link to app variable**.', 'Press **Test read**. **Live value** shows the raw number and what became of it.',
+'The number is absurd? Open **Word order and scaling** and try CDAB.', 'Repeat for each register. A ⚠ on the tab means one row needs a correction.'],
+inputs: ['Register addressing~mbc_base~~0-based~The count of the register list. In 1-based, 40001 is the first holding register. The addresses in the table are turned over for you.',
+'Tag~mbc_t_name_1~~TAG_1~Short, without spaces, each name once. The Historian stores under this name: a new name starts a new record.',
+'Device~mbc_t_device_1~~~Which device holds the register. The column stands only with more than one device.',
+'Register table~mbc_t_table_1~~Holding register (4x)~Holding is 4x, input 3x, discrete input 1x, coil 0x. The wrong table gives exception 02 or a zero.',
+'Address~mbc_t_address_1~~0~Counted as set above the table. One off is the most common mistake: the value then belongs to the neighbour.',
+'Data type~mbc_t_type_1~~FLOAT32~From the register list. A 32-bit number takes two registers, a 64-bit one four. INT16 cannot be negative when read as UINT16: it shows 65,000 and more.',
+'Units~mbc_t_unit_1~~~What the PLC sends: psig, psia, bar, °C, MMSCFD, inH2O. bar and kPa count as gauge, write bara or kPa(a) for absolute.',
+'Link to app variable~mbc_t_link_1~~— not linked —~The tile, the picture and the PRiSM pressure that this tag feeds. Without a link it is still read, stored and shown in the Viewer.',
+'Word order~mbc_t_order_1~~Device default~Only when this register differs from the rest of the device.',
+'Scaling~mbc_t_scale_mode_1~~None~None when the register holds the value itself. Raw → Eng for counts such as 0 to 10,000. Gain / offset for tenths: gain 0.1.',
+'Raw min~mbc_t_scale_rawMin_1~~0~Count at the low end, often 0 or 4,000.', 'Raw max~mbc_t_scale_rawMax_1~~65535~Count at the high end. It must differ from the low one.', 'Eng min~mbc_t_scale_engMin_1~~0~Value at the low count, usually the low end of the transmitter.',
+'Eng max~mbc_t_scale_engMax_1~~100~Value at the high count: the span on the plate of the transmitter. A wrong span reads wrong by the same share everywhere.',
+'Gain~mbc_t_scale_gain_1~~1~The raw number is multiplied by it. 0 is refused.', 'Offset~mbc_t_scale_offset_1~~0~Added after the gain.'],
+outputs: ['Live value~Last reading in the unit of the tag, green when good. After Test read: raw number, value, and the value in the unit of the app in brackets.', 'Σ~Volume of a rate tag, added up since the last reset. It stays on this device.',
+'stale · bad~Stale is too old, bad has no valid answer. Rest the pointer on it for the reason.', '✕~Deletes the tag. Undo brings it back.'],
+verdicts: ['✓~tag(s)~The rows stand in the table, below the ones you had.', '⚠~address~The number does not exist in this way of counting. Check Register addressing.', '⚠~linear scaling needs~Give the two raw counts different values.', '⚠~gain must not be 0~Type the factor, 1 for no change.',
+'⚠~cannot be converted~The unit does not fit the linked variable, such as °C on a pressure. Correct the unit or the link.', '⚠~duplicate tag name~Give each tag its own name.', '⚠~more, see Test & write~The whole list stands there under the summary.'],
+method: ['Value = raw number, or a line through the two points, or raw × gain + offset. Then the unit is turned into the one of the linked variable.',
+'A register that gives no number, such as a sensor fault, is bad and never shown as a value.'],
+limits: ['Text registers are not read.', 'An absolute pressure is taken to gauge with 14.696 psi, whatever the site pressure is.', 'Two tags may point at one variable: the good one counts.'],
+example: { title: 'What a wrong word order looks like', noLoad: true, setup: ['Demo device, **Tags**, the row SEP_P. It is packed as CDAB.', 'Press **Test read**, set **Word order** to ABCD, press it again.'], result: ['With CDAB: about 150 psig. With ABCD: a number that makes no sense, such as -8e+24, and still no error.', 'Set it back to CDAB.'], check: READ },
+problems: ['The value is ten or a thousand times off~The register holds tenths or counts. Set **Scaling**.', 'The value is that of another instrument~The address is one off. Change **Register addressing**, not every address.', 'Exception 02~The PLC has no such register. Check table and address, and set **Max gap** of the device to 0.',
+'The tile stays empty~The tag has no link, or its unit does not fit. Look for the ⚠ under the table.', 'I have a hundred tags~Export one with **Export tags (.csv)** under More, fill the list in a spreadsheet and import it.'],
+related: ['modbus:devices', 'modbus:alarms', 'modbus:logging'] },
+{ id: 'alarms', title: 'Alarm limits', keywords: ['HI', 'HIHI', 'LO', 'LOLO', 'deadband', 'flat-line', 'stuck gauge'],
+quick: ['Open **Alarm limits** and find the tag at the left.', 'Type **HI** for the first warning and **HIHI** for the value where somebody must act. Leave the rest empty.', 'Give **LO** and **LOLO** where low is dangerous, such as the heater outlet.',
+'Type a **Deadband** of about 1 % of the reading, so that the alarm does not come and go.', 'Watch them under Alarms in [[wellos]].'],
+inputs: ['LOLO~mbc_t_alarm_lolo_1~~~Red at or below this value. In the unit of the tag, as all limits here.', 'LO~mbc_t_alarm_lo_1~~~Amber at or below this value. Must be above LOLO.', 'HI~mbc_t_alarm_hi_1~~~Amber at or above this value. For a pressure stay below the set point of the pilot.',
+'HIHI~mbc_t_alarm_hihi_1~~~Red at or above this value. Keep it under the working pressure of the weakest item.',
+'Deadband~mbc_t_deadband_1~~0~The alarm ends only after the value came back by this much. It also holds the shown value still for smaller changes.',
+'Flat-line time~mbc_t_flatS_1~~0 = off~Seconds without a change until FLAT is raised. 600 finds a frozen gauge. Not for a value that may rest, such as a shut choke.', 'Flat-line band~mbc_t_flatBand_1~~0~Change that still counts as no change. Take the noise of the gauge, 0 finds only a truly frozen one.'],
+outputs: ['Alarm in Mini WellOS~Tag, level, value and limit, with the time it came. It stays until it is acknowledged, also after the value is back.'],
+verdicts: ['⚠~LOLO ≤ LO~The four limits are out of order. HI must be above LO, HIHI not below HI.'],
+method: ['A limit is checked at each reading. HI goes when the value is below HI less the deadband.', 'FLAT compares the highest and the lowest reading of the time you gave. A bad or stale reading starts it again.'],
+limits: ['Alarms are for eyes only. They shut nothing in and send no message.', 'They work while this page or Mini WellOS is open.', 'A two-state tag has no limits. An ESD valve that shuts is shown by itself.'],
+example: { title: 'Limits in the wrong order', noLoad: true, setup: ['Demo device, **Alarm limits**, first row: WHP with **HI** 3300 and **HIHI** 3500.', 'Type 3200 in **HIHI**.'], result: ['A line with ⚠ under the table names WHP and the right order of the four limits. The tab **Tags** has a ⚠ too.', 'With 3500 both marks go.'], check: flow('limits') },
+problems: ['The alarm comes and goes all the time~The value sits on the limit. Raise **Deadband**.', 'FLAT on a healthy gauge~The band is wider than its movement, or the time is too short.', 'No alarm although the value is over the limit~The limit is in the unit of the tag, not of the app. For a gauge in bar type bar.',
+'A deadband below 0 is not taken~The field says so and keeps the value of before.'],
+related: ['wellos:alarms', 'modbus:tags'] },
+{ id: 'logging', title: 'What the Historian records', keywords: ['record', 'log', 'historian', 'gas base', 'standard conditions', 'description'],
+quick: ['Open **Logging**. Every tag is ticked under **Log**: leave it for all you may need later.', 'Take the tick away for commands and set points.', 'For a steady gauge type a **Log deadband** of its noise, so that the store stays small.',
+'For a gas rate pick the **Gas base** of the flow computer.', 'Press **▶ Start live values**. Recording starts with the first reading.'],
+inputs: ['Log~mbc_t_log_1~~ticked~Without the tick the tag is shown but not stored. What was not stored cannot be brought back.',
+'Log deadband~mbc_t_logDeadband_1~~0~Only a change of at least this much is stored, in the unit of the tag. 0 stores every reading. An unchanged value is stored every 30 minutes anyway.',
+'Log min~mbc_t_logMinMs_1~~0~Shortest time between two stored readings, up to one hour. 5000 for a temperature is plenty.',
+'Gas base~mbc_t_gasBase_1~~Not named~Standard conditions of a gas rate or volume in the PLC. The value is then turned to those of the app. From 15 °C to 60 °F it moves by about 0.2 %.',
+'Description~mbc_t_desc_1~~~Where the gauge sits, in your words. It stands under the name in the Viewer.'],
+outputs: ['Tag logging status~On the page [[historian]] under Storage: how many samples each tag has, and when the last one came.'],
+verdicts: ['⚠~gas base applies~This tag is no gas rate or gas volume. Set Gas base back to Not named.'],
+method: ['At one reading a second a tag gives 86,400 samples a day. A change of good, stale or bad is always stored.'],
+limits: ['Recording runs only while live values run here or in Mini WellOS. A closed page leaves a gap.', 'Raw values are kept as read. A limit or a gas base you set later does not change what is stored.'],
+example: { title: 'How much a deadband saves', noLoad: true, setup: ['A wellhead gauge that moves by less than 0.5 psi, read once a second for a day.'], result: ['With **Log deadband** 0: 86,400 samples. With 1: 48, one every 30 minutes.', 'As soon as the well moves by 1 psi, every such step is stored.'], check: READ },
+problems: ['The tag is missing in the Historian~Was **Log** ticked, and did live values run? Look there under Storage.', 'The rate differs a little from the flow computer~The standard conditions differ. Pick its **Gas base**.', 'A build-up has too few points~The log deadband is too wide. Use 0 for a downhole gauge.'],
+related: ['historian', 'modbus:tags'] },
+{ id: 'write', title: 'Test & write', alias: ['writes', 'summary'], keywords: ['write', 'coil', 'set point', 'read-only', 'summary', 'exception'],
+quick: ['Read the **Configuration summary** first. It must end with a green line.', 'To write, tick **Enable writes (FC05 / 06 / 15 / 16)** and confirm.', 'Choose the **Tag to write**. Only coils and holding registers stand in the list.',
+'Type the value in the unit of the tag, press **Write…** and read the question before you agree.', 'Look at the live value: the device decides what it does with it. Then take the tick away.'],
+inputs: ['Enable writes~mbc_writes~~off~A lock for the whole page. Leave it off when you only want to read. The bridge has its own lock as well.', 'Tag to write~mbc_wtag_sel~~~Name, table and address. For a coil 1 is on, 0 is off.', 'Value~mbc_wval~~~In engineering units. The scaling of the tag is turned round before it is sent.'],
+outputs: ['App variables linked~How many places in the app have a tag. The rest shows a dash.', 'Addressing · Writes · Polling~The settings as they count now. Compare them with the register list before you leave site.', 'The table~Every tag with table, address, type, unit and link. It goes into the report.'],
+verdicts: ['✓~Configuration is valid~Every row passed the checks. It does not say that the addresses are the right ones: press Test read.', '⚠~configuration issue~The lines under it name the tag and what to correct. The row has a red ground.', '✗~Writes are disabled~Tick Enable writes first.', '✗~Choose a writable tag~Pick a tag and type a number.',
+'✓~Wrote~The device took the value. Check the live value.', '✗~Modbus exception~The device refused. Exception 01 through a bridge: the bridge is read-only.'],
+method: ['A coil is written with function 05 or 15, a register with 06 or 16. Each press sends one value.'],
+limits: ['Not for shutting in a well: an ESD needs a hard-wired system.', 'Nothing is written without a press and a question.'],
+example: { title: 'A set point of the demo device', noLoad: true, setup: ['Demo device. Tick the lock and take SEP_P_SP, value 155.', 'Press **Write…** and agree.'], result: ['✓ Wrote 155 to SEP_P_SP.', 'Without the tick: Writes are disabled.'], check: READ },
+problems: ['The value jumps back~The program of the PLC writes over it. Ask for the right register.', 'Exception 01~Run the bridge installer again and allow writes there too.', 'My tag is not in the list~Input registers and discrete inputs can only be read.'],
+related: ['modbus:bridge', 'modbus:tags'] },
+{ id: 'sim', title: 'Demo device', keywords: ['demo', 'virtual slave', 'simulator', 'training', 'register map'],
+quick: ['Press **Demo device** on Devices, or under **+ Add ▾**.', 'Press **▶ Start live values** and open [[wellos]].', 'Back here, set **Value source** to Manual sliders.', 'Move **Wellhead pressure (WHP)** over 3300: an alarm comes up in Mini WellOS.', 'Set **Value source** back to the simulator model when you are done.'],
+inputs: ['Value source~mbc_s_source~~Well Test Simulator model~The model with the inputs of the page Well Test Simulator, waves for testing trends, or the sliders below.', 'Simulation speed~mbc_s_speed~~1×~How fast the model runs. Tanks fill 60 times faster at 60×.',
+'Wellhead pressure~mbc_s_whp~~3000 psig~The sliders count only with Manual sliders. HI of the demo tag is 3300, HIHI 3500.', 'Separator pressure~mbc_s_sep_p~~150 psig~Limits of the demo tag: 120, 165 and 180.', 'Gas rate~mbc_s_gas_rate~~10 MMSCFD~Moves GOR and the gas volume.', 'Oil rate~mbc_s_oil_rate~~1000 STB/d~Moves GOR and water cut.',
+'Water rate~mbc_s_water_rate~~200 BPD~Moves the water cut: 16.7 % at these values.', 'Surge tank level~mbc_s_surge_lvl_a~~35 %~Compartment A. HI is 70, HIHI 90.', 'Gauge tank level~mbc_s_gauge_lvl_a~~30 %~T-301A. HI is 90, HIHI 97.', 'Separator liquid level~mbc_s_sep_liq_lvl~~56.2 %~HI is 75, HIHI 85.', 'ESD valve SDV-101 open~mbc_s_esd~~ticked~Without the tick the valve is shut and Mini WellOS shows it.'],
+outputs: ['Virtual slave register map~Name, table, address, type and unit of all demo registers: a pattern for your own list.', 'Surge tank demo device~Stands here with the demo of the template: its readings, **Trip ESD (demo)** and **Reset ESD (demo)**.'],
+verdicts: [], method: ['The device answers real Modbus questions inside the app, so every step of a site set-up can be tried: types, word order, scaling and errors.', 'The bottom-hole pressure of the demo is the wellhead pressure plus 2,400 psi. It is no calculation.'],
+limits: ['The values are made up. Clear the Historian of them before a real test, or work in another well.', 'The sliders are kept with the well and go along in a project file.'],
+example: { title: 'An alarm on purpose', noLoad: true, setup: ['Demo device with live values, **Manual sliders**, wellhead at 3520.'], result: ['The live value reads 3520.0 psig, over the HIHI of 3500. Mini WellOS shows WHP in red.'], check: READ },
+problems: ['The sliders are grey~Set **Value source** to Manual sliders.', 'Nothing moves~Press **▶ Start live values**, or open Mini WellOS with Modbus data.', 'The tags of the demo are still there with my PLC~Delete the demo device: its tags go with it.'],
+related: ['wellos', 'wts'] },
+{ id: 'bridge', title: 'Bridge help', alias: ['setup'], keywords: ['installer', 'bridge', 'allow-list', 'firewall', 'RS-485', 'iPhone', 'SmartScreen'],
+quick: ['In the iPhone or iPad app you need no bridge: take the native transport and skip this page.', 'On a PC pick **Windows**, **macOS** or **Linux** and install the bridge as the first step says.', 'Press **Check bridge**. A green line with the version must come.',
+'On Devices set the transport to the WebSocket bridge, with the address of the PLC.', 'Press **Test** in the row of the device.'],
+inputs: ['Extra targets~mbc_g_extra~~~Only for the installer made here, and only without the tick below: more addresses the bridge may reach, such as 10.0.0.0/24:502.', 'Allow any device IP / port~mbc_g_anyIp~~ticked~Take it away on a network with other plants. The bridge then reaches only the listed devices.',
+'Start the bridge automatically at login~mbc_g_autostart~~ticked~Leave it on for a test of several days: the PC may restart.', 'Allow Modbus writes through the bridge~mbc_g_writes~~off~Only when you must write set points. Reading works without it.'],
+outputs: ['Targets~The addresses the bridge may reach. With the first tick: any device.', 'Command boxes~The line to paste, with a button that copies it.'],
+verdicts: ['✓~Any device IP / port~The bridge listens on this PC only and reads any device from it.', '✓~is running at~The bridge answers. Go on with Test on Devices.', '⚠~is running at~It answers, but read the lines under it.', '✗~NOT in the allow-list~Run the installer again with that device, or with any device.',
+'✗~No bridge answered~Start the bridge or install it. The port must be the one in the Bridge URL.', '✗~Something answered~Another program uses the port, or the bridge is very old. Install it again.', '✗~refused~Open the app from {{site}} or from localhost, and use the IP address of the bridge PC.',
+'✗~No installer generated~Correct the lines under it: they name the address that cannot be used.', '✓~Downloaded~Run the file with the command below it.', '✓~:502~A device of your list, with its address. The bridge may reach it.', '✗~extra target~An address in Extra targets cannot be read. Write ip:port.'],
+method: ['A browser cannot speak Modbus itself. The bridge is a small program that listens on this PC and passes the questions on to the PLC.', 'An RS-485 line needs no bridge: with a USB adapter the browser reads the port itself.'],
+limits: ['The bridge is read-only until writes are allowed at its installation.', 'The PC must reach the PLC: same network, and no firewall on port 502.'],
+example: { title: 'A bridge for one PLC only', noLoad: true, setup: ['One device named Skid PLC with the WebSocket bridge, host 192.168.1.10, port 502.', 'Open **Advanced / manual setup** and take the tick **Allow any device IP / port** away.'], result: ['The list shows ✓ Skid PLC — 192.168.1.10:502.', '**⬇ Generate installer for my devices** makes a file for that one address.'], check: flow('bridge') },
+problems: ['Windows warns about the installer~The file has no paid signature yet. Check that it came from the link here, then press More info and Run anyway.', 'The browser asks for access to devices on the local network~Allow it. Without it the page cannot reach the bridge.', 'Timeouts although the bridge runs~Check unit id, address and firewall. Ping the PLC from the same PC.',
+'The port 8502 is taken~Install with another port and change the Bridge URL of the devices.'],
+related: ['modbus:devices', 'modbus:write'] },
+{ id: 'template', title: 'Template', keywords: ['surge tank', 'gauge tank', 'gas skid', 'orifice', 'ready made'],
+quick: ['Press **Template** on an empty page, or “From a template…” under **+ Add ▾**.', 'Choose the **Template**: with gauge tank and gas skid, or the surge tank alone.', 'Type the **Host / IP address**. To try it first take the demo device as **Connection**.',
+'Look at the list of tags that will be added.', 'Press **Add and show in Mini WellOS →**. The spread stands there with its readings.'],
+inputs: ['Template~mbc_p_key~~Surge tank with gauge tank and low gas skid~The large one has 13 tags and works out volumes and gas rate. Surge tank has six readings and nothing worked out.', 'Connection~mbc_p_transport~~WebSocket bridge~The demo device exists for the large template only.', 'Host / IP address~mbc_p_host~~~Of the PLC of the spread. The small template fills in 192.168.1.210.', 'Port~mbc_p_port~~502~As on Devices.', 'Unit id~mbc_p_unit~~1~As on Devices.',
+'Gauge tank A factor~mbc_p_factorA~~1.67 bbl/in~Barrels per inch of level: capacity over height. 100 bbl over 60 in gives 1.67. The volumes go up and down with it.', 'Gauge tank B factor~mbc_p_factorB~~1.67 bbl/in~The same for compartment B.', 'Gauge tank height~mbc_p_heightIn~~60 in~Sets the level alarms: HI at 90 %, HIHI at 95 % of it.',
+'Orifice bore~mbc_p_bore_in~~~Of the plate in the skid, from its handle. It can be typed later in Mini WellOS under Meter.', 'Meter pipe ID~mbc_p_pipeId_in~~~Inside diameter of the meter run, not the nominal size.', 'Gas SG~mbc_p_sg~~~From the gas analysis, air = 1.',
+'Poll~mbc_p_pollMs~~1000 ms~Time between two readings.', 'Tag name prefix~mbc_p_prefix~~~Put before all names, such as ST_. Needed when a name is already used.'],
+outputs: ['✓ line~Device, number of tags and how many of them feed a place in the app.', 'Tags that will be added~Name, register, format and unit. Compare it with the register list of the skid before you press.', 'With tags of your own~The box asks: add alongside, replace the same names, or replace all. Replace all asks again.'],
+verdicts: ['✓~1 device~Ready to add.', '✗~is required~Type the address of the PLC, or take the demo device.', '✗~already in use~Type a tag name prefix, or replace the tags with the same name.', '⚠~Not linked~Another tag feeds that variable already. Both are read, the old one stays in the tile.', '✓~tags added~Undo template takes it back while the page is open.', '✓~Template undone~Everything is as before.'],
+method: ['The large template reads 32-bit numbers with the low word first (CDAB) from 40001 to 40024. The surge tank level is a tenth of a percent, the ESD valve is coil 00001.', 'The small one reads WHP, WHT, STP, STT, STD and ANNP from 40003 on.'],
+limits: ['The register layout is fixed. For another PLC program change the tags afterwards.', 'Undo is kept only while the page stays open. Export the configuration for a lasting copy.'],
+example: { title: 'The large template on its demo device', noLoad: true, setup: ['Empty page, **Template**, **Connection**: demo device, then **Add to configuration**.'], result: ['✓ Surge tank: 1 device, 13 tags added (7 linked to app variables).', 'The device is named Surge tank spread.'], check: flow('template') },
+problems: ['The numbers are absurd~The PLC sends the high word first. Set the **Byte / word order** of the device to ABCD.', 'The gas rate stays empty~Bore, pipe ID and gas SG are missing. Type them in Mini WellOS under Meter.', 'I pressed Add with the wrong address~Correct **Host / IP** in the row of the device.'],
+related: ['wellos:meter', 'modbus:devices'] }] } } };
+} });
+})();
+
+// ─── END 48-calc-help-t-modbus ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -141053,6 +141079,122 @@ limits: ['Settings belong to the device and are not in a project file. Standard 
 })();
 
 // ─── END 48-calc-help-t-start ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-help-t-wellos ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// Help topics (docs/UI-PLAN.md 6.1, 6.3): Mini WellOS, one topic per tab and one for the Viewer. Rows: topicOf() in 49-calc-help.js. The page names its topics with data-help.
+// tests/help-topics.test.js opens every tab; tests/help-livedata.test.js reads the numbers that need an answer of the demo device.
+(function () {
+'use strict';
+var G = (typeof window !== 'undefined') ? window : globalThis;
+G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
+G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
+G.WTS_helpContent.factories.push({ group: 't-wellos', routes: ['wellos'], build: function () {
+function flow(n) { return { kind: 'flow', name: n }; }
+var READ = { kind: 'manual', reason: 'the device answers a moment later: tests/help-livedata.test.js presses the buttons and reads the numbers' };
+return { guides: { wellos: { route: 'wellos', reviewed: 'v6.6', reviewedSrc: '17f2c7e8', units: 'dual',
+keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale', 'cumulative', 'totaliser', 'flat-line', 'viewer', 'full screen', 'annulus', 'surge tank', 'orifice', 'spread'],
+purpose: 'Shows the running test on one screen: readings, picture, trends, alarms, meter and a log, from the gauges or from the simulator.',
+notDocumented: [{ pattern: '^wts_t_', why: 'the tabs' }, { pattern: '^wos_(srcb|send|more|ser|unl)$', why: 'menus, explained as results' }],
+boldExempt: ['Enter', 'Esc', 'Viewer', 'Edit layout', 'Add tile', 'Reset to default', 'Done', 'Size S', 'Apply', 'Trend', 'Pair', 'Meter', 'Gauge / bar', 'Spread', 'Generic', 'Ack', 'Alarms CSV', '■ Stop logging'],
+refs: [{ std: 'ANSI/ISA-18.2', note: 'alarm states and acknowledgement' }, { std: 'AGA Report No. 3', note: 'orifice gas rate of the meter' }],
+related: ['modbus', 'historian', 'prism', 'wts'],
+shots: [
+{ id: 'view', view: 'both', alt: 'Mini WellOS in Form data: tiles and process view', caption: 'The page as it opens', setup: [{ action: 'wellosPicture' }], callouts: [{ sel: '#wos_srcb', n: 1 }, { sel: '#wos_vt [data-view="2d"]', n: 2 }] },
+{ id: 'modbus', view: 'desktop', target: '#wos_kpis', alt: 'Tiles fed by the Modbus simulator demo', caption: 'Modbus data from the virtual slave', setup: [{ action: 'wellosDemo' }] },
+{ id: 'spread', view: 'desktop', target: '#wos_stage', alt: 'Spread view of the Surge tank template on its demo device', caption: 'The Spread view', setup: [{ action: 'wellosSpread' }] }],
+topics: [
+{ id: 'live', title: 'Live', alias: ['source', 'wellos'], keywords: ['form data', 'Modbus data', 'tiles', 'picture', '3D', 'P&ID', 'speed', 'pause'],
+quick: ['Press the button with the dot at the right. **Modbus data** is the real well, **Form data** is the simulator to learn with.', 'No tags yet? The line that comes up offers a template, the set-up page and a **Demo device**.', 'Read the tiles from left to right. A dot of colour or a word such as HI needs a look.',
+'Choose the picture: **3D** or **2D**. **View ▾** has zoom and more pictures.', 'Look at the alarms and the volumes at the right.', 'Open **Trends** when a tile moves in a way you do not expect.'],
+inputs: ['Data~~~Form data~The page remembers the choice. With Modbus data it reads the devices as soon as it opens, and the Historian records the tags.', 'Speed~~~1×~Form data only. Tanks fill 60 times faster at 60×.',
+'Pause polling~~~~Stops the readings of all pages. The values turn stale and the volumes stand still.', 'Picture~~~3D~3D is the model of the spread, 2D its flow sheet. With the surge tank template there is Spread as well. 2D comes by itself where 3D cannot run.',
+'Change the conditions →~~~~Form data takes its well from [[wts]]. Change pressure, choke or rates there.'],
+outputs: ['Tiles~[[glossary#fwhp|WHP]], separator, rates, [[glossary#gor|GOR]] and water cut. In Modbus data only linked readings have a tile. The line at the left is green when good. Amber is stale or near a limit, red is bad or over it.',
+'GOR (sep)~Gas rate over oil rate, both from the tiles. It jumps when the oil dumps in batches: look at the trend.', 'Tank gas, total GOR~Gas that leaves the surge tank, added to the separator gas. Needs the meter under Meter, or the flow of the simulator page.',
+'Surge tank and annulus tiles~STP pressure, STT temperature, STD differential, ANNP annulus: only while their tags are linked.', 'Tiles of a spread~With the large template: choke, surge tank, volumes of the gauge tank, fill rate, skid gas and ESD valve.',
+'Cumulative volumes~Oil, gas and water added up from the rates since the last reset. A stale or bad reading is not counted; the line under it says how much time is missing.', 'Send to ▾~Gives a pressure to [[prism]]. See Logging.', 'More ▾~Files of alarms and log, reset of the volumes, ways to the Historian and the set-up.'],
+verdicts: ['⚠~not linked~Press the button in that line. The tile comes at once.'],
+method: ['A reading is good while it is fresh. After three missed polls it is stale. A timeout, a refused register or a unit that does not fit makes it bad.', 'In Modbus data the pictures show linked readings only. The rest is grey and reads a dash.'],
+limits: ['A picture for the eye, not a safety system. ESD and pilots work without it.', 'Values run while this page or the Modbus page is open.', 'The volumes are kept on this device, not in the project file.'],
+example: { title: 'The page as it opens', noLoad: true, setup: ['**Form data**, speed 1×, nothing changed on [[wts]].'], result: ['Wellhead {{3000|pressureG}}, separator about {{150|pressureG}}, water cut 16.7 %.', 'GOR about {{10000|gor}}: 10 million cubic feet of gas with 1,000 barrels of oil a day.'], check: flow('live') },
+problems: ['A tile shows a dash~The value cannot be worked out, or its tag has no valid reading. **All values** names the reason.', 'The picture stays empty~3D needs the graphics of the device. Take **2D**.', 'The rate reads well, the volume too low~There were gaps. The grey line under the volume counts them.', 'The values stand still~Look at the button at the top: paused, or the device is in error.'],
+related: ['wellos:viewer', 'modbus:devices'] },
+{ id: 'trends', title: 'Trends', keywords: ['chart', 'window', 'lines', 'history'],
+quick: ['Open **Trends**. Choose the window: **5 min** for a choke change, **2 h** for stability.', 'Press **Lines** and tick up to six readings.', 'Every line has its own lane. The two small numbers are its highest and lowest value in the window.',
+'Look for a level that climbs while its valve is open, or a pressure that saws.', 'Press **Historian →** for anything older. Lines and window go along.'],
+inputs: ['Time window~~~30 min~5 min, 30 min, 2 h or 12 h. PRiSM takes the same window.', 'Lines~~~WHP, separator pressure, gas, oil~Six at most. The seventh is refused with a word: take one off first.'],
+outputs: ['Lane~Name and last value stand at the left. A gap in the line is a time without a valid reading.', 'no data in window~Nothing came in that time, or the tag is not linked.'],
+verdicts: [], method: ['The page keeps what it read itself: fine for the last minutes, every 10 seconds for up to 12 hours.', 'Each lane is drawn from its lowest to its highest value. A flat line can so look lively: read the two numbers.'],
+limits: ['The chart starts new when the page is left in Form data, or when nothing reads the devices any more. The [[historian]] keeps everything.'],
+example: { title: 'Four lines to begin with', noLoad: true, setup: ['Open **Trends** without a change.'], result: ['Four lanes: wellhead pressure, separator pressure, gas rate and oil rate over 30 min. The button reads “Lines 4 ▾”.'], check: flow('trends') },
+problems: ['A line looks wild though the well is steady~Its lane is stretched to a tiny range. Compare its two numbers.', 'I need two lines on one scale~Take **Historian →** and choose the layout with one axis per unit.', 'The trend is empty after a reload~It only lives in the page. The Historian has the record.'],
+related: ['historian:trend', 'wellos:live'] },
+{ id: 'meter', title: 'Meter', keywords: ['orifice', 'bore', 'beta', 'gas rate', 'AGA-3', 'gauge tank', 'skid', 'surge tank gas'],
+quick: ['The tab stands there with a surge tank template, or with a linked surge tank differential (STD).', 'Read the bore from the handle of the plate, the inside diameter from the meter tag. Type both.', 'Type the **Gas SG** of the last analysis.', 'Look at β under the fields. It should lie between 0.2 and 0.7.',
+'Press **Save meter entry**, or **Save orifice entry**. The rate stands beside it at once.', 'Changed the plate? Save the new bore at that moment: it counts from now on.'],
+inputs: ['Orifice bore~sp_bore~L~~The skid. The rate goes nearly with the square of it: 1.625 typed for 1.500 reads 19 % high.', 'Meter pipe ID~sp_pipe~L~~Inside, not nominal. The outside diameter of the pipe reads 1.5 % low here.',
+'Gas SG~sp_sg~~~Air = 1, from the analysis: 0.8 in place of 0.7 reads 6 % less gas.', 'SG basis~sp_sgb~~Ideal~Ideal is the molar mass over that of air. Real gravity when the laboratory says so. The difference is about 0.1 %.', 'Pseudo-criticals~sp_pc~~Sutton~The way to the Z factor. Standing moves the rate by 0.1 % here.',
+'Base temperature~sp_tb~~Units menu~Only when this meter has other standard conditions than the app. {{68|temperature}} reads 1.6 % more than {{60|temperature}}.', 'Base pressure~sp_pb~~Units menu~As above. {{14.65|pressureBase|2}} in place of {{14.73|pressureBase|2}} reads 0.5 % more.',
+'Atmosphere override~sp_patm~~site setting~For a high site. {{12.2|pressureBase|1}} in place of {{14.7|pressureBase|1}} reads 0.8 % less at {{150|pressureG}}.', 'Note~sp_note~~~Such as plate changed, or the initials. It stands in the list of entries.',
+'Compartment A factor~sp_fa~~1.67~Barrels per inch: capacity over height. A tank of 100 barrels and 60 inches gives 1.67.', 'Compartment B factor~sp_fb~~1.67~The same for the other half.', 'Tank height~sp_h~~{{60|lengthCm}}~Inside height that the level counts from.',
+'Orifice bore d~wos_orf_d~L~~The surge tank gas line, with the small template. Read it from the handle of the plate.', 'Meter run / pipe ID D~wos_orf_D~L~~Inside diameter of that line. A 2 inch schedule 40 run has {{2.067|lengthSmall|3}}.', 'Gas SG~wos_orf_sg~~0.65~Tank gas is heavier than separator gas: often 0.8 to 1.0. Empty counts as 0.65.', 'Atmospheric pressure~wos_orf_pa~~site setting~Local pressure, not the one at sea level of a weather report.'],
+outputs: ['Gas rate~Rate at standard conditions, new with each poll. The three buttons change how it is written: **scf/d**, **Mscf/d** or **MMscf/d**.', 'β~Bore over pipe diameter.', 'Cumulative gas~Added up since the entry or the last reset, with the time it covers. Longer gaps are left out.',
+'Gauge tank~Level times factor. The fill rate is the slope of the last 5 minutes. It stays a dash until the level rises by more than it shakes.', 'Meter entries~What was saved and when, the last ten. It is the proof for a plate change.', 'Not saved yet~A value was typed and does not count yet. It is also named when you leave the page.'],
+verdicts: ['✗~bore must be smaller than the pipe~The two are swapped, or one of them is wrong.', '⚠~outside 0.10–0.75~The plate does not suit the run: outside this range the standard gives no value.', '✗~must be larger than the orifice bore~Swap the two values.', '✗~must be 0.55–2.0~Gravity with air = 1. Do not type a molar mass.', '✗~orifice bore must be~Type the diameter of the hole, not of the plate.',
+'✗~AGA-3 needs 0.10–0.75~The skid does not take this pair. Correct bore or pipe.', '⚠~AGA-3 needs 0.10–0.75~The rate is shown, but do not report it. Change the plate.', '✗~pipe ID must be~Type the inside diameter in the unit beside the field.', '✗~must be 4–16~Type an absolute pressure, about 14.7 at sea level.', '✗~must be above 0~Factor and height need a number.', '✗~Enter the orifice bore and the meter run~Both fields are empty.', '✗~Enter numbers only~One field holds text.',
+'✓~entry saved~It counts from this minute. Earlier rates stay as they were.', '✓~factors saved~The volumes follow at once.', '✓~reset to zero~Note the time in the job log.', '✓~entry removed~There is no surge tank gas rate until you save a new one.', '⚠~No orifice plate~Type bore, pipe and gravity, then save.', '⚠~Enter the orifice bore and the meter run~Type both and save.', '⚠~(STD) is not linked~Link the differential under Tags of [[modbus]], or apply the template.',
+'⚠~No rate~The line names the reading that is missing or bad. Look at its tag.', '✓~No flow~The differential is zero: the line is shut, or the transmitter is equalised.', '⚠~not from~Pressure or temperature come from another device. Check the links.', '⚠~not found~A tag of the template was renamed or deleted. Apply the template again.'],
+method: ['Gas rate after AGA Report No. 3 with flange taps, from differential, static pressure and temperature. k is 1.3, the viscosity 0.011 cP.', 'Twice the differential gives 1.41 times the rate. An absolute static pressure whose tag says gauge reads 5 % high at {{150|pressureG}}.'],
+limits: ['A screening estimate, not for custody transfer. Pipe taps and other plates are not covered.', 'The total is kept on this device. A pause longer than 30 seconds is not bridged.', 'Earlier rates are never worked out again: a wrong bore must be corrected in the report by hand.'],
+example: { title: 'One reading by hand', noLoad: true, setup: ['Bore {{1.5|lengthSmall|3}}, pipe {{3.068|lengthSmall|3}}, SG 0.7.', 'The skid shows {{45|pressureSmall60}}, {{150|pressureG}} and {{85|temperature}}.'], result: ['β 0.489 and {{1150|gasRateSmall}}.', 'With a bore of {{1.625|lengthSmall|3}} it reads {{1368|gasRateSmall}}.'],
+check: { kind: 'compute', fn: 'WTS_liveSpread.orifice.rate', tol: 0.001, args: [{ bore_in: 1.5, pipeId_in: 3.068, sg: 0.7 }, 45, 150, 85], expect: { v: 1149.8, beta: 0.4889 } } },
+problems: ['The rate is a dash~One of the three readings is missing. Its name stands behind the dash.', 'It differs by a percent from the flow computer~Compare standard conditions, SG and atmosphere first, then the bore.', 'The volume starts again~A new orifice entry sets it to zero. Write the old total down before you save.', 'The fill rate jumps~The level is read in steps. Wait five minutes of steady filling.'],
+related: ['aga3', 'modbus:template'] },
+{ id: 'alarms', title: 'Alarms', keywords: ['acknowledge', 'HI', 'HIHI', 'FLAT', 'COMMS', 'events'],
+quick: ['The number on the tab **Alarms** counts the active ones.', 'Red first: read tag, value and limit. Deal with the well, then with the screen.', 'Press **Ack** in the line, or **Acknowledge all**: somebody has seen it.', 'Read **Events** for the order in which things happened. The newest stands on top.', 'After the job save **Alarms CSV** for the report.'],
+inputs: [], outputs: ['HI · LO · FLAT~Amber. Near a limit, or a gauge that does not move.', 'HIHI · LOLO · ALARM~Red. Over the outer limit, or the ESD valve is shut.', 'COMMS · BAD~The device does not answer, or a register gives no number.',
+'UNACKNOWLEDGED~Nobody has pressed Ack.', 'returned to normal~The value is back, but nobody saw the alarm. It goes with Ack.', 'Alarm limits →~Modbus data: opens the limits of the tags.'],
+verdicts: ['✗~Alarms~Red mark on the tab: at least one value is over its outer limit.', '⚠~Alarms~Amber mark on the tab: open it and read the line.'],
+method: ['An alarm goes from the list when it is acknowledged and the value is back to normal, in either order.', 'Form data shows the alarms of the simulator. Modbus data uses the limits you set under Alarm limits in [[modbus]].'],
+limits: ['The list holds the last 500 events and lives with the page. A reload empties it.', 'No sound and no message goes out.'],
+example: { title: 'Two alarms of the demo device', noLoad: true, setup: ['Demo device with manual sliders: wellhead {{3400|pressureG}}, separator {{185|pressureG}}.'], result: ['“2 active / 2 unack”: SEP_P is HIHI, WHP is HI.', 'Press **Ack** at SEP_P: “2 active / 1 unack”. The red stays until the pressure falls.'], check: READ },
+problems: ['The alarm does not go~The value is still over the limit, or inside the deadband.', 'Too many alarms~Limits stand too close. Correct them on the set-up page, do not switch them off.', 'An alarm without a value~The device is silent. See its state in the menu with the dot.'],
+related: ['modbus:alarms'] },
+{ id: 'logging', title: 'Logging and PRiSM', alias: ['prism'], keywords: ['CSV', 'log', 'send to PRiSM', 'file', 'build-up'],
+quick: ['Press **● Start logging** before the step you want to keep.', 'Press **Download CSV** when it is done, before you start again: a new start empties the log.', 'For a build-up open **Trends** and set the window over the shut-in.', 'Then press **Send to ▾** and take the pressure. [[prism]] opens with it.'],
+inputs: ['Pressure gauge~wos_prism_var~~Wellhead pressure~The pressure for PRiSM. Take the downhole gauge when it is linked: a wellhead pressure holds the liquid column.'],
+outputs: ['row(s) recorded~One row a second in Form data, one per poll in Modbus data.', 'The file~Time in UTC, then value and quality of every tag. A bad reading is an empty cell.', 'Gap~You were on another page: no rows for that time, the log then goes on by itself.', 'Historian~The long record. It stores all ticked tags without a press here.'],
+verdicts: ['✓~Sent~The points stand in PRiSM, turned into absolute pressure and hours.', '✗~Need at least 3 samples~Wait, or take a longer window.', '✗~PRiSM is not available~Reload the app.', '✗~PRiSM rejected~The window has no usable points. Take one with a change of pressure.'],
+method: ['PRiSM works with absolute pressure. {{14.7|pressureBase|1}} is added to the gauge reading.', 'The window of the trends is sent as it is, flowing time and shut-in together.'],
+limits: ['At most 200,000 rows: more than two days at one a second.', 'The log lives in the page and is lost on a reload. The rates do not go along to PRiSM.'],
+example: { title: 'A few seconds of log', noLoad: true, setup: ['**Form data**, **● Start logging**, wait, **■ Stop logging**.'], result: ['The line counts the rows, one a second. **Download CSV** saves them under a name with date and time.'], check: flow('logging') },
+problems: ['The log is empty after a restart~A new start begins with an empty log. Take the record from the [[historian]].', 'Send to is grey~The window has fewer than three samples of that pressure.', 'k is far too low in PRiSM~A wellhead pressure was sent. Use the downhole gauge.'],
+related: ['historian:restore', 'prism:load'] },
+{ id: 'all', title: 'All values', alias: ['levels', 'method'], keywords: ['quality', 'tag', 'not linked', 'levels', 'valves'],
+quick: ['Open **All values** to see every reading with its source and its age.', 'Look for amber and red. The line says stale, or why the reading is bad.', 'Press **not linked** to see which places of the app have no tag.', 'Give them one under Tags of [[modbus]].'],
+inputs: [], outputs: ['A line of the list~Name, value, tag and seconds since it came. Form data has no tags.', 'n not linked ▸~Shows or hides the places without a tag.', 'Levels~Separator, surge tank and gauge tank with their valves. Green is open or running, red is shut.', 'Method and limits~Where each value comes from, as it is printed in the report.'],
+verdicts: [], method: ['Every value is turned into the unit chosen in the header. The tag keeps its own unit on the set-up page.'],
+limits: ['A tag without a link is not in this list. The Viewer shows all of them.'],
+example: { title: 'The demo device', noLoad: true, setup: ['Modbus data with the **Demo device**.'], result: ['“0 not linked”: every place has a tag. WHP comes from the tag WHP, the bottom-hole pressure from BHP_GAUGE.'], check: READ },
+problems: ['A value is right on the PLC and wrong here~Compare the raw number with Test read under Tags.', 'bad, unit mismatch~The unit of the tag does not belong to that place. Correct one of them.'],
+related: ['modbus:tags', 'wellos:live'] },
+{ id: 'viewer', title: 'Viewer', keywords: ['full screen', 'big screen', 'layout', 'tile', 'gauge', 'trend'],
+quick: ['Choose Modbus data and press **⛶ Viewer**. Every tag gets a tile that fills the screen.', 'For a screen of your own press **Edit layout**.', 'Drag a tile by its handle, or use ◀ and ▶. **Size S** makes it wider and higher.', 'Press **Add tile** for a trend, a gauge, a list of alarms or a note.', '⚙ sets title, tag and range of a tile. Then **Done**.', '**Esc** closes: first the settings, then the edit mode, then the Viewer.'],
+inputs: ['Title~~~Name of the tag~Up to 60 characters.', 'Tag or value~~~~Any tag, also one without a link, or a worked-out value such as the gas rate.', 'Window~~~15 min~Trend: 5, 15 or 60 minutes. A second tag is possible.', 'Min and Max~~~alarm limits~Gauge: ends of the bar, in the unit that stands beside the words.', 'Decimals~~~Automatic~0 to 4. Fewer make the number larger on the screen.'],
+outputs: ['Tile~Tag, description, value, unit and age. The colour is that of its alarm or its quality.', 'Value · Trend · Gauge / bar · Pair~One number, a line, a bar between two ends, or two numbers side by side.', 'Alarm list · Orifice gas · Label / text · Clock / status~The active alarms, the surge tank gas, a heading, the time of the last sample.', '❚❚ Pause~Stops the readings of all pages, not only of this screen.', 'Reset to default~Back to one tile per tag. It asks first.'],
+verdicts: ['⚠~β outside 0.10–0.75~The plate does not suit the pipe. See Meter.', '⚠~STP / STT from another device~Check the links of the surge tank tags.'],
+method: ['The size of the letters follows the free room, so few tiles can be read from far.'],
+limits: ['Only with Modbus data and at least one tag.', 'At most 60 tiles. The layout belongs to the well and goes along in the project file.', 'The screen of a phone or tablet may go to sleep: change that in the device.'],
+example: { title: 'The demo device in the Viewer', noLoad: true, setup: ['Modbus data with the **Demo device**, then the Viewer.'], result: ['37 tiles, from WHP to P201_RUNNING. The head names the device, its state and the time of the last sample.'], check: READ },
+problems: ['A tile says that its tag is not configured~The tag was renamed or deleted. Choose another one under ⚙, or remove the tile.', 'No button for the Viewer~Choose Modbus data. There must be a tag.', 'The numbers stand still~Read the head: polling is paused, or the time of the last sample grows. The device is silent then.'],
+related: ['wellos:live', 'modbus:tags'] }] } } };
+} });
+})();
+
+// ─── END 48-calc-help-t-wellos ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -256743,14 +256885,23 @@ function linkOpts(sel) {
     });
     return s + (grp ? '</optgroup>' : '');
 }
-function inp(kind, id, f, val, type, cls, extra) {
-    return '<input type="' + (type || 'text') + '" data-k="' + kind + '" data-id="' + esc(id) + '" data-f="' + f + '" value="' + esc(val == null ? '' : val) + '"' + (cls ? ' class="' + cls + '"' : '') + (extra || '') + '>';
+// The help beside the page knows a field by its id, a screen reader by its name: mbc_t_alarm_hi_3 = "Tag 3, HI". The page itself reads the data marks
+var _row = 0, NAMES = { name: 'Name', transport: 'Transport', host: 'Host / IP', port: 'Port', url: 'Bridge URL', baud: 'Baud', parity: 'Parity', stopBits: 'Stop bits', pollMs: 'Poll (ms)', timeoutMs: 'Timeout (ms)', retries: 'Retries', maxGap: 'Max gap', enabled: 'On',
+    device: 'Device', table: 'Register table', address: 'Address', type: 'Data type', 'scale.mode': 'Scaling', 'scale.rawMin': 'Raw min', 'scale.rawMax': 'Raw max', 'scale.engMin': 'Eng min', 'scale.engMax': 'Eng max', 'scale.gain': 'Gain', 'scale.offset': 'Offset',
+    'alarm.lolo': 'LOLO', 'alarm.lo': 'LO', 'alarm.hi': 'HI', 'alarm.hihi': 'HIHI', deadband: 'Deadband', link: 'Link to app variable', log: 'Log', logDeadband: 'Log deadband', logMinMs: 'Log min (ms)', gasBase: 'Gas base', flatS: 'Flat-line time (s)', flatBand: 'Flat-line band', desc: 'Description' };
+function fid(kind, f) {
+    var dev = kind === 'dev', n = f === 'order' ? (dev ? 'Byte / word order' : 'Word order') : f === 'unit' ? (dev ? 'Unit id' : 'Units') : f === 'name' && !dev ? 'Tag' : NAMES[f] || f;
+    return ' id="mbc_' + (dev ? 'd' : 't') + '_' + f.replace(/\W/g, '_') + '_' + _row + '" aria-label="' + (dev ? 'Device ' : 'Tag ') + _row + ', ' + n + '"';
 }
-function sel(kind, id, f, optsHtml, extra) { return '<select data-k="' + kind + '" data-id="' + esc(id) + '" data-f="' + f + '"' + (extra || '') + '>' + optsHtml + '</select>'; }
-function chk(kind, id, f, on, extra) { return '<label class="mb-tk"><input type="checkbox" data-k="' + kind + '" data-id="' + esc(id) + '" data-f="' + f + '"' + (on ? ' checked' : '') + (extra || '') + '></label>'; }
+function inp(kind, id, f, val, type, cls, extra) {
+    return '<input' + fid(kind, f) + ' type="' + (type || 'text') + '" data-k="' + kind + '" data-id="' + esc(id) + '" data-f="' + f + '" value="' + esc(val == null ? '' : val) + '"' + (cls ? ' class="' + cls + '"' : '') + (extra || '') + '>';
+}
+function sel(kind, id, f, optsHtml, extra) { return '<select' + fid(kind, f) + ' data-k="' + kind + '" data-id="' + esc(id) + '" data-f="' + f + '"' + (extra || '') + '>' + optsHtml + '</select>'; }
+function chk(kind, id, f, on, extra) { return '<label class="mb-tk"><input' + fid(kind, f) + ' type="checkbox" data-k="' + kind + '" data-id="' + esc(id) + '" data-f="' + f + '"' + (on ? ' checked' : '') + (extra || '') + '></label>'; }
 
 function devicesHtml(c) {
-    var rows = c.devices.map(function (d) {
+    var rows = c.devices.map(function (d, i) {
+        _row = i + 1;
         var tcp = d.transport === 'ws' || d.transport === 'ios', ser = d.transport === 'serial';
         return '<tr data-row="dev" data-id="' + esc(d.id) + '">' +
             '<td>' + inp('dev', d.id, 'name', d.name, 'text', 'mb-w-l') + '</td>' +
@@ -256777,7 +256928,8 @@ function devicesHtml(c) {
 }
 function tagsHtml(c, tagErrors) {
     var devs = c.devices;
-    var rows = c.tags.map(function (t) {
+    var rows = c.tags.map(function (t, i) {
+        _row = i + 1;
         var T = M.TABLES[t.table], err = tagErrors && tagErrors[t.id], sm = t.scale.mode, V = M.VAR_BY_KEY[t.link];
         var typeOpts = T.bits ? opt('bool', 'Bool / bit', 'bool') : Object.keys(M.TYPES).map(function (k) { return opt(k, M.TYPES[k].label, t.type); }).join('');
         // a two-state tag has no alarm limits; one that an older configuration holds stays in force and can still be cleared here
@@ -256823,16 +256975,16 @@ function slaveHtml(c) {
     var keys = ['whp', 'sep_p', 'gas_rate', 'oil_rate', 'water_rate', 'surge_lvl_a', 'gauge_lvl_a', 'sep_liq_lvl'];
     var sliders = keys.map(function (k) {
         var V = M.VAR_BY_KEY[k], v = isNum(man[k]) ? man[k] : (isNum(nom[k]) ? nom[k] : 0), max = V.max || 100;
-        return '<div class="mb-slider"><span>' + esc(V.label) + '</span><input type="range" data-k="sim" data-f="manual.' + k + '" min="' + (V.min || 0) + '" max="' + max + '" step="' + (max > 1000 ? 10 : max > 100 ? 1 : 0.1) + '" value="' + v + '"' + (s.source !== 'manual' ? ' disabled' : '') + '><span class="mb-live">' + esc(fmtVal(v)) + ' ' + esc(V.unit) + '</span></div>';
+        return '<div class="mb-slider"><span>' + esc(V.label) + '</span><input type="range" id="mbc_s_' + k + '" aria-label="' + esc(V.label) + '" data-k="sim" data-f="manual.' + k + '" min="' + (V.min || 0) + '" max="' + max + '" step="' + (max > 1000 ? 10 : max > 100 ? 1 : 0.1) + '" value="' + v + '"' + (s.source !== 'manual' ? ' disabled' : '') + '><span class="mb-live">' + esc(fmtVal(v)) + ' ' + esc(V.unit) + '</span></div>';
     }).join('') +
-        '<div class="mb-slider"><span>ESD valve SDV-101 open</span><span>' + '<label class="mb-tk" style="justify-content:flex-start"><input type="checkbox" data-k="sim" data-f="manual.esd_open"' + ((isNum(man.esd_open) ? man.esd_open : 1) ? ' checked' : '') + (s.source !== 'manual' ? ' disabled' : '') + '></label></span><span></span></div>';
+        '<div class="mb-slider"><span>ESD valve SDV-101 open</span><span>' + '<label class="mb-tk" style="justify-content:flex-start"><input type="checkbox" id="mbc_s_esd" aria-label="ESD valve SDV-101 open" data-k="sim" data-f="manual.esd_open"' + ((isNum(man.esd_open) ? man.esd_open : 1) ? ' checked' : '') + (s.source !== 'manual' ? ' disabled' : '') + '></label></span><span></span></div>';
     var map = M.DEMO_MAP.map(function (m) {
         var V = M.VAR_BY_KEY[m[1]], p = m[2] === 'coil' ? 0 : m[2] === 'discrete' ? 1 : m[2] === 'input' ? 3 : 4;
         return '<tr><td>' + esc(m[0]) + '</td><td>' + esc(M.TABLES[m[2]].label) + '</td><td>' + m[3] + '</td><td>' + (p * 10000 + m[3] + 1) + '</td><td>' + esc(m[4]) + '</td><td>' + esc(m[5] || '—') + '</td><td>' + esc(m[7] || '—') + '</td><td>' + esc(V ? V.label : 'command / set point') + '</td></tr>';
     }).join('');
-    return surgeDemoHtml(c) + '<div class="fg" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))"><div class="fg-item"><label>Value source</label><select data-k="sim" data-f="source">' +
+    return surgeDemoHtml(c) + '<div class="fg" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))"><div class="fg-item"><label>Value source</label><select id="mbc_s_source" data-k="sim" data-f="source">' +
         opt('sim', 'Well Test Simulator model (WTS_sim)', s.source) + opt('waveform', 'Waveforms (sine / ramps)', s.source) + opt('manual', 'Manual sliders', s.source) + '</select></div>' +
-        '<div class="fg-item"><label>Simulation speed</label><select data-k="sim" data-f="speed">' + opt(1, '1× real time', s.speed) + opt(10, '10×', s.speed) + opt(60, '60×', s.speed) + '</select></div></div>' +
+        '<div class="fg-item"><label>Simulation speed</label><select id="mbc_s_speed" data-k="sim" data-f="speed">' + opt(1, '1× real time', s.speed) + opt(10, '10×', s.speed) + opt(60, '60×', s.speed) + '</select></div></div>' +
         '<div class="mb-slides">' + sliders + '</div>' +
         '<details style="margin-top:10px"><summary style="cursor:pointer;font-size:12px;color:var(--text2)">Virtual slave register map (unit id 1)</summary><div class="mb-scroll"><table class="dtable" style="min-width:760px"><thead><tr><th>Tag</th><th>Table</th><th>Protocol address</th><th>PLC address</th><th>Type</th><th>Order</th><th>Units</th><th>Variable</th></tr></thead><tbody>' + map + '</tbody></table></div></details>';
 }
@@ -256889,7 +257041,7 @@ function tplPreviewHtml(c, t) {
 }
 // 5.6.2: the template choice (the full template first, as before)
 function tplSelect(L, t) {
-    return '<div class="fg-item"><label>Template</label><select data-k="tpl" data-f="key">' + opt('surgeGauge', L.TEMPLATES.surgeGauge.title, t.key) +
+    return '<div class="fg-item"><label for="mbc_p_key">Template</label><select id="mbc_p_key" data-k="tpl" data-f="key">' + opt('surgeGauge', L.TEMPLATES.surgeGauge.title, t.key) +
         (L.TEMPLATES.surgeTank ? opt('surgeTank', L.TEMPLATES.surgeTank.title, t.key) : '') + '</select></div>';
 }
 function tplModesHtml(c, mode, demo) {
@@ -256905,12 +257057,12 @@ function tplHtml(c, t) {
     var L = LS(); if (!L) return '';
     var plain = t.key === 'surgeTank' && !!L.TEMPLATES.surgeTank, T = plain ? L.TEMPLATES.surgeTank : L.TEMPLATES.surgeGauge, demo = onlyDemo(c), sim = !plain && t.transport === 'sim';
     var mode = t.mode || (demo ? 'new' : 'add'); t.mode = mode;
-    var f = function (fld, label, val, extra) { return '<div class="fg-item"><label>' + label + '</label><input type="' + (extra && extra.type || 'text') + '" data-k="tpl" data-f="' + fld + '" value="' + esc(val) + '"' + (extra && extra.attr || '') + '></div>'; };
+    var f = function (fld, label, val, extra) { return '<div class="fg-item"><label for="mbc_p_' + fld + '">' + label + '</label><input type="' + (extra && extra.type || 'text') + '" id="mbc_p_' + fld + '" data-k="tpl" data-f="' + fld + '" value="' + esc(val) + '"' + (extra && extra.attr || '') + '></div>'; };
     var trs = (isIosApp() ? [['ios', 'Modbus TCP (iOS app, native)']] : [['ws', 'Modbus TCP via WebSocket bridge']]).concat(plain ? [] : [['sim', 'Demo device (built-in simulator)']]);
     var fold = function (key, sum, h) { return '<details data-det="' + key + '"' + (t.det && t.det[key] ? ' open' : '') + '><summary>' + sum + '</summary>' + h + '</details>'; };
-    return '<div class="wts-take mb-tpl" role="dialog" aria-modal="true" aria-labelledby="mbc_tpl_h"><h3 class="wts-take-h" id="mbc_tpl_h">Template — ' + esc(T.title) + '</h3><div class="mb-tpl-b">' +
+    return '<div class="wts-take mb-tpl" role="dialog" data-help="template" aria-modal="true" aria-labelledby="mbc_tpl_h"><h3 class="wts-take-h" id="mbc_tpl_h">Template — ' + esc(T.title) + '</h3><div class="mb-tpl-b">' +
         '<div class="fg is-top">' + tplSelect(L, t) +
-        '<div class="fg-item"><label>Connection</label><select data-k="tpl" data-f="transport">' + trs.map(function (x) { return opt(x[0], x[1], t.transport); }).join('') + '</select></div>' +
+        '<div class="fg-item"><label for="mbc_p_transport">Connection</label><select id="mbc_p_transport" data-k="tpl" data-f="transport">' + trs.map(function (x) { return opt(x[0], x[1], t.transport); }).join('') + '</select></div>' +
         (sim ? '' : f('host', 'Host / IP address (required)', t.host, { attr: ' placeholder="' + (plain ? '192.168.1.210' : '192.168.1.10') + '"' }) +
             f('port', 'Port', t.port, { type: 'number', attr: ' min="1" max="65535"' }) + f('unit', 'Unit id', t.unit, { type: 'number', attr: ' min="0" max="255"' })) + '</div>' +
         '<div class="mb-hint">' + (plain ? esc(T.desc) + ' One device and ' + T.points.length + ' tags (holding registers 40003–40016), all linked to app variables. No demo device and no calculated values.' :
@@ -257027,10 +257179,10 @@ function guideStepsHtml(cfg, g, ios) {
     var inst = '<p>Targets the bridge will be allowed to reach (from your "Modbus TCP via WebSocket bridge" devices):</p>' +
         // a list container (items coloured by class), not a one-line ✓ / ✗ verdict div
         '<section id="mbc_guide_targets" aria-label="Bridge targets">' + parts.targets + '</section>' +
-        '<label class="mb-inl">Extra targets (optional, comma separated — ip:port, subnet a.b.c.d/nn:port, host:port or [IPv6]:port)<input type="text" data-k="guide" data-f="extra" value="' + esc(g.extra) + '" placeholder="10.0.0.0/24:502, plc-2.local:502" autocomplete="off" spellcheck="false"></label>' +
-        '<label class="mb-chk"><input type="checkbox" data-k="guide" data-f="anyIp"' + (g.anyIp ? ' checked' : '') + '> Allow any device IP / port (default — untick to allow only the targets listed)</label>' +
-        '<label class="mb-chk"><input type="checkbox" data-k="guide" data-f="autostart"' + (g.autostart ? ' checked' : '') + '> Start the bridge automatically at login</label>' +
-        '<label class="mb-chk"><input type="checkbox" data-k="guide" data-f="writes"' + (g.writes ? ' checked' : '') + '> Allow Modbus writes through the bridge (only if you need to write set points)</label>' +
+        '<label class="mb-inl">Extra targets (optional, comma separated — ip:port, subnet a.b.c.d/nn:port, host:port or [IPv6]:port)<input type="text" id="mbc_g_extra" data-k="guide" data-f="extra" value="' + esc(g.extra) + '" placeholder="10.0.0.0/24:502, plc-2.local:502" autocomplete="off" spellcheck="false"></label>' +
+        '<label class="mb-chk"><input type="checkbox" id="mbc_g_anyIp" data-k="guide" data-f="anyIp"' + (g.anyIp ? ' checked' : '') + '> Allow any device IP / port (default — untick to allow only the targets listed)</label>' +
+        '<label class="mb-chk"><input type="checkbox" id="mbc_g_autostart" data-k="guide" data-f="autostart"' + (g.autostart ? ' checked' : '') + '> Start the bridge automatically at login</label>' +
+        '<label class="mb-chk"><input type="checkbox" id="mbc_g_writes" data-k="guide" data-f="writes"' + (g.writes ? ' checked' : '') + '> Allow Modbus writes through the bridge (only if you need to write set points)</label>' +
         (ios ? '' : '<div class="btn-row"><button type="button" class="btn btn-primary" data-act="guide-installer"' + (parts.ready ? '' : ' disabled') + '>⬇ Generate installer for my devices</button></div>') +
         '<div class="mb-msgs" id="mbc_guide_gen" aria-live="polite">' + (g.genHtml || '') + '</div>' +
         '<div id="mbc_guide_run">' + parts.run + '</div>';
@@ -257150,13 +257302,13 @@ function render(body) {
         '<div id="mbc_devs" data-set="conn"></div><div class="mb-errs rp-skip" id="mbc_deverr"></div></div>' +
         '<div class="wts-take-ov rp-skip" id="mbc_tpl" data-rp-nosnap hidden></div>' +
         '<div class="card" data-wts-pane="tags alarms logging" data-help="tags" id="mbc_tagcard"><div class="card-title wts-vh">Tags / channels</div>' +
-        '<div class="mb-head" data-wts-pane="tags"><div class="fg-item"><label>Register addressing</label><select data-k="cfg" data-f="base">' + opt(0, '0-based (protocol address, 0 = first register)', c.base) + opt(1, '1-based (PLC numbering: 1, 40001, 400001)', c.base) + '</select></div>' +
+        '<div class="mb-head" data-wts-pane="tags"><div class="fg-item"><label>Register addressing</label><select id="mbc_base" data-k="cfg" data-f="base">' + opt(0, '0-based (protocol address, 0 = first register)', c.base) + opt(1, '1-based (PLC numbering: 1, 40001, 400001)', c.base) + '</select></div>' +
         '<span class="rp-skip" id="mbc_taghalf"></span><button type="button" class="wts-b rp-skip" data-act="tag-add">+ Add tag</button></div>' +
         '<div class="mb-hint rp-skip" id="mbc_taghint" data-wts-pane="alarms logging" style="margin:0 0 6px;font-size:12px"></div>' +
         '<div id="mbc_tags" data-set="tags" data-half="reg"></div><div class="mb-errs rp-skip" id="mbc_tagerr"></div></div>' +
         '<div class="wts-io" data-wts-pane="write" data-help="write" style="--wts-in:400px"><div class="wts-in"><div class="card"><div class="card-title">Security &amp; writes</div>' +
-        '<label class="mb-chk" style="font-size:13px"><input type="checkbox" data-k="cfg" data-f="writesEnabled"' + (c.writesEnabled ? ' checked' : '') + '> Enable writes (FC05 / 06 / 15 / 16)</label>' +
-        '<div class="fg" style="margin-top:8px"><div class="fg-item"><label>Tag to write</label><select id="mbc_wtag_sel" data-no-persist></select></div><div class="fg-item"><label>Value (engineering units)</label><input type="number" step="any" data-role="wval"></div></div>' +
+        '<label class="mb-chk" style="font-size:13px"><input type="checkbox" id="mbc_writes" data-k="cfg" data-f="writesEnabled"' + (c.writesEnabled ? ' checked' : '') + '> Enable writes (FC05 / 06 / 15 / 16)</label>' +
+        '<div class="fg" style="margin-top:8px"><div class="fg-item"><label>Tag to write</label><select id="mbc_wtag_sel" data-no-persist></select></div><div class="fg-item"><label>Value (engineering units)</label><input type="number" id="mbc_wval" step="any" data-role="wval"></div></div>' +
         '<div class="btn-row"><button type="button" class="wts-b" data-act="write">Write…</button></div><div class="mb-msgs" id="mbc_wmsg" aria-live="polite"></div>' +
         '<div class="mb-hint rp-skip">Every write asks first. A single tag is read with “Test read” on Tags, a device with “Test” on Devices.</div></div></div>' +
         '<div class="wts-out" id="mbc_res"></div></div>' +
@@ -257239,7 +257391,7 @@ function createController(root, n0) {
     }
     C.save = save;
     // ── 6.6: panes, menus, what the tables show ──
-    var tabs = null, menus = {}, seg = null;
+    var tabs = null, menus = {}, seg = null, half = null;
     function keepScroll(box, f) { var b = box.querySelector('.mb-box'), x = b ? b.scrollLeft : 0, y = b ? b.scrollTop : 0; f(); b = box.querySelector('.mb-box'); if (b && (x || y)) { b.scrollLeft = x; b.scrollTop = y; } }
     function dress() {
         var K = G.WTS_ui, P = G.WTS_panes, bb = q('#mbc_bar');
@@ -257248,7 +257400,7 @@ function createController(root, n0) {
         mk('mbc_add', addRows); mk('mbc_imp', function () { return [{ id: 'imp-json', label: 'Import configuration (.json)…', hint: 'replaces the present one' }, { id: 'imp-csv', label: 'Import tags (.csv)…', hint: 'added to the present ones' }]; });
         mk('mbc_state', stateRows); mk('mbc_more', moreRows);
         if (K.seg && q('#mbc_devset')) seg = K.seg(q('#mbc_devset'), { label: 'Columns', small: true, value: 'conn', items: [{ id: 'conn', label: 'Connection' }, { id: 'time', label: 'Timing and word order' }], onPick: function (v) { var d = q('#mbc_devs'); if (d) d.setAttribute('data-set', v); cols(); } });
-        if (K.seg && q('#mbc_taghalf')) K.seg(q('#mbc_taghalf'), { label: 'Columns', small: true, value: 'reg', items: [{ id: 'reg', label: 'Register and link' }, { id: 'fmt', label: 'Word order and scaling' }], onPick: function (v) { var t = q('#mbc_tags'); if (t) t.setAttribute('data-half', v); cols(); } });
+        if (K.seg && q('#mbc_taghalf')) half = K.seg(q('#mbc_taghalf'), { label: 'Columns', small: true, value: 'reg', items: [{ id: 'reg', label: 'Register and link' }, { id: 'fmt', label: 'Word order and scaling' }], onPick: function (v) { var t = q('#mbc_tags'); if (t) t.setAttribute('data-half', v); cols(); } });
         tabs = C.tabs = P(root, { key: 'modbus', host: bb, label: 'Modbus Configuration', tabs: [
             { id: 'devices', label: 'Devices', help: 'devices' }, { id: 'tags', label: 'Tags', help: 'tags' }, { id: 'alarms', label: 'Alarm limits', help: 'alarms' }, { id: 'logging', label: 'Logging', help: 'logging' },
             { id: 'write', label: 'Test & write', help: 'write' }, { id: 'sim', label: 'Demo device', help: 'sim' }, { id: 'bridge', label: 'Bridge help', help: 'bridge' }], start: 'devices', onOpen: onTab });
@@ -257272,6 +257424,14 @@ function createController(root, n0) {
         cols();
     }
     C.tab = function (id) { return tabs ? tabs.open(id) : false; };
+    // a field name pressed in the help beside the page: its tab and its set of columns come first, then the panel finds the field in sight
+    function toHelp(ev) {
+        var b = ev.target && ev.target.closest ? ev.target.closest('[data-help-field^="mbc_"]') : null, e = b && byId(b.getAttribute('data-help-field')), c = e && root.contains(e) ? e.closest('td') : null;
+        if (!c || !tabs) return;
+        var set = c.getAttribute('data-c'), y = c.getAttribute('data-y');
+        if (/^(conn|time)$/.test(set)) { C.tab('devices'); if (seg) seg.set(set); q('#mbc_devs').setAttribute('data-set', set); } else if (set) { C.tab(set); if (y) { if (half) half.set(y); q('#mbc_tags').setAttribute('data-half', y); } }
+        cols();
+    }
     function addRows() { return [LS() ? { id: 'tpl-open', label: 'From a template…', hint: 'surge tank' } : null, { id: 'dev-add', label: 'Device' }, { id: 'tag-add', label: 'Tag' }, { sep: true }, { id: 'demo', label: 'Demo device', hint: cfg.tags.length ? 'replaces the configuration' : 'no hardware' }]; }
     function moreRows() {
         var none = cfg.devices.length || cfg.tags.length ? null : 'Nothing is set up yet';
@@ -257704,12 +257864,13 @@ function createController(root, n0) {
     var fileEl = root.querySelector('[data-role="file"]'); if (fileEl) fileEl.addEventListener('change', onFile);
     document.addEventListener('h2oil:pagechange', onPage);
     document.addEventListener('wts:project-loaded', onProject);
+    document.addEventListener('click', toHelp, true);
     C.dispose = function () {
         if (disposed) return; disposed = true;
         if (monitor) detachMonitor();
         root.removeEventListener('change', onChange); root.removeEventListener('input', onChange); root.removeEventListener('click', onClick);
         document.removeEventListener('h2oil:pagechange', onPage);
-        document.removeEventListener('wts:project-loaded', onProject);
+        document.removeEventListener('wts:project-loaded', onProject); document.removeEventListener('click', toHelp, true);
         if (ctl === C) ctl = null;
     };
     dress();
@@ -259470,7 +259631,7 @@ function open(ctx, opener) {
     var el = d.createElement('div');
     el.id = ID; el.className = 'wosv rp-skip';
     el.setAttribute('data-rp-nosnap', ''); el.setAttribute('data-no-persist', '');
-    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'wosv_title');
+    el.setAttribute('role', 'dialog'); el.setAttribute('data-help', 'viewer'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'wosv_title');
     el.setAttribute('tabindex', '-1');
     el.innerHTML = '<div class="wosv-head"></div><div class="wosv-body"><div class="wosv-nbox"></div><div class="wosv-grid"></div></div><div class="wosv-layer"></div>';
     el.addEventListener('click', onClick);
@@ -259808,7 +259969,7 @@ function pageHtml(u) {
     return '<div id="wos_root" class="wos" data-no-persist data-tab="live" data-help="live"><div class="wts-top"><div class="wts-bar" id="wos_head">' +
         '<span class="wts-sp"></span>' +
         '<span class="wts-m" data-help="source"><button type="button" class="wts-b" id="wos_srcb"><span class="wos-dot"></span><span id="wos_srct">Form data</span> ▾</button><div class="wts-p" id="wos_srcp"></div></span>' +
-        '<span id="wos_vbtn" style="display:contents"></span>' +
+        '<span id="wos_vbtn" data-help="viewer" style="display:contents"></span>' +
         '<span class="wts-m" data-more="rare" data-help="logging"><button type="button" class="wts-b" id="wos_send">Send to ▾</button><div class="wts-p"></div></span>' +
         '<span class="wts-m"><button type="button" class="wts-b wts-more" id="wos_more">More ▾</button><div class="wts-p"></div></span></div>' +
         '<div class="wos-kpis" id="wos_kpis"></div></div><div class="wts-body">' +
@@ -259829,7 +259990,7 @@ function pageHtml(u) {
         '<div class="btn-row" style="margin:0 0 6px;flex-wrap:wrap"><button type="button" class="wts-b" data-act="ackall">Acknowledge all</button><span data-role="alcsv" data-wts-pane="alarms"></span><span data-role="limits" data-wts-pane="alarms"></span></div>' +
         '<div class="wos-2"><div class="wos-alarms" id="wos_alarms"></div><div data-wts-pane="alarms"><div class="wos-grp" style="margin-top:0">Events</div><div class="wos-ev" id="wos_events" tabindex="0" role="log" aria-live="off" aria-label="Alarm events"></div></div></div></div>' +
         '<div class="card" data-wts-pane="logging" data-help="logging"><div class="card-title">CSV logging</div><div id="wos_log"></div></div>' +
-        '<div class="card" data-wts-pane="logging" data-help="logging"><div class="card-title">Send to PRiSM</div><div class="fg"><div class="fg-item"><label>Pressure gauge</label><select data-role="prism-var">' +
+        '<div class="card" data-wts-pane="logging" data-help="logging"><div class="card-title">Send to PRiSM</div><div class="fg"><div class="fg-item"><label>Pressure gauge</label><select id="wos_prism_var" data-role="prism-var">' +
         PRESSURE_KEYS.map(function (k) { return '<option value="' + k + '"' + (u.prism === k ? ' selected' : '') + '>' + esc(M.VAR_BY_KEY[k].label) + '</option>'; }).join('') + '</select></div></div>' +
         '<div class="wos-msg rp-skip" style="color:var(--text2)">“Send to ▾” in the bar gives this pressure over the time window of the trends to PRiSM and opens it.</div><div class="wos-msg" id="wos_prism_msg"></div></div>' +
         '<div class="card" id="wos_hist" data-wts-pane="logging" data-help="logging"><div class="card-title">Historian</div><div id="wos_hist_body"></div></div>' +

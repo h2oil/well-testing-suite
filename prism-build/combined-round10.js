@@ -3332,14 +3332,23 @@ function linkOpts(sel) {
     });
     return s + (grp ? '</optgroup>' : '');
 }
-function inp(kind, id, f, val, type, cls, extra) {
-    return '<input type="' + (type || 'text') + '" data-k="' + kind + '" data-id="' + esc(id) + '" data-f="' + f + '" value="' + esc(val == null ? '' : val) + '"' + (cls ? ' class="' + cls + '"' : '') + (extra || '') + '>';
+// The help beside the page knows a field by its id, a screen reader by its name: mbc_t_alarm_hi_3 = "Tag 3, HI". The page itself reads the data marks
+var _row = 0, NAMES = { name: 'Name', transport: 'Transport', host: 'Host / IP', port: 'Port', url: 'Bridge URL', baud: 'Baud', parity: 'Parity', stopBits: 'Stop bits', pollMs: 'Poll (ms)', timeoutMs: 'Timeout (ms)', retries: 'Retries', maxGap: 'Max gap', enabled: 'On',
+    device: 'Device', table: 'Register table', address: 'Address', type: 'Data type', 'scale.mode': 'Scaling', 'scale.rawMin': 'Raw min', 'scale.rawMax': 'Raw max', 'scale.engMin': 'Eng min', 'scale.engMax': 'Eng max', 'scale.gain': 'Gain', 'scale.offset': 'Offset',
+    'alarm.lolo': 'LOLO', 'alarm.lo': 'LO', 'alarm.hi': 'HI', 'alarm.hihi': 'HIHI', deadband: 'Deadband', link: 'Link to app variable', log: 'Log', logDeadband: 'Log deadband', logMinMs: 'Log min (ms)', gasBase: 'Gas base', flatS: 'Flat-line time (s)', flatBand: 'Flat-line band', desc: 'Description' };
+function fid(kind, f) {
+    var dev = kind === 'dev', n = f === 'order' ? (dev ? 'Byte / word order' : 'Word order') : f === 'unit' ? (dev ? 'Unit id' : 'Units') : f === 'name' && !dev ? 'Tag' : NAMES[f] || f;
+    return ' id="mbc_' + (dev ? 'd' : 't') + '_' + f.replace(/\W/g, '_') + '_' + _row + '" aria-label="' + (dev ? 'Device ' : 'Tag ') + _row + ', ' + n + '"';
 }
-function sel(kind, id, f, optsHtml, extra) { return '<select data-k="' + kind + '" data-id="' + esc(id) + '" data-f="' + f + '"' + (extra || '') + '>' + optsHtml + '</select>'; }
-function chk(kind, id, f, on, extra) { return '<label class="mb-tk"><input type="checkbox" data-k="' + kind + '" data-id="' + esc(id) + '" data-f="' + f + '"' + (on ? ' checked' : '') + (extra || '') + '></label>'; }
+function inp(kind, id, f, val, type, cls, extra) {
+    return '<input' + fid(kind, f) + ' type="' + (type || 'text') + '" data-k="' + kind + '" data-id="' + esc(id) + '" data-f="' + f + '" value="' + esc(val == null ? '' : val) + '"' + (cls ? ' class="' + cls + '"' : '') + (extra || '') + '>';
+}
+function sel(kind, id, f, optsHtml, extra) { return '<select' + fid(kind, f) + ' data-k="' + kind + '" data-id="' + esc(id) + '" data-f="' + f + '"' + (extra || '') + '>' + optsHtml + '</select>'; }
+function chk(kind, id, f, on, extra) { return '<label class="mb-tk"><input' + fid(kind, f) + ' type="checkbox" data-k="' + kind + '" data-id="' + esc(id) + '" data-f="' + f + '"' + (on ? ' checked' : '') + (extra || '') + '></label>'; }
 
 function devicesHtml(c) {
-    var rows = c.devices.map(function (d) {
+    var rows = c.devices.map(function (d, i) {
+        _row = i + 1;
         var tcp = d.transport === 'ws' || d.transport === 'ios', ser = d.transport === 'serial';
         return '<tr data-row="dev" data-id="' + esc(d.id) + '">' +
             '<td>' + inp('dev', d.id, 'name', d.name, 'text', 'mb-w-l') + '</td>' +
@@ -3366,7 +3375,8 @@ function devicesHtml(c) {
 }
 function tagsHtml(c, tagErrors) {
     var devs = c.devices;
-    var rows = c.tags.map(function (t) {
+    var rows = c.tags.map(function (t, i) {
+        _row = i + 1;
         var T = M.TABLES[t.table], err = tagErrors && tagErrors[t.id], sm = t.scale.mode, V = M.VAR_BY_KEY[t.link];
         var typeOpts = T.bits ? opt('bool', 'Bool / bit', 'bool') : Object.keys(M.TYPES).map(function (k) { return opt(k, M.TYPES[k].label, t.type); }).join('');
         // a two-state tag has no alarm limits; one that an older configuration holds stays in force and can still be cleared here
@@ -3412,16 +3422,16 @@ function slaveHtml(c) {
     var keys = ['whp', 'sep_p', 'gas_rate', 'oil_rate', 'water_rate', 'surge_lvl_a', 'gauge_lvl_a', 'sep_liq_lvl'];
     var sliders = keys.map(function (k) {
         var V = M.VAR_BY_KEY[k], v = isNum(man[k]) ? man[k] : (isNum(nom[k]) ? nom[k] : 0), max = V.max || 100;
-        return '<div class="mb-slider"><span>' + esc(V.label) + '</span><input type="range" data-k="sim" data-f="manual.' + k + '" min="' + (V.min || 0) + '" max="' + max + '" step="' + (max > 1000 ? 10 : max > 100 ? 1 : 0.1) + '" value="' + v + '"' + (s.source !== 'manual' ? ' disabled' : '') + '><span class="mb-live">' + esc(fmtVal(v)) + ' ' + esc(V.unit) + '</span></div>';
+        return '<div class="mb-slider"><span>' + esc(V.label) + '</span><input type="range" id="mbc_s_' + k + '" aria-label="' + esc(V.label) + '" data-k="sim" data-f="manual.' + k + '" min="' + (V.min || 0) + '" max="' + max + '" step="' + (max > 1000 ? 10 : max > 100 ? 1 : 0.1) + '" value="' + v + '"' + (s.source !== 'manual' ? ' disabled' : '') + '><span class="mb-live">' + esc(fmtVal(v)) + ' ' + esc(V.unit) + '</span></div>';
     }).join('') +
-        '<div class="mb-slider"><span>ESD valve SDV-101 open</span><span>' + '<label class="mb-tk" style="justify-content:flex-start"><input type="checkbox" data-k="sim" data-f="manual.esd_open"' + ((isNum(man.esd_open) ? man.esd_open : 1) ? ' checked' : '') + (s.source !== 'manual' ? ' disabled' : '') + '></label></span><span></span></div>';
+        '<div class="mb-slider"><span>ESD valve SDV-101 open</span><span>' + '<label class="mb-tk" style="justify-content:flex-start"><input type="checkbox" id="mbc_s_esd" aria-label="ESD valve SDV-101 open" data-k="sim" data-f="manual.esd_open"' + ((isNum(man.esd_open) ? man.esd_open : 1) ? ' checked' : '') + (s.source !== 'manual' ? ' disabled' : '') + '></label></span><span></span></div>';
     var map = M.DEMO_MAP.map(function (m) {
         var V = M.VAR_BY_KEY[m[1]], p = m[2] === 'coil' ? 0 : m[2] === 'discrete' ? 1 : m[2] === 'input' ? 3 : 4;
         return '<tr><td>' + esc(m[0]) + '</td><td>' + esc(M.TABLES[m[2]].label) + '</td><td>' + m[3] + '</td><td>' + (p * 10000 + m[3] + 1) + '</td><td>' + esc(m[4]) + '</td><td>' + esc(m[5] || '—') + '</td><td>' + esc(m[7] || '—') + '</td><td>' + esc(V ? V.label : 'command / set point') + '</td></tr>';
     }).join('');
-    return surgeDemoHtml(c) + '<div class="fg" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))"><div class="fg-item"><label>Value source</label><select data-k="sim" data-f="source">' +
+    return surgeDemoHtml(c) + '<div class="fg" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))"><div class="fg-item"><label>Value source</label><select id="mbc_s_source" data-k="sim" data-f="source">' +
         opt('sim', 'Well Test Simulator model (WTS_sim)', s.source) + opt('waveform', 'Waveforms (sine / ramps)', s.source) + opt('manual', 'Manual sliders', s.source) + '</select></div>' +
-        '<div class="fg-item"><label>Simulation speed</label><select data-k="sim" data-f="speed">' + opt(1, '1× real time', s.speed) + opt(10, '10×', s.speed) + opt(60, '60×', s.speed) + '</select></div></div>' +
+        '<div class="fg-item"><label>Simulation speed</label><select id="mbc_s_speed" data-k="sim" data-f="speed">' + opt(1, '1× real time', s.speed) + opt(10, '10×', s.speed) + opt(60, '60×', s.speed) + '</select></div></div>' +
         '<div class="mb-slides">' + sliders + '</div>' +
         '<details style="margin-top:10px"><summary style="cursor:pointer;font-size:12px;color:var(--text2)">Virtual slave register map (unit id 1)</summary><div class="mb-scroll"><table class="dtable" style="min-width:760px"><thead><tr><th>Tag</th><th>Table</th><th>Protocol address</th><th>PLC address</th><th>Type</th><th>Order</th><th>Units</th><th>Variable</th></tr></thead><tbody>' + map + '</tbody></table></div></details>';
 }
@@ -3478,7 +3488,7 @@ function tplPreviewHtml(c, t) {
 }
 // 5.6.2: the template choice (the full template first, as before)
 function tplSelect(L, t) {
-    return '<div class="fg-item"><label>Template</label><select data-k="tpl" data-f="key">' + opt('surgeGauge', L.TEMPLATES.surgeGauge.title, t.key) +
+    return '<div class="fg-item"><label for="mbc_p_key">Template</label><select id="mbc_p_key" data-k="tpl" data-f="key">' + opt('surgeGauge', L.TEMPLATES.surgeGauge.title, t.key) +
         (L.TEMPLATES.surgeTank ? opt('surgeTank', L.TEMPLATES.surgeTank.title, t.key) : '') + '</select></div>';
 }
 function tplModesHtml(c, mode, demo) {
@@ -3494,12 +3504,12 @@ function tplHtml(c, t) {
     var L = LS(); if (!L) return '';
     var plain = t.key === 'surgeTank' && !!L.TEMPLATES.surgeTank, T = plain ? L.TEMPLATES.surgeTank : L.TEMPLATES.surgeGauge, demo = onlyDemo(c), sim = !plain && t.transport === 'sim';
     var mode = t.mode || (demo ? 'new' : 'add'); t.mode = mode;
-    var f = function (fld, label, val, extra) { return '<div class="fg-item"><label>' + label + '</label><input type="' + (extra && extra.type || 'text') + '" data-k="tpl" data-f="' + fld + '" value="' + esc(val) + '"' + (extra && extra.attr || '') + '></div>'; };
+    var f = function (fld, label, val, extra) { return '<div class="fg-item"><label for="mbc_p_' + fld + '">' + label + '</label><input type="' + (extra && extra.type || 'text') + '" id="mbc_p_' + fld + '" data-k="tpl" data-f="' + fld + '" value="' + esc(val) + '"' + (extra && extra.attr || '') + '></div>'; };
     var trs = (isIosApp() ? [['ios', 'Modbus TCP (iOS app, native)']] : [['ws', 'Modbus TCP via WebSocket bridge']]).concat(plain ? [] : [['sim', 'Demo device (built-in simulator)']]);
     var fold = function (key, sum, h) { return '<details data-det="' + key + '"' + (t.det && t.det[key] ? ' open' : '') + '><summary>' + sum + '</summary>' + h + '</details>'; };
-    return '<div class="wts-take mb-tpl" role="dialog" aria-modal="true" aria-labelledby="mbc_tpl_h"><h3 class="wts-take-h" id="mbc_tpl_h">Template — ' + esc(T.title) + '</h3><div class="mb-tpl-b">' +
+    return '<div class="wts-take mb-tpl" role="dialog" data-help="template" aria-modal="true" aria-labelledby="mbc_tpl_h"><h3 class="wts-take-h" id="mbc_tpl_h">Template — ' + esc(T.title) + '</h3><div class="mb-tpl-b">' +
         '<div class="fg is-top">' + tplSelect(L, t) +
-        '<div class="fg-item"><label>Connection</label><select data-k="tpl" data-f="transport">' + trs.map(function (x) { return opt(x[0], x[1], t.transport); }).join('') + '</select></div>' +
+        '<div class="fg-item"><label for="mbc_p_transport">Connection</label><select id="mbc_p_transport" data-k="tpl" data-f="transport">' + trs.map(function (x) { return opt(x[0], x[1], t.transport); }).join('') + '</select></div>' +
         (sim ? '' : f('host', 'Host / IP address (required)', t.host, { attr: ' placeholder="' + (plain ? '192.168.1.210' : '192.168.1.10') + '"' }) +
             f('port', 'Port', t.port, { type: 'number', attr: ' min="1" max="65535"' }) + f('unit', 'Unit id', t.unit, { type: 'number', attr: ' min="0" max="255"' })) + '</div>' +
         '<div class="mb-hint">' + (plain ? esc(T.desc) + ' One device and ' + T.points.length + ' tags (holding registers 40003–40016), all linked to app variables. No demo device and no calculated values.' :
@@ -3616,10 +3626,10 @@ function guideStepsHtml(cfg, g, ios) {
     var inst = '<p>Targets the bridge will be allowed to reach (from your "Modbus TCP via WebSocket bridge" devices):</p>' +
         // a list container (items coloured by class), not a one-line ✓ / ✗ verdict div
         '<section id="mbc_guide_targets" aria-label="Bridge targets">' + parts.targets + '</section>' +
-        '<label class="mb-inl">Extra targets (optional, comma separated — ip:port, subnet a.b.c.d/nn:port, host:port or [IPv6]:port)<input type="text" data-k="guide" data-f="extra" value="' + esc(g.extra) + '" placeholder="10.0.0.0/24:502, plc-2.local:502" autocomplete="off" spellcheck="false"></label>' +
-        '<label class="mb-chk"><input type="checkbox" data-k="guide" data-f="anyIp"' + (g.anyIp ? ' checked' : '') + '> Allow any device IP / port (default — untick to allow only the targets listed)</label>' +
-        '<label class="mb-chk"><input type="checkbox" data-k="guide" data-f="autostart"' + (g.autostart ? ' checked' : '') + '> Start the bridge automatically at login</label>' +
-        '<label class="mb-chk"><input type="checkbox" data-k="guide" data-f="writes"' + (g.writes ? ' checked' : '') + '> Allow Modbus writes through the bridge (only if you need to write set points)</label>' +
+        '<label class="mb-inl">Extra targets (optional, comma separated — ip:port, subnet a.b.c.d/nn:port, host:port or [IPv6]:port)<input type="text" id="mbc_g_extra" data-k="guide" data-f="extra" value="' + esc(g.extra) + '" placeholder="10.0.0.0/24:502, plc-2.local:502" autocomplete="off" spellcheck="false"></label>' +
+        '<label class="mb-chk"><input type="checkbox" id="mbc_g_anyIp" data-k="guide" data-f="anyIp"' + (g.anyIp ? ' checked' : '') + '> Allow any device IP / port (default — untick to allow only the targets listed)</label>' +
+        '<label class="mb-chk"><input type="checkbox" id="mbc_g_autostart" data-k="guide" data-f="autostart"' + (g.autostart ? ' checked' : '') + '> Start the bridge automatically at login</label>' +
+        '<label class="mb-chk"><input type="checkbox" id="mbc_g_writes" data-k="guide" data-f="writes"' + (g.writes ? ' checked' : '') + '> Allow Modbus writes through the bridge (only if you need to write set points)</label>' +
         (ios ? '' : '<div class="btn-row"><button type="button" class="btn btn-primary" data-act="guide-installer"' + (parts.ready ? '' : ' disabled') + '>⬇ Generate installer for my devices</button></div>') +
         '<div class="mb-msgs" id="mbc_guide_gen" aria-live="polite">' + (g.genHtml || '') + '</div>' +
         '<div id="mbc_guide_run">' + parts.run + '</div>';
@@ -3739,13 +3749,13 @@ function render(body) {
         '<div id="mbc_devs" data-set="conn"></div><div class="mb-errs rp-skip" id="mbc_deverr"></div></div>' +
         '<div class="wts-take-ov rp-skip" id="mbc_tpl" data-rp-nosnap hidden></div>' +
         '<div class="card" data-wts-pane="tags alarms logging" data-help="tags" id="mbc_tagcard"><div class="card-title wts-vh">Tags / channels</div>' +
-        '<div class="mb-head" data-wts-pane="tags"><div class="fg-item"><label>Register addressing</label><select data-k="cfg" data-f="base">' + opt(0, '0-based (protocol address, 0 = first register)', c.base) + opt(1, '1-based (PLC numbering: 1, 40001, 400001)', c.base) + '</select></div>' +
+        '<div class="mb-head" data-wts-pane="tags"><div class="fg-item"><label>Register addressing</label><select id="mbc_base" data-k="cfg" data-f="base">' + opt(0, '0-based (protocol address, 0 = first register)', c.base) + opt(1, '1-based (PLC numbering: 1, 40001, 400001)', c.base) + '</select></div>' +
         '<span class="rp-skip" id="mbc_taghalf"></span><button type="button" class="wts-b rp-skip" data-act="tag-add">+ Add tag</button></div>' +
         '<div class="mb-hint rp-skip" id="mbc_taghint" data-wts-pane="alarms logging" style="margin:0 0 6px;font-size:12px"></div>' +
         '<div id="mbc_tags" data-set="tags" data-half="reg"></div><div class="mb-errs rp-skip" id="mbc_tagerr"></div></div>' +
         '<div class="wts-io" data-wts-pane="write" data-help="write" style="--wts-in:400px"><div class="wts-in"><div class="card"><div class="card-title">Security &amp; writes</div>' +
-        '<label class="mb-chk" style="font-size:13px"><input type="checkbox" data-k="cfg" data-f="writesEnabled"' + (c.writesEnabled ? ' checked' : '') + '> Enable writes (FC05 / 06 / 15 / 16)</label>' +
-        '<div class="fg" style="margin-top:8px"><div class="fg-item"><label>Tag to write</label><select id="mbc_wtag_sel" data-no-persist></select></div><div class="fg-item"><label>Value (engineering units)</label><input type="number" step="any" data-role="wval"></div></div>' +
+        '<label class="mb-chk" style="font-size:13px"><input type="checkbox" id="mbc_writes" data-k="cfg" data-f="writesEnabled"' + (c.writesEnabled ? ' checked' : '') + '> Enable writes (FC05 / 06 / 15 / 16)</label>' +
+        '<div class="fg" style="margin-top:8px"><div class="fg-item"><label>Tag to write</label><select id="mbc_wtag_sel" data-no-persist></select></div><div class="fg-item"><label>Value (engineering units)</label><input type="number" id="mbc_wval" step="any" data-role="wval"></div></div>' +
         '<div class="btn-row"><button type="button" class="wts-b" data-act="write">Write…</button></div><div class="mb-msgs" id="mbc_wmsg" aria-live="polite"></div>' +
         '<div class="mb-hint rp-skip">Every write asks first. A single tag is read with “Test read” on Tags, a device with “Test” on Devices.</div></div></div>' +
         '<div class="wts-out" id="mbc_res"></div></div>' +
@@ -3828,7 +3838,7 @@ function createController(root, n0) {
     }
     C.save = save;
     // ── 6.6: panes, menus, what the tables show ──
-    var tabs = null, menus = {}, seg = null;
+    var tabs = null, menus = {}, seg = null, half = null;
     function keepScroll(box, f) { var b = box.querySelector('.mb-box'), x = b ? b.scrollLeft : 0, y = b ? b.scrollTop : 0; f(); b = box.querySelector('.mb-box'); if (b && (x || y)) { b.scrollLeft = x; b.scrollTop = y; } }
     function dress() {
         var K = G.WTS_ui, P = G.WTS_panes, bb = q('#mbc_bar');
@@ -3837,7 +3847,7 @@ function createController(root, n0) {
         mk('mbc_add', addRows); mk('mbc_imp', function () { return [{ id: 'imp-json', label: 'Import configuration (.json)…', hint: 'replaces the present one' }, { id: 'imp-csv', label: 'Import tags (.csv)…', hint: 'added to the present ones' }]; });
         mk('mbc_state', stateRows); mk('mbc_more', moreRows);
         if (K.seg && q('#mbc_devset')) seg = K.seg(q('#mbc_devset'), { label: 'Columns', small: true, value: 'conn', items: [{ id: 'conn', label: 'Connection' }, { id: 'time', label: 'Timing and word order' }], onPick: function (v) { var d = q('#mbc_devs'); if (d) d.setAttribute('data-set', v); cols(); } });
-        if (K.seg && q('#mbc_taghalf')) K.seg(q('#mbc_taghalf'), { label: 'Columns', small: true, value: 'reg', items: [{ id: 'reg', label: 'Register and link' }, { id: 'fmt', label: 'Word order and scaling' }], onPick: function (v) { var t = q('#mbc_tags'); if (t) t.setAttribute('data-half', v); cols(); } });
+        if (K.seg && q('#mbc_taghalf')) half = K.seg(q('#mbc_taghalf'), { label: 'Columns', small: true, value: 'reg', items: [{ id: 'reg', label: 'Register and link' }, { id: 'fmt', label: 'Word order and scaling' }], onPick: function (v) { var t = q('#mbc_tags'); if (t) t.setAttribute('data-half', v); cols(); } });
         tabs = C.tabs = P(root, { key: 'modbus', host: bb, label: 'Modbus Configuration', tabs: [
             { id: 'devices', label: 'Devices', help: 'devices' }, { id: 'tags', label: 'Tags', help: 'tags' }, { id: 'alarms', label: 'Alarm limits', help: 'alarms' }, { id: 'logging', label: 'Logging', help: 'logging' },
             { id: 'write', label: 'Test & write', help: 'write' }, { id: 'sim', label: 'Demo device', help: 'sim' }, { id: 'bridge', label: 'Bridge help', help: 'bridge' }], start: 'devices', onOpen: onTab });
@@ -3861,6 +3871,14 @@ function createController(root, n0) {
         cols();
     }
     C.tab = function (id) { return tabs ? tabs.open(id) : false; };
+    // a field name pressed in the help beside the page: its tab and its set of columns come first, then the panel finds the field in sight
+    function toHelp(ev) {
+        var b = ev.target && ev.target.closest ? ev.target.closest('[data-help-field^="mbc_"]') : null, e = b && byId(b.getAttribute('data-help-field')), c = e && root.contains(e) ? e.closest('td') : null;
+        if (!c || !tabs) return;
+        var set = c.getAttribute('data-c'), y = c.getAttribute('data-y');
+        if (/^(conn|time)$/.test(set)) { C.tab('devices'); if (seg) seg.set(set); q('#mbc_devs').setAttribute('data-set', set); } else if (set) { C.tab(set); if (y) { if (half) half.set(y); q('#mbc_tags').setAttribute('data-half', y); } }
+        cols();
+    }
     function addRows() { return [LS() ? { id: 'tpl-open', label: 'From a template…', hint: 'surge tank' } : null, { id: 'dev-add', label: 'Device' }, { id: 'tag-add', label: 'Tag' }, { sep: true }, { id: 'demo', label: 'Demo device', hint: cfg.tags.length ? 'replaces the configuration' : 'no hardware' }]; }
     function moreRows() {
         var none = cfg.devices.length || cfg.tags.length ? null : 'Nothing is set up yet';
@@ -4293,12 +4311,13 @@ function createController(root, n0) {
     var fileEl = root.querySelector('[data-role="file"]'); if (fileEl) fileEl.addEventListener('change', onFile);
     document.addEventListener('h2oil:pagechange', onPage);
     document.addEventListener('wts:project-loaded', onProject);
+    document.addEventListener('click', toHelp, true);
     C.dispose = function () {
         if (disposed) return; disposed = true;
         if (monitor) detachMonitor();
         root.removeEventListener('change', onChange); root.removeEventListener('input', onChange); root.removeEventListener('click', onClick);
         document.removeEventListener('h2oil:pagechange', onPage);
-        document.removeEventListener('wts:project-loaded', onProject);
+        document.removeEventListener('wts:project-loaded', onProject); document.removeEventListener('click', toHelp, true);
         if (ctl === C) ctl = null;
     };
     dress();
@@ -6059,7 +6078,7 @@ function open(ctx, opener) {
     var el = d.createElement('div');
     el.id = ID; el.className = 'wosv rp-skip';
     el.setAttribute('data-rp-nosnap', ''); el.setAttribute('data-no-persist', '');
-    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'wosv_title');
+    el.setAttribute('role', 'dialog'); el.setAttribute('data-help', 'viewer'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'wosv_title');
     el.setAttribute('tabindex', '-1');
     el.innerHTML = '<div class="wosv-head"></div><div class="wosv-body"><div class="wosv-nbox"></div><div class="wosv-grid"></div></div><div class="wosv-layer"></div>';
     el.addEventListener('click', onClick);
@@ -6397,7 +6416,7 @@ function pageHtml(u) {
     return '<div id="wos_root" class="wos" data-no-persist data-tab="live" data-help="live"><div class="wts-top"><div class="wts-bar" id="wos_head">' +
         '<span class="wts-sp"></span>' +
         '<span class="wts-m" data-help="source"><button type="button" class="wts-b" id="wos_srcb"><span class="wos-dot"></span><span id="wos_srct">Form data</span> ▾</button><div class="wts-p" id="wos_srcp"></div></span>' +
-        '<span id="wos_vbtn" style="display:contents"></span>' +
+        '<span id="wos_vbtn" data-help="viewer" style="display:contents"></span>' +
         '<span class="wts-m" data-more="rare" data-help="logging"><button type="button" class="wts-b" id="wos_send">Send to ▾</button><div class="wts-p"></div></span>' +
         '<span class="wts-m"><button type="button" class="wts-b wts-more" id="wos_more">More ▾</button><div class="wts-p"></div></span></div>' +
         '<div class="wos-kpis" id="wos_kpis"></div></div><div class="wts-body">' +
@@ -6418,7 +6437,7 @@ function pageHtml(u) {
         '<div class="btn-row" style="margin:0 0 6px;flex-wrap:wrap"><button type="button" class="wts-b" data-act="ackall">Acknowledge all</button><span data-role="alcsv" data-wts-pane="alarms"></span><span data-role="limits" data-wts-pane="alarms"></span></div>' +
         '<div class="wos-2"><div class="wos-alarms" id="wos_alarms"></div><div data-wts-pane="alarms"><div class="wos-grp" style="margin-top:0">Events</div><div class="wos-ev" id="wos_events" tabindex="0" role="log" aria-live="off" aria-label="Alarm events"></div></div></div></div>' +
         '<div class="card" data-wts-pane="logging" data-help="logging"><div class="card-title">CSV logging</div><div id="wos_log"></div></div>' +
-        '<div class="card" data-wts-pane="logging" data-help="logging"><div class="card-title">Send to PRiSM</div><div class="fg"><div class="fg-item"><label>Pressure gauge</label><select data-role="prism-var">' +
+        '<div class="card" data-wts-pane="logging" data-help="logging"><div class="card-title">Send to PRiSM</div><div class="fg"><div class="fg-item"><label>Pressure gauge</label><select id="wos_prism_var" data-role="prism-var">' +
         PRESSURE_KEYS.map(function (k) { return '<option value="' + k + '"' + (u.prism === k ? ' selected' : '') + '>' + esc(M.VAR_BY_KEY[k].label) + '</option>'; }).join('') + '</select></div></div>' +
         '<div class="wos-msg rp-skip" style="color:var(--text2)">“Send to ▾” in the bar gives this pressure over the time window of the trends to PRiSM and opens it.</div><div class="wos-msg" id="wos_prism_msg"></div></div>' +
         '<div class="card" id="wos_hist" data-wts-pane="logging" data-help="logging"><div class="card-title">Historian</div><div id="wos_hist_body"></div></div>' +

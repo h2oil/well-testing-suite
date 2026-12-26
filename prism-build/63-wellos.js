@@ -260,7 +260,7 @@ function pageHtml(u) {
     return '<div id="wos_root" class="wos" data-no-persist data-tab="live" data-help="live"><div class="wts-top"><div class="wts-bar" id="wos_head">' +
         '<span class="wts-sp"></span>' +
         '<span class="wts-m" data-help="source"><button type="button" class="wts-b" id="wos_srcb"><span class="wos-dot"></span><span id="wos_srct">Form data</span> ▾</button><div class="wts-p" id="wos_srcp"></div></span>' +
-        '<span id="wos_vbtn" style="display:contents"></span>' +
+        '<span id="wos_vbtn" data-help="viewer" style="display:contents"></span>' +
         '<span class="wts-m" data-more="rare" data-help="logging"><button type="button" class="wts-b" id="wos_send">Send to ▾</button><div class="wts-p"></div></span>' +
         '<span class="wts-m"><button type="button" class="wts-b wts-more" id="wos_more">More ▾</button><div class="wts-p"></div></span></div>' +
         '<div class="wos-kpis" id="wos_kpis"></div></div><div class="wts-body">' +
@@ -281,7 +281,7 @@ function pageHtml(u) {
         '<div class="btn-row" style="margin:0 0 6px;flex-wrap:wrap"><button type="button" class="wts-b" data-act="ackall">Acknowledge all</button><span data-role="alcsv" data-wts-pane="alarms"></span><span data-role="limits" data-wts-pane="alarms"></span></div>' +
         '<div class="wos-2"><div class="wos-alarms" id="wos_alarms"></div><div data-wts-pane="alarms"><div class="wos-grp" style="margin-top:0">Events</div><div class="wos-ev" id="wos_events" tabindex="0" role="log" aria-live="off" aria-label="Alarm events"></div></div></div></div>' +
         '<div class="card" data-wts-pane="logging" data-help="logging"><div class="card-title">CSV logging</div><div id="wos_log"></div></div>' +
-        '<div class="card" data-wts-pane="logging" data-help="logging"><div class="card-title">Send to PRiSM</div><div class="fg"><div class="fg-item"><label>Pressure gauge</label><select data-role="prism-var">' +
+        '<div class="card" data-wts-pane="logging" data-help="logging"><div class="card-title">Send to PRiSM</div><div class="fg"><div class="fg-item"><label>Pressure gauge</label><select id="wos_prism_var" data-role="prism-var">' +
         PRESSURE_KEYS.map(function (k) { return '<option value="' + k + '"' + (u.prism === k ? ' selected' : '') + '>' + esc(M.VAR_BY_KEY[k].label) + '</option>'; }).join('') + '</select></div></div>' +
         '<div class="wos-msg rp-skip" style="color:var(--text2)">“Send to ▾” in the bar gives this pressure over the time window of the trends to PRiSM and opens it.</div><div class="wos-msg" id="wos_prism_msg"></div></div>' +
         '<div class="card" id="wos_hist" data-wts-pane="logging" data-help="logging"><div class="card-title">Historian</div><div id="wos_hist_body"></div></div>' +

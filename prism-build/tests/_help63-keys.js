@@ -6,6 +6,7 @@
 //   fields   topic → pattern of the ids that belong to it; an id without a topic row has its reason in notDocumented of the guide
 //   after    done after every state; said: selector of marks that need no line of their own; menus: words of menus and buttons that stand in no state
 //   old      parts of the guide of before, whose links must still lead somewhere; more(app): text beside the page that an example may look at
+//   moves    true: the readings of the page run on by themselves, HT5 compares its report without digits
 //   flows    the worked examples: {name: fn(app, say)}; say(text or pattern) asserts that the page shows it. example.check = {kind: 'flow', name}
 'use strict';
 const UI = require('./_schem-ui.js');
@@ -118,6 +119,64 @@ const buildup = {
   }
 };
 
+// ── modbus, wellos, historian (lane V, 6.6): the devices answer a moment later, so what needs an answer stands in help-livedata.test.js ──
+const MB = (app) => app.win.WTS_modbus, mbCtl = (app) => MB(app).page.controller(), mbTab = (app, t) => { app.click('wts_t_modbus_' + t); flush(app); };
+const mbSet = (app, id, v) => { const e = app.el(id); if (!e) throw new Error('not on the page: ' + id); if (e.tagName === 'SELECT') app.select(e, v); else if (e.type === 'checkbox') { if (e.checked !== !!v) app.click(e); } else app.change(e, v); flush(app); };
+const mbCfg = (app, o) => { const M = MB(app), c = o === 'demo' ? M.demoConfig() : M.normalizeConfig(o || {}).config; M.saveConfig(c); app.hook.nav('home'); app.hook.nav('modbus'); app.flush(10); };
+const mbDev = (o) => Object.assign(JSON.parse('{"id":"d1","name":"Skid PLC","transport":"ws","host":"192.168.1.10","port":502,"unit":1}'), o);
+const mbTag = (o) => Object.assign({ id: 't1', name: 'PT1', device: 'd1', table: 'holding', address: 0, type: 'float32', unit: 'psig' }, o);
+const mbOpen = (app) => app.findAll('#mbc_guide details, #mbc_tpl details').forEach((d) => d.setAttribute('open', ''));
+const mbTpl = (o) => (app) => { mbCfg(app, o && o.cfg); mbCtl(app).openTemplate(); if (o && o.key) mbSet(app, 'mbc_p_key', o.key); if (o && o.sim) mbSet(app, 'mbc_p_transport', 'sim'); mbOpen(app); if (o && o.press) app.click(app.find('#mbc_tpl [data-act="tpl-apply"]')); mbOpen(app); flush(app); };
+const modbus = {
+  topics: ['devices', 'tags', 'alarms', 'logging', 'write', 'sim', 'bridge', 'template'],
+  states: [['devices', (app) => mbCfg(app)], ['devices', (app) => { mbCfg(app); app.click(app.find('#mbc_first [data-act="demo"]')); app.click(app.find('#mbc_devset [data-v="time"]')); flush(app); }], ['devices', (app) => { mbCfg(app, { devices: [mbDev({ host: '' }), mbDev({ id: 'd2', name: 'Serial', transport: 'serial', unit: 0 }), mbDev({ id: 'd3', name: 'Far', url: 'http://x' })] }); }],
+    ['devices', (app) => { mbCfg(app); mbCtl(app).importText('{', 'imp-json'); }], ['devices', (app) => { mbCfg(app); mbCtl(app).importText('a,b\n1,2', 'imp-csv'); }], ['tags', (app) => { mbCfg(app, { devices: [mbDev()] }); mbCtl(app).importText('name,address\nA,1', 'imp-csv'); mbTab(app, 'tags'); }],
+    ['tags', (app) => { mbCfg(app, { devices: [mbDev(), mbDev({ id: 'd2', name: 'Second' })], tags: [mbTag({ scale: { mode: 'linear', rawMin: 0, rawMax: 0 } }), mbTag({ id: 't2', name: 'PT2', scale: { mode: 'gain', gain: 0 } }), mbTag({ id: 't3', name: 'TT1', unit: 'degC', link: 'whp' })] }); mbTab(app, 'tags'); app.click(app.find('#mbc_taghalf [data-v="fmt"]')); app.click(app.find('#mbc_taghalf [data-v="reg"]')); }],
+    ['tags', (app) => { mbCfg(app, { devices: [mbDev()], tags: [mbTag({ scale: { mode: 'linear' } })] }); mbTab(app, 'tags'); app.click(app.find('#mbc_taghalf [data-v="fmt"]')); }], ['tags', (app) => { mbCfg(app, { devices: [mbDev()], tags: [mbTag({ scale: { mode: 'gain' } }), mbTag({ id: 't2' }), mbTag({ id: 't3', address: 70000 }), mbTag({ id: 't4', name: 'B4', scale: { mode: 'gain', gain: 0 } }), mbTag({ id: 't5', name: 'B5', address: 70000 })] }); mbTab(app, 'tags'); app.click(app.find('#mbc_taghalf [data-v="fmt"]')); }],
+    ['alarms', (app) => { mbCfg(app, 'demo'); mbTab(app, 'alarms'); }], ['alarms', (app) => { mbCfg(app, 'demo'); mbTab(app, 'alarms'); mbSet(app, 'mbc_t_alarm_hihi_1', '3200'); }], ['logging', (app) => { mbCfg(app, 'demo'); mbTab(app, 'logging'); mbSet(app, 'mbc_t_gasBase_1', '60F_14.73'); }],
+    ['write', (app) => { mbCfg(app, 'demo'); mbTab(app, 'write'); }], ['write', (app) => { mbCfg(app, { devices: [mbDev({ host: '' })] }); mbTab(app, 'write'); app.click(app.find('[data-act="write"]')); }], ['sim', (app) => { mbCfg(app, 'demo'); mbTab(app, 'sim'); }], ['sim', (app) => { app.win.WTS_liveSpread.apply({ mode: 'new', transport: 'sim' }); app.hook.nav('home'); app.hook.nav('modbus'); mbTab(app, 'sim'); }],
+    ['bridge', (app) => { mbCfg(app, { devices: [mbDev()] }); mbTab(app, 'bridge'); mbOpen(app); }], ['bridge', (app) => { mbCfg(app, { devices: [mbDev()] }); mbTab(app, 'bridge'); mbSet(app, 'mbc_g_anyIp', false); mbSet(app, 'mbc_g_extra', 'nonsense target'); mbOpen(app); }],
+    ['template', mbTpl()], ['template', mbTpl({ press: 1 })], ['template', mbTpl({ key: 'surgeTank' })], ['template', mbTpl({ cfg: { devices: [mbDev()], tags: [mbTag({ name: 'WHP', link: 'whp' })] }, sim: 1 })], ['tags', mbTpl({ sim: 1, press: 1 })]],
+  fields: { devices: /^mbc_d_/, tags: /^mbc_(base$|t_(name|device|table|address|type|unit|link|order|scale_\w+)_)/, alarms: /^mbc_t_(alarm_\w+|deadband|flatS|flatBand)_/, logging: /^mbc_t_(log|logDeadband|logMinMs|gasBase|desc)_/, write: /^mbc_(writes|wtag_sel|wval)$/, sim: /^mbc_s_/, bridge: /^mbc_g_/, template: /^mbc_p_/ },
+  menus: ['+ Add \u25be', 'Import \u25be', 'More \u25be', 'Undo', 'Export tags (.csv)', 'Demo device', 'From a template\u2026', 'Undo template'],
+  old: ['devices', 'tags', 'writes', 'io', 'setup', 'template'], reset: (app) => { mbCfg(app); },
+  flows: {
+    limits(app, say) { mbCfg(app, 'demo'); mbTab(app, 'alarms'); mbSet(app, 'mbc_t_alarm_hihi_1', '3200'); say('⚠ WHP: alarm limits must satisfy LOLO ≤ LO < HI ≤ HIHI'); if (!/⚠/.test(app.el('wts_t_modbus_tags').textContent)) throw new Error('no mark on the tab'); mbSet(app, 'mbc_t_alarm_hihi_1', '3500'); if (/⚠/.test(app.el('wts_t_modbus_tags').textContent)) throw new Error('the mark stays'); },
+    bridge(app, say) { mbCfg(app, { devices: [mbDev()] }); mbTab(app, 'bridge'); mbSet(app, 'mbc_g_anyIp', false); say('✓ Skid PLC — 192.168.1.10:502'); if (app.find('[data-act="guide-installer"]').disabled) throw new Error('no installer'); },
+    template(app, say) { mbCfg(app); app.click(app.find('#mbc_first [data-act="tpl-open"]')); mbSet(app, 'mbc_p_transport', 'sim'); app.click(app.find('#mbc_tpl [data-act="tpl-apply"]')); flush(app); say('✓ Surge tank: 1 device, 13 tags added (7 linked to app variables)'); if (mbCtl(app).config().devices[0].name !== 'Surge tank spread') throw new Error('name'); }
+  }
+};
+const WOS = (app) => MB(app).wellos.controller(), wosTab = (app, t) => { app.click('wts_t_wellos_' + t); flush(app); };
+const wosUp = (app, o) => { o = o || {}; const V = app.win.WTS_wellosExt.viewer; if (V.isOpen()) V.close(); app.hook.nav('home'); app.storage.setItem('wts_wellos_ui', JSON.stringify(Object.assign({ source: 'form', view: '2d' }, o.ui))); app.win.WTS_liveSpread.unbind(); app.win.WTS_liveSpread.orifice.clear(); if (o.spread) app.win.WTS_liveSpread.apply({ mode: 'new', transport: 'sim' }); else MB(app).saveConfig(o.cfg || MB(app).normalizeConfig({}).config); app.hook.nav('wellos'); app.flush(1200); return WOS(app); };
+const MOD = { source: 'modbus' }, STD = () => ({ devices: [mbDev({ transport: 'sim' })], tags: [mbTag({ name: 'STD', unit: 'inH2O', link: 'surge_dp' }), mbTag({ id: 't2', name: 'STP', address: 2, link: 'surge_p' }), mbTag({ id: 't3', name: 'STT', address: 4, unit: 'degF', link: 'surge_t' })] });
+const wosSet = (app, o) => Object.keys(o).forEach((id) => { const e = app.el(id); e.value = String(o[id]); e.dispatchEvent(new app.win.CustomEvent('input', { bubbles: true, detail: { user: true } })); });
+const act = (app, a) => { app.click(app.find('#wos_root [data-act="' + a + '"]')); flush(app); };
+const spr = (v, a) => (app) => { wosUp(app, { spread: 1, ui: { source: 'modbus', view: 'spread' } }); wosTab(app, 'meter'); wosSet(app, v || {}); if (a) act(app, a); }, orf = (v, a) => (app) => { wosUp(app, { cfg: MB(app).normalizeConfig(STD()).config, ui: MOD }); wosTab(app, 'meter'); wosSet(app, v || {}); if (a) act(app, a); };
+const wellos = {
+  topics: ['live', 'trends', 'meter', 'alarms', 'logging', 'all', 'viewer'],
+  states: [['live', (app) => { wosUp(app); }], ['live', (app) => { wosUp(app, { ui: MOD }); }], ['live', (app) => { wosUp(app); app.click('wos_srcb'); }], ['trends', (app) => { wosUp(app); wosTab(app, 'trends'); app.click('wos_ser'); }],
+    ['meter', spr()], ['meter', spr({ sp_bore: 3.5, sp_pipe: 3.068, sp_sg: 0.7 }, 'sp-save')], ['meter', spr({ sp_bore: 0.2, sp_pipe: 3.068, sp_sg: 20, sp_patm: 30 }, 'sp-save')], ['meter', spr({ sp_bore: 40, sp_pipe: 99, sp_sg: 0.7 }, 'sp-save')], ['meter', spr({ sp_bore: 1.5, sp_pipe: 3.068, sp_sg: 0.7 }, 'sp-save')], ['meter', spr({ sp_fa: 0, sp_h: 0 }, 'sp-gauge')], ['meter', spr({}, 'sp-gauge')], ['meter', spr({}, 'sp-reset')],
+    ['meter', orf()], ['meter', orf({}, 'orf-save')], ['meter', orf({ wos_orf_d: 0.15, wos_orf_D: 2.067 }, 'orf-save')], ['meter', orf({ wos_orf_d: 1, wos_orf_D: 2.067, wos_orf_sg: 5, wos_orf_pa: 1 }, 'orf-save')], ['meter', orf({ wos_orf_d: 1, wos_orf_D: 2.067 }, 'orf-save')], ['meter', (app) => { orf({ wos_orf_d: 1, wos_orf_D: 2.067 }, 'orf-save')(app); act(app, 'orf-reset'); }],
+    ['alarms', (app) => { wosUp(app); wosTab(app, 'alarms'); }], ['logging', (app) => { wosUp(app); wosTab(app, 'logging'); act(app, 'logstart'); act(app, 'logstop'); }], ['logging', (app) => { const c = wosUp(app); wosTab(app, 'logging'); app.flush(5000); c.sendToPrism(); }], ['logging', (app) => { const c = wosUp(app, { ui: MOD }); wosTab(app, 'logging'); c.sendToPrism(); }], ['all', (app) => { wosUp(app); wosTab(app, 'all'); app.find('#wos_method .wts-fold-b').click(); flush(app); }],
+    ['viewer', (app) => { wosUp(app, { cfg: MB(app).demoConfig(), ui: MOD }); act(app, 'viewer'); }]],
+  fields: { live: /^$/, trends: /^$/, meter: /^(sp_|wos_orf_)/, alarms: /^$/, logging: /^wos_prism_var$/, all: /^$/, viewer: /^$/ },
+  menus: ['Lines \u25be', 'Send to \u25be', 'More \u25be', 'Pause polling', 'Demo device', 'Modbus set-up \u2192', '\u26f6 Viewer', '\u2193'], old: [], moves: true, reset: (app) => { wosUp(app); },
+  flows: {
+    live(app, say) { wosUp(app); app.flush(4000); say(/Wellhead pressure\s*3000 psig/); say(/Separator pressure\s*1(49|50)\.\d psig/); say(/Water cut\s*16\.7 %/); say(/GOR \(sep\)\s*(9,9|10,)\d\d\d? scf\/STB/); },
+    trends(app, say) { wosUp(app); wosTab(app, 'trends'); app.flush(1200); say('Lines 4 ▾'); if (app.find('#wos_root [data-act="win"].on').textContent !== '30 min') throw new Error('window'); if (['whp', 'sep_p', 'gas_rate', 'oil_rate'].join() !== Array.from(WOS(app).ui().trend).join()) throw new Error('lines'); },
+    logging(app, say) { wosUp(app); wosTab(app, 'logging'); act(app, 'logstart'); app.flush(5000); act(app, 'logstop'); say(/[4-7] row\(s\) recorded/); const n = app.downloads.length; act(app, 'logcsv'); if (app.downloads.length !== n + 1 || !/^wellos-log-\d{4}-\d\d-\d\d-\d\d-\d\d-\d\d\.csv$/.test(app.downloads[n].filename)) throw new Error('file'); }
+  }
+};
+const hsTab = (t, then) => (app) => { app.hook.nav('home'); app.hook.nav('historian'); app.flush(50); app.click('wts_t_historian_' + t); flush(app); if (then) then(app); };
+const historian = {
+  topics: ['trend', 'table', 'restore', 'storage'],
+  states: [['trend', hsTab('trend')], ['trend', hsTab('trend', (app) => { app.click(app.find('#hist_bar .wts-seg [data-v="custom"]')); app.change('hist_f_to', '2020-01-01T00:00:00'); app.click('hist_custom_apply'); flush(app); })], ['trend', hsTab('trend', (app) => { app.click('hist_tags_btn'); })],
+    ['table', hsTab('table')], ['restore', hsTab('restore')], ['restore', hsTab('restore', (app) => { app.click('hist_export_btn'); app.click('hist_import_btn'); flush(app); })], ['storage', hsTab('storage')], ['storage', hsTab('storage', (app) => { app.click('hist_purge_btn'); flush(app); })]],
+  fields: { trend: /^hist_f_(find|from|to|agg|layout|units)$/, table: /^hist_f_t(mode|bucket|q|ps)$/, restore: /^hist_f_(x\w+|file|imode|idup)$/, storage: /^hist_f_(logform|days|dsdays|maxrows|engine|pbefore|ptags)$/ },
+  menus: ['More \u25be', 'Tags', 'Add 24 h of demo history', 'PDF \u25be', 'Log', 'Database backup'], old: []
+};
+// ── end modbus, wellos, historian ──
+
 module.exports = {
   // ── wts (lane A) ──
   wts: require('./_help63-wts.js'),
@@ -126,4 +185,6 @@ module.exports = {
   gaslift, gasdeliv, oilipr,
   // ── buildup (lane E2) ──
   buildup,
+  // ── modbus, wellos, historian (lane V) ──
+  modbus, wellos, historian,
 };

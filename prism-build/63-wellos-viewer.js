@@ -941,7 +941,7 @@ function open(ctx, opener) {
     var el = d.createElement('div');
     el.id = ID; el.className = 'wosv rp-skip';
     el.setAttribute('data-rp-nosnap', ''); el.setAttribute('data-no-persist', '');
-    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'wosv_title');
+    el.setAttribute('role', 'dialog'); el.setAttribute('data-help', 'viewer'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'wosv_title');
     el.setAttribute('tabindex', '-1');
     el.innerHTML = '<div class="wosv-head"></div><div class="wosv-body"><div class="wosv-nbox"></div><div class="wosv-grid"></div></div><div class="wosv-layer"></div>';
     el.addEventListener('click', onClick);
