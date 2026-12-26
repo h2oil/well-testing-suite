@@ -389,19 +389,26 @@
             'Values without a unit are read in the units shown in the table. Gauge pressures are made absolute with 1 atm.',
         example: 'q (BPD),pwf (psia)\n100,1800\n160,1400'
     };
-    function _applyCsv(res) {
-        var n = res.rows.length;
-        _canon(function () {
-            for (var i = 1; i <= NPTS; i++) {
-                var r = res.rows[i - 1];
-                var eq = _byId('oi_q' + i), ep = _byId('oi_pwf' + i);
-                if (eq) eq.value = (r && isFinite(r.q)) ? String(r.q) : '';
-                if (ep) ep.value = (r && isFinite(r.pwf)) ? String(r.pwf) : '';
-            }
-        });
-        G.calcOilIPR();
-        return 'Imported ' + n + ' test point' + (n === 1 ? '' : 's') + (n < NPTS ? '; rows ' + (n + 1) + '–' + NPTS + ' cleared.' : '.');
+    // rows [{q, pwf}] in Field units → the cells of the table, blank below the last one
+    function _cells(rows) {
+        var o = {}; for (var i = 1; i <= NPTS; i++) { var r = rows[i - 1]; o['oi_q' + i] = r && isFinite(r.q) ? String(r.q) : ''; o['oi_pwf' + i] = r && isFinite(r.pwf) ? String(r.pwf) : ''; }
+        return o;
     }
+    function _applyCsv(res) {
+        var n = res.rows.length, K = G.WTS_perfkit, next = _cells(res.rows), was = K.vals(Object.keys(next));
+        K.put(next);
+        G.calcOilIPR();
+        return { text: 'Imported ' + n + ' test point' + (n === 1 ? '' : 's') + (n < NPTS ? '; rows ' + (n + 1) + '–' + NPTS + ' cleared.' : '.'), undo: function () { K.put(was); } };
+    }
+    // what a field takes, in Field units (the limits of _validate; a value that only does not go with another one is explained by the list of errors)
+    var RULES = { oi_pr: ['Average reservoir pressure', 50, 30000], oi_pb: ['Bubble-point pressure', 0, 30000, '', { blank: true }], oi_fe: ['Flow efficiency FE', 0.3, 2, '', { blank: true }],
+        oi_pwfd: ['Flowing pressure', 0, 30000, '', { blank: true }], oi_qt: ['Target rate', 0, 1e6, '', { above: true, blank: true }], oi_prf: ['Future reservoir pressure', 0, 30000, '', { above: true, blank: true }] };
+    function _rule(t) {
+        if (RULES[t.id]) return RULES[t.id]; var m = /^oi_(q|pwf)(\d)$/.exec(t.id);
+        return m ? [(m[1] === 'q' ? 'The rate' : 'pwf') + ' of point ' + m[2], 0, m[1] === 'q' ? 1e6 : 30000, '', { above: m[1] === 'q', blank: true }] : null;
+    }
+    var VIEW = null, LAST = null, H = 0, IMP = {};                          // the views of the page that is open, its result, the height of the plot, the paste box
+    var EX = { oi_method: 'vogel', oi_pr: 2400, oi_pb: 2400, oi_fe: 1, oi_pwfd: 1200, oi_qt: 150, oi_prf: '' };
 
     function _field(id, label, val, extra) {
         return '<div class="fg-item"><label for="' + id + '">' + label + '</label>' +
@@ -418,45 +425,76 @@
         var rows = '';
         for (var i = 1; i <= NPTS; i++) {
             rows += '<tr><td>' + i + '</td>' +
-                '<td><input type="number" id="oi_q' + i + '" value="' + (i === 1 ? '100' : '') + '" step="any" style="width:100%;min-width:72px" aria-label="Test point ' + i + ' rate q"></td>' +
-                '<td><input type="number" id="oi_pwf' + i + '" value="' + (i === 1 ? '1800' : '') + '" step="any" style="width:100%;min-width:72px" aria-label="Test point ' + i + ' flowing pressure pwf, absolute"></td></tr>';
+                '<td><input type="number" id="oi_q' + i + '" value="' + (i === 1 ? '100' : '') + '" step="any" aria-label="Test point ' + i + ' rate q"></td>' +
+                '<td><input type="number" id="oi_pwf' + i + '" value="' + (i === 1 ? '1800' : '') + '" step="any" aria-label="Test point ' + i + ' flowing pressure pwf, absolute"></td></tr>';
         }
+        var K = G.WTS_perfkit; K.css(); VIEW = null; LAST = null; H = 0;
+        // the method and the test points stand first, the values under them; the report keeps its two headings (WTS_rpOrder below)
         body.innerHTML =
-            '<div id="oi_root"><div class="cols-2">' +
-            '<div>' +
-            '<div class="card"><div class="card-title">Reservoir &amp; Method</div><div class="fg">' +
-            '<div class="fg-item"><label for="oi_method">IPR method</label><select id="oi_method">' + opts + '</select></div>' +
+            '<div id="oi_root" class="pk" data-help="page"><div class="wts-top">' + K.bar({ id: 'oi', imp: true, send: true, more: true }) + '<div class="wts-ans rp-skip" id="oi_ans"></div></div>' +
+            '<div class="wts-body wts-io" style="--wts-in:44%"><div class="wts-in">' +
+            '<div class="card"><div class="card-title">Test Points</div><div class="fg wts-line">' +
+            '<div class="fg-item pk-list"><label for="oi_method">IPR method</label><select id="oi_method">' + opts + '</select></div></div>' +
+            '<div class="pk-scroll" style="overflow-x:auto" data-no-stack><table class="dtable pk-t" id="oi_pts"><thead><tr><th>#</th>' +
+            '<th data-wts-unit-label="liquidRate">Rate q (' + _lab('liquidRate', 'BPD') + ')</th>' +
+            '<th data-wts-unit-label="pressureA">pwf, abs (' + _lab('pressureA', 'psia') + ')</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+            '<div class="pk-say">Vogel and straight-line PI use test point 1; Fetkovich fits every filled row.</div>' +
+            '<div class="btn-row wts-pane-off rp-skip" inert aria-hidden="true"><button class="btn btn-primary" id="oi_go" tabindex="-1" onclick="calcOilIPR()">Calculate</button></div>' +
+            '</div>' +
+            '<div class="card"><div class="card-title">Reservoir and readouts</div><div class="fg wts-line">' +
             _field('oi_pr', 'Average reservoir pressure (psia)', '2400') +
             _field('oi_pb', 'Bubble-point pressure (psia)', '2400') +
             _field('oi_fe', 'Flow efficiency FE, Standing', '1.0') +
             _field('oi_pwfd', 'Flowing pressure for rate readout (psia)', '1200') +
             _field('oi_qt', 'Target rate for pressure readout (BPD)', '150') +
-            _field('oi_prf', 'Future average reservoir pressure (psia)', '') +
+            _field('oi_prf', 'Future average reservoir pressure (psia)', '', ' placeholder="none"') +
             '</div></div>' +
-            '<div class="card"><div class="card-title">Test Points</div>' +
-            '<div style="overflow-x:auto"><table class="dtable" id="oi_pts"><thead><tr><th>#</th>' +
-            '<th data-wts-unit-label="liquidRate">Rate q (' + _lab('liquidRate', 'BPD') + ')</th>' +
-            '<th data-wts-unit-label="pressureA">pwf, abs (' + _lab('pressureA', 'psia') + ')</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-            '<div style="font-size:12px;color:var(--text2);margin-top:6px">Vogel and straight-line PI use test point 1; Fetkovich fits every filled row.</div>' +
-            '<div id="oi_csv_host"></div>' +
-            '<div class="btn-row"><button class="btn btn-primary" id="oi_go" onclick="calcOilIPR()">Calculate</button></div>' +
-            '</div>' +
-            '</div>' +
-            '<div><div id="oi_res"></div></div>' +
-            '</div></div>';
+            '</div><div class="wts-out"><div id="oi_vt"></div><div id="oi_res" class="pk-two"></div></div></div>' + K.importBox('oi', 'Import test points') + '</div>';
         _tag(UNITS);
-        if (G.WTS_csv && typeof G.WTS_csv.mountImporter === 'function') G.WTS_csv.mountImporter(_byId('oi_csv_host'), CSV_SPEC, _applyCsv);
+        IMP = K.importer('oi', CSV_SPEC, _applyCsv);
         var root = _byId('oi_root');
-        if (root && root.addEventListener) {
-            root.addEventListener('change', function (e) {
-                var id = e && e.target && e.target.id;
-                if (id && id.indexOf(P) === 0 && id !== 'oi_go') G.calcOilIPR();
-            });
+        if (root && root.addEventListener && G.WTS_ui && typeof G.WTS_panes === 'function') {
+            K.entry(root, _rule, function () { G.calcOilIPR(); }); K.goTo(root);
+            VIEW = G.WTS_panes(root, { key: 'oilipr', sub: true, attr: 'data-wts-view', host: _byId('oi_vt'), panel: _byId('oi_res'), label: 'Results', remember: false, onOpen: function (id) { if (id === 'plot') _chart(LAST); },
+                tabs: [{ id: 'plot', label: 'Plot', help: 'page' }, { id: 'table', label: 'Table', help: 'page' }] });
+            K.menus('oi', { imp: function () { return [{ label: 'From a file…', hint: '.csv, .txt', run: function () { IMP.open(true); } }, { label: 'Paste a table…', run: function () { IMP.open(); } }]; }, send: _sendRows, more: _moreRows });
+            K.live(root, function () { _chart(LAST); });
         }
         G.calcOilIPR();
     }
+    // the report prints a field that moved under its old heading, in the old order (docs/UI-PLAN.md 3.15; from ui-check.js --write-order)
+    (G.WTS_rpOrder = G.WTS_rpOrder || {}).oilipr = [{ title: 'Reservoir & Method', ids: ['oi_method', 'oi_pr', 'oi_pb', 'oi_fe', 'oi_pwfd', 'oi_qt', 'oi_prf'] }, { title: 'Test Points', ids: [] }];
 
-    function _row(label, value) { return '<div class="rrow"><span class="rl">' + label + '</span><span class="rv">' + value + '</span></div>'; }
+    // ── menus and answers ────────────────────────────────────────────────
+    function _moreRows() {
+        var K = G.WTS_perfkit;
+        return [{ label: 'Example', hint: 'one test point, Vogel', run: function () { K.change('The example test stands in the fields', Object.assign({}, EX, _cells([{ q: 100, pwf: 1800 }])), 'The example stands in the fields already'); } },
+            { label: 'Clear the test points', run: function () { K.change('Test points cleared', _cells([]), 'There are no test points'); } }];
+    }
+    function _sendRows() {
+        var r = LAST, K = G.WTS_perfkit, t = K.text, sig = function (x) { return +x.toPrecision(7); }, rows = r && [{ id: 'wp_ftype', label: 'Fluid', value: 'oil', text: 'Oil' }], hint = '', q = function (x) { return t(x, 'liquidRate', 0, 'BPD'); };
+        if (r) {
+            var m = { 'pi': ['pi', 'Straight-line PI'], 'vogel-sat': ['vogel', 'Vogel with flow efficiency'], 'composite': ['composite', 'Composite (PI above pb, Vogel below)'], 'fetkovich': ['fetkovich', 'Fetkovich C and n'] }[r.mode], fe = _byId('oi_fe') ? K.vals(['oi_fe']).oi_fe : '';
+            rows.push({ id: 'wp_ipr', label: 'Inflow', value: m[0], text: m[1] }, { id: 'wp_pr', label: 'Reservoir pressure', value: r.table[0].pwf });
+            if (r.mode === 'vogel-sat') { rows.push({ id: 'wp_ip_qmax', label: 'Vogel q max', value: sig(r.qmaxFE1) }, { id: 'wp_ip_FE', label: 'Flow efficiency FE', value: fe === '' ? 1 : +fe }); hint = 'q max ' + q(r.qmaxFE1); }
+            else if (r.mode === 'fetkovich') { rows.push({ id: 'wp_ip_C', label: 'Coefficient C', value: sig(r.C) }, { id: 'wp_ip_n', label: 'Exponent n', value: sig(r.n) }); hint = 'n ' + _fix(r.n, 3); }
+            else { rows.push({ id: 'wp_ip_J', label: 'Productivity index J', value: sig(r.J) }); if (r.mode === 'composite') rows.push({ id: 'wp_respb', label: 'Bubble point', value: +K.vals(['oi_pb']).oi_pb }); hint = 'J ' + t(r.J, 'productivityIndex', 3, 'BPD/psi'); }
+        }
+        return [{ label: 'Nodal Analysis', hint: hint, why: r ? null : 'nothing is worked out yet', run: function () { K.nodal(TITLE, 2, rows); } }];
+    }
+    function _answers(r, inp) {
+        var h = _byId('oi_ans'), k = G.WTS_ui, t = G.WTS_perfkit.text, b = _byId('oi_kind'), m = _byId('oi_method'); if (!h || !k || !k.answers) return;
+        if (b) b.textContent = r.ok ? MODE_LABEL[r.mode] : METHOD_LABEL[m && m.value] || '';
+        var ok = !!r.ok, q = function (x) { return t(x, 'liquidRate', 0, 'BPD'); }, p = function (x) { return t(x, 'pressureA', 0, 'psia'); }, warn = ok && r.verdicts.filter(function (v) { return v.level !== 'ok'; })[0], A = [{ label: 'q max (AOF)', value: ok ? q(r.qmax) : '—', st: !ok ? null : warn ? 'warn' : 'ok', title: warn ? warn.text : 'Rate at zero flowing pressure' }];
+        if (ok && isFinite(inp.pwfDesign)) A.push({ label: 'q at ' + p(inp.pwfDesign), value: q(r.qAtPwf), title: 'Rate at this flowing pressure' });
+        if (ok && isFinite(inp.qTarget)) A.push({ label: 'pwf at ' + _fmt(_disp(inp.qTarget, 'liquidRate'), 0), value: r.pwfAtQ == null ? 'above q max' : p(r.pwfAtQ), st: r.pwfAtQ == null ? 'bad' : null, title: 'Flowing pressure at ' + q(inp.qTarget) });
+        if (ok && r.J != null) A.push({ label: 'J', value: t(r.J, 'productivityIndex', _metric() ? 5 : 3, 'BPD/psi'), title: 'Productivity index' });
+        if (ok && r.n != null) A.push({ label: 'n', value: _fix(r.n, 3), st: r.n >= 0.5 && r.n <= 1 ? 'ok' : 'warn', title: 'Fetkovich exponent' });
+        if (ok && r.future) A.push({ label: 'q max, future', value: q(r.future.qmax), title: 'At the future reservoir pressure' });
+        k.answers(h, A.map(function (a) { a.open = 'plot'; return a; }), function (id) { if (VIEW) VIEW.open(id); });
+    }
+
+    function _row(label, value) { return '<div class="rrow"><span class="rl">' + label + '</span><span class="rv' + (value.length > 30 ? ' pk-long' : '') + '">' + value + '</span></div>'; }
 
     function _readInputs() {
         var pts = [];
@@ -483,6 +521,7 @@
         };
         var r = compute(inp, fmtUI);
         G.WTS_state = G.WTS_state || {};
+        LAST = r.ok ? r : null; _answers(r, inp);
         if (!r.ok) {
             var seen = {};
             r.errorKeys.forEach(function (k) {
@@ -492,8 +531,7 @@
             G.WTS_state.oilipr = { ok: false, errors: r.errors.slice(), mode: null, ts: Date.now() };
             if (res) {
                 res.removeAttribute('data-done');
-                res.innerHTML = '<div class="val-error"><strong>Please fix the following:</strong><ul>' +
-                    r.errors.map(function (e) { return '<li>' + _esc(e) + '</li>'; }).join('') + '</ul></div>';
+                res.innerHTML = G.WTS_perfkit.errors(r.errors.map(function (m, i) { return { id: P + r.errorKeys[i], text: m }; }));
             }
             return r;
         }
@@ -507,7 +545,7 @@
         if (!res) return r;
 
         var fe = isFinite(inp.fe) ? inp.fe : 1;
-        var h = '<div class="rbox"><div class="rbox-title">IPR Result — ' + MODE_LABEL[r.mode] + '</div>';
+        var h = '<div class="rbox pk-half" data-wts-view="plot"><div class="rbox-title">IPR Result — ' + MODE_LABEL[r.mode] + '</div>';
         if (r.J != null) h += _row('Productivity index J', _metric() ? _u(r.J, 'productivityIndex', 5, 'BPD/psi') : _fix(r.J, 4) + ' BPD/psi');
         if (r.qb != null) h += _row('Rate at bubble point q_b', fmtUI.q(r.qb));
         h += _row('Maximum rate qmax (AOF)', fmtUI.q(r.qmax));
@@ -525,7 +563,7 @@
         h += '</div>';
 
         if (r.future) {
-            h += '<div class="rbox"><div class="rbox-title">Future IPR at p̄r = ' + fmtUI.p(r.future.pr) + '</div>';
+            h += '<div class="rbox pk-half" data-wts-view="plot"><div class="rbox-title">Future IPR at p̄r = ' + fmtUI.p(r.future.pr) + '</div>';
             h += _row('Maximum rate qmax (future)', fmtUI.q(r.future.qmax));
             if (isFinite(inp.pwfDesign)) h += _row('Rate at pwf = ' + fmtUI.p(inp.pwfDesign) + ' (future)', r.future.qAtPwf == null ? '—' : fmtUI.q(r.future.qAtPwf));
             h += '</div>';
@@ -533,11 +571,11 @@
 
         r.verdicts.forEach(function (vd) {
             var col = vd.level === 'bad' ? 'var(--red)' : vd.level === 'ok' ? 'var(--green)' : 'var(--yellow)';
-            h += '<div style="color:' + col + ';margin:6px 0">' + _esc(vd.text) + '</div>';
+            h += '<div class="pk-verd" data-wts-view="plot" style="color:' + col + '">' + _esc(vd.text) + '</div>';
         });
 
         var qL = _lab('liquidRate', 'BPD'), pL = _lab('pressureA', 'psia'), anyHeld = false;
-        h += '<div class="rbox"><div class="rbox-title">IPR Table</div><div style="overflow-x:auto"><table class="dtable" id="oi_tbl"><thead><tr>' +
+        h += '<div class="rbox" data-wts-view="table"><div class="rbox-title">IPR Table</div><div class="pk-scroll" style="overflow-x:auto"><table class="dtable" id="oi_tbl"><thead><tr>' +
             '<th>pwf (' + pL + ')</th><th>q (' + qL + ')</th>' + (r.future ? '<th>q future (' + qL + ')</th>' : '') + '</tr></thead><tbody>';
         r.table.forEach(function (row) {
             if (row.heldAtMax || row.heldFuture) anyHeld = true;
@@ -548,9 +586,10 @@
         if (anyHeld) h += '<div style="font-size:12px;color:var(--text2);margin-top:4px">* Below the FE validity limit — rate held at qmax (FE = 1).</div>';
         h += '</div>';
 
-        h += '<div class="chart-wrap"><canvas id="oi_chart" width="600" height="340"></canvas></div>';
-        h += '<div style="font-size:12px;color:var(--text2);margin-top:8px"><b>Notes</b> Use absolute pressures consistently; Vogel curves are dimensionless ratios, so gauge-pressure inputs change results by less than about 1 % at typical reservoir pressures.</div>';
+        h += '<div class="chart-wrap" data-wts-view="plot"><canvas id="oi_chart" width="600" height="340"></canvas></div>';
+        h += '<div class="pk-method" data-wts-view="table">' + G.WTS_perfkit.fold('<div style="font-size:12px;color:var(--text2);margin-top:8px"><b>Notes</b> Use absolute pressures consistently; Vogel curves are dimensionless ratios, so gauge-pressure inputs change results by less than about 1 % at typical reservoir pressures.</div>') + '</div>';
         res.innerHTML = h;
+        G.WTS_perfkit.folds(res, 'oilipr_notes'); if (VIEW) VIEW.refresh();
         _chart(r);
         res.setAttribute('data-done', '1');
         return r;
@@ -561,7 +600,7 @@
     }
 
     function _chart(r) {
-        var cv = _byId('oi_chart');
+        var cv = _byId('oi_chart'), K = G.WTS_perfkit; if (!r) return;
         var draw = (typeof drawLineChart === 'function') ? drawLineChart : (typeof G.drawLineChart === 'function' ? G.drawLineChart : null); // eslint-disable-line no-undef
         if (!cv || !draw || !cv.getContext) return;
         function xy(p) { return { x: _disp(p.q, 'liquidRate'), y: _disp(p.pwf, 'pressure') }; }
@@ -569,11 +608,14 @@
         if (r.curveF && r.curveF.length) ds.push({ label: 'Future IPR', color: '#bc8cff', dash: [4, 4], data: r.curveF.map(xy), points: false, width: 2 });
         var tp = r.points.slice().sort(function (a, b) { return a.q - b.q; }).map(xy);
         if (tp.length) ds.push({ label: 'Test points', color: '#3fb950', data: tp, points: true, width: 0.001 });
-        try {
-            draw(cv, ds, Object.assign(typeof G.WTS_chartFromZero === 'function' ? G.WTS_chartFromZero(cv, ds) : { xMin: 0, yMin: 0, xDec: 0, yDec: 0 }, {
-                xLabel: 'Rate q (' + _lab('liquidRate', 'BPD') + ')', yLabel: 'pwf (' + _lab('pressureA', 'psia') + ')'
-            }));
-        } catch (e) { /* chart is decorative; results stay valid */ }
+        H = K.under(cv, _byId('oi_res'), H);
+        K.chart(cv, H, function (c) {
+            try {
+                draw(c, ds, Object.assign(typeof G.WTS_chartFromZero === 'function' ? G.WTS_chartFromZero(c, ds) : { xMin: 0, yMin: 0, xDec: 0, yDec: 0 }, {
+                    xLabel: 'Rate q (' + _lab('liquidRate', 'BPD') + ')', yLabel: 'pwf (' + _lab('pressureA', 'psia') + ')'
+                }));
+            } catch (e) { /* chart is decorative; results stay valid */ }
+        });
     }
 
     G.calcOilIPR = function () { return _canon(_calcImpl); };

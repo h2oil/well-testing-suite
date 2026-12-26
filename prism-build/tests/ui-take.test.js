@@ -16,12 +16,12 @@ module.exports = [
     wp: WP,
     run(app, assert) {
       app.flush(5); const T = app.win.WTS_takeFrom, log = []; F.go(app, 'flowline'); assert.deepStrictEqual(Array.from(T.menu('flowline')), []);
-      T.register({ id: 'a', label: 'PRiSM', hint: 'k, h, skin', to: ['flowline', 'gaslift'], ready: () => ({ ok: true, when: '21:36' }), rows: () => [{ id: 'fl_pwh', label: 'WHP', now: '1', next: '2', value: 2 }] });
+      T.register({ id: 'a', label: 'PRiSM', hint: 'k, h, skin', to: ['flowline', 'lineheat'], ready: () => ({ ok: true, when: '21:36' }), rows: () => [{ id: 'fl_pwh', label: 'WHP', now: '1', next: '2', value: 2 }] });
       T.register({ id: 'b', label: 'Build-up', hint: 'k, p*', to: ['flowline'], ready: () => ({ ok: false, why: 'No build-up yet' }) });
       T.register({ id: 'c', label: 'Schematic', hint: 'strings', to: ['flowline'], ready: () => ({ ok: true }), run: (r) => log.push(r) });
       T.register({ id: 'd', label: 'Elsewhere', to: ['choke'] });
       const M = Array.from(T.menu('flowline')); assert.deepStrictEqual(M.map((x) => x.label), ['PRiSM', 'Build-up', 'Schematic']); assert.strictEqual(M[0].hint, 'k, h, skin · 21:36'); assert.strictEqual(M[1].why, 'No build-up yet'); assert.ok(!M[0].why && !M[2].why);
-      assert.strictEqual(T.menu('gaslift').length, 1); M[2].run(); assert.deepStrictEqual(log, ['flowline']); assert.ok(!box(app)); M[0].run(); assert.ok(box(app)); app.click(app.find('.wts-take-f .wts-b'));
+      assert.strictEqual(T.menu('lineheat').length, 1); M[2].run(); assert.deepStrictEqual(log, ['flowline']); assert.ok(!box(app)); M[0].run(); assert.ok(box(app)); app.click(app.find('.wts-take-f .wts-b'));
       T.register({ id: 'a', label: 'PRiSM fit', to: ['flowline'], ready: () => ({ ok: true }) }); assert.strictEqual(Array.from(T.menu('flowline')).filter((x) => /PRiSM/.test(x.label)).length, 1, 'the same id replaces');
     },
   },

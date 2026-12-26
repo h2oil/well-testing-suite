@@ -33,7 +33,7 @@ module.exports = [
     name: 'F62W-21 Gas lift quick design: pressure and depth marks are round (was 504 / 1,008 / 1,512)',
     wp: WP,
     run(app, assert) {
-      open(app, 'gaslift'); const all = texts(app.el('gl_chart')), p = all.filter((e) => Math.abs(e.y - 28) < 1).map((e) => num(e.t)), d = all.filter((e) => Math.abs(e.x - 58) < 1).map((e) => num(e.t));
+      open(app, 'gaslift'); const all = texts(app.el('gl_chart')), a = all.filter((e) => num(e.t) === 0), p = all.filter((e) => Math.abs(e.y - a[1].y) < 1).map((e) => num(e.t)), d = all.filter((e) => Math.abs(e.x - a[0].x) < 1).map((e) => num(e.t));      // 6.5: the legend has rows of its own over the axis, so the marks are found by their two zeros
       assert.deepStrictEqual(p.slice(0, 4), [0, 500, 1000, 1500]); assert.deepStrictEqual(d, [0, 2000, 4000, 6000, 8000]);
     },
   },

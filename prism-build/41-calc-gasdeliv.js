@@ -407,24 +407,36 @@
             'Comma, semicolon or tab separated. Values without a unit are read in the units shown in the table. Gauge pressures are made absolute with 1 atm.',
         example: 'type,q (MSCFD),pwf (psia),pws (psia)\nstab,2624.6,1700,\nstab,4154.7,1500,\nstab,5425.1,1300,'
     };
+    // rows [{kind, q, pwf, pws}] in Field units → the cells of the table, blank below the last one
+    function _cells(rows) {
+        var o = {};
+        for (var i = 1; i <= NROWS; i++) {
+            var r = rows[i - 1], t = function (v) { return r && v != null && isFinite(v) ? String(v) : ''; }, e = _byId(P + 'k' + i);
+            o[P + 'k' + i] = r && r.kind ? r.kind : e ? String(e.value) : 'trans';
+            o[P + 'q' + i] = t(r && r.q); o[P + 'pwf' + i] = t(r && r.pwf); o[P + 'pws' + i] = t(r && r.pws);
+        }
+        return o;
+    }
     function _applyCsv(res) {
-        var n = res.rows.length;
-        _canon(function () {
-            for (var i = 1; i <= NROWS; i++) {
-                var r = res.rows[i - 1];
-                var put = function (id, v) { var e = _byId(id); if (e) e.value = (r && isFinite(v)) ? String(v) : ''; };
-                put(P + 'q' + i, r && r.q); put(P + 'pwf' + i, r && r.pwf); put(P + 'pws' + i, r && r.pws);
-                if (r && r.kind) { var k = _byId(P + 'k' + i); if (k) k.value = r.kind; }
-            }
-        });
+        var n = res.rows.length, K = G.WTS_perfkit, next = _cells(res.rows), was = K.vals(Object.keys(next));
+        K.put(next);
         G.calcGasDeliv();
-        return 'Imported ' + n + ' test point' + (n === 1 ? '' : 's') + (n < NROWS ? '; rows ' + (n + 1) + '–' + NROWS + ' cleared.' : '.');
+        return { text: 'Imported ' + n + ' test point' + (n === 1 ? '' : 's') + (n < NROWS ? '; rows ' + (n + 1) + '–' + NROWS + ' cleared.' : '.'), undo: function () { K.put(was); } };
     }
 
     function _field(id, label, value, extra) {
         return '<div class="fg-item"><label for="' + id + '">' + label + '</label>' +
             '<input type="number" step="any" id="' + id + '" value="' + (value == null ? '' : value) + '"' + (extra || '') + '></div>';
     }
+    // what a field takes, in Field units (the limits of compute(); a value that only does not go with another one is explained by the list of errors)
+    var RULES = { gd_pr: ['Average reservoir pressure', 50, 30000], gd_pb: ['AOF back-pressure', 0, 100], gd_nass: ['The exponent n', 0.5, 1, '', { blank: true }],
+        gd_pwfd: ['Flowing pressure', 0, 30000, '', { blank: true }], gd_qt: ['Target rate', 0, 1e7, '', { above: true, blank: true }] };
+    function _rule(t) {
+        if (RULES[t.id]) return RULES[t.id]; var m = /^gd_(q|pwf|pws)(\d)$/.exec(t.id);
+        return m ? [(m[1] === 'q' ? 'The rate' : m[1]) + ' of point ' + m[2], 0, m[1] === 'q' ? 1e7 : 30000, '', { above: true, blank: true }] : null;
+    }
+    var V = null, LAST = null, H = 0, IMP = {};                          // the views of the page that is open, its result, the height of the plot, the paste box
+    var EX = { gd_type: 'faf', gd_pr: 1952, gd_pb: 14.65, gd_nass: 0.85, gd_pwfd: 1000, gd_qt: 5000 };
     function _select(id, opts, sel, aria) {
         var h = '<select id="' + id + '"' + (aria ? ' aria-label="' + aria + '"' : '') + (aria ? ' style="width:100%;min-width:72px"' : '') + '>';
         for (var k in opts) h += '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + opts[k] + '</option>';
@@ -432,44 +444,37 @@
     }
 
     function _pageHtml() {
-        // min-width:0 lets the grid columns shrink below the test-point table's
-        // intrinsic width at 375 px (the table then scrolls inside its wrapper).
-        var h = '<div id="gd_root"><div class="cols-2"><div style="min-width:0">';
-        // Card 1 — test type & reservoir
-        h += '<div class="card"><div class="card-title">Test Type &amp; Reservoir</div><div class="fg">';
-        h += '<div class="fg-item"><label for="gd_type">Test type</label>' + _select('gd_type', TYPES, 'faf') + '</div>';
-        h += _field('gd_pr', 'Average reservoir pressure, absolute (psia)', 1952);
-        h += _field('gd_pb', 'AOF back-pressure, absolute (psia)', 14.65);
-        h += _field('gd_nass', 'Assumed exponent n, single-point only', 0.85, ' min="0.5" max="1"');
-        h += _field('gd_pwfd', 'Flowing pressure for rate readout, absolute (psia)', 1000);
-        h += _field('gd_qt', 'Target rate for pressure readout (MSCFD)', 5000);
-        h += '</div></div>';
-        // Card 2 — test points
-        h += '<div class="card"><div class="card-title">Test Points</div>';
-        h += '<div style="overflow-x:auto"><table class="dtable" id="gd_pts"><thead><tr>' +
-            '<th>#</th><th>Point type</th>' +
-            '<th data-wts-unit-label="gasRateSmall">Rate q (MSCFD)</th>' +
+        var K = G.WTS_perfkit, L = '<div class="card"><div class="card-title">Test Points</div><div class="fg wts-line">' +
+            '<div class="fg-item pk-list"><label for="gd_type">Test type</label>' + _select('gd_type', TYPES, 'faf') + '</div></div>';
+        // the test points stand first, the values under them; the report keeps its two headings (WTS_rpOrder below)
+        L += '<div class="pk-scroll" style="overflow-x:auto" data-no-stack><table class="dtable pk-t" id="gd_pts"><thead><tr>' +
+            '<th>#</th><th class="pk-k">Point type</th>' +
+            '<th class="pk-q" data-wts-unit-label="gasRateSmall">Rate q (MSCFD)</th>' +
             '<th data-wts-unit-label="pressureA">pwf, abs (psia)</th>' +
             '<th data-wts-unit-label="pressureA">pws before flow, abs (psia)</th>' +
             '</tr></thead><tbody>';
         for (var i = 1; i <= NROWS; i++) {
             var d = DEF_ROWS[i - 1] || ['', ''];
             var cell = function (id, val, aria) {
-                return '<td><input type="number" step="any" id="' + id + '" value="' + val + '" aria-label="' + aria + '" style="width:100%;min-width:72px"></td>';
+                return '<td><input type="number" step="any" id="' + id + '" value="' + val + '" aria-label="' + aria + '"></td>';
             };
-            h += '<tr><td>' + i + '</td>' +
+            L += '<tr><td>' + i + '</td>' +
                 '<td>' + _select(P + 'k' + i, KINDS, i <= 3 ? 'stab' : 'trans', 'Point ' + i + ' type') + '</td>' +
                 cell(P + 'q' + i, d[0], 'Point ' + i + ' rate q') +
                 cell(P + 'pwf' + i, d[1], 'Point ' + i + ' flowing pressure pwf') +
-                cell(P + 'pws' + i, '', 'Point ' + i + ' shut-in pressure before flow pws') +
+                cell(P + 'pws' + i, '', 'Point ' + i + ' shut-in pressure before flow pws').replace('<td>', '<td class="gd-pws">') +
                 '</tr>';
         }
-        h += '</tbody></table></div>';
-        h += '<div class="info-bar" style="margin-top:12px">A row is used when both rate and pwf are filled in. pws is only needed for transient points of a modified isochronal test. All pressures absolute.</div>';
-        h += '<div id="gd_csv_host"></div>';
-        h += '<div class="btn-row"><button class="btn btn-primary" id="gd_go" onclick="calcGasDeliv()">Calculate</button></div>';
-        h += '</div>';
-        h += '</div><div style="min-width:0"><div id="gd_res"></div></div></div></div>';
+        L += '</tbody></table></div><div class="pk-say">A row counts with rate and pwf. pws: modified isochronal test only.</div>';
+        L += '<div class="btn-row wts-pane-off rp-skip" inert aria-hidden="true"><button class="btn btn-primary" id="gd_go" tabindex="-1" onclick="calcGasDeliv()">Calculate</button></div></div>';
+        L += '<div class="card"><div class="card-title">Reservoir and readouts</div><div class="fg wts-line">' +
+            _field('gd_pr', 'Average reservoir pressure, absolute (psia)', 1952) +
+            _field('gd_pb', 'AOF back-pressure, absolute (psia)', 14.65) +
+            _field('gd_nass', 'Assumed exponent n, single-point only', 0.85, ' min="0.5" max="1"') +
+            _field('gd_pwfd', 'Flowing pressure for rate readout, absolute (psia)', 1000) +
+            _field('gd_qt', 'Target rate for pressure readout (MSCFD)', 5000) + '</div></div>';
+        var h = '<div id="gd_root" class="pk" data-help="page"><div class="wts-top">' + K.bar({ id: 'gd', imp: true, take: true, send: true, more: true }) + '<div class="wts-ans rp-skip" id="gd_ans"></div></div>' +
+            '<div class="wts-body wts-io" style="--wts-in:44%"><div class="wts-in">' + L + '</div><div class="wts-out"><div id="gd_vt"></div><div id="gd_res" class="pk-two"></div></div></div>' + K.importBox('gd', 'Import test points') + '</div>';
         return h;
     }
 
@@ -479,19 +484,48 @@
         var t = _byId('pgTitle'), s = _byId('pgSub');
         if (t) t.textContent = TITLE;
         if (s) s.textContent = SUB;
+        var K = G.WTS_perfkit; K.css(); V = null; LAST = null; H = 0;
         body.innerHTML = _pageHtml();
         _tag(UNITS);
-        if (G.WTS_csv && typeof G.WTS_csv.mountImporter === 'function') G.WTS_csv.mountImporter(_byId('gd_csv_host'), CSV_SPEC, _applyCsv);
+        IMP = K.importer('gd', CSV_SPEC, _applyCsv);
         var root = _byId('gd_root');
-        if (root && root.addEventListener) {
-            root.addEventListener('change', function (e) {
-                var id = e && e.target && e.target.id;
-                if (id && id.indexOf(P) === 0) G.calcGasDeliv();
-            });
+        if (root && root.addEventListener && G.WTS_ui && typeof G.WTS_panes === 'function') {
+            K.entry(root, _rule, function () { G.calcGasDeliv(); }); K.goTo(root);
+            V = G.WTS_panes(root, { key: 'gasdeliv', sub: true, attr: 'data-wts-view', host: _byId('gd_vt'), panel: _byId('gd_res'), label: 'Results', remember: false, onOpen: function (id) { if (id === 'plot') _drawChart(LAST); },
+                tabs: [{ id: 'plot', label: 'Plot', help: 'page' }, { id: 'table', label: 'Table', help: 'page' }] });
+            K.menus('gd', { imp: function () { return [{ label: 'From a file…', hint: '.csv, .txt', run: function () { IMP.open(true); } }, { label: 'Paste a table…', run: function () { IMP.open(); } }]; },
+                take: function () { return G.WTS_takeFrom ? G.WTS_takeFrom.menu('gasdeliv') : []; }, send: _sendRows, more: _moreRows });
+            K.live(root, function () { _drawChart(LAST); });
         }
         G.calcGasDeliv();
     }
     G.renderGasDeliverability = renderGasDeliverability;
+    // the report prints a field that moved under its old heading, in the old order (docs/UI-PLAN.md 3.15; from ui-check.js --write-order)
+    (G.WTS_rpOrder = G.WTS_rpOrder || {}).gasdeliv = [{ title: 'Test Type & Reservoir', ids: ['gd_type', 'gd_pr', 'gd_pb', 'gd_nass', 'gd_pwfd', 'gd_qt'] }, { title: 'Test Points', ids: [] }];
+
+    // ── menus ────────────────────────────────────────────────────────
+    function _moreRows() {
+        var K = G.WTS_perfkit, ex = Object.assign({}, EX, _cells(DEF_ROWS.map(function (r) { return { kind: 'stab', q: r[0], pwf: r[1] }; })));
+        for (var i = DEF_ROWS.length + 1; i <= NROWS; i++) ex[P + 'k' + i] = 'trans';
+        return [{ label: 'Example', hint: 'flow-after-flow test', run: function () { K.change('The example test stands in the fields', ex, 'The example stands in the fields already'); } },
+            { label: 'Clear the test points', run: function () { K.change('Test points cleared', _cells([]), 'There are no test points'); } }];
+    }
+    function _sendRows() {
+        var r = LAST, K = G.WTS_perfkit, why = r ? null : 'nothing is worked out yet', pr = r && { id: 'wp_pr', label: 'Reservoir pressure', value: r.pr }, gas = { id: 'wp_ftype', label: 'Fluid', value: 'gas', text: 'Gas' }, sig = function (x) { return +x.toPrecision(7); };
+        return [{ label: 'Nodal Analysis: C and n', hint: r ? 'n ' + _fx(r.cn.n, 3) : '', why: why, run: function () { K.nodal(TITLE, 2, [gas, { id: 'wp_ipr', label: 'Inflow', value: 'backPressure', text: 'Back-pressure C and n' }, pr, { id: 'wp_ip_C', label: 'Coefficient C', value: sig(r.cn.C) }, { id: 'wp_ip_n', label: 'Exponent n', value: sig(r.cn.n) }]); } },
+            { label: 'Nodal Analysis: a and b', hint: r && r.lit.ok ? 'LIT' : '', why: why || (r.lit.ok ? null : 'no usable LIT line'), run: function () { K.nodal(TITLE, 2, [gas, { id: 'wp_ipr', label: 'Inflow', value: 'litP2', text: 'LIT in p²' }, pr, { id: 'wp_ip_a', label: 'LIT a', value: sig(r.lit.a) }, { id: 'wp_ip_b', label: 'LIT b', value: sig(r.lit.b) }]); } }];
+    }
+    function _sheet() { var T = G.WTS_testlog; try { return T && T.toGasdeliv ? T.toGasdeliv(null, {}) : null; } catch (e) { return null; } }
+    if (G.WTS_takeFrom && G.WTS_takeFrom.register) G.WTS_takeFrom.register({
+        id: 'testlog_gasdeliv', label: 'Test Data Sheet', hint: 'rates and pressures of the flow periods', to: ['gasdeliv'],
+        ready: function () { var r = _sheet(); return r && r.ok ? { ok: true } : { ok: false, why: 'no gas period with a WHP on the sheet' }; },
+        run: function () {
+            var r = _sheet(), K = G.WTS_perfkit; if (!r || !r.ok) return; var n = Math.min(NROWS, r.rows.length), l = r.rows.slice(-n), left = r.rows.length - n, next = _cells(l), was = K.vals(Object.keys(next)), sig = function (x) { return +Number(x).toPrecision(10); };
+            next = _cells(l.map(function (p) { return { kind: p.kind, q: sig(p.q), pwf: sig(p.pwf), pws: p.pws == null ? null : sig(p.pws) }; })); K.put(next);
+            G.WTS_ui.done(n + (n === 1 ? ' test point' : ' test points') + ' taken from the Test Data Sheet' + (left ? ' (the last ' + n + ' of ' + r.rows.length + ')' : ''), { undo: function () { K.put(was); G.WTS_ui.note('gdsheet'); } });
+            if ((r.warnings || []).length) G.WTS_ui.note({ id: 'gdsheet', text: r.warnings.join(' ') });
+        }
+    });
 
     // ── Calc (DOM) ───────────────────────────────────────────────────
     function _readInputs() {
@@ -538,7 +572,7 @@
         var pwfdTxt = r.pwfDesign != null ? _u(r.pwfDesign, 'pressureA', 1, 'psia') : '';
         var qtTxt = r.qTarget != null ? _u(r.qTarget, 'gasRateSmall', 1, 'MSCFD') : '';
         // 1 — back-pressure
-        h += '<div class="rbox"><div class="rbox-title">Back-pressure Equation — q = C (p̄r² − pwf²)ⁿ</div>';
+        h += '<div class="rbox pk-half" data-wts-view="plot"><div class="rbox-title">Back-pressure Equation — q = C (p̄r² − pwf²)ⁿ</div>';
         h += _row('Points used', _fmt(r.type === 'single' ? 1 : r.points.length, 0) + ' (' + TYPE_SHORT[r.type] + ')');
         h += _row('Exponent n', _fx(cn.n, 4));
         h += _row('Coefficient C', cn.C.toExponential(4) + ' MSCFD/psia²ⁿ');
@@ -549,7 +583,7 @@
         if (r.qTarget != null) h += _row('pwf at q = ' + qtTxt, cn.qAboveAof ? 'above AOF' : _u(cn.pwfAtQ, 'pressureA', 1, 'psia'));
         h += '</div>';
         // 2 — LIT
-        h += '<div class="rbox"><div class="rbox-title">LIT Equation — p̄r² − pwf² = a·q + b·q²</div>';
+        h += '<div class="rbox pk-half" data-wts-view="plot"><div class="rbox-title">LIT Equation — p̄r² − pwf² = a·q + b·q²</div>';
         if (r.type === 'single') {
             h += _row('Status', 'LIT needs at least two points');
         } else {
@@ -568,10 +602,10 @@
         h += '</div>';
         // 3 — verdicts (direct children of _res so each is its own report callout)
         r.verdicts.forEach(function (x) {
-            h += '<div style="color:' + (VCOL[x.level] || 'var(--yellow)') + ';margin:6px 0;font-size:13px">' + x.text + '</div>';
+            h += '<div class="pk-verd" data-wts-view="plot" style="color:' + (VCOL[x.level] || 'var(--yellow)') + '">' + x.text + '</div>';
         });
         // 4 — deliverability table (values written already converted)
-        h += '<div class="rbox"><div class="rbox-title">Deliverability Table</div><div style="overflow-x:auto"><table class="dtable"><thead><tr>' +
+        h += '<div class="rbox" data-wts-view="table"><div class="rbox-title">Deliverability Table</div><div class="pk-scroll" style="overflow-x:auto"><table class="dtable"><thead><tr>' +
             '<th data-wts-unit-label="pressureA">pwf (' + _lab('pressureA', 'psia') + ')</th>' +
             '<th data-wts-unit-label="gasRateSmall">q (C and n) (' + _lab('gasRateSmall', 'MSCFD') + ')</th>' +
             '<th data-wts-unit-label="gasRateSmall">q (LIT) (' + _lab('gasRateSmall', 'MSCFD') + ')</th>' +
@@ -582,11 +616,11 @@
         });
         h += '</tbody></table></div></div>';
         // 5 — chart
-        h += '<div class="chart-wrap"><canvas id="gd_chart" width="600" height="340"></canvas></div>';
+        h += '<div class="chart-wrap" data-wts-view="plot"><canvas id="gd_chart" width="600" height="340"></canvas></div>';
         // 6 — notes
-        h += '<div><b>Notes</b> AOF is the rate at a sandface back-pressure of ' + _u(r.pb, 'pressureA', 2, 'psia') +
+        h += '<div class="pk-method" data-wts-view="table">' + G.WTS_perfkit.fold('<div><b>Notes</b> AOF is the rate at a sandface back-pressure of ' + _u(r.pb, 'pressureA', 2, 'psia') +
             '. Pressures are squared (p² method), which is adequate below about ' + _u(2000, 'pressureA', 0, 'psia') + ' or where μZ is nearly constant; use pseudo-pressure analysis in PRiSM for high-pressure gas. ' +
-            _basisNote() + '</div>';
+            _basisNote() + '</div>') + '</div>';
         return h;
     }
 
@@ -611,8 +645,8 @@
         return { xMin: X.min, xMax: X.max, xDec: X.dec, yMin: Y.min, yMax: Y.max, yDec: Y.dec };
     };
     function _drawChart(r) {
-        var cv = _byId('gd_chart');
-        if (!cv || typeof drawLineChart !== 'function') return;   // host-scope helper when injected
+        var cv = _byId('gd_chart'), K = G.WTS_perfkit, res = _byId('gd_res');
+        if (!r || !cv || typeof drawLineChart !== 'function') return;   // host-scope helper when injected
         var cnPts = [], litPts = [];
         r.table.slice().reverse().forEach(function (t) {
             cnPts.push({ x: _dv(t.qCn, 'gasRateSmall'), y: _dv(t.pwf, 'pressure') });
@@ -623,12 +657,33 @@
         var ds = [{ label: 'C and n', color: '#f0883e', data: cnPts, points: false, width: 2 }];
         if (litPts.length) ds.push({ label: 'LIT', color: '#58a6ff', data: litPts, points: false, dash: [6, 4], width: 2 });
         ds.push({ label: 'Test points', color: '#3fb950', data: testPts, points: true, width: 0.001 });
-        try {
-            drawLineChart(cv, ds, Object.assign(G.WTS_chartFromZero(cv, ds), {
-                xLabel: 'Gas rate (' + _lab('gasRateSmall', 'MSCFD') + ')',
-                yLabel: 'pwf (' + _lab('pressureA', 'psia') + ')'
-            }));
-        } catch (e) { /* chart is cosmetic */ }
+        H = K.under(cv, res, H);
+        K.chart(cv, H, function (c) {
+            try {
+                drawLineChart(c, ds, Object.assign(G.WTS_chartFromZero(c, ds), {
+                    xLabel: 'Gas rate (' + _lab('gasRateSmall', 'MSCFD') + ')',
+                    yLabel: 'pwf (' + _lab('pressureA', 'psia') + ')'
+                }));
+            } catch (e) { /* chart is cosmetic */ }
+        });
+    }
+
+    // the test type beside Import; the shut-in pressures and the assumed n are pale while the type does not use them
+    function _head(type) {
+        var k = _byId('gd_kind'), root = _byId('gd_root'), off = type !== 'miso', n = _byId('gd_nass'), ns = type !== 'single', tb = _byId('gd_pts'); if (tb && tb.classList) tb.classList.toggle('pk-wide', !off && _metric()); if (k) k.textContent = TYPES[type] || '';
+        if (root && root.querySelectorAll) [].forEach.call(root.querySelectorAll('.gd-pws'), function (c) { c.classList.toggle('is-off', off); c.title = off ? 'Used only by a modified isochronal test' : ''; });
+        n = n && n.closest ? n.closest('.fg-item') : null; if (n) { n.classList.toggle('pk-off', ns); n.title = ns ? 'Used only by a single-point test' : ''; }
+    }
+    function _answers(r) {
+        var h = _byId('gd_ans'), k = G.WTS_ui, t = G.WTS_perfkit.text; if (!h || !k || !k.answers) return;
+        var ok = !!r.ok, w = ok ? r.warnings.join(' ') : '', q = function (x) { return t(x, 'gasRateSmall', 0, 'MSCFD'); }, p = function (x) { return t(x, 'pressureA', 0, 'psia'); }, A = [
+            { label: 'AOF C-n', value: ok ? q(r.cn.aof) : '—', st: !ok ? null : /long extrapolation|Single-point/.test(w) ? 'warn' : 'ok', title: 'Absolute open flow from the back-pressure equation' },
+            { label: 'AOF LIT', value: ok && r.lit.ok ? q(r.lit.aof) : '—', st: !ok || r.type === 'single' ? null : r.lit.ok ? 'ok' : 'warn', title: ok && !r.lit.ok ? 'No usable LIT line' : 'Absolute open flow from a and b' },
+            { label: 'n', value: ok ? _fx(r.cn.n, 3) : '—', st: !ok ? null : r.cn.n >= 0.5 && r.cn.n <= 1 ? 'ok' : 'warn', title: 'Exponent, 0.5 (turbulent) to 1.0 (laminar)' },
+            { label: 'C', value: ok ? r.cn.C.toExponential(3) : '—', title: 'Coefficient C in MSCFD/psia²ⁿ' }];
+        if (ok && r.pwfDesign != null) A.push({ label: 'q at ' + p(r.pwfDesign), value: q(r.cn.qAtPwf), title: 'Rate from C and n at this flowing pressure' });
+        if (ok && r.qTarget != null) A.push({ label: 'pwf at ' + _fmt(_dv(r.qTarget, 'gasRateSmall'), 0), value: r.cn.qAboveAof ? 'above AOF' : p(r.cn.pwfAtQ), st: r.cn.qAboveAof ? 'bad' : null, title: 'Flowing pressure from C and n at ' + q(r.qTarget) });
+        k.answers(h, A.map(function (a) { a.open = 'plot'; return a; }), function (id) { if (V) V.open(id); });
     }
 
     function _calcImpl() {
@@ -640,11 +695,11 @@
         var inp = _readInputs();
         var r = compute(inp);
         G.WTS_state = G.WTS_state || {};
+        LAST = r.ok ? r : null; _head(inp.type); _answers(r);
         if (!r.ok) {
             G.WTS_state.gasdeliv = { ok: false, type: inp.type, errors: r.errors.slice(), aofCn: null, aofLit: null, ts: Date.now() };
             if (res) {
-                res.innerHTML = '<div class="val-error"><strong>Please fix the following:</strong><ul>' +
-                    r.errors.map(function (m) { return '<li>' + m + '</li>'; }).join('') + '</ul></div>';
+                res.innerHTML = G.WTS_perfkit.errors(r.errors.map(function (m, i) { return { id: r.errorIds[i], text: m }; }));
                 res.setAttribute('data-done', '1');
             }
             r.errorIds.forEach(function (id) { var e = id && _byId(id); if (e && e.classList) e.classList.add('input-err'); });
@@ -658,6 +713,7 @@
         };
         if (res) {
             res.innerHTML = _resultsHtml(r);
+            G.WTS_perfkit.folds(res, 'gasdeliv_notes'); if (V) V.refresh();
             _drawChart(r);
             res.setAttribute('data-done', '1');
         }

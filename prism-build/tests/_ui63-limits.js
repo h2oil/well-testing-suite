@@ -41,9 +41,9 @@ module.exports = {
     solgor: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     wellperf: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },      // 6.5: every step and every small tab; long results scroll in their own box
     'wellperf/*': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },
-    oilipr: { '1440x900': 1.1, '1280x720': 1.3, '1366x768': 1.3, '1366x633': 1.5 },
-    gasdeliv: { '1440x900': 1.7, '1280x720': 2.1, '1366x768': 1.9, '1366x633': 2.3 },
-    gaslift: { '1440x900': 2.8, '1280x720': 3.5, '1366x768': 3.5, '1366x633': 3.8 },
+    oilipr: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
+    gasdeliv: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.05 },
+    gaslift: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.05 },
     welldyn: { '1440x900': 3.5, '1280x720': 5, '1366x768': 5, '1366x633': 5.6 },
     buildup: { '1440x900': 1.9, '1280x720': 2.5, '1366x768': 2.5, '1366x633': 2.9 },
     schematic: { '1440x900': 1.1, '1280x720': 1.2, '1366x768': 1.2, '1366x633': 1.2 },
@@ -108,7 +108,7 @@ module.exports = {
       esdlo: { small: 2 },
       flare: { small: 6 },
       flareghg: { small: 1 },
-      gasdeliv: { small: 4 },
+      gasdeliv: { small: 4 },      // the four tabs of the hub: 27 px high on touch, a matter of the kit
       gaslift: { small: 4 },
       gensz: { small: 16 },
       help: { small: 188 },
@@ -136,8 +136,11 @@ module.exports = {
       buildup: { 'far first field': 1 },
       cheminj: { 'far first field': 1 },
       help: { covered: 14 },
+      gasdeliv: { 'far first field': 1 },      // gasdeliv, gaslift, oilipr: hub tabs, tool row (3 or 4 menus) and answers stand before the fields
+      gaslift: { 'far first field': 1 },
       integrity: { 'far first field': 1 },
       modbus: { 'far first field': 1 },
+      oilipr: { 'far first field': 1 },
       welldyn: { 'far first field': 1 },
       wellos: { 'far first field': 1 },
       wells: { 'far first field': 1 },
@@ -172,5 +175,13 @@ module.exports = {
     { name: 'Save the project on the phone', route: 'aga3', size: '390x844', touch: 1, clicks: 2, do: [{ click: '#pgMoreBtn' }, { click: '[data-act=save]', wait: 400 }], check: '__out.some((x) => /\\.h2oilproj$/.test(x))' },
     { name: 'Metric on the phone', route: 'aga3', size: '390x844', touch: 1, clicks: 2, do: [{ click: '#pgMoreBtn' }, { click: '#wts_units_metric' }], check: 'WTS_units.getSystem() === "metric"' },
     { name: 'A page from the dashboard of the phone', route: 'home', size: '390x844', touch: 1, clicks: 2, do: [{ click: '.dash-sec[data-group^=Metering] .dash-group-b' }, { click: '.dash-card[data-id=choke]', wait: 200 }], check: 'document.getElementById("pgTitle").textContent.indexOf("Dual Choke") === 0' },
+    // gaslift, gasdeliv, oilipr (lane C2, 6.5)
+    { name: 'Gas lift: another wellhead pressure, read the injection point', route: 'gaslift', size: '1280x720', clicks: 1, do: [{ click: '#gl_pwh' }, { type: '200' }, { key: 'Enter' }], check: 'Math.abs(+WTS_units.runCanonical(() => document.getElementById("gl_pwh").value) - 200) < 1e-6 && WTS_state.gaslift.ok && document.getElementById("pgBody").scrollTop === 0' },
+    { name: 'Gas lift: a value by its short name', route: 'gaslift', clicks: 0, do: [{ key: 'Control+k' }, { type: 'total glr' }, { key: 'Enter' }], check: 'document.activeElement.id === "gl_glr"' },
+    { name: 'Gas lift: the valves into Nodal Analysis', route: 'gaslift', clicks: 2, do: [{ click: '#gl_send' }, { click: '#gl_send + .wts-p button:nth-of-type(2)', wait: 500 }], check: 'document.getElementById("wp_lift").value === "gaslift" && WTS_wp_model.readRaw().rec.glValves.length > 0' },
+    { name: 'Gas deliverability: test points from a table', route: 'gasdeliv', size: '1280x720', clicks: 3, do: [{ click: '#gd_imp' }, { click: '#gd_imp + .wts-p button:nth-of-type(2)', wait: 200 }, { type: 'q (MSCFD),pwf (psia)\n2000,1750\n4000,1500' }, { click: '#gd_impbox [data-csv=import]', wait: 200 }], check: 'document.getElementById("gd_impbox").hidden && +WTS_units.runCanonical(() => document.getElementById("gd_q2").value) === 4000 && document.getElementById("pgBody").scrollTop === 0' },
+    { name: 'Gas deliverability: the inflow into Nodal Analysis', route: 'gasdeliv', clicks: 3, do: [{ click: '#gd_send' }, { click: '#gd_send + .wts-p button:nth-of-type(1)', wait: 500 }, { click: '.wts-take-f button:last-child', wait: 300 }], check: 'document.getElementById("wp_ipr").value === "backPressure" && document.getElementById("wp_ip_C").getClientRects().length > 0' },
+    { name: 'Oil IPR: the rate at another pressure', route: 'oilipr', size: '1280x720', clicks: 1, do: [{ click: '#oi_pwfd' }, { type: '800' }, { key: 'Enter' }], check: '+WTS_units.runCanonical(() => document.getElementById("oi_pwfd").value) === 800 && WTS_state.oilipr.ok && document.getElementById("pgBody").scrollTop === 0' },
+    { name: 'Gas deliverability on the phone: the example', route: 'gasdeliv', size: '390x844', touch: 1, clicks: 2, do: [{ click: '#gd_more' }, { click: '#gd_more + .wts-p button:nth-of-type(1)', wait: 200 }], check: 'Math.abs(WTS_state.gasdeliv.aofCn - 9033.5) < 1' },
   ],
 };

@@ -63,8 +63,37 @@ const schematic = {
   }
 };
 
+// ── gaslift, gasdeliv, oilipr (lane C2) ──
+const tabs = (app, ...ids) => { ids.forEach((id) => app.click('wts_t_' + id)); app.flush(50); };
+const field = (app, id) => { app.click(id); app.flush(50); };
+const vals = (app, o, calc) => { Object.keys(o).forEach((id) => { const e = app.el(id); e.value = String(o[id]); app.fire(e, 'input'); app.fire(e, 'change'); }); app.win[calc](); app.flush(50); };
+const GL0 = { gl_pr: 3000, gl_pi: 2, gl_dmax: 7700, gl_dpdrop: 25, gl_glr: 800, gl_qo: 800, gl_qw: 400, gl_pwh: 120, gl_pso: 1000, gl_pko: 1100, gl_gor: 300, gl_tub: 'tubing-2.875-6.5' };
+const gl = (o, right, left, id) => (app) => { vals(app, Object.assign({}, GL0, o), 'calcGasLift'); tabs(app, 'gaslift_in_' + (left || 'well'), 'gaslift_' + (right || 'chart')); if (id) field(app, id); };
+const GD0 = { gd_type: 'faf', gd_pr: 1952, gd_pb: 14.65, gd_nass: 0.85, gd_pwfd: 1000, gd_qt: 5000, gd_k1: 'stab', gd_q1: 2624.6, gd_pwf1: 1700, gd_pws1: '', gd_k2: 'stab', gd_q2: 4154.7, gd_pwf2: 1500, gd_pws2: '', gd_k3: 'stab', gd_q3: 5425.1, gd_pwf3: 1300, gd_pws3: '' };
+const gd = (o, view) => (app) => { vals(app, Object.assign({}, GD0, o), 'calcGasDeliv'); tabs(app, 'gasdeliv_' + (view || 'plot')); };
+const OI0 = { oi_method: 'vogel', oi_pr: 2400, oi_pb: 2400, oi_fe: 1, oi_pwfd: 1200, oi_qt: 150, oi_prf: '', oi_q1: 100, oi_pwf1: 1800, oi_q2: '', oi_pwf2: '' };
+const oi = (o, view) => (app) => { vals(app, Object.assign({}, OI0, o), 'calcOilIPR'); tabs(app, 'oilipr_' + (view || 'plot')); };
+const gaslift = {
+  topics: ['design', 'strip', 'lift', 'valves'],
+  states: [['design', gl({}, 'chart', 'well', 'gl_pr')], ['design', gl({ gl_glr: 150 }, 'numbers', 'well', 'gl_pr')], ['design', gl({ gl_dmax: 3000 }, 'numbers', 'well', 'gl_pr')], ['design', gl({ gl_qo: 3000, gl_qw: 1000, gl_pi: 10, gl_tub: 'tubing-1.9-2.9' }, 'numbers', 'well', 'gl_pr')], ['design', gl({ gl_glr: 180 }, 'numbers', 'well', 'gl_pr')],
+    ['strip', gl({}, 'chart', 'well', 'gl_pwh')], ['lift', gl({}, 'chart', 'lift', 'gl_pko')], ['valves', gl({}, 'valves')], ['valves', gl({ gl_dpdrop: 90 }, 'valves')]],
+  fields: { design: /^gl_(pr|pi|dperf|dmax|tub|rough|twh|bht|api|sgg|sgw)$/, strip: /^gl_(pwh|qo|qw|gor|pso|glr)$/, lift: /^gl_(sginj|pko|dpv|dpdrop|gs|ftub|minsp|R)$/ },
+  menus: ['Take from \u25be', 'Send to \u25be', 'More \u25be', 'Nodal Analysis: valves'], old: []
+};
+const gasdeliv = {
+  topics: ['page'], states: [['page', gd({})], ['page', gd({}, 'table')], ['page', gd({ gd_type: 'single' })], ['page', gd({ gd_q2: 3000 })], ['page', gd({ gd_pwf1: 1940, gd_pwf2: 1935, gd_pwf3: 1930 })], ['page', gd({ gd_type: 'miso', gd_k1: 'trans', gd_pws1: 1952, gd_k2: 'trans', gd_pws2: 1948 })]],
+  fields: { page: /^gd_/ }, menus: ['Import \u25be', 'Take from \u25be', 'Send to \u25be', 'More \u25be'], old: []
+};
+const oilipr = {
+  topics: ['page'], states: [['page', oi({})], ['page', oi({}, 'table')], ['page', oi({ oi_method: 'pi', oi_prf: 2000 })], ['page', oi({ oi_fe: 1.3 })], ['page', oi({ oi_pb: 1500, oi_fe: 0.8 })], ['page', oi({ oi_method: 'fetk', oi_q2: 110, oi_pwf2: 1000 })], ['page', oi({ oi_method: 'fetk' })], ['page', oi({ oi_qt: 300 })]],
+  fields: { page: /^oi_/ }, menus: ['Import \u25be', 'Send to \u25be', 'More \u25be'], old: []
+};
+// ── end gaslift, gasdeliv, oilipr ──
+
 module.exports = {
   // ── wts (lane A) ──
   wts: require('./_help63-wts.js'),
   schematic,
+  // ── gaslift, gasdeliv, oilipr (lane C2) ──
+  gaslift, gasdeliv, oilipr,
 };
