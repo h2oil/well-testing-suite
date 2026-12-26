@@ -137520,7 +137520,7 @@ function render(body) {
     body.innerHTML = pageHtml();
     var root = $('hist_root');
     if (root) { dress(root); wire(root); }
-    if (V.live || !(V.to > V.from)) { var now = Date.now(); V.to = now; V.from = now - presetMs(V.preset === 'custom' || V.preset === 'zoom' ? V.lastPreset : V.preset); }
+    if (V.live || !(V.to > V.from)) { var now = Date.now(); V.to = now; V.from = now - presetMs(V.preset === 'custom' || V.preset === 'zoom' ? V.lastPreset : V.preset); if (ASKED) { V.from = now - ASKED; V.preset = 'zoom'; ASKED = null; } }
     updateButtons();
     fillCustom();
     drawTrend();
@@ -137556,8 +137556,18 @@ if (typeof G.addEventListener === 'function') {
     G.addEventListener('resize', function () { if (pageMounted()) requestDraw(); });
 }
 
+// show({tags, ms}): the tags and the window the page opens with (Mini WellOS, Trends); nothing is recorded and no page is opened here
+function showView(o) {
+    loadView();
+    var t = ((o && o.tags) || []).filter(function (x) { return typeof x === 'string' && x; }).slice(0, MAX_TREND_TAGS), ms = o && +o.ms;
+    if (t.length) { V.tags = uniq(t); V.slots = {}; V.tags.forEach(assignSlot); }
+    if (ms > 0) { var p = PRESETS.filter(function (x) { return x[1] === ms; })[0]; V.live = true; V.preset = p ? p[0] : 'zoom'; if (p) V.lastPreset = p[0]; V.to = Date.now(); V.from = V.to - ms; ASKED = p ? null : ms; }
+    saveView();
+    return V.tags;
+}
+var ASKED = null;      // a window that is none of the ranges, for the next time the page opens
 var API = {
-    version: '1.0.0',
+    version: '1.0.0', show: showView,
     record: record,
     flush: function () { return flush(); },
     ready: function () { return ensureStore().then(status); },
@@ -137763,23 +137773,23 @@ return { guides: {
 wellos: {
 route: 'wellos', reviewed: 'v6.3', reviewedSrc: '6f7603b4', units: 'dual', notDocumented: [],
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale', 'cumulative', 'totaliser', 'flat-line', 'viewer', 'full screen', 'annulus', 'surge tank', 'orifice'],
-boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack', 'Alarms CSV', 'Spread', 'Save meter entry', 'Save gauge tank', 'Reset gas total', 'Viewer', 'Save orifice entry', 'Tank gas', 'Edit layout', 'Add module', 'Generic'],
+boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack', 'Alarms CSV', 'Spread', 'Save meter entry', 'Save gauge tank', 'Reset gas total', 'Viewer', 'Save orifice entry', 'Tank gas', 'Edit layout', 'Add tile', 'Generic', 'Meter', 'PRiSM · Wellhead pressure (WHP)', 'Alarms and events (.csv)'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
 what: ['**Form data** runs the simulator model from the [[wts]] inputs or the sample well. **Modbus data** shows the tags linked on [[modbus]], each with a quality mark. The [[historian]] records the tags; form values while **Log form data** is ticked.'],
 when: ['Watch a live test from the gauges and the PLC, alarms in one list.', 'Train a crew on the simulator model before hardware is connected.', 'Send a gauge pressure trend to PRiSM.'],
 steps: [
 { t: 'Select **Mini WellOS** in **Live Data**.', shot: 'view' },
-'Choose the data source ①: **Form data** or **Modbus data**.',
+'Open the source menu ① in the bar: **Form data** or **Modbus data**, the speed of the model (**1×**, **10×**, **60×**) or **Pause polling**.',
 { t: 'In **Modbus data** with no tags linked, select **Use the Modbus simulator demo** in the banner (virtual slave).', shot: 'modbus' },
-'Set the speed ② (Form data: **1×**, **10×**, **60×**; Modbus data: **Pause polling**) and the view ③: **3D** or **2D** (2D without 3D).',
-{ t: 'With the [[modbus#template|gauge tank and gas skid template]] in Modbus data, **Spread** shows its mimic. Enter the orifice plate and gas SG, **Save meter entry** (applies from now); **Save gauge tank** for the factors; **Reset gas total**. The plain Surge tank template: 2D spread (or **Generic**).', shot: 'spread' },
-'With STD linked, the orifice card takes the bore, pipe ID and SG (0.65 if empty); **Save orifice entry**. Its AGA-3 rate (a screening estimate) also fills **Tank gas**, the CSV log and the Viewer.',
-'Read the tiles and **Live variables** (quality, source). In Modbus data, **Viewer** shows every tag and calculated value full screen with alarm colour and trend; Esc closes it. **Edit layout**: drag or ◀ ▶, size, hide, ⚙ settings; **Add module** (gauge, trend, pair, label…).',
-'Under **Trends**, tick up to six variables and pick the window.',
-'Under **Alarms**: **Ack** or **Acknowledge all**; **Events** keeps the history; **Alarms CSV** saves the list and the events.',
+'On **Live**, pick the picture ②: **3D** or **2D** (2D without 3D).',
+{ t: 'With the [[modbus#template|gauge tank and gas skid template]] in Modbus data, **Spread** shows its mimic. On **Meter**, enter the orifice plate and gas SG, **Save meter entry** (applies from now); **Save gauge tank** for the factors; **Reset gas total**. The plain Surge tank template: 2D spread (or **Generic**).', shot: 'spread' },
+'With STD linked, **Meter** takes the bore, pipe ID and SG (0.65 if empty); **Save orifice entry**. Its AGA-3 rate (a screening estimate) also fills **Tank gas**, the CSV log and the Viewer.',
+'Read the tiles; **All values** lists the **Live variables** (quality, source). In Modbus data, **Viewer** shows every tag and calculated value full screen with alarm colour and trend; Esc closes it. **Edit layout**: drag or ◀ ▶, size, hide, ⚙ settings; **Add tile** (gauge, trend, pair, label…).',
+'Under **Trends**, tick up to six variables in **Lines** and pick the window.',
+'Under **Alarms**: **Ack** or **Acknowledge all**; **Events** keeps the history; **Alarms and events (.csv)** under **More** saves both.',
 'Under **Cumulative volumes**, read the oil, gas and water totals; **Reset totals** sets them back to zero.',
-'Under **CSV logging**: **Start logging**, then **Download CSV** (rows kept across pages).',
-'Under **Send to PRiSM**, choose the **Pressure gauge** ([[glossary#fwhp|WHP]] by default) and select **Send trend window to PRiSM**.'],
+'Under **Logging**: **Start logging**, then **Download CSV** (rows kept across pages).',
+'**Send to** in the bar gives a pressure over the window of the trends to PRiSM, e.g. **PRiSM · Wellhead pressure (WHP)**, and opens it.'],
 inputs: [
 I('Data source', 'Form data', 'The simulator model, or the linked Modbus tags.'),
 I('Speed', '1×', 'Form data only.'),
@@ -137793,7 +137803,7 @@ I('Alarms', 0, 'HI, HIHI, LO, LOLO from the tag limits, FLAT (a stuck value, see
 I('Spread view', 0, 'KPIs: WHP, choke, surge tank P and level, gauge tank A / B / total volume, fill rate (5 min slope), skid gas rate (AGA-3; unit chosen on the card), cumulative gas, ESD valve. The CALC_* values go to the CSV log and the [[historian]]. Without the template, or in Form data: 2D.'),
 I('Cumulative volumes', 0, 'The rates added up over time. Modbus data: from the linked tags on every poll, also with this page closed. Form data: over simulated time. A stale or bad reading is not counted. Kept on this device, not in project files.')],
 verdicts: [
-V('✓', 'points (', 'The trend window is a PRiSM dataset now; select **Open PRiSM**.'),
+V('✓', 'points (', 'The trend window is a PRiSM dataset now.'),
 V('✗', 'Need at least 3 samples', 'Wait, or widen the window.'),
 V('✗', 'PRiSM is not available', 'Open PRiSM once, or reload the app.'),
 V('✗', 'PRiSM rejected', 'Pick a window with a pressure change.')],
@@ -137806,14 +137816,14 @@ refs: [{ std: 'ANSI/ISA-18.2', note: 'alarm states and acknowledgement' }],
 related: ['modbus', 'historian', 'prism', 'wts'],
 shots: [
 { id: 'view', view: 'both', alt: 'Mini WellOS in Form data: tiles and process view', caption: 'The page as it opens', setup: [{ action: 'wellosPicture' }],
-callouts: [{ sel: '#wos_head [data-src="modbus"]', n: 1 }, { sel: '#wos_head [data-speed="10"]', n: 2 }, { sel: '#wos_head [data-view="2d"]', n: 3 }] },
+callouts: [{ sel: '#wos_srcb', n: 1 }, { sel: '#wos_vt [data-view="2d"]', n: 2 }] },
 { id: 'modbus', view: 'desktop', target: '#wos_kpis', alt: 'Tiles fed by the Modbus simulator demo', caption: 'Modbus data from the virtual slave', setup: [{ action: 'wellosDemo' }] },
 { id: 'spread', view: 'desktop', target: '#wos_stage', alt: 'Spread view of the Surge tank template on its demo device', caption: 'The Spread view', setup: [{ action: 'wellosSpread' }] }]
 },
 
 modbus: {
 route: 'modbus', reviewed: 'v6.1.1', reviewedSrc: 'b3189c83', units: 'field', notDocumented: [],
-notice: 'Each tag reads in its own units; a linked tag is converted to field units (psig, °F, MMSCFD, bbl/d). The live monitor’s “Live values” button shows the live column as recorded or in the app units (Field units or Metric); limits and stored data stay in tag units.',
+notice: 'Each tag reads in its own units; a linked tag is converted to field units (psig, °F, MMSCFD, bbl/d). The state menu of the bar shows the live column as recorded or in the app units (Field units or Metric); limits and stored data stay in tag units.',
 keywords: ['PLC', 'RTU', 'register', 'tag', 'bridge', 'RS-485', 'gateway', 'polling', 'scaling', 'word order', 'gas base', 'flat-line', 'totals'],
 boldExempt: ['Test read', 'Live values', 'Reset totals', 'Connection', 'Add to configuration', 'Undo template', 'Trip ESD (demo)', 'Reset ESD (demo)'],
 purpose: 'Connects PLCs, RTUs and gauges over Modbus TCP or RTU, scales registers into tags and links them to app variables.',
@@ -137821,12 +137831,12 @@ what: ['Add devices, then one tag per register. A linked tag feeds [[wellos]]; t
 when: ['Before a test: map the gauge or PLC registers.', 'Training with no hardware: load the simulator.', 'A value reads wrong: check table, address, type and word order.'],
 steps: [
 { t: 'Select **Modbus Config** in **Live Data**.', shot: 'view' },
-'No hardware? Select **Load simulator demo** ①: 37 tags on the virtual slave.',
+'No hardware? Select **Demo device** ①: 37 tags on the virtual slave.',
 'Otherwise select **+ Add device**, one row per device ([[modbus#devices|Devices]]).',
 'Select **+ Add tag** for each register and link it ([[modbus#tags|Tags]]).',
-{ t: 'Select **Test** at the end of the device row ②; **Status** shows the result. **Test read** checks one tag.', shot: 'devs' },
-'Select **Start live monitor** to poll; **Pause polling** stops it for every page. While it runs, **Live values** switches tag units / app units and **Reset totals** zeroes the cumulative volumes.',
-{ t: 'Read the **Configuration summary** ③: the issues are listed under it; a highlighted row has the reason as a tooltip.', shot: 'sum' },
+{ t: 'Select **Test** at the end of the device row ②; **Status** shows the result. **Test read** on **Tags** checks one tag.', shot: 'devs' },
+'Select **Live values** to poll. The state menu beside it has **Pause polling** (for every page), **Poll now**, the units of the live column and **Reset totals**.',
+{ t: 'On **Test & write**, read the **Configuration summary** ③: the issues are listed under it; a highlighted row has the reason as a tooltip.', shot: 'sum' },
 'Open [[wellos]] and set its data source to **Modbus data**.'],
 outputs: [
 I('Configuration summary', 0, 'Devices, tags, linked variables, addressing, writes, polling.'),
@@ -137835,7 +137845,7 @@ verdicts: [
 V('✓', 'Configuration is valid', 'Every device and tag passed the checks.'),
 V('⚠', 'configuration issue', 'Fix the highlighted rows.'),
 V('✓', 'Simulator demo loaded', 'The demo replaced the configuration.')],
-example: { title: 'The simulator demo', setup: ['Select **Load simulator demo**.'],
+example: { title: 'The simulator demo', setup: ['Select **Demo device**.'],
 result: ['1 device, 37 tags, 34 of 34 app variables linked.', 'The bottom-hole gauge tag is in barg; Mini WellOS shows about {{5400|pressureG}} in field units.'],
 check: { kind: 'manual', reason: LIVE } },
 tips: ['The **Built-in Modbus simulator (virtual slave)** card: its live values and a register map to copy.'],
@@ -137867,12 +137877,12 @@ verdicts: [V('✗', 'Writes are disabled', 'Tick **Enable writes** first.'), V('
 V('✗', 'Choose a writable tag', 'Pick a coil or holding tag; type a number.'),
 V('✗', 'Modbus exception', 'Refused; exception 01: the bridge is read-only (Troubleshooting).')] },
 { id: 'template', title: 'Templates',
-what: ['**Templates…** → **Surge tank with gauge tank and low gas skid**: one device, 13 tags (7 linked to app variables). Well → ESD valve → choke → surge tank; gas off the top to the low gas skid (orifice, [[aga3|AGA-3]]) → flare; liquid to gauge tank compartments A | B. Float32 CDAB holding registers 40001–40024 (1-based), surge tank level Int16 × 0.1 %, ESD valve on coil 00001. Points: ESD valve, choke size, [[glossary#fwhp|WHP]], WHT, choke downstream pressure, surge tank pressure, temperature and level, gauge tank A and B level, gas meter DP, static pressure and temperature.', '**Surge tank**: the WellOS data sources map, six channels on modbus-1 (192.168.1.210:502, unit 1): Float32 low word first (CDAB) holding registers 40003–40015 (1-based) — WHP and STP (surge tank pressure) psig, WHT and STT °C, STD inH2O, ANNP (annulus) psig. All six are linked to the app; tags only (no calculated values, no Spread view). A preview lists the tags first.'],
+what: ['**+ Add** → **From a template…** → **Surge tank with gauge tank and low gas skid**: one device, 13 tags (7 linked to app variables). Well → ESD valve → choke → surge tank; gas off the top to the low gas skid (orifice, [[aga3|AGA-3]]) → flare; liquid to gauge tank compartments A | B. Float32 CDAB holding registers 40001–40024 (1-based), surge tank level Int16 × 0.1 %, ESD valve on coil 00001. Points: ESD valve, choke size, [[glossary#fwhp|WHP]], WHT, choke downstream pressure, surge tank pressure, temperature and level, gauge tank A and B level, gas meter DP, static pressure and temperature.', '**Surge tank**: the WellOS data sources map, six channels on modbus-1 (192.168.1.210:502, unit 1): Float32 low word first (CDAB) holding registers 40003–40015 (1-based) — WHP and STP (surge tank pressure) psig, WHT and STT °C, STD inH2O, ANNP (annulus) psig. All six are linked to the app; tags only (no calculated values, no Spread view). A preview lists the tags first.'],
 steps: [
-'Select **Templates…** under Devices.',
+'Select **From a template…** under **+ Add**, or **Template** on an empty page.',
 'Choose the template, then the **Connection**: bridge or iOS native with the Host / IP, or the demo device (read-only).',
 'With other tags: add alongside (a prefix, e.g. ST_, clears names in use), replace same names, or replace all (asks first). An empty or demo-only configuration is replaced.',
-'Select **Add to configuration**; **Undo template** restores the configuration while the page stays open.',
+'Select **Add to configuration**; **Undo template** (later under **More**) restores the configuration while the page stays open.',
 'Demo device: **Trip ESD (demo)** / **Reset ESD (demo)** on the simulator card.',
 'Open [[wellos]] in Modbus data for the Spread view.'],
 inputs: [
@@ -137881,9 +137891,9 @@ I('Orifice bore, pipe ID, gas SG', 0, 'Optional; also in [[wellos]].')],
 verdicts: [V('✗', 'already in use', 'Give a tag name prefix or replace the same names.'), V('⚠', 'Not linked', 'Another tag already feeds that variable.')],
 tips: ['Gauge tank levels show in in / cm in app units, never as a choke size. A gas meter static pressure in psia or bar(a) is referred to the skid atmosphere.'] },
 { id: 'io', title: 'Import / export', steps: [
-'**Export JSON** saves the whole configuration; **Export tags CSV** the tag list.',
-'**Import JSON…** replaces the configuration; **Import tags CSV…** adds tags. Then choose the file.',
-'**Clear all** removes every device and tag.'],
+'Under **More**: **Export configuration (.json)** saves all, **Export tags (.csv)** the tag list.',
+'**Import** reads both: a configuration replaces the present one, a tag list adds tags.',
+'**Clear all devices and tags…** asks first; **Undo** brings them back.'],
 verdicts: [V('✓', 'Imported', 'Issues are in the summary.'),
 V('✗', 'Not valid JSON', 'Not a configuration file.'),
 V('✗', 'CSV', 'The CSV needs name and address columns; export one to see the layout.')] },
@@ -137908,7 +137918,7 @@ shots: [
 { id: 'devs', view: 'desktop', target: '#mbc_devs', alt: 'Virtual slave device row and status', caption: 'Devices after the demo',
 setup: [{ action: 'modbusSimDemo' }], callouts: [{ sel: '#mbc_devs tr[data-row="dev"]', n: 2 }] },
 { id: 'sum', view: 'desktop', target: '#mbc_res .rbox', alt: 'Demo configuration summary', caption: 'Configuration summary',
-setup: [{ action: 'modbusSimDemo' }], callouts: [{ sel: '#mbc_res .rbox-title', n: 3 }] }]
+setup: [{ action: 'modbusSimDemo' }, { click: '#wts_t_modbus_write' }], callouts: [{ sel: '#mbc_res .rbox-title', n: 3 }] }]
 },
 
 historian: {
@@ -256666,7 +256676,24 @@ function injectCss() {
         '.mb-quick-lines{margin:8px 0;padding-left:20px}.mb-quick-lines li{margin:3px 0}',
         '.mb-guide details.mb-adv-sec{background:transparent}',
         '.mb-tpl-modes{display:flex;flex-direction:column;gap:4px;font-size:12px;margin:6px 0}.mb-tpl-modes label{display:flex;gap:6px;align-items:center}',
-        '.mb-tpl-prev{font-size:12px}'
+        '.mb-tpl-prev{font-size:12px}',
+        // 6.6: seven panes under one bar (docs/UI-PLAN.md 5.4). The two tables are one table each; what a pane shows of it is a set of columns (data-set), so no field exists twice
+        '#mbc_root .card{padding:8px 12px;margin:0 0 8px}#mbc_root .mb-head{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 8px;font-size:12.5px;color:var(--text2)}#mbc_root .mb-head .fg-item{display:flex;flex-direction:row;align-items:center;gap:6px}#mbc_root .mb-head .fg-item label{margin:0;font-size:12px;font-weight:500;text-transform:none;letter-spacing:0;white-space:nowrap}#mbc_root .mb-head select{width:auto;height:28px;padding:2px 6px;font-size:12.5px}',
+        '#mbc_root .mb-box{overflow:auto;max-height:max(240px,calc(var(--wts-room,600px) - 78px));border:1px solid var(--border);border-radius:6px}#mbc_root .mb-box .mb-table{min-width:0;width:100%;margin:0}#mbc_root .mb-box thead th{position:sticky;top:0;z-index:2;background:var(--bg3);text-transform:none}#mbc_root .mb-box td:first-child,#mbc_root .mb-box th:first-child{position:sticky;left:0;z-index:1;background:var(--bg3)}#mbc_root .mb-box th:first-child{z-index:3}#mbc_root .mb-box td{padding:3px 4px}',
+        '#mbc_root .mb-box input:not([type=checkbox]),#mbc_root .mb-box select{height:28px;padding:2px 6px;font-size:12.5px}#mbc_root .mb-box input[type=number]{min-width:58px}#mbc_root .mb-box .mb-two{display:flex;gap:4px}',
+        // a cell of another set of columns: out of sight and out of reach (inert, cols()), but there: the report reads every field of the table as before
+        '#mbc_root .mb-box{position:relative}#mbc_root .mb-box tr>.mb-off{position:absolute;left:0;z-index:0;width:1px;height:1px;min-width:0;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}#mbc_root.has-line .mb-box{max-height:max(240px,calc(var(--wts-room,600px) - 134px))}#mbc_root.has-line #mbc_tags[data-set=tags] .mb-box{max-height:max(240px,calc(var(--wts-room,600px) - 158px))}',
+        '#mbc_tags[data-set=tags][data-half=fmt] .mb-table{width:auto}#mbc_root .mb-box select{min-width:112px}#mbc_root .mb-box input[data-f=unit]{min-width:70px}#mbc_root .mb-box select[data-f=type]{min-width:150px}#mbc_root .mb-box select[data-f=table]{min-width:138px}#mbc_root .mb-box select[data-f=order]{min-width:160px}',
+        '#mbc_tags[data-set=alarms] .mb-table,#mbc_tags[data-set=logging] .mb-table{width:auto}#mbc_tags[data-set=alarms] input[type=number]{width:92px}#mbc_tags[data-set=logging] input[type=number]{width:92px}',
+        '#mbc_root .mb-first{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.main[data-w=s] #mbc_root .mb-first{grid-template-columns:minmax(0,1fr)}#mbc_root .mb-first[hidden]{display:none}#mbc_root .mb-first>button{display:block;text-align:left;padding:14px 16px;border:1px solid var(--border);border-radius:8px;background:var(--bg2);color:var(--text2);font:inherit;font-size:12.5px;line-height:1.5;cursor:pointer}#mbc_root .mb-first b{display:block;margin:0 0 4px;font-size:14px;color:var(--text)}@media (hover:hover){#mbc_root .mb-first>button:hover{border-color:var(--accent)}}',
+        '#mbc_root .mb-errs{margin:8px 0 0;font-size:12.5px;color:var(--text)}#mbc_root .mb-errs:empty,#mbc_root .mb-line:empty{display:none}#mbc_root .mb-errs button{display:block;padding:3px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}#mbc_root .mb-line{margin:0 0 8px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg2);font-size:12.5px}',
+        '#mbc_tpl[hidden]{display:none}#mbc_tpl .mb-tpl{width:680px;margin-top:max(0px,4vh);padding:12px 16px;display:flex;flex-direction:column;max-height:min(640px,calc(100vh - 48px));max-height:min(640px,calc(100dvh - 48px))}#mbc_tpl .mb-tpl-b{overflow:auto;min-height:0;flex:1 1 auto;padding-right:4px}#mbc_tpl .mb-tpl .fg{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}#mbc_tpl .mb-tpl .fg.is-top{grid-template-columns:repeat(6,minmax(0,1fr))}#mbc_tpl .fg.is-top>*{grid-column:span 2}#mbc_tpl .fg.is-top>:nth-child(-n+2){grid-column:span 3}.main[data-w=s] #mbc_tpl .fg.is-top>:nth-child(-n+3){grid-column:1/-1}.main[data-w=s] #mbc_tpl .fg.is-top>:nth-child(n+4){grid-column:span 3}#mbc_tpl details{margin:8px 0;border:1px solid var(--border);border-radius:6px;padding:0 10px}#mbc_tpl details[open]{padding-bottom:8px}#mbc_tpl summary{cursor:pointer;min-height:30px;line-height:30px;font-size:12.5px;font-weight:600}#mbc_tpl .wts-take-f{flex-wrap:wrap}',
+        '.main:is([data-w=xl],[data-w=l]) #mbc_res{max-height:var(--wts-room);overflow:auto}#mbc_res{overflow-x:auto}.main[data-w=s] #mbc_root .mb-box{max-height:none}',
+        '.main[data-w=s] #mbc_root .btn-row{flex-direction:row;flex-wrap:wrap;gap:6px}.main[data-w=s] #mbc_root .btn-row>button{width:auto}.main[data-w=s] #mbc_root .mb-slider{grid-template-columns:minmax(0,1fr) auto;gap:0 8px;margin:0 0 4px}.main[data-w=s] #mbc_root .mb-slider>input[type=range]{grid-column:1/-1;grid-row:2}',
+        // a phone: two fields side by side in the card of a row
+        '.main[data-w=s] #mbc_root .mb-box table.wts-stack tr:not(.wts-stack-head){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;padding:8px;align-items:end}.main[data-w=s] #mbc_root .mb-box table.wts-stack tr>td:not(.mb-off){display:block;position:static;height:auto;min-width:0;padding:0;border:0;text-align:left!important;background:none}.main[data-w=s] #mbc_root .mb-box table.wts-stack td[data-label]:not(.mb-off)::before{display:block;max-width:none;padding:0 0 2px;text-transform:none;letter-spacing:0;font-size:12px;line-height:15px;font-weight:400;color:var(--text2)}.main[data-w=s] #mbc_root .mb-box table.wts-stack td :is(select,input:not([type=checkbox])){width:100%!important;min-width:0!important;max-width:100%}.main[data-w=s] #mbc_root .mb-box .mb-tk{justify-content:flex-start}',
+        '#mbc_root .mb-slides{columns:2;column-gap:28px;margin-top:8px}#mbc_root .mb-slides>*{break-inside:avoid}.main:is([data-w=m],[data-w=s]) #mbc_root .mb-slides{columns:1}#mbc_root .mb-slider{min-height:30px;margin:0}#mbc_root .mb-slider input[type=range]{height:24px}#mbc_root .mb-tk{display:flex;align-items:center;justify-content:center;min-height:24px;margin:0;cursor:pointer}#mbc_root .mb-tk input,#mbc_root .mb-slider input[type=checkbox]{width:16px;height:16px;min-width:16px}#mbc_root .wts-in select{width:100%;min-width:0;max-width:100%}#mbc_root .wts-in .fg-item{min-width:0}',
+        '@media (pointer:coarse){#mbc_root .mb-box input:not([type=checkbox]),#mbc_root .mb-box select,#mbc_root .mb-head select{height:36px;font-size:16px}#mbc_root .mb-box input[type=number]{min-width:84px}#mbc_root .mb-box input[type=text]{min-width:120px}#mbc_root .mb-btn-s{min-height:36px;min-width:36px}#mbc_root .mb-tk,#mbc_root .mb-chk{min-height:36px}#mbc_root input:not([type=checkbox]):not([type=radio]):not([type=range]),#mbc_root select{min-height:36px}#mbc_root .mb-box input[type=checkbox]{width:22px;height:22px}#mbc_root .mb-slider input[type=range]{height:36px}#mbc_root .mb-box .mb-table{width:auto}#mbc_root .mb-errs button,#mbc_tpl summary{min-height:36px;line-height:36px}}'
     ].join('\n');
     (document.head || document.documentElement).appendChild(s);
 }
@@ -256686,32 +256713,32 @@ function inp(kind, id, f, val, type, cls, extra) {
     return '<input type="' + (type || 'text') + '" data-k="' + kind + '" data-id="' + esc(id) + '" data-f="' + f + '" value="' + esc(val == null ? '' : val) + '"' + (cls ? ' class="' + cls + '"' : '') + (extra || '') + '>';
 }
 function sel(kind, id, f, optsHtml, extra) { return '<select data-k="' + kind + '" data-id="' + esc(id) + '" data-f="' + f + '"' + (extra || '') + '>' + optsHtml + '</select>'; }
-function chk(kind, id, f, on, extra) { return '<input type="checkbox" data-k="' + kind + '" data-id="' + esc(id) + '" data-f="' + f + '"' + (on ? ' checked' : '') + (extra || '') + '>'; }
+function chk(kind, id, f, on, extra) { return '<label class="mb-tk"><input type="checkbox" data-k="' + kind + '" data-id="' + esc(id) + '" data-f="' + f + '"' + (on ? ' checked' : '') + (extra || '') + '></label>'; }
 
 function devicesHtml(c) {
     var rows = c.devices.map(function (d) {
         var tcp = d.transport === 'ws' || d.transport === 'ios', ser = d.transport === 'serial';
         return '<tr data-row="dev" data-id="' + esc(d.id) + '">' +
             '<td>' + inp('dev', d.id, 'name', d.name, 'text', 'mb-w-l') + '</td>' +
-            '<td>' + sel('dev', d.id, 'transport', transportOpts(d.transport)) + '</td>' +
-            '<td>' + (tcp ? inp('dev', d.id, 'host', d.host, 'text', 'mb-w-l', ' placeholder="192.168.1.10"') : '<span class="mb-q-init">—</span>') + '</td>' +
-            '<td>' + (tcp ? inp('dev', d.id, 'port', d.port, 'number', 'mb-w-s', ' min="1" max="65535"') : '<span class="mb-q-init">—</span>') + '</td>' +
-            '<td>' + (d.transport === 'ws' ? inp('dev', d.id, 'url', d.url, 'text', 'mb-w-l') :
+            '<td data-c="conn">' + sel('dev', d.id, 'transport', transportOpts(d.transport)) + '</td>' +
+            '<td data-c="conn">' + (tcp ? inp('dev', d.id, 'host', d.host, 'text', 'mb-w-l', ' placeholder="192.168.1.10"') : '<span class="mb-q-init">—</span>') + '</td>' +
+            '<td data-c="conn">' + (tcp ? inp('dev', d.id, 'port', d.port, 'number', 'mb-w-s', ' min="1" max="65535"') : '<span class="mb-q-init">—</span>') + '</td>' +
+            '<td data-c="conn">' + (d.transport === 'ws' ? inp('dev', d.id, 'url', d.url, 'text', 'mb-w-l') :
                 ser ? sel('dev', d.id, 'baud', [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200].map(function (b) { return opt(b, b + ' baud', d.baud); }).join('')) +
                     sel('dev', d.id, 'parity', opt('even', '8E1 (even)', d.parity) + opt('none', '8N1 / 8N2 (none)', d.parity) + opt('odd', '8O1 (odd)', d.parity)) +
                     sel('dev', d.id, 'stopBits', opt(1, '1 stop bit', d.stopBits) + opt(2, '2 stop bits', d.stopBits)) : '<span class="mb-q-init">—</span>') + '</td>' +
-            '<td>' + inp('dev', d.id, 'unit', d.unit, 'number', 'mb-w-s', ' min="0" max="255"') + '</td>' +
-            '<td>' + inp('dev', d.id, 'pollMs', d.pollMs, 'number', 'mb-w-m', ' min="' + M.POLL_MIN + '" max="' + M.POLL_MAX + '" step="100" title="Polling interval, 100 ms – 60 s"') + '</td>' +
-            '<td>' + inp('dev', d.id, 'timeoutMs', d.timeoutMs, 'number', 'mb-w-m', ' min="50" max="30000" step="50"') + '</td>' +
-            '<td>' + inp('dev', d.id, 'retries', d.retries, 'number', 'mb-w-s', ' min="0" max="5"') + '</td>' +
-            '<td>' + sel('dev', d.id, 'order', orderOpts(d.order, false)) + '</td>' +
-            '<td>' + inp('dev', d.id, 'maxGap', d.maxGap, 'number', 'mb-w-s', ' min="0" max="100" title="Largest gap (registers) bridged when grouping tags into one block read"') + '</td>' +
-            '<td style="text-align:center">' + chk('dev', d.id, 'enabled', d.enabled) + '</td>' +
-            '<td class="mb-live" data-devstat="' + esc(d.id) + '"><span class="mb-dot"></span> idle</td>' +
-            '<td style="white-space:nowrap"><button class="btn btn-secondary mb-btn-s" data-act="dev-test" data-id="' + esc(d.id) + '">Test</button> ' +
+            '<td data-c="conn">' + inp('dev', d.id, 'unit', d.unit, 'number', 'mb-w-s', ' min="0" max="255"') + '</td>' +
+            '<td data-c="time">' + inp('dev', d.id, 'pollMs', d.pollMs, 'number', 'mb-w-m', ' min="' + M.POLL_MIN + '" max="' + M.POLL_MAX + '" step="100" title="Polling interval, 100 ms – 60 s"') + '</td>' +
+            '<td data-c="time">' + inp('dev', d.id, 'timeoutMs', d.timeoutMs, 'number', 'mb-w-m', ' min="50" max="30000" step="50"') + '</td>' +
+            '<td data-c="time">' + inp('dev', d.id, 'retries', d.retries, 'number', 'mb-w-s', ' min="0" max="5"') + '</td>' +
+            '<td data-c="time">' + sel('dev', d.id, 'order', orderOpts(d.order, false)) + '</td>' +
+            '<td data-c="time">' + inp('dev', d.id, 'maxGap', d.maxGap, 'number', 'mb-w-s', ' min="0" max="100" title="Largest gap (registers) bridged when grouping tags into one block read"') + '</td>' +
+            '<td data-c="conn" style="text-align:center">' + chk('dev', d.id, 'enabled', d.enabled) + '</td>' +
+            '<td data-c="conn" class="mb-live" data-devstat="' + esc(d.id) + '"><span class="mb-dot"></span> idle</td>' +
+            '<td data-c="conn" style="white-space:nowrap"><button class="btn btn-secondary mb-btn-s" data-act="dev-test" data-id="' + esc(d.id) + '">Test</button> ' +
             '<button class="btn btn-secondary mb-btn-s" data-act="dev-del" data-id="' + esc(d.id) + '" title="Delete device">✕</button></td></tr>';
     }).join('');
-    return '<div class="mb-scroll"><table class="dtable mb-table" id="mbc_devtable"><thead><tr><th>Name</th><th>Transport</th><th>Host / IP</th><th>Port</th><th>Bridge URL / serial</th><th>Unit id</th><th>Poll (ms)</th><th>Timeout (ms)</th><th>Retries</th><th>Byte / word order</th><th>Max gap</th><th>On</th><th>Status</th><th></th></tr></thead><tbody>' +
+    return '<div class="mb-scroll mb-box"><table class="dtable mb-table" id="mbc_devtable"><thead><tr><th>Name</th><th data-c="conn">Transport</th><th data-c="conn">Host / IP</th><th data-c="conn">Port</th><th data-c="conn">Bridge URL / serial</th><th data-c="conn">Unit id</th><th data-c="time">Poll (ms)</th><th data-c="time">Timeout (ms)</th><th data-c="time">Retries</th><th data-c="time">Byte / word order</th><th data-c="time">Max gap</th><th data-c="conn">On</th><th data-c="conn">Status</th><th data-c="conn"></th></tr></thead><tbody>' +
         (rows || '<tr><td colspan="14" class="mb-q-init">No devices yet — add one, or load the simulator demo below.</td></tr>') + '</tbody></table></div>';
 }
 function tagsHtml(c, tagErrors) {
@@ -256726,35 +256753,35 @@ function tagsHtml(c, tagErrors) {
         };
         return '<tr data-row="tag" data-id="' + esc(t.id) + '"' + (err ? ' class="mb-err" title="' + esc(err.join('; ')) + '"' : '') + '>' +
             '<td>' + inp('tag', t.id, 'name', t.name, 'text', 'mb-w-l') + '</td>' +
-            '<td>' + sel('tag', t.id, 'device', devs.map(function (d) { return opt(d.id, d.name, t.device); }).join('')) + '</td>' +
-            '<td>' + sel('tag', t.id, 'table', Object.keys(M.TABLES).map(function (k) { return opt(k, M.TABLES[k].label, t.table); }).join('')) + '</td>' +
-            '<td>' + inp('tag', t.id, 'address', t.address, 'number', 'mb-w-m', ' min="0"') + '</td>' +
-            '<td>' + sel('tag', t.id, 'type', typeOpts) + '</td>' +
-            '<td>' + (T.bits || t.type === 'bool' ? '<span class="mb-q-init">—</span>' : sel('tag', t.id, 'order', orderOpts(t.order, true))) + '</td>' +
-            '<td>' + (t.type === 'bool' ? '<span class="mb-q-init">—</span>' : sel('tag', t.id, 'scale.mode', opt('none', 'None', sm) + opt('linear', 'Raw → Eng', sm) + opt('gain', 'Gain / offset', sm))) + '</td>' +
-            '<td>' + (sm === 'linear' ? inp('tag', t.id, 'scale.rawMin', t.scale.rawMin, 'number', 'mb-w-s') + inp('tag', t.id, 'scale.rawMax', t.scale.rawMax, 'number', 'mb-w-s') :
+            '<td data-c="tags" data-x="dev" data-y="reg">' + sel('tag', t.id, 'device', devs.map(function (d) { return opt(d.id, d.name, t.device); }).join('')) + '</td>' +
+            '<td data-c="tags" data-y="reg">' + sel('tag', t.id, 'table', Object.keys(M.TABLES).map(function (k) { return opt(k, M.TABLES[k].label, t.table); }).join('')) + '</td>' +
+            '<td data-c="tags" data-y="reg">' + inp('tag', t.id, 'address', t.address, 'number', 'mb-w-m', ' min="0"') + '</td>' +
+            '<td data-c="tags" data-y="reg">' + sel('tag', t.id, 'type', typeOpts) + '</td>' +
+            '<td data-c="tags" data-y="fmt">' + (T.bits || t.type === 'bool' ? '<span class="mb-q-init">—</span>' : sel('tag', t.id, 'order', orderOpts(t.order, true))) + '</td>' +
+            '<td data-c="tags" data-y="fmt">' + (t.type === 'bool' ? '<span class="mb-q-init">—</span>' : sel('tag', t.id, 'scale.mode', opt('none', 'None', sm) + opt('linear', 'Raw → Eng', sm) + opt('gain', 'Gain / offset', sm))) + '</td>' +
+            '<td data-c="tags" data-y="fmt">' + (sm === 'linear' ? '<div class="mb-two">' + inp('tag', t.id, 'scale.rawMin', t.scale.rawMin, 'number', 'mb-w-s') + inp('tag', t.id, 'scale.rawMax', t.scale.rawMax, 'number', 'mb-w-s') + '</div>' :
                 sm === 'gain' ? inp('tag', t.id, 'scale.gain', t.scale.gain, 'number', 'mb-w-s', ' step="any" title="Gain"') : '<span class="mb-q-init">—</span>') + '</td>' +
-            '<td>' + (sm === 'linear' ? inp('tag', t.id, 'scale.engMin', t.scale.engMin, 'number', 'mb-w-s') + inp('tag', t.id, 'scale.engMax', t.scale.engMax, 'number', 'mb-w-s') :
+            '<td data-c="tags" data-y="fmt">' + (sm === 'linear' ? '<div class="mb-two">' + inp('tag', t.id, 'scale.engMin', t.scale.engMin, 'number', 'mb-w-s') + inp('tag', t.id, 'scale.engMax', t.scale.engMax, 'number', 'mb-w-s') + '</div>' :
                 sm === 'gain' ? inp('tag', t.id, 'scale.offset', t.scale.offset, 'number', 'mb-w-s', ' step="any" title="Offset"') : '<span class="mb-q-init">—</span>') + '</td>' +
-            '<td>' + inp('tag', t.id, 'unit', t.unit, 'text', 'mb-w-s', ' list="mbc_units" placeholder="' + esc(V ? V.unit : '') + '"') + '</td>' +
-            '<td>' + lim('lolo') + '</td><td>' + lim('lo') + '</td><td>' + lim('hi') + '</td><td>' + lim('hihi') + '</td>' +
-            '<td>' + inp('tag', t.id, 'deadband', t.deadband, 'number', 'mb-w-s', ' min="0" step="any"') + '</td>' +
-            '<td>' + sel('tag', t.id, 'link', linkOpts(t.link)) + '</td>' +
-            '<td style="text-align:center">' + chk('tag', t.id, 'log', t.log !== false, ' title="Log this tag to the historian"') + '</td>' +
-            '<td>' + inp('tag', t.id, 'logDeadband', t.logDeadband, 'number', 'mb-w-s', ' min="0" step="any" title="Historian log deadband (engineering units)"') + '</td>' +
-            '<td>' + inp('tag', t.id, 'logMinMs', t.logMinMs, 'number', 'mb-w-s', ' min="0" step="100" title="Minimum historian log interval (ms)"') + '</td>' +
-            '<td>' + sel('tag', t.id, 'gasBase', opt('', 'Not named', t.gasBase) + Object.keys(M.GAS_BASES || {}).map(function (k) { return opt(k, M.GAS_BASES[k].label, t.gasBase); }).join(''), ' title="Standard conditions of a gas volume / rate tag: the value is referred to the standard conditions of the app (Units menu)"') + '</td>' +
-            '<td>' + (t.type === 'bool' ? '<span class="mb-q-init">—</span>' : inp('tag', t.id, 'flatS', t.flatS || 0, 'number', 'mb-w-s', ' min="0" max="86400" step="1" title="Flat-line alarm window (s); 0 = off"') +
-                inp('tag', t.id, 'flatBand', t.flatBand || 0, 'number', 'mb-w-s', ' min="0" step="any" title="Flat-line band (engineering units): the alarm is raised when the readings stay within it for the whole window"')) + '</td>' +
-            '<td>' + inp('tag', t.id, 'desc', t.desc, 'text', 'mb-w-l') + '</td>' +
+            '<td data-c="tags" data-y="reg">' + inp('tag', t.id, 'unit', t.unit, 'text', 'mb-w-s', ' list="mbc_units" placeholder="' + esc(V ? V.unit : '') + '"') + '</td>' +
+            '<td data-c="alarms">' + lim('lolo') + '</td><td data-c="alarms">' + lim('lo') + '</td><td data-c="alarms">' + lim('hi') + '</td><td data-c="alarms">' + lim('hihi') + '</td>' +
+            '<td data-c="alarms">' + inp('tag', t.id, 'deadband', t.deadband, 'number', 'mb-w-s', ' min="0" step="any"') + '</td>' +
+            '<td data-c="tags" data-y="reg">' + sel('tag', t.id, 'link', linkOpts(t.link)) + '</td>' +
+            '<td data-c="logging" style="text-align:center">' + chk('tag', t.id, 'log', t.log !== false, ' title="Log this tag to the historian"') + '</td>' +
+            '<td data-c="logging">' + inp('tag', t.id, 'logDeadband', t.logDeadband, 'number', 'mb-w-s', ' min="0" step="any" title="Historian log deadband (engineering units)"') + '</td>' +
+            '<td data-c="logging">' + inp('tag', t.id, 'logMinMs', t.logMinMs, 'number', 'mb-w-s', ' min="0" step="100" title="Minimum historian log interval (ms)"') + '</td>' +
+            '<td data-c="logging">' + sel('tag', t.id, 'gasBase', opt('', 'Not named', t.gasBase) + Object.keys(M.GAS_BASES || {}).map(function (k) { return opt(k, M.GAS_BASES[k].label, t.gasBase); }).join(''), ' title="Standard conditions of a gas volume / rate tag: the value is referred to the standard conditions of the app (Units menu)"') + '</td>' +
+            '<td data-c="alarms">' + (t.type === 'bool' ? '<span class="mb-q-init">—</span>' : '<div class="mb-two">' + inp('tag', t.id, 'flatS', t.flatS || 0, 'number', 'mb-w-s', ' min="0" max="86400" step="1" title="Flat-line alarm window (s); 0 = off"') +
+                inp('tag', t.id, 'flatBand', t.flatBand || 0, 'number', 'mb-w-s', ' min="0" step="any" title="Flat-line band (engineering units): the alarm is raised when the readings stay within it for the whole window"') + '</div>') + '</td>' +
+            '<td data-c="logging">' + inp('tag', t.id, 'desc', t.desc, 'text', 'mb-w-l') + '</td>' +
             '<td class="mb-live" data-live="' + esc(t.id) + '">—</td>' +
-            '<td style="white-space:nowrap"><button class="btn btn-secondary mb-btn-s" data-act="tag-read" data-id="' + esc(t.id) + '">Test read</button> ' +
+            '<td data-c="tags" style="white-space:nowrap"><button class="btn btn-secondary mb-btn-s" data-act="tag-read" data-id="' + esc(t.id) + '" title="Read this tag once">Test read</button> ' +
             '<button class="btn btn-secondary mb-btn-s" data-act="tag-del" data-id="' + esc(t.id) + '" title="Delete tag">✕</button></td></tr>';
     }).join('');
     var units = []; Object.keys(M.UNITS).forEach(function (k) { M.UNITS[k].defs.forEach(function (d) { if (d[0][0]) units.push(d[0][0]); }); });
     units = ['psig', 'psia', 'kPa', 'kPa(a)', 'bar', 'barg', 'bara', 'mbar', 'MPa', 'MPa(a)', 'kg/cm2', 'atm', '°F', '°C', 'K', '°R', 'MMSCFD', 'MSCFD', '10³ m³/d', '10⁶ m³/d', 'm3/d', 'm3/h', 'm3/min', 'BPD', 'STB/d', 'bbl/d', 'gpm', 'L/min', 'L/s', '%', '1/64 in', 'in', 'mm'];
     return '<datalist id="mbc_units">' + units.map(function (u) { return '<option value="' + esc(u) + '">'; }).join('') + '</datalist>' +
-        '<div class="mb-scroll"><table class="dtable mb-table" id="mbc_tagtable" style="min-width:2560px"><thead><tr><th>Tag</th><th>Device</th><th>Register table</th><th>Address</th><th>Data type</th><th>Word order</th><th>Scaling</th><th>Raw min / max · gain</th><th>Eng min / max · offset</th><th>Units</th><th>LOLO</th><th>LO</th><th>HI</th><th>HIHI</th><th>Deadband</th><th>Link to app variable</th><th>Log</th><th>Log deadband</th><th>Log min (ms)</th><th>Gas base</th><th>Flat-line (s) · band</th><th>Description</th><th>Live value</th><th></th></tr></thead><tbody>' +
+        '<div class="mb-scroll mb-box"><table class="dtable mb-table" id="mbc_tagtable"><thead><tr><th>Tag</th><th data-c="tags" data-x="dev" data-y="reg">Device</th><th data-c="tags" data-y="reg">Register table</th><th data-c="tags" data-y="reg">Address</th><th data-c="tags" data-y="reg">Data type</th><th data-c="tags" data-y="fmt">Word order</th><th data-c="tags" data-y="fmt">Scaling</th><th data-c="tags" data-y="fmt">Raw min / max · gain</th><th data-c="tags" data-y="fmt">Eng min / max · offset</th><th data-c="tags" data-y="reg">Units</th><th data-c="alarms">LOLO</th><th data-c="alarms">LO</th><th data-c="alarms">HI</th><th data-c="alarms">HIHI</th><th data-c="alarms">Deadband</th><th data-c="tags" data-y="reg">Link to app variable</th><th data-c="logging">Log</th><th data-c="logging">Log deadband</th><th data-c="logging">Log min (ms)</th><th data-c="logging">Gas base</th><th data-c="alarms">Flat-line (s) · band</th><th data-c="logging">Description</th><th>Live value</th><th data-c="tags"></th></tr></thead><tbody>' +
         (rows || '<tr><td colspan="24" class="mb-q-init">No tags yet.</td></tr>') + '</tbody></table></div>';
 }
 function slaveHtml(c) {
@@ -256764,15 +256791,15 @@ function slaveHtml(c) {
         var V = M.VAR_BY_KEY[k], v = isNum(man[k]) ? man[k] : (isNum(nom[k]) ? nom[k] : 0), max = V.max || 100;
         return '<div class="mb-slider"><span>' + esc(V.label) + '</span><input type="range" data-k="sim" data-f="manual.' + k + '" min="' + (V.min || 0) + '" max="' + max + '" step="' + (max > 1000 ? 10 : max > 100 ? 1 : 0.1) + '" value="' + v + '"' + (s.source !== 'manual' ? ' disabled' : '') + '><span class="mb-live">' + esc(fmtVal(v)) + ' ' + esc(V.unit) + '</span></div>';
     }).join('') +
-        '<div class="mb-slider"><span>ESD valve SDV-101 open</span><span>' + '<input type="checkbox" data-k="sim" data-f="manual.esd_open"' + ((isNum(man.esd_open) ? man.esd_open : 1) ? ' checked' : '') + (s.source !== 'manual' ? ' disabled' : '') + '></span><span></span></div>';
+        '<div class="mb-slider"><span>ESD valve SDV-101 open</span><span>' + '<label class="mb-tk" style="justify-content:flex-start"><input type="checkbox" data-k="sim" data-f="manual.esd_open"' + ((isNum(man.esd_open) ? man.esd_open : 1) ? ' checked' : '') + (s.source !== 'manual' ? ' disabled' : '') + '></label></span><span></span></div>';
     var map = M.DEMO_MAP.map(function (m) {
         var V = M.VAR_BY_KEY[m[1]], p = m[2] === 'coil' ? 0 : m[2] === 'discrete' ? 1 : m[2] === 'input' ? 3 : 4;
         return '<tr><td>' + esc(m[0]) + '</td><td>' + esc(M.TABLES[m[2]].label) + '</td><td>' + m[3] + '</td><td>' + (p * 10000 + m[3] + 1) + '</td><td>' + esc(m[4]) + '</td><td>' + esc(m[5] || '—') + '</td><td>' + esc(m[7] || '—') + '</td><td>' + esc(V ? V.label : 'command / set point') + '</td></tr>';
     }).join('');
-    return surgeDemoHtml(c) + '<div class="fg"><div class="fg-item"><label>Value source</label><select data-k="sim" data-f="source">' +
+    return surgeDemoHtml(c) + '<div class="fg" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))"><div class="fg-item"><label>Value source</label><select data-k="sim" data-f="source">' +
         opt('sim', 'Well Test Simulator model (WTS_sim)', s.source) + opt('waveform', 'Waveforms (sine / ramps)', s.source) + opt('manual', 'Manual sliders', s.source) + '</select></div>' +
         '<div class="fg-item"><label>Simulation speed</label><select data-k="sim" data-f="speed">' + opt(1, '1× real time', s.speed) + opt(10, '10×', s.speed) + opt(60, '60×', s.speed) + '</select></div></div>' +
-        '<div style="margin-top:12px">' + sliders + '</div>' +
+        '<div class="mb-slides">' + sliders + '</div>' +
         '<details style="margin-top:10px"><summary style="cursor:pointer;font-size:12px;color:var(--text2)">Virtual slave register map (unit id 1)</summary><div class="mb-scroll"><table class="dtable" style="min-width:760px"><thead><tr><th>Tag</th><th>Table</th><th>Protocol address</th><th>PLC address</th><th>Type</th><th>Order</th><th>Units</th><th>Variable</th></tr></thead><tbody>' + map + '</tbody></table></div></details>';
 }
 // ─── Surge tank template (5.6.1, WTS_liveSpread in 61-modbus-surge.js) ───────
@@ -256788,7 +256815,7 @@ function surgeDemoVals(L) {
 }
 function surgeDemoHtml(c) {
     var L = LS(); if (!L || !c.devices.some(function (d) { return d.simProfile === L.KIND; })) return '';
-    return '<div class="mb-note" id="mbc_sgdemo"><b>Surge tank demo device</b> (template, read-only built-in simulator): <span id="mbc_sgdemo_v">' + surgeDemoVals(L) + '</span>' +
+    return '<div class="mb-note" id="mbc_sgdemo"><b>Surge tank demo device</b> (template, read-only): <span id="mbc_sgdemo_v">' + surgeDemoVals(L) + '</span>' +
         '<div class="btn-row" style="margin-top:6px"><button type="button" class="btn btn-secondary mb-btn-s" data-act="tpl-trip">Trip ESD (demo)</button>' +
         '<button type="button" class="btn btn-secondary mb-btn-s" data-act="tpl-reset">Reset ESD (demo)</button></div></div>';
 }
@@ -256820,10 +256847,11 @@ function tplPreviewHtml(c, t) {
         var V = M.VAR_BY_KEY[tg.link];
         return '<tr><td>' + esc(tg.name) + '</td><td>' + esc(M.TABLES[tg.table].label) + ' ' + esc(tg.address) + '</td><td>' + esc(fmtLabel(tg)) + '</td><td>' + esc(tg.unit || '—') + '</td><td>' + esc(V ? V.label : '—') + '</td></tr>';
     }).join('');
-    return '<div class="mb-tpl-prev">' + (r.errors.length ? '<div class="mb-q-bad">✗ ' + r.errors.map(esc).join('<br>✗ ') + '</div>' : '<div class="mb-q-good">✓ 1 device "' + esc(r.deviceName) + '" and ' + r.added.length + ' tags, ' + r.linked + ' linked to app variables' +
+    var errs = t.touched ? r.errors : r.errors.filter(function (x) { return !/^Host/i.test(x); }), n = r.config.tags.filter(function (tg) { return tg.device === r.device; }).length;
+    return '<div class="mb-tpl-prev">' + (errs.length ? '<div class="mb-q-bad">✗ ' + errs.map(esc).join('<br>✗ ') + '</div>' : r.errors.length ? '<div class="mb-q-init">Enter the host / IP address of the device.</div>' : '<div class="mb-q-good">✓ 1 device "' + esc(r.deviceName) + '" and ' + r.added.length + ' tags, ' + r.linked + ' linked to app variables' +
         (r.replaced.length ? '; replaces ' + r.replaced.length + ' tag(s) with the same name' : '') + ' (' + (r.base ? '1-based PLC addresses' : '0-based protocol addresses') + ').</div>') +
         (r.linkSkipped.length ? '<div class="mb-q-stale">⚠ Not linked (already linked by another tag): ' + r.linkSkipped.map(function (x) { return esc(x.name + ' → ' + x.by); }).join(', ') + '</div>' : '') +
-        '<div class="mb-scroll"><table class="dtable" style="min-width:640px;margin-top:6px"><thead><tr><th>Tag</th><th>Address</th><th>Format</th><th>Units</th><th>Linked variable</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
+        (rows ? '<details data-det="tags"' + (t.det && t.det.tags ? ' open' : '') + '><summary>' + n + ' tags that will be added</summary><div class="mb-scroll"><table class="dtable" style="min-width:600px"><thead><tr><th>Tag</th><th>Address</th><th>Format</th><th>Units</th><th>Linked variable</th></tr></thead><tbody>' + rows + '</tbody></table></div></details>' : '') + '</div>';
 }
 // 5.6.2: the template choice (the full template first, as before)
 function tplSelect(L, t) {
@@ -256837,53 +256865,34 @@ function tplModesHtml(c, mode, demo) {
             return '<label><input type="radio" name="mbc_tpl_mode" data-k="tpl" data-f="mode" value="' + m[0] + '"' + (mode === m[0] ? ' checked' : '') + '> ' + esc(m[1]) + '</label>';
         }).join('') + '</div>';
 }
-// 5.6.2: the plain "Surge tank" template (six channels, no demo device, nothing derived)
-function tplPlainHtml(c, t, L) {
-    var T = L.TEMPLATES.surgeTank, demo = onlyDemo(c);
-    var mode = t.mode || (demo ? 'new' : 'add'); t.mode = mode;
-    var f = function (fld, label, val, extra) { return '<div class="fg-item"><label>' + label + '</label><input type="' + (extra && extra.type || 'text') + '" data-k="tpl" data-f="' + fld + '" value="' + esc(val) + '"' + (extra && extra.attr || '') + '></div>'; };
-    var trs = isIosApp() ? [['ios', 'Modbus TCP (iOS app, native)']] : [['ws', 'Modbus TCP via WebSocket bridge']];
-    return '<div class="card-title">Template — ' + esc(T.title) + '</div>' +
-        '<div style="font-size:12px;color:var(--text2);margin-bottom:8px">' + esc(T.desc) + ' One device and ' + T.points.length + ' tags (holding registers 40003–40016); all six are linked to app variables (STT, STD and ANNP show in Mini WellOS). No demo device and no calculated values. Nothing is saved until you press <b>Add to configuration</b>.</div>' +
-        '<div class="fg">' + tplSelect(L, t) +
-        '<div class="fg-item"><label>Connection</label><select data-k="tpl" data-f="transport">' + trs.map(function (x) { return opt(x[0], x[1], t.transport); }).join('') + '</select></div>' +
-        f('host', 'Host / IP address (required)', t.host, { attr: ' placeholder="192.168.1.210"' }) +
-        f('port', 'Port', t.port, { type: 'number', attr: ' min="1" max="65535"' }) + f('unit', 'Unit id', t.unit, { type: 'number', attr: ' min="0" max="255"' }) +
-        f('pollMs', 'Poll (ms)', t.pollMs, { type: 'number', attr: ' min="' + M.POLL_MIN + '" max="' + M.POLL_MAX + '" step="100"' }) +
-        f('prefix', 'Tag name prefix (optional)', t.prefix, { attr: ' placeholder="ST_" maxlength="12"' }) + '</div>' +
-        tplModesHtml(c, mode, demo) +
-        '<div id="mbc_tpl_prev">' + tplPreviewHtml(c, t) + '</div>' +
-        '<div class="btn-row"><button type="button" class="btn btn-primary" data-act="tpl-apply">Add to configuration</button><button type="button" class="btn btn-secondary" data-act="tpl-close">Close</button></div>' +
-        '<div class="mb-msgs" id="mbc_tpl_msg" aria-live="polite">' + (t.html || '') + '</div>';
-}
+// 6.6: the template is a box over the page: what must be entered stands in sight, what can wait and the list of tags in folds. A missing host is named when the field
+// was left or Add was pressed, not on opening. `plain` = the six-channel "Surge tank" template (5.6.2): no demo device, nothing derived.
 function tplHtml(c, t) {
     var L = LS(); if (!L) return '';
-    if (t.key === 'surgeTank' && L.TEMPLATES.surgeTank) return tplPlainHtml(c, t, L);
-    var T = L.TEMPLATES.surgeGauge, demo = onlyDemo(c);
+    var plain = t.key === 'surgeTank' && !!L.TEMPLATES.surgeTank, T = plain ? L.TEMPLATES.surgeTank : L.TEMPLATES.surgeGauge, demo = onlyDemo(c), sim = !plain && t.transport === 'sim';
     var mode = t.mode || (demo ? 'new' : 'add'); t.mode = mode;
     var f = function (fld, label, val, extra) { return '<div class="fg-item"><label>' + label + '</label><input type="' + (extra && extra.type || 'text') + '" data-k="tpl" data-f="' + fld + '" value="' + esc(val) + '"' + (extra && extra.attr || '') + '></div>'; };
-    var trs = (isIosApp() ? [['ios', 'Modbus TCP (iOS app, native)']] : [['ws', 'Modbus TCP via WebSocket bridge']]).concat([['sim', 'Demo device (built-in simulator)']]);
-    return '<div class="card-title">Template — ' + esc(T.title) + '</div>' +
-        '<div style="font-size:12px;color:var(--text2);margin-bottom:8px">Well → ESD valve → choke → surge tank; gas off the top → low gas skid (orifice, AGA-3) → flare; liquid off the bottom → gauge tank compartments A | B. One device and 13 tags: Float32 CDAB holding registers 40001–40024, the surge tank level as Int16 × 0.1 % and the ESD valve on coil 00001. Nothing is saved until you press <b>Add to configuration</b>.</div>' +
-        '<div class="fg">' + tplSelect(L, t) +
+    var trs = (isIosApp() ? [['ios', 'Modbus TCP (iOS app, native)']] : [['ws', 'Modbus TCP via WebSocket bridge']]).concat(plain ? [] : [['sim', 'Demo device (built-in simulator)']]);
+    var fold = function (key, sum, h) { return '<details data-det="' + key + '"' + (t.det && t.det[key] ? ' open' : '') + '><summary>' + sum + '</summary>' + h + '</details>'; };
+    return '<div class="wts-take mb-tpl" role="dialog" aria-modal="true" aria-labelledby="mbc_tpl_h"><h3 class="wts-take-h" id="mbc_tpl_h">Template — ' + esc(T.title) + '</h3><div class="mb-tpl-b">' +
+        '<div class="fg is-top">' + tplSelect(L, t) +
         '<div class="fg-item"><label>Connection</label><select data-k="tpl" data-f="transport">' + trs.map(function (x) { return opt(x[0], x[1], t.transport); }).join('') + '</select></div>' +
-        (t.transport === 'sim' ? '' : f('host', 'Host / IP address (required)', t.host, { attr: ' placeholder="192.168.1.10"' })) +
-        f('port', 'Port', t.port, { type: 'number', attr: ' min="1" max="65535"' }) + f('unit', 'Unit id', t.unit, { type: 'number', attr: ' min="0" max="255"' }) +
-        f('pollMs', 'Poll (ms)', t.pollMs, { type: 'number', attr: ' min="' + M.POLL_MIN + '" max="' + M.POLL_MAX + '" step="100"' }) +
-        f('prefix', 'Tag name prefix (optional)', t.prefix, { attr: ' placeholder="ST_" maxlength="12"' }) +
-        f('factorA', 'Gauge tank A factor (bbl/in)', t.factorA, { type: 'number', attr: ' min="0" step="any"' }) + f('factorB', 'Gauge tank B factor (bbl/in)', t.factorB, { type: 'number', attr: ' min="0" step="any"' }) +
-        f('heightIn', 'Gauge tank height (in)', t.heightIn, { type: 'number', attr: ' min="0" step="any"' }) +
-        f('bore_in', 'Orifice bore (in, optional)', t.bore_in, { type: 'number', attr: ' min="0" step="any"' }) + f('pipeId_in', 'Meter pipe ID (in, optional)', t.pipeId_in, { type: 'number', attr: ' min="0" step="any"' }) +
-        f('sg', 'Gas SG (air = 1, optional)', t.sg, { type: 'number', attr: ' min="0" step="any"' }) + '</div>' +
-        '<div class="mb-hint">Gauge tank factor = capacity ÷ height (1.67 bbl/in = 100 bbl over 60 in); HI / HIHI level alarms are set at 90 % / 95 % of the height. The orifice plate and gas SG can be entered later in Mini WellOS.</div>' +
-        (demo ? '<div class="mb-tpl-modes"><span>' + (c.tags.length ? 'The configuration holds only the simulator demo: it is replaced.' : 'The configuration is empty: the template becomes the configuration (1-based PLC addresses).') + '</span></div>' :
-            '<div class="mb-tpl-modes" role="radiogroup" aria-label="Existing configuration"><span>The configuration already has ' + c.devices.length + ' device(s) and ' + c.tags.length + ' tag(s):</span>' +
-            [['add', 'Add alongside (a tag name prefix resolves names in use)'], ['replaceSame', 'Replace the tags with the same name'], ['new', 'Replace the whole configuration']].map(function (m) {
-                return '<label><input type="radio" name="mbc_tpl_mode" data-k="tpl" data-f="mode" value="' + m[0] + '"' + (mode === m[0] ? ' checked' : '') + '> ' + esc(m[1]) + '</label>';
-            }).join('') + '</div>') +
-        '<div id="mbc_tpl_prev">' + tplPreviewHtml(c, t) + '</div>' +
-        '<div class="btn-row"><button type="button" class="btn btn-primary" data-act="tpl-apply">Add to configuration</button><button type="button" class="btn btn-secondary" data-act="tpl-close">Close</button></div>' +
-        '<div class="mb-msgs" id="mbc_tpl_msg" aria-live="polite">' + (t.html || '') + '</div>';
+        (sim ? '' : f('host', 'Host / IP address (required)', t.host, { attr: ' placeholder="' + (plain ? '192.168.1.210' : '192.168.1.10') + '"' }) +
+            f('port', 'Port', t.port, { type: 'number', attr: ' min="1" max="65535"' }) + f('unit', 'Unit id', t.unit, { type: 'number', attr: ' min="0" max="255"' })) + '</div>' +
+        '<div class="mb-hint">' + (plain ? esc(T.desc) + ' One device and ' + T.points.length + ' tags (holding registers 40003–40016), all linked to app variables. No demo device and no calculated values.' :
+            'Well → ESD valve → choke → surge tank; gas → low gas skid (orifice, AGA-3) → flare; liquid → gauge tank A | B. One device and 13 tags: Float32 CDAB holding registers 40001–40024, the surge tank level as Int16 × 0.1 % and the ESD valve on coil 00001.') + '</div>' +
+        (plain ? '' : fold('meter', 'Gauge tank and orifice (can wait)', '<div class="fg">' +
+            f('factorA', 'Gauge tank A factor (bbl/in)', t.factorA, { type: 'number', attr: ' min="0" step="any"' }) + f('factorB', 'Gauge tank B factor (bbl/in)', t.factorB, { type: 'number', attr: ' min="0" step="any"' }) +
+            f('heightIn', 'Gauge tank height (in)', t.heightIn, { type: 'number', attr: ' min="0" step="any"' }) +
+            f('bore_in', 'Orifice bore (in, optional)', t.bore_in, { type: 'number', attr: ' min="0" step="any"' }) + f('pipeId_in', 'Meter pipe ID (in, optional)', t.pipeId_in, { type: 'number', attr: ' min="0" step="any"' }) +
+            f('sg', 'Gas SG (air = 1, optional)', t.sg, { type: 'number', attr: ' min="0" step="any"' }) + '</div>' +
+            '<div class="mb-hint">Gauge tank factor = capacity ÷ height (1.67 bbl/in = 100 bbl over 60 in); HI / HIHI level alarms are set at 90 % / 95 % of the height. All of it can be entered later in Mini WellOS, Meter.</div>')) +
+        fold('poll', 'Poll and name prefix', '<div class="fg">' + f('pollMs', 'Poll (ms)', t.pollMs, { type: 'number', attr: ' min="' + M.POLL_MIN + '" max="' + M.POLL_MAX + '" step="100"' }) +
+            f('prefix', 'Tag name prefix (optional)', t.prefix, { attr: ' placeholder="ST_" maxlength="12"' }) + '</div>') +
+        tplModesHtml(c, mode, demo) +
+        '<div id="mbc_tpl_prev">' + tplPreviewHtml(c, t) + '</div></div>' +
+        '<div class="mb-msgs" id="mbc_tpl_msg" aria-live="polite">' + (t.html || '') + '</div>' +
+        '<div class="wts-take-f"><button type="button" class="wts-b wts-b--main" data-act="tpl-apply">Add to configuration</button><button type="button" class="wts-b" data-act="tpl-apply" data-go="wellos">Add and show in Mini WellOS →</button><button type="button" class="wts-b" data-act="tpl-close">Cancel</button></div></div>';
 }
 // ─── connection guide (bridge setup) ─────────────────────────────────────────
 var OS_LABEL = { windows: 'Windows', macos: 'macOS', linux: 'Linux' };
@@ -256916,7 +256925,7 @@ function guideHtml(ios) {
         '<div id="mbc_guide_steps"></div></details>' +
         '<details class="mb-sec"><summary>Modbus RTU (RS-485) — Web Serial</summary><p>Chrome or Edge on a desktop, page served over https or localhost (no bridge needed). Plug in a USB–RS-485 adapter, choose "Modbus RTU via Web Serial", set baud / parity / unit id, then press <b>Test</b> — the browser asks which serial port to use (once).</p></details>' +
         '<details class="mb-sec"' + (ios ? ' open' : '') + '><summary>iOS app — native TCP (no bridge)</summary><p>In the iOS app, choose "Modbus TCP (iOS app, native)" and enter the PLC\'s IP address and port. The app connects directly over Wi-Fi (Network framework); iOS asks once for Local Network permission. The WebSocket bridge is not used.</p></details>' +
-        '<details class="mb-sec"><summary>No hardware? Built-in simulator</summary><p>"Load simulator demo" configures one device on the built-in virtual slave: ' + M.DEMO_MAP.length + ' tags covering pressures, temperatures, rates, levels and valve states, fed by the Well Test Simulator model. Mini WellOS then animates from those tags when its data source is set to "Modbus data". To try the bridge itself, the package includes <code>fake-slave.js</code>: run <code>node fake-slave.js --port 5020</code>, allow <code>127.0.0.1:5020</code> in the bridge and add a bridge device with host 127.0.0.1, port 5020.</p></details>' +
+        '<details class="mb-sec"><summary>No hardware? The demo device</summary><p>“Demo device” (on Devices, or under + Add) configures one device on the built-in virtual slave: ' + M.DEMO_MAP.length + ' tags covering pressures, temperatures, rates, levels and valve states, fed by the Well Test Simulator model. Mini WellOS then animates from those tags when its data source is set to "Modbus data". To try the bridge itself, the package includes <code>fake-slave.js</code>: run <code>node fake-slave.js --port 5020</code>, allow <code>127.0.0.1:5020</code> in the bridge and add a bridge device with host 127.0.0.1, port 5020.</p></details>' +
         '<details class="mb-sec"><summary>Troubleshooting</summary><ul class="mb-hints">' +
         '<li><b>"Cannot reach the Modbus bridge"</b> — the bridge is not running, the bridge URL / port differs, or the bridge refused this page (a browser cannot tell these apart). Press <b>Check bridge</b>: it says which.</li>' +
         '<li><b>Windows: "Windows protected your PC"</b> (SmartScreen) — the installer is not code-signed yet, so Windows warns the first time. Make sure it came from the link on this page, then click <b>More info</b> and <b>Run anyway</b>.</li>' +
@@ -256943,7 +256952,7 @@ function guideParts(cfg, g, ios) {
     var note = S.originNote ? S.originNote() : '';
     var tlist = g.anyIp ? '<li class="mb-q-good">✓ Any device IP / port (*:*) — the bridge still listens on this PC only' + (g.writes ? '' : ' and stays read-only') + '</li>' : t.targets.map(function (x) { return '<li class="mb-q-good">✓ ' + esc(x.name) + ' — ' + esc(x.target) + '</li>'; }).join('') +
         (g.anyIp ? '' : t.errors.map(function (e) { return '<li class="mb-q-bad">✗ ' + esc(e) + '</li>'; }).join(''));
-    var targets = (tlist ? '<ul class="mb-targets">' + tlist + '</ul>' : '<p class="mb-q-stale">No bridge devices yet — add a device above with transport "Modbus TCP via WebSocket bridge" (host / IP and port), or enter a target here.</p>') +
+    var targets = (tlist ? '<ul class="mb-targets">' + tlist + '</ul>' : '<p class="mb-q-stale">No bridge devices yet — add one on Devices with transport "Modbus TCP via WebSocket bridge" (host / IP and port), or enter a target here.</p>') +
         listHtml(t.warnings.concat(note ? [note] : []));
     var run = '';
     if (ready) {
@@ -257088,31 +257097,44 @@ function render(body) {
     if (ctl) ctl.dispose();
     if (M.syncStation) M.syncStation();
     var c = M.getConfig(), n = M.normalizeConfig(c);
-    body.innerHTML = '<div id="mbc_root" data-no-persist>' +
-        '<div class="info-bar">Configure Modbus devices and tags, link them to well-test variables, then open <b>Mini WellOS</b> and switch its data source to "Modbus data". Read-only unless writes are enabled below.</div>' +
-        '<div class="mb-bar" id="mbc_bar"></div>' +
-        '<div class="card"><div class="card-title">Devices</div><div id="mbc_devs"></div><div class="btn-row"><button class="btn btn-secondary" data-act="dev-add">+ Add device</button><button class="btn btn-secondary" data-act="demo">Load simulator demo</button>' + (LS() ? '<button class="btn btn-secondary" data-act="tpl-open">Templates…</button>' : '') + '</div></div>' +
-        '<div class="card rp-skip" id="mbc_tpl" hidden></div>' +
-        '<div class="card"><div class="card-title">Tags / channels</div>' +
-        '<div class="fg" style="margin-bottom:10px"><div class="fg-item"><label>Register addressing</label><select data-k="cfg" data-f="base">' + opt(0, '0-based (protocol address, 0 = first register)', c.base) + opt(1, '1-based (PLC numbering: 1, 40001, 400001)', c.base) + '</select></div></div>' +
-        '<div id="mbc_tags"></div><div class="btn-row"><button class="btn btn-secondary" data-act="tag-add">+ Add tag</button></div></div>' +
-        '<div class="cols-2"><div class="card"><div class="card-title">Security &amp; writes</div>' +
-        '<label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" data-k="cfg" data-f="writesEnabled"' + (c.writesEnabled ? ' checked' : '') + '> Enable writes (FC05 / 06 / 15 / 16)</label>' +
-        '<div class="fg" style="margin-top:12px"><div class="fg-item"><label>Tag to write</label><select id="mbc_wtag_sel" data-no-persist></select></div><div class="fg-item"><label>Value (engineering units)</label><input type="number" step="any" data-role="wval"></div></div>' +
-        '<div class="btn-row"><button class="btn btn-primary" data-act="write">Write…</button></div><div class="mb-msgs" id="mbc_wmsg"></div></div>' +
-        '<div class="card"><div class="card-title">Import / export</div><div class="btn-row" style="flex-wrap:wrap">' +
-        '<button class="btn btn-secondary" data-act="exp-json">Export JSON</button><button class="btn btn-secondary" data-act="exp-csv">Export tags CSV</button>' +
-        '<button class="btn btn-secondary" data-act="imp-json">Import JSON…</button><button class="btn btn-secondary" data-act="imp-csv">Import tags CSV…</button>' +
-        '<button class="btn btn-secondary" data-act="clear">Clear all</button></div>' +
+    body.innerHTML = '<div id="mbc_root" data-no-persist data-help="modbus"><div class="wts-top"><div class="wts-bar" id="mbc_bar">' +
+        '<span class="wts-m"><button type="button" class="wts-b" id="mbc_add">+ Add ▾</button><div class="wts-p wts-p--l"></div></span>' +
+        '<span class="wts-m" data-more="rare"><button type="button" class="wts-b" id="mbc_imp">Import ▾</button><div class="wts-p wts-p--l"></div></span>' +
+        '<span class="wts-sp"></span>' +
+        '<button type="button" class="wts-b" data-act="monitor" id="mbc_go" data-rp-nosnap>▶ Start live values</button>' +
+        '<span class="wts-m" id="mbc_state_m" style="display:none"><button type="button" class="wts-b" id="mbc_state"><span class="mb-dot"></span><span></span> ▾</button><div class="wts-p"></div></span>' +
+        '<span class="wts-m"><button type="button" class="wts-b wts-more" id="mbc_more">More ▾</button><div class="wts-p"></div></span>' +
+        '<button type="button" class="wts-b" data-act="wellos" id="mbc_wellos" data-more data-brief="WellOS →" title="Opens Mini WellOS; it shows the Modbus data when live values run here">Mini WellOS →</button></div></div>' +
+        '<div class="wts-body"><div class="mb-line rp-skip" id="mbc_imsg" data-wts-pane="devices tags alarms logging" aria-live="polite"></div>' +
+        '<div class="mb-line rp-skip" id="mbc_tplline" data-wts-pane="devices tags alarms logging" aria-live="polite"></div>' +
+        '<div class="card" data-wts-pane="devices" data-help="devices"><div class="card-title wts-vh">Devices</div>' +
+        '<div class="mb-first rp-skip" id="mbc_first" hidden>' +
+        (LS() ? '<button type="button" data-act="tpl-open"><b>Template</b>A surge tank, with or without gauge tank and gas skid: one device with its tags, links and alarm limits. You enter the IP address.</button>' : '') +
+        '<button type="button" data-act="dev-add"><b>Another device</b>A PLC, RTU or flow computer: enter its address, then add its tags one by one or import them from a file.</button>' +
+        '<button type="button" data-act="demo"><b>Demo device</b>No hardware: a built-in device with ' + M.DEMO_MAP.length + ' tags, fed by the Well Test Simulator model. To look around and to train.</button></div>' +
+        '<div class="mb-head rp-skip" id="mbc_devhead"><span id="mbc_devset"></span><button type="button" class="wts-b" data-act="dev-add">+ Add device</button><span id="mbc_bline"></span></div>' +
+        '<div id="mbc_devs" data-set="conn"></div><div class="mb-errs rp-skip" id="mbc_deverr"></div></div>' +
+        '<div class="wts-take-ov rp-skip" id="mbc_tpl" data-rp-nosnap hidden></div>' +
+        '<div class="card" data-wts-pane="tags alarms logging" data-help="tags" id="mbc_tagcard"><div class="card-title wts-vh">Tags / channels</div>' +
+        '<div class="mb-head" data-wts-pane="tags"><div class="fg-item"><label>Register addressing</label><select data-k="cfg" data-f="base">' + opt(0, '0-based (protocol address, 0 = first register)', c.base) + opt(1, '1-based (PLC numbering: 1, 40001, 400001)', c.base) + '</select></div>' +
+        '<span class="rp-skip" id="mbc_taghalf"></span><button type="button" class="wts-b rp-skip" data-act="tag-add">+ Add tag</button></div>' +
+        '<div class="mb-hint rp-skip" id="mbc_taghint" data-wts-pane="alarms logging" style="margin:0 0 6px;font-size:12px"></div>' +
+        '<div id="mbc_tags" data-set="tags" data-half="reg"></div><div class="mb-errs rp-skip" id="mbc_tagerr"></div></div>' +
+        '<div class="wts-io" data-wts-pane="write" data-help="write" style="--wts-in:400px"><div class="wts-in"><div class="card"><div class="card-title">Security &amp; writes</div>' +
+        '<label class="mb-chk" style="font-size:13px"><input type="checkbox" data-k="cfg" data-f="writesEnabled"' + (c.writesEnabled ? ' checked' : '') + '> Enable writes (FC05 / 06 / 15 / 16)</label>' +
+        '<div class="fg" style="margin-top:8px"><div class="fg-item"><label>Tag to write</label><select id="mbc_wtag_sel" data-no-persist></select></div><div class="fg-item"><label>Value (engineering units)</label><input type="number" step="any" data-role="wval"></div></div>' +
+        '<div class="btn-row"><button type="button" class="wts-b" data-act="write">Write…</button></div><div class="mb-msgs" id="mbc_wmsg" aria-live="polite"></div>' +
+        '<div class="mb-hint rp-skip">Every write asks first. A single tag is read with “Test read” on Tags, a device with “Test” on Devices.</div></div></div>' +
+        '<div class="wts-out" id="mbc_res"></div></div>' +
         '<input type="file" accept=".json,.csv,.txt,application/json,text/csv" data-role="file" style="display:none">' +
-        '<div class="mb-msgs" id="mbc_imsg"></div><div style="font-size:12px;color:var(--text2);margin-top:8px">The configuration is saved as <code>wts_modbus_config</code> and travels in project files.</div></div></div>' +
-        '<div class="card"><div class="card-title">Built-in Modbus simulator (virtual slave)</div><div id="mbc_slave"></div></div>' +
-        '<div class="card rp-skip" id="mbc_guide"><div class="card-title">Connecting to real equipment — setup guide</div>' + guideHtml(isIosApp()) + '</div>' +
-        '<div id="mbc_res"></div></div>';
+        '<div class="card" data-wts-pane="sim" data-help="sim"><div class="card-title wts-vh">Built-in Modbus simulator (virtual slave)</div><div id="mbc_slave"></div></div>' +
+        '<div class="card rp-skip" id="mbc_guide" data-wts-pane="bridge" data-help="bridge"><div class="card-title">Connecting to real equipment — set-up guide</div>' + guideHtml(isIosApp()) + '</div>' +
+        '</div></div>';
     var root = byId('mbc_root');
     ctl = createController(root, n);
     if (wasLive) { try { ctl.startMonitor(); ctl.live(); } finally { M.release(HOLD); } }
     if (G.WTS_modbusPageOpen === 'template') { G.WTS_modbusPageOpen = null; ctl.openTemplate(); }
+    else if (typeof G.WTS_modbusPageOpen === 'string') { ctl.tab(G.WTS_modbusPageOpen); G.WTS_modbusPageOpen = null; }
     if (typeof G.calcModbusConfig === 'function') G.calcModbusConfig();
 }
 
@@ -257155,8 +257177,11 @@ function createController(root, n0) {
     }
     C.updateGuide = updateGuide;
     function refresh(which) {
-        if (!which || which.dev) { var d = q('#mbc_devs'); if (d) d.innerHTML = devicesHtml(cfg); }
-        if (!which || which.tag) { var t = q('#mbc_tags'); if (t) t.innerHTML = tagsHtml(cfg, tagErrors); }
+        var ae = document.activeElement, back = ae && ae.getAttribute && ae.getAttribute('data-k') && root.contains(ae) ? [ae.getAttribute('data-k'), ae.getAttribute('data-id'), ae.getAttribute('data-f')] : null;
+        if (!which || which.dev) { var d = q('#mbc_devs'); if (d) keepScroll(d, function () { d.innerHTML = devicesHtml(cfg); }); }
+        if (!which || which.tag) { var t = q('#mbc_tags'); if (t) keepScroll(t, function () { t.innerHTML = tagsHtml(cfg, tagErrors); }); }
+        if (back && !root.contains(ae)) Array.prototype.some.call(root.querySelectorAll('[data-k="' + back[0] + '"][data-f="' + back[2] + '"]'), function (x) { if (x.getAttribute('data-id') !== back[1]) return false; x.focus({ preventScroll: true }); return true; });      // a list that was changed keeps the focus
+        looks();
         if (!which || which.slave) { var s = q('#mbc_slave'); if (s) s.innerHTML = slaveHtml(cfg); }
         // the two settings outside the tables follow the configuration too: a template or an import may change them
         var bs = q('[data-k="cfg"][data-f="base"]'), wr = q('[data-k="cfg"][data-f="writesEnabled"]');
@@ -257179,6 +257204,94 @@ function createController(root, n0) {
         return res;
     }
     C.save = save;
+    // ── 6.6: panes, menus, what the tables show ──
+    var tabs = null, menus = {}, seg = null;
+    function keepScroll(box, f) { var b = box.querySelector('.mb-box'), x = b ? b.scrollLeft : 0, y = b ? b.scrollTop : 0; f(); b = box.querySelector('.mb-box'); if (b && (x || y)) { b.scrollLeft = x; b.scrollTop = y; } }
+    function dress() {
+        var K = G.WTS_ui, P = G.WTS_panes, bb = q('#mbc_bar');
+        if (!K || typeof P !== 'function' || !bb) return;
+        var mk = function (id, rows) { var b = q('#' + id); if (b) menus[id] = K.menu(b, b.nextElementSibling, { rows: rows }); };
+        mk('mbc_add', addRows); mk('mbc_imp', function () { return [{ id: 'imp-json', label: 'Import configuration (.json)…', hint: 'replaces the present one' }, { id: 'imp-csv', label: 'Import tags (.csv)…', hint: 'added to the present ones' }]; });
+        mk('mbc_state', stateRows); mk('mbc_more', moreRows);
+        if (K.seg && q('#mbc_devset')) seg = K.seg(q('#mbc_devset'), { label: 'Columns', small: true, value: 'conn', items: [{ id: 'conn', label: 'Connection' }, { id: 'time', label: 'Timing and word order' }], onPick: function (v) { var d = q('#mbc_devs'); if (d) d.setAttribute('data-set', v); cols(); } });
+        if (K.seg && q('#mbc_taghalf')) K.seg(q('#mbc_taghalf'), { label: 'Columns', small: true, value: 'reg', items: [{ id: 'reg', label: 'Register and link' }, { id: 'fmt', label: 'Word order and scaling' }], onPick: function (v) { var t = q('#mbc_tags'); if (t) t.setAttribute('data-half', v); cols(); } });
+        tabs = C.tabs = P(root, { key: 'modbus', host: bb, label: 'Modbus Configuration', tabs: [
+            { id: 'devices', label: 'Devices', help: 'devices' }, { id: 'tags', label: 'Tags', help: 'tags' }, { id: 'alarms', label: 'Alarm limits', help: 'alarms' }, { id: 'logging', label: 'Logging', help: 'logging' },
+            { id: 'write', label: 'Test & write', help: 'write' }, { id: 'sim', label: 'Demo device', help: 'sim' }, { id: 'bridge', label: 'Bridge help', help: 'bridge' }], start: 'devices', onOpen: onTab });
+        onTab(tabs.id()); cols();
+        if (K.markOnPress) K.markOnPress(root);
+    }
+    var HINT = { tags: '', alarms: 'In the units of the tag. An empty field = no alarm. Flat-line: alarm when the readings stay within the band for that time; 0 = off.', logging: 'A ticked tag is recorded by the Historian while live values run here or in Mini WellOS.' };
+    function cols() {
+        var d = q('#mbc_devs'), t = q('#mbc_tags'), one = cfg.devices.length < 2;
+        var set = function (box, off) { if (box) Array.prototype.forEach.call(box.querySelectorAll('[data-c]'), function (c) { var x = off(c); if (c.classList.contains('mb-off') === x) return; c.classList.toggle('mb-off', x); if (x) { c.setAttribute('inert', ''); c.setAttribute('aria-hidden', 'true'); } else { c.removeAttribute('inert'); c.removeAttribute('aria-hidden'); } }); };
+        if (!tabs) return;
+        set(d, function (c) { return c.getAttribute('data-c') !== d.getAttribute('data-set'); });
+        set(t, function (c) { var n = t.getAttribute('data-set'), y = c.getAttribute('data-y'); return c.getAttribute('data-c') !== n || (!!y && y !== t.getAttribute('data-half')) || (one && c.getAttribute('data-x') === 'dev'); });
+        if (typeof G.WTS_stackTables === 'function') G.WTS_stackTables(root);      // a table drawn after an import or an Undo too: rows as cards on a phone
+    }
+    function onTab(id) {
+        root.setAttribute('data-help', id);
+        if (!HINT.hasOwnProperty(id)) return;
+        var t = q('#mbc_tags'), card = q('#mbc_tagcard'), h = q('#mbc_taghint');
+        if (t) t.setAttribute('data-set', id); if (card) card.setAttribute('data-help', id); if (h) h.textContent = cfg.tags.length ? HINT[id] : '';
+        cols();
+    }
+    C.tab = function (id) { return tabs ? tabs.open(id) : false; };
+    function addRows() { return [LS() ? { id: 'tpl-open', label: 'From a template…', hint: 'surge tank' } : null, { id: 'dev-add', label: 'Device' }, { id: 'tag-add', label: 'Tag' }, { sep: true }, { id: 'demo', label: 'Demo device', hint: cfg.tags.length ? 'replaces the configuration' : 'no hardware' }]; }
+    function moreRows() {
+        var none = cfg.devices.length || cfg.tags.length ? null : 'Nothing is set up yet';
+        return [{ id: 'exp-json', label: 'Export configuration (.json)', why: none }, { id: 'exp-csv', label: 'Export tags (.csv)', why: cfg.tags.length ? null : 'No tags yet' }, tplUndo ? { id: 'tpl-undo', label: 'Undo the template' } : null, { sep: true }, { id: 'clear', label: 'Clear all devices and tags…', why: none }];
+    }
+    function liveUnits(u) { if (M.setDisplayMode) M.setDisplayMode(u); bar(); live(); }
+    function stateRows() {
+        var st = M.station(), paused = M.getConfig().paused, app = !!(M.displayMode && M.displayMode() === 'app'), devs = st ? st.devices() : [], out = [];
+        devs.forEach(function (d) { out.push({ head: d.name + ' · ' + d.status + (d.lastOk ? ' · ' + fmtTime(d.lastOk) : '') + (d.lastErr ? ' · ' + d.lastErr : '') }); });
+        out.push({ id: 'pause', label: paused ? 'Resume polling' : 'Pause polling' });
+        if (monitor) out.push({ id: 'pollnow', label: 'Poll now', view: true });
+        out.push({ head: 'Live values in' }, { id: 'liveunits', label: 'tag units (as recorded)', checked: !app, view: true, stay: true, run: function () { liveUnits('tag'); } }, { id: 'liveunits', label: 'app units (Field / Metric)', checked: app, view: true, stay: true, run: function () { liveUnits('app'); } });
+        if (monitor && st && st.totals && st.totals().length) out.push({ sep: true }, { id: 'totreset', label: 'Reset totals…', hint: 'cumulative volumes' });
+        return out;
+    }
+    // what depends on the configuration beside the tables: first visit, columns, error lines, marks on the tabs
+    function looks() {
+        var none = !cfg.devices.length && !cfg.tags.length, f = q('#mbc_first'), h = q('#mbc_devhead'), dv = q('#mbc_devs'), t = q('#mbc_tags');
+        if (f) f.hidden = !none; if (h) h.style.display = none ? 'none' : ''; if (dv) dv.classList.toggle('wts-pane-off', none);      // in the report as before
+        cols(); root.classList.toggle('has-line', !!(((q('#mbc_tplline') || {}).textContent || '') + ((q('#mbc_imsg') || {}).textContent || '')));
+        var th = q('#mbc_taghint'), set = t && t.getAttribute('data-set'); if (th) th.textContent = cfg.tags.length ? HINT[set] || '' : '';
+        var bad = cfg.tags.filter(function (x) { return tagErrors[x.id]; }), own = errors.filter(function (e) { return cfg.devices.some(function (d) { return e.indexOf(d.name + ':') === 0; }) && !bad.some(function (x) { return e.indexOf(x.name + ':') === 0; }); });
+        var te = q('#mbc_tagerr'), de = q('#mbc_deverr');
+        if (te) te.innerHTML = bad.slice(0, 3).map(function (x) { return '<button type="button" data-act="goto-tag" data-id="' + esc(x.id) + '">⚠ ' + esc(x.name + ': ' + tagErrors[x.id].join('; ')) + '</button>'; }).join('') + (bad.length > 3 ? '<div>⚠ and ' + (bad.length - 3) + ' more, see Test & write</div>' : '');
+        if (de) de.innerHTML = own.slice(0, 3).map(function (e) { return '<div>⚠ ' + esc(e) + '</div>'; }).join('');
+        if (tabs) { tabs.mark('devices', own.length ? 'warn' : null, own[0] || ''); tabs.mark('tags', bad.length ? 'warn' : null, bad.length ? bad[0].name + ': ' + tagErrors[bad[0].id][0] : ''); }
+        bridgeLine();
+    }
+    function bridgeLine() {
+        var e = q('#mbc_bline'); if (!e) return;
+        if (guide.ios || !cfg.devices.some(function (d) { return d.transport === 'ws'; })) { e.innerHTML = ''; return; }
+        var r = C.lastCheck && C.lastCheck.results && C.lastCheck.results[0];
+        e.innerHTML = 'Bridge: ' + (guide.checking ? 'checking…' : !r ? 'not checked yet' : r.running ? '<span class="mb-q-good">✓ running, v' + esc(r.version) + '</span>' : '<span class="mb-q-bad">✗ not reached</span>') +
+            ' <button type="button" class="wts-b" data-act="guide-check">Check bridge</button> <button type="button" class="wts-b" data-act="guide-open">Set up the bridge →</button>';
+    }
+    // The last state comes back in one press: a deleted row, a demo or a cleared configuration
+    function undoable(before, text) {
+        var K = G.WTS_ui;
+        if (K && K.done) K.done(text, { undo: function () { if (disposed) return; cfg = M.normalizeConfig(before).config; save({ dev: 1, tag: 1, slave: 1 }); } });
+    }
+    var snap = function () { return JSON.parse(JSON.stringify(cfg)); };
+    // numbers that a field takes: lowest, highest, whole number, name
+    var LIM = { 'dev.port': [1, 65535, 1, 'Port'], 'dev.unit': [0, 255, 1, 'Unit id'], 'dev.pollMs': [M.POLL_MIN, M.POLL_MAX, 1, 'Poll', 'ms'], 'dev.timeoutMs': [50, 30000, 1, 'Timeout', 'ms'], 'dev.retries': [0, 5, 1, 'Retries'], 'dev.maxGap': [0, 100, 1, 'Max gap', 'registers'],
+        'tag.address': [0, 465536, 1, 'Address'], 'tag.deadband': [0, Infinity, 0, 'Deadband'], 'tag.logDeadband': [0, Infinity, 0, 'Log deadband'], 'tag.logMinMs': [0, 3600000, 1, 'Log min', 'ms'], 'tag.flatS': [0, 86400, 1, 'Flat-line time', 's'], 'tag.flatBand': [0, Infinity, 0, 'Flat-line band'] };
+    function wrongNumber(el, kind, f, v) {
+        var L = LIM[kind + '.' + f], n = L ? L[3] : 'The value', u = L && L[4] ? ' ' + L[4] : '';
+        if (v === '' && !(el.validity && el.validity.badInput)) return null;
+        var x = +v;
+        if (v === '' || !isNum(x)) return n + ' is a number';
+        if (L && (x < L[0] || x > L[1])) return n + (L[1] === Infinity ? ' cannot be below ' + L[0] : ' goes from ' + L[0] + ' to ' + L[1] + u);
+        if (L && L[2] && Math.round(x) !== x) return n + ' is a whole number';
+        return null;
+    }
+    function getPath(o, path) { return path.split('.').reduce(function (a, k) { return a == null ? a : a[k]; }, o); }
     function find(kind, id) { return (kind === 'dev' ? cfg.devices : cfg.tags).filter(function (x) { return x.id === id; })[0]; }
     function setPath(o, path, v) { var p = path.split('.'); for (var i = 0; i < p.length - 1; i++) { o[p[i]] = o[p[i]] || {}; o = o[p[i]]; } o[p[p.length - 1]] = v; }
     var NUMF = /^(port|unit|pollMs|timeoutMs|retries|maxGap|baud|stopBits|address|deadband|logDeadband|logMinMs|flatS|flatBand|scale\.\w+|alarm\.\w+)$/;
@@ -257202,8 +257315,9 @@ function createController(root, n0) {
         }
         if (k === 'tpl') {                                  // template panel: nothing is saved until "Add to configuration"
             if (ev.type !== 'change' && el.type !== 'text' && el.type !== 'number') return;
-            if (f === 'transport') { tpl.transport = String(v); tpl.html = ''; renderTpl(); return; }
-            if (f === 'key') { if (ev.type === 'change' && String(v) !== tpl.key) { tplSwitch(tpl, String(v)); renderTpl(); } return; }
+            if (f === 'transport') { tpl.transport = String(v); tpl.html = ''; renderTpl(true); return; }
+            if (f === 'host' && ev.type === 'change') tpl.touched = true;
+            if (f === 'key') { if (ev.type === 'change' && String(v) !== tpl.key) { tplSwitch(tpl, String(v)); tpl.touched = false; renderTpl(true); } return; }
             if (f === 'mode') { if (el.checked) tpl.mode = String(v); }
             else if (/^(key|host|prefix)$/.test(f)) tpl[f] = String(v).slice(0, 120);
             else if (/^(port|unit|pollMs|factorA|factorB|heightIn|bore_in|pipeId_in|sg)$/.test(f)) { var nv = String(v).trim() === '' ? '' : (G.WTS_parseNumber ? G.WTS_parseNumber(v) : +v); tpl[f] = nv === '' || isNum(nv) ? nv : String(v); }
@@ -257247,19 +257361,24 @@ function createController(root, n0) {
         }
         var id = el.getAttribute('data-id'), o = find(k, id);
         if (!o) return;
+        var isN = NUMF.test(f) && el.type === 'number' && !(k === 'tag' && f === 'unit'), wrong = isN ? wrongNumber(el, k, f, v) : null;
+        if (wrong) { var was = getPath(o, f), K9 = G.WTS_ui; if (K9 && K9.refuse) K9.refuse(el, wrong); el.value = was == null ? '' : was; return; }      // said at the field; the value before stays
         if (NUMF.test(f) && el.type !== 'checkbox' && !(k === 'tag' && f === 'unit')) v = v === '' ? (/^alarm\./.test(f) ? null : '') : +v;
         setPath(o, f, v);
         var structural = /^(transport|table|type|scale\.mode|device|link)$/.test(f);
         if (k === 'tag' && f === 'table' && M.TABLES[v].bits) o.type = 'bool';
         if (k === 'tag' && f === 'table' && !M.TABLES[v].bits && o.type === 'bool') o.type = 'uint16';
         if (k === 'tag' && f === 'link' && v && !o.unit) o.unit = M.VAR_BY_KEY[v].unit === 'bbl/d' ? 'BPD' : M.VAR_BY_KEY[v].unit;
-        save(structural || k === 'dev' ? (k === 'dev' ? { dev: 1, tag: 1 } : { tag: 1 }) : { none: 1 });
+        // only a list that changes the form of its row writes the tables again; else the row under the cursor stays, and with it the focus
+        save(structural ? (k === 'dev' ? { dev: 1, tag: 1 } : { tag: 1 }) : k === 'dev' ? { guide: 1, tag: f === 'name' ? 1 : 0 } : { none: 1 });
+        if (!structural && isN) { var now = find(k, id), kept = now && getPath(now, f); if (now && String(kept == null ? '' : kept) !== String(el.value)) el.value = kept == null ? '' : kept; }      // an emptied field shows the default it got
         if (!structural && k === 'tag') {       // keep focus: only refresh the row's error state
             var tr = el.closest && el.closest('tr');
             if (tr) { var e = tagErrors[id]; if (e) { tr.classList.add('mb-err'); tr.setAttribute('title', e.join('; ')); } else { tr.classList.remove('mb-err'); tr.removeAttribute('title'); } }
+            looks();
         }
     }
-    function msg(id, html, kind) { var m = q('#' + id); if (m) m.innerHTML = '<span class="mb-q-' + (kind || 'good') + '">' + html + '</span>'; }
+    function msg(id, html, kind) { var m = q('#' + id); if (m) m.innerHTML = '<span class="mb-q-' + (kind || 'good') + '">' + html + '</span>'; if (id === 'mbc_imsg') looks(); }
     function tempStation(devId) {
         var c2 = JSON.parse(JSON.stringify(cfg));
         if (devId) { c2.devices = c2.devices.filter(function (d) { return d.id === devId; }); c2.tags = c2.tags.filter(function (t) { return t.device === devId; }); }
@@ -257271,21 +257390,22 @@ function createController(root, n0) {
         if (!b || !root.contains(b)) return;
         var act = b.getAttribute('data-act'), id = b.getAttribute('data-id');
         switch (act) {
-            case 'dev-add': { var d = M.defaultDevice(); d.name = 'Device ' + (cfg.devices.length + 1); cfg.devices.push(d); save({ dev: 1, tag: 1 }); break; }
+            case 'dev-add': { var d = M.defaultDevice(); d.name = 'Device ' + (cfg.devices.length + 1); cfg.devices.push(d); C.tab('devices'); save({ dev: 1, tag: 1 }); toField('dev', d.id, d.transport === 'ws' || d.transport === 'ios' ? 'host' : 'name'); break; }
             case 'dev-del': {
                 var used = cfg.tags.filter(function (t) { return t.device === id; }).length;
                 if (used && typeof G.confirm === 'function' && !G.confirm('Delete this device and its ' + used + ' tag(s)?')) return;
-                cfg.devices = cfg.devices.filter(function (x) { return x.id !== id; }); cfg.tags = cfg.tags.filter(function (t) { return t.device !== id; }); save({ dev: 1, tag: 1 }); break;
+                var b1 = snap(), dn1 = (find('dev', id) || {}).name;
+                cfg.devices = cfg.devices.filter(function (x) { return x.id !== id; }); cfg.tags = cfg.tags.filter(function (t) { return t.device !== id; }); save({ dev: 1, tag: 1 }); undoable(b1, dn1 + ' deleted' + (used ? ' with ' + used + (used === 1 ? ' tag' : ' tags') : '')); break;
             }
             case 'tag-add': {
                 if (!cfg.devices.length) { var d0 = M.defaultDevice(); d0.name = 'Device 1'; cfg.devices.push(d0); }
                 var t = M.defaultTag(); t.name = 'TAG_' + (cfg.tags.length + 1); t.device = cfg.devices[0].id;
                 var last = cfg.tags[cfg.tags.length - 1];
                 if (last && last.device === t.device && last.table === t.table) { var pa = M.protocolAddress(last.address, last.table, cfg.base); if (isNum(pa)) t.address = (cfg.base ? pa + 1 : pa) + M.regCount(last.type); }
-                cfg.tags.push(t); save({ dev: 1, tag: 1 }); break;
+                cfg.tags.push(t); C.tab('tags'); save({ dev: 1, tag: 1 }); toField('tag', t.id, 'name'); break;
             }
-            case 'tag-del': cfg.tags = cfg.tags.filter(function (x) { return x.id !== id; }); save({ tag: 1 }); break;
-            case 'liveunits': if (M.setDisplayMode) M.setDisplayMode(M.displayMode() === 'app' ? 'tag' : 'app'); bar(); live(); break;
+            case 'tag-del': { var b2 = snap(), tn = (find('tag', id) || {}).name; cfg.tags = cfg.tags.filter(function (x) { return x.id !== id; }); save({ tag: 1 }); undoable(b2, tn + ' deleted'); break; }
+            case 'goto-tag': toField('tag', id, /alarm limits/.test(String(tagErrors[id])) ? 'alarm.hi' : 'name', true); break;
             case 'totreset': {
                 var st0 = M.station(), list = st0 && st0.totals ? st0.totals() : [];
                 if (!list.length || (typeof G.confirm === 'function' && !G.confirm('Reset the cumulative volumes of ' + list.length + ' rate tag(s) to zero?'))) break;
@@ -257319,8 +257439,8 @@ function createController(root, n0) {
                 break;
             }
             case 'tpl-open': C.openTemplate(); break;
-            case 'tpl-close': { tpl.open = false; var tp = q('#mbc_tpl'); if (tp) { tp.hidden = true; tp.innerHTML = ''; } break; }
-            case 'tpl-apply': C.applyTemplate(); break;
+            case 'tpl-close': closeTpl(); break;
+            case 'tpl-apply': { tpl.touched = true; var ra = C.applyTemplate(); if (ra && ra.ok && b.getAttribute('data-go') === 'wellos') toWellos(true); break; }
             case 'tpl-undo': C.undoTemplate(); break;
             case 'tpl-trip': case 'tpl-reset': {
                 var Ls = LS(), sl = Ls && Ls.demoSlave();
@@ -257329,11 +257449,11 @@ function createController(root, n0) {
                 break;
             }
             case 'demo':
-                if (cfg.tags.length && typeof G.confirm === 'function' && !G.confirm('Replace the current configuration with the simulator demo?')) return;
-                cfg = M.demoConfig(); save({ dev: 1, tag: 1, slave: 1 }); msg('mbc_imsg', '✓ Simulator demo loaded: 1 device, ' + cfg.tags.length + ' tags.'); break;
+                if (cfg.tags.length && typeof G.confirm === 'function' && !G.confirm('Replace the current configuration with the demo device?')) return;
+                var b3 = cfg.devices.length ? snap() : null; cfg = M.demoConfig(); save({ dev: 1, tag: 1, slave: 1 }); if (b3) undoable(b3, 'The demo device took the place of the configuration'); say('mbc_tplline', ''); msg('mbc_imsg', '✓ Demo device loaded: 1 device, ' + cfg.tags.length + ' tags. Press ▶ Start live values to read them.'); break;
             case 'clear':
                 if (typeof G.confirm === 'function' && !G.confirm('Remove all devices and tags?')) return;
-                cfg = M.defaultConfig(); save({ dev: 1, tag: 1, slave: 1 }); break;
+                var b4 = snap(); cfg = M.defaultConfig(); save({ dev: 1, tag: 1, slave: 1 }); say('mbc_imsg', ''); say('mbc_tplline', ''); C.tab('devices'); undoable(b4, 'All devices and tags removed'); break;
             case 'exp-json': download('modbus-config.json', JSON.stringify(cfg, null, 2), 'application/json'); break;
             case 'exp-csv': download('modbus-tags.csv', M.tagsToCsv(cfg), 'text/csv'); break;
             case 'imp-json': case 'imp-csv': { pendingImport = act; var f = q('[data-role="file"]'); if (f) { f.value = ''; f.click(); } break; }
@@ -257343,15 +257463,44 @@ function createController(root, n0) {
             case 'guide-pack': C.downloadPackage(); break;
             case 'guide-installer': C.generateInstaller(); break;
             case 'guide-check': C.checkBridge(); break;
+            case 'guide-open': C.tab('bridge'); break;
+            case 'wellos': toWellos(!!monitor); break;
             case 'monitor': if (monitor) detachMonitor(); else attachMonitor(); bar(); break;
             case 'pause': M.setPaused(!M.getConfig().paused); cfg.paused = M.getConfig().paused; bar(); refresh({}); break;
             case 'pollnow': { var s = M.station(); if (s) s.pollNow().then(live); break; }
         }
     }
-    function renderTpl() {
+    var tplFrom = null;
+    function renderTpl(stay) {
         var tp = q('#mbc_tpl'); if (!tp) return;
+        var a = document.activeElement, f = stay && a && tp.contains(a) ? a.getAttribute('data-f') : null, was = !tp.hidden;
         tp.hidden = !tpl.open; tp.innerHTML = tpl.open ? tplHtml(cfg, tpl) : '';
+        if (!tpl.open) return;
+        if (!was) tplFrom = a;
+        var to = f ? tp.querySelector('[data-f="' + f + '"]') : was ? null : tp.querySelector('[data-f="key"]'); if (to && to.focus) to.focus();
     }
+    function closeTpl() { tpl.open = false; renderTpl(); var b = tplFrom && tplFrom.isConnected !== false && tplFrom.offsetParent !== null ? tplFrom : q('#mbc_add'); tplFrom = null; if (b && b.focus) b.focus({ preventScroll: true }); }
+    function say(id, h) { var e = q('#' + id); if (e) e.innerHTML = h; looks(); }
+    function toField(kind, id, f, ring) {
+        if (kind === 'tag') C.tab(/^alarm/.test(f) ? 'alarms' : 'tags');
+        var e = Array.prototype.filter.call(root.querySelectorAll('[data-k="' + kind + '"][data-f="' + f + '"]'), function (x) { return x.getAttribute('data-id') === id; })[0];
+        if (!e) return; if (ring && G.WTS_panes && G.WTS_panes.reveal) { G.WTS_panes.reveal(e, { focus: true, ring: true }); return; }
+        if (e.focus) e.focus(); if (e.select && e.type !== 'number') e.select();
+    }
+    // Mini WellOS reads the devices only when somebody asked for it: live values run here, or "Add and show in Mini WellOS"
+    function toWellos(modbus) {
+        if (modbus) try { var u = JSON.parse(G.localStorage.getItem('wts_wellos_ui') || '{}') || {}; u.source = 'modbus'; if (typeof G.WTS_lsSet === 'function') G.WTS_lsSet('wts_wellos_ui', JSON.stringify(u), { raw: true }); else G.localStorage.setItem('wts_wellos_ui', JSON.stringify(u)); } catch (e) {}
+        var b = document.querySelector('.nav-btn[data-p="wellos"]'); if (b) b.click();
+    }
+    root.addEventListener('toggle', function (e) { var k = e.target && e.target.getAttribute && e.target.getAttribute('data-det'); if (k) (tpl.det = tpl.det || {})[k] = e.target.open; }, true);
+    root.addEventListener('pointerdown', function (e) { if (e.target === q('#mbc_tpl')) { e.preventDefault(); closeTpl(); } });
+    root.addEventListener('keydown', function (e) {
+        var tp = q('#mbc_tpl'); if (!tp || tp.hidden || !tp.contains(e.target)) return;
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeTpl(); return; }
+        if (e.key !== 'Tab') return;
+        var l = Array.prototype.filter.call(tp.querySelectorAll('button,input,select,summary'), function (x) { return x.getClientRects().length && !x.disabled; }); if (!l.length) return;
+        if (e.shiftKey && document.activeElement === l[0]) { e.preventDefault(); l[l.length - 1].focus(); } else if (!e.shiftKey && document.activeElement === l[l.length - 1]) { e.preventDefault(); l[0].focus(); }
+    });
     // the stored config was changed by WTS_liveSpread (apply / undo): adopt it as save() would, without writing again
     function reload() {
         var n = M.normalizeConfig(M.getConfig());
@@ -257363,38 +257512,32 @@ function createController(root, n0) {
     }
     C.openTemplate = function () {
         if (!LS()) return false;
-        tpl.open = true; tpl.html = ''; tpl.mode = null; renderTpl();
-        var tp = q('#mbc_tpl'); if (tp && tp.scrollIntoView) { try { tp.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
+        tpl.open = true; tpl.html = ''; tpl.mode = null; tpl.touched = false; renderTpl();
         return true;
     };
     C.applyTemplate = function () {
         var L = LS(); if (!L) return null;
         var o = tplOpts(tpl), b = L.build(cfg, o);
-        function say(h) { tpl.html = h; var m = q('#mbc_tpl_msg'); if (m) m.innerHTML = h; }
-        if (!b.ok) { say('<span class="mb-q-bad">✗ ' + b.errors.map(esc).join('<br>✗ ') + '</span>'); return b; }
+        function say1(h) { tpl.html = h; var m = q('#mbc_tpl_msg'); if (m) m.innerHTML = h; }
+        if (!b.ok) { say1('<span class="mb-q-bad">✗ ' + b.errors.map(esc).join('<br>✗ ') + '</span>'); return b; }
         if (o.mode === 'new' && cfg.tags.length && typeof G.confirm === 'function' &&
-            !G.confirm('Replace the current Modbus configuration (' + cfg.devices.length + ' device(s), ' + cfg.tags.length + ' tag(s)) with the Surge tank template?\n\n"Undo template" brings it back while this page stays open; Export JSON keeps a lasting copy.')) { say('<span class="mb-q-init">Template not applied.</span>'); return null; }
+            !G.confirm('Replace the current Modbus configuration (' + cfg.devices.length + ' device(s), ' + cfg.tags.length + ' tag(s)) with the Surge tank template?\n\n"Undo template" brings it back while this page stays open; Export JSON keeps a lasting copy.')) { say1('<span class="mb-q-init">Template not applied.</span>'); return null; }
         var r = L.apply(o);
-        if (!r.ok) { say('<span class="mb-q-bad">✗ ' + r.errors.map(esc).join('<br>✗ ') + '</span>'); return r; }
+        if (!r.ok) { say1('<span class="mb-q-bad">✗ ' + r.errors.map(esc).join('<br>✗ ') + '</span>'); return r; }
         tplUndo = r.undo; C.lastTemplate = r;
         reload();
-        if (r.template === 'surgeTank') {
-            tpl.html = '<span class="mb-q-good">✓ ' + esc(L.TEMPLATES.surgeTank.title) + ': 1 device "' + esc(r.deviceName) + '", ' + r.added.length + ' tags added (' + r.linked + ' linked to app variables)' + (r.replaced.length ? ', ' + r.replaced.length + ' replaced' : '') + '.</span> ' +
-                '<button type="button" class="btn btn-secondary mb-btn-s" data-act="tpl-undo">Undo template</button><div class="mb-hint">Undo is kept while this page stays open; Export JSON keeps a lasting copy of a configuration. Press ▶ Start live monitor above, or open Mini WellOS (Modbus data), to see the values.</div>';
-            renderTpl();
-            return r;
-        }
-        tpl.html = '<span class="mb-q-good">✓ Surge tank: 1 device, ' + r.added.length + ' tags added (' + r.linked + ' linked to app variables)' + (r.replaced.length ? ', ' + r.replaced.length + ' replaced' : '') + '.</span> ' +
-            '<button type="button" class="btn btn-secondary mb-btn-s" data-act="tpl-undo">Undo template</button><div class="mb-hint">Undo is kept while this page stays open; Export JSON keeps a lasting copy of a configuration. Open Mini WellOS (Modbus data) for the Spread view.</div>';
-        renderTpl();
+        var full = r.template !== 'surgeTank';
+        tpl.html = ''; tpl.open = false; renderTpl(); tplFrom = null; say('mbc_imsg', '');
+        say('mbc_tplline', '<span class="mb-q-good">✓ ' + esc(full ? 'Surge tank' : L.TEMPLATES.surgeTank.title) + ': 1 device' + (full ? '' : ' "' + esc(r.deviceName) + '"') + ', ' + r.added.length + ' tags added (' + r.linked + ' linked to app variables)' + (r.replaced.length ? ', ' + r.replaced.length + ' replaced' : '') + '.</span> ' +
+            '<button type="button" class="wts-b" data-act="tpl-undo" title="Kept while this page stays open; Export configuration keeps a lasting copy">Undo template</button> <span class="mb-hint" style="margin:0">' + (full ? 'Mini WellOS shows it as the spread.' : 'Press ▶ Start live values, or open Mini WellOS (Modbus data), to see the values.') + '</span>');
+        C.tab('tags');
         return r;
     };
     C.undoTemplate = function () {
         var L = LS(); if (!L || !tplUndo) return false;
         L.undo(tplUndo); tplUndo = null;
         reload();
-        tpl.html = '<span class="mb-q-good">✓ Template undone — the configuration is as it was before.</span>';
-        renderTpl();
+        say('mbc_tplline', '<span class="mb-q-good">✓ Template undone — the configuration is as it was before.</span>');
         return true;
     };
     C.importText = function (text, kind) {
@@ -257415,7 +257558,7 @@ function createController(root, n0) {
         var f = ev.target && ev.target.files && ev.target.files[0];
         if (!f || !pendingImport) return;
         var kind = /\.csv$/i.test(f.name) ? 'imp-csv' : pendingImport, rd = new FileReader();
-        rd.onload = function () { C.importText(String(rd.result || ''), kind); };
+        rd.onload = function () { var b5 = cfg.devices.length || cfg.tags.length ? snap() : null, r5 = C.importText(String(rd.result || ''), kind); if (r5 && r5.ok) { C.tab(kind === 'imp-csv' ? 'tags' : 'devices'); if (b5) undoable(b5, 'File imported'); } };
         rd.readAsText(f);
     }
     function doWrite() {
@@ -257461,25 +257604,28 @@ function createController(root, n0) {
     C.checkBridge = function () {
         var S = G.WTS_modbusBridgeSetup;
         if (!S) return Promise.resolve(null);
+        guide.checking = true; bridgeLine();
         guide.checkHtml = '<div class="mb-q-init">Checking…</div>';
         guideMsg('mbc_guide_check', guide.checkHtml);
         return S.checkBridge(cfg, {}).then(function (r) {
-            C.lastCheck = r;
+            C.lastCheck = r; guide.checking = false;
             guide.checkHtml = checkResultHtml(r, cfg);
-            if (!disposed) guideMsg('mbc_guide_check', guide.checkHtml);
+            if (!disposed) { guideMsg('mbc_guide_check', guide.checkHtml); bridgeLine(); }
             return r;
         });
     };
+    // the state of the devices in one button: what is worst counts. Written only when it changes, so a poll moves nothing in the bar
     function bar() {
-        var b = q('#mbc_bar'); if (!b) return;
-        var s = M.station(), paused = M.getConfig().paused, devs = s ? s.devices() : [];
-        b.innerHTML = '<button class="btn ' + (monitor ? 'btn-secondary' : 'btn-primary') + ' mb-btn-s" data-act="monitor">' + (monitor ? '■ Stop live monitor' : '▶ Start live monitor') + '</button>' +
-            '<button class="btn btn-secondary mb-btn-s" data-act="pause">' + (paused ? '▶ Resume polling' : '❚❚ Pause polling') + '</button>' +
-            (monitor ? '<button class="btn btn-secondary mb-btn-s" data-act="pollnow">Poll now</button>' : '') +
-            (monitor ? '<button class="btn btn-secondary mb-btn-s" data-act="liveunits" title="Live values as recorded (tag units) or converted to the app units (Field units / Metric)">Live values: ' + (M.displayMode && M.displayMode() === 'app' ? 'app units' : 'tag units') + '</button>' +
-                (s && s.totals && s.totals().length ? '<button class="btn btn-secondary mb-btn-s" data-act="totreset" title="Cumulative volumes of the rate tags back to zero">Reset totals</button>' : '') : '') +
-            devs.map(function (d) { return '<span class="mb-pill"><span class="mb-dot ' + esc(d.status) + '"></span>' + esc(d.name) + ' · ' + esc(d.status) + (d.lastOk ? ' · ' + fmtTime(d.lastOk) : '') + '</span>'; }).join('') +
-            (paused ? '<span class="mb-pill"><span class="mb-dot paused"></span>Polling paused</span>' : '');
+        var go = q('#mbc_go'), m = q('#mbc_state_m'), sb = q('#mbc_state'), K = G.WTS_ui; if (!go || !m) return;
+        var st = M.station(), paused = M.getConfig().paused, devs = st ? st.devices() : [], on = !!monitor;
+        var worst = paused ? 'paused' : ['error', 'connecting', 'partial', 'online'].filter(function (x) { return devs.some(function (d) { return d.status === x; }); })[0] || (devs.length ? devs[0].status : 'no device');
+        var ok = devs.filter(function (d) { return d.status === 'online'; }), last = devs.reduce(function (a, d) { return Math.max(a, d.lastOk || 0); }, 0);
+        var t = (devs.length > 1 && !paused && worst !== 'online' ? ok.length + ' of ' + devs.length + ' online' : worst) + (last && !paused ? ' ' + fmtTime(last) : '');
+        var gt = on ? '■ Stop live values' : '▶ Start live values', gb = on ? '■ Stop' : '▶ Live', moved = false;
+        if (go.__t !== gt) { go.__t = gt; go.title = on ? '' : 'Reads the devices that are switched on; tags ticked under Logging are recorded'; if (K && K.text && tabs) K.text(go, gt, gb); else go.textContent = gt; go.classList.toggle('wts-b--main', !on); moved = true; }
+        var hide = !on && !paused; if ((m.style.display === 'none') !== hide) { m.style.display = hide ? 'none' : ''; moved = true; }
+        if (sb && sb.__t !== t) { var l0 = (sb.__t || '').length; sb.__t = t; sb.firstChild.className = 'mb-dot ' + worst; sb.children[1].textContent = t; sb.setAttribute('aria-label', 'Live values: ' + t); if (l0 !== t.length) moved = true; }
+        if (moved && K && K.bar && tabs) K.bar(q('#mbc_bar'));
     }
     function live() {
         var s = M.station(); if (!s) return;
@@ -257532,6 +257678,7 @@ function createController(root, n0) {
         document.removeEventListener('wts:project-loaded', onProject);
         if (ctl === C) ctl = null;
     };
+    dress();
     refresh();          // everything: devices, tags, simulator, guide, summary (refresh({}) left the tables empty)
     G.WTS_state = G.WTS_state || {};
     G.WTS_state.modbus = { devices: cfg.devices.length, tags: cfg.tags.length, writesEnabled: cfg.writesEnabled, errors: errors.length };

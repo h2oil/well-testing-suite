@@ -3581,7 +3581,7 @@ function render(body) {
     body.innerHTML = pageHtml();
     var root = $('hist_root');
     if (root) { dress(root); wire(root); }
-    if (V.live || !(V.to > V.from)) { var now = Date.now(); V.to = now; V.from = now - presetMs(V.preset === 'custom' || V.preset === 'zoom' ? V.lastPreset : V.preset); }
+    if (V.live || !(V.to > V.from)) { var now = Date.now(); V.to = now; V.from = now - presetMs(V.preset === 'custom' || V.preset === 'zoom' ? V.lastPreset : V.preset); if (ASKED) { V.from = now - ASKED; V.preset = 'zoom'; ASKED = null; } }
     updateButtons();
     fillCustom();
     drawTrend();
@@ -3617,8 +3617,18 @@ if (typeof G.addEventListener === 'function') {
     G.addEventListener('resize', function () { if (pageMounted()) requestDraw(); });
 }
 
+// show({tags, ms}): the tags and the window the page opens with (Mini WellOS, Trends); nothing is recorded and no page is opened here
+function showView(o) {
+    loadView();
+    var t = ((o && o.tags) || []).filter(function (x) { return typeof x === 'string' && x; }).slice(0, MAX_TREND_TAGS), ms = o && +o.ms;
+    if (t.length) { V.tags = uniq(t); V.slots = {}; V.tags.forEach(assignSlot); }
+    if (ms > 0) { var p = PRESETS.filter(function (x) { return x[1] === ms; })[0]; V.live = true; V.preset = p ? p[0] : 'zoom'; if (p) V.lastPreset = p[0]; V.to = Date.now(); V.from = V.to - ms; ASKED = p ? null : ms; }
+    saveView();
+    return V.tags;
+}
+var ASKED = null;      // a window that is none of the ranges, for the next time the page opens
 var API = {
-    version: '1.0.0',
+    version: '1.0.0', show: showView,
     record: record,
     flush: function () { return flush(); },
     ready: function () { return ensureStore().then(status); },

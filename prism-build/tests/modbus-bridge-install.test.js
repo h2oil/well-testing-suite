@@ -556,7 +556,7 @@ module.exports = [
       assert.strictEqual(shares[0].name, z.filename); assert.strictEqual(shares[0].isB64, true);
       assert.strictEqual(Buffer.from(shares[0].data, 'base64').slice(0, 2).toString(), 'PK');
       assert.deepStrictEqual(readZip(Buffer.from(shares[0].data, 'base64')).map((e) => e.name.split('/')[1]), Array.from(z.files).map((f) => f.split('/')[1]));
-      app.click(app.find('[data-act="exp-json"]'));
+      app.click('mbc_more'); app.click(app.find('#mbc_bar [data-act="exp-json"]'));      // 6.6: a row of More ▾
       assert.strictEqual(shares[1].name, 'modbus-config.json'); assert.strictEqual(shares[1].isB64, false);
       assert.strictEqual(JSON.parse(shares[1].data).devices.length, 5);
       assert.strictEqual(app.downloads.length, 0, 'no <a download> in the app');

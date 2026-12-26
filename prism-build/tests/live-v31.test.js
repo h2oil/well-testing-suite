@@ -134,13 +134,14 @@ module.exports = [
       app.click(navBtn(app, 'modbus'));
       const C = M.page.controller();
       const act = (a, id) => app.find('[data-act="' + a + '"]' + (id ? '[data-id="' + id + '"]' : ''));
+      const row = (btn, a) => { app.click(btn); return app.find('#mbc_bar .wts-row[data-act="' + a + '"]'); };      // 6.6: a row of a menu of the bar
       // add a device, change its poll rate (min / max clamp), test it with no tags
       app.click(act('dev-add'));
       let cfg = M.getConfig(); assert.strictEqual(cfg.devices.length, 1);
       const dev = cfg.devices[0].id;
       const poll = app.find('[data-k="dev"][data-id="' + dev + '"][data-f="pollMs"]');
       app.change(poll, '250'); assert.strictEqual(M.getConfig().devices[0].pollMs, 250, 'poll rate saved');
-      app.change(app.find('[data-k="dev"][data-id="' + dev + '"][data-f="pollMs"]'), '5'); assert.strictEqual(M.getConfig().devices[0].pollMs, M.POLL_MIN, 'clamped to the minimum');
+      app.change(app.find('[data-k="dev"][data-id="' + dev + '"][data-f="pollMs"]'), '5'); assert.strictEqual(M.getConfig().devices[0].pollMs, 250, 'below the minimum: refused, the rate stays (6.6)');
       app.click(act('dev-test', dev)); await settle(app);
       assert.match(text(app.find('[data-devstat="' + dev + '"]')), /no tags on this device yet/);
       // add a tag, test read (virtual slave), switch the device off → the test says so
@@ -161,16 +162,16 @@ module.exports = [
       assert.strictEqual(M.getConfig().tags.length, M.DEMO_MAP.length);
       app.click(act('monitor')); await settle(app);
       assert.ok(M.station() && M.station().isRunning(), 'live monitor starts the station');
-      app.click(act('pollnow')); await settle(app);
-      app.click(act('pause')); assert.strictEqual(M.getConfig().paused, true);
-      app.click(act('pause')); assert.strictEqual(M.getConfig().paused, false);
+      app.click(row('mbc_state', 'pollnow')); await settle(app);
+      app.click(row('mbc_state', 'pause')); assert.strictEqual(M.getConfig().paused, true);
+      app.click(row('mbc_state', 'pause')); assert.strictEqual(M.getConfig().paused, false);
       const live = app.find('[data-live="tag_demo_0"]');
       assert.ok(live && !/^—$/.test(text(live)), 'live value shown: ' + text(live));
       app.click(act('monitor')); await settle(app);
       assert.strictEqual(M.station(), null, 'monitor stop releases the station');
       // export / import
       const d0 = app.downloads.length;
-      app.click(act('exp-json')); app.click(act('exp-csv'));
+      app.click(row('mbc_more', 'exp-json')); app.click(row('mbc_more', 'exp-csv'));
       assert.strictEqual(app.downloads.length, d0 + 2, 'two downloads');
       const csv = M.tagsToCsv(M.getConfig());
       const r = C.importText(csv.split('\r\n').slice(0, 2).join('\r\n').replace('WHP', 'WHP_2'), 'csv');
@@ -191,7 +192,7 @@ module.exports = [
       assert.ok(C.lastCheck, 'bridge check ran');
       assert.match(text(app.el('mbc_guide_check')), /✗|✓|⚠/);
       // clear all (confirm)
-      app.click(act('clear'));
+      app.click(row('mbc_more', 'clear'));
       assert.strictEqual(M.getConfig().tags.length, 0);
       assert.deepStrictEqual(app.errors.map((e) => e.message), [], 'no handler errors');
       app.flush(5000);
@@ -230,8 +231,8 @@ module.exports = [
       app.flush(2000);
       app.click(act('ackall')); const a = act('ack'); if (a) app.click(a);
       app.flush(60000);
-      app.click(act('prism')); app.flush(100);
-      assert.match(text(app.el('wos_prism_msg')), /✓ Sent|✗/);
+      app.click(app.el('wos_send')); app.click(Array.from(app.el('wos_send').nextElementSibling.children).find((b) => /^PRiSM/.test(b.textContent))); app.flush(100);      // 6.6: a row of Send to; it opens PRiSM
+      assert.ok(W.PRiSM_dataset && W.PRiSM_dataset.p.length > 3, 'the pressure is in PRiSM'); app.hook.nav('wellos'); app.flush(1500);
       // P-201 glyph and label on the levels panel; LCV-201 labelled as the transfer valve
       const texts = app.canvasTexts('wos_lv').join(' | ');
       assert.ok(/P-201/.test(texts) && /LCV-201/.test(texts), 'levels panel: ' + texts.slice(0, 300));

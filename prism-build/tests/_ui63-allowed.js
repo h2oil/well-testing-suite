@@ -19,6 +19,10 @@ module.exports = [
   // ── historian, modbus, wellos (lane V of 6.6) ──
   { route: 'historian', at: /^page\./, reason: 'what stands on the page is the new form itself: one bar, four panes, the tags in a panel', section: '5.4' },
   { route: 'historian', at: /^model\.\w+\.\d+\.items\.\d+\.(w|h)$/, reason: 'the trend of the report has the height it has on the page, which is what is left of the screen (it was 340)', section: '3.10, 5.4' },
+  { route: 'modbus', at: /^page\./, reason: 'what stands on the page is the new form itself: one bar, seven panes, sets of columns', section: '5.4' },
+  { route: 'wellos', at: /^page\./, reason: 'what stands on the page is the new form itself: one bar, six panes, one picture', section: '5.4' },
+  { route: 'wellos', at: /^model\.\w+\.\d+\.items\.\d+\.(w|h)$/, reason: 'the trend of the report has the size it has on the page (it was 1100 x 300, drawn stretched)', section: '5.4' },
+  { route: 'wellos', at: /^run\.shown$/, reason: 'the hash of what is shown holds the size of the trend picture', section: '5.4' },
   // ── end historian, modbus, wellos ──
   // ── wellperf (lane C1) ──
   // The report holds the inputs of the whole well since 6.5 and no longer only those of the step that was open: tests/_ui63-cases.js reads the old page step by

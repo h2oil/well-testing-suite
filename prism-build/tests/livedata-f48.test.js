@@ -259,7 +259,7 @@ module.exports = [
         app.click(app.find('[data-act="demo"]'));
         app.click(app.find('[data-act="monitor"]'));
         await M.station().pollNow();
-        app.click(app.find('[data-act="liveunits"]'));
+        app.click('mbc_state'); app.click(app.findAll('#mbc_bar [data-act="liveunits"]')[1]);      // 6.6: rows of the state menu
         assert.strictEqual(M.displayMode(), 'app'); assert.strictEqual(app.storage.getItem('wtspref_live_units'), 'app', 'device preference');
         const row = (n) => app.findAll('#mbc_tagtable tbody tr').find((tr) => tr.querySelector('[data-f="name"]') && tr.querySelector('[data-f="name"]').value === n);
         assert.match(String(row('BHP_GAUGE').querySelector('[data-live]').textContent), /kPa\(g\)/, 'BHP_GAUGE (barg) shown in kPa(g)');
