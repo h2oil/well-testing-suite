@@ -1551,6 +1551,10 @@ Tests that move: calc-flowline, flowline-flare, calc-v3-followups (no fixed widt
 
 Tests that move: testlog-page TP1 to TP11, testlog-fill61, -report, -handoff, testcost-ui TCU1 and TCU8, int-v55, v5-review; calc-wellkill, wk-v53 WKV3 (report with dynamic kill closed equal to the frozen page), wk-dynamic; integ-page IP1 (six tabs, ten titles in order inside `#ig_res`), int-v52, integ-tsfui, integ-apbui, integ-ctui; hydr-circ HC2, HC3, HC8, HC9, circ-take61, v53-patch; fluids-rheo FR1 to FR6; platform-multiwell, wells-tree, calcapi-batch CB1; privacy-analytics (text on Client & Well).
 
+> **Record, lane T2 (release 6.6): Well Kill, Casing & Tubing, Integrity, Bottoms Up, Cement & Fluids, Chemical & Dosage.** Built as the rows above say, through `WTS_pageKit` (Integrity by hand on the kit: it reads and writes the well model).
+> Decided on the way: Bottoms Up has answers but no strip; the fields that Circulate and Trip share stand on top of both tabs. The answer of Trip is called "Trip EMW". `circ_on` and `cmf_rh_on` only say "in the report"; the tabs always show their numbers. The word "Open" behind the headings "Circulation hydraulics" and "Fluid Rheology" stays in the report, because it was printed there (equal fingerprint).
+> Integrity: "Every depth" is a view; the report always holds the whole tables. The search box gets the fields of the closed tabs from `WTS_calcRegistry.integrity.find()`. Page check: `oldTabs` in `_ui63-cases.js` opens the same tab on the old page.
+
 ### 5.4 Live data · lane V · audit `livedata.md`
 
 The line of values here is **answers**, read only: the values come from the well.

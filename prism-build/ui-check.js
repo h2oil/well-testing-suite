@@ -144,6 +144,7 @@ async function compare() {
         await both(S, async (s) => { await s.page.evaluate((f) => { window.WTS_project.loadFromObject(f); }, file[1]); await advance(s, 1500); });
         for (const r of routes) {
           await both(S, async (s) => { await P.navTo(s, r); await advance(s, CASES[r] && CASES[r].wait || 250); });
+          const O = (CASES[r] || {}).oldTabs; if (O) { const id = await S[1].page.evaluate((k) => { const l = window.WTS_panes.list().find((x) => x.key === k); return l ? l.id : ''; }, r); await S[0].page.evaluate((i) => { const b = document.getElementById(i); if (b) b.click(); }, typeof O === 'string' ? O + id : O[id] || '-'); await both(S, (s) => advance(s, 250)); }
           const [A, B] = await readBoth(S, r, advance); check(r, sys, 'file opened', A, B);
         }
       }

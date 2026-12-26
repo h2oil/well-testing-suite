@@ -321,7 +321,7 @@ module.exports = [
     "proving": { c: {"°F":7,"psi":3}, why: "imperial companions of metric values (dual)" },
     "sepqc": { c: {"STB":1,"bbl":1}, why: "GOR-per-STB definition note" },
     "wts": { c: {"psig":2,"lb":2,"bbl":2,"psi":2,"°F":1}, why: "6.4: each of these stands twice in the page text, in the label of the reports and beside the field; deliberately field-unit inputs (D28: Surge Tank Pressure 0–30 psig, sand rate lb/1000 bbl, desander rating class) and the T (°F) companion column" },
-    "casing": { c: {"lb":41,"ft":43,"bbl":3}, why: "tubular designations (OD — lb/ft) and the capacity formula" },
+    "casing": { c: {"lb":43,"ft":45,"bbl":3}, why: "tubular designations (OD — lb/ft) and the capacity formula; 6.6: two more in the titles of the results, which stand there without a press (6.4 shows them after Calculate)" },
     "flowline": { c: {"psig":1,"STB":1}, why: "PSV set point companion and FVF (rb/STB) companion" },
     "lineheat": { c: {"°F":1,"psi":1}, why: "the \"7 °F per 100 psi\" rule name" },
     "pipesz": { c: {"lb":1,"ft³":1}, why: "API RP 14E formula note (ρ in lb/ft³)" },
