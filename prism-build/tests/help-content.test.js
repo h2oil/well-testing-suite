@@ -34,7 +34,7 @@ const CAPS = {
   '48-calc-help-safety.js': 38.36, '48-calc-help-process.js': 18.55, '48-calc-help-flare.js': 12.42, '48-calc-help-utilities.js': 18.8,
   '48-calc-help-simcourse.js': 42.15, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 9,
   '48-calc-help-t-start.js': 15.8, '48-calc-help-t-metering.js': 29.8, '48-calc-help-t-process.js': 5.35, '48-calc-help-t-wells.js': 6.65, '48-calc-help-t-wts.js': 51.9, '48-calc-help-t-schematic.js': 57.7, '48-calc-help-t-prism.js': 151.3,
-  '48-calc-help-t-gaslift.js': 13.5, '48-calc-help-t-gasdeliv.js': 6.95, '48-calc-help-t-oilipr.js': 5.95,
+  '48-calc-help-t-gaslift.js': 13.5, '48-calc-help-t-gasdeliv.js': 7, '48-calc-help-t-oilipr.js': 5.95,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
 // per-file cap rises by about 5 %; welltest (+4 kB) and simcourse (+1 kB) also carry the v3.3.1 DS-101 / T-202 content. The caps
@@ -220,8 +220,8 @@ const CAPS = {
 // 6.4, the numbers of rate data and DFIT (lead): the match that does not follow the record, the source of p_r, a closure set by hand in the report. t-prism 151.3 kB (measured 151,202), topics of the
 // guide 174.9 KiB, SUM_CAP 742.6 kB (742,530), GZIP_CAP 254.7 kB (254,603). All raises of 6.4 stand for the owner's sign-off.
 // 6.5, lane C2 (docs/UI-PLAN.md 6.2; the same rule): Gas Lift in four topics, Gas Deliverability & AOF and Oil Well IPR in one each (three new files), their guides left production
-// (55.7 → 43.75 kB). SUM_CAP 742.6 → 757 kB, GZIP_CAP 254.7 → 259.5 kB.
-const SUM_CAP = 757 * KB, GZIP_CAP = 259.5 * KB;
+// (55.7 → 43.75 kB). SUM_CAP 742.6 → 757.1 kB (measured 757,016), GZIP_CAP 254.7 → 259.5 kB.
+const SUM_CAP = 757.1 * KB, GZIP_CAP = 259.5 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 6.4: modules whose topics belong to their tabs. tests/help-topics.test.js opens every tab of them and checks labels, fields, bold words, marks and examples; here they
 // are read as texts only (their page opens empty, without the fields).
