@@ -30,7 +30,7 @@ topics: [
 quick: ['Type the seven values on top. Or press **Take from ▾** and copy them from the simulator or the test sheet.', 'Fill one row per piece of pipe: length, inside diameter, height gained. **+ Add segment** opens the next row.',
 'Read **P after choke** and **Choke** in the answers. **Critical**: the separator does not change the rate of the well.', 'Read **Line ΔP** and **Erosional ratio**. Above 1 the line is too small for this rate.', 'Look at the lines over the results. Red first, then yellow.'],
 inputs: ['Segment~fl_w1_name~~Choke manifold to heater~A name you know the pipe by. It stands in the results and in the report.',
-'Length~fl_w1_len~l~150~Length of the pipe, bends included. Give each bend some extra feet instead of a row of its own.',
+'Length~fl_w1_len~l~150~Length of the pipe, bends included. Give each bend some extra length instead of a row of its own.',
 'Inside diameter~fl_w1_id~L~2.9~Of the pipe wall you rigged up, not the nominal size. A 3 in line can be {{3.068|lengthSmall|3}} or {{2.3|lengthSmall}} inside.',
 'Elevation change, out − in~fl_w1_dz~l~0~Height of the outlet over the inlet. A riser is positive, a line going down is negative. It cannot be more than the length.'],
 outputs: ['P after choke~Pressure the well line needs right after the choke. The line is worked back from the separator to get it.', 'Choke~Critical, Subcritical or Cannot deliver. Critical means p2/p1 at or under 0.588 with liquid.',
