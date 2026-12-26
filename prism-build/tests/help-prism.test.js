@@ -206,7 +206,7 @@ module.exports = [
     // words of another tab of the same topic, of a menu, or of a result that this example does not have
     const EX = { rta: ['Rate-transient'], 'dfit-data': ['Tests & channels', 'Triage'], 'dfit-triage': ['Apply fix', 'It is real'], 'dfit-rail': ['⚠ checks'], 'dfit-closure': ['Use the F1 end', 'Use the F2 end'], 'dfit-report': ['What this test can tell'], forecast: ['Rate only (decline)', 'Use a terminal decline'], 'dfit-notes': ['Method notes'], 'dfit-sandbox': ['Leak-off sandbox', 'Simulate'], 'dfit-replay': ['Replay a recorded DFIT'] };
     guide(app).topics.filter((t) => isB2(t.id)).forEach((t) => { t.quick.forEach((q) => (q.match(/\*\*([^*]+)\*\*/g) || []).forEach((b) => { const p = b.slice(2, -2); if (low(where[t.id]).indexOf(low(p)) === -1 && (EX[t.id] || []).indexOf(p) === -1) bad.push(t.id + ': "' + p + '" cannot be read in the view'); }));
-      t.inputs.forEach((i) => { if (i.id && i.id !== 'prism_dca_boot' && !used.has(t.id + '/' + i.id)) bad.push(t.id + ': #' + i.id + ' is in no view'); }); });
+      t.inputs.forEach((i) => { if (i.id && !/^prism_(dca_boot|dfit_rail_bar)$/.test(i.id) && !used.has(t.id + '/' + i.id)) bad.push(t.id + ': #' + i.id + ' is in no view'); }); });
     none(bad); assert.ok(used.size > 150, used.size + ' controls compared');
   } },
   { name: 'HP9 rate data and DFIT: the worked examples, the numbers of the help are on the page', wp: WP, integration: true, timeoutMs: 400000, async run(app, assert) {

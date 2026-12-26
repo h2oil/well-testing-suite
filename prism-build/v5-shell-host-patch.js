@@ -64,6 +64,9 @@ const WTS_shell = (function () {
         const sn = snapOf(route), at = sn && sn.at ? String(sn.at) : null;
         if (!st && route === 'prism') {   // the fit itself knows whether data, model or period changed after it was made
             let f = null; try { f = typeof window.PRiSM_getLastFit === 'function' ? window.PRiSM_getLastFit() : null; } catch (x) { f = null; }
+            // a workspace mode (DFIT) has a run of its own: the fit of the pressure test before it says nothing about it
+            const X = window.PRiSM && (window.PRiSM_modeExt || {})[window.PRiSM.mode]; let r = null; try { r = X && typeof X.runState === 'function' ? X.runState() : null; } catch (x) { r = null; }
+            if (r) f = r.done && r.why ? { stale: true, staleVals: r.why } : null;
             if (f && f.stale) return { state: 'stale', at: at, text: ('Inputs changed: ' + (f.staleVals || 'the data or the model after the fit')).slice(0, 80), next: { route: route, label: 'Recalculate' } };
         }
         if (!st || typeof st !== 'object') {

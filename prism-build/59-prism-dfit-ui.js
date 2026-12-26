@@ -3449,7 +3449,7 @@
         });
         var h = _toolHost(host, 'prism_dfit_designer', '<div class="card"><div class="card-title">DFIT designer (pre-job)</div>' +
             _note('Plans the injection volume, rate, shut-in duration and gauge from ranges of the reservoir and rock properties (seeded ensemble). Field units.') +
-            '<div class="fg">' + items + '</div>' +
+            '<div class="fg prism-dfit-dr">' + items + '</div>' +
             '<div class="fg"><div class="fg-item"><label for="prism_dfit_dr_goal">Shut-in goal</label><select id="prism_dfit_dr_goal">' +
             GOAL_OPTS.map(function (o) { return '<option value="' + o[0] + '"' + (_goalOf(R) === o[0] ? ' selected' : '') + '>' + _esc(o[1]) + '</option>'; }).join('') + '</select></div></div>' +
             '<div class="fg"><div class="fg-item"><label for="prism_dfit_design_n">Draws</label><input type="text" inputmode="decimal" id="prism_dfit_design_n" value="500"></div>' +
@@ -3606,6 +3606,7 @@
         '@media (pointer:coarse){.prism-shell[data-mode=dfit] #prism_testtype{max-width:210px}.prism-dfit-why{height:36px;min-width:44px}.prism-dfit-check{display:inline-flex;align-items:center;gap:8px;min-height:36px}:is(.prism-dfit-panel,.prism-dfit-part) .wts-fold-v{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.prism-dfit-demo>:is(select,input){height:36px;font-size:16px}#prism_dfit_strings_tbl :is(input,select){height:36px;font-size:16px;min-width:72px}}' +
         '.prism-dfit-status{font-size:12px;color:var(--text2)}.prism-dfit-status--ok{color:var(--green)}.prism-dfit-status--warn{color:var(--yellow)}' +
         '.prism-dfit-progress{font-size:12px;color:var(--accent)}' +
+        '.prism-dfit-dr label{text-transform:none;letter-spacing:0}' +      // capitals turn μ into M and σ into Σ
         '.prism-dfit-warn{margin:6px 0;padding:6px 8px;border-left:3px solid var(--yellow);background:rgba(210,153,34,.08);font-size:12.5px}' +
         '.prism-dfit-note{margin:6px 0;font-size:12.5px;color:var(--text2)}' +
         '.prism-dfit-sub{margin:10px 0 4px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--text3)}' +
