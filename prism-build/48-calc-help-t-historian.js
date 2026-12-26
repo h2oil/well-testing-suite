@@ -7,7 +7,7 @@ G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-historian', routes: ['historian'], build: function () {
 var READ = { kind: 'manual', reason: 'the store answers a moment later: tests/help-livedata.test.js presses the buttons and reads the numbers' };
-return { guides: { historian: { route: 'historian', reviewed: 'v6.6', reviewedSrc: '41189232', units: 'field',
+return { guides: { historian: { route: 'historian', reviewed: 'v6.6', reviewedSrc: '6f959a2e', units: 'field',
 notice: 'Values are stored in the unit they were read in. “Values in: app units” turns the chart, the table and the files into the units of the app. The store does not change.',
 keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'workbook', 'record'],
 purpose: 'Keeps every reading of the tags on this device for days and weeks: chart, table, files and backup.',
@@ -39,7 +39,7 @@ outputs: ['Time~Press the heading to turn the order round.', '◌~Stale value.',
 verdicts: ['✓~to the clipboard~Go to the spreadsheet and paste.', '✗~clipboard is not available~The browser does not allow it. Take a file instead, under Export & restore.'],
 method: ['A step uses its good readings. With stale ones only it is marked stale, with none it stays empty.', 'The first and the last step may be cut by the range. Their mean counts only the time inside it.'],
 limits: ['Copy takes 50,000 rows at most.'],
-example: { title: 'Hourly means of the demo day', noLoad: true, setup: ['Demo history, range **24 h**.', '**Table rows**: time-weighted mean, **Bucket** 1 h.'], result: ['24 or 25 rows, the first and the last of them cut. DEMO.WHP reads 2850 psig in the full hours, within 1 psi.'], check: READ },
+example: { title: 'Hourly means of the demo day', noLoad: true, setup: ['Demo history, range **24 h**.', '**Table rows**: time-weighted mean, **Bucket** 1 h.'], result: ['24 or 25 rows, the first and the last of them cut. The [[glossary#fwhp|wellhead pressure]] DEMO.WHP reads 2850 psig in the full hours, within 1 psi.'], check: READ },
 problems: ['Many empty cells~The tags are not read at the same moment. Take a bucket of 10 s or 1 min.', 'The mean differs from the one of the spreadsheet~That one counts readings, this one counts time. They differ when the readings are not even.'],
 related: ['historian:trend', 'historian:restore'] },
 { id: 'restore', title: 'Export & restore', alias: ['export'], keywords: ['CSV', 'workbook', 'backup', 'import', 'sqlite'],
