@@ -201,7 +201,9 @@ async function runOne(t, log) {
     await new Promise((r) => setImmediate(r));       // a page gives its memory back only after the event loop has turned (6.3)
     log((ok ? 'PASS  ' : 'FAIL  ') + t.wp.padEnd(5) + ' ' + (t.integration ? '[integ] ' : '') + t.name + '  (' + ms + ' ms)');
     if (!ok) {
-      log('      ' + String((err && err.stack) || err).split('\n').slice(0, 8).join('\n      '));
+      // the whole message (a list of findings may be long), then the first lines of the stack
+      const st = String((err && err.stack) || err).split('\n'), at = st.findIndex((l) => /^\s+at /.test(l)), said = at < 0 ? st : st.slice(0, at);
+      log('      ' + said.slice(0, 60).concat(said.length > 60 ? ['… ' + (said.length - 60) + ' more lines'] : [], at < 0 ? [] : st.slice(at, at + 4)).join('\n      '));
       const cons = (err && err.app ? err.app : app);
       if (cons && cons.logs && !verbose) {
         const errs = cons.logs.filter((l) => l.level === 'error').slice(-5);

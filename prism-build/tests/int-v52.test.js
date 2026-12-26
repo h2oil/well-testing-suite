@@ -34,7 +34,7 @@ function seed(app, edit) {
   app.storage.setItem('wts_page_wellperf', JSON.stringify({ f: F.FIXTURE_SCALARS }));
 }
 const open = (app) => { app.hook.nav('integrity'); app.flush(300); };
-const titles = (app) => app.findAll('#ig_res .rbox-title').map((e) => e.textContent);
+const titles = (app) => app.findAll('#ig_res .rbox-title').map((e) => e.textContent.replace(/Every depth$/, ''));      // 6.6: without the switch of the load-case tables
 
 module.exports = [
   {
