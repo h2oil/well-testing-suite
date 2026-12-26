@@ -1980,7 +1980,7 @@ function setRetention(o) {
         if (!isFinite(n) || n < lo || n > hi || Math.round(n) !== n) errs.push(label + ' must be a whole number from ' + lo + ' to ' + fmtCount(hi));
         else s[k] = n;
     };
-    chk('days', 0, 36500, 'Retention (days)');
+    chk('days', 0, 36500, 'Keep data for (days)');
     chk('downsampleAfterDays', 0, 36500, 'Downsample after (days)');
     chk('maxRows', 0, 1e10, 'Max raw rows');
     if (s.maxRows > 0 && s.maxRows < 1000) errs.push('Max raw rows must be 0 (no limit) or at least 1,000');
@@ -2001,7 +2001,7 @@ function purge(o) {
                 var out = { samples: 0, rollups: 0 };
                 if (o.all === true && before === null && !o.tags) {
                     out.samples = E.tot.samples; out.rollups = E.tot.rollups;
-                    return E.store.clear().then(function () { return reloadMeta(); }).then(function () { return out; });
+                    return E.store.clear().then(function () { E.live = {}; return reloadMeta(); }).then(function () { return out; });
                 }
                 var names = o.tags ? resolveTagNames(o.tags) : Object.keys(E.byName), to = before === null ? MAXT : before - 1;
                 return names.reduce(function (p, n) {
@@ -2564,6 +2564,7 @@ function loadView() {
     V.live = s.live !== false;
     if (!V.live && isNum(s.from) && isNum(s.to) && s.to > s.from) { V.from = s.from; V.to = s.to; V.preset = 'custom'; }
     if (Array.isArray(s.tags)) V.tags = s.tags.filter(function (x) { return typeof x === 'string'; }).slice(0, MAX_TREND_TAGS);
+    if (V.tags && !V.tags.length) V.none = true;      // stored while nothing was recorded: the first choice comes with the first samples
     if (s.slots && typeof s.slots === 'object') V.slots = s.slots;
     if (['auto', 'raw', 'avg', 'twa', 'min', 'max', 'last'].indexOf(s.agg) >= 0) V.agg = s.agg;
     if (s.layout === 'overlay' || s.layout === 'stacked') V.layout = s.layout;
@@ -2625,7 +2626,8 @@ var CSS = [
     '.hist .hist-opts .hist-muted{margin:0;flex:1 1 200px;min-width:0;text-align:right}.hist .hist-legend{margin:0 0 6px;align-items:center;min-height:24px;gap:2px 14px}.hist .hist-legend .hist-key{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}',
     '.hist .hist-off{width:24px;height:24px;min-height:0;padding:0;border:0;border-radius:4px;background:none;color:var(--text2);font:inherit;font-size:14px;line-height:1;cursor:pointer}@media (hover:hover){.hist .hist-off:hover{color:var(--red);background:var(--bg4)}}',
     '.hist .hist-f{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:6px 12px}.hist .hist-2{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}.hist .hist-h{margin:0 0 6px;font-size:12.5px;font-weight:600;color:var(--text)}.main:is([data-w=m],[data-w=s]) .hist .hist-2{grid-template-columns:minmax(0,1fr);gap:16px}.main[data-w=s] .hist .hist-f{grid-template-columns:minmax(0,1fr)}.main[data-w=s] .hist .hist-trend{display:flex;flex-direction:column}.main[data-w=s] .hist .hist-trend>.hist-opts{order:3;margin:8px 0 0}.main[data-w=s] .hist .wts-line>.hist-wide{grid-template-columns:minmax(0,1fr)}.main[data-w=s] .hist .wts-line>.hist-wide>select{grid-column:1}',
-    '.hist .hist-box{overflow:auto;margin:6px 0 0;border:1px solid var(--border);border-radius:6px;max-height:max(240px,calc(var(--wts-room,600px) - 172px))}.hist .hist-box .dtable{margin:0}.hist .hist-box thead th{position:sticky;top:0;z-index:1;background:var(--bg3)}.hist .hist-box:empty{display:none}.hist #hist_tags_wrap{max-height:max(176px,calc(var(--wts-room,600px) - 468px))}',
+    '.hist .hist-tagbox{position:relative}.hist .hist-tagbox>.hist-row{position:absolute;top:7px;right:12px;margin:0}.hist .hist-tagbox>.hist-row .wts-b{height:26px}@media (pointer:coarse){.hist .hist-tagbox>.hist-row .wts-b{height:36px}.hist .hist-tagbox>.rbox-title{min-height:34px}}.hist #hist_tags_wrap{position:relative}.hist .hist-tblwrap .hist-rep{position:absolute;left:0;top:0;width:1px;height:1px;min-width:0;display:block;overflow:hidden;clip-path:inset(50%)}#hist_tags_seen td,#hist_tags_seen th{padding-left:7px;padding-right:7px}',
+    '.hist .hist-box{overflow:auto;margin:6px 0 0;border:1px solid var(--border);border-radius:6px;max-height:max(240px,calc(var(--wts-room,600px) - 172px))}.hist .hist-box .dtable{margin:0}.hist .hist-box thead th{position:sticky;top:0;z-index:1;background:var(--bg3)}.hist .hist-box:empty{display:none}.hist #hist_tags_wrap{max-height:max(168px,calc(var(--wts-room,600px) - 432px))}',
     '.hist .hist-tags{width:340px;padding:8px}.hist .hist-tags>input{width:100%;height:32px;box-sizing:border-box;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);font:inherit;font-size:13px}.hist .hist-tags .hist-chips{display:block;margin:6px 0 0}.hist .hist-grp{display:flex;width:100%;align-items:center;gap:6px;min-height:28px;padding:0 4px;border:0;background:none;color:var(--text2);font:inherit;font-size:11.5px;font-weight:600;text-align:left;cursor:pointer}.hist .hist-grp span{margin-left:auto;font-weight:400}',
     '.hist .hist-tags .hist-chip{display:flex;width:100%;min-height:28px;border:0;border-radius:5px;padding:2px 6px;background:none;font-family:inherit;text-align:left;color:var(--text2)}.hist .hist-tags .hist-chip.on{color:var(--text);background:var(--bg4)}.hist .hist-tags .hist-chip em{margin-left:auto;font-style:normal;font-variant-numeric:tabular-nums;color:var(--text2);white-space:nowrap}.hist .hist-tags .hist-chip b{font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.hist .hist-start{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 6px;padding:8px 10px;border:1px dashed var(--border-light);border-radius:8px;font-size:13px}.hist .hist-start[hidden]{display:none}.hist .hist-row.is-low{margin:8px 0 0}.hist .hist-wait{color:var(--yellow);font-size:12px}.hist .wts-fold .hist-notes{margin:0;padding:0;border:0;background:none}',
@@ -2736,7 +2738,7 @@ function pageHtml() {
 
         '<div class="wts-out" id="hist_res">' +
         '<div class="rbox"><div class="rbox-title">Historian summary</div><div id="hist_summary"></div></div>' +
-        '<div class="rbox"><div class="rbox-title">Tag logging status</div><div class="hist-tblwrap hist-box" id="hist_tags_wrap" tabindex="0" role="region" aria-label="Tag logging status"></div>' +
+        '<div class="rbox hist-tagbox"><div class="rbox-title">Tag logging status</div><div class="hist-tblwrap hist-box" id="hist_tags_wrap" tabindex="0" role="region" aria-label="Tag logging status"></div>' +
         '<div class="hist-row is-low rp-skip"><button type="button" class="wts-b" id="hist_modbus_btn2" style="display:none" title="Tags, polling rates and connections">Modbus set-up &#8594;</button></div></div></div></div>' +
 
         '<section class="wts-fold" data-wts-pane="table restore" id="hist_method" data-help="table"><button type="button" class="wts-fold-b"><span class="wts-fold-t">Method and limits</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' +
@@ -2766,6 +2768,7 @@ function dress(root) {
         { id: 'restore', label: 'Export & restore', help: 'restore' }, { id: 'storage', label: 'Storage', help: 'storage' }],
         start: 'trend', onOpen: function (id) { root.setAttribute('data-help', id); if (id === 'trend') drawTrend(); } });
     root.setAttribute('data-help', UIP.tabs.id());
+    if (K.markOnPress) K.markOnPress(root);
 }
 function hasModbus() { return !!(G.WTS_calcRegistry && G.WTS_calcRegistry.modbus) || !!(hasDoc() && document.querySelector && document.querySelector('.nav-btn[data-p="modbus"]')); }
 function moreRows() {
@@ -2881,6 +2884,9 @@ function refreshTags() {
             var real = pref.filter(function (n) { var x = list.filter(function (y) { return y.tag === n; })[0]; return x && x.source !== 'form'; });
             V.tags = firstChoice(real, list) || firstChoice(pref, list) || (real.length ? real : pref.length ? pref : recorded).slice(0, 4);
         }
+        // nothing is recorded: no line on the chart. What was chosen (or the first choice) comes back with the first samples
+        if (!recorded.length) { if (V.tags.length) V.want = V.tags; V.tags = []; V.none = true; }
+        else if (V.none) { V.none = false; if (!V.tags.length) { V.tags = V.want || null; V.want = null; if (V.tags === null) return refreshTags(); } }
         V.tags = V.tags.filter(function (n) { return recorded.indexOf(n) >= 0 || list.some(function (x) { return x.tag === n; }); }).slice(0, MAX_TREND_TAGS);
         V.tags.forEach(assignSlot);
         if (!pageMounted()) return list;
@@ -2941,7 +2947,14 @@ function renderTagTable(list) {
     if (!w) return;
     if (!list.length) { w.innerHTML = '<div class="hist-muted">No tags yet.</div>'; return; }
     var tmap = modbusTagMap(), sym = { logging: ['&#9679;', 'q-good'], stale: ['&#9888;', 'q-stale'], bad: ['&#10007;', 'q-bad'], idle: ['&#9675;', 'q-idle'], nodata: ['&#9675;', 'q-idle'], disabled: ['&#8856;', 'q-idle'] };
-    w.innerHTML = '<table class="dtable" id="hist_tags_table"><thead><tr><th>Tag</th><th>Device</th><th>Unit</th><th>Samples</th><th>Last sample</th><th>Last value</th><th>Quality</th><th>Status</th></tr></thead><tbody>' +
+    // the page has the state of a tag right behind its name and only the time of a sample of today: at 1280 px the state stood out of sight at the end of the row.
+    // The report takes the table under it, which is as it always was
+    var many = uniq(list.map(function (x) { return x.device || ''; })).length > 1, today = fmtLocal(Date.now()).split(' ')[0], when = function (t) { var s = t !== null ? fmtLocal(t) : '—'; return s.split(' ')[0] === today ? s.split(' ').slice(1).join(' ') : s; }, qc = function (x) { return x.lastQuality === 'good' ? 'q-good' : x.lastQuality === 'stale' ? 'q-stale' : x.lastQuality === 'bad' ? 'q-bad' : ''; };
+    var seen = '<table class="dtable rp-skip" id="hist_tags_seen"><thead><tr><th>Tag</th><th>Status</th><th>Quality</th><th>Last value</th><th>Last sample</th><th>Samples</th>' + (many ? '<th>Device</th>' : '') + '</tr></thead><tbody>' + list.map(function (x) {
+        var s = sym[x.status.code] || sym.idle, st = stateText(x.tag, x.lastValue, tmap), u = shownUnit(x.tag, x.unit) || '';
+        return '<tr><td>' + esc(x.tag) + '</td><td class="' + s[1] + '">' + s[0] + ' ' + esc(x.status.label) + '</td><td class="' + qc(x) + '">' + esc(x.lastQuality || '—') + '</td><td' + unitTitle(x.tag, x.unit) + '>' + esc(st || fmtVal(x.lastValue) + (u ? ' ' + u : '')) + '</td><td title="' + esc(x.last !== null ? fmtLocal(x.last) : '') + '">' + esc(when(x.last)) + '</td><td>' + fmtCount(x.count + x.rollups) + '</td>' + (many ? '<td>' + esc(x.device || '') + '</td>' : '') + '</tr>';
+    }).join('') + '</tbody></table>';
+    w.innerHTML = seen + '<table class="dtable hist-rep" aria-hidden="true" id="hist_tags_table"><thead><tr><th>Tag</th><th>Device</th><th>Unit</th><th>Samples</th><th>Last sample</th><th>Last value</th><th>Quality</th><th>Status</th></tr></thead><tbody>' +
         list.map(function (x) {
             var s = sym[x.status.code] || sym.idle;
             return '<tr><td>' + esc(x.tag) + '</td><td>' + esc(x.device || '') + '</td><td' + unitTitle(x.tag, x.unit) + '>' + esc(shownUnit(x.tag, x.unit) || '') + '</td><td>' + fmtCount(x.count + x.rollups) + '</td>' +
@@ -3518,6 +3531,7 @@ function doPurge(all) {
         'Delete ' + (tags ? tags.length + ' selected tag(s)' : 'all tags') + ' data older than ' + fmtLocal(before) + '?';
     if (typeof G.confirm === 'function' && !G.confirm(q)) return Promise.resolve();
     return purge(all ? { all: true } : { before: before, tags: tags }).then(function (r) {
+        if (all) { V.tags = null; V.want = null; }
         setMsg('hist_set_msg', true, 'Deleted ' + fmtCount(r.samples) + ' samples and ' + fmtCount(r.rollups) + ' rollups.');
         return refreshAll();
     }, function (e) { setMsg('hist_set_msg', false, errMsg(e)); });

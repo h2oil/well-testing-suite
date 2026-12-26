@@ -657,7 +657,7 @@ function orificeEval(o, S) {
     var hw = I.dp && isNum(I.dp.value) ? I.dp.value : null, ps = I.ps && isNum(I.ps.value) ? I.ps.value : null, tf = I.tf && isNum(I.tf.value) ? I.tf.value : null;
     if (I.ps) ps = absGauge(I.ps.unit, ps, baseFor({ patm_psia: o ? optN(o.patm_psia) : null }).Patm);
     if (X.refuse.length) r = { v: null, q: 'unmapped', note: X.refuse.join('; '), notes: [], warn: [] };
-    else if (X.missing.length) r = { v: null, q: 'unmapped', note: 'link ' + X.missing.join(', ') + ' (Modbus page → Templates… → Surge tank)', notes: [], warn: [] };
+    else if (X.missing.length) r = { v: null, q: 'unmapped', note: 'link ' + X.missing.join(', ') + ' (Modbus page, + Add, From a template…, Surge tank)', notes: [], warn: [] };
     else if (X.q === 'good' || X.q === 'stale') { r = orificeRate(o, hw, ps, tf); if (r.q === 'good' && X.q === 'stale') r.q = 'stale'; }
     else r = { v: null, q: X.q, note: 'surge tank reading ' + (X.q === 'init' ? 'not read yet' : X.q), notes: [], warn: [] };
     if (r.beta === undefined) r.beta = o && o.bore_in > 0 && o.pipeId_in > 0 ? o.bore_in / o.pipeId_in : null;

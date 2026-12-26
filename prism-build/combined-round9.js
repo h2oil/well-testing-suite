@@ -10502,7 +10502,7 @@ function setRetention(o) {
         if (!isFinite(n) || n < lo || n > hi || Math.round(n) !== n) errs.push(label + ' must be a whole number from ' + lo + ' to ' + fmtCount(hi));
         else s[k] = n;
     };
-    chk('days', 0, 36500, 'Retention (days)');
+    chk('days', 0, 36500, 'Keep data for (days)');
     chk('downsampleAfterDays', 0, 36500, 'Downsample after (days)');
     chk('maxRows', 0, 1e10, 'Max raw rows');
     if (s.maxRows > 0 && s.maxRows < 1000) errs.push('Max raw rows must be 0 (no limit) or at least 1,000');
@@ -10523,7 +10523,7 @@ function purge(o) {
                 var out = { samples: 0, rollups: 0 };
                 if (o.all === true && before === null && !o.tags) {
                     out.samples = E.tot.samples; out.rollups = E.tot.rollups;
-                    return E.store.clear().then(function () { return reloadMeta(); }).then(function () { return out; });
+                    return E.store.clear().then(function () { E.live = {}; return reloadMeta(); }).then(function () { return out; });
                 }
                 var names = o.tags ? resolveTagNames(o.tags) : Object.keys(E.byName), to = before === null ? MAXT : before - 1;
                 return names.reduce(function (p, n) {
@@ -11086,6 +11086,7 @@ function loadView() {
     V.live = s.live !== false;
     if (!V.live && isNum(s.from) && isNum(s.to) && s.to > s.from) { V.from = s.from; V.to = s.to; V.preset = 'custom'; }
     if (Array.isArray(s.tags)) V.tags = s.tags.filter(function (x) { return typeof x === 'string'; }).slice(0, MAX_TREND_TAGS);
+    if (V.tags && !V.tags.length) V.none = true;      // stored while nothing was recorded: the first choice comes with the first samples
     if (s.slots && typeof s.slots === 'object') V.slots = s.slots;
     if (['auto', 'raw', 'avg', 'twa', 'min', 'max', 'last'].indexOf(s.agg) >= 0) V.agg = s.agg;
     if (s.layout === 'overlay' || s.layout === 'stacked') V.layout = s.layout;
@@ -11147,7 +11148,8 @@ var CSS = [
     '.hist .hist-opts .hist-muted{margin:0;flex:1 1 200px;min-width:0;text-align:right}.hist .hist-legend{margin:0 0 6px;align-items:center;min-height:24px;gap:2px 14px}.hist .hist-legend .hist-key{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}',
     '.hist .hist-off{width:24px;height:24px;min-height:0;padding:0;border:0;border-radius:4px;background:none;color:var(--text2);font:inherit;font-size:14px;line-height:1;cursor:pointer}@media (hover:hover){.hist .hist-off:hover{color:var(--red);background:var(--bg4)}}',
     '.hist .hist-f{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:6px 12px}.hist .hist-2{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}.hist .hist-h{margin:0 0 6px;font-size:12.5px;font-weight:600;color:var(--text)}.main:is([data-w=m],[data-w=s]) .hist .hist-2{grid-template-columns:minmax(0,1fr);gap:16px}.main[data-w=s] .hist .hist-f{grid-template-columns:minmax(0,1fr)}.main[data-w=s] .hist .hist-trend{display:flex;flex-direction:column}.main[data-w=s] .hist .hist-trend>.hist-opts{order:3;margin:8px 0 0}.main[data-w=s] .hist .wts-line>.hist-wide{grid-template-columns:minmax(0,1fr)}.main[data-w=s] .hist .wts-line>.hist-wide>select{grid-column:1}',
-    '.hist .hist-box{overflow:auto;margin:6px 0 0;border:1px solid var(--border);border-radius:6px;max-height:max(240px,calc(var(--wts-room,600px) - 172px))}.hist .hist-box .dtable{margin:0}.hist .hist-box thead th{position:sticky;top:0;z-index:1;background:var(--bg3)}.hist .hist-box:empty{display:none}.hist #hist_tags_wrap{max-height:max(176px,calc(var(--wts-room,600px) - 468px))}',
+    '.hist .hist-tagbox{position:relative}.hist .hist-tagbox>.hist-row{position:absolute;top:7px;right:12px;margin:0}.hist .hist-tagbox>.hist-row .wts-b{height:26px}@media (pointer:coarse){.hist .hist-tagbox>.hist-row .wts-b{height:36px}.hist .hist-tagbox>.rbox-title{min-height:34px}}.hist #hist_tags_wrap{position:relative}.hist .hist-tblwrap .hist-rep{position:absolute;left:0;top:0;width:1px;height:1px;min-width:0;display:block;overflow:hidden;clip-path:inset(50%)}#hist_tags_seen td,#hist_tags_seen th{padding-left:7px;padding-right:7px}',
+    '.hist .hist-box{overflow:auto;margin:6px 0 0;border:1px solid var(--border);border-radius:6px;max-height:max(240px,calc(var(--wts-room,600px) - 172px))}.hist .hist-box .dtable{margin:0}.hist .hist-box thead th{position:sticky;top:0;z-index:1;background:var(--bg3)}.hist .hist-box:empty{display:none}.hist #hist_tags_wrap{max-height:max(168px,calc(var(--wts-room,600px) - 432px))}',
     '.hist .hist-tags{width:340px;padding:8px}.hist .hist-tags>input{width:100%;height:32px;box-sizing:border-box;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);font:inherit;font-size:13px}.hist .hist-tags .hist-chips{display:block;margin:6px 0 0}.hist .hist-grp{display:flex;width:100%;align-items:center;gap:6px;min-height:28px;padding:0 4px;border:0;background:none;color:var(--text2);font:inherit;font-size:11.5px;font-weight:600;text-align:left;cursor:pointer}.hist .hist-grp span{margin-left:auto;font-weight:400}',
     '.hist .hist-tags .hist-chip{display:flex;width:100%;min-height:28px;border:0;border-radius:5px;padding:2px 6px;background:none;font-family:inherit;text-align:left;color:var(--text2)}.hist .hist-tags .hist-chip.on{color:var(--text);background:var(--bg4)}.hist .hist-tags .hist-chip em{margin-left:auto;font-style:normal;font-variant-numeric:tabular-nums;color:var(--text2);white-space:nowrap}.hist .hist-tags .hist-chip b{font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.hist .hist-start{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 6px;padding:8px 10px;border:1px dashed var(--border-light);border-radius:8px;font-size:13px}.hist .hist-start[hidden]{display:none}.hist .hist-row.is-low{margin:8px 0 0}.hist .hist-wait{color:var(--yellow);font-size:12px}.hist .wts-fold .hist-notes{margin:0;padding:0;border:0;background:none}',
@@ -11258,7 +11260,7 @@ function pageHtml() {
 
         '<div class="wts-out" id="hist_res">' +
         '<div class="rbox"><div class="rbox-title">Historian summary</div><div id="hist_summary"></div></div>' +
-        '<div class="rbox"><div class="rbox-title">Tag logging status</div><div class="hist-tblwrap hist-box" id="hist_tags_wrap" tabindex="0" role="region" aria-label="Tag logging status"></div>' +
+        '<div class="rbox hist-tagbox"><div class="rbox-title">Tag logging status</div><div class="hist-tblwrap hist-box" id="hist_tags_wrap" tabindex="0" role="region" aria-label="Tag logging status"></div>' +
         '<div class="hist-row is-low rp-skip"><button type="button" class="wts-b" id="hist_modbus_btn2" style="display:none" title="Tags, polling rates and connections">Modbus set-up &#8594;</button></div></div></div></div>' +
 
         '<section class="wts-fold" data-wts-pane="table restore" id="hist_method" data-help="table"><button type="button" class="wts-fold-b"><span class="wts-fold-t">Method and limits</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' +
@@ -11288,6 +11290,7 @@ function dress(root) {
         { id: 'restore', label: 'Export & restore', help: 'restore' }, { id: 'storage', label: 'Storage', help: 'storage' }],
         start: 'trend', onOpen: function (id) { root.setAttribute('data-help', id); if (id === 'trend') drawTrend(); } });
     root.setAttribute('data-help', UIP.tabs.id());
+    if (K.markOnPress) K.markOnPress(root);
 }
 function hasModbus() { return !!(G.WTS_calcRegistry && G.WTS_calcRegistry.modbus) || !!(hasDoc() && document.querySelector && document.querySelector('.nav-btn[data-p="modbus"]')); }
 function moreRows() {
@@ -11403,6 +11406,9 @@ function refreshTags() {
             var real = pref.filter(function (n) { var x = list.filter(function (y) { return y.tag === n; })[0]; return x && x.source !== 'form'; });
             V.tags = firstChoice(real, list) || firstChoice(pref, list) || (real.length ? real : pref.length ? pref : recorded).slice(0, 4);
         }
+        // nothing is recorded: no line on the chart. What was chosen (or the first choice) comes back with the first samples
+        if (!recorded.length) { if (V.tags.length) V.want = V.tags; V.tags = []; V.none = true; }
+        else if (V.none) { V.none = false; if (!V.tags.length) { V.tags = V.want || null; V.want = null; if (V.tags === null) return refreshTags(); } }
         V.tags = V.tags.filter(function (n) { return recorded.indexOf(n) >= 0 || list.some(function (x) { return x.tag === n; }); }).slice(0, MAX_TREND_TAGS);
         V.tags.forEach(assignSlot);
         if (!pageMounted()) return list;
@@ -11463,7 +11469,14 @@ function renderTagTable(list) {
     if (!w) return;
     if (!list.length) { w.innerHTML = '<div class="hist-muted">No tags yet.</div>'; return; }
     var tmap = modbusTagMap(), sym = { logging: ['&#9679;', 'q-good'], stale: ['&#9888;', 'q-stale'], bad: ['&#10007;', 'q-bad'], idle: ['&#9675;', 'q-idle'], nodata: ['&#9675;', 'q-idle'], disabled: ['&#8856;', 'q-idle'] };
-    w.innerHTML = '<table class="dtable" id="hist_tags_table"><thead><tr><th>Tag</th><th>Device</th><th>Unit</th><th>Samples</th><th>Last sample</th><th>Last value</th><th>Quality</th><th>Status</th></tr></thead><tbody>' +
+    // the page has the state of a tag right behind its name and only the time of a sample of today: at 1280 px the state stood out of sight at the end of the row.
+    // The report takes the table under it, which is as it always was
+    var many = uniq(list.map(function (x) { return x.device || ''; })).length > 1, today = fmtLocal(Date.now()).split(' ')[0], when = function (t) { var s = t !== null ? fmtLocal(t) : '—'; return s.split(' ')[0] === today ? s.split(' ').slice(1).join(' ') : s; }, qc = function (x) { return x.lastQuality === 'good' ? 'q-good' : x.lastQuality === 'stale' ? 'q-stale' : x.lastQuality === 'bad' ? 'q-bad' : ''; };
+    var seen = '<table class="dtable rp-skip" id="hist_tags_seen"><thead><tr><th>Tag</th><th>Status</th><th>Quality</th><th>Last value</th><th>Last sample</th><th>Samples</th>' + (many ? '<th>Device</th>' : '') + '</tr></thead><tbody>' + list.map(function (x) {
+        var s = sym[x.status.code] || sym.idle, st = stateText(x.tag, x.lastValue, tmap), u = shownUnit(x.tag, x.unit) || '';
+        return '<tr><td>' + esc(x.tag) + '</td><td class="' + s[1] + '">' + s[0] + ' ' + esc(x.status.label) + '</td><td class="' + qc(x) + '">' + esc(x.lastQuality || '—') + '</td><td' + unitTitle(x.tag, x.unit) + '>' + esc(st || fmtVal(x.lastValue) + (u ? ' ' + u : '')) + '</td><td title="' + esc(x.last !== null ? fmtLocal(x.last) : '') + '">' + esc(when(x.last)) + '</td><td>' + fmtCount(x.count + x.rollups) + '</td>' + (many ? '<td>' + esc(x.device || '') + '</td>' : '') + '</tr>';
+    }).join('') + '</tbody></table>';
+    w.innerHTML = seen + '<table class="dtable hist-rep" aria-hidden="true" id="hist_tags_table"><thead><tr><th>Tag</th><th>Device</th><th>Unit</th><th>Samples</th><th>Last sample</th><th>Last value</th><th>Quality</th><th>Status</th></tr></thead><tbody>' +
         list.map(function (x) {
             var s = sym[x.status.code] || sym.idle;
             return '<tr><td>' + esc(x.tag) + '</td><td>' + esc(x.device || '') + '</td><td' + unitTitle(x.tag, x.unit) + '>' + esc(shownUnit(x.tag, x.unit) || '') + '</td><td>' + fmtCount(x.count + x.rollups) + '</td>' +
@@ -12040,6 +12053,7 @@ function doPurge(all) {
         'Delete ' + (tags ? tags.length + ' selected tag(s)' : 'all tags') + ' data older than ' + fmtLocal(before) + '?';
     if (typeof G.confirm === 'function' && !G.confirm(q)) return Promise.resolve();
     return purge(all ? { all: true } : { before: before, tags: tags }).then(function (r) {
+        if (all) { V.tags = null; V.want = null; }
         setMsg('hist_set_msg', true, 'Deleted ' + fmtCount(r.samples) + ' samples and ' + fmtCount(r.rollups) + ' rollups.');
         return refreshAll();
     }, function (e) { setMsg('hist_set_msg', false, errMsg(e)); });
@@ -14478,7 +14492,7 @@ quick: ['No hardware? Press **Demo device**, later under **+ Add ▾**. Then pre
 'Come back and press **Test** in its row. **Status** must say OK with the number of tags.',
 'Press **▶ Start live values**, then **Mini WellOS →** to see them.'],
 inputs: ['Name~mbc_d_name_1~~Device 1~Any name you know it by. It stands in alarms, in the log and in the Historian.',
-'Transport~mbc_d_transport_1~~Built-in simulator~In a browser take the WebSocket bridge. In the iPhone or iPad app take iOS native. Web Serial is for a cable to RS-485.',
+'Transport~mbc_d_transport_1~~Demo device~In a browser take the WebSocket bridge. In the iPhone or iPad app take iOS native. Web Serial is for a cable to RS-485.',
 'Host / IP~mbc_d_host_1~~~Address of the PLC on the site network, such as 192.168.1.10. Not the address of the bridge PC.',
 'Port~mbc_d_port_1~~502~Nearly always 502. A gateway may use another one: ask who set it up.',
 'Bridge URL~mbc_d_url_1~~ws://127.0.0.1:8502~Where the bridge program runs. Leave it when the bridge is on this PC. For another PC use its IP address, not its name.',
@@ -14497,7 +14511,7 @@ outputs: ['Status~Idle, testing, connecting, online, partial or error, with the 
 'State button~Beside it while values run: pause, one reading now, units of the live column, reset of the totals.',
 'Import ▾~A configuration takes the place of the present one. A tag list is added to it.', 'More ▾~Saves the whole set-up or the tag list as a file, takes a template back, clears everything. Clear asks first and can be undone.',
 'Bridge line~With a bridge device: whether the bridge was found, and the button Check bridge.'],
-verdicts: ['✓~Demo device loaded~Press ▶ Start live values to read it.', '✓~Imported~Look at the marks on the tabs: they show rows that need a correction.', '✗~Not valid JSON~This is not a set-up file. Take the one made by Export configuration.',
+verdicts: ['✓~Demo device loaded~Press ▶ Start live values to read it.', '✓~Imported~Look at the marks on the tabs: they show rows that need a correction.', '✗~holds no Modbus devices or tags~The file is something else, such as a project file. Your set-up stays as it was.', '✗~Not valid JSON~This is not a set-up file. Take the one made by Export configuration.',
 '✗~CSV~The list needs at least the columns name and address. Export one to see the layout.', '⚠~host / IP address is required~Type the address of the PLC in that row.', '⚠~bridge URL must start with~Write it as ws://address:port. The field went back to this PC.',
 '⚠~RTU unit id must be~On a serial line the address goes from 1 to 247.'],
 method: ['Registers that lie close together are read in one question. A device that fails is tried again after 1 second, then after 2, 4 and so on, at most 30.',
@@ -14505,13 +14519,13 @@ method: ['Registers that lie close together are read in one question. A device t
 limits: ['At most 32 devices and 2,000 tags.', 'Values run while this page or Mini WellOS is open. The app does not read in the background.', 'The set-up belongs to the well and goes along in project files.'],
 example: { title: 'The demo device', noLoad: true, setup: ['On an empty page press **Demo device**, then **Test**.'], result: ['Virtual slave, 1 device, 37 tags. The answer: OK — 37 tags in 7 block read(s).', 'With live values the wellhead reads about 3000 psig and the separator about 150 psig.'], check: READ },
 problems: ['Test says there are no tags on this device yet~Open **Tags** and add one register. Then test again.', 'No response from unit 1~Host and port answer, the instrument does not. Check the unit id, then the cable or the gateway.',
-'Cannot reach the Modbus bridge~The bridge is not running, or its address differs. Open **Bridge help** and press **Check bridge**.', 'The demo took the place of my set-up~Press **Undo** in the line at the top. The page asks before it replaces tags.',
+'Cannot reach the Modbus bridge~The bridge is not running, or its address differs. Open **Bridge help** and press **Check bridge**.', 'The demo took the place of my set-up~Press **Undo** at the lower left, before you change anything else. The page asks before it replaces tags.',
 'The same file is not read twice~It is: choose it again. An import can also be taken back with **Undo**.'],
 related: ['modbus:tags', 'modbus:bridge', 'modbus:template'] },
 { id: 'tags', title: 'Tags', keywords: ['register', 'address', '40001', 'float', 'word order', 'scaling', 'link', 'test read'],
 quick: ['Set **Register addressing** first: 1-based when the list of the PLC says 40001.', 'Press **+ Add tag**. Type the name, then **Register table**, **Address** and **Data type** from the register list.',
 'Type the unit the register really has. Pick the place in the app under **Link to app variable**.', 'Press **Test read**. **Live value** shows the raw number and what became of it.',
-'The number is absurd? Open **Word order and scaling** and try CDAB.', 'Repeat for each register. A ⚠ on the tab means one row needs a correction.'],
+'The number is absurd? Open **Word order and scaling** and try CDAB.', 'Repeat for each register. A ⚠ on a tab means one row there needs a correction.'],
 inputs: ['Register addressing~mbc_base~~0-based~The count of the register list. In 1-based, 40001 is the first holding register. The addresses in the table are turned over for you.',
 'Tag~mbc_t_name_1~~TAG_1~Short, without spaces, each name once. The Historian stores under this name: a new name starts a new record.',
 'Device~mbc_t_device_1~~~Which device holds the register. The column stands only with more than one device.',
@@ -14526,7 +14540,7 @@ inputs: ['Register addressing~mbc_base~~0-based~The count of the register list. 
 'Eng max~mbc_t_scale_engMax_1~~100~Value at the high count: the span on the plate of the transmitter. A wrong span reads wrong by the same share everywhere.',
 'Gain~mbc_t_scale_gain_1~~1~The raw number is multiplied by it. 0 is refused.', 'Offset~mbc_t_scale_offset_1~~0~Added after the gain.'],
 outputs: ['Live value~Last reading in the unit of the tag, green when good. After Test read: raw number, value, and the value in the unit of the app in brackets.', 'Σ~Volume of a rate tag, added up since the last reset. It stays on this device.',
-'stale · bad~Stale is too old, bad has no valid answer. Rest the pointer on it for the reason.', '✕~Deletes the tag. Undo brings it back.'],
+'stale · bad~Stale is too old, bad has no valid answer. Rest the pointer on it for the reason.', '✕~Deletes the tag. Undo at the lower left brings it back to its place and leaves later entries alone.'],
 verdicts: ['✓~tag(s)~The rows stand in the table, below the ones you had.', '⚠~address~The number does not exist in this way of counting. Check Register addressing.', '⚠~linear scaling needs~Give the two raw counts different values.', '⚠~gain must not be 0~Type the factor, 1 for no change.',
 '⚠~cannot be converted~The unit does not fit the linked variable, such as °C on a pressure. Correct the unit or the link.', '⚠~duplicate tag name~Give each tag its own name.', '⚠~more, see Test & write~The whole list stands there under the summary.'],
 method: ['Value = raw number, or a line through the two points, or raw × gain + offset. Then the unit is turned into the one of the linked variable.',
@@ -14539,7 +14553,7 @@ related: ['modbus:devices', 'modbus:alarms', 'modbus:logging'] },
 { id: 'alarms', title: 'Alarm limits', keywords: ['HI', 'HIHI', 'LO', 'LOLO', 'deadband', 'flat-line', 'stuck gauge'],
 quick: ['Open **Alarm limits** and find the tag at the left.', 'Type **HI** for the first warning and **HIHI** for the value where somebody must act. Leave the rest empty.', 'Give **LO** and **LOLO** where low is dangerous, such as the heater outlet.',
 'Type a **Deadband** of about 1 % of the reading, so that the alarm does not come and go.', 'Watch them under Alarms in [[wellos]].'],
-inputs: ['LOLO~mbc_t_alarm_lolo_1~~~Red at or below this value. In the unit of the tag, as all limits here.', 'LO~mbc_t_alarm_lo_1~~~Amber at or below this value. Must be above LOLO.', 'HI~mbc_t_alarm_hi_1~~~Amber at or above this value. For a pressure stay below the set point of the pilot.',
+inputs: ['LOLO~mbc_t_alarm_lolo_1~~~Red at or below this value. In the unit of the tag, which stands beside its name; another one can be typed after the number, such as 55 bar.', 'LO~mbc_t_alarm_lo_1~~~Amber at or below this value. Must be above LOLO.', 'HI~mbc_t_alarm_hi_1~~~Amber at or above this value. For a pressure stay below the set point of the pilot.',
 'HIHI~mbc_t_alarm_hihi_1~~~Red at or above this value. Keep it under the working pressure of the weakest item.',
 'Deadband~mbc_t_deadband_1~~0~The alarm ends only after the value came back by this much. It also holds the shown value still for smaller changes.',
 'Flat-line time~mbc_t_flatS_1~~0 = off~Seconds without a change until FLAT is raised. 600 finds a frozen gauge. Not for a value that may rest, such as a shut choke.', 'Flat-line band~mbc_t_flatBand_1~~0~Change that still counts as no change. Take the noise of the gauge, 0 finds only a truly frozen one.'],
@@ -14547,7 +14561,7 @@ outputs: ['Alarm in Mini WellOS~Tag, level, value and limit, with the time it ca
 verdicts: ['⚠~LOLO ≤ LO~The four limits are out of order. HI must be above LO, HIHI not below HI.'],
 method: ['A limit is checked at each reading. HI goes when the value is below HI less the deadband.', 'FLAT compares the highest and the lowest reading of the time you gave. A bad or stale reading starts it again.'],
 limits: ['Alarms are for eyes only. They shut nothing in and send no message.', 'They work while this page or Mini WellOS is open.', 'A two-state tag has no limits. An ESD valve that shuts is shown by itself.'],
-example: { title: 'Limits in the wrong order', noLoad: true, setup: ['Demo device, **Alarm limits**, first row: WHP with **HI** 3300 and **HIHI** 3500.', 'Type 3200 in **HIHI**.'], result: ['A line with ⚠ under the table names WHP and the right order of the four limits. The tab **Tags** has a ⚠ too.', 'With 3500 both marks go.'], check: flow('limits') },
+example: { title: 'Limits in the wrong order', noLoad: true, setup: ['Demo device, **Alarm limits**, first row: WHP with **HI** 3300 and **HIHI** 3500.', 'Type 3200 in **HIHI**.'], result: ['A line with ⚠ under the table names WHP and the right order of the four limits. The tab **Alarm limits** has a ⚠ too.', 'With 3500 both marks go.'], check: flow('limits') },
 problems: ['The alarm comes and goes all the time~The value sits on the limit. Raise **Deadband**.', 'FLAT on a healthy gauge~The band is wider than its movement, or the time is too short.', 'No alarm although the value is over the limit~The limit is in the unit of the tag, not of the app. For a gauge in bar type bar.',
 'A deadband below 0 is not taken~The field says so and keeps the value of before.'],
 related: ['wellos:alarms', 'modbus:tags'] },
@@ -14583,7 +14597,7 @@ quick: ['Press **Demo device** on Devices, or under **+ Add ▾**.', 'Press **�
 inputs: ['Value source~mbc_s_source~~Well Test Simulator model~The model with the inputs of the page Well Test Simulator, waves for testing trends, or the sliders below.', 'Simulation speed~mbc_s_speed~~1×~How fast the model runs. Tanks fill 60 times faster at 60×.',
 'Wellhead pressure~mbc_s_whp~~3000 psig~The sliders count only with Manual sliders. HI of the demo tag is 3300, HIHI 3500.', 'Separator pressure~mbc_s_sep_p~~150 psig~Limits of the demo tag: 120, 165 and 180.', 'Gas rate~mbc_s_gas_rate~~10 MMSCFD~Moves GOR and the gas volume.', 'Oil rate~mbc_s_oil_rate~~1000 STB/d~Moves GOR and water cut.',
 'Water rate~mbc_s_water_rate~~200 BPD~Moves the water cut: 16.7 % at these values.', 'Surge tank level~mbc_s_surge_lvl_a~~35 %~Compartment A. HI is 70, HIHI 90.', 'Gauge tank level~mbc_s_gauge_lvl_a~~30 %~T-301A. HI is 90, HIHI 97.', 'Separator liquid level~mbc_s_sep_liq_lvl~~56.2 %~HI is 75, HIHI 85.', 'ESD valve SDV-101 open~mbc_s_esd~~ticked~Without the tick the valve is shut and Mini WellOS shows it.'],
-outputs: ['Virtual slave register map~Name, table, address, type and unit of all demo registers: a pattern for your own list.', 'Surge tank demo device~Stands here with the demo of the template: its readings, **Trip ESD (demo)** and **Reset ESD (demo)**.'],
+outputs: ['Register map of the demo device~Name, table, address, type and unit of all demo registers: a pattern for your own list.', 'Surge tank demo device~Stands here with the demo of the template: its readings, **Trip ESD (demo)** and **Reset ESD (demo)**.'],
 verdicts: [], method: ['The device answers real Modbus questions inside the app, so every step of a site set-up can be tried: types, word order, scaling and errors.', 'The bottom-hole pressure of the demo is the wellhead pressure plus 2,400 psi. It is no calculation.'],
 limits: ['The values are made up. Clear the Historian of them before a real test, or work in another well.', 'The sliders are kept with the well and go along in a project file.'],
 example: { title: 'An alarm on purpose', noLoad: true, setup: ['Demo device with live values, **Manual sliders**, wellhead at 3520.'], result: ['The live value reads 3520.0 psig, over the HIHI of 3500. Mini WellOS shows WHP in red.'], check: READ },
@@ -14612,7 +14626,7 @@ inputs: ['Template~mbc_p_key~~Surge tank with gauge tank and low gas skid~The la
 'Orifice bore~mbc_p_bore_in~~~Of the plate in the skid, from its handle. It can be typed later in Mini WellOS under Meter.', 'Meter pipe ID~mbc_p_pipeId_in~~~Inside diameter of the meter run, not the nominal size.', 'Gas SG~mbc_p_sg~~~From the gas analysis, air = 1.',
 'Poll~mbc_p_pollMs~~1000 ms~Time between two readings.', 'Tag name prefix~mbc_p_prefix~~~Put before all names, such as ST_. Needed when a name is already used.'],
 outputs: ['✓ line~Device, number of tags and how many of them feed a place in the app.', 'Tags that will be added~Name, register, format and unit. Compare it with the register list of the skid before you press.', 'With tags of your own~The box asks: add alongside, replace the same names, or replace all. Replace all asks again.'],
-verdicts: ['✓~1 device~Ready to add.', '✗~is required~Type the address of the PLC, or take the demo device.', '✗~already in use~Type a tag name prefix, or replace the tags with the same name.', '⚠~Not linked~Another tag feeds that variable already. Both are read, the old one stays in the tile.', '✓~tags added~Undo template takes it back while the page is open.', '✓~Template undone~Everything is as before.'],
+verdicts: ['✓~1 device~Ready to add.', '✗~is required~Type the address of the PLC, or take the demo device.', '✗~already in use~Type a tag name prefix, or replace the tags with the same name.', '⚠~Not linked~Another tag feeds that variable already. Both are read, the old one stays in the tile.', '✓~tags added~Undo template takes it back while the page is open, later under **More ▾**. It asks when you have changed something since.', '✓~Template undone~Everything is as before.'],
 method: ['The large template reads 32-bit numbers with the low word first (CDAB) from 40001 to 40024. The surge tank level is a tenth of a percent, the ESD valve is coil 00001.', 'The small one reads WHP, WHT, STP, STT, STD and ANNP from 40003 on.'],
 limits: ['The register layout is fixed. For another PLC program change the tags afterwards.', 'Undo is kept only while the page stays open. Export the configuration for a lasting copy.'],
 example: { title: 'The large template on its demo device', noLoad: true, setup: ['Empty page, **Template**, **Connection**: demo device, then **Add to configuration**.'], result: ['✓ Surge tank: 1 device, 13 tags added (7 linked to app variables).', 'The device is named Surge tank spread.'], check: flow('template') },
@@ -15672,8 +15686,8 @@ related: ['wellos:viewer', 'modbus:devices'] },
 { id: 'trends', title: 'Trends', keywords: ['chart', 'window', 'lines', 'history'],
 quick: ['Open **Trends**. Choose the window: **5 min** for a choke change, **2 h** for stability.', 'Press **Lines** and tick up to six readings.', 'Every line has its own lane. The two small numbers are its highest and lowest value in the window.',
 'Look for a level that climbs while its valve is open, or a pressure that saws.', 'Press **Historian →** for anything older. Lines and window go along.'],
-inputs: ['Time window~~~30 min~5 min, 30 min, 2 h or 12 h. PRiSM takes the same window.', 'Lines~~~WHP, separator pressure, gas, oil~Six at most. The seventh is refused with a word: take one off first.'],
-outputs: ['Lane~Name and last value stand at the left. A gap in the line is a time without a valid reading.', 'no data in window~Nothing came in that time, or the tag is not linked.'],
+inputs: ['Time window~~~30 min~5 min, 30 min, 2 h or 12 h. PRiSM takes the same window.', 'Lines~~~The linked readings~In Form data WHP, separator pressure, gas and oil. Your own choice stays. Six at most. The seventh is refused with a word: take one off first.'],
+outputs: ['Lane~Name and present value stand at the left, a dash and the last good value when nothing valid comes. A gap in the line is a time without a valid reading.', 'no data in window~Nothing came in that time, or the tag is not linked.'],
 verdicts: [], method: ['The page keeps what it read itself: fine for the last minutes, every 10 seconds for up to 12 hours.', 'Each lane is drawn from its lowest to its highest value. A flat line can so look lively: read the two numbers.'],
 limits: ['The chart starts new when the page is left in Form data, or when nothing reads the devices any more. The [[historian]] keeps everything.'],
 example: { title: 'Four lines to begin with', noLoad: true, setup: ['Open **Trends** without a change.'], result: ['Four lanes: wellhead pressure, separator pressure, gas rate and oil rate over 30 min. The button reads “Lines 4 ▾”.'], check: flow('trends') },
@@ -15681,7 +15695,7 @@ problems: ['A line looks wild though the well is steady~Its lane is stretched to
 related: ['historian:trend', 'wellos:live'] },
 { id: 'meter', title: 'Meter', keywords: ['orifice', 'bore', 'beta', 'gas rate', 'AGA-3', 'gauge tank', 'skid', 'surge tank gas'],
 quick: ['The tab stands there with a surge tank template, or with a linked surge tank differential (STD).', 'Read the bore from the handle of the plate, the inside diameter from the meter tag. Type both.', 'Type the **Gas SG** of the last analysis.', 'Look at β under the fields. It should lie between 0.2 and 0.7.',
-'Press **Save meter entry**, or **Save orifice entry**. The rate stands beside it at once.', 'Changed the plate? Save the new bore at that moment: it counts from now on.'],
+'Press **Save meter entry**, or **Save orifice entry**. The rate stands beside it at once, on a phone under the button.', 'Changed the plate? Save the new bore at that moment: it counts from now on.'],
 inputs: ['Orifice bore~sp_bore~L~~The skid. The rate goes nearly with the square of it: 1.625 typed for 1.500 reads 19 % high.', 'Meter pipe ID~sp_pipe~L~~Inside, not nominal. The outside diameter of the pipe reads 1.5 % low here.',
 'Gas SG~sp_sg~~~Air = 1, from the analysis: 0.8 in place of 0.7 reads 6 % less gas.', 'SG basis~sp_sgb~~Ideal~Ideal is the molar mass over that of air. Real gravity when the laboratory says so. The difference is about 0.1 %.', 'Pseudo-criticals~sp_pc~~Sutton~The way to the Z factor. Standing moves the rate by 0.1 % here.',
 'Base temperature~sp_tb~~Units menu~Only when this meter has other standard conditions than the app. {{68|temperature}} reads 1.6 % more than {{60|temperature}}.', 'Base pressure~sp_pb~~Units menu~As above. {{14.65|pressureBase|2}} in place of {{14.73|pressureBase|2}} reads 0.5 % more.',
@@ -15707,24 +15721,24 @@ inputs: [], outputs: ['HI · LO · FLAT~Amber. Near a limit, or a gauge that doe
 verdicts: ['✗~Alarms~Red mark on the tab: at least one value is over its outer limit.', '⚠~Alarms~Amber mark on the tab: open it and read the line.'],
 method: ['An alarm goes from the list when it is acknowledged and the value is back to normal, in either order.', 'Form data shows the alarms of the simulator. Modbus data uses the limits you set under Alarm limits in [[modbus]].'],
 limits: ['The list holds the last 500 events and lives with the page. A reload empties it.', 'No sound and no message goes out.'],
-example: { title: 'Two alarms of the demo device', noLoad: true, setup: ['Demo device with manual sliders: wellhead {{3400|pressureG}}, separator {{185|pressureG}}.'], result: ['“2 active / 2 unack”: SEP_P is HIHI, WHP is HI.', 'Press **Ack** at SEP_P: “2 active / 1 unack”. The red stays until the pressure falls.'], check: READ },
+example: { title: 'Two alarms of the demo device', noLoad: true, setup: ['Demo device with manual sliders: wellhead {{3400|pressureG}}, separator {{190|pressureG}}.'], result: ['“2 active, 2 not acknowledged”: SEP_P is HIHI, WHP is HI.', 'Press **Ack** at SEP_P: “2 active, 1 not acknowledged”. The red stays until the pressure falls.'], check: READ },
 problems: ['The alarm does not go~The value is still over the limit, or inside the deadband.', 'Too many alarms~Limits stand too close. Correct them on the set-up page, do not switch them off.', 'An alarm without a value~The device is silent. See its state in the menu with the dot.'],
 related: ['modbus:alarms'] },
 { id: 'logging', title: 'Logging and PRiSM', alias: ['prism'], keywords: ['CSV', 'log', 'send to PRiSM', 'file', 'build-up'],
-quick: ['Press **● Start logging** before the step you want to keep.', 'Press **Download CSV** when it is done, before you start again: a new start empties the log.', 'For a build-up open **Trends** and set the window over the shut-in.', 'Then press **Send to ▾** and take the pressure. [[prism]] opens with it.'],
+quick: ['Press **● Start logging** before the step you want to keep.', 'Press **Download CSV** when it is done. A new start empties the log and asks before that.', 'For a build-up open **Trends** and set the window over the shut-in.', 'Then choose the **Pressure gauge** and press **Send to PRiSM →**. [[prism]] opens with it.'],
 inputs: ['Pressure gauge~wos_prism_var~~Wellhead pressure~The pressure for PRiSM. Take the downhole gauge when it is linked: a wellhead pressure holds the liquid column.'],
 outputs: ['row(s) recorded~One row a second in Form data, one per poll in Modbus data.', 'The file~Time in UTC, then value and quality of every tag. A bad reading is an empty cell.', 'Gap~You were on another page: no rows for that time, the log then goes on by itself.', 'Historian~The long record. It stores all ticked tags without a press here.'],
 verdicts: ['✓~Sent~The points stand in PRiSM, turned into absolute pressure and hours.', '✗~Need at least 3 samples~Wait, or take a longer window.', '✗~PRiSM is not available~Reload the app.', '✗~PRiSM rejected~The window has no usable points. Take one with a change of pressure.'],
 method: ['PRiSM works with absolute pressure. {{14.7|pressureBase|1}} is added to the gauge reading.', 'The window of the trends is sent as it is, flowing time and shut-in together.'],
-limits: ['At most 200,000 rows: more than two days at one a second.', 'The log lives in the page and is lost on a reload. The rates do not go along to PRiSM.'],
+limits: ['At most 200,000 rows: more than two days at one a second.', 'Every well has its own log. It lives in the page and is lost on a reload. The rates do not go along to PRiSM.'],
 example: { title: 'A few seconds of log', noLoad: true, setup: ['**Form data**, **● Start logging**, wait, **■ Stop logging**.'], result: ['The line counts the rows, one a second. **Download CSV** saves them under a name with date and time.'], check: flow('logging') },
 problems: ['The log is empty after a restart~A new start begins with an empty log. Take the record from the [[historian]].', 'Send to is grey~The window has fewer than three samples of that pressure.', 'k is far too low in PRiSM~A wellhead pressure was sent. Use the downhole gauge.'],
 related: ['historian:restore', 'prism:load'] },
 { id: 'all', title: 'All values', keywords: ['quality', 'tag', 'not linked', 'levels', 'valves'],
 quick: ['Open **All values** to see every reading with its source and its age.', 'Look for amber and red. The line says stale, or why the reading is bad.', 'Press **not linked** to see which places of the app have no tag.', 'Give them one under Tags of [[modbus]].'],
-inputs: [], outputs: ['A line of the list~Name, value, tag and seconds since it came. Form data has no tags.', 'n not linked ▸~Shows or hides the places without a tag.', 'Levels~Separator, surge tank and gauge tank with their valves. Green is open or running, red is shut.', 'Method and limits~Where each value comes from, as it is printed in the report.'],
+inputs: [], outputs: ['A line of the list~Name, value, tag and seconds since it came. Form data has no tags.', 'n not linked ▸~Shows or hides the places without a tag.', 'Levels, when one is linked~Separator, surge tank and gauge tank with their valves. Green is open or running, red is shut.', 'Method and limits~Where each value comes from, as it is printed in the report.'],
 verdicts: [], method: ['Every value is turned into the unit chosen in the header. The tag keeps its own unit on the set-up page.'],
-limits: ['A tag without a link is not in this list. The Viewer shows all of them.'],
+limits: ['Calculated values and tags without a link stand at the end of the list. The report leaves them out.'],
 example: { title: 'The demo device', noLoad: true, setup: ['Modbus data with the **Demo device**.'], result: ['“0 not linked”: every place has a tag. WHP comes from the tag WHP, the bottom-hole pressure from BHP_GAUGE.'], check: READ },
 problems: ['A value is right on the PLC and wrong here~Compare the raw number with Test read under Tags.', 'bad, unit mismatch~The unit of the tag does not belong to that place. Correct one of them.'],
 related: ['modbus:tags', 'wellos:live'] },

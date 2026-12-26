@@ -337,7 +337,8 @@ module.exports = [
         const c = M.wellos.controller(); c.setSource('modbus');
         await pump(a, 3);
         // 5.6.3: the full-screen Viewer button (Modbus data with configured tags) is new — compared without it
-        out.kpis = a.el('wos_kpis').innerHTML; out.head = noMenu(a.el('wos_head').innerHTML).replace(/\d\d:\d\d:\d\d/g, '').replace(/<button[^>]*data-act="viewer"[^>]*>[^<]*<\/button>/, '');
+        out.kpis = a.el('wos_kpis').innerHTML.replace(/<div class="kpi [^"]*rp-skip" title="WHT">.*?<\/div><\/div>/, '');      // 6.6: the tile of the wellhead temperature, on the page only
+        out.head = noMenu(a.el('wos_head').innerHTML).replace(/\d\d:\d\d:\d\d/g, '').replace(/<button[^>]*data-act="viewer"[^>]*>[^<]*<\/button>/, '');
         a.click(a.find('[data-act="logstart"]')); await pump(a, 2);
         out.csv = c.csvText().split('\r\n')[0];
         a.click(a.find('[data-act="logstop"]'));

@@ -778,7 +778,7 @@ function popApply(S) {
     return true;
 }
 function palHtml() {
-    return '<div class="wosv-pal" role="dialog" aria-modal="false" aria-labelledby="wosv_pal_t"><div class="wosv-popt" id="wosv_pal_t">Add a module</div>' +
+    return '<div class="wosv-pal" role="dialog" aria-modal="false" aria-labelledby="wosv_pal_t"><div class="wosv-popt" id="wosv_pal_t">Add a tile</div>' +
         TYPE_ORDER.map(function (k) { return '<button type="button" class="wosv-btn wosv-palb" data-wosv="addt" data-type="' + k + '"><b>' + esc(TYPES[k].n) + '</b><span>' + esc(TYPES[k].d) + '</span></button>'; }).join('') +
         '<div class="wosv-popb"><button type="button" class="wosv-btn" data-wosv="palx">Close</button></div></div>';
 }

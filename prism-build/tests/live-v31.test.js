@@ -227,7 +227,7 @@ module.exports = [
       assert.ok(C.logger.rows.length >= 3, 'logging rows: ' + C.logger.rows.length);
       app.click(act('logstop'));
       const d0 = app.downloads.length; app.click(act('logcsv')); assert.strictEqual(app.downloads.length, d0 + 1, 'CSV download');
-      app.click(act('logclear')); assert.strictEqual(C.logger.rows.length, 0);
+      app.click(act('logclear')); app.click(act('logclear')); assert.strictEqual(C.logger.rows.length, 0);      // 6.6: the first press asks
       app.flush(2000);
       app.click(act('ackall')); const a = act('ack'); if (a) app.click(a);
       app.flush(60000);

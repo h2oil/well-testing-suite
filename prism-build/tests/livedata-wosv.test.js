@@ -282,7 +282,7 @@ module.exports = [
       let c = await openWellos(app, 'form');
       LIVE.forEach((k) => { assert.ok(!chip(k), 'no ' + k + ' chip in Form data'); assert.ok(tick(k) && tick(k).hidden, k + ' trend tick hidden in Form data'); });
       assert.ok(/\.wos-tsel label\[hidden\]\{display:none\}/.test(W.document.getElementById('wts-wellos-css').textContent), 'hidden wins over the label display:inline-flex');
-      deq(assert, Array.from(app.el('wos_chips').querySelectorAll('[data-var]')).map((e) => e.getAttribute('data-var')), legacy, 'Form data chips = the 5.6.2 list');
+      deq(assert, Array.from(app.el('wos_chips').querySelectorAll('[data-var]')).map((e) => e.getAttribute('data-var')).sort(), legacy.slice().sort(), 'Form data chips = the 5.6.2 list (6.6: groups with one name stand together)');
       assert.ok(!/not in the form model[^]*Annulus/.test(app.el('wos_chips').textContent), 'no "not in the form model" ANNP chip');
       // Modbus data with the demo configuration (none of them linked)
       M.saveConfig(M.demoConfig()); c.setSource('modbus'); await pump(app, 2);

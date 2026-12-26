@@ -36,7 +36,7 @@ const CAPS = {
   '48-calc-help-t-start.js': 15.8, '48-calc-help-t-metering.js': 29.8, '48-calc-help-t-process.js': 5.35, '48-calc-help-t-wells.js': 6.65, '48-calc-help-t-wts.js': 51.9, '48-calc-help-t-schematic.js': 57.7, '48-calc-help-t-prism.js': 151.3,
   '48-calc-help-t-gaslift.js': 13.5, '48-calc-help-t-gasdeliv.js': 7, '48-calc-help-t-oilipr.js': 5.95,
   '48-calc-help-t-buildup.js': 31,
-  '48-calc-help-t-modbus.js': 31.2, '48-calc-help-t-wellos.js': 22.9, '48-calc-help-t-historian.js': 14.7,
+  '48-calc-help-t-modbus.js': 31.6, '48-calc-help-t-wellos.js': 23.1, '48-calc-help-t-historian.js': 14.7,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
 // per-file cap rises by about 5 %; welltest (+4 kB) and simcourse (+1 kB) also carry the v3.3.1 DS-101 / T-202 content. The caps
@@ -226,8 +226,8 @@ const CAPS = {
 // 6.5, lane E2 (docs/UI-PLAN.md 6.2; the same rule): Build-up Surveillance in seven topics, one per tab and one for limits and settings (new file t-buildup, 31 kB); its guide left production
 // (55.7 → 48.6 kB). Guide 35.1 KiB. SUM_CAP 742.6 → 766.6 kB, GZIP_CAP 254.7 → 262.9 kB. Together with the other lanes the lead adds the differences.
 // 6.6, lane V (docs/UI-PLAN.md 6.3; the same rule): live data in topics: Modbus 8 (seven tabs and the template box), Mini WellOS 7 (six tabs and the Viewer), Historian 4. Three new
-// files (31.2, 22.9 and 14.7 kB), the old file of the three (21.69 kB) is gone. SUM_CAP 781.1 -> 827.9 kB (measured 827,851), GZIP_CAP 267.7 -> 283.3 kB. Together with the other lanes the lead adds the differences.
-const SUM_CAP = 827.9 * KB, GZIP_CAP = 283.3 * KB;
+// files (31.6, 23.1 and 14.7 kB), the old file of the three (21.69 kB) is gone. SUM_CAP 781.1 -> 828.5 kB (measured 828,397), GZIP_CAP 267.7 -> 283.4 kB (after the repair of the lane). Together with the other lanes the lead adds the differences.
+const SUM_CAP = 828.5 * KB, GZIP_CAP = 283.4 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 6.4: modules whose topics belong to their tabs. tests/help-topics.test.js opens every tab of them and checks labels, fields, bold words, marks and examples; here they
 // are read as texts only (their page opens empty, without the fields).

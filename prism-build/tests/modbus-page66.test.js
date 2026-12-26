@@ -54,7 +54,7 @@ module.exports = [
       app.change(e, ''); assert.strictEqual(e.value, '1000', 'the default stands in the field');
       app.click('wts_t_modbus_alarms'); const d = field(app, 'tag', 'deadband', 2), d0 = C.config().tags[2].deadband; app.change(d, '-3'); assert.strictEqual(d.value, String(d0)); assert.strictEqual(C.config().tags[2].deadband, d0);
       const t = C.config().tags.findIndex((x) => x.type !== 'bool'), id = C.config().tags[t].id, f = (n) => app.findAll('[data-f="alarm.' + n + '"]').find((x) => x.getAttribute('data-id') === id);
-      app.change(f('hi'), '10'); app.change(f('hihi'), '5'); assert.match(txt(app, '#mbc_tagerr'), /LOLO ≤ LO < HI ≤ HIHI/); assert.match(app.find('#wts_t_modbus_tags').textContent, /⚠/);
+      app.change(f('hi'), '10'); app.change(f('hihi'), '5'); assert.match(txt(app, '#mbc_tagerr'), /LOLO ≤ LO < HI ≤ HIHI/); assert.match(app.find('#wts_t_modbus_alarms').textContent, /⚠/); assert.ok(!/⚠/.test(app.find('#wts_t_modbus_tags').textContent), 'the mark stands on the tab with the limits');
       app.change(f('hihi'), ''); assert.strictEqual(txt(app, '#mbc_tagerr'), ''); assert.strictEqual(C.config().tags[t].alarm.hihi, null);
     },
   },

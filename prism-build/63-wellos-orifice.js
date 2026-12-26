@@ -87,15 +87,15 @@ function cardHtml() {
         fld('wos_orf_sg', 'Gas SG (air = 1)', en.sg, ' min="0" placeholder="0.65"') +
         fld('wos_orf_pa', 'Atmospheric pressure (psia)', en.patm_psia, ' min="0" placeholder="site setting"') +
         '</div><div class="wos-beta rp-skip" data-beta="wos_orf_d"></div><div style="font-size:12px;color:var(--text2)">Flange taps (fixed)</div>' +
-        '<div class="btn-row" style="align-items:center"><button type="button" class="wts-b" data-act="orf-save" title="Applies from now; the total starts again">Save orifice entry</button><button type="button" class="wts-b" data-act="orf-reset">Reset gas total</button><span class="wos-wait rp-skip" data-for="wos_orf_d wos_orf_D wos_orf_sg wos_orf_pa"></span></div>' +
+        '<div class="btn-row" style="align-items:center"><button type="button" class="wts-b" data-act="orf-save" title="Applies from now; the total starts again">Save orifice entry</button><button type="button" class="wts-b" data-act="orf-reset">Reset gas total</button><span class="wos-wait rp-skip" data-for="wos_orf_d wos_orf_D wos_orf_sg wos_orf_pa"></span></div><div class="wos-now rp-skip" data-now="orf"></div>' +
         unitRow() +
         '<div class="wos-msg" id="wos_orf_msg"></div></div><div class="wos-mr"><div id="wos_orf_res"></div><button type="button" class="wts-b rp-skip" data-act="editmeter" data-wts-pane="live">Edit the orifice entry ▸</button></div></div>' +
-        '<div data-wts-pane="meter" style="font-size:12px;color:var(--text2);margin-top:2px;line-height:1.4"><div><b>Notes</b> Surge tank gas rate by the app’s AGA-3 engine — the same path as the low gas skid (flange taps, k 1.3, viscosity 0.011 cP, ideal SG with Sutton + DAK) — from the linked STD (differential, inH2O), STP (static pressure, psig) and STT (temperature) with the bore, pipe ID and SG entered here (SG 0.65 when empty). Base conditions follow the standard conditions in the Units menu; the atmosphere is the value entered, else the site setting, else 14.696 psia. A beta outside 0.10–0.75 is outside the AGA-3 range: the rate is shown with ⚠. STP and STT are read from the device of the STD tag (another device only with ⚠, never the simulator). An entry applies from the time it is saved and restarts the cumulative (also on a well switch: the total is kept per device, for the entry in force); earlier rates are not recalculated. Save with every field empty to remove the entry. The rate also fills the Tank gas KPI and, when the gas and oil rates are linked too, the total GOR. Kept per well in project files. Screening estimate — not a custody-transfer measurement.</div></div></div>';
+        '<section class="wts-fold wos-mnote" data-wts-pane="meter"><button type="button" class="wts-fold-b"><span class="wts-fold-t">Method and limits</span><span class="wts-fold-v"></span></button><div class="wts-fold-p" style="font-size:12px;color:var(--text2);line-height:1.4"><div><b>Notes</b> Surge tank gas rate by the app’s AGA-3 engine — the same path as the low gas skid (flange taps, k 1.3, viscosity 0.011 cP, ideal SG with Sutton + DAK) — from the linked STD (differential, inH2O), STP (static pressure, psig) and STT (temperature) with the bore, pipe ID and SG entered here (SG 0.65 when empty). Base conditions follow the standard conditions in the Units menu; the atmosphere is the value entered, else the site setting, else 14.696 psia. A beta outside 0.10–0.75 is outside the AGA-3 range: the rate is shown with ⚠. STP and STT are read from the device of the STD tag (another device only with ⚠, never the simulator). An entry applies from the time it is saved and restarts the cumulative (also on a well switch: the total is kept per device, for the entry in force); earlier rates are not recalculated. Save with every field empty to remove the entry. The rate also fills the Tank gas KPI and, when the gas and oil rates are linked too, the total GOR. Kept per well in project files. Screening estimate — not a custody-transfer measurement.</div></div></section></div>';
 }
 function row(lab, v) { return '<div class="rrow"><span class="rl">' + esc(lab) + '</span><span class="rv">' + esc(v) + '</span></div>'; }
 function resHtml(S) {
     var w = view(S); if (!w) return '';
-    if (!w.linked) return '<div style="color:var(--orange,#d29922);font-size:12px">⚠ The surge tank differential (STD) is not linked to a tag — apply the Surge tank template on the Modbus page (Templates…) or link the STD tag to “Surge tank differential (STD)”.</div>';
+    if (!w.linked) return '<div style="color:var(--orange,#d29922);font-size:12px">⚠ The surge tank differential (STD) is not linked to a tag — apply the Surge tank template on the Modbus page (+ Add, From a template…) or link the STD tag to “Surge tank differential (STD)”.</div>';
     if (!w.entry) return '<div style="color:var(--orange,#d29922);font-size:12px">⚠ Enter the orifice bore and the meter run / pipe ID, then Save, to get the surge tank gas rate.</div>';
     var r = w.r || {}, en = w.entry, cm = w.cum, lines = [];
     var tg = function (k) { return r.tags && r.tags[k] ? ' (' + r.tags[k] + ')' : ''; };
@@ -116,8 +116,9 @@ function resHtml(S) {
 }
 var IDS = { wos_orf_d: 'lengthSmall', wos_orf_D: 'lengthSmall', wos_orf_pa: 'pressureBase' }, lastRes = '', mountSig = '';
 function entrySig() { var o = O(); return o ? JSON.stringify(o.get()) : ''; }
+function noteFold(w) { var K = G.WTS_ui, e = w.querySelector('.wos-mnote'); if (K && K.fold && e) K.fold(e, { key: 'wos_mnote', sum: function () { return 'AGA-3, base conditions, totals'; } }); }
 function fill(w) {
-    w.innerHTML = cardHtml(); mountSig = entrySig(); lastRes = '';
+    w.innerHTML = cardHtml(); noteFold(w); mountSig = entrySig(); lastRes = '';
     var U = G.WTS_units; if (U && typeof U.tagInput === 'function') Object.keys(IDS).forEach(function (id) { try { U.tagInput(id, IDS[id]); } catch (e) {} });
 }
 function mount(root) {
@@ -197,7 +198,7 @@ function viewerTiles(S) {
 
 G.WTS_wellosExt = G.WTS_wellosExt || {};
 G.WTS_wellosExt.orifice = {
-    unitRow: unitRow, pickUnit: pickUnit, wanted: wanted, view: view, mount: mount, unmount: unmount, render: render, onAct: onAct, csvCols: csvCols, viewerTiles: viewerTiles,
+    noteFold: noteFold, unitRow: unitRow, pickUnit: pickUnit, wanted: wanted, view: view, mount: mount, unmount: unmount, render: render, onAct: onAct, csvCols: csvCols, viewerTiles: viewerTiles,
     resHtml: resHtml, _reset: function () { lastRes = ''; }
 };
 })();
