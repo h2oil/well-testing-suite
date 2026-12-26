@@ -98,7 +98,8 @@
         }
         if (a >= 1000) return (v < 0 ? '-' : '') + thousands(String(Math.round(a)));
         if (v === Math.round(v)) return String(v);
-        return v.toPrecision(sig);
+        var s = v.toPrecision(sig);
+        return s.indexOf('e') < 0 ? s : (v < 0 ? '-' : '') + thousands(String(Math.round(a)));      // 999.7 is 1,000, not 1.00e+3
     }
     function fmtFixed(v, d) { return isNum(v) ? v.toFixed(d) : '—'; }
     function fmtSigned(v, d) { return isNum(v) ? ((v > 0 ? '+' : '') + v.toFixed(d)) : '—'; }
@@ -2268,7 +2269,8 @@
         }
         periods.forEach(function (pr) { if (isNum(pr.t0)) tmin = Math.min(tmin, pr.t0); });
         if (!(tmax > tmin)) { tmax = tmin + 1; }
-        if (!(pmax > pmin)) { pmax = (isNum(pmax) ? pmax : 1) + 1; pmin = pmax - 2; }
+        var hasP = isNum(pmax);      // a record of rates alone has no pressure axis
+        if (!(pmax > pmin)) { pmax = (hasP ? pmax : 1) + 1; pmin = pmax - 2; }
         var pp = 0.06 * (pmax - pmin); pmin -= pp; pmax += pp;
         if (!(qmax > qmin)) qmax = qmin + 1;
         var toX = function (v) { return plot.x + (v - tmin) / (tmax - tmin) * plot.w; };
@@ -2296,7 +2298,7 @@
         });
         ctx.fillText('t (hr)', plot.x + plot.w / 2, h - 2);
         ctx.textAlign = 'right';
-        niceTicks(pmin, pmax, 4).forEach(function (v) {
+        if (hasP) niceTicks(pmin, pmax, 4).forEach(function (v) {
             var y = toY(v);
             ctx.beginPath(); ctx.moveTo(plot.x - 4, y); ctx.lineTo(plot.x, y); ctx.stroke();
             ctx.fillText(tickLabel(v), plot.x - 6, y + 3);
@@ -2328,7 +2330,7 @@
             if (first) { ctx.moveTo(toX(t[k2]), toY(p[k2])); first = false; } else ctx.lineTo(toX(t[k2]), toY(p[k2]));
         }
         ctx.stroke();
-        ctx.textAlign = 'left'; ctx.fillStyle = C.p; ctx.fillText('p (psia)', plot.x + 4, plot.y + plot.h - 6);
+        ctx.textAlign = 'left'; ctx.fillStyle = C.p; if (hasP) ctx.fillText('p (psia)', plot.x + 4, plot.y + plot.h - 6);
         if (q) { ctx.fillStyle = C.q; ctx.textAlign = 'right'; ctx.fillText('q (' + (getWell().fluid === 'gas' ? 'Mscf/d' : 'STB/d') + ')', plot.x + plot.w - 4, plot.y + plot.h - 6); }
         return { toX: toX, fromX: fromX, plot: plot, tmin: tmin, tmax: tmax };
     }

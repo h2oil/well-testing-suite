@@ -208,4 +208,10 @@ module.exports = [
     const rep = () => String(W.PRiSM_buildReportHTML(app.toWin({}))).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), full = rep(); assert.match(full, /Leak-off type Type pressure-dependent leak-off \(pdl\)/); assert.match(full, /Leak-off model Preset Falloff only/);
     const d = W.PRiSM_state.dfit; d.report = d.report || app.toWin({}); d.report.groups = app.toWin(Object.assign({}, d.report.groups, { 'dfit-lk': false, 'dfit-classify': false })); const less = rep(); assert.doesNotMatch(less, /Leak-off model Preset/); assert.doesNotMatch(less, /Leak-off type Type/);
   } },
+  { name: 'PF18 rate data without pressures: the picture of the record has no pressure axis, and with pressures it has one; a value that rounds up to a thousand is written 1,000', wp: WP, integration: true, timeoutMs: 120000, async run(app, assert) {
+    const W = app.win, words = () => { const c = app.document.createElement('canvas'); c.width = 480; c.height = 240; app.document.body.appendChild(c); assert.ok(el(app, 'prism_record_canvas'), 'the chart of What was read'); W.PRiSM_recordChart(c, 480, 240); return (c._log || []).filter((e) => e.op === 'fillText').map((e) => String(e.args[0])); };
+    const f = await decline(app); W.PRiSM_showView(1, 'load'); app.flush(200); const a = words(); assert.ok(a.some((t) => /^q \(STB\/d\)/.test(t)), a.join(' ')); assert.ok(!a.some((t) => /psia/.test(t)), 'no pressure axis: ' + a.join(' ')); assert.ok(!a.includes('2') || !a.includes('0.5'), a.join(' '));
+    assert.ok(Math.round(W.PRiSM_state.lastFit.params.qi) === 1000 && W.PRiSM_state.lastFit.params.qi !== 1000 && f, String(W.PRiSM_state.lastFit.params.qi)); const r = txt(el(app, 'prism_rail')); assert.match(r, /1,000/); assert.doesNotMatch(r, /\de[+-]?3/, r);
+    await decline(app, { p: true }); W.PRiSM_showView(1, 'load'); app.flush(200); assert.ok(words().some((t) => /^p \(psia\)/.test(t)));
+  } },
 ];
