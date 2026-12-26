@@ -5286,7 +5286,7 @@
         html.push('<div style="margin-bottom:10px; padding:10px; background:' + T.panel + '; border-left:3px solid ' + T.blue + '; border-radius:4px; font-size:12px; color:' + T.text2 + '; line-height:1.55;">'
               +     'Finds the astronomical tide in offshore gauge pressures, fits amplitude and phase by least squares, '
               +     'and can replace the pressures with the tide-cleaned record. The M2 amplitude also gives an in-situ estimate of '
-              +     'total compressibility c<sub>t</sub>. Works best on long, steady records (observation gauges, late buildups); '
+              +     'total compressibility c<sub>t</sub>. Works best on long, steady records (observation gauges, late build-ups); '
               +     'the drift is removed with a straight line.'
               +   '</div>');
 
@@ -7964,6 +7964,8 @@ function _dsOnProject(e) {
 }
 if (_hasWin && typeof G.addEventListener === 'function') {
     try { G.addEventListener('prism:dataset-loaded', _dsOnCommit); } catch (e) { /* none */ }
+    // Clear: the record is not there again after a reload (6.4); its Undo commits it, and so stores it, again
+    try { G.addEventListener('prism:dataset-cleared', function () { _dsPending = null; if (_dsPhase === 'done') { _dsBanner = null; _dsForget(); } }); } catch (e) { /* none */ }
 }
 if (_hasDoc && typeof document.addEventListener === 'function') {
     try {
@@ -10822,7 +10824,7 @@ _registerPanel(6, {
         container.innerHTML =
             '<div style="max-width:100%; box-sizing:border-box;">' +
                 (sources.length < 2
-                    ? '<div style="font-size:12px; color:var(--text3, #6e7681); margin-bottom:6px;">Load a second gauge or analysis dataset (Tab 1) to compare it with the current data.</div>'
+                    ? '<div style="font-size:12px; color:var(--text3, #6e7681); margin-bottom:6px;">Load a second gauge or analysis dataset (Data, Gauges &amp; events) to compare it with the current data.</div>'
                     : '') +
                 '<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">' +
                     '<label style="flex:1 1 150px; min-width:0; font-size:12px; color:var(--text2, #8b949e); display:flex; gap:6px; align-items:center;">A ' +

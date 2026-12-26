@@ -2,7 +2,7 @@
 // Round 6, first in the FILES list. No CSS in here: the rules stand at the end of the main style sheet of the host page (UI63:START … END).
 //
 //   WTS_ui        strip · committed · settle · refuse · stale · staleWhy · answers · layout · bar · text · menu · rows · closeMenus · more ·
-//                 seg · slide · fold · room · refit · note · clear · done · say · take · num · asSet · markOnPress
+//                 seg · slide · fold · room · refit · note · clear · done · ask · say · take · num · asSet · markOnPress
 //   WTS_panes     tabs and their panes (root, options); .register .changed .reveal .list .open
 //   WTS_sidebar   the left menu shown or hidden: hide show pop hold state (needs #navHideBtn and #navOpenBtn in the page)
 //   WTS_header    items page rows only table saveState (the mark in Save) openUnits hint
@@ -255,6 +255,15 @@
       t.__again = false; t.select(); var v = shown(t); setTimeout(function () { if (D.activeElement === t && shown(t) === v) t.select(); }, 0);
     });
   }
+  // the width in which a cell shows its name and its whole number: [needs, is cut now]
+  var PEN = null;
+  function cellNeeds(c) {
+    var f = [].filter.call(c.matches('.fg-item') ? [c] : c.querySelectorAll('.fg-item'), function (x) { return x.offsetWidth && !x.classList.contains('wts-pane-off'); })[0], i = f && inp(f), l, w, t; if (!i || !i.offsetWidth) return [0, false];
+    l = f.querySelector('label'); PEN = PEN || D.createElement('canvas').getContext('2d'); w = cs(i); PEN.font = w.fontWeight + ' ' + w.fontSize + ' ' + w.fontFamily; t = i.tagName === 'SELECT' ? (i.options[i.selectedIndex] || {}).text || '' : shown(i);
+    t = PEN.measureText(t).width + (parseFloat(w.paddingLeft) || 0) + (parseFloat(w.paddingRight) || 0) + 2; w = l ? l.scrollWidth - l.clientWidth : 0;
+    l = f.scrollWidth - f.clientWidth; l = l > 0 ? l + (parseFloat(cs(f).paddingRight) || 0) : 0;      // what stands out of the cell now
+    return [Math.ceil(f.offsetWidth + l + w + Math.max(t, 54) - i.offsetWidth) + 2, w > 1 || t > i.offsetWidth + 1];      // 54 = the smallest field in that line (style sheet)
+  }
   function STRIP(el, o) {
     o = o || {}; var S = { el: el, together: !!o.together, all: false, was: [] }, keys = o.keys || [], open = null, wait = [], busy = false;           // open = the entry under the cursor, wait = [{el, v, memo}] with the value that is set
     function cellOf(t) { return t.closest('.fg-item'); }
@@ -270,7 +279,15 @@
       var m = MAIN(), short = keys.length && (m.getAttribute('data-w') === 's' || m.getAttribute('data-h') === 'min'); el.classList.toggle('is-short', !!short); el.classList.toggle('is-all', S.all); var n = 0;
       [].forEach.call(el.children, function (c) { if (c === btn || c.classList.contains('card-title') || c.classList.contains('is-open')) return; if (!c.hidden) n++; mark(c, 'strip', short && !S.all && !c.classList.contains('is-key')); });
       var per = Math.max(3, Math.floor((el.clientWidth || 1000) / (mq('(pointer:coarse)') ? 112 : 99))), rows = Math.ceil(n / per); el.style.setProperty('--wts-cols', Math.ceil(n / rows));
-      btn.textContent = S.all ? 'Fewer values ▴' : 'All ' + n + ' values ▾'; btn.setAttribute('aria-expanded', S.all ? 'true' : 'false');
+      btn.textContent = S.all ? 'Fewer values ▴' : 'All ' + n + ' values ▾'; btn.setAttribute('aria-expanded', S.all ? 'true' : 'false'); btn.removeAttribute('aria-label');
+      // a phone held sideways has one line. Where a name or a number would be cut, the button gives its words away, then each cell gets the width it needs, and
+      // the last cells go (they stand among all values) until the rest fits
+      [].forEach.call(el.children, function (c) { css(c, 'flex', null); });
+      if (short && !S.all && m.getAttribute('data-h') === 'min') {
+        var row = [].filter.call(el.children, function (c) { return c.classList.contains('is-key') && !c.hidden && c.offsetWidth; }), cut = function () { return row.some(function (c) { return cellNeeds(c)[1]; }); }, sum = function () { return need.reduce(function (a, x) { return a + x; }, btn.offsetWidth + 2); }, need;
+        if (cut()) { btn.textContent = 'All ' + n + ' ▾'; btn.setAttribute('aria-label', 'All ' + n + ' values'); }
+        if (cut()) { need = row.map(function (c) { return cellNeeds(c)[0]; }); while (row.length > 1 && sum() > el.clientWidth) { mark(row.pop(), 'strip', true); need.pop(); } row.forEach(function (c, i) { css(c, 'flex', '1 1 ' + need[i] + 'px'); }); }
+      }
       el.classList.remove('is-tight'); if ([].some.call(el.querySelectorAll('.fg-item'), function (c) { var l = c.querySelector('label'); return c.offsetWidth && l && l.scrollWidth > l.clientWidth + 1; })) el.classList.add('is-tight');       // no room for the ▾ behind the unit
     };
     btn.addEventListener('click', function () { S.all = !S.all; LAYOUT(); });
@@ -324,8 +341,10 @@
     // An unfinished entry goes no further than this: autosave and units layer have heard it (they listen further up), the page has not. The autosave asks WTS_ui.committed(el) and keeps the value that is set.
     function quietly(t) { return !!o.together && !mine && !busy && t.matches('input,select') && !base(t); }                  // nobody typed here: a button of the page, an example, a jump from another page or the autosave wrote it. It counts at once, and the event goes on its way
     el.addEventListener('input', function (e) { if (quietly(e.target)) return; if (e.target.matches('input,select')) { if (!mine) { [].forEach.call(el.querySelectorAll('.is-set'), function (c) { c.classList.remove('is-set'); c.removeAttribute('data-say'); }); paint(e.target); } } e.stopPropagation(); }, true);
+    // on a phone held sideways a longer number may need more room than its cell has: the line is shared out again once
+    var again = 0; S.again = function () { if (MAIN() && MAIN().getAttribute('data-h') === 'min' && !again && G.requestAnimationFrame) again = G.requestAnimationFrame(function () { again = 0; if (here(el)) S.layout(); }); };
     el.addEventListener('change', function (e) {
-      var t = e.target; if (!t.matches('input,select')) return;
+      var t = e.target; if (!t.matches('input,select')) return; S.again();
       if (quietly(t)) { if (o.onSet) o.onSet([{ key: k(t), el: t, from: null, to: shown(t), auto: false }]); return; }
       if (o.together) { e.stopPropagation(); if (busy || mine) return; S.bad = false; paint(t); if (o.derive) o.derive(k(t), S); return; }
       open = grab(t); look(t, 'set');
@@ -350,8 +369,9 @@
   if (HAS) D.addEventListener('wts:unit-system-changed', function () { STRIPS.forEach(function (s) { if (here(s.el)) s.units(); }); });
   function committed(el) { for (var i = 0; i < STRIPS.length; i++) { var c = STRIPS[i].el.contains(el) && STRIPS[i].committed(el); if (c) return c; } return null; }
   function asSet(fn) { return STRIPS.filter(function (s) { return s.together && here(s.el) && s.waiting().length; }).reduce(function (f, s) { return function () { return s.asSet(f); }; }, fn)(); }      // a calculation that did not come from the strip
-  // leave: true = the page or the well is left (said to the help panel first: an example it put into the fields goes out), 'units' = the unit system changes
-  function settle(leave) { var left = []; if (leave === true && D && D.dispatchEvent && G.CustomEvent) D.dispatchEvent(new G.CustomEvent('wts:page-leave')); STRIPS.forEach(function (s) { if (!here(s.el)) return; s.settle(); if (leave && s.together && s.waiting().length) left = left.concat(s.back()); }); return left.length ? 'Not set: ' + left.join(', ') : null; }      // the caller shows the sentence with done() when the new page or unit stands (a page change clears an older message)
+  // leave: true = the page or the well is left (said to the help panel first: an example it put into the fields goes out; a page adds to detail.left what was typed there
+  // and never counted, as the line of the schematic does), 'units' = the unit system changes
+  function settle(leave) { var left = [], ev; if (leave === true && D && D.dispatchEvent && G.CustomEvent) { ev = new G.CustomEvent('wts:page-leave', { detail: { left: [] } }); D.dispatchEvent(ev); left = left.concat((ev.detail && ev.detail.left) || []); } STRIPS.forEach(function (s) { if (!here(s.el)) return; s.settle(); if (leave && s.together && s.waiting().length) left = left.concat(s.back()); }); return left.length ? 'Not set: ' + left.join(', ') : null; }      // the caller shows the sentence with done() when the new page or unit stands (a page change clears an older message)
 
   // ── answers ──────────────────────────────────────────────────────────
   function ANSWERS(host, list, onPick) {                // list: [{label, value, st:'ok'|'warn'|'bad'|null, open, title, old}]
@@ -372,12 +392,32 @@
 
   // ── messages ─────────────────────────────────────────────────────────
   function SAY(text) { if (!HAS || !D.body) return; var e = $('wts_say'); if (!e) { e = mk('div', 'wts-vh'); e.id = 'wts_say'; e.setAttribute('role', 'status'); D.body.appendChild(e); } e.textContent = ''; e.textContent = text; }
-  function DONE(text, o) {                              // done, can be undone: in the status line of the module, else a layer at the lower left of the working area; never moves the page
-    o = o || {}; if (!HAS) return; var old = D.querySelector('.wts-msg'); if (old && old.remove) old.remove(); if (!text) return; SAY(text);
-    var line = D.querySelector('#pgBody .wts-status:not(.wts-pane-off)'), m = mk('div', 'wts-msg rp-skip', '<span></span>'); m.firstChild.textContent = text; m.firstChild.title = text; m.setAttribute('data-rp-nosnap', '');
+  // Done, can be undone. One message at a time. A status line that writes its own messages takes it over (line.__say); in another one it stands while it fits there
+  // whole: a reading that has no room beside it goes out of sight as a whole (CSS), never in the middle of a number. Without such a line, or without room in it, it is a
+  // box over the lower left of the working area, above all that lies at the lower edge there. It never moves the page.
+  function lineNow() { var l = D.querySelector('#pgBody .wts-status:not(.wts-pane-off)'); return l && l.getClientRects && l.getClientRects().length && !l.closest('.wts-pane-off') ? l : null; }
+  function DONE(text, o) {
+    o = o || {}; if (!HAS) return; var old = D.querySelector('.wts-msg'), line = lineNow(); if (old && old.remove) old.remove(); if (line && line.__say && line.__say(text || null, o) !== false) return; if (!text) return; SAY(text);
+    var m = mk('div', 'wts-msg rp-skip', '<span></span>'); m.firstChild.textContent = text; m.firstChild.title = text; m.setAttribute('data-rp-nosnap', '');
     function b(t, f, l) { var x = mk('button', '', t); x.type = 'button'; if (l) x.setAttribute('aria-label', l); x.addEventListener('click', function () { m.remove(); if (f) f(); }); m.appendChild(x); }
-    if (o.undo) b('Undo', o.undo); b('×', null, 'Close'); if (line && line.getClientRects().length && !line.closest('.wts-pane-off')) line.appendChild(m); else { m.classList.add('wts-layer'); (D.querySelector('.main') || D.body).appendChild(m); }
+    if (o.undo) b('Undo', o.undo); b('×', null, 'Close'); SEAT(m);
   }
+  function SEAT(m) {                                   // also after a change of the window or of the tab: the message leaves a line that is closed or has no room for it any more
+    var l = m.classList.contains('wts-layer') ? null : lineNow();
+    if (l) { if (m.parentNode !== l) l.appendChild(m); var s = m.firstChild, a = l.getBoundingClientRect(), r = m.getBoundingClientRect(); if (!(s.scrollWidth > s.clientWidth + 1 || l.scrollWidth > l.clientWidth + 1 || r.top > a.bottom - 6)) return; }
+    if (!m.classList.contains('wts-layer')) { m.classList.add('wts-layer'); (MAIN() || D.body).appendChild(m); } FLOAT(m);
+  }
+  function FLOAT(m) {                                  // what lies at the lower edge: the help sheet, the results of a narrow page (data-wts-low), the status line
+    var b = $('pgBody'), M = MAIN(); if (!M || !b) return; var y = M.getBoundingClientRect().bottom, edge = y - (parseFloat(cs(b).paddingBottom) || 0) - 20, low = y;
+    [].filter.call(D.querySelectorAll('.help-dock.is-sheet,[data-wts-low],#pgBody .wts-status'), function (e) { return e.getClientRects().length && !e.closest('.wts-pane-off'); }).map(function (e) { return e.getBoundingClientRect(); })
+      .sort(function (p, q) { return q.bottom - p.bottom; }).forEach(function (r) { if (r.height && r.bottom > edge && r.top < low) low = r.top; });
+    css(m, 'bottom', null); if (low >= y) return; css(m, 'bottom', '0px'); css(m, 'bottom', Math.round(m.getBoundingClientRect().bottom - low + 8) + 'px');
+  }
+  // A button that takes work away asks first: the first press writes the question into the button (true = asked just now, nothing is done yet), the second one does it.
+  // A press anywhere else, or the focus on another control, takes the question back.
+  var ASKED = null;
+  function UNASK() { var a = ASKED; ASKED = null; if (a) { a.b.textContent = a.was; a.b.classList.remove('is-ask'); } }
+  function ASK(b, text) { var again = ASKED && ASKED.b === b; UNASK(); if (again) return false; ASKED = { b: b, was: b.textContent }; b.textContent = text; b.classList.add('is-ask'); SAY(text); return true; }
   // Web page: the cloud part writes its messages ("Saved to the cloud (version 3).") into a box of its own at the upper right, where the tools of the header stand
   // now, and never takes it away. So they are told where every message stands: a finished action by DONE, a failure in the reminder line; the box itself is not shown.
   function cloudSays() {
@@ -405,7 +445,8 @@
     var w = $('wts_well_host'), bar = $('mobHeader'), more = $('pgMoreBtn'), up = mq('(max-width:768px) and (min-height:481px)'); if (!w || !bar || !more || (w.parentNode === bar) === up) return;
     if (up) bar.appendChild(w); else more.parentNode.insertBefore(w, more); bar.classList.toggle('has-well', up);
   }
-  function LAYOUT() {
+  function LAYOUT() { LAY(); var m = HAS && D.querySelector('.wts-msg'); if (m) SEAT(m); }
+  function LAY() {
     WELLS(); var m = MAIN(), b = $('pgBody'); if (!m || !b) return;
     var w = real(m) ? m.clientWidth : 1200, kw = w >= 1160 ? 'xl' : w >= 1000 ? 'l' : w >= 600 ? 'm' : 's', h = G.innerHeight || 900, kh = h <= 520 ? 'min' : h < 700 ? 'low' : 'ok';
     if (m.getAttribute('data-w') !== kw) { m.setAttribute('data-w', kw); closeMenus(); }
@@ -719,6 +760,7 @@
       MENUS.forEach(function (m) { if (m.isOpen() && !m.panel.contains(t) && !m.btn.contains(t)) m.close(); }); STRIPS.forEach(function (s) { if (here(s.el)) s.outside(t); });
       var am = D.querySelector('.acct-menu'), ab = am && am.parentNode && am.parentNode.querySelector('button[aria-haspopup=menu]'); if (ab && !am.parentNode.contains(t)) ab.click();      // the menu of the account (web page) has no such rule of its own: its button closes it
       if (SIDE.state().pop && !t.closest('#sidebar') && !t.closest('#navOpenBtn') && t.id !== 'sidebarOverlay') SIDE.pop(false);      // on the clear layer the click closes it, or that click would reach the page
+      if (ASKED && !ASKED.b.contains(t)) UNASK();
     }, true);
     D.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return; var m = MENUS.filter(function (x) { return x.isOpen(); })[0]; if (m) { e.preventDefault(); e.stopPropagation(); m.close(); back(m.btn); return; }
@@ -735,10 +777,16 @@
       var li = t.closest('.wts-tabs,.hub-tabs'); if (li && li.__slide && !t.classList.contains('wts-tabs-n')) inList(li, t);
       var sh = D.querySelector('.is-sheet'); if (sh && sh.getClientRects().length && t.closest('#pgBody')) place(t);      // the browser does not always bring a focused control above the sheet
     });
-    D.addEventListener('focusout', function () { if (mq('(pointer:coarse)')) setTimeout(LAYOUT, 0); });      // the screen keyboard goes
+    D.addEventListener('focusout', function (e) {
+      if (mq('(pointer:coarse)')) setTimeout(LAYOUT, 0);      // the screen keyboard goes
+      var t = e.target, st = t && t.closest && t.closest('.wts-status'); if (st) st.scrollTop = 0;      // a reading out of sight that the Tab key had brought up: the line shows its first readings again
+      if (ASKED && ASKED.b === t && e.relatedTarget) UNASK();
+    });
     D.addEventListener('change', function (e) { track(e, true); if (person(e)) HEADER.touch(); }, true);
     D.addEventListener('input', function (e) { if (person(e)) HEADER.touch(); }, true);
-    D.addEventListener('click', function (e) { if (person(e)) HEADER.touch(); }, true);
+    var again = function () { if (D.querySelector('.wts-msg.wts-layer') && G.requestAnimationFrame) G.requestAnimationFrame(function () { var m = D.querySelector('.wts-msg.wts-layer'); if (m) FLOAT(m); }); };      // a press or a key may have opened or closed the results of a narrow page or the help
+    D.addEventListener('click', function (e) { if (person(e)) HEADER.touch(); again(); }, true);
+    D.addEventListener('keyup', again, true);
     D.addEventListener('h2oil:pagechange', function () { TIDY(true); SIDE._page(); if (real(MAIN())) HEADER.hint(); });
     D.addEventListener('wts:unit-system-changed', function () { FOLDS.forEach(function (f) { if (here(f.el)) f.sum(); }); });
     D.addEventListener('wts:ls-write', function (e) { HEADER.wrote(e.detail && e.detail.key); });
@@ -769,7 +817,7 @@
   function start() { HEADER._init(); SIDE._init(); cloudSays(); var m = MAIN(); if (m && m.nodeType === 1 && G.ResizeObserver) new G.ResizeObserver(LAYOUT).observe(m); LAYOUT(); }
 
   G.WTS_panes = PANES; G.WTS_sidebar = SIDE; G.WTS_header = HEADER; G.WTS_takeFrom = TAKEFROM;
-  G.WTS_ui = { strip: STRIP, asSet: asSet, committed: committed, settle: settle, refuse: REFUSE, answers: ANSWERS, stale: STALE, staleWhy: staleWhy, menu: MENU, rows: ROWS, closeMenus: closeMenus, more: moreRows, seg: SEG, bar: BAR, text: TEXT, fold: FOLD, room: room, refit: REFIT, layout: LAYOUT, note: NOTE, done: DONE, clear: CLEAR, say: SAY, take: TAKE, slide: slide, num: num, markOnPress: MARKPRESS,
+  G.WTS_ui = { strip: STRIP, asSet: asSet, committed: committed, settle: settle, refuse: REFUSE, answers: ANSWERS, stale: STALE, staleWhy: staleWhy, menu: MENU, rows: ROWS, closeMenus: closeMenus, more: moreRows, seg: SEG, bar: BAR, text: TEXT, fold: FOLD, room: room, refit: REFIT, layout: LAYOUT, note: NOTE, done: DONE, ask: ASK, clear: CLEAR, say: SAY, take: TAKE, slide: slide, num: num, markOnPress: MARKPRESS,
     count: function () { return { lists: SETS.length, strips: STRIPS.length, folds: FOLDS.length, menus: MENUS.length }; } };      // for the tests: nothing may grow while the app stays open
   if (HAS) start();
 })();

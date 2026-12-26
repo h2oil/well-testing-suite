@@ -14239,7 +14239,7 @@ G.WTS_helpContent.factories.push({ group: 't-prism', routes: ['prism'], build: f
 var DEMO = '**Example** on ① Data, Load & check, then **▶ Analyse**.', ASYNC = { kind: 'manual', reason: 'the fit runs asynchronously: tests/help-prism.test.js presses the buttons and reads the numbers' };
 function ex(title, setup, result) { return { title: title, setup: setup, result: result, check: ASYNC }; }
 function sel(n, s) { return { sel: s, n: n }; }
-function df(id, t, c, n, more) { return { id: id, view: 'desktop', target: t, alt: c, caption: c, setup: [{ action: 'prismDfit' }].concat(n ? [{ action: 'prismStep', args: n }, { scroll: t }] : [], more || []) }; }
+function df(id, t, c, v, more) { return { id: id, view: 'desktop', target: t, alt: c, caption: c, setup: [{ action: 'prismDfit' }].concat(v ? [{ action: 'prismView', args: v }] : [], more || []) }; }   // v = 'step:view'
 
 // ── ① Data ──────────────────────────────────────────────────────────────
 var load = { id: 'load', title: 'Load & check', alias: ['step-1', 'prism'], keywords: ['gauge file', 'import', 'CSV', 'LAS', 'workbook', 'columns', 'units'],
@@ -14249,8 +14249,8 @@ quick: ['Press **Choose file…** and take the gauge file, or open **Paste from 
 'Type the well values in the strip above. A value marked ⚠ typical is not from your well.',
 'Press **▶ Analyse**. It picks the shut-in, draws the line, fits a model and opens the result.'],
 inputs: ['Choose file…~prism_data_file~~~CSV, TXT, LAS or workbook (.xlsx) from the gauge or the data system. Headings with a unit, such as Pressure (psig), save you work.',
-'Example~prism_data_demo~~~Loads a made-up drawdown of 55 points. It replaces your record and your well values. ↶ does not bring the record back: save first.',
-'Clear~prism_data_clear~~~Takes the loaded record away.',
+'Example~prism_data_demo~~~Loads a made-up drawdown of 55 points. It replaces your record and your well values, so with a record of your own it asks for a second press. ↶ brings all of it back.',
+'Clear~prism_data_clear~~~Takes the loaded record away, after a second press. ↶ brings it back with its rates, periods and well values.',
 'Pasted rows~prism_data_paste~~~Paste two or three columns with their headings: time, pressure, rate. Then press Load data.', 'Load data~prism_data_parse~~~Reads the text in the box again.',
 'Detect again~prism_map_reset~~~Reads the columns from the headings again and drops your own choices.',
 'Holds~prism_mapcol_0~~~What the column is. Set columns you do not need to ignore. Pressure must be the downhole gauge: wellhead pressure is not made into bottom-hole pressure here.',
@@ -14360,7 +14360,7 @@ related: ['prism:plot', 'prism:rates', 'prism:design'] };
 
 var stored = { id: 'stored', title: 'Stored data', keywords: ['second gauge', 'datasets', 'prism file'],
 quick: ['**Save working data as gauge** keeps the record you have now under a name.', 'Load the next gauge on **Load & check** and save it too.', '**+ Sample from gauge** makes a smaller set, with its own hours, filter and thinning.', '**Activate** on a set puts it into use. **Diff vs…** shows two gauges against each other.'],
-inputs: ['Save working data as gauge~prism_dsets_add_working~~~Do it before you press Example or load another file.', 'Import .prism~prism_dsets_import~~~Opens a PRiSM file with its records and its analysis.', 'Export .prism~prism_dsets_export~~~A file with records and analysis of PRiSM only. Save in the header keeps the whole project.'],
+inputs: ['Save working data as gauge~prism_dsets_add_working~~~Do it before you load another file: ↶ does not bring back a record that a file replaced.', 'Import .prism~prism_dsets_import~~~Opens a PRiSM file with its records and its analysis.', 'Export .prism~prism_dsets_export~~~A file with records and analysis of PRiSM only. Save in the header keeps the whole project.'],
 outputs: ['Gauge Data~Records as loaded: points, hours, source.', 'Analysis Data~Sets made from a gauge. Only one is in use.'],
 method: ['Two gauges at different depths should differ by the same weight of fluid all the time. A difference that drifts means a gauge problem, or gas and water moving between them.'],
 limits: ['Workbook files are loaded on Load & check first, then saved here.', 'A record too large for the storage of the device has to be loaded again next time.'],
@@ -14839,7 +14839,7 @@ shots: [{ id: 'view', view: 'both', alt: 'PRiSM with the example, step ① Data'
 { id: 'load', view: 'desktop', target: '#prism_load_card', alt: 'Load data card', caption: 'Load data', callouts: [sel(1, '#prism_data_demo')] },
 { id: 'rail', view: 'desktop', target: '#prism_rail', alt: 'Results after Analyse: line and model side by side', caption: 'The results beside the page after ▶ Analyse', setup: [{ action: 'prismAnalyse' }], callouts: [sel(3, '#prism_rail')] },
 { id: 'tools', view: 'desktop', target: 'viewport', alt: 'The drawer behind More', caption: 'More tools', setup: [{ click: '#prism_tools_btn' }, { waitFor: '#prism_tools_drawer' }] },
-df('dfit-tri', '#prism_panel_1_dfit-triage', 'Test triage', 1), df('dfit-board', '#prism_panel_2_dfit-board', 'Closure consensus', 3), df('dfit-aca', '#prism_dfit_cv_dfitAcaLogLog', 'After-closure log-log, step ④', 4),
+df('dfit-tri', '#prism_panel_1_dfit-triage', 'Test triage', '1:dfit-triage'), df('dfit-board', 'viewport', 'Closure: the plot and the methods side by side', '3:dfit-closure'), df('dfit-aca', 'viewport', 'After-closure: the plots of the late pressure and the range of p_i', '4:dfit-aca'),
 df('dfit-plan', '#prism_dfit_design_head', 'DFIT designer (pre-job): the design and its shut-in verdict', 0, [{ click: '#prism_tools_btn' }, { click: '[data-tool="dfit-designer"]' }, { click: '#prism_dfit_design_go' }, { waitFor: '#prism_dfit_design_head' }])],
 topics: [load, strip, well, rates, clean, gauges, stored, periods, plot, line, pick, gas, deconv, compare, fit, hand, models, skin, saved, interp, report, rail, tools, design, inverse, plt, usercurves].concat(RATE, DFIT) } } };
 } });
@@ -35448,7 +35448,8 @@ pipesz: {
         try { res = f(o); } catch (e) { res = { ok: false }; }
         if (!res || res.ok === false) { _status('bu_ai_status', 'bad', 'PRiSM could not open this build-up.'); return; }
         if (typeof G.WTS_nav === 'function') G.WTS_nav('prism');
-        if (typeof G.PRiSM_gotoStep === 'function') { try { G.PRiSM_gotoStep(3); } catch (e) { /* PRiSM decides */ } }
+        // on the plot, whatever small tab was open there last
+        try { if (typeof G.PRiSM_showView === 'function') G.PRiSM_showView(3, 'plot'); else if (typeof G.PRiSM_gotoStep === 'function') G.PRiSM_gotoStep(3); } catch (e) { /* PRiSM decides */ }
     }
     // file 55 carries calibrated expectations for the in-app cases (not the placeholder)
     function _calReady() {
@@ -49799,12 +49800,14 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     return esc(fmtU(v, p[1], p[2] != null && p[2] !== '' ? +p[2] : null, o.field || p[3] === 'imp' ? 'imperial' : o.units));
   }
   function lk(go, lab, cur, sec) { return '<button type="button" class="help-a" data-help-go="' + esc(go) + '"' + (sec ? ' data-help-sec="' + esc(sec) + '"' : '') + (cur ? ' aria-current="true"' : '') + '>' + lab + '</button>'; }
+  // A target is a page, a list or one entry of them: 'choke', 'scenarios', 'task#daily', 'start#units', and a topic as the panel names it: 'prism:models'.
+  function partOf(g, id) { return topicOfKey(g, id) || arr(g && g.parts).filter(x => x && x.id === id)[0]; }
   function linkHTML(target, label, o) {
-    var t = String(target), i = t.indexOf('#'), r = i === -1 ? t : t.slice(0, i), sec = i === -1 ? '' : t.slice(i + 1);
+    var t = String(target), i = t.search(/[#:]/), r = i === -1 ? t : t.slice(0, i), sec = i === -1 ? '' : t.slice(i + 1);
     var lab = label;
     if (!lab) {
-      var en = /^(task|course|start)$/.test(r) && arr(C[r === 'task' ? 'tasks' : r]).filter(x => x.id === (r === 'start' ? startId(sec) : sec))[0];
-      lab = en ? md(en.title, o) : esc(r === 'tasks' ? LT.tasks : /^(glossary|fs|task|course|start)$/.test(r) ? sec || r : titleOf(norm(r)));
+      var en = /^(task|course|start)$/.test(r) ? sec && arr(C[r === 'task' ? 'tasks' : r]).filter(x => x.id === (r === 'start' ? startId(sec) : sec))[0] : sec && partOf(C.guides[norm(r)], sec);
+      lab = en ? md(en.title, o) : esc(sec && /^(glossary|fs|task|course|start)$/.test(r) ? sec : LT[r] || titleOf(norm(r)));
     }
     return lk(r, lab, 0, sec);
   }
@@ -57935,7 +57938,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (pw && po.length) {
             var pt = Math.min.apply(null, po.map(function (p) { return p.top_ft; })), pb = Math.max.apply(null, po.map(function (p) { return p.bot_ft; }));
             if ((_fin(pw.perfTopMd) && Math.abs(pw.perfTopMd - pt) > 1) || (_fin(pw.perfBotMd) && Math.abs(pw.perfBotMd - pb) > 1))
-                said.push('Perforations are not sent: open ones are drawn from ' + _dep(F, pt) + ' to ' + _dep(F, pb) + ', the Well Performance model has ' + (_fin(pw.perfTopMd) ? _dep(F, pw.perfTopMd) : 'no top') + ' to ' + (_fin(pw.perfBotMd) ? _dep(F, pw.perfBotMd) : 'no bottom') + '. Set them on Well Performance step \u2462.');
+                said.push('Perforations are not sent: open ones are drawn from ' + _dep(F, pt) + ' to ' + _dep(F, pb) + ', the Well Performance model has ' + (_fin(pw.perfTopMd) ? _dep(F, pw.perfTopMd) : 'no top') + ' to ' + (_fin(pw.perfBotMd) ? _dep(F, pw.perfBotMd) : 'no bottom') + '. Set them in Nodal Analysis, Well.');
         }
         if (!out.length) return _fail('NO_STRING', 'There is no string with an OD and an ID to send.');
         return { ok: true, patch: { strings: out }, said: said.map(_clip) };
@@ -78269,7 +78272,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         '#wsb_root .wsh-f select{min-width:104px;width:auto}#wsb_root .wsh-x{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 10px;padding:0;border:0;font-size:12.5px;color:var(--text)}#wsb_root .wsh-x label{display:inline-flex;gap:6px;align-items:center;min-height:28px;cursor:pointer}' +
         '#wsb_root .wsh-x legend{float:left;font-size:11px;font-weight:600;color:var(--text2);margin-right:10px;padding:7px 0}#wsb_root .wsh-x input{width:16px;height:16px;margin:0;flex:none}' +
         '#wsb_root .wsh-d{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:0 12px;margin-bottom:10px}#wsb_root .wsh-d>summary{padding:10px 0;font-size:12.5px;font-weight:700;cursor:pointer;color:var(--text)}#wsb_root .wsh-d>div{padding-bottom:12px}' +
-        '#wsb_root .wsh-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:4px 12px}#wsb_root .wsh-d textarea{min-height:74px;resize:vertical}#wsb_root .wsh-c{margin:6px 0 10px;padding-left:18px;font-size:12px;color:var(--text2)}' +
+        '#wsb_root .wsh-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:4px 12px}@media (pointer:coarse){#wsb_root .wsh-doc>:first-child{grid-column:1/-1}}#wsb_root .wsh-d textarea{min-height:74px;resize:vertical}#wsb_root .wsh-c{margin:6px 0 10px;padding-left:18px;font-size:12px;color:var(--text2)}' +
         '#wsb_root .wsh-ph{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 6px;font-size:12px;font-weight:600;color:var(--text2)}#wsb_root .wsh-p{overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;border:1px solid var(--border);border-radius:6px;background:#8b949e}' +
         '#wsb_root .wsh-ph>span:first-child{flex:none}#wsb_root .wsh-say{font-size:12px;font-weight:500;min-width:0;overflow-wrap:anywhere}#wsb_root .wsh-ph .wsh-say{flex:1;text-align:right}#wsb_root .wsh-say:empty{display:none}#wsb_root .wsh-ph .wsb-btn{flex:none}#wsb_root .wsh-p>svg{display:block;margin:0 auto;height:auto}#wsb_root .wsh-fit .wsh-p>svg{width:100%;max-width:1180px}#wsb_root .wsh-full .wsh-p{max-height:78vh;max-height:calc(var(--wsb-h,78vh) - 42px)}#wsb_root .wsh-page .wsh-p{display:flex;justify-content:center}#wsb_root .wsh-page .wsh-p>svg{width:auto;max-width:100%;height:calc(var(--wsb-h,78vh) - 44px)}@media (pointer:coarse){#wsb_root .wsh-page .wsh-p>svg{height:calc(var(--wsb-h,78vh) - 56px)}}#wsb_root .wsh-l .wsh-bar{gap:7px 8px;margin-bottom:8px}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-l .wsh-set .wsh-f{flex:1 1 96px;min-width:0}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-l .wsh-set .wsh-f:first-of-type{flex-basis:73px}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-l .wsh-set .wsh-f:last-of-type{flex-basis:106px}@media (pointer:coarse){#wsb_root .wsb-ed:not([data-form="s"]) .wsh-l .wsh-set .wsh-f.wsh-f{flex-basis:118px}}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-l .wsh-set select{min-width:0;width:100%;font-size:12.5px;padding:5px 6px}#wsb_root .wsh-l .wsh-g{grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 10px}#wsb_root .wsh-l .wsh-d{margin-bottom:8px}#wsb_root .wsh-l .wsh-d>summary{padding:8px 0}#wsb_root .wsh-l .wsh-d>div{padding-bottom:9px}#wsb_root .wsh-l .wsb-in{padding:5px 8px}#wsb_root .wsh-l .wsh-x{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}#wsb_root .wsh-l .wsh-x legend{float:none;padding:0 0 2px}#wsb_root .wsh-l .wsh-x label{font-size:12px;min-height:25px}' +
         '@media (max-width:760px){#wsb_root .wsh-bar .wsb-btn,#wsb_root .wsh-ph .wsb-btn,#wsb_root .wsh-rev .wsb-btn{min-height:38px}#wsb_root .wsh-f select,#wsb_root .wsh-d .wsb-in{font-size:16px}#wsb_root .wsh-x label{min-height:36px}#wsb_root .wsh-x legend{float:none;padding:0}}';
@@ -78286,7 +78289,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     function _docHtml(api) {
         var M = api.M(), ui = api.ui, c = _client();
-        return '<div class="wsh-g">' + DOC.map(function (f) { return ui.field(f[1], M.doc[f[0]], { k: 'doc-' + f[0], maxlength: f[2] }); }).join('') + '</div>' +
+        return '<div class="wsh-g wsh-doc">' + DOC.map(function (f) { return ui.field(f[1], M.doc[f[0]], { k: 'doc-' + f[0], maxlength: f[2] }); }).join('') + '</div>' +
             '<label class="wsb-f"><span class="wsb-f-l">Notes on the drawing, one per line</span><textarea class="wsb-in" data-k="doc-notes" data-no-decimal-comma maxlength="6000" aria-label="Notes on the drawing, one per line">' + ui.esc((M.doc.notes || []).join('\n')) + '</textarea></label>' +
             '<div class="wsb-hint wsh-hint">' + _hint(c) + '</div>';
     }
@@ -80965,7 +80968,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         D.page = Math.min(D.page, pages - 1);
         C.errors.forEach(function (e) { bad[e.row] = 1; });
         h = '<p class="wsb-hint" style="margin-top:0">Type the stations, paste them, or take those of Nodal Analysis. The schematic uses them once you press \u201cUse this survey\u201d.</p>' +
-            '<div class="wsb-bar">' + ui.btn(W.sp ? 'Close the paste box' : 'Paste a survey\u2026', 'svpaste') + ui.btn('Import from Nodal Analysis', 'svwp') + ui.btn('Add a row', 'svadd') + ui.btn('Clear', 'svclear', { disabled: !(M && M.survey) && !D.dirty }) + (W.svPrev.length ? ui.btn('Bring back the rows typed before', 'svback') : '') + '</div>';
+            '<div class="wsb-bar">' + ui.btn(W.sp ? 'Close the paste box' : 'Paste a survey\u2026', 'svpaste') + ui.btn('Take from Nodal Analysis', 'svwp') + ui.btn('Add a row', 'svadd') + ui.btn('Clear', 'svclear', { disabled: !(M && M.survey) && !D.dirty }) + (W.svPrev.length ? ui.btn('Bring back the rows typed before', 'svback') : '') + '</div>';
         if (W.sp) h += _svPasteHtml(a);
         // the tiles are there from the start, with a dash: they come before the table, and a field being typed in must keep its place
         var u = Q.sum, t0 = '\u2014';
@@ -81285,8 +81288,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (!m) return h + K().verdict('note', 'The Nodal Analysis model is not loaded.');
         if (rows.length) h += ui.table(['Pipe', 'OD (' + F.lab('lengthSmall', 'in') + ')', 'ID (' + F.lab('lengthSmall', 'in') + ')', 'Top (' + F.lab('length', 'ft') + ')', 'Bottom (' + F.lab('length', 'ft') + ')'], rows.map(function (r) { var n = function (v, c, dd) { return { text: _fin(v) ? F.fmt(F.dv(v, c), dd, dd) : '\u2014', num: true }; }; return [String(r.kind).charAt(0).toUpperCase() + String(r.kind).slice(1), n(r.od, 'lengthSmall', F.metric() ? 1 : 3), n(r.id, 'lengthSmall', F.metric() ? 1 : 3), n(r.topMd, 'length', 2), n(r.botMd, 'length', 2)]; }), { cls: 'wsb-wpt' });
         else h += K().verdict('note', 'It has no strings yet.');
-        if (rows.length && M && M.strings.length) h += K().verdict('warn', 'Importing replaces ' + (M.strings.length === 1 ? 'the string' : 'all ' + F.fmt(M.strings.length, 0, 0) + ' strings') + ' drawn here, tools and lines included. Undo brings them back.');
-        h += '<div class="wsb-bar" style="margin-top:8px">' + ui.btn(_asked(a, 'wpin') ? 'Press again to replace what is drawn' : 'Import the strings', 'wpin', { pri: true, disabled: !rows.length }) + ui.btn('Look at its survey', 'svwp', { disabled: !sv.rows }) + '</div>';
+        if (rows.length && M && M.strings.length) h += K().verdict('warn', 'Taking them replaces ' + (M.strings.length === 1 ? 'the string' : 'all ' + F.fmt(M.strings.length, 0, 0) + ' strings') + ' drawn here, tools and lines included. Undo brings them back.');
+        h += '<div class="wsb-bar" style="margin-top:8px">' + ui.btn(_asked(a, 'wpin') ? 'Press again to replace what is drawn' : 'Take the strings', 'wpin', { pri: true, disabled: !rows.length }) + ui.btn('Look at its survey', 'svwp', { disabled: !sv.rows }) + '</div>';
         if (sv.why) h += K().verdict('note', sv.why);
         if (!send) return h;
         h += '<div class="wsb-h" style="margin-top:14px">To the Nodal Analysis model</div>';
@@ -81303,7 +81306,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _wpIn(a) {
         var S = _S(), F = a.fmt, r = S.wp.importFrom(a.M() || S.blank(), _wpModel(), { fmt: F });
         if (!r.ok) { a.flash(r.error.text, 'error'); return false; }
-        return a.commit(r, 'Import the strings of the Nodal Analysis model');
+        return a.commit(r, 'Take the strings of the Nodal Analysis model');
     }
     function _wpOut(a) {
         var x = _wpExport(a).x, w;
@@ -81610,7 +81613,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         '#wsb_root .wsb-secs.wsb-seg{display:flex;flex-wrap:wrap;margin-bottom:12px}#wsb_root .wsb-secs.wts-tabs{margin:0 0 8px}#wsb_root .wsb-cnt{font-size:10.5px;margin-left:2px}#wsb_root .wsb-secs .wsb-tab .wsb-cnt{color:inherit}',
         '#wsb_root .wsb-full{grid-column:1/-1}#wsb_root .wsb-ro{min-height:30px;display:flex;align-items:center;font-variant-numeric:tabular-nums;color:var(--text2);white-space:nowrap}',
         // the casing table: a heading row and one line of 36 px per string; on a tablet two lines per string with their labels, on a phone four
-        '#wsb_root .wsb-cgs{border:1px solid var(--border);border-radius:8px;background:var(--bg2);overflow:hidden}#wsb_root :is(.wsb-cgh,.wsb-cg){display:grid;grid-template-columns:minmax(0,1.82fr) minmax(0,1.5fr) minmax(0,1.12fr) minmax(0,1.08fr) minmax(94px,1.12fr) minmax(0,.75fr) minmax(0,.66fr) minmax(0,.88fr) minmax(0,.92fr) minmax(0,.83fr) minmax(0,.97fr) 62px 28px;gap:0 4px;align-items:center;padding:3px 6px}' +
+        '#wsb_root .wsb-cgs{border:1px solid var(--border);border-radius:8px;background:var(--bg2);overflow:hidden}#wsb_root :is(.wsb-cgh,.wsb-cg){display:grid;grid-template-columns:minmax(0,1.82fr) minmax(0,1.5fr) minmax(0,1.12fr) minmax(0,1.08fr) minmax(94px,1.12fr) minmax(0,.75fr) minmax(0,.62fr) minmax(72px,.88fr) minmax(72px,.92fr) minmax(0,.83fr) minmax(72px,.97fr) 60px 26px;gap:0 4px;align-items:center;padding:3px 6px}' +
             '#wsb_root .wsb-cgh{font-size:11px;font-weight:600;color:var(--text2);background:var(--bg3);padding-top:5px;padding-bottom:5px}#wsb_root .wsb-cgh span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:2px}#wsb_root .wsb-cg{border-top:1px solid var(--border)}#wsb_root .wsb-cg-on{background:var(--bg4)}#wsb_root .wsb-cg .wsb-f-l{display:none}#wsb_root .wsb-cg .wsb-ci{height:29px;min-height:29px;padding:3px 5px}#wsb_root .wsb-cg .wsb-ro{min-height:29px;font-size:12px}',
         '#wsb_root .wsb-cg-f{font:inherit;font-size:12px;font-variant-numeric:tabular-nums;background:none;border:0;padding:4px 2px;min-height:26px;text-align:left;cursor:pointer;white-space:nowrap}#wsb_root .wsb-cg-f:focus-visible{outline:2px solid var(--focus)}#wsb_root .wsb-cg .wsb-cg-x{padding:5px 0;text-align:center}#wsb_root .wsb-cg>.wsb-v{margin:2px 4px 3px}#wsb_root .wsb-cg>.wsb-v .wsb-btn{margin-left:8px;padding:3px 10px}',
         '#wsb_root .wsb-ed:is([data-form="m"],[data-form="s"]) .wsb-cgh{display:none}#wsb_root .wsb-ed:is([data-form="m"],[data-form="s"]) .wsb-cg{grid-template-columns:repeat(8,minmax(0,1fr));gap:4px 6px;padding:6px 8px;align-items:end}#wsb_root .wsb-ed:is([data-form="m"],[data-form="s"]) .wsb-cg .wsb-f-l{display:block;margin-bottom:2px}#wsb_root .wsb-ed:is([data-form="m"],[data-form="s"]) .wsb-cg .wsb-w2{grid-column:span 2}#wsb_root .wsb-ed.wsb-nar[data-form="m"] .wsb-cg{grid-template-columns:repeat(6,minmax(0,1fr))}#wsb_root .wsb-ed[data-form="s"] .wsb-cg{grid-template-columns:repeat(4,minmax(0,1fr))}#wsb_root .wsb-ed:is([data-form="m"],[data-form="s"]) .wsb-cg .wsb-cg-x{grid-column:-2/-1}',
@@ -81893,7 +81896,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         test: { state: W, readSurvey: readSurvey, checkSurvey: checkSurvey, nextSize: _nextSize, calc: _svCalc }
     };
     X.wellview = {
-        key: 'wellview', order: 5, slot: 'view:well', title: 'Well data',
+        key: 'wellview', order: 5, slot: 'view:well', title: 'Well data', secs: SECS,
         html: function (a) { W.view = true; var h = '<div class="wsb-p3 wsb-wd"><div class="wts-tabs wts-tabs--sub wsb-secs" role="tablist" aria-label="Well data">' + _secsHtml(a) + '</div><div class="wsb-wsp" data-sec="' + W.sec + '"><div class="wsb-wdb">' + _secHtml(a) + '</div><div class="wsb-wl" role="img" aria-label="The well as it is drawn now"></div></div></div>'; W.view = null; return h; },
         bind: function (root, a) {      // a new page: the drafts of the other one go
             _clear(); A.path = ''; A.text = ''; A.cols = {}; A.okay = ''; A.d = {}; A.bot = ''; A.size = null;
@@ -82343,7 +82346,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         el.innerHTML = '<div class="wsb-msg-b" data-act="msgmore" title="' + esc(lines.join(' ').slice(0, 600)) + '"><div style="color:var(' + (KIND_VAR[m.kind] || KIND_VAR.info) + ')">' + esc(lines[0]) + '</div>' + (few ? rest : rest.slice(0, 2)).map(note).join('') +
             (few ? '' : '<details><summary>' + esc('and ' + _plural(rest.length - 2, 'more note', 'more notes')) + '</summary>' + rest.slice(2).map(note).join('') + '</details>') + '</div>' +
             '<button type="button" class="wsb-btn wsb-msg-a" data-act="msgmore" aria-expanded="' + ST.msgAll + '" aria-label="Show the whole message">' + (ST.msgAll ? 'Less' : 'All') + '</button>' +
-            (m.undo && ST.undo.length ? '<button type="button" class="wsb-btn" data-act="undo" aria-label="Undo this change">Undo</button>' : '') +
+            (m.run ? '<button type="button" class="wsb-btn" data-act="msgundo" aria-label="Undo this change">Undo</button>' : m.undo && ST.undo.length ? '<button type="button" class="wsb-btn" data-act="undo" aria-label="Undo this change">Undo</button>' : '') +
             '<button type="button" class="wsb-btn wsb-msg-x" data-act="msgclose" aria-label="Hide the message"></button>';
         el.style.display = '';
         if (off && UIK && UIK.done) { ST.said = true; UIK.done(lines.join(' '), m.undo && ST.undo.length ? { undo: undo } : {}); }
@@ -82351,6 +82354,29 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         st.classList.add('has-msg'); st.classList[ST.msgAll ? 'add' : 'remove']('is-open');
         var b = el.querySelector('.wsb-msg-b'), a = el.querySelector('.wsb-msg-a');
         if (a) a.style.display = ST.msgAll || rest.length || (b && b.scrollWidth > b.clientWidth + 1) ? '' : 'none';
+    }
+    // a message of the app ("Results copied") takes the same one place (WTS_ui.done): one message at a time. On a tab without the line the kit shows it itself
+    function _sayApp(text, o) {
+        if (ST.view === 'report') return false;
+        if (text == null) { if (ST.msg && ST.msg.app) { ST.msg = null; _showMsg(); } return true; }
+        ST.msg = { text: String(text), kind: 'info', app: true, run: (o && typeof o.undo === 'function') ? o.undo : null }; ST.msgAll = false; _showMsg();
+        return true;
+    }
+    // the page or the well is left with a line that was typed and never applied: it is said on the next page, and it stands in the line again when the same well comes
+    // back in the same units
+    function _well() { try { var a = G.WTS_wells && G.WTS_wells.active ? G.WTS_wells.active() : ''; return String((a && a.id) || a || ''); } catch (e) { return ''; } }
+    function _leave(ev) {
+        var inp = $('wsb_cmd'), t = inp ? String(inp.value == null ? '' : inp.value).trim() : '', F = _F();
+        if (!$('wsb_root')) return;                      // another page is left: the text waits on
+        ST.left = null;
+        if (!t) return;
+        ST.left = { text: t, well: _well(), metric: !!(F && F.metric()) };
+        if (ev && ev.detail && Array.isArray(ev.detail.left)) ev.detail.left.push('\u201c' + (t.length > 90 ? t.slice(0, 88) + '\u2026' : t) + '\u201d');
+    }
+    function _lineBack() {
+        var L = ST.left, inp = $('wsb_cmd'), F = _F();
+        ST.left = null;
+        if (L && inp && L.well === _well() && L.metric === !!(F && F.metric())) inp.value = L.text;
     }
     function _flash(text, kind) {
         ST.msg = { text: String(text == null ? '' : text).slice(0, 600), kind: kind || 'info' }; ST.msgAll = false;
@@ -83346,7 +83372,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 return '<button type="button" class="wsb-card" data-act="' + c.act + '" data-v="' + esc(c.v) + '"' + (c.id != null ? ' data-id="' + esc(c.id) + '"' : '') + '><b>' + esc(c.t) + '</b><span>' + esc(c.d) + '</span></button>';
             }).join('') + '</div>' +
             '<p class="wsb-hint">Or type it in the box above, one item after the other: <span class="wsb-code">' + esc(_exStart()) + '</span>, then <span class="wsb-code">' + ((F && F.metric()) ? 'packer at 2500 m' : 'packer at 8200 ft') + '</span>.</p>' +
-            (has ? '<div class="wsb-btns wsb-mid2"><button type="button" class="wsb-btn wsb-pri" data-act="sample" data-v="' + key + '">Load the example</button></div>' : '') +
+            (has ? '<div class="wsb-btns wsb-mid2"><button type="button" class="wsb-btn wsb-pri" data-act="sample" data-v="' + key + '">Example well</button></div>' : '') +
             (more.length ? '<details class="wsb-det"><summary>More example wells</summary><div class="wsb-cards">' + more.map(function (k) { return '<button type="button" class="wsb-card" data-act="sample" data-v="' + k + '"><b>' + esc(L.SAMPLES[k].name + (L.SAMPLES[k].what ? ' \u2014 ' + L.SAMPLES[k].what : '')) + '</b><span>' + esc(L.SAMPLES[k].desc || '') + '</span></button>'; }).join('') + '</div></details>' : '') + '</div>';
     }
     function _paintDraw(M) {
@@ -83355,7 +83381,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var nosv = $('wsb_nosv'), noPath = _hasContent(M) && _isTrue(M) && !M.survey;
         if (nosv) {
             nosv.style.display = noPath ? '' : 'none';
-            nosv.innerHTML = noPath ? '<span>No survey yet, so the well is drawn vertical.</span> ' + UI.btn('Add a survey', 'survey') + (_wpSurvey() ? ' ' + UI.btn('Import it from Nodal Analysis', 'svimport') : '') : '';
+            nosv.innerHTML = noPath ? '<span>No survey yet, so the well is drawn vertical.</span> ' + UI.btn('Add a survey', 'survey') + (_wpSurvey() ? ' ' + UI.btn('Take it from Nodal Analysis', 'svimport') : '') : '';
         }
         if ($('wsb_probe')) { $('wsb_probe').style.display = _hasContent(M) ? '' : 'none'; if (/^(?:Press|Move over|Not to scale|Depth to scale|$)/.test($('wsb_probe').textContent)) _probeSay(_probeHint(), true); }
         if (!_hasContent(M)) {
@@ -84196,7 +84222,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         return '<p class="wsb-hint">' + esc('Paste or type one station per line: measured depth (' + lu + '), inclination and azimuth (degrees). A blank azimuth takes the nearest one known.') + '</p>' +
             '<textarea class="wsb-in wsb-ta" data-k="survey" rows="10" spellcheck="false" data-no-decimal-comma aria-label="Survey stations: measured depth, inclination, azimuth">' +
             esc(rows.map(_svLine).join('\n')) + '</textarea>' +
-            '<div class="wsb-btns">' + a.ui.btn('Use this survey', 'svgo', { pri: true }) + (_wpSurvey() ? a.ui.btn('Import it from Nodal Analysis', 'svimport') : '') + (sv ? a.ui.btn('Remove the survey', 'svdel') : '') + '</div>';
+            '<div class="wsb-btns">' + a.ui.btn('Use this survey', 'svgo', { pri: true }) + (_wpSurvey() ? a.ui.btn('Take it from Nodal Analysis', 'svimport') : '') + (sv ? a.ui.btn('Remove the survey', 'svdel') : '') + '</div>';
     }
     function _svBind(root) {
         if (root && typeof root.addEventListener === 'function') root.addEventListener('input', function (ev) { if (ev.target && ev.target === _svBox()) ST.sv.items = _svRead(ev.target.value); });
@@ -84241,7 +84267,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _wpImport() {
         var S = _S(), F = _F(), m = _wpModel();
         if (!m || !S.wp || typeof S.wp.importFrom !== 'function') { _flash('There is no Nodal Analysis model to read.', 'info'); return; }
-        commit(S.wp.importFrom(_M() || S.blank(), m, { fmt: F }), 'Import from Nodal Analysis');
+        commit(S.wp.importFrom(_M() || S.blank(), m, { fmt: F }), 'Take the strings from Nodal Analysis');
     }
     // the ways to start: the wizard of the well-data module (dialog start, arg {path}) when it is loaded, else the small dialogs of this file
     var START = { casing: ['startcasing', undefined], string: ['addstring', 'tubing'], test: ['addstring', 'work'], describe: ['describe', undefined] };
@@ -84779,6 +84805,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         else if (name === 'cmdhelp') { ST.helpOn = !ST.helpOn; _paintHelp(); }
         else if (name === 'fill') _fillCmd(v);
         else if (name === 'msgclose') { ST.msg = null; _showMsg(); }
+        else if (name === 'msgundo') { var mr = ST.msg && ST.msg.run; ST.msg = null; _showMsg(); if (mr) mr(); }
         else if (name === 'cutgo') _cutGo();
         else if (name === 'cutno') _cutNo();
         else if (name === 'land') _landGo(b);
@@ -85214,6 +85241,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             return;
         }
         body.innerHTML = _shell();
+        if ($('wsb_status')) $('wsb_status').__say = _sayApp;
         var root = $('wsb_root'), box = $('wsb_draw');
         if (root && typeof root.addEventListener === 'function') {
             // the page kit keeps the click of its menu buttons to itself, so a repaint held during that press ends here
@@ -85244,6 +85272,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             box.addEventListener('pointerleave', function () { if (!ST.drag && !ST.probe) _probeAt(null); });
         }
         try { _mount(root); } catch (e) { _log('mount', e); }
+        _lineBack();
         _paint('mount');
         // one calc per open: the host's restore runs hooks.after right after this; without the host the page calculates itself
         var AS = G.WTS_pageAutosave, hostRestores = false;
@@ -85260,6 +85289,28 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
 
     G.WTS_calcRegistry = G.WTS_calcRegistry || {};
+    // What the search box of the app (Ctrl+K) finds on this page besides the tabs: the parts of Well data, and the fields that stand there only while their part is open.
+    // [tab, part of Well data, name, data-k]
+    var FIND = [['well', 'ref', 'Depths are measured from', 'ref.datum'], ['well', 'ref', 'Rig or reference name', 'ref.name'], ['well', 'ref', 'Elevation above sea level', 'ref.elev_ft'], ['well', 'ref', 'Ground level', 'ref.gl_ft'],
+        ['well', 'ref', 'Offshore well', 'ref.offshore'], ['tally', '', 'Density of the fluid in the well', 'fluid'], ['sheet', '', 'Paper', 'paper'], ['sheet', '', 'Orientation', 'land'], ['sheet', '', 'Simple or true view on the sheet', 'views'],
+        ['sheet', '', 'Title of the drawing', 'doc-title'], ['sheet', '', 'Drawing number', 'doc-no'], ['sheet', '', 'Status of the drawing', 'doc-status'], ['sheet', '', 'Drawn by', 'doc-by'], ['sheet', '', 'Checked by', 'doc-chk'],
+        ['sheet', '', 'Approved by', 'doc-app'], ['sheet', '', 'Notes on the drawing', 'doc-notes'], ['sheet', '', 'New revision', 'rev-label'], ['sheet', '', 'Issued by', 'rev-by']];
+    function _goField(view, sec, k) {
+        if (view === 'well') _open('well', { sec: sec }); else _setView(view);
+        var r = $('wsb_root'), e = r ? r.querySelector(k ? '[data-k="' + k + '"]' : '.wsb-secs [data-v="' + sec + '"]') : null;      // a part of Well data: its small tab gets the focus
+        if (e && G.WTS_panes && G.WTS_panes.reveal) G.WTS_panes.reveal(e, { focus: true, ring: true }); else if (e) e.focus();
+    }
+    function _findList() {
+        var M = _M(), sea = !!(M && M.ref && M.ref.offshore), secs = (_X().wellview && _X().wellview.secs) || [], title = {}, out = [];
+        _views().forEach(function (v) { title[v.name] = v.title || v.name; });
+        secs.forEach(function (x) { var n = x[0] === 'wp' ? 'Strings from and to ' + x[1] : x[1]; title['well ' + x[0]] = x[1]; out.push({ id: '#' + x[0], label: n + ' · ' + title.well, names: [n], run: function () { _goField('well', x[0], ''); } }); });
+        FIND.concat(sea ? [['well', 'ref', 'Water depth', 'ref.water_ft']] : []).forEach(function (f) {
+            var n = f[3] === 'ref.gl_ft' && sea ? 'Seabed elevation' : f[2];
+            if (title[f[0]]) out.push({ id: { well: 'wsb_w_', tally: 'wsb_t_', sheet: 'wsb_s_' }[f[0]] + f[3].replace(/[.-]/g, '_'), label: n + ' · ' + (title[f[0] + ' ' + f[1]] || title[f[0]]), names: [n], run: function () { _goField(f[0], f[1], f[3]); } });
+        });
+        return out;
+    }
+
     G.WTS_calcRegistry.schematic = {
         key: 'schematic',
         title: 'Well Schematic Builder',
@@ -85271,6 +85322,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         status: _status,
         // silent + after: one calc per open. store: the page has no page scalars (every control is model-backed), so no page record is kept.
         hooks: { silent: true, store: function () { return true; }, after: function () { if ($('wsb_root')) G.calcSchematic(); } },
+        find: _findList,
         render: render
     };
 
@@ -85306,7 +85358,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             G.calcSchematic();
         });
         // another well or project: the session state belonged to the other model (the host renders the page again and reads the store)
-        ['wts:project-new', 'wts:project-loaded'].forEach(function (t) { document.addEventListener(t, function () { _forget(); if (t === 'wts:project-new') { ST.view = 'drawing'; ST.seen = true; } }); });
+        ['wts:project-new', 'wts:project-loaded'].forEach(function (t) { document.addEventListener(t, function () { _forget(); ST.left = null; if (t === 'wts:project-new') { ST.view = 'drawing'; ST.seen = true; } }); });
         document.addEventListener('wts:well-changed', function (ev) {
             var a = ev && ev.detail ? ev.detail.action : '';
             if (a === 'rename' || a === 'move' || a === 'tree' || a === 'remove') return;
@@ -85321,6 +85373,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         // a press released outside the page, or with another button, gets no click from it: the repaint held during the press (_changed)
         // runs now; a primary release inside the page is followed by its click, which runs it first thing (after reading its target)
         document.addEventListener('click', function (ev) { var t = ev.target; if (t && typeof t.closest === 'function' && t.closest('[data-help-field^="wsb_"]')) _names(); }, true);      // a field name pressed in the help: the field can be found
+        document.addEventListener('wts:page-leave', _leave);
         document.addEventListener('mouseup', function (ev) {
             if (!_held()) return;
             var root = $('wsb_root'), t = ev && ev.target;
@@ -87256,7 +87309,7 @@ function mount(el, o) {
     moving(); if (d.items.length || d.tags) dFlags = true; dText = true;
   }
   // ── flags ──
-  function reserved() { var a = [], c = ins.card, tx = strip(); if (T.items === 1) a.push({ x0: W - 56, y0: H - 56, x1: W, y1: H });      /* a phone: the round full screen button of the page */ if (tx) a.push({ x0: ins.left + 8, y0: H - ins.bottom - 32, x1: ins.left + 26 + measure(tx, 12.5, 600), y1: H - ins.bottom - 8 }); if (L) { L.box.soft = true; a.push(L.box); } if (cubeAt()) { var q = cubeAt(); a.push({ x0: q.x - q.s * 1.05, y0: q.y - q.s * 1.05, x1: q.x + q.s * 1.05, y1: q.y + q.s * (q.axes ? 3 : 1.05) }); } if (c && c.w) a.push({ x0: c.x, y0: c.y, x1: c.x + c.w, y1: c.y + c.h }); if (says()) a.push({ x0: W - ins.right - 20 - measure(remark(view), 11, 600), y0: H - ins.bottom - 24, x1: W - ins.right, y1: H - ins.bottom }); return a; }
+  function reserved() { var a = (ins.keep || []).map(function (q) { return { x0: q.x - 4, y0: q.y - 4, x1: q.x + q.w + 4, y1: q.y + q.h + 4 }; }), c = ins.card, tx = strip(), far = T.items === 1 ? unseen()[0] : null; if (far) a.push({ x0: far[1], y0: far[2], x1: far[1] + far[3], y1: far[2] + far[4] + 3 });      /* the line that names what lies outside */ if (T.items === 1) a.push({ x0: W - 56, y0: H - 56, x1: W, y1: H });      /* a phone: the round full screen button of the page */ if (tx) a.push({ x0: ins.left + 8, y0: H - ins.bottom - 32, x1: ins.left + 26 + measure(tx, 12.5, 600), y1: H - ins.bottom - 8 }); if (L) { L.box.soft = true; a.push(L.box); } if (cubeAt()) { var q = cubeAt(); a.push({ x0: q.x - q.s * 1.05, y0: q.y - q.s * 1.05, x1: q.x + q.s * 1.05, y1: q.y + q.s * (q.axes ? 3 : 1.05) }); } if (c && c.w) a.push({ x0: c.x, y0: c.y, x1: c.x + c.w, y1: c.y + c.h }); if (says()) a.push({ x0: W - ins.right - 20 - measure(remark(view), 11, 600), y0: H - ins.bottom - 24, x1: W - ins.right, y1: H - ins.bottom }); return a; }
   // the stack of H-101 is a part of it that stands far above: flags of others keep off it
   function stackBox(c, w, h) { if (!view || view.items.heater.draw !== 'in') return []; var p = project(c, w, h, [0.62, 3.1, 0.3]), q = project(c, w, h, [0.62, 5.88, 0.3]), r = 0.3 * c.s; return [{ x0: Math.min(p.x, q.x) - r, y0: Math.min(p.y, q.y) - 2, x1: Math.max(p.x, q.x) + r, y1: Math.max(p.y, q.y) }]; }
   // the arrows beside flowing pipes: a flag may stand on one only when there is no better place
@@ -87469,7 +87522,7 @@ function mount(el, o) {
     frame: function (state, seconds, l) { frame(state, seconds, l); },
     setPaused: function (yes) { paused = !!yes; letGo(); noTip(); tLast = nowMs(); if (!yes) { tView = -1e9; seen = ''; dirty = true; dText = true; if (fly) { cam = fly.b; fly = null; dView = true; } } },
     resize: function () { if (over) return; var w = Math.round(el.clientWidth || 0), h = Math.round(el.clientHeight || 0); if (w < 2 || h < 2 || (w === W && h === H)) return; W = w; H = h; T = tier(W, H); put(svg, 'viewBox', '0 0 ' + W + ' ' + H); keep = {}; dFlags = dPlace = dView = dirty = true; tMove = -1e9; if (view) refit(); },
-    setInsets: function (i) { if (over || !i) return; var n = { top: +i.top || 0, bottom: +i.bottom || 0, left: +i.left || 0, right: +i.right || 0, card: i.card || null }; if (JSON.stringify(n) === JSON.stringify(ins)) return; ins = n; dFlags = dPlace = true; if (view) refit(); },
+    setInsets: function (i) { if (over || !i) return; var n = { top: +i.top || 0, bottom: +i.bottom || 0, left: +i.left || 0, right: +i.right || 0, card: i.card || null, keep: i.keep || [] }; if (JSON.stringify(n) === JSON.stringify(ins)) return; ins = n; dFlags = dPlace = true; if (view) refit(); },
     setInteraction: function (i) { max = !!(i && i.max); cv.style.touchAction = max ? 'none' : 'pan-y'; },
     select: function (id) { if (over) return; var p = id && live1() && String(id).slice(0, 4) === 'seg:' ? pipeOf(view, id) : ''; id = p ? 'seg:' + p : id || null; if (id === set.select) return; set.select = id; page = 0; dPaint = dFlags = dPlace = true; if (id && live1()) bring(id); },
     focus: function (id) { if (!live1()) return false; var pts, a = clear(); if (String(id).slice(0, 4) === 'seg:') { var ln = pipeOf(view, id); if (!ln) return false; pts = []; routes(view).forEach(function (q) { if (q[0].split(' ').indexOf(ln) >= 0) q[1].forEach(function (p) { pts.push(p[0], p[1], p[2]); }); }); if (!pts.length) return false; } else { if (!lay(view).place[id] || !view.items[id] || view.items[id].draw === 'absent') return false; pts = pointsOf([id]); } var mx = (a.x1 - a.x0) * 0.17, my = (a.y1 - a.y0) * 0.17; a.x0 += mx; a.x1 -= mx; a.y0 += my + 14; a.y1 -= my; var f = fitTo(pts, cam.az, clamp(cam.el, 12, 40), W, H, a); f.s = Math.min(f.s, 150); moved = true; round = false; f = centre(f, pts, a); go(f); return true; },
@@ -88755,7 +88808,7 @@ function complete(o) {
   if (typeof p.getLive !== 'function') p.getLive = function () { return null; };
   p.quality = p.quality || 'auto'; p.labels = p.labels || 'all'; p.overlay = p.overlay || 'phase';
   p.orbit = p.orbit === true; p.reducedMotion = p.reducedMotion === true; p.options = p.options || {};
-  var i = p.insets || {}; p.insets = { top: +i.top || 0, bottom: +i.bottom || 0, left: +i.left || 0, right: +i.right || 0, card: i.card || null }; if (+i.band > 0) p.insets.band = +i.band;      // band: px above the picture that are free but for messages; the P&ID puts its signs there
+  var i = p.insets || {}; p.insets = { top: +i.top || 0, bottom: +i.bottom || 0, left: +i.left || 0, right: +i.right || 0, card: i.card || null }; if (+i.band > 0) p.insets.band = +i.band; if (i.keep && i.keep.length) p.insets.keep = i.keep;      // keep: boxes [{x, y, w, h}] the page lays over the picture, no label under them. band: px above the picture that are free but for messages; the P&ID puts its signs there
   return p;
 }
 function mount(id, el, options) {
@@ -89255,7 +89308,7 @@ Array.prototype.forEach.call(waiting, register);
         if (act === 'delres') { p.resources.splice(i, 1); _stale(); _save(); _paint(); return; }
         if (act === 'fromplan') {
             var st = G.PRiSM_state, pl = st && st.design && st.design.plan;
-            if (!pl) return _msg('No kept test design: in PRiSM → Tools → Test programme run the plan and press "Cost this programme" (or "Keep for the report").');
+            if (!pl) return _msg('No kept test design: in PRiSM, More, Test programme run the plan and press "Cost this programme" (or "Keep for the report").');
             var r1 = _applyPlan(pl); if (!r1.ok) return _msg(r1.msg || 'Not applied.');
             _paint(); return;
         }
@@ -89754,7 +89807,7 @@ Array.prototype.forEach.call(waiting, register);
     function fromPlan(plan, ruleSet) {
         var E = [], W = [];
         var rs = (ruleSet && typeof ruleSet === 'object' && ruleSet.kinds) ? ruleSet : rules('example-1');
-        if (!plan || plan.ok === false || !Array.isArray(plan.periods) || !plan.periods.length) return { ok: false, code: 'NO_PLAN', errors: [_msg('NO_PLAN', 'no test design plan: run the plan in PRiSM → Tools → Test programme first')], warnings: W, steps: [], governing: [] };
+        if (!plan || plan.ok === false || !Array.isArray(plan.periods) || !plan.periods.length) return { ok: false, code: 'NO_PLAN', errors: [_msg('NO_PLAN', 'no test design plan: run the plan in PRiSM, More, Test programme first')], warnings: W, steps: [], governing: [] };
         var obj = {}, warned = {};
         (Array.isArray(plan.objectives) ? plan.objectives : []).forEach(function (o) {
             if (!o || o.met !== true) return;
@@ -91750,7 +91803,7 @@ Array.prototype.forEach.call(waiting, register);
         var r = T.sendToPrism(null, {});
         if (!r.ok) return _hand(_esc((r.errors || ['Nothing to send.'])[0]));
         _hand('&#10003; ' + r.events.length + ' event' + (r.events.length === 1 ? '' : 's') + ' sent to PRiSM (' + _esc(r.fluid) + ' rates; a re-send updates them)' + (r.seed && r.seed.ok ? ', rate history seeded from them' : '') +
-            '. The sheet\'s t = 0 is taken as the dataset\'s t = 0.' + (r.warnings.length ? '<br>&#9888; ' + r.warnings.map(_esc).join('<br>&#9888; ') : ''));
+            '. The sheet\'s t = 0 is taken as the dataset\'s t = 0. In PRiSM they stand in Data, Gauges &amp; events.' + (r.warnings.length ? '<br>&#9888; ' + r.warnings.map(_esc).join('<br>&#9888; ') : ''));
     }
     function _toGd() {
         var T = G.WTS_testlog; if (!T) return;
@@ -97976,7 +98029,8 @@ Array.prototype.forEach.call(waiting, register);
         ST.note = 'Sent to PRiSM: the build-up from ' + _hms(d.tShut_h * 3600) + ' (' + d.rows.length + ' points, ' + d.steps.length + ' rate steps' + (d.Bsrc === 'fluid' ? '; B ' + _fmt(d.well.B, 3) + ' from the fluid at p̄r' : '') + '). Provisional: the simulated transient takes its size from the IPR, so PRiSM\'s k is the one of the simulated slope, not necessarily the entered ' + _fmt(d.k_entered, 1) + ' md.';
         _renderNote();
         if (typeof G.WTS_nav === 'function') G.WTS_nav('prism');
-        if (typeof G.PRiSM_gotoStep === 'function') { try { G.PRiSM_gotoStep(3); } catch (e) { /* PRiSM decides */ } }
+        // on the plot, whatever small tab was open there last
+        try { if (typeof G.PRiSM_showView === 'function') G.PRiSM_showView(3, 'plot'); else if (typeof G.PRiSM_gotoStep === 'function') G.PRiSM_gotoStep(3); } catch (e) { /* PRiSM decides */ }
         return { ok: true, n: d.rows.length, steps: d.steps, tShut_h: d.tShut_h, pwf0: d.pwf0, q: d.q, well: d.well, Bsrc: d.Bsrc, gasIn: d.gasIn };
     }
     function _resWrite(src) {

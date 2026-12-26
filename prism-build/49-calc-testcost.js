@@ -352,7 +352,7 @@
     function fromPlan(plan, ruleSet) {
         var E = [], W = [];
         var rs = (ruleSet && typeof ruleSet === 'object' && ruleSet.kinds) ? ruleSet : rules('example-1');
-        if (!plan || plan.ok === false || !Array.isArray(plan.periods) || !plan.periods.length) return { ok: false, code: 'NO_PLAN', errors: [_msg('NO_PLAN', 'no test design plan: run the plan in PRiSM → Tools → Test programme first')], warnings: W, steps: [], governing: [] };
+        if (!plan || plan.ok === false || !Array.isArray(plan.periods) || !plan.periods.length) return { ok: false, code: 'NO_PLAN', errors: [_msg('NO_PLAN', 'no test design plan: run the plan in PRiSM, More, Test programme first')], warnings: W, steps: [], governing: [] };
         var obj = {}, warned = {};
         (Array.isArray(plan.objectives) ? plan.objectives : []).forEach(function (o) {
             if (!o || o.met !== true) return;

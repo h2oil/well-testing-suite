@@ -638,7 +638,7 @@
         var tok = ++_token, job = null;
         try { job = mk.apply(null, _pipeArgs(false)); } catch (e) { job = null; }
         if (!job || typeof job.step !== 'function') { _setStatus('⚠ The DFIT pipeline could not start.', 'warn'); return resolved({ ok: false, code: 'NO_JOB', errors: ['No job.'], bad: [] }); }
-        _job = { token: tok, job: job, cancelled: false };
+        _job = { token: tok, job: job, cancelled: false, ds: ds };
         var hadShell = !!_shell();
         var shouldCancel = _shouldCancelFactory(tok, hadShell);
         var onProgress = function (p, label) {
@@ -660,6 +660,7 @@
             } catch (e) { /* a listener never breaks the analysis */ }
         };
         var done = function (run) {
+            if (ds !== G.PRiSM_dataset || (_job && _job.token === tok && _job.cancelled)) return fail({ code: 'CANCELLED' });      // another record came while the last part was worked out
             if (!run || run.ok === false) {
                 finish();
                 _setStatus(_engineMissing(run) ? '⚠ The DFIT engines are not available in this build yet: previous results kept.' : _failText(run), 'warn');
@@ -674,7 +675,7 @@
         };
         var fail = function (err) {
             finish();
-            if (err && err.code === 'CANCELLED') { _setStatus('Cancelled — previous results kept.', 'warn'); return { ok: false, code: 'CANCELLED', errors: ['Cancelled.'], bad: [] }; }
+            if (err && err.code === 'CANCELLED') { if (ds !== G.PRiSM_dataset) _setStatus('', 'info'); else _setStatus('Cancelled — previous results kept.', 'warn'); return { ok: false, code: 'CANCELLED', errors: ['Cancelled.'], bad: [] }; }
             _setStatus('⚠ The analysis stopped: ' + _txt((err && err.message) || (err && err.code) || 'error'), 'warn');
             return { ok: false, code: 'PIPELINE_FAILED', errors: [_txt((err && err.message) || 'error')], bad: [] };
         };
@@ -816,6 +817,15 @@
     function _isDfitRecord(ds) { var h = _hasData(ds) ? dsHash(ds) : null, d = _st().dfit; return !!h && !!d && !!_arr(d.tests) && Array.prototype.some.call(d.tests, function (t) { return t.dsRef && t.dsRef.hash === h && t.summary; }); }
     // the active test when DFIT state already exists (never creates it: a session outside DFIT gets none until needed)
     function st0Test() { var st = _st(); return (_isObj(st.dfit) && st.dfit.v === 2) ? test() : null; }
+    // what stands in a test because a person set it there
+    function _byHand(T) {
+        var pk = T.picks || {}, a = pk.aca || {}, E = T.inputs.events || {}, own = [];
+        if (pk.isip && pk.isip.source === 'user') own.push('ISIP');
+        if (pk.closure && pk.closure.source === 'user') own.push('closure');
+        if (Object.keys(pk.user || {}).length || a.linWin || a.radWin || a.piLevel != null) own.push('windows and marks on the plots');
+        if (['tStart', 'tb', 'ts'].some(function (k) { return _isNum(E[k]); })) own.push('event times');
+        return own;
+    }
     function loadDemo(name, o) {
         o = o || {};
         var S = G.PRiSM_dfit_synth, ds = null, said = '';
@@ -839,11 +849,7 @@
             T.dsRef = _dsRefOf(ds, 'demo', name);
             if (T.summary) { T.summary.forOtherDataset = false; T.summary.stale = true; }
             // another record: a closure or an ISIP set by hand, times and windows of the one before mean nothing here
-            var pk = T.picks || {}, a = pk.aca || {}, E = T.inputs.events || {}, own = [];
-            if (pk.isip && pk.isip.source === 'user') own.push('ISIP');
-            if (pk.closure && pk.closure.source === 'user') own.push('closure');
-            if (Object.keys(pk.user || {}).length || a.linWin || a.radWin || a.piLevel != null) own.push('windows and marks on the plots');
-            if (['tStart', 'tb', 'ts'].some(function (k) { return _isNum(E[k]); })) own.push('event times');
+            var own = _byHand(T);
             if (own.length && prevRef && prevRef !== newH) {
                 T.picks = _newTest(T.id).picks; T.inputs.events = _defaults().events; delete _st()._dfitWhatIf;
                 logEntry(T, 'picks', own.join(', '), null, 'Taken back: they belonged to the record before');
@@ -3879,6 +3885,8 @@
         panelAllow: ['crop', 'gauges', 'linetools'],
         panelsFirst: [1, 7],
         examples: function () { return DEMOS.map(function (x) { return { label: x[1], run: function () { if (loadDemo(x[0])) G.PRiSM_analyse({ stay: true }); } }; }); },
+        // Example asks first when something would go: a record of one's own, or something set by hand on an example
+        ownWork: function () { var T = st0Test(), ds = G.PRiSM_dataset; if (!_hasData(ds)) return false; return !(T && T.dsRef && T.dsRef.kind === 'demo' && T.dsRef.hash === dsHash(ds)) || _byHand(T).length > 0; },
         noParts: ['prism_mrate_card'],      // the typed rate table: a DFIT reads the rates of the record and writes the table itself with every run
         // the built-in Tools that make sense on an injection + falloff record (no semilog / RTA / decline / model race / skin
         // check / deconvolution: they read the record as a PTA)
@@ -3922,7 +3930,7 @@
         get: function () {
             if (!_engaged()) return undefined;   // 37 skips an extra that returns undefined
             var d = dstate(), T = test();
-            return { active: d.active, test: { id: T.id, inputs: _clone(T.inputs), picks: _clone(T.picks) } };
+            return { active: d.active, test: { id: T.id, dsRef: _clone(T.dsRef || null), inputs: _clone(T.inputs), picks: _clone(T.picks) } };
         },
         set: function (v) {
             if (!_isObj(v) || !_isObj(v.test)) return;
@@ -3932,6 +3940,12 @@
             if (typeof v.active === 'string' && _findTest(v.active)) d.active = v.active;
             if (_isObj(v.test.inputs)) T.inputs = _clampInputs(_clone(v.test.inputs));
             if (_isObj(v.test.picks)) T.picks = _clone(v.test.picks);
+            // Undo of an example has brought the record of this step back: the test is bound to it again
+            var was = T.dsRef && T.dsRef.hash, ref = v.test.dsRef;
+            if (_isObj(ref) && ref.hash !== was && _hasData(G.PRiSM_dataset) && ref.hash === dsHash(G.PRiSM_dataset)) {
+                T.dsRef = _clone(ref); if (T.summary) T.summary.forOtherDataset = false;
+                logEntry(T, 'dsRef', was || null, ref.hash, 'Undo: this record and what was set by hand on it are back');
+            }
             var full = _fullFor(T);
             if (full) {
                 // back to the inputs and picks of a full run: reinstate it (labels, tolerances and uncertainty included)
@@ -3955,6 +3969,7 @@
         events: ['prism:dfit-updated']
     };
     function _onDatasetLoaded(e) {
+        if (_job && _job.ds !== G.PRiSM_dataset) cancelAnalyse();      // its results would belong to the record before
         if (!_engaged()) return;
         var b = _checkBinding(), src = (e && e.detail && e.detail.source) || '', T = test(), S = G.PRiSM_dfit_synth, spec = null;
         if ((!_inDfit() || !_hasData(G.PRiSM_dataset)) && !/^(restored|project|project-new|crop|tide|tide-correction|tide-reset|deconvolution|deconvolution-restore|filter|period)$/.test(src) && !_isDfitRecord(G.PRiSM_dataset)) _releaseC1();

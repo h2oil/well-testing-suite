@@ -1090,7 +1090,7 @@
         container.innerHTML =
             '<div style="max-width:100%; box-sizing:border-box;">' +
                 (sources.length < 2
-                    ? '<div style="font-size:12px; color:var(--text3, #6e7681); margin-bottom:6px;">Load a second gauge or analysis dataset (Tab 1) to compare it with the current data.</div>'
+                    ? '<div style="font-size:12px; color:var(--text3, #6e7681); margin-bottom:6px;">Load a second gauge or analysis dataset (Data, Gauges &amp; events) to compare it with the current data.</div>'
                     : '') +
                 '<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">' +
                     '<label style="flex:1 1 150px; min-width:0; font-size:12px; color:var(--text2, #8b949e); display:flex; gap:6px; align-items:center;">A ' +

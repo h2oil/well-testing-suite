@@ -1416,10 +1416,14 @@
         var pb = _byId('prism_data_parse');
         if (pb) pb.onclick = W.PRiSM_doParseData;
         var db = _byId('prism_data_demo');
-        if (db && EX) UX.menu(db, db.nextElementSibling, { rows: function () { return EX.examples(); } });
-        else if (db) db.onclick = _loadDemo;
+        // several examples stand in a menu. Over a record of one's own the question stands in the button, and the second press takes the row that was picked
+        var ASKX = 'Press again to replace this record (Undo brings it back)', SAIDX = 'The example was loaded. Undo brings back what was here before.', want = null;
+        if (db && EX) {
+            db.addEventListener('click', function (e) { if (!want || !db.classList.contains('is-ask')) { want = null; return; } var r = want; want = null; e.stopImmediatePropagation(); _swap(db, ASKX, r.run, SAIDX); });
+            UX.menu(db, db.nextElementSibling, { rows: function () { return EX.examples().map(function (r) { return Object.assign({}, r, { run: function () { want = _swap(db, ASKX, r.run, SAIDX) ? r : null; } }); }); } });
+        } else if (db) db.onclick = function () { _swap(db, ASKX, _loadDemo, SAIDX); };
         var cb = _byId('prism_data_clear');
-        if (cb) cb.onclick = _clearData;
+        if (cb) cb.onclick = function () { _swap(cb, 'Press again to clear the record (Undo brings it back)', _clearData, 'The record was cleared. Undo brings it back.'); };
         var rs = _byId('prism_rateonly_switch');
         if (rs) rs.onclick = function () {
             if (W.PRiSM && typeof W.PRiSM.setMode === 'function') W.PRiSM.setMode('decline');
@@ -1556,12 +1560,13 @@
     }
     if (typeof W.addEventListener === 'function') ['prism:dataset-loaded', 'prism:dataset-cleared', 'prism:period-changed', 'prism:well-changed'].forEach(function (t) { W.addEventListener(t, function () { if (_byId('prism_use_note')) _useNotes(); }); });
 
+    var DECLINE_EX = 'Example: decline of one year';
     // 13 monthly rows of 800 STB/d falling by 0.002 a day at a steady 1,500 psia, with the well values that belong to them: volume in place
     // q_i / (D·c_t·(p_i − p_wf)) = 10.58 MMSTB, all that can be produced q_i / D = 400,000 STB (help: rta, tc, forecast)
     function _loadDecline() {
         var L = ['time (d),oil rate (STB/d),pressure (psia)'];
         for (var i = 0; i < 13; i++) { var t = i ? 30 * i : 1; L.push(t + ',' + Math.round(800 * Math.exp(-0.002 * t)) + ',1500'); }
-        var txt = L.join('\n'), ta = _byId('prism_data_paste'), nm = 'Example: decline of one year';
+        var txt = L.join('\n'), ta = _byId('prism_data_paste'), nm = DECLINE_EX;
         if (ta) ta.value = txt;
         _persistText(txt); _rememberName(txt, nm);
         var ds = _enhParse(txt, { source: 'paste', name: nm });
@@ -1570,6 +1575,59 @@
         _closePaste(); _renderRateOnlyBanner(W.PRiSM_dataset);
         return ds;
     }
+
+    // ── Example and Clear take the record away (docs/UI-PLAN.md 4.3). A record that holds work is asked for first, as in the schematic: the first press writes the
+    // question into the button. The step (PRiSM_recordChange in 37) keeps the record with its rates, periods and well values, so one Undo, in the message or ↶,
+    // brings all of it back ──
+    function _ownWork() {                        // an example as it was loaded holds none; a workspace mode says it for its own (DFIT: picks by hand)
+        var ds = W.PRiSM_dataset, pv = (W.PRiSM_pvt && W.PRiSM_pvt.provenance) || {}, X = typeof PRiSM_activeModeExt === 'function' && PRiSM_activeModeExt();
+        if (!ds || !ds.t || !ds.t.length) return false;
+        if (X && typeof X.ownWork === 'function') return !!X.ownWork();
+        if (!(typeof PRiSM_isSampleData === 'function' && PRiSM_isSampleData(ds)) && ds.source !== 'dfit-demo' && ds.name !== DECLINE_EX) return true;
+        return !!((W.PRiSM && W.PRiSM.multiRate) || []).length || Object.keys(pv).some(function (k) { return pv[k] === 'user'; });
+    }
+    function _swap(b, ask, fn, said) {           // true = it asked, nothing is done yet
+        var UI = W.WTS_ui || {}, own = _ownWork(), back;
+        if (own && UI.ask && UI.ask(b, ask)) return true;
+        back = typeof W.PRiSM_recordChange === 'function' ? W.PRiSM_recordChange(fn) : (fn(), null);
+        if (own && UI.done) UI.done(said, back ? { undo: back } : {});
+        return false;
+    }
+    // what belongs to the record in use: the record before it was trimmed, the table that was read with its columns, units and steps, the text in the box, its name
+    // and its open question for a unit, the trim window
+    W.PRiSM_recordKeep = function () {
+        var ls = _ls(), C = W.PRiSM_cropState, ds = W.PRiSM_dataset || null, st = Object.assign({}, _getState()), ta = _byId('prism_data_paste'), o = null;
+        var get = function (k) { try { return ls ? ls.getItem(k) : null; } catch (e) { return null; } };
+        ['units', 'unitSource', 'cleanup', 'unknown'].forEach(function (k) { if (st[k]) st[k] = Object.assign({}, st[k]); });
+        if (st.mapping) st.mapping = st.mapping.slice();
+        try { o = JSON.parse(get('wts_prism') || 'null'); } catch (e) { o = null; }
+        return { ds: ds && C && C.owned === ds && C.fullDataset ? C.fullDataset : ds, cut: !!(ds && C && C.owned === ds && C.fullDataset), st: st, text: ta ? ta.value : String((o && o.prism_data_paste) || ''),
+                 note: get('wts_prism_units'), crop: get('wts_prism_crop'), off: get('wts_prism_sample_suppress'), mode: W.PRiSM && W.PRiSM.mode };
+    };
+    W.PRiSM_recordBack = function (k) {
+        var ls = _ls(), put = function (key, v) {
+            if (!ls) return;
+            try {
+                if (v == null) (typeof WTS_lsRemove === 'function' ? WTS_lsRemove(key) : ls.removeItem(key));   /* ls-raw: fallback */
+                else (typeof WTS_lsSet === 'function' ? WTS_lsSet(key, v, { raw: true }) : ls.setItem(key, v));   /* ls-raw: fallback */
+            } catch (e) { /* ignore */ }
+        }, ta = _byId('prism_data_paste');
+        _st = Object.assign({}, k.st);
+        if (ta) ta.value = k.text;
+        _persistText(k.text);
+        put('wts_prism_sample_suppress', k.off); put('wts_prism_crop', k.crop);
+        if (k.mode === 'decline' && W.PRiSM && W.PRiSM.mode !== 'decline' && typeof W.PRiSM.setMode === 'function') W.PRiSM.setMode('decline');
+        if (k.ds) {
+            _st.lastApplied = k.ds;
+            _commit(k.ds, 'undo');
+            if (k.cut && typeof W.PRiSM_restorePersistedCrop === 'function') { try { W.PRiSM_restorePersistedCrop(); } catch (e) { /* the whole record stands */ } }
+        } else {
+            W.PRiSM_dataset = null;
+            try { if (typeof CustomEvent === 'function') W.dispatchEvent(new CustomEvent('prism:dataset-cleared', { detail: { source: 'undo' } })); } catch (e) { /* ignore */ }
+        }
+        put('wts_prism_units', k.note);
+        if (_byId('prism_data_preview') && !(W.PRiSM && W.PRiSM.tab === 1)) { try { W.PRiSM_renderDataTabEnhanced(); } catch (e) { /* drawn when its step opens */ } }      // the step in sight is drawn by the undo itself
+    };
 
     function _loadDemo() {
         var ds = null;
@@ -1587,10 +1645,10 @@
         if (fnl) fnl.textContent = '';
         if (ds && ds.t) {
             _closePaste();
-            _setMsg('<span style="color:var(--green);">Demo data loaded: ' + ds.t.length +
+            _setMsg('<span style="color:var(--green);">Example loaded: ' + ds.t.length +
                 ' points, homogeneous-reservoir drawdown (q = 850 STB/d, pi = 4200 psia).</span>');
         } else {
-            _setMsg('<span style="color:var(--red);">The demo data could not be loaded.</span>');
+            _setMsg('<span style="color:var(--red);">The example could not be loaded.</span>');
         }
         _renderRateOnlyBanner(W.PRiSM_dataset);
         return ds;

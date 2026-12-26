@@ -253,9 +253,11 @@ module.exports = [
       assert.equal(W.PRiSM_dataTabState().source, 'paste');
       // Demo data from rate-only mode returns to pressure-transient mode.
       W.PRiSM.setMode('decline');
-      // 6.4: Example is a menu in rate-only mode (a decline to try beside this drawdown)
+      // 6.4: Example is a menu in rate-only mode (a decline to try beside this drawdown); over a record of one's own the row picked waits for a second press on the button
       app.click('prism_data_demo', { allowErrors: true }); app.flush(50);
       app.findAll('.wts-p button').filter((b) => /^Drawdown/.test(b.textContent.trim())).pop().click(); app.flush(100);
+      assert.equal(W.PRiSM.mode, 'decline'); assert.match(app.el('prism_data_demo').textContent, /^Press again to replace this record/);
+      app.click('prism_data_demo', { allowErrors: true }); app.flush(100);
       assert.equal(W.PRiSM.mode, 'transient');
       assert.equal(app.el('prism_testtype').value !== 'rate', true);
     },
@@ -679,7 +681,7 @@ module.exports = [
       assert.equal(ev('prism:dataset-loaded').length, 1);
       assert.equal(app.storage.getItem('wts_prism_sample_suppress'), null);
       assert.includes(app.el('prism_data_paste').value, '3861.4');
-      assert.includes(app.el('prism_data_msg').textContent, 'Demo data loaded');
+      assert.includes(app.el('prism_data_msg').textContent, 'Example loaded');      // the word of the button (6.4 J10)
       assert.equal(rec.length, 2);
       assert.includes(app.el('prism_step_btn_1').title, 'Demo data · 55 pts');
       assert.equal(ownErrors(app, ctx).length, 0);

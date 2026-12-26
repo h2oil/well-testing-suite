@@ -1123,12 +1123,12 @@
 <figure class="help-fig" data-help-shot="prism/rail"><picture><img class="help-img" src="img/prism/rail-d.webp?v=c0d472ef" width="341" height="739" alt="Results after Analyse: line and model side by side"></picture><span class="help-enlarge">Select to enlarge</span><figcaption>The results beside the page after ▶ Analyse</figcaption></figure>
 <figure class="help-fig" data-help-shot="prism/tools"><picture><img class="help-img" src="img/prism/tools-d.webp?v=ba79e119" width="1280" height="800" alt="The drawer behind More"></picture><figcaption>More tools</figcaption></figure>
 <figure class="help-fig" data-help-shot="prism/dfit-tri"><picture><img class="help-img" src="img/prism/dfit-tri-d.webp?v=345784ce" width="680" height="750" alt="Test triage"></picture><figcaption>Test triage</figcaption></figure>
-<figure class="help-fig" data-help-shot="prism/dfit-board"><picture><img class="help-img" src="img/prism/dfit-board-d.webp?v=bb178ec6" width="680" height="750" alt="Closure consensus"></picture><figcaption>Closure consensus</figcaption></figure>
-<figure class="help-fig" data-help-shot="prism/dfit-aca"><picture><img class="help-img" src="img/prism/dfit-aca-d.webp?v=0f1e7d21" width="654" height="257" alt="After-closure log-log, step ④"></picture><figcaption>After-closure log-log, step <span class="help-co" aria-label="call-out 4">4</span></figcaption></figure>
+<figure class="help-fig" data-help-shot="prism/dfit-board"><picture><img class="help-img" src="img/prism/dfit-board-d.webp?v=bb178ec6" width="680" height="750" alt="Closure: the plot and the methods side by side"></picture><figcaption>Closure: the plot and the methods side by side</figcaption></figure>
+<figure class="help-fig" data-help-shot="prism/dfit-aca"><picture><img class="help-img" src="img/prism/dfit-aca-d.webp?v=0f1e7d21" width="654" height="257" alt="After-closure: the plots of the late pressure and the range of p_i"></picture><figcaption>After-closure: the plots of the late pressure and the range of p_i</figcaption></figure>
 <figure class="help-fig" data-help-shot="prism/dfit-plan"><picture><img class="help-img" src="img/prism/dfit-plan-d.webp?v=bbbc753b" width="561" height="225" alt="DFIT designer (pre-job): the design and its shut-in verdict"></picture><figcaption>DFIT designer (pre-job): the design and its shut-in verdict</figcaption></figure>
 </section>
 <section class="help-sec" id="help-prism-load-fields"><h5>Fields</h5>
-<dl class="help-f"><div data-help-f="prism_data_file"><dt>Choose file…</dt><dd>CSV, TXT, LAS or workbook (.xlsx) from the gauge or the data system. Headings with a unit, such as Pressure (psig), save you work.</dd></div><div data-help-f="prism_data_demo"><dt>Example</dt><dd>Loads a made-up drawdown of 55 points. It replaces your record and your well values. ↶ does not bring the record back: save first.</dd></div><div data-help-f="prism_data_clear"><dt>Clear</dt><dd>Takes the loaded record away.</dd></div><div data-help-f="prism_data_paste"><dt>Pasted rows</dt><dd>Paste two or three columns with their headings: time, pressure, rate. Then press Load data.</dd></div><div data-help-f="prism_data_parse"><dt>Load data</dt><dd>Reads the text in the box again.</dd></div><div data-help-f="prism_map_reset"><dt>Detect again</dt><dd>Reads the columns from the headings again and drops your own choices.</dd></div><div data-help-f="prism_mapcol_0"><dt>Holds</dt><dd>What the column is. Set columns you do not need to ignore. Pressure must be the downhole gauge: wellhead pressure is not made into bottom-hole pressure here.</dd></div><div data-help-f="prism_unit_time"><dt>Time unit <small>hours</small></dt><dd>Minutes read as hours leave k alone, but storage comes out 60 times too large and skin 2 too low. Date and time stamps become hours from the first stamp.</dd></div><div data-help-f="prism_unit_pressure"><dt>Pressure unit <small>psia</small></dt><dd>Absolute or gauge as the file has it. PRiSM works in psia and adds 14.696 psi to a gauge reading.</dd></div><div data-help-f="prism_unit_rate"><dt>Rate unit <small>STB/d</small></dt><dd>Unit of the rate column. Gas goes to Mscf/d.</dd></div></dl></section>
+<dl class="help-f"><div data-help-f="prism_data_file"><dt>Choose file…</dt><dd>CSV, TXT, LAS or workbook (.xlsx) from the gauge or the data system. Headings with a unit, such as Pressure (psig), save you work.</dd></div><div data-help-f="prism_data_demo"><dt>Example</dt><dd>Loads a made-up drawdown of 55 points. It replaces your record and your well values, so with a record of your own it asks for a second press. ↶ brings all of it back.</dd></div><div data-help-f="prism_data_clear"><dt>Clear</dt><dd>Takes the loaded record away, after a second press. ↶ brings it back with its rates, periods and well values.</dd></div><div data-help-f="prism_data_paste"><dt>Pasted rows</dt><dd>Paste two or three columns with their headings: time, pressure, rate. Then press Load data.</dd></div><div data-help-f="prism_data_parse"><dt>Load data</dt><dd>Reads the text in the box again.</dd></div><div data-help-f="prism_map_reset"><dt>Detect again</dt><dd>Reads the columns from the headings again and drops your own choices.</dd></div><div data-help-f="prism_mapcol_0"><dt>Holds</dt><dd>What the column is. Set columns you do not need to ignore. Pressure must be the downhole gauge: wellhead pressure is not made into bottom-hole pressure here.</dd></div><div data-help-f="prism_unit_time"><dt>Time unit <small>hours</small></dt><dd>Minutes read as hours leave k alone, but storage comes out 60 times too large and skin 2 too low. Date and time stamps become hours from the first stamp.</dd></div><div data-help-f="prism_unit_pressure"><dt>Pressure unit <small>psia</small></dt><dd>Absolute or gauge as the file has it. PRiSM works in psia and adds 14.696 psi to a gauge reading.</dd></div><div data-help-f="prism_unit_rate"><dt>Rate unit <small>STB/d</small></dt><dd>Unit of the rate column. Gas goes to Mscf/d.</dd></div></dl></section>
 <section class="help-sec" id="help-prism-load-marks"><h5>Results and marks</h5>
 <dl class="help-f"><div><dt>The picture</dt><dd>Pressure orange, rate blue, one shade per flow period. The pressure must turn where the rate steps. When it does not, the clocks of the two columns differ.</dd></div><div><dt>N points, Time (h), Pressure (psia)</dt><dd>Compare with the job notes. A first pressure of zero is a surface reading: trim it.</dd></div><div><dt>Median Δt</dt><dd>The usual time between two readings.</dd></div><div><dt>Gaps</dt><dd>Places where the time step is more than ten times the usual one. Normal for a gauge that records faster after a valve moves.</dd></div><div><dt>Rate periods (auto)</dt><dd>How many flowing and shut-in periods the rates give.</dd></div><div><dt>Rows</dt><dd>The first and last rows of the whole file, after units and cleaning. A trim does not shorten this list.</dd></div><div><dt>Trimmed</dt><dd>How many of the points are in use after a trim. The button beside it goes to Clean &amp; trim.</dd></div></dl><dl class="help-f help-verdicts"><div><dt><span class="help-v help-v-warn">⚠</span> “The rates typed under Rates are in use”</dt><dd>They stay for the next file and for the example. Press Clear them when they belong to another test.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “No rate in the file”</dt><dd>Press Enter rates and type when the well was opened and shut, with the rates.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “Rates but no pressure”</dt><dd>This is production data. Analyse as rate-only (decline) changes the module over.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “The time unit could not be read”</dt><dd>Hours are assumed. Pick the unit when the column is in something else.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “read as absolute”</dt><dd>The heading gives no a or g. Press Read as gauge when the gauge was zeroed at surface.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “gives no unit that is known here”</dt><dd>Pick the unit in the table. Until then the record before this one stays in use.</dd></div></dl></section>
 <section class="help-sec" id="help-prism-load-method"><h5>Method</h5>
@@ -1146,7 +1146,7 @@
 </section>
 <section class="help-sec" id="help-prism-load-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>The pressure does not turn where the rate does.</dt><dd>Shift one of the two clocks in the spreadsheet, or type the rate changes under Rates.</dd></div><div><dt>Fewer points than the file has</dt><dd>A filter under Clean &amp; trim is still on. It also works on the next file. Set both lists there back to none.</dd></div><div><dt>The date is read month first</dt><dd>Write the dates as year-month-day in the spreadsheet and paste again.</dd></div></dl></section>
-<p class="help-rel">See also: prism:well · prism:rates · prism:clean · Historian (see <a class="bk-x" href="#help-historian-top">Chapter 6.3</a>)</p>
+<p class="help-rel">See also: Well &amp; fluid (see <a class="bk-x" href="#help-prism-well">Chapter 5.1</a>) · Rates (see <a class="bk-x" href="#help-prism-rates">Chapter 5.1</a>) · Clean &amp; trim (see <a class="bk-x" href="#help-prism-clean">Chapter 5.1</a>) · Historian (see <a class="bk-x" href="#help-historian-top">Chapter 6.3</a>)</p>
 </section>
 <section class="help-part" id="help-prism-strip"><h4>Period and well values</h4>
 <section class="help-sec" id="help-prism-strip-quick"><h5>Quick start</h5>
@@ -1171,7 +1171,7 @@
 </section>
 <section class="help-sec" id="help-prism-strip-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>How do I change one digit?</dt><dd>The first click marks the whole number, the second one puts the cursor into it.</dd></div><div><dt>The value jumps back</dt><dd>It was refused: the line at the cell says why. Porosity must be below 1, the rate above 0.</dd></div><div><dt>A cell is missing on the phone</dt><dd>Press All 9 values.</dd></div></dl></section>
-<p class="help-rel">See also: prism:well · prism:periods · start:units</p>
+<p class="help-rel">See also: Well &amp; fluid (see <a class="bk-x" href="#help-prism-well">Chapter 5.1</a>) · Flow periods (see <a class="bk-x" href="#help-prism-periods">Chapter 5.1</a>) · Units and standard conditions (see <a class="bk-x" href="#help-start-units">Chapter 1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-well"><h4>Well &amp; fluid</h4>
 <section class="help-sec" id="help-prism-well-quick"><h5>Quick start</h5>
@@ -1195,7 +1195,7 @@
 </section>
 <section class="help-sec" id="help-prism-well-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>Which GOR?</dt><dd>The solution GOR of the reservoir oil. Below the bubble point the producing GOR is higher and does not belong here.</dd></div><div><dt>Skin is not shown</dt><dd>One of φ, c_t and r_w is missing or not a fraction.</dd></div></dl></section>
-<p class="help-rel">See also: prism:strip · Gas PVT (see <a class="bk-x" href="#help-gaspvt-top">Chapter 10.3</a>) · Solution GOR (see <a class="bk-x" href="#help-solgor-top">Chapter 5.3</a>)</p>
+<p class="help-rel">See also: Period and well values (see <a class="bk-x" href="#help-prism-strip">Chapter 5.1</a>) · Gas PVT (see <a class="bk-x" href="#help-gaspvt-top">Chapter 10.3</a>) · Solution GOR (see <a class="bk-x" href="#help-solgor-top">Chapter 5.3</a>)</p>
 </section>
 <section class="help-part" id="help-prism-rates"><h4>Rates</h4>
 <section class="help-sec" id="help-prism-rates-quick"><h5>Quick start</h5>
@@ -1219,7 +1219,7 @@
 </section>
 <section class="help-sec" id="help-prism-rates-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>How exact must the times be?</dt><dd>The shut-in to the second when you want storage and skin. Earlier changes to a tenth of the time since they happened.</dd></div><div><dt>I have only daily volumes</dt><dd>Use them for the days before. For the last hours before the shut-in take the measured rate.</dd></div></dl></section>
-<p class="help-rel">See also: prism:periods · Test Data Sheet (see <a class="bk-x" href="#help-testlog-top">Chapter 4.1</a>) · Oil &amp; Gas Rate (see <a class="bk-x" href="#help-oilgas-top">Chapter 5.2</a>)</p>
+<p class="help-rel">See also: Flow periods (see <a class="bk-x" href="#help-prism-periods">Chapter 5.1</a>) · Test Data Sheet (see <a class="bk-x" href="#help-testlog-top">Chapter 4.1</a>) · Oil &amp; Gas Rate (see <a class="bk-x" href="#help-oilgas-top">Chapter 5.2</a>)</p>
 </section>
 <section class="help-part" id="help-prism-clean"><h4>Clean &amp; trim</h4>
 <section class="help-sec" id="help-prism-clean-quick"><h5>Quick start</h5>
@@ -1243,7 +1243,7 @@
 </section>
 <section class="help-sec" id="help-prism-clean-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>The derivative is noisy</dt><dd>Raise L on <span class="help-co" aria-label="call-out 3">3</span> Diagnose first. That leaves the data as they are.</dd></div><div><dt>I trimmed too much</dt><dd>Whole record, then again.</dd></div></dl></section>
-<p class="help-rel">See also: prism:load · prism:plot</p>
+<p class="help-rel">See also: Load &amp; check (see <a class="bk-x" href="#help-prism-load">Chapter 5.1</a>) · Plot (see <a class="bk-x" href="#help-prism-plot">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-gauges"><h4>Gauges &amp; events</h4>
 <section class="help-sec" id="help-prism-gauges-quick"><h5>Quick start</h5>
@@ -1267,14 +1267,14 @@
 </section>
 <section class="help-sec" id="help-prism-gauges-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>Where do I see the check on the plot?</dt><dd><span class="help-co" aria-label="call-out 3">3</span> Diagnose, Plot: the line Gauge resolution check under the plot.</dd></div><div><dt>The events stand at the wrong hour</dt><dd>The clock is UTC. Take the time zone off.</dd></div></dl></section>
-<p class="help-rel">See also: prism:plot · prism:rates · prism:design</p>
+<p class="help-rel">See also: Plot (see <a class="bk-x" href="#help-prism-plot">Chapter 5.1</a>) · Rates (see <a class="bk-x" href="#help-prism-rates">Chapter 5.1</a>) · Test programme (see <a class="bk-x" href="#help-prism-design">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-stored"><h4>Stored data</h4>
 <section class="help-sec" id="help-prism-stored-quick"><h5>Quick start</h5>
 <ol class="help-steps"><li><b>Save working data as gauge</b> keeps the record you have now under a name.</li><li>Load the next gauge on <b>Load &amp; check</b> and save it too.</li><li><b>+ Sample from gauge</b> makes a smaller set, with its own hours, filter and thinning.</li><li><b>Activate</b> on a set puts it into use. <b>Diff vs…</b> shows two gauges against each other.</li></ol>
 </section>
 <section class="help-sec" id="help-prism-stored-fields"><h5>Fields</h5>
-<dl class="help-f"><div data-help-f="prism_dsets_add_working"><dt>Save working data as gauge</dt><dd>Do it before you press Example or load another file.</dd></div><div data-help-f="prism_dsets_import"><dt>Import .prism</dt><dd>Opens a PRiSM file with its records and its analysis.</dd></div><div data-help-f="prism_dsets_export"><dt>Export .prism</dt><dd>A file with records and analysis of PRiSM only. Save in the header keeps the whole project.</dd></div></dl></section>
+<dl class="help-f"><div data-help-f="prism_dsets_add_working"><dt>Save working data as gauge</dt><dd>Do it before you load another file: ↶ does not bring back a record that a file replaced.</dd></div><div data-help-f="prism_dsets_import"><dt>Import .prism</dt><dd>Opens a PRiSM file with its records and its analysis.</dd></div><div data-help-f="prism_dsets_export"><dt>Export .prism</dt><dd>A file with records and analysis of PRiSM only. Save in the header keeps the whole project.</dd></div></dl></section>
 <section class="help-sec" id="help-prism-stored-marks"><h5>Results and marks</h5>
 <dl class="help-f"><div><dt>Gauge Data</dt><dd>Records as loaded: points, hours, source.</dd></div><div><dt>Analysis Data</dt><dd>Sets made from a gauge. Only one is in use.</dd></div></dl></section>
 <section class="help-sec" id="help-prism-stored-method"><h5>Method</h5>
@@ -1291,7 +1291,7 @@
 </section>
 <section class="help-sec" id="help-prism-stored-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>The dataset of the last session is missing</dt><dd>The device had no room for it. Load the file again, or open the project file.</dd></div></dl></section>
-<p class="help-rel">See also: prism:load · prism:compare · start:saving</p>
+<p class="help-rel">See also: Load &amp; check (see <a class="bk-x" href="#help-prism-load">Chapter 5.1</a>) · Compare (see <a class="bk-x" href="#help-prism-compare">Chapter 5.1</a>) · Saving your work (see <a class="bk-x" href="#help-start-saving">Chapter 1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-periods"><h4>Flow periods</h4>
 <section class="help-sec" id="help-prism-periods-quick"><h5>Quick start</h5>
@@ -1316,7 +1316,7 @@
 </section>
 <section class="help-sec" id="help-prism-periods-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>Only one period</dt><dd>The file has no rates. Enter them with Edit rates.</dd></div><div><dt>Several periods within a few minutes</dt><dd>The rate column jumps. Type the steps under Rates instead.</dd></div><div><dt>The build-up starts too early</dt><dd>The valve was closed slowly. Set Shut-in time to the moment the pressure turns.</dd></div></dl></section>
-<p class="help-rel">See also: prism:rates · prism:plot</p>
+<p class="help-rel">See also: Rates (see <a class="bk-x" href="#help-prism-rates">Chapter 5.1</a>) · Plot (see <a class="bk-x" href="#help-prism-plot">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-plot"><h4>Plot</h4>
 <section class="help-sec" id="help-prism-plot-quick"><h5>Quick start</h5>
@@ -1340,7 +1340,7 @@
 </section>
 <section class="help-sec" id="help-prism-plot-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>The flat part is missing</dt><dd>The test was too short, or storage too long. k from this test is an estimate only.</dd></div><div><dt>The derivative goes down at the start</dt><dd>The shut-in time or the first pressure is wrong. Set it on <span class="help-co" aria-label="call-out 2">2</span> Flow periods.</dd></div><div><dt>A bump at one hour that no model has</dt><dd>Look at the event list: a valve, a leak or fluid moving in the well.</dd></div></dl></section>
-<p class="help-rel">See also: prism:line · prism:pick · prism:models</p>
+<p class="help-rel">See also: Straight line (see <a class="bk-x" href="#help-prism-line">Chapter 5.1</a>) · Pick on plot (see <a class="bk-x" href="#help-prism-pick">Chapter 5.1</a>) · Models (see <a class="bk-x" href="#help-prism-models">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-line"><h4>Straight line</h4>
 <section class="help-sec" id="help-prism-line-quick"><h5>Quick start</h5>
@@ -1365,7 +1365,7 @@
 </section>
 <section class="help-sec" id="help-prism-line-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>Line and model differ</dt><dd>More than 10 % in k is marked yellow at the right. Trust the one whose window or curve lies on the flat part.</dd></div><div><dt>p* is above the first pressure</dt><dd>The producing time is too long. Check it on <span class="help-co" aria-label="call-out 2">2</span> Flow periods.</dd></div><div><dt>FE above 1</dt><dd>The skin is negative: the well is stimulated.</dd></div></dl></section>
-<p class="help-rel">See also: prism:plot · prism:skin · prism:fit</p>
+<p class="help-rel">See also: Plot (see <a class="bk-x" href="#help-prism-plot">Chapter 5.1</a>) · Skin check (see <a class="bk-x" href="#help-prism-skin">Chapter 5.1</a>) · Fit (see <a class="bk-x" href="#help-prism-fit">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-pick"><h4>Pick on plot</h4>
 <section class="help-sec" id="help-prism-pick-quick"><h5>Quick start</h5>
@@ -1387,7 +1387,7 @@
 </section>
 <section class="help-sec" id="help-prism-pick-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>Nothing happens on a press</dt><dd>Press on a curve, not beside it. On the phone zoom in first.</dd></div><div><dt>The tool I need is not in the list</dt><dd>It belongs to another plot: line tools of Horner, √t or Spherical show with that plot.</dd></div></dl></section>
-<p class="help-rel">See also: prism:plot · prism:line</p>
+<p class="help-rel">See also: Plot (see <a class="bk-x" href="#help-prism-plot">Chapter 5.1</a>) · Straight line (see <a class="bk-x" href="#help-prism-line">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-gas"><h4>Gas / deliverability</h4>
 <section class="help-sec" id="help-prism-gas-quick"><h5>Quick start</h5>
@@ -1412,7 +1412,7 @@
 </section>
 <section class="help-sec" id="help-prism-gas-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>A card is missing</dt><dd>Deliverability needs a flow period with a rate, rate-dependent skin needs two. Type the rates under Rates.</dd></div><div><dt>The gas gravity is asked for</dt><dd>Type it under Well &amp; fluid, Estimate from PVT.</dd></div></dl></section>
-<p class="help-rel">See also: Oil Well IPR (see <a class="bk-x" href="#help-oilipr-top">Chapter 5.5</a>) · Gas Deliverability &amp; AOF (see <a class="bk-x" href="#help-gasdeliv-top">Chapter 5.6</a>) · prism:line · Well Performance (Nodal Analysis) (see <a class="bk-x" href="#help-wellperf-top">Chapter 5.4</a>)</p>
+<p class="help-rel">See also: Oil Well IPR (see <a class="bk-x" href="#help-oilipr-top">Chapter 5.5</a>) · Gas Deliverability &amp; AOF (see <a class="bk-x" href="#help-gasdeliv-top">Chapter 5.6</a>) · Straight line (see <a class="bk-x" href="#help-prism-line">Chapter 5.1</a>) · Well Performance (Nodal Analysis) (see <a class="bk-x" href="#help-wellperf-top">Chapter 5.4</a>)</p>
 </section>
 <section class="help-part" id="help-prism-deconv"><h4>Deconvolution</h4>
 <section class="help-sec" id="help-prism-deconv-quick"><h5>Quick start</h5>
@@ -1436,7 +1436,7 @@
 </section>
 <section class="help-sec" id="help-prism-deconv-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>The derivative has waves</dt><dd>Raise λ, for example 1e-2, or leave the clean-up period out with Trim.</dd></div><div><dt>p_i comes out too high</dt><dd>A flow before the record is missing in the rates.</dd></div></dl></section>
-<p class="help-rel">See also: prism:rates · prism:plot</p>
+<p class="help-rel">See also: Rates (see <a class="bk-x" href="#help-prism-rates">Chapter 5.1</a>) · Plot (see <a class="bk-x" href="#help-prism-plot">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-compare"><h4>Compare</h4>
 <section class="help-sec" id="help-prism-compare-quick"><h5>Quick start</h5>
@@ -1454,7 +1454,7 @@
 </section>
 <section class="help-sec" id="help-prism-compare-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>The second gauge is not in the list</dt><dd>Save it under <span class="help-co" aria-label="call-out 1">1</span> Data, Stored data.</dd></div></dl></section>
-<p class="help-rel">See also: prism:stored · prism:saved</p>
+<p class="help-rel">See also: Stored data (see <a class="bk-x" href="#help-prism-stored">Chapter 5.1</a>) · Saved fits (see <a class="bk-x" href="#help-prism-saved">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-fit"><h4>Fit</h4>
 <section class="help-sec" id="help-prism-fit-quick"><h5>Quick start</h5>
@@ -1479,7 +1479,7 @@
 </section>
 <section class="help-sec" id="help-prism-fit-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>The model misses the hump</dt><dd>C or the shut-in time. Fix nothing and check the first pressure.</dd></div><div><dt>It fits early and misses late</dt><dd>Something is out there: a fault, a boundary, a second zone. Look at Models.</dd></div><div><dt>The model is grey</dt><dd>An input or the period changed after the fit. The chip says which. Press ▶ Analyse.</dd></div></dl></section>
-<p class="help-rel">See also: prism:models · prism:skin · prism:rail</p>
+<p class="help-rel">See also: Models (see <a class="bk-x" href="#help-prism-models">Chapter 5.1</a>) · Skin check (see <a class="bk-x" href="#help-prism-skin">Chapter 5.1</a>) · Results beside the page (see <a class="bk-x" href="#help-prism-rail">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-hand"><h4>Match by hand</h4>
 <section class="help-sec" id="help-prism-hand-quick"><h5>Quick start</h5>
@@ -1503,7 +1503,7 @@
 </section>
 <section class="help-sec" id="help-prism-hand-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>S jumps when I move sideways</dt><dd>C and skin share the time match. Set the height first.</dd></div></dl></section>
-<p class="help-rel">See also: prism:fit · prism:models</p>
+<p class="help-rel">See also: Fit (see <a class="bk-x" href="#help-prism-fit">Chapter 5.1</a>) · Models (see <a class="bk-x" href="#help-prism-models">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-models"><h4>Models</h4>
 <section class="help-sec" id="help-prism-models-quick"><h5>Quick start</h5>
@@ -1527,7 +1527,7 @@
 </section>
 <section class="help-sec" id="help-prism-models-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>Two models fit the same</dt><dd>Report the simpler one and name the other. A longer test could tell them apart: see Test programme.</dd></div><div><dt>A model is missing</dt><dd>In pressure mode the decline models are hidden, and the other way round.</dd></div></dl></section>
-<p class="help-rel">See also: prism:fit · prism:usercurves · prism:design</p>
+<p class="help-rel">See also: Fit (see <a class="bk-x" href="#help-prism-fit">Chapter 5.1</a>) · User-defined type curves (see <a class="bk-x" href="#help-prism-usercurves">Chapter 5.1</a>) · Test programme (see <a class="bk-x" href="#help-prism-design">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-skin"><h4>Skin check</h4>
 <section class="help-sec" id="help-prism-skin-quick"><h5>Quick start</h5>
@@ -1551,7 +1551,7 @@
 </section>
 <section class="help-sec" id="help-prism-skin-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>Low although the fit is perfect</dt><dd>The record starts after storage, or the window is short. The reasons name it.</dd></div><div><dt>All skin is damage?</dt><dd>Not in a partly opened well. Type the open interval.</dd></div></dl></section>
-<p class="help-rel">See also: prism:line · prism:fit · Build-up Surveillance (see <a class="bk-x" href="#help-buildup-top">Chapter 5.9</a>)</p>
+<p class="help-rel">See also: Straight line (see <a class="bk-x" href="#help-prism-line">Chapter 5.1</a>) · Fit (see <a class="bk-x" href="#help-prism-fit">Chapter 5.1</a>) · Build-up Surveillance (see <a class="bk-x" href="#help-buildup-top">Chapter 5.9</a>)</p>
 </section>
 <section class="help-part" id="help-prism-saved"><h4>Saved fits</h4>
 <section class="help-sec" id="help-prism-saved-quick"><h5>Quick start</h5>
@@ -1575,7 +1575,7 @@
 </section>
 <section class="help-sec" id="help-prism-saved-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>A fit is marked old</dt><dd>The record changed after it was saved. Run it again.</dd></div><div><dt>I switched to a branch by mistake</dt><dd>↶ brings the state before it back.</dd></div></dl></section>
-<p class="help-rel">See also: prism:fit · prism:compare · prism:report</p>
+<p class="help-rel">See also: Fit (see <a class="bk-x" href="#help-prism-fit">Chapter 5.1</a>) · Compare (see <a class="bk-x" href="#help-prism-compare">Chapter 5.1</a>) · Report (see <a class="bk-x" href="#help-prism-report">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-interp"><h4>Interpretation</h4>
 <section class="help-sec" id="help-prism-interp-quick"><h5>Quick start</h5>
@@ -1599,7 +1599,7 @@
 </section>
 <section class="help-sec" id="help-prism-interp-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>It says high, and I doubt it</dt><dd>The word looks at the fit and the inputs. A wrong rate or net pay is not seen.</dd></div></dl></section>
-<p class="help-rel">See also: prism:skin · prism:report</p>
+<p class="help-rel">See also: Skin check (see <a class="bk-x" href="#help-prism-skin">Chapter 5.1</a>) · Report (see <a class="bk-x" href="#help-prism-report">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-report"><h4>Report</h4>
 <section class="help-sec" id="help-prism-report-quick"><h5>Quick start</h5>
@@ -1623,7 +1623,7 @@
 </section>
 <section class="help-sec" id="help-prism-report-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>The logo is missing</dt><dd>Set it on Client &amp; Well Info (see <a class="bk-x" href="#help-clientinfo-top">Chapter 2.3</a>) and tick it there.</dd></div><div><dt>The PDF does not open</dt><dd>Your browser blocked the window. Allow it for this page and press again.</dd></div></dl></section>
-<p class="help-rel">See also: Client &amp; Well Info (see <a class="bk-x" href="#help-clientinfo-top">Chapter 2.3</a>) · start:reports · prism:interp</p>
+<p class="help-rel">See also: Client &amp; Well Info (see <a class="bk-x" href="#help-clientinfo-top">Chapter 2.3</a>) · Reports and exports (see <a class="bk-x" href="#help-start-reports">Chapter 1</a>) · Interpretation (see <a class="bk-x" href="#help-prism-interp">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-rail"><h4>Results beside the page</h4>
 <section class="help-sec" id="help-prism-rail-quick"><h5>Quick start</h5>
@@ -1647,7 +1647,7 @@
 </section>
 <section class="help-sec" id="help-prism-rail-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>Δp_skin, FE and J are missing</dt><dd>A typical value is in use, or the line is only indicative. Enter the value first.</dd></div></dl></section>
-<p class="help-rel">See also: prism:fit · prism:line · prism:skin</p>
+<p class="help-rel">See also: Fit (see <a class="bk-x" href="#help-prism-fit">Chapter 5.1</a>) · Straight line (see <a class="bk-x" href="#help-prism-line">Chapter 5.1</a>) · Skin check (see <a class="bk-x" href="#help-prism-skin">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-tools"><h4>More tools</h4>
 <section class="help-sec" id="help-prism-tools-quick"><h5>Quick start</h5>
@@ -1657,7 +1657,7 @@
 <dl class="help-f"><div data-help-f="prism_tools_search"><dt>Find a tool</dt><dd>Such as tide, skin, decline. Enter opens the first find.</dd></div><div data-help-f="prism_tools_back"><dt>Tools</dt><dd>Back to the list.</dd></div><div data-help-f="prism_tools_close"><dt>Close tools</dt><dd>Closes the drawer. Esc does the same.</dd></div></dl></section>
 <section class="help-sec" id="help-prism-tools-marks"><h5>Results and marks</h5>
 <dl class="help-f"><div><dt>Test programme (see <a class="bk-x" href="#help-prism-design">Chapter 5.1</a>)</dt><dd>How long to flow and to shut in.</dd></div><div><dt>Rate from pressure (see <a class="bk-x" href="#help-prism-inverse">Chapter 5.1</a>)</dt><dd>The rates that belong to a pressure record.</dd></div><div><dt>Layer contributions (see <a class="bk-x" href="#help-prism-plt">Chapter 5.1</a>)</dt><dd>What each layer gives.</dd></div><div><dt>User-defined type curves (see <a class="bk-x" href="#help-prism-usercurves">Chapter 5.1</a>)</dt><dd>Curves from a table.</dd></div><div><dt>Material balance (see <a class="bk-x" href="#help-prism-mb">Chapter 5.1</a>)</dt><dd>Oil or gas in place from pressures and produced volumes.</dd></div><div><dt>Leak-off sandbox</dt><dd>For a DFIT (see <a class="bk-x" href="#help-glossary-dfit">Appendix B</a>), see its pages (see <a class="bk-x" href="#help-prism-top">Chapter 5.1</a>).</dd></div></dl></section>
-<p class="help-rel">See also: prism:load · prism:fit</p>
+<p class="help-rel">See also: Load &amp; check (see <a class="bk-x" href="#help-prism-load">Chapter 5.1</a>) · Fit (see <a class="bk-x" href="#help-prism-fit">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-design"><h4>Test programme</h4>
 <section class="help-sec" id="help-prism-design-quick"><h5>Quick start</h5>
@@ -1681,7 +1681,7 @@
 </section>
 <section class="help-sec" id="help-prism-design-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>Radial flow is never reached</dt><dd>Storage is too large: shut in downhole, or flow at a higher rate only when the gauge is the limit.</dd></div><div><dt>Longer flow or longer shut-in?</dt><dd>Both. A build-up sees about as far as the flow before it.</dd></div></dl></section>
-<p class="help-rel">See also: prism:gauges · Test Data Sheet (see <a class="bk-x" href="#help-testlog-top">Chapter 4.1</a>) · prism:models</p>
+<p class="help-rel">See also: Gauges &amp; events (see <a class="bk-x" href="#help-prism-gauges">Chapter 5.1</a>) · Test Data Sheet (see <a class="bk-x" href="#help-testlog-top">Chapter 4.1</a>) · Models (see <a class="bk-x" href="#help-prism-models">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-inverse"><h4>Rate from pressure</h4>
 <section class="help-sec" id="help-prism-inverse-quick"><h5>Quick start</h5>
@@ -1705,7 +1705,7 @@
 </section>
 <section class="help-sec" id="help-prism-inverse-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>The rates jump</dt><dd>The pressure is noisy. Thin it out log-spaced and run again.</dd></div><div><dt>Rates without a unit</dt><dd>The fit has no k in md. Complete the well values.</dd></div></dl></section>
-<p class="help-rel">See also: prism:rates · prism:fit · prism:stored</p>
+<p class="help-rel">See also: Rates (see <a class="bk-x" href="#help-prism-rates">Chapter 5.1</a>) · Fit (see <a class="bk-x" href="#help-prism-fit">Chapter 5.1</a>) · Stored data (see <a class="bk-x" href="#help-prism-stored">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-plt"><h4>Layer contributions</h4>
 <section class="help-sec" id="help-prism-plt-quick"><h5>Quick start</h5>
@@ -1727,7 +1727,7 @@
 <p>Result:</p>
 <ul><li>The top layer gets 95 % of the rate from one start value and 79 % from another. The fit says not determined: this record shows one layer only.</li></ul>
 </section>
-<p class="help-rel">See also: prism:models · prism:interp</p>
+<p class="help-rel">See also: Models (see <a class="bk-x" href="#help-prism-models">Chapter 5.1</a>) · Interpretation (see <a class="bk-x" href="#help-prism-interp">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-usercurves"><h4>User-defined type curves</h4>
 <section class="help-sec" id="help-prism-usercurves-quick"><h5>Quick start</h5>
@@ -1749,7 +1749,7 @@
 <p>Result:</p>
 <ul><li>The list shows 5 points, td 1.00e-2 to 1.00e+2.</li></ul>
 </section>
-<p class="help-rel">See also: prism:models · prism:hand</p>
+<p class="help-rel">See also: Models (see <a class="bk-x" href="#help-prism-models">Chapter 5.1</a>) · Match by hand (see <a class="bk-x" href="#help-prism-hand">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-forecast"><h4>Forecast &amp; EUR</h4>
 <section class="help-sec" id="help-prism-forecast-quick"><h5>Quick start</h5>
@@ -1774,7 +1774,7 @@
 </section>
 <section class="help-sec" id="help-prism-forecast-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>The curve misses the last months</dt><dd>The choke or the lift changed. Set <b>Fit window from</b> in the strip behind it and press <b>▶ Analyse</b>.</dd></div><div><dt>EUR is far too high</dt><dd>Look at b. Above 1, use a terminal decline.</dd></div><div><dt>Cumulative to date does not match the books?</dt><dd>Shut-in months are missing, or the rate is in another unit.</dd></div></dl></section>
-<p class="help-rel">See also: prism:fit · prism:rta · prism:mb</p>
+<p class="help-rel">See also: Fit (see <a class="bk-x" href="#help-prism-fit">Chapter 5.1</a>) · Rate-transient (see <a class="bk-x" href="#help-prism-rta">Chapter 5.1</a>) · Material balance (see <a class="bk-x" href="#help-prism-mb">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-rta"><h4>Rate-transient</h4>
 <section class="help-sec" id="help-prism-rta-quick"><h5>Quick start</h5>
@@ -1800,7 +1800,7 @@
 </section>
 <section class="help-sec" id="help-prism-rta-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>The page says there is no pressure</dt><dd>The file has a rate only. Use Fit and Forecast &amp; EUR.</dd></div><div><dt>The last points turn away</dt><dd>The choke was changed or the well was cut back. Leave the last days out with Trim on <span class="help-co" aria-label="call-out 1">1</span> Data.</dd></div><div><dt>N grows every month</dt><dd>The boundary is not reached yet. What you read is the part of the reservoir seen so far.</dd></div></dl></section>
-<p class="help-rel">See also: prism:tc · prism:forecast · prism:mb</p>
+<p class="help-rel">See also: Type curves (see <a class="bk-x" href="#help-prism-tc">Chapter 5.1</a>) · Forecast &amp; EUR (see <a class="bk-x" href="#help-prism-forecast">Chapter 5.1</a>) · Material balance (see <a class="bk-x" href="#help-prism-mb">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-tc"><h4>Type curves</h4>
 <section class="help-sec" id="help-prism-tc-quick"><h5>Quick start</h5>
@@ -1825,7 +1825,7 @@
 </section>
 <section class="help-sec" id="help-prism-tc-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>Match does nothing</dt><dd>There is no flowing pressure in the record, or p_i is below it.</dd></div></dl></section>
-<p class="help-rel">See also: prism:rta · prism:forecast</p>
+<p class="help-rel">See also: Rate-transient (see <a class="bk-x" href="#help-prism-rta">Chapter 5.1</a>) · Forecast &amp; EUR (see <a class="bk-x" href="#help-prism-forecast">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-mb"><h4>Material balance</h4>
 <section class="help-sec" id="help-prism-mb-quick"><h5>Quick start</h5>
@@ -1850,7 +1850,7 @@
 </section>
 <section class="help-sec" id="help-prism-mb-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>p/z bends up at the end</dt><dd>Water comes in, or the last pressures were taken after a short shut-in.</dd></div><div><dt>N is 1,000 times off</dt><dd>Np is in thousand barrels. 2,575,330 STB is typed as 2575.33.</dd></div></dl></section>
-<p class="help-rel">See also: prism:rta · prism:line · Solution GOR (see <a class="bk-x" href="#help-solgor-top">Chapter 5.3</a>)</p>
+<p class="help-rel">See also: Rate-transient (see <a class="bk-x" href="#help-prism-rta">Chapter 5.1</a>) · Straight line (see <a class="bk-x" href="#help-prism-line">Chapter 5.1</a>) · Solution GOR (see <a class="bk-x" href="#help-solgor-top">Chapter 5.3</a>)</p>
 </section>
 <section class="help-part" id="help-prism-dfit-data"><h4>DFIT: load and tests</h4>
 <section class="help-sec" id="help-prism-dfit-data-quick"><h5>Quick start</h5>
@@ -1875,7 +1875,7 @@
 </section>
 <section class="help-sec" id="help-prism-dfit-data-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>Pressure rises before the rate</dt><dd>The clocks differ. Set Clock offset, or press Apply fix on Triage.</dd></div><div><dt>The rate reads 7,200</dt><dd>It is in bbl/d, 5 bbl/min. That is right when the unit says STB/d.</dd></div></dl></section>
-<p class="help-rel">See also: prism:dfit-well · prism:dfit-triage · prism:dfit-closure</p>
+<p class="help-rel">See also: DFIT: well and rock (see <a class="bk-x" href="#help-prism-dfit-well">Chapter 5.1</a>) · DFIT: triage (see <a class="bk-x" href="#help-prism-dfit-triage">Chapter 5.1</a>) · DFIT: closure (see <a class="bk-x" href="#help-prism-dfit-closure">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-dfit-well"><h4>DFIT: well and rock</h4>
 <section class="help-sec" id="help-prism-dfit-well-quick"><h5>Quick start</h5>
@@ -1900,7 +1900,7 @@
 </section>
 <section class="help-sec" id="help-prism-dfit-well-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>A value jumps back</dt><dd>It was refused, or brought to the nearest allowed value. The line under the field says why.</dd></div><div><dt>k stays the same when I change φ?</dt><dd>φ, μ and c_t are typed on <span class="help-co" aria-label="call-out 1">1</span> Data, Well &amp; fluid of a pressure test. Then press Analyse again here.</dd></div></dl></section>
-<p class="help-rel">See also: prism:dfit-data · prism:dfit-size · prism:well</p>
+<p class="help-rel">See also: DFIT: load and tests (see <a class="bk-x" href="#help-prism-dfit-data">Chapter 5.1</a>) · DFIT: efficiency and size (see <a class="bk-x" href="#help-prism-dfit-size">Chapter 5.1</a>) · Well &amp; fluid (see <a class="bk-x" href="#help-prism-well">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-dfit-triage"><h4>DFIT: triage</h4>
 <section class="help-sec" id="help-prism-dfit-triage-quick"><h5>Quick start</h5>
@@ -1924,7 +1924,7 @@
 </section>
 <section class="help-sec" id="help-prism-dfit-triage-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>Most checks are without data</dt><dd>Load the surface pressure and the temperature too.</dd></div></dl></section>
-<p class="help-rel">See also: prism:dfit-data · prism:dfit-isip</p>
+<p class="help-rel">See also: DFIT: load and tests (see <a class="bk-x" href="#help-prism-dfit-data">Chapter 5.1</a>) · DFIT: ISIP (see <a class="bk-x" href="#help-prism-dfit-isip">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-dfit-isip"><h4>DFIT: ISIP</h4>
 <section class="help-sec" id="help-prism-dfit-isip-quick"><h5>Quick start</h5>
@@ -1949,7 +1949,7 @@
 </section>
 <section class="help-sec" id="help-prism-dfit-isip-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>The methods are 100 psi apart</dt><dd>Friction near the well is high, or the valve was closed in steps. Trust the early G line.</dd></div></dl></section>
-<p class="help-rel">See also: prism:dfit-steps · prism:dfit-closure</p>
+<p class="help-rel">See also: DFIT: step tests and net pressure (see <a class="bk-x" href="#help-prism-dfit-steps">Chapter 5.1</a>) · DFIT: closure (see <a class="bk-x" href="#help-prism-dfit-closure">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-dfit-steps"><h4>DFIT: step tests and net pressure</h4>
 <section class="help-sec" id="help-prism-dfit-steps-quick"><h5>Quick start</h5>
@@ -1972,12 +1972,12 @@
 </section>
 <section class="help-sec" id="help-prism-dfit-steps-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>More open holes than were shot?</dt><dd>The holes are larger than 0.40 in, or pipe friction is still in.</dd></div></dl></section>
-<p class="help-rel">See also: prism:dfit-isip · prism:dfit-well</p>
+<p class="help-rel">See also: DFIT: ISIP (see <a class="bk-x" href="#help-prism-dfit-isip">Chapter 5.1</a>) · DFIT: well and rock (see <a class="bk-x" href="#help-prism-dfit-well">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-dfit-closure"><h4>DFIT: closure</h4>
 <section class="help-sec" id="help-prism-dfit-closure-quick"><h5>Quick start</h5>
 <ol class="help-steps"><li>Read the answer on top of the table: one value, or a range with both ends carried on.</li><li>Look at the plot. G·dP/dG rises on a straight line and leaves it at closure.</li><li>Compare the rows, one per method, in their families (see <a class="bk-x" href="#help-glossary-family">Appendix B</a>). ✓ counts, <b>same</b> is a second reading of the same thing.</li><li>Drag the marker on the plot, or <b>Set closure by hand…</b> with the reason.</li><li>A range? Press <b>Use the F1 end</b> or <b>Use the F2 end</b> before you read size and efficiency.</li><li>Open <b>Why this closure</b>, then tell the frac engineer value and label together.</li></ol>
-<figure class="help-fig" data-help-shot="prism/dfit-board"><picture><img class="help-img" src="img/prism/dfit-board-d.webp?v=bb178ec6" width="680" height="750" alt="Closure consensus"></picture><figcaption>Closure consensus</figcaption></figure>
+<figure class="help-fig" data-help-shot="prism/dfit-board"><picture><img class="help-img" src="img/prism/dfit-board-d.webp?v=bb178ec6" width="680" height="750" alt="Closure: the plot and the methods side by side"></picture><figcaption>Closure: the plot and the methods side by side</figcaption></figure>
 </section>
 <section class="help-sec" id="help-prism-dfit-closure-fields"><h5>Fields</h5>
 <dl class="help-f"><div data-help-f="prism_plot_picks"><dt>Picks <small>on</small></dt><dd>Shows or hides the names of the picks on the plot.</dd></div><div data-help-f="prism_plot_reset"><dt>Reset view</dt><dd>Shows the whole curve. The plot opens on the part around closure.</dd></div><div data-help-f="prism_plot_options"><dt>Options</dt><dd>Other plots, and the scale of the derivative.</dd></div><div data-help-f="prism_dfit_why_compliance"><dt>Compliance</dt><dd>Press a row: its plot opens and the method is explained. This one: the first point above the straight line.</dd></div><div data-help-f="prism_dfit_why_crel"><dt>Rel. compliance</dt><dd>The same evidence, read as stiffness.</dd></div><div data-help-f="prism_dfit_why_loglog"><dt>Log-log</dt><dd>The same evidence on the log-log plot.</dd></div><div data-help-f="prism_dfit_why_tangent"><dt>Tangent</dt><dd>The line through zero that touches the curve. Closure is where the data leave it for good.</dd></div><div data-help-f="prism_dfit_why_sqrt"><dt>√t</dt><dd>The steepest place against the root of time. Same evidence as Tangent.</dd></div><div data-help-f="prism_dfit_why_maxdpdg"><dt>Highest dP/dG</dt><dd>The same on the G scale.</dd></div><div data-help-f="prism_dfit_why_varcomp"><dt>Var. compliance</dt><dd>A small model of touching walls. A cross-check that never counts.</dd></div><div data-help-f="prism_dfit_override_btn"><dt>Set closure by hand…</dt><dd>Value in psia, family and a reason. Size, efficiency and p_n follow it at once. Family says which reading you mean. Log and report show it with your name.</dd></div><div data-help-f="prism_dfit_marker"><dt>Closure marker</dt><dd>Drag it on the plot. Or press here and use the arrow keys, with Shift ten points at a time. Enter keeps the place, Esc drops it.</dd></div><div data-help-f="prism_dfit_notes_btn"><dt>Method notes</dt><dd>How the methods work, with sources.</dd></div><div data-help-f="prism_dfit_whatif_p"><dt>What if closure is at</dt><dd>On What if: another pressure in psia. Nothing is changed by it.</dd></div><div data-help-f="prism_dfit_whatif_go"><dt>Compute</dt><dd>Adds that row to the table. Clear takes it away.</dd></div></dl></section>
@@ -1999,7 +1999,7 @@
 </section>
 <section class="help-sec" id="help-prism-dfit-closure-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>The curve never leaves the line</dt><dd>The well was shut in too short, or closed before the first good reading. Triage says which.</dd></div><div><dt>A hump before closure</dt><dd>Natural cracks open under pressure. Take the point after the hump.</dd></div><div><dt>The strip shows another closure than the methods</dt><dd>Somebody set it by hand. Press Back to automatic.</dd></div></dl></section>
-<p class="help-rel">See also: prism:dfit-type · prism:dfit-size · prism:pick</p>
+<p class="help-rel">See also: DFIT: leak-off type (see <a class="bk-x" href="#help-prism-dfit-type">Chapter 5.1</a>) · DFIT: efficiency and size (see <a class="bk-x" href="#help-prism-dfit-size">Chapter 5.1</a>) · Pick on plot (see <a class="bk-x" href="#help-prism-pick">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-dfit-type"><h4>DFIT: leak-off type</h4>
 <section class="help-sec" id="help-prism-dfit-type-quick"><h5>Quick start</h5>
@@ -2021,7 +2021,7 @@
 <p>Result:</p>
 <ul><li>Reference: normal, score 0.84, matrix 0.66. R_vis 0.979, D / D_ref 1.002.</li><li>Pressure-dependent leak-off: pdl, score 0.93, D / D_ref 2.203, fissure opening about 7,252 psia.</li></ul>
 </section>
-<p class="help-rel">See also: prism:dfit-closure · prism:dfit-leakoff</p>
+<p class="help-rel">See also: DFIT: closure (see <a class="bk-x" href="#help-prism-dfit-closure">Chapter 5.1</a>) · DFIT: leak-off model (see <a class="bk-x" href="#help-prism-dfit-leakoff">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-dfit-size"><h4>DFIT: efficiency and size</h4>
 <section class="help-sec" id="help-prism-dfit-size-quick"><h5>Quick start</h5>
@@ -2042,12 +2042,12 @@
 <p>Result:</p>
 <ul><li>p_n 596 psi, η_f 0.896, G_c 17.91 after 5.696 h.</li><li>PKN: xf 131.4 ft, width 0.112 in, CL 1.79e-4 ft/√min. Radial 2R 115.7 ft does not fit in 50 ft.</li></ul>
 </section>
-<p class="help-rel">See also: prism:dfit-closure · prism:dfit-well · prism:dfit-report</p>
+<p class="help-rel">See also: DFIT: closure (see <a class="bk-x" href="#help-prism-dfit-closure">Chapter 5.1</a>) · DFIT: well and rock (see <a class="bk-x" href="#help-prism-dfit-well">Chapter 5.1</a>) · DFIT: report and hand-over (see <a class="bk-x" href="#help-prism-dfit-report">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-dfit-aca"><h4>DFIT: after closure</h4>
 <section class="help-sec" id="help-prism-dfit-aca-quick"><h5>Quick start</h5>
 <ol class="help-steps"><li>This is the after-closure (see <a class="bk-x" href="#help-glossary-aca">Appendix B</a>) part. Look at <b>Log-log</b>: slope −½ is flow into the fracture face, slope −1 is flow from all sides.</li><li>Read <b>p_i</b> with its bracket. Give the bracket, not only the number.</li><li>k as one value needs radial flow. Without it you get <b>k bounds</b>.</li><li>Check the <b>Leak check</b> before you trust p_i.</li><li>Switch to <b>p_i with time</b>: it should settle before the end.</li><li>Hand p_i over only with the label high or medium.</li></ol>
-<figure class="help-fig" data-help-shot="prism/dfit-aca"><picture><img class="help-img" src="img/prism/dfit-aca-d.webp?v=0f1e7d21" width="654" height="257" alt="After-closure log-log, step ④"></picture><figcaption>After-closure log-log, step <span class="help-co" aria-label="call-out 4">4</span></figcaption></figure>
+<figure class="help-fig" data-help-shot="prism/dfit-aca"><picture><img class="help-img" src="img/prism/dfit-aca-d.webp?v=0f1e7d21" width="654" height="257" alt="After-closure: the plots of the late pressure and the range of p_i"></picture><figcaption>After-closure: the plots of the late pressure and the range of p_i</figcaption></figure>
 </section>
 <section class="help-sec" id="help-prism-dfit-aca-fields"><h5>Fields</h5>
 <dl class="help-f"><div><dt>The five plots <small>Log-log</small></dt><dd>The same data in five ways. On Linear flow and Impulse (see <a class="bk-x" href="#help-glossary-impulse">Appendix B</a>) the line must be straight at the end. It cuts the axis at p_i.</dd></div><div data-help-f="prism_dfit_mm_infiniteFrac"><dt>Fracture, uniform flux <small>on</small></dt><dd>A model the match may try: a fracture without its own pressure loss.</dd></div><div data-help-f="prism_dfit_mm_finiteFrac"><dt>Fracture, finite conductivity <small>on</small></dt><dd>A fracture that resists the flow. For slope −¾ in between.</dd></div><div data-help-f="prism_dfit_mm_homogeneous"><dt>Radial homogeneous <small>on</small></dt><dd>No fracture left. Only with slope −1.</dd></div><div data-help-f="prism_dfit_mm_radialComposite"><dt>Radial composite <small>on</small></dt><dd>A changed zone around the well, such as water that went in.</dd></div><div data-help-f="prism_dfit_aca_match"><dt>Match</dt><dd>Fits the ticked models to the time after closure, with p_i inside the bracket. The best one goes along with Send to.</dd></div><div data-help-f="prism_dfit_aca_origin"><dt>Time origin <small>Centroid</small></dt><dd>Where the clock starts. The middle of the pumping suits a short injection. </dd></div><div data-help-f="prism_dfit_aca_tide"><dt>Tide removal <small>Auto</small></dt><dd>Auto takes a tide out when it finds one. On without a tide spoils p_i: the reference example then gives 2,543 psia.</dd></div><div data-help-f="prism_dfit_options_aca_lb"><dt>After-closure window <small>0.25</small></dt><dd>Smoothing of the late derivative. </dd></div><div data-help-f="prism_dfit_aca_frc"><dt>Carter-exact F_R <small>off</small></dt><dd>The exact time function in place of the short one. It matters soon after closure.</dd></div><div data-help-f="prism_dfit_ppd4"><dt>Show PPD <small>off</small></dt><dd>The plain rate of pressure change. It only goes down in a true reservoir response.</dd></div></dl></section>
@@ -2068,7 +2068,7 @@
 </section>
 <section class="help-sec" id="help-prism-dfit-aca-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>p_i still falls at the end</dt><dd>The shut-in was too short. Take the last value as an upper limit.</dd></div><div><dt>No straight part at all</dt><dd>Gas came into the pipe or the well was bled. Look at Triage.</dd></div></dl></section>
-<p class="help-rel">See also: prism:dfit-closure · prism:dfit-leakoff · prism:dfit-report</p>
+<p class="help-rel">See also: DFIT: closure (see <a class="bk-x" href="#help-prism-dfit-closure">Chapter 5.1</a>) · DFIT: leak-off model (see <a class="bk-x" href="#help-prism-dfit-leakoff">Chapter 5.1</a>) · DFIT: report and hand-over (see <a class="bk-x" href="#help-prism-dfit-report">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-dfit-leakoff"><h4>DFIT: leak-off model</h4>
 <section class="help-sec" id="help-prism-dfit-leakoff-quick"><h5>Quick start</h5>
@@ -2093,7 +2093,7 @@
 </section>
 <section class="help-sec" id="help-prism-dfit-leakoff-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>The fit gives another closure than <span class="help-co" aria-label="call-out 3">3</span></dt><dd>It fits one simple fracture. Use it for the leak-off rate, not for closure.</dd></div></dl></section>
-<p class="help-rel">See also: prism:dfit-type · prism:dfit-size · prism:dfit-unc</p>
+<p class="help-rel">See also: DFIT: leak-off type (see <a class="bk-x" href="#help-prism-dfit-type">Chapter 5.1</a>) · DFIT: efficiency and size (see <a class="bk-x" href="#help-prism-dfit-size">Chapter 5.1</a>) · DFIT: uncertainty (see <a class="bk-x" href="#help-prism-dfit-unc">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-dfit-unc"><h4>DFIT: uncertainty</h4>
 <section class="help-sec" id="help-prism-dfit-unc-quick"><h5>Quick start</h5>
@@ -2115,7 +2115,7 @@
 </section>
 <section class="help-sec" id="help-prism-dfit-unc-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>P50 of the length is not the length on Size?</dt><dd>Most heights drawn are larger than yours, so the middle is shorter.</dd></div></dl></section>
-<p class="help-rel">See also: prism:dfit-aca · prism:dfit-report</p>
+<p class="help-rel">See also: DFIT: after closure (see <a class="bk-x" href="#help-prism-dfit-aca">Chapter 5.1</a>) · DFIT: report and hand-over (see <a class="bk-x" href="#help-prism-dfit-report">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-dfit-report"><h4>DFIT: report and hand-over</h4>
 <section class="help-sec" id="help-prism-dfit-report-quick"><h5>Quick start</h5>
@@ -2141,7 +2141,7 @@
 </section>
 <section class="help-sec" id="help-prism-dfit-report-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>What this test can tell is empty</dt><dd>Press Fit on Leak-off model first.</dd></div><div><dt>The client wants one number of a range?</dt><dd>Give the end that fits the design. Name the other one in the comments.</dd></div></dl></section>
-<p class="help-rel">See also: prism:report · prism:dfit-closure · Well Comparison (see <a class="bk-x" href="#help-wells-top">Chapter 2.4</a>)</p>
+<p class="help-rel">See also: Report (see <a class="bk-x" href="#help-prism-report">Chapter 5.1</a>) · DFIT: closure (see <a class="bk-x" href="#help-prism-dfit-closure">Chapter 5.1</a>) · Well Comparison (see <a class="bk-x" href="#help-wells-top">Chapter 2.4</a>)</p>
 </section>
 <section class="help-part" id="help-prism-dfit-rail"><h4>DFIT: results beside the page</h4>
 <section class="help-sec" id="help-prism-dfit-rail-quick"><h5>Quick start</h5>
@@ -2154,7 +2154,7 @@
 <section class="help-sec" id="help-prism-dfit-rail-limits"><h5>Limits</h5>
 <ul><li>It shows the open test. All tests of the well stand on <span class="help-co" aria-label="call-out 1">1</span> Data, Tests &amp; channels.</li><li>Without Datum TVD the gradients are missing.</li></ul>
 </section>
-<p class="help-rel">See also: prism:dfit-closure · prism:dfit-triage</p>
+<p class="help-rel">See also: DFIT: closure (see <a class="bk-x" href="#help-prism-dfit-closure">Chapter 5.1</a>) · DFIT: triage (see <a class="bk-x" href="#help-prism-dfit-triage">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-dfit-sandbox"><h4>Leak-off sandbox</h4>
 <section class="help-sec" id="help-prism-dfit-sandbox-quick"><h5>Quick start</h5>
@@ -2178,7 +2178,7 @@
 </section>
 <section class="help-sec" id="help-prism-dfit-sandbox-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>The numbers do not fit my well</dt><dd>Use the DFIT designer.</dd></div></dl></section>
-<p class="help-rel">See also: prism:dfit-leakoff · prism:dfit-designer</p>
+<p class="help-rel">See also: DFIT: leak-off model (see <a class="bk-x" href="#help-prism-dfit-leakoff">Chapter 5.1</a>) · DFIT designer (see <a class="bk-x" href="#help-prism-dfit-designer">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-dfit-designer"><h4>DFIT designer</h4>
 <section class="help-sec" id="help-prism-dfit-designer-quick"><h5>Quick start</h5>
@@ -2200,7 +2200,7 @@
 <p>Result:</p>
 <ul><li>Linear flow within 10 days. Closure P50 3.6 h, shut-in P50 1.5 d, minimum volume 39.5 bbl, pump 40 bbl at 5 bbl/min.</li><li>Radial flow would need about 140 days.</li><li>k P10 0.0001 and P90 0.01 md with 2 days allowed: closure only, shut-in P50 13 d.</li></ul>
 </section>
-<p class="help-rel">See also: prism:dfit-data · prism:dfit-aca</p>
+<p class="help-rel">See also: DFIT: load and tests (see <a class="bk-x" href="#help-prism-dfit-data">Chapter 5.1</a>) · DFIT: after closure (see <a class="bk-x" href="#help-prism-dfit-aca">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-dfit-replay"><h4>Replay a DFIT</h4>
 <section class="help-sec" id="help-prism-dfit-replay-quick"><h5>Quick start</h5>
@@ -2224,7 +2224,7 @@
 </section>
 <section class="help-sec" id="help-prism-dfit-replay-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>Confirmed comes long after closure?</dt><dd>The page first wants to see the pressure go on below the pick.</dd></div></dl></section>
-<p class="help-rel">See also: prism:dfit-designer · prism:dfit-closure</p>
+<p class="help-rel">See also: DFIT designer (see <a class="bk-x" href="#help-prism-dfit-designer">Chapter 5.1</a>) · DFIT: closure (see <a class="bk-x" href="#help-prism-dfit-closure">Chapter 5.1</a>)</p>
 </section>
 <section class="help-part" id="help-prism-dfit-notes"><h4>DFIT method notes</h4>
 <section class="help-sec" id="help-prism-dfit-notes-quick"><h5>Quick start</h5>
@@ -2238,7 +2238,7 @@
 <section class="help-sec" id="help-prism-dfit-notes-limits"><h5>Limits</h5>
 <ul><li>A label is only as good as the cases it was tested on. The notes say where there was no test.</li></ul>
 </section>
-<p class="help-rel">See also: prism:dfit-closure · prism:dfit-type</p>
+<p class="help-rel">See also: DFIT: closure (see <a class="bk-x" href="#help-prism-dfit-closure">Chapter 5.1</a>) · DFIT: leak-off type (see <a class="bk-x" href="#help-prism-dfit-type">Chapter 5.1</a>)</p>
 </section>
 <p class="help-rel">See also: Build-up Surveillance (see <a class="bk-x" href="#help-buildup-top">Chapter 5.9</a>) · Oil Well IPR (see <a class="bk-x" href="#help-oilipr-top">Chapter 5.5</a>) · Gas Deliverability &amp; AOF (see <a class="bk-x" href="#help-gasdeliv-top">Chapter 5.6</a>) · Historian (see <a class="bk-x" href="#help-historian-top">Chapter 6.3</a>)</p>
 <p class="help-rev">Reviewed for v6.4</p>
@@ -4634,7 +4634,7 @@
 </section>
 <section class="help-sec" id="help-wts-live-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>Reset ESD is grey or refused</dt><dd>A trip is still active. The message names it. Cure that first.</dd></div><div><dt>The clock runs slower than the speed I chose</dt><dd>The computer cannot keep up. The numbers stay right. Take a lower speed or 2D.</dd></div><div><dt>There is no 3D</dt><dd>The device has no graphics support for it. 2D shows the same readings.</dd></div><div><dt>I acknowledged the alarm and it is still there</dt><dd>Ack says that you saw it. It goes when the cause is gone.</dd></div><div><dt>On a phone the menus are missing</dt><dd>They stand in <b>More ▾</b>.</dd></div></dl></section>
-<p class="help-rel">See also: course (see <a class="bk-x" href="#bk-ch-11">Chapter 11</a>) · scenarios (see <a class="bk-x" href="#bk-ch-12">Chapter 12</a>)</p>
+<p class="help-rel">See also: Well Test Simulator course (see <a class="bk-x" href="#bk-ch-11">Chapter 11</a>) · Field scenarios (see <a class="bk-x" href="#bk-ch-12">Chapter 12</a>)</p>
 </section>
 <section class="help-part" id="help-wts-strip"><h4>The ten values on top</h4>
 <section class="help-sec" id="help-wts-strip-quick"><h5>Quick start</h5>
@@ -4662,7 +4662,7 @@
 </section>
 <section class="help-sec" id="help-wts-strip-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>I raised the rate and got a choke alarm</dt><dd>The rate came before the bean. Type both and press <b>Enter</b> once.</dd></div><div><dt>My GOR changed the gas, I wanted the oil</dt><dd>The rate typed longest ago moves. Type the gas first, then the GOR.</dd></div><div><dt>Which pressure do I put into Sep P?</dt><dd>The set point of the separator, never the flowing wellhead or tubing pressure: that one is WHP. See flowing to a production line (see <a class="bk-x" href="#help-fs-FS-2">Chapter 12</a>).</dd></div><div><dt>The water reading jumps</dt><dd>The dump valve opens and shuts. Look at the totals or at <b>Trends &amp; log</b>.</dd></div></dl></section>
-<p class="help-rel">See also: wts:choke · Choke Performance &amp; Critical Flow (see <a class="bk-x" href="#help-chokeperf-top">Chapter 3.6</a>) · Unit Conversions (see <a class="bk-x" href="#help-units-top">Chapter 10.10</a>)</p>
+<p class="help-rel">See also: CK-101 choke manifold (see <a class="bk-x" href="#help-wts-choke">Chapter 11.1</a>) · Choke Performance &amp; Critical Flow (see <a class="bk-x" href="#help-chokeperf-top">Chapter 3.6</a>) · Unit Conversions (see <a class="bk-x" href="#help-units-top">Chapter 10.10</a>)</p>
 </section>
 <section class="help-part" id="help-wts-upsets"><h4>Upsets</h4>
 <section class="help-sec" id="help-wts-upsets-quick"><h5>Quick start</h5>
@@ -4689,7 +4689,7 @@
 </section>
 <section class="help-sec" id="help-wts-upsets-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>The upset does not show</dt><dd>Look at the clock: is the test on hold? Slow upsets need ×60.</dd></div><div><dt>The upset is gone but the alarm stays</dt><dd>Levels need time. The alarm goes when the value is back below its limit.</dd></div><div><dt>How do I end everything at once?</dt><dd>Take the ticks away and press <b>Start ▾</b>, <b>At steady flow</b>.</dd></div></dl></section>
-<p class="help-rel">See also: course (see <a class="bk-x" href="#bk-ch-11">Chapter 11</a>) · wts:separator · wts:trends</p>
+<p class="help-rel">See also: Well Test Simulator course (see <a class="bk-x" href="#bk-ch-11">Chapter 11</a>) · V-101 test separator (see <a class="bk-x" href="#help-wts-separator">Chapter 11.1</a>) · Trends &amp; log (see <a class="bk-x" href="#help-wts-trends">Chapter 11.1</a>)</p>
 </section>
 <section class="help-part" id="help-wts-setup"><h4>Set-up: equipment, lines, fluid</h4>
 <section class="help-sec" id="help-wts-setup-quick"><h5>Quick start</h5>
@@ -4716,7 +4716,7 @@
 </section>
 <section class="help-sec" id="help-wts-setup-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>A line is red but the pipe is fixed</dt><dd>Cut the rate or raise the separator pressure: the gas gets denser and slower.</dd></div><div><dt>Which C-factor do I take?</dt><dd>The one of your company rule. Without one take 100.</dd></div><div><dt>Where are bean, rates and pressures?</dt><dd>In the ten values on top, on every tab.</dd></div></dl></section>
-<p class="help-rel">See also: Multiphase Flowline Pressure Drop (see <a class="bk-x" href="#help-flowline-top">Chapter 4.5</a>) · Pipe Sizing (see <a class="bk-x" href="#help-pipesz-top">Chapter 4.7</a>) · wts:results</p>
+<p class="help-rel">See also: Multiphase Flowline Pressure Drop (see <a class="bk-x" href="#help-flowline-top">Chapter 4.5</a>) · Pipe Sizing (see <a class="bk-x" href="#help-pipesz-top">Chapter 4.7</a>) · Steady results (see <a class="bk-x" href="#help-wts-results">Chapter 11.1</a>)</p>
 </section>
 <section class="help-part" id="help-wts-rigup"><h4>Items in and out of the spread</h4>
 <section class="help-sec" id="help-wts-rigup-quick"><h5>Quick start</h5>
@@ -4928,7 +4928,7 @@
 </section>
 <section class="help-sec" id="help-wts-surge2-problems"><h5>Problems</h5>
 <dl class="help-f"><div><dt>T-202 stays empty</dt><dd>The route is still T-201.</dd></div><div><dt>The well tripped on LSHH-102, not on T-202</dt><dd>The dumps had no way to go. Watch <b>Time to HH</b> and change the route in time.</dd></div></dl></section>
-<p class="help-rel">See also: Second surge tank T-202 (see <a class="bk-x" href="#help-course-ex10">Chapter 11</a>) · wts:surge</p>
+<p class="help-rel">See also: Second surge tank T-202 (see <a class="bk-x" href="#help-course-ex10">Chapter 11</a>) · T-201 surge tank (see <a class="bk-x" href="#help-wts-surge">Chapter 11.1</a>)</p>
 </section>
 <section class="help-part" id="help-wts-gauge"><h4>T-301 gauge tank and P-201</h4>
 <section class="help-sec" id="help-wts-gauge-quick"><h5>Quick start</h5>

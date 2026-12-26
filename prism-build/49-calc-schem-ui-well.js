@@ -624,7 +624,7 @@
         D.page = Math.min(D.page, pages - 1);
         C.errors.forEach(function (e) { bad[e.row] = 1; });
         h = '<p class="wsb-hint" style="margin-top:0">Type the stations, paste them, or take those of Nodal Analysis. The schematic uses them once you press \u201cUse this survey\u201d.</p>' +
-            '<div class="wsb-bar">' + ui.btn(W.sp ? 'Close the paste box' : 'Paste a survey\u2026', 'svpaste') + ui.btn('Import from Nodal Analysis', 'svwp') + ui.btn('Add a row', 'svadd') + ui.btn('Clear', 'svclear', { disabled: !(M && M.survey) && !D.dirty }) + (W.svPrev.length ? ui.btn('Bring back the rows typed before', 'svback') : '') + '</div>';
+            '<div class="wsb-bar">' + ui.btn(W.sp ? 'Close the paste box' : 'Paste a survey\u2026', 'svpaste') + ui.btn('Take from Nodal Analysis', 'svwp') + ui.btn('Add a row', 'svadd') + ui.btn('Clear', 'svclear', { disabled: !(M && M.survey) && !D.dirty }) + (W.svPrev.length ? ui.btn('Bring back the rows typed before', 'svback') : '') + '</div>';
         if (W.sp) h += _svPasteHtml(a);
         // the tiles are there from the start, with a dash: they come before the table, and a field being typed in must keep its place
         var u = Q.sum, t0 = '\u2014';
@@ -944,8 +944,8 @@
         if (!m) return h + K().verdict('note', 'The Nodal Analysis model is not loaded.');
         if (rows.length) h += ui.table(['Pipe', 'OD (' + F.lab('lengthSmall', 'in') + ')', 'ID (' + F.lab('lengthSmall', 'in') + ')', 'Top (' + F.lab('length', 'ft') + ')', 'Bottom (' + F.lab('length', 'ft') + ')'], rows.map(function (r) { var n = function (v, c, dd) { return { text: _fin(v) ? F.fmt(F.dv(v, c), dd, dd) : '\u2014', num: true }; }; return [String(r.kind).charAt(0).toUpperCase() + String(r.kind).slice(1), n(r.od, 'lengthSmall', F.metric() ? 1 : 3), n(r.id, 'lengthSmall', F.metric() ? 1 : 3), n(r.topMd, 'length', 2), n(r.botMd, 'length', 2)]; }), { cls: 'wsb-wpt' });
         else h += K().verdict('note', 'It has no strings yet.');
-        if (rows.length && M && M.strings.length) h += K().verdict('warn', 'Importing replaces ' + (M.strings.length === 1 ? 'the string' : 'all ' + F.fmt(M.strings.length, 0, 0) + ' strings') + ' drawn here, tools and lines included. Undo brings them back.');
-        h += '<div class="wsb-bar" style="margin-top:8px">' + ui.btn(_asked(a, 'wpin') ? 'Press again to replace what is drawn' : 'Import the strings', 'wpin', { pri: true, disabled: !rows.length }) + ui.btn('Look at its survey', 'svwp', { disabled: !sv.rows }) + '</div>';
+        if (rows.length && M && M.strings.length) h += K().verdict('warn', 'Taking them replaces ' + (M.strings.length === 1 ? 'the string' : 'all ' + F.fmt(M.strings.length, 0, 0) + ' strings') + ' drawn here, tools and lines included. Undo brings them back.');
+        h += '<div class="wsb-bar" style="margin-top:8px">' + ui.btn(_asked(a, 'wpin') ? 'Press again to replace what is drawn' : 'Take the strings', 'wpin', { pri: true, disabled: !rows.length }) + ui.btn('Look at its survey', 'svwp', { disabled: !sv.rows }) + '</div>';
         if (sv.why) h += K().verdict('note', sv.why);
         if (!send) return h;
         h += '<div class="wsb-h" style="margin-top:14px">To the Nodal Analysis model</div>';
@@ -962,7 +962,7 @@
     function _wpIn(a) {
         var S = _S(), F = a.fmt, r = S.wp.importFrom(a.M() || S.blank(), _wpModel(), { fmt: F });
         if (!r.ok) { a.flash(r.error.text, 'error'); return false; }
-        return a.commit(r, 'Import the strings of the Nodal Analysis model');
+        return a.commit(r, 'Take the strings of the Nodal Analysis model');
     }
     function _wpOut(a) {
         var x = _wpExport(a).x, w;
@@ -1269,7 +1269,7 @@
         '#wsb_root .wsb-secs.wsb-seg{display:flex;flex-wrap:wrap;margin-bottom:12px}#wsb_root .wsb-secs.wts-tabs{margin:0 0 8px}#wsb_root .wsb-cnt{font-size:10.5px;margin-left:2px}#wsb_root .wsb-secs .wsb-tab .wsb-cnt{color:inherit}',
         '#wsb_root .wsb-full{grid-column:1/-1}#wsb_root .wsb-ro{min-height:30px;display:flex;align-items:center;font-variant-numeric:tabular-nums;color:var(--text2);white-space:nowrap}',
         // the casing table: a heading row and one line of 36 px per string; on a tablet two lines per string with their labels, on a phone four
-        '#wsb_root .wsb-cgs{border:1px solid var(--border);border-radius:8px;background:var(--bg2);overflow:hidden}#wsb_root :is(.wsb-cgh,.wsb-cg){display:grid;grid-template-columns:minmax(0,1.82fr) minmax(0,1.5fr) minmax(0,1.12fr) minmax(0,1.08fr) minmax(94px,1.12fr) minmax(0,.75fr) minmax(0,.66fr) minmax(0,.88fr) minmax(0,.92fr) minmax(0,.83fr) minmax(0,.97fr) 62px 28px;gap:0 4px;align-items:center;padding:3px 6px}' +
+        '#wsb_root .wsb-cgs{border:1px solid var(--border);border-radius:8px;background:var(--bg2);overflow:hidden}#wsb_root :is(.wsb-cgh,.wsb-cg){display:grid;grid-template-columns:minmax(0,1.82fr) minmax(0,1.5fr) minmax(0,1.12fr) minmax(0,1.08fr) minmax(94px,1.12fr) minmax(0,.75fr) minmax(0,.62fr) minmax(72px,.88fr) minmax(72px,.92fr) minmax(0,.83fr) minmax(72px,.97fr) 60px 26px;gap:0 4px;align-items:center;padding:3px 6px}' +
             '#wsb_root .wsb-cgh{font-size:11px;font-weight:600;color:var(--text2);background:var(--bg3);padding-top:5px;padding-bottom:5px}#wsb_root .wsb-cgh span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:2px}#wsb_root .wsb-cg{border-top:1px solid var(--border)}#wsb_root .wsb-cg-on{background:var(--bg4)}#wsb_root .wsb-cg .wsb-f-l{display:none}#wsb_root .wsb-cg .wsb-ci{height:29px;min-height:29px;padding:3px 5px}#wsb_root .wsb-cg .wsb-ro{min-height:29px;font-size:12px}',
         '#wsb_root .wsb-cg-f{font:inherit;font-size:12px;font-variant-numeric:tabular-nums;background:none;border:0;padding:4px 2px;min-height:26px;text-align:left;cursor:pointer;white-space:nowrap}#wsb_root .wsb-cg-f:focus-visible{outline:2px solid var(--focus)}#wsb_root .wsb-cg .wsb-cg-x{padding:5px 0;text-align:center}#wsb_root .wsb-cg>.wsb-v{margin:2px 4px 3px}#wsb_root .wsb-cg>.wsb-v .wsb-btn{margin-left:8px;padding:3px 10px}',
         '#wsb_root .wsb-ed:is([data-form="m"],[data-form="s"]) .wsb-cgh{display:none}#wsb_root .wsb-ed:is([data-form="m"],[data-form="s"]) .wsb-cg{grid-template-columns:repeat(8,minmax(0,1fr));gap:4px 6px;padding:6px 8px;align-items:end}#wsb_root .wsb-ed:is([data-form="m"],[data-form="s"]) .wsb-cg .wsb-f-l{display:block;margin-bottom:2px}#wsb_root .wsb-ed:is([data-form="m"],[data-form="s"]) .wsb-cg .wsb-w2{grid-column:span 2}#wsb_root .wsb-ed.wsb-nar[data-form="m"] .wsb-cg{grid-template-columns:repeat(6,minmax(0,1fr))}#wsb_root .wsb-ed[data-form="s"] .wsb-cg{grid-template-columns:repeat(4,minmax(0,1fr))}#wsb_root .wsb-ed:is([data-form="m"],[data-form="s"]) .wsb-cg .wsb-cg-x{grid-column:-2/-1}',
@@ -1552,7 +1552,7 @@
         test: { state: W, readSurvey: readSurvey, checkSurvey: checkSurvey, nextSize: _nextSize, calc: _svCalc }
     };
     X.wellview = {
-        key: 'wellview', order: 5, slot: 'view:well', title: 'Well data',
+        key: 'wellview', order: 5, slot: 'view:well', title: 'Well data', secs: SECS,
         html: function (a) { W.view = true; var h = '<div class="wsb-p3 wsb-wd"><div class="wts-tabs wts-tabs--sub wsb-secs" role="tablist" aria-label="Well data">' + _secsHtml(a) + '</div><div class="wsb-wsp" data-sec="' + W.sec + '"><div class="wsb-wdb">' + _secHtml(a) + '</div><div class="wsb-wl" role="img" aria-label="The well as it is drawn now"></div></div></div>'; W.view = null; return h; },
         bind: function (root, a) {      // a new page: the drafts of the other one go
             _clear(); A.path = ''; A.text = ''; A.cols = {}; A.okay = ''; A.d = {}; A.bot = ''; A.size = null;

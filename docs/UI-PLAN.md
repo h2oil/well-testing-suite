@@ -260,7 +260,7 @@ The PDF button and the five common rows call `window.exportPagePDF()` and its ne
 
 **"Inputs saved" flash** (`#saveFlash`): the page's own save no longer flashes, the mark in *Save* says it. The element and its class stay for tests.
 
-**Search box (Ctrl+K).** Its commands come from `WTS_header.table()`, so header and search box can never differ. The rows have the form of `ACTIONS` in `v5-shell-host-patch.js` and keep its ids (`save open quickReport switchWell units decimalComma analyse settings help`); new are Save as, New project, PDF, Workbook, Charts, CSV, JSON, Copy results, Report templates, New well, Rename well, Compare wells, Field units, Metric, Standard conditions, Hide or show the menu, Help for this page. The frozen list in `tests/_v5-l8-shapes.js` gets a new version by the lead.
+**Search box (Ctrl+K).** A field of the open page whose short name (`data-short`) or label is what was typed stands first, then those that begin with it, then the pages. A control without a label says its name in `data-find`; a page that draws its fields only while they are looked at hands them over: `WTS_calcRegistry[route].find()` → `[{id, label, names, run}]` (the schematic does). Its commands come from `WTS_header.table()`, so header and search box can never differ. The rows have the form of `ACTIONS` in `v5-shell-host-patch.js` and keep its ids (`save open quickReport switchWell units decimalComma analyse settings help`); new are Save as, New project, PDF, Workbook, Charts, CSV, JSON, Copy results, Report templates, New well, Rename well, Compare wells, Field units, Metric, Standard conditions, Hide or show the menu, Help for this page. The frozen list in `tests/_v5-l8-shapes.js` gets a new version by the lead.
 It also lists the **fields of the open page**: "Pipe roughness · Fluid and heat" (label without unit, tab). The choice calls `WTS_panes.reveal(field, {focus:true, ring:true})`.
 
 **Settings** keeps what is set once (storage, methods register, offline copy, analytics, cloud). Units, Std and numbers become one line "in the Units menu" with a button.
@@ -730,12 +730,17 @@ Attributes: `data-wts-pane`, `data-wts-sub`, `data-wts-view` (panes of the first
 | Set-up | Scenario, Configuration |
 | Profile | Traverse (Nodal Analysis) |
 | Inputs changed | stale, out of date, not up to date |
-| Take from · Send to · Import | Copy from, Use …, Use in, Open in, Load |
+| Take from · Send to · Import | Copy from, Use …, Use in, Open in, Load. Values of another page are taken, a file is imported: *Take the strings*, *Take from Nodal Analysis* |
 | More ▾ (one per screen, in the bar; in PRiSM it opens the drawer with its search) | Tools, File |
 | Options ▾ (a list inside a pane) | More |
 | ⋯ (the narrow header, and the actions of one row) | anywhere else |
 | View ▾ (Simulator, Schematic) | Show |
-| Columns ▾ · Example · Analysis settings… · Engineer notes | four other words each |
+| Columns ▾ · Example · Analysis settings… · Engineer notes | four other words each (*Demo data*, *Try demo data*, *Load the example*). The record of the example is still called "Demo data", because the reports print it |
+| Build-up, fall-off | buildup, falloff (in texts; the keys and the reports stay) |
+| typical value | default input |
+| Data, Well & fluid · Data, Gauges & events (places in PRiSM, step and small tab) | Tab 1, step ① |
+| Reset ESD (always both words) · ESD TRIPPED (a safety trip) · ESD CLOSED (manual) | Reset, ESD CLOSED for a trip |
+| STB/d for oil in the simulator, as in PRiSM | BPD. The report keeps its label |
 | Alarm limits, Demo device, Logging (Modbus and Mini WellOS alike) | Alarms (for the limits), Simulator, Record |
 | Method and limits (fold on the page), Method (section of the help) | Notes, Reference, How it works |
 | Gas lift: Quick look, Valve design (Nodal Analysis), Gas Lift Quick Design (the page) | three mixed names |
@@ -747,9 +752,11 @@ Attributes: `data-wts-pane`, `data-wts-sub`, `data-wts-view` (panes of the first
 | | What it is about | Where it stands | Call |
 |---|---|---|---|
 | 1 | an entry that is wrong | small note at the field, the old value is back | `WTS_ui.refuse(el, text)` |
-| 2 | something was done and can be undone | one place with *Undo* and ×: in the status line of the module when it has one (Simulator, Schematic), else a small layer at the lower left of the working area. It never moves the page and stays until the next message or change of page | `WTS_ui.done(text, {undo})` |
+| 2 | something was done and can be undone | one place with *Undo* and ×: in the status line of the module when it has one (Simulator, Schematic), else a small layer at the lower left of the working area. It never moves the page and stays until the next message or change of page. There is one at a time, and text and *Undo* can always be read and pressed: a line that has no room for it whole gives it to the layer, and the layer stands above what lies at the lower edge (the help sheet, a sheet marked `data-wts-low`, the status line). A line that writes its own messages takes it over: `line.__say(text or null, {undo})` | `WTS_ui.done(text, {undo})` |
 | 3 | something needs a decision or blocks the result: survey missing, backup, storage full, a trip while another tab is open | reminder line under the header | `WTS_ui.note({…})` |
 | 4 | what a run did or does | grey text at the left of the main button | the module writes `.is-soft` |
+
+A button that takes work away (*Example* or *Clear* over a record of one's own) asks first, in all modules in the same way: the first press writes the question into the button ("Press again to clear the record (Undo brings it back)"), the second does it, a press anywhere else takes the question back: `if (WTS_ui.ask(button, text)) return;`. A page that is left with something typed and never applied adds it to `detail.left` of `wts:page-leave`; the next page says "Not set: …".
 
 *Save* speaks in its own button. A text that is cut ends with "…" and has a tooltip; on touch a press on it shows it in full in the reminder line. The old places go: `#wd_note`, the banner of Nodal Analysis, the boxes over the simulator's picture (4.1 has the one exception), the status line under the head of PRiSM (its element becomes the grey text of the bar), the storage flash.
 
@@ -1776,6 +1783,17 @@ Release notes 6.3 and 6.4, PROJECT-NOTES, the project memory file in the root (s
 > *Help*: 16 + 15 + 32 topics; the panel has no tables for the old pages of the three modules any more. Measured: 671.3 kB, packed 230.4 kB; topic files 51.9, 57.7 and 80.1 kB, all over the 45 kB of 6.4: the lead's word is asked for.
 > *Page check*: compared with 6.3, only these differ: the picture of the report of the simulator and of Mini WellOS (the P&ID, 2400 x 1500) with its heading, one sentence of the PRiSM interpretation (never "high" confidence on a typical value), the state of a running test at the moment of saving. The check for numbers in lists (lane A) found the casing table of the schematic: weights in kg/m and 13-3/8" on a phone had no room; widened, and the narrowest phone has three fields in a line.
 > *Left as it is*: DFIT and rate data stand in the new frame with their old cards (step 1 of a DFIT 7 screens, step 5 9 screens long); lane B2 rebuilds them.
+
+> **Record, repairs after the check of the joined page** (17 findings; tests `int-v64.test.js` IB1 to IB12, all red on the page as it was checked).
+> *Help*: "See also" names topics by their titles, also in the printed guide, and opens them; `linkHTML` reads `prism:models` like `prism#models`.
+> *Messages*: the rule of 3.18 above. The status line of the simulator shows whole readings only: a part that has no room goes out of sight as a whole.
+> *Phone held sideways*: head of the equipment card and of the alarm list begin below the alarm line. The strip has one line there: closed cells had kept their padding (about 70 px of 490); now each cell gets the width its name and number need, "All 9 values" becomes "All 9", and the last cells go when that is not enough.
+> *PRiSM, Example and Clear*: ask first; record, trim, rates, period and well values go and come back together, with *Undo* and with the arrows. Two things that 6.3 did too are gone: after *Clear* and a reload the record was back; after a change of the well the arrow led into the steps of the other well.
+> *PRiSM*: a build-up handed over opens Diagnose, Plot; the head reads "Model" over the whole record; the closed cards of gauges and events say how many they hold; an input changed after a fit greys all of it, status line, model line, details and findings, and an open Interpretation is written again at once; the workbook is named after the whole model and the day.
+> *Schematic*: a typed line that was not applied is said on the next page and stands there again on the way back; the depth columns of the casing table have room for 8 characters.
+> *Pictures of the simulator*: labels keep clear of what the page lays over the picture (`insets.keep`, boxes) and of the line "Outside: …".
+> *Gate*: `ui-check --layout` also looks at a message on every page and size, at the names of the strip, at the phone held sideways with the help open, and at the alarm line.
+> *Left*: the flow efficiency of a gas fit in the PRiSM report (100 % in the interpretation, 0.337 in the key results; the same in 6.3) changes a report text: the lead decides in which release. DFIT: lane B2.
 
 ### 7.6 Gates (one after the other, nothing beside them)
 

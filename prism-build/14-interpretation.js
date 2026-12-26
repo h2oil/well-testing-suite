@@ -865,7 +865,11 @@ G.PRiSM_refreshInterpretation = function PRiSM_refreshInterpretation() {
 if (typeof G.addEventListener === 'function' && !G.__prismInterpListeners) {
     G.__prismInterpListeners = true;
     ['prism:fit-updated', 'prism:well-changed'].forEach(function (evName) {
-        G.addEventListener(evName, function () { G.PRiSM_refreshInterpretation(); });
+        G.addEventListener(evName, function () {
+            G.PRiSM_refreshInterpretation();
+            var b = _hasDoc && document.getElementById ? document.getElementById('prism_interp_body') : null;      // the panel is open: it says what holds now
+            if (b && b.parentNode) G.PRiSM_renderInterpretationPanel(b.parentNode);
+        });
     });
 }
 
@@ -922,14 +926,15 @@ G.PRiSM_renderInterpretationPanel = function PRiSM_renderInterpretationPanel(con
         return;
     }
     var conf = interp.confidence || 'medium';
+    var fit = typeof G.PRiSM_getLastFit === 'function' ? G.PRiSM_getLastFit() : null, old = fit && fit.stale ? ' wts-old' : '';      // an input was changed after the fit: its findings read as from before, the reason stands among the cautions
     var h = [];
     h.push('<div class="prism-interp" id="prism_interp_body" role="region" aria-label="Interpretation">');
-    if (interp.headline) h.push('<div class="prism-interp-headline">' + _esc(interp.headline) + '</div>');
+    if (interp.headline) h.push('<div class="prism-interp-headline' + old + '">' + _esc(interp.headline) + '</div>');
     h.push('<div class="prism-interp-head"><span class="prism-interp-chip prism-interp-chip--' + _esc(conf) + '">' + _esc(CONF_LABEL[conf] || conf) + '</span>' +
            (interp.confidenceWhy ? '<span class="prism-interp-why">' + _esc(interp.confidenceWhy) + '</span>' : '') + '</div>');
-    h.push('<div class="prism-interp-text">' + _esc(interp.narrative || '') + '</div>');
+    h.push('<div class="prism-interp-text' + old + '">' + _esc(interp.narrative || '') + '</div>');
     if (interp.tags && interp.tags.length) {
-        h.push('<div class="prism-interp-h">Findings</div><div class="prism-interp-tags">');
+        h.push('<div class="prism-interp-h">Findings</div><div class="prism-interp-tags' + old + '">');
         interp.tags.forEach(function (t) {
             var sev = t.severity === 'good' || t.severity === 'warning' || t.severity === 'important' ? ' prism-interp-tag--' + t.severity : '';
             h.push('<span class="prism-interp-tag' + sev + '">' + _esc(t.param) + ' ' + _esc(_sig(t.value, 3)) + ' — ' + _esc(t.qualitative) + '</span>');

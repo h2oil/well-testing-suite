@@ -156,4 +156,36 @@ module.exports = [
       const e = app.document.createElement('canvas'); e.width = z[0]; e.height = z[1]; app.document.body.appendChild(e); W.PRiSM_plot_dfitDual(e, Object.assign({}, d.data, { hlines: [] }), d.opts); const a = e._prismAxes.plot, b = e._prismLegendBox;
       assert.ok(b.x > a.x + a.w / 2 && b.y < a.y + a.h / 2, 'without words at the top right as always ' + JSON.stringify(b)); });
   } },
+  { name: 'PF14 the menu Example over work of one\'s own: a DFIT with a closure set by hand asks in the button, a press elsewhere takes the question back, the second press loads the row picked, Undo brings record and closure back; an untouched example asks nothing', wp: WP, integration: true, timeoutMs: 120000, async run(app, assert) {
+    const W = app.win, ex = () => el(app, 'prism_data_demo'), T = () => W.PRiSM_dfit_test(), pc = () => (T().picks.closure || {}).source || '';
+    const row = (re) => { app.click(ex()); app.flush(50); const b = app.findAll('.wts-p button').filter((x) => x.getClientRects().length && re.test(txt(x))).pop(); assert.ok(b, 'row ' + re); app.click(b); app.flush(50); };
+    await dfit(app, 'reference'); W.PRiSM_showView(1, 'dfit-data'); app.flush(100); const was = txt(ex()), h0 = W.PRiSM_datasetHash(W.PRiSM_dataset);
+    const names = (() => { app.click(ex()); app.flush(50); const l = app.findAll('.wts-p button').filter((x) => x.getClientRects().length).map(txt); app.click(ex()); app.flush(50); return l; })(); assert.ok(names.length >= 4, names.join(' | '));
+    const other = new RegExp('^' + names.filter((n) => !/reference/i.test(n))[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    // an example nobody touched goes without a question
+    row(other); await until(app, () => W.PRiSM_datasetHash(W.PRiSM_dataset) !== h0); const h1 = W.PRiSM_datasetHash(W.PRiSM_dataset); assert.notStrictEqual(h1, h0); assert.strictEqual(txt(ex()), was); app.flush(3000);
+    // a closure set by hand is work
+    await dfit(app, 'reference'); W.PRiSM_showView(1, 'dfit-data'); app.flush(100); enter(app, 'closure', '6900'); app.flush(500); assert.strictEqual(pc(), 'user'); assert.strictEqual(W.PRiSM_datasetHash(W.PRiSM_dataset), h0);
+    row(other); assert.match(txt(ex()), /^Press again to replace this record/); assert.strictEqual(W.PRiSM_datasetHash(W.PRiSM_dataset), h0, 'nothing is done yet');
+    app.document.body.dispatchEvent(new W.Event('pointerdown', { bubbles: true })); app.flush(20); assert.strictEqual(txt(ex()), was, 'taken back');
+    row(other); app.click(ex()); app.flush(300); assert.strictEqual(W.PRiSM_datasetHash(W.PRiSM_dataset), h1, 'the row picked'); assert.strictEqual(txt(ex()), was); assert.notStrictEqual(pc(), 'user');
+    const u = app.find('.wts-msg button'); assert.ok(u, 'a message with Undo: ' + txt(app.find('.wts-msg'))); app.click(u); app.flush(1500);
+    assert.strictEqual(W.PRiSM_datasetHash(W.PRiSM_dataset), h0, 'the record is back'); assert.strictEqual(pc(), 'user', 'with the closure set by hand'); assert.strictEqual(T().picks.closure.p, 6900);
+    const D = W.PRiSM_dfit_test(); assert.strictEqual(D.dsRef.id, 'reference', 'the test belongs to that record again'); assert.match(D.log[D.log.length - 1].reason, /^Undo: this record/);
+    // the run of the example that was still going on ends without a word and leaves its results nowhere
+    for (let i = 0; i < 300; i++) { app.flush(20); await new Promise((r) => setImmediate(r)); }
+    assert.strictEqual(W.PRiSM_dfit_test().picks.closure.p, 6900); assert.doesNotMatch(txt(el(app, 'prism_dfit_status')), /complete|Cancelled/); assert.doesNotMatch(txt(app.find('.wts-msg')), /Cancelled/);
+    const run = W.PRiSM_state._dfitRun; assert.ok(!run || Math.round(run.closure && (run.closure.p || run.closure.value || 6900)) !== 0); assert.strictEqual(W.PRiSM_canRedo(), true);
+    W.PRiSM_redo(); app.flush(500); assert.strictEqual(W.PRiSM_datasetHash(W.PRiSM_dataset), h1); assert.ok(!T().picks.closure); W.PRiSM_undo(); app.flush(500); assert.strictEqual(W.PRiSM_datasetHash(W.PRiSM_dataset), h0); assert.strictEqual(T().picks.closure.p, 6900);
+  } },
+  { name: 'PF15 the menu Example with rate data: a table of one\'s own is asked for and comes back with Undo, also after the choice that leaves this kind of data; the example of a decline asks nothing', wp: WP, integration: true, timeoutMs: 120000, async run(app, assert) {
+    const W = app.win, ex = () => el(app, 'prism_data_demo'), n = () => W.PRiSM_dataset.t.length;
+    const row = (re) => { app.click(ex()); app.flush(50); const b = app.findAll('.wts-p button').filter((x) => x.getClientRects().length && re.test(txt(x))).pop(); assert.ok(b, 'row ' + re); app.click(b); app.flush(50); };
+    await decline(app, { p: true }); W.PRiSM_showView(1, 'load'); app.flush(100); const was = txt(ex()), own = n(); assert.strictEqual(own, 40);
+    row(/^Drawdown/); assert.match(txt(ex()), /^Press again to replace this record/); assert.strictEqual(n(), own); assert.strictEqual(W.PRiSM.mode, 'decline');
+    app.click(ex()); app.flush(500); assert.strictEqual(W.PRiSM.mode, 'transient', 'the drawdown opens as a pressure test'); assert.strictEqual(W.PRiSM_dataset.source, 'sample');
+    app.click(app.find('.wts-msg button')); app.flush(1500); assert.strictEqual(n(), own); assert.strictEqual(W.PRiSM.mode, 'decline', 'back with its kind of data');
+    W.PRiSM_showView(1, 'load'); app.flush(100); row(/^Decline of one year/); app.click(ex()); app.flush(500); assert.strictEqual(n(), 13); assert.strictEqual(txt(ex()), was);
+    row(/^Drawdown/); app.flush(500); assert.strictEqual(W.PRiSM.mode, 'transient', 'an example goes without a question');
+  } },
 ];

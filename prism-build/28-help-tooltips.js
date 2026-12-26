@@ -498,7 +498,7 @@
         'PRiSM_pInitial': {
             title: 'Initial reservoir pressure',
             description: 'Reservoir pressure before the test disturbed it. In a drawdown the pressure drop ' +
-                         'is measured from this value, so skin depends on it directly. In a buildup the ' +
+                         'is measured from this value, so skin depends on it directly. In a build-up the ' +
                          'straight line extrapolates to p*, which equals pi when no boundary has been felt.',
             typicalRange: '500 – 15,000 psia',
             units: 'psia'
@@ -612,7 +612,7 @@
         'Pressure read from the straight line (extended if needed) at 1 hour. Skin is calculated from it, ' +
         'not from the measured pressure at 1 hour.', '', 'psia');
     var H_PSTAR = _entry('Extrapolated pressure p*',
-        'Pressure the buildup straight line reaches at infinite shut-in time. With no boundary felt it equals ' +
+        'Pressure the build-up straight line reaches at infinite shut-in time. With no boundary felt it equals ' +
         'the initial reservoir pressure; later in the life of a field it is used to estimate average pressure.',
         '', 'psia');
     var H_XF = _entry('Fracture half-length',
@@ -637,22 +637,22 @@
     var PRISM_MANIFEST = {
         // Well & Test card (16-pvt.js)
         'prism_well_testType': _entry('Test type',
-            'What the well was doing while the gauge recorded: flowing (drawdown), shut in after flowing (buildup), ' +
+            'What the well was doing while the gauge recorded: flowing (drawdown), shut in after flowing (build-up), ' +
             'injecting, or shut in after injecting (falloff). Auto-detect reads it from the rate column.',
-            'Auto / Drawdown / Buildup / Injection / Falloff', ''),
+            'Auto-detect / Drawdown / Build-up / Injection / Fall-off', ''),
         'prism_well_pi': H_PI,
         'prism_well_tp': _entry('Producing time before shut-in',
             'How long the well flowed before it was shut in, as an equivalent constant-rate time (cumulative ' +
-            'volume ÷ last rate). Needed for Horner and superposition plots of a buildup. Leave blank to work ' +
+            'volume ÷ last rate). Needed for Horner and superposition plots of a build-up. Leave blank to work ' +
             'it out from the rate history.', '', 'h'),
         'prism_well_tShut': _entry('Shut-in time',
             'Clock time, in hours from the start of the data, when the well was closed. Leave blank to detect it ' +
             'from the rate column.', '', 'h'),
         'prism_well_pwf0': _entry('Flowing pressure at shut-in',
-            'Bottom-hole pressure at the moment the well was closed. In a buildup the pressure rise is measured ' +
+            'Bottom-hole pressure at the moment the well was closed. In a build-up the pressure rise is measured ' +
             'from this value. Leave blank to read it from the data.', '', 'psia'),
         'prism_well_q': _entry('Rate',
-            'Surface rate during the analysed flow period; for a buildup, the rate just before shut-in. ' +
+            'Surface rate during the analysed flow period; for a build-up, the rate just before shut-in. ' +
             'Oil and water in STB/d, gas in Mscf/d.', '', 'STB/d or Mscf/d'),
         'prism_well_q_fromdata': _entry('Rate from the data',
             'Tick to use the loaded rate column instead of the number typed in the rate box.', '', ''),
@@ -684,7 +684,7 @@
 
         // Straight-line (semilog) panel (34-semilog-skin.js)
         'prism_sl_method': _entry('Straight-line method',
-            'MDH for a drawdown, Horner for a buildup after one rate, superposition for several rates. ' +
+            'MDH for a drawdown, Horner for a build-up after one rate, superposition for several rates. ' +
             'Auto picks the method from the test type.', '', ''),
         'prism_sl_t0': _entry('Start of the straight-line window',
             'First time (hours) of the stretch where the derivative is flat (radial flow).', '', 'h'),
@@ -736,7 +736,7 @@
             'curve but can blur short features. 0.1–0.2 is usual.', '0 – 0.5', ''),
         'prism_timefn': _entry('Time function',
             'How elapsed time is measured for the derivative. Superposition time accounts for earlier rates and ' +
-            'is right for buildups; plain Δt suits a single drawdown.', '', ''),
+            'is right for build-ups; plain Δt suits a single drawdown.', '', ''),
 
         // Result quantities (bound by data-wts-help or TEXT_BINDINGS)
         'prism_help_k': H_K, 'prism_help_kh': H_KH, 'prism_help_S': H_S, 'prism_help_C': H_C, 'prism_help_Cd': H_CD,

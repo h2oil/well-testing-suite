@@ -1528,7 +1528,8 @@
     // THE UNIT BUTTON (6.3): <button class="wts-u">psig</button> right after a number field that takes more than one unit. A press opens the
     // entry box; with fingers it is the way to another unit, the number pad has no letters. Not a Tab stop (the keyboard way is to type the
     // unit). A field with one unit only shows it as grey text, but only in a strip or a one-line field: elsewhere the label says it.
-    //   unitButtons(root) — after a drawing: every .fg-item field of root (tagged, data-wts-entry="category|unit|word of the page", ENTRY_FIELDS)
+    //   unitButtons(root) — after a drawing: every .fg-item field of root (tagged, data-wts-entry="category|unit|word of the page", ENTRY_FIELDS);
+    //   data-wts-word on a tagged field = the word of the page for its field unit
     // ───────────────────────────────────────────────────────────────
     var _many = {}, _ubSize = null, UB_MIN = 110;      // a field narrower than 110 px has no room for number and unit: typed units work there too
     function _hasMore(cat) { if (!Object.prototype.hasOwnProperty.call(_many, cat)) _many[cat] = entryUnits(cat).length > 1; return _many[cat]; }
@@ -1552,7 +1553,7 @@
         if (!_isNumEl(el) || !p || !p.classList || !p.classList.contains('fg-item') || !el.insertAdjacentElement && !p.insertBefore) return null;
         spec = spec || _entrySpec(el); next = el.nextElementSibling; u = next && next.classList && (next.classList.contains('wts-u') || next.classList.contains('wts-u0')) ? next : null;
         more = !!spec.cat && _hasMore(spec.cat); kit = !!el.closest('.wts-strip, .wts-line, .wts-cell');
-        word = spec.tagged ? _label(spec.cat) || spec.unit || '' : spec.word || spec.unit || '';
+        word = spec.tagged ? spec.word || _label(spec.cat) || spec.unit || '' : spec.word || spec.unit || '';
         if (!word || (!more && !kit)) { if (u && !u.classList.contains('wts-eu')) p.removeChild(u); el.classList.remove('has-u'); return null; }
         if (u && u.classList.contains('wts-u') !== more) { p.removeChild(u); u = null; }      // wts-eu = a unit the page wrote itself because this layer has no word for it (lb/1000 bbl): it stays
         if (!u) {
@@ -2966,7 +2967,10 @@
     function _entrySpec(el) {
         var cat = el.getAttribute('data-wts-unit-cat'), lab = _entryLabel(el), a = el.getAttribute('data-wts-entry');
         if ((!cat || cat === 'count') && /\b64ths\b|\/\s*64\b/i.test(lab)) return { cat: 'size64', unit: '64ths', label: lab };
-        if (cat && CATEGORIES[cat]) return { cat: cat, tagged: true, label: lab };
+        if (cat && CATEGORIES[cat]) {
+            var w0 = _state.system === 'imperial' && el.getAttribute('data-wts-word');      // the word of the page for the field unit of this field: stock-tank oil in STB/d
+            return w0 ? { cat: cat, tagged: true, label: lab, unit: CATEGORIES[cat].imperial.label, word: w0 } : { cat: cat, tagged: true, label: lab };
+        }
         var F = ENTRY_FIELDS[_currentRoute || _detectRoute()] || {}, f = null;
         [F, ENTRY_FIELDS['*']].forEach(function (x) { if (f === null && el.id && Object.prototype.hasOwnProperty.call(x, el.id)) f = x[el.id]; });
         if (a && a.indexOf('|') > 0) f = a.split('|');      // category | unit | the word the page uses for it

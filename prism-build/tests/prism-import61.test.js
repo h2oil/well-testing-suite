@@ -89,7 +89,7 @@ module.exports = [
       const k2 = Array.from({ length: W.localStorage.length }, (_, i) => W.localStorage.key(i)).find((k) => /^wts_prism_mapping_/.test(k) && JSON.parse(W.localStorage.getItem(k)).units.pressure === 'kg/cm2');
       W.localStorage.setItem(k2, JSON.stringify(st));
       assert.strictEqual(load(app, T).p[0], 100, 'saved mapping of 6.0'); assert.ok(/as stored/.test(app.el('prism_unit_msg').textContent));
-      app.el('prism_data_demo').onclick(); app.flush(50);
+      app.el('prism_data_demo').onclick(); app.el('prism_data_demo').onclick(); app.flush(50);      // over a record of one's own the first press asks (6.4 J4)
       assert.strictEqual(W.PRiSM_dataset.t.length, 55); assert.strictEqual(W.PRiSM_dataset.source, 'sample'); assert.ok(!/u61/.test(W.localStorage.getItem('wts_prism_units') || ''), 'the demo carries no mark');
       assert.strictEqual(app.errors.length, 0, app.errors.map((x) => x.message).join('; '));
     },
@@ -132,7 +132,7 @@ module.exports = [
       app.click('prism_unit_gauge'); app.flush(20); near(assert, W.PRiSM_dataset.p[0], 1014.696, 1e-9, 'gauge');
       W.PRiSM_dataset = null; const d = load(app, txt('Elapsed Time (hh),BHP (psia)', [1000])); assert.ok(d && d.t[3] === 3, msg(app));
       assert.ok(/The time unit could not be read/.test(app.el('prism_unit_msg').textContent), 'hours are assumed and said');
-      app.el('prism_data_demo').onclick(); app.flush(50); assert.ok(!/gives no unit/.test(app.el('prism_unit_msg').textContent), 'the demo says nothing new');
+      app.el('prism_data_demo').onclick(); if (/^Press again/.test(app.el('prism_data_demo').textContent)) app.el('prism_data_demo').onclick(); app.flush(50); assert.ok(!/gives no unit/.test(app.el('prism_unit_msg').textContent), 'the demo says nothing new');
       assert.strictEqual(app.errors.length, 0, app.errors.map((x) => x.message).join('; '));
     },
   },
@@ -202,7 +202,7 @@ module.exports = [
       const b = app.reload(); await b.flushAsync(300); b.openPRiSM(); b.flush(100); b.win.PRiSM.setTab(1); b.flush(50);
       if (!b.win.PRiSM_dataset) b.win.PRiSM_commitDataset(b.toWin(P.modules && P.modules.prism_dataset ? P.modules.prism_dataset : { t: [1, 2], p: [p0, 2], q: null, name: 'Pasted data' }), b.toWin({ source: 'restored' })); b.flush(50);
       assert.ok(/record in use is still the one before/.test(msg(b)), msg(b)); await held(b, 'reload');
-      b.el('prism_data_clear').onclick(); assert.strictEqual(b.win.PRiSM_importPending(), '');
+      b.el('prism_data_clear').onclick(); b.el('prism_data_clear').onclick(); assert.strictEqual(b.win.PRiSM_importPending(), '');      // the first press asks (6.4 J4)
     },
   },
   {

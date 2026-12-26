@@ -2398,6 +2398,8 @@ function _dsOnProject(e) {
 }
 if (_hasWin && typeof G.addEventListener === 'function') {
     try { G.addEventListener('prism:dataset-loaded', _dsOnCommit); } catch (e) { /* none */ }
+    // Clear: the record is not there again after a reload (6.4); its Undo commits it, and so stores it, again
+    try { G.addEventListener('prism:dataset-cleared', function () { _dsPending = null; if (_dsPhase === 'done') { _dsBanner = null; _dsForget(); } }); } catch (e) { /* none */ }
 }
 if (_hasDoc && typeof document.addEventListener === 'function') {
     try {
