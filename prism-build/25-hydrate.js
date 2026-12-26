@@ -953,9 +953,9 @@
         var sum = _byId('wts_hydrate_summary'), last = sum && sum.lastElementChild, tot = sum && sum.children[1]; KIT.method.innerHTML = (tot ? tot.innerHTML : '') + '<br>' + (last ? last.innerHTML : ''); KIT.after();
     }
     function _answers() {
-        var r = _lastRes, E = '—'; if (!r || !r.nodes.length) return []; var g = null, sum = 0, w = 'ok', st;
+        var r = _lastRes, E = '—'; if (!r || !r.nodes.length) return []; var g = null, sum = 0, w = 'ok', st, q = function (n) { return n.no_rate ? Infinity : n.injection_rate_cc_min; };      // a point the method gives no rate for governs before any rate
         r.nodes.forEach(function (n, k) {
-            var s = _byId('hy_status_' + k), t = s ? s.textContent : ''; if (!g || n.injection_rate_cc_min > g.n.injection_rate_cc_min || (n.injection_rate_cc_min === g.n.injection_rate_cc_min && n.T_protect_F - n.T_hyd_no_inhibitor_F < g.n.T_protect_F - g.n.T_hyd_no_inhibitor_F)) g = { n: n, k: k }; sum += _readNum('wts_hydrate_inj_' + k, 0);
+            var s = _byId('hy_status_' + k), t = s ? s.textContent : ''; if (!g || q(n) > q(g.n) || (q(n) === q(g.n) && n.T_protect_F - n.T_hyd_no_inhibitor_F < g.n.T_protect_F - g.n.T_hyd_no_inhibitor_F)) g = { n: n, k: k }; sum += _readNum('wts_hydrate_inj_' + k, 0);
             if (/^MORE/.test(t)) w = 'bad'; else if (w !== 'bad' && /^(MARGINAL|NO WATER)/.test(t)) w = /^NO WATER/.test(t) ? 'dry' : w === 'dry' ? w : 'warn';
         });
         st = w === 'bad' ? 'Inhibitor missing' : w === 'dry' ? 'No water entered' : w === 'warn' ? 'Within margin' : sum > 0 ? 'Covered' : 'None needed'; if (w === 'ok' && r.errors && r.errors.length) { w = 'bad'; st = 'Check the inputs'; }

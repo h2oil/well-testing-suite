@@ -88,6 +88,7 @@ function set(app, vals) {
   Object.keys(vals).forEach((k) => { const e = app.el(k); if (!e) throw new Error('no input #' + k); if (e.tagName === 'SELECT') app.select(k, String(vals[k])); else app.input(k, String(vals[k])); });
 }
 const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+const lineOf = (d) => { const c = d.cloneNode(true); Array.from(c.querySelectorAll('button')).forEach((b) => b.remove()); return norm(c.textContent); };      // 6.6: the text of a message without its button
 function lines(app, sel) { return app.findAll(sel + ' div').map((d) => norm(d.textContent)).filter((t) => /^[✓⚠✗]/.test(t) && t.split(/[✓⚠✗]/).length === 2); }
 function row(app, sel, label) { const r = app.findAll(sel + ' .rrow').find((x) => norm(x.querySelector('.rl').textContent) === label); return r ? norm(r.querySelector('.rv').textContent) : null; }
 function cells(app, sel) { return app.findAll(sel + ' tr').map((tr) => Array.from(tr.querySelectorAll('td,th')).map((c) => norm(c.textContent))); }
@@ -236,7 +237,7 @@ module.exports = [
       assert.deepStrictEqual(cells(app, HY).slice(1), [
         ['Wellhead → WH Choke', '76.8', '105.0', '0.0', '0.0', '0.0', '0.0', 'GREEN'], [SEG2, '65.6', '41.0', '29.6', '31.3', '27125.1', '27125.1', 'RED'],
         ['Heater Outlet → Separator', '55.7', '100.0', '0.0', '0.0', '0.0', '0.0', 'GREEN'], ['Separator BPV', '45.5', '-13.0', '63.5', '52.9', '66222.1', '66222.1', 'RED']]);
-      for (let i = 0; i < 4; i++) { assert.strictEqual(app.el('hy_tgt_' + i).value, ''); assert.strictEqual(app.el('hy_tgt_' + i).getAttribute('placeholder'), '= outlet temperature'); }
+      for (let i = 0; i < 4; i++) { assert.strictEqual(app.el('hy_tgt_' + i).value, ''); assert.strictEqual(app.el('hy_tgt_' + i).getAttribute('placeholder'), '= T out', 'the name of the column beside it (6.6)'); }
       // outlet 75 °F, 9.4 °F above the hydrate temperature: nothing to inject
       const T = thyd(885, 0.78); assert.near(T, 65.59, 0.01, 'Towler-Mokhatab by hand');
       set(app, { hy_dn_T_1: 75 }); app.flush(400);
@@ -342,7 +343,7 @@ module.exports = [
       const app = app0(ctx), W = app.win;
       app.storage.removeItem('wts_pipelife'); app.hook.nav('home'); app.flush(20); app.hook.nav('pipelife'); app.flush(400);
       const stat = (i) => norm(app.el('wts_pl_seg' + i + '_stat').textContent);
-      const warns = () => app.findAll('#wts_pl_warns > div').map((d) => norm(d.textContent));
+      const warns = () => app.findAll('#wts_pl_warns > div').map(lineOf);
       // the page as it opens: two rows whose MAWP is below an untouched default design pressure
       assert.strictEqual(stat(1), 'CHECK DESIGN P', 'Hose → SSV (was INSPECT NOW)');
       assert.strictEqual(stat(2), 'CHECK DESIGN P', 'SSV → Choke (was INSPECT NOW)');
@@ -374,39 +375,33 @@ module.exports = [
     },
   },
   {
-    name: 'SA7 pipe service life table: every field holds the longest number of its column in both unit systems, the lists hold their names, the captions are whole; the twelve columns take 1,042 px (1440 px window), Design P and Design T last',
+    name: 'SA7 pipe service life table: every field holds the longest number of its column in both unit systems, the lists hold their names, the captions are whole; Design P and Design T last, on the tab Pipe data',
     wp: WP,
     run(_a, assert, ctx) {
-      const app = app0(ctx), U = app.win.WTS_units, CH = 7.57, EM = 12;
+      const app = app0(ctx), U = app.win.WTS_units, CH = 7.57;
       plFresh(app); app.hook.nav('pipelife'); app.flush(400);
       const tbl = app.find('#pgBody table.pl-tbl'), rowsOf = () => Array.from(tbl.querySelectorAll('tbody tr'));
-      // declared minimum width: calc(<n>ch + <px>px) on the numbers, calc(<n>em + <px>px) on the lists
-      const decl = (el) => { const m = /min-width:\s*calc\(([\d.]+)(ch|em)\s*\+\s*([\d.]+)px\)/.exec(el.getAttribute('style') || ''); assert.ok(m, el.id + ' has no declared width'); return { n: +m[1], u: m[2], px: +m[3] }; };
+      // 6.6: the smallest width stands in the style sheet of the page (two tabs share the twelve columns, so the table no longer has a width of its own)
+      const sheet = app.$('wts_pl_css').textContent, px = (sel) => { const i = sheet.indexOf('.pgk .pl-tbl ' + sel + '{min-width:'); assert.ok(i >= 0, sel); return parseFloat(sheet.slice(i).split('min-width:')[1]); };
+      const decl = (el) => ({ px: px(el.tagName === 'SELECT' ? 'select[id$=_' + el.id.split('_').pop() + ']' : el.hasAttribute('data-p') ? 'input[data-p]' : 'input[data-w]') });
       const need = (s) => String(s).replace(/[^\d]/g, '').length + 0.46 * (String(s).split('.').length - 1) + 0.6 * (String(s).split('-').length - 1);
       const longest = { len: '30.7848', pseg: '103421.4', dp: '103421.4', tseg: '121.11', dt: '-28.89', meas: '17.1196', minspec: '17.1196', fail: '17.1196' };
       const seen = {};
       ['imperial', 'metric'].forEach((sys) => {
         U.setSystem(sys); app.flush(400);
         rowsOf().forEach((tr) => Array.from(tr.querySelectorAll('input')).forEach((e) => {
-          const d = decl(e), k = e.id.replace(/^wts_pl_seg\d_/, ''); assert.strictEqual(d.u, 'ch');
-          assert.ok(d.px >= 27, e.id + ': 5 + 5 padding, 1 + 1 border, 15 for the step arrows');
-          [String(e.value), longest[k]].forEach((v) => assert.ok(need(v) <= d.n, e.id + ' ' + sys + ': "' + v + '" needs ' + need(v).toFixed(2) + ' ch, the field has ' + d.n));
+          const d = decl(e), k = e.id.replace(/^wts_pl_seg\d_/, '');
+          [String(e.value), longest[k]].forEach((v) => assert.ok(need(v) * CH + 14 <= d.px, e.id + ' ' + sys + ': "' + v + '" needs ' + (need(v) * CH + 14).toFixed(1) + ' px (6 + 6 padding, 1 + 1 border), the field has ' + d.px));
           (seen[sys] = seen[sys] || {})[e.id] = String(e.value);
         }));
       });
       U.setSystem('imperial'); app.flush(400);
       assert.strictEqual(seen.metric.wts_pl_seg1_dp, '34473.8', 'the number that read 3447'); assert.strictEqual(seen.imperial.wts_pl_seg2_dp, '10000', 'the number that read 1000');
-      // the lists: "Flexible hose" 74.4 px, 4" 13.3 px, "SCH 160" 48.7 px at 12 px, plus 32.6 px for padding, border and arrow
-      const tr0 = rowsOf()[0], lists = Array.from(tr0.querySelectorAll('select')).map(decl);
-      [74.4, 13.3, 48.7].forEach((w, i) => assert.ok(lists[i].u === 'em' && lists[i].n * EM + lists[i].px >= w + 32.6, 'list ' + (i + 1)));
-      // the page as a whole: controls + 2 x 4 px per cell, 94 px for the names, 81.4 px of caption over "Measured WT"
-      let sum = 94;
-      Array.from(tr0.querySelectorAll('input,select')).forEach((e) => { const d = decl(e), w = d.n * (d.u === 'ch' ? CH : EM) + d.px; sum += 8 + (/_meas$/.test(e.id) ? Math.max(w, 81.4) : w); });
-      assert.near(sum, 1042, 1.5, 'as measured in Chromium'); assert.ok(sum <= 1077, 'in view at 1440 px, scrollbar included');
-      const css = Array.from(app.findAll('#pgBody style')).map((s) => norm(s.textContent)).join(' ');
-      assert.match(css, /@media \(min-width:601px\)\{#pgBody \.pl-tbl td,#pgBody \.pl-tbl th\{padding-left:4px;padding-right:4px\}/, 'not on the phone cards'); assert.match(css, /first-child\{padding-left:10px;min-width:94px\}/);
-      assert.match(tbl.parentElement.getAttribute('style'), /overflow-x:\s*auto/, 'scrolls below that');
-      const heads = Array.from(tbl.querySelectorAll('tr')[0].querySelectorAll('th')).map((th) => norm(th.textContent));
+      // the lists: "Flexible hose" 74.4 px, 4" 13.3 px, "SCH 160" 48.7 px at 12 px, shown at 13 px, plus 32.6 px for padding, border and arrow
+      const lists = Array.from(rowsOf()[0].querySelectorAll('select')).map(decl);
+      [74.4, 13.3, 48.7].forEach((w, i) => assert.ok(lists[i].px >= w * 13 / 12 + 32.6, 'list ' + (i + 1) + ' ' + lists[i].px));
+      assert.match(tbl.parentElement.getAttribute('style'), /overflow-x:\s*auto/, 'scrolls when the window is narrower');
+      const heads = Array.from(tbl.querySelectorAll('tr')[0].querySelectorAll('th:not(.rp-skip)')).map((th) => norm(th.textContent));
       assert.deepStrictEqual(heads.slice(7), ['Measured WTin', 'Min-spec WTin', 'Failure WTin', 'Design Ppsig', 'Design T°F'], 'captions whole (caption + unit line), Design P and T last');
       assert.strictEqual(heads.length, 12);
       // the phone card and the report say what the three columns measure
@@ -427,7 +422,7 @@ module.exports = [
       app.hook.nav('home'); app.flush(20); app.hook.nav('pipelife'); app.flush(400);
       let l = lab('wts_pl_dp');
       assert.strictEqual(norm(l.textContent), 'Sand Particle Size (µm)', 'label text unchanged');
-      assert.ok(/<span class="u"[^>]*>\(µm\)<\/span>/.test(l.innerHTML), l.innerHTML);
+      assert.ok(/<span class="u[^"]*"[^>]*>\(µm\)<\/span>/.test(l.innerHTML), l.innerHTML);
       assert.match(l.querySelector('span.u').getAttribute('style'), /text-transform:\s*none/);
       app.hook.nav('cheminj'); app.flush(900);
       l = lab('cj_cal_ml');
@@ -573,7 +568,7 @@ module.exports = [
       const RED = /f85149/, YEL = /d29922/, GRN = /3fb950/;
       const at = (a) => { a.hook.nav('home'); a.flush(20); a.hook.nav('pipelife'); a.flush(400); };
       const stat = (a, i) => norm(a.el('wts_pl_seg' + i + '_stat').textContent), head = (a) => norm(a.el('wts_pl_status').textContent), col = (a) => String(a.el('wts_pl_status').style.color);
-      const warn = (a, re) => a.findAll('#wts_pl_warns > div').map((d) => norm(d.textContent)).filter((t) => re.test(t) && /design pressure/.test(t));
+      const warn = (a, re) => a.findAll('#wts_pl_warns > div').map(lineOf).filter((t) => re.test(t) && /design pressure/.test(t));
       const seg = (a, i) => a.win.WTS_pipelife_lastReport.segments[i];
       [false, true].forEach((metric) => {
         const app = ctx.loadApp({}), U = app.win.WTS_units, w = metric ? 'metric: ' : 'imperial: ', P = (psi) => (metric ? String(Math.round(psi * 6.894757 * 10) / 10) : String(psi));

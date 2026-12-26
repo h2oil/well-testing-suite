@@ -85,6 +85,7 @@ module.exports = [
       enter(app, 'wts_hydrate_inj_1', '500'); app.click(app.$('hy_all')); app.flush(50); assert.strictEqual(shown(app, 'wts_hydrate_inj_1'), q('rec_1'));
       enter(app, 'hy_dn_P_1', ''); assert.strictEqual(shown(app, 'hy_dn_P_1'), '885'); enter(app, 'hy_dn_P_1', '-20'); assert.strictEqual(shown(app, 'hy_dn_P_1'), '885'); enter(app, 'hy_dn_T_1', '75'); assert.strictEqual(q('rec_1'), '0.0', 'the design follows the outlet');
       assert.ok(app.$('hy_up_P_2').closest('.hy-ups') && !app.$('hy_up_P_0').closest('.hy-ups')); assert.match(text(app.$('hy_lines')), /⚠ The 5 °F margin is below/);
+      pick(app, 'wts_hydrate_inhib', 'meg'); enter(app, 'wts_hydrate_safety', '10'); assert.ok(N()[3].no_rate); assert.strictEqual(a()['Governing point'], 'Separator BPV', 'a point without a rate governs'); assert.strictEqual(a().Recommended, 'no rate'); assert.strictEqual(a().State, 'Inhibitor missing');
       app.click(app.$('pgk_hydrate_send')); app.click(app.$('pgk_hydrate_send').nextElementSibling.querySelector('button')); app.flush(300); app.click(app.find('.wts-take-f .wts-b--main')); app.flush(50); assert.strictEqual(F.stored(app, app.$('cj_qg')), '25'); assert.strictEqual(F.stored(app, app.$('cj_pck')), '885');
     },
   },
