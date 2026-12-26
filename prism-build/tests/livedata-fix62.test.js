@@ -188,7 +188,7 @@ module.exports = [
         deq(assert, [cls(tile()), cls(chip()), cls(vt())], [k[2], k[2], k[2]], 'classes for ' + k[3]);
         assert.strictEqual((tile().querySelector('.wos-lv') || { textContent: '' }).textContent, k[3], 'tile text'); assert.strictEqual(vt().querySelector('.wosv-al').textContent, k[3], 'Viewer text');
         deq(assert, last.liveAlarms, k[3] ? [{ id: 'whp', sev: k[2] === 'al-hihi' ? 'alarm' : 'warn', eq: 'wellhead' }] : [], '3D label state');
-        assert.strictEqual(/active/.test(app.el('wos_alpill').textContent), !!k[3], 'the pill agrees');
+        assert.strictEqual(/[1-9]\d* active/.test(app.el('wos_alcount').textContent), !!k[3], 'the count on the Alarms card agrees');
       }
       // a lost device: bad, not in alarm
       lim({ hi: 800 }); await pump(app, 3); const h = x.S.handlePdu; x.S.handlePdu = () => new Uint8Array([0x83, 4]); await pump(app, 8);
@@ -412,11 +412,11 @@ module.exports = [
       const chip = () => { const e = app.find('.wos-chip[data-var="esd_open"]'); return [e.className, lv(e), e.querySelector('.v').textContent.trim()]; };
       const tile = () => { const e = V.element().querySelector('.wosv-tile[data-tag="' + id + '"]'); return [e.className, lv(e), e.querySelector('.wosv-num').textContent]; };
       const page = async () => { go('spread'); await pump(app, 1); const e = app.findAll('#wos_kpis .kpi').find((k) => /^ESD valve/.test(k.textContent)), r = [e.className, lv(e), e.querySelector('.kpi-v').textContent.trim()]; go('3d'); await pump(app, 1); return r; };
-      const pill = () => app.find('#wos_alpill .wos-pill').className;
+      const pill = () => app.el('wts_t_wellos_alarms').outerHTML;
       const all = async (want) => { deq(assert, [chip(), tile(), last.liveAlarms, await page()], want, 'chip, Viewer, 3D label, page tile'); };
       const OPEN = [['wos-chip q-good', '', 'OPEN'], ['wosv-tile q-good', '', 'OPEN'], [], ['kpi q-good', '', 'OPEN']], SHUT = [['wos-chip q-good al-hihi', 'ALARM', 'SHUT'], ['wosv-tile q-good al-hihi', 'ALARM', 'SHUT'], [{ id: 'esd_open', sev: 'alarm', eq: 'esd' }], ['kpi q-bad al-hihi', 'ALARM', 'SHUT']];
       await all(OPEN);
-      L.demoSlave().driver.esdOpen = false; await pump(app, 3); assert.match(pill(), /alarm/, 'the pill is red'); await all(SHUT);
+      L.demoSlave().driver.esdOpen = false; await pump(app, 3); assert.match(pill(), /is-bad/, 'the Alarms tab is marked'); await all(SHUT);
       app.click(app.find('[data-act="ackall"]')); await pump(app, 1); await all(SHUT);                     // acknowledged, still active
       // the alarm list module of the Viewer: red as well
       app.storage.setItem('wts_wos_viewer_layout', JSON.stringify({ v: 1, mods: [{ id: 'm1', type: 'alarms', size: 'm', hidden: false }] })); await pump(app, 1);

@@ -412,8 +412,8 @@ function unitRow() { return OX() ? OX().unitRow('sp-unit') : ''; }
 function cardHtml() {
     var l = L(), sp = spread(); if (!l || !sp) return '';
     var k = sp.skid, g = sp.gauge;
-    return '<div class="card" id="wos_spcard"><div class="card-title">Surge tank spread</div><div id="wos_sp_res"></div>' +
-        '<div class="wos-grp">Low gas skid — meter entry</div><div class="fg">' +
+    return '<div class="card" id="wos_spcard" data-help="meter"><div class="card-title">Surge tank spread</div><div class="wos-meter"><div class="wos-mr"><div id="wos_sp_res"></div><button type="button" class="wts-b rp-skip" data-act="editmeter" data-wts-pane="live">Edit the meter entry ▸</button></div><div class="wos-m1" data-wts-pane="meter">' +
+        '<div class="wos-grp" style="margin-top:0">Low gas skid — meter entry</div><div class="fg wts-line" style="--wts-fw:150px">' +
         fld('sp_bore', 'Orifice bore (in)', k.bore_in) + fld('sp_pipe', 'Meter pipe ID (in)', k.pipeId_in) + fld('sp_sg', 'Gas SG (air = 1)', k.sg) +
         '<div class="fg-item"><label for="sp_sgb">SG basis</label><select id="sp_sgb">' + optH('ideal', 'Ideal (M ÷ 28.9625)', k.sgBasis) + optH('real', 'Real gravity', k.sgBasis) + '</select></div>' +
         '<div class="fg-item"><label for="sp_pc">Pseudo-criticals</label><select id="sp_pc">' + optH('sutton', 'Sutton + DAK', k.pc) + optH('standing', 'Standing + DAK', k.pc) + '</select></div>' +
@@ -421,12 +421,12 @@ function cardHtml() {
         fld('sp_pb', 'Base pressure (psia)', isNum(k.Pb_psia) ? k.Pb_psia : '', { attr: ' step="any" placeholder="Units menu"' }) +
         fld('sp_patm', 'Atmosphere override (psia)', isNum(k.patm_psia) ? k.patm_psia : '', { attr: ' step="any" placeholder="site setting"' }) +
         fld('sp_note', 'Note (optional)', '', { type: 'text', attr: ' maxlength="120"' }) + '</div>' +
-        '<div class="btn-row"><button class="btn btn-primary wos-btn" data-act="sp-save">Save meter entry</button><button class="btn btn-secondary wos-btn" data-act="sp-reset">Reset gas total</button></div>' + unitRow() +
+        '<div class="wos-beta rp-skip" data-beta="sp_bore"></div><div class="btn-row" style="align-items:center"><button type="button" class="wts-b" data-act="sp-save" title="Applies from now; earlier rates are not recalculated">Save meter entry</button><button type="button" class="wts-b" data-act="sp-reset">Reset gas total</button><span class="wos-wait rp-skip" data-for="sp_bore sp_pipe sp_sg sp_sgb sp_pc sp_tb sp_pb sp_patm sp_note"></span></div>' + unitRow() +
         '<div class="wos-msg" id="wos_sp_msg"></div><div id="wos_sp_log" style="font-size:11px;color:var(--text2)"></div>' +
-        '<div class="wos-grp">Gauge tank</div><div class="fg">' + fld('sp_fa', 'Compartment A factor (bbl/in)', g.factorA) + fld('sp_fb', 'Compartment B factor (bbl/in)', g.factorB) + fld('sp_h', 'Tank height (in)', g.heightIn) + '</div>' +
+        '</div><div class="wos-m2" data-wts-pane="meter"><div class="wos-grp" style="margin-top:0">Gauge tank</div><div class="fg wts-line" style="--wts-fw:150px">' + fld('sp_fa', 'Compartment A factor (bbl/in)', g.factorA) + fld('sp_fb', 'Compartment B factor (bbl/in)', g.factorB) + fld('sp_h', 'Tank height (in)', g.heightIn) + '</div>' +
         '<div id="wos_sp_fm" style="font-size:11px;color:var(--text3)"></div>' +
-        '<div class="btn-row"><button class="btn btn-secondary wos-btn" data-act="sp-gauge">Save gauge tank</button></div>' +
-        '<div style="font-size:12px;color:var(--text2);margin-top:8px"><div><b>Notes</b> Gas rate by the app’s AGA-3 engine (flange taps, k 1.3, viscosity 0.011 cP) from the skid DP, static pressure and temperature with the bore, pipe ID and SG entered here; the base conditions follow the standard conditions in the Units menu (60 °F / 14.73 psia while that says calc default) and the atmosphere the site setting. It has no plate thermal-expansion term and computes the base Z, so it can differ by a few tenths of a percent from a meter that assumes them. A meter entry applies from now; earlier rates are not recalculated. Gauge tank volume = level × factor (linear, capacity ÷ height); the fill rate is the least-squares slope of the last 5 min, shown only when the level rises by more than its scatter. Cumulative gas: trapezoids between good rates, a gap over 30 s is not bridged; like the other totals it is kept on this device, not in project files. Screening estimates, not a custody-transfer measurement.</div></div></div>';
+        '<div class="btn-row" style="align-items:center"><button type="button" class="wts-b" data-act="sp-gauge">Save gauge tank</button><span class="wos-wait rp-skip" data-for="sp_fa sp_fb sp_h"></span></div></div></div>' +
+        '<div data-wts-pane="meter" style="font-size:12px;color:var(--text2);margin-top:2px;line-height:1.4"><div><b>Notes</b> Gas rate by the app’s AGA-3 engine (flange taps, k 1.3, viscosity 0.011 cP) from the skid DP, static pressure and temperature with the bore, pipe ID and SG entered here; the base conditions follow the standard conditions in the Units menu (60 °F / 14.73 psia while that says calc default) and the atmosphere the site setting. It has no plate thermal-expansion term and computes the base Z, so it can differ by a few tenths of a percent from a meter that assumes them. A meter entry applies from now; earlier rates are not recalculated. Gauge tank volume = level × factor (linear, capacity ÷ height); the fill rate is the least-squares slope of the last 5 min, shown only when the level rises by more than its scatter. Cumulative gas: trapezoids between good rates, a gap over 30 s is not bridged; like the other totals it is kept on this device, not in project files. Screening estimates, not a custody-transfer measurement.</div></div></div>';
 }
 function logHtml(sp) {
     var lg = (sp.log || []).slice(-10).reverse();
@@ -467,7 +467,7 @@ function mount(root, ctl) {
     var st = root.querySelector('#wos_stage');
     if (st) { var cv = document.createElement('canvas'); cv.id = 'wos_sp'; cv.className = 'wos-cv'; cv.width = 1200; cv.height = 340; cv.style.display = 'none'; st.appendChild(cv); }
     var al = root.querySelector('#wos_alcard');
-    if (al && al.parentNode) { var w = document.createElement('div'); w.id = 'wos_spwrap'; w.style.display = 'none'; w.innerHTML = cardHtml(); al.parentNode.insertBefore(w, al); }
+    if (al && al.parentNode) { var w = document.createElement('div'); w.id = 'wos_spwrap'; w.setAttribute('data-wts-pane', 'live meter'); w.innerHTML = cardHtml(); al.parentNode.insertBefore(w, al); }
     var ts = root.querySelector('.wos-tsel');
     if (ts && ts.parentNode) { var d = document.createElement('div'); d.className = 'wos-tsel rp-skip'; d.id = 'wos_sptsel'; d.style.display = 'none'; var u = ctl && ctl.ui ? ctl.ui() : {}; d.innerHTML = tsel(u.sptrend || defaultTrend()); ts.parentNode.insertBefore(d, ts.nextSibling); }
     var U = G.WTS_units; if (U && typeof U.tagInput === 'function') IDS.forEach(function (id) { try { U.tagInput(id, CATS[id]); } catch (e) {} });
@@ -481,9 +481,9 @@ function unmount(root) {
     var cv = root && root.querySelector('#wts_cv'); if (cv) cv.style.display = '';
 }
 function show(root, on) {
-    var cv = root.querySelector('#wos_sp'), w = root.querySelector('#wos_spwrap'), t = root.querySelector('#wos_sptsel'), t0 = root.querySelector('.wos-tsel:not(#wos_sptsel)');
+    var cv = root.querySelector('#wos_sp'), t = root.querySelector('#wos_sptsel'), t0 = root.querySelector('.wos-tsel:not(#wos_sptsel)');
     // style.display, not [hidden]: the page CSS gives .wos-tsel / .wos-stage canvas a display of their own
-    if (cv) cv.style.display = on ? '' : 'none'; if (w) w.style.display = on ? '' : 'none'; if (t) t.style.display = on ? '' : 'none'; if (t0) t0.style.display = on ? 'none' : '';
+    if (cv) cv.style.display = on ? '' : 'none'; if (t) t.style.display = on ? '' : 'none'; if (t0) t0.style.display = on ? 'none' : '';
 }
 
 // ─── hooks for 63 ───────────────────────────────────────────────────────────

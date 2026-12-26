@@ -316,8 +316,8 @@ module.exports = [
       const sz = mod('WHP').querySelector('[data-wosv="size"]');
       app.click(sz); assert.strictEqual(mod('WHP').style.gridColumn, 'span 2'); assert.match(mod('WHP').style.gridRow, /span 1/);
       app.click(mod('WHP').querySelector('[data-wosv="size"]')); assert.match(mod('WHP').style.gridRow, /span 2/);
-      assert.strictEqual(mod('WHP').querySelector('[data-wosv="size"]').textContent, 'L');
-      app.click(mod('WHP').querySelector('[data-wosv="size"]')); assert.strictEqual(mod('WHP').querySelector('[data-wosv="size"]').textContent, 'S');
+      assert.strictEqual(mod('WHP').querySelector('[data-wosv="size"]').textContent, 'Size L');
+      app.click(mod('WHP').querySelector('[data-wosv="size"]')); assert.strictEqual(mod('WHP').querySelector('[data-wosv="size"]').textContent, 'Size S');
       app.click(mod('WHP').querySelector('[data-wosv="size"]'));
       deq(assert, JSON.parse(app.storage.getItem(K)).mods.map((m) => m.size), ['s', 's', 's', 'm', 's', 's'], 'sizes saved');
       // hide: dimmed in Edit mode, left out after Done; show again
@@ -360,8 +360,8 @@ module.exports = [
         const pop = ov.querySelector('.wosv-pop'); assert.ok(pop, ty + ': settings open after adding');
         assert.ok(W.document.activeElement && pop.contains(W.document.activeElement), ty + ': focus in the settings');
         app.click(pop.querySelector('[data-wosv="popx"]'));
-        const lay = JSON.parse(app.storage.getItem(K)); ids[ty] = lay.mods[lay.mods.length - 1].id;
-        assert.strictEqual(lay.mods[lay.mods.length - 1].type, ty);
+        const lay = JSON.parse(app.storage.getItem(K)); ids[ty] = lay.mods[0].id;      // 6.6: a new tile stands first, in sight
+        assert.strictEqual(lay.mods[0].type, ty);
       });
       await pump(app, 3);
       const m = (ty) => ov.querySelector('[data-mod="' + ids[ty] + '"]');
@@ -568,7 +568,7 @@ module.exports = [
       try { app.click(mod('WHP').querySelector('[data-wosv="size"]')); } finally { M.lsWrite = lw; }
       assert.match(ov.querySelector('.wosv-note').textContent, /could not be saved/);
       assert.strictEqual(app.storage.getItem(K), saved, 'stored layout unchanged');
-      assert.strictEqual(mod('WHP').querySelector('[data-wosv="size"]').textContent, 'M', 'Edit mode shows the stored size, not the refused change');
+      assert.strictEqual(mod('WHP').querySelector('[data-wosv="size"]').textContent, 'Size M', 'Edit mode shows the stored size, not the refused change');
       // the drag handle is pointer-only (◀ ▶ do it from the keyboard)
       const h = ov.querySelector('[data-wosv="drag"]'); assert.strictEqual(h.getAttribute('tabindex'), '-1'); assert.strictEqual(h.getAttribute('aria-hidden'), 'true');
       V().close(true); ctl0.restore(); app.hook.nav('home'); app.flush(5000);

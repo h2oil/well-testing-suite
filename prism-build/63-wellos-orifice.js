@@ -68,7 +68,7 @@ function unitRow(act) {
     var cur = L.gasUnit();
     return '<div class="btn-row wos-orf-units" role="group" aria-label="Gas rate unit" style="margin-top:6px"><span style="font-size:12px;color:var(--text2);align-self:center">Gas rate in</span>' +
         [['scfd', 'scf/d'], ['mscfd', 'Mscf/d'], ['mmscfd', 'MMscf/d']].map(function (x) {
-            return '<button type="button" class="btn ' + (x[0] === cur ? 'btn-primary' : 'btn-secondary') + ' wos-btn" data-act="' + (act || 'orf-unit') + '" data-u="' + x[0] + '" aria-pressed="' + (x[0] === cur) + '">' + x[1] + '</button>';
+            return '<button type="button" class="wts-b" data-act="' + (act || 'orf-unit') + '" data-u="' + x[0] + '" aria-pressed="' + (x[0] === cur) + '">' + x[1] + '</button>';
         }).join('') + '<span style="font-size:11px;color:var(--text2);align-self:center">(Field units; Metric shows the app gas unit)</span></div>';
 }
 // pickUnit(root, key) → the gas unit chosen; the buttons of both cards follow
@@ -80,17 +80,17 @@ function pickUnit(root, k) {
 function cardHtml() {
     var o = O(); if (!o) return '';
     var en = o.get() || {};
-    return '<div class="card" id="wos_orfcard"><div class="card-title">Surge tank gas — orifice (AGA-3)</div>' +
-        '<div class="fg">' +
+    return '<div class="card" id="wos_orfcard" data-help="meter"><div class="card-title">Surge tank gas — orifice (AGA-3)</div><div class="wos-meter"><div class="wos-m1" data-wts-pane="meter">' +
+        '<div class="fg wts-line" style="--wts-fw:130px">' +
         fld('wos_orf_d', 'Orifice bore d (in)', en.bore_in, ' min="0" placeholder="enter the bore"') +
         fld('wos_orf_D', 'Meter run / pipe ID D (in)', en.pipeId_in, ' min="0" placeholder="e.g. 2.067"') +
         fld('wos_orf_sg', 'Gas SG (air = 1)', en.sg, ' min="0" placeholder="0.65"') +
-        fld('wos_orf_pa', 'Atmospheric pressure (psia)', en.patm_psia, ' min="0" placeholder="site setting / 14.696"') +
-        '<div class="fg-item"><label>Taps</label><div style="font-size:12px;padding:6px 0">Flange (fixed)</div></div></div>' +
-        '<div class="btn-row"><button class="btn btn-primary wos-btn" data-act="orf-save">Save orifice entry</button><button class="btn btn-secondary wos-btn" data-act="orf-reset">Reset gas total</button></div>' +
+        fld('wos_orf_pa', 'Atmospheric pressure (psia)', en.patm_psia, ' min="0" placeholder="site setting"') +
+        '</div><div class="wos-beta rp-skip" data-beta="wos_orf_d"></div><div style="font-size:12px;color:var(--text2)">Flange taps (fixed)</div>' +
+        '<div class="btn-row" style="align-items:center"><button type="button" class="wts-b" data-act="orf-save" title="Applies from now; the total starts again">Save orifice entry</button><button type="button" class="wts-b" data-act="orf-reset">Reset gas total</button><span class="wos-wait rp-skip" data-for="wos_orf_d wos_orf_D wos_orf_sg wos_orf_pa"></span></div>' +
         unitRow() +
-        '<div class="wos-msg" id="wos_orf_msg"></div><div id="wos_orf_res"></div>' +
-        '<div style="font-size:12px;color:var(--text2);margin-top:8px"><div><b>Notes</b> Surge tank gas rate by the app’s AGA-3 engine — the same path as the low gas skid (flange taps, k 1.3, viscosity 0.011 cP, ideal SG with Sutton + DAK) — from the linked STD (differential, inH2O), STP (static pressure, psig) and STT (temperature) with the bore, pipe ID and SG entered here (SG 0.65 when empty). Base conditions follow the standard conditions in the Units menu; the atmosphere is the value entered, else the site setting, else 14.696 psia. A beta outside 0.10–0.75 is outside the AGA-3 range: the rate is shown with ⚠. STP and STT are read from the device of the STD tag (another device only with ⚠, never the simulator). An entry applies from the time it is saved and restarts the cumulative (also on a well switch: the total is kept per device, for the entry in force); earlier rates are not recalculated. Save with every field empty to remove the entry. The rate also fills the Tank gas KPI and, when the gas and oil rates are linked too, the total GOR. Kept per well in project files. Screening estimate — not a custody-transfer measurement.</div></div></div>';
+        '<div class="wos-msg" id="wos_orf_msg"></div></div><div class="wos-mr"><div id="wos_orf_res"></div><button type="button" class="wts-b rp-skip" data-act="editmeter" data-wts-pane="live">Edit the orifice entry ▸</button></div></div>' +
+        '<div data-wts-pane="meter" style="font-size:12px;color:var(--text2);margin-top:2px;line-height:1.4"><div><b>Notes</b> Surge tank gas rate by the app’s AGA-3 engine — the same path as the low gas skid (flange taps, k 1.3, viscosity 0.011 cP, ideal SG with Sutton + DAK) — from the linked STD (differential, inH2O), STP (static pressure, psig) and STT (temperature) with the bore, pipe ID and SG entered here (SG 0.65 when empty). Base conditions follow the standard conditions in the Units menu; the atmosphere is the value entered, else the site setting, else 14.696 psia. A beta outside 0.10–0.75 is outside the AGA-3 range: the rate is shown with ⚠. STP and STT are read from the device of the STD tag (another device only with ⚠, never the simulator). An entry applies from the time it is saved and restarts the cumulative (also on a well switch: the total is kept per device, for the entry in force); earlier rates are not recalculated. Save with every field empty to remove the entry. The rate also fills the Tank gas KPI and, when the gas and oil rates are linked too, the total GOR. Kept per well in project files. Screening estimate — not a custody-transfer measurement.</div></div></div>';
 }
 function row(lab, v) { return '<div class="rrow"><span class="rl">' + esc(lab) + '</span><span class="rv">' + esc(v) + '</span></div>'; }
 function resHtml(S) {
@@ -123,7 +123,7 @@ function fill(w) {
 function mount(root) {
     if (typeof document === 'undefined' || !root || root.querySelector('#wos_orfwrap')) return false;
     var al = root.querySelector('#wos_alcard'); if (!al || !al.parentNode) return false;
-    var w = document.createElement('div'); w.id = 'wos_orfwrap'; w.setAttribute('data-no-persist', '');
+    var w = document.createElement('div'); w.id = 'wos_orfwrap'; w.setAttribute('data-no-persist', ''); w.setAttribute('data-wts-pane', 'live meter');
     al.parentNode.insertBefore(w, al);
     fill(w);
     return true;

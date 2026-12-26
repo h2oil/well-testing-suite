@@ -12352,25 +12352,25 @@ var LIVE = 'Live values; read from the page for v3.3.2.';
 return { guides: {
 
 wellos: {
-route: 'wellos', reviewed: 'v6.3', reviewedSrc: '6f7603b4', units: 'dual', notDocumented: [],
+route: 'wellos', reviewed: 'v6.3', reviewedSrc: '3e688bf1', units: 'dual', notDocumented: [{ pattern: '^wts_t_|^wos_(srcb|send|more|ser|unl)$', why: 'tabs, menus' }],
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale', 'cumulative', 'totaliser', 'flat-line', 'viewer', 'full screen', 'annulus', 'surge tank', 'orifice'],
-boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack', 'Alarms CSV', 'Spread', 'Save meter entry', 'Save gauge tank', 'Reset gas total', 'Viewer', 'Save orifice entry', 'Tank gas', 'Edit layout', 'Add tile', 'Generic', 'Meter', 'PRiSM · Wellhead pressure (WHP)', 'Alarms and events (.csv)'],
+boldExempt: ['Use the Modbus simulator demo', 'Pause polling', 'Ack', 'Alarms CSV', 'Spread', 'Save meter entry', 'Save gauge tank', 'Reset gas total', 'Viewer', 'Save orifice entry', 'Tank gas', 'Edit layout', 'Add tile', 'Generic', 'Meter', 'Alarms and events (.csv)'],
 purpose: 'A live control-room view of the spread: tiles, process view, trends, alarms, a CSV log and a pressure trend for PRiSM.',
 what: ['**Form data** runs the simulator model from the [[wts]] inputs or the sample well. **Modbus data** shows the tags linked on [[modbus]], each with a quality mark. The [[historian]] records the tags; form values while **Log form data** is ticked.'],
 when: ['Watch a live test from the gauges and the PLC, alarms in one list.', 'Train a crew on the simulator model before hardware is connected.', 'Send a gauge pressure trend to PRiSM.'],
 steps: [
 { t: 'Select **Mini WellOS** in **Live Data**.', shot: 'view' },
-'Open the source menu ① in the bar: **Form data** or **Modbus data**, the speed of the model (**1×**, **10×**, **60×**) or **Pause polling**.',
+'Open the source menu ①: **Form data** or **Modbus data**, the speed (**1×**, **10×**, **60×**) or **Pause polling**.',
 { t: 'In **Modbus data** with no tags linked, select **Use the Modbus simulator demo** in the banner (virtual slave).', shot: 'modbus' },
 'On **Live**, pick the picture ②: **3D** or **2D** (2D without 3D).',
-{ t: 'With the [[modbus#template|gauge tank and gas skid template]] in Modbus data, **Spread** shows its mimic. On **Meter**, enter the orifice plate and gas SG, **Save meter entry** (applies from now); **Save gauge tank** for the factors; **Reset gas total**. The plain Surge tank template: 2D spread (or **Generic**).', shot: 'spread' },
+{ t: 'With the [[modbus#template|gauge tank and gas skid template]] in Modbus data, **Spread** shows its mimic. On **Meter**, enter plate and gas SG, **Save meter entry** (applies from now); **Save gauge tank** for the factors; **Reset gas total**. Plain Surge tank template: 2D spread (or **Generic**).', shot: 'spread' },
 'With STD linked, **Meter** takes the bore, pipe ID and SG (0.65 if empty); **Save orifice entry**. Its AGA-3 rate (a screening estimate) also fills **Tank gas**, the CSV log and the Viewer.',
-'Read the tiles; **All values** lists the **Live variables** (quality, source). In Modbus data, **Viewer** shows every tag and calculated value full screen with alarm colour and trend; Esc closes it. **Edit layout**: drag or ◀ ▶, size, hide, ⚙ settings; **Add tile** (gauge, trend, pair, label…).',
+'**All values** lists the **Live variables** (quality, source). In Modbus data, **Viewer** shows every tag and calculated value full screen with alarm colour and trend; Esc closes it. **Edit layout**: drag or ◀ ▶, size, hide, ⚙ settings; **Add tile** (gauge, trend, pair, label…).',
 'Under **Trends**, tick up to six variables in **Lines** and pick the window.',
 'Under **Alarms**: **Ack** or **Acknowledge all**; **Events** keeps the history; **Alarms and events (.csv)** under **More** saves both.',
 'Under **Cumulative volumes**, read the oil, gas and water totals; **Reset totals** sets them back to zero.',
 'Under **Logging**: **Start logging**, then **Download CSV** (rows kept across pages).',
-'**Send to** in the bar gives a pressure over the window of the trends to PRiSM, e.g. **PRiSM · Wellhead pressure (WHP)**, and opens it.'],
+'**Send to** gives a pressure over the trend window ([[glossary#fwhp|WHP]] first) to PRiSM and opens it.'],
 inputs: [
 I('Data source', 'Form data', 'The simulator model, or the linked Modbus tags.'),
 I('Speed', '1×', 'Form data only.'),
@@ -12403,7 +12403,7 @@ callouts: [{ sel: '#wos_srcb', n: 1 }, { sel: '#wos_vt [data-view="2d"]', n: 2 }
 },
 
 modbus: {
-route: 'modbus', reviewed: 'v6.1.1', reviewedSrc: 'b3189c83', units: 'field', notDocumented: [],
+route: 'modbus', reviewed: 'v6.1.1', reviewedSrc: 'fdbed0cf', units: 'field', notDocumented: [{ pattern: '^wts_t_|^mbc_(add|imp|go|state|more|wellos)$', why: 'tabs, menus' }],
 notice: 'Each tag reads in its own units; a linked tag is converted to field units (psig, °F, MMSCFD, bbl/d). The state menu of the bar shows the live column as recorded or in the app units (Field units or Metric); limits and stored data stay in tag units.',
 keywords: ['PLC', 'RTU', 'register', 'tag', 'bridge', 'RS-485', 'gateway', 'polling', 'scaling', 'word order', 'gas base', 'flat-line', 'totals'],
 boldExempt: ['Test read', 'Live values', 'Reset totals', 'Connection', 'Add to configuration', 'Undo template', 'Trip ESD (demo)', 'Reset ESD (demo)'],
@@ -12416,7 +12416,7 @@ steps: [
 'Otherwise select **+ Add device**, one row per device ([[modbus#devices|Devices]]).',
 'Select **+ Add tag** for each register and link it ([[modbus#tags|Tags]]).',
 { t: 'Select **Test** at the end of the device row ②; **Status** shows the result. **Test read** on **Tags** checks one tag.', shot: 'devs' },
-'Select **Live values** to poll. The state menu beside it has **Pause polling** (for every page), **Poll now**, the units of the live column and **Reset totals**.',
+'Select **Live values** to poll. The menu beside it: Pause polling (every page), Poll now, units of the live column, **Reset totals**.',
 { t: 'On **Test & write**, read the **Configuration summary** ③: the issues are listed under it; a highlighted row has the reason as a tooltip.', shot: 'sum' },
 'Open [[wellos]] and set its data source to **Modbus data**.'],
 outputs: [
@@ -12458,12 +12458,12 @@ verdicts: [V('✗', 'Writes are disabled', 'Tick **Enable writes** first.'), V('
 V('✗', 'Choose a writable tag', 'Pick a coil or holding tag; type a number.'),
 V('✗', 'Modbus exception', 'Refused; exception 01: the bridge is read-only (Troubleshooting).')] },
 { id: 'template', title: 'Templates',
-what: ['**+ Add** → **From a template…** → **Surge tank with gauge tank and low gas skid**: one device, 13 tags (7 linked to app variables). Well → ESD valve → choke → surge tank; gas off the top to the low gas skid (orifice, [[aga3|AGA-3]]) → flare; liquid to gauge tank compartments A | B. Float32 CDAB holding registers 40001–40024 (1-based), surge tank level Int16 × 0.1 %, ESD valve on coil 00001. Points: ESD valve, choke size, [[glossary#fwhp|WHP]], WHT, choke downstream pressure, surge tank pressure, temperature and level, gauge tank A and B level, gas meter DP, static pressure and temperature.', '**Surge tank**: the WellOS data sources map, six channels on modbus-1 (192.168.1.210:502, unit 1): Float32 low word first (CDAB) holding registers 40003–40015 (1-based) — WHP and STP (surge tank pressure) psig, WHT and STT °C, STD inH2O, ANNP (annulus) psig. All six are linked to the app; tags only (no calculated values, no Spread view). A preview lists the tags first.'],
+what: ['**+ Add** → “From a template…” → **Surge tank with gauge tank and low gas skid**: one device, 13 tags (7 linked to app variables). Well → ESD valve → choke → surge tank; gas off the top to the low gas skid (orifice, [[aga3|AGA-3]]) → flare; liquid to gauge tank compartments A | B. Float32 CDAB holding registers 40001–40024 (1-based), surge tank level Int16 × 0.1 %, ESD valve on coil 00001. Points: ESD valve, choke size, [[glossary#fwhp|WHP]], WHT, choke downstream pressure, surge tank pressure, temperature and level, gauge tank A and B level, gas meter DP, static pressure and temperature.', '**Surge tank**: the WellOS data sources map, six channels on modbus-1 (192.168.1.210:502, unit 1): Float32 low word first (CDAB) holding registers 40003–40015 (1-based) — WHP and STP (surge tank pressure) psig, WHT and STT °C, STD inH2O, ANNP (annulus) psig. All six are linked to the app; tags only (no calculated values, no Spread view). A preview lists the tags first.'],
 steps: [
-'Select **From a template…** under **+ Add**, or **Template** on an empty page.',
+'Select “From a template…” under **+ Add**, or **Template** on an empty page.',
 'Choose the template, then the **Connection**: bridge or iOS native with the Host / IP, or the demo device (read-only).',
 'With other tags: add alongside (a prefix, e.g. ST_, clears names in use), replace same names, or replace all (asks first). An empty or demo-only configuration is replaced.',
-'Select **Add to configuration**; **Undo template** (later under **More**) restores the configuration while the page stays open.',
+'Select **Add to configuration**; **Undo template** (also under **More**) restores the old one while the page is open.',
 'Demo device: **Trip ESD (demo)** / **Reset ESD (demo)** on the simulator card.',
 'Open [[wellos]] in Modbus data for the Spread view.'],
 inputs: [
@@ -12472,9 +12472,9 @@ I('Orifice bore, pipe ID, gas SG', 0, 'Optional; also in [[wellos]].')],
 verdicts: [V('✗', 'already in use', 'Give a tag name prefix or replace the same names.'), V('⚠', 'Not linked', 'Another tag already feeds that variable.')],
 tips: ['Gauge tank levels show in in / cm in app units, never as a choke size. A gas meter static pressure in psia or bar(a) is referred to the skid atmosphere.'] },
 { id: 'io', title: 'Import / export', steps: [
-'Under **More**: **Export configuration (.json)** saves all, **Export tags (.csv)** the tag list.',
-'**Import** reads both: a configuration replaces the present one, a tag list adds tags.',
-'**Clear all devices and tags…** asks first; **Undo** brings them back.'],
+'Under **More**: Export configuration saves all, Export tags the tag list.',
+'**Import** reads both: a configuration replaces the present one, tags are added.',
+'**More**, Clear all: asks first; Undo brings them back.'],
 verdicts: [V('✓', 'Imported', 'Issues are in the summary.'),
 V('✗', 'Not valid JSON', 'Not a configuration file.'),
 V('✗', 'CSV', 'The CSV needs name and address columns; export one to see the layout.')] },
@@ -12503,7 +12503,7 @@ setup: [{ action: 'modbusSimDemo' }, { click: '#wts_t_modbus_write' }], callouts
 },
 
 historian: {
-route: 'historian', reviewed: 'v6.1.1', reviewedSrc: 'b79711d4', units: 'field',
+route: 'historian', reviewed: 'v6.1.1', reviewedSrc: '9c202d52', units: 'field',
 notice: 'Values are stored in the unit they were recorded in. “Values in: app units” shows the trend, table and export in the app units (Field units or Metric).',
 keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'xlsx'],
 notDocumented: [{ pattern: '^wts_t_', why: 'the tabs' }, { pattern: '^hist_\\w+_btn2?$|^hist_custom_apply$', why: 'button, in the steps' }],
@@ -12516,7 +12516,7 @@ steps: [
 'Set up live tags (**Modbus set-up →**), or tick **Log form data**.',
 'Pick the range ② and the **Tags**. **Custom** needs From, To, **Apply range**.',
 '**Live** follows the newest sample. Drag to pan, wheel or pinch to zoom; **Reset zoom**.',
-'Set **Values** and **Layout**. **PDF ▾** also saves the samples or the chart.',
+'Set **Values** and **Layout**. PDF ▾ also saves the samples or the chart.',
 'On **Table**, page with **‹ Prev** / **Next ›**, sort by the **Time** heading, or **Copy table**.',
 { t: 'On **Export & restore**, choose format, range, tags and values, then **Export** ③.', shot: 'export' },
 'To restore, choose the file and **Restore mode**, then **Restore**.',

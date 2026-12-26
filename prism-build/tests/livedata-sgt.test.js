@@ -17,7 +17,7 @@
 //        unchanged
 //   LS8  poll-path deriver: with only the Modbus page monitor open the historian gets the CALC_* samples; calc:esd raises on a demo
 //        trip and clears on reset; with no spread bound a poll batch holds the tags only; no pending timers after leaving
-//   LS9  Mini WellOS without a spread is byte-identical to 5.6 (page markup, KPI strip, CSV header); with one: Spread button and
+//   LS9  Mini WellOS without a spread is identical to 5.6 (KPI strip, levels drawing, CSV header); with one: Spread button and
 //        default view, canvas labels, KPIs, CALC_* CSV columns appended, Metric m³ / Sm³/d / cm, the 1,5 comma, one audit note
 //   LS10 persistence: wts_live_spread is a well key in project files and switches with the well; iOS transport; simProfile absent
 //   LS11 units: the level category is explicit only (tag qty 'level' from the template) — unitCategories / displayValue / tagCat /
@@ -312,7 +312,7 @@ module.exports = [
     },
   },
   {
-    name: 'LS9a Mini WellOS without a spread: page markup, KPI strip and CSV header byte-identical to 5.6',
+    name: 'LS9a Mini WellOS without a spread: KPI strip, levels drawing and CSV header identical to 5.6',
     wp: WP, timeoutMs: 120000,
     async run(app, assert, ctx) {
       const { loadApp } = require('./_harness');
@@ -346,7 +346,8 @@ module.exports = [
       }
       const old = loadApp({ sourceOverrides: { '63-wellos.js': FROZEN63, '63-wellos-spread.js': null, '61-modbus-surge.js': null }, silentBuild: true });
       const A = await capture(old, true), Bc = await capture(app);
-      ['form', 'lv', 'kpis', 'head', 'csv'].forEach((k) => assert.strictEqual(Bc[k], A[k], k + ' identical'));
+      // 6.6: the page has a new form (docs/UI-PLAN.md 5.4), so its markup and head are no longer compared; the values are
+      ['lv', 'kpis', 'csv'].forEach((k) => assert.strictEqual(Bc[k], A[k], k + ' identical'));
       assert.ok(!/CALC_/.test(Bc.csv), 'no CALC_ columns');
       if (old.dispose) old.dispose();
     },
@@ -393,9 +394,9 @@ module.exports = [
       W.WTS_a11y.decimalComma(true); app.flush(50); await pump(app, 2);
       assert.match(app.el('wos_kpis').textContent, /\d,\d/, 'decimal comma');
       W.WTS_a11y.decimalComma(false); app.flush(50);
-      // back to 2D and the spread card hides
+      // back to 2D
       app.click(app.find('[data-act="view"][data-view="2d"]'));
-      assert.strictEqual(c.view(), '2d'); assert.strictEqual(app.el('wos_spwrap').style.display, 'none', 'card hidden in 2D');
+      assert.strictEqual(c.view(), '2d'); assert.ok(app.el('wos_spwrap') && app.el('wos_spwrap').style.display !== 'none', '6.6: the meter card stays (Meter tab), whatever the picture');
       app.hook.nav('home'); app.flush(5000);
       assert.strictEqual(app.pendingTimers(), 0, 'no pending timers');
       assert.strictEqual(app.consoleErrors().length, 0, 'no console errors: ' + JSON.stringify(app.consoleErrors()).slice(0, 300));
