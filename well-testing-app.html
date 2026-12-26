@@ -13801,6 +13801,7 @@ function renderVDrop(body){
       <tr><td>Sensitive Equipment</td><td>3%</td></tr></table>
     </div></div></div>`;
     loadInputs('vdrop',['vd_lt','vd_sys','vd_v','vd_i','vd_pf','vd_l','vd_mm','vd_con','vd_ins']);
+    if(window.WTS_utilityForms) window.WTS_utilityForms.vdrop(body);   // 6.6: the form of the page (48-calc-pk-utilities.js)
 }
 window.calcVDrop=function(){
     saveInputs('vdrop',['vd_lt','vd_sys','vd_v','vd_i','vd_pf','vd_l','vd_mm','vd_con','vd_ins']);
