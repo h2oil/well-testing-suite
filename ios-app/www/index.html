@@ -13600,6 +13600,7 @@ function renderAirComp(body){
       <div class="info-bar"><b>Reciprocating:</b> Smaller intermittent duties</div>
     </div></div></div>`;
     loadInputs('aircomp',['ac_q','ac_p','ac_duty','ac_app','ac_of']);
+    if(window.WTS_utilityForms) window.WTS_utilityForms.aircomp(body);   // 6.6: the form of the page (48-calc-pk-utilities.js)
 }
 window.calcAirComp=function(){
     saveInputs('aircomp',['ac_q','ac_p','ac_duty','ac_app','ac_of']);
