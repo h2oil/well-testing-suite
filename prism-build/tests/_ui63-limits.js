@@ -23,8 +23,8 @@ module.exports = {
     chokeperf: { '1440x900': 1.5, '1280x720': 2.1, '1366x768': 1.9, '1366x633': 2.2 },
     mcfshr: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     turbmeter: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
-    proving: { '1440x900': 2.4, '1280x720': 3.4, '1366x768': 3.2, '1366x633': 3.7 },
-    sepqc: { '1440x900': 2.6, '1280x720': 3.3, '1366x768': 3.3, '1366x633': 3.8 },
+    proving: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.2 },      // 6.6: each of the four tabs
+    sepqc: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.2 },      // 6.6: each of the four tabs
     wts: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }, 'wts/live': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }, 'wts/setup': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 }, 'wts/results': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }, 'wts/trends': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.4: one screen per tab (4.1)
     testlog: { '1440x900': 1.7, '1280x720': 2.2, '1366x768': 2.2, '1366x633': 2.5 },
     bottomsup: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
@@ -118,7 +118,6 @@ module.exports = {
       modbus: { small: 166 },
       oilipr: { small: 4 },
       prism: { small: 5 },      // the buttons of the plot switch: 34 px in their box of 36 px
-      proving: { small: 18 },
       prv: { small: 3 },
       schematic: { small: 2 },      // Undo and × in the status line: 34 px in a line of 36 px
       sep: { small: 3 },
@@ -140,6 +139,8 @@ module.exports = {
       modbus: { 'far first field': 1 },
       oilgas: { 'far first field': 1 },      // 6.6: tool row and four answers stand before the readings, as on flowline
       oilipr: { 'far first field': 1 },
+      sepqc: { 'far first field': 1 },
+      proving: { 'far first field': 1 },      // four tabs, five buttons and five answers stand before the runs
       welldyn: { 'far first field': 1 },      // as for wts: the bar of a running model stands before the values
       wellos: { 'far first field': 1 },
       wells: { 'far first field': 1 },
