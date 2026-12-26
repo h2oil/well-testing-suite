@@ -7475,7 +7475,7 @@ var REGIME_LABELS = {
 };
 var FLUID_UNITS = {
     oil:   { q: 'STB/d',  B: 'RB/STB',  J: 'STB/d/psi',  vol: 'STB' },
-    water: { q: 'bbl/d',  B: 'RB/STB',  J: 'bbl/d/psi',  vol: 'bbl' },
+    water: { q: 'STB/d',  B: 'RB/STB',  J: 'STB/d/psi',  vol: 'STB' },      // one name on the page, in the plots, the report and the files (bbl/d here until 6.4)
     gas:   { q: 'Mscf/d', B: 'RB/Mscf', J: 'Mscf/d/psi', vol: 'Mscf' }
 };
 function _units(fluid) { return FLUID_UNITS[fluid] || FLUID_UNITS.oil; }

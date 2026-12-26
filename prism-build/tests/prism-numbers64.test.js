@@ -188,6 +188,10 @@ module.exports = [
     const gas = [], g = series(40, 20, 0, 1, (x) => 5000 / Math.pow(1 + 0.6 * 0.003 * x, 1 / 0.6)); g.forEach((r) => gas.push([r[0], r[1].toFixed(4), (1500 + 1500 * Math.exp(-r[0] / 500)).toFixed(2)]));
     await rates(app, gas, { head: 'time (d),gas rate (Mscf/d),pressure (psia)', well: { fluidType: 'gas', pi: 4000, h: 50, phi: 0.12, rw: 0.35, mu: 0.02, ct: 3e-4, B: 0.8 } });
     ['rateSemi', 'rateCum'].forEach((k) => { const x = texts(app, k).join(' | '); assert.includes(x, 'Mscf/d', k); assert.ok(!/STB\/d/.test(x), k + ': ' + x); }); const u = W.PRiSM_reportText(); assert.ok(!/p1hr|p\*|Skin Δm/.test(u), 'no pressure rows'); assert.includes(u, 'Mscf/d');
+    // water: STB/d and STB on the page, in the plots, the report and the files (the plots and the report said bbl/d)
+    await rates(app, series(53, 7, 0.003, 2).map((r) => [r[0], r[1].toFixed(4)]), { head: 'time (d),water rate (STB/d)', well: { fluidType: 'water' } }); assert.strictEqual(W.PRiSM_getWell().fluid, 'water');
+    ['rateSemi', 'rateCum'].forEach((k) => assert.includes(texts(app, k).join(' | '), 'STB', k)); show(app, 4, 'fit'); const w = [main(app), W.PRiSM_reportText(), html(W), JSON.stringify(W.PRiSM_reportModel()), W.PRiSM_buildReportCSV().text, texts(app, 'rateSemi').join(' '), texts(app, 'rateCum').join(' ')];
+    w.forEach((x, i) => assert.ok(!/bbl/.test(x), 'output ' + i + ': ' + (/.{60}bbl.{20}/.exec(x) || [''])[0])); assert.includes(w[1], 'STB/d');
   } },
   { name: 'PN10 a closure set by hand as F1, F2 or F4 votes as that family (plan 3.0), as User it does not; the table, the words and the label say it; outside the bounds it does not count', wp: WP, integration: true, timeoutMs: 180000, async run(app, assert) {
     const W = app.win; await example(app, 'reference'); assert.near(run(app).consensus.value, 7003, 1); const set = async (fam, p) => { W.PRiSM_dfit_setPick('closure', app.toWin({ mode: 'user', family: fam, method: 'user', p, dt: null }), app.toWin({ source: 'user', reason: 'known from the offset well' })); app.flush(200); await analyse(app); show(app, 3, 'dfit-closure'); return run(app).consensus; };

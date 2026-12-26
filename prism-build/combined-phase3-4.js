@@ -1453,7 +1453,7 @@ function _buildTransient(plotKey, entry, ds, st) {
 // the rates of a plot in the unit of the well (6.4: the axis said STB/d for a gas well too)
 function _rateOpts(ds) {
     var f = (_getWell(ds) || {}).fluid;
-    return f === 'gas' ? { rateUnit: 'Mscf/d' } : f === 'water' ? { rateUnit: 'bbl/d', volumeUnit: 'bbl' } : {};
+    return f === 'gas' ? { rateUnit: 'Mscf/d' } : {};      // oil and water: STB/d and STB, as everywhere on the page
 }
 function _buildDecline(plotKey, entry, ds, st) {
     var out = { plotKey: plotKey, data: null, opts: Object.assign({ timeUnit: 'd', xLabel: 'Time (days)' }, _rateOpts(ds)), error: null };

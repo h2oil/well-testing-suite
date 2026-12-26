@@ -23192,7 +23192,7 @@ function _buildTransient(plotKey, entry, ds, st) {
 // the rates of a plot in the unit of the well (6.4: the axis said STB/d for a gas well too)
 function _rateOpts(ds) {
     var f = (_getWell(ds) || {}).fluid;
-    return f === 'gas' ? { rateUnit: 'Mscf/d' } : f === 'water' ? { rateUnit: 'bbl/d', volumeUnit: 'bbl' } : {};
+    return f === 'gas' ? { rateUnit: 'Mscf/d' } : {};      // oil and water: STB/d and STB, as everywhere on the page
 }
 function _buildDecline(plotKey, entry, ds, st) {
     var out = { plotKey: plotKey, data: null, opts: Object.assign({ timeUnit: 'd', xLabel: 'Time (days)' }, _rateOpts(ds)), error: null };
@@ -95499,7 +95499,7 @@ var REGIME_LABELS = {
 };
 var FLUID_UNITS = {
     oil:   { q: 'STB/d',  B: 'RB/STB',  J: 'STB/d/psi',  vol: 'STB' },
-    water: { q: 'bbl/d',  B: 'RB/STB',  J: 'bbl/d/psi',  vol: 'bbl' },
+    water: { q: 'STB/d',  B: 'RB/STB',  J: 'STB/d/psi',  vol: 'STB' },      // one name on the page, in the plots, the report and the files (bbl/d here until 6.4)
     gas:   { q: 'Mscf/d', B: 'RB/Mscf', J: 'Mscf/d/psi', vol: 'Mscf' }
 };
 function _units(fluid) { return FLUID_UNITS[fluid] || FLUID_UNITS.oil; }
