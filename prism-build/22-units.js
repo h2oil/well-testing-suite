@@ -2825,6 +2825,18 @@
     }
     // "64" and "10³ Sm³" start with a digit: they are a unit only after a space ("20 64ths"), never the end of a number ("164")
     function _entryCuts(t, i) { return /[\d.,]/.test(t.charAt(i)) && /[\d.,]/.test(t.charAt(i - 1)); }
+    // Feet and inches in one entry: 5 ft 6 in · 5'6" · 5 ft 6 1/2 in. The inches stay below 12 and the feet are whole, so that it can be read in one way only.
+    function _entryFeet(cat, T, t) {
+        var F = T.by.ft, I = T.by['in'], m = F && I && F.f && I.f ? /^([-+−]?)\s*(\d[\d.,]*)\s*(?:ft|feet|foot|['’′])\.?\s*(?:and\s+|[-–]\s*)?(\d+\s*\/\s*\d+|\d[\d.,]*(?:[\s-]+\d+(?:\s*\/\s*\d*)?)?)\s*(in(?:\.|ch(?:es)?)?|["”″]|''|i|inche?|)$/i.exec(t) : null, e;
+        if (!m) return null;
+        var a = _entryNum(m[2]), b = _entryNum(m[3]); if (!isFinite(b)) b = _entryFrac(m[3]);
+        if (/^(i|inc|inche|)$/i.test(m[4])) { e = _entryErr('Go on with the inches, for example ' + m[2] + ' ft 6 in.'); e.partial = true; return e; }
+        if (!isFinite(a) || !isFinite(b)) return null;
+        if (a % 1) return _entryErr('Feet with a decimal part and inches together can be read in two ways: type one of them.');
+        if (!(b < 12)) return _entryErr(_n6(b) + ' in is a foot or more: type inches below 12 behind the feet.');
+        var n = (m[1] && m[1] !== '+' ? -1 : 1) * (a + b / 12);
+        return { value: Number(_entryToCanon(cat, F, n).toPrecision(12)), unit: F.u, n: Number(n.toPrecision(12)), mixed: true, basisNote: 'read as feet and inches', num: String(Number(n.toPrecision(12))) };
+    }
     function parseEntry(cat, text, opts) {
         opts = opts || {};
         var T = _entryTable(cat), t = String(text == null ? '' : text).trim();
@@ -2832,6 +2844,7 @@
         if (t === '') return _entryErr('Type a number and its unit.');
         var units = T.list.filter(function (d) { return !!d.u; }).map(function (d) { return d.u; });
         var ex = units.length > 1 ? ' It can be typed in ' + units.join(', ') + '.' : units.length ? ' The unit here is ' + units[0] + '.' : ' This field has no unit.';
+        var fi = _entryFeet(cat, T, t); if (fi) return fi;
         var d = null, n = NaN, i, u, k, uk = '', note = [], hadUnit = true, nt = t;
         // the unit is the longest known spelling at the END of the text that leaves a number before it ("10³ Sm³/d" and "1/psi" start with digits)
         for (i = 1; i < t.length && !d; i++) {
@@ -3042,7 +3055,7 @@
         if (bad) return _entryErr(say(bad));
         r.shown = _entryShown(spec, r.value);
         // typed in the field's own unit: the number as typed, exactly as if it had been typed in the field
-        if (_ukey(r.unit) === _ukey(r.shown.unit)) { r.plain = true; r.shown = { text: String(r.n), v: r.n, unit: r.shown.unit }; }
+        if (!r.mixed && _ukey(r.unit) === _ukey(r.shown.unit)) { r.plain = true; r.shown = { text: String(r.n), v: r.n, unit: r.shown.unit }; }
         return r;
     }
     // user = a person entered it (the entry box): detail {user: true}, so a page takes its "taken from …" mark away as for the browser's own event (6.3)

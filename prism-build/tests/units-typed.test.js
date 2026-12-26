@@ -18,6 +18,7 @@
 //   UT20 "- 10", "9-5/8": the characters the browser holds back are in the box     UT21 a comma that is no thousands comma, with 1,5 off
 //   UT22 a way out: Cancel, the second click, a box that stays in the window       UT23 the box in a full-screen layer; Esc and Tab stay in it
 //   UT24 "164 " in 64ths; the unit buttons after 10³ Sm³/d; Unit Conversions: 10 MM and 20 m3/h      UT25 Esc puts the marks back
+//   UT28 feet and inches in one entry, by hand 5 ft 6 in = 5.5 ft, 1 ft 2 1/2 in = 14.5 in
 //   UT26 a number typed again is the typed one; a small value reads as it is calculated              UT27 words; a touch screen
 'use strict';
 
@@ -519,6 +520,20 @@ module.exports = [
       const el = app.el('c_P1'), mm = W.matchMedia, bad = () => { el.focus(); const ev = new W.InputEvent('beforeinput', { bubbles: true, cancelable: true }); ev.inputType = 'insertText'; ev.data = '1'; el.dispatchEvent(ev); const v = el.value; el.value = ''; Object.defineProperty(el, 'validity', { configurable: true, value: { badInput: true } }); app.change(el); delete el.validity; const t = app.find('.wts-ue').textContent; app.fire(app.document.body, 'mousedown'); assert.strictEqual(String(el.value), String(v)); return t; };
       assert.ok(/Type the number, a space and the unit\./.test(bad())); W.matchMedia = (q) => ({ matches: /pointer: coarse/.test(q), addEventListener() {}, removeEventListener() {} });
       { const n = bad(); assert.ok(/Type the number only\.$/.test(n), n); } U.openEntry(el, '5 b'); assert.ok(!/Esc|Enter/.test(app.find('.wts-ue').textContent)); assert.ok(app.findAll('.wts-ue-f button').length === 2); app.key(boxIn(app), 'Escape'); W.matchMedia = mm;
+    },
+  },
+  {
+    name: 'UT28 feet and inches in one entry: read once and exactly, in both unit systems; the inches have to be below 12, the feet whole; half an entry is asked on',
+    wp: WP,
+    run(app, assert) {
+      open(app, 'flowline'); const P = app.win.WTS_units.parseEntry, v = (c, t) => P(c, t).value;
+      ['5 ft 6 in', '5\'6"', '5 feet 6 inches', '5′ 6″', '5 ft-6 in'].forEach((t) => near(assert, v('length', t), 5.5, t, 1e-11)); near(assert, v('length', '10,250 ft 6 1/2 in'), 10250 + 6.5 / 12, 'a depth', 1e-11); near(assert, v('length', '5 ft 1/2 in'), 5 + 0.5 / 12, 'a fraction alone', 1e-11);
+      near(assert, v('lengthSmall', '1 ft 2 1/2"'), 14.5, 'in a field of inches', 1e-11); near(assert, v('length', '-5 ft 6 in'), -5.5, 'below zero', 1e-11); assert.strictEqual(P('length', '5 ft 6 in').basisNote, 'read as feet and inches');
+      ['5 ft 6', '5 ft 6 i', '5 ft 6 1/'].forEach((t) => { const r = P('length', t); assert.ok(r.partial && /Go on with the inches/.test(r.error), t); }); assert.match(P('length', '5 ft 14 in').error, /a foot or more/); assert.match(P('length', '5.5 ft 6 in').error, /two ways/); assert.ok(P('pressureG', '5 ft 6 in').error); assert.ok(P('length', '5 ft 6 m').error);
+      near(assert, v('length', '7 in'), 7 / 12, 'inches alone as before', 1e-11); assert.strictEqual(v('length', '5 ft'), 5); assert.strictEqual(v('lengthSmall', '3 1/2 in'), 3.5);
+      const el = app.el('fl_w1_len'); clear(app, el); type(app, el, '150 ft 6 in'); assert.ok(/read as feet and inches/.test(boxText(app)), boxText(app)); app.key(boxIn(app), 'Enter'); assert.strictEqual(box(app), null); assert.strictEqual(String(el.value), '150.5'); near(assert, canon(app, 'fl_w1_len'), 150.5, 'stored', 1e-11); near(assert, +page(app, 'flowline').fl_w1_len, 150.5, 'record', 1e-11);
+      metric(app, true); clear(app, el); type(app, el, '100 ft 3 in'); app.key(boxIn(app), 'Enter'); near(assert, +el.value, 30.5562, 'shown in metres', 2e-4); near(assert, canon(app, 'fl_w1_len'), 100.25, 'stored in feet', 1e-11);
+      app.win.WTS_a11y.decimalComma(true); near(assert, v('length', '5 ft 6,5 in'), 5 + 6.5 / 12, 'decimal comma', 1e-11); app.win.WTS_a11y.decimalComma(false); metric(app, false);
     },
   },
 ];
