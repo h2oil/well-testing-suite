@@ -22,7 +22,7 @@
     "chokeperf": "res-d 509 98 e71da4d9,view-d 1280 800 6ed277f4,view-p 780 1688 02280f77",
     "clientinfo": "view-d 1280 800 75aff2cd,view-p 780 1688 5e8660a2",
     "complfluids": "res-d 479 148 19fd07b6,view-d 1280 800 b9435170,view-p 780 1688 0b2191c4",
-    "course": "ex1-view-d 1280 800 94640f63,ex1-view-p 780 1688 7c7b35a5,ex10-t202-d 296 348 18452350,ex11-ck102-d 296 348 4de160e3,ex11-ck2d-d 1012 480 d96c0a87,ex2-ck101-d 296 312 2bdf95a3,ex2-ck3d-d 1012 480 91e1e467,ex4-alarms-d 476 289 3b8c70c7,ex4-scen-d 531 422 475927c3,ex4-v101-d 296 306 a48ea0de,ex5-more-p 780 1688 5f00ff75,ex5-reset-d 213 92 31387df9,ex5-trends-d 1012 480 e27c7fad,ex5-viewmenu-d 213 340 ee5be0be,ex6-events-d 476 293 56cb357b,ex6-t301-d 296 348 e40ca2ae,ex7-t201-d 296 348 1bab0508,ex8-temp3d-d 1012 480 9c8477dd,ex9-ds101-d 296 348 b80e08dd",
+    "course": "ex1-view-d 1280 800 d624d235,ex1-view-p 780 1688 a6ee127c,ex10-t202-d 296 542 048e4e41,ex11-ck102-d 296 542 092af0ef,ex11-ck2d-d 1012 558 5f265f58,ex2-ck101-d 296 542 b3f6bb1a,ex2-ck3d-d 1012 558 0569ea2c,ex4-alarms-d 376 542 c9e72122,ex4-scen-d 316 458 6c2f2e04,ex4-v101-d 296 542 03c19e7f,ex5-more-p 780 1688 8c717a35,ex5-reset-d 253 132 4aef7bc8,ex5-trends-d 1014 628 0c715b59,ex5-viewmenu-d 477 704 0663c1a2,ex6-events-d 376 542 8727175b,ex6-t301-d 296 542 db7d9e74,ex7-t201-d 296 542 2a201984,ex8-temp3d-d 1012 558 52215200,ex9-ds101-d 296 542 6fdc64fb",
     "dispersion": "res-d 509 388 003593f4,view-d 1280 800 9c5cfe78,view-p 780 1688 4f269271,weather-d 509 174 fb5068b9",
     "elec": "view-d 1280 800 42c21c8c,view-p 780 1688 7865d295",
     "esdhi": "res-d 479 208 49519bb9,view-d 1280 800 062915d2,view-p 780 1688 28eb3caa",
@@ -59,7 +59,7 @@
     "pumpsz": "view-d 1280 800 b4f6be9f,view-p 780 1688 655e7dca",
     "releasenotes": "view-d 1280 800 f07a5250,view-p 780 1688 942858df",
     "scale": "card-d 509 157 91349167,card-p 764 448 38e250e2,view-d 1280 800 6a64b362,view-p 780 1688 5ccf19ad",
-    "scenarios": "fs-1-cushion-d 1012 480 6811e26e,fs-1-rigup-d 1014 489 9243870a,fs-3-rigup-d 1014 435 a0ff5ef6",
+    "scenarios": "fs-1-cushion-d 1012 558 32d47ff8,fs-1-rigup-d 261 636 8ef1c86b,fs-3-rigup-d 261 594 54692797",
     "schematic": "phone-p 780 1688 8a506b4b,rec-d 1014 686 e3630358,sheet-d 1272 800 35d3ea15,tally-d 707 665 324a7385,true-d 707 582 a798a70d,view-d 1280 800 6045e034",
     "sep": "view-d 1280 800 45464b09,view-p 780 1688 96905150",
     "sephand": "res-d 509 148 eda8610c,view-d 1280 800 845fb3ac,view-p 780 1688 7a109fe7",
@@ -77,11 +77,11 @@
     "wellos": "modbus-d 1014 153 9e919a25,spread-d 694 210 8b6adfbb,view-d 1280 800 e5c66d20,view-p 780 1688 d570b87a",
     "wellperf": "env-d 980 487 100869e2,esp-d 962 439 1c1385ce,esp-p 676 758 9610a807,gld-d 962 569 c9bae506,ltab-d 980 427 cace88ef,sys-d 550 435 02038af2,wells-d 962 529 83ed2e64",
     "wells": "view-d 1280 800 4120e174,view-p 780 1688 19b14ef5",
-    "wts": "card-d 296 348 44dad9d2,card-p 760 872 1deb1e1f,rigup-d 1014 489 657fcf0a,tb-d 1012 480 60d3cb5e,view-d 1280 800 5e142326,view-p 780 1688 2ee78bf0"
+    "wts": "card-d 296 542 35b8407f,card-p 760 832 04490395,rigup-d 1014 602 6bbe88c1,tb-d 1014 752 e0ddefbb,view-d 1280 800 91d3f0a4,view-p 780 1688 dcc609ec"
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 234;
-  M.bytes = 9113252;   // total size of the image files (the offline download label)
+  M.bytes = 9085300;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base

@@ -234,16 +234,27 @@ const ACTIONS = {
     }, String(tag));
     await s.advance(200);
   } },
-  // a toolbar menu by its data-act: scen, resetmenu, viewmenu, colour, labels, quality, more, alarms
-  simMenu: { clock: 'install', run: async (s, name) => { await mustClick(s, '[data-act="' + String(name) + '"]', 'simulator menu'); await s.advance(100); } },
+  // a menu of the tool row by its data-act: resetmenu (Start), rigmenu, scen (Upsets), viewmenu (View); 'more' on a phone; 'alarms' = the list
+  simMenu: { clock: 'install', run: async (s, name) => { await mustClick(s, name === 'more' ? '#wtsl_tb .wts-more' : '#wts_live [data-act="' + String(name) + '"]', 'simulator menu'); await s.advance(100); } },
+  // a tab of the simulator page: live, setup, results, trends
+  simTab: { clock: 'install', run: async (s, id) => {
+    const ok = await s.page.evaluate((t) => { const e = document.getElementById('wts_live'), F = e && e.__frame; if (!F) return false; F.panes.open(t); return true; }, String(id));
+    if (!ok) throw new Error('the simulator page has no tabs');
+    await simQuiet(s);
+  } },
+  // values typed into the line on top count with Enter: this presses it once, for everything that waits
+  simEnter: { clock: 'install', run: async (s) => {
+    await s.page.evaluate(() => { const e = document.getElementById('wts_Pwh'); e.focus(); e.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); e.blur(); });
+    await simQuiet(s);
+  } },
   // '2d' | '3d'. 3D waits for the scene, pauses the sim and draws two frames; no WebGL → stays 2D (manifest view3d:false).
   simView: { clock: 'install', run: async (s, m) => {
     const mode = m === '3d' ? '3d' : '2d';
-    await clickVisible(s, '[data-act=mode' + mode + ']');
+    await clickVisible(s, '#wtsl_tb [aria-label=Picture] [data-v="' + mode + '"]');
     if (mode === '3d') {
       await until(s, () => s.page.evaluate(() => { const l = document.getElementById('wtsl_loading'); return !l || getComputedStyle(l).display === 'none' || !l.offsetParent; }), 'the 3D scene');
-      const on3d = await s.page.evaluate(() => { const b = document.querySelector('[data-act=mode3d]'); return !!b && b.getAttribute('aria-pressed') === 'true'; });
-      if (!on3d) { s.view3d = false; await clickVisible(s, '[data-act=mode2d]'); }
+      const on3d = await s.page.evaluate(() => { const b = document.querySelector('#wtsl_tb [aria-label=Picture] [data-v="3d"]'); return !!b && b.getAttribute('aria-checked') === 'true'; });
+      if (!on3d) { s.view3d = false; await clickVisible(s, '#wtsl_tb [aria-label=Picture] [data-v="2d"]'); }
       else s.view3d = true;
       await liveSim(s, 'sim.pause();', null);
       await simQuiet(s);

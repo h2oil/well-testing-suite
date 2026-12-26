@@ -7,10 +7,9 @@
  *   register(def)                 a picture: {id, kind '3d'|'2d', label, ready, needs, mount(element, options)}, and when it wants its own answer
  *                                 isSupported(), hasLocalCopy(); css = its own rules, all under .wsv (they join the shared style sheet).
  *                                 The first of an id wins; a part that is missing refuses it, with a warning that names the part
- *   list(kind)                    [{id, kind, label, ready, standard}], the standard of this release first, then as registered. label = the name for a menu:
- *                                 a new picture that is not the standard yet has "(preview)" behind its name
+ *   list(kind)                    [{id, kind, label, ready, standard}], the standard of this release first, the classic view last. label = the name for a menu
  *   def(id)                       the definition or null
- *   pick(kind, wanted)            the id to show: wanted when it is ready and works here, else the standard of this release, else today's picture.
+ *   pick(kind, wanted)            the id to show: wanted when it is ready and works here, else the standard of this release, else the classic view.
  *                                 wanted '' = the user has not chosen
  *   isSupported(id)               3D asks WTS_3d.isSupported(), 2D always works
  *   hasLocalCopy(id)              Promise: can it start without network
@@ -36,9 +35,8 @@ var METHODS = ['frame', 'setPaused', 'resize', 'setInsets', 'setInteraction', 's
   'setQuality', 'setAutoOrbit', 'setOption', 'setReducedMotion', 'refreshUnits', 'legend', 'snapshot', 'dispose'];
 var CAPS = { live: 'yes or no', views: 'list', overlays: 'list', labels: 'list', quality: 'list', orbit: 'yes or no', zoom: 'yes or no', options: 'list', shows: 'list' };
 var CODES = ['no-webgl', 'offline', 'integrity', 'csp', 'timeout', 'build', 'contract', 'context-lost'];
-// The standard of this release: what stands behind 3D and 2D as long as the user has not chosen. In 6.3 today's views; for the new pictures
-// write 'cad' and 'pid' here, the names in the menus follow by themselves.
-var DEFAULTS = { '3d': 'classic3d', '2d': 'classic2d' }, CLASSIC = { '3d': 'classic3d', '2d': 'classic2d' };
+// The standard of this release: what stands behind 3D and 2D as long as the user has not chosen (in 6.3 it was the two classic views)
+var DEFAULTS = { '3d': 'cad', '2d': 'pid' }, CLASSIC = { '3d': 'classic3d', '2d': 'classic2d' };
 var defs = {}, order = [];
 
 function warn(t) { try { console.warn('[WTS_simView] ' + t); } catch (e) {} }
@@ -71,7 +69,7 @@ function standard(d) { return DEFAULTS[d.kind] === d.id; }
 function list(kind) {
   var a = order.filter(function (id) { return !kind || defs[id].kind === kind; }), rank = function (id) { var d = defs[id]; return standard(d) ? 0 : d.classic ? 2 : 1; }, out = [];
   [0, 1, 2].forEach(function (r) { out = out.concat(a.filter(function (id) { return rank(id) === r; })); });
-  return out.map(function (id) { var d = defs[id], st = standard(d); return { id: id, kind: d.kind, label: d.classic ? (st ? d.today : d.label) : d.label + (st ? '' : ' (preview)'), ready: d.ready, standard: st }; });
+  return out.map(function (id) { var d = defs[id]; return { id: id, kind: d.kind, label: d.label, ready: d.ready, standard: standard(d) }; });
 }
 function isSupported(id) {
   var d = def(id); if (!d) return false;
@@ -245,14 +243,14 @@ function wrap3d(h, el) {
   Object.defineProperty(w, 'stats', { enumerable: true, get: function () { return h.stats || {}; } });
   return w;
 }
-register({ id: 'classic3d', kind: '3d', label: 'Classic 3D view', today: 'Today\'s 3D view', ready: true, needs: ['webgl2'], classic: true,
+register({ id: 'classic3d', kind: '3d', label: 'Classic 3D', ready: true, needs: ['webgl2'], classic: true,
   mount: function (el, o) {
     var W = G.WTS_3d;
     if (!W || typeof W.mount !== 'function') throw fail('no-webgl', '3D view unavailable');
     return Promise.resolve(W.mount(el, o)).then(function (h) { return h ? wrap3d(h, el) : h; });
   } });
 // classic2d: the page and Mini WellOS go on drawing it themselves; it stands here so that it can be chosen
-register({ id: 'classic2d', kind: '2d', label: 'Classic drawing', today: 'Today\'s drawing', ready: true, needs: [], classic: true, byHost: true,
+register({ id: 'classic2d', kind: '2d', label: 'Classic 2D', ready: true, needs: [], classic: true, byHost: true,
   mount: function () { return Promise.reject(fail('contract', 'drawn by the page itself')); } });
 
 // ═══ 6 The door itself ══════════════════════════════════════════════════

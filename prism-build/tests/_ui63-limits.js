@@ -27,7 +27,7 @@ module.exports = {
     turbmeter: { '1440x900': 1, '1280x720': 1.3, '1366x768': 1.3, '1366x633': 1.4 },
     proving: { '1440x900': 2.4, '1280x720': 3.4, '1366x768': 3.2, '1366x633': 3.7 },
     sepqc: { '1440x900': 2.6, '1280x720': 3.3, '1366x768': 3.3, '1366x633': 3.8 },
-    wts: { '1440x900': 3.8, '1280x720': 4.7, '1366x768': 4.7, '1366x633': 5.3 },
+    wts: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }, 'wts/live': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }, 'wts/setup': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 }, 'wts/results': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }, 'wts/trends': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.4: one screen per tab (4.1)
     testlog: { '1440x900': 1.7, '1280x720': 2.2, '1366x768': 2.2, '1366x633': 2.5 },
     bottomsup: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     casing: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },
@@ -128,7 +128,6 @@ module.exports = {
       wellos: { small: 11 },
       wellperf: { small: 67 },
       wells: { small: 1 },
-      wts: { small: 18 },
     },
     keys: {
       buildup: { 'far first field': 1 },
@@ -141,7 +140,7 @@ module.exports = {
       wellos: { 'far first field': 1 },
       wellperf: { 'far first field': 1, covered: 22 },
       wells: { 'far first field': 1 },
-      wts: { 'far first field': 1 },
+      wts: { 'far first field': 1 },      // the bar of a running test stands before the values
     },
     access: {
       integrity: { contrast: 6 },
@@ -149,7 +148,6 @@ module.exports = {
       testlog: { contrast: 14 },
       wellos: { contrast: 11 },
       wellperf: { contrast: 1 },
-      wts: { contrast: 31 },
     },
     app: {},
   },

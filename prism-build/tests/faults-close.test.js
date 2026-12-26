@@ -84,20 +84,19 @@ module.exports = [
     },
   },
   {
-    name: 'FC4 simulator on a phone: "Edit inputs" moves the page body only; one toolbar row, with the reached speed alone',
+    name: 'FC4 simulator on a phone: "Set-up →" of a card opens the tab at its field and leaves the window alone; the status line says the reached speed',
     wp: WP, integration: true, opts: { console: 'capture' },
     run(app, assert) {
       app.storage.setItem('h2viz3d_prefs', JSON.stringify({ mode: '2d' })); open(app, 'wts');
-      const W = app.win, L = W.WTS_live, pg = app.el('pgBody'), card = app.el('wts_Psep').closest('.card'), root = app.document.scrollingElement || app.document.documentElement; let into = 0, to = null;
-      card.scrollIntoView = () => { into++; }; pg.scrollTo = (o) => { to = o; }; pg.scrollTop = 100; root.scrollTop = 93;
-      Object.defineProperty(pg, 'clientHeight', { configurable: true, get: () => 700 }); pg.getBoundingClientRect = () => ({ top: 93, bottom: 793, left: 0, right: 390, width: 390, height: 700 }); card.getBoundingClientRect = () => ({ top: 1693, bottom: 1893, left: 0, right: 390, width: 390, height: 200 });
-      L._internals.ctl()._debug.openCard('separator'); app.flush(50); app.click(app.find('[data-act="card-edit"]')); app.flush(50);
-      assert.strictEqual(into, 0, 'no scrollIntoView'); assert.strictEqual(to && to.top, 1450, '100 + 1693 − 93 − (700 − 200) / 2'); assert.strictEqual(root.scrollTop, 0, 'the app itself back at its top');
+      const W = app.win, L = W.WTS_live, F = app.el('wts_live').__frame, root = app.document.scrollingElement || app.document.documentElement;
+      L._internals.ctl()._debug.openCard('separator'); app.flush(50); app.click(app.find('[data-act="card-edit"]')); app.flush(300);
+      assert.deepStrictEqual([F.panes.id(), app.document.activeElement.id, root.scrollTop], ['setup', 'wts_sepID', 0]);
+      F.panes.open('live');
       app.flush(3000);
-      const chip = app.el('wtsl_tb').querySelector('[data-act="speedcycle"]'), viz = app.el('wts_viz'), s = L.getSim(), g = s.getState;
+      const chip = app.find('#wtsl_hud [data-h="spd"]'), viz = app.el('wts_viz'), s = L.getSim(), g = s.getState;
       s.getState = function () { const x = g.apply(s, arguments); return Object.assign({}, x, { running: true, speed: 10, health: Object.assign({}, x.health, { speedLag: true, achievedSpeed: 7 }) }); };
       const see = (bp) => { viz.setAttribute('data-bp', bp); app.flush(400); return chip.textContent; };
-      assert.strictEqual(see('lg'), '×10 → ×7'); assert.strictEqual(see('sm'), '×7'); assert.ok(chip.classList.contains('wtsl-lag')); assert.match(chip.getAttribute('title'), /runs at about ×7/);
+      assert.strictEqual(see('lg'), '×10, runs ×7'); assert.strictEqual(see('sm'), '×10, runs ×7'); assert.ok(chip.classList.contains('wtsl-lag')); assert.match(chip.getAttribute('title'), /runs at about ×7/);
       s.getState = g; app.hook.nav('home'); app.flush(5000); assert.strictEqual(app.pendingTimers(), 0); assert.strictEqual(app.consoleErrors().length, 0);
     },
   },

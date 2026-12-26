@@ -163,10 +163,10 @@ module.exports = [
       app.hook.nav('wts');
       app.flush(200);
       assert.ok(!app.el('prism_tools_drawer'), 'the drawer does not stay over another page');
-      assert.strictEqual(D.topic(), 'wts', 'the open panel follows the page');
+      assert.strictEqual(D.topic(), 'wts:live', 'the open panel follows the page, at the open tab');
       app.click('wts_Pwh');
       app.flush(50);
-      assert.strictEqual(D.topic(), 'wts:inputs', 'a press into the form: the part of the form');
+      assert.strictEqual(D.topic(), 'wts:strip', 'a press into the values on top: their topic');
     },
   },
   {
@@ -253,7 +253,7 @@ module.exports = [
       app.key('help_q', 'Escape');
       assert.strictEqual(q.value, '');
       assert.ok(box.hidden);
-      app.input('help_q', 'zzzz nothing');
+      app.input('help_q', 'zzzz qqqq');      // words that stand in no help text
       assert.ok(/No help topic matches/.test(txt(box)));
     },
   },

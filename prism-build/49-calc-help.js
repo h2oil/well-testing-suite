@@ -435,7 +435,7 @@
       });
       Object.keys(cls).forEach(k => { sc += cls[k]; });
       if (nw && Object.keys(seen).length === nw) sc += 2;
-      if (press && ((e.kind === 'scenario' && /^FS-[12]$/.test(e.id)) || (e.kind === 'guide' && e.route === 'wts' && e.sec === 'inputs'))) { sc += e.kind === 'scenario' ? 8 : 5; }
+      if (press && ((e.kind === 'scenario' && /^FS-[12]$/.test(e.id)) || (e.kind === 'guide' && e.route === 'wts' && e.sec === 'strip'))) { sc += e.kind === 'scenario' ? 8 : 5; }
       if (sc > 0) hits.push({ e: e, sc: Math.round(sc * 100) / 100, at: atT || at });
     });
     hits.sort((a, b) => b.sc - a.sc || a.e.order - b.e.order);
@@ -767,7 +767,7 @@
       try { s = G.PRiSM_currentStep(); m = G.PRiSM_activeModeExt().help; } catch (e) {}
       return { section: m ? m[d ? 5 : s] : d ? 'tools' : 'step-' + s };
     }
-    if (page === 'wts') return { part: 'reference' };
+    if (page === 'wts') { var w = byId('wts_live'), F = w && w.__frame; return { part: (F && F.panes && F.panes.id()) || 'live' }; }      // the topic of the open tab
     if (page === 'schematic' && G.WTS_schem_page) {
       var v = G.WTS_schem_page.view();
       if (/^(tally|sheet|assemblies)$/.test(v)) return { part: v };

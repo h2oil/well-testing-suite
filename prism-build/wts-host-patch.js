@@ -123,7 +123,7 @@ const EDITS = [
       '        <div class="fg-item"><label>Surge Tank Capacity (bbl)</label><input type="number" id="wts_surgeCap" value="100" min="10" max="500"></div>',
       '        <div class="fg-item"><label>Gauge Tank Compartment (bbl)</label><input type="number" id="wts_gtCap" value="100" min="10" max="500"></div>',
       '      </div></div>'].join('\n'),
-    done: 'id="wts_sepID"' },
+    done: 'wts_sepID' },
   { id: 'H2-seg-rows', spec: 'H2/D36', region: regionRender,
     find: [
       "        ${sR(1,'WH &rarr; SSV','4','50')}",

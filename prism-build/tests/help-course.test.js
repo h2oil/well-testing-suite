@@ -375,7 +375,7 @@ function engineVocab(app) {
   // aDef('<ID>', …) and (4.1 engine, cached lookups) aDefC(<n>, '<ID>', …)
   (src.match(/aDefC?\((?:\d+,\s*)?'([A-Z0-9_]+)/g) || []).forEach((m) => alarms.add(m.replace(/^aDefC?\((?:\d+,\s*)?'/, '')));
   if (/aDef\('HYD_' \+/.test(src)) ['wellhead', 'esd', 'choke', 'heater', 'separator'].forEach((n) => alarms.add('HYD_' + n));
-  // Scenarios menu labels as 38 builds them (faultList): its own descriptive label for the ids it knows, else the engine label
+  // Upsets menu labels (6.4; until then "Scenarios") as 38 builds them (faultList): its own descriptive label for the ids it knows, else the engine label
   const local = new Map(), m = /var FAULTS = \[([\s\S]*?)\]\];/.exec(readSrc('38-wts-live.js'));
   ((m && m[1] + ']') || '').replace(/\['([A-Za-z0-9]+)', '([^']+)'\]/g, (x, id, l) => { local.set(id, l); return x; });
   const faults = new Map(A(S.FAULTS).map((f) => [local.get(f.id) || f.label, f.id]));
@@ -395,7 +395,7 @@ function refIssues(items, V) {
     if (/\.afterSim/.test(p) && !shown(V.features, x)) return;   // a variant for a feature the engine does not have (WTS_sim.features)
     (s.match(TAG_RE) || []).forEach((t) => { if (!V.tags.has(t)) out.push(p + ': tag ' + t + ' is not in the engine'); });
     (s.match(ALARM_RE) || []).forEach((t) => { if (!V.alarms.has(t)) out.push(p + ': alarm id ' + t + ' is not in the engine'); });
-    (s.match(/\*\*Scenarios → ([^*]+)\*\*/g) || []).forEach((b) => { const l = b.slice(14, -2); if (!V.faults.has(l)) out.push(p + ': fault "' + l + '" is not in WTS_sim.FAULTS'); });
+    (s.match(/\*\*Upsets → ([^*]+)\*\*/g) || []).forEach((b) => { const l = b.slice(11, -2); if (!V.faults.has(l)) out.push(p + ': fault "' + l + '" is not in WTS_sim.FAULTS'); });
   }));
   return out;
 }
@@ -424,7 +424,8 @@ function literals(src) {
 // afterSim is skipped (feature-gated).
 function boldVocab(app) {
   const S = app.win.WTS_sim;
-  return [txt(app.el('pgBody')), txt(app.el('pgTitle'))].concat(literals(readSrc('38-wts-live.js')), literals(readSrc('31-wts-sim.js')),
+  return [txt(app.el('pgBody')), txt(app.el('pgTitle'))].concat(Array.from(app.el('pgBody').querySelectorAll('[data-short]')).map((e) => e.getAttribute('data-short')),      // the short names of the fields
+    literals(readSrc('38-wts-live.js')), literals(readSrc('31-wts-sim.js')),
     A(S.DEFAULTS.speeds).map((v) => '×' + v)).join(' | ').replace(/&amp;/g, '&').toLowerCase();
 }
 function boldIssues(app, items) {
@@ -472,8 +473,8 @@ function shapeIssues(app, course, scenarios) {
     if (!tab) out.push(id + ': the which-pressure table is missing');
     else {
       const flat = A(tab.table.rows).map((r) => r.join(' | ')).join(' / ');
-      // 4.1 review: the Surge Tank Pressure row applies with V-101 in or out (to the tank); only its 10-below rule is V-101 in
-      ['Wellhead Pressure', 'Operating Pressure', 'Surge Tank Pressure', 'V-101 out', 'below Operating Pressure with V-101 in'].forEach((k) => { if (flat.indexOf(k) === -1) out.push(id + ': the table does not mention ' + k); });
+      // 6.4: the names as they stand on the page. 4.1 review: the row of the T-201 pressure applies with V-101 in or out (to the tank); only its 10-below rule is V-101 in
+      ['WHP', 'Sep P', 'of T-201 on Set-up', 'V-101 out', 'below Sep P with V-101 in'].forEach((k) => { if (flat.indexOf(k) === -1) out.push(id + ': the table does not mention ' + k); });
     }
     if (x.feature !== 'bypassDest' || !A(x.afterSim).length) out.push(id + ': needs both variants (today, afterSim) with feature bypassDest');
   });
@@ -541,7 +542,7 @@ module.exports = [
       fail(assert, refIssues(items, V).concat(boldIssues(app, items), simCheckShape(V)), 'references');
       // every fault the course injects is a real menu item
       const used = new Set();
-      items.forEach((x) => strings(x, x.id, (s) => (s.match(/\*\*Scenarios → ([^*]+)\*\*/g) || []).forEach((b) => used.add(V.faults.get(b.slice(14, -2))))));
+      items.forEach((x) => strings(x, x.id, (s) => (s.match(/\*\*Upsets → ([^*]+)\*\*/g) || []).forEach((b) => used.add(V.faults.get(b.slice(11, -2))))));
       ['oilDumpStuckClosed', 'surgePumpFail', 'xferStuckClosed'].forEach((f) => assert.ok(used.has(f), 'course injects ' + f));
     },
   },
@@ -591,7 +592,7 @@ module.exports = [
         S.features = { bypassDest: true };
         h = plain(H.renderList('scenarios'));
         assert.ok(h.indexOf('With V-101 out, well stream to') !== -1, 'after-WP-SIM text shown with the feature');
-        assert.ok(h.indexOf('an older simulator') === -1 && h.indexOf('Cushion unload (clean-up)') !== -1 && h.indexOf('Production line pressure') !== -1, 'today text replaced: ' + today('FS-1'));
+        assert.ok(h.indexOf('an older simulator') === -1 && h.indexOf('Cushion unload (clean-up)') !== -1 && h.indexOf('Line P') !== -1, 'today text replaced: ' + today('FS-1'));
         assert.ok(h.indexOf('Which pressure goes where') !== -1 && h.indexOf('A shut-in well arrives cold') !== -1, 'intro and FS-4 unchanged');
       } finally { S.features = had; }
       course.forEach((x, i) => {
@@ -612,7 +613,7 @@ module.exports = [
       const { course, scenarios } = content(app);
       const V = engineVocab(app);
       const c = JSON.parse(JSON.stringify(course[3]));
-      c.steps.push('Watch LSHH-999 and FAKE_ALARM.', 'Then **Scenarios → LCV-999 stuck**.');
+      c.steps.push('Watch LSHH-999 and FAKE_ALARM.', 'Then **Upsets → LCV-999 stuck**.');
       const r = refIssues([c], V).join(' | ');
       assert.ok(/tag LSHH-999/.test(r) && /alarm id FAKE_ALARM/.test(r) && /fault "LCV-999 stuck"/.test(r), r);
       assert.ok(/bold "no such button"/.test(boldIssues(app, [{ id: 'x', steps: ['Select **No such button**.'] }]).join(' ')), 'bold check');

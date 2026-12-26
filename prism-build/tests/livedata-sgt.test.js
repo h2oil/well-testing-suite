@@ -324,6 +324,7 @@ module.exports = [
         if (legacy) for (let i = M.VARS.length - 1; i >= 0; i--) if (M.VARS[i].liveOnly) M.VARS.splice(i, 1);
         M.saveConfig(M.demoConfig());
         a.storage.setItem('wts_wellos_ui', JSON.stringify({ source: 'form', view: '2d' }));
+        require('./_harness.js').classicPictures(a);   // 6.4: the current page opens with the P&ID; the frozen one knows the classic drawing only
         a.hook.nav('wellos'); a.flush(1200);
         // 5.6.6: the Notes sentence on tank gas in Modbus data was rewritten (the surge tank orifice now fills it) — compared
         // without that one clause, from "tank gas = " to "; total GOR"

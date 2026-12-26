@@ -9,11 +9,14 @@
 //   • engine (only when the engine has the LP line, WTS_sim.features.lpFlare): the real snapshot drives the same rows.
 'use strict';
 
+const K = require('./_wts-frame');
+
 const WP = 'WTSLLP';
 const J = (o) => JSON.parse(JSON.stringify(o));
 const text = (el) => String(el ? el.textContent : '').trim();
 
 function openWts(app) {
+  require('./_harness.js').classicPictures(app);   // the classic pictures are the subject here
   const b = app.find('.nav-btn[data-p="wts"]');
   if (!b) throw new Error('no Well Test Simulator sidebar button');
   app.click(b); app.flush(500);
@@ -115,17 +118,20 @@ module.exports = [
     }
   },
   {
-    name: 'WTSLLP HUD + cards with the LP line in service: total GOR + "1 · 2" sub-line, separator GOR1, surge tank gas / GOR2 / LP back P, flare HP / LP tip, the lp card',
+    name: 'WTSLLP strip reading + cards with the LP line in service: total GOR, its split in the title and in the box, separator GOR1, surge tank gas / GOR2 / LP back P, flare HP / LP tip, the lp card',
     wp: WP, integration: true,
     run(app, assert) {
       openWts(app);
       const t = installStub(app, { psv: true });
       try {
         app.flush(600);
-        const hud = app.el('wtsl_hud'), rR = hud.querySelector('[data-h="rR"]'), sub = hud.querySelector('[data-h="rRs"]');
+        const rR = K.h(app, 'rR'), tip = () => rR.closest('.wts-now').getAttribute('title');
         assert.strictEqual(text(rR), '9,542', 'HUD GOR = total');
-        assert.ok(sub && !sub.hidden && text(sub) === 'GOR1 sep 9,500 · GOR2 tank 42', 'sub-line: ' + text(sub));
-        assert.ok(/GOR1 separator \(FE-101\) \+ GOR2 tank \(FT-201\)/.test(rR.closest('.wtsl-hi').getAttribute('title')), 'GOR tooltip');
+        assert.ok(tip().indexOf('GOR1 sep 9,500 · GOR2 tank 42 — ') === 0, 'split: ' + tip());
+        app.click(rR.closest('.wts-now')); app.flush(50);
+        assert.ok(/GOR1 \(separator\)9,500 .*GOR2 \(tank\)42 .*Total GOR9,542 /.test(text(app.find('.wtsl-pop'))), 'a press lists the three: ' + text(app.find('.wtsl-pop')));
+        app.click(rR.closest('.wts-now')); app.flush(20);
+        assert.ok(/GOR1 separator \(FE-101\) \+ GOR2 tank \(FT-201\)/.test(tip()), 'GOR tooltip');
         let card = openCard(app, 'separator');
         assert.strictEqual(rowVal(card, 'GOR1'), '9,500 scf/STB');
         card = openCard(app, 'surge');
@@ -167,7 +173,7 @@ module.exports = [
         t.set({ separated: false }); app.flush(600);
         card = openCard(app, 'lp');
         assert.strictEqual(rowVal(card, 'Total GOR'), '—'); assert.strictEqual(rowSub(card, 'Total GOR'), 'V-101 out: no separator meters');
-        assert.strictEqual(text(hud.querySelector('[data-h="rR"]')), '—'); assert.ok(hud.querySelector('[data-h="rRs"]').hidden, 'no sub-line with V-101 out');
+        assert.strictEqual(text(rR), '—'); assert.ok(!/GOR1 sep \d/.test(tip()), 'no split with V-101 out');
       } finally { t.restore(); }
       noErr(app, assert);
     }
@@ -181,7 +187,7 @@ module.exports = [
       const t = installStub(app, { on: false });
       try {
         app.flush(600);
-        assert.ok(app.el('wtsl_hud').querySelector('[data-h="rRs"]').hidden, 'no sub-line');
+        assert.ok(!/GOR1 sep \d/.test(K.h(app, 'rR').closest('.wts-now').getAttribute('title')), 'no split');
         let card = openCard(app, 'surge');
         ['Tank gas FT-201', 'GOR2', 'LP back P'].forEach((l) => assert.ok(rowLabels(card).indexOf(l) < 0, 'hidden ' + l));
         card = openCard(app, 'flare');
@@ -217,8 +223,8 @@ module.exports = [
       const card = openCard(app, 'lp');
       assert.strictEqual(rowVal(card, 'Service'), 'To the LP tip on FS-401');
       assert.ok(!/NaN|undefined|Infinity/.test(text(card)), 'no NaN in the lp card');
-      const sub = app.el('wtsl_hud').querySelector('[data-h="rRs"]');
-      assert.ok(!sub.hidden && /^GOR1 sep [\d,.]+ · GOR2 tank [\d,.]+$/.test(text(sub)), 'sub-line: ' + text(sub));
+      const tip = K.h(app, 'rR').closest('.wts-now').getAttribute('title');
+      assert.ok(/^GOR1 sep [\d,.]+ · GOR2 tank [\d,.]+ — /.test(tip), 'split: ' + tip);
       const sm = J(I(app).summaryOf(st));
       assert.ok(sm.rates.gor1 > 0 && sm.rates.gorTot >= sm.rates.gor1, 'summaryOf GOR split: ' + JSON.stringify(sm.rates));
       noErr(app, assert);

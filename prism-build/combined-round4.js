@@ -1557,8 +1557,8 @@
         spec = spec || _entrySpec(el); next = el.nextElementSibling; u = next && next.classList && (next.classList.contains('wts-u') || next.classList.contains('wts-u0')) ? next : null;
         more = !!spec.cat && _hasMore(spec.cat); kit = !!el.closest('.wts-strip, .wts-line, .wts-cell');
         word = spec.tagged ? _label(spec.cat) || spec.unit || '' : spec.word || spec.unit || '';
-        if (!word || (!more && !kit)) { if (u) p.removeChild(u); el.classList.remove('has-u'); return null; }
-        if (u && u.classList.contains('wts-u') !== more) { p.removeChild(u); u = null; }
+        if (!word || (!more && !kit)) { if (u && !u.classList.contains('wts-eu')) p.removeChild(u); el.classList.remove('has-u'); return null; }
+        if (u && u.classList.contains('wts-u') !== more) { p.removeChild(u); u = null; }      // wts-eu = a unit the page wrote itself because this layer has no word for it (lb/1000 bbl): it stays
         if (!u) {
             u = document.createElement(more ? 'button' : 'span'); u.className = (more ? 'wts-u' : 'wts-u0') + ' rp-skip'; u.setAttribute('data-rp-nosnap', '');
             if (more) { u.setAttribute('type', 'button'); u.setAttribute('tabindex', '-1'); }
@@ -3179,6 +3179,9 @@
         _ueClose(focus);
         return true;
     }
+    // Enter or Set in the box: the value is in the field, and the page kit hears that the person is done (a strip that sets together then sends all that
+    // waits, WTS_ui.strip). Tab and a press elsewhere only put the value into the field.
+    function _ueDone() { var U = _ue; if (!U || !_ueSet(true)) return; try { _ueLive(U).dispatchEvent(new Event('wts:entry-enter', { bubbles: true })); } catch (e) { /* no Event */ } }
     // Esc, Cancel, or a second click elsewhere: the field holds the value from before the edit since the box opened, and the marks go back with it
     function _ueCancel(focus) {
         if (!_ue) return;
@@ -3214,7 +3217,7 @@
     function _ueKey(ev) {
         if (!_ue) return;
         var k = ev.key, el = _ue.el;
-        if (k === 'Enter' && String(ev.target && ev.target.localName) !== 'button') { ev.preventDefault(); ev.stopPropagation(); _ueSet(true); }
+        if (k === 'Enter' && String(ev.target && ev.target.localName) !== 'button') { ev.preventDefault(); ev.stopPropagation(); _ueDone(); }
         else if (k === 'Escape' || k === 'Esc') { ev.preventDefault(); ev.stopPropagation(); _ueCancel(true); }
         else if (k === 'Tab' && ev.target === _ue.inp) { ev.preventDefault(); ev.stopPropagation(); if (_ueSet(false)) _ueNext(el, ev.shiftKey); }
         else ev.stopPropagation();
@@ -3254,7 +3257,7 @@
         var no = document.createElement('button'); no.type = 'button'; no.textContent = 'Cancel'; no.setAttribute('title', 'Keep the value from before');
         no.addEventListener('click', function () { _ueCancel(true); });
         var ok = document.createElement('button'); ok.type = 'button'; ok.textContent = 'Set';
-        ok.addEventListener('click', function () { _ueSet(true); });
+        ok.addEventListener('click', _ueDone);
         [ht, no, ok].forEach(function (x) { ft.appendChild(x); }); ht.style.flex = '1';
         [lab, inp, res, un, ft].forEach(function (x) { ov.appendChild(x); });
         _ue = { el: el, spec: spec, ov: ov, inp: inp, res: res, units: un, filled: null, last: null, busy: false, hold: false, refused: null, unit: null, own: '' };      // unit = what a bare number is read in (null = the field's own)

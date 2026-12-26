@@ -22,7 +22,8 @@ module.exports = {
   // nearly empty picture hangs on its width (in 6.2.1 too)
   flare: { free: ['fl_eff', 'fl_tau'], tabs: 3 },
   // ── wts (lane A) ──
-  wts: { wait: 1500 },
+  // the lists stand in another order since 6.4: `edge` takes the leg in service on both pages, `lists` sets the others by name
+  wts: { wait: 1500, free: ['wts_dsRating'], own: [['lists', '[["wts_dsRating","15000"],["wts_ck2Pos","midcoil"],["wts_bypass","1"],["wts_sepByDest","line"],["wts_lpNps","4"],["wts_nps3","4"],["wts_sch3","80"],["wts_lineLaw","bb"],["wts_ckLaw","sachdeva"]].forEach(function (x) { var e = document.getElementById(x[0]); e.value = x[1]; if (e.selectedIndex < 0) throw new Error(x[0]); e.dispatchEvent(new Event("change", { bubbles: true })); });']] },
   // ── prism (lanes B1, B2): its report does not read the page; the sample data give it a fit ──
   prism: { skip: ['calc', 'example', 'second', 'edge'], wait: 1500, lists: '#prism_steps', tabs: 7, own: [['data', 'window.PRiSM_loadDemoData ? window.PRiSM_loadDemoData() : (document.querySelector("#prism_load_demo, [data-act=demo]") || {click:function(){}}).click();'], ['fit', 'if (window.PRiSM_analyse) window.PRiSM_analyse();']] },
   // ── buildup (lane E2) ──

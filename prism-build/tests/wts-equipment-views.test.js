@@ -16,6 +16,7 @@ const path = require('path');
 const fs = require('fs');
 const { execFileSync } = require('child_process');
 const X = require('./_wts-equip-shapes');
+const K = require('./_wts-frame');
 
 const WP = 'WTSEQV';
 const J = (o) => JSON.parse(JSON.stringify(o));
@@ -24,6 +25,7 @@ const REPO = path.resolve(__dirname, '..', '..');
 const V33 = '666be77';                      // v3.3 tree (plan Appendix A): host + Round 7 as shipped
 
 function openWts(app) {
+  require('./_harness.js').classicPictures(app);   // the classic pictures are the subject here
   const b = app.find('.nav-btn[data-p="wts"]');
   if (!b) throw new Error('no Well Test Simulator sidebar button');
   app.click(b); app.flush(500);
@@ -180,7 +182,7 @@ const HMI = [
         assert.ok(/stays pressurised while bypassed until it is bled/.test(cardBtn(app, 'ds-bypass').getAttribute('title')), 'bypass note');
         // no sand in the stream → hint
         t.set({ sand: false }); app.flush(600);
-        assert.ok(/No sand in the well stream — set Sand rate in Dynamic Simulation or start Scenarios → Sand \/ proppant flow-back\./.test(text(app.el('wtsl_card'))), 'no-sand hint');
+        assert.ok(/No sand in the well stream — enter a sand rate on Set-up or switch on Upsets ▾, Sand \/ proppant flow-back\./.test(text(app.el('wtsl_card'))), 'no-sand hint');
         // out of the rig-up: chip says so, actions disabled
         t.set({ desander: false }); app.flush(600);
         assert.ok(/Out of rig-up/.test(text(app.el('wtsl_card').querySelector('.wtsl-chip'))), 'chip out');
@@ -258,12 +260,12 @@ const HMI = [
       const h = (k) => hud.querySelector('[data-h="' + k + '"]');
       // both out first: v3.3 HUD
       app.flush(600);
-      assert.ok(h('tDs').hidden && !hud.classList.contains('ds4') && !/T-202/.test(text(h('tSu'))), 'HUD unchanged while out');
+      assert.ok(h('tDs').hidden && !hud.classList.contains('has-more') && !/T-202/.test(text(h('tSu'))), 'HUD unchanged while out');
       const t = installStub(app);
       try {
         app.flush(800);
         assert.ok(/ · T2 0%/.test(text(h('tSu'))), 'surge line names T-202 (short form T2, v3.4.1 final pass): ' + text(h('tSu')));
-        assert.ok(!h('tDs').hidden && hud.classList.contains('ds4') && /^DS-101 sand 0% · ΔP 3\.9 psi$/.test(text(h('tDs'))), 'DS-101 line: ' + text(h('tDs')));
+        assert.ok(!h('tDs').hidden && hud.classList.contains('has-more') && /^DS-101 sand 0% · ΔP 3\.9 psi$/.test(text(h('tDs'))), 'DS-101 line: ' + text(h('tDs')));
         // the 172 / 158 px tank cell ends long lines in an ellipsis: each line carries its full text as a tooltip
         assert.ok(/T-202 0%.*LCV-201/.test(h('tSu').getAttribute('title') || ''), 'surge line tooltip: ' + h('tSu').getAttribute('title'));
         assert.ok(/^DS-101 sand 0% · ΔP 3\.9 psi$/.test(h('tDs').getAttribute('title') || ''), 'DS-101 line tooltip: ' + h('tDs').getAttribute('title'));
@@ -273,7 +275,7 @@ const HMI = [
         const dsCell = app.find('#wtsl_trends [data-k="ds"]');
         assert.ok(dsCell && !dsCell.hidden && /Desander sand · ΔP/.test(text(dsCell)), 'trend cell');
         assert.ok(/Surge A · B · T-202/.test(text(app.find('#wtsl_trends [data-k="surge"]'))), 'surge trend names T-202');
-        const lb = app.find('#wts_viz [data-act="legend"]'); if (lb) { app.click(lb); app.flush(1200); }
+        K.open(app, 'view'); app.click(K.row(app, 'view', 'legend')); app.flush(1200);
         assert.ok(/Sand/.test(text(app.el('wtsl_legend'))), 'legend Sand swatch');
         // popovers (phone tiles open them; drive them through the tile action)
         const tile = (g) => { const b = app.document.createElement('div'); b.setAttribute('data-act', 'tile'); b.setAttribute('data-v', g); app.el('wts_viz').appendChild(b); app.click(b); b.remove(); app.flush(300); return app.find('.wtsl-pop'); };
@@ -291,7 +293,7 @@ const HMI = [
         assert.deepStrictEqual(sum.desander, { acc_frac: 0, capt_lb: 0, dumps: 0, toChoke_lbd: 0.646 }, 'summary desander');
         assert.ok(sum.surge2 && sum.surge2.frac === 0 && isFinite(sum.surge2.P), 'summary surge2');
         t.set({ desander: false, surge2: false }); app.flush(800);
-        assert.ok(h('tDs').hidden && !hud.classList.contains('ds4'), 'HUD DS-101 line gone while out');
+        assert.ok(h('tDs').hidden && !hud.classList.contains('has-more'), 'HUD DS-101 line gone while out');
         assert.ok(!/T-202/.test(text(h('tSu'))), 'surge line without T-202: ' + text(h('tSu')));
         app.el('wtsl_trends').hidden = false; app.flush(1200);
         assert.ok(app.find('#wtsl_trends [data-k="ds"]').hidden, 'trend cell hidden while out');
@@ -303,30 +305,33 @@ const HMI = [
     }
   },
   {
-    name: 'WTSEQV L phone tiles name T-202; Scenarios menu = WTS_sim.FAULTS (v3.3 entries first in v3.3 order, descriptive labels); fault toasts use the label',
+    name: 'WTSEQV L phone: the status line names T-202; Upsets ▾ holds every WTS_sim.FAULTS (the well first, then by vessel, equipment that is not in the spread at the end); the message uses the label',
     wp: WP, integration: true, opts: { viewport: { width: 375, height: 812 } },
     run(app, assert) {
       const live = openWts(app);
       const t = installStub(app);
       try {
         app.flush(800);
-        assert.ok(/T-202 0%/.test(text(app.find('[data-h="t_tanks"]'))), 'phone tile: ' + text(app.find('[data-h="t_tanks"]')));
+        assert.ok(/ · T2 0%/.test(text(K.h(app, 'tSu'))), 'status line: ' + text(K.h(app, 'tSu')));
       } finally { t.restore(); }
-      app.click(app.find('#wts_viz [data-act="more"]')); app.flush(60);
-      const items = app.findAll('.wtsl-menu [data-act="fault"]');
-      const F = app.win.WTS_sim.FAULTS;
-      assert.strictEqual(items.length, F.length, 'menu length = WTS_sim.FAULTS.length (' + F.length + ')');
-      const ids = items.map((b) => b.getAttribute('data-v'));
-      assert.deepStrictEqual(ids.slice(0, 8), ['pcvStuckClosed', 'pcvStuckOpen', 'oilDumpStuckOpen', 'oilDumpStuckClosed', 'waterDumpStuckClosed', 'xferStuckClosed', 'surgePumpFail', 'slugging'], 'v3.3 order first');
-      assert.deepStrictEqual(ids.slice(8), X.FAULTS_NEW.map((f) => f.id), 'then the new engine ids in engine order');
-      const lbl = (id) => text(items[ids.indexOf(id)]);
+      app.flush(300);
+      const m = K.open(app, 'upsets'), F = app.win.WTS_sim.FAULTS;
+      const show = K.row(app, 'upsets', 'upsets-out');
+      assert.ok(show && /Show these 7/.test(text(show)), 'equipment that is out: folded: ' + text(show));
+      app.click(show); app.flush(30);
+      const items = Array.from(m.querySelectorAll('[data-act="fault"]')), ids = items.map((b) => b.getAttribute('data-v'));
+      assert.deepStrictEqual(ids.slice().sort(), Array.from(F).map((f) => f.id).sort(), 'every fault of the engine once');
+      assert.deepStrictEqual(ids.slice(0, 2), ['slugging', 'sandFlowback'], 'the well first');
+      assert.deepStrictEqual(ids.slice(2, 9), ['pcvStuckClosed', 'pcvStuckOpen', 'oilDumpStuckOpen', 'oilDumpStuckClosed', 'waterDumpStuckClosed', 'xferStuckClosed', 'surgePumpFail'], 'then the vessels');
+      assert.deepStrictEqual(Array.from(m.querySelectorAll('.wts-h')).map(text), ['V-101', 'T-201', 'P-201', 'Equipment not in the spread'], 'headings');
+      const lbl = (id) => text(items[ids.indexOf(id)].querySelector('span'));
       assert.strictEqual(lbl('sandFlowback'), 'Sand / proppant flow-back (clean-up)');
       // default rig-up (both items out): their faults are marked armed (review fix); plain labels with the item in: 'review: … armed'
       assert.strictEqual(lbl('desanderIsoPassing'), 'DS-101 upper isolation passing (dump interlock) (armed: DS-101 not in the rig-up)');
       assert.strictEqual(lbl('bpv2StuckClosed'), 'PCV-203 stuck closed (T-202 back-pressure) (armed: T-202 not in the rig-up)');
-      app.click(app.find('#wts_viz [data-act="more"]')); app.flush(30);
+      app.click(K.btn(app, 'upsets')); app.flush(30);
       live.setFault('sandFlowback', true); app.flush(50);
-      assert.ok(app.findAll('.wtsl-toast').some((x) => /Sand \/ proppant flow-back \(clean-up\) ON/.test(text(x))), 'fault toast label');
+      assert.ok(/Sand \/ proppant flow-back \(clean-up\) ON/.test(K.said(app)), 'said: ' + K.said(app));
       live.setFault('sandFlowback', false);
       assert.strictEqual(app.consoleErrors().length, 0, 'no console errors');
     }
@@ -432,36 +437,36 @@ const HMI = [
     }
   },
   {
-    name: 'WTSEQV L review: DS-101 / T-202 faults switched on while the item is out are marked armed in the Scenarios menu and the toast; with the item in the labels are plain',
+    name: 'WTSEQV L review: DS-101 / T-202 faults switched on while the item is out are marked armed in the Upsets menu and the message; with the item in the labels are plain',
     wp: WP, integration: true,
     run(app, assert) {
       const live = openWts(app);
       app.flush(300);
-      app.click(app.find('#wts_viz [data-act="more"]')); app.flush(60);
-      let items = app.findAll('.wtsl-menu [data-act="fault"]');
-      const lbl = (id) => text(items.filter((b) => b.getAttribute('data-v') === id)[0]);
+      const all = () => { const m = K.open(app, 'upsets'), s = K.row(app, 'upsets', 'upsets-out'); if (s && /^Show/.test(text(s))) app.click(s); app.flush(30); return Array.from(m.querySelectorAll('[data-act="fault"]')); };
+      let items = all();
+      const lbl = (id) => text(items.filter((b) => b.getAttribute('data-v') === id)[0].querySelector('span'));
       assert.strictEqual(lbl('desanderPlugged'), 'DS-101 liner plugged (armed: DS-101 not in the rig-up)', 'DS-101 fault armed');
       assert.strictEqual(lbl('bpv2StuckClosed'), 'PCV-203 stuck closed (T-202 back-pressure) (armed: T-202 not in the rig-up)', 'T-202 fault armed');
       assert.strictEqual(lbl('sandFlowback'), 'Sand / proppant flow-back (clean-up)', 'flow-back acts without DS-101: plain');
       assert.strictEqual(lbl('pcvStuckClosed'), 'PCV-101 stuck closed', 'core faults plain');
-      app.click(app.find('#wts_viz [data-act="more"]')); app.flush(30);
+      app.click(K.btn(app, 'upsets')); app.flush(30);
       live.setFault('desanderPlugged', true); app.flush(50);
-      assert.ok(app.findAll('.wtsl-toast').some((x) => /DS-101 liner plugged armed: acts when DS-101 is added to the rig-up/.test(text(x))), 'armed toast');
+      assert.ok(/DS-101 liner plugged armed: acts when DS-101 is added to the rig-up/.test(K.said(app)), 'armed: ' + K.said(app));
       live.setFault('desanderPlugged', false); app.flush(50);
       const t = installStub(app);
       try {
         app.flush(800);
-        app.click(app.find('#wts_viz [data-act="more"]')); app.flush(60);
-        items = app.findAll('.wtsl-menu [data-act="fault"]');
+        items = all();
         assert.strictEqual(lbl('desanderPlugged'), 'DS-101 liner plugged', 'DS-101 in: plain');
         assert.strictEqual(lbl('bpv2StuckClosed'), 'PCV-203 stuck closed (T-202 back-pressure)', 'T-202 in: plain');
-        app.click(app.find('#wts_viz [data-act="more"]')); app.flush(30);
+        assert.ok(!K.row(app, 'upsets', 'upsets-out'), 'all equipment in: no fold');
+        app.click(K.btn(app, 'upsets')); app.flush(30);
       } finally { t.restore(); }
       assert.strictEqual(app.consoleErrors().length, 0, 'no console errors');
     }
   },
   {
-    name: 'WTSEQV L review: one toast per dump (started, complete) — the step messages stay on the card; a T-202 card left open after a rig-out shows no live values (actions disabled)',
+    name: 'WTSEQV L review: one message per dump (started, complete) — the step messages stay on the card; a T-202 card left open after a rig-out shows no live values (actions disabled)',
     wp: WP, integration: true,
     run(app, assert) {
       openWts(app);
@@ -469,16 +474,15 @@ const HMI = [
       app.flush(300);
       // drive the dump events through the real engine with DS-101 in
       real.setRigup(app.toWin({ desander: true })); app.flush(600);
-      const before = app.findAll('.wtsl-toast').length;
       real.dumpDesander('start');
-      const seen = new Set(), grab = () => app.findAll('.wtsl-toast').forEach((x) => seen.add(text(x)));
+      const seen = new Set(), grab = () => seen.add(K.said(app));
       grab();
       for (let i = 0; i < 1200 && real.getState().desander.dump.phase !== 'idle'; i++) { real.advance(1); app.flush(5); grab(); }
       app.flush(5); grab();
       const all = Array.from(seen).join(' | ');
-      assert.ok(/dump started/.test(all), 'start toast: ' + all);
-      assert.ok(!/bleeding the accumulator|XV-103 open, flushing|equalising the accumulator|reopening the accumulator/.test(all), 'no step toasts: ' + all);
-      assert.ok(real.getState().desander.dump.count === 1 && /dump complete/.test(all), 'complete toast: ' + all + ' (' + before + ' before)');
+      assert.ok(/dump started/.test(all), 'start: ' + all);
+      assert.ok(!/bleeding the accumulator|XV-103 open, flushing|equalising the accumulator|reopening the accumulator/.test(all), 'no step messages: ' + all);
+      assert.ok(real.getState().desander.dump.count === 1 && /dump complete/.test(all), 'complete: ' + all);
       // T-202 card: in, then taken out while the card is open
       const t = installStub(app);
       try {
@@ -722,7 +726,7 @@ const D2 = [
       stub.calls.length = 0;
       cv.dispatchEvent(new app.win.MouseEvent('click', canvasXY(app, cv, 306, L.cy + 20)));
       assert.strictEqual(stub.calls.filter((c) => c[0] === 'dumpDesander').length, 0, 'no dump without a confirm');
-      const yes = app.find('#wts_viz [data-act="confirm-yes"]');
+      const yes = app.find('#wts_live [data-act="confirm-yes"]');
       const hasDsDump = /'ds-dump'/.test(fs.readFileSync(path.join(__dirname, '..', '38-wts-live.js'), 'utf8').replace(/doAct\('ds-dump'/g, ''));
       if (hasDsDump) {                                   // WP-L's card action is present: confirm → exactly one dump
         assert.ok(yes, 'confirm box shown');

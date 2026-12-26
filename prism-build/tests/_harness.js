@@ -929,8 +929,15 @@ function loadApp(opts) {
   return app;
 }
 
+// Since 6.4 the simulator pages open with the CAD model and the P&ID. A test of the classic pictures (their glyphs, zones, insets, the 3D
+// handle) calls this before the page is opened: it stores the device choice "Classic" of View, Picture; every other stored value stays.
+function classicPictures(app) {
+  let p = {}; try { p = JSON.parse(app.storage.getItem('h2viz3d_prefs')) || {}; } catch (e) { /* none */ }
+  app.storage.setItem('h2viz3d_prefs', JSON.stringify(Object.assign({ pic2d: 'classic2d', pic3d: 'classic3d' }, p)));
+}
+
 module.exports = {
-  loadApp, createStorage, buildFromSources, extractMain, fileAtLine, gitShowHead, applyHostPatch, applyHostPatches, HOST_PATCH_ORDER, unpatchedHtml,
+  classicPictures, loadApp, createStorage, buildFromSources, extractMain, fileAtLine, gitShowHead, applyHostPatch, applyHostPatches, HOST_PATCH_ORDER, unpatchedHtml,
   REPO, BUILD_DIR, HTML_PATH, PIPELINE,
   _resetBuildCache: () => { _buildCache = null; },
 };

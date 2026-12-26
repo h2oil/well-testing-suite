@@ -833,6 +833,8 @@ Every lane takes pictures of every tab at 820x1180 and 1180x820 with touch. The 
 
 ### 4.1 Well Test Simulator (`wts`) · lane A · L · audit `wts.md`
 
+> **Record, lane A, repair after the two checks (release 6.4).** *Kit*: `WTS_ui.mark(el)` marks a number at the first press (a drag is told by the way of the pointer, not by the selection of the page) and again after a refused entry; Enter on a small button of a strip that sets together sends what waits, the space bar presses the button; `committed()` says `waits`; "Not set" names typed values only; an action of a reminder line takes `why` (grey, with the reason). *Strip*: pins and *Adj* are out of the Tab order, **Alt ↓** in GOR, Water cut and Bean does the same. *Set-up*: fields mark, give back with Esc and refuse outside the limits the calculation works between (`WTS_SETUP` in the host); it took the nearest limit without a word before. *Pictures*: Overview and *Fit* show the whole spread in every box; only a phone opens on the separator and names what lies outside. −, + and *Fit* stand on the lower right corner of the picture in a low window, *Fit* alone on the phone. The slow-device message stands in the status line only. `ui-check --layout` also measures the names of the curves, the readings and lists with a number in them.
+
 Today 5.5 screens at 1440x900, 7.0 at 1280x720, 12.4 on the phone. No input or result is in sight when the page opens; the picture gets 446 px, 306 at 1280.
 
 **Tabs** (`WTS_panes` key `wts`)
@@ -1586,6 +1588,10 @@ Host functions of `casing`, `bottomsup`, `chem`, `clientinfo` are written by thi
 >
 > **Record, lane H, repair after the check.** (h) The values an example replaced are kept per well and page on the device (`wtspref_help_ex`). `WTS_ui.settle(true)` now says `wts:page-leave` before a page or a well is left (the unit switch calls `settle('units')` and does not): the panel puts them back first, so autosave, Quick Report, results and the parked well never keep an example. An example the user changed is their work and stays; the button still has the values of before. After a stop of the app they go back when the page opens. (i) A topic opened by hand stays until the user goes to another step, tab, field or page. (j) The panel also hears `prism:step-changed` and `prism:tab-open`. (k) The quick start is always the first section; Well Performance opens a special part only for the steps Lift, System and Match and for the card it belongs to. (l) Over a drawer or a dialog in a window under 1,000 px the panel is the sheet from the bottom. (m) On pages without topics of their own many fields have no text yet: no line is lit there.
 > Caps after it: dock file 43.6, topic files 15.8 / 29.8 / 6.65 / 5.35 kB, text 528.2 kB, packed 182.3 kB.
+
+> **Record, lane A, help of the simulator (release 6.4).** The 16 topics of 6.2 stand in `48-calc-help-t-wts.js`; the old chapter left `48-calc-help-welltest.js`, its links live on as aliases. `data-help` stands on the tabs, the menus, the card *Rig-up*, every row of *Equipment data*, the equipment cards, the alarm list and the cushion dialog. The tests of 6.5 are `help-topics.test.js` (HT1 to HT7) with `_help63-keys.js` (one block per route), `_help63-wts.js` (states, fields and the worked examples done on the page) and `_help63-open.js` (the pages that wait). A worked example that needs test time says `check: {kind: 'flow', name}`; its flow drives the page and compares the printed numbers.
+> Panel: a field in a dialog is lit too; a closed tab of a module does not count as visible. Kit: a cell of a strip that was only looked at is no entry of the user, so an example counts at once; Esc in a cell with two fields gives the focus to the button in sight.
+> Size 51.5 kB (over the 45 kB of 6.4, for the lead to confirm); caps of all help text 565 kB raw, 194.7 kB packed.
 
 ### 6.1 Form of a topic
 

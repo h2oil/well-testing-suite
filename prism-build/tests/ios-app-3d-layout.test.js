@@ -89,13 +89,14 @@ function fake3d(app) {
   return rec;
 }
 function openWts(app) {
+  require('./_harness.js').classicPictures(app);   // the classic pictures are the subject here
   const b = app.find('.nav-btn[data-p="wts"]');
   if (!b) throw new Error('no Well Test Simulator sidebar button');
   app.click(b);
 }
 function vizState(app) {
   const v = app.document.getElementById('wts_viz');
-  const n = v && v.querySelector('.wtsl-notice');
+  const n = app.find('#wts_live .wtsl-notice');      // a line over the picture since 6.4
   return { mode: v && v.getAttribute('data-mode'), notice: n ? String(n.textContent || '') : '' };
 }
 const lost = () => Object.assign(new Error('context-lost'), { code: 'context-lost' });

@@ -13,12 +13,14 @@
 
 const FU = require('./_wts-fu-shapes');
 const X = require('./_wts-equip-shapes');
+const K = require('./_wts-frame');
 
 const WP = 'WTSTBR';
 const J = (o) => JSON.parse(JSON.stringify(o));
 const text = (el) => String(el ? el.textContent : '').trim();
 
 function openWts(app) {
+  require('./_harness.js').classicPictures(app);   // the classic pictures are the subject here
   const b = app.find('.nav-btn[data-p="wts"]');
   if (!b) throw new Error('no Well Test Simulator sidebar button');
   app.click(b); app.flush(500);
@@ -28,8 +30,8 @@ function openWts(app) {
 }
 const ctlOf = (app) => app.win.WTS_live._internals.ctl();
 const rigBtn = (app) => app.el('wtsl_tb').querySelector('[data-act="rigmenu"]');
-const menuEl = (app) => app.find('.wtsl-menu');
-const menuRow = (app, k) => { const m = menuEl(app); return m && m.querySelector('[data-act="rig"][data-v="' + k + '"]'); };
+const menuEl = (app) => (K.isOpen(app, 'rig') ? K.panel(app, 'rig') : null);
+const menuRow = (app, k) => K.row(app, 'rig', 'rig', k);
 const cardSw = (app, k) => app.el('wtsl_rigup').querySelector('[data-rig="' + k + '"]');
 function openRigMenu(app) {
   if (!menuRow(app, 'surge')) app.click(rigBtn(app));
@@ -65,18 +67,17 @@ const noErr = (app, assert) => assert.strictEqual(app.consoleErrors().length, 0,
 
 module.exports = [
   {
-    name: 'WTSTBR Rig-up menu: toolbar button next to Scenarios, one row per item in card order, optional marked, locked disabled with the reason, Esc closes',
+    name: 'WTSTBR Rig-up menu: toolbar button between Start and Upsets, one row per item in card order, optional marked, locked disabled with the reason, Esc closes',
     wp: WP, integration: true,
     run(app, assert) {
       openWts(app);
       const tb = app.el('wtsl_tb'), b = rigBtn(app);
       assert.ok(b, 'Rig-up toolbar button');
-      assert.strictEqual(b.getAttribute('aria-haspopup'), 'true', 'menu button');
+      assert.strictEqual(b.getAttribute('aria-haspopup'), 'menu', 'menu button');
       assert.strictEqual(b.getAttribute('aria-expanded'), 'false');
       assert.ok(/Rig-up/.test(text(b)), 'label');
       const acts = Array.from(tb.querySelectorAll('[data-act]')).map((x) => x.getAttribute('data-act'));
-      assert.strictEqual(acts.indexOf('rigmenu'), acts.indexOf('scen') + 1, 'right after Scenarios: ' + acts.join(','));
-      assert.ok(acts.indexOf('rigmenu') < acts.indexOf('viewmenu'), 'before View');
+      assert.deepStrictEqual(acts.filter((x) => /^(play|resetmenu|rigmenu|scen|viewmenu|max|esd)$/.test(x)), ['play', 'resetmenu', 'rigmenu', 'scen', 'viewmenu', 'max', 'esd'], 'order of the bar: ' + acts.join(','));
       const m = openRigMenu(app);
       assert.strictEqual(m.getAttribute('role'), 'menu');
       assert.strictEqual(b.getAttribute('aria-expanded'), 'true', 'expanded while open');
@@ -88,11 +89,11 @@ module.exports = [
       items.forEach((it) => {
         const r = menuRow(app, it.key);
         assert.strictEqual(r.getAttribute('role'), 'menuitemcheckbox', it.key + ' role');
-        assert.ok(text(r.querySelector('.tg')) === it.tag && text(r.querySelector('.nm')).indexOf(it.name.replace(' (steam exchanger)', '')) === 0, it.key + ' tag + name: ' + text(r));
+        assert.ok(text(r.querySelector('span')).replace(/^✓ /, '').indexOf(it.tag + ' ' + it.name.replace(/ \(.*$/, '')) === 0, it.key + ' tag + name: ' + text(r));
         assert.strictEqual(r.getAttribute('aria-checked'), cardSw(app, it.key).getAttribute('aria-checked'), it.key + ' switch state = card');
-        assert.strictEqual(r.disabled, cardSw(app, it.key).disabled, it.key + ' disabled = card');
-        assert.strictEqual(!!r.querySelector('em') && /optional/i.test(text(r.querySelector('em'))), !!it.optional, it.key + ' optional mark');
-        if (it.locked) assert.ok(r.disabled && text(r.querySelector('small')) === (it.why || 'Required') && text(r.querySelector('small')).length > 3, it.key + ' locked with its reason: ' + text(r.querySelector('small')));
+        assert.strictEqual(K.off(r), cardSw(app, it.key).disabled, it.key + ' greyed = card');
+        assert.strictEqual(r.classList.contains('opt'), !!it.optional, it.key + ' optional mark');
+        if (it.locked) assert.ok(K.off(r) && text(r.querySelector('small')) === (it.why || 'Required') && text(r.querySelector('small')).length > 3, it.key + ' locked with its reason: ' + text(r.querySelector('small')));
       });
       ['desander', 'heaterChoke', 'surge2'].forEach((k) => assert.strictEqual(menuRow(app, k).getAttribute('aria-checked'), 'false', k + ' out by default'));
       assert.ok(m.querySelector('[data-act="rigall"]'), 'Restore full rig-up item');
@@ -109,7 +110,7 @@ module.exports = [
     }
   },
   {
-    name: 'WTSTBR Rig-up menu keyboard: focus moves to the first enabled row, Arrow keys rove over enabled rows only (locked ones skipped)',
+    name: 'WTSTBR Rig-up menu keyboard: focus moves to the first row, Arrow keys rove over all rows; a locked row can be reached and says why, but does nothing',
     wp: WP, integration: true,
     run(app, assert) {
       openWts(app);
@@ -118,9 +119,13 @@ module.exports = [
       assert.strictEqual(app.document.activeElement, b, 'button focused');
       app.click(b); app.flush(10);
       const m = menuEl(app);
-      const enabled = Array.from(m.querySelectorAll('button')).filter((x) => !x.disabled);
-      assert.strictEqual(app.document.activeElement, enabled[0], 'first enabled row focused: ' + (app.document.activeElement && app.document.activeElement.getAttribute('data-v')));
-      assert.ok(enabled.every((x) => ['esd', 'choke'].indexOf(x.getAttribute('data-v')) < 0), 'locked rows are not in the rove');
+      const enabled = Array.from(m.querySelectorAll('button'));
+      assert.strictEqual(app.document.activeElement, enabled[0], 'first row focused: ' + (app.document.activeElement && app.document.activeElement.getAttribute('data-v')));
+      const esd = menuRow(app, 'esd'), before = J(app.win.WTS_live.getSim().getRigup());
+      assert.ok(K.off(esd) && text(esd.querySelector('small')).length > 3, 'a locked row says why');
+      app.click(esd); app.flush(20);
+      assert.deepStrictEqual(J(app.win.WTS_live.getSim().getRigup()), before, 'and changes nothing');
+      assert.ok(menuRow(app, 'esd'), 'the menu stays open');
       app.key(app.document.activeElement, 'ArrowDown'); app.flush(5);
       assert.strictEqual(app.document.activeElement, enabled[1], 'ArrowDown → next row');
       app.key(app.document.activeElement, 'ArrowUp'); app.key(app.document.activeElement, 'ArrowUp'); app.flush(5);
@@ -144,7 +149,7 @@ module.exports = [
       assert.strictEqual(cardSw(app, 'surge2').getAttribute('aria-checked'), 'true', 'card switch follows');
       const savedMenu = app.win.localStorage.getItem('wts_sim_rigup');
       assert.ok(savedMenu && JSON.parse(savedMenu).surge2 === true, 'saved in wts_sim_rigup: ' + savedMenu);
-      assert.ok(/T-202/.test(text(app.el('wtsl_toast'))), 'rig-up toast: ' + text(app.el('wtsl_toast')));
+      assert.ok(/T-202/.test(K.said(app)), 'said over the picture: ' + K.said(app));
       // the same change from the card in a second session gives the same request and the same saved key
       const app2 = ctx.loadApp({});
       try {
@@ -173,10 +178,10 @@ module.exports = [
       assert.strictEqual(live.getState().rigup.separator, false);
       openRigMenu(app);
       const all = menuEl(app).querySelector('[data-act="rigall"]');
-      assert.ok(all && !all.disabled, 'Restore full rig-up enabled');
+      assert.ok(all && !K.off(all), 'Restore full rig-up enabled');
       app.click(all); app.flush(50);
       assert.strictEqual(live.getState().rigup.separator, true, 'full rig-up restored');
-      assert.ok(menuEl(app).querySelector('[data-act="rigall"]').disabled, 'disabled at the full rig-up');
+      assert.ok(K.off(menuEl(app).querySelector('[data-act="rigall"]')), 'greyed at the full rig-up');
       noErr(app, assert);
     }
   },
@@ -188,7 +193,7 @@ module.exports = [
       live.setRigup(app.toWin({ heater: false })); app.flush(50);
       openRigMenu(app);
       const r = menuRow(app, 'heaterChoke'), c = cardSw(app, 'heaterChoke');
-      assert.strictEqual(r.disabled, c.disabled, 'same rule as the card');
+      assert.strictEqual(K.off(r), c.disabled, 'same rule as the card');
       if (c.disabled) assert.strictEqual(text(r.querySelector('small')), c.getAttribute('title'), 'reason shown: ' + text(r.querySelector('small')));
       live.setRigup(app.toWin({ heater: true })); app.flush(50);
       // refused removal (stub snapshot with rigup.refused, as wts-equipment-views)
@@ -200,7 +205,7 @@ module.exports = [
         app.flush(600);
         openRigMenu(app);
         const r2 = menuRow(app, 'surge2');
-        assert.ok(r2.disabled, 'T-202 row disabled while the removal is refused');
+        assert.ok(K.off(r2), 'T-202 row greyed while the removal is refused');
         assert.strictEqual(text(r2.querySelector('small')), X.RIG_NOTES.surge2OnlyRouteRefused, 'refusal reason in the row');
         assert.strictEqual(r2.getAttribute('title'), cardSw(app, 'surge2').getAttribute('title'), 'same tooltip as the card');
       } finally { I.useSim(real); }
@@ -223,7 +228,7 @@ module.exports = [
         openRigMenu(app);
         app.click(menuRow(app, 'surge2')); app.flush(50);
         assert.deepStrictEqual(calls, [{ surge2: true }], 'setRigup called once with the switch request');
-        assert.ok(/Rig-up change refused — T-202 is the only open route/.test(text(app.el('wtsl_toast'))), 'refusal toast: ' + text(app.el('wtsl_toast')));
+        assert.ok(/Rig-up change refused — T-202 is the only open route/.test(K.refused(app)), 'refusal: ' + K.refused(app));
         // the card switch goes through the same handler
         refused = '';
         app.click(cardSw(app, 'gauge')); app.flush(50);
@@ -233,17 +238,19 @@ module.exports = [
     }
   },
   {
-    name: 'WTSTBR the overflow (More) menu lists the rig-up rows too and toggles through the same handler',
+    name: 'WTSTBR with no room in the bar Rig-up stands in More ▾ and opens the same menu, with the same rows',
     wp: WP, integration: true,
     run(app, assert) {
       const live = openWts(app);
-      const more = app.el('wtsl_tb').querySelector('[data-act="more"]');
-      app.click(more); app.flush(10);
-      const m = menuEl(app);
-      assert.ok(m && /Rig-up/.test(text(m)) && menuRow(app, 'surge2'), 'rig-up rows in the overflow menu');
+      const w = rigBtn(app).parentNode, more = app.document.createElement('button');
+      assert.ok(w.hasAttribute('data-more'), 'may go into More');
+      more.className = 'wts-b wts-more'; app.el('wtsl_tb').appendChild(more); w.classList.add('is-in-more');       // as the kit does when the bar is too narrow (no widths here)
+      const r = app.win.WTS_ui.more(more).filter((x) => x.label === 'Rig-up')[0];
+      assert.ok(r && r.hint === '▸', 'one row Rig-up ▸');
+      r.run(); app.flush(20);
       app.click(menuRow(app, 'surge2')); app.flush(50);
-      assert.strictEqual(live.getState().rigup.surge2, true, 'T-202 in from the overflow menu');
-      assert.strictEqual(menuRow(app, 'surge2').getAttribute('aria-checked'), 'true', 'overflow menu re-rendered');
+      assert.strictEqual(live.getState().rigup.surge2, true, 'T-202 in');
+      assert.strictEqual(menuRow(app, 'surge2').getAttribute('aria-checked'), 'true', 'menu open, row follows');
       noErr(app, assert);
     }
   },
@@ -311,8 +318,7 @@ module.exports = [
       const live = openWts(app);
       const leg = app.el('wts_ckLeg'), bf = app.el('wts_beanFix'), ba = app.el('wts_bean');
       assert.ok(leg && bf && ba, 'host CK-101 inputs on the page');
-      const m2 = app.el('wtsl_tb').querySelector('[data-act="mode2d"]');
-      if (m2) app.click(m2);
+      K.pic(app, '2d');
       const cv = app.el('wts_viz').querySelector('canvas');
       const labels = () => app.canvasTexts(cv).filter((t) => /64"/.test(t));
       // the recording canvas log is cumulative: clear it after each change so only the frames drawn since then are read
@@ -563,25 +569,19 @@ module.exports = [
   {
     // review (live 3): a menu taller than the space below its toolbar button stays below it (max-height = the space left, it
     // scrolls) instead of flipping over the toolbar; an open menu puts the toast stack under it
-    name: 'WTSTBR Rig-up menu placement: stays below its button with max-height = the space left; toasts go under an open menu',
+    name: 'WTSTBR Rig-up menu hangs on its button; refusals on the picture go under an open menu',
     wp: WP, integration: true,
     run(app, assert) {
       openWts(app); app.flush(200);
-      const btn = rigBtn(app);
-      const viz = btn.closest('.wtsl-viz');
-      assert.ok(viz, 'viz element');
-      viz.getBoundingClientRect = () => ({ left: 0, top: 0, width: 965, height: 460, right: 965, bottom: 460 });
-      btn.getBoundingClientRect = () => ({ left: 614, top: 12, width: 50, height: 32, right: 664, bottom: 44 });
       const m = openRigMenu(app);
-      assert.strictEqual(m.parentNode, viz, 'menu in the viz');
-      assert.strictEqual(m.style.top, '50px', 'menu stays below its button (top ' + m.style.top + ')');
-      assert.strictEqual(m.style.maxHeight, '402px', 'max-height = the space left below the button (' + m.style.maxHeight + ')');
-      assert.ok(m.offsetHeight <= 402, 'menu height within the space left');
-      assert.ok(viz.hasAttribute('data-menu'), 'viz marks the open menu');
+      assert.strictEqual(m.parentNode, rigBtn(app).parentNode, 'the menu hangs on its button');
+      assert.ok(m.classList.contains('wts-p'), 'a menu of the kit (its height and place: ui-menu tests)');
       const css = Array.from(app.document.querySelectorAll('style')).map((x) => x.textContent).join('\n');
-      assert.ok(/\.wtsl-viz\[data-menu\] \.wtsl-toasts\{z-index:19\}/.test(css) && /\.wtsl-menu,\.wtsl-pop\{position:absolute;z-index:20/.test(css), 'toasts (z 19) under an open menu (z 20)');
-      app.click(btn); app.flush(20);
-      assert.ok(!menuEl(app) && !viz.hasAttribute('data-menu'), 'closed: toasts back on top');
+      const z = (re) => +(re.exec(css) || [0, 0])[1];
+      const zt = z(/\.wtsl-toasts\{[^}]*z-index:(\d+)/), zm = z(/\.wts-p\{[^}]*z-index:(\d+)/);
+      assert.ok(zt > 0 && zm > zt, 'refusals (z ' + zt + ') under an open menu (z ' + zm + ')');
+      app.click(rigBtn(app)); app.flush(20);
+      assert.ok(!menuEl(app), 'closed');
       noErr(app, assert);
     }
   },
@@ -608,9 +608,8 @@ module.exports = [
       };
       check('choke', ['In service', 'Bean']);
       check('surge', ['Line-up', 'T-201A', 'T-201B']);
-      const b = rigBtn(app), sp = b.querySelector('span');
-      assert.ok(sp && text(sp) === 'Rig-up' && !sp.classList.contains('wtsl-txt-md'), 'Rig-up text not hidden at md');
-      assert.ok(b.classList.contains('wtsl-hide-sm'), 'the button is hidden at sm (More carries Rig-up)');
+      const b = rigBtn(app);
+      assert.ok(text(b) === 'Rig-up ▾' && !b.hasAttribute('data-brief'), 'the word stays; with no room the whole menu goes into More');
       noErr(app, assert);
     }
   },
@@ -627,7 +626,7 @@ module.exports = [
       assert.ok(!/route/.test(text(menuRow(app, 'surge2'))), 'T-202 out: no route in its row');
       app.click(menuRow(app, 'surge2')); app.flush(50);
       assert.strictEqual(live.getState().rigup.surge2, true, 'T-202 in');
-      const tst = app.el('wtsl_toast');
+      const tst = app.el('wtsl_msg');
       // release 4.1: the two-compartment T-202 (A fills first, B on LCV-202); one compartment keeps the v3.4.1 text
       const g2 = live.getState().surge2.compartments === 2 ? 'T-202 in (standby, XV-202A/B shut — A fills first, B on LCV-202): set Route to T-202 or Both on its card'
         : 'T-202 in (standby, XV-202 shut): set Route to T-202 or Both on its card';
@@ -644,7 +643,7 @@ module.exports = [
       assert.ok(!Array.from(tst.querySelectorAll('button')).some((b) => text(b) === 'Open T-202'), 'that toast closed');
       // a later rig-up change (not T-202 entering) keeps the plain rig-up toast
       app.click(cardSw(app, 'heater')); app.flush(50);
-      const last = tst.lastElementChild;
+      const last = tst;
       assert.ok(last && !/standby/.test(text(last)), 'other change: plain toast ' + text(last));
       noErr(app, assert);
     }
@@ -656,6 +655,7 @@ module.exports = [
     wp: WP, integration: true,
     async run(app, assert) {
       fake3d(app);                                            // the live view mounts 3D in the harness
+      require('./_harness.js').classicPictures(app);
       app.click(app.find('.nav-btn[data-p="wts"]')); await app.flushAsync(500);
       const leg = app.el('wts_ckLeg') || hostInput(app, 'wts_ckLeg', 'adj');
       if (leg.tagName === 'SELECT' && !leg.querySelector('option')) ['adj', 'fixed'].forEach((v) => { const o = app.document.createElement('option'); o.value = v; o.textContent = v; leg.appendChild(o); });
@@ -663,11 +663,11 @@ module.exports = [
       hostInput(app, 'wts_beanFix', 24); hostInput(app, 'wts_bean', 32);
       const D = ctlOf(app)._debug;
       assert.strictEqual(D.loop().mode, '3d', '3D mounted (fake)');
-      const gasCell = app.el('wtsl_hud').querySelector('[data-h="rG"]').closest('.wtsl-hi');
-      assert.strictEqual(gasCell.getAttribute('title'), 'separator gas meter (smoothed); the choke rate is on the CK-101 card', 'HUD gas title');
+      app.flush(300);
+      assert.ok(/^(Gas meter, average of 10 min|The meter averages 10 min; behind the arrow the gas now)$/.test(K.h(app, 'rG').closest('.wts-now').getAttribute('title')), 'gas reading says what it is');
       D.openCard('choke'); app.flush(300);
-      const card = app.el('wtsl_card'), tst = app.el('wtsl_toast');
-      const lastT = () => text(tst.lastElementChild);
+      const card = app.el('wtsl_card');
+      const lastT = () => K.said(app);
       app.click(card.querySelector('[data-act="bean"][data-v="4"]')); app.flush(50);
       assert.strictEqual(lastT(), 'CK-101 adjustable bean 36/64″ — metered rates settle over a few minutes', 'bean toast');
       app.click(card.querySelector('[data-act="beanFix"][data-v="2"]')); app.flush(50);
@@ -677,7 +677,7 @@ module.exports = [
       app.flush(400);
       const hint = () => app.el('wtsl_card').querySelector('[data-k="ckleg-hint"]');
       assert.ok(hint() && text(hint()) === 'or tap a leg in the 3D view', '3D: hint under In service');
-      app.click(app.el('wtsl_tb').querySelector('[data-act="mode2d"]')); await app.flushAsync(800);
+      K.pic(app, '2d'); await app.flushAsync(800);
       assert.strictEqual(D.loop().mode, '2d', '2D now');
       D.openCard('choke'); app.flush(400);
       assert.ok(!hint(), '2D: no hint');

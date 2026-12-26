@@ -14,7 +14,7 @@
   var HAS = !!(D && D.body && typeof D.addEventListener === 'function' && typeof D.querySelector === 'function');
   function $(id) { return D && D.getElementById ? D.getElementById(id) : null; }
   function q(s, r) { return (r || D).querySelector(s); }
-  function vis(e) { return !!(e && e.isConnected !== false && e.getClientRects && e.getClientRects().length); }
+  function vis(e) { return !!(e && e.isConnected !== false && e.getClientRects && e.getClientRects().length && !e.closest('.wts-pane-off')); }      // a closed tab of a module keeps its width
   function txt(e) { return String((e && e.textContent) || '').replace(/\s+/g, ' ').trim(); }
   function arr(v) { return Array.isArray(v) ? v : v == null || v === '' ? [] : [v]; }
   function low(s) { return String(s || '').toLowerCase(); }
@@ -62,7 +62,7 @@
     if (!HAS) return out;
     out.at = root ? [].filter.call(root.querySelectorAll('[role=tab][aria-selected=true],[aria-current=step]'), vis).map(function (x) { return x.id || txt(x); }).join('|') : '';
     var dl = [].filter.call(D.querySelectorAll('[role=dialog][data-help],dialog[data-help],.wts-p[data-help]'), vis).pop();
-    if (dl) { out.over = dl; k = full(r, dl.getAttribute('data-help')); if (good(k)) { out.key = k; return out; } }
+    if (dl) { out.over = dl; k = full(r, dl.getAttribute('data-help')); if (good(k)) { out.key = k; if (last && last.id && dl.contains(last) && /^(INPUT|SELECT|TEXTAREA)$/.test(last.tagName)) out.field = last.id; return out; } }
     for (i = 0; i < OVER.length; i++) {
       e = [].filter.call(D.querySelectorAll(OVER[i][0]), vis)[0]; if (!e) continue;
       out.over = e; a = OVER[i][1].split('~'); if (a[0]) out.key = a[0]; if (a[1]) out.lit = a[1];
@@ -217,7 +217,7 @@
     if (g && g.style) { var p = on && sheet && !lies ? box.offsetHeight + 'px' : ''; g.style.paddingBottom = p; g.style.scrollPaddingBottom = p; }
   }
   var held = false;
-  function home(dl) { var m = q('.main'); if (m && m.parentNode) m.parentNode.insertBefore(box, m.nextSibling); else D.body.appendChild(box); try { dl.close(); } catch (x) { /* not modal */ } dl.remove(); }
+  function home(dl) { var m = q('.main'), n = m && m.nextSibling; if (m && m.parentNode) m.parentNode.insertBefore(box, n === box ? box.nextSibling : n); else D.body.appendChild(box); try { dl.close(); } catch (x) { /* not modal */ } dl.remove(); }
   function sync() { var b = $('pgHelpBtn'); if (b) { b.setAttribute('aria-expanded', on ? 'true' : 'false'); b.setAttribute('aria-controls', 'help_dock'); } }
   function fit() { if (G.WTS_ui && G.WTS_ui.refit) G.WTS_ui.refit(); else if (G.dispatchEvent && G.Event) G.dispatchEvent(new G.Event('resize')); }
 

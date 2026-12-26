@@ -23,6 +23,8 @@
 //          (goldens) and a missing Flowline module falls back with a warning
 'use strict';
 
+const K = require('./_wts-frame');
+
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -91,7 +93,7 @@ module.exports = [
     }
   },
   {
-    name: 'F48-2 HUD: the speed chip reads "×600 → ×240" with a reason in its title while the run falls behind; the clock pop-up lists the achieved speed',
+    name: 'F48-2 status line: "×600, runs ×240" with a reason in its title while the run falls behind; the box of the clock lists the achieved speed',
     wp: WP,
     integration: true,
     timeoutMs: 180000,
@@ -103,8 +105,8 @@ module.exports = [
       const lg = app.win.WTS_live.speedLagOf(sim.getState());
       assert.ok(lg && lg.ach === 240, 'speedLagOf → ×240: ' + JSON.stringify(lg));
       app.flush(300);
-      const chip = app.el('wtsl_tb').querySelector('[data-act="speedcycle"]');
-      assert.ok(/×600 → ×240/.test(text(chip)), 'chip text: ' + text(chip));
+      const chip = K.h(app, 'spd');
+      assert.strictEqual(text(chip), '×600, runs ×240');
       assert.ok(/cannot keep up with ×600/.test(chip.getAttribute('title') || ''), 'chip title: ' + chip.getAttribute('title'));
       assert.ok(chip.classList.contains('wtsl-lag'), 'chip marked');
       // the clock pop-up lists the achieved speed
@@ -114,7 +116,7 @@ module.exports = [
       // a fresh window at a speed the device keeps up with clears it
       sim.setSpeed(10);
       app.flush(300);
-      assert.ok(!/→/.test(text(chip)), 'chip after the speed change: ' + text(chip));
+      assert.strictEqual(text(chip), '×10', 'after the speed change');
       assert.ok(!chip.classList.contains('wtsl-lag'), 'mark cleared');
     }
   },
@@ -132,8 +134,7 @@ module.exports = [
       const h = J(sim.getState().health);
       assert.ok(h.speedLag === true && Math.abs(h.achievedSpeed - 240) < 1, 'achieved ×' + h.achievedSpeed + ' (×240 by hand: 0.1 s of 0.25 s × 600)');
       assert.ok(h.clampSimSec > 0, 'clamped time counted: ' + h.clampSimSec);
-      const chip = app.el('wtsl_tb').querySelector('[data-act="speedcycle"]');
-      assert.ok(/×600 → ×240/.test(text(chip)), 'chip: ' + text(chip));
+      assert.strictEqual(text(K.h(app, 'spd')), '×600, runs ×240');
     }
   },
   {
@@ -230,7 +231,7 @@ module.exports = [
     }
   },
   {
-    name: 'F48-6 Design vs live: rows against the rig-aware design point, Δ % by hand; the pop-up and WTS_state.sim.designVsLive',
+    name: 'F48-6 Design vs live: rows against the rig-aware design point, Δ % by hand; the table on Steady results and WTS_state.sim.designVsLive',
     wp: WP,
     integration: true,
     timeoutMs: 240000,
@@ -260,17 +261,15 @@ module.exports = [
       const b = app.find('.wtsl-pop [data-act="tile"][data-v="design"]');
       assert.ok(b, 'Design vs live button in the rates pop-up');
       app.click(b); app.flush(300);
-      const pt = text(app.find('.wtsl-pop'));
-      assert.ok(/Design vs live · full rig-up/.test(pt) && /Separator P/.test(pt) && /BS&W/.test(pt), 'pop-up: ' + pt.slice(0, 300));
-      // 4.8 review: the desktop HUD pressure / rate groups (md / lg widths, no tiles) open the same pop-ups
-      ['press', 'rates'].forEach((g) => {
-        const hg = app.find('.wtsl-hgrid [data-act="tile"][data-v="' + g + '"]');
-        assert.ok(hg && hg.classList.contains('wtsl-hg') && hg.getAttribute('role') === 'button', 'HUD group ' + g + ' is a button');
-      });
-      app.click(app.find('.wtsl-hgrid [data-act="tile"][data-v="press"]')); app.flush(50);
-      assert.ok(app.find('.wtsl-pop [data-act="tile"][data-v="design"]'), 'Design vs live button from the HUD pressure group');
-      app.click(app.find('.wtsl-pop [data-act="tile"][data-v="design"]')); app.flush(300);
-      assert.ok(/Design vs live · full rig-up/.test(text(app.find('.wtsl-pop'))), 'table from the HUD group');
+      const F = app.el('wts_live').__frame, dt = () => text(app.el('wts_dvl'));
+      assert.deepStrictEqual([F.panes.id(), F.sub.id()], ['results', 'dvl'], 'Steady results opens at Design vs live');
+      assert.ok(!app.find('.wtsl-pop') && /Design: full rig-up/.test(dt()) && /Separator P/.test(dt()) && /BS&W/.test(dt()), 'table: ' + dt().slice(0, 300));
+      // the readings of the strip open the same boxes, and View ▾ goes there straight
+      F.panes.open('live'); app.flush(50);
+      app.click(app.find('#wts_strip [data-act="tile"][data-v="press"]')); app.flush(50);
+      assert.ok(app.find('.wtsl-pop [data-act="tile"][data-v="design"]'), 'Design vs live from the pressures');
+      K.open(app, 'view'); app.click(K.row(app, 'view', 'dvl')); app.flush(300);
+      assert.strictEqual(F.panes.id(), 'results', 'View ▾ Design vs live');
       app.flush(5600);
       const sm = app.win.WTS_state.sim;
       assert.ok(sm && sm.designVsLive && sm.designVsLive.rows.length === 9 && sm.designVsLive.basis === 'full rig-up', 'summary ' + JSON.stringify(sm && sm.designVsLive && sm.designVsLive.basis));

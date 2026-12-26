@@ -66,5 +66,20 @@ module.exports = [
       const tip = () => s.el.querySelectorAll('.cad-tip text').map((e) => e.textContent), over = (id) => { const f = s.el.querySelectorAll('[data-wsv]').find((e) => e.getAttribute('data-wsv') === 'flag:' + id), e = new W.Event('pointermove', { bubbles: true }); Object.assign(e, { clientX: 1, clientY: 1, pointerId: 2, pointerType: 'mouse' }); f.dispatchEvent(e); };
       s.h.view('overview'); s.run(40); app.flush(200); over('separator'); s.run(2); assert.strictEqual(tip().length, 0, 'not at once'); s.run(12); const t = tip(); assert.ok(t.indexOf('Pressure set point') === 0 && t.indexOf('Residence time') >= 0 && t.indexOf('Pressure') < 0 && t.length === 26 && /^\d+ more with a click$/.test(t[24]), t.join()); const e = new W.Event('pointerleave', {}); s.el.querySelector('.wsv').dispatchEvent(e); s.run(2); assert.strictEqual(tip().length, 0); s.h.dispose();
     }
-  }
+  },
+  {
+    name: 'CAM9 Fit and Overview show the whole spread also in a box that is higher than wide, and zooming out goes at least that far; a tablet opens so, a phone opens on the separator and says what lies outside', wp: WP, opts: { fromSources: true },
+    async run(app, assert) {
+      for (const [W, H, phone] of [[786, 750, false], [364, 400, true]]) {
+        const s = await start(app, 'R01', {}, { size: [W, H] }), h = s.h, L = app.win.WTS_simView.def('cad').lib, P = () => h.peek(); s.run(40);
+        // an item is in sight when the middle of its place is inside the box
+        const out = () => ['wellhead', 'esd', 'choke', 'heater', 'separator', 'surge', 'gauge', 'pump', 'flare'].filter((id) => { const q = L.PLACE[id], p = P(), m = L.project(p.cam, p.w, p.h, app.toWin([0, 1, 2].map((k) => (q[0][k] + q[1][k]) / 2))); return m.x < 0 || m.x > W || m.y < 0 || m.y > H; });
+        const words = () => Array.from(s.el.querySelectorAll('.cad-say text')).map((t) => t.textContent).filter((t) => /^Outside/.test(t)).join();
+        const a = out(), s0 = P().cam.s; if (phone) { assert.ok(a.length >= 3, 'the start view of a phone: ' + a); assert.match(words(), /^Outside: WH-101, SDV-101/); } else { assert.deepStrictEqual(a, [], 'a tablet opens on the whole spread'); assert.strictEqual(words(), ''); }
+        assert.ok(h.fit()); s.run(60); assert.deepStrictEqual(out(), [], W + ': Fit'); assert.strictEqual(words(), ''); const s1 = P().cam.s; assert.ok(!phone || s1 < 0.8 * s0);
+        h.view('separator'); s.run(60); for (let i = 0; i < 18; i++) h.zoomBy(0.8); s.run(20); assert.ok(P().cam.s <= s1 * 1.0001, 'zoomed out: ' + P().cam.s + ' against ' + s1); h.view('overview'); s.run(60); assert.deepStrictEqual(out(), [], 'Overview');
+        s.set(W - 20, H - 20); h.resize(); s.run(30); assert.deepStrictEqual(out(), [], 'and it stays so when the box changes'); h.dispose();
+      }
+    }
+  },
 ];
