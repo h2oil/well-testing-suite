@@ -2599,6 +2599,7 @@
 
         body.innerHTML = '<div id="wts_hydrate_root">' + cjLink + instr + segGrid + systemCard + summaryCard + marks + '</div>';
         _autoFill = [true, true, true, true];
+        _frame(_byId('wts_hydrate_root'));
 
         var goCj = _byId('wts_hydrate_gocj');
         if (goCj) {
@@ -2635,6 +2636,7 @@
         var root = _byId('wts_hydrate_root');
         if (root && typeof root.addEventListener === 'function') {
             var onEdit = function (e) {
+                if (KIT && e && e.type === 'input' && (e.isTrusted || typeof e.inputType === 'string')) return;      // 6.6: one calculation per finished entry
                 var id = (e && e.target && e.target.id) || '';
                 var m = /^wts_hydrate_inj_(\d)$/.exec(id);
                 if (m) { _autoFill[+m[1]] = false; _runHydrateUI({ fill: false }); return; }
@@ -2653,7 +2655,115 @@
         }
 
         // Auto-run once so the cards aren't blank.
-        try { _runHydrateUI(); } catch (e) {}
+        try { if (KIT && G.WTS_units && G.WTS_units.runCanonical) G.WTS_units.runCanonical(function () { _runHydrateUI(); }); else _runHydrateUI(); } catch (e) {}      // with the frame the units are on the fields already
+    }
+
+    // ── the form of the page (6.6: WTS_pageKit, docs/UI-PLAN.md 5.2): the driving values on top, one row per point with what goes in and what comes out.
+    // The fields and the result boxes of the four cards are moved into the rows; the table of the summary stays, closed, for the report.
+    var KIT = null, SHORT = ['Wellhead → choke', 'Choke → heater', 'Heater → separator', 'Separator BPV'];
+    var HY_CSS = '.main[data-w=s] #wts_hydrate_root .wts-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.hy-ups{position:absolute;width:0;height:0;overflow:hidden;visibility:hidden}.hy-row input[type=number]{-moz-appearance:textfield;appearance:textfield}.hy-row input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}.hy-tab{padding:8px 12px}.hy-row{display:grid;grid-template-columns:minmax(104px,1.2fr) 74px 64px 64px 58px minmax(114px,1.3fr) 38px 78px 108px 60px minmax(106px,1.2fr);gap:0 8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--border);font-size:12.5px;font-variant-numeric:tabular-nums}.hy-row:last-of-type{border-bottom:0}' +
+        '.hy-h{font-size:11px;line-height:1.25;font-weight:600;color:var(--text2);align-items:end}.hy-h small{display:block;font-size:11px;font-weight:400;color:var(--text2)}.hy-n{font-weight:600}.hy-n small{display:block;font-size:11px;font-weight:400;color:var(--text2)}.hy-row .fg-item{display:block;margin:0;min-width:0}.hy-row .fg-item>.wts-u,.hy-row .fg-item>.wts-u0{display:none}.hy-row .fg-item input{width:100%;height:28px;padding:2px 6px;font-size:13px;box-sizing:border-box}.hy-row .fg-item input::placeholder{font-size:11px}' +
+        '.hy-row [id^=hy_riskBadge],.hy-row [id^=hy_status]{margin:0!important;padding:3px 6px!important;line-height:1.25;border-radius:4px;text-align:left!important}.hy-set{display:flex;gap:4px;align-items:center}.hy-set .fg-item{flex:1}.hy-set .wts-b{flex:none;width:28px;height:28px;min-height:0;padding:0;justify-content:center}.hy-l{font-size:12.5px;line-height:1.4;padding:1px 0 3px;color:var(--text2)}' +
+        '@media (pointer:coarse){.hy-row .fg-item input{height:36px;font-size:16px;padding:2px 4px}.hy-set .wts-b{width:36px;height:36px}}' +
+        '.main:is([data-w=m],[data-w=s]) .hy-h{display:none}.main:is([data-w=m],[data-w=s]) .hy-row{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px 10px;align-items:end;border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin:0 0 8px}.main:is([data-w=m],[data-w=s]) .hy-row>.hy-n{grid-column:1/-1}.main:is([data-w=m],[data-w=s]) .hy-row>[data-l]::before{content:attr(data-l);display:block;font-size:11px;line-height:14px;font-weight:400;color:var(--text2)}.main:is([data-w=m],[data-w=s]) .hy-row>.hy-e{display:none}.main:is([data-w=m],[data-w=s]) .hy-row>.hy-set{flex-wrap:wrap}.main:is([data-w=m],[data-w=s]) .hy-row>.hy-set::before{flex:1 1 100%;margin-bottom:-4px}.main:is([data-w=m],[data-w=s]) .hy-row>.hy-w{grid-column:span 2}' +
+        '.main[data-w=s] .hy-set>.fg-item{min-width:80px}.main[data-w=s] .hy-row{grid-template-columns:repeat(3,minmax(0,1fr))}.main:is([data-w=m],[data-w=s]) .hy-row>:is(.hy-w,.hy-set){grid-column:span 2}.main[data-w=s] .hy-set>.wts-b{width:auto;padding:0 8px}.main[data-w=m] #wts_hydrate_root .wts-strip{grid-template-columns:1.35fr 1.1fr .85fr .85fr 1fr}.main[data-w=s] .hy-set>.wts-b::after{content:"\\00a0recommended";font-size:11.5px}.main:is([data-w=m],[data-w=s]) .hy-row>[data-hy^=wt]{display:none}.main:is([data-w=m],[data-w=s]) .hy-row>[data-hy^=rec]::after{content:attr(data-wt);display:block;font-size:11px;color:var(--text2)}';
+    var HY_NAMES = { P: 'pressure', T: 'temperature' };
+    function _rule(e) {
+        if (String(e.value).trim() === '' && !(e.validity && e.validity.badInput) && /^(hy_|wts_hydrate_inj_)/.test(e.id)) return ['', -Infinity, Infinity, '', { blank: true }];      // emptied: _refill, or no target
+        var m = /^hy_(up|dn)_([PT])_(\d)$/.exec(e.id), S = { wts_hydrate_q: 'Gas rate', wts_hydrate_qw: 'Free-water rate', wts_hydrate_safety: 'Safety margin' };
+        if (m) return [(m[1] === 'up' ? 'Inflow at the wellhead' : SHORT[+m[3]]) + ': ' + HY_NAMES[m[2]], m[2] === 'P' ? 0 : -459.67, Infinity]; if (/^wts_hydrate_inj_/.test(e.id)) return ['Injection rate', 0, Infinity, 'cc/min'];
+        return S[e.id] ? [S[e.id], 0, Infinity] : e.id === 'wts_hydrate_sg' ? ['Gas SG', 0, Infinity, '', { above: true }] : null;
+    }
+    // An emptied field gets back at once what the calculation takes for it: the typical value of the point, or the recommended rate
+    function _refill(e) {
+        var t = e.target, m, s, v; if (!t || t.type !== 'number' || !(e.isTrusted || (e.detail && e.detail.user)) || String(t.value).trim() !== '' || (t.validity && t.validity.badInput)) return;
+        if ((m = /^wts_hydrate_inj_(\d)$/.exec(t.id))) { e.stopImmediatePropagation(); _byId('wts_hydrate_set_' + m[1]).click(); s = 'Emptied: the recommended rate stands here again'; }
+        else if ((m = /^hy_(up|dn)_([PT])_(\d)$/.exec(t.id))) { e.stopImmediatePropagation(); v = DEFAULT_NODES[+m[3]][m[2] + '_' + m[1]]; if (!(G.WTS_units && G.WTS_units.applyCanonical && G.WTS_units.applyCanonical(t, v) !== null)) t.value = v; s = 'Emptied: the typical value stands here again'; }
+        if (s && m[2]) t.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { user: true } }));      // a finished entry like any other: the kit knows it as the value before the next one
+        if (s && G.WTS_units && G.WTS_units.entryNote) G.WTS_units.entryNote(t, s);
+    }
+    // Rates set to the recommended ones: said, and Undo brings the typed ones back (6.6)
+    function _recommended(set, row) {
+        var K = G.WTS_perfkit, ui = G.WTS_ui, ids = [0, 1, 2, 3].map(function (i) { return 'wts_hydrate_inj_' + i; }), was = K.vals(ids), auto = _autoFill.slice(), now, n = 0; set(); now = K.vals(ids);
+        ids.forEach(function (i) { if (Math.abs((parseFloat(was[i]) || 0) - (parseFloat(now[i]) || 0)) > 0.051) n++; }); if (!n) { ui.done(row ? row + ': the recommended rate stands there already' : 'The recommended rates stand there already'); return; }
+        ui.done(row ? row + ': set to the recommended rate' : n + (n === 1 ? ' rate' : ' rates') + ' set to recommended', { undo: function () { if (!_byId(ids[0])) return; K.put(was); _autoFill = auto; G.WTS_units.runCanonical(function () { _runHydrateUI({ fill: false }); }); } });
+    }
+    function _rate(v) { return (G.WTS_fmtNum ? G.WTS_fmtNum(v, v >= 100 ? 0 : 1, v >= 100 ? 0 : 1) : _fmt(v, 1)) + ' cc/min'; }
+    function _el(cls, html) { var d = document.createElement('div'); d.className = cls; if (html != null) d.innerHTML = html; return d; }
+    function _pl() { var U = G.WTS_units; return U && U.label ? U.label('pressureG') : 'psig'; }
+    function _heads() {
+        if (!KIT) return; var p = _pl(), t = _tl(), H = [['Point', ''], ['P out', p], ['T out', t], ['Target T', t], ['Hydrate T', t], ['Without inhibitor', ''], ['wt %', ''], ['Recommended', 'cc/min'], ['Set', 'cc/min'], ['Hydrate T', 'with, ' + t], ['With inhibitor', '']], h = KIT.root.querySelector('.hy-h');
+        [].forEach.call(h.children, function (c, i) { c.innerHTML = H[i][0] + (H[i][1] ? '<small>' + H[i][1] + '</small>' : ''); });
+        [].forEach.call(KIT.root.querySelectorAll('.hy-row:not(.hy-h)'), function (r) { [].forEach.call(r.children, function (c, i) { if (i) c.setAttribute('data-l', H[i][0] + (H[i][1] && !/^with,/.test(H[i][1]) ? ' (' + H[i][1] + ')' : i === 9 ? ' with (' + t + ')' : '')); }); });
+    }
+    function _frame(root) {
+        var P = G.WTS_pageKit; KIT = null; if (!P || !P.mount || !root || !root.querySelectorAll) return; var ids = [], i;
+        for (i = 0; i < DEFAULT_NODES.length; i++) ids.push('hy_up_P_' + i, 'hy_up_T_' + i, 'hy_dn_P_' + i, 'hy_dn_T_' + i, 'hy_tgt_' + i, 'wts_hydrate_inj_' + i);
+        var ends = _sources(), mark = _byId('hy_tgt_typed').parentNode; mark.remove();      // which targets were typed: not a field of the page
+        KIT = P.mount('hydrate', root, {
+            strip: { title: 'System Inputs', keys: ['wts_hydrate_q', 'wts_hydrate_qw'], cells: [['wts_hydrate_q', 'Gas', 0.5], ['wts_hydrate_qw', 'Free water', 10], ['wts_hydrate_sg', 'Gas SG', 0.01], ['wts_hydrate_safety', 'Margin', 1], ['wts_hydrate_inhib', 'Inhibitor']] },
+            answers: _answers, after: function (F) { if (G.WTS_rowTable) G.WTS_rowTable.titles(F.root); }, rules: _rule, left: [{ ids: ids }],
+            bar: { take: ends.take, send: ends.send, tools: [{ id: 'hy_all', label: 'Set all to recommended', brief: 'Set all', title: 'Every point gets its recommended rate', run: function () { _recommended(function () { _byId('wts_hydrate_setall').click(); }); } }] }
+        }); (KIT ? KIT.root : root).appendChild(mark); if (!KIT) return;
+        // the fields under the names one reads on the page, for the search box (Ctrl+K), a screen reader and the help: "Choke → heater, P out"
+        [].forEach.call(root.querySelectorAll('.fg-item input[id]'), function (e) {
+            var m = /^(hy_dn_P|hy_dn_T|hy_tgt|wts_hydrate_inj)_(\d)$/.exec(e.id), w = /^hy_up_([PT])_0$/.exec(e.id), row = m ? SHORT[+m[2]] : 'Inflow at the wellhead', n = m ? { hy_dn_P: 'P out', hy_dn_T: 'T out', hy_tgt: 'Target T', wts_hydrate_inj: 'Set, cc/min' }[m[1]] : w ? HY_NAMES[w[1]] : null;
+            if (n) { e.setAttribute('aria-label', row + ', ' + n); e.setAttribute('data-find', n + ' · ' + row); e.setAttribute('data-take', row + ', ' + (w ? w[1] : n.replace(', cc/min', ''))); }
+        });
+        [].forEach.call(_byId('wts_hydrate_inhib').options, function (o) { o.title = o.textContent; o.setAttribute('label', o.textContent.split(' (')[0]); });      // the whole name stands as title and in the report
+        var U = G.WTS_rowTable; if (U) U.css(); if (document.head && !_byId('wts_hy_css')) { var st = document.createElement('style'); st.id = 'wts_hy_css'; st.textContent = HY_CSS; document.head.appendChild(st); }
+        KIT.root.classList.add('rt-page'); var out = KIT.out, tab = _el('card hy-tab'), closed = _el('rp-skip wts-pane-off'), old = [].filter.call(out.querySelectorAll('.card'), function (c) { return c !== tab; }), fg = function (id) { var f = _byId(id).closest('.fg-item'); f.style.cssText = ''; f.querySelector('label').classList.add('wts-vh'); return f; }, off = function (x) { x.classList.add('wts-pane-off'); x.setAttribute('inert', ''); x.setAttribute('aria-hidden', 'true'); return x; };
+        off(closed); out.insertBefore(tab, out.firstChild); tab.setAttribute('data-help', 'points'); var head = _el('hy-row hy-h rp-skip'); for (i = 0; i < 11; i++) head.appendChild(_el('')); tab.appendChild(head);
+        var inflow = _el('hy-row'); inflow.appendChild(_el('hy-n rp-skip', 'Inflow at the wellhead<small>water the gas brings in</small>')); inflow.appendChild(fg('hy_up_P_0')); inflow.appendChild(fg('hy_up_T_0')); for (i = 3; i < 11; i++) inflow.appendChild(_el('hy-e rp-skip')); tab.appendChild(inflow);
+        var ups = _el('hy-ups'); ups.setAttribute('inert', ''); ups.setAttribute('aria-hidden', 'true');
+        DEFAULT_NODES.forEach(function (n, k) {
+            var r = _el('hy-row'), box = function (x, c) { var d = _el(c || ''); if (x) d.appendChild(x); return d; }, wrap = _byId('wts_hydrate_inj_' + k).closest('.fg-item'), eq = _byId('wts_hydrate_set_' + k), set = _el('hy-set'); tab.appendChild(r);
+            if (k) { ups.appendChild(fg('hy_up_P_' + k)); ups.appendChild(fg('hy_up_T_' + k)); }
+            r.appendChild(_el('hy-n rp-skip', _esc(SHORT[k]))); r.appendChild(fg('hy_dn_P_' + k)); r.appendChild(fg('hy_dn_T_' + k)); r.appendChild(fg('hy_tgt_' + k)); _byId('hy_tgt_' + k).placeholder = '= T out';
+            r.appendChild(box(_byId('hy_thyd_' + k))); r.appendChild(box(_byId('hy_riskBadge_' + k), 'hy-w')); var wt = _el('rp-skip'), rec = _el('rp-skip'); wt.setAttribute('data-hy', 'wt_' + k); rec.setAttribute('data-hy', 'rec_' + k); r.appendChild(wt); r.appendChild(rec);
+            eq.className = 'wts-b'; eq.style.cssText = ''; eq.textContent = '='; eq.title = 'Set to recommended'; eq.setAttribute('aria-label', 'Set to recommended: ' + SHORT[k]); set.appendChild(fg('wts_hydrate_inj_' + k)); set.appendChild(eq); r.appendChild(set); eq.addEventListener('click', function (e) { if (!KIT || !e.isTrusted && !e.detail) return; e.stopImmediatePropagation(); _recommended(function () { eq.click(); }, SHORT[k]); }, true); if (wrap) wrap.classList.add('hy-inj');
+            r.appendChild(box(_byId('hy_thydInj_' + k))); r.appendChild(box(_byId('hy_status_' + k), 'hy-w')); closed.appendChild(_byId('hy_warn_' + k));
+        });
+        tab.appendChild(ups); var box = KIT.inn.querySelector('.pgk-box'); if (box) box.remove();
+        // the four old cards are empty now; the summary keeps its place in the report
+        old.forEach(function (c) { if (c.querySelector('#wts_hydrate_summary')) off(c); else closed.appendChild(c); }); KIT.lines = _el('rp-skip'); KIT.lines.id = 'hy_lines'; out.insertBefore(KIT.lines, tab.nextSibling);
+        var link = KIT.root.querySelector('#wts_hydrate_cjlink'), instr = [].filter.call(KIT.root.querySelectorAll('.info-bar'), function (x) { return x !== link; })[0], fo = document.createElement('section'); fo.className = 'wts-fold';
+        fo.innerHTML = '<button type="button" class="wts-fold-b"><span class="wts-fold-t">Method and limits</span><span class="wts-fold-v"></span></button><div class="wts-fold-p"></div>'; out.appendChild(fo); if (instr) fo.lastChild.appendChild(instr); KIT.method = _el('rp-skip hy-l'); fo.lastChild.appendChild(KIT.method); if (link) fo.lastChild.appendChild(link); G.WTS_ui.fold(fo, { key: 'pgk_method' });
+        KIT.root.appendChild(closed); _heads(); root.addEventListener('change', _refill, true);
+    }
+    // results → the rows, the lines under them and the answers
+    function _rows(r, warn) {
+        if (!KIT || KIT.root.isConnected === false) return; var bad = (r.errors || []).map(function (e) { return ['var(--red)', '✗ ' + e]; }), hot = warn.map(function (x) { return ['var(--yellow)', /^[✗⚠]/.test(x) ? x : '⚠ ' + x]; }), more = [];
+        _heads();
+        r.nodes.forEach(function (n, k) {
+            KIT.root.querySelector('[data-hy="wt_' + k + '"]').textContent = n.wt_pct_needed > 0 ? _fmt(n.wt_pct_needed, 1) : '–'; var rec = KIT.root.querySelector('[data-hy="rec_' + k + '"]'); rec.textContent = n.no_rate ? 'no rate' : _fmt(n.injection_rate_cc_min, 1); rec.setAttribute('data-wt', n.wt_pct_needed > 0 ? _fmt(n.wt_pct_needed, 1) + ' wt %' : '');
+            var b = _byId('hy_riskBadge_' + k); b.setAttribute('data-risk', n.hydrate_risk);
+            n.warnings.forEach(function (w) { var m = /^([✗⚠])/.exec(w), t = SHORT[k] + ': ' + w.replace(/^[✗⚠✓]\s*/, ''); (m && m[1] === '✗' ? bad : m ? hot : more).push([m ? (m[1] === '✗' ? 'var(--red)' : 'var(--yellow)') : 'var(--text2)', (m ? m[1] + ' ' : '') + t]); });
+        });
+        var one = function (x) { return '<div class="hy-l" style="color:' + x[0] + '">' + _esc(x[1]) + '</div>'; }, h = bad.concat(hot).map(one).join('') + (more.length ? '<section class="wts-fold"><button type="button" class="wts-fold-b"><span class="wts-fold-t">' + more.length + (more.length === 1 ? ' note' : ' notes') + ' on these rates</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' + more.map(one).join('') + '</div></section>' : '');
+        if (KIT.lines.__h !== h) { KIT.lines.__h = h; KIT.lines.innerHTML = h; var nf = KIT.lines.querySelector('.wts-fold'); if (nf) G.WTS_ui.fold(nf, { key: 'hy_notes' }); }
+        var sum = _byId('wts_hydrate_summary'), last = sum && sum.lastElementChild, tot = sum && sum.children[1]; KIT.method.innerHTML = (tot ? tot.innerHTML : '') + '<br>' + (last ? last.innerHTML : ''); KIT.after();
+    }
+    function _answers() {
+        var r = _lastRes, E = '—'; if (!r || !r.nodes.length) return []; var g = null, sum = 0, w = 'ok', st, q = function (n) { return n.no_rate ? Infinity : n.injection_rate_cc_min; };      // a point the method gives no rate for governs before any rate
+        r.nodes.forEach(function (n, k) {
+            var s = _byId('hy_status_' + k), t = s ? s.textContent : ''; if (!g || q(n) > q(g.n) || (q(n) === q(g.n) && n.T_protect_F - n.T_hyd_no_inhibitor_F < g.n.T_protect_F - g.n.T_hyd_no_inhibitor_F)) g = { n: n, k: k }; sum += _readNum('wts_hydrate_inj_' + k, 0);
+            if (/^MORE/.test(t)) w = 'bad'; else if (w !== 'bad' && /^(MARGINAL|NO WATER)/.test(t)) w = /^NO WATER/.test(t) ? 'dry' : w === 'dry' ? w : 'warn';
+        });
+        st = w === 'bad' ? 'Inhibitor missing' : w === 'dry' ? 'No water entered' : w === 'warn' ? 'Within margin' : sum > 0 ? 'Covered' : 'None needed'; if (w === 'ok' && r.errors && r.errors.length) { w = 'bad'; st = 'Check the inputs'; }
+        var all = _byId('hy_all'); if (all) all.classList.toggle('wts-b--main', st === 'Inhibitor missing' || st === 'Within margin');      // what people come for is the orange button while a rate is too small
+        return [{ label: 'Governing point', value: SHORT[g.k] }, { label: 'Hydrate T there', title: 'Hydrate temperature there, without inhibitor', value: _uT(g.n.T_hyd_no_inhibitor_F, 1) }, { label: 'Recommended', title: 'Recommended rate at the governing point', value: g.n.no_rate ? 'no rate' : _rate(g.n.injection_rate_cc_min), st: g.n.no_rate ? 'bad' : null },
+            { label: 'Set now, sum', value: _rate(sum) }, { label: 'State', title: 'With the rates that are set', value: st || E, st: w === 'dry' ? 'warn' : w }];
+    }
+    function _sources() {
+        var V = function (id) { return function () { var e = _byId(id), v; if (!e) return null; var U = G.WTS_units; (U && U.runCanonical ? U.runCanonical : function (f) { return f(); })(function () { v = e.value; }); return v === '' ? null : v; }; }, S = function (r) { return G.WTS_pageKit.saved(r); };
+        var heat = function () { var h = G.WTS_state && G.WTS_state.lineheat, r = h && h.ok ? h.result : null; if (!r) return null; var c = r.segments.filter(function (x) { return x.dpc > 0; })[0], f = S('lineheat'); return { q: f.lh_qg, w: f.lh_qw, sg: f.lh_sgg, p: r.p0, t: r.t0, p2: c ? Number(c.p.toFixed(2)) : null, t2: c ? Number(c.tMin.toFixed(2)) : null }; };
+        var well = { hy_up_P_0: 'whp', hy_up_T_0: 'wht', hy_dn_P_0: 'whp', hy_dn_T_0: 'wht' };
+        return {
+            take: { sim: Object.assign({ wts_hydrate_q: 'gas', wts_hydrate_qw: 'water', wts_hydrate_sg: 'sg' }, well, { hy_dn_P_1: 'p2', hy_dn_T_1: 't2', hy_dn_P_2: 'psep', hy_dn_T_2: 'tarr' }), sheet: Object.assign({ wts_hydrate_q: 'gas', wts_hydrate_qw: 'water' }, well, { hy_dn_P_1: 'p2', hy_dn_P_2: 'psep', hy_dn_T_2: 'tsep' }),
+                lineheat: { label: 'Line Heat Loss', hint: 'rates, wellhead, after the choke', why: 'No result there yet', get: heat, map: { wts_hydrate_q: 'q', wts_hydrate_qw: 'w', wts_hydrate_sg: 'sg', hy_up_P_0: 'p', hy_up_T_0: 't', hy_dn_P_0: 'p', hy_dn_T_0: 't', hy_dn_P_1: 'p2', hy_dn_T_1: 't2' } } },
+            send: [{ to: 'cheminj', label: 'Chemical Injection', hint: 'rates, gravity, P and T of the points', map: { cj_qg: V('wts_hydrate_q'), cj_qw: V('wts_hydrate_qw'), cj_sg: V('wts_hydrate_sg'), cj_fwhp: V('hy_up_P_0'), cj_fwht: V('hy_up_T_0'), cj_pck: V('hy_dn_P_1'), cj_psep: V('hy_dn_P_2') } }]
+        };
     }
 
     // Pull DOM state for one segment. A blank target is passed as missing (= the outlet temperature); upstream is an
@@ -2851,12 +2961,7 @@
                   + (inhibKey === 'methanol' ? ', methanol lost to the gas at ' + _fmt(_uval(sy.qg, 'gasRate'), _metric() ? 1 : 2) + ' ' + (_metric() ? '10³ Sm³/d' : 'MMscf/d')
                                              : ', ' + _fmt(rb.glyLossPct, 0) + '% glycol loss') + ': the Chemical Injection engine and defaults'
                 : (inhibKey === 'methanol' ? 'incl. 30% vapour-phase allowance' : 'incl. ' + _fmt((INHIB[inhibKey].vapAllow - 1) * 100, 0) + '% loss allowance');
-            var allWarn = results.warnings.slice();
-            // 4.8: below the Chemical Injection margin with the correlation hydrate temperature.
-            if (rb && safety < _cjMarginF() - 1e-9) {
-                allWarn.push('⚠ The ' + mTxt + ' margin is below the ' + _cjMarginCjTxt() + ' that Chemical Injection uses with the correlation hydrate temperature: '
-                    + 'rates here are lower than on that page for the same node. Use ' + _cjMarginCjTxt() + ' unless the hydrate temperature is measured.');
-            }
+            var allWarn = allWarnOf(results, sy, mTxt);
             var tableHTML = ''
                 + '<div style="overflow-x:auto;max-width:100%"><table class="dtable" style="font-size:11px">'
                 +   '<tr><th>Segment</th><th>T<sub>hyd</sub> (' + _tl() + ')</th><th>T<sub>op</sub> (' + _tl() + ')</th>'
@@ -2883,6 +2988,15 @@
                 + '</div>';
             sumEl.innerHTML = tableHTML;
         }
+        _rows(results, allWarnOf(results, sy, mTxt));
+    }
+    // what the summary says besides the notes of the segments: the sentences of the calculation and the margin that Chemical Injection uses
+    function allWarnOf(r, sy, mTxt) {
+        var a = r.warnings.slice();
+        // 4.8: below the Chemical Injection margin with the correlation hydrate temperature.
+        if (r.basis && sy.safety < _cjMarginF() - 1e-9) a.push('⚠ The ' + mTxt + ' margin is below the ' + _cjMarginCjTxt() + ' that Chemical Injection uses with the correlation hydrate temperature: '
+            + 'rates here are lower than on that page for the same node. Use ' + _cjMarginCjTxt() + ' unless the hydrate temperature is measured.');
+        return a;
     }
 
     // ───────────────────────────────────────────────────────────────
@@ -4731,10 +4845,117 @@
 
         _dpSrc = DEFAULT_SEGMENTS.map(function () { return 'default'; });
         _loadPipeLifeState();
+        _frame(body);
         _wirePipeLife();
-        _calcPipeLife();
+        if (KIT) _canon(_calcPipeLife); else _calcPipeLife();      // with the frame the units are on the fields already
     }
     G.renderPipeLife = renderPipeLife;
+
+    // ───────────────────────────────────────────────────────────────
+    // The form of the page (6.6: WTS_pageKit, docs/UI-PLAN.md 5.2): two tabs over one table. Life = flowing conditions, measured wall and the
+    // results of a segment in one row; Pipe data = its pipe, limits and design values. The results in the row are a second copy (rp-skip); the
+    // table under Results stays, closed, for the report.
+    // ───────────────────────────────────────────────────────────────
+    var KIT = null, MIRROR = ['vel', 'ero', 'rsl', 'ttf', 'mawp', 'stat'];
+    var PL_CSS = '.main:is([data-w=xl],[data-w=l]) .pgk .pl-tbl :is(td,th):first-child{white-space:nowrap}.main:is([data-w=xl],[data-w=l]) .pgk .pl-tbl input[data-p]{width:88px}.main:is([data-w=xl],[data-w=l]) .pgk .pl-tbl input[data-w]{width:76px}.main[data-w=l] .pgk .pl-tbl input[data-p]{width:78px}.main[data-w=l] .pgk .pl-tbl input[data-w]{width:66px}.pgk .pl-tbl thead+tbody>tr:first-child>td{padding-top:4px}' +
+        '#pgBody .pgk .pl-tbl{min-width:0!important}.pl-tbl td:first-child{font-size:12px}.pgk .pl-tbl input[data-p]{min-width:78px}.pgk .pl-tbl input[data-w]{min-width:66px}.pl-tbl .pl-2{display:block;font-size:11px;font-weight:400;color:var(--text2);white-space:nowrap}.pl-tbl td.pl-m{font-variant-numeric:tabular-nums;white-space:nowrap}' +
+        '.pl-say{font-size:12.5px;line-height:1.4;color:var(--yellow);margin:0 0 6px}.pl-say:empty{display:none}.pl-res{padding:0!important;border:0!important;background:none!important}#wts_pl_warns>div{padding:3px 10px!important;margin-bottom:3px!important;line-height:1.4;max-width:none}#wts_pl_warns .wts-b{height:24px;min-height:0;padding:0 8px;font-size:11.5px;margin-left:8px}' +
+        '#wts_pl_warns,.pl-res{display:flex;flex-direction:column}#wts_pl_warns{order:1;margin:0!important}#wts_pl_model_line{order:2;margin:4px 0 8px!important}.pgk .pl-tbl select[id$=_nps]{min-width:58px}.pgk .pl-tbl select[id$=_sch]{min-width:92px}.pgk .pl-tbl select[id$=_mat]{min-width:118px}#pgk_pipelife .pgk-cols{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}.pl-ti{font-size:0!important}.pl-ti::before{content:"Pipe segments";font-size:12.5px}' +
+        '.main[data-w=s] .pgk .pl-tbl :is(select,input){min-width:0!important}.main[data-w=s] .pgk .pl-tbl select[id$=_sch]{padding-left:3px!important;padding-right:0!important}.main[data-w=m] .pl-tbl th{white-space:normal!important}.main[data-w=m] .pl-tbl :is(td,th){padding-left:2px!important;padding-right:2px!important}.main[data-w=m] .pl-tbl td:first-child{min-width:78px!important;padding-left:4px!important;font-size:11.5px}.main[data-w=m] .pl-tbl td.pl-m{font-size:11.5px}.main[data-w=m] .pgk .pl-tbl input{padding:2px 3px!important}.main[data-w=m] .pgk .pl-tbl input[data-p]{min-width:73px}.main[data-w=m] .pgk .pl-tbl input[data-w]{min-width:62px}.main[data-w=m] .pgk .pl-tbl select[id$=_sch]{min-width:102px;padding-left:4px}' +
+        '@media (pointer:coarse){#wts_pl_warns .wts-b{height:36px}}@media (max-width:359px){.main[data-w=s] .pl-tbl tbody tr{grid-template-columns:repeat(2,minmax(0,1fr))!important}}.main[data-w=s] .pl-tbl [data-pl-m$=_stat] .pl-2{display:inline;margin-left:6px}.main[data-w=m] .pgk .pl-tbl [data-pl-m$=_stat]{white-space:normal}'+
+        '.main[data-w=s] #pgk_pipelife .wts-line>.pgk-long{grid-template-columns:minmax(0,1fr);row-gap:1px}.main[data-w=s] #pgk_pipelife .wts-line>.pgk-long>*{grid-column:1/-1}.main[data-w=s] #pgk_pipelife .wts-strip{grid-template-columns:repeat(2,minmax(0,1fr))}';
+    var PL_RULES = { wts_pl_sand: ['Sand production', 0, Infinity], wts_pl_dp: ['Sand particle size', 1, Infinity, 'µm'], wts_pl_rd: ['Bend radius R/D', 0.5, Infinity], wts_pl_c: ['Legacy fit constant', 50, 2000],
+        wts_pl_qg: ['Gas rate', 0, Infinity], wts_pl_qo: ['Oil / condensate rate', 0, Infinity], wts_pl_qw: ['Water rate', 0, Infinity], wts_pl_sg: ['Gas SG', 0.55, 1.2], wts_pl_osg: ['Oil / condensate SG', 0.5, 1.1] };
+    var PL_NAMES = { len: 'length', pseg: 'flowing pressure', tseg: 'flowing temperature', meas: 'measured wall', minspec: 'min-spec wall', fail: 'failure wall', dp: 'design pressure', dt: 'design temperature' };
+    function _segName(i) { return DEFAULT_SEGMENTS[i].label.replace('->', '→'); }
+    function _rule(e) {
+        if (String(e.value).trim() === '' && !(e.validity && e.validity.badInput) && PL_TYP[e.id] !== undefined) return ['', -Infinity, Infinity, '', { blank: true }];      // an emptied field: _refill
+        var m = /^wts_pl_seg(\d+)_(\w+)$/.exec(e.id); return m && PL_NAMES[m[2]] ? [_segName(+m[1]) + ': ' + PL_NAMES[m[2]], /^(tseg|dt)$/.test(m[2]) ? -50 : 0, Infinity] : PL_RULES[e.id];
+    }
+    // An emptied field gets its typical value back at once: that is what the calculation takes for it. The min-spec wall follows the pipe size of the row. A
+    // measured wall has no typical value: it is refused, and the one before stands again (review of 6.6, F1-3). A design pressure given back counts as entered by nobody.
+    var PL_TYP = {};
+    function _refill(e) {
+        var t = e.target, m, v, said = 'Emptied: the typical value stands here again'; if (!t || t.type !== 'number' || !(e.isTrusted || (e.detail && e.detail.user)) || String(t.value).trim() !== '' || (t.validity && t.validity.badInput) || PL_TYP[t.id] === undefined) return;
+        m = /^wts_pl_seg(\d+)_minspec$/.exec(t.id); if (m) said = 'Emptied: 87.5 % of the wall of this pipe size stands here again';
+        e.stopImmediatePropagation(); v = m ? (getNominalWT(_$('wts_pl_seg' + m[1] + '_nps').value, _$('wts_pl_seg' + m[1] + '_sch').value) * 0.875).toFixed(3) : PL_TYP[t.id]; if (!(G.WTS_units && G.WTS_units.applyCanonical && G.WTS_units.applyCanonical(t, +v) !== null)) t.value = v;
+        t.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { user: true } }));      // a finished entry like any other: the kit knows it as the value before the next one
+        m = /^wts_pl_seg(\d+)_dp$/.exec(t.id); if (m) setTimeout(function () { _dpSrc[+m[1]] = 'default'; _canon(_calcPipeLife); }, 0);
+        if (G.WTS_units && G.WTS_units.entryNote) G.WTS_units.entryNote(t, said);
+    }
+    function _answers() {
+        var t = function (id) { var e = _$(id); return e ? e.textContent : '—'; }, r = G.WTS_pipelife_lastReport, d = r && r.limiting_segment ? r.overall_min_life_days : null, s = t('wts_pl_status');
+        return [{ label: 'Limiting segment', value: t('wts_pl_lim'), open: 'life' }, { label: 'Shortest life', title: 'Shortest remaining life, to the min-spec wall', value: t('wts_pl_minlife'), st: d == null ? null : d < 30 ? 'bad' : d < 90 ? 'warn' : 'ok', open: 'life' },
+            { label: 'Status', value: s, st: s === 'ATTENTION' ? 'bad' : s === 'OK' ? 'ok' : s === '—' ? null : 'warn', open: 'life' }];
+    }
+    // results → the row of the segment. The status says which check it is.
+    function _mirror() {
+        var rep = G.WTS_pipelife_lastReport; if (!KIT || !rep) return; var esc = _esc;
+        rep.segments.forEach(function (r, i) {
+            var q = function (k) { return KIT.root.querySelector('[data-pl-m="' + i + '_' + k + '"]'); }, src = function (k) { return _$('wts_pl_seg' + i + '_' + k); };
+            var pipe = src('pipe').textContent.split(' · '); q('pipe').innerHTML = esc(pipe[0]) + '<span class="pl-2">ID ' + esc(pipe[1] || '') + '</span>';
+            MIRROR.forEach(function (k) { var a = q(k), b = src(k); a.textContent = b.textContent; a.style.color = b.style.color || ''; });
+            q('mawp').innerHTML = esc(src('mawp').textContent) + (r.applicable ? '<span class="pl-2">design ' + esc(_fmt(_uval(r.design_pressure_psig, 'pressureG'), 0)) + '</span>' : ''); q('mawp').style.color = r.applicable && r.pressure_below_design ? (r.design_p_entered ? 'var(--red)' : 'var(--yellow)') : '';
+            if (!r.applicable) return; var c = [], life = r.remaining_service_life_days;
+            if (r.failure_WT_in >= r.measured_WT_in || r.min_spec_WT_in > r.measured_WT_in) c.push('WALL'); if (life < 90) c.push('LIFE'); if (r.pressure_below_design) c.push('PRESSURE'); if (r.velocity_advisory) c.push('VELOCITY');
+            q('stat').innerHTML = (!r.ok_to_operate ? '✗ ' : c.length ? '⚠ ' : '✓ ') + esc(src('stat').textContent) + (c.length ? '<span class="pl-2">' + c.join(', ') + '</span>' : '');
+        });
+        ['wts_pl_schnote', 'wts_pl_matnote'].forEach(function (id) { var a = KIT.root.querySelector('[data-pl-say="' + id + '"]'), b = _$(id); if (a && b) a.textContent = b.textContent; });
+        // a message about the design pressure leads to its field on the other tab
+        [].forEach.call(_$('wts_pl_warns').children, function (l) { var n = +l.getAttribute('data-seg'), b; l.style.order = /--red/.test(l.style.borderLeft || l.getAttribute('style')) ? '-1' : '0'; if (!/design pressure/.test(l.textContent) || l.querySelector('button')) return; b = document.createElement('button'); b.type = 'button'; b.className = 'wts-b rp-skip'; b.setAttribute('data-rp-nosnap', ''); b.setAttribute('data-pl-go', 'wts_pl_seg' + n + '_dp'); b.textContent = 'Change Design P'; l.appendChild(b); });
+        KIT.after();
+    }
+    function _frame(body) {
+        var P = G.WTS_pageKit, root = body.firstElementChild && body.querySelector('.pl-tbl') ? body : null; KIT = null; PL_TYP = {}; if (!P || !P.mount || !root || !root.querySelectorAll) return;
+        DEFAULT_SEGMENTS.forEach(function (d, i) { var p = 'wts_pl_seg' + i + '_'; PL_TYP[p + 'len'] = d.length_ft; PL_TYP[p + 'pseg'] = d.p_seg_psig; PL_TYP[p + 'tseg'] = d.t_seg_F; PL_TYP[p + 'minspec'] = d.min_spec_WT_in; PL_TYP[p + 'fail'] = d.failure_WT_in; PL_TYP[p + 'dp'] = d.design_p_psig; PL_TYP[p + 'dt'] = d.design_T_F; });
+        [].forEach.call(root.querySelectorAll('.fg-item input[type=number]'), function (e) { PL_TYP[e.id] = e.getAttribute('value'); });
+        var tb = root.querySelector('.pl-tbl'), src = _$('wts_pl_res').querySelector('table'), LIFE = [5, 6, 7], cell = function (t, h) { var c = document.createElement(t); c.className = 'rp-skip pl-m'; c.setAttribute('data-wts-pane', 'life'); if (h) c.innerHTML = h; return c; };
+        tb.classList.add('rt'); if (G.WTS_rowTable) G.WTS_rowTable.names(tb, function (r, i) { return _segName(i); }); [].forEach.call(tb.rows, function (r, k) {
+            [].forEach.call(r.cells, function (c, n) { if (n) c.setAttribute('data-wts-pane', LIFE.indexOf(n) >= 0 ? 'life' : 'pipe'); });
+            var head = k === 0, i = +r.getAttribute('data-seg-idx'), add = function (key, n) { var c = cell(head ? 'th' : 'td', head ? src.rows[0].cells[n].innerHTML : ''); if (!head) c.setAttribute('data-pl-m', i + '_' + key); return c; };
+            var seg = r.cells[0]; MIRROR.forEach(function (key, n) { r.appendChild(add(key, n + 2)); }); r.insertBefore(add('pipe', 1), seg.nextSibling); if (head) { r.cells[1].innerHTML = 'Pipe'; var hn = r.cells.length; r.cells[hn - 4].innerHTML = 'Life<div>to min-spec</div>'; r.cells[hn - 3].innerHTML = 'To failure<div>to failure WT</div>'; r.cells[hn - 1].innerHTML = 'Status'; } else { r.cells[0].classList.add('rt-1'); r.cells[r.cells.length - 1].classList.add('rt-2'); r.querySelector('select[id$=_mat]').closest('td').classList.add('rt-2'); }
+            if (!head) [].forEach.call(r.querySelectorAll('input'), function (e) { e.setAttribute(/_(pseg|dp)$/.test(e.id) ? 'data-p' : 'data-w', ''); });
+        });
+        if (G.WTS_rowTable) G.WTS_rowTable.css(); if (document.head && !_$('wts_pl_css')) { var st = document.createElement('style'); st.id = 'wts_pl_css'; st.textContent = PL_CSS; document.head.appendChild(st); }
+        var cards = root.querySelectorAll('.card'), geo = cards[0], sep = cards[cards.length - 1], res = _$('wts_pl_res'); _source();
+        KIT = P.mount('pipelife', root, {
+            tabs: [{ id: 'life', label: 'Life' }, { id: 'pipe', label: 'Pipe data' }],
+            strip: { title: 'Operating Conditions', keys: ['wts_pl_qg', 'wts_pl_sand'], cells: [['wts_pl_qg', 'Gas', 0.5], ['wts_pl_qo', 'Oil', 50], ['wts_pl_qw', 'Water', 50], ['wts_pl_sand', 'Sand', 5], ['wts_pl_sg', 'Gas SG', 0.01], ['wts_pl_osg', 'Oil SG', 0.01]] },
+            answers: _answers, rules: _rule,
+            left: [{ card: 'Pipe Segments', side: 'right' }, { card: 'Operating Conditions', side: 'right', tab: 'pipe', cols: 2 }],
+            short: { wts_pl_dp: 'Sand particle size (µm)', wts_pl_rd: 'Bend radius R/D', wts_pl_gf: 'Geometry factor', wts_pl_c: 'Legacy constant c' },
+            gate: [{ ids: ['wts_pl_c'], on: function () { return _$('wts_pl_model').value === 'legacy'; }, why: 'Counts only with the legacy calibrated fit' }, { ids: ['wts_pl_rd', 'wts_pl_gf'], on: function () { return _$('wts_pl_model').value === 'dnv_bend'; }, why: 'Counts only with the DNV pipe bend' },
+                { ids: ['wts_pl_dp'], on: function () { return /^(dnv_bend|salama)$/.test(_$('wts_pl_model').value); }, why: 'Counts only with the DNV pipe bend and Salama' }],
+            after: function (F) { if (G.WTS_rowTable) G.WTS_rowTable.titles(F.root); var r = G.WTS_pipelife_lastReport, s = _$('wts_pl_status'); if (F.panes && r && s) F.panes.mark('life', s.textContent === 'ATTENTION' ? 'bad' : s.textContent === 'OK' ? null : 'warn'); },
+            bar: { take: { sheet: { wts_pl_qg: 'gas', wts_pl_qo: 'oil', wts_pl_qw: 'water' } } }
+        }); if (!KIT) return;
+        tb.closest('.card').querySelector('.card-title').classList.add('pl-ti'); KIT.root.classList.add('rt-page'); var out = KIT.out, say = document.createElement('div'); say.className = 'rp-skip'; say.innerHTML = '<div class="pl-say" data-pl-say="wts_pl_schnote"></div><div class="pl-say" data-pl-say="wts_pl_matnote"></div>'; out.insertBefore(say, out.firstChild);
+        // the result card keeps model line and messages in sight; tiles and table are closed: they stand in the answers and in the rows
+        res.querySelector('.card-title').classList.add('wts-vh'); res.classList.add('pl-res'); res.setAttribute('data-wts-pane', 'life'); [res.children[1], res.children[2]].forEach(function (x) { x.classList.add('wts-pane-off'); x.setAttribute('inert', ''); x.setAttribute('aria-hidden', 'true'); });
+        [geo, sep].forEach(function (c) { c.style.cssText = 'padding:0;margin:0 0 6px;border:0;background:none'; }); var fo = document.createElement('section'); fo.className = 'wts-fold'; fo.innerHTML = '<button type="button" class="wts-fold-b"><span class="wts-fold-t">Method and limits</span><span class="wts-fold-v"></span></button><div class="wts-fold-p"></div>'; out.appendChild(fo); var about = tb.closest('.card').lastElementChild; if (about && !about.querySelector('table')) fo.lastChild.appendChild(about); fo.lastChild.appendChild(geo); fo.lastChild.appendChild(sep); G.WTS_ui.fold(fo, { key: 'pgk_method' });
+        var imp = _$('wts_pl_import'), gone = document.createElement('div'); gone.className = 'rp-skip wts-pane-off'; gone.setAttribute('inert', ''); gone.setAttribute('aria-hidden', 'true'); if (imp) { imp.parentNode.insertBefore(gone, imp); gone.appendChild(imp); }
+        KIT.root.addEventListener('change', _refill, true);
+        KIT.root.addEventListener('click', function (e) { var b = e.target && e.target.closest ? e.target.closest('[data-pl-go]') : null; if (b) G.WTS_panes.reveal(_$(b.getAttribute('data-pl-go')), { focus: true, ring: true }); });
+        KIT.panes.refresh();
+    }
+    // Take from ▾, Well Test Simulator: rates, flowing P and T of every segment, and the pipe where its size exists here (as the old button took them)
+    function _simValues() {
+        var lc = G.WTS_lastCalc; if (!lc || !lc.segs || !lc.inputs) return null; var s = lc.segs, o = {}, inp = lc.inputs, put = function (id, v, dp) { if (isFinite(v)) o[id] = dp != null ? Number(Number(v).toFixed(dp)) : +v; };
+        put('wts_pl_qg', inp.Qg); put('wts_pl_qo', inp.Qo); put('wts_pl_qw', inp.Qw); put('wts_pl_sg', inp.SGg);
+        [[0, s[0], false], [1, s[0], true], [2, s[1], false], [3, s[2], false], [4, s[3], false], [5, s[4], false]].forEach(function (m) {
+            var i = m[0], g = m[1], p = 'wts_pl_seg' + i + '_', a = _$(p + 'nps'), b = _$(p + 'sch'), has = function (l, v) { return !!l && [].some.call(l.options, function (x) { return x.value === String(v); }); }; if (!g) return;
+            put(p + 'pseg', m[2] ? g.Pout : g.P0, 0); put(p + 'tseg', m[2] ? g.Tout : g.T0, 0);
+            if (i >= 2 && has(a, g.nps) && has(b, g.sch) && (a.value !== String(g.nps) || b.value !== String(g.sch))) { o[p + 'nps'] = String(g.nps); o[p + 'sch'] = String(g.sch); put(p + 'meas', getNominalWT(g.nps, g.sch), 3); put(p + 'minspec', getNominalWT(g.nps, g.sch) * 0.875, 3); }
+        }); return o;
+    }
+    function _source() {
+        if (!G.WTS_takeFrom) return; var U = G.WTS_units, WORD = { nps: 'NPS', sch: 'schedule' }, OP = { wts_pl_qg: 'Gas rate', wts_pl_qo: 'Oil / condensate rate', wts_pl_qw: 'Water rate', wts_pl_sg: 'Gas SG' };
+        G.WTS_takeFrom.register({ id: 'pipelife_wts', label: 'Well Test Simulator', hint: 'rates, flowing P and T, pipe sizes', to: ['pipelife'], ready: function () { return _simValues() ? { ok: true } : { ok: false, why: 'Open the simulator once: it has no result yet' }; },
+            rows: function () {
+                var o = _simValues() || {}, txt = function (e, v) { var c = e.getAttribute('data-wts-unit-cat'), f = c && U ? U.format(+v, c) : { value: +v, label: '' }; return e.tagName === 'SELECT' ? String(v) : String(+Number(f.value).toPrecision(6)) + (f.label ? ' ' + f.label : ''); };
+                return Object.keys(o).map(function (id) { var e = _$(id), m = /^wts_pl_seg(\d+)_(\w+)$/.exec(id), now; _canon(function () { now = e.value; }); return { id: id, label: m ? _segName(+m[1]) + ': ' + (WORD[m[2]] || PL_NAMES[m[2]]) : OP[id], now: txt(e, now), next: txt(e, o[id]), value: o[id] }; });
+            } });
+    }
 
     // ───────────────────────────────────────────────────────────────
     // Persistence — localStorage + WTS_state.pipelife (project Save)
@@ -4828,7 +5049,8 @@
         if (typeof document === 'undefined') return;
         var ids = _allInputIds();
         var t = null;
-        var fire = function () {
+        var fire = function (e) {
+            if (KIT && e && e.type === 'input' && (e.isTrusted || typeof e.inputType === 'string')) return;      // 6.6: one calculation per finished entry
             if (t) clearTimeout(t);
             // Timer callbacks run outside any canonical context — open one so
             // tagged inputs read (and _savePipeLifeState stores) imperial values.
@@ -5005,7 +5227,7 @@
             set(p + 'stat', st[0], st[1]);
             if (r.warnings && r.warnings.length) {
                 for (var w = 0; w < r.warnings.length; w++) {
-                    warnHtml.push('<div style="padding:6px 12px;border-left:3px solid ' + (r.ok_to_operate ? 'var(--yellow, #d29922)' : 'var(--red, #f85149)') +
+                    warnHtml.push('<div data-seg="' + i + '" style="padding:6px 12px;border-left:3px solid ' + (r.ok_to_operate ? 'var(--yellow, #d29922)' : 'var(--red, #f85149)') +
                         ';background:rgba(248,81,73,.06);border-radius:4px;margin-bottom:4px;font-size:12px;color:var(--text2)">' +
                         '<strong style="color:var(--text)">' + _esc(r.label.replace('->', '→')) + ':</strong> ' + _esc(r.warnings[w]) + '</div>');
                 }
@@ -5033,6 +5255,7 @@
         }
         set('wts_pl_status', !ok ? 'ATTENTION' : askP ? 'CHECK DESIGN P' : 'OK',
             !ok ? 'var(--red, #f85149)' : askP ? 'var(--yellow, #d29922)' : 'var(--green, #3fb950)');
+        _mirror();
     }
 
     // Unit flip / standard-conditions change: re-label the unit captions and

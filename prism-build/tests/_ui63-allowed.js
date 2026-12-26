@@ -24,6 +24,20 @@ module.exports = [
   { route: 'testlog', step: /^(programme and its cost|second|edge|file opened|tab |menu hidden|help open)/, at: /^run\.shown$/, reason: 'the hash of the embedded text holds the size of that chart', section: '3.10, 5.3' },
   { route: 'wells', at: /^page\./, reason: 'what stands on the page is the new form itself: three tabs, a well is opened by its name in the head of the table, results without a value behind a line', section: '5.3' },
   // ── end testlog, clientinfo, wells ──
+  // ── lineheat, pipesz, pipelife, hydrate, cheminj (lane F1 of 6.6) ──
+  { route: 'lineheat', at: /^page\./, reason: 'what stands on the page is the new form itself: two tabs, strip, answers, the segment table over the width', section: '5.2' },
+  { route: 'lineheat', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the chart of the report has the size it has on the page, which is the height left on the screen (it was 600 x 320)', section: '3.10, 5.2' },
+  { route: 'lineheat', at: /^run\.shown$/, reason: 'the hash of the exported text, which holds the size of the chart above (the comparison leaves it out by itself only when one size stays within 12 %)', section: '3.10' },
+  { route: 'pipesz', at: /^page\./, reason: 'what stands on the page is the new form itself: two calculators, fields left and result right in each', section: '5.5' },
+  { route: 'pipelife', at: /^page\./, reason: 'what stands on the page is the new form itself: two tabs over one table, results of a segment in its row', section: '5.2' },
+  { route: 'hydrate', at: /^page\./, reason: 'what stands on the page is the new form itself: one row per point, driving values and answers on top', section: '5.2' },
+  { route: 'cheminj', at: /^page\./, reason: 'what stands on the page is the new form itself: five tabs, driving values and one tile per line on top', section: '5.2' },
+  { route: 'cheminj', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the charts of the report have the size they have on the page, which is the height left on the screen (they were 720 x 300)', section: '3.10, 5.2' },
+  { route: 'cheminj', at: /^run\.shown$/, reason: 'the hash of the exported text, which holds the size of the charts above', section: '3.10' },
+  { route: 'cheminj', at: /./, text: /blocked-in ([MDT]EG|[mdt]eg) rises/, reason: 'the name of the glycol inside the sentence about thermal relief is written MEG, DEG, TEG; 6.4 wrote meg, deg, teg', section: '3.17' },
+  { route: 'cheminj', at: /^(fingerprint|run\.(outputs|run))$/, reason: 'fingerprint and hashes follow that sentence; every number and every other text is compared in the model, the tables and the JSON', section: '3.17' },
+  { route: 'project', at: /^project\./, text: /blocked-in ([MDT]EG|[mdt]eg) rises/, reason: 'the same sentence in the saved results', section: '3.17' },
+  // ── end lane F1 ──
   // ── wellperf (lane C1) ──
   // The report holds the inputs of the whole well since 6.5 and no longer only those of the step that was open: tests/_ui63-cases.js reads the old page step by
   // step and compares every heading with all its lines. What is left:

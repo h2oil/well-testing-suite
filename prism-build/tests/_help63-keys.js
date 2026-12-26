@@ -174,6 +174,59 @@ const welldyn = {
   }
 };
 // ── end welldyn ──
+// ── lane F1 (6.6): flowline, lineheat, pipesz, hydrate, pipelife, cheminj. A page starts from the values of its first example, then the few that the state changes ──
+const put = (app, o) => { Object.keys(o).forEach((id) => { const e = app.el(id); if (e.type === 'checkbox') { if (e.checked !== !!o[id]) app.click(e); return; } if (e.value === String(o[id])) return; e.value = String(o[id]); app.fire(e, 'input'); app.fire(e, 'change'); }); app.flush(60); };
+const first = (app, r) => { const t = app.win.WTS_help.load().guides[r].topics; return (t.filter((x) => x.id === 'lines')[0] || t[0]).example.set; };
+const at = (r) => (tab, id, o, then) => (app) => { put(app, first(app, r)); if (o) [].concat(o).forEach((x) => put(app, x)); if (tab) tabs(app, r + '_' + tab); if (then) then(app); if (id) field(app, id); };
+const fl = at('flowline'), lh = at('lineheat'), pz = at('pipesz');
+const flowline = {
+  topics: ['well', 'flare', 'fluid', 'strip'],
+  states: [['well', fl('well', 'fl_w1_len')], ['well', fl('well', 'fl_w1_len', { fl_pwh: 360 })], ['well', fl('well', 'fl_w1_len', { fl_pwh: 280 })], ['well', fl('well', 'fl_w1_len', { fl_psep: 15 })], ['well', fl('well', 'fl_w1_len', { fl_w1_dz: -150, fl_w2_dz: -250, fl_qg: 0.05, fl_psep: 0 })],
+    ['flare', fl('flare', 'fl_dptip')], ['flare', fl('flare', 'fl_dptip', { fl_psep: 15 })], ['flare', fl('flare', 'fl_dptip', { fl_qg: 5 })], ['flare', fl('flare', 'fl_dptip', { fl_qg: 8, fl_psvset: 300 })], ['flare', fl('flare', 'fl_dptip', { fl_psvset: 150 })], ['flare', fl('flare', 'fl_dptip', { fl_psvset: 265 })],
+    ['flare', fl('flare', 'fl_dptip', { fl_t0: 40, fl_t1: 35, fl_mdmt: 60 })], ['flare', fl('flare', 'fl_dptip', { fl_qg: 0 })], ['flare', fl('flare', 'fl_dptip', { fl_psep: 24 })], ['flare', fl('flare', 'fl_dptip', { fl_qg: 60 })],
+    ['fluid', fl('fluid', 'fl_api')], ['fluid', fl('fluid', 'fl_api', { fl_tmode: 'heat' })], ['strip', fl('well', 'fl_pwh')]],
+  fields: { well: /^fl_w\d_/, flare: /^fl_(f\d_|dptip$|mdmt$|psvset$|xt$)/, fluid: /^fl_(api|sgg|sgw|rough|payne|accel|tmode|tair|wind|eps|wall|ins|kp|kins|cpo|cpw|cpg|jt)$/, strip: /^fl_(pwh|qg|qo|qw|t0|psep|t1)$/ },
+  menus: ['Take from \u25be', 'Send to \u25be', 'More \u25be'], old: ['strip', 'heat']
+};
+const lineheat = {
+  topics: ['line', 'fluid', 'strip'],
+  states: [['line', lh('line', 'lh_s1_len')], ['line', lh('line', 'lh_s1_len', { lh_t0: 180 })], ['line', lh('line', 'lh_s1_len', { lh_t0: 200 })], ['line', lh('line', 'lh_s1_len', { lh_s3_type: 'buried', lh_s3_depth: 3 })], ['fluid', lh('fluid', 'lh_api')], ['fluid', lh('fluid', 'lh_api', { lh_s3_type: 'buried', lh_s3_depth: 3 })], ['strip', lh('line', 'lh_p0')]],
+  fields: { line: /^lh_s\d_/, fluid: /^lh_(api|cpo|sgg|cpg|sgw|cpw|jt|kp|kins|eps|hi|tsoil|ksoil)$/, strip: /^lh_(p0|t0|qg|qo|qw|tair|wind)$/ },
+  menus: ['Take from \u25be', 'Send to \u25be', 'More \u25be'], old: ['strip']
+};
+const pipesz = {
+  topics: ['page'], states: [['page', pz('', 'pp_p')], ['page', pz('', 'pp_p', { pp_fluid: 'gas', pp_sg: 0.7 })], ['page', pz('', 'pp_p', { pp_fluid: 'gas', pp_sg: 0.7, pp_t: 120 })], ['page', pz('', 'pp_p', { pp_fluid: 'gas', pp_sg: 1.4, pp_t: 40, pp_p: 9000 })], ['page', pz('', 'ev_p', { ev_sol: 'sand', ev_sand: 5 })], ['page', pz('', 'ev_p', { ev_sol: 'sand', ev_sand: 200 })]],
+  fields: { page: /^(pp|ev)_/ }, menus: ['Send to \u25be', 'Erosional velocity check'], old: ['erosion']
+};
+const hy = at('hydrate'), pl = at('pipelife');
+const hydrate = {
+  topics: ['points', 'strip'],
+  states: [['points', hy('', 'hy_dn_P_1')], ['points', hy('', 'hy_dn_P_1', { wts_hydrate_inj_1: 500 })], ['points', hy('', 'hy_dn_P_1', { wts_hydrate_inhib: 'meg', wts_hydrate_safety: 10 })], ['points', hy('', 'hy_dn_P_1', { wts_hydrate_inhib: 'methanol', hy_dn_T_3: -80 })], ['points', hy('', 'hy_dn_P_1', { hy_tgt_1: 60 })], ['points', hy('', 'hy_dn_P_1', { hy_dn_P_0: 5000 })],
+    ['points', hy('', 'hy_dn_P_1', { wts_hydrate_sg: 1.2 })], ['points', hy('', 'hy_dn_P_1', { wts_hydrate_qw: 0, wts_hydrate_q: 0 })], ['strip', hy('', 'wts_hydrate_q')]],
+  fields: { points: /^(hy_(up|dn)_[PT]|hy_tgt|wts_hydrate_inj)_\d$/, strip: /^wts_hydrate_(q|qw|sg|safety|inhib)$/ },
+  menus: ['Take from \u25be', 'Send to \u25be'], old: ['strip', 'hydrate']
+};
+const pipelife = {
+  topics: ['life', 'pipe', 'strip'],
+  states: [['life', pl('life', 'wts_pl_seg1_pseg')], ['life', pl('life', 'wts_pl_seg1_pseg', { wts_pl_qg: 5 })], ['life', pl('life', 'wts_pl_seg0_pseg', { wts_pl_seg3_meas: 0.05 })], ['pipe', pl('pipe', 'wts_pl_seg0_nps')], ['pipe', pl('pipe', 'wts_pl_seg0_nps', { wts_pl_model: 'legacy' })], ['strip', pl('life', 'wts_pl_qg')]],
+  fields: { life: /^wts_pl_seg\d_(pseg|tseg|meas)$/, pipe: /^wts_pl_(seg\d_(mat|nps|sch|len|minspec|fail|dp|dt)|model|dp|rd|gf|c|bypass)$/, strip: /^wts_pl_(qg|qo|qw|sand|sg|osg)$/ },
+  menus: ['Take from \u25be'], old: ['strip', 'res']
+};
+const cj = at('cheminj'), CJ_NEW = { cj_adv_basis: false, cj_adv_1: false, cj_dhsi_1: '', cj_mawp_1: '', cj_cal_ml: '', cj_cal_s: '', cj_cal_air: '', cj_cal_line: 1 }, cx = (tab, id, o, then) => cj(tab, id, [CJ_NEW].concat(o || []), then);
+const cheminj = {
+  topics: ['stream', 'hydrate', 'lines', 'pump', 'summary', 'strip'],
+  states: [['stream', cx('stream', 'cj_sg')], ['stream', cx('stream', 'cj_sg', { cj_adv_basis: true, cj_thsrc: 'user', cj_jt: 'user' })],
+    ['hydrate', cx('hydrate')], ['hydrate', cx('hydrate', '', { cj_fwht: 150 })], ['hydrate', cx('hydrate', '', { cj_fwhp: 2000 })], ['hydrate', cx('hydrate', '', { cj_dose_1: 30, cj_margin: 5, cj_fjt: 1 })], ['hydrate', cx('hydrate', '', { cj_h2s: 5000, cj_qo: 2000, cj_dose_1: 60 })], ['hydrate', cx('hydrate', '', { cj_h2s: 50000 })], ['hydrate', cx('hydrate', '', { cj_pt_1: 'sepgas', cj_jt: 'rule' })], ['hydrate', cx('hydrate', '', { cj_sithp: 6000, cj_lean_1: 50 })], ['hydrate', cx('hydrate', '', { cj_fwhp: 4000 })],
+    ['lines', cx('lines', 'cj_pt_1')], ['lines', cx('lines', 'cj_pt_1', { cj_adv_1: true })], ['lines', cx('lines', 'cj_pt_1', [{ cj_adv_1: true }, { cj_pump_1: 'pneu_plunger' }])], ['lines', cx('lines', 'cj_pt_1', [{ cj_adv_1: true, cj_mawp_1: 3000 }, { cj_pump_1: 'elec_plunger' }])], ['lines', cx('lines', 'cj_pt_1', { cj_pump_1: 'elec_hyd_diaph' })], ['lines', cx('lines', 'cj_pt_1', { cj_pump_1: 'air_diaph' })],
+    ['lines', cx('lines', 'cj_pt_1', [{ cj_h2s: 50, cj_adv_1: true }, { cj_chem_1: 'h2s_mea_triazine' }])], ['lines', cx('lines', 'cj_pt_1', [{ cj_adv_1: true }, { cj_chem_1: 'o2_scavenger' }])], ['lines', cx('lines', 'cj_pt_1', [{ cj_supgas: 'well', cj_h2s: 100 }, { cj_dose_1: 30 }])], ['lines', cx('lines', 'cj_pt_1', { cj_qw: 20 })], ['lines', cx('lines', 'cj_pt_1', { cj_pt_1: 'tank' })], ['lines', cx('lines', 'cj_pt_1', { cj_pt_1: 'dsch' })],
+    ['lines', cx('lines', 'cj_pt_1', { cj_pt_1: 'dh' })], ['lines', cx('lines', 'cj_pt_1', [{ cj_pt_1: 'dh' }, { cj_dhcol_1: 8000, cj_dhlen_1: 8200, cj_dhid_1: 0.152, cj_dhcv_1: 1500, cj_dhpf_1: 3800, cj_dhpm_1: 3000, cj_dhsi_1: 'grad', cj_dhtc_1: 200 }])], ['lines', cx('lines', 'cj_pt_1', [{ cj_pt_1: 'dh' }, { cj_dhpm_1: 500, cj_dhcv_1: 100, cj_dhsi_1: 'pres' }])],
+    ['pump', cx('pump', 'cj_cal_line')], ['pump', cx('pump', 'cj_cal_line', [{ cj_cal_ml: 300 }, { cj_cal_s: 60, cj_cal_air: 39.2 }])], ['pump', cx('pump', 'cj_cal_line', { cj_cal_ml: 300 })], ['pump', cx('pump', 'cj_cal_line', [{ cj_pump_1: 'elec_mech_diaph' }, { cj_cal_line: 3 }])],
+    ['summary', cx('summary', 'cj_nlines')], ['summary', cx('summary', 'cj_nlines', [{ cj_qo: 2000 }, { cj_nlines: 2 }, { cj_chem_2: 'demulsifier' }])], ['strip', cx('lines', 'cj_sithp')]],
+  fields: { stream: /^cj_(sg|h2s|co2|n2|qo|api|sgw|wbasis|h2so|h2sw|jt|tck|htr|thtr|tsep|psvsep|whclass|haz|supgas|pbpv|margin|fjt|thsrc|thuser|thuserp|method|cond|h2scus|pmpct|pmabs|ratebasis|days|psup|adv_basis|fc|glyloss|sour|band_g|band_a|minf)$/,
+    lines: /^cj_[a-z0-9]+_[1-6]$/, pump: /^cj_(cal_\w+|chart_line)$/, summary: /^cj_nlines$/, strip: /^cj_(sithp|fwhp|fwht|qg|qw|pck|psep|tamb)$/ },
+  menus: ['Take from \u25be', 'More \u25be'], old: ['strip', 'cheminj', 'downhole']
+};
+// ── end lane F1 ──
 
 module.exports = {
   // ── wts (lane A) ──
@@ -189,4 +242,6 @@ module.exports = {
   welldyn,
   // ── testlog, clientinfo, wells (lane T1 of 6.6): last, because the examples of wells add wells ──
   ...require('./_help63-t1.js'),
+  // ── lane F1 (6.6) ──
+  flowline, lineheat, pipesz, hydrate, pipelife, cheminj,
 };

@@ -107,10 +107,10 @@ function tableState() {
   return Array.from(document.querySelectorAll('#pgBody table.wts-stack')).map((t) => {
     const head = t.tHead || t.querySelector('tr.wts-stack-head');
     const hr = head ? head.getBoundingClientRect() : null;
-    const rows = Array.from(t.rows).filter((r) => r !== head && r.parentElement !== t.tHead);
+    const rows = Array.from(t.rows).filter((r) => r !== head && r.parentElement !== t.tHead && !r.classList.contains('wts-row-off'));      // 6.6: blank rows wait behind "+ Add segment"
     const cells = rows.flatMap((r) => Array.from(r.cells));
     const labelled = cells.filter((c) => c.hasAttribute('data-label'));
-    const before = labelled.filter((c) => !c.classList.contains('wts-stack-title') && getComputedStyle(c, '::before').content.replace(/^"|"$/g, '') === c.getAttribute('data-label'));
+    const before = labelled.filter((c) => !c.classList.contains('wts-stack-title') && !(getComputedStyle(c.parentNode).display === 'grid' && c.classList.contains('rp-skip')) && getComputedStyle(c, '::before').content.replace(/^"|"$/g, '') === c.getAttribute('data-label'));
     const ctls = Array.from(t.querySelectorAll('input, select, textarea')).filter((c) => c.getBoundingClientRect().width);
     return {
       id: t.id || '', display: getComputedStyle(t).display,

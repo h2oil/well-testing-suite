@@ -29,14 +29,13 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
   .map((g) => '48-calc-help-' + g + '.js');
 const KB = 1000;
 const CAPS = {
-  '49-calc-help.js': 58, '49-calc-help-dock.js': 41.7, '49-calc-help-print.js': 15.9, '48-calc-help-start.js': 24.7, '48-calc-help-overview.js': 7.65,
-  '48-calc-help-metering.js': 19.05, '48-calc-help-welltest.js': 23.55, '48-calc-help-livedata.js': 21.69,
-  '48-calc-help-safety.js': 38.36, '48-calc-help-process.js': 18.55, '48-calc-help-flare.js': 12.42, '48-calc-help-utilities.js': 18.8,
-  '48-calc-help-simcourse.js': 42.15, '48-calc-help-wpcourse.js': 9.95, '48-calc-help-manifest.js': 9,
-  '48-calc-help-t-start.js': 15.8, '48-calc-help-t-metering.js': 29.8, '48-calc-help-t-process.js': 5.35, '48-calc-help-t-wells.js': 6.65, '48-calc-help-t-wts.js': 51.9, '48-calc-help-t-schematic.js': 57.7, '48-calc-help-t-prism.js': 151.3,
-  '48-calc-help-t-gaslift.js': 24.45, '48-calc-help-t-gasdeliv.js': 11.8, '48-calc-help-t-oilipr.js': 10.35,
-  '48-calc-help-t-buildup.js': 43.56, '48-calc-help-t-wellperf.js': 117, '48-calc-help-t-welldyn.js': 42,
-  '48-calc-help-t-testlog.js': 32.4, '48-calc-help-t-wellpages.js': 12.1,
+  '49-calc-help.js': 58, '49-calc-help-dock.js': 41.7, '49-calc-help-print.js': 15.9, '48-calc-help-start.js': 24.7, '48-calc-help-overview.js': 7.65, '48-calc-help-metering.js': 19.05,
+  '48-calc-help-welltest.js': 7.9, '48-calc-help-livedata.js': 21.69, '48-calc-help-safety.js': 23.44, '48-calc-help-process.js': 18.55, '48-calc-help-flare.js': 12.42,
+  '48-calc-help-utilities.js': 18.8, '48-calc-help-simcourse.js': 42.15, '48-calc-help-wpcourse.js': 9.95, '48-calc-help-manifest.js': 9, '48-calc-help-t-start.js': 15.8,
+  '48-calc-help-t-metering.js': 29.8, '48-calc-help-t-process.js': 5.35, '48-calc-help-t-wells.js': 6.65, '48-calc-help-t-wts.js': 51.9, '48-calc-help-t-schematic.js': 57.7,
+  '48-calc-help-t-prism.js': 151.3, '48-calc-help-t-gaslift.js': 24.45, '48-calc-help-t-gasdeliv.js': 11.8, '48-calc-help-t-oilipr.js': 10.35, '48-calc-help-t-buildup.js': 43.56,
+  '48-calc-help-t-wellperf.js': 117, '48-calc-help-t-welldyn.js': 42, '48-calc-help-t-testlog.js': 32.4, '48-calc-help-t-wellpages.js': 12.1, '48-calc-help-t-flowline.js': 37.4,
+  '48-calc-help-t-hydrate.js': 21.85, '48-calc-help-t-cheminj.js': 34.4,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
 // per-file cap rises by about 5 %; welltest (+4 kB) and simcourse (+1 kB) also carry the v3.3.1 DS-101 / T-202 content. The caps
@@ -243,7 +242,11 @@ const CAPS = {
 // 6.6, lane T1 (docs/UI-PLAN.md 6.3; the same rule): the Test Data Sheet in six topics (new file t-testlog), Well Comparison in three and Client & Well Info in one (new file t-wellpages);
 // their guides left welltest (27.4 → 23.55) and overview (11.7 → 7.65). Raised by the measured need of this lane alone; together with the other lanes the lead adds the differences. No new shot.
 // 6.6, lane T1 joined with 6.5: +36.3 / +13.7 kB
-const SUM_CAP = 972.3 * KB, GZIP_CAP = 332.3 * KB;
+// 6.6, lane F1 (docs/UI-PLAN.md 6.3; the same rule): Flowline (3 topics + driving values), Line Heat Loss (2 +), Pipe Sizing (1), Hydrate Management (1 +), Pipe Service Life (2 +) and Chemical Injection (5 +)
+// in three new files (t-flowline 37.3, t-hydrate 21.75, t-cheminj 34.3 kB); their guides left welltest (27.4 → 11.75) and safety (38.36 → 23.44). Topics of a guide: flowline 21.7, lineheat 14.6, cheminj 39.9 KiB.
+// SUM_CAP 781.1 → 843.8 kB (measured 843,625), GZIP_CAP 267.7 → 288.1 kB (287,986). Together with the other lanes the lead adds the differences. No new shot.
+// Repairs after the check of F1: the dose, the walls and the choke drop in words (t-flowline 37.4, t-hydrate 21.85, t-cheminj 34.4 kB); SUM_CAP 843.8 → 844 kB (measured 843,945), GZIP_CAP 288.1 → 288.25 kB.
+const SUM_CAP = 1035.2 * KB, GZIP_CAP = 352.85 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 6.4: modules whose topics belong to their tabs. tests/help-topics.test.js opens every tab of them and checks labels, fields, bold words, marks and examples; here they
 // are read as texts only (their page opens empty, without the fields).
@@ -261,7 +264,7 @@ const PARTS = ['prism', 'wts', 'buildup', 'cheminj', 'modbus', 'wellperf', 'well
 // serialised guide cap in kB (1024 bytes): 14 for a parts route, 6 otherwise; wellperf 23.5 since Q21 (owner, 2026-11-13)
 const GUIDE_CAP_KB = { wellkill: 8.36, historian: 6.1, wellos: 6.34, wts: 20.4 };   // 6.4 (its picture waits for the model): wellos measured 6,486 B   // 6.3 (the two simulator pictures): wellos measured 6,471 B   // 5.6.7: wellos measured 6,285 B   // 5.6.1: historian measured 6,238 B
 // 5.4 (P-O1): wellperf measured 26,107 B; 5.3 (O53-1): measured 24,459 / 6,693 B
-const TOPIC_CAP_KB = { wts: 60, schematic: 65, prism: 174.9, gaslift: 28.3, buildup: 48.4, wellperf: 135, welldyn: 45.8, testlog: 38, wells: 14 };   // 16, 15, 53, 4, 7, 40, 10, 6 and 3 topics by tab, menu and card
+const TOPIC_CAP_KB = { wts: 60, schematic: 65, prism: 174.9, gaslift: 28.3, buildup: 48.4, wellperf: 135, welldyn: 45.8, testlog: 38, wells: 14, flowline: 21.7, lineheat: 14.6, cheminj: 39.9 };   // 16, 15, 53, 4, 7, 40, 10, 6 and 3 topics by tab, menu and card
 // 6.4: PRiSM has one topic per small tab, and its fields stand on different tabs: labels, coverage, marks and examples are compared view by view in
 // the test file named here; this file keeps texts, links, sizes and pictures.
 const OWN_PAGE_TEST = { prism: 'help-prism.test.js' };

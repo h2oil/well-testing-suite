@@ -153,6 +153,23 @@ module.exports = {
   flowline: { kit: true, skip: ['example', 'edge'], free: ['fl_pwh', 'fl_qo', 'fl_qg', 'fl_qw', 'fl_t0', 'fl_t1', 'fl_psep'], own: [      // the strip leaves the Field-units reading a moment later: its fields one by one, by name
     ['coupled, a mistake', PERF('calcFlowline', { fl_tmode: 'heat', fl_api: '' })], ['a long line, more water', PERF('calcFlowline', { fl_api: 32, fl_qw: 2500, fl_pwh: 900, fl_w4_len: 900, fl_w4_id: 2.9, fl_w4_dz: 10 })],
     ['too little pressure', PERF('calcFlowline', { fl_tmode: 'linear', fl_pwh: 260 })]] },
+  // ── lineheat, pipesz, pipelife, hydrate, cheminj (lane F1 of 6.6) ──
+  lineheat: { kit: true, skip: ['example', 'edge'], free: ['lh_p0', 'lh_t0', 'lh_qg', 'lh_qo', 'lh_qw', 'lh_tair', 'lh_wind'], own: [
+    ['no drop, warm', PERF('calcLineHeat', { lh_s2_dpc: 300, lh_t0: 180 })], ['buried and insulated, five segments', PERF('calcLineHeat', { lh_s1_type: 'buried', lh_s1_ins: 1, lh_s1_depth: 3, lh_s2_type: 'ins', lh_s2_ins: 2, lh_s4_name: 'Riser', lh_s4_len: 40, lh_s4_od: 4.5, lh_s4_wall: 0.3, lh_s5_len: 10, lh_s5_od: 4.5, lh_s5_wall: 0.3, lh_hi: 80 })], ['little wind', PERF('calcLineHeat', { lh_wind: 3 })],
+    ['a mistake', PERF('calcLineHeat', { lh_s5_wall: '', lh_s2_dpc: 900 })]] },
+  pipesz: { kit: true, skip: ['example', 'edge'], own: [['gas', PERF('calcPipeSz', { pp_fluid: 'gas', pp_sg: 0.7 })], ['gas, warm and dense', PERF('calcPipeSz', { pp_t: 140, pp_p: 1800, pp_qg: 40 })], ['gravity 8', PERF('calcPipeSz', { pp_fluid: 'liquid', pp_sg: 8 })],
+    ['too much for every size', PERF('calcPipeSz', { pp_sg: 0.86, pp_ql: 400000 })], ['sand', PERF('calcPipeErosion', { ev_sol: 'sand', ev_sand: 40, ev_ql: 7000 })], ['a field empty', PERF('calcPipeErosion', { ev_z: '' })]] },
+  pipelife: { kit: true, skip: ['example', 'edge'], wait: 400, free: ['wts_pl_qg', 'wts_pl_qo', 'wts_pl_qw', 'wts_pl_sand', 'wts_pl_sg', 'wts_pl_osg'], own: [
+    ['thin wall, straight pipe', PERF('WTS_pipelife_compute', { wts_pl_seg4_meas: 0.28, wts_pl_model: 'dnv_straight' })], ['legacy fit, bypass', PERF('WTS_pipelife_compute', { wts_pl_model: 'legacy', wts_pl_c: 400, wts_pl_bypass: '1' })], ['a design pressure and a size', PERF('WTS_pipelife_compute', { wts_pl_seg1_dp: 5000, wts_pl_seg3_nps: '4', wts_pl_seg3_sch: '160' })],
+    ['much gas', PERF('WTS_pipelife_compute', { wts_pl_qg: 40 })]] },
+  hydrate: { kit: true, skip: ['example', 'edge'], free: ['wts_hydrate_q', 'wts_hydrate_qw', 'wts_hydrate_sg', 'wts_hydrate_safety'], own: [
+    ['glycol, a target', PERF('WTS_hydrate_temp', { wts_hydrate_inhib: 'meg', hy_tgt_1: 30 })], ['a rate too small', PERF('WTS_hydrate_temp', { wts_hydrate_inj_1: 500 })], ['cold and high', PERF('WTS_hydrate_temp', { wts_hydrate_inhib: 'methanol', hy_dn_P_1: 4500, hy_dn_T_1: -10 })],
+    ['no free water', PERF('WTS_hydrate_temp', { wts_hydrate_qw: 0 })], ['little gas', PERF('WTS_hydrate_temp', { wts_hydrate_q: 5 })]] },
+  cheminj: { kit: true, skip: ['example', 'edge'], free: ['cj_sithp', 'cj_fwhp', 'cj_fwht', 'cj_qg', 'cj_qw', 'cj_pck', 'cj_psep', 'cj_tamb'], own: [
+    ['three lines, glycol, downhole', PERF('calcChemInj', { cj_nlines: '3', cj_chem_1: 'meg', cj_pt_3: 'dh', cj_dhcol_3: 6000, cj_dhlen_3: 6200, cj_dhid_3: 0.18, cj_dhpf_3: 3300, cj_chart_line: '2' })],
+    ['another pump, a calibration', PERF('calcChemInj', { cj_pump_1: 'pneu_plunger', cj_cal_ml: 120, cj_cal_s: 60, cj_cal_set: 20 })], ['user temperatures, advanced', PERF('calcChemInj', { cj_jt: 'user', cj_tck: 38, cj_h2s: 40, cj_lean_1: 85, cj_tank_1: 500 })],
+    ['a mistake', PERF('calcChemInj', { cj_sg: 9 })], ['put right, one line', PERF('calcChemInj', { cj_sg: 0.7, cj_nlines: '1', cj_qo: 300 })]] },
+  // ── end lane F1 ──
   // the inlet temperature stands in °F since 6.6 and is stored in °C as before: it is entered by its stored value on both sides
   heater: { free: ['ih_ti'], own: [['inlet 24 °C', PERF('calcHeater', { ih_ti: 24 })]] },
   // ── pages with tabs of their own ──

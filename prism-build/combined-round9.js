@@ -30,8 +30,11 @@
 //   • 48-calc-help-simcourse
 //   • 48-calc-help-start
 //   • 48-calc-help-t-buildup
+//   • 48-calc-help-t-cheminj
+//   • 48-calc-help-t-flowline
 //   • 48-calc-help-t-gasdeliv
 //   • 48-calc-help-t-gaslift
+//   • 48-calc-help-t-hydrate
 //   • 48-calc-help-t-metering
 //   • 48-calc-help-t-oilipr
 //   • 48-calc-help-t-prism
@@ -49,6 +52,7 @@
 //   • 48-calc-help-wpcourse
 //   • 48-calc-pagekit
 //   • 48-calc-perfkit
+//   • 48-calc-rowtable
 //   • 48-calc-wellbore
 //   • 48-calc-wellkill
 //   • 48-calc-wk-dynamic
@@ -12942,7 +12946,7 @@ return { guides: g };
 var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
-G.WTS_helpContent.factories.push({ group: 'safety', routes: ['esdhi', 'esdlo', 'hydrate', 'cheminj', 'liquidline', 'pipelife', 'h2sroe', 'wellkill', 'complfluids'], build: function () {
+G.WTS_helpContent.factories.push({ group: 'safety', routes: ['esdhi', 'esdlo', 'liquidline', 'h2sroe', 'wellkill', 'complfluids'], build: function () {
 var K = { p: 'pressureG', P: 'pressure', t: 'temperature', D: 'tempDelta', V: 'volumeFt3', G: 'gasRate', Q: 'liquidRate', s: 'sg', '%': 'percent', L: 'length',
 l: 'lengthSmall', d: 'densityLiquid', v: 'volume', n: 'count', W: 'windSpeed', S: 'sandLoading', C: 'concentration', y: 'volPerMass', b: 'volumeSmall', m: 'mass',
 h: 'chemRateHr', k: 'volPerStroke', u: 'lbPerBbl', c: 'viscosity' }, PX = '';
@@ -13017,79 +13021,6 @@ related: ['esdhi', 'pipelife'],
 shots: [Sh('view', 'both', 'ESD Lo-Pilot inputs', '', ['#wts_esdlo_location~1', '#wts_esdlo_qleak~2']),
 Sh('res', 'desktop', 'Status card', RES, [], { target: '#wts_esdlo_status', setup: CL('#wts_esdlo_calc_btn', '#wts_esdlo_results .dtable') })]
 }),
-hydrate: Gd('hydrate', '7a1ffab3', '', {
-keywords: ['methanol', 'glycol'],
-notDocumented: ['wts_hydrate_run~step 4', 'wts_hydrate_gocj~opens [[cheminj]]', '^wts_hydrate_set(all|_[0-3])$~refill', '^(hy_(up|dn|tgt)|wts_hydrate_inj)_~as listed'],
-purpose: 'Hydrate temperature at four points of the spread, and the methanol or glycol rate that keeps each out of hydrates.',
-what: ['Each card finds the hydrate temperature at its downstream pressure, then the inhibitor rate (Hammerschmidt or Nielsen–Bucklin) that puts it a margin below the target.'],
-when: ['Will the choke form hydrates?', 'A quick inhibitor rate.'],
-steps: [{ t: 'Select **Hydrate Management**' + TS, shot: 'view' }, 'In **System Inputs**, choose the **Inhibitor**, enter the **Free-water rate** and **Gas SG**.',
-'On each segment card, enter the downstream pressure and temperature; **Operating-T target** only if colder.', 'Select **Recompute all nodes**. Each card shows a risk badge.',
-'A **Local injection rate** you type is kept; **Set all to recommended** refills it.', { t: 'Read the **Inhibitor Injection Summary** ①.', shot: 'sum' }],
-inputs: ['Upstream P~hy_up_P_0~p~2000~First card only.', 'Upstream T~hy_up_T_0~t~105', 'Downstream P~hy_dn_P_1~p~885~Sets the hydrate temperature.', 'Downstream T~hy_dn_T_1~t~41',
-'Operating-T target~hy_tgt_1~t~~Blank: the outlet temperature. A colder one is protected.', 'Local injection rate~wts_hydrate_inj_1~~0~cc/min.', 'Inhibitor~wts_hydrate_inhib~~Methanol (MeOH)',
-'Gas flow rate~wts_hydrate_q~G~25', 'Free-water rate~wts_hydrate_qw~Q~400', 'Gas SG~wts_hydrate_sg~s~0.78', 'Safety margin~wts_hydrate_safety~D~5'],
-outputs: ['Risk badge~NO HYDRATE RISK, MARGINAL (within {{5|tempDelta}}) or HYDRATE RISK, without inhibitor.',
-'Thyd WITH inhibitor~At the local rate. NO INHIBITOR SHORTFALL is clear. MARGINAL is within the margin: raise the rate. MORE INHIBITOR HAS TO BE ADDED: raise the rate or heat.',
-'Inhibitor Injection Summary~Depression, wt %, rates.'],
-example: { title: DEF, setup: ['Methanol, {{25|gasRate}}, {{400|liquidRate}} water, gas SG 0.78; after the choke {{885|pressureG}} at {{41|temperature}}.'],
-result: ['After the choke: hydrates at {{65.6|temperature|1}}, HYDRATE RISK; 31.3 wt % methanol. At the recommended rate the card shows NO INHIBITOR SHORTFALL.'],
-check: { kind: 'page', tol: 0.002, expectIds: { hy_thyd_1: 65.59, hy_status_1: 'NO INHIBITOR SHORTFALL' }, expectText: ['HYDRATE RISK — T_op below T_hyd'] } },
-pitfalls: ['Sweet gas only; the engine of [[cheminj]].'],
-refs: [{ std: 'Hammerschmidt equation', note: 'depression' }, { std: 'Towler and Mokhatab (2005)', note: 'hydrate temperature' }],
-related: ['cheminj', 'wts', 'gaspvt'],
-shots: [Sh('view', 'both', 'Hydrate segment cards', '', []),
-Sh('sum', 'desktop', 'Summary table', RES, ['#wts_hydrate_summary .dtable~1'], T('#wts_hydrate_summary .dtable'))]
-}),
-cheminj: Gd('cheminj', '0e663284', 'cj_', {
-keywords: ['MEG', 'pump', 'dosing', 'downhole injection', 'capillary'],
-notDocumented: ['^cj_[a-z0-9]+_[2-6]$~lines 2 to 6 repeat line 1', '^cj_(fc|glyloss|sour|band_[ga]|minf|(act|wat|peak|ve|spmmax|actd|rod|dpq|o2)_1)$~advanced fields; each has an ⓘ note', 'cal_pd~see Air pressure during the test', '^cj_dh[a-z]+_1$~downhole point: the two steps'],
-purpose: 'Plans hydrate inhibitor, H2S scavenger and treating-chemical injection per point, with pump settings and checks.',
-what: ['The page checks the spread for hydrates and designs the inhibitor for the coldest point each line protects; other chemicals use ppm doses. Each line gets a rate, pump setting and pressure.'],
-when: ['Hydrates, H2S or treating chemicals.', 'Setting injection pumps.'],
-steps: [{ t: 'Select **Chemical Injection**' + TS, shot: 'view' }, 'Fill in **Well stream** ① and **Spread conditions**, with the [[glossary#sithp|SITHP]] and [[glossary#fwhp|FWHP]].',
-'Check the hydrate margin and J-T factor in **Design basis**.', 'Choose the **Number of injection lines**; on each card choose the **Injection point**, **Chemical** and **Pump type**.',
-{ t: 'Read the headline ②, then the **Spread hydrate check**.', shot: 'res' }, 'Read **Pump setting** and **Discharge pressure**; compare **Pump options**. Act on each ⚠ and ✗ line.',
-'Downhole point: enter column height (TVD), line length and bore, valve setting, tubing pressures, temperature and shut-in fluid. The page gives the pump pressure, flowing and shut-in, and a free-fall check of the valve. With a field blank you get the simple surface figure: too high or too low.',
-'**Take from the well schematic** fills height, length, bore and valve setting of an injection string or strapped line. It names a typed value before it replaces it; without a survey it asks if the well is vertical.',
-'Calibrate in **Field calibration check**.', 'Select an ⓘ or a topic in **Background and standards** for cautions and standards.'],
-inputs: ['Gas rate~qg~G~10', 'Gas gravity~sg~~0.65', 'H2S in gas~h2s~~0 ppm', 'CO2~co2~~0 mol %', 'N2~n2~~0 mol %', 'Oil / condensate rate~qo~Q~0', 'Oil / condensate gravity~api~~50 °API',
-'Water rate~qw~Q~2', 'Water SG~sgw~~1.05', 'Water rate is~wbasis~~Free (formation) water at the wellhead', 'H2S dissolved in oil~h2so~~0 ppm', 'H2S dissolved in water~h2sw~~0 ppm',
-'Shut-in tubing head pressure, SITHP~sithp~p~3500', 'Flowing wellhead pressure, FWHP~fwhp~p~3000', 'Flowing wellhead temperature~fwht~t~110', 'Ambient / cold-tree temperature~tamb~t~60',
-'Pressure downstream of choke~pck~p~1000', 'Choke outlet temperature from~jt~~Real-gas isenthalpic × J-T factor', 'Choke outlet temperature, user~tck~t~~Used when chosen above.',
-'Heater on the spread~htr~~Yes', 'Heater outlet temperature~thtr~t~90', 'Separator pressure~psep~p~1000', 'Separator temperature, blank = heater or choke outlet~tsep~t',
-'Separator relief-valve set pressure~psvsep~p~1440', 'Flowhead / data-header pressure class~whclass~~{{5000|pressure}}', 'Chemical pumps in a classified (hazardous) area~haz~~Yes~Yes rules out uncertified electric pumps.',
-'Pneumatic / air-pump drive gas~supgas~~Instrument air', 'Flare line downstream of the back-pressure valve, blank = 0~pbpv~p', 'Hydrate design margin~margin~D~10', 'J-T cooling design factor~fjt~~1.1',
-'Hydrate temperature from~thsrc~~Gas-gravity correlation (Towler–Mokhatab)~Or a user value at a stated pressure, below.', 'User hydrate temperature~thuser~t', 'Pressure of the user hydrate temperature~thuserp~p',
-'Depression method~method~~Larger of Hammerschmidt and Nielsen–Bucklin', 'Condensed water~cond~~Bukacek water content', 'H2S outlet target for scavenger lines~h2scus~~4 ppm',
-'Pump pressure margin, percent~pmpct~~10', 'Pump pressure margin, absolute~pmabs~P~100~The pump rating adds the larger margin.', 'Discharge-circuit rating basis~ratebasis~~Maximum credible back-pressure',
-'Test duration~days~~5 days', 'Drive-gas (air) pressure available~psup~p~100', 'Advanced design basis~adv_basis~~off~Shows six more fields; the defaults suit most tests. Each has an ⓘ note.',
-'Number of injection lines~nlines~~1', 'Injection point~pt_1~~Flowhead / upstream of choke', 'Chemical~chem_1~~Methanol', 'Dose basis~basis_1~~wt % in the aqueous phase',
-'Rich wt % override, blank = hydrate design~dose_1', 'Lean (as-injected) strength~lean_1~~100 %', 'Product SG~sgc_1~~0.796', 'Scavenger utilisation (0–1), blank = point default~eff_1',
-'Pump type~pump_1~~Air-driven liquid pump~The fields below follow the pump type.', 'Plunger diameter~plg_1~~{{0.875|lengthSmall|3}}', 'Stroke length~stk_1~~{{1|lengthSmall}}', 'Heads~heads_1~~1 head', 'Rated capacity~qrated_1~h',
-'Maximum discharge pressure~pmax_1~p', 'Free-flow rate at full air~q0_1~h~30', 'Pressure ratio, outlet : air~ratio_1~~100', 'Displacement per cycle~vcyc_1~k~1',
-'Chemical tank usable volume~tank_1~b~275', 'Advanced settings~adv_1~~off~Shows ten more, such as peak factor; each has an ⓘ note.', 'Lowest MAWP in the discharge circuit, blank = pump rating~mawp_1~p~~Advanced: enter the weakest rating.', 'Line tested~cal_line~~Line 1', 'Measured volume drawn down~cal_ml~~~mL.', 'Measured time~cal_s~~~s.', 'Setting during the test~cal_set', 'Air pressure during the test~cal_air~p~~A blank discharge pressure = the flowing line pressure plus the allowance.', 'Pump chart for line~chart_line~~Line 1'],
-outputs: ['Rate~Per line.', 'Pump setting~SPM, stroke or air pressure.', 'Supply~Drive gas, tank days.'],
-verdicts: ['⚠~Line 1:~Line 1 has a warning: read its card and act on it.', '✗~Line 1:~Line 1 fails: change the pump, setting or point.', '⚠~Planning estimate~Confirm the doses and calibrate every pump before you rely on it.',
-'✓~no risk~The node is clear of hydrates with the margin.', '⚠~within margin~The node is close to hydrates: raise the inhibitor rate or the heater outlet.', '✗~hydrate region~The node forms hydrates without inhibitor: inject upstream of it.',
-'⚠~below 5 °F~The margin is small: use {{10|tempDelta}} unless the hydrate temperature is measured.', '✓~is protected by line~A line protects the node: keep that line running.', '✗~is not protected~The node is not covered: fix the line named or add one upstream.',
-'⚠~Shut-in:~Trapped water needs this strength: inject before a shut-in.', '⚠~Start-up:~A cold start-up needs more: heat, stage the choke or start on a small choke.', '⚠~extrapolated below~Outside the water-content range: treat the rate as an estimate.',
-'✓~feasible~The pump can deliver the rate at this pressure.', '✗~rate~The current pump cannot: choose a feasible option above it.', '✗~below turndown~The current pump cannot: choose a feasible option above it.',
-'✓~Recommended point~The point suits this chemical.', '⚠~Air-driven pump: set~Set the air, then verify the rate with a drawdown cylinder.', '⚠~Electric pump in a classified~Use a pump certified for the zone, or an air-driven pump.',
-'✗~SPM is above~The pump is too small: choose a larger plunger or pump.', '✗~Pump cannot reach~Choose a pump from the message.', '✗~of the pump maximum~No headroom: choose a larger pump or head.',
-'⚠~coarse transfer pump~Not for metering: choose a metering pump.', '✗~too low to inject~Raise the drive gas or choose a higher-ratio pump.', '✗~Discharge circuit rated~Rate every part of the discharge circuit above the value shown.',
-'✗~Relief valve band is empty~No relief setting fits: raise the circuit MAWP.', '⚠~Tank lasts~Plan the tote changes or a larger tank.', '⚠~Backflow:~Fit the block valve, two checks and a bleed at the tie-in.',
-'⚠~Thermal relief~Relieve or lock open any blocked liquid-full section.', '⚠~Enter the measured volume~Enter the drawdown test values to check the line.', '⚠~Calibration reads~Reset to the setting shown and test again.',
-'✓~Calibration within~The pump is calibrated.'],
-verdictCases: [{ cj_margin: '3' }, { cj_pump_1: 'pneu_plunger' }, { cj_pump_1: 'elec_plunger' }, { cj_pump_1: 'air_diaph' }, { cj_pump_1: 'elec_solenoid' }, { cj_cal_ml: '100', cj_cal_s: '60' }],
-example: { title: DEF, setup: ['Methanol at the flowhead by an air-driven liquid pump; {{10|gasRate}}, {{2|liquidRate}} water, SITHP {{3500|pressureG}}, {{1000|pressureG}} after the choke.'],
-result: ['{{38.6|tempDelta|1}} depression; {{160|chemRate}} at air {{45.6|pressureG|1}}.'],
-check: PG({ 'cheminj.total_gal_d': 159.95, 'cheminj.hydrate.dT': 38.566 }, { expectText: ['air 45.6 psig'] }) },
-pitfalls: ['Calibrate each pump at line pressure.', 'Release 6.0 and older do not know the downhole fields: there the pressure and the pump rating read too low.'],
-refs: [{ std: 'Hammerschmidt; Nielsen–Bucklin', note: 'hydrate depression' }, { std: 'Towler and Mokhatab (2005)', note: 'hydrate temperature' }, { std: 'API RP 500 / 505', note: 'classified areas' }],
-related: ['hydrate', 'h2sroe', 'chem'],
-shots: [Sh('view', 'both', 'Chemical Injection input cards', '', ['#cj_qg~1']), Sh('res', 'desktop', 'Headline verdict and the boxes below it', RES, [], { target: '#cj_res', callouts: [{ sel: '#cj_res .cj-v', n: 2, at: 'right' }] })]
-}),
 liquidline: Gd('liquidline', '4c317b1c', 'wts_ll_', {
 keywords: ['blowby', 'LCV'],
 notDocumented: ['calc_btn~' + ST + '4', 'gor~read-only, gas rate ÷ oil rate'],
@@ -13111,30 +13042,6 @@ pitfalls: ['An RO bigger than the required bore leaves the tank unprotected.'],
 refs: [{ std: 'API 520 Part I', note: 'critical gas flow' }],
 related: ['sep', 'tank', 'esdhi'],
 shots: [Sh('view', 'both', 'Liquid Line / RO inputs', '', ['#wts_ll_sep_p~1']), Sh('res', 'desktop', 'Results', RES, ['#wts_ll_results table~2'], T('#wts_ll_results table'))]
-}),
-pipelife: Gd('pipelife', 'e7695eb7', 'wts_pl_', {
-keywords: ['erosion', 'sand'],
-notDocumented: ['import~step 2', '^wts_pl_seg\\d_~segment table cells: the Pipe Segments row'],
-purpose: 'Sand-erosion rate and remaining service life of each pipe segment from the wellhead to the flare.',
-what: ['From each segment velocity: the erosion rate, the life to the minimum-spec wall and the MAWP. Hoses are not assessed.'],
-when: ['A sandy clean-up.', 'After a wall survey.'],
-steps: [{ t: 'Select **Pipe Service Life**' + TS, shot: 'view' }, 'Select **Use Well Test Simulator conditions** ① to import from [[wts]], or type the rates.',
-'Enter the **Sand Production** ② and choose the **Erosion Model**.', 'In **Pipe Segments — Inputs** set each pipe and wall.',
-{ t: 'Read **Limiting segment**, **Overall min RSL** and **Status** ③.', shot: 'res' }],
-inputs: ['Sand Production~sand~S~50', 'Erosion Model~model~~DNV-RP-O501 pipe bend (default)', 'Sand Particle Size~dp~~250 µm', 'Bend Radius R/D~rd~~1.5',
-'Geometry Factor GF~gf~~1', 'Legacy Fit Constant "c"~c~~300', 'Gas Rate~qg~G~10', 'Oil / Condensate Rate~qo~Q~1000', 'Water Rate~qw~Q~200',
-'Gas SG~sg~s~0.65', 'Oil / Condensate SG~osg~s~0.80', 'Separator Bypass~bypass~~No',
-'Pipe Segments~~~~Per segment: Material, NPS, Schedule, Length, Flowing P and T, Measured, Min-spec and Failure WT, Design P and T. A new NPS or schedule fills the min-spec WT at 87.5 % of nominal.'],
-outputs: ['Remaining life~To the minimum-spec wall.', 'Segment status~OK; MITIGATE under 90 days; INSPECT NOW under 30 days, at a wall limit, or with the MAWP below the design pressure entered; CHECK DESIGN P: below the default one. HOSE: not assessed.',
-'Status~ATTENTION when a segment shows INSPECT NOW: inspect it, cut the rate or sand, or re-rate the pipe. CHECK DESIGN P: enter the design pressure.'],
-verdicts: ['✓~Imported rates~Check the imported rates before you use them.', '⚠~Schedule 180~Loaded as XXS: check the schedule.', '⚠~saved material~Check the material of that segment.'],
-example: { title: DEF, setup: ['{{10|gasRate}}, {{1000|liquidRate}} oil, {{50|sandLoading}}, DNV bend model, the six default segments.'],
-result: ['Choke → Heater: 9.7 days, INSPECT NOW; Status ATTENTION.'],
-check: PG({ 'pipelife.overall_min_life_days': 9.671 }, { expectIds: { wts_pl_status: 'ATTENTION' } }) },
-tips: ['Velocity counts most.'],
-refs: [{ std: 'DNV-RP-O501; Salama (2000)', note: 'sand erosion' }, { std: 'ASME B31.3', note: 'MAWP' }],
-related: ['flowline', 'pipesz', 'wts'],
-shots: [Sh('view', 'both', 'Operating Conditions and segments', '', ['#wts_pl_import~1', '#wts_pl_sand~2']), Sh('res', 'desktop', 'Summary figures', RES, ['#wts_pl_status~3'], T('#wts_pl_res > div:nth-child(2)'))]
 }),
 h2sroe: Gd('h2sroe', 'a71dc14d', 'hs_', {
 keywords: ['sour', 'triazine'],
@@ -13866,6 +13773,316 @@ problems: ['The alert comes too often~Look at the ± of the skin. A limit smalle
 
 
 // ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-help-t-cheminj ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// Help topics (docs/UI-PLAN.md 6.1, 6.3): Chemical Injection, one topic per tab and the driving values. Rows: topicOf() in 49-calc-help.js. The page names its topics with data-help.
+(function () {
+'use strict';
+var G = (typeof window !== 'undefined') ? window : globalThis;
+G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
+G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
+G.WTS_helpContent.factories.push({ group: 't-cheminj', routes: ['cheminj'], build: function () {
+function mix(a, b) { return Object.assign({}, a, b); }
+function page(set, state, x) { return Object.assign({ kind: 'page', set: set, tol: 0.002, expectState: state }, x); }
+var CJ = { cj_sithp: 3500, cj_fwhp: 3000, cj_fwht: 110, cj_qg: 10, cj_qw: 2, cj_pck: 1000, cj_psep: 1000, cj_tamb: 60, cj_sg: 0.65, cj_h2s: 0, cj_co2: 0, cj_n2: 0, cj_qo: 0, cj_sgw: 1.05, cj_wbasis: 'free', cj_jt: 'ise', cj_htr: 'yes', cj_thtr: 90, cj_tsep: '', cj_psvsep: 1440, cj_whclass: '5000', cj_haz: 'yes', cj_supgas: 'air',
+cj_margin: 10, cj_fjt: 1.1, cj_thsrc: 'tm', cj_method: 'auto', cj_cond: 'buk', cj_pmpct: 10, cj_pmabs: 100, cj_ratebasis: 'credible', cj_days: 5, cj_psup: 100, cj_nlines: 1, cj_pt_1: 'wh', cj_chem_1: 'meoh', cj_basis_1: 'wt_water', cj_dose_1: '', cj_lean_1: 100, cj_sgc_1: 0.796, cj_pump_1: 'air_liquid', cj_q0_1: 30, cj_ratio_1: 100, cj_vcyc_1: 1, cj_tank_1: 275 };
+return { guides: { cheminj: { route: 'cheminj', reviewed: 'v6.6', reviewedSrc: 'fb89e463', units: 'dual',
+keywords: ['methanol', 'MEG', 'pump', 'dosing', 'scavenger', 'triazine', 'corrosion inhibitor', 'demulsifier', 'downhole injection', 'capillary', 'drawdown', 'calibration', 'SPM', 'ppm'],
+purpose: 'Plans the injection of hydrate inhibitor, H2S scavenger and treating chemicals: rate, pump setting, pressure and stock for each line.',
+notDocumented: [{ pattern: '^cj_[a-z0-9]+_[2-6]$', why: 'lines 2 to 6 have the fields of line 1' }, { pattern: '^(wts_t_|cj_tile_)', why: 'the tabs and the tiles' }, { id: 'cj_chart_line', why: 'the chart follows the tile' }],
+boldExempt: ['Enter', 'Undo'], refs: [{ std: 'Hammerschmidt (1934)', note: 'depression by an inhibitor' }, { std: 'Nielsen and Bucklin (1983)', note: 'depression at high strength' }, { std: 'Towler and Mokhatab (2005)', note: 'hydrate temperature' }, { std: 'API RP 500 / 505', note: 'classified areas' }],
+related: ['hydrate', 'lineheat', 'schematic', 'h2sroe', 'chem'],
+shots: [{ id: 'view', view: 'both', alt: 'Chemical Injection: driving values, one tile per line, fields at the left, rate and pump setting at the right', caption: 'The page as it opens', callouts: [{ sel: '#cj_tile_1', n: 1 }] },
+{ id: 'res', view: 'desktop', target: '#cj_rb_line_1', alt: 'Rate, pump setting, discharge pressure and supply of line 1', caption: 'Results of line 1', callouts: [{ sel: '#cj_rb_line_1', n: 2 }] }],
+topics: [
+{ id: 'stream', title: 'Stream and spread', alias: ['basis', 'design'], keywords: ['hazardous area', 'heater', 'separator PSV', 'design margin', 'J-T factor'],
+quick: ['Type the eight driving values on top, or press **Take from ▾**.', 'Here type **Gas gravity**, **H2S in gas** and **CO2** of the last analysis.', 'Tell the page about the spread: heater, separator relief valve, class of the flowhead, air at hand.', 'Say if the pumps stand in a hazardous area. It decides which pumps are proposed.',
+'Leave the **Design basis** as it is, then open **Lines**.'],
+inputs: ['Gas gravity~cj_sg~~0.65~Air = 1. A heavier gas freezes at a higher temperature: 0.75 asked for 15 % more methanol.', 'H2S in gas~cj_h2s~~0~ppm of the gas. It raises the hydrate temperature, so the page adds margin. Above 3 mol % it is refused: then a laboratory value is needed.', 'CO2~cj_co2~~0~Mol %. Above 5 % it adds margin too.', 'N2~cj_n2~~0~Mol %. For the gas properties.',
+'Oil / cond. rate~cj_qo~Q~0~Oil takes some methanol and warms the choke outlet. The page counts the first and warns about the second.', 'Oil / cond. gravity~cj_api~~50~Stock-tank gravity, 10 to 90 °API.', 'Water SG~cj_sgw~~1.05~Fresh water is 1. Salt lowers the hydrate temperature, but the page does not count on it.',
+'Water rate is~cj_wbasis~~Free (formation) water at the wellhead~Choose the separator when the rate was measured there: the condensed water is in it already.', 'H2S in oil~cj_h2so~~0~In ppm by mass. Only for a scavenger line on oil.', 'H2S in water~cj_h2sw~~0~In ppm by mass. Only for a scavenger line on water.',
+'Choke T from~cj_jt~~Real-gas isenthalpic × J-T factor~Leave it. The rule of thumb is a quick check and can be far off. Choose User value when you measured behind the choke.', 'Choke outlet T~cj_tck~t~~Shows only with User value. Measured at the pipe wall it reads too warm.', 'Heater~cj_htr~~Yes~Yes: the separator is warm. The choke itself is not.',
+'Heater outlet T~cj_thtr~t~90~What the heater really gives at this rate.', 'Separator T~cj_tsep~t~~Leave it empty: the heater outlet, or the choke outlet without a heater.', 'Separator PSV set~cj_psvsep~p~1440~From the name plate. It is the highest pressure a line behind the choke can see.', 'Flowhead class~cj_whclass~~5,000~Pressure class of the flowhead. The page warns when the shut-in pressure is above it.',
+'Pumps in hazardous area~cj_haz~~Yes~Yes puts pumps driven by air first and asks for a certified motor on electric ones.', 'Pump drive gas~cj_supgas~~Instrument air~Well gas with H2S must not drive a pump: it leaves at the exhaust.', 'Flare line after BPV~cj_pbpv~p~~Only for a line that injects there. Empty counts as zero.',
+'Hydrate margin~cj_margin~~{{10|tempDelta}}~Safety on the hydrate temperature. {{5|tempDelta}} saves 13 % methanol, but the correlation itself is only good to that.', 'J-T factor~cj_fjt~~1.1~The gas model reads the cooling up to 9 % too small. The factor covers it.', 'Hydrate T from~cj_thsrc~~Gas-gravity correlation (Towler–Mokhatab)~Choose the user value when a laboratory gave one.',
+'Hydrate T, user~cj_thuser~t~~Measured for this gas.', 'at pressure~cj_thuserp~p~~Pressure of that measurement. The page moves it to the other pressures.', 'Depression method~cj_method~~Larger of Hammerschmidt and Nielsen–Bucklin~The other two are only for comparison. Hammerschmidt alone reads too low at high strength.',
+'Condensed water~cj_cond~~Bukacek water content~The second choice takes all water vapour as liquid and is on the safe side.', 'H2S target~cj_h2scus~~4~In ppm: what may be left behind a scavenger line.', 'Pump P margin~cj_pmpct~~10 %~In percent, added to the highest line pressure for the rating.', 'Pump P margin~cj_pmabs~P~100~The larger of the two margins counts. Here the unit is pressure.',
+'Rating basis~cj_ratebasis~~Maximum credible back-pressure~The other choice rates the circuit for the full class of the connection.', 'Test duration~cj_days~~5~Days. For stock, tanks and tote changes.', 'Air pressure available~cj_psup~p~100~At the pump, with everything else running. A weak compressor stalls the pump.',
+'Advanced design basis~cj_adv_basis~~~Shows six more fields. The defaults suit most tests.', 'MeOH loss to condensate~cj_fc~~{{0.25|lbPerBbl}}~Methanol the oil takes, at 30 wt %.', 'Glycol loss~cj_glyloss~~1 %~What is carried over with the gas.', 'Sour adder~cj_sour~~{{5|tempDelta}}~Extra margin from 0.1 mol % H2S on, more for each further mol %. The same once for CO2 above 5 %.',
+'Green up to~cj_band_g~~70 %~Pump setting that still counts as comfortable.', 'Amber up to~cj_band_a~~85 %~Above it the setting is red.', 'Minimum-rate factor~cj_minf~~0.5~Lowest rate you want to run, as a share of the design. The pump has to hold it too.'],
+outputs: ['Tiles~One per injection line, with rate and pump setting. They follow every entry here.'], verdicts: [], method: ['The page follows the gas through the spread: flowhead, choke, heater, separator, shut-in and start-up.', 'Each point gets a pressure, a temperature and a hydrate temperature.'],
+limits: ['Sweet-gas correlation. With more than a little H2S bring a laboratory value.', 'The liquids are not in the choke temperature: the real one is warmer when there is much oil.', 'The separator pressure may not be above the pressure behind the choke.'],
+example: { title: 'Some H2S in the gas', set: mix(CJ, { cj_h2s: 5000 }), setup: ['The stream of the page, but 5,000 ppm **H2S in gas**.'], result: ['The margin goes from {{10|tempDelta}} to {{15|tempDelta}} by itself, and methanol from {{160|chemRate}} to {{180.8|chemRate|1}}.', 'With 5 % H2S the page gives no rate and asks for a laboratory value.'],
+check: page(mix(CJ, { cj_h2s: 5000 }), { 'cheminj.total_gal_d': 180.79, 'cheminj.hydrate.dT': 43.247 }) },
+problems: ['A field is not there~Some show only for their choice: the user values, and the six behind **Advanced design basis**.', 'What does a field mean in detail~Press the ⓘ beside it. The background texts are under **More ▾**.'] },
+{ id: 'hydrate', title: 'Hydrate check', keywords: ['node', 'subcooling', 'shut-in', 'start-up', 'controlling node'],
+quick: ['Open the tab **Hydrate check**.', 'Read the column Status: **hydrate region** needs heat or inhibitor.', 'Read the lines on top: they say which line protects which point.', 'Read **Shut-in requirement** and **Start-up requirement**: the flowing rate does not cover them.', 'Change the driving values and watch the curve and the marks.'],
+inputs: [], outputs: ['Spread hydrate check~One row per point: pressure, temperature, hydrate temperature and how far it is inside.', 'Subcooling~Hydrate temperature less gas temperature. Negative is good.', 'Controlling node~The point that asks for the most inhibitor.', 'Required depression~By how much the inhibitor has to lower the hydrate temperature, margin included.',
+'Rich inhibitor in the water~Strength needed at the controlling point.', 'Water to treat~Free water, condensed water and the water in other chemicals.', 'Inhibitor~What stays in the water, what the gas takes and what the oil takes.', 'Shut-in requirement~Strength for water that stands in the flowhead at air temperature.', 'Start-up requirement~Strength for the first minutes, when a cold tree meets the full pressure drop.',
+'Hydrate curve~Left of the red curve and above it hydrates form. Right of it the gas is clear. The marks are your points.'],
+verdicts: ['✓~No hydrate risk at the spread nodes~The whole spread is warm enough. Inhibitor is then only for shut-in and start-up.', '✓~no risk~This point is clear with the margin.', '⚠~within margin~Clear, but closer than your margin. Raise the rate or the heater outlet.', '✗~hydrate region~Hydrates form here without inhibitor.', '✗~refused: enter~Too much H2S for the correlation. Type a laboratory value on **Stream and spread**.',
+'✓~is protected by line~The line named covers this point. Keep it running.', '✗~is not protected~Read the reason in the line: dose too low, pump too weak or injected too late.', '✗~Hydrate risk at~No inhibitor line covers this point. Add one before it.', '⚠~hydrate margin (~This point is inside the margin and no line covers it.',
+'⚠~Shut-in:~Water left in the flowhead needs this strength. Inject before you close, not after.', '⚠~Start-up:~The first minutes are the coldest. Heat, open on a small choke, or inject more for that time.', '✗~Start-up: required~No strength is enough. Heat the gas, take the drop in two steps or start on a small choke.',
+'⚠~is extrapolated below~Colder than the correlation for condensed water covers. Take the rate as an estimate.', '⚠~vapour-loss correlation used outside~Colder, hotter or at another pressure than the correlation covers. Watch the methanol level.', '⚠~Hydrate margin~Smaller than advised for this correlation. Use {{10|tempDelta}}, or bring a measured hydrate temperature.',
+'⚠~J-T factor~The factor is under 1.10. Set it back unless you measured behind the choke.', '⚠~Choke outlet uses~The quick rule is in use. Go back to the real-gas choice for a design.', '✗~SITHP exceeds the flowhead class~Stop: check the class and the pressure before anything else.', '⚠~above the shut-in pressure~A flowing well cannot be above its shut-in pressure. One value is typed wrong.',
+'⚠~Sweet-gas hydrate correlation used on sour gas~Margin was added. For a design bring a laboratory value.', '⚠~Sour gas holds more water~The condensed water may be read too low.', '✗~is beyond the sweet-gas correlation~Too much H2S. No rate is given without a laboratory value.', '⚠~Choke cooling is computed for the gas only~With much liquid the choke is warmer than shown, so the dose is on the high side.',
+'⚠~Rich concentration entered~Your own strength is in use, not the one of the design.', '⚠~is outside the usual~The product is weaker or stronger than sold. Check the label.', '⚠~Near the J-T inversion~The gas hardly cools at this pressure and the model is unsure here.', '⚠~is outside 0.55–1.0~The gas gravity is outside the correlation. The nearest limit is used.', '⚠~treat it as an estimate~Colder than the gas data cover.'],
+method: ['Hydrate temperature from gas gravity and pressure. Needed strength: the larger of Hammerschmidt and Nielsen-Bucklin.', 'The choke outlet is the real-gas temperature at constant enthalpy, with your J-T factor.'],
+limits: ['The gas after the back-pressure valve of the separator is not checked.', 'Kinetic inhibitors and anti-agglomerants are dosed by ppm. The check does not credit them.'],
+example: { title: 'Less pressure drop over the choke', set: mix(CJ, { cj_pck: 1500 }), setup: ['The stream of the page, but **P choke** {{1500|pressureG}} in place of {{1000|pressureG}}.'], result: ['Required depression {{15.9|tempDelta|1}} in place of {{38.6|tempDelta|1}}.', 'The strength falls from 38.1 to 18.8 wt %, the rate from {{160|chemRate}} to {{85.4|chemRate|1}}.'],
+check: page(mix(CJ, { cj_pck: 1500 }), { 'cheminj.hydrate.dT': 15.854, 'cheminj.hydrate.XR': 18.794, 'cheminj.total_gal_d': 85.37 }) },
+problems: ['Everything is green, but the page still shows red words~The table shows each point without chemical. The lines above it say whether a line protects it.', 'The heater did not lower the rate~The coldest point is before the heater, right behind the choke. Only heat before the choke helps there.'] },
+{ id: 'lines', title: 'Injection lines', alias: ['cheminj', 'line', 'downhole'], keywords: ['injection point', 'chemical', 'dose', 'pump type', 'tank', 'injection valve'],
+quick: ['Press the tile of a line, or **+ Add line** for one more.', 'Choose **Injection point**, then **Chemical**. Dose, strength and gravity of the product follow.', 'Choose the **Pump type** and type its data from the name plate.', 'Read **Chemical rate** and the setting under **Pump setting**.',
+'Work through the lines over the result, red first.', 'Then calibrate the pump on the tab **Pump**.'],
+inputs: ['Injection point~cj_pt_1~~Flowhead / upstream of choke (upstream data header)~Inhibitor goes in before the point it protects. For the choke that is the flowhead.', 'Chemical~cj_chem_1~~Methanol~A new choice fills in dose, strength and gravity of a typical product. Put the numbers of your drum in.',
+'Dose basis~cj_basis_1~~wt % in the aqueous phase~Read it with care: ppm on oil, on water or on all liquid give very different rates.', 'Dose~cj_dose_1~~~Name and unit follow **Dose basis**. For methanol and glycol it reads **Rich wt %**, the strength in the water and not a rate: leave it empty and the hydrate design counts. A number of your own that is too low is said in red. For other chemicals type the dose of the supplier.', 'Lean strength~cj_lean_1~~100~Strength of the product, in wt %. Methanol with 10 % water needs 17 % more.',
+'Product SG~cj_sgc_1~~0.796~From the data sheet.', 'Utilisation~cj_eff_1~~~0 to 1. Scavenger only: share that really meets H2S. Empty takes a typical one for the point.',
+'Pump type~cj_pump_1~~Air-driven liquid pump~The fields under it follow the choice.', 'Plunger diameter~cj_plg_1~~{{0.5|lengthSmall}}~A larger plunger gives more rate, but less pressure.', 'Stroke length~cj_stk_1~~{{1|lengthSmall}}~From the name plate. For an electric pump the longest one.', 'Heads~cj_heads_1~~1 head~More heads give more rate at the same pressure.',
+'Rated capacity~cj_qrated_1~~{{5|chemRateHr}}~At the rated pressure, not at free outlet.', 'Max. discharge P~cj_pmax_1~p~3000~From the name plate.', 'Free flow, full air~cj_q0_1~~{{30|chemRateHr}}~Rate with open outlet at full air, from the curve of the pump.', 'Pressure ratio~cj_ratio_1~~100~Outlet over air pressure. Half the ratio needs twice the air.', 'Per cycle~cj_vcyc_1~~{{1|volPerStroke}}~Volume of one cycle. For the count in the field only.',
+'Tank, usable~cj_tank_1~~{{275|volumeSmall}}~One tote. The page keeps 10 % in it.', 'Advanced settings~cj_adv_1~~~Shows the rest of the fields for this pump and chemical.', 'Active content~cj_act_1~~~From the data sheet, in %. Only for the ppm of active material.', 'Water in product~cj_wat_1~~60~Water a product brings along. It can freeze too, and it is added to the water to treat.',
+'Peak factor~cj_peak_1~~2~The pump must be able to give this many times the design rate, for start-up.', 'Volumetric eff.~cj_ve_1~~0.9~How much of the stroke really leaves. Under 0.80 look for worn valves or gas in the pump.', 'Maximum SPM~cj_spmmax_1~~~Highest strokes per minute. Empty takes the usual one of the type.', 'Actuator diameter~cj_actd_1~~{{4|lengthSmall}}~Air piston. A larger one gives more pressure at the same air.',
+'Rod load~cj_rod_1~~2500~Strength of the frame. With the plunger it gives the highest pressure.', 'Quill allowance~cj_dpq_1~P~50~Drop through check valves and nozzle. More for a spray nozzle.', 'Lowest MAWP~cj_mawp_1~p~~Weakest part between pump and tie-in: hose, fitting or valve. Empty takes the rating of the pump.', 'Dissolved O2~cj_o2_1~~0.5 ppm~Only for an oxygen scavenger.',
+'Column, TVD~cj_dhcol_1~l~~Downhole line: vertical height from wellhead to injection point. Its weight helps the pump.', 'Line length~cj_dhlen_1~l~~Measured length of the line. It makes the friction.', 'Smallest bore~cj_dhid_1~L~~The friction goes with more than the fourth power of it.', 'Valve opens at~cj_dhcv_1~P~~Opening pressure of the injection valve. 0 when there is none.',
+'Tubing P, flowing~cj_dhpf_1~p~~In the tubing at the injection depth, from a gradient or [[wellperf]].', 'Tubing P, lowest~cj_dhpm_1~p~~The lowest it will ever be. The page checks that the column does not run in by itself.', 'Fluid at shut-in~cj_dhsi_1~~Not chosen~What stands in the tubing then. It gives the pressure to inject against.', 'Gradient, shut-in~cj_dhsg_1~~~For liquid or mixture in the tubing.', 'Shut-in P at depth~cj_dhsp_1~p~~When you know it from a gauge.', 'T at depth~cj_dhtc_1~t~~For the weight of the chemical.'],
+outputs: ['Chemical rate~Per day, per hour and per minute. The last one is for the drawdown cylinder.', 'Pump setting~Strokes per minute, stroke or air pressure. An air-driven pump has two: against the shut-in well, and while it flows.', 'Required discharge pressure~Highest line pressure plus the drop at the quill.', 'Minimum discharge-circuit rating~Every hose, valve and gauge up to the tie-in needs at least this.',
+'Relief-valve set band~Set the relief valve of the pump inside it.', 'Blocked-in pressure rise~A full closed line gains this much for each degree of sun.', 'Days per tank~Usable volume over rate.', 'Chemical cautions~Read them before the drum is opened.'],
+verdicts: ['⚠~Planning estimate~Doses are typical ones. Confirm them with the supplier and calibrate every pump.', '✓~Recommended point~Chemical and point fit together.', '✓~Allowed point~It works there. Another point may be better.', '✗~Not applicable at this point~Choose another point or another chemical.', '✓~The choke body and bean are not protected~Allowed, but the choke itself can freeze. The flowhead is better.', '✓~Use when the wellbore crosses~Right when hydrates can form in the tubing. Otherwise the flowhead is simpler.', '⚠~Not recommended at this point~It works poorly there. Take the point the supplier names.', '⚠~Too late~The stream is cold before the chemical gets in. Choose a point further up.', '⚠~Too early~Inject closer to the vessel where it has to work.', '⚠~Downstream of the equipment~Everything before this point stays without protection.', '✓~Second-expansion point~Right for the gas that expands once more at the back-pressure valve.',
+'✗~phase at the~This stream does not flow at the point, so the dose has no meaning. Change the **Dose basis** or the point.', '✓~No hydrate risk downstream~No inhibitor is needed for steady flow.', '⚠~Line not required for steady flow~Keep the pump ready for shut-in and start-up.', '✗~is below the required~Your own dose does not protect. Empty the field or type more.', '⚠~wt % Methanol is high~Chemical alone is at its limit. Heat, or take the drop in two steps.',
+'✗~is beyond the method range~No rate is given. Heat, or take the pressure drop in two steps.', '✗~is not above the required~The product is too weak. Use a stronger one or methanol.', '⚠~Injection downstream of the choke~The choke itself can still freeze. Inject at the flowhead.', '⚠~No spread node downstream~Nothing after this point is checked for hydrates.',
+'⚠~Air-driven pump: set~Set the air, then count the rate with a cylinder. The number given is the pressure where the pump stops.', '✗~cannot deliver the peak~The pump is too small for start-up. Look at the options on **Pump**.', '✗~is too low to inject~The pump stops before the chemical gets in. More air, a higher ratio or another pump.', '✗~the pump runs near stall~Too close to the pressure where it stops. More air or a higher ratio.',
+'⚠~the pump cycles erratically~The pump is much too large for this rate. Take a smaller one.', '✗~SPM maximum: the pump cannot~Take a larger plunger, a longer stroke or two pumps.', '⚠~leaving no start-up headroom~It works at the design rate, but not at the peak.', '✗~below the stable minimum~Too slow to dose evenly. Take a smaller plunger.', '⚠~below the stable~At the lowest rate the pump gets uneven.',
+'✗~of the pump maximum: no headroom~Take a larger pump or head.', '⚠~Below pump turndown~Dilute the chemical as the line says, or take a smaller head.', '⚠~below its turndown~At the lowest rate the pump gets uneven. Take a smaller head or dilute.', '✗~Pump cannot reach~The line names pumps that can.', '⚠~Electric pump in a classified~The motor needs a certificate for the zone. Otherwise use an air-driven pump.', '⚠~coarse transfer pump~Good for filling tanks, not for dosing.',
+'⚠~No feasible pump option~The line says what limits. Lower rate or pressure, or run two pumps.', '✗~Discharge circuit rated~Some part is weaker than the pressure it can see. Change it before you pump.', '✗~SITHP exceeds the flowhead class~Stop and check both values.', '✗~Relief valve band is empty~The weakest part is under the pressure that is needed. Raise its rating.',
+'⚠~Tank lasts~Plan the tote changes, or a larger tank.', '⚠~drives the pump and vents~The gas leaves at the pump. Keep fire and people away, or use air.', '✗~Do not drive pneumatic pumps~H2S would leave at the pump. Use air or nitrogen.', '⚠~Flare-line pressure not entered~Type it on **Stream and spread** when the flare line is under pressure.', '⚠~Atmospheric tank: fit~Without this valve the tank sucks the chemical out by itself.',
+'✓~No H2S: no scavenger needed~Type the H2S on **Stream and spread** when there is some.', '✓~Inlet is already~The gas meets the target without scavenger.', '⚠~High H2S load~So much H2S belongs in a tower, not in a line.', '⚠~water and is injected upstream~The water of this chemical can freeze at the choke. Add inhibitor or move the point.', '⚠~Never block in an oxidiser~It makes gas and bursts a closed line. Fit a vented relief.',
+'⚠~Enter the dose~Type the dose from the data sheet of the supplier.', '⚠~Batch volume~A single slug: no pump rate is worked out.', '✗~needs a gas rate~Type the gas rate on top.', '⚠~are not included~The simple figure for a downhole line. Fill in height, length, bore, valve and pressures.', '⚠~Downhole figure not worked out~The line names what is missing.',
+'✓~chemical column~The valve holds the column at the lowest tubing pressure.', '⚠~with less than 10 % in hand~The valve hardly holds the column. Set it higher.', '✗~runs into the well by itself~The valve is set too low for this height. Raise the setting or the well drinks the tank.'],
+method: ['Inhibitor: the strength of the hydrate check times the water, plus what gas and oil take. Other chemicals: dose times the stream it counts on.', 'Pressure: shut-in pressure for a point at the wellbore, relief-valve pressure for a point behind the choke, plus margin.', 'A downhole line adds friction and valve and takes off the weight of the chemical.'],
+limits: ['Up to six lines. They are not checked for mixing in one pipe, only for their water.', 'Release 6.0 and older do not know the downhole fields. There the rating reads too low.'],
+example: { title: 'Methanol at the flowhead', set: CJ, setup: ['{{10|gasRate}} and {{2|liquidRate}} water, shut-in {{3500|pressureG}}, {{1000|pressureG}} behind the choke. Air-driven pump with ratio 100.'], result: ['{{160|chemRate}}, that is 420.5 mL/min, at 38.1 wt % in the water.', 'Air {{45.6|pressureG|1}} against the shut-in well. The circuit needs a rating of {{3905|pressureG}}.', 'One tote lasts 1.55 days, so three changes in a test of five days.'],
+check: page(CJ, { 'cheminj.total_gal_d': 159.95, 'cheminj.lines.0.mL_min': 420.5, 'cheminj.lines.0.pRating_psig': 3905 }, { expectText: ['air 45.6 psig', '1.55 d'] }) },
+problems: ['The line injects downhole~Draw it in [[schematic]] first. **Take from the well schematic** then fills height, length, bore and valve, and names what it replaces.', 'A line was added by mistake~**More ▾** takes the last line out. **Undo** brings it back.', 'You changed the chemical and your dose is gone~Every chemical brings its own typical dose. Type yours again, after the choice.', 'The tile says no flow required~The spread is warm enough. The rate for shut-in and start-up stands on **Hydrate check**.'] },
+{ id: 'pump', title: 'Pump and calibration', keywords: ['drawdown cylinder', 'pump options', 'SPM', 'stroke', 'chart'],
+quick: ['Open the tab **Pump** and press the tile of the line.', 'Read **Pump options**: the best three for this rate and pressure, then your own.', 'Run the pump against line pressure. Draw from the cylinder for a minute and note volume, time and setting.', 'Type them in **Field calibration check**.', 'Set the pump to **Corrected setting** and measure once more.'],
+inputs: ['Line tested~cj_cal_line~~Line 1~The line the numbers belong to.', 'Volume drawn~cj_cal_ml~~~In mL, read at the cylinder. Draw at least 100 mL, better more.', 'Time~cj_cal_s~~~In seconds, with a stop watch. A minute or longer evens out the strokes.', 'Setting in the test~cj_cal_set~~~SPM, stroke, speed or cycles, by the type of the pump.',
+'Air pressure~cj_cal_air~p~~At the pump while it runs, not at the compressor.', 'Discharge pressure~cj_cal_pd~p~~At the pump outlet during the test. Empty takes the flowing line pressure plus the allowance. Never test against open air.'],
+outputs: ['Pump options~Three that can do it, best first, then the current one. In a hazardous area air pumps come first.', 'Share of maximum~Green up to 70 %, amber up to 85 %. Close to the lowest rate of the pump it doses unevenly.', 'Drawdown cylinder~What the cylinder must lose in 30 and 60 seconds at the right rate.', 'Time to draw 100 mL~A quick check without a calculator.', 'Calibration cylinder~Smallest cylinder that lasts a minute at peak rate.',
+'Deviation from target~Measured rate against the rate that is needed.', 'Corrected setting~The setting that brings the target, worked out from your test.', 'Pump rate vs setting~Your working point on the curve of the pump.'],
+verdicts: ['✓~feasible~The pump can hold rate and pressure.', '✗~below turndown~Much too large for this rate.', '✗~rate~Too small for this rate, or for the peak.', '✗~pressure (maximum~It cannot reach the pressure that is needed.', '✗~not reachable~It cannot reach this rate with the air at hand.',
+'⚠~Calibration reads~Set the pump to the value in the line, then measure again.', '✓~Calibration within~The pump is right. Write date and setting on it.', '⚠~Enter the measured volume~One of volume, time and setting is missing.', '⚠~is not in use~Choose a line that exists.', '⚠~no corrected setting~The line has no flow, so there is nothing to compare with.'],
+method: ['Pumps are compared by rate, peak, lowest rate, pressure and drive gas. The page takes typical sizes of each type.', 'The correction goes with the measured rate. For an air-driven pump its curve is fitted to your test.'],
+limits: ['A guide for the choice. The curve of the maker decides.', 'A test without back-pressure reads too much.'],
+example: { title: 'A pump that gives too little', set: mix(CJ, { cj_cal_line: 1, cj_cal_ml: 300, cj_cal_s: 60, cj_cal_air: 39.2, cj_cal_pd: '' }), setup: ['Line 1 of the page. In 60 seconds the cylinder lost 300 mL at air {{39.2|pressureG|1}}.'], result: ['{{114.1|chemRate|1}} against a target of {{160|chemRate}}: 28.6 % too little.', '**Corrected setting**: air {{44.3|pressureG|1}}. At the right rate the cylinder loses 420 mL.'],
+check: page(mix(CJ, { cj_cal_line: 1, cj_cal_ml: 300, cj_cal_s: 60, cj_cal_air: 39.2 }), { 'cheminj.total_gal_d': 159.95 }, { expectText: ['Calibration reads -28.6 % from target: reset to air 44.3 psig'] }) },
+problems: ['The options show no pump that can~Rate or pressure is out of the usual range. The line over the table says which.', 'The rate is right on the bench and wrong in the well~The test was made without back-pressure. Repeat it against line pressure.'] },
+{ id: 'summary', title: 'Summary of all lines', keywords: ['stock', 'totes', 'total rate', 'design basis'],
+quick: ['Open the tab **Summary**.', 'Read the first line: rate and setting of each line, and its mark.', 'Read the table for pressures and ratings.', 'Order the chemical by the row for the test: it has 20 % in reserve.', 'Read **Design basis** before you sign: it says what the numbers rest on.'],
+inputs: ['Injection lines~cj_nlines~~1~One to six. A number lower than before hides the last lines, but keeps their values.'],
+outputs: ['Summary table~One row per line: point, chemical, rate, pump, setting, required pressure and rating.', 'Chemical for the test~Rate times days plus 20 %. Lines with the same chemical are added.', 'Total chemical rate~All lines together.', 'Design basis~Margin, methods, water and rating the design was made with. It is in the report.'],
+verdicts: ['⚠~Line 1:~The line works, but has something to look at. Press its tile.', '✗~Line 1:~The line does not do its job. Press its tile and read the red line.', '✗~injection lines~One of the lines does not do its job. Press the red tile.', '⚠~injection lines~One of the lines has something to look at.', '⚠~Backflow:~Fit block valve, two check valves and a bleed at the tie-in. Gas must never reach the tank.', '⚠~Thermal relief~A closed line full of liquid bursts in the sun. Fit a relief or lock a valve open.'],
+method: ['The mark of a line is the worst of its checks and of the points it should protect.'], limits: ['Stock for steady flow only. Add what you need for shut-ins and start-ups.'],
+example: { title: 'Stock for ten days', set: mix(CJ, { cj_days: 10 }), setup: ['The line of the page, but **Test duration** 10 days on **Stream and spread**.'], result: ['{{1919|volumeSmall}} of methanol in place of {{960|volumeSmall}}. The rate stays {{160|chemRate}}.'],
+check: page(mix(CJ, { cj_days: 10 }), { 'cheminj.total_gal_d': 159.95 }, { expectText: ['1,919 gal'] }) },
+problems: ['The summary is red, but the line is green~Its rate is fine, but a point stays without protection. Read **Hydrate check**.', 'You need the background for the client~**More ▾** opens the texts on chemicals, points and pumps. They are not in the report.'] },
+{ id: 'strip', title: 'Driving values of the injection', keywords: ['SITHP', 'wellhead', 'water rate'],
+quick: ['Press a value, type the new one, press **Enter**.', 'Watch rate and setting in the tiles.', '**Take from ▾** copies the values from the simulator, the test sheet or [[hydrate]].', 'Check **SITHP** twice: it sets the pressure of pump, hoses and relief valve.'],
+inputs: ['SITHP~cj_sithp~p~3500~Highest pressure with the well closed. The pump has to beat it, or it cannot inject after a trip.', 'WHP~cj_fwhp~p~3000~Flowing. The drop from here to **P choke** makes the cold.', 'WHT~cj_fwht~t~110~Flowing. {{20|tempDelta}} more cut the methanol by almost half.', 'Gas~cj_qg~~{{10|gasRate}}~It brings condensed water and takes methanol. Twice the gas needed 57 % more.',
+'Water~cj_qw~Q~2~Free water. From 2 to {{20|liquidRate}} the rate went up five times, so measure it.', 'P choke~cj_pck~p~1000~Pressure behind the choke. It may not be below **Sep P**.', 'Sep P~cj_psep~p~1000~Operating pressure of the separator.', 'Air T~cj_tamb~t~60~Coldest hour. It sets what a shut-in and a start-up need, not the flowing rate.'],
+outputs: ['Rate in the tile~Of the line, per day.', 'Setting in the tile~Against the shut-in pressure.'], verdicts: [], method: ['Every finished entry calculates all lines once.'], limits: ['A value outside its range is refused with a sentence, and the old one stays.'],
+example: { title: 'A warmer well', set: mix(CJ, { cj_fwht: 130 }), setup: ['The stream of the page, but **WHT** {{130|temperature}} in place of {{110|temperature}}.'], result: ['{{87.4|chemRate|1}} in place of {{160|chemRate}}.', 'At {{150|temperature}} no inhibitor is needed for steady flow. Shut-in and start-up still ask for some.'], check: page(mix(CJ, { cj_fwht: 130 }), { 'cheminj.total_gal_d': 87.42, 'cheminj.hydrate.dT': 14.67 }) },
+problems: ['The page asks to fix the separator pressure~It is above the pressure behind the choke. Raise **P choke** or lower **Sep P**.', 'Air T changes nothing~It works on shut-in and start-up. Look at **Hydrate check**.'] }] } } }; } });
+})();
+
+// ─── END 48-calc-help-t-cheminj ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-help-t-flowline ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// Help topics (docs/UI-PLAN.md 6.1, 6.3): Flowline Pressure Drop (4), Line Heat Loss (3), Pipe Sizing (1). Rows: topicOf() in 49-calc-help.js. The pages name their topics with data-help.
+(function () {
+'use strict';
+var G = (typeof window !== 'undefined') ? window : globalThis;
+G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
+G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
+G.WTS_helpContent.factories.push({ group: 't-flowline', routes: ['flowline', 'lineheat', 'pipesz'], build: function () {
+function mix(a, b) { return Object.assign({}, a, b); }
+function page(calc, set, state, x) { return Object.assign({ kind: 'page', calc: calc, set: set, tol: 0.002, expectState: state }, x); }
+var BTN = 'the page calculates after every entry; the button has no place on the screen', V = 'v6.6';
+var FL = { fl_pwh: 600, fl_qg: 3, fl_qo: 2000, fl_qw: 500, fl_t0: 120, fl_psep: 250, fl_t1: 100, fl_api: 35, fl_sgg: 0.7, fl_sgw: 1.05, fl_rough: 0.0018, fl_payne: 'yes', fl_accel: 'yes', fl_tmode: 'linear',
+fl_w1_len: 150, fl_w1_id: 2.9, fl_w1_dz: 0, fl_w2_len: 250, fl_w2_id: 2.9, fl_w2_dz: 5, fl_w3_len: 20, fl_w3_id: 2.9, fl_w3_dz: 15, fl_w4_len: '', fl_w4_id: '', fl_w4_dz: '',
+fl_f1_len: 300, fl_f1_id: 3.826, fl_f1_dz: 0, fl_f2_len: 200, fl_f2_id: 3.826, fl_f2_dz: 25, fl_f3_len: '', fl_f3_id: '', fl_f3_dz: '', fl_dptip: 1.5, fl_mdmt: -20, fl_psvset: 1440, fl_xt: 0.7 };
+var LH = { lh_p0: 2500, lh_t0: 150, lh_qg: 5, lh_qo: 1000, lh_qw: 200, lh_tair: 40, lh_wind: 15, lh_api: 38, lh_cpo: 0.5, lh_sgg: 0.7, lh_cpg: 0.55, lh_sgw: 1.05, lh_cpw: 1, lh_jt: 0.07, lh_kp: 26, lh_kins: 0.025, lh_eps: 0.9, lh_hi: '', lh_tsoil: 50, lh_ksoil: 0.7,
+lh_s1_len: 60, lh_s1_od: 3.5, lh_s1_wall: 0.3, lh_s1_ins: '', lh_s1_type: 'bare', lh_s1_depth: '', lh_s1_dpc: '', lh_s2_len: 150, lh_s2_od: 3.5, lh_s2_wall: 0.3, lh_s2_ins: '', lh_s2_type: 'bare', lh_s2_depth: '', lh_s2_dpc: 1500,
+lh_s3_len: 250, lh_s3_od: 3.5, lh_s3_wall: 0.3, lh_s3_ins: 1.5, lh_s3_type: 'ins', lh_s3_depth: '', lh_s3_dpc: '', lh_s4_len: '', lh_s4_od: '', lh_s4_wall: '', lh_s4_ins: '', lh_s4_type: 'bare', lh_s4_depth: '', lh_s4_dpc: '' };
+var PZ = { pp_fluid: 'liquid', pp_p: 500, pp_l: 500, pp_ql: 5000, pp_sg: 35, ev_svc: 'cont', ev_sol: 'free', ev_c: '', ev_p: 500, ev_t: 100, ev_ql: 5000, ev_glr: 1000, ev_sl: 0.85, ev_sg: 0.7, ev_z: 0.9, ev_id: 3.826, ev_sand: '' };
+return { guides: {
+
+flowline: { route: 'flowline', reviewed: V, reviewedSrc: 'ceebf856', units: 'dual', keywords: ['multiphase', 'back pressure', 'flare line', 'flare header', 'PCV', 'choke outlet', 'Mach', 'erosional'],
+purpose: 'Pressure from the choke outlet to the separator and from the gas PCV to the flare tip, with the checks on choke, line and flare.',
+notDocumented: [{ pattern: '^fl_[wf][2-6]_(name|len|id|dz)$', why: 'the other rows of the two tables, explained at row 1' }, { pattern: '^fl_(calc|useheat)$', why: 'buttons of the old page: ' + BTN + '; the two temperatures come with Take from' }, { pattern: '^wts_t_', why: 'the tabs' }],
+boldExempt: ['Enter', 'Undo'],
+refs: [{ std: 'API RP 14E', note: 'erosional velocity' }, { std: 'API Std 521', note: 'Mach number in flare lines' }, { std: 'API Std 520 Part I', note: 'back-pressure of a PSV' }, { std: 'IEC 60534-2-1', note: 'choked flow in a valve' }],
+related: ['lineheat', 'pipesz', 'chokeperf', 'flare', 'wts'],
+shots: [{ id: 'view', view: 'both', alt: 'Flowline Pressure Drop: seven values on top, the answers, segments at the left, results at the right', caption: 'The page as it opens', callouts: [{ sel: '#fl_root .wts-strip', n: 1 }] },
+{ id: 'res', view: 'desktop', target: '#fl_res .rbox', alt: 'Line Summary with the pressure after the choke', caption: 'Line Summary', callouts: [{ sel: '#fl_res .rbox', n: 2 }] }],
+topics: [
+{ id: 'well', title: 'Well line: choke to separator', alias: ['flowline', 'line'], keywords: ['segments', 'choke critical', 'riser'],
+quick: ['Type the seven values on top. Or press **Take from ▾** and copy them from the simulator or the test sheet.', 'Fill one row per piece of pipe: length, inside diameter, height gained. **+ Add segment** opens the next row.',
+'Read **P after choke** and **Choke** in the answers. **Critical**: the separator does not change the rate of the well.', 'Read **Line ΔP** and **Erosional ratio**. Above 1 the line is too small for this rate.', 'Look at the lines over the results. Red first, then yellow.'],
+inputs: ['Segment~fl_w1_name~~Choke manifold to heater~A name you know the pipe by. It stands in the results and in the report.',
+'Length~fl_w1_len~l~150~Length of the pipe, bends included. Give each bend some extra length instead of a row of its own.',
+'Inside diameter~fl_w1_id~L~2.9~Of the pipe wall you rigged up, not the nominal size. A 3 in line can be {{3.068|lengthSmall|3}} or {{2.3|lengthSmall}} inside.',
+'Elevation change, out − in~fl_w1_dz~l~0~Height of the outlet over the inlet. A riser is positive, a line going down is negative. It cannot be more than the length.'],
+outputs: ['P after choke~Pressure the well line needs right after the choke. The line is worked back from the separator to get it.', 'Choke~Critical, Subcritical or Cannot deliver. Critical means p2/p1 at or under 0.588 with liquid.',
+'Line ΔP~Pressure lost between choke and separator.', 'Erosional ratio~Highest velocity over the API RP 14E limit with C = 100. Look at the segment that has it.', 'Checks~How many lines need a look, on both lines together. Press it to go there.',
+'Segments: Choke outlet to separator~One row per piece, in flow direction. **All 15 columns** adds pattern, holdup and the parts of the drop.', 'Pressure vs Distance~**Line only** shows the line in detail. **With choke** starts at the wellhead, **With flare** goes on to the tip.'],
+verdicts: ['✓~critical flow~The well is held by the choke. You can move the separator pressure without changing the rate.', '⚠~subcritical~The separator pressure now acts on the well. Use a smaller bean, a lower separator pressure or a larger line.',
+'✗~needed downstream of the choke~The WHP is too low for this rate through this line. Lower the separator pressure, enlarge the line or expect less rate.', '✓~from the choke outlet to the separator at~The line carries the rate. The number is the pressure it costs.',
+'⚠~of the API RP 14E erosional velocity~Too fast for long service. Take the next size for that segment, or cut the rate.', '✗~The line chokes (critical velocity)~Gas leaves the line at the speed of sound. Enlarge the last segment first.',
+'✗~reaches critical (choked) flow~The line cannot carry this rate at all. Enlarge the segment it names.', '✗~the pressure falls below atmospheric~A line going down that runs partly full. This method does not cover it.'],
+method: ['The gas PCV holds the separator pressure. From there the page works back, segment by segment, to the choke outlet.', 'Pressure drop is Beggs and Brill with the Payne corrections. Fluid properties are Standing, DAK and Lee-Gonzalez-Eakin.', 'The choke takes what is left between WHP and the pressure it needs behind it.'],
+limits: ['Steady flow. Slugging, start-up and pigging are not covered.', 'Valves and fittings are not in the drop. Add their length as pipe.', 'Up to six segments. Several rows can be pasted at once from a spreadsheet, into the first cell.'],
+example: { title: 'The line the page opens with', set: FL, calc: 'calcFlowline', setup: ['{{3|gasRate}} gas, {{2000|liquidRate}} oil, {{500|liquidRate}} water. WHP {{600|pressureG}}, separator {{250|pressureG}}, three pieces of {{2.9|lengthSmall}}.'],
+result: ['{{307.5|pressureG|1}} after the choke, p2/p1 0.524: critical. The line takes {{57.5|pressure|1}}.', 'Erosional ratio 1.04, so two yellow lines. With {{3.826|lengthSmall|3}} in all three rows it is 0.6 and the drop is {{15.7|pressure|1}}.'],
+check: page('calcFlowline', FL, { 'flowline.p2Choke': 307.48, 'flowline.dpSep': 57.48, 'flowline.chokeCritical': true }) },
+problems: ['The drop is much higher than on site~Check the inside diameters first. The drop goes with about the fifth power of the bore.', 'Your segments stand in a spreadsheet~Copy the rows and paste them into the first cell. **Undo** takes them back.',
+'The page says that something has to be fixed~Press the line. It opens the right tab and marks the field.'] },
+{ id: 'flare', title: 'Flare line: gas PCV to tip', keywords: ['flare tip', 'PSV back-pressure', 'cold gas', 'Mach'],
+quick: ['Open the tab **Flare line**.', 'Fill one row per piece from the gas PCV to the tip. The boom is a row with its height.', 'Type the **Separator PSV set pressure** from the name plate of the valve.', 'Read **Flare header P** on top and the highest Mach number in the box.',
+'Read the coldest gas temperature against the metal temperature of the line.'],
+inputs: ['Segment~fl_f1_name~~Gas PCV to knock-out drum~A name you know the piece by.', 'Length~fl_f1_len~l~300~From the valve outlet to the next change of size.',
+'Inside diameter~fl_f1_id~L~3.826~Real bore. At low pressure the gas is fast, so a small bore hurts most here.', 'Elevation change, out − in~fl_f1_dz~l~0~Height gained. For gas it hardly matters.',
+'Flare tip pressure drop~fl_dptip~P~1.5~From the data sheet of the burner or tip at this rate. It is the start of the calculation. At most {{50|pressure}}.',
+'Minimum design metal temperature~fl_mdmt~t~-20~Coldest temperature the line is certified for. The page warns when the gas gets colder.',
+'Separator PSV set pressure~fl_psvset~p~1440~From the name plate or the certificate. The page opens with a common separator pressure: put yours in. Blank skips the check.',
+'PCV factor xT~fl_xt~~0.7~From the data sheet of the control valve, 0.05 to 1. About 0.7 for a globe valve, much less for a ball valve. It decides when the valve chokes.'],
+outputs: ['Flare header P~Pressure right behind the gas PCV. A conventional PSV feels it as back-pressure.', 'PCV flow~Choked or not. Choked is normal here, but the valve has to be sized for it and it is loud.',
+'Temperature downstream of the PCV~The gas cools by the pressure drop alone.', 'Highest Mach number in the flare line~Up to 0.5 is good for continuous flow, 0.7 is the end.', 'Highest ρv² in the flare line~A number for vibration. The page warns above {{134400|momentumFlux|0}}.',
+'Back-pressure / separator PSV set pressure~Up to 10 % is fine for a conventional valve.'],
+verdicts: ['✓~Gas PCV:~The valve can pass the gas. If it says choked, size it for choked flow and check the noise.', '⚠~across the PCV~The valve is nearly wide open and cannot hold the separator. Use a larger valve or line, or raise the separator pressure.',
+'✗~cannot vent~The flare line needs more pressure than the separator has. Raise the separator pressure or enlarge the line.', '✗~The flare line cannot carry~Far too small for this gas. Enlarge it.', '✗~The flare line chokes~Gas leaves a piece at the speed of sound. Enlarge that piece.',
+'✓~Mach ≤ 0.5~The flare line is large enough.', '⚠~is above 0.5~Loud and shaking in continuous flow. Take a larger line or flare less gas.', '✗~is above 0.7~Not for a well test. Enlarge the flare line before you open the well.', '⚠~, a common screening limit~Risk of vibration cracks at small branches. Enlarge the line or support it.',
+'⚠~hydrates can form~The gas gets colder than its hydrate temperature. Heat it or inject inhibitor before the valve: see [[cheminj]].', '⚠~below the minimum design metal temperature~The steel can turn brittle. Heat the gas or use a line certified for this cold.',
+'✓~within the 10 % limit~A conventional PSV can relieve into this header.', '⚠~above 10 %: use~Take a balanced-bellows or pilot PSV, or a larger flare line.', '⚠~is not above the separator pressure~One of the two pressures is typed wrong. Until then the PSV is not judged.',
+'⚠~runs above 90 %~The PSV may start to leak. Lower the separator pressure.', '⚠~Flare line not calculated~There is no gas in the driving values. Type the gas rate.'],
+method: ['From the tip, at one atmosphere plus its pressure drop, the page works back to the valve outlet. The valve takes the rest of the separator pressure.', 'The gas cools at constant enthalpy with real-gas data.'],
+limits: ['Dry gas from the separator. Carry-over makes it worse.', 'The PSV check takes the gas rate of the test. For the relief rate of a fire or a blocked outlet see [[prv]].', 'Heat radiation is on [[flare]].'],
+example: { title: 'More gas than the flare line likes', set: mix(FL, { fl_qg: 5 }), calc: 'calcFlowline', setup: ['The line of the page, but **Gas** {{5|gasRate}} in place of {{3|gasRate}}.'],
+result: ['Highest Mach 0.533, so a yellow line; it was 0.32.', '**Flare header P** {{39.5|pressureG|1}} in place of {{20.1|pressureG|1}}. That is 2.7 % of the PSV set pressure.'],
+check: page('calcFlowline', mix(FL, { fl_qg: 5 }), { 'flowline.flareMachMax': 0.5332, 'flowline.pPcvOut': 39.5, 'flowline.pcvChoked': true }) },
+problems: ['The back-pressure looks fine, but it is loud~Read the Mach number and ρv². Noise comes from speed, not from pressure.', 'You do not know the xT of the valve~Leave 0.7 and say so in the report. It moves only the choked or not choked, not the pressures.', 'The separator has two gas lines~Give each line its share of the gas and run the page once per line.'] },
+{ id: 'fluid', title: 'Fluid and heat', alias: ['heat'], keywords: ['roughness', 'holdup', 'temperature model', 'insulation', 'coupled'],
+quick: ['Open the tab **Fluid and heat**.', 'Type the three gravities from the last analysis.', 'Leave roughness, corrections and acceleration as they are for a normal test line.', 'Choose the **Temperature model**: linear when you know the arrival temperature, coupled when the page shall find it.',
+'With the coupled model fill the box **Heat Loss** at the right.'],
+inputs: ['Oil gravity~fl_api~~35~Stock-tank oil, 10 to 70 °API.', 'Gas gravity, air = 1~fl_sgg~~0.7~From the analysis. A heavier gas gives more drop and a lower speed limit.', 'Water specific gravity~fl_sgw~~1.05~From a salinity test. Fresh water is 1.',
+'Pipe roughness~fl_rough~L~0.0018~Clean steel. Scaled or corroded pipe can be ten times rougher.', 'Payne et al. corrections~fl_payne~~Yes: holdup factors and rough-pipe friction~Leave Yes. No gives the original method, which reads too much liquid in the pipe.',
+'Acceleration term~fl_accel~~Include~Counts only in fast gas at low pressure. The flare line always has it.', 'Temperature model~fl_tmode~~Linear, inlet to arrival temperature~Linear draws a line between **T choke** and **Arrival T**. Coupled works the temperature out from the heat loss.',
+'Air temperature~fl_tair~t~60~Coldest hour of the job, not the average.', 'Wind speed~fl_wind~~{{10|windSpeed}}~Wind takes most of the heat from a bare line.', 'Outer surface emissivity~fl_eps~~0.9~Painted or rusty steel. Bright cladding is about 0.1 to 0.3.',
+'Pipe wall thickness~fl_wall~L~0.3~One value for all segments. It hardly changes the heat loss.', 'Insulation thickness, 0 = bare~fl_ins~L~0~One value for all segments. {{1|lengthSmall}} already stops most of the loss.',
+'Pipe wall conductivity~fl_kp~~{{26|thermalConductivity}}~Carbon steel. Stainless is about a third of it.', 'Insulation conductivity~fl_kins~~{{0.025|thermalConductivity|3}}~Dry mineral wool. Wet insulation is many times worse.',
+'Oil heat capacity~fl_cpo~~{{0.5|specificHeat}}~Good for most crudes.', 'Water heat capacity~fl_cpw~~{{1|specificHeat}}~Water holds the heat: a wet stream stays warm longer.', 'Gas heat capacity~fl_cpg~~{{0.55|specificHeat}}~Good for separator gas.',
+'Joule–Thomson coefficient along the line~fl_jt~~{{0.07|jtCoefficient}}~Cooling by the pressure drop in the line itself. Lower it for a stream rich in oil.'],
+outputs: ['Producing GOR~Gas over oil of the driving values. If it surprises you, a rate is wrong.', 'Solution GOR at inlet~Gas still in the oil at the pressure after the choke.', 'Superficial liquid / gas velocity~The speed each would have alone in the pipe.',
+'Flow pattern at inlet~Segregated, intermittent, transition or distributed. Intermittent means slugs at the separator.', 'Liquid holdup at inlet~Share of the pipe that liquid fills. It is more than the share it flows with.', 'Pressure gradient at inlet~Drop per foot in the first piece.'],
+verdicts: [], method: ['With the coupled model pressure and temperature are worked out together, step by step. Heat goes through wall and insulation into the air, as on [[lineheat]].'],
+limits: ['No heat from the sun and no buried pipe. For a buried line use [[lineheat]] and take its two temperatures over with **Take from ▾**.', 'The box **Heat Loss** is pale and does not count with the linear model.'],
+example: { title: 'The page finds the arrival temperature', set: mix(FL, { fl_tmode: 'heat', fl_tair: 60, fl_wind: 10, fl_eps: 0.9, fl_wall: 0.3, fl_ins: 0, fl_kp: 26, fl_kins: 0.025, fl_cpo: 0.5, fl_cpw: 1, fl_cpg: 0.55, fl_jt: 0.07 }), calc: 'calcFlowline',
+setup: ['The line of the page with the coupled model, bare pipe, air at {{60|temperature}}, wind {{10|windSpeed}}.'], result: ['The stream arrives at {{110.9|temperature|1}}, not at the {{100|temperature}} of the driving value.', '**P after choke** {{307.6|pressureG|1}}: the temperature hardly moves the pressure here. With {{1|lengthSmall}} of insulation it arrives at {{115.6|temperature|1}}.'],
+check: page('calcFlowline', mix(FL, { fl_tmode: 'heat', fl_tair: 60, fl_wind: 10, fl_eps: 0.9, fl_wall: 0.3, fl_ins: 0 }), { 'flowline.p2Choke': 307.63, 'flowline.result.well.tOut': 110.857 }) },
+problems: ['Arrival T on top has no effect~The coupled model is on. It works the arrival temperature out by itself.', 'The heat loss fields are pale~The linear model is on. Choose the coupled one in **Temperature model**.'] },
+{ id: 'strip', title: 'Driving values of the line', keywords: ['WHP', 'separator pressure', 'arrival temperature'],
+quick: ['Press a value: its number is marked. Type the new one and press **Enter**.', 'Watch the answers under it change at once.', 'Press the unit in a cell to switch the page, or type the value with its unit.', '**Take from ▾** fills all seven from the simulator, the test sheet or the heat loss page.'],
+inputs: ['WHP~fl_pwh~p~600~Flowing wellhead pressure before the choke. It only decides what the choke has to take.', 'Gas~fl_qg~~{{3|gasRate}}~Gas of the separator. All of it goes to the flare line. With 0 the flare line is not calculated.', 'Oil~fl_qo~Q~2000~Stock-tank rate.', 'Water~fl_qw~Q~500~Water rate at the separator.',
+'T choke~fl_t0~t~120~Temperature after the choke, not at the wellhead. The choke cools the gas. {{0|temperature}} to {{400|temperature}}.', 'Sep P~fl_psep~p~250~What the gas PCV holds. A higher value makes the line slower and the drop smaller, but the choke may leave critical flow.',
+'Arrival T~fl_t1~t~100~At the separator inlet. It counts only with the linear temperature model.'],
+outputs: ['P after choke~Moves with **Sep P** and with every rate, not with **WHP**.', 'Choke~Turns yellow when the pressure after the choke comes too close to the WHP.'],
+verdicts: [], method: ['Every finished entry calculates both lines once.'], limits: ['A value outside its range is refused with a sentence, and the old one stays.'],
+example: { title: 'A falling wellhead pressure', set: mix(FL, { fl_pwh: 360 }), calc: 'calcFlowline', setup: ['The line of the page, but **WHP** {{360|pressureG}} in place of {{600|pressureG}}.'],
+result: ['**P after choke** stays {{307.5|pressureG|1}}, but p2/p1 is now 0.86.', 'The choke is subcritical: a change at the separator reaches the well.'], check: page('calcFlowline', mix(FL, { fl_pwh: 360 }), { 'flowline.p2Choke': 307.48, 'flowline.chokeCritical': false }) },
+problems: ['Take from ▾ shows a source in grey~It has no result yet. The line under the name says what to do first.', 'The temperature after the choke is not known~Work it out on [[lineheat]] and take it from there.'] }] },
+
+lineheat: { route: 'lineheat', reviewed: V, reviewedSrc: '09771e28', units: 'dual', keywords: ['heat loss', 'arrival temperature', 'insulation', 'buried', 'hydrate', 'Joule-Thomson'],
+purpose: 'Temperature along a bare, insulated or buried line, with the cooling at chokes and a hydrate check for each piece.',
+notDocumented: [{ pattern: '^lh_s[2-6]_(name|len|od|wall|ins|type|depth|dpc)$', why: 'the other rows of the table, explained at row 1' }, { id: 'lh_calc', why: BTN }, { id: 'lh_gohyd', why: 'button beside the message about hydrates' }, { pattern: '^wts_t_', why: 'the tabs' }],
+boldExempt: ['Enter', 'Undo'], noRefs: 'Standard heat-transfer relations; the page names them under Method and limits.', related: ['flowline', 'hydrate', 'heater', 'cheminj'],
+shots: [{ id: 'view', view: 'both', alt: 'Line Heat Loss: driving values, answers, segments over the width, table and chart below', caption: 'The page as it opens', callouts: [{ sel: '#lh_root .wts-strip', n: 1 }] },
+{ id: 'res', view: 'desktop', target: '#lh_res .rbox:nth-child(2)', alt: 'Segment Temperatures and the temperature along the line', caption: 'Segment Temperatures', callouts: [{ sel: '#lh_res .rbox:nth-child(2)', n: 2 }] }],
+topics: [
+{ id: 'line', title: 'Line and result', alias: ['lineheat'], keywords: ['segments', 'choke drop', 'margin'],
+quick: ['Type the seven values on top, or press **Take from ▾**.', 'Fill one row per piece: length, pipe OD, wall and **Installation**. **+ Add segment** opens the next row.', 'Put the pressure drop of a choke into the row that starts at this choke.',
+'Read **Hydrate margin** on top. Below zero hydrates can form.', 'Read in the table which piece is the cold one, then heat, insulate or inject.'],
+inputs: ['Segment~lh_s1_name~~Wellhead to choke manifold~A name you know the piece by.', 'Length~lh_s1_len~l~60~Of this piece. A long bare piece loses far more than a choke manifold.', 'Pipe OD~lh_s1_od~L~3.5~Outside diameter of the steel, without insulation. A nominal 3 in pipe has {{3.5|lengthSmall}}.',
+'Wall~lh_s1_wall~L~0.3~Wall thickness. It has to be less than half the OD.', 'Insulation~lh_s1_ins~L~~Thickness on this piece. It counts for an insulated or a buried piece and is pale for a bare one.',
+'Installation~lh_s1_type~~Bare, in air~Bare, insulated or buried. {{3000|length}} from {{130|temperature}}: bare in a cold wind it arrives at {{66|temperature}}, buried at {{114|temperature}}.',
+'Depth to centreline~lh_s1_depth~l~~Only for a buried piece, from the ground to the middle of the pipe.', 'Choke drop at inlet~lh_s1_dpc~P~~Pressure lost in the choke or valve at the start of this piece. The stream cools there at once. Row 2 opens with {{1500|pressure}}. **Take from ▾** brings it when the pressure behind the choke is known there.'],
+outputs: ['Arrival T~Temperature at the end of the last piece.', 'T after choke~Right behind the last choke, before the pipe takes heat away.', 'Arrival P~Inlet pressure less the choke drops. Pipe friction is not in it.', 'Hydrate margin~Smallest distance to the hydrate temperature in any piece. Negative: hydrates can form.',
+'Segment Temperatures~One row per piece. **All 13 columns** adds the heat lost, UA and the pressure.', 'Temperature chart~Fluid, hydrate temperature and surroundings along the line. Where fluid is under the red line, hydrates form.'],
+verdicts: ['✗~falls below the hydrate temperature~Heat the stream, stage the choke or inject inhibitor. The button beside the line opens [[hydrate]].', '⚠~of the hydrate temperature in~Less than {{5|tempDelta}} to spare. A cold night takes it away, so plan heat or inhibitor.', '✓~stays at least~Every piece is at least {{5|tempDelta}} over its hydrate temperature.',
+'⚠~Hydrate correlation not loaded~No hydrate check was made. Load the page again, or check the temperatures on [[hydrate]].'],
+method: ['Each piece cools towards its surroundings on an exponential curve, in 20 steps. A choke cools the whole stream at once by coefficient times pressure drop.', 'Heat passes the wall, the insulation and then wind, still air and radiation, or the soil.'],
+limits: ['Steady flow. A line that stands still cools much further.', 'Pressure between the chokes stays constant: the friction is on [[flowline]].', 'The hydrate temperature is for sweet gas with free water and no inhibitor.', 'Up to six pieces. Rows from a spreadsheet can be pasted into the first cell.'],
+example: { title: 'The line the page opens with', set: LH, calc: 'calcLineHeat', setup: ['{{5|gasRate}} gas, {{1000|liquidRate}} oil, {{200|liquidRate}} water at {{2500|pressureG}} and {{150|temperature}}. The choke takes {{1500|pressure}}. Air {{40|temperature}}.'],
+result: ['After the choke {{42.3|temperature|1}}, at the separator {{42.1|temperature|1}}.', 'Hydrate margin {{-22.7|tempDelta|1}}: red. The choke does the damage, not the pipe.'],
+check: page('calcLineHeat', LH, { 'lineheat.tIn': 42.279, 'lineheat.tArr': 42.135, 'lineheat.hydrateRisk': true }) },
+problems: ['The heater is not in the table~End the line at the heater. Start a second run with the outlet temperature of the heater as **Inlet T**.', 'A field in the row is pale~It does not count for this **Installation**.', 'The page asks for a burial depth~A buried piece needs it. It has to be more than half the outside diameter.',
+'Two chokes in one line~Give each its own row with its own drop.'] },
+{ id: 'fluid', title: 'Fluid and surroundings', keywords: ['heat capacity', 'J-T coefficient', 'soil', 'conductivity', 'emissivity'],
+quick: ['Open the tab **Fluid and surroundings**.', 'Type the gravities. Leave the heat capacities as they are unless you have measured ones.', 'Set the **J-T coefficient**: it moves the result most.', 'For a buried line type the soil temperature at the depth of the pipe, and the soil conductivity.'],
+inputs: ['Oil gravity~lh_api~~38~Stock-tank oil, 10 to 70 °API.', 'Oil heat capacity~lh_cpo~~{{0.5|specificHeat}}~Good for most crudes.', 'Gas gravity, air = 1~lh_sgg~~0.7~From the analysis. It also sets the hydrate temperature: a heavier gas freezes earlier.',
+'Gas heat capacity~lh_cpg~~{{0.55|specificHeat}}~Good for separator gas.', 'Water specific gravity~lh_sgw~~1.05~Fresh water is 1.', 'Water heat capacity~lh_cpw~~{{1|specificHeat}}~Water holds twice the heat of oil. A wet stream arrives warmer.',
+'J-T coefficient~lh_jt~~{{0.07|jtCoefficient}}~The common rule for gas. For a stream rich in oil it is too much: try {{0.05|jtCoefficient}} there, or the value of [[gaspvt]].',
+'Pipe wall conductivity~lh_kp~~{{26|thermalConductivity}}~Carbon steel. It hardly matters.', 'Insulation conductivity~lh_kins~~{{0.025|thermalConductivity|3}}~From the data sheet, dry. Pale until a piece has insulation.', 'Outer surface emissivity~lh_eps~~0.9~Painted or rusty. Bright cladding about 0.1 to 0.3.',
+'Inside film~lh_hi~~~Leave it blank: that gives the most heat loss, so the safe side.', 'Soil temperature~lh_tsoil~t~50~At the depth of the pipe, not at the surface.', 'Soil conductivity~lh_ksoil~~{{0.7|thermalConductivity}}~Damp soil about this, dry sand a quarter of it, wet clay more.'],
+outputs: ['Arrival Temperature~The same temperatures as on top, with the mass flows behind them.', 'Mass flow: oil / water / gas~Look here when a result surprises you. The heavy part of the stream holds the heat.', 'Mixture heat capacity~Average of the three by mass.', 'Gas mass fraction~Share of the mass that is gas. The lower it is, the more the common J-T rule overstates the cooling.'],
+verdicts: [], method: ['Mass flows and heat capacities say how much heat the stream carries. The J-T coefficient says how much it cools per unit of pressure.'], limits: ['One set of values for the whole line.', 'Heat of vaporising and freezing is not in it.'],
+example: { title: 'A smaller J-T coefficient', set: mix(LH, { lh_jt: 0.05 }), calc: 'calcLineHeat', setup: ['The line of the page, but {{0.05|jtCoefficient}} in place of {{0.07|jtCoefficient}}.'], result: ['After the choke {{72.3|temperature|1}} in place of {{42.3|temperature|1}}; arrival {{70.2|temperature|1}}.', 'Hydrate margin {{5.4|tempDelta|1}}: green. So get this number right before you decide.'],
+check: page('calcLineHeat', mix(LH, { lh_jt: 0.05 }), { 'lineheat.tIn': 72.279, 'lineheat.tArr': 70.2, 'lineheat.hydrateRisk': false }) },
+problems: ['The soil fields are pale~No piece is buried. Choose Buried in the column **Installation**.', 'Which coefficient is right~Take the gas value from [[gaspvt]] at the pressure before the choke. Lower it by the gas mass fraction for a first guess.'] },
+{ id: 'strip', title: 'Driving values of the heat loss', keywords: ['inlet temperature', 'wind', 'air temperature'],
+quick: ['Press a value, type the new one, press **Enter**.', 'Watch **Hydrate margin** turn green, yellow or red.', 'Use the coldest air and the strongest wind you expect, not the weather of now.', '**Send to ▾** puts the two temperatures into [[flowline]] or the points into [[hydrate]].'],
+inputs: ['Inlet P~lh_p0~p~2500~Pressure before the first choke. The hydrate check of the first piece uses it.', 'Inlet T~lh_t0~t~150~Flowing temperature at the start of the first piece. With a heater before the choke: its outlet.', 'Gas~lh_qg~~{{5|gasRate}}~A low rate cools more, because the stream has more time.',
+'Oil~lh_qo~Q~1000~Stock-tank rate.', 'Water~lh_qw~Q~200~More water means a warmer arrival, but also something to freeze.', 'Air T~lh_tair~t~40~Coldest hour of the job.', 'Wind~lh_wind~~{{15|windSpeed}}~Counts only for pieces in air. Still air takes less than half the heat of a fresh wind.'],
+outputs: ['Arrival T~Rises with **Inlet T** and with every rate.', 'Hydrate margin~The number to work on.'], verdicts: [], method: ['Every finished entry calculates once.'], limits: ['A value outside its range is refused with a sentence, and the old one stays.'],
+example: { title: 'How warm the stream has to be', set: mix(LH, { lh_t0: 182 }), calc: 'calcLineHeat', setup: ['The line of the page, but **Inlet T** {{182|temperature}} in place of {{150|temperature}}: a heater before the choke.'], result: ['After the choke {{73.5|temperature|1}}, arrival {{71.3|temperature|1}}, margin {{6.5|tempDelta|1}}: green.', 'At {{180|temperature}} the margin is {{4.7|tempDelta|1}}: yellow.'],
+check: page('calcLineHeat', mix(LH, { lh_t0: 182 }), { 'lineheat.tIn': 73.5, 'lineheat.tArr': 71.35, 'lineheat.hydrateRisk': false }) },
+problems: ['The margin says not judged~The hydrate correlation is not there. Load the page again.', 'Send to ▾ is grey~There is no result yet. Look for a red line on the page.'] }] },
+
+pipesz: { route: 'pipesz', reviewed: V, reviewedSrc: '10cd9a81', units: 'dual', keywords: ['line size', 'velocity', 'erosional', 'sand', 'Schedule', 'C-factor'],
+purpose: 'Picks a line size from velocity and pressure drop, and checks one line for erosional velocity and sand.',
+notDocumented: [{ pattern: '^pgk_', why: 'menus of the page' }], boldExempt: ['Undo'], refs: [{ std: 'API RP 14E', note: 'erosional velocity and C-factor' }, { std: 'DNV-RP-O501', note: 'sand erosion in a bend' }], related: ['flowline', 'pipelife', 'gaspvt'],
+shots: [{ id: 'view', view: 'both', alt: 'Pipe Sizing: two calculators beside each other, each with fields and result', caption: 'The page as it opens', callouts: [{ sel: '#pp_fluid', n: 1 }] },
+{ id: 'ero', view: 'desktop', target: '#ev_res .rbox', alt: 'Erosional velocity check with its result', caption: 'Erosional Velocity Check', callouts: [{ sel: '#ev_res .rbox', n: 2 }] }],
+topics: [{ id: 'page', title: 'Pipe sizing and erosional check', alias: ['pipesz', 'erosion'],
+quick: ['In **Pipe Sizing** choose liquid or gas. Fields that do not count for it turn pale.', 'Type pressure, length, rate and gravity. For gas type the line temperature too.', 'Read the size after **Recommended**. The table shows why the others do not fit.',
+'Press **Send to ▾** and **Erosional velocity check** to test this size, or put your own bore there.', 'In the second card type gas–liquid ratio, sand rate and bore. Read the line over the result.'],
+inputs: ['Fluid Type~pp_fluid~~Liquid~A line with both phases belongs in the second card or on [[flowline]].', 'Operating Pressure~pp_p~p~500~At the start of the line. For gas a low pressure means a large volume, so a large pipe.', 'Line Length~pp_l~l~500~For the pressure drop only, not for the velocity.',
+'Liquid Rate~pp_ql~Q~5000~Highest rate you expect.', 'Gas Rate~pp_qg~~{{5|gasRate}}~At standard conditions.', 'API Gravity~pp_sg~~35~The name on the page follows the fluid. Liquid: above 10 it is read as °API, up to 3 as SG. Between 3 and 10 the page asks. Gas: gas SG, air = 1. Change it when you change the fluid.',
+'Gas max ΔP~pp_dpmax~~10 %~Largest drop you allow, as a share of the inlet pressure. Above about 10 the simple formula is off.', 'Temperature~pp_t~t~~Of the gas in the line. Blank: {{80|temperature}} is assumed and said. A hot line needs a larger size.',
+'Z-factor~pp_z~~~Blank: worked out from gravity, pressure and temperature. Type one only when you have it.',
+'Service~ev_svc~~Continuous~Continuous for a normal test. Intermittent allows more speed for a short time.', 'Solids~ev_sol~~Solids-free~Choose sand when the well may bring some, also without a number. The speed limit drops from C 100 to 70.', 'C-factor~ev_c~~~Blank takes the table. Type the one of your company if it has its own.',
+'Operating Pressure~ev_p~p~500~At the place you check. The lowest pressure is the worst place.', 'Temperature~ev_t~t~100~Flowing temperature there.', 'Liquid Rate~ev_ql~Q~5000~Has to be more than zero. A dry gas line belongs in the first card.',
+'Gas–Liquid Ratio~ev_glr~g~1000~All gas over all liquid.', 'Liquid SG~ev_sl~~0.85~Oil and water together, water = 1.', 'Gas SG~ev_sg~~0.7~Air = 1.', 'Gas Z-factor~ev_z~~0.9~From [[gaspvt]] when the pressure is high.',
+'Pipe ID~ev_id~L~3.826~Real bore of the pipe, less what is worn away.', 'Sand rate~ev_sand~~~Pounds of sand per million cubic feet of gas. Blank: no sand check.', 'Sand particle size~ev_dp~~250 µm~Normal sand is 100 to 300. Pale without a sand rate.', 'Bend radius R/D~ev_rd~~1.5~1.5 is a long-radius elbow. A wider bend wears less.'],
+outputs: ['Recommended~Smallest size inside the velocity band and the limits. The schedule is a guide for the pressure class only.', 'Status~OK, LOW, HIGH, or ΔP over your limit. LOW is not dangerous: the pipe is larger than needed and may collect sand.', 'Velocity Band Used~For gas the top is {{65.6|velocity|1}} or the erosional velocity, the lower one.',
+'Assumed~The gas temperature was blank. Type it for a real answer.', 'Erosional velocity Ve~Limit of API RP 14E: C over the root of the density.', 'Mixture velocity Vm~Your speed, and its share of the limit.', 'Minimum ID for Ve~Bore that just reaches the limit. Take the next size above it.', 'Sand erosion screen~Wear per year in a bend. Judged against {{3.94|erosionRate|2}}.'],
+verdicts: ['✓~below the erosional velocity~This bore carries the rate. Look at the share: above 80 % leaves little room for a surge.', '✗~exceeds the erosional velocity~Too small. Use at least the bore the line names, or cut the rate.', '✓~Sand erosion is within~Little wear at this sand rate. Check again when the sand goes up.',
+'⚠~Sand erosion exceeds~Go one size up, catch the sand or choke back. Then check every piece on [[pipelife]].', '⚠~Z-factor:~The gas is outside the range of the Z correlation. Type a Z you trust.'],
+method: ['First card: speed from rate and bore, drop by Darcy-Weisbach. Bores are Schedule 40.', 'Second card: density and speed of the mixture by API RP 14E, wear in a bend by DNV-RP-O501.'],
+limits: ['The first card is for one phase only.', 'Its table stops at 12 in. Above that use two lines or a larger one.', 'Heavier schedules have a smaller bore than the table. Check yours in the second card.', 'RP 14E gives no number for sand. The page takes C 70 and 100 as a careful choice.'],
+example: { title: 'The values the page opens with', set: PZ, setup: ['{{5000|liquidRate}} of 35 °API oil at {{500|pressureG}}. Then the same liquid with a gas–liquid ratio of {{1000|gor}} in a {{3.826|lengthSmall|3}} bore.'],
+result: ['Recommended: 3 in, at {{6.33|velocity|2}} and {{11.58|pressure|2}} over {{500|length}}.', 'Mixture {{24.1|velocity|1}} against a limit of {{30.8|velocity|1}}: 78 %. Smallest bore {{3.386|lengthSmall|3}}.', 'With sand expected the limit is {{21.5|velocity|1}} and the same bore is too small.'],
+check: { kind: 'page', set: PZ, tol: 0.002, expectState: { 'pipeErosion.Ve': 30.767, 'pipeErosion.Vm': 24.095, 'pipeErosion.dMin': 3.3859, 'pipeErosion.velOk': true }, expectText: ['Recommended: 3"'] } },
+problems: ['The page says that the gravity is not clear~Values between 3 and 10 can be either. Type the SG: 8 °API is 1.0143.', 'After choosing gas a red line asks for the gas SG~The field still holds the °API of the oil. Type the gas SG, about 0.65.', 'No size fits the band~The page takes the smallest one that keeps the limits. Its speed is low, which is safe.',
+'The size went to Flowline and changed the wrong pieces~It fills the bore of every piece of the well line that is in use. **Undo** there brings the old bores back.'] }] }
+} }; } });
+})();
+
+// ─── END 48-calc-help-t-flowline ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 48-calc-help-t-gasdeliv ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // Help topics (docs/UI-PLAN.md 6.1, 6.2): Gas Deliverability & AOF, one topic. Rows: topicOf() in 49-calc-help.js. The page names its topics with data-help.
@@ -14083,6 +14300,119 @@ problems: ['The well there is deviated~The vertical depths of this page are turn
 })();
 
 // ─── END 48-calc-help-t-gaslift ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-help-t-hydrate ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// Help topics (docs/UI-PLAN.md 6.1, 6.3): Hydrate Management (2), Pipe Service Life (3). Rows: topicOf() in 49-calc-help.js. The pages name their topics with data-help.
+(function () {
+'use strict';
+var G = (typeof window !== 'undefined') ? window : globalThis;
+G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
+G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
+G.WTS_helpContent.factories.push({ group: 't-hydrate', routes: ['hydrate', 'pipelife'], build: function () {
+function mix(a, b) { return Object.assign({}, a, b); }
+function page(set, state, x) { return Object.assign({ kind: 'page', set: set, tol: 0.002, expectState: state }, x); }
+var V = 'v6.6';
+var HY = { wts_hydrate_q: 25, wts_hydrate_qw: 400, wts_hydrate_sg: 0.78, wts_hydrate_safety: 5, wts_hydrate_inhib: 'methanol', hy_up_P_0: 2000, hy_up_T_0: 105, hy_dn_P_0: 2000, hy_dn_T_0: 105, hy_tgt_0: '', hy_dn_P_1: 885, hy_dn_T_1: 41, hy_tgt_1: '',
+hy_dn_P_2: 426, hy_dn_T_2: 100, hy_tgt_2: '', hy_dn_P_3: 197, hy_dn_T_3: -13, hy_tgt_3: '' };
+var PL = { wts_pl_qg: 10, wts_pl_qo: 1000, wts_pl_qw: 200, wts_pl_sand: 50, wts_pl_sg: 0.65, wts_pl_osg: 0.8, wts_pl_model: 'dnv_bend', wts_pl_dp: 250, wts_pl_rd: 1.5, wts_pl_gf: 1, wts_pl_bypass: 0, wts_pl_seg3_pseg: 500, wts_pl_seg3_tseg: 100, wts_pl_seg3_nps: 3, wts_pl_seg3_sch: 'XXS', wts_pl_seg3_meas: 0.6, wts_pl_seg3_minspec: 0.525,
+wts_pl_seg4_pseg: 250, wts_pl_seg4_tseg: 150, wts_pl_seg4_nps: 4, wts_pl_seg4_sch: '80', wts_pl_seg4_meas: 0.337, wts_pl_seg4_minspec: 0.295 };
+return { guides: {
+
+hydrate: { route: 'hydrate', reviewed: V, reviewedSrc: '7eb94bc5', units: 'dual', keywords: ['methanol', 'glycol', 'MEG', 'inhibitor', 'ice', 'freezing', 'choke'],
+purpose: 'Hydrate temperature at four points of the test spread, and the methanol or glycol rate that keeps each point free.',
+notDocumented: [{ pattern: '^hy_up_[PT]_[1-3]$', why: 'the pressure and temperature of the point before, kept for saved files; not on the screen' }, { id: 'hy_tgt_typed', why: 'marks which targets were typed; not on the screen' }],
+boldExempt: ['Enter', 'Undo'], refs: [{ std: 'Hammerschmidt (1934)', note: 'depression by an inhibitor' }, { std: 'Nielsen and Bucklin (1983)', note: 'depression at high strength' }, { std: 'Towler and Mokhatab (2005)', note: 'hydrate temperature from gas gravity' }],
+related: ['cheminj', 'lineheat', 'heater', 'wts'],
+shots: [{ id: 'view', view: 'both', alt: 'Hydrate Management: driving values, answers and one row per point', caption: 'The page as it opens', callouts: [{ sel: '#wts_hydrate_root .wts-strip', n: 1 }] },
+{ id: 'sum', view: 'desktop', target: '.hy-tab', alt: 'The four points with hydrate temperature, recommended rate and state', caption: 'One row per point', callouts: [{ sel: '.hy-tab', n: 2 }] }],
+topics: [
+{ id: 'points', title: 'Points of the spread', alias: ['hydrate', 'sum'], keywords: ['choke', 'back-pressure valve', 'injection rate', 'risk'],
+quick: ['Type the five values on top, or press **Take from ▾**.', 'Type **P out** and **T out** of each point: right behind the choke, at the separator, behind the back-pressure valve.', 'Read **Hydrate T** and **Without inhibitor**. A red point forms hydrates.',
+'**Recommended** is the rate for each point. It stands in **Set** by itself.', 'Type the rate of your pump in **Set** and read the state at the right.', 'One line far enough upstream can protect everything after it. Then take the largest rate, not the sum.'],
+inputs: ['Inflow at the wellhead, pressure~hy_up_P_0~p~2000~Flowing pressure where the gas leaves the well. With the temperature beside it, it says how much water the gas brings.', 'Inflow at the wellhead, temperature~hy_up_T_0~t~105~Flowing, at the same place. Warmer gas brings more water, so more has to be treated.',
+'P out~hy_dn_P_1~p~885~Pressure behind the choke or valve of this point. It sets the hydrate temperature: a higher pressure freezes earlier.', 'T out~hy_dn_T_1~t~41~Temperature there, measured behind the choke, or from [[lineheat]]. The coldest value of the day counts.',
+'Target T~hy_tgt_1~t~~Leave it empty: then the outlet is protected. Type a colder one when the line may cool further, in a shut-in or at night.',
+'Set~wts_hydrate_inj_1~~~In cc/min. What your pump gives here. **=** beside it puts the recommended rate back, **Undo** brings yours again. An emptied field does the same.'],
+outputs: ['Hydrate T~Below this temperature free water and gas turn to ice at this pressure.', 'Without inhibitor~NO HYDRATE RISK, MARGINAL (inside the margin) or HYDRATE RISK. This is the point with no chemical at all.',
+'wt %~Strength of the inhibitor in the water that is needed.', 'Recommended~Rate of the liquid as you buy it: for the water, and with methanol also what the gas takes away. “no rate” means the method ends here.', 'Hydrate T, with~Hydrate temperature at the rate in **Set**.',
+'With inhibitor~NO INHIBITOR SHORTFALL is good. MARGINAL: raise the rate. MORE INHIBITOR HAS TO BE ADDED: not protected. NO WATER ENTERED: type the water rate.',
+'Governing point~The point with the largest rate, or one the method gives no rate for.', 'Set now, sum~All four pumps together. Larger than needed when one line protects several points.', 'State~The worst of the four, with the rates that are set.'],
+verdicts: ['⚠~margin is below the~The margin is smaller than [[cheminj]] takes with this correlation. Use {{10|tempDelta}} unless the hydrate temperature was measured.', '⚠~wt % is high~Chemical alone is at its limit. Heat the gas before the choke, or take the pressure in two steps.',
+'✗~is beyond the method range~No rate is given. Heat the gas, stage the choke or lower the pressure.', '✗~is not above the required~The product is too weak for the strength that is needed. Use methanol, or heat.', '⚠~is warmer than the outlet temperature~A target warmer than the outlet protects nothing, so the page ignores it. Clear the field.',
+'⚠~beyond the screening range~Above {{4000|pressureA}} the correlation was not checked. Ask for a hydrate curve from the laboratory.', '⚠~is outside 0.55–1.0~The gas gravity is outside the correlation, so the nearest limit is used. Check the analysis.',
+'✗~cannot be negative~A rate below zero was read from an old file. Type it again.', '✗~a vacuum~A pressure below zero is not possible here. Type a gauge pressure.'],
+method: ['Hydrate temperature: a correlation of gas gravity and pressure. Needed strength: the larger of Hammerschmidt and Nielsen-Bucklin.', 'The water is the free water plus what condenses from the inflow. Methanol lost to the gas is added, for glycol 1 %.', 'It is the engine of [[cheminj]]: the same point with the same margin gives the same rate.'],
+limits: ['Sweet gas. H2S and CO2 raise the hydrate temperature: use [[cheminj]], it adds a margin for them.', 'Glycols are taken at the strength of the product: MEG 80, DEG 90, TEG 95 wt %.', 'The four points are fixed. A further valve belongs in a second run.', 'Pumps, tanks and pressures are on [[cheminj]].'],
+example: { title: 'The spread the page opens with', set: HY, setup: ['Methanol, {{25|gasRate}} gas and {{400|liquidRate}} water. Behind the choke {{885|pressureG}} at {{41|temperature}}, behind the back-pressure valve {{197|pressureG}} at {{-13|temperature}}.'],
+result: ['Behind the choke hydrates form at {{65.6|temperature|1}}: red. It needs 31.3 wt %, that is 27,125 cc/min.', 'The back-pressure valve governs: 52.9 wt % and 66,222 cc/min. That is far too much for a pump, so heat the gas.'],
+check: page(HY, { 'hydrate.nodes.1.injection_rate_cc_min': 27125.1, 'hydrate.nodes.3.injection_rate_cc_min': 66222.1, 'hydrate.nodes.1.wt_pct_needed': 31.3 }, { expectIds: { hy_thyd_1: 65.59, hy_status_1: 'NO INHIBITOR SHORTFALL' } }) },
+problems: ['The rate is enormous~Look at the free water first: twice the water is twice the rate. Then ask whether a heater is the better answer.', 'The state is green, but the point is red~Red is without chemical, green is with the rate in **Set**. Both are right as long as the pump runs.', 'You changed a value, but Set stayed~A rate you typed is yours and stays. Press **=** or **Set all to recommended**.',
+'Rates differ from Chemical Injection~Compare the margin first: it opens with {{5|tempDelta}} here and {{10|tempDelta}} there.'] },
+{ id: 'strip', title: 'Driving values of the hydrate check', keywords: ['free water', 'margin', 'inhibitor'],
+quick: ['Press a value, type the new one, press **Enter**.', 'Watch **Governing point**, **Recommended** and **State** change.', 'Pick the **Inhibitor** last: methanol for a short test, glycol where it can be recovered.', 'Press **Set all to recommended** when the rates in the rows are not yours.'],
+inputs: ['Gas~wts_hydrate_q~~{{25|gasRate}}~It brings the water that condenses and takes methanol away. Without it both are left out.', 'Free water~wts_hydrate_qw~Q~400~Water that flows with the gas. The rate goes almost straight with it, so measure it at the separator.',
+'Gas SG~wts_hydrate_sg~s~0.78~Air = 1. From 0.78 to 0.65 the hydrate temperature behind the choke fell by about {{4|tempDelta}}.', 'Margin~wts_hydrate_safety~~{{5|tempDelta}}~Safety on the temperature. The correlation itself is good to about {{5|tempDelta}}, so take {{10|tempDelta}} unless it was measured.',
+'Inhibitor~wts_hydrate_inhib~~Methanol (MeOH)~Methanol acts at the lowest strength, but burns and goes with the gas. Glycols need about twice the volume. DEG and TEG are rarely injected.'],
+outputs: ['Recommended~Of the governing point.', 'State~Turns red as soon as one rate in **Set** is too small.'], verdicts: [], method: ['Rates the page filled in follow every change. Rates you typed stay.'], limits: ['A value outside its range is refused with a sentence, and the old one stays.'],
+example: { title: 'A larger margin', set: mix(HY, { wts_hydrate_safety: 10 }), setup: ['The spread of the page, but a margin of {{10|tempDelta}} in place of {{5|tempDelta}}.'], result: ['Behind the choke 32,334 cc/min in place of 27,125. Behind the back-pressure valve 72,936 cc/min.', 'The yellow line about the margin is gone.'],
+check: page(mix(HY, { wts_hydrate_safety: 10 }), { 'hydrate.nodes.1.injection_rate_cc_min': 32333.9, 'hydrate.nodes.3.injection_rate_cc_min': 72935.8 }) },
+problems: ['The state says No water entered~Free water and gas rate are zero. Type at least one of them.', 'The values stand on another page already~**Take from ▾** copies them from the simulator, the test sheet or [[lineheat]]. **Send to ▾** brings yours to [[cheminj]].'] }] },
+
+pipelife: { route: 'pipelife', reviewed: V, reviewedSrc: '3eb279f6', units: 'dual', keywords: ['erosion', 'sand', 'wall thickness', 'MAWP', 'remaining life', 'elbow'],
+purpose: 'How long each pipe between wellhead and flare lasts against sand erosion, and whether its wall still holds the pressure.',
+notDocumented: [{ pattern: '^wts_pl_seg[1-5]_(mat|nps|sch|len|pseg|tseg|meas|minspec|fail|dp|dt)$', why: 'the other rows of the table, explained at the first row' }, { id: 'wts_pl_import', why: 'button of the old page: its values come with Take from' }, { pattern: '^wts_t_', why: 'the tabs' }],
+boldExempt: ['Enter', 'Undo'], refs: [{ std: 'DNV-RP-O501 (2015)', note: 'sand erosion in bends and straight pipe' }, { std: 'Salama (2000)', note: 'sand erosion in elbows' }, { std: 'ASME B31.3', note: 'allowable pressure' }, { std: 'ASME B36.10M', note: 'schedules and walls' }],
+related: ['pipesz', 'flowline', 'wts', 'esdhi'],
+shots: [{ id: 'view', view: 'both', alt: 'Pipe Service Life: driving values, answers, one row per segment with its life and status', caption: 'The page as it opens', callouts: [{ sel: '#pgk_pipelife .wts-strip', n: 1 }] },
+{ id: 'res', view: 'desktop', target: '#wts_pl_warns', alt: 'Messages of the segments with the button Change Design P', caption: 'Messages', callouts: [] }],
+topics: [
+{ id: 'life', title: 'Life of each segment', alias: ['pipelife', 'res'], keywords: ['measured wall', 'inspect now', 'mitigate', 'high velocity'],
+quick: ['Type gas, oil, water and **Sand** on top. **Take from ▾** brings rates, pressures and pipe sizes from the simulator.', 'Type **Flowing P** and **Flowing T** of each row.', 'Type **Measured WT**: the lowest reading of the last ultrasonic survey, at the outside of the bends.',
+'Read **Limiting segment** and **Shortest life** on top.', 'Read the status in each row. The small words under it say which check it is.'],
+inputs: ['Flowing P~wts_pl_seg0_pseg~p~3000~Pressure in this piece while it flows. It sets the speed: at a third of the pressure the gas is three times faster and wears about 15 times more.', 'Flowing T~wts_pl_seg0_tseg~t~180~Hot gas takes more room: {{100|tempDelta|0}} more behind the choke cut the life by a third.',
+'Measured WT~wts_pl_seg0_meas~L~0.337~Lowest wall measured now. The page opens with new pipe: put your reading in. A new size on the other tab does not change it.'],
+outputs: ['Velocity~Of the mixture, at flowing pressure.', 'Erosion~Wear per year at the worst place of a bend.', 'Life~Days until the measured wall is worn to the min-spec wall. This is the number to plan with.', 'To failure~Days until the failure wall. Never plan with this one.',
+'MAWP~Pressure the measured wall can hold today. The design pressure stands under it.', 'Status~The worst check of the row. LIFE, WALL, PRESSURE and VELOCITY under it name every check that fails.', 'HOSE~A hose is not judged for sand. Follow the inspection of its maker.', 'Messages~One line per finding, red ones first.'],
+verdicts: ['✓~OK~Every check of this piece passes.', '✗~INSPECT NOW~Less than 30 days, a wall at its limit, or a MAWP below the design pressure you entered. Shut in or bypass, and measure the wall.',
+'⚠~MITIGATE~Less than 90 days. Cut sand or rate, or change the piece on the next stop.', '⚠~CHECK DESIGN P~The design pressure is still the default of the row. Press **Change Design P** and type the real one.', '⚠~HIGH VELOCITY~Above the API RP 14E speed. It shakes, is loud and wears faster with water. Take a larger pipe.',
+'✓~Imported rates~Check the imported rates before you use them.', '⚠~Schedule 180~An old file named a schedule that does not exist. It is loaded as XXS: check the min-spec wall.', '⚠~A saved material~The name is no longer in the list. Check the material of the pieces it names.'],
+method: ['Speed comes from the rates and the bore left by the measured wall. The wear goes with about the 2.6th power of the speed and straight with the sand.', 'Life = (measured wall − min-spec wall) ÷ wear per year.', 'MAWP follows ASME B31.3 with a third of the tensile strength or two thirds of the yield.'],
+limits: ['Erosion by sand only. Corrosion, H2S cracking and cavitation are not in it.', 'Sand is taken as steady. A burst of sand does more harm than its average.', 'After the separator no sand is counted, unless **Separator Bypass** is Yes.', 'The speed check is advisory and never turns a row red.', 'The flowing gas is taken as ideal, so at high pressure the speed is a little off.'],
+example: { title: 'The spread the page opens with', set: PL, setup: ['{{10|gasRate}} gas, {{1000|liquidRate}} oil, {{200|liquidRate}} water and {{50|sandLoading}} sand.'],
+result: ['Choke → Heater runs at {{126|velocity|0}} and lasts 9.7 days: INSPECT NOW.', 'Heater → Separator lasts 30.9 days: MITIGATE. The status on top is ATTENTION.'],
+check: page(PL, { 'pipelife.overall_min_life_days': 9.671, 'pipelife.segments.4.remaining_service_life_days': 30.93 }, { expectIds: { wts_pl_status: 'ATTENTION' } }) },
+problems: ['The life is 0~The measured wall is at or under the min-spec wall. Measure again. If it is right, the piece is worn out.', 'The status on top stays yellow~A row still has the default design pressure. Press **Change Design P** in the message.',
+'The flare line shows no wear but a warning~No sand gets there, but the gas is too fast for the pipe. Look at [[flowline]].', 'Life is short although there is little sand~Then the speed does it. Raise the pressure of that piece or take a larger bore.'] },
+{ id: 'pipe', title: 'Pipe data and erosion model', alias: ['data'], keywords: ['schedule', 'min-spec', 'design pressure', 'bend radius', 'erosion model'],
+quick: ['Open the tab **Pipe data**.', 'Pick **Material**, **NPS** and **Schedule** of each row. The min-spec wall follows by itself.', 'Type the real **Design P** of each piece, from its certificate or band.', 'Leave the **Erosion Model** at the pipe bend.',
+'Go back to **Life** and check **Measured WT**: it does not follow the new size.'],
+inputs: ['Material~wts_pl_seg0_mat~~Flexible hose~Strength for the MAWP. All steels wear the same here. A hose is left out.', 'NPS~wts_pl_seg0_nps~~4~Nominal size. It gives the outside diameter.', 'Schedule~wts_pl_seg0_sch~~SCH 80~Wall class. A new one sets the min-spec wall to 87.5 % of nominal.',
+'Length~wts_pl_seg0_len~l~50~For your record. The life does not depend on it.', 'Min-spec WT~wts_pl_seg0_minspec~L~0.295~Wall at which the piece goes out of service. 87.5 % of nominal is the mill tolerance. If your company has a higher limit, type it.', 'Failure WT~wts_pl_seg0_fail~L~0.08~Wall at which the pipe would burst. Only for **To failure**.',
+'Design P~wts_pl_seg0_dp~p~5000~Pressure the piece has to hold, often the class of the spread. The defaults are only a guess, so a row that uses one asks you to check it.', 'Design T~wts_pl_seg0_dt~t~250~Above {{400|temperature}} steel gets weaker and the page says so. The MAWP does not follow by itself.',
+'Erosion Model~wts_pl_model~~DNV-RP-O501 pipe bend (default)~The bend is the worst place of a spread. Straight pipe gives a much longer life, so use it only for a piece without bends. The legacy fit is there to repeat old reports.',
+'Sand particle size~wts_pl_dp~~250 µm~Fine sand of 100 and coarse sand of 300 wear about the same behind the choke. In dense gas before it small grains do less.', 'Bend radius R/D~wts_pl_rd~~1.5~1.5 is a long-radius elbow, 5 a bent pipe. A bend of 5 lasted about six times longer.',
+'Geometry factor~wts_pl_gf~~1~Take 2 when bends or valves follow each other in less than ten diameters. The life halves.', 'Legacy constant c~wts_pl_c~~300~Only for the legacy fit.', 'Separator Bypass~wts_pl_bypass~~No~Yes sends the sand to the flare line. There it is so fast that the pipe lasted one day in the example.'],
+outputs: ['Min-spec WT~Follows size and schedule, until you type your own.', 'Life~On the other tab, after every change.'], verdicts: [], method: ['Wear by DNV-RP-O501 with steel constants and sand of density 2650. Salama gives a second opinion with fewer inputs.'],
+limits: ['Blind tees and block elbows wear less than bends, valves with a reduced bore wear more. The page does not know them.', 'A wall of a sixth of the diameter or more is outside the formula of B31.3. The page then calls the MAWP a screening.'],
+example: { title: 'One size up behind the choke', set: mix(PL, { wts_pl_seg3_nps: 4, wts_pl_seg3_meas: 0.674, wts_pl_seg3_minspec: 0.59 }), setup: ['Row Choke → Heater: NPS 4 in place of 3, still XXS, and **Measured WT** {{0.674|lengthSmall|3}} for the new pipe.'],
+result: ['Its life goes from 9.7 to 104.7 days, the speed from {{126|velocity|0}} to {{67|velocity|0}}.', 'Now Heater → Separator is the limit with 30.9 days. Without the new measured wall the row would show 17 days.'],
+check: page(mix(PL, { wts_pl_seg3_nps: 4, wts_pl_seg3_meas: 0.674, wts_pl_seg3_minspec: 0.59 }), { 'pipelife.segments.3.remaining_service_life_days': 104.73, 'pipelife.overall_min_life_days': 30.93 }) },
+problems: ['A new size gives a strange life~**Measured WT** still holds the old pipe. Type the wall of the new one.', 'A field in the box Operating Conditions is pale~It does not count for the chosen **Erosion Model**.', 'You emptied a field and a number came back~That is the typical value of the row. **Min-spec WT** takes 87.5 % of the wall of the size you chose. An emptied **Measured WT** keeps the reading before.'] },
+{ id: 'strip', title: 'Driving values of the erosion', keywords: ['sand rate', 'gas rate'],
+quick: ['Press a value, type the new one, press **Enter**.', 'Watch **Shortest life**.', 'Try the rate you plan for tomorrow before you open the choke.', '**Take from ▾** copies the rates from the test sheet or the simulator.'],
+inputs: ['Gas~wts_pl_qg~~{{10|gasRate}}~The strongest lever: 20 % more gas halves the life. It brings more speed and more sand.', 'Oil~wts_pl_qo~Q~1000~Liquid adds to the speed. Three times the oil took a tenth off the life.', 'Water~wts_pl_qw~Q~200~Water rate at the separator.',
+'Sand~wts_pl_sand~~{{50|sandLoading}}~Sand per volume of gas, from the sand trap, the desander or the detector. Life goes straight with it. Above {{100|sandLoading|0}} the page asks you to check the desander.', 'Gas SG~wts_pl_sg~s~0.65~Air = 1, 0.55 to 1.2.', 'Oil SG~wts_pl_osg~s~0.80~Water = 1.'],
+outputs: ['Limiting segment~The piece that wears out first.', 'Shortest life~Red under 30 days, yellow under 90.'], verdicts: [], method: ['Sand per day = sand value × gas rate.'], limits: ['A value outside its range is refused with a sentence, and the old one stays.'],
+example: { title: 'After the clean-up', set: mix(PL, { wts_pl_sand: 5 }), setup: ['The spread of the page, but {{5|sandLoading}} sand in place of {{50|sandLoading}}.'], result: ['Shortest life 96.7 days in place of 9.7.', 'With {{12|gasRate}} and the old sand it is only 5.1 days.'],
+check: page(mix(PL, { wts_pl_sand: 5 }), { 'pipelife.overall_min_life_days': 96.71 }) },
+problems: ['You have only pounds of sand per day~Divide it by the gas rate in millions of cubic feet per day.', 'No sand was seen~Type 0. The speed and pressure checks still run.'] }] }
+} }; } });
+})();
+
+// ─── END 48-calc-help-t-hydrate ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -16581,8 +16911,8 @@ shots: S('Analog Signal', ['#as_type', '#as_lo']) })
 var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
-G.WTS_helpContent.factories.push({ group: 'welltest', routes: ['casing', 'integrity', 'flowline', 'lineheat', 'pipesz'], build: function () {
-var V = 'v3.3.2', CALC = 'The page also updates on every change.';
+G.WTS_helpContent.factories.push({ group: 'welltest', routes: ['casing', 'integrity'], build: function () {
+var V = 'v3.3.2';
 return { guides: {
 
 casing: {
@@ -16661,191 +16991,6 @@ integrity: {
   pitfalls: ['Steady temperatures: early heat-up is not modelled. Outer casings are rated, not loaded.', 'Release 6.0 and older do not show the coiled tubing check.'],
   noRefs: 'Barlow, Lamé, von Mises, Lubinski 1962, Hammerlindl 1977 and Halal & Mitchell 1994: provisional, own arithmetic.',
   related: ['wellperf', 'casing', 'testlog'],
-},
-
-flowline: {
-  route: 'flowline', reviewed: V, reviewedSrc: 'ca62df3e', units: 'dual',
-  keywords: ['multiphase', 'back pressure'],
-  notDocumented: [{ pattern: '^fl_[wf][1-6]_(name|len|id|dz)$', why: 'segment tables (steps 4, 5)' },
-    { pattern: '^fl_(tair|wind|eps|wall|ins|kp|kins|cpo|cpw|cpg|jt)$', why: 'Heat Loss card (row Heat Loss)' }],
-  purpose: 'Multiphase pressure drop from the choke outlet to the separator and from the gas PCV to the flare tip, with choke and PCV checks.',
-  what: ['Both lines are marched back: from the separator pressure to the choke outlet, and from the flare tip to the PCV outlet.'],
-  when: ['Is the line big enough? Does the choke stay critical?', 'Flare line: Mach, [[glossary#psv|PSV]] back-pressure, cold gas after the PCV.'],
-  steps: [
-    { t: 'Select **Flowline Pressure Drop** in **Well Test & Flowlines**.', shot: 'view' },
-    { t: 'Fill **Stream & Conditions** ①, with the [[glossary#fwhp|WHP]].' },
-    { t: 'Choose the **Temperature model**. Coupled: fill **Heat Loss (coupled temperature model only)**.' },
-    { t: 'Fill **Segments: Choke Outlet to Separator**: length, inside diameter, elevation change.' },
-    { t: 'Fill the flare data and **Segments: Gas PCV Outlet to Flare Tip**.' },
-    { t: 'Read **Line Summary** ② and **Gas PCV and Flare Line**.', shot: 'res' },
-  ],
-  inputs: [
-    { label: 'Oil rate', id: 'fl_qo' }, { label: 'Water rate', id: 'fl_qw' },
-    { label: 'Separator gas rate', id: 'fl_qg', text: 'Zero skips the flare line.' },
-    { label: 'Oil gravity', id: 'fl_api' }, { label: 'Gas gravity, air = 1', id: 'fl_sgg' }, { label: 'Water specific gravity', id: 'fl_sgw' },
-    { label: 'Wellhead pressure, upstream of the choke, WHP', id: 'fl_pwh' },
-    { label: 'Line inlet temperature, downstream of the choke', id: 'fl_t0', text: 'After the choke J-T drop.' },
-    { label: 'Arrival temperature at separator', id: 'fl_t1' },
-    { label: 'Separator operating pressure, held by the gas PCV', id: 'fl_psep' },
-    { label: 'Pipe roughness', id: 'fl_rough' }, { label: 'Payne et al. corrections', id: 'fl_payne' },
-    { label: 'Acceleration term', id: 'fl_accel', text: 'Well line; always on in the flare line.' },
-    { label: 'Temperature model', id: 'fl_tmode', text: 'Linear, or coupled with line heat loss.' },
-    { label: 'Heat Loss', text: 'As on [[lineheat]].' },
-    { label: 'Flare tip pressure drop', id: 'fl_dptip' },
-    { label: 'Minimum design metal temperature', id: 'fl_mdmt' },
-    { label: 'Separator PSV set pressure, blank = no check', id: 'fl_psvset', text: 'Enter the real set pressure.' },
-    { label: 'Gas PCV pressure differential ratio factor xT', id: 'fl_xt', text: 'Valve data; about 0.7 for a globe valve.' },
-    { label: 'Calculate', id: 'fl_calc', text: CALC },
-    { label: 'Use temperatures from Line Heat Loss', id: 'fl_useheat', text: 'From [[lineheat]].' },
-  ],
-  outputs: [
-    { label: 'Required pressure downstream of the choke', text: 'P2; critical at p2/p1 ≤ 0.588 with liquid; for dry gas the ratio comes from k (the page shows the value used). Then the PCV outlet back-pressure.' },
-    { label: 'Segment tables', text: 'Pattern, holdup, pressure, velocity, Mach, ρv².' },
-  ],
-  verdicts: [
-    { mark: '✓', match: 'critical flow', text: 'Choke critical: the rate does not depend on the separator.' },
-    { mark: '⚠', match: 'subcritical', text: 'A separator pressure change changes the rate.' },
-    { mark: '✗', match: 'cannot deliver', text: 'WHP below P2: lower the separator pressure or enlarge the line.' },
-    { mark: '✗', match: 'line chokes', text: 'Critical velocity in the line: enlarge it.' },
-    { mark: '✓', match: 'Line:', text: 'The line pressure drop.' },
-    { mark: '⚠', match: 'erosional velocity', text: 'Above the erosional velocity: larger line or lower rate.' },
-    { mark: '✓', match: 'Gas PCV:', text: 'PCV drop; if choked, check sizing and noise.' },
-    { mark: '⚠', match: 'across the PCV', text: 'The PCV is nearly wide open.' },
-    { mark: '✗', match: 'cannot vent', text: 'Back-pressure at or above the separator pressure.' },
-    { mark: '✓', match: 'Mach ≤ 0.5', text: 'Flare line Mach is fine.' },
-    { mark: '⚠', match: 'is above', text: 'Mach above 0.5 or high ρv²: noise and vibration.' },
-    { mark: '✗', match: 'lare line', text: 'Mach above 0.7 or a choked flare line: enlarge it.' },
-    { mark: '⚠', match: 'hydrates can form', text: 'Heat the gas or inject inhibitor.' },
-    { mark: '⚠', match: 'metal temperature', text: 'Check the materials.' },
-    { mark: '✓', match: '10 % limit', text: 'Back-pressure within 10 % of the PSV set pressure.' },
-    { mark: '⚠', match: 'above 10 %', text: 'Use a balanced-bellows or pilot PSV, or a larger line.' },
-    { mark: '⚠', match: 'PSV', text: 'PSV set pressure not above the separator, or within 10 % of it: check.' },
-    { mark: '⚠', match: 'not calculated', text: 'Gas rate is zero.' },
-  ],
-  verdictCases: [{ set: { fl_pwh: '280' } }, { set: { fl_pwh: '360' } }, { set: { fl_qg: '8' } }, { set: { fl_psvset: '150' } }, { set: { fl_qg: '0' } },
-    { set: { fl_t0: '40', fl_t1: '35', fl_mdmt: '60' } }],
-  example: { title: 'The defaults',
-    setup: ['{{3|gasRate}}, {{2000|liquidRate}} oil, WHP {{600|pressureG}}, separator {{250|pressureG}}.'],
-    result: ['P2 {{307.5|pressureG|1}}, p2/p1 0.524: ✓ critical. Line {{57.5|pressure|1}}.', 'PCV outlet {{20.1|pressureG|1}}, choked; Mach 0.32.'],
-    check: { kind: 'page', calc: 'calcFlowline', tol: 0.002,
-      expectState: { 'flowline.p2Choke': 307.48, 'flowline.dpSep': 57.48, 'flowline.pPcvOut': 20.07, 'flowline.chokeCritical': true, 'flowline.pcvChoked': true, 'flowline.flareMachMax': 0.3196 } } },
-  tips: ['Lower WHP in steps to find where the choke goes subcritical.'],
-  pitfalls: ['Enter each inside diameter, not the nominal size.'],
-  refs: [{ std: 'API RP 14E', note: 'erosional velocity' }, { std: 'API Std 521', note: 'flare line Mach' }, { std: 'API Std 520 Part I', note: 'PSV back-pressure' }, { std: 'IEC 60534-2-1', note: 'choked valve flow' }],
-  related: ['lineheat', 'wts', 'chokeperf', 'flare'],
-  shots: [
-    { id: 'view', view: 'both', alt: 'Flowline Pressure Drop page', caption: 'The page as it opens', callouts: [{ sel: '#fl_qo', n: 1 }] },
-    { id: 'res', view: 'desktop', target: '#fl_res .rbox', alt: 'Line Summary and verdicts', caption: 'Line Summary', callouts: [{ sel: '#fl_res .rbox', n: 2 }] },
-  ],
-},
-
-lineheat: {
-  route: 'lineheat', reviewed: V, reviewedSrc: '13914f9e', units: 'dual',
-  keywords: ['heat loss', 'arrival temperature', 'insulation', 'buried', 'hydrate'],
-  notDocumented: [{ pattern: '^lh_s[1-6]_(name|len|od|wall|ins|type|depth|dpc)$', why: 'segment table (step 4)' }],
-  purpose: 'Temperature along bare, insulated or buried lines, with J-T cooling at chokes, arrival temperature and a hydrate check.',
-  what: ['Each segment loses heat to air or soil. A choke drop at a segment inlet cools the whole stream. Each segment is checked against the hydrate temperature at its coldest point.'],
-  when: ['Cold weather: does the stream arrive above the hydrate temperature?', 'Decide on insulation, a heater or inhibitor.'],
-  steps: [
-    { t: 'Select **Line Heat Loss** in **Well Test & Flowlines**.', shot: 'view' },
-    { t: 'Fill **Stream** ①: rates, gravities, heat capacities, inlet pressure and temperature.' },
-    { t: 'Fill **Pipe & Surroundings**.' },
-    { t: 'Fill **Segments, Inlet to Outlet**: length, OD, wall, insulation, installation, depth, choke drop at inlet.' },
-    { t: 'Select **Calculate**. Read the verdict ② and **Segment Temperatures**.', shot: 'res' },
-  ],
-  inputs: [
-    { label: 'Oil rate', id: 'lh_qo' }, { label: 'Water rate', id: 'lh_qw' }, { label: 'Gas rate', id: 'lh_qg' },
-    { label: 'Oil gravity', id: 'lh_api' }, { label: 'Gas gravity, air = 1', id: 'lh_sgg' }, { label: 'Water specific gravity', id: 'lh_sgw' },
-    { label: 'Oil heat capacity', id: 'lh_cpo' }, { label: 'Water heat capacity', id: 'lh_cpw' }, { label: 'Gas heat capacity', id: 'lh_cpg' },
-    { label: 'Inlet pressure, upstream of the chokes', id: 'lh_p0', def: '{{2500|pressureG}}' },
-    { label: 'Inlet temperature', id: 'lh_t0', def: '{{150|temperature}}' },
-    { label: 'Joule–Thomson coefficient', id: 'lh_jt', def: '{{0.07|jtCoefficient}}', text: 'Whole stream; lower it for oil-rich streams.' },
-    { label: 'Inside film coefficient, blank = neglected', id: 'lh_hi', text: 'Blank gives the most heat loss.' },
-    { label: 'Pipe wall conductivity', id: 'lh_kp' }, { label: 'Insulation conductivity', id: 'lh_kins' },
-    { label: 'Outer surface emissivity', id: 'lh_eps' },
-    { label: 'Air temperature', id: 'lh_tair', def: '{{40|temperature}}' }, { label: 'Wind speed', id: 'lh_wind' },
-    { label: 'Soil temperature at pipe depth', id: 'lh_tsoil', text: 'Buried segments.' }, { label: 'Soil conductivity', id: 'lh_ksoil' },
-    { label: 'Calculate', id: 'lh_calc', text: CALC },
-    { label: 'Open Hydrate Management', id: 'lh_gohyd', text: 'With a ⚠ or ✗: opens [[hydrate]].' },
-  ],
-  outputs: [
-    { label: 'Arrival Temperature', text: 'After the last choke and at the outlet; mass flows.' },
-    { label: 'Segment Temperatures', text: 'J-T drop, UA, arrival temperature, heat lost, hydrate temperature, margin.' },
-  ],
-  verdicts: [
-    { mark: '✓', match: 'stays at least', text: 'At least {{5|tempDiff}} above the hydrate temperature.' },
-    { mark: '⚠', match: 'is within', text: 'Under {{5|tempDiff}} margin: plan heat or inhibitor.' },
-    { mark: '✗', match: 'falls below', text: 'Hydrates can form: heat the stream or inject inhibitor.' },
-    { mark: '⚠', match: 'not loaded', text: 'Check on [[hydrate]].' },
-  ],
-  verdictCases: [{ set: { lh_t0: '180' } }, { set: { lh_t0: '182' } }],
-  example: { title: 'The defaults, {{40|temperature}} air',
-    setup: ['{{5|gasRate}}, {{2500|pressureG}} and {{150|temperature}} in; {{1500|pressure}} choke drop at segment 2.'],
-    result: ['After the choke {{42.3|temperature|1}}, arrival {{42.1|temperature|1}}: ✗.', '**Inlet temperature** {{182|temperature}} (a heater upstream) gives ✓.'],
-    check: { kind: 'page', calc: 'calcLineHeat', tol: 0.002, expectState: { 'lineheat.tIn': 42.279, 'lineheat.tArr': 42.135, 'lineheat.hydrateRisk': true } } },
-  tips: ['Put each choke drop on the segment that starts at the choke.'],
-  pitfalls: ['Pressure ignores line friction: use [[flowline]].'],
-  noRefs: 'Standard heat-transfer relations (page Notes).',
-  related: ['flowline', 'hydrate', 'heater', 'cheminj'],
-  shots: [
-    { id: 'view', view: 'both', alt: 'Line Heat Loss page', caption: 'The page as it opens', callouts: [{ sel: '#lh_qo', n: 1 }] },
-    { id: 'res', view: 'desktop', target: '#lh_res .rbox', alt: 'Arrival Temperature box with the hydrate verdict', caption: 'Arrival Temperature', callouts: [{ sel: '#lh_res .rbox', n: 2 }] },
-  ],
-},
-
-pipesz: {
-  route: 'pipesz', reviewed: V, reviewedSrc: '3d4ada60', units: 'dual',
-  keywords: ['line size', 'velocity', 'erosional', 'sand'],
-  notDocumented: [{ id: 'pp_sg', why: 'inputs row Gravity (its label holds a greater-than sign)' }],
-  purpose: 'Picks a line size from velocity limits and pressure drop, and checks one line for erosional velocity and sand erosion.',
-  what: ['**Pipe Sizing** lists standard sizes with velocity, status and ΔP, and recommends the smallest that fits. **Erosional Velocity & Sand Quick Check** tests one line by API RP 14E.'],
-  when: ['Choose a line for a liquid or gas rate.', 'Check a multiphase line for erosion, with or without sand.'],
-  steps: [
-    { t: 'Select **Pipe Sizing** in **Well Test & Flowlines**.', shot: 'view' },
-    { t: 'Choose the **Fluid Type** ①; enter pressure, length, rate and gravity; for gas also the temperature.' },
-    { t: 'Select **Calculate**: the recommended size and the size table.' },
-    { t: 'In **Erosional Velocity & Sand Quick Check** enter the line and select **Check**. Read the verdict ②.', shot: 'ero' },
-  ],
-  inputs: [
-    { label: 'Fluid Type', id: 'pp_fluid' }, { label: 'Operating Pressure', id: 'pp_p' }, { label: 'Line Length', id: 'pp_l' },
-    { label: 'Liquid Rate', id: 'pp_ql' }, { label: 'Gas Rate', id: 'pp_qg' },
-    { label: 'Gravity', text: 'Liquid: °API above 10 or SG up to 3. Gas: gas SG.' },
-    { label: 'Temperature', id: 'pp_t', text: 'Gas only. Blank: {{80|temperature}} is assumed and named. A hot line needs a larger size.' },
-    { label: 'Z-factor', id: 'pp_z', text: 'Gas only. Blank: worked out from gravity, pressure and temperature (Sutton + DAK); 0.900 when the temperature is blank too.' },
-    { label: 'Gas Max ΔP', id: 'pp_dpmax', def: '10 %' },
-    { label: 'Service', id: 'ev_svc' },
-    { label: 'Solids', id: 'ev_sol', text: 'C-factor 100 / 125 solids-free, 70 / 100 with sand.' },
-    { label: 'C-factor override', id: 'ev_c', text: 'Blank uses the table.' },
-    { label: 'Operating Pressure', id: 'ev_p' }, { label: 'Temperature', id: 'ev_t' }, { label: 'Liquid Rate', id: 'ev_ql' },
-    { label: 'Gas–Liquid Ratio', id: 'ev_glr' }, { label: 'Liquid SG', id: 'ev_sl' }, { label: 'Gas SG', id: 'ev_sg' }, { label: 'Gas Z-factor', id: 'ev_z' },
-    { label: 'Pipe ID', id: 'ev_id' }, { label: 'Sand rate', id: 'ev_sand', text: 'Blank: no sand screen.' },
-    { label: 'Sand particle size', id: 'ev_dp' }, { label: 'Bend radius R/D', id: 'ev_rd' },
-  ],
-  outputs: [
-    { label: 'Recommended', text: 'Smallest size inside the band and limits.' },
-    { label: 'Ve, Vm, Minimum ID for Ve', text: 'Ve = C ÷ √ρm; Vm as % of Ve.' },
-  ],
-  verdicts: [
-    { mark: '✓', match: 'below the erosional', text: 'Below the erosional velocity.' },
-    { mark: '✗', match: 'exceeds the erosional', text: 'Use at least the pipe ID shown.' },
-    { mark: '✓', match: 'erosion is within', text: 'Sand erosion within the allowance.' },
-    { mark: '⚠', match: 'erosion exceeds', text: 'Reduce velocity, add sand control; check on [[pipelife]].' },
-  ],
-  verdictCases: [{ calc: 'calcPipeErosion', set: {} }, { calc: 'calcPipeErosion', set: { ev_sand: '5', ev_sol: 'sand' } }, { calc: 'calcPipeErosion', set: { ev_sand: '200', ev_sol: 'sand' } }],
-  example: { title: 'The erosion check defaults',
-    setup: ['{{500|pressureG}}, {{100|temperature}}, {{5000|liquidRate}}, GLR {{1000|gor}}, ID {{3.826|lengthSmall}}, solids-free.'],
-    result: ['ρm {{10.564|density|3}}, Ve {{30.8|velocity|1}}, Vm {{24.1|velocity|1}}: ✓.', 'Minimum ID {{3.386|lengthSmall|3}}.'],
-    check: { kind: 'compute', fn: 'WTS_pipeErosion_compute', tol: 0.002,
-      input: { svc: 'cont', sol: 'free', c: '', p: 500, t: 100, ql: 5000, glr: 1000, sl: 0.85, sg: 0.7, z: 0.9, id: 3.826, sand: '', dp: 250, rd: 1.5 },
-      expect: { C: 100, rho: 10.564, Ve: 30.767, Vm: 24.095, dMin: 3.3859, velOk: true } } },
-  tips: ['For a sand line, set **Solids** to Sand expected even with no sand rate.'],
-  pitfalls: ['The size table uses Sch 40 bores.'],
-  refs: [{ std: 'API RP 14E', note: 'erosional velocity, line sizing' }],
-  related: ['flowline', 'pipelife', 'wts'],
-  shots: [
-    { id: 'view', view: 'both', alt: 'Pipe Size Estimation page', caption: 'The page as it opens', callouts: [{ sel: '#pp_fluid', n: 1 }] },
-    { id: 'ero', view: 'desktop', target: '#ev_res', alt: 'Erosional Velocity Check box with the verdict', caption: 'Erosion check', callouts: [{ sel: '#ev_res .rbox', n: 2 }], setup: [{ click: '#pgBody button[onclick="calcPipeErosion()"]' }] },
-  ],
 },
 
 } };
@@ -17042,11 +17187,17 @@ pipesz: {
         var x = c && u ? u.format(+v, c) : { value: +v, label: '' }, f = K() ? K().fmt(x.value) : String(x.value); return f + (x.label ? ' ' + x.label : '');
     }
     function stored(id) { var e = $(id), v = ''; canon(function () { v = e ? String(e.value) : ''; }); return v; }
+    // the name of a field in the box of values: what the page says (data-take), in a table its row and its column ("Choke manifold to heater: pipe OD"), else its label
+    function called(e, l) {
+        var t = e && e.getAttribute('data-take'), td = e && !l && e.closest('td'), r = td && td.closest('tr'), i, a, b; if (t) return t; if (!r) return l ? words(l).replace(/\s*\([^()]*(?:\([^()]*\)[^()]*)*\)\s*$/, '') : nameOf(e);
+        i = r.querySelector('input[type=text]'); a = i ? String(i.value).trim() : words(r.cells[0]); b = nameOf(e); if (!a || a === '–') a = 'Row ' + ([].indexOf.call(r.parentNode.children, r) + 1); return a + ': ' + (/^[A-Z][a-z]/.test(b) ? b.charAt(0).toLowerCase() + b.slice(1) : b);
+    }
     function row(id, v) {
         var e = $(id), l = e && e.closest('.fg-item') && e.closest('.fg-item').querySelector('label'), isList = e && e.tagName === 'SELECT'; if (!isList && v != null && isFinite(+v) && v !== '') v = Number((+v).toPrecision(7)); else if (!isList) v = null;
-        return { id: id, label: l ? words(l).replace(/\s*\([^()]*(?:\([^()]*\)[^()]*)*\)\s*$/, '') : nameOf(e), now: textOf(id, stored(id)), next: v == null ? '' : textOf(id, v), value: e && v != null ? v : null };
+        return { id: id, label: called(e, l), now: textOf(id, stored(id)), next: v == null ? '' : textOf(id, v), value: e && v != null ? v : null };
     }
-    function rowsOf(map, get) { return Object.keys(map).map(function (id) { var m = map[id], v; try { v = typeof m === 'function' ? m(get) : get[m]; } catch (e) { v = null; } return $(id) ? row(id, v) : null; }).filter(Boolean); }
+    function rowsOf(map, get) { return Object.keys(map).map(function (id) { var m = map[id], v; try { v = typeof m === 'function' ? m(get) : get[m]; } catch (e) { v = null; } return $(id) ? row(id, v) : null; }).filter(something); }
+    function something(r) { return !!r && !(r.value == null && r.now === ''); }      // nothing here and nothing there: no line in the box
     // two sources many pages share, in Field units (rates in STB/d, MMSCFD and Mscf/d; pressures psig; °F)
     var SHARED = {
         sim: { label: 'Well Test Simulator', hint: 'steady results', why: 'Open the simulator once: it has no result yet',
@@ -17056,7 +17207,7 @@ pipesz: {
         sheet: { label: 'Test Data Sheet', hint: 'last period', why: 'The Test Data Sheet has no period with rates',
             get: function () { var T = G.WTS_testlog, r = null, l = []; try { r = T && T.periods ? T.periods() : null; } catch (e) { r = null; } l = r && r.periods ? r.periods : r || []; var p = list(l).filter(function (x) { return x && x.rates && (x.rates.oil_stbd != null || x.rates.gas_mscfd != null); }).pop(); if (!p) return null;
                 var q = p.rates, a = p.sepAtSample || {}, m = {}, S = G.WTS_testlog_page, R = []; try { R = S && S.state ? S.state().rows : []; } catch (e) { R = []; } (p.rows || []).forEach(function (i) { var x = R[i]; if (x) ['whp_psig', 'wht_F', 'sep_psig', 'sep_F', 'dsc_psig'].forEach(function (k) { if (x[k] != null && x[k] !== '' && isFinite(+x[k])) m[k] = +x[k]; }); });
-                return { name: p.id, gas: q.gas_mscfd == null ? null : q.gas_mscfd / 1000, gasM: q.gas_mscfd, oil: q.oil_stbd, water: q.water_bwpd, psep: a.sep_psig != null ? a.sep_psig : m.sep_psig, tsep: a.sep_F != null ? a.sep_F : m.sep_F, whp: m.whp_psig, wht: m.wht_F }; } }
+                return { name: p.id, gas: q.gas_mscfd == null ? null : q.gas_mscfd / 1000, gasM: q.gas_mscfd, oil: q.oil_stbd, water: q.water_bwpd, psep: a.sep_psig != null ? a.sep_psig : m.sep_psig, tsep: a.sep_F != null ? a.sep_F : m.sep_F, whp: m.whp_psig, wht: m.wht_F, p2: m.dsc_psig }; } }
     };
     function sources(route, take) {                   // take: {sim: {field: value name}, sheet: {…}, other: {label, hint, why, get, map, done}}
         var T = G.WTS_takeFrom; if (!T || !take || take === true) return;
@@ -17074,7 +17225,7 @@ pipesz: {
         return { label: s.label, hint: s.hint, why: w || null, run: function () {
             var v = {}; Object.keys(s.map).forEach(function (id) { var m = s.map[id]; v[id] = typeof m === 'function' ? m(F) : $(m.slice(1)) && $(m.slice(1)).value !== '' ? stored(m.slice(1)) : null; });
             if (typeof G.WTS_nav !== 'function') return; G.WTS_nav(s.to); if (s.open) s.open();
-            UI().take({ title: 'From ' + F.title, from: F.title, rows: Object.keys(v).filter(function (id) { return $(id); }).map(function (id) { return row(id, v[id]); }), done: s.done });
+            UI().take({ title: 'From ' + F.title, from: F.title, rows: Object.keys(v).filter(function (id) { return $(id); }).map(function (id) { return row(id, v[id]); }).filter(something), done: s.done });
         } };
     }
 
@@ -17629,6 +17780,49 @@ pipesz: {
 })();
 
 // ─── END 48-calc-perfkit ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-rowtable ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════════════
+// WTS — Round-9 helper module (no page): WTS_rowTable — the look of pages whose table of fields takes the full width (release 6.6, docs/UI-PLAN.md 5.2):
+// Line Heat Loss, Hydrate Management, Pipe Service Life. A style sheet, scoped to two classes, and names for the search box; nothing in here calculates or listens.
+//   .rt-page   on the root of a frame of WTS_pageKit: the empty left side takes no room, so what stands "over the results" has the whole width
+//   names()    gives the fields of such a table a name for the search box, a screen reader and the box of taken values
+//   titles()   a list whose text does not fit, and a short name, say their whole text as title
+//   .rt        on a table with fields: numbers on one line, a dead field pale; on the phone one compact card per row, three values abreast
+// ════════════════════════════════════════════════════════════════════
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis, D = G.document || null, P = '.main[data-w=s] table.rt.wts-stack ';
+    var CSS = '.wts-take-r>span{line-height:1.2;padding:3px 0}.rt-page .wts-io{--wts-in:0px;gap:0}.rt-page .wts-in{min-height:4px;flex:0 0 0px}.main[data-w=s] .rt-page .wts-in{flex:1 1 100%}' +
+        '.rt-page .pgk-say{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px}.rt-page .pgk-say>.wts-b{height:26px;min-height:0}.rt-page .pgk-say>.wts-fold{margin:0}.pgk table.rt tr.wts-row-off{display:none!important}' +
+        '.pgk table.rt :is(input,select).input-err{border-color:var(--red);background:rgba(248,81,73,.06)}' +
+        // a cell that belongs to the other tab (data-wts-pane): out of the table, still there for report, autosave and search
+        '.pgk table.rt tr{position:relative}.pgk table.rt tr>:is(td,th).wts-pane-off{position:absolute!important;width:0!important;height:0!important;min-width:0!important;padding:0!important;border:0!important;overflow:hidden!important}' +
+        '.pgk .dtable.rt-n td:not(:first-child){white-space:nowrap}' +
+        '.main[data-w=s] .rt-page .wts-ans>:first-child:nth-last-child(odd){grid-column:1/-1}' + P + 'tr:not(.wts-stack-head){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 8px;padding:7px 10px 9px;margin:0 0 8px}' + P + 'tr>td{display:block;height:auto;padding:0;border:0;text-align:left}' + P + 'tr>td:empty{display:none}' + P + 'td.pgk-name,' + P + 'td.rt-1{grid-column:1/-1}' + P + 'td.rt-2{grid-column:span 2}' + P + 'td.wts-stack-title.rt-no{display:none}' +
+        P + 'td[data-label]::before{display:block;max-width:none;padding:0;text-transform:none;letter-spacing:0;font-size:11px;line-height:14px;font-weight:400;color:var(--text2)}' + P + 'td>:is(select,input){width:100%!important;max-width:100%}' +
+        '@media (pointer:coarse){.rt-page .pgk-say>.wts-b{height:36px}}';
+    function css() { if (!D || !D.head || !D.createElement || D.getElementById('wts_rowtable_css')) return; var s = D.createElement('style'); s.id = 'wts_rowtable_css'; s.textContent = CSS; D.head.appendChild(s); }
+    // the fields of a table by name in the search box (Ctrl+K): "Design P · Choke → Heater"; called while the columns stand under their own headings
+    function names(t, rowName) {
+        var h = t && t.rows && t.rows[0]; if (!h) return; var head = function (c) { var x = c && c.firstChild ? (c.firstChild.nodeType === 3 ? c.firstChild.nodeValue : c.firstChild.textContent) : ''; return String(x || '').replace(/\s*\(.*$/, '').replace(/\s+/g, ' ').trim(); };
+        [].forEach.call(t.querySelectorAll('tbody tr'), function (r, i) { [].forEach.call(r.cells, function (c, k) { var e = c.querySelector('input,select'), n = head(h.cells[k]); if (!e || !n) return; e.setAttribute('data-find', n + ' · ' + rowName(r, i)); if (/^input$/i.test(e.tagName) && e.type === 'text') return; e.setAttribute('aria-label', rowName(r, i) + ', ' + n); }); });
+    }
+    // after a drawing. The name without its unit: the unit stands behind the field and may change
+    function titles(root) {
+        if (!root || !root.querySelectorAll) return; var bare = function (x) { return String(x.textContent || '').replace(/\s+/g, ' ').trim().replace(/\s*\((?:[^()]|\([^()]*\))*\)\s*$/, ''); };
+        [].forEach.call(root.querySelectorAll('select'), function (s) { var o = s.options[s.selectedIndex], t = o ? String(o.textContent).trim() : ''; if (t.length > 12) { s.title = t; s.__whole = t; } else if (s.__whole) { s.removeAttribute('title'); s.__whole = ''; } });
+        // a title is no name: a field whose label is not tied to it keeps the name of that label for a screen reader (50-a11y.js takes a title for the name)
+        [].forEach.call(root.querySelectorAll('.fg-item :is(input,select)[title]'), function (e) { if (e.getAttribute('aria-label') && !e.hasAttribute('data-a11y-auto')) return; var l = e.closest('.fg-item').querySelector('label'); if (l && !l.htmlFor && !l.contains(e)) { e.setAttribute('aria-label', String(l.textContent).replace(/\s+/g, ' ').trim()); e.removeAttribute('data-a11y-auto'); } });
+        [].forEach.call(root.querySelectorAll('label[data-short]'), function (l) { var t = bare(l); if (t && t !== l.title) l.title = t; });
+    }
+    G.WTS_rowTable = { css: css, names: names, titles: titles };
+})();
+
+// ─── END 48-calc-rowtable ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -40332,9 +40526,11 @@ pipesz: {
             si: d.si, basis: basis, pGasColumn: pg, pTubShut: pts, pumpFlow: pumpFlow, pumpShut: pumpSi, governing: pumpSi >= pumpFlow ? 'shutin' : 'flowing', pump: Math.max(pumpFlow, pumpSi), pumpPeak: Math.max(pumpFlow, pumpSi) + frPk.dp - fr.dp,
             pBack: back, holdNeed: need, verdicts: vs, warnings: wn };
     }
+    // a name inside a sentence: small first letters, but MEG and DEG stay
+    function _low1w(s) { return String(s).split(' ').map(function (w) { return /[A-Z].*[A-Z]/.test(w) ? w : w.toLowerCase(); }).join(' '); }
     var BACKFLOW = 'Backflow: block valve, two check valves in series and a bleed at the tie-in. Size the tank vent for gas blow-by or fit a low-discharge-pressure trip; the pump PSV does not protect the tank.';
     function _thermalV(name, dPdT) {
-        return _V('warn', 'thermal', 'Thermal relief on any blockable liquid-full section, or a lock-open procedure: blocked-in ' + String(name).toLowerCase() + ' rises about ' + F.psiF(dPdT) + '.');
+        return _V('warn', 'thermal', 'Thermal relief on any blockable liquid-full section, or a lock-open procedure: blocked-in ' + _low1w(name) + ' rises about ' + F.psiF(dPdT) + '.');
     }
 
     // ── Drive gas (plan §4.12.3) ─────────────────────────────────────
@@ -40734,7 +40930,7 @@ pipesz: {
             var ph = L.bases[u.basis] ? L.bases[u.basis].phase : null, phOk = true;
             if (ph === 'oil') phOk = pt.phases.oil; else if (ph === 'water') phOk = pt.phases.water; else if (ph === 'liquid') phOk = pt.phases.oil || pt.phases.water;
             else if (ph === 'gas') phOk = pt.phases.gas; else if (ph === 'thi') phOk = pt.phases.water || pt.phases.gas;
-            if (!phOk) lv.push(_V('bad', 'phase', 'No ' + (ph === 'liquid' ? 'liquid' : ph) + ' phase at the ' + pt.short.toLowerCase() + ': this dose basis does not apply here.'));
+            if (!phOk) lv.push(_V('bad', 'phase', 'No ' + (ph === 'thi' ? 'water or gas' : ph) + ' phase at the ' + pt.short.toLowerCase() + ': this dose basis does not apply here.'));
             r.verdicts.forEach(function (x) { lv.push(x); });
             // Oxidiser rules (§3.2 rule 9)
             if (c.oxidiser) {
@@ -40827,7 +41023,7 @@ pipesz: {
             var prot = cover.filter(function (t) { return !t.protectWhy; });
             if (!prot.length && cover.length) hv.push(_V(nd.status === 'bad' ? 'bad' : 'warn', 'node_unprotected', nd.label + ' is not protected: ' + cover.map(function (t) { return t.protectWhy; }).join('; ') + '.'));
             else if (prot.length) hv.push(_V('ok', 'node_protected', nd.label + ' is protected by line ' + prot.map(function (t) { return t.n; }).join(', ') + ' (' + prot[0].chemShort + ', margin ' + F.dt(S.margin.used) + ').'));
-            else if (nd.status === 'bad') hv.push(_V('bad', 'node_risk', 'Hydrate risk at ' + nd.label.toLowerCase() + ': ' + F.t(nd.t_F) + ' is ' + F.dt(nd.sub) + ' below the hydrate temperature ' + F.t(nd.thyd) + ' (margin ' + F.dt(S.margin.used) + '). Inject upstream of ' + nd.label.toLowerCase() + '.'));
+            else if (nd.status === 'bad') hv.push(_V('bad', 'node_risk', 'Hydrate risk at ' + nd.label.toLowerCase() + ': ' + F.t(nd.t_F) + ' is ' + F.dt(nd.sub) + ' below the hydrate temperature ' + F.t(nd.thyd) + ' (margin ' + F.dt(S.margin.used) + '). Inject upstream of ' + nd.label.toLowerCase().replace(/^(?:start-up: )?downstream of choke/, 'the choke') + '.'));
             else hv.push(_V('warn', 'node_margin', nd.label + ' is within the ' + F.dt(S.margin.used) + ' hydrate margin (' + F.t(nd.t_F) + ' against ' + F.t(nd.thyd) + ').'));
         });
         if (!S.margin.refused) [S.shutin, S.startup].forEach(function (nd) {
@@ -41385,9 +41581,9 @@ pipesz: {
             });
             // while no downhole field is filled the empty select is no row of the report, as in release 6.0 (review of 6.1, C60-2)
             var si = _wrapOf('cj_dhsi_' + n); if (si && si.classList) si.classList.toggle('rp-skip', DHK.every(function (k) { return _sv('cj_' + k + '_' + n).trim() === ''; }));
-            _show(_pgById('cj_advbox_' + n), _checked('cj_adv_' + n));
+            _show(_pgById('cj_advbox_' + n), _checked('cj_adv_' + n)); if (KIT) _tileShow(n, n <= nl);
             var dl = _pgById('cj_dose_' + n), lab = dl && dl.closest ? dl.closest('.fg-item').querySelector('label') : null;
-            if (lab) lab.innerHTML = _labText(_doseLabel(_sv('cj_basis_' + n)));   // the unit keeps its own letters (_labText)
+            if (lab) { lab.innerHTML = _labText(_doseLabel(_sv('cj_basis_' + n))); if (KIT || lab.hasAttribute('data-short')) _doseShort(n, lab); }   // the unit keeps its own letters (_labText)
         }
         // calibration: air pressure for an air-driven line, else SPM / % speed / % stroke
         var cl = parseInt(_sv('cj_cal_line'), 10) || 1, P = L.pump(_sv('cj_pump_' + cl)), air = !!(P && P.kind === 'airliquid');
@@ -41753,18 +41949,23 @@ pipesz: {
         if (ln.rate.gal_MMscf != null && ln.rate.gal_d > 0) h += _rrow('Per gas volume', _qv(ln.rate.gal_MMscf, 'doseGasVol', 3, 'gal/MMscf', 1));
         return h;
     }
+    // 6.6: the parts of a line box say on which tab they stand; without the frame they are plain boxes
+    function _sec(p, c) { return '<div class="cj-sec' + (c ? ' ' + c : '') + '" data-wts-pane="' + p + '">'; }
+    function _next(p, c) { return '</div>' + _sec(p, c); }
     function _lineBox(r, ln) {
         var h = '<div class="rbox" id="cj_rb_line_' + ln.n + '"><div class="rbox-title">' + _esc('Line ' + ln.n + ' — ' + _lineName(ln)) + '</div>';
+        h += _sec('lines');
         h += _subh('Rate');
         h += _rrow('Chemical rate', _rateTxt(ln.rate, ln.zeroText));
         if (ln.rate.gal_d > 0) h += _rrow('Peak / start-up rate (× ' + _nf(ln.peakF, 2, 1) + ')', _rq(ln.peak_gal_d));
         h += _doseRows(ln);
-        h += _subh('Pump setting') + _pumpRows(ln, r);
-        h += _optionsTable(ln);
-        h += _subh('Discharge pressure') + _pressureRows(ln);
+        h += _next('lines') + _subh('Pump setting') + _pumpRows(ln, r);
+        h += _next('pump', 'is-wide') + _optionsTable(ln);
+        h += _next('lines pump') + _subh('Discharge pressure') + _pressureRows(ln);
         var fr = _fieldRows(ln), sr = _supplyRows(ln);
-        if (fr) h += _subh('Field check') + fr;
-        if (sr) h += _subh('Supply') + sr;
+        if (fr) h += _next('pump') + _subh('Field check') + fr;
+        if (sr) h += _next('lines') + _subh('Supply') + sr;
+        h += _next('lines');
         var c = _lib().find(ln.chem), ps = ln.pump, ip = ln.pressure;
         var echo = ['peak × ' + _nf(ln.peakF, 2, 1)];
         if (ps.kind === 'plunger') echo.push('ηv ' + _nf(ps.eta, 2, 2));
@@ -41773,8 +41974,8 @@ pipesz: {
         var mv = r.input.lines[ln.n - 1].mawp, mawpIn = mv !== '' && mv != null && _fin(Number(mv));
         echo.push(mawpIn ? 'MAWP ' + _qv(Number(mv), 'pressureG', 0, 'psig') : 'MAWP = pump rating');
         h += _rrow('Line settings', echo.join(' · '), true);
-        if (c && c.cautions) h += _rrow('Chemical cautions', c.cautions, true);
-        var seen = {};
+        if (c && c.cautions) h += _next('lines', 'is-wide') + _rrow('Chemical cautions', c.cautions, true);
+        h += '</div>'; var seen = {};
         ln.verdicts.forEach(function (v) { if (!seen[v.text]) { seen[v.text] = 1; h += _vdiv(v); } });
         (ip.warnings || []).forEach(function (w) { if (!seen[w]) { seen[w] = 1; h += _vdiv({ level: 'warn', text: w }); } });
         return h + '</div>';
@@ -41870,7 +42071,7 @@ pipesz: {
         r.lines.forEach(function (ln) { var nd = at[ln.point]; if (nd) inj.push({ x: X(nd.t_F), y: Y(nd.p_psig) }); });
         if (inj.length) ds.push({ label: 'Injection points', color: '#f0883e', points: true, width: 0.001, data: _pts(inj) });
         try {
-            draw(cv, ds, { xLabel: 'Temperature (' + _ul('temperature', '°F') + ')', yLabel: 'Pressure (' + _ul('pressureG', 'psig') + ')', yMin: 0, xDec: 0, yDec: 0 });
+            _sized(cv, function (c) { draw(c, ds, { xLabel: 'Temperature (' + _ul('temperature', '°F') + ')', yLabel: 'Pressure (' + _ul('pressureG', 'psig') + ')', yMin: 0, xDec: 0, yDec: 0 }); });
         } catch (e) { /* chart is cosmetic */ }
     }
     function _drawPump(r) {
@@ -41928,8 +42129,125 @@ pipesz: {
         if (_fin(x85) && yTop > 0) ds.push({ label: _nf(r.basis.bandA, 0) + ' % limit', color: '#f85149', points: false, width: 1, dash: [2, 3], data: _pts([{ x: x85, y: 0 }, { x: x85, y: yTop }]) });
         if (op && _fin(op.x) && _fin(op.y)) ds.push({ label: 'Operating point', color: '#e6edf3', points: true, width: 0.001, data: [op] });
         try {
-            draw(cv, ds, { xLabel: xl, yLabel: 'Rate (' + (_isM() ? 'L/h' : 'gal/d') + ')', xMin: 0, yMin: 0, xDec: 0, yDec: _isM() ? 1 : 0 });
+            _sized(cv, function (c) { draw(c, ds, { xLabel: xl, yLabel: 'Rate (' + (_isM() ? 'L/h' : 'gal/d') + ')', xMin: 0, yMin: 0, xDec: 0, yDec: _isM() ? 1 : 0 }); });
         } catch (e) { /* chart is cosmetic */ }
+    }
+
+    // ── The form of the page (6.6: WTS_pageKit, docs/UI-PLAN.md 5.2): five tabs, the driving values and one tile per line on top. The tiles are a second list
+    // of tabs: a press picks the line that Lines and Pump show. Markup, ids, labels and the order of the report stay as they are drawn above.
+    var KIT = null, LINES = null, LAST = null;
+    function _sized(cv, fn) { if (G.WTS_pageKit && G.WTS_pageKit.chart) G.WTS_pageKit.chart(cv, fn); else fn(cv); }
+    var CJ_CSS = '#cj_root.pgk .cj-chip,#cj_root.pgk .cj-chartsel{display:none}#cj_root.pgk .cj-lab{margin:0;min-width:0;gap:2px}#cj_root.pgk .cj-lab label{font-size:12px;line-height:13px;text-transform:none;letter-spacing:0;font-weight:400;color:var(--text2);margin:0}#cj_root.pgk .cj-lab label[data-short]{font-size:0;line-height:0}#cj_root.pgk .cj-lab label[data-short]::before{content:attr(data-short);font-size:12px;line-height:13px}#cj_root.pgk .cj-info{margin:-5px 0}' +
+        '#cj_root.pgk .cj-tog{margin-top:8px}#cj_root.pgk .cj-adv{margin-top:6px;padding-top:6px}#cj_root.pgk .cj-sub{margin:4px 0 1px;text-transform:none;letter-spacing:0;color:var(--accent)}#cj_root.pgk .cj-tw{margin:4px 0}#cj_root.pgk .cj-tw .dtable{min-width:0}#cj_root.pgk .chart-wrap canvas{max-width:none;margin:0}#cj_root.pgk .rrow{align-items:baseline}#cj_root.pgk .rrow .rl{flex:0 1 auto;min-width:36%}#cj_root.pgk .cj-hint{margin-top:6px}' +
+        // a value that is a sentence reads like text; a list with long texts stands under its name
+        '#cj_root.pgk .rrow .rv.cj-t{color:var(--text);font-weight:400;text-align:left;flex:1 1 56%}#cj_root.pgk .rrow:has(.cj-t) .rl{flex:0 0 40%;min-width:0}#cj_root.pgk .wts-line>.cj-stack{grid-template-columns:minmax(0,1fr);row-gap:1px;padding:3px 0 2px}#cj_root.pgk .wts-line>.cj-stack>:is(select,.cj-lab,label){grid-column:1/-1}#cj_root.pgk .cj-stack>select{padding-right:0;letter-spacing:-.1px}#cj_root.pgk .cj-stack .cj-info{margin:-4px 0 0}#cj_root.pgk #cj_rb_summary .dtable :is(td,th){padding-left:5px;padding-right:5px}@media (max-height:760px){#cj_root.cj-t-stream .fg.wts-line{gap:1px 16px}#cj_root.cj-t-stream .wts-line>.cj-stack{padding-top:1px}}' +
+        '.cj-tiles{display:flex;gap:6px;margin:6px 0 0;padding:0;border:0;background:none;overflow-x:auto}.cj-tiles>.wts-tab{flex:1 1 0;min-width:156px;max-width:420px;height:auto;min-height:42px;display:block;text-align:left;padding:4px 10px;border:1px solid var(--border);border-left-width:3px;border-radius:6px;background:var(--bg2);color:var(--text);line-height:1.25}.cj-tiles>.wts-tab[aria-selected=true]{border-color:var(--accent);background:var(--bg2);color:var(--text)}.cj-tiles>.is-ok{border-left-color:var(--green)}.cj-tiles>.is-warn{border-left-color:var(--yellow)}.cj-tiles>.is-bad{border-left-color:var(--red)}.cj-tiles>[hidden]{display:none}.cj-tiles small{display:block;font-size:11px;font-weight:400;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cj-tiles b{display:block;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cj-tiles .is-bad b{color:var(--red)}' +
+        '.cj-t-stream .wts-io{--wts-in:100%!important}.cj-t-stream .wts-in{columns:3 290px;column-gap:10px}#cj_root.pgk .wts-tabs{position:relative}#cj_root.pgk .wts-line>.fg-item>.cj-lab{grid-column:1}.cj-t-stream .wts-in>.card{break-inside:avoid}.cj-t-hydrate .wts-io{--wts-in:0px;gap:0}.cj-t-hydrate .wts-in{min-height:4px;flex:0 0 0px}.main[data-w=s] .cj-t-hydrate .wts-in{flex:1 1 100%}.cj-t-hydrate .wts-out,.cj-t-pump .wts-out{display:flex;flex-wrap:wrap;gap:0 10px;align-content:flex-start}.cj-t-hydrate .wts-out>*,.cj-t-pump .wts-out>*{flex:1 1 100%;min-width:0}.cj-t-hydrate .wts-out>#cj_res{flex:5 1 540px}.cj-t-hydrate .wts-out>#cj_charts{flex:3 1 330px}' +
+        '#cj_root.pgk #cj_charts{padding:0;border:0;background:none;margin:0}.cj-t-lines .cj-line-b{columns:2 290px;column-gap:18px}.cj-line-b>.rbox-title{column-span:all}.cj-t-pump .cj-line-b{display:flex;flex-wrap:wrap;gap:0 18px}.cj-t-pump .cj-line-b>*{flex:1 1 280px;min-width:0}.cj-t-pump .cj-line-b>:is(.rbox-title,.is-wide,.wts-pane-off){flex:1 1 100%}.cj-line-b>.cj-sec.is-wide{column-span:all}.cj-line-b .rrow{break-inside:avoid}.cj-line-b .cj-subh,.cj-line-b .cj-sub{break-after:avoid}.main[data-w=s] .cj-tiles{margin-bottom:9px}.cj-t-summary #cj_rb_basis{columns:2 300px;column-gap:18px}#cj_rb_basis>.rbox-title{column-span:all}#cj_rb_basis>.rrow{break-inside:avoid;max-width:none}.cj-t-hydrate #cj_rb_spread{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:0 18px;align-items:start}.cj-t-hydrate #cj_rb_spread>:not(.rrow){grid-column:1/-1;min-width:0}' +
+        '@media (pointer:coarse){#cj_root.pgk .cj-tog{min-height:26px;margin-top:2px}#cj_root.pgk .cj-tog input{width:20px;height:20px}#cj_root.pgk .cj-info,#cj_root.pgk .cj-info-chip{min-height:36px}.cj-tiles>.wts-tab{min-height:44px}}';
+    // where the lines of the result stand: those of a line under its own key, so only the picked line speaks
+    function _places(res, r) {
+        if (!KIT) return;
+        r.lines.forEach(function (ln) { var b = _pgById('cj_rb_line_' + ln.n); b.setAttribute('data-cj-line', ln.n); b.classList.add('cj-line-b'); _each(b.querySelectorAll('.cj-v'), function (d) { d.__tab = 'line' + ln.n; }); });
+        _each(res.children, function (d, k) { if (d.className === 'cj-v') d.__tab = k ? 'lines' : 'summary'; });      // the headline of the page, then what holds for all lines
+    }
+    function _tileShow(n, on) { var b = _pgById('cj_tile_' + n); if (!b) return; b.hidden = !on; if (LINES && !on && LINES.id() === String(n)) LINES.open('1'); }
+    // why a line needs nothing, from the stream its dose counts on
+    function _noFlow(n) {
+        var B = _lib().bases[_sv('cj_basis_' + n)] || {}, q = function (id) { return Number(_sv(id)) > 0; }, no = { oil: q('cj_qo') ? '' : 'no oil rate', water: q('cj_qw') ? '' : 'no water rate', gas: q('cj_qg') ? '' : 'no gas rate', h2s: q('cj_h2s') ? '' : 'no H2S', thi: 'no inhibitor needed', liquid: q('cj_qo') || q('cj_qw') ? '' : 'no liquid rate' }[B.phase];
+        return no || 'nothing to treat';
+    }
+    function _tiles(r) {
+        if (!KIT || !LINES) return; var nl = Math.max(1, Math.min(NLINES, parseInt(_sv('cj_nlines'), 10) || 1)), L = _lib();
+        for (var n = 1; n <= NLINES; n++) {
+            var b = _pgById('cj_tile_' + n), ln = r && r.lines[n - 1], c = L.find(_sv('cj_chem_' + n)), p = L.points.filter(function (x) { return x.key === _sv('cj_pt_' + n); })[0], lv = ln && !(ln.level === 'ok' && !(ln.rate.gal_d > 0)) ? ln.level : null, sym = lv ? SYM[lv] + ' ' : '';
+            var rate = ln ? (ln.rate.gal_d > 0 ? _rq(ln.rate.gal_d) : _cap1(ln.zeroText || 'no flow: ' + _noFlow(n))) : '—', set = ln && ln.rate.gal_d > 0 && ln.setting ? ' · ' + ln.setting : '', name = n + ' · ' + (c ? c.short : '') + (p ? ' · ' + p.short : ''), small = nl > 3 ? n + ' · ' + (c ? c.short : '') : name;
+            b.className = 'wts-tab' + (lv ? ' is-' + lv : ''); b.innerHTML = '<small>' + sym + _esc(small) + '</small><b>' + _esc(rate + (nl <= 3 ? set : '')) + '</b>'; b.title = 'Line ' + name + ': ' + rate + set; b.setAttribute('aria-label', 'Line ' + name + ', ' + rate + set + (lv === 'bad' ? ', not right' : lv === 'warn' ? ', needs a look' : ''));
+        }
+        LINES.refresh(); KIT.after();
+    }
+    // after every drawing: what the picked line has to say, and the marks on the tabs
+    function _dressed(F) {
+        if (G.WTS_rowTable) G.WTS_rowTable.titles(F.root);
+        var by = F.saysBy || {}, n = LINES ? LINES.id() : '1', l = by['line' + n] || [], one = function (x) { return '<div class="pgk-l" style="color:' + x.c + '">' + x.h + '</div>'; }, look = l.filter(function (x) { return x.st === 'bad'; }).concat(l.filter(function (x) { return x.st === 'warn'; })), ok = l.filter(function (x) { return x.st === 'ok'; }), s = _pgById('cj_line_say');
+        if (s) { var h = look.map(one).join('') + (ok.length ? '<section class="wts-fold"><button type="button" class="wts-fold-b"><span class="wts-fold-t">✓ ' + ok.length + (ok.length === 1 ? ' check passed' : ' checks passed') + '</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' + ok.map(one).join('') + '</div></section>' : ''); if (s.__h !== h) { s.__h = h; s.innerHTML = h; var f = s.querySelector('.wts-fold'); if (f) G.WTS_ui.fold(f, { key: 'pgk_checks' }); } }
+        F.count = { bad: 0, warn: 0, ok: 0 }; l.forEach(function (x) { F.count[x.st]++; });      // the mark in sight on the phone is the one of the picked line
+        if (F.panes) { var w = null; for (var k = 1; k <= NLINES; k++) (by['line' + k] || []).concat(k === 1 ? by.lines || [] : []).forEach(function (x) { if (x.st === 'bad') w = 'bad'; else if (x.st === 'warn' && !w && !/Planning estimate/.test(x.h)) w = 'warn'; }); F.panes.mark('lines', w); if (w === 'bad') F.panes.mark('pump', 'bad'); }
+        _each(F.root.querySelectorAll('.input-err'), function (e) { if (F.panes && F.panes.paneOf(e)) F.panes.mark(F.panes.paneOf(e), 'bad'); });
+    }
+    function _pick(n) {                                     // the pump chart follows the line
+        var c = _pgById('cj_chart_line'); if (c && c.value !== n) c.value = n; if (LAST) { _drawPump(LAST); } if (KIT) KIT.after();
+    }
+    function _count(k) { var n = parseInt(_sv('cj_nlines'), 10) || 1; if (n + k < 1 || n + k > NLINES) return; G.WTS_perfkit.change(k > 0 ? 'Line ' + (n + 1) + ' added' : 'Line ' + n + ' taken out', { cj_nlines: String(n + k) }, ''); if (k > 0) { LINES.open(String(n + 1)); KIT.tab('lines'); } }
+    // The dose says what it is for the chosen basis: name, unit behind the field, and what an empty field means
+    function _doseShort(n, lab) {
+        var b = _sv('cj_basis_' + n), e = _pgById('cj_dose_' + n), B = _lib().bases[b] || {}, u = e.nextElementSibling;
+        lab.setAttribute('data-short', { wt_water: 'Rich wt %', gal_lb_h2s: 'Product per lb H2S', l_kg_h2s: 'Product per kg H2S', batch_gal: 'Batch volume' }[b] || 'Dose');
+        e.placeholder = { wt_water: 'from design', gal_lb_h2s: 'from design', l_kg_h2s: 'from design' }[b] || ''; e.title = _bare(_doseLabel(b)); e.setAttribute('aria-label', /^Dose/.test(e.title) ? _doseLabel(b) : 'Dose: ' + e.title);
+        if (!u || !u.classList || !u.classList.contains('wts-eu')) { u = document.createElement('span'); u.className = 'wts-u0 wts-eu rp-skip'; u.setAttribute('data-rp-nosnap', ''); e.parentNode.insertBefore(u, e.nextSibling); } u.textContent = u.title = B.unit || '';
+    }
+    function _need(e) {                                     // limits of a field, from the ranges of the calculation
+        var q = _rangeFor(e.id), d = /^cj_dose_(\d)$/.exec(e.id); if (!q) return null; if (d && _sv('cj_basis_' + d[1]) === 'wt_water') return ['Line ' + d[1] + ': Rich wt %, below the lean strength,', 0, (Number(_sv('cj_lean_' + d[1])) || 100) - 0.01, 'wt %', { above: true, blank: true }]; var m = /_(\d)$/.test(e.id), lab = _bare(_labelOf(e.id)).replace(/, blank = .*$/, ''); return [(m ? 'Line ' + e.id.slice(-1) + ': ' : '') + lab, q.r[0], q.r[1], '', { blank: m || (e.getAttribute('value') || '') === '' }];
+    }
+    var LSHORT = { pt: 'Injection point', chem: 'Chemical', lean: 'Lean strength', sgc: 'Product SG', eff: 'Utilisation (0–1)', stk: 'Stroke length', heads: 'Heads', pmax: 'Max. discharge P', q0: 'Free flow, full air', ratio: 'Pressure ratio', vcyc: 'Per cycle', tank: 'Tank, usable', act: 'Active content', wat: 'Water in product', peak: 'Peak factor', ve: 'Volumetric eff.', spmmax: 'Maximum SPM', actd: 'Actuator diameter', rod: 'Rod load', dpq: 'Quill allowance', mawp: 'Lowest MAWP', o2: 'Dissolved O2 (ppm)',
+        dhcol: 'Column, TVD', dhlen: 'Line length', dhid: 'Smallest bore', dhcv: 'Valve opens at', dhpf: 'Tubing P, flowing', dhpm: 'Tubing P, lowest', dhsi: 'Fluid at shut-in', dhsg: 'Gradient, shut-in', dhsp: 'Shut-in P at depth', dhtc: 'T at depth' };
+    var PSHORT = { cj_h2so: 'H2S in oil (ppm)', cj_h2sw: 'H2S in water (ppm)', cj_api: 'Oil / cond. gravity', cj_qo: 'Oil / cond. rate', cj_jt: 'Choke T from', cj_tck: 'Choke outlet T', cj_htr: 'Heater', cj_thtr: 'Heater outlet T', cj_tsep: 'Separator T', cj_psvsep: 'Separator PSV set', cj_whclass: 'Flowhead class', cj_haz: 'Pumps in hazardous area', cj_supgas: 'Pump drive gas', cj_pbpv: 'Flare line after BPV',
+        cj_margin: 'Hydrate margin', cj_fjt: 'J-T factor', cj_thsrc: 'Hydrate T from', cj_thuser: 'Hydrate T, user', cj_thuserp: 'at pressure', cj_h2scus: 'H2S target', cj_pmpct: 'Pump P margin (%)', cj_pmabs: 'Pump P margin', cj_ratebasis: 'Rating basis', cj_psup: 'Air pressure available', cj_fc: 'MeOH loss to condensate', cj_glyloss: 'Glycol loss (%)', cj_sour: 'Sour adder', cj_band_g: 'Green up to (%)', cj_band_a: 'Amber up to (%)', cj_minf: 'Minimum-rate factor',
+        cj_cal_ml: 'Volume drawn', cj_cal_s: 'Time', cj_cal_set: 'Setting in the test', cj_cal_air: 'Air pressure', cj_cal_pd: 'Discharge pressure', cj_nlines: 'Injection lines' };
+    // what an empty field stands for; the whole sentence is the title of name and field
+    var HOLD = { cj_dhcv: 'none', cj_mawp: 'as pump', cj_eff: 'by point', cj_ve: 'model', cj_spmmax: 'preset' };
+    // lists whose texts decide something stand under their name, over the whole line; a text that is still too long has a shorter one, the whole text is the title
+    var STACK = ['cj_wbasis', 'cj_jt', 'cj_thsrc', 'cj_method', 'cj_cond', 'cj_ratebasis', 'cj_pt_', 'cj_chem_', 'cj_basis_', 'cj_dhsi_'];
+    var SHORTER = { wh: 'Upstream of choke (upstream data header)', dh: 'Downhole: CIV / capillary / test-tree port', sepgas: 'Separator gas outlet (before BPV / meter)', flare: 'Flare / sales line after the BPV', sepoil: 'Separator oil outlet (before level valve)', wt_water: 'wt % in the water (from hydrate design)', auto: 'Larger: Hammerschmidt / Nielsen–Bucklin', tm: 'Correlation (Towler–Mokhatab)', all: 'All vapour water condenses' };
+    function _lists() {
+        STACK.forEach(function (k) { for (var n = 1; n <= (/_$/.test(k) ? NLINES : 1); n++) { var e = _pgById(/_$/.test(k) ? k + n : k), f = e && e.closest('.fg-item'); if (!f) continue; f.classList.add('cj-stack'); _each(e.options, function (o) { var t = String(o.textContent), s = SHORTER[o.value] || (t.length > 38 ? t.replace(/\s*\([^()]*\)\s*$/, '') : ''); if (s) { o.setAttribute('label', s); o.title = t; } }); } });
+        for (var m = 1; m <= NLINES; m++) _each((_pgById('cj_pump_' + m) || {}).options, function (o) { var t = String(o.textContent); if (/ metering pump$/.test(t)) { o.setAttribute('label', t.replace(/ metering pump$/, '')); o.title = t; } });
+    }
+    function _tileHelp(id) { for (var n = 1; n <= NLINES; n++) { var b = _pgById('cj_tile_' + n); if (b) b.setAttribute('data-help', id); } }      // a tile picks a line, not a tab: the help stays at the open tab
+    function _frame(root) {
+        var P = G.WTS_pageKit; KIT = null; LINES = null; if (!P || !P.mount || !root || !root.querySelectorAll || !G.WTS_panes) return; var n, k, I = _info();
+        var short = {}; for (k in PSHORT) short[k] = PSHORT[k]; for (n = 1; n <= NLINES; n++) for (k in LSHORT) if (k !== 'dose') short['cj_' + k + '_' + n] = LSHORT[k];
+        var charts = _pgById('cj_charts'), notes = _pgById('cj_notes_res'), jump = root.querySelector('.cj-jump'); charts.remove(); notes.remove(); if (jump) jump.remove();
+        for (k in short) { var w = _wrapOf(k), lb = w && w.querySelector('label'); if (lb) lb.setAttribute('data-short', short[k]); }
+        _lists(); for (n = 1; n <= NLINES; n++) { for (k in HOLD) { var h = _pgById(k + '_' + n); if (h) { h.placeholder = HOLD[k]; h.title = _bare(_labelOf(h.id)); } } _doseShort(n, _wrapOf('cj_dose_' + n).querySelector('label')); }
+        _pgById('cj_pbpv').placeholder = '0'; _pgById('cj_pbpv').title = _bare(_labelOf('cj_pbpv'));
+        if (document.head && !_pgById('wts_cj_css')) { var st = document.createElement('style'); st.id = 'wts_cj_css'; st.textContent = CJ_CSS; document.head.appendChild(st); }
+        var left = [{ tab: 'stream', card: 'Well stream' }, { tab: 'stream', card: 'Spread conditions' }, { tab: 'stream', card: 'Design basis' }]; for (n = 1; n <= NLINES; n++) left.push({ tab: 'lines', card: 'Injection line ' + n, uw: 64 }); left.push({ tab: 'pump', card: 'Field calibration' }, { tab: 'summary', card: 'Injection lines' });
+        _source();
+        KIT = P.mount('cheminj', root, {
+            res: ['cj_res'], width: '340px', out: '380px', uw: 58, start: 'lines', short: short, rules: _need, chartMin: 150, chartMax: 330,
+            tabs: [{ id: 'stream', label: 'Stream and spread' }, { id: 'hydrate', label: 'Hydrate check' }, { id: 'lines', label: 'Lines' }, { id: 'pump', label: 'Pump' }, { id: 'summary', label: 'Summary' }],
+            strip: { title: 'Well stream', keys: ['cj_qg', 'cj_fwhp', 'cj_pck'], cells: [['cj_sithp', 'SITHP', 50], ['cj_fwhp', 'WHP', 50], ['cj_fwht', 'WHT', 5], ['cj_qg', 'Gas', 0.5], ['cj_qw', 'Water', 5], ['cj_pck', 'P choke', 50], ['cj_psep', 'Sep P', 10], ['cj_tamb', 'Air T', 5]] },
+            left: left, right: { stream: [], hydrate: [{ box: 'Spread hydrate check', wide: true }], lines: [{ box: 'Line ', wide: true }], pump: [{ box: 'Line ', wide: true }, 'Field calibration check'], summary: [{ box: 'Summary', wide: true }, { box: 'Design basis', wide: true }] },
+            checks: function () { var c = LAST && LAST.calibration, v = c && c.etaActual; return v > 1.0005 ? [{ st: 'warn', tab: 'pump', text: 'Line ' + c.line + ': the measured volumetric efficiency is ' + _nf(v, 3, 3) + ', above 1. A plunger pump cannot deliver more than its displacement: check volume, time and setting of the test before you use the corrected setting.' }] : []; },
+            onTab: function (id, F) { ['stream', 'hydrate', 'lines', 'pump', 'summary'].forEach(function (t) { F.root.classList.toggle('cj-t-' + t, t === id); }); _tileHelp(id); if (F.panes) F.after(); },
+            after: _dressed,
+            now: function () { var n = LINES ? LINES.id() : '1', ln = LAST && LAST.lines[n - 1], c = ln && _lib().find(ln.chem); return ln ? ['Line ' + n + (c ? ' · ' + c.short : ''), ln.rate.gal_d > 0 ? _rq(ln.rate.gal_d) : ln.zeroText || 'no flow: ' + _noFlow(n)] : null; },      // phone: the rate of the picked line stays in sight
+            bar: { tools: [{ id: 'cj_addline', label: '+ Add line', brief: '+ Line', title: 'One more injection line, up to ' + NLINES, run: function () { _count(1); } }],
+                take: { sim: { cj_fwhp: 'whp', cj_fwht: 'wht', cj_qg: 'gas', cj_qo: 'oil', cj_qw: 'water', cj_sg: 'sg', cj_api: 'api', cj_pck: 'p2', cj_psep: 'psep' }, sheet: { cj_fwhp: 'whp', cj_fwht: 'wht', cj_qg: 'gas', cj_qo: 'oil', cj_qw: 'water', cj_psep: 'psep' },
+                    hydrate: { label: 'Hydrate Management', hint: 'rates, gravity, P and T of the points', why: 'No result there yet', get: function () { return G.WTS_state && G.WTS_state.hydrate ? P.saved('hydrate') : null; }, map: { cj_qg: 'wts_hydrate_q', cj_qw: 'wts_hydrate_qw', cj_sg: 'wts_hydrate_sg', cj_fwhp: 'hy_up_P_0', cj_fwht: 'hy_up_T_0', cj_pck: 'hy_dn_P_1', cj_psep: 'hy_dn_P_2' } } },
+                more: function () {
+                    var c = parseInt(_sv('cj_nlines'), 10) || 1, T = I && I.topics ? I.topics.map(function (k) { return { key: k, label: I.title(k) }; }) : [];
+                    return [{ label: c > 1 ? 'Take out line ' + c : 'Take out a line', why: c > 1 ? null : 'There is only one line', run: function () { _count(-1); } }].concat(T.length ? [{ sep: true }, { head: 'Background' }].concat(T.map(function (t) { return { label: t.label, view: true, run: function () { I.open(t.key, {}, _pgById('pgk_cheminj_more'), root); } }; })) : []);
+                } }
+        }); if (!KIT) { root.appendChild(charts); root.appendChild(notes); if (jump) root.insertBefore(jump, root.querySelector('.cols-2')); return; }
+        // tiles: one per line, a list of tabs of its own
+        var top = root.querySelector('.wts-top'), box = document.createElement('div'); box.className = 'cj-tiles rp-skip'; box.setAttribute('data-help', 'lines'); var T2 = [];
+        for (n = 1; n <= NLINES; n++) { var b = document.createElement('button'); b.type = 'button'; b.id = 'cj_tile_' + n; b.hidden = n > 1; b.className = 'wts-tab'; b.innerHTML = '<small>Line ' + n + '</small><b>—</b>'; box.appendChild(b); T2.push({ id: String(n), label: 'Line ' + n, el: b, when: (function (m) { return function () { return m <= (parseInt(_sv('cj_nlines'), 10) || 1); }; })(n) }); _pgById('cj_line_' + n).setAttribute('data-cj-line', n); }
+        top.appendChild(box);
+        _tileHelp(KIT.panes.id());
+        LINES = G.WTS_panes(root, { key: 'cj_line', sub: true, attr: 'data-cj-line', label: 'Injection lines', remember: false, start: '1', tabs: T2, onOpen: function (id) { _pick(id); } });
+        box.addEventListener('click', function (e) { var o = KIT.panes.id(); if (e.target.closest('.wts-tab') && o !== 'lines' && o !== 'pump') KIT.tab('lines'); });
+        // the charts and the notes back in their place in the report
+        var out = KIT.out, res = _pgById('cj_res'), say = document.createElement('div'); say.id = 'cj_line_say'; say.className = 'pgk-say rp-skip'; say.setAttribute('data-wts-pane', 'lines pump'); say.setAttribute('data-no-persist', ''); out.insertBefore(say, res); out.insertBefore(charts, res.nextSibling);
+        charts.setAttribute('data-wts-pane', 'hydrate pump'); charts.querySelector('.card-title').classList.add('wts-vh'); var bx = charts.querySelectorAll('.rbox'); bx[0].setAttribute('data-wts-pane', 'hydrate'); bx[1].setAttribute('data-wts-pane', 'pump'); var cs = charts.querySelector('.cj-chartsel'); if (cs) cs.setAttribute('data-wts-pane', 'pump');
+        var fo = document.createElement('section'); fo.className = 'wts-fold'; fo.setAttribute('data-wts-pane', 'summary'); fo.innerHTML = '<button type="button" class="wts-fold-b"><span class="wts-fold-t">Method and limits</span><span class="wts-fold-v"></span></button><div class="wts-fold-p"></div>'; out.appendChild(fo); fo.lastChild.appendChild(notes); G.WTS_ui.fold(fo, { key: 'pgk_method' });
+        KIT.panes.refresh();
+    }
+    function _source() {                                    // the depth, bore and valve of a downhole line, as the button of the line takes them
+        if (!G.WTS_takeFrom) return; G.WTS_takeFrom.register({ id: 'cheminj_schem', label: 'Well Schematic', hint: 'injection depth, bore, valve', to: ['cheminj'],
+            ready: function () { var n = LINES ? LINES.id() : '1'; return _sv('cj_pt_' + n) === 'dh' ? { ok: true, when: 'line ' + n } : { ok: false, why: 'Line ' + n + ' does not inject downhole' }; },
+            run: function () { var n = Number(LINES.id()); KIT.tab('lines'); _take(n, 'list'); var b = _pgById('cj_dhtake_' + n); if (b) G.WTS_panes.reveal(b, {}); } });
     }
 
     // ── Paint ────────────────────────────────────────────────────────
@@ -41984,6 +42302,7 @@ pipesz: {
         }
         var nb = _pgById('cj_notes_res');
         if (nb) nb.innerHTML = _notesHtml(NaN);
+        LAST = null; _tiles(null);
     }
     function _paint(r, rd) {
         var res = _pgById('cj_res');
@@ -41993,7 +42312,7 @@ pipesz: {
         h += _basisBox(r) + _spreadBox(r);
         r.lines.forEach(function (ln) { h += _lineBox(r, ln); });
         h += _summaryBox(r) + _calBox(r, rd);
-        res.innerHTML = h;
+        res.innerHTML = h; _places(res, r);
         res.setAttribute('data-done', '1');
         for (var n = 1; n <= NLINES; n++) {
             var c = _pgById('cj_chip_' + n), ln = r.lines[n - 1];
@@ -42004,6 +42323,7 @@ pipesz: {
         _drawPump(r);
         var nb = _pgById('cj_notes_res');
         if (nb) nb.innerHTML = _notesHtml(r.basis.fJT);
+        LAST = r; _tiles(r);
     }
     function _publish(r) {
         G.WTS_state = G.WTS_state || {};
@@ -42051,7 +42371,7 @@ pipesz: {
             for (k in PG_UNITS) U.tagInput(k, PG_UNITS[k]);
             for (n = 1; n <= NLINES; n++) for (k in LN_UNITS) U.tagInput('cj_' + k + '_' + n, LN_UNITS[k]);
         }
-        var root = _pgById('cj_root');
+        var root = _pgById('cj_root'); LAST = null; _frame(root);
         if (root && root.addEventListener) { root.addEventListener('change', _onChange); root.addEventListener('click', _onInfoClick); }
         _syncUi();
         // With autosave on, the host restores the saved values silently right after this
@@ -56218,6 +56538,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 'gas with free water, no inhibitor; checked at the coldest point of each segment. No phase change or latent heat.') +
             '</div>';
         res.innerHTML = h;
+        if (res.querySelectorAll) each(res.querySelectorAll('.rbox>div:not([class])'), function (d) { if (/^[✓⚠✗]/.test(d.textContent)) d.__tab = 'line'; });      // the verdict is about the line, its box stands on the other tab
         res.setAttribute('data-done', '1');
         _drawChart(r);
     }
@@ -56237,9 +56558,88 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         r.segments.forEach(function (s) { am.push({ x: X(x1), y: Y(s.ta) }, { x: X(s.xEnd), y: Y(s.ta) }); x1 = s.xEnd; });
         ds.push({ label: 'Ambient', color: '#58a6ff', points: false, width: 1, dash: [2, 3], data: am });
         try {
-            draw(cv, ds, { xLabel: 'Distance from inlet (' + _lab('length', 'ft') + ')', yLabel: 'Temperature (' + _lab('temperature', '°F') + ')', xMin: 0, xDec: 0, yDec: 0 });
+            _sized(cv, function (c) { draw(c, ds, { xLabel: 'Distance from inlet (' + _lab('length', 'ft') + ')', yLabel: 'Temperature (' + _lab('temperature', '°F') + ')', xMin: 0, xDec: 0, yDec: 0 }); });
         } catch (e) { /* chart is cosmetic */ }
     }
+
+    // ── the form of the page (6.6: WTS_pageKit, docs/UI-PLAN.md chapter 5) ──
+    function _sized(cv, fn) { if (G.WTS_pageKit && G.WTS_pageKit.chart) G.WTS_pageKit.chart(cv, fn); else fn(cv); }
+    function _res() { var s = G.WTS_state && G.WTS_state.lineheat; return s && s.ok ? s.result : null; }
+    function _types() { return SEG_IDS.filter(function (s) { return !isNaN(_num(s.len)) || !isNaN(_num(s.od)); }).map(function (s) { return _str(s.type); }); }
+    function _has(a) { return function () { return _types().some(function (t) { return a.indexOf(t) >= 0; }); }; }
+    function _answers(F) {
+        var r = _res(), w = r && r.hydrateAvailable ? r.segments.reduce(function (a, b) { return b.margin < a.margin ? b : a; }) : null;
+        return [{ label: 'Arrival T', title: 'Arrival temperature', value: r ? F.val('Arrival temperature') : '—', open: 'line' },
+            { label: 'T after choke', title: 'Temperature downstream of the last choke', value: r ? F.val('Temperature downstream') : '—', open: 'line' },
+            { label: 'Arrival P', title: 'Arrival pressure, chokes only', value: r ? F.val('Arrival pressure') : '—', open: 'line' },
+            { label: 'Hydrate margin', title: w ? 'Smallest margin to the hydrate temperature: ' + w.name : 'Margin to the hydrate temperature: not judged', value: w ? _u(w.margin, 'tempDiff', 1, '°F') : r ? 'not judged' : '—',
+                st: !r ? null : !w ? 'warn' : w.risk ? 'bad' : w.near ? 'warn' : 'ok', open: 'line' }];
+    }
+    // the fields of a segment that do not count for its installation are pale
+    function _pale() {
+        SEG_IDS.forEach(function (s) {
+            var t = _str(s.type), set = function (id, on, why) { var e = _byId(id), c = e && e.closest ? e.closest('td') : null; if (!c) return; c.classList.toggle('pgk-dim', !on); if (on) c.removeAttribute('title'); else c.title = why; };
+            set(s.ins, t !== 'bare', 'Counts only for an insulated or buried segment'); set(s.depth, t === 'buried', 'Counts only for a buried segment');
+        });
+    }
+    // the table with the chart beside it; the button to Hydrate Management stands under the line that sends one there
+    function _dressBox(F) {
+        var cv = _byId('lh_chart'), b = cv && cv.closest('.rbox'); if (b) { b.classList.add('lh-two'); each(b.querySelectorAll('.dtable'), function (t) { t.classList.add('rt-n'); }); b.classList.toggle('is-all', !!F.all['Segment Temperatures']); }
+        var host = F.say && F.say.line, btn = host && F.root.querySelector('#lh_res #lh_gohyd'); if (!host) return;
+        if (btn) { each(host.querySelectorAll('#lh_gohyd'), function (x) { x.remove(); }); btn.className = 'wts-b'; host.appendChild(btn); }
+    }
+    function each(l, f) { [].slice.call(l).forEach(f); }
+    // the table of segments takes the width of the page (48-calc-rowtable.js), the results stand under it: table and chart beside each other
+    var CSS = '.lh-two{display:grid;grid-template:"t t" auto "a c" auto "f c" 1fr/minmax(0,3fr) minmax(0,2fr);gap:0 12px}.lh-two>.rbox-title{grid-area:t}.lh-two>.pgk-scroll{grid-area:a}.lh-two>.chart-wrap{grid-area:c;margin:0}.lh-two>.wts-fold{grid-area:f;align-self:start;margin:8px 0 0}.lh-two.is-all{grid-template:"t t" auto "a a" auto "f c" 1fr/minmax(0,1fr) minmax(0,1fr)}.main[data-w=s] .lh-two{display:block}' +
+        '#lh_root .pgk-t .pgk-name{width:28%}#lh_root .pgk-t select{min-width:136px}.main:is([data-w=xl],[data-w=l]) #lh_root:not(.rt-page) .wts-io{--wts-in:392px}@media (max-height:760px){#lh_root:not(.rt-page) .fg.wts-line{gap:1px 16px}}@media (pointer:coarse){.main[data-w=m] #lh_root .pgk-t input[type=number]{min-width:54px}.main[data-w=m] #lh_root .pgk-t :is(input[id$=_len],input[id$=_dpc]){min-width:68px}.main[data-w=m] #lh_root .pgk-t select{min-width:146px;padding-right:0}.main[data-w=m] #lh_root .pgk-t .pgk-name{width:30%;min-width:206px}}';
+    function _css() { if (G.WTS_rowTable) G.WTS_rowTable.css(); if (!document.head || _byId('lh_css')) return; var e = document.createElement('style'); e.id = 'lh_css'; e.textContent = CSS; document.head.appendChild(e); }
+    function _table() {      // which cells of a segment stand abreast on the phone
+        var t = _byId('lh_s1_len'); t = t && t.closest ? t.closest('table') : null; if (!t) return; t.classList.add('rt'); if (G.WTS_rowTable) G.WTS_rowTable.names(t, function (r, i) { return 'Segment ' + (i + 1); });
+        each(t.querySelectorAll('tbody tr'), function (r) { r.cells[0].classList.add('rt-no'); r.cells[6].classList.add('rt-2'); });
+    }
+    var RULES = { lh_qo: ['Oil rate', 0, 200000], lh_qw: ['Water rate', 0, 200000], lh_qg: ['Gas rate', 0, 500], lh_api: ['Oil gravity', 10, 70, '°API'], lh_sgg: ['Gas gravity', 0.55, 1.5], lh_sgw: ['Water specific gravity', 0.95, 1.3],
+        lh_cpo: ['Oil heat capacity', 0.2, 1.2], lh_cpw: ['Water heat capacity', 0.5, 1.2], lh_cpg: ['Gas heat capacity', 0.2, 1.5], lh_p0: ['Inlet pressure', 0, 15000], lh_t0: ['Inlet temperature', -40, 400], lh_jt: ['Joule–Thomson coefficient', -0.1, 0.2],
+        lh_hi: ['Inside film coefficient', 0, 5000, '', { blank: true }], lh_kp: ['Pipe wall conductivity', 0, 250, '', { above: true }], lh_kins: ['Insulation conductivity', 0, 5, '', { above: true }], lh_eps: ['Surface emissivity', 0, 1],
+        lh_tair: ['Air temperature', -60, 140], lh_wind: ['Wind speed', 0, 150], lh_tsoil: ['Soil temperature', -40, 140], lh_ksoil: ['Soil conductivity', 0, 5, '', { above: true }] };
+    var SEG_RULES = { len: ['length', 0, 500000, '', { above: true, blank: true }], od: ['pipe OD', 0.5, 60, '', { blank: true }], wall: ['wall thickness', 0, 30, '', { above: true, blank: true }], ins: ['insulation thickness', 0, 12, '', { blank: true }],
+        depth: ['burial depth', 0, 100, '', { blank: true }], dpc: ['choke pressure drop', 0, 15000, '', { blank: true }] };
+    function _rule(e) { var m = /^lh_s(\d)_(\w+)$/.exec(e.id), r = m && SEG_RULES[m[2]]; return r ? ['Segment ' + m[1] + ': ' + r[0]].concat(r.slice(1)) : RULES[e.id]; }
+    function _firstChoke(r) { return r.segments.filter(function (s) { return s.dpc > 0; })[0] || r.segments[0]; }
+    // the wellhead pressure of another page comes with the drop over its choke (WHP less the pressure behind it), or an old drop would stand beside a new inlet
+    // pressure. It goes to the segment that has the choke, else to the second one, else to the first.
+    function _drops(map) {
+        SEG_IDS.forEach(function (s, i) { map[s.dpc] = function (v) { return i === _chokeRow() && v.whp > 0 && v.p2 != null && v.whp >= v.p2 ? v.whp - v.p2 : null; }; }); return map;
+    }
+    // the cooling over the choke as the simulator has it (real gas, the share of the liquids in it), in °F per psi: with the rule of thumb of 0.07 the same choke would read far colder here than there
+    function _simJt(v) { var L = G.WTS_lastCalc, a = L && L.segs && L.segs[1], c = a && v.whp > v.p2 ? (a.Tout - v.t2) / (v.whp - v.p2) : NaN; return isFinite(c) && c > 0 ? Number(c.toFixed(4)) : null; }
+    function _chokeRow() { var on = SEG_IDS.map(function (s, i) { return _num(s.dpc) > 0 ? i : -1; }).filter(function (i) { return i >= 0; }); return on.length ? on[0] : isNaN(_num(SEG_IDS[1].len)) ? 0 : 1; }
+    var ST = function (k) { return function () { var r = _res(); return r ? Number(r[k].toFixed(2)) : null; }; };
+    var FORM = {
+        res: ['lh_res'], uw: 78, chartMin: 150, chartMax: 330,
+        tabs: [{ id: 'line', label: 'Line and result' }, { id: 'fluid', label: 'Fluid and surroundings' }],
+        strip: { title: 'Stream', keys: ['lh_p0', 'lh_t0', 'lh_qg'], cells: [['lh_p0', 'Inlet P', 50], ['lh_t0', 'Inlet T', 5], ['lh_qg', 'Gas', 0.5], ['lh_qo', 'Oil', 100], ['lh_qw', 'Water', 100], ['lh_tair', 'Air T', 5], ['lh_wind', 'Wind', 5]] },
+        answers: _answers,
+        left: [{ tab: 'line', card: 'Segments, Inlet', side: 'right', add: 'Add segment', paste: true, what: 'segments' },
+            { tab: 'fluid', head: 'Fluids', ids: ['lh_api', 'lh_cpo', 'lh_sgg', 'lh_cpg', 'lh_sgw', 'lh_cpw', 'lh_jt'], cols: 2 }, { tab: 'fluid', head: 'Pipe', ids: ['lh_kp', 'lh_kins', 'lh_eps', 'lh_hi'], cols: 2 }, { tab: 'fluid', head: 'Soil (buried segments)', ids: ['lh_tsoil', 'lh_ksoil'], cols: 2 }],
+        short: { lh_cpo: 'Oil heat capacity', lh_cpw: 'Water heat capacity', lh_cpg: 'Gas heat capacity', lh_hi: 'Inside film (blank = none)', lh_kp: 'Pipe wall conductivity', lh_kins: 'Insulation conductivity', lh_eps: 'Outer emissivity', lh_tsoil: 'Soil temperature', lh_jt: 'J-T coefficient' },
+        rules: _rule,
+        gate: [{ ids: ['lh_tsoil', 'lh_ksoil'], on: _has(['buried']), why: 'Counts only when a segment is buried' }, { ids: ['lh_kins'], on: function () { return SEG_IDS.some(function (s) { return _str(s.type) !== 'bare' && _num(s.ins) > 0; }); }, why: 'Counts only when a segment has insulation' }, { ids: ['lh_eps'], on: _has(['bare', 'ins']), why: 'Counts only for segments in air' }],
+        echo: ['Inlet temperature'],
+        right: { line: [{ box: 'Segment Temperatures', wide: true }], fluid: ['Arrival Temperature'] },
+        tables: [{ box: 'Segment Temperatures', cols: [0, 5, 9, 11, 12] }],
+        onTab: function (id, F) { F.root.classList.toggle('rt-page', id === 'line'); if (F.panes) F.after(); },
+        after: function (F) { if (G.WTS_rowTable) G.WTS_rowTable.titles(F.root); _pale(); _dressBox(F); },
+        bar: {
+            take: { sim: _drops({ lh_p0: 'whp', lh_t0: 'wht', lh_qg: 'gas', lh_qo: 'oil', lh_qw: 'water', lh_sgg: 'sg', lh_api: 'api', lh_jt: _simJt }), sheet: _drops({ lh_p0: 'whp', lh_t0: 'wht', lh_qg: 'gas', lh_qo: 'oil', lh_qw: 'water' }),
+                flowline: { label: 'Flowline Pressure Drop', hint: 'rates, gravities, WHP', why: 'No values entered there yet', get: function () { var s = G.WTS_state && G.WTS_state.flowline, v = s && s.ok && G.WTS_pageKit ? G.WTS_pageKit.saved('flowline') : null; return v && v.fl_pwh ? Object.assign({}, v, { whp: parseFloat(v.fl_pwh), p2: s.p2Choke }) : null; },
+                    map: _drops({ lh_p0: 'fl_pwh', lh_qg: 'fl_qg', lh_qo: 'fl_qo', lh_qw: 'fl_qw', lh_api: 'fl_api', lh_sgg: 'fl_sgg', lh_sgw: 'fl_sgw' }) } },
+            send: [{ to: 'flowline', label: 'Flowline Pressure Drop', hint: 'T after the choke, arrival T', why: function () { return _res() ? '' : 'No result yet'; }, map: { fl_t0: ST('tIn'), fl_t1: ST('tArr') } },
+                { to: 'hydrate', label: 'Hydrate Management', hint: 'rates, gravity, P and T at the wellhead and after the choke', why: function () { return _res() ? '' : 'No result yet'; },
+                    map: { wts_hydrate_q: '#lh_qg', wts_hydrate_qw: '#lh_qw', wts_hydrate_sg: '#lh_sgg', hy_up_P_0: '#lh_p0', hy_up_T_0: '#lh_t0', hy_dn_P_0: '#lh_p0', hy_dn_T_0: '#lh_t0',
+                        hy_dn_P_1: function () { var r = _res(), s = r && _firstChoke(r); return s && s.dpc > 0 ? Number(s.p.toFixed(2)) : null; }, hy_dn_T_1: function () { var r = _res(), s = r && _firstChoke(r); return s && s.dpc > 0 ? Number(s.tMin.toFixed(2)) : null; } } }],
+            more: function (F) { var k = 'Segment Temperatures', all = !!F.all[k]; return [{ label: 'All columns of the segment table', checked: all, view: true, run: function () { F.all[k] = !all; F.after(); } }]; }
+        }
+    };
 
     function _calcImpl() {
         var root = _byId('lh_root');
@@ -56309,6 +56709,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 if (nb && nb.click) nb.click();
             });
         }
+        if (G.WTS_pageKit && root) { _css(); _table(); G.WTS_pageKit.mount('lineheat', root, FORM); }
         G.calcLineHeat();
     }
     G.renderLineHeat = render;

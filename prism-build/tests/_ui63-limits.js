@@ -32,8 +32,8 @@ module.exports = {
     integrity: { '1440x900': 1, '1280x720': 1.2, '1366x768': 1.2, '1366x633': 1.4 },
     'integrity/*': { '1440x900': 1.4, '1280x720': 1.8, '1366x768': 1.7, '1366x633': 1.9 },
     flowline: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: each of the three tabs
-    lineheat: { '1440x900': 2.4, '1280x720': 3, '1366x768': 3, '1366x633': 3.4 },
-    pipesz: { '1440x900': 1.2, '1280x720': 1.5, '1366x768': 1.5, '1366x633': 1.8 },
+    lineheat: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
+    pipesz: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     prism: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },      // 6.4: every small tab of a pressure test
     'prism/*': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },
     oilgas: { '1440x900': 1.3, '1280x720': 1.7, '1366x768': 1.7, '1366x633': 2 },
@@ -56,10 +56,10 @@ module.exports = {
     historian: { '1440x900': 3.8, '1280x720': 4.8, '1366x768': 4.8, '1366x633': 3.9 },
     esdhi: { '1440x900': 1, '1280x720': 1.2, '1366x768': 1.2, '1366x633': 1.5 },
     esdlo: { '1440x900': 1.4, '1280x720': 1.9, '1366x768': 1.9, '1366x633': 1 },
-    hydrate: { '1440x900': 1.5, '1280x720': 2, '1366x768': 2, '1366x633': 2.2 },
-    cheminj: { '1440x900': 6.7, '1280x720': 8.7, '1366x768': 8.7, '1366x633': 9.7 },
+    hydrate: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
+    cheminj: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     liquidline: { '1440x900': 1.2, '1280x720': 1.5, '1366x768': 1.5, '1366x633': 1.8 },
-    pipelife: { '1440x900': 1.8, '1280x720': 2.6, '1366x768': 2.4, '1366x633': 2.8 },
+    pipelife: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     h2sroe: { '1440x900': 1.1, '1280x720': 1.4, '1366x768': 1.4, '1366x633': 1.7 },
     wellkill: { '1440x900': 3.5, '1280x720': 4.9, '1366x768': 4.4, '1366x633': 5.1 },
     complfluids: { '1440x900': 1.1, '1280x720': 1.5, '1366x768': 1.5, '1366x633': 1.6 },
@@ -95,7 +95,6 @@ module.exports = {
       cablesz: { small: 4 },
       casing: { small: 2 },
       chem: { small: 1 },
-      cheminj: { small: 25 },
       choke: { small: 10 },
       chokecnv: { small: 4 },
       chokeflow: { small: 4 },
@@ -110,7 +109,6 @@ module.exports = {
       help: { small: 188 },
       historian: { small: 31 },
       home: { small: 8 },
-      hydrate: { small: 48 },
       integrity: { small: 146 },      // 6.4 looks once more, at 844x390 with the help open: this page, modbus and proving have a few more findings by that, in release 6.3 the same number
       modbus: { small: 166 },
       prism: { small: 5 },      // the buttons of the plot switch: 34 px in their box of 36 px
@@ -129,6 +127,7 @@ module.exports = {
       cheminj: { 'far first field': 1 },
       help: { covered: 14 },
       flowline: { 'far first field': 1 },      // 6.6: three tabs, three menus and four answers stand before the strip, as on the next three
+      lineheat: { 'far first field': 1 },      // as flowline: two tabs, three menus and four answers
       gasdeliv: { 'far first field': 1 },      // gasdeliv, gaslift, oilipr: hub tabs, tool row (3 or 4 menus) and answers stand before the fields
       gaslift: { 'far first field': 1 },
       integrity: { 'far first field': 1 },

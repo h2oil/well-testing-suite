@@ -48,7 +48,7 @@ function trow(app, rootId, first) {
   if (!tr) throw new Error('no table row "' + first + '" in #' + rootId);
   return Array.prototype.map.call(tr.querySelectorAll('td'), (c) => String(c.textContent).trim());
 }
-function set(app, vals) { for (const k of Object.keys(vals)) app.input(k, String(vals[k])); }
+function set(app, vals) { for (const k of Object.keys(vals)) { app.input(k, String(vals[k])); app.flush(20); } }      // 6.6: a cell of a strip leaves the Field-units reading a moment later
 function saveNow(app) { app.win.WTS_pageAutosave.flush(); app.flush(2000); }
 function txt(app, id) { const e = app.el(id); return e ? String(e.textContent) : ''; }
 
@@ -119,7 +119,7 @@ module.exports = [
         const a = app.reload();
         a.win.WTS_units.setSystem(metric ? 'metric' : 'imperial');
         a.hook.nav('hydrate'); a.flush(10);
-        a.select('wts_hydrate_inhib', 'meg');
+        a.select('wts_hydrate_inhib', 'meg'); a.flush(20);
         set(a, { wts_hydrate_safety: metric ? 5 : 9 });          // 5 °C = 9 °F of margin
         a.click('wts_hydrate_run'); saveNow(a);
         const b = a.reload(); b.win.WTS_units.setSystem(metric ? 'metric' : 'imperial');
