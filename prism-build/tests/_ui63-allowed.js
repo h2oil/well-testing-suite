@@ -48,6 +48,9 @@ module.exports = [
   { route: 'proving', at: /^page\./, reason: 'what stands on the page is the new form itself: four tabs, the runs that are used, six columns of the run table first', section: '5.1' },
   { route: 'sepqc', at: /^page\./, reason: 'what stands on the page is the new form itself: four tabs, seven columns of the bottle checks first, the uncertainty and the multiphase meter apart', section: '5.1' },
   // ── end M1 ──
+  // ── hand-overs (lead, 6.6) ──
+  { route: 'wellperf', at: /^state\.f\.wpv_fc_steps$/, reason: 'corrected: the six pressure steps of the depletion forecast follow the reservoir pressure until somebody types others; the old page kept the steps of the first pressure', section: '7.7' },
+  // ── end hand-overs ──
   // ── historian: the storage this device uses at the moment of the reading (the whole app, not a number of the page) ──
   { route: 'historian', at: /^((model|json)\.results\.\d+\.items\.\d+\.value|page\.lines\.\d+)$/, text: /^(Site storage used \/ quota)?[\d.,]+ [kM]?B \/ [\d.,]+ GB$/, reason: 'storage used by all pages together: the saved pages of 6.5 are a few kB larger', section: '5.4' },
   { route: 'historian', at: /^csv@\d+$/, text: /Site storage used/, reason: 'the same row in the table of the report', section: '5.4' },
