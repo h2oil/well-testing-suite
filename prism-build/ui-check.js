@@ -84,7 +84,7 @@ function diff(a, b, at, out) {
 function sizes(list, anySize) { return list.filter((d) => !(/^model\..*\.(w|h)$/.test(d.at) && d.old > 0 && d.new > 0 && (anySize || Math.abs(d.new / d.old - 1) <= 0.12))); }
 function allowedList() {
   const L = require('./tests/_ui63-allowed.js');
-  L.forEach((x, i) => { if (!x.reason || !x.section || !x.route || !(x.at instanceof RegExp)) throw new Error('tests/_ui63-allowed.js entry ' + (i + 1) + ' needs route, at, reason and section'); });
+  L.forEach((x, i) => { if (!x.reason || !x.section || !x.route || !((x.at || x.added) instanceof RegExp)) throw new Error('tests/_ui63-allowed.js entry ' + (i + 1) + ' needs route, at, reason and section'); });
   return L;
 }
 
@@ -98,13 +98,19 @@ async function compare() {
   const count = (m) => { let n = 0; (function walk(x) { if (Array.isArray(x)) x.forEach(walk); else if (x && typeof x === 'object') { if (x.label !== undefined || x.text !== undefined || x.type === 'chart') n++; if (Array.isArray(x.rows)) n += x.rows.length; Object.keys(x).forEach((k) => { if (k !== 'rows') walk(x[k]); }); } })(m); return n; };
   const both = (S, f) => Promise.all(S.map(f));
   const advance = async (s, ms) => { for (let t = 0; t < ms; t += 250) { await s.advance(250); await P.sleep(4); } if (s.render) await s.render(); };
+  // a part that a file of the new page has and the old one has not (`added`: its first line, `until`: the first line after it) is taken out before the comparison
+  const without = (route, A, B) => ALLOWED.forEach((x, i) => { if (!x.added || (x.route !== '*' && x.route !== route) || !A.exports || !B.exports) return;
+    Object.keys(B.exports).forEach((k) => { const o = A.exports[k], n = B.exports[k], has = (q) => x.added.test(String(q.title));
+      if (o && n && Array.isArray(o.sections) && Array.isArray(n.sections)) { const a = n.sections.findIndex(has); if (a >= 0 && !o.sections.some(has)) { n.sections.splice(a, 1); used.add(i); } return; }      // the report as an object
+      if (!o || !n || !Array.isArray(o.text) || !Array.isArray(n.text) || o.text.some((t) => x.added.test(t))) return;
+      const a = n.text.findIndex((t) => x.added.test(t)); if (a < 0) return; let z = a + 1; while (z < n.text.length && !x.until.test(n.text[z])) z++; n.text.splice(a, z - a); n.lines = n.text.length; used.add(i); }); });
   const check = (route, sys, step, A, B, anySize) => {
-    states++;
+    states++; without(route, A, B);
     if (A.model && B.model) { rows += count(A.model); if (!count(A.model)) empty[route] = 1; else delete empty[route]; }
     const all = []; Object.keys(A).concat(Object.keys(B)).filter((k, i, a) => a.indexOf(k) === i).forEach((k) => diff(A[k], B[k], k, all));
     let left = sizes(all, anySize); if (left.length < all.length) { sizeOnly[route] = 1; left = left.filter((d) => d.at !== 'run.shown'); }      // `shown` is the hash of the embedded text with the size of the charts in it
 
-    left.forEach((d) => { const k = ALLOWED.findIndex((x) => (x.route === '*' || x.route === route) && x.at.test(d.at) && (!x.text || (x.text.test(String(d.old)) && x.text.test(String(d.new))))); if (k >= 0) { used.add(k); return; } bad.push(Object.assign({ route, sys, step }, d)); });
+    left.forEach((d) => { const k = ALLOWED.findIndex((x) => x.at && (x.route === '*' || x.route === route) && x.at.test(d.at) && (!x.text || (x.text.test(String(d.old)) && x.text.test(String(d.new))))); if (k >= 0) { used.add(k); return; } bad.push(Object.assign({ route, sys, step }, d)); });
     if (flag('--verbose')) console.log('   ' + route + ' ' + sys + ' ' + step + (left.length ? '  ' + left.length + ' differences' : ''));
   };
   try {
@@ -145,7 +151,7 @@ async function compare() {
   if (arg('--out')) fs.writeFileSync(arg('--out'), JSON.stringify({ bad, sizeOnly: Object.keys(sizeOnly) }, null, 1));
   const by = {}; bad.forEach((d) => { (by[d.route] = by[d.route] || []).push(d); });
   Object.keys(by).forEach((r) => { console.log('FAIL ' + r + ' (' + by[r].length + ')'); by[r].slice(0, flag('--verbose') ? 40 : 4).forEach((d) => console.log('     ' + d.sys + ', ' + d.step + ', ' + d.at + '\n       old ' + JSON.stringify(d.old) + '\n       new ' + JSON.stringify(d.new))); });
-  ALLOWED.forEach((x, i) => { if (!used.has(i) && !only) console.log('[note] allowed difference not met: ' + x.route + ' ' + x.at); });
+  ALLOWED.forEach((x, i) => { if (!used.has(i) && !only) console.log('[note] allowed difference not met: ' + x.route + ' ' + (x.at || x.added)); });
   if (EXPORTS.sum()) console.log('[note] files the pages make themselves, compared: ' + EXPORTS.sum());
   if (Object.keys(sizeOnly).length) console.log('[note] charts drawn at another width (up to 12 %): ' + Object.keys(sizeOnly).join(' '));
   if (Object.keys(empty).length) console.log('[note] pages without a report in their last state: ' + Object.keys(empty).join(' '));

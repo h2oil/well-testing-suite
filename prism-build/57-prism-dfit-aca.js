@@ -2337,7 +2337,7 @@
                 var c = run.classification, s5 = sec('dfit-type', 'Leak-off type', 14), kvT = { kind: 'kv', rows: [] }; s5.blocks.push(kvT);
                 kvT.rows.push(['Type', _typeTxt(c) + (c.alt && c.alt.length ? ' (alternative: ' + c.alt.join(', ') + ')' : ''), _evOk(EVI, c.ev)]);
                 if (c.features) kvT.rows.push(['R_vis', fin(c.features.Rvis) ? fmt(c.features.Rvis, 3) : '–', _evOk(EVI, c.ev)]);
-                if (arrOk(c.evidence) && c.evidence.length) s5.blocks.push({ kind: 'notes', text: c.evidence.map(_txt).join(' ') });
+                if (arrOk(c.evidence) && c.evidence.length) s5.blocks.push({ kind: 'notes', items: c.evidence.map(_txt), text: c.evidence.map(_txt).join(' ') });
             }
             // 15 triage
             if (want('dfit-triage') && run.triage && run.triage.ok !== false) {

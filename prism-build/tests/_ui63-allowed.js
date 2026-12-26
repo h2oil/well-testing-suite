@@ -3,6 +3,7 @@
 // One marked block per route (7.4): a lane changes only the blocks of its own routes.
 'use strict';
 // `text` (a RegExp, optional) must fit the old and the new text of the difference.
+// A part that only the new file has: { added: its first line, until: the first line after it } in place of `at`.
 module.exports = [
   // ── wts (lane A) ── the old page is that of release 6.3: only the picture and its heading, and the state of the running test
   { route: 'wts', at: /^model\.results\.0\.items\.0\.(w|h)$/, reason: 'the picture in the report is the P&ID, the standard view of 2D since 6.4 (2400 x 1500), not the drawing of before at the size of its box', section: 'lead, remark 7 on the frame' },
@@ -21,6 +22,10 @@ module.exports = [
   { route: 'prism', at: /^exports\.(pdf|copy|json|report)\./, text: /\d–[\d,]+ h/, section: '4.3', reason: 'the fit window of a decline is given in hours like the strip and the analysed period; until 6.3 the days of the fit stood there with the unit h (1.00–1795 h for 24.0–43070 h)' },
   { route: 'prism', at: /^exports\.(pdf|copy|json|report)\./, text: /Model parameters/, section: '4.3', reason: 'q_i, D_i and b of a decline are in STB/d and 1/day, so the heading no longer calls them dimensionless; for a pressure model it is as before' },
   { route: 'prism', at: /^exports\.(json|report)\./, text: /Time \(days\)|Cumulative production \(STB\)/, section: '4.3', reason: 'the horizontal axis of the rate against cumulative production is barrels; it was named "Time (days)"' },
+  // lead, two parts of the DFIT report that had a tick box and never came (tests/prism-dfit64.test.js PF17)
+  { route: 'prism', added: /^(<h2>|\s*"title": ")?Leak-off type(<\/h2>|",)?$/, until: /^(<h2>|\s*"title": "|Test triage$)/, section: '4.3', reason: 'the part Leak-off type of the DFIT report (PDF, JSON, copied text): until 6.3 the page and the engine called it by two names, so it never came although its box was ticked. The part Leak-off model comes in the same way, once there is a match' },
+  { route: 'prism', at: /^exports\.(pdf|json|copy)\.text\.\d+(@\d+)?$/, text: /[Ff]ingerprint/, section: '4.3', reason: 'the fingerprint of the DFIT report follows its new part; every other line of the report is compared by itself' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_audit_journal\.entries\.\d+\.(text|hash|prev)$/, text: /fingerprint [0-9a-f]{16}|^[0-9a-f]{16}$/, section: '4.3', reason: 'the fingerprint of an exported DFIT report follows its new part, and the hash chain of the journal follows the fingerprint' },
   // ── schematic ──
   // the page as it is read (fields and lines in sight), nothing else: report, record, CSV, JSON, run hashes and project file stay equal
   { route: 'schematic', at: /^page(\.|:)/, reason: 'new page: Well data and Report are tabs, the six tiles became the facts line and the checks, tools stand in menus', section: '4.2' },

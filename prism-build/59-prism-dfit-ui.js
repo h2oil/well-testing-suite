@@ -2688,11 +2688,13 @@
         mk.setAttribute('data-dfit-idx', String(i));
         mk.textContent = 'Closure marker: ' + _f(d.p[i], 0) + ' psia (Enter keeps it)';
     }
+    var TYPE_WORDS = { matrix: 'reservoir-controlled', pdl: 'pressure-dependent leak-off', tip: 'tip extension', 'hr-contact': 'height recession or asperity contact', storage: 'storage-dominated' };      // the titles of the method notes
+    function _typeWords(k) { return TYPE_WORDS[k] ? TYPE_WORDS[k] + ' (' + k + ')' : k; }
     PANEL_RENDER.classify = function (h) {
         var run = _run(), k = run && run.classification;
         if (!k || k.ok === false) { h.innerHTML = _note('Press ▶ Analyse to classify the leak-off type.'); return; }
         var sc = k.scores || {};
-        var html = _rbox('Leak-off type', [_rrow('Type', k.type + (_typeCal() ? '' : ' (provisional)')), _rrow('Confidence', _typeCal() ? 'calibrated' : 'provisional'), _rrow('Alternatives', (k.alt || []).join(', ') || '—'),
+        var html = _rbox('Leak-off type', [_rrow('Type', _typeWords(k.type) + (_typeCal() ? '' : ' (provisional)')), _rrow('Confidence', _typeCal() ? 'calibrated' : 'provisional'), _rrow('Alternatives', (k.alt || []).map(_typeWords).join(', ') || '—'),
                     _rrow('R_vis (closure visibility)', _f(k.features && k.features.Rvis, 3)), _rrow('D / D_ref at closure', _f(k.features && k.features.DoverDref, 3))]);
         if (!_typeCal()) html += _note(TYPE_NOTE.charAt(0).toUpperCase() + TYPE_NOTE.slice(1) + '.');
         var evH = ''; (k.evidence || []).slice(0, 6).forEach(function (e) { evH += _note(e); });
@@ -3137,6 +3139,27 @@
         Ep: 'E′', hf: 'Height h_f', hp: 'Permeable height h_p', mu: 'Viscosity μ', ct: 'c_t', phi: 'Porosity φ', VwCw: 'Well storage V_w·c_w', tp: 'Pumping time t_p', Cw: 'Wall coefficient C_w', sigmaC: 'Closure stress (psia)',
         pr: 'Reservoir pressure p_r (psia)', KIc: 'Apparent toughness (psi·√in)', Cd: 'Pressure-dependent leak-off C_d (1/psi)', pfo: 'Fissure opening (psia)', Sp: 'Spurt (gal/100 ft²)' };
     function _name(k) { return OUT_NAME[k] || k; }
+    // a value of the match with its unit: the tables of the match have no column for it
+    var LK_UNIT = { k: 'Permeability k (md)', Cw: 'Wall coefficient C_w (ft/√min)', Ep: 'E′ (psi)', hf: 'Fracture height h_f (ft)', sh: 'Contact scale (psi)', sc: 'Contact scale (psi)', VwCw: 'Well storage V_w·c_w (bbl/psi)' };
+    function _lkName(k) { return LK_UNIT[k] || _name(k); }
+    var LK_PRESET = { falloff: 'Falloff only', full: 'Full record', geometry: 'Geometry', pdl: 'Pressure-dependent leak-off', spurt: 'Spurt' };
+    // what a match does not say: before its table (old, or made with other inputs) and after it (closure held, or not determined). The card and the report print the same words
+    function _lkWarn(T, B) {
+        var L = T.lk, fit = L && L.fit, top = '', end = '';
+        if (!fit || !fit.params) return { top: '', end: '' };
+        // a match stored by an earlier release stays as it was and says so
+        if (L.basis !== 'test') top = 'This match is from before a correction' + (fit.at ? ' (' + String(fit.at).slice(0, 10) + ')' : '') + '. It took typical values of rock, fluid and pumping, not those of this test. Press Fit again.';
+        else if (B && B.test && L.cfg && _cfgKey(L.cfg) !== _cfgKey(B.cfg)) top = 'An input or the closure of the test changed after this match. Press Fit again.';
+        if (L.basis === 'test') {
+            var wS = fit.ci95Inflated && fit.ci95Inflated.sigmaC, c0 = L.cfg && _num(L.cfg.sigmaC);
+            // the toughness comes from ISIP less closure: held, it brings the match back to the closure it was given, right or wrong
+            if (!_isNum(fit.params.KIc)) end = 'This match does not test the closure: the toughness was held at the value that belongs to ' + (c0 ? _f(c0, 0) + ' psia' : 'the closure it started from') +
+                                               (!_isNum(fit.params.pr) && L.cfg && _isNum(L.cfg.pr) ? ', p_r at ' + _f(L.cfg.pr, 0) + ' psia' : '') + '. The ranges hold for these values only. Full record fits them too.';
+            // wider than the band in which the benchmark still counts a closure as partly right (75 psi to either side)
+            else if (!_arr(wS) || !(wS[1] - wS[0] <= 150)) end = _arr(wS) ? 'These data do not determine the closure with this model: its range is ' + _f(wS[1] - wS[0], 0) + ' psi wide.' : 'These data do not determine the closure with this model: it has no range.';
+        }
+        return { top: top, end: end };
+    }
     function _lkHTML() {
         var B = _lkBase(), sb = _sbVals(B);
         var inp = function (k, label, unit) { return '<div class="fg-item"><label for="prism_dfit_sb_' + k + '">' + _esc(label) + ' (' + unit + ')</label><input ' + _numAttrs(unit) + ' id="prism_dfit_sb_' + k + '" data-dfit-sb="' + k + '" value="' + _esc(_isNum(sb[k]) ? sb[k] : '') + '"></div>'; };
@@ -3151,30 +3174,25 @@
         else if (!cfg) html += _verdict('warn', 'The leak-off model is not available in this build yet.');
         html += '</div></div>';
         html += '<div><div class="prism-sub">History match</div><div class="fg wts-line"><div class="fg-item"><label for="prism_dfit_lk_preset">Preset</label><select id="prism_dfit_lk_preset">' +
-                [['falloff', 'Falloff only'], ['full', 'Full record'], ['geometry', 'Geometry'], ['pdl', 'Pressure-dependent leak-off'], ['spurt', 'Spurt']].map(function (o) { return '<option value="' + o[0] + '">' + _esc(o[1]) + '</option>'; }).join('') +
+                Object.keys(LK_PRESET).map(function (o) { return '<option value="' + o + '">' + _esc(LK_PRESET[o]) + '</option>'; }).join('') +
                 '</select></div></div><div class="prism-dfit-bar">' + _btn('prism_dfit_lk_fit', 'Fit', 'lkFit', 'btn-primary') + _btn('prism_dfit_lk_struct', 'Structural spread', 'lkStruct') + _btn('prism_dfit_lk_cancel', 'Cancel', 'lkCancel') + '</div>';
         var T = test(), fit = T.lk && T.lk.fit;
-        // a match stored by an earlier release stays as it was and says so
-        if (fit && fit.params && T.lk.basis !== 'test') html += _verdict('warn', 'This match is from before a correction' + (fit.at ? ' (' + String(fit.at).slice(0, 10) + ')' : '') + '. It took typical values of rock, fluid and pumping, not those of this test. Press Fit again.');
-        else if (fit && fit.params && B && B.test && T.lk.cfg && _cfgKey(T.lk.cfg) !== _cfgKey(B.cfg)) html += _verdict('warn', 'An input or the closure of the test changed after this match. Press Fit again.');
+        var W = _lkWarn(T, B);
+        if (W.top) html += _verdict('warn', W.top);
         if (fit && fit.params) html += _table(['Parameter', 'Value', '95 % CI', 'Inflated CI'], Object.keys(fit.params).map(function (k) {
             var ci = fit.ci95 && fit.ci95[k], cj = fit.ci95Inflated && fit.ci95Inflated[k];
-            return [_name(k), _sig(fit.params[k], 4), ci ? _sig(ci[0], 4) + ' – ' + _sig(ci[1], 4) : '—', cj ? _sig(cj[0], 4) + ' – ' + _sig(cj[1], 4) : '—'];
+            return [_lkName(k), _sig(fit.params[k], 4), ci ? _sig(ci[0], 4) + ' – ' + _sig(ci[1], 4) : '—', cj ? _sig(cj[0], 4) + ' – ' + _sig(cj[1], 4) : '—'];
         }), 'prism_dfit_lk_fit_tbl');
         if (fit && fit.params && T.lk.basis === 'test') {
             var wS = fit.ci95Inflated && fit.ci95Inflated.sigmaC, c0 = T.lk.cfg && _num(T.lk.cfg.sigmaC), off = _arr(wS) && c0 ? Math.max(wS[0] - c0, c0 - wS[1], 0) : null, held = !_isNum(fit.params.KIc);
             html += _note((_isNum(fit.rmse) ? 'Misfit ' + _sig(fit.rmse, 3) + ' psi (rmse). ' : '') +
                           (held || off === null ? '' : 'The closure it started from, ' + _f(c0, 0) + ' psia, is ' + (off > 0 ? (off < 1 ? 'just' : _f(off, 0) + ' psi') + ' outside the inflated range.' : 'inside the inflated range.')));
-            // the toughness comes from ISIP less closure: held, it brings the match back to the closure it was given, right or wrong
-            if (held) html += _verdict('warn', 'This match does not test the closure: the toughness was held at the value that belongs to ' + (c0 ? _f(c0, 0) + ' psia' : 'the closure it started from') +
-                                       (!_isNum(fit.params.pr) && T.lk.cfg && _isNum(T.lk.cfg.pr) ? ', p_r at ' + _f(T.lk.cfg.pr, 0) + ' psia' : '') + '. The ranges hold for these values only. Full record fits them too.');
-            // wider than the band in which the benchmark still counts a closure as partly right (75 psi to either side)
-            else if (!_arr(wS) || !(wS[1] - wS[0] <= 150)) html += _verdict('warn', _arr(wS) ? 'These data do not determine the closure with this model: its range is ' + _f(wS[1] - wS[0], 0) + ' psi wide.' : 'These data do not determine the closure with this model: it has no range.');
+            if (W.end) html += _verdict('warn', W.end);
         }
         var SS = fit && fit.groups && fit.groups.structural;
         if (_isObj(SS)) {
             var rr = function (k, lab, dp) { var v = SS[k]; return [lab, _arr(v) && _isNum(v[0]) && _isNum(v[1]) ? (dp == null ? _sig(v[0], 3) + ' – ' + _sig(v[1], 3) : _f(v[0], dp) + ' – ' + _f(v[1], dp)) : '—']; };
-            html += _table(['Structural spread (aperture laws, PDL on/off; χ² ≤ 1.5 × best)', 'Range'], [rr('sigmaC', 'σ_c (psia)', 0), rr('pr', 'p_r (psia)', 0), rr('k', 'k (md)'), rr('CLeq', 'CL equivalent (ft/√min)')], 'prism_dfit_lk_struct_tbl');
+            html += _table(['Structural spread' + (_isNum(SS.n) ? ': ' + SS.n + ' of 6 laws for closing walls and leak-off fit as well as the best' : ''), 'Range'], [rr('sigmaC', 'σ_c (psia)', 0), rr('pr', 'p_r (psia)', 0), rr('k', 'k (md)'), rr('CLeq', 'CL equivalent (ft/√min)')], 'prism_dfit_lk_struct_tbl');
         }
         if (fit && fit.groups && fit.groups.text) html += _note(_txt(fit.groups.text));
         return _io(_segRow('lk') + _big(_seg.lk, 260) + _schemHTML(), html + '</div>');
@@ -3324,7 +3342,10 @@
             return fit;
         };
         var AI = G.PRiSM_autoInterp;
-        if (AI && typeof AI.drive === 'function') return AI.drive(job, { shouldCancel: function () { return me.cancelled; } }).then(finish, function () { if (_lkJob === me) _lkJob = null; return null; });
+        // seven matches take a while: the bar says where it is
+        var say = function (p, label) { var b = _inDfit() ? _byId('prism_status') : null; if (b && _lkJob === me) b.textContent = b.title = 'Structural spread… ' + Math.round(100 * (_isNum(p) ? p : 0)) + ' %' + (label ? ' · ' + _txt(label) : ''); };
+        var hush = function () { var b = _byId('prism_status'); if (o.structural && b && /^Structural spread/.test(b.textContent)) b.textContent = b.title = ''; };
+        if (AI && typeof AI.drive === 'function') return AI.drive(job, { shouldCancel: function () { return me.cancelled; }, onProgress: o.structural ? say : undefined }).then(function (f) { hush(); return finish(f); }, function () { hush(); if (_lkJob === me) _lkJob = null; return null; });
         try { return finish(_runJobSync(job, function () { return me.cancelled; })); } catch (e) { _lkJob = null; return null; }
     }
 
@@ -3611,18 +3632,47 @@
         if (_isNum(c)) return (c % 1 === 0) ? _f(c, 0) : ((Math.abs(c) < 0.01) ? _sig(c, 3) : _f(c, Math.abs(c) < 10 ? 3 : (Math.abs(c) < 1000 ? 1 : 0)));
         return c == null ? '—' : String(c);
     }
+    // the history match of the leak-off model: the values with their range, what was held, how well it fits, and what it does not say (the words of its card)
+    function _lkSection(title, order) {
+        var T = test(), L = T.lk, fit = L && L.fit;
+        if (!fit || !_isObj(fit.params)) return null;
+        var g = fit.groups || {}, rows = Object.keys(fit.params).map(function (k) {
+            var c = (fit.ci95Inflated && fit.ci95Inflated[k]) || (fit.ci95 && fit.ci95[k]);
+            return [_lkName(k), _sig(fit.params[k], 4), _arr(c) && _isNum(c[0]) && _isNum(c[1]) ? _sig(c[0], 4) + ' to ' + _sig(c[1], 4) : '—'];
+        });
+        var kv = [['Preset', LK_PRESET[L.preset] || String(L.preset || '—')]];
+        if (_isNum(fit.rmse)) kv.push(['Misfit (psi, rmse)', _sig(fit.rmse, 3)]);
+        if (_isNum(g.Gamma) && g.Gamma > 0) kv.push(['Γ (psi/√min)', _f(g.Gamma, 2)]);
+        var blocks = [{ kind: 'kv', rows: kv }, { kind: 'table', head: ['Parameter', 'Value', '95 % range'], rows: rows }];
+        var W = _lkWarn(T, _lkBase());
+        [W.top, W.end].forEach(function (t) { if (t) blocks.push({ kind: 'verdict', level: 'warn', text: t }); });
+        return { id: 'dfit-lk', title: title, order: order, blocks: blocks };
+    }
+    // a long note as items of whole sentences (one item holds 299 characters: the end of a longer one was lost)
+    function _sentences(t) {
+        var out = [], cur = '';
+        String(t == null ? '' : t).replace(/([.;]) (?=\S)/g, '$1\u0001').split('\u0001').forEach(function (x) { if (cur && (cur + ' ' + x).length > 290) { out.push(cur); cur = x; } else cur = cur ? cur + ' ' + x : x; });
+        if (cur) out.push(cur);
+        return out.map(_txt);
+    }
+    var ENG_SEC = { 'dfit-classify': 'dfit-type', 'dfit-lk': 'dfit-model' };      // the names in the report model (57): until 6.4 these two parts had a tick box and never came
     function _sectionFn(id, title, order) {
         var fn = function () {
             if (!_inDfit()) return null;
             var d = dstate(), R = d.report || {};
             if (R.groups && R.groups[id] === false) return null;
             var m = _reportModel(), sec = null;
-            if (m) for (var i = 0; i < m.sections.length; i++) if (m.sections[i].id === id) sec = m.sections[i];
+            if (m) for (var i = 0; i < m.sections.length; i++) if (m.sections[i].id === (ENG_SEC[id] || id)) sec = m.sections[i];
             if (id === 'dfit-log' && R.log !== false) {
                 var T = test(), logBlocks = [], own = _userPick('closure') || _userPick('isip') || Object.keys(T.picks.user).length > 0;
                 if (T.log.length) logBlocks.push({ kind: 'table', head: ['#', 'When', 'Who', 'Item', 'Old', 'New', 'Reason'], rows: T.log.slice(-60).map(function (l) { return [l.seq, l.at, l.who || '—', l.item, JSON.stringify(l.old), JSON.stringify(l.new), l.reason || '—']; }), ev: false });
                 if (sec) sec = { id: id, title: sec.title, order: order, blocks: (sec.blocks || []).filter(function (b) { return !(own && b && b.text === 'No user picks or overrides.'); }).concat(logBlocks) };
                 else if (logBlocks.length) sec = { id: id, title: title, order: order, blocks: logBlocks };
+            }
+            if (id === 'dfit-lk') sec = _lkSection(title, order) || sec;
+            if (id === 'dfit-classify' && sec) {      // the type in words, as on its card
+                var ct = (_run() && _run().classification && _run().classification.type) || '';
+                sec = Object.assign({}, sec, { blocks: sec.blocks.map(function (b) { return b.kind !== 'kv' ? b : { kind: 'kv', rows: b.rows.map(function (r) { return r[0] === 'Type' && ct && String(r[1]).indexOf(ct) === 0 ? ['Type', _typeWords(ct) + String(r[1]).slice(ct.length)] : r; }) }; }) });
             }
             if (!sec || !_arr(sec.blocks) || !sec.blocks.length) return null;
             // 36 renders a section's legacy kv / table / notes AND its blocks, so a section that gave both showed every table twice
@@ -3634,7 +3684,7 @@
                 else if (b.kind === 'kpi' && _arr(b.items)) blocks.push({ kind: 'kv', pairs: b.items.map(function (it) { return [_txt(it.label), _txt(_blockCell(it.value))]; }) });
                 else if (b.kind === 'table' && _arr(b.head)) blocks.push({ kind: 'table', title: b.title ? _txt(b.title) : '', head: b.head.map(_txt), rows: (b.rows || []).map(function (r) { return (_arr(r) ? r : []).map(function (c) { return _txt(_blockCell(c)); }); }) });
                 else if (b.kind === 'verdict') blocks.push({ kind: 'verdict', level: b.level, text: _txt(b.text).replace(/^[✓⚠✗]\s*/, '') });   // 36 adds the mark
-                else if (b.kind === 'notes') blocks.push({ kind: 'notes', items: _arr(b.items) ? b.items.map(_txt) : [_txt(b.text)] });
+                else if (b.kind === 'notes') blocks.push({ kind: 'notes', items: Array.prototype.concat.apply([], (_arr(b.items) ? b.items : [b.text]).map(_sentences)) });
                 else blocks.push(_clone(b));
             });
             return { id: id, title: _txt(sec.title || title), order: order, kv: [], table: null, notes: [], blocks: blocks };

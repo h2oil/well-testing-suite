@@ -1346,7 +1346,7 @@
 
     function _toX(keys, cfg) { return keys.map(function (k) { var v = PDEF[k].get(cfg); return PDEF[k].log ? _log(v) : v; }); }
 
-    function lkFitJob(data, cfg, preset, opts) {
+    function _oneFitJob(data, cfg, preset, opts) {
         var done = false, cancelled = false, result = null, st = null, lastLabel = 'starting';
         opts = opts || {};
         preset = preset || 'full';
@@ -1563,26 +1563,43 @@
         return { step: step, result: function () { return result; }, cancel: function () { cancelled = true; } };
     }
     function _drain(job, cap) { var n = 0, s; do { s = job.step(); n++; } while (!s.done && n < (cap || 100000)); return job.result(); }
+    // opts.structural: the match, then the six refits of the structural spread, all in one job, so the page stays free while it runs and the
+    // job gives what lkFit gives (until 6.4 only lkFit did the refits: the button of the page found no ranges)
+    function lkFitJob(data, cfg, preset, opts) {
+        if (!(opts && opts.structural)) return _oneFitJob(data, cfg, preset, opts);
+        var cur = _oneFitJob(data, cfg, preset, opts), fit = null, plan = [], rows = [], n = 0, out = null, stopped = false;
+        function end(r) { out = r; return { done: true, progress: 1, label: r && r.ok ? 'done' : 'failed' }; }
+        function step() {
+            if (out) return end(out);
+            var s = cur.step(), r;
+            if (!s.done) return { done: false, progress: fit ? (1 + n + s.progress) / 7 : s.progress / 7, label: fit ? 'structure ' + (n + 1) + ' of ' + plan.length : s.label };
+            r = cur.result();
+            if (stopped || (!fit && !(r && r.ok))) return end(r && r.ok ? _fail('CANCELLED', 'The history match was cancelled.', []) : r);
+            if (!fit) { fit = r; try { plan = _structures(fit, opts); } catch (e) { return end(fit); } } else { n++; if (r && r.ok) rows.push(r); }
+            if (n >= plan.length) { if (rows.length) _spreadOf(fit, rows, data); return end(fit); }
+            cur = _oneFitJob(data, plan[n].cfg, preset, plan[n].opts);
+            return { done: false, progress: (1 + n) / 7, label: 'structure ' + (n + 1) + ' of ' + plan.length };
+        }
+        return { step: step, result: function () { return out; }, cancel: function () { stopped = true; cur.cancel(); } };
+    }
     function lkFit(data, cfg, preset, opts) {
-        try {
-            var r = _drain(lkFitJob(data, cfg, preset, opts));
-            if (r && r.ok && opts && opts.structural) _structural(r, data, preset, opts);
-            return r;
-        } catch (err) { return _fail('FIT_FAILED', err && err.message || err, []); }
+        try { return _drain(lkFitJob(data, cfg, preset, opts)); } catch (err) { return _fail('FIT_FAILED', err && err.message || err, []); }
     }
     // structural spread: refit with each aperture law and PDL on/off; ranges over the structures with Δχ²/s² ≤ 4 + 2·|Δn_p|
-    function _structural(fit, data, preset, opts) {
-        var laws = ['none', 'exp', 'hyp'], rows = [];
+    function _structures(fit, opts) {
+        var laws = ['none', 'exp', 'hyp'], plan = [];
         laws.forEach(function (law) {
             [false, true].forEach(function (pdl) {
                 var c = _clone(fit.cfg); c.aperture.law = law; c.pdl.Cd = pdl ? 0.002 : 0;
                 var free = fit.free.filter(function (k) { return k !== 'sh' && k !== 'sc' && k !== 'Cd'; });
                 if (law === 'hyp') free.push('sh'); if (law === 'exp') free.push('sc'); if (pdl) free.push('Cd');
                 var o = _clone(opts); o.free = free; o.structural = false; o.multiStart = false;
-                var f = _drain(lkFitJob(data, c, preset, o));
-                if (f && f.ok) rows.push(f);
+                plan.push({ cfg: c, opts: o });
             });
         });
+        return plan;
+    }
+    function _spreadOf(fit, rows, data) {
         // kept: Δχ²/s² ≤ 4 + 2·|Δn_p| against the best structure (s² = χ²_best/(n − n_p,best), the residual variance). The
         // ratio rule χ² ≤ 1.5·χ²_best depended on n: noise-free it kept only the true structure (a one-point range), on noisy
         // data with n ≈ 500 it admitted structures up to Δχ²/s² ≈ 250
