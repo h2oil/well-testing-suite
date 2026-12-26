@@ -1382,7 +1382,12 @@ function reportResults() {
 var CSV_PRESSURE = ['dt_hr', 'p_psia', 'q', 'dp_psi', 'dp_deriv_psi', 'model_dp_psi', 'model_dp_deriv_psi', 'residual_psi', 't_hr'];
 var CSV_RATE = ['t_day', 'q', 'model_q', 'residual_q'];
 function _csvRateUnit(c) { var f = (c && c.well && c.well.fluid) || ((G.PRiSM_pvt && G.PRiSM_pvt.fluidType) || 'oil'); return /gas/i.test(String(f)) ? 'mscf_d' : 'stb_d'; }
-function _csvHeader(base, c) { var u = _csvRateUnit(c); return base.map(function (h) { return /^(model_|residual_)?q$/.test(h) ? h + '_' + u : h; }); }
+// Gas on pseudo-pressure: the differences are Δm(p) in psi²/cp, and the column says so (the pressure p_psia beside it stays in psia).
+var CSV_PSEUDO = { dp_psi: 'dm_psi2_cp', dp_deriv_psi: 'dm_deriv_psi2_cp', model_dp_psi: 'model_dm_psi2_cp', model_dp_deriv_psi: 'model_dm_deriv_psi2_cp', residual_psi: 'residual_psi2_cp' };
+function _csvHeader(base, c) {
+    var u = _csvRateUnit(c), a = c && c.adata, m = !!(a && a.pseudo), ta = !!(a && a.pseudoTime);      // ta_hr: normalised pseudo-time, when that option is on
+    return base.map(function (h) { return /^(model_|residual_)?q$/.test(h) ? h + '_' + u : m && CSV_PSEUDO[h] ? CSV_PSEUDO[h] : ta && h === 'dt_hr' ? 'ta_hr' : h; });
+}
 function _csvNum(v) { return _isNum(v) ? String(+v.toPrecision(10)) : ''; }
 
 function buildReportCSV() {

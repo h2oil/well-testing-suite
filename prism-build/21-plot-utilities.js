@@ -1336,20 +1336,27 @@
         return b('Well', { available: 'true', complete: w.complete ? 'true' : 'false' }, children.length ? children : null, 1);
     }
 
+    // "Rate only": the analysis is that of the rates; the pressures of the file stand in its samples and are not analysed (6.4)
+    function _rateOnly() { return !!(G.PRiSM && G.PRiSM.mode === 'decline'); }
+    // Gas on pseudo-pressure: the differences are Δm(p) in psi²/cp and carry that name; the reference is given as a pressure in psia
+    function _dpNames(ad) { var t = ad.pseudoTime ? 'ta_hr' : 'dt_hr'; return ad.pseudo ? { t: t, dp: 'dm_psi2_cp', dv: 'dm_deriv_psi2_cp' } : { t: t, dp: 'dp_psi', dv: 'dp_deriv_psi' }; }      // ta_hr: normalised pseudo-time
+    function _pRefPsia(ad) { return ad.pseudo ? (_num(ad.pRefPressure) ? ad.pRefPressure : null) : (_num(ad.pRef) ? ad.pRef : null); }
+
     // C2 analysis data: Δt, p, sign-aware Δp and its Bourdet derivative.
     function _serializeDerivative(b) {
-        var ad = _analysisData();
+        var ad = _rateOnly() ? null : _analysisData(), nm;
         if (!ad || !ad.ok) return b('DerivativeData', { available: 'false' }, null, 1);
+        nm = _dpNames(ad);
         var attrs = {
             available: 'true', count: ad.t.length,
-            pRef: _num(ad.pRef) ? ad.pRef : null, pRefSource: ad.pRefSource || null,
+            pRef: _pRefPsia(ad), mRef_psi2_cp: ad.pseudo && _num(ad.pRef) ? ad.pRef : null, pRefSource: ad.pRefSource || null,
             testType: ad.testType || null, timeFn: ad.timeFn || null, L: _num(ad.L) ? ad.L : null
         };
         return b('DerivativeData', attrs, [
-            b('dt_hr', null, _arrCompact(_toArr(ad.t)), 2),
+            b(nm.t, null, _arrCompact(_toArr(ad.t)), 2),
             ad.p ? b('p_psia', null, _arrCompact(_toArr(ad.p)), 2) : '',
-            b('dp_psi', null, _arrCompact(_toArr(ad.dp)), 2),
-            ad.deriv ? b('dp_deriv_psi', null, _arrCompact(_toArr(ad.deriv)), 2) : ''
+            b(nm.dp, null, _arrCompact(_toArr(ad.dp)), 2),
+            ad.deriv ? b(nm.dv, null, _arrCompact(_toArr(ad.deriv)), 2) : ''
         ].filter(Boolean), 1);
     }
 
@@ -1428,8 +1435,8 @@
             children.push(b('LastFit', { model: lf.modelKey || lf.model || null, source: lf.source || null },
                             lfChildren.length ? lfChildren : null, 2));
         }
-        // "Rate only": that there is no straight line through the pressures says nothing about a decline (6.4)
-        if (st.semilog && typeof st.semilog === 'object' && !(st.semilog.ok === false && G.PRiSM && G.PRiSM.mode === 'decline')) {
+        // "Rate only": a straight line through the pressures, or that there is none, is no result of a decline (6.4)
+        if (st.semilog && typeof st.semilog === 'object' && !_rateOnly()) {
             // Δp_skin, FE, DR, J and rw′ wait for the inputs they need, as on the rail and in the report (34 PRiSM_skinNeeds)
             var sl = st.semilog, need = '';
             try { need = typeof G.PRiSM_skinNeeds === 'function' ? G.PRiSM_skinNeeds(typeof G.PRiSM_getWell === 'function' ? G.PRiSM_getWell() : null, sl).text : ''; } catch (e) { need = ''; }
@@ -1622,14 +1629,14 @@
         return lines.join('\n');
     }
 
-    // Analysis data (C2): Δt, t, p, Δp and Δp′ in psi.
+    // Analysis data (C2): Δt, t, p, Δp and Δp′ in psi (gas on pseudo-pressure: Δm(p) in psi²/cp, under that name).
     function _analysisTable(ad, sep) {
         if (!ad || !ad.ok || !ad.t) return '';
         var t = _toArr(ad.t), tAbs = _toArr(ad.tAbs), p = _toArr(ad.p), dp = _toArr(ad.dp), dv = _toArr(ad.deriv);
-        var cols = ['dt_hr'];
+        var nm = _dpNames(ad), cols = [nm.t];
         if (tAbs) cols.push('t_hr');
         if (p) cols.push('p_psia');
-        cols.push('dp_psi', 'dp_deriv_psi');
+        cols.push(nm.dp, nm.dv);
         var lines = [cols.join(sep)];
         for (var i = 0; i < t.length; i++) {
             var row = [String(t[i])];
@@ -1642,11 +1649,14 @@
     }
 
     function _dataJSON(ds, ad) {
-        var out = { units: { t: 'hr', p: 'psia', dp: 'psi' } };
+        var out = { units: { t: 'hr', p: 'psia', dp: 'psi' } }, m = !!(ad && ad.ok && ad.pseudo);
+        if (m) { delete out.units.dp; out.units.dm = 'psi2/cp'; }
         if (ds && ds.t) out.raw = { t_hr: _toArr(ds.t), p_psia: _toArr(ds.p) || null, q: _toArr(ds.q) || null, periods: ds.periods || null };
         if (ad && ad.ok) {
-            out.analysis = { dt_hr: _toArr(ad.t), p_psia: _toArr(ad.p) || null, dp_psi: _toArr(ad.dp), dp_deriv_psi: _toArr(ad.deriv) || null,
-                             pRef: ad.pRef, pRefSource: ad.pRefSource || null, testType: ad.testType || null };
+            var nm = _dpNames(ad), A = out.analysis = {};
+            A[nm.t] = _toArr(ad.t); A.p_psia = _toArr(ad.p) || null; A[nm.dp] = _toArr(ad.dp); A[nm.dv] = _toArr(ad.deriv) || null;
+            A.pRef = _pRefPsia(ad); if (m) A.mRef_psi2_cp = ad.pRef;
+            A.pRefSource = ad.pRefSource || null; A.testType = ad.testType || null;
         }
         return JSON.stringify(out);
     }
@@ -1658,7 +1668,7 @@
             try {
                 var ds = G.PRiSM_dataset;
                 if (!ds || !ds.t || !ds.t.length) { resolve({ success: false, error: 'No dataset loaded' }); return; }
-                var ad = (format === 'raw-tsv' || format === 'raw-csv') ? null : _analysisData();
+                var ad = (format === 'raw-tsv' || format === 'raw-csv' || _rateOnly()) ? null : _analysisData();
                 var sep = (format === 'csv' || format === 'raw-csv') ? ',' : '\t';
                 var text;
                 if (format === 'json') text = _dataJSON(ds, ad);

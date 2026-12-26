@@ -3,6 +3,7 @@
 //   Δm_S = 0.8686·m′·S,  FE = (Δm_dd − Δm_S)/Δm_dd  with p* = p_i.
 //   GS1  one flow efficiency in the report: the interpretation says what the key results say, and both the known answer (it said 100 % beside a skin of 7)
 //   GS2  the reference pressure on step 2 is a pressure; the error of the fit has the unit psi²/cp on the page and in the report; an oil test keeps psi
+//   GS3  the files name what they hold: Δm(p) in psi²/cp is dm_psi2_cp (it stood under dp_psi), the reference is a pressure; a decline carries no pressure analysis
 'use strict';
 const WP = 'V64-GAS';
 const GAS = { T: 200, sg: 0.7, pi: 5000, h: 30, phi: 0.15, rw: 0.3, Sw: 0.25, q: 5000, k: 10, S: 7 };
@@ -48,5 +49,21 @@ module.exports = [
     // the example is an oil test
     const b = app; b.gotoTab(1); W.PRiSM_showView(1, 'load'); app.flush(100); app.click('prism_data_demo'); app.flush(200); app.click('prism_data_demo'); app.flush(500); assert.strictEqual(W.PRiSM_getWell().fluid, 'oil'); const o = fit(app); assert.ok(o.f.ok); assert.strictEqual(o.f.dpUnit, undefined);
     W.PRiSM_setLastFit(o.f); app.flush(300); assert.strictEqual(rep()[0], 'psi'); W.PRiSM_showView(4, 'fit'); app.flush(300); assert.match(txt(app.find('#pgBody')), /RMSE [0-9.,e+-]+ ?psi(?!²)/);
+  } },
+  { name: 'GS3 CSV, copied table, XML and JSON of a gas test name the pseudo-pressure (dm_psi2_cp, not dp_psi) and give the reference in psia; pseudo-time is ta_hr; an oil test keeps dp_psi; Rate only copies the rates and carries no straight line', wp: WP, integration: true, timeoutMs: 120000, async run(app, assert) {
+    const W = app.win, K = gas(app, 7), T = mTable(W, 7000), r = fit(app); W.PRiSM_setLastFit(r.f); app.flush(500);
+    const copy = async (f) => { const x = await W.PRiSM_copyDataToClipboard(f); assert.ok(x.text || x.success, x.error); return String(x.text || app.clipboard); }, xml = () => W.PRiSM_exportXML(app.toWin({ pretty: false })).xmlString, PSI = /(^|[^a-z])(model_)?(dp|dp_deriv|residual)_psi(?!2)/;
+    const csv = W.PRiSM_buildReportCSV(), H = 'dt_hr,p_psia,q_mscf_d,dm_psi2_cp,dm_deriv_psi2_cp,model_dm_psi2_cp,model_dm_deriv_psi2_cp,residual_psi2_cp,t_hr'; assert.strictEqual(csv.text.split('\n')[0], H);
+    const row = csv.text.split('\n')[40].split(',').map(Number); assert.rel(row[3], T.mOf(row[1]) - T.mOf(K.pwf), 2e-3, 'the difference is one of m(p)'); assert.ok(row[3] > 1e6 && row[1] < 5001); assert.near(row[7], row[3] - row[5], 1e-3 * row[3]);
+    const tsv = (await copy('tsv')).split('\n'); assert.strictEqual(tsv[0], 'dt_hr\tt_hr\tp_psia\tdm_psi2_cp\tdm_deriv_psi2_cp'); assert.rel(+tsv[40].split('\t')[3], row[3], 1e-6);
+    const x = xml(), at = (k) => +(new RegExp(k + '="([^"]*)"').exec(x) || [])[1]; assert.includes(x, '<dm_psi2_cp>'); assert.includes(x, '<dm_deriv_psi2_cp>'); assert.near(at('pRef'), K.pwf, 1, 'reference in psia'); assert.rel(at('mRef_psi2_cp'), T.mOf(K.pwf), 2e-3); assert.includes(x, '<Semilog');
+    const j = JSON.parse(await copy('json')); assert.strictEqual(j.units.dm, 'psi2/cp'); assert.strictEqual(j.units.dp, undefined); assert.near(j.analysis.pRef, K.pwf, 1); assert.rel(j.analysis.dm_psi2_cp[39], row[3], 1e-6);
+    [csv.text, tsv.join('\n'), x, JSON.stringify(j)].forEach((t, i) => assert.ok(!PSI.test(t), 'file ' + i));
+    W.PRiSM_setGasOption('pseudoTime', true); app.flush(200); const ad = W.PRiSM_getAnalysisData(); assert.strictEqual(ad.pseudoTime, true); assert.match(W.PRiSM_buildReportCSV().text, /^ta_hr,p_psia,/); assert.match(await copy('tsv'), /^ta_hr\tt_hr\t/); assert.includes(xml(), '<ta_hr>'); W.PRiSM_setGasOption('pseudoTime', false); app.flush(200);
+    // the same record as rates: what is copied are the samples, nothing of the pressures is analysed
+    W.PRiSM.setMode('decline'); app.flush(300); assert.ok(W.PRiSM_state.semilog, 'the line of the pressure test is still in the memory'); const d = xml(); assert.ok(!/<Semilog/.test(d)); assert.match(d, /<DerivativeData available="false"/); assert.match(await copy('tsv'), /^t_hr\tp_psia\tq\n0\t5000\t5000\n/); assert.ok(!PSI.test(d) && !/dm_psi2/.test(d));
+    W.PRiSM.setMode('transient'); app.flush(300); assert.includes(xml(), '<Semilog');
+    // the example is an oil test
+    W.PRiSM_showView(1, 'load'); app.flush(100); app.click('prism_data_demo'); app.flush(200); app.click('prism_data_demo'); app.flush(500); assert.strictEqual(W.PRiSM_getWell().fluid, 'oil'); assert.match(W.PRiSM_buildReportCSV().text, /^dt_hr,p_psia,q_stb_d,dp_psi,dp_deriv_psi,model_dp_psi,/); assert.match(await copy('tsv'), /^dt_hr\tt_hr\tp_psia\tdp_psi\tdp_deriv_psi/); const o = xml(); assert.includes(o, '<dp_psi>'); assert.ok(!/mRef_psi2/.test(o));
   } },
 ];
