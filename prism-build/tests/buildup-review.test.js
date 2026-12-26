@@ -561,6 +561,11 @@ module.exports = [
       assert(/^✓ Signed off by Reviewer B \(Reservoir engineer\) on 2026-07-02 · hash [0-9a-f]{16}\.$/.test(s11(m1)[0]), 'S11 ✓ verdict: ' + s11(m1)[0]);
       assert.strictEqual(m1.signature.hash, so.hash);
       assert(R.check(m1, an, R.evidence(an), { review: rv, signoff: so }).ok, 'the signed report passes the evidence check');
+      // 6.5: signed without a role: no empty brackets, neither in the verdict nor in the row
+      const so0 = R.signoff(Object.assign({}, form, { role: '' }), an, rv), m0r = R.report(an, rv, null, so0, imp);
+      assert(so0.ok && /^✓ Signed off by Reviewer B on 2026-07-02 · hash [0-9a-f]{16}\.$/.test(s11(m0r)[0]), 'without a role: ' + s11(m0r)[0]);
+      assert(JSON.stringify(m0r.sections.find((s) => s.id === 'S11')).indexOf('({r})') < 0, 'the row Signed by has no brackets either');
+      assert(R.check(m0r, an, R.evidence(an), { review: rv, signoff: so0 }).ok, 'and passes the evidence check');
       // a result edit → CHANGED
       const an2 = clone(an); an2.tests[5].result.final.S = 6.5;
       assert.strictEqual(R.status(an2, rv, so), 'CHANGED', 'result edit');

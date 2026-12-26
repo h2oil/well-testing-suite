@@ -94,7 +94,8 @@ const WTS_shell = (function () {
         let c = $('pgStaleChip'), why = null;
         const st = (typeof page === 'string' && page !== 'home') ? status(page, true) : null, body = $('pgBody');
         try { why = window.WTS_ui && window.WTS_ui.staleWhy ? window.WTS_ui.staleWhy() : null; } catch (e) { why = null; }
-        if (why == null && st && st.state === 'stale') why = String(st.text || '').replace(/^Inputs changed:?\s*/, '');
+        const own = typeof page === 'string' && !!((window.WTS_calcRegistry || {})[page] || {}).ownStale;   // 6.5: a page that says itself when its results are old; the list is about its kept report
+        if (why == null && !own && st && st.state === 'stale') why = String(st.text || '').replace(/^Inputs changed:?\s*/, '');
         if (why == null && body && body.querySelector && body.querySelector('.wts-stale')) why = 'press Calculate for new results';
         if (why == null) { if (c && c.parentNode) c.parentNode.removeChild(c); return; }
         if (!c) { c = document.createElement('span'); c.id = 'pgStaleChip'; c.className = 'v5-stale-chip'; c.setAttribute('role', 'status'); host.appendChild(c); }

@@ -226,7 +226,7 @@
         var xr = st.view ? [st.view.x0, st.view.x1] : (lock ? lock.xr : _range(xa, _extent(sp, hidden, 'x'), 0.03));
         var yr = st.view ? [st.view.y0, st.view.y1] : (lock ? lock.yr : _range(ya, _extent(sp, hidden, 'y'), 0.06));
         var x2r = x2a ? (st.view && st.view.x20 != null ? [st.view.x20, st.view.x21] : (lock && lock.x2r ? lock.x2r : _range(x2a, _extent(sp, hidden, 'x2'), 0.05))) : null;
-        var rnd = sp.ticks === 'round', nx = narrow ? 4 : 7, ny = narrow ? 5 : 7;
+        var rnd = sp.ticks === 'round', nx = narrow ? 4 : 7, ny = Math.min(narrow ? 5 : 7, Math.max(2, Math.floor(P.h / 24)));      // 6.5: a low plot has fewer numbers beside it
         if (rnd && !st.view && !lock) { xr = _roundTo(xr, xa, nx); yr = _roundTo(yr, ya, ny); }
         if (sp.equalScale && !xa.log && !ya.log) { var eq = _equal(xr, yr, P); xr = eq.xr; yr = eq.yr; }   // 5.4: 1 unit of x = 1 unit of y on screen
         st.lastR = { xr: xr, yr: yr, x2r: x2r };

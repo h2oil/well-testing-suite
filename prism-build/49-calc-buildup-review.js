@@ -2403,7 +2403,11 @@
         return _verdict(level, tpl, vals, which === 'delta' ? ['T2', 'T1'] : ['T3']);
     }
     function _statusVerdict(c, st) {
-        if (st === 'SIGNED') return _verdict('ok', '✓ Signed off by {name} ({role}) on {date} · hash {h}.', { name: c.V('V14', 'signer'), role: c.V('V14', 'role'), date: c.V('V14', 'signedAt'), h: c.V('V14', 'sigHash16') }, ['V14']);
+        if (st === 'SIGNED') {      // without a role no empty brackets (6.5)
+            var role = c.V('V14', 'role'), vals = { name: c.V('V14', 'signer'), date: c.V('V14', 'signedAt'), h: c.V('V14', 'sigHash16') };
+            if (role.v) vals.role = role;
+            return _verdict('ok', '✓ Signed off by {name}' + (role.v ? ' ({role})' : '') + ' on {date} · hash {h}.', vals, ['V14']);
+        }
         if (st === 'CHANGED') return _verdict('warn', '⚠ DRAFT — changed after sign-off on {date}; sign off again after review.', { date: c.V('V14', 'signedAt') }, ['V14']);
         var n = c.review ? canSign(c.review).open.length : 0;
         if (n) return _verdict('warn', '⚠ DRAFT — not signed off ({n} ' + (n === 1 ? 'finding needs' : 'findings need') + ' a decision).', { n: c.V('V14', 'nOpen') }, ['V14']);
@@ -2890,7 +2894,7 @@
         var b = [_statusVerdict(c, st)].concat(_auditVerdicts(c)), so = c.signoff;
         if (so && so.hash) {
             b.push(_kv([
-                _row('Signed by', _tv('{n} ({r})', { n: c.V('V14', 'signer'), r: c.V('V14', 'role') }), ['V14']),
+                _row('Signed by', c.V('V14', 'role').v ? _tv('{n} ({r})', { n: c.V('V14', 'signer'), r: c.V('V14', 'role') }) : c.V('V14', 'signer'), ['V14']),
                 _row('Signed on', c.V('V14', 'signedAt'), ['V14']),
                 _row('Signature (first 16)', c.V('V14', 'sigHash16'), ['V14']),
                 _row('Signature (SHA-256)', c.V('V14', 'sigHash'), ['V14']),

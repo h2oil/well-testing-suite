@@ -2027,6 +2027,7 @@
         badge: 'Production',
         bc: 'dc-b-green',
         desc: 'Play a Well Performance well in time: start-up, choke changes, shut-in and build-up, gas-well loading and unloading, foamer, intermittent production, gas-lift unloading and ESP start-up, with a recorder, replay files and cases.',
+        ownStale: true,      // _syncOld says it when the run is older than the well or the settings; the list of the host is about the kept report
         hooks: { silent: true, after: function () { _eventsAfterRestore(); G.calcWellDyn(); },
             collect: function () { return { events: _clone(ST.events) || [], preset: { key: ST.presetKey || 'steady', edited: !!ST.evEdited } }; },
             restore: function (body, x) { ST.evRestored = x ? _cleanEvents(x.events) : null; ST.evNamed = x && _isObj(x.preset) ? { key: String(x.preset.key), edited: !!x.preset.edited } : null; } },

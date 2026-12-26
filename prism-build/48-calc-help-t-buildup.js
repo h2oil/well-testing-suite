@@ -9,7 +9,7 @@ G.WTS_helpContent.factories.push({ group: 't-buildup', routes: ['buildup'], buil
 function F(l) { return l.map(function (r) { var a = r.split('~'); return [a[1], 'bu_' + a[0], '', a[2], a[3]].join('~'); }); }      // rows 'id~label~default~text'
 function flow(n) { return { kind: 'flow', name: n }; }      // done on the page by tests/_help63-keys.js
 var DEMO = [{ action: 'buildupDemo', args: 'oil' }, { click: '#bu_run' }, { waitFor: '#bu_res[data-done="1"]' }], EX = 'Load the oil example: **More ▾**, then **Example: oil well**. Press **Analyse**.';
-return { guides: { buildup: { route: 'buildup', reviewed: 'v6.5', reviewedSrc: '16683f78', units: 'dual',
+return { guides: { buildup: { route: 'buildup', reviewed: 'v6.5', reviewedSrc: '1f90132b', units: 'dual',
 keywords: ['build-up', 'shut-in', 'fall-off', 'permanent gauge', 'skin trend', 'sign-off', 'pressure transient'],
 purpose: 'Finds the shut-ins in gauge data, reads each flat derivative ([[glossary#iarf|IARF]]) and follows [[glossary#skin|skin]], k and [[glossary#pstar|p*]].',
 notDocumented: [['^bu_a_(cd|co|cg|cw|ch)$|^bu_g_(ct|cp|cT|cq)$', 'the columns of the table that was read: explained under Columns, units, time zone'], ['^bu_(ai_free|so_ack)$', 'said by the tick itself'], ['^bu_sr_(phi|ct|rw|B|mu|q)$', 'explained with Net pay h of the same list']].map(function (x) { return { pattern: x[0], why: x[1] }; }),

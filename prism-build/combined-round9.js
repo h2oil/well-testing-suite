@@ -13115,7 +13115,7 @@ function Y(l, id, d, t) { return inp(l, 'wd_' + id, d, t); }
 function ds(id, view, t, alt, a, sc) { return { id: id, view: view, target: t, alt: alt, caption: alt, setup: [{ action: 'welldynRun', args: a }, { scroll: sc }] }; }
 var PV = 'provisional — not verified against a published example';
 var welldyn = {
-  route: 'welldyn', reviewed: 'v6.5', reviewedSrc: '6d978aeb', units: 'dual',
+  route: 'welldyn', reviewed: 'v6.5', reviewedSrc: 'fb3e42c1', units: 'dual',
   keywords: ['transient', 'liquid loading', 'unloading', 'shut-in', 'start-up', 'gas lift', 'ESP', 'replay'],
   purpose: 'Plays the well of Nodal Analysis in time: start-up, choke changes, shut-in and build-up, loading and unloading, foamer, cycles, gas lift and ESP.',
   what: ['A 1-D transient model of the well on the same model as [[wellperf]]: no re-entry. Mass of gas, oil and water per cell along MD; pressure from the gradient correlation of the well, and a [[glossary#driftflux|drift flux]] model at low velocity. A steady run settles on the nodal operating point.',
@@ -13997,7 +13997,7 @@ G.WTS_helpContent.factories.push({ group: 't-buildup', routes: ['buildup'], buil
 function F(l) { return l.map(function (r) { var a = r.split('~'); return [a[1], 'bu_' + a[0], '', a[2], a[3]].join('~'); }); }      // rows 'id~label~default~text'
 function flow(n) { return { kind: 'flow', name: n }; }      // done on the page by tests/_help63-keys.js
 var DEMO = [{ action: 'buildupDemo', args: 'oil' }, { click: '#bu_run' }, { waitFor: '#bu_res[data-done="1"]' }], EX = 'Load the oil example: **More ▾**, then **Example: oil well**. Press **Analyse**.';
-return { guides: { buildup: { route: 'buildup', reviewed: 'v6.5', reviewedSrc: '16683f78', units: 'dual',
+return { guides: { buildup: { route: 'buildup', reviewed: 'v6.5', reviewedSrc: '1f90132b', units: 'dual',
 keywords: ['build-up', 'shut-in', 'fall-off', 'permanent gauge', 'skin trend', 'sign-off', 'pressure transient'],
 purpose: 'Finds the shut-ins in gauge data, reads each flat derivative ([[glossary#iarf|IARF]]) and follows [[glossary#skin|skin]], k and [[glossary#pstar|p*]].',
 notDocumented: [['^bu_a_(cd|co|cg|cw|ch)$|^bu_g_(ct|cp|cT|cq)$', 'the columns of the table that was read: explained under Columns, units, time zone'], ['^bu_(ai_free|so_ack)$', 'said by the tick itself'], ['^bu_sr_(phi|ct|rw|B|mu|q)$', 'explained with Net pay h of the same list']].map(function (x) { return { pattern: x[0], why: x[1] }; }),
@@ -26649,7 +26649,11 @@ pipesz: {
         return _verdict(level, tpl, vals, which === 'delta' ? ['T2', 'T1'] : ['T3']);
     }
     function _statusVerdict(c, st) {
-        if (st === 'SIGNED') return _verdict('ok', '✓ Signed off by {name} ({role}) on {date} · hash {h}.', { name: c.V('V14', 'signer'), role: c.V('V14', 'role'), date: c.V('V14', 'signedAt'), h: c.V('V14', 'sigHash16') }, ['V14']);
+        if (st === 'SIGNED') {      // without a role no empty brackets (6.5)
+            var role = c.V('V14', 'role'), vals = { name: c.V('V14', 'signer'), date: c.V('V14', 'signedAt'), h: c.V('V14', 'sigHash16') };
+            if (role.v) vals.role = role;
+            return _verdict('ok', '✓ Signed off by {name}' + (role.v ? ' ({role})' : '') + ' on {date} · hash {h}.', vals, ['V14']);
+        }
         if (st === 'CHANGED') return _verdict('warn', '⚠ DRAFT — changed after sign-off on {date}; sign off again after review.', { date: c.V('V14', 'signedAt') }, ['V14']);
         var n = c.review ? canSign(c.review).open.length : 0;
         if (n) return _verdict('warn', '⚠ DRAFT — not signed off ({n} ' + (n === 1 ? 'finding needs' : 'findings need') + ' a decision).', { n: c.V('V14', 'nOpen') }, ['V14']);
@@ -27136,7 +27140,7 @@ pipesz: {
         var b = [_statusVerdict(c, st)].concat(_auditVerdicts(c)), so = c.signoff;
         if (so && so.hash) {
             b.push(_kv([
-                _row('Signed by', _tv('{n} ({r})', { n: c.V('V14', 'signer'), r: c.V('V14', 'role') }), ['V14']),
+                _row('Signed by', c.V('V14', 'role').v ? _tv('{n} ({r})', { n: c.V('V14', 'signer'), r: c.V('V14', 'role') }) : c.V('V14', 'signer'), ['V14']),
                 _row('Signed on', c.V('V14', 'signedAt'), ['V14']),
                 _row('Signature (first 16)', c.V('V14', 'sigHash16'), ['V14']),
                 _row('Signature (SHA-256)', c.V('V14', 'sigHash'), ['V14']),
@@ -100270,6 +100274,7 @@ Array.prototype.forEach.call(waiting, register);
         badge: 'Production',
         bc: 'dc-b-green',
         desc: 'Play a Well Performance well in time: start-up, choke changes, shut-in and build-up, gas-well loading and unloading, foamer, intermittent production, gas-lift unloading and ESP start-up, with a recorder, replay files and cases.',
+        ownStale: true,      // _syncOld says it when the run is older than the well or the settings; the list of the host is about the kept report
         hooks: { silent: true, after: function () { _eventsAfterRestore(); G.calcWellDyn(); },
             collect: function () { return { events: _clone(ST.events) || [], preset: { key: ST.presetKey || 'steady', edited: !!ST.evEdited } }; },
             restore: function (body, x) { ST.evRestored = x ? _cleanEvents(x.events) : null; ST.evNamed = x && _isObj(x.preset) ? { key: String(x.preset.key), edited: !!x.preset.edited } : null; } },
@@ -121601,7 +121606,7 @@ Array.prototype.forEach.call(waiting, register);
         var xr = st.view ? [st.view.x0, st.view.x1] : (lock ? lock.xr : _range(xa, _extent(sp, hidden, 'x'), 0.03));
         var yr = st.view ? [st.view.y0, st.view.y1] : (lock ? lock.yr : _range(ya, _extent(sp, hidden, 'y'), 0.06));
         var x2r = x2a ? (st.view && st.view.x20 != null ? [st.view.x20, st.view.x21] : (lock && lock.x2r ? lock.x2r : _range(x2a, _extent(sp, hidden, 'x2'), 0.05))) : null;
-        var rnd = sp.ticks === 'round', nx = narrow ? 4 : 7, ny = narrow ? 5 : 7;
+        var rnd = sp.ticks === 'round', nx = narrow ? 4 : 7, ny = Math.min(narrow ? 5 : 7, Math.max(2, Math.floor(P.h / 24)));      // 6.5: a low plot has fewer numbers beside it
         if (rnd && !st.view && !lock) { xr = _roundTo(xr, xa, nx); yr = _roundTo(yr, ya, ny); }
         if (sp.equalScale && !xa.log && !ya.log) { var eq = _equal(xr, yr, P); xr = eq.xr; yr = eq.yr; }   // 5.4: 1 unit of x = 1 unit of y on screen
         st.lastR = { xr: xr, yr: yr, x2r: x2r };
