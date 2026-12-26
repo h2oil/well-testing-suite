@@ -12245,7 +12245,10 @@ G.WTS_calcRegistry.historian = {
         Object.keys(map || {}).forEach(function (id) { var e = $(id), g = e && e.closest('.fg-item'); if (!g || g.__wide) return; g.__wide = true; g.style.gridColumn = '1 / -1'; if (big) { g.style.gridTemplateColumns = 'minmax(0,1fr)'; e.style.gridColumn = '1 / -1'; g.style.rowGap = '2px'; } else g.style.gridTemplateColumns = map[id] + 'px minmax(0,1fr)'; });      // with the larger letters of a touch screen the name stands over it
         [].forEach.call(root.querySelectorAll('.wts-line select'), function (e) { e.title = shown(e); });
     }
-    function wrong(F) { if (F.panes) [].forEach.call(F.root.querySelectorAll('.input-err'), function (e) { var p = e.closest('[data-wts-pane]'); if (p && F.root.contains(p)) p.getAttribute('data-wts-pane').split(/\s+/).forEach(function (t) { F.panes.mark(t, 'bad', 'an entry is not right'); }); }); }
+    function wrong(F) { if (F.panes) [].forEach.call(F.root.querySelectorAll('.input-err'), function (e) { var p = e.closest('[data-wts-pane]'); if (p && F.root.contains(p)) p.getAttribute('data-wts-pane').split(/\s+/).forEach(function (t) { F.panes.mark(t, 'bad', 'an entry is not right'); }); });
+        var l = F.root.querySelectorAll('.val-error li'), U = G.WTS_units, e = [].filter.call(F.root.querySelectorAll('.input-err'), function (x) { return shown(x) !== '' && x.getClientRects().length; })[0];      // a phone: the lines stand far below the fields, so one is said at its field too
+        if (l.length === 1 && e && U && U.entryNote && l[0].getClientRects().length && l[0].getBoundingClientRect().top > G.innerHeight) U.entryNote(e, l[0].textContent);
+    }
     G.WTS_gridPaste = { read: read, box: box, mount: mount, cells: cells, write: write, offer: offer, closed: closed, aside: aside, lists: lists, wrong: wrong };
 })();
 

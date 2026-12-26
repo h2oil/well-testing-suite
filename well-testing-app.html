@@ -11739,7 +11739,8 @@ const _errLines=(box,list,ids)=>{
     list.forEach(e=>e.slice(1).forEach(id=>{ if($(id)) $(id).classList.add('input-err'); }));
     const kit=!!window.WTS_pageKit&&!!window.WTS_panes, go=e=>{ const l=e.target&&e.target.closest?e.target.closest('[data-f]'):null, f=l&&$(l.getAttribute('data-f')); if(!f||(e.type==='keydown'&&e.key!=='Enter'&&e.key!==' ')) return; e.preventDefault(); e.stopPropagation(); window.WTS_panes.reveal(f,{focus:true,ring:true}); };
     r.innerHTML=list.map(e=>'<div class="val-error"'+(kit&&e[1]?' data-f="'+e[1]+'" role="button" tabindex="0" style="cursor:pointer;text-decoration:underline"':'')+'>'+e[0].replace(/&/g,'&amp;')+'</div>').join('');
-    if(kit){ r.onclick=go; r.onkeydown=go; }
+    if(kit){ r.onclick=go; r.onkeydown=go; const f=$(list[0][1]), U=window.WTS_units;      // a phone: the lines stand far below the fields, so the first one is said at its field too
+        if(f&&U&&U.entryNote&&U.displayValue(f)!==''&&r.getClientRects().length&&r.getBoundingClientRect().top>window.innerHeight) U.entryNote(f,list[0][0]); }
     return true;
 };
 function renderSolGOR(body){
@@ -137784,7 +137785,10 @@ G.WTS_calcRegistry.historian = {
         Object.keys(map || {}).forEach(function (id) { var e = $(id), g = e && e.closest('.fg-item'); if (!g || g.__wide) return; g.__wide = true; g.style.gridColumn = '1 / -1'; if (big) { g.style.gridTemplateColumns = 'minmax(0,1fr)'; e.style.gridColumn = '1 / -1'; g.style.rowGap = '2px'; } else g.style.gridTemplateColumns = map[id] + 'px minmax(0,1fr)'; });      // with the larger letters of a touch screen the name stands over it
         [].forEach.call(root.querySelectorAll('.wts-line select'), function (e) { e.title = shown(e); });
     }
-    function wrong(F) { if (F.panes) [].forEach.call(F.root.querySelectorAll('.input-err'), function (e) { var p = e.closest('[data-wts-pane]'); if (p && F.root.contains(p)) p.getAttribute('data-wts-pane').split(/\s+/).forEach(function (t) { F.panes.mark(t, 'bad', 'an entry is not right'); }); }); }
+    function wrong(F) { if (F.panes) [].forEach.call(F.root.querySelectorAll('.input-err'), function (e) { var p = e.closest('[data-wts-pane]'); if (p && F.root.contains(p)) p.getAttribute('data-wts-pane').split(/\s+/).forEach(function (t) { F.panes.mark(t, 'bad', 'an entry is not right'); }); });
+        var l = F.root.querySelectorAll('.val-error li'), U = G.WTS_units, e = [].filter.call(F.root.querySelectorAll('.input-err'), function (x) { return shown(x) !== '' && x.getClientRects().length; })[0];      // a phone: the lines stand far below the fields, so one is said at its field too
+        if (l.length === 1 && e && U && U.entryNote && l[0].getClientRects().length && l[0].getBoundingClientRect().top > G.innerHeight) U.entryNote(e, l[0].textContent);
+    }
     G.WTS_gridPaste = { read: read, box: box, mount: mount, cells: cells, write: write, offer: offer, closed: closed, aside: aside, lists: lists, wrong: wrong };
 })();
 
