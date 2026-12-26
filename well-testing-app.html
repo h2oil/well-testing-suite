@@ -261843,7 +261843,7 @@ function wtsFrame(root){
     };
     // the fields of Set-up take a value as the strip does: the first press marks the number, Esc brings back the one from before, one out of range is refused in words
     {const pane=$('wts_pane_setup');let was=null;const txt=e=>U()&&U().displayValue?U().displayValue(e):e.value,num=e=>e.tagName==='INPUT'&&e.type==='number';
-     if(UI&&UI.mark)UI.mark(pane);
+     if(UI&&UI.markOnPress)UI.markOnPress(pane);
      const keep=e=>{was=num(e.target)?{el:e.target,v:txt(e.target),memo:e.target.__wts_memo}:null;};pane.addEventListener('focusin',keep);
      pane.addEventListener('keydown',e=>{const t=e.target;if(e.key!=='Escape'||!was||was.el!==t||txt(t)===was.v)return;e.preventDefault();e.stopPropagation();
          if(U()&&U().entryBack)U().entryBack(t,true,was);else{t.value=was.v;['input','change'].forEach(n=>t.dispatchEvent(new Event(n,{bubbles:true})));}if(t.select)t.select();});
