@@ -15,6 +15,7 @@
 //   BV15 a test taken out: grey, "excluded", counted apart; other actions in words; the report keeps its numbers and labels
 //   BV16 missing rates come before the question; one message, one full stop; the lines of ⑥ Report are said on the other tabs too; the line of the last run after a stopped check
 //   BV17 one list of findings; the evidence of an answer; the mark after the sign-off; the settings are found while their box is closed
+//   BV18 an alert nobody could judge (trend off, no counted build-up) is no green "none" on the page, in the report or in the text for the assistant
 //   BV10 plots: round steps, whole skin numbers, legend above the plot, twice the pixels for the report
 'use strict';
 const WP = 'WP6V', J = (x) => JSON.parse(JSON.stringify(x));
@@ -165,5 +166,17 @@ module.exports = [
     const L = app.win.WTS_buildup.plot, tk = (a, b, n, w) => J(L.ticks(a, b, n, w)); assert.deepStrictEqual(tk(-3.5, 119, 7), { v: [0, 20, 40, 60, 80, 100], dec: 0 }); assert.deepStrictEqual(tk(0.4, 8.1, 9, true), { v: [1, 2, 3, 4, 5, 6, 7, 8], dec: 0 }); assert.deepStrictEqual(tk(0.4, 1.9, 6, true), { v: [1], dec: 0 }); assert.deepStrictEqual(tk(4201, 4204, 5), { v: [4201, 4202, 4203, 4204], dec: 0 }); assert.deepStrictEqual(tk(0, 0.6, 5), { v: [0, 0.2, 0.4, 0.6].map((x, i) => i * 0.2), dec: 1 });
     await analysed(app); const t = app.canvasLog('bu_ch_skin', 'fillText'), y = (s) => t.filter((e) => e[0] === s)[0][2], x = t.filter((e) => /^\d+$/.test(e[0]) && e[2] > 120 && +e[0] % 20 === 0).map((e) => e[0]); assert.ok(y('Skin S') < 32 && y('Baseline') < 60, 'names above the plot'); assert.deepStrictEqual(x.slice(0, 6), ['0', '20', '40', '60', '80', '100']);
     const cv = app.el('bu_ch_skin'); assert.strictEqual(typeof cv.__h2oilSnapshot, 'function'); const v = cv.__buView; assert.ok(v && v.s === 1 && cv.width === v.w && cv.height === v.h, 'drawn in the size of its box'); assert.match(String(cv.__h2oilSnapshot()), /^data:image\/png/, 'the report gets a picture of its own'); assert.ok(cv.width === v.w && cv.__buView === v, 'the one on the screen stays'); quiet(app, assert);
-  } }
+  } },
+  { name: 'BV18 an alert that was not judged says so: trend off, no counted build-up; judged ones as before', wp: WP, timeoutMs: 180000, async run(app, assert) {
+    const RV = app.win.WTS_buildup.review, lines = () => { const st = P(app).state(), m = RV.report(st.analysis, st.review, [], null, P(app).fmt), b = [].concat(...J(m.sections).filter((s) => s.id === 'S1' || s.id === 'S5').map((s) => s.blocks)); return { v: b.filter((x) => x.kind === 'verdict' && /skin alert/.test(x.template)).map((x) => x.template.slice(0, 1) + ' ' + x.template), n: b.filter((x) => x.kind === 'notes').map((x) => x.template).join(' | ') }; };
+    await analysed(app); const a = P(app).state().analysis; assert.strictEqual(RV.notJudged(a), '', 'the example is judged'); let r = lines(); assert.strictEqual(r.v.length, 4); assert.ok(!r.v.some((x) => /not judged/.test(x)), r.v.join(' / '));
+    // the trend switched off
+    app.select('bu_t_enabled', 'off'); app.flush(700); if (P(app).isRunning()) await idle(app); else { app.click('bu_run'); await idle(app); } r = lines();
+    assert.deepStrictEqual(r.v.map((x) => x.slice(0, 1)), ['⚠', '⚠', '⚠', '⚠']); r.v.forEach((x) => assert.match(x, /not judged, the trend and alerts are switched off\.$/)); assert.match(r.n, /the change is not judged/); assert.ok(!/near the baseline/.test(r.n), r.n);
+    P(app).show ? P(app).show('trend') : 0; app.flush(50); assert.ok(!/✓ (Delta|Absolute) skin alert/.test(T(app.el('bu_root'))), 'no green tick on the page');
+    // the words for the other two reasons, from the numbers of the engine
+    const t = (o) => RV.notJudged(app.toWin(Object.assign({}, J(P(app).state().analysis), { trend: Object.assign({}, J(P(app).state().analysis.trend), o) })));
+    assert.match(t({ enabled: false, disabledReason: 'No test is labelled medium or high, so there is no trend.' }), /^no build-up has a medium or high k\/S label$/); assert.match(t({ enabled: true, disabledReason: null, baseline: { S: null } }), /since the latest workover counts yet$/); assert.strictEqual(t({ enabled: true, disabledReason: null }), '');
+    quiet(app, assert);
+  } },
 ];

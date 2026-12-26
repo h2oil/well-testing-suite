@@ -165,6 +165,7 @@
       if (r.id) b.setAttribute('data-act', r.id); if (r.view) b.setAttribute('data-rp-nosnap', ''); if (r.stay) b.setAttribute('data-stay', ''); b.firstChild.textContent = (r.checked ? '✓ ' : '') + r.label; b.lastChild.textContent = r.why || r.hint || ''; if (r.title) b.title = r.title; if (r.why) b.setAttribute('aria-disabled', 'true');      // greyed, but the arrows reach it and the reason stands in the row
       b.addEventListener('click', function (e) { if (r.why) { e.stopPropagation(); return; } if (!r.stay) { M.close(); if (r.run) r.run(b); return; } var n = [].indexOf.call(panel.children, b); if (r.run) r.run(b); M.open(false); if (panel.children[n] && panel.children[n].focus) panel.children[n].focus(); }); panel.appendChild(b);
     });
+    if (panel.lastChild && panel.lastChild.tagName === 'HR') panel.lastChild.remove();      // no line under the last row
   }
 
   // ── switch: choose one of two to five ────────────────────────────────

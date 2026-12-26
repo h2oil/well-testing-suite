@@ -650,7 +650,7 @@
         if (!a) { if (host.children.length) K.answers(host, []); return; }
         var ok = _interpreted(), last = ok[ok.length - 1] || null, f = last ? last.result.final || {} : {}, tr = a.trend || {}, al = tr.alerts || {};
         var bS = tr.baseline && _fin(tr.baseline.S) ? tr.baseline.S : null, lv = function (x) { return !x || !x.status || x.status === 'none' ? null : x.status === 'confirmed' ? 'bad' : 'warn'; };
-        var tip = function (n, x) { return !x || !x.status || x.status === 'none' ? n + ' alert: none' : n + ' alert ' + x.status + (x.confirmedAt || x.raisedAt ? ' at ' + (x.confirmedAt || x.raisedAt) : ''); };
+        var nj = B.review && B.review.notJudged ? B.review.notJudged(a) : '', tip = function (n, x) { return !x || !x.status || x.status === 'none' ? n + (nj ? ' alert: not judged, ' + nj : ' alert: none') : n + ' alert ' + x.status + (x.confirmedAt || x.raisedAt ? ' at ' + (x.confirmedAt || x.raisedAt) : ''); };
         var se = last && last.result.sErr && _fin(last.result.sErr.value) ? ' ± ' + _nf(last.result.sErr.value, 2) : '', cf = last && last.result.confidence ? String(last.result.confidence.headline || '—') : '—';
         var stt = _status2(), n = (def || []).length, L = [
             { label: 'Skin', value: _fin(f.S) ? _nf(f.S, 2) + se : '—', st: lv(al.absolute), open: 'trend', title: (last ? 'Latest build-up, ' + last.id + ' of ' + (last.date || '') + '. ' : '') + tip('Absolute', al.absolute) },
@@ -1721,7 +1721,7 @@
                 r.sErr ? V(r.sErr.value, null, 2, t.id + '·U1:value') : '—', r.confidence ? String(r.confidence.headline || '—') : '—'];
         });
         var stt = _status2() || 'DRAFT', ex = tr.excludedLow || { n: 0 };
-        var alertTxt = function (x) { return String(x.status || 'none') + (x.raisedAt ? ', raised at ' + x.raisedAt : '') + (x.confirmedAt ? ', confirmed at ' + x.confirmedAt : ''); };
+        var nj = B.review && B.review.notJudged ? B.review.notJudged(a) : '', alertTxt = function (x) { return (nj && (!x.status || x.status === 'none') ? 'not judged, ' + nj : String(x.status || 'none')) + (x.raisedAt ? ', raised at ' + x.raisedAt : '') + (x.confirmedAt ? ', confirmed at ' + x.confirmedAt : ''); };
         return { title: PG_TITLE, subtitle: '', status: stt, signature: null, reproducibility: null, _fallback: true,
             sections: [
                 { id: 'S1', title: 'Summary', blocks: [

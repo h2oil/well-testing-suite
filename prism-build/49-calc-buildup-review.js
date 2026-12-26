@@ -2386,6 +2386,12 @@
         c.t0 = c.first ? c.first.tc_ms : null;
         return c;
     }
+    // 6.5: an alert that nobody could judge (no counted build-up, trend off, none since the workover) is not a green "none"
+    function _notJudged(an) {
+        var tr = (an && an.trend) || {}, w = String(tr.disabledReason || '');
+        if (tr.enabled === false) return /switched off/.test(w) ? 'the trend and alerts are switched off' : /^(Rate-table|Tests are less)/.test(w) ? 'the trend and alerts are off for rate tables and for tests less than a day apart' : /^No /.test(w) ? 'no build-up has a medium or high k/S label' : 'there is no trend';
+        return tr.baseline && _isNum(tr.baseline.S) ? '' : 'no build-up since the latest workover counts yet';
+    }
     function _alertVerdict(c, which) {
         var A = c.an.trend && c.an.trend.alerts && c.an.trend.alerts[which];
         var id = which === 'delta' ? 'T2' : 'T3';
@@ -2397,6 +2403,7 @@
         if (A.status === 'confirmed') { level = 'bad'; tpl = '✗ ' + name + ' confirmed at {cf} (raised at {r}; threshold {thr}).'; vals.cf = c.V(id, 'confirmedAt'); vals.r = c.V(id, 'raisedAt'); }
         else if (A.status === 'provisional') { level = 'warn'; tpl = '⚠ ' + name + ' provisional: raised at {r}, not yet confirmed (threshold {thr}).'; vals.r = c.V(id, 'raisedAt'); }
         else if (A.status === 'possible') { level = 'warn'; tpl = '⚠ ' + name + ' possible: only tests excluded as low exceed the threshold ({thr}).'; }
+        else if (_notJudged(c.an)) { level = 'warn'; tpl = '⚠ ' + name + ': not judged, ' + _notJudged(c.an) + '.'; delete vals.thr; }
         else { level = 'ok'; tpl = '✓ ' + name + ': none (threshold {thr}).'; }
         if (A.kHeldOnly) tpl += ' Every contributing test is k-held.';
         delete vals.st;
@@ -2433,8 +2440,9 @@
             var tr = c.an.trend || {}, d = tr.alerts && tr.alerts.delta;
             var la = c.V('T1', 'latestAlert'), sv = c.V(L.id + '·A2', 'S');
             var rc = la && _isNum(la.v) && sv && _isNum(sv.v) && MATH.abs(la.v - sv.v) >= 0.005;   // gas with D resolved: say the basis
-            var tpl = (d && d.status === 'confirmed' ? 'Skin has risen above the baseline' : d && (d.status === 'provisional' || d.status === 'possible') ? 'Skin may be rising above the baseline' : 'Skin is near the baseline') +
-                      ': baseline {sb}, latest {s} ± {e} at {t}' + (rc ? ' ({sa} on the rate-corrected basis of the baseline)' : '') + '. k is ' + (tr.kStability && tr.kStability.stable ? 'stable' : 'not stable') + ' between tests (CV {cv} %). ';
+            var nj = _notJudged(c.an), kTxt = '. k is ' + (tr.kStability && tr.kStability.stable ? 'stable' : 'not stable') + ' between tests (CV {cv} %). ';
+            var tpl = !(tr.baseline && _isNum(tr.baseline.S)) ? 'There is no baseline yet: latest skin {s} ± {e} at {t}. ' : nj ? 'Baseline {sb}, latest {s} ± {e} at {t}; the change is not judged, ' + nj + kTxt : (d && d.status === 'confirmed' ? 'Skin has risen above the baseline' : d && (d.status === 'provisional' || d.status === 'possible') ? 'Skin may be rising above the baseline' : 'Skin is near the baseline') +
+                      ': baseline {sb}, latest {s} ± {e} at {t}' + (rc ? ' ({sa} on the rate-corrected basis of the baseline)' : '') + kTxt;
             tpl += (tr.kStability && tr.kStability.stable && d && d.status === 'confirmed') ? 'With stable k the change is near the well (damage or a pseudo-skin change), not in the formation.' : 'Read the alerts with the confidence labels and the review findings below.';
             var av = { sb: c.V('T1', 'S'), s: sv, e: c.V(L.id + '·U1', 'value'), t: c.V(L.id + '·A2', 'test'), cv: c.V('T9', 'cvPct') };
             if (rc) av.sa = la;
@@ -3066,10 +3074,10 @@
                       r.confidence ? r.confidence.ks + '·' + r.confidence.headline : '—', V(id + '·K1', 'rules'), _usedText(t), stText].join(' | '));
         });
         out.push('');
-        var tr = an.trend || {}, A = tr.alerts || {};
-        out.push('Trend and alerts: baseline S ' + V('T1', 'S') + ' ± ' + V('T1', 'sigma') + ' (' + V('T1', 'tests') + '); delta alert ' + V('T2', 'status') +
+        var tr = an.trend || {}, A = tr.alerts || {}, nj = A.delta && A.delta.status !== 'none' || A.absolute && A.absolute.status !== 'none' ? '' : _notJudged(an);
+        out.push('Trend and alerts: baseline S ' + V('T1', 'S') + ' ± ' + V('T1', 'sigma') + ' (' + V('T1', 'tests') + '); delta alert ' + (nj ? 'not judged (' + nj + ')' : V('T2', 'status')) +
                  (A.delta && A.delta.raisedAt ? ' (raised ' + A.delta.raisedAt + (A.delta.confirmedAt ? ', confirmed ' + A.delta.confirmedAt : '') + ')' : '') + ', threshold ' + V('T2', 'threshold') +
-                 '; absolute alert ' + V('T3', 'status') + ' on ' + V('T3', 'basisText') + (A.absolute && A.absolute.raisedAt ? ' (raised ' + A.absolute.raisedAt + (A.absolute.confirmedAt ? ', confirmed ' + A.absolute.confirmedAt : '') + ')' : '') +
+                 '; absolute alert ' + (nj ? 'not judged' : V('T3', 'status')) + ' on ' + V('T3', 'basisText') + (A.absolute && A.absolute.raisedAt ? ' (raised ' + A.absolute.raisedAt + (A.absolute.confirmedAt ? ', confirmed ' + A.absolute.confirmedAt : '') + ')' : '') +
                  ', threshold ' + V('T3', 'threshold') + '.');
         if (tr.onset && _isNum(tr.onset.tauDays)) out.push('Onset about day ' + V('T4', 'tauDays') + ' (interval days ' + V('T4', 'lo') + ' to ' + V('T4', 'hi') + ', ' + V('T4', 'model') + ' model)' + (dates ? ', ' + V('T4', 'date') : '') + '.');
         out.push('k stability: CV ' + V('T9', 'cvPct') + ' % (limit ' + V('T9', 'cvLimPct') + ' %), reading ' + V('T9', 'readingText') + '. Pressure trend: ' +
@@ -3120,7 +3128,7 @@
     RV.hashes = _memoized(hashes);
     RV.signature = _memoized(signature);
     RV.status = _memoized(status);
-    RV.canSign = canSign;
+    RV.canSign = canSign; RV.notJudged = _notJudged;
     RV.signoff = _memoized(signoff);
     RV.applyDecisions = applyDecisions;
     RV.aiExport = _memoized(aiExport);
