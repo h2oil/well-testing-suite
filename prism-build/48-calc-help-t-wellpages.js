@@ -7,7 +7,7 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-wellpages', routes: ['wells', 'clientinfo'], build: function () {
 var FLOW = function (n) { return { kind: 'flow', name: n }; };
 return { guides: {
-wells: { route: 'wells', reviewed: 'v6.6', reviewedSrc: '25a96d27', units: 'none', keywords: ['multi-well', 'compare wells', 'campaign', 'snapshot', 'field', 'pad', 'batch', 'case file'],
+wells: { route: 'wells', reviewed: 'v6.6', reviewedSrc: '4434bff9', units: 'none', keywords: ['multi-well', 'compare wells', 'campaign', 'snapshot', 'field', 'pad', 'batch', 'case file'],
 purpose: 'Key results of every well of the project side by side, their fields and pads, and a run of many cases from a file.',
 noRefs: 'No calculation of its own.', related: ['clientinfo', 'home'],
 shots: [{ id: 'view', view: 'both', alt: 'Well Comparison table with one well', caption: 'Well Comparison', callouts: [{ sel: '#mw_table', n: 1 }] }],
