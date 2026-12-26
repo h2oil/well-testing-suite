@@ -106,7 +106,7 @@ module.exports = [
     run(app, assert) {
       const css = Array.from(app.win.document.querySelectorAll('style'), (s) => s.textContent).join('\n') || fs.readFileSync(path.join(__dirname, '..', '..', 'well-testing-app.html'), 'utf8'); assert.match(css, /\.page-body table input\[type=number\]\{-moz-appearance:textfield;appearance:textfield\}/);
       const src = fs.readFileSync(path.join(__dirname, '..', 'ui-check-forms.js'), 'utf8'); assert.match(src, /appearance !== 'textfield' \? 15 : 0/);
-      const C = require('./_ui63-cases.js'); Object.entries({ prv: 3, fluid: 2, units: 9, integrity: 5, prism: 7, wellperf: 20, welldyn: 6, schematic: 3, flare: 3, bottomsup: 1 }).forEach(([r, n]) => assert.ok(C[r].tabs >= n, r));
+      const C = require('./_ui63-cases.js'); Object.entries({ prv: 3, fluid: 2, units: 9, integrity: 5, prism: 7, wellperf: 20, welldyn: 6, flare: 3, bottomsup: 1 }).forEach(([r, n]) => assert.ok(C[r].tabs >= n, r));
       // the walk itself, on the real page, without a browser: page.evaluate runs in the window of the harness
       const T = require('../ui-check-tabs.js'), D = app.win.document; app.flush(5); F.go(app, 'prv'); const pg = { evaluate: async (f, a) => app.win.eval('(' + f.toString() + ')')(app.toWin ? app.toWin(a) : a) }, seen = [];
       return T.walk([pg], 'prv', async () => { app.flush(20); }, async (n) => { seen.push(n + ':' + D.querySelector('#prv_tabs .active').textContent); }).then((o) => {

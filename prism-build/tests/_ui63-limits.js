@@ -47,6 +47,9 @@ module.exports = {
     welldyn: { '1440x900': 3.5, '1280x720': 5, '1366x768': 5, '1366x633': 5.6 },
     buildup: { '1440x900': 1.9, '1280x720': 2.5, '1366x768': 2.5, '1366x633': 2.9 },
     schematic: { '1440x900': 1.1, '1280x720': 1.2, '1366x768': 1.2, '1366x633': 1.2 },
+    // schematic, lane D: the tab Report scrolls (4.2). The small tabs (row, checks, the sections of Well data) are opened after the last big one, so they are looked at
+    // with Report in front: the same length, and nothing is said about them here. Their own size is in prism-build/tests/schem-content.test.js and in the hand-over of 6.4
+    ...Object.fromEntries(['report', 'row', 'checks', 'ref', 'casing', 'perfs', 'plugs', 'forms', 'marks', 'lines', 'survey', 'surface', 'wp'].map((k) => ['schematic/' + k, { '1440x900': 2.6, '1280x720': 3.3, '1366x768': 3.1, '1366x633': 3.7 }])),
     wellos: { '1440x900': 3, '1280x720': 4, '1366x768': 4, '1366x633': 4.5 },
     modbus: { '1440x900': 2.5, '1280x720': 3.3, '1366x768': 3.3, '1366x633': 3.5 },
     historian: { '1440x900': 3.8, '1280x720': 4.8, '1366x768': 4.8, '1366x633': 3.9 },

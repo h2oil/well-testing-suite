@@ -11,6 +11,7 @@
 //   RX11  no imperial word in a text of the readers in Metric
 //   RX10  True view: formation names in the order of their depths; notes of Casing & Integrity with an inner string
 'use strict';
+const UI = require('./_schem-ui.js');      // where the tools stand since 6.4
 const B = require('./_schem-inner-base.js'), env = require('./_schem-env.js');
 const { plain, canon } = env, WP = 'WSB-REL2', FT = 0.3048;
 const E = {}, eng = (m) => { const k = String(!!m); if (!E[k]) { E[k] = B.load({ metric: !!m, files: B.FILES.concat(['49-calc-schem-sheet.js', '49-calc-schem-io.js', '49-calc-schem-shop.js']) }); E[k].S.FEATURES.velocityTemplate = true; } return E[k]; };
@@ -21,7 +22,7 @@ const near = (assert, a, b, what, t) => assert.ok(Math.abs(a - b) <= (t || 1e-6)
 const depths = (M, i) => { const s = M.strings[i]; let d = s.top_ft; return s.rows.map((r) => { const t = d; d += r.len_ft; return [r.kind, Math.round(t * 100) / 100, Math.round(d * 100) / 100]; }); };
 const tops = (t, o) => plain(eng(o && o.metric).C.readTops(t, Object.assign({ metric: false }, o || {})));
 const table = (t, o) => plain(eng(o && o.metric).C.readTable(t, Object.assign({ metric: false }, o || {})));
-const P = (app) => app.win.WTS_schem_page, dlg = (app) => app.el('wsb_dlg');
+const P = (app) => app.win.WTS_schem_page, dlg = UI.dlg;
 const open = (app) => { app.click(app.find('#sidebar .nav-btn[data-p="schematic"]')); app.flush(300); };
 const press = (app, root, name, v) => { const b = root.querySelector('[data-act="' + name + '"]' + (v != null ? '[data-v="' + v + '"]' : '')); if (!b) throw new Error('no button ' + name); app.click(b); app.flush(10); };
 const put = (app, k, v) => { const el = Array.from(dlg(app).querySelectorAll('[data-k]')).filter((x) => x.getAttribute('data-k') === k)[0]; if (!el) throw new Error('no field ' + k); if (String(el.tagName).toUpperCase() === 'SELECT') app.select(el, v); else app.input(el, v); app.flush(10); };

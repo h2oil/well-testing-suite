@@ -53,7 +53,7 @@ module.exports = [
   { name: 'HD2 resolve(): the tab, the field, data-help of the page and a dialog, each before the next wider one', wp: WP, run(app, assert) {
     const H = app.win.WTS_help, D = app.win.document;
     app.hook.nav('schematic'); app.flush(300);
-    app.click('wsb_vt_sheet'); assert.strictEqual(H.resolve().key, 'schematic:sheet'); app.click('wsb_vt_drawing'); assert.strictEqual(H.resolve().key, 'schematic');
+    assert.strictEqual(H.resolve().key, 'schematic:quick', 'an empty well: the first steps'); app.click('wsb_vt_sheet'); assert.strictEqual(H.resolve().key, 'schematic:sheet');
     app.hook.nav('prism'); app.flush(300);
     app.win.PRiSM_gotoStep(2); assert.strictEqual(H.resolve().key, 'prism:step-2');
     const m0 = app.win.PRiSM.mode; app.win.PRiSM.mode = 'dfit'; assert.strictEqual(H.resolve().key, 'prism:dfit-closure', 'DFIT ② is not step ② of the pressure test'); app.win.PRiSM_gotoStep(1); assert.strictEqual(H.resolve().key, 'prism:dfit'); app.win.PRiSM_gotoStep(3); assert.strictEqual(H.resolve().key, 'prism:dfit-closure'); app.win.PRiSM.mode = m0;
@@ -73,7 +73,7 @@ module.exports = [
     app.hook.nav('aga3'); H.openCurrent(); assert.strictEqual(D.topic(), 'aga3');
     app.click('a_dP'); app.flush(30);
     const lit = dock().querySelector('.is-lit'); assert.ok(lit && lit.getAttribute('data-help-f') === 'a_dP', 'the line of the field is lit');
-    app.hook.nav('schematic'); app.flush(400); assert.strictEqual(D.topic(), 'schematic');
+    app.hook.nav('schematic'); app.flush(400); assert.strictEqual(D.topic(), 'schematic:quick');
     app.click('wsb_vt_tally'); app.flush(50); assert.strictEqual(D.topic(), 'schematic:tally');
     D.open('start:units'); app.click('wsb_vt_tally'); app.flush(50); assert.strictEqual(D.topic(), 'start:units', 'opened by hand: it stays while he is in the same place');
     H.openCurrent(); assert.strictEqual(D.topic(), 'schematic:tally', '? leads back to what is open'); assert.ok(D.isOpen());

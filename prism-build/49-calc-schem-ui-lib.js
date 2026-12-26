@@ -185,11 +185,13 @@
                 (q[1] === 'asm' || q[1] === 'tpl' ? icon(q[1]) : (e ? thumb(e) : '')) + '<span>' + esc(q[0]) + (add ? '' : '<i>\u2026</i>') + '</span></button>';
         }).join('') + '</div>';
     }
+    // where it goes: at the depth typed here, else where the rule puts it, in words
+    function _atText(a) { return String(_f('libmd', '')).trim(); }
     function _whereHtml(a) {
-        var M = a.M(), s = _active(a);
-        if (!s) return '<p class="wsb-l-w">No string is active: start one above, then add to it.</p>';
-        var t = target(M, s.id, a.sel(), null);
-        return '<p class="wsb-l-w">Adds ' + esc(targetText(M, s.id, t)) + '.</p>';
+        var M = a.M(), s = _active(a), F = a.fmt, tx = _atText(a), md = tx === '' ? null : _depthOf(a, tx), bad = tx !== '' && (md === null || md > MAX_FT);
+        if (!s) return '<p class="wsb-l-w">No string is active: start one first, then add to it.</p>';
+        return '<label class="wsb-l-at"><b>At depth</b><input type="text" class="wsb-in" data-k="libmd" inputmode="decimal" data-no-decimal-comma autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="24" aria-label="Depth of the next item (' + F.lab('length', 'ft') + ')" title="Also ' + (F.metric() ? '2010 m' : '6700 ft or 2010 m') + '"' + (bad ? ' aria-invalid="true"' : '') + ' placeholder="blank" value="' + esc(tx) + '"><span>' + F.lab('length', 'ft') + '</span></label>' +
+            '<p class="wsb-l-w' + (bad ? ' wsb-l-bad' : '') + '">' + (bad ? esc(_badDepth(a)) : (md !== null ? 'Press an item: its top goes to ' + esc(F.depth(md)) + ' on ' + esc(s.name) + '.' : 'Adds ' + esc(targetText(M, s.id, target(M, s.id, a.sel(), null))) + '.')) + '</p>';
     }
 
     // ── the forms ──────────────────────────────────────────────────────────────────────────────────────────
@@ -360,7 +362,7 @@
     function _tplName(id) { var L = _L(), t = /^t:/.test(id) ? L.TEMPLATES[id.slice(2)] : L.userLib.get(id); return t ? t.name : ''; }
     function _tplHtml(a) {
         var L = _L(), F = a.fmt, ui = a.ui, M = a.M(), s = _active(a), h = _head('String templates');
-        if (s.role === 'casing') return h + '<p class="wsb-l-n">Templates are for tubing and work strings: pick one in the toolbar.</p>';
+        if (s.role === 'casing') return h + '<p class="wsb-l-n">Templates are for tubing and work strings: pick one above the drawing.</p>';
         var bot = _tplBottom(a, s), S = _S(), ask = L0.ask && L0.ask.t === 'tpl' ? L0.ask : null;
         h += ui.field('Bottom of ' + s.name + ' (' + F.lab('length', 'ft') + ')', _f('t_bot', s.rows.length ? F.cellDepth(S.depths(M, null).byString[s.id].bot) : ''), { k: 't_bot', maxlength: 24, note: bot === null ? 'Give the depth the string reaches.' : (bot !== bot ? 'That is not a depth.' : 'The pipe between the tools is fitted to this depth.') });
         if (ask) {
@@ -448,17 +450,19 @@
         return '<button type="button" class="wsb-l-all" data-act="liball" aria-expanded="' + on + '">' + (on ? 'Hide the full library' : 'Full library') + '</button>' + ((on || q) ? '<div class="wsb-l-list">' + _listHtml(a) + '</div>' : '');
     }
     function _searchHtml() {
-        return '<div class="wsb-l-s"><input type="search" class="wsb-in" data-k="libq" data-no-decimal-comma autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60" aria-label="Search the library" placeholder="Search: nipple, 7 packer, gauge\u2026" value="' + esc(L0.q) + '"></div>';
+        return '<div class="wsb-l-s"><input type="search" class="wsb-in" data-k="libq" data-no-decimal-comma autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60" aria-label="Search the library" placeholder="Search: nipple, 7 packer\u2026" value="' + esc(L0.q) + '"></div>';
     }
 
     // ── painting, in blocks ────────────────────────────────────────────────────────────────────────────────
-    var BLOCK = { quick: _quickHtml, where: _whereHtml, pane: _paneHtml, search: _searchHtml, list: _listBox };
+    var BLOCK = { where: _whereHtml, search: _searchHtml, quick: _quickHtml, pane: _paneHtml, list: _listBox };
     function _paneCls(a, h) { return 'wsb-l-p' + (h ? '' : ' wsb-l-none') + (_active(a) ? '' : ' wsb-l-first'); }      // nothing to add to yet: the form comes first
     function _ready() { return !!(_S() && _L() && _L().userLib && G.WTS_schem_fmt); }
     function html(a) {
         if (!_ready()) return '<p class="wsb-hint">The library is not loaded.</p>';
         L0.cache = {};
-        return '<div class="wsb-lib">' + Object.keys(BLOCK).map(function (k) { var h = L0.cache[k] = BLOCK[k](a); return '<div data-b="' + k + '"' + (k === 'pane' ? ' class="' + _paneCls(a, h) + '"' : '') + '>' + h + '</div>'; }).join('') + '</div>';
+        var box = function (k) { var h = L0.cache[k] = BLOCK[k](a); return '<div data-b="' + k + '"' + (k === 'pane' ? ' class="' + _paneCls(a, h) + '"' : '') + '>' + h + '</div>'; };
+        // the depth and the search stay in sight, the tiles, the form and the list scroll under them
+        return '<div class="wsb-lib"><div class="wsb-l-top">' + box('where') + box('search') + '</div><div class="wsb-l-body">' + box('quick') + box('pane') + box('list') + '</div></div>';
     }
     // quiet: the texts of the fields changed by typing: the markup is remembered, the page is left as it is
     function _paint(a, only, quiet) {
@@ -470,13 +474,26 @@
             L0.cache[k] = h;
             if (quiet) return;
             if (k === 'search') { var q = box.querySelector('input'); if (q && q.value !== L0.q) q.value = L0.q; return; }
-            var ls = box.querySelector('.wsb-l-list,.wsb-l-tpl'), top = ls ? ls.scrollTop : 0, sig = _focusOf(box);
+            if (k === 'where' && _patchWhere(box, h)) return;
+            var ls = box.querySelector('.wsb-l-tpl'), top = ls ? ls.scrollTop : 0, sig = _focusOf(box);
             box.innerHTML = h;
             if (k === 'pane') box.className = _paneCls(a, h);
-            if (top) { ls = box.querySelector('.wsb-l-list,.wsb-l-tpl'); if (ls) ls.scrollTop = top; }
+            if (top) { ls = box.querySelector('.wsb-l-tpl'); if (ls) ls.scrollTop = top; }
             _refocus(box, sig);
         });
         _ghost(a);
+    }
+    // the depth field keeps its node, its focus and what is being typed in it
+    function _patchWhere(box, h) {
+        var d = _doc(), t = d.createElement('div'), p = box.querySelector('input'), q, w;
+        t.innerHTML = h; q = t.querySelector('input'); w = box.querySelector('.wsb-l-w');
+        if (!p || !q || !w) return false;
+        ['aria-label', 'title', 'aria-invalid'].forEach(function (n) { var v = q.getAttribute(n); if (v === null) p.removeAttribute(n); else if (p.getAttribute(n) !== v) p.setAttribute(n, v); });
+        if (p !== d.activeElement && p.value !== q.getAttribute('value')) p.value = q.getAttribute('value');
+        else if (p === d.activeElement && _atText(L0.a) === '' && p.value !== '') p.value = '';
+        box.querySelector('.wsb-l-at span').textContent = t.querySelector('.wsb-l-at span').textContent;
+        w.className = t.querySelector('.wsb-l-w').className; w.textContent = t.querySelector('.wsb-l-w').textContent;
+        return true;
     }
     function _focusOf(box) {
         var d = _doc(), el = d ? d.activeElement : null;
@@ -488,9 +505,20 @@
         for (var i = 0; i < all.length && !el; i++) if (sig.k ? all[i].getAttribute('data-k') === sig.k : (all[i].getAttribute('data-act') === sig.act && all[i].getAttribute('data-v') === sig.v)) el = all[i];
         if (el) { try { el.focus(); } catch (e) { /* a convenience */ } }
     }
+    // what is typed and not used yet stays true when the unit system or the decimal mark changes: the text is written anew, as on the tab Well data
+    var TYPED = { p_len: 'depth', p_jt: 'depth', s_bot: 'depth', s_jt: 'depth', t_bot: 'depth', at: 'depth', libmd: 'depth', ln_od: 'bore', ln_id: 'bore', ln_set: 'psi' };
+    function _units(a) {
+        var F = a.fmt, was = L0.sys, X = G.WTS_schem_ext && G.WTS_schem_ext.well, re = X && X.util ? X.util.retype : null;
+        L0.sys = { met: F.metric(), dc: F.dc() };
+        if (was && was.met === L0.sys.met && was.dc === L0.sys.dc) return;
+        Object.keys(TYPED).forEach(function (k) { if (L0.f[k] == null) return; if (re && was) L0.f[k] = re(F, TYPED[k], L0.f[k], was); else delete L0.f[k]; });
+        if (L0.f.libmd == null) return;
+        L0.at = L0.f.libmd;
+        var e = L0.root ? L0.root.querySelector('[data-k="libmd"]') : null; if (e && e.value !== L0.at) e.value = L0.at;      // also while the cursor stands in it: the other painters leave that field alone
+    }
     function render(a, why) {
         if (why === 'zoom') { _ghost(a); return; }
-        if (why === 'model' || why === 'units') { L0.ask = L0.ask && L0.ask.t === 'edit' ? L0.ask : null; if (why === 'units') { ['p_len', 'p_jt', 's_bot', 's_jt', 't_bot', 'at', 'ln_od', 'ln_id', 'ln_set'].forEach(function (k) { delete L0.f[k]; }); } }
+        if (why === 'model' || why === 'units') { L0.ask = L0.ask && L0.ask.t === 'edit' ? L0.ask : null; if (why === 'units') { _units(a); } }
         if (why === 'model' || why === 'select') { delete L0.f.t_bot; }
         _paint(a);
     }
@@ -551,19 +579,35 @@
             a.commit(_S().op.setSurface(M, { kind: e.surface }), e.name + ' at the surface');
             return;
         }
-        if (!s) { a.flash('No string is active: start one, or pick a string in the toolbar.', 'info'); _paint(a); return; }
+        if (!s) { a.flash('No string is active: start one, or pick a string above the drawing.', 'info'); _paint(a); return; }
         if (e && e.line) { L0.pane = 'line'; L0.pick = null; L0.f.ln_kind = e.line; delete L0.f.ln_to; _used(e); _paint(a); _show(); return; }
         if (e && e.pipe) { L0.pane = 'pipe'; L0.pick = null; L0.f.p_kind = e.key; delete L0.f.p_size; if (_fin(L0.size) && e.table) { var z = L.sizes(e.table).filter(function (x) { return Math.abs(x.od_in - L0.size) <= 0.002; })[0]; if (z) L0.f.p_size = z.od_in + '|' + z.weights[0]; } _paint(a); _show(); return; }
-        var src = _source(e ? 'e:' + key : v);
+        var src = _source(e ? 'e:' + key : v), md;
         if (!src) return;
+        if (_atText(a) !== '') {      // a depth stands in the field on top: one press and one number
+            md = _depthOf(a, _atText(a));
+            if (md === null || md > MAX_FT) { L0.bad = _badDepth(a); a.flash(L0.bad, 'error'); _paint(a, ['where']); _focusAt(); return; }
+            L0.pick = null; delete L0.f.libmd;
+            var r = _placeAt(a, src, md, null);
+            if (!r || r.ok === false) L0.f.libmd = L0.at;      // refused: the reason stands in the status line, the depth stays
+            _paint(a, ['where']);
+            return;
+        }
         if (touch) { L0.pick = { src: e ? 'e:' + key : v }; _paint(a); _show(); return; }
         _insert(a, src, false);
     }
-    // into view, below the sticky toolbar as high as it is now
+    // the depth reads now, or the field is empty: the red line about it under the drawing goes too
+    function _atOk(a) {
+        var t = _atText(a), md = t === '' ? 0 : _depthOf(a, t), P = G.WTS_schem_page, m;
+        if (!L0.bad || md === null || md > MAX_FT) return;
+        m = P && P.state ? P.state().message : null;
+        if (m && m.text === L0.bad) a.flash('', 'info');
+        L0.bad = '';
+    }
+    function _focusAt() { var f = L0.root ? L0.root.querySelector('[data-k="libmd"]') : null; if (f) { try { f.focus(); f.select(); } catch (e) { /* a convenience */ } } }
+    // into view inside the box of the library (it has its own scroll)
     function _into(el, block) {
-        var d = _doc(), tb = d ? d.getElementById('wsb_tb') : null;
         if (!el || typeof el.scrollIntoView !== 'function') return;
-        if (el.style) el.style.scrollMarginTop = ((tb && tb.offsetHeight) || 0) + 12 + 'px';
         try { el.scrollIntoView({ block: block || 'nearest' }); } catch (e) { /* a convenience */ }
     }
     function _show(q) { _into(L0.root ? (q && L0.root.querySelector(q)) || L0.root.querySelector('[data-b="pane"]') : null, q ? 'start' : 'nearest'); }
@@ -666,7 +710,7 @@
         L0.pt = '';
         if (L0.eat) { L0.eat = false; return true; }       // the click that ends a drag
         if (name === 'libadd') _add(a, v, touch);
-        else if (name === 'libpick') { L0.pick = (L0.pick && L0.pick.src === v) ? null : { src: v }; L0.note = null; if (!_active(a)) { L0.pick = null; a.flash('No string is active: start one first.', 'info'); } _paint(a); _show(); }
+        else if (name === 'libpick') { L0.pick = (L0.pick && L0.pick.src === v) ? null : { src: v }; L0.note = null; if (L0.pick && _atText(a)) L0.f.at = _atText(a); if (!_active(a)) { L0.pick = null; a.flash('No string is active: start one first.', 'info'); } _paint(a); _show(); }
         else if (name === 'libhere' || name === 'libend') { src = L0.pick ? _source(L0.pick.src) : null; if (src) _insert(a, src, name === 'libend'); }
         else if (name === 'libat') _at(a);
         else if (name === 'libpane') { L0.pane = (L0.pane === v && !L0.pick) ? '' : v; L0.pick = null; L0.ask = null; L0.note = null; _paint(a); if (L0.pane) _show(); }
@@ -692,7 +736,7 @@
     }
     function _catShow(v, el) {
         if (el && el.getAttribute('data-list')) return;
-        var b = L0.root ? L0.root.querySelector('.wsb-l-cat[data-v="' + v + '"]') : null, ls = b ? b.closest('.wsb-l-list') : null;
+        var b = L0.root ? L0.root.querySelector('.wsb-l-cat[data-v="' + v + '"]') : null, ls = b ? b.closest('.wsb-l-body') : null;
         if (b && ls && _fin(b.offsetTop)) ls.scrollTop = Math.max(0, b.offsetTop - 4);
         if (_narrow()) _into(b, 'start');
     }
@@ -748,7 +792,7 @@
     }
 
     function bind(root, a) {
-        L0.root = root;
+        L0.root = root; L0.a = a; delete L0.f.libmd; L0.bad = ''; L0.sys = { met: a.fmt.metric(), dc: a.fmt.dc() };
         _css();
         if (!root || typeof root.addEventListener !== 'function') return;
         root.addEventListener('input', function (ev) {
@@ -757,6 +801,7 @@
             if (k === 'libq') { L0.q = String(t.value || ''); L0.cache.search = _searchHtml(); _paint(a, ['list']); return; }
             if (k === 'libfile') return;
             L0.f[k] = String(t.value == null ? '' : t.value);
+            if (k === 'libmd') { L0.at = L0.f[k]; _atOk(a); _paint(a, ['where']); return; }
             _paint(a, ['pane'], true);
         });
         root.addEventListener('change', function (ev) {
@@ -764,6 +809,7 @@
             if (!k || k === 'libq') return;
             if (k === 'libfile') { _file(t, a); return; }
             L0.f[k] = String(t.value == null ? '' : t.value);
+            if (k === 'libmd') { L0.at = L0.f[k]; _paint(a, ['where']); return; }
             if (t.tagName === 'SELECT') { if (k === 'p_kind') { delete L0.f.p_size; delete L0.f.p_jt; } if (k === 's_kind') delete L0.f.s_size; if (k === 'ln_kind') { delete L0.f.ln_to; LINE_NUM.forEach(function (z) { delete L0.f[z[0]]; }); } _paint(a, ['pane']); }
             else { if (k === 't_bot') L0.cache.pane = null; _paint(a, ['pane'], k !== 't_bot'); }
         });
@@ -771,6 +817,7 @@
             var t = ev.target, k = t && t.getAttribute ? t.getAttribute('data-k') : null;
             if (ev.key === 'Escape') {
                 if (L0.drag) { _dragEnd(); ev.preventDefault(); ev.stopPropagation(); }
+                else if (k === 'libmd' && t.value) { t.value = ''; delete L0.f.libmd; _atOk(a); _paint(a, ['where']); ev.preventDefault(); ev.stopPropagation(); }
                 else if (k === 'libq' && L0.q) { L0.q = ''; t.value = ''; L0.cache.search = _searchHtml(); _paint(a, ['list']); ev.preventDefault(); ev.stopPropagation(); }
                 else if (L0.pick || L0.ask || L0.pane) { L0.pick = null; L0.ask = null; L0.pane = ''; L0.note = null; _paint(a); ev.preventDefault(); ev.stopPropagation(); }
                 return;
@@ -779,6 +826,7 @@
             var go = { at: _at, p_len: _pipeGo, p_jt: _pipeGo, s_bot: _start, s_jt: _start, save_asm: function (x) { _save(x, 'asm'); }, save_tpl: function (x) { _save(x, 'tpl'); } }[k];
             if (go) { ev.preventDefault(); L0.f[k] = String(t.value || ''); go(a); }
             else if (k === 't_bot') { ev.preventDefault(); L0.f[k] = String(t.value || ''); L0.cache.pane = null; _paint(a, ['pane']); }
+            else if (k === 'libmd') { ev.preventDefault(); var sq = L0.root.querySelector('[data-k="libq"]'); if (sq) sq.focus(); }      // the depth stands: now the item
             else if (k === 'libq') {        // Enter adds the first item found (never a guess of a misspelt name)
                 ev.preventDefault();
                 var R = _L().search(L0.q, { detail: true }), s = _active(a), e = L0.q.trim() && (R.how === 'words') ? R.list.filter(function (x) { return _forString(x, s); })[0] : null;
@@ -802,23 +850,23 @@
     }
 
     var CSS = [
-        '#wsb_root .wsb-lib{display:flex;flex-direction:column}#wsb_root .wsb-l-first{order:-1}#wsb_root .wsb-lib .wsb-moveto,#wsb_root .wsb-rowp .wsb-moveto{align-items:flex-start}#wsb_root :is(.wsb-lib,.wsb-rowp) .wsb-moveto .wsb-btn{margin-top:18px;padding-top:9px;padding-bottom:9px}',
+        '#wsb_root .wsb-rail{display:flex;flex-direction:column;overflow:hidden}#wsb_root .wsb-rail :is(.wsb-ext,.wsb-ext-b,.wsb-lib){flex:1 1 auto;min-height:0;display:flex;flex-direction:column}#wsb_root .wsb-l-top{flex:none}#wsb_root .wsb-l-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;position:relative;margin:0 -6px 0 0;padding:0 6px 0 0}#wsb_root .wsb-l-body>*{flex:none}#wsb_root .wsb-l-first{order:-1}#wsb_root .wsb-lib .wsb-moveto,#wsb_root .wsb-rowp .wsb-moveto{align-items:flex-start}#wsb_root :is(.wsb-lib,.wsb-rowp) .wsb-moveto .wsb-btn{margin-top:18px;padding-top:9px;padding-bottom:9px}',
         '#wsb_root .wsb-l-q{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:5px}',
         '#wsb_root .wsb-l-t{display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;font-size:10.5px;font-weight:600;line-height:1.15;color:var(--text);background:var(--bg1);border:1px solid var(--border);border-radius:7px;padding:4px 2px 5px;cursor:pointer;min-width:0;text-align:center}',
         '#wsb_root .wsb-l-t[data-drag],#wsb_root .wsb-l-e[data-drag]{cursor:grab}#wsb_root .wsb-l-t:hover,#wsb_root .wsb-l-e:hover{border-color:var(--border-light);background:var(--bg3)}#wsb_root .wsb-l-t[aria-expanded="true"]{border-color:var(--accent)}',
         '#wsb_root .wsb-l-t i{font-style:normal}#wsb_root .wsb-lib svg{display:block;flex:0 0 auto;pointer-events:none}',
-        '#wsb_root .wsb-l-w{font-size:11.5px;line-height:1.35;color:var(--text2);margin:7px 0}',
+        '#wsb_root .wsb-l-at{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:7px;font-size:12px;color:var(--text)}#wsb_root .wsb-l-at .wsb-in{height:28px;padding:3px 8px;font-variant-numeric:tabular-nums}#wsb_root .wsb-l-at span{color:var(--text2)}#wsb_root .wsb-l-w{font-size:11.5px;line-height:1.35;color:var(--text2);margin:4px 0 7px}#wsb_root .wsb-l-w.wsb-l-bad{color:var(--red)}#wsb_root [data-b="quick"]{margin-bottom:7px}',
         '#wsb_root .wsb-l-p{border:1px solid var(--border-light);border-radius:8px;background:var(--bg1);padding:8px 9px;margin:0 0 8px}#wsb_root .wsb-l-tpl{max-height:min(62vh,600px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}#wsb_root .wsb-l-none{display:none}',
         '#wsb_root .wsb-l-h{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12.5px;color:var(--text);margin-bottom:7px}',
         '#wsb_root .wsb-l-x,#wsb_root .wsb-l-m{font:inherit;font-size:15px;line-height:1;color:var(--text2);background:transparent;border:1px solid transparent;border-radius:6px;min-width:28px;min-height:28px;cursor:pointer}#wsb_root .wsb-l-x:hover,#wsb_root .wsb-l-m:hover{border-color:var(--border-light);color:var(--text)}',
         '#wsb_root .wsb-l-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;align-items:start}#wsb_root .wsb-l-c{flex-direction:column;align-items:stretch;margin:0 0 6px}#wsb_root .wsb-l-c .wsb-btn{text-align:left}',
         '#wsb_root .wsb-l-n{font-size:11.5px;line-height:1.4;color:var(--text2);margin:5px 0}#wsb_root .wsb-l-n.wsb-f-err{color:var(--red)}',
-        '#wsb_root .wsb-l-s{margin-bottom:6px}#wsb_root .wsb-l-all{font:inherit;font-size:11.5px;font-weight:600;color:var(--blue);background:none;border:0;padding:5px 0;cursor:pointer}',
-        '#wsb_root .wsb-l-list{max-height:min(56vh,560px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;position:relative}',
+        '#wsb_root .wsb-l-s{margin-bottom:7px}#wsb_root .wsb-l-s .wsb-in{height:28px;padding:3px 8px}#wsb_root .wsb-l-all{font:inherit;font-size:11.5px;font-weight:600;color:var(--blue);background:none;border:0;padding:5px 0;cursor:pointer}',
+        '#wsb_root .wsb-l-list{position:relative}',
         '#wsb_root .wsb-l-g{font-size:10.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--text2);margin:9px 0 4px}',
         '#wsb_root .wsb-l-r{display:flex;align-items:center;gap:2px}#wsb_root .wsb-l-e{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:7px;font:inherit;font-size:12px;font-weight:600;line-height:1.25;color:var(--text);text-align:left;background:transparent;border:1px solid transparent;border-radius:7px;padding:3px 5px;min-height:38px;cursor:pointer}',
         '#wsb_root .wsb-l-en{min-width:0;overflow-wrap:anywhere}#wsb_root .wsb-l-en small{display:block;font-size:10.5px;font-weight:400;color:var(--text2);margin-top:1px}#wsb_root .wsb-l-e[aria-disabled="true"]{cursor:default}#wsb_root .wsb-l-off{opacity:.72}',
-        '#wsb_root .wsb-l-cat{display:flex;justify-content:space-between;align-items:center;width:100%;font:inherit;font-size:12px;font-weight:600;text-align:left;color:var(--text);background:var(--bg1);border:1px solid var(--border);border-radius:6px;padding:7px 9px;margin-top:4px;cursor:pointer}#wsb_root .wsb-l-cat small{font-weight:400;color:var(--text2)}#wsb_root .wsb-l-cat[aria-expanded="true"]{border-color:var(--accent)}',
+        '#wsb_root .wsb-l-cat{display:flex;justify-content:space-between;align-items:center;width:100%;font:inherit;font-size:12px;font-weight:600;text-align:left;color:var(--text);background:var(--bg1);border:1px solid var(--border);border-radius:6px;padding:7px 9px;margin-top:4px;cursor:pointer}#wsb_root .wsb-l-cat small{font-size:11px;font-weight:400;color:var(--text2)}#wsb_root .wsb-l-cat[aria-expanded="true"]{border-color:var(--accent)}',
         '#wsb_root .wsb-l-in{padding:3px 0 5px}#wsb_root .wsb-l-ed{padding:4px 4px 6px 8px;border-left:2px solid var(--border-light);margin:2px 0 6px}',
         '#wsb_root .wsb-l-ask{border:1px solid var(--yellow);border-radius:7px;padding:8px;font-size:12px;color:var(--text);margin:6px 0}',
         '#wsb_root .wsb-l-d{margin-top:8px;font-size:12px}#wsb_root .wsb-l-d summary{cursor:pointer;color:var(--text2);font-size:11.5px;padding:3px 0}#wsb_root .wsb-l-file{position:relative;overflow:hidden}#wsb_root .wsb-l-file input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer;font-size:0}',
@@ -827,7 +875,7 @@
         '.wsb-l-chip{position:absolute;z-index:60;pointer-events:none;background:#f2a93b;color:#0d1117;font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:5px;white-space:nowrap}',
         // touch and narrow: larger targets; the list gets no box of its own, the page scrolls
         '@media (pointer:coarse){#wsb_root .wsb-l-e,#wsb_root .wsb-l-cat{min-height:44px}#wsb_root .wsb-l-x,#wsb_root .wsb-l-m{min-width:44px;min-height:44px}#wsb_root .wsb-l-all{min-height:40px}#wsb_root .wsb-lib .wsb-btn{min-height:40px}}',
-        '@media (max-width:760px){#wsb_root .wsb-l-q{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}#wsb_root .wsb-l-t{font-size:9.5px;overflow:hidden}#wsb_root .wsb-l-t i{display:none}#wsb_root .wsb-l-t svg{width:24px;height:27px}#wsb_root .wsb-lib .wsb-in{font-size:16px}}'
+        '@media (pointer:coarse){#wsb_root :is(.wsb-l-at,.wsb-l-s) .wsb-in{height:36px}}@media (max-width:760px){#wsb_root .wsb-l-q{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}#wsb_root .wsb-l-t{font-size:9.5px;overflow:hidden}#wsb_root .wsb-l-t i{display:none}#wsb_root .wsb-l-t svg{width:24px;height:27px}#wsb_root .wsb-lib .wsb-in{font-size:16px}}'
     ].join('\n');
     function _css() {
         var d = _doc();

@@ -30,10 +30,10 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
 const KB = 1000;
 const CAPS = {
   '49-calc-help.js': 58, '49-calc-help-dock.js': 43.95, '49-calc-help-print.js': 15.9, '48-calc-help-start.js': 24.3, '48-calc-help-overview.js': 11.7,
-  '48-calc-help-metering.js': 19.05, '48-calc-help-welltest.js': 27.4, '48-calc-help-production.js': 86.7, '48-calc-help-livedata.js': 21.69,
+  '48-calc-help-metering.js': 19.05, '48-calc-help-welltest.js': 27.4, '48-calc-help-production.js': 66.8, '48-calc-help-livedata.js': 21.69,
   '48-calc-help-safety.js': 38.36, '48-calc-help-process.js': 18.55, '48-calc-help-flare.js': 12.42, '48-calc-help-utilities.js': 18.8,
   '48-calc-help-simcourse.js': 42.15, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 9,
-  '48-calc-help-t-start.js': 15.8, '48-calc-help-t-metering.js': 29.8, '48-calc-help-t-process.js': 5.35, '48-calc-help-t-wells.js': 6.65, '48-calc-help-t-wts.js': 51.9,
+  '48-calc-help-t-start.js': 15.8, '48-calc-help-t-metering.js': 29.8, '48-calc-help-t-process.js': 5.35, '48-calc-help-t-wells.js': 6.65, '48-calc-help-t-wts.js': 51.9, '48-calc-help-t-schematic.js': 57.7,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
 // per-file cap rises by about 5 %; welltest (+4 kB) and simcourse (+1 kB) also carry the v3.3.1 DS-101 / T-202 content. The caps
@@ -202,7 +202,11 @@ const CAPS = {
 // (simcourse 41.72 → 42.15), the picture list of the new shots (manifest 8.94 → 8.95). SUM_CAP 528.2 → 565 kB (measured 564,760), GZIP_CAP 182.3 → 194.7 kB. TOPIC_CAP_KB: the guide wts 60 kB serialised.
 // 6.4, join of lane A with the preview of 6.3 (same rule): both needs together, the names Classic 3D and Classic 2D in the topic Live (t-wts 51.75 → 51.9), dock 43.95 (43,910 B).
 // SUM_CAP 566.1 kB (measured 566,022), GZIP_CAP 195 kB.
-const SUM_CAP = 566.1 * KB, GZIP_CAP = 195 * KB;
+// 6.4, lane D (docs/UI-PLAN.md 6.2, 6.4): the Well Schematic Builder in 15 topics, one per tab and panel (new file 48-calc-help-t-schematic.js, measured 57,098 B; the old guide left
+// production, 86.7 → 66.8, measured 66,591 B). Raised by the measured need: SUM_CAP 528.2 → 565.2 kB, GZIP_CAP 182.3 → 194.6 kB. The file is over the 45 kB of 6.4 for one module: the lead's word is asked for.
+// Repair after the check: steps for a narrow page, the survey and the release (schematic 57.3 → 57.7, SUM_CAP 565.2 → 565.6 kB).
+// 6.4, join of lane D (same rule): both needs together. SUM_CAP 603.6 kB (measured 603,535), GZIP_CAP 207.7 kB (207,644).
+const SUM_CAP = 603.6 * KB, GZIP_CAP = 207.7 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 6.4: modules whose topics belong to their tabs. tests/help-topics.test.js opens every tab of them and checks labels, fields, bold words, marks and examples; here they
 // are read as texts only (their page opens empty, without the fields).
@@ -218,9 +222,9 @@ const OVERVIEW = ['home', 'help', 'clientinfo', 'wells', 'privacy', 'releasenote
 const MANUAL_OK = ['wts', 'prism', 'wellos', 'modbus', 'historian'].concat(OVERVIEW);
 const PARTS = ['prism', 'wts', 'buildup', 'cheminj', 'modbus', 'wellperf', 'welldyn', 'schematic'];
 // serialised guide cap in kB (1024 bytes): 14 for a parts route, 6 otherwise; wellperf 23.5 since Q21 (owner, 2026-11-13)
-const GUIDE_CAP_KB = { wellperf: 25.57, wellkill: 8.36, historian: 6.1, wellos: 6.32, schematic: 19.31, wts: 20.4 };   // 6.3 (the two simulator pictures): wellos measured 6,471 B   // 5.6.7: wellos measured 6,285 B   // 5.6.1: historian measured 6,238 B
+const GUIDE_CAP_KB = { wellperf: 25.57, wellkill: 8.36, historian: 6.1, wellos: 6.32, wts: 20.4 };   // 6.3 (the two simulator pictures): wellos measured 6,471 B   // 5.6.7: wellos measured 6,285 B   // 5.6.1: historian measured 6,238 B
 // 5.4 (P-O1): wellperf measured 26,107 B; 5.3 (O53-1): measured 24,459 / 6,693 B
-const TOPIC_CAP_KB = { wts: 60 };   // 16 topics by tab, menu and card
+const TOPIC_CAP_KB = { wts: 60, schematic: 65 };   // 16 and 15 topics by tab, menu and card
 const guideCap = (r) => GUIDE_CAP_KB[r] || (PARTS.indexOf(r) !== -1 ? 14 : 6);
 const SRC_OVERRIDE = { wts: ['31-wts-sim.js', '32-wts-3d.js', '38-wts-live.js', '40-calc-simrig.js', '49-calc-simview.js', '49-calc-simview-cad.js', '49-calc-simview-pid.js'] };
 const SEC_KEYS = ['top', 'what', 'when', 'steps', 'inputs', 'results', 'example', 'tips', 'refs', 'related'];

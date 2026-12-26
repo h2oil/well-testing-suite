@@ -14,6 +14,7 @@
 //   PC10 True view edits need no survey record: reading and switching tabs write nothing; the figure fits (≤ 1.3 high) in both views
 //   PC11 to PC13 fixes of 2026-12-22: grip offset, probe away from the well, pinch; the bottom field and its question; examples ask first
 'use strict';
+const UI = require('./_schem-ui.js');      // where the tools stand since 6.4
 const fs = require('fs');
 const path = require('path');
 const WP = 'WSB-P1';
@@ -31,7 +32,7 @@ function open(app, k) {
   app.click(app.find('#sidebar .nav-btn[data-p="schematic"]')); app.flush(300);
   if (k) { P(app).load(app.win.WTS_schem_lib.SAMPLES[k].build(), 'sample'); app.flush(10); }
 }
-const act = (app, a, v) => { const b = app.find('#wsb_root [data-act="' + a + '"]' + (v != null ? '[data-v="' + v + '"]' : '')); if (!b) throw new Error('no button ' + a + ' ' + v); app.click(b); app.flush(10); };
+const act = (app, a, v) => { if (UI.tool(app, a, v)) return; const b = app.find('#wsb_root [data-act="' + a + '"]' + (v != null ? '[data-v="' + v + '"]' : '')); if (!b) throw new Error('no button ' + a + ' ' + v); app.click(b); app.flush(10); };
 function type(app, t, mods) { const el = app.el('wsb_cmd'); app.input(el, t, { change: false }); key(app, el, 'Enter', mods); }
 function key(app, el, k, mods) { const ev = new app.win.KeyboardEvent('keydown', Object.assign({ key: k, bubbles: true, cancelable: true }, mods || {})); el.dispatchEvent(ev); app.flush(10); return ev; }
 function vw(app, k, v) { const el = app.find('#wsb_vm [data-vw="' + k + '"]'); if (typeof v === 'boolean') el.checked = v; else el.value = v; app.change(el); app.flush(10); }
@@ -187,7 +188,7 @@ module.exports = [
       assert.strictEqual(tub(app).rows[2].id, R[3], 'Alt + up');
       const kd = tub(app).rows[2].kind, nk = () => tub(app).rows.filter((r) => r.kind === kd).length, n = nk(); key(app, draw(), 'd', { ctrlKey: true }); assert.ok(nk() === n + 1 && P(app).state().undo === 3, 'Ctrl + D');
       P(app).select([R[3]]); app.flush(5); key(app, draw(), 'Enter');
-      assert.strictEqual(app.win.document.activeElement.getAttribute('data-k'), 'name', 'Enter opens the row panel');
+      assert.strictEqual(app.win.document.activeElement.getAttribute('data-k'), 'moveto', 'Enter opens the row panel, the depth first');
       P(app).select([M(app).perfs[0].id]); key(app, draw(), 'Delete');
       assert.ok(M(app).perfs.length === 0 && /Delete/.test(app.el('wsb_msg').textContent), 'a perforation is deleted by the key');
       quiet(app, assert);
@@ -211,7 +212,7 @@ module.exports = [
       const seen = [];
       app.win.WTS_schem_ext.zrow = { key: 'zrow', slot: 'menu:row', title: 'Row', html: (api, arg) => '<button type="button" data-act="zz">Mine ' + (arg ? arg.ids.length : 0) + '</button>', act: (n, el, api) => { seen.push(n); return true; } };
       app.click(app.find('#sidebar .nav-btn[data-p="schematic"]')); app.flush(300);
-      assert.ok(/Mine 0/.test(app.find('#wsb_tb_menus [data-wsb-menu="row"]').textContent), 'the slot is a toolbar menu too');
+      assert.ok(!app.find('#wsb_tb [data-wsb-menu="row"]'), 'no menu of its own in the tool row since 6.4: the dots of the row panel open it');
       const nip = row(app, 'nipple').id; P(app).select([nip]); app.flush(5); act(app, 'rowmenu');
       assert.ok(/^Mine 1$/.test(app.el('wsb_ctx').textContent), 'a module fills the menu'); act(app, 'zz'); assert.ok(seen.join() === 'zz' && menu() === null, 'and gets its press');
       delete app.win.WTS_schem_ext.zrow;
@@ -249,7 +250,7 @@ module.exports = [
   { name: 'PC9 probe, zoom steps and Ctrl + wheel; no imperial word in Metric with every panel open, in both views', wp: WP,
     run(app, assert) {
       open(app, 'd4'); app.win.WTS_units.setSystem('metric'); app.flush(50);
-      act(app, 'zoomin'); assert.strictEqual(P(app).state().zoom, 1.25); act(app, 'zoomout'); act(app, 'zoomout'); assert.strictEqual(P(app).state().zoom, 0.75); act(app, 'zoom100'); assert.strictEqual(P(app).state().zoom, 1);
+      act(app, 'zoom100'); act(app, 'zoomin'); assert.strictEqual(P(app).state().zoom, 1.25); act(app, 'zoomout'); act(app, 'zoomout'); assert.strictEqual(P(app).state().zoom, 0.75); act(app, 'zoom100'); assert.strictEqual(P(app).state().zoom, 1);
       const w = new app.win.Event('wheel', { bubbles: true, cancelable: true }); Object.assign(w, { deltaY: -100, ctrlKey: true, clientX: 10, clientY: 10 }); app.el('wsb_draw').dispatchEvent(w); app.flush(5);
       assert.ok(w.defaultPrevented && P(app).state().zoom > 1.1, 'Ctrl + wheel zooms'); act(app, 'zoom100');
       ['simple', 'true'].forEach((m) => {
@@ -298,7 +299,7 @@ module.exports = [
       tap(q.x, q.y); assert.ok(/ ft MD, /.test(app.el('wsb_probe').textContent), app.el('wsb_probe').textContent);
       tap(b.w - 1, 1); assert.ok(/^No depth here/.test(app.el('wsb_probe').textContent) && app.el('wsb_hair').style.display === 'none', app.el('wsb_probe').textContent); act(app, 'probe'); act(app, 'mode', 'simple');
       const box = app.el('wsb_draw'), te = (t, pts) => { const e = new app.win.Event(t, { bubbles: true, cancelable: true }); e.touches = pts.map((x) => ({ clientX: x, clientY: 200 })); box.dispatchEvent(e); };
-      lay(app); ptr(app, app.find('#wsb_draw svg'), 'pointerdown', 100, 200, { pointerType: 'touch' }); te('touchmove', [100, 160]); te('touchmove', [60, 200]); te('touchend', []); app.flush(5);
+      act(app, 'zoom100'); lay(app); ptr(app, app.find('#wsb_draw svg'), 'pointerdown', 100, 200, { pointerType: 'touch' }); te('touchmove', [100, 160]); te('touchmove', [60, 200]); te('touchend', []); app.flush(5);
       assert.ok(P(app).state().zoom > 1, 'zoomed'); P(app).commit(app.win.WTS_schem.op.setView(M(app), { mode: 'true' }), 'True view'); app.flush(5);
       assert.ok(/Diameters/.test(app.find('#wsb_draw svg').textContent), 'a change after the pinch is drawn at once');
       quiet(app, assert);
@@ -315,15 +316,16 @@ module.exports = [
       land('26.3'); assert.ok(cut() === null && /would cut through /.test(app.el('wsb_msg').textContent) && stored(app) === raw, 'refused straight away: ' + app.el('wsb_msg').textContent);
       quiet(app, assert);
     } },
-  { name: 'PC13 an example in the File menu asks before it replaces own work, not when an untouched example is on the page', wp: WP,
+  { name: 'PC13 an example (Start…) asks before it replaces own work, not when an untouched example is on the page', wp: WP,
     run(app, assert) {
-      open(app); const it = (k) => app.find('#wsb_tb_menus [data-act="sample"][data-v="' + k + '"]'), neu = () => app.find('#wsb_tb_menus [data-act="new"]'), go = (b) => { app.click(b); app.flush(10); };
-      go(it('a1')); act(app, 'mode', 'true'); go(it('b2')); assert.ok(/B-2/.test(M(app).doc.title), 'examples follow one another');
-      P(app).commit(app.win.WTS_schem.op.setDoc(M(app), { title: 'Mine' }), 'Title'); app.flush(5); const raw = stored(app), was = it('d4').textContent;
-      go(it('d4')); assert.ok(stored(app) === raw && /^Press again to replace/.test(it('d4').textContent), 'asked');
-      go(it('a1')); assert.ok(stored(app) === raw && it('d4').textContent === was && /^Press again/.test(it('a1').textContent), 'the question moves on');
-      go(neu()); assert.ok(stored(app) === raw && /^Press again to clear/.test(neu().textContent) && !/^Press/.test(it('a1').textContent));
-      go(it('d4')); go(it('d4')); assert.ok(/D-4/.test(M(app).doc.title) && !/^Press/.test(it('d4').textContent + neu().textContent), 'the second press loads it'); P(app).undo(); assert.strictEqual(stored(app), raw, 'Undo');
+      open(app); const it = (k) => UI.startCard(app, k), go = (c) => { app.click(c()); app.flush(10); }, shut = () => app.el('wsb_dlg').style.display === 'none';
+      go(it('a1')); assert.ok(shut() && /A-1/.test(M(app).doc.title)); act(app, 'mode', 'true'); go(it('b2')); assert.ok(/B-2/.test(M(app).doc.title), 'examples follow one another');
+      P(app).commit(app.win.WTS_schem.op.setDoc(M(app), { title: 'Mine' }), 'Title'); app.flush(5); const raw = stored(app);
+      let c = it('d4'); const was = c().textContent; go(c); assert.ok(stored(app) === raw && /Press again to replace/.test(c().textContent), 'asked');
+      const a = () => Array.from(app.el('wsb_dlg').querySelectorAll('[data-v="a1"]'))[0]; go(a); assert.ok(stored(app) === raw && c().textContent === was && /Press again/.test(a().textContent), 'the question moves on');
+      P(app).api().close(); app.flush(5); const neu = () => UI.rows(app, 'file').filter((r) => /New schematic|Press again to clear/.test(r.label))[0];
+      neu().run(); assert.ok(stored(app) === raw && /^Press again to clear/.test(neu().label)); assert.ok(/^New schematic/.test(neu().label), 'a question nobody answered is gone the next time');
+      c = it('d4'); go(c); go(c); assert.ok(/D-4/.test(M(app).doc.title), 'the second press loads it'); P(app).undo(); assert.strictEqual(stored(app), raw, 'Undo');
       quiet(app, assert);
     } },
 ];

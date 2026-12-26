@@ -19,6 +19,7 @@ const WP = 'WSB-INT';
 const fs = require('fs');
 const FX = require('./_schem-shapes.js');
 const env = require('./_schem-env.js');
+const UI = require('./_schem-ui.js');      // where the tools stand since 6.4
 const { engines, errors, plain, freeze, canon } = env;
 
 const FILES = fs.readdirSync(env.BUILD).filter((f) => /^4\d-calc-(schem-[a-z0-9]+|tubulars|wellbore)\.js$/.test(f)).sort();
@@ -249,10 +250,10 @@ module.exports = [
     run(app, assert) {
       const W = app.win, P = W.WTS_schem_page, S = W.WTS_schem;
       app.click(app.find('#sidebar .nav-btn[data-p="schematic"]')); app.flush(300);
-      const mode = (v) => app.find('#wsb_tb [data-act="mode"][data-v="' + v + '"]'), pressed = () => ['simple', 'true'].map((v) => mode(v).getAttribute('aria-pressed')).join();
+      const mode = (v) => app.find('#wsb_tb [data-act="mode"][data-v="' + v + '"]'), pressed = () => ['simple', 'true'].map((v) => mode(v).getAttribute('aria-checked')).join();
       assert.strictEqual(mode('true').getAttribute('aria-disabled'), 'true', 'nothing is drawn yet'); app.click(mode('true')); app.flush(5); assert.strictEqual(P.model(), null, 'no record for it');
       Object.keys(W.WTS_schem_lib.SAMPLES).forEach((k) => {
-        app.click(app.find('#wsb_tb_menus [data-act="sample"][data-v="' + k + '"]')); app.flush(20);
+        UI.sample(app, k);
         assert.strictEqual(pressed(), 'true,false', k + ': simple first'); assert.ok(app.find('#wsb_draw [data-wsb="row"]'), k + ' simple');
         const c = P.api().ctx(), dev = k === 'd4'; assert.strictEqual(typeof c.tvdAt === 'function', dev, k + ': ctx'); assert.strictEqual(P.api().ctx(), c, 'made once');
         if (dev) near(assert, c.tvdAt(9000), S.ctxOf(P.model()).tvdAt(9000), 1e-9, 'TVD of the survey');

@@ -134,11 +134,11 @@ module.exports = [
     name: 'FC7 Well Schematic: a message in the old unit goes with the unit switch, one without a number stays; ? opens the part of the open tab',
     wp: WP, opts: { console: 'capture' },
     run(app, assert) {
-      open(app, 'schematic'); const W = app.win, P = W.WTS_schem_page, U = W.WTS_units; { const b = app.find('#wsb_tb_menus [data-act="sample"][data-v="a1"]'); app.click(b); app.flush(100); }
+      open(app, 'schematic'); const W = app.win, P = W.WTS_schem_page, U = W.WTS_units; { const b = app.find('#wsb_empty [data-act="sample"][data-v="a1"]'); app.click(b); app.flush(100); }
       const a = P.api(); a.flash('The length of Production packer (6.00 ft) is a placeholder: enter the real length when it is known.', 'warn'); assert.match(app.el('wsb_msg').textContent, /6\.00 ft/);
       U.setSystem('metric'); app.flush(500); assert.ok(!/6\.00 ft/.test(app.el('wsb_msg').textContent), 'gone'); assert.strictEqual(P.state().message, null);
       a.flash('There is nothing to clear.', 'info'); U.setSystem('imperial'); app.flush(500); assert.match(app.el('wsb_msg').textContent, /There is nothing to clear/);
-      [['tally', 'tally'], ['sheet', 'sheet'], ['assemblies', 'assemblies'], ['drawing', '']].forEach(([v, sec]) => { open(app, 'schematic'); P.view(v); app.flush(50); assert.strictEqual(P.view(), v); app.key(app.el('pgBody'), 'F1'); const D = W.WTS_help.dock; assert.strictEqual(D.topic(), 'schematic' + (sec ? ':' + sec : ''), v); assert.ok(D.secs(D.topic()).length > 3, 'the part and the guide are there'); D.close(); });      // 6.3: the panel beside the page
+      [['tally', 'tally'], ['sheet', 'sheet'], ['assemblies', 'assemblies'], ['drawing', 'drawing']].forEach(([v, sec]) => { open(app, 'schematic'); P.view(v); app.flush(50); assert.strictEqual(P.view(), v); app.key(app.el('pgBody'), 'F1'); const D = W.WTS_help.dock; assert.strictEqual(D.topic(), 'schematic:' + sec, v); assert.ok(D.secs(D.topic()).length > 3, 'the topic is there with its sections'); D.close(); });      // 6.4: every tab has its own topic
     },
   },
   {

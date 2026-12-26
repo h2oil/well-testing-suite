@@ -7,6 +7,7 @@
 //   PP6 a field keeps its node while another one commits; a revision being filled in survives every repaint, is cleared by an issue, a load and New
 //   PP7 an opened file that had to be put right says every line; the message of an export stands beside the button pressed
 'use strict';
+const UI = require('./_schem-ui.js');      // where the tools stand since 6.4
 const go = (app, r) => { app.win.WTS_nav(r); app.flush(300); };
 const open = (app) => { go(app, 'schematic'); if (!app.el('wsb_root')) throw new Error('no page'); };
 const P = (app) => app.win.WTS_schem_page;
@@ -18,9 +19,9 @@ const click = (app, el) => el.dispatchEvent(new app.win.MouseEvent('click', { bu
 const msg = (app) => q(app, '#wsb_msg').textContent;
 module.exports = [
   { name: 'PP1 the view, the File entries, the feature switch', wp: 'WSB', run(app, assert) {
-    open(app); load(app); assert.ok(q(app, '#wsb_vt_sheet') && q(app, '[data-wsb-ext="sheetfile"] [data-act="sh-open"]')); assert.strictEqual(app.win.WTS_schem.FEATURES.sheet, true);
+    open(app); load(app); assert.ok(q(app, '#wsb_vt_sheet') && UI.rows(app, 'file').some((r) => /^Open a schematic file/.test(r.label)) && UI.rows(app, 'first').some((r) => /^Sheet as PDF/.test(r.label))); assert.strictEqual(app.win.WTS_schem.FEATURES.sheet, true);
     P(app).view('sheet'); assert.ok(app.win.document.querySelectorAll(V + '.wsh-p svg').length >= 1);
-    app.win.WTS_schem.FEATURES.sheet = false; go(app, 'home'); open(app); assert.ok(!q(app, '#wsb_vt_sheet') && !q(app, '[data-act="sh-pdf"]')); assert.strictEqual(app.win.WTS_schem_ext.sheet.exportAs('csv', P(app).api()), false);
+    app.win.WTS_schem.FEATURES.sheet = false; go(app, 'home'); open(app); assert.ok(!q(app, '#wsb_vt_sheet') && !UI.rows(app, 'first').length); assert.strictEqual(app.win.WTS_schem_ext.sheet.exportAs('csv', P(app).api()), false);
   } },
   { name: 'PP2 an empty model', wp: 'WSB', run(app, assert) {
     open(app); P(app).view('sheet'); assert.ok(/No sheet yet/.test(q(app, V + '.wsh-empty').textContent)); assert.strictEqual(q(app, V + '.wsh-all').style.display, 'none');
@@ -52,7 +53,7 @@ module.exports = [
     assert.strictEqual(X.openText('{"format":"wts-schematic","version":1,"model":{"v":1}}x', p.api()), false); assert.strictEqual(JSON.stringify(p.model()), a1); assert.strictEqual(X.openText(txt, p.api()), true); assert.strictEqual(JSON.stringify(p.model()), full); p.undo(); assert.strictEqual(JSON.stringify(p.model()), a1);
     const n = app.opened.length; X.exportAs('print', p.api()); assert.strictEqual(app.opened.length, n + 1); assert.ok(/@page\{size:210mm 297mm/.test(app.opened[n].html()));
     app.win.document.querySelectorAll('[data-wsb-ext="sheet"] button,[data-wsb-ext="sheetfile"] button').forEach((b) => assert.ok(!/^(calculate|calc|compute|run|solve)/i.test(b.textContent.trim())));
-    app.win.document.querySelectorAll(V + 'input,' + V + 'select,' + V + 'textarea').forEach((e) => assert.ok(!e.id && e.closest('[data-no-persist]') && e.closest('.rp-skip') && (e.getAttribute('aria-label') || e.closest('label'))));
+    app.win.document.querySelectorAll(V + 'input,' + V + 'select,' + V + 'textarea').forEach((e) => assert.ok(/^(?:wsb_[a-z]_\w+)?$/.test(e.id) && e.closest('[data-no-persist]') && e.closest('.rp-skip') && (e.getAttribute('aria-label') || e.closest('label'))));
   } },
   { name: 'PP6 fields and the revision draft keep their place', wp: 'WSB', async run(app, assert) {
     open(app); load(app); const p = P(app); p.view('sheet'); const f = (k) => q(app, V + '[data-k="' + k + '"]'), type = (k, v) => { f(k).value = v; f(k).dispatchEvent(new app.win.Event('input', { bubbles: true })); }, form = () => ['label', 'status', 'desc', 'by'].map((k) => f('rev-' + k).value);
@@ -69,7 +70,7 @@ module.exports = [
     z.perfs.forEach((x) => { const t = x.top_ft; x.top_ft = x.bot_ft; x.bot_ft = t; }); z.survey.rows.reverse(); z.formsX = 1; z.strings[0].name = new Array(100).join('N'); z.lineX = 2;
     const w = Array.from(app.win.WTS_schem_io.fromFile(JSON.stringify(m)).warnings), pv = () => q(app, '#wsb_cmd_pv').textContent; assert.ok(w.length >= 5); assert.strictEqual(X.openText(JSON.stringify(m), p.api()), true); w.forEach((t) => assert.ok(pv().includes(t), t)); assert.ok(/2 times/.test(pv()) && /was loaded/.test(msg(app)));
     p.undo(); assert.strictEqual(pv(), ''); X.openText(app.win.WTS_schem_io.toFile(p.model()), p.api()); assert.strictEqual(pv(), '');
-    const b = app.findAll(V + '[data-act="sh-png1"]').pop(), say = () => q(app, V + '.wsh-say[data-at="' + b.getAttribute('data-v') + '"]').textContent; click(app, b); assert.ok(say(), 'said beside the button'); for (let i = 0; i < 6; i++) await app.flushAsync(100); assert.ok(say() && !/\u2026$/.test(say()) && msg(app).includes(say()), say());
-    assert.strictEqual(app.findAll(V + '.wsh-say').filter((e) => e.textContent).length, 1); assert.ok(app.findAll(V + '.wsh-say').every((e) => !e.getAttribute('role')));
+    const b = app.findAll(V + '[data-act="sh-png1"]').pop(), say = () => q(app, V + '.wsh-say[data-at="' + b.getAttribute('data-v') + '"]').textContent; click(app, b); assert.ok(say(), 'said beside the button'); for (let i = 0; i < 6; i++) await app.flushAsync(100); assert.ok(say() === '' && msg(app) && !/\u2026$/.test(msg(app)), 'then once, in the status line: ' + msg(app));
+    assert.strictEqual(app.findAll(V + '.wsh-say').filter((e) => e.textContent).length, 0, '“Saved as” stands once, in the status line (6.4)'); assert.ok(app.findAll(V + '.wsh-say').every((e) => !e.getAttribute('role')));
   } },
 ];

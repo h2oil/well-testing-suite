@@ -16,7 +16,7 @@
 //     one entry for the menu, the view's buttons and a typed command ("export pdf", "print"); it must be called inside the press or key
 //     event (the print window and the clipboard ask for it). options(api) → what the sheet engine is given
 //     While a comparison of two revisions is shown (Revisions, Show; WTS_schem_compare, release 6.1), Save PDF, Print and PNG of this view save the comparison;
-//     the File menu and a typed command always save the drawing sheets
+//     a menu of the header on another tab and a typed command always save the drawing sheets
 //   Both modules step aside (no tab, no menu entries) while WTS_schem.FEATURES.sheet is false (plan D12); this file switches it on.
 // ════════════════════════════════════════════════════════════════════
 (function () {
@@ -30,7 +30,7 @@
     // draft: the revision being filled in (kept over every repaint), seen: the model it belongs to; note: the last export message, shown
     // again beside the button that was pressed (at: 'bar' or a sheet number)
     // session only: the zoom of the preview, the last build (for the same model and settings), a running export
-    var V = { zoom: 'fit', sig: null, M: null, R: null, busy: false, names: true, draft: {}, seen: null, note: null, at: null, cmp: null, cmpSel: {}, cmpR: null };
+    var V = { zoom: 'page', page: 1, sig: null, M: null, R: null, busy: false, names: true, draft: {}, seen: null, note: null, at: null, cmp: null, cmpSel: {}, cmpR: null };
     // cmp: the comparison that is shown {from, to} or null; cmpSel: what its two lists say (kept over every repaint); cmpR: its last build
     var PART_NAMES = [['rows', 'String tally'], ['casing', 'Casing programme'], ['lines', 'Lines and cables'], ['rock', 'Formations and rock'], ['notes', 'Notes'], ['checks', 'Open checks']];
     var DOC = [['title', 'Title', 80], ['no', 'Drawing number', 40], ['status', 'Status', 40], ['by', 'Drawn by', 40], ['chk', 'Checked by', 40], ['app', 'Approved by', 40]];
@@ -91,8 +91,8 @@
     function _bytes(blob) { return (typeof blob.arrayBuffer === 'function') ? blob.arrayBuffer().then(function (b) { return new Uint8Array(b); }) : new Promise(function (ok, no) { var r = new G.FileReader(); r.onload = function () { ok(new Uint8Array(r.result)); }; r.onerror = function () { no(new Error('The picture could not be read.')); }; r.readAsArrayBuffer(blob); }); }
     // one after the other: a phone holds one large canvas at a time
     function _each(list, fn) { var out = []; return list.reduce(function (p, x, i) { return p.then(function () { return fn(x, i); }).then(function (v) { out.push(v); }); }, Promise.resolve()).then(function () { return out; }); }
-    // a message of an export: in the page's message line, and beside the button pressed, which may be far below that line
-    function _say(api, at, text, kind) { V.note = at == null ? null : { at: String(at), text: text, kind: kind }; _notes(); api.flash(text, kind); }
+    // a message of an export: in the status line of the page; while it runs, or when it fails, beside the button pressed too
+    function _say(api, at, text, kind) { V.note = at == null || kind === 'ok' ? null : { at: String(at), text: text, kind: kind }; _notes(); api.flash(text, kind); }
     function _notes() {
         var root = X.sheet._root, N = V.note;
         if (!root || !root.querySelectorAll) return;
@@ -190,7 +190,7 @@
     // open a schematic file: read, checked, and only then put in place of the schematic (one undo step)
     function _pick(api) {
         // the input sits in the page while the picker is open (as the project file's does), one at a time
-        var d = document, host = X.sheetfile._root || d.body, i = d.createElement('input'), old = host.querySelector('input[data-wsh-file]');
+        var d = document, h0 = X.sheet._root, host = h0 && h0.isConnected !== false ? h0 : d.body, i = d.createElement('input'), old = host.querySelector('input[data-wsh-file]');
         if (old) old.remove();
         i.type = 'file'; i.setAttribute('data-wsh-file', '1'); i.setAttribute('aria-label', 'Schematic file'); i.style.display = 'none'; host.appendChild(i); if (G.isIOSApp !== true) i.accept = '.json,application/json';
         i.onchange = function () { var f = i.files && i.files[0]; i.remove(); if (f) openFile(f, api); };
@@ -218,15 +218,15 @@
     }
 
     // ── the view ────────────────────────────────────────────────────────────────────────────────────────────
-    // the File menu is long now: it scrolls inside the window
-    var CSS = '#wsb_root [data-wsb-menu="file"] .wsb-pop{max-height:min(62vh,560px);overflow-y:auto;background:linear-gradient(var(--bg2) 40%,transparent),linear-gradient(transparent,var(--bg2) 60%) 0 100%,linear-gradient(var(--border-light),transparent),linear-gradient(transparent,var(--border-light)) 0 100%;background-color:var(--bg2);background-repeat:no-repeat;background-size:100% 26px,100% 26px,100% 9px,100% 9px;background-attachment:local,local,scroll,scroll;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}#wsb_root [data-wsb-menu="file"] .wsb-pop>*{flex:none}#wsb_root .wsh-bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;margin-bottom:10px}#wsb_root .wsh-f{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:600;color:var(--text2)}' +
+    // the settings at the left, the sheet at the right; one column where the page is narrow
+    var CSS = '#wsb_root .wsh-all{display:grid;grid-template-columns:300px minmax(0,1fr);gap:10px;align-items:start}#wsb_root .wsb-ed[data-form="m"] .wsh-all{grid-template-columns:minmax(0,270px) minmax(0,1fr)}#wsb_root .wsb-ed[data-form="s"] .wsh-all{grid-template-columns:minmax(0,1fr)}#wsb_root .wsh-l{min-width:0;max-height:var(--wsb-h,none);overflow-y:auto;overscroll-behavior:contain}#wsb_root .wsb-ed[data-form="s"] .wsh-l{max-height:none;overflow:visible}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-hist table,#wsb_root .wsb-ed:not([data-form="s"]) .wsh-hist tbody{display:block}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-hist thead{display:none}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-hist tr{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:1px 10px;align-items:center;padding:4px 0;border-bottom:1px solid var(--border)}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-hist td{padding:0;border:0;font-size:12px;white-space:normal;overflow-wrap:anywhere}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-hist td:nth-child(1){font-weight:700}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-hist td:nth-child(4){grid-area:2/1/3/4;color:var(--text2)}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-hist td:nth-child(5){grid-area:2/4;color:var(--text2);text-align:right}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-hist td:nth-child(6){grid-area:1/4;text-align:right}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-hist td .wsb-btn{padding:3px 8px}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-1>.wsb-cap{float:left;margin:0;line-height:28px;max-width:calc(100% - 150px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-1 .wsh-ph{justify-content:flex-end;margin-top:0;min-height:28px}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-1 .wsh-ph>span:first-child{display:none}#wsb_root .wsh-pages{min-width:0}#wsb_root .wsh-bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;margin-bottom:10px}#wsb_root .wsh-f{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:600;color:var(--text2)}' +
         '#wsb_root .wsh-f select{min-width:104px;width:auto}#wsb_root .wsh-x{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 10px;padding:0;border:0;font-size:12.5px;color:var(--text)}#wsb_root .wsh-x label{display:inline-flex;gap:6px;align-items:center;min-height:28px;cursor:pointer}' +
         '#wsb_root .wsh-x legend{float:left;font-size:11px;font-weight:600;color:var(--text2);margin-right:10px;padding:7px 0}#wsb_root .wsh-x input{width:16px;height:16px;margin:0;flex:none}' +
         '#wsb_root .wsh-d{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:0 12px;margin-bottom:10px}#wsb_root .wsh-d>summary{padding:10px 0;font-size:12.5px;font-weight:700;cursor:pointer;color:var(--text)}#wsb_root .wsh-d>div{padding-bottom:12px}' +
         '#wsb_root .wsh-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:4px 12px}#wsb_root .wsh-d textarea{min-height:74px;resize:vertical}#wsb_root .wsh-c{margin:6px 0 10px;padding-left:18px;font-size:12px;color:var(--text2)}' +
-        '#wsb_root .wsh-ph{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 0 6px;font-size:12px;font-weight:600;color:var(--text2)}#wsb_root .wsh-p{overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;border:1px solid var(--border);border-radius:6px;background:#8b949e}' +
-        '#wsb_root .wsh-ph>span:first-child{flex:none}#wsb_root .wsh-say{font-size:12px;font-weight:500;min-width:0;overflow-wrap:anywhere}#wsb_root .wsh-ph .wsh-say{flex:1;text-align:right}#wsb_root .wsh-say:empty{display:none}#wsb_root .wsh-ph .wsb-btn{flex:none}#wsb_root .wsh-p>svg{display:block;margin:0 auto;height:auto}#wsb_root .wsh-fit .wsh-p>svg{width:100%;max-width:1180px}#wsb_root .wsh-full .wsh-p{max-height:78vh}' +
-        '@media (max-width:760px){#wsb_root [data-wsb-menu="file"] .wsb-pop{max-height:44vh}#wsb_root .wsh-bar .wsb-btn,#wsb_root .wsh-ph .wsb-btn,#wsb_root .wsh-rev .wsb-btn{min-height:38px}#wsb_root .wsh-f select,#wsb_root .wsh-d .wsb-in{font-size:16px}#wsb_root .wsh-x label{min-height:36px}#wsb_root .wsh-x legend{float:none;padding:0}}';
+        '#wsb_root .wsh-ph{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 6px;font-size:12px;font-weight:600;color:var(--text2)}#wsb_root .wsh-p{overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;border:1px solid var(--border);border-radius:6px;background:#8b949e}' +
+        '#wsb_root .wsh-ph>span:first-child{flex:none}#wsb_root .wsh-say{font-size:12px;font-weight:500;min-width:0;overflow-wrap:anywhere}#wsb_root .wsh-ph .wsh-say{flex:1;text-align:right}#wsb_root .wsh-say:empty{display:none}#wsb_root .wsh-ph .wsb-btn{flex:none}#wsb_root .wsh-p>svg{display:block;margin:0 auto;height:auto}#wsb_root .wsh-fit .wsh-p>svg{width:100%;max-width:1180px}#wsb_root .wsh-full .wsh-p{max-height:78vh;max-height:calc(var(--wsb-h,78vh) - 42px)}#wsb_root .wsh-page .wsh-p{display:flex;justify-content:center}#wsb_root .wsh-page .wsh-p>svg{width:auto;max-width:100%;height:calc(var(--wsb-h,78vh) - 44px)}@media (pointer:coarse){#wsb_root .wsh-page .wsh-p>svg{height:calc(var(--wsb-h,78vh) - 56px)}}#wsb_root .wsh-l .wsh-bar{gap:7px 8px;margin-bottom:8px}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-l .wsh-set .wsh-f{flex:1 1 96px;min-width:0}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-l .wsh-set .wsh-f:first-of-type{flex-basis:73px}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-l .wsh-set .wsh-f:last-of-type{flex-basis:106px}@media (pointer:coarse){#wsb_root .wsb-ed:not([data-form="s"]) .wsh-l .wsh-set .wsh-f.wsh-f{flex-basis:118px}}#wsb_root .wsb-ed:not([data-form="s"]) .wsh-l .wsh-set select{min-width:0;width:100%;font-size:12.5px;padding:5px 6px}#wsb_root .wsh-l .wsh-g{grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 10px}#wsb_root .wsh-l .wsh-d{margin-bottom:8px}#wsb_root .wsh-l .wsh-d>summary{padding:8px 0}#wsb_root .wsh-l .wsh-d>div{padding-bottom:9px}#wsb_root .wsh-l .wsb-in{padding:5px 8px}#wsb_root .wsh-l .wsh-x{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}#wsb_root .wsh-l .wsh-x legend{float:none;padding:0 0 2px}#wsb_root .wsh-l .wsh-x label{font-size:12px;min-height:25px}' +
+        '@media (max-width:760px){#wsb_root .wsh-bar .wsb-btn,#wsb_root .wsh-ph .wsb-btn,#wsb_root .wsh-rev .wsb-btn{min-height:38px}#wsb_root .wsh-f select,#wsb_root .wsh-d .wsb-in{font-size:16px}#wsb_root .wsh-x label{min-height:36px}#wsb_root .wsh-x legend{float:none;padding:0}}';
     function _css() { var d = document; if (!d || typeof d.createElement !== 'function' || d.getElementById('wsb_css_sheet')) return; var s = d.createElement('style'); s.id = 'wsb_css_sheet'; s.textContent = CSS; (d.head || d.documentElement || d.body).appendChild(s); }
 
     function _select(ui, label, k, list, cur) { return '<label class="wsh-f">' + ui.esc(label) + '<select class="wsb-in" data-k="' + k + '" aria-label="' + ui.esc(label) + '">' + list.map(function (x) { return '<option value="' + ui.esc(x[0]) + '"' + (x[0] === cur ? ' selected' : '') + '>' + ui.esc(x[1]) + '</option>'; }).join('') + '</select></label>'; }
@@ -235,8 +235,7 @@
         var M = api.M(), ui = api.ui, tv = !!(G.WTS_schem_draw && G.WTS_schem_draw.trueView);
         return '<div class="wsh-bar">' + _select(ui, 'Paper', 'paper', [['A4', 'A4'], ['A3', 'A3'], ['Letter', 'Letter'], ['Tabloid', 'Tabloid']], M.sheet.paper) + _select(ui, 'Orientation', 'land', [['0', 'Portrait'], ['1', 'Landscape']], M.sheet.land ? '1' : '0') +
             (tv ? _select(ui, 'Drawing', 'views', [['simple', 'Simple view'], ['true', 'True view'], ['both', 'Both views']], _views(M)) : '') +
-            '<span class="wsb-grp">' + ui.btn('Save PDF', 'sh-pdf', { pri: true, title: 'A PDF with one picture per sheet and its text, which you can search and copy' }) + (G.isIOSApp === true ? '' : ui.btn('Print\u2026', 'sh-print', { title: 'Print, or save a PDF with sharp lines from the print window' })) + ui.btn('PNG', 'sh-png', { aria: 'Save every sheet as a PNG picture' }) + '</span>' +
-            '<span class="wsb-grp">' + ui.btn(V.zoom === 'fit' ? 'Full size' : 'Fit width', 'sh-zoom', { title: 'How large the sheets are shown here' }) + '</span><span class="wsh-say" data-at="bar"></span></div>' +
+            '<span class="wsh-say" data-at="bar"></span></div>' +
             '<fieldset class="wsh-x"><legend>On the sheet</legend>' + PART_NAMES.map(function (p) { return _tick(ui, 'part-' + p[0], p[1], M.sheet.parts[p[0]] !== false); }).join('') + (M.survey ? _tick(ui, 'survey', 'Survey table', _survey(M)) : '') + '</fieldset>';
     }
     function _docHtml(api) {
@@ -290,7 +289,6 @@
         e.style.display = has ? 'none' : ''; b.style.display = has ? '' : 'none';
         if (!has) { _put(root, '.wsh-pages', ''); return; }
         _fields(root, '.wsh-set', (M.survey ? 's' : '') + (G.WTS_schem_draw && G.WTS_schem_draw.trueView ? 't' : ''), function () { return _barHtml(api); }, _barVals(M));
-        var z = root.querySelector('[data-act="sh-zoom"]'), zt = V.zoom === 'fit' ? 'Full size' : 'Fit width'; if (z && z.textContent !== zt) z.textContent = zt;
         _fields(root, '.wsh-doc', 'doc', function () { return _docHtml(api); }, _docVals(M)); _put(root, '.wsh-hint', _hint(_client()));
         _put(root, '.wsh-hist', _histHtml(api)); _fields(root, '.wsh-new', 'new', function () { return _formHtml(api); }, _revVals(M));
         var ce = root.querySelector('.wsh-cmp'), can = _canCompare() && M.revs.length > 0, sel;
@@ -300,14 +298,23 @@
         _put(root, '.wsh-cmpl', V.cmp ? _cmpList(api, R) : '');
         if (box.__wshR !== R || box.__wshZ !== V.zoom) {
             box.__wshR = R; box.__wshZ = V.zoom; box.__wsh = null;
-            box.className = 'wsh-pages ' + (V.zoom === 'fit' ? 'wsh-fit' : 'wsh-full');
+            box.className = 'wsh-pages wsh-' + V.zoom + (V.cmp ? '' : ' wsh-1');
             var back = V.cmp ? '<div class="wsb-btns">' + ui.btn('Back to the drawing sheets', 'sh-cmpback') + '</div>' : '';
-            box.innerHTML = R.ok ? '<div class="wsb-cap" role="status">' + ui.esc(F.fmt(R.N, 0, 0) + (R.N === 1 ? ' sheet' : ' sheets') + ', ' + R.paper.key + (R.paper.land ? ' landscape' : ' portrait') + '. ' + (V.cmp ? 'This is the comparison: Save PDF, ' + (G.isIOSApp === true ? '' : 'Print ') + 'and PNG of this view save it.' : 'Edit the well in the other views; the sheets follow.')) + '</div>' + back +
-                R.sheets.map(function (s) { return '<div class="wsh-ph"><span>Sheet ' + s.n + ' of ' + R.N + '</span><span class="wsh-say" data-at="' + s.n + '"></span>' + ui.btn('PNG of this sheet', 'sh-png1', { v: s.n }) + '</div><div class="wsh-p" tabindex="0" role="group" aria-label="Sheet ' + s.n + '">' + s.svg + '</div>'; }).join('')
+            box.innerHTML = R.ok ? '<div class="wsb-cap" role="status"' + (V.cmp ? '' : ' title="Edit the well in the other views; the sheets follow."') + '>' + ui.esc(F.fmt(R.N, 0, 0) + (R.N === 1 ? ' sheet' : ' sheets') + ', ' + R.paper.key + (R.paper.land ? ' landscape' : ' portrait') + '. ' + (V.cmp ? 'This is the comparison: Save the sheet as PDF, and ' + (G.isIOSApp === true ? '' : 'Print and ') + 'PNG in the menu beside PDF, save it.' : 'Edit the well in the other views; the sheets follow.')) + '</div>' + back +
+                R.sheets.map(function (s) { return '<div class="wsh-pg" data-n="' + s.n + '"><div class="wsh-ph"><span>Sheet ' + s.n + ' of ' + R.N + '</span><span class="wsh-say" data-at="' + s.n + '"></span>' + ui.btn('PNG of this sheet', 'sh-png1', { v: s.n }) + '</div><div class="wsh-p" tabindex="0" role="group" aria-label="Sheet ' + s.n + '">' + s.svg + '</div></div>'; }).join('')
                 : '<div class="wsb-pv-error">' + ui.esc(R.text) + '</div>' + back;
         }
+        _turn(0);
         _notes();
     }
+    // one sheet at a time; the others stay in the page
+    function _turn(k) {
+        var box = X.sheet._root ? X.sheet._root.querySelector('.wsh-pages') : null, L = box ? Array.prototype.slice.call(box.querySelectorAll('.wsh-pg')) : [];
+        V.page = Math.max(1, Math.min(L.length || 1, V.page + k));
+        L.forEach(function (p, i) { p.style.display = i + 1 === V.page ? '' : 'none'; });
+    }
+    // what the tab Sheet shows is what is saved from there (the comparison too); from another tab the drawing sheets
+    function _export(kind, api) { V.at = api.view() === 'sheet' ? 'bar' : null; return exportAs(kind, api); }
     function _change(ev, root, api) {
         var t = ev.target, k = t && t.getAttribute ? t.getAttribute('data-k') : null, M = api.M(), S = _S(), p = {};
         if (!k || !M) return;
@@ -337,14 +344,15 @@
         V.cmp = D.ok ? want : null; V.note = null; _paint(root, api);
         if (!D.ok) _say(api, 'cmp', D.text, 'error');
     }
+    var ZOOMS = [{ id: 'page', label: 'Whole page', title: 'The whole sheet in the window' }, { id: 'fit', label: 'Full width', title: 'As wide as the page' }, { id: 'full', label: 'Full size', title: 'At its own size, in a box that scrolls' }];
     var EXPORTS = { 'sh-pdf': 'pdf', 'sh-print': 'print', 'sh-png': 'png', 'sh-drawing': 'drawing', 'sh-copy': 'copy', 'sh-workbook': 'workbook', 'sh-csv': 'csv', 'sh-file': 'file', 'sh-open': 'open' };
 
     X.sheet = {
         key: 'sheet', order: 30, title: 'Sheet', get slot() { return _on() ? 'view:sheet' : ''; },
         html: function () {
             _css();
-            return '<div class="wsb-empty wsh-empty"><div class="wsb-empty-t">No sheet yet</div><p>The drawing sheet is made from the schematic. Start one in the Drawing view, or open an example from the File menu.</p></div>' +
-                '<div class="wsh-all" style="display:none"><div class="wsh-set"></div><details class="wsh-d"><summary>Title block and notes</summary><div class="wsh-doc"></div></details><details class="wsh-d"><summary>Revisions</summary><div class="wsh-rev"><div class="wsh-hist"></div><div class="wsh-cmp" style="display:none"></div><div class="wsh-cmpl"></div><div class="wsh-new"></div><div class="wsh-say" data-at="rev" style="margin-top:6px"></div></div></details><div class="wsh-pages wsh-fit"></div></div>';
+            return '<div class="wsb-empty wsh-empty"><div class="wsb-empty-t">No sheet yet</div><p>The drawing sheet is made from the schematic. Start one on the tab Drawing; examples are there too.</p></div>' +
+                '<div class="wsh-all" style="display:none"><div class="wsh-l"><div class="wsh-set"></div><details class="wsh-d"><summary>Title block and notes</summary><div class="wsh-doc"></div></details><details class="wsh-d"><summary>Revisions</summary><div class="wsh-rev"><div class="wsh-hist"></div><div class="wsh-cmp" style="display:none"></div><div class="wsh-cmpl"></div><div class="wsh-new"></div><div class="wsh-say" data-at="rev" style="margin-top:6px"></div></div></details></div><div class="wsh-pages wsh-page"></div></div>';
         },
         bind: function (root, api) {
             X.sheet._root = root; V.note = null;
@@ -356,7 +364,8 @@
         onModel: function (api, reason) { V.seen = api.M(); V.note = null; if (!/^(edit|undo|redo)$/.test(reason)) { V.draft = {}; V.cmp = null; V.cmpSel = {}; _settle(X.sheet._root, '[data-k]'); } },
         render: function (api, why) { if (X.sheet._root && why !== 'select' && why !== 'zoom' && api.view() === 'sheet') _paint(X.sheet._root, api); },
         act: function (name, t, api) {
-            if (name === 'sh-zoom') { V.zoom = V.zoom === 'fit' ? 'full' : 'fit'; _paint(X.sheet._root, api); return true; }
+            if (name === 'sh-zoom') { X.sheet.zoom(t.getAttribute('data-v') || (V.zoom === 'fit' ? 'full' : 'fit'), api); return true; }
+            if (name === 'sh-page') { _turn(+t.getAttribute('data-v') || 0); return false; }      // false: the page goes on and paints the number in the bar
             if (name === 'sh-png1') { V.at = +t.getAttribute('data-v'); exportAs('png', api, V.at); return true; }
             if (name === 'sh-compare') { if (_canCompare()) _show(X.sheet._root, api); return true; }
             if (name === 'sh-cmpback') { V.cmp = null; V.note = null; _paint(X.sheet._root, api); return true; }
@@ -369,6 +378,9 @@
             if (_own(EXPORTS, name)) { V.at = 'bar'; exportAs(EXPORTS[name], api); return true; }
             return false;
         },
+        zooms: function () { return ZOOMS; },
+        zoom: function (v, api) { if (v && ZOOMS.some(function (z) { return z.id === v; }) && v !== V.zoom) { V.zoom = v; if (X.sheet._root && api) _paint(X.sheet._root, api); } return V.zoom; },
+        pages: function (api) { var R = V.cmp ? _buildCmp(api) : _build(api), n = R && R.ok ? R.sheets.length : 0; return { at: Math.min(V.page, n), n: n }; },
         exportAs: exportAs, options: options, openText: openText, client: _client
     };
     X.sheetfile = {
@@ -376,9 +388,15 @@
         html: function (api) {
             var esc = api.ui.esc, has = _drawn(api.M()), it = function (t, a, always) { return '<button type="button" class="wsb-item" data-act="' + a + '"' + (has || always ? '' : ' aria-disabled="true"') + '>' + esc(t) + '</button>'; };
             return '<div class="wsb-pop-g" style="display:flex;flex-direction:column;gap:4px">' + it('Open a schematic file\u2026', 'sh-open', true) + it('Save as a schematic file', 'sh-file') +
-                it('Drawing sheet as PDF', 'sh-pdf') + (G.isIOSApp === true ? '' : it('Print the drawing sheet\u2026', 'sh-print')) + it('Drawing sheet as PNG', 'sh-png') + it('Drawing only as PNG', 'sh-drawing') + it('Copy the drawing', 'sh-copy') +
+                it('Sheet as PDF', 'sh-pdf') + (G.isIOSApp === true ? '' : it('Print the sheet\u2026', 'sh-print')) + it('Sheet as PNG', 'sh-png') + it('Drawing as PNG', 'sh-drawing') + it('Copy the drawing', 'sh-copy') +
                 '<label class="wsb-item" style="display:flex;gap:8px;align-items:center;cursor:pointer;font-size:12px;padding:6px 10px"><input type="checkbox" data-k="names" style="width:16px;height:16px;margin:0"' + (V.names ? ' checked' : '') + '>Names on the drawing-only picture</label>' +
-                it('Tally workbook (.xlsx)', 'sh-workbook') + it('Tally as CSV', 'sh-csv') + '</div>';
+                it('Tally as workbook', 'sh-workbook') + it('Tally as CSV', 'sh-csv') + '</div>';
+        },
+        // the same entries as rows of the menus of the header: opening and keeping a schematic file beside Save, everything written out beside PDF
+        rows: function (api, where, ask) {
+            var has = _drawn(api.M()), r = function (label, hint, kind) { return { label: label, hint: hint, why: has ? null : 'Nothing is drawn yet', run: function () { _export(kind, api); } }; };
+            if (where === 'file') return [ask('sh-open', 'Open a schematic file\u2026', 'Press again to replace this schematic (Undo brings it back)', api.askOver ? !!api.askOver(null, true) : has, function () { exportAs('open', api); }), r('Save as a schematic file', '.json', 'file')];
+            return (G.isIOSApp === true ? [] : [r('Print the sheet\u2026', '', 'print')]).concat([r('Sheet as PNG', '.png', 'png'), r('Drawing as PNG', '.png', 'drawing'), { label: 'Names on that picture', checked: V.names, stay: true, view: true, run: function () { V.names = !V.names; } }, r('Copy the drawing', '', 'copy'), r('Tally as workbook', '.xlsx', 'workbook'), r('Tally as CSV', '.csv', 'csv')]);
         },
         bind: function (root) { X.sheetfile._root = root; if (root && root.addEventListener) root.addEventListener('change', function (ev) { if (ev.target && ev.target.getAttribute('data-k') === 'names') V.names = !!ev.target.checked; }); },
         act: function (name, t, api) {

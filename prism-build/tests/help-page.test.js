@@ -14,7 +14,7 @@ const { patch } = require('../help-host-patch');
 const MODEL = require('./_help-model');
 
 const WP = 'HELP';
-const CONTENT = ['start', 'overview', 'metering', 'welltest', 'simcourse', 'wpcourse', 'production', 'livedata', 'safety', 'process', 'flare', 'utilities', 'manifest', 't-start', 't-metering', 't-wells', 't-process']
+const CONTENT = ['start', 'overview', 'metering', 'welltest', 'simcourse', 'wpcourse', 'production', 'livedata', 'safety', 'process', 'flare', 'utilities', 'manifest', ...require('fs').readdirSync(require('path').join(__dirname, '..')).map((f) => (/^48-calc-help-(t-\w+)\.js$/.exec(f) || [])[1]).filter(Boolean)]
   .map((g) => '48-calc-help-' + g + '.js');
 const FIX = {
   guides: {
@@ -25,7 +25,7 @@ const FIX = {
       parts: [1, 2, 3, 4, 5].map((n) => ({ id: 'step-' + n, title: 'Step ' + n, what: ['Part ' + n + '.'] })).concat([{ id: 'tools', title: 'Tools', what: ['The drawer.'] }]) },
     releasenotes: { route: 'releasenotes', title: 'Release Notes', reviewed: 'v3.3.2', units: 'none', purpose: 'What changed in each version.', what: ['Fixture.'] },
     wts: { route: 'wts', reviewed: 'v3.3.2', units: 'dual', purpose: 'Dynamic replay around a steady design calculation.', what: ['Fixture.'],
-      parts: [{ id: 'reference', title: 'Reference', what: ['The reference.'] }, { id: 'inputs', title: 'Inputs', what: ['Which pressure goes where.'] }] },
+      parts: [{ id: 'live', title: 'Live', what: ['The picture.'] }, { id: 'strip', title: 'Values on top', what: ['Ten values.'] }, { id: 'reference', title: 'Reference', what: ['The reference.'] }, { id: 'inputs', title: 'Inputs', what: ['Which pressure goes where.'] }] },
   },
   start: [{ id: 'screen', title: 'The screen', body: ['The sidebar has nine groups.', { list: ['one', 'two'] }] }],
   tasks: [{ id: 'meter', title: 'Meter gas', purpose: 'From the plate to the meter factor.', steps: [{ route: 'orifice', t: 'Choose the orifice plate.', carry: 'plate and DP range' }, { route: 'aga3', t: 'Meter.' }] }],

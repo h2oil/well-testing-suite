@@ -6,5 +6,5 @@ module.exports = [
   'clientinfo', 'complfluids', 'dispersion', 'elec', 'esdhi', 'esdlo', 'flamearr', 'flare', 'flareghg', 'flowline', 'fluid', 'gascalc', 'gasdeliv', 'gaslift',
   'gaspvt', 'gensz', 'h2sroe', 'heater', 'help', 'historian', 'home', 'hydrate', 'integrity', 'lineheat', 'liquidline', 'mcfshr', 'modbus', 'oilgas',
   'oilipr', 'orifice', 'pipelife', 'pipesz', 'prism', 'privacy', 'proving', 'prv', 'pumpsz', 'releasenotes', 'scale', 'sep', 'sephand', 'sepqc',
-  'schematic', 'seprate', 'solgor', 'tank', 'testlog', 'turbmeter', 'units', 'vdrop', 'vessel', 'welldyn', 'wellkill', 'wellos', 'wellperf', 'wells'
+  'seprate', 'solgor', 'tank', 'testlog', 'turbmeter', 'units', 'vdrop', 'vessel', 'welldyn', 'wellkill', 'wellos', 'wellperf', 'wells'
 ];

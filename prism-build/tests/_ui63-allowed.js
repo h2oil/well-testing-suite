@@ -23,4 +23,8 @@ module.exports = [
   { route: 'wts', at: /^page\.lines(\.|$)/, reason: 'an empty heading for the new pictures moves the list of lines on the page by one; the values are compared in model, csv and json', section: '4.1' },
   // ── historian ──
   { route: 'historian', at: /^page\.fields\.3$/, reason: 'the list "Values in" says Field like the Units menu, before Imperial', section: '3.9' },
+  // ── schematic ──
+  // the page as it is read (fields and lines in sight), nothing else: report, record, CSV, JSON, run hashes and project file stay equal
+  { route: 'schematic', at: /^page(\.|:)/, reason: 'new page: Well data and Report are tabs, the six tiles became the facts line and the checks, tools stand in menus', section: '4.2' },
+  // ── end schematic ──
 ];

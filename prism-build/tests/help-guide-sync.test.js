@@ -21,7 +21,7 @@ const MODEL = require('./_help-model');
 const WP = 'HELP';
 const GROUPS = ['Overview', 'Metering & Chokes', 'Well Test & Flowlines', 'Production & Reservoir', 'Live Data', 'Test System Safety',
   'Separation & Process', 'Flare & Relief', 'Fluids & Utilities'];
-const CONTENT = ['start', 'overview', 'metering', 'welltest', 'simcourse', 'wpcourse', 'production', 'livedata', 'safety', 'process', 'flare', 'utilities', 't-start', 't-metering', 't-wells', 't-process', 't-wts']
+const CONTENT = ['start', 'overview', 'metering', 'welltest', 'simcourse', 'wpcourse', 'production', 'livedata', 'safety', 'process', 'flare', 'utilities', ...require('fs').readdirSync(require('path').join(__dirname, '..')).map((f) => (/^48-calc-help-(t-\w+)\.js$/.exec(f) || [])[1]).filter(Boolean)]
   .map((g) => '48-calc-help-' + g + '.js');
 const ex = (id, title, q) => ({ id, title, goal: 'Goal of ' + id + '.', setup: ['Restore full rig-up.'], steps: ['Select **Reset**.'], observe: ['The HUD.'],
   questions: q, answers: ['Answer of ' + id + '.'], trainer: { duration: '20 min', fault: 'Faults → LCV-101 stuck closed at 10 min.', good: 'Spots the rising level.',
