@@ -123,22 +123,39 @@
     }
     function estimateNow() { if (!CUR) return null; var e = _run(); _paintRes(); return e; }
 
+    // the page kit is used on the Test Data Sheet only: the PRiSM drawer has tabs of its own
+    function _kit() { return !!(CUR && CUR.host === 'testlog' && G.WTS_panes && G.WTS_ui && G.WTS_ui.layout); }
+    function _frame(view) {
+        var root = $('tc_root'), bar = $('tc_tabs'); if (!_kit() || !CUR.open || !root || !bar || !root.querySelector || !root.querySelector('[data-wts-view]')) return;
+        CUR.views = G.WTS_panes(root, { key: 'testcost', sub: true, attr: 'data-wts-view', host: bar, label: 'Programme and estimate', remember: false, first: view || CUR.view || 'prog', tabs: [{ id: 'prog', label: 'Programme', help: 'cost' }, { id: 'est', label: 'Time & cost', help: 'cost' }], onOpen: function (id) { if (CUR) CUR.view = id; if (id === 'est') _chart(); } });
+        _main();
+    }
+    // Estimate is the orange button until its numbers stand there
+    function _main() { var b = $('tc_est'); if (b && b.classList && _kit()) b.classList.toggle('wts-b--main', !(CUR.est && CUR.est.ok)); }
+    // a deletion can be taken back until the next change
+    function _undo(text, was) {
+        var k = G.WTS_ui, me = CUR; if (!k || !k.done || !_kit()) return; CUR.undo = true;
+        k.done(text, { undo: function () { if (CUR !== me && !(CUR && CUR.el === me.el)) return; CUR.undo = false; CUR.S = JSON.parse(was); _stale(); _save(); _paint(); } });
+    }
+
     // ── markup ───────────────────────────────────────────────────────────
     function _opt(v, label, cur) { return '<option value="' + _esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + _esc(label) + '</option>'; }
-    function _cell(k, j, v, w, attr) { return '<td><input type="text" inputmode="decimal" class="tc-in" data-' + attr + '="' + j + '" data-k="' + k + '" value="' + _esc(_in(v)) + '" style="width:' + (w || 5) + 'em" aria-label="' + _esc(k) + '"></td>'; }
+    // what a cell is called, for a reader of the screen and for the help (its id while it is used, see mount)
+    var WORDS = { lo: 'Low', ml: 'Most likely', hi: 'High', actual_h: 'Actual', perHour: 'Per hour', fixed: 'Fixed', rate_day: 'Rate per day', mob: 'Mobilisation', demob: 'Demobilisation', from: 'From', to: 'To' };
+    function _cell(k, j, v, w, attr) { return '<td><input type="text" inputmode="decimal" class="tc-in" data-' + attr + '="' + j + '" data-k="' + k + '" value="' + _esc(_in(v)) + '" style="width:' + (w || 5) + 'em" aria-label="' + _esc(WORDS[k]) + (attr === 'tc-s' ? ', step ' : ', resource ') + (j + 1) + '"></td>'; }
     function _stepsHtml(p) {
         var per = CUR.host === 'testlog' ? _periods() : [], hl = _esc(_hl());
-        var h = '<div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_steps"><thead><tr><th>#</th><th>Kind</th><th>Step</th><th>Low (' + hl + ')</th><th>Most likely (' + hl + ')</th><th>High (' + hl + ')</th><th>Source</th>' +
+        var h = '<div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_steps" data-no-stack><thead><tr><th>#</th><th>Kind</th><th>Step</th><th>Low (' + hl + ')</th><th>Most likely (' + hl + ')</th><th>High (' + hl + ')</th><th>Source</th>' +
             (CUR.host === 'testlog' ? '<th>Test period</th><th>Actual (' + hl + ')</th>' : '') + '<th>Per hour</th><th>Fixed</th><th></th></tr></thead><tbody>';
         p.steps.forEach(function (s, j) {
             var d = s.dur || {};
-            h += '<tr data-tc-row="' + j + '"><td>' + (j + 1) + '</td><td><select class="tc-in" data-tc-s="' + j + '" data-k="kind" aria-label="kind">' + KINDS.map(function (k) { return _opt(k, KL[k], s.kind); }).join('') + '</select></td>' +
-                '<td><input type="text" class="tc-in" data-tc-s="' + j + '" data-k="label" maxlength="60" value="' + _esc(s.label || '') + '" style="width:9em" aria-label="step"></td>' +
+            h += '<tr data-tc-row="' + j + '"><td>' + (j + 1) + '</td><td><select class="tc-in" data-tc-s="' + j + '" data-k="kind" aria-label="Kind, step ' + (j + 1) + '">' + KINDS.map(function (k) { return _opt(k, KL[k], s.kind); }).join('') + '</select></td>' +
+                '<td><input type="text" class="tc-in" data-tc-s="' + j + '" data-k="label" maxlength="60" value="' + _esc(s.label || '') + '" style="width:9em" aria-label="Step ' + (j + 1) + '"></td>' +
                 _cell('lo', j, d.lo, 4.5, 'tc-s') + _cell('ml', j, d.ml, 4.5, 'tc-s') + _cell('hi', j, d.hi, 4.5, 'tc-s') +
                 '<td><span class="tc-chip">' + _esc(s.src === 'plan' ? 'plan' : (s.src === 'rule' ? 'rule' : 'user')) + '</span></td>';
             if (CUR.host === 'testlog') {
                 var ids = per.map(function (x) { return String(x.id); }); if (s.periodId && ids.indexOf(String(s.periodId)) === -1) ids.push(String(s.periodId));
-                h += '<td><select class="tc-in" data-tc-s="' + j + '" data-k="periodId" aria-label="test period">' + _opt('', '—', String(s.periodId || '')) + ids.map(function (x) { return _opt(x, x, String(s.periodId || '')); }).join('') + '</select></td>' +
+                h += '<td><select class="tc-in" data-tc-s="' + j + '" data-k="periodId" aria-label="Test period, step ' + (j + 1) + '">' + _opt('', '—', String(s.periodId || '')) + ids.map(function (x) { return _opt(x, x, String(s.periodId || '')); }).join('') + '</select></td>' +
                     _cell('actual_h', j, s.actual_h, 4.5, 'tc-s');
             }
             h += _cell('perHour', j, s.perHour || 0, 5, 'tc-s') + _cell('fixed', j, s.fixed || 0, 6, 'tc-s') +
@@ -149,11 +166,11 @@
     }
     function _resHtml(p) {
         var so = p.steps.map(function (s, j) { return [s.id, (j + 1) + ' ' + (s.label || KL[s.kind] || s.kind)]; });
-        var sel = function (i, k, v) { return '<select class="tc-in" data-tc-r="' + i + '" data-k="' + k + '" aria-label="' + k + '">' + so.map(function (o) { return _opt(o[0], o[1], v); }).join('') + '</select>'; };
-        var h = '<div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_rtab"><thead><tr><th>Resource</th><th>Kind</th><th>Rate per day</th><th>From</th><th>To</th><th>Mobilisation</th><th>Demobilisation</th><th></th></tr></thead><tbody>';
+        var sel = function (i, k, v) { var n = so.filter(function (o) { return o[0] === v; })[0]; return '<select class="tc-in" data-tc-r="' + i + '" data-k="' + k + '" title="' + _esc(n ? n[1] : '') + '" aria-label="' + WORDS[k] + ', resource ' + (i + 1) + '">' + so.map(function (o) { return _opt(o[0], o[1], v); }).join('') + '</select>'; };
+        var h = '<div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_rtab" data-no-stack><thead><tr><th>Resource</th><th>Kind</th><th>Rate per day</th><th>From</th><th>To</th><th>Mobilisation</th><th>Demobilisation</th><th></th></tr></thead><tbody>';
         p.resources.forEach(function (r, i) {
-            h += '<tr><td><input type="text" class="tc-in" data-tc-r="' + i + '" data-k="name" maxlength="60" value="' + _esc(r.name || '') + '" style="width:10em" aria-label="resource"></td>' +
-                '<td><select class="tc-in" data-tc-r="' + i + '" data-k="kind" aria-label="resource kind">' + RK.map(function (k) { return _opt(k, k, r.kind); }).join('') + '</select></td>' +
+            h += '<tr><td><input type="text" class="tc-in" data-tc-r="' + i + '" data-k="name" maxlength="60" value="' + _esc(r.name || '') + '" style="width:14em" aria-label="Resource ' + (i + 1) + '"></td>' +
+                '<td><select class="tc-in" data-tc-r="' + i + '" data-k="kind" aria-label="Kind, resource ' + (i + 1) + '">' + RK.map(function (k) { return _opt(k, k, r.kind); }).join('') + '</select></td>' +
                 _cell('rate_day', i, r.rate_day || 0, 6, 'tc-r') + '<td>' + sel(i, 'from', r.from) + '</td><td>' + sel(i, 'to', r.to) + '</td>' +
                 _cell('mob', i, r.mob || 0, 6, 'tc-r') + _cell('demob', i, r.demob || 0, 6, 'tc-r') +
                 '<td><button type="button" class="btn btn-secondary" data-tc-act="delres" data-tc-i="' + i + '" aria-label="Delete resource ' + (i + 1) + '">×</button></td></tr>';
@@ -164,29 +181,29 @@
     function _html() {
         var open = CUR.open, h;
         if (!open) {
-            return '<div class="card rp-skip" data-rp-nosnap id="tc_root" data-no-persist="1"><div class="card-title">⑦ Programme &amp; cost</div>' +
-                '<div class="info-bar">Time and cost of the test programme: steps from rig-up to rig-down with your durations and day rates, P10 / P50 / P90, concepts side by side, cost to date. ' + _esc(LABEL) + '.</div>' +
+            return '<div class="card rp-skip" data-rp-nosnap id="tc_root" data-no-persist="1"><div class="card-title' + (_kit() ? ' wts-vh' : '') + '">⑦ Programme &amp; cost</div>' +
+                '<div class="info-bar">Time and cost of the test programme: steps from rig-up to rig-down with your durations and day rates, P10 / P50 / P90, concepts side by side, cost to date. ' + _esc(LABEL.charAt(0).toUpperCase() + LABEL.slice(1)) + '.</div>' +
                 '<div class="btn-row"><button type="button" class="btn btn-secondary" id="tc_open" data-tc-act="open">Open the programme</button></div></div>';
         }
         var S = CUR.S, p = S.concepts[S.active], rs = _allRules(), act = _activeRules(S);
-        h = '<div class="card" id="tc_root" data-no-persist="1"><div class="card-title">⑦ Programme &amp; cost</div>';
-        h += '<div class="btn-row rp-skip" id="tc_tabs" style="flex-wrap:wrap">' + S.concepts.map(function (c, i) {
-            return '<button type="button" class="btn ' + (i === S.active ? 'btn-primary' : 'btn-secondary') + '" data-tc-act="concept" data-tc-i="' + i + '" aria-pressed="' + (i === S.active) + '">' + _esc(c.name || ('Concept ' + (i + 1))) + '</button>';
-        }).join('') + (S.concepts.length < 4 ? '<button type="button" class="btn btn-secondary" id="tc_addc" data-tc-act="addc">+ Concept</button><button type="button" class="btn btn-secondary" id="tc_copyc" data-tc-act="copyc">Copy concept</button>' : '') +
-            (S.concepts.length > 1 ? '<button type="button" class="btn btn-secondary" id="tc_delc" data-tc-act="delc">Delete concept</button>' : '') + '</div>';
-        h += '<div class="fg"><div class="fg-item"><label for="tc_cname">Concept name</label><input type="text" id="tc_cname" class="tc-in" data-k="name" maxlength="40" value="' + _esc(p.name) + '"></div>' +
-            '<div class="fg-item"><label for="tc_cur">Currency label (≤ 8 characters; no conversion)</label><input type="text" id="tc_cur" class="tc-in" data-k="currency" maxlength="8" value="' + _esc(p.currency) + '"></div>' +
+        // On the Test Data Sheet (6.6): two small tabs, Programme and Estimate, the concepts beside them; in PRiSM the card stands as before
+        var kit = _kit(), B = function (id, act, label, cls, more) { return '<button type="button" class="' + (kit ? 'wts-b' : 'btn ' + (cls || 'btn-secondary')) + '" id="' + id + '" data-tc-act="' + act + '"' + (more || '') + '>' + label + '</button>'; };
+        h = '<div class="card" id="tc_root" data-no-persist="1"><div class="card-title' + (kit ? ' wts-vh' : '') + '">⑦ Programme &amp; cost</div>';
+        h += '<div class="' + (kit ? 'wts-row2 tc-bar' : 'btn-row') + ' rp-skip" id="tc_tabs" style="flex-wrap:wrap">' + S.concepts.map(function (c, i) {
+            return '<button type="button" class="' + (kit ? 'wts-b' : 'btn ' + (i === S.active ? 'btn-primary' : 'btn-secondary')) + '" data-tc-act="concept" data-tc-i="' + i + '" aria-pressed="' + (i === S.active) + '">' + _esc(c.name || ('Concept ' + (i + 1))) + '</button>';
+        }).join('') + (S.concepts.length < 4 ? B('tc_addc', 'addc', '+ Concept') + B('tc_copyc', 'copyc', 'Copy concept') : '') + (S.concepts.length > 1 ? B('tc_delc', 'delc', 'Delete concept') : '') +
+            (kit ? '<span class="wts-sp"></span>' + B('tc_est', 'est', 'Estimate') + B('tc_rec', 'rec', 'Record estimate') : '') + '</div>';
+        h += '<div id="tc_msg" class="' + (kit ? 'tl-l' : 'info-bar') + ' rp-skip" data-rp-nosnap role="status" style="margin:0 0 6px;' + (CUR.msg ? '' : 'display:none') + '">' + _esc(CUR.msg || '') + '</div>';
+        h += '<div data-wts-view="prog"' + (kit ? ' data-help="cost"' : '') + '><div class="fg' + (kit ? ' wts-line' : '') + '"><div class="fg-item"><label for="tc_cname">Concept name</label><input type="text" id="tc_cname" class="tc-in" data-k="name" maxlength="40" value="' + _esc(p.name) + '"></div>' +
+            '<div class="fg-item"><label for="tc_cur"' + (kit ? ' data-short="Currency (no conversion)"' : '') + '>Currency label (≤ 8 characters; no conversion)</label><input type="text" id="tc_cur" class="tc-in" data-k="currency" maxlength="8" value="' + _esc(p.currency) + '"></div>' +
             '<div class="fg-item"><label for="tc_n">Samples (100 – ' + _fmt(20000, 0) + ')</label><input type="text" inputmode="decimal" id="tc_n" class="tc-in" data-k="n" value="' + _esc(_in(p.sim.n)) + '"></div>' +
             '<div class="fg-item"><label for="tc_seed">Seed</label><input type="text" inputmode="decimal" id="tc_seed" class="tc-in" data-k="seed" value="' + _esc(_in(p.sim.seed)) + '"></div>' +
-            '<div class="fg-item"><label for="tc_corr">Step durations</label><select id="tc_corr" class="tc-in" data-k="corr">' + _opt('independent', 'Independent', p.sim.corr) + _opt('full', 'Fully correlated (upper bound of the spread)', p.sim.corr) + '</select></div>' +
-            '<div class="fg-item"><label for="tc_rules">Rule set</label><select id="tc_rules" class="tc-in" data-k="rules">' + rs.map(function (r) { return _opt(r.id, r.name + ' — ' + (r.label || ''), act ? act.id : ''); }).join('') + '</select></div></div>';
-        h += '<div class="btn-row rp-skip" style="flex-wrap:wrap"><button type="button" class="btn btn-secondary" id="tc_fromplan" data-tc-act="fromplan">From the test design</button>' +
-            '<button type="button" class="btn btn-secondary" id="tc_fromrules" data-tc-act="fromrules">From the rule set</button><button type="button" class="btn btn-secondary" id="tc_saverules" data-tc-act="saverules">Save durations as my rule set</button>' +
-            '<button type="button" class="btn btn-secondary" id="tc_addstep" data-tc-act="addstep">+ Step</button><button type="button" class="btn btn-secondary" id="tc_addres" data-tc-act="addres">+ Resource</button>' +
-            '<button type="button" class="btn btn-primary" id="tc_est" data-tc-act="est">Estimate</button><button type="button" class="btn btn-secondary" id="tc_rec" data-tc-act="rec">Record estimate</button></div>';
-        h += '<div id="tc_msg" class="info-bar rp-skip" data-rp-nosnap style="margin-top:6px;' + (CUR.msg ? '' : 'display:none') + '">' + _esc(CUR.msg || '') + '</div>';
-        h += '<div><b>Steps</b></div>' + _stepsHtml(p) + '<div><b>Resources</b> (rate per day in ' + _esc(_cur(p)) + ')</div>' + _resHtml(p);
-        h += '<div id="tc_res"></div></div>';
+            '<div class="fg-item tl-long"><label for="tc_corr">Step durations</label><select id="tc_corr" title="Fully correlated: all steps run late together, the upper bound of the spread" class="tc-in" data-k="corr">' + _opt('independent', 'Independent', p.sim.corr) + _opt('full', 'Fully correlated (upper bound of the spread)', p.sim.corr) + '</select></div>' +
+            '<div class="fg-item tl-long"><label for="tc_rules">Rule set</label><select id="tc_rules" class="tc-in" data-k="rules" title="' + _esc(act ? act.name + ' — ' + (act.label || '') : '') + '">' + rs.map(function (r) { return _opt(r.id, r.name + ' — ' + (r.label || ''), act ? act.id : ''); }).join('') + '</select></div></div>';
+        h += '<div class="btn-row rp-skip" style="flex-wrap:wrap">' + B('tc_fromplan', 'fromplan', 'From the test design') + B('tc_fromrules', 'fromrules', 'From the rule set') + B('tc_saverules', 'saverules', 'Save durations as my rule set') +
+            B('tc_addstep', 'addstep', '+ Step') + B('tc_addres', 'addres', '+ Resource') + (kit ? '' : B('tc_est', 'est', 'Estimate', 'btn-primary') + B('tc_rec', 'rec', 'Record estimate')) + '</div>';
+        h += (kit ? '<div class="tc-slide">' : '') + '<div class="tc-h"><b>Steps</b></div>' + _stepsHtml(p) + '<div class="tc-h"><b>Resources</b> (rate per day in <span id="tc_rcur">' + _esc(_cur(p)) + '</span>)</div>' + _resHtml(p) + (kit ? '</div>' : '') + '</div>';
+        h += '<div id="tc_res" data-wts-view="est"></div></div>';
         return h;
     }
     function _resBody() {
@@ -244,14 +261,16 @@
             t += b.dur_ml; c += b.rate_h * b.dur_ml; pts.push({ x: t, y: c });
         });
         c += e.fixed.demob; pts.push({ x: t, y: c });
-        try { drawLineChart(cv, [{ label: 'Cumulative cost, most-likely durations', color: '#58a6ff', data: pts, points: false, width: 2 }], { xLabel: 'Time (' + _hl() + ')', yLabel: 'Cost (' + _cur(p) + ')', xMin: 0, yMin: 0, xDec: 0, yDec: 0 }); }   // eslint-disable-line no-undef
+        // at the size of its box: until 6.5 the picture was drawn 300 px wide, stretched, and hung out of its frame
+        var K = G.WTS_perfkit, draw = function (c) { drawLineChart(c, [{ label: 'Cumulative cost, most-likely durations', color: '#58a6ff', data: pts, points: false, width: 2 }], { xLabel: 'Time (' + _hl() + ')', yLabel: 'Cost (' + _cur(p) + ')', xMin: 0, yMin: 0, xDec: 0, yDec: 0 }); };   // eslint-disable-line no-undef
+        try { if (K && K.chart) K.chart(cv, 200, draw); else draw(cv); }
         catch (x) { /* the chart is cosmetic */ }
     }
-    function _paintRes() { var r = $('tc_res'); if (r) { r.innerHTML = _resBody(); _chart(); } }
+    function _paintRes() { var r = $('tc_res'); if (r) { r.innerHTML = _resBody(); _chart(); _main(); } }
     function _paint() {
         if (!CUR || !CUR.el) return;
         CUR.el.innerHTML = _html();
-        _paintRes();
+        _paintRes(); _frame();
     }
     function _msg(t) { if (!CUR) return; CUR.msg = t || ''; var m = $('tc_msg'); if (m) { m.textContent = CUR.msg; m.style.display = CUR.msg ? '' : 'none'; } }
     function _save() { var w = _write(CUR.S); if (!w.ok) _msg(w.msg); return w.ok; }
@@ -272,20 +291,39 @@
         if (p.resources.length || !rs || !Array.isArray(rs.resources) || !p.steps.length) return;
         rs.resources.slice(0, 30).forEach(function (x, i) { p.resources.push({ id: 'r' + (i + 1), name: _s(x.name, 60), kind: RK.indexOf(x.kind) !== -1 ? x.kind : 'other', rate_day: 0, from: p.steps[0].id, to: p.steps[p.steps.length - 1].id, mob: 0, demob: 0 }); });
     }
+    // Numbers of the programme (6.6): the limits are those of the engine. Hours take a unit (90 min, 2 d, 2:30), money its own word behind it. What cannot be is refused at the cell
+    // in words, the old value comes back, and Estimate never runs beside a wrong cell. Low, most likely and high out of order are said there too, once all three were typed.
+    var LIMS = { lo: 1, ml: 1, hi: 1, actual_h: 1, n: [100, 20000], seed: [0, 4294967295] };
+    WORDS.n = 'Samples'; WORDS.seed = 'Seed';
+    function _model(t, p) {      // where the value of a cell stands → { o, k } | null
+        var k = t.getAttribute('data-k'), j = t.getAttribute('data-tc-s'), i = t.getAttribute('data-tc-r'), s = j != null ? p.steps[+j] : null;
+        if (j != null) return s ? /^(lo|ml|hi)$/.test(k) ? { o: s.dur || (s.dur = {}), k: k } : { o: s, k: k } : null; if (i != null) return p.resources[+i] ? { o: p.resources[+i], k: k } : null; return { o: p.sim, k: k };
+    }
+    function _readNum(k, txt, p) {      // → { v: number | null } | { why }
+        txt = String(txt == null ? '' : txt).trim(); if (txt === '') return { v: null }; var L = LIMS[k], nm = WORDS[k], v = _parse(txt), U = G.WTS_units, m, cur = String(p.currency || '').trim().toLowerCase();
+        if (!_fin(v) && L === 1) { m = /^(\d+):([0-5]\d)$/.exec(txt); if (m) v = +m[1] + (+m[2]) / 60; else if (U && typeof U.parseEntry === 'function') { var r = U.parseEntry('time', txt); v = r && _fin(r.value) ? r.value : NaN; } }
+        else if (!_fin(v) && !L && cur && txt.toLowerCase().slice(-cur.length) === cur) v = _parse(txt.slice(0, -cur.length));
+        if (!_fin(v)) return { why: nm + (L === 1 ? ' needs hours, or a time with its unit such as 90 min' : ' needs a number') + '; “' + _s(txt, 24) + '” is not one' };
+        if (L === 1) return v >= 0 && v <= 2000 ? { v: v } : { why: nm + ' goes from 0 to ' + _fmt(2000, 0) + ' ' + _hl() }; if (!L) return v >= 0 ? { v: v } : { why: nm + ' cannot be below zero' };
+        v = Math.floor(v); return v >= L[0] && v <= L[1] ? { v: v } : { why: nm + (L[1] > 1e6 ? ' is a whole number from 0 up' : ' go from ' + _fmt(L[0], 0) + ' to ' + _fmt(L[1], 0)) };
+    }
+    function _refuse(t, typed, why, rest) { var P = G.WTS_testlog_page; if (_kit() && P && P.refused) P.refused(t, typed, why, rest); else _msg(why + '. ' + rest); if (t.classList) t.classList.add('input-err'); t.__again = true; if (_doc().activeElement === t && t.select) t.select(); }
+    function _order(t, s) {      // low ≤ most likely ≤ high; a value of 0 is not typed yet
+        var d = s.dur || {}, bad = (d.lo > d.ml && d.ml > 0) ? ['lo', 'ml'] : (d.ml > d.hi && d.hi > 0) ? ['ml', 'hi'] : (d.lo > d.hi && d.hi > 0) ? ['lo', 'hi'] : null, tr = t.closest ? t.closest('tr') : null;
+        if (tr) Array.prototype.slice.call(tr.querySelectorAll('[data-k="lo"],[data-k="ml"],[data-k="hi"]')).forEach(function (e) { if (e.classList) e.classList.toggle('input-err', !!bad && bad.indexOf(e.getAttribute('data-k')) !== -1); });
+        if (bad && _kit() && G.WTS_units && G.WTS_units.entryNote && t.getClientRects().length) { G.WTS_units.entryNote(t, WORDS[bad[0]] + ' (' + _in(d[bad[0]]) + ' ' + _hl() + ') is above ' + WORDS[bad[1]].toLowerCase() + ' (' + _in(d[bad[1]]) + ' ' + _hl() + '). Estimate needs low, most likely, high in this order.'); if (t.classList) t.classList.add('input-err'); }
+    }
     var NUMK = { lo: 1, ml: 1, hi: 1, actual_h: 1, perHour: 1, fixed: 1, rate_day: 1, mob: 1, demob: 1, n: 1, seed: 1 };
     function _onChange(ev) {
         var t = ev && ev.target; if (!t || !CUR || !CUR.open || !t.getAttribute) return;
+        if (CUR.undo) { CUR.undo = false; if (G.WTS_ui) G.WTS_ui.done(null); }      // the way back is for the last deletion only
         var S = CUR.S, p = S.concepts[S.active], k = t.getAttribute('data-k'), sj = t.getAttribute('data-tc-s'), ri = t.getAttribute('data-tc-r');
-        var num = function () { return _parse(t.value); };
-        if (NUMK[k]) {   // a number the parser refuses is not stored: mark the cell and say why (5.5 review fix)
-            var pv = num();
-            if (pv !== pv) {
-                if (t.classList) t.classList.add('input-err');
-                CUR.nanMsg = true; _msg('"' + _s(t.value, 40) + '" is not a number in the current number format.');
-                return;
-            }
-            if (t.classList) t.classList.remove('input-err');
-            if (CUR.nanMsg) { CUR.nanMsg = false; _msg(''); }
+        var NV = null, num = function () { return NV; };
+        if (NUMK[k]) {   // a number that cannot be is not stored: the old one comes back and the cell says why
+            var M = _model(t, p), old = M && _fin(M.o[M.k]) ? M.o[M.k] : null, X = _readNum(k, t.value, p); if (!M) return;
+            if (X.why) { var typed = t.value; t.value = _in(old); _refuse(t, typed, X.why, t.value === '' ? 'The cell is empty again.' : 'It is still ' + t.value + '.'); return; }
+            NV = X.v === null && !/^(lo|ml|hi|actual_h)$/.test(k) ? (k === 'n' ? 4000 : k === 'seed' ? 1 : 0) : X.v;      // an emptied field with a default gets it back at once
+            if (t.classList) t.classList.remove('input-err'); t.value = _in(NV); t.__again = true; if (CUR.msg) _msg(''); if (_kit() && G.WTS_testlog_page && G.WTS_testlog_page.state) G.WTS_testlog_page.state().no = null; if (NV === old) { if (sj != null) _order(t, p.steps[+sj]); return; }
         }
         if (sj != null) {
             var s = p.steps[+sj]; if (!s) return;
@@ -309,10 +347,24 @@
         else if (k === 'corr') { p.sim.corr = t.value === 'full' ? 'full' : 'independent'; }
         else if (k === 'rules') { var R = _allRules().filter(function (x) { return x.id === t.value; })[0]; S.ruleSet = (R && R.id !== 'example-1') ? R : null; }
         else return;
-        _save(); _stale();
-        if (k === 'name' || k === 'kind' || k === 'label' || k === 'currency') _paint();   // tabs and the from / to lists show names; the Resources heading shows the currency
-        else _paintRes();
+        _save(); _stale(); if (sj != null && /^(lo|ml|hi)$/.test(k)) _order(t, p.steps[+sj]);
+        if (k === 'name' || k === 'kind' || k === 'label' || k === 'currency') _names(p);
+        _paintRes();
     }
+    // the concept buttons and the from / to lists show names, the Resources heading the currency: written in place, so the field that gets the focus next stays
+    function _names(p) {
+        var r = $('tc_root'), e = $('tc_rcur'), all = function (q) { return r && r.querySelectorAll ? Array.prototype.slice.call(r.querySelectorAll(q)) : []; }; if (e) e.textContent = _cur(p);
+        all('[data-tc-act="concept"]').forEach(function (b, i) { b.textContent = CUR.S.concepts[i].name || ('Concept ' + (i + 1)); });
+        all('#tc_rtab select[data-k="from"],#tc_rtab select[data-k="to"]').forEach(function (s) { Array.prototype.slice.call(s.options).forEach(function (o, j) { var x = p.steps[j]; if (x) o.textContent = (j + 1) + ' ' + (x.label || KL[x.kind] || x.kind); }); });
+    }
+    // a cell that is still open when the browser goes, or when the project is saved by the keys, counts
+    function _openCell() { var a = _doc().activeElement, r = $('tc_root'); if (CUR && CUR.open && r && r.contains && a && r.contains(a) && a.tagName === 'INPUT' && a.getAttribute('data-k') && a.value !== a.defaultValue) _onChange({ target: a }); }
+    // the first press into a cell marks what stands there, so that the next digits take its place; a second one sets the caret, a drag marks what it marks (as the sheet does)
+    function _down(ev) { var t = ev.target; PRESSED = t && t.matches && t.matches('input[inputmode="decimal"]') && (_doc().activeElement !== t || t.__again) ? { el: t, x: ev.clientX || 0, y: ev.clientY || 0 } : null; }
+    function _up(ev) { var q = PRESSED; PRESSED = null; if (!q || q.el !== ev.target || _doc().activeElement !== q.el) return; q.el.__again = false; if (Math.abs((ev.clientX || 0) - q.x) < 5 && Math.abs((ev.clientY || 0) - q.y) < 5 && q.el.select) q.el.select(); }
+    var PRESSED = null;
+    // the cell in use has an id made of its column, one at a time: the help panel lights that line; a name pressed in the help finds the first cell of its column
+    function _named(t) { if (!CUR) return; if (CUR.named) CUR.named.removeAttribute('id'); t.id = (t.getAttribute('data-tc-s') != null ? 'tc_s_' : 'tc_r_') + t.getAttribute('data-k'); CUR.named = t; }
     function _onClick(ev) {
         var t = ev && ev.target; if (!t || !t.getAttribute || !CUR) return;
         var b = (typeof t.closest === 'function') ? t.closest('[data-tc-act]') : t; if (!b || !b.getAttribute) return;
@@ -320,7 +372,7 @@
         var T = _E();
         if (act === 'open') { CUR.open = true; CUR.S = read() || _blank(); _paint(); return; }
         var S = CUR.S, p = S && S.concepts[S.active], i = +b.getAttribute('data-tc-i');
-        if (!S) return;
+        if (!S) return; var was = JSON.stringify(S);
         if (act === 'concept') { if (S.concepts[i]) { S.active = i; _stale(); _save(); _paint(); } return; }
         if (act === 'addc' || act === 'copyc') {
             if (S.concepts.length >= 4) return _msg('At most 4 concepts.');
@@ -331,21 +383,21 @@
         if (act === 'delc') {
             if (S.concepts.length < 2) return;
             if (typeof G.confirm === 'function' && !G.confirm('Delete concept "' + (p.name || '') + '"?')) return;
-            S.concepts.splice(S.active, 1); S.active = Math.max(0, S.active - 1); _stale(); _save(); _paint(); return;
+            S.concepts.splice(S.active, 1); S.active = Math.max(0, S.active - 1); _stale(); _save(); _paint(); _undo('The concept is deleted.', was); return;
         }
         if (act === 'addstep') {
             if (p.steps.length >= 40) return _msg('At most 40 steps.');
             p.steps.push({ id: _nextId(p.steps, 's'), kind: 'other', label: 'Step ' + (p.steps.length + 1), dur: { lo: 0, ml: 0, hi: 0 }, src: 'user', periodId: null, actual_h: null, perHour: 0, fixed: 0 });
             _fixRanges(p); _stale(); _save(); _paint(); return;
         }
-        if (act === 'delstep') { p.steps.splice(i, 1); _fixRanges(p); if (!p.steps.length) p.resources = []; _stale(); _save(); _paint(); return; }
+        if (act === 'delstep') { p.steps.splice(i, 1); _fixRanges(p); if (!p.steps.length) p.resources = []; _stale(); _save(); _paint(); _undo('Step ' + (i + 1) + ' is deleted.', was); return; }
         if (act === 'addres') {
             if (!p.steps.length) return _msg('Add steps first: a resource runs from one step to another.');
             if (p.resources.length >= 30) return _msg('At most 30 resources.');
             p.resources.push({ id: _nextId(p.resources, 'r'), name: 'Resource ' + (p.resources.length + 1), kind: 'other', rate_day: 0, from: p.steps[0].id, to: p.steps[p.steps.length - 1].id, mob: 0, demob: 0 });
             _stale(); _save(); _paint(); return;
         }
-        if (act === 'delres') { p.resources.splice(i, 1); _stale(); _save(); _paint(); return; }
+        if (act === 'delres') { p.resources.splice(i, 1); _stale(); _save(); _paint(); _undo('The resource is deleted.', was); return; }
         if (act === 'fromplan') {
             var st = G.PRiSM_state, pl = st && st.design && st.design.plan;
             if (!pl) return _msg('No kept test design: in PRiSM, More, Test programme run the plan and press "Cost this programme" (or "Keep for the report").');
@@ -360,7 +412,7 @@
             var old = p.steps; p.steps = [];
             list.forEach(function (s) { var o = old.indexOf(s) !== -1 ? s : null; s.id = o ? o.id : null; p.steps.push(s); });
             p.steps.forEach(function (s) { if (!s.id) s.id = _nextId(p.steps.filter(function (x) { return x.id; }), 's'); });
-            _ruleResources(p, rs); _fixRanges(p); _stale(); _save(); _paint(); _msg('Steps from the rule set "' + rs.name + '" (' + (rs.label || '') + ').'); return;
+            _ruleResources(p, rs); _fixRanges(p); _stale(); _save(); _paint(); _msg('Steps from the rule set "' + rs.name + '" (' + (rs.label || '') + ').'); if (old.length) _undo('The steps are those of the rule set.', was); return;
         }
         if (act === 'saverules') {
             var mine = _userRules(); if (mine.length >= 10) return _msg('At most 10 rule sets of your own.');
@@ -373,8 +425,18 @@
             try { if (typeof G.WTS_lsSet === 'function') G.WTS_lsSet(RKEY, txt); } catch (x) { /* ignore */ }
             S.ruleSet = nr; _save(); _paint(); _msg('Saved as "' + nr.name + '" on this device.'); return;
         }
-        if (act === 'est') { _save(); _run(); _paintRes(); return; }
+        // the press that left a wrong cell only says so: nothing is worked out with the old value behind the back of the user
+        if (act === 'est' || act === 'rec') { var TP = G.WTS_testlog_page; if (_kit() && TP && TP.justRefused && TP.justRefused()) return; }
+        if (act === 'est') { _msg(''); _save(); _run(); _paintRes(); if (CUR.views) CUR.views.open('est'); return; }
         if (act === 'rec') { _record(); return; }
+    }
+    // the button that was pressed went with the old card: the focus goes to the new row, else to the button that stands in its place
+    function _focusOn(act, i, finger) {
+        var d = _doc(), r = $('tc_root'), a = d.activeElement, q = function (x) { return r.querySelector(x); }, all; if (!r || !r.querySelector || finger || (a && a !== d.body && a.isConnected !== false)) return;
+        if (!CUR || !CUR.S) return; var p = CUR.S.concepts[CUR.S.active], n = p.steps.length - 1, m = p.resources.length - 1, e = null;
+        if (act === 'open') e = q('#tc_cname'); else if (act === 'addstep') e = q('[data-tc-s="' + n + '"][data-k="kind"]'); else if (act === 'addres') e = q('[data-tc-r="' + m + '"][data-k="name"]');
+        else if (act === 'concept' || /^(addc|copyc|delc)$/.test(act)) e = q('[data-tc-act="concept"][aria-pressed="true"]'); else if (act === 'delstep' || act === 'delres') { all = r.querySelectorAll('[data-tc-act="' + act + '"]'); e = all[Math.min(i, all.length - 1)] || q(act === 'delstep' ? '#tc_addstep' : '#tc_addres'); }
+        if (!e) e = q('[data-tc-act="' + act + '"]'); if (e && e.focus) { e.focus(); if (act === 'addres' && e.select) e.select(); }
     }
     function _hash16(o) {
         var R = G.WTS_runSnap, A = G.PRiSM_autoInterp;
@@ -390,7 +452,7 @@
         if (!_save()) return;
         var A = G.WTS_audit, r = null, txt = ('Estimate recorded: ' + rec.name + ' P50 ' + _fmt(rec.P50, 0) + ' / P90 ' + _fmt(rec.P90, 0) + ' ' + _cur(p) + ' (' + LABEL + ')').slice(0, 200);
         try { if (A && typeof A.append === 'function') r = A.append({ kind: 'estimate', route: CUR.host === 'design' ? 'prism' : 'testlog', text: txt }, { journal: 'project' }); } catch (x) { r = null; }
-        _paintRes();
+        _paintRes(); if (CUR.views) CUR.views.open('est');
         _msg(r && r.ok ? 'Estimate recorded in the card and in the project journal (entry ' + r.entry.seq + ').' : 'Estimate recorded in the card only (the project journal of this build does not take estimates).');
         return r;
     }
@@ -409,11 +471,11 @@
         if (live) { CUR.S = S; CUR.open = true; CUR.est = null; CUR.cmp = null; CUR.msg = m; } else PENDING = m;
         return { ok: true, steps: r.steps.length, warnings: r.warnings };
     }
-    // the PRiSM test design hand-off ("Cost this programme"): steps into the active concept, then the Test Data Sheet step ⑦
+    // the PRiSM test design hand-off ("Cost this programme"): steps into the active concept, then the Test Data Sheet, Programme & cost
     function fromPlan(plan, o) {
         o = o || {};
         var r = _applyPlan(plan);
-        if (r.ok && o.nav !== false && typeof G.WTS_nav === 'function') { try { G.WTS_nav('testlog'); } catch (x) { /* ignore */ } }
+        if (r.ok && o.nav !== false && typeof G.WTS_nav === 'function') { try { G.WTS_nav('testlog'); if (G.WTS_panes && G.WTS_panes.open) G.WTS_panes.open('testlog', 'cost'); } catch (x) { /* ignore */ } }
         else if (r.ok && CUR && $('tc_root')) _paint();
         return r;
     }
@@ -429,10 +491,13 @@
         if (typeof el.addEventListener === 'function' && !el.__tcWired) {
             el.__tcWired = true;
             el.addEventListener('change', function (ev) { _onChange(ev); });
-            el.addEventListener('click', function (ev) { _onClick(ev); });
+            el.addEventListener('pointerdown', _down); el.addEventListener('input', function (ev) { ev.target.__again = false; });
+            el.addEventListener('click', function (ev) { _up(ev); var t = ev.target, b = t && t.closest ? t.closest('[data-tc-act]') : null, a = b && b.getAttribute('data-tc-act'), i = b && +b.getAttribute('data-tc-i'); _onClick(ev); if (a) _focusOn(a, i, ev.detail > 0 && !!(G.matchMedia && G.matchMedia('(pointer:coarse)').matches)); });
+            el.addEventListener('keydown', function (ev) { if ((ev.ctrlKey || ev.metaKey) && String(ev.key).toLowerCase() === 's') _openCell(); });      // Save by the keys: the open cell is saved too
+            el.addEventListener('focusin', function (ev) { var t = ev.target; if (t && t.getAttribute && !t.id && t.getAttribute('data-k')) _named(t); });
         }
         if (CUR.open && _E()) { var p = S.concepts[S.active]; if (p.steps.length) _run(); }
-        _paintRes();
+        _paintRes(); _frame();
         return { ok: true, open: CUR.open };
     }
 
@@ -465,6 +530,11 @@
     }
     var d0 = _doc();
     if (d0 && typeof d0.addEventListener === 'function') {
+        d0.addEventListener('click', function (ev) {
+            var b = ev.target && ev.target.closest ? ev.target.closest('[data-help-field^="tc_s_"],[data-help-field^="tc_r_"]') : null, id = b && b.getAttribute('data-help-field'); if (!b || !$('tc_root') || $(id)) return;
+            var e = d0.querySelector('#tc_root [data-tc-' + id.charAt(3) + '][data-k="' + id.slice(5) + '"]'); if (e) _named(e);
+        }, true);
+        if (G.addEventListener) G.addEventListener('pagehide', _openCell);
         d0.addEventListener('wts:testlog-changed', function () {
             if (!CUR || !CUR.open || CUR.host !== 'testlog' || !CUR.est || !$('tc_root') || !_E()) return;
             var p = CUR.S.concepts[CUR.S.active], sig = JSON.stringify(_actFor(p));

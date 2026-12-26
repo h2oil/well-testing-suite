@@ -2,18 +2,17 @@
 // WTS — Round-9 plug-in calculator — Test Data Sheet (route testlog, ids tl_*), release 5.0 lane L1
 // (docs/V5-PLAN.md §3.1, §4.1; contract tests/_v5-l1-shapes.js). Engine: WTS_testlog (49-calc-testlog-engine.js).
 //
-//   ① Set-up card (oil / gas / water modes, meter factor, shrinkage, API and temperatures for CTL, orifice meter run, local
-//     atmospheric pressure, tolerances, clean-up criteria) — id'd controls, autosaved to wts_page_testlog by the host.
-//   ② Readings grid — cells have NO ids (they are not page scalars) and the grid is .rp-skip (kept out of reports); the rows
-//     are stored canonical (field units) in wts_testlog_rows through WTS_lsSet (≤ 400 kB; a larger sheet is not saved and a
-//     notice says so). A cell converts from the display unit system only when it is edited (no round-trip drift). Text cells
-//     read the app number format (decimal comma) through WTS_numFormat.parse. Add / insert / delete rows, paste a block
-//     (from a spreadsheet: tab, semicolon or comma separated), Import… (WTS_import when built), Fill from historian (a button
-//     press; WTS_historian.query 'twa' buckets for pressures, temperatures and rates, raw samples for meters and the choke (6.1) — no
-//     polling), CSV export (cell rule as the host _csvCell).
-//   ③ Periods table #tl_res (.rbox, table.dtable, ✓ / ⚠ verdicts, Notes) ④ clean-up advisory ⑤ data checks
-//   ⑥ hand-offs: Send to PRiSM (writes PRiSM events with stable ids — a re-send updates them — and seeds the rate history),
-//     Copy to Gas Deliverability (CSV in its import format on the clipboard), Copy to Well Performance tests (after a confirm).
+//   Form of release 6.6 (docs/UI-PLAN.md 5.3): one tool row (Import ▾ Columns ▾ Send to ▾ More ▾ + Reading), the answers of one period, four tabs.
+//   Set-up      how oil, gas and water are read, stability, clean-up criteria — id'd controls, autosaved to wts_page_testlog by the host.
+//   Readings    the sheet: cells have NO ids but the one in use (they are not page scalars) and it is .rp-skip (kept out of reports); the rows are stored canonical (field
+//     units) in wts_testlog_rows through WTS_lsSet (≤ 400 kB; a larger sheet is not saved and a line says so), with the choice of columns as `view`
+//     when one was made. A cell converts from the display unit system only when it is edited (no round-trip drift), shows few decimals while nobody is
+//     in it and takes another unit ("150 bar"). Entry by keys alone: see "typing in the sheet". On the phone one reading is a form.
+//     Under it the flow periods. A row that holds only its time and choke is grey: not stored, not counted, not printed.
+//   Checks      data checks, clean-up advisory, method. Programme & cost: the card of G.WTS_testlog_ext.
+//   Import ▾    a file (WTS_import), a pasted table (headings with units, or the order of the sheet), historian tags (a press; WTS_historian.query 'twa'
+//     buckets for pressures, temperatures and rates, raw samples for meters and the choke (6.1) — no polling). Undo for all of them.
+//   Send to ▾   PRiSM (events with stable ids — a re-send updates them — and the rate history), Gas Deliverability, Nodal Analysis tests.
 //
 // Publishes window.calcTestLog, WTS_state.testlog = {ok, periods, findings, ts}, document event 'wts:testlog-changed'
 // {wellId, periods: n, rows: n}, and WTS_testlog_store.load() → {rows, setup} (the engine's no-argument calls).
@@ -23,7 +22,7 @@
     'use strict';
     var G = (typeof window !== 'undefined') ? window : globalThis;
     var KEY = 'testlog', ROWS_KEY = 'wts_testlog_rows', PAGE_KEY = 'wts_page_testlog', CAP = 400000, VIEW = 400, MAXROWS = 5000;
-    var ST = { rows: null, setup: null, page: 0, msg: '', last: null };
+    var ST = { rows: null, setup: null, page: 0, msg: '', last: null, view: null, seen: {}, fresh: [], typed: [], sc: 1e9 };
 
     function _doc() { return typeof document !== 'undefined' ? document : null; }
     function $(id) { var d = _doc(); return d ? d.getElementById(id) : null; }
@@ -71,6 +70,11 @@
         if (!raw) return [];
         try { var o = JSON.parse(raw); return (o && Array.isArray(o.rows)) ? o.rows.slice(0, MAXROWS) : (Array.isArray(o) ? o.slice(0, MAXROWS) : []); } catch (e) { return []; }
     }
+    // the choice of columns stands beside the rows; a sheet without one (all until 6.5) has the default
+    function _viewLoad() {
+        var ls = _ls(), o = null, a = function (x) { return Array.isArray(x) ? x.filter(function (k) { return typeof k === 'string'; }) : []; }; try { o = JSON.parse((ls && ls.getItem(ROWS_KEY)) || 'null'); } catch (e) { o = null; }
+        o = o && o.view && typeof o.view === 'object' ? o.view : {}; return { set: SETS[o.set] ? o.set : 'sep', on: a(o.on), off: a(o.off) };
+    }
     function _clean(r) {   // the stored row: input fields only (no computed values)
         var o = {};
         ['t', 'clock', 'period', 'kind', 'event', 'choke_64', 'ck_leg', 'whp_psig', 'whp2_psig', 'wht_F', 'csg_psig', 'dsc_psig', 'dsc_F', 'sep_psig', 'sep_F',
@@ -83,11 +87,13 @@
         return o;
     }
     function _rowsSave(rows) {
-        var s = JSON.stringify({ v: 1, rows: rows.map(_clean) });
-        if (s.length > CAP) { ST.msg = 'The sheet is ' + Math.round(s.length / 1024) + ' kB: more than the ' + Math.round(CAP / 1000) + ' kB this device keeps for it — the last changes were NOT saved. Press Save to write the project to a file, or remove rows.'; return false; }
+        var V = _mounted() ? _view() : _viewLoad(), o = { v: 1, rows: rows.map(_clean) }; if (V.set !== 'sep' || V.on.length || V.off.length) o.view = { set: V.set, on: V.on, off: V.off };
+        var s = JSON.stringify(o);
+        if (s.length > CAP) { ST.msg = 'The sheet is ' + Math.round(s.length / 1024) + ' kB: more than the ' + Math.round(CAP / 1000) + ' kB this device keeps for it — the last changes were NOT saved. Press Save to write the project to a file, or remove rows.'; _keep(ST.msg); return false; }
         var ok = false;
         try { ok = (typeof G.WTS_lsSet === 'function') ? G.WTS_lsSet(ROWS_KEY, s) !== false : (_ls() ? (_ls().setItem(ROWS_KEY, s), true) : false); } catch (e) { ok = false; }   /* ls-raw: no host (smoke stub) */
         if (!ok) ST.msg = 'The readings could not be saved on this device (storage full or unavailable).';
+        _keep(ok ? null : ST.msg);
         return ok;
     }
     function _savedScalars() {
@@ -126,11 +132,11 @@
     function _mounted() { return !!$('tl_root') && Array.isArray(ST.rows); }
     G.WTS_testlog_store = {
         load: function () {
-            if (_mounted()) return { rows: ST.rows, setup: ST.setup || _setupFrom(function (id) { return _savedScalars()[id]; }) };
+            if (_mounted()) return { rows: _real(), setup: ST.setup || _setupFrom(function (id) { return _savedScalars()[id]; }) };
             var f = _savedScalars();
             return { rows: _rowsLoad(), setup: _setupFrom(function (id) { return f[id]; }) };
         },
-        save: function (rows) { var ok = _rowsSave(rows || []); if (_mounted()) { ST.rows = _rowsLoad(); } return ok; },
+        save: function (rows) { var ok = _rowsSave(rows || []); if (_mounted()) { ST.rows = _rowsLoad(); _renderGrid(); } return ok; },
         KEY: ROWS_KEY, CAP: CAP
     };
 
@@ -165,137 +171,445 @@
     }
     function _colUnit(c) { return c.cat ? _ulab(c.cat, c.u) : (c.u || ''); }
 
+    // ── which columns stand on the screen (6.6) ───────────────────────
+    // Always: time, event, choke, wellhead and separator readings and what the set-up needs. The others stand there as soon as one row has a value in them, when a
+    // set of columns asks for them (Columns ▾), or when they were ticked by hand. The choice belongs to the sheet: key `view` beside the rows, only when one was made.
+    var BASE = /^(t|event\.type|choke_64|whp_psig|wht_F|sep_psig|sep_F|bsw_pct)$|^(oil|gas|water)\./;
+    var SETS = { sep: ['Separator test', []], clean: ['Clean-up', ['sand_pptb', 'cl_ppm']], gas: ['Gas well', ['csg_psig', 'dsc_psig', 'h2s_ppm', 'co2_pct']] };
+    // the full name of a column (tooltip, Columns ▾, messages)
+    var NAME = { t: 'Time', clock: 'Clock', 'event.type': 'Event', period: 'Period name', choke_64: 'Choke', whp_psig: 'Wellhead pressure', whp2_psig: 'Second wellhead gauge', wht_F: 'Wellhead temperature', csg_psig: 'Casing pressure',
+        dsc_psig: 'Pressure downstream of the choke', sep_psig: 'Separator pressure', sep_F: 'Separator temperature', 'oil.rate_stbd': 'Oil rate', 'oil.m1_bbl': 'Oil meter reading', bsw_pct: 'BS&W', 'gas.rate_mscfd': 'Gas rate',
+        'gas.hw_inH2O': 'Gas differential, hw', 'gas.ps_psig': 'Gas static pressure', 'gas.tf_F': 'Gas temperature', 'water.m1_bbl': 'Water meter reading', 'water.rate_bwpd': 'Water rate', sand_pptb: 'Sand', h2s_ppm: 'H2S', co2_pct: 'CO2',
+        cl_ppm: 'Chlorides', 'sample.id': 'Sample', 'sample.kind': 'Kind of sample', remark: 'Remark' };
+    function _view() { return ST.view || (ST.view = { set: 'sep', on: [], off: [] }); }
+    function _hasVal(k) { return (ST.rows || []).some(function (r) { var v = _get(r, k); return v !== undefined && v !== null && v !== ''; }); }
+    function _isOn(c) {
+        var V = _view(), k = c.k; if (k === 't' || V.on.indexOf(k) !== -1) return true; if (V.off.indexOf(k) !== -1) return false;
+        if (BASE.test(k) || (SETS[V.set] || SETS.sep)[1].indexOf(k) !== -1) return true;
+        if (_hasVal(k)) { ST.seen[k] = 1; return true; } return !!ST.seen[k];      // a column that had a value does not go away under the fingers
+    }
+    function _vis() { return _cols(ST.setup || _setupDom()).filter(_isOn); }
+    function _measured(c) { return !c.type && c.k !== 't' && c.k !== 'choke_64'; }
+    function _colOf(k) { return _cols(ST.setup).filter(function (c) { return c.k === k; })[0] || null; }
+
+    // A row from "+ Reading" or "Insert" that holds nothing but the offered time and choke: grey, not stored, not counted, not printed. A time or a choke that somebody typed counts (6.6)
+    function _draft(r) { return (ST.fresh || []).indexOf(r) !== -1 && (ST.typed || []).indexOf(r) === -1 && !Object.keys(_clean(r)).some(function (k) { return k !== 't' && k !== 'choke_64'; }); }
+    function _real() { return (ST.rows || []).filter(function (r) { return !_draft(r); }); }
+    function _numbers() { var n = 0; return (ST.rows || []).map(function (r) { return _draft(r) ? null : ++n; }); }      // the number of each row as the results count them
+
+    // Decimals of a cell that nobody edits: [Field units, Metric]. What was typed with few decimals stays as typed; the exact value stands in the cell while it has the focus
+    var DEC = { temperature: [1, 1], liquidRate: [1, 2], volumeReading: [1, 2], gasRateSmall: [1, 3], pressureSmall60: [2, 3] };
+    function _cellShow(v, c) {
+        var s = _cellText(v, c.cat), m = /[.,](\d+)$/.exec(s), i = _metric() && c.cat ? 1 : 0, d = (DEC[c.cat] || [1, 1])[i];
+        if (!m || m[1].length <= (i ? Math.max(d, 2) : 3) || /e/i.test(s)) return s;
+        s = String(Number(Number(_toDisp(v, c.cat)).toFixed(d))); return _dc() ? s.replace('.', ',') : s;
+    }
+
+    function _th(l, u, tip, cls) { return '<th' + (cls ? ' class="' + cls + '"' : '') + (tip ? ' title="' + _esc(tip) + '"' : '') + '>' + _esc(l) + (u ? '<br><span class="tl-u">' + _esc(u) + '</span>' : '') + '</th>'; }
+    function _ctl(c, r, i) {
+        var v = _get(r, c.k), a = ' data-r="' + i + '" data-k="' + c.k + '" aria-label="' + _esc((NAME[c.k] || c.l) + ' row ' + (i + 1)) + '"';
+        if (c.type === 'sel') return '<select class="tl-cell"' + a + '>' + c.opts.map(function (o) { return '<option value="' + o + '"' + (String(v || '') === o ? ' selected' : '') + '>' + (o || '—') + '</option>'; }).join('') + '</select>';
+        if (c.type === 'text') return '<input type="text" class="tl-cell" value="' + _esc(v == null ? '' : v) + '" autocomplete="off"' + (c.k === 'clock' ? ' placeholder="hh:mm"' : '') + a + '>';
+        return '<input type="text" inputmode="decimal" class="tl-cell"' + (c.cat ? ' data-cat="' + c.cat + '"' : '') + ' value="' + _esc(_cellShow(v, c)) + '" autocomplete="off"' + a + '>';
+    }
+    var COMP = [['oil', 'Oil', 'liquidRate', 'STB/d', 1], ['gas', 'Gas', 'gasRateSmall', 'Mscf/d', 1], ['water', 'Water', 'liquidRate', 'bbl/d', 1], ['gor', 'GOR', 'gor', 'scf/STB', 0]];
+    function _comp(w, cr) { var x = COMP.filter(function (q) { return q[0] === w; })[0], v = !cr ? null : w === 'oil' ? cr.oil_stbd : w === 'gas' ? cr.gas_mscfd : w === 'water' ? cr.water_bwpd : cr.gor_scf_stb; return _cmp(v, x[2], x[4]); }
+    function _form() { var d = _doc(), m = d && d.querySelector ? d.querySelector('.main') : null; return !!(m && m.getAttribute && m.getAttribute('data-w') === 's'); }      // the phone: one reading as a form
+
+    function _emptyHtml() {
+        var c = _clrGet().pop();
+        return '<div class="tl-empty"><b>No readings yet</b><div>Type them hour by hour, or take over what is there already.</div><div class="tl-empty-b"><button type="button" class="wts-b" data-tl="add">+ Reading</button>' +
+            '<button type="button" class="wts-b" data-tl="paste">Paste a table…</button><button type="button" class="wts-b" data-tl="file">From a file…</button><button type="button" class="wts-b" data-tl="hist">Historian tags…</button>' + (c ? '<button type="button" class="wts-b" data-tl="back">Bring back the cleared sheet (' + _many(c.rows.length) + ')</button>' : '') + '</div>' +
+            '<div>Enter goes to the next reading of the same hour, Ctrl+Enter begins the next hour. A cell takes another unit too: “150 bar”.</div></div>';
+    }
     function _gridHtml() {
-        var setup = ST.setup, cols = _cols(setup), rows = ST.rows, n = rows.length;
-        var pages = Math.max(1, Math.ceil(n / VIEW));
+        var cols = _vis(), rows = ST.rows, n = rows.length, pages = Math.max(1, Math.ceil(n / VIEW)), num = _numbers(), F = ST.form = _form();
+        if (!n) return _emptyHtml();
+        if (F) return _formHtml(cols, num);
         if (ST.page >= pages) ST.page = pages - 1;
-        var a = ST.page * VIEW, b = Math.min(n, a + VIEW);
-        var comp = ST.last ? ST.last.rows : [];
-        var h = '<div class="tl-gridwrap" style="max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch"><table class="dtable tl-grid" id="tl_grid" aria-label="Readings" style="font-size:12px;white-space:nowrap"><thead><tr><th>#</th>';
-        cols.forEach(function (c) { var u = _colUnit(c); h += '<th>' + _esc(c.l) + (u ? '<br><span style="font-weight:400;opacity:.75">' + _esc(u) + '</span>' : '') + '</th>'; });
-        h += '<th>Oil<br><span style="font-weight:400;opacity:.75">' + _esc(_ulab('liquidRate', 'STB/d')) + '</span></th><th>Gas<br><span style="font-weight:400;opacity:.75">' + _esc(_ulab('gasRateSmall', 'Mscf/d')) +
-            '</span></th><th>Water<br><span style="font-weight:400;opacity:.75">' + _esc(_ulab('liquidRate', 'bbl/d')) + '</span></th><th>GOR<br><span style="font-weight:400;opacity:.75">' + _esc(_ulab('gor', 'scf/STB')) + '</span></th></tr></thead><tbody>';
+        var a = ST.page * VIEW, b = Math.min(n, a + VIEW), comp = _compOf();
+        var h = '<div class="tl-gridwrap" style="max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch"><table class="dtable tl-grid" id="tl_grid" aria-label="Readings" data-no-stack><colgroup><col>' + cols.map(function () { return '<col>'; }).join('') + '<col><col><col><col></colgroup><thead><tr>' + _th('#', '', 'Tick rows to delete them or to insert above them', 'tl-nr');
+        cols.forEach(function (c) { h += _th(c.l, _colUnit(c), NAME[c.k], c.k === 't' ? 'tl-t' : ''); });
+        COMP.forEach(function (x) { h += _th(x[1], _ulab(x[2], x[3]), x[1] + ', worked out from this row and the one before it', 'tl-cc'); });
+        h += '</tr></thead><tbody>';
         for (var i = a; i < b; i++) {
             var r = rows[i] || {};
-            h += '<tr data-r="' + i + '"><td><input type="checkbox" class="tl-sel" data-r="' + i + '" aria-label="Select row ' + (i + 1) + '"> ' + (i + 1) + '</td>';
-            cols.forEach(function (c) {
-                var v = _get(r, c.k), aria = ' aria-label="' + _esc(c.l + ' row ' + (i + 1)) + '"';
-                if (c.type === 'sel') {
-                    h += '<td><select class="tl-cell" data-r="' + i + '" data-k="' + c.k + '"' + aria + '>' + c.opts.map(function (o) { return '<option value="' + o + '"' + (String(v || '') === o ? ' selected' : '') + '>' + (o || '—') + '</option>'; }).join('') + '</select></td>';
-                } else if (c.type === 'text') {
-                    h += '<td><input type="text" class="tl-cell" data-r="' + i + '" data-k="' + c.k + '" value="' + _esc(v == null ? '' : v) + '" size="' + (c.w || 6) + '"' + aria + '></td>';
-                } else {
-                    h += '<td><input type="text" inputmode="decimal" class="tl-cell" data-r="' + i + '" data-k="' + c.k + '"' + (c.cat ? ' data-cat="' + c.cat + '"' : '') + ' value="' + _esc(_cellText(v, c.cat)) + '" size="6"' + aria + '></td>';
-                }
-            });
-            var cr = comp[i] || {};
-            h += '<td class="tl-c" data-c="oil">' + _cmp(cr.oil_stbd, 'liquidRate', 1) + '</td><td class="tl-c" data-c="gas">' + _cmp(cr.gas_mscfd, 'gasRateSmall', 1) + '</td><td class="tl-c" data-c="water">' +
-                _cmp(cr.water_bwpd, 'liquidRate', 1) + '</td><td class="tl-c" data-c="gor">' + _cmp(cr.gor_scf_stb, 'gor', 0) + '</td></tr>';
+            h += '<tr data-r="' + i + '"' + (num[i] === null ? ' class="tl-draft"' : '') + '><td class="tl-nr"><label><input type="checkbox" class="tl-sel" data-r="' + i + '" aria-label="Select row ' + (i + 1) + '"><span class="tl-n">' + (num[i] === null ? 'new' : num[i]) + '</span></label></td>';
+            cols.forEach(function (c) { h += '<td' + (c.k === 't' ? ' class="tl-t"' : '') + '>' + _ctl(c, r, i) + '</td>'; });
+            COMP.forEach(function (x) { h += '<td class="tl-c" data-c="' + x[0] + '">' + _comp(x[0], comp[i]) + '</td>'; });
+            h += '</tr>';
         }
         h += '</tbody></table></div>';
-        if (pages > 1) h += '<div class="btn-row" style="margin-top:6px"><button type="button" class="btn btn-secondary" id="tl_prev"' + (ST.page === 0 ? ' disabled' : '') + '>&#9664; Rows</button><span style="align-self:center">Rows ' + (a + 1) + '–' + b + ' of ' + n +
-            '</span><button type="button" class="btn btn-secondary" id="tl_next"' + (ST.page >= pages - 1 ? ' disabled' : '') + '>Rows &#9654;</button></div>';
+        if (pages > 1) h += '<div class="tl-pages"><button type="button" class="wts-b" id="tl_prev"' + (ST.page === 0 ? ' disabled' : '') + '>◀ Rows</button><span>Rows ' + (a + 1) + '–' + b + ' of ' + n +
+            '</span><button type="button" class="wts-b" id="tl_next"' + (ST.page >= pages - 1 ? ' disabled' : '') + '>Rows ▶</button></div>';
         return h;
     }
-    function _cmp(v, cat, d) { if (!_fin(v)) return '—'; var x = _toDisp(v, cat); return _fmt(x, d); }
-    function _renderGrid() { var g = $('tl_gridhost'); if (g) g.innerHTML = _gridHtml(); var c = $('tl_count'); if (c) c.textContent = ST.rows.length + ' row' + (ST.rows.length === 1 ? '' : 's'); }
-
-    // ── page ──────────────────────────────────────────────────────────
-    function _fg(id, label, val, extra) { return '<div class="fg-item"><label for="' + id + '">' + label + '</label><input type="number" step="any" id="' + id + '" value="' + (val == null ? '' : val) + '"' + (extra || '') + '></div>'; }
-    function _sel(id, label, opts, val) {
-        return '<div class="fg-item"><label for="' + id + '">' + label + '</label><select id="' + id + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === val ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>';
+    function _line(q, j, num) { var p = []; if (_fin(q.t)) p.push(_num(q.t) + ' h'); else if (q.clock) p.push(q.clock); if (_fin(q.choke_64)) p.push(_num(q.choke_64) + '/64'); if (_fin(q.whp_psig)) p.push(_cellShow(q.whp_psig, { cat: 'pressureG' }) + ' ' + _ulab('pressureG', 'psig')); return (num[j] === null ? 'New reading' : num[j] + ' of ' + num.filter(Boolean).length) + (p.length ? ': ' + p.join(' · ') : ''); }
+    // one reading, its fields two abreast; ‹ › and the list between them go to the others
+    function _formHtml(cols, num) {
+        var rows = ST.rows, i = ST.cur = Math.max(0, Math.min(rows.length - 1, ST.cur == null ? rows.length - 1 : ST.cur)), r = rows[i], comp = _compOf();
+        var h = '<div class="tl-fnav"><button type="button" class="wts-b wts-b--ic" data-tl="prev" aria-label="Reading before"' + (i === 0 ? ' disabled' : '') + '>‹</button><select data-tl-pick aria-label="Reading">' + rows.map(function (q, j) { return '<option value="' + j + '"' + (j === i ? ' selected' : '') + '>' + _esc(_line(q, j, num)) + '</option>'; }).join('') +
+            '</select><button type="button" class="wts-b wts-b--ic" data-tl="next" aria-label="Next reading"' + (i === rows.length - 1 ? ' disabled' : '') + '>›</button></div><table id="tl_grid" class="tl-fm" aria-label="Reading ' + (i + 1) + '" data-no-stack><tbody>';
+        cols.forEach(function (c) { var u = _colUnit(c); h += '<tr data-r="' + i + '"' + (c.k === 'remark' ? ' class="tl-w"' : '') + '><th scope="row">' + _esc(c.k === 'dsc_psig' ? 'Downstream choke' : (NAME[c.k] || c.l).replace('Wellhead pressure', 'WHP').replace('Wellhead temperature', 'WHT').replace('Separator', 'Sep.').replace(' reading', '').replace(', hw', '')) + (u ? ' <span class="tl-u">' + _esc(u) + '</span>' : '') + '</th><td>' + _ctl(c, r, i) + '</td></tr>'; });
+        COMP.forEach(function (x) { h += '<tr data-r="' + i + '" class="tl-fc"><th scope="row">' + x[1] + ' <span class="tl-u">' + _esc(_ulab(x[2], x[3])) + '</span></th><td class="tl-c" data-c="' + x[0] + '">' + _comp(x[0], comp[i]) + '</td></tr>'; });
+        return h + '</tbody></table>';
     }
-    function render(body) {
-        if (!body) return;
-        var h = '<div id="tl_root">';
-        h += '<div class="card"><div class="card-title">① Set-up</div><div class="fg">' +
-            _sel('tl_oilmode', 'Oil reading', [['meter', 'Meter readings (cumulative, ' + _ulab('volumeReading', 'bbl') + ')'], ['rate', 'Rate (' + _ulab('liquidRate', 'STB/d') + ')']], 'meter') +
-            _fg('tl_mf', 'Meter factor', 1, ' min="0.5" max="1.5"') + _fg('tl_shrink', 'Shrinkage factor', 1) + _fg('tl_api', 'Oil gravity (observed, °API)', '') +
+    function _num(v) { var s = String(Number(Number(v).toPrecision(8))); return _dc() ? s.replace('.', ',') : s; }
+    // the worked-out rows by the index of the row on the sheet (the engine never sees a grey row)
+    function _compOf() { var out = [], c = ST.last ? ST.last.rows : [], k = 0; (ST.rows || []).forEach(function (r, i) { if (!_draft(r)) out[i] = c[k++]; }); return out; }
+    function _cmp(v, cat, d) { if (!_fin(v)) return '—'; var x = _toDisp(v, cat); return _fmt(x, d); }
+    function _renderGrid() {
+        var g = $('tl_gridhost'); if (!g) return; var w = g.querySelector ? g.querySelector('.tl-gridwrap') : null, x = w ? w.scrollLeft : 0;
+        g.innerHTML = _gridHtml(); ST.colKey = _vis().map(function (c) { return c.k; }).join(); w = g.querySelector ? g.querySelector('.tl-gridwrap') : null; if (w && w.addEventListener) w.addEventListener('scroll', function () { if (w.offsetHeight && w.style.maxHeight && _open('readings')) ST.sc = w.scrollTop; });
+        _count(); _widths(); if (w && x) w.scrollLeft = x; _marks(); _fit();
+    }
+    function _count() {
+        var c = $('tl_count'); if (!c) return; var n = _real().length, V = _view(), hid = _cols(ST.setup).filter(function (q) { return !_isOn(q) && _hasVal(q.k); }).length;
+        var sb = $('tl_status'); if (sb) sb.hidden = !ST.rows.length;
+        c.textContent = n + ' reading' + (n === 1 ? '' : 's') + (hid ? ' · ' + hid + ' column' + (hid === 1 ? '' : 's') + ' with values hidden (Columns)' : '');
+    }
+    // every column as wide as its longest text; what is left over is shared out
+    function _widths() {
+        var t = $('tl_grid'), cg = t && t.querySelector ? t.querySelectorAll('col') : []; if (!cg.length || !cg[0].style) return;
+        var cols = _vis(), a = ST.page * VIEW, R = ST.rows.slice(a, a + VIEW), comp = _compOf().slice(a, a + VIEW), touch = !!(G.matchMedia && G.matchMedia('(pointer:coarse)').matches), px = touch ? 10.3 : 8.2, sum = touch ? 58 : 46;
+        var head = function (l, u) { return String(l + ' ' + (u || '')).split(' ').reduce(function (m, q) { return Math.max(m, q.length); }, 0) * 6.5 + 10; }, W = [sum];
+        cols.forEach(function (c) { var n = c.type === 'sel' ? 0 : R.reduce(function (m, r) { var v = _get(r, c.k); return Math.max(m, c.type ? String(v == null ? '' : v).length : _cellShow(v, c).length); }, 0); W.push(Math.round(Math.max(c.type === 'sel' ? (touch ? 96 : 76) : c.k === 'remark' ? 110 : 40, head(c.l, _colUnit(c)), Math.min(n, 26) * px + 14))); });
+        COMP.forEach(function (x) { W.push(Math.round(Math.max(44, head(x[1], _ulab(x[2], x[3])), comp.reduce(function (m, r) { return Math.max(m, _comp(x[0], r).length); }, 0) * 7.2 + 12))); });
+        W.forEach(function (w, i) { if (cg[i]) cg[i].style.width = w + 'px'; }); t.style.minWidth = W.reduce(function (m, w) { return m + w; }, 0) + 'px'; t.parentNode.style.setProperty('--tl-left', W[0] + 'px'); t.parentNode.style.setProperty('--tl-stick', (W[0] + W[1]) + 'px');
+    }
+    // the readings of the period that stands in the answers carry a mark at their number
+    function _marks() {
+        var d = _doc(), p = _period(), num = _numbers(), on = {}; if (!d) return; if (p) (p.rows || []).forEach(function (i) { on[i + 1] = 1; });
+        Array.prototype.slice.call(d.querySelectorAll('#tl_grid tr[data-r]')).forEach(function (tr) {
+            var i = +tr.getAttribute('data-r'), n = num[i], s = tr.querySelector('.tl-n'); if (!tr.classList) return; tr.classList.toggle('tl-draft', n === null); tr.classList.toggle('is-p', n !== null && !!on[n]); if (s) s.textContent = n === null ? 'new' : String(n);
+        });
+        var L = ST.form ? d.querySelector('#tl_gridhost [data-tl-pick]') : null; if (L) Array.prototype.slice.call(L.options || []).forEach(function (o, j) { var q = ST.rows[j], x = q ? _line(q, j, num) : ''; if (q && o.textContent !== x) o.textContent = x; });      // the phone: the list of the readings says what was just typed
+        Array.prototype.slice.call(d.querySelectorAll('#tl_ptable tbody tr')).forEach(function (tr) { if (p && tr.getAttribute('data-p') === String(p.id)) tr.setAttribute('aria-current', 'true'); else tr.removeAttribute('aria-current'); });
+    }
+    function _open(id) { return !ST.panes || !ST.panes.id || ST.panes.id() === id; }
+    // the sheet takes the height that is left over the periods and slides in its own box. ST.sc = where it stood: to measure, the box is opened, and that throws it back to reading 1
+    function _fit() {
+        var r = $('tl_root'), w = r && r.querySelector ? r.querySelector('.tl-gridwrap') : null, k = G.WTS_ui; if (!w || !k || !k.room || !w.offsetHeight) return;
+        var res = $('tl_res'), b = res && res.querySelector('[data-wts-pane~="readings"]'), s = $('tl_status'), pg = r.querySelector('.tl-pages'), y = ST.sc; w.style.maxHeight = '';
+        w.style.maxHeight = Math.max(150, k.room(w, { below: (b ? b.offsetHeight + 8 : 0) + (s ? s.offsetHeight + 6 : 0) + (pg ? pg.offsetHeight + 6 : 0) + 10 })) + 'px'; w.scrollTop = y;
+    }
+
+    // ── page (6.6): four tabs over one sheet (docs/UI-PLAN.md 5.3) ────
+    var ID = 'tl_bar';
+    var CSS = '.tl [hidden]{display:none}.tl .card,.tl .rbox{margin:0 0 8px}.tl .rbox-title[data-short],.tl .wts-line>.fg-item>label[data-short]{font-size:0;line-height:0}.tl .rbox-title[data-short]::before{content:attr(data-short);font-size:12.5px;line-height:16px}.tl .wts-line>.fg-item>label[data-short]::before{content:attr(data-short) "\\00a0";font-size:12px;line-height:13px}' +
+        // the sheet
+        '.tl .tl-card{padding:0;overflow:hidden}.tl .tl-gridwrap{overflow:auto!important;scroll-padding:44px 8px 6px calc(var(--tl-stick,90px) + 6px)}.tl .tl-grid{table-layout:fixed;width:100%;border-collapse:separate;border-spacing:0;font-size:13px;white-space:nowrap}' +
+        '.tl .tl-grid th{position:sticky;top:0;z-index:2;background:var(--bg3);padding:4px 5px;font-size:11px;line-height:14px;font-weight:600;text-transform:none;letter-spacing:0;vertical-align:bottom;text-align:left;white-space:normal;border-bottom:1px solid var(--border);color:var(--text)}.tl .tl-u{font-weight:400;color:var(--text2);font-size:11px}' +
+        '.tl .tl-grid td{padding:0;height:26px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--bg2)}.tl .tl-grid :is(.tl-nr,.tl-t){position:sticky;left:0;z-index:1}.tl .tl-grid .tl-t{left:var(--tl-left,46px);border-right:2px solid var(--border-light)}.tl .tl-grid th:is(.tl-nr,.tl-t){z-index:3}' +
+        '.tl .tl-cell{width:100%;height:26px;min-width:0;min-height:0;box-sizing:border-box;padding:0 5px;border:1px solid transparent;border-radius:0;background:transparent;color:var(--text);font:inherit;font-size:13px;font-variant-numeric:tabular-nums}.tl select.tl-cell{padding:0 0 0 2px;font-size:12px}.tl .tl-cell:focus{border-color:var(--accent);background:var(--bg0);outline:none;box-shadow:inset 0 0 0 1px var(--accent)}.tl .tl-cell::placeholder{color:var(--text3);font-size:11px}.tl .tl-cell.input-err{border-color:var(--red)}' +
+        '.tl .tl-grid .tl-c{padding:0 6px;text-align:right;background:var(--bg3);font-variant-numeric:tabular-nums}.tl .tl-grid .tl-cc{text-align:right}.tl .tl-nr label{display:flex;align-items:center;gap:4px;height:25px;margin:0;padding:0 4px;font-size:11.5px;font-weight:400;color:var(--text2);cursor:pointer;text-transform:none;letter-spacing:0}.tl .tl-nr input{margin:0;width:13px;height:13px;flex:none}' +
+        '.tl .tl-grid tr.is-p .tl-nr{box-shadow:inset 3px 0 0 var(--accent)}.tl .tl-draft :is(.tl-cell:not(:focus),.tl-c,.tl-n){color:var(--text2);font-style:italic}.tl .tl-grid tr:focus-within td{background:var(--bg3)}.tl .tl-grid tr:focus-within .tl-c{background:var(--bg4)}' +
+        '.main:not([data-w=s]) .tl #tl_bar_col+.wts-p:not([hidden]){display:grid;grid-template-columns:1fr 1fr;width:520px;max-width:min(520px,calc(100vw - 32px));column-gap:4px}.tl #tl_bar_col+.wts-p>:is(.wts-h,.wts-sep){grid-column:1/-1;width:100%}.tl #tl_bar_col+.wts-p .wts-row{min-height:30px;gap:8px}.tl #tl_bar_col+.wts-p .wts-row>span{flex:none}' +
+        '.main[data-w=m] .tl .wts-ans{grid-template-columns:repeat(4,minmax(0,1fr))}.main[data-w=s] .tl #tl_ftable :is(tbody,tr,td){display:block;width:auto!important}.main[data-w=s] .tl #tl_ftable thead{display:none}.main[data-w=s] .tl #tl_ftable tr{padding:6px 0;border-bottom:1px solid var(--border)}.main[data-w=s] .tl #tl_ftable td{padding:0;border:0}' +
+        '.tl .tl-pages{display:flex;align-items:center;gap:8px;padding:6px 8px 0;font-size:12px;height:32px}.tl .tl-empty{padding:26px 20px;text-align:center;font-size:13px;line-height:1.6;color:var(--text2)}.tl .tl-empty>b{font-size:15px;color:var(--text)}.tl .tl-empty-b{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:14px 0}' +
+        // the periods under it
+        '.tl .tl-per{padding:7px 12px 6px}.tl .tl-per .rbox-title{margin:0 0 3px}.tl .tl-pwrap{max-height:136px;overflow-y:auto}.tl #tl_ptable{white-space:nowrap}.tl #tl_ptable :is(th,td){padding:0 8px;height:22px;font-size:12px;line-height:15px;text-transform:none}.tl #tl_ptable th{position:sticky;top:0;background:var(--bg2);font-size:11px;z-index:1}.tl #tl_ptable tbody tr{cursor:pointer}.tl #tl_ptable tr[aria-current]{background:var(--bg4);box-shadow:inset 3px 0 0 var(--accent)}.tl #tl_ptable tr:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}' +
+        '.tl :is(.verdict-ok,.verdict-warn,.tl-l){font-size:12.5px;line-height:1.4;margin:4px 0 0}.tl .tl-per .btn-row{margin:4px 0 0}.tl .tl-per .btn-row .btn{height:26px;min-height:0;padding:0 10px;font-size:12px}.tl .tl-per .wts-fold{margin:3px -12px 0;border-width:1px 0 0;border-radius:0;background:none}.tl .tl-per .wts-fold-b{min-height:25px}.tl .tl-per .wts-fold-p>.tl-rows{columns:3 260px;column-gap:24px}.tl .tl-rows .rrow{break-inside:avoid;padding:1.5px 0}.tl .tl-rows .rrow .rv{font-size:12.5px;font-family:inherit}' +
+        '.tl .wts-status{margin:0}.tl #tl_count{flex:none}.tl .tl-tip{color:var(--text2);overflow:hidden;text-overflow:ellipsis;min-width:0}.main:is([data-w=m],[data-w=s]) .tl .tl-tip{display:none}' +
+        // checks and set-up
+        '.tl .tl-two{display:flex;flex-wrap:wrap;gap:0 10px;align-items:flex-start}.tl .tl-two>.rbox{flex:999 1 520px;min-width:0;box-sizing:border-box}.tl .tl-two>.tl-cu{flex:1 1 340px;order:1}.tl .tl-two .rrow{max-width:none}.main:not([data-w=s]) .tl .tl-fwrap{max-height:max(180px,calc(var(--wts-room,600px) - 92px));overflow-y:auto}.tl #tl_ftable th{position:sticky;top:0;z-index:1;background:var(--bg2);text-transform:none;font-size:11px}.tl #tl_ftable td{font-size:12.5px;line-height:1.4;vertical-align:top}.tl #tl_ftable td:first-child{white-space:nowrap}.tl [data-word]{font-size:0}.tl [data-word]::before{content:attr(data-word);font-size:12.5px}' +
+        '.tl .tl-go{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;color:var(--blue);cursor:pointer;border-radius:4px}.tl #tl_ftable .tl-rowsof{font-size:0;width:170px;min-width:120px;padding-top:4px}.tl .tl-rowsof>span{font-size:12.5px}.tl .tl-go:hover{background:var(--bg4)}.tl .tl-go:focus-visible{outline:2px solid var(--focus)}' +
+        '.tl .tl-set{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 10px;align-items:start}.main[data-w=m] .tl .tl-set{grid-template-columns:repeat(2,minmax(0,1fr))}.main[data-w=s] .tl .tl-set{grid-template-columns:minmax(0,1fr)}.tl .tl-set .card{padding:8px 12px 10px}.tl .tl-h{font-size:12.5px;line-height:16px;font-weight:700;color:var(--accent);margin:0 0 6px}.tl .fg+.tl-h{margin-top:12px}.tl .tl-set .wts-fold{margin:8px -12px -10px;border-width:1px 0 0;border-radius:0;background:none}' +
+        '.tl .wts-line>.fg-item.tl-long{grid-template-columns:max-content minmax(0,1fr);column-gap:10px}.tl .wts-line>.tl-long>select{grid-column:2;font-size:12px;padding:2px 0 2px 5px}.tl .wts-line>.tl-tick{display:block}.tl .wts-line>.tl-tick>label{display:flex;align-items:flex-start;gap:7px;min-height:24px;padding-top:5px;overflow:visible}.tl .wts-line>.tl-tick input{margin:0;flex:none}.tl .tl-dim :is(input,select){opacity:.6}.tl .tl-dim>label{font-style:italic}.tl .tl-why{font-size:12px;line-height:1.35;color:var(--text2);margin:0 0 5px}.tl .tl-why:empty{display:none}.tl .tl-set input[type=text]{height:26px;padding:2px 7px;font-size:13px;grid-column:2/-1;width:100%;min-width:0;box-sizing:border-box}' +
+        // the programme and its cost
+        '.tl #tc_root{padding:8px 12px}.tl .tc-bar{margin:0 0 8px}.tl .tc-bar>.wts-tabs--sub{flex:0 1 auto;margin-right:8px}.tl .tc-bar>.wts-b{height:28px}.tl #tc_root .fg.wts-line{--wts-n:3;--wts-uw:0px;--wts-fw:150px}.tl #tc_root .wts-line>.fg-item{grid-template-columns:minmax(0,1fr) 150px}.tl #tc_root .wts-line>.fg-item.tl-long{grid-template-columns:max-content minmax(0,1fr);column-gap:10px}.main[data-w=m] .tl #tc_root .fg.wts-line{--wts-n:2}.tl #tc_root .wts-line :is(input,select){height:26px;padding:2px 7px;font-size:13px;grid-column:2;width:100%;min-width:0;box-sizing:border-box}.tl #tc_root .btn-row{margin:8px 0;flex-direction:row;flex-wrap:wrap;gap:6px}.tl #tc_root .btn-row>.wts-b{width:auto;flex:none}' +
+        '.tl .tc-h{font-size:12.5px;color:var(--text2);margin:8px 0 2px}.tl .tc-h b{color:var(--accent)}.main:not([data-w=s]) .tl .tc-slide{max-height:max(200px,calc(var(--wts-room,600px) - 170px));overflow:auto}.tl :is(#tc_steps,#tc_rtab){width:auto}.tl :is(#tc_steps,#tc_rtab) :is(th,td){padding:0 6px 0 0;height:28px;text-transform:none;border:0}.tl :is(#tc_steps,#tc_rtab) :is(input,select){height:26px;padding:2px 6px;font-size:13px;box-sizing:border-box}.tl :is(#tc_steps,#tc_rtab) .btn{height:26px;min-height:0;min-width:26px;padding:0 6px}' +
+        '.tl #tc_res{display:flex;flex-wrap:wrap;gap:0 10px;align-items:flex-start}.main:not([data-w=s]) .tl #tc_res:not(.wts-pane-off){max-height:max(240px,calc(var(--wts-room,600px) - 84px));overflow:auto}.tl #tc_res>.rbox{flex:1 1 430px;min-width:0;box-sizing:border-box;padding:8px 12px}.tl #tc_res>.info-bar{flex:1 1 100%;font-size:12px;line-height:1.4;margin:0!important}.tl #tc_res .rrow{max-width:none;padding:2.5px 0}.tl #tc_res .rrow .rv{font-family:inherit;font-size:12.5px;font-variant-numeric:tabular-nums}.tl #tc_res .chart-wrap{height:auto!important;margin:8px 0 0;padding:6px}.tl #tc_res .chart-wrap>canvas[style]{max-width:none}.tl #tc_res .dtable :is(th,td){text-transform:none;padding:2px 8px 2px 0}' +
+        // boxes over the page
+        // the help panel lies at the right of a dialog, on a narrow screen under it: the dialog makes room, so its buttons can be pressed
+        'body:has(#help_dock.is-over:not(.is-sheet)) .tl .tl-dlg{padding-right:calc(clamp(320px,100vw - 480px,400px) + 16px)}body:has(#help_dock.is-over.is-sheet) .tl .tl-dlg{padding-bottom:64vh}' +
+        '.tl .tl-dlg.is-file :is(.tl-p,textarea,.btn-row:has(#tl_paste_go)),.tl .tl-dlg.is-rest .tl-p{display:none}.tl .tl-dlg .wts-take{width:760px}.tl .tl-dlg textarea{display:block;width:100%;height:120px;box-sizing:border-box;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--bg0);color:var(--text);font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical}.tl .tl-p{font-size:12.5px;line-height:1.45;color:var(--text2);margin:0 0 8px}.tl .tl-order{display:block;font-size:12px;color:var(--text)}.tl .tl-dsay{font-size:12.5px;line-height:1.45;margin:8px 0 0}.tl .tl-dsay:empty{display:none}.tl .tl-dlg .btn-row{margin:8px 0 0}.tl #tl_hist{--wts-fw:150px;--wts-uw:0px}.tl #tl_hist .fg-item{grid-template-columns:minmax(0,1fr) minmax(0,190px)}.tl #tl_hist .fg-item>input{grid-column:2;height:28px;box-sizing:border-box;padding:2px 7px;width:100%;min-width:0;font-size:13px}.main:not([data-w=s]) .tl #tl_hist{grid-template-columns:1fr 1fr}' +
+        // the phone: one reading as a form
+        '.tl .tl-fnav{display:flex;gap:6px;padding:8px}.tl .tl-fnav select{flex:1 1 0;min-width:0;height:36px;padding:0 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);font:inherit;font-size:16px;text-overflow:ellipsis}.tl .tl-fm,.tl .tl-fm tbody{display:block;width:100%}.tl .tl-fm tbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;padding:0 8px 10px;box-sizing:border-box}.tl .tl-fm tr{display:block;min-width:0}.tl .tl-fm tr.tl-w{grid-column:1/-1}.tl .tl-fm :is(th,td){display:block;padding:0;border:0;background:none;text-align:left}.tl .tl-fm th{font-size:12px;line-height:16px;font-weight:500;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+        '.tl .tl-fm .tl-cell{height:36px;padding:0 9px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);font-size:16px}.tl .tl-fm .tl-c{height:24px;font-size:15px;font-weight:600;line-height:24px}.tl .tl-fm .tl-fc{border-top:1px solid var(--border);padding-top:4px}' +
+        '@media (pointer:coarse){.tl .wts-fold-v{white-space:normal;line-height:1.3;font-size:12px}.tl .wts-fold-b,.tl .tl-per .wts-fold-b{height:auto;min-height:36px}.tl .tc-bar>.wts-b,.tl :is(#tc_steps,#tc_rtab) :is(input,select,.btn),.tl #tc_root .wts-line :is(input,select){height:36px}.tl #tc_root :is(input,select){font-size:16px}.tl :is(#tc_steps,#tc_rtab) .btn{min-width:36px}.tl :is(#tc_steps,#tc_rtab) :is(th,td){height:40px}.tl .tl-cell,.tl .tl-grid td{height:36px}.tl .tl-cell,.tl select.tl-cell{font-size:16px;padding:0 3px}.tl .tl-nr label{height:36px;gap:6px}.tl .tl-nr input{width:18px;height:18px}.tl #tl_ptable td{height:36px}.tl .tl-pwrap{max-height:212px}.tl .tl-go{min-width:36px;height:36px}.tl .tl-pages{height:40px}.tl .tl-per .btn-row .btn{height:36px}.tl .tl-set input[type=text],.tl #tl_hist .fg-item>input{height:36px;font-size:16px}.tl .tl-dlg textarea{font-size:16px}.tl .wts-line>.tl-tick>label{min-height:36px;align-items:center;padding:0}.tl .wts-line>.tl-tick input{width:18px;height:18px}}';
+    function _css() { var d = _doc(); if (!d || !d.head || !d.createElement || $('wts_testlog_css')) return; var s = d.createElement('style'); s.id = 'wts_testlog_css'; s.textContent = CSS; d.head.appendChild(s); }
+
+    function _fg(id, label, val, extra, short) { return '<div class="fg-item"><label for="' + id + '"' + (short ? ' data-short="' + short + '"' : '') + '>' + label + '</label><input type="number" step="any" id="' + id + '" value="' + (val == null ? '' : val) + '"' + (extra || '') + '></div>'; }
+    function _sel(id, label, opts, val, long) {
+        return '<div class="fg-item' + (long === false ? '' : ' tl-long') + '"><label for="' + id + '">' + label + '</label><select id="' + id + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === val ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>';
+    }
+    function _foldHtml(title, html) { return '<section class="wts-fold"><button type="button" class="wts-fold-b"><span class="wts-fold-t">' + title + '</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' + html + '</div></section>'; }
+    // the report goes on printing the fields under their two headings, in the order they had until 6.5 (docs/UI-PLAN.md 3.15)
+    var OILS = ['tl_mf', 'tl_shrink', 'tl_api', 'tl_thyd', 'tl_tline', 'tl_gross'], ORIF = ['tl_D', 'tl_d', 'tl_mu', 'tl_k', 'tl_pc'], T1 = '① Set-up', T2 = 'Tolerances and clean-up criteria (your criteria — not a standard)';
+    (G.WTS_rpOrder = G.WTS_rpOrder || {}).testlog = [
+        { title: T1, ids: ['tl_oilmode'].concat(OILS, ['tl_gasmode', 'tl_D', 'tl_d', 'tl_sg', 'tl_co2', 'tl_h2s', 'tl_n2', 'tl_patm', 'tl_mu', 'tl_k', 'tl_pc', 'tl_sand_id', 'tl_watmode']) },
+        { title: T2, ids: ['tl_win', 'tl_tol', 'tl_gap', 'tl_frozen', 'tl_dual', 'tl_clockmin', 'tl_mass', 'tl_cleanup', 'tl_c_rows', 'tl_c_bsw', 'tl_c_sand', 'tl_c_cl', 'tl_c_load', 'tl_c_loadbbl', 'tl_c_whp'] }];
+    // [name, lowest, highest, unit word, { above, blank }]: the limits of the engines behind the sheet (orifice, meter, checks)
+    var P = Infinity, RULES = { tl_mf: ['Meter factor', 0.5, 1.5, '', {}], tl_shrink: ['Shrinkage factor', 0, P, '', { above: true }], tl_api: ['Oil gravity', 0, P, '°API', { above: true, blank: true }], tl_thyd: ['Hydrometer temperature', -60, 500, '', {}], tl_tline: ['Oil line temperature', -60, 500, '', {}],
+        tl_D: ['Meter run ID', 0, P, '', { above: true }], tl_d: ['Orifice bore', 0, P, '', { above: true }], tl_sg: ['Gas gravity', 0, P, '', { above: true }], tl_co2: ['CO2', 0, 100, 'mol %', {}], tl_h2s: ['H2S', 0, 100, 'mol %', {}], tl_n2: ['N2', 0, 100, 'mol %', {}],
+        tl_patm: ['Local atmospheric pressure', 4, 16, '', { blank: true }], tl_mu: ['Gas viscosity', 0, 1, 'cP', { above: true, blank: true }], tl_k: ['Isentropic exponent k', 1, 2, '', { above: true, blank: true }], tl_sand_id: ['Flowline ID', 0, P, '', { above: true, blank: true }],
+        tl_win: ['Stability window', 2, P, 'rows', {}], tl_tol: ['Stability tolerance', 0, P, '%', { above: true }], tl_gap: ['Largest time gap', 0, P, 'h', { above: true }], tl_frozen: ['Frozen value', 3, P, 'rows', {}], tl_dual: ['Largest difference of the two gauges', 0, P, '', {}], tl_clockmin: ['Clock against elapsed time', 0, P, 'min', {}],
+        tl_mass: ['Water balance tolerance', 0, P, '%', {}], tl_c_rows: ['Rows of the criteria', 1, P, 'rows', {}], tl_c_bsw: ['BS&W', 0, 100, '%', { blank: true }], tl_c_sand: ['Sand', 0, P, 'lb/1000 bbl', { blank: true }], tl_c_load: ['Load fluid recovered', 0, P, '%', { blank: true }], tl_c_loadbbl: ['Load fluid pumped', 0, P, '', { blank: true }], tl_c_whp: ['WHP steady within', 0, P, '%', { blank: true }] };
+
+    function _setHtml() {
+        var pane = ' data-wts-pane="setup"';
+        return '<div class="tl-set"' + pane + '>' +
+            '<div class="card" data-help="setup"><div class="card-title wts-vh">' + T1 + '</div><div class="tl-h">Oil and water</div><div class="fg wts-line">' +
+            _sel('tl_oilmode', 'Oil reading', [['meter', 'Meter readings (cumulative, ' + _ulab('volumeReading', 'bbl') + ')'], ['rate', 'Rate (' + _ulab('liquidRate', 'STB/d') + ')']], 'meter') + '</div><div class="tl-why" id="tl_why_oil"></div><div class="fg wts-line">' +
+            _fg('tl_mf', 'Meter factor', 1, ' min="0.5" max="1.5"') + _fg('tl_shrink', 'Shrinkage factor', 1) + _fg('tl_api', 'Oil gravity (observed, °API)', '', ' placeholder="no CTL" title="Empty: no temperature correction of the oil volume"') +
             _fg('tl_thyd', 'Hydrometer temperature (°F)', 60) + _fg('tl_tline', 'Oil line / meter temperature (°F)', 60) +
-            '<div class="fg-item"><label for="tl_gross"><input type="checkbox" id="tl_gross"> Oil meter reads gross liquid (two-phase separator: BS&amp;W gives the water)</label></div>' +
-            _sel('tl_gasmode', 'Gas reading', [['orifice', 'Orifice (hw, static, T)'], ['rate', 'Rate (' + _ulab('gasRateSmall', 'Mscf/d') + ')']], 'orifice') +
+            '<div class="fg-item tl-tick"><label for="tl_gross"><input type="checkbox" id="tl_gross"> Oil meter reads gross liquid (two-phase separator: BS&amp;W gives the water)</label></div>' +
+            _sel('tl_watmode', 'Water reading', [['bsw', 'From the BS&W of a liquid meter'], ['meter', 'Water meter readings (' + _ulab('volumeReading', 'bbl') + ')'], ['rate', 'Water rate (' + _ulab('liquidRate', 'bbl/d') + ')']], 'bsw') + '</div></div>' +
+            '<div class="card" data-help="setup"><div class="card-title wts-vh">' + T1 + '</div><div class="tl-h">Gas</div><div class="fg wts-line">' +
+            _sel('tl_gasmode', 'Gas reading', [['orifice', 'Orifice (hw, static, T)'], ['rate', 'Rate (' + _ulab('gasRateSmall', 'Mscf/d') + ')']], 'orifice') + '</div><div class="tl-why" id="tl_why_gas"></div><div class="fg wts-line">' +
             _fg('tl_D', 'Meter run ID (in)', 4.026) + _fg('tl_d', 'Orifice bore (in)', 2) + _fg('tl_sg', 'Gas gravity (air = 1, real)', 0.65) +
             _fg('tl_co2', 'CO2 (mol %)', 0) + _fg('tl_h2s', 'H2S (mol %)', 0) + _fg('tl_n2', 'N2 (mol %)', 0) +
-            _fg('tl_patm', 'Local atmospheric pressure (psia; blank = site setting, else 14.696)', '') + _fg('tl_mu', 'Gas viscosity (cP; blank = 0.012)', '') + _fg('tl_k', 'Isentropic exponent k (blank = 1.3)', '') +
-            _sel('tl_pc', 'Pseudo-criticals', [['standing', 'Standing (AGA-3 page default)'], ['sutton', 'Sutton']], 'standing') +
-            _fg('tl_sand_id', 'Flowline ID for the sand erosion check (in; blank = no check)', '') +
-            _sel('tl_watmode', 'Water reading', [['bsw', 'From the BS&W of a liquid meter'], ['meter', 'Water meter readings (' + _ulab('volumeReading', 'bbl') + ')'], ['rate', 'Water rate (' + _ulab('liquidRate', 'bbl/d') + ')']], 'bsw') +
-            '</div></div>';
-        h += '<div class="card"><div class="card-title">Tolerances and clean-up criteria (your criteria — not a standard)</div><div class="fg">' +
-            _fg('tl_win', 'Stability window (rated rows)', 3, ' min="2"') + _fg('tl_tol', 'Stability tolerance (± %)', 5) + _fg('tl_gap', 'Largest time gap (h)', 2) +
-            _fg('tl_frozen', 'Frozen value: identical rows', 4, ' min="3"') + _fg('tl_dual', 'Dual WHP gauges: largest difference (psi)', 5) + _fg('tl_clockmin', 'Clock vs elapsed time (min)', 10) +
-            _fg('tl_mass', 'Water balance tolerance (%)', 5) +
-            '<div class="fg-item"><label for="tl_cleanup">Clean-up periods (ids, e.g. P1)</label><input type="text" id="tl_cleanup" value=""></div>' +
+            _fg('tl_patm', 'Local atmospheric pressure (psia; blank = site setting, else 14.696)', '', ' placeholder="site" title="Empty: the site setting of the Units menu, else 14.696 psia"', 'Local atmospheric pressure') +
+            _fg('tl_sand_id', 'Flowline ID for the sand erosion check (in; blank = no check)', '', ' placeholder="no check"', 'Flowline ID, sand erosion check') + '</div>' +
+            _foldHtml('Viscosity, k, pseudo-criticals', '<div class="fg wts-line">' + _fg('tl_mu', 'Gas viscosity (cP; blank = 0.012)', '', ' placeholder="0.012"', 'Gas viscosity (cP)') + _fg('tl_k', 'Isentropic exponent k (blank = 1.3)', '', ' placeholder="1.3"', 'Isentropic exponent k') +
+                _sel('tl_pc', 'Pseudo-criticals', [['standing', 'Standing (AGA-3 page default)'], ['sutton', 'Sutton']], 'standing') + '</div>') + '</div>' +
+            '<div class="card" data-help="setup"><div class="card-title wts-vh">' + T2 + '</div><div class="tl-h">When is a period stable</div><div class="fg wts-line">' +
+            _fg('tl_win', 'Stability window (rated rows)', 3, ' min="2"') + _fg('tl_tol', 'Stability tolerance (± %)', 5) + '</div>' +
+            '<div class="tl-h">Clean-up criteria (yours, not a standard)</div><div class="fg wts-line"><div class="fg-item"><label for="tl_cleanup">Clean-up periods (ids, e.g. P1)</label><input type="text" id="tl_cleanup" value=""></div>' +
             _fg('tl_c_rows', 'Criteria hold on the last n rows', 3) + _fg('tl_c_bsw', 'BS&amp;W at most (%)', '') + _fg('tl_c_sand', 'Sand at most (lb/1000 bbl)', '') +
             _sel('tl_c_cl', 'Chlorides', [['', '—'], ['falling', 'Falling'], ['flat', 'Flat (within 5 %)']], '') +
-            _fg('tl_c_load', 'Load fluid recovered at least (%)', '') + _fg('tl_c_loadbbl', 'Load fluid pumped (bbl)', '') + _fg('tl_c_whp', 'WHP steady within (± %)', '') +
-            '</div></div>';
-        h += '<div class="card"><div class="card-title">② Readings <span id="tl_count" style="font-weight:400;opacity:.75"></span></div>' +
-            '<div class="rp-skip" data-rp-nosnap data-no-persist>' +
-            '<div class="btn-row" style="flex-wrap:wrap"><button type="button" class="btn btn-secondary" id="tl_add">Add row</button><button type="button" class="btn btn-secondary" id="tl_ins">Insert above selected</button>' +
-            '<button type="button" class="btn btn-secondary" id="tl_del">Delete selected</button><button type="button" class="btn btn-secondary" id="tl_import">Import…</button>' +
-            '<button type="button" class="btn btn-secondary" id="tl_csv">Export CSV</button><button type="button" class="btn btn-secondary" id="tl_clear">Clear sheet</button></div>' +
-            '<div id="tl_gridhost"></div>' +
-            '<details style="margin-top:8px"><summary>Paste rows from a spreadsheet</summary><textarea id="tl_paste" rows="4" style="width:100%" aria-label="Rows to paste (columns in the grid order, or with headings and units; tab / semicolon / comma separated)"></textarea>' +
-            '<div class="btn-row"><button type="button" class="btn btn-secondary" id="tl_paste_go">Append pasted rows</button></div></details><div id="tl_pv"></div>' +
-            '<details style="margin-top:8px"><summary>Fill from historian (Live Data)</summary><div class="fg" id="tl_hist">' +
+            _fg('tl_c_load', 'Load fluid recovered at least (%)', '') + _fg('tl_c_loadbbl', 'Load fluid pumped (bbl)', '') + _fg('tl_c_whp', 'WHP steady within (± %)', '') + '</div>' +
+            _foldHtml('Limits of the data checks', '<div class="fg wts-line">' + _fg('tl_gap', 'Largest time gap (h)', 2) + _fg('tl_frozen', 'Frozen value: identical rows', 4, ' min="3"') + _fg('tl_dual', 'Dual WHP gauges: largest difference (psi)', 5) + _fg('tl_clockmin', 'Clock vs elapsed time (min)', 10) +
+                _fg('tl_mass', 'Water balance tolerance (%)', 5) + '</div>') + '</div></div>';
+    }
+    function _box(id, label, l, more, help) { return '<span class="wts-m"' + (more || '') + '><button type="button" class="wts-b' + (/_more$/.test(id) ? ' wts-more' : '') + '" id="' + id + '">' + label + ' ▾</button><div class="wts-p' + (l ? ' wts-p--l' : '') + '"' + (help ? ' data-help="' + help + '"' : '') + '></div></span>'; }
+    function render(body) {
+        if (!body) return; _css();
+        var h = '<div id="tl_root" class="tl" data-help="setup"><div class="wts-top"><div class="wts-bar">' + _box(ID + '_imp', 'Import', true, '', 'import') + _box(ID + '_col', 'Columns', true, ' data-more', 'readings') + '<span class="wts-sp"></span>' + _box(ID + '_send', 'Send to', false, ' data-more="rare"', 'handoff') + _box(ID + '_more', 'More', false, ' data-end', 'readings') +
+            '<button type="button" class="wts-b wts-b--main" id="tl_add" title="A new row: the time goes on by the last step, the choke stays (Ctrl+Enter)">+ Reading</button></div><div class="wts-ans rp-skip" id="tl_ans" data-help="readings"></div></div><div class="wts-body">' + _setHtml() +
+            '<div class="card tl-card" data-wts-pane="readings" data-help="readings"><div class="card-title wts-vh">② Readings</div><div class="rp-skip" data-rp-nosnap data-no-persist data-entry><div id="tl_gridhost"></div></div></div>' +
+            '<div id="tl_res" aria-live="off"></div><div class="wts-status rp-skip" id="tl_status" data-wts-pane="readings"><span id="tl_count"></span><span class="tl-tip">Enter: next reading of the row · Ctrl+Enter: new row · ↑ ↓: same column · another unit can be typed</span></div></div>';
+        h += _dlgHtml('paste', 'Paste a table', '<p class="tl-p">Copy the rows in the spreadsheet and paste them here. With a line of headings and their units, such as Time (h) and WHP (barg), the columns may stand in any order. Rows without headings are read in this order: <b class="tl-order" id="tl_order"></b></p>' +
+            '<textarea id="tl_paste" rows="4" spellcheck="false" aria-label="Rows to paste (columns in the grid order, or with headings and units; tab / semicolon / comma separated)"></textarea>' +
+            '<div class="btn-row"><button type="button" class="wts-b wts-b--main" id="tl_paste_go">Read the table</button></div><div id="tl_pv"></div>');
+        h += _dlgHtml('hist', 'Rows from the historian', '<p class="tl-p">One row per step from the tags the historian has recorded. Pressures, temperatures and rates are means over the step, meters and the choke the last reading at the row time.</p><div class="fg wts-line" id="tl_hist">' +
             '<div class="fg-item"><label for="tl_h_from">From</label><input type="datetime-local" id="tl_h_from"></div><div class="fg-item"><label for="tl_h_to">To</label><input type="datetime-local" id="tl_h_to"></div>' +
             '<div class="fg-item"><label for="tl_h_step">Row every (min)</label><input type="text" inputmode="decimal" id="tl_h_step" value="60"></div>' +
-            HCH.map(function (c) { return '<div class="fg-item" data-hist="' + c.k + '"><label for="' + c.id + '">' + c.l + ' tag</label><input type="text" id="' + c.id + '"></div>'; }).join('') +
-            '</div><div class="btn-row"><button type="button" class="btn btn-secondary" id="tl_h_go">Fill rows</button></div></details>' +
-            '<div id="tl_msg" class="info-bar" style="margin-top:8px;display:none"></div></div></div>';
-        h += '<div id="tl_res"></div>';
-        h += '<div class="card rp-skip" data-rp-nosnap><div class="card-title">⑥ Hand-offs</div><div class="btn-row" style="flex-wrap:wrap">' +
-            '<button type="button" class="btn btn-primary" id="tl_toprism">Send periods to PRiSM</button><button type="button" class="btn btn-secondary" id="tl_togd">Copy to Gas Deliverability</button>' +
-            '<button type="button" class="btn btn-secondary" id="tl_towp">Copy to Well Performance tests</button></div><div id="tl_hand" class="info-bar" style="margin-top:8px;display:none"></div></div>';
-        h += '</div>';
+            HCH.map(function (c) { return '<div class="fg-item" data-hist="' + c.k + '"><label for="' + c.id + '">' + c.l + ' tag</label><input type="text" id="' + c.id + '" autocomplete="off"></div>'; }).join('') +
+            '</div><div class="btn-row"><button type="button" class="wts-b wts-b--main" id="tl_h_go">Fill rows</button></div>');
+        // the buttons of the page until 6.5: out of sight, a script or a recipe can still press them; the last message and the last hand-over as text
+        h += '<div class="rp-skip wts-pane-off" data-rp-nosnap data-no-persist inert aria-hidden="true">' + [['tl_ins', 'Insert above selected'], ['tl_del', 'Delete selected'], ['tl_import', 'Import…'], ['tl_csv', 'Export CSV'], ['tl_clear', 'Clear sheet'], ['tl_toprism', 'Send periods to PRiSM'], ['tl_togd', 'Copy to Gas Deliverability'], ['tl_towp', 'Copy to Well Performance tests']].map(function (b) { return '<button type="button" id="' + b[0] + '">' + b[1] + '</button>'; }).join('') +
+            '<div id="tl_msg"></div><div id="tl_hand"></div></div></div>';
         body.innerHTML = h;
         var U = _U();
         if (U && typeof U.tagInput === 'function') {
             [['tl_thyd', 'temperature'], ['tl_tline', 'temperature'], ['tl_D', 'lengthSmall'], ['tl_d', 'lengthSmall'], ['tl_patm', 'pressureA'], ['tl_sand_id', 'lengthSmall'], ['tl_dual', 'pressure'], ['tl_c_loadbbl', 'volume']].forEach(function (x) { try { U.tagInput(x[0], x[1]); } catch (e) { /* ignore */ } });
         }
-        ST.rows = _rowsLoad(); ST.page = Math.max(0, Math.ceil(ST.rows.length / VIEW) - 1); ST.msg = ''; ST.pv = null; ST.histAsk = null; ST.ckUndo = null;
+        ST.rows = _rowsLoad(); ST.view = _viewLoad(); ST.seen = {}; ST.page = Math.max(0, Math.ceil(ST.rows.length / VIEW) - 1); ST.msg = ''; ST.pv = null; ST.histAsk = null; ST.ckUndo = null; ST.fresh = []; ST.typed = []; ST.edit = null; ST.at = null; ST.cur = null; ST.pick = null; ST.seenP = null; ST.dlg = null; ST.panes = null; ST.full = false; ST.sc = 1e9;
         var root = $('tl_root');
         if (root && typeof root.addEventListener === 'function') {
-            root.addEventListener('input', _onCell);
+            root.addEventListener('change', _onEmpty, true);
+            root.addEventListener('change', _onRule);
+            if (G.WTS_perfkit && G.WTS_perfkit.entry) G.WTS_perfkit.entry(root, {}, function () {});
             root.addEventListener('change', _onChange);
+            root.addEventListener('pointerdown', _onDown);
             root.addEventListener('click', _onClick);
             root.addEventListener('paste', _onPaste);
+            root.addEventListener('focusin', _onFocus);
+            root.addEventListener('focusout', _onBlur);
+            root.addEventListener('keydown', _onKey);
         }
+        _dlgWire($('tl_dlg_paste')); _dlgWire($('tl_dlg_hist'));
         G.calcTestLog();
-        _histBoxes();
+        _histBoxes(); _gates();
         _mountExt(root);
+        _frame(root);
     }
-    // 5.5 (L1): step ⑦ and later steps from G.WTS_testlog_ext = [{id, order, render(el), status?()}] — each gets its own
-    // <div data-tl-ext="<id>"> after ⑥ inside #tl_root (ascending order); a throwing extension is logged and the rest still mount.
+    // a value of the set-up that cannot be: the one before comes back and the reason stands at the field (the limits stand in the stored unit)
+    function _onRule(ev) {
+        var t = ev.target, r = t && RULES[t.id], K = G.WTS_pageKit, w; if (!r || t.type !== 'number' || !K || !G.WTS_ui || !(ev.isTrusted || (ev.detail && ev.detail.user))) return;
+        w = K._why(t, r); if (w) { ev.stopImmediatePropagation(); G.WTS_ui.refuse(t, w); }
+    }
+    function _frame(root) {
+        var k = G.WTS_ui; if (!root || !k || typeof G.WTS_panes !== 'function' || !root.querySelector || !root.querySelector('.wts-bar')) return;
+        ST.panes = G.WTS_panes(root, { key: 'testlog', host: root.querySelector('.wts-bar'), label: 'Test Data Sheet views', first: ST.rows.length ? 'readings' : 'setup', remember: false, tabs: [
+            { id: 'setup', label: 'Set-up', title: 'How oil, gas and water are read, when a period is stable, clean-up criteria', help: 'setup' }, { id: 'readings', label: 'Readings', title: 'The sheet and the flow periods', help: 'readings' },
+            { id: 'checks', label: 'Checks', title: 'What the data checks and the clean-up criteria say', help: 'checks' }, { id: 'cost', label: 'Programme & cost', title: 'Time and cost of the test programme', help: 'cost' }],
+            onOpen: function (id) { if (id === 'readings') { if (!!ST.form !== _form()) _renderGrid(); else _fit(); if (!ST.shown) { ST.shown = true; _toEnd(); } _seeP(true); } } });
+        ST.shown = false; var c = G.WTS_state && G.WTS_state.testlog; if (c) _marksOf(c);
+        Array.prototype.slice.call(root.querySelectorAll('.tl-set .wts-fold')).forEach(function (s, i) { var ids = Array.prototype.slice.call(s.querySelectorAll('input,select')).map(function (e) { return e.id; }); k.fold(s, { key: 'testlog_' + (i ? 'checks' : 'gas'), ids: ids }); });
+        var M = function (id, rows) { var b = $(ID + '_' + id); if (b && k.menu) k.menu(b, b.nextElementSibling, { rows: rows }); };
+        M('imp', _importRows); M('col', _columnRows); M('send', _sendRows); M('more', _moreRows);
+        if (G.WTS_perfkit && G.WTS_perfkit.live) G.WTS_perfkit.live(root, function () { if (!!ST.form !== _form()) _renderGrid(); else _fit(); });
+        k.layout(); _fit(); if (ST.panes.id() === 'readings') { ST.shown = true; _toEnd(); _seeP(true); }
+    }
+    function _importRows() {
+        return [{ label: 'From a file…', hint: '.csv, .txt', run: _import }, { label: 'Paste a table…', hint: 'from a spreadsheet', run: function () { _dlgOpen('paste'); } }, { label: 'Historian tags…', hint: 'Live Data', why: G.WTS_historian && typeof G.WTS_historian.query === 'function' ? null : 'The historian is not available', run: function () { _dlgOpen('hist'); } }];
+    }
+    function _columnRows() {
+        var V = _view(), cust = V.on.length || V.off.length, done = function () { ST.seen = {}; _rowsSave(_real()); _renderGrid(); };
+        return [{ head: 'Sets' }].concat(Object.keys(SETS).map(function (s) { var x = SETS[s]; return { label: x[0], checked: V.set === s, stay: true, view: true, hint: x[1].length ? '+ ' + x[1].map(function (k) { return (_colOf(k) || { l: k }).l; }).join(', ') : 'the readings of the set-up', run: function () { ST.view = { set: s, on: [], off: [] }; done(); } }; }),
+            [{ sep: true }, { head: 'Columns' + (cust ? ' (changed by hand)' : '') }], _cols(ST.setup).filter(function (c) { return c.k !== 't'; }).map(function (c) {
+                return { label: _colName(c), checked: _isOn(c), stay: true, view: true, hint: !_isOn(c) && _hasVal(c.k) ? 'has values' : '', run: function () { var k = c.k, on = _isOn(c); V = _view(); V.on = V.on.filter(function (q) { return q !== k; }); V.off = V.off.filter(function (q) { return q !== k; }); (on ? V.off : V.on).push(k); delete ST.seen[k]; done(); } };
+            }));
+    }
+    function _moreRows() {
+        var t = _selected(true), s = _selected(), num = _numbers(), n = s.length, nm = n === 1 ? (num[s[0]] === null ? 'the new row' : 'row ' + num[s[0]]) : '', no = n ? null : 'Tick a row or go into one first';
+        return [{ label: 'Insert a row above' + (nm ? ' ' + nm : ''), why: no, run: _insert }, { label: 'Delete ' + (t.length > 1 ? t.length + ' ticked rows' : nm || 'a row'), why: no, run: function () { _rm(s); } }, { sep: true },
+            { label: 'Readings as .csv', hint: 'all columns', why: _real().length ? null : 'No readings yet', run: _exportCsv }, { label: 'Clear the sheet', why: ST.rows.length ? null : 'No readings yet', run: _clear }].concat(_clrGet().reverse().map(function (e, i, a) { return { label: 'Bring back the cleared sheet', hint: _many(e.rows.length) + (a.length > 1 ? ', ' + e.at : ''), run: function () { _back(e.id); } }; }));
+    }
+    // Send to ▾: the values go over, the other page opens where they arrive, and the message with its Undo stands there
+    function _sendRows() {
+        var T = G.WTS_testlog, R = _real(), none = !R.length ? 'No readings yet' : null, ask = function (f) { if (none) return none; try { var r = T[f](null, {}); return r.ok ? null : (r.errors || ['Nothing to send'])[0].replace(/\.$/, ''); } catch (e) { return 'Nothing to send'; } };
+        var warn = function (r) { var w = (r.warnings || []); return w.length ? ' ⚠ ' + w.join(' ⚠ ') : ''; }, nav = function (p) { return typeof G.WTS_nav === 'function' ? (G.WTS_nav(p), true) : false; }, done = function (s, o) { if (G.WTS_ui) G.WTS_ui.done(s, o); };
+        return [{ label: 'PRiSM', hint: 'periods as events, rate history', why: ask('toPrism'), run: function () {
+            var r = T.sendToPrism(null, {}); if (!r.ok) return _note((r.errors || ['Nothing to send.'])[0]); if (nav('prism') && typeof G.PRiSM_showView === 'function') G.PRiSM_showView(1, 'gauges');
+            done(r.events.length + ' event' + (r.events.length === 1 ? '' : 's') + ' from the Test Data Sheet (' + r.fluid + ' rates)' + (r.seed && r.seed.ok ? ', rate history filled from them' : '') + '. t = 0 of the sheet is t = 0 of the data set.' + warn(r));
+        } }, { label: 'Gas Deliverability', hint: 'periods as test points', why: ask('toGasdeliv'), run: function () {
+            nav('gasdeliv'); var F = G.WTS_takeFrom, x = F && F.menu ? F.menu('gasdeliv').filter(function (q) { return q.label === 'Test Data Sheet'; })[0] : null; if (x && x.run) x.run(); else done('Take the test points there with Take from, Test Data Sheet');
+        } }, { label: 'Nodal Analysis', hint: 'periods as production tests', why: ask('toWpTests'), run: function () {
+            var M = G.WTS_wp_model, r = T.toWpTests(null, {}); if (!M || !M.read || !M.write || !r.ok) return _note('Nodal Analysis is not available.');
+            var was = JSON.parse(JSON.stringify(M.read().tests || [])), w = M.write({ tests: JSON.parse(JSON.stringify(was.filter(function (x) { return !r.rows.some(function (y) { return y.id === x.id; }); }).concat(r.rows).slice(0, 50))) }); if (!w || !w.ok) return _note((w && w.errors && w.errors[0]) || 'The tests were not taken over.');
+            var go = function () { if (nav('wellperf') && G.WTS_wellperf_page && G.WTS_wellperf_page.goStep) G.WTS_wellperf_page.goStep(6); }; go();
+            done(r.rows.length + ' production test' + (r.rows.length === 1 ? '' : 's') + ' from the Test Data Sheet; a test of the same name is replaced.' + warn(r), { undo: function () { M.write({ tests: was }); go(); done('The tests are as before.'); } });
+        } }];
+    }
+    // fields that count for nothing in the chosen reading are pale and say why; they can still be edited
+    function _gates() {
+        var S = ST.setup || {}, dim = function (ids, on, box, why) { ids.forEach(function (id) { var e = $(id), f = e && e.closest ? e.closest('.fg-item') : null; if (f && f.classList) { f.classList.toggle('tl-dim', on); if (on) f.title = why; else f.removeAttribute('title'); } }); var b = $(box); if (b) b.textContent = on ? why : ''; };
+        dim(OILS, !!(S.oil && S.oil.mode === 'rate'), 'tl_why_oil', 'The oil rate is taken as typed: the pale fields count for meter readings only.'); dim(ORIF, !!(S.gas && S.gas.mode === 'rate'), 'tl_why_gas', 'The gas rate is taken as typed: the pale fields count for an orifice only.');
+    }
+    // 5.5 (L1): further cards from G.WTS_testlog_ext = [{id, order, render(el), status?()}] — each gets its own <div data-tl-ext="<id>"> in the
+    // tab "Programme & cost" (ascending order); a throwing extension is logged and the rest still mount.
     G.WTS_testlog_ext = Array.isArray(G.WTS_testlog_ext) ? G.WTS_testlog_ext : [];
     function _mountExt(root) {
-        var d = _doc(); if (!root || !d || typeof d.createElement !== 'function') return;
+        var d = _doc(), host = root && root.querySelector ? root.querySelector('.wts-body') : null; if (!root || !d || typeof d.createElement !== 'function') return;
         G.WTS_testlog_ext.filter(function (x) { return x && typeof x.render === 'function'; }).slice().sort(function (a, b) { return (+a.order || 0) - (+b.order || 0); }).forEach(function (x) {
-            var el = d.createElement('div'); el.setAttribute('data-tl-ext', String(x.id || '')); root.appendChild(el);
+            var el = d.createElement('div'); el.setAttribute('data-tl-ext', String(x.id || '')); el.setAttribute('data-wts-pane', 'cost'); el.setAttribute('data-help', 'cost'); (host || root).appendChild(el);
             try { x.render(el); } catch (e) { if (typeof console !== 'undefined') console.error('[testlog] extension ' + String(x.id) + ' failed', e); }
         });
     }
 
-    function _onCell(ev) {
-        var t = ev && ev.target;
-        if (!t || !t.classList || !t.classList.contains('tl-cell')) return;
-        var i = +t.getAttribute('data-r'), k = t.getAttribute('data-k'), cat = t.getAttribute('data-cat');
-        var r = ST.rows[i]; if (!r) return;
-        if (t.tagName === 'SELECT' || t.type === 'text' && !t.hasAttribute('inputmode')) { _set(r, k, t.value === '' ? null : String(t.value).slice(0, k === 'remark' ? 300 : 40)); return; }
-        var v = _parse(t.value);
-        if (v === null) _set(r, k, null);
-        else if (_fin(v)) _set(r, k, _fromDisp(v, cat));
-        else t.setAttribute('aria-invalid', 'true');
-        if (_fin(v) || v === null) t.removeAttribute('aria-invalid');
+    // ── answers over every tab: the period that is picked (a press on its row), else the last flow period ──
+    function _period() { var P0 = (G.WTS_state && G.WTS_state.testlog && G.WTS_state.testlog.periods) || []; return P0.filter(function (p) { return p.id === ST.pick; })[0] || P0.filter(function (p) { return p.kind !== 'shutin'; }).pop() || P0[P0.length - 1] || null; }
+    // the periods slide in their own box: the row that is marked is brought into it, once for every change
+    function _seeP(always) {
+        var p = _period(), w = $('tl_res') && $('tl_res').querySelector ? $('tl_res').querySelector('.tl-pwrap') : null; if (!p || !w || !w.offsetHeight || (!always && ST.seenP === p.id)) return; ST.seenP = p.id;
+        var tr = w.querySelector('tr[aria-current]'); if (tr && (tr.offsetTop < w.scrollTop + 22 || tr.offsetTop + tr.offsetHeight > w.scrollTop + w.clientHeight)) w.scrollTop = Math.max(0, tr.offsetTop + tr.offsetHeight - w.clientHeight);
     }
+    function _pick(id) { ST.pick = id; _answers(); _marks(); _seeP(); var d = _doc(), e = d.querySelector('#tl_ptable tr[data-p="' + String(id).replace(/"/g, '') + '"]'); if (e && e.focus && d.activeElement !== e) e.focus({ preventScroll: true }); var p = _period(), i = p && p.rows && p.rows.length ? _numbers().indexOf(p.rows[0] + 1) : -1; if (i >= 0) _see(i); }
+    function _see(i) { if (ST.form) { ST.cur = i; _renderGrid(); return; } if (Math.floor(i / VIEW) !== ST.page) { ST.page = Math.floor(i / VIEW); _renderGrid(); } var d = _doc(), tr = d.querySelector('#tl_grid tr[data-r="' + i + '"]'), w = tr && tr.closest ? tr.closest('.tl-gridwrap') : null; if (w && (tr.offsetTop < w.scrollTop + 40 || tr.offsetTop + tr.offsetHeight > w.scrollTop + w.clientHeight)) { w.scrollTop = Math.max(0, tr.offsetTop - 44); ST.sc = w.scrollTop; } }
+    function _goRow(n) { if (ST.panes) ST.panes.open('readings'); var i = _numbers().indexOf(n); if (i < 0) return; _see(i); _focusCell(i, 't'); }      // n: the number as the checks count it
+    function _answers() {
+        var a = $('tl_ans'), k = G.WTS_ui, p = _period(), c = ST.last; if (!a || !k || !k.answers) return; if (!p || !c) { k.answers(a, []); return; }
+        var ck = []; (p.rows || []).forEach(function (i) { var v = c.rows[i] && c.rows[i].choke_64; if (_fin(v) && ck.indexOf(v) === -1) ck.push(v); }); var s = p.stability || {}, open = { ok: 'readings', warn: 'readings' };
+        var L = [{ label: 'Period ' + p.id + ({ cleanup: ', clean-up', shutin: ', shut-in' }[p.kind] || ''), value: ck.length ? ck.map(_num).join(', ') + ' /64 in' : _fmt(p.t0, 1) + '–' + _fmt(p.t1, 1) + ' h', open: 'readings', title: 'Period ' + p.id + ', ' + _fmt(p.t0, 2) + ' to ' + _fmt(p.t1, 2) + ' h. A press on another row of the periods shows that one here' },
+            { label: 'Oil', value: _uf(p.rates.oil_stbd, 'liquidRate', 1, 'STB/d'), open: 'readings' }, { label: 'Gas', value: _uf(p.rates.gas_mscfd, 'gasRateSmall', 1, 'Mscf/d'), open: 'readings' }, { label: 'Water', value: _uf(p.rates.water_bwpd, 'liquidRate', 1, 'bbl/d'), open: 'readings' },
+            { label: 'GOR', value: _uf(p.gor_scf_stb, 'gor', 0, 'scf/STB'), open: 'readings' }, { label: 'Cum ' + _ulab('volume', 'bbl') + ' · ' + _ulab('gasVolume', 'MMscf'), value: _cmp(p.cum.oil_stb, 'volume', 1) + ' · ' + (_fin(p.cum.gas_mscf) ? _cmp(p.cum.gas_mscf / 1000, 'gasVolume', 3) : '—'), open: 'readings', title: 'Oil and gas of this period' },
+            { label: 'Stable', value: p.kind === 'shutin' ? 'shut in' : p.stable === null ? 'too few rows' : p.stable ? 'yes, ±' + _fmt(s.worst_pct, 1) + ' %' : (s.channel ? s.channel + ' ' : '') + _fmt(s.worst_pct, 1) + ' %', st: p.stable === true ? 'ok' : p.stable === false ? 'warn' : null, open: open.warn, title: 'Largest distance of the last rated rows from their mean; the limit stands in Set-up' }];
+        k.answers(a, L, function (id) { if (ST.panes) ST.panes.open(id); });
+    }
+    function _marksOf(s) {
+        var p = ST.panes; if (!p || !p.badge) return; var c = ST.last || {}, n = (s.findings || []).filter(function (f) { return f.severity === 'warn'; }).length + (c.warnings || []).length + (c.errors || []).length + (s.cleanup && s.cleanup.items.length && s.cleanup.advisory !== 'complete' ? 1 : 0);
+        p.badge('checks', n || null); p.mark('checks', n ? 'warn' : null, n ? n + ' to look at' : '');
+    }
+
+    // ── typing in the sheet (6.6) ─────────────────────────────────────
+    // A value counts when it is finished: Enter, Tab, an arrow key, leaving the cell. Enter goes to the next reading of the same row, after the last one to "+ Reading";
+    // ↑ ↓ stay in the column; Tab goes cell by cell; Esc gives the old value back; Ctrl+Enter begins a new reading. What cannot be is refused in words and the cell keeps
+    // the focus. Limits: those of the check "Value out of range" of the engine; readings of a meter, a rate or a content are never below zero.
+    function _limits(c) {
+        if (/^(whp|whp2|csg|dsc|sep)_psig$|^gas\.ps_psig$/.test(c.k)) return [-_patmSheet(), 30000];
+        if (/^(wht_F|sep_F|gas\.tf_F)$/.test(c.k)) return [-60, 500];
+        return c.k === 'choke_64' ? [0, 192] : /^(bsw_pct|co2_pct)$/.test(c.k) ? [0, 100] : c.k === 'h2s_ppm' ? [0, 1e6] : c.k === 't' ? null : [0, Infinity];
+    }
+    function _colName(c) { return NAME[c.k] || c.l; }
+    function _withUnit(v, c, d) { return c.cat ? _uf(v, c.cat, d == null ? 1 : d, c.u) : _num(v) + (c.k === 'choke_64' ? ' /64 in' : c.u ? ' ' + c.u : ''); }
+    // the text of a cell → { v: value in field units | null, say: how it was read } | { why }
+    function _readCell(c, txt) {
+        txt = String(txt == null ? '' : txt).trim(); if (txt === '') return { v: null }; var nm = _colName(c), say = '';
+        if (c.k === 'clock') return _readClock(txt); if (c.type) return { v: txt.slice(0, c.k === 'remark' ? 300 : 40) };
+        var v = _parse(txt), m, h;
+        if (_fin(v)) v = _fromDisp(v, c.cat);
+        else if (c.k === 't' && (m = /^(\d+):([0-5]\d)$/.exec(txt))) v = +m[1] + (+m[2]) / 60;
+        else if (c.k === 'choke_64' && (m = /^(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)\s*(?:in|inch|"|″)?$/.exec(txt)) && +m[3] > 0) { v = ((+(m[1] || 0)) + (+m[2]) / (+m[3])) * 64; if (m[3] !== '64') say = txt + ' = ' + _num(v) + ' /64 in'; }
+        else {
+            m = /^([-+]?[\d.,]*\d)\s*([^\d\s.,][^]*)$/.exec(txt); h = HEADS.filter(function (x) { return x.k === c.k; })[0]; var q = m ? _parse(m[1]) : NaN;
+            if (!m || !_fin(q)) return { why: nm + ' needs a number; “' + txt.slice(0, 24) + '” is not one' };
+            var cv = h ? (h.fam ? _unitConv(m[2], h.fam) : _headConv(h, m[2])) : null;
+            if (!cv || cv.err) return { why: 'The unit “' + m[2].slice(0, 16) + '” is not known for ' + nm + '. Type the number alone for ' + (c.k === 'choke_64' ? '1/64 in' : _colUnit(c) || 'the unit of the column') };
+            v = cv.f(q); if (_uNorm(m[2]) !== _uNorm(_colUnit(c))) say = txt + ' = ' + _withUnit(v, c) + (cv.abs ? ' (absolute, less ' + _uf(_patmSheet(), 'pressureA', 3, 'psia', 3) + ')' : '');
+        }
+        var L = _limits(c); if (L && !(v >= L[0] - 1e-9 && v <= L[1] + 1e-9)) return { why: L[1] === Infinity ? nm + ' cannot be below zero' : nm + ' goes from ' + _withUnit(L[0], c).replace(/ [^ ]*( in)?$/, '') + ' to ' + _withUnit(L[1], c, 0) };
+        return { v: v, say: say };
+    }
+    var MON = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+    // Clock: a time of day or a day with a time. 20.04.2026 14:30 and 5/12/2026 14:30 are read with the day first, as Import does, and the cell says how
+    function _readClock(x) {
+        var I = G.WTS_import, no = { why: 'Clock needs a time or a day with its time: 14:30 or 2026-12-05 14:30' }, m; if (!I || typeof I.parseStamp !== 'function') return { v: x.slice(0, 40) };
+        if ((m = /^(\d{1,2})[.:hH](\d{2})$/.exec(x))) return +m[1] < 24 && +m[2] < 60 ? { v: m[1] + ':' + m[2] } : no;
+        var p = I.parseStamp(x, true, false); if (!p) return no; if (p.kind === 'clock') return p.wall < 86400000 ? { v: x } : no; if (p.abs || (p.kind === 'datetime' && /^\d{4}-/.test(x))) return { v: x };
+        var d = new Date(p.wall), iso = d.toISOString().slice(0, 16); if (!isFinite(d)) return no; return { v: iso, say: 'Read as ' + d.getUTCDate() + ' ' + MON[d.getUTCMonth()] + ' ' + d.getUTCFullYear() + ' ' + iso.slice(11) + (p.amb && p.amb[0] <= 12 && p.amb[1] <= 12 ? ' (day first)' : '') };
+    }
+    function _cellNote(t, s) { var U = _U(); if (U && typeof U.entryNote === 'function' && t.getBoundingClientRect && t.getClientRects().length) { U.entryNote(t, s); if (t.classList) t.classList.remove('input-err'); } if (G.WTS_ui && G.WTS_ui.say) G.WTS_ui.say(s); }
+    // what is refused by the press that leaves the page is said on the next page (WTS_ui.settle asks for it with 'wts:page-leave'); the cards of the tab Programme & cost use it too
+    var PRESS = 0;
+    function _refused(t, typed, why, rest) { _cellNote(t, why + '. ' + rest); ST.no = { press: PRESS, say: typed + ' (' + why + ')' }; }
+    function _exact(r, c) { var v = _get(r, c.k); return c.type ? String(v == null ? '' : v) : _cellText(v, c.cat); }
+    // → false: refused, the old value stands there again
+    function _entry(t) {
+        var i = +t.getAttribute('data-r'), k = t.getAttribute('data-k'), r = ST.rows[i], c = _colOf(k), E = ST.edit && ST.edit.el === t ? ST.edit : null; if (!r || !c) return true;
+        if (E && t.value === E.text) return true;
+        if (c.type === 'sel') { _set(r, k, t.value || null); _stored(); return true; }
+        var R = _readCell(c, t.value), was = _get(r, k);
+        if (R.why) { var bad = t.value; t.value = _exact(r, c); if (E) E.text = t.value; _refused(t, bad, R.why, (t.value === '' ? 'The cell is empty again.' : 'It is still ' + t.value + '.')); if (t.classList) t.classList.add('input-err'); if (_doc().activeElement === t && t.select) t.select(); return false; }
+        if (was === R.v || ((was == null || was === '') && R.v === null)) { t.value = _exact(r, c); if (E) E.text = t.value; return true; }
+        _set(r, k, R.v); if (R.v !== null && (k === 't' || k === 'choke_64') && ST.typed.indexOf(r) === -1) ST.typed.push(r); t.value = E ? _exact(r, c) : c.type ? t.value : _cellShow(_get(r, k), c); if (E) E.text = t.value;
+        if (k === 'choke_64') _chokeTyped(i); if (R.say) _cellNote(t, R.say);
+        _stored(); return true;
+    }
+    function _stored() { _rowsSave(_real()); G.calcTestLog(); if (_vis().map(function (c) { return c.k; }).join() !== ST.colKey && !(ST.edit && ST.edit.el)) _renderGrid(); else _widths(); }
+    function _isCell(t) { return !!(t && t.classList && t.classList.contains('tl-cell')); }
+    function _focusCell(i, k) {
+        var d = _doc(); if (ST.form && ST.cur !== i) { ST.cur = i; _renderGrid(); } var e = d.querySelector('#tl_grid .tl-cell[data-r="' + i + '"][data-k="' + k + '"]'); if (!e || !e.focus) return false;
+        e.focus(); if (e.select) e.select(); return true;
+    }
+    function _next(t) {      // Enter: the next reading that is measured, of the same row; then "+ Reading"
+        var i = +t.getAttribute('data-r'), k = t.getAttribute('data-k'), cols = _vis(), j = cols.map(function (c) { return c.k; }).indexOf(k), n = cols.slice(j + 1).filter(_measured)[0];
+        if (n) _focusCell(i, n.k); else { var b = $('tl_add'); if (b && b.focus) b.focus(); }
+    }
+    // the cell in use has an id made of its column (one at a time, not a page scalar), so the help panel beside the page lights the line of that column
+    function _named(t, c) { if (ST.named && ST.named !== t && ST.named.removeAttribute) ST.named.removeAttribute('id'); t.id = 'tl_r_' + c.k.replace('.', '_'); ST.named = t; }
+    function _onFocus(ev) {
+        var t = ev.target; if (!_isCell(t)) return; var i = +t.getAttribute('data-r'), c = _colOf(t.getAttribute('data-k')), r = ST.rows[i]; if (!c || !r) return; ST.at = i; _named(t, c);
+        if (c.type !== 'sel') { if (!c.type) t.value = _exact(r, c); if (!ST.press && t.select) t.select(); } ST.edit = { el: t, text: t.value };
+    }
+    function _onBlur(ev) {
+        var t = ev.target; if (!_isCell(t)) return; var c = _colOf(t.getAttribute('data-k')), r = ST.rows[+t.getAttribute('data-r')]; if (!c || !r) { ST.edit = null; return; }
+        _entry(t); ST.edit = null; if (!c.type) t.value = _cellShow(_get(r, c.k), c);
+    }
+    function _onKey(ev) {
+        var t = ev.target, k = ev.key;
+        if (k === 'Enter' && (ev.ctrlKey || ev.metaKey) && !ST.dlg) { ev.preventDefault(); if (!_isCell(t) || _entry(t)) _add(); return; }
+        if (t && t.getAttribute && t.getAttribute('data-p') && (k === 'Enter' || k === ' ')) { ev.preventDefault(); _pick(t.getAttribute('data-p')); return; }
+        if (t && t.getAttribute && t.getAttribute('data-go') && (k === 'Enter' || k === ' ')) { ev.preventDefault(); _goRow(+t.getAttribute('data-go')); return; }
+        if (!_isCell(t)) return; if (String(k).toLowerCase() === 's' && (ev.ctrlKey || ev.metaKey)) { _entry(t); return; }      // Save by the keys: what stands in the cell is saved too
+        if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
+        if (k === 'Enter') { ev.preventDefault(); if (_entry(t)) _next(t); }
+        else if (k === 'Tab') { if (!_entry(t)) ev.preventDefault(); }
+        else if (k === 'Escape') { if (ST.edit && ST.edit.el === t && t.value !== ST.edit.text) { ev.preventDefault(); ev.stopPropagation(); t.value = ST.edit.text; if (t.select) t.select(); } }
+        else if ((k === 'ArrowDown' || k === 'ArrowUp') && t.tagName !== 'SELECT' && !ST.form) {
+            ev.preventDefault(); var n = +t.getAttribute('data-r') + (k === 'ArrowDown' ? 1 : -1); if (_entry(t) && n >= ST.page * VIEW && n < Math.min(ST.rows.length, (ST.page + 1) * VIEW)) _focusCell(n, t.getAttribute('data-k'));
+        }
+    }
+    // the first press into a cell marks what stands there; a second one sets the caret
+    function _onDown(ev) { var t = ev.target; ST.press = ((_isCell(t) && t.tagName === 'INPUT') || t.id === 'tl_h_step') && _doc().activeElement !== t ? { el: t, x: ev.clientX || 0, y: ev.clientY || 0 } : null; }
+    function _markPress(ev) { var p = ST.press; ST.press = null; if (p && p.el === ev.target && _doc().activeElement === p.el && Math.abs((ev.clientX || 0) - p.x) < 5 && Math.abs((ev.clientY || 0) - p.y) < 5 && p.el.select) p.el.select(); }
+
     function _onChange(ev) {
-        var t = ev && ev.target;
-        if (!t) return;
-        if (t.classList && t.classList.contains('tl-cell')) { _onCell(ev); if (t.getAttribute('data-k') === 'choke_64') _chokeTyped(+t.getAttribute('data-r')); _rowsSave(ST.rows); G.calcTestLog(); return; }
+        var t = ev && ev.target; if (!t) return;
+        if (_isCell(t)) { _entry(t); return; }
+        if (t.getAttribute && t.getAttribute('data-tl-pick') !== null) { ST.cur = +t.value; _renderGrid(); return; }
         if (t.classList && t.classList.contains('tl-sel')) return;
-        if (t.id && /^tl_(oilmode|gasmode|watmode)$/.test(t.id)) { G.calcTestLog(); _renderGrid(); _histBoxes(); return; }
+        if (t.id && /^tl_(oilmode|gasmode|watmode)$/.test(t.id)) { G.calcTestLog(); _renderGrid(); _histBoxes(); _gates(); return; }
         if (t.id && /^tl_(?!paste|h_)/.test(t.id)) G.calcTestLog();
+    }
+    // an emptied field of the set-up that has a typical value gets it back at once, and says so
+    function _onEmpty(ev) {
+        var t = ev.target; if (!t || t.type !== 'number' || !/^tl_/.test(t.id || '') || !(ev.isTrusted || (ev.detail && ev.detail.user))) return; var U = _U(), shown = U && U.displayValue ? U.displayValue(t) : t.value;
+        if (String(shown).trim() !== '' || (t.validity && t.validity.badInput) || !t.defaultValue) return; if (!(U && U.applyCanonical && U.applyCanonical(t, Number(t.defaultValue)) !== null)) t.value = t.defaultValue;
+        _cellNote(t, 'Empty: the typical value ' + (U && U.displayValue ? U.displayValue(t) : t.value) + ' stands there again.');
     }
     // a choke typed into a row added in this visit: a size other than the one in the row above sets its Event to "choke" (shown in the grid, can be
     // set back). Stored, pasted and imported rows are never touched here: the button under ③ does that when it is pressed
@@ -309,44 +623,104 @@
         _set(r, 'event.type', want ? 'choke' : null);
         ST.autoEv = (ST.autoEv || []).filter(function (x) { return x !== r; }); if (want) ST.autoEv.push(r);
         var d = _doc(), s = d && d.querySelector('#tl_grid select[data-r="' + i + '"][data-k="event.type"]'); if (s) s.value = want ? 'choke' : '';
-        _note(want ? 'Row ' + (i + 1) + ': the choke changed from ' + above + ' to ' + r.choke_64 + ' /64 in, so Event is set to "choke" and a new period starts here. Set Event back to — if it does not.' : '');
+        _note(want ? 'Row ' + (_numbers()[i] || i + 1) + ': the choke changed from ' + above + ' to ' + r.choke_64 + ' /64 in, so Event is set to "choke" and a new period starts here. Set Event back to — if it does not.' : '');
     }
     // "Start a period at each choke change": the event "choke" goes into the rows where the size changes inside a flow period, with Undo. A row that has
     // another event keeps it and is named (a row holds one event)
     function _chokeSplit() {
-        var T = G.WTS_testlog, done = [], kept = [];
-        T.mixedChokes(ST.rows, { setup: ST.setup }).forEach(function (m) { m.changes.forEach(function (i) { var r = ST.rows[i]; if (r.event && r.event.type) kept.push(i + 1); else { _set(r, 'event.type', 'choke'); done.push({ r: r, i: i }); } }); });
+        var T = G.WTS_testlog, done = [], kept = [], R = _real();
+        T.mixedChokes(R, { setup: ST.setup }).forEach(function (m) { m.changes.forEach(function (i) { var r = R[i]; if (r.event && r.event.type) kept.push(i + 1); else { _set(r, 'event.type', 'choke'); done.push({ r: r, i: i }); } }); });
         ST.ckUndo = done.length ? done : null;
-        _note((done.length ? 'Event "choke" set in row' + (done.length > 1 ? 's ' : ' ') + done.map(function (x) { return x.i + 1; }).join(', ') + '.' : '') +
-            (kept.length ? ' Row' + (kept.length > 1 ? 's ' : ' ') + kept.join(', ') + ' already ha' + (kept.length > 1 ? 've' : 's') + ' another event: set "choke" there by hand if the period starts there.' : ''));
         _commit(true);
+        _note((done.length ? 'Event "choke" set in row' + (done.length > 1 ? 's ' : ' ') + done.map(function (x) { return x.i + 1; }).join(', ') + '.' : '') +
+            (kept.length ? ' Row' + (kept.length > 1 ? 's ' : ' ') + kept.join(', ') + ' already ha' + (kept.length > 1 ? 've' : 's') + ' another event: set "choke" there by hand if the period starts there.' : ''), done.length ? { undo: _chokeUndo } : null);
     }
     function _chokeUndo() {
         // the rows themselves, not their numbers: rows may have been inserted, deleted or sorted since
         var L = ST.ckUndo || [], n = 0;
         L.forEach(function (x) { if (ST.rows.indexOf(x.r) !== -1 && x.r.event && x.r.event.type === 'choke') { _set(x.r, 'event.type', null); n++; } });
         ST.ckUndo = null;
-        _note(n === L.length ? 'The events are taken out again.' : n ? n + ' of the ' + L.length + ' events are taken out; the other rows were changed or deleted.' : 'Nothing to take out: those rows were changed or deleted.');
         _commit(true);
+        _note(n === L.length ? 'The events are taken out again.' : n ? n + ' of the ' + L.length + ' events are taken out; the other rows were changed or deleted.' : 'Nothing to take out: those rows were changed or deleted.');
     }
-    function _selected() { var d = _doc(); if (!d) return []; return Array.prototype.slice.call(d.querySelectorAll('#tl_grid .tl-sel')).filter(function (c) { return c.checked; }).map(function (c) { return +c.getAttribute('data-r'); }); }
-    function _fresh(r) { ST.fresh = (ST.fresh || []).filter(function (x) { return ST.rows.indexOf(x) !== -1; }); ST.fresh.push(r); return r; }
+    // the row(s) a command works on: the ticked ones, else the one that had the focus last
+    function _selected(only) {
+        var d = _doc(), l = d ? Array.prototype.slice.call(d.querySelectorAll('#tl_grid .tl-sel')).filter(function (c) { return c.checked; }).map(function (c) { return +c.getAttribute('data-r'); }) : [];
+        return l.length || only ? l : ST.form && ST.rows.length ? [ST.cur] : ST.at != null && ST.at < ST.rows.length ? [ST.at] : [];
+    }
+    function _fresh(r) { ST.fresh = (ST.fresh || []).filter(function (x) { return ST.rows.indexOf(x) !== -1; }); ST.fresh.push(r); ST.typed = (ST.typed || []).filter(function (x) { return ST.rows.indexOf(x) !== -1; }); return r; }
+    // the time goes on by the last step of the sheet (30 min stay 30 min; 1 h while there is only one row), the choke is the same
     function _newRow() {
-        var last = ST.rows[ST.rows.length - 1], r = _fresh({});
-        if (last && _fin(last.t)) r.t = Math.round((last.t + 1) * 1e6) / 1e6; else if (!last) r.t = 0;
+        var n = ST.rows.length, last = ST.rows[n - 1], prev = ST.rows[n - 2], r = _fresh({}), step = last && prev && _fin(last.t) && _fin(prev.t) && last.t > prev.t ? last.t - prev.t : 1;
+        if (last && _fin(last.t)) r.t = Math.round((last.t + step) * 1e6) / 1e6; else if (!last) r.t = 0;
         if (last && _fin(last.choke_64)) r.choke_64 = last.choke_64;
         return r;
     }
+    function _firstEmpty(r) { var c = _vis().filter(_measured), e = c.filter(function (x) { return _get(r, x.k) == null; })[0] || c[0]; return e ? e.k : 't'; }
+    function _toEnd() { var r = $('tl_root'), w = r && r.querySelector ? r.querySelector('.tl-gridwrap') : null; ST.sc = 1e9; if (w) w.scrollTop = w.scrollHeight; }
+    function _add() {
+        if (ST.panes) ST.panes.open('readings'); var L = ST.rows.length, last = ST.rows[L - 1];
+        if (!(last && _draft(last))) { if (_real().length >= MAXROWS) return _note('The sheet holds at most ' + MAXROWS + ' rows.'); ST.rows.push(_newRow()); L++; }
+        ST.page = Math.ceil(L / VIEW) - 1; ST.cur = L - 1; _renderGrid(); _toEnd(); if (ST.form) { var nv = $('tl_root').querySelector('.tl-fnav'); if (nv && nv.scrollIntoView) nv.scrollIntoView({ block: 'start' }); }
+        _focusCell(L - 1, _firstEmpty(ST.rows[L - 1]));
+    }
+    function _dropDrafts() { for (var i = ST.rows.length - 1; i >= 0; i--) if (_draft(ST.rows[i])) ST.rows.splice(i, 1); }
+    // Undo works on the rows themselves, not on their numbers: what was typed since stays.
+    // o: { added: rows that came, gone: [{ r, after: the row before it | null }], cells: [{ r, was: text of the row before }] }
+    function _undoOf(o) {
+        return function () {
+            var n = 0;
+            (o.cells || []).forEach(function (x) { if (ST.rows.indexOf(x.r) === -1) return; var w = JSON.parse(x.was); Object.keys(x.r).forEach(function (k) { delete x.r[k]; }); Object.keys(w).forEach(function (k) { x.r[k] = w[k]; }); n++; });
+            (o.added || []).forEach(function (r) { var i = ST.rows.indexOf(r); if (i !== -1) { ST.rows.splice(i, 1); n++; } });
+            (o.gone || []).forEach(function (x) { if (ST.rows.indexOf(x.r) !== -1) return; var i = x.after ? ST.rows.indexOf(x.after) : -1; ST.rows.splice(x.after && i === -1 ? ST.rows.length : i + 1, 0, x.r); n++; });
+            ST.page = Math.max(0, Math.min(ST.page, Math.ceil(ST.rows.length / VIEW) - 1)); _commit(true); _note(n ? 'Done: ' + n + ' row' + (n === 1 ? ' is' : 's are') + ' as before.' : 'Those rows are not on the sheet any more.');
+        };
+    }
+    function _rm(list, word, quiet) {      // list: indexes, any order
+        var S = list.slice().sort(function (a, b) { return a - b; }), gone = S.map(function (i) { return { r: ST.rows[i], after: ST.rows[i - 1] || null }; }), num = _numbers(), n = S.filter(function (i) { return num[i] !== null; }).length, one = num[S[0]];
+        S.reverse().forEach(function (i) { ST.rows.splice(i, 1); }); ST.at = null; if (ST.form) ST.cur = Math.min(ST.cur, ST.rows.length - 1); _commit(true);
+        if (n && !quiet) _note(word || (n === 1 ? 'Row ' + one + ' is deleted.' : n + ' rows are deleted.'), { undo: _undoOf({ gone: gone }) });
+    }
+    // Clear the sheet (6.6): the rows are kept apart from the one message with Undo, for each well, until New or Open: More ▾ and the empty sheet bring them back. The last three
+    // of them stand in the session store, so a reload keeps them too; another tab and a project file never see them.
+    var CLR = 'wts_testlog_cleared', CLRM = {};
+    function _clrAll() { try { var o = JSON.parse(G.sessionStorage.getItem(CLR) || 'null'); if (o && typeof o === 'object') return o; } catch (e) { /* memory below */ } return CLRM; }
+    function _clrWell() { return String(_wellId() || 'w1'); }
+    function _born() { var W = G.WTS_wells, m = null; try { m = W && W.list ? W.list().filter(function (w) { return w.active; })[0] : null; } catch (e) { m = null; } return (m && m.created) || null; }      // a new well may get the id of a deleted one
+    function _clrGet() { var a = _clrAll()[_clrWell()], b = _born(); return Array.isArray(a) ? a.filter(function (x) { return x && Array.isArray(x.rows) && (!x.born || !b || x.born === b); }) : []; }
+    function _clrPut(L) { var o = _clrAll(); if (L.length) o[_clrWell()] = L.slice(-3); else delete o[_clrWell()]; CLRM = o; try { G.sessionStorage.setItem(CLR, JSON.stringify(o)); } catch (e) { try { G.sessionStorage.removeItem(CLR); } catch (x) { /* memory only */ } } }
+    function _clear() {
+        var R = _real(), n = R.length, d = new Date(), e = { id: d.getTime() + '-' + n, at: ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2), born: _born(), rows: R.map(_clean) };
+        if (n) { var L = _clrGet(); while (L.some(function (x) { return x.id === e.id; })) e.id += 'a'; _clrPut(L.concat([e])); } _rm(ST.rows.map(function (r, i) { return i; }), null, true);
+        if (n) _note('The sheet is empty. ' + _many(n) + ' can be brought back in More ▾ until the next New or Open.', { undo: function () { _back(e.id); } });
+    }
+    function _many(n) { return n + ' reading' + (n === 1 ? '' : 's'); }
+    // the old readings stand over what was typed since; the Undo of this takes them off again, and they stay kept
+    function _back(id) {
+        var L = _clrGet(), e = id ? L.filter(function (x) { return x.id === id; })[0] : L[L.length - 1]; if (!e) return _note('Those readings stand on the sheet already.');
+        if (ST.rows.length + e.rows.length > MAXROWS) return _note('The sheet holds at most ' + MAXROWS + ' rows: with the ' + _many(e.rows.length) + ' of the cleared sheet there would be more.');
+        var R = JSON.parse(JSON.stringify(e.rows)); Array.prototype.unshift.apply(ST.rows, R); _clrPut(L.filter(function (x) { return x !== e; })); ST.at = null; ST.page = Math.max(0, Math.ceil(ST.rows.length / VIEW) - 1); ST.cur = ST.rows.length - 1; if (ST.panes) ST.panes.open('readings'); _commit(true);
+        _note(_many(R.length) + (R.length === 1 ? ' is' : ' are') + ' back on the sheet' + (ST.rows.length > R.length ? ', before the rows typed since' : '') + '.', { undo: function () { _clrPut(_clrGet().concat([e])); _undoOf({ added: R })(); } });
+    }
+    function _insert() {
+        var s = _selected(); if (!s.length) return _note('Tick a row first.'); var i = s[0], r0 = ST.rows[i] || {}, prev = ST.rows[i - 1], nr = {};
+        if (_fin(r0.t)) nr.t = prev && _fin(prev.t) ? (prev.t + r0.t) / 2 : r0.t; _fresh(nr); ST.rows.splice(i, 0, nr); ST.cur = i; _commit(true); _focusCell(i, 't');
+    }
     function _onClick(ev) {
-        var t = ev && ev.target; if (!t || !t.id) return;
-        var id = t.id;
-        if (id === 'tl_add') { if (ST.rows.length >= MAXROWS) return _note('The sheet holds at most ' + MAXROWS + ' rows.'); ST.rows.push(_newRow()); ST.page = Math.ceil(ST.rows.length / VIEW) - 1; _commit(true); }
-        else if (id === 'tl_ins') { var s = _selected(); if (!s.length) return _note('Tick a row first.'); var r0 = ST.rows[s[0]] || {}, prev = ST.rows[s[0] - 1]; var nr = {}; if (_fin(r0.t)) nr.t = prev && _fin(prev.t) ? (prev.t + r0.t) / 2 : r0.t; _fresh(nr); ST.rows.splice(s[0], 0, nr); _commit(true); }
-        else if (id === 'tl_del') { var sd = _selected(); if (!sd.length) return _note('Tick the rows to delete.'); sd.sort(function (a, b) { return b - a; }).forEach(function (i) { ST.rows.splice(i, 1); }); _commit(true); }
-        else if (id === 'tl_clear') { if (typeof G.confirm === 'function' && !G.confirm('Clear every reading of this well\'s test data sheet?')) return; ST.rows = []; _commit(true); }
-        else if (id === 'tl_paste_go') { var ta = $('tl_paste'); var n = _pasteBlock(ta ? ta.value : '', ST.rows.length, 0, true); if (ta && n > 0) ta.value = ST.pasteLeft; }
+        var t = ev && ev.target; if (!t) return; _markPress(ev);
+        var a = t.closest ? t.closest('[data-tl],[data-go],[data-p],[data-x]') : null, w = a && a.getAttribute('data-tl');
+        if (a && a.getAttribute('data-x') !== null) return _dlgClose();
+        if (w === 'back') return _back(); if (w === 'add') return _add(); if (w === 'paste') return _dlgOpen('paste'); if (w === 'hist') return _dlgOpen('hist'); if (w === 'file') return _import();
+        if (w === 'prev' || w === 'next') { ST.cur += w === 'next' ? 1 : -1; _renderGrid(); return; }
+        if (a && a.getAttribute('data-go')) return _goRow(+a.getAttribute('data-go')); if (a && a.getAttribute('data-p') && !(t.closest && t.closest('button'))) return _pick(a.getAttribute('data-p'));
+        var id = t.id; if (!id) return;
+        if (id === 'tl_add') _add();
+        else if (id === 'tl_ins') _insert();
+        else if (id === 'tl_del') { var sd = _selected(); if (!sd.length) return _note('Tick the rows to delete.'); _rm(sd); }
+        else if (id === 'tl_clear') { if (ST.rows.length) _clear(); }
+        else if (id === 'tl_paste_go') { var ta = $('tl_paste'); _dropDrafts(); var n = _pasteBlock(ta ? ta.value : '', ST.rows.length, 0, true); if (ta && n > 0) ta.value = ST.pasteLeft; if (n > 0 && !ST.pasteLeft) _dlgClose(); }
         else if (id === 'tl_pv_ok') _pvStore();
-        else if (id === 'tl_pv_no') { _pvClose(); _note('Nothing was stored.'); }
+        else if (id === 'tl_pv_no') { _pvClose(); _note('Nothing was stored.'); if (ST.fromFile) _dlgClose(); }
         else if (id === 'tl_ck_split') _chokeSplit();
         else if (id === 'tl_ck_undo') _chokeUndo();
         else if (id === 'tl_csv') _exportCsv();
@@ -358,9 +732,38 @@
         else if (id === 'tl_togd') _toGd();
         else if (id === 'tl_towp') _toWp();
     }
-    function _note(s) { ST.msg = s; _showMsg(); }
-    function _showMsg() { var m = $('tl_msg'); if (!m) return; m.textContent = ST.msg || ''; m.style.display = ST.msg ? '' : 'none'; }
-    function _commit(regrid) { _rowsSave(ST.rows); if (regrid) _renderGrid(); G.calcTestLog(); }
+    // a message of the page: in the box that is open, else where every message stands (with Undo when there is one). #tl_msg keeps the last one
+    function _note(s, o) {
+        ST.msg = s; var m = $('tl_msg'); if (m) m.textContent = s || ''; if (!s) return; var k = G.WTS_ui, D = ST.dlg;
+        if (D) { var e = D.el.querySelector('.tl-dsay'); if (e) e.textContent = s; D.last = o && o.undo ? { text: s, o: o } : D.last; if (k && k.say) k.say(s); }
+        else if (k && k.done) k.done(s, o);
+    }
+    function _showMsg() { var m = $('tl_msg'); if (m) m.textContent = ST.msg || ''; }
+    function _commit(regrid) { _rowsSave(_real()); if (regrid) { ST.edit = null; G.calcTestLog(); _renderGrid(); } else G.calcTestLog(); }
+    // storage full: a line that stays until the sheet can be kept again
+    function _keep(bad) { var k = G.WTS_ui; if (k && k.note && $('tl_root') && !!bad !== !!ST.full) { ST.full = !!bad; if (bad) k.note({ id: 'tl_full', text: bad, bad: true }); else k.note('tl_full'); } }
+
+    // ── the boxes over the page: a table to paste, historian tags ─────
+    // the box of a table: pasted, or read from a file (then it holds the preview alone, and after Store the rows that could not be read)
+    function _dlgSrc(file) { var h = $('tl_dlg_paste_h'), e = $('tl_dlg_paste'); if (h) h.textContent = file ? 'Rows from a file' : 'Paste a table'; if (e && e.classList) { e.classList.toggle('is-file', !!file); e.classList.remove('is-rest'); } }
+    function _dlgOpen(n) {
+        _dlgClose(); if (n === 'paste') { _dlgSrc(false); var old = $('tl_paste'); if (old && ST.fromFile) old.value = ''; ST.fromFile = false; } var e = $('tl_dlg_' + n), d = _doc(); if (!e) return; ST.dlg = { el: e, n: n, back: d.activeElement && d.activeElement !== d.body && !(d.activeElement.closest && d.activeElement.closest('.wts-p')) ? d.activeElement : $('tl_bar_imp') }; e.hidden = false; var s = e.querySelector('.tl-dsay'); if (s) s.textContent = '';
+        if (n === 'paste') { var o = $('tl_order'); if (o) o.textContent = _cols(ST.setup).map(function (c) { var u = _colUnit(c); return c.l + (u ? ' (' + u + ')' : ''); }).join(' · '); }
+        var f = e.querySelector('textarea,input'); if (f && f.focus) f.focus({ preventScroll: true });
+    }
+    function _dlgClose() {
+        var D = ST.dlg; if (!D) return; ST.dlg = null; D.el.hidden = true; if (D.back && D.back.focus && D.back.isConnected !== false) D.back.focus({ preventScroll: true });
+        if (D.last && G.WTS_ui && G.WTS_ui.done) G.WTS_ui.done(D.last.text, D.last.o); if (D.last) { if (ST.panes) ST.panes.open('readings'); _toEnd(); }
+    }
+    function _dlgHtml(n, title, html) { return '<div class="wts-take-ov rp-skip tl-dlg" id="tl_dlg_' + n + '" data-rp-nosnap data-no-persist hidden><div class="wts-take" role="dialog" data-help="import" aria-modal="true" aria-labelledby="tl_dlg_' + n + '_h"><h3 class="wts-take-h" id="tl_dlg_' + n + '_h">' + title + '</h3>' + html + '<div class="tl-dsay" role="status"></div><div class="wts-take-f"><button type="button" class="wts-b" data-x>Close</button></div></div></div>'; }
+    function _dlgWire(e) {
+        if (!e || !e.addEventListener) return;
+        e.addEventListener('pointerdown', function (x) { if (x.target === e) _dlgClose(); });
+        e.addEventListener('keydown', function (x) {
+            if (x.key === 'Escape') { x.preventDefault(); x.stopPropagation(); _dlgClose(); return; } if (x.key !== 'Tab') return;
+            var a = Array.prototype.slice.call(e.querySelectorAll('textarea,button,input,select')).filter(function (y) { return y.getClientRects().length && !y.disabled; }), i = a.indexOf(_doc().activeElement); if (a.length && i === (x.shiftKey ? 0 : a.length - 1)) { x.preventDefault(); a[x.shiftKey ? a.length - 1 : 0].focus(); }
+        });
+    }
 
     // paste: a block in the grid's column order (the visible editable columns), from the given row / column. A first line without a number is
     // a line of headings (6.1): the block then goes through the heading map and its preview, and nothing is stored before the press there.
@@ -393,23 +796,24 @@
         return why ? { why: why } : { set: out };
     }
     // → the number of rows stored; the text of the rows that were not is left in ST.pasteLeft
-    function _pasteBlock(text, row0, col0, fromBox) {
-        var cells = _splitBlock(text), cols = _cols(ST.setup), src = String(text || '').replace(/\r\n?/g, '\n').split('\n').filter(function (l) { return l.trim() !== ''; });
+    // cols: the columns the block goes into; without it all columns in the order of the sheet (the box, scripts). into: said in the message
+    function _pasteBlock(text, row0, col0, fromBox, cols, into) {
+        cols = cols || _cols(ST.setup); var cells = _splitBlock(text), src = String(text || '').replace(/\r\n?/g, '\n').split('\n').filter(function (l) { return l.trim() !== ''; });
         ST.pasteLeft = '';
         if (!cells.length) { _note('Nothing to paste: copy rows from a spreadsheet into the box first.'); return 0; }
         if (_isHeadLine(cells[0], cols, col0)) { _headOpen(cells, row0, fromBox); return 0; }
         _pvClose();
         if (row0 + cells.length > MAXROWS) { _note('The sheet holds at most ' + MAXROWS + ' rows.'); cells = cells.slice(0, Math.max(0, MAXROWS - row0)); }
-        var n0 = ST.rows.length, bad = [], n = 0;
+        var n0 = ST.rows.length, bad = [], n = 0, was = [], added = [];
         cells.forEach(function (line, j) {
             var R = _readLine(line, cols, col0);
             if (R.why) { bad.push({ row: j + 1, why: R.why }); ST.pasteLeft += (ST.pasteLeft ? '\n' : '') + src[j]; return; }
-            var r = row0 + j < n0 ? ST.rows[row0 + j] : null; if (!r) { r = {}; ST.rows.push(r); }
+            var r = row0 + j < n0 ? ST.rows[row0 + j] : null; if (!r) { r = {}; ST.rows.push(r); added.push(r); } else was.push({ r: r, was: JSON.stringify(r) });
             R.set.forEach(function (x) { _set(r, x[0], x[1]); }); n++;
         });
-        ST.page = Math.max(0, Math.ceil(ST.rows.length / VIEW) - 1);
+        if (fromBox || row0 >= n0) { ST.page = Math.max(0, Math.ceil(ST.rows.length / VIEW) - 1); ST.cur = ST.rows.length - 1; }
         _commit(true);
-        _note('Pasted ' + n + ' row' + (n === 1 ? '' : 's') + '.' + _badText(bad));
+        _note('Pasted ' + n + ' row' + (n === 1 ? '' : 's') + (into && n ? ' into ' + into : '') + '.' + _badText(bad), n ? { undo: _undoOf({ added: added, cells: was }) } : null);
         return n;
     }
 
@@ -538,7 +942,7 @@
         for (var i = row0; i < ST.rows.length; i++) if (Object.keys(_clean(ST.rows[i] || {})).some(function (k) { return k !== 't' && k !== 'choke_64'; })) return ST.rows.length;
         return Math.min(row0, ST.rows.length);
     }
-    function _headOpen(table, row0, fromBox) {
+    function _headOpen(table, row0, fromBox, file) {
         var I = G.WTS_import;
         _pvClose();
         if (!I || I.NOT_BUILT || typeof I.map !== 'function') { _note('A table with headings needs the importer, which is not available in this build: paste the rows without the headings, in the order of the sheet.'); return null; }
@@ -546,12 +950,14 @@
         if (M.refuse) { _note(M.refuse); return M; }
         if (!M.cols.length && !M.dates) { _note('None of the headings could be placed: nothing was stored.' + left); return M; }
         if (!M.rows.length) { _note('No row could be read below the headings: nothing was stored.' + left + _badText(M.bad)); return M; }
+        if ($('tl_dlg_paste') && !(ST.dlg && ST.dlg.n === 'paste')) _dlgOpen('paste');      // a file or a cell: the preview stands in the box
+        if (file) { _dlgSrc(true); ST.fromFile = true; }
         ST.pv = { M: M, at: _freshFrom(row0), rows: ST.rows, n: ST.rows.length, box: !!fromBox };
         _pvPaint();
         _note('Headings found: check the preview above, then press Store. Nothing is stored yet.');
         return M;
     }
-    function _pvClose() { ST.pv = null; var e = $('tl_pv'); if (e) e.innerHTML = ''; }
+    function _pvClose() { ST.pv = null; var e = $('tl_pv'), go = $('tl_paste_go'); if (e) e.innerHTML = ''; if (go && go.classList) go.classList.add('wts-b--main'); }
     function _pvPaint() {
         var e = $('tl_pv'), P = ST.pv; if (!e || !P) return;
         var M = P.M, n = M.rows.length, hasT = M.cols.some(function (m) { return m.c.k === 't' || m.c.k === 'clock'; }) || !!M.dates, last = P.at ? ST.rows[P.at - 1] : null;
@@ -570,27 +976,30 @@
         if (!hasT) h += warn('No time column: these rows are stored without a time and stay out of the periods.');
         if (t0 && last && _fin(last.t) && t0[1] <= last.t) h += warn('The times start at ' + _fmt(t0[1], 2) + ' h, not after the last row of the sheet (' + _fmt(last.t, 2) + ' h).');
         M.notes.forEach(function (x) { h += '<div style="font-size:12px;margin-top:4px">' + _esc(x) + '</div>'; });
-        h += '<div class="btn-row" style="margin-top:8px"><button type="button" class="btn btn-primary" id="tl_pv_ok">Store ' + n + ' row' + (n === 1 ? '' : 's') + (P.at ? ' below row ' + P.at : '') + '</button><button type="button" class="btn btn-secondary" id="tl_pv_no">Cancel</button></div>';
-        e.innerHTML = h;
+        h += '<div class="btn-row" style="margin-top:8px"><button type="button" class="wts-b wts-b--main" id="tl_pv_ok">Store ' + n + ' row' + (n === 1 ? '' : 's') + (P.at ? ' below row ' + P.at : '') + '</button><button type="button" class="wts-b" id="tl_pv_no">Cancel</button></div>';
+        e.innerHTML = h; var go = $('tl_paste_go'), ok = $('tl_pv_ok'); if (go && go.classList) go.classList.remove('wts-b--main'); if (ok && ok.focus && ST.dlg) ok.focus();
     }
     function _pvStore() {
         var P = ST.pv; if (!P) return 0;
         if (P.rows !== ST.rows || P.n !== ST.rows.length) { _pvClose(); _note('The sheet changed since the preview: nothing was stored. Paste the table again.'); return 0; }
         var M = P.M, n = M.rows.length;
         if (P.at + n > MAXROWS) { _note('The sheet holds at most ' + MAXROWS + ' rows and this table has ' + n + ': nothing was stored.'); return 0; }
+        var gone = ST.rows.slice(P.at).filter(function (r) { return !_draft(r); }).map(function (r, i, a) { return { r: r, after: i ? a[i - 1] : ST.rows[P.at - 1] || null }; }), added = [];
         ST.rows.length = P.at;
         var place = M.dates ? _placer(M.rows.map(function (r) { return r.ms; }), M.tz) : null;
         M.rows.forEach(function (x) {
             var r = {}, pl = place ? place(x.ms) : null;
             if (pl) { r.t = pl.t; r.clock = pl.clock; }
             x.set.forEach(function (y) { _set(r, y[0], y[1]); });
-            ST.rows.push(r);
+            ST.rows.push(r); added.push(r);
         });
-        var ta = $('tl_paste'); if (ta && P.box) ta.value = M.bad.length ? [M.head].concat(M.bad.map(function (b) { return b.raw; })).map(function (r) { return r.join('\t'); }).join('\n') : '';
+        var ta = $('tl_paste'), D = $('tl_dlg_paste'); if (D && D.classList) { D.classList.remove('is-file'); D.classList.toggle('is-rest', !!M.bad.length && ST.fromFile === true); } if (ta && (P.box || M.bad.length)) ta.value = M.bad.length ? [M.head].concat(M.bad.map(function (b) { return b.raw; })).map(function (r) { return r.join('\t'); }).join('\n') : '';
         _pvClose();
-        ST.page = Math.max(0, Math.ceil(ST.rows.length / VIEW) - 1);
+        ST.page = Math.max(0, Math.ceil(ST.rows.length / VIEW) - 1); ST.cur = ST.rows.length - 1;
         _commit(true);
-        _note('Stored ' + n + ' row' + (n === 1 ? '' : 's') + '.' + (M.left.length ? ' Left out: ' + M.left.slice(0, 6).join('; ') + '.' : '') + _badText(M.bad));
+        var all = !M.bad.length; _note('Stored ' + n + ' row' + (n === 1 ? '' : 's') + '.' + (M.left.length ? ' Left out: ' + M.left.slice(0, 6).join('; ') + '.' : '') + _badText(M.bad), { undo: _undoOf({ added: added, gone: gone }) });
+        var say = !all && ST.dlg ? ST.dlg.el.querySelector('.tl-dsay') : null; if (say) say.textContent += ' Correct ' + (M.bad.length === 1 ? 'it' : 'them') + ' here and press Read the table.';
+        if (all) _dlgClose(); else if (ta && ta.focus && ST.dlg) ta.focus();
         return n;
     }
     function _onPaste(ev) {
@@ -599,16 +1008,17 @@
         var cd = ev.clipboardData || G.clipboardData, text = cd && typeof cd.getData === 'function' ? cd.getData('text') : '';
         if (!text || !/[\t\n;]/.test(text)) return;   // one value: the browser's own paste
         if (ev.preventDefault) ev.preventDefault();
-        var cols = _cols(ST.setup), k = t.getAttribute('data-k'), c0 = 0;
-        for (var i = 0; i < cols.length; i++) if (cols[i].k === k) { c0 = i; break; }
-        _pasteBlock(text, +t.getAttribute('data-r'), c0);
+        // into the columns one sees; a block wider than what is left of them fits only the whole sheet, hidden columns included
+        var cols = _vis(), all = _cols(ST.setup), k = t.getAttribute('data-k'), at = function (l) { return l.map(function (c) { return c.k; }).indexOf(k); }, c0 = at(cols), a0 = at(all), w = _splitBlock(text).reduce(function (m, l) { return Math.max(m, l.length); }, 0), r0 = +t.getAttribute('data-r');
+        if (w > cols.length - c0 && w <= all.length - a0) { cols = all; c0 = a0; } var names = cols.slice(c0, c0 + w).map(function (c) { return c.l; });
+        ST.edit = null; _pasteBlock(text, r0, c0, false, cols, names.length > 5 ? names.slice(0, 4).join(', ') + ' to ' + names[names.length - 1] : names.join(', ')); if (!ST.pv) _focusCell(r0, k);
     }
 
     function _exportCsv() {
         var cols = _cols(ST.setup), sep = _dc() ? ';' : ',';
         var head = cols.map(function (c) { var u = _colUnit(c); return _csvCell(c.l + (u ? ' (' + u + ')' : '')); });
         var lines = [head.join(sep)];
-        ST.rows.forEach(function (r) {
+        _real().forEach(function (r) {
             lines.push(cols.map(function (c) {
                 var v = _get(r, c.k);
                 if (c.type) return _csvCell(v == null ? '' : v);
@@ -643,16 +1053,17 @@
     function _importText(text) {
         var I = G.WTS_import, table = null;
         try { table = (I && typeof I.table === 'function') ? I.table(text) : _splitBlock(text); } catch (e) { table = _splitBlock(text); }
-        var n = _readOwn(table);
+        _dropDrafts(); var had = ST.rows.length, n = _readOwn(table);
         if (n === null) {      // another table: the heading map and its preview (6.1), nothing is stored before the press there
             if (!I || I.NOT_BUILT || typeof I.map !== 'function') { _note('Import uses the unified importer, which is not available in this build: paste the rows instead.'); return null; }
             var skip = 0; try { skip = I.detect(table).skipRows || 0; } catch (e) { skip = 0; }
             table = (table || []).slice(skip);
             if (table.length < 2 || !_isHeadLine(table[0].map(function (x) { return String(x == null ? '' : x).trim(); }), [], 0)) { _note('Import: no line of headings was found in the file. Write the headings with their units in the first line, for example "Time (h)" and "WHP (' + _ulab('pressureG', 'psig') + ')".'); return null; }
-            var M = _headOpen(table, ST.rows.length, false);
+            var M = _headOpen(table, ST.rows.length, false, true);
             return { n: 0, how: 'preview', rows: M ? M.rows.length : 0, unmatched: M ? M.left.slice() : [] };
         }
-        _commit(true); _note('Imported ' + n + ' row' + (n === 1 ? '' : 's') + '.' + (UNMATCHED.length ? ' Columns not matched to the sheet (left out): ' + UNMATCHED.slice(0, 6).join(', ') + (UNMATCHED.length > 6 ? ', …' : '') + '.' : ''));
+        ST.page = Math.max(0, Math.ceil(ST.rows.length / VIEW) - 1); ST.cur = ST.rows.length - 1; if (ST.panes) ST.panes.open('readings');
+        _commit(true); _toEnd(); _note('Imported ' + n + ' row' + (n === 1 ? '' : 's') + '.' + (UNMATCHED.length ? ' Columns not matched to the sheet (left out): ' + UNMATCHED.slice(0, 6).join(', ') + (UNMATCHED.length > 6 ? ', …' : '') + '.' : ''), n ? { undo: _undoOf({ added: ST.rows.slice(had) }) } : null);
         return { n: n, how: 'own', unmatched: UNMATCHED.slice() };
     }
     function _ownNum(x) {
@@ -834,7 +1245,7 @@
     }
     function _list(a) { return a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : (a[0] || ''); }
     function _fillHistorian() {
-        var H = G.WTS_historian;
+        var H = G.WTS_historian; _dropDrafts();
         if (!H || typeof H.query !== 'function') return _note('The historian is not available (Live Data → Mini WellOS).');
         // From / To are wall times: in the site zone when the well has one, else the browser's zone (the same rule as the clock text)
         var soff = _tzOff(_siteTz()), wallMs = function (v) { v = String(v || ''); return soff === null ? Date.parse(v) : Date.parse(v.length === 16 ? v + ':00Z' : v + 'Z') - soff; };
@@ -894,13 +1305,13 @@
                 return _note((why0.length ? 'Nothing was filled: ' + why0.join('; ') + '.' : held && !use.length ? 'Nothing was filled.' : 'The historian has no data for these tags in that window.') + leftTxt);
             }
             if (n0 + times.length > MAXROWS) return _note('The sheet holds at most ' + MAXROWS + ' rows and this fill has ' + times.length + ': nothing was filled. Choose a longer row step or a shorter window.');
-            var place = _placer(times, null), clockOf = {}, anyMean = use.some(function (x) { return !x.w.c.pt; }), anyPt = pt.some(function (x) { return x.miss.length < grid.length; });
+            var place = _placer(times, null), clockOf = {}, added = [], anyMean = use.some(function (x) { return !x.w.c.pt; }), anyPt = pt.some(function (x) { return x.miss.length < grid.length; });
             var remark = anyMean ? 'historian (time-weighted mean' + (anyPt ? '; meters and choke at the row time' : '') + ')' : 'historian (reading at the row time)';
             times.forEach(function (tm) {
                 var pl = place(tm), r = { t: pl.t, clock: pl.clock, remark: remark };
                 clockOf[tm] = pl.clock;
                 Object.keys(at[tm]).forEach(function (key) { _set(r, key, at[tm][key]); });
-                ST.rows.push(r);
+                ST.rows.push(r); added.push(r);
             });
             pt.forEach(function (x) {
                 var m = x.miss.filter(function (y) { return at[y.t]; }).sort(function (p, q) { return p.t - q.t; }); if (!m.length) return;
@@ -911,8 +1322,10 @@
             if (bare.length) said.push('Read as gauge pressure: ' + _list(bare) + '.');
             if (anyMean) said.push('Pressures, temperatures and rates are means over the step that starts at the row time.');
             if (anyPt) said.push('Meters and choke are the last reading at or before the row time.');
+            ST.page = Math.max(0, Math.ceil(ST.rows.length / VIEW) - 1); ST.cur = ST.rows.length - 1;
             _commit(true);
-            _note('Filled ' + times.length + ' row' + (times.length === 1 ? '' : 's') + ' from the historian.' + leftTxt + (said.length ? ' ' + said.join(' ') : ''));
+            _note('Filled ' + times.length + ' row' + (times.length === 1 ? '' : 's') + ' from the historian.' + leftTxt + (said.length ? ' ' + said.join(' ') : ''), { undo: _undoOf({ added: added }) });
+            if (!left.length) _dlgClose();
         }
     }
     function _maxT(r) { var m = -Infinity; ((r && r.series) || []).forEach(function (s) { (s.t || []).forEach(function (t) { if (t > m) m = t; }); }); return m; }
@@ -960,35 +1373,40 @@
         ST.setup = _setupDom();
         var T = G.WTS_testlog, res = $('tl_res');
         if (!T || typeof T.compute !== 'function' || T.NOT_BUILT) { if (res) res.innerHTML = '<div class="val-error">The Test Data Sheet engine is not loaded.</div>'; return; }
-        var c = T.compute(ST.rows, ST.setup);
+        var c = T.compute(_real(), ST.setup);      // a grey row is not on the sheet yet
         ST.last = c;
         var P = T.periods(c.rows, { setup: ST.setup }), Fd = T.validate(c.rows, ST.setup.tol, { fmt: FMT }), cu = T.cleanup(c.rows, ST.setup.criteria);
         G.WTS_state.testlog = { ok: c.ok, periods: P, findings: Fd, cleanup: cu, ts: Date.now() };
-        if (!$('tl_grid')) _renderGrid();
+        if (ST.pick && !P.some(function (p) { return p.id === ST.pick; })) ST.pick = null;
+        if (!$('tl_grid') || !ST.rows.length) _renderGrid();
         else {   // refresh the computed cells in place (keeps the focus in the grid)
-            var d = _doc();
+            var d = _doc(), comp = _compOf();
             Array.prototype.slice.call(d.querySelectorAll('#tl_grid tr[data-r]')).forEach(function (tr) {
-                var cr = c.rows[+tr.getAttribute('data-r')] || {};
-                Array.prototype.slice.call(tr.querySelectorAll('.tl-c')).forEach(function (td) {
-                    var w = td.getAttribute('data-c');
-                    td.textContent = w === 'oil' ? _cmp(cr.oil_stbd, 'liquidRate', 1) : w === 'gas' ? _cmp(cr.gas_mscfd, 'gasRateSmall', 1) : w === 'water' ? _cmp(cr.water_bwpd, 'liquidRate', 1) : _cmp(cr.gor_scf_stb, 'gor', 0);
-                });
+                Array.prototype.slice.call(tr.querySelectorAll('.tl-c')).forEach(function (td) { td.textContent = _comp(td.getAttribute('data-c'), comp[+tr.getAttribute('data-r')]); });
             });
-            var cn = $('tl_count'); if (cn) cn.textContent = ST.rows.length + ' row' + (ST.rows.length === 1 ? '' : 's');
+            _count();
         }
-        if (res) res.innerHTML = _resHtml(c, P, Fd, cu);
+        if (res) {
+            var top = res.querySelector && res.querySelector('.tl-pwrap'), y = top ? top.scrollTop : 0; res.innerHTML = _resHtml(c, P, Fd, cu);
+            if (y && res.querySelector('.tl-pwrap')) res.querySelector('.tl-pwrap').scrollTop = y;
+            if (G.WTS_ui && G.WTS_ui.fold && res.querySelectorAll) Array.prototype.slice.call(res.querySelectorAll('.wts-fold')).forEach(function (s) { var m = s.getAttribute('data-sum'); G.WTS_ui.fold(s, { key: m === null ? 'testlog_method' : 'testlog_period', sum: function () { return m || ''; } }); });
+            if (ST.panes) ST.panes.refresh();
+        }
+        _answers(); _marks(); _marksOf(G.WTS_state.testlog); _fit(); _seeP();
         _showMsg();
         try { var d2 = _doc(); if (d2 && typeof G.CustomEvent === 'function') d2.dispatchEvent(new G.CustomEvent('wts:testlog-changed', { detail: { wellId: _wellId(), periods: P.length, rows: ST.rows.length } })); } catch (e) { /* ignore */ }
     };
     function _resHtml(c, P, Fd, cu) {
-        var h = '<div class="rbox"><div class="rbox-title">③ Flow periods and stabilised rates</div>';
-        if (!P.length) h += '<div class="info-bar">No readings yet: add rows, paste a block or fill from the historian.</div>';
+        // nothing on the sheet: nothing was judged, so no ✓ and nothing to print
+        if (!c.rows.length) return '<div class="rbox rp-skip" data-wts-pane="checks"><div class="tl-l">Nothing to check yet: the sheet has no readings.</div></div>' + _method();
+        var h = '<div class="rbox tl-per" data-wts-pane="readings" data-help="readings"><div class="rbox-title" data-short="Flow periods">③ Flow periods and stabilised rates</div>', lf = '';
+        if (!P.length) h += '<div class="info-bar">No flow period yet: no row has a time.</div>';
         else {
             var anyU = P.some(function (p) { return p.u95; });
-            h += '<div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tl_ptable"><thead><tr><th>Period</th><th>Kind</th><th>Start (h)</th><th>End (h)</th><th>Oil (' + _esc(_ulab('liquidRate', 'STB/d')) + ')</th><th>Gas (' + _esc(_ulab('gasRateSmall', 'Mscf/d')) +
+            h += '<div class="tl-pwrap" style="max-width:100%;overflow-x:auto"><table class="dtable" id="tl_ptable" data-no-stack><thead><tr><th>Period</th><th>Kind</th><th>Start (h)</th><th>End (h)</th><th>Oil (' + _esc(_ulab('liquidRate', 'STB/d')) + ')</th><th>Gas (' + _esc(_ulab('gasRateSmall', 'Mscf/d')) +
                 ')</th><th>Water (' + _esc(_ulab('liquidRate', 'bbl/d')) + ')</th><th>GOR (' + _esc(_ulab('gor', 'scf/STB')) + ')</th><th>Cum oil (' + _esc(_ulab('volume', 'bbl')) + ')</th><th>Cum gas (' + _esc(_ulab('gasVolume', 'MMscf')) + ')</th><th>Stable</th>' + (anyU ? '<th>±U95 oil (%)</th><th>±U95 gas (%)</th>' : '') + '</tr></thead><tbody>';
             P.forEach(function (p) {
-                h += '<tr><td>' + _esc(p.id) + '</td><td>' + _esc(p.kind) + '</td><td>' + _fmt(p.t0, 2) + '</td><td>' + _fmt(p.t1, 2) + '</td><td>' + _cmp(p.rates.oil_stbd, 'liquidRate', 1) + '</td><td>' + _cmp(p.rates.gas_mscfd, 'gasRateSmall', 1) +
+                h += '<tr data-p="' + _esc(p.id) + '" tabindex="0" data-rp-nosnap title="Show this period above"><td>' + _esc(p.id) + '</td><td>' + _esc(p.kind) + '</td><td>' + _fmt(p.t0, 2) + '</td><td>' + _fmt(p.t1, 2) + '</td><td>' + _cmp(p.rates.oil_stbd, 'liquidRate', 1) + '</td><td>' + _cmp(p.rates.gas_mscfd, 'gasRateSmall', 1) +
                     '</td><td>' + _cmp(p.rates.water_bwpd, 'liquidRate', 1) + '</td><td>' + _cmp(p.gor_scf_stb, 'gor', 0) + '</td><td>' + _cmp(p.cum.oil_stb, 'volume', 1) + '</td><td>' + (_fin(p.cum.gas_mscf) ? _cmp(p.cum.gas_mscf / 1000, 'gasVolume', 4) : '—') +
                     '</td><td>' + (p.stable === null ? '—' : (p.stable ? '&#10003; yes' : '&#9888; no')) + '</td>' +
                     (anyU ? '<td>' + (p.u95 && _fin(p.u95.oil_pct) ? '±' + _fmt(p.u95.oil_pct, 2) : '—') + '</td><td>' + (p.u95 && _fin(p.u95.gas_pct) ? '±' + _fmt(p.u95.gas_pct, 2) : '—') + '</td>' : '') + '</tr>';
@@ -1001,28 +1419,31 @@
                 (ST.ckUndo ? '<button type="button" class="btn btn-secondary" id="tl_ck_undo">Undo the choke events</button>' : '') + '</div>';
             var lastFlow = P.filter(function (p) { return p.kind !== 'shutin'; }).pop();
             if (lastFlow) {
-                h += '<div class="rrow"><span class="rl">Last flow period</span><span class="rv">' + _esc(lastFlow.id) + '</span></div>' +
+                lf = '<div class="rrow"><span class="rl">Last flow period</span><span class="rv">' + _esc(lastFlow.id) + '</span></div>' +
                     '<div class="rrow"><span class="rl">Oil rate</span><span class="rv">' + _uf(lastFlow.rates.oil_stbd, 'liquidRate', 1, 'STB/d') + '</span></div>' +
                     '<div class="rrow"><span class="rl">Gas rate</span><span class="rv">' + _uf(lastFlow.rates.gas_mscfd, 'gasRateSmall', 1, 'Mscf/d') + '</span></div>' +
                     '<div class="rrow"><span class="rl">Water rate</span><span class="rv">' + _uf(lastFlow.rates.water_bwpd, 'liquidRate', 1, 'bbl/d') + '</span></div>' +
                     '<div class="rrow"><span class="rl">GOR</span><span class="rv">' + _uf(lastFlow.gor_scf_stb, 'gor', 0, 'scf/STB') + '</span></div>' +
                     '<div class="rrow"><span class="rl">WGR</span><span class="rv">' + _uf(lastFlow.wgr_bbl_mmscf, 'cgr', 1, 'bbl/MMscf') + '</span></div>' +
                     '<div class="rrow"><span class="rl">CGR</span><span class="rv">' + _uf(lastFlow.cgr_bbl_mmscf, 'cgr', 1, 'bbl/MMscf') + '</span></div>';
-                if (lastFlow.sepAtSample) h += '<div class="rrow"><span class="rl">Separator at sample ' + _esc(lastFlow.sepAtSample.id || '') + '</span><span class="rv">' + _uf(lastFlow.sepAtSample.sep_psig, 'pressureG', 0, 'psig') + ', ' + _uf(lastFlow.sepAtSample.sep_F, 'temperature', 0, '°F') + '</span></div>';
+                if (lastFlow.sepAtSample) lf += '<div class="rrow"><span class="rl">Separator at sample ' + _esc(lastFlow.sepAtSample.id || '') + '</span><span class="rv">' + _uf(lastFlow.sepAtSample.sep_psig, 'pressureG', 0, 'psig') + ', ' + _uf(lastFlow.sepAtSample.sep_F, 'temperature', 0, '°F') + '</span></div>';
                 var eroAll = lastFlow.rows.map(function (i) { return c.rows[i] && c.rows[i].erosion; }).filter(Boolean), ero = eroAll.filter(function (e) { return e.ok; });
+                var say = '';
                 if (ero.length) {
                     var worst = ero.reduce(function (a, e) { return (e.E_mm_y > a.E_mm_y) ? e : a; }, ero[0]), vr = ero.reduce(function (a, e) { return Math.max(a, e.ratio); }, 0);
-                    h += '<div class="rrow"><span class="rl">Sand erosion (largest, Erosional Velocity engine)</span><span class="rv">' + _fmt(worst.E_mm_y, 3) + ' mm/y</span></div>' +
+                    lf += '<div class="rrow"><span class="rl">Sand erosion (largest, Erosional Velocity engine)</span><span class="rv">' + _fmt(worst.E_mm_y, 3) + ' mm/y</span></div>' +
                         '<div class="rrow"><span class="rl">Flowline velocity / erosional velocity (largest)</span><span class="rv">' + _fmt(vr, 2) + '</span></div>';
-                    if (ero.some(function (e) { return e.sandOk === false || e.velOk === false; })) h += '<div class="verdict-warn" style="color:var(--yellow)">⚠ Sand erosion above 0.1 mm/y or flowline velocity above the erosional velocity on a row of ' + _esc(lastFlow.id) + ' (Erosional Velocity page rules).</div>';
+                    if (ero.some(function (e) { return e.sandOk === false || e.velOk === false; })) say += '<div class="verdict-warn" style="color:var(--yellow)">⚠ Sand erosion above 0.1 mm/y or flowline velocity above the erosional velocity on a row of ' + _esc(lastFlow.id) + ' (Erosional Velocity page rules).</div>';
                 }
                 // 6.2: a check the engine refused is said, with its reason: rows and warning that only stay away would read as "no erosion"
                 if (eroAll.length > ero.length) {
                     var pa = _patmSheet(), refused = eroAll.filter(function (e) { return !e.ok; });
                     var whyE = (pa >= 4 && pa <= 16) ? _esc((refused[0].errors || [])[0] || 'the Erosional Velocity engine refused the inputs') :
                         'the atmospheric pressure of the sheet, ' + _uf(pa, 'pressureA', 2, 'psia', 2) + ', must be between ' + _uf(4, 'pressureA', 2, 'psia', 2) + ' and ' + _uf(16, 'pressureA', 2, 'psia', 2);
-                    h += '<div class="verdict-warn" style="color:var(--yellow)">⚠ Sand erosion not worked out on ' + refused.length + ' of ' + eroAll.length + ' row' + (eroAll.length === 1 ? '' : 's') + ' of ' + _esc(lastFlow.id) + ': ' + whyE.replace(/\.$/, '') + '.</div>';
+                    say += '<div class="verdict-warn" style="color:var(--yellow)">⚠ Sand erosion not worked out on ' + refused.length + ' of ' + eroAll.length + ' row' + (eroAll.length === 1 ? '' : 's') + ' of ' + _esc(lastFlow.id) + ': ' + whyE.replace(/\.$/, '') + '.</div>';
                 }
+                // the rows of the last flow period stand folded: the answers over the page hold the same numbers; in the report they are printed as before
+                h += '<section class="wts-fold" data-sum="' + _esc('WGR ' + _uf(lastFlow.wgr_bbl_mmscf, 'cgr', 1, 'bbl/MMscf') + ' · CGR ' + _uf(lastFlow.cgr_bbl_mmscf, 'cgr', 1, 'bbl/MMscf')) + '"><button type="button" class="wts-fold-b"><span class="wts-fold-t">' + _esc(lastFlow.id) + ', the last flow period</span><span class="wts-fold-v"></span></button><div class="wts-fold-p"><div class="tl-rows">' + lf + '</div></div></section>' + say;
                 var st = lastFlow.stability;
                 if (lastFlow.stable === true) h += '<div class="verdict-ok" style="color:var(--green)">✓ ' + _esc(lastFlow.id) + ' is stable: the last ' + st.window_rows + ' rated rows are within ±' + _fmt(st.tol_pct, 1) + ' % of their mean (worst ' + _fmt(st.worst_pct, 2) + ' %, ' + _esc(st.channel) + ').</div>';
                 else if (lastFlow.stable === false) h += '<div class="verdict-warn" style="color:var(--yellow)">⚠ ' + _esc(lastFlow.id) + ' is not yet stable: ' + _esc(st.channel) + ' varies ' + _fmt(st.worst_pct, 2) + ' % from its mean on the last ' + st.window_rows + ' rated rows (tolerance ±' + _fmt(st.tol_pct, 1) + ' %).</div>';
@@ -1031,31 +1452,39 @@
         }
         h += '</div>';
         // ④ clean-up
-        h += '<div class="rbox"><div class="rbox-title">④ Clean-up advisory (your criteria — not a standard)</div>';
-        if (!cu.items.length) h += '<div class="info-bar">Set clean-up criteria in the set-up card to see the advisory.</div>';
+        h += '<div class="tl-two" data-wts-pane="checks"><div class="rbox tl-cu"><div class="rbox-title" data-short="Clean-up (your criteria, not a standard)">④ Clean-up advisory (your criteria — not a standard)</div>';
+        if (!cu.items.length) h += '<div class="tl-l">No criteria are set, so clean-up is not judged. They stand in Set-up.</div>';
         else {
             cu.items.forEach(function (it) { h += '<div class="rrow"><span class="rl">' + _esc(it.label) + '</span><span class="rv">' + (it.pass === null ? '— not enough rows' : (it.pass ? '✓ ' : '⚠ ') + (_fin(it.value) ? _fmt(it.value, 2) : _esc(it.value)) + ' (criterion ' + (_fin(it.limit) ? _fmt(it.limit, 2) : _esc(it.limit)) + ')') + '</span></div>'; });
             h += cu.advisory === 'complete' ? '<div style="color:var(--green)">✓ Clean-up complete against your criteria (advice, not a standard).</div>' : '<div style="color:var(--yellow)">⚠ Clean-up not yet complete against your criteria (advice, not a standard).</div>';
         }
         h += '</div>';
         // ⑤ checks
-        h += '<div class="rbox"><div class="rbox-title">⑤ Data checks</div>';
+        h += '<div class="rbox"><div class="rbox-title" data-short="Data checks">⑤ Data checks</div>';
         if (!Fd.length) h += '<div style="color:var(--green)">✓ No data-check findings.</div>';
         else {
-            h += '<table class="dtable" id="tl_ftable"><thead><tr><th>Check</th><th>Rows</th><th>Finding</th></tr></thead><tbody>';
-            Fd.forEach(function (f) { h += '<tr><td>' + (f.severity === 'warn' ? '⚠ ' : 'ⓘ ') + _esc(f.code) + '</td><td>' + _esc(f.rows.slice(0, 12).map(function (x) { return x + 1; }).join(', ') + (f.rows.length > 12 ? ' …' : '')) + '</td><td>' + _esc(f.text) + '</td></tr>'; });
-            h += '</tbody></table>';
+            h += '<div class="tl-fwrap" style="max-width:100%;overflow-x:auto"><table class="dtable" id="tl_ftable" data-no-stack><thead><tr><th>Check</th><th>Rows</th><th>Finding</th></tr></thead><tbody>';
+            Fd.forEach(function (f) { h += '<tr><td>' + (f.severity === 'warn' ? '⚠ ' : 'ⓘ ') + '<span data-word="' + _esc(WORD[f.code] || f.code) + '">' + _esc(f.code) + '</span></td><td class="tl-rowsof">' + f.rows.slice(0, 12).map(function (x) { return '<span class="tl-go" role="link" tabindex="0" data-go="' + (x + 1) + '" title="Go to this row">' + (x + 1) + '</span>'; }).join(', ') + (f.rows.length > 12 ? '<span class="tl-more"> …</span>' : '') + '</td><td>' + _finding(f) + '</td></tr>'; });
+            h += '</tbody></table></div>';
         }
         (c.warnings || []).slice(0, 5).forEach(function (w) { h += '<div style="color:var(--yellow);margin-top:4px">⚠ ' + _esc(w.msg) + '</div>'; });
         (c.errors || []).forEach(function (e) { h += '<div class="val-error">' + _esc(e) + '</div>'; });
-        h += '</div>';
-        h += '<div class="info-bar" style="margin-top:8px"><b>Notes</b> Oil: (m1 − m0) × meter factor × CTL (API MPMS 11.1 Table 6A, as the Oil &amp; Gas Rate page) × (1 − BS&amp;W) × shrinkage × 1440 / interval. Gas: the AGA-3 engine of the AGA-3 page (flange taps). ' +
+        return h + '</div></div>' + _method();
+    }
+    // on the screen a finding names the reading and not its key; the report keeps the words of the engine
+    function _finding(f) {
+        var x = String(f.text), n = f.code === 'RANGE' && f.field ? NAME[f.field] || { oil_stbd: 'Oil rate', gas_mscfd: 'Gas rate', water_bwpd: 'Water rate', dsc_F: 'Temperature downstream of the choke' }[f.field] : null, y = n ? x.split('Value of ' + f.field).join(n) : f.code === 'FROZEN' && f.field === 'sep_psig' ? x.replace(/check the gauge\.$/, 'check the gauge. A steady controller does this too.') : x;
+        return y === x ? _esc(x) : '<span data-word="' + _esc(y) + '">' + _esc(x) + '</span>';
+    }
+    // the checks by their name on the screen; the report and the exports keep the code
+    var WORD = { NO_TIME: 'No time', TIME_GAP: 'Time gap', FROZEN: 'Frozen value', DUAL_GAUGE: 'Two gauges', CLOCK: 'Clock', MASS: 'Water balance', CHOKE_RATE: 'Rate for the choke', CHOKE_MIX: 'Choke sizes', RANGE: 'Out of range', CUM_GAP: 'Hours without a rate', INTERVAL_SPANS: 'Volume over a change' };
+    function _method() {
+        return '<section class="wts-fold" data-wts-pane="checks"><button type="button" class="wts-fold-b"><span class="wts-fold-t">Method and limits</span><span class="wts-fold-v"></span></button><div class="wts-fold-p"><div class="info-bar"><b>Notes</b> Oil: (m1 − m0) × meter factor × CTL (API MPMS 11.1 Table 6A, as the Oil &amp; Gas Rate page) × (1 − BS&amp;W) × shrinkage × 1440 / interval. Gas: the AGA-3 engine of the AGA-3 page (flange taps). ' +
             'Cumulatives: a rate from two meter readings counts from the earlier reading, a typed or orifice rate from the previous row; no hour is counted twice, the row that opens a period adds no volume, ' +
             'and hours without a rate are left out and named under ⑤. A period is stable when its last rated rows are within the tolerance of their mean — your criteria, not a standard. ' +
             'The rate-vs-bean check uses the Choke Performance engine and is provisional — not verified against a published example. Shut-in periods have no stability verdict. ' +
             'Sand erosion (with a flowline ID): the Erosional Velocity page engine at the downstream-of-choke (else separator) pressure and temperature and the atmospheric pressure of this sheet, liquid SG 0.85, Z 0.9, 250 µm sand, bend R/D 1.5, continuous service — its page defaults. ' +
-            'U95 (when shown): screening estimate — input uncertainties are your judgement (provisional).</div>';
-        return h;
+            'U95 (when shown): screening estimate — input uncertainties are your judgement (provisional).</div></div></section>';
     }
 
     G.WTS_calcRegistry = G.WTS_calcRegistry || {};
@@ -1072,11 +1501,19 @@
             G.WTS_testlog_ext.forEach(function (x) { if (!x || typeof x.status !== 'function') return; try { var t = x.status(); if (t && t.text) r.text = (r.text + ' · ' + String(t.text)).slice(0, 80); } catch (e) { /* ignore */ } });
             return r;
         },
-        hooks: { silent: true, after: function () { if ($('tl_root')) { ST.rows = _rowsLoad(); G.calcTestLog(); _renderGrid(); } } },
+        hooks: { silent: true, after: function () { if ($('tl_root')) { ST.rows = _rowsLoad(); ST.view = _viewLoad(); G.calcTestLog(); _renderGrid(); _histBoxes(); _gates(); if (ST.panes && !ST.shown) ST.panes.open(ST.rows.length ? 'readings' : 'setup'); } } },
+        find: _find,
         render: render
     };
+    // the fields of the two boxes for the search of the header: they stand on no tab, a press opens their box
+    function _find() {
+        var go = function (n, id) { return function () { if (!ST.dlg || ST.dlg.n !== n) _dlgOpen(n); var e = $(id), P = G.WTS_panes; if (e && P && P.reveal) P.reveal(e, { focus: true, ring: true }); else if (e && e.focus) e.focus(); }; }, H = G.WTS_historian, out = [];
+        if (!$('tl_root') || ST.dlg) return out; out.push({ id: 'tl_paste', label: 'Rows to paste · Paste a table', names: ['Paste a table', 'Rows to paste'], run: go('paste', 'tl_paste') });
+        if (!H || typeof H.query !== 'function') return out;
+        return out.concat([['tl_h_from', 'From'], ['tl_h_to', 'To'], ['tl_h_step', 'Row every']].concat(HCH.filter(_histOn).map(function (c) { return [c.id, c.l + ' tag']; })).map(function (x) { return { id: x[0], label: x[1] + ' · Rows from the historian', names: [x[1], x[1] + ' historian'], run: go('hist', x[0]) }; }));
+    }
     function _status0() {
-        var s = G.WTS_state && G.WTS_state.testlog, rows = Array.isArray(ST.rows) ? ST.rows : _rowsLoad();
+        var s = G.WTS_state && G.WTS_state.testlog, rows = Array.isArray(ST.rows) ? _real() : _rowsLoad();
         if (!rows.length) return { state: 'empty', at: null, text: 'No readings yet', next: null };
         if (!s || !Array.isArray(s.periods)) return { state: 'inputs', at: null, text: rows.length + ' readings', next: null };
         var at = s.ts ? new Date(s.ts).toISOString() : null, warn = (s.findings || []).some(function (f) { return f.severity === 'warn'; });
@@ -1084,7 +1521,18 @@
         return { state: warn ? 'warn' : 'result', at: at, text: txt, next: s.periods.length ? { route: 'prism', label: 'Send the periods to PRiSM' } : null };
     }
     if (typeof document !== 'undefined' && document.addEventListener) {
-        document.addEventListener('wts:unit-system-changed', function () { if ($('tl_root') && Array.isArray(ST.rows)) { G.calcTestLog(); _renderGrid(); } });
+        document.addEventListener('wts:unit-system-changed', function () { if ($('tl_root') && Array.isArray(ST.rows)) { ST.edit = null; G.calcTestLog(); _renderGrid(); } });
+        // the name of a column pressed in the help: its cell in the row used last gets the id, so the panel finds it and rings it
+        document.addEventListener('click', function (ev) {
+            var b = ev.target && ev.target.closest ? ev.target.closest('[data-help-field^="tl_r_"]') : null; if (!b || !$('tl_root') || !Array.isArray(ST.rows)) return;
+            var id = b.getAttribute('data-help-field'), c = _vis().filter(function (x) { return 'tl_r_' + x.k.replace('.', '_') === id; })[0], q = c ? '#tl_grid .tl-cell[data-k="' + c.k + '"]' : '', e = c ? document.querySelector(q + '[data-r="' + ST.at + '"]') || document.querySelector(q) : null; if (e) _named(e, c);
+        }, true);
+        // the page is left: a grey row goes, what was typed in it is on the sheet already
+        document.addEventListener('wts:page-leave', function (ev) { var a = document.activeElement; if (_mounted() && (_isCell(a) || (a && a.closest && a.closest('#tc_root')))) a.blur(); if (ST.no && ST.no.press === PRESS && _mounted() && ev && ev.detail && ev.detail.left) ev.detail.left.push(ST.no.say); ST.no = null; if (_mounted()) _dropDrafts(); });
+        ['pointerdown', 'keydown'].forEach(function (t) { document.addEventListener(t, function () { PRESS++; }, true); });
+        // the browser goes or the app falls asleep with a cell still open: what stands in it and can be counts
+        var keep = function () { var E = ST.edit, t = E && E.el, c = t && _colOf(t.getAttribute('data-k')); if (!t || !c || !_mounted() || t.value === E.text || _readCell(c, t.value).why) return; _entry(t); };
+        if (G.addEventListener) G.addEventListener('pagehide', keep); document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') keep(); });
         // 6.2: a change of the site atmospheric pressure (Settings) works the open sheet out again: orifice gas and sand check follow it when the
         // sheet has no pressure of its own. A sheet the Quick Report has captured is captured again, so that both say the same.
         document.addEventListener('wts:site-patm-changed', function () {
@@ -1092,12 +1540,12 @@
             G.calcTestLog();
             try { if (typeof G.WTS_snapshotNow === 'function' && (JSON.parse(G.localStorage.getItem('wts_report_snapshots') || '{}') || {}).testlog) G.WTS_snapshotNow(); } catch (e) { /* the page is right; the capture follows with the next click */ }
         });
-        document.addEventListener('wts:number-format-changed', function () { if ($('tl_root') && Array.isArray(ST.rows)) _renderGrid(); });
+        document.addEventListener('wts:number-format-changed', function () { if ($('tl_root') && Array.isArray(ST.rows)) { ST.edit = null; _renderGrid(); _answers(); } });
         // another well or project: the rows are read again from storage on the next calc / store read
-        ['wts:project-loaded', 'wts:project-new', 'wts:well-changed'].forEach(function (t) { document.addEventListener(t, function () { ST.rows = $('tl_root') ? _rowsLoad() : null; ST.ckUndo = null; _pvClose(); ST.histAsk = null; ST.last = null; ST.setup = null; if (G.WTS_state) G.WTS_state.testlog = null; }); });
+        ['wts:project-loaded', 'wts:project-new', 'wts:well-changed'].forEach(function (t) { document.addEventListener(t, function (ev) { if (t !== 'wts:well-changed' && !(ev && ev.detail && ev.detail.source === 'well')) { CLRM = {}; try { G.sessionStorage.removeItem(CLR); } catch (e) { /* none */ } } ST.rows = $('tl_root') ? _rowsLoad() : null; ST.view = null; ST.seen = {}; ST.fresh = []; ST.typed = []; ST.edit = null; ST.at = null; ST.cur = null; ST.pick = null; ST.seenP = null; ST.sc = 1e9; ST.ckUndo = null; _pvClose(); ST.histAsk = null; ST.last = null; ST.setup = null; if (G.WTS_state) G.WTS_state.testlog = null; }); });
     }
     // test hook
-    G.WTS_testlog_page = { state: function () { return ST; }, paste: function (text, row, col) { return _pasteBlock(text, row == null ? ST.rows.length : row, col || 0); }, csv: function () { return _exportCsv(); }, imported: function (res) { var n = _addImported(res); _commit(true); return n; }, importText: function (text) { return _importText(text); }, cols: function () { return _cols(ST.setup || _setupDom()); } };
+    G.WTS_testlog_page = { add: _add, refused: _refused, justRefused: function () { return !!(ST.no && ST.no.press === PRESS); }, cleared: _clrGet, back: _back, visible: function () { return _vis().map(function (c) { return c.k; }); }, read: function (k, text) { return _readCell(_colOf(k), text); }, state: function () { return ST; }, paste: function (text, row, col) { return _pasteBlock(text, row == null ? ST.rows.length : row, col || 0); }, csv: function () { return _exportCsv(); }, imported: function (res) { var n = _addImported(res); _commit(true); return n; }, importText: function (text) { return _importText(text); }, cols: function () { return _cols(ST.setup || _setupDom()); } };
     if (Array.isArray(G.__V5_STUBS)) { var ix = G.__V5_STUBS.indexOf('testlog page'); if (ix !== -1) G.__V5_STUBS.splice(ix, 1); }
 })();
 // === SELF-TEST ===

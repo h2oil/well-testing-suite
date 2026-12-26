@@ -55,6 +55,13 @@ const WD = (ex) => `var e = window.WTS_wellperf_page.examples()["${ex}"], t = JS
 const WDRUN = (s) => `var P = window.WTS_welldyn_page; P.sim().run(${s}); P.step(); P.step();`;
 const WDSET = (o) => `var o = ${JSON.stringify(o)}; Object.keys(o).forEach(function (k) { var e = document.getElementById(k); if (e.type === "checkbox") e.checked = o[k]; else e.value = o[k]; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); });`;
 const BU_SET = `var set = function (id, v) { var e = document.getElementById(id); if (e.type === "checkbox") e.checked = v; else e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); };`;      // buildup
+// testlog: ten readings with every column that has a check behind it; the store of the page takes them, the page works them out
+const TL_ROWS = (ev, rate) => `var R = []; for (var i = 0; i < 10; i++) { var c = i < 3 ? 16 : i < 6 ? 24 : 32, r = { t: i, clock: '2026-12-01T' + ('0' + (8 + i)).slice(-2) + ':' + (i === 8 ? '20' : '00'), choke_64: c, whp_psig: 2450 - i * 70, whp2_psig: 2449 - i * 71, wht_F: 95 + i, sep_psig: 250, sep_F: 90,
+  bsw_pct: 12 - i, sand_pptb: 9 - i * 0.5, cl_ppm: 9000 - 300 * i, h2s_ppm: 12, co2_pct: 1.2, remark: i === 2 ? '=a <b> "c"' : '' };
+  ${rate ? 'r.oil = { rate_stbd: 1500 + 30 * i }; r.gas = { rate_mscfd: 2000 + 20 * i }; r.water = { rate_bwpd: 90 + i }; if (i > 7) { r.choke_64 = 0; r.oil.rate_stbd = r.gas.rate_mscfd = r.water.rate_bwpd = 0; }' : 'r.oil = { m1_bbl: 1000 + i * 95 + i * i * 3 }; r.water = { m1_bbl: 50 + 9 * i }; r.gas = { hw_inH2O: 30 + i * 2, ps_psig: 248, tf_F: 88 };'}
+  if (${ev}) { r.event = { type: 'choke' }; r.kind = 'event'; } if (${!!rate} && i === 8) { r.event = { type: 'close' }; r.kind = 'event'; } if (i === 5) r.sample = { id: 'S1', kind: 'oil' }; R.push(r); }
+  window.WTS_testlog_store.save(R); window.calcTestLog();`;
+const TL_SET = (l) => `var l = ${JSON.stringify(l)}; Object.keys(l).forEach(function (k) { var e = document.getElementById(k); if (e.type === "checkbox") e.checked = l[k]; else if (e.type !== "number" || window.WTS_units.applyCanonical(e, +l[k]) === null) e.value = l[k]; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); });`;
 module.exports = {
   // ── shared ──
   home: { skip: ['calc', 'example', 'second', 'edge'] },
@@ -62,7 +69,12 @@ module.exports = {
   releasenotes: { skip: ['calc', 'example', 'second', 'edge'] },
   privacy: { skip: ['calc', 'example', 'second', 'edge'] },
   gaevents: { skip: ['calc', 'example', 'second', 'edge'] },
-  wells: { skip: ['example', 'second', 'edge'] },
+  // wells (lane T1 of 6.6): three wells with results, a field and a pad; then a file of cases
+  wells: { kit: true, skip: ['example', 'second', 'edge'], own: [
+    ['three wells', `var W = window.WTS_wells, put = function (r) { localStorage.setItem('wts_mw_results', JSON.stringify({ v: 1, r: r })); };
+      put({ oilgas: { oil: 1820.4, gas: 2410, gor: 1324 }, h2sroe: { x100: 812, x500: 391 }, buildup: { S: 4.2, dS: 1.1, alertCode: 'possible', k: 38 } }); W.rename(W.active(), 'Alpha-7H'); W.create('Beta-2');
+      put({ gasdeliv: { aof: 45210 }, wellkill: { kwf: 10.42 } }); W.create('Gamma-11 re-entry'); var f = W.addNode('field', 'Alpha').id || 'f1', p = W.addNode('pad', 'Pad 1', f).id || 'p1'; W.move('w1', p); W.move('w2', f); window.WTS_nav('home'); window.WTS_nav('wells');`],
+    ['cases run', `document.getElementById('bt_text').value = JSON.stringify(window.WTS_calcApi.example()); document.getElementById('bt_run').click();`]] },
   // efficiency and transmissivity x 1.1 are refused; the page then draws a picture with that sentence only, and whether the report takes such a
   // nearly empty picture hangs on its width (in 6.2.1 too)
   flare: { free: ['fl_eff', 'fl_tau'], tabs: 3 },
@@ -127,6 +139,13 @@ module.exports = {
   wellperf: { kit: true, wait: 1500, skip: ['calc', 'example', 'second', 'edge'], exports: [{ name: 'report', js: WP_REPORT }, { name: 'tables', js: 'window.WTS_wellperf_page.csv()' }], own: WP_STEPS },
   // ── the frame of WTS_pageKit (6.6): aga3, tank, flowline (W0). `second` types with one entry each and `edge` empties the first field of the page, which is another one since the
   // fields stand in another order: what `edge` does is done here by name
+  // ── testlog (lane T1 of 6.6): sheets written through the store of the page, then the set-up by name ──
+  testlog: { kit: true, skip: ['example'], own: [['ten readings, three beans', TL_ROWS('i === 3 || i === 6')], ['clean-up criteria', TL_SET({ tl_cleanup: 'P1', tl_c_bsw: '10', tl_c_sand: '5', tl_c_cl: 'falling', tl_c_whp: '3', tl_api: '35', tl_shrink: '0.93', tl_c_load: '40', tl_c_loadbbl: '300' })],
+    ['sand check, gross liquid', TL_SET({ tl_sand_id: '4', tl_gross: true, tl_patm: '13.2' })], ['beans without an event', TL_ROWS('false')], ['rates typed, a shut-in', TL_SET({ tl_oilmode: 'rate', tl_gasmode: 'rate', tl_watmode: 'rate' }) + TL_ROWS('i === 3', true)],
+    ['meters again, wide limits', TL_SET({ tl_oilmode: 'meter', tl_gasmode: 'orifice', tl_watmode: 'meter', tl_gap: '0.5', tl_frozen: '3', tl_dual: '1', tl_clockmin: '1', tl_mass: '0', tl_win: '4', tl_tol: '1' })], ['one reading', 'window.WTS_testlog_store.save(window.WTS_testlog.rows().slice(0, 1)); window.calcTestLog();'], ['all of them again', TL_ROWS('i === 3 || i === 6')],
+    ['programme and its cost', `document.getElementById('tc_open').click(); document.getElementById('tc_fromrules').click(); [].forEach.call(document.querySelectorAll('#tc_rtab input[data-k=rate_day]'), function (e, i) { e.value = String(1000 * (i + 1)); e.dispatchEvent(new Event('change', { bubbles: true })); }); document.getElementById('tc_est').click();`]] },
+  clientinfo: { kit: true, skip: ['example'], own: [['filled', 'document.getElementById("ci_showlogo").checked = true;' + TL_SET({ ci_client: 'Operator Energy Ltd', ci_contact: 'A. Tester', ci_email: 'name@company.example', ci_well: 'Alpha-7H', ci_field: 'Alpha Field', ci_rig: 'Rig A', ci_engineer: 'B. Engineer', ci_notes: 'Night <b> shift' })]] },
+  // ── end testlog ──
   aga3: { kit: true, skip: ['example', 'edge'], own: [['a field empty', 'var e = document.getElementById("a_SG"); e.value = ""; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true }));'],
     ['pipe taps, ideal gravity, Z typed', '[["a_SG","0.82"],["a_tap","pipe"],["a_sgb","ideal"],["a_Z","0.9"]].forEach(function (x) { var e = document.getElementById(x[0]); e.value = x[1]; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); });']] },
   tank: { kit: true, skip: ['example'] }, gascalc: { kit: true, skip: ['example'] },

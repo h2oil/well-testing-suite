@@ -35,27 +35,30 @@
 
     function _html() {
         var A = _api();
-        return '<div class="card" id="bt_card"><div class="card-title">Batch run from a case file</div>' +
-            '<div class="rp-skip" id="bt_in">' +
-            '<div style="font-size:12px;color:var(--text2);margin-bottom:6px">Run the cases of a .json case file through the listed calculations without changing any page; ' +
-            'check them against the expected values in the file and download the results. Nothing is stored.</div>' +
-            '<div class="fg-item"><label for="bt_file">Case file (.json)</label><input type="file" id="bt_file" accept=".json,application/json"></div>' +
-            '<div class="fg-item"><label for="bt_text">or paste the case file</label><textarea id="bt_text" rows="5" spellcheck="false" style="font-family:monospace;font-size:12px" placeholder="{&quot;format&quot;: &quot;wts-cases&quot;, &quot;v&quot;: 1, &quot;cases&quot;: [ … ]}"></textarea></div>' +
-            '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0">' +
-            '<button type="button" class="btn btn-secondary" id="bt_validate">Validate</button>' +
-            '<button type="button" class="btn btn-primary" id="bt_run">Run</button>' +
-            '<button type="button" class="btn btn-secondary" id="bt_cancel"' + (ST.running ? '' : ' hidden style="display:none"') + '>Cancel</button>' +   // .btn sets display, so [hidden] alone does not hide it (5.5 integration)
-            '<button type="button" class="btn btn-secondary" id="bt_example">Example case file</button></div>' +
-            '<div id="bt_prog" role="status" aria-live="polite" style="font-size:12px;color:var(--text2)"></div>' +
-            '<div id="bt_msg"></div>' +
-            '<details id="bt_fmt"><summary>Format</summary><pre id="bt_fmt_txt" style="white-space:pre-wrap;font-size:11px;max-height:320px;overflow:auto">' +
-            _esc(A ? A.formatDoc() : 'The calculation API is not loaded in this build.') + '</pre></details>' +
+        // 6.6: a tab of its own on Well Comparison: the file at the left, what came out at the right
+        return '<div class="card" id="bt_card"><div class="card-title wts-vh">Batch run from a case file</div><div class="wts-io" style="--wts-in:360px">' +
+            '<div class="rp-skip wts-in" id="bt_in">' +
+            '<div style="font-size:12.5px;line-height:1.4;color:var(--text2);margin-bottom:8px">Runs the cases of a .json case file through the listed calculations without changing any page, ' +
+            'checks them against the expected values in the file and offers the results as files. Nothing is stored.</div>' +
+            '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px"><button type="button" class="wts-b" id="bt_pick">Choose a case file…</button><span id="bt_name" style="flex:1 1 120px;min-width:0;font-size:12.5px;overflow-wrap:anywhere">' + _esc(ST.name || 'No file yet (.json)') + '</span><input type="file" id="bt_file" accept=".json,application/json" aria-label="Case file (.json)" hidden></div>' +
+            '<div class="fg-item" style="margin-top:8px"><label for="bt_text">or paste the case file</label><textarea id="bt_text" rows="7" spellcheck="false" style="font-family:monospace;font-size:12px;width:100%;box-sizing:border-box;background:var(--bg0);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 8px" placeholder="{&quot;format&quot;: &quot;wts-cases&quot;, &quot;v&quot;: 1, &quot;cases&quot;: [ … ]}"></textarea></div>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">' +
+            '<button type="button" class="wts-b" id="bt_run">Run</button>' +
+            '<button type="button" class="wts-b" id="bt_validate">Validate</button>' +
+            '<button type="button" class="wts-b" id="bt_cancel"' + (ST.running ? '' : ' hidden style="display:none"') + '>Cancel</button>' +   // .btn sets display, so [hidden] alone does not hide it (5.5 integration)
+            '<button type="button" class="wts-b" id="bt_example">Example case file</button></div>' +
+            '<div id="bt_prog" role="status" aria-live="polite" style="font-size:12.5px;color:var(--text2)"></div>' +
+            '<div id="bt_msg" style="font-size:12.5px"></div>' +
             '</div>' +
-            '<div id="bt_res"></div></div>';
+            '<div class="wts-out"><div id="bt_res"></div><div class="rp-skip" id="bt_none" style="font-size:12.5px;color:var(--text2);padding:4px 0">The results stand here after Run.</div>' +
+            '<details id="bt_fmt" class="rp-skip"><summary style="min-height:24px;line-height:24px;cursor:pointer;font-size:12.5px">Format of a case file</summary><pre id="bt_fmt_txt" style="white-space:pre-wrap;font-size:11px;margin:4px 0 0;max-height:max(220px,calc(var(--wts-room,600px) - 110px));overflow:auto">' +
+            _esc(A ? A.formatDoc() : 'The calculation API is not loaded in this build.') + '</pre></details>' +
+            '</div></div></div>';
     }
 
     function _msg(html) { var m = _q('#bt_msg'); if (m) m.innerHTML = html; }
     function _prog(t) { var p = _q('#bt_prog'); if (p) p.textContent = t; }
+    function _main(on) { var b = _q('#bt_run'); if (b) b.classList.toggle('wts-b--main', !!on); }      // orange while a case file waits for its run
     function _src() { var t = _q('#bt_text'); return t ? String(t.value || '') : ST.text; }
 
     function validate(text) {
@@ -67,7 +70,7 @@
         ST.parsed = p;
         if (!p.ok) {
             _msg('<div class="val-error"><strong>The case file has errors:</strong><ul>' + p.errors.slice(0, 50).map(function (e) {
-                return '<li>' + _esc(e.code) + (e.id ? ' (case ' + _esc(e.id) + ')' : '') + ': ' + _esc(e.msg) + '</li>'; }).join('') + '</ul></div>');
+                return '<li>' + (e.id ? 'Case ' + _esc(e.id) + ': ' : '') + _esc(e.msg) + ' (' + _esc(e.code) + ')</li>'; }).join('') + '</ul></div>');
         } else {
             var by = {};
             p.cases.forEach(function (c) { by[c.engine] = (by[c.engine] || 0) + 1; });
@@ -91,6 +94,7 @@
     function _render(r) {
         var box = _q('#bt_res');
         if (!box) return;
+        var no = _q('#bt_none'); if (no) no.hidden = !!r;
         if (!r) { box.innerHTML = ''; return; }
         var A = _api(), s = r.summary || {};
         // Key results per case (5.5 review fix): the case's own first outputs as "name = value unit", field units from WTS_calcApi.ENGINES[e].outUnits
@@ -106,7 +110,7 @@
             });
             return out.join('; ');
         }
-        var h = '<div class="rbox" id="bt_sum"><div class="rbox-title">Batch run results</div>' +
+        var h = '<div class="rbox" id="bt_sum"><div class="rbox-title">Batch run results</div>' + (r.source && r.source.name ? '<div class="rp-skip" id="bt_of" style="font-size:12.5px;color:var(--text2);overflow-wrap:anywhere">From ' + _esc(r.source.name) + '</div>' : '') +
             '<div class="rrow"><span class="rl">Cases</span><span class="rv">' + s.n + (r.cancelled ? ' of ' + r.planned + ' (cancelled)' : '') + '</span></div>' +
             '<div class="rrow"><span class="rl">Ran</span><span class="rv">' + s.ok + '</span></div>' +
             '<div class="rrow"><span class="rl">Failed (errors listed per case)</span><span class="rv">' + s.failed + '</span></div>' +
@@ -114,22 +118,23 @@
             '<div class="rrow"><span class="rl">Outputs hash (6 significant figures)</span><span class="rv">' + _esc(((r.hashes && r.hashes.outputs) || '—').slice(0, 16)) + '</span></div>';
         h += (s.failed || s.expectFail) ? '<div style="color:var(--yellow)">⚠ ' + (s.failed ? s.failed + ' case(s) did not run' : '') + (s.failed && s.expectFail ? '; ' : '') + (s.expectFail ? s.expectFail + ' case(s) missed an expected value' : '') + '.</div>'
             : '<div style="color:var(--green)">✓ Every case ran' + (s.expectPass ? ' and met its expected values' : '') + '.</div>';
-        h += '<div class="table-wrap" style="overflow-x:auto"><table class="dtable" id="bt_table"><thead><tr><th>Case</th><th>Calculation</th><th>Ran</th><th>Expected</th><th>Key results (field units)</th></tr></thead><tbody>';
+        h += '<div class="table-wrap" style="overflow:auto;max-height:max(200px,calc(var(--wts-room,600px) - 300px))"><table class="dtable" id="bt_table" data-no-stack><thead><tr><th>Case</th><th>Calculation</th><th>Ran</th><th>Expected</th><th>Key results (field units)</th></tr></thead><tbody>';
         (r.cases || []).forEach(function (c) {
             var ex = c.expect ? (c.expect.pass ? '✓ met' : '✗ ' + c.expect.fails.map(function (f) { return f.path; }).join(', ')) : '—';
             h += '<tr><td>' + _esc(c.id) + '</td><td>' + _esc(c.engine) + '</td><td>' + (c.ok ? '✓' : '✗ ' + _esc((c.errors || []).slice(0, 3).map(function (e) { return e.code + (e.path ? ' ' + e.path : ''); }).join('; '))) + '</td><td>' + _esc(ex) + '</td><td>' + _esc(keyResults(c)) + '</td></tr>';
         });
         h += '</tbody></table></div>' +
             '<div class="rp-skip" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">' +
-            '<button type="button" class="btn btn-secondary" id="bt_dl_json">Results .json</button>' +
-            '<button type="button" class="btn btn-secondary" id="bt_dl_csv">Results .csv</button>' +
-            (_wbAvailable() ? '<button type="button" class="btn btn-secondary" id="bt_dl_xlsx">Results .xlsx workbook</button>' : '') + '</div>' +
+            '<button type="button" class="wts-b" id="bt_dl_json">Results .json</button>' +
+            '<button type="button" class="wts-b" id="bt_dl_csv">Results .csv</button>' +
+            (_wbAvailable() ? '<button type="button" class="wts-b" id="bt_dl_xlsx">Results .xlsx workbook</button>' : '') + '</div>' +
             '<div style="margin-top:8px;font-size:12px;color:var(--text2)"><b>Notes</b> Numbers in field units, as the engines return them. ' +
             'The hashes are a change detector at 6 significant figures; expected values are checked within each case tol. ' +
             (ST.journal && ST.journal.ok ? 'Recorded in the project journal.' : 'Recorded in the card only (the journal did not take a batch entry).') + '</div></div>';
         box.innerHTML = h;
     }
 
+    function _file(n) { ST.name = n; var e = _q('#bt_name'); if (e) e.textContent = n || 'No file yet (.json)'; }
     function _save(name, data, mime) {
         try {
             var blob = new G.Blob([data], { type: mime });
@@ -159,7 +164,7 @@
         G.WTS_state.batch = { n: r.summary.n, ok: r.summary.ok, failed: r.summary.failed, hash16: r.hashes && r.hashes.outputs ? r.hashes.outputs.slice(0, 16) : null, ts: Date.now() };
         var c = _q('#bt_cancel'); if (c) { c.hidden = true; c.style.display = 'none'; }
         var b = _q('#bt_run'); if (b) b.disabled = false;
-        _prog(r.cancelled ? 'Cancelled after ' + r.summary.n + ' of ' + r.planned + ' case(s).' : 'Done: ' + r.summary.n + ' case(s).');
+        _main(false); _prog(r.cancelled ? 'Cancelled after ' + r.summary.n + ' of ' + r.planned + ' case(s).' : 'Done: ' + r.summary.n + ' case(s).');
         _render(r);
         return r;
     }
@@ -190,10 +195,12 @@
         el.innerHTML = _html();
         if (ST.results) _render(ST.results);
         var t = _q('#bt_text'); if (t && ST.text) t.value = ST.text;
+        el.addEventListener('input', function (e) { if (e.target.id !== 'bt_text' || ST.running) return; if (ST.name && (!/, changed$/.test(ST.name) || !e.target.value)) _file(e.target.value ? ST.name + ', changed' : ''); _main(true); if (_q('#bt_table')) _prog('The case file has changed. The results are those of the last run.'); });
         el.addEventListener('click', function (e) {
             var x = e.target && e.target.closest ? e.target.closest('button') : null;
             if (!x || !el.contains(x)) return;
-            if (x.id === 'bt_validate') validate();
+            if (x.id === 'bt_pick') { var fi = _q('#bt_file'); if (fi) fi.click(); }
+            else if (x.id === 'bt_validate') validate();
             else if (x.id === 'bt_run') run();
             else if (x.id === 'bt_cancel') cancel();
             else if (x.id === 'bt_example') download('example');
@@ -205,8 +212,10 @@
         if (f) f.addEventListener('change', function () {
             var file = f.files && f.files[0];
             if (!file || typeof file.text !== 'function') return;
-            ST.name = String(file.name || '').slice(0, 120);
-            file.text().then(function (s) { var tx = _q('#bt_text'); if (tx) tx.value = s; validate(s); });
+            _file(String(file.name || '').slice(0, 120));
+            f.value = '';      // the same file can be chosen again, its name stands beside the button and over the results
+            _prog('');
+            file.text().then(function (s) { var tx = _q('#bt_text'); if (tx) tx.value = s; _main(true); validate(s); });
         });
         return { ok: true, errors: [], warnings: [] };
     }

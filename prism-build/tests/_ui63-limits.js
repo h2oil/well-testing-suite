@@ -12,8 +12,8 @@ module.exports = {
   screens: {
     home: { '1440x900': 1, '1280x720': 1.5, '1366x768': 1.5, '1366x633': 1.7 },
     help: { '1440x900': 6, '1280x720': 8.3, '1366x768': 8.3, '1366x633': 3.9 },
-    clientinfo: { '1440x900': 1.6, '1280x720': 2.1, '1366x768': 2.1, '1366x633': 2.4 },
-    wells: { '1440x900': 1.5, '1280x720': 1.9, '1366x768': 1.9, '1366x633': 2.2 },
+    clientinfo: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6, lane T1
+    ...Object.fromEntries(['wells', 'wells/compare', 'wells/tree', 'wells/batch'].map((k) => [k, { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }])),      // 6.6, lane T1
     privacy: { '1440x900': 1.7, '1280x720': 2.2, '1366x768': 2.2, '1366x633': 2.5 },
     aga3: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: the frame of WTS_pageKit; results that do not fit slide in their own column (said by --layout)
     orifice: { '1440x900': 1.7, '1280x720': 2.1, '1366x768': 1.9, '1366x633': 2.4 },
@@ -26,7 +26,7 @@ module.exports = {
     proving: { '1440x900': 2.4, '1280x720': 3.4, '1366x768': 3.2, '1366x633': 3.7 },
     sepqc: { '1440x900': 2.6, '1280x720': 3.3, '1366x768': 3.3, '1366x633': 3.8 },
     wts: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }, 'wts/live': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }, 'wts/setup': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 }, 'wts/results': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }, 'wts/trends': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.4: one screen per tab (4.1)
-    testlog: { '1440x900': 1.7, '1280x720': 2.2, '1366x768': 2.2, '1366x633': 2.5 },
+    ...Object.fromEntries(['testlog', 'testlog/setup', 'testlog/readings', 'testlog/checks', 'testlog/cost'].map((k) => [k, { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 }])),      // 6.6, lane T1: each tab; the sheet slides in its own box
     bottomsup: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     casing: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },
     integrity: { '1440x900': 1, '1280x720': 1.2, '1366x768': 1.2, '1366x633': 1.4 },
@@ -100,7 +100,6 @@ module.exports = {
       chokecnv: { small: 4 },
       chokeflow: { small: 4 },
       chokeperf: { small: 4 },
-      clientinfo: { small: 3 },
       complfluids: { small: 1 },
       elec: { small: 4 },
       esdhi: { small: 2 },
@@ -125,7 +124,6 @@ module.exports = {
       vdrop: { small: 4 },
       wellos: { small: 11 },
       wellperf: { small: 4 },      // the four tabs of the hub on touch: 27 px, drawn by the header of the page as on the other hubs
-      wells: { small: 1 },
     },
     keys: {
       cheminj: { 'far first field': 1 },
@@ -136,6 +134,7 @@ module.exports = {
       integrity: { 'far first field': 1 },
       modbus: { 'far first field': 1 },
       oilipr: { 'far first field': 1 },
+      testlog: { 'far first field': 1 },      // 6.6: four tabs, five buttons and seven answers stand before the fields; "+ Reading" and Enter lead into the sheet
       welldyn: { 'far first field': 1 },      // as for wts: the bar of a running model stands before the values
       wellos: { 'far first field': 1 },
       wells: { 'far first field': 1 },
@@ -143,7 +142,6 @@ module.exports = {
     },
     access: {
       integrity: { contrast: 6 },
-      testlog: { contrast: 14 },
       wellos: { contrast: 14 },
     },
     app: {},
@@ -180,6 +178,12 @@ module.exports = {
     { name: 'Gas deliverability: the inflow into Nodal Analysis', route: 'gasdeliv', clicks: 3, do: [{ click: '#gd_send' }, { click: '#gd_send + .wts-p button:nth-of-type(1)', wait: 500 }, { click: '.wts-take-f button:last-child', wait: 300 }], check: 'document.getElementById("wp_ipr").value === "backPressure" && document.getElementById("wp_ip_C").getClientRects().length > 0' },
     { name: 'Oil IPR: the rate at another pressure', route: 'oilipr', size: '1280x720', clicks: 1, do: [{ click: '#oi_pwfd' }, { type: '800' }, { key: 'Enter' }], check: '+WTS_units.runCanonical(() => document.getElementById("oi_pwfd").value) === 800 && WTS_state.oilipr.ok && document.getElementById("pgBody").scrollTop === 0' },
     { name: 'Gas deliverability on the phone: the example', route: 'gasdeliv', size: '390x844', touch: 1, clicks: 2, do: [{ click: '#gd_more' }, { click: '#gd_more + .wts-p button:nth-of-type(1)', wait: 200 }], check: 'Math.abs(WTS_state.gasdeliv.aofCn - 9033.5) < 1' },
+    // ── testlog, clientinfo, wells (lane T1 of 6.6): the pages as _ui63-cases.js leaves them ──
+    { name: 'Test Data Sheet: one more reading, typed', route: 'testlog', size: '1280x720', clicks: 2, do: [{ click: '#wts_t_testlog_readings' }, { click: '#tl_add' }, { type: '1800' }, { key: 'Enter' }, { type: '1798' }, { key: 'Enter', wait: 200 }], check: 'WTS_testlog.rows().length === 11 && WTS_testlog.rows()[10].t === 10 && WTS_testlog.rows()[10].whp_psig === 1800 && WTS_testlog.rows()[10].whp2_psig === 1798 && document.getElementById("pgBody").scrollTop === 0' },
+    { name: 'Test Data Sheet: a pressure in bar', route: 'testlog', clicks: 2, do: [{ click: '#wts_t_testlog_readings' }, { click: '#tl_grid [data-r="0"][data-k="whp_psig"]' }, { type: '150 bar' }, { key: 'Enter', wait: 200 }], check: 'Math.abs(WTS_testlog.rows()[0].whp_psig - 2175.57) < 0.01' },
+    { name: 'Test Data Sheet on the phone: one more reading', route: 'testlog', size: '390x844', touch: 1, clicks: 2, do: [{ click: '#wts_t_testlog_readings' }, { click: '#tl_add' }, { type: '1800' }, { key: 'Enter', wait: 200 }], check: 'WTS_testlog.rows().length === 11 && WTS_testlog.rows()[10].whp_psig === 1800' },
+    { name: 'Client & Well Info: the name of the well', route: 'clientinfo', clicks: 1, do: [{ click: '#ci_well' }, { key: 'Control+a' }, { type: 'Beta-2' }, { key: 'Enter', wait: 1500 }], check: 'JSON.parse(localStorage.h2oil_client_info).well === "Beta-2"' },
+    { name: 'Well Comparison: open another well', route: 'wells', clicks: 1, do: [{ click: '#mw_table [data-mw-open=w2]', wait: 500 }], check: 'WTS_wells.active() === "w2" && !!document.getElementById("mw_table")' },
     // ── welldyn (lane E1): the page as _ui63-cases.js leaves it: the gas well has loaded up and stands shut in at 2 h 30 ──
     { name: 'Open the well again', route: 'welldyn', clicks: 1, do: [{ click: '#wd_shut', wait: 200 }], check: 'WTS_welldyn_page.sim().state.t > 0 && document.getElementById("wd_shut").textContent.trim() === "Shut in"' },
     { name: 'Separator pressure', route: 'welldyn', clicks: 1, do: [{ click: '#wd_psep' }, { type: '750' }, { key: 'Enter', wait: 200 }], check: 'WTS_welldyn_page.sim().state.psep_psig === 750' },

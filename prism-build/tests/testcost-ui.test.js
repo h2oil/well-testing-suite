@@ -36,7 +36,7 @@ const gitShow = (rev, f) => { try { return execFileSync('git', ['show', rev + ':
 
 module.exports = [
   {
-    name: 'TCU1 built; testlog host closed (rp-skip, nothing written) → Open → controls; design host without period columns; mounted after ⑥',
+    name: 'TCU1 built; testlog host closed (rp-skip, nothing written) → Open → controls; design host without period columns; in the tab Programme & cost',
     wp: WP,
     run(app, assert) {
       const W = app.win;
@@ -45,10 +45,9 @@ module.exports = [
       assert.ok(Array.isArray(W.WTS_testlog_ext) && W.WTS_testlog_ext.some((x) => x.id === 'testcost'), 'registered in WTS_testlog_ext');
       const st0 = snapshot(app);
       openTestlog(app);
-      const ext = app.find('#tl_root > [data-tl-ext="testcost"]');
+      const ext = app.find('#tl_root [data-tl-ext="testcost"]');
       assert.ok(ext, 'ext container inside #tl_root');
-      const kids = Array.from(app.el('tl_root').children);
-      assert.ok(kids.indexOf(ext) > kids.findIndex((k) => /⑥ Hand-offs/.test(k.textContent)), 'after ⑥');
+      assert.strictEqual(ext.getAttribute('data-wts-pane'), 'cost', 'in its own tab (6.6)');
       const root = app.el('tc_root');
       assert.ok(root && root.classList.contains('rp-skip') && root.hasAttribute('data-rp-nosnap') && root.getAttribute('data-no-persist') === '1', 'closed card: rp-skip, nosnap, no-persist');
       assert.ok(/⑦ Programme &? ?(&amp;)?\s?cost|⑦ Programme & cost/.test(root.textContent), 'title');
@@ -356,7 +355,7 @@ module.exports = [
     },
   },
   {
-    name: 'TCU12 review fixes: currency change repaints the Resources heading; a number the parser refuses is not stored (marked + message); Samples label in the app number format',
+    name: 'TCU12 review fixes: currency change repaints the Resources heading; a number the parser refuses is not stored (6.6: the old value comes back, the cell says why); Samples label in the app number format',
     wp: WP,
     run(app, assert) {
       const W = app.win;
@@ -373,7 +372,7 @@ module.exports = [
       app.change(cell, '12,5'); app.flush(10);
       assert.deepStrictEqual(store(app).concepts[0].steps[0].dur, before, 'stored durations unchanged');
       assert.ok(cell.classList.contains('input-err'), 'cell marked');
-      assert.ok(/"12,5" is not a number in the current number format/.test(app.el('tc_msg').textContent), 'message: ' + app.el('tc_msg').textContent);
+      assert.strictEqual(cell.value, String(before.ml), 'the value that counts stands there'); assert.match(app.el('wts_say').textContent, /^Most likely needs hours, or a time with its unit such as 90 min; “12,5” is not one\. It is still /);
       const rcell = app.find('#tc_res_tbl input[data-k="rate_day"], [data-tc-r="0"][data-k="rate_day"]');
       const r0 = store(app).concepts[0].resources[0].rate_day;
       app.change(rcell, 'abc'); app.flush(10);
@@ -387,6 +386,20 @@ module.exports = [
       W.WTS_a11y.decimalComma(true); app.flush(50);
       assert.strictEqual(lab(), 'Samples (100 – 20000)', 'decimal comma: no thousands separator');
       assert.strictEqual(app.errors.length, 0, 'no page errors');
+    },
+  },
+  {
+    name: 'TCU13 (6.6) limits and units at the cell: hours, samples, money; an emptied field gets its default back; the press that left a wrong cell does not estimate; the focus goes to the new step',
+    wp: WP,
+    run(app, assert) {
+      putStore(app, [progA()]); openTestlog(app); const q = (k) => app.find('#tc_steps input[data-tc-s="0"][data-k="' + k + '"]'), P = () => store(app).concepts[0], set = (e, v) => { app.change(e, v); app.flush(5); return e.value; }, say = () => app.el('wts_say').textContent, d0 = J(P().steps[0].dur);
+      set(q('lo'), '-5'); assert.match(say(), /^Low goes from 0 to 2,000 hr\. It is still /); assert.deepStrictEqual(J(P().steps[0].dur), d0); set(q('hi'), '2001'); assert.deepStrictEqual(J(P().steps[0].dur), d0);
+      assert.strictEqual(set(q('lo'), '90 min'), '1.5'); assert.strictEqual(P().steps[0].dur.lo, 1.5); assert.strictEqual(set(q('lo'), '0:30'), '0.5'); assert.strictEqual(set(q('hi'), '20 d'), '480');
+      const n0 = String(P().sim.n); assert.strictEqual(set(app.el('tc_n'), '5'), n0); assert.match(say(), /^Samples go from 100 to 20,000\. /); assert.strictEqual(set(app.el('tc_n'), ''), '4000'); assert.strictEqual(P().sim.n, 4000);
+      const r = app.find('[data-tc-r="0"][data-k="rate_day"]'); set(r, '-1'); assert.match(say(), /^Rate per day cannot be below zero\./); assert.strictEqual(set(r, '1600 USD'), '1600'); assert.strictEqual(set(r, ''), '0');
+      app.click('tc_est'); assert.ok(app.win.WTS_testcostUi.state().est.ok); app.click(app.find('#tc_tabs [role="tab"]')); set(q('ml'), '3'); assert.strictEqual(app.win.WTS_testcostUi.state().est, null);
+      app.fire(app.el('tc_est'), 'pointerdown'); app.change(q('hi'), '9O'); app.click('tc_est'); assert.strictEqual(app.win.WTS_testcostUi.state().est, null, 'the wrong cell is said first'); assert.match(say(), /^High needs hours/); app.fire(app.el('tc_est'), 'pointerdown'); app.click('tc_est'); assert.ok(app.win.WTS_testcostUi.state().est.ok);
+      app.click(app.find('#tc_tabs [role="tab"]')); q('hi').focus(); q('hi').value = '30'; app.fire(app.win, 'pagehide'); assert.strictEqual(P().steps[0].dur.hi, 30, 'an open cell counts when the browser goes'); app.el('tc_addstep').focus(); const n = P().steps.length; app.click('tc_addstep'); assert.strictEqual(app.document.activeElement, app.find('[data-tc-s="' + n + '"][data-k="kind"]')); assert.strictEqual(app.errors.length, 0);
     },
   },
 ];

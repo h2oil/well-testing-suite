@@ -142,7 +142,7 @@ module.exports = [
         let go; H.query = () => new Promise((res) => { go = res; });
         app.input('tl_h_from', iso(a)); app.input('tl_h_to', iso(a + HOUR)); app.click('tl_h_go'); app.click('tl_add'); app.flush(5);
         await settle(app); go(app.toWin({ series: [{ tag: 'M', unit: 'bbl', t: [a], v: [5], q: [0] }] })); await settle(app);
-        assert.strictEqual(stored(app).length, 1, 'only the row added by hand'); assert.ok(/sheet changed/.test(msg(app)), msg(app));
+        assert.strictEqual(stored(app).length, 0, 'the row added by hand holds only its time: not on the sheet (6.6)'); assert.ok(/sheet changed/.test(msg(app)), msg(app));
       } finally { H.query = real; }
     },
   },
@@ -185,7 +185,7 @@ module.exports = [
       assert.ok(/Row 1 holds only a time or a choke: this table takes its place/.test(app.el('tl_pv').textContent), app.el('tl_pv').textContent);
       r = store(); assert.deepStrictEqual(r.map((x) => [x.t, x.choke_64, Math.round(x.gas.hw_inH2O * 1e6) / 1e6]), [[0, 24, 50], [1, 24, 51]]);
       go('t (h)\tWHP (psig)\n0\t900'); assert.ok(/times start at 0/.test(app.el('tl_pv').textContent.replace('0.00', '0')), app.el('tl_pv').textContent); app.click('tl_add'); app.flush(5);
-      app.click('tl_pv_ok'); app.flush(5); assert.strictEqual(stored(app).length, 3, 'the sheet changed after the preview: not stored'); assert.ok(/sheet changed/.test(msg(app)));
+      app.click('tl_pv_ok'); app.flush(5); assert.strictEqual(stored(app).length, 2, 'the sheet changed after the preview: not stored; the new row holds only its time (6.6)'); assert.ok(/sheet changed/.test(msg(app)));
       go('Alpha\tBeta\n1\t2'); assert.ok(!app.el('tl_pv_ok') && /None of the headings/.test(msg(app)), msg(app));
       assert.strictEqual(app.errors.length, 0, app.errors.map((x) => x.message).join('; '));
     },

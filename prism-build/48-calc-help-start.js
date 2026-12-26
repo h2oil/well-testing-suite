@@ -63,7 +63,7 @@ S('proving', 'Liquid meter factor from the prover runs.', 'meter factor'),
 S('sepqc', 'Separator GOR and sample checks.')] },
 { id: 'daily', title: 'Prepare the daily report', purpose: 'One PDF for the day.', steps: [
 S('wells', 'Make sure the right well is active.'),
-S('clientinfo', 'Check the header details and select Save Information.'),
+S('clientinfo', 'Check the names for the report head.'),
 S('', 'Calculate the day’s pages: each calculation is captured for the report.', 'snapshots'),
 S('', 'Quick Report ▾ → Daily well-test report.')] },
 { id: 'workbook', title: 'Export a workbook and check it later', purpose: 'An editable .xlsx with the numbers, charts and a run snapshot.', steps: [
@@ -210,7 +210,7 @@ var faq = [
 { id: 'saved', q: 'Is my work saved?', a: ['Yes, on this device, as you type. To keep a copy or move it, save a project file ([[start#saving|Saving work]]).'] },
 { id: 'device', q: 'How do I move my work to another device?', a: ['Save on the first device, then Open… in the list beside Save on the other one.'] },
 { id: 'metric', q: 'Why does a value change when I select Metric?', a: ['It is the same value converted. Calculations always run in oilfield units ([[start#units|Units]]).'] },
-{ id: 'header', q: 'Why is the client name missing from my report?', a: ['Select **Save Information** in [[clientinfo]]: reports use the saved details.'] },
+{ id: 'header', q: 'Why is the client name missing from my report?', a: ['The report takes the names of the well that is open. See the well in the header, then [[clientinfo]].'] },
 { id: 'offline', q: 'Does the app work offline?', a: ['Yes. The web version works offline after the first visit; the iOS app always does. A few optional parts download a code library the first time they are used.'] },
 { id: 'restart', q: 'How do I start again?', a: ['Press Save, then New project in the list beside it. A new well also starts with empty pages.'] },
 { id: 'contact', q: 'Who do I contact?', a: ['{{email}}. Please quote the version shown under the logo.'] }];

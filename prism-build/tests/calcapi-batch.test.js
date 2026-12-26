@@ -83,7 +83,7 @@ module.exports = [
       app.el('bt_text').value = file([{ id: 'ok', engine: 'gradient', input: G1 }, { id: 'ok', engine: 'gradient', input: G1 }, { id: 'bad id', engine: 'gradient', input: G1 }]);
       app.click('bt_validate'); app.flush(10);
       const msg = app.el('bt_msg').textContent;
-      assert.ok(/DUP_ID \(case ok\)/.test(msg) && /BAD_ID \(case bad id\)/.test(msg), 'codes by case id: ' + msg);
+      assert.ok(/Case ok: [^(]*\(DUP_ID\)/.test(msg) && /Case bad id: .*?\(BAD_ID\)/.test(msg), 'codes by case id: ' + msg);
       app.el('bt_text').value = '{oops'; app.click('bt_validate'); app.flush(10);
       assert.ok(/BAD_JSON/.test(app.el('bt_msg').textContent), 'BAD_JSON listed');
       const s0 = JSON.stringify(snap(app));
