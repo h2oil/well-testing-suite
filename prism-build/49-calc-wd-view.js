@@ -338,7 +338,7 @@
                     ticks.forEach(function (tv) { var y = yLo + (tv - U.md.f(lo)) / ((U.md.f(hi) - U.md.f(lo)) || 1) * (yHi - yLo); ctx.beginPath(); ctx.moveTo(P.x, y); ctx.lineTo(P.x + P.w, y); ctx.stroke(); ctx.fillText(_num(tv, 0), P.x - 4, y); ops += 5; });
                 }
             }
-            if (spec.spread) { ctx.textAlign = 'left'; ctx.fillText((V.view === 'schematic' ? 'MD' : 'TVD') + ' (' + U.md.lab + ')', 4, P.y + P.h + 6); ops += 2; }      // 6.5: beside the numbers it lay on them
+            if (spec.spread) { ctx.textAlign = 'left'; if (sz.w >= 240) ctx.fillText((V.view === 'schematic' ? 'MD' : 'TVD') + ' (' + U.md.lab + ')', 4, P.y + P.h + 6); ops += 2; }      // 6.5: beside the numbers it lay on them
             else { ctx.save(); ctx.translate(11, P.y + P.h / 2); if (ctx.rotate) ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.fillText((V.view === 'schematic' ? 'MD' : 'TVD') + ' (' + U.md.lab + ')', 0, 0); ctx.restore(); ops += 6; }
 
             var vis = g.cells.filter(function (c) { return c.vis; }), idx = vis.map(function (c) { return c.i; });

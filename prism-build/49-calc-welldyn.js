@@ -383,7 +383,7 @@
         else if (ts - a.t0 >= 1000) { a.val = (S.t - a.s0) / ((ts - a.t0) / 1000); a.t0 = ts; a.s0 = S.t; }
         ST.frameN++;
         _drawLive(dw / 1000);
-        if (ST.frameN % 6 === 0) { _renderKpis(); _renderTimeline(); _renderChart(); }
+        if (ST.frameN % 6 === 0) { _syncStrip(); _renderKpis(); _renderTimeline(); _renderChart(); }
         if (r && r.ok === false) { _onFail(r); return; }
         if ((r && r.stopped === 'end') || S.t >= ST.endT - 1e-9) { _pause('end'); return; }
         _req();
@@ -527,7 +527,7 @@
     function _setCells(ids) {
         var U = _UI(), good = ids.filter(function (id) {
             var m = _cellBad(id); if (!m) return true;
-            if (U && U.refuse) U.refuse(_byId(id), m); ST.note = m; return false;
+            if (U && U.refuse) U.refuse(_byId(id), m); ST.note = m; ST.badSet = true; return false;
         });
         if (good.indexOf('wd_dur') >= 0) { _onSettings(); if (good.length === 1) { ST.loud = false; ST.note = 'Runs for ' + _fmt(_numv('wd_dur'), 2) + ' h'; _renderNote(); } }
         good = good.filter(function (id) { return !!CELLS[id]; });
@@ -1311,6 +1311,8 @@
             if (w.indexOf(id) >= 0 || (ae === e && ST.strip && ST.strip.committed(e))) return;
             _put(id, o[id]);
         });
+        // a replay has its own length: the one of the page's scenario cannot be changed while the file is open
+        var du = _byId('wd_dur'), dl = !!(ST.run && !ST.sim); if (du && du.readOnly !== dl) { du.readOnly = dl; var dc = du.closest('.fg-item'); if (dc) { dc.classList.toggle('is-locked', dl); dc.title = dl ? 'The length of your own scenario. Close the replay to change it.' : ''; } }
     }
     function _renderTimeline() {
         var sl = _byId('wd_scrub'), sp = _span(), t = _curT();
@@ -1640,7 +1642,7 @@
         '#wd_root .wd-tlbox{position:relative;flex:1 1 0;min-width:0;height:24px}#wd_root .wd-strip-c{display:block;width:100%;height:24px;border-radius:5px}#wd_root .wd-scrub{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;cursor:pointer;touch-action:none;-webkit-appearance:none;appearance:none;background:none}#wd_root .wd-scrub::-webkit-slider-thumb{-webkit-appearance:none;width:4px;height:24px}#wd_root .wd-scrub::-moz-range-thumb{width:4px;height:24px;border:0}#wd_root .wd-scrub:focus-visible+canvas{outline:2px solid var(--focus);outline-offset:1px}#wd_root .wd-scrub:disabled{cursor:default}',
         '#wd_root .wd-mk{display:flex;gap:4px;align-items:center;margin:0 0 4px}#wd_root .wd-mk>.wts-row{flex:1 1 auto}#wd_root .wd-mk>.wts-b{height:32px}',
         // Live: wellbore and charts end at the lower edge of the page
-        '#wd_root .wd-live{display:flex;gap:10px}#wd_root .wd-live>.card{margin:0;padding:8px 10px;display:flex;flex-direction:column;min-width:0;min-height:0}#wd_root .wd-wcard{flex:0 0 420px}#wd_root .wd-ccard{flex:1 1 0}#wd_root .wd-live.is-stack{flex-direction:column}#wd_root .wd-live.is-stack>.wd-wcard{flex:1 1 0}.main[data-w=m] #wd_root .wd-live:not(.is-stack)>.wd-wcard{flex-basis:300px}',
+        '#wd_root .wd-live{display:flex;gap:10px}#wd_root .wd-live>.card{margin:0;padding:8px 10px;display:flex;flex-direction:column;min-width:0;min-height:0}#wd_root .wd-wcard{flex:0 0 420px}#wd_root .wd-ccard{flex:1 1 0}#wd_root .wd-live.is-stack{flex-direction:column}#wd_root .wd-live.is-stack>.wd-wcard{flex:1 1 0}#wd_root .wd-live.is-stack>.wd-ccard{flex:1.4 1 0}.main[data-w=m] #wd_root .wd-live:not(.is-stack)>.wd-wcard{flex-basis:300px}',
         '#wd_root .wd-wh{display:flex;align-items:center;justify-content:space-between;gap:10px;height:28px;margin:0 0 6px;flex:none}#wd_root .wd-wh>.card-title{margin:0;padding:0;border:0;font-size:12.5px;text-transform:none;letter-spacing:0}#wd_root .wd-wh>.fg-item{display:flex;flex-direction:row;align-items:center;gap:8px;margin:0}#wd_root .wd-wh label{margin:0;font-size:12px;font-weight:500;color:var(--text2);text-transform:none;letter-spacing:0;white-space:nowrap}#wd_root .wd-wh select{width:auto;height:26px;padding:2px 7px;font-size:12.5px}',
         '#wd_root .wd-wbw{flex:1 1 0;min-height:0;display:flex;gap:8px;align-items:flex-start;overflow:hidden}#wd_root .wd-wbw canvas{display:block;flex:none;border-radius:6px}#wd_root .wd-hover{flex:none;height:28px;margin-top:4px;font-size:11px;line-height:14px;color:var(--text2);overflow:hidden;font-variant-numeric:tabular-nums;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.main:is([data-h=low],[data-h=min]) #wd_root .wd-hover{height:14px;-webkit-line-clamp:1}',
         '#wd_root .wd-ccard>.wts-row2{flex:none}#wd_root .wd-cbox{flex:1 1 0;min-height:0;overflow:hidden}#wd_root .wd-cw{margin:0;padding:0;border:0;background:none;border-radius:0}#wd_root .wd-cw canvas{width:100%;display:block;border-radius:6px}#wd_root .wd-cw+.wd-cw canvas{margin-top:0}#wd_root .wd-cw-rates canvas{margin-bottom:6px}#wd_root .wd-chartmsg{font-size:12px;color:var(--text2)}#wd_root .wd-chartmsg:empty{display:none}',
@@ -1789,12 +1791,15 @@
     }
     // the button that was pressed has gone: the keys go on from Play
     function _focusBar() { var p = _byId('wd_play'); if (p && p.focus) p.focus({ preventScroll: true }); }
+    // ▶ and Step run what the strip shows: what still waits there is set first (a scenario picked and not yet entered would else play the one before).
+    // While a run plays, a number goes on waiting for Enter
+    function _takeWaiting() { if (ST.playing || !ST.strip || !ST.strip.waiting().length) return true; ST.badSet = false; ST.strip.send(); return !ST.ask && !ST.badSet; }
     function _onClick(e) {
             var t = e.target, b = t && t.closest ? t.closest('button,[data-act]') : null;
             if (!b) return;
             var id = b.id, act = b.getAttribute('data-act');
-            if (id === 'wd_play') { if (ST.playing) _pause('user'); else _play(); return; }
-            if (id === 'wd_step') { _stepOnce(); return; }
+            if (id === 'wd_play') { if (ST.playing) _pause('user'); else if (_takeWaiting()) _play(); return; }
+            if (id === 'wd_step') { if (_takeWaiting()) _stepOnce(); return; }
             if (id === 'wd_shut') { _shutToggle(); return; }
             if (id === 'wd_mark') { _mark(); return; }
             if (id === 'wd_cont') { _cont(b); if (b.hidden) _focusBar(); return; }
@@ -1898,8 +1903,8 @@
             if (tool && (!/^[.sSmM+=\-[\]]$/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey)) return;
             if (tag === 'CANVAS' && (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Enter' || e.key === 'Escape' || e.key === '0' || ((e.key === '+' || e.key === '-') && t.id === 'wd_cv_well'))) return;   // the wellbore's own keys
             var k = e.key, sp = _span(), w = sp[1] - sp[0], cur = _curT(), done = true;
-            if (k === ' ' || k === 'Spacebar') { if (tag === 'BUTTON') return; if (ST.playing) _pause('user'); else _play(); }
-            else if (k === '.') _stepOnce();
+            if (k === ' ' || k === 'Spacebar') { if (tag === 'BUTTON') return; if (ST.playing) _pause('user'); else if (_takeWaiting()) _play(); }
+            else if (k === '.') { if (_takeWaiting()) _stepOnce(); }
             else if (k === 'ArrowLeft' || k === 'ArrowRight') { if (tag === 'INPUT' && t.type === 'range') return; _scrub(cur + (k === 'ArrowLeft' ? -1 : 1) * w * (e.shiftKey ? 0.1 : 0.01)); }
             else if (k === 'Home') _scrub(sp[0]);
             else if (k === 'End') { ST.scrubT = null; _renderAll(); }
