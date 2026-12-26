@@ -577,7 +577,7 @@
             ok: true, ts: (_run() && _run().events) ? _num(_run().events.ts) : null,
             isip: s.isip ? _num(s.isip.value) : null,
             closure: { mode: c.mode || 'none', value: _num(c.value), lo: _num(c.lo), hi: _num(c.hi), label: c.label || null,
-                       families: _clone(c.families) || {}, hand: hand ? hp : null },
+                       families: _clone(c.families) || {} },
             closureGrad: _grad(_useP(T, s), T), pn: _num(s.pn), eta: _num(s.eta), CL: _num(s.CL), Gamma: _num(s.Gamma), xf: _num(s.xf),
             pi: s.pi ? _num(s.pi.value) : null, piLabel: s.pi ? (s.pi.label || null) : null,
             khmu: _num(s.khmu), k: _num(s.k), kLo: _num(s.kLo), kHi: _num(s.kHi), triage: s.triage || null, grade: s.grade || null,
@@ -587,6 +587,7 @@
                 : (cal ? 'the closure label is calibrated on the synthetic benchmark; ISIP and p_i labels and the grade are ' + PROV : 'closure, ISIP and p_i labels and the grade are ' + PROV),
             tests: _testRows(d), appVersion: _appVersion()
         };
+        if (hand) W.dfit.closure.hand = hp;      // only then: without it the record is the one of the releases before
         return W.dfit;
     }
     function _appVersion() {
@@ -620,9 +621,11 @@
         return d.tests.map(function (t) {
             var s = t.summary || null;
             var hand = _isNum(_handP(t, s));
-            return { id: t.id, zone: t.zone || '', datumTvd: _num(t.inputs && t.inputs.datumTvd), closureGrad: _grad(_useP(t, s), t),
-                     closureLabel: s && s.closure && !hand ? (s.closure.label || null) : null, closureHand: hand, pi: s && s.pi ? _num(s.pi.value) : null,
+            var o = { id: t.id, zone: t.zone || '', datumTvd: _num(t.inputs && t.inputs.datumTvd), closureGrad: _grad(_useP(t, s), t),
+                     closureLabel: s && s.closure && !hand ? (s.closure.label || null) : null, pi: s && s.pi ? _num(s.pi.value) : null,
                      k: s ? _num(s.k) : null, kRange: s && _isNum(s.kLo) && _isNum(s.kHi) ? [s.kLo, s.kHi] : null };
+            if (hand) o.closureHand = true;
+            return o;
         });
     }
 
