@@ -141,7 +141,7 @@ const modbus = {
   menus: ['+ Add \u25be', 'Import \u25be', 'More \u25be', 'Undo', 'Export tags (.csv)', 'Demo device', 'From a template\u2026', 'Undo template'],
   old: ['devices', 'tags', 'writes', 'io', 'setup', 'template'], reset: (app) => { mbCfg(app); },
   flows: {
-    limits(app, say) { mbCfg(app, 'demo'); mbTab(app, 'alarms'); mbSet(app, 'mbc_t_alarm_hihi_1', '3200'); say('⚠ WHP: alarm limits must satisfy LOLO ≤ LO < HI ≤ HIHI'); if (!/⚠/.test(app.el('wts_t_modbus_tags').textContent)) throw new Error('no mark on the tab'); mbSet(app, 'mbc_t_alarm_hihi_1', '3500'); if (/⚠/.test(app.el('wts_t_modbus_tags').textContent)) throw new Error('the mark stays'); },
+    limits(app, say) { mbCfg(app, 'demo'); mbTab(app, 'alarms'); mbSet(app, 'mbc_t_alarm_hihi_1', '3200'); say('⚠ WHP: alarm limits must satisfy LOLO ≤ LO < HI ≤ HIHI'); if (!/⚠/.test(app.el('wts_t_modbus_alarms').textContent)) throw new Error('no mark on the tab'); mbSet(app, 'mbc_t_alarm_hihi_1', '3500'); if (/⚠/.test(app.el('wts_t_modbus_alarms').textContent)) throw new Error('the mark stays'); },
     bridge(app, say) { mbCfg(app, { devices: [mbDev()] }); mbTab(app, 'bridge'); mbSet(app, 'mbc_g_anyIp', false); say('✓ Skid PLC — 192.168.1.10:502'); if (app.find('[data-act="guide-installer"]').disabled) throw new Error('no installer'); },
     template(app, say) { mbCfg(app); app.click(app.find('#mbc_first [data-act="tpl-open"]')); mbSet(app, 'mbc_p_transport', 'sim'); app.click(app.find('#mbc_tpl [data-act="tpl-apply"]')); flush(app); say('✓ Surge tank: 1 device, 13 tags added (7 linked to app variables)'); if (mbCtl(app).config().devices[0].name !== 'Surge tank spread') throw new Error('name'); }
   }
