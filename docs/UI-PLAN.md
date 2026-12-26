@@ -1598,6 +1598,11 @@ Host functions of `casing`, `bottomsup`, `chem`, `clientinfo` are written by thi
 > Different from the plan: (a) the list of checks opens beside the drawing by itself, so the two side tabs name `drawing` until the side panel is used; when a row is picked in the drawing and its panel stands beside it, the help goes on with `row`; (b) an empty well names `quick` on the tab Drawing; (c) worked examples are done on the page by a test (`check.kind: 'flow'`), there is no button that loads them: the page has its own example wells.
 > Tests 1 to 5, 7 and 8 of 6.5: `tests/help-topics.test.js` with `tests/_help63-keys.js` (what to open per route, the examples) and `tests/_help63-open.js` (all other pages; it only gets shorter). A lane adds its block to the first and takes its routes out of the second.
 
+> **Record, lane B2 (release 6.4), help of rate data and DFIT.** Built: 21 topics in `48-calc-help-t-prism.js` after the 32 of lane B1: `rta tc mb forecast`, the twelve of the DFIT, its four tools, and `dfit-rail` (new, not in 6.2: the results column of a DFIT; the column of rate data names `forecast`). `data-help` of the column follows the kind of data (`01`, `ext.railHelp`).
+> Every number stands on the page: `help-prism` HP9 presses the examples as written, all seven of the DFIT, and the cases "one input changed" (height, barrier, tide, B_oi, c_f, S_wi, volume of the sandbox, range of k of the designer). HP1, HP3, HP6 and HP8 are tests 1 to 3, 5 to 7 of 6.5 for these topics.
+> Beside the text: *Example ▾* of rate data has a decline of one year with a closed answer (before, the button loaded a drawdown and left rate data); a closure set by hand is shown as the closure in results, answer, gradient and copy, with what the rules found under it (the report keeps its words); Efficiency & size says that a range needs an end; the title line asks the DFIT whether its result is old.
+> Written as limits, because no engine is touched (R1): the leak-off model does not read Well & rock, and the count of open holes uses 0.40 in and C_d 0.62. Caps: topic file 150.9 kB, text 742.2 / 254.5 kB, 2 kB over the 740 of 6.4.
+
 ### 6.1 Form of a topic
 
 Each module gets its own new file `48-calc-help-t-<route>.js` (Round 9, found by itself), owned by the module's lane, so no two lanes write in one file. `WTS_helpContent` is an object with a list `factories`:

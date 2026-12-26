@@ -140,4 +140,10 @@ module.exports = [
     assert.ok(find('tide').length >= 1, 'a tool that has no place in a DFIT is still found'); assert.ok(find('crop').some((t) => /① Data & events ▸ Trim/.test(t)), find('crop').join(' / ')); assert.strictEqual(find('zzz').length, 0);
     find('design'); app.findAll('#prism_tools_list [data-tool=dfit-designer]')[0].click(); app.flush(100); assert.strictEqual(el(app, 'prism_tools_drawer').getAttribute('data-help'), 'dfit-designer');
   } },
+  { name: 'PF12 the title line of a DFIT speaks of the DFIT: a fit of rate data before it does not make its result old; labels of the designer keep small Greek letters', wp: WP, integration: true, timeoutMs: 120000, async run(app, assert) {
+    await decline(app); const chip = () => txt(app.document.getElementById('pgStaleChip')), st = () => app.win.WTS_ui && app.win.PRiSM_getLastFit().stale;
+    await dfit(app, 'reference'); app.hook.nav && app.flush(200); assert.strictEqual(st(), true, 'the decline fit belongs to other data'); app.win.dispatchEvent(new app.win.Event('prism:model-changed')); app.flush(200); assert.strictEqual(chip(), '');
+    enter(app, 'closure', '6900'); app.win.PRiSM_showView(3, 'dfit-closure'); app.flush(200); assert.match(txt(el(app, 'prism_dfit_rail_t')), /Closure psia6,900 ?by hand/);
+    app.win.PRiSM_openTools('dfit-designer'); app.flush(100); assert.ok(app.find('.prism-dfit-dr label[for=prism_dfit_dr_mu10]'), 'the class that keeps μ small'); app.click('prism_tools_close');
+  } },
 ];

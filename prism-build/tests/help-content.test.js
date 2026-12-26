@@ -33,7 +33,7 @@ const CAPS = {
   '48-calc-help-metering.js': 19.05, '48-calc-help-welltest.js': 27.4, '48-calc-help-production.js': 55.7, '48-calc-help-livedata.js': 21.69,
   '48-calc-help-safety.js': 38.36, '48-calc-help-process.js': 18.55, '48-calc-help-flare.js': 12.42, '48-calc-help-utilities.js': 18.8,
   '48-calc-help-simcourse.js': 42.15, '48-calc-help-wpcourse.js': 9.83, '48-calc-help-manifest.js': 9,
-  '48-calc-help-t-start.js': 15.8, '48-calc-help-t-metering.js': 29.8, '48-calc-help-t-process.js': 5.35, '48-calc-help-t-wells.js': 6.65, '48-calc-help-t-wts.js': 51.9, '48-calc-help-t-schematic.js': 57.7, '48-calc-help-t-prism.js': 150.8,
+  '48-calc-help-t-start.js': 15.8, '48-calc-help-t-metering.js': 29.8, '48-calc-help-t-process.js': 5.35, '48-calc-help-t-wells.js': 6.65, '48-calc-help-t-wts.js': 51.9, '48-calc-help-t-schematic.js': 57.7, '48-calc-help-t-prism.js': 150.9,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
 // per-file cap rises by about 5 %; welltest (+4 kB) and simcourse (+1 kB) also carry the v3.3.1 DS-101 / T-202 content. The caps
@@ -214,9 +214,9 @@ const CAPS = {
 // 6.4, join of PRiSM (same rule): the needs of the three modules together. Production without the guides of PRiSM and the schematic 55.7 kB; the panel without its tables for the old
 // pages of the simulator, PRiSM and the schematic 42.65 kB. SUM_CAP 671.3 kB (measured 671,239), GZIP_CAP 230.4 kB (230,317); the plan's estimate for 6.4 is 740 / 260.
 // 6.4, help of rate data and DFIT in depth (lane B2, after the join; same rule): 21 topics (results column of a DFIT new), each with where a value comes from, which way it moves the result
-// (numbers read from the page: help-prism HP9), all 21 checks, the unit cards and re-pump rules, two examples where one does not show the range. t-prism 123.9 → 150.8 kB, topics of the
-// guide 91 → 174.6 KiB, SUM_CAP 671.3 → 742.1 kB (measured 741,992), GZIP_CAP 230.4 → 254.5 kB (254,373). 2 kB over the plan's "about 740": for the lead. No new shot.
-const SUM_CAP = 742.1 * KB, GZIP_CAP = 254.5 * KB;
+// (numbers read from the page: help-prism HP9), all 21 checks, the unit cards and re-pump rules, two examples where one does not show the range. t-prism 123.9 → 150.9 kB, topics of the
+// guide 91 → 174.6 KiB, SUM_CAP 671.3 → 742.2 kB (measured 742,199), GZIP_CAP 230.4 → 254.5 kB (254,440). 2 kB over the plan's "about 740": for the lead. No new shot.
+const SUM_CAP = 742.2 * KB, GZIP_CAP = 254.5 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 6.4: modules whose topics belong to their tabs. tests/help-topics.test.js opens every tab of them and checks labels, fields, bold words, marks and examples; here they
 // are read as texts only (their page opens empty, without the fields).
