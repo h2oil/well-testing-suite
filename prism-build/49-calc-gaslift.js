@@ -470,8 +470,10 @@
     function _warn(t) { if (SAID) SAID.push(['warn', t]); return '<div style="color:var(--yellow)">⚠ ' + t + '</div>'; }
     function _bad(t) { if (SAID) SAID.push(['bad', t]); return '<div style="color:var(--red)">✗ ' + t + '</div>'; }
     function _note(t) { return _K().fold('<div style="margin-top:10px;font-size:12px;color:var(--text2)"><b>Notes</b> ' + t + '</div>'); }
+    // on the page the unit stands once, in the head of the column (data-u, written by the style); report, CSV and workbook read the text of the cells, unit and all
+    function _cell(s) { return s.replace(/^(\S+)( .+)$/, '$1<span class="pk-u">$2</span>'); }
     function _tbl(head, rows) {
-        return '<div class="pk-scroll" tabindex="0" role="group" aria-label="Valve schedule, slides sideways"><table class="dtable pk-fix"><thead><tr>' + head.map(function (h) { return '<th>' + h + '</th>'; }).join('') +
+        return '<div class="pk-scroll" tabindex="0" role="group" aria-label="Valve schedule, slides sideways"><table class="dtable pk-fix"><thead><tr>' + head.map(function (h) { return Array.isArray(h) ? '<th data-u="' + h[1] + '">' + h[0] + '</th>' : '<th>' + h + '</th>'; }).join('') +
             '</tr></thead><tbody>' + rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') +
             '</tbody></table></div>';
     }
@@ -481,6 +483,15 @@
         return T.tubing.map(function (e) { return { v: e.key, t: e.label }; });
     }
 
+    // compute() writes its warnings in Field units; in Metric the same sentences get the same numbers of the result in the units of the screen
+    function _metricWords(r) {
+        var ft = function (v) { return _u(v, 'length', 0, 'ft', 1); };
+        return r.warnings.map(function (x) {
+            if (/^The well flows naturally/.test(x)) return x.replace(/at [^ ]+ psig/, 'at ' + _u(r.naturalWh, 'pressureG', 0, 'psig', 0));
+            if (/^The point of balance/.test(x)) return x.replace(/\([^ ]+ ft\)/, '(' + ft(r.poi) + ')').replace(/, [^ ]+ ft\.$/, ', ' + ft(r.dmax) + '.');
+            return /^Target total GLR/.test(x) ? x.replace(/\([^ ]+ scf\/STB\)/, '(' + _u(r.glrF, 'gor', 0, 'scf/STB', 1) + ')') : x;
+        });
+    }
     function _paint(r) {
         var res = _byId('gl_res');
         if (!res) return;
@@ -510,9 +521,9 @@
         // Point of injection and gas requirement
         var v = '', said = SAID = [];
         if (r.lifts) v += _ok('The target GLR lifts ' + _u(r.qL, 'liquidRate', 0, 'STB/d') + ' against ' + P(r.pwh) + ' at the wellhead: tubing pressure at the point of injection ' + P(r.pAbove) + ', the well supports ' + P(r.pBelow) + '.');
-        else v += _bad('The target GLR does not lift the target rate: tubing pressure at the point of injection would be ' + P(r.pAbove) + ', above the ' + P(r.pBelow) + ' the well can support. Use at least the minimum GLR.');
-        if (r.glrMinNote === 'none') v += _bad('No total GLR up to 12,000 scf/STB lifts this rate: friction dominates. Check the rate, tubing size and injection depth.');
-        r.warnings.forEach(function (x) { v += _warn(x); });
+        else v += _bad('The target GLR does not lift the target rate: tubing pressure at the point of injection would be ' + P(r.pAbove) + ', above the ' + P(r.pBelow) + ' the well can support.' + (r.glrMinNote === 'none' ? '' : ' Use at least the minimum GLR.'));
+        if (r.glrMinNote === 'none') v += _bad('No total GLR up to ' + glrU(12000) + ' lifts this rate: friction dominates. Check the rate, tubing size and injection depth.');
+        (_metric() ? _metricWords(r) : r.warnings).forEach(function (x) { v += _warn(x); });
         h += '<div class="rbox" data-wts-view="numbers"><div class="rbox-title">Point of Injection and Gas Requirement</div>' +
             _row('Liquid rate', _u(r.qL, 'liquidRate', 0, 'STB/d')) +
             _row('Flowing bottomhole pressure, p_r − q/J', P(r.pwf)) +
@@ -533,15 +544,15 @@
             v + '</div>';
 
         // Valve schedule
-        var sv = '';
+        var sv = '', uL = _lab('length', 'ft'), uT = _lab('temperature', '°F'), uP = _lab('pressureG', 'psig');
         if (r.spacingFail) sv += _bad('Unloading stops after valve ' + r.spacingFail.after + ' at ' + ft(r.spacingFail.d) + ': the casing pressure less the drop per valve no longer exceeds the design tubing pressure. Raise the injection pressure or lower the drop per valve.');
         else if (r.valves.length >= MAXV && !r.reachesPoi) sv += _bad('More than ' + MAXV + ' valves would be needed.');
         else sv += _ok(r.valves.length + ' valve' + (r.valves.length > 1 ? 's' : '') + ' unload the well to the point of injection at ' + ft(r.poiValve) + '.');
         h += '<div class="rbox" data-wts-view="valves"><div class="rbox-title">Valve Schedule</div>' +
-            _tbl(['Valve', 'Role', 'Depth', 'Spacing', 'Temperature', 'Surface opening', 'Casing opening at depth', 'Design tubing', 'Dome at T',
-                'Ct (N2)', 'Test-rack opening, ' + (_metric() ? '15.6 °C' : '60 °F'), 'Surface closing'], r.valves.map(function (x) {
-                return [String(x.n), x.role, ft(x.d), ft(x.spacing), T(x.t), P(x.pso) + (x.kick ? ' (kickoff ' + P(r.pko) + ')' : ''), P(x.pvo), P(x.pt), P(x.pd),
-                    _fmt(x.ct, 4), P(x.ptro), P(x.pvcs)];
+            _tbl(['Valve', 'Role', ['Depth', uL], ['Spacing', uL], ['Temperature', uT], ['Surface opening', uP], ['Casing opening at depth', uP], ['Design tubing', uP], ['Dome at T', uP],
+                'Ct (N2)', ['Test-rack opening, ' + (_metric() ? '15.6 °C' : '60 °F'), uP], ['Surface closing', uP]], r.valves.map(function (x) {
+                return [String(x.n), x.role, _cell(ft(x.d)), _cell(ft(x.spacing)), _cell(T(x.t)), _cell(P(x.pso)) + (x.kick ? ' (kickoff ' + _cell(P(r.pko)) + ')' : ''), _cell(P(x.pvo)), _cell(P(x.pt)), _cell(P(x.pd)),
+                    _fmt(x.ct, 4), _cell(P(x.ptro)), _cell(P(x.pvcs))];
             })) +
             _row('Design tubing pressure at surface', P(r.pts)) +
             _row('Design tubing pressure at the point of injection', P(r.ptPoi)) +
@@ -580,12 +591,12 @@
     }
     function _answers(r) {
         var h = _byId('gl_ans'), k = G.WTS_ui; if (!h || !k || !k.answers) return;
-        var t = _K().text, some = !!(r && r.ok), v = function (x) { return some ? x : '—'; };
+        var t = _K().text, some = !!(r && r.ok), v = function (x) { return some ? x : '—'; }, stop = some && !!(r.spacingFail || (r.valves.length >= MAXV && !r.reachesPoi));      // the valves end above the injection point
         var A = [
-            { label: 'Injection point', value: v(some && t(r.poiValve, 'length', 0, 'ft')), st: !some ? null : r.poi > r.dmax + 1e-6 ? 'warn' : 'ok', title: some && r.poi > r.dmax + 1e-6 ? 'Held by the deepest mandrel; the point of balance lies deeper' : 'Depth of the operating valve', open: 'chart' },
+            { label: 'Injection point', value: v(some && t(r.poiValve, 'length', 0, 'ft')), st: !some ? null : stop ? 'bad' : r.poi > r.dmax + 1e-6 ? 'warn' : r.lifts ? 'ok' : null, title: stop ? 'The valves do not reach this depth' : some && r.poi > r.dmax + 1e-6 ? 'Held by the deepest mandrel; the point of balance lies deeper' : 'Depth of the operating valve', open: 'chart' },
             { label: 'Lift gas', value: v(some && t(r.qinj, 'gasRate', G.WTS_units && G.WTS_units.getSystem() === 'metric' ? 1 : 3, 'MMSCFD')), st: !some ? null : !r.lifts ? 'bad' : r.glr <= r.glrF ? 'warn' : 'ok', title: !some ? '' : r.lifts ? 'Injection gas for the target GLR' : 'This GLR does not lift the target rate', open: 'numbers' },
             { label: 'Min GLR', value: v(some && (r.glrMin == null ? '—' : t(r.glrMin, 'gor', 0, 'scf/STB'))), st: !some ? null : r.glrMinNote === 'none' ? 'bad' : null, title: 'Smallest total GLR that lifts the target rate', open: 'numbers' },
-            { label: 'Valves', value: v(some && String(r.valves.length)), st: !some ? null : r.spacingFail || (r.valves.length >= MAXV && !r.reachesPoi) ? 'bad' : 'ok', title: some && r.spacingFail ? 'The unloading stops before the point of injection' : 'Valves down to the point of injection', open: 'valves' },
+            { label: 'Valves', value: v(some && String(r.valves.length)), st: !some ? null : stop ? 'bad' : 'ok', title: stop ? 'The unloading stops before the point of injection' : 'Valves down to the point of injection', open: 'valves' },
             { label: 'BHP', value: v(some && t(r.pwf, 'pressureG', 0, 'psig')), st: null, title: 'Flowing bottomhole pressure at the target rate', open: 'numbers' }];
         k.answers(h, A, function (id) { if (F.right) F.right.open(id); });
     }
@@ -615,10 +626,8 @@
                 { k: 'below', c: '#3fb950', label: 'Flowing, formation GLR' },
                 { k: 'load', c: '#8b949e', label: 'Kill fluid' }
             ];
-            var W = cv.width, H = cv.height, wide = function (t) { var m = ctx.measureText ? ctx.measureText(t) : null; return (m && m.width) || t.length * 6; };
-            ctx.fillStyle = '#0d1117'; ctx.fillRect(0, 0, W, H); ctx.font = '11px sans-serif';
-            var lx = 12, rows = 1; series.forEach(function (s) { var n = 22 + wide(s.label) + 14; if (lx + n > W - 8 && lx > 12) { lx = 12; rows++; } s.x = lx; s.y = 13 + (rows - 1) * 16; lx += n; });
-            var pad = { t: rows * 16 + 36, r: 16, b: 12, l: 64 }, pw = W - pad.l - pad.r, ph = H - pad.t - pad.b, pMax = 0;
+            var W = cv.width, H = cv.height; ctx.fillStyle = '#0d1117'; ctx.fillRect(0, 0, W, H);
+            var pad = { t: _K().legend(ctx, W, series) + 36, r: 16, b: 12, l: 64 }, pw = W - pad.l - pad.r, ph = H - pad.t - pad.b, pMax = 0;
             series.forEach(function (s) { (C[s.k] || []).forEach(function (q) { if (q && q.p > pMax) pMax = q.p; }); });
             pMax = pMax * 1.05 || 1;
             var dMax = r.dperf;
@@ -656,11 +665,9 @@
                     if (!pen) { ctx.moveTo(X, Y); pen = true; } else ctx.lineTo(X, Y);
                 });
                 ctx.stroke(); ctx.setLineDash([]);
-                ctx.beginPath(); ctx.setLineDash(s.dash || []); ctx.moveTo(s.x, s.y - 4); ctx.lineTo(s.x + 16, s.y - 4); ctx.stroke(); ctx.setLineDash([]);
-                ctx.fillStyle = '#c9d1d9'; ctx.font = '11px sans-serif'; ctx.textAlign = 'left'; ctx.fillText(s.label, s.x + 22, s.y);
             });
             // valves
-            var lastY = -99, side = 0;
+            var lastY = -99, side = 0; ctx.font = '11px sans-serif';
             r.valves.forEach(function (v) {
                 var Y = toY(v.d), X = toX(v.pvo), x0 = X; side = Y - lastY < 12 ? side + 1 : 0; lastY = Y; X += side * 15;      // valves close together: their numbers stand side by side
                 ctx.fillStyle = '#e6edf3'; ctx.fillRect(x0 - 4, Y - 1.5, 8, 3);
@@ -700,14 +707,14 @@
     function _takeRows() {
         var M = _wellThere(), S = G.WTS_wp_system, R = null, W = null, sig = function (x, n) { return _fin(x) ? +x.toPrecision(n || 6) : null; };
         try { R = S && S.solve ? S.solve(M) : null; } catch (e) { R = null; } if (R && !R.ok) R = null;
-        try { W = G.WTS_wp_well && G.WTS_wp_well.build ? G.WTS_wp_well.build(M) : null; } catch (e) { W = null; }
+        try { W = G.WTS_wp_well && G.WTS_wp_well.build ? G.WTS_wp_well.build(M.well, { res: M.res, fluidType: M.fluid.type, surface: M.surface }) : null; } catch (e) { W = null; }
         var fl = M.fluid, gl = M.lift.gl || {}, lift = M.lift.type === 'gaslift', mid = _fin(M.well.midPerfMd) ? M.well.midPerfMd : _fin(M.well.perfTopMd) && _fin(M.well.perfBotMd) ? (M.well.perfTopMd + M.well.perfBotMd) / 2 : null;
         var tvd = function (md) { if (!_fin(md)) return null; try { return W && W.ok && W.tvdAt ? W.tvdAt(md) : (M.well.survey || []).length ? null : md; } catch (e) { return null; } };
         var tub = (M.well.strings || []).filter(function (s) { return s.kind === 'tubing'; })[0], opt = _tubOpts(), T = G.WTS_tubulars, key = tub && tub.tubKey && opt.some(function (o) { return o.v === tub.tubKey; }) ? tub.tubKey : null;
         if (tub && !key && T && T.tubing) { var hit = T.tubing.filter(function (e) { return Math.abs(e.id - tub.id) < 0.002; })[0]; key = hit ? hit.key : null; }
-        var q = R && R.rates, dm = lift && gl.packerMd > 0 ? Math.max(200, gl.packerMd - 30) : null, d = gl.design || {}, J = /^(pi|composite)$/.test(M.res.model) ? M.res.params.J : null;
+        var q = R && R.rates, pk = lift && gl.packerMd > 0 ? gl.packerMd : null, end = pk || (tub ? (M.well.strings || []).reduce(function (a, s) { return s.kind === 'tubing' && s.botMd > a ? s.botMd : a; }, 0) : 0), dm = end > 230 ? end - 30 : null, d = gl.design || {}, J = /^(pi|composite)$/.test(M.res.model) ? M.res.params.J : null;
         var out = [['gl_qo', 'Oil rate', q && sig(q.qo, 4)], ['gl_qw', 'Water rate', q && sig(q.qw, 4)], ['gl_gor', 'Formation GOR', fl.gor], ['gl_api', 'Oil gravity', fl.api], ['gl_sgg', 'Formation gas gravity', fl.sgg], ['gl_sgw', 'Water specific gravity', fl.sgw],
-            ['gl_pr', 'Reservoir pressure', _fin(M.res.pr) ? sig(M.res.pr - PATM) : null], ['gl_pi', 'Productivity index', _fin(J) ? J : null], ['gl_dperf', 'Mid-perforation depth, TVD', sig(tvd(mid))], ['gl_dmax', 'Deepest mandrel, 30 ft over the packer', sig(tvd(_fin(d.dmaxMd) ? d.dmaxMd : dm))],
+            ['gl_pr', 'Reservoir pressure', _fin(M.res.pr) ? sig(M.res.pr - PATM) : null], ['gl_pi', 'Productivity index', _fin(J) ? J : null], ['gl_dperf', 'Mid-perforation depth, TVD', sig(tvd(mid))], ['gl_dmax', _fin(d.dmaxMd) ? 'Deepest mandrel depth' : 'Deepest mandrel, ' + _u(30, 'length', 0, 'ft') + ' over the ' + (pk ? 'packer' : 'end of the tubing'), sig(tvd(_fin(d.dmaxMd) ? d.dmaxMd : dm))],
             ['gl_tub', 'Tubing', key], ['gl_pwh', 'Wellhead pressure', R && R.surface ? sig(R.surface.thp_psig, 4) : null], ['gl_twh', 'Wellhead temperature', R && R.surface ? sig(R.surface.tht, 4) : null], ['gl_bht', 'Bottomhole temperature', M.res.T_F]];
         if (lift) out = out.concat([['gl_sginj', 'Injection gas gravity', gl.sginj], ['gl_pso', 'Injection pressure', gl.pinj_psig], ['gl_pko', 'Kickoff pressure', d.pko_psig], ['gl_dpv', 'Differential at the valve', gl.dpValve], ['gl_glr', 'Total GLR', q && q.qL > 0 && gl.qinj_Mscfd > 0 ? sig((q.qo * fl.gor + gl.qinj_Mscfd * 1000) / q.qL, 4) : null]]);
         return out.map(function (x) {
@@ -725,20 +732,24 @@
         rows: _takeRows
     });
     function _sendRows() {
-        var r = LAST, why = r ? null : 'nothing is worked out yet', t = _K().text, M = _wellThere(), TC = (G.WTS_wp_gl && G.WTS_wp_gl.TC) || { abellows_in2: 0.77 };
-        var dev = M && (M.well.survey || []).length > 0;
+        var r = LAST, why = r ? null : 'nothing is worked out yet', t = _K().text, TC = (G.WTS_wp_gl && G.WTS_wp_gl.TC) || { abellows_in2: 0.77 };
         return [{ label: 'Nodal Analysis: lift gas', hint: r ? t(r.qinj, 'gasRate', 2, 'MMSCFD') + ' at ' + t(r.pso, 'pressureG', 0, 'psig') : '', why: why, run: function () {
             var n = function (id) { var x = _K().vals([id])[id]; return x === '' ? null : +x; };
             var v = { sg: n('gl_sginj'), dpv: n('gl_dpv'), pko: n('gl_pko'), gs: n('gl_gs'), ftub: n('gl_ftub'), minsp: n('gl_minsp'), dpd: n('gl_dpdrop'), R: n('gl_R') };
             _K().nodal(TITLE, 4, [{ id: 'wp_lift', label: 'Lift', value: 'gaslift', text: 'Gas lift' }, { id: 'wp_gl_qinj', label: 'Lift gas rate', value: +(r.qinj * 1000).toPrecision(4) }, { id: 'wp_gl_pinj', label: 'Injection pressure', value: r.pso }, { id: 'wp_gl_sg', label: 'Injection gas gravity', value: v.sg },
                 { id: 'wp_gl_dpv', label: 'Differential at the valve', value: v.dpv }, { id: 'wp_gld_pko', label: 'Kickoff pressure', value: v.pko }, { id: 'wp_gld_gs', label: 'Kill-fluid gradient', value: v.gs }, { id: 'wp_gld_ftub', label: 'Design tubing effect', value: v.ftub },
                 { id: 'wp_gld_minsp', label: 'Minimum valve spacing', value: v.minsp }, { id: 'wp_gld_dpdrop', label: 'Drop per valve', value: v.dpd }, { id: 'wp_gld_R', label: 'Area ratio R', value: v.R }]);
-        } }, { label: 'Nodal Analysis: valves', hint: r ? r.valves.length + (r.valves.length === 1 ? ' valve' : ' valves') : '', why: why || (dev ? 'the well there is deviated: these depths are vertical' : null), run: function () {
+        } }, { label: 'Nodal Analysis: valves', hint: r ? r.valves.length + (r.valves.length === 1 ? ' valve' : ' valves') : '', why: why, run: function () {
+            // the depths here are vertical, those of the valves there are measured: in a deviated well each is taken along the survey there
+            var N = _wellThere(), B = null, k = G.WTS_ui, no = function (s) { k.note({ id: 'glsend', text: s }); }; k.note('glsend'); try { B = N && (N.well.survey || []).length ? G.WTS_wp_well.build(N.well, { res: N.res, fluidType: N.fluid.type, surface: N.surface }) : null; } catch (e) { B = null; }
+            var S = B && B.stations, dev = !!(S && B.survey.kind !== 'vertical' && B.survey.maxInc > 1e-6), td = dev ? S.reduce(function (a, x) { return Math.max(a, x.tvd); }, 0) : 0, deep = dev && r.valves.filter(function (x) { return !(x.d <= td + 0.5) || !_fin(B.mdAt(x.d)); })[0];
+            if (N && (N.well.survey || []).length && !S) return no('Not sent: the well in Nodal Analysis has a survey but is not complete there: ' + ((B && B.errors || [])[0] || 'open it first'));
+            if (deep) return no('Not sent: valve ' + deep.n + ' at ' + t(deep.d, 'length', 0, 'ft') + ' lies deeper than the survey of the well in Nodal Analysis, which ends at ' + t(td, 'length', 0, 'ft') + ' vertical depth');
             var R = _K().vals(['gl_R']).gl_R, port = Math.sqrt(4 * R * TC.abellows_in2 / Math.PI) * 64, W = G.WTS_wp_model, raw = W.readRaw(), was = raw && raw.rec && raw.rec.glValves || [];
-            var w = W.write({ glValves: r.valves.map(function (x) { return { md: Math.round(x.d * 10) / 10, port: Math.round(port), ptro: Math.round(x.ptro), R: +R, kind: 'ipo' }; }) }), k = G.WTS_ui; if (!w || !w.ok) { k.note({ id: 'glsend', text: 'Nodal Analysis did not take the valves: ' + ((w && w.errors || [])[0] || 'not stored') }); return; }
+            var w = W.write({ glValves: r.valves.map(function (x) { return { md: Math.round((dev ? B.mdAt(x.d) : x.d) * 10) / 10, port: Math.round(port), ptro: Math.round(x.ptro), R: +R, kind: 'ipo' }; }) }); if (!w || !w.ok) return no('Nodal Analysis did not take the valves: ' + ((w && w.errors || [])[0] || 'not stored'));
             var lift = null, go = function (l) { G.WTS_nav('wellperf'); if (G.WTS_wellperf_page && G.WTS_wellperf_page.goStep) G.WTS_wellperf_page.goStep(4); var e = _byId('wp_lift'); if (!e) return; if (lift === null) lift = e.value; if (l == null) l = lift; if (e.value !== l) _K().put({ wp_lift: l }); };
             go('gaslift');      // the valves stand there only while the lift is Gas lift
-            k.done(r.valves.length + ' valves sent to Nodal Analysis, as installed valves', { undo: function () { W.write({ glValves: was }); go(); k.done('The valves of before are back'); } });
+            k.done(r.valves.length + (r.valves.length === 1 ? ' valve' : ' valves') + ' sent to Nodal Analysis, as installed valves' + (dev ? '; vertical depths turned to measured depths along the survey there' : ''), { undo: function () { W.write({ glValves: was }); go(); k.done('The valves of before are back'); } });
         } }];
     }
 
@@ -814,6 +825,7 @@
         icon: '&#8593;',
         badge: 'Artificial lift',
         bc: 'dc-b-green',
+        hooks: { store: function (rec) { return _K().store('gaslift', rec); } },
         desc: 'Injection-gas gradient, point of injection, gas requirement, unloading-valve spacing and valve schedule with a pressure–depth chart.',
         render: function (body) { return G.renderGasLift(body); }
     };

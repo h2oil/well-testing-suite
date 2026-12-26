@@ -511,7 +511,7 @@
             { label: 'Clear the test points', run: function () { K.change('Test points cleared', _cells([]), 'There are no test points'); } }];
     }
     function _sendRows() {
-        var r = LAST, K = G.WTS_perfkit, why = r ? null : 'nothing is worked out yet', pr = r && { id: 'wp_pr', label: 'Reservoir pressure', value: r.pr }, gas = { id: 'wp_ftype', label: 'Fluid', value: 'gas', text: 'Gas' }, sig = function (x) { return +x.toPrecision(7); };
+        var r = LAST, K = G.WTS_perfkit, why = r ? null : 'nothing is worked out yet', pr = r && { id: 'wp_pr', label: 'Reservoir pressure', value: r.pr }, gas = { id: 'wp_ftype', label: 'Fluid', value: 'gas', text: 'Dry gas', fits: ['gas', 'condensate'] }      /* C and n, a and b work for both */, sig = function (x) { return +x.toPrecision(7); };
         return [{ label: 'Nodal Analysis: C and n', hint: r ? 'n ' + _fx(r.cn.n, 3) : '', why: why, run: function () { K.nodal(TITLE, 2, [gas, { id: 'wp_ipr', label: 'Inflow', value: 'backPressure', text: 'Back-pressure C and n' }, pr, { id: 'wp_ip_C', label: 'Coefficient C', value: sig(r.cn.C) }, { id: 'wp_ip_n', label: 'Exponent n', value: sig(r.cn.n) }]); } },
             { label: 'Nodal Analysis: a and b', hint: r && r.lit.ok ? 'LIT' : '', why: why || (r.lit.ok ? null : 'no usable LIT line'), run: function () { K.nodal(TITLE, 2, [gas, { id: 'wp_ipr', label: 'Inflow', value: 'litP2', text: 'LIT in p²' }, pr, { id: 'wp_ip_a', label: 'LIT a', value: sig(r.lit.a) }, { id: 'wp_ip_b', label: 'LIT b', value: sig(r.lit.b) }]); } }];
     }
@@ -632,21 +632,9 @@
         return 'Rates (and the AOF) are standard volumes at ' + B.text(b) + ' (app setting) — enter the test rates on that basis.';
     }
 
-    // Axis from zero with round marks for the host line chart (it adds a margin of pad × range on both sides and divides the axis by six): the
-    // min / max to pass and the decimals of the marks. room = share of the axis kept free above the data (the legend). Also used by the Oil Well IPR page.
-    G.WTS_axisFromZero = function (vMax, pad, room) {
-        var need = (vMax > 0 ? vMax : 1) / (1 - (room || 0)) / 6 * (1 - 1e-9), p10 = Math.pow(10, Math.floor(Math.log(need) / Math.LN10)), m = need / p10;
-        var st = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].filter(function (x) { return x >= m && (x % 1 === 0 || p10 >= 10); })[0] * p10, hi = 6 * st, r = hi / (1 + 2 * pad);
-        return { min: pad * r, max: hi - pad * r, dec: st >= 1 ? 0 : Math.min(4, Math.ceil(-Math.log(st) / Math.LN10 - 1e-9)) };
-    };
-    G.WTS_chartFromZero = function (cv, ds) {
-        var mx = function (k) { return ds.reduce(function (a, s) { return s.data.reduce(function (b, p) { return p && p[k] > b ? p[k] : b; }, a); }, 0); }, h = (cv.height || 340) - 80;
-        var X = G.WTS_axisFromZero(mx('x'), 0.05, 0), Y = G.WTS_axisFromZero(mx('y'), 0.08, ds.length > 1 ? Math.min(0.5, (16 * ds.length + 12) / h) : 0);
-        return { xMin: X.min, xMax: X.max, xDec: X.dec, yMin: Y.min, yMax: Y.max, yDec: Y.dec };
-    };
     function _drawChart(r) {
         var cv = _byId('gd_chart'), K = G.WTS_perfkit, res = _byId('gd_res');
-        if (!r || !cv || typeof drawLineChart !== 'function') return;   // host-scope helper when injected
+        if (!r || !cv || !cv.getContext) return;
         var cnPts = [], litPts = [];
         r.table.slice().reverse().forEach(function (t) {
             cnPts.push({ x: _dv(t.qCn, 'gasRateSmall'), y: _dv(t.pwf, 'pressure') });
@@ -654,23 +642,23 @@
         });
         var testPts = r.points.map(function (u) { return { x: _dv(u.q, 'gasRateSmall'), y: _dv(u.pwf, 'pressure') }; })
             .sort(function (a, b) { return a.x - b.x; });
-        var ds = [{ label: 'C and n', color: '#f0883e', data: cnPts, points: false, width: 2 }];
-        if (litPts.length) ds.push({ label: 'LIT', color: '#58a6ff', data: litPts, points: false, dash: [6, 4], width: 2 });
-        ds.push({ label: 'Test points', color: '#3fb950', data: testPts, points: true, width: 0.001 });
+        var ds = [{ label: 'C and n', color: '#f0883e', data: cnPts }];
+        if (litPts.length) ds.push({ label: 'LIT', color: '#58a6ff', data: litPts, dash: [6, 4] });
+        ds.push({ label: 'Test points', color: '#3fb950', data: testPts, points: true });
         H = K.under(cv, res, H);
         K.chart(cv, H, function (c) {
             try {
-                drawLineChart(c, ds, Object.assign(G.WTS_chartFromZero(c, ds), {
+                K.lines(c, ds, {
                     xLabel: 'Gas rate (' + _lab('gasRateSmall', 'MSCFD') + ')',
                     yLabel: 'pwf (' + _lab('pressureA', 'psia') + ')'
-                }));
+                });
             } catch (e) { /* chart is cosmetic */ }
         });
     }
 
     // the test type beside Import; the shut-in pressures and the assumed n are pale while the type does not use them
     function _head(type) {
-        var k = _byId('gd_kind'), root = _byId('gd_root'), off = type !== 'miso', n = _byId('gd_nass'), ns = type !== 'single', tb = _byId('gd_pts'); if (tb && tb.classList) tb.classList.toggle('pk-wide', !off && _metric()); if (k) k.textContent = TYPES[type] || '';
+        var k = _byId('gd_kind'), root = _byId('gd_root'), off = type !== 'miso', n = _byId('gd_nass'), ns = type !== 'single', tb = _byId('gd_pts'); if (tb && tb.classList) tb.classList.toggle('pk-wide', !off && _metric()); if (k && k.textContent !== TYPES[type]) { k.textContent = TYPES[type] || ''; if (G.WTS_ui && G.WTS_ui.note) G.WTS_ui.note('wtsFull'); }      // on touch a cut line opens in full: that text goes with the type it named
         if (root && root.querySelectorAll) [].forEach.call(root.querySelectorAll('.gd-pws'), function (c) { c.classList.toggle('is-off', off); c.title = off ? 'Used only by a modified isochronal test' : ''; });
         n = n && n.closest ? n.closest('.fg-item') : null; if (n) { n.classList.toggle('pk-off', ns); n.title = ns ? 'Used only by a single-point test' : ''; }
     }
@@ -744,6 +732,7 @@
         icon: '&#8599;',
         badge: 'Production',
         bc: 'dc-b-green',
+        hooks: { store: function (rec) { return G.WTS_perfkit.store('gasdeliv', rec); } },
         desc: 'Back-pressure (C and n) and LIT analysis of flow-after-flow, isochronal and modified isochronal tests: AOF, IPR table and plot.',
         render: function (body) { G.renderGasDeliverability(body); }
     };

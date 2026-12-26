@@ -934,7 +934,7 @@
         var csv = 'type,q (MSCFD),pwf (psia),pws (psia)\n' + r.rows.map(function (p) { return [p.kind, Number(p.q.toPrecision(10)), Number(p.pwf.toPrecision(10)), p.pws == null ? '' : Number(p.pws.toPrecision(10))].join(','); }).join('\n');
         ST.clip = csv;
         try { if (G.navigator && G.navigator.clipboard && typeof G.navigator.clipboard.writeText === 'function') G.navigator.clipboard.writeText(csv); } catch (e) { /* shown below */ }
-        _hand('&#10003; ' + r.rows.length + ' test point' + (r.rows.length === 1 ? '' : 's') + ' copied in the Gas Deliverability import format: open Gas Deliverability &amp; AOF and paste them into its CSV import.<br>&#9888; ' + r.warnings.map(_esc).join('<br>&#9888; ') +
+        _hand('&#10003; ' + r.rows.length + ' test point' + (r.rows.length === 1 ? '' : 's') + ' copied in the Gas Deliverability import format. No need to paste: on Gas Deliverability &amp; AOF, Take from, Test Data Sheet brings them over.<br>&#9888; ' + r.warnings.map(_esc).join('<br>&#9888; ') +
             '<pre style="white-space:pre-wrap;margin:6px 0 0">' + _esc(csv) + '</pre>');
     }
     function _toWp() {

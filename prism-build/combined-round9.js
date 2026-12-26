@@ -5392,7 +5392,7 @@ G.WTS_simRig = {
             { label: 'Clear the test points', run: function () { K.change('Test points cleared', _cells([]), 'There are no test points'); } }];
     }
     function _sendRows() {
-        var r = LAST, K = G.WTS_perfkit, why = r ? null : 'nothing is worked out yet', pr = r && { id: 'wp_pr', label: 'Reservoir pressure', value: r.pr }, gas = { id: 'wp_ftype', label: 'Fluid', value: 'gas', text: 'Gas' }, sig = function (x) { return +x.toPrecision(7); };
+        var r = LAST, K = G.WTS_perfkit, why = r ? null : 'nothing is worked out yet', pr = r && { id: 'wp_pr', label: 'Reservoir pressure', value: r.pr }, gas = { id: 'wp_ftype', label: 'Fluid', value: 'gas', text: 'Dry gas', fits: ['gas', 'condensate'] }      /* C and n, a and b work for both */, sig = function (x) { return +x.toPrecision(7); };
         return [{ label: 'Nodal Analysis: C and n', hint: r ? 'n ' + _fx(r.cn.n, 3) : '', why: why, run: function () { K.nodal(TITLE, 2, [gas, { id: 'wp_ipr', label: 'Inflow', value: 'backPressure', text: 'Back-pressure C and n' }, pr, { id: 'wp_ip_C', label: 'Coefficient C', value: sig(r.cn.C) }, { id: 'wp_ip_n', label: 'Exponent n', value: sig(r.cn.n) }]); } },
             { label: 'Nodal Analysis: a and b', hint: r && r.lit.ok ? 'LIT' : '', why: why || (r.lit.ok ? null : 'no usable LIT line'), run: function () { K.nodal(TITLE, 2, [gas, { id: 'wp_ipr', label: 'Inflow', value: 'litP2', text: 'LIT in p²' }, pr, { id: 'wp_ip_a', label: 'LIT a', value: sig(r.lit.a) }, { id: 'wp_ip_b', label: 'LIT b', value: sig(r.lit.b) }]); } }];
     }
@@ -5513,21 +5513,9 @@ G.WTS_simRig = {
         return 'Rates (and the AOF) are standard volumes at ' + B.text(b) + ' (app setting) — enter the test rates on that basis.';
     }
 
-    // Axis from zero with round marks for the host line chart (it adds a margin of pad × range on both sides and divides the axis by six): the
-    // min / max to pass and the decimals of the marks. room = share of the axis kept free above the data (the legend). Also used by the Oil Well IPR page.
-    G.WTS_axisFromZero = function (vMax, pad, room) {
-        var need = (vMax > 0 ? vMax : 1) / (1 - (room || 0)) / 6 * (1 - 1e-9), p10 = Math.pow(10, Math.floor(Math.log(need) / Math.LN10)), m = need / p10;
-        var st = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].filter(function (x) { return x >= m && (x % 1 === 0 || p10 >= 10); })[0] * p10, hi = 6 * st, r = hi / (1 + 2 * pad);
-        return { min: pad * r, max: hi - pad * r, dec: st >= 1 ? 0 : Math.min(4, Math.ceil(-Math.log(st) / Math.LN10 - 1e-9)) };
-    };
-    G.WTS_chartFromZero = function (cv, ds) {
-        var mx = function (k) { return ds.reduce(function (a, s) { return s.data.reduce(function (b, p) { return p && p[k] > b ? p[k] : b; }, a); }, 0); }, h = (cv.height || 340) - 80;
-        var X = G.WTS_axisFromZero(mx('x'), 0.05, 0), Y = G.WTS_axisFromZero(mx('y'), 0.08, ds.length > 1 ? Math.min(0.5, (16 * ds.length + 12) / h) : 0);
-        return { xMin: X.min, xMax: X.max, xDec: X.dec, yMin: Y.min, yMax: Y.max, yDec: Y.dec };
-    };
     function _drawChart(r) {
         var cv = _byId('gd_chart'), K = G.WTS_perfkit, res = _byId('gd_res');
-        if (!r || !cv || typeof drawLineChart !== 'function') return;   // host-scope helper when injected
+        if (!r || !cv || !cv.getContext) return;
         var cnPts = [], litPts = [];
         r.table.slice().reverse().forEach(function (t) {
             cnPts.push({ x: _dv(t.qCn, 'gasRateSmall'), y: _dv(t.pwf, 'pressure') });
@@ -5535,23 +5523,23 @@ G.WTS_simRig = {
         });
         var testPts = r.points.map(function (u) { return { x: _dv(u.q, 'gasRateSmall'), y: _dv(u.pwf, 'pressure') }; })
             .sort(function (a, b) { return a.x - b.x; });
-        var ds = [{ label: 'C and n', color: '#f0883e', data: cnPts, points: false, width: 2 }];
-        if (litPts.length) ds.push({ label: 'LIT', color: '#58a6ff', data: litPts, points: false, dash: [6, 4], width: 2 });
-        ds.push({ label: 'Test points', color: '#3fb950', data: testPts, points: true, width: 0.001 });
+        var ds = [{ label: 'C and n', color: '#f0883e', data: cnPts }];
+        if (litPts.length) ds.push({ label: 'LIT', color: '#58a6ff', data: litPts, dash: [6, 4] });
+        ds.push({ label: 'Test points', color: '#3fb950', data: testPts, points: true });
         H = K.under(cv, res, H);
         K.chart(cv, H, function (c) {
             try {
-                drawLineChart(c, ds, Object.assign(G.WTS_chartFromZero(c, ds), {
+                K.lines(c, ds, {
                     xLabel: 'Gas rate (' + _lab('gasRateSmall', 'MSCFD') + ')',
                     yLabel: 'pwf (' + _lab('pressureA', 'psia') + ')'
-                }));
+                });
             } catch (e) { /* chart is cosmetic */ }
         });
     }
 
     // the test type beside Import; the shut-in pressures and the assumed n are pale while the type does not use them
     function _head(type) {
-        var k = _byId('gd_kind'), root = _byId('gd_root'), off = type !== 'miso', n = _byId('gd_nass'), ns = type !== 'single', tb = _byId('gd_pts'); if (tb && tb.classList) tb.classList.toggle('pk-wide', !off && _metric()); if (k) k.textContent = TYPES[type] || '';
+        var k = _byId('gd_kind'), root = _byId('gd_root'), off = type !== 'miso', n = _byId('gd_nass'), ns = type !== 'single', tb = _byId('gd_pts'); if (tb && tb.classList) tb.classList.toggle('pk-wide', !off && _metric()); if (k && k.textContent !== TYPES[type]) { k.textContent = TYPES[type] || ''; if (G.WTS_ui && G.WTS_ui.note) G.WTS_ui.note('wtsFull'); }      // on touch a cut line opens in full: that text goes with the type it named
         if (root && root.querySelectorAll) [].forEach.call(root.querySelectorAll('.gd-pws'), function (c) { c.classList.toggle('is-off', off); c.title = off ? 'Used only by a modified isochronal test' : ''; });
         n = n && n.closest ? n.closest('.fg-item') : null; if (n) { n.classList.toggle('pk-off', ns); n.title = ns ? 'Used only by a single-point test' : ''; }
     }
@@ -5625,6 +5613,7 @@ G.WTS_simRig = {
         icon: '&#8599;',
         badge: 'Production',
         bc: 'dc-b-green',
+        hooks: { store: function (rec) { return G.WTS_perfkit.store('gasdeliv', rec); } },
         desc: 'Back-pressure (C and n) and LIT analysis of flow-after-flow, isochronal and modified isochronal tests: AOF, IPR table and plot.',
         render: function (body) { G.renderGasDeliverability(body); }
     };
@@ -6122,7 +6111,7 @@ G.WTS_simRig = {
     }
     function _answers(r, inp) {
         var h = _byId('oi_ans'), k = G.WTS_ui, t = G.WTS_perfkit.text, b = _byId('oi_kind'), m = _byId('oi_method'); if (!h || !k || !k.answers) return;
-        if (b) b.textContent = r.ok ? MODE_LABEL[r.mode] : METHOD_LABEL[m && m.value] || '';
+        var word = r.ok ? MODE_LABEL[r.mode] : METHOD_LABEL[m && m.value] || ''; if (b && b.textContent !== word) { b.textContent = word; if (k.note) k.note('wtsFull'); }      // on touch a cut line opens in full: that text goes with the method it named
         var ok = !!r.ok, q = function (x) { return t(x, 'liquidRate', 0, 'BPD'); }, p = function (x) { return t(x, 'pressureA', 0, 'psia'); }, warn = ok && r.verdicts.filter(function (v) { return v.level !== 'ok'; })[0], A = [{ label: 'q max (AOF)', value: ok ? q(r.qmax) : '—', st: !ok ? null : warn ? 'warn' : 'ok', title: warn ? warn.text : 'Rate at zero flowing pressure' }];
         if (ok && isFinite(inp.pwfDesign)) A.push({ label: 'q at ' + p(inp.pwfDesign), value: q(r.qAtPwf), title: 'Rate at this flowing pressure' });
         if (ok && isFinite(inp.qTarget)) A.push({ label: 'pwf at ' + _fmt(_disp(inp.qTarget, 'liquidRate'), 0), value: r.pwfAtQ == null ? 'above q max' : p(r.pwfAtQ), st: r.pwfAtQ == null ? 'bad' : null, title: 'Flowing pressure at ' + q(inp.qTarget) });
@@ -6239,19 +6228,16 @@ G.WTS_simRig = {
 
     function _chart(r) {
         var cv = _byId('oi_chart'), K = G.WTS_perfkit; if (!r) return;
-        var draw = (typeof drawLineChart === 'function') ? drawLineChart : (typeof G.drawLineChart === 'function' ? G.drawLineChart : null); // eslint-disable-line no-undef
-        if (!cv || !draw || !cv.getContext) return;
+        if (!cv || !cv.getContext) return;
         function xy(p) { return { x: _disp(p.q, 'liquidRate'), y: _disp(p.pwf, 'pressure') }; }
-        var ds = [{ label: 'IPR (present)', color: '#f0883e', data: r.curve.map(xy), points: false, width: 2 }];
-        if (r.curveF && r.curveF.length) ds.push({ label: 'Future IPR', color: '#bc8cff', dash: [4, 4], data: r.curveF.map(xy), points: false, width: 2 });
+        var ds = [{ label: 'IPR (present)', color: '#f0883e', data: r.curve.map(xy) }];
+        if (r.curveF && r.curveF.length) ds.push({ label: 'Future IPR', color: '#bc8cff', dash: [4, 4], data: r.curveF.map(xy) });
         var tp = r.points.slice().sort(function (a, b) { return a.q - b.q; }).map(xy);
-        if (tp.length) ds.push({ label: 'Test points', color: '#3fb950', data: tp, points: true, width: 0.001 });
+        if (tp.length) ds.push({ label: 'Test points', color: '#3fb950', data: tp, points: true });
         H = K.under(cv, _byId('oi_res'), H);
         K.chart(cv, H, function (c) {
             try {
-                draw(c, ds, Object.assign(typeof G.WTS_chartFromZero === 'function' ? G.WTS_chartFromZero(c, ds) : { xMin: 0, yMin: 0, xDec: 0, yDec: 0 }, {
-                    xLabel: 'Rate q (' + _lab('liquidRate', 'BPD') + ')', yLabel: 'pwf (' + _lab('pressureA', 'psia') + ')'
-                }));
+                K.lines(c, ds, { xLabel: 'Rate q (' + _lab('liquidRate', 'BPD') + ')', yLabel: 'pwf (' + _lab('pressureA', 'psia') + ')' });
             } catch (e) { /* chart is decorative; results stay valid */ }
         });
     }
@@ -6269,6 +6255,7 @@ G.WTS_simRig = {
         icon: '&#8600;',
         badge: 'Production',
         bc: 'dc-b-green',
+        hooks: { store: function (rec) { return G.WTS_perfkit.store('oilipr', rec); } },
         desc: 'Straight-line PI, Vogel, composite and Fetkovich IPR with Standing flow efficiency, future IPR and rate/pressure readouts.',
         render: render
     };
@@ -14199,7 +14186,7 @@ topics: [
 quick: ['No well at hand? **More ▾**, **Example** puts a finished one into the fields; Undo brings your values back.',
 'Fill in **Well and fluids**, or copy them from [[wellperf|Nodal Analysis]] with **Take from ▾**.',
 'Type the six driving values on top, from [[glossary#fwhp|WHP]] and [[glossary#gor|GOR]] to **P inj** and **Total GLR**. **Enter** sets each one.',
-'Read the line over the chart. ✓ means the well flows at your rate. ✗ says how much gas is missing.',
+'Read the line over the chart. ✓ means the well flows at your rate. ✗ means it does not: raise **Total GLR** over **Min GLR**.',
 'Keep **Total GLR** well over **Min GLR**: rates and pressures move, and at the minimum the well dies.',
 'Open **Valve schedule** for depths and settings, **Numbers** for every result.'],
 inputs: ['Static reservoir pressure~gl_pr~p~3000~Gauge, at the perforations. From a build-up ([[buildup]]) or a static gradient, not from the shut-in wellhead. {{2800|pressureG}} raises the minimum GLR from {{331|gor}} to {{541|gor}}.',
@@ -14213,7 +14200,7 @@ inputs: ['Static reservoir pressure~gl_pr~p~3000~Gauge, at the perforations. Fro
 'Oil gravity~gl_api~~35~Stock-tank oil, read with the hydrometer and corrected to {{60|temperature}}. Heavier oil needs more gas: 30 °API asks for {{360|gor}} in place of {{331|gor}}.',
 'Formation gas gravity, air = 1~gl_sgg~~0.7~Gas of the well from the separator sample, not the lift gas. A small effect: 0.8 gives {{350|gor}}.',
 'Water specific gravity~gl_sgw~~1.07~From a hydrometer or the salinity. Fresh water is 1. At one third water, 1.15 already raises the minimum GLR to {{410|gor}}.'],
-outputs: ['Injection point~Depth of the operating valve: the deepest place where the casing pressure, less the differential, still beats the tubing pressure. Yellow: the deepest mandrel holds it up.',
+outputs: ['Injection point~Depth of the operating valve: the deepest place where the casing pressure, less the differential, still beats the tubing pressure. Yellow: the deepest mandrel holds it up. Red: the valves do not get the gas down there. No colour: your GLR does not lift the rate.',
 'Lift gas~Gas to inject for the total GLR you ask for, formation gas taken off. Compare it with what the compressor gives. Red: this much does not lift the rate. Yellow: none is needed.',
 'Min GLR~The smallest total GLR that lifts the rate. Red with a dash: no gas rate does it.',
 'Valves~Valves that bring the gas down to the injection point, the operating valve counted. Red: the unloading stops on the way.',
@@ -14246,7 +14233,7 @@ method: ['1. The liquid rate and the PI give the flowing pressure at the perfora
 '4. The injection point is the deepest place where casing pressure less the differential reaches the green line.',
 '5. From the wellhead down to that point the tubing pressure is worked out with the total GLR (blue line). At or below the green line there, the well lifts.',
 '6. **Min GLR** is the smallest GLR for which the blue line still ends at or below the green one. Both tubing lines use the Beggs and Brill correlation of [[flowline]].'],
-limits: ['Vertical depths only. A deviated well belongs in [[wellperf|Nodal Analysis]], where the survey counts.',
+limits: ['The pipe is taken as vertical. In a deviated well friction acts over a longer way: check the rate in [[wellperf|Nodal Analysis]], where the survey counts.',
 'The inflow is a straight line. Below the bubble point the well gives less: take rate and pressure from [[oilipr]].',
 'Continuous lift only, not intermittent lift, plunger or annular flow.',
 'The port size, the gas passing the valve and the compressor are not checked here.',
@@ -14263,7 +14250,7 @@ problems: ['“Please fix the following” stands in place of the results~Press 
 '**Take from ▾** is grey~It says why: no well stands in Nodal Analysis yet, or the well there is no oil well. In the box a value marked “not known there” stays as you have it.',
 'What goes over with **Send to ▾**~The first row sends rate, pressure and gravity of the lift gas and the design values. The second one sends the valves. Nodal Analysis opens at its lift, and Undo takes it back.',
 'The numbers differ from Nodal Analysis~That page uses your survey, your correlation, your inflow curve and the port of the valve. Trust it for the final rate.',
-'Does the PDF hold all three views?~Yes: inputs, numbers, valve schedule and chart, whichever tab is open.'], related: ['gaslift:valves', 'glossary#gor'] },
+'Does the PDF hold all three views?~Yes: inputs, numbers, valve schedule and chart, whichever tab is open.'], related: ['gaslift:valves'] },
 { id: 'strip', title: 'Driving values of the lift',
 quick: ['Press a value on top: its number is marked. Type the new one and press **Enter**.', 'Watch **Injection point**, **Lift gas** and **Min GLR** change at once.', 'Change one value at a time and note what it does. **Esc** gives the old value back while you type.', 'Your number is in another unit? behind: “8 bar”. Or press the unit in the cell.'],
 inputs: ['WHP~gl_pwh~p~120~Flowing wellhead pressure before the choke, at the rate you design for. At {{200|pressureG}} the minimum GLR goes from {{331|gor}} to {{570|gor}}. A lower back pressure is the cheapest lift there is.',
@@ -14284,7 +14271,7 @@ check: calc({ gl_pwh: 200 }, { ok: true, poiValve: 3911, glrMin: 569.8, 'valves.
 problems: ['A value does not stay~It was refused: the note at the field names the range. Type a number inside it.',
 'More gas does not help~Beyond some GLR friction grows faster than the column gets lighter. In the example {{1000|gor}} gives the lowest tubing pressure. {{3000|gor}} does not lift any more.',
 'Which **Total GLR** is the best one?~Open **Numbers** and try values. The best GLR gives the lowest tubing pressure at the point of injection. The gas price then decides how close you go.',
-'I have the lift gas rate, not the GLR~Total GLR = formation GLR + gas rate ÷ liquid rate. In Field units: 0.72 million scf over 1,200 barrels is 600, plus 200 makes 800.'], related: ['gaslift:design', 'glossary#fwhp'] },
+'I have the lift gas rate, not the GLR~Total GLR = formation GLR + gas rate ÷ liquid rate. In Field units: 0.72 million scf over 1,200 barrels is 600, plus 200 makes 800.'], related: ['gaslift:design'] },
 { id: 'lift', title: 'Lift system',
 quick: ['Open **Lift system**, beside **Well and fluids**.', 'Type the **Kickoff injection pressure** the compressor can give, and the gravity of the lift gas.', 'Take the differential and the area ratio from the data sheet of the valve.', 'Leave the other values as they are for a first design. Read **Valve schedule** after each change.'],
 inputs: ['Kickoff injection pressure at surface~gl_pko~p~1100~The highest casing pressure you have for unloading. It places the first valve, and the others follow: {{1300|pressureG}} sets it at {{2732|length}}, not {{2240|length}}. The injection point stays.',
@@ -14314,7 +14301,7 @@ method: ['Dome pressure = casing opening at depth × (1 − R) + design tubing p
 limits: ['The table of the valve maker may differ by a few psi. His table goes for the setting.', 'Spring-loaded valves need the numbers of the maker: the dome formula does not fit them.'],
 example: { title: 'The three valves of the example', set: DEF, calc: 'calcGasLift', setup: ['The well of **More ▾**, Example.'], result: ['Valves at {{2240|length}}, {{3299|length}} and {{4002|length}}.', 'Test-rack opening {{944|pressureG}}, {{932|pressureG}} and {{916|pressureG}}.', 'Valve 1: dome {{1022|pressureG}} at {{132|temperature}}, factor 0.8631.'],
 check: calc({}, { 'valves.0.d': 2239.8, 'valves.1.d': 3299.2, 'valves.2.d': 4002, 'valves.0.ptro': 943.6, 'valves.1.ptro': 931.8, 'valves.2.ptro': 916, 'valves.0.pd': 1022.3, 'valves.0.ct': 0.8631 }) },
-problems: ['The row with the valves is grey under **Send to ▾**~The well there is deviated, and these depths are vertical. Design the valves in [[wellperf|Nodal Analysis]].', 'What happens to the valves that stand there already?~They are replaced, and the lift there is set to gas lift. Undo brings both back.',
+problems: ['The well there is deviated~The vertical depths of this page are turned to measured depths along the survey there, and the message says so. A valve deeper than the survey is refused: complete the survey first.', 'What happens to the valves that stand there already?~They are replaced, and the lift there is set to gas lift. Undo brings both back.',
 'Which port goes over?~The one that fits R on a 1½ in valve. Correct it there when your valve has another size.', 'Some columns are out of sight~Slide the table sideways inside its box. The valve number stays in place.', 'The dome pressure is higher than the test-rack opening~That is right: the dome is hot in the well and cold on the rack.'], related: ['gaslift:lift', 'wellperf'] }] } } };
 } });
 })();
@@ -16359,10 +16346,12 @@ pipesz: {
 //   bar({id, imp, take, send, more, say})   the tool row: Import ▾ … grey text … Take from ▾ Send to ▾ More ▾ (rows are asked at each opening)
 //   menus(root, id, rows)          connects them: {imp, take, send, more} → functions that give the rows of WTS_ui.menu
 //   entry(root, rules, calc)       fields: the first press marks the number, Enter sets it, Esc gives the old one back, a value out of its
-//                                  range is refused in words; one calculation per finished entry
+//                                  range is refused in words (also when the page or the well is left); one calculation per finished entry
+//   store(route, rec)              writes the saved page; an entry that is still open counts with the value from before it
 //   vals(ids) · put(vals)          the stored values of fields, and back exactly (Example, Clear, Import and their Undo), one calculation
 //   importer(root, id, spec, apply)   the paste / file box over the page; the host's own importer stands in it
 //   chart(cv, h, draw)             draws a canvas at the size of its box and the density of the screen
+//   legend(ctx, W, series)         the legend in rows of its own over a plot → its height · lines(cv, series, {xLabel, yLabel})   a plot with both axes from zero
 //   tall(el, min)                  the same height for a long table: it slides in its own box
 //   room(cv, above, below, min)    free height for it, also when the results stand under the inputs
 //   errors(res, r, label)          the list "Please fix the following", each line leads to its field
@@ -16379,7 +16368,7 @@ pipesz: {
     function metric() { var u = U(); return !!(u && u.getSystem && u.getSystem() === 'metric'); }
     function canon(fn) { var u = U(); return u && u.runCanonical ? u.runCanonical(fn) : fn(); }
 
-    var CSS = '.pk{--wts-uw:54px}.pk .wts-in,.pk .wts-out{padding-top:0}.pk .card>.fg.wts-line+.fg.wts-line{margin-top:3px}' +
+    var CSS = '.pk{--wts-uw:54px}.pk .dtable th{text-transform:none;letter-spacing:0}.pk .wts-line>.fg-item>label{padding-bottom:2px;margin-bottom:-2px}.pk .pk-u{display:none}.pk th[data-u]::after{content:" (" attr(data-u) ")"}.main[data-w=s] .pk .wts-bar>.is-soft{display:none}.pk .wts-in,.pk .wts-out{padding-top:0}.pk .card>.fg.wts-line+.fg.wts-line{margin-top:3px}' +
         '.pk .pk-t td{padding:0 4px 0 0;height:27px}.pk .pk-t{table-layout:fixed}.pk .pk-t th{padding:2px 4px 4px 0;font-size:11px;text-transform:none;letter-spacing:0;white-space:normal}.pk .pk-t td:first-child,.pk .pk-t th:first-child{width:18px;color:var(--text2)}' +
         '.pk .pk-t input,.pk .pk-t select{height:26px;padding:2px 6px;font-size:13px;width:100%;min-width:0;box-sizing:border-box}.pk .pk-t select{padding-right:2px}.pk .pk-t .is-off input{opacity:.45}' +
         '.pk .pk-say{font-size:12px;line-height:1.4;color:var(--text2);margin-top:6px}' +
@@ -16388,10 +16377,10 @@ pipesz: {
         '.pk .pk-scroll{overflow:auto;max-width:100%}.pk .pk-fix td:first-child{position:sticky;left:0;background:var(--bg2);z-index:1}.pk .pk-fix th{white-space:normal;vertical-align:bottom;text-transform:none;letter-spacing:0;font-size:11px;position:sticky;top:0;background:var(--bg2);z-index:1}.pk .pk-fix td:nth-child(6){min-width:84px}.pk .pk-fix td,.pk .pk-fix th{padding-left:0;padding-right:8px;line-height:1.35}.main:is([data-w=l],[data-w=m]) .pk .pk-fix td{font-size:11px;padding-right:4px}.main:is([data-w=l],[data-w=m]) .pk .pk-fix td:nth-child(6){min-width:66px}.main:is([data-w=l],[data-w=m]) .pk .pk-fix th{padding-right:4px;letter-spacing:-.2px}.main[data-w=s] .pk .pk-fix{white-space:nowrap}' +
         '.pk .val-error li{margin:2px 0}.pk [hidden]{display:none}.pk .pk-imp .wts-take{width:640px}.pk .pk-imp [data-csv=toggle]{display:none}.pk .pk-imp .wts-csv{margin-top:0!important}' +
         '.pk .pk-two{display:flex;flex-wrap:wrap;column-gap:10px}.pk .pk-two>*{flex:1 1 100%;min-width:0;box-sizing:border-box}.pk .pk-two>.pk-half{flex:1 1 calc(50% - 5px);min-width:250px;margin-right:0}.main[data-w=s] .pk .pk-two>.pk-half{flex-basis:100%}' +
-        '.pk .pk-half .rrow{padding:2px 0;gap:8px}.pk .pk-half .rrow .rv{font-size:12.5px;font-family:inherit;font-variant-numeric:tabular-nums}.pk .pk-half .rrow .rv.pk-long{white-space:normal!important;text-align:right}.main[data-w=m] #gd_root .wts-io{--wts-in:47%!important;--wts-out:396px}.pk .pk-half .rbox-title{font-size:12.5px;margin-bottom:3px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rbox-title{font-size:11.5px;letter-spacing:-.2px}.main:is([data-w=l],[data-w=m]) .pk .pk-half{padding:7px 9px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rrow{gap:6px;font-size:12px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rrow .rv{font-size:11.5px;white-space:nowrap}.pk .pk-t .pk-k{width:98px}.pk .pk-t .pk-q{width:25%}' +
+        '.pk .pk-half .rrow{padding:2px 0;gap:8px}.pk .pk-half .rrow .rv{font-size:12.5px;font-family:inherit;font-variant-numeric:tabular-nums}.pk .pk-half .rrow .rv.pk-long{white-space:normal!important;text-align:left}.main[data-w=m] #gd_root .wts-io{--wts-in:47%!important;--wts-out:396px}.pk .pk-half .rbox-title{font-size:12.5px;margin-bottom:3px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rbox-title{font-size:11.5px;letter-spacing:-.2px}.main:is([data-w=l],[data-w=m]) .pk .pk-half{padding:7px 9px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rrow{gap:6px;font-size:12px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rrow .rv{font-size:11.5px;white-space:nowrap}.pk .pk-t .pk-k{width:98px}.pk .pk-t .pk-q{width:25%}' +
         '.pk .pk-two>.pk-verd{order:1;font-size:12.5px;line-height:1.4;margin:0 0 6px}.pk .pk-two>.chart-wrap{order:2}.pk .pk-two>.pk-half{order:3}.pk .pk-two>.pk-method{order:5}.pk .pk-two>.pk-method .wts-fold{margin:0 0 2px}' +
         '.pk .wts-line>.pk-list{grid-template-columns:max-content minmax(0,1fr);column-gap:12px}.pk .wts-line>.fg-item>label{-webkit-line-clamp:3}.pk .wts-line>.pk-list>select{grid-column:2}.pk .fg.wts-line+.pk-scroll{margin-top:6px}.pk .pk-off>input{opacity:.5}' +
-        '@media (pointer:coarse){.pk #gd_pts{min-width:330px}.pk #gd_pts.pk-wide{min-width:374px}.pk .pk-t .pk-k{width:106px}.pk .pk-t :is(td,th):first-child{width:14px}.pk .wts-line>.fg-item>:is(input,select),.pk .wts-tabs--sub>.wts-tab,.pk .wts-strip .fg-item>input{height:36px}.main[data-w=m] .pk .pk-t :is(td,th){padding-right:3px}.pk .pk-t input,.pk .pk-t select{height:36px;font-size:16px;padding:2px}.pk .pk-v button,.pk .pk-go{min-height:36px}}';
+        '@media (pointer:coarse){.pk #gd_pts{min-width:330px}.pk #gd_pts.pk-wide{min-width:336px}.pk .pk-t .pk-k{width:106px}.pk .pk-t :is(td,th):first-child{width:14px}.pk .wts-line>.fg-item>:is(input,select),.pk .wts-tabs--sub>.wts-tab,.pk .wts-strip .fg-item>input{height:36px}.main[data-w=m] .pk .pk-t :is(td,th){padding-right:3px}.pk .pk-t input,.pk .pk-t select{height:36px;font-size:16px;padding:2px}.pk .pk-v button,.pk .pk-go{min-height:36px}}@media (pointer:coarse) and (max-width:1000px){.pk .pk-wide.pk-t .pk-k{width:84px}.pk .pk-wide.pk-t select{appearance:none;-webkit-appearance:none;background-image:none;padding:2px}.pk .pk-wide.pk-t .pk-q{width:86px}}';
     function css() {
         if (!D || !D.head || !D.createElement || $('wts_perfkit_css')) return;
         var s = D.createElement('style'); s.id = 'wts_perfkit_css'; s.textContent = CSS; D.head.appendChild(s);
@@ -16425,11 +16414,19 @@ pipesz: {
         un = un ? ' ' + un : ''; return o.above ? rule[0] + ' has to be above ' + w(rule[1]) + ' and at most ' + w(rule[2]) + un : rule[0] + ' goes from ' + w(rule[1]) + ' to ' + w(rule[2]) + un;
     }
     function entry(root, rules, calc) {
-        var k = UI(), was = null; if (!root || !root.addEventListener) return;
-        function keep(e) { was = num(e.target) ? { el: e.target, v: shown(e.target), memo: e.target.__wts_memo || null } : null; }
+        var k = UI(), was = null, no = null, gone = null; if (!root || !root.addEventListener) return;
+        function keep(e) { was = num(e.target) ? { el: e.target, v: shown(e.target), memo: e.target.__wts_memo || null, canon: vals([e.target.id])[e.target.id] } : null; }
         function mine(t) { return !!(t && t.id && t.closest && !t.closest('.wts-csv,.rp-skip')); }
+        function rule(t) { return typeof rules === 'function' ? rules(t) : rules[t.id]; }
+        function lost(t, w) { var r = rule(t), l = t.closest('.fg-item'), n = l && (l = l.querySelector('label')) && l.getAttribute('data-short') || r[0]; return n + ' ' + shown(t) + ' (' + w.slice(r[0].length + 1) + ')'; }      // for the page that comes next: "WHP 4444 (goes from 0 to 3,000 psig)"
         if (k && k.markOnPress) k.markOnPress(root);
-        root.addEventListener('focusin', keep);
+        // the focus that comes back after a refused entry: the next press marks the number again, so what is typed never lands behind the old digits
+        root.addEventListener('focusin', function (e) { gone = null; if (no === e.target) no.__again = true; no = null; keep(e); });
+        root.addEventListener('pointerdown', function () { gone = null; });
+        OPEN = { root: root, now: function () { return was && was.el.isConnected && shown(was.el) !== was.v ? was : null; }, leave: function (left) {
+            var w = OPEN.now(), t = w && w.el, x = t && mine(t) ? why(t, rule(t)) : ''; if (x) { left.push(lost(t, x)); if (U() && U().entryBack) U().entryBack(t, false, w); else t.value = w.v; was = null; } else if (t) t.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { user: true } })); else if (gone && Date.now() - gone.at < 1e4) left.push(gone.text);
+            gone = null;
+        } };
         root.addEventListener('keydown', function (e) {
             var t = e.target; if (!num(t) || !mine(t) || (t.closest && t.closest('.wts-strip'))) return;      // the strip has its own keys
             if (e.key === 'Escape' && was && was.el === t && shown(t) !== was.v) { e.preventDefault(); e.stopPropagation(); if (U() && U().entryBack) U().entryBack(t, false, was); else t.value = was.v; if (t.select) t.select(); }
@@ -16441,11 +16438,16 @@ pipesz: {
         });
         root.addEventListener('change', function (e) {
             var t = e.target; if (!mine(t)) return;
-            if (num(t) && person(e) && k && k.refuse) { var r = typeof rules === 'function' ? rules(t) : rules[t.id], w = why(t, r); if (w) { k.refuse(t, w); return; } }
+            if (num(t) && person(e) && k && k.refuse) { var w = why(t, rule(t)); if (w) { gone = { text: lost(t, w), at: Date.now() }; no = t; k.refuse(t, w); return; } }
             if (was && was.el === t) keep(e);
             calc();
         });
     }
+    // The page is left (the kit asks with 'wts:page-leave'): an entry that is still open counts when it can be, else it is named on the next page. So is one that was
+    // refused by the very press that leaves the page: nobody could read the reason at the field.
+    var OPEN = null; if (D && D.addEventListener) D.addEventListener('wts:page-leave', function (e) { if (OPEN && OPEN.root.isConnected && e.detail && e.detail.left) OPEN.leave(e.detail.left); });
+    // the autosave of these pages: after a reload in the middle of an entry the old value stands there, as in the strip (docs/UI-PLAN.md 3.11)
+    function store(route, rec) { var w = OPEN && OPEN.root.isConnected ? OPEN.now() : null; if (w && rec && rec.f && w.el.id in rec.f) rec.f[w.el.id] = w.canon; return typeof G.WTS_lsSet === 'function' ? G.WTS_lsSet('wts_page_' + route, JSON.stringify(rec)) !== false : false; }
     function vals(ids) { var o = {}; canon(function () { ids.forEach(function (id) { var e = $(id); if (e) o[id] = String(e.value); }); }); return o; }
     function put(o) {
         var last = null, u = U();
@@ -16453,8 +16455,14 @@ pipesz: {
         if (last) { last.dispatchEvent(new Event('input', { bubbles: true })); last.dispatchEvent(new Event('change', { bubbles: true })); }
     }
     function same(a, b) { return Object.keys(b).every(function (k) { var x = String(a[k]), y = String(b[k]); return x === y || (x !== '' && y !== '' && Math.abs(+x - +y) <= 1e-9 * Math.max(1, Math.abs(+y))); }); }
-    // writes values and offers the way back: everything that stood there, exact
-    function change(text, next, none) { var k = UI(), was = vals(Object.keys(next)); if (same(was, next)) { if (k) k.done(none); return false; } put(next); if (k) k.done(text, { undo: function () { put(was); } }); return true; }
+    // writes values and offers the way back: everything that stood there, exact. A press that changes nothing leaves the Undo of the one before where it is
+    var BACK = null;
+    function change(text, next, none) {
+        var k = UI(), was = vals(Object.keys(next)); if (!k) { put(next); return true; }
+        if (same(was, next)) { say(none, BACK && BACK.msg && BACK.msg.isConnected ? BACK.undo : null); return false; }
+        put(next); say(text, function () { put(was); }); return true;
+        function say(t, undo) { k.done(t, undo ? { undo: undo } : {}); BACK = undo ? { undo: undo, msg: D.querySelector('.wts-msg') } : null; }
+    }
 
     // ── paste / file ─────────────────────────────────────────────────
     function importBox(id, title) {
@@ -16463,12 +16471,12 @@ pipesz: {
     }
     // apply(result) → {text, undo}: writes the rows of the table. Without a warning the box closes by itself; the message and its Undo stand on the page
     function importer(id, spec, apply) {
-        var box = $(id + '_impbox'), host = $(id + '_csv_host'), last = null, back = null; if (!host || !G.WTS_csv || typeof G.WTS_csv.mountImporter !== 'function') return {};
+        var box = $(id + '_impbox'), host = $(id + '_csv_host'), last = null, first = null, back = null; if (!host || !G.WTS_csv || typeof G.WTS_csv.mountImporter !== 'function') return {};
         function q(s) { return host.querySelector('[data-csv="' + s + '"]'); }
         function close() { if (!box || box.hidden) return; box.hidden = true; if (back && back.isConnected) back.focus({ preventScroll: true }); if (last && UI()) UI().done(last.text, { undo: last.undo }); last = null; }
-        G.WTS_csv.mountImporter(host, spec, function (r) { var a = apply(r); last = a; if (!(r.warnings || []).length && box && !box.hidden && typeof Promise === 'function') Promise.resolve().then(function () { if (last === a) close(); }); return a.text; });
+        G.WTS_csv.mountImporter(host, spec, function (r) { var a = apply(r); first = first || a.undo; last = a = { text: a.text, undo: first };      /* the box stays open after a warning: Undo gives back what stood there before it was opened */ if (!(r.warnings || []).length && box && !box.hidden && typeof Promise === 'function') Promise.resolve().then(function () { if (last === a) close(); }); return a.text; });
         function open(file) {
-            if (!box) return; back = D.activeElement && D.activeElement !== D.body ? D.activeElement : null; last = null; box.hidden = false; var p = q('panel'), t = q('toggle'), m = q('msg'); if (p && p.style.display === 'none' && t) t.click(); if (m) m.innerHTML = '';
+            if (!box) return; back = D.activeElement && D.activeElement !== D.body ? D.activeElement : null; last = first = null; box.hidden = false; var p = q('panel'), t = q('toggle'), m = q('msg'); if (p && p.style.display === 'none' && t) t.click(); if (m) m.innerHTML = '';
             var x = q('text'); if (x) x.focus({ preventScroll: true }); if (file) { var f = q('file'); if (f) f.click(); }
         }
         if (box) {
@@ -16492,6 +16500,38 @@ pipesz: {
             get: function (t, k) { if (k === 'width') return w; if (k === 'height') return h; if (k === 'getContext') return function (n) { var c = t.getContext(n); if (c && c.setTransform) c.setTransform(d, 0, 0, d, 0, 0); return c; }; var v = t[k]; return typeof v === 'function' ? v.bind(t) : v; },
             set: function (t, k, v) { t[k] = v; return true; }
         }));
+    }
+    // series [{label, color | c, dash, points}] in rows over the plot, so no line and no number lies under a name; returns the height they take
+    function legend(ctx, W, series) {
+        var x = 12, y = 13, wide = function (t) { var m = ctx.measureText ? ctx.measureText(t) : null; return (m && m.width) || t.length * 6; }; ctx.font = '11px sans-serif'; ctx.textAlign = 'left';
+        series.forEach(function (s) {
+            var n = 22 + wide(s.label) + 14; if (x + n > W - 8 && x > 12) { x = 12; y += 16; }
+            ctx.strokeStyle = ctx.fillStyle = s.color || s.c; ctx.lineWidth = 2; ctx.setLineDash(s.dash || []); ctx.beginPath(); if (s.points) { ctx.arc(x + 8, y - 4, 3, 0, Math.PI * 2); ctx.fill(); } else { ctx.moveTo(x, y - 4); ctx.lineTo(x + 16, y - 4); ctx.stroke(); } ctx.setLineDash([]);
+            ctx.fillStyle = '#c9d1d9'; ctx.fillText(s.label, x + 22, y); x += n;
+        });
+        return y + 3;
+    }
+    // an axis from zero that ends at the next whole step over the data
+    function axis(top, n) {
+        var v = top > 0 ? top : 1, raw = v / n, p = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10 + 1e-9)), st = [1, 2, 2.5, 5, 10].filter(function (x) { return x >= raw / p - 1e-9 && (x !== 2.5 || p >= 10); })[0] * p;
+        return { step: st, max: Math.ceil(v / st - 1e-9) * st, dec: st >= 1 ? 0 : Math.min(4, Math.ceil(-Math.log(st) / Math.LN10 - 1e-9)) };
+    }
+    // series [{label, color, data: [{x, y}], dash, points: marks in place of a line}]. The same record for the workbook and the same words for a screen reader as the line chart of the app.
+    function lines(cv, series, o) {
+        var ctx = cv.getContext('2d'); if (!ctx) return; var W = cv.width, H = cv.height, top = function (k) { return series.reduce(function (a, s) { return s.data.reduce(function (b, p) { return p && p[k] > b ? p[k] : b; }, a); }, 0); };
+        ctx.fillStyle = '#0d1117'; ctx.fillRect(0, 0, W, H); var t = legend(ctx, W, series) + 12, l = 64, w = W - l - 22, h = H - t - 44, X = axis(top('x'), w < 330 ? 4 : 6), Y = axis(top('y'), h < 90 ? 4 : 6), n = function (v, a) { return G.WTS_fmtNum ? G.WTS_fmtNum(v, a.dec, a.dec) : v.toFixed(a.dec); };
+        var x = function (v) { return l + v / X.max * w; }, y = function (v) { return t + h - v / Y.max * h; }, i;
+        ctx.strokeStyle = '#21262d'; ctx.lineWidth = 1; ctx.fillStyle = '#8b949e'; ctx.font = '11px sans-serif'; ctx.textAlign = 'right';
+        for (i = 0; i <= Math.round(Y.max / Y.step); i++) { ctx.beginPath(); ctx.moveTo(l, y(i * Y.step)); ctx.lineTo(l + w, y(i * Y.step)); ctx.stroke(); ctx.fillText(n(i * Y.step, Y), l - 8, y(i * Y.step) + 4); }
+        ctx.textAlign = 'center';
+        for (i = 0; i <= Math.round(X.max / X.step); i++) { ctx.beginPath(); ctx.moveTo(x(i * X.step), t); ctx.lineTo(x(i * X.step), t + h); ctx.stroke(); ctx.fillText(n(i * X.step, X), x(i * X.step), t + h + 17); }
+        ctx.font = '12px sans-serif'; ctx.fillText(o.xLabel, l + w / 2, H - 7); ctx.save(); ctx.translate(14, t + h / 2); ctx.rotate(-Math.PI / 2); ctx.fillText(o.yLabel, 0, 0); ctx.restore();
+        series.forEach(function (s) {
+            ctx.strokeStyle = ctx.fillStyle = s.color; ctx.lineWidth = 2; if (s.points) { s.data.forEach(function (p) { ctx.beginPath(); ctx.arc(x(p.x), y(p.y), 3.5, 0, Math.PI * 2); ctx.fill(); }); return; }
+            ctx.setLineDash(s.dash || []); ctx.beginPath(); s.data.forEach(function (p, k) { ctx[k ? 'lineTo' : 'moveTo'](x(p.x), y(p.y)); }); ctx.stroke(); ctx.setLineDash([]);
+        });
+        cv.__wtsSeries = { v: 1, w: W, h: H, datasets: series.map(function (s) { return { label: s.label, color: s.color, dash: s.dash, data: s.data }; }), xLabel: o.xLabel, yLabel: o.yLabel, xLog: false, yLog: false };
+        if (typeof __chartSummary === 'function') __chartSummary(cv, series, o);      // host-scope helper when injected
     }
     // cv's box gets what is left of the page. above / below = heights that belong to it; when the inputs stand over the results they are taken off
     function room(cv, above, below, min) {
@@ -16523,18 +16563,19 @@ pipesz: {
     function text(v, cat, dp, word) { var u = U(); if (v == null || !isFinite(v)) return '—'; var f = metric() && u && u.format ? u.format(v, cat) : { value: v, label: word }, d = dp; return (G.WTS_fmtNum ? G.WTS_fmtNum(f.value, 0, d) : String(+f.value.toFixed(d))) + (f.label ? ' ' + f.label : ''); }
 
     // ── hand-over to Nodal Analysis ──────────────────────────────────
-    // rows: [{id: field there, label, value: stored value or option, text: a list's option in words, cat}]; the box of the kit shows now and new, a tick each, Undo
+    // rows: [{id: field there, label, value: stored value or option, text: the option in words, where the list there does not have it yet, fits: choices of that list that may stay as they are}];
+    // the box of the kit shows now and new, a tick each, Undo. A list shows its own words, so a choice that is the same already is not listed
     function nodal(from, step, rows) {
         if (typeof G.WTS_nav !== 'function' || !UI()) return; G.WTS_nav('wellperf'); var P = G.WTS_wellperf_page; if (P && P.goStep) P.goStep(step);
-        UI().take({ title: 'From ' + from, from: from, rows: rows.map(function (r) {
+        UI().take({ title: 'From ' + from, from: from, rows: rows.filter(function (r) { var e = $(r.id); return !(r.fits && e && r.fits.indexOf(e.value) >= 0); }).map(function (r) {
             var e = $(r.id), c = e && e.getAttribute('data-wts-unit-cat'), say = function (x) { return (c && metric() ? fmt(U().convertCategory(+x, c, 'imperial', 'metric')) : fmt(x)) + (c && U() ? ' ' + U().label(c) : ''); }, has = e && e.tagName !== 'SELECT' ? vals([r.id])[r.id] : '';
             var now = !e ? '' : e.tagName === 'SELECT' ? ((e.options[e.selectedIndex] || {}).text || '') : has === '' ? '' : say(has);
-            var next = r.text || say(r.value);
+            var opt = e && e.tagName === 'SELECT' ? [].filter.call(e.options, function (o) { return o.value === String(r.value); })[0] : null, next = opt ? opt.text : r.text || say(r.value);
             return { id: r.id, label: r.label, now: now, next: next, value: e ? r.value : null };
         }), done: function () { if (P && P.goStep) P.goStep(step); } });
     }
 
-    G.WTS_perfkit = { css: css, bar: bar, menus: menus, entry: entry, why: why, vals: vals, put: put, change: change, importBox: importBox, importer: importer, chart: chart, room: room, under: under, tall: tall, live: live, errors: errors, goTo: goTo, fold: fold, folds: folds, text: text, fmt: fmt, nodal: nodal, esc: esc };
+    G.WTS_perfkit = { css: css, bar: bar, menus: menus, entry: entry, why: why, store: store, vals: vals, put: put, change: change, importBox: importBox, importer: importer, chart: chart, legend: legend, lines: lines, axis: axis, room: room, under: under, tall: tall, live: live, errors: errors, goTo: goTo, fold: fold, folds: folds, text: text, fmt: fmt, nodal: nodal, esc: esc };
 })();
 
 // ─── END 48-calc-perfkit ─────────────────────────────────────────────
@@ -49982,8 +50023,10 @@ pipesz: {
     function _warn(t) { if (SAID) SAID.push(['warn', t]); return '<div style="color:var(--yellow)">⚠ ' + t + '</div>'; }
     function _bad(t) { if (SAID) SAID.push(['bad', t]); return '<div style="color:var(--red)">✗ ' + t + '</div>'; }
     function _note(t) { return _K().fold('<div style="margin-top:10px;font-size:12px;color:var(--text2)"><b>Notes</b> ' + t + '</div>'); }
+    // on the page the unit stands once, in the head of the column (data-u, written by the style); report, CSV and workbook read the text of the cells, unit and all
+    function _cell(s) { return s.replace(/^(\S+)( .+)$/, '$1<span class="pk-u">$2</span>'); }
     function _tbl(head, rows) {
-        return '<div class="pk-scroll" tabindex="0" role="group" aria-label="Valve schedule, slides sideways"><table class="dtable pk-fix"><thead><tr>' + head.map(function (h) { return '<th>' + h + '</th>'; }).join('') +
+        return '<div class="pk-scroll" tabindex="0" role="group" aria-label="Valve schedule, slides sideways"><table class="dtable pk-fix"><thead><tr>' + head.map(function (h) { return Array.isArray(h) ? '<th data-u="' + h[1] + '">' + h[0] + '</th>' : '<th>' + h + '</th>'; }).join('') +
             '</tr></thead><tbody>' + rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') +
             '</tbody></table></div>';
     }
@@ -49993,6 +50036,15 @@ pipesz: {
         return T.tubing.map(function (e) { return { v: e.key, t: e.label }; });
     }
 
+    // compute() writes its warnings in Field units; in Metric the same sentences get the same numbers of the result in the units of the screen
+    function _metricWords(r) {
+        var ft = function (v) { return _u(v, 'length', 0, 'ft', 1); };
+        return r.warnings.map(function (x) {
+            if (/^The well flows naturally/.test(x)) return x.replace(/at [^ ]+ psig/, 'at ' + _u(r.naturalWh, 'pressureG', 0, 'psig', 0));
+            if (/^The point of balance/.test(x)) return x.replace(/\([^ ]+ ft\)/, '(' + ft(r.poi) + ')').replace(/, [^ ]+ ft\.$/, ', ' + ft(r.dmax) + '.');
+            return /^Target total GLR/.test(x) ? x.replace(/\([^ ]+ scf\/STB\)/, '(' + _u(r.glrF, 'gor', 0, 'scf/STB', 1) + ')') : x;
+        });
+    }
     function _paint(r) {
         var res = _byId('gl_res');
         if (!res) return;
@@ -50022,9 +50074,9 @@ pipesz: {
         // Point of injection and gas requirement
         var v = '', said = SAID = [];
         if (r.lifts) v += _ok('The target GLR lifts ' + _u(r.qL, 'liquidRate', 0, 'STB/d') + ' against ' + P(r.pwh) + ' at the wellhead: tubing pressure at the point of injection ' + P(r.pAbove) + ', the well supports ' + P(r.pBelow) + '.');
-        else v += _bad('The target GLR does not lift the target rate: tubing pressure at the point of injection would be ' + P(r.pAbove) + ', above the ' + P(r.pBelow) + ' the well can support. Use at least the minimum GLR.');
-        if (r.glrMinNote === 'none') v += _bad('No total GLR up to 12,000 scf/STB lifts this rate: friction dominates. Check the rate, tubing size and injection depth.');
-        r.warnings.forEach(function (x) { v += _warn(x); });
+        else v += _bad('The target GLR does not lift the target rate: tubing pressure at the point of injection would be ' + P(r.pAbove) + ', above the ' + P(r.pBelow) + ' the well can support.' + (r.glrMinNote === 'none' ? '' : ' Use at least the minimum GLR.'));
+        if (r.glrMinNote === 'none') v += _bad('No total GLR up to ' + glrU(12000) + ' lifts this rate: friction dominates. Check the rate, tubing size and injection depth.');
+        (_metric() ? _metricWords(r) : r.warnings).forEach(function (x) { v += _warn(x); });
         h += '<div class="rbox" data-wts-view="numbers"><div class="rbox-title">Point of Injection and Gas Requirement</div>' +
             _row('Liquid rate', _u(r.qL, 'liquidRate', 0, 'STB/d')) +
             _row('Flowing bottomhole pressure, p_r − q/J', P(r.pwf)) +
@@ -50045,15 +50097,15 @@ pipesz: {
             v + '</div>';
 
         // Valve schedule
-        var sv = '';
+        var sv = '', uL = _lab('length', 'ft'), uT = _lab('temperature', '°F'), uP = _lab('pressureG', 'psig');
         if (r.spacingFail) sv += _bad('Unloading stops after valve ' + r.spacingFail.after + ' at ' + ft(r.spacingFail.d) + ': the casing pressure less the drop per valve no longer exceeds the design tubing pressure. Raise the injection pressure or lower the drop per valve.');
         else if (r.valves.length >= MAXV && !r.reachesPoi) sv += _bad('More than ' + MAXV + ' valves would be needed.');
         else sv += _ok(r.valves.length + ' valve' + (r.valves.length > 1 ? 's' : '') + ' unload the well to the point of injection at ' + ft(r.poiValve) + '.');
         h += '<div class="rbox" data-wts-view="valves"><div class="rbox-title">Valve Schedule</div>' +
-            _tbl(['Valve', 'Role', 'Depth', 'Spacing', 'Temperature', 'Surface opening', 'Casing opening at depth', 'Design tubing', 'Dome at T',
-                'Ct (N2)', 'Test-rack opening, ' + (_metric() ? '15.6 °C' : '60 °F'), 'Surface closing'], r.valves.map(function (x) {
-                return [String(x.n), x.role, ft(x.d), ft(x.spacing), T(x.t), P(x.pso) + (x.kick ? ' (kickoff ' + P(r.pko) + ')' : ''), P(x.pvo), P(x.pt), P(x.pd),
-                    _fmt(x.ct, 4), P(x.ptro), P(x.pvcs)];
+            _tbl(['Valve', 'Role', ['Depth', uL], ['Spacing', uL], ['Temperature', uT], ['Surface opening', uP], ['Casing opening at depth', uP], ['Design tubing', uP], ['Dome at T', uP],
+                'Ct (N2)', ['Test-rack opening, ' + (_metric() ? '15.6 °C' : '60 °F'), uP], ['Surface closing', uP]], r.valves.map(function (x) {
+                return [String(x.n), x.role, _cell(ft(x.d)), _cell(ft(x.spacing)), _cell(T(x.t)), _cell(P(x.pso)) + (x.kick ? ' (kickoff ' + _cell(P(r.pko)) + ')' : ''), _cell(P(x.pvo)), _cell(P(x.pt)), _cell(P(x.pd)),
+                    _fmt(x.ct, 4), _cell(P(x.ptro)), _cell(P(x.pvcs))];
             })) +
             _row('Design tubing pressure at surface', P(r.pts)) +
             _row('Design tubing pressure at the point of injection', P(r.ptPoi)) +
@@ -50092,12 +50144,12 @@ pipesz: {
     }
     function _answers(r) {
         var h = _byId('gl_ans'), k = G.WTS_ui; if (!h || !k || !k.answers) return;
-        var t = _K().text, some = !!(r && r.ok), v = function (x) { return some ? x : '—'; };
+        var t = _K().text, some = !!(r && r.ok), v = function (x) { return some ? x : '—'; }, stop = some && !!(r.spacingFail || (r.valves.length >= MAXV && !r.reachesPoi));      // the valves end above the injection point
         var A = [
-            { label: 'Injection point', value: v(some && t(r.poiValve, 'length', 0, 'ft')), st: !some ? null : r.poi > r.dmax + 1e-6 ? 'warn' : 'ok', title: some && r.poi > r.dmax + 1e-6 ? 'Held by the deepest mandrel; the point of balance lies deeper' : 'Depth of the operating valve', open: 'chart' },
+            { label: 'Injection point', value: v(some && t(r.poiValve, 'length', 0, 'ft')), st: !some ? null : stop ? 'bad' : r.poi > r.dmax + 1e-6 ? 'warn' : r.lifts ? 'ok' : null, title: stop ? 'The valves do not reach this depth' : some && r.poi > r.dmax + 1e-6 ? 'Held by the deepest mandrel; the point of balance lies deeper' : 'Depth of the operating valve', open: 'chart' },
             { label: 'Lift gas', value: v(some && t(r.qinj, 'gasRate', G.WTS_units && G.WTS_units.getSystem() === 'metric' ? 1 : 3, 'MMSCFD')), st: !some ? null : !r.lifts ? 'bad' : r.glr <= r.glrF ? 'warn' : 'ok', title: !some ? '' : r.lifts ? 'Injection gas for the target GLR' : 'This GLR does not lift the target rate', open: 'numbers' },
             { label: 'Min GLR', value: v(some && (r.glrMin == null ? '—' : t(r.glrMin, 'gor', 0, 'scf/STB'))), st: !some ? null : r.glrMinNote === 'none' ? 'bad' : null, title: 'Smallest total GLR that lifts the target rate', open: 'numbers' },
-            { label: 'Valves', value: v(some && String(r.valves.length)), st: !some ? null : r.spacingFail || (r.valves.length >= MAXV && !r.reachesPoi) ? 'bad' : 'ok', title: some && r.spacingFail ? 'The unloading stops before the point of injection' : 'Valves down to the point of injection', open: 'valves' },
+            { label: 'Valves', value: v(some && String(r.valves.length)), st: !some ? null : stop ? 'bad' : 'ok', title: stop ? 'The unloading stops before the point of injection' : 'Valves down to the point of injection', open: 'valves' },
             { label: 'BHP', value: v(some && t(r.pwf, 'pressureG', 0, 'psig')), st: null, title: 'Flowing bottomhole pressure at the target rate', open: 'numbers' }];
         k.answers(h, A, function (id) { if (F.right) F.right.open(id); });
     }
@@ -50127,10 +50179,8 @@ pipesz: {
                 { k: 'below', c: '#3fb950', label: 'Flowing, formation GLR' },
                 { k: 'load', c: '#8b949e', label: 'Kill fluid' }
             ];
-            var W = cv.width, H = cv.height, wide = function (t) { var m = ctx.measureText ? ctx.measureText(t) : null; return (m && m.width) || t.length * 6; };
-            ctx.fillStyle = '#0d1117'; ctx.fillRect(0, 0, W, H); ctx.font = '11px sans-serif';
-            var lx = 12, rows = 1; series.forEach(function (s) { var n = 22 + wide(s.label) + 14; if (lx + n > W - 8 && lx > 12) { lx = 12; rows++; } s.x = lx; s.y = 13 + (rows - 1) * 16; lx += n; });
-            var pad = { t: rows * 16 + 36, r: 16, b: 12, l: 64 }, pw = W - pad.l - pad.r, ph = H - pad.t - pad.b, pMax = 0;
+            var W = cv.width, H = cv.height; ctx.fillStyle = '#0d1117'; ctx.fillRect(0, 0, W, H);
+            var pad = { t: _K().legend(ctx, W, series) + 36, r: 16, b: 12, l: 64 }, pw = W - pad.l - pad.r, ph = H - pad.t - pad.b, pMax = 0;
             series.forEach(function (s) { (C[s.k] || []).forEach(function (q) { if (q && q.p > pMax) pMax = q.p; }); });
             pMax = pMax * 1.05 || 1;
             var dMax = r.dperf;
@@ -50168,11 +50218,9 @@ pipesz: {
                     if (!pen) { ctx.moveTo(X, Y); pen = true; } else ctx.lineTo(X, Y);
                 });
                 ctx.stroke(); ctx.setLineDash([]);
-                ctx.beginPath(); ctx.setLineDash(s.dash || []); ctx.moveTo(s.x, s.y - 4); ctx.lineTo(s.x + 16, s.y - 4); ctx.stroke(); ctx.setLineDash([]);
-                ctx.fillStyle = '#c9d1d9'; ctx.font = '11px sans-serif'; ctx.textAlign = 'left'; ctx.fillText(s.label, s.x + 22, s.y);
             });
             // valves
-            var lastY = -99, side = 0;
+            var lastY = -99, side = 0; ctx.font = '11px sans-serif';
             r.valves.forEach(function (v) {
                 var Y = toY(v.d), X = toX(v.pvo), x0 = X; side = Y - lastY < 12 ? side + 1 : 0; lastY = Y; X += side * 15;      // valves close together: their numbers stand side by side
                 ctx.fillStyle = '#e6edf3'; ctx.fillRect(x0 - 4, Y - 1.5, 8, 3);
@@ -50212,14 +50260,14 @@ pipesz: {
     function _takeRows() {
         var M = _wellThere(), S = G.WTS_wp_system, R = null, W = null, sig = function (x, n) { return _fin(x) ? +x.toPrecision(n || 6) : null; };
         try { R = S && S.solve ? S.solve(M) : null; } catch (e) { R = null; } if (R && !R.ok) R = null;
-        try { W = G.WTS_wp_well && G.WTS_wp_well.build ? G.WTS_wp_well.build(M) : null; } catch (e) { W = null; }
+        try { W = G.WTS_wp_well && G.WTS_wp_well.build ? G.WTS_wp_well.build(M.well, { res: M.res, fluidType: M.fluid.type, surface: M.surface }) : null; } catch (e) { W = null; }
         var fl = M.fluid, gl = M.lift.gl || {}, lift = M.lift.type === 'gaslift', mid = _fin(M.well.midPerfMd) ? M.well.midPerfMd : _fin(M.well.perfTopMd) && _fin(M.well.perfBotMd) ? (M.well.perfTopMd + M.well.perfBotMd) / 2 : null;
         var tvd = function (md) { if (!_fin(md)) return null; try { return W && W.ok && W.tvdAt ? W.tvdAt(md) : (M.well.survey || []).length ? null : md; } catch (e) { return null; } };
         var tub = (M.well.strings || []).filter(function (s) { return s.kind === 'tubing'; })[0], opt = _tubOpts(), T = G.WTS_tubulars, key = tub && tub.tubKey && opt.some(function (o) { return o.v === tub.tubKey; }) ? tub.tubKey : null;
         if (tub && !key && T && T.tubing) { var hit = T.tubing.filter(function (e) { return Math.abs(e.id - tub.id) < 0.002; })[0]; key = hit ? hit.key : null; }
-        var q = R && R.rates, dm = lift && gl.packerMd > 0 ? Math.max(200, gl.packerMd - 30) : null, d = gl.design || {}, J = /^(pi|composite)$/.test(M.res.model) ? M.res.params.J : null;
+        var q = R && R.rates, pk = lift && gl.packerMd > 0 ? gl.packerMd : null, end = pk || (tub ? (M.well.strings || []).reduce(function (a, s) { return s.kind === 'tubing' && s.botMd > a ? s.botMd : a; }, 0) : 0), dm = end > 230 ? end - 30 : null, d = gl.design || {}, J = /^(pi|composite)$/.test(M.res.model) ? M.res.params.J : null;
         var out = [['gl_qo', 'Oil rate', q && sig(q.qo, 4)], ['gl_qw', 'Water rate', q && sig(q.qw, 4)], ['gl_gor', 'Formation GOR', fl.gor], ['gl_api', 'Oil gravity', fl.api], ['gl_sgg', 'Formation gas gravity', fl.sgg], ['gl_sgw', 'Water specific gravity', fl.sgw],
-            ['gl_pr', 'Reservoir pressure', _fin(M.res.pr) ? sig(M.res.pr - PATM) : null], ['gl_pi', 'Productivity index', _fin(J) ? J : null], ['gl_dperf', 'Mid-perforation depth, TVD', sig(tvd(mid))], ['gl_dmax', 'Deepest mandrel, 30 ft over the packer', sig(tvd(_fin(d.dmaxMd) ? d.dmaxMd : dm))],
+            ['gl_pr', 'Reservoir pressure', _fin(M.res.pr) ? sig(M.res.pr - PATM) : null], ['gl_pi', 'Productivity index', _fin(J) ? J : null], ['gl_dperf', 'Mid-perforation depth, TVD', sig(tvd(mid))], ['gl_dmax', _fin(d.dmaxMd) ? 'Deepest mandrel depth' : 'Deepest mandrel, ' + _u(30, 'length', 0, 'ft') + ' over the ' + (pk ? 'packer' : 'end of the tubing'), sig(tvd(_fin(d.dmaxMd) ? d.dmaxMd : dm))],
             ['gl_tub', 'Tubing', key], ['gl_pwh', 'Wellhead pressure', R && R.surface ? sig(R.surface.thp_psig, 4) : null], ['gl_twh', 'Wellhead temperature', R && R.surface ? sig(R.surface.tht, 4) : null], ['gl_bht', 'Bottomhole temperature', M.res.T_F]];
         if (lift) out = out.concat([['gl_sginj', 'Injection gas gravity', gl.sginj], ['gl_pso', 'Injection pressure', gl.pinj_psig], ['gl_pko', 'Kickoff pressure', d.pko_psig], ['gl_dpv', 'Differential at the valve', gl.dpValve], ['gl_glr', 'Total GLR', q && q.qL > 0 && gl.qinj_Mscfd > 0 ? sig((q.qo * fl.gor + gl.qinj_Mscfd * 1000) / q.qL, 4) : null]]);
         return out.map(function (x) {
@@ -50237,20 +50285,24 @@ pipesz: {
         rows: _takeRows
     });
     function _sendRows() {
-        var r = LAST, why = r ? null : 'nothing is worked out yet', t = _K().text, M = _wellThere(), TC = (G.WTS_wp_gl && G.WTS_wp_gl.TC) || { abellows_in2: 0.77 };
-        var dev = M && (M.well.survey || []).length > 0;
+        var r = LAST, why = r ? null : 'nothing is worked out yet', t = _K().text, TC = (G.WTS_wp_gl && G.WTS_wp_gl.TC) || { abellows_in2: 0.77 };
         return [{ label: 'Nodal Analysis: lift gas', hint: r ? t(r.qinj, 'gasRate', 2, 'MMSCFD') + ' at ' + t(r.pso, 'pressureG', 0, 'psig') : '', why: why, run: function () {
             var n = function (id) { var x = _K().vals([id])[id]; return x === '' ? null : +x; };
             var v = { sg: n('gl_sginj'), dpv: n('gl_dpv'), pko: n('gl_pko'), gs: n('gl_gs'), ftub: n('gl_ftub'), minsp: n('gl_minsp'), dpd: n('gl_dpdrop'), R: n('gl_R') };
             _K().nodal(TITLE, 4, [{ id: 'wp_lift', label: 'Lift', value: 'gaslift', text: 'Gas lift' }, { id: 'wp_gl_qinj', label: 'Lift gas rate', value: +(r.qinj * 1000).toPrecision(4) }, { id: 'wp_gl_pinj', label: 'Injection pressure', value: r.pso }, { id: 'wp_gl_sg', label: 'Injection gas gravity', value: v.sg },
                 { id: 'wp_gl_dpv', label: 'Differential at the valve', value: v.dpv }, { id: 'wp_gld_pko', label: 'Kickoff pressure', value: v.pko }, { id: 'wp_gld_gs', label: 'Kill-fluid gradient', value: v.gs }, { id: 'wp_gld_ftub', label: 'Design tubing effect', value: v.ftub },
                 { id: 'wp_gld_minsp', label: 'Minimum valve spacing', value: v.minsp }, { id: 'wp_gld_dpdrop', label: 'Drop per valve', value: v.dpd }, { id: 'wp_gld_R', label: 'Area ratio R', value: v.R }]);
-        } }, { label: 'Nodal Analysis: valves', hint: r ? r.valves.length + (r.valves.length === 1 ? ' valve' : ' valves') : '', why: why || (dev ? 'the well there is deviated: these depths are vertical' : null), run: function () {
+        } }, { label: 'Nodal Analysis: valves', hint: r ? r.valves.length + (r.valves.length === 1 ? ' valve' : ' valves') : '', why: why, run: function () {
+            // the depths here are vertical, those of the valves there are measured: in a deviated well each is taken along the survey there
+            var N = _wellThere(), B = null, k = G.WTS_ui, no = function (s) { k.note({ id: 'glsend', text: s }); }; k.note('glsend'); try { B = N && (N.well.survey || []).length ? G.WTS_wp_well.build(N.well, { res: N.res, fluidType: N.fluid.type, surface: N.surface }) : null; } catch (e) { B = null; }
+            var S = B && B.stations, dev = !!(S && B.survey.kind !== 'vertical' && B.survey.maxInc > 1e-6), td = dev ? S.reduce(function (a, x) { return Math.max(a, x.tvd); }, 0) : 0, deep = dev && r.valves.filter(function (x) { return !(x.d <= td + 0.5) || !_fin(B.mdAt(x.d)); })[0];
+            if (N && (N.well.survey || []).length && !S) return no('Not sent: the well in Nodal Analysis has a survey but is not complete there: ' + ((B && B.errors || [])[0] || 'open it first'));
+            if (deep) return no('Not sent: valve ' + deep.n + ' at ' + t(deep.d, 'length', 0, 'ft') + ' lies deeper than the survey of the well in Nodal Analysis, which ends at ' + t(td, 'length', 0, 'ft') + ' vertical depth');
             var R = _K().vals(['gl_R']).gl_R, port = Math.sqrt(4 * R * TC.abellows_in2 / Math.PI) * 64, W = G.WTS_wp_model, raw = W.readRaw(), was = raw && raw.rec && raw.rec.glValves || [];
-            var w = W.write({ glValves: r.valves.map(function (x) { return { md: Math.round(x.d * 10) / 10, port: Math.round(port), ptro: Math.round(x.ptro), R: +R, kind: 'ipo' }; }) }), k = G.WTS_ui; if (!w || !w.ok) { k.note({ id: 'glsend', text: 'Nodal Analysis did not take the valves: ' + ((w && w.errors || [])[0] || 'not stored') }); return; }
+            var w = W.write({ glValves: r.valves.map(function (x) { return { md: Math.round((dev ? B.mdAt(x.d) : x.d) * 10) / 10, port: Math.round(port), ptro: Math.round(x.ptro), R: +R, kind: 'ipo' }; }) }); if (!w || !w.ok) return no('Nodal Analysis did not take the valves: ' + ((w && w.errors || [])[0] || 'not stored'));
             var lift = null, go = function (l) { G.WTS_nav('wellperf'); if (G.WTS_wellperf_page && G.WTS_wellperf_page.goStep) G.WTS_wellperf_page.goStep(4); var e = _byId('wp_lift'); if (!e) return; if (lift === null) lift = e.value; if (l == null) l = lift; if (e.value !== l) _K().put({ wp_lift: l }); };
             go('gaslift');      // the valves stand there only while the lift is Gas lift
-            k.done(r.valves.length + ' valves sent to Nodal Analysis, as installed valves', { undo: function () { W.write({ glValves: was }); go(); k.done('The valves of before are back'); } });
+            k.done(r.valves.length + (r.valves.length === 1 ? ' valve' : ' valves') + ' sent to Nodal Analysis, as installed valves' + (dev ? '; vertical depths turned to measured depths along the survey there' : ''), { undo: function () { W.write({ glValves: was }); go(); k.done('The valves of before are back'); } });
         } }];
     }
 
@@ -50326,6 +50378,7 @@ pipesz: {
         icon: '&#8593;',
         badge: 'Artificial lift',
         bc: 'dc-b-green',
+        hooks: { store: function (rec) { return _K().store('gaslift', rec); } },
         desc: 'Injection-gas gradient, point of injection, gas requirement, unloading-valve spacing and valve schedule with a pressure–depth chart.',
         render: function (body) { return G.renderGasLift(body); }
     };
@@ -93083,7 +93136,7 @@ Array.prototype.forEach.call(waiting, register);
         var csv = 'type,q (MSCFD),pwf (psia),pws (psia)\n' + r.rows.map(function (p) { return [p.kind, Number(p.q.toPrecision(10)), Number(p.pwf.toPrecision(10)), p.pws == null ? '' : Number(p.pws.toPrecision(10))].join(','); }).join('\n');
         ST.clip = csv;
         try { if (G.navigator && G.navigator.clipboard && typeof G.navigator.clipboard.writeText === 'function') G.navigator.clipboard.writeText(csv); } catch (e) { /* shown below */ }
-        _hand('&#10003; ' + r.rows.length + ' test point' + (r.rows.length === 1 ? '' : 's') + ' copied in the Gas Deliverability import format: open Gas Deliverability &amp; AOF and paste them into its CSV import.<br>&#9888; ' + r.warnings.map(_esc).join('<br>&#9888; ') +
+        _hand('&#10003; ' + r.rows.length + ' test point' + (r.rows.length === 1 ? '' : 's') + ' copied in the Gas Deliverability import format. No need to paste: on Gas Deliverability &amp; AOF, Take from, Test Data Sheet brings them over.<br>&#9888; ' + r.warnings.map(_esc).join('<br>&#9888; ') +
             '<pre style="white-space:pre-wrap;margin:6px 0 0">' + _esc(csv) + '</pre>');
     }
     function _toWp() {

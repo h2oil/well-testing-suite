@@ -484,7 +484,7 @@
     }
     function _answers(r, inp) {
         var h = _byId('oi_ans'), k = G.WTS_ui, t = G.WTS_perfkit.text, b = _byId('oi_kind'), m = _byId('oi_method'); if (!h || !k || !k.answers) return;
-        if (b) b.textContent = r.ok ? MODE_LABEL[r.mode] : METHOD_LABEL[m && m.value] || '';
+        var word = r.ok ? MODE_LABEL[r.mode] : METHOD_LABEL[m && m.value] || ''; if (b && b.textContent !== word) { b.textContent = word; if (k.note) k.note('wtsFull'); }      // on touch a cut line opens in full: that text goes with the method it named
         var ok = !!r.ok, q = function (x) { return t(x, 'liquidRate', 0, 'BPD'); }, p = function (x) { return t(x, 'pressureA', 0, 'psia'); }, warn = ok && r.verdicts.filter(function (v) { return v.level !== 'ok'; })[0], A = [{ label: 'q max (AOF)', value: ok ? q(r.qmax) : '—', st: !ok ? null : warn ? 'warn' : 'ok', title: warn ? warn.text : 'Rate at zero flowing pressure' }];
         if (ok && isFinite(inp.pwfDesign)) A.push({ label: 'q at ' + p(inp.pwfDesign), value: q(r.qAtPwf), title: 'Rate at this flowing pressure' });
         if (ok && isFinite(inp.qTarget)) A.push({ label: 'pwf at ' + _fmt(_disp(inp.qTarget, 'liquidRate'), 0), value: r.pwfAtQ == null ? 'above q max' : p(r.pwfAtQ), st: r.pwfAtQ == null ? 'bad' : null, title: 'Flowing pressure at ' + q(inp.qTarget) });
@@ -601,19 +601,16 @@
 
     function _chart(r) {
         var cv = _byId('oi_chart'), K = G.WTS_perfkit; if (!r) return;
-        var draw = (typeof drawLineChart === 'function') ? drawLineChart : (typeof G.drawLineChart === 'function' ? G.drawLineChart : null); // eslint-disable-line no-undef
-        if (!cv || !draw || !cv.getContext) return;
+        if (!cv || !cv.getContext) return;
         function xy(p) { return { x: _disp(p.q, 'liquidRate'), y: _disp(p.pwf, 'pressure') }; }
-        var ds = [{ label: 'IPR (present)', color: '#f0883e', data: r.curve.map(xy), points: false, width: 2 }];
-        if (r.curveF && r.curveF.length) ds.push({ label: 'Future IPR', color: '#bc8cff', dash: [4, 4], data: r.curveF.map(xy), points: false, width: 2 });
+        var ds = [{ label: 'IPR (present)', color: '#f0883e', data: r.curve.map(xy) }];
+        if (r.curveF && r.curveF.length) ds.push({ label: 'Future IPR', color: '#bc8cff', dash: [4, 4], data: r.curveF.map(xy) });
         var tp = r.points.slice().sort(function (a, b) { return a.q - b.q; }).map(xy);
-        if (tp.length) ds.push({ label: 'Test points', color: '#3fb950', data: tp, points: true, width: 0.001 });
+        if (tp.length) ds.push({ label: 'Test points', color: '#3fb950', data: tp, points: true });
         H = K.under(cv, _byId('oi_res'), H);
         K.chart(cv, H, function (c) {
             try {
-                draw(c, ds, Object.assign(typeof G.WTS_chartFromZero === 'function' ? G.WTS_chartFromZero(c, ds) : { xMin: 0, yMin: 0, xDec: 0, yDec: 0 }, {
-                    xLabel: 'Rate q (' + _lab('liquidRate', 'BPD') + ')', yLabel: 'pwf (' + _lab('pressureA', 'psia') + ')'
-                }));
+                K.lines(c, ds, { xLabel: 'Rate q (' + _lab('liquidRate', 'BPD') + ')', yLabel: 'pwf (' + _lab('pressureA', 'psia') + ')' });
             } catch (e) { /* chart is decorative; results stay valid */ }
         });
     }
@@ -631,6 +628,7 @@
         icon: '&#8600;',
         badge: 'Production',
         bc: 'dc-b-green',
+        hooks: { store: function (rec) { return G.WTS_perfkit.store('oilipr', rec); } },
         desc: 'Straight-line PI, Vogel, composite and Fetkovich IPR with Standing flow efficiency, future IPR and rate/pressure readouts.',
         render: render
     };
