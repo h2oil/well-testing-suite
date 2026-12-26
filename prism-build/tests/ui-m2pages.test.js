@@ -73,7 +73,7 @@ module.exports = [
     run(app, assert) {
       app.flush(5); const near = (a, b, t, m) => assert.ok(Math.abs(a - b) <= t, m + ': ' + a + ' for ' + b);
       go(app, 'choke'); enter(app, 'c_P1', 1800); enter(app, 'c_P3', 350); pick(app, 'c_ft', 'multi'); enter(app, 'c_GOR', 1000); enter(app, 'c_WC', 40); save(app);
-      go(app, 'chokeperf'); take(app, 'chokeperf', 'Dual Choke Calculation'); assert.deepStrictEqual(['ck_p1', 'ck_p2', 'ck_glr', 'ck_wc', 'ck_size'].map((id) => +val(app, id)), [1800, 350, 600, 40, 24]);
+      go(app, 'chokeperf'); take(app, 'chokeperf', 'Dual Choke'); assert.deepStrictEqual(['ck_p1', 'ck_p2', 'ck_glr', 'ck_wc', 'ck_size'].map((id) => +val(app, id)), [1800, 350, 600, 40, 24]);
       undo(app); assert.deepStrictEqual(['ck_p1', 'ck_p2', 'ck_glr', 'ck_wc'].map((id) => +val(app, id)), [1500, 400, 800, 0], 'Undo');
       pick(app, 'ck_sunit', 'in'); enter(app, 'ck_size', 0.375); enter(app, 'ck_p1', 2100); save(app);
       go(app, 'chokeflow'); take(app, 'chokeflow', 'Choke Performance'); assert.strictEqual(+val(app, 'cf_cs'), 24); assert.strictEqual(+val(app, 'cf_whp'), 2100); assert.strictEqual(+val(app, 'cf_op'), 2100);
