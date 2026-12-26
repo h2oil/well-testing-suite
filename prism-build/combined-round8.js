@@ -8234,7 +8234,7 @@ function reportData() {
     model.stats = fit ? {
         source: fit.source || 'regression', r2: fit.r2, rmse: fit.rmse, aic: fit.aic, dAIC: (_isNum(fit.dAICnext) && fit.dAICnext > 0) ? fit.dAICnext : ((_isNum(fit.dAIC) && fit.dAIC > 0) ? fit.dAIC : NaN), secondModelKey: fit.secondModelKey || '',
         iterations: _num(fit.iterations), converged: fit.converged, objective: fit.objective || '',
-        window: fit.window || null, identifiable: fit.identifiable || null, elapsedMs: _num(fit.elapsedMs)
+        window: _windowH(fit), identifiable: fit.identifiable || null, atLimit: fit.atLimit || {}, elapsedMs: _num(fit.elapsedMs)
     } : null;
     model.tc = (c.kind !== 'rate') ? _tcMatch(c) : null;
     model.params = _paramRows(c);
@@ -8421,6 +8421,26 @@ function _extraHTML(m, pdf) {
     }).join('');
 }
 
+// The fit window in hours, as the strip and "Analysed period" give it: a decline fit counts in days (6.4: they were printed with an h).
+function _windowH(fit) {
+    var w = fit.windowDays || fit.window, u, k;
+    if (!w) return null;
+    u = fit.windowDays ? 'd' : String(w.unit || fit.windowUnit || fit.timeUnit || (fit.kind === 'rate' ? 'd' : 'h')).toLowerCase();
+    k = u.charAt(0) === 'd' ? 24 : 1;
+    return { tmin: _isNum(w.tmin) ? w.tmin * k : w.tmin, tmax: _isNum(w.tmax) ? w.tmax * k : w.tmax };
+}
+// A model parameter with its 95 % range. For a decline: "at its limit" in words, and both ends of a range that lies to one side of the value.
+function _paramText(p, rate) {
+    if (typeof p.value !== 'number') return p.value;
+    var s = _fmt(p.value, 4);
+    if (p.limit) return s + ', at its limit (' + p.limit + ')';
+    if (rate && _isNum(p.lo) && _isNum(p.hi) && Math.abs((p.lo + p.hi) / 2 - p.value) > 0.125 * (p.hi - p.lo)) return s + ' (' + _fmt(p.lo, 3) + ' to ' + _fmt(p.hi, 3) + ')';
+    var pm = _fmtPM(p.value, s, p.lo, p.hi);
+    return s + (pm ? ' ± ' + pm : '');
+}
+// the parameters of a decline have units; those of a pressure model are dimensionless
+function _paramTitle(m) { return m.kind === 'rate' ? 'Model parameters' : 'Model parameters (dimensionless)'; }
+
 function _paramRows(c) {
     var fit = c.fit, st = c.st, rows = [];
     var params = (fit && fit.params) || st.params || {};
@@ -8437,7 +8457,7 @@ function _paramRows(c) {
             value: num ? v : (Array.isArray(v) ? '(' + v.length + ' items)' : String(v)),
             lo: Array.isArray(ci[key]) ? ci[key][0] : NaN, hi: Array.isArray(ci[key]) ? ci[key][1] : NaN,
             frozen: !!(st.paramFreeze && st.paramFreeze[key]),
-            identifiable: fit && fit.identifiable ? fit.identifiable[key] : undefined
+            identifiable: fit && fit.identifiable ? fit.identifiable[key] : undefined, limit: (fit && fit.atLimit && fit.atLimit[key]) || ''
         });
     }
     spec.forEach(function (s) { push(s.key, s.label, s.unit); });
@@ -8745,7 +8765,8 @@ function _localPlotData(c, spec) {
         var t = [], q = [];
         for (var i = 0; i < ds.t.length; i++) if (_isNum(ds.t[i]) && ds.t[i] > 0 && _isNum(ds.q[i])) { t.push(ds.t[i] / 24); q.push(ds.q[i]); }
         data = { t: t, q: q };
-        opts.xLabel = 'Time (days)'; opts.timeUnit = 'd';
+        if (spec.key === 'rateSemi') opts.xLabel = 'Time (days)';
+        opts.timeUnit = 'd';
     }
     return data ? { data: data, opts: opts } : null;
 }
@@ -8864,7 +8885,7 @@ function _statsPairs(m) {
 }
 function _unresolved(m) {
     var idf = m.stats && m.stats.identifiable, bad = [];
-    if (idf) for (var k in idf) if (_own(idf, k) && idf[k] === false) bad.push(k);
+    if (idf) for (var k in idf) if (_own(idf, k) && idf[k] === false && !(m.stats.atLimit || {})[k]) bad.push(k);
     return bad;
 }
 
@@ -9008,11 +9029,9 @@ function buildReportHTML(opts) {
     }
     // Model parameters
     if (m.params.length) {
-        h += '<section class="rp-sec"><h2>Model parameters (dimensionless)</h2>' + _rpTable(['Parameter', 'Value ± 95 % CI', 'Unit', 'Held fixed'],
+        h += '<section class="rp-sec"><h2>' + _paramTitle(m) + '</h2>' + _rpTable(['Parameter', 'Value ± 95 % CI', 'Unit', 'Held fixed'],
             m.params.map(function (p) {
-                var s = typeof p.value === 'number' ? _fmt(p.value, 4) : p.value;
-                var pm = typeof p.value === 'number' ? _fmtPM(p.value, s, p.lo, p.hi) : '';
-                return [_esc(p.label), _esc(s + (pm ? ' ± ' + pm : '')), _esc(p.unit || '–'), p.frozen ? 'yes' : ''];
+                return [_esc(p.label), _esc(_paramText(p, m.kind === 'rate')), _esc(p.unit || '–'), p.frozen ? 'yes' : ''];
             })) + '</section>';
     }
     // Appendix — inputs
@@ -9284,10 +9303,8 @@ function _tabHTML(m) {
     }
     if (m.params.length) {
         h += _card(m.fit ? 'Model parameters' : 'Model parameters (not fitted yet)', _tableHTML(['Parameter', 'Value ± 95 % CI', 'Unit', 'Fixed'], m.params.map(function (p) {
-            var s = typeof p.value === 'number' ? _fmt(p.value, 4) : p.value;
-            var pm = typeof p.value === 'number' ? _fmtPM(p.value, s, p.lo, p.hi) : '';
-            return [_esc(p.label), _esc(s + (pm ? ' ± ' + pm : '')), _esc(p.unit || '–'),
-                    (p.frozen ? 'yes' : '') + (p.identifiable === false ? ' <span class="prism-chip prism-chip--def">not resolved</span>' : '')];
+            return [_esc(p.label), _esc(_paramText(p, m.kind === 'rate')), _esc(p.unit || '–'),
+                    (p.frozen ? 'yes' : '') + (p.identifiable === false && !p.limit ? ' <span class="prism-chip prism-chip--def">not resolved</span>' : '')];
         })));
     }
     if (m.inputs.length) {
@@ -9531,7 +9548,7 @@ function _rmSeries(key, payload, u) {
         var xr = key === 'rateCum' ? _rmCum(d.t || [], d.q || []) : d.t;
         add('Rate', xr, d.q, '#58a6ff');
         if (ov && ov.q) add('Model rate', key === 'rateCum' ? _rmCum(ov.t || [], ov.q) : ov.t, ov.q, '#3fb950', true);
-        xl = xl || (key === 'rateCum' ? 'Cumulative production' : 'Time (days)'); yl = yl || ('q (' + ((u && u.q) || 'rate') + ')');
+        xl = xl || (key === 'rateCum' ? 'Cumulative production (' + ((u && u.vol) || 'volume') + ')' : 'Time (days)'); yl = yl || ('q (' + ((u && u.q) || 'rate') + ')');
     } else {
         add('Pressure', d.t, d.p, '#58a6ff');
         if (ov && ov.p) add('Model pressure', ov.t, ov.p, '#3fb950', true);
@@ -9566,9 +9583,8 @@ function reportModel(opts) {
             if (m.warnings.length) secs.push({ title: 'Warnings', items: m.warnings.map(function (x) { return { type: 'note', sem: 'amber', text: '⚠ ' + x, kind: 'result' }; }) });
             if (m.comparison.length) { var ct = _comparisonTable(m, ' (reported)'); secs.push({ title: 'Model comparison', items: [{ type: 'table', kind: 'result', head: ct.head, rows: ct.rows.map(function (r) { return r.map(function (c) { return { t: _rmText(c) }; }); }) }] }); }
             if (m.pins.length) { var pt = _pinsTable(m); secs.push({ title: 'Pinned results', items: [{ type: 'table', kind: 'result', head: pt.head, rows: pt.rows.map(function (r) { return r.map(function (c) { return { t: _rmText(c) }; }); }) }] }); }
-            if (m.params.length) secs.push({ title: 'Model parameters (dimensionless)', items: [{ type: 'table', kind: 'result', head: ['Parameter', 'Value ± 95 % CI', 'Unit', 'Held fixed'],
-                rows: m.params.map(function (p) { var sv = typeof p.value === 'number' ? _fmt(p.value, 4) : p.value, pm = typeof p.value === 'number' ? _fmtPM(p.value, sv, p.lo, p.hi) : '';
-                    return [{ t: p.label }, { t: sv + (pm ? ' ± ' + pm : '') }, { t: p.unit || '–' }, { t: p.frozen ? 'yes' : '' }]; }) }] });
+            if (m.params.length) secs.push({ title: _paramTitle(m), items: [{ type: 'table', kind: 'result', head: ['Parameter', 'Value ± 95 % CI', 'Unit', 'Held fixed'],
+                rows: m.params.map(function (p) { return [{ t: p.label }, { t: _paramText(p, m.kind === 'rate') }, { t: p.unit || '–' }, { t: p.frozen ? 'yes' : '' }]; }) }] });
             if (m.inputs.length) secs.push({ title: 'Inputs and where they came from', items: [{ type: 'table', kind: 'input', head: ['Input', 'Value', 'Unit', 'Source'],
                 rows: m.inputs.map(function (r) { return [{ t: r.label }, { t: typeof r.value === 'number' ? _fmt(r.value, 4) : (r.value || '—') }, { t: r.unit || '–' },
                     { t: r.missing ? 'missing' : r.isDefault ? 'default — not confirmed' : _provLabel(r.provenance) }]; }) }] });
@@ -12231,6 +12247,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
         var adLine = ad && ad.ok
             ? fmt(ad.n) + ' points · Δt ' + fmt(ad.t[0], 2) + '–' + fmt(ad.t[ad.t.length - 1], 3) + ' h · ' +
               esc(ad.testType || '') + ' · p_ref ' + fmt(ad.pRef, 5) + ' psia (' + esc(ad.pRefSource || '?') + ')'
+            : G.PRiSM && G.PRiSM.mode === 'decline' ? 'Needs at least 3 pressures in one flow period. The decline is fitted to the rates and does not use this preview.'
             : esc((ad && ad.reason) || 'Nothing to analyse in this period.');
 
         host.innerHTML =
@@ -17189,7 +17206,7 @@ G.PRiSM_report_internal = { fmt: _fmt, skinFromInputs: _skinFromInputs, bourdet:
             ['Time function', b.pseudoTime ? 'normalised pseudo-time (reference ' + fmt(b.pseudoTimeInfo && b.pseudoTimeInfo.pNorm, 5) + ' psia)' : 'real time']
         ];
         var sl = st().semilog;
-        if (sl && sl.ok && sl.pseudo) {
+        if (sl && sl.ok && sl.pseudo && !(m && m.kind === 'rate')) {      // a straight line through the pressures is no result of a decline
             kvs.push(['p1hr (from m(p))', fmt(sl.p1hr, 5) + ' psia']);
             if (isNum(sl.pStar)) kvs.push(['p* (from m*)', fmt(sl.pStar, 5) + ' psia']);
             if (isNum(sl.dmS)) kvs.push(['Skin Δm(p)S', fmt(sl.dmS, 4) + ' psi²/cp']);

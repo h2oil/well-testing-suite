@@ -1048,7 +1048,7 @@
             ['Time function', b.pseudoTime ? 'normalised pseudo-time (reference ' + fmt(b.pseudoTimeInfo && b.pseudoTimeInfo.pNorm, 5) + ' psia)' : 'real time']
         ];
         var sl = st().semilog;
-        if (sl && sl.ok && sl.pseudo) {
+        if (sl && sl.ok && sl.pseudo && !(m && m.kind === 'rate')) {      // a straight line through the pressures is no result of a decline
             kvs.push(['p1hr (from m(p))', fmt(sl.p1hr, 5) + ' psia']);
             if (isNum(sl.pStar)) kvs.push(['p* (from m*)', fmt(sl.pStar, 5) + ' psia']);
             if (isNum(sl.dmS)) kvs.push(['Skin Δm(p)S', fmt(sl.dmS, 4) + ' psi²/cp']);

@@ -1544,7 +1544,7 @@
 
     function _notesHTML(ctx) {
         var ad = ctx.ad;
-        if (!ad) return '';
+        if (!ad || (G.PRiSM && G.PRiSM.mode === 'decline')) return '';      // "Rate only": what the reading of a flow period says is no matter of a decline
         var list = ad.ok ? (ad.warnings || []) : [ad.reason].concat(ad.warnings || []);
         list = list.filter(Boolean).slice(0, 3);
         if (!list.length) return '';

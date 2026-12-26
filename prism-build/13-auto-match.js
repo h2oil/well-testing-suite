@@ -1875,6 +1875,7 @@ function _resolveMode(ds, opts) {
     var p = _toArr(ds && ds.p);
     var hasP = p && p.some(function (v) { return _num(v); });
     if (!hasP) return 'decline';
+    if (G.PRiSM && G.PRiSM.mode === 'decline') return 'decline';      // "Rate only" with a pressure column: the decline models, not a reading of the pressures (6.4)
     var st = G.PRiSM_state;
     if (st && (st.mode === 'decline' || st.mode === 'combined' || st.mode === 'transient')) return st.mode;
     return 'transient';
@@ -2342,7 +2343,8 @@ function _resultRows(row) {
     if (row.kind === 'rate') {
         Object.keys(ph).forEach(function (k) {
             if (k === 'timeUnit' || !_num(ph[k])) return;
-            out.push([k === 'eurAtEnd' ? 'Cum. to end' : k, _ciText(ph[k], ci[k])]);
+            var c = ci[k], end = c && _num(c[0]) && _num(c[1]) && c[1] > c[0] && (c[0] === ph[k] || c[1] === ph[k]);      // the range goes one way
+            out.push([k === 'eurAtEnd' ? 'Cum. to end' : k, (row.atLimit || {})[k] ? _fmt(ph[k], 3) + ', at its limit' : end ? _fmt(ph[k], 3) + ' (' + _fmt(c[0], 2) + ' to ' + _fmt(c[1], 2) + ')' : _ciText(ph[k], c)]);
         });
         return out;
     }

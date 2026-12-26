@@ -1433,6 +1433,7 @@ function _buildTransient(plotKey, entry, ds, st) {
         if (ov && ov.p) out.data.overlay = { t: ad.t, p: ad.t.map(function (x) { return _interpLogX(x, ov.t, ov.p); }) };
     } else if (kind === 'history') {
         out.data = { t: ds.t, p: ds.p, q: ds.q || null, periods: _fixedPeriods(ds) };
+        Object.assign(out.opts, _rateOpts(ds));
         if (ov && ov.p) {
             var t0 = _isNum(ad.tStart) ? ad.tStart : 0;
             out.data.overlay = { t: ov.t.map(function (x) { return x + t0; }), p: ov.p };
@@ -1448,8 +1449,14 @@ function _buildTransient(plotKey, entry, ds, st) {
     return out;
 }
 
+// the rates of a plot in the unit of the well (6.4: the axis said STB/d for a gas well too)
+function _rateOpts(ds) {
+    var f = (_getWell(ds) || {}).fluid;
+    return f === 'gas' ? { rateUnit: 'Mscf/d' } : f === 'water' ? { rateUnit: 'bbl/d', volumeUnit: 'bbl' } : {};
+}
 function _buildDecline(plotKey, entry, ds, st) {
-    var out = { plotKey: plotKey, data: null, opts: { timeUnit: 'd', xLabel: 'Time (days)' }, error: null };
+    var out = { plotKey: plotKey, data: null, opts: Object.assign({ timeUnit: 'd', xLabel: 'Time (days)' }, _rateOpts(ds)), error: null };
+    if (plotKey === 'rateCum' || plotKey === 'typeCurve') delete out.opts.xLabel;      // their axis is not a time: cumulative production, tD = Di·t
     if (!ds.q) { out.error = 'This plot needs rate data (q).'; return out; }
     out.data = { t: _daysOf(ds), q: _arr(ds.q), p: ds.p || null };
     var m = _MODELS()[st.model];
@@ -2483,7 +2490,7 @@ function _drawParamPreview(units) {
             var rc = PRiSM_evalModelCurve(st.model, st.params, {});
             if (!rc) throw new Error('model evaluation failed');
             var data = (_hasData(ds) && ds.q) ? { t: _daysOf(ds), q: _arr(ds.q), overlay: { t: rc.t, q: rc.q } } : { t: rc.t, q: rc.q };
-            _plotInto(canvas, 'PRiSM_plot_rate_time_loglog', data, { hover: true, dragZoom: true, showLegend: true, timeUnit: 'd', xLabel: 'Time (days)', title: 'Model preview — ' + PRiSM_modelDisplayName(st.model) });
+            _plotInto(canvas, 'PRiSM_plot_rate_time_loglog', data, Object.assign({ hover: true, dragZoom: true, showLegend: true, timeUnit: 'd', xLabel: 'Time (days)', title: 'Model preview — ' + PRiSM_modelDisplayName(st.model) }, _rateOpts(ds)));
             if (note) note.textContent = 'Rate model over ' + _fmt(rc.t[0], 3) + '–' + _fmt(rc.t[rc.t.length - 1], 4) + ' days.';
             return;
         }
@@ -3011,9 +3018,10 @@ function _fitCell(r, fit) {
     var v = r.phys ? (fit.phys || {})[r.key] : (fit.params || {})[r.key];
     if (r.key === 'pi' && !_isNum(v)) v = (fit.phys || {}).pi;
     if (!_isNum(v)) return '<span class="prism-dim">—</span>';
-    var ci = _ciText(r.key, (fit.ci95 || {})[r.key], v), open = (fit.identifiable || {})[r.key] === false;
+    var ci = _ciText(r.key, (fit.ci95 || {})[r.key], v), open = (fit.identifiable || {})[r.key] === false, lim = (fit.atLimit || {})[r.key];
     return '<b class="prism-num">' + _esc(r.phys ? _fmtPhys(r.key, v) : _fmt(v, 4)) + '</b>' + (ci !== '—' ? ' <span class="prism-num prism-dim">' + _esc(ci.replace('± ', '±')) + '</span>' : '') +
-        (open ? '<div class="prism-warn" title="not identifiable: the data do not determine this value">not determined</div>' : '');
+        (lim ? '<div class="prism-dim" title="The best fit ends at this limit. The ranges of the other parameters hold for this value">at its limit (' + _esc(lim) + ')</div>'
+             : open ? '<div class="prism-warn" title="not identifiable: the data do not determine this value">not determined</div>' : '');
 }
 function _fitTableHTML(rows, fit) {
     var st = _st(), old = !!(fit && fit.stale);
@@ -3142,7 +3150,7 @@ function _drawRegressPlots() {
         var rc = PRiSM_evalModelCurve(st.model, st.params, {});
         var days = _daysOf(ds);
         _plotInto(c1, 'PRiSM_plot_rate_time_loglog', { t: days, q: _arr(ds.q), overlay: rc ? { t: rc.t, q: rc.q } : null },
-            Object.assign({ timeUnit: 'd', xLabel: 'Time (days)', title: 'Rate and model' }, small));
+            Object.assign({ timeUnit: 'd', xLabel: 'Time (days)', title: 'Rate and model' }, _rateOpts(ds), small));
         var qm = null;
         try { qm = _arr(entry.pd(days.map(function (x) { return x > 0 ? x : 1e-6; }), st.params)); } catch (e) { qm = null; }
         if (qm && c2) {
@@ -5465,6 +5473,75 @@ function _seedRate(modelKey, entry, t, q, base) {
     return s;
 }
 
+// ── Ranges of a decline parameter that sits at a natural limit (6.4) ──
+// At such a value a decline model is a simpler curve: b = 0 and n = 1 are the exponential decline, a = 0 a power law, b = 2 linear flow.
+// A best fit that ends there is no fault of the data. Below b = 1e-6 the model is the exponential one, so the step of the derivative showed
+// no effect of b at all and every range was lost, that of qi and Di too.
+var _RATE_LIMITS = {
+    arps:      { b: [[0, '0 = exponential'], [2, '2 = linear flow']] },
+    fetkovich: { b: [[0, '0 = exponential'], [2, '2 = linear flow']] },
+    sepd:      { n: [[1, '1 = exponential']] },
+    duong:     { a: [[0, '0 = power law']] }
+};
+var _RATE_NEAR = 0.1;       // so far (in b, n or a) its own 95 % limit may reach from the natural limit; further, the data leave it open
+var _RATE_OFF = 0.01;       // the derivative of b is taken this far inside the limit
+function _rateLimitOf(modelKey, best, key) {
+    var L = (_RATE_LIMITS[modelKey] || {})[key], v = best.params[key];
+    if (!L || !best.atBound || !best.atBound[key]) return null;
+    for (var i = 0; i < L.length; i++) if (Math.abs(v - L[i][0]) <= 0.01) return { at: L[i][0], words: L[i][1], dir: L[i][0] === 0 ? 1 : -1 };
+    return null;
+}
+/**
+ * The ranges of a finished rate fit; parameters, AIC and convergence are not touched. Two passes of the statistics of PRiSM_lm, no iteration:
+ *   1. every parameter free: how far the 95 % limit of the one at its natural limit reaches;
+ *   2. near enough: it is held there, as if Fix were ticked, and the ranges of the others are worked out. If not, the data leave it open:
+ *      the wider ranges of pass 1 stay and it is "not determined".
+ * A parameter without any effect on these rates is left out of both and stays "not determined" (identifiable stays false for all of them, so
+ * the ranking of the models does not change). → { ci95, stderr, corr, corrKeys, identifiable, atLimit: { key: words }, open: { key: words } }
+ */
+function _rateRanges(modelKey, modelFn, data, best, bounds, freeze, logKeys) {
+    var out = { ci95: best.ci95, stderr: best.stderr, corr: best.corr, corrKeys: best.freeKeys.slice(), identifiable: best.identifiable, atLimit: {}, open: {} };
+    var lim = {}, at = best.freeKeys.filter(function (k) { return !!(lim[k] = _rateLimitOf(modelKey, best, k)); });
+    if (best.corr && !at.length) return out;
+    function stats(params, hold) {
+        var fz = _copy(freeze), y;
+        hold.forEach(function (k) { fz[k] = true; });
+        try {
+            y = modelFn(null, params);
+            return PRiSM_lm(modelFn, data, params, bounds, fz, { logKeys: logKeys, y0: y, ssr0: best.ssr, done0: { converged: best.converged, stopReason: best.stopReason } });
+        } catch (e) { return null; }
+    }
+    // a visible step of one parameter that moves no rate
+    function idle(params, k) {
+        var p = _copy(params), b = bounds[k] || [-Infinity, Infinity], h = logKeys.indexOf(k) >= 0 ? 0.02 * Math.abs(p[k]) : 0.02, y0, y1;
+        p[k] = p[k] + h <= b[1] ? p[k] + h : p[k] - h;
+        try { y0 = modelFn(null, params); y1 = modelFn(null, p); } catch (e) { return false; }
+        return y1.every(function (v, i) { return Math.abs(v - y0[i]) <= 1e-12 * Math.max(1, Math.abs(y0[i])); });
+    }
+    var inside = _copy(best.params), none = [];
+    if (!best.corr) {
+        at.forEach(function (k) { inside[k] = lim[k].at + lim[k].dir * _RATE_OFF; });
+        none = best.freeKeys.filter(function (k) { return idle(inside, k); });
+    }
+    var all = best.corr ? best : stats(inside, none), use = all && all.corr ? all : null, reach = {};
+    at.forEach(function (k) { reach[k] = use && isFinite(use.stderr[k]) ? use.tQuantile * use.stderr[k] : Infinity; });
+    var held = at.filter(function (k) { return reach[k] <= _RATE_NEAR; });
+    if (held.length) { var h = stats(best.params, none.concat(held)); if (h && h.corr) use = h; else held = []; }
+    if (!use) return out;
+    out.ci95 = _copy(use.ci95); out.stderr = _copy(use.stderr); out.corr = use.corr; out.corrKeys = use.freeKeys.slice(); out.identifiable = {};
+    best.freeKeys.forEach(function (k) {
+        out.identifiable[k] = !!use.identifiable[k] && !best.atBound[k] && none.indexOf(k) < 0;
+        if (none.indexOf(k) >= 0) { out.ci95[k] = [NaN, NaN]; out.stderr[k] = NaN; }
+    });
+    at.forEach(function (k) {      // its own range goes one way
+        var v = best.params[k], b = bounds[k], far = lim[k].at + lim[k].dir * reach[k];
+        out.stderr[k] = isFinite(reach[k]) ? all.stderr[k] : NaN;
+        out.ci95[k] = !isFinite(reach[k]) ? [NaN, NaN] : lim[k].dir > 0 ? [Math.min(v, lim[k].at), Math.min(far, b[1])] : [Math.max(far, b[0]), Math.max(v, lim[k].at)];
+        out[held.indexOf(k) >= 0 ? 'atLimit' : 'open'][k] = lim[k].words;
+    });
+    return out;
+}
+
 /**
  * @param {string} modelKey  a kind:'rate' registry model
  * @param {object=} ds       { t, q, timeUnit? } (default PRiSM_dataset)
@@ -5568,9 +5645,12 @@ function PRiSM_fitRate(modelKey, ds, opts) {
     var warnings = [];
     if (dropped) warnings.push(dropped + ' point(s) excluded (t < 0' + (positiveT ? ' or t = 0' : '') + ', q ≤ 0 or non-numeric).');
     if (!best.converged) warnings.push('Rate regression did not converge (' + best.stopReason + ').');
+    var ranges = _rateRanges(modelKey, modelFn, data, best, bounds, freeze, logKeys);
     Object.keys(bounds).forEach(function (k) {
         if (freeze[k]) return;
-        if (best.atBound && best.atBound[k]) warnings.push('Parameter ' + k + ' is at its bound (' + _fmtNum(params[k]) + ').');
+        if (ranges.atLimit[k]) warnings.push(k + ' is at its limit (' + ranges.atLimit[k] + '): the ranges of the other parameters hold for this value.');
+        else if (ranges.open[k]) warnings.push(k + ' ends at its limit (' + ranges.open[k] + '), but these data leave it open.');
+        else if (best.atBound && best.atBound[k]) warnings.push('Parameter ' + k + ' is at its bound (' + _fmtNum(params[k]) + ').');
     });
     if (_num(params.b) && params.b > 1) warnings.push('b > 1: EUR is unbounded without a terminal decline (Dmin).');
 
@@ -5578,8 +5658,8 @@ function PRiSM_fitRate(modelKey, ds, opts) {
         ok: true,
         modelKey: modelKey, model: modelKey, kind: 'rate', source: 'regression', mode: 'rate',
         params: params, phys: phys, fitKeys: best.freeKeys.slice(), frozen: Object.keys(freeze),
-        ci95: best.ci95, stderr: best.stderr, corr: best.corr, corrKeys: best.freeKeys.slice(),
-        identifiable: best.identifiable,
+        ci95: ranges.ci95, stderr: ranges.stderr, corr: ranges.corr, corrKeys: ranges.corrKeys,
+        identifiable: ranges.identifiable, atLimit: ranges.atLimit,
         r2: r2, rmse: rmse, aic: best.aic, dAIC: 0,
         iterations: best.iterations, converged: best.converged, stopReason: best.stopReason,
         settled: _lmSettled(best), atBoundKeys: _boundKeys(best, Object.keys(bounds), freeze),
