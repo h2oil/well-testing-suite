@@ -7475,25 +7475,36 @@ function renderUnits(body) {
         let html='<tr><th>Unit</th><th>Value</th></tr>';
         cat.u.filter(u=>u!==ucFrom).forEach(u=>{
             let r; if(cat.special) r=cat.fn(v,ucFrom,u); else r=v*cat.f[ucFrom]/cat.f[u];
-            html+=`<tr><td>${u}</td><td style="font-family:Courier New;font-weight:700;color:var(--accent)">${ucOk(r,u)?fmt(r,6):'—'}</td></tr>`;
+            html+=`<tr><td>${u}</td><td style="font-family:Courier New;font-weight:700;color:var(--accent)">${ucOk(r,u)?`<span role="button" tabindex="0" aria-label="Copy ${fmt(r,6)} ${u}">${fmt(r,6)}</span>`:'—'}</td></tr>`;
         });
         $('uc_ref').innerHTML=html;
     }
 
     const card=el('div','card',`<div class="card-title">Convert ${ucCat}</div>
-    <div class="conv-row">
+    <div class="conv-row uc-row">
         <div class="fg-item"><label>From</label><input type="number" id="uc_val" value="${ucVal}" style="font-size:16px;font-weight:700"></div>
         <div class="fg-item"><label>&nbsp;</label><select id="uc_from">${cat.u.map(u=>`<option${u===ucFrom?' selected':''}>${u}</option>`).join('')}</select></div>
-        <button class="swap-btn" id="uc_swap" title="Swap">&#8644;</button>
+        <button class="swap-btn" id="uc_swap" title="Swap" style="width:36px;height:36px">&#8644;</button>
         <div class="fg-item"><label>To</label><input type="text" id="uc_res" readonly style="font-size:16px;font-weight:700;color:var(--accent)"></div>
         <div class="fg-item"><label>&nbsp;</label><select id="uc_to">${cat.u.map(u=>`<option${u===ucTo?' selected':''}>${u}</option>`).join('')}</select></div>
     </div>`);
     body.appendChild(card);
 
-    const refCard=el('div','card',`<div class="card-title">Quick Reference</div><table class="dtable" id="uc_ref"></table>${cat.note?'<div id="uc_note" style="font-size:11px;color:var(--text2);margin-top:6px">Basis: '+cat.note+'</div>':''}`);
+    const refCard=el('div','card uc-ref',`<div class="card-title">Quick Reference</div><table class="dtable" id="uc_ref"></table>${cat.note?'<div id="uc_note" style="font-size:11px;color:var(--text2);margin-top:6px">Basis: '+cat.note+'</div>':''}`);
     body.appendChild(refCard);
 
-    $('uc_val').oninput=()=>{ucVal=$('uc_val').value;doConv();};
+    // 6.6: a press on a row of the reference puts its number on the clipboard (without the marks between the thousands)
+    const copyRow=t=>{
+        const s=t.closest&&t.closest('tr')&&t.closest('tr').querySelector('[role=button]'); if(!s) return;
+        const n=__parseNum(s.textContent), dc=/,/.test(fmt(0.5,1)), txt=isFinite(n)?String(n).replace('.',dc?',':'.'):s.textContent, unit=s.closest('tr').cells[0].textContent;
+        const said=ok=>__ui('done',ok?txt+' '+unit+' is on the clipboard':'The clipboard is not open to this page');
+        try{ const p=navigator.clipboard.writeText(txt); if(p&&p.then) p.then(()=>said(true),()=>said(false)); else said(true); }catch(e){ said(false); }
+    };
+    $('uc_ref').onclick=e=>copyRow(e.target);
+    $('uc_ref').onkeydown=e=>{ if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=button]')){ e.preventDefault(); copyRow(e.target); } };
+    let kept=String(ucVal);      // an emptied field gets its number back when it is left
+    $('uc_val').oninput=()=>{ucVal=$('uc_val').value;if(ucVal!=='')kept=ucVal;doConv();};
+    $('uc_val').onchange=()=>{ if($('uc_val').value===''){ $('uc_val').value=kept; ucVal=kept; doConv(); } };
     // "150 bar" typed in From sets the number and the From unit; a unit of another quantity opens that one (box and reader: 22-units.js)
     const UL=window.WTS_units;
     if(UL&&typeof UL.readQuantity==='function') $('uc_val').__wtsEntry={
@@ -7514,6 +7525,7 @@ function renderUnits(body) {
             const e=$('uc_val'); ['input','change'].forEach(k=>{ try{ e.dispatchEvent(new Event(k,{bubbles:true})); }catch(_){} });
         }
     };
+    __ui('markOnPress',card);   // 6.6: the first press marks the number, as on the other pages
     $('uc_from').onchange=()=>{ucFrom=$('uc_from').value;doConv();};
     $('uc_to').onchange=()=>{ucTo=$('uc_to').value;doConv();};
     $('uc_swap').onclick=()=>{
