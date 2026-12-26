@@ -417,7 +417,7 @@
 
         var s = [];
         s.push('<svg viewBox="0 0 700 240" xmlns="http://www.w3.org/2000/svg" ' +
-               'style="width:100%;height:auto;display:block;background:#0d1117;' +
+               'style="width:auto;max-width:100%;height:auto;display:block;margin:0 auto;background:#0d1117;' +
                'border-radius:8px;border:1px solid #30363d">');
         s.push('<defs>' +
                '<marker id="wts_esd_arr" viewBox="0 0 10 10" refX="9" refY="5" ' +
@@ -547,7 +547,7 @@
                     '</div>' +
                     '<div class="fg-item">' +
                       '<label>PSL Set Point to Check (psig, blank = recommended)</label>' +
-                      '<input type="number" id="wts_esdlo_psl" step="1" value="" placeholder="blank = P_flow − margin">' +
+                      '<input type="number" id="wts_esdlo_psl" step="1" value="" placeholder="default">' +
                     '</div>' +
                   '</div>' +
 
@@ -603,10 +603,17 @@
         }
 
         var locSel = document.getElementById('wts_esdlo_location');
-        if (locSel) locSel.addEventListener('change', _applyLocationDefaults);
+        if (locSel) locSel.addEventListener('change', function (e) {
+            var K = G.WTS_perfkit, ui = G.WTS_ui, was = e && (e.isTrusted || (e.detail && e.detail.user)) && K && ui ? K.vals(LOC_IDS) : null, from = _loc;
+            if (was) { was.wts_esdlo_location = from; if (_way && LOC_IDS.every(function (id) { return was[id] === _way.now[id]; })) was = _way.was; }      // one location after the other: Undo leads back to the own values
+            _applyLocationDefaults(); _loc = locSel.value; if (!was || _loc === 'custom') return;
+            from = was.wts_esdlo_location; var now = K.vals(LOC_IDS); _way = { was: was, now: now }; if (LOC_IDS.every(function (id) { return now[id] === was[id] || id === 'wts_esdlo_location'; })) return;
+            ui.done('Volume and pressures of this location are in the fields', { undo: function () { _way = null; K.put(was); _loc = from; _drawLoc(); } });
+        });
 
         var resetBtn = document.getElementById('wts_esdlo_reset_btn');
         if (resetBtn) resetBtn.addEventListener('click', function () {
+            var K = G.WTS_perfkit, ui = G.WTS_ui, was = K && ui ? K.vals(ALL_IDS) : null;
             if (locSel) locSel.value = 'upstreamHeaterChoke';
             var ql = document.getElementById('wts_esdlo_qleak');
             var tr = document.getElementById('wts_esdlo_tresp');
@@ -620,13 +627,16 @@
             if (ps) ps.value = '';
             var sgEl = document.getElementById('wts_esdlo_sg');
             if (sgEl) sgEl.value = 0.78;
-            _applyLocationDefaults();
+            _applyLocationDefaults(); _loc = 'upstreamHeaterChoke';
             _runCalc();
+            if (!was) return; var now = K.vals(ALL_IDS), same = ALL_IDS.every(function (id) { return now[id] === was[id]; });
+            ui.done(same ? 'The fields hold the default values' : 'The default values are in the fields', same ? {} : { undo: function () { K.put(was); _loc = was.wts_esdlo_location; _drawLoc(); } });
         });
 
         var calcBtn = document.getElementById('wts_esdlo_calc_btn');
         if (calcBtn) calcBtn.addEventListener('click', _runCalc);
 
+        if (_mountKit(document.getElementById('wts_esdlo_root'))) return;      // 6.6: one calculation per finished entry
         // 4.6.2: results follow the inputs — recalculated on every edit and (host
         // PAGE_HOOKS.esdlo → WTS_pageRecalc.esdlo) after a reload or a project
         // open; they used to stay hidden there until Calculate was pressed. A
@@ -641,9 +651,47 @@
             root.addEventListener('change', onEdit);
         }
     };
+    // ── the form of the page (6.6: WTS_pageKit, docs/UI-PLAN.md chapter 5) ──
+    var _loc = 'upstreamHeaterChoke';                  // the location before a choice in the list, for Undo
+    var _res = null;                                   // the result on the page
+    var _way = null;                                   // {was: the own values, now: those of the location over them}
+    var LOC_IDS = ['wts_esdlo_location', 'wts_esdlo_volume', 'wts_esdlo_pflow', 'wts_esdlo_whsip'];
+    var ALL_IDS = LOC_IDS.concat(['wts_esdlo_qleak', 'wts_esdlo_temp', 'wts_esdlo_sg', 'wts_esdlo_tresp', 'wts_esdlo_margin', 'wts_esdlo_psl']);
+    function _drawLoc() { var sel = document.getElementById('wts_esdlo_location'), sch = document.getElementById('wts_esdlo_schematic'); if (sel && sch) sch.innerHTML = _schematicSVG(sel.value); }
+    var CSS = '.main:is([data-w=xl],[data-w=l]) #wts_esdlo_root .wts-out{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:0 8px;align-items:start}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_results{display:contents}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_root .wts-out>*,.main:is([data-w=xl],[data-w=l]) #wts_esdlo_results>*{grid-column:1/-1;margin-bottom:8px;order:5}' +
+        '.main:is([data-w=xl],[data-w=l]) #wts_esdlo_root .wts-out>.lo-status{grid-area:1/1/2/2}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_results>.rbox{grid-area:2/1/3/2}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_results>.pgk-scroll{grid-area:1/2/4/3}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_root .wts-out>.lo-draw{order:4}' +
+        '.main:is([data-w=m],[data-w=s]) #wts_esdlo_root .wts-out{display:flex;flex-direction:column}.main:is([data-w=m],[data-w=s]) #wts_esdlo_root .wts-out>*{order:2}.main:is([data-w=m],[data-w=s]) #wts_esdlo_root .wts-out>.lo-status{order:1}.main:is([data-w=m],[data-w=s]) #wts_esdlo_root .wts-out>.lo-draw{order:3}.main:is([data-w=m],[data-w=s]) #wts_esdlo_results{display:flex;flex-direction:column;gap:8px}.main:is([data-w=m],[data-w=s]) #wts_esdlo_results>.rbox{order:-1}' +
+        '#wts_esdlo_root .lo-status{padding:8px 12px}#wts_esdlo_root .lo-draw{padding:0;border:0;background:none}#wts_esdlo_root .pgk-box>.info-bar{margin:8px 0 0;padding:0;border:0;background:none;color:var(--text2);font-size:11.5px;line-height:1.4}#wts_esdlo_root .wts-line>.fg-item.pgk-long{grid-template-columns:72px minmax(0,1fr)}#wts_esdlo_root .dtable td{padding:3px 0}#wts_esdlo_root .dtable td:last-child{padding-left:8px;font-family:inherit!important;font-variant-numeric:tabular-nums;white-space:nowrap}#wts_esdlo_root .dtable tr:last-child td{white-space:normal}' +
+        '.main:is([data-w=xl],[data-w=l]) #wts_esdlo_schematic svg{max-height:max(150px,calc(100vh - 570px))}';
+    function _css() { if (!_hasDoc || !document.head || !document.createElement || document.getElementById('wts_esdlo_css')) return; var s = document.createElement('style'); s.id = 'wts_esdlo_css'; s.textContent = CSS; document.head.appendChild(s); }
+    G.calcESDLoPilot = function () { if (document.getElementById('wts_esdlo_root')) _runCalc(); };
+    function _mountKit(root) {
+        var P = G.WTS_pageKit; if (!P || !root || !root.querySelectorAll) return false; _way = null; _css();
+        var rc = document.getElementById('wts_esdlo_resultcard'), st = document.getElementById('wts_esdlo_status').closest('.card'), dr = document.getElementById('wts_esdlo_schematic').closest('.card'); rc.style.display = ''; st.classList.add('lo-status'); dr.classList.add('lo-draw'); [st, dr].forEach(function (c) { c.querySelector('.card-title').classList.add('wts-vh'); });
+        _res = null; var last = function () { return _res && !_res.error ? _res : null; };
+        return !!P.mount('esdlo', root, {
+            live: [['calcESDLoPilot', 'wts_esdlo_results']], columns: false,
+            left: [{ ids: ['wts_esdlo_location'] }, { head: 'Trapped section', ids: ['wts_esdlo_volume', 'wts_esdlo_pflow', 'wts_esdlo_whsip', 'wts_esdlo_temp', 'wts_esdlo_sg'] }, { head: 'Leak and pilot', ids: ['wts_esdlo_qleak', 'wts_esdlo_tresp', 'wts_esdlo_margin', 'wts_esdlo_psl'], el: '.info-bar' }],
+            short: { wts_esdlo_location: 'Location', wts_esdlo_pflow: 'Flowing pressure', wts_esdlo_temp: 'Gas temperature', wts_esdlo_whsip: 'WHSIP (reference)', wts_esdlo_tresp: 'Detection time', wts_esdlo_margin: 'False-trip margin', wts_esdlo_psl: 'PSL to check' },
+            rules: { wts_esdlo_volume: ['Section volume', 0, Infinity, '', { above: true }], wts_esdlo_pflow: ['Flowing pressure', 0, Infinity, '', { above: true }], wts_esdlo_qleak: ['Leak rate', 0, Infinity, '', { above: true }], wts_esdlo_temp: ['Gas temperature', -459.6, 1000], wts_esdlo_sg: ['Gas gravity', 0.5, 1.5],
+                wts_esdlo_whsip: ['WHSIP', 0, Infinity, '', { blank: true }], wts_esdlo_tresp: ['Detection time', 0, Infinity, 's', { above: true }], wts_esdlo_margin: ['False-trip margin', 0, Infinity], wts_esdlo_psl: ['PSL to check', 0, Infinity, '', { blank: true }] },
+            answers: function () {
+                var r = last(); if (!r) return [{ label: 'Lo-pilot', value: '—' }, { label: 'Recommended PSL', value: '—' }, { label: 'Trips after', value: '—' }, { label: 'Pressure drop', value: '—' }];
+                var s = !r.pass ? 'bad' : r.lowSensitivity || (r.warnings || []).length ? 'warn' : 'ok';
+                return [{ label: 'Lo-pilot', value: r.pass ? 'PASS' : 'FAIL', st: s }, { label: 'Recommended PSL', value: _u(r.psl_target_psig, 'pressureG', 0, 'psig') }, { label: 'Trips after', value: isFinite(r.timeToTrip_s) ? _fmt(r.timeToTrip_s, 2) + ' s' : 'never', st: r.inTime ? null : 'bad' }, { label: 'Pressure drop', value: _u(r.pressureDrop_psi, 'pressure', 1, 'psi') }]; },
+            // three rows only repeat an input: out of sight, in the report
+            after: function (F) { [].forEach.call(F.res[0].querySelectorAll('table tr'), function (t) { if (/^(Section gas temperature|False-trip margin|WHSIP)/.test(t.textContent.trim())) [].forEach.call(t.cells, function (c) { c.classList.add('pgk-x'); }); }); },
+            bar: {
+                take: { sim: { wts_esdlo_pflow: 'whp', wts_esdlo_temp: 'wht', wts_esdlo_sg: 'sg' }, sheet: { wts_esdlo_pflow: 'whp', wts_esdlo_temp: 'wht' },
+                    esdhi: { label: 'ESD Hi-Pilot', hint: 'volume, gas gravity, temperature', why: 'Nothing was entered there yet', get: function () { var f = P.saved('esdhi'); return f.wts_esdhi_sg == null ? null : f; }, map: { wts_esdlo_volume: 'wts_esdhi_volume', wts_esdlo_sg: 'wts_esdhi_sg', wts_esdlo_temp: 'wts_esdhi_temp' } } },
+                tools: [{ id: 'wts_esdlo_preset', label: 'Reset defaults', title: 'Puts the values this page started with back into all fields', run: function () { document.getElementById('wts_esdlo_reset_btn').click(); } }]
+            }
+        });
+    }
     G.WTS_pageRecalc = G.WTS_pageRecalc || {};
     G.WTS_pageRecalc.esdlo = function () {
         if (!_hasDoc || !document.getElementById('wts_esdlo_root')) return;
+        var l = document.getElementById('wts_esdlo_location'); if (l) _loc = l.value;
         // The silent restore does not fire the location change: redraw the
         // schematic for the restored location (without re-applying its defaults).
         var sel = document.getElementById('wts_esdlo_location'), sch = document.getElementById('wts_esdlo_schematic');
@@ -670,7 +718,8 @@
             gasModel:                    'real'
         };
 
-        var r = G.WTS_esdLoPilot_compute(inputs);
+        var S = G.WTS_state, had = S ? S.esdLoPilot : undefined, r = _res = G.WTS_esdLoPilot_compute(inputs);
+        if (G.WTS_pageKit && G.WTS_pageKit.first && G.WTS_pageKit.first()) { if (had === undefined) delete G.WTS_state.esdLoPilot; else G.WTS_state.esdLoPilot = had; }      // 6.6: the result a page shows on opening is nobody's calculation: not for reports or the project file
 
         if (r.error) {
             var rcE = document.getElementById('wts_esdlo_resultcard');
@@ -761,8 +810,8 @@
         }
 
         var statusHTML = '' +
-            '<div style="background:' + badgeBg + ';border:1px solid ' + badgeBorder +
-            ';border-radius:8px;padding:14px 16px;margin-bottom:14px;">' +
+            '<div class="lo-badge" style="background:' + badgeBg + ';border:1px solid ' + badgeBorder +
+            ';border-radius:8px;padding:8px 12px;margin-bottom:8px;">' +
               '<div style="font-size:14px;font-weight:700;color:' + badgeColor +
               ';display:flex;align-items:center;gap:8px;margin-bottom:6px;">' +
                 '<span style="font-size:16px;">' + badgeIcon + '</span>' +

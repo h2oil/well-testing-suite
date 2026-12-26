@@ -54,13 +54,13 @@ module.exports = {
     wellos: { '1440x900': 3, '1280x720': 4, '1366x768': 4, '1366x633': 4.5 },
     modbus: { '1440x900': 2.5, '1280x720': 3.3, '1366x768': 3.3, '1366x633': 3.5 },
     historian: { '1440x900': 3.8, '1280x720': 4.8, '1366x768': 4.8, '1366x633': 3.9 },
-    esdhi: { '1440x900': 1, '1280x720': 1.2, '1366x768': 1.2, '1366x633': 1.5 },
-    esdlo: { '1440x900': 1.4, '1280x720': 1.9, '1366x768': 1.9, '1366x633': 1 },
+    esdhi: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6 (lane M2): the safety pages in the frame of WTS_pageKit
+    esdlo: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     hydrate: { '1440x900': 1.5, '1280x720': 2, '1366x768': 2, '1366x633': 2.2 },
     cheminj: { '1440x900': 6.7, '1280x720': 8.7, '1366x768': 8.7, '1366x633': 9.7 },
-    liquidline: { '1440x900': 1.2, '1280x720': 1.5, '1366x768': 1.5, '1366x633': 1.8 },
+    liquidline: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     pipelife: { '1440x900': 1.8, '1280x720': 2.6, '1366x768': 2.4, '1366x633': 2.8 },
-    h2sroe: { '1440x900': 1.1, '1280x720': 1.4, '1366x768': 1.4, '1366x633': 1.7 },
+    h2sroe: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     wellkill: { '1440x900': 3.5, '1280x720': 4.9, '1366x768': 4.4, '1366x633': 5.1 },
     complfluids: { '1440x900': 1.1, '1280x720': 1.5, '1366x768': 1.5, '1366x633': 1.6 },
     sep: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
@@ -99,8 +99,6 @@ module.exports = {
       clientinfo: { small: 3 },
       complfluids: { small: 1 },
       elec: { small: 4 },
-      esdhi: { small: 2 },
-      esdlo: { small: 2 },
       flare: { small: 6 },
       flareghg: { small: 1 },
       gasdeliv: { small: 4 },      // the four tabs of the hub: 27 px high on touch, a matter of the kit
@@ -130,6 +128,9 @@ module.exports = {
       cheminj: { 'far first field': 1 },
       help: { covered: 14 },
       choke: { 'far first field': 1 },      // hub tabs, Take from and the answers stand before the fields, as on the next ones
+      esdhi: { 'far first field': 1 },
+      esdlo: { 'far first field': 1 },
+      liquidline: { 'far first field': 1 },
       flowline: { 'far first field': 1 },      // 6.6: three tabs, three menus and four answers stand before the strip, as on the next three
       gasdeliv: { 'far first field': 1 },      // gasdeliv, gaslift, oilipr: hub tabs, tool row (3 or 4 menus) and answers stand before the fields
       gaslift: { 'far first field': 1 },

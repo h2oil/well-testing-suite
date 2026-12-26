@@ -25,6 +25,16 @@ module.exports = [
   { route: 'chokeperf', at: /^run\.shown$/, reason: 'the hash of the page as shown holds the width and height of the plot (line above); hashes of inputs, outputs and methods and the fingerprint are equal', section: '3.10, 5.1' },
   { route: 'chokecnv', at: /^page\./, reason: 'what stands on the page is the new form itself: a press on a size puts it into the fields', section: '5.1' },
   // ── end choke pages ──
+  // ── esdhi, esdlo, liquidline, h2sroe (lane M2) ──
+  { route: 'esdhi', at: /^page\./, reason: 'what stands on the page is the new form itself: groups of fields, the verdict and its four numbers first, the repeated inputs closed', section: '5.2' },
+  { route: 'esdlo', at: /^page\./, reason: 'what stands on the page is the new form itself: verdict and set point first, three rows that repeat an input closed', section: '5.2' },
+  { route: 'liquidline', at: /^page\./, reason: 'what stands on the page is the new form itself: the verdict sentence first, fields without effect in a fold', section: '5.2' },
+  { route: 'h2sroe', at: /^page\./, reason: 'what stands on the page is the new form itself: fields left and result right in each card', section: '5.2' },
+  { route: 'esdhi', at: /^model\.results\.\d\.items\.0\.(w|h)$/, reason: 'the drawing of the report has the size it has on the page (it lay over the whole width under the page); same drawing, same shape', section: '3.10, 5.2' },
+  { route: 'esdlo', at: /^model\.results\.\d\.items\.0\.(w|h)$/, reason: 'the drawing of the report has the size it has on the page; same drawing, same shape', section: '3.10, 5.2' },
+  { route: 'esdhi', at: /^run\.shown$/, reason: 'the hash of the page as shown holds the size of the drawing (line above); hashes of inputs, outputs and methods and the fingerprint are equal', section: '3.10, 5.2' },
+  { route: 'esdlo', at: /^run\.shown$/, reason: 'the hash of the page as shown holds the size of the drawing (line above); hashes of inputs, outputs and methods and the fingerprint are equal', section: '3.10, 5.2' },
+  // ── end safety pages of M2 ──
   // ── wellperf (lane C1) ──
   // The report holds the inputs of the whole well since 6.5 and no longer only those of the step that was open: tests/_ui63-cases.js reads the old page step by
   // step and compares every heading with all its lines. What is left:

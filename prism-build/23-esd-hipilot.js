@@ -527,7 +527,9 @@
                 lines.push('<line x1="' + bcx + '" y1="78" x2="' + bcx
                     + '" y2="48" stroke="' + badgeColor + '" stroke-width="2" '
                     + 'stroke-dasharray="3,3"/>');
-                var bw2 = 110, bh2 = 36;
+                var hpTxt = _u(hpPsig, 'pressureG', 0, 'psig');
+                if (_isNum(rdPsig)) hpTxt += '  /  RV ' + (_metric() ? _fmt(G.WTS_units.format(rdPsig, 'pressureG').value, 0) : rdPsig.toFixed(0));
+                var bw2 = Math.max(110, hpTxt.replace(/ +/g, ' ').length * 6.7 + 16), bh2 = 36;      // both pressures inside their frame
                 var bx2 = bcx - bw2 / 2, by2 = 12;
                 lines.push('<rect x="' + bx2 + '" y="' + by2 + '" width="' + bw2
                     + '" height="' + bh2 + '" rx="6" fill="#0d1117" stroke="' + badgeColor
@@ -536,8 +538,6 @@
                     + 'fill="#8b949e" text-anchor="middle" '
                     + 'font-family="Segoe UI, sans-serif" '
                     + 'text-transform="uppercase">Hi-Pilot</text>');
-                var hpTxt = _u(hpPsig, 'pressureG', 0, 'psig');
-                if (_isNum(rdPsig)) hpTxt += '  /  RV ' + (_metric() ? _fmt(G.WTS_units.format(rdPsig, 'pressureG').value, 0) : rdPsig.toFixed(0));
                 lines.push('<text x="' + bcx + '" y="42" font-size="11" font-weight="700" '
                     + 'fill="' + badgeColor + '" text-anchor="middle" '
                     + 'font-family="Courier New, monospace">' + _esc(hpTxt) + '</text>');
@@ -555,7 +555,7 @@
             + 'Hi-Pilot setpoint shown above</text>');
 
         return '<svg viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg" '
-            + 'style="width:100%;height:auto;display:block">'
+            + 'style="width:auto;max-width:100%;height:auto;display:block;margin:0 auto">'
             + lines.join('')
             + '</svg>';
     }
@@ -701,8 +701,8 @@
         // ── Wire up location dropdown ──
         var elLoc = document.getElementById('wts_esdhi_loc');
         if (elLoc) {
-            elLoc.addEventListener('change', function () {
-                _applyPresetToInputs(elLoc.value);
+            elLoc.addEventListener('change', function (e) {
+                _preset(elLoc.value, e && (e.isTrusted || (e.detail && e.detail.user)) ? _loc : null);
                 _redrawSVG();
             });
         }
@@ -712,7 +712,7 @@
         if (elReset) {
             elReset.addEventListener('click', function () {
                 var k = elLoc ? elLoc.value : 'heater_shell';
-                _applyPresetToInputs(k);
+                _preset(k, k);
                 _onCalculate();
             });
         }
@@ -738,6 +738,7 @@
         // open; they used to stay blank there until Calculate was pressed. A
         // first open with nothing saved still waits for Calculate.
         var root = document.getElementById('wts_esdhi_root');
+        if (_mountKit(root)) { _srcLine(); return; }
         if (root && typeof root.addEventListener === 'function') {
             var onEdit = function (e) {
                 var id = (e && e.target && e.target.id) || '';
@@ -749,8 +750,54 @@
         _srcLine();
     }
     G.renderESDHiPilot = renderESDHiPilot;
+    // ── the form of the page (6.6: WTS_pageKit, docs/UI-PLAN.md chapter 5) ──
+    var _loc = 'heater_shell';                         // the location before a choice in the list, for Undo
+    var _res = null;                                   // the result on the page
+    var _way = null;                                   // {was: the own values, now: those of the preset over them}
+    var PRESET_IDS = ['wts_esdhi_loc', 'wts_esdhi_volume', 'wts_esdhi_temp', 'wts_esdhi_hp', 'wts_esdhi_rd', 'wts_esdhi_mawp'];
+    // the values of a preset go into the fields; a person gets all that stood there back with Undo (before = the location of that moment)
+    function _preset(key, before) {
+        var K = G.WTS_perfkit, ui = G.WTS_ui, was = before !== null && K && ui ? K.vals(PRESET_IDS) : null;
+        if (was) { was.wts_esdhi_loc = before; if (_way && PRESET_IDS.every(function (id) { return was[id] === _way.now[id]; })) was = _way.was; }      // one preset after the other: Undo leads back to the own values
+        _applyPresetToInputs(key); _loc = key; if (!was) return;
+        var now = K.vals(PRESET_IDS); _way = { was: was, now: now }; var same = PRESET_IDS.every(function (id) { return String(now[id]) === String(was[id]); }), name = LOCATIONS[key] ? LOCATIONS[key].label.replace(/ *\(.*$|\.+$/g, '') : key;
+        if (same) { ui.done('The fields hold the values of the preset'); return; }
+        ui.done('Preset ' + name + ' is in the fields', { undo: function () { _way = null; K.put(was); _loc = was.wts_esdhi_loc; _srcLine(); _redrawSVG(); } });
+    }
+    G.calcESDHiPilot = function () { if (document.getElementById('wts_esdhi_root')) { _srcLine(); _onCalculate(); } };
+    var CSS = '.main:is([data-w=xl],[data-w=l],[data-w=m]) #wts_esdhi_results{columns:2 270px;column-gap:10px}.main[data-w] #wts_esdhi_results>*{break-inside:avoid}.main[data-w] #wts_esdhi_results>:first-child:not(.val-error){column-span:all}' +
+        '#wts_esdhi_root .pgk-say ul{margin:0 0 0 16px;padding:0}#wts_esdhi_root .pgk-scroll>table{margin:0 0 8px!important}#wts_esdhi_root #wts_esdhi_src{line-height:1.35}#wts_esdhi_root #wts_esdhi_src:empty{display:none}#wts_esdhi_root .dtable :is(td,th){padding:3px 8px}#wts_esdhi_root .dtable td:last-child{text-align:right}#wts_esdhi_root .wts-out>.card{padding:6px 12px 4px}#wts_esdhi_root .wts-out>.card>.card-title{margin-bottom:2px;padding-bottom:4px}#wts_esdhi_root .wts-line>.fg-item.pgk-long{grid-template-columns:52px minmax(0,1fr)}' +
+        '.main:is([data-w=xl],[data-w=l]) #wts_esdhi_svg svg{max-height:max(130px,calc(100vh - 560px))}';
+    function _css() { if (!_hasDoc || !document.head || !document.createElement || document.getElementById('wts_esdhi_css')) return; var s = document.createElement('style'); s.id = 'wts_esdhi_css'; s.textContent = CSS; document.head.appendChild(s); }
+    function _mountKit(root) {
+        var P = G.WTS_pageKit; if (!P || !root || !root.querySelectorAll) return false; _way = null;
+        root.removeAttribute('style'); _css();
+        _res = null; var st = function () { return _res && !_res.error ? _res : null; };
+        return !!P.mount('esdhi', root, {
+            live: [['calcESDHiPilot', 'wts_esdhi_results']], columns: false,
+            left: [{ ids: ['wts_esdhi_loc'] }, { head: 'Section and gas', ids: ['wts_esdhi_volume', 'wts_esdhi_temp', 'wts_esdhi_q', 'wts_esdhi_sg'] },
+                { head: 'Settings', ids: ['wts_esdhi_hp', 'wts_esdhi_rd', 'wts_esdhi_mawp', 'wts_esdhi_tresp'], el: '#wts_esdhi_src' }],
+            short: { wts_esdhi_loc: 'Location', wts_esdhi_rd: 'RV / rupture disc setting' },
+            rules: { wts_esdhi_volume: ['Section volume', 0, Infinity, '', { above: true }], wts_esdhi_temp: ['Section gas temperature', -459.6, Infinity], wts_esdhi_q: ['Gas backflow rate', 0, Infinity, '', { above: true }], wts_esdhi_sg: ['Gas gravity', 0.5, 1.5],
+                wts_esdhi_hp: ['Hi-pilot setting', 0, Infinity], wts_esdhi_rd: ['RV setting', 0, Infinity], wts_esdhi_mawp: ['Section MAWP', 0, Infinity, '', { blank: true }], wts_esdhi_tresp: ['ESD response time', 0, Infinity, 's', { above: true }] },
+            fold: [['Method and limits', '.info-bar']],
+            answers: function () {
+                var r = st(); if (!r) return [{ label: 'Hi-pilot', value: '—' }, { label: 'Time to reach RV', value: '—' }, { label: 'Margin', value: '—' }, { label: 'Gas through the RV', value: '—' }];
+                var s = r.pass ? 'ok' : 'bad'; return [{ label: 'Hi-pilot', value: r.pass ? 'PASS' : 'FAIL', st: r.pass && r.notes.some(function (x) { return /^(Caution|⚠)/.test(x); }) ? 'warn' : s }, { label: 'Time to reach RV', value: _fmt(r.timeToReachRV_s, 2) + ' s', st: s }, { label: 'Margin', value: _fmt(r.marginSeconds, 2) + ' s', st: s },
+                    { label: 'Gas through the RV', value: _uInt(r.gasReleasedToAtmosphere_scf, 'gasVolumeStd', 'scf'), st: r.gasReleasedToAtmosphere_scf > 0 ? 'bad' : null }]; },
+            bar: {
+                take: { sim: { wts_esdhi_q: 'gas', wts_esdhi_temp: 'wht', wts_esdhi_sg: 'sg' }, sheet: { wts_esdhi_q: 'gas' },
+                    flowline: { label: 'Flowline Pressure Drop', hint: 'gas rate, gravity, temperature', why: 'Nothing was entered there yet', get: function () { var f = P.saved('flowline'); return f.fl_qg == null ? null : f; }, map: { wts_esdhi_q: 'fl_qg', wts_esdhi_sg: 'fl_sgg', wts_esdhi_temp: 'fl_t0' } },
+                    esdlo: { label: 'ESD Lo-Pilot', hint: 'gas gravity and temperature', why: 'Nothing was entered there yet', get: function () { var f = P.saved('esdlo'); return f.wts_esdlo_sg == null ? null : f; }, map: { wts_esdhi_sg: 'wts_esdlo_sg', wts_esdhi_temp: 'wts_esdlo_temp' } } },
+                tools: [{ id: 'wts_esdhi_preset', label: 'Reset to preset', title: 'Puts the values of the chosen location back into volume, temperature and pressures', run: function () { document.getElementById('wts_esdhi_reset').click(); } }]
+            },
+            // the table "Inputs" repeats the eight fields beside it: closed, in the report
+            after: function (F) { var t = F.res[0].querySelector('table'); if (t && /^Inputs/.test(t.textContent.trim())) { t = t.closest('.pgk-scroll') || t; t.classList.add('wts-pane-off'); t.setAttribute('inert', ''); t.setAttribute('aria-hidden', 'true'); } }
+        });
+    }
+
     G.WTS_pageRecalc = G.WTS_pageRecalc || {};
-    G.WTS_pageRecalc.esdhi = function () { if (document.getElementById('wts_esdhi_root')) { _srcLine(); _onCalculate(); } };
+    G.WTS_pageRecalc.esdhi = function () { var l = document.getElementById('wts_esdhi_loc'); if (l) _loc = l.value; if (document.getElementById('wts_esdhi_root')) { _srcLine(); _onCalculate(); } };
 
     // Where the gas rate, temperature and gravity come from (after 6.1.1, UI audit): the page opens with those of the Well Test
     // Simulator when it has run, else with those of a typical worksheet. The line is made from what is in the three fields now — a
@@ -820,7 +867,7 @@
         var hp    = _readNum('wts_esdhi_hp');
         var rd    = _readNum('wts_esdhi_rd');
         // Pass status — pull from last calc if any.
-        var passNow = (G.WTS_state && G.WTS_state.esdHiPilot)
+        var passNow = _res ? _res.pass : (G.WTS_state && G.WTS_state.esdHiPilot)
             ? G.WTS_state.esdHiPilot.pass : null;
         var box = document.getElementById('wts_esdhi_svg');
         if (box) box.innerHTML = _schematicSVG(key, hp, rd, passNow);
@@ -846,8 +893,8 @@
         var result = compute(inputs);
 
         // Persist to shared state.
-        G.WTS_state = G.WTS_state || {};
-        G.WTS_state.esdHiPilot = result;
+        _res = result;
+        if (!(G.WTS_pageKit && G.WTS_pageKit.first && G.WTS_pageKit.first())) { G.WTS_state = G.WTS_state || {}; G.WTS_state.esdHiPilot = result; }      // 6.6: the result a page shows on opening is nobody's calculation: not for reports or the project file
 
         // Render result block.
         var resBox = document.getElementById('wts_esdhi_results');
@@ -926,7 +973,7 @@
             + '<div style="padding:10px 14px;border-radius:6px;font-weight:700;'
             + 'background:' + passBg + ';border:1px solid ' + passBdr
             + ';color:' + passColor + ';font-size:13px;margin-bottom:12px">'
-            + _esc(passLabel)
+            + _esc(passLabel.charAt(0)) + ' <div style="display:inline">' + _esc(passLabel.slice(2)) + '</div>'
             + '</div>'
             + '<table class="dtable" style="margin-bottom:10px">'
             + '<thead><tr><th colspan="2">Inputs</th></tr></thead>'

@@ -3,7 +3,7 @@
 //   open      as it opens                                  calc    its Calculate buttons pressed
 //   example   its own "Load example / demo" button         second  every number x 1.1, one entry (input + change) each, then Calculate
 //   edge      the first number of the page empty, the first list on its last choice, then Calculate
-// An entry of a route: skip: [steps left out], free: [ids that `second` and `edge` leave alone], wait: ms of page time after a step,
+// An entry of a route: skip: [steps left out], free: [ids that `second` and `edge` leave alone], wait: ms of page time after a step, press: a Calculate button without a function name (pages that work out by themselves are read after a press on both sides),
 //   demo: a selector for the example button, own: [[name, function body run in the page], …] extra steps after `calc`;
 //   lists: selector of steps that are no [role=tablist] and no .tabs, tabs: how many tabs the page draws itself besides the open one (ui-check-tabs.js
 //   opens them all; fewer = the run fails), tabWait: ms after a tab,
@@ -47,6 +47,8 @@ const WP_STEPS = [['gas well', WP_NEW('gas')], ['bean for a rate', WP_SET([['wp_
 // gaslift, gasdeliv, oilipr: values by name in Field units ('' = empty, a word = the choice of a list), one event each, then the calculation; the fields stand in another order
 // since 6.5, so what `edge` does by position (first number empty, last choice) is done here by name
 const PERF = (calc, o) => `var v = ${JSON.stringify(o)}; Object.keys(v).forEach(function (id) { var e = document.getElementById(id), x = v[id]; if (!e) throw new Error(id); if (typeof x !== "number" || window.WTS_units.applyCanonical(e, x) === null) e.value = String(x); e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); }); window.${calc}();`;
+// the pilots and Liquid Line: their Calculate button has no function name of its own; the press reads the fields in Field units on both sides
+const PRESS = (id, o) => PERF('__press', o || {}).replace('window.__press()', `document.getElementById("${id}").click()`);
 const COMMA = (calc) => ['comma as the decimal mark', `localStorage.setItem("wtspref_decimal_comma", "1"); window.${calc}();`], POINT = (st) => [st[0], 'localStorage.removeItem("wtspref_decimal_comma"); ' + st[1]];
 // Well Dynamics: an example of Nodal Analysis as the well of the page, then a run through the page's own hook, the same seconds on both pages
 const WD = (ex) => `var e = window.WTS_wellperf_page.examples()["${ex}"], t = JSON.parse(JSON.stringify(e.tables)); if (t.pump === "example") t.pump = JSON.parse(JSON.stringify(window.WTS_wp_esp.example()));
@@ -142,6 +144,13 @@ module.exports = {
     ['oil well', PERF('calcChokePerf', { ck_sg: 0.7, ck_fluid: 'liquid', ck_wc: 30, ck_corr: 'ros', ck_pws: 2500, ck_qml: 900 })], ['oil well, not critical', PERF('calcChokePerf', { ck_p2: 1100, ck_qml: '' })], ['oil well without a downstream pressure, inches', PERF('calcChokePerf', { ck_p2: '', ck_sunit: 'in', ck_size: 0.375 })]] },
   chokecnv: { kit: true, skip: ['example', 'edge'] },
   // ── end choke pages ──
+  // ── esdhi, esdlo, liquidline, h2sroe (lane M2) ──
+  // the two pilots work out their result on opening since 6.6, the old page only after a press of Calculate: `press`
+  esdhi: { kit: true, press: '#wts_esdhi_calc', skip: ['example', 'edge'], own: [['separator inlet', PRESS('wts_esdhi_calc', { wts_esdhi_loc: 'separator_inlet' })], ['passes on real gas only', PRESS('wts_esdhi_calc', { wts_esdhi_q: 4, wts_esdhi_tresp: 5, wts_esdhi_hp: 1200 })], ['above MAWP', PRESS('wts_esdhi_calc', { wts_esdhi_rd: 1560, wts_esdhi_hp: 1500 })], ['a field empty', PRESS('wts_esdhi_calc', { wts_esdhi_volume: '' })], ['hi-pilot over the RV', PRESS('wts_esdhi_calc', { wts_esdhi_volume: 80, wts_esdhi_hp: 1700 })]] },
+  esdlo: { kit: true, press: '#wts_esdlo_calc_btn', skip: ['example', 'edge'], own: [['upstream of the choke', PRESS('wts_esdlo_calc_btn', { wts_esdlo_location: 'upstreamChoke' })], ['own set point, too slow', PRESS('wts_esdlo_calc_btn', { wts_esdlo_location: 'custom', wts_esdlo_volume: 900, wts_esdlo_qleak: 5, wts_esdlo_psl: 500 })], ['inside the margin', PRESS('wts_esdlo_calc_btn', { wts_esdlo_psl: 1968, wts_esdlo_margin: 20 })], ['a field empty', PRESS('wts_esdlo_calc_btn', { wts_esdlo_qleak: '' })]] },
+  liquidline: { kit: true, skip: ['example', 'edge'], own: [['orifice too large', PRESS('wts_ll_calc_btn', { wts_ll_ro_size: 90, wts_ll_q_gas: 12 })], ['no orifice', PRESS('wts_ll_calc_btn', { wts_ll_ro_size: '', wts_ll_vent_nps: '4' })], ['none needed', PRESS('wts_ll_calc_btn', { wts_ll_lcv: '1', wts_ll_vent_nps: '12', wts_ll_sep_p: 300, wts_ll_ro_size: 58, wts_ll_ro_cd: 0.85 })]] },
+  h2sroe: { kit: true, skip: ['example', 'edge'], own: [['small, clean gas', PERF('calcH2S', { hs_q: 0.5, hs_ppm: 100, hs_sout: 10 })], ['large and sour', PERF('calcH2S', { hs_q: 25, hs_ppm: 50000, hs_fce: 90 })], ['a field empty', PERF('calcH2S', { hs_fppm: '', hs_sin: 2 })]] },
+  // ── end safety pages of M2 ──
   // ── pages with tabs of their own ──
   prv: { tabs: 3 }, fluid: { tabs: 2 }, units: { tabs: 9 }, integrity: { tabs: 5 },
   bottomsup: { tabs: 1 },

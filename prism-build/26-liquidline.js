@@ -532,7 +532,7 @@
         _setText('pgSub',   'Gas blowby protection from separator → atmospheric storage tank.');
 
         body.innerHTML = '<div id="wts_ll_root">'
-        + '<div style="margin-bottom:14px">' + SCHEMATIC_SVG + '</div>'
+        + '<div class="ll-draw" style="margin-bottom:14px">' + SCHEMATIC_SVG + '</div>'
 
         + '<div class="cols-2">'
         + '  <div>'
@@ -611,7 +611,7 @@
         + '        <div class="fg-item"><label>Wind Velocity (mph)</label>'
         + '          <input type="number" id="wts_ll_wind" value="20" step="1"></div>'
         + '      </div>'
-        + '      <div style="font-size:10px;color:var(--text3,#8b949e);margin-top:6px">'
+        + '      <div class="ll-note" style="font-size:10px;color:var(--text3,#8b949e);margin-top:6px">'
         +        'Flammability footprint scales with √Q at the vent exit.'
         + '      </div>'
         + '    </div>'
@@ -638,6 +638,13 @@
         var btn = _$('wts_ll_calc_btn');
         if (btn) btn.onclick = function () { _renderResults(); };
 
+        G.WTS_pageRecalc = G.WTS_pageRecalc || {};
+        G.WTS_pageRecalc.liquidline = G.calcLiquidLine = function () {
+            if (!_$('wts_ll_root')) return;
+            _refreshGOR();
+            _renderResults();
+        };
+        if (_mountKit(_$('wts_ll_root'))) { _renderResults(); return; }      // 6.6: one calculation per finished entry
         // 4.6.2: results follow the inputs — recalculated on every edit and
         // (host PAGE_HOOKS.liquidline → WTS_pageRecalc.liquidline) after a reload
         // or a project open; they used to show the 1440 psig defaults until
@@ -653,15 +660,40 @@
             root.addEventListener('input', onEdit);
             root.addEventListener('change', onEdit);
         }
-        G.WTS_pageRecalc = G.WTS_pageRecalc || {};
-        G.WTS_pageRecalc.liquidline = function () {
-            if (!_$('wts_ll_root')) return;
-            _refreshGOR();
-            _renderResults();
-        };
-
         // First render
         _renderResults();
+    }
+
+    // ── the form of the page (6.6: WTS_pageKit, docs/UI-PLAN.md chapter 5) ──
+    var _last = null;                                  // the last result, for the answers
+    var CSS = '.main:is([data-w=xl],[data-w=l],[data-w=m]) #wts_ll_results{display:flex;flex-wrap:wrap;gap:0 8px;align-items:flex-start}.main:is([data-w=xl],[data-w=l],[data-w=m]) #wts_ll_results>.card{flex:1 1 250px;min-width:0}.main:is([data-w=xl],[data-w=l],[data-w=m]) #wts_ll_results>.card:first-child{flex:1.7 1 330px}#wts_ll_root .wts-out{display:flex;flex-direction:column}#wts_ll_root .wts-out>.ll-draw{order:3;margin:0!important}#wts_ll_root .ll-draw svg{display:block;margin:0 auto}' +
+        '#wts_ll_results .card{display:flex;flex-direction:column;padding:8px 12px}#wts_ll_results .card>*{order:2}#wts_ll_results .card>.card-title{order:0}#wts_ll_results .card>.ll-why{order:1;margin:0 0 6px!important;font-size:12.5px!important;line-height:1.4;border-left:3px solid var(--green)!important}#wts_ll_results .card>.ll-why.ll-red{border-left-color:var(--red)!important;color:var(--red)!important}#wts_ll_results td{padding:3px 0 3px 6px!important}#wts_ll_results td:first-child{padding-left:0!important}.main:is([data-w=xl],[data-w=l],[data-w=m]) #wts_ll_results .card:first-child table:first-of-type td:first-child{white-space:nowrap}#wts_ll_results .card>.ll-why{color:var(--text)!important}' +
+        '.main:is([data-w=xl],[data-w=l]) #wts_ll_root .ll-draw svg{max-height:max(130px,calc(100vh - 560px))}';
+    function _css() { if (typeof document === 'undefined' || !document.head || !document.createElement || _$('wts_ll_css')) return; var s = document.createElement('style'); s.id = 'wts_ll_css'; s.textContent = CSS; document.head.appendChild(s); }
+    function _mountKit(root) {
+        var P = G.WTS_pageKit; if (!P || !root || !root.querySelectorAll) return false; _css();
+        var rec = ['wts_ll_q_gas', 'wts_ll_qoil', 'wts_ll_gor', 'wts_ll_sg_oil', 'wts_ll_lcvtype', 'wts_ll_tank_type'], draw = root.querySelector('.ll-draw'), say = document.createElement('div'); say.className = 'll-note ll-rec rp-skip'; say.style.cssText = 'font-size:11.5px;color:var(--text2);margin-top:4px'; say.textContent = 'For the record: no result on this page depends on these fields.'; root.appendChild(say);
+        var F = P.mount('liquidline', root, {
+            live: [['calcLiquidLine', 'wts_ll_results']], columns: false,
+            left: [{ head: 'Gas blowby', ids: ['wts_ll_sep_p', 'wts_ll_t_oil', 'wts_ll_sg_gas', 'wts_ll_lcv'] }, { head: 'Restriction orifice and tank', ids: ['wts_ll_ro_size', 'wts_ll_ro_cd', 'wts_ll_tank_p'] },
+                { head: 'Vent line', ids: ['wts_ll_vent_nps', 'wts_ll_vent_sch', 'wts_ll_vent_len', 'wts_ll_wind'], el: '.ll-note:not(.ll-rec)' },
+                { fold: 'Recorded only', key: 'rec', ids: rec, el: '.ll-rec' }],
+            short: { wts_ll_ro_cd: 'RO discharge coefficient', wts_ll_vent_nps: 'Vent size, NPS', wts_ll_vent_len: 'Vent length', wts_ll_vent_sch: 'Vent schedule', wts_ll_tank_p: 'Tank design pressure' },
+            rules: { wts_ll_sep_p: ['Separator pressure', 0, Infinity, '', { above: true }], wts_ll_t_oil: ['Oil temperature', -459.6, Infinity], wts_ll_sg_gas: ['Gas gravity', 0, Infinity, '', { above: true }], wts_ll_ro_size: ['RO size in 64ths', 0, Infinity, '', { blank: true }], wts_ll_ro_cd: ['RO discharge coefficient', 0.5, 1],
+                wts_ll_tank_p: ['Tank design pressure', 0, Infinity], wts_ll_vent_len: ['Vent length', 0, Infinity, '', { above: true }], wts_ll_wind: ['Wind velocity', 0, Infinity], wts_ll_q_gas: ['Gas flow rate', 0, Infinity], wts_ll_qoil: ['Oil rate', 0, Infinity, '', { above: true }], wts_ll_sg_oil: ['Oil gravity', 0, Infinity, '', { above: true }] },
+            answers: function () {
+                var r = _last, q = function (v) { return v == null || !isFinite(v) ? '—' : _u(v, 'gasRate', 2, 'MMscfd', 0); }; if (!r) return [{ label: 'Tank', value: '—' }];
+                var bad = r.protection_status === 'red'; return [{ label: 'Tank', value: bad ? 'NOT PROTECTED' : 'Protected', st: bad ? 'bad' : 'ok' }, { label: 'LCV blowby', value: q(r.max_gas_through_lcv_MMscfd), st: bad ? 'bad' : null }, { label: 'Vent capacity', value: q(r.vent_max_capacity_MMscfd) },
+                    { label: 'RO passes', value: q(r.ro_max_throughput_MMscfd), st: r.ro_required && !(r.ro_max_throughput_MMscfd <= r.vent_max_capacity_MMscfd) ? 'bad' : null }, { label: 'RO bore, at most', value: !r.ro_required ? 'no RO needed' : r.ro_required_size_64ths == null ? '—' : r.ro_required_size_64ths.toFixed(1) + '/64 in' }]; },
+            // one row only repeats an input: out of sight, in the report
+            after: function (F) { [].forEach.call(F.res[0].querySelectorAll('table tr'), function (t) { if (/^Installed RO Bore/.test(t.textContent.trim())) [].forEach.call(t.cells, function (c) { c.classList.add('pgk-x'); }); }); },
+            // the separator pressure is no operating pressure here (design or trip pressure): it is not taken over
+            bar: { take: { sim: { wts_ll_sg_gas: 'sg', wts_ll_t_oil: 'tarr', wts_ll_q_gas: 'gas', wts_ll_qoil: 'oil' }, sheet: { wts_ll_t_oil: 'tsep', wts_ll_q_gas: 'gas', wts_ll_qoil: 'oil' },
+                esdhi: { label: 'ESD Hi-Pilot', hint: 'gas gravity and rate', why: 'Nothing was entered there yet', get: function () { var f = P.saved('esdhi'); return f.wts_esdhi_sg == null ? null : f; }, map: { wts_ll_sg_gas: 'wts_esdhi_sg', wts_ll_q_gas: 'wts_esdhi_q' } } } }
+        });
+        if (!F) return false; rec.length = 2; F.folds.forEach(function (f) { if (f.api) f.api.sum(); });      // the closed line has room for the two rates only
+        F.res[0].style.marginTop = ''; if (draw && F.out) F.out.insertBefore(draw, F.res[0]);      // the drawing stands first in the report, last on the screen
+        return true;
     }
 
     function _renderResults() {
@@ -681,7 +713,7 @@
             tank_design_pressure_psig: _val('wts_ll_tank_p',  50),
             wind_mph:                  _val('wts_ll_wind',    20)
         };
-        var r = WTS_liquidline_compute(inputs);
+        var r = _last = WTS_liquidline_compute(inputs);
 
         // Format rows
         var statusBg   = (r.protection_status === 'red')
@@ -758,7 +790,7 @@
         + '  <tr><td style="padding:4px 6px;color:var(--text2,#8b949e)">RO at the tank rating</td>'
         + '      <td style="padding:4px 6px;text-align:right">' + (r.ro_choked_at_tank_rating ? 'choked' : 'sub-critical (passes less: the choked sizing is conservative)') + '</td></tr>'
         + '</table>'
-        + '<div style="margin-top:8px;padding:8px;border-radius:4px;font-size:11px;'
+        + '<div class="ll-why ll-' + r.protection_status + '" style="margin-top:8px;padding:8px;border-radius:4px;font-size:11px;'
         +   'background:rgba(88,166,255,0.06);border:1px solid rgba(88,166,255,0.18);color:var(--text2,#c9d1d9)">'
         +   r.rationale + '</div>'
         + '</div>'
