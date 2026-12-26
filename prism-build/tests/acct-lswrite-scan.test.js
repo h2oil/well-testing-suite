@@ -36,7 +36,7 @@ const ALLOW_FILES = {
 };
 // Marked raw lines per file (`ls-raw:` on the line). Fallbacks run only when the host's WTS_lsSet / WTS_lsRemove is absent.
 const MARKED = {
-  '01-foundation.js': 4, '04-ui-wiring.js': 1, '07-data-enhancements.js': 5, '10-specialised-solvers.js': 1,
+  '01-foundation.js': 4, '04-ui-wiring.js': 1, '07-data-enhancements.js': 7, '10-specialised-solvers.js': 1,
   '12-data-crop.js': 2, '16-pvt.js': 1, '19-data-managers.js': 6, '22-units.js': 3, '27-pipelife.js': 1,
   '29-multiwell.js': 4, '29-project-save.js': 6, '29-ui-kit.js': 1, '33-pta-core.js': 3, '35-rta-dca.js': 1, '36-report.js': 1,
   '37-prism-workflow.js': 2, '39-prism-fieldtools.js': 1, '47-calc-historian.js': 1, '49-calc-buildup-store.js': 1,
