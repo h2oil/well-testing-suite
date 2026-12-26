@@ -321,6 +321,7 @@
         res.setAttribute('data-done', '1');
     }
 
+    function _sized(cv, fn) { if (G.WTS_pageKit && G.WTS_pageKit.chart) G.WTS_pageKit.chart(cv, fn); else fn(cv); }
     function _chart(r) {
         var cv = _byId('sc_chart');
         var draw = (typeof drawLineChart === 'function') ? drawLineChart : (typeof G.drawLineChart === 'function' ? G.drawLineChart : null); // eslint-disable-line no-undef
@@ -333,7 +334,7 @@
         });
         var t0 = r.curve[0].t, t1 = r.curve[r.curve.length - 1].t;
         ds.push({ label: 'SI = 0', color: '#8b949e', dash: [4, 4], points: false, width: 1, data: [{ x: _disp(t0, 'temperature'), y: 0 }, { x: _disp(t1, 'temperature'), y: 0 }] });
-        try { draw(cv, ds, { xLabel: 'Temperature (' + _lab('temperature', '°F') + ')', yLabel: 'Saturation index', xDec: 0, yDec: 1 }); } catch (e) { /* decorative */ }
+        try { _sized(cv, function (c) { draw(c, ds, { xLabel: 'Temperature (' + _lab('temperature', '°F') + ')', yLabel: 'Saturation index', xDec: 0, yDec: 1 }); }); } catch (e) { /* decorative */ }
     }
 
     function _read() {
@@ -387,6 +388,7 @@
                 if (e && e.target && /^sc_/.test(e.target.id || '')) G.calcScale();
             });
         }
+        if (G.WTS_utilityForms && root) G.WTS_utilityForms.scale(root);      // 6.6: the form of the page (48-calc-pk-utilities.js)
         G.calcScale();
     }
     G.renderScale = render;
