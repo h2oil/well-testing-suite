@@ -137750,8 +137750,8 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "flowline": "res-d 1019 340 970740d1,view-d 1280 800 31f0cde2,view-p 780 1688 bc0854e8",
     "fluid": "view-d 1280 800 54e284c3,view-p 780 1688 20d23040",
     "gascalc": "view-d 1280 800 01654479,view-p 780 1688 bcf59f52",
-    "gasdeliv": "points-d 456 309 7216cda5,res-d 565 571 e431d8f4,view-d 1280 800 2a402bf9,view-p 780 1688 eb637141",
-    "gaslift": "res-d 615 355 975e638c,system-d 406 305 d3073ad3,view-d 1280 800 f8a6e218,view-p 780 1688 1e923742",
+    "gasdeliv": "points-d 456 309 5eee7636,res-d 565 571 91447502,view-d 1280 800 0814cbeb,view-p 780 1688 7a5ac042",
+    "gaslift": "res-d 615 340 ef221f32,system-d 406 305 b78780dc,view-d 1280 800 dbb2eca3,view-p 780 1688 359b7c1d",
     "gaspvt": "card-d 509 157 14d42b91,card-p 764 464 667626c6,view-d 1280 800 f6b0019b,view-p 780 1688 16298b5a",
     "gensz": "view-d 1280 800 c81463f2,view-p 780 1688 f999315e",
     "h2sroe": "res-d 484 370 e87ddc55,view-d 1280 800 a39a1de1,view-p 780 1688 d4b7dd41",
@@ -137765,7 +137765,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "mcfshr": "view-d 1280 800 11ca4b5f,view-p 780 1688 f63386e2",
     "modbus": "devs-d 989 83 cb0c1b88,sum-d 1014 189 8c9be118,view-d 1280 800 4dd7a53b,view-p 780 1688 1281890e",
     "oilgas": "gas-d 509 229 4bff9406,res-d 509 296 4d686707,view-d 1280 800 fbc43a0b,view-p 780 1688 cadfa76d",
-    "oilipr": "points-d 456 241 ea660acd,res-d 565 571 bcede7f7,view-d 1280 800 7164a700,view-p 780 1688 fe0d0c1d",
+    "oilipr": "points-d 456 241 ea660acd,res-d 565 571 96f0eafd,view-d 1280 800 e0721589,view-p 780 1688 23fb87c8",
     "orifice": "res-d 509 243 b5caaa15,tbl-d 484 265 facb33a4,view-d 1280 800 48ed0105,view-p 780 1688 c1b43036",
     "pipelife": "res-d 984 76 cfe17a1a,view-d 1280 800 6e188147,view-p 780 1688 05b0e890",
     "pipesz": "ero-d 484 348 c70d18f2,view-d 1280 800 21f9a238,view-p 780 1688 8f652695",
@@ -137798,7 +137798,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 233;
-  M.bytes = 8996538;   // total size of the image files (the offline download label)
+  M.bytes = 8998950;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -139416,7 +139416,7 @@ var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-gasdeliv', routes: ['gasdeliv'], build: function () {
-return { guides: { gasdeliv: { route: 'gasdeliv', reviewed: 'v6.5', reviewedSrc: '37d8ca2f', units: 'dual',
+return { guides: { gasdeliv: { route: 'gasdeliv', reviewed: 'v6.5', reviewedSrc: '8e09d427', units: 'dual',
 keywords: ['AOF', 'absolute open flow', 'deliverability', 'back-pressure', 'isochronal', 'modified isochronal', 'flow-after-flow', 'four-point test', 'single point', 'turbulence', 'non-Darcy', 'LIT', 'C and n'],
 purpose: 'Absolute open flow of a gas well from test points, by the back-pressure equation (C and n) and by LIT (a and b).',
 notDocumented: [{ pattern: '^gd_(k|q|pwf|pws)[2-6]$', why: 'the other rows of the table, explained at row 1' }, { id: 'gd_go', why: 'the page calculates after every entry; the button has no place on the screen' }, { pattern: '^wts_t_', why: 'the tabs' }],
@@ -139488,7 +139488,7 @@ G.WTS_helpContent.factories.push({ group: 't-gaslift', routes: ['gaslift'], buil
 var DEF = { gl_qo: 800, gl_qw: 400, gl_gor: 300, gl_api: 35, gl_sgg: 0.7, gl_sgw: 1.07, gl_pr: 3000, gl_pi: 2, gl_dperf: 8000, gl_dmax: 7700, gl_tub: 'tubing-2.875-6.5', gl_rough: 0.0018, gl_pwh: 120, gl_twh: 110, gl_bht: 190, gl_sginj: 0.65, gl_pko: 1100, gl_pso: 1000, gl_glr: 800, gl_dpv: 100, gl_dpdrop: 25, gl_gs: 0.465, gl_ftub: 20, gl_minsp: 250, gl_R: 0.067 };
 function set(o) { return Object.assign({}, DEF, o); }
 function calc(o, expect) { var i = {}, s = set(o); Object.keys(s).forEach(function (k) { i[k.slice(3)] = s[k]; }); return { kind: 'compute', fn: 'WTS_gaslift_compute', tol: 0.002, input: i, expect: expect }; }
-return { guides: { gaslift: { route: 'gaslift', reviewed: 'v6.5', reviewedSrc: '8b6983d7', units: 'dual',
+return { guides: { gaslift: { route: 'gaslift', reviewed: 'v6.5', reviewedSrc: '3d067a0f', units: 'dual',
 keywords: ['gas lift', 'artificial lift', 'unloading', 'kickoff', 'valve spacing', 'mandrel', 'injection point', 'dome pressure', 'test rack', 'minimum GLR'],
 purpose: 'Screening design of continuous gas lift: injection point, lift gas, valve depths and valve settings.',
 notDocumented: [{ id: 'gl_calc', why: 'the page calculates after every entry; the button has no place on the screen' }, { pattern: '^wts_t_', why: 'the tabs' }],
@@ -139825,7 +139825,7 @@ var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-oilipr', routes: ['oilipr'], build: function () {
-return { guides: { oilipr: { route: 'oilipr', reviewed: 'v6.5', reviewedSrc: '0c6377cf', units: 'dual',
+return { guides: { oilipr: { route: 'oilipr', reviewed: 'v6.5', reviewedSrc: '6147360d', units: 'dual',
 keywords: ['IPR', 'inflow performance', 'Vogel', 'productivity index', 'Fetkovich', 'PI', 'q max', 'AOF', 'drawdown', 'bubble point', 'flow efficiency', 'future IPR'],
 purpose: 'Inflow of an oil well from test points: straight line, Vogel or composite, or Fetkovich, today and at a lower reservoir pressure.',
 notDocumented: [{ pattern: '^oi_(q|pwf)[2-4]$', why: 'the other rows of the table, explained at row 1' }, { id: 'oi_go', why: 'the page calculates after every entry; the button has no place on the screen' }, { pattern: '^wts_t_', why: 'the tabs' }],
@@ -141276,7 +141276,7 @@ var V = 'v3.3.2', CALC = 'The page also updates on every change.';
 return { guides: {
 
 testlog: {
-  route: 'testlog', reviewed: 'v6.1', reviewedSrc: '9fcd7cf3', units: 'dual',
+  route: 'testlog', reviewed: 'v6.1', reviewedSrc: '50a858bf', units: 'dual',
   keywords: ['readings', 'data sheet', 'flow period', 'clean-up', 'stability', 'cost', 'P50'],
   notDocumented: [{ pattern: '^tl_', why: 'set-up, tolerances, grid and hand-offs: on-page labels and Notes' }, { pattern: '^tc_', why: 'cost card: on-page labels and Notes' }],
   purpose: 'Test readings turned into net rates, [[glossary#gor|GOR]] and cumulatives per flow period, with stability and data checks.',
@@ -141697,7 +141697,7 @@ pipesz: {
         '.pk .pk-half .rrow{padding:2px 0;gap:8px}.pk .pk-half .rrow .rv{font-size:12.5px;font-family:inherit;font-variant-numeric:tabular-nums}.pk .pk-half .rrow .rv.pk-long{white-space:normal!important;text-align:left}.main[data-w=m] #gd_root .wts-io{--wts-in:47%!important;--wts-out:396px}.pk .pk-half .rbox-title{font-size:12.5px;margin-bottom:3px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rbox-title{font-size:11.5px;letter-spacing:-.2px}.main:is([data-w=l],[data-w=m]) .pk .pk-half{padding:7px 9px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rrow{gap:6px;font-size:12px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rrow .rv{font-size:11.5px;white-space:nowrap}.pk .pk-t .pk-k{width:98px}.pk .pk-t .pk-q{width:25%}' +
         '.pk .pk-two>.pk-verd{order:1;font-size:12.5px;line-height:1.4;margin:0 0 6px}.pk .pk-two>.chart-wrap{order:2}.pk .pk-two>.pk-half{order:3}.pk .pk-two>.pk-method{order:5}.pk .pk-two>.pk-method .wts-fold{margin:0 0 2px}' +
         '.pk .wts-line>.pk-list{grid-template-columns:max-content minmax(0,1fr);column-gap:12px}.pk .wts-line>.fg-item>label{-webkit-line-clamp:3}.pk .wts-line>.pk-list>select{grid-column:2}.pk .fg.wts-line+.pk-scroll{margin-top:6px}.pk .pk-off>input{opacity:.5}' +
-        '@media (pointer:coarse){.pk #gd_pts{min-width:330px}.pk #gd_pts.pk-wide{min-width:336px}.pk .pk-t .pk-k{width:106px}.pk .pk-t :is(td,th):first-child{width:14px}.pk .wts-line>.fg-item>:is(input,select),.pk .wts-tabs--sub>.wts-tab,.pk .wts-strip .fg-item>input{height:36px}.main[data-w=m] .pk .pk-t :is(td,th){padding-right:3px}.pk .pk-t input,.pk .pk-t select{height:36px;font-size:16px;padding:2px}.pk .pk-v button,.pk .pk-go{min-height:36px}}@media (pointer:coarse) and (max-width:1000px){.pk .pk-wide.pk-t .pk-k{width:84px}.pk .pk-wide.pk-t select{appearance:none;-webkit-appearance:none;background-image:none;padding:2px}.pk .pk-wide.pk-t .pk-q{width:86px}}';
+        '@media (pointer:coarse){.pk #gd_pts{min-width:330px}.pk #gd_pts.pk-wide{min-width:336px}.pk .pk-t .pk-k{width:106px}.pk .pk-t :is(td,th):first-child{width:14px}.main[data-w=m] .pk .pk-t :is(td,th){padding-right:3px}.pk .pk-t input,.pk .pk-t select{height:36px;font-size:16px;padding:2px}.pk .pk-v button,.pk .pk-go{min-height:36px}}@media (pointer:coarse) and (max-width:1000px){.pk .pk-wide.pk-t .pk-k{width:84px}.pk .pk-wide.pk-t select{appearance:none;-webkit-appearance:none;background-image:none;padding:2px}.pk .pk-wide.pk-t .pk-q{width:86px}}';
     function css() {
         if (!D || !D.head || !D.createElement || $('wts_perfkit_css')) return;
         var s = D.createElement('style'); s.id = 'wts_perfkit_css'; s.textContent = CSS; D.head.appendChild(s);

@@ -5,7 +5,7 @@ var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-gasdeliv', routes: ['gasdeliv'], build: function () {
-return { guides: { gasdeliv: { route: 'gasdeliv', reviewed: 'v6.5', reviewedSrc: '37d8ca2f', units: 'dual',
+return { guides: { gasdeliv: { route: 'gasdeliv', reviewed: 'v6.5', reviewedSrc: '8e09d427', units: 'dual',
 keywords: ['AOF', 'absolute open flow', 'deliverability', 'back-pressure', 'isochronal', 'modified isochronal', 'flow-after-flow', 'four-point test', 'single point', 'turbulence', 'non-Darcy', 'LIT', 'C and n'],
 purpose: 'Absolute open flow of a gas well from test points, by the back-pressure equation (C and n) and by LIT (a and b).',
 notDocumented: [{ pattern: '^gd_(k|q|pwf|pws)[2-6]$', why: 'the other rows of the table, explained at row 1' }, { id: 'gd_go', why: 'the page calculates after every entry; the button has no place on the screen' }, { pattern: '^wts_t_', why: 'the tabs' }],

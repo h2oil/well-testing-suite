@@ -8,7 +8,7 @@ G.WTS_helpContent.factories.push({ group: 't-gaslift', routes: ['gaslift'], buil
 var DEF = { gl_qo: 800, gl_qw: 400, gl_gor: 300, gl_api: 35, gl_sgg: 0.7, gl_sgw: 1.07, gl_pr: 3000, gl_pi: 2, gl_dperf: 8000, gl_dmax: 7700, gl_tub: 'tubing-2.875-6.5', gl_rough: 0.0018, gl_pwh: 120, gl_twh: 110, gl_bht: 190, gl_sginj: 0.65, gl_pko: 1100, gl_pso: 1000, gl_glr: 800, gl_dpv: 100, gl_dpdrop: 25, gl_gs: 0.465, gl_ftub: 20, gl_minsp: 250, gl_R: 0.067 };
 function set(o) { return Object.assign({}, DEF, o); }
 function calc(o, expect) { var i = {}, s = set(o); Object.keys(s).forEach(function (k) { i[k.slice(3)] = s[k]; }); return { kind: 'compute', fn: 'WTS_gaslift_compute', tol: 0.002, input: i, expect: expect }; }
-return { guides: { gaslift: { route: 'gaslift', reviewed: 'v6.5', reviewedSrc: '8b6983d7', units: 'dual',
+return { guides: { gaslift: { route: 'gaslift', reviewed: 'v6.5', reviewedSrc: '3d067a0f', units: 'dual',
 keywords: ['gas lift', 'artificial lift', 'unloading', 'kickoff', 'valve spacing', 'mandrel', 'injection point', 'dome pressure', 'test rack', 'minimum GLR'],
 purpose: 'Screening design of continuous gas lift: injection point, lift gas, valve depths and valve settings.',
 notDocumented: [{ id: 'gl_calc', why: 'the page calculates after every entry; the button has no place on the screen' }, { pattern: '^wts_t_', why: 'the tabs' }],

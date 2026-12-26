@@ -5,7 +5,7 @@ var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-oilipr', routes: ['oilipr'], build: function () {
-return { guides: { oilipr: { route: 'oilipr', reviewed: 'v6.5', reviewedSrc: '0c6377cf', units: 'dual',
+return { guides: { oilipr: { route: 'oilipr', reviewed: 'v6.5', reviewedSrc: '6147360d', units: 'dual',
 keywords: ['IPR', 'inflow performance', 'Vogel', 'productivity index', 'Fetkovich', 'PI', 'q max', 'AOF', 'drawdown', 'bubble point', 'flow efficiency', 'future IPR'],
 purpose: 'Inflow of an oil well from test points: straight line, Vogel or composite, or Fetkovich, today and at a lower reservoir pressure.',
 notDocumented: [{ pattern: '^oi_(q|pwf)[2-4]$', why: 'the other rows of the table, explained at row 1' }, { id: 'oi_go', why: 'the page calculates after every entry; the button has no place on the screen' }, { pattern: '^wts_t_', why: 'the tabs' }],
