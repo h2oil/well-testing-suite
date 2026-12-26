@@ -9,7 +9,7 @@
 //     hidden and the help open (when the new page has them); then the new project file in both. What stands on the page beside each field and in the
 //     results is compared too (`page`), as the report of some pages does not read all of it.
 //     A page with exports of its own (exports: ['pdf', …] in its case) gets the files compared too, line by line (ui-check-exports.js).
-//     Wanted differences stand in tests/_ui63-allowed.js with their reason. The old build of 6.4 is the page of release 6.3 (b7cae70).
+//     Wanted differences stand in tests/_ui63-allowed.js with their reason. The old build of 6.5 is the page of release 6.4 (807ed40).
 //   node prism-build/ui-check.js --write-order <route> --old <old html>
 //     Prints the table for moved fields, WTS_rpOrder[route], from the old page (3.15).
 //   node prism-build/ui-check.js --list            the pages
@@ -74,7 +74,7 @@ function diff(a, b, at, out) {
   if (out.length > 60 || a === b) return out;
   if (a && b && typeof a === 'object' && typeof b === 'object' && Array.isArray(a) === Array.isArray(b)) {
     if (Array.isArray(a) && a.length !== b.length) out.push({ at: at + '.length', old: a.length, new: b.length });
-    [...new Set(Object.keys(a).concat(Object.keys(b)))].forEach((k) => diff(a[k], b[k], at + '.' + k, out));
+    [...new Set(Object.keys(a).concat(Object.keys(b)))].forEach((k) => { if (k !== 'appVersion') diff(a[k], b[k], at + '.' + k, out); });      // two releases have two numbers
     return out;
   }
   if (typeof a === 'string' && typeof b === 'string' && a.length + b.length > 400) { let i = 0; while (a[i] === b[i]) i++; out.push({ at: at + '@' + i, old: a.slice(Math.max(0, i - 60), i + 90), new: b.slice(Math.max(0, i - 60), i + 90) }); return out; }

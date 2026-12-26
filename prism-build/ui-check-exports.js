@@ -28,7 +28,7 @@ async function take() {
 }
 function value(js) { const v = (0, eval)('(' + js + ')'); return JSON.stringify(v === undefined ? null : v, (k, x) => (x instanceof Element ? x.tagName : /^(generated|date|at|when|timestamp|ts|dt_ms)$/.test(k) ? undefined : x)); }
 const TALLY = {}, tally = (k, n) => { const t = TALLY[k] = TALLY[k] || [0, 0]; if (n) { t[0]++; t[1] = Math.max(t[1], n); } };
-const clean = (s) => s.replace(/data:image\/[a-z+]+;base64,[A-Za-z0-9+/=]+/g, 'picture').replace(/\d{4}-\d\d-\d\d(T|[ _-])\d\d[:-]?\d\d([:-]?\d\d)?(\.\d+)?Z?/g, '(time)').replace(/\d{1,2}[ /][A-Za-z0-9]+[ /]\d{4},? \d\d:\d\d(:\d\d)?/g, '(time)');
+const clean = (s) => s.replace(/data:image\/[a-z+]+;base64,[A-Za-z0-9+/=]+/g, 'picture').replace(/\d{4}-\d\d-\d\d(T|[ _-])\d\d[:-]?\d\d([:-]?\d\d)?(\.\d+)?Z?/g, '(time)').replace(/\d{1,2}[ /][A-Za-z0-9]+[ /]\d{4},? \d\d:\d\d(:\d\d)?/g, '(time)').replace(/(app version: )v\d[\d.]*/g, '$1(version)');
 
 async function add(S, read, route, kinds, on) {
   const both = (f) => Promise.all(S.map((s) => f(s.page))), out = [{}, {}];

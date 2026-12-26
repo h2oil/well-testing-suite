@@ -1809,6 +1809,9 @@ Release notes 6.3 and 6.4, PROJECT-NOTES, the project memory file in the root (s
 > *Pictures of the help*: actions `prismView` and `prismDfit` of `help-shots.js` open a small tab before the picture is taken.
 > *Left*: "Falloff only" stays the preset of the match; the report of a DFIT after a quick update keeps its lower label ("Bands: stale").
 
+> **Record, release 6.4 is live** (26 December 2026, 08:36 UTC, commit 807ed40): simulator page, Well Schematic Builder, PRiSM, 84 help topics, the CAD model and the live P&ID as the standard pictures. The last look before the release found one more thing for every module: after *Clear* the values of the deleted record still stood beside the page, with a green "converged" (as in 6.3). Now the results, the ticks, "Done", the phone bar and the strip go with the record, and *Undo* brings both back in one press; a DFIT shows what is kept with the test as old (tests PR12, PF21).
+> *Order of the releases since then*: 6.5 = chapters 4.4 to 4.6 (lanes C1, C2, E1, E2); 6.6 = section 5, all other pages. Where the text above says "6.3" for a heavy module, read 6.4 or 6.5; "6.4" for the other pages is 6.6.
+
 ### 7.6 Gates (one after the other, nothing beside them)
 
 `rebuild-check` · `node --check` of the main script · `smoke-test` · `ui-check --compare --layout --keys --tasks --access --app` on all pages · full acceptance on the built page, one process per file, `help-shots.test.js` split with 8,192 MB · `wts3d-test` · `wts-calc-golden --check` · `wts-sim-perf` · `wellperf-validate --html --gate --check` · `welldyn-validate --html --gate --check` · `help-shots --check`, `build-user-guide --check`, `publish-site --check` · www sync without account text · `acct-*`, digest of the account block equal · `perf-budget` · names scan (R5).
