@@ -6,6 +6,16 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 ---
 
 
+## 2026-12-27 — v6.5.1 "Safety corrections: flare at ground level, relief valves, flare line" (both platforms)
+
+Fix release on 6.5, made while the pages of 6.6 get their new form: the people who write the help for them check every field, and found results that were unsafe without a word. All four were in the live version before 6.5 too. No new page, no engine method (D17 does not apply), no server change, no DB migration.
+
+- **Flare Simulation** (host, `getFlameParams`): `parseFloat(fl_H) || 30` made a height of 0 (burner or pit at ground level) 30 m. 10 MMSCFD: every level "not reached" at grade instead of 118 / 65 / 39 ft for 500 / 1,500 / 3,000 BTU/hr/ft²; 25 MMSCFD: 93 instead of 177 ft for 500. Now the entered height; an empty field was refused before and still is. SF1 checks the distances with an own point-source calculation.
+- **PRV / Relief Sizing** (host): `selectOrifice` gives the largest orifice also when none is large enough; only the gas tab said so. `PRV_TOO_BIG` / `_prvTooBig` now stand on gas, steam and liquid, on the page and in the printed report (there it was missing for gas as well). Back pressure at or above the relieving pressure refused for all valve types (a balanced gas valve and every steam valve were sized). Steam: equation for critical flow only, refused above P_cf = 0.577 P1 (saturated, k 1.135) or 0.546 P1 (superheated, k 1.3) with the way out (tab Gas / Vapor, MW 18.02); balanced bellows keeps its K_b.
+- **Pipe Service Life** (27-pipelife, `_importFromWTS`): the flare line takes `flow.flareLine.Pin_psig` and its temperature (14.6 psig with the opening values) instead of the start of the simulator's gas segment (150 psig, before PCV-101); gas velocity 340 instead of 61 ft/s, 1.29 times the erosional velocity instead of 0.54.
+- Values as the pages open are unchanged: `ui-check.js --compare` against 6.5, 3 pages, 54 states, 1,651 report rows equal. Tests: `tests/safety-f651.test.js` (SF1 to SF4).
+- Counts: 4866 tests in 511 files; page 21.53 MB; pictures 233 files, 9,052,454 bytes.
+
 ## 2026-12-26 — v6.5 "Nodal Analysis, gas lift, deliverability, Well Dynamics and Build-up on one screen" (both platforms)
 
 Third release of the new page layout (docs/UI-PLAN.md 4.4 to 4.6, with a record per step). Six modules more: Nodal Analysis, Gas Lift Quick Design, Gas Deliverability & AOF, Oil Well IPR, Well Dynamics, Build-up Surveillance. Four lanes (C1, C2, E1, E2), each built, looked at in the browser by the lead, written help for,

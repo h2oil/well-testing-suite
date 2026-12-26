@@ -8,7 +8,7 @@
 <style>body{font:13px/1.5 sans-serif;max-width:860px;margin:auto;padding:24px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:4px}.help-book h2{border-bottom:2px solid #f0883e}.bk-ch,.bk-card,.bk-ws{break-before:page}.bk-n,.bk-k{color:#bc4c00;font-weight:700}.help-book figure img{width:60%;height:auto;border:.5px solid #999}.help-book figcaption,.help-book .help-note{color:#666;font-size:12px}.help-book .help-shot-missing{border:1px dashed #999;padding:8px}.help-book .help-enlarge{display:none}.help-book .help-co{display:inline-block;width:16px;border-radius:50%;background:#f0b429;font:700 10px/16px sans-serif;text-align:center}.help-v-ok{color:#1a7f37}.help-v-warn{color:#9a6700}.help-v-bad{color:#cf222e}.bk-x,.bk-toc a{color:inherit;text-decoration:none}.bk-toc ol{list-style:none}.bk-line{border-bottom:1px solid #999;height:24px}@page{size:A4;margin:14mm}@media print{body{padding:0}.help-book figure,.help-book tr{break-inside:avoid}.help-book h3,.help-book h4{break-after:avoid}}</style>
 </head>
 <body class="help-book">
-<section class="bk-front"><h1>Well Testing Suite — User Guide</h1><p>Version 6.5 · 2026-12-26</p>
+<section class="bk-front"><h1>Well Testing Suite — User Guide</h1><p>Version 6.5.1 · 2026-12-27</p>
 <p>welltest.h2oil.co.uk</p>
 <nav class="bk-toc"><h2>Contents</h2>
 <ol>
@@ -455,7 +455,7 @@
 <ul><li>After an update.</li><li>To check when a calculation changed.</li></ul>
 </section>
 <section class="help-sec" id="help-releasenotes-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select What’s new under the version number in the menu.<figure class="help-fig" data-help-shot="releasenotes/view"><picture><source media="(max-width: 600px)" srcset="img/releasenotes/view-p.webp?v=ef66bee9" width="780" height="1688"><img class="help-img" src="img/releasenotes/view-d.webp?v=01d834da" width="1280" height="800" alt="Release Notes with the category filters"></picture><figcaption>Release Notes</figcaption></figure>
+<ol class="help-steps"><li>Select What’s new under the version number in the menu.<figure class="help-fig" data-help-shot="releasenotes/view"><picture><source media="(max-width: 600px)" srcset="img/releasenotes/view-p.webp?v=45a273df" width="780" height="1688"><img class="help-img" src="img/releasenotes/view-d.webp?v=0298a482" width="1280" height="800" alt="Release Notes with the category filters"></picture><figcaption>Release Notes</figcaption></figure>
 </li><li>Select a category <span class="help-co" aria-label="call-out 1">1</span> to show only those changes; <b>All</b> shows every change.</li><li>Read the newest release, marked <b>Latest</b>.</li></ol>
 </section>
 <section class="help-sec" id="help-releasenotes-results"><h4>Results and verdicts</h4>
@@ -5287,7 +5287,7 @@
 </li><li>Switch <b>3D View</b> / <b>2D Elevation</b> <span class="help-co" aria-label="call-out 2">2</span>; in 2D pick <b>Elevation (Side)</b> or <b>Plan (Bird’s Eye)</b>. Ctrl + scroll zooms.</li><li>Optional: <b>+ Add</b> a level; <b>Import Drawing</b> for a site plan.</li></ol>
 </section>
 <section class="help-sec" id="help-flare-inputs"><h4>Inputs</h4>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Gas Flow Rate</td><td>10 (MMSCFD)</td><td></td></tr><tr><td>Stack Tip Height</td><td>30 m</td><td></td></tr><tr><td>Tip Diameter</td><td>0.5 m</td><td></td></tr><tr><td>Wind Speed</td><td>5 m/s</td><td></td></tr><tr><td>Wind From</td><td>0</td><td>Degrees.</td></tr><tr><td>Ambient Temp</td><td>25 (°C)</td><td></td></tr><tr><td>Radiation level</td><td>15.77 kW/m²</td><td></td></tr><tr><td>Noise Adj.</td><td>0 (dB)</td><td>Plus for steam assist, minus if enclosed.</td></tr></tbody></table>
+<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Gas Flow Rate</td><td>10 (MMSCFD)</td><td></td></tr><tr><td>Stack Tip Height</td><td>30 m</td><td>0 = at ground level.</td></tr><tr><td>Tip Diameter</td><td>0.5 m</td><td></td></tr><tr><td>Wind Speed</td><td>5 m/s</td><td></td></tr><tr><td>Wind From</td><td>0</td><td>Degrees.</td></tr><tr><td>Ambient Temp</td><td>25 (°C)</td><td></td></tr><tr><td>Radiation level</td><td>15.77 kW/m²</td><td></td></tr><tr><td>Noise Adj.</td><td>0 (dB)</td><td>Plus for steam assist, minus if enclosed.</td></tr></tbody></table>
 </div></section>
 <section class="help-sec" id="help-flare-results"><h4>Results and verdicts</h4>
 <div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>API 521 Radiation Analysis Results</td><td><b>Heat Release</b>, <b>Flame Length</b>, <b>Flame Tilt Angle</b>; each level’s radius from the flame centre and reach at grade.</td></tr><tr><td>Flare Noise Analysis</td><td><b>SPL @ 50m</b> to <b>SPL @ 500m</b>, and the radius of each noise limit.</td></tr></tbody></table>

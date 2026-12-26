@@ -8228,7 +8228,7 @@ function renderFlare(body) {
         const flow=parseFloat($('fl_flow').value)||10;   // MMSCFD
         const nhv =parseFloat($('fl_nhv').value)||1000;  // BTU/SCF
         const eff =(parseFloat($('fl_eff').value)||98)/100;
-        const H   =parseFloat($('fl_H').value)||30;      // m
+        const H   =parseFloat($('fl_H').value);          // m; 0 = burner at ground level (6.5.1: it was worked out as 30 m); an empty field is refused above
         const D   =parseFloat($('fl_D').value)||0.5;     // m
         // Exit velocity is ALWAYS derived from flow + tip area + ambient temp
         // via continuity: Uj = Q_actual / A. Exit velocity is not an
@@ -10096,6 +10096,9 @@ function selectOrifice(areaIn2) {
     for (const o of API526_ORIFICES) { if (o.area_in2 >= areaIn2) return o; }
     return API526_ORIFICES[API526_ORIFICES.length - 1];
 }
+// 6.5.1: selectOrifice gives the largest orifice also when none is large enough. Every sizing (gas, steam, liquid) and its printed report say so.
+const PRV_TOO_BIG = 'Required area exceeds largest standard T orifice — multiple valves or custom sizing required.';
+const _prvTooBig = A => A > API526_ORIFICES[API526_ORIFICES.length - 1].area_in2;
 
 // Gas coefficient C from k (API 520 Eq. 8, USC)
 function gasCoeffC(k) {
@@ -10415,6 +10418,7 @@ window.calcPRVgas = function() {
     const Pa = _siteAtm(14.7);      // 6.2: one atmosphere (site setting) for the relieving pressure, the back pressure and so the critical-flow test
     const P1 = Ps*(1+op) + Pa;    // psia relieving pressure
     const P2 = Pb_g + Pa;           // psia backpressure
+    if (!(P2 < P1)) { showErrors('pg_res', [`Back pressure (${_prvP(P2)}) must be less than relieving pressure (${_prvP(P1)})`]); return; }   // 6.5.1: also for a balanced valve
     const T  = T_F + 460;            // °R
 
     const Kd = 0.975;
@@ -10485,6 +10489,11 @@ window.calcPRVsteam = function() {
     const rd = $('ps_rd').value;
 
     const P1 = Ps*(1+op) + _siteAtm(14.7);   // 6.2: site atmospheric pressure
+    // 6.5.1: the steam equation is for critical flow (API 520 Part I). Above the critical flow pressure it gives too small a valve, so it refuses there; a
+    // balanced bellows valve has its Kb. k = 1.135 saturated, 1.3 superheated.
+    const P2 = Pb_g + _siteAtm(14.7), kSt = stype==='sat' ? 1.135 : 1.3, Pcf = P1*critPressureRatio(kSt);
+    if (!(P2 < P1)) { showErrors('ps_res', [`Back pressure (${_prvP(P2)}) must be less than relieving pressure (${_prvP(P1)})`]); return; }
+    if (vtype!=='balanced' && P2 > Pcf) { showErrors('ps_res', [`Back pressure (${_prvP(P2)}) is above the critical flow pressure of steam (${_prvP(Pcf)}). This equation is for critical flow and would give too small a valve: size it on the tab Gas / Vapor with molecular weight 18.02 and k = ${kSt}.`]); return; }
     const Kd = 0.975;
     const Kc = rd==='no'?1.0 : rd==='yes_cert'?0.95 : 0.9;
     const Kb = vtype==='balanced' ? prvKbBellows(Pb_g, Ps) : 1.0; // API 520: bellows only
@@ -10508,7 +10517,8 @@ window.calcPRVsteam = function() {
       <div class="rrow"><span class="rl">Kc</span><span class="rv">${Kc}</span></div>
       <hr style="border-color:rgba(240,136,62,.15);margin:8px 0">
       <div class="rrow"><span class="rl">Required Area A</span><span class="rv">${_prvA(A_in2,4)}</span></div>
-      <div class="rrow"><span class="rl">Selected API 526 Orifice</span><span class="rv" style="color:var(--accent);font-size:18px">${orifice.id} (${_prvA(orifice.area_in2)})</span></div>
+      <div class="rrow"><span class="rl">Selected API 526 Orifice</span><span class="rv" style="color:${_prvTooBig(A_in2)?'var(--red)':'var(--accent)'};font-size:18px">${orifice.id} (${_prvA(orifice.area_in2)})</span></div>${_prvTooBig(A_in2)?`
+      <div class="val-error">${PRV_TOO_BIG}</div>`:''}
     </div>
     <div class="export-bar"><button class="btn-export" onclick="prvExportPDF('steam')">&#128424; Print Report</button></div>`;
 
@@ -10586,7 +10596,8 @@ window.calcPRVliquid = function() {
       <div class="rrow"><span class="rl">Kv (viscosity, iterated)</span><span class="rv">${fmt(Kv,4)}</span></div>
       <hr style="border-color:rgba(240,136,62,.15);margin:8px 0">
       <div class="rrow"><span class="rl">Required Area A</span><span class="rv">${_prvA(A_prelim,4)}</span></div>
-      <div class="rrow"><span class="rl">Selected API 526 Orifice</span><span class="rv" style="color:var(--accent);font-size:18px">${orifice.id} (${_prvA(orifice.area_in2)})</span></div>
+      <div class="rrow"><span class="rl">Selected API 526 Orifice</span><span class="rv" style="color:${_prvTooBig(A_prelim)?'var(--red)':'var(--accent)'};font-size:18px">${orifice.id} (${_prvA(orifice.area_in2)})</span></div>${_prvTooBig(A_prelim)?`
+      <div class="val-error">${PRV_TOO_BIG}</div>`:''}
     </div>
     <div class="export-bar"><button class="btn-export" onclick="prvExportPDF('liquid')">&#128424; Print Report</button></div>`;
 
@@ -10666,7 +10677,7 @@ window.prvExportPDF = function(type) {
             ${pair('Kd', r.Kd)}${pair('Kb', fmt(r.Kb,3))}${pair('Kc', r.Kc)}
             <h2>Result</h2>
             ${pair('Required Orifice Area', _prvA(r.A_in2,4))}
-            ${pair('Selected API 526 Orifice', r.orifice.id+' ('+_prvA(r.orifice.area_in2)+')')}`;
+            ${pair('Selected API 526 Orifice', r.orifice.id+' ('+_prvA(r.orifice.area_in2)+')')}${_prvTooBig(r.A_in2)?pair('⚠ Warning', PRV_TOO_BIG):''}`;
     } else if (type==='steam') {
         content += `
             ${pair('Set Pressure', _prvP(r.Ps,true))}
@@ -10678,7 +10689,7 @@ window.prvExportPDF = function(type) {
             ${pair('KSH', fmt(r.KSH,4))}${pair('KN', fmt(r.KN,4))}
             <h2>Result</h2>
             ${pair('Required Orifice Area', _prvA(r.A_in2,4))}
-            ${pair('Selected API 526 Orifice', r.orifice.id+' ('+_prvA(r.orifice.area_in2)+')')}`;
+            ${pair('Selected API 526 Orifice', r.orifice.id+' ('+_prvA(r.orifice.area_in2)+')')}${_prvTooBig(r.A_in2)?pair('⚠ Warning', PRV_TOO_BIG):''}`;
     } else {
         content += `
             ${pair('Set Pressure', _prvP(r.Ps,true))}
@@ -10690,7 +10701,7 @@ window.prvExportPDF = function(type) {
             ${pair('Kd', r.Kd)}${pair('Kw', fmt(r.Kw,3))}${pair('Kc', r.Kc)}${pair('Kv', fmt(r.Kv,4))}${r.cert==='yes'?'':pair('Kp (≈ API 520 Fig. 37)', fmt(r.Kp,3))}
             <h2>Result</h2>
             ${pair('Required Orifice Area', _prvA(r.A_prelim,4))}
-            ${pair('Selected API 526 Orifice', r.orifice.id+' ('+_prvA(r.orifice.area_in2)+')')}`;
+            ${pair('Selected API 526 Orifice', r.orifice.id+' ('+_prvA(r.orifice.area_in2)+')')}${_prvTooBig(r.A_prelim)?pair('⚠ Warning', PRV_TOO_BIG):''}`;
     }
     content += `<p style="margin-top:20px;font-size:11px;color:#888">Calculated per API Standard 520 Part I (8th Edition). Always verify with a qualified pressure relief engineer. Kb values shown are estimates — obtain actual values from valve manufacturer.</p>`;
     exportReport('PRV Sizing — API 520 Part I', content);
@@ -13842,6 +13853,15 @@ window.calcVDrop=function(){
 // so write &amp; for a literal ampersand. Scope: engineering, usability and
 // platform changes only; aim for 3-10 items per release.
 const RELEASE_NOTES = [
+    { ver:'v6.5.1', date:'2026-12-27', title:'Safety corrections: flare at ground level, relief valves, flare line',
+      note:'Four results that could be unsafe are corrected. If you used one of these pages for a job, please work that case out again.',
+      items:[
+        ['fix', 'Flare Simulation: burner or pit at ground level', 'A height of 0 was worked out as 30 m (98 ft), so the distances on the ground were much too short. For 10 MMSCFD and a burner at ground level the page said that no radiation level reaches the ground; right are 118 ft for 500 and 39 ft for 3,000 BTU/hr/ft². Heights above 0 were right.'],
+        ['fix', 'PRV / Relief Sizing: largest orifice', 'Steam and liquid: a valve that needs more than the largest standard orifice (T, 26 in²) was shown as T without a warning. The printed report left the warning out for gas too. Page and printed report now say it for gas, steam and liquid.'],
+        ['fix', 'PRV / Relief Sizing: back pressure', 'The steam tab did not look at the back pressure. Its equation is for critical flow: with a back pressure above about 58 % of the relieving pressure (55 % for superheated steam) it gives too small a valve. The page now refuses and says how to size it. A back pressure at or above the relieving pressure is refused for every valve.'],
+        ['fix', 'Pipe Service Life: import from the simulator', 'The flare line got the pressure of the separator instead of the pressure behind the gas valve. With the opening values that is 15 instead of 150 psig, and the gas runs at 340 instead of 61 ft/s, above the erosional velocity. Import again and look at the flare line.'],
+        ['ux', 'Version', 'The App Store version is 6.5.1.'],
+      ] },
     { ver:'v6.5', date:'2026-12-26', title:'Nodal Analysis, gas lift, deliverability, Well Dynamics and Build-up on one screen',
       note:'Six more modules have the new page: small tabs instead of long scrolling, one row of tools, help for every tab, and in most of them the values you change most in one line on top. Your inputs, results and saved files are the same; the corrected places are listed below. Two of them concern reports you may have sent: wide tables that were cut, and the Build-up report of an older test.',
       items:[
@@ -64235,8 +64255,11 @@ _registerPanel(6, {
         for (var i = 0; i < map.length; i++) {
             var idx = map[i][0], sg = map[i][1], out = map[i][2];
             if (!sg) continue;
-            setV('wts_pl_seg' + idx + '_pseg', out ? sg.Pout : sg.P0, 0);
-            setV('wts_pl_seg' + idx + '_tseg', out ? sg.Tout : sg.T0, 0);
+            // the gas segment of the simulator ends at the gas valve PCV-101; the flare line behind it has its own pressure (flow.flareLine), close to that of
+            // the tip: with the separator pressure its gas was about six times too slow (6.5.1)
+            var FL = idx === 5 && lc.flow && lc.flow.flareLine && isFinite(lc.flow.flareLine.Pin_psig) ? lc.flow.flareLine : null;
+            setV('wts_pl_seg' + idx + '_pseg', FL ? FL.Pin_psig : out ? sg.Pout : sg.P0, FL ? 1 : 0);
+            setV('wts_pl_seg' + idx + '_tseg', FL && isFinite(FL.T) ? FL.T : out ? sg.Tout : sg.T0, 0);
             // Only carry pipe size across for rigid segments whose NPS/SCH exist here.
             if (idx >= 2) {
                 var npsEl = _$('wts_pl_seg' + idx + '_nps'), schEl = _$('wts_pl_seg' + idx + '_sch');
@@ -137427,7 +137450,7 @@ return o;
 function N(p, w) { return { pattern: p, why: w || 'label and default on the page' }; }
 return { guides: {
 
-flare: Q('flare', '793614a3', 'radiation, exclusion zone, noise', 'API Standard 521', 'flareghg dispersion', {
+flare: Q('flare', '6a71e9cb', 'radiation, exclusion zone, noise', 'API Standard 521', 'flareghg dispersion', {
 notDocumented: [N('^fl_(t1|t2|he|hp|np|ns|mw|eff|nhv|F|V|tau|clbl|ambN)$|^fl_bg', 'tabs, drawing settings, or label and default on the page')],
 purpose: 'Flame length, radiation distances and noise around a flare or burner.',
 what: ['API 521 point-source method. Inputs stay in MMSCFD, BTU/SCF, m, m/s, Celsius.'],
@@ -137436,7 +137459,7 @@ steps: [P('Flare Simulation'), 'Enter **Gas Flow Rate** ①, the gas, **Stack Ti
 { t: 'Set wind and radiation; select **Calculate & Render** for the tables; the drawings follow at once.', shot: 'res' },
 'Switch **3D View** / **2D Elevation** ②; in 2D pick **Elevation (Side)** or **Plan (Bird’s Eye)**. Ctrl + scroll zooms.',
 'Optional: **+ Add** a level; **Import Drawing** for a site plan.'],
-inputs: L(['Gas Flow Rate|fl_flow|10 (MMSCFD)', 'Stack Tip Height|fl_H|30 m', 'Tip Diameter|fl_D|0.5 m', 'Wind Speed|fl_W|5 m/s',
+inputs: L(['Gas Flow Rate|fl_flow|10 (MMSCFD)', 'Stack Tip Height|fl_H|30 m|0 = at ground level.', 'Tip Diameter|fl_D|0.5 m', 'Wind Speed|fl_W|5 m/s',
 'Wind From|fl_Wd|0|Degrees.', 'Ambient Temp|fl_Ta|25 (°C)', 'Radiation level|fl_cl|15.77 kW/m²',
 'Noise Adj.|fl_eta|0 (dB)|Plus for steam assist, minus if enclosed.']),
 outputs: O(['API 521 Radiation Analysis Results|**Heat Release**, **Flame Length**, **Flame Tilt Angle**; each level’s radius from the flame centre and reach at grade.',
@@ -137846,7 +137869,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
     "proving": "res-d 509 420 7b8d3ae6,view-d 1280 800 042b2d0e,view-p 780 1688 4cab3562",
     "prv": "inlet-d 479 306 3da127b5,load-d 509 213 19329601,res-d 479 352 bd36792b,view-d 1280 800 782dc4e0,view-p 780 1688 094390d9",
     "pumpsz": "view-d 1280 800 b4f6be9f,view-p 780 1688 655e7dca",
-    "releasenotes": "view-d 1280 800 01d834da,view-p 780 1688 ef66bee9",
+    "releasenotes": "view-d 1280 800 0298a482,view-p 780 1688 45a273df",
     "scale": "card-d 509 157 91349167,card-p 764 448 38e250e2,view-d 1280 800 6a64b362,view-p 780 1688 5ccf19ad",
     "scenarios": "fs-1-cushion-d 1012 558 32d47ff8,fs-1-rigup-d 261 636 8ef1c86b,fs-3-rigup-d 261 594 54692797",
     "schematic": "rec-d 1014 566 b4bbe377,sheet-d 704 580 4c1955a3,tally-d 1014 433 d1ad4bc1,true-d 706 587 8b0cada4,view-d 1280 800 e31a5154",
@@ -137870,7 +137893,7 @@ callouts: [{ sel: '#hist_demo_btn', n: 1 }, { sel: '#hist_root [data-seg="Time r
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 233;
-  M.bytes = 9061198;   // total size of the image files (the offline download label)
+  M.bytes = 9052454;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -138534,7 +138557,7 @@ refs: [{ std: 'API 520 Part I', note: 'critical gas flow' }],
 related: ['sep', 'tank', 'esdhi'],
 shots: [Sh('view', 'both', 'Liquid Line / RO inputs', '', ['#wts_ll_sep_p~1']), Sh('res', 'desktop', 'Results', RES, ['#wts_ll_results table~2'], T('#wts_ll_results table'))]
 }),
-pipelife: Gd('pipelife', 'e7695eb7', 'wts_pl_', {
+pipelife: Gd('pipelife', '84054a00', 'wts_pl_', {
 keywords: ['erosion', 'sand'],
 notDocumented: ['import~step 2', '^wts_pl_seg\\d_~segment table cells: the Pipe Segments row'],
 purpose: 'Sand-erosion rate and remaining service life of each pipe segment from the wellhead to the flare.',

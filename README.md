@@ -7,7 +7,7 @@ packaged as a free iOS app, **H2Oil Well Testing**.
 
 - **Web app:** <https://welltest.h2oil.co.uk>, or open `well-testing-app.html` from this repository
 - **iOS app:** free, with no in-app purchases, no account and no analytics (see [ios-app/README.md](ios-app/README.md))
-- **Current release:** v6.5 (2026-12-26); the version under the logo and on the in-app Release Notes page is always the current one
+- **Current release:** v6.5.1 (2026-12-27); the version under the logo and on the in-app Release Notes page is always the current one
 - **Contact:** software@h2oil.co.uk
 
 ---
@@ -648,6 +648,7 @@ and Quick Report capture; no host edits are needed. Test it with
 
 | Version | Date | Highlights |
 |---|---|---|
+| v6.5.1 | 2026-12-27 | Safety corrections: a flare at ground level was worked out 30 m high, relief valves larger than the largest standard orifice and the back pressure of steam valves are said, the flare line takes the pressure behind the gas valve from the simulator |
 | v6.5 | 2026-12-26 | Nodal Analysis, Gas Lift, Gas Deliverability, Oil Well IPR, Well Dynamics and Build-up Surveillance on one screen each: small tabs, the driving values on top, values taken from and sent to other modules with now and new and Undo, help for every tab; wide tables fit the paper; charts with round axes |
 | v6.4 | 2026-12-26 | Well Test Simulator, Well Schematic Builder and PRiSM (pressure tests, rate data, DFIT) on one screen each: small tabs, the driving values in one line on top, one row of tools, help for every tab; CAD model and live P&ID are the standard pictures of the simulator |
 | v6.3 | 2026-12-25 | New page frame on every page: one line at the top, a left menu that hides, the unit in a field as a button, dashboard as one list, help beside the page at the step in use, new help texts; CAD model and live P&ID of the simulator as a preview |
