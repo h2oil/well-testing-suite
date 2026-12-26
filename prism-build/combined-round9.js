@@ -7480,9 +7480,70 @@ G.WTS_simRig = {
                 if (id && id.indexOf(P) === 0) G.calcOrificeSelect();
             });
         }
+        var F = G.WTS_pageKit && root ? G.WTS_pageKit.mount('orifice', root, FORM) : null;
+        if (F && G.WTS_perfkit) { _wide(F); G.WTS_perfkit.live(_byId('op_res'), function () { if (_wide(F)) F.after(); }); }
         G.calcOrificeSelect();
     }
     G.renderOrificeSelect = renderOrificeSelect;
+
+    // ── the form of the page (6.6: WTS_pageKit, docs/UI-PLAN.md 5.6) ──
+    function _last(route) { var s = G.WTS_state && G.WTS_state[route]; return s && s.ok ? s : null; }
+    function _plate() { var s = _last('orifice'); return s && s.d ? s : null; }
+    function _noPlate() { return _plate() ? '' : 'No plate selected yet'; }
+    // a plate of the table goes to the AGA-3 page: the box there shows the plate of now and the new one, and asks
+    function _toAga3(d) {
+        if (typeof G.WTS_nav !== 'function' || !G.WTS_ui) return; G.WTS_nav('aga3'); var e = _byId('a_oD'), U = G.WTS_units; if (!e) return;
+        var say = function (v) { var x = U && U.format ? U.format(+v, 'lengthSmall') : { value: +v, label: 'in' }; return _fmt(x.value, 3) + ' ' + (x.label || 'in'); }, now = _canon(function () { return e.value; });
+        G.WTS_ui.take({ title: 'From ' + TITLE, from: TITLE, rows: [{ id: 'a_oD', label: 'Orifice diameter', now: now === '' ? '' : say(now), next: say(d), value: d }] });
+    }
+    // all columns over the whole width with the chart below where there is room for it, else five of them beside the chart; "All 7 columns" is the user's choice
+    function _wide(F) {
+        var U = G.WTS_ui, w = F.out && F.out.clientWidth, side = w && F.inn.getBoundingClientRect().bottom > F.out.getBoundingClientRect().top, on = !!(w >= 700 && side && U && U.room() >= 690); if (!w || F.__own || F.__auto === on) return false; F.__auto = on; F.all['Plate-Change'] = on; return true;
+    }
+    // the plate table: behind each row a small button that offers this plate to the AGA-3 page (not in the report)
+    function _plateTable(F) {
+        var tb = F.root.querySelector('#op_res table.dtable'), r = _plate(); if (!tb || !r) return;
+        var box = tb.closest('.rbox'), all = box.querySelector('.pgk-col'), wide = !!F.all['Plate-Change'], ch = F.root.querySelector('#op_res .chart-wrap');
+        box.style.flex = wide ? '1 1 calc(100% - 8px)' : '1 1 372px'; if (ch) { ch.style.flex = wide ? '1 1 calc(100% - 8px)' : '1 1 240px'; ch.style.margin = '0 4px 8px'; }
+        if (all && !all.__op) { all.__op = true; all.addEventListener('click', function () { F.__own = true; F.after(); }); }
+        if (tb.querySelector('.op-go')) return;
+        [].forEach.call(tb.rows, function (tr, i) {
+            [].forEach.call(tr.cells, function (x) { x.style.paddingLeft = x.style.paddingRight = '5px'; }); if (!i) return; var c = tr.cells[1], d = parseFloat(c.textContent), b = document.createElement('button'); tr.cells[0].style.whiteSpace = c.style.whiteSpace = 'nowrap'; c.style.fontVariantNumeric = 'tabular-nums'; c.style.paddingTop = c.style.paddingBottom = '1px';
+            b.type = 'button'; b.className = 'wts-b pgk-col rp-skip op-go'; b.textContent = 'Use →'; b.title = 'Use the ' + _boreTxt(d) + ' plate on the AGA-3 page'; b.setAttribute('aria-label', b.title); b.setAttribute('data-rp-nosnap', ''); b.style.marginLeft = '6px';
+            b.addEventListener('click', function () { _toAga3(d); }); c.appendChild(b);
+        });
+    }
+    var RUN = { a_pD: '#op_D', a_Ps: '#op_P', a_Tf: '#op_T', a_SG: '#op_SG', a_sgb: '#op_sgb', a_CO2: '#op_CO2', a_H2S: '#op_H2S', a_N2: '#op_N2', a_Tb: '#op_Tb', a_Pb: '#op_Pb' };
+    var FORM = {
+        res: ['op_res'], now: 'Orifice bore', out: '440px',
+        left: [{ head: 'Target and run', cols: 2, ids: ['op_q', 'op_D', 'op_P', 'op_T'] }, { head: 'DP transmitter', cols: 2, ids: ['op_urv', 'op_des', 'op_lo', 'op_hi'] }, { head: 'Gas', cols: 2, ids: ['op_SG', 'op_CO2', 'op_H2S', 'op_N2'] },
+            { fold: 'Site and base', key: 'base', cols: 2, ids: ['op_patm', 'op_sgb', 'op_Tb', 'op_Pb'] }],
+        short: { op_D: 'Meter run ID', op_P: 'Static pressure', op_urv: 'Range, 0 to', op_des: 'Design DP (% of range)', op_SG: 'Gas gravity (air = 1)', op_patm: 'Local atmospheric pressure', op_Pb: 'Base pressure' },
+        right: { '*': ['Selected Plate', 'Exact Bore', 'Plate-Change', { box: '.chart-wrap' }] }, tables: [{ box: 'Plate-Change', cols: [0, 1, 4, 5, 6] }],
+        rules: {
+            op_q: ['Target gas rate', 0, Infinity, '', { above: true }], op_D: ['Meter run ID', 0, 48, 'in', { above: true }], op_T: ['Flowing temperature', -459.67, Infinity, '', { above: true }], op_patm: ['Atmospheric pressure', 4, 16, '', { blank: true }],
+            op_SG: ['Gas gravity', 0.5, 1.8], op_CO2: ['CO2', 0, 100, '%'], op_N2: ['N2', 0, 100, '%'], op_H2S: ['H2S', 0, 100, '%'], op_urv: ['Transmitter range', 0, Infinity, '', { above: true }], op_lo: ['Low limit', 0, 100, '% of range', { above: true }],
+            op_hi: ['High limit', 0, 100, '% of range', { above: true }], op_des: ['Design differential', 0, 100, '% of range', { above: true }], op_Tb: ['Base temperature', -459.67, Infinity, '', { above: true }], op_Pb: ['Base pressure', 0, Infinity, '', { above: true }]
+        },
+        bar: {
+            take: {
+                aga3: { label: 'AGA-3 Gas Metering', hint: 'run, gas, rate', why: 'Nothing entered there yet',
+                    get: function () { var f = G.WTS_pageKit.saved('aga3'), s = _last('aga3'); return f.a_pD == null ? null : Object.assign({}, f, { q: s ? s.gas_mscfd : null }); },
+                    map: { op_q: 'q', op_D: 'a_pD', op_P: 'a_Ps', op_T: 'a_Tf', op_SG: 'a_SG', op_sgb: 'a_sgb', op_CO2: 'a_CO2', op_N2: 'a_N2', op_H2S: 'a_H2S', op_patm: 'a_Patm', op_Tb: 'a_Tb', op_Pb: 'a_Pb' } },
+                oilgas: { label: 'Oil & Gas Rate', hint: 'run, gas, rate', why: 'Nothing entered there yet',
+                    get: function () { var f = G.WTS_pageKit.saved('oilgas'), s = _last('oilgas'); return f.og_run == null ? null : Object.assign({}, f, { q: s ? s.gas_mscfd : null }); },
+                    map: { op_q: 'q', op_D: 'og_run', op_P: 'og_sp', op_T: 'og_gt', op_SG: 'og_gg' } },
+                sheet: { op_q: 'gasM', op_P: 'psep', op_T: 'tsep' }, sim: { op_q: 'gasM', op_P: 'psep', op_SG: 'sg' }
+            },
+            send: [
+                { to: 'aga3', label: 'AGA-3 Gas Metering', hint: 'this plate', why: _noPlate, map: { a_oD: function () { return (_plate() || {}).d; } } },
+                { to: 'aga3', label: 'AGA-3 Gas Metering', hint: 'plate, run, gas', why: _noPlate, map: Object.assign({ a_oD: function () { return (_plate() || {}).d; } }, RUN) },
+                { to: 'oilgas', label: 'Oil & Gas Rate', hint: 'this plate', why: _noPlate, map: { og_plate: function () { return (_plate() || {}).d; } } }
+            ],
+            more: function () { var t = _byId('op_res') && _byId('op_res').querySelector('table.dtable'); return [{ label: 'Copy the plate table', why: t ? null : 'No result yet', run: function () { var c = t.cloneNode(true); [].forEach.call(c.querySelectorAll('.op-go'), function (b) { b.remove(); }); G.WTS_pageKit.copyTable(c, 'The plate table is on the clipboard'); } }]; }
+        },
+        after: _plateTable
+    };
 
     function _readInputs() {
         return {
@@ -7569,7 +7630,8 @@ G.WTS_simRig = {
         ds.push({ label: _fmt(r.hi, 0) + ' % limit', color: '#8b949e', data: [{ x: 0, y: r.hi }, { x: xm, y: r.hi }], points: false, dash: [6, 4], width: 1 });
         ds.push({ label: 'Target rate', color: '#d2a8ff', data: [{ x: _dv(r.q, 'gasRateSmall'), y: 0 }, { x: _dv(r.q, 'gasRateSmall'), y: 100 }], points: false, dash: [3, 3], width: 1 });
         try {
-            drawLineChart(cv, ds, { xLabel: 'Gas rate (' + _lab('gasRateSmall', 'MSCFD') + ')', yLabel: 'DP (% of range)', xMin: 0, yMin: 0, yMax: 100, xDec: 0, yDec: 0 });
+            var opt = { xLabel: 'Gas rate (' + _lab('gasRateSmall', 'MSCFD') + ')', yLabel: 'DP (% of range)', xMin: 0, yMin: 0, yMax: 100, xDec: 0, yDec: 0 }, draw = function (c) { drawLineChart(c, ds, opt); };
+            if (G.WTS_pageKit && G.WTS_pageKit.chart) G.WTS_pageKit.chart(cv, draw); else draw(cv);
         } catch (e) { /* chart is cosmetic */ }
     }
 
