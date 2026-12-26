@@ -110,7 +110,7 @@ async function compare() {
     const all = []; Object.keys(A).concat(Object.keys(B)).filter((k, i, a) => a.indexOf(k) === i).forEach((k) => diff(A[k], B[k], k, all));
     let left = sizes(all, anySize); if (left.length < all.length) { sizeOnly[route] = 1; left = left.filter((d) => d.at !== 'run.shown'); }      // `shown` is the hash of the embedded text with the size of the charts in it
 
-    left.forEach((d) => { const k = ALLOWED.findIndex((x) => x.at && (x.route === '*' || x.route === route) && x.at.test(d.at) && (!x.text || (x.text.test(String(d.old)) && x.text.test(String(d.new))))); if (k >= 0) { used.add(k); return; } bad.push(Object.assign({ route, sys, step }, d)); });
+    left.forEach((d) => { const k = ALLOWED.findIndex((x) => x.at && (x.route === '*' || x.route === route) && x.at.test(d.at) && (!x.step || x.step.test(step)) && (!x.text || (x.text.test(String(d.old)) && x.text.test(String(d.new))))); if (k >= 0) { used.add(k); return; } bad.push(Object.assign({ route, sys, step }, d)); });
     if (flag('--verbose')) console.log('   ' + route + ' ' + sys + ' ' + step + (left.length ? '  ' + left.length + ' differences' : ''));
   };
   try {

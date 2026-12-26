@@ -2,7 +2,7 @@
 // One line each: { route: 'x' | '*', at: RegExp on "part path" of the difference, reason, section }. An entry without reason or section fails the run.
 // One marked block per route (7.4): a lane changes only the blocks of its own routes.
 'use strict';
-// `text` (a RegExp, optional) must fit the old and the new text of the difference.
+// `text` (a RegExp, optional) must fit the old and the new text of the difference, `step` (a RegExp, optional) the state it was found in.
 // A part that only the new file has: { added: its first line, until: the first line after it } in place of `at`.
 // The old page is that of release 6.4 (807ed40). The entries of 6.4 against 6.3 stand in the history of this file (tag of the commit 807ed40).
 module.exports = [
@@ -14,6 +14,14 @@ module.exports = [
   { route: 'wellperf', at: /^exports\.report\.(inputs|results): Surface and solve(\.length|\.\d+)?$/, text: /^(undefined|\d+|note \| [✓⚠ℹ] .*)$/, reason: 'the sentence of a design is a result and stands with the results', section: '4.4' },
   { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.wellperf\./, reason: 'the page stored for the Quick Report is the same report: the inputs of the whole well', section: '4.4' },
   { route: 'wellperf', at: /^exports\.report\.order of the results(\.length|\.\d+)$/, text: /^(undefined|\d+|results: (Surface and solve|Temperature))$/, reason: 'the two headings above stand after the others', section: '4.4' },
+  { route: 'wellperf', at: /^exports\.report\.(inputs|results): Annul(us pressure limits \(screening\)|us limits at surface — screening — not a design certification)$/, reason: 'the annulus limits are part of the report from the first value on; 6.4 printed the empty table and the note without a limit', section: '4.4' },
+  { route: 'wellperf', at: /^exports\.report\.(charts\.)?results: Studies — envelope, forecast, tornado, matrix and cases$/, reason: 'nobody ran a study here: 6.4 printed the empty plot', section: '4.4' },
+  { route: 'wellperf', step: /^open$/, at: /^exports\.report\.(charts\.)?results: (System — inflow and outflow|Traverse|Inflow performance)$/, reason: 'a page without a well: 6.4 printed three empty plots', section: '4.4' },
+  { route: 'wellperf', at: /^state\.f\.wp_tq$/, text: /^(6000)?$/, reason: 'an example is a well of its own: the target rate typed for the well before goes, Undo brings it back', section: '4.4' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_page_wellperf\.f\.wp_tq$/, text: /^(6000)?$/, reason: 'the same field in the saved file', section: '4.4' },
+  { route: 'wellperf', at: /^state\.f\.wpv_mx[123]$/, text: /^(wc|pr|bean|wgr)?$/, reason: 'the matrix offers what the well has: water-gas ratio in place of water cut for gas, nothing for an injector', section: '4.4' },
+  { route: 'wellperf', step: /^injector$/, at: /^state\.f\.wplt_(wfr|gfr|alq)v$/, text: /^([\d. ]*)$/, reason: 'the lists of the lift-curve table are suggested again for the well of an example; an injector has no water, gas or lift axis', section: '4.4' },
+  { route: 'wellperf', step: /^file opened$/, at: /^exports\.(tables@\d+$|report\.((charts\.)?results: VLP tuning|results: (Results|Studies and tuning|Case summary)(\.|$)|inputs: Correlations and numerics\.\d|order of the results\.\d))/, reason: 'a file opened from another page: 6.4 kept the sensitivity, the bean schedule and the tuning of the session before in the report (opened on the page itself they went); a result goes with its well', section: '4.4' },
   // ── end wellperf ──
   // ── gaslift, gasdeliv, oilipr (lane C2) ──
   // every number, label and unit of the report, the CSV and JSON tables and the project file is equal; only the size of the plot and the page as it is read differ

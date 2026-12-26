@@ -143,4 +143,15 @@ module.exports = [
       assert.strictEqual(bad.join('; '), '');
     },
   },
+  {
+    name: 'WR11 results go with their well: a new project, a file or another well opened from another page leaves no comparison and no tornado of the well before',
+    wp: WP, opts: false,
+    async run(_a, assert, ctx) {
+      for (const ev of ['wts:project-new', 'wts:project-loaded']) {
+        const A = start(ctx, 'oil'); P(A).open(6, 'match'); await main(A); P(A).open(8, 'torn'); await main(A); assert.ok(P(A).state().match); assert.match(titles(A), /Studies — envelope/);
+        A.hook.nav('aga3'); A.flush(60); A.win.document.dispatchEvent(new A.win.CustomEvent(ev, { detail: { loaded: [] } })); A.hook.nav('wellperf'); A.flush(100);
+        assert.ok(!P(A).state().match, ev); assert.strictEqual(txt(A.el('wp_matchres')), '', ev); assert.ok(!/Studies — envelope/.test(titles(A)), ev);
+      }
+    },
+  },
 ];

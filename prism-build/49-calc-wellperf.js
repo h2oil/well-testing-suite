@@ -526,7 +526,7 @@
         // the second line of a tile is there whole
         '#wp_root :is(.wp-kpi:not(.wts-a),.wp-cmpc,.wpb-rc) :is(.kpi-l,.kpi-s,.kpi-v,.k,.s,.v){white-space:normal;overflow:visible;overflow-wrap:anywhere}#wp_root #wp_senstbl .dtable:not(.wp-heat) td:last-child{white-space:normal;min-width:150px;line-height:15px}' +
         '#wp_root #wpb_scres .wpb-sc td:first-child{white-space:normal;min-width:120px;line-height:15px}#wp_root #wpb_scres .wpb-sc :is(td,th){padding:4px 4px}#wp_root #wpb_scres .wpb-sc th{font-size:11px}' +
-        '#wp_root #wp_tbl_tests :is(td,th){padding:2px 3px}#wp_root #wp_tbl_tests input{min-width:50px}' +
+        '#wp_root #wp_tbl_tests :is(td,th){padding:2px 3px}#wp_root #wp_tbl_tests input{min-width:50px}#wp_root #wp_tbl_tests td:nth-child(2) input{min-width:88px}@media (pointer:coarse){#wp_root #wp_tbl_tests td:nth-child(2) input{min-width:112px}}' +
         '#wp_root #wp_matchres [data-mp=rank] .dtable:not(.wp-qc) td:nth-child(2){white-space:normal;min-width:130px;line-height:15px}#wp_root #wp_matchres .wp-bar{min-width:44px}' +
         '#wp_root #wp_tbl_corrSections :is(table,thead,tbody){display:block}#wp_root #wp_tbl_corrSections tr{display:grid;grid-template-columns:72px 66px 66px minmax(0,1fr) 30px;align-items:center;column-gap:2px;border-bottom:1px solid var(--border);padding:2px 0}#wp_root #wp_tbl_corrSections :is(td,th){border:0;padding:1px 2px;width:auto}#wp_root #wp_tbl_corrSections th:nth-last-child(2){display:none}#wp_root #wp_tbl_corrSections td.wp-seccov{grid-column:1/-1;grid-row:2;min-width:0;text-align:left;padding:0 4px 3px}#wp_root #wp_tbl_corrSections :is(input,select){width:100%!important;min-width:0!important}' +
         // a row of switches that is longer than its box slides in it
@@ -557,6 +557,7 @@
         '#wp_strip .wp-chip,#wp_strip .wp-i,#wp_strip .wp-hint{display:none}' +
         // view by view
         '#wp_root .wp-loss{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--text2);margin-top:4px}#wp_root .wp-loss:empty{display:none}#wp_root .wp-loss-b{flex:1 1 0;display:flex;height:18px;border-radius:4px;overflow:hidden;min-width:0}#wp_root .wp-loss-b i{min-width:2px;overflow:hidden;font-style:normal;position:relative}#wp_root .wp-loss-b em{display:block;padding:0 6px;font-style:normal;font-size:11px;line-height:18px;font-weight:600;color:#0d1117;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+        '#wp_root .wp-out .wp-card:has(>#wp_design:empty){height:0;margin:0;overflow:hidden}#wp_root .wp-drawer-b .dtable th:not(:first-child){text-align:right}' +      // no heading over nothing; the head of a column of numbers over the numbers
         '#wp_root .wp-drawer-b{display:block;padding:0}#wp_root .wp-drawer-b>*{margin-bottom:10px;break-inside:avoid}#wp_root .wp-tw .dtable :is(td,th){padding:4px 7px;font-size:12px}' +
         '#wp_root .rrow{padding:3px 0;font-size:12.5px;min-height:0}#wp_root #wp_verd .wp-v.fail{order:-2}#wp_root #wp_verd .wp-v.warn{order:-1}#wp_root #wp_verd{display:flex;flex-direction:column}#wp_root #wp_verd .rbox-title{order:-3}' +
         '#wp_root .wp-studies{background:none;border:0;padding:0;margin:0}#wp_root .wp-empty{padding:26px 10px;color:var(--text2);font-size:12.5px;text-align:center}#wp_root .wp-empty[hidden]{display:none}#wp_root .wp-heat{margin:6px 0;padding:6px 10px}' +
@@ -5101,16 +5102,17 @@
         // (hooks.after) solves the new model with its restored controls. So a host event only clears the study results here: solving
         // now would read the previous well's controls (a wrong, wasted solve). Any other dispatch re-reads the model and solves when it
         // differs from the last solve.
+        // the results of studies, designs and comparisons go with their well
+        var _dropStudies = function () { ['design', 'designAt', 'gl', 'exKey', 'sens', 'beans', 'match', 'tune', 'tunePrev', 'untuned'].forEach(function (k) { ST[k] = null; }); ST.prov = {}; };
         var again = function (e) {
             // the draft station stays with its well through a switch, a new name or a copy; a project open or a removed well drops it (6.1)
             var dl = e && e.type === 'wts:well-changed' && e.detail && Array.isArray(e.detail.list) ? e.detail.list : null;
             var sw = e && e.type === 'wts:project-loaded' && e.detail && e.detail.source === 'well';      // the first half of a well switch
             if (!sw && (!dl || (ST.svDraft && !dl.some(function (w) { return w && String(w.id) === ST.svDraft.well; })))) ST.svDraft = null;
-            if (!_byId('wp_root')) return;
-            _ext('reset');
             if (ST.job && ST.job.cancel) ST.job.cancel();      // a running calculation never lands in another well
-            ST.design = null; ST.designAt = null; ST.gl = null; ST.exKey = null; ['wp_design', 'wp_designmsg', 'wp_tubres'].forEach(function (id) { var x = _byId(id); if (x) x.innerHTML = ''; });
-            ST.sens = null; ST.beans = null; ST.match = null; ST.prov = {}; ST.tune = null; ST.tunePrev = null; ST.untuned = null; var mr = _byId('wp_matchres'); if (mr) mr.innerHTML = ''; var tr0 = _byId('wp_tuneres'); if (tr0) tr0.innerHTML = '';
+            _ext('reset'); if (!_byId('wp_root')) { _dropStudies(); return; }      // 6.5: from another page too, because the page draws what it still holds when it opens again
+            _dropStudies(); ['wp_design', 'wp_designmsg', 'wp_tubres'].forEach(function (id) { var x = _byId(id); if (x) x.innerHTML = ''; });
+            var mr = _byId('wp_matchres'); if (mr) mr.innerHTML = ''; var tr0 = _byId('wp_tuneres'); if (tr0) tr0.innerHTML = '';
             var b1 = _byId('wp_senstbl'); if (b1) b1.innerHTML = ''; var b2 = _byId('wp_beans'); if (b2) b2.innerHTML = '';
             var d = e && e.detail, hostRerenders = !!(d && (Array.isArray(d.loaded) || Array.isArray(d.list)) && typeof G.WTS_rerender === 'function');
             if (hostRerenders) return;
@@ -5121,7 +5123,7 @@
         };
         document.addEventListener('wts:well-changed', again);
         document.addEventListener('wts:project-loaded', again);
-        document.addEventListener('wts:project-new', function () { ST.svDraft = null; });
+        document.addEventListener('wts:project-new', function () { ST.svDraft = null; if (ST.job && ST.job.cancel) ST.job.cancel(); _ext('reset'); _dropStudies(); });
         document.addEventListener('wts:wellperf-model-changed', function (e) { if (_byId('wp_root')) { if (!ST.batch) G.calcWellPerf(); if (!e || !e.detail || !e.detail.keys || e.detail.keys.indexOf('tests') !== -1) _syncMatchTests();
             // B (WP22): a geo write from elsewhere (an import, a script) shows in the geotherm and heat-layer tables unless one is being edited
             var ae = document.activeElement; if (e && e.detail && e.detail.keys && e.detail.keys.indexOf('geo') !== -1 && !(ae && ae.closest && ae.closest('#wp_tbl_geo,#wp_tbl_hlayers'))) ['geo', 'hlayers'].forEach(_renderTable);
