@@ -259,7 +259,7 @@ function pageHtml(u) {
     }).join('');
     return '<div id="wos_root" class="wos" data-no-persist data-tab="live" data-help="live"><div class="wts-top"><div class="wts-bar" id="wos_head">' +
         '<span class="wts-sp"></span>' +
-        '<span class="wts-m" data-help="source"><button type="button" class="wts-b" id="wos_srcb"><span class="wos-dot"></span><span id="wos_srct">Form data</span> ▾</button><div class="wts-p" id="wos_srcp"></div></span>' +
+        '<span class="wts-m" data-help="live"><button type="button" class="wts-b" id="wos_srcb"><span class="wos-dot"></span><span id="wos_srct">Form data</span> ▾</button><div class="wts-p" id="wos_srcp"></div></span>' +
         '<span id="wos_vbtn" data-help="viewer" style="display:contents"></span>' +
         '<span class="wts-m" data-more="rare" data-help="logging"><button type="button" class="wts-b" id="wos_send">Send to ▾</button><div class="wts-p"></div></span>' +
         '<span class="wts-m"><button type="button" class="wts-b wts-more" id="wos_more">More ▾</button><div class="wts-p"></div></span></div>' +
@@ -270,7 +270,7 @@ function pageHtml(u) {
         '<div class="wos-stage" id="wos_stage" data-wts-pane="live"><div class="wos-note" id="wos_note"></div>' +
         '<div class="wos-3d" id="wos_3d"></div>' +
         '<canvas id="wts_cv" class="wos-cv" width="1200" height="340" hidden></canvas></div>' +
-        '<div class="wos-stage" id="wos_lvbox" data-wts-pane="all" data-help="levels"><canvas id="wos_lv" class="wos-cv" width="1200" height="230"></canvas></div>' +
+        '<div class="wos-stage" id="wos_lvbox" data-wts-pane="all" data-help="all"><canvas id="wos_lv" class="wos-cv" width="1200" height="230"></canvas></div>' +
         '<div class="card" data-wts-pane="live trends" data-help="trends"><div class="card-title wts-vh">Trends</div>' +
         '<div class="wos-th rp-skip"><span class="wts-seg wts-seg--in" role="group" aria-label="Time window">' + WINDOWS.map(function (w) { return '<button type="button" data-act="win" data-win="' + w[0] + '" aria-pressed="' + (u.win === w[0]) + '"' + (u.win === w[0] ? ' class="on"' : '') + '>' + w[1] + '</button>'; }).join('') + '</span>' +
         '<span class="wts-m"><button type="button" class="wts-b" id="wos_ser">Lines ▾</button><div class="wts-p wts-p--l"><div class="wos-tsel">' + trendSel + '</div><div class="wos-msg" id="wos_ser_msg" role="status">Up to 6 lines</div></div></span>' +
@@ -288,7 +288,7 @@ function pageHtml(u) {
         '<div class="card" id="wos_totcard" data-wts-pane="live" data-help="live"><div class="card-title">Cumulative volumes</div><div id="wos_tot"></div></div>' +
         '</div></div>' +
         '<div class="card" data-wts-pane="all" data-help="all"><div class="card-title">Live variables</div><div class="btn-row rp-skip" style="margin:0"><button type="button" class="wts-b" data-act="unlinked" aria-expanded="false" id="wos_unl">Not linked ▸</button></div><div class="wos-chbox" tabindex="0" role="region" aria-label="Live variables"><div id="wos_chips"></div></div></div>' +
-        '<section class="wts-fold" id="wos_method" data-wts-pane="all" data-help="method"><button type="button" class="wts-fold-b"><span class="wts-fold-t">Method and limits</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' +
+        '<section class="wts-fold" id="wos_method" data-wts-pane="all" data-help="all"><button type="button" class="wts-fold-b"><span class="wts-fold-t">Method and limits</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' +
         '<div style="font-size:12px;color:var(--text2)"><div><b>Notes</b> Form data runs the Well Test Simulator model from the simulator page inputs (or the sample well). Modbus data shows the tags linked on the Modbus page, converted to field units; quality: good = fresh, stale = no update for 3 poll intervals, bad = comms error / exception / unit mismatch, — = not linked. In Modbus data the 3D and 2D views show the linked readings only: anything not linked reads — and is drawn grey and still. GOR (sep) = gas rate ÷ oil rate; tank gas = the surge-tank gas on the LP flare line (FT-201) from the simulator page in Form data; in Modbus data it is the surge tank gas through the orifice entry (AGA-3 from the linked STD, STP and STT — card “Surge tank gas — orifice (AGA-3)”, a screening estimate, not a custody-transfer measurement), blank without one; total GOR = (gas + tank gas) ÷ oil rate; water cut = water ÷ (water + oil) rate, both from the rates shown. Representative equipment; not a safety system.</div></div>' +
         '</div></section></div></div>';
 }

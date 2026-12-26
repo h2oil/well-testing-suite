@@ -7,7 +7,7 @@ G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-historian', routes: ['historian'], build: function () {
 var READ = { kind: 'manual', reason: 'the store answers a moment later: tests/help-livedata.test.js presses the buttons and reads the numbers' };
-return { guides: { historian: { route: 'historian', reviewed: 'v6.6', reviewedSrc: '977a5008', units: 'field',
+return { guides: { historian: { route: 'historian', reviewed: 'v6.6', reviewedSrc: '79d56ba9', units: 'field',
 notice: 'Values are stored in the unit they were read in. “Values in: app units” turns the chart, the table and the files into the units of the app. The store does not change.',
 keywords: ['history', 'database', 'backup', 'restore', 'retention', 'rollup', 'workbook', 'record'],
 purpose: 'Keeps every reading of the tags on this device for days and weeks: chart, table, files and backup.',
@@ -19,7 +19,7 @@ shots: [
 { id: 'view', view: 'both', alt: 'Historian status, demo buttons, trend', caption: 'The page as it opens', callouts: [{ sel: '#hist_start [data-do="demo"]', n: 1 }, { sel: '#hist_root [data-seg="Time range"]', n: 2 }] },
 { id: 'export', view: 'desktop', target: '#hist_root [data-wts-pane="restore"]', setup: [{ click: '#wts_t_historian_restore' }], alt: 'Export and restore card', caption: 'Export and restore', callouts: [{ sel: '#hist_export_btn', n: 3 }] }],
 topics: [
-{ id: 'trend', title: 'Trend', alias: ['tags', 'historian'], keywords: ['chart', 'zoom', 'range', 'live', 'gap', 'stale'],
+{ id: 'trend', title: 'Trend', keywords: ['chart', 'zoom', 'range', 'live', 'gap', 'stale'],
 quick: ['Nothing recorded yet? Press **Modbus set-up →** for your gauges, or **demo data** to try the page.', 'Press **Tags** and tick up to eight. The list has a search and is sorted by device.', 'Choose the range, from **5 min** to **7 d**. **Custom** takes From and To, then **Apply range**.',
 'Rest the pointer on the chart: it reads every line at that moment.', 'Drag to move, turn the wheel to zoom. **Reset zoom** brings the range back, **Live** the present.', 'Need the numbers? Open **Table**, or take a file from PDF ▾ in the header.'],
 inputs: ['Find a tag~hist_f_find~~~Part of the name, the description or the unit: psig finds all gauge pressures.', 'From~hist_f_from~~~Start of your own range, in the time of this device.', 'To~hist_f_to~~~End of it. It must be later than From.',
@@ -32,7 +32,7 @@ limits: ['Eight tags on one chart.', 'Recording needs an open page with live val
 example: { title: 'A day of demo data', noLoad: true, setup: ['Under **More ▾** press Add 24 h of demo history, then choose **24 h**.'], result: ['34,564 samples of 4 tags: wellhead pressure 2,790 to 2,910 psig and more, separator about 150 psig.', 'The line above the chart ends with “twa per 2 min”.'], check: READ },
 problems: ['The chart says that there is no data~The range holds none. Look under Storage when the last sample came.', 'A tag is missing in the list~It was never recorded. Tick **Log** for it under Logging in [[modbus]].', 'The chart runs away while I read~**Live** is on. Press it, or drag the chart.', 'A peak of the gauge is not there~The chart draws means. Set Values to Maximum, or zoom in.'],
 related: ['historian:table', 'modbus:logging'] },
-{ id: 'table', title: 'Table', alias: ['method'], keywords: ['rows', 'copy', 'bucket', 'mean', 'spreadsheet'],
+{ id: 'table', title: 'Table', keywords: ['rows', 'copy', 'bucket', 'mean', 'spreadsheet'],
 quick: ['Choose tags and range in the bar, as for the trend.', 'Set **Table rows**: raw samples, or a mean per step.', 'For an hourly report take the time-weighted mean and a **Bucket** of 1 h.', 'Press **Copy table** and paste it into a spreadsheet.'],
 inputs: ['Table rows~hist_f_tmode~~Raw samples~Raw puts all tags of one moment in a row. The others give one row per step.', 'Bucket~hist_f_tbucket~~Auto~Length of a step: 1 s to 1 day. For rates take 1 h or 1 day.', 'Quality filter~hist_f_tq~~All values~Only good values, or only the rows with a fault, to see when a gauge failed.', 'Rows per page~hist_f_tps~~100~Only what stands on the screen. Copy takes the whole range.'],
 outputs: ['Time~Press the heading to turn the order round.', '◌~Stale value.', '✗~Bad, or no value.', '†~Mean of one minute: older data are kept like that.', 'Rows 1–100 of~Number of rows in the range.'],

@@ -8,7 +8,7 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-wellos', routes: ['wellos'], build: function () {
 function flow(n) { return { kind: 'flow', name: n }; }
 var READ = { kind: 'manual', reason: 'the device answers a moment later: tests/help-livedata.test.js presses the buttons and reads the numbers' };
-return { guides: { wellos: { route: 'wellos', reviewed: 'v6.6', reviewedSrc: '17f2c7e8', units: 'dual',
+return { guides: { wellos: { route: 'wellos', reviewed: 'v6.6', reviewedSrc: '2a0fb1e3', units: 'dual',
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale', 'cumulative', 'totaliser', 'flat-line', 'viewer', 'full screen', 'annulus', 'surge tank', 'orifice', 'spread'],
 purpose: 'Shows the running test on one screen: readings, picture, trends, alarms, meter and a log, from the gauges or from the simulator.',
 notDocumented: [{ pattern: '^wts_t_', why: 'the tabs' }, { pattern: '^wos_(srcb|send|more|ser|unl)$', why: 'menus, explained as results' }],
@@ -20,7 +20,7 @@ shots: [
 { id: 'modbus', view: 'desktop', target: '#wos_kpis', alt: 'Tiles fed by the Modbus simulator demo', caption: 'Modbus data from the virtual slave', setup: [{ action: 'wellosDemo' }] },
 { id: 'spread', view: 'desktop', target: '#wos_stage', alt: 'Spread view of the Surge tank template on its demo device', caption: 'The Spread view', setup: [{ action: 'wellosSpread' }] }],
 topics: [
-{ id: 'live', title: 'Live', alias: ['source', 'wellos'], keywords: ['form data', 'Modbus data', 'tiles', 'picture', '3D', 'P&ID', 'speed', 'pause'],
+{ id: 'live', title: 'Live', keywords: ['form data', 'Modbus data', 'tiles', 'picture', '3D', 'P&ID', 'speed', 'pause'],
 quick: ['Press the button with the dot at the right. **Modbus data** is the real well, **Form data** is the simulator to learn with.', 'No tags yet? The line that comes up offers a template, the set-up page and a **Demo device**.', 'Read the tiles from left to right. A dot of colour or a word such as HI needs a look.',
 'Choose the picture: **3D** or **2D**. **View ▾** has zoom and more pictures.', 'Look at the alarms and the volumes at the right.', 'Open **Trends** when a tile moves in a way you do not expect.'],
 inputs: ['Data~~~Form data~The page remembers the choice. With Modbus data it reads the devices as soon as it opens, and the Historian records the tags.', 'Speed~~~1×~Form data only. Tanks fill 60 times faster at 60×.',
@@ -87,7 +87,7 @@ limits: ['At most 200,000 rows: more than two days at one a second.', 'The log l
 example: { title: 'A few seconds of log', noLoad: true, setup: ['**Form data**, **● Start logging**, wait, **■ Stop logging**.'], result: ['The line counts the rows, one a second. **Download CSV** saves them under a name with date and time.'], check: flow('logging') },
 problems: ['The log is empty after a restart~A new start begins with an empty log. Take the record from the [[historian]].', 'Send to is grey~The window has fewer than three samples of that pressure.', 'k is far too low in PRiSM~A wellhead pressure was sent. Use the downhole gauge.'],
 related: ['historian:restore', 'prism:load'] },
-{ id: 'all', title: 'All values', alias: ['levels', 'method'], keywords: ['quality', 'tag', 'not linked', 'levels', 'valves'],
+{ id: 'all', title: 'All values', keywords: ['quality', 'tag', 'not linked', 'levels', 'valves'],
 quick: ['Open **All values** to see every reading with its source and its age.', 'Look for amber and red. The line says stale, or why the reading is bad.', 'Press **not linked** to see which places of the app have no tag.', 'Give them one under Tags of [[modbus]].'],
 inputs: [], outputs: ['A line of the list~Name, value, tag and seconds since it came. Form data has no tags.', 'n not linked ▸~Shows or hides the places without a tag.', 'Levels~Separator, surge tank and gauge tank with their valves. Green is open or running, red is shut.', 'Method and limits~Where each value comes from, as it is printed in the report.'],
 verdicts: [], method: ['Every value is turned into the unit chosen in the header. The tag keeps its own unit on the set-up page.'],

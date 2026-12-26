@@ -1689,6 +1689,11 @@ In `tests/_ui63-cases.js` the route gets `kit: true`; in `_ui63-allowed.js` one 
 > Beside the text: *Example ▾* of rate data has a decline of one year with a closed answer (before, the button loaded a drawdown and left rate data); a closure set by hand is shown as the closure in results, answer, gradient and copy, with what the rules found under it (the report keeps its words); Efficiency & size says that a range needs an end; the title line asks the DFIT whether its result is old.
 > Written as limits, because no engine is touched (R1): the leak-off model does not read Well & rock, and the count of open holes uses 0.40 in and C_d 0.62. Caps: topic file 150.9 kB, text 742.2 / 254.5 kB, 2 kB over the 740 of 6.4.
 
+> **Record, lane V (release 6.6), help of the live data pages.** Built: `48-calc-help-t-modbus.js` (8 topics), `-t-wellos.js` (7), `-t-historian.js` (4); the group file `48-calc-help-livedata.js` had nothing left and is gone. Different from 6.3: the template box of Modbus has a topic of its own (`modbus:template`), so an old link keeps its place; the Viewer is `wellos:viewer`, shown over the full screen with F1.
+> Fields of Modbus and Historian got ids (`mbc_d_…`, `mbc_t_…_3` = third tag, `mbc_s_ mbc_p_ mbc_g_`, `hist_f_…`) and names for a screen reader ("Tag 3, HI"); nothing of them is stored, the pages stay `data-no-persist`. A field name pressed in the help brings its tab and its set of columns first (`toHelp` in `62`).
+> What needs an answer of a device or of the store stands in `tests/help-livedata.test.js` (LDH1 to LDH5): it presses the quick starts and examples, reads the numbers and looks for a line of help for every mark. `_help63-keys.js` has `moves: true` for a page whose readings run on by themselves: HT5 compares its report without digits.
+> Caps: files 31.2, 22.9 and 14.7 kB (21.7 before), all help text 781.1 → 827.9 kB, packed 267.7 → 283.3 kB. No new picture.
+
 ### 6.1 Form of a topic
 
 Each module gets its own new file `48-calc-help-t-<route>.js` (Round 9, found by itself), owned by the module's lane, so no two lanes write in one file. `WTS_helpContent` is an object with a list `factories`:

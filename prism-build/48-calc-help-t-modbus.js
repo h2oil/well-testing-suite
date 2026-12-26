@@ -8,7 +8,7 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-modbus', routes: ['modbus'], build: function () {
 function flow(n) { return { kind: 'flow', name: n }; }
 var READ = { kind: 'manual', reason: 'the device answers a moment later: tests/help-livedata.test.js presses the buttons and reads the numbers' };
-return { guides: { modbus: { route: 'modbus', reviewed: 'v6.6', reviewedSrc: 'fa31e1c0', units: 'field',
+return { guides: { modbus: { route: 'modbus', reviewed: 'v6.6', reviewedSrc: '6c2f1568', units: 'field',
 notice: 'Every tag reads in its own unit. A linked tag is turned into the units of the app. Limits, deadbands and stored data stay in the unit of the tag.',
 keywords: ['PLC', 'RTU', 'register', 'tag', 'bridge', 'RS-485', 'gateway', 'polling', 'scaling', 'word order', 'gas base', 'flat-line', 'totals', 'import', 'export'],
 purpose: 'Reads a PLC, RTU or flow computer over Modbus and gives every register a name, a unit, limits and a place in the app.',
@@ -22,7 +22,7 @@ shots: [
 { id: 'sum', view: 'desktop', target: '#mbc_res .rbox', alt: 'Demo configuration summary', caption: 'Configuration summary', setup: [{ action: 'modbusSimDemo' }, { click: '#wts_t_modbus_write' }], callouts: [{ sel: '#mbc_res .rbox-title', n: 3 }] }],
 topics: [
 { id: 'devices', title: 'Devices', alias: ['io', 'modbus'], keywords: ['host', 'IP address', 'port 502', 'unit id', 'poll', 'timeout', 'import', 'export', 'clear'],
-quick: ['No hardware? Press **Demo device**, then **▶ Start live values**. 37 tags read at once.',
+quick: ['No hardware? Press **Demo device**, later under **+ Add ▾**. Then press **▶ Start live values**: 37 tags read at once.',
 'Your own PLC: press **Another device**, or **+ Add device** when one is there. Set **Transport** first.',
 'Type **Host / IP**, **Port** and **Unit id** from the sheet of the PLC engineer.',
 'Add its registers under **Tags**. A device without a tag is not read.',
