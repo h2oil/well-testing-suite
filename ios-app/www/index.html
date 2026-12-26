@@ -691,7 +691,7 @@
 .wts-b[aria-pressed=true],.wts-b[aria-checked=true]{border-color:var(--accent);color:var(--accent)}.wts-b[aria-pressed=true]::after,.wts-b[aria-checked=true]::after{content:"✓"}.wts-b--ic:is([aria-pressed=true],[aria-checked=true])::after{content:none}
 .wts-b--main:is([aria-expanded=true],[aria-pressed=true],[aria-checked=true]){background:var(--accent2);border-color:var(--accent2);color:var(--on-accent)}   /* open or on: dark letters on the orange ground, as when closed */
 /* ── tabs: first level orange, second level (--sub) small with an accent border ── */
-.wts-tabs{display:inline-flex;align-items:stretch;min-width:0;border:1px solid var(--border);border-radius:7px;background:var(--bg2);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.wts-tabs{position:relative;display:inline-flex;align-items:stretch;min-width:0;border:1px solid var(--border);border-radius:7px;background:var(--bg2);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}   /* relative: the hidden words of a mark (needs a look) stay inside the list that slides and do not make a phone page wider */
 .wts-tabs::-webkit-scrollbar{display:none}.wts-tabs,.hub-tabs{scroll-padding:0 36px}   /* a tab that gets the focus does not stop under the ‹ › of the list */
 .wts-tab{height:30px;min-height:0;padding:0 12px;border:0;background:none;color:var(--text2);font:inherit;font-size:12.5px;font-weight:600;line-height:1;white-space:nowrap;cursor:pointer;display:inline-flex;align-items:center;gap:5px;flex:none}
 .wts-tab[aria-selected=true]{background:var(--accent);color:var(--on-accent)}
@@ -64915,7 +64915,7 @@ _registerPanel(6, {
     function see() { var r = list.scrollWidth - list.clientWidth; list.classList.toggle('has-prev', r > 4 && list.scrollLeft > 4); list.classList.toggle('has-next', r > 4 && r - list.scrollLeft > 4); }
     if (!list.__slide) { list.__slide = function () { if (!HELD) see(); }; list.addEventListener('scroll', see, { passive: true }); } if (!HELD) see();
   }
-  function intoSight(list, t) { var a = t.offsetLeft - list.offsetLeft - 38, z = a + t.offsetWidth + 76; if (list.scrollLeft > a) list.scrollLeft = a; else if (list.scrollLeft + list.clientWidth < z) list.scrollLeft = z - list.clientWidth; }
+  function intoSight(list, t) { var a = (t.offsetParent === list ? t.offsetLeft : t.offsetLeft - list.offsetLeft) - 38, z = a + t.offsetWidth + 76; if (list.scrollLeft > a) list.scrollLeft = a; else if (list.scrollLeft + list.clientWidth < z) list.scrollLeft = z - list.clientWidth; }
   function PANES(root, o) {
     var key = o.key, attr = o.attr || 'data-wts-pane', tabs = o.tabs, cur = null, at = {}, P = { root: root, key: key, attr: attr, sub: !!o.sub }, own = tabs[0] && !tabs[0].el;
     var list = own ? mk('div', 'wts-tabs' + (o.sub ? ' wts-tabs--sub' : '')) : tabs[0].el.parentNode; P.list = list;
@@ -143751,7 +143751,8 @@ integrity: {
         var closed = mk('div', 'rp-skip'); off(closed);            // the old buttons: a script, a test or a recipe of the help can still press them
         var hold = mk('div'); old.forEach(function (n) { hold.appendChild(n); });
         function cardBy(t) { return cards.filter(function (c) { return titleOf(c) && begins(titleOf(c), t); })[0] || null; }
-        function find(q) { return q && q.nodeType ? q : /^[#.\[]/.test(q) ? hold.querySelector(q) || root.querySelector(q) : cardBy(q); }
+        function pick(q) { return hold.querySelector(q) || (body && body.querySelector(q)) || root.querySelector(q); }      // still in the old page, or already in the new one (form B moves the cards first)
+        function find(q) { return q && q.nodeType ? q : /^[#.\[]/.test(q) ? pick(q) : cardBy(q); }
         F.res = given.map(function (id) { return hold.querySelector('#' + id); }).filter(Boolean); F.res.forEach(function (r) { r.classList.add('pgk-res'); r.setAttribute('aria-live', 'off'); });
 
         // top: tool row, driving values, answers
@@ -143768,8 +143769,8 @@ integrity: {
         if (T.answers) { F.ans = mk('div', 'wts-ans rp-skip'); top.appendChild(F.ans); }
 
         // a group of one-line fields
-        function group(ids2, n) { var g = mk('div', 'fg wts-line'); if (n) g.classList.add('pgk-cols'); ids2.forEach(function (i) { var e = hold.querySelector('#' + i), f = e && e.closest('.fg-item'); if (!f) { F.lost.push(i); return; } if (T.short && T.short[i]) { var l = f.querySelector('label'); if (l) l.setAttribute('data-short', T.short[i]); } g.appendChild(f); }); return g; }
-        function button(q) { var b = hold.querySelector(q), r = mk('div', 'btn-row'); if (b) r.appendChild(b); return r; }
+        function group(ids2, n) { var g = mk('div', 'fg wts-line'); if (n) g.classList.add('pgk-cols'); ids2.forEach(function (i) { var e = pick('#' + i), f = e && e.closest('.fg-item'); if (!f) { F.lost.push(i); return; } if (T.short && T.short[i]) { var l = f.querySelector('label'); if (l) l.setAttribute('data-short', T.short[i]); } g.appendChild(f); }); return g; }
+        function button(q) { var b = pick(q), r = mk('div', 'btn-row'); if (b) r.appendChild(b); return r; }
         function fold(title, inner, o) { var s = mk('section', 'wts-fold', '<button type="button" class="wts-fold-b"><span class="wts-fold-t">' + esc(title) + '</span><span class="wts-fold-v"></span></button><div class="wts-fold-p"></div>'); each(inner, function (x) { s.lastChild.appendChild(x); }); F.folds.push({ el: s, o: o || {}, api: null }); return s; }
         F.folds = [];
         function box(items, into) {                   // items of the table → one card with heads, one-line fields, buttons and folds
@@ -143796,10 +143797,10 @@ integrity: {
             body = mk('div', 'pgk-cards wts-body'); if (T.cols) body.style.setProperty('--pgk-n', T.cols);
             (T.cards ? T.cards.map(find) : cards.filter(function (c) { return !(c.parentElement && c.parentElement.closest('.card')); })).forEach(function (c) {
                 if (!c) return; var r = c.querySelector('.pgk-res'), io = mk('div', 'wts-io'), a = mk('div', 'wts-in'), z = mk('div', 'wts-out'), spec = (T.card || {})[words(titleOf(c))] || {}; c.setAttribute('data-help', spec.help || T.help || route); body.appendChild(c);
-                each(list(c.querySelectorAll('.btn-row')), function (b) { shut(b); }); if (!r) return;
+                each(list(c.querySelectorAll('.btn-row')), function (b) { shut(b); }); if (!r) return; io.appendChild(a); z.appendChild(r); io.appendChild(z); c.appendChild(io);
                 each(list(c.querySelectorAll('.fg')), function (g) { g.classList.add('wts-line'); a.appendChild(g); each(g.querySelectorAll(CTL), function (i) { var l = T.short && T.short[i.id] && i.closest('.fg-item').querySelector('label'); if (l) l.setAttribute('data-short', T.short[i.id]); }); });
                 if (spec.left) { var bx = mk('div', 'pgk-box'); box(spec.left, bx); a.insertBefore(bx, a.firstChild); each(list(a.querySelectorAll('.fg')), function (g) { if (!g.children.length) g.remove(); }); }
-                each(c.querySelectorAll('.pgk-keep'), function (b) { a.appendChild(b); }); io.appendChild(a); z.appendChild(r); io.appendChild(z); c.appendChild(io);
+                each(list(c.querySelectorAll('.pgk-keep')), function (b) { a.appendChild(b); });
             });
         } else {
             // one calculator: inputs left in one card, results right
@@ -143956,7 +143957,7 @@ integrity: {
                 var st = m ? { '✓': 'ok', '✔': 'ok', '⚠': 'warn' }[m[1]] || 'bad' : /red/.test(c) ? 'bad' : 'warn', p = d.closest('[data-wts-pane]'), k = B ? r.id : d.__tab || (p && F.root.contains(p) ? p.getAttribute('data-wts-pane').split(/\s+/)[0] : F.table.tabs ? F.table.tabs[0].id : ''); d.__tab = k; d.removeAttribute('data-wts-pane'); F.count[st]++; (by[k] = by[k] || []).push({ st: st, h: d.innerHTML, c: c }); off(d);
             });
         });
-        if (B) F.res.forEach(function (r) { var s = r.previousElementSibling; if (!s && by[r.id]) { s = mk('div', 'pgk-say rp-skip'); s.setAttribute('data-no-persist', ''); r.parentNode.insertBefore(s, r); } if (s) lines(s, by[r.id] || []); });
+        if (B) F.res.forEach(function (r) { var s = r.__say; if (s && s.parentNode !== r.parentNode) s = null; if (!s && by[r.id]) { s = r.__say = mk('div', 'pgk-say rp-skip'); s.setAttribute('data-no-persist', ''); r.parentNode.insertBefore(s, r); } if (s) lines(s, by[r.id] || []); });      // its own element: what the page itself wrote before the result stays
         else Object.keys(F.say).forEach(function (k) { lines(F.say[k], by[k] || []); if (F.panes) { var l = by[k] || [], w = l.some(function (x) { return x.st === 'bad'; }) ? 'bad' : l.some(function (x) { return x.st === 'warn'; }) ? 'warn' : null; F.panes.mark(k, w); } });
         if (F.panes) each(F.root.querySelectorAll('.input-err'), function (e) { var p = e.closest('[data-wts-pane]'); if (p && F.root.contains(p)) p.getAttribute('data-wts-pane').split(/\s+/).forEach(function (t) { F.panes.mark(t, 'bad', 'an entry is not right'); }); });      // the tab of a field that is not right says so
     }
@@ -208408,7 +208409,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (ST.shown !== ST.id + ST.pane) {      // the tab of the pane is brought into its strip, which scrolls sideways on a phone
             ST.shown = ST.id + ST.pane;
             var tb = el.querySelector('.wsa-tabs'), on = tb ? tb.querySelector('[aria-selected="true"]') : null;
-            if (on && tb.scrollWidth > tb.clientWidth) tb.scrollLeft = Math.max(0, on.offsetLeft - tb.offsetLeft - (tb.clientWidth - on.offsetWidth) / 2);
+            if (on && tb.scrollWidth > tb.clientWidth) tb.scrollLeft = Math.max(0, (on.offsetParent === tb ? on.offsetLeft : on.offsetLeft - tb.offsetLeft) - (tb.clientWidth - on.offsetWidth) / 2);
         }
         if (had && had.isConnected === false) {      // the control that had the focus was replaced: its successor takes it
             var L = Array.prototype.slice.call(el.querySelectorAll(at ? '[data-at]' : '[data-act]')).filter(function (n) { return at ? n.getAttribute('data-at') === at : (n.getAttribute('data-act') === ac && n.getAttribute('data-v') === av); })[0];
@@ -211112,7 +211113,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     function _secShow() {      // the tab of the open section stands in the strip, which scrolls sideways on a phone
         var t = W.root ? W.root.querySelector('.wsb-secs [aria-selected="true"]') : null, box = W.root ? W.root.querySelector('.wsb-secs') : null;
-        if (t && box && box.scrollWidth > box.clientWidth) box.scrollLeft = Math.max(0, t.offsetLeft - box.offsetLeft - 40);
+        if (t && box && box.scrollWidth > box.clientWidth) box.scrollLeft = Math.max(0, (t.offsetParent === box ? t.offsetLeft : t.offsetLeft - box.offsetLeft) - 40);
         if (box && box.__slide) box.__slide();
     }
     function _act(name, el, a) {
@@ -212648,7 +212649,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _tabInView(ss) {
         var b = ss.querySelector('[aria-selected="true"]'), cw = ss.clientWidth || 0;
         if (!b || !(cw > 0) || !(ss.scrollWidth > cw)) return;
-        var x0 = (b.offsetLeft || 0) - (ss.offsetLeft || 0), x1 = x0 + (b.offsetWidth || 0);
+        var x0 = (b.offsetLeft || 0) - (b.offsetParent === ss ? 0 : ss.offsetLeft || 0), x1 = x0 + (b.offsetWidth || 0);
         if (x0 < ss.scrollLeft) ss.scrollLeft = Math.max(0, x0 - 8);
         else if (x1 > ss.scrollLeft + cw) ss.scrollLeft = x1 - cw + 8;
     }
@@ -228447,7 +228448,7 @@ Array.prototype.forEach.call(waiting, register);
         if (ST.nav && ST.nav.destroy) { try { ST.nav.destroy(); } catch (e) { /* ignore */ } }
         ST.wb = null; ST.nav = null;
         var cv = _byId('wd_cv_well'), nv = _byId('wd_cv_nav');
-        if (!V || !s || !s.grid || !cv) return;
+        if (!V || !s || !s.grid || !cv) { var hv = _byId('wd_hover'); if (hv) hv.textContent = 'The well is drawn here as soon as Nodal Analysis has its data.'; return; }
         var M = s.M || ST.M, X = _box();
         cv.style.width = X.ww + 'px'; if (nv) nv.style.width = X.nw + 'px';
         try {
@@ -229027,7 +229028,7 @@ Array.prototype.forEach.call(waiting, register);
         // Live: wellbore and charts end at the lower edge of the page
         '#wd_root .wd-live{display:flex;gap:10px}#wd_root .wd-live>.card{margin:0;padding:8px 10px;display:flex;flex-direction:column;min-width:0;min-height:0}#wd_root .wd-wcard{flex:0 0 420px}#wd_root .wd-ccard{flex:1 1 0}#wd_root .wd-live.is-stack{flex-direction:column}#wd_root .wd-live.is-stack>.wd-wcard{flex:1 1 0}#wd_root .wd-live.is-stack>.wd-ccard{flex:1.4 1 0}.main[data-w=m] #wd_root .wd-live:not(.is-stack)>.wd-wcard{flex-basis:300px}',
         '#wd_root .wd-wh{display:flex;align-items:center;justify-content:space-between;gap:10px;height:28px;margin:0 0 6px;flex:none}#wd_root .wd-wh>.card-title{margin:0;padding:0;border:0;font-size:12.5px;text-transform:none;letter-spacing:0}#wd_root .wd-wh>.fg-item{display:flex;flex-direction:row;align-items:center;gap:8px;margin:0}#wd_root .wd-wh label{margin:0;font-size:12px;font-weight:500;color:var(--text2);text-transform:none;letter-spacing:0;white-space:nowrap}#wd_root .wd-wh select{width:auto;height:26px;padding:2px 7px;font-size:12.5px}',
-        '#wd_root .wd-wbw{flex:1 1 0;min-height:0;display:flex;gap:8px;align-items:flex-start;overflow:hidden}#wd_root .wd-wbw canvas{display:block;flex:none;border-radius:6px}#wd_root .wd-hover{flex:none;height:28px;margin-top:4px;font-size:11px;line-height:14px;color:var(--text2);overflow:hidden;font-variant-numeric:tabular-nums;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.main:is([data-h=low],[data-h=min]) #wd_root .wd-hover{height:14px;-webkit-line-clamp:1}',
+        '#wd_root .wd-wbw{flex:1 1 0;min-height:0;display:flex;gap:8px;align-items:flex-start;overflow:hidden}#wd_root .wd-wbw canvas{display:block;flex:none;border-radius:6px}#wd_root .wd-wbw canvas:not([style]){width:0}#wd_root .wd-hover{flex:none;height:28px;margin-top:4px;font-size:11px;line-height:14px;color:var(--text2);overflow:hidden;font-variant-numeric:tabular-nums;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.main:is([data-h=low],[data-h=min]) #wd_root .wd-hover{height:14px;-webkit-line-clamp:1}',
         '#wd_root .wd-ccard>.wts-row2{flex:none}#wd_root .wd-cbox{flex:1 1 0;min-height:0;overflow:hidden}#wd_root .wd-cw{margin:0;padding:0;border:0;background:none;border-radius:0}#wd_root .wd-cw canvas{width:100%;display:block;border-radius:6px}#wd_root .wd-cw+.wd-cw canvas{margin-top:0}#wd_root .wd-cw-rates canvas{margin-bottom:6px}#wd_root .wd-chartmsg{font-size:12px;color:var(--text2)}#wd_root .wd-chartmsg:empty{display:none}',
         '#wd_root .wd-liftlive{flex:none;max-height:46%;overflow:auto;margin-top:6px}#wd_root .wd-liftlive:empty{display:none}#wd_root .wd-liftlive .rrow{padding:2px 0;font-size:12px;max-width:none}#wd_root .wd-liftlive .dtable :is(td,th){padding:2px 6px;font-size:11.5px}#wd_root .wd-showh{display:none}',
         // Set-up: three columns of one-line fields
@@ -229361,7 +229362,7 @@ Array.prototype.forEach.call(waiting, register);
         } else { ST.modelStale = false; ST.settingsStale = false; }
         if (!ST.sim) ST.M = M;
         _fit();
-        if (ST.sim && !ST.wb) _mountViews();
+        if (!ST.wb) _mountViews();
         _renderAll();
         _publish();
     }

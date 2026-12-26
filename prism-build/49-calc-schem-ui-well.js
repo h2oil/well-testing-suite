@@ -1170,7 +1170,7 @@
     }
     function _secShow() {      // the tab of the open section stands in the strip, which scrolls sideways on a phone
         var t = W.root ? W.root.querySelector('.wsb-secs [aria-selected="true"]') : null, box = W.root ? W.root.querySelector('.wsb-secs') : null;
-        if (t && box && box.scrollWidth > box.clientWidth) box.scrollLeft = Math.max(0, t.offsetLeft - box.offsetLeft - 40);
+        if (t && box && box.scrollWidth > box.clientWidth) box.scrollLeft = Math.max(0, (t.offsetParent === box ? t.offsetLeft : t.offsetLeft - box.offsetLeft) - 40);
         if (box && box.__slide) box.__slide();
     }
     function _act(name, el, a) {

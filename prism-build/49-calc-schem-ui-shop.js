@@ -344,7 +344,7 @@
         if (ST.shown !== ST.id + ST.pane) {      // the tab of the pane is brought into its strip, which scrolls sideways on a phone
             ST.shown = ST.id + ST.pane;
             var tb = el.querySelector('.wsa-tabs'), on = tb ? tb.querySelector('[aria-selected="true"]') : null;
-            if (on && tb.scrollWidth > tb.clientWidth) tb.scrollLeft = Math.max(0, on.offsetLeft - tb.offsetLeft - (tb.clientWidth - on.offsetWidth) / 2);
+            if (on && tb.scrollWidth > tb.clientWidth) tb.scrollLeft = Math.max(0, (on.offsetParent === tb ? on.offsetLeft : on.offsetLeft - tb.offsetLeft) - (tb.clientWidth - on.offsetWidth) / 2);
         }
         if (had && had.isConnected === false) {      // the control that had the focus was replaced: its successor takes it
             var L = Array.prototype.slice.call(el.querySelectorAll(at ? '[data-at]' : '[data-act]')).filter(function (n) { return at ? n.getAttribute('data-at') === at : (n.getAttribute('data-act') === ac && n.getAttribute('data-v') === av); })[0];

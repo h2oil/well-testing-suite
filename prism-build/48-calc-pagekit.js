@@ -165,7 +165,8 @@
         var closed = mk('div', 'rp-skip'); off(closed);            // the old buttons: a script, a test or a recipe of the help can still press them
         var hold = mk('div'); old.forEach(function (n) { hold.appendChild(n); });
         function cardBy(t) { return cards.filter(function (c) { return titleOf(c) && begins(titleOf(c), t); })[0] || null; }
-        function find(q) { return q && q.nodeType ? q : /^[#.\[]/.test(q) ? hold.querySelector(q) || root.querySelector(q) : cardBy(q); }
+        function pick(q) { return hold.querySelector(q) || (body && body.querySelector(q)) || root.querySelector(q); }      // still in the old page, or already in the new one (form B moves the cards first)
+        function find(q) { return q && q.nodeType ? q : /^[#.\[]/.test(q) ? pick(q) : cardBy(q); }
         F.res = given.map(function (id) { return hold.querySelector('#' + id); }).filter(Boolean); F.res.forEach(function (r) { r.classList.add('pgk-res'); r.setAttribute('aria-live', 'off'); });
 
         // top: tool row, driving values, answers
@@ -182,8 +183,8 @@
         if (T.answers) { F.ans = mk('div', 'wts-ans rp-skip'); top.appendChild(F.ans); }
 
         // a group of one-line fields
-        function group(ids2, n) { var g = mk('div', 'fg wts-line'); if (n) g.classList.add('pgk-cols'); ids2.forEach(function (i) { var e = hold.querySelector('#' + i), f = e && e.closest('.fg-item'); if (!f) { F.lost.push(i); return; } if (T.short && T.short[i]) { var l = f.querySelector('label'); if (l) l.setAttribute('data-short', T.short[i]); } g.appendChild(f); }); return g; }
-        function button(q) { var b = hold.querySelector(q), r = mk('div', 'btn-row'); if (b) r.appendChild(b); return r; }
+        function group(ids2, n) { var g = mk('div', 'fg wts-line'); if (n) g.classList.add('pgk-cols'); ids2.forEach(function (i) { var e = pick('#' + i), f = e && e.closest('.fg-item'); if (!f) { F.lost.push(i); return; } if (T.short && T.short[i]) { var l = f.querySelector('label'); if (l) l.setAttribute('data-short', T.short[i]); } g.appendChild(f); }); return g; }
+        function button(q) { var b = pick(q), r = mk('div', 'btn-row'); if (b) r.appendChild(b); return r; }
         function fold(title, inner, o) { var s = mk('section', 'wts-fold', '<button type="button" class="wts-fold-b"><span class="wts-fold-t">' + esc(title) + '</span><span class="wts-fold-v"></span></button><div class="wts-fold-p"></div>'); each(inner, function (x) { s.lastChild.appendChild(x); }); F.folds.push({ el: s, o: o || {}, api: null }); return s; }
         F.folds = [];
         function box(items, into) {                   // items of the table → one card with heads, one-line fields, buttons and folds
@@ -210,10 +211,10 @@
             body = mk('div', 'pgk-cards wts-body'); if (T.cols) body.style.setProperty('--pgk-n', T.cols);
             (T.cards ? T.cards.map(find) : cards.filter(function (c) { return !(c.parentElement && c.parentElement.closest('.card')); })).forEach(function (c) {
                 if (!c) return; var r = c.querySelector('.pgk-res'), io = mk('div', 'wts-io'), a = mk('div', 'wts-in'), z = mk('div', 'wts-out'), spec = (T.card || {})[words(titleOf(c))] || {}; c.setAttribute('data-help', spec.help || T.help || route); body.appendChild(c);
-                each(list(c.querySelectorAll('.btn-row')), function (b) { shut(b); }); if (!r) return;
+                each(list(c.querySelectorAll('.btn-row')), function (b) { shut(b); }); if (!r) return; io.appendChild(a); z.appendChild(r); io.appendChild(z); c.appendChild(io);
                 each(list(c.querySelectorAll('.fg')), function (g) { g.classList.add('wts-line'); a.appendChild(g); each(g.querySelectorAll(CTL), function (i) { var l = T.short && T.short[i.id] && i.closest('.fg-item').querySelector('label'); if (l) l.setAttribute('data-short', T.short[i.id]); }); });
                 if (spec.left) { var bx = mk('div', 'pgk-box'); box(spec.left, bx); a.insertBefore(bx, a.firstChild); each(list(a.querySelectorAll('.fg')), function (g) { if (!g.children.length) g.remove(); }); }
-                each(c.querySelectorAll('.pgk-keep'), function (b) { a.appendChild(b); }); io.appendChild(a); z.appendChild(r); io.appendChild(z); c.appendChild(io);
+                each(list(c.querySelectorAll('.pgk-keep')), function (b) { a.appendChild(b); });
             });
         } else {
             // one calculator: inputs left in one card, results right
@@ -370,7 +371,7 @@
                 var st = m ? { '✓': 'ok', '✔': 'ok', '⚠': 'warn' }[m[1]] || 'bad' : /red/.test(c) ? 'bad' : 'warn', p = d.closest('[data-wts-pane]'), k = B ? r.id : d.__tab || (p && F.root.contains(p) ? p.getAttribute('data-wts-pane').split(/\s+/)[0] : F.table.tabs ? F.table.tabs[0].id : ''); d.__tab = k; d.removeAttribute('data-wts-pane'); F.count[st]++; (by[k] = by[k] || []).push({ st: st, h: d.innerHTML, c: c }); off(d);
             });
         });
-        if (B) F.res.forEach(function (r) { var s = r.previousElementSibling; if (!s && by[r.id]) { s = mk('div', 'pgk-say rp-skip'); s.setAttribute('data-no-persist', ''); r.parentNode.insertBefore(s, r); } if (s) lines(s, by[r.id] || []); });
+        if (B) F.res.forEach(function (r) { var s = r.__say; if (s && s.parentNode !== r.parentNode) s = null; if (!s && by[r.id]) { s = r.__say = mk('div', 'pgk-say rp-skip'); s.setAttribute('data-no-persist', ''); r.parentNode.insertBefore(s, r); } if (s) lines(s, by[r.id] || []); });      // its own element: what the page itself wrote before the result stays
         else Object.keys(F.say).forEach(function (k) { lines(F.say[k], by[k] || []); if (F.panes) { var l = by[k] || [], w = l.some(function (x) { return x.st === 'bad'; }) ? 'bad' : l.some(function (x) { return x.st === 'warn'; }) ? 'warn' : null; F.panes.mark(k, w); } });
         if (F.panes) each(F.root.querySelectorAll('.input-err'), function (e) { var p = e.closest('[data-wts-pane]'); if (p && F.root.contains(p)) p.getAttribute('data-wts-pane').split(/\s+/).forEach(function (t) { F.panes.mark(t, 'bad', 'an entry is not right'); }); });      // the tab of a field that is not right says so
     }

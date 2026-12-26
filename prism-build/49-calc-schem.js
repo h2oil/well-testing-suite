@@ -1122,7 +1122,7 @@
     function _tabInView(ss) {
         var b = ss.querySelector('[aria-selected="true"]'), cw = ss.clientWidth || 0;
         if (!b || !(cw > 0) || !(ss.scrollWidth > cw)) return;
-        var x0 = (b.offsetLeft || 0) - (ss.offsetLeft || 0), x1 = x0 + (b.offsetWidth || 0);
+        var x0 = (b.offsetLeft || 0) - (b.offsetParent === ss ? 0 : ss.offsetLeft || 0), x1 = x0 + (b.offsetWidth || 0);
         if (x0 < ss.scrollLeft) ss.scrollLeft = Math.max(0, x0 - 8);
         else if (x1 > ss.scrollLeft + cw) ss.scrollLeft = x1 - cw + 8;
     }

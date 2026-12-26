@@ -13,6 +13,7 @@
 //   PK12 an error line leads to its field also when the calculation marks none; the tab of a field that is not right says so; the help lights a field of a later table row
 //   PK13 a press on a tile on top shows the line of the results its number stands in: tab open, lit for a moment; every tile with a number has one
 //   PK14 a menu longer than the room under its button: as high as the room, or upwards where there is little; back to the style sheet at the next opening
+//   PK15 form B with groups named in the table: no field is lost; the check lines stand before the result and leave what the page wrote there
 //   PK11 phone: the main result stays in sight while one types, says an entry that is not right, leads to the results; not in the report; hints that fit their field
 'use strict';
 const F = require('./_ui63-frame'), WP = 'V66W0';
@@ -202,6 +203,17 @@ module.exports = [
       const b = box.firstChild, p = box.lastChild, H = W.innerHeight, rect = (e, t, h) => { e.getBoundingClientRect = () => ({ top: t, bottom: t + h, left: 20, right: 300, width: 280, height: h }); }; body.getBoundingClientRect = () => ({ top: 56, bottom: H, left: 0, right: 1000, width: 1000, height: H - 56 });
       const open = (at, high) => { rect(b, at, 28); rect(p, at + 34, high); const M = W.WTS_ui.menu(b, p, {}); M.open(); const r = [p.style.top, p.style.bottom, p.style.maxHeight]; M.close(); return r; };
       assert.deepStrictEqual(open(100, 300), ['', '', '']); assert.deepStrictEqual(open(H - 200, 700), ['auto', 'calc(100% + 6px)', H - 200 - 8 - 56 + 'px'], 'upwards'); assert.deepStrictEqual(open(100, H), ['', '', H - 8 - 134 + 'px'], 'downwards, as high as the room'); assert.deepStrictEqual(open(100, 200), ['', '', ''], 'the style sheet again'); delete body.getBoundingClientRect; box.remove();
+    },
+  },
+  {
+    name: 'PK15 several small calculators with groups named in the table: the fields go into their groups, none is lost; a check line stands before the result and leaves what the page wrote there', wp: WP,
+    run(app, assert) {
+      app.flush(5); const W = app.win, D = W.document; go(app, 'home'); const el = D.createElement('div'); el.id = 'px_root';
+      el.innerHTML = '<div class="card"><div class="card-title">One</div><div class="fg"><div class="fg-item"><label>A</label><input id="px_a" type="number" value="1"></div><div class="fg-item"><label>B</label><input id="px_b" type="number" value="2"></div><div class="fg-item"><label>C</label><input id="px_c" type="number" value="3"></div></div><div id="px_res"><div class="rbox"><div class="rrow"><span class="rl">Sum</span><span class="rv">6</span></div></div></div></div>';
+      app.$('pgBody').appendChild(el); const K = W.WTS_pageKit.mount('pkx', el, { form: 'B', res: ['px_res'], checks: () => [{ st: 'warn', res: 'px_res', text: 'Look at A' }], card: { One: { left: [{ head: 'First two', ids: ['px_a', 'px_b'] }, { fold: 'More', ids: ['px_c'] }] } } });
+      assert.deepStrictEqual(Array.from(K.lost), []); const box = app.find('#px_root .pgk-box'); assert.strictEqual(text(box.querySelector('.fg-head')), 'First two'); assert.deepStrictEqual(Array.from(box.querySelectorAll('input')).map((e) => e.id), ['px_a', 'px_b', 'px_c']); assert.ok(app.$('px_c').closest('.wts-fold')); assert.strictEqual(app.findAll('#px_root .pgk-rest').length, 0);
+      const r = app.$('px_res'), own = D.createElement('p'); own.textContent = 'A picture of the page'; r.parentNode.insertBefore(own, r); r.innerHTML = '<div class="rbox"><div class="rrow"><span class="rl">Sum</span><span class="rv">7</span></div></div>'; app.flush(1200);
+      assert.strictEqual(text(own), 'A picture of the page'); const say = app.findAll('#px_root .pgk-say'); assert.strictEqual(say.length, 1); assert.ok(say[0].classList.contains('rp-skip')); assert.match(text(say[0]), /⚠ Look at A/); assert.strictEqual(r.parentNode.querySelectorAll('p').length, 1);
     },
   },
 ];

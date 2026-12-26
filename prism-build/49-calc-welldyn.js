@@ -1144,7 +1144,7 @@
         if (ST.nav && ST.nav.destroy) { try { ST.nav.destroy(); } catch (e) { /* ignore */ } }
         ST.wb = null; ST.nav = null;
         var cv = _byId('wd_cv_well'), nv = _byId('wd_cv_nav');
-        if (!V || !s || !s.grid || !cv) return;
+        if (!V || !s || !s.grid || !cv) { var hv = _byId('wd_hover'); if (hv) hv.textContent = 'The well is drawn here as soon as Nodal Analysis has its data.'; return; }
         var M = s.M || ST.M, X = _box();
         cv.style.width = X.ww + 'px'; if (nv) nv.style.width = X.nw + 'px';
         try {
@@ -1724,7 +1724,7 @@
         // Live: wellbore and charts end at the lower edge of the page
         '#wd_root .wd-live{display:flex;gap:10px}#wd_root .wd-live>.card{margin:0;padding:8px 10px;display:flex;flex-direction:column;min-width:0;min-height:0}#wd_root .wd-wcard{flex:0 0 420px}#wd_root .wd-ccard{flex:1 1 0}#wd_root .wd-live.is-stack{flex-direction:column}#wd_root .wd-live.is-stack>.wd-wcard{flex:1 1 0}#wd_root .wd-live.is-stack>.wd-ccard{flex:1.4 1 0}.main[data-w=m] #wd_root .wd-live:not(.is-stack)>.wd-wcard{flex-basis:300px}',
         '#wd_root .wd-wh{display:flex;align-items:center;justify-content:space-between;gap:10px;height:28px;margin:0 0 6px;flex:none}#wd_root .wd-wh>.card-title{margin:0;padding:0;border:0;font-size:12.5px;text-transform:none;letter-spacing:0}#wd_root .wd-wh>.fg-item{display:flex;flex-direction:row;align-items:center;gap:8px;margin:0}#wd_root .wd-wh label{margin:0;font-size:12px;font-weight:500;color:var(--text2);text-transform:none;letter-spacing:0;white-space:nowrap}#wd_root .wd-wh select{width:auto;height:26px;padding:2px 7px;font-size:12.5px}',
-        '#wd_root .wd-wbw{flex:1 1 0;min-height:0;display:flex;gap:8px;align-items:flex-start;overflow:hidden}#wd_root .wd-wbw canvas{display:block;flex:none;border-radius:6px}#wd_root .wd-hover{flex:none;height:28px;margin-top:4px;font-size:11px;line-height:14px;color:var(--text2);overflow:hidden;font-variant-numeric:tabular-nums;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.main:is([data-h=low],[data-h=min]) #wd_root .wd-hover{height:14px;-webkit-line-clamp:1}',
+        '#wd_root .wd-wbw{flex:1 1 0;min-height:0;display:flex;gap:8px;align-items:flex-start;overflow:hidden}#wd_root .wd-wbw canvas{display:block;flex:none;border-radius:6px}#wd_root .wd-wbw canvas:not([style]){width:0}#wd_root .wd-hover{flex:none;height:28px;margin-top:4px;font-size:11px;line-height:14px;color:var(--text2);overflow:hidden;font-variant-numeric:tabular-nums;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.main:is([data-h=low],[data-h=min]) #wd_root .wd-hover{height:14px;-webkit-line-clamp:1}',
         '#wd_root .wd-ccard>.wts-row2{flex:none}#wd_root .wd-cbox{flex:1 1 0;min-height:0;overflow:hidden}#wd_root .wd-cw{margin:0;padding:0;border:0;background:none;border-radius:0}#wd_root .wd-cw canvas{width:100%;display:block;border-radius:6px}#wd_root .wd-cw+.wd-cw canvas{margin-top:0}#wd_root .wd-cw-rates canvas{margin-bottom:6px}#wd_root .wd-chartmsg{font-size:12px;color:var(--text2)}#wd_root .wd-chartmsg:empty{display:none}',
         '#wd_root .wd-liftlive{flex:none;max-height:46%;overflow:auto;margin-top:6px}#wd_root .wd-liftlive:empty{display:none}#wd_root .wd-liftlive .rrow{padding:2px 0;font-size:12px;max-width:none}#wd_root .wd-liftlive .dtable :is(td,th){padding:2px 6px;font-size:11.5px}#wd_root .wd-showh{display:none}',
         // Set-up: three columns of one-line fields
@@ -2058,7 +2058,7 @@
         } else { ST.modelStale = false; ST.settingsStale = false; }
         if (!ST.sim) ST.M = M;
         _fit();
-        if (ST.sim && !ST.wb) _mountViews();
+        if (!ST.wb) _mountViews();
         _renderAll();
         _publish();
     }
