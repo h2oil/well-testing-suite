@@ -40,6 +40,7 @@
 //   • 48-calc-help-utilities
 //   • 48-calc-help-welltest
 //   • 48-calc-help-wpcourse
+//   • 48-calc-perfkit
 //   • 48-calc-wellbore
 //   • 48-calc-wellkill
 //   • 48-calc-wk-dynamic
@@ -5283,24 +5284,36 @@ G.WTS_simRig = {
             'Comma, semicolon or tab separated. Values without a unit are read in the units shown in the table. Gauge pressures are made absolute with 1 atm.',
         example: 'type,q (MSCFD),pwf (psia),pws (psia)\nstab,2624.6,1700,\nstab,4154.7,1500,\nstab,5425.1,1300,'
     };
+    // rows [{kind, q, pwf, pws}] in Field units → the cells of the table, blank below the last one
+    function _cells(rows) {
+        var o = {};
+        for (var i = 1; i <= NROWS; i++) {
+            var r = rows[i - 1], t = function (v) { return r && v != null && isFinite(v) ? String(v) : ''; }, e = _byId(P + 'k' + i);
+            o[P + 'k' + i] = r && r.kind ? r.kind : e ? String(e.value) : 'trans';
+            o[P + 'q' + i] = t(r && r.q); o[P + 'pwf' + i] = t(r && r.pwf); o[P + 'pws' + i] = t(r && r.pws);
+        }
+        return o;
+    }
     function _applyCsv(res) {
-        var n = res.rows.length;
-        _canon(function () {
-            for (var i = 1; i <= NROWS; i++) {
-                var r = res.rows[i - 1];
-                var put = function (id, v) { var e = _byId(id); if (e) e.value = (r && isFinite(v)) ? String(v) : ''; };
-                put(P + 'q' + i, r && r.q); put(P + 'pwf' + i, r && r.pwf); put(P + 'pws' + i, r && r.pws);
-                if (r && r.kind) { var k = _byId(P + 'k' + i); if (k) k.value = r.kind; }
-            }
-        });
+        var n = res.rows.length, K = G.WTS_perfkit, next = _cells(res.rows), was = K.vals(Object.keys(next));
+        K.put(next);
         G.calcGasDeliv();
-        return 'Imported ' + n + ' test point' + (n === 1 ? '' : 's') + (n < NROWS ? '; rows ' + (n + 1) + '–' + NROWS + ' cleared.' : '.');
+        return { text: 'Imported ' + n + ' test point' + (n === 1 ? '' : 's') + (n < NROWS ? '; rows ' + (n + 1) + '–' + NROWS + ' cleared.' : '.'), undo: function () { K.put(was); } };
     }
 
     function _field(id, label, value, extra) {
         return '<div class="fg-item"><label for="' + id + '">' + label + '</label>' +
             '<input type="number" step="any" id="' + id + '" value="' + (value == null ? '' : value) + '"' + (extra || '') + '></div>';
     }
+    // what a field takes, in Field units (the limits of compute(); a value that only does not go with another one is explained by the list of errors)
+    var RULES = { gd_pr: ['Average reservoir pressure', 50, 30000], gd_pb: ['AOF back-pressure', 0, 100], gd_nass: ['The exponent n', 0.5, 1, '', { blank: true }],
+        gd_pwfd: ['Flowing pressure', 0, 30000, '', { blank: true }], gd_qt: ['Target rate', 0, 1e7, '', { above: true, blank: true }] };
+    function _rule(t) {
+        if (RULES[t.id]) return RULES[t.id]; var m = /^gd_(q|pwf|pws)(\d)$/.exec(t.id);
+        return m ? [(m[1] === 'q' ? 'The rate' : m[1]) + ' of point ' + m[2], 0, m[1] === 'q' ? 1e7 : 30000, '', { above: true, blank: true }] : null;
+    }
+    var V = null, LAST = null, H = 0, IMP = {};                          // the views of the page that is open, its result, the height of the plot, the paste box
+    var EX = { gd_type: 'faf', gd_pr: 1952, gd_pb: 14.65, gd_nass: 0.85, gd_pwfd: 1000, gd_qt: 5000 };
     function _select(id, opts, sel, aria) {
         var h = '<select id="' + id + '"' + (aria ? ' aria-label="' + aria + '"' : '') + (aria ? ' style="width:100%;min-width:72px"' : '') + '>';
         for (var k in opts) h += '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + opts[k] + '</option>';
@@ -5308,22 +5321,11 @@ G.WTS_simRig = {
     }
 
     function _pageHtml() {
-        // min-width:0 lets the grid columns shrink below the test-point table's
-        // intrinsic width at 375 px (the table then scrolls inside its wrapper).
-        var h = '<div id="gd_root"><div class="cols-2"><div style="min-width:0">';
-        // Card 1 — test type & reservoir
-        h += '<div class="card"><div class="card-title">Test Type &amp; Reservoir</div><div class="fg">';
-        h += '<div class="fg-item"><label for="gd_type">Test type</label>' + _select('gd_type', TYPES, 'faf') + '</div>';
-        h += _field('gd_pr', 'Average reservoir pressure, absolute (psia)', 1952);
-        h += _field('gd_pb', 'AOF back-pressure, absolute (psia)', 14.65);
-        h += _field('gd_nass', 'Assumed exponent n, single-point only', 0.85, ' min="0.5" max="1"');
-        h += _field('gd_pwfd', 'Flowing pressure for rate readout, absolute (psia)', 1000);
-        h += _field('gd_qt', 'Target rate for pressure readout (MSCFD)', 5000);
-        h += '</div></div>';
-        // Card 2 — test points
-        h += '<div class="card"><div class="card-title">Test Points</div>';
-        h += '<div style="overflow-x:auto"><table class="dtable" id="gd_pts"><thead><tr>' +
-            '<th>#</th><th>Point type</th>' +
+        var K = G.WTS_perfkit, L = '<div class="card"><div class="card-title">Test Points</div><div class="fg wts-line">' +
+            '<div class="fg-item pk-list"><label for="gd_type">Test type</label>' + _select('gd_type', TYPES, 'faf') + '</div></div>';
+        // the test points stand first, the values under them; the report keeps its two headings (WTS_rpOrder below)
+        L += '<div class="pk-scroll" data-no-stack><table class="dtable pk-t" id="gd_pts"><thead><tr>' +
+            '<th>#</th><th class="pk-k">Point type</th>' +
             '<th data-wts-unit-label="gasRateSmall">Rate q (MSCFD)</th>' +
             '<th data-wts-unit-label="pressureA">pwf, abs (psia)</th>' +
             '<th data-wts-unit-label="pressureA">pws before flow, abs (psia)</th>' +
@@ -5331,21 +5333,25 @@ G.WTS_simRig = {
         for (var i = 1; i <= NROWS; i++) {
             var d = DEF_ROWS[i - 1] || ['', ''];
             var cell = function (id, val, aria) {
-                return '<td><input type="number" step="any" id="' + id + '" value="' + val + '" aria-label="' + aria + '" style="width:100%;min-width:72px"></td>';
+                return '<td><input type="number" step="any" id="' + id + '" value="' + val + '" aria-label="' + aria + '"></td>';
             };
-            h += '<tr><td>' + i + '</td>' +
+            L += '<tr><td>' + i + '</td>' +
                 '<td>' + _select(P + 'k' + i, KINDS, i <= 3 ? 'stab' : 'trans', 'Point ' + i + ' type') + '</td>' +
                 cell(P + 'q' + i, d[0], 'Point ' + i + ' rate q') +
                 cell(P + 'pwf' + i, d[1], 'Point ' + i + ' flowing pressure pwf') +
-                cell(P + 'pws' + i, '', 'Point ' + i + ' shut-in pressure before flow pws') +
+                cell(P + 'pws' + i, '', 'Point ' + i + ' shut-in pressure before flow pws').replace('<td>', '<td class="gd-pws">') +
                 '</tr>';
         }
-        h += '</tbody></table></div>';
-        h += '<div class="info-bar" style="margin-top:12px">A row is used when both rate and pwf are filled in. pws is only needed for transient points of a modified isochronal test. All pressures absolute.</div>';
-        h += '<div id="gd_csv_host"></div>';
-        h += '<div class="btn-row"><button class="btn btn-primary" id="gd_go" onclick="calcGasDeliv()">Calculate</button></div>';
-        h += '</div>';
-        h += '</div><div style="min-width:0"><div id="gd_res"></div></div></div></div>';
+        L += '</tbody></table></div><div class="pk-say">A row counts with rate and pwf. pws: modified isochronal test only.</div>';
+        L += '<div class="btn-row wts-pane-off rp-skip" inert aria-hidden="true"><button class="btn btn-primary" id="gd_go" tabindex="-1" onclick="calcGasDeliv()">Calculate</button></div></div>';
+        L += '<div class="card"><div class="card-title">Reservoir and readouts</div><div class="fg wts-line">' +
+            _field('gd_pr', 'Average reservoir pressure, absolute (psia)', 1952) +
+            _field('gd_pb', 'AOF back-pressure, absolute (psia)', 14.65) +
+            _field('gd_nass', 'Assumed exponent n, single-point only', 0.85, ' min="0.5" max="1"') +
+            _field('gd_pwfd', 'Flowing pressure for rate readout, absolute (psia)', 1000) +
+            _field('gd_qt', 'Target rate for pressure readout (MSCFD)', 5000) + '</div></div>';
+        var h = '<div id="gd_root" class="pk" data-help="page"><div class="wts-top">' + K.bar({ id: 'gd', imp: true, take: true, send: true, more: true }) + '<div class="wts-ans rp-skip" id="gd_ans"></div></div>' +
+            '<div class="wts-body wts-io" style="--wts-in:44%"><div class="wts-in">' + L + '</div><div class="wts-out"><div id="gd_vt"></div><div id="gd_res" class="pk-two" aria-live="off"></div></div></div>' + K.importBox('gd', 'Import test points') + '</div>';
         return h;
     }
 
@@ -5355,19 +5361,48 @@ G.WTS_simRig = {
         var t = _byId('pgTitle'), s = _byId('pgSub');
         if (t) t.textContent = TITLE;
         if (s) s.textContent = SUB;
+        var K = G.WTS_perfkit; K.css(); V = null; LAST = null; H = 0;
         body.innerHTML = _pageHtml();
         _tag(UNITS);
-        if (G.WTS_csv && typeof G.WTS_csv.mountImporter === 'function') G.WTS_csv.mountImporter(_byId('gd_csv_host'), CSV_SPEC, _applyCsv);
+        IMP = K.importer('gd', CSV_SPEC, _applyCsv);
         var root = _byId('gd_root');
-        if (root && root.addEventListener) {
-            root.addEventListener('change', function (e) {
-                var id = e && e.target && e.target.id;
-                if (id && id.indexOf(P) === 0) G.calcGasDeliv();
-            });
+        if (root && root.addEventListener && G.WTS_ui && typeof G.WTS_panes === 'function') {
+            K.entry(root, _rule, function () { G.calcGasDeliv(); }); K.goTo(root);
+            V = G.WTS_panes(root, { key: 'gasdeliv', sub: true, attr: 'data-wts-view', host: _byId('gd_vt'), panel: _byId('gd_res'), label: 'Results', remember: false, onOpen: function (id) { if (id === 'plot') _drawChart(LAST); },
+                tabs: [{ id: 'plot', label: 'Plot', help: 'page' }, { id: 'table', label: 'Table', help: 'page' }] });
+            K.menus('gd', { imp: function () { return [{ label: 'From a file…', hint: '.csv, .txt', run: function () { IMP.open(true); } }, { label: 'Paste a table…', run: function () { IMP.open(); } }]; },
+                take: function () { return G.WTS_takeFrom ? G.WTS_takeFrom.menu('gasdeliv') : []; }, send: _sendRows, more: _moreRows });
+            K.live(root, function () { _drawChart(LAST); });
         }
         G.calcGasDeliv();
     }
     G.renderGasDeliverability = renderGasDeliverability;
+    // the report prints a field that moved under its old heading, in the old order (docs/UI-PLAN.md 3.15; from ui-check.js --write-order)
+    (G.WTS_rpOrder = G.WTS_rpOrder || {}).gasdeliv = [{ title: 'Test Type & Reservoir', ids: ['gd_type', 'gd_pr', 'gd_pb', 'gd_nass', 'gd_pwfd', 'gd_qt'] }, { title: 'Test Points', ids: [] }];
+
+    // ── menus ────────────────────────────────────────────────────────
+    function _moreRows() {
+        var K = G.WTS_perfkit, ex = Object.assign({}, EX, _cells(DEF_ROWS.map(function (r) { return { kind: 'stab', q: r[0], pwf: r[1] }; })));
+        for (var i = DEF_ROWS.length + 1; i <= NROWS; i++) ex[P + 'k' + i] = 'trans';
+        return [{ label: 'Example', hint: 'flow-after-flow test', run: function () { K.change('The example test stands in the fields', ex, 'The example stands in the fields already'); } },
+            { label: 'Clear the test points', run: function () { K.change('Test points cleared', _cells([]), 'There are no test points'); } }];
+    }
+    function _sendRows() {
+        var r = LAST, K = G.WTS_perfkit, why = r ? null : 'nothing is worked out yet', pr = r && { id: 'wp_pr', label: 'Reservoir pressure', value: r.pr }, gas = { id: 'wp_ftype', label: 'Fluid', value: 'gas', text: 'Gas' }, sig = function (x) { return +x.toPrecision(7); };
+        return [{ label: 'Nodal Analysis: C and n', hint: r ? 'n ' + _fx(r.cn.n, 3) : '', why: why, run: function () { K.nodal(TITLE, 2, [gas, { id: 'wp_ipr', label: 'Inflow', value: 'backPressure', text: 'Back-pressure C and n' }, pr, { id: 'wp_ip_C', label: 'Coefficient C', value: sig(r.cn.C) }, { id: 'wp_ip_n', label: 'Exponent n', value: sig(r.cn.n) }]); } },
+            { label: 'Nodal Analysis: a and b', hint: r && r.lit.ok ? 'LIT' : '', why: why || (r.lit.ok ? null : 'no usable LIT line'), run: function () { K.nodal(TITLE, 2, [gas, { id: 'wp_ipr', label: 'Inflow', value: 'litP2', text: 'LIT in p²' }, pr, { id: 'wp_ip_a', label: 'LIT a', value: sig(r.lit.a) }, { id: 'wp_ip_b', label: 'LIT b', value: sig(r.lit.b) }]); } }];
+    }
+    function _sheet() { var T = G.WTS_testlog; try { return T && T.toGasdeliv ? T.toGasdeliv(null, {}) : null; } catch (e) { return null; } }
+    if (G.WTS_takeFrom && G.WTS_takeFrom.register) G.WTS_takeFrom.register({
+        id: 'testlog_gasdeliv', label: 'Test Data Sheet', hint: 'rates and pressures of the flow periods', to: ['gasdeliv'],
+        ready: function () { var r = _sheet(); return r && r.ok ? { ok: true } : { ok: false, why: 'no gas period with a WHP on the sheet' }; },
+        run: function () {
+            var r = _sheet(), K = G.WTS_perfkit; if (!r || !r.ok) return; var n = Math.min(NROWS, r.rows.length), l = r.rows.slice(-n), left = r.rows.length - n, next = _cells(l), was = K.vals(Object.keys(next)), sig = function (x) { return +Number(x).toPrecision(10); };
+            next = _cells(l.map(function (p) { return { kind: p.kind, q: sig(p.q), pwf: sig(p.pwf), pws: p.pws == null ? null : sig(p.pws) }; })); K.put(next);
+            G.WTS_ui.done(n + (n === 1 ? ' test point' : ' test points') + ' taken from the Test Data Sheet' + (left ? ' (the last ' + n + ' of ' + r.rows.length + ')' : ''), { undo: function () { K.put(was); G.WTS_ui.note('gdsheet'); } });
+            if ((r.warnings || []).length) G.WTS_ui.note({ id: 'gdsheet', text: r.warnings.join(' ') });
+        }
+    });
 
     // ── Calc (DOM) ───────────────────────────────────────────────────
     function _readInputs() {
@@ -5414,7 +5449,7 @@ G.WTS_simRig = {
         var pwfdTxt = r.pwfDesign != null ? _u(r.pwfDesign, 'pressureA', 1, 'psia') : '';
         var qtTxt = r.qTarget != null ? _u(r.qTarget, 'gasRateSmall', 1, 'MSCFD') : '';
         // 1 — back-pressure
-        h += '<div class="rbox"><div class="rbox-title">Back-pressure Equation — q = C (p̄r² − pwf²)ⁿ</div>';
+        h += '<div class="rbox pk-half" data-wts-view="plot"><div class="rbox-title">Back-pressure Equation — q = C (p̄r² − pwf²)ⁿ</div>';
         h += _row('Points used', _fmt(r.type === 'single' ? 1 : r.points.length, 0) + ' (' + TYPE_SHORT[r.type] + ')');
         h += _row('Exponent n', _fx(cn.n, 4));
         h += _row('Coefficient C', cn.C.toExponential(4) + ' MSCFD/psia²ⁿ');
@@ -5425,7 +5460,7 @@ G.WTS_simRig = {
         if (r.qTarget != null) h += _row('pwf at q = ' + qtTxt, cn.qAboveAof ? 'above AOF' : _u(cn.pwfAtQ, 'pressureA', 1, 'psia'));
         h += '</div>';
         // 2 — LIT
-        h += '<div class="rbox"><div class="rbox-title">LIT Equation — p̄r² − pwf² = a·q + b·q²</div>';
+        h += '<div class="rbox pk-half" data-wts-view="plot"><div class="rbox-title">LIT Equation — p̄r² − pwf² = a·q + b·q²</div>';
         if (r.type === 'single') {
             h += _row('Status', 'LIT needs at least two points');
         } else {
@@ -5444,10 +5479,10 @@ G.WTS_simRig = {
         h += '</div>';
         // 3 — verdicts (direct children of _res so each is its own report callout)
         r.verdicts.forEach(function (x) {
-            h += '<div style="color:' + (VCOL[x.level] || 'var(--yellow)') + ';margin:6px 0;font-size:13px">' + x.text + '</div>';
+            h += '<div class="pk-verd" data-wts-view="plot" style="color:' + (VCOL[x.level] || 'var(--yellow)') + '">' + x.text + '</div>';
         });
         // 4 — deliverability table (values written already converted)
-        h += '<div class="rbox"><div class="rbox-title">Deliverability Table</div><div style="overflow-x:auto"><table class="dtable"><thead><tr>' +
+        h += '<div class="rbox" data-wts-view="table"><div class="rbox-title">Deliverability Table</div><div class="pk-scroll"><table class="dtable"><thead><tr>' +
             '<th data-wts-unit-label="pressureA">pwf (' + _lab('pressureA', 'psia') + ')</th>' +
             '<th data-wts-unit-label="gasRateSmall">q (C and n) (' + _lab('gasRateSmall', 'MSCFD') + ')</th>' +
             '<th data-wts-unit-label="gasRateSmall">q (LIT) (' + _lab('gasRateSmall', 'MSCFD') + ')</th>' +
@@ -5458,11 +5493,11 @@ G.WTS_simRig = {
         });
         h += '</tbody></table></div></div>';
         // 5 — chart
-        h += '<div class="chart-wrap"><canvas id="gd_chart" width="600" height="340"></canvas></div>';
+        h += '<div class="chart-wrap" data-wts-view="plot"><canvas id="gd_chart" width="600" height="340"></canvas></div>';
         // 6 — notes
-        h += '<div><b>Notes</b> AOF is the rate at a sandface back-pressure of ' + _u(r.pb, 'pressureA', 2, 'psia') +
+        h += '<div class="pk-method" data-wts-view="table">' + G.WTS_perfkit.fold('<div><b>Notes</b> AOF is the rate at a sandface back-pressure of ' + _u(r.pb, 'pressureA', 2, 'psia') +
             '. Pressures are squared (p² method), which is adequate below about ' + _u(2000, 'pressureA', 0, 'psia') + ' or where μZ is nearly constant; use pseudo-pressure analysis in PRiSM for high-pressure gas. ' +
-            _basisNote() + '</div>';
+            _basisNote() + '</div>') + '</div>';
         return h;
     }
 
@@ -5487,8 +5522,8 @@ G.WTS_simRig = {
         return { xMin: X.min, xMax: X.max, xDec: X.dec, yMin: Y.min, yMax: Y.max, yDec: Y.dec };
     };
     function _drawChart(r) {
-        var cv = _byId('gd_chart');
-        if (!cv || typeof drawLineChart !== 'function') return;   // host-scope helper when injected
+        var cv = _byId('gd_chart'), K = G.WTS_perfkit, res = _byId('gd_res');
+        if (!r || !cv || typeof drawLineChart !== 'function') return;   // host-scope helper when injected
         var cnPts = [], litPts = [];
         r.table.slice().reverse().forEach(function (t) {
             cnPts.push({ x: _dv(t.qCn, 'gasRateSmall'), y: _dv(t.pwf, 'pressure') });
@@ -5499,12 +5534,33 @@ G.WTS_simRig = {
         var ds = [{ label: 'C and n', color: '#f0883e', data: cnPts, points: false, width: 2 }];
         if (litPts.length) ds.push({ label: 'LIT', color: '#58a6ff', data: litPts, points: false, dash: [6, 4], width: 2 });
         ds.push({ label: 'Test points', color: '#3fb950', data: testPts, points: true, width: 0.001 });
-        try {
-            drawLineChart(cv, ds, Object.assign(G.WTS_chartFromZero(cv, ds), {
-                xLabel: 'Gas rate (' + _lab('gasRateSmall', 'MSCFD') + ')',
-                yLabel: 'pwf (' + _lab('pressureA', 'psia') + ')'
-            }));
-        } catch (e) { /* chart is cosmetic */ }
+        H = K.under(cv, res, H);
+        K.chart(cv, H, function (c) {
+            try {
+                drawLineChart(c, ds, Object.assign(G.WTS_chartFromZero(c, ds), {
+                    xLabel: 'Gas rate (' + _lab('gasRateSmall', 'MSCFD') + ')',
+                    yLabel: 'pwf (' + _lab('pressureA', 'psia') + ')'
+                }));
+            } catch (e) { /* chart is cosmetic */ }
+        });
+    }
+
+    // the test type beside Import; the shut-in pressures and the assumed n are pale while the type does not use them
+    function _head(type) {
+        var k = _byId('gd_kind'), root = _byId('gd_root'), off = type !== 'miso', n = _byId('gd_nass'), ns = type !== 'single'; if (k) k.textContent = TYPES[type] || '';
+        if (root && root.querySelectorAll) [].forEach.call(root.querySelectorAll('.gd-pws'), function (c) { c.classList.toggle('is-off', off); c.title = off ? 'Used only by a modified isochronal test' : ''; });
+        n = n && n.closest ? n.closest('.fg-item') : null; if (n) { n.classList.toggle('pk-off', ns); n.title = ns ? 'Used only by a single-point test' : ''; }
+    }
+    function _answers(r) {
+        var h = _byId('gd_ans'), k = G.WTS_ui, t = G.WTS_perfkit.text; if (!h || !k || !k.answers) return;
+        var ok = !!r.ok, w = ok ? r.warnings.join(' ') : '', q = function (x) { return t(x, 'gasRateSmall', 0, 'MSCFD'); }, p = function (x) { return t(x, 'pressureA', 0, 'psia'); }, A = [
+            { label: 'AOF, C and n', value: ok ? q(r.cn.aof) : '—', st: !ok ? null : /long extrapolation|Single-point/.test(w) ? 'warn' : 'ok', title: 'Absolute open flow from the back-pressure equation' },
+            { label: 'AOF, LIT', value: ok && r.lit.ok ? q(r.lit.aof) : '—', st: !ok || r.type === 'single' ? null : r.lit.ok ? 'ok' : 'warn', title: ok && !r.lit.ok ? 'No usable LIT line' : 'Absolute open flow from a and b' },
+            { label: 'n', value: ok ? _fx(r.cn.n, 3) : '—', st: !ok ? null : r.cn.n >= 0.5 && r.cn.n <= 1 ? 'ok' : 'warn', title: 'Exponent, 0.5 (turbulent) to 1.0 (laminar)' },
+            { label: 'C', value: ok ? r.cn.C.toExponential(3) : '—', title: 'Coefficient C in MSCFD/psia²ⁿ' }];
+        if (ok && r.pwfDesign != null) A.push({ label: 'q at ' + p(r.pwfDesign), value: q(r.cn.qAtPwf), title: 'Rate from C and n at this flowing pressure' });
+        if (ok && r.qTarget != null) A.push({ label: 'pwf at ' + q(r.qTarget), value: r.cn.qAboveAof ? 'above AOF' : p(r.cn.pwfAtQ), st: r.cn.qAboveAof ? 'bad' : null, title: 'Flowing pressure from C and n at this rate' });
+        k.answers(h, A.map(function (a) { a.open = 'plot'; return a; }), function (id) { if (V) V.open(id); });
     }
 
     function _calcImpl() {
@@ -5516,11 +5572,11 @@ G.WTS_simRig = {
         var inp = _readInputs();
         var r = compute(inp);
         G.WTS_state = G.WTS_state || {};
+        LAST = r.ok ? r : null; _head(inp.type); _answers(r);
         if (!r.ok) {
             G.WTS_state.gasdeliv = { ok: false, type: inp.type, errors: r.errors.slice(), aofCn: null, aofLit: null, ts: Date.now() };
             if (res) {
-                res.innerHTML = '<div class="val-error"><strong>Please fix the following:</strong><ul>' +
-                    r.errors.map(function (m) { return '<li>' + m + '</li>'; }).join('') + '</ul></div>';
+                res.innerHTML = G.WTS_perfkit.errors(r.errors.map(function (m, i) { return { id: r.errorIds[i], text: m }; }));
                 res.setAttribute('data-done', '1');
             }
             r.errorIds.forEach(function (id) { var e = id && _byId(id); if (e && e.classList) e.classList.add('input-err'); });
@@ -5534,6 +5590,7 @@ G.WTS_simRig = {
         };
         if (res) {
             res.innerHTML = _resultsHtml(r);
+            G.WTS_perfkit.folds(res, 'gasdeliv_notes'); if (V) V.refresh();
             _drawChart(r);
             res.setAttribute('data-done', '1');
         }
@@ -5966,19 +6023,26 @@ G.WTS_simRig = {
             'Values without a unit are read in the units shown in the table. Gauge pressures are made absolute with 1 atm.',
         example: 'q (BPD),pwf (psia)\n100,1800\n160,1400'
     };
-    function _applyCsv(res) {
-        var n = res.rows.length;
-        _canon(function () {
-            for (var i = 1; i <= NPTS; i++) {
-                var r = res.rows[i - 1];
-                var eq = _byId('oi_q' + i), ep = _byId('oi_pwf' + i);
-                if (eq) eq.value = (r && isFinite(r.q)) ? String(r.q) : '';
-                if (ep) ep.value = (r && isFinite(r.pwf)) ? String(r.pwf) : '';
-            }
-        });
-        G.calcOilIPR();
-        return 'Imported ' + n + ' test point' + (n === 1 ? '' : 's') + (n < NPTS ? '; rows ' + (n + 1) + '–' + NPTS + ' cleared.' : '.');
+    // rows [{q, pwf}] in Field units → the cells of the table, blank below the last one
+    function _cells(rows) {
+        var o = {}; for (var i = 1; i <= NPTS; i++) { var r = rows[i - 1]; o['oi_q' + i] = r && isFinite(r.q) ? String(r.q) : ''; o['oi_pwf' + i] = r && isFinite(r.pwf) ? String(r.pwf) : ''; }
+        return o;
     }
+    function _applyCsv(res) {
+        var n = res.rows.length, K = G.WTS_perfkit, next = _cells(res.rows), was = K.vals(Object.keys(next));
+        K.put(next);
+        G.calcOilIPR();
+        return { text: 'Imported ' + n + ' test point' + (n === 1 ? '' : 's') + (n < NPTS ? '; rows ' + (n + 1) + '–' + NPTS + ' cleared.' : '.'), undo: function () { K.put(was); } };
+    }
+    // what a field takes, in Field units (the limits of _validate; a value that only does not go with another one is explained by the list of errors)
+    var RULES = { oi_pr: ['Average reservoir pressure', 50, 30000], oi_pb: ['Bubble-point pressure', 0, 30000, '', { blank: true }], oi_fe: ['Flow efficiency FE', 0.3, 2, '', { blank: true }],
+        oi_pwfd: ['Flowing pressure', 0, 30000, '', { blank: true }], oi_qt: ['Target rate', 0, 1e6, '', { above: true, blank: true }], oi_prf: ['Future reservoir pressure', 0, 30000, '', { above: true, blank: true }] };
+    function _rule(t) {
+        if (RULES[t.id]) return RULES[t.id]; var m = /^oi_(q|pwf)(\d)$/.exec(t.id);
+        return m ? [(m[1] === 'q' ? 'The rate' : 'pwf') + ' of point ' + m[2], 0, m[1] === 'q' ? 1e6 : 30000, '', { above: m[1] === 'q', blank: true }] : null;
+    }
+    var VIEW = null, LAST = null, H = 0, IMP = {};                          // the views of the page that is open, its result, the height of the plot, the paste box
+    var EX = { oi_method: 'vogel', oi_pr: 2400, oi_pb: 2400, oi_fe: 1, oi_pwfd: 1200, oi_qt: 150, oi_prf: '' };
 
     function _field(id, label, val, extra) {
         return '<div class="fg-item"><label for="' + id + '">' + label + '</label>' +
@@ -5995,42 +6059,73 @@ G.WTS_simRig = {
         var rows = '';
         for (var i = 1; i <= NPTS; i++) {
             rows += '<tr><td>' + i + '</td>' +
-                '<td><input type="number" id="oi_q' + i + '" value="' + (i === 1 ? '100' : '') + '" step="any" style="width:100%;min-width:72px" aria-label="Test point ' + i + ' rate q"></td>' +
-                '<td><input type="number" id="oi_pwf' + i + '" value="' + (i === 1 ? '1800' : '') + '" step="any" style="width:100%;min-width:72px" aria-label="Test point ' + i + ' flowing pressure pwf, absolute"></td></tr>';
+                '<td><input type="number" id="oi_q' + i + '" value="' + (i === 1 ? '100' : '') + '" step="any" aria-label="Test point ' + i + ' rate q"></td>' +
+                '<td><input type="number" id="oi_pwf' + i + '" value="' + (i === 1 ? '1800' : '') + '" step="any" aria-label="Test point ' + i + ' flowing pressure pwf, absolute"></td></tr>';
         }
+        var K = G.WTS_perfkit; K.css(); VIEW = null; LAST = null; H = 0;
+        // the method and the test points stand first, the values under them; the report keeps its two headings (WTS_rpOrder below)
         body.innerHTML =
-            '<div id="oi_root"><div class="cols-2">' +
-            '<div>' +
-            '<div class="card"><div class="card-title">Reservoir &amp; Method</div><div class="fg">' +
-            '<div class="fg-item"><label for="oi_method">IPR method</label><select id="oi_method">' + opts + '</select></div>' +
+            '<div id="oi_root" class="pk" data-help="page"><div class="wts-top">' + K.bar({ id: 'oi', imp: true, send: true, more: true }) + '<div class="wts-ans rp-skip" id="oi_ans"></div></div>' +
+            '<div class="wts-body wts-io" style="--wts-in:44%"><div class="wts-in">' +
+            '<div class="card"><div class="card-title">Test Points</div><div class="fg wts-line">' +
+            '<div class="fg-item pk-list"><label for="oi_method">IPR method</label><select id="oi_method">' + opts + '</select></div></div>' +
+            '<div class="pk-scroll" data-no-stack><table class="dtable pk-t" id="oi_pts"><thead><tr><th>#</th>' +
+            '<th data-wts-unit-label="liquidRate">Rate q (' + _lab('liquidRate', 'BPD') + ')</th>' +
+            '<th data-wts-unit-label="pressureA">pwf, abs (' + _lab('pressureA', 'psia') + ')</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+            '<div class="pk-say">Vogel and straight-line PI use test point 1; Fetkovich fits every filled row.</div>' +
+            '<div class="btn-row wts-pane-off rp-skip" inert aria-hidden="true"><button class="btn btn-primary" id="oi_go" tabindex="-1" onclick="calcOilIPR()">Calculate</button></div>' +
+            '</div>' +
+            '<div class="card"><div class="card-title">Reservoir and readouts</div><div class="fg wts-line">' +
             _field('oi_pr', 'Average reservoir pressure (psia)', '2400') +
             _field('oi_pb', 'Bubble-point pressure (psia)', '2400') +
             _field('oi_fe', 'Flow efficiency FE, Standing', '1.0') +
             _field('oi_pwfd', 'Flowing pressure for rate readout (psia)', '1200') +
             _field('oi_qt', 'Target rate for pressure readout (BPD)', '150') +
-            _field('oi_prf', 'Future average reservoir pressure (psia)', '') +
+            _field('oi_prf', 'Future average reservoir pressure (psia)', '', ' placeholder="none"') +
             '</div></div>' +
-            '<div class="card"><div class="card-title">Test Points</div>' +
-            '<div style="overflow-x:auto"><table class="dtable" id="oi_pts"><thead><tr><th>#</th>' +
-            '<th data-wts-unit-label="liquidRate">Rate q (' + _lab('liquidRate', 'BPD') + ')</th>' +
-            '<th data-wts-unit-label="pressureA">pwf, abs (' + _lab('pressureA', 'psia') + ')</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-            '<div style="font-size:12px;color:var(--text2);margin-top:6px">Vogel and straight-line PI use test point 1; Fetkovich fits every filled row.</div>' +
-            '<div id="oi_csv_host"></div>' +
-            '<div class="btn-row"><button class="btn btn-primary" id="oi_go" onclick="calcOilIPR()">Calculate</button></div>' +
-            '</div>' +
-            '</div>' +
-            '<div><div id="oi_res"></div></div>' +
-            '</div></div>';
+            '</div><div class="wts-out"><div id="oi_vt"></div><div id="oi_res" class="pk-two" aria-live="off"></div></div></div>' + K.importBox('oi', 'Import test points') + '</div>';
         _tag(UNITS);
-        if (G.WTS_csv && typeof G.WTS_csv.mountImporter === 'function') G.WTS_csv.mountImporter(_byId('oi_csv_host'), CSV_SPEC, _applyCsv);
+        IMP = K.importer('oi', CSV_SPEC, _applyCsv);
         var root = _byId('oi_root');
-        if (root && root.addEventListener) {
-            root.addEventListener('change', function (e) {
-                var id = e && e.target && e.target.id;
-                if (id && id.indexOf(P) === 0 && id !== 'oi_go') G.calcOilIPR();
-            });
+        if (root && root.addEventListener && G.WTS_ui && typeof G.WTS_panes === 'function') {
+            K.entry(root, _rule, function () { G.calcOilIPR(); }); K.goTo(root);
+            VIEW = G.WTS_panes(root, { key: 'oilipr', sub: true, attr: 'data-wts-view', host: _byId('oi_vt'), panel: _byId('oi_res'), label: 'Results', remember: false, onOpen: function (id) { if (id === 'plot') _chart(LAST); },
+                tabs: [{ id: 'plot', label: 'Plot', help: 'page' }, { id: 'table', label: 'Table', help: 'page' }] });
+            K.menus('oi', { imp: function () { return [{ label: 'From a file…', hint: '.csv, .txt', run: function () { IMP.open(true); } }, { label: 'Paste a table…', run: function () { IMP.open(); } }]; }, send: _sendRows, more: _moreRows });
+            K.live(root, function () { _chart(LAST); });
         }
         G.calcOilIPR();
+    }
+    // the report prints a field that moved under its old heading, in the old order (docs/UI-PLAN.md 3.15; from ui-check.js --write-order)
+    (G.WTS_rpOrder = G.WTS_rpOrder || {}).oilipr = [{ title: 'Reservoir & Method', ids: ['oi_method', 'oi_pr', 'oi_pb', 'oi_fe', 'oi_pwfd', 'oi_qt', 'oi_prf'] }, { title: 'Test Points', ids: [] }];
+
+    // ── menus and answers ────────────────────────────────────────────────
+    function _moreRows() {
+        var K = G.WTS_perfkit;
+        return [{ label: 'Example', hint: 'one test point, Vogel', run: function () { K.change('The example test stands in the fields', Object.assign({}, EX, _cells([{ q: 100, pwf: 1800 }])), 'The example stands in the fields already'); } },
+            { label: 'Clear the test points', run: function () { K.change('Test points cleared', _cells([]), 'There are no test points'); } }];
+    }
+    function _sendRows() {
+        var r = LAST, K = G.WTS_perfkit, t = K.text, sig = function (x) { return +x.toPrecision(7); }, rows = r && [{ id: 'wp_ftype', label: 'Fluid', value: 'oil', text: 'Oil' }], hint = '', q = function (x) { return t(x, 'liquidRate', 0, 'BPD'); };
+        if (r) {
+            var m = { 'pi': ['pi', 'Straight-line PI'], 'vogel-sat': ['vogel', 'Vogel with flow efficiency'], 'composite': ['composite', 'Composite (PI above pb, Vogel below)'], 'fetkovich': ['fetkovich', 'Fetkovich C and n'] }[r.mode], fe = _byId('oi_fe') ? K.vals(['oi_fe']).oi_fe : '';
+            rows.push({ id: 'wp_ipr', label: 'Inflow', value: m[0], text: m[1] }, { id: 'wp_pr', label: 'Reservoir pressure', value: r.pr });
+            if (r.mode === 'vogel-sat') { rows.push({ id: 'wp_ip_qmax', label: 'Vogel q max', value: sig(r.qmaxFE1) }, { id: 'wp_ip_FE', label: 'Flow efficiency FE', value: fe === '' ? 1 : +fe }); hint = 'q max ' + q(r.qmaxFE1); }
+            else if (r.mode === 'fetkovich') { rows.push({ id: 'wp_ip_C', label: 'Coefficient C', value: sig(r.C) }, { id: 'wp_ip_n', label: 'Exponent n', value: sig(r.n) }); hint = 'n ' + _fix(r.n, 3); }
+            else { rows.push({ id: 'wp_ip_J', label: 'Productivity index J', value: sig(r.J) }); if (r.mode === 'composite') rows.push({ id: 'wp_respb', label: 'Bubble point', value: r.pb }); hint = 'J ' + t(r.J, 'productivityIndex', 3, 'BPD/psi'); }
+        }
+        return [{ label: 'Nodal Analysis', hint: hint, why: r ? null : 'nothing is worked out yet', run: function () { K.nodal(TITLE, 2, rows); } }];
+    }
+    function _answers(r, inp) {
+        var h = _byId('oi_ans'), k = G.WTS_ui, t = G.WTS_perfkit.text, b = _byId('oi_kind'), m = _byId('oi_method'); if (!h || !k || !k.answers) return;
+        if (b) b.textContent = r.ok ? MODE_LABEL[r.mode] : METHOD_LABEL[m && m.value] || '';
+        var ok = !!r.ok, q = function (x) { return t(x, 'liquidRate', 0, 'BPD'); }, p = function (x) { return t(x, 'pressureA', 0, 'psia'); }, warn = ok && r.verdicts.filter(function (v) { return v.level !== 'ok'; })[0], A = [{ label: 'q max (AOF)', value: ok ? q(r.qmax) : '—', st: !ok ? null : warn ? 'warn' : 'ok', title: warn ? warn.text : 'Rate at zero flowing pressure' }];
+        if (ok && isFinite(inp.pwfDesign)) A.push({ label: 'q at ' + p(inp.pwfDesign), value: q(r.qAtPwf), title: 'Rate at this flowing pressure' });
+        if (ok && isFinite(inp.qTarget)) A.push({ label: 'pwf at ' + q(inp.qTarget), value: r.pwfAtQ == null ? 'above q max' : p(r.pwfAtQ), st: r.pwfAtQ == null ? 'bad' : null, title: 'Flowing pressure at this rate' });
+        if (ok && r.J != null) A.push({ label: 'J', value: t(r.J, 'productivityIndex', _metric() ? 5 : 3, 'BPD/psi'), title: 'Productivity index' });
+        if (ok && r.n != null) A.push({ label: 'n', value: _fix(r.n, 3), st: r.n >= 0.5 && r.n <= 1 ? 'ok' : 'warn', title: 'Fetkovich exponent' });
+        if (ok && r.future) A.push({ label: 'q max, future', value: q(r.future.qmax), title: 'At the future reservoir pressure' });
+        k.answers(h, A.map(function (a) { a.open = 'plot'; return a; }), function (id) { if (VIEW) VIEW.open(id); });
     }
 
     function _row(label, value) { return '<div class="rrow"><span class="rl">' + label + '</span><span class="rv">' + value + '</span></div>'; }
@@ -6060,6 +6155,7 @@ G.WTS_simRig = {
         };
         var r = compute(inp, fmtUI);
         G.WTS_state = G.WTS_state || {};
+        LAST = r.ok ? r : null; _answers(r, inp);
         if (!r.ok) {
             var seen = {};
             r.errorKeys.forEach(function (k) {
@@ -6069,8 +6165,7 @@ G.WTS_simRig = {
             G.WTS_state.oilipr = { ok: false, errors: r.errors.slice(), mode: null, ts: Date.now() };
             if (res) {
                 res.removeAttribute('data-done');
-                res.innerHTML = '<div class="val-error"><strong>Please fix the following:</strong><ul>' +
-                    r.errors.map(function (e) { return '<li>' + _esc(e) + '</li>'; }).join('') + '</ul></div>';
+                res.innerHTML = G.WTS_perfkit.errors(r.errors.map(function (m, i) { return { id: P + r.errorKeys[i], text: m }; }));
             }
             return r;
         }
@@ -6084,7 +6179,7 @@ G.WTS_simRig = {
         if (!res) return r;
 
         var fe = isFinite(inp.fe) ? inp.fe : 1;
-        var h = '<div class="rbox"><div class="rbox-title">IPR Result — ' + MODE_LABEL[r.mode] + '</div>';
+        var h = '<div class="rbox pk-half" data-wts-view="plot"><div class="rbox-title">IPR Result — ' + MODE_LABEL[r.mode] + '</div>';
         if (r.J != null) h += _row('Productivity index J', _metric() ? _u(r.J, 'productivityIndex', 5, 'BPD/psi') : _fix(r.J, 4) + ' BPD/psi');
         if (r.qb != null) h += _row('Rate at bubble point q_b', fmtUI.q(r.qb));
         h += _row('Maximum rate qmax (AOF)', fmtUI.q(r.qmax));
@@ -6102,7 +6197,7 @@ G.WTS_simRig = {
         h += '</div>';
 
         if (r.future) {
-            h += '<div class="rbox"><div class="rbox-title">Future IPR at p̄r = ' + fmtUI.p(r.future.pr) + '</div>';
+            h += '<div class="rbox pk-half" data-wts-view="plot"><div class="rbox-title">Future IPR at p̄r = ' + fmtUI.p(r.future.pr) + '</div>';
             h += _row('Maximum rate qmax (future)', fmtUI.q(r.future.qmax));
             if (isFinite(inp.pwfDesign)) h += _row('Rate at pwf = ' + fmtUI.p(inp.pwfDesign) + ' (future)', r.future.qAtPwf == null ? '—' : fmtUI.q(r.future.qAtPwf));
             h += '</div>';
@@ -6110,11 +6205,11 @@ G.WTS_simRig = {
 
         r.verdicts.forEach(function (vd) {
             var col = vd.level === 'bad' ? 'var(--red)' : vd.level === 'ok' ? 'var(--green)' : 'var(--yellow)';
-            h += '<div style="color:' + col + ';margin:6px 0">' + _esc(vd.text) + '</div>';
+            h += '<div class="pk-verd" data-wts-view="plot" style="color:' + col + '">' + _esc(vd.text) + '</div>';
         });
 
         var qL = _lab('liquidRate', 'BPD'), pL = _lab('pressureA', 'psia'), anyHeld = false;
-        h += '<div class="rbox"><div class="rbox-title">IPR Table</div><div style="overflow-x:auto"><table class="dtable" id="oi_tbl"><thead><tr>' +
+        h += '<div class="rbox" data-wts-view="table"><div class="rbox-title">IPR Table</div><div class="pk-scroll"><table class="dtable" id="oi_tbl"><thead><tr>' +
             '<th>pwf (' + pL + ')</th><th>q (' + qL + ')</th>' + (r.future ? '<th>q future (' + qL + ')</th>' : '') + '</tr></thead><tbody>';
         r.table.forEach(function (row) {
             if (row.heldAtMax || row.heldFuture) anyHeld = true;
@@ -6125,9 +6220,10 @@ G.WTS_simRig = {
         if (anyHeld) h += '<div style="font-size:12px;color:var(--text2);margin-top:4px">* Below the FE validity limit — rate held at qmax (FE = 1).</div>';
         h += '</div>';
 
-        h += '<div class="chart-wrap"><canvas id="oi_chart" width="600" height="340"></canvas></div>';
-        h += '<div style="font-size:12px;color:var(--text2);margin-top:8px"><b>Notes</b> Use absolute pressures consistently; Vogel curves are dimensionless ratios, so gauge-pressure inputs change results by less than about 1 % at typical reservoir pressures.</div>';
+        h += '<div class="chart-wrap" data-wts-view="plot"><canvas id="oi_chart" width="600" height="340"></canvas></div>';
+        h += '<div class="pk-method" data-wts-view="table">' + G.WTS_perfkit.fold('<div style="font-size:12px;color:var(--text2);margin-top:8px"><b>Notes</b> Use absolute pressures consistently; Vogel curves are dimensionless ratios, so gauge-pressure inputs change results by less than about 1 % at typical reservoir pressures.</div>') + '</div>';
         res.innerHTML = h;
+        G.WTS_perfkit.folds(res, 'oilipr_notes'); if (VIEW) VIEW.refresh();
         _chart(r);
         res.setAttribute('data-done', '1');
         return r;
@@ -6138,7 +6234,7 @@ G.WTS_simRig = {
     }
 
     function _chart(r) {
-        var cv = _byId('oi_chart');
+        var cv = _byId('oi_chart'), K = G.WTS_perfkit; if (!r) return;
         var draw = (typeof drawLineChart === 'function') ? drawLineChart : (typeof G.drawLineChart === 'function' ? G.drawLineChart : null); // eslint-disable-line no-undef
         if (!cv || !draw || !cv.getContext) return;
         function xy(p) { return { x: _disp(p.q, 'liquidRate'), y: _disp(p.pwf, 'pressure') }; }
@@ -6146,11 +6242,14 @@ G.WTS_simRig = {
         if (r.curveF && r.curveF.length) ds.push({ label: 'Future IPR', color: '#bc8cff', dash: [4, 4], data: r.curveF.map(xy), points: false, width: 2 });
         var tp = r.points.slice().sort(function (a, b) { return a.q - b.q; }).map(xy);
         if (tp.length) ds.push({ label: 'Test points', color: '#3fb950', data: tp, points: true, width: 0.001 });
-        try {
-            draw(cv, ds, Object.assign(typeof G.WTS_chartFromZero === 'function' ? G.WTS_chartFromZero(cv, ds) : { xMin: 0, yMin: 0, xDec: 0, yDec: 0 }, {
-                xLabel: 'Rate q (' + _lab('liquidRate', 'BPD') + ')', yLabel: 'pwf (' + _lab('pressureA', 'psia') + ')'
-            }));
-        } catch (e) { /* chart is decorative; results stay valid */ }
+        H = K.under(cv, _byId('oi_res'), H);
+        K.chart(cv, H, function (c) {
+            try {
+                draw(c, ds, Object.assign(typeof G.WTS_chartFromZero === 'function' ? G.WTS_chartFromZero(c, ds) : { xMin: 0, yMin: 0, xDec: 0, yDec: 0 }, {
+                    xLabel: 'Rate q (' + _lab('liquidRate', 'BPD') + ')', yLabel: 'pwf (' + _lab('pressureA', 'psia') + ')'
+                }));
+            } catch (e) { /* chart is decorative; results stay valid */ }
+        });
     }
 
     G.calcOilIPR = function () { return _canon(_calcImpl); };
@@ -15998,6 +16097,193 @@ pipesz: {
 })();
 
 // ─── END 48-calc-help-wpcourse ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-perfkit ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════════════
+// WTS — Round-9 helper module (no page): WTS_perfkit — what the three small pages of the Well Performance group have in common in the
+// layout of release 6.5 (docs/UI-PLAN.md 4.4): Gas Lift Quick Design (49-calc-gaslift.js), Gas Deliverability & AOF
+// (41-calc-gasdeliv.js), Oil Well IPR (42-calc-oilipr.js). Everything here stands on the page kit (29-ui-kit.js); nothing calculates.
+//
+//   css()                          the few rules these pages need (once per app)
+//   bar({id, imp, take, send, more, say})   the tool row: Import ▾ … grey text … Take from ▾ Send to ▾ More ▾ (rows are asked at each opening)
+//   menus(root, id, rows)          connects them: {imp, take, send, more} → functions that give the rows of WTS_ui.menu
+//   entry(root, rules, calc)       fields: the first press marks the number, Enter sets it, Esc gives the old one back, a value out of its
+//                                  range is refused in words; one calculation per finished entry
+//   vals(ids) · put(vals)          the stored values of fields, and back exactly (Example, Clear, Import and their Undo), one calculation
+//   importer(root, id, spec, apply)   the paste / file box over the page; the host's own importer stands in it
+//   chart(cv, h, draw)             draws a canvas at the size of its box and the density of the screen
+//   room(cv, above, below, min)    free height for it, also when the results stand under the inputs
+//   errors(res, r, label)          the list "Please fix the following", each line leads to its field
+//   fold(title, html, key) · folds(root)   "Method and limits": closed, its text stays in the report
+//   nodal(from, step, rows)        "Send to Nodal Analysis": opens the page at the place where the values arrive, shows now and new, asks
+// ════════════════════════════════════════════════════════════════════
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis, D = G.document || null;
+    function $(id) { return D && D.getElementById ? D.getElementById(id) : null; }
+    function UI() { return G.WTS_ui || null; }
+    function U() { return G.WTS_units || null; }
+    function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    function metric() { var u = U(); return !!(u && u.getSystem && u.getSystem() === 'metric'); }
+    function canon(fn) { var u = U(); return u && u.runCanonical ? u.runCanonical(fn) : fn(); }
+
+    var CSS = '.pk{--wts-uw:54px}.pk .wts-in,.pk .wts-out{padding-top:0}.pk .card>.fg.wts-line+.fg.wts-line{margin-top:3px}' +
+        '.pk .pk-t td{padding:0 4px 0 0;height:27px}.pk .pk-t th{padding:2px 4px 4px 0;font-size:10.5px;text-transform:none;letter-spacing:0;white-space:normal}.pk .pk-t td:first-child,.pk .pk-t th:first-child{width:18px;color:var(--text2)}' +
+        '.pk .pk-t input,.pk .pk-t select{height:26px;padding:2px 6px;font-size:13px;width:100%;min-width:0;box-sizing:border-box}.pk .pk-t select{padding-right:2px}.pk .pk-t .is-off input{opacity:.45}' +
+        '.pk .pk-say{font-size:12px;line-height:1.4;color:var(--text2);margin-top:6px}' +
+        '.pk .pk-v>div{font-size:12.5px;line-height:1.4;margin:0 0 6px}.pk .pk-v button,.pk .pk-go{border:0;background:none;padding:0;min-height:24px;color:var(--blue);font:inherit;text-align:left;text-decoration:underline;cursor:pointer}' +
+        '.pk .rbox .wts-fold{margin:8px 0 0}.pk .wts-fold-p>div{margin-top:4px!important}.pk .chart-wrap{margin:0 0 8px;padding:8px}.pk .chart-wrap>canvas[style]{max-width:none;margin:0}' +
+        '.pk .pk-scroll{overflow:auto;max-width:100%}.pk .pk-fix th:first-child,.pk .pk-fix td:first-child{position:sticky;left:0;background:var(--bg2);z-index:1}.pk .pk-fix{white-space:nowrap}.pk .pk-fix th{white-space:normal;vertical-align:bottom}' +
+        '.pk .val-error li{margin:2px 0}.pk [hidden]{display:none}.pk .pk-imp .wts-take{width:640px}.pk .pk-imp [data-csv=toggle]{display:none}.pk .pk-imp .wts-csv{margin-top:0!important}' +
+        '.pk .pk-two{display:flex;flex-wrap:wrap}.pk .pk-two>*{flex:1 1 100%;min-width:0;box-sizing:border-box}.pk .pk-two>.pk-half{flex:1 1 calc(50% - 5px);min-width:250px;margin-right:0}.pk .pk-two>.pk-half+.pk-half{margin-left:10px}.main[data-w=s] .pk .pk-two>.pk-half{margin-left:0;flex-basis:100%}' +
+        '.pk .pk-half .rrow{padding:2px 0;gap:8px}.pk .pk-half .rrow .rv{font-size:12.5px}.pk .pk-half .rbox-title{font-size:12.5px;margin-bottom:3px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rbox-title{font-size:11.5px;letter-spacing:-.2px}.main:is([data-w=l],[data-w=m]) .pk .pk-half{padding:7px 9px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rrow{gap:6px;font-size:12px}.main:is([data-w=l],[data-w=m]) .pk .pk-half .rrow .rv{font-size:11.5px;white-space:nowrap}.pk .pk-t .pk-k{width:98px}.main[data-w=s] .pk .pk-t .pk-k{width:112px}' +
+        '.pk .pk-two>.pk-verd{order:1;font-size:12.5px;line-height:1.4;margin:0 0 6px}.pk .pk-two>.chart-wrap{order:2}.pk .pk-two>.pk-half{order:3}.pk .pk-two>.pk-method{order:5}.pk .pk-two>.pk-method .wts-fold{margin:0 0 2px}' +
+        '.pk .wts-line>.pk-list{grid-template-columns:minmax(0,1fr) minmax(0,2.2fr)}.pk .wts-line>.pk-list>select{grid-column:2}.pk .fg.wts-line+.pk-scroll{margin-top:6px}.pk .pk-off>input{opacity:.5}' +
+        '.main[data-w=s] .pk .wts-line>.pk-list{grid-template-columns:minmax(0,1fr)}.main[data-w=s] .pk .wts-line>.pk-list>select{grid-column:1}' +
+        '@media (pointer:coarse){.pk .pk-t input,.pk .pk-t select{height:36px;font-size:16px;padding:2px 4px}.pk .pk-v button,.pk .pk-go{min-height:36px}}';
+    function css() {
+        if (!D || !D.head || !D.createElement || $('wts_perfkit_css')) return;
+        var s = D.createElement('style'); s.id = 'wts_perfkit_css'; s.textContent = CSS; D.head.appendChild(s);
+    }
+
+    // ── tool row ─────────────────────────────────────────────────────
+    function menuBox(id, label, cls, more) {
+        return '<span class="wts-m"' + (more || '') + '><button type="button" class="wts-b' + (id.slice(-5) === '_more' ? ' wts-more' : '') + '" id="' + id + '">' + label + ' ▾</button><div class="wts-p' + (cls || '') + '"></div></span>';
+    }
+    function bar(o) {
+        return '<div class="wts-bar">' + (o.imp ? menuBox(o.id + '_imp', 'Import', ' wts-p--l') : '') + '<span class="is-soft rp-skip" id="' + o.id + '_kind">' + (o.say || '') + '</span><span class="wts-sp"></span>' +
+            (o.take ? menuBox(o.id + '_take', 'Take from', '', ' data-more="rare"') : '') + (o.send ? menuBox(o.id + '_send', 'Send to', '', ' data-more="rare"') : '') + (o.more ? menuBox(o.id + '_more', 'More', '', ' data-end') : '') + '</div>';
+    }
+    function menus(id, rows) {
+        var k = UI(); if (!k || !k.menu) return;
+        Object.keys(rows).forEach(function (n) { var b = $(id + '_' + n); if (b && b.nextElementSibling) k.menu(b, b.nextElementSibling, { rows: rows[n] }); });
+    }
+
+    // ── fields ───────────────────────────────────────────────────────
+    function person(e) { return !!(e.isTrusted || (e.detail && e.detail.user)); }
+    function num(e) { return !!e && e.tagName === 'INPUT' && e.type === 'number'; }
+    function shown(e) { var u = U(); return u && u.displayValue ? u.displayValue(e) : String(e.value); }
+    function fmt(v) { var s = String(+Number(v).toPrecision(5)), dp = (s.split('.')[1] || '').length; return G.WTS_fmtNum ? G.WTS_fmtNum(v, dp, dp) : s; }
+    // the sentence for a value that cannot be, '' = it can. rule: [name, lowest, highest, unit word of a field without a unit of its own, {above: the lowest itself does not count, blank: may be empty}]
+    function why(e, rule) {
+        if (!rule) return ''; var u = U(), c = e.getAttribute('data-wts-unit-cat'), m = c && metric(), s = String(shown(e)).trim(), o = rule[4] || {}, bad = !!(e.validity && e.validity.badInput);
+        if (s === '' && !bad) return o.blank ? '' : rule[0] + ' needs a number';
+        var v = parseFloat(s), x = m ? u.convertCategory(v, c, 'metric', 'imperial') : v; if (!isFinite(x)) return rule[0] + ' needs a number';
+        if (x >= rule[1] - 1e-9 && x <= rule[2] * (1 + 1e-9) && !(o.above && !(x > rule[1]))) return '';
+        var w = function (y) { return fmt(m ? u.convertCategory(y, c, 'imperial', 'metric') : y); }, un = c && u.label ? (!m && e.getAttribute('data-wts-word')) || u.label(c) : rule[3] || '';
+        un = un ? ' ' + un : ''; return o.above ? rule[0] + ' has to be above ' + w(rule[1]) + ' and at most ' + w(rule[2]) + un : rule[0] + ' goes from ' + w(rule[1]) + ' to ' + w(rule[2]) + un;
+    }
+    function entry(root, rules, calc) {
+        var k = UI(), was = null; if (!root || !root.addEventListener) return;
+        function keep(e) { was = num(e.target) ? { el: e.target, v: shown(e.target), memo: e.target.__wts_memo || null } : null; }
+        function mine(t) { return !!(t && t.id && t.closest && !t.closest('.wts-csv,.rp-skip')); }
+        if (k && k.markOnPress) k.markOnPress(root);
+        root.addEventListener('focusin', keep);
+        root.addEventListener('keydown', function (e) {
+            var t = e.target; if (!num(t) || !mine(t) || (t.closest && t.closest('.wts-strip'))) return;      // the strip has its own keys
+            if (e.key === 'Escape' && was && was.el === t && shown(t) !== was.v) { e.preventDefault(); e.stopPropagation(); if (U() && U().entryBack) U().entryBack(t, false, was); else t.value = was.v; if (t.select) t.select(); }
+            else if (e.key === 'Enter' && !e.defaultPrevented) {
+                e.preventDefault(); var before = was && was.el === t ? was.v : null; t.blur();
+                if (before !== null && was && was.el === t && was.v === before && shown(t) !== before) t.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { user: true } }));      // leaving a field sends its 'change'; where it does not (a value written by the entry box) it is sent here
+                if (!(G.matchMedia && G.matchMedia('(pointer:coarse)').matches) && t.isConnected) { t.focus({ preventScroll: true }); if (t.select) t.select(); }
+            }
+        });
+        root.addEventListener('change', function (e) {
+            var t = e.target; if (!mine(t)) return;
+            if (num(t) && person(e) && k && k.refuse) { var r = typeof rules === 'function' ? rules(t) : rules[t.id], w = why(t, r); if (w) { k.refuse(t, w); return; } }
+            if (was && was.el === t) keep(e);
+            calc();
+        });
+    }
+    function vals(ids) { var o = {}; canon(function () { ids.forEach(function (id) { var e = $(id); if (e) o[id] = String(e.value); }); }); return o; }
+    function put(o) {
+        var last = null, u = U();
+        Object.keys(o).forEach(function (id) { var e = $(id), s = String(o[id]); if (!e) return; last = e; if (e.tagName === 'SELECT') { e.value = s; return; } if (s === '' || !(u && u.applyCanonical && u.applyCanonical(e, Number(s)) !== null)) { if (u && u.typeInto) u.typeInto(e, s); else e.value = s; } });
+        if (last) { last.dispatchEvent(new Event('input', { bubbles: true })); last.dispatchEvent(new Event('change', { bubbles: true })); }
+    }
+    function same(a, b) { return Object.keys(b).every(function (k) { var x = String(a[k]), y = String(b[k]); return x === y || (x !== '' && y !== '' && Math.abs(+x - +y) <= 1e-9 * Math.max(1, Math.abs(+y))); }); }
+    // writes values and offers the way back: everything that stood there, exact
+    function change(text, next, none) { var k = UI(), was = vals(Object.keys(next)); if (same(was, next)) { if (k) k.done(none); return false; } put(next); if (k) k.done(text, { undo: function () { put(was); } }); return true; }
+
+    // ── paste / file ─────────────────────────────────────────────────
+    function importBox(id, title) {
+        return '<div class="wts-take-ov rp-skip pk-imp" id="' + id + '_impbox" data-rp-nosnap hidden><div class="wts-take" role="dialog" aria-modal="true" aria-labelledby="' + id + '_imp_h"><h3 class="wts-take-h" id="' + id + '_imp_h">' + title + '</h3>' +
+            '<div id="' + id + '_csv_host"></div><div class="wts-take-f"><button type="button" class="wts-b" data-pk-x>Close</button></div></div></div>';
+    }
+    // apply(result) → {text, undo}: writes the rows of the table. Without a warning the box closes by itself; the message and its Undo stand on the page
+    function importer(id, spec, apply) {
+        var box = $(id + '_impbox'), host = $(id + '_csv_host'), last = null, back = null; if (!host || !G.WTS_csv || typeof G.WTS_csv.mountImporter !== 'function') return {};
+        function q(s) { return host.querySelector('[data-csv="' + s + '"]'); }
+        function close() { if (!box || box.hidden) return; box.hidden = true; if (back && back.isConnected) back.focus({ preventScroll: true }); if (last && UI()) UI().done(last.text, { undo: last.undo }); last = null; }
+        G.WTS_csv.mountImporter(host, spec, function (r) { var a = apply(r); last = a; if (!(r.warnings || []).length && box && !box.hidden && typeof Promise === 'function') Promise.resolve().then(function () { if (last === a) close(); }); return a.text; });
+        function open(file) {
+            if (!box) return; back = D.activeElement && D.activeElement !== D.body ? D.activeElement : null; last = null; box.hidden = false; var p = q('panel'), t = q('toggle'), m = q('msg'); if (p && p.style.display === 'none' && t) t.click(); if (m) m.innerHTML = '';
+            var x = q('text'); if (x) x.focus({ preventScroll: true }); if (file) { var f = q('file'); if (f) f.click(); }
+        }
+        if (box) {
+            box.querySelector('[data-pk-x]').addEventListener('click', close);
+            box.addEventListener('pointerdown', function (e) { if (e.target === box) close(); });
+            box.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; } if (e.key !== 'Tab') return;
+                var a = [].filter.call(box.querySelectorAll('textarea,button,input:not([type=file])'), function (x) { return x.getClientRects().length; }), n = a.indexOf(D.activeElement); if (a.length && n === (e.shiftKey ? 0 : a.length - 1)) { e.preventDefault(); a[e.shiftKey ? a.length - 1 : 0].focus(); }
+            });
+        }
+        return { open: open, close: close };
+    }
+
+    // ── pictures ─────────────────────────────────────────────────────
+    // draw(canvas-like): width and height are those on the screen, whatever the density; without sizes (test harness) the canvas is drawn as it is
+    function chart(cv, h, draw) {
+        var box = cv && cv.parentNode, s = box && G.getComputedStyle && box.clientWidth ? G.getComputedStyle(box) : null, w = s ? Math.floor(box.clientWidth - (parseFloat(s.paddingLeft) || 0) - (parseFloat(s.paddingRight) || 0)) : 0;
+        if (!(w > 120) || !(h > 80) || typeof Proxy !== 'function') { draw(cv); return; }
+        var d = Math.max(1, Math.min(2, G.devicePixelRatio || 1)); cv.width = Math.round(w * d); cv.height = Math.round(h * d); cv.style.width = w + 'px'; cv.style.height = h + 'px';
+        draw(new Proxy(cv, {
+            get: function (t, k) { if (k === 'width') return w; if (k === 'height') return h; if (k === 'getContext') return function (n) { var c = t.getContext(n); if (c && c.setTransform) c.setTransform(d, 0, 0, d, 0, 0); return c; }; var v = t[k]; return typeof v === 'function' ? v.bind(t) : v; },
+            set: function (t, k, v) { t[k] = v; return true; }
+        }));
+    }
+    // cv's box gets what is left of the page. above / below = heights that belong to it; when the inputs stand over the results they are taken off
+    function room(cv, above, below, min) {
+        var k = UI(), out = cv && cv.closest && cv.closest('.wts-out'), io = out && out.parentNode, i = io && io.querySelector('.wts-in'); if (!k || !out || !out.offsetHeight) return 0;
+        var h = k.room(), st = i && i.getBoundingClientRect().bottom <= out.getBoundingClientRect().top + 1; if (st) h -= i.offsetHeight + 8;
+        return Math.max(min || 240, Math.min(Math.floor(h - above - below), st ? 460 : 1e4));
+    }
+    // the plot of a page with result boxes under it (.pk-two): verdicts over it, boxes and the fold below; while its view is closed it keeps the height it had
+    function under(cv, res, was) {
+        var w = cv && cv.closest ? cv.closest('.chart-wrap') : null, out = res && res.closest ? res.closest('.wts-out') : null; if (!w || !out || !w.offsetHeight || w.classList.contains('wts-pane-off')) return was;
+        var tall = function (q) { return [].reduce.call(res.querySelectorAll(q), function (a, e) { return Math.max(a, e.offsetHeight + 8); }, 0); }, sum = function (q) { return [].reduce.call(res.querySelectorAll(q), function (a, e) { return a + (e.offsetHeight ? e.offsetHeight + (parseFloat(G.getComputedStyle(e).marginBottom) || 0) : 0); }, 0); };
+        var l = res.querySelectorAll('.pk-half'), side = l.length < 2 || l[1].offsetTop < l[0].offsetTop + l[0].offsetHeight - 2, over = res.getBoundingClientRect().top - out.getBoundingClientRect().top + sum('.pk-verd');
+        return room(cv, over, (side ? tall('.pk-half') : sum('.pk-half')) + sum('.pk-method') + (w.offsetHeight - cv.offsetHeight) + 9, 200);
+    }
+    var LIVE = [];                                                                                           // the page that is open: drawn again when its room changes
+    function live(root, draw) { LIVE = LIVE.filter(function (x) { return x.root.isConnected && x.root !== root; }); LIVE.push({ root: root, draw: draw }); }
+    if (G.addEventListener) G.addEventListener('resize', function () { LIVE = LIVE.filter(function (x) { return x.root.isConnected; }); LIVE.forEach(function (x) { x.draw(); }); });
+
+    // ── results ──────────────────────────────────────────────────────
+    function errors(list) { return '<div class="val-error"><strong>Please fix the following:</strong><ul>' + list.map(function (x) { return '<li>' + (x.id && $(x.id) ? '<button type="button" class="pk-go" data-go="' + esc(x.id) + '">' + esc(x.text) + '</button>' : esc(x.text)) + '</li>'; }).join('') + '</ul></div>'; }
+    function goTo(root) { root.addEventListener('click', function (e) { var b = e.target && e.target.closest ? e.target.closest('[data-go]') : null, t = b && $(b.getAttribute('data-go')); if (t && G.WTS_panes) G.WTS_panes.reveal(t, { focus: true, ring: true }); }); }
+    function fold(html, title) { return '<section class="wts-fold"><button type="button" class="wts-fold-b"><span class="wts-fold-t">' + (title || 'Method and limits') + '</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' + html + '</div></section>'; }
+    function folds(root, key) { var k = UI(); if (!k || !k.fold || !root.querySelectorAll) return; [].forEach.call(root.querySelectorAll('.wts-fold'), function (s) { k.fold(s, { key: key }); }); }
+    function text(v, cat, dp, word) { var u = U(); if (v == null || !isFinite(v)) return '—'; var f = metric() && u && u.format ? u.format(v, cat) : { value: v, label: word }, d = dp; return (G.WTS_fmtNum ? G.WTS_fmtNum(f.value, 0, d) : String(+f.value.toFixed(d))) + (f.label ? ' ' + f.label : ''); }
+
+    // ── hand-over to Nodal Analysis ──────────────────────────────────
+    // rows: [{id: field there, label, value: stored value or option, text: a list's option in words, cat}]; the box of the kit shows now and new, a tick each, Undo
+    function nodal(from, step, rows) {
+        if (typeof G.WTS_nav !== 'function' || !UI()) return; G.WTS_nav('wellperf'); var P = G.WTS_wellperf_page; if (P && P.goStep) P.goStep(step);
+        UI().take({ title: 'From ' + from, from: from, rows: rows.map(function (r) {
+            var e = $(r.id), c = e && e.getAttribute('data-wts-unit-cat'), now = !e ? '' : e.tagName === 'SELECT' ? ((e.options[e.selectedIndex] || {}).text || '') : shown(e) === '' ? '' : fmt(shown(e)) + (c && U() ? ' ' + U().label(c) : '');
+            var next = r.text || (c && metric() ? fmt(U().convertCategory(r.value, c, 'imperial', 'metric')) : fmt(r.value)) + (c && U() ? ' ' + U().label(c) : '');
+            return { id: r.id, label: r.label, now: now, next: next, value: e ? r.value : null };
+        }), done: function () { if (P && P.goStep) P.goStep(step); } });
+    }
+
+    G.WTS_perfkit = { css: css, bar: bar, menus: menus, entry: entry, why: why, vals: vals, put: put, change: change, importBox: importBox, importer: importer, chart: chart, room: room, under: under, live: live, errors: errors, goTo: goTo, fold: fold, folds: folds, text: text, fmt: fmt, nodal: nodal, esc: esc };
+})();
+
+// ─── END 48-calc-perfkit ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -48786,22 +49072,37 @@ pipesz: {
         gs: function () { return 'Kill-fluid gradient must be between ' + _u(0.3, 'pressureGradient', 2, 'psi/ft') + ' and ' + _u(0.8, 'pressureGradient', 2, 'psi/ft') + '.'; }
     };
 
+    // what a field takes, in Field units: the limits are those of compute(); a value that only does not go with another one is explained by the list of errors
+    var RULES = {
+        gl_qo: ['Target oil rate', 0, 50000], gl_qw: ['Water rate', 0, 50000], gl_gor: ['Formation GOR', 0, 20000], gl_api: ['Oil gravity', 10, 60, '°API'], gl_sgg: ['Formation gas gravity', 0.55, 1.2],
+        gl_sgw: ['Water specific gravity', 0.95, 1.3], gl_sginj: ['Injection gas gravity', 0.55, 1], gl_pr: ['Reservoir pressure', 0, 15000, '', { above: true }], gl_pi: ['Productivity index', 0, 1000, '', { above: true }],
+        gl_dperf: ['Mid-perforation depth', 500, 20000], gl_dmax: ['Deepest mandrel depth', 200, 20000], gl_rough: ['Tubing roughness', 0, 0.01], gl_pwh: ['Wellhead pressure', 0, 3000], gl_twh: ['Wellhead temperature', 32, 300],
+        gl_bht: ['Bottomhole temperature', 32, 400], gl_pko: ['Kickoff pressure', 0, 5000, '', { above: true }], gl_pso: ['Operating injection pressure', 0, 5000, '', { above: true }], gl_glr: ['Target total GLR', 0, 20000, '', { above: true }],
+        gl_dpv: ['Differential at the operating valve', 0, 500], gl_dpdrop: ['Pressure drop per valve', 0, 100], gl_gs: ['Kill-fluid gradient', 0.3, 0.8], gl_ftub: ['Design tubing effect', 0, 100, '%'], gl_minsp: ['Minimum valve spacing', 0, 2000], gl_R: ['Area ratio R', 0, 0.499]
+    };
+    var EX = { gl_qo: 800, gl_qw: 400, gl_gor: 300, gl_api: 35, gl_sgg: 0.7, gl_sgw: 1.07, gl_pr: 3000, gl_pi: 2, gl_dperf: 8000, gl_dmax: 7700, gl_tub: 'tubing-2.875-6.5', gl_rough: 0.0018, gl_pwh: 120, gl_twh: 110, gl_bht: 190,
+        gl_sginj: 0.65, gl_pko: 1100, gl_pso: 1000, gl_glr: 800, gl_dpv: 100, gl_dpdrop: 25, gl_gs: 0.465, gl_ftub: 20, gl_minsp: 250, gl_R: 0.067 };
+    function _K() { return G.WTS_perfkit; }
+    var F = { left: null, right: null, strip: null, hOpen: 0 };      // the lists of small tabs and the strip of the page that is open
+
     function _fg(id, label, val, extra) {
-        return '<div class="fg-item"><label for="' + id + '">' + label + '</label>' +
-            '<input type="number" id="' + id + '" value="' + val + '" step="any"' + (extra || '') + '></div>';
+        return '<div class="fg-item"><label for="' + id + '"' + (STRIP[id] ? ' data-short="' + STRIP[id][0] + '"' : '') + '>' + label + '</label>' +
+            '<input type="number" id="' + id + '" value="' + val + '" step="any"' + (STRIP[id] ? ' data-inc="' + STRIP[id][1] + '"' : '') + (/^gl_q[ow]$/.test(id) ? ' data-wts-word="STB/d"' : /^gl_g[ol]r$/.test(id) ? ' data-wts-word="scf/STB"' : '') + (extra || '') + '></div>';
     }
+    var STRIP = { gl_pwh: ['WHP', 10], gl_qo: ['Oil', 50], gl_qw: ['Water', 50], gl_gor: ['GOR', 50], gl_pso: ['P inj', 50], gl_glr: ['Total GLR', 50] };
     function _sel(id, label, opts, val) {
-        var h = '<div class="fg-item"><label for="' + id + '">' + label + '</label><select id="' + id + '">';
+        var h = '<div class="fg-item pk-list"><label for="' + id + '">' + label + '</label><select id="' + id + '">';
         opts.forEach(function (o) { h += '<option value="' + o.v + '"' + (o.v === val ? ' selected' : '') + '>' + o.t + '</option>'; });
         return h + '</select></div>';
     }
     function _row(l, v) { return '<div class="rrow"><span class="rl">' + l + '</span><span class="rv">' + v + '</span></div>'; }
-    function _ok(t) { return '<div style="color:var(--green)">✓ ' + t + '</div>'; }
-    function _warn(t) { return '<div style="color:var(--yellow)">⚠ ' + t + '</div>'; }
-    function _bad(t) { return '<div style="color:var(--red)">✗ ' + t + '</div>'; }
-    function _note(t) { return '<div style="margin-top:10px;font-size:12px;color:var(--text2)"><b>Notes</b> ' + t + '</div>'; }
+    var SAID = null;                                                     // while the results are written: every verdict in its order
+    function _ok(t) { if (SAID) SAID.push(['ok', t]); return '<div style="color:var(--green)">✓ ' + t + '</div>'; }
+    function _warn(t) { if (SAID) SAID.push(['warn', t]); return '<div style="color:var(--yellow)">⚠ ' + t + '</div>'; }
+    function _bad(t) { if (SAID) SAID.push(['bad', t]); return '<div style="color:var(--red)">✗ ' + t + '</div>'; }
+    function _note(t) { return _K().fold('<div style="margin-top:10px;font-size:12px;color:var(--text2)"><b>Notes</b> ' + t + '</div>'); }
     function _tbl(head, rows) {
-        return '<div style="overflow-x:auto"><table class="dtable"><thead><tr>' + head.map(function (h) { return '<th>' + h + '</th>'; }).join('') +
+        return '<div class="pk-scroll" tabindex="0" role="group" aria-label="Valve schedule, slides sideways"><table class="dtable pk-fix"><thead><tr>' + head.map(function (h) { return '<th>' + h + '</th>'; }).join('') +
             '</tr></thead><tbody>' + rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') +
             '</tbody></table></div>';
     }
@@ -48815,14 +49116,15 @@ pipesz: {
         var res = _byId('gl_res');
         if (!res) return;
         if (!r.ok) {
-            var items = '', seen = {};
+            var list = [], seen = {}, sub = {};
             r.bad.forEach(function (k, n) {
-                var el = _byId('gl_' + k);
+                var el = _byId('gl_' + k), t = MSG[k] ? MSG[k]() : r.errors[n];
                 if (el && el.classList) el.classList.add('input-err');
                 if (seen[k]) return; seen[k] = 1;
-                items += '<li>' + (MSG[k] ? MSG[k]() : r.errors[n]) + '</li>';
+                list.push({ id: 'gl_' + k, text: t }); if (el && F.left && F.left.paneOf(el)) sub[F.left.paneOf(el)] = t;
             });
-            res.innerHTML = '<div class="val-error"><strong>Please fix the following:</strong><ul>' + items + '</ul></div>';
+            res.innerHTML = _K().errors(list);
+            _say([]); _answers(null); if (F.left) ['well', 'lift'].forEach(function (id) { F.left.mark(id, sub[id] ? 'bad' : null, sub[id]); });
             res.setAttribute('data-done', '1');
             return;
         }
@@ -48834,14 +49136,15 @@ pipesz: {
         var gas = function (v) { return _u(v, 'gasRate', 3, 'MMSCFD'); };
         var grad = function (v) { return _metric() ? _fmt(v * PSIFT_KPAM, 4) + ' kPa/m' : _fmt(v, 4) + ' psi/ft'; };
         var h = '';
+        if (F.left) ['well', 'lift'].forEach(function (id) { F.left.mark(id, null); });
 
         // Point of injection and gas requirement
-        var v = '';
+        var v = '', said = SAID = [];
         if (r.lifts) v += _ok('The target GLR lifts ' + _u(r.qL, 'liquidRate', 0, 'STB/d') + ' against ' + P(r.pwh) + ' at the wellhead: tubing pressure at the point of injection ' + P(r.pAbove) + ', the well supports ' + P(r.pBelow) + '.');
         else v += _bad('The target GLR does not lift the target rate: tubing pressure at the point of injection would be ' + P(r.pAbove) + ', above the ' + P(r.pBelow) + ' the well can support. Use at least the minimum GLR.');
         if (r.glrMinNote === 'none') v += _bad('No total GLR up to 12,000 scf/STB lifts this rate: friction dominates. Check the rate, tubing size and injection depth.');
         r.warnings.forEach(function (x) { v += _warn(x); });
-        h += '<div class="rbox"><div class="rbox-title">Point of Injection and Gas Requirement</div>' +
+        h += '<div class="rbox" data-wts-view="numbers"><div class="rbox-title">Point of Injection and Gas Requirement</div>' +
             _row('Liquid rate', _u(r.qL, 'liquidRate', 0, 'STB/d')) +
             _row('Flowing bottomhole pressure, p_r − q/J', P(r.pwf)) +
             _row('Formation GLR', glrU(r.glrF)) +
@@ -48865,7 +49168,7 @@ pipesz: {
         if (r.spacingFail) sv += _bad('Unloading stops after valve ' + r.spacingFail.after + ' at ' + ft(r.spacingFail.d) + ': the casing pressure less the drop per valve no longer exceeds the design tubing pressure. Raise the injection pressure or lower the drop per valve.');
         else if (r.valves.length >= MAXV && !r.reachesPoi) sv += _bad('More than ' + MAXV + ' valves would be needed.');
         else sv += _ok(r.valves.length + ' valve' + (r.valves.length > 1 ? 's' : '') + ' unload the well to the point of injection at ' + ft(r.poiValve) + '.');
-        h += '<div class="rbox"><div class="rbox-title">Valve Schedule</div>' +
+        h += '<div class="rbox" data-wts-view="valves"><div class="rbox-title">Valve Schedule</div>' +
             _tbl(['Valve', 'Role', 'Depth', 'Spacing', 'Temperature', 'Surface opening', 'Casing opening at depth', 'Design tubing', 'Dome at T',
                 'Ct (N2)', 'Test-rack opening, ' + (_metric() ? '15.6 °C' : '60 °F'), 'Surface closing'], r.valves.map(function (x) {
                 return [String(x.n), x.role, ft(x.d), ft(x.spacing), T(x.t), P(x.pso) + (x.kick ? ' (kickoff ' + P(r.pko) + ')' : ''), P(x.pvo), P(x.pt), P(x.pd),
@@ -48884,7 +49187,7 @@ pipesz: {
             '</div>';
 
         // Chart
-        h += '<div class="rbox"><div class="rbox-title">Pressure vs Depth</div>' +
+        h += '<div class="rbox" data-wts-view="chart"><div class="rbox-title">Pressure vs Depth</div>' +
             '<div class="chart-wrap"><canvas id="gl_chart" width="600" height="420"></canvas></div>' +
             _note('Injection gas: static gas column with average Z (DAK, Sutton pseudo-criticals) and temperature. Flowing ' +
                 'traverses: Beggs &amp; Brill with the Payne corrections (Flowline page engine), linear flowing temperature; ' +
@@ -48893,18 +49196,47 @@ pipesz: {
             '</div>';
         res.innerHTML = h;
         res.setAttribute('data-done', '1');
+        _K().folds(res, 'gaslift_notes');
+        if (F.right) F.right.refresh();
+        SAID = null; _say(said); _answers(r);
         _chart(r);
     }
 
-    // Own pressure–depth plot: pressure across, depth down (drawLineChart has no inverted axis).
+    // the verdicts over the three views: what is not right first; the same lines stand in the results, so nothing of it is printed twice
+    function _say(list) {
+        var h = _byId('gl_said'); if (!h) return;
+        var rank = { bad: 0, warn: 1, ok: 2 }, l = list.slice().sort(function (a, b) { return rank[a[0]] - rank[b[0]]; }), top = l.filter(function (x) { return x[0] !== 'ok'; }).slice(0, 2);
+        if (!top.length) top = l.slice(0, 1);
+        h.innerHTML = top.map(function (x) { return (x[0] === 'ok' ? _ok : x[0] === 'bad' ? _bad : _warn)(x[1]); }).join('') + (l.filter(function (x) { return x[0] !== 'ok'; }).length > 2 ? '<div><button type="button" data-view="numbers">All that needs a look ▸</button></div>' : '');
+    }
+    function _answers(r) {
+        var h = _byId('gl_ans'), k = G.WTS_ui; if (!h || !k || !k.answers) return;
+        var t = _K().text, some = !!(r && r.ok), v = function (x) { return some ? x : '—'; };
+        var A = [
+            { label: 'Injection point', value: v(some && t(r.poiValve, 'length', 0, 'ft')), st: !some ? null : r.poi > r.dmax + 1e-6 ? 'warn' : 'ok', title: some && r.poi > r.dmax + 1e-6 ? 'Held by the deepest mandrel; the point of balance lies deeper' : 'Depth of the operating valve', open: 'chart' },
+            { label: 'Lift gas', value: v(some && t(r.qinj, 'gasRate', 3, 'MMSCFD')), st: !some ? null : !r.lifts ? 'bad' : r.glr <= r.glrF ? 'warn' : 'ok', title: !some ? '' : r.lifts ? 'Injection gas for the target GLR' : 'This GLR does not lift the target rate', open: 'numbers' },
+            { label: 'Min GLR', value: v(some && (r.glrMin == null ? '—' : t(r.glrMin, 'gor', 0, 'scf/STB'))), st: !some ? null : r.glrMinNote === 'none' ? 'bad' : null, title: 'Smallest total GLR that lifts the target rate', open: 'numbers' },
+            { label: 'Valves', value: v(some && String(r.valves.length)), st: !some ? null : r.spacingFail || (r.valves.length >= MAXV && !r.reachesPoi) ? 'bad' : 'ok', title: some && r.spacingFail ? 'The unloading stops before the point of injection' : 'Valves down to the point of injection', open: 'valves' },
+            { label: 'BHP', value: v(some && t(r.pwf, 'pressureG', 0, 'psig')), st: null, title: 'Flowing bottomhole pressure at the target rate', open: 'numbers' }];
+        k.answers(h, A, function (id) { if (F.right) F.right.open(id); });
+    }
+
+    // Own pressure–depth plot: pressure across, depth down (drawLineChart has no inverted axis). Drawn at the size of its box; the legend has a row of its
+    // own over the plot, so no line and no number lies under it.
     function _chart(r) {
-        var cv = _byId('gl_chart');
+        var cv = _byId('gl_chart'), K = _K(), res = _byId('gl_res'), w = cv && cv.parentNode, pane = w && w.parentNode;
         if (!cv || !cv.getContext) return;
+        var open = !!(pane && pane.classList && !pane.classList.contains('wts-pane-off') && pane.offsetHeight), h = F.hOpen;
+        if (open) {                                                       // what the box needs beside the picture: its title, the fold, paddings
+            var out = res.closest('.wts-out'), over = pane.getBoundingClientRect().top - out.getBoundingClientRect().top, rest = pane.offsetHeight - cv.offsetHeight;
+            h = F.hOpen = K.room(cv, over, rest + 10, 230);
+        }
+        K.chart(cv, h, function (c) { _plot(c, r); });
+    }
+    function _plot(cv, r) {
         var ctx = cv.getContext('2d');
         if (!ctx) return;
         try {
-            var W = cv.width, H = cv.height, pad = { t: 36, r: 16, b: 20, l: 64 };
-            var pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
             var C = r.curves, series = [
                 { k: 'pko', c: '#d29922', label: 'Kickoff casing', dash: [6, 4] },
                 { k: 'pso', c: '#f0883e', label: 'Operating casing' },
@@ -48913,33 +49245,35 @@ pipesz: {
                 { k: 'below', c: '#3fb950', label: 'Flowing, formation GLR' },
                 { k: 'load', c: '#8b949e', label: 'Kill fluid' }
             ];
-            var pMax = 0;
+            var W = cv.width, H = cv.height, wide = function (t) { var m = ctx.measureText ? ctx.measureText(t) : null; return (m && m.width) || t.length * 6; };
+            ctx.fillStyle = '#0d1117'; ctx.fillRect(0, 0, W, H); ctx.font = '11px sans-serif';
+            var lx = 12, rows = 1; series.forEach(function (s) { var n = 22 + wide(s.label) + 14; if (lx + n > W - 8 && lx > 12) { lx = 12; rows++; } s.x = lx; s.y = 13 + (rows - 1) * 16; lx += n; });
+            var pad = { t: rows * 16 + 36, r: 16, b: 12, l: 64 }, pw = W - pad.l - pad.r, ph = H - pad.t - pad.b, pMax = 0;
             series.forEach(function (s) { (C[s.k] || []).forEach(function (q) { if (q && q.p > pMax) pMax = q.p; }); });
             pMax = pMax * 1.05 || 1;
             var dMax = r.dperf;
             var toX = function (p) { return pad.l + Math.max(0, p) / pMax * pw; };
             var toY = function (d) { return pad.t + d / dMax * ph; };
-            ctx.fillStyle = '#0d1117'; ctx.fillRect(0, 0, W, H);
-            ctx.strokeStyle = '#21262d'; ctx.lineWidth = 1; ctx.fillStyle = '#6e7681'; ctx.font = '11px sans-serif';
+            ctx.strokeStyle = '#21262d'; ctx.lineWidth = 1; ctx.fillStyle = '#8b949e';
             // round marks in the units shown
-            var marks = function (top) {
-                var raw = top / 6, p10 = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), m = raw / p10, st = (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p10, out = [];
+            var marks = function (top, n) {
+                var raw = top / n, p10 = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), m = raw / p10, st = (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p10, out = [];
                 for (var v = 0; v <= top * (1 + 1e-9); v += st) out.push(v);
                 return out;
             };
             var dTop = _dv(dMax, 'length'), pTop = _dv(pMax, 'pressureG');
-            marks(dTop).forEach(function (v) {
+            marks(dTop, 6).forEach(function (v) {
                 var y = pad.t + ph * v / dTop;
                 ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
                 ctx.textAlign = 'right'; ctx.fillText(_fmt(v, 0), pad.l - 6, y + 4);
             });
-            marks(pTop).forEach(function (v) {
+            marks(pTop, pw < 380 ? 4 : 6).forEach(function (v) {
                 var x = pad.l + pw * v / pTop;
                 ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + ph); ctx.stroke();
-                ctx.textAlign = 'center'; ctx.fillText(_fmt(v, 0), x, pad.t - 8);
+                ctx.textAlign = 'center'; ctx.fillText(_fmt(v, 0), x, pad.t - 7);
             });
-            ctx.fillStyle = '#8b949e'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
-            ctx.fillText('Pressure (' + _lab('pressureG', 'psig') + ')', pad.l + pw / 2, 14);
+            ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText('Pressure (' + _lab('pressureG', 'psig') + ')', pad.l + pw / 2, pad.t - 22);
             ctx.save(); ctx.translate(14, pad.t + ph / 2); ctx.rotate(-Math.PI / 2); ctx.fillText('Depth (' + _lab('length', 'ft') + ')', 0, 0); ctx.restore();
             series.forEach(function (s) {
                 var pts = C[s.k] || [];
@@ -48952,20 +49286,14 @@ pipesz: {
                     if (!pen) { ctx.moveTo(X, Y); pen = true; } else ctx.lineTo(X, Y);
                 });
                 ctx.stroke(); ctx.setLineDash([]);
+                ctx.beginPath(); ctx.setLineDash(s.dash || []); ctx.moveTo(s.x, s.y - 4); ctx.lineTo(s.x + 16, s.y - 4); ctx.stroke(); ctx.setLineDash([]);
+                ctx.fillStyle = '#c9d1d9'; ctx.font = '11px sans-serif'; ctx.textAlign = 'left'; ctx.fillText(s.label, s.x + 22, s.y);
             });
             // valves
-            ctx.fillStyle = '#e6edf3';
             r.valves.forEach(function (v) {
-                var Y = toY(v.d);
-                ctx.fillRect(toX(v.pvo) - 4, Y - 1.5, 8, 3);
-                ctx.textAlign = 'left'; ctx.fillText(String(v.n), toX(v.pvo) + 6, Y + 4);
-            });
-            // legend
-            var ly = pad.t + ph - 6 * 15;
-            series.forEach(function (s, k) {
-                ctx.fillStyle = s.c; ctx.fillRect(pad.l + 8, ly + k * 15, 12, 3);
-                ctx.fillStyle = '#8b949e'; ctx.font = '11px sans-serif'; ctx.textAlign = 'left';
-                ctx.fillText(s.label, pad.l + 24, ly + k * 15 + 4);
+                var Y = toY(v.d), X = toX(v.pvo);
+                ctx.fillStyle = '#e6edf3'; ctx.fillRect(X - 4, Y - 1.5, 8, 3);
+                ctx.textAlign = 'left'; ctx.fillText(String(v.n), X + 7, Y + 4);
             });
         } catch (e) { /* chart is cosmetic */ }
     }
@@ -48976,6 +49304,7 @@ pipesz: {
         o.tub = _str('gl_tub');
         return o;
     }
+    var LAST = null;                                                     // the result on the page
     function _calcImpl() {
         var root = _byId('gl_root');
         if (!root) return null;
@@ -48983,6 +49312,7 @@ pipesz: {
         for (var n = 0; n < ins.length; n++) if (ins[n].classList) ins[n].classList.remove('input-err');
         var inp = _read();
         var r = compute(inp);
+        LAST = r.ok ? r : null;
         _paint(r);
         G.WTS_state = G.WTS_state || {};
         G.WTS_state.gaslift = {
@@ -48993,61 +49323,119 @@ pipesz: {
     }
     G.calcGasLift = function () { return _canon(_calcImpl); };
 
+    // ── hand-overs: Nodal Analysis (WTS_wp_model: the well there; pressures in psia are taken to gauge with the 14.696 psia compute() adds again) ──
+    function _wellThere() { var W = G.WTS_wp_model; try { return W && W.read ? W.read() : null; } catch (e) { return null; } }
+    function _takeRows() {
+        var M = _wellThere(), S = G.WTS_wp_system, R = null, W = null, sig = function (x, n) { return _fin(x) ? +x.toPrecision(n || 6) : null; };
+        try { R = S && S.solve ? S.solve(M) : null; } catch (e) { R = null; } if (R && !R.ok) R = null;
+        try { W = G.WTS_wp_well && G.WTS_wp_well.build ? G.WTS_wp_well.build(M) : null; } catch (e) { W = null; }
+        var fl = M.fluid, gl = M.lift.gl || {}, lift = M.lift.type === 'gaslift', mid = _fin(M.well.midPerfMd) ? M.well.midPerfMd : _fin(M.well.perfTopMd) && _fin(M.well.perfBotMd) ? (M.well.perfTopMd + M.well.perfBotMd) / 2 : null;
+        var tvd = function (md) { if (!_fin(md)) return null; try { return W && W.ok && W.tvdAt ? W.tvdAt(md) : (M.well.survey || []).length ? null : md; } catch (e) { return null; } };
+        var tub = (M.well.strings || []).filter(function (s) { return s.kind === 'tubing'; })[0], opt = _tubOpts(), T = G.WTS_tubulars, key = tub && tub.tubKey && opt.some(function (o) { return o.v === tub.tubKey; }) ? tub.tubKey : null;
+        if (tub && !key && T && T.tubing) { var hit = T.tubing.filter(function (e) { return Math.abs(e.id - tub.id) < 0.002; })[0]; key = hit ? hit.key : null; }
+        var q = R && R.rates, dm = lift && gl.packerMd > 0 ? Math.max(200, gl.packerMd - 30) : null, d = gl.design || {}, J = /^(pi|composite)$/.test(M.res.model) ? M.res.params.J : null;
+        var out = [['gl_qo', 'Oil rate', q && sig(q.qo, 4)], ['gl_qw', 'Water rate', q && sig(q.qw, 4)], ['gl_gor', 'Formation GOR', fl.gor], ['gl_api', 'Oil gravity', fl.api], ['gl_sgg', 'Formation gas gravity', fl.sgg], ['gl_sgw', 'Water specific gravity', fl.sgw],
+            ['gl_pr', 'Reservoir pressure', _fin(M.res.pr) ? sig(M.res.pr - PATM) : null], ['gl_pi', 'Productivity index', _fin(J) ? J : null], ['gl_dperf', 'Mid-perforation depth, TVD', sig(tvd(mid))], ['gl_dmax', 'Deepest mandrel, 30 ft over the packer', sig(tvd(_fin(d.dmaxMd) ? d.dmaxMd : dm))],
+            ['gl_tub', 'Tubing', key], ['gl_pwh', 'Wellhead pressure', R && R.surface ? sig(R.surface.thp_psig, 4) : null], ['gl_twh', 'Wellhead temperature', R && R.surface ? sig(R.surface.tht, 4) : null], ['gl_bht', 'Bottomhole temperature', M.res.T_F]];
+        if (lift) out = out.concat([['gl_sginj', 'Injection gas gravity', gl.sginj], ['gl_pso', 'Injection pressure', gl.pinj_psig], ['gl_pko', 'Kickoff pressure', d.pko_psig], ['gl_dpv', 'Differential at the valve', gl.dpValve], ['gl_glr', 'Total GLR', q && q.qL > 0 && gl.qinj_Mscfd > 0 ? sig((q.qo * fl.gor + gl.qinj_Mscfd * 1000) / q.qL, 4) : null]]);
+        return out.map(function (x) {
+            var e = _byId(x[0]); if (!e) return null; if (x[0] === 'gl_tub') return { id: x[0], label: x[1], now: (e.options[e.selectedIndex] || {}).text, next: x[2] ? (opt.filter(function (o) { return o.v === x[2]; })[0] || {}).t : '', value: x[2] || null };
+            var c = UNITS[x[0]], U = G.WTS_units, u = U && U.label ? (!_metric() && e.getAttribute('data-wts-word')) || U.label(c) : '', K = _K(), ok = _fin(x[2]), v = ok && _metric() ? U.convertCategory(x[2], c, 'imperial', 'metric') : x[2];
+            return { id: x[0], label: x[1], now: U && U.displayValue && U.displayValue(e) !== '' ? K.fmt(U.displayValue(e)) + (u ? ' ' + u : '') : '', next: ok ? K.fmt(v) + (u ? ' ' + u : '') : '', value: ok ? x[2] : null };
+        }).filter(Boolean);
+    }
+    if (G.WTS_takeFrom && G.WTS_takeFrom.register) G.WTS_takeFrom.register({
+        id: 'wellperf_gaslift', label: 'Nodal Analysis', hint: 'fluid, rates, depths', to: ['gaslift'],
+        ready: function () {
+            var M = _wellThere(); if (!M || !(M.res.pr > 0) || !(M.well.strings || []).length) return { ok: false, why: 'no well is entered there yet' };
+            return M.fluid.type === 'oil' ? { ok: true } : { ok: false, why: 'the well there is no oil well' };
+        },
+        rows: _takeRows
+    });
+    function _sendRows() {
+        var r = LAST, why = r ? null : 'nothing is worked out yet', t = _K().text, M = _wellThere(), TC = (G.WTS_wp_gl && G.WTS_wp_gl.TC) || { abellows_in2: 0.77 };
+        var dev = M && (M.well.survey || []).length > 0;
+        return [{ label: 'Nodal Analysis: lift gas', hint: r ? t(r.qinj, 'gasRate', 2, 'MMSCFD') + ' at ' + t(r.pso, 'pressureG', 0, 'psig') : '', why: why, run: function () {
+            var n = function (id) { var x = _K().vals([id])[id]; return x === '' ? null : +x; };
+            var v = { sg: n('gl_sginj'), dpv: n('gl_dpv'), pko: n('gl_pko'), gs: n('gl_gs'), ftub: n('gl_ftub'), minsp: n('gl_minsp'), dpd: n('gl_dpdrop'), R: n('gl_R') };
+            _K().nodal(TITLE, 4, [{ id: 'wp_lift', label: 'Lift', value: 'gaslift', text: 'Gas lift' }, { id: 'wp_gl_qinj', label: 'Lift gas rate', value: +(r.qinj * 1000).toPrecision(4) }, { id: 'wp_gl_pinj', label: 'Injection pressure', value: r.pso }, { id: 'wp_gl_sg', label: 'Injection gas gravity', value: v.sg },
+                { id: 'wp_gl_dpv', label: 'Differential at the valve', value: v.dpv }, { id: 'wp_gld_pko', label: 'Kickoff pressure', value: v.pko }, { id: 'wp_gld_gs', label: 'Kill-fluid gradient', value: v.gs }, { id: 'wp_gld_ftub', label: 'Design tubing effect', value: v.ftub },
+                { id: 'wp_gld_minsp', label: 'Minimum valve spacing', value: v.minsp }, { id: 'wp_gld_dpdrop', label: 'Drop per valve', value: v.dpd }, { id: 'wp_gld_R', label: 'Area ratio R', value: v.R }]);
+        } }, { label: 'Nodal Analysis: valves', hint: r ? r.valves.length + (r.valves.length === 1 ? ' valve' : ' valves') : '', why: why || (dev ? 'the well there is deviated: these depths are vertical' : null), run: function () {
+            var R = _K().vals(['gl_R']).gl_R, port = Math.sqrt(4 * R * TC.abellows_in2 / Math.PI) * 64, W = G.WTS_wp_model, raw = W.readRaw(), was = raw && raw.rec && raw.rec.glValves || [];
+            var w = W.write({ glValves: r.valves.map(function (x) { return { md: Math.round(x.d * 10) / 10, port: Math.round(port), ptro: Math.round(x.ptro), R: +R, kind: 'ipo' }; }) }), k = G.WTS_ui; if (!w || !w.ok) { k.note({ id: 'glsend', text: 'Nodal Analysis did not take the valves: ' + ((w && w.errors || [])[0] || 'not stored') }); return; }
+            var go = function () { G.WTS_nav('wellperf'); if (G.WTS_wellperf_page && G.WTS_wellperf_page.goStep) G.WTS_wellperf_page.goStep(4); }; go();
+            k.done(r.valves.length + ' valves sent to Nodal Analysis, as installed valves', { undo: function () { W.write({ glValves: was }); go(); k.done('The valves of before are back'); } });
+        } }];
+    }
+
     function render(body) {
         if (!body) return;
         var t = _byId('pgTitle'), s = _byId('pgSub');
         if (t) t.textContent = TITLE;
         if (s) s.textContent = SUB;
+        var K = _K(), k = G.WTS_ui, f = function (id, label, extra) { return _fg(id, label, String(EX[id]), extra); }; K.css();
         body.innerHTML =
-            '<div id="gl_root">' +
-            '<div class="card"><div class="card-title">Well, Fluids &amp; Inflow</div><div class="fg">' +
-            _fg('gl_qo', 'Target oil rate (STB/d)', '800', ' min="0"') +
-            _fg('gl_qw', 'Water rate (BWPD)', '400', ' min="0"') +
-            _fg('gl_gor', 'Formation GOR (scf/STB)', '300', ' min="0"') +
-            _fg('gl_api', 'Oil gravity (°API)', '35') +
-            _fg('gl_sgg', 'Formation gas gravity, air = 1', '0.7') +
-            _fg('gl_sgw', 'Water specific gravity', '1.07') +
-            _fg('gl_pr', 'Static reservoir pressure (psig)', '3000', ' min="0"') +
-            _fg('gl_pi', 'Productivity index, liquid (STB/d/psi)', '2', ' min="0"') +
-            _fg('gl_dperf', 'Mid-perforation depth, TVD (ft)', '8000', ' min="0"') +
-            _fg('gl_dmax', 'Deepest mandrel depth, above the packer (ft)', '7700', ' min="0"') +
+            '<div id="gl_root" class="pk" data-help="design">' +
+            '<div class="wts-top">' + K.bar({ id: 'gl', take: true, send: true, more: true, say: 'Screening design: confirm it with the data of the valve maker' }) +
+            '<div class="card wts-strip" id="gl_strip" data-help="strip"><div class="card-title wts-vh">Driving values</div>' +
+            f('gl_pwh', 'Flowing wellhead pressure (psig)', ' min="0"') +
+            f('gl_qo', 'Target oil rate (STB/d)', ' min="0"') +
+            f('gl_qw', 'Water rate (BWPD)', ' min="0"') +
+            f('gl_gor', 'Formation GOR (scf/STB)', ' min="0"') +
+            f('gl_pso', 'Operating injection pressure at surface (psig)', ' min="0"') +
+            f('gl_glr', 'Target total GLR (scf/STB of liquid)', ' min="0"') +
+            '</div><div class="wts-ans rp-skip" id="gl_ans"></div></div>' +
+            '<div class="wts-body wts-io" style="--wts-in:min(440px,39%)"><div class="wts-in" id="gl_in"><div id="gl_lt"></div>' +
+            '<div class="card" data-wts-sub="well" data-help="design"><div class="card-title wts-vh">Well, Fluids &amp; Inflow</div><div class="fg wts-line">' +
+            f('gl_pr', 'Static reservoir pressure (psig)', ' min="0"') +
+            f('gl_pi', 'Productivity index, liquid (STB/d/psi)', ' min="0"') +
+            f('gl_dperf', 'Mid-perforation depth, TVD (ft)', ' min="0"') +
+            f('gl_dmax', 'Deepest mandrel depth, above the packer (ft)', ' min="0"') +
             _sel('gl_tub', 'Tubing', _tubOpts(), 'tubing-2.875-6.5') +
-            _fg('gl_rough', 'Tubing roughness (in)', '0.0018', ' min="0"') +
-            _fg('gl_pwh', 'Flowing wellhead pressure (psig)', '120', ' min="0"') +
-            _fg('gl_twh', 'Flowing wellhead temperature (°F)', '110') +
-            _fg('gl_bht', 'Bottomhole temperature (°F)', '190') +
+            f('gl_rough', 'Tubing roughness (in)', ' min="0"') +
+            f('gl_twh', 'Flowing wellhead temperature (°F)') +
+            f('gl_bht', 'Bottomhole temperature (°F)') +
+            f('gl_api', 'Oil gravity (°API)') +
+            f('gl_sgg', 'Formation gas gravity, air = 1') +
+            f('gl_sgw', 'Water specific gravity') +
             '</div></div>' +
-            '<div class="card"><div class="card-title">Gas Lift System</div><div class="fg">' +
-            _fg('gl_sginj', 'Injection gas gravity, air = 1', '0.65') +
-            _fg('gl_pko', 'Kickoff injection pressure at surface (psig)', '1100', ' min="0"') +
-            _fg('gl_pso', 'Operating injection pressure at surface (psig)', '1000', ' min="0"') +
-            _fg('gl_glr', 'Target total GLR (scf/STB of liquid)', '800', ' min="0"') +
-            _fg('gl_dpv', 'Casing − tubing differential at the operating valve (psi)', '100', ' min="0"') +
-            _fg('gl_dpdrop', 'Surface pressure drop per valve (psi)', '25', ' min="0"') +
-            _fg('gl_gs', 'Kill-fluid gradient (psi/ft)', '0.465', ' min="0"') +
-            _fg('gl_ftub', 'Design tubing effect at surface, share of p_so − p_wh (%)', '20', ' min="0" max="100"') +
-            _fg('gl_minsp', 'Minimum valve spacing (ft)', '250', ' min="0"') +
-            _fg('gl_R', 'Valve port / bellows area ratio R (e.g. 1½-in valve, ¼-in port 0.067)', '0.067', ' min="0" max="0.5"') +
-            '</div><div class="btn-row"><button class="btn btn-primary" id="gl_calc" onclick="calcGasLift()">Calculate</button></div></div>' +
-            '<div id="gl_res"></div>' +
+            '<div class="card" data-wts-sub="lift" data-help="lift"><div class="card-title wts-vh">Gas Lift System</div><div class="fg wts-line">' +
+            f('gl_pko', 'Kickoff injection pressure at surface (psig)', ' min="0"') +
+            f('gl_sginj', 'Injection gas gravity, air = 1') +
+            f('gl_dpv', 'Casing − tubing differential at the operating valve (psi)', ' min="0"') +
+            f('gl_dpdrop', 'Surface pressure drop per valve (psi)', ' min="0"') +
+            f('gl_gs', 'Kill-fluid gradient (psi/ft)', ' min="0"') +
+            f('gl_ftub', 'Design tubing effect at surface, share of p_so − p_wh (%)', ' min="0" max="100"') +
+            f('gl_minsp', 'Minimum valve spacing (ft)', ' min="0"') +
+            f('gl_R', 'Valve port / bellows area ratio R (e.g. 1½-in valve, ¼-in port 0.067)', ' min="0" max="0.5"') +
+            '</div><div class="btn-row wts-pane-off rp-skip" inert aria-hidden="true"><button class="btn btn-primary" id="gl_calc" tabindex="-1" onclick="calcGasLift()">Calculate</button></div></div></div>' +
+            '<div class="wts-out"><div id="gl_rt"></div><div class="pk-v rp-skip" id="gl_said" data-wts-view="chart valves"></div><div id="gl_res" aria-live="off"></div></div></div>' +
             '</div>';
         _tag(UNITS);
-        var root = _byId('gl_root');
-        if (root && root.addEventListener) {
-            root.addEventListener('change', function (e) {
-                if (e && e.target && /^gl_/.test(e.target.id || '')) G.calcGasLift();
-            });
+        var root = _byId('gl_root'), P = G.WTS_panes; F = { left: null, right: null, strip: null, hOpen: 0 };
+        if (root && root.addEventListener && k && k.strip && typeof P === 'function') {
+            F.strip = k.strip(_byId('gl_strip'), { keys: ['gl_pwh', 'gl_qo', 'gl_pso'] });
+            K.entry(root, RULES, function () { G.calcGasLift(); });
+            F.left = P(_byId('gl_in'), { key: 'gaslift_in', sub: true, attr: 'data-wts-sub', host: _byId('gl_lt'), label: 'Inputs', remember: false, tabs: [{ id: 'well', label: 'Well and fluids', help: 'design' }, { id: 'lift', label: 'Lift system', help: 'lift' }] });
+            F.right = P(root, { key: 'gaslift', sub: true, attr: 'data-wts-view', host: _byId('gl_rt'), panel: _byId('gl_res'), label: 'Results', remember: false, onOpen: function (id) { if (id === 'chart' && LAST) _chart(LAST); },
+                tabs: [{ id: 'chart', label: 'Chart', help: 'design' }, { id: 'valves', label: 'Valve schedule', help: 'valves' }, { id: 'numbers', label: 'Numbers', help: 'design' }] });
+            K.goTo(root); root.addEventListener('click', function (e) { var b = e.target && e.target.closest ? e.target.closest('[data-view]') : null; if (b && F.right) F.right.open(b.getAttribute('data-view')); });
+            K.menus('gl', { take: function () { return G.WTS_takeFrom ? G.WTS_takeFrom.menu('gaslift') : []; }, send: _sendRows, more: function () { return [{ label: 'Example', hint: 'the well of the help', run: function () { K.change('The example well stands in the fields', EX, 'The example stands in the fields already'); } }]; } });
+            K.live(root, function () { if (LAST) _chart(LAST); });
         }
         G.calcGasLift();
     }
     G.renderGasLift = render;
+    // the report prints a field that moved under its old heading, in the old order (docs/UI-PLAN.md 3.15; from ui-check.js --write-order)
+    (G.WTS_rpOrder = G.WTS_rpOrder || {}).gaslift = [{ title: 'Well, Fluids & Inflow', ids: ['gl_qo', 'gl_qw', 'gl_gor', 'gl_api', 'gl_sgg', 'gl_sgw', 'gl_pr', 'gl_pi', 'gl_dperf', 'gl_dmax', 'gl_tub', 'gl_rough', 'gl_pwh', 'gl_twh', 'gl_bht'] },
+        { title: 'Gas Lift System', ids: ['gl_sginj', 'gl_pko', 'gl_pso', 'gl_glr', 'gl_dpv', 'gl_dpdrop', 'gl_gs', 'gl_ftub', 'gl_minsp', 'gl_R'] }];
 
     // ── Registry (merge, never replace) ──────────────────────────────
     G.WTS_calcRegistry = G.WTS_calcRegistry || {};
     G.WTS_calcRegistry.gaslift = {
         key: 'gaslift',
         title: TITLE,
-        navTitle: 'Gas Lift Design',
         sub: SUB,
         group: 'Production & Reservoir',
         icon: '&#8593;',

@@ -23,6 +23,9 @@ const DFIT = (d) => `${MODE('dfit')} window.PRiSM_dfit_ui.loadDemo("${d}"); wind
 // PRiSM: --compare goes through all three modes one after the other; the parts that look at one state of the page take the pressure test, or UI_PRISM=rate | dfit
 const RATE_STEPS = [['rates only', RATES], ['decline', 'window.PRiSM_analyse();'], ['its last steps too', 'void 0;']],
   DFIT_STEPS = [['dfit', DFIT('reference')], ['dfit worked out', 'void 0;']].concat(process.argv.includes('--compare') ? [['dfit with a range', DFIT('contact')], ['range worked out', 'void 0;']] : []);
+// gaslift, gasdeliv, oilipr: values by name in Field units ('' = empty, a word = the choice of a list), one event each, then the calculation; the fields stand in another order
+// since 6.5, so what `edge` does by position (first number empty, last choice) is done here by name
+const PERF = (calc, o) => `var v = ${JSON.stringify(o)}; Object.keys(v).forEach(function (id) { var e = document.getElementById(id), x = v[id]; if (!e) throw new Error(id); if (typeof x === "number") window.WTS_units.applyCanonical(e, x); else e.value = x; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); }); window.${calc}();`;
 module.exports = {
   // ── shared ──
   home: { skip: ['calc', 'example', 'second', 'edge'] },
@@ -51,6 +54,23 @@ module.exports = {
     ['string landed deeper', 'var P = window.WTS_schem_page, S = window.WTS_schem, M = P.model(), s = M.strings.filter(function (x) { return x.role === "tubing" || x.role === "work"; })[0], d = S.depths(M, P.api().ctx()).byString[s.id].bot; P.commit(S.op.setBottom(M, s.id, d - 13.5, { fmt: window.WTS_schem_fmt }), "Land");'],
     ['comma as the decimal mark', 'localStorage.setItem("wtspref_decimal_comma", "1"); var P = window.WTS_schem_page; P.load(window.WTS_schem_lib.SAMPLES.a1.build(), "t");'],
   ] },
+  // ── gaslift, gasdeliv, oilipr (lane C2) ──
+  // the strip holds back every 'input' of its fields, so the units layer leaves its Field-units reading only a moment later: `second`, which goes through all fields in one go, leaves the strip alone
+  gaslift: { kit: true, free: ['gl_pwh', 'gl_qo', 'gl_qw', 'gl_gor', 'gl_pso', 'gl_glr'], skip: ['example', 'edge'], own: [
+    ['no valve depth reached', PERF('calcGasLift', { gl_pr: 1200, gl_pi: 0.4, gl_qo: 300 })],
+    ['mistake', PERF('calcGasLift', { gl_pr: '', gl_dmax: 9000 })],
+    ['deep well, high water', PERF('calcGasLift', { gl_pr: 4100, gl_pi: 3.5, gl_dperf: 11800, gl_dmax: 11400, gl_qo: 500, gl_qw: 1500, gl_gor: 450, gl_pso: 1500, gl_pko: 1600, gl_glr: 700, gl_pwh: 180 })]] },
+  gasdeliv: { kit: true, skip: ['example', 'edge'], own: [
+    ['one point', PERF('calcGasDeliv', { gd_type: 'single', gd_nass: 0.9 })],
+    ['mistake', PERF('calcGasDeliv', { gd_pr: '' })],
+    ['isochronal', PERF('calcGasDeliv', { gd_type: 'iso', gd_pr: 1952, gd_k1: 'trans', gd_k2: 'trans', gd_k3: 'stab', gd_qt: 12000 })],
+    ['modified isochronal', PERF('calcGasDeliv', { gd_type: 'miso', gd_pr: 1952, gd_qt: 5000, gd_k1: 'trans', gd_q1: 2600, gd_pwf1: 1761, gd_pws1: 1952, gd_k2: 'trans', gd_q2: 3300, gd_pwf2: 1694, gd_pws2: 1948.6, gd_k3: 'trans', gd_q3: 5000, gd_pwf3: 1510, gd_pws3: 1941, gd_k4: 'stab', gd_q4: 5500, gd_pwf4: 1180, gd_pws4: 1930 })]] },
+  oilipr: { kit: true, skip: ['example', 'edge'], own: [
+    ['straight line', PERF('calcOilIPR', { oi_method: 'pi' })],
+    ['mistake', PERF('calcOilIPR', { oi_pr: '' })],
+    ['two-part curve', PERF('calcOilIPR', { oi_method: 'vogel', oi_pr: 4000, oi_pb: 3000, oi_q1: 1000, oi_pwf1: 3500, oi_pwfd: 2000, oi_qt: 4000 })],
+    ['flow efficiency over 1', PERF('calcOilIPR', { oi_pr: 2400, oi_pb: 2400, oi_q1: 100, oi_pwf1: 1800, oi_fe: 1.3, oi_pwfd: 1200, oi_qt: 150 })],
+    ['four points, future pressure', PERF('calcOilIPR', { oi_method: 'fetk', oi_fe: 1, oi_pr: 2000, oi_pwfd: 1000, oi_qt: 1000, oi_prf: 1800, oi_q1: 500, oi_pwf1: 1800, oi_q2: 900, oi_pwf2: 1600, oi_q3: 1200, oi_pwf3: 1400, oi_q4: 1480, oi_pwf4: 1200 })]] },
   // ── buildup (lane E2) ──
   buildup: { wait: 4000 },
   // ── wellperf (lane C1) ──
