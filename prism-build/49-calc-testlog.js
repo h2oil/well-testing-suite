@@ -22,7 +22,7 @@
     'use strict';
     var G = (typeof window !== 'undefined') ? window : globalThis;
     var KEY = 'testlog', ROWS_KEY = 'wts_testlog_rows', PAGE_KEY = 'wts_page_testlog', CAP = 400000, VIEW = 400, MAXROWS = 5000;
-    var ST = { rows: null, setup: null, page: 0, msg: '', last: null, view: null, seen: {}, fresh: [] };
+    var ST = { rows: null, setup: null, page: 0, msg: '', last: null, view: null, seen: {}, fresh: [], typed: [], sc: 1e9 };
 
     function _doc() { return typeof document !== 'undefined' ? document : null; }
     function $(id) { var d = _doc(); return d ? d.getElementById(id) : null; }
@@ -192,8 +192,8 @@
     function _measured(c) { return !c.type && c.k !== 't' && c.k !== 'choke_64'; }
     function _colOf(k) { return _cols(ST.setup).filter(function (c) { return c.k === k; })[0] || null; }
 
-    // A row from "+ Reading" or "Insert" that holds nothing but its time and choke: grey, not stored, not counted, not printed
-    function _draft(r) { return (ST.fresh || []).indexOf(r) !== -1 && !Object.keys(_clean(r)).some(function (k) { return k !== 't' && k !== 'choke_64'; }); }
+    // A row from "+ Reading" or "Insert" that holds nothing but the offered time and choke: grey, not stored, not counted, not printed. A time or a choke that somebody typed counts (6.6)
+    function _draft(r) { return (ST.fresh || []).indexOf(r) !== -1 && (ST.typed || []).indexOf(r) === -1 && !Object.keys(_clean(r)).some(function (k) { return k !== 't' && k !== 'choke_64'; }); }
     function _real() { return (ST.rows || []).filter(function (r) { return !_draft(r); }); }
     function _numbers() { var n = 0; return (ST.rows || []).map(function (r) { return _draft(r) ? null : ++n; }); }      // the number of each row as the results count them
 
@@ -217,8 +217,9 @@
     function _form() { var d = _doc(), m = d && d.querySelector ? d.querySelector('.main') : null; return !!(m && m.getAttribute && m.getAttribute('data-w') === 's'); }      // the phone: one reading as a form
 
     function _emptyHtml() {
+        var c = _clrGet().pop();
         return '<div class="tl-empty"><b>No readings yet</b><div>Type them hour by hour, or take over what is there already.</div><div class="tl-empty-b"><button type="button" class="wts-b" data-tl="add">+ Reading</button>' +
-            '<button type="button" class="wts-b" data-tl="paste">Paste a table…</button><button type="button" class="wts-b" data-tl="file">From a file…</button><button type="button" class="wts-b" data-tl="hist">Historian tags…</button></div>' +
+            '<button type="button" class="wts-b" data-tl="paste">Paste a table…</button><button type="button" class="wts-b" data-tl="file">From a file…</button><button type="button" class="wts-b" data-tl="hist">Historian tags…</button>' + (c ? '<button type="button" class="wts-b" data-tl="back">Bring back the cleared sheet (' + _many(c.rows.length) + ')</button>' : '') + '</div>' +
             '<div>Enter goes to the next reading of the same hour, Ctrl+Enter begins the next hour. A cell takes another unit too: “150 bar”.</div></div>';
     }
     function _gridHtml() {
@@ -243,11 +244,11 @@
             '</span><button type="button" class="wts-b" id="tl_next"' + (ST.page >= pages - 1 ? ' disabled' : '') + '>Rows ▶</button></div>';
         return h;
     }
+    function _line(q, j, num) { var p = []; if (_fin(q.t)) p.push(_num(q.t) + ' h'); else if (q.clock) p.push(q.clock); if (_fin(q.choke_64)) p.push(_num(q.choke_64) + '/64'); if (_fin(q.whp_psig)) p.push(_cellShow(q.whp_psig, { cat: 'pressureG' }) + ' ' + _ulab('pressureG', 'psig')); return (num[j] === null ? 'New reading' : num[j] + ' of ' + num.filter(Boolean).length) + (p.length ? ': ' + p.join(' · ') : ''); }
     // one reading, its fields two abreast; ‹ › and the list between them go to the others
     function _formHtml(cols, num) {
         var rows = ST.rows, i = ST.cur = Math.max(0, Math.min(rows.length - 1, ST.cur == null ? rows.length - 1 : ST.cur)), r = rows[i], comp = _compOf();
-        var line = function (q, j) { var p = []; if (_fin(q.t)) p.push(_num(q.t) + ' h'); else if (q.clock) p.push(q.clock); if (_fin(q.choke_64)) p.push(_num(q.choke_64) + '/64'); if (_fin(q.whp_psig)) p.push(_cellShow(q.whp_psig, { cat: 'pressureG' }) + ' ' + _ulab('pressureG', 'psig')); return (num[j] === null ? 'New reading' : num[j] + ' of ' + num.filter(Boolean).length) + (p.length ? ': ' + p.join(' · ') : ''); };
-        var h = '<div class="tl-fnav"><button type="button" class="wts-b wts-b--ic" data-tl="prev" aria-label="Reading before"' + (i === 0 ? ' disabled' : '') + '>‹</button><select data-tl-pick aria-label="Reading">' + rows.map(function (q, j) { return '<option value="' + j + '"' + (j === i ? ' selected' : '') + '>' + _esc(line(q, j)) + '</option>'; }).join('') +
+        var h = '<div class="tl-fnav"><button type="button" class="wts-b wts-b--ic" data-tl="prev" aria-label="Reading before"' + (i === 0 ? ' disabled' : '') + '>‹</button><select data-tl-pick aria-label="Reading">' + rows.map(function (q, j) { return '<option value="' + j + '"' + (j === i ? ' selected' : '') + '>' + _esc(_line(q, j, num)) + '</option>'; }).join('') +
             '</select><button type="button" class="wts-b wts-b--ic" data-tl="next" aria-label="Next reading"' + (i === rows.length - 1 ? ' disabled' : '') + '>›</button></div><table id="tl_grid" class="tl-fm" aria-label="Reading ' + (i + 1) + '" data-no-stack><tbody>';
         cols.forEach(function (c) { var u = _colUnit(c); h += '<tr data-r="' + i + '"' + (c.k === 'remark' ? ' class="tl-w"' : '') + '><th scope="row">' + _esc(c.k === 'dsc_psig' ? 'Downstream choke' : (NAME[c.k] || c.l).replace('Wellhead pressure', 'WHP').replace('Wellhead temperature', 'WHT').replace('Separator', 'Sep.').replace(' reading', '').replace(', hw', '')) + (u ? ' <span class="tl-u">' + _esc(u) + '</span>' : '') + '</th><td>' + _ctl(c, r, i) + '</td></tr>'; });
         COMP.forEach(function (x) { h += '<tr data-r="' + i + '" class="tl-fc"><th scope="row">' + x[1] + ' <span class="tl-u">' + _esc(_ulab(x[2], x[3])) + '</span></th><td class="tl-c" data-c="' + x[0] + '">' + _comp(x[0], comp[i]) + '</td></tr>'; });
@@ -258,9 +259,9 @@
     function _compOf() { var out = [], c = ST.last ? ST.last.rows : [], k = 0; (ST.rows || []).forEach(function (r, i) { if (!_draft(r)) out[i] = c[k++]; }); return out; }
     function _cmp(v, cat, d) { if (!_fin(v)) return '—'; var x = _toDisp(v, cat); return _fmt(x, d); }
     function _renderGrid() {
-        var g = $('tl_gridhost'); if (!g) return; var w = g.querySelector ? g.querySelector('.tl-gridwrap') : null, x = w ? [w.scrollLeft, w.scrollTop] : null;
-        g.innerHTML = _gridHtml(); ST.colKey = _vis().map(function (c) { return c.k; }).join(); w = g.querySelector ? g.querySelector('.tl-gridwrap') : null; if (w && x) { w.scrollLeft = x[0]; w.scrollTop = x[1]; }
-        _count(); _widths(); _marks(); _fit();
+        var g = $('tl_gridhost'); if (!g) return; var w = g.querySelector ? g.querySelector('.tl-gridwrap') : null, x = w ? w.scrollLeft : 0;
+        g.innerHTML = _gridHtml(); ST.colKey = _vis().map(function (c) { return c.k; }).join(); w = g.querySelector ? g.querySelector('.tl-gridwrap') : null; if (w && w.addEventListener) w.addEventListener('scroll', function () { if (w.offsetHeight && w.style.maxHeight && _open('readings')) ST.sc = w.scrollTop; });
+        _count(); _widths(); if (w && x) w.scrollLeft = x; _marks(); _fit();
     }
     function _count() {
         var c = $('tl_count'); if (!c) return; var n = _real().length, V = _view(), hid = _cols(ST.setup).filter(function (q) { return !_isOn(q) && _hasVal(q.k); }).length;
@@ -282,13 +283,15 @@
         Array.prototype.slice.call(d.querySelectorAll('#tl_grid tr[data-r]')).forEach(function (tr) {
             var i = +tr.getAttribute('data-r'), n = num[i], s = tr.querySelector('.tl-n'); if (!tr.classList) return; tr.classList.toggle('tl-draft', n === null); tr.classList.toggle('is-p', n !== null && !!on[n]); if (s) s.textContent = n === null ? 'new' : String(n);
         });
+        var L = ST.form ? d.querySelector('#tl_gridhost [data-tl-pick]') : null; if (L) Array.prototype.slice.call(L.options || []).forEach(function (o, j) { var q = ST.rows[j], x = q ? _line(q, j, num) : ''; if (q && o.textContent !== x) o.textContent = x; });      // the phone: the list of the readings says what was just typed
         Array.prototype.slice.call(d.querySelectorAll('#tl_ptable tbody tr')).forEach(function (tr) { if (p && tr.getAttribute('data-p') === String(p.id)) tr.setAttribute('aria-current', 'true'); else tr.removeAttribute('aria-current'); });
     }
-    // the sheet takes the height that is left over the periods and slides in its own box
+    function _open(id) { return !ST.panes || !ST.panes.id || ST.panes.id() === id; }
+    // the sheet takes the height that is left over the periods and slides in its own box. ST.sc = where it stood: to measure, the box is opened, and that throws it back to reading 1
     function _fit() {
         var r = $('tl_root'), w = r && r.querySelector ? r.querySelector('.tl-gridwrap') : null, k = G.WTS_ui; if (!w || !k || !k.room || !w.offsetHeight) return;
-        var res = $('tl_res'), b = res && res.querySelector('[data-wts-pane~="readings"]'), s = $('tl_status'), pg = r.querySelector('.tl-pages'); w.style.maxHeight = '';
-        w.style.maxHeight = Math.max(150, k.room(w, { below: (b ? b.offsetHeight + 8 : 0) + (s ? s.offsetHeight + 6 : 0) + (pg ? pg.offsetHeight + 6 : 0) + 10 })) + 'px';
+        var res = $('tl_res'), b = res && res.querySelector('[data-wts-pane~="readings"]'), s = $('tl_status'), pg = r.querySelector('.tl-pages'), y = ST.sc; w.style.maxHeight = '';
+        w.style.maxHeight = Math.max(150, k.room(w, { below: (b ? b.offsetHeight + 8 : 0) + (s ? s.offsetHeight + 6 : 0) + (pg ? pg.offsetHeight + 6 : 0) + 10 })) + 'px'; w.scrollTop = y;
     }
 
     // ── page (6.6): four tabs over one sheet (docs/UI-PLAN.md 5.3) ────
@@ -320,7 +323,7 @@
         // boxes over the page
         // the help panel lies at the right of a dialog, on a narrow screen under it: the dialog makes room, so its buttons can be pressed
         'body:has(#help_dock.is-over:not(.is-sheet)) .tl .tl-dlg{padding-right:calc(clamp(320px,100vw - 480px,400px) + 16px)}body:has(#help_dock.is-over.is-sheet) .tl .tl-dlg{padding-bottom:64vh}' +
-        '.tl .tl-dlg .wts-take{width:760px}.tl .tl-dlg textarea{display:block;width:100%;height:120px;box-sizing:border-box;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--bg0);color:var(--text);font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical}.tl .tl-p{font-size:12.5px;line-height:1.45;color:var(--text2);margin:0 0 8px}.tl .tl-order{display:block;font-size:12px;color:var(--text)}.tl .tl-dsay{font-size:12.5px;line-height:1.45;margin:8px 0 0}.tl .tl-dsay:empty{display:none}.tl .tl-dlg .btn-row{margin:8px 0 0}.tl #tl_hist{--wts-fw:150px;--wts-uw:0px}.tl #tl_hist .fg-item{grid-template-columns:minmax(0,1fr) minmax(0,190px)}.tl #tl_hist .fg-item>input{grid-column:2;height:28px;box-sizing:border-box;padding:2px 7px;width:100%;min-width:0;font-size:13px}.main:not([data-w=s]) .tl #tl_hist{grid-template-columns:1fr 1fr}' +
+        '.tl .tl-dlg.is-file :is(.tl-p,textarea,.btn-row:has(#tl_paste_go)),.tl .tl-dlg.is-rest .tl-p{display:none}.tl .tl-dlg .wts-take{width:760px}.tl .tl-dlg textarea{display:block;width:100%;height:120px;box-sizing:border-box;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--bg0);color:var(--text);font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical}.tl .tl-p{font-size:12.5px;line-height:1.45;color:var(--text2);margin:0 0 8px}.tl .tl-order{display:block;font-size:12px;color:var(--text)}.tl .tl-dsay{font-size:12.5px;line-height:1.45;margin:8px 0 0}.tl .tl-dsay:empty{display:none}.tl .tl-dlg .btn-row{margin:8px 0 0}.tl #tl_hist{--wts-fw:150px;--wts-uw:0px}.tl #tl_hist .fg-item{grid-template-columns:minmax(0,1fr) minmax(0,190px)}.tl #tl_hist .fg-item>input{grid-column:2;height:28px;box-sizing:border-box;padding:2px 7px;width:100%;min-width:0;font-size:13px}.main:not([data-w=s]) .tl #tl_hist{grid-template-columns:1fr 1fr}' +
         // the phone: one reading as a form
         '.tl .tl-fnav{display:flex;gap:6px;padding:8px}.tl .tl-fnav select{flex:1 1 0;min-width:0;height:36px;padding:0 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);font:inherit;font-size:16px;text-overflow:ellipsis}.tl .tl-fm,.tl .tl-fm tbody{display:block;width:100%}.tl .tl-fm tbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;padding:0 8px 10px;box-sizing:border-box}.tl .tl-fm tr{display:block;min-width:0}.tl .tl-fm tr.tl-w{grid-column:1/-1}.tl .tl-fm :is(th,td){display:block;padding:0;border:0;background:none;text-align:left}.tl .tl-fm th{font-size:12px;line-height:16px;font-weight:500;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
         '.tl .tl-fm .tl-cell{height:36px;padding:0 9px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);font-size:16px}.tl .tl-fm .tl-c{height:24px;font-size:15px;font-weight:600;line-height:24px}.tl .tl-fm .tl-fc{border-top:1px solid var(--border);padding-top:4px}' +
@@ -393,7 +396,7 @@
         if (U && typeof U.tagInput === 'function') {
             [['tl_thyd', 'temperature'], ['tl_tline', 'temperature'], ['tl_D', 'lengthSmall'], ['tl_d', 'lengthSmall'], ['tl_patm', 'pressureA'], ['tl_sand_id', 'lengthSmall'], ['tl_dual', 'pressure'], ['tl_c_loadbbl', 'volume']].forEach(function (x) { try { U.tagInput(x[0], x[1]); } catch (e) { /* ignore */ } });
         }
-        ST.rows = _rowsLoad(); ST.view = _viewLoad(); ST.seen = {}; ST.page = Math.max(0, Math.ceil(ST.rows.length / VIEW) - 1); ST.msg = ''; ST.pv = null; ST.histAsk = null; ST.ckUndo = null; ST.fresh = []; ST.edit = null; ST.at = null; ST.cur = null; ST.pick = null; ST.dlg = null; ST.panes = null; ST.full = false;
+        ST.rows = _rowsLoad(); ST.view = _viewLoad(); ST.seen = {}; ST.page = Math.max(0, Math.ceil(ST.rows.length / VIEW) - 1); ST.msg = ''; ST.pv = null; ST.histAsk = null; ST.ckUndo = null; ST.fresh = []; ST.typed = []; ST.edit = null; ST.at = null; ST.cur = null; ST.pick = null; ST.seenP = null; ST.dlg = null; ST.panes = null; ST.full = false; ST.sc = 1e9;
         var root = $('tl_root');
         if (root && typeof root.addEventListener === 'function') {
             root.addEventListener('change', _onEmpty, true);
@@ -423,13 +426,13 @@
         ST.panes = G.WTS_panes(root, { key: 'testlog', host: root.querySelector('.wts-bar'), label: 'Test Data Sheet views', first: ST.rows.length ? 'readings' : 'setup', remember: false, tabs: [
             { id: 'setup', label: 'Set-up', title: 'How oil, gas and water are read, when a period is stable, clean-up criteria', help: 'setup' }, { id: 'readings', label: 'Readings', title: 'The sheet and the flow periods', help: 'readings' },
             { id: 'checks', label: 'Checks', title: 'What the data checks and the clean-up criteria say', help: 'checks' }, { id: 'cost', label: 'Programme & cost', title: 'Time and cost of the test programme', help: 'cost' }],
-            onOpen: function (id) { if (id === 'readings') { if (!!ST.form !== _form()) _renderGrid(); else _fit(); if (!ST.shown) { ST.shown = true; _toEnd(); } } } });
+            onOpen: function (id) { if (id === 'readings') { if (!!ST.form !== _form()) _renderGrid(); else _fit(); if (!ST.shown) { ST.shown = true; _toEnd(); } _seeP(true); } } });
         ST.shown = false; var c = G.WTS_state && G.WTS_state.testlog; if (c) _marksOf(c);
         Array.prototype.slice.call(root.querySelectorAll('.tl-set .wts-fold')).forEach(function (s, i) { var ids = Array.prototype.slice.call(s.querySelectorAll('input,select')).map(function (e) { return e.id; }); k.fold(s, { key: 'testlog_' + (i ? 'checks' : 'gas'), ids: ids }); });
         var M = function (id, rows) { var b = $(ID + '_' + id); if (b && k.menu) k.menu(b, b.nextElementSibling, { rows: rows }); };
         M('imp', _importRows); M('col', _columnRows); M('send', _sendRows); M('more', _moreRows);
         if (G.WTS_perfkit && G.WTS_perfkit.live) G.WTS_perfkit.live(root, function () { if (!!ST.form !== _form()) _renderGrid(); else _fit(); });
-        k.layout(); _fit(); if (ST.panes.id() === 'readings') { ST.shown = true; _toEnd(); }
+        k.layout(); _fit(); if (ST.panes.id() === 'readings') { ST.shown = true; _toEnd(); _seeP(true); }
     }
     function _importRows() {
         return [{ label: 'From a file…', hint: '.csv, .txt', run: _import }, { label: 'Paste a table…', hint: 'from a spreadsheet', run: function () { _dlgOpen('paste'); } }, { label: 'Historian tags…', hint: 'Live Data', why: G.WTS_historian && typeof G.WTS_historian.query === 'function' ? null : 'The historian is not available', run: function () { _dlgOpen('hist'); } }];
@@ -444,7 +447,7 @@
     function _moreRows() {
         var t = _selected(true), s = _selected(), num = _numbers(), n = s.length, nm = n === 1 ? (num[s[0]] === null ? 'the new row' : 'row ' + num[s[0]]) : '', no = n ? null : 'Tick a row or go into one first';
         return [{ label: 'Insert a row above' + (nm ? ' ' + nm : ''), why: no, run: _insert }, { label: 'Delete ' + (t.length > 1 ? t.length + ' ticked rows' : nm || 'a row'), why: no, run: function () { _rm(s); } }, { sep: true },
-            { label: 'Readings as .csv', hint: 'all columns', why: _real().length ? null : 'No readings yet', run: _exportCsv }, { label: 'Clear the sheet', why: ST.rows.length ? null : 'No readings yet', run: function () { _rm(ST.rows.map(function (r, i) { return i; }), 'The sheet is empty.'); } }];
+            { label: 'Readings as .csv', hint: 'all columns', why: _real().length ? null : 'No readings yet', run: _exportCsv }, { label: 'Clear the sheet', why: ST.rows.length ? null : 'No readings yet', run: _clear }].concat(_clrGet().reverse().map(function (e, i, a) { return { label: 'Bring back the cleared sheet', hint: _many(e.rows.length) + (a.length > 1 ? ', ' + e.at : ''), run: function () { _back(e.id); } }; }));
     }
     // Send to ▾: the values go over, the other page opens where they arrive, and the message with its Undo stands there
     function _sendRows() {
@@ -480,8 +483,13 @@
 
     // ── answers over every tab: the period that is picked (a press on its row), else the last flow period ──
     function _period() { var P0 = (G.WTS_state && G.WTS_state.testlog && G.WTS_state.testlog.periods) || []; return P0.filter(function (p) { return p.id === ST.pick; })[0] || P0.filter(function (p) { return p.kind !== 'shutin'; }).pop() || P0[P0.length - 1] || null; }
-    function _pick(id) { ST.pick = id; _answers(); _marks(); var d = _doc(), e = d.querySelector('#tl_ptable tr[data-p="' + String(id).replace(/"/g, '') + '"]'); if (e && e.focus && d.activeElement !== e) e.focus({ preventScroll: true }); var p = _period(), i = p && p.rows && p.rows.length ? _numbers().indexOf(p.rows[0] + 1) : -1; if (i >= 0) _see(i); }
-    function _see(i) { if (ST.form) { ST.cur = i; _renderGrid(); return; } if (Math.floor(i / VIEW) !== ST.page) { ST.page = Math.floor(i / VIEW); _renderGrid(); } var d = _doc(), tr = d.querySelector('#tl_grid tr[data-r="' + i + '"]'), w = tr && tr.closest ? tr.closest('.tl-gridwrap') : null; if (w && (tr.offsetTop < w.scrollTop + 40 || tr.offsetTop + tr.offsetHeight > w.scrollTop + w.clientHeight)) w.scrollTop = Math.max(0, tr.offsetTop - 44); }
+    // the periods slide in their own box: the row that is marked is brought into it, once for every change
+    function _seeP(always) {
+        var p = _period(), w = $('tl_res') && $('tl_res').querySelector ? $('tl_res').querySelector('.tl-pwrap') : null; if (!p || !w || !w.offsetHeight || (!always && ST.seenP === p.id)) return; ST.seenP = p.id;
+        var tr = w.querySelector('tr[aria-current]'); if (tr && (tr.offsetTop < w.scrollTop + 22 || tr.offsetTop + tr.offsetHeight > w.scrollTop + w.clientHeight)) w.scrollTop = Math.max(0, tr.offsetTop + tr.offsetHeight - w.clientHeight);
+    }
+    function _pick(id) { ST.pick = id; _answers(); _marks(); _seeP(); var d = _doc(), e = d.querySelector('#tl_ptable tr[data-p="' + String(id).replace(/"/g, '') + '"]'); if (e && e.focus && d.activeElement !== e) e.focus({ preventScroll: true }); var p = _period(), i = p && p.rows && p.rows.length ? _numbers().indexOf(p.rows[0] + 1) : -1; if (i >= 0) _see(i); }
+    function _see(i) { if (ST.form) { ST.cur = i; _renderGrid(); return; } if (Math.floor(i / VIEW) !== ST.page) { ST.page = Math.floor(i / VIEW); _renderGrid(); } var d = _doc(), tr = d.querySelector('#tl_grid tr[data-r="' + i + '"]'), w = tr && tr.closest ? tr.closest('.tl-gridwrap') : null; if (w && (tr.offsetTop < w.scrollTop + 40 || tr.offsetTop + tr.offsetHeight > w.scrollTop + w.clientHeight)) { w.scrollTop = Math.max(0, tr.offsetTop - 44); ST.sc = w.scrollTop; } }
     function _goRow(n) { if (ST.panes) ST.panes.open('readings'); var i = _numbers().indexOf(n); if (i < 0) return; _see(i); _focusCell(i, 't'); }      // n: the number as the checks count it
     function _answers() {
         var a = $('tl_ans'), k = G.WTS_ui, p = _period(), c = ST.last; if (!a || !k || !k.answers) return; if (!p || !c) { k.answers(a, []); return; }
@@ -535,6 +543,9 @@
         var d = new Date(p.wall), iso = d.toISOString().slice(0, 16); if (!isFinite(d)) return no; return { v: iso, say: 'Read as ' + d.getUTCDate() + ' ' + MON[d.getUTCMonth()] + ' ' + d.getUTCFullYear() + ' ' + iso.slice(11) + (p.amb && p.amb[0] <= 12 && p.amb[1] <= 12 ? ' (day first)' : '') };
     }
     function _cellNote(t, s) { var U = _U(); if (U && typeof U.entryNote === 'function' && t.getBoundingClientRect && t.getClientRects().length) { U.entryNote(t, s); if (t.classList) t.classList.remove('input-err'); } if (G.WTS_ui && G.WTS_ui.say) G.WTS_ui.say(s); }
+    // what is refused by the press that leaves the page is said on the next page (WTS_ui.settle asks for it with 'wts:page-leave'); the cards of the tab Programme & cost use it too
+    var PRESS = 0;
+    function _refused(t, typed, why, rest) { _cellNote(t, why + '. ' + rest); ST.no = { press: PRESS, say: typed + ' (' + why + ')' }; }
     function _exact(r, c) { var v = _get(r, c.k); return c.type ? String(v == null ? '' : v) : _cellText(v, c.cat); }
     // → false: refused, the old value stands there again
     function _entry(t) {
@@ -542,9 +553,9 @@
         if (E && t.value === E.text) return true;
         if (c.type === 'sel') { _set(r, k, t.value || null); _stored(); return true; }
         var R = _readCell(c, t.value), was = _get(r, k);
-        if (R.why) { t.value = _exact(r, c); if (E) E.text = t.value; _cellNote(t, R.why + '. ' + (t.value === '' ? 'The cell is empty again.' : 'It is still ' + t.value + '.')); if (t.classList) t.classList.add('input-err'); if (_doc().activeElement === t && t.select) t.select(); return false; }
+        if (R.why) { var bad = t.value; t.value = _exact(r, c); if (E) E.text = t.value; _refused(t, bad, R.why, (t.value === '' ? 'The cell is empty again.' : 'It is still ' + t.value + '.')); if (t.classList) t.classList.add('input-err'); if (_doc().activeElement === t && t.select) t.select(); return false; }
         if (was === R.v || ((was == null || was === '') && R.v === null)) { t.value = _exact(r, c); if (E) E.text = t.value; return true; }
-        _set(r, k, R.v); t.value = E ? _exact(r, c) : c.type ? t.value : _cellShow(_get(r, k), c); if (E) E.text = t.value;
+        _set(r, k, R.v); if (R.v !== null && (k === 't' || k === 'choke_64') && ST.typed.indexOf(r) === -1) ST.typed.push(r); t.value = E ? _exact(r, c) : c.type ? t.value : _cellShow(_get(r, k), c); if (E) E.text = t.value;
         if (k === 'choke_64') _chokeTyped(i); if (R.say) _cellNote(t, R.say);
         _stored(); return true;
     }
@@ -583,7 +594,7 @@
         }
     }
     // the first press into a cell marks what stands there; a second one sets the caret
-    function _onDown(ev) { var t = ev.target; ST.press = _isCell(t) && t.tagName === 'INPUT' && _doc().activeElement !== t ? { el: t, x: ev.clientX || 0, y: ev.clientY || 0 } : null; }
+    function _onDown(ev) { var t = ev.target; ST.press = ((_isCell(t) && t.tagName === 'INPUT') || t.id === 'tl_h_step') && _doc().activeElement !== t ? { el: t, x: ev.clientX || 0, y: ev.clientY || 0 } : null; }
     function _markPress(ev) { var p = ST.press; ST.press = null; if (p && p.el === ev.target && _doc().activeElement === p.el && Math.abs((ev.clientX || 0) - p.x) < 5 && Math.abs((ev.clientY || 0) - p.y) < 5 && p.el.select) p.el.select(); }
 
     function _onChange(ev) {
@@ -637,7 +648,7 @@
         var d = _doc(), l = d ? Array.prototype.slice.call(d.querySelectorAll('#tl_grid .tl-sel')).filter(function (c) { return c.checked; }).map(function (c) { return +c.getAttribute('data-r'); }) : [];
         return l.length || only ? l : ST.form && ST.rows.length ? [ST.cur] : ST.at != null && ST.at < ST.rows.length ? [ST.at] : [];
     }
-    function _fresh(r) { ST.fresh = (ST.fresh || []).filter(function (x) { return ST.rows.indexOf(x) !== -1; }); ST.fresh.push(r); return r; }
+    function _fresh(r) { ST.fresh = (ST.fresh || []).filter(function (x) { return ST.rows.indexOf(x) !== -1; }); ST.fresh.push(r); ST.typed = (ST.typed || []).filter(function (x) { return ST.rows.indexOf(x) !== -1; }); return r; }
     // the time goes on by the last step of the sheet (30 min stay 30 min; 1 h while there is only one row), the choke is the same
     function _newRow() {
         var n = ST.rows.length, last = ST.rows[n - 1], prev = ST.rows[n - 2], r = _fresh({}), step = last && prev && _fin(last.t) && _fin(prev.t) && last.t > prev.t ? last.t - prev.t : 1;
@@ -646,7 +657,7 @@
         return r;
     }
     function _firstEmpty(r) { var c = _vis().filter(_measured), e = c.filter(function (x) { return _get(r, x.k) == null; })[0] || c[0]; return e ? e.k : 't'; }
-    function _toEnd() { var r = $('tl_root'), w = r && r.querySelector ? r.querySelector('.tl-gridwrap') : null; if (w) w.scrollTop = w.scrollHeight; }
+    function _toEnd() { var r = $('tl_root'), w = r && r.querySelector ? r.querySelector('.tl-gridwrap') : null; ST.sc = 1e9; if (w) w.scrollTop = w.scrollHeight; }
     function _add() {
         if (ST.panes) ST.panes.open('readings'); var L = ST.rows.length, last = ST.rows[L - 1];
         if (!(last && _draft(last))) { if (_real().length >= MAXROWS) return _note('The sheet holds at most ' + MAXROWS + ' rows.'); ST.rows.push(_newRow()); L++; }
@@ -665,10 +676,31 @@
             ST.page = Math.max(0, Math.min(ST.page, Math.ceil(ST.rows.length / VIEW) - 1)); _commit(true); _note(n ? 'Done: ' + n + ' row' + (n === 1 ? ' is' : 's are') + ' as before.' : 'Those rows are not on the sheet any more.');
         };
     }
-    function _rm(list, word) {      // list: indexes, any order
+    function _rm(list, word, quiet) {      // list: indexes, any order
         var S = list.slice().sort(function (a, b) { return a - b; }), gone = S.map(function (i) { return { r: ST.rows[i], after: ST.rows[i - 1] || null }; }), num = _numbers(), n = S.filter(function (i) { return num[i] !== null; }).length, one = num[S[0]];
         S.reverse().forEach(function (i) { ST.rows.splice(i, 1); }); ST.at = null; if (ST.form) ST.cur = Math.min(ST.cur, ST.rows.length - 1); _commit(true);
-        if (n) _note(word || (n === 1 ? 'Row ' + one + ' is deleted.' : n + ' rows are deleted.'), { undo: _undoOf({ gone: gone }) });
+        if (n && !quiet) _note(word || (n === 1 ? 'Row ' + one + ' is deleted.' : n + ' rows are deleted.'), { undo: _undoOf({ gone: gone }) });
+    }
+    // Clear the sheet (6.6): the rows are kept apart from the one message with Undo, for each well, until New or Open: More ▾ and the empty sheet bring them back. The last three
+    // of them stand in the session store, so a reload keeps them too; another tab and a project file never see them.
+    var CLR = 'wts_testlog_cleared', CLRM = {};
+    function _clrAll() { try { var o = JSON.parse(G.sessionStorage.getItem(CLR) || 'null'); if (o && typeof o === 'object') return o; } catch (e) { /* memory below */ } return CLRM; }
+    function _clrWell() { return String(_wellId() || 'w1'); }
+    function _born() { var W = G.WTS_wells, m = null; try { m = W && W.list ? W.list().filter(function (w) { return w.active; })[0] : null; } catch (e) { m = null; } return (m && m.created) || null; }      // a new well may get the id of a deleted one
+    function _clrGet() { var a = _clrAll()[_clrWell()], b = _born(); return Array.isArray(a) ? a.filter(function (x) { return x && Array.isArray(x.rows) && (!x.born || !b || x.born === b); }) : []; }
+    function _clrPut(L) { var o = _clrAll(); if (L.length) o[_clrWell()] = L.slice(-3); else delete o[_clrWell()]; CLRM = o; try { G.sessionStorage.setItem(CLR, JSON.stringify(o)); } catch (e) { try { G.sessionStorage.removeItem(CLR); } catch (x) { /* memory only */ } } }
+    function _clear() {
+        var R = _real(), n = R.length, d = new Date(), e = { id: d.getTime() + '-' + n, at: ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2), born: _born(), rows: R.map(_clean) };
+        if (n) { var L = _clrGet(); while (L.some(function (x) { return x.id === e.id; })) e.id += 'a'; _clrPut(L.concat([e])); } _rm(ST.rows.map(function (r, i) { return i; }), null, true);
+        if (n) _note('The sheet is empty. ' + _many(n) + ' can be brought back in More ▾ until the next New or Open.', { undo: function () { _back(e.id); } });
+    }
+    function _many(n) { return n + ' reading' + (n === 1 ? '' : 's'); }
+    // the old readings stand over what was typed since; the Undo of this takes them off again, and they stay kept
+    function _back(id) {
+        var L = _clrGet(), e = id ? L.filter(function (x) { return x.id === id; })[0] : L[L.length - 1]; if (!e) return _note('Those readings stand on the sheet already.');
+        if (ST.rows.length + e.rows.length > MAXROWS) return _note('The sheet holds at most ' + MAXROWS + ' rows: with the ' + _many(e.rows.length) + ' of the cleared sheet there would be more.');
+        var R = JSON.parse(JSON.stringify(e.rows)); Array.prototype.unshift.apply(ST.rows, R); _clrPut(L.filter(function (x) { return x !== e; })); ST.at = null; ST.page = Math.max(0, Math.ceil(ST.rows.length / VIEW) - 1); ST.cur = ST.rows.length - 1; if (ST.panes) ST.panes.open('readings'); _commit(true);
+        _note(_many(R.length) + (R.length === 1 ? ' is' : ' are') + ' back on the sheet' + (ST.rows.length > R.length ? ', before the rows typed since' : '') + '.', { undo: function () { _clrPut(_clrGet().concat([e])); _undoOf({ added: R })(); } });
     }
     function _insert() {
         var s = _selected(); if (!s.length) return _note('Tick a row first.'); var i = s[0], r0 = ST.rows[i] || {}, prev = ST.rows[i - 1], nr = {};
@@ -678,17 +710,17 @@
         var t = ev && ev.target; if (!t) return; _markPress(ev);
         var a = t.closest ? t.closest('[data-tl],[data-go],[data-p],[data-x]') : null, w = a && a.getAttribute('data-tl');
         if (a && a.getAttribute('data-x') !== null) return _dlgClose();
-        if (w === 'add') return _add(); if (w === 'paste') return _dlgOpen('paste'); if (w === 'hist') return _dlgOpen('hist'); if (w === 'file') return _import();
+        if (w === 'back') return _back(); if (w === 'add') return _add(); if (w === 'paste') return _dlgOpen('paste'); if (w === 'hist') return _dlgOpen('hist'); if (w === 'file') return _import();
         if (w === 'prev' || w === 'next') { ST.cur += w === 'next' ? 1 : -1; _renderGrid(); return; }
         if (a && a.getAttribute('data-go')) return _goRow(+a.getAttribute('data-go')); if (a && a.getAttribute('data-p') && !(t.closest && t.closest('button'))) return _pick(a.getAttribute('data-p'));
         var id = t.id; if (!id) return;
         if (id === 'tl_add') _add();
         else if (id === 'tl_ins') _insert();
         else if (id === 'tl_del') { var sd = _selected(); if (!sd.length) return _note('Tick the rows to delete.'); _rm(sd); }
-        else if (id === 'tl_clear') { if (ST.rows.length) _rm(ST.rows.map(function (r, i) { return i; }), 'The sheet is empty.'); }
+        else if (id === 'tl_clear') { if (ST.rows.length) _clear(); }
         else if (id === 'tl_paste_go') { var ta = $('tl_paste'); _dropDrafts(); var n = _pasteBlock(ta ? ta.value : '', ST.rows.length, 0, true); if (ta && n > 0) ta.value = ST.pasteLeft; if (n > 0 && !ST.pasteLeft) _dlgClose(); }
         else if (id === 'tl_pv_ok') _pvStore();
-        else if (id === 'tl_pv_no') { _pvClose(); _note('Nothing was stored.'); }
+        else if (id === 'tl_pv_no') { _pvClose(); _note('Nothing was stored.'); if (ST.fromFile) _dlgClose(); }
         else if (id === 'tl_ck_split') _chokeSplit();
         else if (id === 'tl_ck_undo') _chokeUndo();
         else if (id === 'tl_csv') _exportCsv();
@@ -712,8 +744,10 @@
     function _keep(bad) { var k = G.WTS_ui; if (k && k.note && $('tl_root') && !!bad !== !!ST.full) { ST.full = !!bad; if (bad) k.note({ id: 'tl_full', text: bad, bad: true }); else k.note('tl_full'); } }
 
     // ── the boxes over the page: a table to paste, historian tags ─────
+    // the box of a table: pasted, or read from a file (then it holds the preview alone, and after Store the rows that could not be read)
+    function _dlgSrc(file) { var h = $('tl_dlg_paste_h'), e = $('tl_dlg_paste'); if (h) h.textContent = file ? 'Rows from a file' : 'Paste a table'; if (e && e.classList) { e.classList.toggle('is-file', !!file); e.classList.remove('is-rest'); } }
     function _dlgOpen(n) {
-        _dlgClose(); var e = $('tl_dlg_' + n), d = _doc(); if (!e) return; ST.dlg = { el: e, n: n, back: d.activeElement && d.activeElement !== d.body && !(d.activeElement.closest && d.activeElement.closest('.wts-p')) ? d.activeElement : $('tl_bar_imp') }; e.hidden = false; var s = e.querySelector('.tl-dsay'); if (s) s.textContent = '';
+        _dlgClose(); if (n === 'paste') { _dlgSrc(false); var old = $('tl_paste'); if (old && ST.fromFile) old.value = ''; ST.fromFile = false; } var e = $('tl_dlg_' + n), d = _doc(); if (!e) return; ST.dlg = { el: e, n: n, back: d.activeElement && d.activeElement !== d.body && !(d.activeElement.closest && d.activeElement.closest('.wts-p')) ? d.activeElement : $('tl_bar_imp') }; e.hidden = false; var s = e.querySelector('.tl-dsay'); if (s) s.textContent = '';
         if (n === 'paste') { var o = $('tl_order'); if (o) o.textContent = _cols(ST.setup).map(function (c) { var u = _colUnit(c); return c.l + (u ? ' (' + u + ')' : ''); }).join(' · '); }
         var f = e.querySelector('textarea,input'); if (f && f.focus) f.focus({ preventScroll: true });
     }
@@ -908,7 +942,7 @@
         for (var i = row0; i < ST.rows.length; i++) if (Object.keys(_clean(ST.rows[i] || {})).some(function (k) { return k !== 't' && k !== 'choke_64'; })) return ST.rows.length;
         return Math.min(row0, ST.rows.length);
     }
-    function _headOpen(table, row0, fromBox) {
+    function _headOpen(table, row0, fromBox, file) {
         var I = G.WTS_import;
         _pvClose();
         if (!I || I.NOT_BUILT || typeof I.map !== 'function') { _note('A table with headings needs the importer, which is not available in this build: paste the rows without the headings, in the order of the sheet.'); return null; }
@@ -917,6 +951,7 @@
         if (!M.cols.length && !M.dates) { _note('None of the headings could be placed: nothing was stored.' + left); return M; }
         if (!M.rows.length) { _note('No row could be read below the headings: nothing was stored.' + left + _badText(M.bad)); return M; }
         if ($('tl_dlg_paste') && !(ST.dlg && ST.dlg.n === 'paste')) _dlgOpen('paste');      // a file or a cell: the preview stands in the box
+        if (file) { _dlgSrc(true); ST.fromFile = true; }
         ST.pv = { M: M, at: _freshFrom(row0), rows: ST.rows, n: ST.rows.length, box: !!fromBox };
         _pvPaint();
         _note('Headings found: check the preview above, then press Store. Nothing is stored yet.');
@@ -958,11 +993,11 @@
             x.set.forEach(function (y) { _set(r, y[0], y[1]); });
             ST.rows.push(r); added.push(r);
         });
-        var ta = $('tl_paste'); if (ta && P.box) ta.value = M.bad.length ? [M.head].concat(M.bad.map(function (b) { return b.raw; })).map(function (r) { return r.join('\t'); }).join('\n') : '';
+        var ta = $('tl_paste'), D = $('tl_dlg_paste'); if (D && D.classList) { D.classList.remove('is-file'); D.classList.toggle('is-rest', !!M.bad.length && ST.fromFile === true); } if (ta && (P.box || M.bad.length)) ta.value = M.bad.length ? [M.head].concat(M.bad.map(function (b) { return b.raw; })).map(function (r) { return r.join('\t'); }).join('\n') : '';
         _pvClose();
         ST.page = Math.max(0, Math.ceil(ST.rows.length / VIEW) - 1); ST.cur = ST.rows.length - 1;
         _commit(true);
-        var all = !M.bad.length; _note('Stored ' + n + ' row' + (n === 1 ? '' : 's') + '.' + (M.left.length ? ' Left out: ' + M.left.slice(0, 6).join('; ') + '.' : '') + _badText(M.bad), { undo: _undoOf({ added: added, gone: gone }) });
+        var all = !M.bad.length; _note('Stored ' + n + ' row' + (n === 1 ? '' : 's') + '.' + (M.left.length ? ' Left out: ' + M.left.slice(0, 6).join('; ') + '.' : '') + _badText(M.bad) + (M.bad.length && ST.dlg ? ' Correct them here and press Read the table.' : ''), { undo: _undoOf({ added: added, gone: gone }) });
         if (all) _dlgClose(); else if (ta && ta.focus && ST.dlg) ta.focus();
         return n;
     }
@@ -1023,7 +1058,7 @@
             var skip = 0; try { skip = I.detect(table).skipRows || 0; } catch (e) { skip = 0; }
             table = (table || []).slice(skip);
             if (table.length < 2 || !_isHeadLine(table[0].map(function (x) { return String(x == null ? '' : x).trim(); }), [], 0)) { _note('Import: no line of headings was found in the file. Write the headings with their units in the first line, for example "Time (h)" and "WHP (' + _ulab('pressureG', 'psig') + ')".'); return null; }
-            var M = _headOpen(table, ST.rows.length, false);
+            var M = _headOpen(table, ST.rows.length, false, true);
             return { n: 0, how: 'preview', rows: M ? M.rows.length : 0, unmatched: M ? M.left.slice() : [] };
         }
         ST.page = Math.max(0, Math.ceil(ST.rows.length / VIEW) - 1); ST.cur = ST.rows.length - 1; if (ST.panes) ST.panes.open('readings');
@@ -1356,7 +1391,7 @@
             if (G.WTS_ui && G.WTS_ui.fold && res.querySelectorAll) Array.prototype.slice.call(res.querySelectorAll('.wts-fold')).forEach(function (s) { var m = s.getAttribute('data-sum'); G.WTS_ui.fold(s, { key: m === null ? 'testlog_method' : 'testlog_period', sum: function () { return m || ''; } }); });
             if (ST.panes) ST.panes.refresh();
         }
-        _answers(); _marks(); _marksOf(G.WTS_state.testlog); _fit();
+        _answers(); _marks(); _marksOf(G.WTS_state.testlog); _fit(); _seeP();
         _showMsg();
         try { var d2 = _doc(); if (d2 && typeof G.CustomEvent === 'function') d2.dispatchEvent(new G.CustomEvent('wts:testlog-changed', { detail: { wellId: _wellId(), periods: P.length, rows: ST.rows.length } })); } catch (e) { /* ignore */ }
     };
@@ -1428,12 +1463,17 @@
         if (!Fd.length) h += '<div style="color:var(--green)">✓ No data-check findings.</div>';
         else {
             h += '<div class="tl-fwrap" style="max-width:100%;overflow-x:auto"><table class="dtable" id="tl_ftable" data-no-stack><thead><tr><th>Check</th><th>Rows</th><th>Finding</th></tr></thead><tbody>';
-            Fd.forEach(function (f) { h += '<tr><td>' + (f.severity === 'warn' ? '⚠ ' : 'ⓘ ') + '<span data-word="' + _esc(WORD[f.code] || f.code) + '">' + _esc(f.code) + '</span></td><td class="tl-rowsof">' + f.rows.slice(0, 12).map(function (x) { return '<span class="tl-go" role="link" tabindex="0" data-go="' + (x + 1) + '" title="Go to this row">' + (x + 1) + '</span>'; }).join(', ') + (f.rows.length > 12 ? '<span class="tl-more"> …</span>' : '') + '</td><td>' + _esc(f.text) + '</td></tr>'; });
+            Fd.forEach(function (f) { h += '<tr><td>' + (f.severity === 'warn' ? '⚠ ' : 'ⓘ ') + '<span data-word="' + _esc(WORD[f.code] || f.code) + '">' + _esc(f.code) + '</span></td><td class="tl-rowsof">' + f.rows.slice(0, 12).map(function (x) { return '<span class="tl-go" role="link" tabindex="0" data-go="' + (x + 1) + '" title="Go to this row">' + (x + 1) + '</span>'; }).join(', ') + (f.rows.length > 12 ? '<span class="tl-more"> …</span>' : '') + '</td><td>' + _finding(f) + '</td></tr>'; });
             h += '</tbody></table></div>';
         }
         (c.warnings || []).slice(0, 5).forEach(function (w) { h += '<div style="color:var(--yellow);margin-top:4px">⚠ ' + _esc(w.msg) + '</div>'; });
         (c.errors || []).forEach(function (e) { h += '<div class="val-error">' + _esc(e) + '</div>'; });
         return h + '</div></div>' + _method();
+    }
+    // on the screen a finding names the reading and not its key; the report keeps the words of the engine
+    function _finding(f) {
+        var x = String(f.text), n = f.code === 'RANGE' && f.field ? NAME[f.field] || { oil_stbd: 'Oil rate', gas_mscfd: 'Gas rate', water_bwpd: 'Water rate', dsc_F: 'Temperature downstream of the choke' }[f.field] : null, y = n ? x.split('Value of ' + f.field).join(n) : f.code === 'FROZEN' && f.field === 'sep_psig' ? x.replace(/check the gauge\.$/, 'check the gauge. A steady controller does this too.') : x;
+        return y === x ? _esc(x) : '<span data-word="' + _esc(y) + '">' + _esc(x) + '</span>';
     }
     // the checks by their name on the screen; the report and the exports keep the code
     var WORD = { NO_TIME: 'No time', TIME_GAP: 'Time gap', FROZEN: 'Frozen value', DUAL_GAUGE: 'Two gauges', CLOCK: 'Clock', MASS: 'Water balance', CHOKE_RATE: 'Rate for the choke', CHOKE_MIX: 'Choke sizes', RANGE: 'Out of range', CUM_GAP: 'Hours without a rate', INTERVAL_SPANS: 'Volume over a change' };
@@ -1461,8 +1501,16 @@
             return r;
         },
         hooks: { silent: true, after: function () { if ($('tl_root')) { ST.rows = _rowsLoad(); ST.view = _viewLoad(); G.calcTestLog(); _renderGrid(); _histBoxes(); _gates(); if (ST.panes && !ST.shown) ST.panes.open(ST.rows.length ? 'readings' : 'setup'); } } },
+        find: _find,
         render: render
     };
+    // the fields of the two boxes for the search of the header: they stand on no tab, a press opens their box
+    function _find() {
+        var go = function (n, id) { return function () { if (!ST.dlg || ST.dlg.n !== n) _dlgOpen(n); var e = $(id), P = G.WTS_panes; if (e && P && P.reveal) P.reveal(e, { focus: true, ring: true }); else if (e && e.focus) e.focus(); }; }, H = G.WTS_historian, out = [];
+        if (!$('tl_root') || ST.dlg) return out; out.push({ id: 'tl_paste', label: 'Rows to paste · Paste a table', names: ['Paste a table', 'Rows to paste'], run: go('paste', 'tl_paste') });
+        if (!H || typeof H.query !== 'function') return out;
+        return out.concat([['tl_h_from', 'From'], ['tl_h_to', 'To'], ['tl_h_step', 'Row every']].concat(HCH.filter(_histOn).map(function (c) { return [c.id, c.l + ' tag']; })).map(function (x) { return { id: x[0], label: x[1] + ' · Rows from the historian', names: [x[1], x[1] + ' historian'], run: go('hist', x[0]) }; }));
+    }
     function _status0() {
         var s = G.WTS_state && G.WTS_state.testlog, rows = Array.isArray(ST.rows) ? _real() : _rowsLoad();
         if (!rows.length) return { state: 'empty', at: null, text: 'No readings yet', next: null };
@@ -1479,7 +1527,11 @@
             var id = b.getAttribute('data-help-field'), c = _vis().filter(function (x) { return 'tl_r_' + x.k.replace('.', '_') === id; })[0], q = c ? '#tl_grid .tl-cell[data-k="' + c.k + '"]' : '', e = c ? document.querySelector(q + '[data-r="' + ST.at + '"]') || document.querySelector(q) : null; if (e) _named(e, c);
         }, true);
         // the page is left: a grey row goes, what was typed in it is on the sheet already
-        document.addEventListener('wts:page-leave', function () { if (!_mounted()) return; var a = document.activeElement; if (_isCell(a)) a.blur(); _dropDrafts(); });
+        document.addEventListener('wts:page-leave', function (ev) { var a = document.activeElement; if (_mounted() && (_isCell(a) || (a && a.closest && a.closest('#tc_root')))) a.blur(); if (ST.no && ST.no.press === PRESS && _mounted() && ev && ev.detail && ev.detail.left) ev.detail.left.push(ST.no.say); ST.no = null; if (_mounted()) _dropDrafts(); });
+        ['pointerdown', 'keydown'].forEach(function (t) { document.addEventListener(t, function () { PRESS++; }, true); });
+        // the browser goes or the app falls asleep with a cell still open: what stands in it and can be counts
+        var keep = function () { var E = ST.edit, t = E && E.el, c = t && _colOf(t.getAttribute('data-k')); if (!t || !c || !_mounted() || t.value === E.text || _readCell(c, t.value).why) return; _entry(t); };
+        if (G.addEventListener) G.addEventListener('pagehide', keep); document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') keep(); });
         // 6.2: a change of the site atmospheric pressure (Settings) works the open sheet out again: orifice gas and sand check follow it when the
         // sheet has no pressure of its own. A sheet the Quick Report has captured is captured again, so that both say the same.
         document.addEventListener('wts:site-patm-changed', function () {
@@ -1489,10 +1541,10 @@
         });
         document.addEventListener('wts:number-format-changed', function () { if ($('tl_root') && Array.isArray(ST.rows)) { ST.edit = null; _renderGrid(); _answers(); } });
         // another well or project: the rows are read again from storage on the next calc / store read
-        ['wts:project-loaded', 'wts:project-new', 'wts:well-changed'].forEach(function (t) { document.addEventListener(t, function () { ST.rows = $('tl_root') ? _rowsLoad() : null; ST.view = null; ST.seen = {}; ST.fresh = []; ST.edit = null; ST.at = null; ST.cur = null; ST.pick = null; ST.ckUndo = null; _pvClose(); ST.histAsk = null; ST.last = null; ST.setup = null; if (G.WTS_state) G.WTS_state.testlog = null; }); });
+        ['wts:project-loaded', 'wts:project-new', 'wts:well-changed'].forEach(function (t) { document.addEventListener(t, function (ev) { if (t !== 'wts:well-changed' && !(ev && ev.detail && ev.detail.source === 'well')) { CLRM = {}; try { G.sessionStorage.removeItem(CLR); } catch (e) { /* none */ } } ST.rows = $('tl_root') ? _rowsLoad() : null; ST.view = null; ST.seen = {}; ST.fresh = []; ST.typed = []; ST.edit = null; ST.at = null; ST.cur = null; ST.pick = null; ST.seenP = null; ST.sc = 1e9; ST.ckUndo = null; _pvClose(); ST.histAsk = null; ST.last = null; ST.setup = null; if (G.WTS_state) G.WTS_state.testlog = null; }); });
     }
     // test hook
-    G.WTS_testlog_page = { add: _add, visible: function () { return _vis().map(function (c) { return c.k; }); }, read: function (k, text) { return _readCell(_colOf(k), text); }, state: function () { return ST; }, paste: function (text, row, col) { return _pasteBlock(text, row == null ? ST.rows.length : row, col || 0); }, csv: function () { return _exportCsv(); }, imported: function (res) { var n = _addImported(res); _commit(true); return n; }, importText: function (text) { return _importText(text); }, cols: function () { return _cols(ST.setup || _setupDom()); } };
+    G.WTS_testlog_page = { add: _add, refused: _refused, justRefused: function () { return !!(ST.no && ST.no.press === PRESS); }, cleared: _clrGet, back: _back, visible: function () { return _vis().map(function (c) { return c.k; }); }, read: function (k, text) { return _readCell(_colOf(k), text); }, state: function () { return ST; }, paste: function (text, row, col) { return _pasteBlock(text, row == null ? ST.rows.length : row, col || 0); }, csv: function () { return _exportCsv(); }, imported: function (res) { var n = _addImported(res); _commit(true); return n; }, importText: function (text) { return _importText(text); }, cols: function () { return _cols(ST.setup || _setupDom()); } };
     if (Array.isArray(G.__V5_STUBS)) { var ix = G.__V5_STUBS.indexOf('testlog page'); if (ix !== -1) G.__V5_STUBS.splice(ix, 1); }
 })();
 // === SELF-TEST ===

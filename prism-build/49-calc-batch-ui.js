@@ -40,7 +40,7 @@
             '<div class="rp-skip wts-in" id="bt_in">' +
             '<div style="font-size:12.5px;line-height:1.4;color:var(--text2);margin-bottom:8px">Runs the cases of a .json case file through the listed calculations without changing any page, ' +
             'checks them against the expected values in the file and offers the results as files. Nothing is stored.</div>' +
-            '<div class="fg-item"><label for="bt_file">Case file (.json)</label><input type="file" id="bt_file" accept=".json,application/json"></div>' +
+            '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px"><button type="button" class="wts-b" id="bt_pick">Choose a case file…</button><span id="bt_name" style="flex:1 1 120px;min-width:0;font-size:12.5px;overflow-wrap:anywhere">' + _esc(ST.name || 'No file yet (.json)') + '</span><input type="file" id="bt_file" accept=".json,application/json" aria-label="Case file (.json)" hidden></div>' +
             '<div class="fg-item" style="margin-top:8px"><label for="bt_text">or paste the case file</label><textarea id="bt_text" rows="7" spellcheck="false" style="font-family:monospace;font-size:12px;width:100%;box-sizing:border-box;background:var(--bg0);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 8px" placeholder="{&quot;format&quot;: &quot;wts-cases&quot;, &quot;v&quot;: 1, &quot;cases&quot;: [ … ]}"></textarea></div>' +
             '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">' +
             '<button type="button" class="wts-b" id="bt_run">Run</button>' +
@@ -110,7 +110,7 @@
             });
             return out.join('; ');
         }
-        var h = '<div class="rbox" id="bt_sum"><div class="rbox-title">Batch run results</div>' +
+        var h = '<div class="rbox" id="bt_sum"><div class="rbox-title">Batch run results</div>' + (r.source && r.source.name ? '<div class="rp-skip" id="bt_of" style="font-size:12.5px;color:var(--text2);overflow-wrap:anywhere">From ' + _esc(r.source.name) + '</div>' : '') +
             '<div class="rrow"><span class="rl">Cases</span><span class="rv">' + s.n + (r.cancelled ? ' of ' + r.planned + ' (cancelled)' : '') + '</span></div>' +
             '<div class="rrow"><span class="rl">Ran</span><span class="rv">' + s.ok + '</span></div>' +
             '<div class="rrow"><span class="rl">Failed (errors listed per case)</span><span class="rv">' + s.failed + '</span></div>' +
@@ -134,6 +134,7 @@
         box.innerHTML = h;
     }
 
+    function _file(n) { ST.name = n; var e = _q('#bt_name'); if (e) e.textContent = n || 'No file yet (.json)'; }
     function _save(name, data, mime) {
         try {
             var blob = new G.Blob([data], { type: mime });
@@ -194,11 +195,12 @@
         el.innerHTML = _html();
         if (ST.results) _render(ST.results);
         var t = _q('#bt_text'); if (t && ST.text) t.value = ST.text;
-        el.addEventListener('input', function (e) { if (e.target.id !== 'bt_text' || ST.running) return; _main(true); if (_q('#bt_table')) _prog('The case file has changed. The results are those of the last run.'); });
+        el.addEventListener('input', function (e) { if (e.target.id !== 'bt_text' || ST.running) return; if (ST.name && (!/, changed$/.test(ST.name) || !e.target.value)) _file(e.target.value ? ST.name + ', changed' : ''); _main(true); if (_q('#bt_table')) _prog('The case file has changed. The results are those of the last run.'); });
         el.addEventListener('click', function (e) {
             var x = e.target && e.target.closest ? e.target.closest('button') : null;
             if (!x || !el.contains(x)) return;
-            if (x.id === 'bt_validate') validate();
+            if (x.id === 'bt_pick') { var fi = _q('#bt_file'); if (fi) fi.click(); }
+            else if (x.id === 'bt_validate') validate();
             else if (x.id === 'bt_run') run();
             else if (x.id === 'bt_cancel') cancel();
             else if (x.id === 'bt_example') download('example');
@@ -210,9 +212,9 @@
         if (f) f.addEventListener('change', function () {
             var file = f.files && f.files[0];
             if (!file || typeof file.text !== 'function') return;
-            ST.name = String(file.name || '').slice(0, 120);
-            f.value = '';      // the same file can be chosen again, its name stands under the buttons
-            _prog(ST.name);
+            _file(String(file.name || '').slice(0, 120));
+            f.value = '';      // the same file can be chosen again, its name stands beside the button and over the results
+            _prog('');
             file.text().then(function (s) { var tx = _q('#bt_text'); if (tx) tx.value = s; _main(true); validate(s); });
         });
         return { ok: true, errors: [], warnings: [] };

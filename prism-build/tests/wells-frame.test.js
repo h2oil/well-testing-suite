@@ -49,9 +49,28 @@ module.exports = [
     async run(app, assert) {
       app.hook.nav('wells'); app.flush(80); assert.ok(!app.el('bt_none').hidden); const f = app.el('bt_file'), T = JSON.stringify(app.win.WTS_calcApi.example()); let n = 0;
       const file = { name: 'cases.json', size: T.length, text: () => { n++; return Promise.resolve(T); } }; const pick = () => { Object.defineProperty(f, 'files', { value: [file], configurable: true }); f.value = 'cases.json'; app.fire(f, 'change'); };
-      pick(); assert.strictEqual(f.value, ''); pick(); assert.strictEqual(n, 2); assert.match(txt(app.el('bt_prog')), /cases\.json/);
-      for (let i = 0; i < 5; i++) await null; assert.strictEqual(app.el('bt_text').value, T); app.click('bt_run'); for (let i = 0; i < 400 && !app.el('bt_table'); i++) { app.flush(50); await null; } assert.ok(app.el('bt_table'), 'results'); assert.ok(app.el('bt_none').hidden);
+      pick(); assert.strictEqual(f.value, ''); pick(); assert.strictEqual(n, 2); assert.strictEqual(txt(app.el('bt_name')), 'cases.json');
+      for (let i = 0; i < 5; i++) await null; assert.strictEqual(app.el('bt_text').value, T); app.click('bt_run'); for (let i = 0; i < 400 && !app.el('bt_table'); i++) { app.flush(50); await null; } assert.ok(app.el('bt_table'), 'results'); assert.ok(app.el('bt_none').hidden); assert.strictEqual(txt(app.el('bt_name')), 'cases.json', 'still there after the run'); assert.strictEqual(txt(app.el('bt_of')), 'From cases.json'); assert.ok(!/cases\.json/.test(JSON.stringify(app.win.collectPageReport(app.el('pgBody'), { charts: false }))), 'the report as before');
       const run = app.el('bt_run'); assert.ok(!run.classList.contains('wts-b--main')); app.input('bt_text', T + ' '); assert.ok(run.classList.contains('wts-b--main')); assert.match(txt(app.el('bt_prog')), /^The case file has changed\. The results are those of the last run\.$/);
+    },
+  },
+  {
+    name: 'WEF5 Fields and pads: the focus goes to the new field and stays with the control that was used',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win.WTS_wells; app.win.prompt = () => 'Alpha'; app.hook.nav('wells'); app.flush(80); const b = app.find('[data-mw-tree="addf"]'); b.focus(); app.click(b); app.flush(20); const f = W.tree().fields[0].id, a = app.document.activeElement;
+      assert.strictEqual(a.getAttribute('data-mw-tree') + ' ' + a.getAttribute('data-node'), 'ren ' + f); const s = app.find('[data-mw-move]'); s.focus(); s.value = f; app.fire(s, 'change'); app.flush(20); assert.strictEqual(app.document.activeElement, app.find('[data-mw-move]')); assert.match(txt(app.el('mw_tree_msg')), /^Moved/);
+    },
+  },
+  {
+    name: 'CIF1 Client & Well Info: a file that is no picture leaves the logo of before; an opened session file is said after the page was drawn again',
+    wp: WP,
+    run(app, assert) {
+      app.hook.nav('clientinfo'); app.flush(80); const W = app.win, ci = () => JSON.parse(app.storage.getItem('h2oil_client_info') || '{}'), up = (type, text) => { W.uploadClientLogo({ files: [new W.File([text], 'x.png', { type })], value: 'x' }); app.flush(50); };
+      up('image/png', 'good'); const was = ci().clientLogo; assert.match(was, /^data:image\/png/); assert.strictEqual(txt(app.el('ci_logo_say')), '');
+      const Img = W.Image; W.Image = function () { const o = {}; Object.defineProperty(o, 'src', { set() { o.onerror(); } }); return o; }; up('image/png', 'broken'); W.Image = Img; assert.strictEqual(ci().clientLogo, was); assert.ok(app.find('#ci_logo_preview img'), 'still in sight'); assert.match(txt(app.el('ci_logo_say')), /no picture.*The logo of before stays/);
+      up('text/plain', 'words'); assert.strictEqual(ci().clientLogo, was);
+      const f = new W.File([JSON.stringify({ _format: 'H2Oil_WTS_Session_v1', h2oil_client_info: { client: 'Client Energy Ltd' } })], 'old.txt', { type: 'text/plain' }); W.importSession({ files: [f], value: 'x' }); app.flush(100); assert.strictEqual(app.el('ci_client').value, 'Client Energy Ltd'); assert.match(txt(app.find('.wts-msg')), /^Session restored, 1 module from old\.txt/); assert.match(txt(app.el('ci_kept')), /Session file opened/);
     },
   },
 ];

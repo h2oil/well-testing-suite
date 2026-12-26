@@ -18,12 +18,13 @@ const menu = (app, id, re) => { app.click('tl_bar_' + id); const b = app.findAll
 
 module.exports = [
   {
-    name: 'TLF1 + Reading: the step of the sheet goes on, the choke stays, the focus stands in the first empty reading; a row with time and choke alone is not stored and not counted',
+    name: 'TLF1 + Reading: the step of the sheet goes on, the choke stays, the focus stands in the first empty reading; a row with the offered time and choke alone is not stored and not counted, one with a typed choke is',
     wp: WP,
     run(app, assert) {
       open(app); app.click('tl_add'); app.flush(10);
       assert.strictEqual(cell(app, 0, 't').value, '0'); assert.strictEqual(at(app), 'whp_psig'); assert.strictEqual(stored(app).rows.length, 0); assert.ok(app.find('#tl_grid tr[data-r="0"]').classList.contains('tl-draft'));
-      type(app, 0, 'choke_64', '24'); assert.strictEqual(stored(app).rows.length, 0, 'time and choke: still nothing'); assert.strictEqual(app.win.WTS_testlog.rows().length, 0); assert.strictEqual(app.win.WTS_calcRegistry.testlog.status().state, 'empty');
+      assert.strictEqual(app.win.WTS_testlog.rows().length, 0); assert.strictEqual(app.win.WTS_calcRegistry.testlog.status().state, 'empty'); type(app, 0, 't', '0'); assert.strictEqual(stored(app).rows.length, 0, 'the offered time again: still nothing');
+      type(app, 0, 'choke_64', '24'); assert.deepStrictEqual(stored(app).rows, [{ t: 0, choke_64: 24 }], 'what somebody typed is kept'); assert.ok(!app.find('#tl_grid tr[data-r="0"]').classList.contains('tl-draft'));
       type(app, 0, 'whp_psig', '900'); assert.deepStrictEqual(stored(app).rows, [{ t: 0, choke_64: 24, whp_psig: 900 }]); assert.ok(!app.find('#tl_grid tr[data-r="0"]').classList.contains('tl-draft'));
       app.click('tl_add'); app.flush(10); assert.strictEqual(cell(app, 1, 't').value, '1', 'one hour for the second row'); assert.strictEqual(cell(app, 1, 'choke_64').value, '24');
       app.click('tl_add'); app.flush(10); assert.strictEqual(app.findAll('#tl_grid tbody tr').length, 2, 'the grey row is taken, no second one');
@@ -142,6 +143,51 @@ module.exports = [
       H.dock.open(null); app.flush(20); app.click(app.find('#help_dock [data-help-field="tl_r_sep_F"]')); app.flush(20); assert.deepStrictEqual(named(), ['tl_r_sep_F/1'], 'the row used last'); H.dock.close();
       app.win.WTS_pageAutosave.flush(); assert.ok(!/tl_r_/.test(app.storage.getItem('wts_page_testlog') + app.storage.getItem('wts_testlog_rows')), 'stored nowhere');
       app.click('tl_bar_send'); app.flush(10); assert.strictEqual(H.resolve().key, 'testlog:handoff'); app.win.WTS_ui.closeMenus(); app.click(menu(app, 'imp', /^Paste/)); app.flush(10); assert.strictEqual(H.resolve().key, 'testlog:import'); assert.strictEqual(app.errors.length, 0);
+    },
+  },
+  {
+    name: 'TLF12 Clear the sheet: the readings can be brought back after another page, a later message and a second Clear, each with its Undo; New ends it, another well never sees them',
+    wp: WP,
+    run(app, assert) {
+      const T = [row(0, 16, 100), row(1, 16, 110), row(2, 16, 120)], S = () => stored(app).rows.map((r) => r.whp_psig); seed(app, T); open(app);
+      app.click(menu(app, 'more', /^Clear the sheet/)); app.flush(20); assert.match(msg(app), /3 readings can be brought back in More/); assert.deepStrictEqual(S(), []);
+      app.hook.nav('aga3'); app.flush(20); open(app); app.win.WTS_panes.open('testlog', 'readings'); assert.ok(app.find('[data-tl="back"]'), 'on the empty sheet'); assert.match(txt(app.find('[data-tl="back"]')), /^Bring back the cleared sheet \(3 readings\)$/);
+      app.click('tl_add'); app.flush(10); type(app, 0, 'whp_psig', '5'); app.click('tl_add'); app.flush(10); type(app, 1, 'choke_64', '24'); type(app, 1, 'choke_64', '32'); app.click(menu(app, 'more', /^Clear the sheet/)); app.flush(20); assert.deepStrictEqual(S(), []);
+      app.click('tl_bar_more'); const rows = app.findAll('#tl_bar_more + .wts-p .wts-row').filter((b) => /Bring back/.test(txt(b))); assert.strictEqual(rows.length, 2); assert.match(txt(rows[0]), /2 readings/); assert.match(txt(rows[1]), /3 readings/, 'the first one is not lost'); app.click(rows[1]); app.flush(20); assert.deepStrictEqual(S(), [1000, 1001, 1002]); assert.deepStrictEqual(stored(app).rows, T);
+      undo(app); assert.deepStrictEqual(S(), []); app.click(menu(app, 'more', /^Bring back.*3 readings/)); app.flush(20); assert.deepStrictEqual(S(), [1000, 1001, 1002]);
+      const W = app.win.WTS_wells; W.create('Beta'); app.flush(200); open(app); assert.strictEqual(plain(page(app).cleared()).length, 0, 'not in another well'); W.switchTo('w1'); app.flush(200); assert.strictEqual(plain(page(app).cleared()).length, 1);
+      app.document.dispatchEvent(new app.win.CustomEvent('wts:project-new', {})); assert.strictEqual(plain(page(app).cleared()).length, 0); assert.strictEqual(app.errors.length, 0);
+    },
+  },
+  {
+    name: 'TLF13 what is refused by leaving the page is said there, once; an open cell counts when the browser goes; a typed time stays',
+    wp: WP,
+    run(app, assert) {
+      seed(app, [row(0, 16, 100), row(1, 16, 100)]); open(app); const c = cell(app, 1, 'bsw_pct'), leave = () => { const e = new app.win.CustomEvent('wts:page-leave', { detail: { left: [] } }); app.document.dispatchEvent(e); return plain(e.detail.left); };
+      c.focus(); app.fire(c, 'focusin'); c.value = '150'; app.fire(app.document.body, 'pointerdown'); app.fire(c, 'focusout'); assert.deepStrictEqual(leave(), ['150 (BS&W goes from 0 to 100 %)']); assert.deepStrictEqual(leave(), []);
+      app.fire(c, 'focusin'); c.value = '150'; app.key(c, 'Enter'); app.fire(app.document.body, 'pointerdown'); app.fire(c, 'focusout'); assert.deepStrictEqual(leave(), [], 'seen already');
+      const d = cell(app, 1, 'whp_psig'); d.focus(); app.fire(d, 'focusin'); d.value = '1444'; app.fire(app.win, 'pagehide'); assert.strictEqual(stored(app).rows[1].whp_psig, 1444); d.value = '99999'; app.fire(app.win, 'pagehide'); assert.strictEqual(d.value, '99999', 'a wrong one stays under the fingers'); assert.strictEqual(stored(app).rows[1].whp_psig, 1444); app.fire(d, 'focusout');
+      app.click('tl_add'); app.flush(10); type(app, 2, 't', '7.5'); app.hook.nav('aga3'); app.flush(20); assert.strictEqual(stored(app).rows[2].t, 7.5);
+    },
+  },
+  {
+    name: 'TLF14 the search box finds the fields of the two boxes; rows of a file that cannot be read stand in the box under its own title; findings name the reading, the report keeps the key',
+    wp: WP,
+    run(app, assert) {
+      seed(app, [row(0, 16, 100)]); open(app); const Sh = app.win.WTS_shell, f = (q) => { Sh.openPalette(q); const l = Array.from(Sh.search(q)).filter((x) => x.kind === 'field'); Sh.closePalette(true); return l; };
+      const hit = f('WHP tag')[0]; assert.strictEqual(hit.label, 'WHP tag · Rows from the historian'); hit.run(); app.flush(10); assert.ok(!app.el('tl_dlg_hist').hidden); assert.strictEqual(app.document.activeElement.id, 'tl_h_whp'); app.click(app.find('#tl_dlg_hist [data-x]')); assert.ok(f('paste a table').some((x) => x.id === 'field:tl_paste'));
+      page(app).importText('Time (h),WHP (barg),Oil rate (STB/d)\n0,100,1000\n1,99,abc\n2,98,1190\n'); assert.strictEqual(txt(app.el('tl_dlg_paste_h')), 'Rows from a file'); assert.ok(app.el('tl_dlg_paste').classList.contains('is-file')); app.click('tl_pv_ok'); app.flush(10);
+      assert.ok(!app.el('tl_dlg_paste').hidden); assert.ok(/abc/.test(app.el('tl_paste').value) && /^Time \(h\)/.test(app.el('tl_paste').value), app.el('tl_paste').value); assert.ok(!app.el('tl_dlg_paste').classList.contains('is-file')); assert.match(msg(app), /Correct them here and press Read the table/);
+      app.click(app.find('#tl_dlg_paste [data-x]')); app.click(menu(app, 'imp', /^Paste/)); assert.strictEqual(txt(app.el('tl_dlg_paste_h')), 'Paste a table'); assert.strictEqual(app.el('tl_paste').value, ''); app.click(app.find('#tl_dlg_paste [data-x]'));
+      app.win.WTS_testlog_store.save([row(0, 16, 100, { bsw_pct: 150 }), row(1, 16, 100)]); app.win.calcTestLog(); app.flush(10); assert.ok(app.findAll('#tl_ftable [data-word]').some((e) => e.getAttribute('data-word') === 'BS&W out of range on row 1.' && txt(e) === 'Value of bsw_pct out of range on row 1.'));
+    },
+  },
+  {
+    name: 'TLF15 the phone: the list over the form says what was typed',
+    wp: WP,
+    run(app, assert) {
+      seed(app, [row(0, 16, 100)]); const M = app.find('.main'); M.style.width = '390px'; M.setAttribute('data-w', 's'); open(app); M.setAttribute('data-w', 's'); app.win.WTS_testlog_store.save(app.win.WTS_testlog.rows()); app.flush(20); app.click('tl_add'); app.flush(10);
+      const L = () => { const e = app.find('[data-tl-pick]'); return txt(e.options[1]); }; assert.strictEqual(L(), 'New reading: 1 h · 16/64'); type(app, 1, 'whp_psig', '1700'); assert.strictEqual(L(), '2 of 2: 1 h · 16/64 · 1700 psig');
     },
   },
 ];

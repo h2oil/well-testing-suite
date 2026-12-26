@@ -1545,7 +1545,8 @@ Tests that move: calc-flowline, flowline-flare, calc-v3-followups (no fixed widt
 **Test Data Sheet, Readings** (*measured* by the audit: 17 columns fit both widths, rows 27 px, ten readings and three periods end at 546 of 854 px). Grid with fixed heading and first columns, scrolls in its box; periods docked under it (22 px a row, at most five). Columns without any value start hidden; sets for separator test, clean-up, gas well; stored in the page record.
 - **`+ Reading`** is the only way to a new row. Offered time = last time + last step (30 min stays 30 min; 1 h only for the second row), picked out so it can be typed over; same choke; focus on the first empty measured cell.
 - **Enter goes to the next measured cell of the same reading**; hidden and calculated columns are skipped; after the last one the focus is on `+ Reading`. ↑ ↓ go within a column. Tab goes cell by cell.
-- A row with nothing but time and choke is grey, not stored, not counted, not printed.
+- A row with nothing but the offered time and choke is grey, not stored, not counted, not printed. Once somebody types a time or a choke, the row is his and is kept (repair of T1).
+- **Clear the sheet** asks nothing: the last three cleared sheets of a well wait under *More ▾* and on the empty sheet until New or Open (session store, not in project files).
 - A choke that differs from the row above sets the event "choke" and says so, as the fault release does. Metric cells rounded while not in focus, exact with focus.
 - Phone: one reading as a form with ‹ ›, the same rules for Enter and new rows.
 
@@ -1691,7 +1692,7 @@ In `tests/_ui63-cases.js` the route gets `kit: true`; in `_ui63-allowed.js` one 
 
 > **Record, lane T1 (release 6.6), help of the Test Data Sheet, Well Comparison and Client & Well Info.** Built: `48-calc-help-t-testlog.js` (`setup readings import checks cost handoff`) and `48-calc-help-t-wellpages.js` (`compare tree batch`, `page`); the old guides left `48-calc-help-welltest.js` and `48-calc-help-overview.js`. Different from 6.3: `import` is a topic of its own, because its two boxes lie over the page and the text on typing by keys is no help there. `criteria`, `periods`, `estimate` live on as aliases.
 > Panel: the menus *Import*, *Columns*, *Send to*, *More* and both boxes name their topic. A cell of the sheet and of the cost tables gets an id made of its column while it is used (`tl_r_…`, `tc_s_…`, `tc_r_…`, one at a time), so its line is lit, and a name pressed in the help finds the cell. While the panel lies over a box of this page, the box makes room (`body:has(#help_dock.is-over)` in the page's own CSS); the same rule belongs in the kit for every `.wts-take-ov`.
-> Every number stands on the page: `tests/_help63-t1.js` does the ten examples as written, that of *Readings* by the keys alone. Caps: topic files 32.3 and 12 kB, text + 36.3 kB raw and + 13.7 kB packed for this lane. No new picture; the old view shots of `wells` and `clientinfo` wait for the run of the lead.
+> Every number stands on the page: `tests/_help63-t1.js` does the ten examples as written, that of *Readings* by the keys alone. Caps: topic files 32.4 and 12.1 kB, text + 36.3 kB raw and + 13.7 kB packed for this lane. No new picture; the old view shots of `wells` and `clientinfo` wait for the run of the lead.
 
 ### 6.1 Form of a topic
 

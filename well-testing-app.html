@@ -3089,13 +3089,13 @@ function renderClientInfo(body) {
 
     body.innerHTML=`
     <div id="ci_root" data-help="page">
-    <div class="wts-top"><div class="wts-bar"><span class="is-soft rp-skip" id="ci_kept" role="status">${localStorage.getItem('h2oil_client_info') ? 'Kept on this device' : 'What you type here is kept on this device and stands on every report'}</span><span class="wts-sp"></span>
-      <button type="button" class="wts-b" id="ci_start" data-rp-nosnap title="First steps with the suite">New here? First steps</button>
+    <div class="wts-top"><div class="wts-bar"><span class="is-soft rp-skip" id="ci_kept" role="status">${localStorage.getItem('h2oil_client_info') ? 'Kept on this device' : 'Kept on this device as you type'}</span><span class="wts-sp"></span>
+      <button type="button" class="wts-b" id="ci_start" data-rp-nosnap title="New here? The first steps with the suite">First steps</button>
       <span class="wts-m" data-end><button type="button" class="wts-b wts-more" id="ci_more">More ▾</button><div class="wts-p"></div></span></div></div>
     <div class="wts-body cols-2">
       <div>
         ${card('Client Information', fg(F('ci_client','Client / Company Name','e.g. Client Energy Ltd',ci.client) + F('ci_contact','Contact Person','e.g. John Smith',ci.contact) +
-            F('ci_email','Client Email','e.g. name@company.example',ci.email,'email') + F('ci_ref','Client Reference / PO','e.g. PO-2026-0042',ci.ref)))}
+            F('ci_email','Client Email','name@co.example',ci.email,'email') + F('ci_ref','Client Reference / PO','e.g. PO-2026-0042',ci.ref)))}
         ${card('Well & Field Information', fg(F('ci_well','Well Name','e.g. Well-7H',ci.well) + F('ci_field','Field / Block','e.g. Alpha Field, Block 12',ci.field) + F('ci_operator','Operator','e.g. Operator Energy Ltd',ci.operator) +
             F('ci_country','Country / Region','e.g. Ghana, West Africa',ci.country) + F('ci_rig','Rig / Vessel','e.g. Rig A',ci.rig)))}
       </div>
@@ -3109,6 +3109,7 @@ function renderClientInfo(body) {
               <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="wts-b" id="ci_logo_pick">Choose a logo…</button><button type="button" class="wts-b" id="ci_logo_clear"${ci.clientLogo ? '' : ' disabled'} onclick="clearClientLogo()">Remove</button></div>
               <label style="display:flex;align-items:center;gap:8px;min-height:24px;font-size:12px;color:var(--text2);margin:6px 0 0;cursor:pointer;text-transform:none;letter-spacing:0;font-weight:400"><input type="checkbox" id="ci_showlogo" ${ci.showLogo?'checked':''} onchange="saveClientInfo()"> Include client logo on PDF / PNG reports</label>
               <div style="font-size:11.5px;color:var(--text2)">PNG or JPG. Without the tick a report shows the H2Oil mark only.</div>
+              <div id="ci_logo_say" class="rp-skip" role="status" style="font-size:12px;color:var(--red)"></div>
             </div>
           </div>
           <input type="file" id="ci_logo_file" accept="image/*" hidden data-no-persist onchange="uploadClientLogo(this)">`)}
@@ -3158,15 +3159,23 @@ window.saveClientInfo = function() {
 
 window.uploadClientLogo = function(inp) {
     const f = inp.files[0]; if(!f) return;
-    const reader = new FileReader(), prev = $('ci_logo_preview'), no = t => { if(prev) prev.innerHTML = '<span style="color:var(--red);font-size:11px;line-height:1.3">' + t + '</span>'; };
+    // a picture is one when the browser can draw it and a report can print it; until then the logo of before stays, in the store and in sight (6.6)
+    const say = t => { const s = $('ci_logo_say'); if(s) s.textContent = t; };
+    const no = t => say(t + ((JSON.parse(localStorage.getItem('h2oil_client_info')||'{}')).clientLogo ? ' The logo of before stays.' : ''));
+    const reader = new FileReader(); say('');
+    reader.onerror = () => { inp.value = ''; no('This file could not be read.'); };
     reader.onload = function(e) {
-        const src = String(e.target.result || ''); inp.value = '';      // the same file can be chosen again
-        if(!/^data:image\//i.test(src)) { no('This file is no picture.'); return; }
-        const ci = JSON.parse(localStorage.getItem('h2oil_client_info')||'{}');
-        ci.clientLogo = src;
-        if(!__lsSet('h2oil_client_info', JSON.stringify(ci))) { no('Too large for this device. Try a smaller picture (under ~500 KB).'); return; }
-        if(prev) prev.innerHTML = __ciLogo(src);
-        if($('ci_logo_clear')) $('ci_logo_clear').disabled = false;
+        const src = String(e.target.result || ''), img = new Image(); inp.value = '';      // the same file can be chosen again
+        const bad = () => no('This file is no picture a report can print. Take a PNG or JPG.');
+        if(!_safeImgSrc(src)) { bad(); return; }
+        img.onerror = bad;
+        img.onload = () => {
+            const ci = JSON.parse(localStorage.getItem('h2oil_client_info')||'{}'); ci.clientLogo = src;
+            if(!__lsSet('h2oil_client_info', JSON.stringify(ci))) { no('Too large for this device. Take a picture under about 500 kB.'); return; }
+            if($('ci_logo_preview')) $('ci_logo_preview').innerHTML = __ciLogo(src);
+            if($('ci_logo_clear')) $('ci_logo_clear').disabled = false;
+        };
+        img.src = src;
     };
     reader.readAsDataURL(f);
 };
@@ -6734,13 +6743,7 @@ window.importSession = function(inp) {
             if(session && session.format === 'h2oilproj' && window.WTS_project) {
                 guarded(() => window.WTS_project.loadFromObject(session), r => {
                     const res = r || {};
-                    const st = $('ci_import_status');
-                    if(st) {
-                        st.innerHTML = res.error
-                            ? '<span style="color:var(--red);font-weight:600">Project load failed: ' + String(res.error).replace(/[<>&]/g, '') + '</span>'
-                            : '<span style="color:var(--green);font-weight:600">&#10003; Project loaded — ' + (res.loaded || []).length + ' modules from ' + String(f.name).replace(/[<>&]/g, '') + '</span>';
-                        setTimeout(() => { if(st) st.innerHTML = ''; }, 4000);
-                    }
+                    if(window.WTS_ui && window.WTS_ui.done) window.WTS_ui.done(res.error ? 'The project was not opened: ' + res.error : 'Project opened, ' + (res.loaded || []).length + ' modules from ' + f.name);
                     inp.value = '';
                 });
                 return;
@@ -6826,17 +6829,14 @@ window.importSession = function(inp) {
                     });
                 }
 
-                // Refresh the current page to show imported values
-                const status = $('ci_import_status');
-                if(status) {
-                    status.innerHTML = '<span style="color:var(--green);font-weight:600">&#10003; Session restored — ' + count + ' modules loaded from ' + f.name + '</span>';
-                    setTimeout(() => { if(status) status.innerHTML = ''; }, 4000);
-                }
-
                 // Re-render current page to pick up new values
                 render();
                 // If on client info, re-navigate to refresh fields
                 if(page === 'clientinfo') nav('clientinfo');
+                // said after the page was drawn again: a message, and the line on top until the page is kept the next time
+                const said = 'Session restored, ' + count + (count === 1 ? ' module' : ' modules') + ' from ' + f.name, line = $('ci_kept');
+                if(line) { line.textContent = '✓ Session file opened'; line.title = said; }
+                if(window.WTS_ui && window.WTS_ui.done) window.WTS_ui.done(said);
             return { done: true };
             }, () => {});
 
@@ -69458,26 +69458,29 @@ _registerPanel(6, {
              'Older versions open these projects with every well and its data but drop the grouping once they change or switch wells.</div>') + '</div>';
         return h;
     }
-    function _treeDone(body, r, okText) {
+    function _treeDone(body, r, okText, back) {
         if (r && r.ok && !r.unchanged) renderPage(body);
+        // the card is drawn again: the focus goes to the new field, else to the control that was used, else to Add field
+        var root = _hasDoc ? document.getElementById('mw_root') : null, a = _hasDoc ? document.activeElement : null, e = null;
+        if (root && root.querySelector && back && (!a || a === document.body || a.isConnected === false)) { back.concat(['[data-mw-tree="addf"]']).some(function (q) { return q && (e = root.querySelector(q)); }); if (e && e.focus) e.focus({ preventScroll: false }); }
         var m = _hasDoc ? document.getElementById('mw_tree_msg') : null;
         if (m) m.textContent = r && r.ok ? (okText || '') : (r ? (r.message || ({ name: 'Enter a name.', parent: 'Choose a field.', 'too many': 'Too many fields or pads (50 fields, 200 pads).' }[r.error] || r.error)) : '');
     }
     function _onTree(body, b) {
         var act = b.getAttribute('data-mw-tree'), id = b.getAttribute('data-node'), r = null, nm;
         var reg = _readReg(), nd = id ? _node(reg, id) : null;
-        if (act === 'addf') { nm = _ask('Name of the new field:', ''); if (nm == null) return; r = addNode('field', nm); _treeDone(body, r, r.ok ? 'Field added.' : null); }
+        if (act === 'addf') { nm = _ask('Name of the new field:', ''); if (nm == null) return; r = addNode('field', nm); _treeDone(body, r, r.ok ? 'Field added.' : null, [r.id && '[data-mw-tree="ren"][data-node="' + r.id + '"]']); }
         else if (act === 'addp') {
             var card = _hasDoc ? document.getElementById('mw_tree_card') : null, fs = card ? card.querySelector('[data-mw-pad-field]') : null;   // no id: the help page-control check (integrator documents the card)
             nm = _ask('Name of the new pad:', ''); if (nm == null) return;
-            r = addNode('pad', nm, fs && fs.value ? fs.value : null); _treeDone(body, r, r.ok ? 'Pad added.' : null);
-        } else if (act === 'ren' && nd) { nm = _ask('Rename ' + nd.kind + ':', nd.name); if (nm == null) return; r = renameNode(id, nm); _treeDone(body, r, 'Renamed.'); }
+            r = addNode('pad', nm, fs && fs.value ? fs.value : null); _treeDone(body, r, r.ok ? 'Pad added.' : null, [r.id && '[data-mw-tree="ren"][data-node="' + r.id + '"]']);
+        } else if (act === 'ren' && nd) { nm = _ask('Rename ' + nd.kind + ':', nd.name); if (nm == null) return; r = renameNode(id, nm); _treeDone(body, r, 'Renamed.', ['[data-mw-tree="ren"][data-node="' + id + '"]']); }
         else if (act === 'del' && nd) {
             if (typeof G.confirm === 'function' && !G.confirm('Remove ' + nd.kind + ' "' + nd.name + '"? Its wells are kept (moved up a level).')) return;
-            r = removeNode(id); _treeDone(body, r, r.ok ? 'Removed; ' + r.moved + ' well' + (r.moved === 1 ? '' : 's') + ' moved up.' : null);
+            r = removeNode(id); _treeDone(body, r, r.ok ? 'Removed; ' + r.moved + ' well' + (r.moved === 1 ? '' : 's') + ' moved up.' : null, []);
         } else if (act === 'group') {
             r = groupByClientField();
-            _treeDone(body, r.ok && !r.moved ? { ok: true, unchanged: true } : r, r.ok ? (r.moved ? r.moved + ' well' + (r.moved === 1 ? '' : 's') + ' grouped into ' + r.created.length + ' new field' + (r.created.length === 1 ? '' : 's') + '.' : 'No unassigned well has a field in Client & Well Info.') : null);
+            _treeDone(body, r.ok && !r.moved ? { ok: true, unchanged: true } : r, r.ok ? (r.moved ? r.moved + ' well' + (r.moved === 1 ? '' : 's') + ' grouped into ' + r.created.length + ' new field' + (r.created.length === 1 ? '' : 's') + '.' : 'No unassigned well has a field in Client & Well Info.') : null, ['[data-mw-tree="group"]']);
         }
     }
     function _fold(title, html) { return '<section class="wts-fold"><button type="button" class="wts-fold-b"><span class="wts-fold-t">' + title + '</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' + html + '</div></section>'; }
@@ -69533,8 +69536,8 @@ _registerPanel(6, {
         root.addEventListener('change', function (e) {   // 5.5: move selects of the Fields and pads card
             var sl = e.target;
             if (!sl || !sl.getAttribute || !sl.getAttribute('data-mw-move')) return;
-            var r = move(sl.getAttribute('data-mw-move'), sl.value || null);
-            _treeDone(body, r, r.ok ? 'Moved.' : null);
+            var id = sl.getAttribute('data-mw-move'), r = move(id, sl.value || null);
+            _treeDone(body, r, r.ok ? 'Moved.' : null, ['[data-mw-move="' + id + '"]']);
         });
         // 5.5 Wave 0: extension cards (G.WTS_wellsPageExt), each in its own container after the built-in cards, in ascending `order`. 6.6: the tab of each is its
         // `pane` ('compare', 'tree'), without one it is Batch run, the only card of that kind until now.
@@ -140811,7 +140814,7 @@ G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-testlog', routes: ['testlog'], build: function () {
 var FLOW = function (n) { return { kind: 'flow', name: n }; };
-return { guides: { testlog: { route: 'testlog', reviewed: 'v6.6', reviewedSrc: '3d6263af', units: 'dual',
+return { guides: { testlog: { route: 'testlog', reviewed: 'v6.6', reviewedSrc: '84da3732', units: 'dual',
 keywords: ['readings', 'data sheet', 'hourly readings', 'flow period', 'clean-up', 'stability', 'cost', 'P50', 'well test log'],
 purpose: 'Hourly readings turned into net rates, [[glossary#gor|GOR]] and volumes per flow period, with a check of the data.',
 notDocumented: [{ pattern: '^wts_t_', why: 'the tabs' }],
@@ -140858,7 +140861,7 @@ problems: ['The plate or the meter factor was changed during the test~The set-up
 'A value jumps back~It was outside its range. The line at the field names the range.', 'The rate differs from Oil & Gas Rate~Compare meter factor, shrinkage, BS&W and the standard conditions. Both pages use the same equations.',
 'The counter is in cubic metres~Press **Field units ▾** in the header and take Metric. In a pasted table the unit stands in the heading.'], related: ['proving', 'solgor'] },
 { id: 'readings', title: 'Readings', alias: ['periods', 'grid'], keywords: ['new reading', 'enter key', 'keyboard', 'choke change', 'shut-in', 'cumulative', 'stable', 'WGR', 'CGR', 'phone', 'insert a row', 'delete a row'],
-quick: ['An old test on the sheet? Press **More ▾**, **Clear the sheet**. **Undo** brings it back.', 'Press **+ Reading**. In the first row press the cell under **Choke** and type the size, 32 or 1/2".', '**Enter** goes to the next reading of the row: pressures, counter, BS&W, gas. Type each one.',
+quick: ['An old test on the sheet? Press **More ▾**, **Clear the sheet**. **Bring back the cleared sheet** in the same menu undoes it, also later.', 'Press **+ Reading**. In the first row press the cell under **Choke** and type the size, 32 or 1/2".', '**Enter** goes to the next reading of the row: pressures, counter, BS&W, gas. Type each one.',
 'After the last cell **Enter** stands on **+ Reading**; **Enter** again begins the next hour with the same choke.', 'Choke changed? Type the new size. **Event** turns to choke and a new period begins.', 'Read rates and **Stable** over the sheet. They need four readings in a period.'],
 inputs: ['Time~tl_r_t~~last step~Hours since the test began. 2:30 and 90 min are taken too. The step of the last two readings is offered again.',
 'Clock~tl_r_clock~~hidden~Time of day, or day with time. 5/12/2026 is read with the day first and the cell says so.', 'Event~tl_r_event_type~~—~open, choke and close start a new period; close makes it a shut-in. sampling and note do not.',
@@ -140883,8 +140886,8 @@ method: ['A period begins at open, choke or close, or at a new period name. Its 
 limits: ['At most 5,000 readings, shown 400 at a time.', 'A shut-in has no word on stability. Bottom-hole gauges belong in [[prism]].', 'The sheet of each well stands alone. The list in the header changes the well.'],
 example: { title: 'Four hours on a 32/64 choke', noLoad: 1, setup: ['Set-up as it opens: 2 in 4.026 orifice, gravity 0.65, both factors 1.', 'Counter {{1000|volumeReading}}, {{1052|volumeReading}}, {{1103|volumeReading}}, {{1154|volumeReading}}. hw {{42|pressureSmall60}}, {{41|pressureSmall60}}, {{40|pressureSmall60}}, {{40|pressureSmall60}}.', 'BS&W 8 %, static {{248|pressureG}}, gas {{88|temperature}} on every row.'],
 result: ['Oil {{1133.4|liquidRate|1}}, gas {{2559.8|gasRateSmall|1}}, water {{98.6|liquidRate|1}}, GOR {{2258|gor|0}}.', 'Stable: yes, the last three stand within ±1.3 % of their mean. Oil of the period: {{141.7|volume|1}}.'], check: FLOW('readings') },
-problems: ['A grey row stands at the end~It holds only a time and a choke. It is not stored, counted or printed until a reading is typed.', 'A column is missing~**Columns ▾** has sets for a separator test, clean-up and a gas well, and every column alone. The line under the sheet says when hidden columns hold values.',
-'A cell refuses my number~The line at the cell names the limits. The old value stands there again.', 'One wrong press~**Esc** gives the old value of the cell back. Clear, Delete, Paste and Import have **Undo**.', 'I forgot an hour~Go into the row after it, then **More ▾** and **Insert a row above**. The time is set halfway.',
+problems: ['A grey row stands at the end~It holds only the time and the choke that are offered. It is not stored, counted or printed until you type something in it.', 'A column is missing~**Columns ▾** has sets for a separator test, clean-up and a gas well, and every column alone. The line under the sheet says when hidden columns hold values.',
+'A cell refuses my number~The line at the cell names the limits. The old value stands there again.', 'One wrong press~**Esc** gives the old value of the cell back. Delete, Paste and Import have **Undo**. A cleared sheet waits under **More ▾** until the next New or Open.', 'I forgot an hour~Go into the row after it, then **More ▾** and **Insert a row above**. The time is set halfway.',
 'On the phone I see one reading~‹ and › or the list between them go to the others. The keys work the same.', 'The well is shut in~Add a reading and set **Event** to close. When it flows again, take open.'], related: ['choke', 'glossary#gor'] },
 { id: 'import', title: 'Paste, file and historian', alias: ['paste', 'historian'], keywords: ['paste a table', 'spreadsheet', 'csv', 'headings', 'units in the heading', 'historian tags', 'fill rows', 'date', 'import'],
 quick: ['In the spreadsheet copy the rows with their headings. Write the unit behind each name: WHP (barg).', 'Press **Import ▾**, **Paste a table…**, paste into the box and press **Read the table**.', 'Check the preview: each column with its first values as they will be stored.', 'Press **Store**. Rows that could not be read stay in the box with the reason. **Undo** takes the rest back.',
@@ -140923,15 +140926,15 @@ problems: ['There is no word on clean-up~No limit is set. Without one nothing is
 { id: 'cost', title: 'Programme & cost', alias: ['estimate'], keywords: ['time and cost', 'day rate', 'P10', 'P50', 'P90', 'rig-up', 'budget', 'concept', 'estimate at completion', 'cost to date', 'rule set'],
 quick: ['Press **Open the programme** when it stands there. Old steps? **+ Concept** begins an empty one.', 'Press **+ Step** for each flow and shut-in. Give its **Kind** and hours: low, most likely, high.', 'Press **From the rule set**: rig-up and clean-up come before them, sampling and rig-down after.', 'Type your own hours over the examples, and your day rates under **Resources**.',
 'Press **Estimate**. Read P50 as the middle and P90 as the careful number.', 'Keep it with **Record estimate**. A changed step empties the result: press **Estimate** again.'],
-inputs: ['Concept name~tc_cname~~Concept 1~Up to four concepts stand side by side, such as a short and a long test.', 'Currency~tc_cur~~blank~A word of at most 8 characters that is printed behind the money. Nothing is converted.', 'Samples~tc_n~~4,000~How often the test is played through. More make the percentiles steadier, not truer.', 'Seed~tc_seed~~1~The same seed gives the same numbers again. Change it to see how much they move.',
+inputs: ['Concept name~tc_cname~~Concept 1~Up to four concepts stand side by side, such as a short and a long test.', 'Currency~tc_cur~~blank~A word of at most 8 characters that is printed behind the money. Nothing is converted.', 'Samples~tc_n~~4,000~How often the test is played through, 100 to 20,000 times. More make the percentiles steadier, not truer.', 'Seed~tc_seed~~1~The same seed gives the same numbers again. Change it to see how much they move.',
 'Step durations~tc_corr~~Independent~Fully correlated: all steps run late together, as with one slow crew. It shows the widest spread.', 'Rule set~tc_rules~~Example~Where **From the rule set** takes its hours. **Save durations as my rule set** keeps your own on this device.',
-'Kind~tc_s_kind~~~What the step is. The rule set replaces only rig-up, clean-up, sampling and rig-down.', 'Step~tc_s_label~~~Its name in the tables.', 'Low~tc_s_lo~~~Hours when everything goes well.', 'Most likely~tc_s_ml~~~Hours you would bet on. Between low and high.', 'High~tc_s_hi~~~Hours when it goes badly, waiting included.',
+'Kind~tc_s_kind~~~What the step is. The rule set replaces only rig-up, clean-up, sampling and rig-down.', 'Step~tc_s_label~~~Its name in the tables.', 'Low~tc_s_lo~~~Hours when everything goes well. 90 min, 2 d or 2:30 are taken too.', 'Most likely~tc_s_ml~~~Hours you would bet on. Between low and high.', 'High~tc_s_hi~~~Hours when it goes badly, waiting included.',
 'Test period~tc_s_periodId~~—~The period of the sheet that is this step. The page then counts its true hours.', 'Actual~tc_s_actual_h~~~True hours of a finished step. It beats the test period.', 'Per hour~tc_s_perHour~~0~Money that runs only in this step, such as standby gas.', 'Fixed~tc_s_fixed~~0~Money paid once for this step.',
 'Resource~tc_r_name~~~Test package, crew, gauges, sampling.', 'Kind of a resource~~~~Only a word for the table.', 'Rate per day~tc_r_rate_day~~0~Your price. A day counts by the hour: half a day costs half.', 'From~tc_r_from~~~First step it is paid for.', 'To~tc_r_to~~~Last step it is paid for. A step added later stands after it and costs nothing until you change this.',
 'Mobilisation~tc_r_mob~~0~Paid once, when its first step begins.', 'Demobilisation~tc_r_demob~~0~Paid once, at the end.'],
 outputs: ['Most likely~All steps with their most likely hours. Few tests end that early.', 'Mean~Mean of low, most likely and high, step by step.', 'P10, P50, P90~In 10, 50 and 90 of 100 runs the test takes less than this. Time and money are ranked apart.', 'Cost to date and estimate at completion~When a step has a test period or true hours: money spent now, and at the end.',
 'Cost by step~Where the money goes. The share is of the mean.', 'Concepts compared~With two concepts or more: ranked by P50, and how often one is cheaper than the other.'],
-verdicts: ['⚠~not a quotation~Always there: the numbers are as good as your rates and hours.', '✗~durations need~Low, most likely and high of this step are not in order. Correct them and press Estimate.', '⚠~samples raised~Fewer than 100 samples say little. Type 4,000.', '⚠~beyond the high duration~The step took longer than your worst case. Ask why, and raise the later ones if the reason stays.', '⚠~have different steps~The concepts are compared step by step. Copy a concept and change it, then both have the same steps.'],
+verdicts: ['⚠~not a quotation~Always there: the numbers are as good as your rates and hours.', '✗~durations need~Low, most likely and high of this step are not in order. Correct them and press Estimate.', '⚠~beyond the high duration~The step took longer than your worst case. Ask why, and raise the later ones if the reason stays.', '⚠~have different steps~The concepts are compared step by step. Copy a concept and change it, then both have the same steps.'],
 method: ['Each run draws the hours of every step between low and high, with most around the most likely. Money = hours × all rates that run then, plus what is paid once.', 'A finished period lasts until the next one begins. An open one counts the hours up to the last reading.'],
 limits: ['The steps follow one after the other: work side by side is not covered.', 'No prices come with the app. The example hours are examples.', 'At most 40 steps, 30 resources and 4 concepts.'],
 example: { title: 'One flow and one build-up', noLoad: 1, setup: ['Steps: Flow 20, 24, 36 hours and Shut-in 48, 48, 60 hours. Then **From the rule set**.', '**Currency** USD. Well-test package 15,000 a day and 20,000 mobilisation, crew 6,000 a day.'],
@@ -140967,7 +140970,7 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-wellpages', routes: ['wells', 'clientinfo'], build: function () {
 var FLOW = function (n) { return { kind: 'flow', name: n }; };
 return { guides: {
-wells: { route: 'wells', reviewed: 'v6.6', reviewedSrc: 'd47a4193', units: 'none', keywords: ['multi-well', 'compare wells', 'campaign', 'snapshot', 'field', 'pad', 'batch', 'case file'],
+wells: { route: 'wells', reviewed: 'v6.6', reviewedSrc: 'f59f050c', units: 'none', keywords: ['multi-well', 'compare wells', 'campaign', 'snapshot', 'field', 'pad', 'batch', 'case file'],
 purpose: 'Key results of every well of the project side by side, their fields and pads, and a run of many cases from a file.',
 noRefs: 'No calculation of its own.', related: ['clientinfo', 'start#wells', 'home'],
 shots: [{ id: 'view', view: 'both', alt: 'Well Comparison table with one well', caption: 'Well Comparison', callouts: [{ sel: '#mw_table', n: 1 }] }],
@@ -140992,8 +140995,8 @@ limits: ['At most 50 fields and 200 pads.', 'A project opened from the cloud com
 example: { title: 'One field from the typed names', noLoad: 1, setup: ['Two wells with the field Alpha on [[clientinfo]]. Press **Group by Client & Well Info field**.'], result: ['The message says: 2 wells grouped into 1 new field. The table on **Compare** begins with the row Field / pad.'], check: FLOW('tree') },
 problems: ['The button groups nothing~No well without a place has a field on [[clientinfo]]. Type it there first.', 'The field is spelled in two ways~Two fields are made. Move the wells into one and remove the other.'], related: ['clientinfo'] },
 { id: 'batch', title: 'Batch run', keywords: ['case file', 'json', 'expected values', 'validate', 'many cases', 'test cases', 'hash'],
-quick: ['Press **Example case file** and open what it saves: one case for each calculation.', 'Change the inputs, or add cases with an id of their own.', 'Choose the file under **Case file**, or paste its text. It is read at once.', 'Press **Run**. The table has one line for each case.', 'Keep the numbers with **Results .csv** or the workbook.'],
-inputs: ['Case file~bt_file~~~A .json file of at most 2 MB and 500 cases. After a change choose it again.', 'or paste the case file~bt_text~~~The same text. **Run** turns orange when it changed after the last run.'],
+quick: ['Press **Example case file** and open what it saves: one case for each calculation.', 'Change the inputs, or add cases with an id of their own.', 'Press **Choose a case file…**, or paste its text. It is read at once.', 'Press **Run**. The table has one line for each case.', 'Keep the numbers with **Results .csv** or the workbook.'],
+inputs: ['Choose a case file…~~~~A .json file of at most 2 MB and 500 cases. After a change choose it again. Its name stands beside the button and over the results.', 'or paste the case file~bt_text~~~The same text. **Run** turns orange when it changed after the last run.'],
 outputs: ['Ran~The calculation took the inputs. It says nothing on whether they make sense.', 'Expected~Against the values under “expect” in the file. Without them a dash.', 'Key results~The first three results, in field units. The files hold all of them.', 'Outputs hash~A short word made of all results. The same word on two days: nothing has changed.'],
 verdicts: ['✓~read~The file is in order. Press Run.', '⚠~read as~The units line of the file is not known. Give a unit with the value itself.', '✓~Every case ran~Nothing to do.', '⚠~did not run~Look for ✗ in the column **Ran**: it names the input.', '⚠~missed an expected value~The column **Expected** names the result that differs. Is the calculation newer, or an input different?',
 '✓~met~The value agrees within the tolerance of the case.', '✗~pBot~This result is not the expected one. Compare it with the file.', '✗~BAD_FIELD~An input that the calculation does not know, or a missing one. See **Format of a case file**.'],
@@ -141001,7 +141004,7 @@ method: ['Five calculations can be run: pressure gradient, well kill, flare emis
 limits: ['Values are in field units, or with their unit beside them. Standard gas quantities only in field units.', 'Results are kept until you leave the app; the journal has one line for each run.'],
 example: { title: 'The example file', noLoad: 1, setup: ['Press **Example case file**, choose the saved file and press **Run**.'], result: ['5 cases, 5 ran. The well kill asks for 10.76923 lb/gal and is rounded up to 10.8.'], check: FLOW('batch') },
 problems: ['The file is no JSON~The message says where reading stopped. Mostly a comma is missing or one too many.', 'An id is refused~Letters, figures, dot, dash and underline, at most 40, and each id once.', 'I want nodal analysis for all wells~That is **All wells** in [[wellperf]].'], related: ['wellkill', 'flareghg', 'h2sroe', 'testlog#cost'] }] },
-clientinfo: { route: 'clientinfo', reviewed: 'v6.6', reviewedSrc: '381b3ecc', units: 'none', keywords: ['client', 'well name', 'report header', 'cover page', 'logo', 'engineer', 'session file'],
+clientinfo: { route: 'clientinfo', reviewed: 'v6.6', reviewedSrc: 'e38c1b80', units: 'none', keywords: ['client', 'well name', 'report header', 'cover page', 'logo', 'engineer', 'session file'],
 purpose: 'Client, well and your own name, as they stand at the head of every report.',
 notDocumented: [{ id: 'ci_logo_file', why: 'the file field behind Choose a logo' }],
 noRefs: 'No calculation.', related: ['wells', 'start#reports'],
@@ -141016,7 +141019,7 @@ inputs: ['Client / Company Name~ci_client~~~As the client writes it. Stands firs
 outputs: ['Line on top~When the page was kept last.', 'Report head~Every field that is filled. Blank ones are left out, so nothing has to be typed.'],
 verdicts: ['✓~Kept on this device~Your entries are stored. **Save** in the header puts them into the project file too.', '✗~Not saved~The storage of the device is full. Remove the logo, or save the project and clear old wells.'],
 method: ['The details belong to the well that is open. They go into project files, reports, the workbook and the title block of the schematic.'],
-limits: ['A logo of more than about 500 kB may not fit on the device. Take a small PNG or JPG.', 'A new project keeps the fields under Report Prepared By and empties the others.'],
+limits: ['A logo of more than about 500 kB may not fit on the device. Take a small PNG or JPG. A file that is no picture is refused, and the logo of before stays.', 'A new project keeps the fields under Report Prepared By and empties the others.'],
 example: { title: 'The head of a report', noLoad: 1, setup: ['Client Client Energy Ltd, well Well-7H, field Alpha, engineer A. Tester. Then **PDF** on a page with a result.'], result: ['The report begins with Client, Well, Field / Block, Prepared by and Company; the empty fields are not there.'], check: FLOW('page') },
 problems: ['The names are missing in my report~The report takes the well that is open. Look at the name in the header.', 'I pressed Clear this page~Press **Undo** in the message: every field and the logo come back.', 'The same client for all wells~Fill in the first well before you add the others: a new well takes over everything but name and notes. For a well that is there already, press the three dots beside its name in the header. Copy the inputs of this page from the other well.', 'I got a session file (.txt) from an older version~**More ▾**, **Open a session file…**. To pass work on today use a project file: [[start#saving]].'] }] }
 } };
@@ -147083,7 +147086,7 @@ pipesz: {
             '<div class="rp-skip wts-in" id="bt_in">' +
             '<div style="font-size:12.5px;line-height:1.4;color:var(--text2);margin-bottom:8px">Runs the cases of a .json case file through the listed calculations without changing any page, ' +
             'checks them against the expected values in the file and offers the results as files. Nothing is stored.</div>' +
-            '<div class="fg-item"><label for="bt_file">Case file (.json)</label><input type="file" id="bt_file" accept=".json,application/json"></div>' +
+            '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px"><button type="button" class="wts-b" id="bt_pick">Choose a case file…</button><span id="bt_name" style="flex:1 1 120px;min-width:0;font-size:12.5px;overflow-wrap:anywhere">' + _esc(ST.name || 'No file yet (.json)') + '</span><input type="file" id="bt_file" accept=".json,application/json" aria-label="Case file (.json)" hidden></div>' +
             '<div class="fg-item" style="margin-top:8px"><label for="bt_text">or paste the case file</label><textarea id="bt_text" rows="7" spellcheck="false" style="font-family:monospace;font-size:12px;width:100%;box-sizing:border-box;background:var(--bg0);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 8px" placeholder="{&quot;format&quot;: &quot;wts-cases&quot;, &quot;v&quot;: 1, &quot;cases&quot;: [ … ]}"></textarea></div>' +
             '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">' +
             '<button type="button" class="wts-b" id="bt_run">Run</button>' +
@@ -147153,7 +147156,7 @@ pipesz: {
             });
             return out.join('; ');
         }
-        var h = '<div class="rbox" id="bt_sum"><div class="rbox-title">Batch run results</div>' +
+        var h = '<div class="rbox" id="bt_sum"><div class="rbox-title">Batch run results</div>' + (r.source && r.source.name ? '<div class="rp-skip" id="bt_of" style="font-size:12.5px;color:var(--text2);overflow-wrap:anywhere">From ' + _esc(r.source.name) + '</div>' : '') +
             '<div class="rrow"><span class="rl">Cases</span><span class="rv">' + s.n + (r.cancelled ? ' of ' + r.planned + ' (cancelled)' : '') + '</span></div>' +
             '<div class="rrow"><span class="rl">Ran</span><span class="rv">' + s.ok + '</span></div>' +
             '<div class="rrow"><span class="rl">Failed (errors listed per case)</span><span class="rv">' + s.failed + '</span></div>' +
@@ -147177,6 +147180,7 @@ pipesz: {
         box.innerHTML = h;
     }
 
+    function _file(n) { ST.name = n; var e = _q('#bt_name'); if (e) e.textContent = n || 'No file yet (.json)'; }
     function _save(name, data, mime) {
         try {
             var blob = new G.Blob([data], { type: mime });
@@ -147237,11 +147241,12 @@ pipesz: {
         el.innerHTML = _html();
         if (ST.results) _render(ST.results);
         var t = _q('#bt_text'); if (t && ST.text) t.value = ST.text;
-        el.addEventListener('input', function (e) { if (e.target.id !== 'bt_text' || ST.running) return; _main(true); if (_q('#bt_table')) _prog('The case file has changed. The results are those of the last run.'); });
+        el.addEventListener('input', function (e) { if (e.target.id !== 'bt_text' || ST.running) return; if (ST.name && (!/, changed$/.test(ST.name) || !e.target.value)) _file(e.target.value ? ST.name + ', changed' : ''); _main(true); if (_q('#bt_table')) _prog('The case file has changed. The results are those of the last run.'); });
         el.addEventListener('click', function (e) {
             var x = e.target && e.target.closest ? e.target.closest('button') : null;
             if (!x || !el.contains(x)) return;
-            if (x.id === 'bt_validate') validate();
+            if (x.id === 'bt_pick') { var fi = _q('#bt_file'); if (fi) fi.click(); }
+            else if (x.id === 'bt_validate') validate();
             else if (x.id === 'bt_run') run();
             else if (x.id === 'bt_cancel') cancel();
             else if (x.id === 'bt_example') download('example');
@@ -147253,9 +147258,9 @@ pipesz: {
         if (f) f.addEventListener('change', function () {
             var file = f.files && f.files[0];
             if (!file || typeof file.text !== 'function') return;
-            ST.name = String(file.name || '').slice(0, 120);
-            f.value = '';      // the same file can be chosen again, its name stands under the buttons
-            _prog(ST.name);
+            _file(String(file.name || '').slice(0, 120));
+            f.value = '';      // the same file can be chosen again, its name stands beside the button and over the results
+            _prog('');
             file.text().then(function (s) { var tx = _q('#bt_text'); if (tx) tx.value = s; _main(true); validate(s); });
         });
         return { ok: true, errors: [], warnings: [] };
@@ -216395,10 +216400,10 @@ Array.prototype.forEach.call(waiting, register);
     }
     function _resHtml(p) {
         var so = p.steps.map(function (s, j) { return [s.id, (j + 1) + ' ' + (s.label || KL[s.kind] || s.kind)]; });
-        var sel = function (i, k, v) { return '<select class="tc-in" data-tc-r="' + i + '" data-k="' + k + '" aria-label="' + WORDS[k] + ', resource ' + (i + 1) + '">' + so.map(function (o) { return _opt(o[0], o[1], v); }).join('') + '</select>'; };
+        var sel = function (i, k, v) { var n = so.filter(function (o) { return o[0] === v; })[0]; return '<select class="tc-in" data-tc-r="' + i + '" data-k="' + k + '" title="' + _esc(n ? n[1] : '') + '" aria-label="' + WORDS[k] + ', resource ' + (i + 1) + '">' + so.map(function (o) { return _opt(o[0], o[1], v); }).join('') + '</select>'; };
         var h = '<div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_rtab" data-no-stack><thead><tr><th>Resource</th><th>Kind</th><th>Rate per day</th><th>From</th><th>To</th><th>Mobilisation</th><th>Demobilisation</th><th></th></tr></thead><tbody>';
         p.resources.forEach(function (r, i) {
-            h += '<tr><td><input type="text" class="tc-in" data-tc-r="' + i + '" data-k="name" maxlength="60" value="' + _esc(r.name || '') + '" style="width:10em" aria-label="Resource ' + (i + 1) + '"></td>' +
+            h += '<tr><td><input type="text" class="tc-in" data-tc-r="' + i + '" data-k="name" maxlength="60" value="' + _esc(r.name || '') + '" style="width:14em" aria-label="Resource ' + (i + 1) + '"></td>' +
                 '<td><select class="tc-in" data-tc-r="' + i + '" data-k="kind" aria-label="Kind, resource ' + (i + 1) + '">' + RK.map(function (k) { return _opt(k, k, r.kind); }).join('') + '</select></td>' +
                 _cell('rate_day', i, r.rate_day || 0, 6, 'tc-r') + '<td>' + sel(i, 'from', r.from) + '</td><td>' + sel(i, 'to', r.to) + '</td>' +
                 _cell('mob', i, r.mob || 0, 6, 'tc-r') + _cell('demob', i, r.demob || 0, 6, 'tc-r') +
@@ -216410,8 +216415,8 @@ Array.prototype.forEach.call(waiting, register);
     function _html() {
         var open = CUR.open, h;
         if (!open) {
-            return '<div class="card rp-skip" data-rp-nosnap id="tc_root" data-no-persist="1"><div class="card-title">⑦ Programme &amp; cost</div>' +
-                '<div class="info-bar">Time and cost of the test programme: steps from rig-up to rig-down with your durations and day rates, P10 / P50 / P90, concepts side by side, cost to date. ' + _esc(LABEL) + '.</div>' +
+            return '<div class="card rp-skip" data-rp-nosnap id="tc_root" data-no-persist="1"><div class="card-title' + (_kit() ? ' wts-vh' : '') + '">⑦ Programme &amp; cost</div>' +
+                '<div class="info-bar">Time and cost of the test programme: steps from rig-up to rig-down with your durations and day rates, P10 / P50 / P90, concepts side by side, cost to date. ' + _esc(LABEL.charAt(0).toUpperCase() + LABEL.slice(1)) + '.</div>' +
                 '<div class="btn-row"><button type="button" class="btn btn-secondary" id="tc_open" data-tc-act="open">Open the programme</button></div></div>';
         }
         var S = CUR.S, p = S.concepts[S.active], rs = _allRules(), act = _activeRules(S);
@@ -216428,7 +216433,7 @@ Array.prototype.forEach.call(waiting, register);
             '<div class="fg-item"><label for="tc_n">Samples (100 – ' + _fmt(20000, 0) + ')</label><input type="text" inputmode="decimal" id="tc_n" class="tc-in" data-k="n" value="' + _esc(_in(p.sim.n)) + '"></div>' +
             '<div class="fg-item"><label for="tc_seed">Seed</label><input type="text" inputmode="decimal" id="tc_seed" class="tc-in" data-k="seed" value="' + _esc(_in(p.sim.seed)) + '"></div>' +
             '<div class="fg-item"><label for="tc_corr">Step durations</label><select id="tc_corr" class="tc-in" data-k="corr">' + _opt('independent', 'Independent', p.sim.corr) + _opt('full', 'Fully correlated (upper bound of the spread)', p.sim.corr) + '</select></div>' +
-            '<div class="fg-item"><label for="tc_rules">Rule set</label><select id="tc_rules" class="tc-in" data-k="rules" title="' + _esc(act ? act.name + ' — ' + (act.label || '') : '') + '">' + rs.map(function (r) { return _opt(r.id, r.name + ' — ' + (r.label || ''), act ? act.id : ''); }).join('') + '</select></div></div>';
+            '<div class="fg-item"><label for="tc_rules">Rule set</label><select id="tc_rules" class="tc-in" data-k="rules" title="' + _esc(act ? act.name + ' — ' + (act.label || '') : '') + '">' + rs.map(function (r) { return kit ? '<option value="' + _esc(r.id) + '"' + (act && act.id === r.id ? ' selected' : '') + ' title="' + _esc(r.name + ', ' + (r.label || '')) + '">' + _esc(r.name.replace(/\s*\(.*\)$/, '')) + '</option>' : _opt(r.id, r.name + ' — ' + (r.label || ''), act ? act.id : ''); }).join('') + '</select></div></div>';
         h += '<div class="btn-row rp-skip" style="flex-wrap:wrap">' + B('tc_fromplan', 'fromplan', 'From the test design') + B('tc_fromrules', 'fromrules', 'From the rule set') + B('tc_saverules', 'saverules', 'Save durations as my rule set') +
             B('tc_addstep', 'addstep', '+ Step') + B('tc_addres', 'addres', '+ Resource') + (kit ? '' : B('tc_est', 'est', 'Estimate', 'btn-primary') + B('tc_rec', 'rec', 'Record estimate')) + '</div>';
         h += (kit ? '<div class="tc-slide">' : '') + '<div class="tc-h"><b>Steps</b></div>' + _stepsHtml(p) + '<div class="tc-h"><b>Resources</b> (rate per day in <span id="tc_rcur">' + _esc(_cur(p)) + '</span>)</div>' + _resHtml(p) + (kit ? '</div>' : '') + '</div>';
@@ -216520,21 +216525,39 @@ Array.prototype.forEach.call(waiting, register);
         if (p.resources.length || !rs || !Array.isArray(rs.resources) || !p.steps.length) return;
         rs.resources.slice(0, 30).forEach(function (x, i) { p.resources.push({ id: 'r' + (i + 1), name: _s(x.name, 60), kind: RK.indexOf(x.kind) !== -1 ? x.kind : 'other', rate_day: 0, from: p.steps[0].id, to: p.steps[p.steps.length - 1].id, mob: 0, demob: 0 }); });
     }
+    // Numbers of the programme (6.6): the limits are those of the engine. Hours take a unit (90 min, 2 d, 2:30), money its own word behind it. What cannot be is refused at the cell
+    // in words, the old value comes back, and Estimate never runs beside a wrong cell. Low, most likely and high out of order are said there too, once all three were typed.
+    var LIMS = { lo: 1, ml: 1, hi: 1, actual_h: 1, n: [100, 20000], seed: [0, 4294967295] };
+    WORDS.n = 'Samples'; WORDS.seed = 'Seed';
+    function _model(t, p) {      // where the value of a cell stands → { o, k } | null
+        var k = t.getAttribute('data-k'), j = t.getAttribute('data-tc-s'), i = t.getAttribute('data-tc-r'), s = j != null ? p.steps[+j] : null;
+        if (j != null) return s ? /^(lo|ml|hi)$/.test(k) ? { o: s.dur || (s.dur = {}), k: k } : { o: s, k: k } : null; if (i != null) return p.resources[+i] ? { o: p.resources[+i], k: k } : null; return { o: p.sim, k: k };
+    }
+    function _readNum(k, txt, p) {      // → { v: number | null } | { why }
+        txt = String(txt == null ? '' : txt).trim(); if (txt === '') return { v: null }; var L = LIMS[k], nm = WORDS[k], v = _parse(txt), U = G.WTS_units, m, cur = String(p.currency || '').trim().toLowerCase();
+        if (!_fin(v) && L === 1) { m = /^(\d+):([0-5]\d)$/.exec(txt); if (m) v = +m[1] + (+m[2]) / 60; else if (U && typeof U.parseEntry === 'function') { var r = U.parseEntry('time', txt); v = r && _fin(r.value) ? r.value : NaN; } }
+        else if (!_fin(v) && !L && cur && txt.toLowerCase().slice(-cur.length) === cur) v = _parse(txt.slice(0, -cur.length));
+        if (!_fin(v)) return { why: nm + (L === 1 ? ' needs hours, or a time with its unit such as 90 min' : ' needs a number') + '; “' + _s(txt, 24) + '” is not one' };
+        if (L === 1) return v >= 0 && v <= 2000 ? { v: v } : { why: nm + ' goes from 0 to ' + _fmt(2000, 0) + ' ' + _hl() }; if (!L) return v >= 0 ? { v: v } : { why: nm + ' cannot be below zero' };
+        v = Math.floor(v); return v >= L[0] && v <= L[1] ? { v: v } : { why: nm + (L[1] > 1e6 ? ' is a whole number from 0 up' : ' go from ' + _fmt(L[0], 0) + ' to ' + _fmt(L[1], 0)) };
+    }
+    function _refuse(t, typed, why, rest) { var P = G.WTS_testlog_page; if (_kit() && P && P.refused) P.refused(t, typed, why, rest); else _msg(why + '. ' + rest); if (t.classList) t.classList.add('input-err'); t.__again = true; if (_doc().activeElement === t && t.select) t.select(); }
+    function _order(t, s) {      // low ≤ most likely ≤ high; a value of 0 is not typed yet
+        var d = s.dur || {}, bad = (d.lo > d.ml && d.ml > 0) ? ['lo', 'ml'] : (d.ml > d.hi && d.hi > 0) ? ['ml', 'hi'] : (d.lo > d.hi && d.hi > 0) ? ['lo', 'hi'] : null, tr = t.closest ? t.closest('tr') : null;
+        if (tr) Array.prototype.slice.call(tr.querySelectorAll('[data-k="lo"],[data-k="ml"],[data-k="hi"]')).forEach(function (e) { if (e.classList) e.classList.toggle('input-err', !!bad && bad.indexOf(e.getAttribute('data-k')) !== -1); });
+        if (bad && _kit() && G.WTS_units && G.WTS_units.entryNote && t.getClientRects().length) { G.WTS_units.entryNote(t, WORDS[bad[0]] + ' (' + _in(d[bad[0]]) + ' ' + _hl() + ') is above ' + WORDS[bad[1]].toLowerCase() + ' (' + _in(d[bad[1]]) + ' ' + _hl() + '). Estimate needs low, most likely, high in this order.'); if (t.classList) t.classList.add('input-err'); }
+    }
     var NUMK = { lo: 1, ml: 1, hi: 1, actual_h: 1, perHour: 1, fixed: 1, rate_day: 1, mob: 1, demob: 1, n: 1, seed: 1 };
     function _onChange(ev) {
         var t = ev && ev.target; if (!t || !CUR || !CUR.open || !t.getAttribute) return;
         if (CUR.undo) { CUR.undo = false; if (G.WTS_ui) G.WTS_ui.done(null); }      // the way back is for the last deletion only
         var S = CUR.S, p = S.concepts[S.active], k = t.getAttribute('data-k'), sj = t.getAttribute('data-tc-s'), ri = t.getAttribute('data-tc-r');
-        var num = function () { return _parse(t.value); };
-        if (NUMK[k]) {   // a number the parser refuses is not stored: mark the cell and say why (5.5 review fix)
-            var pv = num();
-            if (pv !== pv) {
-                if (t.classList) t.classList.add('input-err');
-                CUR.nanMsg = true; _msg('"' + _s(t.value, 40) + '" is not a number in the current number format.');
-                return;
-            }
-            if (t.classList) t.classList.remove('input-err');
-            if (CUR.nanMsg) { CUR.nanMsg = false; _msg(''); }
+        var NV = null, num = function () { return NV; };
+        if (NUMK[k]) {   // a number that cannot be is not stored: the old one comes back and the cell says why
+            var M = _model(t, p), old = M && _fin(M.o[M.k]) ? M.o[M.k] : null, X = _readNum(k, t.value, p); if (!M) return;
+            if (X.why) { var typed = t.value; t.value = _in(old); _refuse(t, typed, X.why, t.value === '' ? 'The cell is empty again.' : 'It is still ' + t.value + '.'); return; }
+            NV = X.v === null && !/^(lo|ml|hi|actual_h)$/.test(k) ? (k === 'n' ? 4000 : k === 'seed' ? 1 : 0) : X.v;      // an emptied field with a default gets it back at once
+            if (t.classList) t.classList.remove('input-err'); t.value = _in(NV); t.__again = true; if (CUR.msg) _msg(''); if (_kit() && G.WTS_testlog_page && G.WTS_testlog_page.state) G.WTS_testlog_page.state().no = null; if (NV === old) { if (sj != null) _order(t, p.steps[+sj]); return; }
         }
         if (sj != null) {
             var s = p.steps[+sj]; if (!s) return;
@@ -216558,7 +216581,7 @@ Array.prototype.forEach.call(waiting, register);
         else if (k === 'corr') { p.sim.corr = t.value === 'full' ? 'full' : 'independent'; }
         else if (k === 'rules') { var R = _allRules().filter(function (x) { return x.id === t.value; })[0]; S.ruleSet = (R && R.id !== 'example-1') ? R : null; }
         else return;
-        _save(); _stale();
+        _save(); _stale(); if (sj != null && /^(lo|ml|hi)$/.test(k)) _order(t, p.steps[+sj]);
         if (k === 'name' || k === 'kind' || k === 'label' || k === 'currency') _names(p);
         _paintRes();
     }
@@ -216568,6 +216591,12 @@ Array.prototype.forEach.call(waiting, register);
         all('[data-tc-act="concept"]').forEach(function (b, i) { b.textContent = CUR.S.concepts[i].name || ('Concept ' + (i + 1)); });
         all('#tc_rtab select[data-k="from"],#tc_rtab select[data-k="to"]').forEach(function (s) { Array.prototype.slice.call(s.options).forEach(function (o, j) { var x = p.steps[j]; if (x) o.textContent = (j + 1) + ' ' + (x.label || KL[x.kind] || x.kind); }); });
     }
+    // a cell that is still open when the browser goes, or when the project is saved by the keys, counts
+    function _openCell() { var a = _doc().activeElement, r = $('tc_root'); if (CUR && CUR.open && r && r.contains && a && r.contains(a) && a.tagName === 'INPUT' && a.getAttribute('data-k') && a.value !== a.defaultValue) _onChange({ target: a }); }
+    // the first press into a cell marks what stands there, so that the next digits take its place; a second one sets the caret, a drag marks what it marks (as the sheet does)
+    function _down(ev) { var t = ev.target; PRESSED = t && t.matches && t.matches('input[inputmode="decimal"]') && (_doc().activeElement !== t || t.__again) ? { el: t, x: ev.clientX || 0, y: ev.clientY || 0 } : null; }
+    function _up(ev) { var q = PRESSED; PRESSED = null; if (!q || q.el !== ev.target || _doc().activeElement !== q.el) return; q.el.__again = false; if (Math.abs((ev.clientX || 0) - q.x) < 5 && Math.abs((ev.clientY || 0) - q.y) < 5 && q.el.select) q.el.select(); }
+    var PRESSED = null;
     // the cell in use has an id made of its column, one at a time: the help panel lights that line; a name pressed in the help finds the first cell of its column
     function _named(t) { if (!CUR) return; if (CUR.named) CUR.named.removeAttribute('id'); t.id = (t.getAttribute('data-tc-s') != null ? 'tc_s_' : 'tc_r_') + t.getAttribute('data-k'); CUR.named = t; }
     function _onClick(ev) {
@@ -216630,8 +216659,18 @@ Array.prototype.forEach.call(waiting, register);
             try { if (typeof G.WTS_lsSet === 'function') G.WTS_lsSet(RKEY, txt); } catch (x) { /* ignore */ }
             S.ruleSet = nr; _save(); _paint(); _msg('Saved as "' + nr.name + '" on this device.'); return;
         }
+        // the press that left a wrong cell only says so: nothing is worked out with the old value behind the back of the user
+        if (act === 'est' || act === 'rec') { var TP = G.WTS_testlog_page; if (_kit() && TP && TP.justRefused && TP.justRefused()) return; }
         if (act === 'est') { _msg(''); _save(); _run(); _paintRes(); if (CUR.views) CUR.views.open('est'); return; }
         if (act === 'rec') { _record(); return; }
+    }
+    // the button that was pressed went with the old card: the focus goes to the new row, else to the button that stands in its place
+    function _focusOn(act, i, finger) {
+        var d = _doc(), r = $('tc_root'), a = d.activeElement, q = function (x) { return r.querySelector(x); }, all; if (!r || !r.querySelector || finger || (a && a !== d.body && a.isConnected !== false)) return;
+        if (!CUR || !CUR.S) return; var p = CUR.S.concepts[CUR.S.active], n = p.steps.length - 1, m = p.resources.length - 1, e = null;
+        if (act === 'open') e = q('#tc_cname'); else if (act === 'addstep') e = q('[data-tc-s="' + n + '"][data-k="kind"]'); else if (act === 'addres') e = q('[data-tc-r="' + m + '"][data-k="name"]');
+        else if (act === 'concept' || /^(addc|copyc|delc)$/.test(act)) e = q('[data-tc-act="concept"][aria-pressed="true"]'); else if (act === 'delstep' || act === 'delres') { all = r.querySelectorAll('[data-tc-act="' + act + '"]'); e = all[Math.min(i, all.length - 1)] || q(act === 'delstep' ? '#tc_addstep' : '#tc_addres'); }
+        if (!e) e = q('[data-tc-act="' + act + '"]'); if (e && e.focus) { e.focus(); if (act === 'addres' && e.select) e.select(); }
     }
     function _hash16(o) {
         var R = G.WTS_runSnap, A = G.PRiSM_autoInterp;
@@ -216686,7 +216725,9 @@ Array.prototype.forEach.call(waiting, register);
         if (typeof el.addEventListener === 'function' && !el.__tcWired) {
             el.__tcWired = true;
             el.addEventListener('change', function (ev) { _onChange(ev); });
-            el.addEventListener('click', function (ev) { _onClick(ev); });
+            el.addEventListener('pointerdown', _down); el.addEventListener('input', function (ev) { ev.target.__again = false; });
+            el.addEventListener('click', function (ev) { _up(ev); var t = ev.target, b = t && t.closest ? t.closest('[data-tc-act]') : null, a = b && b.getAttribute('data-tc-act'), i = b && +b.getAttribute('data-tc-i'); _onClick(ev); if (a) _focusOn(a, i, ev.detail > 0 && !!(G.matchMedia && G.matchMedia('(pointer:coarse)').matches)); });
+            el.addEventListener('keydown', function (ev) { if ((ev.ctrlKey || ev.metaKey) && String(ev.key).toLowerCase() === 's') _openCell(); });      // Save by the keys: the open cell is saved too
             el.addEventListener('focusin', function (ev) { var t = ev.target; if (t && t.getAttribute && !t.id && t.getAttribute('data-k')) _named(t); });
         }
         if (CUR.open && _E()) { var p = S.concepts[S.active]; if (p.steps.length) _run(); }
@@ -216727,6 +216768,7 @@ Array.prototype.forEach.call(waiting, register);
             var b = ev.target && ev.target.closest ? ev.target.closest('[data-help-field^="tc_s_"],[data-help-field^="tc_r_"]') : null, id = b && b.getAttribute('data-help-field'); if (!b || !$('tc_root') || $(id)) return;
             var e = d0.querySelector('#tc_root [data-tc-' + id.charAt(3) + '][data-k="' + id.slice(5) + '"]'); if (e) _named(e);
         }, true);
+        if (G.addEventListener) G.addEventListener('pagehide', _openCell);
         d0.addEventListener('wts:testlog-changed', function () {
             if (!CUR || !CUR.open || CUR.host !== 'testlog' || !CUR.est || !$('tc_root') || !_E()) return;
             var p = CUR.S.concepts[CUR.S.active], sig = JSON.stringify(_actFor(p));
@@ -218202,7 +218244,7 @@ Array.prototype.forEach.call(waiting, register);
     'use strict';
     var G = (typeof window !== 'undefined') ? window : globalThis;
     var KEY = 'testlog', ROWS_KEY = 'wts_testlog_rows', PAGE_KEY = 'wts_page_testlog', CAP = 400000, VIEW = 400, MAXROWS = 5000;
-    var ST = { rows: null, setup: null, page: 0, msg: '', last: null, view: null, seen: {}, fresh: [] };
+    var ST = { rows: null, setup: null, page: 0, msg: '', last: null, view: null, seen: {}, fresh: [], typed: [], sc: 1e9 };
 
     function _doc() { return typeof document !== 'undefined' ? document : null; }
     function $(id) { var d = _doc(); return d ? d.getElementById(id) : null; }
@@ -218372,8 +218414,8 @@ Array.prototype.forEach.call(waiting, register);
     function _measured(c) { return !c.type && c.k !== 't' && c.k !== 'choke_64'; }
     function _colOf(k) { return _cols(ST.setup).filter(function (c) { return c.k === k; })[0] || null; }
 
-    // A row from "+ Reading" or "Insert" that holds nothing but its time and choke: grey, not stored, not counted, not printed
-    function _draft(r) { return (ST.fresh || []).indexOf(r) !== -1 && !Object.keys(_clean(r)).some(function (k) { return k !== 't' && k !== 'choke_64'; }); }
+    // A row from "+ Reading" or "Insert" that holds nothing but the offered time and choke: grey, not stored, not counted, not printed. A time or a choke that somebody typed counts (6.6)
+    function _draft(r) { return (ST.fresh || []).indexOf(r) !== -1 && (ST.typed || []).indexOf(r) === -1 && !Object.keys(_clean(r)).some(function (k) { return k !== 't' && k !== 'choke_64'; }); }
     function _real() { return (ST.rows || []).filter(function (r) { return !_draft(r); }); }
     function _numbers() { var n = 0; return (ST.rows || []).map(function (r) { return _draft(r) ? null : ++n; }); }      // the number of each row as the results count them
 
@@ -218397,8 +218439,9 @@ Array.prototype.forEach.call(waiting, register);
     function _form() { var d = _doc(), m = d && d.querySelector ? d.querySelector('.main') : null; return !!(m && m.getAttribute && m.getAttribute('data-w') === 's'); }      // the phone: one reading as a form
 
     function _emptyHtml() {
+        var c = _clrGet().pop();
         return '<div class="tl-empty"><b>No readings yet</b><div>Type them hour by hour, or take over what is there already.</div><div class="tl-empty-b"><button type="button" class="wts-b" data-tl="add">+ Reading</button>' +
-            '<button type="button" class="wts-b" data-tl="paste">Paste a table…</button><button type="button" class="wts-b" data-tl="file">From a file…</button><button type="button" class="wts-b" data-tl="hist">Historian tags…</button></div>' +
+            '<button type="button" class="wts-b" data-tl="paste">Paste a table…</button><button type="button" class="wts-b" data-tl="file">From a file…</button><button type="button" class="wts-b" data-tl="hist">Historian tags…</button>' + (c ? '<button type="button" class="wts-b" data-tl="back">Bring back the cleared sheet (' + _many(c.rows.length) + ')</button>' : '') + '</div>' +
             '<div>Enter goes to the next reading of the same hour, Ctrl+Enter begins the next hour. A cell takes another unit too: “150 bar”.</div></div>';
     }
     function _gridHtml() {
@@ -218423,11 +218466,11 @@ Array.prototype.forEach.call(waiting, register);
             '</span><button type="button" class="wts-b" id="tl_next"' + (ST.page >= pages - 1 ? ' disabled' : '') + '>Rows ▶</button></div>';
         return h;
     }
+    function _line(q, j, num) { var p = []; if (_fin(q.t)) p.push(_num(q.t) + ' h'); else if (q.clock) p.push(q.clock); if (_fin(q.choke_64)) p.push(_num(q.choke_64) + '/64'); if (_fin(q.whp_psig)) p.push(_cellShow(q.whp_psig, { cat: 'pressureG' }) + ' ' + _ulab('pressureG', 'psig')); return (num[j] === null ? 'New reading' : num[j] + ' of ' + num.filter(Boolean).length) + (p.length ? ': ' + p.join(' · ') : ''); }
     // one reading, its fields two abreast; ‹ › and the list between them go to the others
     function _formHtml(cols, num) {
         var rows = ST.rows, i = ST.cur = Math.max(0, Math.min(rows.length - 1, ST.cur == null ? rows.length - 1 : ST.cur)), r = rows[i], comp = _compOf();
-        var line = function (q, j) { var p = []; if (_fin(q.t)) p.push(_num(q.t) + ' h'); else if (q.clock) p.push(q.clock); if (_fin(q.choke_64)) p.push(_num(q.choke_64) + '/64'); if (_fin(q.whp_psig)) p.push(_cellShow(q.whp_psig, { cat: 'pressureG' }) + ' ' + _ulab('pressureG', 'psig')); return (num[j] === null ? 'New reading' : num[j] + ' of ' + num.filter(Boolean).length) + (p.length ? ': ' + p.join(' · ') : ''); };
-        var h = '<div class="tl-fnav"><button type="button" class="wts-b wts-b--ic" data-tl="prev" aria-label="Reading before"' + (i === 0 ? ' disabled' : '') + '>‹</button><select data-tl-pick aria-label="Reading">' + rows.map(function (q, j) { return '<option value="' + j + '"' + (j === i ? ' selected' : '') + '>' + _esc(line(q, j)) + '</option>'; }).join('') +
+        var h = '<div class="tl-fnav"><button type="button" class="wts-b wts-b--ic" data-tl="prev" aria-label="Reading before"' + (i === 0 ? ' disabled' : '') + '>‹</button><select data-tl-pick aria-label="Reading">' + rows.map(function (q, j) { return '<option value="' + j + '"' + (j === i ? ' selected' : '') + '>' + _esc(_line(q, j, num)) + '</option>'; }).join('') +
             '</select><button type="button" class="wts-b wts-b--ic" data-tl="next" aria-label="Next reading"' + (i === rows.length - 1 ? ' disabled' : '') + '>›</button></div><table id="tl_grid" class="tl-fm" aria-label="Reading ' + (i + 1) + '" data-no-stack><tbody>';
         cols.forEach(function (c) { var u = _colUnit(c); h += '<tr data-r="' + i + '"' + (c.k === 'remark' ? ' class="tl-w"' : '') + '><th scope="row">' + _esc(c.k === 'dsc_psig' ? 'Downstream choke' : (NAME[c.k] || c.l).replace('Wellhead pressure', 'WHP').replace('Wellhead temperature', 'WHT').replace('Separator', 'Sep.').replace(' reading', '').replace(', hw', '')) + (u ? ' <span class="tl-u">' + _esc(u) + '</span>' : '') + '</th><td>' + _ctl(c, r, i) + '</td></tr>'; });
         COMP.forEach(function (x) { h += '<tr data-r="' + i + '" class="tl-fc"><th scope="row">' + x[1] + ' <span class="tl-u">' + _esc(_ulab(x[2], x[3])) + '</span></th><td class="tl-c" data-c="' + x[0] + '">' + _comp(x[0], comp[i]) + '</td></tr>'; });
@@ -218438,9 +218481,9 @@ Array.prototype.forEach.call(waiting, register);
     function _compOf() { var out = [], c = ST.last ? ST.last.rows : [], k = 0; (ST.rows || []).forEach(function (r, i) { if (!_draft(r)) out[i] = c[k++]; }); return out; }
     function _cmp(v, cat, d) { if (!_fin(v)) return '—'; var x = _toDisp(v, cat); return _fmt(x, d); }
     function _renderGrid() {
-        var g = $('tl_gridhost'); if (!g) return; var w = g.querySelector ? g.querySelector('.tl-gridwrap') : null, x = w ? [w.scrollLeft, w.scrollTop] : null;
-        g.innerHTML = _gridHtml(); ST.colKey = _vis().map(function (c) { return c.k; }).join(); w = g.querySelector ? g.querySelector('.tl-gridwrap') : null; if (w && x) { w.scrollLeft = x[0]; w.scrollTop = x[1]; }
-        _count(); _widths(); _marks(); _fit();
+        var g = $('tl_gridhost'); if (!g) return; var w = g.querySelector ? g.querySelector('.tl-gridwrap') : null, x = w ? w.scrollLeft : 0;
+        g.innerHTML = _gridHtml(); ST.colKey = _vis().map(function (c) { return c.k; }).join(); w = g.querySelector ? g.querySelector('.tl-gridwrap') : null; if (w && w.addEventListener) w.addEventListener('scroll', function () { if (w.offsetHeight && w.style.maxHeight && _open('readings')) ST.sc = w.scrollTop; });
+        _count(); _widths(); if (w && x) w.scrollLeft = x; _marks(); _fit();
     }
     function _count() {
         var c = $('tl_count'); if (!c) return; var n = _real().length, V = _view(), hid = _cols(ST.setup).filter(function (q) { return !_isOn(q) && _hasVal(q.k); }).length;
@@ -218462,13 +218505,15 @@ Array.prototype.forEach.call(waiting, register);
         Array.prototype.slice.call(d.querySelectorAll('#tl_grid tr[data-r]')).forEach(function (tr) {
             var i = +tr.getAttribute('data-r'), n = num[i], s = tr.querySelector('.tl-n'); if (!tr.classList) return; tr.classList.toggle('tl-draft', n === null); tr.classList.toggle('is-p', n !== null && !!on[n]); if (s) s.textContent = n === null ? 'new' : String(n);
         });
+        var L = ST.form ? d.querySelector('#tl_gridhost [data-tl-pick]') : null; if (L) Array.prototype.slice.call(L.options || []).forEach(function (o, j) { var q = ST.rows[j], x = q ? _line(q, j, num) : ''; if (q && o.textContent !== x) o.textContent = x; });      // the phone: the list of the readings says what was just typed
         Array.prototype.slice.call(d.querySelectorAll('#tl_ptable tbody tr')).forEach(function (tr) { if (p && tr.getAttribute('data-p') === String(p.id)) tr.setAttribute('aria-current', 'true'); else tr.removeAttribute('aria-current'); });
     }
-    // the sheet takes the height that is left over the periods and slides in its own box
+    function _open(id) { return !ST.panes || !ST.panes.id || ST.panes.id() === id; }
+    // the sheet takes the height that is left over the periods and slides in its own box. ST.sc = where it stood: to measure, the box is opened, and that throws it back to reading 1
     function _fit() {
         var r = $('tl_root'), w = r && r.querySelector ? r.querySelector('.tl-gridwrap') : null, k = G.WTS_ui; if (!w || !k || !k.room || !w.offsetHeight) return;
-        var res = $('tl_res'), b = res && res.querySelector('[data-wts-pane~="readings"]'), s = $('tl_status'), pg = r.querySelector('.tl-pages'); w.style.maxHeight = '';
-        w.style.maxHeight = Math.max(150, k.room(w, { below: (b ? b.offsetHeight + 8 : 0) + (s ? s.offsetHeight + 6 : 0) + (pg ? pg.offsetHeight + 6 : 0) + 10 })) + 'px';
+        var res = $('tl_res'), b = res && res.querySelector('[data-wts-pane~="readings"]'), s = $('tl_status'), pg = r.querySelector('.tl-pages'), y = ST.sc; w.style.maxHeight = '';
+        w.style.maxHeight = Math.max(150, k.room(w, { below: (b ? b.offsetHeight + 8 : 0) + (s ? s.offsetHeight + 6 : 0) + (pg ? pg.offsetHeight + 6 : 0) + 10 })) + 'px'; w.scrollTop = y;
     }
 
     // ── page (6.6): four tabs over one sheet (docs/UI-PLAN.md 5.3) ────
@@ -218500,7 +218545,7 @@ Array.prototype.forEach.call(waiting, register);
         // boxes over the page
         // the help panel lies at the right of a dialog, on a narrow screen under it: the dialog makes room, so its buttons can be pressed
         'body:has(#help_dock.is-over:not(.is-sheet)) .tl .tl-dlg{padding-right:calc(clamp(320px,100vw - 480px,400px) + 16px)}body:has(#help_dock.is-over.is-sheet) .tl .tl-dlg{padding-bottom:64vh}' +
-        '.tl .tl-dlg .wts-take{width:760px}.tl .tl-dlg textarea{display:block;width:100%;height:120px;box-sizing:border-box;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--bg0);color:var(--text);font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical}.tl .tl-p{font-size:12.5px;line-height:1.45;color:var(--text2);margin:0 0 8px}.tl .tl-order{display:block;font-size:12px;color:var(--text)}.tl .tl-dsay{font-size:12.5px;line-height:1.45;margin:8px 0 0}.tl .tl-dsay:empty{display:none}.tl .tl-dlg .btn-row{margin:8px 0 0}.tl #tl_hist{--wts-fw:150px;--wts-uw:0px}.tl #tl_hist .fg-item{grid-template-columns:minmax(0,1fr) minmax(0,190px)}.tl #tl_hist .fg-item>input{grid-column:2;height:28px;box-sizing:border-box;padding:2px 7px;width:100%;min-width:0;font-size:13px}.main:not([data-w=s]) .tl #tl_hist{grid-template-columns:1fr 1fr}' +
+        '.tl .tl-dlg.is-file :is(.tl-p,textarea,.btn-row:has(#tl_paste_go)),.tl .tl-dlg.is-rest .tl-p{display:none}.tl .tl-dlg .wts-take{width:760px}.tl .tl-dlg textarea{display:block;width:100%;height:120px;box-sizing:border-box;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--bg0);color:var(--text);font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical}.tl .tl-p{font-size:12.5px;line-height:1.45;color:var(--text2);margin:0 0 8px}.tl .tl-order{display:block;font-size:12px;color:var(--text)}.tl .tl-dsay{font-size:12.5px;line-height:1.45;margin:8px 0 0}.tl .tl-dsay:empty{display:none}.tl .tl-dlg .btn-row{margin:8px 0 0}.tl #tl_hist{--wts-fw:150px;--wts-uw:0px}.tl #tl_hist .fg-item{grid-template-columns:minmax(0,1fr) minmax(0,190px)}.tl #tl_hist .fg-item>input{grid-column:2;height:28px;box-sizing:border-box;padding:2px 7px;width:100%;min-width:0;font-size:13px}.main:not([data-w=s]) .tl #tl_hist{grid-template-columns:1fr 1fr}' +
         // the phone: one reading as a form
         '.tl .tl-fnav{display:flex;gap:6px;padding:8px}.tl .tl-fnav select{flex:1 1 0;min-width:0;height:36px;padding:0 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);font:inherit;font-size:16px;text-overflow:ellipsis}.tl .tl-fm,.tl .tl-fm tbody{display:block;width:100%}.tl .tl-fm tbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;padding:0 8px 10px;box-sizing:border-box}.tl .tl-fm tr{display:block;min-width:0}.tl .tl-fm tr.tl-w{grid-column:1/-1}.tl .tl-fm :is(th,td){display:block;padding:0;border:0;background:none;text-align:left}.tl .tl-fm th{font-size:12px;line-height:16px;font-weight:500;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
         '.tl .tl-fm .tl-cell{height:36px;padding:0 9px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);font-size:16px}.tl .tl-fm .tl-c{height:24px;font-size:15px;font-weight:600;line-height:24px}.tl .tl-fm .tl-fc{border-top:1px solid var(--border);padding-top:4px}' +
@@ -218573,7 +218618,7 @@ Array.prototype.forEach.call(waiting, register);
         if (U && typeof U.tagInput === 'function') {
             [['tl_thyd', 'temperature'], ['tl_tline', 'temperature'], ['tl_D', 'lengthSmall'], ['tl_d', 'lengthSmall'], ['tl_patm', 'pressureA'], ['tl_sand_id', 'lengthSmall'], ['tl_dual', 'pressure'], ['tl_c_loadbbl', 'volume']].forEach(function (x) { try { U.tagInput(x[0], x[1]); } catch (e) { /* ignore */ } });
         }
-        ST.rows = _rowsLoad(); ST.view = _viewLoad(); ST.seen = {}; ST.page = Math.max(0, Math.ceil(ST.rows.length / VIEW) - 1); ST.msg = ''; ST.pv = null; ST.histAsk = null; ST.ckUndo = null; ST.fresh = []; ST.edit = null; ST.at = null; ST.cur = null; ST.pick = null; ST.dlg = null; ST.panes = null; ST.full = false;
+        ST.rows = _rowsLoad(); ST.view = _viewLoad(); ST.seen = {}; ST.page = Math.max(0, Math.ceil(ST.rows.length / VIEW) - 1); ST.msg = ''; ST.pv = null; ST.histAsk = null; ST.ckUndo = null; ST.fresh = []; ST.typed = []; ST.edit = null; ST.at = null; ST.cur = null; ST.pick = null; ST.seenP = null; ST.dlg = null; ST.panes = null; ST.full = false; ST.sc = 1e9;
         var root = $('tl_root');
         if (root && typeof root.addEventListener === 'function') {
             root.addEventListener('change', _onEmpty, true);
@@ -218603,13 +218648,13 @@ Array.prototype.forEach.call(waiting, register);
         ST.panes = G.WTS_panes(root, { key: 'testlog', host: root.querySelector('.wts-bar'), label: 'Test Data Sheet views', first: ST.rows.length ? 'readings' : 'setup', remember: false, tabs: [
             { id: 'setup', label: 'Set-up', title: 'How oil, gas and water are read, when a period is stable, clean-up criteria', help: 'setup' }, { id: 'readings', label: 'Readings', title: 'The sheet and the flow periods', help: 'readings' },
             { id: 'checks', label: 'Checks', title: 'What the data checks and the clean-up criteria say', help: 'checks' }, { id: 'cost', label: 'Programme & cost', title: 'Time and cost of the test programme', help: 'cost' }],
-            onOpen: function (id) { if (id === 'readings') { if (!!ST.form !== _form()) _renderGrid(); else _fit(); if (!ST.shown) { ST.shown = true; _toEnd(); } } } });
+            onOpen: function (id) { if (id === 'readings') { if (!!ST.form !== _form()) _renderGrid(); else _fit(); if (!ST.shown) { ST.shown = true; _toEnd(); } _seeP(true); } } });
         ST.shown = false; var c = G.WTS_state && G.WTS_state.testlog; if (c) _marksOf(c);
         Array.prototype.slice.call(root.querySelectorAll('.tl-set .wts-fold')).forEach(function (s, i) { var ids = Array.prototype.slice.call(s.querySelectorAll('input,select')).map(function (e) { return e.id; }); k.fold(s, { key: 'testlog_' + (i ? 'checks' : 'gas'), ids: ids }); });
         var M = function (id, rows) { var b = $(ID + '_' + id); if (b && k.menu) k.menu(b, b.nextElementSibling, { rows: rows }); };
         M('imp', _importRows); M('col', _columnRows); M('send', _sendRows); M('more', _moreRows);
         if (G.WTS_perfkit && G.WTS_perfkit.live) G.WTS_perfkit.live(root, function () { if (!!ST.form !== _form()) _renderGrid(); else _fit(); });
-        k.layout(); _fit(); if (ST.panes.id() === 'readings') { ST.shown = true; _toEnd(); }
+        k.layout(); _fit(); if (ST.panes.id() === 'readings') { ST.shown = true; _toEnd(); _seeP(true); }
     }
     function _importRows() {
         return [{ label: 'From a file…', hint: '.csv, .txt', run: _import }, { label: 'Paste a table…', hint: 'from a spreadsheet', run: function () { _dlgOpen('paste'); } }, { label: 'Historian tags…', hint: 'Live Data', why: G.WTS_historian && typeof G.WTS_historian.query === 'function' ? null : 'The historian is not available', run: function () { _dlgOpen('hist'); } }];
@@ -218624,7 +218669,7 @@ Array.prototype.forEach.call(waiting, register);
     function _moreRows() {
         var t = _selected(true), s = _selected(), num = _numbers(), n = s.length, nm = n === 1 ? (num[s[0]] === null ? 'the new row' : 'row ' + num[s[0]]) : '', no = n ? null : 'Tick a row or go into one first';
         return [{ label: 'Insert a row above' + (nm ? ' ' + nm : ''), why: no, run: _insert }, { label: 'Delete ' + (t.length > 1 ? t.length + ' ticked rows' : nm || 'a row'), why: no, run: function () { _rm(s); } }, { sep: true },
-            { label: 'Readings as .csv', hint: 'all columns', why: _real().length ? null : 'No readings yet', run: _exportCsv }, { label: 'Clear the sheet', why: ST.rows.length ? null : 'No readings yet', run: function () { _rm(ST.rows.map(function (r, i) { return i; }), 'The sheet is empty.'); } }];
+            { label: 'Readings as .csv', hint: 'all columns', why: _real().length ? null : 'No readings yet', run: _exportCsv }, { label: 'Clear the sheet', why: ST.rows.length ? null : 'No readings yet', run: _clear }].concat(_clrGet().reverse().map(function (e, i, a) { return { label: 'Bring back the cleared sheet', hint: _many(e.rows.length) + (a.length > 1 ? ', ' + e.at : ''), run: function () { _back(e.id); } }; }));
     }
     // Send to ▾: the values go over, the other page opens where they arrive, and the message with its Undo stands there
     function _sendRows() {
@@ -218660,8 +218705,13 @@ Array.prototype.forEach.call(waiting, register);
 
     // ── answers over every tab: the period that is picked (a press on its row), else the last flow period ──
     function _period() { var P0 = (G.WTS_state && G.WTS_state.testlog && G.WTS_state.testlog.periods) || []; return P0.filter(function (p) { return p.id === ST.pick; })[0] || P0.filter(function (p) { return p.kind !== 'shutin'; }).pop() || P0[P0.length - 1] || null; }
-    function _pick(id) { ST.pick = id; _answers(); _marks(); var d = _doc(), e = d.querySelector('#tl_ptable tr[data-p="' + String(id).replace(/"/g, '') + '"]'); if (e && e.focus && d.activeElement !== e) e.focus({ preventScroll: true }); var p = _period(), i = p && p.rows && p.rows.length ? _numbers().indexOf(p.rows[0] + 1) : -1; if (i >= 0) _see(i); }
-    function _see(i) { if (ST.form) { ST.cur = i; _renderGrid(); return; } if (Math.floor(i / VIEW) !== ST.page) { ST.page = Math.floor(i / VIEW); _renderGrid(); } var d = _doc(), tr = d.querySelector('#tl_grid tr[data-r="' + i + '"]'), w = tr && tr.closest ? tr.closest('.tl-gridwrap') : null; if (w && (tr.offsetTop < w.scrollTop + 40 || tr.offsetTop + tr.offsetHeight > w.scrollTop + w.clientHeight)) w.scrollTop = Math.max(0, tr.offsetTop - 44); }
+    // the periods slide in their own box: the row that is marked is brought into it, once for every change
+    function _seeP(always) {
+        var p = _period(), w = $('tl_res') && $('tl_res').querySelector ? $('tl_res').querySelector('.tl-pwrap') : null; if (!p || !w || !w.offsetHeight || (!always && ST.seenP === p.id)) return; ST.seenP = p.id;
+        var tr = w.querySelector('tr[aria-current]'); if (tr && (tr.offsetTop < w.scrollTop + 22 || tr.offsetTop + tr.offsetHeight > w.scrollTop + w.clientHeight)) w.scrollTop = Math.max(0, tr.offsetTop + tr.offsetHeight - w.clientHeight);
+    }
+    function _pick(id) { ST.pick = id; _answers(); _marks(); _seeP(); var d = _doc(), e = d.querySelector('#tl_ptable tr[data-p="' + String(id).replace(/"/g, '') + '"]'); if (e && e.focus && d.activeElement !== e) e.focus({ preventScroll: true }); var p = _period(), i = p && p.rows && p.rows.length ? _numbers().indexOf(p.rows[0] + 1) : -1; if (i >= 0) _see(i); }
+    function _see(i) { if (ST.form) { ST.cur = i; _renderGrid(); return; } if (Math.floor(i / VIEW) !== ST.page) { ST.page = Math.floor(i / VIEW); _renderGrid(); } var d = _doc(), tr = d.querySelector('#tl_grid tr[data-r="' + i + '"]'), w = tr && tr.closest ? tr.closest('.tl-gridwrap') : null; if (w && (tr.offsetTop < w.scrollTop + 40 || tr.offsetTop + tr.offsetHeight > w.scrollTop + w.clientHeight)) { w.scrollTop = Math.max(0, tr.offsetTop - 44); ST.sc = w.scrollTop; } }
     function _goRow(n) { if (ST.panes) ST.panes.open('readings'); var i = _numbers().indexOf(n); if (i < 0) return; _see(i); _focusCell(i, 't'); }      // n: the number as the checks count it
     function _answers() {
         var a = $('tl_ans'), k = G.WTS_ui, p = _period(), c = ST.last; if (!a || !k || !k.answers) return; if (!p || !c) { k.answers(a, []); return; }
@@ -218715,6 +218765,9 @@ Array.prototype.forEach.call(waiting, register);
         var d = new Date(p.wall), iso = d.toISOString().slice(0, 16); if (!isFinite(d)) return no; return { v: iso, say: 'Read as ' + d.getUTCDate() + ' ' + MON[d.getUTCMonth()] + ' ' + d.getUTCFullYear() + ' ' + iso.slice(11) + (p.amb && p.amb[0] <= 12 && p.amb[1] <= 12 ? ' (day first)' : '') };
     }
     function _cellNote(t, s) { var U = _U(); if (U && typeof U.entryNote === 'function' && t.getBoundingClientRect && t.getClientRects().length) { U.entryNote(t, s); if (t.classList) t.classList.remove('input-err'); } if (G.WTS_ui && G.WTS_ui.say) G.WTS_ui.say(s); }
+    // what is refused by the press that leaves the page is said on the next page (WTS_ui.settle asks for it with 'wts:page-leave'); the cards of the tab Programme & cost use it too
+    var PRESS = 0;
+    function _refused(t, typed, why, rest) { _cellNote(t, why + '. ' + rest); ST.no = { press: PRESS, say: typed + ' (' + why + ')' }; }
     function _exact(r, c) { var v = _get(r, c.k); return c.type ? String(v == null ? '' : v) : _cellText(v, c.cat); }
     // → false: refused, the old value stands there again
     function _entry(t) {
@@ -218722,9 +218775,9 @@ Array.prototype.forEach.call(waiting, register);
         if (E && t.value === E.text) return true;
         if (c.type === 'sel') { _set(r, k, t.value || null); _stored(); return true; }
         var R = _readCell(c, t.value), was = _get(r, k);
-        if (R.why) { t.value = _exact(r, c); if (E) E.text = t.value; _cellNote(t, R.why + '. ' + (t.value === '' ? 'The cell is empty again.' : 'It is still ' + t.value + '.')); if (t.classList) t.classList.add('input-err'); if (_doc().activeElement === t && t.select) t.select(); return false; }
+        if (R.why) { var bad = t.value; t.value = _exact(r, c); if (E) E.text = t.value; _refused(t, bad, R.why, (t.value === '' ? 'The cell is empty again.' : 'It is still ' + t.value + '.')); if (t.classList) t.classList.add('input-err'); if (_doc().activeElement === t && t.select) t.select(); return false; }
         if (was === R.v || ((was == null || was === '') && R.v === null)) { t.value = _exact(r, c); if (E) E.text = t.value; return true; }
-        _set(r, k, R.v); t.value = E ? _exact(r, c) : c.type ? t.value : _cellShow(_get(r, k), c); if (E) E.text = t.value;
+        _set(r, k, R.v); if (R.v !== null && (k === 't' || k === 'choke_64') && ST.typed.indexOf(r) === -1) ST.typed.push(r); t.value = E ? _exact(r, c) : c.type ? t.value : _cellShow(_get(r, k), c); if (E) E.text = t.value;
         if (k === 'choke_64') _chokeTyped(i); if (R.say) _cellNote(t, R.say);
         _stored(); return true;
     }
@@ -218763,7 +218816,7 @@ Array.prototype.forEach.call(waiting, register);
         }
     }
     // the first press into a cell marks what stands there; a second one sets the caret
-    function _onDown(ev) { var t = ev.target; ST.press = _isCell(t) && t.tagName === 'INPUT' && _doc().activeElement !== t ? { el: t, x: ev.clientX || 0, y: ev.clientY || 0 } : null; }
+    function _onDown(ev) { var t = ev.target; ST.press = ((_isCell(t) && t.tagName === 'INPUT') || t.id === 'tl_h_step') && _doc().activeElement !== t ? { el: t, x: ev.clientX || 0, y: ev.clientY || 0 } : null; }
     function _markPress(ev) { var p = ST.press; ST.press = null; if (p && p.el === ev.target && _doc().activeElement === p.el && Math.abs((ev.clientX || 0) - p.x) < 5 && Math.abs((ev.clientY || 0) - p.y) < 5 && p.el.select) p.el.select(); }
 
     function _onChange(ev) {
@@ -218817,7 +218870,7 @@ Array.prototype.forEach.call(waiting, register);
         var d = _doc(), l = d ? Array.prototype.slice.call(d.querySelectorAll('#tl_grid .tl-sel')).filter(function (c) { return c.checked; }).map(function (c) { return +c.getAttribute('data-r'); }) : [];
         return l.length || only ? l : ST.form && ST.rows.length ? [ST.cur] : ST.at != null && ST.at < ST.rows.length ? [ST.at] : [];
     }
-    function _fresh(r) { ST.fresh = (ST.fresh || []).filter(function (x) { return ST.rows.indexOf(x) !== -1; }); ST.fresh.push(r); return r; }
+    function _fresh(r) { ST.fresh = (ST.fresh || []).filter(function (x) { return ST.rows.indexOf(x) !== -1; }); ST.fresh.push(r); ST.typed = (ST.typed || []).filter(function (x) { return ST.rows.indexOf(x) !== -1; }); return r; }
     // the time goes on by the last step of the sheet (30 min stay 30 min; 1 h while there is only one row), the choke is the same
     function _newRow() {
         var n = ST.rows.length, last = ST.rows[n - 1], prev = ST.rows[n - 2], r = _fresh({}), step = last && prev && _fin(last.t) && _fin(prev.t) && last.t > prev.t ? last.t - prev.t : 1;
@@ -218826,7 +218879,7 @@ Array.prototype.forEach.call(waiting, register);
         return r;
     }
     function _firstEmpty(r) { var c = _vis().filter(_measured), e = c.filter(function (x) { return _get(r, x.k) == null; })[0] || c[0]; return e ? e.k : 't'; }
-    function _toEnd() { var r = $('tl_root'), w = r && r.querySelector ? r.querySelector('.tl-gridwrap') : null; if (w) w.scrollTop = w.scrollHeight; }
+    function _toEnd() { var r = $('tl_root'), w = r && r.querySelector ? r.querySelector('.tl-gridwrap') : null; ST.sc = 1e9; if (w) w.scrollTop = w.scrollHeight; }
     function _add() {
         if (ST.panes) ST.panes.open('readings'); var L = ST.rows.length, last = ST.rows[L - 1];
         if (!(last && _draft(last))) { if (_real().length >= MAXROWS) return _note('The sheet holds at most ' + MAXROWS + ' rows.'); ST.rows.push(_newRow()); L++; }
@@ -218845,10 +218898,31 @@ Array.prototype.forEach.call(waiting, register);
             ST.page = Math.max(0, Math.min(ST.page, Math.ceil(ST.rows.length / VIEW) - 1)); _commit(true); _note(n ? 'Done: ' + n + ' row' + (n === 1 ? ' is' : 's are') + ' as before.' : 'Those rows are not on the sheet any more.');
         };
     }
-    function _rm(list, word) {      // list: indexes, any order
+    function _rm(list, word, quiet) {      // list: indexes, any order
         var S = list.slice().sort(function (a, b) { return a - b; }), gone = S.map(function (i) { return { r: ST.rows[i], after: ST.rows[i - 1] || null }; }), num = _numbers(), n = S.filter(function (i) { return num[i] !== null; }).length, one = num[S[0]];
         S.reverse().forEach(function (i) { ST.rows.splice(i, 1); }); ST.at = null; if (ST.form) ST.cur = Math.min(ST.cur, ST.rows.length - 1); _commit(true);
-        if (n) _note(word || (n === 1 ? 'Row ' + one + ' is deleted.' : n + ' rows are deleted.'), { undo: _undoOf({ gone: gone }) });
+        if (n && !quiet) _note(word || (n === 1 ? 'Row ' + one + ' is deleted.' : n + ' rows are deleted.'), { undo: _undoOf({ gone: gone }) });
+    }
+    // Clear the sheet (6.6): the rows are kept apart from the one message with Undo, for each well, until New or Open: More ▾ and the empty sheet bring them back. The last three
+    // of them stand in the session store, so a reload keeps them too; another tab and a project file never see them.
+    var CLR = 'wts_testlog_cleared', CLRM = {};
+    function _clrAll() { try { var o = JSON.parse(G.sessionStorage.getItem(CLR) || 'null'); if (o && typeof o === 'object') return o; } catch (e) { /* memory below */ } return CLRM; }
+    function _clrWell() { return String(_wellId() || 'w1'); }
+    function _born() { var W = G.WTS_wells, m = null; try { m = W && W.list ? W.list().filter(function (w) { return w.active; })[0] : null; } catch (e) { m = null; } return (m && m.created) || null; }      // a new well may get the id of a deleted one
+    function _clrGet() { var a = _clrAll()[_clrWell()], b = _born(); return Array.isArray(a) ? a.filter(function (x) { return x && Array.isArray(x.rows) && (!x.born || !b || x.born === b); }) : []; }
+    function _clrPut(L) { var o = _clrAll(); if (L.length) o[_clrWell()] = L.slice(-3); else delete o[_clrWell()]; CLRM = o; try { G.sessionStorage.setItem(CLR, JSON.stringify(o)); } catch (e) { try { G.sessionStorage.removeItem(CLR); } catch (x) { /* memory only */ } } }
+    function _clear() {
+        var R = _real(), n = R.length, d = new Date(), e = { id: d.getTime() + '-' + n, at: ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2), born: _born(), rows: R.map(_clean) };
+        if (n) { var L = _clrGet(); while (L.some(function (x) { return x.id === e.id; })) e.id += 'a'; _clrPut(L.concat([e])); } _rm(ST.rows.map(function (r, i) { return i; }), null, true);
+        if (n) _note('The sheet is empty. ' + _many(n) + ' can be brought back in More ▾ until the next New or Open.', { undo: function () { _back(e.id); } });
+    }
+    function _many(n) { return n + ' reading' + (n === 1 ? '' : 's'); }
+    // the old readings stand over what was typed since; the Undo of this takes them off again, and they stay kept
+    function _back(id) {
+        var L = _clrGet(), e = id ? L.filter(function (x) { return x.id === id; })[0] : L[L.length - 1]; if (!e) return _note('Those readings stand on the sheet already.');
+        if (ST.rows.length + e.rows.length > MAXROWS) return _note('The sheet holds at most ' + MAXROWS + ' rows: with the ' + _many(e.rows.length) + ' of the cleared sheet there would be more.');
+        var R = JSON.parse(JSON.stringify(e.rows)); Array.prototype.unshift.apply(ST.rows, R); _clrPut(L.filter(function (x) { return x !== e; })); ST.at = null; ST.page = Math.max(0, Math.ceil(ST.rows.length / VIEW) - 1); ST.cur = ST.rows.length - 1; if (ST.panes) ST.panes.open('readings'); _commit(true);
+        _note(_many(R.length) + (R.length === 1 ? ' is' : ' are') + ' back on the sheet' + (ST.rows.length > R.length ? ', before the rows typed since' : '') + '.', { undo: function () { _clrPut(_clrGet().concat([e])); _undoOf({ added: R })(); } });
     }
     function _insert() {
         var s = _selected(); if (!s.length) return _note('Tick a row first.'); var i = s[0], r0 = ST.rows[i] || {}, prev = ST.rows[i - 1], nr = {};
@@ -218858,17 +218932,17 @@ Array.prototype.forEach.call(waiting, register);
         var t = ev && ev.target; if (!t) return; _markPress(ev);
         var a = t.closest ? t.closest('[data-tl],[data-go],[data-p],[data-x]') : null, w = a && a.getAttribute('data-tl');
         if (a && a.getAttribute('data-x') !== null) return _dlgClose();
-        if (w === 'add') return _add(); if (w === 'paste') return _dlgOpen('paste'); if (w === 'hist') return _dlgOpen('hist'); if (w === 'file') return _import();
+        if (w === 'back') return _back(); if (w === 'add') return _add(); if (w === 'paste') return _dlgOpen('paste'); if (w === 'hist') return _dlgOpen('hist'); if (w === 'file') return _import();
         if (w === 'prev' || w === 'next') { ST.cur += w === 'next' ? 1 : -1; _renderGrid(); return; }
         if (a && a.getAttribute('data-go')) return _goRow(+a.getAttribute('data-go')); if (a && a.getAttribute('data-p') && !(t.closest && t.closest('button'))) return _pick(a.getAttribute('data-p'));
         var id = t.id; if (!id) return;
         if (id === 'tl_add') _add();
         else if (id === 'tl_ins') _insert();
         else if (id === 'tl_del') { var sd = _selected(); if (!sd.length) return _note('Tick the rows to delete.'); _rm(sd); }
-        else if (id === 'tl_clear') { if (ST.rows.length) _rm(ST.rows.map(function (r, i) { return i; }), 'The sheet is empty.'); }
+        else if (id === 'tl_clear') { if (ST.rows.length) _clear(); }
         else if (id === 'tl_paste_go') { var ta = $('tl_paste'); _dropDrafts(); var n = _pasteBlock(ta ? ta.value : '', ST.rows.length, 0, true); if (ta && n > 0) ta.value = ST.pasteLeft; if (n > 0 && !ST.pasteLeft) _dlgClose(); }
         else if (id === 'tl_pv_ok') _pvStore();
-        else if (id === 'tl_pv_no') { _pvClose(); _note('Nothing was stored.'); }
+        else if (id === 'tl_pv_no') { _pvClose(); _note('Nothing was stored.'); if (ST.fromFile) _dlgClose(); }
         else if (id === 'tl_ck_split') _chokeSplit();
         else if (id === 'tl_ck_undo') _chokeUndo();
         else if (id === 'tl_csv') _exportCsv();
@@ -218892,8 +218966,10 @@ Array.prototype.forEach.call(waiting, register);
     function _keep(bad) { var k = G.WTS_ui; if (k && k.note && $('tl_root') && !!bad !== !!ST.full) { ST.full = !!bad; if (bad) k.note({ id: 'tl_full', text: bad, bad: true }); else k.note('tl_full'); } }
 
     // ── the boxes over the page: a table to paste, historian tags ─────
+    // the box of a table: pasted, or read from a file (then it holds the preview alone, and after Store the rows that could not be read)
+    function _dlgSrc(file) { var h = $('tl_dlg_paste_h'), e = $('tl_dlg_paste'); if (h) h.textContent = file ? 'Rows from a file' : 'Paste a table'; if (e && e.classList) { e.classList.toggle('is-file', !!file); e.classList.remove('is-rest'); } }
     function _dlgOpen(n) {
-        _dlgClose(); var e = $('tl_dlg_' + n), d = _doc(); if (!e) return; ST.dlg = { el: e, n: n, back: d.activeElement && d.activeElement !== d.body && !(d.activeElement.closest && d.activeElement.closest('.wts-p')) ? d.activeElement : $('tl_bar_imp') }; e.hidden = false; var s = e.querySelector('.tl-dsay'); if (s) s.textContent = '';
+        _dlgClose(); if (n === 'paste') { _dlgSrc(false); var old = $('tl_paste'); if (old && ST.fromFile) old.value = ''; ST.fromFile = false; } var e = $('tl_dlg_' + n), d = _doc(); if (!e) return; ST.dlg = { el: e, n: n, back: d.activeElement && d.activeElement !== d.body && !(d.activeElement.closest && d.activeElement.closest('.wts-p')) ? d.activeElement : $('tl_bar_imp') }; e.hidden = false; var s = e.querySelector('.tl-dsay'); if (s) s.textContent = '';
         if (n === 'paste') { var o = $('tl_order'); if (o) o.textContent = _cols(ST.setup).map(function (c) { var u = _colUnit(c); return c.l + (u ? ' (' + u + ')' : ''); }).join(' · '); }
         var f = e.querySelector('textarea,input'); if (f && f.focus) f.focus({ preventScroll: true });
     }
@@ -219088,7 +219164,7 @@ Array.prototype.forEach.call(waiting, register);
         for (var i = row0; i < ST.rows.length; i++) if (Object.keys(_clean(ST.rows[i] || {})).some(function (k) { return k !== 't' && k !== 'choke_64'; })) return ST.rows.length;
         return Math.min(row0, ST.rows.length);
     }
-    function _headOpen(table, row0, fromBox) {
+    function _headOpen(table, row0, fromBox, file) {
         var I = G.WTS_import;
         _pvClose();
         if (!I || I.NOT_BUILT || typeof I.map !== 'function') { _note('A table with headings needs the importer, which is not available in this build: paste the rows without the headings, in the order of the sheet.'); return null; }
@@ -219097,6 +219173,7 @@ Array.prototype.forEach.call(waiting, register);
         if (!M.cols.length && !M.dates) { _note('None of the headings could be placed: nothing was stored.' + left); return M; }
         if (!M.rows.length) { _note('No row could be read below the headings: nothing was stored.' + left + _badText(M.bad)); return M; }
         if ($('tl_dlg_paste') && !(ST.dlg && ST.dlg.n === 'paste')) _dlgOpen('paste');      // a file or a cell: the preview stands in the box
+        if (file) { _dlgSrc(true); ST.fromFile = true; }
         ST.pv = { M: M, at: _freshFrom(row0), rows: ST.rows, n: ST.rows.length, box: !!fromBox };
         _pvPaint();
         _note('Headings found: check the preview above, then press Store. Nothing is stored yet.');
@@ -219138,11 +219215,11 @@ Array.prototype.forEach.call(waiting, register);
             x.set.forEach(function (y) { _set(r, y[0], y[1]); });
             ST.rows.push(r); added.push(r);
         });
-        var ta = $('tl_paste'); if (ta && P.box) ta.value = M.bad.length ? [M.head].concat(M.bad.map(function (b) { return b.raw; })).map(function (r) { return r.join('\t'); }).join('\n') : '';
+        var ta = $('tl_paste'), D = $('tl_dlg_paste'); if (D && D.classList) { D.classList.remove('is-file'); D.classList.toggle('is-rest', !!M.bad.length && ST.fromFile === true); } if (ta && (P.box || M.bad.length)) ta.value = M.bad.length ? [M.head].concat(M.bad.map(function (b) { return b.raw; })).map(function (r) { return r.join('\t'); }).join('\n') : '';
         _pvClose();
         ST.page = Math.max(0, Math.ceil(ST.rows.length / VIEW) - 1); ST.cur = ST.rows.length - 1;
         _commit(true);
-        var all = !M.bad.length; _note('Stored ' + n + ' row' + (n === 1 ? '' : 's') + '.' + (M.left.length ? ' Left out: ' + M.left.slice(0, 6).join('; ') + '.' : '') + _badText(M.bad), { undo: _undoOf({ added: added, gone: gone }) });
+        var all = !M.bad.length; _note('Stored ' + n + ' row' + (n === 1 ? '' : 's') + '.' + (M.left.length ? ' Left out: ' + M.left.slice(0, 6).join('; ') + '.' : '') + _badText(M.bad) + (M.bad.length && ST.dlg ? ' Correct them here and press Read the table.' : ''), { undo: _undoOf({ added: added, gone: gone }) });
         if (all) _dlgClose(); else if (ta && ta.focus && ST.dlg) ta.focus();
         return n;
     }
@@ -219203,7 +219280,7 @@ Array.prototype.forEach.call(waiting, register);
             var skip = 0; try { skip = I.detect(table).skipRows || 0; } catch (e) { skip = 0; }
             table = (table || []).slice(skip);
             if (table.length < 2 || !_isHeadLine(table[0].map(function (x) { return String(x == null ? '' : x).trim(); }), [], 0)) { _note('Import: no line of headings was found in the file. Write the headings with their units in the first line, for example "Time (h)" and "WHP (' + _ulab('pressureG', 'psig') + ')".'); return null; }
-            var M = _headOpen(table, ST.rows.length, false);
+            var M = _headOpen(table, ST.rows.length, false, true);
             return { n: 0, how: 'preview', rows: M ? M.rows.length : 0, unmatched: M ? M.left.slice() : [] };
         }
         ST.page = Math.max(0, Math.ceil(ST.rows.length / VIEW) - 1); ST.cur = ST.rows.length - 1; if (ST.panes) ST.panes.open('readings');
@@ -219536,7 +219613,7 @@ Array.prototype.forEach.call(waiting, register);
             if (G.WTS_ui && G.WTS_ui.fold && res.querySelectorAll) Array.prototype.slice.call(res.querySelectorAll('.wts-fold')).forEach(function (s) { var m = s.getAttribute('data-sum'); G.WTS_ui.fold(s, { key: m === null ? 'testlog_method' : 'testlog_period', sum: function () { return m || ''; } }); });
             if (ST.panes) ST.panes.refresh();
         }
-        _answers(); _marks(); _marksOf(G.WTS_state.testlog); _fit();
+        _answers(); _marks(); _marksOf(G.WTS_state.testlog); _fit(); _seeP();
         _showMsg();
         try { var d2 = _doc(); if (d2 && typeof G.CustomEvent === 'function') d2.dispatchEvent(new G.CustomEvent('wts:testlog-changed', { detail: { wellId: _wellId(), periods: P.length, rows: ST.rows.length } })); } catch (e) { /* ignore */ }
     };
@@ -219608,12 +219685,17 @@ Array.prototype.forEach.call(waiting, register);
         if (!Fd.length) h += '<div style="color:var(--green)">✓ No data-check findings.</div>';
         else {
             h += '<div class="tl-fwrap" style="max-width:100%;overflow-x:auto"><table class="dtable" id="tl_ftable" data-no-stack><thead><tr><th>Check</th><th>Rows</th><th>Finding</th></tr></thead><tbody>';
-            Fd.forEach(function (f) { h += '<tr><td>' + (f.severity === 'warn' ? '⚠ ' : 'ⓘ ') + '<span data-word="' + _esc(WORD[f.code] || f.code) + '">' + _esc(f.code) + '</span></td><td class="tl-rowsof">' + f.rows.slice(0, 12).map(function (x) { return '<span class="tl-go" role="link" tabindex="0" data-go="' + (x + 1) + '" title="Go to this row">' + (x + 1) + '</span>'; }).join(', ') + (f.rows.length > 12 ? '<span class="tl-more"> …</span>' : '') + '</td><td>' + _esc(f.text) + '</td></tr>'; });
+            Fd.forEach(function (f) { h += '<tr><td>' + (f.severity === 'warn' ? '⚠ ' : 'ⓘ ') + '<span data-word="' + _esc(WORD[f.code] || f.code) + '">' + _esc(f.code) + '</span></td><td class="tl-rowsof">' + f.rows.slice(0, 12).map(function (x) { return '<span class="tl-go" role="link" tabindex="0" data-go="' + (x + 1) + '" title="Go to this row">' + (x + 1) + '</span>'; }).join(', ') + (f.rows.length > 12 ? '<span class="tl-more"> …</span>' : '') + '</td><td>' + _finding(f) + '</td></tr>'; });
             h += '</tbody></table></div>';
         }
         (c.warnings || []).slice(0, 5).forEach(function (w) { h += '<div style="color:var(--yellow);margin-top:4px">⚠ ' + _esc(w.msg) + '</div>'; });
         (c.errors || []).forEach(function (e) { h += '<div class="val-error">' + _esc(e) + '</div>'; });
         return h + '</div></div>' + _method();
+    }
+    // on the screen a finding names the reading and not its key; the report keeps the words of the engine
+    function _finding(f) {
+        var x = String(f.text), n = f.code === 'RANGE' && f.field ? NAME[f.field] || { oil_stbd: 'Oil rate', gas_mscfd: 'Gas rate', water_bwpd: 'Water rate', dsc_F: 'Temperature downstream of the choke' }[f.field] : null, y = n ? x.split('Value of ' + f.field).join(n) : f.code === 'FROZEN' && f.field === 'sep_psig' ? x.replace(/check the gauge\.$/, 'check the gauge. A steady controller does this too.') : x;
+        return y === x ? _esc(x) : '<span data-word="' + _esc(y) + '">' + _esc(x) + '</span>';
     }
     // the checks by their name on the screen; the report and the exports keep the code
     var WORD = { NO_TIME: 'No time', TIME_GAP: 'Time gap', FROZEN: 'Frozen value', DUAL_GAUGE: 'Two gauges', CLOCK: 'Clock', MASS: 'Water balance', CHOKE_RATE: 'Rate for the choke', CHOKE_MIX: 'Choke sizes', RANGE: 'Out of range', CUM_GAP: 'Hours without a rate', INTERVAL_SPANS: 'Volume over a change' };
@@ -219641,8 +219723,16 @@ Array.prototype.forEach.call(waiting, register);
             return r;
         },
         hooks: { silent: true, after: function () { if ($('tl_root')) { ST.rows = _rowsLoad(); ST.view = _viewLoad(); G.calcTestLog(); _renderGrid(); _histBoxes(); _gates(); if (ST.panes && !ST.shown) ST.panes.open(ST.rows.length ? 'readings' : 'setup'); } } },
+        find: _find,
         render: render
     };
+    // the fields of the two boxes for the search of the header: they stand on no tab, a press opens their box
+    function _find() {
+        var go = function (n, id) { return function () { if (!ST.dlg || ST.dlg.n !== n) _dlgOpen(n); var e = $(id), P = G.WTS_panes; if (e && P && P.reveal) P.reveal(e, { focus: true, ring: true }); else if (e && e.focus) e.focus(); }; }, H = G.WTS_historian, out = [];
+        if (!$('tl_root') || ST.dlg) return out; out.push({ id: 'tl_paste', label: 'Rows to paste · Paste a table', names: ['Paste a table', 'Rows to paste'], run: go('paste', 'tl_paste') });
+        if (!H || typeof H.query !== 'function') return out;
+        return out.concat([['tl_h_from', 'From'], ['tl_h_to', 'To'], ['tl_h_step', 'Row every']].concat(HCH.filter(_histOn).map(function (c) { return [c.id, c.l + ' tag']; })).map(function (x) { return { id: x[0], label: x[1] + ' · Rows from the historian', names: [x[1], x[1] + ' historian'], run: go('hist', x[0]) }; }));
+    }
     function _status0() {
         var s = G.WTS_state && G.WTS_state.testlog, rows = Array.isArray(ST.rows) ? _real() : _rowsLoad();
         if (!rows.length) return { state: 'empty', at: null, text: 'No readings yet', next: null };
@@ -219659,7 +219749,11 @@ Array.prototype.forEach.call(waiting, register);
             var id = b.getAttribute('data-help-field'), c = _vis().filter(function (x) { return 'tl_r_' + x.k.replace('.', '_') === id; })[0], q = c ? '#tl_grid .tl-cell[data-k="' + c.k + '"]' : '', e = c ? document.querySelector(q + '[data-r="' + ST.at + '"]') || document.querySelector(q) : null; if (e) _named(e, c);
         }, true);
         // the page is left: a grey row goes, what was typed in it is on the sheet already
-        document.addEventListener('wts:page-leave', function () { if (!_mounted()) return; var a = document.activeElement; if (_isCell(a)) a.blur(); _dropDrafts(); });
+        document.addEventListener('wts:page-leave', function (ev) { var a = document.activeElement; if (_mounted() && (_isCell(a) || (a && a.closest && a.closest('#tc_root')))) a.blur(); if (ST.no && ST.no.press === PRESS && _mounted() && ev && ev.detail && ev.detail.left) ev.detail.left.push(ST.no.say); ST.no = null; if (_mounted()) _dropDrafts(); });
+        ['pointerdown', 'keydown'].forEach(function (t) { document.addEventListener(t, function () { PRESS++; }, true); });
+        // the browser goes or the app falls asleep with a cell still open: what stands in it and can be counts
+        var keep = function () { var E = ST.edit, t = E && E.el, c = t && _colOf(t.getAttribute('data-k')); if (!t || !c || !_mounted() || t.value === E.text || _readCell(c, t.value).why) return; _entry(t); };
+        if (G.addEventListener) G.addEventListener('pagehide', keep); document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') keep(); });
         // 6.2: a change of the site atmospheric pressure (Settings) works the open sheet out again: orifice gas and sand check follow it when the
         // sheet has no pressure of its own. A sheet the Quick Report has captured is captured again, so that both say the same.
         document.addEventListener('wts:site-patm-changed', function () {
@@ -219669,10 +219763,10 @@ Array.prototype.forEach.call(waiting, register);
         });
         document.addEventListener('wts:number-format-changed', function () { if ($('tl_root') && Array.isArray(ST.rows)) { ST.edit = null; _renderGrid(); _answers(); } });
         // another well or project: the rows are read again from storage on the next calc / store read
-        ['wts:project-loaded', 'wts:project-new', 'wts:well-changed'].forEach(function (t) { document.addEventListener(t, function () { ST.rows = $('tl_root') ? _rowsLoad() : null; ST.view = null; ST.seen = {}; ST.fresh = []; ST.edit = null; ST.at = null; ST.cur = null; ST.pick = null; ST.ckUndo = null; _pvClose(); ST.histAsk = null; ST.last = null; ST.setup = null; if (G.WTS_state) G.WTS_state.testlog = null; }); });
+        ['wts:project-loaded', 'wts:project-new', 'wts:well-changed'].forEach(function (t) { document.addEventListener(t, function (ev) { if (t !== 'wts:well-changed' && !(ev && ev.detail && ev.detail.source === 'well')) { CLRM = {}; try { G.sessionStorage.removeItem(CLR); } catch (e) { /* none */ } } ST.rows = $('tl_root') ? _rowsLoad() : null; ST.view = null; ST.seen = {}; ST.fresh = []; ST.typed = []; ST.edit = null; ST.at = null; ST.cur = null; ST.pick = null; ST.seenP = null; ST.sc = 1e9; ST.ckUndo = null; _pvClose(); ST.histAsk = null; ST.last = null; ST.setup = null; if (G.WTS_state) G.WTS_state.testlog = null; }); });
     }
     // test hook
-    G.WTS_testlog_page = { add: _add, visible: function () { return _vis().map(function (c) { return c.k; }); }, read: function (k, text) { return _readCell(_colOf(k), text); }, state: function () { return ST; }, paste: function (text, row, col) { return _pasteBlock(text, row == null ? ST.rows.length : row, col || 0); }, csv: function () { return _exportCsv(); }, imported: function (res) { var n = _addImported(res); _commit(true); return n; }, importText: function (text) { return _importText(text); }, cols: function () { return _cols(ST.setup || _setupDom()); } };
+    G.WTS_testlog_page = { add: _add, refused: _refused, justRefused: function () { return !!(ST.no && ST.no.press === PRESS); }, cleared: _clrGet, back: _back, visible: function () { return _vis().map(function (c) { return c.k; }); }, read: function (k, text) { return _readCell(_colOf(k), text); }, state: function () { return ST; }, paste: function (text, row, col) { return _pasteBlock(text, row == null ? ST.rows.length : row, col || 0); }, csv: function () { return _exportCsv(); }, imported: function (res) { var n = _addImported(res); _commit(true); return n; }, importText: function (text) { return _importText(text); }, cols: function () { return _cols(ST.setup || _setupDom()); } };
     if (Array.isArray(G.__V5_STUBS)) { var ix = G.__V5_STUBS.indexOf('testlog page'); if (ix !== -1) G.__V5_STUBS.splice(ix, 1); }
 })();
 

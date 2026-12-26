@@ -1202,26 +1202,29 @@
              'Older versions open these projects with every well and its data but drop the grouping once they change or switch wells.</div>') + '</div>';
         return h;
     }
-    function _treeDone(body, r, okText) {
+    function _treeDone(body, r, okText, back) {
         if (r && r.ok && !r.unchanged) renderPage(body);
+        // the card is drawn again: the focus goes to the new field, else to the control that was used, else to Add field
+        var root = _hasDoc ? document.getElementById('mw_root') : null, a = _hasDoc ? document.activeElement : null, e = null;
+        if (root && root.querySelector && back && (!a || a === document.body || a.isConnected === false)) { back.concat(['[data-mw-tree="addf"]']).some(function (q) { return q && (e = root.querySelector(q)); }); if (e && e.focus) e.focus({ preventScroll: false }); }
         var m = _hasDoc ? document.getElementById('mw_tree_msg') : null;
         if (m) m.textContent = r && r.ok ? (okText || '') : (r ? (r.message || ({ name: 'Enter a name.', parent: 'Choose a field.', 'too many': 'Too many fields or pads (50 fields, 200 pads).' }[r.error] || r.error)) : '');
     }
     function _onTree(body, b) {
         var act = b.getAttribute('data-mw-tree'), id = b.getAttribute('data-node'), r = null, nm;
         var reg = _readReg(), nd = id ? _node(reg, id) : null;
-        if (act === 'addf') { nm = _ask('Name of the new field:', ''); if (nm == null) return; r = addNode('field', nm); _treeDone(body, r, r.ok ? 'Field added.' : null); }
+        if (act === 'addf') { nm = _ask('Name of the new field:', ''); if (nm == null) return; r = addNode('field', nm); _treeDone(body, r, r.ok ? 'Field added.' : null, [r.id && '[data-mw-tree="ren"][data-node="' + r.id + '"]']); }
         else if (act === 'addp') {
             var card = _hasDoc ? document.getElementById('mw_tree_card') : null, fs = card ? card.querySelector('[data-mw-pad-field]') : null;   // no id: the help page-control check (integrator documents the card)
             nm = _ask('Name of the new pad:', ''); if (nm == null) return;
-            r = addNode('pad', nm, fs && fs.value ? fs.value : null); _treeDone(body, r, r.ok ? 'Pad added.' : null);
-        } else if (act === 'ren' && nd) { nm = _ask('Rename ' + nd.kind + ':', nd.name); if (nm == null) return; r = renameNode(id, nm); _treeDone(body, r, 'Renamed.'); }
+            r = addNode('pad', nm, fs && fs.value ? fs.value : null); _treeDone(body, r, r.ok ? 'Pad added.' : null, [r.id && '[data-mw-tree="ren"][data-node="' + r.id + '"]']);
+        } else if (act === 'ren' && nd) { nm = _ask('Rename ' + nd.kind + ':', nd.name); if (nm == null) return; r = renameNode(id, nm); _treeDone(body, r, 'Renamed.', ['[data-mw-tree="ren"][data-node="' + id + '"]']); }
         else if (act === 'del' && nd) {
             if (typeof G.confirm === 'function' && !G.confirm('Remove ' + nd.kind + ' "' + nd.name + '"? Its wells are kept (moved up a level).')) return;
-            r = removeNode(id); _treeDone(body, r, r.ok ? 'Removed; ' + r.moved + ' well' + (r.moved === 1 ? '' : 's') + ' moved up.' : null);
+            r = removeNode(id); _treeDone(body, r, r.ok ? 'Removed; ' + r.moved + ' well' + (r.moved === 1 ? '' : 's') + ' moved up.' : null, []);
         } else if (act === 'group') {
             r = groupByClientField();
-            _treeDone(body, r.ok && !r.moved ? { ok: true, unchanged: true } : r, r.ok ? (r.moved ? r.moved + ' well' + (r.moved === 1 ? '' : 's') + ' grouped into ' + r.created.length + ' new field' + (r.created.length === 1 ? '' : 's') + '.' : 'No unassigned well has a field in Client & Well Info.') : null);
+            _treeDone(body, r.ok && !r.moved ? { ok: true, unchanged: true } : r, r.ok ? (r.moved ? r.moved + ' well' + (r.moved === 1 ? '' : 's') + ' grouped into ' + r.created.length + ' new field' + (r.created.length === 1 ? '' : 's') + '.' : 'No unassigned well has a field in Client & Well Info.') : null, ['[data-mw-tree="group"]']);
         }
     }
     function _fold(title, html) { return '<section class="wts-fold"><button type="button" class="wts-fold-b"><span class="wts-fold-t">' + title + '</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' + html + '</div></section>'; }
@@ -1277,8 +1280,8 @@
         root.addEventListener('change', function (e) {   // 5.5: move selects of the Fields and pads card
             var sl = e.target;
             if (!sl || !sl.getAttribute || !sl.getAttribute('data-mw-move')) return;
-            var r = move(sl.getAttribute('data-mw-move'), sl.value || null);
-            _treeDone(body, r, r.ok ? 'Moved.' : null);
+            var id = sl.getAttribute('data-mw-move'), r = move(id, sl.value || null);
+            _treeDone(body, r, r.ok ? 'Moved.' : null, ['[data-mw-move="' + id + '"]']);
         });
         // 5.5 Wave 0: extension cards (G.WTS_wellsPageExt), each in its own container after the built-in cards, in ascending `order`. 6.6: the tab of each is its
         // `pane` ('compare', 'tree'), without one it is Batch run, the only card of that kind until now.

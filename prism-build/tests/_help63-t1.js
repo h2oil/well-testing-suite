@@ -50,7 +50,7 @@ const testlog = {
   after: (app) => fl(app),
   fields: { setup: /^tl_(oilmode|gasmode|watmode|mf|shrink|api|thyd|tline|gross|D|d|sg|co2|h2s|n2|patm|sand_id|mu|k|pc|win|tol|cleanup|c_\w+|gap|frozen|dual|clockmin|mass)$/, readings: /^tl_r_/, import: /^tl_(paste|h_\w+)$/, cost: /^tc_/ },
   said: '#tl_ptable td,#tl_ftable td',
-  menus: ['Import \u25be', 'Columns \u25be', 'Send to \u25be', 'More \u25be', 'Undo', 'Field units \u25be', 'Clear the sheet', 'Insert a row above', 'Readings as .csv', 'Esc', 'Paste a table\u2026', 'Historian tags\u2026', 'From a file\u2026', 'Store', 'Open the programme'],
+  menus: ['Import \u25be', 'Columns \u25be', 'Send to \u25be', 'More \u25be', 'Undo', 'Field units \u25be', 'Clear the sheet', 'Bring back the cleared sheet', 'Insert a row above', 'Readings as .csv', 'Esc', 'Paste a table\u2026', 'Historian tags\u2026', 'From a file\u2026', 'Store', 'Open the programme'],
   old: ['criteria', 'periods', 'estimate', 'paste', 'historian'],
   // what the tests went to on another page
   more: (app) => JSON.stringify((app.win.WTS_wp_model.read().tests || []).map((x) => [x.id, x.q_o && x.q_o.toFixed(1), x.q_g && x.q_g.toFixed(1), x.thp_psig, x.bean64])) + ' ' + T(app.find('.wts-msg')),

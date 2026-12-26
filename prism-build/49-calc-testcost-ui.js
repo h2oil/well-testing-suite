@@ -166,10 +166,10 @@
     }
     function _resHtml(p) {
         var so = p.steps.map(function (s, j) { return [s.id, (j + 1) + ' ' + (s.label || KL[s.kind] || s.kind)]; });
-        var sel = function (i, k, v) { return '<select class="tc-in" data-tc-r="' + i + '" data-k="' + k + '" aria-label="' + WORDS[k] + ', resource ' + (i + 1) + '">' + so.map(function (o) { return _opt(o[0], o[1], v); }).join('') + '</select>'; };
+        var sel = function (i, k, v) { var n = so.filter(function (o) { return o[0] === v; })[0]; return '<select class="tc-in" data-tc-r="' + i + '" data-k="' + k + '" title="' + _esc(n ? n[1] : '') + '" aria-label="' + WORDS[k] + ', resource ' + (i + 1) + '">' + so.map(function (o) { return _opt(o[0], o[1], v); }).join('') + '</select>'; };
         var h = '<div style="max-width:100%;overflow-x:auto"><table class="dtable" id="tc_rtab" data-no-stack><thead><tr><th>Resource</th><th>Kind</th><th>Rate per day</th><th>From</th><th>To</th><th>Mobilisation</th><th>Demobilisation</th><th></th></tr></thead><tbody>';
         p.resources.forEach(function (r, i) {
-            h += '<tr><td><input type="text" class="tc-in" data-tc-r="' + i + '" data-k="name" maxlength="60" value="' + _esc(r.name || '') + '" style="width:10em" aria-label="Resource ' + (i + 1) + '"></td>' +
+            h += '<tr><td><input type="text" class="tc-in" data-tc-r="' + i + '" data-k="name" maxlength="60" value="' + _esc(r.name || '') + '" style="width:14em" aria-label="Resource ' + (i + 1) + '"></td>' +
                 '<td><select class="tc-in" data-tc-r="' + i + '" data-k="kind" aria-label="Kind, resource ' + (i + 1) + '">' + RK.map(function (k) { return _opt(k, k, r.kind); }).join('') + '</select></td>' +
                 _cell('rate_day', i, r.rate_day || 0, 6, 'tc-r') + '<td>' + sel(i, 'from', r.from) + '</td><td>' + sel(i, 'to', r.to) + '</td>' +
                 _cell('mob', i, r.mob || 0, 6, 'tc-r') + _cell('demob', i, r.demob || 0, 6, 'tc-r') +
@@ -181,8 +181,8 @@
     function _html() {
         var open = CUR.open, h;
         if (!open) {
-            return '<div class="card rp-skip" data-rp-nosnap id="tc_root" data-no-persist="1"><div class="card-title">⑦ Programme &amp; cost</div>' +
-                '<div class="info-bar">Time and cost of the test programme: steps from rig-up to rig-down with your durations and day rates, P10 / P50 / P90, concepts side by side, cost to date. ' + _esc(LABEL) + '.</div>' +
+            return '<div class="card rp-skip" data-rp-nosnap id="tc_root" data-no-persist="1"><div class="card-title' + (_kit() ? ' wts-vh' : '') + '">⑦ Programme &amp; cost</div>' +
+                '<div class="info-bar">Time and cost of the test programme: steps from rig-up to rig-down with your durations and day rates, P10 / P50 / P90, concepts side by side, cost to date. ' + _esc(LABEL.charAt(0).toUpperCase() + LABEL.slice(1)) + '.</div>' +
                 '<div class="btn-row"><button type="button" class="btn btn-secondary" id="tc_open" data-tc-act="open">Open the programme</button></div></div>';
         }
         var S = CUR.S, p = S.concepts[S.active], rs = _allRules(), act = _activeRules(S);
@@ -199,7 +199,7 @@
             '<div class="fg-item"><label for="tc_n">Samples (100 – ' + _fmt(20000, 0) + ')</label><input type="text" inputmode="decimal" id="tc_n" class="tc-in" data-k="n" value="' + _esc(_in(p.sim.n)) + '"></div>' +
             '<div class="fg-item"><label for="tc_seed">Seed</label><input type="text" inputmode="decimal" id="tc_seed" class="tc-in" data-k="seed" value="' + _esc(_in(p.sim.seed)) + '"></div>' +
             '<div class="fg-item"><label for="tc_corr">Step durations</label><select id="tc_corr" class="tc-in" data-k="corr">' + _opt('independent', 'Independent', p.sim.corr) + _opt('full', 'Fully correlated (upper bound of the spread)', p.sim.corr) + '</select></div>' +
-            '<div class="fg-item"><label for="tc_rules">Rule set</label><select id="tc_rules" class="tc-in" data-k="rules" title="' + _esc(act ? act.name + ' — ' + (act.label || '') : '') + '">' + rs.map(function (r) { return _opt(r.id, r.name + ' — ' + (r.label || ''), act ? act.id : ''); }).join('') + '</select></div></div>';
+            '<div class="fg-item"><label for="tc_rules">Rule set</label><select id="tc_rules" class="tc-in" data-k="rules" title="' + _esc(act ? act.name + ' — ' + (act.label || '') : '') + '">' + rs.map(function (r) { return kit ? '<option value="' + _esc(r.id) + '"' + (act && act.id === r.id ? ' selected' : '') + ' title="' + _esc(r.name + ', ' + (r.label || '')) + '">' + _esc(r.name.replace(/\s*\(.*\)$/, '')) + '</option>' : _opt(r.id, r.name + ' — ' + (r.label || ''), act ? act.id : ''); }).join('') + '</select></div></div>';
         h += '<div class="btn-row rp-skip" style="flex-wrap:wrap">' + B('tc_fromplan', 'fromplan', 'From the test design') + B('tc_fromrules', 'fromrules', 'From the rule set') + B('tc_saverules', 'saverules', 'Save durations as my rule set') +
             B('tc_addstep', 'addstep', '+ Step') + B('tc_addres', 'addres', '+ Resource') + (kit ? '' : B('tc_est', 'est', 'Estimate', 'btn-primary') + B('tc_rec', 'rec', 'Record estimate')) + '</div>';
         h += (kit ? '<div class="tc-slide">' : '') + '<div class="tc-h"><b>Steps</b></div>' + _stepsHtml(p) + '<div class="tc-h"><b>Resources</b> (rate per day in <span id="tc_rcur">' + _esc(_cur(p)) + '</span>)</div>' + _resHtml(p) + (kit ? '</div>' : '') + '</div>';
@@ -291,21 +291,39 @@
         if (p.resources.length || !rs || !Array.isArray(rs.resources) || !p.steps.length) return;
         rs.resources.slice(0, 30).forEach(function (x, i) { p.resources.push({ id: 'r' + (i + 1), name: _s(x.name, 60), kind: RK.indexOf(x.kind) !== -1 ? x.kind : 'other', rate_day: 0, from: p.steps[0].id, to: p.steps[p.steps.length - 1].id, mob: 0, demob: 0 }); });
     }
+    // Numbers of the programme (6.6): the limits are those of the engine. Hours take a unit (90 min, 2 d, 2:30), money its own word behind it. What cannot be is refused at the cell
+    // in words, the old value comes back, and Estimate never runs beside a wrong cell. Low, most likely and high out of order are said there too, once all three were typed.
+    var LIMS = { lo: 1, ml: 1, hi: 1, actual_h: 1, n: [100, 20000], seed: [0, 4294967295] };
+    WORDS.n = 'Samples'; WORDS.seed = 'Seed';
+    function _model(t, p) {      // where the value of a cell stands → { o, k } | null
+        var k = t.getAttribute('data-k'), j = t.getAttribute('data-tc-s'), i = t.getAttribute('data-tc-r'), s = j != null ? p.steps[+j] : null;
+        if (j != null) return s ? /^(lo|ml|hi)$/.test(k) ? { o: s.dur || (s.dur = {}), k: k } : { o: s, k: k } : null; if (i != null) return p.resources[+i] ? { o: p.resources[+i], k: k } : null; return { o: p.sim, k: k };
+    }
+    function _readNum(k, txt, p) {      // → { v: number | null } | { why }
+        txt = String(txt == null ? '' : txt).trim(); if (txt === '') return { v: null }; var L = LIMS[k], nm = WORDS[k], v = _parse(txt), U = G.WTS_units, m, cur = String(p.currency || '').trim().toLowerCase();
+        if (!_fin(v) && L === 1) { m = /^(\d+):([0-5]\d)$/.exec(txt); if (m) v = +m[1] + (+m[2]) / 60; else if (U && typeof U.parseEntry === 'function') { var r = U.parseEntry('time', txt); v = r && _fin(r.value) ? r.value : NaN; } }
+        else if (!_fin(v) && !L && cur && txt.toLowerCase().slice(-cur.length) === cur) v = _parse(txt.slice(0, -cur.length));
+        if (!_fin(v)) return { why: nm + (L === 1 ? ' needs hours, or a time with its unit such as 90 min' : ' needs a number') + '; “' + _s(txt, 24) + '” is not one' };
+        if (L === 1) return v >= 0 && v <= 2000 ? { v: v } : { why: nm + ' goes from 0 to ' + _fmt(2000, 0) + ' ' + _hl() }; if (!L) return v >= 0 ? { v: v } : { why: nm + ' cannot be below zero' };
+        v = Math.floor(v); return v >= L[0] && v <= L[1] ? { v: v } : { why: nm + (L[1] > 1e6 ? ' is a whole number from 0 up' : ' go from ' + _fmt(L[0], 0) + ' to ' + _fmt(L[1], 0)) };
+    }
+    function _refuse(t, typed, why, rest) { var P = G.WTS_testlog_page; if (_kit() && P && P.refused) P.refused(t, typed, why, rest); else _msg(why + '. ' + rest); if (t.classList) t.classList.add('input-err'); t.__again = true; if (_doc().activeElement === t && t.select) t.select(); }
+    function _order(t, s) {      // low ≤ most likely ≤ high; a value of 0 is not typed yet
+        var d = s.dur || {}, bad = (d.lo > d.ml && d.ml > 0) ? ['lo', 'ml'] : (d.ml > d.hi && d.hi > 0) ? ['ml', 'hi'] : (d.lo > d.hi && d.hi > 0) ? ['lo', 'hi'] : null, tr = t.closest ? t.closest('tr') : null;
+        if (tr) Array.prototype.slice.call(tr.querySelectorAll('[data-k="lo"],[data-k="ml"],[data-k="hi"]')).forEach(function (e) { if (e.classList) e.classList.toggle('input-err', !!bad && bad.indexOf(e.getAttribute('data-k')) !== -1); });
+        if (bad && _kit() && G.WTS_units && G.WTS_units.entryNote && t.getClientRects().length) { G.WTS_units.entryNote(t, WORDS[bad[0]] + ' (' + _in(d[bad[0]]) + ' ' + _hl() + ') is above ' + WORDS[bad[1]].toLowerCase() + ' (' + _in(d[bad[1]]) + ' ' + _hl() + '). Estimate needs low, most likely, high in this order.'); if (t.classList) t.classList.add('input-err'); }
+    }
     var NUMK = { lo: 1, ml: 1, hi: 1, actual_h: 1, perHour: 1, fixed: 1, rate_day: 1, mob: 1, demob: 1, n: 1, seed: 1 };
     function _onChange(ev) {
         var t = ev && ev.target; if (!t || !CUR || !CUR.open || !t.getAttribute) return;
         if (CUR.undo) { CUR.undo = false; if (G.WTS_ui) G.WTS_ui.done(null); }      // the way back is for the last deletion only
         var S = CUR.S, p = S.concepts[S.active], k = t.getAttribute('data-k'), sj = t.getAttribute('data-tc-s'), ri = t.getAttribute('data-tc-r');
-        var num = function () { return _parse(t.value); };
-        if (NUMK[k]) {   // a number the parser refuses is not stored: mark the cell and say why (5.5 review fix)
-            var pv = num();
-            if (pv !== pv) {
-                if (t.classList) t.classList.add('input-err');
-                CUR.nanMsg = true; _msg('"' + _s(t.value, 40) + '" is not a number in the current number format.');
-                return;
-            }
-            if (t.classList) t.classList.remove('input-err');
-            if (CUR.nanMsg) { CUR.nanMsg = false; _msg(''); }
+        var NV = null, num = function () { return NV; };
+        if (NUMK[k]) {   // a number that cannot be is not stored: the old one comes back and the cell says why
+            var M = _model(t, p), old = M && _fin(M.o[M.k]) ? M.o[M.k] : null, X = _readNum(k, t.value, p); if (!M) return;
+            if (X.why) { var typed = t.value; t.value = _in(old); _refuse(t, typed, X.why, t.value === '' ? 'The cell is empty again.' : 'It is still ' + t.value + '.'); return; }
+            NV = X.v === null && !/^(lo|ml|hi|actual_h)$/.test(k) ? (k === 'n' ? 4000 : k === 'seed' ? 1 : 0) : X.v;      // an emptied field with a default gets it back at once
+            if (t.classList) t.classList.remove('input-err'); t.value = _in(NV); t.__again = true; if (CUR.msg) _msg(''); if (_kit() && G.WTS_testlog_page && G.WTS_testlog_page.state) G.WTS_testlog_page.state().no = null; if (NV === old) { if (sj != null) _order(t, p.steps[+sj]); return; }
         }
         if (sj != null) {
             var s = p.steps[+sj]; if (!s) return;
@@ -329,7 +347,7 @@
         else if (k === 'corr') { p.sim.corr = t.value === 'full' ? 'full' : 'independent'; }
         else if (k === 'rules') { var R = _allRules().filter(function (x) { return x.id === t.value; })[0]; S.ruleSet = (R && R.id !== 'example-1') ? R : null; }
         else return;
-        _save(); _stale();
+        _save(); _stale(); if (sj != null && /^(lo|ml|hi)$/.test(k)) _order(t, p.steps[+sj]);
         if (k === 'name' || k === 'kind' || k === 'label' || k === 'currency') _names(p);
         _paintRes();
     }
@@ -339,6 +357,12 @@
         all('[data-tc-act="concept"]').forEach(function (b, i) { b.textContent = CUR.S.concepts[i].name || ('Concept ' + (i + 1)); });
         all('#tc_rtab select[data-k="from"],#tc_rtab select[data-k="to"]').forEach(function (s) { Array.prototype.slice.call(s.options).forEach(function (o, j) { var x = p.steps[j]; if (x) o.textContent = (j + 1) + ' ' + (x.label || KL[x.kind] || x.kind); }); });
     }
+    // a cell that is still open when the browser goes, or when the project is saved by the keys, counts
+    function _openCell() { var a = _doc().activeElement, r = $('tc_root'); if (CUR && CUR.open && r && r.contains && a && r.contains(a) && a.tagName === 'INPUT' && a.getAttribute('data-k') && a.value !== a.defaultValue) _onChange({ target: a }); }
+    // the first press into a cell marks what stands there, so that the next digits take its place; a second one sets the caret, a drag marks what it marks (as the sheet does)
+    function _down(ev) { var t = ev.target; PRESSED = t && t.matches && t.matches('input[inputmode="decimal"]') && (_doc().activeElement !== t || t.__again) ? { el: t, x: ev.clientX || 0, y: ev.clientY || 0 } : null; }
+    function _up(ev) { var q = PRESSED; PRESSED = null; if (!q || q.el !== ev.target || _doc().activeElement !== q.el) return; q.el.__again = false; if (Math.abs((ev.clientX || 0) - q.x) < 5 && Math.abs((ev.clientY || 0) - q.y) < 5 && q.el.select) q.el.select(); }
+    var PRESSED = null;
     // the cell in use has an id made of its column, one at a time: the help panel lights that line; a name pressed in the help finds the first cell of its column
     function _named(t) { if (!CUR) return; if (CUR.named) CUR.named.removeAttribute('id'); t.id = (t.getAttribute('data-tc-s') != null ? 'tc_s_' : 'tc_r_') + t.getAttribute('data-k'); CUR.named = t; }
     function _onClick(ev) {
@@ -401,8 +425,18 @@
             try { if (typeof G.WTS_lsSet === 'function') G.WTS_lsSet(RKEY, txt); } catch (x) { /* ignore */ }
             S.ruleSet = nr; _save(); _paint(); _msg('Saved as "' + nr.name + '" on this device.'); return;
         }
+        // the press that left a wrong cell only says so: nothing is worked out with the old value behind the back of the user
+        if (act === 'est' || act === 'rec') { var TP = G.WTS_testlog_page; if (_kit() && TP && TP.justRefused && TP.justRefused()) return; }
         if (act === 'est') { _msg(''); _save(); _run(); _paintRes(); if (CUR.views) CUR.views.open('est'); return; }
         if (act === 'rec') { _record(); return; }
+    }
+    // the button that was pressed went with the old card: the focus goes to the new row, else to the button that stands in its place
+    function _focusOn(act, i, finger) {
+        var d = _doc(), r = $('tc_root'), a = d.activeElement, q = function (x) { return r.querySelector(x); }, all; if (!r || !r.querySelector || finger || (a && a !== d.body && a.isConnected !== false)) return;
+        if (!CUR || !CUR.S) return; var p = CUR.S.concepts[CUR.S.active], n = p.steps.length - 1, m = p.resources.length - 1, e = null;
+        if (act === 'open') e = q('#tc_cname'); else if (act === 'addstep') e = q('[data-tc-s="' + n + '"][data-k="kind"]'); else if (act === 'addres') e = q('[data-tc-r="' + m + '"][data-k="name"]');
+        else if (act === 'concept' || /^(addc|copyc|delc)$/.test(act)) e = q('[data-tc-act="concept"][aria-pressed="true"]'); else if (act === 'delstep' || act === 'delres') { all = r.querySelectorAll('[data-tc-act="' + act + '"]'); e = all[Math.min(i, all.length - 1)] || q(act === 'delstep' ? '#tc_addstep' : '#tc_addres'); }
+        if (!e) e = q('[data-tc-act="' + act + '"]'); if (e && e.focus) { e.focus(); if (act === 'addres' && e.select) e.select(); }
     }
     function _hash16(o) {
         var R = G.WTS_runSnap, A = G.PRiSM_autoInterp;
@@ -457,7 +491,9 @@
         if (typeof el.addEventListener === 'function' && !el.__tcWired) {
             el.__tcWired = true;
             el.addEventListener('change', function (ev) { _onChange(ev); });
-            el.addEventListener('click', function (ev) { _onClick(ev); });
+            el.addEventListener('pointerdown', _down); el.addEventListener('input', function (ev) { ev.target.__again = false; });
+            el.addEventListener('click', function (ev) { _up(ev); var t = ev.target, b = t && t.closest ? t.closest('[data-tc-act]') : null, a = b && b.getAttribute('data-tc-act'), i = b && +b.getAttribute('data-tc-i'); _onClick(ev); if (a) _focusOn(a, i, ev.detail > 0 && !!(G.matchMedia && G.matchMedia('(pointer:coarse)').matches)); });
+            el.addEventListener('keydown', function (ev) { if ((ev.ctrlKey || ev.metaKey) && String(ev.key).toLowerCase() === 's') _openCell(); });      // Save by the keys: the open cell is saved too
             el.addEventListener('focusin', function (ev) { var t = ev.target; if (t && t.getAttribute && !t.id && t.getAttribute('data-k')) _named(t); });
         }
         if (CUR.open && _E()) { var p = S.concepts[S.active]; if (p.steps.length) _run(); }
@@ -498,6 +534,7 @@
             var b = ev.target && ev.target.closest ? ev.target.closest('[data-help-field^="tc_s_"],[data-help-field^="tc_r_"]') : null, id = b && b.getAttribute('data-help-field'); if (!b || !$('tc_root') || $(id)) return;
             var e = d0.querySelector('#tc_root [data-tc-' + id.charAt(3) + '][data-k="' + id.slice(5) + '"]'); if (e) _named(e);
         }, true);
+        if (G.addEventListener) G.addEventListener('pagehide', _openCell);
         d0.addEventListener('wts:testlog-changed', function () {
             if (!CUR || !CUR.open || CUR.host !== 'testlog' || !CUR.est || !$('tc_root') || !_E()) return;
             var p = CUR.S.concepts[CUR.S.active], sig = JSON.stringify(_actFor(p));
