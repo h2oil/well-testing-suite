@@ -119,12 +119,12 @@ var wellperf = {
   refs: [rf('Beggs and Brill (1973)'), rf('Gilbert (1954)', 'choke'), rf('Turner, Hubbard and Dukler (1969)', 'loading'), rf('Asheim (1988)', 'gas-lift stability'), rf('Turpin, Lea and Bearden (1986)', 'pump gas')],
   related: ['oilipr', 'gasdeliv', 'gaslift', 'prism', 'flowline', 'buildup'],
   shots: [ws('sys', '#wp_cv_sys', 'Oil example: inflow, outflow, the operating point and the drag handles', 'oil', [{ action: 'wpView', args: '5:surface:sys' }]),
-  wj('wells', '#wp_cv_wells', 'Run all wells: the operating point of each well of the project on one map', 'oil', '8:wells', '[data-act=wellsrun]', '#wp_cv_wells',
+  wj('wells', '#wp_cv_wells', 'Run all wells: the operating point of each well of the project on one map', 'oil', '8:wells', '#wp_solve', '#wp_cv_wells',
   [{ action: 'wellAdd', args: { name: 'Example-2' } }, { set: { '#wp_pr': '3400', '#wp_wc': '10', '#wp_ip_J': '1.2' } }, { action: 'wpView', args: '8:wells' }]),
-  wj('ltab', '#wplt_res .chart-wrap', 'Lift-curve table: BHP at the datum against rate, one curve per THP', 'oil', '7:tables', '[data-lt=run]', '#wplt_cv', [{ set: { '#wplt_thpv': '150, 300, 600', '#wplt_wfrv': '0.3', '#wplt_gfrv': '0.5' } }]),
-  wj('env', '#wpb_cvw', 'Operating envelope of the Oil example: deliverability, limits and the draggable point', 'oil', '8:env', '[data-act=b27env]', '#wpb_kpi .kpi-v'),
+  wj('ltab', '#wplt_res .chart-wrap', 'Lift-curve table: BHP at the datum against rate, one curve per THP', 'oil', '7:tables', '#wp_solve', '#wplt_cv', [{ set: { '#wplt_thpv': '150, 300, 600', '#wplt_wfrv': '0.3', '#wplt_gfrv': '0.5' } }]),
+  wj('env', '#wpb_cvw', 'Operating envelope of the Oil example: deliverability, limits and the draggable point', 'oil', '8:env', '#wp_solve', '#wpb_kpi .kpi-v'),
   wj('gld', '#wp_cv_glv', 'Gas lift example: unloading valves on the deviated path, design lines and the point of injection', 'gl', '4:gldesign', null, '#wpg_tbl table'),
-  wj('esp', '#wp_cv_esp', 'ESP example: pump head across frequency, the head the well needs and the frequency and stages rails', 'esp', '4:esp', null, '#wpe_kpi .kpi-v', null, 'both')]
+  wj('esp', '#wp_cv_esp', 'ESP example: pump head across frequency, the head the well needs and the frequency and stages rails', 'esp', '4:esp:esp', null, '#wpe_kpi .kpi-v', null, 'both')]
 };
 
 function Y(l, id, d, t) { return inp(l, 'wd_' + id, d, t); }
