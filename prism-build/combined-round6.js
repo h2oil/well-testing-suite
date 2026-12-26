@@ -385,7 +385,7 @@
     MARKPRESS(el);
     TIDY(); STRIPS.push(S); if (HELD) WISH = true; else S.layout(); return S;
   }
-  if (HAS) D.addEventListener('wts:unit-system-changed', function () { STRIPS.forEach(function (s) { if (here(s.el)) s.units(); }); });
+  if (HAS) D.addEventListener('wts:unit-system-changed', function () { STRIPS.forEach(function (s) { if (here(s.el)) s.units(); }); if (LASTF) LASTF = { el: LASTF.el, prev: null, now: grab(LASTF.el) }; });      // the value remembered for the field with the focus was in the old unit
   // the value that is set while another one is being typed, for the autosave; null = what stands in the field is set. A page whose rows wait for Enter too says so with data-entry on their root.
   function committed(el) {
     for (var i = 0; i < STRIPS.length; i++) if (STRIPS[i].el.contains(el)) return STRIPS[i].committed(el) || null;
@@ -398,7 +398,7 @@
   // tab of another page takes the focus out of the field first, so a refusal of the same press counts as well (PRESS = number of the last press or key).
   var LEFT = null, PRESS = 0, SAIDNO = null;
   if (HAS) ['pointerdown', 'keydown'].forEach(function (t) { D.addEventListener(t, function () { PRESS++; }, true); });
-  function settle(leave) { var left = [], ev, a; LEFT = leave === true ? [] : null; if (LEFT && SAIDNO && SAIDNO.press === PRESS && here(SAIDNO.el)) LEFT.push(SAIDNO.say); if (leave === true && D && D.dispatchEvent && G.CustomEvent) { ev = new G.CustomEvent('wts:page-leave', { detail: { left: [] } }); D.dispatchEvent(ev); left = left.concat((ev.detail && ev.detail.left) || []); } STRIPS.forEach(function (s) { if (!here(s.el)) return; s.settle(); if (leave && s.together && s.waiting().length) left = left.concat(s.back()); }); a = D && D.activeElement; if (leave === true && a && a.matches && a.matches('#pgBody [data-entry] input')) a.blur();      // an open entry of a row counts too
+  function settle(leave) { var left = [], ev, a; LEFT = leave === true ? [] : null; if (LEFT && SAIDNO && SAIDNO.press === PRESS && here(SAIDNO.el)) LEFT.push(SAIDNO.say); if (leave === true && D && D.dispatchEvent && G.CustomEvent) { ev = new G.CustomEvent('wts:page-leave', { detail: { left: [] } }); D.dispatchEvent(ev); left = left.concat((ev.detail && ev.detail.left) || []); } STRIPS.forEach(function (s) { if (!here(s.el)) return; s.settle(); if (leave && s.together && s.waiting().length) left = left.concat(s.back()); }); a = D && D.activeElement; if (a && a.matches && a.matches('#pgBody [data-entry] input') && !a.closest('.wts-strip') && LASTF && LASTF.el === a && shown(a) !== LASTF.now.v) { a.blur(); if (LASTF && LASTF.el === a && shown(a) !== LASTF.now.v) fire(a, 'change'); }      // an open entry of a row counts too, like that of a simple strip
     left = left.concat(LEFT || []); LEFT = null; return left.length ? 'Not set: ' + left.join(', ') : null; }      // the caller shows the sentence with done() when the new page or unit stands (a page change clears an older message)
 
   // ── answers ──────────────────────────────────────────────────────────
@@ -428,10 +428,11 @@
     o = o || {}; if (!HAS) return; var old = D.querySelector('.wts-msg'), line = lineNow(); if (old && old.remove) old.remove(); if (line && line.__say && line.__say(text || null, o) !== false) return; if (!text) return; SAY(text);
     var m = mk('div', 'wts-msg rp-skip', '<span></span>'); m.firstChild.textContent = text; m.firstChild.title = text; m.setAttribute('data-rp-nosnap', '');
     function b(t, f, l) { var x = mk('button', '', t); x.type = 'button'; if (l) x.setAttribute('aria-label', l); x.addEventListener('click', function () { m.remove(); if (f) f(); }); m.appendChild(x); }
-    if (o.undo) b('Undo', o.undo); b('×', null, 'Close'); SEAT(m); if (!o.undo) LEAVE(m);
+    if (o.undo) b('Undo', o.undo); b('×', null, 'Close'); SEAT(m); if (!o.undo) LEAVE(m); else m.addEventListener('animationend', function (e) { if (e.animationName === 'wts-msg-wait') m.__late = true; });
   }
   // A message with nothing to press but × goes by itself (6.5): it stood over the corner of a plot until it was closed. The style holds the time (7 s, it stands still under the
-  // pointer and while the focus is on it), so no timer waits here. A message with Undo stays.
+  // pointer and while the focus is on it), so no timer waits here. A message with Undo stays for a minute at least; after that it goes with the next press elsewhere on the page.
+  if (HAS) D.addEventListener('pointerdown', function (e) { var m = D.querySelector('.wts-msg'); if (m && m.__late && !m.contains(e.target)) m.remove(); }, true);
   function LEAVE(m) { m.classList.add('is-short'); m.addEventListener('animationend', function (e) { if (e.animationName === 'wts-msg-out') m.remove(); }); }
   function SEAT(m) {                                   // also after a change of the window or of the tab: the message leaves a line that is closed or has no room for it any more
     var l = m.classList.contains('wts-layer') ? null : lineNow();
@@ -555,8 +556,10 @@
     if (done && LASTF && LASTF.el === t) { LASTF.prev = LASTF.now; LASTF.now = grab(t); } else if (!done || !LASTF || LASTF.el !== t) LASTF = { el: t, prev: null, now: grab(t) };
   }
   function grab(t) { return { v: shown(t), memo: memo(t) }; }
+  // "Wellhead pressure goes from 0 to 3,000 psig" and 4444 typed → "WHP 4444 (goes from 0 to 3,000 psig)"
+  function lost(el, text) { var m = /^(.*?)\s+((?:goes from|has to be|must be|must|needs|cannot|is|takes)\b[\s\S]*)$/.exec(text), l = el.closest('.fg-item'), n; l = l && l.querySelector('label'); n = (l && l.getAttribute('data-short')) || (m && m[1]) || ''; return (n ? n + ' ' : '') + (shown(el) === '' ? 'empty' : num(shown(el))) + ' (' + (m ? m[2] : text) + ')'; }
   function REFUSE(el, text) {
-    if (!el || refusing) return; SAIDNO = { el: el, press: PRESS, say: shown(el) + ' (' + text + ')' }; if (LEFT) LEFT.push(SAIDNO.say); var s = STRIPS.filter(function (x) { return x.el.contains(el); })[0], b = s && s.together && s.drop(el.id || el.getAttribute('data-k')) || s &&      /* a cell that waits goes back to the value that is set */ s.was.filter(function (w) { return w.el === el; })[0] || (LASTF && LASTF.el === el ? LASTF.prev : null);
+    if (!el || refusing) return; SAIDNO = { el: el, press: PRESS, say: lost(el, text) }; if (LEFT) LEFT.push(SAIDNO.say); var s = STRIPS.filter(function (x) { return x.el.contains(el); })[0], b = s && s.together && s.drop(el.id || el.getAttribute('data-k')) || s &&      /* a cell that waits goes back to the value that is set */ s.was.filter(function (w) { return w.el === el; })[0] || (LASTF && LASTF.el === el ? LASTF.prev : null);
     refusing = true; try { giveBack(el, b, true); } finally { refusing = false; } LASTF = { el: el, prev: null, now: grab(el) }; if (s) { s.clear(el); s.bad = true; }
     el.__again = true; if (D.activeElement === el && el.select) el.select();      // what is typed next replaces the old value; so does the next press into the field
     if (units()) units().entryNote(el, text); SAY(text);
