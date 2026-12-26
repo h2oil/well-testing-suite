@@ -7,6 +7,7 @@
 //   WP6 Cement & Fluids: the lines of a fit are printed under the heading of its fields
 //   WP7 Integrity: each tab shows its own results only; "Every depth" is a view, not a change of the report; an emptied design factor shows its default
 //   WP8 Well Kill: an empty Dynamic kill tab says what it is for; driving values on all five tabs
+//   WP9 Integrity, Test string: the list of steps for the annulus temperatures follows the table of the steps
 'use strict';
 const F52 = require('./_v5x-52-shapes.js'), { type, saved } = require('./_ui63-frame.js');
 const go = (app, r) => { app.hook.nav('home'); app.flush(10); app.hook.nav(r); app.flush(300); return app.win.WTS_pageKit.get(r); };
@@ -70,5 +71,12 @@ module.exports = [
     const F = go(app, 'wellkill'), w = app.el('wk_dk_what'); F.tab('dynamic'); app.flush(20); assert.ok(!closed(w) && w.style.display !== 'none' && /cannot be shut in/.test(w.textContent) && /screening/.test(w.textContent)); assert.ok(!/cannot be shut in/.test(JSON.stringify(model(app))), 'not in the report');
     ['sheet', 'pump', 'dynamic', 'gradient', 'brines'].forEach((t) => { F.tab(t); app.flush(10); ['wk_pres', 'wk_kwo', 'wk_spm'].forEach((id) => assert.ok(!closed(app.el(id)), id + ' on ' + t)); assert.ok(app.findAll('.wts-ans button, .wts-ans > *').length >= 6, 'answers on ' + t); });
     F.tab('dynamic'); app.check('wk_dk_on', true); app.flush(50); assert.strictEqual(w.style.display, 'none');
+  } },
+  { name: 'WP9 Integrity: the list "Step" of the annulus temperatures follows the table of the steps', wp: 'V66T2', run(app, assert) {
+    well(app); go(app, 'integrity'); app.click('ig_tab_4'); app.flush(20);
+    const act = (a) => { app.click(app.find('#ig_tsf_steps_card [data-act=' + a + ']')); app.flush(50); }, ids = () => app.findAll('#ig_tsf_annstep option').map((o) => o.value), rows = () => app.findAll('#ig_tsf_steps tbody input[id$="_id"]').map((e) => e.value);
+    act('tsf-defaults'); const two = rows(); assert.ok(two.length >= 2, 'the two standard steps'); assert.deepStrictEqual(ids(), two);
+    act('tsf-add'); assert.strictEqual(rows().length, two.length + 1); assert.deepStrictEqual(ids(), rows(), 'a new step stands in the list at once');
+    app.change('ig_tsf_s' + two.length + '_id', 'flow'); app.flush(50); assert.ok(ids().includes('flow'), 'a new name too');
   } },
 ];

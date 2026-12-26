@@ -144,10 +144,10 @@
             S.forEach(function (s, i) {
                 var r = _ratingRow(I, i) || {}, g = r.grade || '';
                 h += '<tr><td>' + (i + 1) + '</td><td>' + _esc(s.kind || '') + '</td><td>' + _fmt(+s.od, 3) + ' × ' + _fmt(+s.id, 3) + '</td><td>' + _u(s.topMd, 'length', 0) + ' – ' + _u(s.botMd, 'length', 0) + '</td>' +
-                    '<td><select id="ig_r_' + i + '_grade" aria-label="String ' + (i + 1) + ' grade"><option value="">—</option>' + GRADE_LIST.map(function (k) { return '<option value="' + k + '"' + (k === g ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select></td>' +
-                    '<td><input type="number" step="any" inputmode="decimal" id="ig_r_' + i + '_burst" data-ig-cat="pressure" aria-label="String ' + (i + 1) + ' burst rating" value="' + (r.source && r.source !== 'barlow' && _fin(r.burst_psi) ? r.burst_psi : '') + '"></td>' +
-                    '<td><input type="number" step="any" inputmode="decimal" id="ig_r_' + i + '_coll" data-ig-cat="pressure" aria-label="String ' + (i + 1) + ' collapse rating" value="' + (_fin(r.collapse_psi) ? r.collapse_psi : '') + '"></td>' +
-                    '<td><input type="number" step="any" inputmode="decimal" id="ig_r_' + i + '_ten" data-ig-cat="force" aria-label="String ' + (i + 1) + ' tension rating" value="' + (_fin(r.tension_lbf) ? r.tension_lbf : '') + '"></td></tr>';
+                    '<td><select id="ig_r_' + i + '_grade" aria-label="String ' + (i + 1) + ', grade"><option value="">—</option>' + GRADE_LIST.map(function (k) { return '<option value="' + k + '"' + (k === g ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select></td>' +
+                    '<td><input type="number" step="any" inputmode="decimal" id="ig_r_' + i + '_burst" data-ig-cat="pressure" aria-label="String ' + (i + 1) + ', burst rating" value="' + (r.source && r.source !== 'barlow' && _fin(r.burst_psi) ? r.burst_psi : '') + '"></td>' +
+                    '<td><input type="number" step="any" inputmode="decimal" id="ig_r_' + i + '_coll" data-ig-cat="pressure" aria-label="String ' + (i + 1) + ', collapse rating" value="' + (_fin(r.collapse_psi) ? r.collapse_psi : '') + '"></td>' +
+                    '<td><input type="number" step="any" inputmode="decimal" id="ig_r_' + i + '_ten" data-ig-cat="force" aria-label="String ' + (i + 1) + ', tension rating" value="' + (_fin(r.tension_lbf) ? r.tension_lbf : '') + '"></td></tr>';
             });
             h += '</tbody></table></div>';
         }

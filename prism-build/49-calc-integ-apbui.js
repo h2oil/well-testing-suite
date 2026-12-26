@@ -88,7 +88,7 @@
         var body = rows.map(function (f) {
             var lab = _esc(f[1]) + (f[2] ? ' <span class="wp-u">(' + _esc(_lab(f[2], f[2] === 'volume' ? 'bbl' : '1/psi')) + ')</span>' : '');
             return '<tr><td>' + lab + '</td>' + NAMES.map(function (nm, i) {
-                var a = _annRow(R, nm) || {}, on = _inc(R, nm), no = on ? '' : ' class="ig-no"', id = 'ig_apb_' + f[0] + '_' + nm, aria = 'Annulus ' + nm + ' ' + f[1];
+                var a = _annRow(R, nm) || {}, on = _inc(R, nm), no = on ? '' : ' class="ig-no"', id = 'ig_apb_' + f[0] + '_' + nm, aria = 'Annulus ' + nm + ', ' + f[1];
                 if (f[0] === 'on') return '<td><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + ' aria-label="' + _esc(aria) + '"></td>';
                 if (f[0] === 'open') return '<td' + no + '><input type="checkbox" id="' + id + '"' + (a.open ? ' checked' : '') + ' aria-label="' + _esc(aria) + '"></td>';
                 if (f[0] === 'fl') return '<td' + no + '>' + _sel(id, FLUIDS, a.fluid || 'water', aria) + '</td>';
@@ -108,12 +108,12 @@
         var rows = ch.map(function (c, i) {
             var k = c.kind, v = '';
             if (k === 'step') {
-                v = '<select id="ig_apb_sv_' + i + '" aria-label="Chain step ' + (i + 1) + ' operating step"><option value="">—</option>' + steps.map(function (s) { return '<option value="' + _esc(s.id) + '"' + (String(s.id) === String(c.stepId) ? ' selected' : '') + '>' + _esc(String(s.id) + ' (' + s.kind + ')') + '</option>'; }).join('') + '</select>';
+                v = '<select id="ig_apb_sv_' + i + '" aria-label="Step ' + (i + 1) + ', operating step"><option value="">—</option>' + steps.map(function (s) { return '<option value="' + _esc(s.id) + '"' + (String(s.id) === String(c.stepId) ? ' selected' : '') + '>' + _esc(String(s.id) + ' (' + s.kind + ')') + '</option>'; }).join('') + '</select>';
             } else {
                 var cat = k === 'heat' ? 'tempDelta' : 'pressureG', val = k === 'heat' ? c.dT : c.to_psig;
-                v = '<input type="text" inputmode="decimal" id="ig_apb_v_' + i + '" value="' + _esc(_inVal(typeof val === 'number' ? val : null, cat)) + '" aria-label="Chain step ' + (i + 1) + ' value"> <span class="wp-u">' + _esc(_lab(cat, k === 'heat' ? '°F' : 'psig')) + '</span>';
+                v = '<input type="text" inputmode="decimal" id="ig_apb_v_' + i + '" value="' + _esc(_inVal(typeof val === 'number' ? val : null, cat)) + '" aria-label="Step ' + (i + 1) + ', value"> <span class="wp-u">' + _esc(_lab(cat, k === 'heat' ? '°F' : 'psig')) + '</span>';
             }
-            return '<tr><td class="num">' + (i + 1) + '</td><td>' + _sel('ig_apb_k_' + i, KINDS, k, 'Chain step ' + (i + 1) + ' kind') + '</td><td>' + v + '</td>' +
+            return '<tr><td class="num">' + (i + 1) + '</td><td>' + _sel('ig_apb_k_' + i, KINDS, k, 'Step ' + (i + 1) + ', kind') + '</td><td>' + v + '</td>' +
                 '<td><button type="button" class="btn btn-secondary" data-act="apb-del" data-i="' + i + '" aria-label="Remove chain step ' + (i + 1) + '">&#10005;</button></td></tr>';
         }).join('');
         return '<div class="wp-tw"><table class="dtable" id="ig_apb_chain" data-no-stack><thead><tr><th>#</th><th>Step</th><th>Value</th><th></th></tr></thead><tbody>' +

@@ -109,7 +109,7 @@
         if (!S.length) return '<tr><td colspan="' + (COLS.length + 2) + '">No steps yet: <b>Default steps</b> adds a set and a pressure-test step; <b>Take from, Test Data Sheet</b> copies the last reading of each period.</td></tr>';
         return S.map(function (s, i) {
             var cells = COLS.map(function (c) {
-                var id = 'ig_tsf_s' + i + '_' + c[0], aria = ' aria-label="' + _esc('Step ' + (i + 1) + ' ' + c[1]) + '" data-tsf-i="' + i + '" data-tsf-f="' + c[0] + '"';
+                var id = 'ig_tsf_s' + i + '_' + c[0], aria = ' aria-label="' + _esc('Step ' + (i + 1) + ', ' + c[1]) + '" data-tsf-i="' + i + '" data-tsf-f="' + c[0] + '"';
                 if (c[0] === 'kind') return '<td><select id="' + id + '"' + aria + '>' + KINDS.map(function (k) { return '<option value="' + k + '"' + (s.kind === k ? ' selected' : '') + '>' + _esc(KIND_LABEL[k]) + '</option>'; }).join('') + '</select></td>';
                 if (c[0] === 'id') return '<td><input id="' + id + '" type="text" maxlength="24" value="' + _esc(s.id == null ? '' : s.id) + '"' + aria + '></td>';
                 if (c[0] === 'q' && s.q && typeof s.q === 'object') return '<td><input id="' + id + '" type="text" value="' + _esc(_qText(s.q)) + '" title="rates from the Test Data Sheet (type a number to replace them)"' + aria + '></td>';
@@ -119,20 +119,24 @@
             return '<tr>' + cells + '<td>' + _esc(s.source || 'user') + '</td><td><button type="button" class="btn btn-secondary" data-act="tsf-del" data-tsf-i="' + i + '" aria-label="Remove step ' + (i + 1) + '">✕</button></td></tr>';
         }).join('');
     }
+    // the steps to choose from for the annulus temperatures; written again when a step is added, renamed or removed (6.6)
+    function _annOpts(S, a) {
+        return (S.length ? S : [{ id: 'static', kind: 'set' }]).map(function (s) {
+            var v = String(s.id == null ? '' : s.id); return '<option value="' + _esc(v) + '"' + (state.annStep === v || (state.annStep === null && a.stepId === v) ? ' selected' : '') + '>' + _esc(v + ' — ' + (KIND_LABEL[s.kind] || s.kind)) + '</option>';
+        }).join('');
+    }
     function tabHtml(n) {
         if (n !== 4) return null;
         var M = _model(), a = _annT(M), S = _steps(M);
         var head = COLS.map(function (c) { return '<th>' + _esc(c[1]) + (c[3] ? ' (' + _esc(_lab(c[2], c[3])) + ')' : '') + '</th>'; }).join('') + '<th>Source</th><th></th>';
-        var sel = '<select id="ig_tsf_annstep" aria-label="Step for the annulus temperatures">' + (S.length ? S : [{ id: 'static', kind: 'set' }]).map(function (s) {
-            var v = String(s.id == null ? '' : s.id); return '<option value="' + _esc(v) + '"' + (state.annStep === v || (state.annStep === null && a.stepId === v) ? ' selected' : '') + '>' + _esc(v + ' — ' + (KIND_LABEL[s.kind] || s.kind)) + '</option>';
-        }).join('') + '</select>';
+        var sel = '<select id="ig_tsf_annstep" aria-label="Step for the annulus temperatures">' + _annOpts(S, a) + '</select>';
         var kin = ANNK.map(function (k) {
             return '<div class="fg-item"><label for="ig_tsf_' + k[0] + '">' + _esc(k[1]) + ' (' + _esc(_lab('thermalConductivity', 'Btu/hr·ft·°F')) + ')</label><input id="ig_tsf_' + k[0] + '" type="number" step="any" inputmode="decimal" value="' + _esc(_inVal(_annVal(a, k[0]), 'thermalConductivity')) + '"></div>';
         }).join('');
         return '<div class="card" id="ig_tsf_steps_card" data-no-persist><div class="card-title" title="Every step counts from the set step (packer set). Pressures at surface; packer type, seal bore and slack-off stand on Well &amp; pipe.">Test string — operating steps</div>' +
             '<div class="wp-tw"><table class="dtable" id="ig_tsf_steps" data-no-stack><thead><tr>' + head + '</tr></thead><tbody>' + _stepRows(M) + '</tbody></table></div>' +
             '<div class="btn-row"><button type="button" class="btn btn-secondary" data-act="tsf-add">Add step</button> <button type="button" class="btn btn-secondary" data-act="tsf-defaults">Default steps</button></div></div>' +
-            '<section class="wts-fold" data-help="conductivity" data-ig-fold="annt"><button type="button" class="wts-fold-b"><span class="wts-fold-t">Conductivities of the completion</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' +
+            '<section class="wts-fold" data-ig-fold="annt"><button type="button" class="wts-fold-b"><span class="wts-fold-t">Conductivities of the completion</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' +
             '<div class="card" id="ig_tsf_annt_card" data-no-persist><div class="card-title wts-vh">Annulus temperatures — completion conductivities</div>' +
             '<div class="fg wts-line ig-cond">' + kin + '<div class="fg-item ig-long"><label for="ig_tsf_conv">Annulus convection</label><select id="ig_tsf_conv"><option value="0"' + (a.convection ? '' : ' selected') + '>Conduction only (assumption)</option><option value="1"' + (a.convection ? ' selected' : '') + '>Convection (not modelled — warning)</option></select></div>' +
             '<div class="fg-item ig-long"><label for="ig_tsf_annstep">Step</label>' + sel + '</div></div>' +
@@ -222,6 +226,7 @@
                 else e.value = _inVal(s[c[0]], c[2]);
             });
         });
+        var se = _byId('ig_tsf_annstep'), so = _annOpts(S, a); if (se && se !== ae && se.__opts !== so) { se.__opts = so; se.innerHTML = so; var on = state.at && state.at.step; if (on != null && !/ selected>/.test(so)) se.value = String(on); }
         ANNK.forEach(function (k) { var e = _byId('ig_tsf_' + k[0]); if (e && e !== ae) e.value = _inVal(_annVal(a, k[0]), 'thermalConductivity'); });
         var hb = null;
         try { hb = ctx && typeof ctx.box === 'function' ? ctx.box('tsf') : null; } catch (e) { hb = null; }

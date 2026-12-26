@@ -4,7 +4,7 @@
 var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
-G.WTS_helpContent.factories.push({ group: 'utilities', routes: ['gascalc', 'fluid', 'gaspvt', 'chem', 'scale', 'gensz', 'cablesz', 'vdrop', 'elec', 'analogsig'], build: function () {
+G.WTS_helpContent.factories.push({ group: 'utilities', routes: ['gascalc', 'fluid', 'gaspvt', 'scale', 'gensz', 'cablesz', 'vdrop', 'elec', 'analogsig'], build: function () {
 var FU = ' in **Fluids & Utilities**.', AT = 'Absolute temperature, not °F.', EL = ['gensz', 'cablesz', 'vdrop', 'elec'];
 function I(l, id, t) { var o = { label: l }; if (id) o.id = id; if (t) o.text = t; return o; }
 function O(l, t) { return { label: l, text: t }; }
@@ -77,21 +77,6 @@ check: { kind: 'compute', fn: 'WTS_gaspvt_compute', tol: 0.001, input: { sg: 0.7
 pitfalls: ['For a rich or wet gas use a lab Z.'],
 refs: [{ std: 'DAK (1975); Hall–Yarborough (1973); Wichert–Aziz (1972)', note: 'Z' }, { std: 'AGA Report No. 3', note: 'Fpv' }], related: ['gascalc', 'aga3', 'hydrate'],
 shots: S('Gas PVT inputs and results', ['#gp_sg'], ['#gp_root .card:nth-child(2)', 'Separator card and Calculate', ['#gp_psep', '#gp_calc']]) }),
-chem: G0('chem', 'f3bb581d', ['dosage', 'ppm', 'chloride'], {
-purpose: 'Chemical injection rates in cc/min from flow and ppm dosage, and chlorides by silver-nitrate titration.',
-what: ['Rate = flow × ppm × 0.0001104. For injection points and pumps use [[cheminj]].'],
-when: ['Setting antifoam or demulsifier pump rates.', 'Checking water salinity.'],
-steps: [{ t: sel('Chemical & Dosage'), shot: 'view' },
-{ t: 'Enter the **Flow Rate** ①. Type a **Product** and **Dosage**, then select **+ Add**; ✕ removes a row.' },
-{ t: 'Select **Calculate All** to refresh the rates.' },
-{ t: 'For chlorides, enter A, B, N and D and select **Calculate**.' }],
-inputs: L('ch_q=Flow Rate;ch_prod=Product|Name only.;ch_ppm=Dosage|ppm by volume.;cl_a=A: Silver Nitrate Used|ml, at least B.;cl_b=B: Blank Titration;cl_n=N: AgNO₃ Strength|Normality.;cl_d=D: Sample Volume'),
-outputs: [O('Rate (cc/min)', 'Per row.'), O('Chloride Results', 'Chlorides, NaCl, rough brine gradient.')],
-example: { title: 'Defaults', setup: ['{{12000|liquidRate}}; 1, 10, 30 ppm; 29.3 ml of 0.1 N on 1 ml.'], result: ['1.32, 13.25, 39.75 cc/min; 103,868.5 ppm.'],
-check: P('calcChloride', {}, ['Antifoam11.32', 'Chlorides (ppm Cl⁻)103,868.5']) },
-pitfalls: ['Dosage is ppm by volume, not by weight.'],
-refs: [{ std: 'Standard Methods 4500-Cl⁻ B', note: 'chloride' }], related: ['cheminj', 'scale'],
-shots: S('Chemical & Dosage', ['#ch_q']) }),
 scale: G0('scale', '5eb500eb', ['water analysis', 'saturation index', 'calcite', 'barite'], {
 purpose: 'Screens a water analysis for scale: charge balance, carbonate indices and saturation indices for five minerals.',
 what: ['Charge balance, Langelier and Stiff–Davis indices, and Oddo–Tomson saturation indices (SI) at your conditions and against temperature.'],

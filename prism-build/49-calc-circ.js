@@ -163,7 +163,7 @@
                 '<button type="button" id="circ_calc" tabindex="-1">Calculate</button><button type="button" id="circ_scalc" tabindex="-1">Calculate</button><button type="button" id="circ_take" tabindex="-1">Take the strings and survey from Nodal Analysis</button><button type="button" id="circ_take_schem" tabindex="-1">Take the strings from the schematic</button></div>' +
             '<div id="circ_body"><div class="wts-io">' +
             '<div class="wts-in" id="circ_in">' +
-              '<div class="card" data-help="drive"><label class="circ-on rp-skip" for="circ_on"><input type="checkbox" id="circ_on"> <span>Include in the report</span> <i>provisional, engineering screening</i></label>' +
+              '<div class="card"><label class="circ-on rp-skip" for="circ_on"><input type="checkbox" id="circ_on"> <span>Include in the report</span> <i>provisional, engineering screening</i></label>' +
                 '<div class="fg wts-line circ-two">' +
                   '<div data-circ-t="1" class="circ-w">' + _sel('circ_mode', 'Direction', [{ v: 'forward', t: 'Forward (down the string, up the annulus)' }, { v: 'reverse', t: 'Reverse (down the annulus, up the string)' }], 'forward') + '</div>' +
                   '<div data-circ-t="2" class="circ-w" style="display:none">' + _sel('circ_end', 'String end', [{ v: 'closed', t: 'Closed end' }, { v: 'open', t: 'Open end (inner flow ignored, ASSUMED)' }], 'closed') + '</div>' +
@@ -176,7 +176,7 @@
                   '<div class="fg-item" id="circ_yp_box" style="display:none"><label for="circ_yp" data-short="Yield point, dial">Yield point YP (dial units)</label><input type="number" id="circ_yp" value="12" step="any" min="0"></div>' +
                   _fg('circ_back', 'Back pressure at the outlet (psi)', '0', ' min="0"').replace('<label for="circ_back">', '<label for="circ_back" data-short="Back pressure">') +
                 '</div></div>' +
-              '<div class="card" id="circ_geom" data-help="strings">' +
+              '<div class="card" id="circ_geom">' +
                 '<div class="circ-tbl">' + head('s') + s + add('s', 'Add string section') + '</div>' +
                 '<div class="circ-tbl">' + head('h') + h + add('h', 'Add hole section') + '</div>' +
                 '<div class="fg wts-line circ-two circ-tvd"><div class="circ-w">' +
@@ -190,7 +190,7 @@
                 '<div id="circ_msg" class="rp-skip"></div>' +
                 '<div class="rp-skip" style="display:none"><input type="text" id="circ_inner" value="" aria-hidden="true" tabindex="-1"><input type="text" id="circ_schem" value="" aria-hidden="true" tabindex="-1"></div>' +
               '</div>' +
-              '<div class="card" data-help="limits"><div class="fg wts-line circ-two">' +
+              '<div class="card"><div class="fg wts-line circ-two">' +
                 '<div id="circ_t1" data-circ-t="1" class="circ-g">' +
                   _fg('circ_surf', 'Surface-line Δp (psi)', '0', ' min="0"') +
                   _fg('circ_tools', 'Tool Δp (psi)', '0', ' min="0"') +
@@ -881,7 +881,7 @@
         var root = _byId('circ_root'), K = G.WTS_pageKit; if (!root || !K) return null; root.remove();
         var F = K.mount('bottomsup', body, {
             live: live, width: '380px', start: 'quick', now: 'Bottoms Up Time',
-            tabs: [{ id: 'quick', label: 'Quick time' }, { id: 'circ', label: 'Circulate' }, { id: 'trip', label: 'Trip', help: 'circ' }],
+            tabs: [{ id: 'quick', label: 'Quick time' }, { id: 'circ', label: 'Circulate' }, { id: 'trip', label: 'Trip' }],
             left: [{ tab: 'quick', ids: ['bu_q', 'bu_vol'] }], right: { quick: ['Results'] }, echo: ['Flow Rate'], fold: [['What this time tells', 'Notes']],
             rules: { bu_q: ['Flow rate', 0, Infinity, 'BPD', { above: true }], bu_vol: ['Tubing volume', 0, Infinity, 'bbl', { above: true }] },
             answers: _sum, onTab: function (id) { if (id === 'quick') return; _tab(id === 'trip' ? 2 : 1); if (!_byId('circ_root')) return; if (!_done('circ_res')) G.calcCirc(); if (id === 'trip' && !_done('circ_sres')) G.calcCircSurge(); _chart(); },
@@ -890,7 +890,7 @@
                 { label: 'Copy the section table', why: _done('circ_res') && _byId('circ_res').querySelector('table') ? null : 'No circulation worked out yet', run: function () { K.copyTable(_byId('circ_res').querySelector('table'), 'The section table is on the clipboard'); } }]; } }
         });
         if (!F) { body.appendChild(root); return null; }
-        var st = document.createElement('style'); st.textContent = CSS; F.root.appendChild(st); F.root.appendChild(root); root.setAttribute('data-wts-pane', 'circ trip'); root.setAttribute('data-help', 'circ');
+        var st = document.createElement('style'); st.textContent = CSS; F.root.appendChild(st); F.root.appendChild(root); root.setAttribute('data-wts-pane', 'circ trip');      // the open tab names the help topic
         var od = G.WTS_rpOrder && G.WTS_rpOrder.bottomsup; if (od) od.push({ title: 'Circulation hydraulics Open', ids: IDS });
         FRAME = F; F.panes.refresh(); _keys(root); if (G.WTS_perfkit && G.WTS_perfkit.live) G.WTS_perfkit.live(root, function () { _chart(); });
         // the note card has no field: it belongs to Quick time

@@ -37,7 +37,6 @@
   };
   // Parts found by what the last press was in: [selector, part, 'open' = it only has to be on the screen].
   var WHERE = {
-    bottomsup: [['#circ_root', 'circ']],
     modbus: [['#mbc_tpl', 'template'], ['#mbc_guide', 'setup']],
     welldyn: [['#wd_tab_lift', 'lift'], ['#wd_liftcard', 'lift']]
   };

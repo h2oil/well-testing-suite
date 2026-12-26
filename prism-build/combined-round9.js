@@ -33,12 +33,15 @@
 //   • 48-calc-help-t-buildup
 //   • 48-calc-help-t-gasdeliv
 //   • 48-calc-help-t-gaslift
+//   • 48-calc-help-t-integrity
 //   • 48-calc-help-t-metering
 //   • 48-calc-help-t-oilipr
 //   • 48-calc-help-t-prism
 //   • 48-calc-help-t-process
 //   • 48-calc-help-t-schematic
 //   • 48-calc-help-t-start
+//   • 48-calc-help-t-wellfluids
+//   • 48-calc-help-t-wellkill
 //   • 48-calc-help-t-wells
 //   • 48-calc-help-t-wts
 //   • 48-calc-help-utilities
@@ -13185,7 +13188,7 @@ return { guides: { wellperf: wellperf, welldyn: welldyn } };
 var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
-G.WTS_helpContent.factories.push({ group: 'safety', routes: ['esdhi', 'esdlo', 'hydrate', 'cheminj', 'liquidline', 'pipelife', 'h2sroe', 'wellkill', 'complfluids'], build: function () {
+G.WTS_helpContent.factories.push({ group: 'safety', routes: ['esdhi', 'esdlo', 'hydrate', 'cheminj', 'liquidline', 'pipelife', 'h2sroe'], build: function () {
 var K = { p: 'pressureG', P: 'pressure', t: 'temperature', D: 'tempDelta', V: 'volumeFt3', G: 'gasRate', Q: 'liquidRate', s: 'sg', '%': 'percent', L: 'length',
 l: 'lengthSmall', d: 'densityLiquid', v: 'volume', n: 'count', W: 'windSpeed', S: 'sandLoading', C: 'concentration', y: 'volPerMass', b: 'volumeSmall', m: 'mass',
 h: 'chemRateHr', k: 'volPerStroke', u: 'lbPerBbl', c: 'viscosity' }, PX = '';
@@ -13401,72 +13404,6 @@ pitfalls: ['Local rules and dispersion studies come first.'],
 refs: [{ std: '16 TAC §3.36 (Texas Statewide Rule 36)', note: 'radius of exposure' }, { std: 'API RP 55', note: 'H2S operations' }],
 related: ['dispersion', 'flareghg', 'cheminj'],
 shots: [Sh('view', 'both', 'H2S Exposure & Scavenger cards', '', ['#hs_q~1']), Sh('res', 'desktop', 'Radius of exposure', RES, ['#hs_roe_res .rbox~2'], { target: '#hs_roe_res' })]
-}),
-wellkill: Gd('wellkill', '4dac2cfe', 'wk_', {
-keywords: ['bullhead', 'brine', 'tapered tubing', 'schematic'],
-notDocumented: ['calc~' + ST + '4', 'gcalc~step 6', '^wk_(ptvd|bmd|pbtd)$~depths for the volumes, set like the packer and top perforation', '^wk_g(len|mix|hl|rho|sg|t|z)$~column make-up', '^wk_(dk_\\w+|rh_fluid)$~Dynamic Kill card (the steps); the project fluid', '^wk_(path|take\\w*|src_clear|again|clear)$~the take from the schematic (the step) and its record'],
-purpose: 'Kill-weight fluid, bullhead volume and strokes, surface pressure limits, U-tube check, brines, and column pressures.',
-what: ['Kill weight, bullhead volume and surface limits against fracture; and a column pressure.'],
-when: ['A bullhead kill.', 'A column pressure.'],
-steps: [{ t: 'Select **Well Kill & Bullhead**' + TS, shot: 'view' }, 'In **Well & Kill Fluid** ①, enter the reservoir pressure, depth, **Overbalance** and fracture gradient.',
-'In **Completion & Pumping**, choose the **Tubing**, then the depths and pump data.',
-'Or press **Take from the schematic**: [[schematic]] gives every tubing size, tailpipe, casing sizes, packer, perforations, PBTD and survey. It asks what the drawing leaves open. Pressures, densities, pump and casing shoe stay yours: check them.',
-'While these sections are in use, the two size lists are not used. A depth typed over a taken one is refused: take them again, or clear them. A value that is still the example of the page is named.', { t: CALC + 'and read **Kill Fluid** and **Surface Pressure Limits**.', shot: 'res' },
-'Pump to the **Static Pumping Schedule**.', 'For a column, use **Liquid / Mixed Gradient**.',
-'[[glossary#dynkill|Dynamic kill]] of an open flow: open **Dynamic Kill**: kill density, or the rate of a lighter fluid; pump and fracture checks. **Take the Well Performance worst case** pulls the path from [[wellperf]]. Provisional.',
-'That path is kept only while the page is open: take it again when you come back, or use the manual conduit. With several tubing sizes, type the diameters and depths on this card. Lists: put spaces or ; between the numbers.'],
-inputs: ['Reservoir pressure at top perforation~pres~P~5400', 'Top perforation TVD~tvd~L~10000', 'Overbalance~ob~P~200', 'Kill fluid density to use, blank = calculated~kwo~d',
-'Fracture gradient at top perforation, EMW~fg~d~15', 'Well fluid density before the kill, EMW~wf~d~1.9', 'Annulus / packer fluid density~ann~d~8.6',
-'Casing shoe TVD, optional~stvd~L~~With its gradient, the shoe limit is checked too.', 'Fracture gradient at shoe, EMW~sfg~d', 'Tubing~tub~~“2-7/8" 6.50 lb/ft”',
-'Casing / liner below packer~cas~~“7" 29.00 lb/ft”', 'Packer MD~pmd~L~9800', 'Top perforation MD~tmd~L~10150', 'Tailpipe end (WLEG) MD below the packer, blank = none~tpmd~L~~Adds the tailpipe volume.',
-'Displace to~to~~Top perforation', 'Over-displacement~od~%~10', 'Pump output per stroke~pump~v~0.1', 'Pump speed, strokes per minute~spm~n~40',
-'Kill fluid viscosity, Newtonian~mu~c~2~Sets the friction.', 'Kill fluid rheology for friction~rheo~~Newtonian~Or a [[complfluids]] fluid (provisional).', 'Pipe roughness~rough~l~0.0018',
-'Pressure given at~gdir~~Surface, find bottomhole', 'Known pressure~gp~p~1500', 'Column TVD~gtvd~L~10000'],
-outputs: ['Bullhead Volume~Total and strokes.', 'Surface Pressure Limits~Start and end; pump pressure with friction.'],
-verdicts: ['✓~overbalance at the top~It kills the well.', '✗~below the balance density~It will not kill: use a heavier fluid.',
-'⚠~below the calculated kill~Low overbalance: use the kill weight.', '⚠~tailpipe annulus~Gas stays below the packer: circulate it out.',
-'✗~at or above the fracture~Losses: use a lighter fluid with back-pressure.', '✗~at or above the maximum~It would fracture: do not bullhead.',
-'⚠~Narrow bullhead window~Pump slowly; watch the pressure.', '✓~Bullhead window at~Room to bullhead.', '✗~reaches zero~No limit left: change the fluid or method.',
-'⚠~exceeds the static~Slow the pump near the end.', '✓~stays below the static~Within the limit.',
-'⚠~heavier than the annulus~A leak U-tubes the tubing: watch the annulus.', '⚠~Annulus fluid is heavier~A leak U-tubes the annulus: watch both.',
-'✓~balance at the packer~No U-tube.', '⚠~go on vacuum~The level drops on losses: keep the hole full.', '✓~stays full~No vacuum.',
-'⚠~is taken as closed~Check the sleeve or valve.', '⚠~grows more than the measured~Check packer and perforation depths; the page example does this.', '⚠~straight line~The front lies on straight lines: with a survey in [[schematic]], take it from there.', '⚠~climbs through its perforations~Check the kill weight and the limits at the shallowest perforation.', '⚠~is the example value~Enter the value of your well, or confirm it.',
-'✗~no longer fit~Take the sections again, or clear them.', '✗~No clear brine~Use a weighted fluid.', '✓~Clear brines that~Choose one on [[complfluids]].', '⚠~below atmospheric~The column falls: check the inputs.'],
-verdictCases: [{ wk_kwo: '10' }, { wk_kwo: '10.5' }, { wk_fg: '10.6' }, { wk_tpmd: '9950' }],
-example: { title: DEF, setup: ['{{5400|pressure}} at {{10000|length}}, overbalance {{200|pressure}}, the default tubing and casing.'],
-result: ['Kill weight {{10.77|densityLiquid|2}}, {{10.8|densityLiquid|1}} used; {{76.7|volume|1}} pumped, 767 strokes; maximum surface pressure {{6812|pressure}} at the start.'],
-check: PG({ 'wellkill.kwf': 10.769, 'wellkill.strokes': 767, 'wellkill.maspStart': 6812 }) },
-pitfalls: ['Static pressures: no gas migration.', 'An open sleeve above the packer, a plug in the way or a missing packer is refused. A plug below the perforations: the hole is taken to end there, once you confirm it.',
-'No pump pressure is worked out down the path that is flowing: nothing is pumped down it.', 'A path of Dynamic Kill saved before 6.2 does not show that it was lost: take it again.', 'A rheology fluid in turbulent flow reads lower friction than the Newtonian rule.'],
-refs: [{ std: 'API RP 59', note: 'well control' }, { std: 'API RP 13J', note: 'brines' }],
-related: ['complfluids', 'casing', 'schematic'],
-shots: [Sh('view', 'both', 'Well Kill input cards', '', ['#wk_pres~1']), Sh('res', 'desktop', 'Kill Fluid box', RES, [], { target: '#wk_res .rbox' })]
-}),
-complfluids: Gd('complfluids', '00a0555f', 'cmf_', {
-keywords: ['cement', 'slurry'],
-notDocumented: ['calc~step 3', 'bcalc~step 5', '^cmf_rh_\\w+$~Fluid Rheology card (the step)'],
-purpose: 'Neat cement slurry water, yield, sacks and volumes, and the density of a blend of two clear brines.',
-what: ['Water, yield and volume of a neat slurry from its density; the blend of two brines and the volumes for a target density.'],
-when: ['A cement plug or casing job.', 'Making a brine from two stock brines.'],
-steps: [{ t: 'Select **Cement & Brines**' + TS, shot: 'view' }, 'In **Cement Slurry** ①, enter the sizes, depths and **Open-hole excess**.',
-{ t: 'Enter the **Slurry density**, select **Calculate** and read **Slurry Design**.', shot: 'res' }, 'In **Brine Blending**, choose **Brine A** and **Brine B**.', 'Enter a **Target density**; read the cautions.',
-'Open **Fluid Rheology**: rotational-viscometer dial readings θ600 … θ3, **Fit** (Newtonian, Bingham, power law, Herschel-Bulkley; provisional), **Save as fluid**: the project list (8) for [[bottomsup]] and [[wellkill]].'],
-inputs: ['Hole diameter~dh~l~8.5', 'Casing OD~od~l~7', 'Casing ID~cid~l~6.276', 'Casing shoe depth, MD~shoe~L~10000', 'Top of cement, MD~toc~L~8000', 'Shoe track length~track~L~80',
-'Open-hole excess~ex~%~20', 'Slurry density~rho~d~15.8', 'Cement specific gravity~sgc~s~3.14', 'Sack weight~sack~m~94', 'Brine A~a~~CaBr2', 'Brine A density~ra~d~14.2',
-'Brine A volume~va~v~100', 'Brine B~b~~CaCl2', 'Brine B density~rb~d~11.6', 'Brine B volume~vb~v~100', 'Target density, optional~tgt~d~13.0', 'Final blend volume for the target~vt~v~300'],
-outputs: ['Slurry Volume & Sacks~Slurry, sacks, mix water, displacement.', 'Brine Blend~Density and target volumes.'],
-verdicts: ['✓~normal neat-slurry~Normal for neat cement.', '⚠~below about 0.35~Too little water to pump: add a dispersant or lower the density.',
-'⚠~above about 0.60~Free water can separate: raise the density or add an extender.', '✗~above the usual maximum~The brine cannot be made: choose a heavier salt.',
-'⚠~within 3 %~It crystallises easily: check the crystallisation temperature.', '⚠~Two different salts~Confirm the blend crystallisation temperature (TCT) with the supplier.',
-'⚠~Calcium brine with~Test compatibility before you mix.', '✓~No crystallisation~No flags on the blend.'],
-verdictCases: [{ cmf_rho: '13' }, { cmf_rho: '17.5' }, { cmf_ra: '15' }, { cmf_a: '5', cmf_ra: '10', cmf_rb: '9', cmf_tgt: '' }, { cmf_b: '4', cmf_rb: '10' }],
-example: { title: DEF, setup: ['{{8.5|lengthSmall}} hole, {{7|lengthSmall}} casing, cement {{15.8|densityLiquid}} from {{10000|length}} to {{8000|length}}, 20 % excess.', 'Brines: {{100|volume}} of CaBr2 at {{14.2|densityLiquid}} and {{100|volume}} of CaCl2 at {{11.6|densityLiquid}}.'],
-result: ['Yield {{1.146|volumeFt3|3}} per sack; {{57.3|volume|1}} slurry, 281 sacks. Blend {{12.9|densityLiquid|1}}.'],
-check: PG({ 'complfluids.yieldFt3': 1.1465, 'complfluids.sacks': 280.46, 'complfluids.blendPpg': 12.9 }) },
-pitfalls: ['Neat cement only: use the laboratory yield with additives.'],
-refs: [{ std: 'API RP 10B-2', note: 'slurry yield' }, { std: 'API RP 13J', note: 'brines' }],
-related: ['wellkill', 'casing'],
-shots: [Sh('view', 'both', 'Cement and brine cards', '', ['#cmf_dh~1']), Sh('res', 'desktop', 'Slurry Design box', RES, [], { target: '#cmf_cres .rbox' })]
 })
 } };
 } });
@@ -13882,20 +13819,20 @@ S('welldyn', 'Scenario Gas-lift unloading, ▶; the Lift chart shows the casing 
 S('welldyn', 'Results, Checks gives the distance from the nodal point; it closes as deeper valves take over (run longer). Save a case or replay file.')] },
 { id: 'integ', title: 'Check the casing and tubing for a test', purpose: 'Burst, collapse and triaxial checks for the test pressures.', steps: [
 S('wellperf', 'Describe the well in step ③: survey, tubing, casing.', 'strings'),
-S('integrity', 'Grades and packer on ①, cases and pressures on ②; read the Integrity summary.', 'governing check')] },
+S('integrity', 'Grades and packer on Well & pipe, cases and pressures on Load cases; read Summary.', 'governing check')] },
 { id: 'apb', title: 'Space out the seals and check annulus pressure', purpose: 'Tubing movement and trapped-annulus pressure over the test steps.', steps: [
 S('testlog', 'Log the periods of the test.', 'periods'),
-S('integrity', 'Steps from the Test Data Sheet on ②: seal length on ④; heating steps on ⑤: annulus pressure against MAASP.')] },
+S('integrity', 'Take from ▾, Test Data Sheet: seal length on Test string. Heating steps on Annulus pressure, against MAASP.')] },
 { id: 'dkill', title: 'Find a kill rate for an open flow', purpose: 'Worst-case rate, then the kill density or pump rate.', steps: [
 S('wellperf', 'Run worst-case discharge in step ⑤.', 'rate per path'),
-S('wellkill', 'Open Dynamic Kill, Take the Well Performance worst case, Calculate.', 'kill density, kill rate')] },
+S('wellkill', 'Tab Dynamic kill: Take from ▾, Nodal Analysis; then density or rate.', 'kill density, kill rate')] },
 { id: 'bullhead', title: 'Bullhead a well with a tapered tubing', purpose: 'Volumes by section from the drawing.', steps: [
 S('schematic', 'Draw or paste the casing and the tubing; add packer, perforations, PBTD and survey.', 'sections'),
-S('wellkill', 'Take from the schematic; answer what it asks. Enter pressures, densities and pump data.', 'volume, strokes, pressure limits')] },
+S('wellkill', 'Take from ▾, Well Schematic; answer what it asks. Enter pressures, densities and pump data.', 'volume, strokes, pressure limits')] },
 { id: 'wplan', title: 'Plan a deviated well', purpose: 'Design the path to a target and use it as the survey.', steps: [
 S('wellperf', 'In ③ open Well path plan, Build-hold: kick-off, build rate, target; check the doglegs.', 'planned path'),
 S('wellperf', 'Use the plan as the survey; the solve and Well Dynamics follow.', 'survey'),
-S('integrity', 'Read the load cases: the doglegs add bending.', 'bending stress')] },
+S('integrity', 'Read Load cases: the doglegs add bending.', 'bending stress')] },
 { id: 'drawwell', title: 'Draw a well and issue the drawing', purpose: 'A schematic to depth from a few typed lines.', steps: [
 S('clientinfo', 'Well, field, client and rig for the title block.'),
 S('schematic', 'Type the casing, tubing and tools with their depths, for example “packer at 2500 m”. Enter twice: preview, then change ([[schematic#typing|typing]]).', 'depths, sizes'),
@@ -14245,6 +14182,105 @@ problems: ['The list Send to shows the valves in grey~The well there is deviated
 })();
 
 // ─── END 48-calc-help-t-gaslift ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-help-t-integrity ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// Help topics (docs/UI-PLAN.md 6.1, 6.3): Integrity, one topic per tab. Rows: topicOf() in 49-calc-help.js. The tabs name them with data-help. The worked examples use the oil well of
+// Nodal Analysis (Examples), because this page has no well of its own; tests/_help66-t2.js does them on the page.
+(function () {
+'use strict';
+var G = (typeof window !== 'undefined') ? window : globalThis;
+G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
+G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
+G.WTS_helpContent.factories.push({ group: 't-integrity', routes: ['integrity'], build: function () {
+function ex(name, title, setup, result) { return { title: title, noLoad: true, setup: setup, result: result, check: { kind: 'flow', name: name } }; }
+var OIL = 'Open [[wellperf]] and load Oil well under Examples ▾. Come back and take L80 for both strings.', RATE = 'Rated against collapse at {{11170|pressure}} for the tubing and {{5410|pressure}} for the casing, packer at {{7900|length}}, seal bore {{3.25|lengthSmall|2}}.';
+return { guides: { integrity: { route: 'integrity', reviewed: 'v6.6', reviewedSrc: 'b9a14a65', units: 'dual',
+keywords: ['burst', 'collapse', 'triaxial', 'von Mises', 'packer force', 'tubing movement', 'APB', 'MAASP', 'coiled tubing', 'stretch', 'free point', 'safety factor', 'design factor', 'grade', 'Barlow'],
+purpose: 'Screening of casing and test string: ratings, load cases, limit plot, packer forces, annulus pressure and a coiled tubing check.',
+notDocumented: [{ pattern: '^ig_r_[1-9]\\d*_', why: 'the other lines of the table of strings, explained at String 1' }, { pattern: '^ig_tsf_s[1-9]\\d*_', why: 'the other lines of the table of steps, explained at the first one' }, { pattern: '^ig_apb_\\w+_[BC]$', why: 'the columns of annulus B and C, explained at A' }, { pattern: '^ig_apb_[kv]_[1-9]$', why: 'the other lines of the chain, explained at the first one' }, { pattern: '^ig_ct_s[1-9]_', why: 'the other sections of the string, explained at the first one' }, { pattern: '^ig_tab_', why: 'the tabs' }, { pattern: '^wts_t_', why: 'the tabs' }],
+boldExempt: ['Enter', 'Examples ▾', 'U values', 'Every point as CSV'],
+noRefs: 'Barlow, Lamé, von Mises, Lubinski 1962, Hammerlindl 1977, Halal and Mitchell 1994: own arithmetic, provisional.', related: ['wellperf', 'casing', 'testlog', 'schematic'],
+topics: [
+{ id: 'pipe', title: 'Well and pipe', alias: ['integrity', 'page', 'packer', 'fluids'], keywords: ['grade', 'yield', 'rating', 'packer', 'seal bore'],
+quick: ['Describe the well on [[wellperf]]: survey, strings, perforations. Or press **Take from ▾**, **Casing & Tubing** for two sizes.', 'Give each string its **Grade** in the table.', 'Type the **Collapse** rating of each string from the certificate. The page never works it out.', 'Fill in packer depth, **Seal bore** and **Packer type**, with the [[glossary#slackoff|slack-off]] of a landed one.', 'Check **Packer fluid** and **Mud behind the casing**.', 'Read **Pipe ratings** at the right, then go on to the load cases.'],
+inputs: ['Grade~ig_r_0_grade~~none~From the [[glossary#tally|tally]] or the certificate. The number is the least yield in thousands: L80 has {{80000|pressure}}.', 'Burst rating~ig_r_0_burst~~blank~Blank: Barlow with 87.5 % of the wall. Type the value of the certificate when it is lower, or for worn pipe.', 'Collapse rating~ig_r_0_coll~~blank~From the certificate or the pipe table of the maker. Blank keeps every collapse check open.', 'Tension rating~ig_r_0_ten~~blank~Blank: yield × steel area of the pipe body. A weak coupling holds less: type its strength.',
+'Packer depth MD~ig_pk_md~~blank~Blank: the packer of the gas-lift data, or else the end of the tubing. It splits the casing into a part above and one below.', 'Seal bore~ig_pk_bore~~blank~Polished bore, from the packer sheet. A large one moves the tubing far more. Blank: the tubing OD is taken.', 'Packer type~ig_pk_type~~Free (seals free to move)~Free: the seals slide. Anchored: nothing moves, and the packer takes the force. Landed: the tubing sits on a shoulder and can only go up.',
+'Slack-off~ig_pk_so~~blank~Weight set down on a landed packer. The other types do not use it.', 'Seal margin~ig_pk_margin~~{{2|length}}~Added to the seal length. The value is assumed.',
+'Packer fluid~ig_fl_pk~D~8.6~Fluid in the annulus over the packer. It loads the casing from inside and the tubing from outside.', 'Mud behind the casing~ig_fl_mud~D~9~When the casing was run. A heavier one brings collapse nearer.', 'Burst back-up~ig_fl_backup~~Fluid gradient~What helps from outside against burst: a column of fluid, or the pore pressure.', 'Back-up gradient~ig_fl_bk~~{{0.465|pressureGradient|3}}~Of that column. A low value is the safe side for burst.',
+'Gas gradient~ig_fl_gas~~{{0.1|pressureGradient}}~For the tubing full of gas, from the shut-in pressure down.', 'Oil gradient~ig_fl_oil~~{{0.35|pressureGradient}}~For the tubing full of oil.'],
+outputs: ['Pipe ratings~One line per string. The word behind each value says where it comes from.', 'Axial at the top~Weight the top joint carries as landed, with its safety factor. The effective force is for information.', 'Packer~Depth in use, and its source.', '[[glossary#sithp|SITHP]]~Shut-in wellhead pressure in use, for gas and for oil, and its source.'],
+verdicts: ['⚠~collapse rating needed~Type the rating of the certificate in the table. Until then the check is open, never passed.', '✗~not written~The entry did not reach the well model. Read the line, then try again.', '⚠~grade needed~Choose the grade of this string.'],
+method: ['Burst = 0.875 × 2 × yield × wall ÷ OD.', 'Weight, buoyancy and pressure on each change of size give the axial force.'],
+limits: ['Provisional, and a screening: not a design certification.', 'Only the tubing and the production casing are loaded. Outer casings are rated.', 'Wear, corrosion, wellhead and connections are not known to the page.'],
+example: ex('pipe', 'Ratings of the oil well', [OIL], ['Tubing {{10567|pressure}} burst, casing {{7240|pressure}}.', 'With K55 in place of L80 the casing has {{4978|pressure}}.']),
+problems: ['The page says that a depth is needed~The well on [[wellperf]] has no perforations or no strings yet. **Edit strings in Nodal Analysis** opens it.', 'A string is missing in the table~Add it on [[wellperf]]: this page has no list of its own.', 'My values are gone on another well~They belong to the well that is open. Look at the name in the header.'], related: ['wellperf', 'casing', 'schematic'] },
+{ id: 'loads', title: 'Load cases', alias: ['factors'], keywords: ['burst', 'collapse', 'tension', 'safety factor', 'evacuation', 'test pressure'],
+quick: ['Tick the cases that can happen in your job.', 'Type **Annulus test pressure** and **Injection P, surface**. Without them these two cases are left out.', 'Type the shut-in pressure under **SITHP, if known**, or let the page solve it.', 'Check the **Design factors (assumed, editable)** against your own rules.', 'Read one line per case at the right: what governs, at which depth, and the safety factor.', '**Every depth** shows pressures and forces along the string.'],
+inputs: ['Tubing leak~ig_use_tleak~~on~Shut-in pressure enters the annulus at surface, on top of the packer fluid. It loads the casing.', 'Annulus pressure test~ig_use_test~~on~The test pressure on top of the packer fluid.', 'Gas to surface~ig_use_gts~~on~Tubing full of gas and shut in.', 'Injection~ig_use_inj~~on~Injection pressure in the tubing, and on the casing under the packer.', 'Shut-in on oil~ig_use_shut~~on~Tubing full of oil and shut in.', 'Full evacuation~ig_use_evac~~on~Casing empty, mud outside: collapse.', 'Tubing evacuated~ig_use_tubEvac~~on~Tubing empty, packer fluid outside.',
+'Annulus test pressure~ig_ld_ptest~~blank~Gauge pressure at the casing head. In the example {{5000|pressureG}} passes and {{6600|pressureG}} does not.', 'Injection P, surface~ig_ld_pinj~~blank~Highest pressure of a stimulation or a kill. {{8000|pressureG}} in place of {{5000|pressureG}} takes the casing under the packer below its factor.', 'SITHP, if known~ig_ld_sithp~~blank~Measured or expected. Blank: solved from the well model, or reservoir pressure less a column.',
+'Evacuated to MD~ig_ld_evac~~blank~Depth down to which the casing is empty. Blank: all of it, the worst case.', 'Top of cement MD~ig_ld_toc~~blank~One more depth where everything is checked.', 'SITHP from test~ig_ld_sisrc~~No~A shut-in period of [[testlog]]. A value typed above goes before it.',
+'Burst~ig_df_burst~~1.1~Rating over load that you ask for. All four are assumed: use those of your own rules.', 'Collapse~ig_df_collapse~~1~An emptied field takes its default back.', 'Tension~ig_df_tension~~1.3~Against the yield of the pipe body.', 'Triaxial~ig_df_triaxial~~1.25~For all stresses together.'],
+outputs: ['Governing~The check with the least room of each case, with its depth.', 'SF, DF~Safety factor and the design factor it has to reach.', 'Burst SF, Triaxial SF~On top: the lowest of all cases against its factor.', 'Every depth~Both pressures, axial force, stress and all factors. For the top, the governing depth and the bottom.'],
+verdicts: ['✓~vs DF~This case has room.', '✗~vs DF~Too much load. Lower the pressure, change the pipe, or fill the space behind it.', '⚠~rating needed~A grade or a collapse rating is missing on Well & pipe.'],
+method: ['Each case has a pressure inside and outside at every depth. Burst and collapse use their difference.', 'Triaxial: hoop, radial and axial stress with the bending of the dogleg, as von Mises stress at the inner wall.'],
+limits: ['Forces as landed. What heat and pressure add later stands on Test string.', 'Collapse is not lowered by tension: ask for a rating that allows for it.'],
+example: ex('loads', 'Stimulation of the oil well', [OIL, RATE, 'Annulus test {{2500|pressureG}}, injection {{5000|pressureG}}.'], ['The injection case governs: triaxial 1.69 against 1.25, in the casing at {{8100|length}}.', 'Full evacuation passes in collapse with 1.43 against 1.']),
+problems: ['A case is missing~Its tick is off, or its pressure is not typed. The summary names the reason.', 'The factor is n/a~A rating is missing.', 'The shut-in pressure looks wrong~Its source stands on Well & pipe. Type your own value.'], related: ['testlog', 'wellperf'] },
+{ id: 'plot', title: 'Limit plot', keywords: ['envelope', 'ellipse', 'von Mises', 'triaxial'],
+quick: ['Pick the **String** at the left.', 'Read the closed line: the steel holds everything inside it, at your triaxial factor.', 'Each point is one depth of one load case. Green lies inside, red outside.', 'Read **Highest utilisation** for how near the worst point comes.', 'Find the depth under the sketch of the well: the numbers belong to the list.'],
+inputs: ['String~ig_plotStr~~the production casing~Tubing or casing. Each has its own envelope.'],
+outputs: ['Closed line~The von Mises limit: yield over the triaxial design factor.', 'Box~Limits of burst, collapse and tension one by one. Its collapse side needs the rating.', 'Dashed line~Reduced yield, for information.', 'Highest utilisation~Stress over limit: 1 lies on the line.', 'Sketch of the well~Governing depth of each case, numbered, with the list below.'],
+verdicts: ['✓~lies inside~Every case holds for this string.', '✗~lies outside~The point shows which way: up is burst, down is collapse, right is tension.', '⚠~collapse side~Type the collapse rating on Well & pipe.'],
+method: ['Across: axial stress, tension to the right. Up: pressure difference, inside over outside.'], limits: ['A point inside the closed line can still lie outside the box. Then the load cases show it.'],
+example: ex('plot', 'How near is the casing?', [OIL, RATE, 'Annulus test {{2500|pressureG}}, injection {{5000|pressureG}}.'], ['Casing: 0.739 at {{8100|length}}.', 'Tubing: 0.524 at {{7900|length}}.']),
+problems: ['There is no plot~The string has no grade.', 'The box is open at the bottom~That is the missing collapse rating.'] },
+{ id: 'string', title: 'Test string', alias: ['conductivity', 'coiled'], keywords: ['packer force', 'movement', 'seal length', 'buckling', 'coiled tubing', 'pull test', 'velocity string'],
+quick: ['Press **Default steps**: setting the packer and a pressure test. **Take from ▾**, **Test Data Sheet** copies your periods.', 'Add a line for each state of the job with **Add step**: flow, shut-in, stimulation.', 'Type the pressures at tubing head and casing head, and rate and temperature where fluid moves.', 'Read **Test-string movement** and **Packer forces** step by step.', 'Read **Seal length needed** for the [[glossary#sealtravel|space-out]].', 'For coiled tubing press **Open** at the last card and fill in one string.'],
+inputs: ['Step~ig_tsf_s0_id~~set~Name of the state, as in the programme.', 'Kind~ig_tsf_s0_kind~~Set (packer set)~The set step is the zero: everything is counted from it. The kind decides fluid and temperature in the tubing.', 'Tubing head~ig_tsf_s0_thp_psig~p~0~Gauge pressure in this state. The test of **Default steps** comes with the annulus test pressure, or {{3000|pressureG}}: type the one of your tubing test.', 'Casing head~ig_tsf_s0_csg_psig~p~0~Gauge pressure on the annulus.',
+'Rate~ig_tsf_s0_q~~blank~Liquid in an oil well, gas in a gas well. With it a flow or injection step gets its own temperatures.', 'Injection T~ig_tsf_s0_tInj_F~~blank~At the wellhead, for injection and stimulation. Without it and the rate no cooling is counted, and the tubing shrinks more than shown.', 'THT~ig_tsf_s0_tht_F~~blank~Flowing wellhead temperature. It counts for a custom step and for a flow without a rate. With a rate the page uses its own profile.',
+'Tubing gradient~ig_tsf_s0_tubGrad~~blank~Of the fluid in the tubing. Blank: the packer fluid, for flow and shut-in the oil or gas of the well.', 'Annulus gradient~ig_tsf_s0_annGrad~~blank~Blank: the packer fluid.',
+'Steel conductivity~ig_tsf_k_steel~~{{26|thermalConductivity}}~Of the pipe. It hardly matters.', 'Annulus A conductivity~ig_tsf_k_ann_A~~{{0.36|thermalConductivity|2}}~About this for water. Gas or insulation is far lower: {{0.1|thermalConductivity}} cuts the heat loss of the example to less than half.', 'Annulus B conductivity~ig_tsf_k_ann_B~~{{0.36|thermalConductivity|2}}~For the next annulus out.', 'Annulus C conductivity~ig_tsf_k_ann_C~~{{0.36|thermalConductivity|2}}~For the outer one.', 'Cement conductivity~ig_tsf_k_cem~~{{0.5|thermalConductivity}}~Where the casing is cemented.',
+'Annulus convection~ig_tsf_conv~~Conduction only~The other choice is not worked out and only warns.', 'Step~ig_tsf_annstep~~the first flow step~State for which the annulus temperatures are shown.',
+'Used as~ig_ct_use~~Job string on the injector~Coiled tubing for a job, or a string that stays, such as a velocity string.', 'End of the string~ig_ct_end~~Not chosen~Open, or closed by a plug, a motor or a check valve. A closed one is also checked with the inside bled off.', 'Outside diameter~ig_ct_s0_od~~blank~From the pipe certificate. The list has common sizes.', 'Wall~ig_ct_s0_wall~~blank~From the certificate, the thinnest of a tapered string per section.', 'Length~ig_ct_s0_len~~blank~Of this section. The lowest one may stay blank.',
+'Grade~ig_ct_grade~~Not chosen~Fills in the yield strength.', 'Top of the string MD~ig_ct_top~l~0~0 for a job, the hang-off depth for a string that stays.', 'End depth MD~ig_ct_bot~~blank~Not below the deepest point of the well model.', 'Smallest bore it runs through~ig_ct_host~~blank~A nipple or a valve. The pipe has to pass it.', 'Yield strength~ig_ct_yp~~blank~Has to agree with the grade.', 'Collapse rating of the certificate~ig_ct_coll~~blank~Blank keeps this check open.',
+'Fluid density inside~ig_ct_inppg~~blank~In the coil, in this state.', 'Fluid density outside~ig_ct_outppg~~blank~In the well around it.', 'Pressure inside at surface~ig_ct_pin~~blank~Pump pressure at the reel, less its friction.', 'Wellhead pressure outside~ig_ct_whp~~blank~It pushes the pipe out of the well.', 'Buoyed weight of the tools~ig_ct_bha~~blank~Blank counts as 0.', 'First pull~ig_ct_f1~~blank~Weight at the start of a pull test on stuck pipe.', 'Second pull~ig_ct_f2~~blank~Higher weight, still in the elastic range.', 'Stretch measured between them~ig_ct_st~~blank~Travel at surface from the first pull to the second.'],
+outputs: ['Four parts of the movement~Piston, [[glossary#ballooning|ballooning]], buckling and temperature. Below 0: the string gets shorter and the seals move up.', 'Packer force~Above 0 the packer holds the tubing down, below 0 the tubing sits on it. 0 for a free packer.', '[[glossary#fictitious|Fictitious force]]~Above 0 the string buckles above the packer, up to the neutral point.', 'Bottom SF, Top SF~Triaxial safety factor of the tubing at both ends.', '[[glossary#sealtravel|Seal travel]]~From the highest to the lowest point over all steps, not of one step.', 'Seal length needed~Travel plus the margin. Order seals at least this long.',
+'Annulus temperatures~Mean of each annulus for the step chosen, and the heat loss. **Send to ▾** gives the U values to [[wellperf]].', 'Coiled tubing check~Weight at the injector, depth where it goes in by itself, four safety factors, and the pull that is left.'],
+verdicts: ['✓~at or above the design factor~The tubing holds in every step.', '✗~below the design factor~This step overloads the tubing. Lower the pressure, or put pressure on the annulus.', '⚠~Helical buckling~The tubing coils above the packer. Long tools may not pass. Annulus pressure helps.', '⚠~grade / yield~Choose the grade on Well & pipe.', '⚠~no traverse~The page takes a plain column. Solve the well on [[wellperf]] for a better one.', '⚠~takes the shape of the solved~The flow profile comes from [[wellperf]], at its own rate.',
+'⚠~no relaxation profile~Type a rate for this step.', '⚠~injection temperature or rate missing~Type both, or the cooling is not counted.', '⚠~No seal-bore diameter~Type the seal bore on Well & pipe.', '⚠~no catalogue~The weight comes from the steel area. Check it.', '⚠~no tubing string~Add the tubing on [[wellperf]].', '⚠~No packer depth~Type it on Well & pipe.', '⚠~Natural convection~Only conduction is worked out.', '⚠~No annulus temperature result~The well needs strings and a temperature on [[wellperf]].', '✓~heat-transfer layer~The U values stand in the well model.', '⚠~not a design certification~A screening. Have the space-out checked by the packer supplier.',
+'✓~SF ~This check of the coil has room.', '✗~SF ~Too much for this coil.', '⚠~Still to enter~The line lists what is missing.', '⚠~collapse rating needed~Type the rating of the certificate.', '✓~Every check is within~The coil holds as entered and bled off.', '⚠~The factors are met~Read the warnings below it first.', '✗~At least one check~Read the red line: thicker wall, higher grade or less pressure.', '⚠~is typed~Grade and yield do not agree. Correct one of them.', '⚠~do not balance~An open end has the same pressure inside and outside. Correct the surface pressures.', '⚠~pushed in~The wellhead pressure is more than the weight. Buckling of that part is not checked.', '✗~does not pass~Take a smaller coil, or check the bore.', '✗~below the deepest~The well model is not so deep. Correct the end depth.'],
+method: ['Every step is compared with the set step: pressure at the packer, mean pressures along the string and mean temperature.', 'An anchored packer stops the movement. The force it needs is worked out from it.'],
+limits: ['Provisional: not checked against a published example.', 'Steady temperatures: the first hours of a flow are not modelled.', 'Coil: no fatigue, no reel bending, no friction and no lock-up.', 'The table shows step names and pressures of 20 steps at most.'],
+example: ex('string', 'How long must the seals be?', [OIL, RATE, 'Press **Default steps** and type {{3000|pressureG}} at the tubing head of the test.', 'Add a step: **Flow**, {{300|pressureG}} at the tubing head, 1000 as rate.'], ['The test pulls the seals up by {{43.4|lengthSmall|1}}, the flow pushes them down by {{39.2|lengthSmall|1}}.', 'Seal length {{8.9|length|1}}. A seal bore of {{4|lengthSmall}} would take {{78.4|lengthSmall|1}} in the test alone.', 'With an anchored packer the test pulls at it with {{19531|force}}.']),
+problems: ['The packer force is always 0~The packer is free: its seals slide. Choose anchored or landed on Well & pipe.', 'The default steps do not come~There are steps already. Remove them with ✕ first.', 'The strings of the coil are not found~The drawing has no coiled tubing. Copy the tubing of the well model, or type the sizes.'], related: ['testlog', 'schematic', 'wellperf'] },
+{ id: 'annulus', title: 'Annulus pressure', keywords: ['APB', 'trapped annulus', 'heating', 'bleed', 'top up', 'thermal expansion'],
+quick: ['Tick **Include** for each annulus that is closed at the wellhead.', 'Choose its **Fluid**. The volume comes from the strings.', 'Press **+ Add step**. For heating type the rise of the mean temperature.', 'Or choose **Operating step**: then the page takes the temperature of a step on Test string.', 'Add **Bleed to** and **Top up to** in the order you do it on site.', 'Compare the highest pressure with **Allowable (governing)**.'],
+inputs: ['Initial pressure~ig_apb_p0~p~0~Gauge pressure on the annulus before the first step.', 'Initial mean T~ig_apb_t0~~from the steps~Mean of the annulus at the start. Hotter water expands more for the same rise.', 'Gas cap z-factor~ig_apb_gasz~~Real gas~Matters only with a gas cap.', 'Gas cap gravity~ig_apb_gassg~~the well gas~Of the gas on top of the annulus.',
+'Include~ig_apb_on_A~~on for A~A lies between tubing and production casing, B and C further out.', 'Volume~ig_apb_V_A~~from the strings~Type it when cement or a packer makes it smaller. Without a gas cap it does not change the pressure, only the volumes to bleed.', 'Fluid~ig_apb_fl_A~~Water (B_w correlation)~Water and brine have their own properties. Oil and other fluids need the next two values.', 'Thermal expansion α~ig_apb_al_A~~blank~Growth per degree, from the fluid supplier.', 'Compressibility c~ig_apb_c_A~~blank~Both values are needed together, or the water values stay.',
+'Gas cap volume~ig_apb_gas_A~~blank~Gas on top of the annulus takes up the expansion. {{5|volume}} brings the example from {{3480|pressureG}} to {{20|pressureG}}.', 'Ballooning~ig_apb_bal_A~~Thin wall (default)~The pipes give way a little. **Off (rigid)** is the safe side: {{4287|pressureG}} here.', 'Open to the surface~ig_apb_open_A~~off~The annulus can flow off: no pressure builds up.',
+'Kind~ig_apb_k_0~~Heat / cool ΔT~What happens in this line. The lines count one after the other.', 'Value~ig_apb_v_0~~blank~Change of the mean temperature, or the pressure to bleed or pump to. A cooling has a minus sign.', 'Operating step~ig_apb_sv_0~~none~Step of Test string whose temperature is taken.'],
+outputs: ['p~Pressure at the wellhead after each line.', 'Bleed, Top-up~Volume to let off or to pump in. Compare it with what you measured on site.', 'Outer string burst / inner string collapse~The two ratings that limit this annulus.', 'Allowable (governing)~The lowest of these ratings over their factors and of the MAASP from [[wellperf]].', 'α / c / c_ann~Properties in use: expansion, compressibility of the fluid and of the pipes.'],
+verdicts: ['✓~is within the allowable~There is room.', '⚠~is within the allowable~There is room, but a limit or a property is missing. Read the lines below.', '✗~is above the allowable~Bleed the annulus while it heats up, or leave a gas cap. Write the bleed step into the programme.', '⚠~no limit to check against~Type ratings on Well & pipe.', '⚠~collapse rating needed~Type the collapse rating of the inner string.', '✓~is open to the surface~Nothing builds up.', '⚠~is open to the surface~Make sure that the valve really stays open.',
+'⚠~no chain step~Press **+ Add step**.', '⚠~enter the temperature change~Type the value of this line.', '⚠~not found~Choose a step of Test string.', '⚠~no annulus pressure limit~Enter the limits under Annuli on [[wellperf]].', '⚠~extrapolated~Pressure or temperature in the middle of the annulus is beyond the water data. Take the number as rough.', '⚠~within 10 %~Close to the limit. Plan to bleed.', '⚠~no packer depth~Type the packer on Well & pipe.', '⚠~to the shallower shoe~Type the volume down to the cement if you know it.', '⚠~nothing bled~The pressure is already lower.', '⚠~nothing pumped~The pressure is already higher.', '⚠~enter both~Expansion and compressibility go together.', '⚠~no initial temperature~Type it at the left.',
+'✗~no volume~Add the strings on [[wellperf]], or type the volume.', '✗~needs the thermal expansion~Type both properties, or choose water.', '⚠~not a design certification~A screening. Watch the real annulus gauge during the job.'],
+method: ['The fluid wants to grow with the temperature. Its own compressibility, the give of the pipes and the gas cap decide the pressure.'],
+limits: ['Provisional. Each annulus counts for itself: one does not push on the other.', 'Cement and formation are rigid, and nothing leaks off.', 'Below 0 the pressure is held at 0 and the page says vacuum.'],
+example: ex('annulus', 'A closed annulus heats up', [OIL, RATE, 'Annulus A with water, one line: heating by {{41|tempDelta}}.'], ['{{3480|pressureG}} at the wellhead against {{6582|pressure}} allowed.', 'With only {{20|tempDelta}} of heating it is {{1901|pressureG}}.']),
+problems: ['The pressure is much lower on site~There is gas on top, or the annulus leaks. Type a gas cap until both agree.', 'The rise is not known~Add the flow as a step on Test string and choose **Operating step** here.', 'Annulus B has no volume~The model needs a second casing to surface. Type the volume instead.'], related: ['wellperf', 'testlog'] },
+{ id: 'summary', title: 'Summary', keywords: ['verdict', 'governing'],
+quick: ['Open **Summary** when the other tabs are filled in.', 'Read the table from the top: the check with the least room stands first.', 'Read the line under it: green only when every case has its factor.', 'Go back to the tab that a yellow line names and fill in what is missing.', '**PDF** in the header prints all six tabs, with the inputs behind them.'],
+inputs: [], outputs: ['Governing check~The case, the kind of load, the depth and its factor.', 'Inputs~The values behind the results, so that a printed page stands alone.', 'Annulus pressure build-up~The worst annulus against its limit.', 'Coiled tubing check~Pass or not. The numbers stand on Test string.'],
+verdicts: ['✓~every load case is within~All ticked cases hold. Cases you left out are not judged.', '✗~at least one load case~Look at the first line of the table.', '⚠~never passed~Ratings are missing, so nothing is said about these checks.', '⚠~see the warnings~Read the box of the coil on Test string.', '⚠~rating needed~A rating is missing.', '✓~pass~The coil holds.', '✗~fail~The coil does not hold.', '⚠~not worked out~An entry of the coil is missing.'],
+method: ['Checks are sorted by safety factor over design factor.'], limits: ['Not a design certification. Have the final design checked by whoever signs for the well.'],
+example: ex('summary', 'The oil well, complete', [OIL, RATE, 'Annulus test {{2500|pressureG}}, injection {{5000|pressureG}}.'], ['Injection in the casing under the packer stands first with 1.692 against 1.25.', 'The line under it is green: all eight cases have their factor.']),
+problems: ['The line stays yellow~One rating is missing. It is named with the number of the string.', 'I need every point~**More ▾** has them as CSV.'], related: ['wellperf', 'testlog'] }] } } };
+} });
+})();
+
+// ─── END 48-calc-help-t-integrity ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -15441,46 +15477,293 @@ limits: ['Settings belong to the device and are not in a project file. Standard 
 
 
 // ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-help-t-wellfluids ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// Help topics (docs/UI-PLAN.md 6.1, 6.3): Cement & Brines (three tabs), Casing & Tubing Size, Chemical & Dosage. Rows: topicOf() in 49-calc-help.js.
+(function () {
+'use strict';
+var G = (typeof window !== 'undefined') ? window : globalThis;
+G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
+G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
+G.WTS_helpContent.factories.push({ group: 't-wellfluids', routes: ['complfluids', 'casing', 'chem'], build: function () {
+var CEM = { cmf_dh: 8.5, cmf_od: 7, cmf_cid: 6.276, cmf_shoe: 10000, cmf_toc: 8000, cmf_track: 80, cmf_ex: 20, cmf_rho: 15.8, cmf_sgc: 3.14, cmf_sack: 94 }, BR = { cmf_a: '8', cmf_ra: 14.2, cmf_va: 100, cmf_b: '5', cmf_rb: 11.6, cmf_vb: 100, cmf_tgt: 13, cmf_vt: 300 };
+function flow(name) { return { kind: 'flow', name: name }; }
+return { guides: {
+complfluids: { route: 'complfluids', reviewed: 'v6.6', reviewedSrc: '3612d0f2', units: 'dual', keywords: ['cement', 'slurry', 'sacks', 'brine blend', 'viscometer', 'rheology', 'mud'],
+purpose: 'Cement slurry volumes and sacks, the blend of two brines, and the flow model of a mud from viscometer readings.',
+notDocumented: [{ pattern: '^cmf_(calc|bcalc|rh_calc)$', why: 'the page calculates after every entry; the buttons have no place on the screen' }, { pattern: '^cmf_rh_(save|load|del)$', why: 'buttons, explained in the quick start' }, { pattern: '^wts_t_', why: 'the tabs' }],
+boldExempt: ['Enter'],
+refs: [{ std: 'API RP 10B-2', note: 'slurry yield and water' }, { std: 'API RP 13J', note: 'heavy brines' }, { std: 'API RP 13D', note: 'rheology of drilling fluids' }], related: ['wellkill', 'bottomsup', 'casing', 'integrity'],
+shots: [{ id: 'view', view: 'both', alt: 'Cement & Brines: tabs Cement, Brine blend and Fluid rheology, hole and slurry at the left, volumes at the right', caption: 'The page as it opens', callouts: [{ sel: '#cmf_dh', n: 1 }] },
+{ id: 'res', view: 'desktop', padTop: 0, target: '#cmf_cres .rbox', alt: 'Slurry Design: water, water-to-cement ratio and yield', caption: 'Slurry Design for the values the page opens with' }],
+topics: [
+{ id: 'cement', title: 'Cement', alias: ['complfluids', 'page'], keywords: ['sacks', 'yield', 'mix water', 'displacement', 'top of cement'],
+quick: ['Type **Hole diameter**, **Casing OD** and **Casing ID**.', 'Type **Casing shoe depth**, **Top of cement** and **Shoe track length**.', 'Type the **Open-hole excess** from the caliper or your programme.', 'Type the **Slurry density**. Water and yield follow for neat cement.', 'Read **Total slurry**, **Cement**, **Mix water** and **Displacement to the float collar**.'],
+inputs: ['Hole diameter~cmf_dh~L~8.5~Bit size, or the mean of the caliper. {{9|lengthSmall}} in place of {{8.5|lengthSmall}} takes {{77.7|volume|1}} in place of {{57.3|volume|1}}.', 'Casing OD~cmf_od~L~7~Of the string you cement. It has to pass the hole.', 'Casing ID~cmf_cid~L~6.276~For shoe track and displacement. [[casing]] has it for each weight.',
+'Casing shoe depth~cmf_shoe~l~10000~Measured depth. The slurry stands from here up.', 'Top of cement~cmf_toc~l~8000~Measured depth the slurry has to reach. Shallower means more slurry.', 'Shoe track length~cmf_track~l~80~Pipe between float collar and shoe. It stays full of cement.', 'Open-hole excess~cmf_ex~%~20~Extra for washouts, 0 to 300. It counts on the annulus only.',
+'Slurry density~cmf_rho~D~15.8~From the programme. A lighter slurry holds more water: at {{13|densityLiquid}} the page warns.', 'Cement specific gravity~cmf_sgc~s~3.14~3.14 for common well cement, 2 to 4.', 'Sack weight~cmf_sack~~{{94|mass}}~{{94|mass}} is the usual sack. With another one yield and sacks change, the volume does not.'],
+outputs: ['Water requirement~Mix water for each sack.', 'Water-to-cement ratio~Tells if the slurry can be pumped and if water separates.', 'Slurry yield~Volume of slurry from one sack.', 'Total slurry~Annulus, excess and shoe track together. The table shows each part.', 'Cement~Sacks, rounded up. Order spare for losses in the lines.', 'Mix water~For all sacks.', 'Displacement to the float collar~Volume to pump behind the slurry. Stop there: more leaves the shoe without cement.'],
+verdicts: ['✓~normal neat-slurry range~The slurry mixes and pumps without additives.', '⚠~is below about 0.35~Too little water: add a dispersant, or take a lighter slurry.', '⚠~is above about 0.60~Water separates and the set cement is weak: add an extender, or take a heavier slurry.', '✓~passed~Press the line to read each check.'],
+method: ['Cement and water add up by volume to the density you typed. That fixes water and yield.', 'Capacities are diameters squared over 1029.4.'], limits: ['Neat cement only. With additives take water and yield from the laboratory report.', 'One hole size and one casing. The part inside an earlier casing needs its own sum.'],
+example: { title: 'A washed-out hole', set: Object.assign({}, CEM, { cmf_ex: 50 }), calc: 'calcComplFluids', setup: ['The job the page opens with, but 50 % excess in place of 20 %.'], result: ['{{70.8|volume|1}} of slurry in place of {{57.3|volume|1}}, 347 sacks in place of 281.', 'The displacement stays at {{379.6|volume|1}}.'], check: flow('cement') },
+problems: ['A red box says that the casing does not fit~Hole diameter and casing OD are swapped, or in different units.', 'My laboratory gives another yield~Take theirs: additives change it. Work out the volume here and divide by their yield.'], related: ['casing', 'wellkill'] },
+{ id: 'brine', title: 'Brine blend', keywords: ['mix two brines', 'crystallisation', 'TCT', 'dilute'],
+quick: ['Pick **Brine A** and **Brine B**. Fresh water stands in the list too, to dilute.', 'Type density and volume of each as they are in the tanks.', 'Read **Blend density**: what you get when you mix all of it.', 'Or type a **Target density** and the **Final blend volume**: the page says how much of each to take.', 'Read the yellow and red lines before you mix.'],
+inputs: ['Brine A~cmf_a~~Calcium bromide, CaBr2~The salt. The list shows the highest density of each. **Other brine** has no check.', 'Brine A density~cmf_ra~D~14.2~Measured in the tank, corrected to the usual surface temperature. {{6|densityLiquid}} to {{25|densityLiquid}}.', 'Brine A volume~cmf_va~v~100~What you have. The sum for a target does not use it.',
+'Brine B~cmf_b~~Calcium chloride, CaCl2~The second one, most often the lighter.', 'Brine B density~cmf_rb~D~11.6~As for A.', 'Brine B volume~cmf_vb~v~100~As for A.', 'Target density~cmf_tgt~D~13.0~The density you need, for example from [[wellkill]]. It has to lie between A and B. Blank: no target.', 'Final blend volume~cmf_vt~v~300~How much you want to end up with. Needed with a target.'],
+outputs: ['Blend density~Mean of both, weighted by volume.', 'Brine A for target, Brine B for target~Volumes to put together. Compare them with what is in the tanks.', 'Guide max~Typical highest density of this salt.'],
+verdicts: ['✗~is above the usual maximum~This salt cannot be made so heavy: it would crystallise. Check density and salt.', '⚠~within 3 %~Close to the limit salt falls out as the brine cools. Ask for the crystallisation temperature.', '⚠~Two different salts~The crystallisation temperature of the mix is not the mean. Have the mix tested.', '⚠~Calcium brine with~Scale can form. Mix a sample first.', '✓~No crystallisation~Nothing speaks against this pair. Confirm it with the supplier.', '✓~passed~Press the line to read each check.'],
+method: ['The volumes add up. Real blends shrink by up to 1 %.'], limits: ['Densities at surface temperature. In a hot well the brine is lighter.', 'It does not know the crystallisation temperature: that comes from the supplier.'],
+example: { title: 'Dilute to {{12|densityLiquid}}', set: Object.assign({}, BR, { cmf_tgt: 12 }), calc: 'calcComplFluids', setup: ['The two brines the page opens with, target {{12|densityLiquid}}, {{300|volume}} wanted.'], result: ['{{46.2|volume|1}} of A and {{253.8|volume|1}} of B.'], check: flow('brine') },
+problems: ['The target is refused~It lies outside both densities. Blending cannot make it.', 'The volume in the tank is too small~Lower the final volume until both parts fit.'], related: ['wellkill', 'scale'] },
+{ id: 'rheo', title: 'Fluid rheology', keywords: ['viscometer', 'dial reading', 'PV', 'YP', 'power law', 'Herschel-Bulkley'],
+quick: ['Type the dial readings of the viscometer. **Dial reading θ600** and **Dial reading θ300** are needed, the others make the fit better.', 'Type the **Fluid density**.', 'Look at the plot: the line that runs through your points is the model to use.', 'Choose it under **Model it uses**, type a **Fluid name** and press **Save as fluid**.', 'Pick the fluid on [[bottomsup]] or [[wellkill]].'],
+inputs: ['Include in the report~cmf_rh_on~~off~Prints this tab with the page. On the screen the numbers always stand there.', 'Dial reading θ600~cmf_rh_r600~~56~At 600 turns per minute, once the needle is steady. It has to be higher than the one at 300.', 'Dial reading θ300~cmf_rh_r300~~34~At 300.', 'Dial reading θ200~cmf_rh_r200~~26~Optional.', 'Dial reading θ100~cmf_rh_r100~~17~Needed with θ3 for the flow in the annulus.',
+'Dial reading θ6~cmf_rh_r6~~4~Slow readings show the yield stress.', 'Dial reading θ3~cmf_rh_r3~~3~Without θ6 and θ3 there is no Herschel-Bulkley line.', 'Fluid density~cmf_rh_ppg~D~10~Saved with the fluid. It does not change the fit.', 'Test temperature~cmf_rh_t~t~120~A note for you. The readings hold at this temperature only: test near the temperature in the well.',
+'Fluid name~cmf_rh_name~~blank~The same name again replaces the saved fluid. The list holds 8, for all wells of the project.', 'Model it uses~cmf_rh_model~~Power law~What the other pages calculate with.', 'Saved fluids~cmf_rh_list~~none saved~Choose one for **Load readings** or **Delete**.'],
+outputs: ['Bingham plastic viscosity PV~θ600 less θ300. Solids raise it.', 'Bingham [[glossary#yp|yield point]] YP~θ300 less PV, in dial units. The line below gives it as a stress.', 'Apparent viscosity AV~Half of θ600.', 'Power law, pipe and annulus~n and K, once from the fast and once from the slow readings. The smaller n, the thinner the mud at speed.', 'Herschel-Bulkley~Power law with a yield stress.', 'Residual sum of squares~The smallest one fits best.'],
+verdicts: ['⚠~are needed for the annulus power-law~Read θ100 and θ3 too, or accept the pipe values in the annulus.', '⚠~are needed for the Herschel-Bulkley~Read θ6 and θ3.', '⚠~is negative~These readings are not those of a mud like this. Read again.', '⚠~does not fit~Try it without the slow readings, or take another model.', '⚠~Type a fluid name~Then press **Save as fluid** again.', '⚠~Select a saved fluid~Choose one in the list.', '⚠~Not saved~The line says what the model lacks.', '⚠~The list holds~Delete one that you no longer need.', '✓~Saved~It stands on the other pages at once.', '✓~Updated~The readings of this name are replaced.', '✓~Loaded~Its readings stand in the fields.', '✓~Deleted~Pages that used it say so.', '✗~could not be saved~The storage of the browser is full. Save the project as a file and clear old ones.'],
+method: ['Turns per minute × 1.7033 give the shear rate, dial units × 1.0678 the shear stress.', 'All models are fitted to the same points.'], limits: ['Provisional. For the common bob and spring of a six-speed viscometer.', 'No correction for pressure and temperature in the well.'],
+example: { title: 'The mud the page opens with', set: { cmf_rh_r600: 56, cmf_rh_r300: 34, cmf_rh_r200: 26, cmf_rh_r100: 17, cmf_rh_r6: 4, cmf_rh_r3: 3 }, calc: 'calcRheology', setup: ['Readings 56, 34, 26, 17, 4 and 3.'], result: ['PV {{22|viscosity}}, YP 12 dial units, power law n 0.72 in pipe and 0.49 in the annulus.', 'Herschel-Bulkley fits best. Bingham is the worst: it reads too much at slow speed.'], check: flow('rheo') },
+problems: ['There is no Herschel-Bulkley line~θ6 or θ3 is missing, or the readings bend the wrong way.', 'The fluid is not offered on the other page~It is not saved yet: a name and **Save as fluid**.'], related: ['bottomsup', 'wellkill'] }] },
+
+casing: { route: 'casing', reviewed: 'v6.6', reviewedSrc: 'c442c72d', units: 'dual', keywords: ['annulus', 'capacity', 'drift', 'tubular', 'volume'],
+purpose: 'Bore, drift, capacity and volume of casing, tubing and the annulus between them.',
+notDocumented: [], boldExempt: ['Enter'], refs: [{ std: 'API Spec 5CT', note: 'sizes, weights, drift' }], related: ['integrity', 'bottomsup', 'wellkill', 'complfluids'],
+shots: [{ id: 'view', view: 'both', alt: 'Casing & Tubing Size: sizes and lengths at the left, three result boxes at the right', caption: 'The page as it opens', callouts: [{ sel: '#ct_cas', n: 1 }, { sel: '#ct_tub', n: 2 }, { sel: '#ct_cl', n: 3 }] }],
+topics: [{ id: 'casing', title: 'Casing and tubing size', alias: ['page'],
+quick: ['Pick the **Casing** by outside diameter and weight. The list shows the ID.', 'Pick the **Tubing** in the same way.', 'Type **Casing Length** and **Tubing Length**, measured along the hole.', 'Read capacity and volume of both and of the **Annular Space** at the right.', '**Send to ▾**, **Integrity** puts both sizes into the strings of the well.'],
+inputs: ['Casing~ct_cas~~4.5, ID {{4.09|lengthSmall}}~Size and weight from the [[glossary#tally|tally]]. A heavier pipe has the same outside and a smaller bore.', 'Tubing~ct_tub~~2.375, ID {{1.995|lengthSmall|3}}~It has to pass the casing bore, or there is no result.', 'Casing Length~ct_cl~l~10000~Measured length, not vertical depth.', 'Tubing Length~ct_tl~l~9800~To the end of the tubing. The annulus counts over the shorter of both lengths.'],
+outputs: ['ID~Bore of the pipe.', 'API drift~The largest tool that is sure to pass. Compare tools with this one, not with the ID.', 'Capacity~Volume per length.', 'Total Volume~Capacity × length. The one of the tubing goes into [[bottomsup]].', 'Annular Capacity~Between tubing and casing, in both unit systems.', 'Total Annular Volume~What it takes to fill or to circulate the annulus.'],
+verdicts: [], method: ['Capacity = bore² ÷ 1029.4. For the annulus: casing ID² less tubing OD².'], limits: ['Plain pipe: couplings, packers and tools are not counted.', 'One size each. For several sizes draw the well on [[schematic]].'],
+example: { title: '7 casing with 2-7/8 tubing', set: { ct_cas: 14, ct_tub: 2, ct_cl: 10000, ct_tl: 9800 }, calc: 'calcCasing', setup: ['Casing 7 with ID {{6.184|lengthSmall|3}}, tubing 2.875 with ID {{2.441|lengthSmall|3}}, lengths {{10000|length}} and {{9800|length}}.'], result: ['Tubing {{0.005788|capacity|6}}, {{56.72|volume|2}}.', 'Annulus {{0.02912|capacity|5}}, {{285.37|volume|2}}.'], check: flow('page') },
+problems: ['It says that the tubing does not fit~Choose a smaller tubing or a larger casing. The page compares pipe body and bore, not couplings.', 'My pipe is not in the list~[[integrity]] and [[bottomsup]] take any ID and OD.', 'The volume does not match the pump~Tools in the string, or a pump that gives less per stroke than its sheet says.'] }] },
+
+chem: { route: 'chem', reviewed: 'v6.6', reviewedSrc: '0fb6108a', units: 'dual', keywords: ['dosage', 'ppm', 'antifoam', 'demulsifier', 'chloride', 'titration', 'silver nitrate', 'salinity'],
+purpose: 'Pump rates for treating chemicals from flow and dosage, and the salt in a water sample from a titration.',
+notDocumented: [], boldExempt: ['Enter'], refs: [{ std: 'Standard Methods 4500-Cl⁻ B', note: 'chloride by silver nitrate' }], related: ['cheminj', 'scale', 'units'],
+shots: [{ id: 'view', view: 'both', alt: 'Chemical & Dosage: products with dosage and rate at the left, chloride titration at the right', caption: 'The page as it opens', callouts: [{ sel: '#ch_q', n: 1 }] }],
+topics: [{ id: 'chem', title: 'Dosage and chlorides', alias: ['page', 'rate', 'chloride'],
+quick: ['Type the **Flow Rate** the chemical has to treat.', 'Change product and dosage where they stand in the table: the pump rate follows at once.', 'Type a new product and its dosage below and press **Enter** or **+ Add**. ✕ takes a line out, Undo brings it back.', 'Set the pump, then check the rate with a measuring cylinder.', 'For chlorides type the four values of the titration at the right. The salt stands below them.'],
+inputs: ['Flow Rate~ch_q~Q~12000~Liquid that passes the injection point: all of it for a demulsifier, only the water for a scale inhibitor.', 'Product~ch_prod~~Antifoam~Name of the next line. It is only a name.', 'Dosage~ch_ppm~~1~Parts per million by volume, of the product as delivered. From the supplier or a bottle test.',
+'A: silver nitrate used~cl_a~~29.3 ml~Burette reading at the change of colour.', 'B: blank titration~cl_b~~0 ml~The same test with distilled water. It is taken off, so A has to be larger.', 'N: silver nitrate strength~cl_n~~0.1~Normality on the bottle. 0.01 typed as 0.1 reads ten times too much salt.', 'D: sample volume~cl_d~~1 ml~Water of the well in the flask. If you thinned the sample, type only the part that came from the well.'],
+outputs: ['Rate~Pump rate for this product in cc per minute.', 'Chlorides~Milligrams per litre, called ppm on the page.', 'NaCl equivalent~The same as common salt: chlorides × 1.65.', 'Est. Pressure Gradient, Est. Equivalent Mud Wt~Rough density of this water, for a first look at the column.'],
+verdicts: [], method: ['Rate = flow × dosage × 0.0001104 in Field units.', 'Chlorides = (A − B) × N × 35,450 ÷ D.'], limits: ['By volume, not by weight. For a dosage by weight correct for the density of the product.', 'Injection points, pump settings and hydrate dosing stand on [[cheminj]]. **Send to ▾** opens it, without taking values along.', 'Bromide and iodide read as chloride.'],
+example: { title: 'Half the flow, and a thinned sample', set: { ch_q: 6000, cl_a: 29.3, cl_b: 0, cl_n: 0.1, cl_d: 10 }, calc: 'calcChem', setup: ['{{6000|liquidRate}} with 1, 10 and 30 ppm. A 29.3 ml, B 0, N 0.1, D 10 ml.'], result: ['0.66, 6.62 and 19.87 cc per minute.', 'Chlorides 10,386.9 ppm. With D of 1 ml it would be 103,868.5.'], check: flow('page') },
+problems: ['The pump is too large for this rate~Thin the product with its solvent and raise the dosage in step.', 'A red line says that A must be larger than B~The two readings are swapped, or the blank was not done with distilled water.', 'The salt looks too high~Check the strength on the bottle first, then the sample volume.'] }] }
+} };
+} });
+})();
+
+// ─── END 48-calc-help-t-wellfluids ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-help-t-wellkill ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// Help topics (docs/UI-PLAN.md 6.1, 6.3): Well Kill & Bullhead, one topic per tab and one for the driving values. Rows: topicOf() in 49-calc-help.js. The tabs and the strip name them with data-help.
+(function () {
+'use strict';
+var G = (typeof window !== 'undefined') ? window : globalThis;
+G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
+G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
+G.WTS_helpContent.factories.push({ group: 't-wellkill', routes: ['wellkill'], build: function () {
+// the values the page opens with: an example says what differs from them
+var DEF = { wk_pres: 5400, wk_kwo: '', wk_spm: 40, wk_tvd: 10000, wk_ob: 200, wk_wf: 1.9, wk_fg: 15, wk_ann: 8.6, wk_stvd: '', wk_sfg: '', wk_tub: 'tubing-2.875-6.5', wk_cas: 'casing-7-29', wk_pmd: 9800, wk_ptvd: 9620, wk_tmd: 10150, wk_bmd: 10250, wk_pbtd: 10400, wk_tpmd: '', wk_to: 'top', wk_od: 10, wk_pump: 0.1, wk_mu: 2, wk_rough: 0.0018 };
+function set(o) { return Object.assign({}, DEF, o); }
+function flow(name) { return { kind: 'flow', name: name }; }
+return { guides: { wellkill: { route: 'wellkill', reviewed: 'v6.6', reviewedSrc: 'c442c72d', units: 'dual',
+keywords: ['bullhead', 'kill weight', 'kill mud', 'kill sheet', 'brine', 'strokes', 'MASP', 'maximum surface pressure', 'U-tube', 'tapered tubing', 'blowout', 'hydrostatic', 'gas cap'],
+purpose: 'Kill weight, bullhead volume, strokes and surface pressure limits, the [[glossary#dynkill|dynamic kill]] of a flowing well, column pressures and brines.',
+notDocumented: [{ pattern: '^wk_(calc|gcalc|dk_calc)$', why: 'the page calculates after every entry; the buttons have no place on the screen' }, { pattern: '^wk_(path|dk_(src|lsys|lfmt))$', why: 'records of what was taken, never shown' }, { pattern: '^wk_(take|again|clear|src_clear|dk_pull|dk_unpull)', why: 'buttons, explained in the quick starts and at the marks' }, { pattern: '^wts_t_', why: 'the tabs' }],
+boldExempt: ['Enter', 'Esc', 'Yes, take it so', 'Do not take it', 'Clear the sections from the schematic', 'Take them again', 'Clear them', 'Use the manual conduit', 'Examples ▾'],
+refs: [{ std: 'API RP 59', note: 'well control operations' }, { std: 'API RP 13J', note: 'heavy brines' }],
+related: ['schematic', 'complfluids', 'casing', 'wellperf', 'bottomsup'],
+shots: [{ id: 'view', view: 'both', alt: 'Well Kill & Bullhead: three driving values, six answers, the kill sheet with inputs at the left and results at the right', caption: 'The page as it opens', callouts: [{ sel: '#wk_pres', n: 1 }] },
+{ id: 'res', view: 'desktop', padTop: 0, target: '#wk_kfbox', alt: 'Kill Fluid box: balance density, kill weight, fluid used and overbalance', caption: 'Kill Fluid for the values the page opens with' }],
+topics: [
+{ id: 'sheet', title: 'Kill sheet', alias: ['wellkill', 'page'], keywords: ['kill weight', 'overbalance', 'bullhead volume', 'fracture gradient'],
+quick: ['Type **Res. P** on top. Leave **Kill MW** blank: the page works out the kill weight.',
+'Type **Top perf. TVD**, **Overbalance**, **Well fluid, EMW** and **Frac. grad. perfs** at the left.',
+'Pick **Tubing** and **Casing or liner** and type the depths. Or press **Take from ▾**, **Well Schematic**.',
+'Type **Pump output per stroke** and, on top, **Pump, spm**.',
+'Read the six answers: fluid, volume and strokes, time, surface pressure, pump pressure, U-tube.',
+'Settle every red and yellow line over the results before you pump. Then open **Pump schedule**.'],
+inputs: ['Top perf. TVD~wk_tvd~l~10000~Vertical depth of the highest open perforation, from the survey. {{9800|length}} takes {{11|densityLiquid}} in place of {{10.8|densityLiquid}}. The measured depth typed here makes the kill fluid too light.',
+'Overbalance~wk_ob~P~200~Extra pressure of the kill column over the reservoir, from your well programme. {{300|pressure}} takes {{11|densityLiquid}}. More of it brings losses nearer.',
+'Well fluid, EMW~wk_wf~D~1.9~Average density of what stands in the tubing now. The {{1.9|densityLiquid}} is a gas column. Change it until **Shut-in tubing pressure, estimated** meets your gauge.',
+'Frac. grad. perfs~wk_fg~D~15~Density at which the formation at the perforations breaks down, from a leak-off or an injection test. A guess that is too high hides the danger.',
+'Annulus fluid~wk_ann~D~8.6~Fluid behind the tubing, over the packer. Only the U-tube check uses it.',
+'Casing shoe TVD~wk_stvd~~blank~Fill it in when the casing can see the pressure: no packer, or a leak. It has to lie above the top perforation.',
+'Frac. grad. shoe~wk_sfg~~blank~The same gradient at that shoe. Without both values there is no shoe check, and no line says so.',
+'Tubing~wk_tub~~2-7/8 tubing, ID {{2.441|lengthSmall|3}}~From the [[glossary#tally|tally]]. The bore sets volume and friction: ID {{2.992|lengthSmall|3}} takes {{108|volume}} in place of {{76.7|volume|1}}.',
+'Casing or liner~wk_cas~~7 casing, ID {{6.184|lengthSmall|3}}~The pipe between packer and perforations. With a liner there, pick the liner.',
+'Packer MD~wk_pmd~l~9800~Measured depth. The tubing volume counts down to here.', 'Packer TVD~wk_ptvd~l~9620~Vertical depth from the survey, for the U-tube check and the schedule.',
+'Top perf. MD~wk_tmd~l~10150~Measured depth of the highest open perforation.', 'Bottom perf. MD~wk_bmd~l~10250~Lowest open perforation.',
+'PBTD, MD~wk_pbtd~l~10400~Plugged-back depth. Below the perforations the hole down to here is the rathole.',
+'Tailpipe end MD~wk_tpmd~~none~End of the pipe that hangs below the packer. The fluid then leaves at this end, and the gas beside the pipe stays behind.',
+'Displace to~wk_to~~Top perforation~How deep the kill fluid goes. **PBTD, rathole included** takes {{86.9|volume|1}} in place of {{76.7|volume|1}}.',
+'Over-displacement~wk_od~%~10~Extra volume in percent of the volume to that depth, 0 to 100. It pushes the last gas into the formation.',
+'Pump output per stroke~wk_pump~v~0.1~From the pump sheet, with its efficiency taken off. Half of it doubles the strokes.',
+'Kill fluid viscosity~wk_mu~u~2~A clear brine has 1 to 3. It moves the friction only.', 'Pipe roughness~wk_rough~~{{0.0018|lengthSmall|4}}~Clean steel. Raise it for old or scaled pipe. Friction only.'],
+outputs: ['Balance density~The column that just holds the reservoir. The kill weight is this one plus the overbalance.', 'Kill fluid used~The kill weight rounded up to the next tenth, or the density you typed.',
+'Shut-in tubing pressure, estimated~Reservoir pressure less the column in the tubing. Compare it with the gauge at the wellhead.',
+'Max surface pressure at start, at end~More than this at the wellhead breaks the formation at the perforations. It falls as the heavy fluid goes down.',
+'Surface pressure needed at end~0 when the column alone holds the well.', 'Bullhead Volume~One line per section. **All 7 columns** adds the volume per length. The last column says what is pumped.',
+'Pressure difference at packer~What pushes from tubing to annulus when they are connected.', 'Static fluid level~How far the fluid in the tubing drops when the formation takes it.', 'Governing limit~Shows with a shoe: which of the two depths sets the maximum.'],
+verdicts: ['✓~passed~Press the line to read each check.', '✓~Taken from the well schematic~Sizes and depths are in. Pressures, densities, pump and casing shoe stay yours: check them.', '✓~overbalance at the top perforation~The column holds the well.', '✗~below the balance density~It cannot kill the well. Type a heavier fluid or clear **Kill MW**.',
+'⚠~below the calculated kill weight~It holds with less overbalance than you asked for. Use the calculated one if you can.', '✗~at or above the fracture gradient~A full column breaks the formation. Take a lighter fluid and hold pressure on the choke, or plan for losses.',
+'✗~at or above the maximum surface pressure~The well already shows more than the formation stands. Do not bullhead: circulate, or lubricate and bleed.',
+'⚠~Narrow bullhead window~Little room between shut-in and maximum pressure. Pump slowly from the start.', '✓~Bullhead window at the start~This much room is left when you start.',
+'✗~reaches zero before the kill fluid~No surface pressure is allowed any more near the end. Take a lighter fluid.', '⚠~limits below are for the top perforation~The hole climbs through its perforations. Use the smaller limits of this line.',
+'⚠~climbs through its perforations~The highest point has a shorter column. Check the kill weight there.', '⚠~is not displaced by the bullhead~Gas stays beside the tailpipe. Watch the pressure after the kill, and circulate it out.',
+'⚠~heavier than the annulus fluid~If tubing and annulus are connected, the tubing falls and the annulus rises. Watch both gauges.', '⚠~Annulus fluid is heavier~If they are connected, the annulus pushes into the tubing.', '✓~balance at the packer~Nothing moves when they are connected.',
+'⚠~go on vacuum~The fluid level drops when the formation takes fluid. Keep the tubing topped up.', '✓~the tubing stays full~The column does not overcome the reservoir.',
+'⚠~grows more than the measured depth~The vertical depth cannot grow faster than the hole. Correct packer or perforation depths. The values the page opens with show this line.',
+'✗~no longer fit the inputs~A depth was typed over a section of the drawing. **Take them again** or **Clear them**.', '✗~cannot be read~Take the sections again, or clear them.',
+'⚠~was changed since~The drawing is newer than these sections. Take them again.', '⚠~is the example value~The page opened with it. Type your own value, or press the button under the line when it is right.',
+'⚠~is taken as~The drawing leaves this open. Check it in the well file.', '⚠~no plug-back depth~Type the PBTD at the left.', '⚠~Nothing was taken~The line says what the drawing lacks. Add it on [[schematic]].', '⚠~There is no well schematic~Draw the well on [[schematic]], or type the depths.'],
+method: ['Pressure of a column = 0.052 × density × vertical depth. Densities are read at surface conditions.', 'Volumes are bore × measured length, section by section.', 'Fracture pressure less the column in the tubing gives the largest pressure at surface.'],
+limits: ['Static pressures: no gas migration, and a fluid that does not compress.', 'Brine gets lighter as it warms up. In a hot well order it heavier.', 'A drawing with an open sleeve over the packer, a plug in the way or no packer is refused.'],
+example: { title: 'A reservoir with more pressure', set: set({ wk_pres: 6500 }), calc: 'calcWellKill', setup: ['The well the page opens with, but {{6500|pressure}} in the reservoir in place of {{5400|pressure}}.'],
+result: ['Kill fluid {{12.9|densityLiquid}} in place of {{10.8|densityLiquid}}. The volume stays at {{76.7|volume|1}}, 767 strokes.', 'Maximum surface pressure {{6812|pressure}} at start and {{1092|pressure}} at the end.'], check: flow('sheet') },
+problems: ['The two lists of sizes are pale~The sections of the drawing are in use. **Clear the sections from the schematic** brings the lists back.', 'A take asks something~The drawing leaves it open. Read each line, then press **Yes, take it so**, or **Do not take it**.',
+'A result is missing~A red box names the field and its limits.', 'The estimate is far from my gauge~Correct **Well fluid, EMW** first. If it still differs, the reservoir pressure is old.'], related: ['schematic', 'complfluids'] },
+{ id: 'strip', title: 'Driving values of the kill',
+quick: ['Press a value on top: its number is marked. Type the new one and press **Enter**.', 'The six answers beside it change at once, on every tab.', '**Esc** gives the old value back. You can also type a unit behind the number.', 'Press an answer to open the tab it comes from.'],
+inputs: ['Res. P~wk_pres~P~5400~Static pressure at the top perforation, from a build-up ([[buildup]]) or a shut-in gauge. {{5600|pressure}} takes {{11.2|densityLiquid}} in place of {{10.8|densityLiquid}}.',
+'Kill MW~wk_kwo~~calculated~Blank: the calculated kill weight, shown in grey. Type the density you have on site to see if it is enough. {{6|densityLiquid}} to {{25|densityLiquid}}.',
+'Pump, spm~wk_spm~n~40~Strokes per minute, 1 to 300. Friction grows almost with its square. Blank: no time and no friction.'],
+outputs: ['Kill fluid~Green: it gives the overbalance. Yellow: less than asked for. Red: it does not kill.', 'To pump~Volume with the over-displacement, and the strokes on the counter.', 'Time~Strokes over pump speed.',
+'Max surface P~At start and at the end of the kill.', 'Pump P at end~What the pump shows when the kill fluid reaches the perforations.', 'U-tube~Pressure difference at the packer. Yellow: the columns do not balance.'],
+verdicts: [], method: ['Every finished entry calculates the whole page once.'], limits: ['A value outside its range is refused with a sentence that names the range. The old value stays.'],
+example: { title: 'Is the brine on site heavy enough?', set: set({ wk_kwo: 10 }), calc: 'calcWellKill', setup: ['The well the page opens with. On site you have {{10|densityLiquid}}: type it as **Kill MW**.'],
+result: ['**Kill fluid** turns red: the column is {{200|pressure}} short of the reservoir.', 'At {{10.5|densityLiquid}} it turns yellow, with {{60|pressure}} of overbalance.'], check: flow('strip') },
+problems: ['The surface pressure falls below zero~The kill fluid is heavier than the formation stands. Read the red line on the kill sheet.', 'Twice the pump speed, nearly four times the pressure~That is friction: 80 strokes give {{4350|pressure}} at the end, 40 give {{1144|pressure}}.'] },
+{ id: 'pump', title: 'Pump schedule', keywords: ['pumping schedule', 'strokes', 'pump pressure', 'friction'],
+quick: ['Open **Pump schedule**. The table is ready: it uses the values of the kill sheet.', 'Set **Pump, spm** on top to the speed you want to pump at.', 'Read one line for every tenth of the volume: strokes, shut-in pressure, maximum surface pressure.',
+'While you pump, stay under **Max pump pressure at rate** at your stroke count.', 'When the pump stops, the gauge has to stay under **Max surface pressure**.', '**More ▾**, **Copy the pump schedule** puts the table on the clipboard for the kill sheet of the rig.'],
+inputs: ['Displace to~wk_to~~Top perforation~End of the schedule. A deeper end adds lines of volume, not of pressure.', 'Over-displacement~wk_od~%~10~Pumped after the last line of the table: the table ends at the depth you chose.', 'Pump output per stroke~wk_pump~v~0.1~With **Pump, spm** it gives the rate. It has to be the pump you will really use.',
+'Kill fluid viscosity~wk_mu~u~2~Of the kill fluid at pumping temperature. 20 in place of 2 gives {{1648|pressure}} of friction in place of {{1144|pressure}}.', 'Pipe roughness~wk_rough~~{{0.0018|lengthSmall|4}}~{{0.006|lengthSmall|3}}, an old string, gives {{1440|pressure}}.',
+'Rheology for friction~wk_rheo~~Newtonian, the viscosity above~Leave it for brine. For a mud choose **A fluid from the project list (provisional)**.', 'Fluid of the project list~wk_rh_fluid~~none saved~A fluid saved on [[complfluids#rheo|Fluid rheology]]. It then stands in place of the viscosity.'],
+outputs: ['Front MD~Where the kill fluid has got to.', 'Shut-in pressure~What the gauge shows with the pump stopped. 0 means that the well is dead.', 'Max surface pressure~The limit with the pump stopped.', 'Kill-fluid friction~Pressure lost in the part of the string that is full of kill fluid.',
+'Max pump pressure at rate~The limit while pumping at this speed: the static one plus the friction.', 'Friction at the pump rate~Press the line for velocity, Reynolds number and regime.', 'Surface Pressure while Pumping~The same table as a chart. Your pressure has to run between the lowest and the highest line.'],
+verdicts: ['✓~stays below the static maximum~You may stop at any time without breaking the formation.', '⚠~exceeds the static maximum~Only the friction protects the perforations. Slow the pump near the end: a stop with this pressure held breaks them down.',
+'⚠~straight line from surface to packer~The page has no survey. Take the sections from [[schematic]] with their survey for exact lines.', '⚠~is not in the project fluid list~Choose a saved fluid, or go back to Newtonian.', '⚠~Friction rows from the~These rows are provisional. Compare them with Newtonian.', '⚠~could not be used~The fluid has no readings for this model. Save it again.'],
+method: ['Laminar flow below a Reynolds number of 2,100, Colebrook above it.', 'The friction of the well fluid ahead of the kill fluid is not counted, which is the safe side.'],
+limits: ['No time for mixing, no slow start and no gas that climbs while you pump.', 'Keep the pump pressure under the rating of wellhead and lines too: the page does not know it.', 'The limit at the casing shoe gets no credit for friction.'],
+example: { title: 'Slow down near the end', set: set({ wk_pres: 6500 }), calc: 'calcWellKill', setup: ['{{6500|pressure}} in the reservoir, the rest as the page opens, 40 strokes per minute.'],
+result: ['Pump pressure at the end {{1346|pressure}}, but the static limit is {{1092|pressure}}: a yellow line.', 'At 20 strokes it is {{361|pressure}}, and the line turns green.'], check: flow('pump') },
+problems: ['The friction columns are missing~**Pump, spm** is blank.', 'The gauge reads higher than the table~The friction is higher than you typed, or the perforations are plugged. Stop and compare with the shut-in column.', 'The gauge drops to zero early~The formation takes the fluid. Keep pumping at a slow rate to keep the tubing full.'], related: ['complfluids', 'schematic'] },
+{ id: 'dynamic', title: 'Dynamic kill', keywords: ['blowout', 'kill rate', 'relief well', 'open flow'],
+quick: ['Use this tab only for a well that flows and cannot be shut in.', 'Press **Take from ▾**, **Nodal Analysis**: path, depths and reservoir pressure of your well come in, and the card opens.', 'Or tick **Include the dynamic kill**. Then fields you leave blank take the values of the kill sheet.',
+'Type the **Kill fluid density** you have and one rate and pressure per line in **Pump curve**.', 'Read **Minimum kill rate** and the line that says if your pump delivers it.', 'Type **Densities** and **Rates** for a table of what else would work.'],
+inputs: ['Include the dynamic kill~wk_dk_on~~off~Opens the card and puts it into the report.', 'Blowout path~wk_dk_path~~Annulus~The way the well flows to surface: between casing and tubing, or up a pipe.',
+'Path ID or casing ID~wk_dk_d2~~Kill sheet~Blank: the casing of the kill sheet, or the tubing for a pipe. A wider path needs far more rate.', 'Tubing OD in the annulus~wk_dk_d1~~Kill sheet~Blank: the tubing of the kill sheet. For an annulus only.',
+'Path MD~wk_dk_md~~path TVD~Length of the path. A longer one has more friction and needs less rate.', 'Path TVD~wk_dk_tvd~~Kill sheet~Vertical depth where the kill fluid enters the path. Shallower than the reservoir: a heavier fluid is needed.',
+'Reservoir pressure~wk_dk_pres~~Kill sheet~Blank: **Res. P** on top.', 'Exit pressure at surface~wk_dk_pexit~P~0~0 for an open flow to air. Back pressure helps: {{300|pressure}} cuts the rate of the example from 548 to {{268|liquidRateSmall}}.',
+'Kill fluid density~wk_dk_ppg~~Kill sheet~At or over the static kill density no rate is needed. Type a lighter one to see its rate.', 'Injection path~wk_dk_inj~~Down the tubing~How the fluid gets down. **Separate line (no pump pressure)** when you cannot say: the pump is then not checked.',
+'Injection pipe ID~wk_dk_injd~~Kill sheet~Bore of the pipe you pump through. It decides the pump pressure.', 'Pump curve~wk_dk_curve~~none~Rate and highest pressure, one pair in a line, at least two lines. From the pump sheet, all pumps together.',
+'Pump power limit~wk_dk_hhp~~none~Hydraulic power of all pumps together. It cuts the curve where the power is not enough.', 'Densities~wk_dk_gppg~~none~Up to 10 for the table, with spaces between: 9 9.5 10.', 'Rates~wk_dk_ggpm~~none~Up to 12 for the table, with spaces between.',
+'Path to take over~wk_dk_wpath~~Highest P10 of the last run~Which path of the worst case comes in with **Take from ▾**. Choose it before you take.'],
+outputs: ['Static kill density~The column of this density kills the flow without a pump.', 'Minimum kill rate~Slowest rate at which column and friction together hold the reservoir.', 'Pump pressure at the kill rate~What the pump has to give, with the friction of the injection path.', 'Hydraulic power~Pressure × rate. Compare it with the pumps you can get.',
+'Largest rate the pump delivers~Where the pump curve meets the friction.', 'Sensitivity~One line per density and rate: ✓ under Dead holds the well, ✓ under Pump can be pumped, ✓ under Fracture does not break the formation. You need all three.'],
+verdicts: ['✓~no kill rate is needed~The fluid is heavy enough by itself, once the path is full of it.', '✓~Minimum kill rate~Pump at least this much until the path is full.', '✗~No rate up to~The fluid is too light. Take a heavier one.', '✓~The pump delivers~Rate and pressure are within your curve.',
+'✗~The pump cannot deliver~More pumps, a wider pipe or a heavier fluid.', '⚠~No pump-curve data~The kill rate lies outside your points. Add a line to the curve.', '⚠~at least two pump-curve points~Type the pump curve, or leave the pump unchecked.', '⚠~does not reach the pressure~The injection path eats more than the pump gives at every rate.',
+'✓~stays below the fracture pressure~The formation stands the kill.', '✗~exceeds the fracture pressure~You would lose the fluid. Take a lower rate with a heavier fluid, or the other way round.', '✓~below its fracture limit~The shoe stands it.', '✗~above its fracture limit~The shoe breaks first.',
+'⚠~is the blowout path~Nothing can be pumped down the way the well flows up. Choose another injection path.', '⚠~is not read~The line shows how to write the numbers. There is no table until then.', '⚠~left out of the grid~These entries lie outside the limits.',
+'✓~Path taken from~Path, depths and pressure of [[wellperf]] are in use.', '⚠~No worst-case discharge run~The path comes from the stored well. For the largest rate run the [[glossary#wcd|worst-case discharge]] on [[wellperf]] first.', '⚠~from previous inputs~Run the worst case again on [[wellperf]].',
+'✗~is needed~The well on [[wellperf]] is not complete. Fill it in there, or type the path here.', '⚠~not verified against~A screening. Plan the kill with your well control specialist.', '⚠~changes the turbulent~Compare both rheologies before you decide.'],
+method: ['The path is full of kill fluid that flows up. Exit pressure + column + friction has to reach the reservoir pressure.', 'Pump pressure = the same balance down the injection path.'],
+limits: ['Provisional: not checked against a published example.', 'Reservoir fluid that is still in the path is not counted. While gas is in it, you need more rate than shown.', 'A path from [[wellperf]] is kept while the page is open. When you come back, take it again.'],
+example: { title: 'A lighter fluid through a wide work string', noLoad: true, setup: ['The well the page opens with. Type {{9.6|densityLiquid}} and an injection pipe ID of {{4.276|lengthSmall|3}}. Tick **Include the dynamic kill**.', 'Pump curve: 200 5000, 400 4500, 600 3500, 800 2500, one pair in a line, in Field units.'],
+result: ['Static kill density {{10.38|densityLiquid|2}}, so {{9.6|densityLiquid}} needs a rate: {{548|liquidRateSmall}}.', 'The pump needs {{1000|pressure}} and {{320|power}}; the curve allows {{3758|pressure}}.', 'Through the tubing of the kill sheet it would need {{10723|pressure}}: red.'], check: flow('dynamic') },
+problems: ['It says that the path is not kept~Press **Take from ▾** again, or **Use the manual conduit**.', 'It asks for diameters~The kill sheet uses the sections of the drawing. Type the sizes of the path here.', 'The list of densities is refused~Put spaces or ; between the numbers. A comma can mean two things.'], related: ['wellperf', 'complfluids'] },
+{ id: 'gradient', title: 'Column pressures', keywords: ['hydrostatic', 'gradient', 'gas column', 'bottomhole pressure'],
+quick: ['Choose under **Pressure given at** where you know the pressure.', 'Type it as **Known pressure**, then the vertical length of the whole column.', 'Split the column: gas on top, a mixed part, liquid for the rest.', 'Type the density of the liquid and the gravity, temperature and Z of the gas.', 'Read the pressure at the other end and the table for the depths between.'],
+inputs: ['Pressure given at~wk_gdir~~Surface, find bottomhole~The other choice goes from bottom to surface: what a shut-in well will show.', 'Known pressure~wk_gp~p~1500~Gauge pressure at that end, with the well static.', 'Column TVD~wk_gtvd~l~10000~Vertical depth from the gauge to the point you want.',
+'Gas cap length~wk_glen~l~2000~Vertical length of the gas on top, from an echo or a gradient survey. {{4000|length}} in place of {{2000|length}} takes {{822|pressure}} off the bottom.', 'Mixed column length~wk_gmix~l~1000~Vertical length where gas bubbles through liquid. 0 when there is none.',
+'Liquid holdup, mixed column~wk_ghl~%~40~Share of liquid in that part, 0 to 100.', 'Liquid density~wk_grho~D~8.6~Of oil, water or mud. It carries most of the pressure.', 'Gas gravity, air = 1~wk_gsg~~0.65~0.55 to 3.', 'Average temperature~wk_gt~t~150~Mean of the gas column, not of the reservoir.',
+'Average Z-factor~wk_gz~~0.9~0.2 to 2, from [[gaspvt]] at mean pressure and temperature. 0.8 in place of 0.9 adds {{12|pressure}} here.'],
+outputs: ['Bottomhole pressure, Surface pressure~The end you know and the one worked out.', 'Average gradient~Pressure over the whole length. Pure liquid of this density has the liquid gradient.', 'Gas cap, Mixed column, Liquid column~Depths and pressures at both ends of each part. Use them to place a gauge.'],
+verdicts: ['⚠~below atmospheric~The column is too heavy to stand to surface. The well is on vacuum: shorten the liquid.'], method: ['Liquid: 0.052 × density × length. Gas: the gradient grows with the pressure along the column.'],
+limits: ['Nothing flows. For a flowing well use [[wellperf]].', 'One temperature and one Z for all of the gas.'],
+example: { title: 'What a longer gas cap takes away', set: { wk_gdir: 's2b', wk_gp: 1500, wk_gtvd: 10000, wk_glen: 4000, wk_gmix: 1000, wk_ghl: 40, wk_grho: 8.6, wk_gsg: 0.65, wk_gt: 150, wk_gz: 0.9 }, calc: 'calcWellKill', setup: ['{{1500|pressureG}} at surface, {{10000|length}} deep, a gas cap of {{4000|length}}, the rest as the page opens.'],
+result: ['Bottomhole pressure {{4079|pressureG}}.', 'With {{2000|length}} of gas it is {{4900|pressureG}}.'], check: flow('gradient') },
+problems: ['The result is refused~Gas cap and mixed column are longer than the whole column. Or the bottom pressure is too low to hold it.', 'My gauge at the bottom reads another value~Move the gas length until both agree: that is where the liquid stands.'], related: ['gaspvt', 'wellperf'] },
+{ id: 'brines', title: 'Brines for the kill', keywords: ['clear brine', 'crystallisation', 'CaCl2', 'formate'],
+quick: ['Open **Brines**. The list shows the salts that reach your kill fluid and the next lighter one.', 'Read the last column: cost, scale, corrosion and handling.', 'Take a salt whose maximum lies well above your density. Close to it the brine crystallises.', '**All 12** shows every brine. [[complfluids#brine|Brine blend]] works out a mix of two.'],
+inputs: [], outputs: ['Max density~Typical highest density at room temperature.', 'Reaches kill fluid~Yes when that maximum is at or over the kill fluid.', 'Crystallisation / notes~What to look out for with this salt.'],
+verdicts: ['✓~Clear brines that reach~The four lightest that do. The table has the rest.', '✗~No clear brine~Take a weighted mud: no salt gets there.'],
+method: ['Each maximum is compared with the density of **Kill fluid** on top.'], limits: ['A guide. Ask the supplier for the crystallisation temperature and the density at well temperature.', 'Calcium and zinc brines can form scale with formation water: test both together.'],
+example: { title: 'A salt for a heavier kill', set: set({ wk_pres: 6500 }), calc: 'calcWellKill', setup: ['{{6500|pressure}} in the reservoir: the kill fluid is {{12.9|densityLiquid}}.'], result: ['Calcium chloride and sodium bromide no longer reach it. The lightest that does is potassium formate, up to {{13.1|densityLiquid}}.'], check: flow('brines') },
+problems: ['The one I have is not in the list~Press **All 12**. If it is lighter than the kill fluid, blend it with a heavier one.', 'Which one is cheapest?~The lightest that reaches the density with some room. Read the notes for cost and handling.'], related: ['complfluids', 'scale'] }] } } };
+} });
+})();
+
+// ─── END 48-calc-help-t-wellkill ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 48-calc-help-t-wells ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
-// Help topics (docs/UI-PLAN.md 6.1): Bottoms Up Time. Rows: topicOf() in 49-calc-help.js.
+// Help topics (docs/UI-PLAN.md 6.1, 6.3): Bottoms Up Time, one topic per tab. Rows: topicOf() in 49-calc-help.js. The tabs name them with data-help.
 (function () {
 'use strict';
 var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-wells', routes: ['bottomsup'], build: function () {
+var DEF = { circ_mode: 'forward', circ_end: 'closed', circ_fluid: 'newtonian', circ_q: 84, circ_vp: 90, circ_rho: 10, circ_mu: 1.5, circ_back: 0, circ_s1_md: 10000, circ_s1_id: 2.992, circ_s1_od: 3.5, circ_s1_rough: 0.0018, circ_h1_md: 10000, circ_h1_id: 6.276, circ_h1_rough: 0.0018, circ_tvdsrc: 'linear', circ_tvd: 10000, circ_surf: 0, circ_tools: 0, circ_frac: '', circ_pore: '', circ_tfrac: '', circ_kc: 0.45 };
+function set(o) { return Object.assign({}, DEF, o); }
+function flow(name) { return { kind: 'flow', name: name }; }
+// the fields that stand on both tabs: fluid, sections, vertical depth
+var FLUID = ['Fluid~circ_fluid~~Newtonian (viscosity)~Newtonian for water and brine. For a mud take PV and [[glossary#yp|YP]], or a fluid saved on [[complfluids#rheo|Fluid rheology]].', 'Fluid density~circ_rho~D~10~At surface. A saved fluid does not change it: type it here too.',
+'Viscosity~circ_mu~u~1.5~About 1 for water, more for a heavy brine. For Newtonian only.', 'Plastic viscosity~circ_pv~u~22~PV from the mud report: reading at 600 less reading at 300.', 'Yield point, dial~circ_yp~~12~YP from the mud report, in dial units. It decides the friction at low rate.'],
+GEO = ['Size~circ_s1_tub~~Custom (type the sizes)~Pick a pipe and its ID and OD are filled in. The same list stands in every line.', 'Bottom MD~circ_s1_md~l~10000~Measured depth where this pipe ends. Each line begins where the one above ends.', 'ID~circ_s1_id~L~2.992~Bore of the pipe. {{2.441|lengthSmall|3}} in place of {{2.992|lengthSmall|3}} nearly triples the loss in the string.',
+'OD~circ_s1_od~L~3.5~Outside of the pipe. It narrows the annulus.', 'Roughness~circ_s1_rough~~{{0.0018|lengthSmall|4}}~Clean steel. It counts for a Newtonian fluid only.',
+'Size~circ_h1_cas~~Custom (type the sizes)~Casing or liner from the list. For open hole leave it and type the hole diameter.', 'Bottom MD~circ_h1_md~l~10000~It has to reach at least as deep as the string.', 'ID / hole diameter~circ_h1_id~L~6.276~What the string stands in.', 'Roughness~circ_h1_rough~~{{0.0018|lengthSmall|4}}~Of casing or hole.',
+'MD to TVD~circ_tvdsrc~~Linear to the string bottom TVD~Straight line to the depth below, or the survey of the drawing or of [[wellperf]]. A take sets it.', 'String bottom TVD~circ_tvd~l~10000~Vertical depth of the end of the string. In a deviated well the measured depth gives far too much pressure.'],
+STRING = 'Flow with the string inside~circ_flow~~Choose~Shows when the drawing has a string inside the tubing. Say if the flow goes through it, or down the tubing alone.';
+var SAID = ['⚠~was changed since~The drawing is newer than these lines. **Take the strings again**.', '⚠~has no survey~Type the vertical depth, or press the button if the well is vertical.', '⚠~No survey was taken~Take the strings from the drawing first, or type the vertical depth.', '⚠~has no usable survey~Enter the survey on [[wellperf]], or type the vertical depth.',
+'⚠~were edited after they were taken~The numbers are for the lines as they stand. Take the strings again to go back.', '⚠~is not taken~A string or a small line inside the tubing is left out. The real pump pressure is higher.', '⚠~are those of this card~The drawing has no casing for this part. Check the hole lines.', '⚠~The well schematic shows~Something closes the way there. The numbers are for an open one.', '⚠~ends at~Below its last station the survey is carried on straight.',
+'⚠~is not kept~The drawing has no roughness, so {{0.0018|lengthSmall|4}} is taken. Type yours again if the pipe is old.', '⚠~no casing around~Fill in the hole lines yourself.', '⚠~first section is taken from 0~The drawing starts a little below the wellhead. That length counts as the same pipe.', '⚠~Release 6.0~Only for a file that somebody opens with an old release.', '⚠~Not assessed~One pipe stands inside another here. Take the strings from [[schematic]].', '⚠~is not in the project~The saved fluid is gone. Choose another one.', '⚠~nothing was taken~The line says why. Correct it there, or type the lines.'];
 return { guides: {
-bottomsup: { route: 'bottomsup', reviewed: 'v6.3', reviewedSrc: 'b65cf945', units: 'dual', keywords: ['lag time', 'returns', 'sample arrival'],
-notDocumented: [{ pattern: '^circ_(s|h)[1-5]_(tub|cas|md|id|od|rough)$', why: 'the rows of the string and hole tables: explained as String and Hole rows' }, { pattern: '^circ_(inner|schem|open|go|calc|take|use|scalc|flow|pv|yp|tab|geom)\\w*$', why: 'tabs, buttons and fields that show only when they apply (quick start)' }],
-purpose: 'When fluid from the bottom of the tubing reaches the surface, and what circulating it takes.',
+bottomsup: { route: 'bottomsup', reviewed: 'v6.6', reviewedSrc: '2ab0b187', units: 'dual', keywords: ['lag time', 'returns', 'sample arrival', 'circulation', 'hydraulics'],
+purpose: 'When fluid from the bottom reaches the surface, what circulating it takes, and how fast a string may move.',
+notDocumented: [{ pattern: '^circ_[sh][2-5]_', why: 'the other lines of the two tables, explained at line 1' }, { pattern: '^circ_(inner|schem)$', why: 'records of what was taken, never shown' }, { pattern: '^circ_(tab[12]|calc|scalc|take|take_schem|usevol|again)$', why: 'buttons: the page calculates by itself, and the menus take the strings' }, { pattern: '^wts_t_', why: 'the tabs' }],
+boldExempt: ['Enter', 'Take the strings again', 'Circulation in the report', 'Copy the section table'],
+noRefs: 'Quick time is volume over rate. Circulate and Trip are provisional.', related: ['casing', 'schematic', 'complfluids', 'wellkill'],
+shots: [{ id: 'view', view: 'both', alt: 'Bottoms Up Time: tabs Quick time, Circulate and Trip, six answers, rate and volume at the left', caption: 'The page as it opens', callouts: [{ sel: '#bu_q', n: 1 }, { sel: '#bu_vol', n: 2 }] }],
 topics: [
-{ id: 'time', title: 'Bottoms up time', alias: ['page'],
-quick: ['Type the **Flow Rate** up the tubing.', 'Type the **Tubing Volume** from the bottom to the surface. [[casing]] gives it for a size and a length.', 'Press **Calculate**: minutes, and hours, minutes and seconds.', 'Add the time through the surface lines before you take the sample.'],
-inputs: ['Flow Rate~bu_q~Q~5000~What moves up the tubing, at tubing conditions. Half the rate takes twice the time.', 'Tubing Volume~bu_vol~v~25~Inside volume from the perforations or the pump-in point to the surface.'],
-outputs: ['Flow Rate~The same rate per minute, to compare with a pump.', 'Bottoms Up Time~Minutes, and below it hours, minutes and seconds.'],
-method: ['Volume ÷ rate. It is the time for a sample, the tail of a [[glossary#cushion|cushion]] or a pill to reach the surface.'],
-limits: ['One fluid at a steady rate. Gas that comes out of the oil on the way up makes the stream faster: the real arrival is sooner.'],
-example: { title: '2-7/8 tubing, about {{10000|length}}', set: { bu_q: 2400, bu_vol: 58 }, calc: 'calcBottomsUp', setup: ['Flow rate {{2400|liquidRate}}, tubing volume {{58|volume}}.'], result: ['34.8 minutes, 0:34:48.'],
-check: { kind: 'page', calc: 'calcBottomsUp', set: { bu_q: '2400', bu_vol: '58' }, expectText: ['34.8 minutes', '0:34:48'] } },
-problems: ['Where do I get the volume?~[[casing]] for one size. The card Circulation hydraulics below works it out for several sizes and can write it into the field.', 'The sample came earlier~Gas in the tubing, or a rate above the one you typed.'] },
-{ id: 'circ', title: 'Circulation hydraulics', keywords: ['pump pressure', 'ECD', 'reverse circulation', 'surge', 'swab', 'trip speed'],
-quick: ['Tick **Open** in the title of **Circulation hydraulics**.', 'Fill in the string and the hole, or press **Take the strings from the schematic**.', 'Choose the fluid and type its density, the string bottom TVD and the back pressure at the outlet.',
-'On **① Circulate** choose the direction and the rate, and calculate.', '**② Trip (surge / swab)** gives the pressure while the string moves, and the fastest safe trip.'],
-inputs: ['Open~circ_on~~off~Opens the card. While it is closed it is not in the report.', 'Fluid~circ_fluid~~Newtonian~Newtonian for water and brine. PV / [[glossary#yp|YP]] or a fluid saved on [[complfluids]] for mud.', 'Fluid density~circ_rho~D~10~At surface conditions.', 'Viscosity~circ_mu~u~1.5~For Newtonian: about 1 cp for water, more for a heavy brine.', 'MD to TVD~circ_tvdsrc~~Linear~Take a survey when the well is deviated, or the hydrostatic pressure is too high.',
-'String bottom TVD~circ_tvd~l~10000~Leave it blank with a survey. Without one the page asks whether the well is vertical.', 'Back pressure at the outlet~circ_back~P~0~On the choke at the return side. It adds to the pressure on the formation.',
-'Direction~circ_mode~~Forward~Forward: down the string, up the annulus. Reverse: the other way.', 'Circulation rate~circ_q~w~84~Of the pump.', 'Surface-line Δp~circ_surf~P~0~Loss in the lines between pump and well, at this rate.', 'Tool Δp~circ_tools~P~0~Loss through tools in the string, from their data sheet.',
-'Fracture EMW at bottom, optional~circ_frac~~~Type it to get a verdict on losses.', 'Trip speed~circ_vp~S~90~Speed of the string while running in or pulling.', 'String end~circ_end~~Closed end~Closed pushes all the fluid up the annulus: the worse case.',
-'Clinging constant K_c~circ_kc~~0.45~How much fluid moves with the pipe. The value is assumed.', 'Pore-pressure EMW, optional~circ_pore~~~To get a verdict on swabbing the well in.', 'Fracture EMW, optional~circ_tfrac~~~To get a verdict on surging.',
-'String and Hole rows~~~~From the top down: size, bottom depth, inside and outside diameter, roughness. Rows you leave blank do not count.'],
-outputs: ['Pump pressure, BHP~What the pump and the formation see at this rate.', '[[glossary#ecd|ECD]]~The bottom-hole pressure of the column and the annulus friction as a density. EMW at bottom also holds the back pressure.', 'Volumes and bottoms-up~Both ways. The string volume can be written into Tubing Volume above.'],
-verdicts: ['✗~above the fracture EMW~Losses are likely: pump or trip slower, take back pressure off, or lighten the fluid.', '✗~below the pore-pressure EMW~Pulling this fast can swab the well in. Trip slower.', '⚠~has no survey~Type the TVD, or say that the well is vertical.'],
-method: ['Friction in the pipe and in the annulus for the fluid you choose, section by section. Surge and swab with the clinging constant.'],
-limits: ['Provisional: not checked against a published example.', 'No tool joints, bit nozzles, cuttings or heave. The annulus is taken as concentric.', 'Down an inner string and back up around it is not worked out. An injection string is named, not taken.'],
-problems: ['Do I have to type the strings?~No. One button takes them from the schematic, another takes strings and survey from [[wellperf]].', 'A string stands inside the tubing~The page asks which way the flow goes: through it, or in the tubing alone.', 'The verdict line is missing~Type the fracture or the pore-pressure value: they are optional.'], related: ['wellkill', 'schematic'] }],
-boldExempt: ['Open'],
-noRefs: 'Volume ÷ rate. The circulation card is provisional.', related: ['casing', 'wts', 'complfluids'],
-shots: [{ id: 'view', view: 'both', alt: 'Bottoms Up Time page', caption: 'The page as it opens', callouts: [{ sel: '#bu_q', n: 1 }, { sel: '#bu_vol', n: 2 }, { sel: '#pgBody .btn-primary', n: 3 }] }] }
+{ id: 'quick', title: 'Quick time', alias: ['time', 'page', 'bottomsup'], keywords: ['bottoms up', 'lag', 'sample'],
+quick: ['Type the **Flow Rate** in the tubing.', 'Type the **Tubing Volume** from the perforations to surface. [[casing]] gives it for a size and a length.', 'Read the time in minutes, and in hours, minutes and seconds.', 'Add the time through the surface lines before you take the sample.'],
+inputs: ['Flow Rate~bu_q~Q~5000~What moves up the tubing, at tubing conditions: oil and water with the gas still in them. Half the rate takes twice the time.', 'Tubing Volume~bu_vol~v~25~Inside volume from the depth the fluid starts at. For several sizes use **Circulate**: a button there writes the volume into this field.'],
+outputs: ['Bottoms Up Time~How long a drop from the bottom needs to surface at this rate.', 'Quick time~The same time on top, on every tab.'],
+verdicts: [], method: ['Volume over rate.'],
+limits: ['One fluid at a steady rate. Gas that comes out of the oil makes the stream faster, so the sample arrives sooner.', 'In a gas well the time is much shorter than for liquid: the stream speeds up on its way.'],
+example: { title: '2-7/8 tubing, about {{10000|length}}', set: { bu_q: 2400, bu_vol: 58 }, calc: 'calcBottomsUp', setup: ['Flow rate {{2400|liquidRate}}, tubing volume {{58|volume}}.'], result: ['34.8 minutes, 0:34:48.'], check: flow('quick') },
+problems: ['The sample came earlier~Gas in the tubing, or a higher rate than the one you typed.', 'The sample came later~The well was still loading up, or the rate at the bottom is lower than at the meter.', 'A value jumps back~Both have to be above 0. The line at the field says so.'], related: ['casing', 'wts'] },
+{ id: 'circ', title: 'Circulate', keywords: ['pump pressure', 'ECD', 'reverse circulation', 'friction'],
+quick: ['Press **Take from ▾**: [[schematic]] or [[wellperf]] fills in strings, casing and survey. Or type one line per pipe size, from surface down.', '**+ Add string section** and **+ Add hole section** bring the next line.', 'Choose **Direction** and **Fluid**. Type rate, density and back pressure.', 'Read **Pump pressure**, **BHP** and [[glossary#ecd|ECD]] on top, and the time for the bottoms under **Volumes & bottoms-up**.', 'Type the **Fracture EMW** to get a verdict on losses.', 'Tick **Include in the report** when the numbers belong to the job.'],
+inputs: ['Include in the report~circ_on~~off~Prints Circulate and Trip with the page. On the screen the numbers always stand there.', 'Direction~circ_mode~~Forward~Forward: down the string, up the annulus. Reverse brings the bottoms up faster but puts the loss of the string on the formation: {{5303|pressure}} at the bottom in place of {{5219|pressure}}.',
+'Circulation rate~circ_q~w~84~Of the pump. Twice the rate takes {{447|pressure}} of pump pressure in place of {{122.5|pressure|1}}.'].concat(FLUID, ['Back pressure~circ_back~P~0~Held on the choke at the return side. It adds to pump pressure and bottom.'], GEO, ['Surface-line Δp~circ_surf~P~0~Loss between pump and well at this rate.', 'Tool Δp~circ_tools~P~0~Loss through tools in the string, from their data sheet.', 'Fracture EMW~circ_frac~~blank~Density at which the formation at the bottom breaks down. Without it nothing is judged.', STRING]),
+outputs: ['Pump pressure~Loss in string, annulus, lines and tools, with the back pressure.', 'BHP~Pressure at the end of the string while you pump.', '[[glossary#ecd|ECD]]~Column and annulus friction as a density, without back pressure.', 'EMW at bottom~The same with the back pressure. This one is compared with the fracture value.', 'Bottoms-up~Time for the annulus in forward, for the string in reverse. Both stand in the second box.',
+'Section table~Velocity, Reynolds number, regime and loss per pipe. It shows where the pressure goes.', 'String volume~The button under it writes it into **Quick time**.'],
+verdicts: ['✓~at or below the fracture EMW~The formation stands this rate.', '✗~is above the fracture EMW~Losses are likely. Pump slower, take back pressure off, or lighten the fluid.', '⚠~read low~The result is on the hopeful side: the real loss can be higher. Leave room.'].concat(SAID),
+method: ['Friction per section, for the fluid you choose. In the annulus the two pipes stand in the centre of each other.', 'BHP = back pressure + column + loss on the return side.'],
+limits: ['Provisional: not checked against a published example.', 'No tool joints, bit nozzles or cuttings, and no change with temperature.', 'Down a string inside the tubing and back up around it is not worked out.'],
+example: { title: 'Twice the pump rate', set: set({ circ_q: 168 }), calc: 'calcCirc', setup: ['The string the page opens with, {{168|liquidRateSmall}} in place of {{84|liquidRateSmall}}.'], result: ['Pump pressure {{447|pressure}} in place of {{122.5|pressure|1}}, ECD {{10.13|densityLiquid|2}} in place of {{10.04|densityLiquid|2}}.', 'The bottoms are up after 65.9 minutes in place of 131.8.'], check: flow('circ') },
+problems: ['A red box stands in place of the numbers~It names the section and what does not fit: a gap, an ID over the OD, or a hole that ends too early.', 'It asks for the vertical depth~The drawing has no survey. Type it, or say that the well is vertical.', 'The real pump pressure is higher~Tool joints, a small line inside or thicker fluid. Compare at two rates and correct the viscosity.', 'A take overwrote my lines~Press Undo in the message.'], related: ['schematic', 'wellperf', 'complfluids'] },
+{ id: 'trip', title: 'Trip', keywords: ['surge', 'swab', 'trip speed', 'running in', 'pulling out'],
+quick: ['Check the sections: they are the same as on **Circulate**.', 'Choose the **String end** and type the **Trip speed**.', 'Type **Pore EMW** for pulling out and **Fracture EMW** for running in.', 'Read swab and surge on top as **Trip EMW**, and the line that says if the speed is allowed.', 'Read **Maximum trip speed**, or pick a speed from the table.'],
+inputs: ['Include in the report~circ_on~~off~The same tick as on **Circulate**.', 'String end~circ_end~~Closed end~Closed pushes all the fluid up the annulus: the worse case. Take it for a plug, a check valve or a packer.', 'Trip speed~circ_vp~S~90~Of the string at its fastest, not the mean of a stand. Twice the speed gives {{76.4|pressure|1}} in place of {{21.7|pressure|1}}.'].concat(FLUID, ['Back pressure~circ_back~P~0~On the annulus while you run in. It adds to the surge, not to the swab.'], GEO, ['Pore EMW~circ_pore~~blank~Reservoir pressure as a density at this depth. Without it the swab is not judged.', 'Fracture EMW~circ_tfrac~~blank~Without it the surge is not judged.', 'Clinging const. K_c~circ_kc~~0.45~Share of the fluid that moves with the pipe, 0 to 1. The value is assumed. A lower one gives less pressure.', STRING]),
+outputs: ['Surge EMW~What the formation sees while you run in.', 'Swab EMW~What is left of the column while you pull. Under the pore pressure the well comes in.', 'Annulus Δp~Pressure the moving pipe makes. It is added for surge and taken off for swab.', 'Maximum trip speed~Fastest speed that keeps to your limit. It shows only with **Pore EMW** or **Fracture EMW**.', 'Speed table~Twelve speeds from {{10|tripSpeed}} to {{300|tripSpeed}} for the driller.'],
+verdicts: ['✓~stays at or above the pore-pressure~The well does not come in at this speed.', '✗~is below the pore-pressure~You would swab the well in. Pull slower, or fill the hole with a heavier fluid.', '✓~stays at or below the fracture~The formation stands this speed.', '✗~is above the fracture EMW~Losses are likely. Run in slower.'],
+method: ['The pipe pushes its own volume, and a share of the annulus moves with it. The friction of that flow gives the pressure.'],
+limits: ['Provisional, and steady movement only: no pressure waves, no heave, no gel to break.', 'With an open end the flow into the string is not counted.', 'Packers, centralisers and balled-up tools narrow the way: type their OD as a section, or go much slower.'],
+example: { title: 'How fast may I pull?', set: set({ circ_vp: 180, circ_pore: 9.9 }), calc: 'calcCircSurge', setup: ['The string the page opens with, {{180|tripSpeed}}, pore pressure {{9.9|densityLiquid}}.'], result: ['Swab {{9.853|densityLiquid|3}}: red, below the pore pressure.', 'Up to {{145.8|tripSpeed|1}} the well stays in.'], check: flow('trip') },
+problems: ['No verdict line stands there~Type the pore or the fracture value: both are optional.', 'The maximum says that it is above {{1000|tripSpeed}}~The annulus is wide: speed is not your limit.', 'The numbers hardly move~That is right for a wide annulus with brine. A mud and a tight annulus change that.'], related: ['schematic', 'complfluids'] }] }
 } };
 } });
 })();
@@ -15691,7 +15974,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
 var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
-G.WTS_helpContent.factories.push({ group: 'utilities', routes: ['gascalc', 'fluid', 'gaspvt', 'chem', 'scale', 'gensz', 'cablesz', 'vdrop', 'elec', 'analogsig'], build: function () {
+G.WTS_helpContent.factories.push({ group: 'utilities', routes: ['gascalc', 'fluid', 'gaspvt', 'scale', 'gensz', 'cablesz', 'vdrop', 'elec', 'analogsig'], build: function () {
 var FU = ' in **Fluids & Utilities**.', AT = 'Absolute temperature, not °F.', EL = ['gensz', 'cablesz', 'vdrop', 'elec'];
 function I(l, id, t) { var o = { label: l }; if (id) o.id = id; if (t) o.text = t; return o; }
 function O(l, t) { return { label: l, text: t }; }
@@ -15764,21 +16047,6 @@ check: { kind: 'compute', fn: 'WTS_gaspvt_compute', tol: 0.001, input: { sg: 0.7
 pitfalls: ['For a rich or wet gas use a lab Z.'],
 refs: [{ std: 'DAK (1975); Hall–Yarborough (1973); Wichert–Aziz (1972)', note: 'Z' }, { std: 'AGA Report No. 3', note: 'Fpv' }], related: ['gascalc', 'aga3', 'hydrate'],
 shots: S('Gas PVT inputs and results', ['#gp_sg'], ['#gp_root .card:nth-child(2)', 'Separator card and Calculate', ['#gp_psep', '#gp_calc']]) }),
-chem: G0('chem', 'f3bb581d', ['dosage', 'ppm', 'chloride'], {
-purpose: 'Chemical injection rates in cc/min from flow and ppm dosage, and chlorides by silver-nitrate titration.',
-what: ['Rate = flow × ppm × 0.0001104. For injection points and pumps use [[cheminj]].'],
-when: ['Setting antifoam or demulsifier pump rates.', 'Checking water salinity.'],
-steps: [{ t: sel('Chemical & Dosage'), shot: 'view' },
-{ t: 'Enter the **Flow Rate** ①. Type a **Product** and **Dosage**, then select **+ Add**; ✕ removes a row.' },
-{ t: 'Select **Calculate All** to refresh the rates.' },
-{ t: 'For chlorides, enter A, B, N and D and select **Calculate**.' }],
-inputs: L('ch_q=Flow Rate;ch_prod=Product|Name only.;ch_ppm=Dosage|ppm by volume.;cl_a=A: Silver Nitrate Used|ml, at least B.;cl_b=B: Blank Titration;cl_n=N: AgNO₃ Strength|Normality.;cl_d=D: Sample Volume'),
-outputs: [O('Rate (cc/min)', 'Per row.'), O('Chloride Results', 'Chlorides, NaCl, rough brine gradient.')],
-example: { title: 'Defaults', setup: ['{{12000|liquidRate}}; 1, 10, 30 ppm; 29.3 ml of 0.1 N on 1 ml.'], result: ['1.32, 13.25, 39.75 cc/min; 103,868.5 ppm.'],
-check: P('calcChloride', {}, ['Antifoam11.32', 'Chlorides (ppm Cl⁻)103,868.5']) },
-pitfalls: ['Dosage is ppm by volume, not by weight.'],
-refs: [{ std: 'Standard Methods 4500-Cl⁻ B', note: 'chloride' }], related: ['cheminj', 'scale'],
-shots: S('Chemical & Dosage', ['#ch_q']) }),
 scale: G0('scale', '5eb500eb', ['water analysis', 'saturation index', 'calcite', 'barite'], {
 purpose: 'Screens a water analysis for scale: charge balance, carbonate indices and saturation indices for five minerals.',
 what: ['Charge balance, Langelier and Stiff–Davis indices, and Oddo–Tomson saturation indices (SI) at your conditions and against temperature.'],
@@ -15878,7 +16146,7 @@ shots: S('Analog Signal', ['#as_type', '#as_lo']) })
 var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
-G.WTS_helpContent.factories.push({ group: 'welltest', routes: ['testlog', 'casing', 'integrity', 'flowline', 'lineheat', 'pipesz'], build: function () {
+G.WTS_helpContent.factories.push({ group: 'welltest', routes: ['testlog', 'flowline', 'lineheat', 'pipesz'], build: function () {
 var V = 'v3.3.2', CALC = 'The page also updates on every change.';
 return { guides: {
 
@@ -15915,84 +16183,6 @@ testlog: {
   pitfalls: ['Linked delays: compare the P90 with Fully correlated.', 'Rows between meter readings: cumulatives are higher than before 6.2.'],
   noRefs: 'Rate chain of [[oilgas]]; tolerances are yours.',
   related: ['oilgas', 'aga3', 'prism'],
-},
-
-casing: {
-  route: 'casing', reviewed: V, reviewedSrc: '4dac2cfe', units: 'dual',
-  keywords: ['annulus', 'capacity', 'drift', 'tubular'],
-  purpose: 'Capacity and volume of casing, tubing and the annulus, from the shared tubular table.',
-  what: ['Pick each string by OD and weight. The page gives ID, drift, capacity per foot and total volume, and the annulus.'],
-  when: ['Plan a kill, a circulation or a [[glossary#cushion|cushion]].', 'Get the tubing volume for [[bottomsup]].'],
-  steps: [
-    { t: 'Select **Casing & Integrity** in **Well Test & Flowlines**; this page is its first tab.', shot: 'view' },
-    { t: 'Choose the **Casing** ① and the **Tubing** ②.' },
-    { t: 'Enter the **Casing Length** ③ and the **Tubing Length**.' },
-    { t: 'Select **Calculate** ④.' },
-  ],
-  inputs: [
-    { label: 'Casing', id: 'ct_cas', text: 'OD and weight; the list shows the ID.' },
-    { label: 'Tubing', id: 'ct_tub', text: 'Must fit inside the casing ID.' },
-    { label: 'Casing Length', id: 'ct_cl', def: '{{10000|length}}' },
-    { label: 'Tubing Length', id: 'ct_tl', def: '{{9800|length}}', text: 'The annulus runs over the shorter length.' },
-  ],
-  outputs: [{ label: 'ID, API drift, Capacity, Total Volume', text: 'Per string; the annulus uses casing ID² less tubing OD².' }],
-  example: { title: 'Casing “7" OD — 29 lb/ft”, tubing “2.875" OD — 6.5 lb/ft”',
-    setup: ['Lengths {{10000|length}} and {{9800|length}}.'],
-    result: ['Tubing {{0.005788|capacity|6}}, {{56.72|volume|2}}.', 'Annulus {{0.02912|capacity|5}}, {{285.37|volume|2}}.'],
-    check: { kind: 'page', calc: 'calcCasing', set: { ct_cas: '14', ct_tub: '2', ct_cl: '10000', ct_tl: '9800' }, expectText: ['0.005788', '56.72', '0.02912', '285.37'] } },
-  tips: ['“does not fit inside the casing ID”: choose a smaller tubing or a larger casing.'],
-  pitfalls: ['Plain pipe: no allowance for couplings or packers.'],
-  refs: [{ std: 'API Spec 5CT', note: 'sizes, weights, drift' }],
-  related: ['integrity', 'bottomsup', 'wellkill', 'complfluids'],
-  shots: [{ id: 'view', view: 'both', alt: 'Casing and Tubing Size page', caption: 'The page as it opens',
-    callouts: [{ sel: '#ct_cas', n: 1 }, { sel: '#ct_tub', n: 2 }, { sel: '#ct_cl', n: 3 }, { sel: '#pgBody .btn-primary', n: 4 }] }],
-},
-
-integrity: {
-  route: 'integrity', reviewed: 'v6.1', reviewedSrc: '53d78c29', units: 'dual',
-  keywords: ['burst', 'collapse', 'triaxial', 'von Mises', 'packer force', 'tubing movement', 'space-out', 'APB', 'MAASP', 'coiled tubing', 'stretch', 'free point'],
-  notDocumented: [{ pattern: '^ig_', why: 'model-backed inputs on tabs ① to ⑤, labelled on the page and in the Notes' }],
-  purpose: 'Screening checks of the casing and the test string for the well of [[wellperf]]: load cases, packer forces and annulus pressure.',
-  what: ['Strings, survey and temperatures come from the Well Performance model; grades, packer and steps are saved with it. Every method is provisional: a screening check, not a design certification.'],
-  when: ['Before a test: will the tubing and casing take the test pressures?', 'Packer forces and the seal length for the operating steps.', 'Annulus pressure when the well heats up.'],
-  steps: [
-    { t: 'Describe the well on [[wellperf]] ③ (survey, tubing, casing).' },
-    { t: 'Select **Casing & Integrity** in **Well Test & Flowlines**, then the **Integrity** tab.' },
-    { t: 'On **① Well & pipe** give each string a grade or ratings, the packer and the fluids.' },
-    { t: '**② Load cases**: tick the cases, the test and injection pressures and the design factors.' },
-    { t: '**④ Test string**: add the steps (a set step first) or **Steps from the Test Data Sheet** (②).' },
-    { t: 'Also on ④, **Coiled tubing or velocity string**: enter one string or copy it from [[schematic]] or the well model. Two pulls and the stretch between them give the free length.' },
-    { t: '**⑤ Annulus pressure**: tick the annuli and add heating, bleed or top-up steps.' },
-    { t: 'Read the boxes and the **Integrity summary**; **③ Limit plot** shows the triaxial envelope.' },
-  ],
-  inputs: [
-    { label: 'Ratings', text: 'Burst: Barlow on 87.5 % of the wall unless entered. Collapse only as entered: without it the check reads "collapse rating needed".' },
-    { label: 'Load cases', text: 'Tubing leak, annulus test, gas to surface, injection, shut-in on oil, full evacuation, tubing evacuated. [[glossary#sithp|SITHP]]: entered, Test Data Sheet, shut-in solve or p̄r less a column; the source is shown.' },
-    { label: 'Steps', text: 'Tubing and casing pressures, temperature and rate per step, each relative to the set step. [[glossary#slackoff|Slack-off]] needs a landed packer.' },
-    { label: 'Annuli', text: 'Volume from the strings or entered; water and brine properties from the B_w correlation, others entered; gas cap, [[glossary#ballooning|ballooning]].' },
-  ],
-  outputs: [
-    { label: 'Load cases, Triaxial check', text: 'Safety factor per case and string with the governing depth; positive axial load = tension; dogleg bending included.' },
-    { label: 'Test-string movement, Packer forces', text: 'Piston, ballooning, buckling and temperature; packer force, [[glossary#fictitious|fictitious force]]; [[glossary#sealtravel|seal travel]] over all steps + {{2|length}} margin (assumed): Space-out.' },
-    { label: 'Coiled tubing check', text: 'Weight at the injector, balance depth, safety factors and pull left, also above the stripper; stretch. Collapse only against the rating you enter. No fatigue, reel bending, friction, buckling or lock-up.' },
-    { label: 'Annulus temperatures, Annulus pressure build-up', text: 'Conduction-only annulus temperatures; pressure per step against MAASP and the burst / collapse ratings.' },
-  ],
-  verdicts: [
-    { mark: '✓', match: 'every load case is within', text: 'All cases at or above their design factors.' },
-    { mark: '✗', match: 'below its design factor', text: 'A case fails: see the governing row.' },
-    { mark: '⚠', match: 'collapse rating needed', text: 'A check is open, never passed: enter the rating.' },
-    { mark: '⚠', match: 'has no tubing string', text: 'Add the tubing on Well Performance ③.' },
-    { mark: '✗', match: 'no volume', text: 'Enter the annulus volume or add the strings.' },
-    { mark: '⚠', match: 'not a design certification', text: 'The provisional label of every block.' },
-  ],
-  example: { title: 'Burst rating of the L80 production casing',
-    setup: ['OD {{7|lengthSmall}}, wall {{0.362|lengthSmall|3}}, minimum yield {{80000|pressure|0}}.'],
-    result: ['Barlow burst {{7240|pressure|0}}.'],
-    check: { kind: 'compute', fn: 'WTS_wp_integrity.ratings', tol: 1e-6, input: { od_in: 7, wall_in: 0.362, Yp_psi: 80000 }, expect: { burst_psi: 7240 } } },
-  tips: ['Use the Casing & Tubing selection on ① to fill the strings from the casing page.'],
-  pitfalls: ['Steady temperatures: early heat-up is not modelled. Outer casings are rated, not loaded.', 'Release 6.0 and older do not show the coiled tubing check.'],
-  noRefs: 'Barlow, Lamé, von Mises, Lubinski 1962, Hammerlindl 1977 and Halal & Mitchell 1994: provisional, own arithmetic.',
-  related: ['wellperf', 'casing', 'testlog'],
 },
 
 flowline: {
@@ -42237,7 +42427,7 @@ pipesz: {
                 '<button type="button" id="circ_calc" tabindex="-1">Calculate</button><button type="button" id="circ_scalc" tabindex="-1">Calculate</button><button type="button" id="circ_take" tabindex="-1">Take the strings and survey from Nodal Analysis</button><button type="button" id="circ_take_schem" tabindex="-1">Take the strings from the schematic</button></div>' +
             '<div id="circ_body"><div class="wts-io">' +
             '<div class="wts-in" id="circ_in">' +
-              '<div class="card" data-help="drive"><label class="circ-on rp-skip" for="circ_on"><input type="checkbox" id="circ_on"> <span>Include in the report</span> <i>provisional, engineering screening</i></label>' +
+              '<div class="card"><label class="circ-on rp-skip" for="circ_on"><input type="checkbox" id="circ_on"> <span>Include in the report</span> <i>provisional, engineering screening</i></label>' +
                 '<div class="fg wts-line circ-two">' +
                   '<div data-circ-t="1" class="circ-w">' + _sel('circ_mode', 'Direction', [{ v: 'forward', t: 'Forward (down the string, up the annulus)' }, { v: 'reverse', t: 'Reverse (down the annulus, up the string)' }], 'forward') + '</div>' +
                   '<div data-circ-t="2" class="circ-w" style="display:none">' + _sel('circ_end', 'String end', [{ v: 'closed', t: 'Closed end' }, { v: 'open', t: 'Open end (inner flow ignored, ASSUMED)' }], 'closed') + '</div>' +
@@ -42250,7 +42440,7 @@ pipesz: {
                   '<div class="fg-item" id="circ_yp_box" style="display:none"><label for="circ_yp" data-short="Yield point, dial">Yield point YP (dial units)</label><input type="number" id="circ_yp" value="12" step="any" min="0"></div>' +
                   _fg('circ_back', 'Back pressure at the outlet (psi)', '0', ' min="0"').replace('<label for="circ_back">', '<label for="circ_back" data-short="Back pressure">') +
                 '</div></div>' +
-              '<div class="card" id="circ_geom" data-help="strings">' +
+              '<div class="card" id="circ_geom">' +
                 '<div class="circ-tbl">' + head('s') + s + add('s', 'Add string section') + '</div>' +
                 '<div class="circ-tbl">' + head('h') + h + add('h', 'Add hole section') + '</div>' +
                 '<div class="fg wts-line circ-two circ-tvd"><div class="circ-w">' +
@@ -42264,7 +42454,7 @@ pipesz: {
                 '<div id="circ_msg" class="rp-skip"></div>' +
                 '<div class="rp-skip" style="display:none"><input type="text" id="circ_inner" value="" aria-hidden="true" tabindex="-1"><input type="text" id="circ_schem" value="" aria-hidden="true" tabindex="-1"></div>' +
               '</div>' +
-              '<div class="card" data-help="limits"><div class="fg wts-line circ-two">' +
+              '<div class="card"><div class="fg wts-line circ-two">' +
                 '<div id="circ_t1" data-circ-t="1" class="circ-g">' +
                   _fg('circ_surf', 'Surface-line Δp (psi)', '0', ' min="0"') +
                   _fg('circ_tools', 'Tool Δp (psi)', '0', ' min="0"') +
@@ -42955,7 +43145,7 @@ pipesz: {
         var root = _byId('circ_root'), K = G.WTS_pageKit; if (!root || !K) return null; root.remove();
         var F = K.mount('bottomsup', body, {
             live: live, width: '380px', start: 'quick', now: 'Bottoms Up Time',
-            tabs: [{ id: 'quick', label: 'Quick time' }, { id: 'circ', label: 'Circulate' }, { id: 'trip', label: 'Trip', help: 'circ' }],
+            tabs: [{ id: 'quick', label: 'Quick time' }, { id: 'circ', label: 'Circulate' }, { id: 'trip', label: 'Trip' }],
             left: [{ tab: 'quick', ids: ['bu_q', 'bu_vol'] }], right: { quick: ['Results'] }, echo: ['Flow Rate'], fold: [['What this time tells', 'Notes']],
             rules: { bu_q: ['Flow rate', 0, Infinity, 'BPD', { above: true }], bu_vol: ['Tubing volume', 0, Infinity, 'bbl', { above: true }] },
             answers: _sum, onTab: function (id) { if (id === 'quick') return; _tab(id === 'trip' ? 2 : 1); if (!_byId('circ_root')) return; if (!_done('circ_res')) G.calcCirc(); if (id === 'trip' && !_done('circ_sres')) G.calcCircSurge(); _chart(); },
@@ -42964,7 +43154,7 @@ pipesz: {
                 { label: 'Copy the section table', why: _done('circ_res') && _byId('circ_res').querySelector('table') ? null : 'No circulation worked out yet', run: function () { K.copyTable(_byId('circ_res').querySelector('table'), 'The section table is on the clipboard'); } }]; } }
         });
         if (!F) { body.appendChild(root); return null; }
-        var st = document.createElement('style'); st.textContent = CSS; F.root.appendChild(st); F.root.appendChild(root); root.setAttribute('data-wts-pane', 'circ trip'); root.setAttribute('data-help', 'circ');
+        var st = document.createElement('style'); st.textContent = CSS; F.root.appendChild(st); F.root.appendChild(root); root.setAttribute('data-wts-pane', 'circ trip');      // the open tab names the help topic
         var od = G.WTS_rpOrder && G.WTS_rpOrder.bottomsup; if (od) od.push({ title: 'Circulation hydraulics Open', ids: IDS });
         FRAME = F; F.panes.refresh(); _keys(root); if (G.WTS_perfkit && G.WTS_perfkit.live) G.WTS_perfkit.live(root, function () { _chart(); });
         // the note card has no field: it belongs to Quick time
@@ -51041,7 +51231,6 @@ pipesz: {
   };
   // Parts found by what the last press was in: [selector, part, 'open' = it only has to be on the screen].
   var WHERE = {
-    bottomsup: [['#circ_root', 'circ']],
     modbus: [['#mbc_tpl', 'template'], ['#mbc_guide', 'setup']],
     welldyn: [['#wd_tab_lift', 'lift'], ['#wd_liftcard', 'lift']]
   };
@@ -53579,7 +53768,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var body = rows.map(function (f) {
             var lab = _esc(f[1]) + (f[2] ? ' <span class="wp-u">(' + _esc(_lab(f[2], f[2] === 'volume' ? 'bbl' : '1/psi')) + ')</span>' : '');
             return '<tr><td>' + lab + '</td>' + NAMES.map(function (nm, i) {
-                var a = _annRow(R, nm) || {}, on = _inc(R, nm), no = on ? '' : ' class="ig-no"', id = 'ig_apb_' + f[0] + '_' + nm, aria = 'Annulus ' + nm + ' ' + f[1];
+                var a = _annRow(R, nm) || {}, on = _inc(R, nm), no = on ? '' : ' class="ig-no"', id = 'ig_apb_' + f[0] + '_' + nm, aria = 'Annulus ' + nm + ', ' + f[1];
                 if (f[0] === 'on') return '<td><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + ' aria-label="' + _esc(aria) + '"></td>';
                 if (f[0] === 'open') return '<td' + no + '><input type="checkbox" id="' + id + '"' + (a.open ? ' checked' : '') + ' aria-label="' + _esc(aria) + '"></td>';
                 if (f[0] === 'fl') return '<td' + no + '>' + _sel(id, FLUIDS, a.fluid || 'water', aria) + '</td>';
@@ -53599,12 +53788,12 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var rows = ch.map(function (c, i) {
             var k = c.kind, v = '';
             if (k === 'step') {
-                v = '<select id="ig_apb_sv_' + i + '" aria-label="Chain step ' + (i + 1) + ' operating step"><option value="">—</option>' + steps.map(function (s) { return '<option value="' + _esc(s.id) + '"' + (String(s.id) === String(c.stepId) ? ' selected' : '') + '>' + _esc(String(s.id) + ' (' + s.kind + ')') + '</option>'; }).join('') + '</select>';
+                v = '<select id="ig_apb_sv_' + i + '" aria-label="Step ' + (i + 1) + ', operating step"><option value="">—</option>' + steps.map(function (s) { return '<option value="' + _esc(s.id) + '"' + (String(s.id) === String(c.stepId) ? ' selected' : '') + '>' + _esc(String(s.id) + ' (' + s.kind + ')') + '</option>'; }).join('') + '</select>';
             } else {
                 var cat = k === 'heat' ? 'tempDelta' : 'pressureG', val = k === 'heat' ? c.dT : c.to_psig;
-                v = '<input type="text" inputmode="decimal" id="ig_apb_v_' + i + '" value="' + _esc(_inVal(typeof val === 'number' ? val : null, cat)) + '" aria-label="Chain step ' + (i + 1) + ' value"> <span class="wp-u">' + _esc(_lab(cat, k === 'heat' ? '°F' : 'psig')) + '</span>';
+                v = '<input type="text" inputmode="decimal" id="ig_apb_v_' + i + '" value="' + _esc(_inVal(typeof val === 'number' ? val : null, cat)) + '" aria-label="Step ' + (i + 1) + ', value"> <span class="wp-u">' + _esc(_lab(cat, k === 'heat' ? '°F' : 'psig')) + '</span>';
             }
-            return '<tr><td class="num">' + (i + 1) + '</td><td>' + _sel('ig_apb_k_' + i, KINDS, k, 'Chain step ' + (i + 1) + ' kind') + '</td><td>' + v + '</td>' +
+            return '<tr><td class="num">' + (i + 1) + '</td><td>' + _sel('ig_apb_k_' + i, KINDS, k, 'Step ' + (i + 1) + ', kind') + '</td><td>' + v + '</td>' +
                 '<td><button type="button" class="btn btn-secondary" data-act="apb-del" data-i="' + i + '" aria-label="Remove chain step ' + (i + 1) + '">&#10005;</button></td></tr>';
         }).join('');
         return '<div class="wp-tw"><table class="dtable" id="ig_apb_chain" data-no-stack><thead><tr><th>#</th><th>Step</th><th>Value</th><th></th></tr></thead><tbody>' +
@@ -54239,7 +54428,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (!S.length) return '<tr><td colspan="' + (COLS.length + 2) + '">No steps yet: <b>Default steps</b> adds a set and a pressure-test step; <b>Take from, Test Data Sheet</b> copies the last reading of each period.</td></tr>';
         return S.map(function (s, i) {
             var cells = COLS.map(function (c) {
-                var id = 'ig_tsf_s' + i + '_' + c[0], aria = ' aria-label="' + _esc('Step ' + (i + 1) + ' ' + c[1]) + '" data-tsf-i="' + i + '" data-tsf-f="' + c[0] + '"';
+                var id = 'ig_tsf_s' + i + '_' + c[0], aria = ' aria-label="' + _esc('Step ' + (i + 1) + ', ' + c[1]) + '" data-tsf-i="' + i + '" data-tsf-f="' + c[0] + '"';
                 if (c[0] === 'kind') return '<td><select id="' + id + '"' + aria + '>' + KINDS.map(function (k) { return '<option value="' + k + '"' + (s.kind === k ? ' selected' : '') + '>' + _esc(KIND_LABEL[k]) + '</option>'; }).join('') + '</select></td>';
                 if (c[0] === 'id') return '<td><input id="' + id + '" type="text" maxlength="24" value="' + _esc(s.id == null ? '' : s.id) + '"' + aria + '></td>';
                 if (c[0] === 'q' && s.q && typeof s.q === 'object') return '<td><input id="' + id + '" type="text" value="' + _esc(_qText(s.q)) + '" title="rates from the Test Data Sheet (type a number to replace them)"' + aria + '></td>';
@@ -54249,20 +54438,24 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             return '<tr>' + cells + '<td>' + _esc(s.source || 'user') + '</td><td><button type="button" class="btn btn-secondary" data-act="tsf-del" data-tsf-i="' + i + '" aria-label="Remove step ' + (i + 1) + '">✕</button></td></tr>';
         }).join('');
     }
+    // the steps to choose from for the annulus temperatures; written again when a step is added, renamed or removed (6.6)
+    function _annOpts(S, a) {
+        return (S.length ? S : [{ id: 'static', kind: 'set' }]).map(function (s) {
+            var v = String(s.id == null ? '' : s.id); return '<option value="' + _esc(v) + '"' + (state.annStep === v || (state.annStep === null && a.stepId === v) ? ' selected' : '') + '>' + _esc(v + ' — ' + (KIND_LABEL[s.kind] || s.kind)) + '</option>';
+        }).join('');
+    }
     function tabHtml(n) {
         if (n !== 4) return null;
         var M = _model(), a = _annT(M), S = _steps(M);
         var head = COLS.map(function (c) { return '<th>' + _esc(c[1]) + (c[3] ? ' (' + _esc(_lab(c[2], c[3])) + ')' : '') + '</th>'; }).join('') + '<th>Source</th><th></th>';
-        var sel = '<select id="ig_tsf_annstep" aria-label="Step for the annulus temperatures">' + (S.length ? S : [{ id: 'static', kind: 'set' }]).map(function (s) {
-            var v = String(s.id == null ? '' : s.id); return '<option value="' + _esc(v) + '"' + (state.annStep === v || (state.annStep === null && a.stepId === v) ? ' selected' : '') + '>' + _esc(v + ' — ' + (KIND_LABEL[s.kind] || s.kind)) + '</option>';
-        }).join('') + '</select>';
+        var sel = '<select id="ig_tsf_annstep" aria-label="Step for the annulus temperatures">' + _annOpts(S, a) + '</select>';
         var kin = ANNK.map(function (k) {
             return '<div class="fg-item"><label for="ig_tsf_' + k[0] + '">' + _esc(k[1]) + ' (' + _esc(_lab('thermalConductivity', 'Btu/hr·ft·°F')) + ')</label><input id="ig_tsf_' + k[0] + '" type="number" step="any" inputmode="decimal" value="' + _esc(_inVal(_annVal(a, k[0]), 'thermalConductivity')) + '"></div>';
         }).join('');
         return '<div class="card" id="ig_tsf_steps_card" data-no-persist><div class="card-title" title="Every step counts from the set step (packer set). Pressures at surface; packer type, seal bore and slack-off stand on Well &amp; pipe.">Test string — operating steps</div>' +
             '<div class="wp-tw"><table class="dtable" id="ig_tsf_steps" data-no-stack><thead><tr>' + head + '</tr></thead><tbody>' + _stepRows(M) + '</tbody></table></div>' +
             '<div class="btn-row"><button type="button" class="btn btn-secondary" data-act="tsf-add">Add step</button> <button type="button" class="btn btn-secondary" data-act="tsf-defaults">Default steps</button></div></div>' +
-            '<section class="wts-fold" data-help="conductivity" data-ig-fold="annt"><button type="button" class="wts-fold-b"><span class="wts-fold-t">Conductivities of the completion</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' +
+            '<section class="wts-fold" data-ig-fold="annt"><button type="button" class="wts-fold-b"><span class="wts-fold-t">Conductivities of the completion</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' +
             '<div class="card" id="ig_tsf_annt_card" data-no-persist><div class="card-title wts-vh">Annulus temperatures — completion conductivities</div>' +
             '<div class="fg wts-line ig-cond">' + kin + '<div class="fg-item ig-long"><label for="ig_tsf_conv">Annulus convection</label><select id="ig_tsf_conv"><option value="0"' + (a.convection ? '' : ' selected') + '>Conduction only (assumption)</option><option value="1"' + (a.convection ? ' selected' : '') + '>Convection (not modelled — warning)</option></select></div>' +
             '<div class="fg-item ig-long"><label for="ig_tsf_annstep">Step</label>' + sel + '</div></div>' +
@@ -54352,6 +54545,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 else e.value = _inVal(s[c[0]], c[2]);
             });
         });
+        var se = _byId('ig_tsf_annstep'), so = _annOpts(S, a); if (se && se !== ae && se.__opts !== so) { se.__opts = so; se.innerHTML = so; var on = state.at && state.at.step; if (on != null && !/ selected>/.test(so)) se.value = String(on); }
         ANNK.forEach(function (k) { var e = _byId('ig_tsf_' + k[0]); if (e && e !== ae) e.value = _inVal(_annVal(a, k[0]), 'thermalConductivity'); });
         var hb = null;
         try { hb = ctx && typeof ctx.box === 'function' ? ctx.box('tsf') : null; } catch (e) { hb = null; }
@@ -54610,10 +54804,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             S.forEach(function (s, i) {
                 var r = _ratingRow(I, i) || {}, g = r.grade || '';
                 h += '<tr><td>' + (i + 1) + '</td><td>' + _esc(s.kind || '') + '</td><td>' + _fmt(+s.od, 3) + ' × ' + _fmt(+s.id, 3) + '</td><td>' + _u(s.topMd, 'length', 0) + ' – ' + _u(s.botMd, 'length', 0) + '</td>' +
-                    '<td><select id="ig_r_' + i + '_grade" aria-label="String ' + (i + 1) + ' grade"><option value="">—</option>' + GRADE_LIST.map(function (k) { return '<option value="' + k + '"' + (k === g ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select></td>' +
-                    '<td><input type="number" step="any" inputmode="decimal" id="ig_r_' + i + '_burst" data-ig-cat="pressure" aria-label="String ' + (i + 1) + ' burst rating" value="' + (r.source && r.source !== 'barlow' && _fin(r.burst_psi) ? r.burst_psi : '') + '"></td>' +
-                    '<td><input type="number" step="any" inputmode="decimal" id="ig_r_' + i + '_coll" data-ig-cat="pressure" aria-label="String ' + (i + 1) + ' collapse rating" value="' + (_fin(r.collapse_psi) ? r.collapse_psi : '') + '"></td>' +
-                    '<td><input type="number" step="any" inputmode="decimal" id="ig_r_' + i + '_ten" data-ig-cat="force" aria-label="String ' + (i + 1) + ' tension rating" value="' + (_fin(r.tension_lbf) ? r.tension_lbf : '') + '"></td></tr>';
+                    '<td><select id="ig_r_' + i + '_grade" aria-label="String ' + (i + 1) + ', grade"><option value="">—</option>' + GRADE_LIST.map(function (k) { return '<option value="' + k + '"' + (k === g ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select></td>' +
+                    '<td><input type="number" step="any" inputmode="decimal" id="ig_r_' + i + '_burst" data-ig-cat="pressure" aria-label="String ' + (i + 1) + ', burst rating" value="' + (r.source && r.source !== 'barlow' && _fin(r.burst_psi) ? r.burst_psi : '') + '"></td>' +
+                    '<td><input type="number" step="any" inputmode="decimal" id="ig_r_' + i + '_coll" data-ig-cat="pressure" aria-label="String ' + (i + 1) + ', collapse rating" value="' + (_fin(r.collapse_psi) ? r.collapse_psi : '') + '"></td>' +
+                    '<td><input type="number" step="any" inputmode="decimal" id="ig_r_' + i + '_ten" data-ig-cat="force" aria-label="String ' + (i + 1) + ', tension rating" value="' + (_fin(r.tension_lbf) ? r.tension_lbf : '') + '"></td></tr>';
             });
             h += '</tbody></table></div>';
         }

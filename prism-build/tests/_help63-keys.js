@@ -126,4 +126,6 @@ module.exports = {
   gaslift, gasdeliv, oilipr,
   // ── buildup (lane E2) ──
   buildup,
+  // ── wellkill, integrity, bottomsup, complfluids, casing, chem (lane T2 of 6.6) ──
+  ...require('./_help66-t2.js'),
 };
