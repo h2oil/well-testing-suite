@@ -89,7 +89,7 @@ module.exports = [
       items.forEach((it) => {
         const r = menuRow(app, it.key);
         assert.strictEqual(r.getAttribute('role'), 'menuitemcheckbox', it.key + ' role');
-        assert.ok(text(r.querySelector('span')).replace(/^✓ /, '').indexOf(it.tag + ' ' + it.name.replace(/ \(.*$/, '')) === 0, it.key + ' tag + name: ' + text(r));
+        assert.ok(text(r.querySelector('span')).replace(/^✓ /, '').indexOf(it.tag + ' ' + it.name.replace(/ \(.*$| \/ data header$/, '')) === 0, it.key + ' tag + name: ' + text(r));
         assert.strictEqual(r.getAttribute('aria-checked'), cardSw(app, it.key).getAttribute('aria-checked'), it.key + ' switch state = card');
         assert.strictEqual(K.off(r), cardSw(app, it.key).disabled, it.key + ' greyed = card');
         assert.strictEqual(r.classList.contains('opt'), !!it.optional, it.key + ' optional mark');
