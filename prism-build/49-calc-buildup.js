@@ -732,7 +732,8 @@
             return [{ id: 'oil', label: 'Example: oil well', hint: '9 build-ups', why: why, run: function () { _loadDemo('oil'); } }, { id: 'gas', label: 'Example: gas well', hint: 'two rate levels', why: why, run: function () { _loadDemo('gas'); } }];
         },
         take: function () {
-            var own = { id: 'prism_well', label: 'PRiSM well inputs', hint: 'h, φ, μ, B, ct, rw', why: typeof G.PRiSM_getWell === 'function' ? null : 'Not in this version', run: _copyPrismWell };
+            var pw = null; try { pw = typeof G.PRiSM_getWell === 'function' ? G.PRiSM_getWell() : null; } catch (e) { pw = null; } var pv = (pw && pw.provenance) || {}, demo = Object.keys(pv).some(function (k) { return pv[k] === 'sample'; });
+            var own = { id: 'prism_well', label: 'PRiSM well inputs', hint: 'h, φ, μ, B, ct, rw' + (demo ? ' · sample data' : ''), why: typeof G.PRiSM_getWell === 'function' ? null : 'Not in this version', run: _copyPrismWell };
             return [own].concat(G.WTS_takeFrom && G.WTS_takeFrom.menu ? G.WTS_takeFrom.menu(PG_KEY) : []);
         },
         send: function () {

@@ -613,7 +613,7 @@
     menu: function (r) {                               // rows for WTS_ui.menu; a source without a result is greyed and says why
       return SRC.filter(function (s) { return (s.to || []).indexOf(r) >= 0; }).map(function (s) {
         var q; try { q = s.ready ? s.ready(r) : { ok: true }; } catch (e) { q = { ok: false, why: 'Not ready' }; } q = q || { ok: false, why: 'Nothing yet' };
-        return { id: s.id, label: s.label, hint: s.hint + (q.when ? ' · ' + q.when : ''), why: q.ok ? null : q.why || 'No result yet', run: function () { if (s.run) s.run(r); else TAKE({ title: 'From ' + s.label, from: s.label, rows: s.rows(r), done: s.done, each: s.each }); } };
+        return { id: s.id, label: s.label, hint: s.hint + (q.when ? ' · ' + q.when : ''), why: q.ok ? null : q.why || 'No result yet', run: function () { if (s.run) s.run(r); else TAKE({ title: 'From ' + s.label + (q.when ? ', ' + q.when : ''), from: s.label, rows: s.rows(r), done: s.done, each: s.each }); } };
       });
     }
   };

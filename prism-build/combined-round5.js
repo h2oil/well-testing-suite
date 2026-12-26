@@ -4940,11 +4940,12 @@
     }
     // Take from ▾, Well Test Simulator: rates, flowing P and T of every segment, and the pipe where its size exists here (as the old button took them)
     function _simValues() {
-        var lc = G.WTS_lastCalc; if (!lc || !lc.segs || !lc.inputs) return null; var s = lc.segs, o = {}, inp = lc.inputs, put = function (id, v, dp) { if (isFinite(v)) o[id] = dp != null ? Number(Number(v).toFixed(dp)) : +v; };
+        // the gas segment of the simulator ends at the gas valve PCV-101; the flare line behind it has its own pressure (flow.flareLine), close to that of the tip: with the separator pressure its gas would be about six times too slow
+        var lc = G.WTS_lastCalc; if (!lc || !lc.segs || !lc.inputs) return null; var s = lc.segs, o = {}, inp = lc.inputs, FL = lc.flow && lc.flow.flareLine && isFinite(lc.flow.flareLine.Pin_psig) ? lc.flow.flareLine : null, put = function (id, v, dp) { if (isFinite(v)) o[id] = dp != null ? Number(Number(v).toFixed(dp)) : +v; };
         put('wts_pl_qg', inp.Qg); put('wts_pl_qo', inp.Qo); put('wts_pl_qw', inp.Qw); put('wts_pl_sg', inp.SGg);
         [[0, s[0], false], [1, s[0], true], [2, s[1], false], [3, s[2], false], [4, s[3], false], [5, s[4], false]].forEach(function (m) {
             var i = m[0], g = m[1], p = 'wts_pl_seg' + i + '_', a = _$(p + 'nps'), b = _$(p + 'sch'), has = function (l, v) { return !!l && [].some.call(l.options, function (x) { return x.value === String(v); }); }; if (!g) return;
-            put(p + 'pseg', m[2] ? g.Pout : g.P0, 0); put(p + 'tseg', m[2] ? g.Tout : g.T0, 0);
+            if (i === 5 && FL) { put(p + 'pseg', FL.Pin_psig, 1); put(p + 'tseg', FL.T, 0); } else { put(p + 'pseg', m[2] ? g.Pout : g.P0, 0); put(p + 'tseg', m[2] ? g.Tout : g.T0, 0); }
             if (i >= 2 && has(a, g.nps) && has(b, g.sch) && (a.value !== String(g.nps) || b.value !== String(g.sch))) { o[p + 'nps'] = String(g.nps); o[p + 'sch'] = String(g.sch); put(p + 'meas', getNominalWT(g.nps, g.sch), 3); put(p + 'minspec', getNominalWT(g.nps, g.sch) * 0.875, 3); }
         }); return o;
     }
@@ -4952,7 +4953,7 @@
         if (!G.WTS_takeFrom) return; var U = G.WTS_units, WORD = { nps: 'NPS', sch: 'schedule' }, OP = { wts_pl_qg: 'Gas rate', wts_pl_qo: 'Oil / condensate rate', wts_pl_qw: 'Water rate', wts_pl_sg: 'Gas SG' };
         G.WTS_takeFrom.register({ id: 'pipelife_wts', label: 'Well Test Simulator', hint: 'rates, flowing P and T, pipe sizes', to: ['pipelife'], ready: function () { return _simValues() ? { ok: true } : { ok: false, why: 'Open the simulator once: it has no result yet' }; },
             rows: function () {
-                var o = _simValues() || {}, txt = function (e, v) { var c = e.getAttribute('data-wts-unit-cat'), f = c && U ? U.format(+v, c) : { value: +v, label: '' }; return e.tagName === 'SELECT' ? String(v) : String(+Number(f.value).toPrecision(6)) + (f.label ? ' ' + f.label : ''); };
+                var o = _simValues() || {}, txt = function (e, v) { var c = e.getAttribute('data-wts-unit-cat'), f = c && U ? U.format(+v, c) : { value: +v, label: '' }; return e.tagName === 'SELECT' ? String(v) : (G.WTS_perfkit ? G.WTS_perfkit.fmt(+f.value) : String(+Number(f.value).toPrecision(6))) + (f.label ? ' ' + f.label : ''); };
                 return Object.keys(o).map(function (id) { var e = _$(id), m = /^wts_pl_seg(\d+)_(\w+)$/.exec(id), now; _canon(function () { now = e.value; }); return { id: id, label: m ? _segName(+m[1]) + ': ' + (WORD[m[2]] || PL_NAMES[m[2]]) : OP[id], now: txt(e, now), next: txt(e, o[id]), value: o[id] }; });
             } });
     }

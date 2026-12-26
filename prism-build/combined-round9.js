@@ -14642,7 +14642,7 @@ result: ['Its life goes from 9.7 to 104.7 days, the speed from {{126|velocity|0}
 check: page(mix(PL, { wts_pl_seg3_nps: 4, wts_pl_seg3_meas: 0.674, wts_pl_seg3_minspec: 0.59 }), { 'pipelife.segments.3.remaining_service_life_days': 104.73, 'pipelife.overall_min_life_days': 30.93 }) },
 problems: ['A new size gives a strange life~**Measured WT** still holds the old pipe. Type the wall of the new one.', 'A field in the box Operating Conditions is pale~It does not count for the chosen **Erosion Model**.', 'You emptied a field and a number came back~That is the typical value of the row. **Min-spec WT** takes 87.5 % of the wall of the size you chose. An emptied **Measured WT** keeps the reading before.'] },
 { id: 'strip', title: 'Driving values of the erosion', keywords: ['sand rate', 'gas rate'],
-quick: ['Press a value, type the new one, press **Enter**.', 'Watch **Shortest life**.', 'Try the rate you plan for tomorrow before you open the choke.', '**Take from ▾** copies the rates from the test sheet or the simulator.'],
+quick: ['Press a value, type the new one, press **Enter**.', 'Watch **Shortest life**.', 'Try the rate you plan for tomorrow before you open the choke.', '**Take from ▾** copies the rates from the test sheet or the simulator. The simulator also gives pressures and pipes. The flare line gets the pressure behind the gas valve.'],
 inputs: ['Gas~wts_pl_qg~~{{10|gasRate}}~The strongest lever: 20 % more gas halves the life. It brings more speed and more sand.', 'Oil~wts_pl_qo~Q~1000~Liquid adds to the speed. Three times the oil took a tenth off the life.', 'Water~wts_pl_qw~Q~200~Water rate at the separator.',
 'Sand~wts_pl_sand~~{{50|sandLoading}}~Sand per volume of gas, from the sand trap, the desander or the detector. Life goes straight with it. Above {{100|sandLoading|0}} the page asks you to check the desander.', 'Gas SG~wts_pl_sg~s~0.65~Air = 1, 0.55 to 1.2.', 'Oil SG~wts_pl_osg~s~0.80~Water = 1.'],
 outputs: ['Limiting segment~The piece that wears out first.', 'Shortest life~Red under 30 days, yellow under 90.'], verdicts: [], method: ['Sand per day = sand value × gas rate.'], limits: ['A value outside its range is refused with a sentence, and the old one stays.'],
@@ -16809,7 +16809,7 @@ problems: ['The window is empty~Two limits exclude each other. Take the limits o
 
 { id: 'forecast', title: 'Depletion forecast', alias: ['fcst'], keywords: ['future', 'tank', 'material balance', 'abandonment', 'decline', 'lift needed'],
 quick: ['Leave **Forecast** on future p̄r steps and type the pressures, highest first.', 'Add the water cut or the GOR per step when you expect them to change.', 'Press **Run the forecast**.', 'Move the slider: the system plot shows each step.', 'Read where the word **lift needed** begins. That is the time for lift or a smaller string.'],
-inputs: ['Forecast~wpv_fc_mode~~Future p̄r steps~The tank mode works out pressure and time from the volume in place.', 'p̄r per step~wpv_fc_steps~~suggested~Up to where the well is given up.', 'Water cut per step (optional)~wpv_fc_wc~~as now~As many values as steps.', 'GOR per step (optional)~wpv_fc_gor~~as now~As many values as steps.', 'Abandonment p̄r~wpv_fc_pab~~none~The forecast ends there.', 'Oil in place N~wpv_fc_N~~~Tank mode: stock-tank oil in the drained volume.', 'Gas in place G~wpv_fc_G~~~For a gas well, from the map or a p/z plot. More gas lets the pressure fall slower.', 'Initial pressure p_i~wpv_fc_pi~~~Before the first production, from the first test. It is not the pressure of today.', 'Cumulative to date~wpv_fc_cum0~~0~Produced so far. It has to fit p̄r of today.', 'Gas-cap ratio m~wpv_fc_m~~0~Gas cap over oil zone, by volume. 0 is no cap. A cap holds the pressure up.', 'Connate water S_wi~wpv_fc_swi~~~Fraction, from the logs: 0.2, not 20.', 'Critical gas saturation S_gc~wpv_fc_sgc~~~Gas moves above it, and the GOR rises.', 'Horizon~wpv_fc_years~~~How many years to look ahead.', 'Time steps~wpv_fc_n~~~More steps follow a fast fall better.', 'Abandonment rate~wpv_fc_qabo~~none~The well is given up below it.', 'Abandonment rate~wpv_fc_qabg~~none~The same for a gas well.', 'Forecast time~wpv_fc_t~~~The slider under the plot: one step after the other.'],
+inputs: ['Forecast~wpv_fc_mode~~Future p̄r steps~The tank mode works out pressure and time from the volume in place.', 'p̄r per step~wpv_fc_steps~~suggested~Six steps down from the reservoir pressure. They follow it until you type your own, up to where the well is given up.', 'Water cut per step (optional)~wpv_fc_wc~~as now~As many values as steps.', 'GOR per step (optional)~wpv_fc_gor~~as now~As many values as steps.', 'Abandonment p̄r~wpv_fc_pab~~none~The forecast ends there.', 'Oil in place N~wpv_fc_N~~~Tank mode: stock-tank oil in the drained volume.', 'Gas in place G~wpv_fc_G~~~For a gas well, from the map or a p/z plot. More gas lets the pressure fall slower.', 'Initial pressure p_i~wpv_fc_pi~~~Before the first production, from the first test. It is not the pressure of today.', 'Cumulative to date~wpv_fc_cum0~~0~Produced so far. It has to fit p̄r of today.', 'Gas-cap ratio m~wpv_fc_m~~0~Gas cap over oil zone, by volume. 0 is no cap. A cap holds the pressure up.', 'Connate water S_wi~wpv_fc_swi~~~Fraction, from the logs: 0.2, not 20.', 'Critical gas saturation S_gc~wpv_fc_sgc~~~Gas moves above it, and the GOR rises.', 'Horizon~wpv_fc_years~~~How many years to look ahead.', 'Time steps~wpv_fc_n~~~More steps follow a fast fall better.', 'Abandonment rate~wpv_fc_qabo~~none~The well is given up below it.', 'Abandonment rate~wpv_fc_qabg~~none~The same for a gas well.', 'Forecast time~wpv_fc_t~~~The slider under the plot: one step after the other.'],
 outputs: ['First step~Rate of today.', 'Lift needed~First pressure at which the well does not flow by itself.', 'Phase~Flowing, lift needed, or loading.', 'Time~The slider. The answers beside it belong to the step.'],
 verdicts: ['✗~Forecast~The line names the value that does not fit.'],
 method: ['Steps: one solve for each pressure. Tank: the rate of a step lowers the pressure of the next one.'], limits: ['Choke and lift stay as they are now.', 'The tank mode is provisional and has no water drive.'],
@@ -35929,7 +35929,8 @@ integrity: {
             return [{ id: 'oil', label: 'Example: oil well', hint: '9 build-ups', why: why, run: function () { _loadDemo('oil'); } }, { id: 'gas', label: 'Example: gas well', hint: 'two rate levels', why: why, run: function () { _loadDemo('gas'); } }];
         },
         take: function () {
-            var own = { id: 'prism_well', label: 'PRiSM well inputs', hint: 'h, φ, μ, B, ct, rw', why: typeof G.PRiSM_getWell === 'function' ? null : 'Not in this version', run: _copyPrismWell };
+            var pw = null; try { pw = typeof G.PRiSM_getWell === 'function' ? G.PRiSM_getWell() : null; } catch (e) { pw = null; } var pv = (pw && pw.provenance) || {}, demo = Object.keys(pv).some(function (k) { return pv[k] === 'sample'; });
+            var own = { id: 'prism_well', label: 'PRiSM well inputs', hint: 'h, φ, μ, B, ct, rw' + (demo ? ' · sample data' : ''), why: typeof G.PRiSM_getWell === 'function' ? null : 'Not in this version', run: _copyPrismWell };
             return [own].concat(G.WTS_takeFrom && G.WTS_takeFrom.menu ? G.WTS_takeFrom.menu(PG_KEY) : []);
         },
         send: function () {
@@ -102241,7 +102242,8 @@ Array.prototype.forEach.call(waiting, register);
     function _prismVals() {
         var W = typeof G.PRiSM_getWell === 'function' ? G.PRiSM_getWell() : null, F = typeof G.PRiSM_getLastFit === 'function' ? G.PRiSM_getLastFit() : null;
         if (!W && !F) return null;
-        return { fit: F, map: { k: F && F.phys && F.phys.k, h: W && W.h, phi: W && W.phi, ct: W && W.ct, mu: W && W.mu, B: W && W.B, rw: W && W.rw, S: F && F.phys && F.phys.S } };
+        var no = (W && W.defaulted) || [], own = function (k) { return W && no.indexOf(k) < 0 ? W[k] : null; };      // a value nobody entered in PRiSM is not known there
+        return { fit: F, typical: no, sample: !!W && Object.keys(W.provenance || {}).some(function (k) { return W.provenance[k] === 'sample'; }), map: { k: F && F.phys && F.phys.k, h: own('h'), phi: own('phi'), ct: own('ct'), mu: own('mu'), B: own('B'), rw: own('rw'), S: F && F.phys && F.phys.S } };
     }
     function _oldFit(V) { return V.fit && V.fit.stale && (_fin(V.map.k) || _fin(V.map.S)) ? ' ⚠ k and S are of a fit that is out of date in PRiSM. ' + (V.fit.staleText || 'It was made on other data or another model.') : ''; }
     function _importPrism() {
@@ -102256,8 +102258,8 @@ Array.prototype.forEach.call(waiting, register);
     var RES = { k: ['Permeability k', 'md'], h: ['Net thickness h', 'ft', 'length'], phi: ['Porosity φ', ''], ct: ['Total compressibility c_t', '1/psi', 'compressibility'], mu: ['Viscosity μ', 'cp'], B: ['Volume factor B', 'rb/STB'], rw: ['Wellbore radius r_w', 'ft', 'length'], S: ['Skin S', ''] };
     function _prismRows() {
         var V = _prismVals(); if (!V) return [];
-        var show = function (k, v) { return _fin(v) ? String(Number(_dv(v, RES[k][2]).toPrecision(5))) + (RES[k][1] ? ' ' + _lab(RES[k][2], RES[k][1]) : '') : ''; };
-        var L = Object.keys(RES).map(function (k) { var v = V.map[k]; return { id: 'wd_' + k, label: RES[k][0], now: show(k, _canon(function () { return _numv('wd_' + k); })), next: show(k, v), value: _fin(v) ? v : null }; });
+        var show = function (k, v) { return _fin(v) ? String(Number(_dv(v, RES[k][2]).toPrecision(5))) + (RES[k][1] ? ' ' + (k === 'B' && _metric() ? 'm³/m³' : _lab(RES[k][2], RES[k][1])) : '') : ''; };
+        var L = Object.keys(RES).map(function (k) { var v = V.map[k]; return { id: 'wd_' + k, label: RES[k][0], now: show(k, _canon(function () { return _numv('wd_' + k); })), next: show(k, v), value: _fin(v) ? v : null, why: _fin(v) ? '' : V.typical.indexOf(k) >= 0 ? 'only a typical value there' : '' }; });
         if (_val('wd_resmode') !== 'transient') L.unshift({ id: 'wd_resmode', label: 'Reservoir', now: 'Steady (IPR)', next: 'Transient', value: 'transient' });
         return L;
     }
@@ -103318,7 +103320,7 @@ Array.prototype.forEach.call(waiting, register);
     };
     if (G.WTS_header && G.WTS_header.items) G.WTS_header.items(KEY, { file: function () { return _menuRows('file'); }, export: function () { return _menuRows('export'); } });
     if (G.WTS_takeFrom && G.WTS_takeFrom.register) G.WTS_takeFrom.register({ id: 'welldyn_prism', label: 'PRiSM', hint: 'k, h, φ, c_t, μ, B, r_w, S', to: [KEY],
-        ready: function () { var V = _prismVals(), n = V ? Object.keys(V.map).filter(function (k) { return _fin(V.map[k]); }).length : 0; return n ? { ok: true, when: _oldFit(V) ? 'the fit is old' : '' } : { ok: false, why: 'No well values or fit there yet' }; },
+        ready: function () { var V = _prismVals(), n = V ? Object.keys(V.map).filter(function (k) { return _fin(V.map[k]); }).length : 0; return n ? { ok: true, when: _oldFit(V) ? 'the fit is old' : V.sample ? 'sample data' : '' } : { ok: false, why: 'No well values or fit there yet' }; },
         rows: _prismRows, done: function () { _resWrite('prism'); if (ST.panes) ST.panes.open('setup'); var K = G.WTS_panes, b = _byId('wd_resbox'); if (K && b) K.reveal(b); } });
     G.WTS_calcRegistry = G.WTS_calcRegistry || {};
     G.WTS_calcRegistry.welldyn = {
@@ -103570,6 +103572,7 @@ Array.prototype.forEach.call(waiting, register);
         var U = _U(), n = 0; if (!U || !U.convertCategory || from === to) return 0;
         _listBoxes().forEach(function (b) {
             var e = _byId(b[0]); if (!e) return;
+            if (e.value && e.getAttribute && e.getAttribute('data-auto') === e.value) { e.value = ''; n++; return; }      // written by the page: it writes it again in the other units
             // a list switched back unedited gets its typed text again (the converted text is the rounded value)
             var mm = e._wpListMemo; e._wpListMemo = null;
             if (mm && mm.to === from && mm.from === to && mm.cat === b[1] && mm.shown === e.value) { e.value = mm.text; n++; return; }
@@ -107324,6 +107327,7 @@ Array.prototype.forEach.call(waiting, register);
         return _takeRows((sp.model && real ? [{ id: 'wp_ipr', v: sp.model, src: prov.model || 'PRiSM', why: _modelWhy(sp.model) }] : []).concat([{ id: 'wp_pr', v: sp.pr, src: prov.pr || 'PRiSM' }, { id: 'wp_tres', v: real || _fin(sp.pr) ? sp.T_F : null, src: prov.T_F || 'PRiSM' }],
             Object.keys(sp.params || {}).filter(function (k) { return IP[k] && nd.indexOf(k) !== -1; }).map(function (k) { return { id: 'wp_ip_' + k, v: sp.params[k], src: prov[k] || 'PRiSM' }; })));
     }
+    function _prismSample() { var w = null; try { w = typeof G.PRiSM_getWell === 'function' ? G.PRiSM_getWell() : null; } catch (e) { w = null; } var q = (w && w.provenance) || {}; return Object.keys(q).some(function (k) { return q[k] === 'sample'; }); }      // PRiSM still holds its demo
     function _importPrism() {
         var r = _call('WTS_wp_ipr.fromWell'), h = _byId('wp_prismmsg'), say = function (x) { if (h) h.innerHTML = x; }, sp;
         if (!r || r.ok === false) { say(_vHtml({ st: 'warn', t: '⚠ ' + (((r && r.errors) || [])[0] || 'No PRiSM result to import.') })); return; }
@@ -108437,7 +108441,7 @@ Array.prototype.forEach.call(waiting, register);
 
     // what other pages can give this one (page kit: Take from ▾)
     if (G.WTS_takeFrom && typeof G.WTS_takeFrom.register === 'function') {
-        G.WTS_takeFrom.register({ id: 'wellperf_prism', label: 'PRiSM', hint: 'p̄r, k, skin, inflow model', to: ['wellperf'], ready: function () { var r = _call('WTS_wp_ipr.fromWell'); if (!r || r.ok === false) return { ok: false, why: ((r && r.errors) || [])[0] || 'No PRiSM result yet' }; return _prismList(r).some(function (x) { return x.value != null; }) || (r.warnings || []).some(function (w) { return w && w.code === 'FIT_STALE'; }) ? { ok: true } : { ok: false, why: 'No PRiSM result for this kind of well yet' }; }, run: function () { _goSub(2, 'inflow'); _importPrism(); } });
+        G.WTS_takeFrom.register({ id: 'wellperf_prism', label: 'PRiSM', hint: 'p̄r, k, skin, inflow model', to: ['wellperf'], ready: function () { var r = _call('WTS_wp_ipr.fromWell'); if (!r || r.ok === false) return { ok: false, why: ((r && r.errors) || [])[0] || 'No PRiSM result yet' }; return _prismList(r).some(function (x) { return x.value != null; }) || (r.warnings || []).some(function (w) { return w && w.code === 'FIT_STALE'; }) ? { ok: true, when: _prismSample() ? 'sample data' : '' } : { ok: false, why: 'No PRiSM result for this kind of well yet' }; }, run: function () { _goSub(2, 'inflow'); _importPrism(); } });
         G.WTS_takeFrom.register({ id: 'wellperf_buildup', label: 'Build-up Surveillance', hint: 'k, h, skin, p̄r of the latest build-up', to: ['wellperf'], ready: function () { return G.WTS_buildup && G.WTS_buildup.store ? { ok: true } : { ok: false, why: 'Not in this version' }; }, run: function () { _goSub(2, 'inflow'); _importBuildup(); } });
         G.WTS_takeFrom.register({ id: 'wellperf_dfit', label: 'DFIT test', hint: 'survey, strings', to: ['wellperf'], ready: function () { var e = _byId('wpv_dfit'); return e && e.value ? { ok: true } : { ok: false, why: 'No DFIT test with a well record' }; }, run: function () { _goSub(3, 'survey'); _importDfit(); } });
         G.WTS_takeFrom.register({ id: 'wellperf_sepqc', label: 'Separator & GOR QC', hint: 'GOR', to: ['wellperf'], ready: function () { var q = G.WTS_state && G.WTS_state.sepqc, g = q && (q.gor || (q.result && q.result.gor)); return _fin(g) ? { ok: true } : { ok: false, why: 'No result there yet' }; }, run: function () { _act('sqc'); } });
@@ -121652,9 +121656,12 @@ Array.prototype.forEach.call(waiting, register);
         var cvs = _byId('wp_cv_st'); if (cvs && cvs.setAttribute) cvs.setAttribute('aria-label', STUDY_ARIA[tab] || 'Study plot');
         // the matrix variable lists follow the unit system (review fix v4.5: they kept the field-unit labels after a switch to Metric)
         for (var mi = 1; mi <= 4; mi++) { var ms = _byId('wpv_mx' + mi); if (ms && ms.tagName === 'SELECT') { var mv0 = ms.value, mv = _mxFit(mv0), nh = _varOpts(mv); if (ms._wpbOpts !== nh || mv !== mv0) { ms.innerHTML = nh; ms.value = mv; ms._wpbOpts = nh; if (mv !== mv0) { var mb = _byId('wpv_mxv' + mi); if (mb) mb.value = ''; } } } }
-        // the steps list follows the model's p̄r when it is empty
-        var st = _byId('wpv_fc_steps'), M = p.ST.M;
-        if (st && !String(st.value || '').trim() && M && _fin(M.res.pr)) { var a = []; for (var i = 0; i < 6; i++) a.push(p.fmtListNum(+p.dv(M.res.pr * (1 - 0.1 * i), 'pressure').toPrecision(4))); st.value = a.join(' '); }
+        // the steps of the forecast follow the model's p̄r (six steps of 10 %) until somebody types others; data-auto = the list the page wrote
+        var st = _byId('wpv_fc_steps'), M = p.ST.M, pr = M && _fin(M.res.pr) && M.res.pr > 0 ? M.res.pr : null;
+        if (st && pr && document.activeElement !== st) {
+            var six = [0, 1, 2, 3, 4, 5].map(function (j) { return p.fmtListNum(+p.dv(pr * (1 - 0.1 * j), 'pressure').toPrecision(4)); }).join(' ');
+            if (!String(st.value || '').trim() || st.value === six || st.getAttribute('data-auto') === st.value) { if (st.value !== six) st.value = six; st.setAttribute('data-auto', six); }
+        } else if (st && !pr && st.value && st.getAttribute('data-auto') === st.value) st.value = '';
     }
     function _renderTab(p) {
         var tab = _tab(), kp = _byId('wpb_kpi'), rd = _byId('wpb_read'), bd = _byId('wpb_body'), hi = _byId('wpb_hint');

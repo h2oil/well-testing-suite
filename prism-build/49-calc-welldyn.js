@@ -1022,7 +1022,8 @@
     function _prismVals() {
         var W = typeof G.PRiSM_getWell === 'function' ? G.PRiSM_getWell() : null, F = typeof G.PRiSM_getLastFit === 'function' ? G.PRiSM_getLastFit() : null;
         if (!W && !F) return null;
-        return { fit: F, map: { k: F && F.phys && F.phys.k, h: W && W.h, phi: W && W.phi, ct: W && W.ct, mu: W && W.mu, B: W && W.B, rw: W && W.rw, S: F && F.phys && F.phys.S } };
+        var no = (W && W.defaulted) || [], own = function (k) { return W && no.indexOf(k) < 0 ? W[k] : null; };      // a value nobody entered in PRiSM is not known there
+        return { fit: F, typical: no, sample: !!W && Object.keys(W.provenance || {}).some(function (k) { return W.provenance[k] === 'sample'; }), map: { k: F && F.phys && F.phys.k, h: own('h'), phi: own('phi'), ct: own('ct'), mu: own('mu'), B: own('B'), rw: own('rw'), S: F && F.phys && F.phys.S } };
     }
     function _oldFit(V) { return V.fit && V.fit.stale && (_fin(V.map.k) || _fin(V.map.S)) ? ' ⚠ k and S are of a fit that is out of date in PRiSM. ' + (V.fit.staleText || 'It was made on other data or another model.') : ''; }
     function _importPrism() {
@@ -1037,8 +1038,8 @@
     var RES = { k: ['Permeability k', 'md'], h: ['Net thickness h', 'ft', 'length'], phi: ['Porosity φ', ''], ct: ['Total compressibility c_t', '1/psi', 'compressibility'], mu: ['Viscosity μ', 'cp'], B: ['Volume factor B', 'rb/STB'], rw: ['Wellbore radius r_w', 'ft', 'length'], S: ['Skin S', ''] };
     function _prismRows() {
         var V = _prismVals(); if (!V) return [];
-        var show = function (k, v) { return _fin(v) ? String(Number(_dv(v, RES[k][2]).toPrecision(5))) + (RES[k][1] ? ' ' + _lab(RES[k][2], RES[k][1]) : '') : ''; };
-        var L = Object.keys(RES).map(function (k) { var v = V.map[k]; return { id: 'wd_' + k, label: RES[k][0], now: show(k, _canon(function () { return _numv('wd_' + k); })), next: show(k, v), value: _fin(v) ? v : null }; });
+        var show = function (k, v) { return _fin(v) ? String(Number(_dv(v, RES[k][2]).toPrecision(5))) + (RES[k][1] ? ' ' + (k === 'B' && _metric() ? 'm³/m³' : _lab(RES[k][2], RES[k][1])) : '') : ''; };
+        var L = Object.keys(RES).map(function (k) { var v = V.map[k]; return { id: 'wd_' + k, label: RES[k][0], now: show(k, _canon(function () { return _numv('wd_' + k); })), next: show(k, v), value: _fin(v) ? v : null, why: _fin(v) ? '' : V.typical.indexOf(k) >= 0 ? 'only a typical value there' : '' }; });
         if (_val('wd_resmode') !== 'transient') L.unshift({ id: 'wd_resmode', label: 'Reservoir', now: 'Steady (IPR)', next: 'Transient', value: 'transient' });
         return L;
     }
@@ -2099,7 +2100,7 @@
     };
     if (G.WTS_header && G.WTS_header.items) G.WTS_header.items(KEY, { file: function () { return _menuRows('file'); }, export: function () { return _menuRows('export'); } });
     if (G.WTS_takeFrom && G.WTS_takeFrom.register) G.WTS_takeFrom.register({ id: 'welldyn_prism', label: 'PRiSM', hint: 'k, h, φ, c_t, μ, B, r_w, S', to: [KEY],
-        ready: function () { var V = _prismVals(), n = V ? Object.keys(V.map).filter(function (k) { return _fin(V.map[k]); }).length : 0; return n ? { ok: true, when: _oldFit(V) ? 'the fit is old' : '' } : { ok: false, why: 'No well values or fit there yet' }; },
+        ready: function () { var V = _prismVals(), n = V ? Object.keys(V.map).filter(function (k) { return _fin(V.map[k]); }).length : 0; return n ? { ok: true, when: _oldFit(V) ? 'the fit is old' : V.sample ? 'sample data' : '' } : { ok: false, why: 'No well values or fit there yet' }; },
         rows: _prismRows, done: function () { _resWrite('prism'); if (ST.panes) ST.panes.open('setup'); var K = G.WTS_panes, b = _byId('wd_resbox'); if (K && b) K.reveal(b); } });
     G.WTS_calcRegistry = G.WTS_calcRegistry || {};
     G.WTS_calcRegistry.welldyn = {

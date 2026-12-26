@@ -222,6 +222,7 @@
         var U = _U(), n = 0; if (!U || !U.convertCategory || from === to) return 0;
         _listBoxes().forEach(function (b) {
             var e = _byId(b[0]); if (!e) return;
+            if (e.value && e.getAttribute && e.getAttribute('data-auto') === e.value) { e.value = ''; n++; return; }      // written by the page: it writes it again in the other units
             // a list switched back unedited gets its typed text again (the converted text is the rounded value)
             var mm = e._wpListMemo; e._wpListMemo = null;
             if (mm && mm.to === from && mm.from === to && mm.cat === b[1] && mm.shown === e.value) { e.value = mm.text; n++; return; }
@@ -3976,6 +3977,7 @@
         return _takeRows((sp.model && real ? [{ id: 'wp_ipr', v: sp.model, src: prov.model || 'PRiSM', why: _modelWhy(sp.model) }] : []).concat([{ id: 'wp_pr', v: sp.pr, src: prov.pr || 'PRiSM' }, { id: 'wp_tres', v: real || _fin(sp.pr) ? sp.T_F : null, src: prov.T_F || 'PRiSM' }],
             Object.keys(sp.params || {}).filter(function (k) { return IP[k] && nd.indexOf(k) !== -1; }).map(function (k) { return { id: 'wp_ip_' + k, v: sp.params[k], src: prov[k] || 'PRiSM' }; })));
     }
+    function _prismSample() { var w = null; try { w = typeof G.PRiSM_getWell === 'function' ? G.PRiSM_getWell() : null; } catch (e) { w = null; } var q = (w && w.provenance) || {}; return Object.keys(q).some(function (k) { return q[k] === 'sample'; }); }      // PRiSM still holds its demo
     function _importPrism() {
         var r = _call('WTS_wp_ipr.fromWell'), h = _byId('wp_prismmsg'), say = function (x) { if (h) h.innerHTML = x; }, sp;
         if (!r || r.ok === false) { say(_vHtml({ st: 'warn', t: '⚠ ' + (((r && r.errors) || [])[0] || 'No PRiSM result to import.') })); return; }
@@ -5089,7 +5091,7 @@
 
     // what other pages can give this one (page kit: Take from ▾)
     if (G.WTS_takeFrom && typeof G.WTS_takeFrom.register === 'function') {
-        G.WTS_takeFrom.register({ id: 'wellperf_prism', label: 'PRiSM', hint: 'p̄r, k, skin, inflow model', to: ['wellperf'], ready: function () { var r = _call('WTS_wp_ipr.fromWell'); if (!r || r.ok === false) return { ok: false, why: ((r && r.errors) || [])[0] || 'No PRiSM result yet' }; return _prismList(r).some(function (x) { return x.value != null; }) || (r.warnings || []).some(function (w) { return w && w.code === 'FIT_STALE'; }) ? { ok: true } : { ok: false, why: 'No PRiSM result for this kind of well yet' }; }, run: function () { _goSub(2, 'inflow'); _importPrism(); } });
+        G.WTS_takeFrom.register({ id: 'wellperf_prism', label: 'PRiSM', hint: 'p̄r, k, skin, inflow model', to: ['wellperf'], ready: function () { var r = _call('WTS_wp_ipr.fromWell'); if (!r || r.ok === false) return { ok: false, why: ((r && r.errors) || [])[0] || 'No PRiSM result yet' }; return _prismList(r).some(function (x) { return x.value != null; }) || (r.warnings || []).some(function (w) { return w && w.code === 'FIT_STALE'; }) ? { ok: true, when: _prismSample() ? 'sample data' : '' } : { ok: false, why: 'No PRiSM result for this kind of well yet' }; }, run: function () { _goSub(2, 'inflow'); _importPrism(); } });
         G.WTS_takeFrom.register({ id: 'wellperf_buildup', label: 'Build-up Surveillance', hint: 'k, h, skin, p̄r of the latest build-up', to: ['wellperf'], ready: function () { return G.WTS_buildup && G.WTS_buildup.store ? { ok: true } : { ok: false, why: 'Not in this version' }; }, run: function () { _goSub(2, 'inflow'); _importBuildup(); } });
         G.WTS_takeFrom.register({ id: 'wellperf_dfit', label: 'DFIT test', hint: 'survey, strings', to: ['wellperf'], ready: function () { var e = _byId('wpv_dfit'); return e && e.value ? { ok: true } : { ok: false, why: 'No DFIT test with a well record' }; }, run: function () { _goSub(3, 'survey'); _importDfit(); } });
         G.WTS_takeFrom.register({ id: 'wellperf_sepqc', label: 'Separator & GOR QC', hint: 'GOR', to: ['wellperf'], ready: function () { var q = G.WTS_state && G.WTS_state.sepqc, g = q && (q.gor || (q.result && q.result.gor)); return _fin(g) ? { ok: true } : { ok: false, why: 'No result there yet' }; }, run: function () { _act('sqc'); } });
