@@ -172,7 +172,9 @@ async function variants(S, route, sys, check, advance, fault) {
   const O = await TABS.walk(S.map((x) => x.page), route, on, async (name) => { if (!((CASES[route] || {}).skip || []).includes('calc') && name !== 'folds open') { await both(S, (x) => x.page.evaluate(doStep, { step: 'calc' })); await on(150); } await look('tab ' + name); });
   FORMS.own[route] = Math.max(FORMS.own[route] || 0, O.n); FORMS.folds += O.folds; O.bad.forEach((t) => fault({ route, sys, step: 'tabs', at: t, old: null, new: null }));
   const tabs = await p.evaluate(() => (window.WTS_panes && window.WTS_panes.list ? window.WTS_panes.list().map((l) => ({ key: l.key, ids: l.ids, now: l.id })) : []));
-  for (const l of tabs) for (const id of l.ids) { await p.evaluate(([k, i]) => window.WTS_panes.open(k, i), [l.key, id]); await look('tab ' + l.key + ' ' + id); }
+  for (const l of tabs) for (const id of l.ids) {      // on both pages: since 6.5 the old one may have the same tabs
+    await Promise.all(S.map((x) => x.page.evaluate(([k, i]) => { const P = window.WTS_panes, h = P && P.list ? P.list().find((q) => q.key === k && q.ids.indexOf(i) >= 0) : null; if (h) P.open(k, i); }, [l.key, id]))); await look('tab ' + l.key + ' ' + id);
+  }
   // the menu hidden: the window is made narrower by the menu, so the page column has the width of the old page and the charts can be compared
   const menu = await p.evaluate(() => (window.WTS_sidebar && window.WTS_sidebar.ready && window.WTS_sidebar.ready() ? document.getElementById('sidebar').offsetWidth : 0));
   if (menu) { FORMS['menu hidden']++; await p.evaluate(() => window.WTS_sidebar.hide()); await p.setViewportSize({ width: W.width - menu, height: W.height }); await look('menu hidden'); await p.setViewportSize(W); await p.evaluate(() => window.WTS_sidebar.show()); await on(250); }

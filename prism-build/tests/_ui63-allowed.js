@@ -35,4 +35,8 @@ module.exports = [
   { route: 'buildup', at: /^model\.(results|inputs)\..*\.(w|h)$/, reason: 'the charts have the size of their box on the screen; until 6.4 every one was 720 x 300, stretched', section: '4.6' },
   { route: 'project', at: /wts_buildup_state\.(uiSel\.demo|touched\.bu_(pb|rs))|wts_page_buildup\.f\.bu_(pb|rs)/, reason: 'what an example has set is remembered, so that own data (or the next example) takes it out again', section: '4.6' },
   // ── end buildup ──
+  // ── integrity (lead): the annulus limits moved from step ① to the tab Annuli of Nodal Analysis ──
+  { route: 'integrity', at: /^(model\.results\.\d+\.items\.\d+\.text|json\.results\..*\.text|csv@\d+)$/, text: /annulus limit \(MAASP/, reason: 'the note names the place where the limits stand now (Nodal Analysis, Annuli; until 6.4 Well Performance, step 1)', section: '4.4' },
+  { route: 'integrity', at: /^(fingerprint|run\.(outputs|shown|run)|project\..*integrity.*)$/, reason: 'the print of the page over the sentence above', section: '4.4' },
+  // ── end integrity ──
 ];
