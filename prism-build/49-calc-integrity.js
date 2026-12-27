@@ -300,6 +300,8 @@
         var by = {}; (L.needs || []).forEach(function (n) { (by[n.what] = by[n.what] || []).push(n.str + 1); });
         return ['grade', 'burst rating', 'collapse rating'].filter(function (w) { return by[w]; }).map(function (w) { return w + ' needed (string ' + by[w].sort(function (a, b) { return a - b; }).join(', ') + ')'; }).join('; ');
     }
+    // a fluid that is not taken is named as on its field, not by the key of the program
+    function _wText(w) { var k = w.code === 'FLUID_DEFAULTED' ? (/^Fluid input (\w+)/.exec(w.msg) || [])[1] : null, f = _I(ST.M).fluids || {}; return k && FL_NAME[k] && _fin(f[k]) ? _flText(k, f[k]) : w.msg; }
     function _summaryBox(L, C50) {
         var h = '<div class="rbox" data-wts-pane="6"><div class="rbox-title">' + RB.summary + '</div>', gov = [];
         L.cases.forEach(function (c) { if (c.governing) gov.push({ c: c, g: c.governing }); });
@@ -316,7 +318,7 @@
         if (first) h += _rrow('Governing check', _esc(CASE_LAB[first.c.id]) + ', ' + KIND_LAB[first.g.kind] + ' at ' + _u(first.g.md, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + ' MD' + (first.g.sf == null ? ' — ' + (first.g.kind === 'collapse' ? 'collapse rating' : first.g.kind === 'burst' ? 'burst rating or grade' : 'grade') + ' needed' : ', SF ' + _fmt(first.g.sf, 3)));
         h += '<div>' + (L.verdict === 'fail' ? '✗ at least one load case is below its design factor' : L.verdict === 'needsRating' ? '⚠ ' + _esc(_needText(L) || 'a rating is needed') + ' — those checks are open, never passed' : '✓ every load case is within its design factors') + ' (' + SCREEN + ').</div>';
         var wn = (L.warnings || []).filter(function (w) { return w.code !== 'AXIAL_AS_LANDED'; });
-        wn.slice(0, wn.some(function (w) { return w.code === 'INNER_STRING'; }) ? 7 : 6).forEach(function (w) { h += '<div>' + (/^⚠/.test(w.msg) ? '' : 'ℹ ') + _esc(w.msg) + '</div>'; });
+        wn.slice(0, wn.some(function (w) { return w.code === 'INNER_STRING'; }) ? 7 : 6).forEach(function (w) { h += '<div>' + (/^⚠/.test(w.msg) ? '' : 'ℹ ') + _esc(_wText(w)) + '</div>'; });
         return h + _inputsUsed(L) + '</div>';
     }
     // the inputs behind the results, whatever tab is open (the report walker skips hidden input panes; 5.2 review fix)
@@ -565,8 +567,8 @@
         if (a === 'csv') { _download(csv(), 'well_integrity.csv'); return; }
         if (a === 'blend') {
             var b = G.WTS_state && G.WTS_state.complfluids && G.WTS_state.complfluids.blendPpg;
-            if (_fin(b) && b > 0) { var fl = _cur('fluids', {}); fl.packer_ppg = b; _write({ fluids: fl }); ST.msg = 'ℹ Packer fluid set to the brine blend ' + _fmt(b, 2) + ' ppg.'; }
-            else ST.msg = 'ℹ No brine blend yet: compute one on the Completion Fluids page first.';
+            if (_fin(b) && b > 0) { var fl = _cur('fluids', {}); fl.packer_ppg = b; _write({ fluids: fl }); ST.msg = 'ℹ Packer fluid set to the brine blend ' + _u(b, 'densityLiquid', _metric() ? 3 : 2) + ' ' + _lab('densityLiquid', 'ppg') + '.'; }
+            else ST.msg = 'ℹ No brine blend yet: work one out on Cement & Brines first.';
             _paint(); window_calc(); return;
         }
         if (a === 'casingsel') { ST.msg = _casingSel(); _paint(); window_calc(); return; }
@@ -576,7 +578,7 @@
             var r = NS.steps && typeof NS.steps.fromTestlog === 'function' ? NS.steps.fromTestlog(ids, {}) : { ok: false, code: 'MISSING_ENGINE' };
             // the copied periods replace the other steps; the user's set step (the reference state of every movement) is kept (5.2 integration)
             if (r && r.ok && Array.isArray(r.steps)) { var curI = G.WTS_integrity_page.read() || {}, keepSet = (Array.isArray(curI.steps) ? curI.steps : []).filter(function (s) { return s && s.kind === 'set'; }).slice(0, 1);
-                var w = _write({ steps: keepSet.concat(r.steps).slice(0, 20) }); ST.msg = w && w.ok ? 'ℹ ' + r.steps.length + ' steps copied from the Test Data Sheet (tab ④).' : ST.msg; }
+                var w = _write({ steps: keepSet.concat(r.steps).slice(0, 20) }); ST.msg = w && w.ok ? 'ℹ ' + r.steps.length + (r.steps.length === 1 ? ' step' : ' steps') + ' copied from the Test Data Sheet (tab ④).' : ST.msg; }
             else ST.msg = 'ℹ ' + (r && r.code === 'NOT_BUILT' ? 'The test-string steps are not available in this build.' : (r && r.errors && r.errors[0]) || 'No Test Data Sheet periods to copy.');
             _paint(); window_calc(); return;
         }
@@ -592,6 +594,7 @@
         var ck = T.find(T.hostCasingKeys[+f.ct_cas]), tk = T.find(T.hostTubingKeys[+f.ct_tub]);
         if (!ck) return 'ℹ The casing selection is not in the catalogue.';
         var M = _model() || {}, S = (M.well && Array.isArray(M.well.strings) ? M.well.strings : []).map(function (s) { return JSON.parse(JSON.stringify(s)); });
+        var nm = function (e) { return e.od + '" ' + e.wt + ' lb/ft'; };
         var put = function (s, e) { s.tubKey = e.key; s.od = e.od; s.id = e.id; s.wall = e.wall; };
         if (!S.length) {
             var cl = _parse(f.ct_cl), tl = _parse(f.ct_tl);
@@ -608,7 +611,7 @@
         }
         ST.selfWrite = true;
         var r; try { r = Mm.write({ strings: S }); } finally { ST.selfWrite = false; }
-        return r && r.ok ? 'ℹ Strings set from Casing & Tubing: ' + ck.key + (tk ? ', ' + tk.key : '') + ' (check them in Nodal Analysis, Well).' : '✗ ' + ((r && r.errors && r.errors[0]) || 'not written');
+        return r && r.ok ? 'ℹ Strings set from Casing & Tubing: ' + nm(ck) + (tk ? ', ' + nm(tk) : '') + ' (check them in Nodal Analysis, Well).' : '✗ ' + ((r && r.errors && r.errors[0]) || 'not written');
     }
     function _onClick(e) {
         var t = e && e.target; if (!t || typeof t.closest !== 'function') return;
@@ -647,8 +650,9 @@
             btn.setAttribute('aria-pressed', ST.every ? 'true' : 'false'); w.classList.toggle('wts-pane-off', !ST.every); if (ST.every) { w.removeAttribute('inert'); w.removeAttribute('aria-hidden'); } else { w.setAttribute('inert', ''); w.setAttribute('aria-hidden', 'true'); }
         });
         root.querySelectorAll('select').forEach(function (x) { var o = x.options[x.selectedIndex]; x.title = o ? o.textContent : ''; });
+        root.querySelectorAll('#ig_res .rrow').forEach(function (y) { var v = y.querySelector('.rv'); if (v) y.classList.toggle('ig-txt', v.textContent.length > 44); });      // a sentence in a row reads as text, the orange is for values
         root.querySelectorAll('.wts-fold').forEach(function (s) { if (!s.__ig) { s.__ig = true; G.WTS_ui.fold(s, { key: 'ig_' + (s.getAttribute('data-ig-fold') || 'x'), onOpen: _room }); } });
-        var g = ok && state.governing[0], st = function (v) { return v === 'fail' ? 'bad' : v === 'ok' ? 'ok' : v ? 'warn' : null; }, min = function (k) { var m = null; if (ok) L.cases.forEach(function (c) { c.pts.forEach(function (p) { var v = p.sf[k]; if (_fin(v) && (m === null || v < m)) m = v; }); }); return m; };
+        var fl0 = ok ? state.governing.filter(function (x) { return x.verdict === 'fail' && _fin(x.sf); }).sort(function (a, b) { return a.sf / a.df - b.sf / b.df; })[0] : null, g = fl0 || (ok && state.governing[0]), st = function (v) { return v === 'fail' ? 'bad' : v === 'ok' ? 'ok' : v ? 'warn' : null; }, min = function (k) { var m = null; if (ok) L.cases.forEach(function (c) { c.pts.forEach(function (p) { var v = p.sf[k]; if (_fin(v) && (m === null || v < m)) m = v; }); }); return m; };
         var b = min('burst'), t = min('tri'), D = ok ? L.df : {}, X = G.WTS_integrity_ext || {}, sf = X.tsf && typeof X.tsf.answer === 'function' ? X.tsf.answer() : null, w = state.apb && state.apb.worst, ch = _I(ST.M).apb; if (!(ch && Array.isArray(ch.chain) && ch.chain.length)) w = null;      // without a step nothing was judged
         A.push({ label: 'Governing' + (g ? ', ' + KIND_LAB[g.kind].split(' ')[0] : ''), value: g ? CASE_LAB[g.case] : q, st: g ? st(g.verdict) : null, open: '2', title: g ? 'Governing load case: ' + _govText(g) : 'No load case' });
         A.push({ label: 'Burst SF', value: b === null ? q : _fmt(b, 2) + ' / ' + _fmt(D.burst, 2), st: b === null ? null : b < D.burst ? 'bad' : 'ok', open: '2', title: 'Lowest burst safety factor against its design factor' });
@@ -656,7 +660,7 @@
         A.push({ label: 'Packer force', value: sf ? _u(sf.F, 'force', 0) + ' ' + _lab('force', 'lbf') : q, st: sf ? (sf.bad ? 'bad' : 'ok') : null, open: '4', title: sf ? 'Largest packer force, step ' + sf.id : 'Add the operating steps on Test string' });
         A.push({ label: w && w.name ? 'Annulus ' + w.name : 'Annulus', value: w && _fin(w.pMax_psig) ? _u(w.pMax_psig, 'pressureG', 0) + ' ' + _lab('pressureG', 'psig') : q, st: w && w.name && _fin(w.pMax_psig) ? st(w.verdict) : null, open: '5', title: w && _fin(w.allowable) ? 'Highest pressure, allowed ' + _u(w.allowable, 'pressure', 0) + ' ' + _lab('pressure', 'psi') : w ? 'No limit to judge it against' : 'Add a heating step on Annulus pressure' });
         G.WTS_ui.answers(_byId('ig_ans'), A, function (id) { _setTab(+id); });
-        ST.P.refresh(); ST.P.mark('2', ok ? (L.verdict === 'fail' ? 'bad' : null) : null); ST.P.mark('1', ok && L.strings.some(function (s) { return !(s.collapse_psi > 0) || !s.grade; }) ? 'warn' : null, 'a rating is missing'); ST.P.mark('4', sf && sf.bad ? 'bad' : null); ST.P.mark('5', w && w.verdict === 'fail' ? 'bad' : null);
+        ST.P.refresh(); ST.P.mark('2', ok ? (L.verdict === 'fail' ? 'bad' : null) : null); var ou = _byId('ig_out'), os = _outside(); if (ou) ou.innerHTML = os.map(function (x) { return '<div style="color:var(--red)">✗ ' + _esc(x) + '</div>'; }).join(''); ST.P.mark('1', os.length ? 'bad' : ok && L.strings.some(function (s) { return !(s.collapse_psi > 0) || !s.grade; }) ? 'warn' : null, os.length ? 'an entry is not right' : 'a rating is missing'); ST.P.mark('4', sf && sf.bad ? 'bad' : null); ST.P.mark('5', w && w.verdict === 'fail' ? 'bad' : null);
         _room();
     }
     function _govText(g) { return CASE_LAB[g.case] + ', ' + KIND_LAB[g.kind] + ' at ' + _u(g.md, 'length', 0) + ' ' + _lab('length', 'ft') + ' MD' + (g.sf == null ? ' (rating needed)' : ', SF ' + _fmt(g.sf, 3)); }
@@ -681,19 +685,20 @@
         if (msg) msg.textContent = ST.msg || '';
     }
     var CSS = '#ig_root #ig_tabs{position:relative}#ig_root .ig-notes{margin-top:6px;font-size:12px;line-height:1.45}#ig_root canvas{max-width:100%;display:block}#ig_root .ig-tw,#ig_root .wp-tw{overflow-x:auto;max-width:100%}#ig_root .wp-v,#ig_root .rbox>div:not([class]){font-size:12.5px;line-height:1.45;padding:2px 0}#ig_root .dtable td,#ig_root .dtable th{white-space:nowrap;padding:3px 6px;text-transform:none;letter-spacing:0;font-size:12px}#ig_root .dtable th{font-size:11px;vertical-align:bottom}' +
-        '.main:not([data-w=xl]) #ig_kind{display:none}#ig_root .ig-wide .rrow{max-width:none}#ig_root .ig-wide .rrow .rl{min-width:0}#ig_root .rrow{padding:2.5px 0;gap:10px;max-width:760px}#ig_root .rrow .rl{min-width:36%}#ig_root .rrow .rv{text-align:right;font-size:12.5px;font-family:inherit;font-variant-numeric:tabular-nums}#ig_root .rbox-title{display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:12.5px}#ig_root .ig-dep{margin-left:auto;min-height:0;height:24px;padding:0 8px;font-size:11.5px}' +
-        '#ig_root .wts-in,#ig_root .wts-out{padding-top:0}#ig_root #ig_msg:empty{display:none}#ig_root #ig_msg{font-size:12.5px;margin:0 0 8px;color:var(--text2)}#ig_root .wts-io{--wts-in:400px;--wts-out:430px;--wts-uw:54px}#ig_root .ig-wide>.wts-in,#ig_root .ig-wide>.wts-out{flex:1 1 100%}#ig_root .is-slide{overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;box-sizing:border-box}' +
+        '.main:not([data-w=xl]) #ig_kind{display:none}#ig_root .ig-wide .rrow{max-width:none}#ig_root .ig-wide .rrow .rl{min-width:0}#ig_root .rrow{padding:2.5px 0;gap:10px;max-width:760px}#ig_root .rrow .rl{min-width:36%}#ig_root .rrow .rv{text-align:right;font-size:12.5px;font-family:inherit;font-variant-numeric:tabular-nums}#ig_root .ig-txt>.rv{color:var(--text);font-weight:500;text-align:left;flex:1 1 auto}#ig_root .rbox-title{display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:12.5px}#ig_root .ig-dep{margin-left:auto;min-height:0;height:24px;padding:0 8px;font-size:11.5px}' +
+        '#ig_root #ig_out{font-size:12.5px;line-height:1.45}#ig_root #ig_out>div:last-child{margin-bottom:8px}#ig_root .wts-in,#ig_root .wts-out{padding-top:0}#ig_root #ig_msg:empty{display:none}#ig_root #ig_msg{font-size:12.5px;margin:0 0 8px;color:var(--text2)}#ig_root .wts-io{--wts-in:400px;--wts-out:430px;--wts-uw:54px}#ig_root .ig-wide>.wts-in,#ig_root .ig-wide>.wts-out{flex:1 1 100%}#ig_root .is-slide{overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;box-sizing:border-box}' +
         '#ig_pn_1{display:flex;flex-wrap:wrap;gap:0 8px;align-items:flex-start}#ig_pn_1>.card{flex:1 1 330px;min-width:0;box-sizing:border-box}#ig_pn_1>.card:first-child{flex-basis:100%}#ig_root .ig-wideu{--wts-uw:78px}' +
         '#ig_root .wts-line>.fg-item>label[data-short]{font-size:0;line-height:0}#ig_root .wts-line>.fg-item>label[data-short]::before{content:attr(data-short) "\\00a0";font-size:12px;line-height:13px}#ig_root .wts-line>.fg-item.ig-long{grid-template-columns:minmax(0,1fr) minmax(0,2.3fr)}' +
         '#ig_root .ig-ticks{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;margin-bottom:6px}#ig_root .ig-ticks .fg-item{display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:center;gap:8px;min-height:24px}#ig_root .ig-ticks label{font-size:12.5px;text-transform:none;letter-spacing:0;margin:0;flex:1;cursor:pointer;min-height:24px;line-height:24px;color:var(--text)}#ig_root .ig-ticks input{margin:0;width:15px;height:15px}' +
         '#ig_ct_card.ig-shut{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px}#ig_ct_card.ig-shut>.card-title{flex:0 0 auto;margin:0;padding:0;border:0}#ig_ct_card.ig-shut>.info-bar{flex:1 1 300px;margin:0;padding:0;border:0;background:none;color:var(--text2);font-size:12.5px}#ig_root .ig-two{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));--wts-fw:64px;--wts-uw:0px}#ig_root .dtable :is(input[type=number],input[type=text],select){height:26px;padding:2px 6px;font-size:12.5px;width:100%;min-width:64px;box-sizing:border-box}#ig_sch svg{max-width:100%;height:auto;max-height:calc(var(--wts-room) - 190px);width:auto;display:block;margin:0 auto}#ig_sch .info-bar{font-size:12px;margin:6px 0 0;padding:0;border:0;background:none;color:var(--text2);line-height:1.4}#ig_pn_1>.card:first-child{position:relative}#ig_root .ig-edit{position:absolute;top:5px;right:10px}#ig_root .ig-edit .wts-b{height:26px;min-height:0;font-size:12px}#ig_tsf_steps th{white-space:normal!important}#ig_tsf_steps td{padding:2px 4px!important}#ig_tsf_steps.dtable input[type=number]{min-width:70px;padding:2px 4px;font-size:12px}#ig_tsf_steps td:nth-child(2){min-width:138px}#ig_tsf_steps .ig-u{font-size:11px;color:var(--text2)}#ig_tsf_steps td:nth-child(5) input[type=number]{width:62px;min-width:0}#ig_root .dtable .btn{padding:2px 8px;min-height:24px}#ig_res_tsf{display:flex;flex-wrap:wrap;gap:0 8px;align-items:flex-start}#ig_res_tsf>*{flex:1 1 100%;min-width:0;box-sizing:border-box}#ig_res_tsf>.ig-half{flex:1 1 380px}#ig_apb_ann td:first-child{white-space:normal!important;width:150px;line-height:1.25}#ig_apb_card{display:flex;flex-direction:column}#ig_apb_card>.wp-tw:nth-of-type(2){order:3;margin-top:8px}#ig_apb_card>.wp-tw:nth-of-type(3){order:1}#ig_apb_card>.btn-row{order:2}#ig_apb_ann td{padding:2px 5px!important}#ig_apb_ann input[type=checkbox]{width:24px;height:24px;margin:0}#ig_apb_chain.dtable input[type=text]{min-width:0;width:84px;min-width:0}#ig_apb_chain td{padding:2px 5px!important}#ig_root .ig-line{font-size:12.5px;color:var(--text2);margin:0 0 8px;line-height:1.45}' +
         '#ig_root .ig-no{width:26px;padding:3px 4px!important;opacity:.7}#ig_root td.ig-no{position:relative}#ig_root td.ig-no>:not([id^=ig_apb_on_]){position:absolute;left:0;top:0;width:1px;height:1px;min-width:0;padding:0;border:0;opacity:0;pointer-events:none}#ig_root .fg.ig-cond{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));--wts-uw:92px}#ig_root .wts-in>div>.wts-fold{margin:0 0 8px}#ig_root .wts-fold-p>.card{margin:0;padding:0;border:0;background:none}#ig_root .btn-row{margin:6px 0 2px;gap:6px}#ig_root .btn-row .btn{padding:5px 10px;font-size:12px}' +
-        '@media (pointer:coarse){#ig_root .dtable .btn{min-height:36px;min-width:36px}#ig_tsf_steps.dtable input[type=number]{min-width:92px;font-size:16px}#ig_root .dtable :is(input[type=number],input[type=text],select){height:36px;font-size:16px;min-width:84px}#ig_root .ig-ticks label{line-height:36px;min-height:36px}#ig_root .ig-dep,#ig_root .ig-edit .wts-b{height:36px}#ig_root .ig-edit{top:0}#ig_apb_ann input[type=checkbox]{width:36px;height:36px}#ig_pn_1>.card:first-child>.card-title{min-height:30px}#ig_root .btn-row .btn{min-height:36px}}.main[data-w=s] #ig_root .dtable :is(td,th){padding:3px 4px}.main[data-w=s] #ig_root .ig-edit{position:static;margin-top:6px}';
+        '@media (pointer:coarse){#ig_root .dtable .btn{min-height:36px;min-width:36px}#ig_tsf_steps.dtable input[type=number]{min-width:92px;font-size:16px}#ig_root .dtable :is(input[type=number],input[type=text],select){height:36px;font-size:16px;min-width:84px}#ig_root .ig-ticks label{line-height:36px;min-height:36px}#ig_root .ig-dep,#ig_root .ig-edit .wts-b{height:36px}#ig_root .ig-edit{top:0}#ig_apb_ann input[type=checkbox]{width:36px;height:36px}#ig_pn_1>.card:first-child>.card-title{min-height:30px}#ig_root .btn-row .btn{min-height:36px}}.main[data-w=s] #ig_root .dtable :is(td,th){padding:3px 4px}.main[data-w=s] #ig_root .ig-edit{position:static;margin-top:6px}.main[data-w=s] #ig_root .rrow{flex-wrap:wrap;gap:0 10px}.main[data-w=s] #ig_root .rrow .rl{flex:0 1 auto;min-width:0;max-width:100%;overflow-wrap:break-word;word-break:normal}.main[data-w=s] #ig_root .rrow.ig-txt>.rv{flex:1 1 100%}.main[data-w=s] #ig_root .rrow:not(.ig-txt) .rv{flex:0 1 auto;margin-left:auto;max-width:100%;overflow-wrap:break-word}';
     // ── menus: what comes from another page, what goes there ─────────
     function _sendRows() {
         var X = (G.WTS_integrity_ext || {}).tsf, at = X && typeof X.temps === 'function' ? X.temps() : null;
         return [{ label: 'Nodal Analysis', hint: 'U values of the completion', why: at ? null : 'No annulus temperatures yet: the well model needs strings and a temperature', run: function () {
-            _act('tsf-layers'); var t = X && typeof X.said === 'function' ? X.said() : ''; if (/^✓/.test(t)) { _act('gowp'); } if (G.WTS_ui && t) G.WTS_ui.done(t.replace(/^[✓⚠✗]\s*/, '')); } }];
+            var b = null; try { b = _clone(G.WTS_wp_model.readRaw()); } catch (e) { b = null; } _act('tsf-layers'); var t = X && typeof X.said === 'function' ? X.said() : '', ok = /^✓/.test(t); if (ok) { _act('gowp'); }
+            if (G.WTS_ui && t) G.WTS_ui.done(t.replace(/^[✓⚠✗]\s*/, ''), ok && b && b.status === 'ok' ? { undo: function () { G.WTS_wp_model.write({ geo: b.rec.geo || {} }); } } : undefined); } }];
     }
     function _moreRows() {
         return [{ label: 'Every depth of the load cases', checked: !!ST.every, view: true, run: function () { _act('every'); if (ST.tab !== 2) _setTab(2); } },
@@ -705,16 +710,35 @@
         { id: 'integrity_steps', label: 'Test Data Sheet', hint: 'periods as steps of the test string', act: 'steps', tab: 4, ready: function () { var T = G.WTS_testlog, n = 0; try { n = (T.periods() || []).length; } catch (e) { n = 0; } return n ? { ok: true } : { ok: false, why: 'The Test Data Sheet has no periods' }; } }
     ].forEach(function (s) { G.WTS_takeFrom.register({ id: s.id, label: s.label, hint: s.hint, to: ['integrity'], ready: s.ready, run: function () {
         var was = null; try { was = _clone(G.WTS_wp_model.readRaw ? G.WTS_wp_model.readRaw() : null); } catch (e) { was = null; } _setTab(s.tab); _act(s.act); var m = _byId('ig_msg'), t = m ? m.textContent : '';
-        var undo = was && was.status === 'ok' && was.rec ? { undo: function () { G.WTS_wp_model.write({ strings: (was.rec.strings || []), integrity: was.rec.integrity || null }); } } : undefined;
-        if (m) m.textContent = ''; if (G.WTS_ui && t) G.WTS_ui.done(t.replace(/^[ℹ✗]\s*/, ''), /^ℹ (Strings set|Packer fluid set|\d+ steps)/.test(t) ? undo : undefined); } }); });
+        var undo = was && (was.status === 'none' || (was.status === 'ok' && was.rec)) ? { undo: function () { ST.msg = ''; var w0 = was.rec || {}; G.WTS_wp_model.write({ strings: w0.strings || [], integrity: w0.integrity || null }); if (m) m.textContent = ''; } } : undefined;
+        ST.msg = ''; if (m) m.textContent = ''; if (G.WTS_ui && t) G.WTS_ui.done(t.replace(/^[ℹ✗]\s*/, ''), /^ℹ (Strings set|Packer fluid set|\d+ steps?)/.test(t) ? undo : undefined); } }); });
 
     // ── an entry that cannot be: refused in words, the value before comes back ──
     var MIN0 = [0, Infinity], RULE = { ig_pk_md: ['Packer depth'], ig_pk_bore: ['Seal bore'], ig_pk_so: ['Slack-off'], ig_pk_margin: ['Seal margin'], ig_fl_pk: ['Packer fluid density'], ig_fl_mud: ['Mud density'], ig_fl_bk: ['Back-up gradient'], ig_fl_gas: ['Gas gradient'], ig_fl_oil: ['Oil gradient'], ig_ld_ptest: ['Annulus test pressure'], ig_ld_pinj: ['Injection pressure'], ig_ld_sithp: ['SITHP'], ig_ld_evac: ['Evacuation level'], ig_ld_toc: ['Top of cement'],
         ig_df_burst: ['Burst design factor', 1], ig_df_collapse: ['Collapse design factor', 1], ig_df_tension: ['Tension design factor', 1], ig_df_triaxial: ['Triaxial design factor', 1] };
+    // the highest value that is taken: fluids and gradients as in the engine (below 30), the packer not under the deepest string, its bore not wider than the casing there
+    function _hi(id) {
+        if (/^ig_fl_(pk|mud|bk|gas|oil)$/.test(id)) return { max: 29.9 };
+        var M = _model(), S = M && M.well && Array.isArray(M.well.strings) ? M.well.strings : [], deep = 0, at, C; S.forEach(function (s) { if (+s.botMd > deep) deep = +s.botMd; });
+        if (id === 'ig_pk_md') return deep > 0 ? { max: deep, what: 'the end of the deepest string' } : null;
+        if (id !== 'ig_pk_bore') return null;
+        at = ST.L && ST.L.packer && _fin(ST.L.packer.md) ? ST.L.packer.md : null; C = S.filter(function (s) { return s.kind !== 'tubing' && +s.id > 0 && (at === null || ((+s.topMd || 0) <= at + 1e-6 && +s.botMd >= at - 1e-6)); }).map(function (s) { return +s.id; });
+        return C.length ? { max: at === null ? Math.max.apply(null, C) : Math.min.apply(null, C), what: 'the inside diameter of the casing' } : null;
+    }
+    var FL_NAME = { packer_ppg: ['ig_fl_pk', 'densityLiquid', 'ppg', 2], mudBehind_ppg: ['ig_fl_mud', 'densityLiquid', 'ppg', 2], backup_psift: ['ig_fl_bk', 'pressureGradient', 'psi/ft', 3], gas_psift: ['ig_fl_gas', 'pressureGradient', 'psi/ft', 3], oil_psift: ['ig_fl_oil', 'pressureGradient', 'psi/ft', 3] };
+    function _flText(k, v) { var n = FL_NAME[k], u = ' ' + _lab(n[1], n[2]), D = (_NS().FLUIDS_52 || {})[k]; return RULE[n[0]][0] + ' ' + _u(v, n[1], n[3]) + u + ' is outside 0 to ' + _u(29.9, n[1], n[3] > 2 ? 0 : 1) + u + ': ' + _u(D, n[1], n[3]) + u + ' is used.'; }
+    // stored values outside the limits (an older file, another page): they are named on Well & pipe
+    function _outside() {
+        var I = _I(ST.M), f = I.fluids || {}, p = I.packer || {}, out = [], h, n;
+        Object.keys(FL_NAME).forEach(function (k) { if (_fin(f[k]) && !(f[k] >= 0 && f[k] < 30)) out.push(_flText(k, f[k])); });
+        h = _hi('ig_pk_md'); if (_fin(p.md) && h && p.md > h.max + 0.5) out.push('Packer depth ' + _u(p.md, 'length', 0) + ' ' + _lab('length', 'ft') + ' lies below the end of the deepest string, ' + _u(h.max, 'length', 0) + ' ' + _lab('length', 'ft') + ' MD.');
+        h = _hi('ig_pk_bore'); if (_fin(p.bore_in) && h && p.bore_in > h.max + 1e-6) out.push('Seal bore ' + _u(p.bore_in, 'lengthSmall', 3) + ' ' + _lab('lengthSmall', 'in') + ' is wider than the casing there, ' + _u(h.max, 'lengthSmall', 3) + ' ' + _lab('lengthSmall', 'in') + '.');
+        return out;
+    }
     function _refuse(e) {
         var t = e.target, K = G.WTS_pageKit; if (!t || t.tagName !== 'INPUT' || t.type !== 'number' || !t.id || !K || !K._why || !(e.isTrusted || (e.detail && e.detail.user))) return;
         var r = RULE[t.id], m = /^ig_r_\d+_(burst|coll|ten)$/.exec(t.id); if (!r && m) r = [{ burst: 'Burst', coll: 'Collapse', ten: 'Tension' }[m[1]] + ' rating', 1]; if (!r) return;
-        var w = K._why(t, [r[0], MIN0[0], MIN0[1], '', { blank: true, above: !!r[1] }]); if (!w) return; e.stopImmediatePropagation(); G.WTS_ui.refuse(t, w);
+        var hi = _hi(t.id), w = K._why(t, [r[0], MIN0[0], hi ? hi.max : MIN0[1], '', { blank: true, above: !!r[1] }]); if (!w) return; if (hi && hi.what && / to /.test(w)) w += ', ' + hi.what; e.stopImmediatePropagation(); G.WTS_ui.refuse(t, w);
     }
     function render(body) {
         if (!body) return;
@@ -725,7 +749,7 @@
         var bar = K ? K.bar({ id: 'ig', take: true, send: true, more: true, say: '<span title="' + _esc(SCREEN + '; ' + PROVISIONAL) + '">Screening, provisional</span>' }) : '<div class="wts-bar"></div>';
         body.innerHTML = '<div id="ig_root" class="pgk" data-help="integrity"><style>' + CSS + '</style>' +
             '<div class="wts-top">' + bar.replace('<div class="wts-bar">', '<div class="wts-bar">' + btns) + '<div class="wts-ans rp-skip" id="ig_ans"></div></div>' +
-            '<div class="wts-body"><div id="ig_msg" class="rp-skip" role="status" aria-live="polite"></div>' +
+            '<div class="wts-body"><div id="ig_msg" class="rp-skip" role="status" aria-live="polite"></div><div id="ig_out" class="rp-skip" data-wts-pane="1" role="status"></div>' +
             '<div class="wts-io" id="ig_io"><div class="wts-in" id="ig_in">' +
             '<div id="ig_pn_1" data-help="pipe" data-no-persist></div>' +
             '<div id="ig_pn_2" data-help="loads" data-no-persist hidden></div>' +
@@ -748,6 +772,15 @@
         G.calcIntegrity();
     }
     function _folds() { if (G.WTS_state && G.WTS_state.integrity) _dress(G.WTS_state.integrity); }
+    // a line that is taken away: while its message stands, one Undo brings back every line of that kind removed since, each at its old place
+    var GONE = null;
+    G.WTS_integrity_page.removed = function (one, many, back) {
+        if (!G.WTS_ui || !G.WTS_ui.done) return; var m = document.querySelector('.wts-msg'), root = _byId('ig_root');
+        if (!GONE || GONE.many !== many || !m || GONE.msg !== m || GONE.root !== root) GONE = { many: many, list: [], root: root };
+        var g = GONE; g.list.push(back);
+        G.WTS_ui.done(g.list.length === 1 ? one : g.list.length + ' ' + many, { undo: function () { if (_byId('ig_root') !== root) return; GONE = null; while (g.list.length) g.list.pop()(); } });
+        g.msg = document.querySelector('.wts-msg');
+    };
     function _onPage() { return !!_byId('ig_root'); }
     if (typeof document !== 'undefined' && document && typeof document.addEventListener === 'function') {
         // a live unit switch: panes ① / ② and the extension pane ④ (its headers, unit spans and labels are built by tabHtml) are rebuilt in
@@ -780,6 +813,11 @@
                 [].forEach.call(p.querySelectorAll('.fg-item'), function (f) { var l = f.querySelector('label'), c = f.querySelector('input,select'), n = l && word(l); if (!c || !c.id || !n) return;
                     out.push({ id: c.id, label: n + ' · ' + t[1], names: [n], run: function () { _setTab(t[0]); var e = _byId(c.id); if (e && G.WTS_panes && G.WTS_panes.reveal) G.WTS_panes.reveal(e, { focus: true, ring: true }); else if (e) e.focus(); } }); });
             });
+            // the columns of the three tables, by their heads; the first line stands for the column
+            var to = function (tab, id, n, where, other) { out.push({ id: id, label: n + ', ' + where + ' · ' + TABS[tab - 1][1], names: [n], run: function () { _setTab(tab); var e = _byId(id) || (other && document.querySelector(other)); if (!e) return; if (G.WTS_panes && G.WTS_panes.reveal) G.WTS_panes.reveal(e, { focus: true, ring: true }); else e.focus(); } }); };
+            if (_byId('ig_r_0_grade')) [['grade', 'Grade'], ['burst', 'Burst rating'], ['coll', 'Collapse rating'], ['ten', 'Tension rating']].forEach(function (f) { to(1, 'ig_r_0_' + f[0], f[1], 'string 1'); });
+            var X = G.WTS_integrity_ext || {}; if (X.tsf && X.tsf.columns) X.tsf.columns().forEach(function (c) { to(4, 'ig_tsf_s0_' + c[0], c[1], 'step 1', '#ig_tsf_steps_card [data-act=tsf-defaults]'); });
+            if (X.apb && X.apb.columns) X.apb.columns().forEach(function (c) { to(5, 'ig_apb_' + c[0] + '_A', c[1], 'annulus A'); });
             return out;
         }
     };

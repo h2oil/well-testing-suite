@@ -45,7 +45,7 @@ quick: ['Pick the **String**.', 'Read the closed line: the steel holds everythin
 inputs: ['String~ig_plotStr~~the production casing~Tubing or casing. Each has its own envelope.'],
 outputs: ['Closed line~The von Mises limit: yield over the triaxial design factor.', 'Box~Limits of burst, collapse and tension one by one. Its collapse side needs the rating.', 'Dashed line~Reduced yield, for information.', 'Highest utilisation~Stress over limit: 1 lies on the line.', 'Sketch of the well~Governing depth of each case, numbered, with the list below.'],
 verdicts: ['✓~lies inside~Every case holds for this string.', '✗~lies outside~The point shows which way: up is burst, down is collapse, right is tension.', '⚠~collapse side~Type the collapse rating on Well & pipe.'],
-method: ['Across: axial stress, tension to the right. Up: pressure difference, inside over outside.'], limits: ['A point inside the closed line can still lie outside the box. Then the load cases show it.'],
+method: ['Across: axial force plus outside pressure times steel area, tension to the right. Up: pressure difference, inside over outside.'], limits: ['A point inside the closed line can still lie outside the box. Then the load cases show it.'],
 example: ex('plot', 'How near is the casing?', [OIL, RATE, 'Annulus test {{2500|pressureG}}, injection {{5000|pressureG}}.'], ['Casing: 0.739 at {{8100|length}}.', 'Tubing: 0.524 at {{7900|length}}.']),
 problems: ['There is no plot~The string has no grade.', 'The box is open at the bottom~That is the missing collapse rating.'] },
 { id: 'string', title: 'Test string', alias: ['conductivity', 'coiled'], keywords: ['packer force', 'movement', 'seal length', 'buckling', 'coiled tubing', 'pull test', 'velocity string'],

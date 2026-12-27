@@ -135,7 +135,7 @@
         }).join('');
         return '<div class="card" id="ig_tsf_steps_card" data-no-persist><div class="card-title" title="Every step counts from the set step (packer set). Pressures at surface; packer type, seal bore and slack-off stand on Well &amp; pipe.">Test string — operating steps</div>' +
             '<div class="wp-tw"><table class="dtable" id="ig_tsf_steps" data-no-stack><thead><tr>' + head + '</tr></thead><tbody>' + _stepRows(M) + '</tbody></table></div>' +
-            '<div class="btn-row"><button type="button" class="btn btn-secondary" data-act="tsf-add">Add step</button> <button type="button" class="btn btn-secondary" data-act="tsf-defaults">Default steps</button></div></div>' +
+            '<div class="btn-row"><button type="button" class="btn btn-secondary" data-act="tsf-add">+ Add step</button> <button type="button" class="btn btn-secondary" data-act="tsf-defaults">Default steps</button></div><div id="ig_tsf_note" class="rp-skip" style="font-size:12px;line-height:1.4;color:var(--text2)"></div></div>' +
             '<section class="wts-fold" data-ig-fold="annt"><button type="button" class="wts-fold-b"><span class="wts-fold-t">Conductivities of the completion</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' +
             '<div class="card" id="ig_tsf_annt_card" data-no-persist><div class="card-title wts-vh">Annulus temperatures — completion conductivities</div>' +
             '<div class="fg wts-line ig-cond">' + kin + '<div class="fg-item ig-long"><label for="ig_tsf_conv">Annulus convection</label><select id="ig_tsf_conv"><option value="0"' + (a.convection ? '' : ' selected') + '>Conduction only (assumption)</option><option value="1"' + (a.convection ? ' selected' : '') + '>Convection (not modelled — warning)</option></select></div>' +
@@ -228,6 +228,7 @@
         });
         var se = _byId('ig_tsf_annstep'), so = _annOpts(S, a); if (se && se !== ae && se.__opts !== so) { se.__opts = so; se.innerHTML = so; var on = state.at && state.at.step; if (on != null && !/ selected>/.test(so)) se.value = String(on); }
         ANNK.forEach(function (k) { var e = _byId('ig_tsf_' + k[0]); if (e && e !== ae) e.value = _inVal(_annVal(a, k[0]), 'thermalConductivity'); });
+        _idleSay(S);
         var hb = null;
         try { hb = ctx && typeof ctx.box === 'function' ? ctx.box('tsf') : null; } catch (e) { hb = null; }
         if (!hb) hb = (ctx && ctx.resEl) || _byId('ig_res_tsf');
@@ -235,6 +236,25 @@
         if (hb) { hb.innerHTML = html; if (fb && fb !== hb) fb.innerHTML = ''; }
         else if (fb) fb.innerHTML = html;
         return { html: html };
+    }
+    // entries that count for nothing in the kind of their step are pale and say why: a temperature typed beside a rate moved no number and nothing told it (6.6)
+    function _idle(s, r) {
+        var q = s.q, rate = q && typeof q === 'object' ? +q.qo > 0 || +q.qw > 0 || +q.qg_Mscfd > 0 : q > 0, k = s.kind, o = {};
+        if (k !== 'custom' && !(k === 'flow' && !(rate && r && r.tempSource === 'relax'))) o.tht_F = k === 'flow' ? 'with a rate the page works out the temperatures along the well itself' : 'only a Flow step without a rate and a Custom step use it';
+        if (k !== 'inject' && k !== 'stim') o.tInj_F = 'only Injection and Stimulation use it';
+        if (k !== 'flow' && k !== 'inject' && k !== 'stim') o.q = 'only Flow, Injection and Stimulation use it';
+        return o;
+    }
+    function _idleSay(S) {
+        var by = {}, R = state.sf && state.sf.steps || [];
+        S.forEach(function (s, i) {
+            var o = _idle(s, R[i]); ['q', 'tInj_F', 'tht_F'].forEach(function (f) {
+                var e = _byId('ig_tsf_s' + i + '_' + f), has = f === 'q' ? s.q != null && s.q !== '' : _fin(s[f]), off = o[f] && has && !(f === 'q' && s.q === 0), n = { q: 'Rate', tInj_F: 'Injection T', tht_F: 'THT' }[f];
+                if (e) { if (e.style) e.style.opacity = off ? '0.6' : ''; if (off) e.title = 'Not used: ' + o[f]; else if (/^Not used/.test(e.title)) e.title = ''; }
+                if (off) { var k = n + '|' + o[f]; (by[k] = by[k] || []).push(String(s.id == null ? i + 1 : s.id)); }
+            });
+        });
+        var b = _byId('ig_tsf_note'); if (b) b.innerHTML = Object.keys(by).map(function (k) { var p = k.split('|'); return '<div>' + _esc(p[0] + ' is not used in step ' + by[k].slice(0, 6).join(', ') + (by[k].length > 6 ? ' and ' + (by[k].length - 6) + ' more' : '') + ': ' + p[1] + '.') + '</div>'; }).join('');
     }
     function _rerender() {
         var body = _byId('ig_tsf_steps');
@@ -281,7 +301,10 @@
             r = _write({ steps: S });
         } else if (a === 'tsf-del') {
             var i = parseInt(btn && btn.getAttribute ? btn.getAttribute('data-tsf-i') : '', 10);
-            if (i >= 0 && i < S.length) { S.splice(i, 1); r = _write({ steps: S.length ? S : null }); }
+            if (i >= 0 && i < S.length) {
+                var gone = S.splice(i, 1)[0], P = G.WTS_integrity_page; r = _write({ steps: S.length ? S : null });
+                if (r && r.ok !== false && P && P.removed) P.removed('Step ' + (i + 1) + ' removed (' + String(gone.id == null ? '' : gone.id) + ')', 'steps removed', function () { var T = _clone(_steps(_model())); T.splice(Math.min(i, T.length), 0, gone); state.msg = null; _write({ steps: T }); _rerender(); if (P.dress) P.dress(); });
+            }
         } else if (a === 'tsf-defaults') {
             if (S.length) { _msg('info', 'ℹ', 'Steps exist already: remove them first to start from the defaults.'); render(null); return true; }
             var pt = _rec(M).loads && _fin(_rec(M).loads.pTest_psig) ? _rec(M).loads.pTest_psig : 3000;
@@ -294,7 +317,7 @@
             var geo = raw && raw.status === 'ok' && raw.rec && raw.rec.geo ? _clone(raw.rec.geo) : {};
             geo.layers = at.layers.slice(0, 20).map(function (l) { return [l[0], l[1], l[2], l[3]]; });
             var w = Mm && typeof Mm.write === 'function' ? Mm.write({ geo: geo }) : { ok: false, errors: ['the well model is not loaded'] };
-            if (w && w.ok) _msg('ok', '✓', geo.layers.length + ' heat-transfer layer(s) written to the well model (Well Performance uses them with the relaxation or enthalpy temperature). The single U on Well Performance is unchanged.');
+            if (w && w.ok) _msg('ok', '✓', geo.layers.length + (geo.layers.length === 1 ? ' heat-transfer layer' : ' heat-transfer layers') + ' written to the well model (Nodal Analysis uses them with the relaxation or enthalpy temperature). The single U of Nodal Analysis is unchanged.');
             else _msg('fail', '✗', (w && w.errors && w.errors.join(' ')) || 'not written');
             _rerender(); return true;
         } else return false;
@@ -329,6 +352,6 @@
         if (f) f.bad = r.steps.some(function (s) { return (_fin(s.bottom.sf) && s.bottom.sf < state.dfT) || (_fin(s.top.sf) && s.top.sf < state.dfT); });
         return f;
     }
-    X.tsf = { answer: answer, temps: function () { return state.at || null; }, said: function () { var d = document.createElement('div'); d.innerHTML = state.msg || ''; return d.textContent; }, tab: 4, tabHtml: tabHtml, render: render, act: act, change: change, notes: notes, csv: csv, reset: reset, resHtml: function (M) { return resHtml(M || _model()); } };
+    X.tsf = { columns: function () { return COLS.filter(function (c) { return c[0] !== 'id'; }).map(function (c) { return [c[0], c[1]]; }); }, answer: answer, temps: function () { return state.at || null; }, said: function () { var d = document.createElement('div'); d.innerHTML = state.msg || ''; return d.textContent; }, tab: 4, tabHtml: tabHtml, render: render, act: act, change: change, notes: notes, csv: csv, reset: reset, resHtml: function (M) { return resHtml(M || _model()); } };
     if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf('WTS_integrity_ext.tsf'); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
 })();

@@ -144,7 +144,7 @@ module.exports = [
     put(app, IN6); take(app); pick(app, 'host'); app.change('circ_tvd', '6000'); app.flush(700); pick(app, 'in'); assert.ok(/TVD of 6,000 ft was for .*: enter the TVD again/.test(msg(app)), msg(app)); assert.strictEqual(st(app), null);
     // the well model is asked for a survey that it does not have
     W.WTS_wp_model.write(app.toWin({ survey: [], strings: [] })); const was = W.WTS_wp_well.build; W.WTS_wp_well.build = () => ({ ok: false }); app.select('circ_tvdsrc', 'model'); app.flush(700);
-    assert.ok(/not known: the Well Performance well model has no usable survey\. Enter the TVD/.test(res(app)), res(app)); assert.ok(!/schematic has no survey/.test(res(app) + src(app)), src(app)); assert.ok(!app.find('#circ_vert')); W.WTS_wp_well.build = was;
+    assert.ok(/not known: the well of Nodal Analysis has no usable survey\. Enter the TVD/.test(res(app)), res(app)); assert.ok(!/schematic has no survey/.test(res(app) + src(app)), src(app)); assert.ok(!app.find('#circ_vert')); W.WTS_wp_well.build = was;
     app.select('circ_tvdsrc', 'linear'); app.flush(700); assert.ok(/schematic has no survey/.test(res(app)) && app.find('#circ_vert'));
   } },
   { name: 'CT11 one tubing that stands inside another: the bore of the inner pipe, the annulus around the outer one, and the fracture check on it (review of 6.1, N1)', wp: WP, opts: P53, run(app, assert) {

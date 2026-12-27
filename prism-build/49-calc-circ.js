@@ -82,7 +82,7 @@
         var h = '';
         opts.forEach(function (o) {
             if (o.group != null) { h += o.group ? '<optgroup label="' + _esc(o.group) + '">' : '</optgroup>'; return; }
-            h += '<option value="' + _esc(o.v) + '"' + (o.v === val ? ' selected' : '') + '>' + _esc(o.t) + '</option>';
+            h += '<option value="' + _esc(o.v) + '"' + (o.short ? ' label="' + _esc(o.short) + '"' : '') + (o.v === val ? ' selected' : '') + '>' + _esc(o.t) + '</option>';
         });
         return h;
     }
@@ -98,6 +98,7 @@
     }
     function _errs(resId, list) {
         var res = _byId(resId); if (!res) return;
+        _forget(resId === 'circ_sres' ? 'surge' : 'circulate');      // an old number never stands in the answers beside an error (6.6)
         res.innerHTML = '<div class="val-error"><strong>Please fix the following:</strong><ul>' + list.map(function (e) { return '<li>' + _esc(e) + '</li>'; }).join('') + '</ul></div>';
         res.setAttribute('data-done', '1');
     }
@@ -117,7 +118,7 @@
         return o;
     }
     function _tubOpts(kind) {
-        var T = G.WTS_tubulars, o = [{ v: '', t: 'Custom (type the sizes)' }];
+        var T = G.WTS_tubulars, o = [{ v: '', t: 'Custom (type the sizes)', short: 'Custom size' }];
         if (!T) return o;
         if (kind === 'string') {
             o.push({ group: 'Tubing' }); T.tubing.forEach(function (e) { o.push({ v: e.key, t: e.label }); }); o.push({ group: '' });
@@ -131,7 +132,7 @@
 
     // ── markup ──────────────────────────────────────────────────────────────────────────────────────────────────────
     // the size lists of rows 4 and 5 are filled when the row is first shown (or comes back with a saved card)
-    var NOSIZE = [{ v: '', t: 'Custom (type the sizes)' }];
+    var NOSIZE = [{ v: '', t: 'Custom (type the sizes)', short: 'Custom size' }];
     function _fillList(root, c, i) {
         var e = root.querySelector('#circ_' + c + i + (c === 's' ? '_tub' : '_cas'));
         if (e && e.options.length < 2) e.innerHTML = _opts(_tubOpts(c === 's' ? 'string' : 'hole'), '');
@@ -433,7 +434,7 @@
         var out = [], k = _rec(), raw = _str('circ_schem') !== '';
         if (raw && !k) return ['What was taken from the well schematic cannot be read any more: take the strings again.'];
         if (k && _asks(k)) out.push('A string stands inside the tubing: choose "Flow with the string inside" above.');
-        if ((raw || sp.tvdSrc === 'schem') && !sp.survey && !_fin(_num('circ_tvd'))) out.push('The string bottom TVD is not known' + (sp.tvdSrc === 'model' ? ': the Well Performance well model has no usable survey. Enter the TVD, or choose another MD to TVD.' : k && !k.sv ? ': the well schematic has no survey. Enter the TVD, or say that the well is vertical.' : ': enter it.'));
+        if ((raw || sp.tvdSrc === 'schem') && !sp.survey && !_fin(_num('circ_tvd'))) out.push('The string bottom TVD is not known' + (sp.tvdSrc === 'model' ? ': the well of Nodal Analysis has no usable survey. Enter the TVD, or choose another MD to TVD.' : k && !k.sv ? ': the well schematic has no survey. Enter the TVD, or say that the well is vertical.' : ': enter it.'));
         if (sp.tvdSrc === 'schem' && k && k.sv && sp.md_ft > k.sv[k.sv.length - 1][0] + 0.02) out.push('The string now ends below the survey that was taken from the schematic (to ' + _u(k.sv[k.sv.length - 1][0], 'length', 0, 'ft', 1) + ' MD): take the strings again, or choose another MD to TVD.');
         return out;
     }
@@ -479,7 +480,7 @@
             }
         });
         _show(box, !!(k && k.inn.length && !_edited(k)));
-        _lines(root);
+        _lines(root); _hints();
         if (!line) return;
         if (k) {
             var ch = _changed(k), md = _key('circ_s', ['md']).reduce(function (a, r) { return _fin(r[0]) ? r[0] : a; }, NaN);
@@ -531,14 +532,18 @@
         [o, i].forEach(function (x) { x.style.maxHeight = ''; x.classList.remove('is-slide'); }); if (_under()) return;
         var r = k.room(); if (r > 260) [o, i].forEach(function (x) { if (x.offsetHeight > r + 2) { x.style.maxHeight = r + 'px'; x.classList.add('is-slide'); } });
     }
-    function _after() { var r = _byId('circ_root'), K = G.WTS_perfkit; if (r && K) K.folds(r, 'circ_method'); if (r) [].forEach.call(r.querySelectorAll('select'), function (x) { var o = x.options[x.selectedIndex]; x.title = o ? o.textContent : ''; }); if (FRAME && G.WTS_pageKit.get('bottomsup') === FRAME) FRAME.after(); _fit(); }
+    function _after() { var r = _byId('circ_root'), K = G.WTS_perfkit; if (r && K) K.folds(r, 'circ_method'); if (r) [].forEach.call(r.querySelectorAll('select'), function (x) { var o = x.options[x.selectedIndex]; x.title = o ? o.textContent : ''; }); if (FRAME && G.WTS_pageKit.get('bottomsup') === FRAME) { FRAME.after(); _marks(); } _fit(); }
+    // the tab with an entry that is not right, or with a check that fails, says so
+    function _marks() {
+        if (!FRAME || !FRAME.panes) return; [['circ', 'circ_res'], ['trip', 'circ_sres']].forEach(function (x) { var r = _byId(x[1]), e = r && r.querySelector('.val-error'), b = r && !e && [].some.call(r.children, function (d) { return /^✗/.test(d.textContent); }); FRAME.panes.mark(x[0], e || b ? 'bad' : null, e ? 'an entry is not right' : 'a check fails'); });
+    }
     function _calcCirc() {
         var res = _byId('circ_res'); if (!res) return null;
         var H = _H();
         if (!H) { res.innerHTML = _warn('The hydraulics engine is not loaded.'); return null; }
-        var sp = _spec(), rs = _rheoSpec(), R = H.rheo(rs.spec), k = _rec(), no = _stop(sp);
+        var sp = _spec(), rs = _rheoSpec(), R = H.rheo(rs.spec), k = _rec(), no = _stop(sp); SURV = !!sp.survey;
         _schemUi();
-        if (no.length) { _errs('circ_res', no); _forget('circulate'); return null; }
+        if (no.length) { _errs('circ_res', no); return null; }
         if (!R.ok) { _errs('circ_res', R.errors); return null; }
         sp.rheo = R;
         var r = H.circulate(sp);
@@ -611,7 +616,7 @@
         var H = _H();
         if (!H) { res.innerHTML = _warn('The hydraulics engine is not loaded.'); return null; }
         var sp = _spec(), rs = _rheoSpec(), R = H.rheo(rs.spec), k = _rec(), no = _stop(sp);
-        if (no.length) { _errs('circ_sres', no); _forget('surge'); return null; }
+        if (no.length) { _errs('circ_sres', no); return null; }
         if (!R.ok) { _errs('circ_sres', R.errors); return null; }
         // the annulus sections of the circulation geometry (same rule as circulate)
         var c = H.circulate(Object.assign({}, sp, { q_gpm: 1, rheo: R }));
@@ -664,14 +669,14 @@
     function _msgFlow(html) { var m = _byId('circ_msg'), t = m && m.querySelector ? m.querySelector('[data-circ-take]') : null; _msg((t ? '<div data-circ-take="1">' + t.innerHTML + '</div>' : '') + html); }
     function _take() {
         var WM = G.WTS_wp_model, WW = G.WTS_wp_well;
-        if (!WM || typeof WM.read !== 'function' || !WW || typeof WW.build !== 'function') { _msg(_warn('The Well Performance engines are not loaded.')); return { ok: false, code: 'MISSING_ENGINE' }; }
+        if (!WM || typeof WM.read !== 'function' || !WW || typeof WW.build !== 'function') { _msg(_warn('Nodal Analysis is not loaded.')); return { ok: false, code: 'MISSING_ENGINE' }; }
         var M, W;
-        try { M = WM.read(); W = WW.build(M.well); } catch (e) { _msg(_warn('The Well Performance well model could not be read.')); return { ok: false, code: 'READ' }; }
+        try { M = WM.read(); W = WW.build(M.well); } catch (e) { _msg(_warn('The well of Nodal Analysis could not be read.')); return { ok: false, code: 'READ' }; }
         var strings = (M.well && Array.isArray(M.well.strings)) ? M.well.strings : [];
         // a string inside the tubing is no section of the tubing (WTS_wp_well.innerTubing; [] for every other well): it is left out and said
         var inn = typeof WW.innerTubing === 'function' ? WW.innerTubing(strings) : [];
         var tub = strings.filter(function (s, i) { return s && s.kind === 'tubing' && inn.indexOf(i) === -1 && _fin(s.botMd) && _fin(s.id) && _fin(s.od); }).sort(function (a, b) { return (a.topMd || 0) - (b.topMd || 0); });
-        if (!tub.length) { _msg(_warn('The Well Performance well model has no tubing string: nothing was taken.')); return { ok: false, code: 'NO_TUBING' }; }
+        if (!tub.length) { _msg(_warn('The well of Nodal Analysis has no tubing string: nothing was taken.')); return { ok: false, code: 'NO_TUBING' }; }
         var notes = [], flag = _byId('circ_inner');
         if (tub.length > NROW) { notes.push('The well model has ' + tub.length + ' tubing sections; the first ' + NROW + ' were taken.'); tub = tub.slice(0, NROW); }
         var bot = tub[tub.length - 1].botMd;
@@ -711,7 +716,7 @@
         var tvd = (W && W.ok !== false && typeof W.tvdAt === 'function') ? W.tvdAt(bot) : NaN;
         if (_fin(tvd)) _setVal('circ_tvd', Math.round(tvd * 10) / 10);
         var src = _byId('circ_tvdsrc'); if (src) src.value = 'model';
-        _msg('<div style="font-size:12px;color:var(--text2)">Taken from the Well Performance well model: ' + tub.length + ' string section(s) to ' + _u(bot, 'length', 0, 'ft', 1) + ' MD' +
+        _msg('<div style="font-size:12px;color:var(--text2)">Taken from Nodal Analysis: ' + tub.length + ' string section(s) to ' + _u(bot, 'length', 0, 'ft', 1) + ' MD' +
             (holeTaken ? ', ' + hole.length + ' hole / casing section(s)' : '') + '; MD to TVD by its survey.' + (stung.length || tub.length < 2 ? '' : ' A row there holds one pipe: take a completion that stands inside another one from the schematic.') + '</div>' + (stung.length ? _warn(_stungSaid()) : '') + notes.map(_warn).join(''));
         G.calcCirc();
         if (_innerSaid()) notes.unshift(_innerSaid());
@@ -760,13 +765,30 @@
     function _done(id) { var r = _byId(id); return !!(r && r.getAttribute && r.getAttribute('data-done') === '1'); }
     function _recalc() { G.calcCirc(); if (_done('circ_sres')) G.calcCircSurge(); }
 
+    // an emptied or impossible entry gives the value before back with its reason (6.6); a field that is not named here may be empty and says in itself what that stands for
+    var A0 = { above: true }, RULES = { circ_q: ['Circulation rate', 0, Infinity, 'gpm', A0], circ_vp: ['Trip speed', 0, Infinity, 'ft/min', A0], circ_rho: ['Fluid density', 0, Infinity, 'ppg', A0], circ_mu: ['Viscosity', 0, Infinity, 'cp', A0],
+        circ_pv: ['Plastic viscosity', 0, Infinity, 'cp', A0], circ_yp: ['Yield point', 0, Infinity, 'dial units'], circ_back: ['Back pressure', 0, Infinity, 'psi'], circ_surf: ['Surface-line Δp', 0, Infinity, 'psi'], circ_tools: ['Tool Δp', 0, Infinity, 'psi'], circ_kc: ['Clinging constant K_c', 0, 1, ''],
+        circ_s1_md: ['Bottom MD of the first string section', 0, Infinity, 'ft', A0], circ_s1_id: ['ID of the first string section', 0, Infinity, 'in', A0], circ_s1_od: ['OD of the first string section', 0, Infinity, 'in', A0], circ_h1_md: ['Bottom MD of the first hole section', 0, Infinity, 'ft', A0], circ_h1_id: ['ID of the first hole section', 0, Infinity, 'in', A0],
+        circ_frac: ['Fracture EMW', 0, Infinity, 'ppg', { above: true, blank: true }], circ_pore: ['Pore-pressure EMW', 0, Infinity, 'ppg', { above: true, blank: true }], circ_tfrac: ['Fracture EMW', 0, Infinity, 'ppg', { above: true, blank: true }], circ_tvd: ['String bottom TVD', 0, Infinity, 'ft', { above: true, blank: true }] };
+    // what an empty field stands for, in the field and in its tooltip; the depth is pale while a survey gives it
+    var SURV = false;
+    function _hints() {
+        var set = function (e, p, t) { if (!e) return; if (p) e.setAttribute('placeholder', p); else e.removeAttribute('placeholder'); if (t) e.title = t; else e.removeAttribute('title'); }, src = _str('circ_tvdsrc');
+        for (var i = 1; i <= NROW; i++) ['s', 'h'].forEach(function (c) {
+            var p = 'circ_' + c + i + '_', on = _fin(_num(p + 'md')), v = _u(0.0018, 'lengthSmall', 4, 'in', 3);
+            set(_byId(p + 'rough'), on ? v.replace(/\s*[^\d\s]+$/, '') : '', on ? 'Empty: ' + v + ' is taken' : ''); if (c === 'h') set(_byId(p + 'md'), '', 'The annulus is worked out down to the end of the string; what the hole has below it does not count');
+        });
+        set(_byId('circ_kc'), '0.45', 'Empty: 0.45 is taken (assumed)');
+        var t = _byId('circ_tvd'), f = t && t.closest ? t.closest('.fg-item') : null, off = SURV && src !== 'linear'; if (!t) return;
+        set(t, _rec() ? 'needed' : 'as MD', off ? 'Not used: the depth comes from the survey chosen above' : _rec() ? 'The true vertical depth of the string end' : 'Empty: the well is taken as vertical, TVD = MD'); if (f && f.classList) { f.classList.toggle('pgk-dim', off); }
+    }
     function _bind(root) {
         if (!root || !root.addEventListener) return;
         root.addEventListener('change', function (e) {
             var t = e && e.target, id = (t && t.id) || '';
             if (!/^circ_/.test(id)) return;
             if (id === 'circ_on') { _applyOpen(); if (_isOpen() && !_done('circ_res')) G.calcCirc(); return; }
-            if (t.type === 'number' && (e.isTrusted || (e.detail && e.detail.user)) && G.WTS_pageKit && G.WTS_pageKit._why) { var no = G.WTS_pageKit._why(t, null); if (no) { e.stopPropagation(); G.WTS_ui.refuse(t, no); return; } }
+            if (t.type === 'number' && (e.isTrusted || (e.detail && e.detail.user)) && G.WTS_pageKit && G.WTS_pageKit._why) { var no = G.WTS_pageKit._why(t, RULES[id] || null); if (no) { e.stopPropagation(); G.WTS_ui.refuse(t, no); return; } }
             if (/^circ_[sh]\d_(tub|cas)$/.test(id)) _fillSize(t);
             if (id === 'circ_fluid') _fluidUi();
             if (id === 'circ_flow') _canon(_pickFlow);

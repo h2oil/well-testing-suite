@@ -670,7 +670,7 @@
         if (L.killFracs) pv += _bad('Kill fluid gradient is at or above the fracture gradient. Expect losses; use a lighter fluid with back-pressure or a loss plan.');
         if (L.windowStart <= 0) pv += _bad('Shut-in tubing pressure is at or above the maximum surface pressure: bullheading would fracture the formation.');
         else if (L.windowStart < WINDOW_FRAC * L.pFrac) pv += _warn('Narrow bullhead window at the start: ' + P(L.windowStart) + ' between shut-in pressure and the fracture limit.');
-        else pv += _ok('Bullhead window at the start is ' + P(L.windowStart) + ' above the shut-in tubing pressure.');
+        else if (!L.killFracs) pv += _ok('Bullhead window at the start is ' + P(L.windowStart) + ' above the shut-in tubing pressure.');
         if (cl && (cl.start < L.maspStart - 0.5 || cl.end < L.maspEnd - 0.5)) pv += _warn('The limits below are for the top perforation. At ' + _ft2(cl.tvd) + ' TVD, where the open interval is least deep, the same fracture gradient allows ' + P(Math.min(cl.start, L.maspStart)) + ' at start and ' + P(Math.min(cl.end, L.maspEnd)) + ' at end.');
         if (L.maspEnd <= 0 && !L.killFracs) pv += _bad('Maximum surface pressure reaches zero before the kill fluid reaches the perforations.');
         if (b.friction && L.pumpOverStatic) pv += _warn('At this pump rate the pump pressure at the end (' + P(L.pumpEnd) + ') exceeds the static maximum surface pressure; only the friction loss keeps the perforations below fracture pressure. Slow the pump near the end.');
@@ -886,6 +886,24 @@
         // the button that was pressed may be gone before the autosave sees where the click came from: it is told here that the page was edited
         try { e.dispatchEvent(new Event('input', { bubbles: true })); } catch (x) { /* a page without events */ }
     }
+    // what a take (or its end) writes over comes back with Undo: depths, sizes and record as they stood before it
+    var SHEET_IDS = ['wk_tvd', 'wk_pmd', 'wk_ptvd', 'wk_tmd', 'wk_bmd', 'wk_pbtd', 'wk_tpmd', 'wk_tub', 'wk_cas', 'wk_path'],
+        DYN_IDS = ['wk_dk_pres', 'wk_dk_pexit', 'wk_dk_md', 'wk_dk_tvd', 'wk_dk_path', 'wk_dk_inj', 'wk_dk_d2', 'wk_dk_d1', 'wk_dk_injd', 'wk_dk_on', 'wk_dk_src'];
+    function _state(ids) { return _canon(function () { return ids.map(function (id) { var e = _byId(id); return !e ? '' : e.type === 'checkbox' ? !!e.checked : String(e.value); }); }); }
+    function _undoable(ids, what, fn, from) {
+        var root = _byId('wk_root'), was = from || _state(ids), say = { said: WKP.said, pulled: DK.pulled, dk: DK.say }; fn();
+        if (!G.WTS_ui || !G.WTS_ui.done || JSON.stringify(was) === JSON.stringify(_state(ids))) return;
+        G.WTS_ui.done(what, { undo: function () {
+            if (_byId('wk_root') !== root) return;
+            _canon(function () {
+                ids.forEach(function (id, i) { var e = _byId(id), v = was[i]; if (!e) return; if (e.type === 'checkbox') e.checked = v; else if (e.type === 'number') _put(id, v === '' ? null : Number(v)); else e.value = v; });
+                WKP.ask = null; WKP.said = ids === SHEET_IDS ? say.said : ''; if (ids === DYN_IDS) { DK.pulled = say.pulled; DK.say = say.dk; var m = _byId('wk_dk_pullmsg'); if (m) m.innerHTML = DK.say ? DK.say() : ''; }
+            });
+            G.calcWellKill(); try { _byId('wk_path').dispatchEvent(new Event('input', { bubbles: true })); } catch (x) { /* a page without events */ }      // the page is saved again
+        } });
+    }
+    function _takeUndo(o) { _undoable(SHEET_IDS, 'Sections taken from the Well Schematic', function () { _canon(function () { _takeSchem(o); }); }); }
+    function _clearUndo() { _undoable(SHEET_IDS, 'Sections from the schematic cleared', function () { _canon(_pathClear); }); }
     // the take: asks first (o carries the answers), then writes the depths and the record. A refusal leaves the page as it was
     function _takeSchem(o) {
         var S = G.WTS_schem, X = G.WTS_schem_take, W = G.WTS_wk_path, M = null, r, end = function (t) { WKP.ask = null; WKP.said = t; _pathUi(_pathState()); };
@@ -1161,7 +1179,7 @@
         var ppg = _num('wk_dk_ppg'); if (!_fin(ppg)) ppg = (a && a.ok) ? a.kill.used : NaN;
         var rs = _rheoSel(), mu = _num('wk_mu'); if (!_fin(mu)) mu = 2;
         var fg = _num('wk_fg'), stvd = _num('wk_stvd'), sfg = _num('wk_sfg'), ls = _lists();
-        if (rec && (rec.bad || !DK.pulled || DK.pulled.hash !== rec.hash)) refuse.push(rec.bad ? 'What was taken from Well Performance cannot be read: ' + DK_AGAIN : 'The path was taken from Well Performance and is not kept: ' + DK_AGAIN);
+        if (rec && (rec.bad || !DK.pulled || DK.pulled.hash !== rec.hash)) refuse.push(rec.bad ? 'What was taken from Nodal Analysis cannot be read: ' + DK_AGAIN : 'The path was taken from Nodal Analysis and is not kept: ' + DK_AGAIN);
         else if (rec) {
             // 6.2: the taken path has its own sizes and depths. What is typed over them afterwards is refused, never left aside; the pressures and the density are inputs.
             // The take empties the three size fields, so any value there is typed. "Separate line" is used; the other injection paths have no sizes but those of the lists above
@@ -1171,7 +1189,7 @@
             if (off('wk_dk_tvd', rec.tvd)) ed.push('the path TVD');
             [['wk_dk_d2', 'the path ID'], ['wk_dk_d1', 'the tubing OD'], ['wk_dk_injd', 'the injection pipe ID']].forEach(function (z) { if (_str(z[0]).trim() !== '') ed.push(z[1]); });
             if (ik !== rec.inj && ik !== 'none') ed.push('the injection path');
-            if (ed.length) refuse.push('The path taken from Well Performance has its own sizes and depths, and ' + ed.join(', ') + (ed.length > 1 ? ' were' : ' was') + ' changed after the take: ' + DK_AGAIN);
+            if (ed.length) refuse.push('The path taken from Nodal Analysis has its own sizes and depths, and ' + ed.join(', ') + (ed.length > 1 ? ' were' : ' was') + ' changed after the take: ' + DK_AGAIN);
             pulled = DK.pulled; path = pulled.input.path; tvd = path.tvd_ft;
             inj = ik === rec.inj && pulled.input.inj ? pulled.input.inj : { kind: 'none' };
         }
@@ -1315,7 +1333,7 @@
         var D = G.WTS_wk_dynamic, Mm = G.WTS_wp_model, msg = _byId('wk_dk_pullmsg');
         var say = function (t) { if (msg) msg.innerHTML = t; };
         DK.say = null;
-        if (!D || D.NOT_BUILT || !Mm || typeof Mm.read !== 'function') { say(_warn('Well Performance is not loaded.')); return; }
+        if (!D || D.NOT_BUILT || !Mm || typeof Mm.read !== 'function') { say(_warn('Nodal Analysis is not loaded.')); return; }
         var S = G.WTS_state && G.WTS_state.wcd, wr = S && S.result && S.result.ok && !S.stale ? S.result : null, key = _str('wk_dk_wpath');
         var staleNote = (S && S.result && S.stale) ? _warn('The last worst-case discharge run is from previous inputs: it is not used; the path is taken from the stored well model.') : '';
         if (key === 'auto' || !key) key = wr && wr.maxP10 ? wr.maxP10.key : 'tubing';
@@ -1333,11 +1351,12 @@
         ['wk_dk_d2', 'wk_dk_d1', 'wk_dk_injd'].forEach(function (id) { var e = _byId(id); if (e) e.value = ''; });
         if (!_fin(r.input.p_res_psig)) staleNote += _warn('The well model has no reservoir pressure: the one on this card is used. Check it.');
         _dkKeep({ v: 1, key: r.pathKey, label: lb, md: ip.md_ft, tvd: ip.tvd_ft, pres: _fin(r.input.p_res_psig) ? r.input.p_res_psig : null, kind: kind, inj: r.input.inj && r.input.inj.kind === 'pipe' ? 'pipe' : 'none', hash: h });
-        DK.say = function () { return _ok('Path taken from Well Performance: ' + _esc(r.label || r.pathKey) + ' (' + r.input.path.segments.length + ' segments, friction on MD, gravity on TVD); reservoir pressure ' + _u(r.input.p_res_psig, 'pressure', 0, 'psi') + ' (p̄r − 14.696), exit 0.') +
+        DK.say = function () { return _ok('Path taken from Nodal Analysis: ' + _esc(r.label || r.pathKey) + ' (' + r.input.path.segments.length + ' segments, friction on MD, gravity on TVD); reservoir pressure ' + _u(r.input.p_res_psig, 'pressure', 0, 'psi') + ' (p̄r − 14.696), exit 0.') +
             staleNote + (r.warnings || []).map(function (w) { return _warn(_esc(w.msg)); }).join('') + (r.wcdRate ? _row('Worst-case discharge base rate on this path', _fmt(r.wcdRate.q, 0) + ' ' + _esc(r.wcdRate.unit || '')) : ''); };
         say(DK.say());
         G.calcWellKill();
     }
+    function _pullUndo(from) { _undoable(DYN_IDS, 'Path taken from Nodal Analysis', _dkPull, from); }
     function _dkUnpull() {
         // what was typed over the take is named: the fields are used, not the take
         var had = !!_str('wk_dk_src') || !!DK.pulled, m = _byId('wk_dk_pullmsg'), rec = _dkRec(), was = rec && !rec.bad ? _canon(function () {
@@ -1422,16 +1441,24 @@
         right: { sheet: ['Sections from', 'Kill Fluid', 'Surface Pressure Limits', { box: 'Bullhead Volume', wide: true }, 'U-tube'], pump: [{ box: '#wk_lim', wide: true }, { box: '#wk_pvbox', wide: true }], dynamic: [{ box: 'Dynamic Kill', wide: true }], gradient: [{ box: 'Column Pressures', wide: true }], brines: [{ box: 'Brine Selection', wide: true }] },
         tables: [{ box: 'Bullhead Volume', cols: [0, 1, 2, 3, 5, 6] }],
         echo: ['Tubing and casing lists', 'Casing / liner below packer', 'Densities used', 'Rates used'],
-        short: { wk_wf: 'Well fluid, EMW', wk_fg: 'Frac. grad. perfs', wk_stvd: 'Casing shoe TVD', wk_sfg: 'Frac. grad. shoe', wk_cas: 'Casing or liner', wk_ann: 'Annulus fluid', wk_tpmd: 'Tailpipe end MD', wk_tvd: 'Top perf. TVD', wk_tmd: 'Top perf. MD', wk_bmd: 'Bottom perf. MD', wk_pump: 'Pump output per stroke', wk_mu: 'Kill fluid viscosity', wk_rheo: 'Rheology for friction', wk_rh_fluid: 'Fluid of the project list', wk_ghl: 'Liquid holdup, mixed column (%)',
+        short: { wk_tub: 'Tubing', wk_wf: 'Well fluid', wk_fg: 'Frac. at perfs', wk_stvd: 'Shoe TVD', wk_sfg: 'Frac. at shoe', wk_cas: 'Casing or liner', wk_ann: 'Annulus fluid', wk_tpmd: 'Tailpipe MD', wk_tvd: 'Top perf. TVD', wk_tmd: 'Top perf. MD', wk_bmd: 'Btm perf. MD', wk_pump: 'Output / stroke', wk_mu: 'Viscosity', wk_rough: 'Roughness', wk_od: 'Overdispl.', wk_rheo: 'Rheology for friction', wk_rh_fluid: 'Fluid of the project list', wk_ghl: 'Liquid holdup, mixed column (%)',
             wk_dk_on: 'Include the dynamic kill (provisional)', wk_dk_d2: 'Path ID or casing ID', wk_dk_d1: 'Tubing OD in the annulus', wk_dk_md: 'Path MD', wk_dk_tvd: 'Path TVD', wk_dk_pres: 'Reservoir pressure', wk_dk_pexit: 'Exit pressure at surface', wk_dk_ppg: 'Kill fluid density', wk_dk_injd: 'Injection pipe ID', wk_dk_hhp: 'Pump power limit (optional)', wk_dk_wpath: 'Path to take over' },
         gate: [{ ids: ['wk_tub', 'wk_cas'], on: function () { return !_str('wk_path'); }, why: 'Not used: the sections from the schematic are used' }, { ids: ['wk_mu'], on: function () { return !_rheoSel().spec; }, why: 'Not used: the friction comes from the fluid of the project list' }, { ids: ['wk_rh_fluid'], on: function () { return _str('wk_rheo') === 'fluid'; }, why: 'Counts only with “A fluid from the project list”' }],
         rules: { wk_pres: ['Reservoir pressure', 0, 30000, 'psi', { above: true }], wk_tvd: ['Top perforation TVD', 0, 40000, 'ft', { above: true, blank: true }], wk_ob: ['Overbalance', 0, 5000, 'psi'], wk_kwo: ['Kill density', 6, 25, 'ppg', { blank: true }], wk_fg: ['Fracture gradient at the perforations', 6, 25, 'ppg'],
             wk_ann: ['Annulus fluid density', 0, 25, 'ppg', { above: true }], wk_od: ['Over-displacement', 0, 100, '%'], wk_pump: ['Pump output per stroke', 0.001, 2, 'bbl'], wk_spm: ['Pump speed', 1, 300, 'strokes per minute', { blank: true }], wk_rough: ['Pipe roughness', 0, 0.01, 'in'], wk_mu: ['Kill fluid viscosity', 0.3, 100, 'cp'], wk_wf: ['Well fluid density', 0, 25, 'ppg'], wk_ghl: ['Liquid holdup', 0, 100, '%'], wk_gsg: ['Gas gravity', 0.55, 3, ''], wk_gz: ['Average Z-factor', 0.2, 2, ''],  wk_sfg: ['Fracture gradient at the shoe', 6, 25, 'ppg', { blank: true }],
             wk_gp: ['Known pressure', 0, 30000, 'psig'], wk_gtvd: ['Column TVD', 0, 40000, 'ft', { above: true }], wk_grho: ['Liquid density', 0, 25, 'ppg', { above: true }], wk_gt: ['Average temperature', -40, 500, '°F'] },
         keep: ['#wk_dk_unpull'],
+        checks: function () { var on = function (id) { var v = _canon(function () { return _num(id); }); return _fin(v) && v > 0; }, d = on('wk_stvd'), g = on('wk_sfg'); return g && !d ? [{ st: 'warn', tab: 'sheet', text: 'The casing shoe is not checked: enter its TVD too.' }] : []; },      // the other way round is an error of the calculation
         after: function (F) {
+            // an error stands where its numbers are missing, and the tab of its fields says so
+            var E = F.root.querySelectorAll('#wk_res>.val-error,#wk_gres>.val-error,#wk_dkres .val-error'), pn = { wk_res: 'sheet pump brines', wk_gres: 'gradient', wk_dkres: 'dynamic' }, at = {};
+            [].forEach.call(E, function (e) { var r = e.closest('#wk_res,#wk_gres,#wk_dkres').id; e.setAttribute('data-wts-pane', pn[r]); if (r !== 'wk_res') at[pn[r]] = 1; });
+            [].forEach.call(F.root.querySelectorAll('.input-err'), function (e) { var p = e.closest('[data-wts-pane]'); (p && F.root.contains(p) ? p.getAttribute('data-wts-pane') : 'sheet').split(/\s+/).forEach(function (x) { at[x] = 1; }); });
+            if (F.panes) { if (E.length) { if (E[0].closest('#wk_res') && !at.sheet && !at.pump) at.sheet = 1; F.panes.refresh(); } Object.keys(at).forEach(function (x) { F.panes.mark(x, 'bad', 'an entry is not right'); }); }
             _brines(F); var t = F.panes ? F.panes.id() : 'sheet', f = F.root.querySelector('.wk-fr'), l = _byId('wk_lim'), c = F.root.querySelector('.pgk-col');
             F.root.querySelectorAll('select').forEach(function (x) { var o = x.options[x.selectedIndex]; x.title = o ? o.textContent : ''; });
+            F.root.querySelectorAll('.wts-line label[data-short]').forEach(function (x) { if (!x.title) x.title = x.textContent.replace(/\s+/g, ' ').trim(); });
+            F.root.querySelectorAll('.rrow').forEach(function (y) { var v = y.querySelector('.rv'); if (v) y.classList.toggle('wk-txt', v.textContent.length > 44); });
             [['wk_dk_curve', 'wk-long wk-area'], ['wk_dk_gppg', 'wk-long'], ['wk_dk_ggpm', 'wk-long'], ['wk_dk_on', 'wk-tick']].forEach(function (x) { var e = _byId(x[0]), i = e && e.closest('.fg-item'); if (i) i.className = 'fg-item ' + x[1]; });
             // rows that say an input or another row again: out of sight until More ▾ → All result rows; always in the report
             F.root.querySelectorAll('#wk_res .rrow').forEach(function (y) { if (/^(Tubing|Overbalance as density|Kill fluid gradient|Fracture gradient)$/.test(y.firstElementChild.textContent)) y.classList.toggle('wts-pane-off', !ALL_ROWS); });
@@ -1447,10 +1474,10 @@
     if (G.WTS_takeFrom && G.WTS_takeFrom.register) {
         G.WTS_takeFrom.register({ id: 'wellkill_schematic', label: 'Well Schematic', hint: 'tubing, casing, depths, survey', to: ['wellkill'],
             ready: function () { var M = null; try { M = G.WTS_schem && G.WTS_schem.store ? G.WTS_schem.store.read() : null; } catch (e) { M = null; } return M ? { ok: true } : { ok: false, why: 'This well has no schematic yet' }; },
-            run: function () { _tabOf('sheet'); _canon(function () { _takeSchem(); }); } });
+            run: function () { _tabOf('sheet'); _takeUndo(); } });
         G.WTS_takeFrom.register({ id: 'wellkill_wcd', label: 'Nodal Analysis', hint: 'worst case, for the dynamic kill', to: ['wellkill'],
             ready: function () { var D = G.WTS_wk_dynamic, M = G.WTS_wp_model; return D && !D.NOT_BUILT && M && typeof M.read === 'function' ? { ok: true } : { ok: false, why: 'Nodal Analysis is not loaded' }; },
-            run: function () { _tabOf('dynamic'); var c = _byId('wk_dk_on'); if (c && !c.checked) { c.checked = true; c.dispatchEvent(new Event('input', { bubbles: true })); c.dispatchEvent(new Event('change', { bubbles: true })); } _canon(_dkPull); } });
+            run: function () { _tabOf('dynamic'); var was = _state(DYN_IDS), c = _byId('wk_dk_on'); if (c && !c.checked) { c.checked = true; c.dispatchEvent(new Event('input', { bubbles: true })); c.dispatchEvent(new Event('change', { bubbles: true })); } _pullUndo(was); } });
     }
 
     function render(body) {
@@ -1462,7 +1489,7 @@
         if (s) s.textContent = SUB;
         var btn = function (id) { return '<div class="btn-row"><button class="btn btn-primary" id="' + id + '" onclick="calcWellKill()">Calculate</button></div>'; };
         body.innerHTML =
-            '<div id="wk_root"><style>#wk_take_box,#wk_dk_pullmsg{font-size:12.5px;line-height:1.4}#wk_dk_what{font-size:12.5px;line-height:1.5;color:var(--text2);margin:2px 0 6px}#wk_dk_what b{color:var(--text)}#wk_take_box .btn-row{margin:6px 0 4px}#wk_take_box:empty{display:none}#wk_take_box:empty+.fg-head{margin-top:0}.pgk #wk_root .fg.wts-line+.fg.wts-line,#wk_root.pgk .fg.wts-line+.fg.wts-line{margin-top:3px}#wk_root label[for=wk_dk_on]{display:inline-flex;min-height:28px;gap:8px;align-items:center;cursor:pointer}#wk_root label[for=wk_dk_on]::before{order:2}' +
+            '<div id="wk_root"><style>#wk_root .wk-txt>.rv{color:var(--text);font-weight:500;text-align:left}#wk_take_box,#wk_dk_pullmsg{font-size:12.5px;line-height:1.4}#wk_dk_what{font-size:12.5px;line-height:1.5;color:var(--text2);margin:2px 0 6px}#wk_dk_what b{color:var(--text)}#wk_take_box .btn-row{margin:6px 0 4px}#wk_take_box:empty{display:none}#wk_take_box:empty+.fg-head{margin-top:0}.pgk #wk_root .fg.wts-line+.fg.wts-line,#wk_root.pgk .fg.wts-line+.fg.wts-line{margin-top:3px}#wk_root label[for=wk_dk_on]{display:inline-flex;min-height:28px;gap:8px;align-items:center;cursor:pointer}#wk_root label[for=wk_dk_on]::before{order:2}' +
             '#wk_lim{display:flex;flex-direction:column}#wk_lim>.wk-fr{order:2}#wk_root.pgk .wk-fr{margin:8px 0 0}.wk-seg{margin:0 0 6px}#wk_root .dtable :is(td,th){padding:3px 6px}#wk_root :is(.wk-sch,#wk_dkres) .dtable td{white-space:nowrap}' +
             // two columns of fields in 500 px; a list with long words has a line of its own
             '.main:not([data-w=s]) #wk_root.wk-two .fg.wts-line.pgk-cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr);--wts-fw:88px;--wts-uw:36px}#wk_root .pgk-cols>:is(.pgk-long,.wk-long){grid-column:1/-1}#wk_root .wk-long:not(.wk-area){grid-template-columns:minmax(0,1fr) minmax(0,2.1fr)}#wk_root .wk-long input[type=text]{width:100%}#wk_root .fg-item.wk-tick{display:block;grid-column:1/-1;padding:2px 0 6px}#wk_kfbox{flex:1.6 1 335px}#wk_lim:not(.pgk-wide){flex:1 1 250px}#wk_root.pgk .wts-line>.fg-item.pgk-long{grid-template-columns:minmax(0,1fr) minmax(0,2.1fr)}.main[data-w=s] #wk_root.pgk .wts-line>.fg-item.pgk-long{grid-template-columns:minmax(0,1fr) minmax(0,3fr)}</style><div class="cols-2">' +
@@ -1535,16 +1562,16 @@
                 var t = e && e.target, pick = t && t.getAttribute ? t.getAttribute('data-wk-pick') : null, own = t && t.getAttribute ? t.getAttribute('data-wk-own') : null;
                 if (pick !== null && WKP.ask) {
                     var c = WKP.ask.asks.filter(function (x) { return x.choices; })[0], x = c && c.choices[+pick], o = WKP.ask.o;
-                    if (x) _canon(function () { _takeSchem({ flow: x.flow !== undefined ? x.flow : o.flow, packer: x.packer !== undefined ? x.packer : o.packer, confirmed: [] }); });
+                    if (x) _takeUndo({ flow: x.flow !== undefined ? x.flow : o.flow, packer: x.packer !== undefined ? x.packer : o.packer, confirmed: [] });
                     return;
                 }
                 if (own) { var k = _pathRec(); if (k && !k.bad) { k.confirmed = k.confirmed.concat(['val:' + own]); _keepPath(k); G.calcWellKill(); } return; }
                 if (!t || !t.id) return;
-                if (t.id === 'wk_dk_pull') _dkPull(); else if (t.id === 'wk_dk_unpull') _dkUnpull();
-                else if (t.id === 'wk_take' || t.id === 'wk_again') _canon(function () { _takeSchem(); });
-                else if (t.id === 'wk_clear' || t.id === 'wk_src_clear') _canon(_pathClear);
+                if (t.id === 'wk_dk_pull') _pullUndo(); else if (t.id === 'wk_dk_unpull') _undoable(DYN_IDS, 'The path typed on this page is used', _dkUnpull);
+                else if (t.id === 'wk_take' || t.id === 'wk_again') _takeUndo();
+                else if (t.id === 'wk_clear' || t.id === 'wk_src_clear') _clearUndo();
                 else if (t.id === 'wk_take_no') _canon(function () { WKP.ask = null; WKP.said = ''; _pathUi(_pathState()); });
-                else if (t.id === 'wk_take_yes' && WKP.ask) _canon(function () { var q = WKP.ask; _takeSchem({ flow: q.o.flow, packer: q.o.packer, confirmed: q.o.confirmed.concat(q.asks.map(function (x) { return x.key; })) }); });
+                else if (t.id === 'wk_take_yes' && WKP.ask) { var q = WKP.ask; _takeUndo({ flow: q.o.flow, packer: q.o.packer, confirmed: q.o.confirmed.concat(q.asks.map(function (x) { return x.key; })) }); }
                 // the two buttons in the results: what happens next stands above them, beside the inputs
                 if (t.id === 'wk_again' || t.id === 'wk_clear') { var bx = _byId('wk_take_box'); if (bx && bx.scrollIntoView) bx.scrollIntoView({ block: 'center' }); }
             });

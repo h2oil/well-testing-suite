@@ -124,8 +124,8 @@
         if (n !== 5) return null;
         var M = _model(), R = _apbRec();
         return '<div class="card" id="ig_apb_setup"><div class="card-title">Annulus pressure — set-up</div><div class="fg wts-line">' +
-            '<div class="fg-item"><label for="ig_apb_p0" data-short="Initial pressure">Initial annulus pressure (psig)</label><input type="text" inputmode="decimal" id="ig_apb_p0" value="0" data-wts-unit-cat="pressureG"></div>' +
-            '<div class="fg-item"><label for="ig_apb_t0" data-short="Initial mean T">Initial mean annulus temperature (°F) — blank = from the steps / geotherm</label><input type="text" inputmode="decimal" id="ig_apb_t0" value="" placeholder="from steps" title="Blank: from the steps or the geotherm" data-wts-unit-cat="temperature"></div>' +
+            '<div class="fg-item"><label for="ig_apb_p0" data-short="Initial pressure">Initial annulus pressure (psig)</label><input type="text" inputmode="decimal" id="ig_apb_p0" value="0" data-wts-unit-cat="pressureG"><span class="wts-u0 rp-skip" id="ig_apb_p0_u">' + _esc(_lab('pressureG', 'psig')) + '</span></div>' +
+            '<div class="fg-item"><label for="ig_apb_t0" data-short="Initial mean T">Initial mean annulus temperature (°F) — blank = from the steps / geotherm</label><input type="text" inputmode="decimal" id="ig_apb_t0" value="" placeholder="from steps" title="Blank: from the steps or the geotherm" data-wts-unit-cat="temperature"><span class="wts-u0 rp-skip" id="ig_apb_t0_u">' + _esc(_lab('temperature', '°F')) + '</span></div>' +
             '<div class="fg-item ig-long"><label for="ig_apb_gasz">Gas cap z-factor</label><select id="ig_apb_gasz"><option value="real" selected>Real gas (gas PVT engine)</option><option value="ideal">Ideal gas (z = 1)</option></select></div>' +
             '<div class="fg-item"><label for="ig_apb_gassg" data-short="Gas cap gravity">Gas cap gravity — blank = the well gas</label><input type="text" inputmode="decimal" id="ig_apb_gassg" value="" placeholder="well gas" title="Blank: the gravity of the well gas"></div>' +
             '</div></div>' +
@@ -237,6 +237,7 @@
         var card = _byId('ig_apb_card'); if (!card) return;
         var U = _U();
         if (U && typeof U.tagInput === 'function') { U.tagInput('ig_apb_p0', 'pressureG'); U.tagInput('ig_apb_t0', 'temperature'); }
+        [['ig_apb_p0_u', 'pressureG', 'psig'], ['ig_apb_t0_u', 'temperature', '°F']].forEach(function (x) { var e = _byId(x[0]); if (e) e.textContent = _lab(x[1], x[2]); });      // these two take any text, so the kit puts no unit button beside them
         var M = _model(), R = _apbRec(), ae = (typeof document !== 'undefined') ? document.activeElement : null;
         if (force || !(ae && ae.id && ae.id.indexOf('ig_apb_') === 0 && card.contains && card.contains(ae))) card.innerHTML = '<div class="card-title">Annuli and steps</div>' + _annTable(R, M) + _chainTable(R, M);
         var box = _byId('ig_apb_res'); if (box) box.innerHTML = _resHtml(run());
@@ -307,7 +308,8 @@
         var R = _apbRec(); if (!Array.isArray(R.chain)) R.chain = []; if (!Array.isArray(R.annuli)) R.annuli = [];
         if (!R.annuli.length) R.annuli = [{ name: 'A', V_bbl: null, fluid: 'water', alpha: null, c: null, gasV_bbl: 0, ballooning: 'thin', open: false }];
         if (a === 'apb-add') { if (R.chain.length >= MAXCH) return true; R.chain.push({ kind: 'heat', dT: null, to_psig: null, stepId: null }); }
-        else { var i = btn && btn.getAttribute ? parseInt(btn.getAttribute('data-i'), 10) : NaN; if (!(i >= 0 && i < R.chain.length)) return true; R.chain.splice(i, 1); }
+        else { var i = btn && btn.getAttribute ? parseInt(btn.getAttribute('data-i'), 10) : NaN; if (!(i >= 0 && i < R.chain.length)) return true;
+            var gone = R.chain.splice(i, 1)[0], P = G.WTS_integrity_page; if (P && P.removed) P.removed('Step ' + (i + 1) + ' removed', 'steps removed', function () { var Q = _apbRec(); if (!Array.isArray(Q.chain)) Q.chain = []; Q.chain.splice(Math.min(i, Q.chain.length), 0, gone); _write(Q); _render(true); }); }
         _write(R); _render(true);
         return true;
     }
@@ -331,7 +333,7 @@
     function reset() { last = null; _render(true); }
     function worst() { var r = last || run(); return r ? r.worst || null : null; }
 
-    X.apb = { tab: 5, ownNotes: true, tabHtml: tabHtml, render: render, act: act, change: change, notes: notes, csv: csv, reset: reset, worst: worst, last: function () { return last; } };
+    X.apb = { columns: function () { return [['V', 'Volume'], ['fl', 'Fluid'], ['al', 'Thermal expansion α'], ['c', 'Compressibility c'], ['gas', 'Gas cap volume'], ['bal', 'Ballooning'], ['open', 'Open to the surface']]; }, tab: 5, ownNotes: true, tabHtml: tabHtml, render: render, act: act, change: change, notes: notes, csv: csv, reset: reset, worst: worst, last: function () { return last; } };
     if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf(STUB); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
 })();
 // === SELF-TEST ===

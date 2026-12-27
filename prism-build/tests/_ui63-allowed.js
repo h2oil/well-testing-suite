@@ -25,6 +25,7 @@ module.exports = [
   { route: 'complfluids', at: /^page\./, reason: 'what stands on the page is the new form itself: three tabs, verdicts first, notes as folds', section: '5.3' },
   { route: 'complfluids', at: /^run\.shown$/, reason: 'the hash of the embedded text, which holds the size of the chart (line above)', section: '3.10, 5.3' },
   { route: 'chem', at: /^page\./, reason: 'what stands on the page is the new form itself: the products in a table to work in, results without a press', section: '5.3' },
+  { route: 'project', at: /^project\.wts\.hydraulics\.(circulate|surge)$/, reason: 'an entry that is not right takes the old result away (T2-1): 6.5 kept the pump pressure and the EMW of the entries before beside the error, on the page and in the file', section: '3.11, 5.3' },
   { route: 'bottomsup', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the chart of the report has the size it has on the page, which is the height left on the screen', section: '3.10, 5.3' },
   { route: 'complfluids', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the chart of the report has the size it has on the page, which is the height left on the screen', section: '3.10, 5.3' },
   { route: 'integrity', at: /^page\./, reason: 'what stands on the page is the new form itself: every tab shows its own results, one line per load case, folds', section: '5.3' },

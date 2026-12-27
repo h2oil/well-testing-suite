@@ -58,7 +58,8 @@
     }
 
     // ── the card ──
-    function _num(id, label, v, c, imp, extra) { return '<div class="fg-item"><label for="' + id + '">' + _esc(label) + ' (' + _esc(_lab(c, imp)) + ')</label><input type="number" step="any" inputmode="decimal" id="' + id + '" value="' + _esc(_in(v, c)) + '"' + (extra || '') + '></div>'; }
+    var SHORT = { ig_ct_top: 'Top of the string MD', ig_ct_coll: 'Collapse (certificate)', ig_ct_bha: 'Buoyed tools', ig_ct_host: 'Smallest bore', ig_ct_whp: 'Wellhead P outside', ig_ct_pin: 'Pressure inside, top', ig_ct_st: 'Stretch between them' }, HINT = { ig_ct_top: '0 for a job, else the hang-off depth', ig_ct_coll: 'Blank: rating needed', ig_ct_bha: 'Blank: 0' };
+    function _num(id, label, v, c, imp, extra) { return '<div class="fg-item"><label for="' + id + '"' + (SHORT[id] ? ' data-short="' + _esc(SHORT[id]) + '"' : '') + '>' + _esc(label) + ' (' + _esc(_lab(c, imp)) + ')</label><input type="number" step="any" inputmode="decimal" id="' + id + '" value="' + _esc(_in(v, c)) + '"' + (HINT[id] ? ' title="' + _esc(HINT[id]) + '"' : '') + (extra || '') + '><span class="wts-u0 rp-skip">' + _esc(_lab(c, imp)) + '</span></div>'; }
     function _sel(id, label, opts, cur) { return '<div class="fg-item"><label for="' + id + '">' + _esc(label) + '</label><select id="' + id + '">' + opts.map(function (o) { return '<option value="' + _esc(o[0]) + '"' + (o[0] === (cur || '') ? ' selected' : '') + '>' + _esc(o[1]) + '</option>'; }).join('') + '</select></div>'; }
     function _btn(act, text, more) { return '<button type="button" class="btn btn-secondary" data-act="' + act + '"' + (more || '') + '>' + _esc(text) + '</button> '; }
     function _inner(R) {
@@ -193,8 +194,8 @@
         if (typeof a !== 'string' || a.indexOf('wct-') !== 0) return false;
         var R = _rec(_model()), list;
         if (a === 'wct-open') { ST.open = true; ST.msg = ''; }
-        else if (a === 'wct-del') { ST.open = false; ST.msg = ''; ST.pick = ST.ask = null; _write(null); }
-        else if (a === 'wct-add' || a === 'wct-cut') { R = _clone(R) || _blank(); if (a === 'wct-add') { if (R.sec.length < 4) R.sec.push({ od_in: null, wall_in: null, len_ft: null }); } else if (R.sec.length > 1) R.sec.pop(); ST.msg = ''; R.src = 'user'; _write(R); }
+        else if (a === 'wct-del') { var all = _clone(R); ST.open = false; ST.msg = ''; ST.pick = ST.ask = null; if (_write(null) && all) _gone('The coiled tubing check is removed', 'checks removed', function () { _write(all); }); }
+        else if (a === 'wct-add' || a === 'wct-cut') { R = _clone(R) || _blank(); if (a === 'wct-add') { if (R.sec.length < 4) R.sec.push({ od_in: null, wall_in: null, len_ft: null }); } else if (R.sec.length > 1) { var cut = R.sec.pop(); _gone('Section ' + (R.sec.length + 1) + ' removed', 'sections removed', function () { var T = _clone(_rec(_model())); if (!T || T.sec.length > 3) return; T.sec.push(cut); _write(T); }); } ST.msg = ''; R.src = 'user'; _write(R); }
         else if (a === 'wct-schem' || a === 'wct-model') {
             list = a === 'wct-schem' ? _fromSchem() : _fromModel(); ST.pick = ST.ask = null;
             if (!list) ST.msg = 'The well schematic is not available here.';
@@ -206,6 +207,8 @@
         _paint(_rec(_model())); _calc();
         return true;
     }
+    // what is taken away comes back with Undo (6.6)
+    function _gone(one, many, back) { var P = G.WTS_integrity_page; if (P && P.removed) P.removed(one, many, function () { back(); _paint(_rec(_model())); _calc(); }); }
     function change(el) {
         var id = String(el && el.id || ''); if (id.indexOf('ig_ct_') !== 0) return false;
         var k = id.slice(6), m = /^s(\d)_(od|wall|len)$/.exec(k), R0 = _rec(_model()), R = _clone(R0) || _blank(), whole = !R0;

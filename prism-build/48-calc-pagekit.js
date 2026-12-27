@@ -374,7 +374,7 @@
     // now: name of a result row (beginning of its label), or function (F) → [name, value]; without it the first row of the results. An entry that is not right is said here too.
     function now(F) {
         var e = F.nowEl; if (!e) return; var q = F.table.now, r = null, bad = 0, all = [];
-        F.res.forEach(function (x) { var l = x.querySelector('.val-error'); if (l) bad += Math.max(1, l.querySelectorAll('li').length); all = all.concat(list(x.querySelectorAll('.rrow')).filter(function (y) { return y.querySelector('.rl') && words(y.querySelector('.rv')); })); });
+        F.res.forEach(function (x) { var l = x.querySelector('.val-error'); if (l && !l.closest('.wts-pane-off')) bad += Math.max(1, l.querySelectorAll('li').length); all = all.concat(list(x.querySelectorAll('.rrow')).filter(function (y) { return y.querySelector('.rl') && words(y.querySelector('.rv')); })); });
         if (bad) r = ['', bad === 1 ? '✗ 1 entry is not right' : '✗ ' + bad + ' entries are not right'];
         else if (typeof q === 'function') { try { r = q(F); } catch (x) { r = null; } }
         else { var y = all.filter(function (z) { return q ? begins(z.querySelector('.rl'), q) : !z.classList.contains('wts-pane-off'); })[0]; if (y) r = [words(y.querySelector('.rl')), words(y.querySelector('.rv'))]; }

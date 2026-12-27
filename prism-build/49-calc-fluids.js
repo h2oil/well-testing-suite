@@ -320,7 +320,8 @@
         };
         return { cement: c, blend: b };
     }
-    G.calcComplFluids = function () { return _canon(_calcImpl); };
+    function _framed(r) { var F = G.WTS_pageKit ? G.WTS_pageKit.get('complfluids') : null; if (F && F.panes) F.after(); return r; }      // errors on their tab, marks, the line of the phone
+    G.calcComplFluids = function () { return _framed(_canon(_calcImpl)); };
 
     // ── C. Fluid rheology card (5.3, lane 5.3/L1) ─────────────────────────────────────────────────────────────────
     var RH_LABEL = 'provisional — not verified against a published example';
@@ -496,7 +497,7 @@
         G.WTS_state.hydraulics.fit = fit;
         return fit;
     }
-    G.calcRheology = function () { return _canon(_rhCalc); };
+    G.calcRheology = function () { return _framed(_canon(_rhCalc)); };
     G.WTS_complfluidsRheo = { KEY: RH_KEY, MAX: RH_MAX, list: _rhStored, save: function () { return _canon(_rhSave); } };
 
     // ── the form of the page (6.6): three jobs, three tabs; fields left, results right (48-calc-pagekit.js) ──
@@ -508,14 +509,19 @@
             { tab: 'rheo', card: 'Fluid Rheology', vh: true }],
         right: { cement: ['Slurry Design', { box: 'Slurry Volume', wide: true }], brine: [{ box: 'Brine Blend', wide: true }], rheo: [{ box: 'Rheology Fit', wide: true }] },
         keep: ['#cmf_rh_save', '#cmf_rh_load', '#cmf_rh_del'], chartMin: 200, chartMax: 420,
-        short: { cmf_a: 'Brine', cmf_b: 'Brine', cmf_ra: 'Density', cmf_rb: 'Density', cmf_va: 'Volume', cmf_vb: 'Volume', cmf_tgt: 'Target density, optional', cmf_vt: 'Final blend volume', cmf_rh_t: 'Test temperature (information)',
+        short: { cmf_a: 'Brine', cmf_b: 'Brine', cmf_ra: 'Density', cmf_rb: 'Density', cmf_va: 'Volume', cmf_vb: 'Volume', cmf_tgt: 'Target density, optional', cmf_vt: 'Final blend volume', cmf_rh_t: 'Test temperature (information)', cmf_rh_ppg: 'Fluid density (information)',
             cmf_rh_r600: 'Dial reading θ600', cmf_rh_r300: 'Dial reading θ300', cmf_rh_r200: 'Dial reading θ200', cmf_rh_r100: 'Dial reading θ100', cmf_rh_r6: 'Dial reading θ6', cmf_rh_r3: 'Dial reading θ3', cmf_rh_model: 'Model it uses' },
         // the limits are those of cement() and blend(); the ones between two fields are said by the calculation
         rules: { cmf_dh: ['Hole diameter', 0, 48, 'in', { above: true }], cmf_od: ['Casing OD', 0, 30, 'in', { above: true }], cmf_cid: ['Casing ID', 0, Infinity, 'in', { above: true }], cmf_shoe: ['Casing shoe depth', 0, 40000, 'ft', { above: true }], cmf_toc: ['Top of cement', 0, Infinity, 'ft'],
             cmf_track: ['Shoe track length', 0, Infinity, 'ft'], cmf_ex: ['Open-hole excess', 0, 300, '%'], cmf_rho: ['Slurry density', 8.83, Infinity, 'ppg', { above: true }], cmf_sgc: ['Cement specific gravity', 2, 4, ''], cmf_sack: ['Sack weight', 0, 200, 'lb', { above: true }],
             cmf_ra: ['Brine A density', 6, 25, 'ppg'], cmf_rb: ['Brine B density', 6, 25, 'ppg'], cmf_va: ['Brine A volume', 0, 1e5, 'bbl'], cmf_vb: ['Brine B volume', 0, 1e5, 'bbl'], cmf_tgt: ['Target density', 6, 25, 'ppg', { blank: true }], cmf_vt: ['Final blend volume', 0, 1e5, 'bbl', { above: true, blank: true }] },
         now: function (F) { var t = F.panes ? F.panes.id() : 'cement', q = t === 'brine' ? ['Blend density', 'Brine Blend'] : t === 'rheo' ? ['Bingham plastic viscosity PV', 'Rheology Fit'] : ['Total slurry', 'Slurry Volume'], v = F.val(q[0], q[1]); return v === '—' ? null : [q[0].replace('Bingham plastic viscosity PV', 'Plastic viscosity'), v.split(' · ')[0]]; },
-        onTab: function (id) { if (id === 'rheo' && _byId('cmf_rh_res') && !_rhDone()) G.calcRheology(); }
+        // an error stands on the tab whose fields it names, and that tab is marked (6.6)
+        after: function (F) {
+            var any = false; [['cmf_cres', 'cement'], ['cmf_bres', 'brine'], ['cmf_rh_res', 'rheo']].forEach(function (x) { var r = _byId(x[0]), e = r && r.querySelector('.val-error'); if (!e) return; any = true; e.setAttribute('data-wts-pane', x[1]); if (F.panes) F.panes.mark(x[1], 'bad', 'an entry is not right'); });
+            var d = _byId('cmf_rh_ppg'); if (d) d.title = 'Kept with the saved fluid; the fit does not use it'; d = _byId('cmf_rh_t'); if (d) d.title = 'Kept with the saved fluid; the readings are used at this temperature, nothing is corrected'; if (any && F.panes) F.panes.refresh();
+        },
+        onTab: function (id, F) { if (F.panes) F.after(); if (id === 'rheo' && _byId('cmf_rh_res') && !_rhDone()) G.calcRheology(); }
     };
     // the lines of the fit (no reading for a model, a negative yield point) are printed under the heading of their fields, not under the cement
     function _rhOwn() {
