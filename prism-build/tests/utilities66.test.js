@@ -6,13 +6,13 @@
 //   UT4  Generator: a motor more or less is worked out at once, Undo brings it back with its place
 //   UT5  Cable: the first size that fits with its neighbours, all at a press; the report holds every size
 //   UT6  Voltage Drop says why; Analog Signal: a fault of the loop is a check line beside the result
-//   UT7  every number field changes the result or is refused in words; Temperature of Pump Sizing says that it is for the report only
+//   UT7  every number field changes the result or is refused in words; Temperature of Pump Sizing says that it counts for water only
 //   UT8  Unit Conversions: a press on a row of the reference copies its number, an emptied field gets its number back, also after a swap
 //   UT9  Fluid Properties: an example of the help that came and went leaves the calculators nobody used out of the report
 'use strict';
 const F = require('./_ui63-frame'), WP = 'V66P2';
 const go = (app, r) => { app.hook.nav(r); app.flush(1200); };
-const press = (app) => { Array.from(app.$('pgBody').querySelectorAll('button[onclick]')).filter((b) => /^\s*(window\.)?calc[A-Z]/.test(b.getAttribute('onclick'))).forEach((b) => app.click(b)); app.flush(1200); };
+const press = (app) => { Array.from(app.$('pgBody').querySelectorAll('button[onclick]')).filter((b) => /^\s*(window\.)?(calc[A-Z]|kwToHP)/.test(b.getAttribute('onclick'))).forEach((b) => app.click(b)); app.flush(1200); };
 const model = (app) => { const m = JSON.parse(JSON.stringify(app.win.WTS_reportModel.page({}))); return JSON.stringify([m.title, m.inputs, m.results], (k, v) => (k === 'src' || k === 'w' || k === 'h' || k === 'series' ? undefined : v)); };
 const ids = (app) => Array.from(app.$('pgBody').querySelectorAll('input[id],select[id]'), (e) => e.id).filter((id) => !/^wts_/.test(id));
 const enter = (app, id, v) => { const e = app.$(id); if (e.tagName === 'SELECT') { e.value = v; e.dispatchEvent(new app.win.Event('change', { bubbles: true })); } else { F.type(app, e, v); e.dispatchEvent(new app.win.CustomEvent('change', { bubbles: true, detail: { user: true } })); } app.flush(50); };
@@ -32,7 +32,7 @@ module.exports = [
       [['imperial', false], ['metric', true]].forEach(([sys, comma]) => {
         if (comma) app.storage.setItem('wtspref_decimal_comma', '1'); W.WTS_units.setSystem(sys);
         ROUTES.forEach((r) => {
-          F.bare(app, r); press(app); const old = [ids(app).sort(), model(app).replace(/,?"unit":"(m|°C)"/g, '')]; assert.ok(old[1].length > 300, r + ' has a report');
+          F.bare(app, r); W.WTS_utilityForms._neat(app.$('pgBody')); press(app); const old = [ids(app).sort(), model(app).replace(/,?"unit":"(m|°C)"/g, '')]; assert.ok(old[1].length > 300, r + ' has a report');
           go(app, r); const K = W.WTS_pageKit.get(r); assert.ok(K, r + ' has the frame'); assert.deepStrictEqual(Array.from(K.lost), [], r); assert.ok(K.res[0].querySelector('.rrow,table'), r + ' has its result on opening'); press(app);
           const now = ids(app); assert.strictEqual(new Set(now).size, now.length, r + ': no id twice'); assert.deepStrictEqual(now.sort(), old[0], r); assert.strictEqual(model(app).replace(/,?"unit":"(m|°C)"/g, ''), old[1], r + ' ' + sys);
           assert.ok(app.find('.pgk').getAttribute('data-help'), r + ' names its help topic');
@@ -47,12 +47,12 @@ module.exports = [
       app.flush(5); const W = app.win; go(app, 'fluid'); const hints = () => Array.from(app.findAll('.pk-not')).filter((n) => !n.hidden).length;
       ['fp_res', 'bp_res', 'sf_res'].forEach((r) => assert.ok(app.$(r).querySelector('.rrow'), r)); assert.strictEqual(hints(), 2);
       assert.deepStrictEqual(titles(app), ['Oil Gravity Conversion', 'Quick SG ↔ API Conversion', 'Corrected to 60°F'], 'nothing used: the first pair, as before'); assert.strictEqual(app.storage.getItem('wts_fluid_bp'), null, 'opening writes nothing');
-      enter(app, 'bp_gor', '650'); assert.deepStrictEqual(titles(app), ['Bubble Point Pressure Estimation', 'Bubble Point Results'], 'used alone: alone in the report'); assert.strictEqual(hints(), 1);
-      enter(app, 'fp_api', '35'); assert.deepStrictEqual(titles(app), ['API Gravity — Oil Gravity Conversion', 'API Gravity — Quick SG ↔ API Conversion', 'Bubble Point — Bubble Point Pressure Estimation', 'API Gravity — Corrected to 60°F', 'Bubble Point — Bubble Point Results']);
+      enter(app, 'bp_gor', '650'); assert.deepStrictEqual(titles(app), ['Bubble Point Pressure Estimation', 'Bubble Point Results'], 'used alone: alone in the report'); assert.strictEqual(hints(), 3);
+      enter(app, 'fp_api', '35'); assert.deepStrictEqual(titles(app), ['API Gravity — Oil Gravity Conversion', 'Bubble Point — Bubble Point Pressure Estimation', 'API Gravity — Corrected to 60°F', 'Bubble Point — Bubble Point Results']);
       go(app, 'home'); go(app, 'fluid'); assert.strictEqual(shown(app, 'bp_gor'), '650'); assert.strictEqual(titles(app).filter((t) => /Bubble Point/.test(t)).length, 2, 'own values that come back are in the report');
       enter(app, 'fp_sg', '0.85'); assert.strictEqual(parseFloat(shown(app, 'fp_api2')), 35); assert.match(text(app.$('fp_res2')), /API Gravity35/); enter(app, 'fp_api2', '10'); assert.strictEqual(parseFloat(shown(app, 'fp_sg')), 1);
       enter(app, 'fp_sg', '-1'); assert.strictEqual(parseFloat(shown(app, 'fp_sg')), 1, 'refused'); assert.match(said(app), /Specific gravity has to be above 0/); assert.strictEqual(parseFloat(shown(app, 'fp_api2')), 10, 'and nothing moved');
-      const n = Array.from(app.findAll('.pk-not')).find((x) => !x.hidden); app.click(n); app.flush(20); assert.ok(titles(app).some((t) => /Shrinkage Factor Estimate/.test(t)), 'a press on the words puts a calculator with typical values in'); assert.strictEqual(hints(), 0); assert.match(text(app.find('.wts-msg')), /Shrinkage Factor Estimate is in the report now/);
+      const n = Array.from(app.findAll('.pk-not')).find((x) => !x.hidden); assert.strictEqual(text(n), 'typical values, not in the report'); app.click(n); app.flush(20); assert.ok(titles(app).some((t) => /Shrinkage Factor Estimate/.test(t)), 'a press on the words puts a calculator with typical values in'); assert.strictEqual(hints(), 1, 'the way out again'); assert.match(text(app.find('.wts-msg')), /Shrinkage Factor Estimate is in the report now/);
       go(app, 'elec'); enter(app, 'el_kw2', '75'); assert.strictEqual(shown(app, 'el_hp'), '100.6'); enter(app, 'el_hp', '200'); assert.strictEqual(shown(app, 'el_kw2'), '149.1'); assert.match(text(app.$('el_res2')), /200 HP =149\.1 kW/);
       assert.ok(W);
     },
@@ -61,8 +61,8 @@ module.exports = [
     name: 'UT3 Pump Sizing, Cable, Voltage Drop: heads, lengths, temperatures in the unit of the header, stored in m and °C; ft on the screen, m in the report', wp: WP,
     run(app, assert) {
       app.flush(5); const W = app.win, sav = (r) => F.saved(app, r); go(app, 'pumpsz');
-      assert.strictEqual(shown(app, 'ps_hs'), '6.5617'); assert.strictEqual(F.stored(app, app.$('ps_hs')), '2'); assert.strictEqual(shown(app, 'ps_t'), '104'); const tdh = row(app, 'ps_res', 'Total Dynamic Head'), m = parseFloat(/\(([\d.]+) m\)/.exec(tdh)[1]); assert.ok(Math.abs(parseFloat(tdh) * 0.3048 - m) < 0.05, tdh);
-      const rep = W.WTS_reportModel.page({}).results[0].items.find((x) => /^Total Dynamic/.test(x.label)); assert.match(rep.value, /^[\d.]+ m$/); assert.strictEqual(parseFloat(rep.value), m); assert.strictEqual(W.WTS_reportModel.page({}).results[0].items.length, 11, 'every line once');
+      assert.strictEqual(shown(app, 'ps_hs'), '6.562'); assert.strictEqual(F.stored(app, app.$('ps_hs')), '2'); assert.strictEqual(shown(app, 'ps_t'), '104'); const tdh = row(app, 'ps_res', 'Total Dynamic Head'), m = parseFloat(/\(([\d.]+) m\)/.exec(tdh)[1]); assert.ok(Math.abs(parseFloat(tdh) * 0.3048 - m) < 0.05, tdh);
+      const rep = W.WTS_reportModel.page({}).results[0].items.find((x) => /^Total Dynamic/.test(x.label)); assert.match(rep.value, /^[\d.]+ m$/); assert.strictEqual(parseFloat(rep.value), m); assert.strictEqual(W.WTS_reportModel.page({}).results[0].items.filter((x) => x.type === 'kv').length, 11, 'every line once');
       enter(app, 'ps_hd', '100'); assert.ok(Math.abs(parseFloat(sav('pumpsz').ps_hd) - 30.48) < 1e-9, 'saved in m'); assert.strictEqual(W.WTS_reportModel.page({}).inputs[1].items.find((x) => /Discharge \(m\)/.test(x.label)).value, '30.48');
       W.WTS_units.setSystem('metric'); app.flush(50); assert.strictEqual(shown(app, 'ps_hd'), '30.48'); assert.match(row(app, 'ps_res', 'NPSHa'), /^[\d.]+ m$/); assert.ok(!app.find('.pk-twin'));
       go(app, 'cablesz'); assert.strictEqual(shown(app, 'cs_l'), '100'); assert.strictEqual(shown(app, 'cs_amb'), '40'); W.WTS_units.setSystem('imperial'); app.flush(50); assert.strictEqual(shown(app, 'cs_amb'), '104'); enter(app, 'cs_amb', '150'); assert.match(text(app.$('cs_res')), /Ambient above 60 °C \(140 °F\)/);
@@ -91,7 +91,7 @@ module.exports = [
   {
     name: 'UT6 Voltage Drop says why in a line; a fault of the loop is a check line beside the result of Analog Signal', wp: WP,
     run(app, assert) {
-      app.flush(5); const W = app.win, say = () => text(app.find('.pgk-say')); go(app, 'vdrop'); assert.match(say(), /✓ 1 check passed/); enter(app, 'vd_i', '190'); assert.match(say(), /^⚠ The drop of [\d.]+ % is just over the limit of 5%/); enter(app, 'vd_i', '400'); assert.match(say(), /^✗ The drop of [\d.]+ % is over the limit/); enter(app, 'vd_pf', '1.2'); assert.match(said(app), /Power factor has to be above 0 and at most 1/);
+      app.flush(5); const W = app.win, say = () => text(app.find('.pgk-say')); go(app, 'vdrop'); assert.match(say(), /✓ 1 check passed/); enter(app, 'vd_i', '190'); assert.match(say(), /⚠ The drop of [\d.]+ % is just over the limit of 5%/); enter(app, 'vd_i', '400'); assert.match(say(), /✗ The drop of [\d.]+ % is over the limit/); enter(app, 'vd_pf', '1.2'); assert.match(said(app), /Power factor has to be above 0 and at most 1/);
       go(app, 'analogsig'); assert.strictEqual(text(app.find('.pk-u')), 'mA'); enter(app, 'as_val', '3.5'); assert.match(say(), /^✗ 3\.5 mA is in the NAMUR NE 43 failure band/); assert.match(text(app.find('.pgk-now')), /Process Value/, 'the result stays the main line on the phone'); assert.ok(!app.$('as_res').querySelector('.val-error'));
       enter(app, 'as_val', '3.9'); assert.match(say(), /^⚠ Signal is outside/); enter(app, 'as_type', 'PV'); assert.strictEqual(text(app.find('.pk-u')), ''); enter(app, 'as_hi', '0'); assert.match(text(app.$('as_res')), /Hi range must differ/); assert.ok(W);
     },
@@ -105,9 +105,9 @@ module.exports = [
         Array.from(app.$('pgBody').querySelectorAll('input[type=number][id]')).filter((e) => !e.closest('.rp-skip.wts-pane-off')).map((e) => e.id).forEach((id) => { const was = shown(app, id), a = res(); enter(app, id, String(+((parseFloat(was) || 90) * 1.5 + 1).toPrecision(5))); if (res() === a && shown(app, id) !== was) quiet.push(r + ' ' + id); enter(app, id, was); });
         assert.ok(!app.$('pgBody').querySelector('.wts-stale'), r);
       });
-      assert.deepStrictEqual(quiet, ['pumpsz ps_t', 'arc av_qn', 'arc av_api', 'aircomp ac_p'], 'no other');      // av_qn is the upper limit of the minimum flow
-      go(app, 'arc'); assert.match(app.$('av_api').closest('.pgk-dim').getAttribute('title'), /For the report only/); go(app, 'aircomp'); assert.match(app.$('ac_p').closest('.pgk-dim').getAttribute('title'), /For the report only/);
-      go(app, 'pumpsz'); assert.match(app.$('ps_t').closest('.fg-item').getAttribute('title'), /For the report only/); assert.ok(!app.$('ps_api').closest('.pgk-dim')); enter(app, 'ps_liq', 'water'); assert.match(app.$('ps_api').closest('.pgk-dim').getAttribute('title'), /crude oil only/);
+      assert.deepStrictEqual(quiet, ['pumpsz ps_t', 'arc av_api'], 'no other');
+      go(app, 'arc'); assert.match(app.$('av_api').closest('.pgk-dim').getAttribute('title'), /For the report only/); go(app, 'aircomp'); assert.ok(!app.$('ac_p').closest('.pgk-dim'));
+      go(app, 'pumpsz'); assert.match(app.$('ps_t').closest('.pgk-dim').getAttribute('title'), /water only/); assert.ok(!app.$('ps_api').closest('.pgk-dim')); enter(app, 'ps_liq', 'water'); assert.ok(!app.$('ps_t').closest('.pgk-dim')); assert.match(app.$('ps_api').closest('.pgk-dim').getAttribute('title'), /crude oil only/);
     },
   },
   {
