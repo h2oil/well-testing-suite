@@ -24,6 +24,10 @@ module.exports = [
   { route: 'chokeperf', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the plot of the report has the size it has on the page, which is the height left on the screen (it was 600 x 340)', section: '3.10, 5.1' },
   { route: 'chokeperf', at: /^run\.shown$/, reason: 'the hash of the page as shown holds the width and height of the plot (line above); hashes of inputs, outputs and methods and the fingerprint are equal', section: '3.10, 5.1' },
   { route: 'chokecnv', at: /^page\./, reason: 'what stands on the page is the new form itself: a press on a size puts it into the fields', section: '5.1' },
+  // the words and roundings the lead asked for in the repair of 6.6 (safety texts)
+  { route: 'choke', at: /^(model|csv|json|tables)\b/, text: /Equivalent Choke Size/, reason: 'the row names the Cd it is worked out with: with two different Cd the size can rise while the rate falls; the number is the same', section: '5.1' },
+  { route: 'choke', at: /^(fingerprint|run\.(outputs|run|shown))$/, reason: 'the hashes of that row (line above); the hashes of inputs and methods are equal', section: '5.1, 5.2' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.choke\.results\.0\.items\.1\.label$/, reason: 'the same row in the page stored for the Quick Report', section: '5.1' },
   // ── end choke pages ──
   // ── esdhi, esdlo, liquidline, h2sroe (lane M2) ──
   { route: 'esdhi', at: /^page\./, reason: 'what stands on the page is the new form itself: groups of fields, the verdict and its four numbers first, the repeated inputs closed', section: '5.2' },
@@ -34,6 +38,12 @@ module.exports = [
   { route: 'esdlo', at: /^model\.results\.\d\.items\.0\.(w|h)$/, reason: 'the drawing of the report has the size it has on the page; same drawing, same shape', section: '3.10, 5.2' },
   { route: 'esdhi', at: /^run\.shown$/, reason: 'the hash of the page as shown holds the size of the drawing (line above); hashes of inputs, outputs and methods and the fingerprint are equal', section: '3.10, 5.2' },
   { route: 'esdlo', at: /^run\.shown$/, reason: 'the hash of the page as shown holds the size of the drawing (line above); hashes of inputs, outputs and methods and the fingerprint are equal', section: '3.10, 5.2' },
+  { route: 'esdhi', at: /^(model|csv|json|tables)\b/, text: /(to pass|pass: |≤|≥|raising the RV|trips too late|response time|105 % of MAWP)/i, reason: 'a limit is rounded to the safe side, so that the number passes when it is typed: hi-pilot, 90 and 105 % of the MAWP and response time down, relief setting up', section: '5.2' },
+  { route: 'esdhi', at: /^(fingerprint|run\.(outputs|run|shown))$/, reason: 'the hashes of that text (line above); the hashes of inputs and methods are equal', section: '5.1, 5.2' },
+  { route: 'esdlo', at: /^(model|csv|json|tables)\b/, text: /(kPa\(g\)|psig|^—|^none|^\d+$)/, reason: 'recommended set point and upper end of the trip window rounded down, lower end up, so that each passes when it is typed; no set point below zero', section: '5.2' },
+  { route: 'esdlo', at: /^(fingerprint|run\.(outputs|run|shown))$/, reason: 'the hashes of those numbers (line above); the hashes of inputs and methods are equal', section: '5.1, 5.2' },
+  { route: 'liquidline', at: /^(model|csv|json|tables)\b/, text: /(RO undersized|RO too large|undersized: |too large: |RO [Bb]ore|bore ≈|bore of|no RO needed|no bore|^[\d.]+\/64"$)/, reason: 'an orifice protects when its bore is small enough: a bore above the limit is too large, not undersized; the bore allowed is rounded down, a bore with a decimal is shown as typed', section: '5.2' },
+  { route: 'liquidline', at: /^(fingerprint|run\.(outputs|run|shown))$/, reason: 'the hashes of those words (line above); the hashes of inputs and methods are equal', section: '5.1, 5.2' },
   // ── end safety pages of M2 ──
   // ── wellperf (lane C1) ──
   // The report holds the inputs of the whole well since 6.5 and no longer only those of the step that was open: tests/_ui63-cases.js reads the old page step by

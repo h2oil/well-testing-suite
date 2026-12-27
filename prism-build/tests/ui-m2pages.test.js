@@ -8,6 +8,11 @@
 //   MP7  Choke Conversions: a press on a size fills the three fields, Undo; Choke Flow Rates: the rows of the bean in use, an error in the gas leaves the oil
 //   MP9  the line of equipment: chosen section with both pressures, taps of the lo-pilot, orifice and tank by the verdict; whose numbers a preset shows; the drawing stays in the report
 //   MP8  H2S: open flow taken from Gas Deliverability, SO2 sent to Dispersion
+//   MP10 a limit that is named passes when it is typed, in both unit systems: hi-pilot, RV and response time of ESD Hi-Pilot, set point of ESD Lo-Pilot, bore of Liquid Line
+//   MP11 values from page to page belong to the place: GLR for Gilbert with 80 % water, pressure and temperature at the tap of the lo-pilot, no volume of another section
+//   MP12 no green on something not judged: notes and a missing MAWP make the hi-pilot yellow; a lo-pilot at 0 psig never trips, no set point below zero; the line on preset values goes with the first own value
+//   MP13 Choke Performance: a shut-in pressure that is not right leaves tab Rate its rate, one line leads to the field, the report stays; a bean is read as 3/8 in, 10 mm; the closed line names what it shows
+//   MP14 Liquid Line: too large, never undersized; a tank rated 0 has no bore; an RO nobody needs is no fault
 'use strict';
 const F = require('./_ui63-frame'), WP = 'V66M2';
 const ROUTES = ['choke', 'chokeflow', 'chokeperf', 'chokecnv', 'esdhi', 'esdlo', 'liquidline', 'h2sroe'], PRESS = { esdhi: 'wts_esdhi_calc', esdlo: 'wts_esdlo_calc_btn', liquidline: 'wts_ll_calc_btn' };
@@ -85,7 +90,7 @@ module.exports = [
   {
     name: 'MP5 pilots: a location brings its values and Undo the own ones, also after two locations; PASS and FAIL stand first, open, with the recommended set point', wp: WP,
     run(app, assert) {
-      app.flush(5); go(app, 'esdhi'); assert.ok(/FAIL/.test(ans(app)[0]) && /0\.66 s/.test(ans(app)[1]), ans(app).join(' | '));
+      app.flush(5); go(app, 'esdhi'); assert.ok(/FAIL/.test(ans(app)[0]) && /24 psig/.test(ans(app)[1]) && /0\.66 s/.test(ans(app)[2]), ans(app).join(' | '));
       const verdict = () => app.$('wts_esdhi_results').firstElementChild; assert.ok(/^✗ FAIL/.test(text(verdict())) && !verdict().closest('.wts-pane-off,.wts-fold')); enter(app, 'wts_esdhi_q', 4); assert.ok(/^✓ PASS/.test(text(verdict())) && !verdict().closest('.wts-pane-off,.wts-fold'), 'a pass is not folded either');
       enter(app, 'wts_esdhi_volume', 600); pick(app, 'wts_esdhi_loc', 'separator_inlet'); assert.strictEqual(+val(app, 'wts_esdhi_volume'), 77); pick(app, 'wts_esdhi_loc', 'choke_us'); assert.strictEqual(+val(app, 'wts_esdhi_volume'), 0.23); undo(app);
       assert.deepStrictEqual([+val(app, 'wts_esdhi_volume'), app.$('wts_esdhi_loc').value, +val(app, 'wts_esdhi_hp'), +val(app, 'wts_esdhi_temp')], [600, 'heater_shell', 112, 23]);
@@ -133,6 +138,75 @@ module.exports = [
       go(app, 'liquidline'); const names = () => Array.from(q('.fs').querySelectorAll('.fs-i'), (x) => text(x)).join(' '); assert.strictEqual(names(), 'Separator1440 psig LCV4 in RO58/64 in Tank50 psig Vent6 in'); assert.strictEqual(app.$('pgBody').querySelectorAll('.fs-i.is-ok').length, 2); enter(app, 'wts_ll_ro_size', 90); assert.strictEqual(app.$('pgBody').querySelectorAll('.fs-i.is-bad').length, 2);
       go(app, 'choke'); assert.ok(q('#c_res .wts-fold .info-bar'), 'the method is a fold'); pick(app, 'c_ft', 'multi'); assert.ok(app.win._chokeLast.qBasis === 'sub' ? q('#c_res .info-bar') && !q('#c_res .wts-fold .info-bar') : true, 'provisional: its text stays open');
       go(app, 'chokeperf'); assert.strictEqual(app.$('ck_pws').closest('[data-wts-pane]').getAttribute('data-wts-pane'), 'beanup');
+    },
+  },
+  {
+    name: 'MP10 a limit the pages name holds when it is typed, in Field units and Metric: hi-pilot, RV, response time, set point of the lo-pilot, bore of the orifice', wp: WP,
+    run(app, assert) {
+      app.flush(5); const W = app.win, why = (id) => text(app.$(id)), can = (id, v) => { const e = app.$(id); if (W.WTS_units.applyCanonical(e, v) === null) F.type(app, e, String(v)); user(app, e); assert.ok(Math.abs(+val(app, id) - v) < 1e-6 * v, id + ' is ' + val(app, id)); }; let hp = 0, rv = 0, ll = 0;
+      ['imperial', 'metric'].forEach((sys) => {
+        W.WTS_units.setSystem(sys); go(app, 'esdhi');
+        [['heater_shell', 5.4], ['heater_shell', 7], ['heater_shell', 12.3], ['separator_inlet', 20], ['separator_inlet', 25.7], ['separator_inlet', 39.28], ['heater_tubes', 0.2], ['choke_us', 0.005], ['heater_shell', 1.7, 116], ['separator_inlet', 4.8, 1329]].forEach(([loc, q, rd]) => {
+          const set = () => { pick(app, 'wts_esdhi_loc', loc); if (rd) { can('wts_esdhi_rd', rd); } can('wts_esdhi_q', q); }, tag = sys + ' ' + loc + ' ' + q; set(); if (/PASS/.test(ans(app)[0])) return;
+          const t = why('wts_esdhi_results'), a = /drop the Hi-Pilot to ≤ (\d+) /.exec(t), b = /raise the RV to ≥ (\d+) /.exec(t), c = /response time below ([\d.]+) s/.exec(t);
+          if (a) { hp++; assert.ok(ans(app)[1].indexOf('Highest setting' + a[1] + ' ') === 0, tag + ': tile and text say one number: ' + ans(app)[1]); enter(app, 'wts_esdhi_hp', a[1]); assert.ok(/PASS/.test(ans(app)[0]), tag + ': hi-pilot ' + a[1] + ': ' + ans(app).join(' | ')); set(); } else assert.ok(/none passes/.test(ans(app)[1]) && /No Hi-Pilot setting is low enough/.test(t), tag + ': ' + ans(app)[1]);
+          if (b) { rv++; enter(app, 'wts_esdhi_rd', b[1]); assert.ok(/PASS/.test(ans(app)[0]), tag + ': RV ' + b[1]); assert.ok(!/RV set pressure .* above/.test(why('wts_esdhi_results')), tag + ': not above the MAWP'); set(); }
+          enter(app, 'wts_esdhi_tresp', c[1]); assert.ok(/PASS/.test(ans(app)[0]), tag + ': response ' + c[1] + ' s: ' + ans(app).join(' | ')); enter(app, 'wts_esdhi_tresp', 5);
+        });
+        go(app, 'esdlo'); [[662, 5], [657.6, 5], [803.37, 12], [120.4, 2]].forEach(([p, m]) => {
+          enter(app, 'wts_esdlo_psl', ''); can('wts_esdlo_pflow', p); can('wts_esdlo_margin', m);
+          const n = /PSL([\d.]+) /.exec(ans(app)[1])[1], w = /false trips\)([\d.]+) .*… ([\d.]+) /.exec(why('wts_esdlo_results')); [n, w[1], w[2]].forEach((x) => { enter(app, 'wts_esdlo_psl', x); assert.ok(/PASS/.test(ans(app)[0]), sys + ' ' + p + ' psig: set point ' + x + ': ' + ans(app).join(' | ')); ll++; });
+        }); enter(app, 'wts_esdlo_psl', '');
+        go(app, 'liquidline'); ['4', '6', '8', '2'].forEach((v) => { pick(app, 'wts_ll_vent_nps', v); const b = /at most([\d.]+)\/64/.exec(ans(app)[4])[1]; enter(app, 'wts_ll_ro_size', b); assert.ok(/Protected/.test(ans(app)[0]), sys + ' vent ' + v + ': bore ' + b); assert.ok(app.$('wts_ll_results').textContent.indexOf('installed ' + (+b) + '/64') > 0, 'the bore as typed'); enter(app, 'wts_ll_ro_size', +(+b + 0.1).toFixed(1)); assert.ok(/NOT PROTECTED/.test(ans(app)[0]), 'one tenth more does not'); });
+      });
+      assert.ok(hp >= 5 && rv >= 4 && ll === 24, [hp, rv, ll].join());
+      go(app, 'esdhi'); W.WTS_units.setSystem('imperial'); go(app, 'esdhi'); pick(app, 'wts_esdhi_loc', 'choke_us'); pick(app, 'wts_esdhi_loc', 'heater_shell'); enter(app, 'wts_esdhi_q', 5.4); assert.ok(/≤ 111 psig/.test(why('wts_esdhi_results')) && /111 psig/.test(ans(app)[1]), 'the case of the lead: 112 fails, 111 passes');
+    },
+  },
+  {
+    name: 'MP11 values belong to the place: GLR and not GOR for Gilbert, behind the choke for PSL C, heater outlet for the heater, no volume of another section', wp: WP,
+    run(app, assert) {
+      app.flush(5); const W = app.win; go(app, 'choke'); pick(app, 'c_ft', 'multi'); enter(app, 'c_GOR', 1000); enter(app, 'c_WC', 80); save(app);
+      go(app, 'chokeflow'); let r = take(app, 'chokeflow', 'Dual Choke'); assert.strictEqual(+val(app, 'cf_gor'), 200); assert.ok(r.some((x) => /^GOR \(gas over liquid\)/.test(x)), r.join(' | ')); const gil = parseFloat(text(app.$('cf_ores')).match(/Gilbert Equation([\d,.]+)/)[1].replace(/,/g, '')); assert.ok(Math.abs(gil - 5807) < 1, 'as Choke Performance: ' + gil); save(app);
+      go(app, 'choke'); enter(app, 'c_GOR', 900); take(app, 'choke', 'Choke Flow Rates'); assert.ok(Math.abs(+val(app, 'c_GOR') - 1000) < 1e-3, 'back with the water cut of this page: ' + val(app, 'c_GOR'));
+      W.WTS_lastCalc = { inputs: { Qg: 25, Qo: 2500, Qw: 500, SGg: 0.7, API: 35, Pwh: 3000, Twh: 180, Psep: 100, bean: 48 }, heater: { Tin: 65, Tout: 150 }, segs: [{}, {}, { P0: 157.86, T0: 70 }, { Tout: 148 }] };
+      go(app, 'esdlo'); r = take(app, 'esdlo', 'Well Test Simulator'); assert.deepStrictEqual([+val(app, 'wts_esdlo_pflow'), +val(app, 'wts_esdlo_temp')], [157.86, 70]); assert.ok(r.some((x) => /^Section flowing pressure \(behind the choke\)/.test(x)), r.join(' | '));
+      pick(app, 'wts_esdlo_location', 'upstreamChoke'); r = take(app, 'esdlo', 'Well Test Simulator'); assert.deepStrictEqual([+val(app, 'wts_esdlo_pflow'), +val(app, 'wts_esdlo_temp')], [3000, 180]); assert.ok(r.some((x) => /\(wellhead\)/.test(x)), r.join(' | ')); save(app);
+      go(app, 'esdhi'); [['separator_inlet', 148, 'at the separator'], ['heater_tubes', 150, 'heater outlet'], ['choke_ds', 70, 'behind the choke'], ['choke_us', 180, 'wellhead']].forEach(([k, t, n]) => { pick(app, 'wts_esdhi_loc', k); const l = take(app, 'esdhi', 'Well Test Simulator'); assert.strictEqual(+val(app, 'wts_esdhi_temp'), t, k); assert.ok(l.some((x) => x.indexOf('(' + n + ')') > 0), k + ': ' + l.join(' | ')); });
+      pick(app, 'wts_esdhi_loc', 'separator_inlet'); save(app); const G = W.WTS_takeFrom.menu('esdlo').filter((x) => x.label === 'ESD Hi-Pilot')[0]; go(app, 'esdlo'); const v0 = val(app, 'wts_esdlo_volume'); enter(app, 'wts_esdlo_sg', 0.6); G.run(); app.flush(50); const rows = Array.from(W.document.querySelectorAll('.wts-take label'), text); assert.ok(rows.filter((x) => /volume|temperature/i.test(x)).every((x) => /not known there/.test(x)), rows.join(' | ')); app.click(W.document.querySelector('.wts-take-f .wts-b--main')); app.flush(50); assert.strictEqual(val(app, 'wts_esdlo_volume'), v0); assert.strictEqual(+val(app, 'wts_esdlo_sg'), 0.7);
+    },
+  },
+  {
+    name: 'MP12 no green on what was not judged: hi-pilot notes and a missing MAWP; a lo-pilot at 0 psig never trips and there is no set point below zero; own values end the line on preset values', wp: WP,
+    run(app, assert) {
+      app.flush(5); const st = (n) => { const e = app.$('pgBody').querySelectorAll('.wts-ans>*')[n]; return (/is-(ok|warn|bad)/.exec(e.className) || [])[1] || ''; }, say = () => text(app.$('pgBody').querySelector('.pgk-say')), from = () => text(app.$('pgBody').querySelector('.fs-from'));
+      go(app, 'esdhi'); pick(app, 'wts_esdhi_loc', 'custom'); const all = (o) => { const d = Object.assign({ volume: 9000, temp: 60, q: 5, sg: 0.78, hp: 900, rd: 1200, mawp: 1440, tresp: 1 }, o); Object.keys(d).forEach((k) => { const e = app.$('wts_esdhi_' + k); if (e.value !== String(d[k])) { F.type(app, e, String(d[k])); e.dispatchEvent(new app.win.Event('change', { bubbles: true })); } }); app.flush(50); };
+      all({}); assert.deepStrictEqual([st(0), ans(app)[0]], ['ok', 'Hi-pilotPASS']); assert.ok(!/MAWP/.test(say()));
+      [{ hp: 1196 }, { temp: -80 }, { sg: 1.4 }].forEach((o) => { all(o); assert.deepStrictEqual([st(0), ans(app)[0]], ['warn', 'Hi-pilotPASS'], JSON.stringify(o)); }); all({ hp: 1400, rd: 1450, mawp: '' }); assert.strictEqual(st(0), 'warn'); assert.ok(/MAWP not given: the settings are not checked against it/.test(say()), say()); assert.ok(!/MAWP not given/.test(model(app)), 'not in the report');
+      go(app, 'esdlo'); enter(app, 'wts_esdlo_psl', 0); assert.deepStrictEqual([ans(app)[0], st(0), ans(app)[2], st(2)], ['Lo-pilotFAIL', 'bad', 'Trips afternever', 'bad']); enter(app, 'wts_esdlo_psl', ''); enter(app, 'wts_esdlo_margin', 800); assert.deepStrictEqual([ans(app)[1], st(1)], ['Recommended PSL—', 'bad']); assert.ok(!/-\d+ psig/.test(text(app.$('wts_esdlo_results').querySelector('.rbox'))), 'no pressure below vacuum');
+      enter(app, 'wts_esdlo_margin', 5); assert.ok(/not those of your well/.test(from())); [['margin', 40, 5], ['psl', 600, ''], ['temp', 140, 60], ['whsip', 3300, 2100]].forEach(([k, a, b]) => { enter(app, 'wts_esdlo_' + k, a); assert.strictEqual(from(), '', k); enter(app, 'wts_esdlo_' + k, b); assert.ok(from(), k + ' back'); });
+      pick(app, 'wts_esdlo_location', 'downstreamSSV'); enter(app, 'wts_esdlo_volume', 50); enter(app, 'wts_esdlo_qleak', 3); const b = app.$('wts_esdlo_preset'); assert.strictEqual(text(b), 'Reset to preset'); app.click(b); app.flush(50); assert.deepStrictEqual([app.$('wts_esdlo_location').value, +val(app, 'wts_esdlo_volume'), +val(app, 'wts_esdlo_qleak')], ['downstreamSSV', 4.36, 25]); undo(app); assert.deepStrictEqual([app.$('wts_esdlo_location').value, +val(app, 'wts_esdlo_volume'), +val(app, 'wts_esdlo_qleak')], ['downstreamSSV', 50, 3]);
+    },
+  },
+  {
+    name: 'MP13 Choke Performance: a wellhead pressure over the shut-in one leaves the rate on tab Rate and one line that leads to the field; report as before; beans as 3/8 in and 10 mm; the closed line', wp: WP,
+    run(app, assert) {
+      app.flush(5); const q = (s) => app.$('pgBody').querySelector(s), off = (e) => !!e.closest('.wts-pane-off'); go(app, 'chokeperf'); assert.ok(/^Gas rate4,496 MSCF\/D/.test(ans(app)[0]) && /Critical$/.test(ans(app)[1]) && /828 psig/.test(ans(app)[2]), ans(app).join(' | '));
+      enter(app, 'ck_p1', 3000); const now = model(app); assert.ok(/^Gas rate9,025 MSCF\/D/.test(ans(app)[0]), ans(app).join(' | ')); const go2 = q('.ck-go'); assert.ok(/Next beans: the shut-in WHP 2,?500 psig is not above the flowing pressure 3,?000 psig/.test(text(go2)) && !off(go2), text(go2)); assert.ok(off(q('#ck_res .val-error')), 'the error stands on the tab of its field'); assert.ok(/Critical \(sonic\) flow/.test(text(q('.ck-say')))); assert.ok(app.win.WTS_state.chokeperf.ok === false);
+      app.click(go2); app.flush(50); assert.ok(!off(q('#ck_res .val-error')) && !off(app.$('ck_pws')) && app.win.document.activeElement === app.$('ck_pws')); save(app);
+      plain(app, 'chokeperf'); press(app, 'chokeperf'); assert.strictEqual(now, model(app), 'the report says what it always said'); go(app, 'chokeperf'); enter(app, 'ck_pws', ''); assert.ok(!q('.ck-go')); assert.ok(/9,025/.test(ans(app)[0]));
+      const E = (id, t) => { const e = app.$(id); app.win.WTS_units.openEntry(e, t); app.flush(20); const b = app.win.document.querySelector('.wts-ue input'); F.key(app, b, 'Enter'); app.flush(60); return +val(app, id); };
+      assert.strictEqual(E('ck_size', '3/8 in'), 24); assert.ok(Math.abs(E('ck_size', '10 mm') - 25.19685) < 1e-4); pick(app, 'ck_sunit', 'in'); assert.strictEqual(E('ck_size', '3/8'), 0.375); pick(app, 'ck_sunit', '64');
+      const f = () => [text(q('.wts-fold-t')), text(q('.wts-fold-v'))]; assert.deepStrictEqual(f(), ['Cd, k, Z, impurities, site', 'Cd 0.85 · 14.70 psia']); enter(app, 'ck_size', 24); enter(app, 'ck_h2s', 2); assert.strictEqual(f()[1], 'Cd 0.85 · H2S 2 % · 14.70 psia'); pick(app, 'ck_fluid', 'liquid'); assert.deepStrictEqual(f(), ['Site', '14.70 psia']); assert.ok(/^Liquid rate/.test(ans(app)[0]) && /^Oil rate/.test(ans(app)[1])); enter(app, 'ck_p2', ''); assert.ok(/taken as critical/.test(ans(app)[2]), 'not judged is not green');
+      go(app, 'chokecnv'); assert.strictEqual(E('cc_in', '3/8 in'), 0.375); assert.strictEqual(app.$('cc_64').value, '24.00'); assert.ok(Math.abs(E('cc_in', '10 mm') - 0.3937008) < 1e-6); assert.strictEqual(E('cc_mm', '1/2 in'), 12.7); enter(app, 'cc_64', -3); assert.ok(/Size in 64ths has to be 0 or more/.test(note(app)), note(app));
+    },
+  },
+  {
+    name: 'MP14 Liquid Line: a bore above the limit is too large; a tank rated 0 psig has no bore that protects it; an orifice nobody needs is no fault', wp: WP,
+    run(app, assert) {
+      app.flush(5); go(app, 'liquidline'); const t = () => text(app.$('wts_ll_results')); assert.ok(/RO Adequacy RO adequate/.test(t())); enter(app, 'wts_ll_ro_size', 90); assert.ok(/RO Adequacy RO too large: 90\/64 above the 61\.6\/64 allowed/.test(t()) && /RO is too large: 90\/64" passes 62\.98 MMscfd > vent 29\.51 MMscfd\. Reduce RO bore to 61\.6\/64" or smaller\./.test(t()), t()); assert.ok(!/undersized/.test(t()));
+      enter(app, 'wts_ll_tank_p', 0); assert.ok(/No bore protects a tank with a max design pressure of 0 psig/.test(t()) && /no bore protects this tank/.test(t()) && !/\?/.test(t().replace('RO Required?', '')), t()); assert.ok(/NOT PROTECTED/.test(ans(app)[0]) && /none protects/.test(ans(app)[4])); enter(app, 'wts_ll_ro_size', 0); assert.ok(/No bore protects/.test(t()) && /NOT PROTECTED/.test(ans(app)[0]));
+      enter(app, 'wts_ll_tank_p', 50); assert.ok(/Install RO with a bore of 61\.6\/64" or smaller/.test(t())); enter(app, 'wts_ll_ro_size', 90); pick(app, 'wts_ll_lcv', '1'); assert.ok(/Protected/.test(ans(app)[0]) && /RO Adequacy no RO needed/.test(t()), t());
     },
   },
 ];

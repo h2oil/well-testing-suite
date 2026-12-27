@@ -36,7 +36,7 @@ const CAPS = {
   '48-calc-help-t-start.js': 15.8, '48-calc-help-t-metering.js': 19.7, '48-calc-help-t-process.js': 5.35, '48-calc-help-t-wells.js': 6.65, '48-calc-help-t-wts.js': 51.9, '48-calc-help-t-schematic.js': 57.7, '48-calc-help-t-prism.js': 151.3,
   '48-calc-help-t-gaslift.js': 13.5, '48-calc-help-t-gasdeliv.js': 7, '48-calc-help-t-oilipr.js': 5.95,
   '48-calc-help-t-buildup.js': 31,
-  '48-calc-help-t-choke.js': 25.4, '48-calc-help-t-esd.js': 19.9, '48-calc-help-t-h2sroe.js': 9.3,
+  '48-calc-help-t-choke.js': 25.7, '48-calc-help-t-esd.js': 20.4, '48-calc-help-t-h2sroe.js': 9.3,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
 // per-file cap rises by about 5 %; welltest (+4 kB) and simcourse (+1 kB) also carry the v3.3.1 DS-101 / T-202 content. The caps
@@ -228,7 +228,9 @@ const CAPS = {
 // 6.6, lane M2 (docs/UI-PLAN.md 6.3; the same rule): the four choke pages in five topics (new file t-choke), ESD Hi-Pilot, ESD Lo-Pilot and Liquid Line / RO in one each (t-esd), H2S Safety in
 // three (t-h2sroe), written again for the new pages. Their old texts left metering (19.05 → 15.6), t-metering (29.8 → 19.7) and safety (38.36 → 27.2). No new shot. SUM_CAP 781.1 → 810.4 kB,
 // GZIP_CAP 267.7 → 275.8 kB. Together with the other lanes the lead adds the differences.
-const SUM_CAP = 810.4 * KB, GZIP_CAP = 275.8 * KB;
+// 6.6, repair of lane M2: highest setting of the hi-pilot, limits rounded to the safe side, bore too large, beans as a fraction. t-choke 25.7, t-esd 20.4 kB,
+// SUM_CAP 810.4 → 811.2 kB, GZIP_CAP 275.8 → 276.1 kB.
+const SUM_CAP = 811.2 * KB, GZIP_CAP = 276.1 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 6.4: modules whose topics belong to their tabs. tests/help-topics.test.js opens every tab of them and checks labels, fields, bold words, marks and examples; here they
 // are read as texts only (their page opens empty, without the fields).

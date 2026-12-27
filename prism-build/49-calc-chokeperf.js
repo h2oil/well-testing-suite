@@ -527,32 +527,34 @@
     }
 
     // ── "Take from" of the choke pages (6.6): the values of one page under common names → the fields of another. Field units, as stored ──
+    // Gilbert and Ros want the gas over ALL liquid, so Choke Flow Rates gets the gas-liquid ratio (its field says GOR).
     // p1, p2 psig up- and downstream of one choke · t °F · sg · bean 64ths · cd · patm psia · gor, glr scf/STB · wc %
     var TO = {
         choke: { c_P1: 'p1', c_P3: 'p2', c_T: 't', c_s1: 'bean', c_cd1: 'cd', c_SG: 'sg', c_GOR: 'gor', c_WC: 'wc', c_API: 'api', c_patm: 'patm' },
-        chokeflow: { cf_cs: 'bean', cf_whp: 'p1', cf_p2: 'p2', cf_wht: 't', cf_sg: 'sg', cf_cd: 'cd', cf_op: 'p1', cf_ocs: 'bean', cf_gor: 'gor', cf_patm: 'patm' },
+        chokeflow: { cf_cs: 'bean', cf_whp: 'p1', cf_p2: 'p2', cf_wht: 't', cf_sg: 'sg', cf_cd: 'cd', cf_op: 'p1', cf_ocs: 'bean', cf_gor: 'glr', cf_patm: 'patm' },
         chokeperf: { ck_size: function (g) { return g.bean == null ? null : _str('ck_sunit') === 'in' ? g.bean / 64 : g.bean; }, ck_p1: 'p1', ck_p2: 'p2', ck_t: 't', ck_sg: 'sg', ck_cd: 'cd', ck_glr: 'glr', ck_wc: 'wc', ck_patm: 'patm' }
     };
+    // a GOR and a water cut that count for nothing on their page (gas only) are no values of the well
     function _val(s) { return s == null || s === '' || !isFinite(+s) ? null : +s; }
     function _liq(g) { if (g.gor != null && g.glr == null) g.glr = g.gor * (1 - (g.wc || 0) / 100); else if (g.glr != null && g.gor == null) g.gor = g.wc < 100 ? g.glr / (1 - (g.wc || 0) / 100) : null; return g; }
     var FROM = {
-        choke: { label: 'Dual Choke', hint: 'pressures, temperature, gas, GOR', why: 'Nothing was entered there yet', get: function (f) { return f.c_P1 == null ? null : _liq({ p1: _val(f.c_P1), p2: _val(f.c_P3), t: _val(f.c_T), sg: _val(f.c_SG), cd: _val(f.c_cd1), gor: _val(f.c_GOR), wc: _val(f.c_WC), patm: _val(f.c_patm) }); } },
-        chokeflow: { label: 'Choke Flow Rates', hint: 'bean, pressures, temperature, gas, GOR', why: 'Nothing was entered there yet', get: function (f) { return f.cf_whp == null ? null : { p1: _val(f.cf_whp), p2: _val(f.cf_p2), t: _val(f.cf_wht), sg: _val(f.cf_sg), bean: _val(f.cf_cs), cd: _val(f.cf_cd), gor: _val(f.cf_gor), glr: _val(f.cf_gor), patm: _val(f.cf_patm) }; } },
-        chokeperf: { label: 'Choke Performance', hint: 'bean, pressures, temperature, gas, GLR', why: 'Nothing was entered there yet', get: function (f) { var b = _val(f.ck_size); return f.ck_p1 == null ? null : _liq({ p1: _val(f.ck_p1), p2: _val(f.ck_p2), t: _val(f.ck_t), sg: _val(f.ck_sg), bean: b != null && f.ck_sunit === 'in' ? b * 64 : b, cd: _val(f.ck_cd), glr: _val(f.ck_glr), wc: _val(f.ck_wc), patm: _val(f.ck_patm) }); } }
+        choke: { label: 'Dual Choke', hint: 'pressures, temperature, gas, GOR', why: 'Nothing was entered there yet', get: function (f) { return f.c_P1 == null ? null : _liq({ p1: _val(f.c_P1), p2: _val(f.c_P3), t: _val(f.c_T), sg: _val(f.c_SG), cd: _val(f.c_cd1), gor: f.c_ft === 'multi' ? _val(f.c_GOR) : null, wc: f.c_ft === 'multi' ? _val(f.c_WC) : null, patm: _val(f.c_patm) }); } },
+        chokeflow: { label: 'Choke Flow Rates', hint: 'bean, pressures, temperature, gas, GOR', why: 'Nothing was entered there yet', get: function (f) { var wc = _num('c_WC'); return f.cf_whp == null ? null : { p1: _val(f.cf_whp), p2: _val(f.cf_p2), t: _val(f.cf_wht), sg: _val(f.cf_sg), bean: _val(f.cf_cs), cd: _val(f.cf_cd), glr: _val(f.cf_gor), gor: _fin(wc) && wc < 100 && _val(f.cf_gor) != null ? _val(f.cf_gor) / (1 - wc / 100) : null, patm: _val(f.cf_patm) }; } },      // a GOR only with the water cut that stands on Dual Choke
+        chokeperf: { label: 'Choke Performance', hint: 'bean, pressures, temperature, gas, GLR', why: 'Nothing was entered there yet', get: function (f) { var b = _val(f.ck_size); return f.ck_p1 == null ? null : _liq({ p1: _val(f.ck_p1), p2: _val(f.ck_p2), t: _val(f.ck_t), sg: _val(f.ck_sg), bean: b != null && f.ck_sunit === 'in' ? b * 64 : b, cd: _val(f.ck_cd), glr: f.ck_fluid === 'liquid' ? _val(f.ck_glr) : null, wc: f.ck_fluid === 'liquid' ? _val(f.ck_wc) : null, patm: _val(f.ck_patm) }); } }
     };
     function _wet(g, k) { var l = (g.oil || 0) + (g.water || 0); return k === 'wc' ? (l > 0 ? 100 * (g.water || 0) / l : null) : g.gasM == null ? null : k === 'gor' ? (g.oil > 0 ? 1000 * g.gasM / g.oil : null) : l > 0 ? 1000 * g.gasM / l : null; }
     // a long result row shows a short name with a chip; its whole text stays for the report and the screen reader
-    var CSS = '.pgk .wts-line>#ck_fluid_fg.pgk-long{grid-template-columns:44px minmax(0,1fr)}@media (pointer:coarse){.pgk .wts-line>#ck_sunit_fg{grid-template-columns:84px minmax(0,1fr)}}.pgk .ck-line{font-size:12px;color:var(--text2);margin:0 0 4px}.pgk .rrow>.rl[data-short]::before{content:attr(data-short)}.pgk .rrow>.rl[data-chip]::after{content:attr(data-chip);display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--yellow);border-radius:8px;color:var(--yellow);font-size:11px;line-height:15px}' +
+    var CSS = '.pgk .ck-go{display:block;padding:3px 0;min-height:24px;border:0;background:none;color:var(--yellow);font:inherit;font-size:12.5px;line-height:1.4;text-align:left;text-decoration:underline;cursor:pointer}@media (pointer:coarse){.pgk .ck-go{min-height:36px}}.pgk .wts-line>#ck_fluid_fg.pgk-long{grid-template-columns:44px minmax(0,1fr)}@media (pointer:coarse){.pgk .wts-line>#ck_sunit_fg{grid-template-columns:84px minmax(0,1fr)}}.pgk .ck-line{font-size:12px;color:var(--text2);margin:0 0 4px}.pgk .rrow>.rl[data-short]::before{content:attr(data-short)}.pgk .rrow>.rl[data-chip]::after{content:attr(data-chip);display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--yellow);border-radius:8px;color:var(--yellow);font-size:11px;line-height:15px}' +
         // Choke Flow Rates: gas left, oil and the coefficient table right; the table takes the height of the gas results
-        '.main:is([data-w=xl],[data-w=l]) .pgk .cf-out{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto minmax(240px,1fr) auto;gap:0 8px}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>.pgk-say{grid-area:1/1/2/3}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>.wts-fold{grid-area:4/1/5/3}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>#cf_gres{grid-area:2/1/4/2}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>#cf_ores{grid-area:2/2/3/3}' +
-        '.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>.card{grid-area:3/2/4/3;display:flex;flex-direction:column;margin:0 0 8px}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out .cf-list{flex:1 1 0;min-height:0;max-height:none}.cf-list{position:relative;max-height:300px;overflow-y:auto}.pgk .cf-list>table,.pgk .cc-out .dtable{display:table;width:100%}.pgk .cf-list th{position:sticky;top:0;background:var(--bg2)}' +
+        '.main:is([data-w=xl],[data-w=l]) .pgk .cf-out{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto 1fr auto;gap:0 8px}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>.pgk-say{grid-area:1/1/2/3}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>.wts-fold{grid-area:4/1/5/3}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>#cf_gres{grid-area:2/1/4/2}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>#cf_ores{grid-area:2/2/3/3}' +
+        '.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>.card{grid-area:3/2/4/3;margin:0 0 8px}.cf-list{position:relative;max-height:300px;overflow-y:auto}.pgk .cf-list>table,.pgk .cc-out .dtable{display:table;width:100%}.pgk .cf-list th{position:sticky;top:0;background:var(--bg2)}' +
         '.pgk tr.is-bean td{background:var(--bg4)}.pgk tr.is-bean td:first-child{box-shadow:inset 3px 0 0 var(--accent)}' +
         '.pgk .cc-out{max-width:520px}.main:is([data-w=xl],[data-w=l],[data-w=m]) .cc-page .wts-io>.wts-in{flex:0 0 296px}.pgk .cc-out .dtable :is(td,th){padding:4px 10px}.pgk .cc-out tr[role=button]{cursor:pointer}.pgk .cc-out tr[role=button]:is(:hover,:focus-visible) td{background:var(--bg3)}.pgk .cc-out tr[role=button]:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}.pgk .pgk-hint{font-size:12px;color:var(--text2);margin:0 0 6px}@media (pointer:coarse){.pgk .cc-out .dtable td{height:36px;padding:0 10px}}';
     function _css() { if (typeof document === 'undefined' || !document.head || !document.createElement || _byId('wts_choke_css')) return; var s = document.createElement('style'); s.id = 'wts_choke_css'; s.textContent = CSS; document.head.appendChild(s); }
     function chokeTake(route) {
         _css(); var to = TO[route], out = {}, P = G.WTS_pageKit, link = function (names) { var m = {}; Object.keys(to).forEach(function (id) { var n = to[id]; if (typeof n === 'function') { if (names.bean) m[id] = function (g) { return n({ bean: g[names.bean] == null ? null : g[names.bean] }); }; return; } var x = names[n]; if (x) m[id] = x; }); return m; };
         var ratio = { gor: function (g) { return _wet(g, 'gor'); }, glr: function (g) { return _wet(g, 'glr'); }, wc: function (g) { return _wet(g, 'wc'); } };
-        out.sim = link(Object.assign({ p1: 'whp', p2: 'p2', t: 'wht', sg: 'sg', bean: 'bean', api: 'api' }, ratio)); out.sheet = link(Object.assign({ p1: 'whp', t: 'wht' }, ratio));
+        out.sim = link(Object.assign({ p1: 'whp', p2: 'p2', t: 'wht', sg: 'sg', bean: 'bean', api: 'api' }, ratio)); out.sheet = link(Object.assign({ p1: 'whp', p2: 'p2', t: 'wht' }, ratio));
         Object.keys(FROM).forEach(function (k) { if (k === route) return; var f = FROM[k], m = {}; Object.keys(to).forEach(function (id) { if (to[id] !== 'api' && !(k === 'choke' && (to[id] === 'bean' || id === 'ck_size'))) m[id] = to[id]; }); out[k] = { label: f.label, hint: f.hint, why: f.why, get: function () { return f.get(P && P.saved ? P.saved(k) : {}); }, map: m }; });
         return out;
     }
@@ -617,6 +619,16 @@
         LIQ_ONLY.forEach(function (id) { var e = _byId(id + '_fg'); if (e && e.style) e.style.display = fluid === 'liquid' ? '' : 'none'; });
     }
 
+    // 6.6: only the shut-in pressure of "Next beans" is not right. The rate of the bean does not need it: tab Rate shows it, out of the report, which
+    // says what it always said. The tab of the field keeps the error.
+    function _rateOnly(res, r, inp) {
+        var F = G.WTS_pageKit && G.WTS_pageKit.get ? G.WTS_pageKit.get('chokeperf') : null; _pws = null;
+        if (!F || !r.keys.length || r.keys.some(function (k) { return k !== 'pws'; })) return;
+        var q = compute(Object.assign({}, inp, { pws: NaN })); if (!q.ok) return;
+        _pws = { r: q, p1: inp.p1, pws: inp.pws }; var d = document.createElement('div'); d.innerHTML = _resultsHtml(q);
+        [].slice.call(d.children).forEach(function (b) { var t = b.querySelector('.rbox-title'); if (!t || /^Bean-up/.test(t.textContent)) return; b.classList.add('rp-skip'); b.setAttribute('data-rp-nosnap', ''); res.appendChild(b); });
+    }
+    var _pws = null;
     function _calcImpl() {
         var root = _byId('ck_root'), res = _byId('ck_res');
         if (!root) return null;
@@ -624,7 +636,7 @@
         for (var i = 0; i < ins.length; i++) if (ins[i].classList) ins[i].classList.remove('input-err');
         var inp = _readInputs();
         _showFields(inp.fluid);
-        var r = compute(inp);
+        var r = compute(inp); _pws = null;
         G.WTS_state = G.WTS_state || {};
         if (!r.ok) {
             G.WTS_state.chokeperf = { ok: false, errors: r.errors.slice(), q: null, ts: Date.now() };
@@ -639,6 +651,7 @@
             }
             if (res) {
                 res.innerHTML = '<div class="val-error"><strong>Please fix the following:</strong><ul>' + items + '</ul></div>';
+                _rateOnly(res, r, inp);
                 res.setAttribute('data-done', '1');
             }
             return r;
@@ -707,6 +720,7 @@
                 if (e && e.target && /^ck_/.test(e.target.id || '')) G.calcChokePerf();
             });
         }
+        var b0 = _byId('ck_size'); if (b0 && b0.setAttribute) try { Object.defineProperty(b0, '__wtsEntry', { configurable: true, get: function () { return _str('ck_sunit') === 'in' ? { cat: 'lengthSmall', unit: 'in', label: 'Bean size' } : { cat: 'size64', unit: '64ths', label: 'Bean size' }; } }); } catch (e) { /* a number only */ }      // "3/8 in" and "10 mm" are read
         if (G.WTS_pageKit && root) { G.WTS_pageKit.mount('chokeperf', root, _form()); root.addEventListener('change', _other, true); }
         G.calcChokePerf();
     }
@@ -717,6 +731,27 @@
         var inch = t.value === 'in'; if (inch ? v < 2 : v > 3) return;      // the number is already one of that unit
         b.value = String(+(inch ? v / 64 : v * 64).toPrecision(8)); b.dispatchEvent(new Event('input', { bubbles: true }));
     }
+    // the closed line of the fold: an oil well has only the site in it; for gas the values that count, by name
+    function _folds(F) {
+        var f = F.folds[0]; if (!f || !f.api) return; var v = f.el.querySelector('.wts-fold-v'), t = f.el.querySelector('.wts-fold-t'), gas = _str('ck_fluid') !== 'liquid';
+        t.textContent = gas ? 'Cd, k, Z, impurities, site' : 'Site';
+        f.api.sum = function () {
+            var out = [], say = function (id, n, u) { var x = _num(id); if (_fin(x) && x !== 0) out.push(n + ' ' + (G.WTS_ui && G.WTS_ui.num ? G.WTS_ui.num(String(x)) : x) + (u || '')); };
+            if (_str('ck_fluid') !== 'liquid') { say('ck_cd', 'Cd'); say('ck_k', 'k'); say('ck_z', 'Z'); say('ck_co2', 'CO2', ' %'); say('ck_h2s', 'H2S', ' %'); say('ck_n2', 'N2', ' %'); }
+            out.push(_canon(function () { return _u(_patmIn(), 'pressureA', 2, 'psia'); })); v.textContent = out.join(' · ');
+        }; f.api.sum();
+    }
+    // tab Rate: the check lines of the rate, and one line that leads to the shut-in pressure when only that is not right
+    function _nextSay(F) {
+        var s = F.root.querySelector('.ck-say'), e = F.res[0].querySelector('.val-error'); if (!s) { s = document.createElement('div'); s.className = 'ck-say pgk-say rp-skip'; s.setAttribute('data-wts-pane', 'rate'); s.setAttribute('data-rp-nosnap', ''); F.res[0].parentNode.insertBefore(s, F.res[0]); }
+        s.innerHTML = ''; if (_pws && e) {
+            e.setAttribute('data-wts-pane', 'beanup'); var c = [].slice.call(F.res[0].querySelectorAll('.rbox')).filter(function (b) { return /^Checks/.test(b.textContent); })[0];
+            if (c) [].slice.call(c.children).forEach(function (x) { if (/^(✓|⚠)/.test(x.textContent) && !/^⚠ Shut-in/.test(x.textContent)) { var l = document.createElement('div'); l.className = 'pgk-l'; l.style.color = x.style.color; l.textContent = x.textContent; s.appendChild(l); } });
+            var b = document.createElement('button'), P = function (v) { return _u(v, 'pressureG', 0, 'psig'); }; b.type = 'button'; b.className = 'ck-go'; b.textContent = '⚠ Next beans: the shut-in WHP ' + P(_pws.pws) + ' is not above the flowing pressure ' + P(_pws.p1) + '.';
+            b.addEventListener('click', function () { G.WTS_panes.reveal(_byId('ck_pws'), { focus: true, ring: true }); }); s.appendChild(b);
+        }
+        if (F.panes) { F.panes.refresh(); if (_pws && e) F.panes.mark('beanup', 'bad'); }
+    }
     function _form() {
         _css();
         var gas = function () { return _str('ck_fluid') !== 'liquid'; }, R = {
@@ -725,7 +760,13 @@
             ck_pws: ['Shut-in wellhead pressure', 0, 20000, '', { blank: true }], ck_qmg: ['Measured gas rate', 0, Infinity, '', { above: true, blank: true }], ck_qml: ['Measured liquid rate', 0, Infinity, '', { above: true, blank: true }], ck_n: ['Exponent n', 0.5, 1], ck_patm: ['Atmospheric pressure', 4, 16, '', { blank: true }]
         };
         return {
-            res: ['ck_res'], now: function (F) { return gas() ? ['Gas rate', F.val('Gas rate')] : ['Liquid rate', F.val('Liquid rate')]; },
+            res: ['ck_res'],
+            // the number a tester came for stands first
+            answers: function (F) {
+                var s = G.WTS_state && G.WTS_state.chokeperf, r = _pws ? _pws.r : s && s.ok ? s : null, g = gas(), v = function (t) { return r ? F.val(t).replace(/ \(.*$/, '') : '—'; };
+                return [{ label: g ? 'Gas rate' : 'Liquid rate', value: v(g ? 'Gas rate' : 'Liquid rate'), open: 'rate' }].concat(g ? [] : [{ label: 'Oil rate', value: v('Oil rate'), open: 'rate' }],
+                    [{ label: 'Flow regime', value: !r ? '—' : r.critical == null ? 'taken as critical' : r.critical ? 'Critical' : 'Sub-critical', st: !r || r.critical ? null : 'warn', open: 'rate', title: r && r.critical == null ? 'No downstream pressure given: not judged' : '', at: '.pgk-say' }, { label: 'Critical up to', value: v('Highest downstream pressure'), open: 'rate', title: 'Highest downstream pressure for critical flow' }]);
+            },
             left: [{ head: 'Bean and pressures', ids: ['ck_fluid', 'ck_size', 'ck_sunit', 'ck_p1', 'ck_p2', 'ck_t'] }, { head: 'Fluid', ids: ['ck_sg', 'ck_glr', 'ck_wc', 'ck_corr'] },
                 { fold: 'Cd, k, Z, impurities, site', key: 'cd', ids: ['ck_cd', 'ck_k', 'ck_z', 'ck_co2', 'ck_h2s', 'ck_n2', 'ck_patm'], mark: ['ck_k', 'ck_z'] },
                 { head: 'Bean-up', tab: 'beanup', ids: ['ck_pws', 'ck_qmg', 'ck_qml', 'ck_n'] }],
@@ -735,6 +776,7 @@
             right: { rate: [{ box: 'Gas Flow', wide: true }, { box: 'Multiphase', wide: true }], beanup: [{ box: 'Bean-up Planning', wide: true }] },
             bar: { take: chokeTake('chokeperf') },
             after: function (F) {
+                _folds(F); _nextSay(F);
                 // while its tab is closed the plot has no size on the screen: the report gets it as it always was (600 x 340)
                 var cv = _byId('ck_chart'); if (cv && _plain && cv.closest('.wts-pane-off')) { cv.width = 600; cv.height = 340; cv.style.width = ''; cv.style.height = ''; try { _plain(cv); } catch (e) { /* cosmetic */ } }
                 // the box "Bean" repeats four inputs: it stays for the report, the screen has them in one line; "Checks" has its lines over the results

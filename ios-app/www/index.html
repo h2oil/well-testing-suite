@@ -7716,7 +7716,7 @@ window.calcChoke = function(){
     <div class="cols-2" style="margin-top:16px">
       <div class="rbox"><div class="rbox-title">Choke Results</div>
         <div class="rrow"><span class="rl">Intermediate Pressure (P2)</span><span class="rv">${fmt(P2,1)} psig${mC(P2,6.89476,0,'kPa(g)')}</span></div>
-        <div class="rrow"><span class="rl">Equivalent Choke Size</span><span class="rv">${fmt(deq64,1)}/64" (${fmt(deq,3)}"${chM?', '+fmt(deq*25.4,2)+' mm':''})</span></div>
+        <div class="rrow"><span class="rl">Equivalent Choke Size, Cd ${+cdRef.toFixed(4)} = mean of both</span><span class="rv">${fmt(deq64,1)}/64" (${fmt(deq,3)}"${chM?', '+fmt(deq*25.4,2)+' mm':''})</span></div>
         <div class="rrow"><span class="rl">&#916;P Choke 1</span><span class="rv">${fmt(dp1,1)} psi${mC(dp1,6.89476,0,'kPa')} (${fmt(dp1/dpT*100,1)}%)</span></div>
         <div class="rrow"><span class="rl">&#916;P Choke 2</span><span class="rv">${fmt(dp2,1)} psi${mC(dp2,6.89476,0,'kPa')} (${fmt(dp2/dpT*100,1)}%)</span></div>
         <div class="rrow"><span class="rl">Choke 1 Critical?</span><span class="rv">${r1<=crit?'YES':'No'} (P2/P1=${fmt(r1,3)})</span></div>
@@ -10771,7 +10771,7 @@ function renderChokeFlow(body){
           <div class="fg">
             <div class="fg-item"><label>Upstream Pressure (psig)</label><input type="number" id="cf_op" value="1500"></div>
             <div class="fg-item"><label>Choke Size (64ths)</label><input type="number" id="cf_ocs" value="32"></div>
-            <div class="fg-item"><label>GOR (SCF/BBL)</label><input type="number" id="cf_gor" value="500"></div>
+            <div class="fg-item"><label>GOR (SCF/BBL)</label><input type="number" id="cf_gor" value="500" data-take="GOR (gas over liquid)"></div>
           </div>
           <div class="btn-row"><button class="btn btn-primary" onclick="calcChokeOil()">Calculate Oil Rate</button></div>
           <div id="cf_ores"></div>
@@ -10806,6 +10806,8 @@ function renderChokeFlow(body){
             after: F => { _cfBean(); _ckNote(F,'Standard volumes'); }
         });
         if(K && K.out) K.out.classList.add('cf-out');
+        // the table takes the height that is left beside the results (the frame's rule for a tall table); under the fields it keeps its 300 px
+        const L=document.querySelector('.cf-list'); if(K && L) { L.classList.add('pgk-scroll'); Object.defineProperty(L,'__tall',{ configurable:true, get(){ const on=!!L.closest('.main:is([data-w=xl],[data-w=l])'); if(!on) L.style.maxHeight=''; return on; } }); }
         const n=$('cf_tbl') && $('cf_tbl').closest('.card').querySelector('.info-bar'), P=window.WTS_perfkit;
         if(K && n && P) { const f=document.createElement('div'); f.innerHTML=P.fold('','About this table'); f.querySelector('.wts-fold-p').appendChild(n.cloneNode(true)); n.replaceWith(f.firstChild); P.folds($('cf_tbl').closest('.card'),'cf_note'); }
     }
@@ -10822,7 +10824,8 @@ function _cfBean() {
     const t=$('cf_tbl'), box=t&&t.closest('.cf-list'), s=parseFloat($('cf_cs').value); if(!t) return;
     const rows=[...t.rows].slice(1), at=rows.map(r=>parseFloat(r.cells[0].textContent)), ok=s>=2&&s<=128, lo=ok?at.filter(x=>x<=s).pop():NaN, hi=ok?at.filter(x=>x>=s)[0]:NaN; let first=null;
     rows.forEach((r,i)=>{ const on=at[i]===lo||at[i]===hi; r.classList.toggle('is-bean',on); if(on){ r.setAttribute('aria-current','true'); if(!first) first=rows[Math.max(0,i-3)]; } else r.removeAttribute('aria-current'); });
-    if(first&&box&&box.clientHeight&&box.__at!==s) { box.__at=s; box.scrollTop=Math.max(0,first.offsetTop-t.rows[0].offsetHeight); }
+    // its height is set after this drawing, so the row is brought into view in the next picture
+    if(first&&box&&box.__at!==s) (window.requestAnimationFrame||(f=>f()))(()=>{ if(!box.clientHeight) return; box.__at=s; box.scrollTop=Math.max(0,first.offsetTop-t.rows[0].offsetHeight); });
 }
 const CF_IDS=['cf_cs','cf_whp','cf_wht','cf_sg','cf_op','cf_ocs','cf_gor','cf_p2','cf_cd','cf_patm'];
 window.calcChokeGas=function(){
@@ -12136,8 +12139,8 @@ function renderChokeCnv(body){
     body.innerHTML=`<div class="cols-2"><div>
       <div class="card"><div class="card-title">Enter Any One Value</div><div class="fg">
         <div class="fg-item"><label>Size (64ths)</label><input type="number" id="cc_64" step="0.01" oninput="calcChokeCnv('64')"></div>
-        <div class="fg-item"><label>Decimal Inches</label><input type="number" id="cc_in" step="0.0001" oninput="calcChokeCnv('in')"></div>
-        <div class="fg-item"><label>Millimeters</label><input type="number" id="cc_mm" step="0.01" oninput="calcChokeCnv('mm')"></div>
+        <div class="fg-item"><label>Decimal Inches</label><input type="number" id="cc_in" step="0.0001" data-wts-entry="lengthSmall|in" oninput="calcChokeCnv('in')"></div>
+        <div class="fg-item"><label>Millimeters</label><input type="number" id="cc_mm" step="0.01" data-wts-entry="lengthSmall|mm" oninput="calcChokeCnv('mm')"></div>
       </div></div></div>
       <div><div class="card"><div class="card-title">Common Sizes</div>
         <table class="dtable" id="cc_tbl"><tr><th>64ths</th><th>Inches</th><th>mm</th></tr>
@@ -12146,7 +12149,7 @@ function renderChokeCnv(body){
       </div></div></div>`;
     // 6.6: the three linked fields left, the sizes right; a press on a size puts it into the fields
     if(!window.WTS_pageKit) return;
-    const K=window.WTS_pageKit.mount('chokecnv', body, { left:[{ head:'Enter any one value', ids:['cc_64','cc_in','cc_mm'] }], rules:{ cc_64:['Size',0,Infinity,'/64 in',{blank:true}], cc_in:['Size',0,Infinity,'in',{blank:true}], cc_mm:['Size',0,Infinity,'mm',{blank:true}] } });
+    const K=window.WTS_pageKit.mount('chokecnv', body, { left:[{ head:'Enter any one value', ids:['cc_64','cc_in','cc_mm'] }], rules:{ cc_64:['Size in 64ths',0,Infinity,'',{blank:true}], cc_in:['Size',0,Infinity,'in',{blank:true}], cc_mm:['Size',0,Infinity,'mm',{blank:true}] } });
     if(!K) return; if(K.root) K.root.classList.add('cc-page'); if(K.out) K.out.classList.add('cc-out'); if(window.WTS_chokeCss) window.WTS_chokeCss();
     const t=$('cc_tbl'), rows=[...t.rows].slice(1), ids=['cc_64','cc_in','cc_mm'], hint=document.createElement('div');
     hint.className='pgk-hint rp-skip'; hint.textContent='Press a size to put it into the fields.'; t.closest('.pgk-scroll,.card').insertBefore(hint, t.parentNode===t.closest('.card')?t:t.closest('.card').children[1]);
@@ -59673,6 +59676,13 @@ _registerPanel(6, {
         if (_metric()) { var f = G.WTS_units.format(v, cat); return _fmt(f.value, dpMet == null ? dp : dpMet) + ' ' + f.label; }
         return _fmt(v, dp) + ' ' + impLabel;
     }
+    // A limit in the unit on the screen that holds when it is typed back into the field: at most (up = false) is rounded down, at least (up = true) is
+    // rounded up. beyond: the exact value itself does not pass yet (t_fill has to be longer than the response time, not equal to it).
+    function _lim(v, cat, dp, impLabel, up, beyond) {
+        var m = _metric(), x = m ? G.WTS_units.convertCategory(v, cat, 'imperial', 'metric') : v, k = Math.pow(10, dp), e = 1e-7 * Math.max(1, Math.abs(x)) * (beyond ? -1 : 0.01);
+        var n = (up ? Math.ceil(x * k - e * k) : Math.floor(x * k + e * k)) / k;
+        return { n: n + 0, text: _fmt(n + 0, dp) + ' ' + (m ? G.WTS_units.format(0, cat).label : impLabel) };
+    }
     function _uInt(v, cat, impLabel) {
         if (!_isNum(v)) return '—';
         if (_metric()) { var f = G.WTS_units.format(v, cat); return _fmtInt(f.value) + ' ' + f.label; }
@@ -59910,6 +59920,17 @@ _registerPanel(6, {
         }
 
         // Build rationale narrative.
+        // The highest Hi-Pilot whose fill time is still longer than the response time (V_std·(m(RV) − m(HP))/P_std = q·t_resp), and the
+        // lowest RV that does it at this Hi-Pilot. 6.6: they are said rounded to the safe side, in the unit on the screen (_lim).
+        var dM = (qScfS * tResp * P_STD) / V_std;
+        var HPstar = zm.m(RD + P_ATM) - dM > 0 ? zm.inv(zm.m(RD + P_ATM) - dM) - P_ATM : -P_ATM;
+        var RDstar = zm.inv(zm.m(HP + P_ATM) + dM) - P_ATM;
+        var hasMawp = _isNum(MAWP) && MAWP > 0;
+        result.hiPilotMaxPass_psig = HPstar;
+        var hpLim = _lim(HPstar, 'pressureG', 0, 'psig', false, true), hpMawp = hasMawp ? _lim(0.9 * MAWP, 'pressureG', 0, 'psig', false) : null;
+        if (hpMawp && hpMawp.n < hpLim.n) hpLim = hpMawp;
+        // the setting to go to: '' when even a pilot at 0 psig trips too late
+        result.hiPilotAdvice = hpLim.n >= 0 ? hpLim.text : '';
         var rationale = '';
         if (pass) {
             rationale = 'PASS — at the chosen Hi-Pilot of ' + _u(HP, 'pressureG', 0, 'psig') + ', '
@@ -59924,31 +59945,29 @@ _registerPanel(6, {
             //   V·(RD+14.7)/14.7 − V·(HPstar+14.7)/14.7 == qScfS · tResp
             //   HPstar = RD − qScfS·tResp·14.7 / V
             // (real gas: the same balance on P/Z, inverted for P)
-            var dM = (qScfS * tResp * P_STD) / V_std;
-            var HPstar = zm.inv(zm.m(RD + P_ATM) - dM) - P_ATM;
-            // Also solve for RD* such that t_fill at the existing HP gives tResp:
-            var RDstar = zm.inv(zm.m(HP + P_ATM) + dM) - P_ATM;
+            // Also solve for RD* such that t_fill at the existing HP gives tResp (both above).
 
             // v3.1: relief set pressure per ASME VIII-1 UG-134(a) / API 520 Part I §5 — a single
             // relief device is set at or below MAWP; 110 % of MAWP is the allowable
             // ACCUMULATION while relieving, not a set pressure (only a supplemental device of a
             // multiple-device installation may be set up to 105 % of MAWP). The old text
             // suggested raising the RV up to MAWP + 10 %, which is non-conservative.
-            var hasMawp = _isNum(MAWP) && MAWP > 0;
             var rd_relief = (hasMawp && RD < MAWP - 0.5) ? (' Note also that the RV setting (' + _u(RD, 'pressureG', 0, 'psig')
                 + ') is below the section MAWP (' + _u(MAWP, 'pressureG', 0, 'psig')
                 + '); raising a single RV up to MAWP is permissible (ASME VIII-1 UG-134).') : '';
-            var rdRaise = (!hasMawp || RDstar <= MAWP + 0.5)
-                ? ', OR raise the RV to ≥ ' + _u(RDstar, 'pressureG', 0, 'psig') + (hasMawp ? ' (at or below MAWP)' : ' (only if MAWP allows)')
-                : ' (raising the RV to ' + _u(RDstar, 'pressureG', 0, 'psig') + ' would put its set pressure above MAWP — not permitted for a single relief device)';
+            var rdUp = _lim(RDstar, 'pressureG', 0, 'psig', true, true), rdOk = !hasMawp || rdUp.n <= _lim(MAWP, 'pressureG', 6, 'psig', false).n;
+            var rdRaise = rdOk
+                ? ', OR raise the RV to ≥ ' + rdUp.text + (hasMawp ? ' (at or below MAWP)' : ' (only if MAWP allows)')
+                : ' (raising the RV to ' + rdUp.text + ' would put its set pressure above MAWP — not permitted for a single relief device)';
 
             rationale = 'FAIL — at the chosen Hi-Pilot of ' + _u(HP, 'pressureG', 0, 'psig') + ', '
                 + 'the section reaches the RV in only ' + tFill.toFixed(2)
                 + ' s, which is shorter than the ' + tResp.toFixed(1) + ' s ESD response: about '
                 + _uInt(Vrel, 'gasVolumeStd', 'scf') + ' vents through the RV before the ESD closes. '
-                + 'To pass: drop the Hi-Pilot to ≤ ' + _u(Math.max(0, HPstar), 'pressureG', 0, 'psig')
-                + rdRaise + ', '
-                + 'OR reduce the ESD response time below ' + tFill.toFixed(2) + ' s.'
+                + (result.hiPilotAdvice ? 'To pass: drop the Hi-Pilot to ≤ ' + result.hiPilotAdvice + rdRaise + ', '
+                    : 'No Hi-Pilot setting is low enough here: even ' + _u(0, 'pressureG', 0, 'psig') + ' trips too late' + (rdOk ? '' : rdRaise) + '. To pass: '
+                        + (rdOk ? 'raise the RV to ≥ ' + rdUp.text + (hasMawp ? ' (at or below MAWP)' : ' (only if MAWP allows)') + ', OR ' : ''))
+                + (result.hiPilotAdvice ? 'OR ' : '') + 'reduce the ESD response time below ' + (Math.floor(tFill * (tFill < 0.1 ? 1e4 : 100) + 1e-9) / (tFill < 0.1 ? 1e4 : 100)).toFixed(tFill < 0.1 ? 4 : 2) + ' s.'
                 + rd_relief;
         }
         result.rationale = rationale;
@@ -59956,7 +59975,7 @@ _registerPanel(6, {
         // Engineering notes.
         if (_isNum(MAWP) && MAWP > 0 && RD > MAWP * 1.05 + 0.5) {
             result.notes.push('Caution — RV set pressure (' + _u(RD, 'pressureG', 0, 'psig')
-                + ') is above 105 % of MAWP (' + _u(MAWP * 1.05, 'pressureG', 0, 'psig')
+                + ') is above 105 % of MAWP (' + _lim(MAWP * 1.05, 'pressureG', 0, 'psig', false).text
                 + '), the highest set pressure ASME VIII-1 UG-134 allows even for a supplemental device. '
                 + 'Set a single RV at or below MAWP (110 % of MAWP is the allowable accumulation while relieving, not a set pressure).');
         } else if (_isNum(MAWP) && MAWP > 0 && RD > MAWP + 0.5) {
@@ -59970,11 +59989,11 @@ _registerPanel(6, {
         result.hiPilotMax_psig = (_isNum(MAWP) && MAWP > 0) ? 0.9 * MAWP : null;
         if (_isNum(HP) && _isNum(MAWP) && MAWP > 0 && HP > MAWP) {
             result.notes.push('Caution — Hi-Pilot setting is ABOVE MAWP. Set the Hi-Pilot at least 10 % below MAWP (≤ '
-                + _u(0.9 * MAWP, 'pressureG', 0, 'psig') + ') or re-rate the section.');
+                + _lim(0.9 * MAWP, 'pressureG', 0, 'psig', false).text + ') or re-rate the section.');
         } else if (_isNum(HP) && _isNum(MAWP) && MAWP > 0 && HP > 0.9 * MAWP + 0.5) {
             result.notes.push('Caution — Hi-Pilot (' + _u(HP, 'pressureG', 0, 'psig') + ') is less than 10 % below MAWP ('
                 + _u(MAWP, 'pressureG', 0, 'psig') + '). Set it at or below 90 % of MAWP (≤ '
-                + _u(0.9 * MAWP, 'pressureG', 0, 'psig') + ').');
+                + _lim(0.9 * MAWP, 'pressureG', 0, 'psig', false).text + ').');
         }
         if (Math.abs(RD - HP) < 5) {
             result.notes.push('Hi-Pilot is within ' + _u(5, 'pressure', 0, 'psi') + ' of the RV setting; small instrument '
@@ -60319,12 +60338,14 @@ _registerPanel(6, {
         svgBox.classList.add('wts-pane-off'); svgBox.setAttribute('inert', ''); svgBox.setAttribute('aria-hidden', 'true');
         var d = document.createElement('div'); d.className = 'fs-host rp-skip'; d.setAttribute('data-rp-nosnap', ''); svgBox.parentNode.insertBefore(d, svgBox.nextSibling); return d;
     }
-    if (_hasWin) G.WTS_flowLine = { html: _flow, host: _flowHost };
+    // do a location of this page and one of ESD Lo-Pilot mean the same trapped section? (own locations: only the user knows, so the value is offered)
+    function _sameSection(hi, lo) { return hi === 'custom' || lo === 'custom' ? true : hi === 'choke_us' ? lo === 'downstreamSSV' || lo === 'upstreamChoke' : hi === 'choke_ds' && lo === 'upstreamHeaterChoke'; }
+    if (_hasWin) G.WTS_flowLine = { html: _flow, host: _flowHost, sameSection: _sameSection };
     var _strip = null, _from = null;
     function _drawStrip(key, hp, rd, pass) {
         if (!_strip) return; var at = key === 'heater_tubes' ? 'heater_shell' : key, P = function (v) { return _u(v, 'pressureG', 0, 'psig'); };
         _strip.innerHTML = _flow([['wellhead', 'Wellhead'], ['choke_us', 'ESD/SSV'], ['sand_filter', 'Sand filter'], ['choke_ds', 'Choke'], ['heater_shell', 'Heater'], ['separator_inlet', 'Separator'], ['flare', 'Flare']].map(function (x) {
-            var on = x[0] === at, it = { name: x[1], sub: _stageSubLabel(x[0]).replace(' sep.', ''), on: on }; if (on && _isNum(hp)) { it.top = ['Hi-pilot ' + P(hp)].concat(_isNum(rd) ? ['RV ' + P(rd)] : []); it.topSt = pass === true ? 'ok' : pass === false ? 'bad' : ''; } return it; }));
+            var on = x[0] === at, it = { name: x[1], sub: _stageSubLabel(x[0]).replace(' sep.', '').replace(' + ', '/'), on: on }; if (on && _isNum(hp)) { it.top = ['Hi-pilot ' + P(hp)].concat(_isNum(rd) ? ['RV ' + P(rd)] : []); it.topSt = pass === true ? 'ok' : pass === false ? 'bad' : ''; } return it; }));
     }
     // whose numbers these are, as long as nobody typed one: the verdict of a preset is not that of the own well
     function _sayFrom(i) {
@@ -60354,7 +60375,12 @@ _registerPanel(6, {
     function _mountKit(root) {
         var P = G.WTS_pageKit; _strip = _from = null; if (!P || !root || !root.querySelectorAll) return false; _way = null;
         root.removeAttribute('style'); _css(); _strip = _flowHost(document.getElementById('wts_esdhi_svg')); _from = document.createElement('div'); _from.className = 'fs-from rp-skip'; _from.setAttribute('data-rp-nosnap', '');
-        _res = null; var st = function () { return _res && !_res.error ? _res : null; };
+        _res = null; var st = function () { return _res && !_res.error ? _res : null; }, _why = function () { return [].slice.call(document.querySelectorAll('#wts_esdhi_results strong')).filter(function (x) { return x.textContent === 'Rationale'; }).map(function (x) { return x.parentNode; })[0]; };
+        var _noMawp = function () { var v; G.WTS_units && G.WTS_units.runCanonical ? G.WTS_units.runCanonical(function () { v = _readNum('wts_esdhi_mawp'); }) : (v = _readNum('wts_esdhi_mawp')); return !(v > 0); };
+        // the temperature of the gas in the chosen section, out of the steady results of the simulator (6.6): never that of the wellhead behind the choke
+        // The row of the box names the place the value is from (data-take)
+        var at = function () { var l = document.getElementById('wts_esdhi_loc'); return l ? l.value : ''; }, tOf = function (place, v) { document.getElementById('wts_esdhi_temp').setAttribute('data-take', 'Section gas temperature' + (place ? ' (' + place + ')' : '')); return v; };
+        var simT = function (g) { var k = at(), L = G.WTS_lastCalc, h = L && L.heater; return k === 'choke_ds' ? tOf('behind the choke', g.t2) : /^heater_/.test(k) ? tOf('heater outlet', h && _isNum(+h.Tout) ? +h.Tout : null) : k === 'separator_inlet' ? tOf('at the separator', g.tarr) : tOf('wellhead', g.wht); };
         var F = P.mount('esdhi', root, {
             live: [['calcESDHiPilot', 'wts_esdhi_results']], columns: false,
             left: [{ ids: ['wts_esdhi_loc'] }, { head: 'Section and gas', ids: ['wts_esdhi_volume', 'wts_esdhi_temp', 'wts_esdhi_q', 'wts_esdhi_sg'] },
@@ -60364,13 +60390,17 @@ _registerPanel(6, {
                 wts_esdhi_hp: ['Hi-pilot setting', 0, Infinity], wts_esdhi_rd: ['RV setting', 0, Infinity], wts_esdhi_mawp: ['Section MAWP', 0, Infinity, '', { blank: true }], wts_esdhi_tresp: ['ESD response time', 0, Infinity, 's', { above: true }] },
             fold: [['Method and limits', '.info-bar']],
             answers: function () {
-                var r = st(); if (!r) return [{ label: 'Hi-pilot', value: '—' }, { label: 'Time to reach RV', value: '—' }, { label: 'Margin', value: '—' }, { label: 'Gas through the RV', value: '—' }];
-                var s = r.pass ? 'ok' : 'bad'; return [{ label: 'Hi-pilot', value: r.pass ? 'PASS' : 'FAIL', st: r.pass && r.notes.some(function (x) { return /^(Caution|⚠)/.test(x); }) ? 'warn' : s }, { label: 'Time to reach RV', value: _fmt(r.timeToReachRV_s, 2) + ' s', st: s }, { label: 'Margin', value: _fmt(r.marginSeconds, 2) + ' s', st: s },
+                var r = st(); if (!r) return [{ label: 'Hi-pilot', value: '—' }, { label: 'Highest setting', value: '—' }, { label: 'Time to reach RV', value: '—' }, { label: 'Margin', value: '—' }, { label: 'Gas through the RV', value: '—' }];
+                // a pass is green only when nothing is left to look at: every note except the plain information on Z, and settings nobody compared with a MAWP
+                var s = r.pass ? 'ok' : 'bad', look = _noMawp() || r.notes.some(function (x) { return !/^Real-gas Z governs/.test(x); });
+                return [{ label: 'Hi-pilot', value: r.pass ? 'PASS' : 'FAIL', st: r.pass && look ? 'warn' : s, title: r.pass && look ? 'It passes, with something to look at: see the notes' : '', at: '#wts_esdhi_results>:first-child' },
+                    { label: 'Highest setting', value: r.hiPilotAdvice || 'none passes', st: r.hiPilotAdvice ? null : 'bad', title: 'The highest hi-pilot that still passes with these values' + (_noMawp() ? '; no MAWP given' : ', and at most 90 % of the MAWP'), at: _why }, { label: 'Time to reach RV', value: _fmt(r.timeToReachRV_s, 2) + ' s', st: s }, { label: 'Margin', value: _fmt(r.marginSeconds, 2) + ' s', st: s },
                     { label: 'Gas through the RV', value: _uInt(r.gasReleasedToAtmosphere_scf, 'gasVolumeStd', 'scf'), st: r.gasReleasedToAtmosphere_scf > 0 ? 'bad' : null }]; },
+            checks: function () { return st() && _noMawp() ? [{ st: 'warn', text: 'MAWP not given: the settings are not checked against it.' }] : []; },
             bar: {
-                take: { sim: { wts_esdhi_q: 'gas', wts_esdhi_temp: 'wht', wts_esdhi_sg: 'sg' }, sheet: { wts_esdhi_q: 'gas' },
-                    flowline: { label: 'Flowline Pressure Drop', hint: 'gas rate, gravity, temperature', why: 'Nothing was entered there yet', get: function () { var f = P.saved('flowline'); return f.fl_qg == null ? null : f; }, map: { wts_esdhi_q: 'fl_qg', wts_esdhi_sg: 'fl_sgg', wts_esdhi_temp: 'fl_t0' } },
-                    esdlo: { label: 'ESD Lo-Pilot', hint: 'gas gravity and temperature', why: 'Nothing was entered there yet', get: function () { var f = P.saved('esdlo'); return f.wts_esdlo_sg == null ? null : f; }, map: { wts_esdhi_sg: 'wts_esdlo_sg', wts_esdhi_temp: 'wts_esdlo_temp' } } },
+                take: { sim: { wts_esdhi_q: 'gas', wts_esdhi_temp: simT, wts_esdhi_sg: 'sg' }, sheet: { wts_esdhi_q: 'gas' },
+                    flowline: { label: 'Flowline Pressure Drop', hint: 'gas rate, gravity, temperature', why: 'Nothing was entered there yet', get: function () { var f = P.saved('flowline'); return f.fl_qg == null ? null : f; }, map: { wts_esdhi_q: 'fl_qg', wts_esdhi_sg: 'fl_sgg', wts_esdhi_temp: function (f) { return at() === 'choke_ds' || at() === 'custom' ? tOf('behind the choke', f.fl_t0) : tOf('', null); } } },      // that page has the temperature behind the choke
+                    esdlo: { label: 'ESD Lo-Pilot', hint: 'gas gravity and temperature', why: 'Nothing was entered there yet', get: function () { var f = P.saved('esdlo'); return f.wts_esdlo_sg == null ? null : f; }, map: { wts_esdhi_sg: 'wts_esdlo_sg', wts_esdhi_temp: function (f) { return tOf('section of the lo-pilot', _sameSection(at(), f.wts_esdlo_location) ? f.wts_esdlo_temp : null); } } } },
                 tools: [{ id: 'wts_esdhi_preset', label: 'Reset to preset', title: 'Puts the values of the chosen location back into volume, temperature and pressures', run: function () { document.getElementById('wts_esdhi_reset').click(); } }]
             },
             // the table "Inputs" repeats the eight fields beside it: closed, in the report
@@ -60698,6 +60728,16 @@ _registerPanel(6, {
         if (_metric()) { var f = G.WTS_units.format(v, cat); return _fmt(f.value, dpMet == null ? dp : dpMet) + ' ' + f.label; }
         return _fmt(v, dp) + ' ' + impLabel;
     }
+    // a limit rounded to the safe side in the unit on the screen, so that the number shown holds when it is typed (up = false: at most, true: at least)
+    function _lim(v, cat, dp, impLabel, up) {
+        var m = _metric(), x = m ? G.WTS_units.convertCategory(v, cat, 'imperial', 'metric') : v, k = Math.pow(10, dp), e = 1e-10 * Math.max(1, Math.abs(x));
+        return _fmt((up ? Math.ceil(x * k - e * k) : Math.floor(x * k + e * k)) / k + 0, dp) + ' ' + (m ? G.WTS_units.format(0, cat).label : impLabel);
+    }
+    // the recommended set point, one number for the tile, the results and the report: whole units, with decimals only where the window is that narrow
+    function _rec(r) {
+        for (var dp = 0; dp < 3; dp++) { var t = _lim(r.psl_target_psig, 'pressureG', dp, 'psig', false), n = parseFloat(t), lo = _metric() ? G.WTS_units.convertCategory(r.leakDrawdownPressure_psig, 'pressureG', 'imperial', 'metric') : r.leakDrawdownPressure_psig; if (n >= lo || !(r.leakDrawdownPressure_psig < r.psl_target_psig)) break; }
+        return t;
+    }
     function _ulab(cat, impLabel) { return _metric() ? G.WTS_units.format(0, cat).label : impLabel; }
     // Standard pressure of the scf: the standard-conditions setting when one
     // is chosen (the leak rate is entered on that basis), else 14.7 psia.
@@ -60889,7 +60929,7 @@ _registerPanel(6, {
         if (!nuisanceOk) {
             rationale = 'The PSL set point (' + _u(psl, 'pressureG', 1, 'psig') + ') is inside the ' + _u(margin, 'pressure', 1, 'psi') +
                 ' false-trip margin below the flowing pressure (' + _u(Pflow, 'pressureG', 0, 'psig') + '): normal pressure swings would trip the ESD. ' +
-                'Set it at or below ' + _u(psl_rec, 'pressureG', 1, 'psig') + '.';
+                (psl_rec > 0 ? 'Set it at or below ' + _lim(psl_rec, 'pressureG', 1, 'psig', false) + '.' : 'The margin is larger than the flowing pressure, so no set point fits: enter a smaller one.');
         } else if (!aboveAtm) {
             rationale = 'A PSL at or below 0 ' + _ulab('pressureG', 'psig') + ' can never trip: a leak to atmosphere cannot take the section below atmospheric pressure.';
         } else if (!inTime) {
@@ -60903,7 +60943,7 @@ _registerPanel(6, {
                     ? ' and empties the ' + _u(V, 'volumeFt3', 2, 'ft³', 3) + ' section to atmospheric pressure in ' + _fmt(tAtm_s, 2) + ' s. A PSL at '
                     : ' in ' + _fmt(tresp, 1) + ' s and depressures the ' + _u(V, 'volumeFt3', 2, 'ft³', 3) + ' section by ' + _u(dP_psi, 'pressure', 1, 'psi') +
                       ' (to ' + _u(Pafter_psig, 'pressureG', 1, 'psig') + '). A PSL at ')
-                + _u(psl, 'pressureG', 1, 'psig') + ' trips after ' + _fmt(t_trip_s, 2) +
+                + (pslIn != null ? _u(psl, 'pressureG', 1, 'psig') : _lim(psl, 'pressureG', 1, 'psig', false)) + ' trips after ' + _fmt(t_trip_s, 2) +
                 ' s, within the required ' + _fmt(tresp, 1) + ' s, and sits ' + _u(Pflow - psl, 'pressure', 1, 'psi') + ' below the flowing pressure.';
         }
 
@@ -61202,7 +61242,7 @@ _registerPanel(6, {
         var resetBtn = document.getElementById('wts_esdlo_reset_btn');
         if (resetBtn) resetBtn.addEventListener('click', function () {
             var K = G.WTS_perfkit, ui = G.WTS_ui, was = K && ui ? K.vals(ALL_IDS) : null;
-            if (locSel) locSel.value = 'upstreamHeaterChoke';
+            var loc = _keepLoc && locSel ? locSel.value : 'upstreamHeaterChoke'; if (locSel) locSel.value = loc;      // 6.6: the button in the bar keeps the location, as on ESD Hi-Pilot
             var ql = document.getElementById('wts_esdlo_qleak');
             var tr = document.getElementById('wts_esdlo_tresp');
             var mg = document.getElementById('wts_esdlo_margin');
@@ -61215,10 +61255,10 @@ _registerPanel(6, {
             if (ps) ps.value = '';
             var sgEl = document.getElementById('wts_esdlo_sg');
             if (sgEl) sgEl.value = 0.78;
-            _applyLocationDefaults(); _loc = 'upstreamHeaterChoke';
+            _applyLocationDefaults(); _loc = loc; if (loc === 'custom') [['volume', 'volume'], ['pflow', 'pflow'], ['whsip', 'whsip']].forEach(function (x) { var e = document.getElementById('wts_esdlo_' + x[0]); if (e) e.value = DEFAULTS.custom[x[1]]; });
             _runCalc();
             if (!was) return; var now = K.vals(ALL_IDS), same = ALL_IDS.every(function (id) { return now[id] === was[id]; });
-            ui.done(same ? 'The fields hold the default values' : 'The default values are in the fields', same ? {} : { undo: function () { K.put(was); _loc = was.wts_esdlo_location; _drawLoc(); } });
+            ui.done(same ? 'The fields hold the values of the preset' : 'Preset ' + (DEFAULTS[loc] || {}).label.replace(/\.+$/, '') + ' is in the fields', same ? {} : { undo: function () { K.put(was); _loc = was.wts_esdlo_location; _drawLoc(); } });
         });
 
         var calcBtn = document.getElementById('wts_esdlo_calc_btn');
@@ -61245,7 +61285,7 @@ _registerPanel(6, {
     var _way = null;                                   // {was: the own values, now: those of the location over them}
     var LOC_IDS = ['wts_esdlo_location', 'wts_esdlo_volume', 'wts_esdlo_pflow', 'wts_esdlo_whsip'];
     var ALL_IDS = LOC_IDS.concat(['wts_esdlo_qleak', 'wts_esdlo_temp', 'wts_esdlo_sg', 'wts_esdlo_tresp', 'wts_esdlo_margin', 'wts_esdlo_psl']);
-    var _strip = null, _from = null;
+    var _strip = null, _from = null, _keepLoc = false;
     function _drawLoc() { var sel = document.getElementById('wts_esdlo_location'), sch = document.getElementById('wts_esdlo_schematic'); if (sel && sch) { sch.innerHTML = _schematicSVG(sel.value); _drawStrip(sel.value); } }
     // the line of equipment with the three taps of a lo-pilot (23-esd-hipilot.js); the drawing itself stays for the report
     function _drawStrip(key) {
@@ -61256,7 +61296,7 @@ _registerPanel(6, {
     // whose numbers these are, as long as nobody typed one
     function _sayFrom(i) {
         if (!_from) return; var l = document.getElementById('wts_esdlo_location'), d = l && l.value !== 'custom' && DEFAULTS[l.value], near = function (a, b) { return Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b)); };
-        _from.textContent = d && near(i.sectionVolume_ft3, d.volume) && near(i.sectionFlowingPressure_psig, d.pflow) && near(i.detectableLeakRate_MMscfd, 25) && near(i.esdResponseTime_s, 5) && near(i.gasSG, 0.78) ? 'Values this page starts with for the location, not those of your well. Type your own.' : '';
+        _from.textContent = d && near(i.sectionVolume_ft3, d.volume) && near(i.sectionFlowingPressure_psig, d.pflow) && near(i.detectableLeakRate_MMscfd, 25) && near(i.esdResponseTime_s, 5) && near(i.gasSG, 0.78) && near(i.safetyMargin_psig, 5) && near(i.sectionTemp_F, 60) && near(i.whsip_psig, d.whsip) && i.pslSetpoint_psig === '' ? 'Values this page starts with for the location, not those of your well. Type your own.' : '';
     }
     var CSS = '.main:is([data-w=xl],[data-w=l]) #wts_esdlo_root .wts-out{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:0 8px;align-items:start}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_results{display:contents}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_root .wts-out>*,.main:is([data-w=xl],[data-w=l]) #wts_esdlo_results>*{grid-column:1/-1;margin-bottom:8px;order:5}' +
         '.main:is([data-w=xl],[data-w=l]) #wts_esdlo_root .wts-out>.lo-status{grid-area:1/1/2/2}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_results>.rbox{grid-area:2/1/3/2}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_results>.pgk-scroll{grid-area:1/2/4/3}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_results>.val-error{grid-area:1/2/2/3}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_root .wts-out>.lo-draw{order:4}' +
@@ -61269,6 +61309,9 @@ _registerPanel(6, {
         var rc = document.getElementById('wts_esdlo_resultcard'), st = document.getElementById('wts_esdlo_status').closest('.card'), dr = document.getElementById('wts_esdlo_schematic').closest('.card'); rc.style.display = ''; st.classList.add('lo-status'); dr.classList.add('lo-draw'); [st, dr].forEach(function (c) { c.querySelector('.card-title').classList.add('wts-vh'); });
         var sec = document.getElementById('wts_esdlo_tresp').closest('.fg-item'); _strip = G.WTS_flowLine ? G.WTS_flowLine.host(document.getElementById('wts_esdlo_schematic')) : null; _from = document.createElement('div'); _from.className = 'fs-from rp-skip'; _from.setAttribute('data-rp-nosnap', '');
         _res = null; var last = function () { return _res && !_res.error ? _res : null; };
+        var at = function () { var l = document.getElementById('wts_esdlo_location'); return l ? l.value : ''; }, name = function (id, w, place, v) { document.getElementById('wts_esdlo_' + id).setAttribute('data-take', w + ' (' + place + ')'); return v; };
+        var pOf = function (g) { return at() === 'upstreamHeaterChoke' ? name('pflow', 'Section flowing pressure', 'behind the choke', g.p2) : name('pflow', 'Section flowing pressure', 'wellhead', g.whp); }, tOf = function (g) { return at() === 'upstreamHeaterChoke' ? name('temp', 'Section gas temperature', 'behind the choke', g.t2) : name('temp', 'Section gas temperature', 'wellhead', g.wht); };
+        var same = function (f) { var L = G.WTS_flowLine; return !!L && L.sameSection(f.wts_esdhi_loc, at()); };      // the volume of another section is no volume of this one
         var F = P.mount('esdlo', root, {
             live: [['calcESDLoPilot', 'wts_esdlo_results']], columns: false,
             left: [{ ids: ['wts_esdlo_location'] }, { head: 'Trapped section', ids: ['wts_esdlo_volume', 'wts_esdlo_pflow', 'wts_esdlo_whsip', 'wts_esdlo_temp', 'wts_esdlo_sg'] }, { head: 'Leak and pilot', ids: ['wts_esdlo_qleak', 'wts_esdlo_tresp', 'wts_esdlo_margin', 'wts_esdlo_psl'], el: '.info-bar' }],
@@ -61278,13 +61321,17 @@ _registerPanel(6, {
             answers: function () {
                 var r = last(); if (!r) return [{ label: 'Lo-pilot', value: '—' }, { label: 'Recommended PSL', value: '—' }, { label: 'Trips after', value: '—' }, { label: 'Pressure drop', value: '—' }];
                 var s = !r.pass ? 'bad' : r.lowSensitivity || (r.warnings || []).length ? 'warn' : 'ok';
-                return [{ label: 'Lo-pilot', value: r.pass ? 'PASS' : 'FAIL', st: s }, { label: 'Recommended PSL', value: _u(r.psl_target_psig, 'pressureG', 0, 'psig') }, { label: 'Trips after', value: isFinite(r.timeToTrip_s) ? _fmt(r.timeToTrip_s, 2) + ' s' : 'never', st: r.inTime ? null : 'bad' }, { label: 'Pressure drop', value: _u(r.pressureDrop_psi, 'pressure', 1, 'psi') }]; },
-            // three rows only repeat an input: out of sight, in the report
-            after: function (F) { [].forEach.call(F.res[0].querySelectorAll('table tr'), function (t) { if (/^(Section gas temperature|False-trip margin|WHSIP)/.test(t.textContent.trim())) [].forEach.call(t.cells, function (c) { c.classList.add('pgk-x'); }); }); },
+                var none = !(r.psl_target_psig > 0), never = !r.aboveAtm || !isFinite(r.timeToTrip_s);
+                return [{ label: 'Lo-pilot', value: r.pass ? 'PASS' : 'FAIL', st: s, at: '#wts_esdlo_status' }, { label: 'Recommended PSL', value: none ? '—' : _rec(r), st: none ? 'bad' : null, title: none ? 'None: the false-trip margin is larger than the flowing pressure' : 'Flowing pressure less the false-trip margin', at: '#wts_esdlo_results .rbox' },
+                    { label: 'Trips after', value: never ? 'never' : _fmt(r.timeToTrip_s, 2) + ' s', st: never || !r.inTime ? 'bad' : null, title: r.aboveAtm ? '' : 'A leak cannot take the section below atmospheric pressure', at: '#wts_esdlo_status' }, { label: 'Pressure drop', value: _u(r.pressureDrop_psi, 'pressure', 1, 'psi') }]; },
+            // three rows only repeat an input: out of sight, in the report. So does a time to a set point that is never reached
+            after: function (F) { [].forEach.call(F.res[0].querySelectorAll('table tr'), function (t) { if (/^(Section gas temperature|False-trip margin|WHSIP)/.test(t.textContent.trim()) || (_res && !_res.error && !_res.aboveAtm && /^Time to reach PSL/.test(t.textContent.trim()))) [].forEach.call(t.cells, function (c) { c.classList.add('pgk-x'); }); }); },
             bar: {
-                take: { sim: { wts_esdlo_pflow: 'whp', wts_esdlo_temp: 'wht', wts_esdlo_sg: 'sg' }, sheet: { wts_esdlo_pflow: 'whp', wts_esdlo_temp: 'wht' },
-                    esdhi: { label: 'ESD Hi-Pilot', hint: 'volume, gas gravity, temperature', why: 'Nothing was entered there yet', get: function () { var f = P.saved('esdhi'); return f.wts_esdhi_sg == null ? null : f; }, map: { wts_esdlo_volume: 'wts_esdhi_volume', wts_esdlo_sg: 'wts_esdhi_sg', wts_esdlo_temp: 'wts_esdhi_temp' } } },
-                tools: [{ id: 'wts_esdlo_preset', label: 'Reset defaults', title: 'Puts the values this page started with back into all fields', run: function () { document.getElementById('wts_esdlo_reset_btn').click(); } }]
+                // pressure and temperature belong to the tap: wellhead for PSL A and B, behind the production choke for PSL C. The row names the place (data-take)
+                take: { sim: { wts_esdlo_pflow: pOf, wts_esdlo_temp: tOf, wts_esdlo_sg: 'sg' }, sheet: { wts_esdlo_pflow: pOf, wts_esdlo_temp: tOf },
+                    esdhi: { label: 'ESD Hi-Pilot', hint: 'volume, gas gravity, temperature', why: 'Nothing was entered there yet', get: function () { var f = P.saved('esdhi'); return f.wts_esdhi_sg == null ? null : f; },
+                        map: { wts_esdlo_volume: function (f) { return same(f) ? f.wts_esdhi_volume : null; }, wts_esdlo_sg: 'wts_esdhi_sg', wts_esdlo_temp: function (f) { return name('temp', 'Section gas temperature', 'section of the hi-pilot', same(f) ? f.wts_esdhi_temp : null); } } } },
+                tools: [{ id: 'wts_esdlo_preset', label: 'Reset to preset', title: 'Puts the values of the chosen location and the usual leak, time and margin back into the fields', run: function () { _keepLoc = true; try { document.getElementById('wts_esdlo_reset_btn').click(); } finally { _keepLoc = false; } } }]
             }
         });
         if (F) { var s0 = document.getElementById('wts_esdlo_status'); if (sec) sec.classList.add('lo-sec'); s0.parentNode.insertBefore(_from, s0); _drawLoc(); }
@@ -61361,13 +61408,13 @@ _registerPanel(6, {
               '<div class="rbox-title">PSL Setting</div>' +
               '<div class="rrow">' +
                 '<span class="rl">Recommended PSL setpoint</span>' +
-                '<span class="rv" style="font-size:20px;">' + _u(r.psl_target_psig, 'pressureG', 0, 'psig') + '</span>' +
+                '<span class="rv" style="font-size:20px;">' + (r.psl_target_psig > 0 ? _rec(r) : '—') + '</span>' +
               '</div>' +
               (r.psl_from_input ?
               '<div class="rrow"><span class="rl">PSL set point checked</span><span class="rv">' + _u(r.psl_used_psig, 'pressureG', 1, 'psig') + '</span></div>' : '') +
               '<div class="rrow">' +
                 '<span class="rl">Trip window (reached in time … clear of false trips)</span>' +
-                '<span class="rv">' + _u(r.leakDrawdownPressure_psig, 'pressureG', 1, 'psig') + ' … ' + _u(r.psl_target_psig, 'pressureG', 1, 'psig') + '</span>' +
+                '<span class="rv">' + (r.psl_target_psig > 0 ? _lim(r.leakDrawdownPressure_psig, 'pressureG', 1, 'psig', true) + ' … ' + _lim(r.psl_target_psig, 'pressureG', 1, 'psig', false) : 'none') + '</span>' +
               '</div>' +
               '<div class="rrow">' +
                 '<span class="rl">Drawdown from P_flow</span>' +
@@ -63028,6 +63075,7 @@ _registerPanel(6, {
         var protection_status = 'green';
         var rationale = '';
         var q_ = function (v) { return _u(v, 'gasRate', 2, 'MMscfd', 1); };
+        var none = 'No bore protects a tank with a max design pressure of ' + _u(Math.max(0, tankP_psig), 'pressureG', 0, 'psig') + ': its vent takes no gas (LCV blowby ' + q_(Q_lcv) + '). Enter the design pressure of the tank.';
         if (Q_lcv <= Q_vent) {
             rationale = 'LCV blowby (' + q_(Q_lcv) +
                 ') is below vent capacity (' + q_(Q_vent) +
@@ -63035,24 +63083,21 @@ _registerPanel(6, {
         } else if (isFinite(Q_ro_installed) && Q_ro_installed <= Q_vent) {
             rationale = 'LCV blowby (' + q_(Q_lcv) +
                 ') exceeds vent capacity but the installed ' +
-                ro_size_64.toFixed(0) + '/64" RO throttles flow to ' +
+                _in64(ro_size_64) + '" RO throttles flow to ' +
                 q_(Q_ro_installed) + ', below the ' +
                 q_(Q_vent) + ' vent limit. Adequate.';
         } else if (isFinite(Q_ro_installed) && Q_ro_installed > Q_vent) {
             protection_status = 'red';
-            rationale = 'RO is undersized: ' + ro_size_64.toFixed(0) +
-                '/64" passes ' + q_(Q_ro_installed) +
+            // 6.6: a restriction orifice protects when its bore is small enough, so a bore above the limit is too large (it was called undersized)
+            rationale = isFinite(ro_target_size) ? 'RO is too large: ' + _in64(ro_size_64) +
+                '" passes ' + q_(Q_ro_installed) +
                 ' > vent ' + q_(Q_vent) +
-                '. Reduce RO bore to ≈ ' +
-                (isFinite(ro_target_size) ? ro_target_size.toFixed(1) : '?') +
-                '/64".';
+                '. Reduce RO bore to ' + _bore(ro_target_size) + '" or smaller.' : none;
         } else {
             protection_status = 'red';
-            rationale = 'LCV blowby (' + q_(Q_lcv) +
+            rationale = isFinite(ro_target_size) ? 'LCV blowby (' + q_(Q_lcv) +
                 ') exceeds vent capacity (' + q_(Q_vent) +
-                '). Install RO of bore ≈ ' +
-                (isFinite(ro_target_size) ? ro_target_size.toFixed(1) : '?') +
-                '/64" to protect tank.';
+                '). Install RO with a bore of ' + _bore(ro_target_size) + '" or smaller to protect tank.' : none;
         }
 
         // 8. Flammability footprint at vent exit (post-RO Q ≈ Q_vent target)
@@ -63106,6 +63151,9 @@ _registerPanel(6, {
         if (_metric()) { var f = G.WTS_units.format(v, cat); return Number(f.value).toFixed(dpMet == null ? dp : dpMet) + ' ' + f.label; }
         return Number(v).toFixed(dp) + ' ' + impLabel;
     }
+    // the largest bore that still protects, rounded down to a tenth: that number typed into RO Size has to pass (6.6). A bore as it was typed.
+    function _bore(d) { return (Math.floor(d * 10 * (1 - 1e-9)) / 10).toFixed(1) + '/64'; }
+    function _in64(d) { return String(+Number(d).toFixed(2)) + '/64'; }
     function _setText(id, txt) {
         var el = _$(id);
         if (el) el.textContent = txt;
@@ -63313,7 +63361,7 @@ _registerPanel(6, {
     var _strip = null;                                 // the line of equipment on the screen (23-esd-hipilot.js); the drawing itself stays for the report
     function _drawStrip(i, r) {
         if (!_strip) return; var bad = r.protection_status === 'red' ? 'bad' : 'ok', ro = isFinite(i.ro_size_64ths) && i.ro_size_64ths > 0;
-        _strip.innerHTML = G.WTS_flowLine.html([{ name: 'Separator', sub: _u(i.sepDesignPressure_psig, 'pressureG', 0, 'psig') }, { name: 'LCV', sub: i.lcv_size_in + ' in' }, { name: 'RO', sub: ro ? i.ro_size_64ths.toFixed(0) + '/64 in' : 'none', st: r.ro_required ? bad : null }, { name: 'Tank', sub: _u(i.tank_design_pressure_psig, 'pressureG', 0, 'psig'), st: bad }, { name: 'Vent', sub: i.vent_NPS + ' in' }],
+        _strip.innerHTML = G.WTS_flowLine.html([{ name: 'Separator', sub: _u(i.sepDesignPressure_psig, 'pressureG', 0, 'psig') }, { name: 'LCV', sub: i.lcv_size_in + ' in' }, { name: 'RO', sub: ro ? _in64(i.ro_size_64ths) + ' in' : 'none', st: r.ro_required ? bad : null }, { name: 'Tank', sub: _u(i.tank_design_pressure_psig, 'pressureG', 0, 'psig'), st: bad }, { name: 'Vent', sub: i.vent_NPS + ' in' }],
             'Gas that blows by the LCV goes through the RO into the tank and leaves through the vent.', 60);
     }
     var CSS = '.main:is([data-w=xl],[data-w=l],[data-w=m]) #wts_ll_results{display:flex;flex-wrap:wrap;gap:0 8px;align-items:flex-start}.main:is([data-w=xl],[data-w=l],[data-w=m]) #wts_ll_results>.card{flex:1 1 250px;min-width:0}.main:is([data-w=xl],[data-w=l],[data-w=m]) #wts_ll_results>.card:first-child{flex:1.7 1 330px}#wts_ll_root .wts-out{display:flex;flex-direction:column}#wts_ll_root .wts-out>.ll-draw{order:3;margin:0!important}#wts_ll_root .ll-draw svg{display:block;margin:0 auto}' +
@@ -63333,8 +63381,8 @@ _registerPanel(6, {
                 wts_ll_tank_p: ['Tank design pressure', 0, Infinity], wts_ll_vent_len: ['Vent length', 0, Infinity, '', { above: true }], wts_ll_wind: ['Wind velocity', 0, Infinity], wts_ll_q_gas: ['Gas flow rate', 0, Infinity], wts_ll_qoil: ['Oil rate', 0, Infinity, '', { above: true }], wts_ll_sg_oil: ['Oil gravity', 0, Infinity, '', { above: true }] },
             answers: function () {
                 var r = _last, q = function (v) { return v == null || !isFinite(v) ? '—' : _u(v, 'gasRate', 2, 'MMscfd', 0); }; if (!r) return [{ label: 'Tank', value: '—' }];
-                var bad = r.protection_status === 'red'; return [{ label: 'Tank', value: bad ? 'NOT PROTECTED' : 'Protected', st: bad ? 'bad' : 'ok' }, { label: 'LCV blowby', value: q(r.max_gas_through_lcv_MMscfd), st: bad ? 'bad' : null }, { label: 'Vent capacity', value: q(r.vent_max_capacity_MMscfd) },
-                    { label: 'RO passes', value: q(r.ro_max_throughput_MMscfd), st: r.ro_required && !(r.ro_max_throughput_MMscfd <= r.vent_max_capacity_MMscfd) ? 'bad' : null }, { label: 'RO bore, at most', value: !r.ro_required ? 'no RO needed' : r.ro_required_size_64ths == null ? '—' : r.ro_required_size_64ths.toFixed(1) + '/64 in' }]; },
+                var bad = r.protection_status === 'red'; return [{ label: 'Tank', value: bad ? 'NOT PROTECTED' : 'Protected', st: bad ? 'bad' : 'ok', at: '.ll-why' }, { label: 'LCV blowby', value: q(r.max_gas_through_lcv_MMscfd), st: bad ? 'bad' : null }, { label: 'Vent capacity', value: q(r.vent_max_capacity_MMscfd) },
+                    { label: 'RO passes', value: q(r.ro_max_throughput_MMscfd), st: r.ro_required && !(r.ro_max_throughput_MMscfd <= r.vent_max_capacity_MMscfd) ? 'bad' : null }, { label: 'RO bore, at most', value: !r.ro_required ? 'no RO needed' : r.ro_required_size_64ths == null ? 'none protects' : _bore(r.ro_required_size_64ths) + ' in', st: r.ro_required && r.ro_required_size_64ths == null ? 'bad' : null, title: 'The largest bore that still protects the tank' }]; },
             // one row only repeats an input: out of sight, in the report
             after: function (F) { [].forEach.call(F.res[0].querySelectorAll('table tr'), function (t) { if (/^Installed RO Bore/.test(t.textContent.trim())) [].forEach.call(t.cells, function (c) { c.classList.add('pgk-x'); }); }); },
             // the separator pressure is no operating pressure here (design or trip pressure): it is not taken over
@@ -63379,10 +63427,10 @@ _registerPanel(6, {
             ? 'color:#ff7b72;font-weight:700' : 'color:#3fb950;font-weight:700';
 
         var roSize_target = (r.ro_required_size_64ths != null && isFinite(r.ro_required_size_64ths))
-            ? r.ro_required_size_64ths.toFixed(1) + '/64"'
+            ? _bore(r.ro_required_size_64ths) + '"'
             : 'n/a';
         var roSize_inst = isFinite(inputs.ro_size_64ths) && inputs.ro_size_64ths > 0
-            ? inputs.ro_size_64ths.toFixed(0) + '/64"'
+            ? _in64(inputs.ro_size_64ths) + '"'
             : 'n/a';
         var roTPut = (r.ro_max_throughput_MMscfd != null)
             ? _u(r.ro_max_throughput_MMscfd, 'gasRate', 2, 'MMscfd', 1)
@@ -63391,7 +63439,7 @@ _registerPanel(6, {
         var roOk = (r.ro_max_throughput_MMscfd != null && r.ro_max_throughput_MMscfd <= r.vent_max_capacity_MMscfd)
             ? '<span style="color:#3fb950;font-weight:700">RO adequate</span>'
             : (r.ro_max_throughput_MMscfd != null
-                ? '<span style="color:#ff7b72;font-weight:700">RO undersized</span>'
+                ? (!r.ro_required ? '<span style="color:#8b949e">no RO needed</span>' : '<span style="color:#ff7b72;font-weight:700">' + (r.ro_required_size_64ths == null ? 'no bore protects this tank' : 'RO too large: ' + _in64(inputs.ro_size_64ths) + ' above the ' + _bore(r.ro_required_size_64ths) + ' allowed') + '</span>')
                 : '<span style="color:#8b949e">—</span>');
 
         var fl = r.flammability;
@@ -139678,7 +139726,7 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-choke', routes: ['choke', 'chokeflow', 'chokeperf', 'chokecnv'], build: function () {
 return { guides: {
 
-choke: { route: 'choke', reviewed: 'v6.6', reviewedSrc: 'e9e76f10', units: 'dual', keywords: ['two chokes', 'heater choke', 'intermediate pressure', 'equivalent bean', 'chokes in series'],
+choke: { route: 'choke', reviewed: 'v6.6', reviewedSrc: '728ca865', units: 'dual', keywords: ['two chokes', 'heater choke', 'intermediate pressure', 'equivalent bean', 'chokes in series'],
 purpose: 'Two chokes in line: the pressure between them, which one controls the well, and the rate they pass.', boldExempt: ['Enter', 'Undo'],
 topics: [{ id: 'choke', title: 'Dual choke', alias: ['page'],
 quick: ['Choose the **Fluid Type** first: **Gas Only** or **Multiphase** for an oil well.', 'Type **Upstream Pressure**, **Downstream Pressure** and **Flowing Temp**.', 'Type **Choke 1 Size**, the first in the flow, and **Choke 2 Size** in 64ths of an inch.',
@@ -139697,7 +139745,7 @@ inputs: ['Upstream Pressure~c_P1~p~1500~Before the first choke, with the well fl
 'Local Atmospheric Pressure~c_patm~A~14.696~Air pressure at the site, from the barometer. It counts little here: at altitude the gas rate moves by less than 1 %.',
 'Oil Gravity~c_API~a~35~For the record only. No result on this page depends on it.'],
 outputs: ['Controlling Choke~The choke that sets the rate. Change that one when you want another rate.', 'Intermediate Pressure (P2)~Pressure between the two chokes. The equipment there has to be rated for it, also when choke 2 plugs.',
-'Equivalent Choke Size~The one bean with the same opening as the two together. It is exact when both Cd are the same.', 'Choke 1 Critical?, Choke 2 Critical?~YES: a change of pressure behind that choke does not reach the well. The number is the ratio of the absolute pressures.',
+'Equivalent Choke Size~The one bean with the same opening as the two together, at the mean of both Cd. It is exact when both are the same. With two different Cd it can rise while the rate falls.', 'Choke 1 Critical?, Choke 2 Critical?~YES: a change of pressure behind that choke does not reach the well. The number is the ratio of the absolute pressures.',
 'Gas Rate~Through both chokes, at the standard conditions named under **Method and limits**.', 'Liquid Rate (Gilbert)~Oil and water together. The chip **provisional** says that part of the method has no published check.', 'Oil Rate (Gilbert)~The liquid rate less its water.',
 'Equivalent-Bean Liquid Rate (indicative)~The older way with one bean at the first pressure. It only shows the size of the difference.'],
 verdicts: ['⚠~Z upstream of~The gas is outside the chart of the Z factor. Take P2 and the rate as approximate.'],
@@ -139719,7 +139767,7 @@ refs: [{ std: 'API 14B', note: 'gas choke equation' }, { std: 'Gilbert (1954)', 
 shots: [{ id: 'view', view: 'both', alt: 'Dual Choke: rate, controlling choke and P2 on top, fields at the left, results at the right', caption: 'The page as it opens', callouts: [{ sel: '#c_ft', n: 1 }, { sel: '#c_s1', n: 2 }] },
 { id: 'res', view: 'desktop', target: '#c_res .rbox', alt: 'Choke Results with P2 and the controlling choke', caption: 'Results for the values the page opens with', callouts: [{ sel: '#c_res .rbox .rrow', n: 3 }] }] },
 
-chokeflow: { route: 'chokeflow', reviewed: 'v6.6', reviewedSrc: 'ec35412a', units: 'dual', keywords: ['gas rate', 'Ros', 'choke coefficient', 'positive choke'],
+chokeflow: { route: 'chokeflow', reviewed: 'v6.6', reviewedSrc: '642412dd', units: 'dual', keywords: ['gas rate', 'Ros', 'choke coefficient', 'positive choke'],
 purpose: 'What one fixed choke passes: dry gas from the pressures on both sides, oil by two published [[glossary#bean|bean]] formulas.', boldExempt: ['Undo'],
 topics: [{ id: 'chokeflow', title: 'Rate through a choke', alias: ['page'],
 quick: ['Gas: type **Choke Size**, **Wellhead Pressure** and **Downstream Pressure** in the upper group.', 'Type **Wellhead Temp** and **Gas Gravity** of the flowing gas.', 'Read **Gas Rate** and **Flow Regime** beside the fields. They follow every entry.',
@@ -139732,7 +139780,7 @@ inputs: ['Choke Size~cf_cs~n~32~Gas: bore in 64ths, 2 to 128. The rate goes with
 'Choke Cd~cf_cd~x~0.85~Discharge coefficient of the bean, 0.5 to 1.2. The rate goes in step with it. Tune it on a good separator rate, then keep it.',
 'Choke Size~cf_ocs~n~32~Oil: bore in 64ths. The two groups have a bean each, so change both when it is the same choke.',
 'Upstream Pressure~cf_op~p~1500~Flowing wellhead pressure of the oil well. Both formulas go in step with it.',
-'GOR~cf_gor~g~500~The formulas want gas over all liquid. With water in the stream type the GOR times (1 less water cut). Twice the ratio takes about 30 % off.',
+'GOR~cf_gor~g~500~The formulas want gas over all liquid. With water in the stream type the GOR times (1 less water cut); **Take from ▾** does it for you. Twice the ratio takes about 30 % off.',
 'Local Atmospheric Pressure~cf_patm~A~14.696~Air pressure at the site. It matters only at low wellhead pressure.'],
 outputs: ['Gas Rate~Per day in thousands and in millions, at the conditions named under **Standard volumes**.', 'Flow Regime~Critical: a change behind the choke does not reach the well. Sub-critical: it does.', 'Pressure Ratio P2/P1 (abs)~Of the absolute pressures. Below the critical ratio in the next row the flow is critical.',
 'Z at Wellhead (DAK)~How far the gas is from an ideal one. From the engine of [[gaspvt]].', 'Table / Nozzle-Equation Rate~The old coefficient table against the equation. Near 1 nothing was mistyped. Report the rate on top.', 'Gilbert Equation, Ros Equation~All liquid, oil and water together. In the example they are 12 % apart.'],
@@ -139745,17 +139793,17 @@ setup: ['Gas: {{3000|pressureG}} to {{100|pressureG}}, {{120|temperature}}, grav
 result: ['Gas {{16044.5|gasRateSmall|1}}, critical. The table reads 5.1 % more.', 'Oil {{3521.3|liquidRate|1}} by Gilbert and {{3947.8|liquidRate|1}} by Ros.', 'With {{2000|pressureG}} behind the choke the flow is sub-critical: {{15553.3|gasRateSmall|1}}.'],
 check: { kind: 'flow', name: 'page' } },
 problems: ['The meter shows less than this page~A worn meter plate, a partly plugged bean, liquid in the gas or a wrong Cd. Tune the Cd on one good separator reading.', 'Which bean do I need?~Go up or down in size until the rate fits. Mind that the wellhead pressure falls when you open up: see [[chokeperf#beanup|Next beans]].',
-'The gas box shows an error, the oil box does not~The two groups are separate. Correct the field that is named; the oil result stays.', 'It says that the downstream pressure must be below the upstream one~Gas needs a drop over the choke. Compare the two gauges, and the unit you typed.', 'My bean is not in the table~The page reads between two rows; both are marked. The rate on top does not need the table.',
+'The gas box shows an error, the oil box does not~The two groups are separate. Correct the field that is named; the oil result stays.', 'It says that the downstream pressure must be below the upstream one~Gas needs a drop over the choke. Compare the two gauges, and the unit you typed.', 'My bean is stamped in inches~Type it with its unit: “3/8 in” becomes 24.', 'My bean is not in the table~The page reads between two rows; both are marked. The rate on top does not need the table.',
 'I have the values on another page~Press **Take from ▾** and pick the page. The box shows each value now and new before anything changes.'] }],
 refs: [{ std: 'Gilbert (1954), Ros (1960)', note: 'bean formulas' }, { std: 'API 14B', note: 'gas choke equation' }], related: ['chokeperf', 'choke', 'chokecnv'],
 shots: [{ id: 'view', view: 'both', alt: 'Choke Flow Rates: gas and oil fields at the left, both results and the coefficient table at the right', caption: 'The page as it opens', callouts: [{ sel: '#cf_cs', n: 1 }, { sel: '#cf_ocs', n: 2 }] }] },
 
-chokeperf: { route: 'chokeperf', reviewed: 'v6.6', reviewedSrc: '78936554', units: 'dual', keywords: ['critical ratio', 'Baxendell', 'Achong', 'bean-up', 'next bean', 'opening up'],
+chokeperf: { route: 'chokeperf', reviewed: 'v6.6', reviewedSrc: '09722519', units: 'dual', keywords: ['critical ratio', 'Baxendell', 'Achong', 'bean-up', 'next bean', 'opening up'],
 purpose: 'Rate through one [[glossary#bean|bean]] at your [[glossary#fwhp|WHP]], critical or not, and what the next larger beans would do.', boldExempt: ['Undo'],
 notDocumented: [{ id: 'ck_calc', why: 'the page calculates after every entry; the button has no place on the screen' }],
 topics: [{ id: 'rate', title: 'Rate through the bean', alias: ['page', 'chokeperf'],
-quick: ['Choose the **Flow**: **Dry gas** or **Oil well**.', 'Type the **Bean size** and both pressures, **Upstream (WHP)** and **Downstream pressure**.', 'Gas: type **Upstream temperature** and **Gas gravity**.', 'Oil well: type **Gas–liquid ratio** and **Water cut**, and pick a **Bean correlation**.',
-'Read the rate and the line over the result: critical or not.', 'Open **Next beans** to see what a larger bean gives.'],
+quick: ['Choose the **Flow**: **Dry gas** or **Oil well**.', 'Type the **Bean size**, also as a fraction (“3/8 in”), and both pressures, **Upstream (WHP)** and **Downstream pressure**.', 'Gas: type **Upstream temperature** and **Gas gravity**.', 'Oil well: type **Gas–liquid ratio** and **Water cut**, and pick a **Bean correlation**.',
+'Read **Gas rate** or **Liquid rate** and **Flow regime** on top: critical or not.', 'Open **Next beans** to see what a larger bean gives.'],
 inputs: ['Flow~ck_fluid~~Dry gas~Dry gas uses the nozzle equation. Oil well uses four published bean formulas for gas and liquid together.',
 'Bean size~ck_size~~24~The bore. The rate goes about with its square: from 24 to 28 it rises 36 % at the same pressure. A worn bean flows like a larger one.',
 'Bean size in~ck_sunit~~64ths of an inch~The size on the page is turned over when you change this.',
@@ -139771,12 +139819,12 @@ inputs: ['Flow~ck_fluid~~Dry gas~Dry gas uses the nozzle equation. Oil well uses
 'Z upstream~ck_z~~~Leave it empty. A typed Z stays in use for every later reading, and the closed line turns yellow.',
 'CO2~ck_co2~%~0~Mol % of the analysis. 10 % takes 1 % off the rate.', 'H2S~ck_h2s~%~0~Mol % of the analysis. It moves the rate very little.', 'N2~ck_n2~%~0~Mol % of the analysis. 10 % takes 2 % off the rate.',
 'Atmospheric pressure~ck_patm~A~~Empty takes the site pressure of the Units menu, else {{14.696|pressureA|3}}. It matters only at low pressure.'],
-outputs: ['Gas rate~What the bean passes at these pressures.', 'Critical-flow rate at this p1~The most this bean can pass at this upstream pressure. Equal to the gas rate when the flow is critical.', 'Highest downstream pressure for critical flow~Stay below it, and a change at the separator does not reach the well.',
+outputs: ['Gas rate~What the bean passes at these pressures.', 'Critical-flow rate at this p1~The most this bean can pass at this upstream pressure. Equal to the gas rate when the flow is critical.', 'Highest downstream pressure for critical flow~On top as **Critical up to**. Stay below it, and a change at the separator does not reach the well.',
 'Critical pressure ratio (p2/p1)c~From k of the gas. The flow is critical while the actual ratio is below it.', 'Liquid rate (selected)~Oil and water by the formula you picked. The star in the table marks it.', 'Spread between correlations~How far the four formulas are apart. The wider the spread, the more you need a measured rate.',
 'Tuning factor f~Measured over calculated rate. It appears when you type a measured rate on **Next beans**.'],
 verdicts: ['✓~Critical (sonic) flow~The pressure behind the bean has no effect on the well. You may work on the separator.', '✓~Critical flow: p2/p1~The bean formulas apply.', '⚠~Subcritical flow~The pressure behind the bean counts. Keep it steady, and type the real one.',
 '⚠~Not critical~The formulas read too high. Lower the downstream pressure or use the rate as an upper limit.', '⚠~Downstream pressure not given~Critical flow is assumed. Type the pressure to have it checked.',
-'⚠~Measured rate is~More than 30 % off. Check the bean in the choke, wear, the Cd and liquid in the gas.', '⚠~Shut-in WHP not given~The next beans are worked out at the pressure of now and read too high. Type the shut-in pressure.', '⚠~largest standard size~The page has no larger bean to compare with.'],
+'⚠~Measured rate is~More than 30 % off. Check the bean in the choke, wear, the Cd and liquid in the gas.', '⚠~Next beans: the shut-in WHP~The rate here is right. Press the line and type the real shut-in pressure, or empty the field.', '⚠~Shut-in WHP not given~The next beans are worked out at the pressure of now and read too high. Type the shut-in pressure.', '⚠~largest standard size~The page has no larger bean to compare with.'],
 method: ['Gas: the nozzle equation with Cd, k and Z at upstream conditions. The ratio of pressures stops at the critical one.', 'Oil well: rate = pressure × bean to a power ÷ (a × gas-liquid ratio to a power). The table shows the constants.'],
 limits: ['Dry gas in the gas mode: liquid raises the pressure drop and lowers the rate.', 'The oil formulas hold in critical flow only, downstream at most 0.588 of upstream, both absolute.', 'One bean. Two in line belong on [[choke]].'],
 example: { title: 'Gas through a 24/64 bean', set: { ck_fluid: 'gas', ck_size: 24, ck_sunit: '64', ck_p1: 1500, ck_p2: 400, ck_t: 120, ck_sg: 0.7, ck_cd: 0.85, ck_k: '', ck_z: '', ck_co2: 0, ck_h2s: 0, ck_n2: 0, ck_patm: '' }, calc: 'calcChokePerf',
@@ -139806,11 +139854,11 @@ refs: [{ std: 'Gilbert (1954), Ros (1960), Baxendell (1958), Achong (1961)', not
 shots: [{ id: 'view', view: 'both', alt: 'Choke Performance, tab Rate: fields at the left, gas flow through the bean at the right', caption: 'The page as it opens', callouts: [{ sel: '#ck_fluid', n: 1 }, { sel: '#ck_size', n: 2 }] },
 { id: 'res', view: 'desktop', padTop: 0, target: '#ck_btbl', alt: 'Table of the next four beans', caption: 'Next beans for the values the page opens with', setup: [{ click: '#wts_t_chokeperf_beanup' }], callouts: [{ sel: '#ck_btbl', n: 3 }] }] },
 
-chokecnv: { route: 'chokecnv', reviewed: 'v6.6', reviewedSrc: '42fc85bb', units: 'none', keywords: ['64ths', 'mm', 'inches', 'bean size', 'caliper'],
+chokecnv: { route: 'chokecnv', reviewed: 'v6.6', reviewedSrc: '12341904', units: 'none', keywords: ['64ths', 'mm', 'inches', 'bean size', 'caliper'],
 purpose: 'A choke size in 64ths of an inch, decimal inches and millimetres.', boldExempt: ['Enter', 'Undo'],
 topics: [{ id: 'chokecnv', title: 'Choke size', alias: ['page'],
 quick: ['Type the size you know in one of the three fields under **Enter any one value**.', 'Read the other two. They change as you type.', 'Or press a row of **Common Sizes**: it fills all three fields. **Undo** gives your size back.', 'Type the size in 64ths on the other choke pages.'],
-inputs: ['Size~cc_64~~~The number stamped on most [[glossary#bean|beans]]: 32 means 32/64, half an inch.', 'Decimal Inches~cc_in~~~As measured with a caliper across the bore. Measure twice, a quarter turn apart.', 'Millimeters~cc_mm~~~For a bean stamped in mm. 1 mm is about 2.5 sixty-fourths.'],
+inputs: ['Size~cc_64~~~The number stamped on most [[glossary#bean|beans]]: 32 means 32/64, half an inch.', 'Decimal Inches~cc_in~~~As measured with a caliper across the bore, or a fraction like 3/8. Measure twice, a quarter turn apart.', 'Millimeters~cc_mm~~~For a bean stamped in mm. 1 mm is about 2.5 sixty-fourths.'],
 outputs: ['Common Sizes~The beans that are usually in the box, 8/64 to 64/64. The row of your size is marked.'],
 limits: ['Only the bore. A worn bean flows like a larger one: measure it, or tune the Cd on [[chokeperf]].', 'The unit system of the header does not change this page.'],
 example: { title: 'A 32/64 bean', set: { cc_64: 32 }, setup: ['Type 32 in Size.'], result: ['0.5000 in, 12.70 mm.', 'A bore of 12 mm is 30.24 sixty-fourths.'], check: { kind: 'flow', name: 'page' } },
@@ -139837,12 +139885,12 @@ G.WTS_helpContent.factories.push({ group: 't-esd', routes: ['esdhi', 'esdlo', 'l
 function P(p, o) { var r = {}; Object.keys(o).forEach(function (k) { r[p + k] = o[k]; }); return r; }
 return { guides: {
 
-esdhi: { route: 'esdhi', reviewed: 'v6.6', reviewedSrc: 'f8b1b04f', units: 'dual', keywords: ['PSH', 'hi-pilot', 'high pilot', 'backflow', 'overpressure', 'relief valve', 'MAWP'],
+esdhi: { route: 'esdhi', reviewed: 'v6.6', reviewedSrc: 'e6204047', units: 'dual', keywords: ['PSH', 'hi-pilot', 'high pilot', 'backflow', 'overpressure', 'relief valve', 'MAWP'],
 purpose: 'Checks that the hi-pilot (PSH) shuts the well in before the pressure in a blocked section reaches its relief valve.', boldExempt: ['Undo'],
 notDocumented: [{ id: 'wts_esdhi_calc', why: 'the page calculates after every entry; the button has no place on the screen' }, { id: 'wts_esdhi_reset', why: 'stands in the bar as Reset to preset' }],
 topics: [{ id: 'esdhi', title: 'ESD hi-pilot', alias: ['page'],
 quick: ['Pick the **Location**: it fills in typical values of that section.', 'Type your own **Section Volume** and **Gas Backflow Rate**. They decide most.', 'Type the **Hi-Pilot Setting**, the **RV / rupture disc setting** and the **Section MAWP** from the plates.',
-'Type the **ESD Response Time**, measured from pilot trip to valve closed.', 'Read PASS or FAIL on top. On a FAIL the text **Rationale** names the setting that passes.', 'Read the cautions under **Notes** also when it says PASS.'],
+'Type the **ESD Response Time**, measured from pilot trip to valve closed.', 'Read PASS or FAIL on top. **Highest setting** beside it is the highest hi-pilot that passes.', 'Read the cautions under **Notes** also when it says PASS.'],
 inputs: ['Location~wts_esdhi_loc~~Direct Steam Heater Shell~Fills volume, temperature and the three pressures of a typical worksheet, also with **Custom...**. **Undo** gives your values back.',
 'Section Volume~wts_esdhi_volume~~{{292|volumeFt3}}~All gas space between the two valves that close it in: vessel, pipes and coil. The time goes in step with it. Too much typed here makes a FAIL look like a PASS.',
 'Section Gas Temp~wts_esdhi_temp~t~23~Of the gas in the section. Warm gas fills faster: {{100|temperature}} in place of {{23|temperature}} cuts the time from 0.66 to 0.55 s.',
@@ -139850,14 +139898,14 @@ inputs: ['Location~wts_esdhi_loc~~Direct Steam Heater Shell~Fills volume, temper
 'Gas Specific Gravity~wts_esdhi_sg~s~0.78~Air = 1, 0.5 to 1.5. It moves Z: very little at low pressure. At the preset **Separator Inlet** 0.65 in place of 0.78 takes 14 % off the time.',
 'Hi-Pilot Setting~wts_esdhi_hp~p~112~Trip pressure of the pilot, at least 10 % below the MAWP. A lower one leaves more time, but has to stay clear of normal pressure swings.',
 'RV / rupture disc setting~wts_esdhi_rd~p~125~Set pressure on the tag of the relief valve or the disc. At or below the MAWP, and above the hi-pilot.',
-'Section MAWP~wts_esdhi_mawp~p~125~Lowest rating of everything in the section, from the nameplates. Empty: the page cannot check the settings against it.',
+'Section MAWP~wts_esdhi_mawp~p~125~Lowest rating of everything in the section, from the nameplates. Empty: a yellow line says that the settings are not checked against it.',
 'ESD Response Time~wts_esdhi_tresp~~5 s~From the trip of the pilot until the ESD valve is closed. Take it from the last function test, not from the data sheet.'],
-outputs: ['Time to reach RV~From the hi-pilot setting to the relief setting, with the outlet blocked. It has to be longer than the response time.', 'Margin~Time to reach the RV less the response time. Treat a margin of a few tenths of a second as a fail.',
+outputs: ['Highest setting~The highest hi-pilot that passes, at most 90 % of the MAWP, rounded down. “none passes”: even a pilot at zero trips too late.', 'Time to reach RV~From the hi-pilot setting to the relief setting, with the outlet blocked. It has to be longer than the response time.', 'Margin~Time to reach the RV less the response time. Treat a margin of a few tenths of a second as a fail.',
 'Gas through the RV~What leaves through the relief valve before the well is shut in. Zero on a PASS.', 'Gas entering section during ESD~What flows in while the ESD closes.', 'Inventory @ Hi-Pilot, Inventory @ RD/RV~Gas in the section at the two settings. The difference is your buffer.',
-'Time to reach RV, ideal gas (Z = 1)~The simple estimate beside the real one. Above about {{3000|pressureA}} it is too long, so always go by the real one.', 'Rationale~The verdict in words, with the hi-pilot setting or the response time that would pass.',
+'Time to reach RV, ideal gas (Z = 1)~The simple estimate beside the real one. Above about {{3000|pressureA}} it is too long, so always go by the real one.', 'Rationale~The verdict in words. On a FAIL it names the hi-pilot, the relief setting or the response time that passes. Each is rounded to the safe side.',
 'Notes~Cautions, also on a PASS. Hi-pilot too near the MAWP: lower it to the value named. Within {{5|pressure}} of the relief valve: widen the gap. Relief valve above the MAWP: set it lower. Below {{-40|temperature}}: check the steel. Gravity outside 0.55 to 1.20: Z is a guess.'],
-verdicts: ['✓~PASS~The well is shut in before the relief valve lifts. Keep the settings, and test the response time again after any change.',
-'✗~FAIL~The relief valve lifts first. Lower the hi-pilot to the value under **Rationale**, or make the ESD faster. A section with more volume helps too.',
+verdicts: ['⚠~MAWP not given~Take the lowest rating of the section from the nameplates and type it.', '✓~PASS~The well is shut in before the relief valve lifts. Keep the settings, and test the response time again after any change.',
+'✗~FAIL~The relief valve lifts first. Lower the hi-pilot to **Highest setting**, or make the ESD faster. A section with more volume helps too.',
 '⚠~The pass rests on real-gas Z~The margin is thin: with an ideal gas it would fail. Lower the hi-pilot a little.'],
 method: ['Gas in the section = volume × P / (Z × T). The time is the difference between the two settings, divided by the backflow rate.', 'Z is worked out at the temperature of the section, by the engine of [[gaspvt]].', 'It passes when the time is longer than the response time. When both are equal it fails.'],
 limits: ['A screening. The outlet is fully blocked, the rate and the temperature stay as they are.', 'It does not size the relief valve: use [[prv]].'],
@@ -139866,14 +139914,14 @@ setup: ['{{292|volumeFt3}} at {{23|temperature}}, backflow {{39.28|gasRate}}, hi
 result: ['✗ FAIL: {{125|pressureG}} is reached after 0.66 s, and {{1971|gasVolumeStd}} leaves through the relief valve.', 'A hi-pilot at {{24|pressureG}} would pass, or a response under 0.66 s. Neither is practical here.', 'With a backflow of {{4.8|gasRate}} it passes: 5.43 s.'],
 check: { kind: 'flow', name: 'esdhi' } },
 problems: ['The page opens with a red FAIL~The line on top says whose values these are: a typical worksheet, not your well. Type your own.', 'The setting that would pass is below the working pressure~A pilot alone cannot protect this section. Cut the rate that can enter, or ask for a higher rating of the section.',
-'The value under Rationale still fails~It is rounded to a whole number. Go one or two lower.', 'It says that the hi-pilot must be below the RV~Compare both tags. The pilot always trips first.', 'I took the wrong location~Press **Undo** in the message. **Reset to preset** puts the values of the chosen location back.'] }],
+'PASS is yellow~It passes, but something needs a look: a note under the results or no MAWP.', 'It says that the hi-pilot must be below the RV~Compare both tags. The pilot always trips first.', 'I took the wrong location~Press **Undo** in the message. **Reset to preset** puts the values of the chosen location back.'] }],
 refs: [{ std: 'ASME BPVC VIII-1 UG-134', note: 'set pressure of relief devices' }, { std: 'API RP 14C', note: 'safety devices of a section' }], related: ['esdlo', 'prv', 'liquidline'],
 shots: [{ id: 'view', view: 'both', alt: 'ESD Hi-Pilot: verdict, time to the relief valve and margin on top, fields at the left', caption: 'The page as it opens', callouts: [{ sel: '#wts_esdhi_loc', n: 1 }, { sel: '#wts_esdhi_hp', n: 2 }] },
 { id: 'res', view: 'desktop', target: '#wts_esdhi_results', alt: 'Verdict, Computed Results and Rationale', caption: 'Results for the values the page opens with' }] },
 
-esdlo: { route: 'esdlo', reviewed: 'v6.6', reviewedSrc: 'f884df50', units: 'dual', keywords: ['PSL', 'lo-pilot', 'low pilot', 'leak detection', 'false trip', 'WHSIP'],
+esdlo: { route: 'esdlo', reviewed: 'v6.6', reviewedSrc: '1d4a932d', units: 'dual', keywords: ['PSL', 'lo-pilot', 'low pilot', 'leak detection', 'false trip', 'WHSIP'],
 purpose: 'Checks that the lo-pilot (PSL) trips the ESD on a leak in time, and not on normal pressure swings.', boldExempt: ['Undo'],
-notDocumented: [{ id: 'wts_esdlo_calc_btn', why: 'the page calculates after every entry; the button has no place on the screen' }, { id: 'wts_esdlo_reset_btn', why: 'stands in the bar as Reset defaults' }],
+notDocumented: [{ id: 'wts_esdlo_calc_btn', why: 'the page calculates after every entry; the button has no place on the screen' }, { id: 'wts_esdlo_reset_btn', why: 'stands in the bar as Reset to preset' }],
 topics: [{ id: 'esdlo', title: 'ESD lo-pilot', alias: ['page'],
 quick: ['Pick the **Location** of the pilot. It fills in volume and pressures of a typical section.', 'Type your own **Section Volume** and **Flowing pressure**.', 'Type the **Detectable Leak Rate** that has to be seen, and the **Detection time** allowed.',
 'Leave **PSL to check** empty: **Recommended PSL** on top is the setting for your pilot.', 'Is a pilot already set? Type its setting in **PSL to check** and read PASS or FAIL.'],
@@ -139887,7 +139935,7 @@ inputs: ['Location~wts_esdlo_location~~Upstream of Heater Choke~Where the pilot 
 'Detection time~wts_esdlo_tresp~~5 s~Longest time from the start of the leak to the trip. The closing time of the valve comes on top.',
 'False-trip margin~wts_esdlo_margin~P~5~Distance between flowing pressure and setting. Take at least the normal swing you see on the recorder.',
 'PSL to check~wts_esdlo_psl~p~~A setting you already have. Empty: the recommended one is checked.'],
-outputs: ['Recommended PSL~Flowing pressure less the false-trip margin: the highest setting that does not trip by itself.', 'Trips after~Time from the start of the leak until the pressure falls to the setting.', 'Pressure drop~How far the leak takes the pressure down within the detection time.',
+outputs: ['Recommended PSL~Flowing pressure less the false-trip margin, rounded down: the highest setting that does not trip by itself. A dash: the margin is larger than the flowing pressure.', 'Trips after~Time from the start of the leak until the pressure falls to the setting. “never”: the setting is at or below zero.', 'Pressure drop~How far the leak takes the pressure down within the detection time.',
 'Trip window~Every setting between the two numbers works. When the first number is the larger one, no setting works.', 'Section pressure at end of detection time~A pilot set below it does not see the leak in time.', 'Time to reach PSL, ideal gas (Z = 1)~The simple estimate. It is too short at the pressure of the example.'],
 verdicts: ['✓~PASS — PSL trips~The leak is seen in time. Set the pilot to the recommended value and test it.', '⚠~PASS, but the drawdown~The leak moves the pressure by less than {{2|pressure}}, about the noise of a gauge. Prove on the spot that the pilot can see it.',
 '✗~inside the false-trip margin~The setting is too close to the flowing pressure and would trip by itself. Take the recommended one or a lower one.', '✗~at or below atmospheric~The pressure cannot fall below zero gauge, so this pilot never trips. Check the margin and the flowing pressure.',
@@ -139898,15 +139946,15 @@ method: ['The leak takes gas out at a steady rate. The pressure follows from the
 limits: ['Flow into and out of the section stays as before the leak. In reality both work against the fall: allow time on top.', 'One section, one steady leak. For a leak that a pilot cannot see use a detector or a rate-of-change alarm.'],
 example: { title: 'The section the page opens with', set: P('wts_esdlo_', { volume: 662, pflow: 662, whsip: 2100, temp: 60, sg: 0.78, qleak: 25, tresp: 5, margin: 5, psl: '' }), calc: 'calcESDLoPilot',
 setup: ['{{662|volumeFt3}} at {{662|pressureG}}, a leak of {{25|gasRate}}, 5 s allowed, margin {{5|pressure}}.'],
-result: ['✓ PASS: a pilot at {{657|pressureG}} trips after 1.12 s. The pressure falls {{22.5|pressure|1}} in 5 s.', 'Every setting from {{639.5|pressureG|1}} to {{657|pressureG}} works.', 'With a leak of {{5|gasRate}} it takes 5.6 s: FAIL.'],
+result: ['✓ PASS: a pilot at {{657|pressureG}} trips after 1.12 s. The pressure falls {{22.5|pressure|1}} in 5 s.', 'Every setting from {{639.6|pressureG|1}} to {{657|pressureG}} works.', 'With a leak of {{5|gasRate}} it takes 5.6 s: FAIL.'],
 check: { kind: 'flow', name: 'esdlo' } },
 problems: ['The pilot trips in normal flow~Raise the margin to more than the swing on the recorder. In the example {{20|pressure}} still passes, {{30|pressure}} does not.', 'A small leak does not pass~A pilot sees only a leak that moves the pressure. Tap it into a smaller section, or use another way to find the leak.',
-'Downstream of SSV and Upstream of Choke always pass~Their volume is below {{5|volumeFt3}}, so any large leak empties them within seconds. Check the pilot there with your own small leak.', 'I pressed Reset defaults by mistake~**Undo** in the message gives all your fields back.'] }],
+'Downstream of SSV and Upstream of Choke always pass~Their volume is below {{5|volumeFt3}}, so any large leak empties them within seconds. Check the pilot there with your own small leak.', 'I pressed Reset to preset by mistake~**Undo** in the message gives all your fields back.'] }],
 refs: [{ std: 'API RP 14C', note: 'set points of a PSL' }, { std: 'API Std 521', note: 'depressuring' }], related: ['esdhi', 'prv', 'liquidline'],
 shots: [{ id: 'view', view: 'both', alt: 'ESD Lo-Pilot: verdict, recommended setting and time on top, fields at the left', caption: 'The page as it opens', callouts: [{ sel: '#wts_esdlo_location', n: 1 }, { sel: '#wts_esdlo_qleak', n: 2 }] },
 { id: 'res', view: 'desktop', target: '#wts_esdlo_status', alt: 'Verdict with its reason', caption: 'The verdict for the values the page opens with' }] },
 
-liquidline: { route: 'liquidline', reviewed: 'v6.6', reviewedSrc: 'e7d115a9', units: 'dual', keywords: ['blowby', 'gas blow-by', 'LCV', 'restriction orifice', 'RO', 'tank vent', 'dump valve'],
+liquidline: { route: 'liquidline', reviewed: 'v6.6', reviewedSrc: 'fb3f21d4', units: 'dual', keywords: ['blowby', 'gas blow-by', 'LCV', 'restriction orifice', 'RO', 'tank vent', 'dump valve'],
 purpose: 'Gas blowby through a separator dump valve that fails open: does the orifice keep the tank safe?', boldExempt: ['Undo'],
 notDocumented: [{ id: 'wts_ll_calc_btn', why: 'the page calculates after every entry; the button has no place on the screen' }],
 topics: [{ id: 'liquidline', title: 'Liquid line and restriction orifice', alias: ['page'],
@@ -139914,16 +139962,16 @@ quick: ['Type **Separator Press**: the highest pressure the separator can reach,
 'Type **Tank design pressure** and the vent: **Vent size, NPS**, **Vent schedule** and **Vent length**.', 'Read **Tank** on top. NOT PROTECTED: fit an orifice no larger than **RO bore, at most**.'],
 inputs: ['Separator Press~wts_ll_sep_p~p~1440~Relief setting or design pressure. The working pressure of today makes a dangerous line look safe.',
 'Oil Temp~wts_ll_t_oil~t~100~Taken for the gas too. It moves valve, orifice and vent alike, so the bore hardly changes.', 'Gas SG~wts_ll_sg_gas~s~0.78~Air = 1. It moves all three rates alike.',
-'LCV Size~wts_ll_lcv~~“4"”~Nominal size of the liquid dump valve. The page takes a full-port valve that stands fully open.',
+'LCV Size~wts_ll_lcv~~NPS 4~Nominal size of the liquid dump valve. The page takes a full-port valve that stands fully open.',
 'RO Size~wts_ll_ro_size~n~58~Bore of the orifice behind the valve, in 64ths. The gas it passes goes with its square. Type 0 when there is none.',
 'RO discharge coefficient~wts_ll_ro_cd~~1~0.5 to 1. 1 is the safe side: the orifice then passes the most. Lower it only with a certificate.',
 'Tank design pressure~wts_ll_tank_p~p~50~From the nameplate of the tank. An atmospheric tank holds next to nothing: {{1|pressureG}} leaves room for {{3.13|gasRate|2}} only.',
-'Vent size, NPS~wts_ll_vent_nps~~“6"”~Pipe of the tank vent. It counts most: “4"” in place of “6"” passes 39 % of the gas.', 'Vent schedule~wts_ll_vent_sch~~40~Wall of the vent pipe. A thicker wall leaves a smaller bore.',
+'Vent size, NPS~wts_ll_vent_nps~~6~Pipe of the tank vent. It counts most: “4"” in place of “6"” passes 39 % of the gas.', 'Vent schedule~wts_ll_vent_sch~~40~Wall of the vent pipe. A thicker wall leaves a smaller bore.',
 'Vent length~wts_ll_vent_len~l~100~From the tank to the open end. Bends come on top: add some length for them. {{200|length}} in place of {{100|length}} takes 17 % off.',
 'Wind Velocity~wts_ll_wind~~{{20|windSpeed}}~It only moves the picture of the flammable cloud downwind.',
 'Gas Flow Rate~wts_ll_q_gas~~{{25|gasRate}}~For the record only. With the oil rate it gives the [[glossary#gor|GOR]] below.', 'Oil Rate~wts_ll_qoil~Q~2500~For the record only.', 'Cond. GOR~wts_ll_gor~~~Worked out from the two rates above. It cannot be typed.', 'Oil SG~wts_ll_sg_oil~~0.85~For the record only.', 'LCV Type~wts_ll_lcvtype~~FULL PORT EQUAL %~For the record only.', 'Tank Type~wts_ll_tank_type~~Atmospheric~For the record only. The rating is the field **Tank design pressure**.'],
 outputs: ['Tank~Protected, or NOT PROTECTED. This is the answer of the page.', 'LCV blowby~Gas that comes through the open valve when the liquid is gone.', 'Vent capacity~Gas the vent can take away with the tank at its design pressure.', 'RO passes~Gas that gets through your orifice. It has to be below the vent capacity.',
-'RO bore, at most~The largest bore that still protects the tank. “no RO needed” means that the vent takes all the gas of the valve.', 'RO Adequacy~“RO undersized” here means that the orifice protects too little: its bore is too large. Fit a smaller bore.',
+'RO bore, at most~The largest bore that still protects the tank, rounded down. “no RO needed”: the vent takes all the gas of the valve. “none protects”: no design pressure of the tank was typed.', 'RO Adequacy~“RO too large”: the bore is above the one allowed. Fit a smaller one.',
 'RO at the tank rating~Choked is the usual case. Sub-critical: the orifice passes less than shown, which is on the safe side.', 'Lean Flammability Footprint~A sketch of the cloud at the vent, not a safe distance. Use [[dispersion]] for that.'],
 method: ['Valve: gas flow at critical pressure ratio from the size of the valve. Orifice: critical flow with the Cd you typed.', 'Vent: flow through the pipe with friction, inlet and outlet loss, at the design pressure of the tank.', 'The tank is protected when valve or orifice let through less than the vent can take.'],
 limits: ['Gas only. Liquid that rides along raises the pressure in the tank.', 'The vent carries nothing else at that moment. Flame arrestors and other tanks on the same vent take capacity away: see [[flamearr]].', 'A small bore slows the dump of liquid. Check that the oil of your well still gets through.', 'A screening, not a design of the relief system.'],
@@ -142214,11 +142262,17 @@ pipesz: {
         var x = c && u ? u.format(+v, c) : { value: +v, label: '' }, f = K() ? K().fmt(x.value) : String(x.value); return f + (x.label ? ' ' + x.label : '');
     }
     function stored(id) { var e = $(id), v = ''; canon(function () { v = e ? String(e.value) : ''; }); return v; }
+    // the name of a field in the box of values: what the page says (data-take), in a table its row and its column ("Choke manifold to heater: pipe OD"), else its label
+    function called(e, l) {
+        var t = e && e.getAttribute('data-take'), td = e && !l && e.closest('td'), r = td && td.closest('tr'), i, a, b; if (t) return t; if (!r) return l ? words(l).replace(/\s*\([^()]*(?:\([^()]*\)[^()]*)*\)\s*$/, '') : nameOf(e);
+        i = r.querySelector('input[type=text]'); a = i ? String(i.value).trim() : words(r.cells[0]); b = nameOf(e); if (!a || a === '–') a = 'Row ' + ([].indexOf.call(r.parentNode.children, r) + 1); return a + ': ' + (/^[A-Z][a-z]/.test(b) ? b.charAt(0).toLowerCase() + b.slice(1) : b);
+    }
     function row(id, v) {
         var e = $(id), l = e && e.closest('.fg-item') && e.closest('.fg-item').querySelector('label'), isList = e && e.tagName === 'SELECT'; if (!isList && v != null && isFinite(+v) && v !== '') v = Number((+v).toPrecision(7)); else if (!isList) v = null;
-        return { id: id, label: l ? words(l).replace(/\s*\([^()]*(?:\([^()]*\)[^()]*)*\)\s*$/, '') : nameOf(e), now: textOf(id, stored(id)), next: v == null ? '' : textOf(id, v), value: e && v != null ? v : null };
+        return { id: id, label: called(e, l), now: textOf(id, stored(id)), next: v == null ? '' : textOf(id, v), value: e && v != null ? v : null };
     }
-    function rowsOf(map, get) { return Object.keys(map).map(function (id) { var m = map[id], v; try { v = typeof m === 'function' ? m(get) : get[m]; } catch (e) { v = null; } return $(id) ? row(id, v) : null; }).filter(Boolean); }
+    function rowsOf(map, get) { return Object.keys(map).map(function (id) { var m = map[id], v; try { v = typeof m === 'function' ? m(get) : get[m]; } catch (e) { v = null; } return $(id) ? row(id, v) : null; }).filter(something); }
+    function something(r) { return !!r && !(r.value == null && r.now === ''); }      // nothing here and nothing there: no line in the box
     // two sources many pages share, in Field units (rates in STB/d, MMSCFD and Mscf/d; pressures psig; °F)
     var SHARED = {
         sim: { label: 'Well Test Simulator', hint: 'steady results', why: 'Open the simulator once: it has no result yet',
@@ -142228,7 +142282,7 @@ pipesz: {
         sheet: { label: 'Test Data Sheet', hint: 'last period', why: 'The Test Data Sheet has no period with rates',
             get: function () { var T = G.WTS_testlog, r = null, l = []; try { r = T && T.periods ? T.periods() : null; } catch (e) { r = null; } l = r && r.periods ? r.periods : r || []; var p = list(l).filter(function (x) { return x && x.rates && (x.rates.oil_stbd != null || x.rates.gas_mscfd != null); }).pop(); if (!p) return null;
                 var q = p.rates, a = p.sepAtSample || {}, m = {}, S = G.WTS_testlog_page, R = []; try { R = S && S.state ? S.state().rows : []; } catch (e) { R = []; } (p.rows || []).forEach(function (i) { var x = R[i]; if (x) ['whp_psig', 'wht_F', 'sep_psig', 'sep_F', 'dsc_psig'].forEach(function (k) { if (x[k] != null && x[k] !== '' && isFinite(+x[k])) m[k] = +x[k]; }); });
-                return { name: p.id, gas: q.gas_mscfd == null ? null : q.gas_mscfd / 1000, gasM: q.gas_mscfd, oil: q.oil_stbd, water: q.water_bwpd, psep: a.sep_psig != null ? a.sep_psig : m.sep_psig, tsep: a.sep_F != null ? a.sep_F : m.sep_F, whp: m.whp_psig, wht: m.wht_F }; } }
+                return { name: p.id, gas: q.gas_mscfd == null ? null : q.gas_mscfd / 1000, gasM: q.gas_mscfd, oil: q.oil_stbd, water: q.water_bwpd, psep: a.sep_psig != null ? a.sep_psig : m.sep_psig, tsep: a.sep_F != null ? a.sep_F : m.sep_F, whp: m.whp_psig, wht: m.wht_F, p2: m.dsc_psig }; } }
     };
     function sources(route, take) {                   // take: {sim: {field: value name}, sheet: {…}, other: {label, hint, why, get, map, done}}
         var T = G.WTS_takeFrom; if (!T || !take || take === true) return;
@@ -142246,7 +142300,7 @@ pipesz: {
         return { label: s.label, hint: s.hint, why: w || null, run: function () {
             var v = {}; Object.keys(s.map).forEach(function (id) { var m = s.map[id]; v[id] = typeof m === 'function' ? m(F) : $(m.slice(1)) && $(m.slice(1)).value !== '' ? stored(m.slice(1)) : null; });
             if (typeof G.WTS_nav !== 'function') return; G.WTS_nav(s.to); if (s.open) s.open();
-            UI().take({ title: 'From ' + F.title, from: F.title, rows: Object.keys(v).filter(function (id) { return $(id); }).map(function (id) { return row(id, v[id]); }), done: s.done });
+            UI().take({ title: 'From ' + F.title, from: F.title, rows: Object.keys(v).filter(function (id) { return $(id); }).map(function (id) { return row(id, v[id]); }).filter(something), done: s.done });
         } };
     }
 
@@ -167630,32 +167684,34 @@ pipesz: {
     }
 
     // ── "Take from" of the choke pages (6.6): the values of one page under common names → the fields of another. Field units, as stored ──
+    // Gilbert and Ros want the gas over ALL liquid, so Choke Flow Rates gets the gas-liquid ratio (its field says GOR).
     // p1, p2 psig up- and downstream of one choke · t °F · sg · bean 64ths · cd · patm psia · gor, glr scf/STB · wc %
     var TO = {
         choke: { c_P1: 'p1', c_P3: 'p2', c_T: 't', c_s1: 'bean', c_cd1: 'cd', c_SG: 'sg', c_GOR: 'gor', c_WC: 'wc', c_API: 'api', c_patm: 'patm' },
-        chokeflow: { cf_cs: 'bean', cf_whp: 'p1', cf_p2: 'p2', cf_wht: 't', cf_sg: 'sg', cf_cd: 'cd', cf_op: 'p1', cf_ocs: 'bean', cf_gor: 'gor', cf_patm: 'patm' },
+        chokeflow: { cf_cs: 'bean', cf_whp: 'p1', cf_p2: 'p2', cf_wht: 't', cf_sg: 'sg', cf_cd: 'cd', cf_op: 'p1', cf_ocs: 'bean', cf_gor: 'glr', cf_patm: 'patm' },
         chokeperf: { ck_size: function (g) { return g.bean == null ? null : _str('ck_sunit') === 'in' ? g.bean / 64 : g.bean; }, ck_p1: 'p1', ck_p2: 'p2', ck_t: 't', ck_sg: 'sg', ck_cd: 'cd', ck_glr: 'glr', ck_wc: 'wc', ck_patm: 'patm' }
     };
+    // a GOR and a water cut that count for nothing on their page (gas only) are no values of the well
     function _val(s) { return s == null || s === '' || !isFinite(+s) ? null : +s; }
     function _liq(g) { if (g.gor != null && g.glr == null) g.glr = g.gor * (1 - (g.wc || 0) / 100); else if (g.glr != null && g.gor == null) g.gor = g.wc < 100 ? g.glr / (1 - (g.wc || 0) / 100) : null; return g; }
     var FROM = {
-        choke: { label: 'Dual Choke', hint: 'pressures, temperature, gas, GOR', why: 'Nothing was entered there yet', get: function (f) { return f.c_P1 == null ? null : _liq({ p1: _val(f.c_P1), p2: _val(f.c_P3), t: _val(f.c_T), sg: _val(f.c_SG), cd: _val(f.c_cd1), gor: _val(f.c_GOR), wc: _val(f.c_WC), patm: _val(f.c_patm) }); } },
-        chokeflow: { label: 'Choke Flow Rates', hint: 'bean, pressures, temperature, gas, GOR', why: 'Nothing was entered there yet', get: function (f) { return f.cf_whp == null ? null : { p1: _val(f.cf_whp), p2: _val(f.cf_p2), t: _val(f.cf_wht), sg: _val(f.cf_sg), bean: _val(f.cf_cs), cd: _val(f.cf_cd), gor: _val(f.cf_gor), glr: _val(f.cf_gor), patm: _val(f.cf_patm) }; } },
-        chokeperf: { label: 'Choke Performance', hint: 'bean, pressures, temperature, gas, GLR', why: 'Nothing was entered there yet', get: function (f) { var b = _val(f.ck_size); return f.ck_p1 == null ? null : _liq({ p1: _val(f.ck_p1), p2: _val(f.ck_p2), t: _val(f.ck_t), sg: _val(f.ck_sg), bean: b != null && f.ck_sunit === 'in' ? b * 64 : b, cd: _val(f.ck_cd), glr: _val(f.ck_glr), wc: _val(f.ck_wc), patm: _val(f.ck_patm) }); } }
+        choke: { label: 'Dual Choke', hint: 'pressures, temperature, gas, GOR', why: 'Nothing was entered there yet', get: function (f) { return f.c_P1 == null ? null : _liq({ p1: _val(f.c_P1), p2: _val(f.c_P3), t: _val(f.c_T), sg: _val(f.c_SG), cd: _val(f.c_cd1), gor: f.c_ft === 'multi' ? _val(f.c_GOR) : null, wc: f.c_ft === 'multi' ? _val(f.c_WC) : null, patm: _val(f.c_patm) }); } },
+        chokeflow: { label: 'Choke Flow Rates', hint: 'bean, pressures, temperature, gas, GOR', why: 'Nothing was entered there yet', get: function (f) { var wc = _num('c_WC'); return f.cf_whp == null ? null : { p1: _val(f.cf_whp), p2: _val(f.cf_p2), t: _val(f.cf_wht), sg: _val(f.cf_sg), bean: _val(f.cf_cs), cd: _val(f.cf_cd), glr: _val(f.cf_gor), gor: _fin(wc) && wc < 100 && _val(f.cf_gor) != null ? _val(f.cf_gor) / (1 - wc / 100) : null, patm: _val(f.cf_patm) }; } },      // a GOR only with the water cut that stands on Dual Choke
+        chokeperf: { label: 'Choke Performance', hint: 'bean, pressures, temperature, gas, GLR', why: 'Nothing was entered there yet', get: function (f) { var b = _val(f.ck_size); return f.ck_p1 == null ? null : _liq({ p1: _val(f.ck_p1), p2: _val(f.ck_p2), t: _val(f.ck_t), sg: _val(f.ck_sg), bean: b != null && f.ck_sunit === 'in' ? b * 64 : b, cd: _val(f.ck_cd), glr: f.ck_fluid === 'liquid' ? _val(f.ck_glr) : null, wc: f.ck_fluid === 'liquid' ? _val(f.ck_wc) : null, patm: _val(f.ck_patm) }); } }
     };
     function _wet(g, k) { var l = (g.oil || 0) + (g.water || 0); return k === 'wc' ? (l > 0 ? 100 * (g.water || 0) / l : null) : g.gasM == null ? null : k === 'gor' ? (g.oil > 0 ? 1000 * g.gasM / g.oil : null) : l > 0 ? 1000 * g.gasM / l : null; }
     // a long result row shows a short name with a chip; its whole text stays for the report and the screen reader
-    var CSS = '.pgk .wts-line>#ck_fluid_fg.pgk-long{grid-template-columns:44px minmax(0,1fr)}@media (pointer:coarse){.pgk .wts-line>#ck_sunit_fg{grid-template-columns:84px minmax(0,1fr)}}.pgk .ck-line{font-size:12px;color:var(--text2);margin:0 0 4px}.pgk .rrow>.rl[data-short]::before{content:attr(data-short)}.pgk .rrow>.rl[data-chip]::after{content:attr(data-chip);display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--yellow);border-radius:8px;color:var(--yellow);font-size:11px;line-height:15px}' +
+    var CSS = '.pgk .ck-go{display:block;padding:3px 0;min-height:24px;border:0;background:none;color:var(--yellow);font:inherit;font-size:12.5px;line-height:1.4;text-align:left;text-decoration:underline;cursor:pointer}@media (pointer:coarse){.pgk .ck-go{min-height:36px}}.pgk .wts-line>#ck_fluid_fg.pgk-long{grid-template-columns:44px minmax(0,1fr)}@media (pointer:coarse){.pgk .wts-line>#ck_sunit_fg{grid-template-columns:84px minmax(0,1fr)}}.pgk .ck-line{font-size:12px;color:var(--text2);margin:0 0 4px}.pgk .rrow>.rl[data-short]::before{content:attr(data-short)}.pgk .rrow>.rl[data-chip]::after{content:attr(data-chip);display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--yellow);border-radius:8px;color:var(--yellow);font-size:11px;line-height:15px}' +
         // Choke Flow Rates: gas left, oil and the coefficient table right; the table takes the height of the gas results
-        '.main:is([data-w=xl],[data-w=l]) .pgk .cf-out{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto minmax(240px,1fr) auto;gap:0 8px}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>.pgk-say{grid-area:1/1/2/3}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>.wts-fold{grid-area:4/1/5/3}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>#cf_gres{grid-area:2/1/4/2}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>#cf_ores{grid-area:2/2/3/3}' +
-        '.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>.card{grid-area:3/2/4/3;display:flex;flex-direction:column;margin:0 0 8px}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out .cf-list{flex:1 1 0;min-height:0;max-height:none}.cf-list{position:relative;max-height:300px;overflow-y:auto}.pgk .cf-list>table,.pgk .cc-out .dtable{display:table;width:100%}.pgk .cf-list th{position:sticky;top:0;background:var(--bg2)}' +
+        '.main:is([data-w=xl],[data-w=l]) .pgk .cf-out{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto 1fr auto;gap:0 8px}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>.pgk-say{grid-area:1/1/2/3}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>.wts-fold{grid-area:4/1/5/3}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>#cf_gres{grid-area:2/1/4/2}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>#cf_ores{grid-area:2/2/3/3}' +
+        '.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>.card{grid-area:3/2/4/3;margin:0 0 8px}.cf-list{position:relative;max-height:300px;overflow-y:auto}.pgk .cf-list>table,.pgk .cc-out .dtable{display:table;width:100%}.pgk .cf-list th{position:sticky;top:0;background:var(--bg2)}' +
         '.pgk tr.is-bean td{background:var(--bg4)}.pgk tr.is-bean td:first-child{box-shadow:inset 3px 0 0 var(--accent)}' +
         '.pgk .cc-out{max-width:520px}.main:is([data-w=xl],[data-w=l],[data-w=m]) .cc-page .wts-io>.wts-in{flex:0 0 296px}.pgk .cc-out .dtable :is(td,th){padding:4px 10px}.pgk .cc-out tr[role=button]{cursor:pointer}.pgk .cc-out tr[role=button]:is(:hover,:focus-visible) td{background:var(--bg3)}.pgk .cc-out tr[role=button]:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}.pgk .pgk-hint{font-size:12px;color:var(--text2);margin:0 0 6px}@media (pointer:coarse){.pgk .cc-out .dtable td{height:36px;padding:0 10px}}';
     function _css() { if (typeof document === 'undefined' || !document.head || !document.createElement || _byId('wts_choke_css')) return; var s = document.createElement('style'); s.id = 'wts_choke_css'; s.textContent = CSS; document.head.appendChild(s); }
     function chokeTake(route) {
         _css(); var to = TO[route], out = {}, P = G.WTS_pageKit, link = function (names) { var m = {}; Object.keys(to).forEach(function (id) { var n = to[id]; if (typeof n === 'function') { if (names.bean) m[id] = function (g) { return n({ bean: g[names.bean] == null ? null : g[names.bean] }); }; return; } var x = names[n]; if (x) m[id] = x; }); return m; };
         var ratio = { gor: function (g) { return _wet(g, 'gor'); }, glr: function (g) { return _wet(g, 'glr'); }, wc: function (g) { return _wet(g, 'wc'); } };
-        out.sim = link(Object.assign({ p1: 'whp', p2: 'p2', t: 'wht', sg: 'sg', bean: 'bean', api: 'api' }, ratio)); out.sheet = link(Object.assign({ p1: 'whp', t: 'wht' }, ratio));
+        out.sim = link(Object.assign({ p1: 'whp', p2: 'p2', t: 'wht', sg: 'sg', bean: 'bean', api: 'api' }, ratio)); out.sheet = link(Object.assign({ p1: 'whp', p2: 'p2', t: 'wht' }, ratio));
         Object.keys(FROM).forEach(function (k) { if (k === route) return; var f = FROM[k], m = {}; Object.keys(to).forEach(function (id) { if (to[id] !== 'api' && !(k === 'choke' && (to[id] === 'bean' || id === 'ck_size'))) m[id] = to[id]; }); out[k] = { label: f.label, hint: f.hint, why: f.why, get: function () { return f.get(P && P.saved ? P.saved(k) : {}); }, map: m }; });
         return out;
     }
@@ -167720,6 +167776,16 @@ pipesz: {
         LIQ_ONLY.forEach(function (id) { var e = _byId(id + '_fg'); if (e && e.style) e.style.display = fluid === 'liquid' ? '' : 'none'; });
     }
 
+    // 6.6: only the shut-in pressure of "Next beans" is not right. The rate of the bean does not need it: tab Rate shows it, out of the report, which
+    // says what it always said. The tab of the field keeps the error.
+    function _rateOnly(res, r, inp) {
+        var F = G.WTS_pageKit && G.WTS_pageKit.get ? G.WTS_pageKit.get('chokeperf') : null; _pws = null;
+        if (!F || !r.keys.length || r.keys.some(function (k) { return k !== 'pws'; })) return;
+        var q = compute(Object.assign({}, inp, { pws: NaN })); if (!q.ok) return;
+        _pws = { r: q, p1: inp.p1, pws: inp.pws }; var d = document.createElement('div'); d.innerHTML = _resultsHtml(q);
+        [].slice.call(d.children).forEach(function (b) { var t = b.querySelector('.rbox-title'); if (!t || /^Bean-up/.test(t.textContent)) return; b.classList.add('rp-skip'); b.setAttribute('data-rp-nosnap', ''); res.appendChild(b); });
+    }
+    var _pws = null;
     function _calcImpl() {
         var root = _byId('ck_root'), res = _byId('ck_res');
         if (!root) return null;
@@ -167727,7 +167793,7 @@ pipesz: {
         for (var i = 0; i < ins.length; i++) if (ins[i].classList) ins[i].classList.remove('input-err');
         var inp = _readInputs();
         _showFields(inp.fluid);
-        var r = compute(inp);
+        var r = compute(inp); _pws = null;
         G.WTS_state = G.WTS_state || {};
         if (!r.ok) {
             G.WTS_state.chokeperf = { ok: false, errors: r.errors.slice(), q: null, ts: Date.now() };
@@ -167742,6 +167808,7 @@ pipesz: {
             }
             if (res) {
                 res.innerHTML = '<div class="val-error"><strong>Please fix the following:</strong><ul>' + items + '</ul></div>';
+                _rateOnly(res, r, inp);
                 res.setAttribute('data-done', '1');
             }
             return r;
@@ -167810,6 +167877,7 @@ pipesz: {
                 if (e && e.target && /^ck_/.test(e.target.id || '')) G.calcChokePerf();
             });
         }
+        var b0 = _byId('ck_size'); if (b0 && b0.setAttribute) try { Object.defineProperty(b0, '__wtsEntry', { configurable: true, get: function () { return _str('ck_sunit') === 'in' ? { cat: 'lengthSmall', unit: 'in', label: 'Bean size' } : { cat: 'size64', unit: '64ths', label: 'Bean size' }; } }); } catch (e) { /* a number only */ }      // "3/8 in" and "10 mm" are read
         if (G.WTS_pageKit && root) { G.WTS_pageKit.mount('chokeperf', root, _form()); root.addEventListener('change', _other, true); }
         G.calcChokePerf();
     }
@@ -167820,6 +167888,27 @@ pipesz: {
         var inch = t.value === 'in'; if (inch ? v < 2 : v > 3) return;      // the number is already one of that unit
         b.value = String(+(inch ? v / 64 : v * 64).toPrecision(8)); b.dispatchEvent(new Event('input', { bubbles: true }));
     }
+    // the closed line of the fold: an oil well has only the site in it; for gas the values that count, by name
+    function _folds(F) {
+        var f = F.folds[0]; if (!f || !f.api) return; var v = f.el.querySelector('.wts-fold-v'), t = f.el.querySelector('.wts-fold-t'), gas = _str('ck_fluid') !== 'liquid';
+        t.textContent = gas ? 'Cd, k, Z, impurities, site' : 'Site';
+        f.api.sum = function () {
+            var out = [], say = function (id, n, u) { var x = _num(id); if (_fin(x) && x !== 0) out.push(n + ' ' + (G.WTS_ui && G.WTS_ui.num ? G.WTS_ui.num(String(x)) : x) + (u || '')); };
+            if (_str('ck_fluid') !== 'liquid') { say('ck_cd', 'Cd'); say('ck_k', 'k'); say('ck_z', 'Z'); say('ck_co2', 'CO2', ' %'); say('ck_h2s', 'H2S', ' %'); say('ck_n2', 'N2', ' %'); }
+            out.push(_canon(function () { return _u(_patmIn(), 'pressureA', 2, 'psia'); })); v.textContent = out.join(' · ');
+        }; f.api.sum();
+    }
+    // tab Rate: the check lines of the rate, and one line that leads to the shut-in pressure when only that is not right
+    function _nextSay(F) {
+        var s = F.root.querySelector('.ck-say'), e = F.res[0].querySelector('.val-error'); if (!s) { s = document.createElement('div'); s.className = 'ck-say pgk-say rp-skip'; s.setAttribute('data-wts-pane', 'rate'); s.setAttribute('data-rp-nosnap', ''); F.res[0].parentNode.insertBefore(s, F.res[0]); }
+        s.innerHTML = ''; if (_pws && e) {
+            e.setAttribute('data-wts-pane', 'beanup'); var c = [].slice.call(F.res[0].querySelectorAll('.rbox')).filter(function (b) { return /^Checks/.test(b.textContent); })[0];
+            if (c) [].slice.call(c.children).forEach(function (x) { if (/^(✓|⚠)/.test(x.textContent) && !/^⚠ Shut-in/.test(x.textContent)) { var l = document.createElement('div'); l.className = 'pgk-l'; l.style.color = x.style.color; l.textContent = x.textContent; s.appendChild(l); } });
+            var b = document.createElement('button'), P = function (v) { return _u(v, 'pressureG', 0, 'psig'); }; b.type = 'button'; b.className = 'ck-go'; b.textContent = '⚠ Next beans: the shut-in WHP ' + P(_pws.pws) + ' is not above the flowing pressure ' + P(_pws.p1) + '.';
+            b.addEventListener('click', function () { G.WTS_panes.reveal(_byId('ck_pws'), { focus: true, ring: true }); }); s.appendChild(b);
+        }
+        if (F.panes) { F.panes.refresh(); if (_pws && e) F.panes.mark('beanup', 'bad'); }
+    }
     function _form() {
         _css();
         var gas = function () { return _str('ck_fluid') !== 'liquid'; }, R = {
@@ -167828,7 +167917,13 @@ pipesz: {
             ck_pws: ['Shut-in wellhead pressure', 0, 20000, '', { blank: true }], ck_qmg: ['Measured gas rate', 0, Infinity, '', { above: true, blank: true }], ck_qml: ['Measured liquid rate', 0, Infinity, '', { above: true, blank: true }], ck_n: ['Exponent n', 0.5, 1], ck_patm: ['Atmospheric pressure', 4, 16, '', { blank: true }]
         };
         return {
-            res: ['ck_res'], now: function (F) { return gas() ? ['Gas rate', F.val('Gas rate')] : ['Liquid rate', F.val('Liquid rate')]; },
+            res: ['ck_res'],
+            // the number a tester came for stands first
+            answers: function (F) {
+                var s = G.WTS_state && G.WTS_state.chokeperf, r = _pws ? _pws.r : s && s.ok ? s : null, g = gas(), v = function (t) { return r ? F.val(t).replace(/ \(.*$/, '') : '—'; };
+                return [{ label: g ? 'Gas rate' : 'Liquid rate', value: v(g ? 'Gas rate' : 'Liquid rate'), open: 'rate' }].concat(g ? [] : [{ label: 'Oil rate', value: v('Oil rate'), open: 'rate' }],
+                    [{ label: 'Flow regime', value: !r ? '—' : r.critical == null ? 'taken as critical' : r.critical ? 'Critical' : 'Sub-critical', st: !r || r.critical ? null : 'warn', open: 'rate', title: r && r.critical == null ? 'No downstream pressure given: not judged' : '', at: '.pgk-say' }, { label: 'Critical up to', value: v('Highest downstream pressure'), open: 'rate', title: 'Highest downstream pressure for critical flow' }]);
+            },
             left: [{ head: 'Bean and pressures', ids: ['ck_fluid', 'ck_size', 'ck_sunit', 'ck_p1', 'ck_p2', 'ck_t'] }, { head: 'Fluid', ids: ['ck_sg', 'ck_glr', 'ck_wc', 'ck_corr'] },
                 { fold: 'Cd, k, Z, impurities, site', key: 'cd', ids: ['ck_cd', 'ck_k', 'ck_z', 'ck_co2', 'ck_h2s', 'ck_n2', 'ck_patm'], mark: ['ck_k', 'ck_z'] },
                 { head: 'Bean-up', tab: 'beanup', ids: ['ck_pws', 'ck_qmg', 'ck_qml', 'ck_n'] }],
@@ -167838,6 +167933,7 @@ pipesz: {
             right: { rate: [{ box: 'Gas Flow', wide: true }, { box: 'Multiphase', wide: true }], beanup: [{ box: 'Bean-up Planning', wide: true }] },
             bar: { take: chokeTake('chokeperf') },
             after: function (F) {
+                _folds(F); _nextSay(F);
                 // while its tab is closed the plot has no size on the screen: the report gets it as it always was (600 x 340)
                 var cv = _byId('ck_chart'); if (cv && _plain && cv.closest('.wts-pane-off')) { cv.width = 600; cv.height = 340; cv.style.width = ''; cv.style.height = ''; try { _plain(cv); } catch (e) { /* cosmetic */ } }
                 // the box "Bean" repeats four inputs: it stays for the report, the screen has them in one line; "Checks" has its lines over the results

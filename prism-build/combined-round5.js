@@ -136,6 +136,13 @@
         if (_metric()) { var f = G.WTS_units.format(v, cat); return _fmt(f.value, dpMet == null ? dp : dpMet) + ' ' + f.label; }
         return _fmt(v, dp) + ' ' + impLabel;
     }
+    // A limit in the unit on the screen that holds when it is typed back into the field: at most (up = false) is rounded down, at least (up = true) is
+    // rounded up. beyond: the exact value itself does not pass yet (t_fill has to be longer than the response time, not equal to it).
+    function _lim(v, cat, dp, impLabel, up, beyond) {
+        var m = _metric(), x = m ? G.WTS_units.convertCategory(v, cat, 'imperial', 'metric') : v, k = Math.pow(10, dp), e = 1e-7 * Math.max(1, Math.abs(x)) * (beyond ? -1 : 0.01);
+        var n = (up ? Math.ceil(x * k - e * k) : Math.floor(x * k + e * k)) / k;
+        return { n: n + 0, text: _fmt(n + 0, dp) + ' ' + (m ? G.WTS_units.format(0, cat).label : impLabel) };
+    }
     function _uInt(v, cat, impLabel) {
         if (!_isNum(v)) return '—';
         if (_metric()) { var f = G.WTS_units.format(v, cat); return _fmtInt(f.value) + ' ' + f.label; }
@@ -373,6 +380,17 @@
         }
 
         // Build rationale narrative.
+        // The highest Hi-Pilot whose fill time is still longer than the response time (V_std·(m(RV) − m(HP))/P_std = q·t_resp), and the
+        // lowest RV that does it at this Hi-Pilot. 6.6: they are said rounded to the safe side, in the unit on the screen (_lim).
+        var dM = (qScfS * tResp * P_STD) / V_std;
+        var HPstar = zm.m(RD + P_ATM) - dM > 0 ? zm.inv(zm.m(RD + P_ATM) - dM) - P_ATM : -P_ATM;
+        var RDstar = zm.inv(zm.m(HP + P_ATM) + dM) - P_ATM;
+        var hasMawp = _isNum(MAWP) && MAWP > 0;
+        result.hiPilotMaxPass_psig = HPstar;
+        var hpLim = _lim(HPstar, 'pressureG', 0, 'psig', false, true), hpMawp = hasMawp ? _lim(0.9 * MAWP, 'pressureG', 0, 'psig', false) : null;
+        if (hpMawp && hpMawp.n < hpLim.n) hpLim = hpMawp;
+        // the setting to go to: '' when even a pilot at 0 psig trips too late
+        result.hiPilotAdvice = hpLim.n >= 0 ? hpLim.text : '';
         var rationale = '';
         if (pass) {
             rationale = 'PASS — at the chosen Hi-Pilot of ' + _u(HP, 'pressureG', 0, 'psig') + ', '
@@ -387,31 +405,29 @@
             //   V·(RD+14.7)/14.7 − V·(HPstar+14.7)/14.7 == qScfS · tResp
             //   HPstar = RD − qScfS·tResp·14.7 / V
             // (real gas: the same balance on P/Z, inverted for P)
-            var dM = (qScfS * tResp * P_STD) / V_std;
-            var HPstar = zm.inv(zm.m(RD + P_ATM) - dM) - P_ATM;
-            // Also solve for RD* such that t_fill at the existing HP gives tResp:
-            var RDstar = zm.inv(zm.m(HP + P_ATM) + dM) - P_ATM;
+            // Also solve for RD* such that t_fill at the existing HP gives tResp (both above).
 
             // v3.1: relief set pressure per ASME VIII-1 UG-134(a) / API 520 Part I §5 — a single
             // relief device is set at or below MAWP; 110 % of MAWP is the allowable
             // ACCUMULATION while relieving, not a set pressure (only a supplemental device of a
             // multiple-device installation may be set up to 105 % of MAWP). The old text
             // suggested raising the RV up to MAWP + 10 %, which is non-conservative.
-            var hasMawp = _isNum(MAWP) && MAWP > 0;
             var rd_relief = (hasMawp && RD < MAWP - 0.5) ? (' Note also that the RV setting (' + _u(RD, 'pressureG', 0, 'psig')
                 + ') is below the section MAWP (' + _u(MAWP, 'pressureG', 0, 'psig')
                 + '); raising a single RV up to MAWP is permissible (ASME VIII-1 UG-134).') : '';
-            var rdRaise = (!hasMawp || RDstar <= MAWP + 0.5)
-                ? ', OR raise the RV to ≥ ' + _u(RDstar, 'pressureG', 0, 'psig') + (hasMawp ? ' (at or below MAWP)' : ' (only if MAWP allows)')
-                : ' (raising the RV to ' + _u(RDstar, 'pressureG', 0, 'psig') + ' would put its set pressure above MAWP — not permitted for a single relief device)';
+            var rdUp = _lim(RDstar, 'pressureG', 0, 'psig', true, true), rdOk = !hasMawp || rdUp.n <= _lim(MAWP, 'pressureG', 6, 'psig', false).n;
+            var rdRaise = rdOk
+                ? ', OR raise the RV to ≥ ' + rdUp.text + (hasMawp ? ' (at or below MAWP)' : ' (only if MAWP allows)')
+                : ' (raising the RV to ' + rdUp.text + ' would put its set pressure above MAWP — not permitted for a single relief device)';
 
             rationale = 'FAIL — at the chosen Hi-Pilot of ' + _u(HP, 'pressureG', 0, 'psig') + ', '
                 + 'the section reaches the RV in only ' + tFill.toFixed(2)
                 + ' s, which is shorter than the ' + tResp.toFixed(1) + ' s ESD response: about '
                 + _uInt(Vrel, 'gasVolumeStd', 'scf') + ' vents through the RV before the ESD closes. '
-                + 'To pass: drop the Hi-Pilot to ≤ ' + _u(Math.max(0, HPstar), 'pressureG', 0, 'psig')
-                + rdRaise + ', '
-                + 'OR reduce the ESD response time below ' + tFill.toFixed(2) + ' s.'
+                + (result.hiPilotAdvice ? 'To pass: drop the Hi-Pilot to ≤ ' + result.hiPilotAdvice + rdRaise + ', '
+                    : 'No Hi-Pilot setting is low enough here: even ' + _u(0, 'pressureG', 0, 'psig') + ' trips too late' + (rdOk ? '' : rdRaise) + '. To pass: '
+                        + (rdOk ? 'raise the RV to ≥ ' + rdUp.text + (hasMawp ? ' (at or below MAWP)' : ' (only if MAWP allows)') + ', OR ' : ''))
+                + (result.hiPilotAdvice ? 'OR ' : '') + 'reduce the ESD response time below ' + (Math.floor(tFill * (tFill < 0.1 ? 1e4 : 100) + 1e-9) / (tFill < 0.1 ? 1e4 : 100)).toFixed(tFill < 0.1 ? 4 : 2) + ' s.'
                 + rd_relief;
         }
         result.rationale = rationale;
@@ -419,7 +435,7 @@
         // Engineering notes.
         if (_isNum(MAWP) && MAWP > 0 && RD > MAWP * 1.05 + 0.5) {
             result.notes.push('Caution — RV set pressure (' + _u(RD, 'pressureG', 0, 'psig')
-                + ') is above 105 % of MAWP (' + _u(MAWP * 1.05, 'pressureG', 0, 'psig')
+                + ') is above 105 % of MAWP (' + _lim(MAWP * 1.05, 'pressureG', 0, 'psig', false).text
                 + '), the highest set pressure ASME VIII-1 UG-134 allows even for a supplemental device. '
                 + 'Set a single RV at or below MAWP (110 % of MAWP is the allowable accumulation while relieving, not a set pressure).');
         } else if (_isNum(MAWP) && MAWP > 0 && RD > MAWP + 0.5) {
@@ -433,11 +449,11 @@
         result.hiPilotMax_psig = (_isNum(MAWP) && MAWP > 0) ? 0.9 * MAWP : null;
         if (_isNum(HP) && _isNum(MAWP) && MAWP > 0 && HP > MAWP) {
             result.notes.push('Caution — Hi-Pilot setting is ABOVE MAWP. Set the Hi-Pilot at least 10 % below MAWP (≤ '
-                + _u(0.9 * MAWP, 'pressureG', 0, 'psig') + ') or re-rate the section.');
+                + _lim(0.9 * MAWP, 'pressureG', 0, 'psig', false).text + ') or re-rate the section.');
         } else if (_isNum(HP) && _isNum(MAWP) && MAWP > 0 && HP > 0.9 * MAWP + 0.5) {
             result.notes.push('Caution — Hi-Pilot (' + _u(HP, 'pressureG', 0, 'psig') + ') is less than 10 % below MAWP ('
                 + _u(MAWP, 'pressureG', 0, 'psig') + '). Set it at or below 90 % of MAWP (≤ '
-                + _u(0.9 * MAWP, 'pressureG', 0, 'psig') + ').');
+                + _lim(0.9 * MAWP, 'pressureG', 0, 'psig', false).text + ').');
         }
         if (Math.abs(RD - HP) < 5) {
             result.notes.push('Hi-Pilot is within ' + _u(5, 'pressure', 0, 'psi') + ' of the RV setting; small instrument '
@@ -782,12 +798,14 @@
         svgBox.classList.add('wts-pane-off'); svgBox.setAttribute('inert', ''); svgBox.setAttribute('aria-hidden', 'true');
         var d = document.createElement('div'); d.className = 'fs-host rp-skip'; d.setAttribute('data-rp-nosnap', ''); svgBox.parentNode.insertBefore(d, svgBox.nextSibling); return d;
     }
-    if (_hasWin) G.WTS_flowLine = { html: _flow, host: _flowHost };
+    // do a location of this page and one of ESD Lo-Pilot mean the same trapped section? (own locations: only the user knows, so the value is offered)
+    function _sameSection(hi, lo) { return hi === 'custom' || lo === 'custom' ? true : hi === 'choke_us' ? lo === 'downstreamSSV' || lo === 'upstreamChoke' : hi === 'choke_ds' && lo === 'upstreamHeaterChoke'; }
+    if (_hasWin) G.WTS_flowLine = { html: _flow, host: _flowHost, sameSection: _sameSection };
     var _strip = null, _from = null;
     function _drawStrip(key, hp, rd, pass) {
         if (!_strip) return; var at = key === 'heater_tubes' ? 'heater_shell' : key, P = function (v) { return _u(v, 'pressureG', 0, 'psig'); };
         _strip.innerHTML = _flow([['wellhead', 'Wellhead'], ['choke_us', 'ESD/SSV'], ['sand_filter', 'Sand filter'], ['choke_ds', 'Choke'], ['heater_shell', 'Heater'], ['separator_inlet', 'Separator'], ['flare', 'Flare']].map(function (x) {
-            var on = x[0] === at, it = { name: x[1], sub: _stageSubLabel(x[0]).replace(' sep.', ''), on: on }; if (on && _isNum(hp)) { it.top = ['Hi-pilot ' + P(hp)].concat(_isNum(rd) ? ['RV ' + P(rd)] : []); it.topSt = pass === true ? 'ok' : pass === false ? 'bad' : ''; } return it; }));
+            var on = x[0] === at, it = { name: x[1], sub: _stageSubLabel(x[0]).replace(' sep.', '').replace(' + ', '/'), on: on }; if (on && _isNum(hp)) { it.top = ['Hi-pilot ' + P(hp)].concat(_isNum(rd) ? ['RV ' + P(rd)] : []); it.topSt = pass === true ? 'ok' : pass === false ? 'bad' : ''; } return it; }));
     }
     // whose numbers these are, as long as nobody typed one: the verdict of a preset is not that of the own well
     function _sayFrom(i) {
@@ -817,7 +835,12 @@
     function _mountKit(root) {
         var P = G.WTS_pageKit; _strip = _from = null; if (!P || !root || !root.querySelectorAll) return false; _way = null;
         root.removeAttribute('style'); _css(); _strip = _flowHost(document.getElementById('wts_esdhi_svg')); _from = document.createElement('div'); _from.className = 'fs-from rp-skip'; _from.setAttribute('data-rp-nosnap', '');
-        _res = null; var st = function () { return _res && !_res.error ? _res : null; };
+        _res = null; var st = function () { return _res && !_res.error ? _res : null; }, _why = function () { return [].slice.call(document.querySelectorAll('#wts_esdhi_results strong')).filter(function (x) { return x.textContent === 'Rationale'; }).map(function (x) { return x.parentNode; })[0]; };
+        var _noMawp = function () { var v; G.WTS_units && G.WTS_units.runCanonical ? G.WTS_units.runCanonical(function () { v = _readNum('wts_esdhi_mawp'); }) : (v = _readNum('wts_esdhi_mawp')); return !(v > 0); };
+        // the temperature of the gas in the chosen section, out of the steady results of the simulator (6.6): never that of the wellhead behind the choke
+        // The row of the box names the place the value is from (data-take)
+        var at = function () { var l = document.getElementById('wts_esdhi_loc'); return l ? l.value : ''; }, tOf = function (place, v) { document.getElementById('wts_esdhi_temp').setAttribute('data-take', 'Section gas temperature' + (place ? ' (' + place + ')' : '')); return v; };
+        var simT = function (g) { var k = at(), L = G.WTS_lastCalc, h = L && L.heater; return k === 'choke_ds' ? tOf('behind the choke', g.t2) : /^heater_/.test(k) ? tOf('heater outlet', h && _isNum(+h.Tout) ? +h.Tout : null) : k === 'separator_inlet' ? tOf('at the separator', g.tarr) : tOf('wellhead', g.wht); };
         var F = P.mount('esdhi', root, {
             live: [['calcESDHiPilot', 'wts_esdhi_results']], columns: false,
             left: [{ ids: ['wts_esdhi_loc'] }, { head: 'Section and gas', ids: ['wts_esdhi_volume', 'wts_esdhi_temp', 'wts_esdhi_q', 'wts_esdhi_sg'] },
@@ -827,13 +850,17 @@
                 wts_esdhi_hp: ['Hi-pilot setting', 0, Infinity], wts_esdhi_rd: ['RV setting', 0, Infinity], wts_esdhi_mawp: ['Section MAWP', 0, Infinity, '', { blank: true }], wts_esdhi_tresp: ['ESD response time', 0, Infinity, 's', { above: true }] },
             fold: [['Method and limits', '.info-bar']],
             answers: function () {
-                var r = st(); if (!r) return [{ label: 'Hi-pilot', value: '—' }, { label: 'Time to reach RV', value: '—' }, { label: 'Margin', value: '—' }, { label: 'Gas through the RV', value: '—' }];
-                var s = r.pass ? 'ok' : 'bad'; return [{ label: 'Hi-pilot', value: r.pass ? 'PASS' : 'FAIL', st: r.pass && r.notes.some(function (x) { return /^(Caution|⚠)/.test(x); }) ? 'warn' : s }, { label: 'Time to reach RV', value: _fmt(r.timeToReachRV_s, 2) + ' s', st: s }, { label: 'Margin', value: _fmt(r.marginSeconds, 2) + ' s', st: s },
+                var r = st(); if (!r) return [{ label: 'Hi-pilot', value: '—' }, { label: 'Highest setting', value: '—' }, { label: 'Time to reach RV', value: '—' }, { label: 'Margin', value: '—' }, { label: 'Gas through the RV', value: '—' }];
+                // a pass is green only when nothing is left to look at: every note except the plain information on Z, and settings nobody compared with a MAWP
+                var s = r.pass ? 'ok' : 'bad', look = _noMawp() || r.notes.some(function (x) { return !/^Real-gas Z governs/.test(x); });
+                return [{ label: 'Hi-pilot', value: r.pass ? 'PASS' : 'FAIL', st: r.pass && look ? 'warn' : s, title: r.pass && look ? 'It passes, with something to look at: see the notes' : '', at: '#wts_esdhi_results>:first-child' },
+                    { label: 'Highest setting', value: r.hiPilotAdvice || 'none passes', st: r.hiPilotAdvice ? null : 'bad', title: 'The highest hi-pilot that still passes with these values' + (_noMawp() ? '; no MAWP given' : ', and at most 90 % of the MAWP'), at: _why }, { label: 'Time to reach RV', value: _fmt(r.timeToReachRV_s, 2) + ' s', st: s }, { label: 'Margin', value: _fmt(r.marginSeconds, 2) + ' s', st: s },
                     { label: 'Gas through the RV', value: _uInt(r.gasReleasedToAtmosphere_scf, 'gasVolumeStd', 'scf'), st: r.gasReleasedToAtmosphere_scf > 0 ? 'bad' : null }]; },
+            checks: function () { return st() && _noMawp() ? [{ st: 'warn', text: 'MAWP not given: the settings are not checked against it.' }] : []; },
             bar: {
-                take: { sim: { wts_esdhi_q: 'gas', wts_esdhi_temp: 'wht', wts_esdhi_sg: 'sg' }, sheet: { wts_esdhi_q: 'gas' },
-                    flowline: { label: 'Flowline Pressure Drop', hint: 'gas rate, gravity, temperature', why: 'Nothing was entered there yet', get: function () { var f = P.saved('flowline'); return f.fl_qg == null ? null : f; }, map: { wts_esdhi_q: 'fl_qg', wts_esdhi_sg: 'fl_sgg', wts_esdhi_temp: 'fl_t0' } },
-                    esdlo: { label: 'ESD Lo-Pilot', hint: 'gas gravity and temperature', why: 'Nothing was entered there yet', get: function () { var f = P.saved('esdlo'); return f.wts_esdlo_sg == null ? null : f; }, map: { wts_esdhi_sg: 'wts_esdlo_sg', wts_esdhi_temp: 'wts_esdlo_temp' } } },
+                take: { sim: { wts_esdhi_q: 'gas', wts_esdhi_temp: simT, wts_esdhi_sg: 'sg' }, sheet: { wts_esdhi_q: 'gas' },
+                    flowline: { label: 'Flowline Pressure Drop', hint: 'gas rate, gravity, temperature', why: 'Nothing was entered there yet', get: function () { var f = P.saved('flowline'); return f.fl_qg == null ? null : f; }, map: { wts_esdhi_q: 'fl_qg', wts_esdhi_sg: 'fl_sgg', wts_esdhi_temp: function (f) { return at() === 'choke_ds' || at() === 'custom' ? tOf('behind the choke', f.fl_t0) : tOf('', null); } } },      // that page has the temperature behind the choke
+                    esdlo: { label: 'ESD Lo-Pilot', hint: 'gas gravity and temperature', why: 'Nothing was entered there yet', get: function () { var f = P.saved('esdlo'); return f.wts_esdlo_sg == null ? null : f; }, map: { wts_esdhi_sg: 'wts_esdlo_sg', wts_esdhi_temp: function (f) { return tOf('section of the lo-pilot', _sameSection(at(), f.wts_esdlo_location) ? f.wts_esdlo_temp : null); } } } },
                 tools: [{ id: 'wts_esdhi_preset', label: 'Reset to preset', title: 'Puts the values of the chosen location back into volume, temperature and pressures', run: function () { document.getElementById('wts_esdhi_reset').click(); } }]
             },
             // the table "Inputs" repeats the eight fields beside it: closed, in the report
@@ -1161,6 +1188,16 @@
         if (_metric()) { var f = G.WTS_units.format(v, cat); return _fmt(f.value, dpMet == null ? dp : dpMet) + ' ' + f.label; }
         return _fmt(v, dp) + ' ' + impLabel;
     }
+    // a limit rounded to the safe side in the unit on the screen, so that the number shown holds when it is typed (up = false: at most, true: at least)
+    function _lim(v, cat, dp, impLabel, up) {
+        var m = _metric(), x = m ? G.WTS_units.convertCategory(v, cat, 'imperial', 'metric') : v, k = Math.pow(10, dp), e = 1e-10 * Math.max(1, Math.abs(x));
+        return _fmt((up ? Math.ceil(x * k - e * k) : Math.floor(x * k + e * k)) / k + 0, dp) + ' ' + (m ? G.WTS_units.format(0, cat).label : impLabel);
+    }
+    // the recommended set point, one number for the tile, the results and the report: whole units, with decimals only where the window is that narrow
+    function _rec(r) {
+        for (var dp = 0; dp < 3; dp++) { var t = _lim(r.psl_target_psig, 'pressureG', dp, 'psig', false), n = parseFloat(t), lo = _metric() ? G.WTS_units.convertCategory(r.leakDrawdownPressure_psig, 'pressureG', 'imperial', 'metric') : r.leakDrawdownPressure_psig; if (n >= lo || !(r.leakDrawdownPressure_psig < r.psl_target_psig)) break; }
+        return t;
+    }
     function _ulab(cat, impLabel) { return _metric() ? G.WTS_units.format(0, cat).label : impLabel; }
     // Standard pressure of the scf: the standard-conditions setting when one
     // is chosen (the leak rate is entered on that basis), else 14.7 psia.
@@ -1352,7 +1389,7 @@
         if (!nuisanceOk) {
             rationale = 'The PSL set point (' + _u(psl, 'pressureG', 1, 'psig') + ') is inside the ' + _u(margin, 'pressure', 1, 'psi') +
                 ' false-trip margin below the flowing pressure (' + _u(Pflow, 'pressureG', 0, 'psig') + '): normal pressure swings would trip the ESD. ' +
-                'Set it at or below ' + _u(psl_rec, 'pressureG', 1, 'psig') + '.';
+                (psl_rec > 0 ? 'Set it at or below ' + _lim(psl_rec, 'pressureG', 1, 'psig', false) + '.' : 'The margin is larger than the flowing pressure, so no set point fits: enter a smaller one.');
         } else if (!aboveAtm) {
             rationale = 'A PSL at or below 0 ' + _ulab('pressureG', 'psig') + ' can never trip: a leak to atmosphere cannot take the section below atmospheric pressure.';
         } else if (!inTime) {
@@ -1366,7 +1403,7 @@
                     ? ' and empties the ' + _u(V, 'volumeFt3', 2, 'ft³', 3) + ' section to atmospheric pressure in ' + _fmt(tAtm_s, 2) + ' s. A PSL at '
                     : ' in ' + _fmt(tresp, 1) + ' s and depressures the ' + _u(V, 'volumeFt3', 2, 'ft³', 3) + ' section by ' + _u(dP_psi, 'pressure', 1, 'psi') +
                       ' (to ' + _u(Pafter_psig, 'pressureG', 1, 'psig') + '). A PSL at ')
-                + _u(psl, 'pressureG', 1, 'psig') + ' trips after ' + _fmt(t_trip_s, 2) +
+                + (pslIn != null ? _u(psl, 'pressureG', 1, 'psig') : _lim(psl, 'pressureG', 1, 'psig', false)) + ' trips after ' + _fmt(t_trip_s, 2) +
                 ' s, within the required ' + _fmt(tresp, 1) + ' s, and sits ' + _u(Pflow - psl, 'pressure', 1, 'psi') + ' below the flowing pressure.';
         }
 
@@ -1665,7 +1702,7 @@
         var resetBtn = document.getElementById('wts_esdlo_reset_btn');
         if (resetBtn) resetBtn.addEventListener('click', function () {
             var K = G.WTS_perfkit, ui = G.WTS_ui, was = K && ui ? K.vals(ALL_IDS) : null;
-            if (locSel) locSel.value = 'upstreamHeaterChoke';
+            var loc = _keepLoc && locSel ? locSel.value : 'upstreamHeaterChoke'; if (locSel) locSel.value = loc;      // 6.6: the button in the bar keeps the location, as on ESD Hi-Pilot
             var ql = document.getElementById('wts_esdlo_qleak');
             var tr = document.getElementById('wts_esdlo_tresp');
             var mg = document.getElementById('wts_esdlo_margin');
@@ -1678,10 +1715,10 @@
             if (ps) ps.value = '';
             var sgEl = document.getElementById('wts_esdlo_sg');
             if (sgEl) sgEl.value = 0.78;
-            _applyLocationDefaults(); _loc = 'upstreamHeaterChoke';
+            _applyLocationDefaults(); _loc = loc; if (loc === 'custom') [['volume', 'volume'], ['pflow', 'pflow'], ['whsip', 'whsip']].forEach(function (x) { var e = document.getElementById('wts_esdlo_' + x[0]); if (e) e.value = DEFAULTS.custom[x[1]]; });
             _runCalc();
             if (!was) return; var now = K.vals(ALL_IDS), same = ALL_IDS.every(function (id) { return now[id] === was[id]; });
-            ui.done(same ? 'The fields hold the default values' : 'The default values are in the fields', same ? {} : { undo: function () { K.put(was); _loc = was.wts_esdlo_location; _drawLoc(); } });
+            ui.done(same ? 'The fields hold the values of the preset' : 'Preset ' + (DEFAULTS[loc] || {}).label.replace(/\.+$/, '') + ' is in the fields', same ? {} : { undo: function () { K.put(was); _loc = was.wts_esdlo_location; _drawLoc(); } });
         });
 
         var calcBtn = document.getElementById('wts_esdlo_calc_btn');
@@ -1708,7 +1745,7 @@
     var _way = null;                                   // {was: the own values, now: those of the location over them}
     var LOC_IDS = ['wts_esdlo_location', 'wts_esdlo_volume', 'wts_esdlo_pflow', 'wts_esdlo_whsip'];
     var ALL_IDS = LOC_IDS.concat(['wts_esdlo_qleak', 'wts_esdlo_temp', 'wts_esdlo_sg', 'wts_esdlo_tresp', 'wts_esdlo_margin', 'wts_esdlo_psl']);
-    var _strip = null, _from = null;
+    var _strip = null, _from = null, _keepLoc = false;
     function _drawLoc() { var sel = document.getElementById('wts_esdlo_location'), sch = document.getElementById('wts_esdlo_schematic'); if (sel && sch) { sch.innerHTML = _schematicSVG(sel.value); _drawStrip(sel.value); } }
     // the line of equipment with the three taps of a lo-pilot (23-esd-hipilot.js); the drawing itself stays for the report
     function _drawStrip(key) {
@@ -1719,7 +1756,7 @@
     // whose numbers these are, as long as nobody typed one
     function _sayFrom(i) {
         if (!_from) return; var l = document.getElementById('wts_esdlo_location'), d = l && l.value !== 'custom' && DEFAULTS[l.value], near = function (a, b) { return Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b)); };
-        _from.textContent = d && near(i.sectionVolume_ft3, d.volume) && near(i.sectionFlowingPressure_psig, d.pflow) && near(i.detectableLeakRate_MMscfd, 25) && near(i.esdResponseTime_s, 5) && near(i.gasSG, 0.78) ? 'Values this page starts with for the location, not those of your well. Type your own.' : '';
+        _from.textContent = d && near(i.sectionVolume_ft3, d.volume) && near(i.sectionFlowingPressure_psig, d.pflow) && near(i.detectableLeakRate_MMscfd, 25) && near(i.esdResponseTime_s, 5) && near(i.gasSG, 0.78) && near(i.safetyMargin_psig, 5) && near(i.sectionTemp_F, 60) && near(i.whsip_psig, d.whsip) && i.pslSetpoint_psig === '' ? 'Values this page starts with for the location, not those of your well. Type your own.' : '';
     }
     var CSS = '.main:is([data-w=xl],[data-w=l]) #wts_esdlo_root .wts-out{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:0 8px;align-items:start}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_results{display:contents}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_root .wts-out>*,.main:is([data-w=xl],[data-w=l]) #wts_esdlo_results>*{grid-column:1/-1;margin-bottom:8px;order:5}' +
         '.main:is([data-w=xl],[data-w=l]) #wts_esdlo_root .wts-out>.lo-status{grid-area:1/1/2/2}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_results>.rbox{grid-area:2/1/3/2}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_results>.pgk-scroll{grid-area:1/2/4/3}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_results>.val-error{grid-area:1/2/2/3}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_root .wts-out>.lo-draw{order:4}' +
@@ -1732,6 +1769,9 @@
         var rc = document.getElementById('wts_esdlo_resultcard'), st = document.getElementById('wts_esdlo_status').closest('.card'), dr = document.getElementById('wts_esdlo_schematic').closest('.card'); rc.style.display = ''; st.classList.add('lo-status'); dr.classList.add('lo-draw'); [st, dr].forEach(function (c) { c.querySelector('.card-title').classList.add('wts-vh'); });
         var sec = document.getElementById('wts_esdlo_tresp').closest('.fg-item'); _strip = G.WTS_flowLine ? G.WTS_flowLine.host(document.getElementById('wts_esdlo_schematic')) : null; _from = document.createElement('div'); _from.className = 'fs-from rp-skip'; _from.setAttribute('data-rp-nosnap', '');
         _res = null; var last = function () { return _res && !_res.error ? _res : null; };
+        var at = function () { var l = document.getElementById('wts_esdlo_location'); return l ? l.value : ''; }, name = function (id, w, place, v) { document.getElementById('wts_esdlo_' + id).setAttribute('data-take', w + ' (' + place + ')'); return v; };
+        var pOf = function (g) { return at() === 'upstreamHeaterChoke' ? name('pflow', 'Section flowing pressure', 'behind the choke', g.p2) : name('pflow', 'Section flowing pressure', 'wellhead', g.whp); }, tOf = function (g) { return at() === 'upstreamHeaterChoke' ? name('temp', 'Section gas temperature', 'behind the choke', g.t2) : name('temp', 'Section gas temperature', 'wellhead', g.wht); };
+        var same = function (f) { var L = G.WTS_flowLine; return !!L && L.sameSection(f.wts_esdhi_loc, at()); };      // the volume of another section is no volume of this one
         var F = P.mount('esdlo', root, {
             live: [['calcESDLoPilot', 'wts_esdlo_results']], columns: false,
             left: [{ ids: ['wts_esdlo_location'] }, { head: 'Trapped section', ids: ['wts_esdlo_volume', 'wts_esdlo_pflow', 'wts_esdlo_whsip', 'wts_esdlo_temp', 'wts_esdlo_sg'] }, { head: 'Leak and pilot', ids: ['wts_esdlo_qleak', 'wts_esdlo_tresp', 'wts_esdlo_margin', 'wts_esdlo_psl'], el: '.info-bar' }],
@@ -1741,13 +1781,17 @@
             answers: function () {
                 var r = last(); if (!r) return [{ label: 'Lo-pilot', value: '—' }, { label: 'Recommended PSL', value: '—' }, { label: 'Trips after', value: '—' }, { label: 'Pressure drop', value: '—' }];
                 var s = !r.pass ? 'bad' : r.lowSensitivity || (r.warnings || []).length ? 'warn' : 'ok';
-                return [{ label: 'Lo-pilot', value: r.pass ? 'PASS' : 'FAIL', st: s }, { label: 'Recommended PSL', value: _u(r.psl_target_psig, 'pressureG', 0, 'psig') }, { label: 'Trips after', value: isFinite(r.timeToTrip_s) ? _fmt(r.timeToTrip_s, 2) + ' s' : 'never', st: r.inTime ? null : 'bad' }, { label: 'Pressure drop', value: _u(r.pressureDrop_psi, 'pressure', 1, 'psi') }]; },
-            // three rows only repeat an input: out of sight, in the report
-            after: function (F) { [].forEach.call(F.res[0].querySelectorAll('table tr'), function (t) { if (/^(Section gas temperature|False-trip margin|WHSIP)/.test(t.textContent.trim())) [].forEach.call(t.cells, function (c) { c.classList.add('pgk-x'); }); }); },
+                var none = !(r.psl_target_psig > 0), never = !r.aboveAtm || !isFinite(r.timeToTrip_s);
+                return [{ label: 'Lo-pilot', value: r.pass ? 'PASS' : 'FAIL', st: s, at: '#wts_esdlo_status' }, { label: 'Recommended PSL', value: none ? '—' : _rec(r), st: none ? 'bad' : null, title: none ? 'None: the false-trip margin is larger than the flowing pressure' : 'Flowing pressure less the false-trip margin', at: '#wts_esdlo_results .rbox' },
+                    { label: 'Trips after', value: never ? 'never' : _fmt(r.timeToTrip_s, 2) + ' s', st: never || !r.inTime ? 'bad' : null, title: r.aboveAtm ? '' : 'A leak cannot take the section below atmospheric pressure', at: '#wts_esdlo_status' }, { label: 'Pressure drop', value: _u(r.pressureDrop_psi, 'pressure', 1, 'psi') }]; },
+            // three rows only repeat an input: out of sight, in the report. So does a time to a set point that is never reached
+            after: function (F) { [].forEach.call(F.res[0].querySelectorAll('table tr'), function (t) { if (/^(Section gas temperature|False-trip margin|WHSIP)/.test(t.textContent.trim()) || (_res && !_res.error && !_res.aboveAtm && /^Time to reach PSL/.test(t.textContent.trim()))) [].forEach.call(t.cells, function (c) { c.classList.add('pgk-x'); }); }); },
             bar: {
-                take: { sim: { wts_esdlo_pflow: 'whp', wts_esdlo_temp: 'wht', wts_esdlo_sg: 'sg' }, sheet: { wts_esdlo_pflow: 'whp', wts_esdlo_temp: 'wht' },
-                    esdhi: { label: 'ESD Hi-Pilot', hint: 'volume, gas gravity, temperature', why: 'Nothing was entered there yet', get: function () { var f = P.saved('esdhi'); return f.wts_esdhi_sg == null ? null : f; }, map: { wts_esdlo_volume: 'wts_esdhi_volume', wts_esdlo_sg: 'wts_esdhi_sg', wts_esdlo_temp: 'wts_esdhi_temp' } } },
-                tools: [{ id: 'wts_esdlo_preset', label: 'Reset defaults', title: 'Puts the values this page started with back into all fields', run: function () { document.getElementById('wts_esdlo_reset_btn').click(); } }]
+                // pressure and temperature belong to the tap: wellhead for PSL A and B, behind the production choke for PSL C. The row names the place (data-take)
+                take: { sim: { wts_esdlo_pflow: pOf, wts_esdlo_temp: tOf, wts_esdlo_sg: 'sg' }, sheet: { wts_esdlo_pflow: pOf, wts_esdlo_temp: tOf },
+                    esdhi: { label: 'ESD Hi-Pilot', hint: 'volume, gas gravity, temperature', why: 'Nothing was entered there yet', get: function () { var f = P.saved('esdhi'); return f.wts_esdhi_sg == null ? null : f; },
+                        map: { wts_esdlo_volume: function (f) { return same(f) ? f.wts_esdhi_volume : null; }, wts_esdlo_sg: 'wts_esdhi_sg', wts_esdlo_temp: function (f) { return name('temp', 'Section gas temperature', 'section of the hi-pilot', same(f) ? f.wts_esdhi_temp : null); } } } },
+                tools: [{ id: 'wts_esdlo_preset', label: 'Reset to preset', title: 'Puts the values of the chosen location and the usual leak, time and margin back into the fields', run: function () { _keepLoc = true; try { document.getElementById('wts_esdlo_reset_btn').click(); } finally { _keepLoc = false; } } }]
             }
         });
         if (F) { var s0 = document.getElementById('wts_esdlo_status'); if (sec) sec.classList.add('lo-sec'); s0.parentNode.insertBefore(_from, s0); _drawLoc(); }
@@ -1824,13 +1868,13 @@
               '<div class="rbox-title">PSL Setting</div>' +
               '<div class="rrow">' +
                 '<span class="rl">Recommended PSL setpoint</span>' +
-                '<span class="rv" style="font-size:20px;">' + _u(r.psl_target_psig, 'pressureG', 0, 'psig') + '</span>' +
+                '<span class="rv" style="font-size:20px;">' + (r.psl_target_psig > 0 ? _rec(r) : '—') + '</span>' +
               '</div>' +
               (r.psl_from_input ?
               '<div class="rrow"><span class="rl">PSL set point checked</span><span class="rv">' + _u(r.psl_used_psig, 'pressureG', 1, 'psig') + '</span></div>' : '') +
               '<div class="rrow">' +
                 '<span class="rl">Trip window (reached in time … clear of false trips)</span>' +
-                '<span class="rv">' + _u(r.leakDrawdownPressure_psig, 'pressureG', 1, 'psig') + ' … ' + _u(r.psl_target_psig, 'pressureG', 1, 'psig') + '</span>' +
+                '<span class="rv">' + (r.psl_target_psig > 0 ? _lim(r.leakDrawdownPressure_psig, 'pressureG', 1, 'psig', true) + ' … ' + _lim(r.psl_target_psig, 'pressureG', 1, 'psig', false) : 'none') + '</span>' +
               '</div>' +
               '<div class="rrow">' +
                 '<span class="rl">Drawdown from P_flow</span>' +
@@ -3491,6 +3535,7 @@
         var protection_status = 'green';
         var rationale = '';
         var q_ = function (v) { return _u(v, 'gasRate', 2, 'MMscfd', 1); };
+        var none = 'No bore protects a tank with a max design pressure of ' + _u(Math.max(0, tankP_psig), 'pressureG', 0, 'psig') + ': its vent takes no gas (LCV blowby ' + q_(Q_lcv) + '). Enter the design pressure of the tank.';
         if (Q_lcv <= Q_vent) {
             rationale = 'LCV blowby (' + q_(Q_lcv) +
                 ') is below vent capacity (' + q_(Q_vent) +
@@ -3498,24 +3543,21 @@
         } else if (isFinite(Q_ro_installed) && Q_ro_installed <= Q_vent) {
             rationale = 'LCV blowby (' + q_(Q_lcv) +
                 ') exceeds vent capacity but the installed ' +
-                ro_size_64.toFixed(0) + '/64" RO throttles flow to ' +
+                _in64(ro_size_64) + '" RO throttles flow to ' +
                 q_(Q_ro_installed) + ', below the ' +
                 q_(Q_vent) + ' vent limit. Adequate.';
         } else if (isFinite(Q_ro_installed) && Q_ro_installed > Q_vent) {
             protection_status = 'red';
-            rationale = 'RO is undersized: ' + ro_size_64.toFixed(0) +
-                '/64" passes ' + q_(Q_ro_installed) +
+            // 6.6: a restriction orifice protects when its bore is small enough, so a bore above the limit is too large (it was called undersized)
+            rationale = isFinite(ro_target_size) ? 'RO is too large: ' + _in64(ro_size_64) +
+                '" passes ' + q_(Q_ro_installed) +
                 ' > vent ' + q_(Q_vent) +
-                '. Reduce RO bore to ≈ ' +
-                (isFinite(ro_target_size) ? ro_target_size.toFixed(1) : '?') +
-                '/64".';
+                '. Reduce RO bore to ' + _bore(ro_target_size) + '" or smaller.' : none;
         } else {
             protection_status = 'red';
-            rationale = 'LCV blowby (' + q_(Q_lcv) +
+            rationale = isFinite(ro_target_size) ? 'LCV blowby (' + q_(Q_lcv) +
                 ') exceeds vent capacity (' + q_(Q_vent) +
-                '). Install RO of bore ≈ ' +
-                (isFinite(ro_target_size) ? ro_target_size.toFixed(1) : '?') +
-                '/64" to protect tank.';
+                '). Install RO with a bore of ' + _bore(ro_target_size) + '" or smaller to protect tank.' : none;
         }
 
         // 8. Flammability footprint at vent exit (post-RO Q ≈ Q_vent target)
@@ -3569,6 +3611,9 @@
         if (_metric()) { var f = G.WTS_units.format(v, cat); return Number(f.value).toFixed(dpMet == null ? dp : dpMet) + ' ' + f.label; }
         return Number(v).toFixed(dp) + ' ' + impLabel;
     }
+    // the largest bore that still protects, rounded down to a tenth: that number typed into RO Size has to pass (6.6). A bore as it was typed.
+    function _bore(d) { return (Math.floor(d * 10 * (1 - 1e-9)) / 10).toFixed(1) + '/64'; }
+    function _in64(d) { return String(+Number(d).toFixed(2)) + '/64'; }
     function _setText(id, txt) {
         var el = _$(id);
         if (el) el.textContent = txt;
@@ -3776,7 +3821,7 @@
     var _strip = null;                                 // the line of equipment on the screen (23-esd-hipilot.js); the drawing itself stays for the report
     function _drawStrip(i, r) {
         if (!_strip) return; var bad = r.protection_status === 'red' ? 'bad' : 'ok', ro = isFinite(i.ro_size_64ths) && i.ro_size_64ths > 0;
-        _strip.innerHTML = G.WTS_flowLine.html([{ name: 'Separator', sub: _u(i.sepDesignPressure_psig, 'pressureG', 0, 'psig') }, { name: 'LCV', sub: i.lcv_size_in + ' in' }, { name: 'RO', sub: ro ? i.ro_size_64ths.toFixed(0) + '/64 in' : 'none', st: r.ro_required ? bad : null }, { name: 'Tank', sub: _u(i.tank_design_pressure_psig, 'pressureG', 0, 'psig'), st: bad }, { name: 'Vent', sub: i.vent_NPS + ' in' }],
+        _strip.innerHTML = G.WTS_flowLine.html([{ name: 'Separator', sub: _u(i.sepDesignPressure_psig, 'pressureG', 0, 'psig') }, { name: 'LCV', sub: i.lcv_size_in + ' in' }, { name: 'RO', sub: ro ? _in64(i.ro_size_64ths) + ' in' : 'none', st: r.ro_required ? bad : null }, { name: 'Tank', sub: _u(i.tank_design_pressure_psig, 'pressureG', 0, 'psig'), st: bad }, { name: 'Vent', sub: i.vent_NPS + ' in' }],
             'Gas that blows by the LCV goes through the RO into the tank and leaves through the vent.', 60);
     }
     var CSS = '.main:is([data-w=xl],[data-w=l],[data-w=m]) #wts_ll_results{display:flex;flex-wrap:wrap;gap:0 8px;align-items:flex-start}.main:is([data-w=xl],[data-w=l],[data-w=m]) #wts_ll_results>.card{flex:1 1 250px;min-width:0}.main:is([data-w=xl],[data-w=l],[data-w=m]) #wts_ll_results>.card:first-child{flex:1.7 1 330px}#wts_ll_root .wts-out{display:flex;flex-direction:column}#wts_ll_root .wts-out>.ll-draw{order:3;margin:0!important}#wts_ll_root .ll-draw svg{display:block;margin:0 auto}' +
@@ -3796,8 +3841,8 @@
                 wts_ll_tank_p: ['Tank design pressure', 0, Infinity], wts_ll_vent_len: ['Vent length', 0, Infinity, '', { above: true }], wts_ll_wind: ['Wind velocity', 0, Infinity], wts_ll_q_gas: ['Gas flow rate', 0, Infinity], wts_ll_qoil: ['Oil rate', 0, Infinity, '', { above: true }], wts_ll_sg_oil: ['Oil gravity', 0, Infinity, '', { above: true }] },
             answers: function () {
                 var r = _last, q = function (v) { return v == null || !isFinite(v) ? '—' : _u(v, 'gasRate', 2, 'MMscfd', 0); }; if (!r) return [{ label: 'Tank', value: '—' }];
-                var bad = r.protection_status === 'red'; return [{ label: 'Tank', value: bad ? 'NOT PROTECTED' : 'Protected', st: bad ? 'bad' : 'ok' }, { label: 'LCV blowby', value: q(r.max_gas_through_lcv_MMscfd), st: bad ? 'bad' : null }, { label: 'Vent capacity', value: q(r.vent_max_capacity_MMscfd) },
-                    { label: 'RO passes', value: q(r.ro_max_throughput_MMscfd), st: r.ro_required && !(r.ro_max_throughput_MMscfd <= r.vent_max_capacity_MMscfd) ? 'bad' : null }, { label: 'RO bore, at most', value: !r.ro_required ? 'no RO needed' : r.ro_required_size_64ths == null ? '—' : r.ro_required_size_64ths.toFixed(1) + '/64 in' }]; },
+                var bad = r.protection_status === 'red'; return [{ label: 'Tank', value: bad ? 'NOT PROTECTED' : 'Protected', st: bad ? 'bad' : 'ok', at: '.ll-why' }, { label: 'LCV blowby', value: q(r.max_gas_through_lcv_MMscfd), st: bad ? 'bad' : null }, { label: 'Vent capacity', value: q(r.vent_max_capacity_MMscfd) },
+                    { label: 'RO passes', value: q(r.ro_max_throughput_MMscfd), st: r.ro_required && !(r.ro_max_throughput_MMscfd <= r.vent_max_capacity_MMscfd) ? 'bad' : null }, { label: 'RO bore, at most', value: !r.ro_required ? 'no RO needed' : r.ro_required_size_64ths == null ? 'none protects' : _bore(r.ro_required_size_64ths) + ' in', st: r.ro_required && r.ro_required_size_64ths == null ? 'bad' : null, title: 'The largest bore that still protects the tank' }]; },
             // one row only repeats an input: out of sight, in the report
             after: function (F) { [].forEach.call(F.res[0].querySelectorAll('table tr'), function (t) { if (/^Installed RO Bore/.test(t.textContent.trim())) [].forEach.call(t.cells, function (c) { c.classList.add('pgk-x'); }); }); },
             // the separator pressure is no operating pressure here (design or trip pressure): it is not taken over
@@ -3842,10 +3887,10 @@
             ? 'color:#ff7b72;font-weight:700' : 'color:#3fb950;font-weight:700';
 
         var roSize_target = (r.ro_required_size_64ths != null && isFinite(r.ro_required_size_64ths))
-            ? r.ro_required_size_64ths.toFixed(1) + '/64"'
+            ? _bore(r.ro_required_size_64ths) + '"'
             : 'n/a';
         var roSize_inst = isFinite(inputs.ro_size_64ths) && inputs.ro_size_64ths > 0
-            ? inputs.ro_size_64ths.toFixed(0) + '/64"'
+            ? _in64(inputs.ro_size_64ths) + '"'
             : 'n/a';
         var roTPut = (r.ro_max_throughput_MMscfd != null)
             ? _u(r.ro_max_throughput_MMscfd, 'gasRate', 2, 'MMscfd', 1)
@@ -3854,7 +3899,7 @@
         var roOk = (r.ro_max_throughput_MMscfd != null && r.ro_max_throughput_MMscfd <= r.vent_max_capacity_MMscfd)
             ? '<span style="color:#3fb950;font-weight:700">RO adequate</span>'
             : (r.ro_max_throughput_MMscfd != null
-                ? '<span style="color:#ff7b72;font-weight:700">RO undersized</span>'
+                ? (!r.ro_required ? '<span style="color:#8b949e">no RO needed</span>' : '<span style="color:#ff7b72;font-weight:700">' + (r.ro_required_size_64ths == null ? 'no bore protects this tank' : 'RO too large: ' + _in64(inputs.ro_size_64ths) + ' above the ' + _bore(r.ro_required_size_64ths) + ' allowed') + '</span>')
                 : '<span style="color:#8b949e">—</span>');
 
         var fl = r.flammability;

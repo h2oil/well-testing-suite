@@ -384,6 +384,7 @@
         var protection_status = 'green';
         var rationale = '';
         var q_ = function (v) { return _u(v, 'gasRate', 2, 'MMscfd', 1); };
+        var none = 'No bore protects a tank with a max design pressure of ' + _u(Math.max(0, tankP_psig), 'pressureG', 0, 'psig') + ': its vent takes no gas (LCV blowby ' + q_(Q_lcv) + '). Enter the design pressure of the tank.';
         if (Q_lcv <= Q_vent) {
             rationale = 'LCV blowby (' + q_(Q_lcv) +
                 ') is below vent capacity (' + q_(Q_vent) +
@@ -391,24 +392,21 @@
         } else if (isFinite(Q_ro_installed) && Q_ro_installed <= Q_vent) {
             rationale = 'LCV blowby (' + q_(Q_lcv) +
                 ') exceeds vent capacity but the installed ' +
-                ro_size_64.toFixed(0) + '/64" RO throttles flow to ' +
+                _in64(ro_size_64) + '" RO throttles flow to ' +
                 q_(Q_ro_installed) + ', below the ' +
                 q_(Q_vent) + ' vent limit. Adequate.';
         } else if (isFinite(Q_ro_installed) && Q_ro_installed > Q_vent) {
             protection_status = 'red';
-            rationale = 'RO is undersized: ' + ro_size_64.toFixed(0) +
-                '/64" passes ' + q_(Q_ro_installed) +
+            // 6.6: a restriction orifice protects when its bore is small enough, so a bore above the limit is too large (it was called undersized)
+            rationale = isFinite(ro_target_size) ? 'RO is too large: ' + _in64(ro_size_64) +
+                '" passes ' + q_(Q_ro_installed) +
                 ' > vent ' + q_(Q_vent) +
-                '. Reduce RO bore to ≈ ' +
-                (isFinite(ro_target_size) ? ro_target_size.toFixed(1) : '?') +
-                '/64".';
+                '. Reduce RO bore to ' + _bore(ro_target_size) + '" or smaller.' : none;
         } else {
             protection_status = 'red';
-            rationale = 'LCV blowby (' + q_(Q_lcv) +
+            rationale = isFinite(ro_target_size) ? 'LCV blowby (' + q_(Q_lcv) +
                 ') exceeds vent capacity (' + q_(Q_vent) +
-                '). Install RO of bore ≈ ' +
-                (isFinite(ro_target_size) ? ro_target_size.toFixed(1) : '?') +
-                '/64" to protect tank.';
+                '). Install RO with a bore of ' + _bore(ro_target_size) + '" or smaller to protect tank.' : none;
         }
 
         // 8. Flammability footprint at vent exit (post-RO Q ≈ Q_vent target)
@@ -462,6 +460,9 @@
         if (_metric()) { var f = G.WTS_units.format(v, cat); return Number(f.value).toFixed(dpMet == null ? dp : dpMet) + ' ' + f.label; }
         return Number(v).toFixed(dp) + ' ' + impLabel;
     }
+    // the largest bore that still protects, rounded down to a tenth: that number typed into RO Size has to pass (6.6). A bore as it was typed.
+    function _bore(d) { return (Math.floor(d * 10 * (1 - 1e-9)) / 10).toFixed(1) + '/64'; }
+    function _in64(d) { return String(+Number(d).toFixed(2)) + '/64'; }
     function _setText(id, txt) {
         var el = _$(id);
         if (el) el.textContent = txt;
@@ -669,7 +670,7 @@
     var _strip = null;                                 // the line of equipment on the screen (23-esd-hipilot.js); the drawing itself stays for the report
     function _drawStrip(i, r) {
         if (!_strip) return; var bad = r.protection_status === 'red' ? 'bad' : 'ok', ro = isFinite(i.ro_size_64ths) && i.ro_size_64ths > 0;
-        _strip.innerHTML = G.WTS_flowLine.html([{ name: 'Separator', sub: _u(i.sepDesignPressure_psig, 'pressureG', 0, 'psig') }, { name: 'LCV', sub: i.lcv_size_in + ' in' }, { name: 'RO', sub: ro ? i.ro_size_64ths.toFixed(0) + '/64 in' : 'none', st: r.ro_required ? bad : null }, { name: 'Tank', sub: _u(i.tank_design_pressure_psig, 'pressureG', 0, 'psig'), st: bad }, { name: 'Vent', sub: i.vent_NPS + ' in' }],
+        _strip.innerHTML = G.WTS_flowLine.html([{ name: 'Separator', sub: _u(i.sepDesignPressure_psig, 'pressureG', 0, 'psig') }, { name: 'LCV', sub: i.lcv_size_in + ' in' }, { name: 'RO', sub: ro ? _in64(i.ro_size_64ths) + ' in' : 'none', st: r.ro_required ? bad : null }, { name: 'Tank', sub: _u(i.tank_design_pressure_psig, 'pressureG', 0, 'psig'), st: bad }, { name: 'Vent', sub: i.vent_NPS + ' in' }],
             'Gas that blows by the LCV goes through the RO into the tank and leaves through the vent.', 60);
     }
     var CSS = '.main:is([data-w=xl],[data-w=l],[data-w=m]) #wts_ll_results{display:flex;flex-wrap:wrap;gap:0 8px;align-items:flex-start}.main:is([data-w=xl],[data-w=l],[data-w=m]) #wts_ll_results>.card{flex:1 1 250px;min-width:0}.main:is([data-w=xl],[data-w=l],[data-w=m]) #wts_ll_results>.card:first-child{flex:1.7 1 330px}#wts_ll_root .wts-out{display:flex;flex-direction:column}#wts_ll_root .wts-out>.ll-draw{order:3;margin:0!important}#wts_ll_root .ll-draw svg{display:block;margin:0 auto}' +
@@ -689,8 +690,8 @@
                 wts_ll_tank_p: ['Tank design pressure', 0, Infinity], wts_ll_vent_len: ['Vent length', 0, Infinity, '', { above: true }], wts_ll_wind: ['Wind velocity', 0, Infinity], wts_ll_q_gas: ['Gas flow rate', 0, Infinity], wts_ll_qoil: ['Oil rate', 0, Infinity, '', { above: true }], wts_ll_sg_oil: ['Oil gravity', 0, Infinity, '', { above: true }] },
             answers: function () {
                 var r = _last, q = function (v) { return v == null || !isFinite(v) ? '—' : _u(v, 'gasRate', 2, 'MMscfd', 0); }; if (!r) return [{ label: 'Tank', value: '—' }];
-                var bad = r.protection_status === 'red'; return [{ label: 'Tank', value: bad ? 'NOT PROTECTED' : 'Protected', st: bad ? 'bad' : 'ok' }, { label: 'LCV blowby', value: q(r.max_gas_through_lcv_MMscfd), st: bad ? 'bad' : null }, { label: 'Vent capacity', value: q(r.vent_max_capacity_MMscfd) },
-                    { label: 'RO passes', value: q(r.ro_max_throughput_MMscfd), st: r.ro_required && !(r.ro_max_throughput_MMscfd <= r.vent_max_capacity_MMscfd) ? 'bad' : null }, { label: 'RO bore, at most', value: !r.ro_required ? 'no RO needed' : r.ro_required_size_64ths == null ? '—' : r.ro_required_size_64ths.toFixed(1) + '/64 in' }]; },
+                var bad = r.protection_status === 'red'; return [{ label: 'Tank', value: bad ? 'NOT PROTECTED' : 'Protected', st: bad ? 'bad' : 'ok', at: '.ll-why' }, { label: 'LCV blowby', value: q(r.max_gas_through_lcv_MMscfd), st: bad ? 'bad' : null }, { label: 'Vent capacity', value: q(r.vent_max_capacity_MMscfd) },
+                    { label: 'RO passes', value: q(r.ro_max_throughput_MMscfd), st: r.ro_required && !(r.ro_max_throughput_MMscfd <= r.vent_max_capacity_MMscfd) ? 'bad' : null }, { label: 'RO bore, at most', value: !r.ro_required ? 'no RO needed' : r.ro_required_size_64ths == null ? 'none protects' : _bore(r.ro_required_size_64ths) + ' in', st: r.ro_required && r.ro_required_size_64ths == null ? 'bad' : null, title: 'The largest bore that still protects the tank' }]; },
             // one row only repeats an input: out of sight, in the report
             after: function (F) { [].forEach.call(F.res[0].querySelectorAll('table tr'), function (t) { if (/^Installed RO Bore/.test(t.textContent.trim())) [].forEach.call(t.cells, function (c) { c.classList.add('pgk-x'); }); }); },
             // the separator pressure is no operating pressure here (design or trip pressure): it is not taken over
@@ -735,10 +736,10 @@
             ? 'color:#ff7b72;font-weight:700' : 'color:#3fb950;font-weight:700';
 
         var roSize_target = (r.ro_required_size_64ths != null && isFinite(r.ro_required_size_64ths))
-            ? r.ro_required_size_64ths.toFixed(1) + '/64"'
+            ? _bore(r.ro_required_size_64ths) + '"'
             : 'n/a';
         var roSize_inst = isFinite(inputs.ro_size_64ths) && inputs.ro_size_64ths > 0
-            ? inputs.ro_size_64ths.toFixed(0) + '/64"'
+            ? _in64(inputs.ro_size_64ths) + '"'
             : 'n/a';
         var roTPut = (r.ro_max_throughput_MMscfd != null)
             ? _u(r.ro_max_throughput_MMscfd, 'gasRate', 2, 'MMscfd', 1)
@@ -747,7 +748,7 @@
         var roOk = (r.ro_max_throughput_MMscfd != null && r.ro_max_throughput_MMscfd <= r.vent_max_capacity_MMscfd)
             ? '<span style="color:#3fb950;font-weight:700">RO adequate</span>'
             : (r.ro_max_throughput_MMscfd != null
-                ? '<span style="color:#ff7b72;font-weight:700">RO undersized</span>'
+                ? (!r.ro_required ? '<span style="color:#8b949e">no RO needed</span>' : '<span style="color:#ff7b72;font-weight:700">' + (r.ro_required_size_64ths == null ? 'no bore protects this tank' : 'RO too large: ' + _in64(inputs.ro_size_64ths) + ' above the ' + _bore(r.ro_required_size_64ths) + ' allowed') + '</span>')
                 : '<span style="color:#8b949e">—</span>');
 
         var fl = r.flammability;
