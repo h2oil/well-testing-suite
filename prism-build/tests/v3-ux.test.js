@@ -452,6 +452,7 @@ module.exports = [
           const fi = c.closest('.fg-item'), td = c.closest('td');
           const name = (fi && fi.querySelector('label') && text(fi.querySelector('label'))) ||
             (td && td.getAttribute('data-label')) || c.getAttribute('aria-label') || c.getAttribute('title') ||
+            (c.getAttribute('aria-labelledby') && text(body.querySelector('#' + c.getAttribute('aria-labelledby').split(' ')[0]) || { textContent: '' })) ||      // 6.6: named by the words beside it
             (c.closest('label') && text(c.closest('label'))) || (c.id && text(body.querySelector('label[for="' + c.id + '"]') || { textContent: '' }));      // 6.5: a label that stands apart and names the field
           assert.ok(name, k + ': control ' + (c.id || c.tagName) + ' has a label');
         });
@@ -474,7 +475,7 @@ module.exports = [
       assert.ok(motor, 'motor rows still reported as a table');
       assert.deepStrictEqual(motor.head, ['kW', 'Starting method', 'Qty']);
       open(app, 'flare');
-      assert.strictEqual(text(app.el('fl_cl').closest('.fg-item').querySelector('label')), 'Radiation level (kW/m²)');
+      assert.strictEqual(text(app.el('fl_cl').closest('.fg-item').querySelector('label')), 'Radiation level (Btu/hr/ft²)');      // 6.6: typed in the unit of the header, stored in kW/m²
     },
   },
 
