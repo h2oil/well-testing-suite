@@ -11203,6 +11203,12 @@ function renderTank(body){
 // screen when it flips (v3 logic audit: they stayed in bbl next to cm inputs).
 __UNIT_RECALC.tank=[['calcRectTank','tr_res'],['calcVertTank','tv_res'],['calcCylTank','tc_res'],['calcTankRate','tk_res'],['calcTankWeight','tw_res']];
 const _tankKeep=(k,v)=>{(window._tankOut=window._tankOut||{})[k]=v;};   // fluid volumes in in³, for the buttons at the result rows
+// A level that does not fit in the tank is worked out as the full tank (audit G2); since 6.6 the result says so.
+const _tankOver=(fl,max,what)=>{
+    if(!(fl>max*(1+1e-6))) return '';
+    const L=v=>_tankMetric()?`${fmt(v*2.54,1)} cm`:`${fmt(v,2)} in`;
+    return `<div style="margin:4px 0;color:var(--yellow);font-size:13px">⚠ The level of ${L(fl)} is above the ${what} of the tank, ${L(max)}. Shown is the full tank: check the reading and its unit.</div>`;
+};
 window.calcRectTank=function(){
     const H=parseFloat($('tr_h').value),L=parseFloat($('tr_l').value),W=parseFloat($('tr_w').value),fl=parseFloat($('tr_fl').value);
     saveInputs('tank',TANK_IDS);
@@ -11215,7 +11221,7 @@ window.calcRectTank=function(){
         <div class="rrow"><span class="rl">Total Capacity</span><span class="rv">${_tankVol(totalCuIn,3)}</span></div>
         <div class="rrow"><span class="rl">Fluid Volume</span><span class="rv">${_tankVol(fluidCuIn,3)}</span></div>
         <div class="rrow"><span class="rl">Fill %</span><span class="rv">${fmt(lvl/H*100,1)}%</span></div>
-        <div class="rrow"><span class="rl">Strapping Factor (constant at any level)</span><span class="rv">${_tankStrap(L*W)}</span></div>
+        <div class="rrow"><span class="rl">Strapping Factor (constant at any level)</span><span class="rv">${_tankStrap(L*W)}</span></div>${_tankOver(fl,H,'height')}
     </div>`;
 };
 window.calcVertTank=function(){
@@ -11227,7 +11233,7 @@ window.calcVertTank=function(){
         <div class="rrow"><span class="rl">Total Capacity</span><span class="rv">${_tankVol(A*H,2)}</span></div>
         <div class="rrow"><span class="rl">Fluid Volume</span><span class="rv">${_tankVol(A*lvl,2)}</span></div>
         <div class="rrow"><span class="rl">Fill %</span><span class="rv">${fmt(lvl/H*100,1)}%</span></div>
-        <div class="rrow"><span class="rl">Strapping Factor (constant at any level)</span><span class="rv">${_tankStrap(A)}</span></div>
+        <div class="rrow"><span class="rl">Strapping Factor (constant at any level)</span><span class="rv">${_tankStrap(A)}</span></div>${_tankOver(fl,H,'height')}
     </div>`;
 };
 window.calcCylTank=function(){
@@ -11251,7 +11257,7 @@ window.calcCylTank=function(){
         <div class="rrow"><span class="rl">Fluid Volume</span><span class="rv">${_tankVol(segArea*Lin,2)}</span></div>
         <div class="rrow"><span class="rl">Fill %</span><span class="rv">${fmt(segArea/totalArea*100,1)}%</span></div>
         <div class="rrow"><span class="rl">Strapping Factor at ${lvlTxt} level (local dV/dh)</span><span class="rv">${_tankStrap(strapLocal)}</span></div>
-        <div class="rrow"><span class="rl">Strapping Factor, full-height average (capacity ÷ diameter)</span><span class="rv">${_tankStrap(strapAvg)}</span></div>
+        <div class="rrow"><span class="rl">Strapping Factor, full-height average (capacity ÷ diameter)</span><span class="rv">${_tankStrap(strapAvg)}</span></div>${_tankOver(fl,D,'diameter')}
     </div>`;
 };
 window.calcTankRate=function(){
