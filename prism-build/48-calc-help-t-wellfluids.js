@@ -8,7 +8,7 @@ G.WTS_helpContent.factories.push({ group: 't-wellfluids', routes: ['complfluids'
 var CEM = { cmf_dh: 8.5, cmf_od: 7, cmf_cid: 6.276, cmf_shoe: 10000, cmf_toc: 8000, cmf_track: 80, cmf_ex: 20, cmf_rho: 15.8, cmf_sgc: 3.14, cmf_sack: 94 }, BR = { cmf_a: '8', cmf_ra: 14.2, cmf_va: 100, cmf_b: '5', cmf_rb: 11.6, cmf_vb: 100, cmf_tgt: 13, cmf_vt: 300 };
 function flow(name) { return { kind: 'flow', name: name }; }
 return { guides: {
-complfluids: { route: 'complfluids', reviewed: 'v6.6', reviewedSrc: '3612d0f2', units: 'dual', keywords: ['cement', 'slurry', 'sacks', 'brine blend', 'viscometer', 'rheology', 'mud'],
+complfluids: { route: 'complfluids', reviewed: 'v6.6', reviewedSrc: 'c5b90799', units: 'dual', keywords: ['cement', 'slurry', 'sacks', 'brine blend', 'viscometer', 'rheology', 'mud'],
 purpose: 'Cement slurry volumes and sacks, the blend of two brines, and the flow model of a mud from viscometer readings.',
 notDocumented: [{ pattern: '^cmf_(calc|bcalc|rh_calc)$', why: 'the page calculates after every entry; the buttons have no place on the screen' }, { pattern: '^cmf_rh_(save|load|del)$', why: 'buttons, explained in the quick start' }, { pattern: '^wts_t_', why: 'the tabs' }],
 boldExempt: ['Enter'],
@@ -46,7 +46,7 @@ method: ['Turns per minute × 1.7033 give the shear rate, dial units × 1.0678 t
 example: { title: 'The mud the page opens with', set: { cmf_rh_r600: 56, cmf_rh_r300: 34, cmf_rh_r200: 26, cmf_rh_r100: 17, cmf_rh_r6: 4, cmf_rh_r3: 3 }, calc: 'calcRheology', setup: ['Readings 56, 34, 26, 17, 4 and 3.'], result: ['PV {{22|viscosity}}, YP 12 dial units, power law n 0.72 in pipe and 0.49 in the annulus.', 'Herschel-Bulkley fits best. Bingham is the worst: it reads too much at slow speed.'], check: flow('rheo') },
 problems: ['There is no Herschel-Bulkley line~θ6 or θ3 is missing, or the readings bend the wrong way.', 'The fluid is not offered on the other page~It is not saved yet: a name and **Save as fluid**.'], related: ['bottomsup', 'wellkill'] }] },
 
-casing: { route: 'casing', reviewed: 'v6.6', reviewedSrc: 'c442c72d', units: 'dual', keywords: ['annulus', 'capacity', 'drift', 'tubular', 'volume'],
+casing: { route: 'casing', reviewed: 'v6.6', reviewedSrc: '5fc07e07', units: 'dual', keywords: ['annulus', 'capacity', 'drift', 'tubular', 'volume'],
 purpose: 'Bore, drift, capacity and volume of casing, tubing and the annulus between them.',
 notDocumented: [], boldExempt: ['Enter'], refs: [{ std: 'API Spec 5CT', note: 'sizes, weights, drift' }], related: ['integrity', 'bottomsup', 'wellkill', 'complfluids'],
 shots: [{ id: 'view', view: 'both', alt: 'Casing & Tubing Size: sizes and lengths at the left, three result boxes at the right', caption: 'The page as it opens', callouts: [{ sel: '#ct_cas', n: 1 }, { sel: '#ct_tub', n: 2 }, { sel: '#ct_cl', n: 3 }] }],
