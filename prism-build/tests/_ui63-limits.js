@@ -128,6 +128,7 @@ module.exports = {
       cheminj: { 'far first field': 1 },
       help: { covered: 14 },
       choke: { 'far first field': 1 },      // hub tabs, Take from and the answers stand before the fields, as on the next ones
+      chokeperf: { 'far first field': 1 },
       esdhi: { 'far first field': 1 },
       esdlo: { 'far first field': 1 },
       liquidline: { 'far first field': 1 },

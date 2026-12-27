@@ -24,10 +24,6 @@ module.exports = [
   { route: 'chokeperf', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the plot of the report has the size it has on the page, which is the height left on the screen (it was 600 x 340)', section: '3.10, 5.1' },
   { route: 'chokeperf', at: /^run\.shown$/, reason: 'the hash of the page as shown holds the width and height of the plot (line above); hashes of inputs, outputs and methods and the fingerprint are equal', section: '3.10, 5.1' },
   { route: 'chokecnv', at: /^page\./, reason: 'what stands on the page is the new form itself: a press on a size puts it into the fields', section: '5.1' },
-  // the words and roundings the lead asked for in the repair of 6.6 (safety texts)
-  { route: 'choke', at: /^(model|csv|json|tables)\b/, text: /Equivalent Choke Size/, reason: 'the row names the Cd it is worked out with: with two different Cd the size can rise while the rate falls; the number is the same', section: '5.1' },
-  { route: 'choke', at: /^(fingerprint|run\.(outputs|run|shown))$/, reason: 'the hashes of that row (line above); the hashes of inputs and methods are equal', section: '5.1, 5.2' },
-  { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.choke\.results\.0\.items\.1\.label$/, reason: 'the same row in the page stored for the Quick Report', section: '5.1' },
   // ── end choke pages ──
   // ── esdhi, esdlo, liquidline, h2sroe (lane M2) ──
   { route: 'esdhi', at: /^page\./, reason: 'what stands on the page is the new form itself: groups of fields, the verdict and its four numbers first, the repeated inputs closed', section: '5.2' },

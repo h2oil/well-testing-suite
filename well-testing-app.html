@@ -7700,7 +7700,7 @@ window.calcChoke = function(){
     <div class="cols-2" style="margin-top:16px">
       <div class="rbox"><div class="rbox-title">Choke Results</div>
         <div class="rrow"><span class="rl">Intermediate Pressure (P2)</span><span class="rv">${fmt(P2,1)} psig${mC(P2,6.89476,0,'kPa(g)')}</span></div>
-        <div class="rrow"><span class="rl">Equivalent Choke Size, Cd ${+cdRef.toFixed(4)} = mean of both</span><span class="rv">${fmt(deq64,1)}/64" (${fmt(deq,3)}"${chM?', '+fmt(deq*25.4,2)+' mm':''})</span></div>
+        <div class="rrow"><span class="rl" data-short="Equivalent Choke Size, Cd ${fmt(cdRef,4)} = mean of both"><span class="wts-vh">Equivalent Choke Size</span></span><span class="rv">${fmt(deq64,1)}/64" (${fmt(deq,3)}"${chM?', '+fmt(deq*25.4,2)+' mm':''})</span></div>
         <div class="rrow"><span class="rl">&#916;P Choke 1</span><span class="rv">${fmt(dp1,1)} psi${mC(dp1,6.89476,0,'kPa')} (${fmt(dp1/dpT*100,1)}%)</span></div>
         <div class="rrow"><span class="rl">&#916;P Choke 2</span><span class="rv">${fmt(dp2,1)} psi${mC(dp2,6.89476,0,'kPa')} (${fmt(dp2/dpT*100,1)}%)</span></div>
         <div class="rrow"><span class="rl">Choke 1 Critical?</span><span class="rv">${r1<=crit?'YES':'No'} (P2/P1=${fmt(r1,3)})</span></div>
@@ -59992,7 +59992,7 @@ _registerPanel(6, {
             var rdUp = _lim(RDstar, 'pressureG', 0, 'psig', true, true), rdOk = !hasMawp || rdUp.n <= _lim(MAWP, 'pressureG', 6, 'psig', false).n;
             var rdRaise = rdOk
                 ? ', OR raise the RV to ≥ ' + rdUp.text + (hasMawp ? ' (at or below MAWP)' : ' (only if MAWP allows)')
-                : ' (raising the RV to ' + rdUp.text + ' would put its set pressure above MAWP — not permitted for a single relief device)';
+                : ' (raising the RV to ' + (Math.round(RDstar) > MAWP ? _u(RDstar, 'pressureG', 0, 'psig') : rdUp.text) + ' would put its set pressure above MAWP — not permitted for a single relief device)';
 
             rationale = 'FAIL — at the chosen Hi-Pilot of ' + _u(HP, 'pressureG', 0, 'psig') + ', '
                 + 'the section reaches the RV in only ' + tFill.toFixed(2)
@@ -139760,7 +139760,7 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-choke', routes: ['choke', 'chokeflow', 'chokeperf', 'chokecnv'], build: function () {
 return { guides: {
 
-choke: { route: 'choke', reviewed: 'v6.6', reviewedSrc: '728ca865', units: 'dual', keywords: ['two chokes', 'heater choke', 'intermediate pressure', 'equivalent bean', 'chokes in series'],
+choke: { route: 'choke', reviewed: 'v6.6', reviewedSrc: '3b92b604', units: 'dual', keywords: ['two chokes', 'heater choke', 'intermediate pressure', 'equivalent bean', 'chokes in series'],
 purpose: 'Two chokes in line: the pressure between them, which one controls the well, and the rate they pass.', boldExempt: ['Enter', 'Undo'],
 topics: [{ id: 'choke', title: 'Dual choke', alias: ['page'],
 quick: ['Choose the **Fluid Type** first: **Gas Only** or **Multiphase** for an oil well.', 'Type **Upstream Pressure**, **Downstream Pressure** and **Flowing Temp**.', 'Type **Choke 1 Size**, the first in the flow, and **Choke 2 Size** in 64ths of an inch.',
@@ -139919,7 +139919,7 @@ G.WTS_helpContent.factories.push({ group: 't-esd', routes: ['esdhi', 'esdlo', 'l
 function P(p, o) { var r = {}; Object.keys(o).forEach(function (k) { r[p + k] = o[k]; }); return r; }
 return { guides: {
 
-esdhi: { route: 'esdhi', reviewed: 'v6.6', reviewedSrc: 'e6204047', units: 'dual', keywords: ['PSH', 'hi-pilot', 'high pilot', 'backflow', 'overpressure', 'relief valve', 'MAWP'],
+esdhi: { route: 'esdhi', reviewed: 'v6.6', reviewedSrc: 'f374e5ee', units: 'dual', keywords: ['PSH', 'hi-pilot', 'high pilot', 'backflow', 'overpressure', 'relief valve', 'MAWP'],
 purpose: 'Checks that the hi-pilot (PSH) shuts the well in before the pressure in a blocked section reaches its relief valve.', boldExempt: ['Undo'],
 notDocumented: [{ id: 'wts_esdhi_calc', why: 'the page calculates after every entry; the button has no place on the screen' }, { id: 'wts_esdhi_reset', why: 'stands in the bar as Reset to preset' }],
 topics: [{ id: 'esdhi', title: 'ESD hi-pilot', alias: ['page'],
