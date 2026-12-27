@@ -183,4 +183,13 @@ module.exports = [
       go(app, 'dispersion'); set(app, 'ds_so2', 400); set(app, 'ds_h2s', 4); const said2 = () => app.canvasTexts('ds_chart').slice(-60).join('|'); assert.match(said2(), /\|?IDLH 100 ppm/); set(app, 'ds_lsi', 50); assert.match(said2(), /H2S IDLH 100 ppm/); assert.match(said2(), /SO2 IDLH 50 ppm/); set(app, 'ds_lhi', 50); assert.match(said2(), /IDLH 50 ppm/); assert.deepEqual(app.consoleErrors(), []);
     },
   },
+  {
+    name: 'PF12 Every answer on top names the line its number stands in (tile.at), on the tab it opens',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win; ['sephand', 'flare', 'dispersion'].forEach((r) => { go(app, r); const F = frame(app, r); F.after(); F.table.answers(F).forEach((a) => {
+        const e = typeof a.at === 'function' ? a.at() : F.root.querySelector(a.at); assert.ok(e, r + ': ' + a.label); if (e.closest('.wts-pane-off') && a.open) F.tab(a.open); const g = typeof a.at === 'function' ? a.at() : F.root.querySelector(a.at); assert.ok(!g.closest('.wts-pane-off'), r + ': ' + a.label + ' can be seen');
+        const n = /\d[\d,.]*/.exec(a.value); if (n && !/Verdict|Outlets|limit/.test(a.label)) assert.ok(g.textContent.replace(/,/g, '').indexOf(String(parseFloat(n[0].replace(/,/g, '')))) >= 0, r + ': ' + a.label + ' ' + a.value + ' in ' + g.textContent); }); }); assert.deepEqual(app.consoleErrors(), []); assert.ok(W);
+    },
+  },
 ];
