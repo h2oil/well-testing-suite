@@ -139,9 +139,9 @@ module.exports = {
   // ── fluid, gaspvt, scale, vessel, pumpsz, arc, aircomp, gensz, cablesz, vdrop, elec, analogsig, units (lane P2 of 6.6) ──
   // fluid: the old page has three tabs, the new one four open cards; the report holds the calculators that were used, so the old tab is opened when its values are entered. The last
   // step gives the second and the third their typical values back: after a project is opened the old page prints the first tab only, the new one every calculator with own values
-  fluid: { kit: true, skip: ['example', 'second', 'edge'], own: [['heavy oil, hot', PERF('calcAPIcorr', { fp_api: 22.4, fp_t: 148 })], ['SG to API', PERF('sgToAPI', { fp_sg: 0.86 })], ['bubble point', TAB('flt2') + PERF('calcBubblePoint', { bp_api: 38, bp_gor: 620, bp_rt: 210 })],
+  fluid: { kit: true, press: 'sgToAPI', skip: ['example', 'second', 'edge'], own: [['heavy oil, hot', PERF('calcAPIcorr', { fp_api: 22.4, fp_t: 148 })], ['SG to API', PERF('sgToAPI', { fp_sg: 0.86 })], ['bubble point', TAB('flt2') + PERF('calcBubblePoint', { bp_api: 38, bp_gor: 620, bp_rt: 210 })],
     ['GOR too low', PERF('calcBubblePoint', { bp_gor: 2 })], ['shrinkage', TAB('flt3') + PERF('calcShrinkage', { sf_sp: 320, sf_api: 41 })], ['a mistake', PERF('calcShrinkage', { sf_gg: '' })],
-    ['typical values again', TAB('flt2') + PERF('calcBubblePoint', { bp_api: 45, bp_gor: 300, bp_rt: 440 }) + TAB('flt3') + PERF('calcShrinkage', { sf_sp: 710, sf_api: 52, sf_gg: 0.751 }) + TAB('flt1')]] },
+    ['typical values again', TAB('flt2') + PERF('calcBubblePoint', { bp_api: 45, bp_gor: 300, bp_rt: 200 }) + TAB('flt3') + PERF('calcShrinkage', { sf_sp: 710, sf_api: 52, sf_gg: 0.751 }) + TAB('flt1')]] },
   gaspvt: { kit: true, skip: ['example'], own: [['sour, with a separator', PERF('calcGasPVT', { gp_h2s: 6, gp_co2: 4, gp_psep: 614.7, gp_tsep: 95 })], ['too cold', PERF('calcGasPVT', { gp_t: -60 })], ['near the critical point', PERF('calcGasPVT', { gp_t: -20, gp_p: 900 })]] },
   scale: { kit: true, skip: ['example', 'edge'], own: [['fresh water', PERF('calcScale', { sc_na: 200, sc_cl: 250, sc_ca: 90, sc_ba: 0, sc_tds: 900 })], ['a field empty', PERF('calcScale', { sc_ph: '' })], ['hot', PERF('calcScale', { sc_ph: 7.4, sc_t: 260, sc_so4: 900, sc_ba: 40 })]] },
   vessel: { kit: true, skip: ['example'], own: [['thick wall', PERF('calcVesselShell', { vs_p: 9000 })], ['over the limits', PERF('calcVesselHead', { vh_p: 9000, vh_s: 800 })]] },
@@ -152,7 +152,7 @@ module.exports = {
   gensz: { kit: true, skip: ['example'], own: [['one motor more', 'window.addGenMotor(); window.calcGenSz();'], ['a motor of 90 kW', 'window._genMotors[0].kw = 90; window.renderGenMotors(); window.calcGenSz();'], ['too large', PERF('calcGenSz', { gs_nm: 2400 })]] },
   cablesz: { kit: true, skip: ['example'], free: ['cs_l', 'cs_amb'], own: [['a long run, hot', PERF('calcCableSz', { cs_l: 260, cs_amb: 52 })], ['none fits', PERF('calcCableSz', { cs_i: 600 })], ['too hot', PERF('calcCableSz', { cs_i: 50, cs_amb: 65 })], ['the largest', PERF('calcCableSz', { cs_i: 330, cs_amb: 30, cs_l: 40 })]] },
   vdrop: { kit: true, skip: ['example'], free: ['vd_l'], own: [['just over', PERF('calcVDrop', { vd_l: 360 })], ['far over', PERF('calcVDrop', { vd_l: 900 })], ['small aluminium', PERF('calcVDrop', { vd_l: 90, vd_con: 'al', vd_mm: '4' })]] },
-  elec: { kit: true, skip: ['example'], free: ['el_kw2', 'el_hp'], own: [['kW to HP', PERF('kwToHP', { el_kw2: 75 })], ['a mistake', PERF('calcMudPump', { mp_eff: 140 })]] },
+  elec: { kit: true, press: 'kwToHP', skip: ['example'], free: ['el_kw2', 'el_hp'], own: [['kW to HP', PERF('kwToHP', { el_kw2: 75 })], ['a mistake', PERF('calcMudPump', { mp_eff: 140 })]] },
   analogsig: { kit: true, skip: ['example'], own: [['a broken loop', PERF('calcAnalogSig', { as_type: 'mA', as_val: 3.5 })], ['a little low', PERF('calcAnalogSig', { as_val: 3.7 })], ['over the range', PERF('calcAnalogSig', { as_type: 'PV', as_val: 130 })], ['no range', PERF('calcAnalogSig', { as_hi: 0 })]] },
   // ── end lane P2 ──
   // ── pages with tabs of their own ──

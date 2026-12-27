@@ -7,7 +7,7 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-fluids', routes: ['gascalc', 'fluid', 'gaspvt', 'scale'], build: function () {
 var V = 'v6.6', FLOW = { kind: 'flow', name: 'page' };
 var GC = { gv_z: 0.9727, gv_t: 80, gv_p: 4000, gv_q: 40000, gv_d: 2.85, gv_sg: 0.65, gq_p: 3000, gq_d: 32, gg_pwh: 2500, gg_sg: 0.7, gg_d: 13650, gg_t: 600, gg_z: 0.831, gs_p: 3731, gs_sg: 0.7, gs_t: 600, gs_z: 0.91 };
-var FL = { fp_api: 42.8, fp_t: 76, bp_api: 45, bp_gor: 300, bp_gg: 0.7, bp_st: 110, bp_sp: 500, bp_rt: 200, sf_sp: 710, sf_st: 121, sf_gg: 0.751, sf_api: 52 };
+var FL = { fp_api: 42.8, fp_t: 76, bp_api: 45, bp_gor: 450, bp_gg: 0.7, bp_st: 110, bp_sp: 500, bp_rt: 180, sf_sp: 710, sf_st: 121, sf_gg: 0.751, sf_api: 52 };
 var GP = { gp_sg: 0.7, gp_co2: 0, gp_h2s: 0, gp_n2: 0, gp_p: 3000, gp_t: 200, gp_psep: 500, gp_tsep: 90 };
 var SC = { sc_t: 120, sc_p: 2000, sc_ph: 6.8, sc_tds: '', sc_na: 30000, sc_k: 400, sc_ca: 2500, sc_mg: 400, sc_ba: 50, sc_sr: 300, sc_fe: 10, sc_cl: 52000, sc_so4: 20, sc_hco3: 600, sc_co3: 0 };
 function C(l) { return l.map(function (s, i) { return { sel: s, n: i + 1 }; }); }
@@ -49,7 +49,7 @@ problems: ['“Temperature must be between …” after Use calculated Z~**Avg T
 'The choke estimate is far from the meter~The flow is not critical, or the gas is heavy or hot. [[chokeflow]] counts gravity, temperature and the pressure behind the choke.'] }] },
 
 fluid: { route: 'fluid', reviewed: V, reviewedSrc: 'df51e9c2', units: 'dual', keywords: ['API gravity', 'hydrometer', 'bubble point', 'shrinkage', 'VCF', 'specific gravity', 'Standing'],
-purpose: 'Oil numbers for the field: hydrometer reading at standard temperature, bubble point and shrinkage of separator oil.', boldExempt: ['Undo'],
+purpose: 'Oil numbers for the field: hydrometer reading at standard temperature, bubble point and shrinkage of separator oil.', boldExempt: ['Undo', 'take out of the report'],
 refs: [{ std: 'API MPMS Ch. 11.1 / ASTM D1250', note: 'API correction' }, { std: 'Standing (1947)', note: 'bubble point, Bo' }], related: ['oilgas', 'mcfshr', 'solgor', 'gaspvt'],
 shots: [shot('Fluid Properties: four small calculators beside each other', ['#fp_api', '#bp_gor'])],
 topics: [{ id: 'fluid', title: 'Oil properties', alias: ['page', 'api', 'sg', 'bp', 'shrink'],
@@ -58,22 +58,22 @@ quick: ['The page has four small calculators. Type into the one you need: its re
 inputs: ['Observed API~fp_api~a~42.8~The reading of the hydrometer. Take a sample without water, and wait until the gas bubbles are gone.',
 'Observed temp~fp_t~t~76~Of the oil in the cylinder when you read it, not of the line or the air. At {{90|temperature}} the same reading means 40.2 in place of 41.4 °API.',
 'Specific Gravity~fp_sg~s~0.816~Water = 1. An entry writes the API gravity under it.', 'API Gravity~fp_api2~a~42~An entry writes the specific gravity above it.',
-'Oil Gravity~bp_api~a~45~Of the stock-tank oil, corrected to standard temperature. 40 in place of 45 raises the bubble point by 17 %.',
+'Oil Gravity~bp_api~a~45~Of the stock-tank oil, corrected to standard temperature. 40 in place of 45 raises the bubble point by 16 %.',
 'GOR~bp_gor~g~300~All gas that leaves the oil, separator and tank together. It counts most: twice the GOR gives 1.8 times the bubble point.',
 'Gas gravity~bp_gg~s~0.7~Of the separator gas, air = 1. 0.8 in place of 0.7 lowers the bubble point by 11 %.', 'Separator Temp~bp_st~t~110~Where the gas sample was taken. With the pressure it corrects the gas gravity.',
 'Separator Pressure~bp_sp~p~500~Gauge, where the gas sample was taken. At {{100|pressureG}} the gravity needs no correction.',
-'Reservoir Temp~bp_rt~t~440~Type the one of your reservoir: the start value is very hot. At {{200|temperature}} the bubble point falls from {{1632.6|pressureA|0}} to {{977.3|pressureA|0}}.',
+'Reservoir Temp~bp_rt~t~200~Of your reservoir. {{250|temperature}} in place of {{200|temperature}} raises the bubble point by 11 %.',
 'Separator Pressure~sf_sp~p~710~Shrinkage: more pressure keeps more gas in the oil. At {{100|pressureG}} the oil shrinks 3.9 % in place of 13.5 %.', 'Separator Temp~sf_st~t~121~Of the oil. It moves the result little: 12.8 % at {{80|temperature}}.',
 'Gas Gravity~sf_gg~s~0.751~Of the separator gas. 0.65 gives 11.4 %.', 'Oil API Gravity~sf_api~a~52~Of the stock-tank oil. Heavy oil holds less gas: at 35 °API it shrinks 8.4 %.'],
 outputs: ['“API @ 60°F”~The gravity every other page asks for.', '“SG @ 60°F”~The same as specific gravity.', '“Density @ 60°F”~For pumps, tanks and the weight of a column.', 'Volume Correction Factor~Multiply a volume measured at the observed temperature by it to get the volume at standard temperature.',
 'Corrected Gas Gravity~The gas gravity as from a separator at {{100|pressureG}}. The correlation asks for this one.', 'Bubble Point Pressure~Absolute. Below it gas comes free. Keep the flowing bottomhole pressure above it while you test.',
 'Solution GOR at separator~Gas still in the oil when it leaves the separator. It comes free in the tank.', 'Standing F-factor~A step of the calculation, nothing to act on.', 'Bo (FVF)~Separator volume that leaves one volume in the tank.',
 'Shrinkage Factor (1/Bo)~Multiply the metered separator oil by it to get stock-tank oil.', 'Volume Shrinkage~The same as a loss in per cent.'],
-verdicts: [],
+verdicts: ['⚠~Outside the data of the Standing correlation~The line names the value and the range the correlation was made from. Take the result as a rough estimate.'],
 method: ['Hydrometer: API MPMS 11.1 for crude oil, with the expansion of the glass.', 'Bubble point: Standing, with the gas gravity corrected after Vasquez and Beggs. Shrinkage: Standing, for oil that is just at its bubble point in the separator.', 'Each card has its method behind a line at its foot.'],
 limits: ['Standing was made for black oil. For condensate, volatile oil or much CO2 it can be far off.', 'A laboratory bubble point or a shrinkage tester always beats these estimates.', 'The hydrometer correction is for crude oil, not for diesel or other products.'],
-example: { title: 'Three numbers for one oil', set: FL, setup: ['Hydrometer 42.8 at {{76|temperature}}. GOR {{300|gor}}, **Reservoir Temp** {{200|temperature}}. Separator {{710|pressureG}} for the shrinkage.'], result: ['41.4 °API and a volume factor of 0.9918.', 'Bubble point {{977.3|pressureA|1}}, shrinkage factor 0.865.'], check: FLOW },
-problems: ['A calculator says “typical values, not in the report”~Nobody typed into it yet. Press these words, or type a value, and the report takes it.', '“GOR is too low for the Standing correlation”~The GOR is under the range of the formula. Check the number and its unit.',
+example: { title: 'Three numbers for one oil', set: FL, setup: ['The page as it opens, but **GOR** {{450|gor}} and **Reservoir Temp** {{180|temperature}}. Hydrometer 42.8 at {{76|temperature}}, separator {{710|pressureG}} for the shrinkage.'], result: ['41.4 °API and a volume factor of 0.9918.', 'Bubble point {{1320.9|pressureA|1}}, shrinkage factor 0.865.'], check: FLOW },
+problems: ['A calculator says “typical values, not in the report”~Nobody typed into it yet. Press these words, or type a value, and the report takes it. **take out of the report** in the same place puts it out again.', '“GOR is too low for the Standing correlation”~The GOR is under the range of the formula. Check the number and its unit.',
 'Which shrinkage goes into the test report?~The one measured on location. Use this one to check it, or when nothing was measured.', 'The API differs from the last test~Check the temperature first, then water in the sample. One per cent of water makes the oil look heavier.'] }] },
 
 gaspvt: { route: 'gaspvt', reviewed: V, reviewedSrc: '5873beef', units: 'dual', keywords: ['Z-factor', 'DAK', 'Hall-Yarborough', 'sour gas', 'Fpv', 'Bg', 'gas density', 'viscosity', 'speed of sound', 'Cp/Cv'],
@@ -110,7 +110,7 @@ quick: ['Type **Temperature** and **Pressure** of the place you worry about: per
 inputs: ['Temperature~sc_t~t~180~{{32|temperature}} to {{392|temperature}}. Calcite rises with it: 0.23 at {{120|temperature}}, 1.04 at {{200|temperature}}. Barite falls.', 'Pressure~sc_p~A~2000~Absolute. A small effect: {{5000|pressureA}} lowers calcite by 0.09.',
 'pH, measured~sc_ph~~6.8~3 to 11, measured on location at once: the sample loses CO2 and the pH climbs. 0.3 less lowers calcite by 0.30.', 'TDS, measured~sc_tds~~~Leave it empty and the sum of the ions is used. Only the Langelier index needs it.',
 'Sodium, Na⁺~sc_na~~30000~Often worked out by the laboratory from the balance. Then a perfect balance proves nothing.', 'Potassium, K⁺~sc_k~~400~High values point to KCl brine from the completion.', 'Calcium, Ca²⁺~sc_ca~~2500~Needed. Twice the calcium raises calcite by 0.29.',
-'Magnesium, Mg²⁺~sc_mg~~400~Counts in the balance only.', 'Barium, Ba²⁺~sc_ba~~50~A few mg/L decide: 100 in place of 50 lifts barite from -0.02 to 0.29.', 'Strontium, Sr²⁺~sc_sr~~300~For celestite.', 'Iron, Fe²⁺~sc_fe~~10~Counts in the balance only. Much of it can come from the pipe.',
+'Magnesium, Mg²⁺~sc_mg~~400~Counts in the balance, and a little in the ionic strength.', 'Barium, Ba²⁺~sc_ba~~50~A few mg/L decide: 100 in place of 50 lifts barite from -0.02 to 0.29.', 'Strontium, Sr²⁺~sc_sr~~300~For celestite.', 'Iron, Fe²⁺~sc_fe~~10~Counts in the balance, and a little in the ionic strength. Much of it can come from the pipe.',
 'Chloride, Cl⁻~sc_cl~~52000~The largest ion. A titration is on [[chem]].', 'Sulphate, SO4²⁻~sc_so4~~20~Sea water brings about 2,700. Already 200 lifts barite to 0.98.', 'Bicarbonate, HCO3⁻~sc_hco3~~600~The alkalinity, best measured on location. Half of it lowers calcite by 0.30.', 'Carbonate, CO3²⁻~sc_co3~~0~Only there when the pH is above about 8.3.'],
 outputs: ['Oddo–Tomson Saturation Indices~0 is saturated. Above 0 the scale can form, above 0.5 it is likely. Each step of 1 is ten times over.', 'Langelier index, LSI~Calcium carbonate in fresh or slightly salty water, up to 10,000 mg/L.', 'Stiff–Davis index, S&DSI~The same for salty water. Between -0.2 and 0.2 take it as neutral.',
 'Langelier saturation pH, pHs~The pH at which this water would be saturated.', 'Stiff–Davis K~A step of the calculation. The 1965 line of Langelier is for comparison only.', 'Charge balance~Positive and negative ions have to be equal. The rest is error of the analysis.', 'Ionic strength~How salty the water is, for the indices.', 'TDS used~Your measured value or the sum of the ions.', 'Total alkalinity as CaCO3~The form most laboratories print.',

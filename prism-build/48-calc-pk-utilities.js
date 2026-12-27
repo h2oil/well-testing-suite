@@ -80,10 +80,12 @@
             var c = card(k), t = c.querySelector('.card-title'), n = mk('button', 'pk-not rp-skip', ''); n.type = 'button'; n.hidden = true; t.classList.add('pk-notes'); t.appendChild(n);
             n.addEventListener('click', function () { var out = !c.classList.contains('rp-skip'); used[k] = !out; keep(route, k, !out); marks(); G.WTS_ui.done(o.cards[k].name + (out ? ' is out of the report' : ' is in the report now, with its typical values')); });
         });
+        // the frame passes over what is not in the report: a card with an entry in it counts from the first moment, and marks() then says whether it stays
+        root.addEventListener('change', function (e) { var c = e.target.closest && e.target.closest('[data-fl]'); if (c) c.classList.remove('rp-skip'); }, true);
         // a finished entry of a person, after the rules of the frame: a value that was refused is no use
         root.addEventListener('change', function (e) {
             if (typeof __pageRestoring !== 'undefined' && __pageRestoring) return; var c = e.target.closest && e.target.closest('[data-fl]'), k = c && c.getAttribute('data-fl'), h = G.WTS_help && G.WTS_help.dock; if (!k || !e.target.matches('input,select')) return; // eslint-disable-line no-undef
-            if (h && h.busy && h.busy()) { c.classList.remove('rp-skip'); return; }      // an example of the help that comes or goes is no entry of the user: the card is worked out, marks() then looks at its values
+            if (h && h.busy && h.busy()) return;      // an example of the help that comes or goes is no entry of the user: the card is worked out, marks() then looks at its values
             if (person(e) && !used[k]) used[k] = true; marks();
         });
         root.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button[onclick]'), f = b && /^\s*(?:window\.)?(\w+)\(/.exec(b.getAttribute('onclick') || ''); if (f) ks.forEach(function (k) { if ((o.cards[k].fn || []).indexOf(f[1]) >= 0 && !used[k]) { used[k] = true; marks(); } }); }, true);
@@ -249,6 +251,8 @@
     Object.keys(P).forEach(function (k) { var f = P[k]; P[k] = k === 'motors' ? f : function (a, b) { if (!kit() || !G.WTS_ui) return null; var r = f(a, b), F = kit().get(k); if (F) { var T = F.table, g = T.after; T.after = function (x) { neat(F.root); if (g) g(x); }; neat(F.root); } return r; }; });
     P._neat = neat; G.WTS_utilityForms = P;
     if (D && D.addEventListener) {
+        // Pump Sizing takes the site pressure for its NPSH: worked out again on the open page, else its kept report is marked as old
+        D.addEventListener('wts:site-patm-changed', function () { var F = kit() && kit().get('pumpsz'); if (F && $('pgk_pumpsz')) { F.run(); if (G.WTS_snapshotNow) G.WTS_snapshotNow(); } else if (G.WTS_shell && G.WTS_shell.markStale) G.WTS_shell.markStale(['pumpsz'], 'site atmospheric pressure'); });
         D.addEventListener('wts:unit-system-changed', function () { var F = kit() && kit().get(); if (F && P[F.route] && F.route.charAt(0) !== '_') neat(F.root); });
         // another well or project: what was used on the last one does not count for it
         ['wts:project-new', 'wts:project-loaded', 'wts:well-changed'].forEach(function (n) { D.addEventListener(n, function () { Object.keys(SES.used).forEach(function (k) { delete SES.used[k]; }); if (SES.marks && $('pgk_' + SES.route)) SES.marks(); }); });

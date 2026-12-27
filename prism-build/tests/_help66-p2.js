@@ -23,10 +23,10 @@ const gascalc = page('gascalc', GC, [{}], /^g[vqgs]_/, (app) => {
   put(app, { gg_t: 140 }); press(app, 'Use calculated Z', 1); if (T(app.el('gg_res')).indexOf('Temperature must be between') < 0) throw new Error('no word about the temperature'); put(app, GC);
 }, { old: ['page', 'gascalc'] });
 
-const FL = { fp_api: 42.8, fp_t: 76, fp_sg: 0.816, bp_api: 45, bp_gor: 300, bp_gg: 0.7, bp_st: 110, bp_sp: 500, bp_rt: 440, sf_sp: 710, sf_st: 121, sf_gg: 0.751, sf_api: 52 };
-const fluid = page('fluid', FL, [{}], /^(fp|bp|sf)_/, (app) => {
-  const a = 'API @ 60', p = 'Bubble Point Pressure', s = 'Volume Shrinkage'; put(app, FL); is(app, 'fp_res', a, '41.4'); is(app, 'fp_res', 'Volume Correction Factor', '0.991815'); is(app, 'bp_res', p, '1,632.6 psia'); is(app, 'sf_res', 'Shrinkage Factor', '0.865'); is(app, 'sf_res', s, '13.5');
-  one(app, FL, { fp_t: 90 }, 'fp_res', a, '40.2'); pct(app, FL, { bp_api: 40 }, 'bp_res', p, 17); pct(app, FL, { bp_gor: 600 }, 'bp_res', p, 79); pct(app, FL, { bp_gg: 0.8 }, 'bp_res', p, -11); one(app, FL, { bp_sp: 100 }, 'bp_res', 'Corrected Gas Gravity', '0.7'); one(app, FL, { bp_rt: 200 }, 'bp_res', p, '977.3 psia');
+const FL = { fp_api: 42.8, fp_t: 76, fp_sg: 0.816, bp_api: 45, bp_gor: 300, bp_gg: 0.7, bp_st: 110, bp_sp: 500, bp_rt: 200, sf_sp: 710, sf_st: 121, sf_gg: 0.751, sf_api: 52 };
+const fluid = page('fluid', FL, [{}, { bp_rt: 440 }], /^(fp|bp|sf)_/, (app) => {
+  const a = 'API @ 60', p = 'Bubble Point Pressure', s = 'Volume Shrinkage'; put(app, FL); is(app, 'fp_res', a, '41.4'); is(app, 'fp_res', 'Volume Correction Factor', '0.991815'); is(app, 'bp_res', p, '977.3 psia'); is(app, 'sf_res', 'Shrinkage Factor', '0.865'); is(app, 'sf_res', s, '13.5');
+  one(app, FL, { fp_t: 90 }, 'fp_res', a, '40.2'); pct(app, FL, { bp_api: 40 }, 'bp_res', p, 16); pct(app, FL, { bp_gor: 600 }, 'bp_res', p, 80); pct(app, FL, { bp_gg: 0.8 }, 'bp_res', p, -11); one(app, FL, { bp_sp: 100 }, 'bp_res', 'Corrected Gas Gravity', '0.7'); pct(app, FL, { bp_rt: 250 }, 'bp_res', p, 11); one(app, FL, { bp_gor: 450, bp_rt: 180 }, 'bp_res', p, '1,320.9 psia');
   one(app, FL, { sf_sp: 100 }, 'sf_res', s, '3.94'); one(app, FL, { sf_st: 80 }, 'sf_res', s, '12.8'); one(app, FL, { sf_gg: 0.65 }, 'sf_res', s, '11.4'); one(app, FL, { sf_api: 35 }, 'sf_res', s, '8.36'); put(app, { fp_sg: 0.85 }); val(app, 'fp_api2', '35.0'); put(app, { fp_api2: 40 }); val(app, 'fp_sg', '0.8251'); put(app, FL);
 }, { old: ['page', 'api', 'sg', 'bp', 'shrink'] });
 
@@ -43,7 +43,7 @@ const scale = page('scale', SC, [{}, { sc_na: 34600 }, { sc_na: 40000 }, { sc_ba
 });
 
 const VS = { vs_p: 1440, vs_r: 24, vs_s: 17500, vs_e: 1, vs_ca: 0.125, vh_p: 1440, vh_d: 42, vh_s: 17500, vh_e: 1, vh_ca: 0.125 };
-const vessel = page('vessel', VS, [{}, { vs_s: 3000 }], /^v[sh]_/, (app) => {
+const vessel = page('vessel', VS, [{}, { vs_s: 3000 }, { vs_s: 70000 }, { vh_p: 9000 }], /^v[sh]_/, (app) => {
   const w = 'Min Wall (without CA)', a = 'Min Wall (with CA)'; put(app, VS); is(app, 'vs_res', a, '2.2132 in'); one(app, VS, { vs_e: 0.85 }, 'vs_res', w, '2.4795 in'); one(app, VS, { vs_e: 0.85 }, 'vs_res', a, '2.6045 in'); pct(app, VS, { vs_e: 0.85 }, 'vs_res', w, 19); pct(app, VS, { vs_p: 720 }, 'vs_res', w, -51); pct(app, VS, { vs_r: 48 }, 'vs_res', w, 99); pct(app, VS, { vh_d: 48 }, 'vh_res', w, 14);
   put(app, { vs_p: 40000 }); if (T(app.el('vs_res')).indexOf('Pressure exceeds material limits') < 0) throw new Error('no word about the pressure'); put(app, VS);
 }, { old: ['page', 'shell', 'head'] });
@@ -56,26 +56,26 @@ const tank = page('tank', TK, [{}], /^t[rvckw]_/, (app) => {
 });
 
 const PS = { ps_q: 5000, ps_liq: 'oil', ps_api: 35, ps_mu: 5, ps_ps: 50, ps_pd: 300, ps_pipe: '3', ps_eff: 65, ps_vp: 2 };
-const pumpsz = page('pumpsz', PS, [{}, { ps_liq: 'water' }], /^ps_/, (app) => {
+const pumpsz = page('pumpsz', PS, [{}, { ps_liq: 'water', ps_t: 203 }, { ps_vp: 64.7 }, { ps_ps: 0, ps_vp: 25 }], /^ps_/, (app) => {
   const B = 'ps_res', H = 'Total Dynamic Head', W = 'Power Required', N = 'NPSHa', D = 'Discharge Losses'; put(app, PS); is(app, B, H, '781.7 ft'); is(app, B, W, '28.09 kW'); is(app, B, N, '171.48 ft');
   one(app, PS, { ps_ps: 0 }, B, H, '925.7 ft'); one(app, PS, { ps_ps: 0 }, B, W, '33.26 kW'); one(app, PS, { ps_ps: 0 }, B, N, '35.68 ft'); pct(app, PS, { ps_q: 7500 }, B, D, 108); pct(app, PS, { ps_mu: 50 }, B, H, 4); pct(app, PS, { ps_pipe: '2' }, B, D, 590); pct(app, PS, { ps_eff: 50 }, B, W, 30); one(app, PS, { ps_mu: 250 }, B, 'Pump Type', 'Positive Displacement'); one(app, PS, { ps_mu: 100 }, B, 'Pump Type', 'Centrifugal');
   if (!app.el('ps_t').closest('.fg-item')) throw new Error('no temperature'); put(app, { ps_pd: 0 }); if (T(app.el('ps_res')).indexOf('so no pump is needed') < 0) throw new Error('no word that no pump is needed'); put(app, PS);
 });
 
 const AV = { av_qn: 5000, av_qmin: 500, av_pso: 500, av_pdn: 350, av_ret: 50 };
-const arc = page('arc', AV, [{}], /^av_/, (app) => {
-  const B = 'av_res', d = 'Bypass', s = 'Protection Severity', v = 'Recommended Valve'; put(app, AV); is(app, B, d, '390 psi'); is(app, B, s, 'High'); is(app, B, v, '1.5"'); is(app, B, 'Pdischarge', '440 psig'); one(app, AV, { av_qmin: 1000 }, B, v, '2"'); one(app, AV, { av_pso: 400 }, B, d, '330 psi'); one(app, AV, { av_ret: 300 }, B, s, 'Medium'); one(app, AV, { av_ret: 380 }, B, s, 'Normal'); one(app, AV, { av_qn: 8000 }, B, v, '1.5"');
+const arc = page('arc', AV, [{}, { av_ret: 500 }, { av_qn: 90000, av_qmin: 30000 }], /^av_/, (app) => {
+  const B = 'av_res', d = 'Bypass', s = 'Protection Severity', v = 'Valve size for the recirculation flow'; put(app, AV); is(app, B, d, '390 psi'); is(app, B, s, 'High'); is(app, B, v, '1.5"'); is(app, B, 'Normal flow through', '33.1 m\u00b3/h, 23 ft/s'); is(app, B, 'Pdischarge', '440 psig'); one(app, AV, { av_qmin: 1000 }, B, v, '2"'); one(app, AV, { av_pso: 400 }, B, d, '330 psi'); one(app, AV, { av_ret: 300 }, B, s, 'Medium'); one(app, AV, { av_ret: 380 }, B, s, 'Normal'); one(app, AV, { av_qn: 8000 }, B, v, '1.5"');
   one(app, AV, { av_qn: 40000, av_qmin: 19600 }, B, v, '12"'); one(app, AV, { av_qn: 40000, av_qmin: 19700 }, B, v, 'Exceeds range'); one(app, AV, { av_ret: 360 }, B, s, 'Normal'); one(app, AV, { av_ret: 359 }, B, s, 'Medium'); one(app, AV, { av_ret: 290 }, B, s, 'Medium'); one(app, AV, { av_ret: 289 }, B, s, 'High');
 });
 
 const AC = { ac_q: 150, ac_p: 100, ac_duty: 'cont', ac_app: 'ia', ac_of: 'no' };
-const aircomp = page('aircomp', AC, [{}, { ac_of: 'yes' }, { ac_q: 20, ac_duty: 'int' }], /^ac_/, (app) => {
-  const B = 'ac_res', t = 'Compressor Type'; put(app, AC); is(app, B, 'Selected Capacity', '165 SCFM'); const o = { ac_q: 20, ac_duty: 'int' }; one(app, AC, o, B, 'Selected Capacity', '22 SCFM'); one(app, AC, o, B, 'Receiver Volume', '416 L (110 gal)'); one(app, AC, o, B, t, 'Reciprocating'); one(app, AC, { ac_q: 20 }, B, t, 'Rotary Screw'); one(app, AC, { ac_q: 31, ac_duty: 'int' }, B, t, 'Rotary Screw'); one(app, AC, { ac_q: 15 }, B, t, 'Reciprocating'); one(app, AC, { ac_of: 'yes' }, B, t, 'Rotary Screw (Oil-Free)'); one(app, AC, { ac_p: 150 }, B, 'Selected Capacity', '165');
+const aircomp = page('aircomp', AC, [{}, { ac_p: 3000 }, { ac_of: 'yes' }, { ac_q: 20, ac_duty: 'int' }], /^ac_/, (app) => {
+  const B = 'ac_res', t = 'Compressor Type'; put(app, AC); is(app, B, 'Selected Capacity', '165 SCFM'); const o = { ac_q: 20, ac_duty: 'int' }; one(app, AC, o, B, 'Selected Capacity', '22 SCFM'); one(app, AC, o, B, 'Receiver Volume', '416 L (110 gal)'); one(app, AC, o, B, t, 'Reciprocating'); one(app, AC, { ac_q: 20 }, B, t, 'Rotary Screw'); one(app, AC, { ac_q: 31, ac_duty: 'int' }, B, t, 'Rotary Screw'); one(app, AC, { ac_q: 15 }, B, t, 'Reciprocating'); one(app, AC, { ac_of: 'yes' }, B, t, 'Rotary Screw (Oil-Free)'); one(app, AC, { ac_p: 150 }, B, t, 'Rotary Screw'); one(app, AC, { ac_p: 351 }, B, t, 'Multi-stage');
 });
 
 const GS = { gs_nm: 50, gs_pf: 0.8, gs_v: 480, gs_mode: 'norm' };
 const motors = (app) => { app.win._genMotors.splice(0, 99, app.toWin({ kw: 30, method: 'dol', qty: 1 }), app.toWin({ kw: 15, method: 'sd', qty: 2 })); app.hook.nav('home'); app.hook.nav('gensz'); app.flush(300); };
-const gensz = page('gensz', GS, [{}], /^gs_/, (app) => {
+const gensz = page('gensz', GS, [{}, { gs_nm: 2400 }], /^gs_/, (app) => {
   const B = 'gs_res', z = 'Standard Size'; motors(app); put(app, GS); is(app, B, 'Worst-Case Starting', '365.8 kVA'); is(app, B, 'Recommended', '301.7 kVA'); is(app, B, z, '350 kVA'); one(app, GS, { gs_pf: 0.9 }, B, z, '300 kVA'); one(app, GS, { gs_v: 415 }, B, z, '350 kVA'); one(app, GS, { gs_mode: 'cons' }, B, 'Worst-Case Starting', '399'); one(app, GS, { gs_mode: 'agg' }, B, z, '300 kVA');
   const m = () => app.findAll('#gs_motors .fg-grid'), s = m()[0].querySelector('select'); app.select(s, 'vfd'); app.flush(200); is(app, B, z, '200 kVA'); app.select(m()[0].querySelector('select'), 'dol'); press(app, '+ Add motor'); if (m().length !== 3) throw new Error('no new row'); press(app, '\u00d7', 2); if (m().length !== 2) throw new Error('the row is still there'); is(app, B, z, '350 kVA'); motors(app);
 }, { old: ['page', 'motors'] });
@@ -87,7 +87,7 @@ const cablesz = page('cablesz', CS, [{}, { cs_i: 500 }], /^cs_/, (app) => {
 });
 
 const VD = { vd_lt: 'motor', vd_sys: '3', vd_v: 415, vd_i: 80, vd_pf: 0.85, vd_mm: '50', vd_con: 'cu', vd_ins: 'xlpe' };
-const vdrop = page('vdrop', VD, [{}, { vd_mm: '16' }, { vd_lt: 'sensitive', vd_mm: '35' }], /^vd_/, (app, say) => {
+const vdrop = page('vdrop', VD, [{}, { vd_mm: '16' }, { vd_lt: 'sensitive', vd_mm: '35' }, { vd_mm: '10' }], /^vd_/, (app, say) => {
   const B = 'vd_res', d = 'Drop %', s = 'Status'; put(app, VD); is(app, B, d, '2.31 % (limit: 5%)'); is(app, B, s, 'OK'); one(app, VD, { vd_mm: '16' }, B, d, '6.48'); one(app, VD, { vd_mm: '16' }, B, 'Voltage Drop', '26.89 V'); one(app, VD, { vd_mm: '16' }, B, s, 'NOT OK'); one(app, VD, { vd_mm: '25' }, B, d, '4.16'); one(app, VD, { vd_con: 'al' }, B, d, '3.71'); one(app, VD, { vd_ins: 'pvc' }, B, d, '2.18'); one(app, VD, { vd_v: 230 }, B, d, '4.17'); pct(app, VD, { vd_sys: '1' }, B, 'Voltage Drop', 16); one(app, VD, { vd_i: 560 }, B, d, '16.18'); one(app, VD, { vd_i: 560 }, B, 'Receiving End Voltage', '347.8 V');
   put(app, { vd_con: 'al', vd_mm: '6' }); if (T(app.el(B)).indexOf('Aluminium conductors are not tabulated below 10') < 0) throw new Error('no word about thin aluminium'); put(app, VD); put(app, { vd_mm: '16' }); say('is over the limit of 5%'); put(app, VD);
 });
