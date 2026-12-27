@@ -80,7 +80,7 @@ module.exports = [
     wp: WP,
     run(app, assert) {
       app.flush(5); const W = app.win, calc = (n) => app.click(app.find('#pgBody button[onclick^="' + n + '"]')); F.bare(app, 'mcfshr'); calc('calcMCFShr'); app.flush(1000); app.input('ms_ti', '1070'); app.flush(20); assert.ok(chip(app)); W.WTS_units.setSystem('metric'); app.flush(5); assert.ok(!app.find('#pgBody .wts-stale')); assert.ok(!chip(app), 'the new result is a message, the mark goes all the same'); W.WTS_units.setSystem('imperial'); app.flush(5); assert.ok(!chip(app));
-      F.go(app, 'choke'); calc('calcChoke'); app.flush(1000); app.input('c_P1', '4300'); app.flush(20); assert.ok(chip(app)); W.WTS_baseConditions.set('15C_101.325'); app.flush(5); assert.strictEqual(!!chip(app), !!app.find('#pgBody .wts-stale')); assert.ok(!chip(app));
+      F.bare(app, 'choke'); calc('calcChoke'); app.flush(1000); app.input('c_P1', '4300'); app.flush(20); assert.ok(chip(app)); W.WTS_baseConditions.set('15C_101.325'); app.flush(5); assert.strictEqual(!!chip(app), !!app.find('#pgBody .wts-stale')); assert.ok(!chip(app));
       app.input('c_P1', '4400'); app.flush(20); assert.ok(chip(app)); W.WTS_a11y.decimalComma(true); app.flush(5); assert.strictEqual(!!chip(app), !!app.find('#pgBody .wts-stale')); W.WTS_a11y.decimalComma(false); app.flush(5);
     },
   },

@@ -8,7 +8,7 @@ G.WTS_helpContent.factories.push({ group: 't-esd', routes: ['esdhi', 'esdlo', 'l
 function P(p, o) { var r = {}; Object.keys(o).forEach(function (k) { r[p + k] = o[k]; }); return r; }
 return { guides: {
 
-esdhi: { route: 'esdhi', reviewed: 'v6.6', reviewedSrc: 'e6204047', units: 'dual', keywords: ['PSH', 'hi-pilot', 'high pilot', 'backflow', 'overpressure', 'relief valve', 'MAWP'],
+esdhi: { route: 'esdhi', reviewed: 'v6.6', reviewedSrc: 'f374e5ee', units: 'dual', keywords: ['PSH', 'hi-pilot', 'high pilot', 'backflow', 'overpressure', 'relief valve', 'MAWP'],
 purpose: 'Checks that the hi-pilot (PSH) shuts the well in before the pressure in a blocked section reaches its relief valve.', boldExempt: ['Undo'],
 notDocumented: [{ id: 'wts_esdhi_calc', why: 'the page calculates after every entry; the button has no place on the screen' }, { id: 'wts_esdhi_reset', why: 'stands in the bar as Reset to preset' }],
 topics: [{ id: 'esdhi', title: 'ESD hi-pilot', alias: ['page'],

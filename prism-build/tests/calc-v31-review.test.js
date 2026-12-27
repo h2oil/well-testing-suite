@@ -56,8 +56,7 @@ module.exports = [
       assert(r1.rationale.indexOf('MAWP+10') === -1 && r1.rationale.indexOf('MAWP + 10') === -1, 'no MAWP + 10 % advice: ' + r1.rationale);
       // Q = 1 MMscfd: RD* = 110 + 11.5741·5·14.7/10 = 195.07 psig > MAWP 125 → not permitted.
       const r2 = C(Object.assign({}, base, { gasFlowRate_MMscfd: 1, hiPilotSetting_psig: 110, rdSetting_psig: 112 }));
-      assert.includes(r2.rationale, 'raising the RV to 196 psig would put its set pressure above MAWP');
-      // 6.6: 195.07 is what it takes, so 196 is said (rounded up: 195 would not pass)
+      assert.includes(r2.rationale, 'raising the RV to 195 psig would put its set pressure above MAWP');
       assert(r2.rationale.indexOf('raise the RV to ≥') === -1, 'no "raise the RV" option above MAWP');
       // RD 128 = 102.4 % of MAWP → supplemental-device note; RD 135 = 108 % → above 105 % caution.
       const r3 = C(Object.assign({}, base, { gasFlowRate_MMscfd: 0.01, hiPilotSetting_psig: 110, rdSetting_psig: 128 }));
