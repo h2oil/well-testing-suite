@@ -3,7 +3,9 @@
 'use strict';
 const T = (e) => String((e && e.textContent) || '').replace(/\s+/g, ' ').trim();
 const put = (app, o) => { Object.keys(o).forEach((id) => { const e = app.el(id); if (!e) throw new Error('no #' + id); if (String(e.value) === String(o[id])) return; if (/select/i.test(e.tagName)) app.select(e, String(o[id])); else { app.input(e, String(o[id])); app.change(e, String(o[id])); } }); app.flush(400); };
-const folds = (app) => { app.findAll('#pgBody .wts-fold-b').forEach((b) => { if (b.getAttribute('aria-expanded') !== 'true') app.click(b); }); app.flush(60); };
+// opens the folds, then goes back to the field the state is about: the ? opens the help of the card that was used last
+let used = null;
+const folds = (app) => { app.findAll('#pgBody .wts-fold-b').forEach((b) => { if (b.getAttribute('aria-expanded') !== 'true') app.click(b); }); if (used && app.el(used)) app.click(used); app.flush(60); };
 // a line of the results: a row, or a line of a table; the first one whose name begins so
 const row = (app, box, l) => { const r = app.findAll('#' + box + ' .rrow').filter((e) => T(e.querySelector('.rl')).indexOf(l) === 0)[0]; if (r) return T(r.querySelector('.rv')); const t = app.findAll('#' + box + ' tr').filter((e) => T(e.cells[0]).indexOf(l) === 0)[0]; return t ? Array.from(t.cells).slice(1).map(T).join(' | ') : 'no line ' + l; };
 const is = (app, box, l, v) => { const g = row(app, box, l); if (g.indexOf(v) !== 0) throw new Error(l + ' is ' + g + ', the help says ' + v); };
@@ -11,7 +13,7 @@ const is = (app, box, l, v) => { const g = row(app, box, l); if (g.indexOf(v) !=
 const one = (app, all, o, box, l, v) => { put(app, Object.assign({}, all, o)); is(app, box, l, v); put(app, all); };
 const pct = (app, all, o, box, l, want) => { const n = () => parseFloat(row(app, box, l).replace(/,/g, '')); put(app, all); const a = n(); put(app, Object.assign({}, all, o)); const p = Math.round((n() / a - 1) * 100); put(app, all); if (p !== want) throw new Error(l + ' with ' + JSON.stringify(o) + ' moves by ' + p + ' %, the help says ' + want); };
 const tile = (app, n, l, v) => { const t = T(app.findAll('#pgBody .wts-ans > *')[n]); if (t.indexOf(l + v) !== 0) throw new Error('the answer is ' + t + ', the help says ' + l + ' ' + v); };
-const at = (all, o, id, tab) => (app) => { put(app, Object.assign({}, all, o)); if (tab) { app.click('wts_t_' + tab); app.flush(60); } if (id) { app.click(id); app.flush(30); } };
+const at = (all, o, id, tab) => (app) => { put(app, Object.assign({}, all, o)); if (tab) { app.click('wts_t_' + tab); app.flush(60); } used = id || null; if (id) { app.click(id); app.flush(30); } };
 const menu = ['Take from \u25be', 'Send to \u25be', 'Undo', 'Gas Deliverability & AOF', 'SO2 / H2S Dispersion, flare'];
 const page = (r, all, states, fields, flow, x) => Object.assign({ topics: [r], states: states.map((o) => [r, at(all, o)]), fields: { [r]: fields }, menus: menu, after: folds, old: ['page'], flows: { [x && x.name || r]: flow } }, x);
 
