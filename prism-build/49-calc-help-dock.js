@@ -327,7 +327,7 @@
   }
 
   H.resolve = resolve;
-  H.dock = { open: open, close: close, isOpen: function () { return on; }, topic: function () { return cur ? cur.key : null; }, toggle: toggle, secs: function (k) { var c = card(k); return c ? c.secs : null; }, card: card };
+  H.dock = { open: open, close: close, isOpen: function () { return on; }, busy: function () { return busy; }, topic: function () { return cur ? cur.key : null; }, toggle: toggle, secs: function (k) { var c = card(k); return c ? c.secs : null; }, card: card };
   if (!HAS) return;
   D.addEventListener('focusin', function (e) { var b = $('pgBody'), t = e.target, u = t && t.closest && t.closest('.wts-ue'); if (u && u.__wtsFor) t = u.__wtsFor; if (b && t && b.contains(t)) { last = t; follow(); } });      // the box with the units belongs to its field
   D.addEventListener('click', function (e) { var b = $('pgBody'), t = e.target; if (on && t && t.closest && t.closest('#wts_dec_comma')) again(); if (b && t && t.closest && b.contains(t)) last = t.closest('.wts-u') && t.closest('.wts-u').previousElementSibling || t.closest('input,select,textarea,button,[role=tab],summary,label,canvas,.card,.rbox') || t; follow(); });

@@ -126,4 +126,6 @@ module.exports = {
   gaslift, gasdeliv, oilipr,
   // ── buildup (lane E2) ──
   buildup,
+  // ── gascalc, fluid, gaspvt, scale, vessel, tank, pumpsz, arc, aircomp, gensz, cablesz, vdrop, elec, units, analogsig (lane P2 of 6.6) ──
+  ...require('./_help66-p2.js'),
 };

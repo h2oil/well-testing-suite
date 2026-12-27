@@ -235,7 +235,7 @@
 </section>
 <section class="help-sec" id="help-task-gasprops"><h4>Gas properties for a calculation</h4>
 <p>Z and related properties at line conditions.</p>
-<ol><li>Gas PVT (see <a class="bk-x" href="#help-gaspvt-top">Chapter 10.3</a>): Z, k, viscosity and J-T coefficient at the line pressure and temperature. <span class="help-note">Carry: Z, k, J-T coefficient</span></li><li>Enter them on the page that needs them.</li></ol>
+<ol><li>Gas PVT (see <a class="bk-x" href="#help-gaspvt-top">Chapter 10.3</a>): Z, k, density and viscosity at the line pressure and temperature. <span class="help-note">Carry: Z, k, density</span></li><li>Enter them on the page that needs them.</li></ol>
 </section>
 <section class="help-sec" id="help-task-beansize"><h4>Size a bean for a target rate</h4>
 <p>The choke that gives the rate you want.</p>
@@ -4017,193 +4017,156 @@
 <p class="help-rev">Reviewed for v3.3.2</p>
 </article>
 <article class="help-guide" data-help-route="vessel"><h3 class="help-h" id="help-vessel-top" tabindex="-1"><span class="bk-n">8.5</span> Vessel &amp; Pipe</h3>
-<p class="help-purpose">Finds the minimum wall thickness of a cylindrical shell and of a 2:1 elliptical head under internal pressure.</p>
-<section class="help-sec" id="help-vessel-what"><h4>What it does</h4>
-<p>Shell t = P·R / (S·E − 0.6·P); head t = P·D / (2·S·E − 0.2·P); both corroded, plus the allowance. The shell also checks its thin-wall limits.</p>
+<p class="help-purpose">Least wall thickness of a cylindrical shell and of a 2:1 elliptical head under internal pressure.</p>
+<section class="help-part" id="help-vessel-vessel"><section class="help-sec" id="help-vessel-quick"><h4>Quick start</h4>
+<ol class="help-steps"><li>Take pressure, inside size, steel and weld from the data plate or the drawing.</li><li>Shell: type <b>Design Pressure</b>, <b>Inside Radius</b>, <b>Allowable Stress</b> and <b>Joint Efficiency</b>.</li><li>Type <b>Corrosion Allowance</b>: the steel you accept to lose in service.</li><li>Read <b>Min Wall (with CA)</b>: no plate may be thinner. <b>Validity</b> has to be green.</li><li>Head: the same, but it asks for the <b>Inside Diameter</b>.</li><li>A vessel in service: compare the measured wall with <b>Min Wall (without CA)</b>.</li></ol>
+<figure class="help-fig" data-help-shot="vessel/view"><picture><source media="(max-width: 600px)" srcset="img/vessel/view-p.webp?v=1f91d29a" width="780" height="1688"><img class="help-img" src="img/vessel/view-d.webp?v=b10e8827" width="1280" height="800" alt="Vessel and Pipe: shell and head beside each other"></picture><figcaption>The page as it opens</figcaption></figure>
 </section>
-<section class="help-sec" id="help-vessel-when"><h4>When to use it</h4>
-<ul><li>Checking a vessel or spool for a design pressure.</li><li>Comparing a measured wall with the minimum.</li></ul>
+<section class="help-sec" id="help-vessel-fields"><h4>Fields</h4>
+<dl class="help-f"><div data-help-f="vs_p"><dt>Design Pressure <small>1440 psig (9928 kPa(g))</small></dt><dd>Of the data plate, not the pressure of today. Half of it needs about half the wall.</dd></div><div data-help-f="vs_r"><dt>Inside Radius <small>24 in (610 mm)</small></dt><dd>Half of the inside diameter. A diameter typed here doubles the wall.</dd></div><div data-help-f="vs_s"><dt>Allowable Stress <small>17500 psi (120658 kPa)</small></dt><dd>From the code table for this steel at design temperature. Never the yield strength. The start value is a low one for a common plate steel.</dd></div><div data-help-f="vs_e"><dt>Joint Efficiency <small>1</small></dt><dd>1 for welds with full X-ray, 0.85 with spots, 0.70 without. 0.85 in place of 1 needs 19 % more wall.</dd></div><div data-help-f="vs_ca"><dt>Corrosion Allowance <small>0.125 in (3.17 mm)</small></dt><dd>It is added to the wall, and to the radius as the code asks.</dd></div><div data-help-f="vh_p"><dt>Design Pressure <small>1440 psig (9928 kPa(g))</small></dt><dd>Head: the same pressure as the shell.</dd></div><div data-help-f="vh_d"><dt>Inside Diameter <small>42 in (1067 mm)</small></dt><dd>The whole diameter here, not the radius. 48 in (1219 mm) in place of 42 in (1067 mm) needs 14 % more wall.</dd></div><div data-help-f="vh_s"><dt>Allowable Stress <small>17500 psi (120658 kPa)</small></dt><dd>Of the head steel, at design temperature.</dd></div><div data-help-f="vh_e"><dt>Joint Efficiency <small>1</small></dt><dd>Of welds inside the head. A head pressed from one plate has 1.</dd></div><div data-help-f="vh_ca"><dt>Corrosion Allowance <small>0.125 in (3.17 mm)</small></dt><dd>As for the shell.</dd></div></dl></section>
+<section class="help-sec" id="help-vessel-marks"><h4>Results and marks</h4>
+<dl class="help-f"><div><dt>Min Wall (without CA)</dt><dd>What the pressure alone needs. A vessel worn down to it is at its end.</dd></div><div><dt>Min Wall (with CA)</dt><dd>What a new plate must have at its thinnest place. Plate mills roll a little thin: order the next size up.</dd></div><div><dt>Validity (UG-27(c)(1) thin wall)</dt><dd>Whether this formula may be used at all.</dd></div></dl><dl class="help-f help-verdicts"><div><dt><span class="help-v help-v-ok">✓</span> “Within limits”</dt><dd>The formula holds. Use the wall.</dd></div><div><dt><span class="help-v help-v-bad">✗</span> “Outside thin-wall limits”</dt><dd>Do not use this wall. The thick-wall rules of the code count, see its Appendix 1-2.</dd></div></dl></section>
+<section class="help-sec" id="help-vessel-method"><h4>Method</h4>
+<p>Shell: t = P R ÷ (S E − 0.6 P). Head: t = P D ÷ (2 S E − 0.2 P). Both with the size after corrosion, plus the allowance.</p>
+<p class="help-note">ASME BPVC Section VIII Division 1 (UG-27, UG-32).</p>
 </section>
-<section class="help-sec" id="help-vessel-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select <b>Vessel &amp; Pipe</b> in <b>Separation &amp; Process</b>.<figure class="help-fig" data-help-shot="vessel/view"><picture><source media="(max-width: 600px)" srcset="img/vessel/view-p.webp?v=1f91d29a" width="780" height="1688"><img class="help-img" src="img/vessel/view-d.webp?v=b10e8827" width="1280" height="800" alt="Vessel and Pipe page with the default inputs"></picture><figcaption>The page as it opens</figcaption></figure>
-</li><li>In <b>Cylindrical Shell — ASME</b> enter the <b>Design Pressure</b> <span class="help-co" aria-label="call-out 1">1</span> and the other fields.</li><li>Select <b>Calculate Shell</b> <span class="help-co" aria-label="call-out 2">2</span>. Read the walls and the validity line.</li><li>For a head, fill <b>2:1 Elliptical Head — ASME</b> and select <b>Calculate Head</b>.</li></ol>
+<section class="help-sec" id="help-vessel-limits"><h4>Limits</h4>
+<ul><li>Pressure from inside only: no vacuum, wind, weight, supports or nozzles.</li><li>The head is a 2:1 ellipse. Other heads need other formulas.</li><li>A check for the field, not a code calculation. For line pipe see Pipe Service Life (see <a class="bk-x" href="#help-pipelife-top">Chapter 7.6</a>).</li></ul>
 </section>
-<section class="help-sec" id="help-vessel-inputs"><h4>Inputs</h4>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Design Pressure</td><td>1440 psig (9928 kPa(g))</td><td></td></tr><tr><td>Inside Radius</td><td>24 in (610 mm)</td><td></td></tr><tr><td>Allowable Stress</td><td>17500 psi (120658 kPa)</td><td>From the code table.</td></tr><tr><td>Joint Efficiency</td><td></td><td>0 to 1.</td></tr><tr><td>Corrosion Allowance</td><td>0.125 in (3.17 mm)</td><td></td></tr><tr><td>Design Pressure</td><td></td><td>Head card.</td></tr><tr><td>Inside Diameter</td><td>42 in (1067 mm)</td><td></td></tr><tr><td>Allowable Stress</td><td></td><td></td></tr><tr><td>Joint Efficiency</td><td></td><td></td></tr><tr><td>Corrosion Allowance</td><td></td><td></td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-vessel-results"><h4>Results and verdicts</h4>
-<div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Min Wall (with CA)</td><td>The minimum to accept.</td></tr></tbody></table>
-</div><ul class="help-verdicts"><li><span class="help-v help-v-ok">✓</span> The thin-wall formula applies.</li><li><span class="help-v help-v-bad">✗</span> Use the thick-wall rules.</li></ul>
-</section>
-<section class="help-sec" id="help-vessel-example"><h4>Worked example</h4>
-<p><b>The default shell</b></p>
-<ul><li>1440 psi (9928 kPa), 24 in (610 mm) radius, 17500 psi (120658 kPa), allowance 0.125 in (3.17 mm).</li></ul>
+<section class="help-sec" id="help-vessel-example"><h4>Example</h4>
+<p><b>A shell with spot X-ray</b></p>
+<ul><li>1440 psig (9928 kPa(g)), inside radius 24 in (610 mm), stress 17500 psi (120658 kPa), efficiency 0.85.</li></ul>
 <p>Result:</p>
-<ul><li>✓ 2.2132 in (56.2153 mm) with the allowance.</li></ul>
+<ul><li>2.48 in (62.98 mm) for the pressure, 2.60 in (66.15 mm) with the allowance, ✓.</li><li>With full X-ray, efficiency 1, it is 2.21 in (56.22 mm).</li></ul>
 <p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
 </section>
-<section class="help-sec" id="help-vessel-tips"><h4>Tips and pitfalls</h4>
-<p><b>Tips</b></p>
-<ul><li>The allowance is added to the radius too.</li></ul>
-<p><b>Pitfalls</b></p>
-<ul><li>Use the code stress, not the yield.</li></ul>
+<section class="help-sec" id="help-vessel-problems"><h4>Problems</h4>
+<dl class="help-f"><div><dt>“Pressure exceeds material limits”</dt><dd>No wall of this steel holds the pressure. Check the unit of the pressure and of the stress.</dd></div><div><dt>The wall is far more than the vessel has</dt><dd>Mostly the diameter stands in the field of the radius, or the stress is too low.</dd></div><div><dt>A value comes back</dt><dd>It was outside the range. The line at the field names the range.</dd></div></dl></section>
 </section>
-<section class="help-sec" id="help-vessel-refs"><h4>Standards and references</h4>
-<ul><li>ASME BPVC Section VIII Division 1 — UG-27, UG-32</li></ul>
-</section>
-<section class="help-sec" id="help-vessel-related"><h4>Related modules</h4>
-<p class="help-rel">Pipe Service Life (see <a class="bk-x" href="#help-pipelife-top">Chapter 7.6</a>) · Pipe Sizing (see <a class="bk-x" href="#help-pipesz-top">Chapter 4.7</a>) · PRV / Relief Sizing (see <a class="bk-x" href="#help-prv-top">Chapter 9.4</a>)</p>
-</section>
-<p class="help-rev">Reviewed for v3.3.2</p>
+<p class="help-rel">See also: Pipe Service Life (see <a class="bk-x" href="#help-pipelife-top">Chapter 7.6</a>) · Pipe Sizing (see <a class="bk-x" href="#help-pipesz-top">Chapter 4.7</a>) · PRV / Relief Sizing (see <a class="bk-x" href="#help-prv-top">Chapter 9.4</a>) · Separator Rating (see <a class="bk-x" href="#help-seprate-top">Chapter 8.2</a>)</p>
+<p class="help-rev">Reviewed for v6.6</p>
 </article>
 <article class="help-guide" data-help-route="tank"><h3 class="help-h" id="help-tank-top" tabindex="-1"><span class="bk-n">8.6</span> Tank Calculator</h3>
-<p class="help-purpose">Tank volumes, fill % and strapping factors, a rate from two tank readings, and the deck loading of a full tank.</p>
-<section class="help-sec" id="help-tank-what"><h4>What it does</h4>
-<p>Five cards, each with its own Calculate. A horizontal tank&#39;s strapping factor is given at your level and as an average.</p>
+<p class="help-purpose">Volume and strapping of a tank from its size and level, a rate from two readings, and the load of the tank on the deck.</p>
+<section class="help-part" id="help-tank-tank"><section class="help-sec" id="help-tank-quick"><h4>Quick start</h4>
+<ol class="help-steps"><li>Take the card with the shape of your tank and type its inside size.</li><li>Type <b>Fluid Level</b>, from the bottom up. Read <b>Fluid Volume</b> and the <b>Strapping Factor</b>.</li><li>Rate: press <b>start</b> under <b>Fluid Volume</b>. The volume goes into <b>Initial Volume</b>.</li><li>Some time later type the new <b>Fluid Level</b> and press <b>end</b>.</li><li>Type <b>Start Time</b> and <b>End Time</b> in hours and read <b>Rate</b>.</li><li>Deck: press <b>weigh</b>, type <b>Fluid Weight</b>, <b>Tare Weight</b> and <b>Tank Footprint</b>, read <b>Deck Loading</b>.</li></ol>
+<figure class="help-fig" data-help-shot="tank/view"><picture><source media="(max-width: 600px)" srcset="img/tank/view-p.webp?v=a36b36de" width="780" height="1688"><img class="help-img" src="img/tank/view-d.webp?v=84aa700e" width="1280" height="800" alt="Tank Calculator: three shapes, rate and deck loading"></picture><figcaption>The page as it opens</figcaption></figure>
 </section>
-<section class="help-sec" id="help-tank-when"><h4>When to use it</h4>
-<ul><li>Gauging a gauge or surge tank in a test.</li><li>Checking a meter against the tank.</li></ul>
+<section class="help-sec" id="help-tank-fields"><h4>Fields</h4>
+<dl class="help-f"><div data-help-f="tr_h"><dt>Height <small>48 in (1219 mm)</small></dt><dd>Rectangular tank: inside, up to the overflow.</dd></div><div data-help-f="tr_l"><dt>Length <small>120 in (3048 mm)</small></dt><dd>Inside. Take off what stands in the tank, for example a heating coil.</dd></div><div data-help-f="tr_w"><dt>Width <small>60 in (1524 mm)</small></dt><dd>Inside.</dd></div><div data-help-f="tr_fl"><dt>Fluid Level <small>24 in (610 mm)</small></dt><dd>The dip, from the bottom. With an ullage reading: height less ullage.</dd></div><div data-help-f="tv_d"><dt>Diameter <small>120 in (3048 mm)</small></dt><dd>Upright round tank: inside. It counts twice: 5 % more diameter is 10 % more volume.</dd></div><div data-help-f="tv_h"><dt>Height <small>180 in (4572 mm)</small></dt><dd>To the overflow, not to the roof.</dd></div><div data-help-f="tv_fl"><dt>Fluid Level <small>60 in (1524 mm)</small></dt><dd>The dip, from the bottom.</dd></div><div data-help-f="tc_d"><dt>Diameter <small>42 in (1067 mm)</small></dt><dd>Lying round tank: inside.</dd></div><div data-help-f="tc_l"><dt>Length <small>10 ft (3.05 m)</small></dt><dd>Of the straight part. The ends are taken as flat.</dd></div><div data-help-f="tc_fl"><dt>Fluid Level <small>21 in (533 mm)</small></dt><dd>The dip at the deepest line. A quarter of the height holds only 19.6 % of the volume.</dd></div><div data-help-f="tk_v1"><dt>Initial Volume <small>0 bbl (0 m³)</small></dt><dd>At the first reading. The button <b>start</b> under a volume fills it.</dd></div><div data-help-f="tk_v2"><dt>Final Volume <small>5.2 bbl (0.827 m³)</small></dt><dd>At the second reading. The button <b>end</b> fills it.</dd></div><div data-help-f="tk_t1"><dt>Start Time <small>0 hours</small></dt><dd>As a decimal: half past two in the afternoon is 14.5.</dd></div><div data-help-f="tk_t2"><dt>End Time <small>1 hour</small></dt><dd>After midnight go on counting: one o’clock is 25.</dd></div><div data-help-f="tw_ppg"><dt>Fluid Weight <small>8.34 ppg (0.999 kg/L)</small></dt><dd>Weight of the liquid. The start value is fresh water; mud and brine are heavier.</dd></div><div data-help-f="tw_gal"><dt>Fluid Volume <small>1000 gal (3785 L)</small></dt><dd>Take the full tank for the worst case. The button <b>weigh</b> fills it.</dd></div><div data-help-f="tw_tare"><dt>Tare Weight <small>4 tons (3.63 tonnes)</small></dt><dd>Of the empty tank with its skid, from its plate. Short tons in Field units.</dd></div><div data-help-f="tw_area"><dt>Tank Footprint <small>50 ft² (4.65 m²)</small></dt><dd>The ground that carries: the area of the skid, not of the tank.</dd></div></dl></section>
+<section class="help-sec" id="help-tank-marks"><h4>Results and marks</h4>
+<dl class="help-f"><div><dt>Total Capacity</dt><dd>The full tank.</dd></div><div><dt>Fluid Volume</dt><dd>The liquid at this level.</dd></div><div><dt>Fill %</dt><dd>Share of the capacity.</dd></div><div><dt>Strapping Factor</dt><dd>Volume per unit of level. Write it in the log: change of level × factor is the volume.</dd></div><div><dt>Strapping Factor at</dt><dd>Lying tank: it holds only near this level. For a larger step take two volumes.</dd></div><div><dt>Volume Change</dt><dd>Below 0 the tank was drained.</dd></div><div><dt>Rate</dt><dd>Per hour and per day.</dd></div><div><dt>Total Weight</dt><dd>Tank and liquid. For a lift this is the number for the crane.</dd></div><div><dt>Deck Loading</dt><dd>Compare it with the load the deck or the ground may carry.</dd></div></dl></section>
+<section class="help-sec" id="help-tank-method"><h4>Method</h4>
+<p>Volume from the inside size. The lying tank is a cylinder with flat ends, its level cuts a segment off the circle.</p>
+<p>Rate: difference of the two volumes over the time between them, taken to 24 hours.</p>
+<p class="help-note">API MPMS Ch. 2 (tank calibration).</p>
 </section>
-<section class="help-sec" id="help-tank-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select <b>Tank Calculator</b> in <b>Separation &amp; Process</b>.<figure class="help-fig" data-help-shot="tank/view"><picture><source media="(max-width: 600px)" srcset="img/tank/view-p.webp?v=a36b36de" width="780" height="1688"><img class="help-img" src="img/tank/view-d.webp?v=84aa700e" width="1280" height="800" alt="Tank Calculator page with the default inputs"></picture><figcaption>The page as it opens</figcaption></figure>
-</li><li>Fill the card for the shape <span class="help-co" aria-label="call-out 1">1</span>, for example <b>Rectangular Tank</b>, and select <b>Calculate</b>.</li><li>For a rate, fill <b>Tank Rate Estimation</b> and select <b>Calculate Rate</b>.</li><li>For the deck, fill <b>Tank Weight &amp; Deck Loading</b>.</li></ol>
+<section class="help-sec" id="help-tank-limits"><h4>Limits</h4>
+<ul><li>A tank that does not stand level reads wrong. Dip it at both ends and take the mean.</li><li>A level above the height counts as a full tank, without a word.</li><li>The volume is as it lies in the tank. For stock-tank volume go to MCF &amp; Shrinkage % (see <a class="bk-x" href="#help-mcfshr-top">Chapter 3.7</a>).</li></ul>
 </section>
-<section class="help-sec" id="help-tank-inputs"><h4>Inputs</h4>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Height</td><td></td><td></td></tr><tr><td>Length</td><td></td><td></td></tr><tr><td>Width</td><td></td><td></td></tr><tr><td>Fluid Level</td><td></td><td></td></tr><tr><td>Diameter</td><td></td><td></td></tr><tr><td>Height</td><td></td><td></td></tr><tr><td>Fluid Level</td><td></td><td></td></tr><tr><td>Diameter</td><td></td><td></td></tr><tr><td>Length</td><td></td><td></td></tr><tr><td>Fluid Level</td><td></td><td></td></tr><tr><td>Initial Volume</td><td></td><td></td></tr><tr><td>Final Volume</td><td></td><td></td></tr><tr><td>Start Time</td><td></td><td>Hours.</td></tr><tr><td>End Time</td><td></td><td></td></tr><tr><td>Fluid Weight</td><td>8.34 ppg (0.999 kg/L)</td><td></td></tr><tr><td>Fluid Volume</td><td></td><td></td></tr><tr><td>Tare Weight</td><td></td><td></td></tr><tr><td>Tank Footprint</td><td></td><td></td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-tank-results"><h4>Results and verdicts</h4>
-<div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Strapping Factor</td><td>Volume per unit of level.</td></tr><tr><td>Rate</td><td>Per hour and per day.</td></tr><tr><td>Deck Loading</td><td>Weight per unit area.</td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-tank-example"><h4>Worked example</h4>
-<p><b>A one-hour tank rate</b></p>
-<ul><li>0 bbl (0 m³) at 0 hr, 5.2 bbl (0.827 m³) at 1 hr.</li></ul>
+<section class="help-sec" id="help-tank-example"><h4>Example</h4>
+<p><b>A rate from two dips</b></p>
+<ul><li>The rectangular tank of the page, 24 in (610 mm) deep, and 30 in (762 mm) deep one hour later.</li></ul>
 <p>Result:</p>
-<ul><li>124.8 BPD (19.8 m³/d).</li></ul>
+<ul><li>17.81 bbl (2.83 m³) and 22.26 bbl (3.54 m³): 4.45 bbl (0.71 m³) in one hour.</li><li>Rate 106.8 BPD (17.0 m³/d).</li></ul>
 <p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
 </section>
-<section class="help-sec" id="help-tank-tips"><h4>Tips and pitfalls</h4>
-<p><b>Tips</b></p>
-<ul><li>Leave at least 30 minutes between readings.</li></ul>
+<section class="help-sec" id="help-tank-problems"><h4>Problems</h4>
+<dl class="help-f"><div><dt>The rate jumps from reading to reading</dt><dd>The time is too short. In the tank of the page 0.25 in (6.35 mm) of misreading in one hour is 4.5 BPD (0.7 m³/d); in half an hour it is twice that.</dd></div><div><dt>“End time must be after start time”</dt><dd>The test went over midnight: add 24 to the end time.</dd></div><div><dt>Tank and meter do not agree</dt><dd>Look for a valve open to another tank, then for gas in the oil. Meter Proving &amp; Net Standard Volume (see <a class="bk-x" href="#help-proving-top">Chapter 3.9</a>) gives the meter factor.</dd></div></dl></section>
 </section>
-<section class="help-sec" id="help-tank-refs"><h4>Standards and references</h4>
-<ul><li>API MPMS Ch. 2 — tank calibration</li></ul>
-</section>
-<section class="help-sec" id="help-tank-related"><h4>Related modules</h4>
-<p class="help-rel">Separator Retention (see <a class="bk-x" href="#help-sep-top">Chapter 8.1</a>) · Separator Sampling &amp; GOR QC (see <a class="bk-x" href="#help-sepqc-top">Chapter 3.10</a>) · Meter Proving &amp; Net Standard Volume (see <a class="bk-x" href="#help-proving-top">Chapter 3.9</a>)</p>
-</section>
-<p class="help-rev">Reviewed for v3.3.2</p>
+<p class="help-rel">See also: Separator Sampling &amp; GOR QC (see <a class="bk-x" href="#help-sepqc-top">Chapter 3.10</a>) · Meter Proving &amp; Net Standard Volume (see <a class="bk-x" href="#help-proving-top">Chapter 3.9</a>) · MCF &amp; Shrinkage % (see <a class="bk-x" href="#help-mcfshr-top">Chapter 3.7</a>) · Test Data Sheet (see <a class="bk-x" href="#help-testlog-top">Chapter 4.1</a>)</p>
+<p class="help-rev">Reviewed for v6.6</p>
 </article>
 <article class="help-guide" data-help-route="pumpsz"><h3 class="help-h" id="help-pumpsz-top" tabindex="-1"><span class="bk-n">8.7</span> Pump Sizing</h3>
-<p class="help-purpose">Sizes a transfer pump: total dynamic head, power, NPSH available and pump type for a liquid line.</p>
-<section class="help-sec" id="help-pumpsz-what"><h4>What it does</h4>
-<p>Head is the pressure rise, lift and friction (+30 % fittings), +6 %. NPSHa compares the suction and vapour pressures.</p>
-<p>Heads and lengths are in metres on both unit settings.</p>
+<p class="help-purpose">A transfer pump for a liquid line: total head, power, suction head available and the kind of pump.</p>
+<section class="help-part" id="help-pumpsz-pumpsz"><section class="help-sec" id="help-pumpsz-quick"><h4>Quick start</h4>
+<ol class="help-steps"><li><b>Liquid</b>: type <b>Flow Rate</b>, pick <b>Liquid Type</b>, type <b>Viscosity</b> and <b>Vapour Pressure</b> at pumping temperature.</li><li><b>Suction</b> and <b>Discharge</b>: type both pressures, static heads and pipe lengths.</li><li>Pick <b>Pipe Size</b> and type <b>Pump Efficiency</b>. 65 % will do for a first look.</li><li>Read <b>Total Dynamic Head</b> and <b>Power Required</b>. With the flow they are the order for a supplier.</li><li>Compare <b>NPSHa</b> with the NPSH the pump asks for. Keep 3 ft (1 m) or more in hand.</li></ol>
+<figure class="help-fig" data-help-shot="pumpsz/view"><picture><source media="(max-width: 600px)" srcset="img/pumpsz/view-p.webp?v=655e7dca" width="780" height="1688"><img class="help-img" src="img/pumpsz/view-d.webp?v=b4f6be9f" width="1280" height="800" alt="Pump Sizing: liquid, suction, discharge and pipe at the left, results at the right"></picture><figcaption>The page as it opens</figcaption></figure>
 </section>
-<section class="help-sec" id="help-pumpsz-when"><h4>When to use it</h4>
-<ul><li>Choosing a transfer pump.</li><li>Checking that a pump will not cavitate.</li></ul>
+<section class="help-sec" id="help-pumpsz-fields"><h4>Fields</h4>
+<dl class="help-f"><div data-help-f="ps_q"><dt>Flow Rate <small>5000 BPD (795 m³/d)</small></dt><dd>The highest rate you want to move. Half as much again doubles the friction.</dd></div><div data-help-f="ps_liq"><dt>Liquid Type <small>Crude Oil</small></dt><dd>Sets the density. Crude takes it from the API gravity.</dd></div><div data-help-f="ps_api"><dt>API Gravity <small>35 °API</small></dt><dd>For crude oil. With the other liquids it is pale and does not count.</dd></div><div data-help-f="ps_mu"><dt>Viscosity <small>5 cp (5 mPa·s)</small></dt><dd>At pumping temperature: cold oil can be ten times thicker. 50 cp (50 mPa·s) adds 4 % to the head here.</dd></div><div data-help-f="ps_t"><dt>Temperature <small>104 °F (40 °C)</small></dt><dd>Pale: it goes into the report only. Take viscosity and vapour pressure at this temperature.</dd></div><div data-help-f="ps_vp"><dt>Vapour Pressure <small>2 psia (13.8 kPa(a))</small></dt><dd>Absolute. Oil straight from a separator is about to boil: type the separator pressure, absolute.</dd></div><div data-help-f="ps_ps"><dt>Suction Pressure <small>50 psig (345 kPa(g))</small></dt><dd>On the liquid in the tank or vessel. An open tank is 0.</dd></div><div data-help-f="ps_hs"><dt>Static Head - Suction <small>6.56 ft (2.00 m)</small></dt><dd>Liquid level above the pump. A pump that has to lift: type a number below 0.</dd></div><div data-help-f="ps_ls"><dt>Suction Pipe Length <small>65.6 ft (20.0 m)</small></dt><dd>Keep it short: friction here takes away NPSH.</dd></div><div data-help-f="ps_pd"><dt>Discharge Pressure <small>300 psig (2068 kPa(g))</small></dt><dd>At the end of the line, not at the pump: the page adds the friction.</dd></div><div data-help-f="ps_hd"><dt>Static Head - Discharge <small>32.8 ft (10.0 m)</small></dt><dd>Height of the end of the line above the pump.</dd></div><div data-help-f="ps_ld"><dt>Discharge Pipe Length <small>328 ft (100 m)</small></dt><dd>To the end point.</dd></div><div data-help-f="ps_pipe"><dt>Pipe Size <small>3</small></dt><dd>Schedule 40, for both sides. Size 2 in place of 3 gives seven times the friction.</dd></div><div data-help-f="ps_eff"><dt>Pump Efficiency <small>65 %</small></dt><dd>1 to 100 %, from the pump curve. 50 % in place of 65 % needs 30 % more power.</dd></div></dl></section>
+<section class="help-sec" id="help-pumpsz-marks"><h4>Results and marks</h4>
+<dl class="help-f"><div><dt>Flow Rate</dt><dd>The same rate per hour, as pump curves show it.</dd></div><div><dt>Fluid Density</dt><dd>Used for all heads.</dd></div><div><dt>Pipe Velocity</dt><dd>Between 3 ft/s (1 m/s) and 15 ft/s (5 m/s) is usual. Faster lines wear and eat head.</dd></div><div><dt>Reynolds Number</dt><dd>Below 2,300 the flow is smooth, and thick oil costs much more head.</dd></div><div><dt>Total Dynamic Head</dt><dd>Pressure, height and friction, with 6 % on top. The first number of the order.</dd></div><div><dt>Suction Losses, Discharge Losses</dt><dd>Friction with 30 % for bends and valves.</dd></div><div><dt>Power Required</dt><dd>At the shaft. Take the next larger motor.</dd></div><div><dt>NPSHa</dt><dd>Head above boiling at the pump inlet. Less than the pump asks for means noise, lost flow and a broken impeller.</dd></div><div><dt>Pump Type</dt><dd>Centrifugal up to 100 cp (100 mPa·s), positive displacement above 200 cp (200 mPa·s).</dd></div><div><dt>Est. Stages</dt><dd>One stage for each 164 ft (50 m) of head.</dd></div></dl></section>
+<section class="help-sec" id="help-pumpsz-method"><h4>Method</h4>
+<p>Friction after Darcy with the Swamee-Jain factor for steel pipe. Head = pressure + height + friction, × 1.06.</p>
+<p>Power = weight per second × head ÷ efficiency.</p>
+<p class="help-note">API 610 / ISO 13709 (centrifugal pumps, minimum flow).</p>
 </section>
-<section class="help-sec" id="help-pumpsz-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select <b>Pump Sizing</b> in <b>Separation &amp; Process</b>.<figure class="help-fig" data-help-shot="pumpsz/view"><picture><source media="(max-width: 600px)" srcset="img/pumpsz/view-p.webp?v=655e7dca" width="780" height="1688"><img class="help-img" src="img/pumpsz/view-d.webp?v=b4f6be9f" width="1280" height="800" alt="Pump Sizing page with the default inputs"></picture><figcaption>The page as it opens</figcaption></figure>
-</li><li>Fill <b>Process Conditions</b> <span class="help-co" aria-label="call-out 1">1</span> and <b>System</b>.</li><li>Enter the <b>Pump Efficiency</b> and <b>Vapour Pressure</b>.</li><li>Select <b>Calculate</b>. Read the head, power, NPSHa and pump type.</li></ol>
+<section class="help-sec" id="help-pumpsz-limits"><h4>Limits</h4>
+<ul><li>One pipe size for suction and discharge. Work out a larger suction line in a second run.</li><li>NPSHa takes the air at sea level. On a high site the pump has less.</li><li>Thick liquid makes a centrifugal pump weaker than its curve. The page does not count that.</li></ul>
 </section>
-<section class="help-sec" id="help-pumpsz-inputs"><h4>Inputs</h4>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Flow Rate</td><td>5000 BPD (795 m³/d)</td><td></td></tr><tr><td>Liquid Type</td><td></td><td></td></tr><tr><td>API Gravity</td><td></td><td>Crude oil only.</td></tr><tr><td>Viscosity</td><td>5 cp (5 mPa·s)</td><td></td></tr><tr><td>Temperature</td><td></td><td>Not used in the calculation.</td></tr><tr><td>Suction Pressure</td><td>50 psig (345 kPa(g))</td><td></td></tr><tr><td>Discharge Pressure</td><td>300 psig (2068 kPa(g))</td><td></td></tr><tr><td>Static Head - Suction</td><td></td><td></td></tr><tr><td>Static Head - Discharge</td><td></td><td></td></tr><tr><td>Suction Pipe Length</td><td></td><td></td></tr><tr><td>Discharge Pipe Length</td><td></td><td></td></tr><tr><td>Pipe Size</td><td></td><td></td></tr><tr><td>Pump Efficiency</td><td></td><td></td></tr><tr><td>Vapour Pressure</td><td>2 psia (13.8 kPa(a))</td><td>Absolute.</td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-pumpsz-results"><h4>Results and verdicts</h4>
-<div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Total Dynamic Head</td><td>In metres.</td></tr><tr><td>NPSHa</td><td>Suction head available.</td></tr><tr><td>Pump Type</td><td>By viscosity.</td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-pumpsz-example"><h4>Worked example</h4>
-<p><b>The default inputs</b></p>
-<ul><li>5000 BPD (795 m³/d), 50 psig (345 kPa(g)) to 300 psig (2068 kPa(g)).</li></ul>
+<section class="help-sec" id="help-pumpsz-example"><h4>Example</h4>
+<p><b>Out of an open tank</b></p>
+<ul><li>The pump of the page, but <b>Suction</b> pressure 0 psig (0 kPa(g)) in place of 50 psig (345 kPa(g)).</li></ul>
 <p>Result:</p>
-<ul><li>238.3 m, 28.09 kW, NPSHa 52.27 m: Centrifugal.</li></ul>
+<ul><li>Head 925.7 ft (282.2 m) in place of 781.7 ft (238.3 m).</li><li>Power 33.26 kW in place of 28.09 kW.</li><li>NPSHa falls from 171.5 ft (52.3 m) to 35.7 ft (10.9 m).</li></ul>
 <p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
 </section>
-<section class="help-sec" id="help-pumpsz-tips"><h4>Tips and pitfalls</h4>
-<p><b>Pitfalls</b></p>
-<ul><li>Live crude is near its bubble point.</li></ul>
+<section class="help-sec" id="help-pumpsz-problems"><h4>Problems</h4>
+<dl class="help-f"><div><dt>“… so no pump is needed”</dt><dd>The liquid flows by itself: suction pressure and height are enough. Check that the two pressures are not swapped.</dd></div><div><dt>The pump rattles on the job</dt><dd>NPSH is short. Shorten or widen the suction line, raise the tank level or lower the rate.</dd></div><div><dt>The rate goes down to little at times</dt><dd>The pump needs a bypass: see ARC Valve Sizing (see <a class="bk-x" href="#help-arc-top">Chapter 8.8</a>).</dd></div></dl></section>
 </section>
-<section class="help-sec" id="help-pumpsz-refs"><h4>Standards and references</h4>
-<ul><li>API 610 / ISO 13709 — centrifugal pumps, minimum flow</li></ul>
-</section>
-<section class="help-sec" id="help-pumpsz-related"><h4>Related modules</h4>
-<p class="help-rel">ARC Valve Sizing (see <a class="bk-x" href="#help-arc-top">Chapter 8.8</a>) · Tank Calculator (see <a class="bk-x" href="#help-tank-top">Chapter 8.6</a>) · Electrical &amp; Pumps (see <a class="bk-x" href="#help-elec-top">Chapter 10.9</a>)</p>
-</section>
-<p class="help-rev">Reviewed for v3.3.2</p>
+<p class="help-rel">See also: ARC Valve Sizing (see <a class="bk-x" href="#help-arc-top">Chapter 8.8</a>) · Tank Calculator (see <a class="bk-x" href="#help-tank-top">Chapter 8.6</a>) · Pipe Sizing (see <a class="bk-x" href="#help-pipesz-top">Chapter 4.7</a>) · Electrical &amp; Pumps (see <a class="bk-x" href="#help-elec-top">Chapter 10.9</a>)</p>
+<p class="help-rev">Reviewed for v6.6</p>
 </article>
 <article class="help-guide" data-help-route="arc"><h3 class="help-h" id="help-arc-top" tabindex="-1"><span class="bk-n">8.8</span> ARC Valve Sizing</h3>
-<p class="help-purpose">Sizes an automatic recirculation (ARC) valve that keeps a centrifugal pump above its minimum flow.</p>
-<section class="help-sec" id="help-arc-what"><h4>What it does</h4>
-<p>Discharge at the minimum flow is taken 60 % of the way from normal to shut-off. The bypass ΔP sets the severity; the flow sets the size.</p>
+<p class="help-purpose">A bypass valve that keeps a centrifugal pump above its minimum flow: size, pressure drop and how hard its duty is.</p>
+<section class="help-part" id="help-arc-arc"><section class="help-sec" id="help-arc-quick"><h4>Quick start</h4>
+<ol class="help-steps"><li>Take the curve of the pump: minimum flow, pressure at no flow, pressure at normal flow.</li><li>Type <b>Normal process flow</b> and <b>Minimum process flow</b>.</li><li>Type <b>Discharge at shutoff</b> and <b>Discharge at normal flow</b>. The first one is the higher.</li><li>Type <b>Bypass return</b>: the pressure where the bypass ends, mostly the suction tank.</li><li>Read <b>Recommended Valve</b> and <b>Protection Severity</b>. <b>High</b> asks for a valve that drops the pressure in steps.</li></ol>
+<figure class="help-fig" data-help-shot="arc/view"><picture><source media="(max-width: 600px)" srcset="img/arc/view-p.webp?v=aff13e3c" width="780" height="1688"><img class="help-img" src="img/arc/view-d.webp?v=d76874a8" width="1280" height="800" alt="ARC Valve Sizing: flow and pressures at the left, valve at the right"></picture><figcaption>The page as it opens</figcaption></figure>
 </section>
-<section class="help-sec" id="help-arc-when"><h4>When to use it</h4>
-<ul><li>A centrifugal pump can run throttled.</li><li>Choosing a bypass valve.</li></ul>
+<section class="help-sec" id="help-arc-fields"><h4>Fields</h4>
+<dl class="help-f"><div data-help-f="av_qn"><dt>Normal process flow <small>5000 BPD (795 m³/d)</small></dt><dd>The usual rate. It only has to be above the minimum; it does not change the valve.</dd></div><div data-help-f="av_qmin"><dt>Minimum process flow <small>500 BPD (79.5 m³/d)</small></dt><dd>From the data sheet of the pump, often 20 to 30 % of its best flow. It sets the size: 1000 BPD (159 m³/d) needs the next one.</dd></div><div data-help-f="av_api"><dt>API Gravity <small>35 °API</small></dt><dd>Pale: it goes into the report only.</dd></div><div data-help-f="av_pso"><dt>Discharge at shutoff <small>500 psig (3447 kPa(g))</small></dt><dd>Pump running against a closed valve. 400 psig (2758 kPa(g)) in place of 500 psig (3447 kPa(g)) takes 60 psi (414 kPa) off the bypass.</dd></div><div data-help-f="av_pdn"><dt>Discharge at normal flow <small>350 psig (2413 kPa(g))</small></dt><dd>From the curve at the normal rate.</dd></div><div data-help-f="av_ret"><dt>Bypass return <small>50 psig (345 kPa(g))</small></dt><dd>A return into a vessel under pressure is easier on the valve: at 300 psig (2068 kPa(g)) the duty is Medium, at 380 psig (2620 kPa(g)) Normal.</dd></div></dl></section>
+<section class="help-sec" id="help-arc-marks"><h4>Results and marks</h4>
+<dl class="help-f"><div><dt>Recirc Flow</dt><dd>The minimum flow, all of it through the bypass.</dd></div><div><dt>Bypass ΔP</dt><dd>Discharge pressure at minimum flow less the return pressure.</dd></div><div><dt>P discharge @ Q min</dt><dd>Estimated: 60 % of the way from normal to shutoff. Check it on your curve.</dd></div><div><dt>Protection Severity</dt><dd>Normal up to 80 psi (552 kPa), Medium up to 150 psi (1034 kPa), High above. High wears a simple valve out.</dd></div><div><dt>Recommended Valve</dt><dd>The smallest size that passes the flow. “Exceeds range” means more than 19624 BPD (3120 m³/d).</dd></div></dl></section>
+<section class="help-sec" id="help-arc-method"><h4>Method</h4>
+<p>The size comes from a table of usual capacities by the bypass flow alone. The severity comes from the pressure drop.</p>
+<p class="help-note">API 610 / ISO 13709 (centrifugal pumps, minimum flow).</p>
 </section>
-<section class="help-sec" id="help-arc-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select <b>ARC Valve Sizing</b> in <b>Separation &amp; Process</b>.<figure class="help-fig" data-help-shot="arc/view"><picture><source media="(max-width: 600px)" srcset="img/arc/view-p.webp?v=aff13e3c" width="780" height="1688"><img class="help-img" src="img/arc/view-d.webp?v=d76874a8" width="1280" height="800" alt="ARC Valve Sizing page with the default inputs"></picture><figcaption>The page as it opens</figcaption></figure>
-</li><li>Enter the <b>Normal Process Flow</b> <span class="help-co" aria-label="call-out 1">1</span> and <b>Min Process Flow</b>.</li><li>Enter the pump curve pressures <span class="help-co" aria-label="call-out 2">2</span> and the <b>Bypass Return Pressure</b>.</li><li>Select <b>Calculate</b>. Read the ΔP, severity and valve.</li></ol>
+<section class="help-sec" id="help-arc-limits"><h4>Limits</h4>
+<ul><li>Not the table of a maker: ask him with these numbers.</li><li>Liquid that boils when the pressure drops needs a special trim. The page does not look at that.</li><li>A pump of the displacement type needs a relief valve, not this one.</li></ul>
 </section>
-<section class="help-sec" id="help-arc-inputs"><h4>Inputs</h4>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Normal Process Flow</td><td>5000 BPD (795 m³/d)</td><td></td></tr><tr><td>Min Process Flow</td><td>500 BPD (79.5 m³/d)</td><td></td></tr><tr><td>API Gravity</td><td></td><td></td></tr><tr><td>Pump Discharge @ Shutoff</td><td>500 psig (3447 kPa(g))</td><td></td></tr><tr><td>Pump Discharge @ Normal</td><td>350 psig (2413 kPa(g))</td><td></td></tr><tr><td>Bypass Return Pressure</td><td>50 psig (345 kPa(g))</td><td></td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-arc-results"><h4>Results and verdicts</h4>
-<div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Protection Severity</td><td>Normal to 80 psi (552 kPa), Medium to 150 psi (1034 kPa), then High: use a multi-stage bypass.</td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-arc-example"><h4>Worked example</h4>
-<p><b>The default inputs</b></p>
-<ul><li>500 BPD (79.5 m³/d) minimum, return 50 psig (345 kPa(g)).</li></ul>
+<section class="help-sec" id="help-arc-example"><h4>Example</h4>
+<p><b>The pump the page opens with</b></p>
+<ul><li>Minimum 500 BPD (79.5 m³/d), 500 psig (3447 kPa(g)) at shutoff, 350 psig (2413 kPa(g)) at normal flow, return 50 psig (345 kPa(g)).</li></ul>
 <p>Result:</p>
-<ul><li>ΔP 390 psi (2689 kPa): High, valve “1.5&quot;”.</li></ul>
+<ul><li>440 psig (3034 kPa(g)) at minimum flow, so 390 psi (2689 kPa) over the bypass: High.</li><li>Recommended valve “1.5&quot;”.</li></ul>
 <p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
 </section>
-<section class="help-sec" id="help-arc-tips"><h4>Tips and pitfalls</h4>
-<p><b>Pitfalls</b></p>
-<ul><li>Take the minimum flow from the pump data sheet.</li></ul>
+<section class="help-sec" id="help-arc-problems"><h4>Problems</h4>
+<dl class="help-f"><div><dt>“Shutoff discharge pressure must be ≥ …”</dt><dd>The two pressures of the pump are swapped.</dd></div><div><dt>“Min process flow cannot exceed normal flow”</dt><dd>The two flows are swapped, or the pump is too large for this rate.</dd></div><div><dt>No curve at hand</dt><dd>Ask the maker with the number on the plate of the pump. The minimum flow cannot be guessed safely.</dd></div></dl></section>
 </section>
-<section class="help-sec" id="help-arc-refs"><h4>Standards and references</h4>
-<ul><li>API 610 / ISO 13709 — centrifugal pumps, minimum flow</li></ul>
-</section>
-<section class="help-sec" id="help-arc-related"><h4>Related modules</h4>
-<p class="help-rel">Pump Sizing (see <a class="bk-x" href="#help-pumpsz-top">Chapter 8.7</a>) · Tank Calculator (see <a class="bk-x" href="#help-tank-top">Chapter 8.6</a>)</p>
-</section>
-<p class="help-rev">Reviewed for v3.3.2</p>
+<p class="help-rel">See also: Pump Sizing (see <a class="bk-x" href="#help-pumpsz-top">Chapter 8.7</a>) · Tank Calculator (see <a class="bk-x" href="#help-tank-top">Chapter 8.6</a>)</p>
+<p class="help-rev">Reviewed for v6.6</p>
 </article>
 <article class="help-guide" data-help-route="aircomp"><h3 class="help-h" id="help-aircomp-top" tabindex="-1"><span class="bk-n">8.9</span> Air Compressor</h3>
-<p class="help-purpose">Picks an air compressor capacity and type, and a receiver volume, for instrument or utility air.</p>
-<section class="help-sec" id="help-aircomp-what"><h4>What it does</h4>
-<p>Capacity is the demand + 10 %; the receiver 5 US gallons per SCFM. Rotary screw above 30 SCFM, or continuous instrument air above 15 SCFM.</p>
+<p class="help-purpose">Capacity, type and receiver of an air compressor for instruments and tools on a well test.</p>
+<section class="help-part" id="help-aircomp-aircomp"><section class="help-sec" id="help-aircomp-quick"><h4>Quick start</h4>
+<ol class="help-steps"><li>Add up the air of all that runs at the same time: controllers, valves, pilots, pumps, tools.</li><li>Type the sum into <b>Air Flow</b>.</li><li>Pick <b>Duty Pattern</b> and <b>Application</b>. Controllers and shutdown panels are <b>Instrument Air</b>.</li><li>Read <b>Selected Capacity</b>, <b>Receiver Volume</b> and <b>Compressor Type</b>.</li><li>Look at the plate of the compressor: it must give this rate at your pressure.</li></ol>
+<figure class="help-fig" data-help-shot="aircomp/view"><picture><source media="(max-width: 600px)" srcset="img/aircomp/view-p.webp?v=1c30acf8" width="780" height="1688"><img class="help-img" src="img/aircomp/view-d.webp?v=2776ceae" width="1280" height="800" alt="Air Compressor: demand and duty at the left, compressor at the right"></picture><figcaption>The page as it opens</figcaption></figure>
 </section>
-<section class="help-sec" id="help-aircomp-when"><h4>When to use it</h4>
-<ul><li>Planning air for controllers and ESD pilots.</li><li>Checking a rental compressor.</li></ul>
+<section class="help-sec" id="help-aircomp-fields"><h4>Fields</h4>
+<dl class="help-f"><div data-help-f="ac_q"><dt>Air Flow <small>150 SCFM</small></dt><dd>All users together at standard conditions. An air-driven pump or a tool takes more than all controllers.</dd></div><div data-help-f="ac_p"><dt>Required Pressure <small>100 psig (689 kPa(g))</small></dt><dd>Pale: it goes into the report only. Compare it with the plate yourself.</dd></div><div data-help-f="ac_duty"><dt>Duty Pattern <small>Continuous</small></dt><dd>It counts only between 15 SCFM and 30 SCFM: there continuous instrument air gets a screw compressor.</dd></div><div data-help-f="ac_app"><dt>Application <small>Instrument Air</small></dt><dd>Instrument air has to be dry and clean: add a dryer and a filter.</dd></div><div data-help-f="ac_of"><dt>Oil-free <small>No</small></dt><dd>Yes adds “Oil-Free” to the type. Air to breathe needs its own approved compressor.</dd></div></dl></section>
+<section class="help-sec" id="help-aircomp-marks"><h4>Results and marks</h4>
+<dl class="help-f"><div><dt>Selected Capacity</dt><dd>Your demand and 10 % more, rounded up.</dd></div><div><dt>Daily Capacity</dt><dd>The same over 24 hours.</dd></div><div><dt>Receiver Volume</dt><dd>5 US gallons for each SCFM of capacity. It smooths the pressure.</dd></div><div><dt>Compressor Type</dt><dd>Screw above 30 SCFM, or above 15 SCFM for continuous instrument air. Else a piston machine.</dd></div></dl></section>
+<section class="help-sec" id="help-aircomp-method"><h4>Method</h4>
+<p>Capacity = demand × 1.1. Receiver and type are rules of thumb, shown beside the result.</p>
+<p class="help-note">ISO 8573-1 (air purity).</p>
 </section>
-<section class="help-sec" id="help-aircomp-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select <b>Air Compressor</b> in <b>Separation &amp; Process</b>.<figure class="help-fig" data-help-shot="aircomp/view"><picture><source media="(max-width: 600px)" srcset="img/aircomp/view-p.webp?v=1c30acf8" width="780" height="1688"><img class="help-img" src="img/aircomp/view-d.webp?v=2776ceae" width="1280" height="800" alt="Air Compressor page with the default inputs"></picture><figcaption>The page as it opens</figcaption></figure>
-</li><li>Enter the total <b>Air Flow</b> <span class="help-co" aria-label="call-out 1">1</span> and the <b>Required Pressure</b>.</li><li>Choose the <b>Duty Pattern</b> <span class="help-co" aria-label="call-out 2">2</span> and the other options.</li><li>Select <b>Calculate</b>. Read the capacity, receiver and type.</li></ol>
+<section class="help-sec" id="help-aircomp-limits"><h4>Limits</h4>
+<ul><li>The page does not check pressure, power or cooling.</li><li>Heat and height cost capacity: ask for the rate at your site.</li><li>The receiver is not a reserve for the shutdown system. That one needs its own bottles or tank.</li></ul>
 </section>
-<section class="help-sec" id="help-aircomp-inputs"><h4>Inputs</h4>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Air Flow</td><td>150 SCFM</td><td></td></tr><tr><td>Required Pressure</td><td></td><td>Not used in the calculation.</td></tr><tr><td>Duty Pattern</td><td></td><td></td></tr><tr><td>Application</td><td></td><td></td></tr><tr><td>Oil-Free Required?</td><td></td><td></td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-aircomp-results"><h4>Results and verdicts</h4>
-<div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Selected Capacity</td><td>Demand + 10 %.</td></tr><tr><td>Compressor Type</td><td>Rotary Screw or Reciprocating.</td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-aircomp-example"><h4>Worked example</h4>
-<p><b>The default inputs</b></p>
-<ul><li>150 SCFM instrument air.</li></ul>
+<section class="help-sec" id="help-aircomp-example"><h4>Example</h4>
+<p><b>A small set of controllers</b></p>
+<ul><li>20 SCFM of instrument air, intermittent.</li></ul>
 <p>Result:</p>
-<ul><li>165 SCFM, 825 gal, Rotary Screw.</li></ul>
+<ul><li>Capacity 22 SCFM, receiver 110 US gallons (416 L), Reciprocating.</li><li>Continuous in place of intermittent: Rotary Screw.</li></ul>
 <p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
 </section>
-<section class="help-sec" id="help-aircomp-tips"><h4>Tips and pitfalls</h4>
-<p><b>Tips</b></p>
-<ul><li>Instrument air must be dry.</li></ul>
+<section class="help-sec" id="help-aircomp-problems"><h4>Problems</h4>
+<dl class="help-f"><div><dt>The pressure drops when a pump starts</dt><dd>Put a second receiver close to the pump, or take more capacity.</dd></div><div><dt>You do not know the demand</dt><dd>Take it from the data sheets. An air pump has a curve: read the air at its rate and pressure.</dd></div><div><dt>Water in the lines</dt><dd>Drain the receiver every shift and check the dryer.</dd></div></dl></section>
 </section>
-<section class="help-sec" id="help-aircomp-refs"><h4>Standards and references</h4>
-<ul><li>ISO 8573-1 — air purity</li></ul>
-</section>
-<section class="help-sec" id="help-aircomp-related"><h4>Related modules</h4>
-<p class="help-rel">ESD Hi-Pilot (see <a class="bk-x" href="#help-esdhi-top">Chapter 7.1</a>) · Generator Sizing (see <a class="bk-x" href="#help-gensz-top">Chapter 10.6</a>)</p>
-</section>
-<p class="help-rev">Reviewed for v3.3.2</p>
+<p class="help-rel">See also: ESD Hi-Pilot (see <a class="bk-x" href="#help-esdhi-top">Chapter 7.1</a>) · Chemical Injection (see <a class="bk-x" href="#help-cheminj-top">Chapter 7.4</a>) · Generator Sizing (see <a class="bk-x" href="#help-gensz-top">Chapter 10.6</a>)</p>
+<p class="help-rev">Reviewed for v6.6</p>
 </article>
 </section>
 <section class="bk-ch" id="bk-ch-9"><h2>9 Flare &amp; Relief</h2>
@@ -4401,117 +4364,100 @@
 </section>
 <section class="bk-ch" id="bk-ch-10"><h2>10 Fluids &amp; Utilities</h2>
 <article class="help-guide" data-help-route="gascalc"><h3 class="help-h" id="help-gascalc-top" tabindex="-1"><span class="bk-n">10.1</span> Gas Calculations</h3>
-<p class="help-purpose">Four quick gas checks: line velocity, a choke rate estimate, bottomhole pressure from a gas column and the gas gradient.</p>
-<section class="help-sec" id="help-gascalc-what"><h4>What it does</h4>
-<p>Pressures are absolute, and so are the gradient cards’ temperatures. <b>Use calculated Z</b> takes Z from Gas PVT (see <a class="bk-x" href="#help-gaspvt-top">Chapter 10.3</a>).</p>
+<p class="help-purpose">Four quick gas checks: velocity in a line, rate through a choke, pressure at the bottom of a gas well, gas gradient.</p>
+<section class="help-part" id="help-gascalc-gascalc"><section class="help-sec" id="help-gascalc-quick"><h4>Quick start</h4>
+<ol class="help-steps"><li>Each card works alone. Type into one: its result follows at once beside the fields.</li><li>All pressures here are absolute. A gauge reading can be typed with its unit, like “2485 psig”.</li><li>Line: type <b>Temperature</b>, <b>Pressure</b>, <b>Gas Rate</b> and <b>Line ID</b>, press <b>Use calculated Z</b>, read <b>Gas Velocity</b>.</li><li>Choke: type <b>Pressure</b> before the choke and <b>Choke Size</b> in 64ths, read <b>Gas Volume</b>.</li><li>Well: type <b>Wellhead Pressure</b>, <b>Gas Gravity</b>, <b>Depth</b> and <b>Avg Temperature</b>, then press <b>Use calculated Z</b>.</li><li>Read <b>BHP (exponential)</b>: the pressure at that depth with the well shut in.</li></ol>
+<figure class="help-fig" data-help-shot="gascalc/view"><picture><source media="(max-width: 600px)" srcset="img/gascalc/view-p.webp?v=bcf59f52" width="780" height="1688"><img class="help-img" src="img/gascalc/view-d.webp?v=01654479" width="1280" height="800" alt="Gas Calculations, four cards with the result beside the fields"></picture><figcaption>The page as it opens</figcaption></figure>
 </section>
-<section class="help-sec" id="help-gascalc-when"><h4>When to use it</h4>
-<ul><li>Check gas velocity in a line.</li><li>Estimate dry-gas rate through a choke.</li><li>Estimate a gas well’s bottomhole pressure.</li></ul>
+<section class="help-sec" id="help-gascalc-fields"><h4>Fields</h4>
+<dl class="help-f"><div data-help-f="gv_z"><dt>Z-factor <small>0.9727</small></dt><dd>Of the gas in the line. The number there is only a start: <b>Use calculated Z</b> gives 0.852 for the start values, and 12 % less velocity.</dd></div><div data-help-f="gv_t"><dt>Temperature <small>80 °F (26.7 °C)</small></dt><dd>Of the gas in the line, not of the air. 120 °F (48.9 °C) in place of 80 °F (26.7 °C) adds 7 %.</dd></div><div data-help-f="gv_p"><dt>Pressure <small>4000 psia (27579 kPa(a))</small></dt><dd>Absolute, in the line. Half the pressure doubles the velocity, so check the lowest pressure you will run.</dd></div><div data-help-f="gv_q"><dt>Gas Rate <small>40000 MSCFD (1132672 Sm³/d)</small></dt><dd>The highest rate you expect. Twice the rate is twice the velocity.</dd></div><div data-help-f="gv_d"><dt>Line ID <small>2.85 in (72.4 mm)</small></dt><dd>The bore: outside diameter less two walls, not the nominal size. 2.5 in (63.5 mm) in place of 2.85 in (72.4 mm) adds 30 %.</dd></div><div data-help-f="gv_sg"><dt>Gas Gravity <small>0.65</small></dt><dd>Air = 1, 0.55 or more. Only <b>Use calculated Z</b> needs it here.</dd></div><div><dt>Use calculated Z</dt><dd>Stands under three cards. It works out Z for sweet gas from the values of the card and puts it into the field. With CO2 or H2S take Z from Gas PVT (see <a class="bk-x" href="#help-gaspvt-top">Chapter 10.3</a>).</dd></div><div data-help-f="gq_p"><dt>Pressure <small>3000 psia (20684 kPa(a))</small></dt><dd>Quick estimate: flowing pressure before the choke, absolute. 10 % more passes 10 % more gas.</dd></div><div data-help-f="gq_d"><dt>Choke Size <small>32</small></dt><dd>Bore in 64ths. The rate goes with its square: half the bore passes a quarter.</dd></div><div data-help-f="gg_pwh"><dt>Wellhead Pressure <small>2500 psia (17237 kPa(a))</small></dt><dd>Absolute, shut in and steady. With the well flowing the friction is missing from the result.</dd></div><div data-help-f="gg_sg"><dt>Gas Gravity <small>0.7</small></dt><dd>Of the gas in the tubing. 0.75 in place of 0.70 adds 93 psi (641 kPa) at the bottom here.</dd></div><div data-help-f="gg_d"><dt>Depth <small>13650 ft (4161 m)</small></dt><dd>Vertical depth of the point you want. In a deviated well do not type the measured depth.</dd></div><div data-help-f="gg_t"><dt>Avg Temperature <small>600 °R (333 K)</small></dt><dd>Mean of wellhead and bottom, as an absolute temperature. Type it with its unit, like “140 F”, and the page converts it.</dd></div><div data-help-f="gg_z"><dt>Avg Z-factor <small>0.831</small></dt><dd>At the mean pressure of the column. <b>Use calculated Z</b> finds that mean by itself.</dd></div><div data-help-f="gs_p"><dt>Reservoir Pressure <small>3731 psia (25724 kPa(a))</small></dt><dd>Absolute, at the depth where you want the gradient.</dd></div><div data-help-f="gs_sg"><dt>Gas Gravity <small>0.7</small></dt><dd>Of the gas at that depth.</dd></div><div data-help-f="gs_t"><dt>Reservoir Temp <small>600 °R (333 K)</small></dt><dd>Absolute, at that depth.</dd></div><div data-help-f="gs_z"><dt>Z-factor <small>0.91</small></dt><dd>At that pressure and temperature. <b>Use calculated Z</b> gives 0.870 for the start values, and 5 % more gradient.</dd></div></dl></section>
+<section class="help-sec" id="help-gascalc-marks"><h4>Results and marks</h4>
+<dl class="help-f"><div><dt>Bg (gas FVF)</dt><dd>Volume in the line per volume at standard conditions.</dd></div><div><dt>Gas Velocity</dt><dd>Above about 60 ft/s (18.3 m/s) a gas line gets loud. For wear and pressure drop go to Pipe Sizing (see <a class="bk-x" href="#help-pipesz-top">Chapter 4.7</a>) or Multiphase Flowline Pressure Drop (see <a class="bk-x" href="#help-flowline-top">Chapter 4.5</a>).</dd></div><div><dt>Gas volume basis</dt><dd>Standard conditions of the rate. They follow the choice in the unit menu, see Units (see <a class="bk-x" href="#help-start-units">Chapter 1</a>).</dd></div><div><dt>Gas Volume</dt><dd>A rule of thumb for critical flow: the pressure behind the choke is half or less. For a number you report use Choke Flow Rates (see <a class="bk-x" href="#help-chokeflow-top">Chapter 3.4</a>).</dd></div><div><dt>BHP (exponential)</dt><dd>Wellhead pressure plus the weight of the gas column. Take this one.</dd></div><div><dt>BHP (rule-of-thumb)</dt><dd>A check in the head: it knows neither gravity nor temperature. Here it reads 228 psi (1571 kPa) low.</dd></div><div><dt>Gas Column ΔP (exponential)</dt><dd>The weight of the gas column alone.</dd></div><div><dt>Gas Gradient</dt><dd>Weight of the gas per unit of depth. Fresh water weighs about five times as much as the gas here.</dd></div><div><dt>Z used</dt><dd>Comes after <b>Use calculated Z</b> and names the pressure it was worked out for.</dd></div></dl></section>
+<section class="help-sec" id="help-gascalc-method"><h4>Method</h4>
+<p>Velocity: rate × Bg ÷ area of the bore. Bg is the real gas law with the Z of the field.</p>
+<p>Choke: 24 × pressure × bore². Pressure at depth: a static column with one mean temperature and one mean Z.</p>
+<p>Calculated Z: critical point after Sutton, Z after Dranchuk and Abou-Kassem.</p>
 </section>
-<section class="help-sec" id="help-gascalc-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select <b>Gas Calculations</b> in <b>Fluids &amp; Utilities</b>.<figure class="help-fig" data-help-shot="gascalc/view"><picture><source media="(max-width: 600px)" srcset="img/gascalc/view-p.webp?v=bcf59f52" width="780" height="1688"><img class="help-img" src="img/gascalc/view-d.webp?v=01654479" width="1280" height="800" alt="Gas Calculations, four cards"></picture><figcaption>The page as it opens</figcaption></figure>
-</li><li>In <b>Gas Velocity</b>, enter Z, temperature, pressure, rate and <b>Line ID</b> <span class="help-co" aria-label="call-out 1">1</span>; select <b>Calculate</b>. No Z? Select <b>Use calculated Z</b>.</li><li>In <b>Quick Gas Volume Estimate</b>, enter pressure and <b>Choke Size</b> in 64ths; select <b>Estimate</b>.</li><li>In <b>Gas Gradient &amp; Downhole Pressure</b>, enter wellhead pressure, gas gravity, depth, average temperature and Z; select <b>Calculate</b>.</li><li>In <b>Gas Gradient (Simple)</b>, enter reservoir pressure, gravity, absolute temperature and Z; select <b>Calculate</b>.</li></ol>
+<section class="help-sec" id="help-gascalc-limits"><h4>Limits</h4>
+<ul><li>Dry gas only. Liquid in the line or in the well makes all four numbers wrong.</li><li>No friction in the well. For a flowing well use Well Performance (Nodal Analysis) (see <a class="bk-x" href="#help-wellperf-top">Chapter 5.4</a>).</li><li>The calculated Z is for gas without CO2 and H2S.</li></ul>
 </section>
-<section class="help-sec" id="help-gascalc-inputs"><h4>Inputs</h4>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Z-factor</td><td></td><td></td></tr><tr><td>Temperature</td><td></td><td></td></tr><tr><td>Pressure</td><td></td><td></td></tr><tr><td>Gas Rate</td><td></td><td></td></tr><tr><td>Line ID</td><td></td><td>Bore of the line.</td></tr><tr><td>Gas Gravity</td><td></td><td>Air = 1, for Use calculated Z.</td></tr><tr><td>Use calculated Z</td><td></td><td>Sweet-gas Z, then calculates.</td></tr><tr><td>Pressure</td><td></td><td></td></tr><tr><td>Choke Size</td><td></td><td>In 64ths of an inch.</td></tr><tr><td>Wellhead Pressure</td><td></td><td></td></tr><tr><td>Gas Gravity</td><td></td><td></td></tr><tr><td>Depth</td><td></td><td>Vertical depth.</td></tr><tr><td>Avg Temperature</td><td></td><td>Absolute temperature, not °F.</td></tr><tr><td>Avg Z-factor</td><td></td><td></td></tr><tr><td>Reservoir Pressure</td><td></td><td></td></tr><tr><td>Gas Gravity</td><td></td><td></td></tr><tr><td>Reservoir Temp</td><td></td><td>Absolute temperature, not °F.</td></tr><tr><td>Z-factor</td><td></td><td></td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-gascalc-results"><h4>Results and verdicts</h4>
-<div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Bg, Gas Velocity</td><td>Volume factor and velocity.</td></tr><tr><td>Gas Volume</td><td>Rule of thumb for critical flow (downstream about half of upstream or less).</td></tr><tr><td>BHP (exponential)</td><td>With a quick check and the column ΔP.</td></tr><tr><td>Gas Gradient</td><td>Per foot.</td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-gascalc-example"><h4>Worked example</h4>
-<p><b>Gas Velocity defaults</b></p>
-<ul><li>Z 0.9727, 80 °F (26.7 °C), 4000 psi (27579 kPa), 40000 MSCFD (1132672 Sm³/d), 2.85 in (72.4 mm).</li></ul>
+<section class="help-sec" id="help-gascalc-example"><h4>Example</h4>
+<p><b>Velocity in a flow line</b></p>
+<ul><li>40000 MSCFD (1132672 Sm³/d) in a bore of 2.85 in (72.4 mm) at 4000 psia (27579 kPa(a)) and 80 °F (26.7 °C).</li></ul>
 <p>Result:</p>
-<ul><li>Velocity 38.88 ft/s (11.85 m/s).</li></ul>
+<ul><li>With the Z that stands there: 38.88 ft/s (11.85 m/s).</li><li>Press <b>Use calculated Z</b>: Z 0.8521, velocity 34.06 ft/s (10.38 m/s).</li></ul>
 <p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
 </section>
-<section class="help-sec" id="help-gascalc-tips"><h4>Tips and pitfalls</h4>
-<p><b>Pitfalls</b></p>
-<ul><li>Add atmospheric pressure to gauge readings.</li><li>For a real choke use Choke Flow Rates (see <a class="bk-x" href="#help-chokeflow-top">Chapter 3.4</a>).</li></ul>
+<section class="help-sec" id="help-gascalc-problems"><h4>Problems</h4>
+<dl class="help-f"><div><dt>“Temperature must be between …” after Use calculated Z</dt><dd><b>Avg Temperature</b> and <b>Reservoir Temp</b> are absolute. Type the unit behind the number, like “140 F”.</dd></div><div><dt>The bottom pressure is lower than the gauge says</dt><dd>There is liquid in the well. Two gauge depths give the true gradient.</dd></div><div><dt>The choke estimate is far from the meter</dt><dd>The flow is not critical, or the gas is heavy or hot. Choke Flow Rates (see <a class="bk-x" href="#help-chokeflow-top">Chapter 3.4</a>) counts gravity, temperature and the pressure behind the choke.</dd></div></dl></section>
 </section>
-<section class="help-sec" id="help-gascalc-refs"><h4>Standards and references</h4>
-<p>Gas-law formulas and a rule of thumb.</p>
-</section>
-<section class="help-sec" id="help-gascalc-related"><h4>Related modules</h4>
-<p class="help-rel">Gas PVT (see <a class="bk-x" href="#help-gaspvt-top">Chapter 10.3</a>) · Pipe Sizing (see <a class="bk-x" href="#help-pipesz-top">Chapter 4.7</a>) · Choke Flow Rates (see <a class="bk-x" href="#help-chokeflow-top">Chapter 3.4</a>)</p>
-</section>
-<p class="help-rev">Reviewed for v3.3.2</p>
+<p class="help-rel">See also: Gas PVT (see <a class="bk-x" href="#help-gaspvt-top">Chapter 10.3</a>) · Choke Flow Rates (see <a class="bk-x" href="#help-chokeflow-top">Chapter 3.4</a>) · Pipe Sizing (see <a class="bk-x" href="#help-pipesz-top">Chapter 4.7</a>) · Well Performance (Nodal Analysis) (see <a class="bk-x" href="#help-wellperf-top">Chapter 5.4</a>)</p>
+<p class="help-rev">Reviewed for v6.6</p>
 </article>
 <article class="help-guide" data-help-route="fluid"><h3 class="help-h" id="help-fluid-top" tabindex="-1"><span class="bk-n">10.2</span> Fluid Properties</h3>
-<p class="help-purpose">Corrects a hydrometer API gravity to standard temperature, and estimates bubble point and separator-oil shrinkage.</p>
-<section class="help-sec" id="help-fluid-what"><h4>What it does</h4>
-<p>Tabs: <b>API Gravity</b> (correction, SG ↔ API), <b>Bubble Point</b> (Standing, from the gas-oil ratio) and <b>Shrinkage Factor</b> (separator to stock tank).</p>
+<p class="help-purpose">Oil numbers for the field: hydrometer reading at standard temperature, bubble point and shrinkage of separator oil.</p>
+<section class="help-part" id="help-fluid-fluid"><section class="help-sec" id="help-fluid-quick"><h4>Quick start</h4>
+<ol class="help-steps"><li>The page has four small calculators. Type into the one you need: its result follows at once.</li><li>Hydrometer: type <b>Observed API</b> and <b>Observed temp</b> as you read them in the cylinder.</li><li>Take <b>API @ 60°F</b> to all other pages, not the number on the hydrometer.</li><li>Bubble point: type <b>Oil Gravity</b>, <b>GOR</b>, <b>Gas gravity</b>, the separator values and <b>Reservoir Temp</b>. Read <b>Bubble Point Pressure</b>.</li><li>Shrinkage: type <b>Separator Pressure</b>, <b>Separator Temp</b> and both gravities. Read <b>Shrinkage Factor (1/Bo)</b>.</li><li>The report holds the calculators you used.</li></ol>
+<figure class="help-fig" data-help-shot="fluid/view"><picture><source media="(max-width: 600px)" srcset="img/fluid/view-p.webp?v=20d23040" width="780" height="1688"><img class="help-img" src="img/fluid/view-d.webp?v=54e284c3" width="1280" height="800" alt="Fluid Properties: four small calculators beside each other"></picture><figcaption>The page as it opens</figcaption></figure>
 </section>
-<section class="help-sec" id="help-fluid-when"><h4>When to use it</h4>
-<ul><li>After a hydrometer reading.</li><li>To check whether oil may be below its bubble point.</li></ul>
+<section class="help-sec" id="help-fluid-fields"><h4>Fields</h4>
+<dl class="help-f"><div data-help-f="fp_api"><dt>Observed API <small>42.8 °API</small></dt><dd>The reading of the hydrometer. Take a sample without water, and wait until the gas bubbles are gone.</dd></div><div data-help-f="fp_t"><dt>Observed temp <small>76 °F (24.4 °C)</small></dt><dd>Of the oil in the cylinder when you read it, not of the line or the air. At 90 °F (32.2 °C) the same reading means 40.2 in place of 41.4 °API.</dd></div><div data-help-f="fp_sg"><dt>Specific Gravity <small>0.816</small></dt><dd>Water = 1. An entry writes the API gravity under it.</dd></div><div data-help-f="fp_api2"><dt>API Gravity <small>42 °API</small></dt><dd>An entry writes the specific gravity above it.</dd></div><div data-help-f="bp_api"><dt>Oil Gravity <small>45 °API</small></dt><dd>Of the stock-tank oil, corrected to standard temperature. 40 in place of 45 raises the bubble point by 17 %.</dd></div><div data-help-f="bp_gor"><dt>GOR <small>300 SCF/STB (53.4 Sm³/Sm³)</small></dt><dd>All gas that leaves the oil, separator and tank together. It counts most: twice the GOR gives 1.8 times the bubble point.</dd></div><div data-help-f="bp_gg"><dt>Gas gravity <small>0.7</small></dt><dd>Of the separator gas, air = 1. 0.8 in place of 0.7 lowers the bubble point by 11 %.</dd></div><div data-help-f="bp_st"><dt>Separator Temp <small>110 °F (43.3 °C)</small></dt><dd>Where the gas sample was taken. With the pressure it corrects the gas gravity.</dd></div><div data-help-f="bp_sp"><dt>Separator Pressure <small>500 psig (3447 kPa(g))</small></dt><dd>Gauge, where the gas sample was taken. At 100 psig (689 kPa(g)) the gravity needs no correction.</dd></div><div data-help-f="bp_rt"><dt>Reservoir Temp <small>440 °F (227 °C)</small></dt><dd>Type the one of your reservoir: the start value is very hot. At 200 °F (93.3 °C) the bubble point falls from 1633 psia (11256 kPa(a)) to 977 psia (6738 kPa(a)).</dd></div><div data-help-f="sf_sp"><dt>Separator Pressure <small>710 psig (4895 kPa(g))</small></dt><dd>Shrinkage: more pressure keeps more gas in the oil. At 100 psig (689 kPa(g)) the oil shrinks 3.9 % in place of 13.5 %.</dd></div><div data-help-f="sf_st"><dt>Separator Temp <small>121 °F (49.4 °C)</small></dt><dd>Of the oil. It moves the result little: 12.8 % at 80 °F (26.7 °C).</dd></div><div data-help-f="sf_gg"><dt>Gas Gravity <small>0.751</small></dt><dd>Of the separator gas. 0.65 gives 11.4 %.</dd></div><div data-help-f="sf_api"><dt>Oil API Gravity <small>52 °API</small></dt><dd>Of the stock-tank oil. Heavy oil holds less gas: at 35 °API it shrinks 8.4 %.</dd></div></dl></section>
+<section class="help-sec" id="help-fluid-marks"><h4>Results and marks</h4>
+<dl class="help-f"><div><dt>“API @ 60°F”</dt><dd>The gravity every other page asks for.</dd></div><div><dt>“SG @ 60°F”</dt><dd>The same as specific gravity.</dd></div><div><dt>“Density @ 60°F”</dt><dd>For pumps, tanks and the weight of a column.</dd></div><div><dt>Volume Correction Factor</dt><dd>Multiply a volume measured at the observed temperature by it to get the volume at standard temperature.</dd></div><div><dt>Corrected Gas Gravity</dt><dd>The gas gravity as from a separator at 100 psig (689 kPa(g)). The correlation asks for this one.</dd></div><div><dt>Bubble Point Pressure</dt><dd>Absolute. Below it gas comes free. Keep the flowing bottomhole pressure above it while you test.</dd></div><div><dt>Solution GOR at separator</dt><dd>Gas still in the oil when it leaves the separator. It comes free in the tank.</dd></div><div><dt>Standing F-factor</dt><dd>A step of the calculation, nothing to act on.</dd></div><div><dt>Bo (FVF)</dt><dd>Separator volume that leaves one volume in the tank.</dd></div><div><dt>Shrinkage Factor (1/Bo)</dt><dd>Multiply the metered separator oil by it to get stock-tank oil.</dd></div><div><dt>Volume Shrinkage</dt><dd>The same as a loss in per cent.</dd></div></dl></section>
+<section class="help-sec" id="help-fluid-method"><h4>Method</h4>
+<p>Hydrometer: API MPMS 11.1 for crude oil, with the expansion of the glass.</p>
+<p>Bubble point: Standing, with the gas gravity corrected after Vasquez and Beggs. Shrinkage: Standing, for oil that is just at its bubble point in the separator.</p>
+<p>Each card has its method behind a line at its foot.</p>
+<p class="help-note">API MPMS Ch. 11.1 / ASTM D1250 (API correction); Standing (1947) (bubble point, Bo).</p>
 </section>
-<section class="help-sec" id="help-fluid-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select <b>Fluid Properties</b> in <b>Fluids &amp; Utilities</b>.<figure class="help-fig" data-help-shot="fluid/view"><picture><source media="(max-width: 600px)" srcset="img/fluid/view-p.webp?v=20d23040" width="780" height="1688"><img class="help-img" src="img/fluid/view-d.webp?v=54e284c3" width="1280" height="800" alt="Fluid Properties, API Gravity tab"></picture><figcaption>The page as it opens</figcaption></figure>
-</li><li>Choose a tab <span class="help-co" aria-label="call-out 1">1</span>.</li><li>On <b>API Gravity</b>, enter the observed gravity and temperature <span class="help-co" aria-label="call-out 2">2</span>; select <b>Correct to 60°F</b>. <b>SG → API</b> and <b>API → SG</b> convert.</li><li>On the other tabs, enter the data and use the button. The report holds every tab you calculated.</li></ol>
+<section class="help-sec" id="help-fluid-limits"><h4>Limits</h4>
+<ul><li>Standing was made for black oil. For condensate, volatile oil or much CO2 it can be far off.</li><li>A laboratory bubble point or a shrinkage tester always beats these estimates.</li><li>The hydrometer correction is for crude oil, not for diesel or other products.</li></ul>
 </section>
-<section class="help-sec" id="help-fluid-inputs"><h4>Inputs</h4>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>API Gravity</td><td></td><td></td></tr><tr><td>Bubble Point</td><td></td><td></td></tr><tr><td>Shrinkage Factor</td><td></td><td></td></tr><tr><td>Observed API Gravity</td><td></td><td></td></tr><tr><td>Observed Temperature</td><td></td><td>At the reading, not the line.</td></tr><tr><td>Specific Gravity</td><td></td><td></td></tr><tr><td>API Gravity</td><td></td><td></td></tr><tr><td>Other tabs</td><td></td><td>API, gas-oil ratio, gas gravity, separator and reservoir conditions.</td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-fluid-results"><h4>Results and verdicts</h4>
-<div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>“Corrected to 60°F”</td><td>API, SG, density, VCF.</td></tr><tr><td>Bubble Point Pressure</td><td>Absolute.</td></tr><tr><td>Shrinkage Factor (1/Bo)</td><td>With Bo.</td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-fluid-example"><h4>Worked example</h4>
-<p><b>Defaults</b></p>
-<ul><li>42.8 °API at 76 °F (24.4 °C).</li></ul>
+<section class="help-sec" id="help-fluid-example"><h4>Example</h4>
+<p><b>Three numbers for one oil</b></p>
+<ul><li>Hydrometer 42.8 at 76 °F (24.4 °C). GOR 300 SCF/STB (53.4 Sm³/Sm³), <b>Reservoir Temp</b> 200 °F (93.3 °C). Separator 710 psig (4895 kPa(g)) for the shrinkage.</li></ul>
 <p>Result:</p>
-<ul><li>41.4 °API, VCF 0.991815.</li></ul>
+<ul><li>41.4 °API and a volume factor of 0.9918.</li><li>Bubble point 977.3 psia (6738.2 kPa(a)), shrinkage factor 0.865.</li></ul>
 <p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
 </section>
-<section class="help-sec" id="help-fluid-tips"><h4>Tips and pitfalls</h4>
-<p><b>Pitfalls</b></p>
-<ul><li>Standing is black-oil: condensates are estimates.</li></ul>
+<section class="help-sec" id="help-fluid-problems"><h4>Problems</h4>
+<dl class="help-f"><div><dt>A calculator says “typical values, not in the report”</dt><dd>Nobody typed into it yet. Press these words, or type a value, and the report takes it.</dd></div><div><dt>“GOR is too low for the Standing correlation”</dt><dd>The GOR is under the range of the formula. Check the number and its unit.</dd></div><div><dt>Which shrinkage goes into the test report?</dt><dd>The one measured on location. Use this one to check it, or when nothing was measured.</dd></div><div><dt>The API differs from the last test</dt><dd>Check the temperature first, then water in the sample. One per cent of water makes the oil look heavier.</dd></div></dl></section>
 </section>
-<section class="help-sec" id="help-fluid-refs"><h4>Standards and references</h4>
-<ul><li>API MPMS Ch. 11.1 / ASTM D1250 — API correction</li><li>Standing (1947) — bubble point, Bo</li></ul>
-</section>
-<section class="help-sec" id="help-fluid-related"><h4>Related modules</h4>
-<p class="help-rel">Oil &amp; Gas Rate (see <a class="bk-x" href="#help-oilgas-top">Chapter 5.2</a>) · Solution GOR (see <a class="bk-x" href="#help-solgor-top">Chapter 5.3</a>) · Gas PVT (see <a class="bk-x" href="#help-gaspvt-top">Chapter 10.3</a>)</p>
-</section>
-<p class="help-rev">Reviewed for v3.3.2</p>
+<p class="help-rel">See also: Oil &amp; Gas Rate (see <a class="bk-x" href="#help-oilgas-top">Chapter 5.2</a>) · MCF &amp; Shrinkage % (see <a class="bk-x" href="#help-mcfshr-top">Chapter 3.7</a>) · Solution GOR (see <a class="bk-x" href="#help-solgor-top">Chapter 5.3</a>) · Gas PVT (see <a class="bk-x" href="#help-gaspvt-top">Chapter 10.3</a>)</p>
+<p class="help-rev">Reviewed for v6.6</p>
 </article>
 <article class="help-guide" data-help-route="gaspvt"><h3 class="help-h" id="help-gaspvt-top" tabindex="-1"><span class="bk-n">10.3</span> Gas PVT</h3>
-<p class="help-purpose">Natural-gas properties at one pressure and temperature: Z by two correlations, Bg, density, viscosity, cg, k and speed of sound.</p>
-<section class="help-sec" id="help-gaspvt-what"><h4>What it does</h4>
-<p>Sutton pseudo-criticals, Wichert–Aziz for sour gas, Z by Dranchuk–Abou-Kassem (DAK) and Hall–Yarborough (HY). A separator point adds Fpv.</p>
+<p class="help-purpose">Properties of natural gas at one pressure and temperature: Z by two methods, Bg, density, viscosity, k and speed of sound.</p>
+<section class="help-part" id="help-gaspvt-gaspvt"><section class="help-sec" id="help-gaspvt-quick"><h4>Quick start</h4>
+<ol class="help-steps"><li>Type <b>Gas gravity</b> and, from the gas analysis, <b>CO2</b>, <b>H2S</b> and <b>N2</b> in mol %.</li><li>Type <b>Pressure, absolute</b> and <b>Temperature</b> of the point you want.</li><li>Read the lines on top first: a yellow one says where the result is only an estimate.</li><li>Take <b>Z, Dranchuk–Abou-Kassem</b>. All values under <b>Gas Properties</b> use it.</li><li>Orifice meter: open <b>Separator conditions</b>, type both values and read <b>Supercompressibility Fpv</b>.</li></ol>
+<figure class="help-fig" data-help-shot="gaspvt/view"><picture><source media="(max-width: 600px)" srcset="img/gaspvt/view-p.webp?v=16298b5a" width="780" height="1688"><img class="help-img" src="img/gaspvt/view-d.webp?v=f6b0019b" width="1280" height="800" alt="Gas PVT: gas and conditions at the left, Z, properties and chart at the right"></picture><figcaption>The page as it opens</figcaption></figure>
+<figure class="help-fig" data-help-shot="gaspvt/card"><picture><source media="(max-width: 600px)" srcset="img/gaspvt/card-p.webp?v=667626c6" width="764" height="464"><img class="help-img" src="img/gaspvt/card-d.webp?v=14d42b91" width="509" height="157" alt="Results of Gas PVT"></picture><figcaption>Results for the values the page opens with</figcaption></figure>
 </section>
-<section class="help-sec" id="help-gaspvt-when"><h4>When to use it</h4>
-<ul><li>You need Z, Bg or density.</li><li>The gas carries CO2 or H2S.</li></ul>
+<section class="help-sec" id="help-gaspvt-fields"><h4>Fields</h4>
+<dl class="help-f"><div data-help-f="gp_sg"><dt>Gas gravity <small>0.7</small></dt><dd>Air = 1, 0.55 to 3, from the analysis or a gravity balance. 0.65 in place of 0.70 raises Z from 0.888 to 0.905.</dd></div><div data-help-f="gp_co2"><dt>CO2 <small>0</small></dt><dd>From the analysis or a tube. 10 % raises Z to 0.907. CO2 or H2S switches the sour-gas correction on.</dd></div><div data-help-f="gp_h2s"><dt>H2S <small>0</small></dt><dd>10,000 ppm is 1 mol %. 10 % brings Z to 0.883: little for Z, deadly for people, see H2S Exposure &amp; Scavenger (see <a class="bk-x" href="#help-h2sroe-top">Chapter 7.7</a>).</dd></div><div data-help-f="gp_n2"><dt>N2 <small>0</small></dt><dd>10 % raises Z to 0.920. Air in the sample shows up as nitrogen: take a new sample.</dd></div><div data-help-f="gp_p"><dt>Pressure, absolute <small>3000 psia (20684 kPa(a))</small></dt><dd>Up to 30000 psia (206843 kPa(a)). A gauge reading can be typed with its unit.</dd></div><div data-help-f="gp_t"><dt>Temperature <small>200 °F (93.3 °C)</small></dt><dd>Of the gas at that point, -40 °F (-40 °C) to 700 °F (371 °C).</dd></div><div data-help-f="gp_psep"><dt>Separator pressure, absolute</dt><dd>For the meter: fill both separator fields or none.</dd></div><div data-help-f="gp_tsep"><dt>Separator temperature</dt><dd>Of the gas in the meter run.</dd></div></dl></section>
+<section class="help-sec" id="help-gaspvt-marks"><h4>Results and marks</h4>
+<dl class="help-f"><div><dt>Z, Dranchuk–Abou-Kassem</dt><dd>The Z that all other lines use.</dd></div><div><dt>Z, Hall–Yarborough</dt><dd>A second method, as a check of the first.</dd></div><div><dt>Difference (HY − DAK)</dt><dd>Under 1 % the two agree.</dd></div><div><dt>Bg</dt><dd>Volume at this point per volume at standard conditions.</dd></div><div><dt>Expansion factor E</dt><dd>1 ÷ Bg.</dd></div><div><dt>Gas density</dt><dd>For separators, pressure drop and the weight of a gas column.</dd></div><div><dt>Viscosity (Lee–Gonzalez–Eakin)</dt><dd>For PRiSM — Well Test Analysis (see <a class="bk-x" href="#help-prism-top">Chapter 5.1</a>) and flow in lines.</dd></div><div><dt>Gas compressibility cg</dt><dd>The main part of the total compressibility of a gas reservoir.</dd></div><div><dt>Pseudo-reduced compressibility cpr</dt><dd>A step to cg.</dd></div><div><dt>Cp/Cv (k), ideal gas</dt><dd>For orifice meters, chokes and relief valves.</dd></div><div><dt>Cp/Cv (k), real gas at p and T</dt><dd>For the speed of sound.</dd></div><div><dt>Speed of sound</dt><dd>The highest velocity at a choke or a vent tip at these conditions. The line under it is the older method.</dd></div><div><dt>Tpc, Ppc, Tpr, Ppr</dt><dd>Critical point of this gas, and your point divided by it. The Z methods work with these two.</dd></div><div><dt>Supercompressibility Fpv</dt><dd>Factor of an orifice meter at the separator values.</dd></div><div><dt>Z vs Pressure</dt><dd>The same gas and temperature up to about one and a half times your pressure. The green point is yours.</dd></div></dl><dl class="help-f help-verdicts"><div><dt><span class="help-v help-v-ok">✓</span> “agree within 1 %”</dt><dd>Use the Z.</dd></div><div><dt><span class="help-v help-v-ok">✓</span> “inside the fitted range”</dt><dd>Nothing to do.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “differ by”</dt><dd>The Z is uncertain here. Use a laboratory Z or stay away from this point.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “Tpr =”</dt><dd>The gas is too close to its critical temperature, or too hot. Take Z as an estimate.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “Ppr =”</dt><dd>The pressure is above the measured data. Take Z as an estimate.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “Sutton data range”</dt><dd>Very light or very rich gas. Check the gravity and the impurities.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “above the Wichert”</dt><dd>More CO2 or H2S than the correction knows. Ask for a laboratory Z.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “Sour gas”</dt><dd>The correction was applied. Check that CO2 and H2S are the numbers of this well.</dd></div></dl></section>
+<section class="help-sec" id="help-gaspvt-method"><h4>Method</h4>
+<p>Critical point after Sutton for the hydrocarbons, mixed with CO2, H2S and N2 and corrected after Wichert and Aziz.</p>
+<p>Z after Dranchuk and Abou-Kassem, checked with Hall and Yarborough. Standard conditions are 14.696 psia (101.325 kPa(a)) and 60 °F (15.6 °C).</p>
+<p>The fold <b>Method and limits</b> under the results has the rest.</p>
+<p class="help-note">DAK (1975); Hall–Yarborough (1973); Wichert–Aziz (1972) (Z); AGA Report No. 3 (Fpv).</p>
 </section>
-<section class="help-sec" id="help-gaspvt-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select <b>Gas PVT</b> in <b>Fluids &amp; Utilities</b>.<figure class="help-fig" data-help-shot="gaspvt/view"><picture><source media="(max-width: 600px)" srcset="img/gaspvt/view-p.webp?v=16298b5a" width="780" height="1688"><img class="help-img" src="img/gaspvt/view-d.webp?v=f6b0019b" width="1280" height="800" alt="Gas PVT inputs and results"></picture><figcaption>The page as it opens</figcaption></figure>
-</li><li>Enter gravity, absolute pressure, temperature <span class="help-co" aria-label="call-out 1">1</span> and impurities in mol %. Optional: <b>Separator Conditions (optional)</b> <span class="help-co" aria-label="call-out 2">2</span>.<figure class="help-fig" data-help-shot="gaspvt/card"><picture><source media="(max-width: 600px)" srcset="img/gaspvt/card-p.webp?v=667626c6" width="764" height="464"><img class="help-img" src="img/gaspvt/card-d.webp?v=14d42b91" width="509" height="157" alt="Separator card and Calculate"></picture><figcaption>Separator card and Calculate</figcaption></figure>
-</li><li>Select <b>Calculate</b> <span class="help-co" aria-label="call-out 3">3</span>; the page also updates on every change.</li><li>Read <b>Z-factor</b> and <b>Checks</b>, then <b>Gas Properties</b>.</li></ol>
+<section class="help-sec" id="help-gaspvt-limits"><h4>Limits</h4>
+<ul><li>Gas only. A rich gas that drops liquid at your conditions is not one gas any more.</li><li>CO2, H2S and N2 together have to stay below 95 mol %.</li><li>For custody transfer the Z of the analysis counts, not this one.</li></ul>
 </section>
-<section class="help-sec" id="help-gaspvt-inputs"><h4>Inputs</h4>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Gas gravity</td><td></td><td>Air = 1, at least 0.55.</td></tr><tr><td>Pressure, absolute</td><td></td><td></td></tr><tr><td>Temperature</td><td></td><td>-40 °F (-40 °C) to 700 °F (371 °C).</td></tr><tr><td>CO2</td><td></td><td></td></tr><tr><td>H2S</td><td></td><td>CO2 or H2S applies Wichert–Aziz.</td></tr><tr><td>N2</td><td></td><td></td></tr><tr><td>Separator pressure, absolute</td><td></td><td>Blank skips it.</td></tr><tr><td>Separator temperature</td><td></td><td></td></tr><tr><td>Calculate</td><td></td><td></td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-gaspvt-results"><h4>Results and verdicts</h4>
-<div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Pseudo-critical Properties</td><td>Tpc, Ppc, Tpr, Ppr.</td></tr><tr><td>Gas Properties</td><td>From the DAK Z.</td></tr><tr><td>At Separator Conditions</td><td>With Fpv.</td></tr><tr><td>Z vs Pressure</td><td>Table and chart.</td></tr></tbody></table>
-</div><ul class="help-verdicts"><li><span class="help-v help-v-ok">✓</span> Z agrees: use it.</li><li><span class="help-v help-v-warn">⚠</span> Z uncertain: use a lab Z or check Tpr and Ppr.</li><li><span class="help-v help-v-ok">✓</span> In range: no action.</li><li><span class="help-v help-v-warn">⚠</span> Outside the fitted range: treat Z as an estimate.</li><li><span class="help-v help-v-warn">⚠</span> Z extrapolated: treat it as an estimate.</li><li><span class="help-v help-v-warn">⚠</span> Gravity outside the data: check the gas analysis.</li><li><span class="help-v help-v-warn">⚠</span> Wichert–Aziz not valid: use a lab analysis.</li><li><span class="help-v help-v-warn">⚠</span> Correction applied: check the CO2 and H2S figures.</li></ul>
-</section>
-<section class="help-sec" id="help-gaspvt-example"><h4>Worked example</h4>
-<p><b>Defaults</b></p>
-<ul><li>0.7, 3000 psi (20684 kPa), 200 °F (93.3 °C).</li></ul>
+<section class="help-sec" id="help-gaspvt-example"><h4>Example</h4>
+<p><b>A gas and its meter</b></p>
+<ul><li>Gravity 0.7, 3000 psia (20684 kPa(a)), 200 °F (93.3 °C). Separator 500 psia (3447 kPa(a)) and 90 °F (32.2 °C).</li></ul>
 <p>Result:</p>
-<ul><li>Z 0.8880 (DAK), 0.8856 (HY); density 9.676 lb/ft³ (154.995 kg/m³).</li></ul>
+<ul><li>Z 0.8880 and 0.8856, 0.27 % apart: ✓.</li><li>Density 9.676 lb/ft³ (154.995 kg/m³), viscosity 0.020 cp (0.020 mPa·s), speed of sound 1564 ft/s (477 m/s).</li><li>Fpv 1.0420 for the orifice meter.</li></ul>
 <p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
 </section>
-<section class="help-sec" id="help-gaspvt-tips"><h4>Tips and pitfalls</h4>
-<p><b>Pitfalls</b></p>
-<ul><li>For a rich or wet gas use a lab Z.</li></ul>
+<section class="help-sec" id="help-gaspvt-problems"><h4>Problems</h4>
+<dl class="help-f"><div><dt>“Temperature is below the pseudo-critical temperature”</dt><dd>At this temperature the mixture is not a gas. Check the unit and the gravity.</dd></div><div><dt>“Gas gravity … is too low for the stated CO2/H2S/N2”</dt><dd>The impurities alone weigh more than the gravity you typed. One of the numbers belongs to another sample.</dd></div><div><dt>Z here differs from the flow computer</dt><dd>Compare gravity, CO2 and N2 first, then the method the computer uses.</dd></div></dl></section>
 </section>
-<section class="help-sec" id="help-gaspvt-refs"><h4>Standards and references</h4>
-<ul><li>DAK (1975); Hall–Yarborough (1973); Wichert–Aziz (1972) — Z</li><li>AGA Report No. 3 — Fpv</li></ul>
-</section>
-<section class="help-sec" id="help-gaspvt-related"><h4>Related modules</h4>
-<p class="help-rel">Gas Calculations (see <a class="bk-x" href="#help-gascalc-top">Chapter 10.1</a>) · AGA-3 Gas Metering (see <a class="bk-x" href="#help-aga3-top">Chapter 3.1</a>) · Hydrate Management (see <a class="bk-x" href="#help-hydrate-top">Chapter 7.3</a>)</p>
-</section>
-<p class="help-rev">Reviewed for v3.3.2</p>
+<p class="help-rel">See also: Gas Calculations (see <a class="bk-x" href="#help-gascalc-top">Chapter 10.1</a>) · AGA-3 Gas Metering (see <a class="bk-x" href="#help-aga3-top">Chapter 3.1</a>) · Hydrate Management (see <a class="bk-x" href="#help-hydrate-top">Chapter 7.3</a>) · Choke Performance &amp; Critical Flow (see <a class="bk-x" href="#help-chokeperf-top">Chapter 3.6</a>)</p>
+<p class="help-rev">Reviewed for v6.6</p>
 </article>
 <article class="help-guide" data-help-route="chem"><h3 class="help-h" id="help-chem-top" tabindex="-1"><span class="bk-n">10.4</span> Chemical &amp; Dosage</h3>
 <p class="help-purpose">Chemical injection rates in cc/min from flow and ppm dosage, and chlorides by silver-nitrate titration.</p>
@@ -4551,255 +4497,215 @@
 <p class="help-rev">Reviewed for v3.3.2</p>
 </article>
 <article class="help-guide" data-help-route="scale"><h3 class="help-h" id="help-scale-top" tabindex="-1"><span class="bk-n">10.5</span> Scale &amp; Water Analysis</h3>
-<p class="help-purpose">Screens a water analysis for scale: charge balance, carbonate indices and saturation indices for five minerals.</p>
-<section class="help-sec" id="help-scale-what"><h4>What it does</h4>
-<p>Charge balance, Langelier and Stiff–Davis indices, and Oddo–Tomson saturation indices (SI) at your conditions and against temperature.</p>
+<p class="help-purpose">Says from a water analysis which scale to expect at a temperature and pressure, and whether the analysis itself is good.</p>
+<section class="help-part" id="help-scale-scale"><section class="help-sec" id="help-scale-quick"><h4>Quick start</h4>
+<ol class="help-steps"><li>Type <b>Temperature</b> and <b>Pressure</b> of the place you worry about: perforations, choke or separator.</li><li>Type <b>pH, measured</b> and every ion of the analysis in mg/L. An ion that is not there is 0.</li><li>Check <b>Charge balance</b> under <b>Water Analysis</b> first. Beyond ±5 % the analysis is not good enough.</li><li>Read the red and yellow lines on top: they name the scales to expect.</li><li>Look at the chart: where a line climbs above 0 this scale can start.</li><li>Type the conditions of the next place and compare.</li></ol>
+<figure class="help-fig" data-help-shot="scale/view"><picture><source media="(max-width: 600px)" srcset="img/scale/view-p.webp?v=5ccf19ad" width="780" height="1688"><img class="help-img" src="img/scale/view-d.webp?v=6a64b362" width="1280" height="800" alt="Scale and Water Analysis: conditions and ions at the left, verdicts and indices at the right"></picture><figcaption>The page as it opens</figcaption></figure>
+<figure class="help-fig" data-help-shot="scale/card"><picture><source media="(max-width: 600px)" srcset="img/scale/card-p.webp?v=38e250e2" width="764" height="448"><img class="help-img" src="img/scale/card-d.webp?v=91349167" width="509" height="157" alt="Verdicts and saturation indices"></picture><figcaption>Results for the values the page opens with</figcaption></figure>
 </section>
-<section class="help-sec" id="help-scale-when"><h4>When to use it</h4>
-<ul><li>Before mixing waters.</li><li>To decide where inhibitor is needed.</li></ul>
+<section class="help-sec" id="help-scale-fields"><h4>Fields</h4>
+<dl class="help-f"><div data-help-f="sc_t"><dt>Temperature <small>180 °F (82.2 °C)</small></dt><dd>32 °F (0 °C) to 392 °F (200 °C). Calcite rises with it: 0.23 at 120 °F (48.9 °C), 1.04 at 200 °F (93.3 °C). Barite falls.</dd></div><div data-help-f="sc_p"><dt>Pressure <small>2000 psia (13790 kPa(a))</small></dt><dd>Absolute. A small effect: 5000 psia (34474 kPa(a)) lowers calcite by 0.09.</dd></div><div data-help-f="sc_ph"><dt>pH, measured <small>6.8</small></dt><dd>3 to 11, measured on location at once: the sample loses CO2 and the pH climbs. 0.3 less lowers calcite by 0.30.</dd></div><div data-help-f="sc_tds"><dt>TDS, measured</dt><dd>Leave it empty and the sum of the ions is used. Only the Langelier index needs it.</dd></div><div data-help-f="sc_na"><dt>Sodium, Na⁺ <small>30000</small></dt><dd>Often worked out by the laboratory from the balance. Then a perfect balance proves nothing.</dd></div><div data-help-f="sc_k"><dt>Potassium, K⁺ <small>400</small></dt><dd>High values point to KCl brine from the completion.</dd></div><div data-help-f="sc_ca"><dt>Calcium, Ca²⁺ <small>2500</small></dt><dd>Needed. Twice the calcium raises calcite by 0.29.</dd></div><div data-help-f="sc_mg"><dt>Magnesium, Mg²⁺ <small>400</small></dt><dd>Counts in the balance only.</dd></div><div data-help-f="sc_ba"><dt>Barium, Ba²⁺ <small>50</small></dt><dd>A few mg/L decide: 100 in place of 50 lifts barite from -0.02 to 0.29.</dd></div><div data-help-f="sc_sr"><dt>Strontium, Sr²⁺ <small>300</small></dt><dd>For celestite.</dd></div><div data-help-f="sc_fe"><dt>Iron, Fe²⁺ <small>10</small></dt><dd>Counts in the balance only. Much of it can come from the pipe.</dd></div><div data-help-f="sc_cl"><dt>Chloride, Cl⁻ <small>52000</small></dt><dd>The largest ion. A titration is on Chemical &amp; Dosage (see <a class="bk-x" href="#help-chem-top">Chapter 10.4</a>).</dd></div><div data-help-f="sc_so4"><dt>Sulphate, SO4²⁻ <small>20</small></dt><dd>Sea water brings about 2,700. Already 200 lifts barite to 0.98.</dd></div><div data-help-f="sc_hco3"><dt>Bicarbonate, HCO3⁻ <small>600</small></dt><dd>The alkalinity, best measured on location. Half of it lowers calcite by 0.30.</dd></div><div data-help-f="sc_co3"><dt>Carbonate, CO3²⁻ <small>0</small></dt><dd>Only there when the pH is above about 8.3.</dd></div></dl></section>
+<section class="help-sec" id="help-scale-marks"><h4>Results and marks</h4>
+<dl class="help-f"><div><dt>Oddo–Tomson Saturation Indices</dt><dd>0 is saturated. Above 0 the scale can form, above 0.5 it is likely. Each step of 1 is ten times over.</dd></div><div><dt>Langelier index, LSI</dt><dd>Calcium carbonate in fresh or slightly salty water, up to 10,000 mg/L.</dd></div><div><dt>Stiff–Davis index, S&amp;DSI</dt><dd>The same for salty water. Between -0.2 and 0.2 take it as neutral.</dd></div><div><dt>Langelier saturation pH, pHs</dt><dd>The pH at which this water would be saturated.</dd></div><div><dt>Stiff–Davis K</dt><dd>A step of the calculation. The 1965 line of Langelier is for comparison only.</dd></div><div><dt>Charge balance</dt><dd>Positive and negative ions have to be equal. The rest is error of the analysis.</dd></div><div><dt>Ionic strength</dt><dd>How salty the water is, for the indices.</dd></div><div><dt>TDS used</dt><dd>Your measured value or the sum of the ions.</dd></div><div><dt>Total alkalinity as CaCO3</dt><dd>The form most laboratories print.</dd></div><div><dt>Saturation Index vs Temperature</dt><dd>The same water at other temperatures. The table behind the fold has the numbers.</dd></div></dl><dl class="help-f help-verdicts"><div><dt><span class="help-v help-v-ok">✓</span> “analysis acceptable”</dt><dd>The analysis can be used.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “questionable”</dt><dd>Look for a missing ion or a typing error before you use the indices.</dd></div><div><dt><span class="help-v help-v-bad">✗</span> “poor (above”</dt><dd>Do not use the indices. Take a new sample.</dd></div><div><dt><span class="help-v help-v-ok">✓</span> “undersaturated”</dt><dd>This scale does not form here.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “marginal scaling”</dt><dd>It can form slowly. Watch the pressure drop over the choke and the strainers.</dd></div><div><dt><span class="help-v help-v-bad">✗</span> “scale likely”</dt><dd>Plan an inhibitor upstream of this place, see Chemical Injection (see <a class="bk-x" href="#help-cheminj-top">Chapter 7.4</a>), or keep the waters apart.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “Langelier index is outside”</dt><dd>The water is too salty for it. Read Stiff–Davis and Oddo–Tomson.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “Stiff–Davis chart”</dt><dd>Too hot for the chart. Read Oddo–Tomson.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “Langelier chart fit”</dt><dd>Too hot for the chart. Read Oddo–Tomson.</dd></div></dl></section>
+<section class="help-sec" id="help-scale-method"><h4>Method</h4>
+<p>Balance in meq/L. Oddo and Tomson for calcite, barite, celestite, gypsum and anhydrite, with temperature, pressure and ionic strength.</p>
+<p>Langelier from the chart fit of ASTM D3739, Stiff–Davis from that of ASTM D4582.</p>
+<p class="help-note">Oddo–Tomson (1994); ASTM D3739; ASTM D4582 (indices).</p>
 </section>
-<section class="help-sec" id="help-scale-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select <b>Scale &amp; Water Analysis</b> in <b>Fluids &amp; Utilities</b>.<figure class="help-fig" data-help-shot="scale/view"><picture><source media="(max-width: 600px)" srcset="img/scale/view-p.webp?v=5ccf19ad" width="780" height="1688"><img class="help-img" src="img/scale/view-d.webp?v=6a64b362" width="1280" height="800" alt="Scale &amp; Water Analysis"></picture><figcaption>The page as it opens</figcaption></figure>
-</li><li>Enter the ions <span class="help-co" aria-label="call-out 1">1</span>, pH, and temperature and pressure <span class="help-co" aria-label="call-out 2">2</span>. Blank TDS = sum of ions.<figure class="help-fig" data-help-shot="scale/card"><picture><source media="(max-width: 600px)" srcset="img/scale/card-p.webp?v=38e250e2" width="764" height="448"><img class="help-img" src="img/scale/card-d.webp?v=91349167" width="509" height="157" alt="Conditions card and Calculate"></picture><figcaption>Conditions card and Calculate</figcaption></figure>
-</li><li>Select <b>Calculate</b> <span class="help-co" aria-label="call-out 3">3</span>; the page also updates on every change.</li><li>Check the charge balance first, then each verdict. Read the <b>Notes</b> under each result box.</li></ol>
+<section class="help-sec" id="help-scale-limits"><h4>Limits</h4>
+<ul><li>It says whether a scale can form, not how fast or how much.</li><li>Iron scales, salt plugs and naphthenates are not judged.</li><li>The pH of a sample that lost its gas is too high, so calcite looks worse than it is downhole.</li></ul>
 </section>
-<section class="help-sec" id="help-scale-inputs"><h4>Inputs</h4>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Ion fields</td><td></td><td>mg/L; blank is 0. Calcium and alkalinity needed.</td></tr><tr><td>pH, measured</td><td></td><td>3 to 11.</td></tr><tr><td>Temperature</td><td></td><td>32 °F (0 °C) to 392 °F (200 °C).</td></tr><tr><td>Pressure</td><td></td><td>Absolute.</td></tr><tr><td>Calculate</td><td></td><td></td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-scale-results"><h4>Results and verdicts</h4>
-<div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Water Analysis</td><td>meq/L, balance, ionic strength.</td></tr><tr><td>Oddo–Tomson Saturation Indices</td><td>SI 0 = saturated.</td></tr></tbody></table>
-</div><ul class="help-verdicts"><li><span class="help-v help-v-ok">✓</span> Within 5 %.</li><li><span class="help-v help-v-warn">⚠</span> Check the analysis.</li><li><span class="help-v help-v-bad">✗</span> Resample.</li><li><span class="help-v help-v-ok">✓</span> SI ≤ 0.</li><li><span class="help-v help-v-warn">⚠</span> SI 0 to 0.5.</li><li><span class="help-v help-v-bad">✗</span> Plan inhibition.</li><li><span class="help-v help-v-warn">⚠</span> TDS too high: ignore the LSI; read Stiff–Davis or Oddo–Tomson.</li><li><span class="help-v help-v-warn">⚠</span> K extrapolated: rely on Oddo–Tomson.</li><li><span class="help-v help-v-warn">⚠</span> Use Oddo–Tomson.</li></ul>
-</section>
-<section class="help-sec" id="help-scale-example"><h4>Worked example</h4>
-<p><b>Default brine</b></p>
-<ul><li>86,280 mg/L, pH 6.8, 180 °F (82.2 °C), 2000 psi (13790 kPa).</li></ul>
+<section class="help-sec" id="help-scale-example"><h4>Example</h4>
+<p><b>The same water, cooled in the line</b></p>
+<ul><li>The brine of the page at 120 °F (48.9 °C) in place of 180 °F (82.2 °C).</li></ul>
 <p>Result:</p>
-<ul><li>Balance 0.13 % ✓; calcite SI 0.83 ✗.</li></ul>
+<ul><li>Charge balance 0.13 %: ✓.</li><li>Calcite falls from 0.83 to 0.23, still ⚠. Barite climbs from -0.02 to 0.22 and turns ⚠.</li></ul>
 <p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
 </section>
-<section class="help-sec" id="help-scale-tips"><h4>Tips and pitfalls</h4>
-<p><b>Pitfalls</b></p>
-<ul><li>Mixed waters: enter the blend.</li></ul>
+<section class="help-sec" id="help-scale-problems"><h4>Problems</h4>
+<dl class="help-f"><div><dt>Two waters will meet</dt><dd>Type the blend: every ion times its share. One water brings barium, the other sulphate, and alone both look clean.</dd></div><div><dt>A mineral shows a dash</dt><dd>One of its ions is 0. That is fine when the laboratory looked for it.</dd></div><div><dt>“Calcium is needed”</dt><dd>The indices need calcium and bicarbonate or carbonate. Get them from the laboratory.</dd></div><div><dt>The indices do not agree</dt><dd>Trust Oddo–Tomson at reservoir and line conditions. The other two were made for water plants.</dd></div></dl></section>
 </section>
-<section class="help-sec" id="help-scale-refs"><h4>Standards and references</h4>
-<ul><li>Oddo–Tomson (1994); ASTM D3739; ASTM D4582 — indices</li></ul>
-</section>
-<section class="help-sec" id="help-scale-related"><h4>Related modules</h4>
-<p class="help-rel">Chemical &amp; Dosage (see <a class="bk-x" href="#help-chem-top">Chapter 10.4</a>) · Chemical Injection (see <a class="bk-x" href="#help-cheminj-top">Chapter 7.4</a>)</p>
-</section>
-<p class="help-rev">Reviewed for v3.3.2</p>
+<p class="help-rel">See also: Chemical &amp; Dosage (see <a class="bk-x" href="#help-chem-top">Chapter 10.4</a>) · Chemical Injection (see <a class="bk-x" href="#help-cheminj-top">Chapter 7.4</a>) · Cement &amp; Completion Fluids (see <a class="bk-x" href="#help-complfluids-top">Chapter 7.9</a>)</p>
+<p class="help-rev">Reviewed for v6.6</p>
 </article>
 <article class="help-guide" data-help-route="gensz"><h3 class="help-h" id="help-gensz-top" tabindex="-1"><span class="bk-n">10.6</span> Generator Sizing</h3>
-<p class="help-purpose">Estimates generator kVA from running loads and the worst motor starts, and picks a standard size.</p>
-<section class="help-sec" id="help-gensz-what"><h4>What it does</h4>
-<p>Starting adds the three largest motor starts (kW × start factor). The larger of running and starting ÷ 1.6 gets × 1.32 for growth and margin.</p>
+<p class="help-purpose">The size of a generator set from the running loads and the hardest start of its motors.</p>
+<section class="help-part" id="help-gensz-gensz"><section class="help-sec" id="help-gensz-quick"><h4>Quick start</h4>
+<ol class="help-steps"><li><b>Loads without a motor</b>: the kW of lights, cabins and heaters that run together.</li><li><b>Motors</b>: a row for each kind with kW, start method and number. <b>+ Add motor</b> makes a row, × takes one out.</li><li>Type <b>Power Factor</b> and <b>Voltage</b> of the set.</li><li>Read <b>Standard Size</b>: this set is the one to ask for.</li><li>Too large? Give the biggest motor a softer start and look again.</li></ol>
+<figure class="help-fig" data-help-shot="gensz/view"><picture><source media="(max-width: 600px)" srcset="img/gensz/view-p.webp?v=f999315e" width="780" height="1688"><img class="help-img" src="img/gensz/view-d.webp?v=c81463f2" width="1280" height="800" alt="Generator Sizing: loads and motors at the left, set at the right"></picture><figcaption>The page as it opens</figcaption></figure>
 </section>
-<section class="help-sec" id="help-gensz-when"><h4>When to use it</h4>
-<ul><li>Sizing a set for a spread or camp.</li><li>Adding a motor.</li></ul>
+<section class="help-sec" id="help-gensz-fields"><h4>Fields</h4>
+<dl class="help-f"><div data-help-f="gs_nm"><dt>Loads without a motor <small>50 kW</small></dt><dd>Everything that only glows, heats or feeds electronics.</dd></div><div data-help-f="gs_pf"><dt>Power Factor <small>0.8</small></dt><dd>Of all loads together, 0.8 with many motors. 0.9 here gives a set of 300 in place of 350 kVA.</dd></div><div data-help-f="gs_v"><dt>Voltage <small>480 V</small></dt><dd>Between phases. It changes the current, not the size.</dd></div><div data-help-f="gs_mode"><dt>Starting Mode <small>Normal (1.10x)</small></dt><dd>Extra on the hardest start. Conservative when starts can fall together, Aggressive when somebody controls the order.</dd></div><div><dt>Motors</dt><dd>kW, start method and number. The plate shows the power at the shaft: divide it by the efficiency, about 0.9, to get what the set has to give. For horsepower see Electrical &amp; Pumps (see <a class="bk-x" href="#help-elec-top">Chapter 10.9</a>).</dd></div></dl></section>
+<section class="help-sec" id="help-gensz-marks"><h4>Results and marks</h4>
+<dl class="help-f"><div><dt>Running Load</dt><dd>All loads and motors together, once they run.</dd></div><div><dt>Worst-Case Starting</dt><dd>The three hardest starts at once while the rest runs.</dd></div><div><dt>Starting-Limited Rating</dt><dd>A set can give 1.6 times its size for the seconds of a start.</dd></div><div><dt>Recommended</dt><dd>The larger of the two needs, with 20 % for growth and 10 % margin.</dd></div><div><dt>Full Load Current</dt><dd>For the main breaker and the cable: see Cable Sizing (see <a class="bk-x" href="#help-cablesz-top">Chapter 10.7</a>).</dd></div><div><dt>Standard Size</dt><dd>The next size that is built.</dd></div><div><dt>Starting Factors</dt><dd>How many times its kW a motor takes at the start.</dd></div></dl></section>
+<section class="help-sec" id="help-gensz-method"><h4>Method</h4>
+<p>Start = kW × factor: 5 straight on the line, 2.2 star-delta, 2.5 soft starter, 1.2 with a frequency drive.</p>
+<p>Set = the larger of running load and start ÷ 1.6, × 1.32.</p>
 </section>
-<section class="help-sec" id="help-gensz-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select <b>Electrical</b> in <b>Fluids &amp; Utilities</b>, then <b>Generator Sizing</b> in the tabs.<figure class="help-fig" data-help-shot="gensz/view"><picture><source media="(max-width: 600px)" srcset="img/gensz/view-p.webp?v=f999315e" width="780" height="1688"><img class="help-img" src="img/gensz/view-d.webp?v=c81463f2" width="1280" height="800" alt="Generator Sizing"></picture><figcaption>The page as it opens</figcaption></figure>
-</li><li>Enter <b>Non-Motor Loads</b> <span class="help-co" aria-label="call-out 1">1</span>, <b>Power Factor</b> and <b>Generator Voltage</b>.</li><li>List motors <span class="help-co" aria-label="call-out 2">2</span>; <b>+ Add Motor</b> adds a row, × removes one. Choose <b>Starting Mode</b>; select <b>Calculate</b>.</li></ol>
+<section class="help-sec" id="help-gensz-limits"><h4>Limits</h4>
+<ul><li>An estimate. The supplier checks how far the voltage dips when the largest motor starts.</li><li>Hot air and height take power from the engine: ask for the size at your site.</li><li>No harmonics: many frequency drives need a larger set.</li></ul>
 </section>
-<section class="help-sec" id="help-gensz-inputs"><h4>Inputs</h4>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Non-Motor Loads</td><td></td><td>Lights, heaters.</td></tr><tr><td>Power Factor</td><td></td><td></td></tr><tr><td>Generator Voltage</td><td></td><td></td></tr><tr><td>Starting Mode</td><td></td><td>Starting multiplier.</td></tr><tr><td>Motor rows</td><td></td><td>DOL 5, star-delta 2.2, soft starter 2.5, VFD 1.2.</td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-gensz-results"><h4>Results and verdicts</h4>
-<div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Recommended</td><td>kVA and kW.</td></tr><tr><td>Standard Size</td><td>Next rating.</td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-gensz-example"><h4>Worked example</h4>
-<p><b>Defaults</b></p>
-<ul><li>50 kW, pf 0.8, 480 V; 30 kW DOL, 2 × 15 kW star-delta.</li></ul>
+<section class="help-sec" id="help-gensz-example"><h4>Example</h4>
+<p><b>What a softer start saves</b></p>
+<ul><li>50 kW, one motor of 30 kW straight on the line (DOL), two of 15 kW star-delta: the page as it opens.</li></ul>
 <p>Result:</p>
-<ul><li>Start 365.8 kVA; 350 kVA set.</li></ul>
-<p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
+<ul><li>Start 365.8 kVA, recommended 301.7 kVA: a set of 350 kVA.</li><li>The 30 kW motor on a frequency drive (VFD): a set of 200 kVA.</li></ul>
 </section>
-<section class="help-sec" id="help-gensz-tips"><h4>Tips and pitfalls</h4>
-<p><b>Tips</b></p>
-<ul><li>Soft starters cut the set size.</li></ul>
+<section class="help-sec" id="help-gensz-problems"><h4>Problems</h4>
+<dl class="help-f"><div><dt>The set is far larger than the running load</dt><dd>The start decides. A diesel that runs below a third of its size soots up: use soft starts.</dd></div><div><dt>A motor was taken out by mistake</dt><dd>Press <b>Undo</b> in the line that comes up. The motor returns to its place.</dd></div><div><dt>The lights blink when a pump starts</dt><dd>The set is short for the start. Start the large motors first, one after the other.</dd></div></dl></section>
 </section>
-<section class="help-sec" id="help-gensz-refs"><h4>Standards and references</h4>
-<p>Rule-of-thumb factors.</p>
-</section>
-<section class="help-sec" id="help-gensz-related"><h4>Related modules</h4>
-<p class="help-rel">Cable Sizing (see <a class="bk-x" href="#help-cablesz-top">Chapter 10.7</a>) · Voltage Drop (see <a class="bk-x" href="#help-vdrop-top">Chapter 10.8</a>) · Electrical &amp; Pumps (see <a class="bk-x" href="#help-elec-top">Chapter 10.9</a>)</p>
-</section>
-<p class="help-rev">Reviewed for v3.3.2</p>
+<p class="help-rel">See also: Cable Sizing (see <a class="bk-x" href="#help-cablesz-top">Chapter 10.7</a>) · Voltage Drop (see <a class="bk-x" href="#help-vdrop-top">Chapter 10.8</a>) · Electrical &amp; Pumps (see <a class="bk-x" href="#help-elec-top">Chapter 10.9</a>)</p>
+<p class="help-rev">Reviewed for v6.6</p>
 </article>
 <article class="help-guide" data-help-route="cablesz"><h3 class="help-h" id="help-cablesz-top" tabindex="-1"><span class="bk-n">10.7</span> Cable Sizing</h3>
-<p class="help-purpose">Picks the smallest copper cable that carries the derated load with at most 5 % voltage drop.</p>
-<section class="help-sec" id="help-cablesz-what"><h4>What it does</h4>
-<p>Each size is listed with derated ampacity and drop. Length is in metres and ambient in degrees Celsius.</p>
+<p class="help-purpose">The smallest copper cable that carries the current in the heat of the site and loses at most 5 % of the voltage.</p>
+<section class="help-part" id="help-cablesz-cablesz"><section class="help-sec" id="help-cablesz-quick"><h4>Quick start</h4>
+<ol class="help-steps"><li><b>Load</b>: pick <b>System</b> and type <b>Voltage</b>, <b>Load Current</b> and <b>Power Factor</b>. No current? Take it from Electrical &amp; Pumps (see <a class="bk-x" href="#help-elec-top">Chapter 10.9</a>).</li><li><b>Run</b>: type <b>One-Way Length</b> and pick <b>Laying Method</b>.</li><li>Type <b>Ambient Temp</b>: the hottest hour of the day, in the sun.</li><li>Read <b>Recommended</b>. In the table ✗ stands at the number that rules a smaller size out.</li><li><b>All 16 sizes</b> shows the whole table.</li></ol>
+<figure class="help-fig" data-help-shot="cablesz/view"><picture><source media="(max-width: 600px)" srcset="img/cablesz/view-p.webp?v=634adc89" width="780" height="1688"><img class="help-img" src="img/cablesz/view-d.webp?v=c4c6fa6e" width="1280" height="800" alt="Cable Sizing: load and run at the left, the size and its neighbours at the right"></picture><figcaption>The page as it opens</figcaption></figure>
 </section>
-<section class="help-sec" id="help-cablesz-when"><h4>When to use it</h4>
-<ul><li>Powering a pump or cabin.</li><li>A long run.</li></ul>
+<section class="help-sec" id="help-cablesz-fields"><h4>Fields</h4>
+<dl class="help-f"><div data-help-f="cs_sys"><dt>System <small>3-Phase</small></dt><dd>Motors mostly have three phases, cabins one.</dd></div><div data-help-f="cs_v"><dt>Voltage <small>415 V</small></dt><dd>Between phases for three phases, to neutral for one.</dd></div><div data-help-f="cs_i"><dt>Load Current <small>50 A</small></dt><dd>At full load, not the start. 80 A here needs size 35.</dd></div><div data-help-f="cs_pf"><dt>Power Factor <small>0.85</small></dt><dd>From the plate, above 0 up to 1. It moves only the voltage drop.</dd></div><div data-help-f="cs_l"><dt>One-Way Length <small>328 ft (100 m)</small></dt><dd>From the set to the load. The way back is already counted.</dd></div><div data-help-f="cs_lay"><dt>Laying Method <small>Open/Ladder (1.0)</small></dt><dd>A closed duct holds the heat: Enclosed asks for size 25 in place of 16 here.</dd></div><div data-help-f="cs_amb"><dt>Ambient Temp <small>104 °F (40 °C)</small></dt><dd>Air around the cable. At 122 °F (50 °C) it takes size 25, at 77 °F (25 °C) size 10. Above 140 °F (60 °C) no size is given.</dd></div></dl></section>
+<section class="help-sec" id="help-cablesz-marks"><h4>Results and marks</h4>
+<dl class="help-f"><div><dt>Recommended</dt><dd>The first size that passes both rules. “None fit”: lay two cables side by side or raise the voltage.</dd></div><div><dt>Ampacity (A)</dt><dd>Current the cable may carry with this laying and heat.</dd></div><div><dt>ΔV, ΔV %</dt><dd>Volts lost on the way, and as a share of the voltage.</dd></div><div><dt>Status</dt><dd>OK, or FAIL when one of the two rules is broken.</dd></div></dl></section>
+<section class="help-sec" id="help-cablesz-method"><h4>Method</h4>
+<p>Ampacity of PVC copper cable × factor of the laying × factor of the heat. It has to reach the load current.</p>
+<p>Voltage drop with the resistance of a hot conductor and its reactance. It has to stay at 5 % or less.</p>
+<p class="help-note">IEC 60364-5-52; IEC 60228 (derating, resistance).</p>
 </section>
-<section class="help-sec" id="help-cablesz-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select <b>Electrical</b> in <b>Fluids &amp; Utilities</b>, then <b>Cable Sizing</b> in the tabs.<figure class="help-fig" data-help-shot="cablesz/view"><picture><source media="(max-width: 600px)" srcset="img/cablesz/view-p.webp?v=634adc89" width="780" height="1688"><img class="help-img" src="img/cablesz/view-d.webp?v=c4c6fa6e" width="1280" height="800" alt="Cable Sizing"></picture><figcaption>The page as it opens</figcaption></figure>
-</li><li>Choose <b>System</b>; enter voltage, <b>Load Current</b> <span class="help-co" aria-label="call-out 1">1</span> and power factor.</li><li>Enter length, <b>Laying Method</b> and <b>Ambient Temp</b>; select <b>Calculate</b>.</li></ol>
+<section class="help-sec" id="help-cablesz-limits"><h4>Limits</h4>
+<ul><li>Copper with PVC only. For aluminium or XLPE check the drop on Voltage Drop (see <a class="bk-x" href="#help-vdrop-top">Chapter 10.8</a>).</li><li>Loaded cables in one bundle heat each other: divide your current by the group factor before you type it.</li><li>Fuse, breaker and short circuit are not checked. An electrician signs the final choice.</li></ul>
 </section>
-<section class="help-sec" id="help-cablesz-inputs"><h4>Inputs</h4>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>System</td><td></td><td></td></tr><tr><td>Voltage</td><td></td><td></td></tr><tr><td>Load Current</td><td></td><td></td></tr><tr><td>Power Factor</td><td></td><td></td></tr><tr><td>One-Way Length</td><td></td><td></td></tr><tr><td>Laying Method</td><td></td><td>Derating factor.</td></tr><tr><td>Ambient Temp</td><td></td><td>Above 60 refused.</td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-cablesz-results"><h4>Results and verdicts</h4>
-<div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Recommended</td><td>With OK or FAIL per size.</td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-cablesz-example"><h4>Worked example</h4>
-<p><b>Defaults</b></p>
-<ul><li>3-phase, 415 V, 50 A, 100 m.</li></ul>
+<section class="help-sec" id="help-cablesz-example"><h4>Example</h4>
+<p><b>The same load in a closed duct</b></p>
+<ul><li>Three phases, 415 V, 50 A, 328 ft (100 m), 104 °F (40 °C), Laying Method Enclosed.</li></ul>
 <p>Result:</p>
-<ul><li>“Recommended: 16 mm²”.</li></ul>
+<ul><li>Recommended: size 25, 59 A and 1.73 % drop.</li><li>Open on a ladder: size 16, 61 A and 2.7 %.</li></ul>
 <p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
 </section>
-<section class="help-sec" id="help-cablesz-tips"><h4>Tips and pitfalls</h4>
-<p><b>Pitfalls</b></p>
-<ul><li>Grouping is not derated.</li></ul>
+<section class="help-sec" id="help-cablesz-problems"><h4>Problems</h4>
+<dl class="help-f"><div><dt>“Ambient above 60 °C (140 °F) …”</dt><dd>PVC cable must not lie there. Move it out of the heat or take a cable for high temperature.</dd></div><div><dt>The motor hums and does not start</dt><dd>The drop at the start is too large. Check it on Voltage Drop (see <a class="bk-x" href="#help-vdrop-top">Chapter 10.8</a>) with the start current.</dd></div><div><dt>You have another size on the shelf</dt><dd>Look it up in the table: OK means that it will do.</dd></div></dl></section>
 </section>
-<section class="help-sec" id="help-cablesz-refs"><h4>Standards and references</h4>
-<ul><li>IEC 60364-5-52; IEC 60228 — derating</li></ul>
-</section>
-<section class="help-sec" id="help-cablesz-related"><h4>Related modules</h4>
-<p class="help-rel">Generator Sizing (see <a class="bk-x" href="#help-gensz-top">Chapter 10.6</a>) · Voltage Drop (see <a class="bk-x" href="#help-vdrop-top">Chapter 10.8</a>) · Electrical &amp; Pumps (see <a class="bk-x" href="#help-elec-top">Chapter 10.9</a>)</p>
-</section>
-<p class="help-rev">Reviewed for v3.3.2</p>
+<p class="help-rel">See also: Voltage Drop (see <a class="bk-x" href="#help-vdrop-top">Chapter 10.8</a>) · Electrical &amp; Pumps (see <a class="bk-x" href="#help-elec-top">Chapter 10.9</a>) · Generator Sizing (see <a class="bk-x" href="#help-gensz-top">Chapter 10.6</a>)</p>
+<p class="help-rev">Reviewed for v6.6</p>
 </article>
 <article class="help-guide" data-help-route="vdrop"><h3 class="help-h" id="help-vdrop-top" tabindex="-1"><span class="bk-n">10.8</span> Voltage Drop</h3>
-<p class="help-purpose">Checks one cable’s voltage drop against 5 % for power loads or 3 % for sensitive equipment.</p>
-<section class="help-sec" id="help-vdrop-what"><h4>What it does</h4>
-<p>OK up to the limit, WARNING to 1.25 × the limit, then NOT OK.</p>
+<p class="help-purpose">Checks the voltage that a cable you already have loses on its way to the load.</p>
+<section class="help-part" id="help-vdrop-vdrop"><section class="help-sec" id="help-vdrop-quick"><h4>Quick start</h4>
+<ol class="help-steps"><li>Pick <b>Load Type</b>: a motor may lose 5 %, instruments and computers 3 %.</li><li>Pick <b>System</b> and type <b>Voltage</b>, <b>Load Current</b> and <b>Power Factor</b>.</li><li>Type <b>One-Way Length</b> and pick <b>Cable Size</b>, <b>Conductor</b> and <b>Insulation</b> as printed on the cable.</li><li>Read <b>Status</b> and <b>Receiving End Voltage</b>.</li><li>Motor? Type its start current too, about 7 times the full load, and look at the end voltage.</li></ol>
+<figure class="help-fig" data-help-shot="vdrop/view"><picture><source media="(max-width: 600px)" srcset="img/vdrop/view-p.webp?v=3b64f807" width="780" height="1688"><img class="help-img" src="img/vdrop/view-d.webp?v=668354e8" width="1280" height="800" alt="Voltage Drop: load and cable at the left, drop and limit at the right"></picture><figcaption>The page as it opens</figcaption></figure>
 </section>
-<section class="help-sec" id="help-vdrop-when"><h4>When to use it</h4>
-<ul><li>A new load on an old cable.</li><li>Supplying instruments.</li></ul>
+<section class="help-sec" id="help-vdrop-fields"><h4>Fields</h4>
+<dl class="help-f"><div data-help-f="vd_lt"><dt>Load Type <small>Motor / Power</small></dt><dd>Sets the limit, nothing else.</dd></div><div data-help-f="vd_sys"><dt>System <small>3-Phase</small></dt><dd>The same current loses 15 % more volts on one phase.</dd></div><div data-help-f="vd_v"><dt>Voltage <small>415 V</small></dt><dd>At the start of the cable. At 230 V the same loss is 4.17 % in place of 2.31 %.</dd></div><div data-help-f="vd_i"><dt>Load Current <small>80 A</small></dt><dd>The drop goes with it: twice the current, twice the loss.</dd></div><div data-help-f="vd_pf"><dt>Power Factor <small>0.85</small></dt><dd>Above 0 up to 1. In thin cable a higher one loses more volts.</dd></div><div data-help-f="vd_l"><dt>One-Way Length <small>492 ft (150 m)</small></dt><dd>To the load; the way back is counted. Twice the length, twice the loss. Count the cable left on the drum too.</dd></div><div data-help-f="vd_mm"><dt>Cable Size <small>50</small></dt><dd>Copper cross-section per conductor, printed on the sheath. Size 25 here loses 4.16 %, size 16 6.48 %.</dd></div><div data-help-f="vd_con"><dt>Conductor <small>Copper</small></dt><dd>Aluminium of this size loses 3.71 %. It starts at size 10.</dd></div><div data-help-f="vd_ins"><dt>Insulation <small>XLPE</small></dt><dd>It sets how hot the conductor may run: PVC is cooler, so it loses a little less, 2.18 %.</dd></div></dl></section>
+<section class="help-sec" id="help-vdrop-marks"><h4>Results and marks</h4>
+<dl class="help-f"><div><dt>Voltage Drop</dt><dd>Volts lost on the way.</dd></div><div><dt>Drop %</dt><dd>Against the limit of the load type.</dd></div><div><dt>Receiving End Voltage</dt><dd>What the load gets. Compare it with its plate.</dd></div><div><dt>Status</dt><dd>OK up to the limit, WARNING up to a quarter over it, NOT OK above.</dd></div></dl><dl class="help-f help-verdicts"><div><dt><span class="help-v help-v-ok">✓</span> “is inside the limit”</dt><dd>The cable will do for the voltage. Its current is checked on Cable Sizing (see <a class="bk-x" href="#help-cablesz-top">Chapter 10.7</a>).</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “just over the limit”</dt><dd>Take the next larger cable. For a short job watch the end voltage under load.</dd></div><div><dt><span class="help-v help-v-bad">✗</span> “is over the limit”</dt><dd>Take a larger cable, a shorter way or a higher voltage.</dd></div></dl></section>
+<section class="help-sec" id="help-vdrop-method"><h4>Method</h4>
+<p>Drop = current × length × (resistance × power factor + reactance × sine). Times √3 for three phases, times 2 for one.</p>
+<p>Resistance of the standard conductor, taken up to the temperature the insulation allows.</p>
+<p class="help-note">IEC 60228 (resistance).</p>
 </section>
-<section class="help-sec" id="help-vdrop-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select <b>Electrical</b> in <b>Fluids &amp; Utilities</b>, then <b>Voltage Drop</b> in the tabs.<figure class="help-fig" data-help-shot="vdrop/view"><picture><source media="(max-width: 600px)" srcset="img/vdrop/view-p.webp?v=3b64f807" width="780" height="1688"><img class="help-img" src="img/vdrop/view-d.webp?v=668354e8" width="1280" height="800" alt="Voltage Drop"></picture><figcaption>The page as it opens</figcaption></figure>
-</li><li>Choose <b>Load Type</b> <span class="help-co" aria-label="call-out 1">1</span> and <b>System</b>; enter the circuit data.</li><li>Choose <b>Cable Size</b>, <b>Conductor</b> and <b>Insulation</b>; select <b>Calculate</b>.</li></ol>
+<section class="help-sec" id="help-vdrop-limits"><h4>Limits</h4>
+<ul><li>Not checked: whether the cable carries the current without overheating.</li><li>The load is taken at the end of the cable, nothing in between.</li><li>The conductor is taken as hot as it may be. A cool cable loses a little less.</li></ul>
 </section>
-<section class="help-sec" id="help-vdrop-inputs"><h4>Inputs</h4>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Load Type</td><td></td><td>Sets the limit.</td></tr><tr><td>System</td><td></td><td></td></tr><tr><td>Voltage</td><td></td><td></td></tr><tr><td>Load Current</td><td></td><td></td></tr><tr><td>Power Factor</td><td></td><td></td></tr><tr><td>One-Way Length</td><td></td><td></td></tr><tr><td>Cable Size</td><td></td><td>Square millimetres.</td></tr><tr><td>Conductor</td><td></td><td></td></tr><tr><td>Insulation</td><td></td><td></td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-vdrop-results"><h4>Results and verdicts</h4>
-<div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Voltage Drop Results</td><td>Drop, end voltage, status.</td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-vdrop-example"><h4>Worked example</h4>
-<p><b>Defaults</b></p>
-<ul><li>415 V, 80 A, 150 m, size 50 copper.</li></ul>
+<section class="help-sec" id="help-vdrop-example"><h4>Example</h4>
+<p><b>A cable that is too thin</b></p>
+<ul><li>The page as it opens, but size 16 in place of 50.</li></ul>
 <p>Result:</p>
-<ul><li>2.31 %: OK.</li></ul>
+<ul><li>26.89 V or 6.48 %: ✗ over the limit of 5 %.</li><li>Size 25: 4.16 %, ✓.</li><li>Size 50 with a start current of 560 A: 16.18 %, 347.8 V are left.</li></ul>
 <p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
 </section>
-<section class="help-sec" id="help-vdrop-tips"><h4>Tips and pitfalls</h4>
-<p><b>Pitfalls</b></p>
-<ul><li>Motor starts drop far more.</li></ul>
+<section class="help-sec" id="help-vdrop-problems"><h4>Problems</h4>
+<dl class="help-f"><div><dt>“Aluminium conductors are not tabulated below 10 …”</dt><dd>There is no such cable for power. Pick copper or a larger size.</dd></div><div><dt>The motor gets hot although the drop is inside the limit</dt><dd>Measure the voltage at the motor under load, and the current in all three phases.</dd></div><div><dt>Two cables lie side by side</dt><dd>Type half the current.</dd></div></dl></section>
 </section>
-<section class="help-sec" id="help-vdrop-refs"><h4>Standards and references</h4>
-<ul><li>IEC 60228 — resistance</li></ul>
-</section>
-<section class="help-sec" id="help-vdrop-related"><h4>Related modules</h4>
-<p class="help-rel">Generator Sizing (see <a class="bk-x" href="#help-gensz-top">Chapter 10.6</a>) · Cable Sizing (see <a class="bk-x" href="#help-cablesz-top">Chapter 10.7</a>) · Electrical &amp; Pumps (see <a class="bk-x" href="#help-elec-top">Chapter 10.9</a>)</p>
-</section>
-<p class="help-rev">Reviewed for v3.3.2</p>
+<p class="help-rel">See also: Cable Sizing (see <a class="bk-x" href="#help-cablesz-top">Chapter 10.7</a>) · Electrical &amp; Pumps (see <a class="bk-x" href="#help-elec-top">Chapter 10.9</a>) · Generator Sizing (see <a class="bk-x" href="#help-gensz-top">Chapter 10.6</a>)</p>
+<p class="help-rev">Reviewed for v6.6</p>
 </article>
 <article class="help-guide" data-help-route="elec"><h3 class="help-h" id="help-elec-top" tabindex="-1"><span class="bk-n">10.9</span> Electrical &amp; Pumps</h3>
-<p class="help-purpose">Three-phase motor current, kW ↔ HP conversion and triplex mud-pump output.</p>
-<section class="help-sec" id="help-elec-what"><h4>What it does</h4>
-<p>Current = kW × 1000 / (√3 × V × pf); start-up about 7 ×.</p>
+<p class="help-purpose">Current of a three-phase motor, kW and horsepower, and the output of a triplex mud pump per stroke and per minute.</p>
+<section class="help-part" id="help-elec-elec"><section class="help-sec" id="help-elec-quick"><h4>Quick start</h4>
+<ol class="help-steps"><li>Motor: type <b>Supply Voltage</b>, <b>Power Rating</b> and <b>Power Factor</b> of the plate, read <b>Full Load Current</b>.</li><li>Take the current to Cable Sizing (see <a class="bk-x" href="#help-cablesz-top">Chapter 10.7</a>) for the cable.</li><li><b>Kilowatts</b> or <b>Horsepower</b>: type one, the other follows.</li><li>Mud pump: type <b>Liner Diameter</b>, <b>Stroke Length</b> and <b>Volumetric efficiency</b>.</li><li>Type <b>Strokes Per Minute</b> and <b>Number of Pumps</b>, read <b>Flow Rate (BPM)</b>.</li><li><b>Strokes per Barrel</b> tells the strokes for any volume you want to pump.</li></ol>
+<figure class="help-fig" data-help-shot="elec/view"><picture><source media="(max-width: 600px)" srcset="img/elec/view-p.webp?v=7865d295" width="780" height="1688"><img class="help-img" src="img/elec/view-d.webp?v=42c21c8c" width="1280" height="800" alt="Electrical and Pumps: motor current, kW and HP, mud pump"></picture><figcaption>The page as it opens</figcaption></figure>
 </section>
-<section class="help-sec" id="help-elec-when"><h4>When to use it</h4>
-<ul><li>Checking a motor supply.</li><li>Setting pump strokes.</li></ul>
+<section class="help-sec" id="help-elec-fields"><h4>Fields</h4>
+<dl class="help-f"><div data-help-f="el_v"><dt>Supply Voltage <small>440 V</small></dt><dd>Between phases. 220 V doubles the current.</dd></div><div data-help-f="el_kw"><dt>Power Rating <small>100 kW</small></dt><dd>The plate shows the power at the shaft. Divide it by the efficiency, about 0.93, to get the true current.</dd></div><div data-help-f="el_pf"><dt>Power Factor <small>0.875</small></dt><dd>From the plate, above 0 up to 1. 0.8 adds 9 % to the current.</dd></div><div data-help-f="el_kw2"><dt>Kilowatts <small>100</small></dt><dd>An entry writes the horsepower under it.</dd></div><div data-help-f="el_hp"><dt>Horsepower <small>134</small></dt><dd>An entry writes the kilowatts. 1 HP is 0.7457 kW; the metric horsepower is a little smaller.</dd></div><div data-help-f="mp_d"><dt>Liner Diameter <small>6.25 in (159 mm)</small></dt><dd>Of the liner that is in the pump today. 6 in (152 mm) in place of 6.25 in (159 mm) pumps 8 % less.</dd></div><div data-help-f="mp_sl"><dt>Stroke Length <small>12 in (305 mm)</small></dt><dd>From the plate of the pump.</dd></div><div data-help-f="mp_eff"><dt>Volumetric efficiency <small>96 %</small></dt><dd>1 to 100 %. Measure it: pump into a tank and count the strokes.</dd></div><div data-help-f="mp_spm"><dt>Strokes Per Minute <small>54</small></dt><dd>Of one pump.</dd></div><div data-help-f="mp_n"><dt>Number of Pumps <small>2</small></dt><dd>1 to 6 alike pumps at the same strokes.</dd></div></dl></section>
+<section class="help-sec" id="help-elec-marks"><h4>Results and marks</h4>
+<dl class="help-f"><div><dt>Full Load Current</dt><dd>For cable and overload relay.</dd></div><div><dt>Startup Current</dt><dd>About seven times that, for some seconds. For fuses, breaker and generator.</dd></div><div><dt>Displacement/Stroke</dt><dd>Of one pump, all three cylinders.</dd></div><div><dt>Strokes per Barrel</dt><dd>Volume to pump × this number = strokes on the counter. In Metric per cubic metre.</dd></div><div><dt>Flow Rate</dt><dd>All pumps together, in two units.</dd></div></dl></section>
+<section class="help-sec" id="help-elec-method"><h4>Method</h4>
+<p>Current = kW × 1000 ÷ (√3 × volts × power factor).</p>
+<p>Pump: three times the area of the liner × stroke × efficiency.</p>
 </section>
-<section class="help-sec" id="help-elec-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select <b>Electrical</b> in <b>Fluids &amp; Utilities</b>, then <b>Electrical &amp; Pumps</b> in the tabs.<figure class="help-fig" data-help-shot="elec/view"><picture><source media="(max-width: 600px)" srcset="img/elec/view-p.webp?v=7865d295" width="780" height="1688"><img class="help-img" src="img/elec/view-d.webp?v=42c21c8c" width="1280" height="800" alt="Electrical &amp; Pumps"></picture><figcaption>The page as it opens</figcaption></figure>
-</li><li>Fill <b>3-Phase Motor Current</b> <span class="help-co" aria-label="call-out 1">1</span>; select <b>Calculate</b>. <b>kW → HP</b> and <b>HP → kW</b> convert.</li><li>Fill <b>Mud Pump Output (Triplex)</b>; select <b>Calculate</b>.</li></ol>
+<section class="help-sec" id="help-elec-limits"><h4>Limits</h4>
+<ul><li>The motor has three phases.</li><li>The pump is a triplex that pumps with one side of the piston. A duplex needs another formula.</li><li>Seven times at the start is a usual value; the plate or data sheet has the true one.</li></ul>
 </section>
-<section class="help-sec" id="help-elec-inputs"><h4>Inputs</h4>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Supply Voltage</td><td></td><td></td></tr><tr><td>Power Rating</td><td></td><td>kW.</td></tr><tr><td>Power Factor</td><td></td><td></td></tr><tr><td>Kilowatts</td><td></td><td></td></tr><tr><td>Horsepower</td><td></td><td></td></tr><tr><td>Liner Diameter</td><td></td><td></td></tr><tr><td>Stroke Length</td><td></td><td></td></tr><tr><td>Volumetric Efficiency</td><td></td><td></td></tr><tr><td>Strokes Per Minute</td><td></td><td></td></tr><tr><td>Number of Pumps</td><td></td><td>1 to 6.</td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-elec-results"><h4>Results and verdicts</h4>
-<div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Full Load Current</td><td>Amps.</td></tr><tr><td>Pump Output</td><td>Per stroke, total.</td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-elec-example"><h4>Worked example</h4>
-<p><b>Defaults</b></p>
-<ul><li>100 kW, 440 V, pf 0.875.</li></ul>
+<section class="help-sec" id="help-elec-example"><h4>Example</h4>
+<p><b>The motor and the pumps of the page</b></p>
+<ul><li>100 kW at 440 V and 0.875. Two pumps, liner 6.25 in (159 mm), stroke 12 in (305 mm), 96 %, 54 strokes a minute.</li></ul>
 <p>Result:</p>
-<ul><li>150 A.</li></ul>
+<ul><li>150 A, and about 1,050 A at the start.</li><li>4.59 US gallons a stroke, 9.2 strokes per barrel, together 11.8 barrels a minute.</li></ul>
 <p class="help-note">In Metric mode the page shows the same values converted; the calculation is the same.</p>
 </section>
-<section class="help-sec" id="help-elec-tips"><h4>Tips and pitfalls</h4>
-<p><b>Pitfalls</b></p>
-<ul><li>Triplex only.</li></ul>
+<section class="help-sec" id="help-elec-problems"><h4>Problems</h4>
+<dl class="help-f"><div><dt>The clamp meter shows more than the page</dt><dd>The plate shows shaft power: divide by the efficiency. Then check the voltage under load.</dd></div><div><dt>The strokes do not match the volume in the tank</dt><dd>The efficiency is too high, or a valve in the pump leaks.</dd></div><div><dt>For the time of a circulation</dt><dd>Take the rate to Bottoms Up Time (see <a class="bk-x" href="#help-bottomsup-top">Chapter 4.2</a>).</dd></div></dl></section>
 </section>
-<section class="help-sec" id="help-elec-refs"><h4>Standards and references</h4>
-<p>Standard formulas.</p>
-</section>
-<section class="help-sec" id="help-elec-related"><h4>Related modules</h4>
-<p class="help-rel">Generator Sizing (see <a class="bk-x" href="#help-gensz-top">Chapter 10.6</a>) · Cable Sizing (see <a class="bk-x" href="#help-cablesz-top">Chapter 10.7</a>) · Voltage Drop (see <a class="bk-x" href="#help-vdrop-top">Chapter 10.8</a>) · Pump Sizing (see <a class="bk-x" href="#help-pumpsz-top">Chapter 8.7</a>)</p>
-</section>
-<p class="help-rev">Reviewed for v3.3.2</p>
+<p class="help-rel">See also: Cable Sizing (see <a class="bk-x" href="#help-cablesz-top">Chapter 10.7</a>) · Voltage Drop (see <a class="bk-x" href="#help-vdrop-top">Chapter 10.8</a>) · Generator Sizing (see <a class="bk-x" href="#help-gensz-top">Chapter 10.6</a>) · Bottoms Up Time (see <a class="bk-x" href="#help-bottomsup-top">Chapter 4.2</a>)</p>
+<p class="help-rev">Reviewed for v6.6</p>
 </article>
 <article class="help-guide" data-help-route="units"><h3 class="help-h" id="help-units-top" tabindex="-1"><span class="bk-n">10.10</span> Unit Conversions</h3>
 <p class="help-purpose">Turns a value into every other unit of its kind: rates, pressure, temperature, length, density and more.</p>
-<section class="help-part" id="help-units-page"><section class="help-sec" id="help-units-quick"><h4>Quick start</h4>
-<ol class="help-steps"><li>Pick the kind of value on top, for example <b>Pressure</b>.</li><li>Type the number in <b>From</b> and choose its unit beside it. You can also type both: 150 bar, then Enter.</li><li>Choose the unit you want beside <b>To</b>, or read all of them in <b>Quick Reference</b>.</li><li>The button ⇄ swaps the two units.</li></ol>
-<figure class="help-fig" data-help-shot="units/view"><picture><source media="(max-width: 600px)" srcset="img/units/view-p.webp?v=fb0e167d" width="780" height="1688"><img class="help-img" src="img/units/view-d.webp?v=fb494e76" width="1280" height="800" alt="Unit Conversions"></picture><figcaption>The page as it opens</figcaption></figure>
+<section class="help-part" id="help-units-units"><section class="help-sec" id="help-units-quick"><h4>Quick start</h4>
+<ol class="help-steps"><li>Pick the kind of value on top, for example <b>Pressure</b>.</li><li>Type the number in <b>From</b> and choose its unit beside it. Or type both, “150 bar”, and press Enter.</li><li>Choose the unit you want beside <b>To</b>, or read all of them in <b>Quick Reference</b>.</li><li>Press a line of <b>Quick Reference</b> to copy its number.</li><li>The button ⇄ swaps the two units.</li></ol>
+<figure class="help-fig" data-help-shot="units/view"><picture><source media="(max-width: 600px)" srcset="img/units/view-p.webp?v=fb0e167d" width="780" height="1688"><img class="help-img" src="img/units/view-d.webp?v=fb494e76" width="1280" height="800" alt="Unit Conversions: kinds on top, value and unit, the reference table"></picture><figcaption>The page as it opens</figcaption></figure>
 </section>
 <section class="help-sec" id="help-units-fields"><h4>Fields</h4>
-<dl class="help-f"><div data-help-f="uc_val"><dt>From</dt><dd>A number, or a number with its unit. A unit of another kind opens that kind.</dd></div><div data-help-f="uc_swap"><dt>⇄</dt><dd>Swaps the two units and takes the result as the new value.</dd></div><div data-help-f="uc_res"><dt>To</dt><dd>The result. It cannot be typed.</dd></div></dl></section>
+<dl class="help-f"><div data-help-f="uc_val"><dt>From</dt><dd>A number, or a number with its unit. A unit of another kind opens that kind. An emptied field gets its number back.</dd></div><div><dt>⇄</dt><dd>Swaps the two units and takes the result as the new value.</dd></div><div data-help-f="uc_res"><dt>To</dt><dd>The result. It cannot be typed.</dd></div></dl></section>
 <section class="help-sec" id="help-units-marks"><h4>Results and marks</h4>
-<dl class="help-f"><div><dt>Quick Reference</dt><dd>The value in every other unit of the kind. A dash means that the value makes no sense there, for example below absolute zero.</dd></div></dl></section>
+<dl class="help-f"><div><dt>Quick Reference</dt><dd>The value in every other unit of the kind. A dash means that it makes no sense there, for example below absolute zero.</dd></div><div><dt>Basis</dt><dd>Under the table, where the unit needs one: the temperature and pressure of a standard volume, or of a water column.</dd></div></dl></section>
 <section class="help-sec" id="help-units-method"><h4>Method</h4>
-<p>Fixed factors. Under the table stands the basis where one is needed, for example of standard gas volumes.</p>
+<p>Fixed factors, shown with six decimals. Temperature and density go through their formulas.</p>
 </section>
 <section class="help-sec" id="help-units-limits"><h4>Limits</h4>
-<ul><li>Pressure is converted as a number: gauge stays gauge and absolute stays absolute. The atmosphere is not added.</li><li>The units setting of the app does not change this page.</li></ul>
+<ul><li>Pressure is converted as a number: gauge stays gauge and absolute stays absolute. The atmosphere is not added.</li><li>The gas volumes are for an ideal gas between their base conditions.</li><li>The Field and Metric button does not change this page.</li></ul>
 </section>
 <section class="help-sec" id="help-units-example"><h4>Example</h4>
 <p><b>A gas rate</b></p>
 <ul><li>1000 SCF/D.</li></ul>
 <p>Result:</p>
-<ul><li>28.316847 Sm3/d.</li></ul>
+<ul><li>28.316847 Sm3/d, but 26.791218 Nm3/d: the normal cubic metre is counted at zero degrees.</li></ul>
 </section>
 <section class="help-sec" id="help-units-problems"><h4>Problems</h4>
-<dl class="help-f"><div><dt>Do I need this page at all?</dt><dd>In most number fields you can type another unit at once, for example 150 bar in a psig field: see Units (see <a class="bk-x" href="#help-start-units">Chapter 1</a>).</dd></div></dl></section>
+<dl class="help-f"><div><dt>Do I need this page at all?</dt><dd>In most number fields you can type another unit at once, for example “150 bar” in a psig field: see Units (see <a class="bk-x" href="#help-start-units">Chapter 1</a>).</dd></div><div><dt>Two reports have different gas volumes for one meter</dt><dd>Compare the base conditions in the line under the table first.</dd></div><div><dt>“The clipboard is not open to this page”</dt><dd>Your browser does not let the page copy. Mark the number and copy it by hand.</dd></div></dl></section>
 </section>
 <p class="help-rel">See also: Analog Signal (see <a class="bk-x" href="#help-analogsig-top">Chapter 10.11</a>) · Gas PVT (see <a class="bk-x" href="#help-gaspvt-top">Chapter 10.3</a>) · Choke Conversions (see <a class="bk-x" href="#help-chokecnv-top">Chapter 3.5</a>)</p>
-<p class="help-rev">Reviewed for v6.3</p>
+<p class="help-rev">Reviewed for v6.6</p>
 </article>
 <article class="help-guide" data-help-route="analogsig"><h3 class="help-h" id="help-analogsig-top" tabindex="-1"><span class="bk-n">10.11</span> Analog Signal</h3>
-<p class="help-purpose">Converts between a 4–20 mA signal, a 0–10 V signal and the scaled process value.</p>
-<section class="help-sec" id="help-analogsig-what"><h4>What it does</h4>
-<p>A mA value outside the NAMUR NE 43 range, or in its fault band, gets a message.</p>
+<p class="help-purpose">Turns a loop current or a voltage into the process value, and back, for the range of a transmitter.</p>
+<section class="help-part" id="help-analogsig-analogsig"><section class="help-sec" id="help-analogsig-quick"><h4>Quick start</h4>
+<ol class="help-steps"><li>Pick <b>Input Type</b>: what you have, a current, a voltage or a process value.</li><li>Type it into <b>Input Value</b>.</li><li>Type <b>Low end</b> and <b>High end</b>: the range set in the transmitter, in its own unit.</li><li>Read <b>Process Value</b>, or with a process value the <b>Current (mA)</b> the loop has to carry.</li><li>Compare with the screen of the data system. If they differ, one of the two has another range.</li></ol>
+<figure class="help-fig" data-help-shot="analogsig/view"><picture><source media="(max-width: 600px)" srcset="img/analogsig/view-p.webp?v=eda31619" width="780" height="1688"><img class="help-img" src="img/analogsig/view-d.webp?v=2becc4c7" width="1280" height="800" alt="Analog Signal: signal and range at the left, all four values at the right"></picture><figcaption>The page as it opens</figcaption></figure>
 </section>
-<section class="help-sec" id="help-analogsig-when"><h4>When to use it</h4>
-<ul><li>Checking Modbus Configuration (see <a class="bk-x" href="#help-modbus-top">Chapter 6.2</a>) scaling.</li><li>Commissioning a loop.</li></ul>
+<section class="help-sec" id="help-analogsig-fields"><h4>Fields</h4>
+<dl class="help-f"><div data-help-f="as_type"><dt>Input Type <small>mA (4-20)</small></dt><dd>Take mA for a reading in the loop. Take Process Value to know what a calibrator has to send.</dd></div><div data-help-f="as_val"><dt>Input Value <small>12</small></dt><dd>In mA, in volts, or in the unit of the transmitter.</dd></div><div data-help-f="as_lo"><dt>Low end <small>0</small></dt><dd>The value at 4 mA or 0 V. It is not always 0: a temperature transmitter may start below it.</dd></div><div data-help-f="as_hi"><dt>High end <small>100</small></dt><dd>The value at 20 mA or 10 V, from the label or the set-up of the transmitter.</dd></div></dl></section>
+<section class="help-sec" id="help-analogsig-marks"><h4>Results and marks</h4>
+<dl class="help-f"><div><dt>Current (mA)</dt><dd>In the loop.</dd></div><div><dt>Voltage</dt><dd>On an output of 0 to 10 V.</dd></div><div><dt>Process Value</dt><dd>In the unit of the range.</dd></div><div><dt>Percentage</dt><dd>Place in the range: 0 at the low end, 100 at the high end.</dd></div></dl><dl class="help-f help-verdicts"><div><dt><span class="help-v help-v-bad">✗</span> “failure band”</dt><dd>The transmitter reports a fault, or the loop is broken or shorted. Check supply, wires and sensor.</dd></div><div><dt><span class="help-v help-v-bad">✗</span> “outside the NAMUR NE 43 measuring range”</dt><dd>The value is not a measurement any more. Check range and sensor.</dd></div><div><dt><span class="help-v help-v-warn">⚠</span> “outside the calibrated”</dt><dd>The process is beyond the range. Take a transmitter with a wider one, or set it again.</dd></div></dl></section>
+<section class="help-sec" id="help-analogsig-method"><h4>Method</h4>
+<p>A straight line: 4 mA or 0 V is the low end, 20 mA or 10 V the high end.</p>
+<p>By NAMUR NE 43 a live transmitter stays between 3.8 and 20.5 mA. It says fault at 3.6 or less and at 21 or more.</p>
+<p class="help-note">NAMUR NE 43 (signal levels).</p>
 </section>
-<section class="help-sec" id="help-analogsig-steps"><h4>Step by step</h4>
-<ol class="help-steps"><li>Select <b>Analog Signal</b> in <b>Fluids &amp; Utilities</b>.<figure class="help-fig" data-help-shot="analogsig/view"><picture><source media="(max-width: 600px)" srcset="img/analogsig/view-p.webp?v=eda31619" width="780" height="1688"><img class="help-img" src="img/analogsig/view-d.webp?v=2becc4c7" width="1280" height="800" alt="Analog Signal"></picture><figcaption>The page as it opens</figcaption></figure>
-</li><li>Choose <b>Input Type</b> <span class="help-co" aria-label="call-out 1">1</span>.</li><li>Enter <b>Input Value</b>, <b>Lo Range</b> <span class="help-co" aria-label="call-out 2">2</span> and <b>Hi Range</b>; select <b>Calculate</b>.</li></ol>
+<section class="help-sec" id="help-analogsig-limits"><h4>Limits</h4>
+<ul><li>Linear signals only. A flow transmitter without its own root needs the square root first.</li><li>A signal of 1 to 5 V is a loop over 250 ohm: divide the volts by 0.25 and type mA.</li><li>The fault levels are judged for mA only.</li></ul>
 </section>
-<section class="help-sec" id="help-analogsig-inputs"><h4>Inputs</h4>
-<div class="help-tbl"><table><thead><tr><th>Input</th><th>Default</th><th>What to enter</th></tr></thead><tbody><tr><td>Input Type</td><td></td><td>mA, V or process value.</td></tr><tr><td>Input Value</td><td></td><td></td></tr><tr><td>Lo Range</td><td></td><td>At 4 mA.</td></tr><tr><td>Hi Range</td><td></td><td>At 20 mA.</td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-analogsig-results"><h4>Results and verdicts</h4>
-<div class="help-tbl"><table><thead><tr><th>Result</th><th>Meaning</th></tr></thead><tbody><tr><td>Conversion Results</td><td>mA, V, value, %.</td></tr></tbody></table>
-</div></section>
-<section class="help-sec" id="help-analogsig-example"><h4>Worked example</h4>
-<p><b>Mid-scale</b></p>
-<ul><li>12 mA, 0 to 100.</li></ul>
+<section class="help-sec" id="help-analogsig-example"><h4>Example</h4>
+<p><b>A pressure transmitter</b></p>
+<ul><li>9.6 mA in the loop, transmitter set from 0 to 5000.</li></ul>
 <p>Result:</p>
-<ul><li>5 V, 50 %.</li></ul>
+<ul><li>Process value 1,750, that is 35 % of the range. On a voltage output 3.5 V.</li><li>Back: Process Value 1750 gives 9.6 mA.</li></ul>
 </section>
-<section class="help-sec" id="help-analogsig-tips"><h4>Tips and pitfalls</h4>
-<p><b>Tips</b></p>
-<ul><li>At 3.6 mA or less, or 21 mA or more, check the loop and transmitter.</li><li>Outside 0 to 100 % of the span, an under-range or over-range message shows.</li></ul>
+<section class="help-sec" id="help-analogsig-problems"><h4>Problems</h4>
+<dl class="help-f"><div><dt>“Hi range must differ from Lo range”</dt><dd>The two ends are the same. Look them up on the label of the transmitter.</dd></div><div><dt>The screen of the data system shows another value</dt><dd>Its scaling is not the range of the transmitter. For our own live data see Modbus Configuration (see <a class="bk-x" href="#help-modbus-top">Chapter 6.2</a>).</dd></div><div><dt>The reading stands still at 4 mA</dt><dd>The process is at the low end, or the valve to the transmitter is shut.</dd></div></dl></section>
 </section>
-<section class="help-sec" id="help-analogsig-refs"><h4>Standards and references</h4>
-<ul><li>NAMUR NE 43 — signal levels</li></ul>
-</section>
-<section class="help-sec" id="help-analogsig-related"><h4>Related modules</h4>
-<p class="help-rel">Modbus Configuration (see <a class="bk-x" href="#help-modbus-top">Chapter 6.2</a>) · Unit Conversions (see <a class="bk-x" href="#help-units-top">Chapter 10.10</a>)</p>
-</section>
-<p class="help-rev">Reviewed for v3.3.2</p>
+<p class="help-rel">See also: Modbus Configuration (see <a class="bk-x" href="#help-modbus-top">Chapter 6.2</a>) · Unit Conversions (see <a class="bk-x" href="#help-units-top">Chapter 10.10</a>)</p>
+<p class="help-rev">Reviewed for v6.6</p>
 </article>
 </section>
 <section class="bk-ch" id="bk-ch-11"><h2>11 Well Test Simulator</h2>

@@ -67,7 +67,11 @@
         under(F, 'How the API correction works', 'Oil Gravity'); under(F, 'How the bubble point is worked out', 'Bubble Point'); under(F, 'How the shrinkage is worked out', 'Shrinkage');
         var fm = titled(F.root, '.card', 'Bubble Point').querySelector('.info-bar'); if (fm) $('fl_m_bp').insertBefore(fm, $('fl_m_bp').querySelector('.info-bar'));
         F.root.addEventListener('input', touched, true); F.root.addEventListener('change', touched, true);
-        function touched(e) { if (typeof __pageRestoring !== 'undefined' && __pageRestoring) return; var c = e.target.closest && e.target.closest('[data-fl]'), k = c && c.getAttribute('data-fl'); if (k && (!FL.used[k] || FL.last !== k)) { FL.used[k] = true; FL.last = k; marks(); } } // eslint-disable-line no-undef
+        function touched(e) {
+            if (typeof __pageRestoring !== 'undefined' && __pageRestoring) return; var c = e.target.closest && e.target.closest('[data-fl]'), k = c && c.getAttribute('data-fl'), h = G.WTS_help && G.WTS_help.dock; if (!k) return; // eslint-disable-line no-undef
+            if (h && h.busy && h.busy()) { c.classList.remove('rp-skip'); return; }      // an example of the help that comes or goes is no entry of the user: the card is worked out, marks() then looks at its values
+            if (!FL.used[k] || FL.last !== k) { FL.used[k] = true; FL.last = k; marks(); }
+        }
         pair(F, 'fp_sg', 'sgToAPI', 'fp_api2', 'apiToSG', 'fp_res2'); FL.marks = marks; marks();
     };
     // two fields that follow each other: an entry in one writes the other

@@ -7,7 +7,8 @@
 //   UT5  Cable: the first size that fits with its neighbours, all at a press; the report holds every size
 //   UT6  Voltage Drop says why; Analog Signal: a fault of the loop is a check line beside the result
 //   UT7  every number field changes the result or is refused in words; Temperature of Pump Sizing says that it is for the report only
-//   UT8  Unit Conversions: a press on a row of the reference copies its number, an emptied field gets its number back
+//   UT8  Unit Conversions: a press on a row of the reference copies its number, an emptied field gets its number back, also after a swap
+//   UT9  Fluid Properties: an example of the help that came and went leaves the calculators nobody used out of the report
 'use strict';
 const F = require('./_ui63-frame'), WP = 'V66P2';
 const go = (app, r) => { app.hook.nav(r); app.flush(1200); };
@@ -115,6 +116,15 @@ module.exports = [
       app.flush(5); const W = app.win; let clip = null; Object.defineProperty(W.navigator, 'clipboard', { configurable: true, value: { writeText: (t) => { clip = t; } } }); go(app, 'units'); enter(app, 'uc_val', '5000000'); const c = Array.from(app.$('uc_ref').querySelectorAll('tr')).find((r) => /^MSCF\/D/.test(text(r)));
       app.click(c.cells[0]); assert.strictEqual(clip, '5000'); assert.match(text(app.find('.wts-msg')), /5000 MSCF\/D is on the clipboard/); const b = c.querySelector('[role=button]'); assert.strictEqual(b.getAttribute('tabindex'), '0'); clip = null; b.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); assert.strictEqual(clip, '5000');
       enter(app, 'uc_val', ''); assert.strictEqual(app.$('uc_val').value, '5000000'); assert.match(text(app.$('uc_ref')), /5,000/);
+      app.click('uc_swap'); app.flush(20); const n = app.$('uc_val').value; assert.notStrictEqual(n, '5000000'); enter(app, 'uc_val', ''); assert.strictEqual(app.$('uc_val').value, n, 'after a swap the number of now, not the one before');
+    },
+  },
+  {
+    name: 'UT9 Fluid Properties: an example of the help that came and went is no entry of the user', wp: WP,
+    run(app, assert) {
+      app.flush(5); go(app, 'fluid'); const D = app.win.WTS_help.dock, a = titles(app), n = () => Array.from(app.findAll('.pk-not')).filter((x) => !x.hidden).length, b = () => app.find('#help_dock [data-help-ex]'); assert.strictEqual(n(), 2);
+      assert.ok(D.open('fluid')); app.flush(50); app.click(b()); app.flush(400); assert.ok(titles(app).some((t) => /Bubble Point/.test(t)), 'while it stands there the report has what the page shows'); app.click(b()); app.flush(400);
+      assert.deepStrictEqual(titles(app), a); assert.strictEqual(n(), 2, 'the words are back'); D.close();
     },
   },
 ];

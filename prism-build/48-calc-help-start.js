@@ -97,7 +97,7 @@ S('modbus', 'Templates… → Surge tank with gauge tank and low gas skid: conne
 S('wellos', 'Modbus data, Spread: enter the orifice plate and gas SG, Save meter entry.', 'gas rate'),
 S('historian', 'The CALC_* values are recorded with the tags.', 'exported series')] },
 { id: 'gasprops', title: 'Gas properties for a calculation', purpose: 'Z and related properties at line conditions.', steps: [
-S('gaspvt', 'Z, k, viscosity and J-T coefficient at the line pressure and temperature.', 'Z, k, J-T coefficient'),
+S('gaspvt', 'Z, k, density and viscosity at the line pressure and temperature.', 'Z, k, density'),
 S('', 'Enter them on the page that needs them.')] },
 { id: 'beansize', title: 'Size a bean for a target rate', purpose: 'The choke that gives the rate you want.', steps: [
 S('wellperf', 'Steps ① to ③: fluid, reservoir, well; check the rate at the present bean.', 'operating point'),
