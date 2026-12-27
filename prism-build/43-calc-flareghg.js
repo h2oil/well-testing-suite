@@ -294,6 +294,7 @@
         body.innerHTML = _pageHtml();
         _tag(UNITS);
         var root = _byId('fe_root');
+        if (G.WTS_processForms) G.WTS_processForms.flareghg(root);      // 6.6: the form of the page (48-calc-pk-process.js)
         if (root && root.addEventListener) {
             root.addEventListener('change', function (e) {
                 var id = (e && e.target && e.target.id) || '';
@@ -396,6 +397,7 @@
             so2_t: r.so2_t, co2e_t: r.co2e_t, co2oil_t: r.co2oil_t, gwp: r.gwp,
             hrs: r.hrs, h2sUnburned_kg: r.h2sUnburned_kg, ts: Date.now()
         };
+        G._feGas = { ts: G.WTS_state.flareghg.ts, rate: r.hrs > 0 ? r.Vscf / 1e6 / (r.hrs / 24) : null, lhv: r.HHV > 0 ? r.HHV * 0.90 : null, mw: r.MW };      // 6.6, for Flare Simulation: MMSCFD, net heating value (0.90 of the gross one, as Flare Plume & Dispersion takes it), g/mol
         res.setAttribute('data-done', '1');
         return r;
     }

@@ -187,23 +187,20 @@ module.exports = [
   },
 
   {
-    name: 'G4 flare (v3.0): fl_flow / fl_nhv stay native field units (untagged); Metric mode shows SI companions (10³ m³/d, MJ/m³)',
+    name: 'G4 flare (6.6): fl_flow / fl_nhv stand in the unit of the header (10³ Sm³/d, MJ/Sm³ in Metric) and are stored in MMSCFD and BTU/SCF; the same physical result',
     wp: WP,
     run(app, assert) {
-      // Imperial: no companion text
+      // until 6.5 the fields stayed in field units and a small text under them gave the metric value; now the field itself follows the header
       app.hook.nav('flare'); app.flush(300);
-      assert.strictEqual(String(app.el('fl_flow_si').textContent), '', 'no companion in Imperial');
+      assert.strictEqual(String(app.el('fl_flow').value), '10');
       setMetric(app, true);
       try {
         app.hook.nav('flare'); app.flush(300);
-        set(app, { fl_flow: 10, fl_nhv: 1000 });
+        const U = app.win.WTS_units; for (const [id, v] of [['fl_flow', 10], ['fl_nhv', 1000]]) U.applyCanonical(app.el(id), v);
         // 1 MMSCF = 10⁶·0.0283168466 m³ = 28.3168 10³ m³; 1 Btu/scf = 1055.056 J / 0.0283168466 m³ = 0.0372589 MJ/m³
-        const qt = String(app.el('fl_flow_si').textContent), ht = String(app.el('fl_nhv_si').textContent);
-        assert.includes(qt, '10³ Sm³/d'); assert.includes(ht, 'MJ/Sm³'); // 4.7 (units-07): standard gas volumes read Sm³
-        assert.near(num(qt.replace('= ', '')), 10 * 28.3168466, 0.06, 'flow companion');
-        assert.near(num(ht.replace('= ', '')), 1000 * 1055.05585 / 0.0283168466 / 1e6, 0.006, 'NHV companion');
-        // The inputs themselves are not converted (the page is natively mixed-unit)
-        assert.strictEqual(String(app.el('fl_flow').value), '10');
+        const lab = (id) => String(app.el(id).closest('.fg-item').textContent); assert.includes(lab('fl_flow'), '10³ Sm³/d'); assert.includes(lab('fl_nhv'), 'MJ/Sm³');
+        assert.near(num(app.el('fl_flow').value), 10 * 28.3168466, 0.06, 'flow'); assert.near(num(app.el('fl_nhv').value), 1000 * 1055.05585 / 0.0283168466 / 1e6, 0.006, 'NHV');
+        assert.near(U.runCanonical(() => parseFloat(app.el('fl_flow').value)), 10, 1e-9, 'stored in MMSCFD');
         app.win.calcFlare();
         const Qb = 10e6 / 24 * 1000 * 0.98;
         assert.near(rv(app, 'fl_res', 'Heat Release (MW)'), Qb * W_PER_BTUH / 1e6, 0.01, 'same physical result in Metric');

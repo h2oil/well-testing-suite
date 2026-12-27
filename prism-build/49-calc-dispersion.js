@@ -473,7 +473,9 @@
         var ds = [];
         if (r.peak.h2s) ds.push({ label: 'H2S', color: '#f0883e', data: pts('h2s'), points: false, width: 2 });
         if (r.peak.so2) ds.push({ label: 'SO2', color: '#58a6ff', data: pts('so2'), points: false, width: 2 });
-        ds.push({ label: 'IDLH 100 ppm', color: '#f85149', dash: [6, 4], data: hline(r.limits.h2sIdlh), points: false, width: 1 });
+        // the line says the limit that was typed; two lines when the two gases have different ones
+        var IL = r.limits.h2sIdlh, IS = r.limits.so2Idlh, two = IL !== IS, idlh = function (v, n) { if (v > 0) ds.push({ label: n + 'IDLH ' + _fmt(v, 2) + ' ppm', color: '#f85149', dash: n === 'SO2 ' ? [2, 3] : [6, 4], data: hline(v), points: false, width: 1 }); };
+        if (!two) idlh(IL, ''); else { if (r.peak.h2s) idlh(IL, 'H2S '); if (r.peak.so2) idlh(IS, 'SO2 '); }
         if (r.peak.h2s) ds.push({ label: 'H2S STEL', color: '#d29922', dash: [3, 3], data: hline(r.limits.h2sStel), points: false, width: 1 });
         if (r.peak.so2) ds.push({ label: 'SO2 STEL', color: '#a371f7', dash: [3, 3], data: hline(r.limits.so2Stel), points: false, width: 1 });
         // a range that goes past the fitted 10 km (r.extrapolated): a line across the chart where the extrapolation begins
@@ -483,7 +485,8 @@
                 data: [{ x: xF, y: Math.log10(FLOOR) }, { x: xF, y: Math.log10(r.limits.h2sIdlh) }] });
         }
         try {
-            draw(cv, ds, { xLabel: 'Distance downwind (' + _lab('length', 'ft') + ')', yLabel: 'log10 concentration (ppm)', xMin: 0, xDec: 0, yDec: 1 });
+            var put = function (c) { draw(c, ds, { xLabel: 'Distance downwind (' + _lab('length', 'ft') + ')', yLabel: 'log10 concentration (ppm)', xMin: 0, xDec: 0, yDec: 1 }); };
+            if (G.WTS_pageKit) G.WTS_pageKit.chart(cv, put); else put(cv);
         } catch (e) { /* decorative */ }
     }
 
@@ -610,6 +613,7 @@
             '</div></div>';
         _tag(UNITS);
         var root = _byId('ds_root');
+        if (G.WTS_processForms) G.WTS_processForms.dispersion(root);      // 6.6: the form of the page (48-calc-pk-process.js)
         if (root && root.addEventListener) {
             root.addEventListener('change', function (e) {
                 if (e && e.target && /^ds_/.test(e.target.id || '')) G.calcDispersion();

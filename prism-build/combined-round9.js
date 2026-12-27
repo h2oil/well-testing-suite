@@ -21,7 +21,6 @@
 //   • 46-calc-gaspvt
 //   • 47-calc-historian
 //   • 48-calc-gridpaste
-//   • 48-calc-help-flare
 //   • 48-calc-help-manifest
 //   • 48-calc-help-overview
 //   • 48-calc-help-process
@@ -31,7 +30,9 @@
 //   • 48-calc-help-t-buildup
 //   • 48-calc-help-t-cheminj
 //   • 48-calc-help-t-choke
+//   • 48-calc-help-t-emissions
 //   • 48-calc-help-t-esd
+//   • 48-calc-help-t-flare
 //   • 48-calc-help-t-flowline
 //   • 48-calc-help-t-gasdeliv
 //   • 48-calc-help-t-gaslift
@@ -46,6 +47,7 @@
 //   • 48-calc-help-t-process
 //   • 48-calc-help-t-proving
 //   • 48-calc-help-t-schematic
+//   • 48-calc-help-t-separation
 //   • 48-calc-help-t-sepqc
 //   • 48-calc-help-t-start
 //   • 48-calc-help-t-testlog
@@ -60,6 +62,7 @@
 //   • 48-calc-help-wpcourse
 //   • 48-calc-pagekit
 //   • 48-calc-perfkit
+//   • 48-calc-pk-process
 //   • 48-calc-rowtable
 //   • 48-calc-wellbore
 //   • 48-calc-wellkill
@@ -6585,6 +6588,7 @@ G.WTS_simRig = {
         body.innerHTML = _pageHtml();
         _tag(UNITS);
         var root = _byId('fe_root');
+        if (G.WTS_processForms) G.WTS_processForms.flareghg(root);      // 6.6: the form of the page (48-calc-pk-process.js)
         if (root && root.addEventListener) {
             root.addEventListener('change', function (e) {
                 var id = (e && e.target && e.target.id) || '';
@@ -6687,6 +6691,7 @@ G.WTS_simRig = {
             so2_t: r.so2_t, co2e_t: r.co2e_t, co2oil_t: r.co2oil_t, gwp: r.gwp,
             hrs: r.hrs, h2sUnburned_kg: r.h2sUnburned_kg, ts: Date.now()
         };
+        G._feGas = { ts: G.WTS_state.flareghg.ts, rate: r.hrs > 0 ? r.Vscf / 1e6 / (r.hrs / 24) : null, lhv: r.HHV > 0 ? r.HHV * 0.90 : null, mw: r.MW };      // 6.6, for Flare Simulation: MMSCFD, net heating value (0.90 of the gross one, as Flare Plume & Dispersion takes it), g/mol
         res.setAttribute('data-done', '1');
         return r;
     }
@@ -12450,153 +12455,6 @@ G.WTS_calcRegistry.historian = {
 
 
 // ═══════════════════════════════════════════════════════════════════════
-// ─── BEGIN 48-calc-help-flare ───────────────────────────────────────────
-// ═══════════════════════════════════════════════════════════════════════
-// Help: Flare & Relief.
-(function () {
-'use strict';
-var G = typeof window !== 'undefined' ? window : globalThis, H = G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
-(H.factories = H.factories || []).push({ group: 'flare', routes: ['flare', 'flareghg', 'dispersion', 'prv', 'flamearr'], build: function () {
-function M(k) { return function (a) { return a.map(function (s) { var o = {}; s.split(/\|(?![^{[]*[\]}]{2})/).forEach(function (v, i) { if (v) o[k[i]] = v; }); return o; }); }; }
-var L = M(['label', 'id', 'def', 'text']), O = M(['label', 'text']), V = M(['mark', 'match', 'text']), LC = ' > .cols-2 > div:first-child > .card';
-function S(id, alt, t, co, su) {
-var s = { id: id, view: id === 'view' ? 'both' : 'desktop', alt: alt, caption: id === 'view' ? 'The page as it opens' : alt };
-if (t) s.target = t; if (su) s.setup = su;
-if (co) s.callouts = co.map(function (c) { var i = c.lastIndexOf('@'); return { sel: c.slice(0, i), n: +c.slice(i + 1) }; });
-return s;
-}
-function B(f) { return 'button[onclick="' + f + '()"]'; }
-function P(n) { return { t: 'Select **' + n + '** in **Flare & Relief**.', shot: 'view' }; }
-function Q(r, src, kw, std, rel, o) {
-o.route = r; o.reviewed = 'v3.3.2'; o.reviewedSrc = src; o.units = 'dual'; o.keywords = kw.split(', '); o.refs = [{ std: std }]; o.related = rel.split(' ');
-o.example.result.splice(1, 0, 'In Metric mode the same values are shown converted.');
-return o;
-}
-function N(p, w) { return { pattern: p, why: w || 'label and default on the page' }; }
-return { guides: {
-
-flare: Q('flare', '6a71e9cb', 'radiation, exclusion zone, noise', 'API Standard 521', 'flareghg dispersion', {
-notDocumented: [N('^fl_(t1|t2|he|hp|np|ns|mw|eff|nhv|F|V|tau|clbl|ambN)$|^fl_bg', 'tabs, drawing settings, or label and default on the page')],
-purpose: 'Flame length, radiation distances and noise around a flare or burner.',
-what: ['API 521 point-source method. Inputs stay in MMSCFD, BTU/SCF, m, m/s, Celsius.'],
-when: ['Placing the burner.', 'Wind or rate changes.'],
-steps: [P('Flare Simulation'), 'Enter **Gas Flow Rate** ①, the gas, **Stack Tip Height** and **Tip Diameter**.',
-{ t: 'Set wind and radiation; select **Calculate & Render** for the tables; the drawings follow at once.', shot: 'res' },
-'Switch **3D View** / **2D Elevation** ②; in 2D pick **Elevation (Side)** or **Plan (Bird’s Eye)**. Ctrl + scroll zooms.',
-'Optional: **+ Add** a level; **Import Drawing** for a site plan.'],
-inputs: L(['Gas Flow Rate|fl_flow|10 (MMSCFD)', 'Stack Tip Height|fl_H|30 m|0 = at ground level.', 'Tip Diameter|fl_D|0.5 m', 'Wind Speed|fl_W|5 m/s',
-'Wind From|fl_Wd|0|Degrees.', 'Ambient Temp|fl_Ta|25 (°C)', 'Radiation level|fl_cl|15.77 kW/m²',
-'Noise Adj.|fl_eta|0 (dB)|Plus for steam assist, minus if enclosed.']),
-outputs: O(['API 521 Radiation Analysis Results|**Heat Release**, **Flame Length**, **Flame Tilt Angle**; each level’s radius from the flame centre and reach at grade.',
-'Flare Noise Analysis|**SPL @ 50m** to **SPL @ 500m**, and the radius of each noise limit.']),
-example: { setup: ['Flow 10, stack 30 m, wind 5 m/s.'],
-result: ['119.67 MW; flame 23.7 m, tilt 16.1°. 500 BTU/hr/ft²: 34.7 m from the flame centre, “not reached” at grade.', 'Inputs keep their units.'],
-check: { kind: 'page', calc: 'calcFlare', set: {}, expectText: ['119.67', '23.7', '16.1°', 'not reached'] } },
-pitfalls: ['For people at grade, read **At grade from stack base, downwind**.'],
-shots: [S('view', 'Flare Simulation page', 0, ['#fl_flow@1', '#fl_t2@2']), S('res', 'Radiation results', '#fl_res > .card:first-child')]
-}),
-
-flareghg: Q('flareghg', 'ac1fd06c', 'GHG, CO2e, emissions, methane', '40 CFR Part 98 Subpart W; IPCC GWP-100', 'dispersion flare', {
-notDocumented: [N('^fe_(c\\d|i|n|co2|h2s|api|wc|tb|pbase|gwp)')],
-purpose: 'Flared volume, heat and CO2, CH4, N2O, CO2e and SO2 for a flaring period.',
-what: ['Totals for the flaring report.'],
-when: ['Flaring reports.', 'Planning a clean-up.'],
-steps: [P('Flare Emissions'), 'Enter **Gas to flare** ①, **Flaring duration**.', 'Set **Combustion efficiency** ② and **GWP basis**.',
-'Enter the composition in mol %. Oil burned: enter **Liquid to burner**.',
-{ t: 'Select **Calculate**; read the verdicts and **Emissions**.', shot: 'res' }],
-inputs: L(['Gas to flare|fe_qg|{{5|gasRate}}', 'Flaring duration|fe_hrs|{{24|time}}', 'Combustion efficiency|fe_ce|98 %',
-'Assume complete combustion, oxidation factor 1|fe_ox1||No slip.', 'Liquid to burner|fe_qo|0']),
-outputs: O(['Flared Gas|**Volume flared**, **Heat released**.',
-'Emissions|Each gas; **Total CO2e**, **CO2e per day**, **Intensity** for reports; **Tier-1 reference** to cross-check.']),
-verdicts: V(['✓|Combustion efficiency|Applied; the rest is methane slip and unburned H2S.', '✓|Oxidation factor 1|All carbon as CO2; only if your method asks.',
-'⚠|normalised|Not 100 %, so scaled: check the entries.', '⚠|Heating value|Below {{300|heatingValue}} the efficiency may not be reached: add assist gas or lower it.']),
-verdictCases: [{ set: { fe_ox1: true } }, { set: { fe_c1: '80' } }, { set: { fe_c1: '5', fe_c2: '0', fe_c3: '0', fe_n2: '90.5' } }],
-example: { setup: ['{{1|gasRate}}, {{24|time}}, 98 %, C1 100 %, other rows 0.'], result: ['CO2 51.55 t; CH4 0.384 t; CO2e 62.32 t.'],
-check: { kind: 'compute', fn: 'WTS_flareghg_compute', tol: 0.001,
-input: { qg: 1, hrs: 24, ce: 98, gwp: 'ar5', tb: 60, pbase: 14.696, y: { c1: 100 }, c7n: 7 }, expect: { co2_t: 51.553, ch4_t: 0.3835, co2e_t: 62.318 } } },
-pitfalls: ['Use the method your permit requires.'],
-shots: [S('view', 'Flare Emissions page', 0, ['#fe_qg@1', '#fe_ce@2']),
-S('res', 'Emissions box', '#fe_res .rbox:nth-child(2)')]
-}),
-
-dispersion: Q('dispersion', 'c104b709', 'H2S, SO2, plume, IDLH', 'NIOSH; ACGIH', 'flareghg h2sroe', {
-notDocumented: [N('^ds_(l|h2s|heat|frad|ta|calc|hs|useh2s)')],
-purpose: 'Ground-level SO2 and H2S downwind of a flare or vent against IDLH, STEL and TWA.',
-what: ['Gaussian plume with plume rise. Screening only.'],
-when: ['Flaring sour gas.', 'An H2S vent or leak.'],
-steps: [P('SO2 / H2S Dispersion'), 'Choose the **Source** ①; enter **SO2 release rate** ②, heat and height.',
-'Or select **Use Flare Emissions** or **Use H2S Safety**.',
-{ t: 'Enter the wind and **Stability class** ③; check the **Exposure Limits**.', shot: 'weather' },
-{ t: 'Select **Calculate**; read the verdicts.', shot: 'res' }],
-inputs: L(['Source|ds_src|Flare', 'SO2 release rate|ds_so2|{{400|massRate}}|0 for a cold vent.', 'Use Flare Emissions|ds_useflare||From [[flareghg]].',
-'Wind speed at 10 m|ds_u10|{{20|windSpeed}}',
-'Stability class|ds_cls|D|A unstable (sun, light wind) to F stable (clear night); D overcast or windy.']),
-outputs: O(['Plume Rise & Effective Height|The plume spreads from **Effective height after final rise**.',
-'Ground-Level Maximum & Exceedance Distances|Peak ppm, where it occurs, and the band where each limit is exceeded.',
-'Concentration vs Distance|ppm by distance: read a fence line.']),
-verdicts: V(['⚠|Screening only|Always shown; design needs a site study.', '✓|stays below|No zone; not in calm air.',
-'⚠|exceeds the|Control access and monitor in the band.', '✗|exceeds IDLH|Keep people out; cut the release.',
-'⚠|normally|A needs wind below {{6.7|windSpeed|1}}; B, E, F below {{11|windSpeed|0}}.', '⚠|outside|Peak beyond the curves: rough only.',
-'⚠|Calm wind|Below about {{4.47|windSpeed|0}} the plume model does not hold (provisional).', '⚠|model floor|The release-height wind is set to the floor.',
-'⚠|mixing height|Height capped at an assumed lid (provisional).', '⚠|not assessed|Below the TWA but calm, capped or still rising: not shown as safe.']),
-verdictCases: [{ set: { ds_cls: 'E', ds_heat: '5000' } }, { set: { ds_u10: '2' } }, { set: { ds_src: 'vent', ds_so2: '0', ds_h2s: '100', ds_hs: '0', ds_u10: '5', ds_cls: 'F' } }],
-example: { setup: ['H2S vent: SO2 0, H2S {{100|massRate}}, {{10|length}} high, {{5|windSpeed}}, D.'],
-result: ['Peak 74.6 ppm; STEL exceeded {{56|length}} to {{555|length}}.'],
-check: { kind: 'compute', fn: 'WTS_dispersion_compute', tol: 0.002, input: { src: 'vent', so2: 0, h2s: 100, hs: 10, u10: 5, cls: 'D', ta: 68 },
-expect: { 'peak.h2s.ppm': 74.57, 'exceed.h2s.stel.to_ft': 555 } } },
-pitfalls: ['Edit the limits to your site standard.'],
-shots: [S('view', 'Dispersion page', 0, ['#ds_src@1', '#ds_so2@2']), S('weather', 'Weather card', '#ds_root' + LC + ':nth-child(2)', ['#ds_cls@3']),
-S('res', 'Exceedance distances', '#ds_res .rbox:nth-child(3)')]
-}),
-
-prv: Q('prv', 'be4efa0a', 'PSV, relief, orifice, chatter', 'API 520 Part I; API 526', 'sep flare', {
-notDocumented: [N('^prvt', 'tabs'), N('^pg_(t|mw|k|z)$')],
-purpose: 'Relief valve area and API 526 orifice, and the 3 % inlet loss check.',
-what: ['Picks the next larger API 526 orifice.'],
-when: ['Checking a relief valve.', 'Checking an inlet line.'],
-steps: [P('PRV / Relief Sizing'), 'Choose the tab ①: **Gas / Vapor**, **Steam**, **Liquid** or **Inlet Line Check**.',
-'Enter **Set Pressure** ② and the fluid.', { t: 'Enter the load ③ and valve; select **Size PRV**.', shot: 'load' },
-{ t: 'On **Inlet Line Check**, check the line. The report holds each tab you calculated.', shot: 'inlet' }],
-inputs: L(['Set Pressure|pg_ps|{{250|pressureG}}', 'Overpressure|pg_op|10 %|21 % fire case.', 'Back Pressure|pg_pb|{{30|pressureG}}',
-'Mass Flow Required|pg_w|{{50000|massRate}}', 'Valve Type|pg_vtype|Conventional|Bellows or pilot for high back pressure.', 'Rupture Disk Upstream?|pg_rd|No|Adds Kc.',
-'Steam tab|||**Superheat Temp** if superheated.',
-'Liquid tab|||**Flow Rate**, **Specific Gravity**, **Viscosity**; **ASME Capacity Certified?** No: 1.25 × set pressure.',
-'Inlet Line Check tab|||**Pipe ID**, **Pipe Length**, friction f, elbows, gate valves, **Gas Flowrate**, **Gas Density at Inlet**.']),
-outputs: O(['Sizing Results|**Flow Regime**, K factors, **Required Area A**, **Selected API 526 Orifice**.',
-'Inlet Line Pressure Drop|**Inlet ΔP** as % of set pressure, against 3 %.']),
-verdicts: V(['✓|PASS|No chatter risk.', '✗|FAIL|Chatter risk: use a larger or shorter line, fewer fittings, or a remote-sensing pilot.']),
-example: { setup: ['{{250|pressureG}}, air, {{50000|massRate}}.'], result: ['Critical flow; orifice “L (2.853 in²)”.'],
-check: { kind: 'page', calc: 'calcPRVgas', set: {}, expectText: ['Critical (choked)', '2.5464 in²', 'L (2.853 in²)'] } },
-pitfalls: ['A red note: above orifice T, use more valves.', 'Gas and steam follow the [[start#units|site atmospheric pressure]], and the result names it.'],
-shots: [S('view', 'PRV sizing page', 0, ['#prvt1@1', '#pg_ps@2']), S('load', 'Relief load card', '#prv_body' + LC + ':nth-child(3)', ['#pg_w@3']),
-S('res', 'Gas results', '#pg_res', 0, [{ click: B('calcPRVgas') }]),
-S('inlet', 'Inlet line check', '#pi_res .rbox', 0, [{ click: '#prvt4' }, { click: B('calcPRVinlet') }, { scroll: '#pi_res' }])]
-}),
-
-flamearr: Q('flamearr', '5430a505', 'arrestor, flashback, vent', 'ISO 16852', 'tank flare', {
-notDocumented: [N('^fa_(t|p|elem)$')],
-purpose: 'The smallest flame arrestor size within your pressure drop limit.',
-what: ['Checks NPS 2 to NPS 12. Temperature is Celsius in both systems.'],
-when: ['Choosing a vent arrestor.', 'Higher vent rate.'],
-steps: [P('Flame Arrestor'), 'Enter **Gas MW** ①, **Gas Flow** ②, temperature, pressure.',
-'Enter **Allowable ΔP**, **Type**, **Element Type**.', { t: 'Select **Calculate**.', shot: 'res' }],
-inputs: L(['Gas MW|fa_mw|18', 'Gas Flow|fa_q|{{500|gasRateSmall}}', 'Allowable ΔP|fa_dp|{{1|pressure}}', 'Type|fa_type|End-of-Line|Adds an exit head.', 'User Loss Coeff. K|fa_k||Maker’s value.']),
-outputs: O(['Recommended|Smallest NPS within the limit; **ACFM**, **Gas Density**, **Element K used**.', 'Size table|ΔP per NPS; OK is within the limit.']),
-example: { setup: ['{{500|gasRateSmall}}, limit {{1|pressure}}.'], result: ['“Recommended: 3" (End-of-Line)”.', 'Temperature stays in Celsius.'],
-check: { kind: 'page', calc: 'calcFlameArr', set: {}, expectText: ['Recommended: 3" (End-of-Line)', '0.751'] } },
-pitfalls: ['**None fit**: raise **Allowable ΔP**, change **Type** or **Element Type**, or split the flow.', 'The maker’s flow curve governs.'],
-shots: [S('view', 'Flame Arrestor page', 0, ['#fa_mw@1', '#fa_q@2']),
-S('res', 'Recommended size', '#fa_res .rbox', 0, [{ click: B('calcFlameArr') }])]
-})
-
-} };
-} });
-})();
-
-// ─── END 48-calc-help-flare ─────────────────────────────────────────────
-
-
-// ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 48-calc-help-manifest ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // prism-build/48-calc-help-manifest.js — GENERATED by help-shots.js — never edit by hand.
@@ -12799,7 +12657,7 @@ shots: v('Release Notes with the category filters', 'Release Notes', [{ sel: '.r
 var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
-G.WTS_helpContent.factories.push({ group: 'process', routes: ['seprate', 'sephand', 'heater', 'vessel', 'tank', 'pumpsz', 'arc', 'aircomp'], build: function () {
+G.WTS_helpContent.factories.push({ group: 'process', routes: ['vessel', 'tank', 'pumpsz', 'arc', 'aircomp'], build: function () {
 function I(l, id, d, t) { var o = { label: l, id: id }, m; if (d) { o.def = d; m = /\{\{[^|]+\|(\w+)/.exec(d); if (m) o.cat = m[1]; } if (t) o.text = t; return o; }
 function O(l, t) { return { label: l, text: t }; }
 function V(n, cs) { return [{ id: 'view', view: 'both', alt: n + ' page with the default inputs', caption: 'The page as it opens', callouts: cs.map(function (s, i) { return { sel: s, n: i + 1 }; }) }]; }
@@ -12807,71 +12665,9 @@ function S(r, src, kw) { return { route: r, reviewed: 'v3.3.2', reviewedSrc: src
 function A(a, b) { var o = {}, k; for (k in a) o[k] = a[k]; for (k in b) o[k] = b[k]; return o; }
 function P(fn, set, x) { return A({ kind: 'page', calc: fn, set: set || {} }, x); }
 function F(t) { return { t: 'Select **' + t + '** in **Separation & Process**.', shot: 'view' }; }
-function H(t) { return { t: 'Select **Separators** in **Separation & Process**, then **' + t + '**.', shot: 'view' }; }
-function C(set) { return { set: set, calc: 'calcSepHandling' }; }
-var NU = 'Not used in the calculation.', CALC = 'Select **Calculate**. Read ', DC = 'Degrees Celsius.', DEF = 'The default inputs';
-var J12 = { std: 'API Spec 12J', note: 'oil and gas separators' }, P610 = { std: 'API 610 / ISO 13709', note: 'centrifugal pumps, minimum flow' };
+var NU = 'Not used in the calculation.', CALC = 'Select **Calculate**. Read ', DEF = 'The default inputs';
+var P610 = { std: 'API 610 / ISO 13709', note: 'centrifugal pumps, minimum flow' };
 var g = {};
-
-g.seprate = A(S('seprate', '3164a67f', ['Souders-Brown', 'gas capacity']), {
-purpose: 'Rates a separator: Souders-Brown gas capacity and liquid retention against a target, with one PASS or FAIL.',
-what: ['One engine with [[sephand]]: K by orientation, foaming and mist pad; gas above the liquid (horizontal) or the full bore (vertical); water from the [[glossary#bsw|BS&W]]; target 3, 5 or 10 minutes by foaming. Z: [[gaspvt]], or typed.'],
-when: ['Before a test, at the expected gas and oil rates.', 'When the rates rise or the fluid foams.'],
-steps: [H('Separator Rating'), 'Enter **Separator Details** ① and **Fluid Data**.', 'Set the **Foaming Tendency**: it sets K and the target.', CALC + 'PASS or FAIL, then any red row.'],
-inputs: [I('Orientation', 'sr_orient'), I('Separator ID', 'sr_id', '{{36|lengthSmall}}'), I('Seam-to-Seam Length', 'sr_len', '{{10|length}}'), I('Normal Liquid Level', 'sr_nll', '50 %', '% of the ID height.'), I('Mist Eliminator', 'sr_mist'),
-I('Operating Pressure', 'sr_p', '{{500|pressureG}}'), I('Temperature', 'sr_t', '{{100|temperature}}'), I('Oil Rate', 'sr_qo', '{{3000|liquidRate}}'),
-I('Gas Rate', 'sr_qg', '{{5|gasRate}}'), I('Oil API Gravity', 'sr_api'), I('Gas SG', 'sr_gsg'), I('Z-factor', 'sr_z'), I('BS&W', 'sr_bsw'), I('Foaming Tendency', 'sr_foam')],
-outputs: [O('Actual Gas Velocity', 'EXCEEDS LIMIT: larger ID or less gas.'), O('Retention Time', 'Short: a longer vessel or less liquid.')],
-example: { title: 'Defaults, then a longer vessel', setup: ['{{36|lengthSmall}} × {{10|length}}, {{500|pressureG}}, {{3000|liquidRate}}, {{5|gasRate}}; then {{15|length}}.'],
-result: ['Gas OK, but retention short of 3 minutes: FAIL.', 'At {{15|length}}: 3.11 minutes, PASS.'],
-check: P('calcSepRate', { sr_len: '15' }, { expectText: ['Separator Rating — PASS', '3.11 min'] }) },
-tips: ['Low pressure tends to fail the gas check; high liquid rates fail retention.'], pitfalls: ['For the outlets, use [[sephand]].', 'A low pressure at a high site: set the [[start#units|site atmospheric pressure]]; the gas moves faster than at sea level.'],
-refs: [J12], related: ['sep', 'sephand', 'gascalc'],
-shots: V('Separator Rating', ['#sr_orient']) });
-
-g.sephand = A(S('sephand', '9b527e61', ['outlet velocity', 'Cv', 'slug', 'PCV']), {
-purpose: 'Screens a separator and its outlets: gas capacity, retention, slug volume, outlet velocities and valve Cv.',
-what: ['K is ×1.5 with a mesh pad; retention is split between oil and water by the [[glossary#bsw|BS&W]]. Each outlet valve, line and bore is checked against your limit and the API RP 14E erosional velocity.',
-'Temperature is in degrees Celsius and the limits in m/s on both unit settings.'],
-when: ['Before rig-up: check the vessel, valve and line sizes.', 'After a FAIL on [[seprate]].'],
-steps: [H('Separator Handling'), 'Fill **Configuration** ①, **Operating Conditions** and **Fluids**.', 'Enter the outlet sizes; 0 = no orifice fitting or turbine.',
-'Check **Velocity & Cv Limits**, then select **Calculate**.', { t: 'Read the verdict ② and each ✗ and ⚠ line; apply the Recommendation lines.', shot: 'res' }],
-inputs: [I('Service', 'sh_service'), I('Orientation', 'sh_orient'), I('Internals Type', 'sh_internals', 0, NU), I('Mist Eliminator', 'sh_mist'),
-I('Separator ID', 'sh_id', '{{42|lengthSmall}}'), I('Seam-to-Seam Length', 'sh_len', '{{12.5|length}}'), I('Normal Liquid Level', 'sh_nll'), I('High-High Level', 'sh_hhll'),
-I('Oil Section', 'sh_oilfrac'), I('Operating Pressure', 'sh_p', '{{500|pressureG}}'), I('Downstream Pressure', 'sh_pd', '{{100|pressureG}}', 'After the PCV.'),
-I('Temperature', 'sh_t', '40', DC), I('Z-factor', 'sh_zmode'), I('Z', 'sh_zman', 0, 'Manual override only.'), I('Liquid Rate Basis', 'sh_qbasis'),
-I('Liquid Rate', 'sh_qo', '{{3000|liquidRate}}'), I('Gas Rate', 'sh_qg', '{{5|gasRate}}'), I('Gas SG', 'sh_gsg'), I('Oil API', 'sh_api'), I('BS&W', 'sh_bsw'),
-I('Foaming Tendency', 'sh_foam'), I('Emulsion Tendency', 'sh_emul'), I('PCV size', 'sh_gpcv', '{{2|lengthSmall}}'), I('Line size', 'sh_gline', '{{3|lengthSmall}}'),
-I('Gas line/PCV limit', 'sh_vlimg', '20 m/s'), I('Liquid line/LCV limit', 'sh_vliml', '3 m/s'), I('Turbine bore warn', 'sh_vlimt', '6 m/s'), I('Orifice fitting limit', 'sh_vlimd', '20 m/s'),
-I('LCV ΔP design', 'sh_dplcv', '{{25|pressure}}'), I('Target valve travel', 'sh_travel')],
-notDocumented: [{ pattern: '^sh_[gow](qty|pcv|lcv|line|turb|dan)$', why: 'other outlet sizes, alike' }],
-outputs: [O('Verdict', 'PASS, PASS WITH WARNINGS or FAIL.'), O('Outlet Velocity Checks', 'Each outlet against both limits.'), O('Required Cv', 'Pick a valve with at least this Cv.'), O('Sensitivity', 'At ±20 % rates.')],
-verdicts: [{ mark: '✗', match: 'exceeds Souders-Brown', text: 'Gas too fast: larger ID, mesh pad or less gas.' }, { mark: '✗', match: 'retention', text: 'Retention short: longer vessel or less liquid.' },
-{ mark: '✗', match: ' > limit ', text: 'Outlet too fast: upsize it or add a line.' }, { mark: '⚠', match: 'erosional', text: 'Above erosional: upsize the line or split the flow.' },
-{ mark: '⚠', match: 'turbine warn', text: 'Use a larger meter bore.' }, { mark: '⚠', match: '4-phase service', text: 'Screened as 3-phase: check solids separately.' }, { mark: '⚠', match: 'slug capacity is zero', text: 'Raise the HHLL above the NLL.' }],
-verdictCases: [C({}), C({ sh_qg: '60' }), C({ sh_qg: '5', sh_qo: '6000', sh_bsw: '60', sh_service: '4', sh_hhll: '50', sh_vlimt: '2' }), C({ sh_service: '2' }), C({ sh_vlimg: '60', sh_gpcv: '4' })],
-example: { title: 'Fixing the defaults', setup: ['{{500|pressureG}} to {{100|pressureG}}, {{3000|liquidRate}}, {{5|gasRate}}; then PCV and Line size {{6|lengthSmall}}, length {{17|length}}.'],
-result: ['Defaults: FAIL: oil retention, gas PCV and line.', 'Then: PASS.'],
-check: P('calcSepHandling', { sh_service: '3', sh_qo: '3000', sh_bsw: '20', sh_hhll: '80', sh_vlimt: '6', sh_vlimg: '20', sh_gpcv: '6', sh_gline: '6', sh_len: '17' }, { expectText: ['Verdict — PASS'], absentText: ['PASS WITH WARNINGS'] }) },
-tips: ['A PASS that fails at +20 % has little margin.'], pitfalls: ['A screening check: confirm the design with the supplier.', 'Vessel and downstream side follow the [[start#units|site atmospheric pressure]].'],
-refs: [J12, { std: 'API RP 14E', note: 'erosional velocity' }], related: ['seprate', 'sep', 'turbmeter'],
-shots: V('Separator Handling', ['#sh_service']).concat([{ id: 'res', view: 'desktop', target: '#sh_res > .rbox:first-child', setup: [{ click: '#pgBody .btn-primary' }],
-alt: 'Verdict box for the default inputs', caption: 'The verdict', callouts: [{ sel: '#sh_res .rbox-title', n: 2 }] }]) });
-
-g.heater = A(S('heater', 'aed0a3e0', ['line heater', 'water bath', 'diesel']), {
-purpose: 'Estimates the heat duty, fired duty and diesel use of a water bath (indirect) heater.',
-what: ['Fired duty is the duty divided by the efficiency; diesel is 138,000 Btu per US gallon.'],
-when: ['Before a test: size the heater.', 'To estimate the diesel for the test.'],
-steps: [F('Indirect Heater'), 'Enter the **Liquid Rate** ①, oil plus water, and its **Water Cut**.', 'Enter the **Inlet Temperature** and **Outlet Temperature** ②.', CALC + 'the fired duty, diesel and category.'],
-inputs: [I('Liquid Rate', 'ih_q', '{{5000|liquidRate}}'), I('API Gravity', 'ih_api'), I('Inlet Temperature', 'ih_ti', '20', DC), I('Outlet Temperature', 'ih_to', '65', DC),
-I('Water Cut', 'ih_wc'), I('Heater Efficiency', 'ih_eff'), I('Burners', 'ih_burn', 0, 'Dual adds a Per Burner row (half each).'),
-I('Gas Rate', 'ih_qg'), I('Gas SG', 'ih_gsg'), I('Coil Pressure', 'ih_p'), I('Downstream Pressure', 'ih_pdn', 0, 'Blank: no J-T target.')],
-outputs: [O('Fired Duty', 'Duty divided by the efficiency.'), O('Diesel Consumption', 'Per hour.'), O('Category', 'By fired duty.')],
-example: { title: DEF, setup: ['{{5000|liquidRate}}, 30 % water, 20 to 65 degrees Celsius.'], result: ['Fired 4.376 MMBtu/hr, diesel 31.71 gal/hr: Large.'],
-check: P('calcHeater', 0, { expectText: ['4.376 MMBtu/hr', '31.71 gal/hr', 'Large'] }) },
-pitfalls: ['The temperatures stay in degrees Celsius with Field units chosen.'],
-refs: [{ std: 'API Spec 12K', note: 'indirect heaters' }], related: ['hydrate', 'lineheat', 'fluid'],
-shots: V('Indirect Heater', ['#ih_q', '#ih_ti']) });
 
 g.vessel = A(S('vessel', '81e94b34', ['wall thickness', 'shell', 'head']), {
 purpose: 'Finds the minimum wall thickness of a cylindrical shell and of a 2:1 elliptical head under internal pressure.',
@@ -13975,6 +13771,69 @@ shots: [{ id: 'view', view: 'both', alt: 'Choke Size Conversions: three fields a
 
 
 // ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-help-t-emissions ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// Help topics (docs/UI-PLAN.md 6.1, 6.3): SO2 / H2S Dispersion and Flare Emissions, one topic each. Rows: topicOf() in 49-calc-help.js.
+(function () {
+'use strict';
+var G = (typeof window !== 'undefined') ? window : globalThis;
+G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
+G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
+G.WTS_helpContent.factories.push({ group: 't-emissions', routes: ['dispersion', 'flareghg'], build: function () {
+var V = 'v6.6';
+function flow(n) { return { kind: 'flow', name: n }; }
+var FE = { fe_qg: 5, fe_hrs: 24, fe_ce: 98, fe_c1: 85, fe_c2: 6, fe_c3: 3, fe_ic4: 0.6, fe_nc4: 0.8, fe_ic5: 0.3, fe_nc5: 0.3, fe_c6: 0.2, fe_c7: 0.2, fe_co2: 2, fe_n2: 1.5, fe_h2s: 0.1, fe_c7n: 7, fe_qo: 0, fe_gwp: 'ar5' };
+return { guides: {
+
+dispersion: { route: 'dispersion', reviewed: V, reviewedSrc: '134ca1cb', units: 'dual', keywords: ['H2S', 'SO2', 'plume', 'IDLH', 'STEL', 'TWA', 'gas cloud', 'vent', 'wind'],
+purpose: 'Screening of SO2 and H2S at ground level downwind of a flare or a cold vent, against the exposure limits.',
+notDocumented: [{ pattern: '^ds_(useflare|useh2s|calc)$', why: 'old buttons, out of sight: Take from and the live page do their work' }],
+refs: [{ std: 'NIOSH Pocket Guide', note: 'IDLH and short-term limits' }, { std: 'ACGIH TLV', note: 'H2S over a shift' }], related: ['flareghg', 'h2sroe', 'flare'],
+topics: [{ id: 'dispersion', title: 'How far does the gas reach?', alias: ['page'],
+quick: ['Choose the **Source**: a burning flare, or a cold vent or leak.', 'Type what is released, or press **Take from ▾**: [[flareghg]] and [[h2sroe]] hand it over.', 'Type **Tip height above grade**, **Wind speed at 10 m** and the **Stability class**.',
+'Open **Limits, ppm** and compare them with the rule of your site.', 'Read the tiles: the highest ppm, where it is, and how far a limit is passed.', 'Change wind and class: the worst case is seldom the first one.'],
+inputs: ['Source~ds_src~~Flare~The heat of a flare lifts the gas. A cold vent or a leak has no lift, so the gas stays low.', 'SO2 released~ds_so2~~{{400|massRate}}~Burned H2S. Twice the release is twice the ppm. For a cold vent type 0.', 'H2S released, unburned~ds_h2s~~{{4|massRate}}~For a flare the part that did not burn. For a vent all H2S that comes out.',
+'Heat release, total~ds_heat~~{{200|powerLarge}}~Of the whole flame. A small flame is the bad case: {{20|powerLarge}} in place of {{200|powerLarge}} gives 20 times the ppm. Pale for a vent.', 'Radiated share of it~ds_frad~~55 %~Heat that does not lift the gas. 55 % is the usual screening value; more is on the safe side.', 'Tip height above grade~ds_hs~l~30~Flare tip or vent opening, above the ground of the people. For a leak its own height.',
+'Wind speed at 10 m~ds_u10~~{{20|windSpeed}}~From the site mast or the forecast. Light wind is worst for a cold vent, strong wind for a hot flare. Try both.', 'Stability class~ds_cls~~D, neutral~How the air mixes. A to C: sun. D: clouds or wind. E and F: a clear night with little wind.', 'Air temperature~ds_ta~t~68~Of the air. It moves the result little.',
+'H2S IDLH~ds_lhi~~100~ppm that is dangerous to life at once.', 'H2S STEL~ds_lhs~~10~ppm for a short stay; here the ceiling for 10 minutes.', 'H2S TWA~ds_lht~~1~ppm over a shift of 8 hours. Many sites use another figure: type yours.', 'SO2 IDLH~ds_lsi~~100~ppm that is dangerous to life at once.', 'SO2 STEL~ds_lss~~5~ppm for a short stay of 15 minutes.', 'SO2 TWA~ds_lst~~2~ppm over a shift.'],
+outputs: ['SO2 maximum, H2S maximum~Highest ppm at ground level on the line of the wind, and its distance.', 'SO2 limits, H2S limits~The highest limit that is passed, and how far. “not judged”: the model cannot say. It does not mean safe.', 'Plume height~Middle of the gas cloud after its rise.', 'IDLH, STEL, TWA~From where to where each limit is passed. “beyond”: further than the page works it out.', 'Concentration vs Distance~The curve against the limits. Numbers in the fold **Table by distance**.'],
+verdicts: ['⚠~Screening only~Always there. For a permit or a camp close by ask for a site study.', '✓~stays below the TWA~No limit is passed in this wind and class. Try the others too.', '✗~exceeds IDLH~Keep everybody out of this stretch. Cut the release or raise the tip.', '⚠~exceeds the~Close the stretch and measure in it. Work there only with breathing air or a gas watch.',
+'⚠~not assessed~The model cannot show that it is safe. Do not read it as clear: measure, or keep away.', '⚠~Calm wind~Below about {{4.5|windSpeed|1}} the gas does not follow a line. Put gas detectors on all sides.', '⚠~model floor~The wind is taken as the lowest the model knows.', '⚠~mixing height~The cloud would rise above an assumed lid in the air. The height is held there.',
+'⚠~normally~This wind does not go with this class. Choose the class again.', '⚠~The ground-level maximum lies~The highest value is far away, where the curves are only drawn on. Take it as a rough figure.'],
+method: ['A Gaussian plume with the spread curves of Briggs for open country. The ppm are those at ground level, straight downwind.', 'The plume rise of Briggs comes from the heat that is not radiated. The length of the flame is left out, on the safe side.'],
+limits: ['Flat, open land. No buildings, hills or lid of cold air.', 'Pure or cold H2S is heavier than air and can creep along the ground: the model does not know that.', 'Averages of 10 minutes to an hour. Short puffs can be stronger.'],
+example: { title: 'A small H2S vent in light wind', set: { ds_src: 'vent', ds_so2: 0, ds_h2s: 100, ds_hs: 10, ds_u10: 5, ds_cls: 'D', ds_ta: 68, ds_lhi: 100, ds_lhs: 10, ds_lht: 1 }, setup: ['Cold vent, H2S {{100|massRate}}, {{10|length}} high, wind {{5|windSpeed}}, class D.'],
+result: ['Highest 74.6 ppm at {{120|length}}. The STEL is passed from {{56|length}} to {{555|length}}, IDLH is not reached.', 'With twice the H2S it is 149.1 ppm, over the IDLH out to {{206|length}}.'], check: flow('page') },
+problems: ['A stronger wind made it worse~That is right for a hot flare: the wind presses the cloud down. {{20|windSpeed}} gives six times the ppm of {{5|windSpeed}}.', 'The tile says “not judged”~Read the line over the results: calm wind, the lid, or a maximum too far away.', 'Take from Flare Emissions is grey~Open [[flareghg]] once, so that it has a result.', 'Nothing is released~One of the two rates has to be above 0.'] }],
+shots: [{ id: 'view', view: 'both', alt: 'Dispersion: release and weather at the left, tiles and curve at the right', caption: 'The page as it opens', callouts: [{ sel: '#ds_src', n: 1 }, { sel: '#ds_u10', n: 2 }] }, { id: 'weather', view: 'desktop', alt: 'Release, weather and limits', caption: 'Release and weather', target: '#ds_root .wts-in' },
+{ id: 'res', view: 'desktop', alt: 'Highest values and the distances of the limits', caption: 'Distances of the limits', target: '#ds_res .rbox:nth-child(3)' }] },
+
+flareghg: { route: 'flareghg', reviewed: V, reviewedSrc: '6ebda338', units: 'dual', keywords: ['GHG', 'CO2e', 'emissions', 'methane', 'SO2', 'GWP', 'flaring report'],
+purpose: 'CO2, methane, N2O and SO2 of a flaring job, together as CO2e, with the oil that went to the burner.',
+notDocumented: [{ pattern: '^fe_(ic4|nc4|ic5|nc5|c6)$', why: 'rows of the analysis like C2 and C3' }],
+refs: [{ std: '40 CFR Part 98 Subpart W', note: 'flare method' }, { std: 'IPCC AR5', note: 'warming factors' }], related: ['dispersion', 'flare', 'gaspvt'],
+topics: [{ id: 'flareghg', title: 'Emissions of a flaring job', alias: ['page'],
+quick: ['Type **Gas to flare** and **Duration**: the average rate over the hours the flare was lit.', 'Type the gas analysis in mol %. The total stands beside the heading; it has to be 100.', 'Leave **Combustion efficiency** at 98 % unless your permit names another one.', 'Oil went to the burner? Type **Liquid to burner** and its gravity.',
+'Read **Total CO2e**. Open **Basis** and check that the GWP is the one your report asks for.', '**Send to ▾** gives SO2, unburned H2S and heat to [[dispersion]].'],
+inputs: ['Gas to flare~fe_qg~~{{5|gasRate}}~Metered gas less what went elsewhere. From [[oilgas]] or the test sheet: **Take from ▾**.', 'Duration~fe_hrs~~24~Hours with gas to the flare. 0.5 is half an hour.', 'Combustion efficiency~fe_ce~~98 %~Share of the gas that burns, 50 to 100 %. 95 in place of 98 gives 17 % more CO2e, because methane weighs heavily.',
+'C1~fe_c1~~85~Methane, mol % of the analysis. The fields after it are ethane, propane and so on.', 'C2~fe_c2~~6~Ethane.', 'C3~fe_c3~~3~Propane. Heavier parts make more CO2 for the same volume.', 'C7+~fe_c7~~0.2~All parts from heptane on, together.', 'CO2~fe_co2~~2~It goes through the flame unchanged and counts in full.', 'N2~fe_n2~~1.5~Counts for the volume only.', 'H2S~fe_h2s~~0.1~It burns to SO2. 1 % is 10,000 ppm.', 'C7+ C no.~fe_c7n~~7~Average number of carbon atoms in C7+, 7 to 30. From the analysis; it matters only in rich gas.',
+'Liquid to burner~fe_qo~~{{0|liquidRate}}~Oil or condensate that was burned, not the oil in the tank.', 'Liquid gravity~fe_api~a~40~Pale without liquid.', 'Carbon, by mass~fe_wc~~85 %~85 % suits most crude oil. Pale without liquid.',
+'GWP basis~fe_gwp~~IPCC AR5~Weight of methane and N2O against CO2. Take the one of your report: AR4, AR5 and AR6 differ by 2 %.', 'All carbon to CO2~fe_ox1~~off~Some methods ask for oxidation factor 1. Then no methane and no H2S are left over, and the efficiency does not count.', 'Base temperature~fe_tb~t~60~Of the standard volume in **Gas to flare**.', 'Base pressure~fe_pbase~~{{14.696|pressureBase|3}}~Of the same standard volume.'],
+outputs: ['Total CO2e~CO2 of gas and liquid, with methane and N2O by their weight. In metric tonnes, in both unit systems.', 'CO2 from gas~Mostly from the burned gas, with the CO2 that was in it.', 'CH4 (methane slip)~Methane that did not burn.', 'SO2, Unburned H2S~For the air permit and for [[dispersion]].', 'CO2e per day~For the daily report.', 'Intensity~For comparing jobs: CO2e of the gas over its volume.', 'Heat released~By the gross heating value.', 'Tier-1 reference CO2~A rough standard figure to compare with. Do not report both.'],
+verdicts: ['✓~Combustion efficiency~The efficiency is applied. The rest is methane and H2S that did not burn.', '✓~Oxidation factor 1~All carbon counts as CO2. Use it only when your method asks for it.', '⚠~normalised~The analysis does not add up to 100 %. The page scales it; look for the typing error first.', '⚠~Heating value~The gas is poor and may not burn with this efficiency. Add assist gas, or type a lower efficiency.'],
+method: ['The gas becomes moles at your base conditions. Each part gives its carbon as CO2, times the efficiency.', 'Methane slip is the rest of the methane. N2O follows the heat with a fixed factor.', 'Liquid: mass × carbon share × 44 ÷ 12.'],
+limits: ['No soot, no unburned heavier gas in the total, no engines or generators.', 'The rules of your permit go first. The page helps you to fill them in.'],
+example: { title: 'One day at the values the page opens with', set: FE, setup: ['{{5|gasRate}} for 24 hours, 98 %, 0.1 % H2S.'], result: ['CO2 307.36 t, methane 1.63 t, SO2 0.3752 t: 353.15 t CO2e.', '{{1000|liquidRate}} of oil to the burner adds 399.98 t.'], check: flow('page') },
+problems: ['The total beside the heading is yellow~The analysis is not 100 %. A blank field counts as 0. Check each line against the sheet.', 'Is it a rate or a volume?~A rate. You have a volume only? Divide it by the hours and multiply by 24.', 'H2S is given in ppm~Divide by 10,000: 500 ppm is 0.05 %.', 'The result differs from last year\'s sheet~Compare the efficiency, the GWP and the base conditions in the fold **Basis**.'] }],
+shots: [{ id: 'view', view: 'both', alt: 'Flare Emissions: rate, analysis and burner at the left, emissions at the right', caption: 'The page as it opens', callouts: [{ sel: '#fe_qg', n: 1 }, { sel: '#fe_c1', n: 2 }] }, { id: 'res', view: 'desktop', alt: 'Emissions of 24 hours', caption: 'Emissions', target: '#fe_res .rbox:nth-child(2)' }] }
+} };
+} });
+})();
+
+// ─── END 48-calc-help-t-emissions ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 48-calc-help-t-esd ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // Help topics (docs/UI-PLAN.md 6.1, 6.3): ESD Hi-Pilot, ESD Lo-Pilot and Liquid Line / RO, one topic each. Rows: topicOf() in 49-calc-help.js.
@@ -14091,6 +13950,140 @@ shots: [{ id: 'view', view: 'both', alt: 'Liquid Line / RO: verdict for the tank
 })();
 
 // ─── END 48-calc-help-t-esd ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-help-t-flare ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// Help topics (docs/UI-PLAN.md 6.1, 6.3): Flare Simulation (two tabs and the picture), PRV / Relief Sizing (four tabs), Flame Arrestor. Rows: topicOf() in 49-calc-help.js.
+(function () {
+'use strict';
+var G = (typeof window !== 'undefined') ? window : globalThis;
+G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
+G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
+G.WTS_helpContent.factories.push({ group: 't-flare', routes: ['flare', 'prv', 'flamearr'], build: function () {
+var V = 'v6.6';
+function flow(n) { return { kind: 'flow', name: n }; }
+function set(d, o) { return Object.assign({}, d, o); }
+// lengths in m, speeds in m/s, °C: as the page stores them
+var FL = { fl_flow: 10, fl_nhv: 1000, fl_mw: 20, fl_eff: 98, fl_H: 30, fl_D: 0.5, fl_W: 5, fl_Wd: 0, fl_Ta: 25, fl_F: 0.2, fl_tau: 1, fl_eta: 0, fl_ambN: 60 };
+var PG = { pg_ps: 250, pg_op: '10', pg_pb: 30, pg_t: 300, pg_mw: 28.97, pg_k: 1.4, pg_z: 1, pg_w: 50000, pg_vtype: 'conv', pg_rd: 'no' };
+var PS = { ps_ps: 500, ps_op: '10', ps_pb: 50, ps_type: 'sat', ps_t: 500, ps_w: 10000, ps_vtype: 'conv', ps_rd: 'no' };
+var PL = { pl_ps: 300, pl_op: '10', pl_pb: 30, pl_q: 200, pl_sg: 0.85, pl_mu: 1, pl_vtype: 'conv', pl_cert: 'yes', pl_rd: 'no' };
+var PI = { pi_ps: 250, pi_id: 3.068, pi_len: 15, pi_f: 0.018, pi_el: 2, pi_gv: 1, pi_rd: 'no', pi_w: 50000, pi_rho: 1.2 };
+var KC = 'A disk before the valve takes some capacity: 5 % with a certified pair, 10 % without.';
+return { guides: {
+
+flare: { route: 'flare', reviewed: V, reviewedSrc: '24d51a0c', units: 'dual', keywords: ['radiation', 'exclusion zone', 'noise', 'burner', 'flame length', 'dBA', 'heat', 'stack'],
+purpose: 'How far heat and noise of a flare reach: the distances for people at grade, and a picture of the zones.',
+notDocumented: [{ id: 'fl_bgdel', why: 'the button Remove Image' }], refs: [{ std: 'API Standard 521', note: 'flame and radiation' }], related: ['flareghg', 'dispersion', 'prv'],
+topics: [
+{ id: 'rad', title: 'Radiation: where people may stand', alias: ['flare'],
+quick: ['Type **Gas Flow Rate**: the highest rate that can go to the flare, not the average.', 'Type **Net heating value** and **Molecular weight** of the gas analysis, or press **Take from ▾**.', 'Type **Height** and **Diameter** of the tip, then the strongest wind you work in.',
+'Read **500 Btu at grade**: inside this distance nobody stays without protection.', 'The table has the other levels. **3D**, **Side** and **Plan** draw them.'],
+inputs: ['Gas Flow Rate~fl_flow~~{{10|gasRate}}~All gas to this flare. Four times the gas sends every level twice as far from the flame.', 'Net heating value~fl_nhv~~{{1000|heatingValue}}~The lower heating value of the analysis. The heat goes in step with it.',
+'Molecular weight~fl_mw~~20~Of the flared gas. It counts for the noise, not for the heat.', 'Combustion efficiency~fl_eff~~98 %~Share of the gas that burns. 98 % is usual for a steady flame.',
+'Height~fl_H~~{{98.4|length|1}}~Tip above the ground on which people stand. A burner near the ground: the height of its head. 0 is a tip at grade, where the heat reaches farthest.', 'Diameter~fl_D~~{{19.7|lengthSmall|1}}~Inside of the tip. A narrow tip gives a fast flame that stands upright, and much more noise.',
+'Exit vel.~fl_V~~{{56.7|velocity|1}}~Worked out from the gas rate and the tip. It cannot be typed.', 'Speed~fl_W~~{{11.2|windSpeed|1}}~Wind leans the flame over and carries the heat downwind. 0 is calm.',
+'From~fl_Wd~~0~Where the wind comes from, in degrees: 0 north, 90 east, 180 south, 270 west. It turns the picture, not the distances.', 'Air~fl_Ta~~{{77|temperature}}~Air temperature. It moves the exit velocity a little.',
+'Fraction radiated F~fl_F~~0.2~Share of the heat that leaves as radiation. Rich gas and smoky flames have more. 0.3 in place of 0.2 sends each level 22 % further.', 'Transmissivity~fl_tau~~1.0~Share of it that the air lets through. 1 is the safe choice.',
+'Level~fl_cl~~{{5000|radiation|2}}~A level of your own. Press **+ Add**: it stands in the table and the picture at once.', 'Label~fl_clbl~~Emergency short~Its name in the table, the picture and the report.'],
+outputs: ['Heat release~Heat of the whole flame.', 'Flame~Its length, and its lean from the vertical.', '500 Btu at grade~Distance downwind of the stack. In Metric the tile says 1.58 kW/m². “Not reached”: this level never comes down to the ground.', '85 dBA out to, Exit Mach~Explained in [[flare#noise|Noise]].',
+'At grade, from stack~For people on flat ground.', 'From flame centre~The same in all directions around the middle of the flame. Use it for a platform, a crane or a tank top.', '3,000, 2,000, 1,500, 500~In a hurry only; up to 30 s; 2 to 3 min; staying with normal work clothes. In Btu/hr/ft².'],
+verdicts: [], method: ['A point source after API 521: distance = √(τ × F × heat ÷ (4π × level)), from the middle of the flame.', 'Flame length follows the heat by the curve of API 521. The lean follows from wind over exit velocity.', 'At grade the height of the flame is taken off.'],
+limits: ['One steady flame on flat ground. No sunshine, no walls or water screens, no burning liquid that rains down.', 'A first figure for planning. The flare study of the site goes first.'],
+example: { title: 'A clean-up at full rate on a low stack', set: set(FL, { fl_flow: 25, fl_H: 12 }), setup: ['**Gas Flow Rate** {{25|gasRate}}, **Height** {{39.4|length|1}}, all else as the page opens.'],
+result: ['Heat {{1021|powerLarge|0}}, flame {{120|length}} long with a lean of 7°.', '500 Btu/hr/ft² reaches {{157|length}} from the stack, 1,500 reaches {{39|length}}. With {{98.4|length|1}} of stack the 500 falls to {{93|length}}.'], check: flow('rad') },
+problems: ['Everything is “not reached”. Is the pad safe?~From the heat at grade yes, for this rate and wind. Try the highest rate and the strongest wind, then judge high places with the last column.', 'The picture has no rings on the ground~No level comes down to grade. The names on the domes say so.', 'An oil burner in place of gas~A spray flame radiates more: raise **Fraction radiated F** to 0.3 or above, and ask the burner supplier.'] },
+{ id: 'noise', title: 'Noise: who needs ear protection',
+quick: ['Open **Noise**.', 'Check **Gas Flow Rate**, **Diameter** and **Molecular weight**: they set the speed at the tip.', 'Steam at the tip? Type 5 to 10 under **Adjustment**. An enclosed flare: −15 to −25.', 'Read **85 dBA out to**: inside it everybody wears ear protection.', 'Press **Plan** and point at a place to read its dBA. A click pins it.'],
+inputs: ['Gas Flow Rate~fl_flow~~{{10|gasRate}}~Twice the gas is 9 dB more: it burns more and leaves faster.', 'Molecular weight~fl_mw~~20~Sound is slower in a heavy gas, so the tip is louder: 28 in place of 20 gives 1.5 dB more.', 'Diameter~fl_D~~{{19.7|lengthSmall|1}}~The strongest input here. {{11.8|lengthSmall|1}} sends 85 dBA from {{330|length}} to {{838|length}}.',
+'Adjustment~fl_eta~~0 dB~Added to the sound power. +8 for steam sends 85 dBA to {{767|length}}.', 'Background~fl_ambN~~60 dBA~Noise of the site without the flare. The last line of the table says where the flare falls to it: {{3413|length}} here.'],
+outputs: ['85 dBA out to~Action level for a working day.', 'Exit Mach~Speed at the tip over the speed of sound of the gas. Above about 0.5 the flame may lift off: ask the flare supplier.', 'From the flare~Distance for each level, from 115 dBA to 65 dBA, then to your background noise.', 'dBA~Level at four fixed distances.', 'Sound power~Of the source. Compare it with the data sheet of the flare.'],
+verdicts: [], method: ['Sound power = heat × a small share that grows with the square of the Mach number.', 'It spreads as a half sphere over the ground. The air takes 5 dB more for each {{3281|length}}.'],
+limits: ['No wind, walls, hills or other machines in it.', 'A reading beside the running flare is worth more than this figure.'],
+example: { title: 'A narrower tip', set: set(FL, { fl_D: 0.3 }), setup: ['**Diameter** {{11.8|lengthSmall|1}} in place of {{19.7|lengthSmall|1}}.'], result: ['Exit Mach 0.12 in place of 0.043, 85 dBA out to {{838|length}}.', 'At {{328|length}} it is 93.9 dBA in place of 85. The heat stays the same.'], check: flow('noise') },
+problems: ['The camp hears the flare at night~Look at 65 and 75 dBA in the table. A wider tip or a lower rate brings most.', 'The measured level is higher~Pumps, the choke and the separator valves add to it. This page knows the flare only.'] },
+{ id: 'drawing', title: 'The picture and the site drawing',
+quick: ['**3D**, **Side** and **Plan** change the picture on both tabs.', 'Drag to turn or to move. After a press in the picture the wheel zooms; the buttons **+**, **−** and **⟲** do the same.', 'Press **Site drawing…**, then **Choose a picture…** for a plan or photo of the site.', 'Type its real width and height, then move it until the stack stands at 0, 0.', 'Press **Close**. The picture stays under **Side** and **Plan**.'],
+inputs: ['Image Width~fl_bgW~~{{393.7|length|0}}~Real width of the whole picture on the ground. Take it from a distance you know.', 'Image Height~fl_bgH~~{{328.1|length|0}}~Real height of the whole picture. Keep the proportions, else the circles do not fit the plan.',
+'Offset X~fl_bgOX~~{{-32.8|length|1}}~Left edge of the picture, east of the stack. Negative is west.', 'Offset Y~fl_bgOY~~{{-164|length|0}}~Lower edge of the picture, north of the stack. In **Side** it is the height above ground.', 'Opacity~fl_bgOp~~45 %~More shows the site better, less shows the zones better.'],
+outputs: ['Circles~In **Side** the distance from the flame centre; a dot on the ground line marks where a level comes down. In **Plan** and **3D** a ring lies where the level is met on the ground. Its number is the distance from the stack. Dashed: a level of your own.', 'Compass~N is up in **Plan**. The arrow shows where the wind goes.', 'Pins~On the noise plan a click marks a place with its dBA. A double click clears all pins.'], verdicts: [],
+method: ['The picture has the units of the header. **⟲** brings the whole flame and every zone into view again.', '**More ▾** copies the distances, writes them as a CSV file, or resets the view.'],
+limits: ['The site picture is not stored with the project. Choose it again after a restart or another well, before you make the report.'],
+example: { title: 'Turn the picture with the wind', set: set(FL, { fl_Wd: 270 }), setup: ['**From** 270: the wind comes from the west.'], result: ['In **Plan** the flame lies to the east of the stack.', 'The distances stay: 500 Btu/hr/ft² reaches {{114|length}} from the flame centre.'], check: flow('drawing') },
+problems: ['The page scrolls and the picture does not zoom~Press once in the picture, then turn the wheel.', 'The zones cover the site plan~Lower levels are larger. Zoom out, or raise **Opacity**.'] }],
+shots: [{ id: 'view', view: 'both', alt: 'Flare Simulation: inputs, the 3D picture and the table of distances', caption: 'The page as it opens', callouts: [{ sel: '#fl_flow', n: 1 }, { sel: '#fl_stage', n: 2 }] },
+{ id: 'res', view: 'desktop', alt: 'Distances of the radiation levels', caption: 'Radiation distances', target: '#fl_rad_s' }] },
+
+prv: { route: 'prv', reviewed: V, reviewedSrc: 'ab9ad4a0', units: 'dual', keywords: ['PSV', 'relief', 'orifice', 'chatter', 'back pressure', 'fire case', 'bellows', 'inlet loss'],
+purpose: 'Orifice of a relief valve for gas, steam or liquid, and the pressure loss of the pipe in front of it.',
+refs: [{ std: 'API 520 Part I', note: 'sizing' }, { std: 'API 526', note: 'orifice letters' }], related: ['sephand', 'flare', 'vessel', 'liquidline'],
+topics: [
+{ id: 'gas', title: 'Gas or vapour', alias: ['prv'],
+quick: ['Open **Gas / vapour**. Type **Set Pressure** from the tag of the valve.', 'Choose the **Overpressure**: 10 % for one valve, 21 % for fire.', 'Type **Relieving temperature**, **Molecular Weight**, k and Z of the gas.', 'Type **Mass flow to relieve**: the worst case, such as a failed choke or a shut outlet.',
+'Read the large letter: the smallest standard orifice that is enough. Its line in the table is marked.', 'Check the pipe to the valve on **Inlet line**.'],
+inputs: ['Set Pressure~pg_ps~p~250~Pressure at which the valve opens, not higher than the design pressure of the vessel.', 'Overpressure~pg_op~~10 %~Rise above the set pressure while it blows. 16 %: several valves together.',
+'Back Pressure~pg_pb~p~30~At the outlet of the valve while it blows, with the flare line running. Not the pressure of a quiet line.', 'Relieving temperature~pg_t~t~300~Of the gas at the valve while it blows. {{300|temperature}} in place of {{100|temperature}} needs 16 % more area.',
+'Molecular Weight~pg_mw~~28.97~The field opens with air. Type that of your gas: 20 in place of 28.97 needs 20 % more area.', 'Heat ratio k~pg_k~~1.4~Cp over Cv: air 1.4, natural gas about 1.27. A lower value needs a little more area.', 'Z-factor~pg_z~~1.0~1 is the safe choice below about {{1000|pressureG}}: a smaller Z needs less area. Value from [[gaspvt]].',
+'Mass flow to relieve~pg_w~~{{50000|massRate}}~All gas that can reach the vessel in the worst case. {{1|gasRate}} of gas with a weight of 20 is {{2196|massRate}}.', 'Valve Type~pg_vtype~~Conventional~Balanced bellows and pilot valves stand a high back pressure. Above 30 % of the set pressure the page lowers the capacity of a bellows valve.', 'Rupture disk upstream~pg_rd~~No~' + KC],
+outputs: ['Large letter~The orifice after API 526, with its area and the area you need.', 'Flow Regime~Critical: the back pressure does not hold the gas. Subcritical, in yellow: it does, and more area is needed.', 'Relieving Pressure~Set pressure and overpressure, as absolute pressure.', 'Kb, Kc~Loss by back pressure and by the rupture disk.', 'Required Area A~Before it is rounded up to a letter.'],
+verdicts: ['✗~Required area exceeds largest standard T orifice~No single standard valve is large enough. Use several valves or a special size, and check the load.', '⚠~Back pressure is~Above the overpressure a conventional valve does not open fully: take a bellows or a pilot valve. Bellows above 50 % of the set pressure: ask the maker for the factor.'], method: ['The gas equations of API 520 Part I for critical and subcritical flow, with a discharge coefficient of 0.975.', 'Gauge pressures get the [[start#units|site atmospheric pressure]].'],
+limits: ['Kb comes from a straight line, and 0.95 for a certified disk is a placeholder. Use the figures of the valve maker.', 'No two-phase flow. No figure for the relief load itself.'],
+example: { title: 'The gas case the page opens with', set: PG, setup: ['Air at {{300|temperature}}, **Set Pressure** {{250|pressureG}}, {{50000|massRate}}.'], result: ['L: “2.853 in²”, required “2.546 in²”. The flow is critical.', 'With {{60000|massRate}} it needs “3.056 in²”, so the letter is M.'], check: flow('gas') },
+problems: ['Which load do I take?~The largest single failure: choke stuck open, outlet shut, fire. Not two at once.', 'The back pressure is refused~It is as high as the relieving pressure, so nothing flows. Check the flare line on [[flowline]].'] },
+{ id: 'steam', title: 'Steam',
+quick: ['Open **Steam**.', 'Type **Set Pressure**, **Overpressure** and **Back Pressure**.', 'Choose the **Steam Type**. Superheated? Type its temperature too.', 'Type **Mass flow to relieve**: all steam the boiler can make.', 'Read the large letter.'],
+inputs: ['Set Pressure~ps_ps~p~500~From the tag of the valve.', 'Overpressure~ps_op~~10 %~21 % only for fire.', 'Back Pressure~ps_pb~p~50~Up to the critical flow pressure it changes nothing for a conventional or pilot valve. Above it the page refuses: size that case on **Gas / vapour** with a weight of 18.02 and k 1.135, superheated 1.3.', 'Steam Type~ps_type~~Saturated~Saturated steam is as hot as its pressure asks. Behind a superheater choose Superheated.',
+'Superheat temperature~ps_t~t~500~Pale with saturated steam. {{700|temperature}} needs 16 % more area than saturated.', 'Mass flow to relieve~ps_w~~{{10000|massRate}}~Full output of the steam generator.', 'Valve Type~ps_vtype~~Conventional~As for gas.', 'Rupture disk upstream~ps_rd~~No~' + KC],
+outputs: ['Large letter~Orifice, its area and the area you need.', 'Critical Flow Pressure~The highest back pressure the steam equation holds for: 58 % of the relieving pressure, superheated 55 %.', 'KSH~Correction for superheat, 1 for saturated steam.', 'KN~Correction above {{1500|pressureA}}.'],
+verdicts: ['✗~Required area exceeds largest standard T orifice~As for gas.', '⚠~Back pressure is~As for gas.', '⚠~Outside the table of KSH~Ask the maker for the factor.', '⚠~this is not superheated steam~The temperature is below the boiling point at the relieving pressure. Check it, or choose Saturated.'],
+method: ['The steam equation of API 520 Part I, with the superheat table read between its lines.'], limits: ['Dry steam only. Wet steam and hot water need another method.'],
+example: { title: 'The steam case the page opens with', set: PS, setup: ['Saturated steam, **Set Pressure** {{500|pressureG}}, {{10000|massRate}}.'], result: ['G: required “0.353 in²”.', '{{15000|massRate}} needs “0.529 in²”: H.'], check: flow('steam') },
+problems: ['The superheat temperature cannot be used~Choose Superheated under **Steam Type** first.'] },
+{ id: 'liquid', title: 'Liquid',
+quick: ['Open **Liquid**.', 'Type **Set Pressure**, **Overpressure** and **Back Pressure**.', 'Type **Flow rate**, **Specific gravity** and the viscosity when it flows.', 'Look at the data plate: is the valve certified for liquid? Choose it under **ASME certified**.', 'Read the large letter.'],
+inputs: ['Set Pressure~pl_ps~p~300~From the tag of the valve.', 'Overpressure~pl_op~~10 %~25 % for older valves without certificate.', 'Back Pressure~pl_pb~p~30~At the outlet while it blows. It counts fully with liquid: {{100|pressureG}} needs 14 % more area.',
+'Flow rate~pl_q~~{{200|liquidRateSmall}}~All the pump or the well can push in with the outlet shut.', 'Specific gravity~pl_sg~s~0.85~Water = 1, at flowing temperature.', 'Viscosity, flowing~pl_mu~u~1.0~Up to {{50|viscosity}} it changes little. {{500|viscosity}} needs 8 % more area.', 'Valve Type~pl_vtype~~Conventional~A bellows valve loses capacity above 15 % back pressure.',
+'ASME certified~pl_cert~~Yes~No is the old type: at 10 % overpressure it gives only 60 % and needs much more area.', 'Rupture disk upstream~pl_rd~~No~' + KC],
+outputs: ['Large letter~Orifice, its area and the area you need.', 'Equation Used~For a certified or an uncertified valve.', 'Kv~Correction for viscosity, found step by step.'],
+verdicts: ['✗~Required area exceeds largest standard T orifice~As for gas.', '⚠~Back pressure is~As for gas.'], method: ['The liquid equations of API 520 Part I. Without certificate the pressure basis is 1.25 × set pressure, with the factor Kp.'], limits: ['Oil that gives off gas in the valve needs a two-phase method: this one is too small for it.'],
+example: { title: 'The liquid case the page opens with', set: PL, setup: ['**Set Pressure** {{300|pressureG}}, {{200|liquidRateSmall}} of oil.'], result: ['G: required “0.43 in²”.', 'The same valve without certificate needs “0.7 in²”: H.'], check: flow('liquid') },
+problems: ['The back pressure is refused~It has to be below the relieving pressure. Type both as gauge pressures.', 'Is a thermal relief valve this large?~No, it passes very little. Take its rate from [[liquidline]].'] },
+{ id: 'inlet', title: 'Inlet line',
+quick: ['Open **Inlet line**.', 'Type the pipe between vessel and valve: **Pipe ID**, **Pipe Length**, **90° elbows** and **Gate valves**.', 'Type the **Gas flow rate** the chosen valve passes when it is wide open.', 'Type the density at relieving pressure.', 'The loss has to stay below 3 % of the set pressure.'],
+inputs: ['Set Pressure~pi_ps~p~250~The same as for the valve. It sets the limit.', 'Pipe ID~pi_id~L~3.068~Inside diameter. The strongest input: {{4.026|lengthSmall|3}} in place of {{3.068|lengthSmall|3}} cuts the loss to a third.', 'Pipe Length~pi_len~l~15~From the vessel to the valve flange.', 'Friction factor f~pi_f~~0.018~After Darcy, for clean steel. A chart after Fanning shows a quarter of it.',
+'90° elbows~pi_el~~2~Standard elbows. Long ones lose half as much.', 'Gate valves~pi_gv~~1~Full bore and locked open.', 'Rupture disk in the line~pi_rd~~No~Adds almost as much as three elbows.', 'Gas flow rate~pi_w~~{{50000|massRate}}~The rated flow of the valve, not your load: it opens fully.', 'Gas density at inlet~pi_rho~~{{1.2|density|1}}~At relieving pressure and temperature, not at standard conditions. Half the density doubles the loss.'],
+outputs: ['Large figure~Loss in % of the set pressure.', 'K Total~Sum of pipe, entrance and fittings.', 'Loss factors K~Table for fittings that have no field: add their loss by hand.'],
+verdicts: ['✓~PASS~The loss is within 3 %.', '✗~FAIL~The valve can chatter and break. Take a wider or shorter pipe, fewer elbows, or a pilot valve that senses at the vessel.'],
+method: ['Loss = K × density × speed² ÷ 2. K = f × length ÷ diameter + entrance + fittings.'], limits: ['Gas of one density: good for the small losses that are allowed.', 'The outlet line is not judged here.'],
+example: { title: 'A pipe that is too narrow', set: PI, setup: ['{{15|length}} of 3-inch pipe, 2 elbows, 1 gate valve, {{50000|massRate}}.'], result: ['Loss {{18.3|pressure|1}} or 7.32 %: ✗.', 'With 4-inch pipe, **Pipe ID** {{4.026|lengthSmall|3}}, it is 2.25 %: ✓.'], check: flow('inlet') },
+problems: ['It fails and the pipe cannot be changed~Take a valve that is not larger than needed, or a pilot valve with remote sensing.', 'Where do I find the density?~Take [[gaspvt]] at relieving pressure and temperature.'] }],
+shots: [{ id: 'view', view: 'both', alt: 'Relief valve sizing for gas: the letter large over its results', caption: 'The page as it opens', callouts: [{ sel: '#pg_ps', n: 1 }, { sel: '#pg_w', n: 2 }] },
+{ id: 'load', view: 'desktop', alt: 'Fields of the gas case', caption: 'The gas case', target: '#prv_body [data-wts-pane=gas] .wts-in' },
+{ id: 'res', view: 'desktop', alt: 'Results with the orifice letter', caption: 'The orifice', target: '#pg_res .rbox' },
+{ id: 'inlet', view: 'desktop', alt: 'Inlet line over the limit of 3 %', caption: 'Inlet line', target: '#pi_res .rbox', setup: [{ click: '#wts_t_prv_inlet' }] }] },
+
+flamearr: { route: 'flamearr', reviewed: V, reviewedSrc: 'e3613185', units: 'dual', keywords: ['arrestor', 'flashback', 'vent', 'crimped ribbon', 'detonation'],
+purpose: 'The smallest flame arrestor that passes your vent gas within the pressure drop you allow.',
+refs: [{ std: 'ISO 16852', note: 'test and flow curve' }], related: ['tank', 'flare', 'prv'],
+topics: [{ id: 'flamearr', title: 'Choose the size', alias: ['page'],
+quick: ['Type **Gas flow**: the highest vent rate, also while the tank fills.', 'Type **Molecular weight**, **Operating pressure** and **Temperature** of the vent gas.', 'Choose **Place** and **Element** from the data sheet of the arrestor.', 'Type **Pressure drop allowed**: what the tank can stand less what the line takes.', 'Read the size. In the table every size with OK is enough.'],
+inputs: ['Gas flow~fa_q~q~500~At standard conditions. Twice the flow gives four times the pressure drop.', 'Molecular weight~fa_mw~~18~Of the vent gas. Tank vapours are heavier: 29 in place of 18 takes the example from NPS 3 to NPS 4.', 'Operating pressure~fa_p~p~0~At the arrestor. 0 for an open vent.', 'Temperature~fa_t~t~86~Of the gas in the arrestor.',
+'Place~fa_type~~End-of-Line~At the open end of the vent, or in the pipe. End of line adds the loss at the exit.', 'Element~fa_elem~~Crimped ribbon~What stops the flame. Sintered metal has nine times the loss of a ribbon.', 'Pressure drop allowed~fa_dp~P~1~An atmospheric tank stands far less than {{1|pressure}}: look at its design pressure.', 'Own loss factor K~fa_k~~~From the flow curve of the maker. A value here counts in place of the element.'],
+outputs: ['Recommended~The smallest size within the limit.', 'ACFM~Gas volume per minute at the arrestor.', 'Element K used~Loss factor in the calculation, and where it comes from.', 'Table~Speed and pressure drop of NPS 2 to NPS 12.'],
+verdicts: ['✗~No size up to~Put two in parallel, allow more pressure drop, or choose an element with a lower loss.'],
+method: ['Pressure drop = K × density × speed² ÷ 2, with the speed in the pipe of that size.', 'The K of each element is a figure for a clean one. The fold under the results says how it was found.'],
+limits: ['The flow curve of the maker goes first. ISO 16852 asks for it.', 'A dirty or wet element takes much more. Leave room and clean it.', 'Not a choice between deflagration and detonation type: that follows from the pipe run.'],
+example: { title: 'The vent the page opens with', set: { fa_q: 500, fa_mw: 18, fa_p: 0, fa_t: 30, fa_type: 'eol', fa_elem: 'crimped', fa_dp: 1, fa_k: '' }, setup: ['{{500|gasRateSmall}} at the open end, {{1|pressure}} allowed.'], result: ['NPS 3 with {{0.751|pressure|2}}. NPS 2 would take {{3.645|pressure|2}}.', 'If only {{0.1|pressure|1}} is allowed it takes NPS 6.'], check: flow('page') },
+problems: ['The speeds are above {{500|velocity|0}}~The size is far too small. Only the lines with OK have a meaning.', 'Own K is chosen and no result comes~Type the number under **Own loss factor K**.'] }],
+shots: [{ id: 'view', view: 'both', alt: 'Flame arrestor: gas and arrestor at the left, sizes at the right', caption: 'The page as it opens', callouts: [{ sel: '#fa_q', n: 1 }, { sel: '#fa_dp', n: 2 }] },
+{ id: 'res', view: 'desktop', alt: 'Recommended size and the table of sizes', caption: 'The size', target: '#fa_res .rbox' }] }
+} };
+} });
+})();
+
+// ─── END 48-calc-help-t-flare ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -15862,18 +15855,18 @@ G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-process', routes: ['sep', 'units'], build: function () {
 return { guides: {
-sep: { route: 'sep', reviewed: 'v6.3', reviewedSrc: 'a8436816', units: 'dual', keywords: ['retention', 'residence time', 'foam', 'level'],
+sep: { route: 'sep', reviewed: 'v6.6', reviewedSrc: 'ff18edcf', units: 'dual', keywords: ['retention', 'residence time', 'foam', 'level'],
 purpose: 'How long the liquid stays in the separator at this rate and level, and whether that is enough.',
-topics: [{ id: 'page', title: 'Retention time',
-quick: ['Type the **Separator Capacity**: the whole inside volume of the vessel.', 'Type the **Fluid Level** and choose under **Level Basis** what your gauge reads.', 'Type the **Flow Rate**: oil and water together.', 'Press **Calculate** and compare the time with the **Guidelines** beside it.'],
-inputs: ['Separator Capacity~sp_cap~v~17.4~Inside volume of the empty vessel, from its data plate or drawing. Not the working volume.', 'Fluid Level~sp_lvl~~50 %~As the gauge or the level controller reads it.',
-'Level Basis~sp_basis~~% of vessel volume~A gauge on a horizontal vessel reads height: choose % of ID height. A level of 25 % of the height holds only 19.6 % of the volume.', 'Flow Rate~sp_q~Q~6600~All liquid through the vessel at the highest rate you expect. Twice the rate halves the time.'],
+topics: [{ id: 'sep', title: 'Retention time', alias: ['page'],
+quick: ['Type the **Separator capacity**: the whole inside volume of the vessel.', 'Type the **Fluid level** and choose under **The level is a** what your gauge reads.', 'Type the **Flow rate**: oil and water together.', 'Compare the **Retention Time** with the **Guidelines** beside it. It follows every entry.'],
+inputs: ['Separator capacity~sp_cap~v~17.4~Inside volume of the empty vessel, from its data plate or drawing. Not the working volume.', 'Fluid level~sp_lvl~~50 %~As the gauge or the level controller reads it.',
+'The level is a~sp_basis~~% of the volume~A gauge on a horizontal vessel reads height: choose the height. 25 % of the height holds only 19.6 % of the volume. The time falls from 0.95 to 0.74 min.', 'Flow rate~sp_q~Q~6600~All liquid through the vessel at the highest rate you expect. Twice the rate halves the time.'],
 outputs: ['Fluid Volume in Sep.~The liquid that is held at this level.', 'Retention Time~In minutes and seconds, and in minutes.', 'Status~ADEQUATE from 3 minutes, LOW from 1 to 3, CRITICALLY LOW below 1.'],
-method: ['Liquid held ÷ liquid rate. For % of ID height the share of the volume is that of a horizontal cylinder with flat ends.'],
-limits: ['The status knows only the 3 minute rule. Water in the oil needs 3 to 5 minutes, three phases 5 to 10, foaming oil 10 to 20: see the Guidelines.', 'A vessel with a weir or an oil bucket holds less oil than its level says.'],
-example: { title: 'The values the page opens with', set: { sp_cap: 17.4, sp_lvl: 50, sp_basis: 'vol', sp_q: 6600 }, calc: 'calcSepRetention', setup: ['{{17.4|volume}} at 50 %, {{6600|liquidRate}}.'], result: ['{{8.7|volume|1}} held, 1.9 minutes: LOW — May be insufficient.'],
-check: { kind: 'page', calc: 'calcSepRetention', set: {}, expectIds: { sp_res: 8.7 }, expectText: ['1.9 minutes', 'LOW — May be insufficient'] } },
-problems: ['The time is too short~Raise the level, cut the rate or put a second vessel in line. More level leaves less room for gas: check it on [[seprate]].', 'Foam in the vessel~Go by the last line of the Guidelines and think of a defoamer.'] }],
+method: ['Liquid held ÷ liquid rate. For a height the share of the volume is that of a horizontal cylinder with flat ends.'],
+limits: ['The status knows only the 3 minute rule. Water in the oil needs 3 to 5 minutes, three phases 5 to 10, foaming oil 10 to 20: see the Guidelines.', 'A vessel with a weir or an oil bucket holds less oil than its level says.', 'No foam and no internals are taken off. [[seprate]] and [[sephand]] do that.'],
+example: { title: 'The values the page opens with', set: { sp_cap: 17.4, sp_lvl: 50, sp_basis: 'vol', sp_q: 6600 }, setup: ['{{17.4|volume}} at 50 %, {{6600|liquidRate}}.'], result: ['{{8.7|volume|1}} held, 1.9 minutes: LOW — May be insufficient.', 'At half the rate it is 3.8 minutes: ADEQUATE.'],
+check: { kind: 'flow', name: 'page' } },
+problems: ['The time is too short~Raise the level, cut the rate or put a second vessel in line. More level leaves less room for gas: check it on [[seprate]].', 'Foam in the vessel~Go by the last line of the Guidelines and think of a defoamer.', 'I only know the size of the vessel~Then take [[seprate]]: it works from diameter and length.'] }],
 refs: [{ std: 'API Spec 12J', note: 'oil and gas separators' }], related: ['seprate', 'sephand', 'sepqc'],
 shots: [{ id: 'view', view: 'both', alt: 'Separator Retention page', caption: 'The page as it opens', callouts: [{ sel: '#sp_cap', n: 1 }, { sel: '#sp_lvl', n: 2 }, { sel: '#sp_basis', n: 3 }, { sel: '#sp_q', n: 4 }] }] },
 
@@ -16198,6 +16191,132 @@ sw('rec', '[data-wsb-ext="shop"]', 'Assembly record with serial numbers and meas
 })();
 
 // ─── END 48-calc-help-t-schematic ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-help-t-separation ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// Help topics (docs/UI-PLAN.md 6.1, 6.3): Separator Handling (three tabs and the driving values), Separator Rating, Indirect Heater. Rows: topicOf() in 49-calc-help.js.
+(function () {
+'use strict';
+var G = (typeof window !== 'undefined') ? window : globalThis;
+G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
+G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
+G.WTS_helpContent.factories.push({ group: 't-separation', routes: ['sephand', 'seprate', 'heater'], build: function () {
+var V = 'v6.6', J12 = { std: 'API Spec 12J', note: 'oil and gas separators' };
+function flow(n) { return { kind: 'flow', name: n }; }
+function set(d, o) { return Object.assign({}, d, o); }
+var SH = { sh_service: '3', sh_orient: 'H', sh_mist: 'yes', sh_id: 42, sh_len: 12.5, sh_nll: 50, sh_hhll: 80, sh_oilfrac: 60, sh_foam: 'low', sh_emul: 'low', sh_zmode: 'auto', sh_qbasis: 'bopd', sh_gsg: 0.75, sh_api: 35, sh_qg: 5, sh_qo: 3000, sh_bsw: 20, sh_p: 500, sh_pd: 100, sh_t: 40, sh_gqty: '1', sh_gpcv: 2, sh_gline: 3, sh_gdan: 4, sh_oqty: '1', sh_olcv: 2, sh_oline: 3, sh_oturb: 1.5, sh_wqty: '1', sh_wlcv: 2, sh_wline: 2, sh_wturb: 1, sh_dplcv: 25, sh_travel: 50, sh_vlimg: 20, sh_vliml: 3, sh_vlimt: 6, sh_vlimd: 20 };
+var SR = { sr_orient: 'H', sr_id: 36, sr_len: 10, sr_nll: 50, sr_mist: 'no', sr_p: 500, sr_t: 100, sr_qg: 5, sr_qo: 3000, sr_bsw: 5, sr_gsg: 0.75, sr_api: 35, sr_foam: 'low', sr_z: '' };
+var IH = { ih_q: 5000, ih_wc: 30, ih_api: 30, ih_ti: 20, ih_to: 65, ih_qg: 0, ih_gsg: 0.65, ih_p: 1000, ih_pdn: '', ih_eff: 80, ih_burn: '1' };
+return { guides: {
+
+sephand: { route: 'sephand', reviewed: V, reviewedSrc: '52ccb2e1', units: 'dual', keywords: ['outlet velocity', 'Cv', 'slug', 'PCV', 'LCV', 'retention', 'gas capacity', 'erosional'],
+purpose: 'Checks a separator with its valves, lines and meters for your rates: gas capacity, retention, slug volume, velocities and valve Cv.',
+boldExempt: ['Enter', 'Esc'], refs: [J12, { std: 'API RP 14E', note: 'erosional velocity' }], related: ['seprate', 'sep', 'pipesz', 'turbmeter'],
+topics: [
+{ id: 'vessel', title: 'The vessel: gas, retention, slug', alias: ['sephand'],
+quick: ['Type rates, pressures and [[glossary#bsw|BS&W]] on top. **Enter** sets each one. Or press **Take from ▾**.', 'Open **Vessel**. Type **Separator ID** and **Length, seam to seam** from the data plate.', 'Set the levels, the **Foaming** and the **Emulsion**. In doubt take Medium.',
+'Read **Verdict**. Under each ✗ stands the change that cures it.', 'Open **Outlets and valves**: the valves, lines and meters are judged there.', 'Look at **± 20 %** before you trust a narrow PASS.'],
+inputs: ['Service~sh_service~~3-Phase~What leaves the vessel. 3-Phase: oil and water have their own outlets. 2-Phase: all liquid leaves together. 4-Phase is worked out as 3-phase.',
+'Orientation~sh_orient~~Horizontal~A vertical vessel gives the gas its full bore, but a lower speed: {{1.4|velocity|1}} in place of {{2.3|velocity|1}} here.',
+'Separator ID~sh_id~L~42~Inside diameter, not the outside. {{48|lengthSmall}} in place of {{42|lengthSmall}} gives 31 % more retention.',
+'Length, seam to seam~sh_len~l~12.5~Between the weld seams, without the heads. Retention grows in step with it.',
+'Internals~sh_internals~~Weir~For the record and the report. No result follows it.',
+'Mist eliminator~sh_mist~~Yes~A clean mesh pad lets the gas go 1.5 times as fast. Take No when the pad is missing, torn or plugged.',
+'Normal level~sh_nll~~50 %~Share of the inside height that the level controller holds. More level gives more retention and less room for gas and slugs.',
+'High-high~sh_hhll~~80 %~Height of the high-high level shut-down. It moves the slug volume only.',
+'Oil section~sh_oilfrac~~60 %~Share of the length in front of the weir. More of it helps the oil and takes time from the water. Pale with 2-Phase.',
+'Liquid rate is~sh_qbasis~~Oil only~Oil only: the page adds the water from the BS&W. Total liquid: your rate holds both. The wrong choice at 20 % water is an error of 25 %.',
+'Gas SG~sh_gsg~s~0.75~Air = 1, from the gas analysis or a gravitometer. A heavier gas has to go slower.',
+'Oil API~sh_api~a~35~Of the stock-tank oil. A lighter oil lets the gas carry over a little earlier.',
+'Foaming~sh_foam~~Low~Shake a sample: does the foam stay? Medium asks for 5 min and High for 10 min of oil retention. The gas also has to go slower.',
+'Emulsion~sh_emul~~Low~Does the water part from the oil in the sample bottle? The worse of foaming and emulsion sets the retention targets.',
+'Z-factor~sh_zmode~~Auto~Auto works Z out from gravity, pressure and temperature. Leave it so for normal gas.',
+'Z~sh_zman~~0.90~Counts only with Manual override. Take it from a laboratory report at separator conditions.'],
+outputs: ['Verdict~FAIL with any ✗, vessel and outlets together. PASS with a number of ⚠ means: read them first.', 'Gas velocity~Actual, then allowed. Above the limit the gas carries liquid to the meter and the flare.', 'Oil retention~Time the oil has, then its target: 3, 5 or 10 min.', 'Water retention~The same for the water: 5, 10 or 20 min. “no flow”: there is no water.',
+'Slug volume~Room between the normal and the high-high level. **Time at current liquid rate** says how fast it fills with shut outlets.', 'Governing constraint~The check with the least reserve. Above 1 it fails.', 'Effective length factor~Share of the liquid volume that counts after internals, foam and emulsion.', 'Two provisional checks~A velocity for the length of the vessel and the settling of droplets. They never change the verdict.'],
+verdicts: ['✗~exceeds Souders-Brown~The gas takes liquid along. Lower the gas rate, fit a mesh pad or take a wider vessel.', '✗~retention~The liquid leaves too early. More level, a longer vessel or less rate. Too long for one vessel? Put a second one in line.', '⚠~4-phase service~Sand or a fourth phase is not judged here. Ask the supplier for the split.', '⚠~slug capacity is zero~Raise **High-high** above **Normal level**.'],
+method: ['Allowed gas velocity = K × √((liquid − gas density) ÷ gas density), after Souders and Brown. The table with K stands on **± 20 %**.', 'Retention = liquid at the normal level ÷ liquid rate. 15 % go off for internals, then 15, 25 or 35 % for foam or emulsion.', 'Gauge pressures follow the [[start#units|site atmospheric pressure]].'],
+limits: ['A screening. The supplier confirms the vessel, above all with foam, sand or slugs.', 'Levels count for cylinders with flat ends.'],
+example: { title: 'The vessel the page opens with, and its cure', set: SH, setup: ['The opening values: {{42|lengthSmall}} by {{12.5|length}}, {{3000|liquidRate}} oil with 20 % water.'],
+result: ['FAIL, 3 ✗. Oil retention 2.22 of 3 min, water 5.94 of 5 min, gas {{0.34|velocity|2}} of {{2.3|velocity|1}}.', 'With **Length, seam to seam** {{17|length}} the oil has 3.03 min. The two ✗ left are on **Outlets and valves**.'], check: flow('vessel') },
+problems: ['The page advises a level of 60 % and it still fails~The advice ends at 60 %, because the gas needs room. The example then has 2.79 min: add length too.', 'The numbers differ from Separator Rating~[[seprate]] takes all liquid together. Here oil and water each have their own time.', 'The oil starts to foam during the test~Set **Foaming** to Medium: the example falls to 1.96 of 5 min. Inject a defoamer before you cut the rate ([[cheminj]]).'] },
+{ id: 'outlets', title: 'Outlets, valves and meters',
+quick: ['Open **Outlets and valves**.', 'Type the bore of valve, line and meter for each outlet. 0 under **Orifice** or **Turbine**: not fitted.', 'Two equal lines side by side? Choose 2 under **Lines**.', 'Read **Outlet velocities**. Under a red line stands the size that cures it.', 'Choose the valve trims with **Required Cv**.'],
+inputs: ['Lines~sh_gqty~~1~Gas outlet: equal lines side by side. Two lines share the flow half and half.', 'PCV~sh_gpcv~L~2~Bore of the gas control valve, not the size of its flanges.', 'Line~sh_gline~L~3~Inside diameter behind the PCV. The gas has expanded there, so this line is often the first to fail.', 'Orifice~sh_gdan~L~4~Inside diameter of the orifice fitting, not the bore of the plate. It stands at separator pressure.',
+'Lines~sh_oqty~~1~Oil outlet: the same choice.', 'LCV~sh_olcv~L~2~Level control valve of the oil. With 2-Phase it takes all liquid.', 'Line~sh_oline~L~3~Oil line, inside diameter.', 'Turbine~sh_oturb~L~1.5~Bore of the oil meter. Too small and it runs too fast: wrong readings and worn bearings.',
+'Lines~sh_wqty~~1~Water outlet. Its four fields are pale with 2-Phase.', 'LCV~sh_wlcv~L~2~Level control valve of the water.', 'Line~sh_wline~L~2~Water line, inside diameter.', 'Turbine~sh_wturb~L~1~Bore of the water meter.',
+'LCV ΔP design~sh_dplcv~P~25~Pressure drop you give the liquid valves. {{50|pressure}} in place of {{25|pressure}} needs 29 % less Cv.', 'Target valve travel~sh_travel~~50 %~Opening at which the valve should work. 50 % leaves room both ways.',
+'Gas line/PCV limit~sh_vlimg~~{{65.6|velocity|1}}~Your limit against noise and vibration. A company standard goes first.', 'Liquid line/LCV limit~sh_vliml~~{{9.84|velocity|1}}~Usual is {{3.3|velocity|1}} to {{16.4|velocity|1}}. Lower it for sand.', 'Turbine bore warn~sh_vlimt~~{{19.7|velocity|1}}~Above it a turbine is no longer linear. The data sheet of the meter goes first.', 'Orifice fitting limit~sh_vlimd~~{{65.6|velocity|1}}~For the gas at separator pressure.'],
+outputs: ['Velocity~Speed in the bore, with your limit beside it.', 'API RP 14E~Erosional velocity for clean service all day long. A dash: not used for turbine meters.', 'Required Cv~Take a valve whose published Cv is at least this. The figure in brackets is the Cv at work.', 'choked~Beside the drop of the PCV: less pressure behind the valve brings no more gas through it.'],
+verdicts: ['✗~over your limit~Fit the size named under the line, or a second line beside it.', '⚠~over API RP 14E~Your limit allows it, the standard does not. Take the next size for more than a few days.'],
+method: ['The gas valve and the gas line are judged at the pressure behind the PCV, where the gas is fastest. The orifice fitting is judged at separator pressure.', 'Erosional velocity = 100 ÷ √density, in field units. Cv after the usual valve equations, divided by the travel.'],
+limits: ['No sand. For sand see the erosional velocity on [[pipesz]].', 'The Cv is that of a linear trim. The valve maker confirms the size.', 'Speeds only: for the pressure drop to the flare use [[flowline]].'],
+example: { title: 'A larger gas valve and line', set: set(SH, { sh_gpcv: 5, sh_gline: 5 }), setup: ['The opening values, then **PCV** and **Line** of the gas {{5|lengthSmall}}.'],
+result: ['With {{2|lengthSmall}} the valve runs at {{361.6|velocity|0}}, the limit is {{65.6|velocity|1}}. The page asks for {{4.69|lengthSmall|2}}.', 'With {{5|lengthSmall}} it is {{57.9|velocity|1}}: all 9 outlets within limits.'], check: flow('outlets') },
+problems: ['There is no valve that large on the job~Choose 2 under **Lines** with {{4|lengthSmall}} each: {{45.2|velocity|1}}. Or hold more pressure behind it: {{200|pressureG}} nearly halves the speed.', 'The oil valve turned red after a choke change~More liquid came. Type the new rate on top; {{4000|liquidRate}} already breaks the {{2|lengthSmall}} valve and the {{1.5|lengthSmall}} meter.', 'A field is pale~The open case does not use it. Its tooltip says why.'] },
+{ id: 'sens', title: 'Rates 20 % up and down',
+quick: ['Open **± 20 %**.', 'Look at **Both +20%**: a well often gives more than the plan.', 'FAIL there? Go back to **Vessel** and add length, level or width until it passes.', 'Then type the higher rate on top and read **Outlets and valves** again.'],
+inputs: [], outputs: ['Case~Your rates, and five cases with 20 % more or less gas and liquid.', 'Vessel~PASS when gas velocity and both retention times are good. The outlets are not in this table.', 'Souders-Brown K~The speed factor by foaming and orientation, without mesh pad.', 'Retention target~Minutes for oil and water by foaming and emulsion.'],
+verdicts: [], method: ['The same calculation runs six times. Only the rates change.'], limits: ['Temperature, pressure and water cut stay as typed. Try those by hand.'],
+example: { title: 'A vessel with too little margin', set: set(SH, { sh_len: 17 }), setup: ['The opening values, but **Length, seam to seam** {{17|length}}.'], result: ['As entered the oil has 3.03 min: PASS.', 'With 20 % more liquid it has 2.52 min: FAIL. From {{20.5|length}} on all six cases pass.'], check: flow('sens') },
+problems: ['Do I need 20 %?~On a new well more. Type the highest rate you expect on top and look again.'] },
+{ id: 'strip', title: 'Rates and conditions',
+quick: ['Press a value: its number is marked. Type the new one and press **Enter**.', 'The six tiles under it change at once. Press a tile to open its tab.', '**Take from ▾** copies rates and pressures of another page. It shows now and new first.', 'Press a unit to read the page in the other system. You can also type a unit behind a number.'],
+inputs: ['Gas~sh_qg~~{{5|gasRate}}~The highest rate through this vessel. The gas velocity goes in step with it.', 'Oil~sh_qo~Q~3000~Oil or all liquid: **Liquid rate is** on the tab **Vessel** says which. Twice the rate halves the retention.',
+'BS&W~sh_bsw~~20 %~Water and sediment in all liquid, from the shake-out. With 40 % in place of 20 % the water has 2.22 min in place of 5.94.', 'Sep P~sh_p~p~500~Gauge pressure of the vessel. At {{250|pressureG}} the gas goes twice as fast.',
+'After PCV~sh_pd~p~100~Pressure in the gas line behind the valve. It has to be below **Sep P** and sets the speed in the gas outlet.', 'Sep T~sh_t~t~104~Of the vessel, not of the wellhead. Warmer gas is a little faster.'],
+outputs: ['Tiles~A red tile names what fails. It opens the tab with the reason.'], verdicts: [], method: ['Every finished entry works out both the vessel and the outlets.'], limits: ['A value outside its range is refused with a sentence that names the range. The old value stays.'],
+example: { title: 'Seven times the gas', set: set(SH, { sh_qg: 35 }), setup: ['The opening values, but **Gas** {{35|gasRate}}.'], result: ['Gas velocity {{2.38|velocity|2}} of {{2.3|velocity|2}}: ✗. The vessel would have to be {{42.7|lengthSmall|1}} wide.', 'At {{30|gasRate}} the vessel holds the gas; the outlets do not.'], check: flow('strip') },
+problems: ['The page asks for a lower pressure behind the PCV~**After PCV** is not below **Sep P**. Type both as gauge pressures.', 'A source under Take from is grey~Nothing was worked out there yet. The line says what is missing.'] }],
+shots: [{ id: 'view', view: 'both', alt: 'Separator Handling: rates on top, six tiles, the vessel at the left, results at the right', caption: 'The page as it opens', callouts: [{ sel: '#sh_qg', n: 1 }, { sel: '#sh_id', n: 2 }] },
+{ id: 'res', view: 'desktop', target: '#sh_out_s', setup: [{ click: '#wts_t_sephand_outlets' }], alt: 'Outlet velocities with two red lines and the size that cures each', caption: 'Outlets and valves' }] },
+
+seprate: { route: 'seprate', reviewed: V, reviewedSrc: 'ffaedae1', units: 'dual', keywords: ['Souders-Brown', 'gas capacity', 'retention', 'rating', 'mesh pad'],
+purpose: 'PASS or FAIL for a separator at your rates: is the gas slow enough, and does the liquid stay long enough?',
+refs: [J12], related: ['sephand', 'sep', 'gaspvt'],
+topics: [{ id: 'seprate', title: 'Rate a separator', alias: ['page'],
+quick: ['Type **Separator ID**, **Length, seam to seam** and the **Normal level** of the vessel.', 'Type **Operating pressure**, **Temperature**, **Gas Rate**, **Oil Rate** and [[glossary#bsw|BS&W]], or press **Take from ▾**.', 'Choose the **Foaming**. In doubt take Medium.', 'Read the lines over the results: ✗ says what is short and what helps.', 'Passed? Then check its valves and lines on [[sephand]].'],
+inputs: ['Orientation~sr_orient~~Horizontal~In a vertical vessel the gas has the full bore, but it has to go slower.',
+'Separator ID~sr_id~L~36~Inside diameter from the data plate. {{42|lengthSmall}} in place of {{36|lengthSmall}} gives 36 % more retention.', 'Length, seam to seam~sr_len~l~10~Between the weld seams, without the heads. {{15|length}} makes the example pass.',
+'Normal level~sr_nll~~50 %~Share of the inside height. More level gives the liquid more time and the gas less room.', 'Mist eliminator~sr_mist~~No~A clean mesh pad allows 1.5 times the speed: {{2.26|velocity|2}} in place of {{1.51|velocity|2}}.',
+'Operating pressure~sr_p~p~500~Gauge pressure of the vessel. Low pressure makes the gas fast: {{100|pressureG}} gives {{2.22|velocity|2}} in place of {{0.46|velocity|2}}.', 'Temperature~sr_t~t~100~In the vessel, not at the wellhead.',
+'Gas Rate~sr_qg~~{{5|gasRate}}~The highest you expect. The vessel of the example takes {{15|gasRate}}; at {{17|gasRate}} it fails.', 'Oil Rate~sr_qo~Q~3000~Oil alone. The page adds the water from the BS&W.', 'BS&W~sr_bsw~~5 %~Water and sediment in all liquid, from the shake-out. 30 % in place of 5 % cuts the time from 2.07 to 1.52 min.',
+'Gas SG~sr_gsg~s~0.75~Air = 1, from the analysis. A heavier gas has to go slower.', 'Oil API gravity~sr_api~a~35~Of the stock-tank oil.', 'Foaming~sr_foam~~Low~Shake a sample. Medium asks for 5 min, High for 10 min, and both lower the allowed gas speed.',
+'Z-factor~sr_z~~~Leave it empty: the page works Z out. A typed Z stays in use for every later case, and the closed line turns yellow.'],
+outputs: ['Actual Gas Velocity~Has to stay below **Allowable Gas Velocity**.', 'Retention Time~Liquid held at the normal level over the liquid rate, with its target.', 'Governing constraint~The check with the least reserve. Above 1 the vessel fails.', 'Two provisional checks~Speed for the length of the vessel, and droplets. They never change PASS or FAIL.'],
+verdicts: ['✓~Retention~The liquid has enough time.', '✗~Retention~Take a longer or wider vessel, more level or less liquid.', '✓~Gas velocity~The gas is slow enough.', '✗~Gas velocity~Raise the pressure, fit a mesh pad, or lower the gas rate.', '✓~No liquid flow~Nothing has to be retained: only the gas is judged.',
+'⚠~Slenderness~The vessel is unusually long or short. Check that you typed inches and feet in the right fields.', '⚠~Z:~The gas is outside the range of the Z method. Type a laboratory value under **Z-factor**.'],
+method: ['Allowed speed = K × √((liquid − gas density) ÷ gas density), after Souders and Brown. K stands in the table beside the result.', 'Retention counts 85 % of the volume for internals, less 15, 25 or 35 % for foam.', 'The same calculation runs on [[sephand]].'],
+limits: ['Oil and water have one common time. For a water outlet use [[sephand]].', 'At a high site set the [[start#units|site atmospheric pressure]]: at low pressure it counts.', 'A screening. The supplier confirms the vessel.'],
+example: { title: 'Too short, then long enough', set: set(SR, { sr_len: 15 }), setup: ['The opening values: {{36|lengthSmall}} by {{10|length}}, {{500|pressureG}}, {{3000|liquidRate}}, {{5|gasRate}}. Then **Length, seam to seam** {{15|length}}.'],
+result: ['At {{10|length}} the liquid has 2.07 of 3 min: FAIL. The gas runs at {{0.46|velocity|2}}, allowed is {{1.51|velocity|2}}.', 'At {{15|length}} it has 3.11 min: PASS.'], check: flow('page') },
+problems: ['No longer vessel on the job~Cut the oil rate: {{2000|liquidRate}} gives 3.11 min. Or put two vessels side by side; each takes half.', 'It passes here and fails on Separator Handling~That page gives oil and water their own section and also judges the outlets. Go by the stricter one.', 'Verdict PASS with a thin margin~Type 20 % more rate. A new well seldom keeps to the plan.'] }],
+shots: [{ id: 'view', view: 'both', alt: 'Separator Rating: the reason of the FAIL over the results', caption: 'The page as it opens', callouts: [{ sel: '#sr_id', n: 1 }, { sel: '#sr_p', n: 2 }] }] },
+
+heater: { route: 'heater', reviewed: V, reviewedSrc: '71cf83f9', units: 'dual', keywords: ['line heater', 'water bath', 'diesel', 'fired duty', 'hydrate', 'burner'],
+purpose: 'Heat, fired duty and diesel of a water bath heater, and the outlet temperature that keeps a choke behind it free of hydrates.',
+refs: [{ std: 'API Spec 12K', note: 'indirect heaters' }], related: ['hydrate', 'lineheat', 'cheminj', 'wts'],
+topics: [{ id: 'heater', title: 'Size the heater', alias: ['page'],
+quick: ['Type **Liquid rate, oil + water** and the **Water cut** of the highest rate you expect.', 'Type **Inlet temperature** and **Outlet temperature**: what arrives and what you want.', 'Gas through the coil? Type **Gas Rate** and **Coil pressure** too.', 'A choke behind the heater? Type the **Pressure after the choke**: the page then says how hot the gas has to be.', 'Compare **Fired Duty** with the plate of the heater, and **Diesel Consumption** with your tank.'],
+inputs: ['Liquid rate, oil + water~ih_q~Q~5000~All liquid. The water cut is a share of this rate, it is not added to it.', 'Water cut~ih_wc~~30 %~Water takes twice the heat of oil: 60 % in place of 30 % needs 29 % more duty.', 'API Gravity~ih_api~a~30~Of the oil. It moves the result little.',
+'Inlet temperature~ih_ti~t~68~Of the stream at the heater. Behind a choke it is much colder than at the wellhead.', 'Outlet temperature~ih_to~t~149~What the separator or the line needs, not what the bath can give. {{122|temperature}} in place of {{149|temperature}} saves a third.',
+'Gas Rate~ih_qg~~{{0|gasRate}}~Gas in the same coil. {{5|gasRate}} adds 15 % to the duty here. 0: liquid only.', 'Gas SG~ih_gsg~~0.65~Air = 1, 0.55 to 1.5. It counts only with gas or a choke.', 'Coil pressure~ih_p~p~1000~Pressure in the coil, before the choke.', 'Pressure after the choke~ih_pdn~p~~Behind the choke downstream of the heater. Leave it empty when there is none.',
+'Efficiency~ih_eff~~80 %~Heat into the stream over heat of the fuel, from the data sheet. An old heater with soot has less: 70 % burns 14 % more.', 'Burners~ih_burn~~Single~Dual adds the share of each burner.'],
+outputs: ['Process Heat Duty~What the stream takes up.', 'Fired Duty~What the burners have to give. This number belongs beside the plate of the heater.', 'Diesel Consumption~Per hour at this duty. Times 24 for a day.', 'Category~Size class by fired duty.', 'Hydrate temperature after the choke~With a margin of {{10|tempDelta}}.', 'Minimum outlet temperature~Below it the gas can form hydrates behind the choke.', 'Minimum outlet with the liquid~The same with the heat of the liquid. Provisional: the verdict does not use it.'],
+verdicts: ['✓~keeps the gas out of hydrates~The outlet is hot enough for the choke behind it.', '✗~below the J-T target~Raise **Outlet temperature** to the value in the line, or inject inhibitor ([[cheminj]]).'],
+method: ['Heat = mass × specific heat × warming, for oil and water. The gas goes by its real enthalpy at coil pressure.', 'Fired duty = process duty ÷ efficiency. Diesel at 138,000 Btu per US gallon.', 'Behind the choke the gas cools at constant enthalpy. Its hydrate temperature follows Towler and Mokhatab.'],
+limits: ['Steady flow. A cold bath needs hours before it gives this duty.', 'No heat for evaporating oil or water, no losses of the line.', 'No H2S or CO2 in the hydrate temperature: for sour gas use [[cheminj]].'],
+example: { title: 'A gas well with a choke behind the heater', set: set(IH, { ih_to: 30, ih_qg: 5, ih_pdn: 100 }), setup: ['The opening values with **Gas Rate** {{5|gasRate}}, **Outlet temperature** {{86|temperature}} and **Pressure after the choke** {{100|pressureG}}.'],
+result: ['Fired duty 1.121 MMBtu/hr, but ✗: the outlet has to be {{94|temperature}}.', 'The opening values without gas need 4.376 MMBtu/hr and 31.71 gal/hr of diesel: Large.'], check: flow('page') },
+problems: ['The duty is above the plate~Take a lower **Outlet temperature**, split the stream, or run two heaters in line.', 'No hydrate lines although a pressure is typed~Without a **Gas Rate** there is no gas to cool. The note under the results says so.', 'The outlet has to be above the inlet~The page only heats. Check that the two temperatures are not swapped.'] }],
+shots: [{ id: 'view', view: 'both', alt: 'Indirect Heater: liquid, gas and heater at the left, results at the right', caption: 'The page as it opens', callouts: [{ sel: '#ih_q', n: 1 }, { sel: '#ih_ti', n: 2 }] }] }
+} };
+} });
+})();
+
+// ─── END 48-calc-help-t-separation ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -18675,6 +18794,437 @@ integrity: {
 })();
 
 // ─── END 48-calc-perfkit ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-pk-process ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════════════
+// WTS — Round-9 helper module (no page): WTS_processForms — the form of the pages Separation & Process and Flare & Relief (release 6.6, docs/UI-PLAN.md 5.5
+// and 5.6). The pages draw themselves in the host; the last line of their render function calls WTS_processForms.<route>(body), which hands the page to
+// WTS_pageKit.mount(). Nothing here calculates: what stands on the screen in another form than in the report comes from what the calculation left behind.
+//
+//   <route>(body)                      sephand, seprate, sep, flare, prv, flamearr, heater; dispersion(root) and flareghg(root) for the two plug-in pages
+//   errors(resId, [[id, text], …])     the error list of a page: the field is red, its line leads to it, in the order of the fields on the page
+//   twin(row, html) · off(el) · put    a result line that reads otherwise on the screen (unit of the header): the old line stays for the report, closed
+// ════════════════════════════════════════════════════════════════════
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis, D = G.document || null, P = {};
+    function $(id) { return D && D.getElementById ? D.getElementById(id) : null; }
+    function each(l, f) { [].forEach.call(l || [], f); }
+    function words(e) { return e ? String(e.textContent || '').replace(/\s+/g, ' ').trim() : ''; }
+    function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    function mk(t, c, h) { var e = D.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; }
+    function metric() { var u = G.WTS_units; return !!(u && u.getSystem && u.getSystem() === 'metric'); }
+    function num(x, dp) { return G.WTS_numFormat && G.WTS_numFormat.fmt ? G.WTS_numFormat.fmt(x, dp) : fmt(x, dp); }      // fmt: the number format of the host
+    // a stored Field value in the unit of the header, as the results of the host write it
+    function u(v, cat, dp, dpM) { return _uFmt(v, cat, dp, null, dpM); }
+    function off(e) { if (!e) return; e.classList.add('wts-pane-off'); e.setAttribute('inert', ''); e.setAttribute('aria-hidden', 'true'); }
+    // a box that the report prints and the screen shows in another form: closed for good, on no tab
+    function shut(b) { if (!b) return; b.removeAttribute('data-wts-pane'); off(b); }
+    function box(res, title) { var r = null; each(res.querySelectorAll('.rbox'), function (b) { var t = b.querySelector('.rbox-title'); if (!r && t && words(t).toLowerCase().indexOf(title.toLowerCase()) === 0) r = b; }); return r; }
+    function rowOf(b, label) { var r = null; each(b ? b.querySelectorAll('.rrow:not(.rp-skip)') : [], function (y) { if (!r && words(y.querySelector('.rl')).toLowerCase().indexOf(label.toLowerCase()) === 0) r = y; }); return r; }
+    function twin(row, html, label) {
+        if (!row) return null; var t = row.nextElementSibling, v = row.querySelector('.rv'); if (!t || !t.classList.contains('pk-twin')) { t = mk('div', 'rrow rp-skip pk-twin'); t.setAttribute('data-rp-nosnap', ''); row.parentNode.insertBefore(t, row.nextSibling); }
+        t.innerHTML = '<span class="rl">' + (label || row.querySelector('.rl').innerHTML) + '</span><span class="rv' + (String(html).length <= 22 ? ' pgk-n' : '') + '">' + html + '</span>'; if (v && v.style.color) t.lastChild.style.color = v.style.color; off(row); return t;
+    }
+    // an additional box of the screen inside the results, kept while they stand
+    function put(res, id, title, html, before) { var b = $(id); if (b && res.contains(b)) { b.lastChild.innerHTML = html; return b; } b = mk('div', 'rbox rp-skip', '<div class="rbox-title">' + title + '</div><div></div>'); b.id = id; b.setAttribute('data-rp-nosnap', ''); b.setAttribute('data-no-persist', ''); b.lastChild.innerHTML = html; res.insertBefore(b, before || null); return b; }
+    function errors(resId, list) {
+        var r = $(resId); if (!r) return; var all = D.querySelectorAll('#pgBody input,#pgBody select'), at = function (id) { var k = -1; each(all, function (e, i) { if (e.id === id) k = i; }); return k; };
+        clear(r); var seen = {}, L = list.map(function (x) { return { id: x[0], t: x[1], k: at(x[0]) }; }).filter(function (x) { if (x.id && seen[x.id]) return false; seen[x.id] = 1; return true; }).sort(function (a, b) { return a.k - b.k; });
+        L.forEach(function (x) { var e = $(x.id); if (e) e.classList.add('input-err'); });
+        r.innerHTML = '<div class="val-error"><strong>' + (L.length === 1 ? 'One entry is not right:' : 'Please correct:') + '</strong><ul>' + L.map(function (x) { return '<li>' + x.t + '</li>'; }).join('') + '</ul></div>';
+    }
+    function clear() { each(D.querySelectorAll('#pgBody .input-err'), function (e) { e.classList.remove('input-err'); }); }
+    function kitStored(id) { var v = '', e = $(id); if (e && G.WTS_units) G.WTS_units.runCanonical(function () { v = e.value; }); return v; }
+    function kit() { return G.WTS_pageKit || null; }
+    function st(r) { var s = G.WTS_state && G.WTS_state[r]; return s && s.ok ? s : null; }
+    function css(id, text) { if (!D || !D.head || $(id)) return; var s = D.createElement('style'); s.id = id; s.textContent = text; D.head.appendChild(s); }
+    // the words of a closed fold, where the plain list of its values is too long for the line
+    function foldText(F, id, fn) { F.folds.forEach(function (f) { if (!f.api || (f.o.ids || []).indexOf(id) < 0) return; var v = f.el.querySelector('.wts-fold-v'); f.api.sum = function () { v.textContent = fn(); }; f.api.sum(); }); }
+    // rows of a result box as a fold in it; they stay in the report
+    function foldRows(b, title, key, rows, says) {
+        rows = rows.filter(Boolean); if (!rows.length) return; var s = mk('section', 'wts-fold', '<button type="button" class="wts-fold-b"><span class="wts-fold-t">' + title + '</span><span class="wts-fold-v">' + (says || '') + '</span></button><div class="wts-fold-p"></div>');
+        rows[0].parentNode.insertBefore(s, rows[0]); rows.forEach(function (r) { s.lastChild.appendChild(r); }); G.WTS_ui.fold(s, { key: key, sum: function () { return says || ''; } });
+    }
+    // fields that belong together on one line, names over them
+    function side(ids, more) { ids.forEach(function (i) { var g = $(i).closest('.fg'); g.classList.add('pk-side'); if (more) g.classList.add(more); each(g.querySelectorAll('.fg-item>span:not(.wts-u):not(.wts-u0)'), function (n) { n.classList.add('wts-vh'); }); }); }
+    // A field that stores metres shows 30 m as 98.4252 ft. Where the stored number is a short one (nobody typed the long one), three figures stand there; the exact
+    // value stays behind it (the memo of the units layer) until somebody types. What was typed in the shown unit keeps every figure.
+    function figures(t) { return String(t).replace(/e.*$/i, '').replace(/^[-+0.]+/, '').replace('.', '').length; }
+    function tidy(e) {
+        var U0 = G.WTS_units, n = U0 && U0.entryNow ? U0.entryNow(e) : null, m = n && n.memo, v = m ? parseFloat(n.v) : NaN; if (!m || m.sys !== 'imperial' || String(m.shown) !== n.v || !isFinite(v) || figures(n.v) < 5 || figures(m.orig) > 4) return;
+        var a = Math.abs(v), t = String(a >= 100 ? Math.round(v) : Number(v.toPrecision(3))); if (t === n.v || D.activeElement === e) return; U0.typeInto(e, t); m.shown = t; e.__wts_memo = m;
+    }
+    function tidyAll() { each(D.querySelectorAll('#pgBody :is(#pgk_flare,#pgk_sephand,#pgk_flamearr,#pgk_heater) input[data-wts-unit-cat*="@"]'), tidy); }
+    if (D && D.addEventListener) D.addEventListener('wts:unit-system-changed', tidyAll);
+    var F2C = function (f) { return f == null || f === '' || !isFinite(+f) ? null : (+f - 32) / 1.8; };
+
+    // ── rates and conditions several of these pages take ─────────────
+    function oilgas() { var s = st('oilgas'); return s ? Object.assign({}, kit().saved('oilgas'), { oil: s.oil_stbd, gasM: s.gas_mscfd, gas: s.gas_mscfd == null ? null : s.gas_mscfd / 1000 }) : null; }
+    var OG = { label: 'Oil & Gas Rate', why: 'No rate worked out there yet', get: oilgas };
+    function from(o, more) { return Object.assign({}, o, more); }
+
+    // ── Separator Handling ───────────────────────────────────────────
+    // calcSepHandling leaves window._shKeep: { r, inp, twoPh, liq, checks, reasons, warnings, hints, nVessel, nOut, sens, limits, cv }
+    var MS = 0.3048;
+    function vel(ms, dp) { return u(ms / MS, 'velocity', dp == null ? 1 : dp, 2); }
+    function velN(ms) { var v = metric() ? ms : ms / MS; return num(v, metric() || v < 10 ? 2 : 1); }      // two decimals where a limit of 9.84 ft/s is judged
+    function inFt(text) { return metric() ? text : String(text).replace(/(\d[\d,.]*) m\/s/g, function (m, x) { var k = G._shKeep && G._shKeep.ms && G._shKeep.ms[x], v = k != null ? k : parseFloat(x.replace(/,/g, '')); return num(v / MS, 1) + ' ft/s'; }); }
+    function big(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+    function sephandAfter(F) {
+        var K = G._shKeep, R = $('sh_res'); if (!R) return; var w = F.root; w.classList.toggle('is-2ph', !!($('sh_service') && $('sh_service').value === '2'));
+        var q = $('sh_qo'), l = q && q.closest('.fg-item').querySelector('label'); if (l) l.setAttribute('data-short', $('sh_qbasis').value === 'blpd' ? 'Liquid' : 'Oil');
+        var bad = !K || !!R.querySelector('.val-error'), pic = $('sh_diag') && $('sh_diag').closest('.card'); if (pic) pic.hidden = bad; if (bad || !R.firstElementChild) return;      // no picture of a vessel that was not worked out
+        shut(box(R, 'Verdict')); shut(box(R, 'Recommendations')); shut(box(R, 'Outlet Velocity')); shut(box(R, 'Sensitivity'));
+        // the vessel: each ✗ once, its cure under it
+        each(F.say.vessel ? F.say.vessel.querySelectorAll('.pgk-l') : [], function (x) {
+            var s = x.__src || (x.__src = x.innerHTML), t = x.__txt || (x.__txt = words(x)), i = -1; K.reasons.forEach(function (y, k) { if (i < 0 && k < K.nVessel && t.indexOf(y) >= 0) i = k; });
+            x.innerHTML = inFt(s) + (i >= 0 && K.hints[i] ? '<div class="sh-cure">' + esc(big(K.hints[i].replace(/^[^:]*:\s*/, ''))) + '</div>' : '');
+        });
+        if (F.say.outlets) F.say.outlets.hidden = true;      // the table says the same, line by line
+        var cap = box(R, 'Vessel Capacity'); cap.classList.add('pk-tall'); if (!metric()) {
+            twin(rowOf(cap, 'Allowable gas velocity'), vel(K.r.v_allow_ms, 2)); twin(rowOf(cap, 'Actual gas velocity'), vel(K.r.v_gas_actual_ms, 2) + (K.r.gasOK ? ' ✓' : ' ✗'));
+            var slug = box(R, 'Slug Capacity'); twin(rowOf(cap, 'Liquid holdup volume'), u(K.r.V_liq_m3 * 6.2898, 'volume', 1, 2)); twin(rowOf(slug, 'Slug volume'), u(K.r.slug_bbl, 'volume', 1, 2));
+            twin(rowOf(cap, 'Gas density'), u(K.r.rho_gas_pcf, 'density', 3)); twin(rowOf(cap, 'Liquid density'), u(K.r.rho_liq_pcf, 'density', 1));
+        }
+        foldRows(cap, 'Two provisional checks', 'sephand_prov', [rowOf(cap, 'Allowable, length'), rowOf(cap, 'Droplet settling')], K.r.eng.settling.ok ? 'droplets settle' : '⚠ carry-over likely');
+        var nm = { 'Gas PCV (downstream)': 'Gas PCV', 'Gas line (downstream)': 'Gas line, after the PCV', 'Gas orifice fitting (@ P_sep)': 'Orifice fitting, separator pressure' }, over = K.reasons.slice(K.nVessel), uv = metric() ? 'm/s' : 'ft/s', nx = 0;
+        var rows = K.checks.map(function (c) {
+            var n = nm[c.label] || c.label; if (c.skipped) return '<tr><td>' + n + '</td><td colspan="4" class="sh-no">not fitted</td></tr>';
+            var warn = c.passUser && c.vEros && !c.passEros, h = c.passUser ? '' : K.hints[K.nVessel + nx++];
+            return '<tr class="' + (c.passUser ? warn ? 'is-warn' : '' : 'is-bad') + (h ? ' has-cr' : '') + '"><td>' + n + '</td><td>' + (c.qty > 1 ? c.qty + ' × ' : '') + _shIn(c.d_in) + '</td><td class="sh-v">' + velN(c.v_ms) + (c.passUser ? ' ✓' : ' ✗') + '</td><td>' + velN(c.vLim) + '</td><td class="sh-e">' + (c.vEros == null ? '–' : velN(c.vEros) + (c.passEros ? ' ✓' : ' ⚠')) + '</td></tr>' +
+                (h ? '<tr class="sh-cr"><td colspan="5">' + esc(big(inFt(h.replace(/^[^:]*:\s*/, '')))) + '</td></tr>' : '');
+        }).join('');
+        var o = put(R, 'sh_out_s', 'Outlet velocities', '<table class="dtable sh-tb" data-no-stack><tr><th>Outlet</th><th>Size</th><th>Velocity (' + uv + ')</th><th>Your limit</th><th>API RP 14E</th></tr>' + rows + '</table>', box(R, 'Required Cv')); o.classList.add('pgk-wide'); o.style.setProperty('--pgk-o', 0); o.setAttribute('data-wts-pane', 'outlets');
+        var s3 = K.inp.service >= 3, mark = function (b) { return b ? ' ✓' : ' ✗'; }, ret = function (v, ok) { return (isFinite(v) ? _retMin(v, ok) : '–') + mark(ok); };
+        var S = put(R, 'sh_sens_s', 'Rates 20 % up and down', '<table class="dtable sh-tb" data-no-stack><tr><th>Case</th><th>Gas velocity (' + uv + ')</th><th>Allowed</th><th>' + K.liq + ' retention (min)</th>' + (s3 ? '<th>Water retention (min)</th>' : '') + '<th>Vessel</th></tr>' + [{ lbl: 'As entered', r: K.r }].concat(K.sens).map(function (x) {
+            var y = x.r, ok = y.gasOK && y.oilRetOK && y.watRetOK; return '<tr class="' + (ok ? '' : 'is-bad') + '"><td>' + x.lbl + '</td><td class="' + (y.gasOK ? '' : 'sh-x') + '">' + velN(y.v_gas_actual_ms) + mark(y.gasOK) + '</td><td>' + velN(y.v_allow_ms) + '</td><td class="' + (y.oilRetOK ? '' : 'sh-x') + '">' + ret(y.retOil_min, y.oilRetOK) + '</td>' + (s3 ? '<td class="' + (y.watRetOK ? '' : 'sh-x') + '">' + ret(y.retWat_min, y.watRetOK) + '</td>' : '') + '<td class="sh-v">' + (ok ? 'PASS' : 'FAIL') + '</td></tr>'; }).join('') + '</table><div class="sh-note">Retention targets: ' + K.liq.toLowerCase() + ' ' + K.r.retTargets.oil + ' min' + (s3 ? ', water ' + K.r.retTargets.water + ' min' : '') + '. This table judges the vessel, not the outlets.</div>'); S.classList.add('pgk-wide'); S.setAttribute('data-wts-pane', 'sens');
+        if (F.panes) F.panes.refresh(); tidyAll();
+    }
+    function sephandAnswers() {
+        var K = G._shKeep, R = $('sh_res'), dash = function (l) { return { label: l, value: '—' }; }; if (!K || !R || !R.querySelector('.rrow')) return ['Verdict', 'Gas velocity', 'Oil retention', 'Water retention', 'Slug volume', 'Outlets'].map(dash);
+        var r = K.r, n = K.reasons.length, w = K.warnings.length, on = K.checks.filter(function (c) { return !c.skipped; }), bad = on.filter(function (c) { return !c.passUser; }).length, er = on.filter(function (c) { return c.passUser && c.vEros && !c.passEros; }).length;
+        var t = function (v, ok, g) { return isFinite(v) ? _retMin(v, ok) + ' / ' + g + ' min' : 'no flow'; };
+        return [{ label: 'Verdict', value: n ? 'FAIL, ' + n + ' ✗' : w ? 'PASS, ' + w + ' ⚠' : 'PASS', title: n ? n + (n > 1 ? ' checks fail' : ' check fails') + (w ? ', ' + w + (w > 1 ? ' warnings' : ' warning') : '') : w ? 'All checks pass, ' + w + (w > 1 ? ' warnings' : ' warning') : 'All checks pass', st: n ? 'bad' : w ? 'warn' : 'ok', open: K.nVessel || (!n && w && !K.nOut) ? 'vessel' : n || w ? 'outlets' : 'vessel' },
+            { label: 'Gas velocity', value: velN(r.v_gas_actual_ms) + ' / ' + vel(r.v_allow_ms), st: r.gasOK ? 'ok' : 'bad', open: 'vessel', title: 'Gas velocity in the vessel, of the allowed Souders-Brown velocity' },
+            { label: K.liq + ' retention', value: t(r.retOil_min, r.oilRetOK, r.retTargets.oil), st: r.oilRetOK ? 'ok' : 'bad', open: 'vessel' }]
+            .concat(K.inp.service >= 3 ? [{ label: 'Water retention', value: t(r.retWat_min, r.watRetOK, r.retTargets.water), st: r.watRetOK ? 'ok' : 'bad', open: 'vessel' }] : [])
+            .concat([{ label: 'Slug volume', value: u(r.slug_bbl, 'volume', 1, 2).replace('bbls', 'bbl'), open: 'vessel', title: 'Room from the normal to the high-high level' + (isFinite(r.slug_min) ? '; full after ' + num(r.slug_min, 1) + ' min at this liquid rate' : '') },
+                { label: 'Outlets', value: bad ? bad + ' of ' + on.length + ' too fast' : er ? er + ' over API RP 14E' : on.length + ' within limits', st: bad ? 'bad' : er ? 'warn' : 'ok', open: 'outlets' }]);
+    }
+    P.sephand = function (body) {
+        if (!kit()) return; css('wts_pk_process_css', CSS); var V = function (n) { return [n, 0, Infinity, '', { above: true }]; }, size = function (n) { return [n + ' size', 0, Infinity, 'in', { blank: true }]; };      // 0 or empty = not fitted
+        var F = kit().mount('sephand', body, {
+            live: [['calcSepHandling', 'sh_res']], width: '356px',
+            tabs: [{ id: 'vessel', label: 'Vessel', title: 'Gas velocity, retention and slug volume' }, { id: 'outlets', label: 'Outlets and valves', title: 'Velocities in valves, lines and meters; required Cv' }, { id: 'sens', label: '± 20 %', title: 'The vessel with 20 % more and less gas and liquid' }],
+            onTab: function (t, f) { var was = f.root.getAttribute('data-tab'); f.root.setAttribute('data-tab', t); if (was && (was === 'sens') !== (t === 'sens')) f.after(); },      // another width for the results: the picture is fitted once more
+            strip: { title: 'Rates and conditions', keys: ['sh_qg', 'sh_qo', 'sh_p'], cells: [['sh_qg', 'Gas', 0.5], ['sh_qo', 'Oil', 100], ['sh_bsw', 'BS&W', 1], ['sh_p', 'Sep P', 10], ['sh_pd', 'After PCV', 10], ['sh_t', 'Sep T', 5]] },
+            answers: sephandAnswers, after: sephandAfter,
+            left: [{ tab: 'vessel', head: 'Vessel', cols: 2, ids: ['sh_service', 'sh_orient', 'sh_id', 'sh_len', 'sh_internals', 'sh_mist'] }, { tab: 'vessel', ids: ['sh_nll', 'sh_hhll', 'sh_oilfrac'] }, { tab: 'vessel', head: 'Fluids', cols: 2, ids: ['sh_qbasis', 'sh_gsg', 'sh_api'] }, { tab: 'vessel', ids: ['sh_foam', 'sh_emul'] }, { tab: 'vessel', fold: 'Z-factor', key: 'z', ids: ['sh_zmode', 'sh_zman'] },
+                { tab: 'outlets', head: 'Gas outlet', ids: ['sh_gqty', 'sh_gpcv', 'sh_gline', 'sh_gdan'] }, { tab: 'outlets', head: 'Oil outlet', ids: ['sh_oqty', 'sh_olcv', 'sh_oline', 'sh_oturb'] }, { tab: 'outlets', head: 'Water outlet', ids: ['sh_wqty', 'sh_wlcv', 'sh_wline', 'sh_wturb'] },
+                { tab: 'outlets', head: 'Basis of the required Cv', cols: 2, ids: ['sh_dplcv', 'sh_travel'] }, { tab: 'outlets', fold: 'Velocity limits', key: 'lim', ids: ['sh_vlimg', 'sh_vliml', 'sh_vlimt', 'sh_vlimd'] }],
+            short: { sh_len: 'Length, seam to seam', sh_nll: 'Normal level', sh_hhll: 'High-high', sh_oilfrac: 'Oil section', sh_mist: 'Mist eliminator', sh_internals: 'Internals', sh_qbasis: 'Liquid rate is', sh_foam: 'Foaming', sh_emul: 'Emulsion',
+                sh_gqty: 'Lines', sh_oqty: 'Lines', sh_wqty: 'Lines', sh_gpcv: 'PCV', sh_olcv: 'LCV', sh_wlcv: 'LCV', sh_gline: 'Line', sh_oline: 'Line', sh_wline: 'Line', sh_gdan: 'Orifice', sh_oturb: 'Turbine', sh_wturb: 'Turbine' },
+            units: { sh_t: ['temperature', 'degC'], sh_vlimg: ['velocity', 'm/s'], sh_vliml: ['velocity', 'm/s'], sh_vlimt: ['velocity', 'm/s'], sh_vlimd: ['velocity', 'm/s'] },
+            rules: { sh_id: V('Separator ID'), sh_len: V('Seam-to-seam length'), sh_nll: ['Normal liquid level', 0, 100, '%', { above: true }], sh_hhll: ['High-high level', 0, 100, '%', { above: true }], sh_oilfrac: ['Oil section', 0, 100, '%', { above: true }], sh_t: ['Temperature', -273.15, Infinity, '', { above: true }], sh_zman: V('Manual Z'),
+                sh_qo: ['Liquid rate', 0, Infinity], sh_qg: ['Gas rate', 0, Infinity], sh_gsg: V('Gas SG'), sh_api: V('Oil API'), sh_bsw: ['BS&W', 0, 100, '%'], sh_travel: ['Target valve travel', 0, 100, '%', { above: true }], sh_dplcv: V('LCV ΔP design'), sh_vlimg: V('Gas line and PCV limit'), sh_vliml: V('Liquid line and LCV limit'), sh_vlimt: V('Turbine bore limit'), sh_vlimd: V('Orifice fitting limit'),
+                sh_p: ['Separator pressure', -_siteAtm(14.7), Infinity, 'psig', { above: true }], sh_pd: ['Pressure after the PCV', 0, Infinity, 'psig'],
+                sh_gpcv: size('Gas PCV'), sh_gline: size('Gas line'), sh_gdan: size('Orifice fitting'), sh_olcv: size('Oil LCV'), sh_oline: size('Oil line'), sh_oturb: size('Oil turbine'), sh_wlcv: size('Water LCV'), sh_wline: size('Water line'), sh_wturb: size('Water turbine') },
+            gate: [{ ids: ['sh_zman'], on: function () { return $('sh_zmode').value === 'manual'; }, why: 'Counts only with the manual Z' }, { ids: ['sh_wqty', 'sh_wlcv', 'sh_wline', 'sh_wturb', 'sh_oilfrac'], on: function () { return $('sh_service').value !== '2'; }, why: 'Counts only with a water outlet (3-phase)' }],
+            right: { vessel: ['Vessel Capacity', 'Slug Capacity'], outlets: [{ box: 'Required Cv', wide: true }], sens: [] }, chartMin: 180, chartMax: 340,
+            bar: { take: {
+                oilgas: from(OG, { hint: 'rates, gravities, pressure', map: { sh_qbasis: function () { return 'bopd'; }, sh_qo: 'oil', sh_qg: 'gas', sh_bsw: 'og_bsw', sh_p: 'og_sp', sh_gsg: 'og_gg', sh_api: 'og_api' } }),
+                seprate: { label: 'Separator Rating', hint: 'vessel, conditions, rates', why: 'Nothing entered there yet', get: function () { var f = kit().saved('seprate'); return f.sr_id == null ? null : f; },
+                    map: { sh_orient: 'sr_orient', sh_id: 'sr_id', sh_len: 'sr_len', sh_nll: 'sr_nll', sh_mist: 'sr_mist', sh_p: 'sr_p', sh_t: function (g) { return F2C(g.sr_t); }, sh_qbasis: function () { return 'bopd'; }, sh_qo: 'sr_qo', sh_qg: 'sr_qg', sh_bsw: 'sr_bsw', sh_gsg: 'sr_gsg', sh_api: 'sr_api', sh_foam: 'sr_foam', sh_zmode: function (g) { return g.sr_z ? 'manual' : 'auto'; }, sh_zman: function (g) { return g.sr_z || kitStored('sh_zman'); } } },
+                sheet: { sh_qbasis: function () { return 'bopd'; }, sh_qo: 'oil', sh_qg: 'gas', sh_bsw: function (g) { return g.oil != null && g.water != null && g.oil + g.water > 0 ? 100 * g.water / (g.oil + g.water) : null; }, sh_p: 'psep', sh_t: function (g) { return F2C(g.tsep); } },
+                sim: { sh_qbasis: function () { return 'bopd'; }, sh_qo: 'oil', sh_qg: 'gas', sh_bsw: function (g) { return g.oil + g.water > 0 ? 100 * g.water / (g.oil + g.water) : null; }, sh_p: 'psep', sh_gsg: 'sg', sh_api: 'api' } } }
+        });
+        if (!F) return; side(['sh_nll', 'sh_foam']); $('sh_nll').title = $('sh_hhll').title = 'Slug capacity is the room from the normal level to the high-high level'; $('sh_oilfrac').title = 'Share of the length in front of the weir';
+        ['sh_gqty', 'sh_oqty', 'sh_wqty'].forEach(function (i) { side([i], 'sh-four'); $(i).options[1].label = '2'; $(i).title = 'Number of parallel lines; two share the flow 50/50'; });
+        foldText(F, 'sh_vlimg', function () { return ['sh_vlimg', 'sh_vliml', 'sh_vlimt', 'sh_vlimd'].map(function (i) { var x = parseFloat(kitStored(i)); return isFinite(x) ? num(metric() ? x : x / MS, 1) : '–'; }).join(' · ') + (metric() ? ' m/s' : ' ft/s'); });
+        F.out.classList.add('pk-grid'); $('sh_diag').style.maxWidth = 'none'; $('sh_service').options[2].label = '4-Phase (as 3-phase)'; $('sh_ktbl').closest('.card').classList.add('sh-meth'); F.panes.refresh();
+    };
+
+    // ── Flare Simulation ─────────────────────────────────────────────
+    // calcFlare leaves window._flKeep (the case as it was worked out); api: the drawings of the page (view, pick, zoom, reset, draw, hasImage)
+    var FT = 0.3048;
+    function dist(m, dp) { return m == null ? 'not reached' : u(m / FT, 'length', dp == null ? 0 : dp, 1); }
+    function mws(kW) { return metric() ? num(kW / 1000, 1) + ' MW' : num(kW * 3412.14 / 1e6, kW * 3412.14 >= 1e9 ? 0 : 1) + ' MMBtu/hr'; }
+    function btu(t) { var m = !t.custom && /^(\d+) BTU/.exec(t.lbl); return num(m ? +m[1] : t.lev / 0.003154, 0); }      // the limits of the standard by their name (3,000, not 2,999), an own level as it was typed (the factor of its field)
+    function level(t) { return metric() ? num(t.lev, 2) : btu(t); }
+    function flareAfter(F) {
+        var K = G._flKeep, R = $('fl_res'); if (!R || !R.firstElementChild || R.querySelector('.val-error') || !K) return;
+        each(R.children, function (c) { if (c.classList.contains('card')) shut(c); });
+        var why = metric() ? function (t) { return btu(t) + ' Btu/hr/ft²'; } : function (t) { return num(t.lev, 2) + ' kW/m²'; }, L = K.allThresh.slice().sort(function (a, b) { return b.lev - a.lev; });
+        var a = put(R, 'fl_rad_s', 'Radiation: how far each level reaches', '<table class="dtable fl-tb" data-no-stack><tr><th>Level (' + (metric() ? 'kW/m²' : 'Btu/hr/ft²') + ')</th><th>At grade, from stack</th><th>From flame centre</th></tr>' + L.map(function (t) {
+            var n = String(t.lbl).split('—'); return '<tr><td><i style="background:' + esc(t.col) + '"></i><b>' + level(t) + '</b><small class="fl-say">' + why(t) + ' · ' + esc((t.custom ? t.lbl : n[1] || t.lbl).trim()) + '</small></td><td class="' + (t.gradeDist == null ? 'fl-no' : 'fl-d') + '">' + dist(t.gradeDist) + '</td><td>' + dist(t.dist) + '</td></tr>'; }).join('') + '</table>' +
+            '<div class="sh-note">Downwind of the stack base. Flame centre ' + dist(K.flameCY) + ' above grade, ' + dist(K.flameCX) + ' downwind. “Not reached”: the level never comes down to grade. The rings on the ground in the pictures stand where a level is met there; the number at a ring is this distance from the stack.</div>');
+        a.setAttribute('data-wts-pane', 'rad');
+        var q = [50, 100, 200, 500], b = put(R, 'fl_noi_s', 'Noise: how far each level reaches', '<table class="dtable fl-tb" data-no-stack><tr><th>Level</th><th>From the flare</th></tr>' + K.noiseThresh.map(function (t) {
+            return '<tr><td><i style="background:' + t.col + '"></i><b>' + t.spl + ' dBA</b><small class="fl-say">' + esc((t.lbl.split('—')[1] || '').trim()) + '</small></td><td class="fl-d">' + dist(t.dist) + '</td></tr>'; }).join('') + '<tr class="fl-amb"><td><i></i><b>' + num(K.ambN, 0) + ' dBA</b><small class="fl-say">Your background noise: beyond this it covers the flare</small></td><td class="fl-d">' + (K.ambDist <= 0 ? 'never above it' : (K.ambDist >= 9999 ? 'over ' : '') + dist(K.ambDist)) + '</td></tr></table>' +
+            '<table class="dtable fl-tb fl-spl" data-no-stack><tr><th>Distance</th>' + q.map(function (m) { return '<th>' + dist(m) + '</th>'; }).join('') + '</tr><tr><td>dBA</td>' + q.map(function (m) { return '<td>' + num(K.splAtDist(m), 1) + '</td>'; }).join('') + '</tr></table>' +
+            '<div class="sh-note">Sound power ' + num(K.PWL, 1) + ' dB, ' + num(K.Wacoustic, 1) + ' W acoustic. Usual limits: 115 dBA at any moment, 90 dBA over 8 h (OSHA), 85 dBA action level, 75 dBA at a residential boundary.</div>');
+        b.setAttribute('data-wts-pane', 'noise'); if (F.panes) F.panes.refresh(); tidyAll();
+    }
+    function flareAnswers() {
+        var K = G._flKeep, R = $('fl_res'), ok = K && R && R.firstElementChild && !R.querySelector('.val-error'), t = ok ? K.allThresh.filter(function (x) { return !x.custom && x.lev === 1.58; })[0] : null, n = ok ? K.noiseThresh.filter(function (x) { return x.spl === 85; })[0] : null, d = '—';
+        return [{ label: 'Heat release', value: ok ? mws(K.Q_kW) : d, open: 'rad' }, { label: 'Flame', value: ok ? dist(K.L_m) + ', ' + num(K.tiltDeg, 0) + '°' : d, open: 'rad', title: 'Length of the flame and its lean from the vertical' },
+            { label: metric() ? '1.58 kW/m² at grade' : '500 Btu at grade', value: t ? dist(t.gradeDist) : d, open: 'rad', title: 'Distance downwind of the stack base at which people may stay (500 Btu/hr/ft², 1.58 kW/m², with normal clothing)' },
+            { label: '85 dBA out to', value: n ? dist(n.dist) : d, open: 'noise', title: 'Distance from the flare at which the noise falls to the action level of 85 dBA' }, { label: 'Exit Mach', value: ok ? num(K.Ma, 3) : d, open: 'noise', title: 'Velocity at the tip over the speed of sound of the gas' }];
+    }
+    P.flare = function (body, api) {
+        if (!kit()) return null; css('wts_pk_process_css', CSS); var site = $('fl_bgcard'), imp = body.querySelector('input[type=file]'), lab = imp && imp.closest('label'), stage = $('fl_stage'), ov = [];
+        if (site) { if (lab) { var r0 = mk('div', 'fl-site-r rp-skip'); r0.appendChild(lab); site.insertBefore(r0, $('fl_bgfields')); } site.remove(); }
+        var S = function (n) { return [n, 0, Infinity, '', { above: true }]; }, seg = null, F = kit().mount('flare', body, {
+            live: [['calcFlare', 'fl_res']], width: '300px', chartMin: 260, chartMax: 1200,
+            tabs: [{ id: 'rad', label: 'Radiation', title: 'Radiation zones and distances' }, { id: 'noise', label: 'Noise', title: 'Noise contours and distances' }], onTab: function () { if (seg) seg.set(api.view(F ? F.panes.id() : 'rad')); },
+            answers: flareAnswers, after: flareAfter,
+            // a field that an old project left empty is worked out with its start value: say so
+            checks: function () { return [['fl_W', 'Wind speed', 5, 'windSpeed', 1], ['fl_Ta', 'Air temperature', 25, 'temperature', 0], ['fl_ambN', 'Background noise', 60, '', 0]].filter(function (x) { return String(kitStored(x[0])).trim() === ''; }).map(function (x) {
+                return { st: 'warn', tab: x[0] === 'fl_ambN' ? 'noise' : 'rad', text: x[1] + ' is empty: worked out with ' + (x[3] === 'windSpeed' ? u(x[2] / 0.44704, x[3], 1, 1) : x[3] ? u(x[2] * 1.8 + 32, x[3], 0, 0) : x[2] + ' dBA') }; }); },
+            left: [{ tab: 'rad noise', head: 'Gas', cols: 2, ids: ['fl_flow', 'fl_nhv', 'fl_mw', 'fl_eff'] }, { tab: 'rad noise', head: 'Stack tip', ids: ['fl_H', 'fl_D', 'fl_V'] }, { tab: 'rad noise', head: 'Wind and air', ids: ['fl_W', 'fl_Wd', 'fl_Ta'] },
+                { tab: 'rad', head: 'Radiation', box: true, ids: ['fl_F', 'fl_tau'] }, { tab: 'noise', head: 'Noise', box: true, ids: ['fl_eta', 'fl_ambN'] }, { tab: 'rad', card: 'Custom Threshold', line: false }],
+            short: { fl_nhv: 'Net heating value', fl_mw: 'Molecular weight', fl_eff: 'Combustion efficiency', fl_H: 'Height', fl_D: 'Diameter', fl_V: 'Exit vel.', fl_F: 'Fraction radiated F', fl_tau: 'Transmissivity τ', fl_W: 'Speed', fl_Wd: 'From', fl_Ta: 'Air', fl_eta: 'Adjustment', fl_ambN: 'Background' }, hide: ['Noise Parameters'],
+            units: { fl_flow: ['gasRate', 'MMSCFD'], fl_nhv: ['heatingValue', 'BTU/SCF'], fl_H: ['length', 'm'], fl_D: ['lengthSmall', 'm'], fl_V: ['velocity', 'm/s'], fl_W: ['windSpeed', 'm/s'], fl_Ta: ['temperature', 'degC'], fl_cl: ['radiation', 'kW/m2'] },
+            rules: { fl_cl: S('Level'), fl_flow: S('Gas flow rate'), fl_nhv: S('Net heating value'), fl_mw: S('Molecular weight'), fl_eff: ['Combustion efficiency', 0, 100, '%', { above: true }], fl_H: ['Stack tip height', 0, Infinity], fl_D: S('Tip diameter'), fl_F: ['Fraction radiated', 0, 1, '', { above: true }], fl_tau: ['Transmissivity', 0, 1, '', { above: true }],
+                fl_W: ['Wind speed', 0, Infinity], fl_Ta: ['Air temperature', -273.15, Infinity, '', { above: true }], fl_Wd: ['Wind direction', 0, 360, '°', { blank: true }], fl_eta: ['Noise adjustment', -Infinity, Infinity, 'dB', { blank: true }], fl_ambN: ['Background noise', 0, Infinity, 'dBA'] },
+            bar: { tools: [{ id: 'fl_site', label: 'Site drawing…', title: 'A picture of the site under the side and plan views', more: true, run: function (f, b) { panel(site && site.classList.contains('is-shut')); } }],
+                take: { oilgas: from(OG, { hint: 'gas rate', map: { fl_flow: 'gas' } }),
+                    flareghg: { label: 'Flare Emissions', hint: 'rate, heating value, weight', why: 'No result there yet', get: function () { var s = G.WTS_state && G.WTS_state.flareghg, r = s && G._feGas; return r && r.ts === s.ts ? r : null; }, map: { fl_flow: 'rate', fl_nhv: 'lhv', fl_mw: 'mw' } },
+                    dispersion: { label: 'SO2 / H2S Dispersion', hint: 'tip height, wind, air', why: 'Nothing entered there yet', get: function () { var f = kit().saved('dispersion'); return f.ds_hs == null ? null : f; }, map: { fl_H: function (g) { return +g.ds_hs * FT; }, fl_W: function (g) { return +g.ds_u10 * 0.44704; }, fl_Ta: function (g) { return F2C(g.ds_ta); } } },
+                    sheet: { fl_flow: 'gas' }, sim: { fl_flow: 'gas' } },
+                more: function () { var no = G._flKeep ? null : 'No result yet'; return [{ label: 'Copy the distances', why: no, run: function () { kit().copyTable($(F.panes.id() === 'noise' ? 'fl_noi_s' : 'fl_rad_s').querySelector('table'), 'The distances are on the clipboard'); } }, { label: 'Distances as a CSV file', hint: 'radiation and noise, metres', why: no, run: function () { G.flareExportCSV(); } },
+                    { label: 'Reset the view', run: api.reset }]; } }
+        });
+        if (!F) return null; var o0 = mk('div', 'rp-skip'); o0.appendChild($('fl_tabs')); off(o0); F.root.insertBefore(o0, F.root.firstChild);      // the saved page keeps its tab lists by their order: 3D or 2D is the first one
+        side(['fl_H', 'fl_W', 'fl_F', 'fl_eta']); (function () {      // a level of your own: two lines like all the others, the button behind its name
+            var d = $('fl_cl').closest('div[data-no-stale]'), b = d.querySelector('button[onclick]'); d.className = 'fg wts-line fl-add'; d.removeAttribute('style'); each(d.querySelectorAll('.fg-item'), function (x) { x.removeAttribute('style'); }); b.removeAttribute('style'); b.className = 'wts-b'; b.title = 'Add this level to the table and the pictures'; $('fl_cl').title = 'Counts after + Add'; $('fl_clbl').closest('.fg-item').appendChild(b);
+        })(); each(['fl_F', 'fl_tau'], function (i) { $(i).closest('.fg-item').classList.add('fl-nou'); });
+        $('fl_res').removeAttribute('style'); $('fl_cl').closest('.fg-item').querySelector('label').setAttribute('data-short', 'Level'); $('fl_V').title = 'Worked out from the gas rate and the tip area'; $('fl_V').removeAttribute('style'); $('fl_V').closest('.fg-item').classList.add('is-calc'); $('fl_Wd').title = 'Where the wind comes from: 0 = N, 90 = E, 180 = S, 270 = W'; $('fl_eta').title = 'Steam-assisted: +5 to +10. Enclosed: −15 to −25'; $('fl_Ta').title = 'Air temperature';
+        ['fl_flow', 'fl_nhv'].forEach(function (i) {      // stored in the Field unit itself: its factor follows the gas basis of the header like that of every other field
+            var c = $(i).getAttribute('data-wts-unit-cat'), C = G.WTS_units.CATEGORIES, d = c && /@/.test(c) && C[c]; if (d) Object.defineProperty(d.imperial, 'factor', { configurable: true, get: function () { return d.field.factor; } });
+        });
+        // the drawing beside the table; both stand under the tool row
+        var sd = mk('div', 'fl-side'); F.out.appendChild(stage); each([F.say.rad, F.say.noise, $('fl_res')], function (x) { sd.appendChild(x); }); F.out.appendChild(sd);
+        each(stage.querySelectorAll('.fl-viewhead'), off); each(stage.querySelectorAll('.flare-canvas-wrap'), function (w, i) {
+            w.removeAttribute('style'); var c = w.querySelector('canvas'), t = mk('div', 'fl-zoom rp-skip'); t.setAttribute('data-rp-nosnap', '');
+            [['+', 'Closer', 1.25], ['−', 'Further away', 0.8], ['⟲', 'Reset the view', 0]].forEach(function (z) { var b = mk('button', 'wts-b', z[0]); b.type = 'button'; b.title = z[1]; b.setAttribute('aria-label', z[1]); b.addEventListener('click', function () { if (z[2]) api.zoom(z[2], i === 1); else api.reset(); }); t.appendChild(b); }); w.parentNode.appendChild(t);
+            c.setAttribute('role', 'img'); c.setAttribute('aria-label', i ? 'Noise contours' : 'Radiation zones'); c.addEventListener('pointerdown', function () { c.__armed = true; }); c.addEventListener('pointerleave', function () { c.__armed = false; });
+        });
+        off($('fl_hint')); off($('fl_hint2'));
+        var tips = [stage.children[0], stage.children[1]].map(function (v) { var d = mk('div', 'fl-how rp-skip'), z = v.querySelector('.fl-zoom'); v.appendChild(d); d.appendChild(mk('span')); d.appendChild(z); return d.firstChild; });
+        function how() { var m = '', z = ' After a press in the picture the wheel zooms.', p2 = api.view('noise'); tips[0].textContent = (api.view('rad') === '3d' ? 'Drag to turn.' : 'Drag to move.') + z + m; tips[1].textContent = (p2 === '3d' ? 'Drag to turn.' : p2 === 'plan' ? 'Point for the dBA; a click pins it, a double click clears the pins. Drag to move.' : 'Drag to move.') + (p2 === 'plan' ? '' : z) + m; }
+        var bar = F.root.querySelector('.wts-bar'); seg = G.WTS_ui.seg(bar, { label: 'View', short: true, items: [{ id: '3d', label: '3D' }, { id: 'side', label: 'Side' }, { id: 'plan', label: 'Plan' }], value: api.view('rad'), onPick: function (v) { api.pick(v); } }); how(); D.addEventListener('wts:unit-system-changed', function f() { if (F.root.isConnected === false) D.removeEventListener('wts:unit-system-changed', f); else how(); }); bar.insertBefore(seg.el, $('fl_site'));
+        // the picture of the site: a panel under its button. While there is a picture its fields belong to the page (report, project), else they are not there.
+        function panel(on) { if (!site) return; site.classList.toggle('is-shut', !on); site.style.top = bar.offsetTop + bar.offsetHeight + 5 + 'px'; if (on) { site.classList.remove('wts-pane-off'); site.removeAttribute('inert'); site.removeAttribute('aria-hidden'); site.style.display = 'block'; } else { site.style.display = api.hasImage() ? 'block' : 'none'; if (api.hasImage()) off(site); } $('fl_site').setAttribute('aria-expanded', on ? 'true' : 'false'); if (on) { if (G.WTS_units.unitButtons) G.WTS_units.unitButtons(site); var i = site.querySelector('.fl-pick,input,button'); if (i) i.focus({ preventScroll: true }); } }
+        if (site) {
+            site.classList.add('fl-sitebox', 'is-shut'); site.setAttribute('data-help', 'drawing'); bar.parentNode.insertBefore(site, bar.nextSibling); $('fl_bgfields').className = 'fg wts-line'; $('fl_bgfields').style.display = api.hasImage() ? '' : 'none'; kit().units({ fl_bgW: ['length', 'm'], fl_bgH: ['length', 'm'], fl_bgOX: ['length', 'm'], fl_bgOY: ['length', 'm'] });
+            if (lab) { lab.className = 'wts-b fl-pick'; lab.childNodes[0].textContent = 'Choose a picture…'; lab.tabIndex = 0; lab.setAttribute('role', 'button'); lab.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); imp.click(); } }); }
+            each(site.querySelectorAll(':scope>button'), function (b) { b.classList.remove('btn', 'btn-secondary', 'btn-export'); b.classList.add('wts-b'); b.removeAttribute('style'); if (/Apply/.test(b.textContent)) b.remove(); else { b.style.display = api.hasImage() ? '' : 'none'; b.id = 'fl_bgdel'; } });
+            var x = mk('button', 'wts-b rp-skip', 'Close'); x.type = 'button'; x.addEventListener('click', function () { panel(false); $('fl_site').focus(); }); site.appendChild(x);
+            site.addEventListener('change', function (e) { if (e.target !== imp) { e.stopPropagation(); G.updateFlareBgCfg(); } }); site.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); panel(false); $('fl_site').focus(); } });
+            if (api.hasImage()) { site.style.display = 'block'; off(site); }
+        }
+        var c1 = $('fl_canvas'), c2 = $('fl_canvas2'), paint = function () { var a = c1.closest('.wts-pane-off') ? c2 : c1, b = a === c1 ? c2 : c1; b.style.height = a.style.height; api.draw(); };
+        kit().chart(c1, paint); kit().chart(c2, paint); F.panes.refresh();
+        return { sync: function () { if (seg) seg.set(api.view(F.panes.id())); how(); }, image: function (on) { $('fl_bgfields').style.display = on ? '' : 'none'; var b = $('fl_bgdel'); if (b) b.style.display = on ? '' : 'none'; if (on) panel(true); else panel(false); } };
+    };
+
+    // ── PRV / Relief Sizing ──────────────────────────────────────────
+    // Four calculators, each in a pane of the page (its data-pane stays: the report puts the name of the pane before each heading). A pane counts for the report
+    // while it is open, or when something was entered in it: what stands in a pane that was only looked at goes when it is left.
+    P.prv = function (body, show) {
+        if (!kit() || !G.WTS_panes) return null; css('wts_pk_process_css', CSS);
+        var T = { gas: ['Gas / vapour', 'pg', 'calcPRVgas'], steam: ['Steam', 'ps', 'calcPRVsteam'], liquid: ['Liquid', 'pl', 'calcPRVliquid'], inlet: ['Inlet line', 'pi', 'calcPRVinlet'] }, F = {}, used = {}, panes = null, S = function (n) { return [n, 0, Infinity, '', { above: true }]; }, Z = function (n) { return [n, 0, Infinity, '']; }, busy = false;
+        var host = $('prv_body'), root = mk('div', 'pk-prv'), top = mk('div', 'wts-top', '<div class="wts-bar"><span class="wts-sp"></span></div>'), old = mk('div', 'rp-skip'); old.appendChild($('prv_tabs')); off(old); root.id = 'pgk_prv'; root.setAttribute('data-help', 'prv'); root.appendChild(top); root.appendChild(host); root.appendChild(old); body.appendChild(root); host.classList.add('wts-body');
+        panes = G.WTS_panes(root, { key: 'prv', host: top.firstChild, panel: host, label: 'Kind of relief', start: 'gas', tabs: Object.keys(T).map(function (k) { return { id: k, label: T[k][0], help: k }; }), onOpen: function (id) { if (busy) return; var b = $({ gas: 'prvt1', steam: 'prvt2', liquid: 'prvt3', inlet: 'prvt4' }[id]); if (b.classList.contains('active')) show(id); else b.click(); } });      // the button of the page keeps the tab for the saved page
+        var ready = false; D.addEventListener('h2oil:pagechange', function once() { D.removeEventListener('h2oil:pagechange', once); if (root.isConnected === false) return; ready = true; var k = panes.id(), r = $(T[k][1] + '_res'); if (F[k] && r && !r.firstElementChild) run(k); });
+        root.addEventListener('change', function (e) { if (e.isTrusted || (e.detail && e.detail.user)) mark(e.target); }); root.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button[onclick^=calcPRV]'); if (b) mark(b); });
+        function mark(e) { var p = e.closest('[data-pane]'); if (p) used[p.getAttribute('data-wts-pane')] = true; }
+        function own(k) { return used[k] || [].some.call(host.querySelectorAll('[data-wts-pane=' + k + '] :is(input,select)[id]'), function (e) { return e.localName === 'select' ? !(e.options[e.selectedIndex] || {}).defaultSelected && e.selectedIndex > 0 : e.type === 'number' && Math.abs(kitStored(e.id) - e.defaultValue) > 1e-6 * Math.abs(e.defaultValue); }); }
+        function run(k) { var K0 = kit(), was = K0.first; K0.first = function () { return true; }; try { F[k].run(); } finally { K0.first = was; } }      // a tab that is opened works its result out and writes nothing
+        var RULES = {
+            gas: { pg_ps: S('Set pressure'), pg_pb: Z('Back pressure'), pg_t: ['Relieving temperature', -459.67, Infinity, '', { above: true }], pg_mw: S('Molecular weight'), pg_k: ['Specific heat ratio k', 1.001, Infinity, ''], pg_z: S('Z-factor'), pg_w: S('Mass flow') },
+            steam: { ps_ps: S('Set pressure'), ps_pb: Z('Back pressure'), ps_w: S('Mass flow'), ps_t: ['Superheat temperature', -459.67, Infinity, '', { blank: true }] },
+            liquid: { pl_ps: S('Set pressure'), pl_pb: Z('Back pressure'), pl_q: S('Flow rate'), pl_sg: S('Specific gravity'), pl_mu: S('Viscosity') },
+            inlet: { pi_ps: S('Set pressure'), pi_id: S('Pipe ID'), pi_len: S('Pipe length'), pi_f: S('Friction factor'), pi_el: ['Number of elbows', 0, Infinity, '', { blank: true }], pi_gv: ['Number of gate valves', 0, Infinity, '', { blank: true }], pi_w: S('Gas flow rate'), pi_rho: S('Gas density') } };
+        var LEFT = { gas: [{ card: 'Process Conditions', cols: 2 }, { card: 'Gas / Vapour Properties', cols: 2 }, { card: 'Relief Load', cols: 2 }], steam: [{ card: 'Steam Conditions', cols: 2 }], liquid: [{ card: 'Liquid Conditions', cols: 2 }, { card: 'Valve Configuration', cols: 2 }], inlet: [{ card: 'Inlet Line Pressure Drop Check', cols: 2 }] };
+        var SHORT = { pg_t: 'Relieving temperature', pg_k: 'Heat ratio k (Cp/Cv)', pg_z: 'Z-factor', pg_w: 'Mass flow to relieve', pg_rd: 'Rupture disk upstream', ps_rd: 'Rupture disk upstream', ps_t: 'Superheat temperature', ps_w: 'Mass flow to relieve', pl_q: 'Flow rate', pl_sg: 'Specific gravity', pl_mu: 'Viscosity, flowing', pl_cert: 'ASME certified', pl_rd: 'Rupture disk upstream', pi_f: 'Friction factor f (Darcy)', pi_el: '90° elbows', pi_gv: 'Gate valves', pi_rd: 'Rupture disk in the line', pi_rho: 'Gas density at inlet', pi_w: 'Gas flow rate' };
+        function head(k) {
+            if (k === 'inlet') { var i = G._prvInlet; if (!i) return null; var pc = i.dP_psi / i.Ps * 100, ok = i.dP_psi <= 0.03 * i.Ps; return { st: ok ? 'ok' : 'bad', big: num(pc, 2) + ' %', text: 'of the set pressure, limit 3 %' + (ok ? '' : ': risk of valve chatter'), now: (ok ? '' : '✗ ') + num(pc, 2) + ' % of 3 %' }; }
+            var r = (G._prvBy || {})[k]; if (!r) return null; var A = r.A_in2 != null ? r.A_in2 : r.A_prelim, L = API526_ORIFICES[API526_ORIFICES.length - 1], over = A > L.area_in2, a = function (x) { return metric() ? num(x * 645.16, 0) + ' mm²' : num(x, 3) + ' in²'; };
+            return over ? { st: 'bad', big: '> T', text: 'required ' + a(A) + ', the largest standard orifice has ' + a(L.area_in2), id: 'T', now: '> T, ' + a(A) } : { st: '', big: r.orifice.id, text: a(r.orifice.area_in2) + ', required ' + a(A), id: r.orifice.id, now: r.orifice.id + ' (' + a(r.orifice.area_in2) + ')' };
+        }
+        // The fields of a tab that was not opened yet are not drawn. For the search box each has a place holder in its tab: going there opens the tab, then the field.
+        var UNSEEN = { steam: 'ps_ps:Set pressure|ps_op:Overpressure|ps_pb:Back pressure|ps_type:Steam type|ps_t:Superheat temperature|ps_w:Mass flow to relieve|ps_vtype:Valve type|ps_rd:Rupture disk upstream', liquid: 'pl_ps:Set pressure|pl_op:Overpressure|pl_pb:Back pressure|pl_q:Flow rate|pl_sg:Specific gravity|pl_mu:Viscosity, flowing|pl_vtype:Valve type|pl_cert:ASME certified|pl_rd:Rupture disk upstream',
+            inlet: 'pi_ps:Set pressure|pi_id:Pipe ID|pi_len:Pipe length|pi_f:Friction factor|pi_el:90° elbows|pi_gv:Gate valves|pi_rd:Rupture disk in the line|pi_w:Gas flow rate|pi_rho:Gas density at inlet', gas: 'pg_ps:Set pressure|pg_op:Overpressure|pg_pb:Back pressure|pg_t:Relieving temperature|pg_mw:Molecular weight|pg_k:Heat ratio k (Cp/Cv)|pg_z:Z-factor|pg_w:Mass flow to relieve|pg_vtype:Valve type|pg_rd:Rupture disk upstream' };
+        Object.keys(UNSEEN).forEach(function (k) { UNSEEN[k].split('|').forEach(function (x) {
+            var i = x.indexOf(':'), id = x.slice(0, i), e = mk('span', 'wts-vh rp-skip pk-unseen'); e.setAttribute('data-wts-pane', k); e.setAttribute('aria-hidden', 'true'); e.setAttribute('data-rp-nosnap', ''); e.setAttribute('data-find', x.slice(i + 1) + ' · ' + T[k][0]); e.focus = function () { var g = $(id); if (g) G.WTS_panes.reveal(g, { focus: true, ring: true }); }; old.parentNode.appendChild(e); }); });
+        function after(k) { return function (f) {
+            var R = f.res[0], b = R.querySelector('.rbox'), h = b && !R.querySelector(':scope>.val-error') ? head(k) : null, t = f.root.querySelector('.pk-api tbody') || f.root.querySelector('.pk-api table');
+            if (b) { each(b.querySelectorAll('.val-error'), function (x) { x.className = 'pk-over'; }); each(b.querySelectorAll('hr'), function (x) { x.style.margin = '4px 0'; }); each(b.querySelectorAll('.rv'), function (x) { x.style.fontSize = ''; }); var o = b.querySelector('.pk-big'); if (!o) { o = mk('div', 'pk-big rp-skip'); b.insertBefore(o, b.querySelector('.rbox-title').nextSibling); } o.className = 'pk-big rp-skip' + (h && h.st ? ' is-' + h.st : ''); o.innerHTML = h ? '<b>' + esc(h.big) + '</b><span>' + esc(h.text) + '</span>' : ''; }
+            each(t ? t.querySelectorAll('tr') : [], function (r) { var on = !!(h && h.id && r.cells[0] && r.cells[0].tagName === 'TD' && words(r.cells[0]) === h.id && h.st !== 'bad'); r.classList.toggle('is-on', on); });
+        }; }
+        function dress(k, p) {
+            each(root.querySelectorAll('.pk-unseen[data-wts-pane="' + k + '"]'), function (x) { x.remove(); }); p.classList.remove('cols-2'); p.setAttribute('data-wts-pane', k); p.setAttribute('data-help', k); var res = T[k][1] + '_res';
+            var rc = p.querySelector('#' + res).closest('.card'), info = rc.querySelector('.info-bar'), tb = rc.querySelector('table'); if (info) info.classList.add('pk-info'); if (tb) tb.classList.add('pk-kt');
+            [info, tb].forEach(function (x) { if (x) p.appendChild(x); });      // both are folds in the new form; the table goes back under its heading, before the result
+            F[k] = kit().mount('prv', p, { live: [[T[k][2], res]], width: '356px', left: LEFT[k], short: SHORT, rules: RULES[k], help: k, after: after(k), now: function () { var h = head(k); return h ? [k === 'inlet' ? 'Inlet line' : 'Orifice', h.now] : null; }, fold: [['Method', '.pk-info']].concat(tb && k === 'inlet' ? [['Loss factors K', '.pk-kt']] : []),
+                gate: k === 'steam' ? [{ ids: ['ps_t'], on: function () { return $('ps_type').value === 'sup'; }, why: 'Counts only for superheated steam' }] : [] });
+            if (G.WTS_rpOrder) delete G.WTS_rpOrder.prv;      // every field stays in its card, so the report needs no table of moved fields
+            if (!F[k]) return; F[k].say = (function (o, e) { o[k] = e; return o; })({}, F[k].say['']);      // the tab stands around the frame here: its check lines go by the name of the tab
+            F[k].out.classList.add('pk-grid'); if (tb && k === 'inlet') { F[k].out.insertBefore(tb.closest('.wts-fold'), F[k].res[0]); F[k].folds.forEach(function (x) { if (x.el.contains(tb)) x.api.open(true, true); }); } each([$(T[k][1] + '_vtype')], function (x) { if (x && /spring/.test(x.options[0].textContent)) x.options[0].label = 'Conventional (spring)'; }); each(F[k].out.querySelectorAll('.card'), function (c) { if (/API 526/.test(words(c.querySelector('.card-title')))) c.classList.add('pk-api'); });
+        }
+        return {
+            leave: function (k, to) { if (k !== to && F[k] && !own(k)) { var r = $(T[k][1] + '_res'); if (r) r.innerHTML = ''; } },
+            shown: function (k, fresh) {
+                var p = [].filter.call(host.children, function (x) { return !x.hasAttribute('data-pane-off'); })[0]; if (p && (fresh || !F[k])) dress(k, p); busy = true; try { if (panes.id() !== k) panes.open(k); panes.refresh(); } finally { busy = false; }
+                if (F[k] && ready && !$(T[k][1] + '_res').firstElementChild) run(k);
+            } };
+    };
+
+    function above(n) { return [n, 0, Infinity, '', { above: true }]; }
+    function atLeast0(n) { return [n, 0, Infinity, '']; }
+    function has(F, sel) { var r = F.res[0]; return r && r.firstElementChild && !r.querySelector(':scope>.val-error') ? r.querySelector(sel || '.rbox') : null; }
+
+    // ── Separator Rating ─────────────────────────────────────────────
+    P.seprate = function (body) {
+        if (!kit()) return; css('wts_pk_process_css', CSS);
+        var F = kit().mount('seprate', body, {
+            live: [['calcSepRate', 'sr_res']], width: '356px',
+            left: [{ head: 'Vessel', cols: 2, ids: ['sr_orient', 'sr_id', 'sr_len', 'sr_nll', 'sr_mist'] }, { head: 'Conditions and rates', cols: 2, ids: ['sr_p', 'sr_t', 'sr_qg', 'sr_qo', 'sr_bsw'] }, { head: 'Fluids', cols: 2, ids: ['sr_gsg', 'sr_api', 'sr_foam'] }, { fold: 'Z-factor', key: 'z', ids: ['sr_z'], mark: ['sr_z'] }],
+            short: { sr_len: 'Length, seam to seam', sr_nll: 'Normal level', sr_mist: 'Mist eliminator', sr_foam: 'Foaming', sr_p: 'Operating pressure', sr_api: 'Oil API gravity' },
+            rules: { sr_id: above('Separator ID'), sr_len: above('Seam-to-seam length'), sr_nll: ['Normal liquid level', 0, 100, '%', { above: true }], sr_p: ['Operating pressure', -_siteAtm(14.7), Infinity, 'psig', { above: true }], sr_t: ['Temperature', -459.67, Infinity, '', { above: true }], sr_qo: atLeast0('Oil rate'), sr_qg: atLeast0('Gas rate'), sr_api: above('API gravity'), sr_gsg: above('Gas SG'), sr_z: ['Z-factor', 0.2, 2, '', { blank: true }], sr_bsw: ['BS&W', 0, 100, '%'] },
+            checks: function () { var e = st('seprate'); if (!e) return []; var no = !isFinite(e.retOil_min), t = _retMin(e.retOil_min, e.oilRetOK);
+                return [{ st: e.oilRetOK ? 'ok' : 'bad', text: no ? 'No liquid flow: nothing to retain' : 'Retention ' + t + ' min' + (e.oilRetOK ? ', target ' + e.retTargets.oil + ' min' : ' of the ' + e.retTargets.oil + ' min needed: a longer or wider vessel, a higher level or less liquid') },
+                    { st: e.gasOK ? 'ok' : 'bad', text: 'Gas velocity ' + u(e.V_gas, 'velocity', 2, 3) + (e.gasOK ? ', allowed ' : ' is over the allowed ') + u(e.V_allow, 'velocity', 2, 3) }].concat(e.warnings.map(function (w) { return { st: 'warn', text: w }; })); },
+            now: function () { var e = st('seprate'); return e ? ['Verdict', e.gasOK && e.oilRetOK ? 'PASS' : 'FAIL: ' + (!e.oilRetOK ? 'retention ' + _retMin(e.retOil_min, false) + ' of ' + e.retTargets.oil + ' min' : 'gas too fast')] : null; },
+            after: function (F) { var b = has(F), e = st('seprate'); if (!b || !e) return; foldRows(b, 'Two provisional checks', 'seprate_prov', [rowOf(b, 'Allowable, length'), rowOf(b, 'Droplet settling')], e.settling.ok ? 'droplets settle' : '⚠ carry-over likely'); },
+            bar: { take: { oilgas: from(OG, { hint: 'rates, gravities, pressure', map: { sr_qo: 'oil', sr_qg: 'gas', sr_bsw: 'og_bsw', sr_p: 'og_sp', sr_t: 'og_gt', sr_api: 'og_api', sr_gsg: 'og_gg' } }),
+                sephand: { label: 'Separator Handling', hint: 'vessel, conditions, rates', why: 'Nothing entered there yet', get: function () { var f = kit().saved('sephand'); return f.sh_id == null ? null : f; }, map: { sr_orient: 'sh_orient', sr_id: 'sh_id', sr_len: 'sh_len', sr_nll: 'sh_nll', sr_mist: 'sh_mist', sr_p: 'sh_p', sr_t: function (g) { return g.sh_t === '' || g.sh_t == null ? null : +g.sh_t * 1.8 + 32; },
+                    sr_qo: function (g) { return g.sh_qbasis === 'blpd' ? +g.sh_qo * (1 - +g.sh_bsw / 100) : g.sh_qo; }, sr_qg: 'sh_qg', sr_bsw: 'sh_bsw', sr_api: 'sh_api', sr_gsg: 'sh_gsg', sr_foam: 'sh_foam' } },
+                sheet: { sr_qo: 'oil', sr_qg: 'gas', sr_bsw: function (g) { return g.oil != null && g.water != null && g.oil + g.water > 0 ? 100 * g.water / (g.oil + g.water) : null; }, sr_p: 'psep', sr_t: 'tsep' },
+                sim: { sr_qo: 'oil', sr_qg: 'gas', sr_bsw: function (g) { return g.oil + g.water > 0 ? 100 * g.water / (g.oil + g.water) : null; }, sr_p: 'psep', sr_gsg: 'sg', sr_api: 'api' } } }
+        }); if (!F) return; F.out.classList.add('pk-grid'); $('sr_mist').options[0].label = 'No (knock-out)'; $('sr_z').setAttribute('aria-label', 'Z-factor'); foldText(F, 'sr_z', function () { var e = st('seprate'), t = $('sr_z').value; return String(t).trim() !== '' ? t + ' entered' : e ? num(e.Z, 3) + ' calculated' : 'calculated'; });
+    };
+
+    // ── Separator Retention ──────────────────────────────────────────
+    P.sep = function (body) {
+        if (!kit()) return; css('wts_pk_process_css', CSS);
+        var F = kit().mount('sep', body, { live: [['calcSepRetention', 'sp_res']], width: '356px', left: [{ cols: 2, ids: ['sp_cap', 'sp_lvl', 'sp_basis', 'sp_q'] }], short: { sp_cap: 'Separator capacity', sp_lvl: 'Fluid level', sp_basis: 'The level is a', sp_q: 'Flow rate' }, now: 'Retention Time',
+            rules: { sp_cap: above('Separator capacity'), sp_lvl: ['Fluid level', 0, 100, '%'], sp_q: above('Flow rate') } }); if (F) { F.out.classList.add('pk-grid'); $('sp_basis').options[0].label = '% of the volume'; $('sp_basis').options[1].label = '% of the height (horizontal)'; }
+    };
+
+    // ── Flame Arrestor ───────────────────────────────────────────────
+    P.flamearr = function (body) {
+        if (!kit()) return; css('wts_pk_process_css', CSS);
+        var title = function (F) { var b = has(F); return b ? words(b.querySelector('.rbox-title')).replace(/^Recommended:\s*/, '') : ''; }, F = kit().mount('flamearr', body, {
+            live: [['calcFlameArr', 'fa_res']], width: '356px', left: [{ head: 'Gas', cols: 2, ids: ['fa_q', 'fa_mw', 'fa_p', 'fa_t'] }, { head: 'Arrestor', cols: 2, ids: ['fa_type', 'fa_elem', 'fa_dp', 'fa_k'] }],
+            short: { fa_q: 'Gas flow', fa_mw: 'Molecular weight', fa_dp: 'Pressure drop allowed', fa_type: 'Place', fa_elem: 'Element', fa_k: 'Own loss factor K', fa_p: 'Operating pressure' }, units: { fa_t: ['temperature', 'degC'] },
+            rules: { fa_q: above('Gas flow'), fa_mw: above('Molecular weight'), fa_t: ['Temperature', -273, Infinity, ''], fa_p: ['Operating pressure', -14.6, Infinity, ''], fa_dp: above('Allowable pressure drop'), fa_k: ['Loss factor K', 0, Infinity, '', { blank: true }] },
+            checks: function (F) { var t = title(F); return t && /^None fit/.test(t) ? [{ st: 'bad', text: 'No size up to 12 in keeps the pressure drop within the limit: two in parallel, a larger limit or an element with a lower K' }] : []; },
+            now: function (F) { var t = title(F); return t ? ['Size', t] : null; }, fold: [['How K is found, and limits', 'Notes']],
+            after: function (F) { tidyAll(); var b = has(F); each(b ? b.querySelectorAll('table tr') : [], function (r) { var c = r.cells[3]; if (c && c.tagName === 'TD') { r.classList.toggle('pk-fail', words(c) !== 'OK'); r.classList.toggle('is-on', title(F).indexOf(words(r.cells[0]) + ' ') === 0); } }); }
+        }); if (F) { each($('fa_elem').options, function (o) { var m = /^(.*?)\s*\((K [\d.]+)\)$/.exec(o.text); if (m) o.label = m[1].replace(' / expanded metal', '').replace(' plate stack', ' plate') + ', ' + m[2]; }); $('fa_elem').options[4].label = 'Own K, below'; F.out.classList.add('pk-grid'); $('fa_k').placeholder = 'by element'; }
+    };
+
+    // ── Indirect Heater ──────────────────────────────────────────────
+    P.heater = function (body) {
+        if (!kit()) return; css('wts_pk_process_css', CSS); var degF = function (f) { return u(f, 'temperature', 0, 1); }, gasOn = function () { var q = parseFloat(kitStored('ih_qg')); return q > 0 || String(kitStored('ih_pdn')).trim() !== ''; };
+        var F = kit().mount('heater', body, {
+            live: [['calcHeater', 'ih_res']], width: '356px', left: [{ head: 'Liquid', cols: 2, ids: ['ih_q', 'ih_wc', 'ih_api', 'ih_ti', 'ih_to'] }, { head: 'Gas in the coil', cols: 2, ids: ['ih_qg', 'ih_gsg', 'ih_p', 'ih_pdn'] }, { head: 'Heater', cols: 2, ids: ['ih_eff', 'ih_burn'] }],
+            short: { ih_q: 'Liquid rate, oil + water', ih_ti: 'Inlet temperature', ih_to: 'Outlet temperature', ih_eff: 'Efficiency', ih_pdn: 'Pressure after the choke', ih_wc: 'Water cut', ih_p: 'Coil pressure' }, units: { ih_ti: ['temperature', 'degC'], ih_to: ['temperature', 'degC'] },
+            rules: { ih_q: atLeast0('Liquid rate'), ih_api: above('API gravity'), ih_wc: ['Water cut', 0, 100, '%'], ih_eff: ['Heater efficiency', 0, 100, '%', { above: true }], ih_qg: atLeast0('Gas rate'), ih_ti: ['Inlet temperature', -273.15, Infinity, '', { above: true }], ih_to: ['Outlet temperature', -273.15, Infinity, '', { above: true }], ih_gsg: ['Gas SG', 0.55, 1.5], ih_p: above('Coil pressure'), ih_pdn: ['Pressure after the choke', 0, Infinity, '', { blank: true }] },
+            gate: [{ ids: ['ih_gsg', 'ih_p'], on: gasOn, why: 'Counts only with gas in the coil' }], now: function (F) { var v = F.val('Fired Duty'); return v ? ['Fired duty', v] : null; },
+            after: function (F) {
+                tidyAll(); var b = has(F), S = G.WTS_state && G.WTS_state.heater, j = S && S.jt; if (!b) return; each(F.root.querySelectorAll('.pgk-l'), function (x) { var s = x.__src || (x.__src = x.innerHTML); x.innerHTML = metric() || !j || !j.ok ? s : s.replace(/raise it to [\d.,-]+ °C/, 'raise it to ' + degF(j.tOutMinF)); });
+                if (metric() || !j || !j.ok) return;
+                twin(rowOf(b, 'Hydrate temperature after'), num(j.tHydF, 0) + ' / ' + degF(j.targetF), 'Hydrate temperature after the choke / with ' + num(j.targetF - j.tHydF, 0) + ' °F margin'); twin(rowOf(b, 'Minimum outlet temperature'), degF(j.tOutMinF)); if (j.mix) twin(rowOf(b, 'Minimum outlet with'), degF(j.mix.tOutMinF));
+            }
+        });
+        if (!F) return; F.out.classList.add('pk-grid'); $('ih_pdn').placeholder = 'not used'; $('ih_pdn').title = 'Pressure after the choke downstream of the heater. Empty: no check against hydrates after that choke'; each($('ih_pdn').closest('.fg-item').querySelectorAll('span:not(.wts-u):not(.wts-u0)'), function (n) { n.classList.add('wts-vh'); });
+    };
+
+    // ── SO2 / H2S Dispersion (plug-in page: root, its own change listener) ──
+    P.dispersion = function (root) {
+        if (!kit() || !root) return; css('wts_pk_process_css', CSS);
+        var S = function () { var x = G.WTS_state && G.WTS_state.dispersion; return x && x.result && x.result.ok ? x : null; }, len = function (f) { return u(f, 'length', 0, 0); }, sig = function (v) { return v == null ? '—' : num(v, v >= 10 ? 1 : v >= 0.1 ? 2 : 4); }, L = function (i) { return num(parseFloat(kitStored(i)), 2); };
+        var gasTile = function (g, n) { var x = S(); if (!x) return [{ label: n + ' maximum', value: '—' }, { label: n + ' limits', value: '—' }]; var r = x.result, p = r.peak[g], v = r.verdict[g], E = r.exceed[g], to = function (e, w) { return w + (e.toEdge ? ' beyond ' : ' to ') + len(e.to_ft); }, bad = { idlh: 'bad', stel: 'warn', twa: 'warn', notAssessed: 'warn', ok: 'ok' }[v] || null; if (!p) return [{ label: n + ' maximum', value: 'no release' }];
+            return [{ label: n + (r.maxFound ? ' max at ' : ' maximum') + (r.maxFound ? '' + len(p.x / FT) : ''), value: r.maxFound ? sig(p.ppm) + ' ppm' : 'not found', st: r.maxFound ? null : 'warn', title: r.maxFound ? 'Highest concentration at ground level, and where' : 'The highest concentration lies beyond the end of the calculated range' }, { label: n + (E.idlh.reached || E.stel.reached || E.twa.reached ? ' over a limit' : ' limits'), st: bad, value: v === 'idlh' ? to(E.idlh, 'IDLH') : v === 'stel' ? to(E.stel, 'STEL') : v === 'twa' ? to(E.twa, 'TWA') : v === 'ok' ? 'below the TWA' : 'not judged', title: v === 'notAssessed' ? 'Not judged: ' + (x.notAssessedWhy || 'the plume model does not hold here') : 'The highest limit that is passed at ground level, and how far downwind' }]; };
+        var H2 = function (vent) { return function () { var s = G.WTS_state && G.WTS_state.h2sroe, b = s && s.so2, a = s && s.roe; return vent ? (a && a.ok && isFinite(+a.h2s_lbd) ? { so2: 0, h2s: +a.h2s_lbd / 24 } : null) : b && b.ok ? { so2: +b.so2_lbhr, h2s: +b.h2s_lbhr || 0 } : null; }; };
+        var F = kit().mount('dispersion', root, {
+            res: ['ds_res'], width: '356px', chartMin: 170, chartMax: 420,
+            left: [{ head: 'Release', cols: 2, ids: ['ds_src', 'ds_so2', 'ds_h2s', 'ds_heat', 'ds_frad', 'ds_hs'] }, { head: 'Weather', cols: 2, ids: ['ds_u10', 'ds_cls', 'ds_ta'] }, { fold: 'Limits, ppm', key: 'limits', cols: 2, ids: ['ds_lhi', 'ds_lhs', 'ds_lht', 'ds_lsi', 'ds_lss', 'ds_lst'] }],
+            short: { ds_src: 'Source', ds_so2: 'SO2 released', ds_h2s: 'H2S released, unburned', ds_heat: 'Heat release, total', ds_frad: 'Radiated share of it', ds_hs: 'Tip height above grade', ds_u10: 'Wind speed at 10 m', ds_ta: 'Air temperature' },
+            rules: { ds_so2: ['SO2 release rate', 0, 1e6], ds_h2s: ['H2S release rate', 0, 1e6], ds_heat: ['Flare heat release', 0, 1e5, '', { above: true }], ds_frad: ['Radiant heat fraction', 0, 100, '%'], ds_hs: ['Release height', 0, 1000], ds_u10: ['Wind speed at 10 m', 1, 100], ds_ta: ['Air temperature', -60, 140],
+                ds_lhi: ['H2S IDLH', 0, 1e5, 'ppm', { above: true, blank: true }], ds_lhs: ['H2S STEL', 0, 1e5, 'ppm', { above: true, blank: true }], ds_lht: ['H2S TWA', 0, 1e5, 'ppm', { above: true, blank: true }], ds_lsi: ['SO2 IDLH', 0, 1e5, 'ppm', { above: true, blank: true }], ds_lss: ['SO2 STEL', 0, 1e5, 'ppm', { above: true, blank: true }], ds_lst: ['SO2 TWA', 0, 1e5, 'ppm', { above: true, blank: true }] },
+            gate: [{ ids: ['ds_heat', 'ds_frad'], on: function () { return $('ds_src').value === 'flare'; }, why: 'A cold vent has no heat: counts only for a flare' }],
+            right: { '*': ['Ground-Level Maximum', 'Plume Rise', { box: 'Concentration vs', wide: true }] },
+            answers: function () { var x = S(); return gasTile('so2', 'SO2').concat(gasTile('h2s', 'H2S'), [{ label: 'Plume height', value: x ? len(x.hEff_ft) : '—', title: 'Height of the plume above grade after its final rise' }]); },
+            after: function (F) {
+                var R = $('ds_res'), c = box(R, 'Concentration vs'); foldText(F, 'ds_lhi', function () { return 'H2S ' + [L('ds_lhi'), L('ds_lhs'), L('ds_lht')].join(' / ') + ' · SO2 ' + [L('ds_lsi'), L('ds_lss'), L('ds_lst')].join(' / '); });
+                var x = box(R, 'Screening Only'), g = box(R, 'Ground-Level Maximum'), D0 = S(); if (x) shut(x);
+                if (g && D0 && !g.querySelector('.ds-lim')) {      // the limits side by side, one line per gas; the long table stays for the report
+                    var old = g.querySelector('.pgk-scroll'), E = function (e, i, k) { var t = e.notAssessed ? 'not judged' : !e.reached ? 'not reached' : (e.fromEdge ? 'from the source' : len(e.from_ft)) + ' to ' + (e.toEdge ? 'beyond ' : '') + len(e.to_ft); return '<td class="' + (e.reached ? 'ds-' + k : e.notAssessed ? 'ds-stel' : '') + '"><small>' + L(i) + ' ppm</small>' + t + '</td>'; }, r = D0.result, row = function (n, q, i) { return r.peak[q] ? '<tr><td><b>' + n + '</b></td>' + E(r.exceed[q].idlh, i[0], 'idlh') + E(r.exceed[q].stel, i[1], 'stel') + E(r.exceed[q].twa, i[2], 'stel') + '</tr>' : ''; };
+                    var t2 = mk('div', 'ds-lim rp-skip', '<table class="dtable" data-no-stack><tr><th></th><th>IDLH</th><th>STEL</th><th>TWA</th></tr>' + row('H2S', 'h2s', ['ds_lhi', 'ds_lhs', 'ds_lht']) + row('SO2', 'so2', ['ds_lsi', 'ds_lss', 'ds_lst']) + '</table>'); t2.setAttribute('data-rp-nosnap', ''); if (old) { old.parentNode.insertBefore(t2, old); off(old); }
+                }
+                if (!c || c.querySelector('.pk-tf')) return; var t = c.querySelector('.pgk-scroll'); if (!t) return;
+                var s = mk('section', 'wts-fold pk-tf', '<button type="button" class="wts-fold-b"><span class="wts-fold-t">Table by distance</span><span class="wts-fold-v"></span></button><div class="wts-fold-p"></div>'); t.parentNode.insertBefore(s, t); s.lastChild.appendChild(t); c.classList.add('ds-c'); G.WTS_ui.fold(s, { key: 'dispersion_table' });
+            },
+            bar: { take: {
+                flareghg: { label: 'Flare Emissions', hint: 'SO2, unburned H2S, heat', why: 'No result there yet', get: function () { var s = G.WTS_state && G.WTS_state.flareghg, h = s ? +s.hrs : NaN; if (!s || !(h > 0) || !isFinite(+s.so2_t)) return null; return { src: 'flare', so2: +s.so2_t * 1000 / 0.45359237 / h, h2s: isFinite(+s.h2sUnburned_kg) ? +s.h2sUnburned_kg / 0.45359237 / h : 0, heat: +s.E_MMBtu > 0 ? +s.E_MMBtu / h * 0.90 : null }; }, map: { ds_src: 'src', ds_so2: 'so2', ds_h2s: 'h2s', ds_heat: 'heat' } },
+                h2sroe: { label: 'H2S Safety, flaring', hint: 'SO2 and unburned H2S', why: 'No result on its flaring card yet', get: H2(false), map: { ds_src: function () { return 'flare'; }, ds_so2: 'so2', ds_h2s: 'h2s' } },
+                h2svent: { label: 'H2S Safety, escape', hint: 'H2S of a cold vent', why: 'No result on its radius card yet', get: H2(true), map: { ds_src: function () { return 'vent'; }, ds_so2: 'so2', ds_h2s: 'h2s' } },
+                flare: { label: 'Flare Simulation', hint: 'heat, tip height, wind, air', why: 'Nothing entered there yet', get: function () { var f = kit().saved('flare'), v = function (i) { var x = parseFloat(f[i]); return isFinite(x) ? x : null; }, q = v('fl_flow') * v('fl_nhv') * v('fl_eff') / 2400, h = v('fl_H'), w = v('fl_W'), t = v('fl_Ta'); return h == null ? null : { heat: q > 0 ? q : null, hs: h / FT, u: w == null ? null : w / 0.44704, ta: t == null ? null : t * 1.8 + 32 }; }, map: { ds_heat: 'heat', ds_hs: 'hs', ds_u10: 'u', ds_ta: 'ta' } } } }
+        });
+        if (F && F.ans) each(F.ans.children, function (b) { b.tabIndex = -1; });      // they open nothing here: no stops on the way to the first field
+    };
+
+    // ── Flare Emissions (plug-in page) ───────────────────────────────
+    P.flareghg = function (root) {
+        if (!kit() || !root) return; css('wts_pk_process_css', CSS);
+        var comp = [].map.call(root.querySelectorAll('.card'), function (c) { return c; }).filter(function (c) { return /^Gas Composition/.test(words(c.querySelector('.card-title'))); })[0], ids = [].map.call(comp.querySelectorAll('input'), function (e) { return e.id; }), sum = function () { return ids.reduce(function (a, i) { var v = parseFloat(kitStored(i)); return i === 'fe_c7n' || !isFinite(v) ? a : a + v; }, 0); };
+        var short = { fe_qg: 'Gas to flare', fe_hrs: 'Duration', fe_ce: 'Combustion efficiency', fe_ox1: 'All carbon to CO2 (factor 1)', fe_gwp: 'GWP basis', fe_tb: 'Base temperature', fe_pbase: 'Base pressure', fe_c7n: 'C7+ C no.', fe_qo: 'Liquid to burner', fe_api: 'Liquid gravity', fe_wc: 'Carbon, by mass' }, rules = { fe_qg: ['Gas to flare', 0, 500], fe_hrs: ['Flaring duration', 0, 8760, 'hr', { above: true }], fe_ce: ['Combustion efficiency', 50, 100, '%'], fe_tb: ['Base temperature', 32, 77], fe_pbase: ['Base pressure', 14.0, 15.1], fe_c7n: ['C7+ carbon number', 7, 30], fe_qo: ['Liquid to burner', 0, 1e5, '', { blank: true }], fe_api: ['Liquid gravity', 5, 90, '°API'], fe_wc: ['Carbon content', 80, 90, '%'] };
+        ids.forEach(function (i) { if (i === 'fe_c7n') return; var l = root.querySelector('label[for="' + i + '"]'), t = words(l).replace(/\s*\(%\)$/, ''); var m = /\b(C\d\+?|CO2|N2|H2S|H2)$/.exec(t); short[i] = m ? m[1] : FORMULA[t.toLowerCase()] || t; rules[i] = [t, 0, 100, '%', { blank: true }]; });
+        var rate = function (g) { return function () { var s = G.WTS_state && G.WTS_state.flareghg, h = s ? +s.hrs : 0; return h > 0 ? g(s, h) : null; }; };
+        var F = kit().mount('flareghg', root, {
+            res: ['fe_res'], width: '372px', left: [{ head: 'Flared gas', cols: 2, ids: ['fe_qg', 'fe_hrs', 'fe_ce'] }, { head: 'Gas composition, mol %', ids: ids }, { head: 'Oil or condensate to the burner', cols: 2, ids: ['fe_qo', 'fe_api', 'fe_wc'] }, { fold: 'Basis', key: 'basis', ids: ['fe_gwp', 'fe_ox1', 'fe_tb', 'fe_pbase'] }],
+            short: short, rules: rules, gate: [{ ids: ['fe_api', 'fe_wc'], on: function () { return parseFloat(kitStored('fe_qo')) > 0; }, why: 'Counts only with liquid to the burner' }], now: 'Total CO2e', hide: ['Gas Composition'],
+            right: { '*': ['Emissions for', 'Flared Gas'] },
+            after: function (F) { var h = F.root.querySelector('.fe-sum'), t = sum(), off1 = Math.abs(t - 100) > 0.5; if (h) { h.textContent = 'total ' + num(t, 2) + (off1 ? ', taken as 100' : ''); h.classList.toggle('is-off', off1); } },
+            bar: { take: { oilgas: from(OG, { hint: 'gas rate', map: { fe_qg: 'gas' } }), sheet: { fe_qg: 'gas' }, sim: { fe_qg: 'gas' }, flare: { label: 'Flare Simulation', hint: 'gas rate, efficiency', why: 'Nothing entered there yet', get: function () { var f = kit().saved('flare'); return f.fl_flow == null ? null : f; }, map: { fe_qg: 'fl_flow', fe_ce: 'fl_eff' } } },
+                send: [{ to: 'dispersion', label: 'SO2 / H2S Dispersion', hint: 'SO2, unburned H2S, heat', why: function () { return rate(function () { return true; })() ? null : 'No result yet'; }, map: { ds_src: function () { return 'flare'; }, ds_so2: rate(function (s, h) { return +s.so2_t * 1000 / 0.45359237 / h; }), ds_h2s: rate(function (s, h) { return +s.h2sUnburned_kg / 0.45359237 / h; }), ds_heat: rate(function (s, h) { return +s.E_MMBtu > 0 ? +s.E_MMBtu / h * 0.90 : null; }) } }] }
+        });
+        if (!F) return; side(['fe_c1']); var g = $('fe_c1').closest('.fg'), hd = g.previousElementSibling; g.classList.add('fe-comp'); if (hd && hd.classList.contains('fg-head')) hd.insertAdjacentHTML('beforeend', ' <span class="fe-sum rp-skip"></span>');
+        $('fe_ox1').closest('.fg-item').classList.add('fe-tick'); $('fe_c7n').title = 'Average carbon number of the C7+ fraction';
+        foldText(F, 'fe_gwp', function () { return words($('fe_gwp').options[$('fe_gwp').selectedIndex]).replace(/^IPCC\s*/, '').split(' ')[0] + ' · ' + u(parseFloat(kitStored('fe_tb')), 'temperature', 1) + ' · ' + u(parseFloat(kitStored('fe_pbase')), 'pressureA', 3) + ($('fe_ox1').checked ? ' · factor 1' : ''); });
+    };
+    var FORMULA = { 'i-butane': 'iC4', 'n-butane': 'nC4', 'i-pentane': 'iC5', 'n-pentane': 'nC5' };
+
+    // two columns where they fit; whole lines for wide tables and closed boxes; the tall box at the left, the others fill the column beside it
+    var CSS = '.pk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(290px,34%),1fr));grid-auto-flow:row dense;align-items:start;align-content:start}.pk-grid>.pgk-res{display:contents}.pk-grid>.pgk-say,.pk-grid .wts-pane-off,.pk-grid .pgk-wide,.pk-grid .val-error,.pk-grid .pgk-wait{grid-column:1/-1}.pk-grid>.pgk-say{margin:0 4px 6px}.pgk .pk-grid>.pgk-res>*,.pgk .pk-grid>.card{margin:0 4px 8px}.pk-grid .pk-tall,.pk-grid>.pk-api{grid-row:span 2}.pk-grid>.pgk-res>*{order:var(--pgk-o,90)}.pk-grid>.pgk-res>.wts-pane-off{order:99}.pk-grid>.card{order:95}' +
+        '#pgk_sephand[data-tab=sens] .wts-in{flex:0 0 100%}#pgk_sephand .wts-out>.sh-meth{grid-column:1/-1;columns:2 340px;column-gap:24px}#pgk_sephand .sh-meth>.card-title{column-span:all}#pgk_sephand .sh-meth>:is(table,p){break-inside:avoid}.sh-cure{color:var(--blue);font-size:12px;padding:0 0 2px 14px}' +
+        // fields side by side: name and unit over the field
+        '.pgk .pk-side.fg.wts-line,.main[data-w=s] .pgk .pk-side.fg.wts-line{grid-template-columns:repeat(auto-fit,minmax(80px,1fr));gap:4px 6px;margin-top:4px}.pgk .sh-four.pk-side.fg.wts-line,.main[data-w=s] .pgk .sh-four.pk-side.fg.wts-line{grid-template-columns:56px repeat(3,minmax(0,1fr))}.pgk .pk-side.wts-line>.fg-item{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:16px auto;gap:1px 2px;min-height:0}.pgk .pk-side.wts-line>.fg-item>label{white-space:nowrap;display:block;-webkit-line-clamp:none}.pgk .pk-side.wts-line>.fg-item>:is(input,select){grid-column:1/-1;grid-row:2}.pgk .pk-side.wts-line>.fg-item>:is(.wts-u,.wts-u0){grid-column:2;grid-row:1;align-self:center}' +
+        '.sh-tb{max-width:none}.pgk .sh-tb td{font-variant-numeric:tabular-nums;padding:2.5px 8px}.sh-tb .sh-v{font-weight:600}.sh-tb tr.is-bad>.sh-v,.sh-tb .sh-x{color:var(--red)}.sh-tb tr:not(.is-bad)>.sh-v{color:var(--green)}.sh-tb tr.is-warn>.sh-e{color:var(--yellow)}.sh-tb .sh-no{color:var(--text2)}.sh-tb .sh-cr>td{padding-top:0;color:var(--blue);font-size:12px}.sh-tb tr.has-cr>td{border-bottom:0}.sh-note{margin-top:6px;font-size:12px;line-height:1.4;color:var(--text2)}' +
+        // relief valve: the letter big over its rows
+        '.pk-big{display:flex;align-items:baseline;gap:10px;margin:2px 0 6px;font-size:13px;line-height:1.35}.pk-big>b{font-size:24px;line-height:28px;color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap}.pk-big.is-ok>b{color:var(--green)}.pk-big.is-bad,.pk-big.is-bad>b,.pk-over{color:var(--red)}.pk-over{font-size:12.5px;margin-top:4px}.pk-big:empty{display:none}.pgk .pk-api .dtable td{padding:2px 8px}.pk-api tr.is-on>td{background:rgba(240,136,62,.16)}.pgk .pk-grid.wts-out>.wts-fold{order:97;margin:0 4px 8px}.pgk .wts-fold-p>.info-bar{margin:0;padding:0;border:0;background:none;color:var(--text2);font-size:12px}#pgk_prv .wts-in .info-bar{margin:0 0 6px;padding:0;border:0;background:none;color:var(--text2);font-size:12px}#pgk_prv .wts-in .card-title{font-size:12px;margin-bottom:4px}' +
+        '@media (pointer:coarse){.pgk .sh-four.pk-side.fg.wts-line{grid-template-columns:48px repeat(3,minmax(0,1fr))}.pgk .sh-four .fg-item>label{font-size:10.5px}#pgk_sephand[data-tab=vessel] .wts-out.is-slide{max-height:none!important;overflow:visible}.main:not([data-w=s]) #pgk_flare .pk-side.fg.wts-line{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:360px){.main[data-w=s] .pgk .sh-four.pk-side.fg.wts-line,.main[data-w=s] #pgk_flare .pk-side.fg.wts-line{grid-template-columns:repeat(2,minmax(0,1fr))}}' +
+        '.pgk .fe-comp.pk-side.fg.wts-line,.main[data-w=s] .pgk .fe-comp.pk-side.fg.wts-line{grid-template-columns:repeat(4,minmax(0,1fr))}.pgk .fe-comp .wts-u0{display:none}.fe-sum{font-weight:500;color:var(--text2);margin-left:6px}.fe-sum.is-off{color:var(--yellow)}.pgk .fe-tick>input{width:18px!important;height:18px!important;margin:0!important;justify-self:start}.pgk .ds-c{display:flex;flex-direction:column}.pgk .ds-c>.chart-wrap{order:1}.pgk .ds-c>.wts-fold{order:2;margin:4px 0 0}.pgk .ds-lim td{vertical-align:top;padding:3px 6px;font-size:12px}.pgk .ds-lim th{padding:3px 6px}.ds-lim small{display:block;font-size:11px;color:var(--text2)}.ds-lim .ds-idlh{color:var(--red);font-weight:600}.ds-lim .ds-stel{color:var(--yellow);font-weight:600}.pk-fail>td{background:rgba(248,81,73,.09)}.pgk tr.is-on>td{background:rgba(240,136,62,.16)}.pgk .wts-out .card>.info-bar{margin:0 0 6px!important;padding:0;border:0;background:none;color:var(--text2);font-size:12px}' +
+        // flare: drawing in the middle, table at the right
+        '#pgk_flare .wts-out{display:flex;flex-wrap:wrap;align-items:flex-start;gap:0 10px}#pgk_flare #fl_stage{flex:999 1 340px!important;min-width:0}#pgk_flare .fl-side{flex:1 1 300px;min-width:0}.main[data-w=xl] #pgk_flare .fl-side{flex-basis:330px}#pgk_flare .flare-canvas-wrap{height:auto;width:100%;box-sizing:border-box;margin:0 0 8px}#pgk_flare .flare-canvas-wrap canvas{height:auto}#pgk_flare .info-bar:empty{display:none}#pgk_flare .fg.wts-line{--wts-fw:80px;--wts-uw:62px}#pgk_flare .is-calc>input{border-style:dashed;background:none;color:var(--text2)}.fl-nou>.wts-u0{visibility:hidden}.fl-how{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;font-size:11.5px;line-height:15px;min-height:30px;color:var(--text2);margin:-3px 0 0}#pgk_flare .fl-add>.fg-item:last-child{grid-template-columns:auto minmax(0,1fr) auto}#pgk_flare .fl-add>.fg-item:last-child>.wts-b{grid-column:3;grid-row:1;width:auto}#pgk_flare .fl-add .wts-b{height:28px;min-height:0;padding:0 9px;font-size:12px;white-space:nowrap}@media (pointer:coarse){#pgk_flare .fl-add .wts-b{height:36px}}.main[data-w=s] #pgk_flare .flare-canvas-wrap canvas{min-height:300px}.fl-amb i{border:1px solid var(--text2)}#pgk_flare .fl-side .pgk-res{display:block;margin:0}#pgk_flare .fl-side .pgk-res>.rbox{margin:0 0 8px}' +
+        '.fl-zoom{display:flex;gap:4px;flex:none}.fl-zoom>.wts-b{width:30px;height:26px;padding:0;min-height:0;font-size:15px;line-height:1;justify-content:center}@media (pointer:coarse){.fl-zoom>.wts-b{width:38px;height:38px}}' +
+        '.pgk .fl-tb{max-width:none}#fl_rad_s .fl-tb{table-layout:fixed}#fl_rad_s .fl-tb th:nth-child(2){width:27%}#fl_rad_s .fl-tb th:nth-child(3){width:21%}.pgk .fl-tb td{vertical-align:top;padding:4px 4px;font-variant-numeric:tabular-nums}.pgk .fl-tb th{padding:3px 6px}.fl-tb i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}.fl-tb small{color:var(--text2);font-size:11px;margin-left:6px;white-space:nowrap}.fl-tb small.fl-say{display:block;margin-left:15px;line-height:1.3;white-space:normal}.fl-tb .fl-d{font-weight:700;font-size:13px;color:var(--text)}.fl-tb .fl-no{color:var(--text2);white-space:nowrap}.pgk .fl-spl{margin-top:8px}' +
+        '#pgk_flare #fl_custom_rows{margin:0 0 6px!important}#pgk_flare #fl_custom_rows button{min-width:28px;min-height:26px}#pgk_flare .wts-top{position:sticky}.main[data-w=s] #pgk_flare .card.fl-sitebox{position:static;width:auto;max-width:none;margin:6px 0 0;box-shadow:none}.card.fl-sitebox{position:absolute;right:0;top:44px;z-index:33;width:300px;max-width:calc(100% - 8px);box-sizing:border-box;margin:0;padding:10px 12px;border:1px solid var(--accent);box-shadow:0 12px 32px rgba(0,0,0,.5)}.fl-sitebox .fg.wts-line{--wts-fw:92px!important}.fl-sitebox .fl-site-r{margin:0 0 8px}.fl-sitebox>.wts-b{margin:8px 6px 0 0}.fl-pick{display:inline-flex;align-items:center;cursor:pointer}@media (pointer:coarse){#pgk_flare #fl_custom_rows button{min-width:36px;min-height:36px}}';
+
+    P.errors = errors; P.clear = clear; P.twin = twin; P.off = off; P.put = put;
+    G.WTS_processForms = P;
+})();
+
+// ─── END 48-calc-pk-process ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -48784,7 +49334,9 @@ integrity: {
         var ds = [];
         if (r.peak.h2s) ds.push({ label: 'H2S', color: '#f0883e', data: pts('h2s'), points: false, width: 2 });
         if (r.peak.so2) ds.push({ label: 'SO2', color: '#58a6ff', data: pts('so2'), points: false, width: 2 });
-        ds.push({ label: 'IDLH 100 ppm', color: '#f85149', dash: [6, 4], data: hline(r.limits.h2sIdlh), points: false, width: 1 });
+        // the line says the limit that was typed; two lines when the two gases have different ones
+        var IL = r.limits.h2sIdlh, IS = r.limits.so2Idlh, two = IL !== IS, idlh = function (v, n) { if (v > 0) ds.push({ label: n + 'IDLH ' + _fmt(v, 2) + ' ppm', color: '#f85149', dash: n === 'SO2 ' ? [2, 3] : [6, 4], data: hline(v), points: false, width: 1 }); };
+        if (!two) idlh(IL, ''); else { if (r.peak.h2s) idlh(IL, 'H2S '); if (r.peak.so2) idlh(IS, 'SO2 '); }
         if (r.peak.h2s) ds.push({ label: 'H2S STEL', color: '#d29922', dash: [3, 3], data: hline(r.limits.h2sStel), points: false, width: 1 });
         if (r.peak.so2) ds.push({ label: 'SO2 STEL', color: '#a371f7', dash: [3, 3], data: hline(r.limits.so2Stel), points: false, width: 1 });
         // a range that goes past the fitted 10 km (r.extrapolated): a line across the chart where the extrapolation begins
@@ -48794,7 +49346,8 @@ integrity: {
                 data: [{ x: xF, y: Math.log10(FLOOR) }, { x: xF, y: Math.log10(r.limits.h2sIdlh) }] });
         }
         try {
-            draw(cv, ds, { xLabel: 'Distance downwind (' + _lab('length', 'ft') + ')', yLabel: 'log10 concentration (ppm)', xMin: 0, xDec: 0, yDec: 1 });
+            var put = function (c) { draw(c, ds, { xLabel: 'Distance downwind (' + _lab('length', 'ft') + ')', yLabel: 'log10 concentration (ppm)', xMin: 0, xDec: 0, yDec: 1 }); };
+            if (G.WTS_pageKit) G.WTS_pageKit.chart(cv, put); else put(cv);
         } catch (e) { /* decorative */ }
     }
 
@@ -48921,6 +49474,7 @@ integrity: {
             '</div></div>';
         _tag(UNITS);
         var root = _byId('ds_root');
+        if (G.WTS_processForms) G.WTS_processForms.dispersion(root);      // 6.6: the form of the page (48-calc-pk-process.js)
         if (root && root.addEventListener) {
             root.addEventListener('change', function (e) {
                 if (e && e.target && /^ds_/.test(e.target.id || '')) G.calcDispersion();
@@ -53270,6 +53824,7 @@ integrity: {
     var U = G.WTS_units, x = cur && cur.ex, k = place0(), r = kept()[k], l, S = G.WTS_state || {}, say = G.WTS_ui && G.WTS_ui.say ? G.WTS_ui.say : function () {};
     if (cur.route !== route()) return;
     if (r) { putBack(k, r); calc(r.calc); exBtn(); say('Your values are back'); return; }
+    if (!$(Object.keys(x.set)[0])) { var tb = q('#pgBody [role=tab][data-help="' + cur.id + '"]'); if (tb) tb.click(); }      // a tab that is drawn when it is opened (PRV)
     l = Object.keys(x.set).map(function (id) { var e = $(id); return e ? { id: id, v: val(e), b: e.localName === 'input' && e.type !== 'checkbox' && U && U.entryNow ? U.entryNow(e) : null } : null; }).filter(Boolean); if (!l.length) return;
     var c = nowOf(l.map(function (v) { return v.id; })); l.forEach(function (v) { v.c = c[v.id]; });
     was = { k: k, s: {} }; Object.keys(S).forEach(function (n) { was.s[n] = S[n]; }); mine[k] = 1; r = { sys: sys(), calc: x.calc || '', had: !!snaps()[cur.route], l: l, n: {} }; busy = true;

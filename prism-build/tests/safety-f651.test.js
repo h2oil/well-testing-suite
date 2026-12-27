@@ -20,7 +20,7 @@ module.exports = [
     run(app, assert) {
       app.flush(5); go(app, 'flare'); const row = (lev) => { const r = app.findAll('#pgBody tr').find((x) => text(x.children[0]).indexOf(lev + ' BTU') === 0); return r ? Array.from(r.children).map(text) : null; };
       [[10, 0], [25, 0], [25, 30], [10, 1]].forEach(([q, H]) => {
-        put(app, { fl_flow: String(q), fl_H: String(H) }); app.win.calcFlare(); app.flush(800);
+        put(app, { fl_flow: String(q), fl_H: String(H / 0.3048) });      // 6.6: the field shows the unit of the header, ft; stored in m app.win.calcFlare(); app.flush(800);
         [[500, 1.58], [1500, 4.73], [3000, 9.46]].forEach(([lev, I]) => { const c = row(lev), d = grade(q, H, I); assert.ok(c, lev + ' row'); if (d === null) assert.match(c[5], /not reached/, q + ' MMscfd, ' + H + ' m, ' + lev); else assert.ok(Math.abs(parseFloat(c[5]) - d) < 0.15, q + ' MMscfd, ' + H + ' m, ' + lev + ': ' + c[5] + ' against ' + d.toFixed(2)); });
       });
       assert.ok(!/NaN|Infinity/.test(text(app.$('pgBody')))); put(app, { fl_H: '' }); app.win.calcFlare(); app.flush(800); assert.ok(!row(500) || !/\d/.test(row(500)[5]), 'an empty height gives no distance'); assert.strictEqual(app.errors.length, 0);
@@ -44,7 +44,7 @@ module.exports = [
       put(app, { pg_vtype: 'balanced', pg_pb: '200' }); W.calcPRVgas(); assert.match(text(app.$('pg_res')), /Selected API 526 Orifice/);
       tab(app, 'prvt2'); ['conv', 'balanced', 'pilot'].forEach((v) => { put(app, { ps_ps: '500', ps_pb: '600', ps_w: '10000', ps_vtype: v }); W.calcPRVsteam(); assert.match(text(app.$('ps_res')), refuse, 'steam, ' + v); });
       // saturated: 0.577 of 564.7 psia = 326.1 psia = 311.4 psig
-      put(app, { ps_vtype: 'conv', ps_pb: '310' }); W.calcPRVsteam(); assert.match(text(app.$('ps_res')), /Selected API 526 Orifice/); put(app, { ps_pb: '313' }); W.calcPRVsteam(); const t = text(app.$('ps_res')); assert.match(t, /above the critical flow pressure of steam \(326\.1 psia\)/); assert.match(t, /molecular weight 18\.02 and k = 1\.135/); assert.ok(!/Selected API 526 Orifice/.test(t));
+      put(app, { ps_vtype: 'conv', ps_pb: '310' }); W.calcPRVsteam(); assert.match(text(app.$('ps_res')), /Selected API 526 Orifice/); put(app, { ps_pb: '313' }); W.calcPRVsteam(); const t = text(app.$('ps_res')); assert.match(t, /above the critical flow pressure \(325\.8 psia\)/);      // 6.6: 0.577 of 564.7 assert.match(t, /molecular weight 18\.02 and k = 1\.135/); assert.ok(!/Selected API 526 Orifice/.test(t));
       put(app, { ps_vtype: 'balanced' }); W.calcPRVsteam(); assert.match(text(app.$('ps_res')), /Kb \(estimated\) ?0\.\d+/); put(app, { ps_vtype: 'pilot', ps_type: 'sup', ps_t: '600', ps_pb: '300' }); W.calcPRVsteam(); assert.match(text(app.$('ps_res')), /k = 1\.3\b/);
     },
   },

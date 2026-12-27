@@ -108,18 +108,13 @@ module.exports = [
       // 6.3: a kept result that says FAIL (Separator Rating at its defaults) is 'warn' on the dashboard; here it only counts that it is not out of date
       const wait = () => app.flush(2000), shown = (id) => !!app.el(id).querySelector('.rrow');
       const open = (p, fn) => { go(app, p); const tab = { calcPRVsteam: 'prvt2', calcPRVliquid: 'prvt3' }[fn]; if (tab) { app.el(tab).click(); app.flush(5); } };
-      // Oil & Gas Rate calculates by itself since 6.6: its result stands there after the return, so the new site pressure is worked out and captured at once
-      site(app, null); open('oilgas'); set(app, { og_sp: 10 }); w.calcOilGas(); w.WTS_snapshotNow(); wait(); const old0 = JSON.stringify(snaps().oilgas.results); go(app, 'home'); open('oilgas');
-      assert.ok(shown('og_res'), 'oilgas: the result stands there after the return'); assert.strictEqual(state('oilgas'), 'result'); assert.strictEqual(JSON.stringify(snaps().oilgas.results), old0, 'opening the page captures nothing');
-      site(app, 12.2); wait(); assert.match(app.el('og_res').textContent, /12\.200 psia \(site setting\)/); assert.strictEqual(state('oilgas'), 'result'); assert.match(JSON.stringify(snaps().oilgas.results), /12\.200 psia \(site setting\)/, 'oilgas: captured again');
-      for (const [p, fn, res, v] of [['seprate', 'calcSepRate', 'sr_res', {}], ['sephand', 'calcSepHandling', 'sh_res', { sh_p: 10, sh_pd: 0 }], ['prv', 'calcPRVgas', 'pg_res', {}], ['prv', 'calcPRVsteam', 'ps_res', {}]]) {
+      // 6.6: all these pages calculate by themselves: the result stands there after the return, so the new site pressure is worked out and captured at once
+      for (const [p, fn, res, v] of [['oilgas', 'calcOilGas', 'og_res', { og_sp: 10 }], ['seprate', 'calcSepRate', 'sr_res', {}], ['sephand', 'calcSepHandling', 'sh_res', { sh_p: 10, sh_pd: 0 }], ['prv', 'calcPRVgas', 'pg_res', {}], ['prv', 'calcPRVsteam', 'ps_res', {}]]) {
         const what = p + ' ' + fn; site(app, null); open(p, fn); set(app, v); w[fn](); w.WTS_snapshotNow(); wait(); const old = JSON.stringify(snaps()[p].results);
-        go(app, 'home'); assert.strictEqual(state(p), 'result', what); open(p, fn); assert.ok(!shown(res), what + ': no result after the return');
-        site(app, 12.2); wait(); assert.ok(!shown(res), what + ': none is put there'); assert.strictEqual(state(p), 'stale', what + ', open'); assert.match(w.WTS_shell.status(p).text, /site atmospheric pressure/);
-        go(app, 'home'); assert.strictEqual(state(p), 'stale', what + ', left'); assert.strictEqual(JSON.stringify(snaps()[p].results), old);
-        // worked out on screen: the mark is gone; the next change is captured with it, not left behind in the report
-        open(p, fn); w[fn](); w.WTS_snapshotNow(); wait(); assert.strictEqual(state(p), 'result', what + ', recalculated'); assert.match(JSON.stringify(snaps()[p].results), /12\.200 psia \(site setting\)/);
-        site(app, 13); wait(); assert.strictEqual(state(p), 'result', what); assert.match(JSON.stringify(snaps()[p].results), /13\.000 psia \(site setting\)/, what + ': captured again');
+        go(app, 'home'); assert.strictEqual(state(p), 'result', what); open(p, fn); assert.ok(shown(res), what + ': the result stands there after the return'); assert.strictEqual(JSON.stringify(snaps()[p].results), old, what + ': opening the page captures nothing');
+        for (const [a, t] of [[12.2, /12\.200 psia \(site setting\)/], [13, /13\.000 psia \(site setting\)/]]) {
+          site(app, a); wait(); assert.match(app.el(res).textContent, t, what); assert.strictEqual(state(p), 'result', what); assert.match(JSON.stringify(snaps()[p].results), t, what + ': captured again');
+        }
       }
       // a refusal on screen: the captured rate is of the old pressure
       site(app, null); go(app, 'oilgas'); set(app, { og_sp: -13, og_dp: 5 }); w.calcOilGas(); w.WTS_snapshotNow(); wait(); assert.strictEqual(state('oilgas'), 'result');
@@ -188,7 +183,9 @@ module.exports = [
     wp: WP, opts: { hostPatches: ['v5-shell'] },
     run(app, assert) {
       const w = app.win, H = HOST.prv, area = () => w._prvLast.A_in2; let printed = ''; w.__reportOverride = (t, c) => { printed = c; };
-      go(app, 'prv'); w.calcPRVgas(); assert.strictEqual(sha(html(app, 'pg_res')), 'e87d701ecae72576', 'B0 default');
+      // 6.6 adds lines: the ✗ / ⚠ notes, and for steam the back pressure and the critical flow pressure. Without them the result is the one of 6.1, letter for letter.
+      const was = (id) => html(app, id).replace(/<div style="margin: ?4px 0;[^>]*>[✗⚠][^<]*<\/div>/g, ''), wasSteam = () => was('ps_res').replace(/\n {6}<div class="rrow"><span class="rl">(Back Pressure P₂|Critical Flow Pressure Pcf)<\/span>.*?<\/span><\/div>/g, '').replace(/\n {6}\n {4}<\/div>/, '\n    </div>');
+      go(app, 'prv'); w.calcPRVgas(); assert.strictEqual(sha(was('pg_res')), 'e87d701ecae72576', 'B0 default'); assert.match(app.el('pg_res').textContent, /⚠ Back pressure is 12 % of the set pressure/);
       set(app, { pg_ps: H.set_psig, pg_pb: 0 }); w.calcPRVgas(); assert.strictEqual(area(), 10.583797837590083, 'B0 critical'); assert.strictEqual(sha(html(app, 'pg_res')), '15ee593593a1ac95');
       w.prvExportPDF('gas'); assert.ok(printed && !/Atmospheric/.test(printed), 'report without the setting');
       const a0 = area(); site(app, H.patm); assert.near(area() / a0, H.areaFactor, H.tol, 'the open page follows'); assert.near((55 + 14.7) / (55 + 12.2), H.areaFactor, H.tol, 'hand');
@@ -197,12 +194,12 @@ module.exports = [
       const sub = (pa) => { const p1 = 55 + pa, p2 = 30 + pa, k = 1.4, r = p2 / p1, c = Math.pow(2 / (k + 1), k / (k - 1)); assert.ok(r > c, 'subcritical');
         const F2 = Math.sqrt(k / (k - 1) * Math.pow(r, 2 / k) * (1 - Math.pow(r, (k - 1) / k)) / (1 - r)); return 50000 / (735 * F2 * 0.975) * Math.sqrt(760 / (28.97 * p1 * (p1 - p2))); };
       set(app, { pg_pb: 30 }); w.calcPRVgas(); assert.rel(area(), sub(12.2), 1e-9, 'subcritical'); assert.strictEqual(w._prvLast.isCritical, false);
-      site(app, null); assert.strictEqual(area(), 10.902192095816273, 'B0 subcritical'); assert.strictEqual(sha(html(app, 'pg_res')), '3fc35ab3502a9d8d'); assert.rel(area(), sub(14.7), 1e-9);
+      site(app, null); assert.strictEqual(area(), 10.902192095816273, 'B0 subcritical'); assert.strictEqual(sha(was('pg_res')), '3fc35ab3502a9d8d'); assert.rel(area(), sub(14.7), 1e-9);
       // the critical-flow test itself: back pressure 23 psig: (23 + 14.7)/69.7 = 0.5409 is subcritical, (23 + 12.2)/67.2 = 0.5238 is critical (limit 0.5283)
       set(app, { pg_pb: 23 }); w.calcPRVgas(); assert.strictEqual(w._prvLast.isCritical, false); site(app, 12.2); assert.strictEqual(w._prvLast.isCritical, true, 'the same atmosphere in the test'); site(app, null);
-      app.el('prvt2').click(); app.flush(5); w.calcPRVsteam(); assert.strictEqual(sha(html(app, 'ps_res')), '183cf4a9b354c223', 'B0 steam'); const s0 = area();
+      app.el('prvt2').click(); app.flush(5); w.calcPRVsteam(); assert.strictEqual(sha(wasSteam()), '183cf4a9b354c223', 'B0 steam'); const s0 = area();
       site(app, 12.2); assert.rel(area() / s0, (550 + 14.7) / (550 + 12.2), 1e-12, 'steam, hand'); assert.strictEqual(atmRow(app, 'ps_res').length, 1); w.prvExportPDF('steam'); assert.match(printed, /12\.200 psia \(site setting\)/);
-      site(app, null); set(app, { ps_ps: 1600 }); w.calcPRVsteam(); assert.strictEqual(area(), 0.1109457468968718, 'B0 steam above 1500 psia'); assert.strictEqual(sha(html(app, 'ps_res')), '257c2781ab5950e0');
+      site(app, null); set(app, { ps_ps: 1600 }); w.calcPRVsteam(); assert.strictEqual(area(), 0.1109457468968718, 'B0 steam above 1500 psia'); assert.strictEqual(sha(wasSteam()), '257c2781ab5950e0');
       w.WTS_snapshotNow(); go(app, 'home'); site(app, 12.2); assert.strictEqual(w.WTS_shell.status('prv').state, 'stale');
       assert.deepEqual(app.consoleErrors(), []);
     },

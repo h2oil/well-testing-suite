@@ -272,7 +272,7 @@ module.exports = [
       const pages = [['pumpsz', 'calcPumpSz', 'ps_res'], ['analogsig', 'calcAnalogSig', 'as_res'], ['gensz', 'calcGenSz', 'gs_res'],
         ['cablesz', 'calcCableSz', 'cs_res'], ['vdrop', 'calcVDrop', 'vd_res'], ['flamearr', 'calcFlameArr', 'fa_res'],
         ['fluid', 'calcAPIcorr', 'fp_res'], ['elec', 'calcElec', 'el_res'], ['sephand', 'calcSepHandling', 'sh_res']];
-      const n = (id) => app.findAll('#' + id + ' .rrow').length + app.findAll('#' + id + ' td').length;
+      const n = (id) => app.findAll('#' + id + ' .rrow').concat(app.findAll('#' + id + ' td')).filter((e) => !e.closest('.rp-skip')).length;      // what the report holds; 6.6 shows some of it in a second form
       W.WTS_units.setSystem('metric');
       try {
         for (const [pg, fn, id] of pages) {

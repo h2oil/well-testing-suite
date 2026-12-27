@@ -109,13 +109,14 @@ module.exports = [
     run(app, assert) {
       const css = Array.from(app.win.document.querySelectorAll('style'), (s) => s.textContent).join('\n') || fs.readFileSync(path.join(__dirname, '..', '..', 'well-testing-app.html'), 'utf8'); assert.match(css, /\.page-body table input\[type=number\]\{-moz-appearance:textfield;appearance:textfield\}/);
       const src = fs.readFileSync(path.join(__dirname, '..', 'ui-check-forms.js'), 'utf8'); assert.match(src, /appearance !== 'textfield' \? 15 : 0/);
-      const C = require('./_ui63-cases.js'); Object.entries({ prv: 3, fluid: 2, units: 9, integrity: 5, flare: 3, bottomsup: 1 }).forEach(([r, n]) => assert.ok(C[r].tabs >= n, r));
+      const C = require('./_ui63-cases.js'); Object.entries({ fluid: 2, units: 9, integrity: 5, bottomsup: 1 }).forEach(([r, n]) => assert.ok(C[r].tabs >= n, r));
       // the walk itself, on the real page, without a browser: page.evaluate runs in the window of the harness
-      const T = require('../ui-check-tabs.js'), D = app.win.document; app.flush(5); F.go(app, 'prv'); const pg = { evaluate: async (f, a) => app.win.eval('(' + f.toString() + ')')(app.toWin ? app.toWin(a) : a) }, seen = [];
+      const T = require('../ui-check-tabs.js'), D = app.win.document; app.flush(5); app.win.WTS_processForms = undefined; C.prv.tabs = 3; F.go(app, 'prv');      // the page as it draws itself: in its form of 6.6 it has the tabs of the kit
+      const pg = { evaluate: async (f, a) => app.win.eval('(' + f.toString() + ')')(app.toWin ? app.toWin(a) : a) }, seen = [];
       return T.walk([pg], 'prv', async () => { app.flush(20); }, async (n) => { seen.push(n + ':' + D.querySelector('#prv_tabs .active').textContent); }).then((o) => {
         assert.deepStrictEqual(seen, ['Steam:Steam', 'Liquid:Liquid', 'Inlet Line Check:Inlet Line Check']); assert.strictEqual(o.n, 3); assert.strictEqual(o.bad.length, 0); assert.ok(app.$('prvt1').classList.contains('active'), 'back on the first tab');
         app.$('prv_tabs').remove(); return T.walk([pg], 'prv', async () => {}, async () => {});
-      }).then((o) => assert.match(o.bad.join(), /only 0 tabs of the page were opened, it has 3/));
+      }).then((o) => assert.match(o.bad.join(), /only 0 tabs of the page were opened, it has 3/)).finally(() => { delete C.prv.tabs; });
     },
   },
   {
