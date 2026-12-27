@@ -497,7 +497,7 @@ module.exports = [
       assert.near(cell('Time to reach RV'), Vstd * (m(125) - m(112)) / 14.7 / (1e6 / 86400), 0.03); // 26.1 s (ideal 24.0)
       assert.includes(app.el('wts_esdhi_results').textContent, 'PASS');
       set(app, { wts_esdhi_hp: 120 }); app.click('wts_esdhi_calc');      // 96 % of MAWP
-      assert.match(app.el('wts_esdhi_results').textContent, /less than 10 % below MAWP.*≤ 113 psig/);
+      assert.match(app.el('wts_esdhi_results').textContent, /less than 10 % below MAWP.*≤ 112 psig/);      // 6.6: 112.5 is rounded down, 113 is above 90 % of the MAWP
       set(app, { wts_esdhi_hp: 112 });
       set(app, { wts_esdhi_volume: '' });
       app.click('wts_esdhi_calc');

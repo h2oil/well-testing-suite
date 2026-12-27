@@ -205,8 +205,8 @@ module.exports = [
       assert.near(real.timeToReachRV_ideal_s, ideal.timeToReachRV_s, 1e-9, 'ideal time reported alongside');
       // Suggested Hi-Pilot: m(HP*) = m(RV) − q·t_resp·14.7/V_std; at that HP the real fill time equals the response time.
       const hp = parseFloat(real.rationale.match(/drop the Hi-Pilot to ≤ ([\d.]+)/)[1]);
-      const chk = H(app.toWin(Object.assign({}, inp, { gasModel: 'real', hiPilotSetting_psig: hp - 1 })));
-      assert.ok(chk.pass, 'the suggested Hi-Pilot (less 1 psi) passes its own check: ' + chk.timeToReachRV_s);
+      const chk = H(app.toWin(Object.assign({}, inp, { gasModel: 'real', hiPilotSetting_psig: hp })));      // 6.6: the number itself passes (rounded down)
+      assert.ok(chk.pass, 'the suggested Hi-Pilot passes its own check: ' + chk.timeToReachRV_s);
       // A pass that rests on Z: real 2.47 s > 2.0 s response > ideal 1.54 s → caution note.
       const mid = H(app.toWin(Object.assign({}, inp, { gasModel: 'real', esdResponseTime_s: 2.0 })));
       assert.ok(mid.pass && mid.notes.some((x) => /rests on real-gas Z/.test(x)), mid.notes.join(' | '));
@@ -244,7 +244,7 @@ module.exports = [
       assert.ok(/Illustrative only/.test(t) && /Dispersion page/.test(t), 'flammability footprint labelled illustrative');
       assert.ok(/Critical pressure behind the RO/.test(t) && /choked/.test(t), 'critical-pressure row');
       app.input('wts_ll_ro_cd', '0.61'); app.flush(10);
-      assert.ok(new RegExp(r6.ro_required_size_64ths.toFixed(1) + '/64').test(app.el('wts_ll_results').textContent), 'page uses the Cd input');
+      assert.ok(new RegExp((Math.floor(r6.ro_required_size_64ths * 10) / 10).toFixed(1) + '/64').test(app.el('wts_ll_results').textContent), 'page uses the Cd input');
     },
   },
   {

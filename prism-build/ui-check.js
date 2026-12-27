@@ -65,7 +65,7 @@ function doStep(o) {
 // what leaves the page on both sides; the files a page makes itself in place of the readers above, when its case names them
 async function readBoth(S, route, advance) {
   // 6.6: a page that calculates by itself (WTS_pageKit, live) is compared after a press of its Calculate buttons on both sides: the old page has no result before
-  if (await S[1].page.evaluate((r) => !!(window.WTS_pageKit && window.WTS_pageKit.isLive(r)), route)) { LIVE[route] = 1; await Promise.all(S.map((s) => s.page.evaluate(() => { [...document.querySelectorAll('#pgBody button[onclick]')].filter((b) => /^\s*(window\.)?calc[A-Z]/.test(b.getAttribute('onclick')) && !/UseZ/.test(b.getAttribute('onclick')) && !b.closest('[data-pane-off]')).forEach((b) => b.click()); }))); await Promise.all(S.map((s) => advance(s, 250))); }
+  if (await S[1].page.evaluate((r) => !!(window.WTS_pageKit && window.WTS_pageKit.isLive(r)), route)) { LIVE[route] = 1; await Promise.all(S.map((s) => s.page.evaluate((own) => { if (own) document.querySelector(own).click(); [...document.querySelectorAll('#pgBody button[onclick]')].filter((b) => /^\s*(window\.)?calc[A-Z]/.test(b.getAttribute('onclick')) && !/UseZ/.test(b.getAttribute('onclick')) && !b.closest('[data-pane-off]')).forEach((b) => b.click()); }, (require('./tests/_ui63-cases.js')[route] || {}).press || null))); await Promise.all(S.map((s) => advance(s, 250))); }
   const R = await Promise.all(S.map((s) => s.page.evaluate(readPage, route))), C = require('./tests/_ui63-cases.js')[route] || {};
   return C.exports ? EXPORTS.add(S, R, route, C.exports, (ms) => Promise.all(S.map((s) => advance(s, ms)))) : R;
 }

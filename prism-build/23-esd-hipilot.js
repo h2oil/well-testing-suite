@@ -123,6 +123,13 @@
         if (_metric()) { var f = G.WTS_units.format(v, cat); return _fmt(f.value, dpMet == null ? dp : dpMet) + ' ' + f.label; }
         return _fmt(v, dp) + ' ' + impLabel;
     }
+    // A limit in the unit on the screen that holds when it is typed back into the field: at most (up = false) is rounded down, at least (up = true) is
+    // rounded up. beyond: the exact value itself does not pass yet (t_fill has to be longer than the response time, not equal to it).
+    function _lim(v, cat, dp, impLabel, up, beyond) {
+        var m = _metric(), x = m ? G.WTS_units.convertCategory(v, cat, 'imperial', 'metric') : v, k = Math.pow(10, dp), e = 1e-7 * Math.max(1, Math.abs(x)) * (beyond ? -1 : 0.01);
+        var n = (up ? Math.ceil(x * k - e * k) : Math.floor(x * k + e * k)) / k;
+        return { n: n + 0, text: _fmt(n + 0, dp) + ' ' + (m ? G.WTS_units.format(0, cat).label : impLabel) };
+    }
     function _uInt(v, cat, impLabel) {
         if (!_isNum(v)) return '—';
         if (_metric()) { var f = G.WTS_units.format(v, cat); return _fmtInt(f.value) + ' ' + f.label; }
@@ -360,6 +367,17 @@
         }
 
         // Build rationale narrative.
+        // The highest Hi-Pilot whose fill time is still longer than the response time (V_std·(m(RV) − m(HP))/P_std = q·t_resp), and the
+        // lowest RV that does it at this Hi-Pilot. 6.6: they are said rounded to the safe side, in the unit on the screen (_lim).
+        var dM = (qScfS * tResp * P_STD) / V_std;
+        var HPstar = zm.m(RD + P_ATM) - dM > 0 ? zm.inv(zm.m(RD + P_ATM) - dM) - P_ATM : -P_ATM;
+        var RDstar = zm.inv(zm.m(HP + P_ATM) + dM) - P_ATM;
+        var hasMawp = _isNum(MAWP) && MAWP > 0;
+        result.hiPilotMaxPass_psig = HPstar;
+        var hpLim = _lim(HPstar, 'pressureG', 0, 'psig', false, true), hpMawp = hasMawp ? _lim(0.9 * MAWP, 'pressureG', 0, 'psig', false) : null;
+        if (hpMawp && hpMawp.n < hpLim.n) hpLim = hpMawp;
+        // the setting to go to: '' when even a pilot at 0 psig trips too late
+        result.hiPilotAdvice = hpLim.n >= 0 ? hpLim.text : '';
         var rationale = '';
         if (pass) {
             rationale = 'PASS — at the chosen Hi-Pilot of ' + _u(HP, 'pressureG', 0, 'psig') + ', '
@@ -374,31 +392,29 @@
             //   V·(RD+14.7)/14.7 − V·(HPstar+14.7)/14.7 == qScfS · tResp
             //   HPstar = RD − qScfS·tResp·14.7 / V
             // (real gas: the same balance on P/Z, inverted for P)
-            var dM = (qScfS * tResp * P_STD) / V_std;
-            var HPstar = zm.inv(zm.m(RD + P_ATM) - dM) - P_ATM;
-            // Also solve for RD* such that t_fill at the existing HP gives tResp:
-            var RDstar = zm.inv(zm.m(HP + P_ATM) + dM) - P_ATM;
+            // Also solve for RD* such that t_fill at the existing HP gives tResp (both above).
 
             // v3.1: relief set pressure per ASME VIII-1 UG-134(a) / API 520 Part I §5 — a single
             // relief device is set at or below MAWP; 110 % of MAWP is the allowable
             // ACCUMULATION while relieving, not a set pressure (only a supplemental device of a
             // multiple-device installation may be set up to 105 % of MAWP). The old text
             // suggested raising the RV up to MAWP + 10 %, which is non-conservative.
-            var hasMawp = _isNum(MAWP) && MAWP > 0;
             var rd_relief = (hasMawp && RD < MAWP - 0.5) ? (' Note also that the RV setting (' + _u(RD, 'pressureG', 0, 'psig')
                 + ') is below the section MAWP (' + _u(MAWP, 'pressureG', 0, 'psig')
                 + '); raising a single RV up to MAWP is permissible (ASME VIII-1 UG-134).') : '';
-            var rdRaise = (!hasMawp || RDstar <= MAWP + 0.5)
-                ? ', OR raise the RV to ≥ ' + _u(RDstar, 'pressureG', 0, 'psig') + (hasMawp ? ' (at or below MAWP)' : ' (only if MAWP allows)')
-                : ' (raising the RV to ' + _u(RDstar, 'pressureG', 0, 'psig') + ' would put its set pressure above MAWP — not permitted for a single relief device)';
+            var rdUp = _lim(RDstar, 'pressureG', 0, 'psig', true, true), rdOk = !hasMawp || rdUp.n <= _lim(MAWP, 'pressureG', 6, 'psig', false).n;
+            var rdRaise = rdOk
+                ? ', OR raise the RV to ≥ ' + rdUp.text + (hasMawp ? ' (at or below MAWP)' : ' (only if MAWP allows)')
+                : ' (raising the RV to ' + rdUp.text + ' would put its set pressure above MAWP — not permitted for a single relief device)';
 
             rationale = 'FAIL — at the chosen Hi-Pilot of ' + _u(HP, 'pressureG', 0, 'psig') + ', '
                 + 'the section reaches the RV in only ' + tFill.toFixed(2)
                 + ' s, which is shorter than the ' + tResp.toFixed(1) + ' s ESD response: about '
                 + _uInt(Vrel, 'gasVolumeStd', 'scf') + ' vents through the RV before the ESD closes. '
-                + 'To pass: drop the Hi-Pilot to ≤ ' + _u(Math.max(0, HPstar), 'pressureG', 0, 'psig')
-                + rdRaise + ', '
-                + 'OR reduce the ESD response time below ' + tFill.toFixed(2) + ' s.'
+                + (result.hiPilotAdvice ? 'To pass: drop the Hi-Pilot to ≤ ' + result.hiPilotAdvice + rdRaise + ', '
+                    : 'No Hi-Pilot setting is low enough here: even ' + _u(0, 'pressureG', 0, 'psig') + ' trips too late' + (rdOk ? '' : rdRaise) + '. To pass: '
+                        + (rdOk ? 'raise the RV to ≥ ' + rdUp.text + (hasMawp ? ' (at or below MAWP)' : ' (only if MAWP allows)') + ', OR ' : ''))
+                + (result.hiPilotAdvice ? 'OR ' : '') + 'reduce the ESD response time below ' + (Math.floor(tFill * (tFill < 0.1 ? 1e4 : 100) + 1e-9) / (tFill < 0.1 ? 1e4 : 100)).toFixed(tFill < 0.1 ? 4 : 2) + ' s.'
                 + rd_relief;
         }
         result.rationale = rationale;
@@ -406,7 +422,7 @@
         // Engineering notes.
         if (_isNum(MAWP) && MAWP > 0 && RD > MAWP * 1.05 + 0.5) {
             result.notes.push('Caution — RV set pressure (' + _u(RD, 'pressureG', 0, 'psig')
-                + ') is above 105 % of MAWP (' + _u(MAWP * 1.05, 'pressureG', 0, 'psig')
+                + ') is above 105 % of MAWP (' + _lim(MAWP * 1.05, 'pressureG', 0, 'psig', false).text
                 + '), the highest set pressure ASME VIII-1 UG-134 allows even for a supplemental device. '
                 + 'Set a single RV at or below MAWP (110 % of MAWP is the allowable accumulation while relieving, not a set pressure).');
         } else if (_isNum(MAWP) && MAWP > 0 && RD > MAWP + 0.5) {
@@ -420,11 +436,11 @@
         result.hiPilotMax_psig = (_isNum(MAWP) && MAWP > 0) ? 0.9 * MAWP : null;
         if (_isNum(HP) && _isNum(MAWP) && MAWP > 0 && HP > MAWP) {
             result.notes.push('Caution — Hi-Pilot setting is ABOVE MAWP. Set the Hi-Pilot at least 10 % below MAWP (≤ '
-                + _u(0.9 * MAWP, 'pressureG', 0, 'psig') + ') or re-rate the section.');
+                + _lim(0.9 * MAWP, 'pressureG', 0, 'psig', false).text + ') or re-rate the section.');
         } else if (_isNum(HP) && _isNum(MAWP) && MAWP > 0 && HP > 0.9 * MAWP + 0.5) {
             result.notes.push('Caution — Hi-Pilot (' + _u(HP, 'pressureG', 0, 'psig') + ') is less than 10 % below MAWP ('
                 + _u(MAWP, 'pressureG', 0, 'psig') + '). Set it at or below 90 % of MAWP (≤ '
-                + _u(0.9 * MAWP, 'pressureG', 0, 'psig') + ').');
+                + _lim(0.9 * MAWP, 'pressureG', 0, 'psig', false).text + ').');
         }
         if (Math.abs(RD - HP) < 5) {
             result.notes.push('Hi-Pilot is within ' + _u(5, 'pressure', 0, 'psi') + ' of the RV setting; small instrument '
@@ -527,7 +543,9 @@
                 lines.push('<line x1="' + bcx + '" y1="78" x2="' + bcx
                     + '" y2="48" stroke="' + badgeColor + '" stroke-width="2" '
                     + 'stroke-dasharray="3,3"/>');
-                var bw2 = 110, bh2 = 36;
+                var hpTxt = _u(hpPsig, 'pressureG', 0, 'psig');
+                if (_isNum(rdPsig)) hpTxt += '  /  RV ' + (_metric() ? _fmt(G.WTS_units.format(rdPsig, 'pressureG').value, 0) : rdPsig.toFixed(0));
+                var bw2 = Math.max(110, hpTxt.replace(/ +/g, ' ').length * 6.7 + 16), bh2 = 36;      // both pressures inside their frame
                 var bx2 = bcx - bw2 / 2, by2 = 12;
                 lines.push('<rect x="' + bx2 + '" y="' + by2 + '" width="' + bw2
                     + '" height="' + bh2 + '" rx="6" fill="#0d1117" stroke="' + badgeColor
@@ -536,8 +554,6 @@
                     + 'fill="#8b949e" text-anchor="middle" '
                     + 'font-family="Segoe UI, sans-serif" '
                     + 'text-transform="uppercase">Hi-Pilot</text>');
-                var hpTxt = _u(hpPsig, 'pressureG', 0, 'psig');
-                if (_isNum(rdPsig)) hpTxt += '  /  RV ' + (_metric() ? _fmt(G.WTS_units.format(rdPsig, 'pressureG').value, 0) : rdPsig.toFixed(0));
                 lines.push('<text x="' + bcx + '" y="42" font-size="11" font-weight="700" '
                     + 'fill="' + badgeColor + '" text-anchor="middle" '
                     + 'font-family="Courier New, monospace">' + _esc(hpTxt) + '</text>');
@@ -555,7 +571,7 @@
             + 'Hi-Pilot setpoint shown above</text>');
 
         return '<svg viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg" '
-            + 'style="width:100%;height:auto;display:block">'
+            + 'style="width:auto;max-width:100%;height:auto;display:block;margin:0 auto">'
             + lines.join('')
             + '</svg>';
     }
@@ -649,7 +665,7 @@
           +              sgDefault + '" step="0.01" min="0.5" max="1.5">'
           + '          </div>'
           + '          <div class="fg-item">'
-          + '            <label>Hi-Pilot Setting (psig)</label>'
+          + '            <label for="wts_esdhi_hp">Hi-Pilot Setting (psig)</label>'
           + '            <input type="number" id="wts_esdhi_hp" title="Set at least 10 % below MAWP (≤ 90 % of MAWP)" value="'
           +              defaultPreset.hp_psig + '" step="1" min="0">'
           + '          </div>'
@@ -701,8 +717,8 @@
         // ── Wire up location dropdown ──
         var elLoc = document.getElementById('wts_esdhi_loc');
         if (elLoc) {
-            elLoc.addEventListener('change', function () {
-                _applyPresetToInputs(elLoc.value);
+            elLoc.addEventListener('change', function (e) {
+                _preset(elLoc.value, e && (e.isTrusted || (e.detail && e.detail.user)) ? _loc : null);
                 _redrawSVG();
             });
         }
@@ -712,7 +728,7 @@
         if (elReset) {
             elReset.addEventListener('click', function () {
                 var k = elLoc ? elLoc.value : 'heater_shell';
-                _applyPresetToInputs(k);
+                _preset(k, k);
                 _onCalculate();
             });
         }
@@ -738,6 +754,7 @@
         // open; they used to stay blank there until Calculate was pressed. A
         // first open with nothing saved still waits for Calculate.
         var root = document.getElementById('wts_esdhi_root');
+        if (_mountKit(root)) { _srcLine(); return; }
         if (root && typeof root.addEventListener === 'function') {
             var onEdit = function (e) {
                 var id = (e && e.target && e.target.id) || '';
@@ -749,8 +766,99 @@
         _srcLine();
     }
     G.renderESDHiPilot = renderESDHiPilot;
+    // ── the line of equipment on the screen (6.6; also ESD Lo-Pilot and Liquid Line / RO): boxes that go to a second row on a narrow page, letters
+    //    of 11 px everywhere. The drawing of the report stays what it was, out of sight. items: [{name, sub, on, st, top: [lines], tap: {name, on}}] ──
+    var FLOW_CSS = '.fs{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));align-items:end;gap:8px 0;padding:2px 14px 4px;overflow:hidden}.fs-i{display:flex;flex-direction:column;min-width:0;padding:0 5px;font-size:11px;line-height:14px;text-align:center}' +
+        '.fs-b{position:relative;display:block}.fs-b::before{content:"";position:absolute;left:-5px;right:-5px;top:12px;height:3px;background:var(--text3)}.fs-i:first-child .fs-b::before{left:50%}.fs-i:last-child .fs-b::before{right:50%}.fs-i+.fs-i .fs-b::after{content:"";position:absolute;left:-6px;top:9px;border:5px solid transparent;border-left:6px solid var(--text2);border-right:0}' +
+        '.fs-b>b{position:relative;display:block;padding:6px 1px;border:1px solid var(--border);border-radius:5px;background:var(--bg3);color:var(--text);font-weight:600;white-space:nowrap}.fs-i.is-on b{background:var(--accent);border-color:var(--accent);color:#0d1117}.fs-i.is-ok b{border-color:var(--green)}.fs-i.is-bad b{border-color:var(--red);color:var(--red)}.fs-s{color:var(--text2);margin-top:3px;white-space:nowrap;min-height:14px}' +
+        '.fs-t{align-self:center;width:max-content;margin-bottom:9px;padding:3px 6px;border:1px solid var(--blue);border-radius:5px;color:var(--text);position:relative;font-weight:600}.fs-t::after{content:"";position:absolute;left:50%;top:100%;height:9px;border-left:2px dashed var(--blue)}.fs-t.is-ok,.fs-t.is-ok::after{border-color:var(--green)}.fs-t.is-bad,.fs-t.is-bad::after{border-color:var(--red)}' +
+        '.fs-p{align-self:flex-start;margin:0 0 -14px -6px;padding:0 0 16px 4px;border-left:2px solid var(--text2);color:var(--text2);position:relative;z-index:1}.fs-p.is-on{border-color:var(--accent);color:var(--accent);font-weight:700}.fs-c{font-size:12px;line-height:16px;color:var(--text2);margin:2px 14px 0;text-align:left}.fs-from{font-size:12.5px;line-height:17px;color:var(--text2);margin:0 0 8px}.fs-from:empty{display:none}';
+    function _flow(items, say, min) {
+        if (_hasDoc && document.head && !document.getElementById('wts_flow_css')) { var s = document.createElement('style'); s.id = 'wts_flow_css'; s.textContent = FLOW_CSS; document.head.appendChild(s); }
+        var cls = function (x) { return x ? ' is-' + x : ''; }, subs = items.some(function (x) { return x.sub; });
+        return '<div class="fs"' + (min ? ' style="grid-template-columns:repeat(auto-fit,minmax(' + min + 'px,1fr))"' : '') + ' role="img" aria-label="' + _esc(items.map(function (x) { return x.name + (x.sub ? ' ' + x.sub : '') + (x.tap && x.tap.on ? ', ' + x.tap.name + ' chosen' : '') + (x.top ? ', ' + x.top.join(', ') : ''); }).join(' → ')) + '">' + items.map(function (x) {
+            return '<div class="fs-i' + (x.on ? ' is-on' : '') + cls(x.st) + '">' + (x.top ? '<div class="fs-t' + cls(x.topSt) + '">' + x.top.map(_esc).join('<br>') + '</div>' : '') + (x.tap ? '<div class="fs-p' + (x.tap.on ? ' is-on' : '') + '">' + _esc(x.tap.name) + '</div>' : '') +
+                '<div class="fs-b"><b>' + _esc(x.name) + '</b></div>' + (subs ? '<div class="fs-s">' + _esc(x.sub || '') + '</div>' : '') + '</div>'; }).join('') + '</div>' + (say ? '<div class="fs-c">' + _esc(say) + '</div>' : '');
+    }
+    // the drawing for the report goes out of sight, the line of equipment takes its place
+    function _flowHost(svgBox) {
+        svgBox.classList.add('wts-pane-off'); svgBox.setAttribute('inert', ''); svgBox.setAttribute('aria-hidden', 'true');
+        var d = document.createElement('div'); d.className = 'fs-host rp-skip'; d.setAttribute('data-rp-nosnap', ''); svgBox.parentNode.insertBefore(d, svgBox.nextSibling); return d;
+    }
+    // do a location of this page and one of ESD Lo-Pilot mean the same trapped section? (own locations: only the user knows, so the value is offered)
+    function _sameSection(hi, lo) { return hi === 'custom' || lo === 'custom' ? true : hi === 'choke_us' ? lo === 'downstreamSSV' || lo === 'upstreamChoke' : hi === 'choke_ds' && lo === 'upstreamHeaterChoke'; }
+    if (_hasWin) G.WTS_flowLine = { html: _flow, host: _flowHost, sameSection: _sameSection };
+    var _strip = null, _from = null;
+    function _drawStrip(key, hp, rd, pass) {
+        if (!_strip) return; var at = key === 'heater_tubes' ? 'heater_shell' : key, P = function (v) { return _u(v, 'pressureG', 0, 'psig'); };
+        _strip.innerHTML = _flow([['wellhead', 'Wellhead'], ['choke_us', 'ESD/SSV'], ['sand_filter', 'Sand filter'], ['choke_ds', 'Choke'], ['heater_shell', 'Heater'], ['separator_inlet', 'Separator'], ['flare', 'Flare']].map(function (x) {
+            var on = x[0] === at, it = { name: x[1], sub: _stageSubLabel(x[0]).replace(' sep.', '').replace(' + ', '/'), on: on }; if (on && _isNum(hp)) { it.top = ['Hi-pilot ' + P(hp)].concat(_isNum(rd) ? ['RV ' + P(rd)] : []); it.topSt = pass === true ? 'ok' : pass === false ? 'bad' : ''; } return it; }));
+    }
+    // whose numbers these are, as long as nobody typed one: the verdict of a preset is not that of the own well
+    function _sayFrom(i) {
+        if (!_from) return; var l = document.getElementById('wts_esdhi_loc'), p = l && LOCATIONS[l.value], near = function (a, b) { return Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b)); };
+        var own = !p || l.value === 'custom' || !near(i.sectionVolume_ft3, p.volume_ft3) || !near(i.hiPilotSetting_psig, p.hp_psig) || !near(i.rdSetting_psig, p.rd_psig) || !near(i.mawp_psig, p.mawp_psig) || !near(i.gasFlowRate_MMscfd, SHEET.q) || !near(i.gasSG, SHEET.sg) || !near(i.esdResponseTime_s, 5);
+        _from.textContent = own ? '' : 'Values of the preset "' + p.label.replace(/ *\(.*$/, '') + '", not of your well. Type your own.';
+    }
+
+    // ── the form of the page (6.6: WTS_pageKit, docs/UI-PLAN.md chapter 5) ──
+    var _loc = 'heater_shell';                         // the location before a choice in the list, for Undo
+    var _res = null;                                   // the result on the page
+    var _way = null;                                   // {was: the own values, now: those of the preset over them}
+    var PRESET_IDS = ['wts_esdhi_loc', 'wts_esdhi_volume', 'wts_esdhi_temp', 'wts_esdhi_hp', 'wts_esdhi_rd', 'wts_esdhi_mawp'];
+    // the values of a preset go into the fields; a person gets all that stood there back with Undo (before = the location of that moment)
+    function _preset(key, before) {
+        var K = G.WTS_perfkit, ui = G.WTS_ui, was = before !== null && K && ui ? K.vals(PRESET_IDS) : null;
+        if (was) { was.wts_esdhi_loc = before; if (_way && PRESET_IDS.every(function (id) { return was[id] === _way.now[id]; })) was = _way.was; }      // one preset after the other: Undo leads back to the own values
+        _applyPresetToInputs(key); _loc = key; if (!was) return;
+        var now = K.vals(PRESET_IDS); _way = { was: was, now: now }; var same = PRESET_IDS.every(function (id) { return String(now[id]) === String(was[id]); }), name = LOCATIONS[key] ? LOCATIONS[key].label.replace(/ *\(.*$|\.+$/g, '') : key;
+        if (same) { ui.done('The fields hold the values of the preset'); return; }
+        ui.done('Preset ' + name + ' is in the fields', { undo: function () { _way = null; K.put(was); _loc = was.wts_esdhi_loc; _srcLine(); _redrawSVG(); } });
+    }
+    G.calcESDHiPilot = function () { if (document.getElementById('wts_esdhi_root')) { _srcLine(); _onCalculate(); } };
+    var CSS = '.main:is([data-w=xl],[data-w=l],[data-w=m]) #wts_esdhi_results{columns:2 270px;column-gap:10px}.main[data-w] #wts_esdhi_results>*{break-inside:avoid}.main[data-w] #wts_esdhi_results>:first-child:not(.val-error){column-span:all}' +
+        '#wts_esdhi_root .pgk-say ul{margin:0 0 0 16px;padding:0}#wts_esdhi_root .pgk-scroll>table{margin:0 0 8px!important}#wts_esdhi_root #wts_esdhi_src{line-height:1.35}#wts_esdhi_root #wts_esdhi_src:empty{display:none}#wts_esdhi_results{margin-bottom:8px}#wts_esdhi_root .dtable{display:table;width:100%}#wts_esdhi_root .dtable :is(td,th){padding:3px 8px}#wts_esdhi_root .dtable td:last-child{text-align:right}#wts_esdhi_root .wts-out>.card{padding:6px 12px 4px}#wts_esdhi_root .wts-out>.card>.card-title{margin-bottom:2px;padding-bottom:4px}#wts_esdhi_root .wts-line>.fg-item.pgk-long{grid-template-columns:52px minmax(0,1fr)}';
+    function _css() { if (!_hasDoc || !document.head || !document.createElement || document.getElementById('wts_esdhi_css')) return; var s = document.createElement('style'); s.id = 'wts_esdhi_css'; s.textContent = CSS; document.head.appendChild(s); }
+    function _mountKit(root) {
+        var P = G.WTS_pageKit; _strip = _from = null; if (!P || !root || !root.querySelectorAll) return false; _way = null;
+        root.removeAttribute('style'); _css(); _strip = _flowHost(document.getElementById('wts_esdhi_svg')); _from = document.createElement('div'); _from.className = 'fs-from rp-skip'; _from.setAttribute('data-rp-nosnap', '');
+        _res = null; var st = function () { return _res && !_res.error ? _res : null; }, _why = function () { return [].slice.call(document.querySelectorAll('#wts_esdhi_results strong')).filter(function (x) { return x.textContent === 'Rationale'; }).map(function (x) { return x.parentNode; })[0]; };
+        var _noMawp = function () { var v; G.WTS_units && G.WTS_units.runCanonical ? G.WTS_units.runCanonical(function () { v = _readNum('wts_esdhi_mawp'); }) : (v = _readNum('wts_esdhi_mawp')); return !(v > 0); };
+        // the temperature of the gas in the chosen section, out of the steady results of the simulator (6.6): never that of the wellhead behind the choke
+        // The row of the box names the place the value is from (data-take)
+        var at = function () { var l = document.getElementById('wts_esdhi_loc'); return l ? l.value : ''; }, tOf = function (place, v) { document.getElementById('wts_esdhi_temp').setAttribute('data-take', 'Section gas temperature' + (place ? ' (' + place + ')' : '')); return v; };
+        var simT = function (g) { var k = at(), L = G.WTS_lastCalc, h = L && L.heater; return k === 'choke_ds' ? tOf('behind the choke', g.t2) : /^heater_/.test(k) ? tOf('heater outlet', h && _isNum(+h.Tout) ? +h.Tout : null) : k === 'separator_inlet' ? tOf('at the separator', g.tarr) : tOf('wellhead', g.wht); };
+        var F = P.mount('esdhi', root, {
+            live: [['calcESDHiPilot', 'wts_esdhi_results']], columns: false,
+            left: [{ ids: ['wts_esdhi_loc'] }, { head: 'Section and gas', ids: ['wts_esdhi_volume', 'wts_esdhi_temp', 'wts_esdhi_q', 'wts_esdhi_sg'] },
+                { head: 'Settings', ids: ['wts_esdhi_hp', 'wts_esdhi_rd', 'wts_esdhi_mawp', 'wts_esdhi_tresp'], el: '#wts_esdhi_src' }],
+            short: { wts_esdhi_loc: 'Location', wts_esdhi_rd: 'RV / rupture disc setting' },
+            rules: { wts_esdhi_volume: ['Section volume', 0, Infinity, '', { above: true }], wts_esdhi_temp: ['Section gas temperature', -459.6, Infinity], wts_esdhi_q: ['Gas backflow rate', 0, Infinity, '', { above: true }], wts_esdhi_sg: ['Gas gravity', 0.5, 1.5],
+                wts_esdhi_hp: ['Hi-pilot setting', 0, Infinity], wts_esdhi_rd: ['RV setting', 0, Infinity], wts_esdhi_mawp: ['Section MAWP', 0, Infinity, '', { blank: true }], wts_esdhi_tresp: ['ESD response time', 0, Infinity, 's', { above: true }] },
+            fold: [['Method and limits', '.info-bar']],
+            answers: function () {
+                var r = st(); if (!r) return [{ label: 'Hi-pilot', value: '—' }, { label: 'Highest setting', value: '—' }, { label: 'Time to reach RV', value: '—' }, { label: 'Margin', value: '—' }, { label: 'Gas through the RV', value: '—' }];
+                // a pass is green only when nothing is left to look at: every note except the plain information on Z, and settings nobody compared with a MAWP
+                var s = r.pass ? 'ok' : 'bad', look = _noMawp() || r.notes.some(function (x) { return !/^Real-gas Z governs/.test(x); });
+                return [{ label: 'Hi-pilot', value: r.pass ? 'PASS' : 'FAIL', st: r.pass && look ? 'warn' : s, title: r.pass && look ? 'It passes, with something to look at: see the notes' : '', at: '#wts_esdhi_results>:first-child' },
+                    { label: 'Highest setting', value: r.hiPilotAdvice || 'none passes', st: r.hiPilotAdvice ? null : 'bad', title: 'The highest hi-pilot that still passes with these values' + (_noMawp() ? '; no MAWP given' : ', and at most 90 % of the MAWP'), at: _why }, { label: 'Time to reach RV', value: _fmt(r.timeToReachRV_s, 2) + ' s', st: s }, { label: 'Margin', value: _fmt(r.marginSeconds, 2) + ' s', st: s },
+                    { label: 'Gas through the RV', value: _uInt(r.gasReleasedToAtmosphere_scf, 'gasVolumeStd', 'scf'), st: r.gasReleasedToAtmosphere_scf > 0 ? 'bad' : null }]; },
+            checks: function () { return st() && _noMawp() ? [{ st: 'warn', text: 'MAWP not given: the settings are not checked against it.' }] : []; },
+            bar: {
+                take: { sim: { wts_esdhi_q: 'gas', wts_esdhi_temp: simT, wts_esdhi_sg: 'sg' }, sheet: { wts_esdhi_q: 'gas' },
+                    flowline: { label: 'Flowline Pressure Drop', hint: 'gas rate, gravity, temperature', why: 'Nothing was entered there yet', get: function () { var f = P.saved('flowline'); return f.fl_qg == null ? null : f; }, map: { wts_esdhi_q: 'fl_qg', wts_esdhi_sg: 'fl_sgg', wts_esdhi_temp: function (f) { return at() === 'choke_ds' || at() === 'custom' ? tOf('behind the choke', f.fl_t0) : tOf('', null); } } },      // that page has the temperature behind the choke
+                    esdlo: { label: 'ESD Lo-Pilot', hint: 'gas gravity and temperature', why: 'Nothing was entered there yet', get: function () { var f = P.saved('esdlo'); return f.wts_esdlo_sg == null ? null : f; }, map: { wts_esdhi_sg: 'wts_esdlo_sg', wts_esdhi_temp: function (f) { return tOf('section of the lo-pilot', _sameSection(at(), f.wts_esdlo_location) ? f.wts_esdlo_temp : null); } } } },
+                tools: [{ id: 'wts_esdhi_preset', label: 'Reset to preset', title: 'Puts the values of the chosen location back into volume, temperature and pressures', run: function () { document.getElementById('wts_esdhi_reset').click(); } }]
+            },
+            // the table "Inputs" repeats the eight fields beside it: closed, in the report
+            after: function (F) { var t = F.res[0].querySelector('table'); if (t && /^Inputs/.test(t.textContent.trim())) { t = t.closest('.pgk-scroll') || t; t.classList.add('wts-pane-off'); t.setAttribute('inert', ''); t.setAttribute('aria-hidden', 'true'); } }
+        });
+        if (F && F.out) F.out.insertBefore(_from, F.out.firstChild);
+        return !!F;
+    }
+
     G.WTS_pageRecalc = G.WTS_pageRecalc || {};
-    G.WTS_pageRecalc.esdhi = function () { if (document.getElementById('wts_esdhi_root')) { _srcLine(); _onCalculate(); } };
+    G.WTS_pageRecalc.esdhi = function () { var l = document.getElementById('wts_esdhi_loc'); if (l) _loc = l.value; if (document.getElementById('wts_esdhi_root')) { _srcLine(); _onCalculate(); } };
 
     // Where the gas rate, temperature and gravity come from (after 6.1.1, UI audit): the page opens with those of the Well Test
     // Simulator when it has run, else with those of a typical worksheet. The line is made from what is in the three fields now — a
@@ -820,10 +928,11 @@
         var hp    = _readNum('wts_esdhi_hp');
         var rd    = _readNum('wts_esdhi_rd');
         // Pass status — pull from last calc if any.
-        var passNow = (G.WTS_state && G.WTS_state.esdHiPilot)
+        var passNow = _res ? _res.pass : (G.WTS_state && G.WTS_state.esdHiPilot)
             ? G.WTS_state.esdHiPilot.pass : null;
         var box = document.getElementById('wts_esdhi_svg');
         if (box) box.innerHTML = _schematicSVG(key, hp, rd, passNow);
+        _drawStrip(key, hp, rd, passNow);
     }
 
     // ───────────────────────────────────────────────────────────────
@@ -846,13 +955,13 @@
         var result = compute(inputs);
 
         // Persist to shared state.
-        G.WTS_state = G.WTS_state || {};
-        G.WTS_state.esdHiPilot = result;
+        _res = result;
+        if (!(G.WTS_pageKit && G.WTS_pageKit.first && G.WTS_pageKit.first())) { G.WTS_state = G.WTS_state || {}; G.WTS_state.esdHiPilot = result; }      // 6.6: the result a page shows on opening is nobody's calculation: not for reports or the project file
 
         // Render result block.
         var resBox = document.getElementById('wts_esdhi_results');
         if (!resBox) return;
-        resBox.innerHTML = _renderResultHTML(inputs, result);
+        resBox.innerHTML = _renderResultHTML(inputs, result); _sayFrom(inputs);
         _redrawSVG();
     }
 
@@ -926,7 +1035,7 @@
             + '<div style="padding:10px 14px;border-radius:6px;font-weight:700;'
             + 'background:' + passBg + ';border:1px solid ' + passBdr
             + ';color:' + passColor + ';font-size:13px;margin-bottom:12px">'
-            + _esc(passLabel)
+            + _esc(passLabel.charAt(0)) + ' <div style="display:inline">' + _esc(passLabel.slice(2)) + '</div>'
             + '</div>'
             + '<table class="dtable" style="margin-bottom:10px">'
             + '<thead><tr><th colspan="2">Inputs</th></tr></thead>'

@@ -306,4 +306,6 @@ module.exports = {
   ...require('./_help66-m1.js'),
   // ── modbus, wellos, historian (lane V) ──
   modbus, wellos, historian,
+  // ── choke, chokeflow, chokeperf, chokecnv, esdhi, esdlo, liquidline, h2sroe (lane M2 of 6.6) ──
+  ...require('./_help66-m2.js'),
 };

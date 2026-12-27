@@ -361,8 +361,8 @@ module.exports = [
       open(app, 'choke');
       const el = app.el('c_P1'), btn = app.find('[onclick*="calcChoke("]'), W = app.win, was = String(el.value);
       const press = (t) => { const down = new W.MouseEvent('mousedown', { bubbles: true, cancelable: true }); t.dispatchEvent(down); const c = new W.MouseEvent('click', { bubbles: true, cancelable: true }); t.dispatchEvent(c); app.flush(50); return { down, c }; };
-      W.WTS_units.openEntry(el, '150 zz'); const r = press(btn);
-      assert.ok(box(app), 'the box stays'); assert.ok(r.c.defaultPrevented && r.down.defaultPrevented, 'the click is held'); assert.strictEqual(app.el('c_res').textContent.trim(), ''); assert.strictEqual(String(el.value), was);
+      W.WTS_units.openEntry(el, '150 zz'); const before = app.el('c_res').textContent, r = press(btn);      // 6.6: the result stands there on opening
+      assert.ok(box(app), 'the box stays'); assert.ok(r.c.defaultPrevented && r.down.defaultPrevented, 'the click is held'); assert.strictEqual(app.el('c_res').textContent, before); assert.strictEqual(String(el.value), was);
       boxIn(app).value = '150 bar'; boxIn(app).dispatchEvent(new W.InputEvent('input', { bubbles: true }));
       press(btn);
       assert.ok(!box(app)); near(assert, canon(app, 'c_P1'), 15000 / 6.89476, 'set by the click', 1e-11);

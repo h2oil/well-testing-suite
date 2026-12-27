@@ -312,7 +312,9 @@ module.exports = [
       // Allowed imperial tokens per route in Metric (maximum counts, measured at 4.7) with the reason. A new token or a
       // higher count fails: route it through the units layer or add it here with a reason.
       const ALLOW = {
-    "chokeflow": { c: {"MSCFD":1}, why: "formula caption Q(MSCFD) = … (field-unit correlation)" },
+    "choke": { c: {"psig":1,"psi":2,"MSCF":1,"scf":1}, why: "6.6: the result stands there on opening: pressures, drops and rate in field units with the metric value beside them, the basis note of scf" },
+    "chokeflow": { c: {"MSCFD":1,"scf":1}, why: "formula caption Q(MSCFD) = … (field-unit correlation); 6.6: basis note of the result that stands there on opening" },
+    "esdlo": { c: {"psig":1}, why: "6.6: the result stands there on opening: Notes, above 0 psig (0 in both units)" },
     "testlog": { c: {"lb":2,"bbl":2}, why: "sand concentration lb/1000 bbl: no metric category (5.0 Test Data Sheet)" },
     "turbmeter": { c: {"psig":1,"psi":3,"psia":6,"BPD":1}, why: "API MPMS 5.3 basis note (field-unit formula); 6.6: the result stands there on opening, its note names the rated minimum in BPD and the 0.3 psia screening value" },
     "aga3": { c: {"SCF":3,"MSCF":1,"MMSCF":1,"lb":1,"psia":1,"inH2O":1}, why: "6.6: the result stands there on opening: gas rate in contract units beside the Sm³ rows, density in both units, AGA factor table" },
@@ -335,7 +337,7 @@ module.exports = [
     "buildup": { c: {"psia":2,"psig":1,"Mscf":2,"MMscf":1,"STB":1,"ft":1,"psi":1}, why: "engines-in-field-units note and its import unit selects" },
     "modbus": { c: {"psig":9,"MMSCFD":4,"STB":2,"bbl":2,"°F":6,"BPD":1,"psia":1}, why: "device register units (the tag units) and the simulated device values in its own units" },
     "cheminj": { c: {"°F":4,"psi":6,"MMscf":12,"lb":9}, why: "dose unit choices (per MMscf, per lb H2S) and the \"7 °F per 100 psi\" rule name; 6.6: the name of the dose field says its basis once more (Product per lb H2S)" },
-    "h2sroe": { c: {"scf":7,"ft":4,"lb":8,"psia":4,"°F":4}, why: "imperial companions of metric results and the regulatory basis (14.65 psia and 60 °F)" },
+    "h2sroe": { c: {"scf":8,"ft":6,"lb":8,"psia":4,"°F":4}, why: "imperial companions of metric results and the regulatory basis (14.65 psia and 60 °F); 6.6: the ⚠ lines stand first, their copy for the report stays under the results" },
     "wellkill": { c: {"lb":162,"ft":162}, why: "tubular designations (OD — lb/ft)" },
     "bottomsup": { c: {"lb":411,"ft":411}, why: "tubular designations (OD — lb/ft) in the 5.3 Circulation hydraulics string / casing selects" },
     "complfluids": { c: {"ft³":1}, why: "slurry yield companion (ft³/sack)" },

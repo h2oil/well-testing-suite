@@ -409,7 +409,27 @@
                 if (e && e.target && /^hs_/.test(e.target.id || '')) G.calcH2S();
             });
         }
+        if (G.WTS_pageKit && root) G.WTS_pageKit.mount('h2sroe', root, _form());
         G.calcH2S();
+    }
+    // ── the form of the page (6.6: WTS_pageKit, docs/UI-PLAN.md chapter 5) ──
+    var CSS = '#hs_root .pgk-cards{--wts-in:232px;--wts-out:212px}#hs_root .pgk-cards .wts-io{--wts-in:232px;--wts-out:212px;gap:0 14px}#hs_root .val-error{background:var(--bg0)}#hs_root .pgk-cards .fg.wts-line{--wts-fw:78px;--wts-uw:58px}@media (pointer:coarse){#hs_root .pgk-cards .fg.wts-line{--wts-fw:84px}}';
+    function _css() { if (typeof document === 'undefined' || !document.head || !document.createElement || _byId('wts_h2s_css')) return; var s = document.createElement('style'); s.id = 'wts_h2s_css'; s.textContent = CSS; document.head.appendChild(s); }
+    function _form() {
+        _css(); ['hs_roe_res', 'hs_so2_res', 'hs_scv_res'].forEach(function (id) { var r = _byId(id); if (r) r.style.marginTop = ''; });
+        var so2 = function () { var s = G.WTS_state && G.WTS_state.h2sroe; return s && s.so2 && s.so2.ok ? s.so2 : null; }, vent = function () { var s = G.WTS_state && G.WTS_state.h2sroe; return s && s.roe && s.roe.ok ? s.roe : null; };
+        return {
+            form: 'B', res: ['hs_roe_res', 'hs_so2_res', 'hs_scv_res'], card: { 'Radius of Exposure': { help: 'roe' }, 'SO2 from Flaring Sour Gas': { help: 'so2' }, 'H2S Scavenger Dosing (triazine-type)': { help: 'scav' } },
+            short: { hs_ratio: 'Product per H2S removed', hs_q: 'Max. escape rate', hs_fce: 'Combustion eff.', hs_sout: 'Target outlet H2S' },
+            rules: { hs_q: ['Maximum escape rate', 0, 10000, '', { above: true }], hs_ppm: ['H2S in gas', 0, 1e6, 'ppm', { above: true }], hs_fq: ['Gas to flare', 0, 500, '', { above: true }], hs_fppm: ['H2S in flared gas', 0, 1e6, 'ppm'], hs_fce: ['Combustion efficiency', 50, 100, '%'],
+                hs_sq: ['Gas to treat', 0, 500, '', { above: true }], hs_sin: ['Inlet H2S', 0, 100000, 'ppm', { above: true }], hs_sout: ['Target outlet H2S', 0, 100000, 'ppm'], hs_ratio: ['Product consumption', 0.1, 10] },
+            bar: {
+                take: { gasdeliv: { label: 'Gas Deliverability & AOF', hint: 'open flow as the escape rate', why: 'No open flow worked out there yet', get: function () { var s = G.WTS_state && G.WTS_state.gasdeliv, a = s ? Number(s.aofCn) : NaN; return _fin(a) && a > 0 ? { q: Number((a / 1000).toPrecision(12)) } : null; }, map: { hs_q: 'q' } },
+                    sim: { hs_fq: 'gas', hs_sq: 'gas' }, sheet: { hs_fq: 'gas', hs_sq: 'gas' } },
+                send: [{ to: 'dispersion', label: 'SO2 / H2S Dispersion, flare', hint: 'SO2 and unburned H2S', why: function () { return so2() ? '' : 'No SO2 result yet'; }, map: { ds_src: function () { return 'flare'; }, ds_so2: function () { return so2().so2_lbhr; }, ds_h2s: function () { return so2().h2s_lbhr; } } },
+                    { to: 'dispersion', label: 'SO2 / H2S Dispersion, cold vent', hint: 'H2S release of the escape rate', why: function () { return vent() ? '' : 'No radius worked out yet'; }, map: { ds_src: function () { return 'vent'; }, ds_so2: function () { return 0; }, ds_h2s: function () { return vent().h2s_lbd / 24; } } }]
+            }
+        };
     }
     G.renderH2SSafety = render;
 

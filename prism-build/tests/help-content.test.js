@@ -29,14 +29,15 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
   .map((g) => '48-calc-help-' + g + '.js');
 const KB = 1000;
 const CAPS = {
-  '49-calc-help.js': 58.1, '49-calc-help-dock.js': 42.1, '49-calc-help-print.js': 15.9, '48-calc-help-start.js': 24.7, '48-calc-help-overview.js': 7.65, '48-calc-help-metering.js': 6.05,
-  '48-calc-help-welltest.js': 7.9, '48-calc-help-safety.js': 23.44, '48-calc-help-process.js': 18.55, '48-calc-help-flare.js': 12.42, '48-calc-help-utilities.js': 18.8,
-  '48-calc-help-simcourse.js': 42.15, '48-calc-help-wpcourse.js': 9.95, '48-calc-help-manifest.js': 9, '48-calc-help-t-start.js': 15.8, '48-calc-help-t-metering.js': 11.3,
+  '49-calc-help.js': 58.1, '49-calc-help-dock.js': 42.1, '49-calc-help-print.js': 15.9, '48-calc-help-start.js': 24.7, '48-calc-help-overview.js': 7.65,
+  '48-calc-help-welltest.js': 7.9, '48-calc-help-safety.js': 12.28, '48-calc-help-process.js': 18.55, '48-calc-help-flare.js': 12.42, '48-calc-help-utilities.js': 18.8,
+  '48-calc-help-simcourse.js': 42.15, '48-calc-help-wpcourse.js': 9.95, '48-calc-help-manifest.js': 9, '48-calc-help-t-start.js': 15.8,
   '48-calc-help-t-process.js': 5.35, '48-calc-help-t-wells.js': 6.65, '48-calc-help-t-wts.js': 51.9, '48-calc-help-t-schematic.js': 57.7, '48-calc-help-t-prism.js': 151.3,
   '48-calc-help-t-gaslift.js': 24.45, '48-calc-help-t-gasdeliv.js': 11.8, '48-calc-help-t-oilipr.js': 10.35, '48-calc-help-t-buildup.js': 43.56, '48-calc-help-t-wellperf.js': 117,
   '48-calc-help-t-welldyn.js': 42, '48-calc-help-t-testlog.js': 32.6, '48-calc-help-t-wellpages.js': 12.2, '48-calc-help-t-flowline.js': 37.5, '48-calc-help-t-hydrate.js': 21.9,
   '48-calc-help-t-cheminj.js': 34.5, '48-calc-help-t-gasmeter.js': 15.8, '48-calc-help-t-oilmeter.js': 20.3, '48-calc-help-t-proving.js': 16.5, '48-calc-help-t-sepqc.js': 18,
-  '48-calc-help-t-modbus.js': 31.6, '48-calc-help-t-wellos.js': 23.1, '48-calc-help-t-historian.js': 14.7,
+  '48-calc-help-t-modbus.js': 31.6, '48-calc-help-t-wellos.js': 23.1, '48-calc-help-t-historian.js': 14.7, '48-calc-help-t-choke.js': 25.7, '48-calc-help-t-esd.js': 20.4,
+  '48-calc-help-t-h2sroe.js': 9.3,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
 // per-file cap rises by about 5 %; welltest (+4 kB) and simcourse (+1 kB) also carry the v3.3.1 DS-101 / T-202 content. The caps
@@ -253,7 +254,12 @@ const CAPS = {
 // 6.6, the join of T1, F1, M1 (lead): links to the glossary in t-flowline and t-cheminj, the panel lights a field of a later table row and leaves room for a box: +0.7 kB
 // 6.6, lane V (docs/UI-PLAN.md 6.3; the same rule): live data in topics: Modbus 8 (seven tabs and the template box), Mini WellOS 7 (six tabs and the Viewer), Historian 4. Three new
 // files (31.6, 23.1 and 14.7 kB), the old file of the three (21.69 kB) is gone. SUM_CAP 781.1 -> 828.5 kB (measured 828,397), GZIP_CAP 267.7 -> 283.4 kB (after the repair of the lane). Together with the other lanes the lead adds the differences.
-const SUM_CAP = 1122.3 * KB, GZIP_CAP = 380.3 * KB;
+// 6.6, lane M2 (docs/UI-PLAN.md 6.3; the same rule): the four choke pages in five topics (new file t-choke), ESD Hi-Pilot, ESD Lo-Pilot and Liquid Line / RO in one each (t-esd), H2S Safety in
+// three (t-h2sroe), written again for the new pages. Their old texts left metering (19.05 → 15.6), t-metering (29.8 → 19.7) and safety (38.36 → 27.2). No new shot. SUM_CAP 781.1 → 810.4 kB,
+// GZIP_CAP 267.7 → 275.8 kB. Together with the other lanes the lead adds the differences.
+// 6.6, repair of lane M2: highest setting of the hi-pilot, limits rounded to the safe side, bore too large, beans as a fraction. t-choke 25.7, t-esd 20.4 kB,
+// SUM_CAP 810.4 → 811.2 kB, GZIP_CAP 275.8 → 276.1 kB.
+const SUM_CAP = 1152.4 * KB, GZIP_CAP = 388.7 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 6.4: modules whose topics belong to their tabs. tests/help-topics.test.js opens every tab of them and checks labels, fields, bold words, marks and examples; here they
 // are read as texts only (their page opens empty, without the fields).
