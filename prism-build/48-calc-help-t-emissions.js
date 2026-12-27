@@ -10,7 +10,7 @@ function flow(n) { return { kind: 'flow', name: n }; }
 var FE = { fe_qg: 5, fe_hrs: 24, fe_ce: 98, fe_c1: 85, fe_c2: 6, fe_c3: 3, fe_ic4: 0.6, fe_nc4: 0.8, fe_ic5: 0.3, fe_nc5: 0.3, fe_c6: 0.2, fe_c7: 0.2, fe_co2: 2, fe_n2: 1.5, fe_h2s: 0.1, fe_c7n: 7, fe_qo: 0, fe_gwp: 'ar5' };
 return { guides: {
 
-dispersion: { route: 'dispersion', reviewed: V, reviewedSrc: 'fedc9b60', units: 'dual', keywords: ['H2S', 'SO2', 'plume', 'IDLH', 'STEL', 'TWA', 'gas cloud', 'vent', 'wind'],
+dispersion: { route: 'dispersion', reviewed: V, reviewedSrc: '134ca1cb', units: 'dual', keywords: ['H2S', 'SO2', 'plume', 'IDLH', 'STEL', 'TWA', 'gas cloud', 'vent', 'wind'],
 purpose: 'Screening of SO2 and H2S at ground level downwind of a flare or a cold vent, against the exposure limits.',
 notDocumented: [{ pattern: '^ds_(useflare|useh2s|calc)$', why: 'old buttons, out of sight: Take from and the live page do their work' }],
 refs: [{ std: 'NIOSH Pocket Guide', note: 'IDLH and short-term limits' }, { std: 'ACGIH TLV', note: 'H2S over a shift' }], related: ['flareghg', 'h2sroe', 'flare'],

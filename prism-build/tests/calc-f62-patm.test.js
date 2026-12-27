@@ -190,7 +190,9 @@ module.exports = [
     wp: WP, opts: { hostPatches: ['v5-shell'] },
     run(app, assert) {
       const w = app.win, H = HOST.prv, area = () => w._prvLast.A_in2; let printed = ''; w.__reportOverride = (t, c) => { printed = c; };
-      go(app, 'prv'); w.calcPRVgas(); assert.strictEqual(sha(html(app, 'pg_res')), 'e87d701ecae72576', 'B0 default');
+      // 6.6 adds lines: the ✗ / ⚠ notes, and for steam the back pressure and the critical flow pressure. Without them the result is the one of 6.1, letter for letter.
+      const was = (id) => html(app, id).replace(/<div style="margin: ?4px 0;[^>]*>[✗⚠][^<]*<\/div>/g, ''), wasSteam = () => was('ps_res').replace(/\n {6}<div class="rrow"><span class="rl">(Back Pressure P₂|Critical Flow Pressure Pcf)<\/span>.*?<\/span><\/div>/g, '').replace(/\n {6}\n {4}<\/div>/, '\n    </div>');
+      go(app, 'prv'); w.calcPRVgas(); assert.strictEqual(sha(was('pg_res')), 'e87d701ecae72576', 'B0 default'); assert.match(app.el('pg_res').textContent, /⚠ Back pressure is 12 % of the set pressure/);
       set(app, { pg_ps: H.set_psig, pg_pb: 0 }); w.calcPRVgas(); assert.strictEqual(area(), 10.583797837590083, 'B0 critical'); assert.strictEqual(sha(html(app, 'pg_res')), '15ee593593a1ac95');
       w.prvExportPDF('gas'); assert.ok(printed && !/Atmospheric/.test(printed), 'report without the setting');
       const a0 = area(); site(app, H.patm); assert.near(area() / a0, H.areaFactor, H.tol, 'the open page follows'); assert.near((55 + 14.7) / (55 + 12.2), H.areaFactor, H.tol, 'hand');
@@ -199,12 +201,12 @@ module.exports = [
       const sub = (pa) => { const p1 = 55 + pa, p2 = 30 + pa, k = 1.4, r = p2 / p1, c = Math.pow(2 / (k + 1), k / (k - 1)); assert.ok(r > c, 'subcritical');
         const F2 = Math.sqrt(k / (k - 1) * Math.pow(r, 2 / k) * (1 - Math.pow(r, (k - 1) / k)) / (1 - r)); return 50000 / (735 * F2 * 0.975) * Math.sqrt(760 / (28.97 * p1 * (p1 - p2))); };
       set(app, { pg_pb: 30 }); w.calcPRVgas(); assert.rel(area(), sub(12.2), 1e-9, 'subcritical'); assert.strictEqual(w._prvLast.isCritical, false);
-      site(app, null); assert.strictEqual(area(), 10.902192095816273, 'B0 subcritical'); assert.strictEqual(sha(html(app, 'pg_res')), '3fc35ab3502a9d8d'); assert.rel(area(), sub(14.7), 1e-9);
+      site(app, null); assert.strictEqual(area(), 10.902192095816273, 'B0 subcritical'); assert.strictEqual(sha(was('pg_res')), '3fc35ab3502a9d8d'); assert.rel(area(), sub(14.7), 1e-9);
       // the critical-flow test itself: back pressure 23 psig: (23 + 14.7)/69.7 = 0.5409 is subcritical, (23 + 12.2)/67.2 = 0.5238 is critical (limit 0.5283)
       set(app, { pg_pb: 23 }); w.calcPRVgas(); assert.strictEqual(w._prvLast.isCritical, false); site(app, 12.2); assert.strictEqual(w._prvLast.isCritical, true, 'the same atmosphere in the test'); site(app, null);
-      app.el('prvt2').click(); app.flush(5); w.calcPRVsteam(); assert.strictEqual(sha(html(app, 'ps_res')), '183cf4a9b354c223', 'B0 steam'); const s0 = area();
+      app.el('prvt2').click(); app.flush(5); w.calcPRVsteam(); assert.strictEqual(sha(wasSteam()), '183cf4a9b354c223', 'B0 steam'); const s0 = area();
       site(app, 12.2); assert.rel(area() / s0, (550 + 14.7) / (550 + 12.2), 1e-12, 'steam, hand'); assert.strictEqual(atmRow(app, 'ps_res').length, 1); w.prvExportPDF('steam'); assert.match(printed, /12\.200 psia \(site setting\)/);
-      site(app, null); set(app, { ps_ps: 1600 }); w.calcPRVsteam(); assert.strictEqual(area(), 0.1109457468968718, 'B0 steam above 1500 psia'); assert.strictEqual(sha(html(app, 'ps_res')), '257c2781ab5950e0');
+      site(app, null); set(app, { ps_ps: 1600 }); w.calcPRVsteam(); assert.strictEqual(area(), 0.1109457468968718, 'B0 steam above 1500 psia'); assert.strictEqual(sha(wasSteam()), '257c2781ab5950e0');
       w.WTS_snapshotNow(); go(app, 'home'); site(app, 12.2); assert.strictEqual(w.WTS_shell.status('prv').state, 'stale');
       assert.deepEqual(app.consoleErrors(), []);
     },

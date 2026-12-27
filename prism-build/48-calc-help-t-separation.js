@@ -13,7 +13,7 @@ var SR = { sr_orient: 'H', sr_id: 36, sr_len: 10, sr_nll: 50, sr_mist: 'no', sr_
 var IH = { ih_q: 5000, ih_wc: 30, ih_api: 30, ih_ti: 20, ih_to: 65, ih_qg: 0, ih_gsg: 0.65, ih_p: 1000, ih_pdn: '', ih_eff: 80, ih_burn: '1' };
 return { guides: {
 
-sephand: { route: 'sephand', reviewed: V, reviewedSrc: 'a21ade2c', units: 'dual', keywords: ['outlet velocity', 'Cv', 'slug', 'PCV', 'LCV', 'retention', 'gas capacity', 'erosional'],
+sephand: { route: 'sephand', reviewed: V, reviewedSrc: '52ccb2e1', units: 'dual', keywords: ['outlet velocity', 'Cv', 'slug', 'PCV', 'LCV', 'retention', 'gas capacity', 'erosional'],
 purpose: 'Checks a separator with its valves, lines and meters for your rates: gas capacity, retention, slug volume, velocities and valve Cv.',
 boldExempt: ['Enter', 'Esc'], refs: [J12, { std: 'API RP 14E', note: 'erosional velocity' }], related: ['seprate', 'sep', 'pipesz', 'turbmeter'],
 topics: [
