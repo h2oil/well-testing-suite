@@ -52,8 +52,8 @@ module.exports = [
       app.flush(5); const w = app.win; go(app, 'pipesz');
       const guide = () => app.el('pp_guide').textContent.replace(/\s+/g, ' ').trim(), run = () => { app.click(app.find('[onclick="calcPipeSz()"]')); return app.el('pp_res').textContent; };
       assert.match(guide(), /Min \(ft\/s\)\s?Max \(ft\/s\) Liquid\s?2\.6\s?8\.2 Gas\s?33\s?min\(66, Ve\)/, guide());
-      // 5,000 BPD in 3" Sch 40 (3.068 in): 5000·0.158987/86400 m³/s over π/4·0.07793² m² = 1.929 m/s = 6.33 ft/s
-      const imp = run(), cell = () => app.findAll('#pp_res tr').map((t) => Array.from(t.children, (c) => c.textContent)).find((r) => r[0] === '3"'), v = 5000 * 0.158987 / 86400 / (Math.PI / 4 * 0.07793 ** 2);
+      // 5,000 BPD at 500 psig in 3" SCH 80 (2.900 in; 6.6: the bore of the schedule the page names): 5000·0.158987/86400 m³/s over π/4·0.07366² m² = 2.159 m/s = 7.08 ft/s
+      const imp = run(), cell = () => app.findAll('#pp_res tr').map((t) => Array.from(t.children, (c) => c.textContent)).find((r) => r[0] === '3"'), v = 5000 * 0.158987 / 86400 / (Math.PI / 4 * 0.07366 ** 2);
       assert.strictEqual(cell()[1], (v / 0.3048).toFixed(2)); assert.ok(/Velocity \(ft\/s\)/.test(imp) && !/m\/s/.test(imp.replace(/ft\/s/g, '')), 'no m/s left');
       const title = app.find('#pp_res .rbox-title').textContent, ok = app.findAll('#pp_res tr').map((t) => t.children[2] && t.children[2].textContent);
       assert.ok(/ft\/s/.test(JSON.stringify(w.WTS_pageResults().results)));

@@ -1,6 +1,7 @@
 // Release 6.2, lane L5 (docs/V62-PLAN.md 10.2): Pipe Sizing, gas: line temperature and Z. Known answers: _v62-shapes.js HOST.pipesz (hand).
 // The hashes named B0 are those of release 6.1.1 (a040e6b) in Metric with the same stored inputs: since 6.2.1 the page shows ft/s in Imperial
 // (it showed m/s in both), so only the Metric result can be compared letter by letter. Known answers stay in m/s: vel() turns ft/s back.
+// 6.6: pinned again (lane E6, points C3 and C8): every row has the bore of the schedule that is named, a liquid says its 5 cP.
 'use strict';
 
 const crypto = require('crypto');
@@ -26,15 +27,15 @@ const hand = (c, id_m) => c.q * 1e6 * 14.7 / (c.p_psig + 14.7) * (c.t_F + 460) /
 
 module.exports = [
   {
-    name: 'F62 10.2 both fields blank: every box as in 6.1 but for the one row that names the assumption; liquid mode equal and unaware of the two fields',
+    name: 'F62 10.2 both fields blank: every box as pinned but for the one row that names the assumption; liquid mode equal and unaware of the two fields',
     wp: WP,
     run(app, assert) {
       open(app);
       assert.strictEqual(String(app.el('pp_t').value) + String(app.el('pp_z').value), '', 'blank by default');
       const U = app.win.WTS_units, metric = () => { U.setSystem('metric'); app.flush(10); app.win.calcPipeSz(); const h = String(app.el('pp_res').innerHTML); U.setSystem('imperial'); app.flush(10); return h; };
-      calc(app, {}); assert.strictEqual(sha(metric()), '1d93b080e22d39be', 'B0: liquid');
-      calc(app, { pp_t: 150, pp_z: 0.8 }); assert.strictEqual(sha(metric()), '1d93b080e22d39be', 'liquid mode does not use them');
-      const B0 = [[{ pp_fluid: 'gas', pp_p: 100, pp_qg: 2, pp_sg: 0.65, pp_t: '', pp_z: '' }, 'a6dee38630a08be2'], [{ pp_p: 500, pp_qg: 5 }, 'cead6f58f78f979b'], [{ pp_p: 1500, pp_qg: 15 }, '4e5aba18e0305e50']];
+      calc(app, {}); assert.strictEqual(sha(metric()), '9c1dbf0491f73e1a', 'B0: liquid');
+      calc(app, { pp_t: 150, pp_z: 0.8 }); assert.strictEqual(sha(metric()), '9c1dbf0491f73e1a', 'liquid mode does not use them');
+      const B0 = [[{ pp_fluid: 'gas', pp_p: 100, pp_qg: 2, pp_sg: 0.65, pp_t: '', pp_z: '' }, 'ca011e3e3e2fe69c'], [{ pp_p: 500, pp_qg: 5 }, 'de58530c28134ad5'], [{ pp_p: 1500, pp_qg: 15 }, '4c10d16720f1a8ce']];
       B0.forEach(([o, h], i) => {
         calc(app, o); assert.strictEqual(val(app, 'Assumed'), '80 °F, Z 0.900. Enter the line temperature.'); assert.strictEqual(val(app, 'Z-factor'), null); assert.strictEqual(vel(app, '3"')[2], true, 'ft/s in Imperial');
         const s = metric(); assert.ok(ASSUMED.test(s), 'row'); assert.strictEqual(sha(s.replace(ASSUMED, '')), h, 'B0: gas ' + i);
@@ -50,8 +51,10 @@ module.exports = [
       H.cases.forEach((c, i) => {
         const assumed = c.t_F === H.assumed.t_F, typedZ = !assumed && !c.zFrom;
         calc(app, { pp_p: c.p_psig, pp_qg: c.q, pp_sg: c.sg, pp_t: assumed ? '' : c.t_F, pp_z: typedZ ? c.z : '' });
-        const [v, st] = vel(app, '3"'); assert.near(v, c.v3, H.tol + 5e-3, 'case ' + i); assert.near(hand(c, H.id3_m), c.v3, 6e-3, 'hand ' + i);
-        assert.strictEqual(/HIGH/.test(st), c.v3 > H.vMax, st);
+        const [v, st] = vel(app, '3"'); assert.near(hand(c, H.id3_m), c.v3, 6e-3, 'hand ' + i);
+        // 6.6: the row has the bore of the schedule the page names, 2.900 in (SCH 80) above 300 psig; the known answers are for SCH 40
+        const now = c.p_psig <= 300 ? c.v3 : hand(c, 2.9 * 0.0254); assert.near(v, now, H.tol + 5e-3, 'case ' + i);
+        assert.strictEqual(/HIGH/.test(st), now > H.vMax, st);
         if (c.rec) assert.ok(rec(app).indexOf('Recommended: ' + c.rec) === 0, rec(app));
         if (c.zFrom) { assert.strictEqual(val(app, 'Z-factor'), '0.9882 (Sutton + DAK)'); assert.strictEqual(val(app, 'Line temperature'), '150 °F (entered)'); }
         if (typedZ) assert.strictEqual(val(app, 'Z-factor'), '0.9000 (entered)');

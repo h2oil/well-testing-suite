@@ -69,6 +69,9 @@ const GAS5 = { qo: 0, qw: 0, qg: 5, api: 35, sgg: 0.65, sgw: 1.0, pwh: 600, t0: 
 const OIL = { qo: 1500, qw: 500, qg: 1.2, api: 32, sgg: 0.72, sgw: 1.05, pwh: 900, t0: 140, t1: 110, psep: 150, rough: 0.0018, payne: true, accel: false,
   well: [{ name: 'Manifold', len: 60, id: 2.9, dz: 0 }, { name: 'Heater', len: 300, id: 2.624, dz: 0 }, { name: 'Line', len: 1200, id: 3.826, dz: 15 }],
   flare: [{ name: 'Flare line', len: 400, id: 3.826, dz: 0 }] };
+const PAGE = { qo: 2000, qw: 500, qg: 3, api: 35, sgg: 0.7, sgw: 1.05, pwh: 600, t0: 120, t1: 100, psep: 250, rough: 0.0018, payne: true, accel: true,
+  well: [{ name: 'Choke manifold to heater', len: 150, id: 2.9, dz: 0 }, { name: 'Heater to separator', len: 250, id: 2.9, dz: 5 }, { name: 'Separator inlet riser', len: 20, id: 2.9, dz: 15 }],
+  flare: [{ name: 'Gas PCV to knock-out drum', len: 300, id: 3.826, dz: 0 }, { name: 'Flare line and boom', len: 200, id: 3.826, dz: 25 }] };
 const HEAT = Object.assign({}, OIL, { tmode: 'heat', tair: 60, wind: 10, wall: 0.3, ins: 0, kp: 26, kins: 0.025, cpo: 0.5, cpw: 1, cpg: 0.55, jt: 0.07 });
 const CHOKED = Object.assign({}, GAS5, { qg: 40, flare: [{ name: 'Flare line', len: 300, id: 2.9, dz: 0 }] });
 const MARCH = [
@@ -88,7 +91,10 @@ module.exports = [
     run(_a, assert, ctx) {
       const A = newApp(ctx), B = oldApp(ctx);
       assert.ok(A.win.WTS_flowline_corr && !B.win.WTS_flowline_corr, 'the frozen v4.2 engine is the one in the second app');
-      same(assert, pageState(A, 'flowline', 'flowline'), pageState(B, 'flowline', 'flowline'), 'flowline page state');
+      // 6.6: the page asks compute() for the corrected reading (v66: the well line also carries the gas still in the oil at the separator), so the
+      // page itself is no longer that of v4.2. Its inputs without that flag still are, bit for bit.
+      same(assert, JSON.parse(JSON.stringify(B.win.WTS_flowline_compute(PAGE))), pageState(B, 'flowline', 'flowline').result, 'PAGE = the values the page opens with');
+      same(assert, A.win.WTS_flowline_compute(PAGE), B.win.WTS_flowline_compute(PAGE), 'flowline page inputs');
       [OIL, HEAT].forEach((v, i) => same(assert, A.win.WTS_flowline_compute(v), B.win.WTS_flowline_compute(v), 'compute #' + i));
       MARCH.forEach((m, i) => same(assert, A.win.WTS_flowline_march.apply(null, m), B.win.WTS_flowline_march.apply(null, m), 'march #' + i));
       same(assert, A.win.WTS_flowline_props(FL, 1500, 150), B.win.WTS_flowline_props(FL, 1500, 150), 'props');

@@ -177,6 +177,7 @@
     var PA_LBFT = 1.488164;                 // kg/m·s² per lb/ft·s²
     var RHOV2_LIM = 200000 / PA_LBFT;       // lb/ft·s² (200,000 kg/m·s²)
     var PSV_FRAC = 0.10;                    // conventional PSV built-up back-pressure limit (API Std 520 Part I)
+    var T_VISC = 70, T_ICE = 32;            // °F: lower end of the dead-oil viscosity correlation (Beggs–Robinson); fresh water freezes
     var DP_PCV_MIN = 5;                     // psi: below this the PCV runs nearly wide open
     var DEF = { dptip: 1.5, mdmt: -20, psvset: 1440, xt: 0.7 };   // xt: globe-valve pressure differential ratio factor
 
@@ -917,6 +918,56 @@
             return d > 0 ? ts[lo] + (ts[hi] - ts[lo]) * (x - xs[lo]) / d : ts[hi];
         };
     }
+    // Temperatures of a route from the heat balance alone (same step as the march); pOf(x) psig = the pressures for the Joule–Thomson part, or null.
+    function _heatOnly(segs, h, t0, pOf) {
+        var x = 0, T = t0, out = [{ x: 0, t: t0 }];
+        _segCopy(segs).forEach(function (s) {
+            var n = _steps(s.len), dx = s.len / n;
+            for (var k = 0; k < n; k++) { T = _heatStep(h, s, T, dx, pOf ? pOf(x) - pOf(x + dx) : 0); x += dx; out.push({ x: x, t: T }); }
+        });
+        return out;
+    }
+    // … written into a route result in flow order (segments, profile, inlet and outlet).
+    function _setT(r, prof) {
+        var tOf = _interpT(prof), x = 0;
+        r.segments.forEach(function (s) { s.tIn = tOf(x); x += s.len; s.tOut = tOf(x); });
+        r.profile.forEach(function (q) { q.t = tOf(q.x); });
+        r.tIn = tOf(0); r.tOut = tOf(r.length);
+    }
+    // 6.6 (C1, C5, C6): what the temperatures of both lines mean. visc: coldest point of a line with oil below the range of the viscosity
+    // correlation; wellHyd: segments of the well line below the hydrate temperature; pcvHyd: worst point of the expansion inside the gas PCV;
+    // freezeWell / freezeFlare: below the freezing point of fresh water with water or gas in the line.
+    function _lineChecks(r) {
+        var w = r.well, f = r.fluid, hydFn = typeof G.WTS_hydrate_temp === 'function' ? G.WTS_hydrate_temp : null, fc = r.flareCheck, pc = r.pcv;
+        var c = { visc: null, wellHyd: [], pcvHyd: null, freezeWell: null, freezeFlare: null }, x0 = 0, cold = [], tMin = Infinity;
+        w.segments.forEach(function (s) {
+            var x1 = x0 + s.len, tS = Infinity, risk = false;
+            w.profile.forEach(function (q) {
+                if (q.x < x0 - 1e-6 || q.x > x1 + 1e-6 || !_fin(q.t)) return;
+                if (q.t < tS) tS = q.t;
+                var th = hydFn && !w.lost ? hydFn(q.p + PATM, f.sgg) : NaN;
+                if (_fin(th) && q.t < th) risk = true;
+            });
+            if (tS < tMin) tMin = tS;
+            if (risk && f.qg > 0) c.wellHyd.push(s.name);
+            if (tS < T_ICE && (f.qg > 0 || f.qw > 0)) cold.push(s.name);
+            x0 = x1;
+        });
+        if (cold.length) c.freezeWell = { segs: cold, t: tMin };
+        if (f.qo > 0 && tMin < T_VISC - 0.05) c.visc = { t: tMin, warmOil: !!w.warmOil };
+        if (fc && pc && pc.passes) {
+            if (hydFn && !fc.hydrate) {
+                var pA = pc.pIn + PATM, pB = pc.pOut + PATM, tOf = _isenthCurve(f.sgg, pA, pc.tIn, pB), worst = null;
+                for (var k = 1; k < 40; k++) {
+                    var p = pA + (pB - pA) * k / 40, t = tOf(p), th = hydFn(p, f.sgg);
+                    if (_fin(th) && t < th && (!worst || t - th < worst.margin)) worst = { margin: t - th, t: t, tHyd: th, p: p - PATM };
+                }
+                c.pcvHyd = worst;
+            }
+            if (!fc.hydrate && !c.pcvHyd && fc.tMin < T_ICE) c.freezeFlare = { t: fc.tMin };
+        }
+        return c;
+    }
     // Adiabatic flare line (linear model): T(x) = T_h(p(x)) on the isenthalpic curve from the separator,
     // shifted to tOut at the PCV outlet, with p(x) from the backward-march result r (flow order; at and past
     // the pipe exit the exit pressure, which is above the tip back-pressure when the line chokes).
@@ -1023,6 +1074,8 @@
     //          tmode 'linear' (default: T linear t0 → t1) | 'heat' (coupled P–T march; t1 ignored) with
     //          tair °F, wind mph, eps, wall in, ins in (0 = bare), kp, kins Btu/hr·ft·°F, cpo, cpw, cpg Btu/lb·°F,
     //          jt °F/psi}
+    //          v66 true (the page sets it; absent = the reading before 6.6, bit for bit): qg is the gas that leaves the separator, so the
+    //          well line also carries the gas still in the oil there, and the result has `checks` (_lineChecks)
     // Inputs missing from an older saved page (undefined) take their defaults.
     function compute(input) {
         var i = input || {}, errors = [], bad = [];
@@ -1095,26 +1148,53 @@
             if (!coupled) return null;
             var mf = G.WTS_lineheat_massFlow({ qo: f.qo, qw: f.qw, qg: f.qg, api: api, sgg: sgg, sgw: sgw, cpo: H.cpo, cpw: H.cpw, cpg: H.cpg });
             // Inside film neglected (hi blank on the Line Heat Loss page): conservative, more heat lost.
-            return { mcp: mf.mcp, m: mf.m, jt: H.jt, wall: H.wall, ins: H.ins,
+            // 6.6 (C13): a stream without gas does not cool when it loses pressure.
+            return { mcp: mf.mcp, m: mf.m, jt: f.qg > 0 ? H.jt : 0, wall: H.wall, ins: H.ins,
                 env: { hi: 0, kp: H.kp, kins: H.kins, eps: H.eps, tair: H.tair, wind: H.wind, tsoil: H.tair, ksoil: 1 } };
         }
         var fluid = { qo: qo, qw: qw, qg: qg, api: api, sgg: sgg, sgw: sgw };
 
+        // 6.6 (E6.m1): the oil leaves the separator with gas still in it, the separator does not meter that gas, but the well line carries it.
+        function lineFluid(tA) {
+            if (!i.v66 || !(qo > 0) || !(qg > 0)) return fluid;
+            return Object.assign({}, fluid, { qg: qg + qo * Math.max(0, _lib().Rs_standing(api, sgg, psep + PATM, tA)) / 1e6 });
+        }
+
         // Route 1: separator inlet (psep) → backwards → choke outlet.
-        var Lw = _len(well), r1 = null, iters = 0;
+        var Lw = _len(well), r1 = null, iters = 0, wf = fluid;
         var tFn = coupled ? _constT(t0) : function (x) { return Lw > 0 ? t0 + (t1 - t0) * x / Lw : t0; };
         // Coupled: the temperature profile of a forward P–T march from the result, until the arrival
         // temperature changes by < 0.02 °F between passes (P2 depends weakly on T; 2–3 passes).
-        var hw = heatFor(fluid);
+        // Heat with the rates as entered, as on the Line Heat Loss page.
+        var hw = heatFor(fluid), pWarm = null, rWarm = null;
         for (var it = 0; it < (coupled ? 8 : 1); it++) {
             iters++;
-            r1 = _back(well, fluid, psep, tFn, optW);
+            wf = lineFluid(tFn(Lw));
+            r1 = _back(well, wf, psep, tFn, optW);
             if (!coupled || r1.lost) break;
-            var fw = march({ segments: _segCopy(well) }, fluid, r1.pIn, t0, t0, Object.assign({}, opt, { heat: hw }));
-            if (fw.lost) break;
+            if (!pWarm) { pWarm = _interpT(r1.profile, 'p'); rWarm = r1; }
+            var fw = march({ segments: _segCopy(well) }, wf, r1.pIn, t0, t0, Object.assign({}, opt, { heat: hw }));
+            if (fw.lost) { r1.heatOnly = true; break; }
             var tNew = _interpT(fw.profile), dT = Math.abs(tNew(Lw) - tFn(Lw));
             tFn = tNew;
             if (it > 0 && dT < 0.02) break;
+        }
+        // 6.6 (C1): the forward march is lost, or its pressure drop means nothing, where the oil is colder than the viscosity correlation
+        // (it runs away below 70 °F). The arrival temperature stood at the inlet temperature then. The temperatures now come from the heat
+        // balance alone, with the pressures of the first backward march (at the inlet temperature), so a longer line never arrives warmer.
+        // No Joule–Thomson part where the backward march itself is lost: it has no pressures.
+        if (coupled) {
+            var tHeat = _heatOnly(well, hw, t0, pWarm), coldOil = qo > 0 && Math.min.apply(null, tHeat.map(function (q) { return q.t; })) < T_VISC;
+            if (r1.heatOnly || coldOil || (r1.lost && iters === 1)) {
+                if (r1.heatOnly && !coldOil) {      // lost for another reason, the correlations hold: the pressures at these temperatures
+                    var r1h = _back(well, wf, psep, _interpT(tHeat), optW);
+                    if (!r1h.lost) { r1h.heatOnly = true; r1 = r1h; }
+                }
+                // lost only at the cold temperatures (a pressure that runs away with the viscosity): the march at the inlet temperature stands
+                if (coldOil && r1.lost && rWarm) { r1 = rWarm; r1.heatOnly = r1.warmOil = true; }
+                else r1.warmOil = coldOil && iters === 1;
+                _setT(r1, tHeat);
+            }
         }
         r1.key = 'well'; r1.name = 'Choke outlet to separator'; r1.iterations = iters;
         r1.chokedExit = r1.chokes.length > 0;
@@ -1125,10 +1205,11 @@
         // Choke: WHP upstream, P2 downstream (dp < 0 when WHP < P2: the shortfall; deliver false).
         var choke = null;
         if (r1.pIn != null) {
-            var multi = (qo + qw) > 0, kc = multi ? null : _kIdeal(sgg, t0), rc = multi ? GILBERT_CRIT : _critRatio(kc);
+            // 6.6 (E6.m2): 0.588 is for gas with liquid. A liquid alone goes with the root of the pressure drop, so it is never called critical.
+            var multi = (qo + qw) > 0, liquid = !(qg > 0), kc = multi ? null : _kIdeal(sgg, t0), rc = multi ? GILBERT_CRIT : _critRatio(kc);
             var ratio = (r1.pIn + PATM) / (pwh + PATM), deliver = pwh >= r1.pIn;
-            choke = { whp: pwh, p2: r1.pIn, dp: pwh - r1.pIn, ratio: ratio, rc: rc, k: kc, basis: multi ? 'multiphase' : 'gas',
-                deliver: deliver, critical: deliver && ratio <= rc };
+            choke = { whp: pwh, p2: r1.pIn, dp: pwh - r1.pIn, ratio: ratio, rc: rc, k: kc, basis: liquid ? 'liquid' : multi ? 'multiphase' : 'gas',
+                deliver: deliver, critical: deliver && !liquid && ratio <= rc };
         }
 
         // Route 2: flare tip (atmosphere + tip drop) → backwards → PCV outlet; the PCV takes the rest.
@@ -1203,13 +1284,15 @@
         r1.segments.forEach(function (s) {
             if (s.eroMax > 1) warnings.push(r1.name + ', ' + s.name + ': mixture velocity is ' + _fmt(100 * s.eroMax, 0) + ' % of the API RP 14E erosional velocity (C = 100).');
         });
-        return {
+        var res = {
             ok: true, routes: [r1].concat(r2 ? [r2] : []), well: r1, flare: r2, psep: psep, pwh: pwh,
             choke: choke, pcv: pcv, flareCheck: fc, psv: psv, dptip: dptip, mdmt: mdmt, psvset: psvset, xt: xt, tSep: tSep, pCap: P_CAP,
             inlet: r1.inlet ? r1.inlet.props : null, inletBB: r1.inlet, fluid: fluid, opt: opt, warnings: warnings,
             flareSkipped: flare.length && !(qg > 0), coupled: coupled, heat: H,
             tArr: r1.tOut != null ? r1.tOut : null
         };
+        if (i.v66) { res.lineGas = wf.qg; res.checks = _lineChecks(res); }      // lineGas: MMSCFD in the well line, with the gas still in the oil at the separator
+        return res;
     }
 
     G.WTS_flowline_bb = bb;
@@ -1325,7 +1408,7 @@
         return {
             qo: _num('fl_qo'), qw: _num('fl_qw'), qg: _num('fl_qg'), api: _num('fl_api'), sgg: _num('fl_sgg'), sgw: _num('fl_sgw'),
             pwh: _num('fl_pwh'), t0: _num('fl_t0'), t1: _num('fl_t1'), psep: _num('fl_psep'), rough: _num('fl_rough'),
-            payne: _str('fl_payne') !== 'no', accel: _str('fl_accel') !== 'no',
+            v66: true, payne: _str('fl_payne') !== 'no', accel: _str('fl_accel') !== 'no',
             well: rd(WELL_IDS), flare: rd(FLARE_IDS),
             dptip: _byId('fl_dptip') ? _num('fl_dptip') : undefined,
             mdmt: _byId('fl_mdmt') ? _num('fl_mdmt') : undefined,
@@ -1384,7 +1467,7 @@
         var w = r.well, pr = r.inlet, bI = r.inletBB, ch = r.choke, f = r.flare, pc = r.pcv, fc = r.flareCheck;
 
         // ── Line summary: separator → choke ──
-        var v = '', cap = P(r.pCap);
+        var v = '', cap = P(r.pCap), coldDp = !!(r.checks && r.checks.visc && w.warmOil);      // coldDp: the pressure drop is one at the inlet temperature, so it cannot say that all is well
         if (w.lost) {
             v += _bad(w.lost.reason === 'critical'
                 ? 'The line reaches critical (choked) flow in ' + nm(w.segments[w.lost.seg].name) + ': it cannot carry this rate to the separator.'
@@ -1397,19 +1480,28 @@
                 v += _bad('The line chokes (critical velocity) at the outlet of ' + nm(w.segments[cw.seg].name) + ': the outlet sits at ' + P(cw.pUp) + ', above the ' + P(cw.pDown) + ' downstream. Use a larger line.');
             }
             if (!ch.deliver) v += _bad('WHP ' + P(ch.whp) + ' is below the ' + P(ch.p2) + ' needed downstream of the choke: the well cannot deliver this rate into the separator at ' + P(r.psep) + '. Lower the separator pressure or use a larger line, or expect a lower rate.');
+            else if (ch.basis === 'liquid') v += _warn('Choke: ' + P(ch.whp) + ' → ' + P(ch.p2) + ' (ΔP ' + dP(ch.dp) + '), liquid without gas: the rate changes with the separator pressure.');
+            else if (coldDp) v += _warn('Choke: ' + P(ch.whp) + ' → ' + P(ch.p2) + ' or more, because the cold oil is not in the pressure drop. Do not take the flow as critical.');
             else if (ch.critical) v += _ok('Choke: ' + P(ch.whp) + ' → ' + P(ch.p2) + ' (ΔP ' + dP(ch.dp) + '), p2/p1 = ' + _fmt(ch.ratio, 3) + ' ≤ ' + _fmt(ch.rc, 3) + ': critical flow, the well rate does not depend on the separator pressure.');
             else v += _warn('Choke: ' + P(ch.whp) + ' → ' + P(ch.p2) + ' (ΔP ' + dP(ch.dp) + '), p2/p1 = ' + _fmt(ch.ratio, 3) + ' > ' + _fmt(ch.rc, 3) + ': subcritical, separator pressure changes will change the well rate.');
             // The line verdict only when it carries the rate to the separator pressure (a choked outlet or a
             // WHP shortfall has its own ✗ above).
-            if (w.reaches && ch.deliver) v += _ok('Line: ' + dP(w.dp) + ' from the choke outlet to the separator at ' + P(r.psep) + '.');
+            if (w.reaches && ch.deliver && !coldDp) v += _ok('Line: ' + dP(w.dp) + ' from the choke outlet to the separator at ' + P(r.psep) + '.');
         }
         r.warnings.forEach(function (x) { v += _warn(_esc(x)); });
+        var ck = r.checks || {}, names = function (l) { return l.map(nm).join(', '); };
+        if (ck.wellHyd && ck.wellHyd.length) v += _bad('Temperature falls below the hydrate temperature in ' + names(ck.wellHyd) + '. Heat the stream or inject inhibitor.');
+        if (ck.freezeWell) v += _warn('Water can freeze in ' + names(ck.freezeWell.segs) + ': the line falls to ' + T(ck.freezeWell.t) + ' (fresh water freezes at ' + T(T_ICE) + ', salt water somewhat lower). Heat or insulate the line, and drain it when the flow stops.');
+        if (ck.visc) v += _warn('The coldest point of the well line is at ' + T(ck.visc.t) + '. ' + (ck.visc.warmOil
+            ? 'The oil viscosity correlation ends at ' + T(T_VISC) + ', so the pressure drop is worked out at the inlet temperature and reads too low.'
+            : 'The oil viscosity correlation holds from ' + T(T_VISC) + ', so the pressure drop is not reliable.'));
+        if (r.coupled && !(r.fluid.qg > 0)) v += _ok('No gas in the line: no Joule–Thomson cooling.');
         h += '<div class="rbox"><div class="rbox-title">Line Summary</div>' +
             _row('Wellhead pressure, upstream of the choke (WHP)', P(r.pwh)) +
             _row('Required pressure downstream of the choke', ch ? P(ch.p2) : w.high ? 'More than ' + cap : '—') +
             _row('Choke pressure drop', ch && ch.deliver ? dP(ch.dp) : '—') +
-            _row('Choke pressure ratio p2/p1, absolute', ch ? _fmt(ch.ratio, 3) + ' (critical at ≤ ' + _fmt(ch.rc, 3) + (ch.basis === 'gas' ? ', gas, k = ' + _fmt(ch.k, 3) : ', gas–liquid') + ')' : '—') +
-            _row('Choke flow', !ch ? (w.high ? 'Cannot deliver: more than ' + cap + ' needed downstream of the choke' : '—') : !ch.deliver ? 'Cannot deliver: WHP below the required pressure' : ch.critical ? 'Critical' : 'Subcritical') +
+            _row('Choke pressure ratio p2/p1, absolute', ch ? _fmt(ch.ratio, 3) + (ch.basis === 'liquid' ? ' (liquid without gas: no critical ratio)' : ' (critical at ≤ ' + _fmt(ch.rc, 3) + (ch.basis === 'gas' ? ', gas, k = ' + _fmt(ch.k, 3) : ', gas–liquid') + ')') : '—') +
+            _row('Choke flow', !ch ? (w.high ? 'Cannot deliver: more than ' + cap + ' needed downstream of the choke' : '—') : !ch.deliver ? 'Cannot deliver: WHP below the required pressure' : ch.basis === 'liquid' ? 'Liquid without gas: the rate changes with the separator pressure' : coldDp ? 'Not known: the cold oil is not in the pressure drop' : ch.critical ? 'Critical' : 'Subcritical') +
             _row('Pressure drop, choke outlet to separator', w.dp == null ? '—' : dP(w.dp) + (w.chokedExit ? ', to the choked line outlet' : '')) +
             (w.chokedExit && w.pOut != null ? _row('Line outlet pressure, choked (above the separator pressure)', P(w.pOut)) : '') +
             _row('Separator operating pressure, held by the gas PCV', P(r.psep)) +
@@ -1447,6 +1539,8 @@
                     else if (fc.machLevel === 'ok') vf += _ok('Mach ≤ 0.5 in the flare line (highest ' + mach(fc.machMax) + ', ' + nm(fc.machSeg) + ').');
                     if (fc.rhoV2High) vf += _warn('ρv² ' + rv2(fc.rhoV2Max) + ' in ' + nm(fc.rhoV2Seg) + ' is above ' + rv2(RHOV2_LIM) + ', a common screening limit for flare lines: noise and flow-induced vibration.');
                     if (fc.hydrate) vf += _warn('Gas in the flare line reaches ' + T(fc.hydAt.t) + ' at ' + P(fc.hydAt.p) + ', below the hydrate temperature ' + T(fc.hydAt.tHyd) + ' there: hydrates can form. Heat the gas or inject inhibitor upstream of the PCV.');
+                    if (ck.pcvHyd) vf += _warn('Inside the gas PCV the gas falls to ' + T(ck.pcvHyd.t) + ' at ' + P(ck.pcvHyd.p) + ', below the hydrate temperature of ' + T(ck.pcvHyd.tHyd) + ' there: hydrates can form in the valve. Heat the gas or inject inhibitor upstream of the PCV.');
+                    if (ck.freezeFlare) vf += _warn('The flare line falls to ' + T(ck.freezeFlare.t) + ': water from the gas can freeze in the PCV and the line below ' + T(T_ICE) + '.');
                     if (fc.belowMdmt) vf += _warn('Gas downstream of the PCV cools to ' + T(fc.tMin) + (r.coupled ? '' : ' (isenthalpic expansion to the line exit)') + ', below the minimum design metal temperature ' + T(r.mdmt) + ': check the PCV and flare line materials.');
                 }
                 if (r.psv) {
@@ -1486,7 +1580,7 @@
         // ── Line inlet (choke outlet) conditions ──
         if (pr && bI) {
             h += '<div class="rbox"><div class="rbox-title">Inlet Conditions and Fluid Properties</div>' +
-                _row('Producing GOR', _u(pr.gor, 'gor', 0, 'SCF/STB', 1)) +
+                _row('Producing GOR', _u(pr.gor, 'gor', 0, 'SCF/STB', 1) + (r.lineGas > r.fluid.qg ? ', with the gas still in the oil at the separator' : '')) +
                 _row('Solution GOR at inlet, Standing', _u(pr.rs, 'gor', 0, 'SCF/STB', 1)) +
                 _row('Oil FVF, Standing', _fmt(pr.bo, 4) + (_metric() ? ' m³/Sm³ (rb/STB)' : ' rb/STB'))   /* v3.1: same number in both systems */ +
                 _row('Gas Z-factor, DAK', _fmt(pr.z, 4)) +
@@ -1584,10 +1678,10 @@
         show();
     }
     function _answers(F) {
-        var R = G.WTS_state && G.WTS_state.flowline && G.WTS_state.flowline.result, ok = !!(R && R.ok), w = ok ? R.well : null, ero = w ? Math.max.apply(null, w.segments.map(function (s) { return +s.eroMax || 0; })) : null, n = F.count || {}, ch = ok ? R.choke : null;
+        var R = G.WTS_state && G.WTS_state.flowline && G.WTS_state.flowline.result, ok = !!(R && R.ok), w = ok ? R.well : null, ero = w ? Math.max.apply(null, w.segments.map(function (s) { return +s.eroMax || 0; })) : null, n = F.count || {}, ch = ok ? R.choke : null, vis = ok && R.checks ? R.checks.visc : null, cold = !!(vis && vis.warmOil);
         return [{ label: 'P after choke', value: ok ? F.val('Required pressure') : '—', open: 'well' },
-            { label: 'Choke', value: !ch ? '—' : !ch.deliver ? 'Cannot deliver' : ch.critical ? 'Critical' : 'Subcritical', st: !ch ? null : !ch.deliver ? 'bad' : ch.critical ? 'ok' : 'warn', open: 'well' },
-            { label: 'Line ΔP', title: 'Pressure drop, choke outlet to separator', value: ok ? F.val('Pressure drop, choke') : '—', open: 'well' },
+            { label: 'Choke', value: !ch ? '—' : !ch.deliver ? 'Cannot deliver' : ch.basis === 'liquid' ? 'Liquid only' : cold ? 'Not known' : ch.critical ? 'Critical' : 'Subcritical', st: !ch ? null : !ch.deliver ? 'bad' : ch.critical && !cold ? 'ok' : 'warn', open: 'well' },
+            { label: 'Line ΔP', title: 'Pressure drop, choke outlet to separator', value: ok ? F.val('Pressure drop, choke') : '—', st: vis ? 'warn' : null, open: 'well' },
             { label: 'Erosional ratio', title: 'Highest erosional ratio of the well line', value: ero == null ? '—' : _fmt(ero, 2), st: ero == null ? null : ero > 1 ? 'warn' : 'ok', open: 'well' },
             { label: 'Flare header P', value: ok ? F.val('Pressure at the PCV outlet') : '—', open: 'flare' },
             { label: 'Checks', value: !ok ? '—' : n.bad ? n.bad + ' not right' : n.warn ? n.warn + ' to look at' : 'all right', st: !ok ? null : n.bad ? 'bad' : n.warn ? 'warn' : 'ok', at: '.pgk-say:not(.wts-pane-off) .pgk-l', open: F.saysBy && !(F.saysBy.well || []).some(function (x) { return x.st !== 'ok'; }) && (F.saysBy.flare || []).some(function (x) { return x.st !== 'ok'; }) ? 'flare' : 'well' }];

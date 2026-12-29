@@ -66,6 +66,8 @@
     var SIGMA_SB = 0.1714e-8;                 // Btu/hr·ft²·°R⁴
     var H_SI = 5.678263;                      // W/m²·K per Btu/hr·ft²·°F
     var NSEG = 6, NSTEP = 20, MARGIN = 5;     // hydrate margin warning, °F
+    // 6.6 (C6, C13): fresh water freezes; no temperature is shown below T_LOW; from this choke drop on the coefficient is compared with a real gas
+    var T_ICE = 32, T_LOW = -150, DP_JT = 1500;
     // Air at 1 atm, Incropera Table A.4: T (K), ν (1e-6 m²/s), k (1e-3 W/m·K), Pr
     var AIR = [[250, 11.44, 22.3, 0.720], [300, 15.89, 26.3, 0.707], [350, 20.92, 30.0, 0.700],
         [400, 26.41, 33.8, 0.690], [450, 32.39, 37.3, 0.686]];
@@ -98,6 +100,7 @@
     function _metric() { var U = G.WTS_units; return !!(U && U.getSystem && U.getSystem() === 'metric'); }
     function _u(v, cat, d, impLabel, dMet) {
         var U = G.WTS_units;
+        if (v == null || !isFinite(v)) return '—';
         if (_metric() && U.format && U.CATEGORIES && U.CATEGORIES[cat]) {
             var f = U.format(v, cat);
             return _fmt(f.value, dMet == null ? d : dMet) + ' ' + f.label;
@@ -249,23 +252,51 @@
         var mf = massFlow({ qo: qo, qw: qw, qg: qg, api: api, sgg: sgg, sgw: sgw, cpo: cpo, cpw: cpw, cpg: cpg });
         var vm = mf.molarVolume, mo = mf.mo, mw = mf.mw, mg = mf.mg, m = mf.m, mcp = mf.mcp;
         var env = { hi: hi, kp: kp, kins: kins, eps: eps, tair: tair, wind: wind, tsoil: tsoil, ksoil: ksoil };
-        var hyd = typeof G.WTS_hydrate_temp === 'function' ? G.WTS_hydrate_temp : null;
+        var hydOn = typeof G.WTS_hydrate_temp === 'function', noGas = !(qg > 0), hyd = hydOn && !noGas ? G.WTS_hydrate_temp : null;
+        // 6.6 (C13): a line without gas does not cool at a choke and has no hydrates. A choke with gas is compared with the real-gas
+        // expansion at constant enthalpy (WTS_flowline_isenthalp, dry gas = the most it can cool); share = heat capacity of the gas in the stream.
+        var iso = typeof G.WTS_flowline_isenthalp === 'function' ? G.WTS_flowline_isenthalp : null, share = mg * cpg / mcp, noT = null, nCk = 0, kMax = null;
+        function realJt(pUp, tUp, dp) {
+            if (noGas || !iso) return null;
+            var q = iso(sgg, pUp + PATM, tUp, pUp - dp + PATM);
+            return q && q.real && _fin(q.dT) ? Math.max(0, q.dT) : null;      // a gas that warms up (very high pressure) counts as no cooling, the cold side
+        }
 
-        var T = t0, P = p0, x = 0, out = [], profile = [{ x: 0, t: t0 }], risk = false, near = false;
+        // The real-gas numbers go along their own temperatures (TR), or the advice for a second choke would start from the wrong cooling of the first.
+        var T = t0, TR = t0, P = p0, x = 0, out = [], profile = [{ x: 0, t: t0 }], risk = false, near = false;
         segs.forEach(function (s) {
             var r = { name: s.name, type: s.type, len: s.len, od: s.od, di: s.di, ds: s.ds, ins: s.ins, depth: s.depth, dpc: s.dpc };
             r.tUp = T;
-            r.jt = jt * s.dpc;
-            T = T - r.jt;
+            r.jt = noGas ? 0 : jt * s.dpc;
+            if (s.dpc > 0 && !noT) {
+                nCk++; r.jtReal = realJt(P, TR, s.dpc);
+                if (r.jtReal != null) kMax = Math.max(kMax || 0, r.jtReal / s.dpc);
+                if (T - r.jt < T_LOW) noT = r;
+                else if (r.jtReal != null && s.dpc > DP_JT) {
+                    if (r.jt - r.jtReal > Math.max(10, 0.25 * r.jtReal)) r.jtOff = 'high';
+                    else if (share * r.jtReal - r.jt > Math.max(MARGIN, 0.25 * share * r.jtReal)) r.jtOff = 'low';
+                }
+            }
+            T = T - r.jt; TR -= r.jtReal != null ? r.jtReal : r.jt;
             P = P - s.dpc;
             r.p = P;
+            if (noT) {      // no temperature from here on: the coefficient gives one that cannot be
+                r.tHyd = hyd ? hyd(P + PATM, sgg) : null;
+                ['tStart', 'tOut', 'q', 'ua', 'U', 'ho', 'hc', 'hr', 'ts', 'Rsoil', 'tMin', 'margin'].forEach(function (k) { r[k] = null; });
+                if (r !== noT) r.tUp = r.jt = null;
+                r.ta = s.type === 'buried' ? tsoil : tair; r.risk = r.near = false;
+                x += s.len; r.xEnd = x; out.push(r);
+                return;
+            }
             r.tStart = T;
             if (s.dpc > 0) profile.push({ x: x, t: T });
             var dx = s.len / NSTEP, u0 = null, Tstart = T;
             for (var k = 0; k < NSTEP; k++) {
                 var u = ua(s, T, env);
                 if (!u0) u0 = u;
+                if (TR === T) TR = NaN; else if (_fin(TR)) { var uR = ua(s, TR, env); TR = uR.ta + (TR - uR.ta) * Math.exp(-uR.ua * dx / mcp); }
                 T = u.ta + (T - u.ta) * Math.exp(-u.ua * dx / mcp);
+                if (isNaN(TR)) TR = T;
                 x += dx;
                 profile.push({ x: x, t: T });
             }
@@ -285,10 +316,13 @@
         // Line inlet for the flowline page: downstream of the last choke (inlet temperature if none).
         var tDown = t0;
         out.forEach(function (s) { if (s.dpc > 0) tDown = s.tStart; });
+        var cold = out.filter(function (s) { return s.tMin != null && s.tMin < T_ICE; });
         return {
-            ok: true, segments: out, profile: profile, t0: t0, p0: p0, tIn: tDown, tArr: T, pArr: P, length: x,
+            ok: true, segments: out, profile: profile, t0: t0, p0: p0, tIn: noT ? null : tDown, tArr: noT ? null : T, pArr: P, length: x,
             mo: mo, mw: mw, mg: mg, m: m, mcp: mcp, cpMix: mcp / m, gasFrac: mg / m, molarVolume: vm,
-            hydrateRisk: risk, hydrateNear: near, hydrateAvailable: !!hyd
+            hydrateRisk: risk, hydrateNear: near, hydrateAvailable: hydOn,
+            noGas: noGas, noT: noT ? noT.name : null, jt: jt, sgg: sgg, chokes: nCk, jtFit: kMax,      // jtFit: the coefficient that no choke of the line undercuts
+            freeze: cold.length && (qw > 0 || qg > 0) ? { segs: cold.map(function (s) { return s.name; }), t: Math.min.apply(null, cold.map(function (s) { return s.tMin; })) } : null
         };
     }
 
@@ -406,11 +440,27 @@
         var Uf = function (v) { return _u(v, 'heatTransferCoef', 3, 'Btu/hr·ft²·°F', 2); };
         var h = '';
 
-        var v = '';
-        if (!r.hydrateAvailable) v += _warn('Hydrate correlation not loaded: check the arrival temperatures on the Hydrate Management page.');
+        var v = '', nm = function (t) { return String(t).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }, K = function (x) { return _u(x, 'jtCoefficient', 4, '°F/psi', 4); };
+        // the advised coefficient is rounded up (colder), in the unit that is shown
+        var kUp = function (x) { var c = _metric() && G.WTS_units.CATEGORIES.jtCoefficient, m = c ? c.imperial.factor : 1; return (Math.ceil(x * m * 1e4 - 1e-9) || 0) / 1e4 / m; };
+        var dT0 = function (x) { return _u(x, 'tempDiff', 0, '°F'); };
+        var real = function (s) {
+            if (s.jtReal == null) return 'Check the J-T coefficient.';
+            var one = r.chokes === 1, k = Math.min(0.2, Math.max(0, one ? r.jtFit : s.jtReal / s.dpc));
+            return 'A gas of SG ' + _fmt(r.sgg, 3) + (s.jtReal < 0.5 ? ' does not cool here' : ' cools about ' + dT0(s.jtReal) + ' here') + (one ? '. Enter ' : '. Give this choke a run of its own with ') + K(kUp(k)) + '.';
+        };
+        var drop = function (s) { return _u(s.dpc, 'pressure', 0, 'psi'); }, bad = r.noT ? r.segments.filter(function (s) { return s.tStart == null; })[0] : null;
+        if (bad) v += _bad(K(r.jt) + ' over a drop of ' + drop(bad) + ' would give less than ' + _u(T_LOW, 'temperature', 0, '°F') + ' in ' + nm(bad.name) + ', so no temperature is shown. ' + real(bad));
+        r.segments.forEach(function (s) {
+            if (s.jtOff) v += _warn(K(r.jt) + (s.jtOff === 'high' ? ' does not hold over' : ' is too low for') + ' a drop of ' + drop(s) + ' (' + nm(s.name) + '). ' + real(s));
+        });
+        if (r.noGas) v += _ok('No gas in the line: no Joule–Thomson cooling and no hydrates.');
+        else if (bad && !r.hydrateRisk) v += '';
+        else if (!r.hydrateAvailable) v += _warn('Hydrate correlation not loaded: check the arrival temperatures on the Hydrate Management page.');
         else if (r.hydrateRisk) v += _bad('Temperature falls below the hydrate temperature in ' + r.segments.filter(function (s) { return s.risk; }).map(function (s) { return s.name; }).join(', ') + '. Heat the stream or inject inhibitor.');
         else if (r.hydrateNear) v += _warn('Temperature is within ' + dT(MARGIN) + ' of the hydrate temperature in ' + r.segments.filter(function (s) { return s.near; }).map(function (s) { return s.name; }).join(', ') + '.');
         else v += _ok('Temperature stays at least ' + dT(MARGIN) + ' above the hydrate temperature in every segment.');
+        if (r.freeze) v += _warn('Water can freeze in ' + r.freeze.segs.map(nm).join(', ') + ': the line falls to ' + T(r.freeze.t) + ' (fresh water freezes at ' + T(T_ICE) + ', salt water somewhat lower). Heat or insulate the line, and drain it when the flow stops.');
         h += '<div class="rbox"><div class="rbox-title">Arrival Temperature</div>' +
             _row('Inlet temperature', T(r.t0)) +
             _row('Temperature downstream of the last choke', T(r.tIn)) +
@@ -436,7 +486,7 @@
                 'which gives the most heat loss), the pipe wall, the insulation and the outside: Churchill-Bernstein forced and Churchill-Chu ' +
                 'natural convection combined as Nu³ = NuF³ + NuN³ plus radiation for pipe in air, or the buried-cylinder shape factor ' +
                 'cosh⁻¹(2z/D)/(2π·k) for buried pipe. J-T cooling = coefficient × choke drop, applied to the whole stream (the gas rule ' +
-                '7 °F per 100 psi overstates cooling of oil-rich streams). Pressure between chokes ignores line friction: use Multiphase ' +
+                '7 °F per 100 psi overstates cooling of oil-rich streams and over large drops: above ' + _u(DP_JT, 'pressure', 0, 'psi') + ' the page compares it with real gas). Pressure between chokes ignores line friction: use Multiphase ' +
                 'Flowline Pressure Drop for it. Hydrate temperature: Towler-Mokhatab correlation of the Hydrate Management page, for sweet ' +
                 'gas with free water, no inhibitor; checked at the coldest point of each segment. No phase change or latent heat.') +
             '</div>';
@@ -452,7 +502,7 @@
         if (!cv || !draw) return;
         var X = function (x) { return _dv(x, 'length'); }, Y = function (t) { return _dv(t, 'temperature'); };
         var ds = [{ label: 'Fluid', color: '#f0883e', points: false, width: 2, data: r.profile.map(function (q) { return { x: X(q.x), y: Y(q.t) }; }) }];
-        if (r.hydrateAvailable) {
+        if (r.hydrateAvailable && !r.noGas) {
             var hy = [], x0 = 0;
             r.segments.forEach(function (s) { hy.push({ x: X(x0), y: Y(s.tHyd) }, { x: X(s.xEnd), y: Y(s.tHyd) }); x0 = s.xEnd; });
             ds.push({ label: 'Hydrate temperature', color: '#f85149', points: false, width: 1.5, dash: [6, 4], data: hy });
@@ -471,12 +521,12 @@
     function _types() { return SEG_IDS.filter(function (s) { return !isNaN(_num(s.len)) || !isNaN(_num(s.od)); }).map(function (s) { return _str(s.type); }); }
     function _has(a) { return function () { return _types().some(function (t) { return a.indexOf(t) >= 0; }); }; }
     function _answers(F) {
-        var r = _res(), w = r && r.hydrateAvailable ? r.segments.reduce(function (a, b) { return b.margin < a.margin ? b : a; }) : null;
-        return [{ label: 'Arrival T', title: 'Arrival temperature', value: r ? F.val('Arrival temperature') : '—', open: 'line' },
+        var r = _res(), raw = G.WTS_state && G.WTS_state.lineheat && G.WTS_state.lineheat.result, off = !!(raw && raw.noT), w = r && r.hydrateAvailable && !r.noGas ? r.segments.reduce(function (a, b) { return b.margin < a.margin ? b : a; }) : null;
+        return [{ label: 'Arrival T', title: 'Arrival temperature', value: r ? F.val('Arrival temperature') : '—', st: off ? 'bad' : r && r.freeze ? 'warn' : null, open: 'line' },
             { label: 'T after choke', title: 'Temperature downstream of the last choke', value: r ? F.val('Temperature downstream') : '—', open: 'line' },
             { label: 'Arrival P', title: 'Arrival pressure, chokes only', value: r ? F.val('Arrival pressure') : '—', open: 'line' },
-            { label: 'Hydrate margin', title: w ? 'Smallest margin to the hydrate temperature: ' + w.name : 'Margin to the hydrate temperature: not judged', value: w ? _u(w.margin, 'tempDiff', 1, '°F') : r ? 'not judged' : '—',
-                st: !r ? null : !w ? 'warn' : w.risk ? 'bad' : w.near ? 'warn' : 'ok', open: 'line' }];
+            { label: 'Hydrate margin', title: w ? 'Smallest margin to the hydrate temperature: ' + w.name : r && r.noGas ? 'No gas in the line, so no hydrates' : 'Margin to the hydrate temperature: not judged', value: w ? _u(w.margin, 'tempDiff', 1, '°F') : r && r.noGas ? 'no gas' : r ? 'not judged' : '—',
+                st: !r || r.noGas ? null : !w ? 'warn' : w.risk ? 'bad' : w.near ? 'warn' : 'ok', open: 'line' }];
     }
     // the fields of a segment that do not count for its installation are pale
     function _pale() {
@@ -554,7 +604,8 @@
         _paint(r);
         G.WTS_state = G.WTS_state || {};
         G.WTS_state.lineheat = {
-            ok: !!r.ok, tIn: r.ok ? r.tIn : null, tArr: r.ok ? r.tArr : null,
+            // 6.6: no temperature = nothing for the other pages to take
+            ok: !!r.ok && !r.noT, tIn: r.ok ? r.tIn : null, tArr: r.ok ? r.tArr : null,
             hydrateRisk: r.ok ? r.hydrateRisk : null, ts: Date.now(), result: r
         };
         return r;

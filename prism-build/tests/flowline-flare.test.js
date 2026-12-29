@@ -583,7 +583,8 @@ module.exports = [
       assert.rel(st.dpSep, st.p2Choke - st.pArr, 1e-9, 'line drop to the choked outlet');
       assert.includes(rtext(app, 'Pressure drop, choke outlet to separator'), 'to the choked line outlet');
       // The choked outlet is at the B&B kinetic-energy limit Ek = 1 (it was Ek = 0.9 before)
-      const fl = r.fluid, pA = st.pArr + PATM, last = w.segments[2], A = Math.PI * Math.pow(2.9 / 12, 2) / 4;
+      // 6.6: the well line also carries the gas still in the oil at the separator (r.lineGas)
+      const fl = Object.assign({}, r.fluid, { qg: r.lineGas }), pA = st.pArr + PATM, last = w.segments[2], A = Math.PI * Math.pow(2.9 / 12, 2) / 4;
       const pr = W.WTS_flowline_props(fl, pA, last.tOut);
       const g = W.WTS_flowline_bb({ vsl: pr.qL / A, vsg: pr.qG / A, d: 2.9, rhoL: pr.rhoL, rhoG: pr.rhoG, muL: pr.muL, muG: pr.mug, sigma: pr.sigL,
         theta: Math.asin(15 / 20) * 180 / Math.PI, rough: 0.0018, p: pA, payne: true, accel: true });

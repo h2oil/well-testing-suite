@@ -14,6 +14,14 @@ module.exports = [
   { route: 'turbmeter', at: /^page\./, reason: 'what stands on the page is the new form itself: groups of fields, the hard stops as check lines', section: '5.1' },
   { route: 'flowline', at: /^page\./, reason: 'what stands on the page is the new form itself: three tabs, strip, answers, short tables', section: '5.2' },
   { route: 'flowline', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the charts of the report have the size they have on the page, which is the height left on the screen (they were 600 x 320 and 600 x 260)', section: '3.10, 5.2' },
+  { route: 'heater', at: /^page\.fields\.\d+$/, text: /^ih_ti \| /, reason: 'the inlet temperature is shown in the unit of the header; stored, calculated and reported in °C as before', section: '5.0 item 5' },
+  // engineering check of 6.6, lane E6, point E6.m1: the well line carries the gas that leaves the separator and the gas still in the oil there
+  { route: 'flowline', at: /^(model|json)\.results\.0\.items\.([1235]|9|1\d)\.(value|number|text)(@\d+)?$/, reason: 'E6.m1: the well line also carries the gas still in the oil at the separator: pressure after the choke 307.5 → 309.4 psig, line 57.5 → 59.4 psi, erosional ratio 1.04 → 1.06 with the values the page opens with', section: 'E6.m1' },
+  { route: 'flowline', at: /^(model|json)\.results\.2\.items\.\d+\.(value|number|text)$/, reason: 'E6.m1: GOR, properties and flow pattern at the inlet for that gas; the GOR row says that the gas in the oil is in it', section: 'E6.m1' },
+  { route: 'flowline', at: /^(model|json)\.results\.3\.items\.0\.rows\./, reason: 'E6.m1: the segments of the well line for that gas', section: 'E6.m1' },
+  { route: 'flowline', step: /^a long line, more water$/, at: /^(model|json)\.results\.[14]\.items\./, reason: 'E6.m1: with the coupled model the higher drop cools the gas 0.4 °F more, and the flare line starts from it', section: 'E6.m1' },
+  { route: 'flowline', at: /^(fingerprint|run\.(outputs|run|shown)|csv(@\d+)?)$/, reason: 'E6.m1: the hashes and the file of the numbers above', section: 'E6.m1' },
+  { route: 'project', at: /^project\.wts\.flowline\./, reason: 'E6.m1: the stored result of the page', section: 'E6.m1' },
   // ── end aga3, tank, flowline ──
   // ── testlog, clientinfo, wells (lane T1 of 6.6) ──
   { route: 'clientinfo', at: /^page\./, reason: 'what stands on the page is the new form itself: one line per field, the two old help cards stand in the help', section: '5.3' },
@@ -27,6 +35,9 @@ module.exports = [
   { route: 'lineheat', at: /^page\./, reason: 'what stands on the page is the new form itself: two tabs, strip, answers, the segment table over the width', section: '5.2' },
   { route: 'lineheat', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the chart of the report has the size it has on the page, which is the height left on the screen (it was 600 x 320)', section: '3.10, 5.2' },
   { route: 'lineheat', at: /^run\.shown$/, reason: 'the hash of the exported text, which holds the size of the chart above (the comparison leaves it out by itself only when one size stays within 12 %)', section: '3.10' },
+  // engineering check of 6.6, lane E6, points C3 and C8
+  { route: 'pipesz', at: /^(model|json)\.results\.0\.(items|title)/, reason: 'C3: every row has the bore of the schedule the page names (they were all SCH 40), so velocity, drop and status move above 300 psig; C8: a liquid cannot lose more than the line pressure, and the 5 cP stand under the table', section: 'C3, C8' },
+  { route: 'pipesz', at: /^(fingerprint|run\.(outputs|run|shown)|csv(@\d+)?)$/, reason: 'C3, C8: the hashes and the file of the numbers above', section: 'C3, C8' },
   { route: 'pipesz', at: /^page\./, reason: 'what stands on the page is the new form itself: two calculators, fields left and result right in each', section: '5.5' },
   { route: 'pipelife', at: /^page\./, reason: 'what stands on the page is the new form itself: two tabs over one table, results of a segment in its row', section: '5.2' },
   { route: 'hydrate', at: /^page\./, reason: 'what stands on the page is the new form itself: one row per point, driving values and answers on top', section: '5.2' },

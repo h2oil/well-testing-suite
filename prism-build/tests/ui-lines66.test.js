@@ -60,8 +60,8 @@ module.exports = [
       assert.match(text(app.$('pp_res')), /Recommended: 3"/); assert.match(text(app.$('ev_res')), /Mixture velocity/); assert.ok(dim('pp_qg') && dim('pp_z') && !dim('pp_ql') && dim('ev_dp')); assert.match(label(), /Gravity/); assert.strictEqual(app.storage.getItem('wts_pipesz'), null, 'nothing written by opening');
       enter(app, 'pp_ql', '20000'); assert.match(text(app.$('pp_res')), /Recommended: 6"/); enter(app, 'pp_ql', '0'); assert.strictEqual(shown(app, 'pp_ql'), '20000');
       const menu = () => { app.click(app.$('pgk_pipesz_send')); return Array.from(app.$('pgk_pipesz_send').nextElementSibling.querySelectorAll('button')); };
-      app.click(menu()[1]); app.flush(50); assert.strictEqual(F.stored(app, app.$('ev_ql')), '20000'); assert.strictEqual(F.stored(app, app.$('ev_id')), '6.065'); app.click(Array.from(app.findAll('.wts-msg button')).find((x) => text(x) === 'Undo')); app.flush(50); assert.strictEqual(F.stored(app, app.$('ev_ql')), '5000'); assert.strictEqual(F.stored(app, app.$('ev_id')), '3.826');
-      app.click(menu()[0]); app.flush(300); app.click(app.find('.wts-take-f .wts-b--main')); app.flush(50); assert.deepStrictEqual(['fl_w1_id', 'fl_w2_id', 'fl_w3_id', 'fl_w4_id'].map((i) => F.stored(app, app.$(i))), ['6.065', '6.065', '6.065', '']);
+      app.click(menu()[1]); app.flush(50); assert.strictEqual(F.stored(app, app.$('ev_ql')), '20000'); assert.strictEqual(F.stored(app, app.$('ev_id')), '5.761'); app.click(Array.from(app.findAll('.wts-msg button')).find((x) => text(x) === 'Undo')); app.flush(50); assert.strictEqual(F.stored(app, app.$('ev_ql')), '5000'); assert.strictEqual(F.stored(app, app.$('ev_id')), '3.826');
+      app.click(menu()[0]); app.flush(300); app.click(app.find('.wts-take-f .wts-b--main')); app.flush(50); assert.deepStrictEqual(['fl_w1_id', 'fl_w2_id', 'fl_w3_id', 'fl_w4_id'].map((i) => F.stored(app, app.$(i))), ['5.761', '5.761', '5.761', '']);
       go(app, 'pipesz'); pick(app, 'pp_fluid', 'gas'); assert.ok(!dim('pp_qg') && dim('pp_ql')); assert.strictEqual(label(), 'Gas SG'); assert.match(text(app.$('pp_res')), /enter the gas SG/); enter(app, 'pp_sg', '0.7'); assert.match(text(app.$('pp_res')), /Gas Density/);
     },
   },
@@ -132,7 +132,7 @@ module.exports = [
       go(app, 'wts'); const L = W.WTS_lastCalc; go(app, 'hydrate'); let l = menu('hydrate', 'take', 'Well Test Simulator'); one(l); ['Inflow at the wellhead, P', 'Wellhead → choke, P out', 'Choke → heater, T out'].forEach((n) => assert.ok(l.some((x) => x.name === n), n)); assert.ok(!l.some((x) => /stream [PT]$/.test(x.name))); cancel();
       go(app, 'lineheat'); l = menu('lineheat', 'take', 'Well Test Simulator'); one(l); assert.ok(l.some((x) => x.name === 'Choke manifold to heater: choke drop at inlet')); assert.ok(!l.some((x) => x.off)); app.click(app.find('.wts-take-f .wts-b--main')); app.flush(300);
       const R = W.WTS_state.lineheat.result; assert.ok(Math.abs(R.pArr - L.segs[2].P0) < 0.1, 'the pressure behind the choke is that of the simulator'); assert.ok(Math.abs(R.tIn - L.segs[2].T0) < 5, R.tIn + ' against ' + L.segs[2].T0);
-      l = menu('lineheat', 'send', 'Hydrate Management'); one(l); cancel(); go(app, 'pipesz'); l = menu('pipesz', 'send', 'Flowline'); assert.strictEqual(l.length, 3); one(l); assert.ok(l.every((x) => /: inside diameter$/.test(x.name) && !x.off)); cancel();
+      l = menu('lineheat', 'send', 'Hydrate Management'); one(l); cancel(); go(app, 'pipesz'); enter(app, 'pp_p', '300'); /* 6.6: SCH 40; the SCH 80 bore of the opening values, 2.900 in, stands in Flowline already */ l = menu('pipesz', 'send', 'Flowline'); assert.strictEqual(l.length, 3); one(l); assert.ok(l.every((x) => /: inside diameter$/.test(x.name) && !x.off)); cancel();
     },
   },
   {

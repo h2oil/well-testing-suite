@@ -109,14 +109,14 @@ module.exports = [
       calc(app, 'calcPipeSz');
       const sg = 141.5 / (35 + 131.5);
       const rows = tableRows(app, 'pp_res');
-      const ids = { '2"': 2.067, '3"': 3.068, '4"': 4.026 };
+      const ids = { '2"': 1.939, '3"': 2.900, '4"': 3.826 };      // 6.6: the bores of the schedule the page names, SCH 80 at 500 psig (they were SCH 40)
       for (const r of rows) {
         if (!ids[r[0]]) continue;
         const h = liquidLine(5000, sg, 0.005, ids[r[0]] * IN, 500);
         assert.rel(num(r[1]), h.V / FT, 0.01, r[0] + ' velocity ft/s (ft/s in Imperial; 6.1.1 showed m/s)');
         assert.rel(num(r[3]), h.dP, 0.03, r[0] + ' ΔP psi (Swamee–Jain vs Colebrook)');
       }
-      // 3": V = 1.93 m/s = 6.3 ft/s, ΔP ≈ 11.6 psi; recommended = first size inside 0.8–2.5 m/s
+      // 3" SCH 80: V = 2.16 m/s = 7.1 ft/s, ΔP ≈ 15.2 psi; recommended = first size inside 0.8–2.5 m/s
       assert.match(title(app, 'pp_res'), /Recommended: 3"/);
       clean(app, assert, 'pipesz liquid');
     },
@@ -132,10 +132,10 @@ module.exports = [
       calc(app, 'calcPipeSz');
       const imp = read();
       const r3 = imp.find((r) => r[0] === '3"');
-      const h = gasLine(10, 500, 0.65, 3.068 * IN, 1000);
-      assert.rel(r3[1], h.V / FT, 0.01, '3" gas velocity (hand ' + h.V.toFixed(2) + ' m/s, shown in ft/s)');   // ≈ 18.3 m/s = 60.2 ft/s
+      const h = gasLine(10, 500, 0.65, 2.900 * IN, 1000);      // 6.6: SCH 80
+      assert.rel(r3[1], h.V / FT, 0.01, '3" gas velocity (hand ' + h.V.toFixed(2) + ' m/s, shown in ft/s)');   // ≈ 20.5 m/s = 67.3 ft/s
       assert.rel(r3[2], h.dP, 0.04, '3" gas ΔP (hand ' + h.dP.toFixed(2) + ' psi)');
-      assert.match(title(app, 'pp_res'), /Recommended: 3"/);
+      assert.match(title(app, 'pp_res'), /Recommended: 4"/);      // the 3" was inside the 20 m/s band only with the SCH 40 bore
       clean(app, assert, 'pipesz gas imperial');
 
       // Metric: 10 MMSCFD = 283.168 × 10³ m³/d, 500 psig = 3447.38 kPa(g), 1000 ft = 304.8 m
@@ -234,7 +234,7 @@ module.exports = [
       app.el('pp_fluid').value = 'gas';
       setv(app, { pp_p: 1000, pp_l: 2000, pp_qg: 5, pp_sg: 0.7, pp_dpmax: 10 });
       calc(app, 'calcPipeSz');
-      const h15 = gasLine(5, 1000, 0.7, 1.610 * IN, 2000), h2 = gasLine(5, 1000, 0.7, 2.067 * IN, 2000);
+      const h15 = gasLine(5, 1000, 0.7, 1.500 * IN, 2000), h2 = gasLine(5, 1000, 0.7, 1.939 * IN, 2000);      // 6.6: SCH 80 bores
       const rhoLb = h15.rho / 16.018463, Ve = 100 / Math.sqrt(rhoLb) * FT;   // ≈ 15.3 m/s
       assert.rel(num(row(app, 'pp_res', 'Erosional Velocity')), Ve / FT, 0.005, 'Ve ft/s'); assert.match(row(app, 'pp_res', 'Erosional Velocity'), /^50\.\d ft\/s \(15\.3\d m\/s\)$/);
       assert.rel(num(row(app, 'pp_res', 'Gas Density')), h15.rho, 0.005, 'gas density');
@@ -250,7 +250,7 @@ module.exports = [
       // No size inside 10–15.3 m/s meets ΔP → smallest size meeting Ve+ΔP (3"), flagged as below min velocity.
       assert.match(title(app, 'pp_res'), /Recommended: 3" \(SCH 80\)/);
       assert.match(app.el('pp_res').textContent, /smallest size meeting/);
-      // With a 15 % ΔP allowance, 2" (≈ 10.2 m/s, ≈ 107 psi) is inside every limit.
+      // With a 15 % ΔP allowance, 2" (≈ 11.6 m/s, ≈ 149 psi) is inside every limit.
       setv(app, { pp_dpmax: 15 }); calc(app, 'calcPipeSz');
       assert.match(title(app, 'pp_res'), /Recommended: 2" \(SCH 80\)/);
       setv(app, { pp_dpmax: '' }); calc(app, 'calcPipeSz');
