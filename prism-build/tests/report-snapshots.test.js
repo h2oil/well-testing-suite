@@ -34,10 +34,11 @@ const PAGES = {
 // (tpl:all c269ddef38e71977 → d8eeceebf13ed358, tpl:final c618a7e7f0dbc167 → 04fe8939b8a4a0f9). The ten page models are unchanged.
 // Re-pinned at 6.6, review p17 (tests/repair66-r2.test.js): ESD Hi-Pilot names the relief device for the full gas rate under a verdict that fails: one line more
 // (esdhi 90022f955ace3a86 → ea0b183060811abf; tpl:all c269ddef38e71977 → b0269611e99cb892 and tpl:final c618a7e7f0dbc167 → 4bb4ba46481d1b1c carry the page). All others unchanged.
+// Joined at 6.6: s9 and p17 together give the two template pins below.
 const PINS = {
   aga3: 'abaf9924810ca406', oilgas: 'e7719e71fdbe59a3', choke: '8309da969ae3ec16', gascalc: '5ad69257ca56e47b', seprate: 'db8019da3f6b76f8',
   flareghg: 'f7e293c89837d229', esdhi: 'ea0b183060811abf', hydrate: 'aa872476354ab00c', gasdeliv: '1d8629cb2ffe8399', oilipr: 'ff259c24f7cc7f49',
-  'tpl:all': 'REPIN_ALL', 'tpl:daily': '18d0d00a220e9277', 'tpl:final': 'REPIN_FINAL',
+  'tpl:all': 'f85b474d96f481b8', 'tpl:daily': '18d0d00a220e9277', 'tpl:final': 'dffc6ecffcf03dd0',
 };
 const h16 = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
 
