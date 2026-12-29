@@ -945,7 +945,7 @@
     }
     function _sendRows() {
         var M = _M(), has = !!(M && (M.strings || []).length);
-        return [{ label: 'Nodal Analysis', hint: 'strings, survey', why: has ? null : 'Nothing is drawn yet', run: function () { _open('well', { sec: 'wp' }); } }];
+        return [{ label: 'Nodal Analysis', hint: 'strings, survey, grades, packer', why: has ? null : 'Nothing is drawn yet', run: function () { _open('well', { sec: 'wp' }); } }];
     }
     function _moreRows() {
         var M = _M(), has = _hasContent(M), F = _F(), v = ST.view, T = _X().tally, many = v === 'tally' && T && T.test && T.test.state ? !!T.test.state.many : ST.selMode, f = _form(), s = has ? _sum(M) : null, out = [];

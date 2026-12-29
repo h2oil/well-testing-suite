@@ -543,8 +543,8 @@
     }
     function _after() { var r = _byId('circ_root'), K = G.WTS_perfkit; if (r && K) K.folds(r, 'circ_method'); if (r) [].forEach.call(r.querySelectorAll('select'), function (x) { var o = x.options[x.selectedIndex]; x.title = o ? o.textContent : ''; }); if (FRAME && G.WTS_pageKit.get('bottomsup') === FRAME) { FRAME.after(); _marks(); } _fit(); }
     // the tab with an entry that is not right, or with a check that fails, says so
-    function _marks() {
-        if (!FRAME || !FRAME.panes) return; [['circ', 'circ_res'], ['trip', 'circ_sres']].forEach(function (x) { var r = _byId(x[1]), e = r && r.querySelector('.val-error'), b = r && !e && [].some.call(r.children, function (d) { return /^✗/.test(d.textContent); }); FRAME.panes.mark(x[0], e || b ? 'bad' : null, e ? 'an entry is not right' : 'a check fails'); });
+    function _marks(F) {
+        F = F || FRAME; if (!F || !F.panes) return; [['circ', 'circ_res'], ['trip', 'circ_sres']].forEach(function (x) { var r = _byId(x[1]), e = r && r.querySelector('.val-error'), b = r && !e && [].some.call(r.children, function (d) { return /^✗/.test(d.textContent); }); F.panes.mark(x[0], e || b ? 'bad' : null, e ? 'an entry is not right' : 'a check fails'); });
     }
     function _calcCirc() {
         var res = _byId('circ_res'); if (!res) return null;
@@ -637,7 +637,7 @@
             var st = sp.string.filter(function (s) { return s.md0 <= x.md0 + 1e-9 && s.md1 >= x.md1 - 1e-9; })[0];
             return { d2_in: x.d2_in, d1_in: x.d1_in, di_in: st ? st.d_in : null, L_ft: x.md1 - x.md0 };
         });
-        var kc = _num('circ_kc'), pore = _num('circ_pore'), fr = _num('circ_tfrac');
+        var kc = _num('circ_kc'), pore = _num('circ_pore'), fr = _num('circ_tfrac'); if (!_fin(fr)) fr = _num('circ_frac');      // one well, one fracture EMW: empty here = the one of Circulate (6.6)
         var r = H.surgeSwab({ vp_ftmin: _num('circ_vp'), end: end, kc: _fin(kc) ? kc : undefined, sections: secs, tvd_ft: c.tvd_ft, rho_ppg: sp.rho_ppg,
             back_psi: sp.back_psi, rheo: R, pore_ppg: _fin(pore) ? pore : undefined, frac_ppg: _fin(fr) ? fr : undefined });
         if (!r.ok) { _errs('circ_sres', r.errors); return r; }
@@ -798,6 +798,7 @@
             set(_byId(p + 'rough'), on ? v.replace(/\s*[^\d\s]+$/, '') : '', on ? 'Empty: ' + v + ' is taken' : ''); if (c === 'h') set(_byId(p + 'md'), '', 'The annulus is worked out down to the end of the string; what the hole has below it does not count');
         });
         set(_byId('circ_kc'), '0.45', 'Empty: 0.45 is taken (assumed)');
+        var cf = _num('circ_frac'), cn = _fin(cf) ? _u(cf, 'densityLiquid', 2, 'ppg', 3).replace(/\s*[^\d\s]+$/, '') : ''; set(_byId('circ_tfrac'), cn || 'optional', cn ? 'Empty: ' + _den(cf) + ' of Circulate is taken' : '');
         var t = _byId('circ_tvd'), f = t && t.closest ? t.closest('.fg-item') : null, off = SURV && src !== 'linear'; if (!t) return;
         set(t, _rec() ? 'needed' : 'as MD', off ? 'Not used: the depth comes from the survey chosen above' : _rec() ? 'The true vertical depth of the string end' : 'Empty: the well is taken as vertical, TVD = MD'); if (f && f.classList) { f.classList.toggle('pgk-dim', off); }
     }
@@ -898,13 +899,15 @@
         '.main[data-w=s] #circ_root :is(.circ-two,.circ-g){grid-template-columns:minmax(0,1fr)}.main[data-w=s] #circ_root .circ-h{grid-template-columns:12px repeat(4,minmax(0,1fr))}.main[data-w=s] #circ_root .circ-h>span:nth-child(2){grid-column:2/-1;margin-bottom:3px}.main[data-w=s] #circ_root .circ-h>span:nth-child(3){grid-column:2}.main[data-w=s] #circ_root .circ-sec{grid-template-columns:10px minmax(0,1fr);gap:0 3px;margin-bottom:8px}.main[data-w=s] #circ_root .circ-sec .fg{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 3px}.main[data-w=s] #circ_root .circ-sec .fg-item:first-child{grid-column:1/-1}.main[data-w=s] #circ_root [data-circ-row^=h] .fg-item:last-child{grid-column:4}' +
         '@media (pointer:coarse){#circ_root .circ-two .fg-item>:is(input,select),#circ_root .circ-sec :is(input,select){height:36px;font-size:16px}#circ_root .circ-sec :is(input,select){padding:2px 3px!important;letter-spacing:-.3px}.main:not([data-w=s]) #circ_root .circ-sec .fg{grid-template-columns:minmax(90px,1fr) 88px 84px 84px 76px}.main:not([data-w=s]) #circ_root .circ-h{grid-template-columns:14px minmax(90px,1fr) 88px 84px 84px 76px}.main[data-w=s] #circ_root .circ-sec input{padding:2px 0 2px 1px!important;letter-spacing:-1.1px}#circ_root .circ-add,#circ_root .circ-on{min-height:36px;height:36px}#circ_root .wts-io{--wts-fw:96px}}';
     function _sum(F) {
-        var H = (G.WTS_state && G.WTS_state.hydraulics) || {}, c = _done('circ_res') ? H.circulate : null, s = _done('circ_sres') ? H.surge : null, q = F.val('Bottoms Up Time'), d = '—', ok = c && c.ok;
-        return _canon(function () { return [
-            { label: 'Quick time', value: q === d ? d : q.replace(/minutes$/, 'min'), open: 'quick', title: 'Bottoms-up time of the rate and volume on Quick time' },
+        var H = (G.WTS_state && G.WTS_state.hydraulics) || {}, c = _done('circ_res') ? H.circulate : null, s = _done('circ_sres') ? H.surge : null, q = F.val('Bottoms Up Time'), d = '—', ok = c && c.ok, quick = !F.panes || F.panes.id() === 'quick';
+        _marks(F);      // also when the page opens on numbers that were left there (6.6)
+        // Quick time counts with a volume of its own: its answer stands on its own tab, not beside the numbers of the well
+        return _canon(function () { return (quick ? [
+            { label: 'Quick time', value: q === d ? d : q.replace(/minutes$/, 'min'), open: 'quick', title: 'Bottoms-up time of the rate and volume on Quick time' }] : []).concat([
             { label: 'Pump pressure', value: ok ? _p(c.pump_psi) : d, open: 'circ' }, { label: 'BHP', value: ok ? _p(c.bhp_psi) : d, open: 'circ', st: ok && _deep(c) ? 'bad' : null, title: 'Bottom-hole pressure while circulating' },
             { label: 'ECD', value: ok ? _u(c.ecd_ppg, 'densityLiquid', 2, 'ppg', 3) : d, open: 'circ', st: ok && _deep(c) ? 'bad' : ok && c.fracOk != null ? (c.fracOk ? 'ok' : 'bad') : null, title: 'Equivalent circulating density at the string bottom, without back pressure' },
             { label: 'Bottoms-up', value: ok ? _fmt(c.mode === 'forward' ? c.bottomsUp.fwd_min : c.bottomsUp.rev_min, 1) + ' min' : d, open: 'circ', title: 'Bottoms-up time at the circulation rate, in the direction chosen' },
-            { label: 'Trip EMW (' + (_metric() && G.WTS_units ? G.WTS_units.label('densityLiquid') : 'ppg') + ')', value: s && s.ok ? [s.swabEmw, s.surgeEmw].map(function (v) { return _u(v, 'densityLiquid', 2, 'ppg', 3).replace(/\s*[^\d\s]+$/, ''); }).join(' / ') : d, open: 'trip', st: s && s.ok && s.deep ? 'bad' : s && s.ok && (s.swabOk != null || s.surgeOk != null) ? (s.swabOk === false || s.surgeOk === false ? 'bad' : 'ok') : null, title: 'Equivalent mud weights while tripping: swab (pulling) / surge (running in)' }]; });
+            { label: 'Trip EMW (' + (_metric() && G.WTS_units ? G.WTS_units.label('densityLiquid') : 'ppg') + ')', value: s && s.ok ? [s.swabEmw, s.surgeEmw].map(function (v) { return _u(v, 'densityLiquid', 2, 'ppg', 3).replace(/\s*[^\d\s]+$/, ''); }).join(' / ') : d, open: 'trip', st: s && s.ok && s.deep ? 'bad' : s && s.ok && (s.swabOk != null || s.surgeOk != null) ? (s.swabOk === false || s.surgeOk === false ? 'bad' : 'ok') : null, title: 'Equivalent mud weights while tripping: swab (pulling) / surge (running in)' }]); });
     }
     // what a take replaces can be put back
     function _taken(root, before, what) {
@@ -925,7 +928,7 @@
             tabs: [{ id: 'quick', label: 'Quick time' }, { id: 'circ', label: 'Circulate' }, { id: 'trip', label: 'Trip' }],
             left: [{ tab: 'quick', ids: ['bu_q', 'bu_vol'] }], right: { quick: ['Results'] }, echo: ['Flow Rate'], fold: [['What this time tells', 'Notes']],
             rules: { bu_q: ['Flow rate', 0, Infinity, 'BPD', { above: true }], bu_vol: ['Tubing volume', 0, Infinity, 'bbl', { above: true }] },
-            answers: _sum, onTab: function (id) { if (id === 'quick') return; _tab(id === 'trip' ? 2 : 1); if (!_byId('circ_root')) return; if (!_done('circ_res')) G.calcCirc(); if (id === 'trip' && !_done('circ_sres')) G.calcCircSurge(); _chart(); },
+            answers: _sum, onTab: function (id) { if (id === 'quick') { _after(); return; } _tab(id === 'trip' ? 2 : 1); if (!_byId('circ_root')) return; if (!_done('circ_res')) G.calcCirc(); if (id === 'trip' && !_done('circ_sres')) G.calcCircSurge(); _chart(); _after(); },
             bar: { take: true, more: function () { return [
                 { label: 'Circulation in the report', checked: _isOpen(), run: function () { var c = _byId('circ_on'); c.checked = !c.checked; c.dispatchEvent(new Event('input', { bubbles: true })); c.dispatchEvent(new Event('change', { bubbles: true })); } },
                 { label: 'Copy the section table', why: _done('circ_res') && _byId('circ_res').querySelector('table') ? null : 'No circulation worked out yet', run: function () { K.copyTable(_byId('circ_res').querySelector('table'), 'The section table is on the clipboard'); } }]; } }
@@ -936,7 +939,9 @@
         FRAME = F; F.panes.refresh(); _keys(root); if (G.WTS_perfkit && G.WTS_perfkit.live) G.WTS_perfkit.live(root, function () { _chart(); });
         // the note card has no field: it belongs to Quick time
         [].forEach.call(F.root.querySelectorAll('.wts-out>.wts-fold'), function (x) { x.setAttribute('data-wts-pane', 'quick'); }); F.panes.refresh();
-        var id = F.panes.id(); if (id !== 'quick') { _tab(id === 'trip' ? 2 : 1); if (!_done('circ_res')) G.calcCirc(); if (id === 'trip' && !_done('circ_sres')) G.calcCircSurge(); } else _after();
+        // a card that was filled in before is worked out when the page opens, both sides of it: a check that fails is seen without opening its tab (6.6)
+        var id = F.panes.id(), own = _canon(function () { return _ctrls(root).some(function (e) { return e.type !== 'checkbox' && (e.tagName === 'SELECT' ? ['circ_fluid', 'circ_mode', 'circ_end'].indexOf(e.id) !== -1 && !(e.options[e.selectedIndex] || {}).defaultSelected && e.selectedIndex > 0 : String(e.value) !== String(e.defaultValue) && !(e.type === 'number' && e.value !== '' && Math.abs(+e.value - +e.defaultValue) <= 1e-6 * Math.abs(+e.defaultValue))); }); });
+        if (id !== 'quick') _tab(id === 'trip' ? 2 : 1); if (id !== 'quick' || own) { if (!_done('circ_res')) G.calcCirc(); if ((id === 'trip' || own) && !_done('circ_sres')) G.calcCircSurge(); } if (id === 'quick') _after();
         return F;
     }
     // the kit leaves fields alone that are not in the report: the keys of a field work here with and without the tick

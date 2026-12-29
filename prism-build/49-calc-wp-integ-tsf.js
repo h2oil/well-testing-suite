@@ -350,11 +350,13 @@
         cas.forEach(function (c) { if (c.topMd <= md + 1e-6 && c.botMd >= md - 1e-6 && c.id > od + 1e-6 && (!best || c.id < best.id)) best = c; });
         return best;
     }
-    function _traverseFn(opts) {
-        var rows = opts && Array.isArray(opts.traverse) ? opts.traverse : null, src = 'opts';
+    function _traverseFn(opts, M) {
+        var rows = opts && Array.isArray(opts.traverse) ? opts.traverse : null, src = 'opts', q = null;
         if (!rows) {
             var st = G.WTS_state && G.WTS_state.wellperf;
-            if (st && st.ok !== false && Array.isArray(st.traverse) && st.traverse.length > 1) { rows = st.traverse; src = 'wellperf'; }
+            // the solve publishes the traverse with its table in `profile`; it counts only while the well it was solved for is the one of this page (6.6)
+            var tr = st && st.ok !== false && !st.stale && (st.of == null || !M || st.of === JSON.stringify([M.fluid, M.res, M.well])) ? st.traverse : null, tb = Array.isArray(tr) ? tr : tr && tr.ok !== false && Array.isArray(tr.profile) ? tr.profile : null;
+            if (tb && tb.length > 1) { rows = tb; src = 'wellperf'; q = st.rates && _fin(+st.rates.qo) ? { qo: +st.rates.qo || 0, qw: +st.rates.qw || 0, qg_Mscfd: +st.rates.qg || 0 } : null; }
         }
         if (!rows) return null;
         var pts = rows.map(function (r) { return [_num(r && r.md), _num(r && r.p)]; }).filter(function (p) { return _fin(p[0]) && _fin(p[1]); }).sort(function (a, b) { return a[0] - b[0]; });
@@ -364,7 +366,7 @@
             for (var k = 1; k < pts.length; k++) if (md <= pts[k][0]) { var a = pts[k - 1], b = pts[k]; return a[1] + (b[1] - a[1]) * (md - a[0]) / (b[0] - a[0]); }
             var a2 = pts[pts.length - 2], b2 = pts[pts.length - 1]; return b2[1] + (b2[1] - a2[1]) * (md - b2[0]) / (b2[0] - a2[0]);
         };
-        return { at: function (md) { return f(md) - f(0); }, src: src };
+        return { at: function (md) { return f(md) - f(0); }, src: src, q: q };
     }
     // the tubing temperature profile of a step (°F along MD) — shared with annulusTemps
     function _stepTemp(M, W, st, pkMd, warnings, cache) {
@@ -417,9 +419,9 @@
         else if (st.kind === 'flow') {
             if (trav) {
                 piF = function (md) { return thp + trav.at(md); };
-                if (trav.src === 'wellperf') warnings.push(_w('TRAVERSE_SHAPE', 'Step ' + st.id + ': the pressure profile takes the shape of the solved Well Performance traverse (at its own operating rate), anchored at the step THP.'));
+                if (trav.src === 'wellperf') { warnings.push(_w('TRAVERSE_SHAPE', 'Step ' + st.id + ': the pressure profile takes the shape of the solved Well Performance traverse (at its own operating rate), anchored at the step THP.')); warnings[warnings.length - 1].v = { id: String(st.id), q: trav.q, step: st.q == null ? null : st.q, gas: _isGas(M) }; }
             }
-            else { var g = _isGas(M) ? fl.gas : fl.oil; warnings.push(_w('NO_TRAVERSE', 'Step ' + st.id + ': no traverse (solve the well on Well Performance) — a ' + g + ' psi/ft column is used.')); piF = function (md) { return thp + g * tvd(md); }; }
+            else { var g = _isGas(M) ? fl.gas : fl.oil; warnings.push(_w('NO_TRAVERSE', 'Step ' + st.id + ': no traverse (solve the well on Well Performance) — a ' + g + ' psi/ft column is used.')); warnings[warnings.length - 1].v = { id: String(st.id), g: g }; piF = function (md) { return thp + g * tvd(md); }; }
         } else if (st.kind === 'shutin') { var g2 = _isGas(M) ? fl.gas : fl.oil; piF = function (md) { return thp + g2 * tvd(md); }; }
         else piF = function (md) { return thp + fl.packer * tvd(md); };
         return { pi: piF, po: function (md) { return csg + ag * tvd(md); } };
@@ -476,7 +478,7 @@
         }
         if (grid.some(function (g) { return g.rc === null; })) warnings.push(_w('NO_CASING', 'No casing around part of the tubing: the radial clearance is taken as zero there (no buckling shortening).'));
         var csPk = _casingAt(str.cas, pk.md - 1e-3, secs[secs.length - 1].od);
-        var fl = _fluids(M), trav = _traverseFn(opts), cache = { tubOd: secs[0].od, tubId: secs[0].id };
+        var fl = _fluids(M), trav = _traverseFn(opts, M), cache = { tubOd: secs[0].od, tubId: secs[0].id };
         var list = _cleanSteps(steps != null ? steps : (M.integrity && M.integrity.steps));
         var dTo = _isObj(opts.dTbar) ? opts.dTbar : {};
         var tSet = null, tSrc = [];

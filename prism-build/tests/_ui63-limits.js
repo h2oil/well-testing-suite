@@ -31,7 +31,7 @@ module.exports = {
     'bottomsup/*': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.3 },
     casing: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     integrity: { '1440x900': 1, '1280x720': 1.2, '1366x768': 1.1, '1366x633': 1.4 },      // 6.6
-    'integrity/*': { '1440x900': 1.4, '1280x720': 1.8, '1366x768': 1.8, '1366x633': 2 },      // ④ with three steps: its result tables under the steps
+    'integrity/*': { '1440x900': 1.4, '1280x720': 1.95, '1366x768': 1.8, '1366x633': 2 },      // ④ with three steps: its result tables under the steps; 1280x720 1.8 → 1.95 (user test n12, n2: headings on two lines so that the unit can be read, and the line on the profile in use; measured 1.92)
     flowline: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: each of the three tabs
     lineheat: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     pipesz: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },

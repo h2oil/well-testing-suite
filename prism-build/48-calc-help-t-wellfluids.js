@@ -46,7 +46,7 @@ method: ['Turns per minute × 1.7033 give the shear rate, dial units × 1.0678 t
 example: { title: 'The mud the page opens with', set: { cmf_rh_r600: 56, cmf_rh_r300: 34, cmf_rh_r200: 26, cmf_rh_r100: 17, cmf_rh_r6: 4, cmf_rh_r3: 3 }, calc: 'calcRheology', setup: ['Readings 56, 34, 26, 17, 4 and 3.'], result: ['PV {{22|viscosity}}, YP 12 dial units, power law n 0.72 in pipe and 0.49 in the annulus.', 'Herschel-Bulkley fits best. Bingham is the worst: it reads too much at slow speed.'], check: flow('rheo') },
 problems: ['There is no Herschel-Bulkley line~θ6 or θ3 is missing, or the readings bend the wrong way.', 'The fluid is not offered on the other page~It is not saved yet: a name and **Save as fluid**.'], related: ['bottomsup', 'wellkill'] }] },
 
-casing: { route: 'casing', reviewed: 'v6.6', reviewedSrc: '2d57bb00', units: 'dual', keywords: ['annulus', 'capacity', 'drift', 'tubular', 'volume'],
+casing: { route: 'casing', reviewed: 'v6.6', reviewedSrc: '5722a7d7', units: 'dual', keywords: ['annulus', 'capacity', 'drift', 'tubular', 'volume'],
 purpose: 'Bore, drift, capacity and volume of casing, tubing and the annulus between them.',
 notDocumented: [], boldExempt: ['Enter'], refs: [{ std: 'API Spec 5CT', note: 'sizes, weights, drift' }], related: ['integrity', 'bottomsup', 'wellkill', 'complfluids'],
 shots: [{ id: 'view', view: 'both', alt: 'Casing & Tubing Size: sizes and lengths at the left, three result boxes at the right', caption: 'The page as it opens', callouts: [{ sel: '#ct_cas', n: 1 }, { sel: '#ct_tub', n: 2 }, { sel: '#ct_cl', n: 3 }] }],

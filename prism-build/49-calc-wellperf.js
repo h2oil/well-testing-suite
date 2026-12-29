@@ -1020,7 +1020,8 @@
             flags: (R && R.flags) || [], loading: ST.loading, sens: ST.sens, match: ST.match, surface: ok ? R.surface : null, rates: ok ? R.rates : null,
             model: M ? M.v : null, solveMs: ST.solveMs, slow: ST.slow, stubs: X.stubs, ts: Date.now(),
             tune: _tuneSummary(), mult: M ? { hl: _multOf(M).hl, f: _multOf(M).f } : null, untuned: ST.untuned && ST.untuned.op ? { op: ST.untuned.op } : null,
-            wells: G.WTS_wp_wellsUi ? G.WTS_wp_wellsUi.summary() : null                                      // B (WP28)
+            wells: G.WTS_wp_wellsUi ? G.WTS_wp_wellsUi.summary() : null,                                      // B (WP28)
+            of: ok && M ? JSON.stringify([M.fluid, M.res, M.well]) : null                                     // the well of this solve: Well Integrity takes the profile only for the same one (6.6)
         };
         if (root) _renderAll(live);
         _emit('wts:wellperf-solved', { ok: ok });

@@ -146,8 +146,8 @@ S('wellperf', 'Enter reservoir, survey and perforations, then open Profile, Liqu
 { id: 'pastetally', title: 'Turn a tally into a well drawing', purpose: 'From spreadsheet rows to a string.', steps: [
 S('schematic', 'Draw or import the casing first, or paste a casing programme ([[schematic#programme|steps]]).', 'casing'),
 S('schematic', 'Tally, Paste a tally…: check the columns and the names, keep New tubing string, make it ([[schematic#tally|steps]]).', 'string tally'),
-S('schematic', 'Send to ▾, Nodal Analysis: Send the strings.', 'tubing and casing'),
-S('wellperf', 'Well, Strings, perfs now has the strings; enter the perforations there and the survey beside it.')] },
+S('schematic', 'Send to ▾, Nodal Analysis: Send the strings. The survey, the grades and the packer depth go along.', 'tubing and casing'),
+S('wellperf', 'Well, Strings, perfs now has the strings; enter the perforations there, and the survey when the drawing has none.')] },
 { id: 'asmrecord', title: 'Record an assembly with a QR code', purpose: 'Serial numbers, lengths, torque, drift and tests on one sheet.', steps: [
 S('schematic', 'Select the rows of the assembly, then Assemblies, From selected rows ([[schematic#assemblies|records]]).', 'record number'),
 S('schematic', 'Fill in Items, Make-up, Drift and Tests; Release as Rev A; Print sheet.', 'fingerprint, QR code')] }];

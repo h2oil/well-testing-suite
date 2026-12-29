@@ -159,6 +159,7 @@ module.exports = [
   { route: 'bottomsup', at: /^page\./, reason: 'what stands on the page is the new form itself: three tabs, sections as lines of two tables, answers, results without a press', section: '5.3' },
   { route: 'bottomsup', at: /^state\.tabs/, reason: 'the tab Circulate or Trip is a tab of the page now and is kept as such on the device; the saved page has no list of tabs of its own any more', section: '3.6, 5.3' },
   { route: 'project', at: /^project\.storage\.keys\.wts_page_bottomsup\.tabs/, reason: 'the same in the project file; 6.5 opens such a file on Circulate', section: '3.6, 5.3' },
+  { route: 'bottomsup', at: /^(fingerprint|run\.(inputs|outputs|shown|run)|csv(@\d+)?|json\.(inputs\.1\.items|results)(\.|$))/, step: /^(two strings, reverse, PV and YP|trip)$/, reason: 'user test w13: a card that was filled in before is worked out on both tabs when the page opens again, so the box Surge / swab and its lines stand in the report too; the numbers of Circulate are equal', section: 'user test w13' },
   { route: 'casing', at: /^page\./, reason: 'what stands on the page is the new form itself: results at the right without a press, the reference as a fold', section: '5.3' },
   { route: 'complfluids', at: /^page\./, reason: 'what stands on the page is the new form itself: three tabs, verdicts first, notes as folds', section: '5.3' },
   { route: 'complfluids', at: /^run\.shown$/, reason: 'the hash of the embedded text, which holds the size of the chart (line above)', section: '3.10, 5.3' },

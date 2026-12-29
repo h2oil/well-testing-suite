@@ -60,7 +60,7 @@ const schematic = {
     assemblies(app, say) { record(app); say('88.00 ft'); ['6.10', '54.02', '2.05', '25.97'].forEach((v, i) => type(app, '#wsb_a_row_meas_ft_' + (i + 1), v)); press(app, '#wsb_views [data-act="sh-meas"]'); say('88.14 ft'); },
     inside(app, say) { form('')(app); const z = app.find('#wsb_dlg [data-k="size"]'); app.select(z, Array.from(z.options).filter((o) => /^1\.9"/.test(o.textContent))[0].value); type(app, '#wsb_dlg [data-k="bot"]', '7400'); press(app, '#wsb_dlg [data-act="addgo"]'); app.click('wsb_vt_report'); flush(app); ['Hangsat 316.00 ft, sealed hang-off', '59.09 bbl', '66.09 bbl', '2.036 in', '7.031 in'].forEach((t) => say(t)); },
     injection(app, say) { load(app, 'a1'); cmd(app, 'capillary string 1/4 x 0.049 in inside the tubing to 7400 ft, valve 1500 psi'); say('Injection string 1/4", ID 0.152 in'); say('cannot close with Injection string through it'); say('Checks1'); },
-    report(app, say) { sec('wp', 'a1')(app); press(app, '#wsb_views [data-act="wpout"]'); press(app, '#wsb_views [data-act="wpout"]'); say('5 pipe intervals were sent to the Nodal Analysis model'); }
+    report(app, say) { sec('wp', 'a1')(app); press(app, '#wsb_views [data-act="wpout"]'); press(app, '#wsb_views [data-act="wpout"]'); say('5 pipe intervals, grades and the packer depth were sent to the Nodal Analysis model'); }
   }
 };
 

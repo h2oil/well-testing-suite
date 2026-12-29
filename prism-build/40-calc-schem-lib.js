@@ -572,6 +572,16 @@
         if (!T || typeof T.list !== 'function' || !_own(TYPES, t)) return null;
         return T.list(t);
     }
+    // 6.6: 4-1/2" tubing of 12.6 lb/ft (premium connections) has the wall and the bore of the listed 12.75 lb/ft: taken as that pipe, with `like` = the listed weight, so that the reader says it
+    var LIKE = [['tubing', 4.5, 12.6, 12.75]];
+    function _likeSpec(same, wt, type) {
+        var k = LIKE.filter(function (x) { return x[0] === (type == null ? 'tubing' : String(type)) && Math.abs(x[1] - same[0].od) <= 0.002 && Math.abs(x[2] - wt) <= 0.02; })[0], r = k && same.filter(function (q) { return Math.abs(q.wt - k[3]) < 1e-9; })[0];
+        return r ? { od_in: r.od, id_in: r.id, wt_ppf: wt, drift_in: _fin(r.drift) ? r.drift : null, key: r.key, like: r.wt } : null;
+    }
+    function likeText(ps, F) {
+        if (!ps || !_fin(ps.like)) return ''; var u = F.lab('linearMass', 'lb/ft'), n = function (v) { return F.fmt(F.dv(v, 'linearMass'), 0, 2) + ' ' + u; };
+        return n(ps.wt_ppf) + ' ' + F.sizeName(ps.od_in) + ' tubing is taken with the bore of the listed ' + n(ps.like) + ' pipe, ID ' + F.dia(ps.id_in) + ' (assumed): if yours has another wall, enter its inside diameter.';
+    }
     function pipeSpec(od_in, wt_ppf, type) {
         var rows = _rows(type);
         if (!rows || !_fin(od_in)) return null;
@@ -580,7 +590,7 @@
         var row = null;
         if (_fin(wt_ppf)) {
             same.forEach(function (r) { if (!row || Math.abs(r.wt - wt_ppf) < Math.abs(row.wt - wt_ppf)) row = r; });
-            if (Math.abs(row.wt - wt_ppf) > 0.06) return null;
+            if (Math.abs(row.wt - wt_ppf) > 0.06) return _likeSpec(same, wt_ppf, type);
         } else if (same.length === 1) row = same[0];
         if (!row) return { od_in: same[0].od, id_in: null, wt_ppf: null, drift_in: null, key: null };
         return { od_in: row.od, id_in: row.id, wt_ppf: row.wt, drift_in: _fin(row.drift) ? row.drift : null, key: row.key };
@@ -1562,7 +1572,7 @@
     };
     NS.CATS = CATS; NS.ENTRIES = ENTRIES; NS.FIELDS = FIELDS; NS.LAYOUTS = LAYOUTS; NS.TEMPLATES = TEMPLATES; NS.SAMPLES = SAMPLES;
     NS.ROCKS = ROCKS; NS.ROCK_GROUPS = ROCK_GROUPS; NS.PATTERNS = PATTERNS;
-    NS.find = find; NS.entry = entry; NS.byCat = byCat; NS.search = search; NS.pipeSpec = pipeSpec; NS.sizes = sizes; NS.fits = fits;
+    NS.find = find; NS.entry = entry; NS.byCat = byCat; NS.search = search; NS.pipeSpec = pipeSpec; NS.likeText = likeText; NS.sizes = sizes; NS.fits = fits;
     NS.userLib = userLib;
 })();
 

@@ -80,9 +80,9 @@
     var CASE_LAB = { tleak: 'Tubing leak', test: 'Annulus pressure test', gts: 'Gas to surface', inj: 'Injection', shut: 'Shut-in on oil', evac: 'Full evacuation', tubEvac: 'Tubing evacuated' };
     var CASE_LONG = Object.assign({}, CASE_LAB, { tubEvac: 'Tubing evacuated, no pressure on the annulus' });      // 6.6: the case leaves annulus pressure out, and says so
     var KIND_LAB = { burst: 'burst', collapse: 'collapse', axial: 'axial', tri: 'triaxial (von Mises)', tension: 'tension', triaxial: 'triaxial (von Mises)', pressure: 'pressure', open: 'open' };
-    var VERD = { ok: '✓', fail: '✗', needsRating: '⚠' };
+    var VERD = { ok: '✓', fail: '✗', needsRating: '⚠', warn: '⚠' };
     var GRADE_LIST = ['H40', 'J55', 'K55', 'N80', 'L80', 'C90', 'T95', 'C110', 'P110', 'Q125'];
-    var ST = { tab: 1, L: null, T: null, M: null, selfWrite: false, msg: '' };
+    var ST = { tab: 1, plot: null, L: null, T: null, M: null, selfWrite: false, msg: '' };
 
     // V52-D10: the k / U / gradient categories, add-if-absent exactly as 49-calc-wellperf.js _cats() registers them (either file may run first)
     (function _cats() {
@@ -158,7 +158,7 @@
              _num('ig_pk_bore', 'Seal bore', _fin(pk.bore_in) ? pk.bore_in : null, 'lengthSmall', 'in') +
              _sel('ig_pk_type', 'Packer type', [['free', 'Free (seals free to move)'], ['anchored', 'Anchored'], ['landed', 'Landed (locator, free upward)']], pk.type || 'free') +
              _num('ig_pk_so', 'Slack-off (landed packer only)', _fin(pk.slackoff_lbf) ? pk.slackoff_lbf : null, 'force', 'lbf') +
-             _num('ig_pk_margin', 'Seal margin', _fin(pk.margin_ft) ? pk.margin_ft : null, 'length', 'ft') + '</div></div>';
+             _num('ig_pk_margin', 'Seal margin', _fin(pk.margin_ft) ? pk.margin_ft : null, 'length', 'ft', ' placeholder="' + _u(2, 'length', _metric() ? 1 : 0) + '" title="Empty: ' + _u(2, 'length', _metric() ? 1 : 0) + ' ' + _esc(_lab('length', 'ft')) + ' is taken (assumed)"') + '</div></div>';
         h += '<div class="card ig-wideu" data-help="fluids"><div class="card-title">Fluids</div><div class="fg wts-line">' +
              _num('ig_fl_pk', 'Packer fluid density', _fin(fl.packer_ppg) ? fl.packer_ppg : F.packer_ppg, 'densityLiquid', 'ppg') +
              _num('ig_fl_mud', 'Mud behind the casing at landing', _fin(fl.mudBehind_ppg) ? fl.mudBehind_ppg : F.mudBehind_ppg, 'densityLiquid', 'ppg') +
@@ -202,10 +202,20 @@
                 keys.map(function (k, i) { return '<div><b>' + (i + 1) + '</b> ' + _esc(_u(+k, 'length', 0) + ' ' + _lab('length', 'ft') + ' MD: ' + at[k].join('; ')) + '</div>'; }).join('') + '</div></div>' : '';
         } catch (e) { return ''; }
     }
+    // how full each string is on the limit plot: its highest von Mises stress over the limit, the fullest first; a string without a grade has no envelope
+    function _tight(L) {
+        var by = {}; (L && L.cases || []).forEach(function (c) { c.pts.forEach(function (p) { if (_fin(p.sf.tri) && p.sf.tri > 0 && !(by[c.strIdx] >= L.df.triaxial / p.sf.tri)) by[c.strIdx] = L.df.triaxial / p.sf.tri; }); });
+        return Object.keys(by).map(function (k) { return { idx: +k, r: by[k] }; }).sort(function (a, b) { return b.r - a.r || a.idx - b.idx; });
+    }
+    // the string on the plot: the one picked on this visit, else the one that governs
+    function _plotIdx(L) {
+        var S = L && L.strings || [], has = function (i) { return i !== null && S.some(function (s) { return s.idx === i; }); }, t = _tight(L)[0];
+        return has(ST.plot) ? ST.plot : t && has(t.idx) ? t.idx : has(L && L.production) ? L.production : S[0] ? S[0].idx : null;
+    }
     function _pane3(L) {
         var opts = (L && L.strings ? L.strings : []).map(function (s) { return [String(s.idx), 'String ' + (s.idx + 1) + ' — ' + s.kind + ' ' + _fmt(+s.od_in, 3) + '"']; });
         if (!opts.length) opts = [['', '—']];
-        return '<div class="card"><div class="card-title">Limit plot</div><div class="fg wts-line">' + _sel('ig_plotStr', 'String on the plot', opts, _scalar('ig_plotStr') || (L && L.production != null ? String(L.production) : opts[0][0])) + '</div>' +
+        return '<div class="card"><div class="card-title">Limit plot</div><div class="fg wts-line">' + _sel('ig_plotStr', 'String on the plot', opts, _plotIdx(L) === null ? opts[0][0] : String(_plotIdx(L))) + '</div>' +
             _schematic(ST.M, L) + '</div>';
     }
     function _pane6() {
@@ -251,6 +261,7 @@
             h += _rrow('String ' + (s.idx + 1) + ' axial at the top (as landed)', _u(s.Ftop_lbf, 'force', 0) + ' ' + _esc(_lab('force', 'lbf')) + ' · σ_a ' + _u(s.sigmaAtop_psi, 'pressure', 0) + ' ' + _esc(_lab('pressure', 'psi')) +
                 (s.sfAxialTop != null ? ' · SF ' + _fmt(s.sfAxialTop, 2) : '') + ' · effective (buoyancy ' + _fmt(s.BF, 4) + ', information) ' + _u(s.FeffTop_lbf, 'force', 0) + ' ' + _esc(_lab('force', 'lbf')));
         });
+        if (_noSurvey(ST.M)) h += _rrow('Well path', 'no survey: vertical well assumed');
         h += _rrow('Packer', L.packer.md != null ? _u(L.packer.md, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + ' MD (' + _esc({ integrity: 'entered', 'lift.gl.packerMd': 'gas-lift packer of the well model', tubingShoe: 'tubing shoe' }[L.packer.source] || '') + ')' : '—');
         h += _rrow('SITHP (gas to surface)', L.sithp != null ? _u(L.sithp, 'pressureG', 0) + ' ' + _esc(_lab('pressureG', 'psig')) + ' — source ' + _esc(_siSrc(L.sithpSource)) : '—');
         if (L.sithpShut != null) h += _rrow('SITHP (shut-in on oil)', _u(L.sithpShut, 'pressureG', 0) + ' ' + _esc(_lab('pressureG', 'psig')) + ' — source ' + _esc(_siSrc(L.sithpShutSource)));
@@ -259,6 +270,7 @@
         h += '</div>';
         return h;
     }
+    function _noSurvey(M) { var s = M && M.well && Array.isArray(M.well.survey) ? M.well.survey : []; return !(s.length && +s[s.length - 1][0] > 0); }
     function _siSrc(s) { if (!s) return '—'; if (/^testlog:/.test(s)) return 'Test Data Sheet ' + s.slice(8); return { user: 'entered override', shutIn: 'shut-in solve of the well model', prColumn: 'p̄r minus a fluid column' }[s] || s; }
     function _keyPts(c) {   // the surface, the packer / shoe ends and the governing point — the full list is in the CSV
         var P = c.pts, out = [P[0]], g = c.governing;
@@ -271,7 +283,7 @@
     }
     function _casesBox(L, kind) {
         var C = L.cases.filter(function (c) { return kind === 'tubing' ? /^tubing/.test(c.string) : !/^tubing/.test(c.string); });
-        var h = '<div class="rbox ig-cases" data-wts-pane="2"><div class="rbox-title">' + (kind === 'tubing' ? RB.tubing : RB.casing) + '</div>';
+        var h = '<div class="rbox ig-cases" data-wts-pane="2"><div class="rbox-title">' + (kind === 'tubing' ? RB.tubing : RB.casing) + '</div>' + _notRun(L).filter(function (x) { return x.box === kind; }).map(function (x) { return '<div>⚠ ' + _esc(CASE_LAB[x.id] + ': not checked, type the ' + (x.id === 'test' ? 'annulus test pressure' : 'injection pressure') + ' or take off its tick.') + '</div>'; }).join('');
         if (!C.length) return h + _flagLines(L, kind) + '<div>ℹ No ' + kind + ' load case (see the warnings in the summary).</div></div>';
         var pu = _esc(_lab('pressureG', 'psig')), du = _esc(_lab('pressure', 'psi'));
         h += '<div class="ig-tw ig-every"><table class="dtable"><thead><tr><th>Case</th><th>MD (' + _esc(_lab('length', 'ft')) + ')</th><th>p_i (' + pu + ')</th><th>p_o (' + pu + ')</th><th>ΔP (' + du + ')</th><th>Axial (' + _esc(_lab('force', 'lbf')) + ')</th><th>VME (' + du + ')</th><th>Safety factors</th><th></th></tr></thead><tbody>';
@@ -288,6 +300,8 @@
         });
         return h + _flagLines(L, kind) + '</div>';
     }
+    // a case that is ticked and has no pressure: said where its result would stand, and nothing passes over it
+    function _notRun(L) { var I = _I(ST.M).loads || {}, use = Array.isArray(I.use) ? I.use : CASE_IDS; return !(L && L.ok) ? [] : [['test', 'pTest_psig', 'casing'], ['inj', 'pInj_psig', 'tubing']].filter(function (x) { return use.indexOf(x[0]) !== -1 && !_fin(I[x[1]]); }).map(function (x) { return { id: x[0], box: x[2] }; }); }
     // 6.6: entries that cannot be, or that a reader has to know, in the units of the header; each stands in the box it belongs to
     var FLAG_BOX = { RATING_OVER: 'ratings', RATING_HIGH: 'ratings', PACKER_LOW: 'ratings', LIGHT_FLUID: 'ratings', HEAVY_FLUID: 'ratings', HOT: 'ratings', DF_LOW: 'casing', DF_CEMENT: 'casing', SITHP_LOW: 'casing', EMPTY_TEST: 'tubing', INJ_FLUID: 'tubing' };
     function _pu(v, c) { return _u(v, c, 0) + ' ' + _lab(c, c === 'force' ? 'lbf' : c === 'pressureG' ? 'psig' : 'psi'); }
@@ -323,6 +337,8 @@
     function _dfLow(k, v) { var m = k === 'collapse' ? 0.8 : 1, d = 3; while (d < 9 && Number(v.toFixed(d)) >= m) d++; return 'Design factor ' + _fmt(v, d) + ' (' + k + ') is below ' + _fmt(k === 'collapse' ? 0.8 : 1, 1) + ': the pipe would be loaded above its rating. Type ' + (k === 'collapse' ? _fmt(1, 0) + ', or ' + _fmt(0.8, 1) + ' at least for pipe held by cement.' : '1 or more.'); }
     function _sfBelow(sf, df) { var t = _fmt(sf, 2); return t === _fmt(df, 2) ? _fmt(Math.floor(sf * 1000) / 1000, 3) : t; }
     function _flagLines(L, box) { return (L.flags || []).filter(function (f) { return FLAG_BOX[f.code] === box; }).map(function (f) { return '<div>' + _esc(_flagText(f)) + '</div>'; }).join(''); }
+    // the one verdict on the worst annulus, for the tab, the tile, the table and the lines of the summary: 'fail' | 'needsRating' | 'warn' (within its limit, with warnings to read) | 'ok'
+    function _annVerdict(w) { return w.verdict === 'fail' ? 'fail' : w.verdict === 'needsRating' || w.unsure ? 'needsRating' : w.verdict === 'warn' ? 'warn' : 'ok'; }
     // every check of the page in one list, the worst first: failures by SF over DF, then what is open, then passes (6.6)
     function _allChecks(L, state) {
         var out = [], put = function (o) { o.ratio = _fin(o.sf) ? o.sf / o.df : o.verdict === 'ok' ? 1e9 : null; out.push(o); }, t = state.tsf, w = state.apb && state.apb.worst, c = state.ct, ap = _I(ST.M).apb;
@@ -333,9 +349,9 @@
                   kind: m ? m.kind : 'open', sf: open && !(m && t.verdict === 'fail') ? null : m ? m.sf : null, df: m ? m.df : 1, verdict: t.verdict === 'open' ? 'needsRating' : t.verdict, tab: '4', need: t.verdict === 'open' ? 'the test string is not worked out' : 'a rating for the test string', group: 'test string' });
         }
         if (w && w.name && !w.open && (w.verdict === 'fail' || (ap && Array.isArray(ap.chain) && ap.chain.length))) {
-            var un = w.verdict === 'needsRating' || w.unsure;
-            put({ name: 'Annulus ' + w.name, at: _pu(w.pMax_psig, 'pressureG') + (_fin(w.allowable) ? ' on ' + _pu(w.allowable, 'pressure') + ' allowed' : ''), kind: 'pressure', sf: w.verdict !== 'fail' && un ? null : _fin(w.allowable) && w.pMax_psig > 0 ? Math.max(0, w.allowable) / w.pMax_psig : null, df: 1,
-                  verdict: w.verdict === 'fail' ? 'fail' : un ? 'needsRating' : 'ok', tab: '5', need: w.unsure ? 'the pressure of annulus ' + w.name : 'a rating or a limit for annulus ' + w.name, group: 'annulus ' + w.name });
+            var av = _annVerdict(w), un = av === 'needsRating';
+            put({ name: 'Annulus ' + w.name, at: _pu(w.pMax_psig, 'pressureG') + (_fin(w.allowable) ? ' on ' + _pu(w.allowable, 'pressure') + ' allowed' : ''), kind: 'pressure', sf: un ? null : _fin(w.allowable) && w.pMax_psig > 0 ? Math.max(0, w.allowable) / w.pMax_psig : null, df: 1,
+                  verdict: av, tab: '5', need: w.unsure ? 'the pressure of annulus ' + w.name : 'a rating or a limit for annulus ' + w.name, group: 'annulus ' + w.name });
         }
         if (c && c.verdict) {
             var g2 = c.governing, bad = c.verdict === 'fail', op = !bad && c.verdict !== 'ok';
@@ -353,6 +369,8 @@
         if (bad.length) { var ln = bad.some(function (x) { return x.name; }); return { verdict: 'fail', says: !ln ? null : '✗ Not every check on this page passes: ' + (bad.some(function (x) { return !x.name; }) ? ['load cases'] : []).concat(bad.filter(function (x) { return x.name; }).map(function (x) { return x.group; })).join(', ') }; }
         if (dub.length) return { verdict: 'warn', says: '⚠ No pass is given: check ' + dub.join(', ') };
         if (L.verdict === 'needsRating' || open.length) return { verdict: 'needsRating', says: !open.length ? null : '⚠ Still open, so no pass: ' + (L.verdict === 'needsRating' ? [_needText(L) || 'a rating is needed'] : []).concat(open.map(function (x) { return x.need; })).join('; ') };
+        var ann = ext.filter(function (x) { return x.verdict === 'warn'; }), nr = _notRun(L);
+        if (L.verdict === 'ok' && (ann.length || nr.length)) return { verdict: 'warn', says: '⚠ ' + ['Every check that was worked out holds'].concat(nr.length ? ['not checked, because the pressure is not typed: ' + nr.map(function (x) { return CASE_LAB[x.id]; }).join(', ')] : [], ann.map(function (x) { return x.name + ' only with warnings, read them on Annulus pressure'; })).join('; ') };
         return { verdict: L.verdict, says: null };
     }
     function _triBox(L, T, P) {
@@ -364,6 +382,7 @@
         if (worst) h += _rrow('Highest utilisation σ_vme / limit', _fmt(worst.ratio, 3) + ' at ' + _u(worst.md, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + ' MD');
         h += '<div>' + (worst && worst.ratio > 1 ? '✗ a load-case point lies outside the von Mises envelope' : '✓ every load-case point lies inside the von Mises envelope') + '</div>';
         if (!(T.box.collapse < 0)) h += '<div>⚠ collapse rating needed: the collapse side of the rating box is not drawn.</div>';
+        _tight(L).forEach(function (x) { var s = x.r > 1 && x.idx !== P.idx && L.strings.filter(function (y) { return y.idx === x.idx; })[0]; if (s) h += '<div>✗ String ' + (s.idx + 1) + ' (' + _esc(s.kind) + ') lies outside its own envelope: ' + _fmt(x.r, 3) + ' of the limit. Pick it above.</div>'; });
         return h + '</div>';
     }
     function _needText(L) {   // what an open check is missing (a grade, a burst or a collapse rating), named per string
@@ -391,7 +410,7 @@
         if (first && first.name) h += _rrow('Governing check', _esc(first.name + ', ' + first.at) + (first.sf == null ? first.verdict === 'ok' ? '' : ' — open' : ', SF ' + _fmt(first.sf, 3)));
         else if (first) h += _rrow('Governing check', _esc(CASE_LONG[first.c.id]) + ', ' + KIND_LAB[first.kind] + ' at ' + _u(first.md, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + ' MD' + (first.sf == null ? ' — ' + (first.kind === 'collapse' ? 'collapse rating' : first.kind === 'burst' ? 'burst rating or grade' : 'grade') + ' needed' : ', SF ' + _fmt(first.sf, 3)));
         h += '<div>' + (V.says ? _esc(V.says) : L.verdict === 'fail' ? '✗ at least one load case is below its design factor' : L.verdict === 'needsRating' ? '⚠ ' + _esc(_needText(L) || 'a rating is needed') + ' — those checks are open, never passed' : '✓ every load case is within its design factors') + ' (' + SCREEN + ').</div>';
-        var wn = (L.warnings || []).filter(function (w) { return w.code !== 'AXIAL_AS_LANDED'; });
+        var wn = (L.warnings || []).filter(function (w) { return ['AXIAL_AS_LANDED', 'NO_TEST_PRESSURE', 'NO_INJ_PRESSURE'].indexOf(w.code) === -1; });      // the two cases without a pressure stand in the line above
         wn.slice(0, wn.some(function (w) { return w.code === 'INNER_STRING'; }) ? 7 : 6).forEach(function (w) { h += '<div>' + (/^⚠/.test(w.msg) ? '' : 'ℹ ') + _esc(_wText(w)) + '</div>'; });
         return h + _inputsUsed(L);
     }
@@ -407,7 +426,7 @@
         if (_fin(Ld.evacTo_ft)) ld.push('evacuation to ' + _u(Ld.evacTo_ft, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + ' MD');
         if (_fin(Ld.tocMd)) ld.push('top of cement ' + _u(Ld.tocMd, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + ' MD');
         var use = Array.isArray(Ld.use) ? Ld.use : CASE_IDS;
-        h += _rrow('Inputs — load cases', ld.join(' · ') + '; cases ' + _esc(CASE_IDS.filter(function (k) { return use.indexOf(k) !== -1; }).map(function (k) { return CASE_LAB[k]; }).join(', ') || 'none'));
+        h += _rrow('Inputs — load cases', ld.join(' · ') + '; cases ' + _esc(CASE_IDS.filter(function (k) { return use.indexOf(k) !== -1 && L.cases.some(function (c) { return c.id === k; }); }).map(function (k) { return CASE_LAB[k]; }).join(', ') || 'none') + _esc(_notRun(L).map(function (x, i) { return (i ? ', ' : '; not checked, no pressure typed: ') + CASE_LAB[x.id]; }).join('')));
         h += _rrow('Inputs — design factors', ['burst', 'collapse', 'tension', 'triaxial'].map(function (k) { return k + ' ' + _fmt(D[k], 2); }).join(' / '));
         h += _rrow('Inputs — packer', (L.packer && L.packer.md != null ? _u(L.packer.md, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + ' MD' : '—') + ', ' + _esc(pk.type || 'free') +
             (_fin(pk.bore_in) ? ', seal bore ' + _u(pk.bore_in, 'lengthSmall', 3) + ' ' + _esc(_lab('lengthSmall', 'in')) : '') + (_fin(pk.slackoff_lbf) && pk.slackoff_lbf > 0 ? ', slack-off ' + _u(pk.slackoff_lbf, 'force', 0) + ' ' + _esc(_lab('force', 'lbf')) : ''));
@@ -545,7 +564,7 @@
         if (!L.ok) {
             html = '<div class="rbox" data-wts-pane="1 2 3 4 5 6"><div class="rbox-title">' + RB.summary + '</div><div>ℹ ' + _esc((L.errors && L.errors[0]) || 'No load case.') + ' Describe the well in Nodal Analysis, Well (survey, tubing, casing, perforations) — this page reads that well model.</div></div>' + (_I(M).ct ? '<div id="ig_res_wct" data-wts-pane="4"></div>' : '');
         } else {
-            var sel = _scalar('ig_plotStr'), idx = sel !== null && sel !== '' && L.strings.some(function (s) { return String(s.idx) === sel; }) ? +sel : (L.production != null ? L.production : (L.strings[0] ? L.strings[0].idx : null));
+            var idx = _plotIdx(L);
             if (idx != null && typeof NS.pipeFor === 'function') {
                 P = NS.pipeFor(M, idx);
                 var pts = []; L.cases.forEach(function (c) { if (c.strIdx === idx) c.pts.forEach(function (p) { pts.push(p); }); });
@@ -561,7 +580,7 @@
         if (res) {
             res.innerHTML = html + '<section class="wts-fold" data-wts-pane="' + (L.ok ? '6' : '1 2 3 4 5 6') + '" data-ig-fold="notes"><button type="button" class="wts-fold-b"><span class="wts-fold-t">Method and limits</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' + _notes() + '</div></section>';
             ST.draw = L.ok ? function () { _drawTri(T, P); } : null; if (ST.draw) ST.draw();
-            var p3 = _byId('ig_pn_3'); if (p3 && L.ok && !_byId('ig_plotStr_keep')) { /* the plot selector follows the strings */ var cur = _scalar('ig_plotStr'); p3.innerHTML = _pane3(L); var e = _byId('ig_plotStr'); if (e && cur) e.value = cur; }
+            var p3 = _byId('ig_pn_3'); if (p3 && L.ok && !_byId('ig_plotStr_keep')) p3.innerHTML = _pane3(L);      // the plot selector follows the strings
             var ctx = { model: M, loads: L, triaxial: T, state: state, box: function (name) { return _byId('ig_res_' + name); }, units: { dv: _dv, lab: _lab, fmt: _fmt } };
             _ext('render', ctx);
             var all = judge(), sbx = _byId('ig_sum'); if (sum && sbx) sbx.innerHTML = sum(all);
@@ -572,7 +591,7 @@
                 if (sb) {
                     var row = document.createElement('div');
                     row.innerHTML = _rrow('Annulus pressure build-up (worst annulus)', _esc('Annulus ' + wst.name + ': ') + (_fin(wst.pMax_psig) ? _u(wst.pMax_psig, 'pressureG', 0) + ' ' + _esc(_lab('pressureG', 'psig')) : '—') +
-                        (_fin(wst.allowable) ? ' vs ' + _u(wst.allowable, 'pressure', 0) + ' ' + _esc(_lab('pressure', 'psi')) + ' allowed' : '') + ' ' + (wst.verdict === 'warn' ? '⚠' : (VERD[wst.verdict] || '')));
+                        (_fin(wst.allowable) ? ' vs ' + _u(wst.allowable, 'pressure', 0) + ' ' + _esc(_lab('pressure', 'psi')) + ' allowed' : '') + ' ' + VERD[_annVerdict(wst)]);
                     if (row.firstChild) sb.appendChild(row.firstChild);
                 }
             }
@@ -628,7 +647,7 @@
             R.sort(function (a, b) { return a.str - b.str; });
             _write({ ratings: R });
         } else if (id !== 'ig_plotStr' && id !== 'ig_ld_sisrc') return;
-        else { window_calc(); return; }
+        else { if (id === 'ig_plotStr' && _byId('ig_plotStr').value !== '') ST.plot = +_byId('ig_plotStr').value; window_calc(); return; }
         // a successful write recalculates through wts:wellperf-model-changed; a refused one shows its message here
         var mg = _byId('ig_msg'); if (mg) mg.textContent = ST.msg || '';
         if (ST.msg) { window_calc(); ST.msg = ''; }
@@ -733,6 +752,8 @@
             var t = b.querySelector('.rbox-title'), w = b.querySelector('.ig-every'); if (!w) return; var btn = t.querySelector('button');
             if (!btn) { btn = document.createElement('button'); btn.type = 'button'; btn.className = 'wts-b ig-dep rp-skip'; btn.textContent = 'Every depth'; btn.title = 'Pressures, forces and safety factors at the top, the governing depth and the bottom of each case'; btn.setAttribute('data-act', 'every'); btn.setAttribute('data-rp-nosnap', ''); t.appendChild(btn); }
             btn.setAttribute('aria-pressed', ST.every ? 'true' : 'false'); w.classList.toggle('wts-pane-off', !ST.every); if (ST.every) { w.removeAttribute('inert'); w.removeAttribute('aria-hidden'); } else { w.setAttribute('inert', ''); w.setAttribute('aria-hidden', 'true'); }
+            // the safety factors stand last in the table: when it is wider than its box, that is said
+            var hn = b.querySelector('.ig-hint'), wide = !!ST.every && w.scrollWidth > w.clientWidth + 2; if (wide && !hn) { hn = document.createElement('div'); hn.className = 'ig-hint rp-skip'; hn.textContent = 'Slide the table to the left for stresses and safety factors \u2192'; w.parentNode.insertBefore(hn, w); } if (hn) hn.style.display = wide ? '' : 'none';
         });
         root.querySelectorAll('select').forEach(function (x) { var o = x.options[x.selectedIndex]; x.title = o ? o.textContent : ''; });
         root.querySelectorAll('#ig_res .rrow').forEach(function (y) { var v = y.querySelector('.rv'); if (v) y.classList.toggle('ig-txt', v.textContent.length > 44); });      // a sentence in a row reads as text, the orange is for values
@@ -740,13 +761,17 @@
         var g = ok && state.governing[0], st = function (v) { return v === 'fail' ? 'bad' : v === 'ok' ? 'ok' : v ? 'warn' : null; }, min = function (k) { var m = ok && state.tsf && state.tsf.min && _fin(state.tsf.min[k]) ? state.tsf.min[k] : null; if (ok) L.cases.forEach(function (c) { c.pts.forEach(function (p) { var v = p.sf[k]; if (_fin(v) && (m === null || v < m)) m = v; }); }); return m; };
         var cap = function (x) { return x === 'ok' && ok && (L.flags || []).some(function (f) { return !f.ok; }) ? 'warn' : x; }, inTs = function (k, v) { return !!(state.tsf && state.tsf.min && state.tsf.min[k] === v); };       // no green answer over a line that takes the pass away
         var b = min('burst'), t = min('tri'), D = ok ? L.df : {}, X = G.WTS_integrity_ext || {}, sf = X.tsf && typeof X.tsf.answer === 'function' ? X.tsf.answer() : null, w = state.apb && state.apb.worst, ch = _I(ST.M).apb; if (!(ch && Array.isArray(ch.chain) && ch.chain.length) && !(w && w.verdict === 'fail')) w = null;      // without a step nothing was judged
-        A.push({ label: 'Governing' + (g ? ', ' + KIND_LAB[g.kind].split(' ')[0] : ''), value: g ? g.name || CASE_LAB[g.case] : q, st: g ? cap(st(g.verdict)) : null, open: g && g.tab || '2', title: g ? 'Governing check: ' + _govText(g) : 'No load case' });
-        A.push({ label: 'Burst SF', value: b === null ? q : _fmt(b, 2) + ' / ' + _fmt(D.burst, 2), st: b === null ? null : b < D.burst ? 'bad' : cap('ok'), open: inTs('burst', b) ? '4' : '2', title: 'Lowest burst safety factor against its design factor' });
-        A.push({ label: 'Triaxial SF', value: t === null ? q : _fmt(t, 2) + ' / ' + _fmt(D.triaxial, 2), st: t === null ? null : t < D.triaxial ? 'bad' : cap('ok'), open: inTs('tri', t) ? '4' : '3', title: 'Lowest triaxial safety factor against its design factor' });
+        // a tile over a check that is open (no grade, no rating, a ticked case without a pressure) is no pass, and the best number of the strings that could be checked does not stand alone
+        var nr = ok ? _notRun(L) : [], nrS = nr.length ? 'Not checked, no pressure typed: ' + nr.map(function (x) { return CASE_LAB[x.id]; }).join(', ') : '', half = function (x) { return x === 'ok' && nr.length ? 'warn' : x; };
+        var opn = function (k) { var o = []; if (!ok) return o; L.cases.forEach(function (c) { if (o.indexOf(c.strIdx) === -1 && c.pts.some(function (p) { return k in p.sf && p.sf[k] == null && (k !== 'tri' || !(p.vme <= 1e-9)); })) o.push(c.strIdx); }); return o.sort(); };
+        var sfT = function (k, v, D0, ref, to, what) { var o = opn(k), bad = v !== null && v < D0, num = v === null ? q : _fmt(v, 2) + ' / ' + _fmt(D0, 2), str = o.length ? 'string ' + o.map(function (i) { return i + 1; }).join(', ') + ' not checked' : '';
+            A.push({ label: ref, value: bad || !str ? num : str.charAt(0).toUpperCase() + str.slice(1), st: bad ? 'bad' : str ? 'warn' : v === null ? null : half(cap('ok')), open: str && !bad ? '1' : inTs(k, v) ? '4' : to, title: 'Lowest ' + what + ' safety factor against its design factor' + (str ? '. ' + str.charAt(0).toUpperCase() + str.slice(1) + ': type its grade or rating on Well & pipe' + (v === null ? '' : '. The others: ' + num) : '') + (nrS ? '. ' + nrS : '') }); };
+        A.push({ label: 'Governing' + (g ? ', ' + KIND_LAB[g.kind].split(' ')[0] : ''), value: g ? g.name || CASE_LAB[g.case] : q, st: g ? half(cap(st(g.verdict))) : null, open: g && g.tab || '2', title: g ? 'Governing check: ' + _govText(g) + (nrS ? '. ' + nrS : '') : 'No load case' });
+        sfT('burst', b, D.burst, 'Burst SF', '2', 'burst'); sfT('tri', t, D.triaxial, 'Triaxial SF', '3', 'triaxial');
         A.push({ label: 'Packer force', value: sf ? _u(sf.F, 'force', 0) + ' ' + _lab('force', 'lbf') : q, st: sf ? (sf.bad ? 'bad' : sf.open ? 'warn' : cap('ok')) : null, open: '4', title: sf ? 'Largest packer force, step ' + sf.id : 'Add the operating steps on Test string' });
-        A.push({ label: w && w.name ? 'Annulus ' + w.name : 'Annulus', value: w && _fin(w.pMax_psig) ? _u(w.pMax_psig, 'pressureG', 0) + ' ' + _lab('pressureG', 'psig') : q, st: w && w.name && _fin(w.pMax_psig) ? cap(w.unsure && w.verdict === 'ok' ? 'warn' : st(w.verdict)) : null, open: '5', title: w && _fin(w.allowable) ? 'Highest pressure, allowed ' + _u(w.allowable, 'pressure', 0) + ' ' + _lab('pressure', 'psi') : w ? 'No limit to judge it against' : 'Add a heating step on Annulus pressure' });
+        A.push({ label: w && w.name ? 'Annulus ' + w.name : 'Annulus', value: w && _fin(w.pMax_psig) ? _u(w.pMax_psig, 'pressureG', 0) + ' ' + _lab('pressureG', 'psig') : q, st: w && w.name && _fin(w.pMax_psig) ? cap(st(_annVerdict(w))) : null, open: '5', title: w && _fin(w.allowable) ? 'Highest pressure, allowed ' + _u(w.allowable, 'pressure', 0) + ' ' + _lab('pressure', 'psi') : w ? 'No limit to judge it against' : 'Add a heating step on Annulus pressure' });
         G.WTS_ui.answers(_byId('ig_ans'), A, function (id) { _setTab(+id); });
-        ST.P.refresh(); ST.P.mark('2', ok ? (L.verdict === 'fail' ? 'bad' : null) : null); var ou = _byId('ig_out'), os = _boreOut(), no = !!os || (ok && (L.flags || []).some(function (f) { return !f.ok && FLAG_BOX[f.code] === 'ratings'; })); if (ou) ou.innerHTML = os ? '<div style="color:var(--red)">✗ ' + _esc(os) + '</div>' : ''; ST.P.mark('1', no ? 'bad' : ok && L.strings.some(function (s) { return !(s.collapse_psi > 0) || !s.grade; }) ? 'warn' : null, no ? 'an entry is not right' : 'a rating is missing'); ST.P.mark('4', (sf && sf.bad) || (state.ct && state.ct.verdict === 'fail') ? 'bad' : null); ST.P.mark('5', w && w.verdict === 'fail' ? 'bad' : null);
+        ST.P.refresh(); ST.P.mark('2', ok ? (L.verdict === 'fail' ? 'bad' : nr.length ? 'warn' : null) : null, L && L.verdict === 'fail' ? 'a load case fails' : 'a pressure is missing'); ST.P.mark('3', ok && _tight(L).some(function (x) { return x.r > 1; }) ? 'bad' : null, 'a string lies outside its envelope'); ['ptest', 'pinj'].forEach(function (k, i) { var e = _byId('ig_ld_' + k); if (e) { if (nr.some(function (x) { return x.id === ['test', 'inj'][i]; })) e.setAttribute('placeholder', 'needed'); else e.removeAttribute('placeholder'); } }); var ou = _byId('ig_out'), os = _boreOut(), no = !!os || (ok && (L.flags || []).some(function (f) { return !f.ok && FLAG_BOX[f.code] === 'ratings'; })); if (ou) ou.innerHTML = os ? '<div style="color:var(--red)">✗ ' + _esc(os) + '</div>' : ''; ST.P.mark('1', no ? 'bad' : ok && L.strings.some(function (s) { return !(s.collapse_psi > 0) || !s.grade; }) ? 'warn' : null, no ? 'an entry is not right' : 'a rating is missing'); ST.P.mark('4', (sf && sf.bad) || (state.ct && state.ct.verdict === 'fail') ? 'bad' : null); var av = w && w.name && !w.open ? st(_annVerdict(w)) : null; ST.P.mark('5', av === 'ok' ? null : av, av === 'bad' ? 'above the allowable' : 'read the lines of the annulus');
         _room();
     }
     function _govText(g) { if (g.name) return g.name + (g.sf == null ? ' (open)' : ', SF ' + _fmt(g.sf, 3)); return CASE_LAB[g.case] + ', ' + KIND_LAB[g.kind] + ' at ' + _u(g.md, 'length', 0) + ' ' + _lab('length', 'ft') + ' MD' + (g.sf == null ? ' (rating needed)' : ', SF ' + _fmt(g.sf, 3)); }
@@ -775,7 +800,7 @@
         '#ig_root #ig_out{font-size:12.5px;line-height:1.45}#ig_root #ig_out>div:last-child{margin-bottom:8px}#ig_root .wts-in,#ig_root .wts-out{padding-top:0}#ig_root #ig_msg:empty{display:none}#ig_root #ig_msg{font-size:12.5px;margin:0 0 8px;color:var(--text2)}#ig_root .wts-io{--wts-in:400px;--wts-out:430px;--wts-uw:54px}#ig_root .ig-wide>.wts-in,#ig_root .ig-wide>.wts-out{flex:1 1 100%}#ig_root .is-slide{overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;box-sizing:border-box}' +
         '#ig_pn_1{display:flex;flex-wrap:wrap;gap:0 8px;align-items:flex-start}#ig_pn_1>.card{flex:1 1 330px;min-width:0;box-sizing:border-box}#ig_pn_1>.card:first-child{flex-basis:100%}#ig_root .ig-wideu{--wts-uw:78px}' +
         '#ig_root .wts-line>.fg-item>label[data-short]{font-size:0;line-height:0}#ig_root .wts-line>.fg-item>label[data-short]::before{content:attr(data-short) "\\00a0";font-size:12px;line-height:13px}#ig_root .wts-line>.fg-item.ig-long{grid-template-columns:minmax(0,1fr) minmax(0,2.3fr)}' +
-        '#ig_root .ig-ticks{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;margin-bottom:6px}#ig_root .ig-ticks .fg-item{display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:center;gap:8px;min-height:24px}#ig_root .ig-ticks label{font-size:12.5px;text-transform:none;letter-spacing:0;margin:0;flex:1;cursor:pointer;min-height:24px;line-height:24px;color:var(--text)}#ig_root .ig-ticks input{margin:0;width:15px;height:15px}' +
+        '#ig_root .ig-ticks{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;margin-bottom:6px}#ig_root .ig-ticks .fg-item{display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:center;gap:8px;min-height:24px}#ig_root .ig-ticks .fg-item:has(#ig_use_tubEvac){grid-column:1/-1}#ig_res_tsf .dtable th{white-space:normal!important}#ig_root .ig-hint{font-size:11.5px;color:var(--text2);margin:0 0 3px;text-align:right}#ig_root .ig-ticks label{font-size:12.5px;text-transform:none;letter-spacing:0;margin:0;flex:1;cursor:pointer;min-height:24px;line-height:24px;color:var(--text)}#ig_root .ig-ticks input{margin:0;width:15px;height:15px}' +
         '#ig_ct_card.ig-shut{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px}#ig_ct_card.ig-shut>.card-title{flex:0 0 auto;margin:0;padding:0;border:0}#ig_ct_card.ig-shut>.info-bar{flex:1 1 300px;margin:0;padding:0;border:0;background:none;color:var(--text2);font-size:12.5px}#ig_root .ig-two{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));--wts-fw:64px;--wts-uw:0px}#ig_root .dtable :is(input[type=number],input[type=text],select){height:26px;padding:2px 6px;font-size:12.5px;width:100%;min-width:64px;box-sizing:border-box}#ig_sch svg{max-width:100%;height:auto;max-height:calc(var(--wts-room) - 190px);width:auto;display:block;margin:0 auto}#ig_sch .info-bar{font-size:12px;margin:6px 0 0;padding:0;border:0;background:none;color:var(--text2);line-height:1.4}#ig_pn_1>.card:first-child{position:relative}#ig_root .ig-edit{position:absolute;top:5px;right:10px}#ig_root .ig-edit .wts-b{height:26px;min-height:0;font-size:12px}#ig_tsf_steps th{white-space:normal!important}#ig_tsf_steps td{padding:2px 4px!important}#ig_tsf_steps.dtable input[type=number]{min-width:70px;padding:2px 4px;font-size:12px}#ig_tsf_steps td:nth-child(2){min-width:138px}#ig_tsf_steps .ig-u{font-size:11px;color:var(--text2)}#ig_tsf_steps td:nth-child(5) input[type=number]{width:62px;min-width:0}#ig_root .dtable .btn{padding:2px 8px;min-height:24px}#ig_res_tsf{display:flex;flex-wrap:wrap;gap:0 8px;align-items:flex-start}#ig_res_tsf>*{flex:1 1 100%;min-width:0;box-sizing:border-box}#ig_res_tsf>.ig-half{flex:1 1 380px}#ig_apb_ann td:first-child{white-space:normal!important;width:150px;line-height:1.25}#ig_apb_card{display:flex;flex-direction:column}#ig_apb_card>.wp-tw:nth-of-type(2){order:3;margin-top:8px}#ig_apb_card>.wp-tw:nth-of-type(3){order:1}#ig_apb_card>.btn-row{order:2}#ig_apb_ann td{padding:2px 5px!important}#ig_apb_ann input[type=checkbox]{width:24px;height:24px;margin:0}#ig_apb_chain.dtable input[type=text]{min-width:0;width:84px;min-width:0}#ig_apb_chain td{padding:2px 5px!important}#ig_root .ig-line{font-size:12.5px;color:var(--text2);margin:0 0 8px;line-height:1.45}' +
         '#ig_root .ig-no{width:26px;padding:3px 4px!important;opacity:.7}#ig_root td.ig-no{position:relative}#ig_root td.ig-no>:not([id^=ig_apb_on_]){position:absolute;left:0;top:0;width:1px;height:1px;min-width:0;padding:0;border:0;opacity:0;pointer-events:none}#ig_root .fg.ig-cond{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));--wts-uw:92px}#ig_root .wts-in>div>.wts-fold{margin:0 0 8px}#ig_root .wts-fold-p>.card{margin:0;padding:0;border:0;background:none}#ig_root .btn-row{margin:6px 0 2px;gap:6px}#ig_root .btn-row .btn{padding:5px 10px;font-size:12px}' +
         '@media (pointer:coarse){#ig_root .dtable .btn{min-height:36px;min-width:36px}#ig_tsf_steps.dtable input[type=number]{min-width:92px;font-size:16px}#ig_root .dtable :is(input[type=number],input[type=text],select){height:36px;font-size:16px;min-width:84px}#ig_root .ig-ticks label{line-height:36px;min-height:36px}#ig_root .ig-dep,#ig_root .ig-edit .wts-b{height:36px}#ig_root .ig-edit{top:0}#ig_apb_ann input[type=checkbox]{width:36px;height:36px}#ig_pn_1>.card:first-child>.card-title{min-height:30px}#ig_root .btn-row .btn{min-height:36px}}.main[data-w=s] #ig_root .dtable :is(td,th){padding:3px 4px}.main[data-w=s] #ig_root .ig-edit{position:static;margin-top:6px}.main[data-w=s] #ig_root .rrow{flex-wrap:wrap;gap:0 10px}.main[data-w=s] #ig_root .rrow .rl{flex:0 1 auto;min-width:0;max-width:100%;overflow-wrap:break-word;word-break:normal}.main[data-w=s] #ig_root .rrow.ig-txt>.rv{flex:1 1 100%}.main[data-w=s] #ig_root .rrow:not(.ig-txt) .rv{flex:0 1 auto;margin-left:auto;max-width:100%;overflow-wrap:break-word}';
@@ -833,7 +858,7 @@
     function render(body) {
         if (!body) return;
         var M = _model();
-        ST.msg = '';
+        ST.msg = ''; ST.plot = null;
         var ext = function (n) { var h = _ext('tabHtml', n).filter(function (x) { return typeof x === 'string' && x; }).join(''); return h || '<div class="info-bar">Not available in this build.</div>'; }, K = G.WTS_perfkit;
         var btns = '<div class="wts-tabs" id="ig_tabs">' + TABS.map(function (t) { return '<button type="button" class="wts-tab" id="ig_tab_' + t[0] + '" data-igtab="' + t[0] + '">' + _esc(t[1]) + '</button>'; }).join('') + '</div>';
         var bar = K ? K.bar({ id: 'ig', take: true, send: true, more: true, say: '<span title="' + _esc(SCREEN + '; ' + PROVISIONAL) + '">Screening, provisional</span>' }) : '<div class="wts-bar"></div>';

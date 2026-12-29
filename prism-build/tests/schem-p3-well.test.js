@@ -223,6 +223,9 @@ module.exports = [
     const flag = S.FEATURES.wpSend; S.FEATURES.wpSend = false; sec(app, 'wp'); assert.ok(!dlg(app).querySelector('[data-act="wpout"]'), 'no send button while the feature is off'); act(app, 'wpin'); let m = M(app); assert.strictEqual(m.strings.length, 2); assert.strictEqual(undoN(app), 1);
     S.FEATURES.wpSend = true; sec(app, 'ref'); sec(app, 'wp'); const t = m.strings.filter((s) => s.role === 'tubing')[0]; P(app).commit(S.op.setBottom(P(app).model(), t.id, 9100, {}), 'x'); app.flush(5);
     const before = JSON.stringify(W.read().well.strings); act(app, 'wpout'); assert.strictEqual(JSON.stringify(W.read().well.strings), before, 'the first press only asks'); act(app, 'wpout'); assert.strictEqual(W.read().well.strings.filter((q) => q.kind === 'tubing')[0].botMd, 9100); assert.ok(/sent/.test(P(app).state().message.text));
-    W.write({ integrity: { v: 1, ratings: [{ str: 0, grade: 'L80', Yp_psi: 80000, burst_psi: null, collapse_psi: 10000, source: 'user' }] } }); sec(app, 'ref'); sec(app, 'wp'); assert.ok(off(app, 'wpout') && /integrity ratings/.test(vt(app)), vt(app)); S.FEATURES.wpSend = flag;
+    W.write({ integrity: { v: 1, ratings: [{ str: 0, grade: 'L80', Yp_psi: 80000, burst_psi: null, collapse_psi: 10000, source: 'user' }] } }); sec(app, 'ref'); sec(app, 'wp');
+    // 6.6 (w10): ratings typed for the same pipe stay and do not stand in the way; with another pipe in a row the strings are refused
+    assert.ok(!off(app, 'wpout'), vt(app)); act(app, 'wpout'); act(app, 'wpout'); assert.strictEqual(W.read().integrity.ratings[0].collapse_psi, 10000);
+    P(app).commit(S.op.updateString(P(app).model(), t.id, { pipe: { kind: 'tubing', od_in: 2.875, id_in: 2.441, wt_ppf: 6.5 } }, {}), 'y'); app.flush(5); sec(app, 'ref'); sec(app, 'wp'); assert.ok(off(app, 'wpout') && /integrity ratings/.test(vt(app)), vt(app)); S.FEATURES.wpSend = flag;
   } },
 ];

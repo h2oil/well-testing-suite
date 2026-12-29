@@ -193,6 +193,14 @@
     // verdict lines carry the colour of their symbol inline (the page's verdict rule; .wp-v colours are scoped to Well Performance) — 5.2 integration
     var VCOL = { ok: 'var(--green)', warn: 'var(--yellow)', fail: 'var(--red)' };
     function _v(cls, sym, text) { return '<div class="wp-v ' + cls + '"' + (VCOL[cls] ? ' style="color:' + VCOL[cls] + '"' : '') + '>' + sym + ' ' + _esc(String(text).slice(0, 290)) + '</div>'; }
+    // the profile of a flow step in the units of the page: where it comes from, and the rate it was solved at when the step has another one (6.6)
+    function _trText(w) {
+        var v = w.v, g = function (x) { return _fv(x, 'pressureGradient', 3) + ' ' + _lab('pressureGradient', 'psi/ft'); }; if (!v) return ['warn', '⚠', w.msg];
+        if (w.code === 'NO_TRAVERSE') return ['warn', '⚠', 'Step ' + v.id + ': the well is not solved, so a plain column of ' + g(v.g) + ' stands in for the flow. Press Solve in Nodal Analysis and come back, or type the tubing gradient.'];
+        if (w.code !== 'TRAVERSE_SHAPE') return ['warn', '⚠', w.msg];
+        var tot = function (q) { return !q ? null : typeof q === 'object' ? (v.gas ? +q.qg_Mscfd || 0 : (+q.qo || 0) + (+q.qw || 0)) : +q; }, a = tot(v.q), b = tot(v.step), c = v.gas ? 'gasRateSmall' : 'liquidRate', u = ' ' + _lab(c, v.gas ? 'MSCFD' : 'BPD'), same = _fin(a) && b > 0 && Math.abs(a - b) <= 0.05 * b;
+        return [same || !_fin(a) || !(b > 0) ? 'info' : 'warn', same || !_fin(a) || !(b > 0) ? 'ℹ' : '⚠', 'Step ' + v.id + ': the pressure profile is that of the well solved in Nodal Analysis' + (_fin(a) ? ' at ' + _fv(a, c, 0) + u : '') + ', set on the tubing head pressure of the step.' + (same || !_fin(a) || !(b > 0) ? '' : ' The step has ' + _fv(b, c, 0) + u + ': the profile at that rate is not worked out.')];
+    }
     function resHtml(M) {
         var C = _compute(M), r = C.sf, at = C.at, h = ''; state.sf = r && r.ok ? r : null; state.at = at && at.ok && at.layers.length ? at : null; state.dfT = _df(M);
         var K = _checks(M, r); state.K = r ? K || { verdict: r.ok ? null : 'open', worst: null, min: {} } : null;
@@ -226,7 +234,7 @@
                 '<div class="rrow"><span class="rl">Seal travel</span><span class="rv">' + _fv(se.travel_in, 'lengthSmall', 2) + ' ' + _esc(inL) + '</span></div>' +
                 '<div class="rrow"><span class="rl">Seal length needed (margin ' + _fv(se.margin_ft, 'length', 1) + ' ' + _esc(_lab('length', 'ft')) + ', assumed)</span><span class="rv">' + _fv(se.need_ft, 'length', 2) + ' ' + _esc(_lab('length', 'ft')) + '</span></div>' +
                 (r.packer.type === 'free' ? _v('info', 'ℹ', 'Free packer: the seal assembly must take the whole travel — the envelope over every step, not one step.') : '') + '</div>';
-            (r.warnings || []).slice(0, 6).forEach(function (w) { h += _v('warn', '⚠', w.msg); });
+            (r.warnings || []).slice(0, 6).forEach(function (w) { var t = _trText(w); h += _v(t[0], t[1], t[2]); });
         }
         h += '<div class="rbox ig-half"><div class="rbox-title">Annulus temperatures</div>';
         if (!at) h += '<div class="rrow"><span class="rl">Status</span><span class="rv">the temperature engine is not loaded</span></div>';

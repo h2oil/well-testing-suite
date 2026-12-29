@@ -74,10 +74,10 @@ module.exports = [
       const burst = (od, id, y) => 0.875 * 2 * y * ((od - id) / 2) / od, is = (od, id) => { const r = n(row(app, 'Burst of this tubing, new pipe, J55 / L80')); near(assert, r[0], burst(od, id, 55000), 2e-4, 'J55'); near(assert, r[1], burst(od, id, 80000), 2e-4, 'L80'); return r; };
       wk(app); assert.deepStrictEqual(is(2.875, 2.441), [7265, 10567]); not(assert, app, /more than this tubing holds/, 'the opening values are quiet');
       enter(app, 'wk_tub', 'tubing-4-9.5'); assert.deepStrictEqual(is(4, 3.548), [5438, 7910]);
-      has(assert, app, /⚠ The highest pressure here, 6,812 psi, is more than this tubing holds in J55 \(5,438 psi\)\. These limits come from the fracture pressure only: the lowest of tubing burst, wellhead and lines is your limit\./);
+      has(assert, app, /⚠ The highest pressure here, 6,812 psi, is more than this tubing holds in J55 \(5,438 psi\); J55 is assumed, pick the grade under Completion\. These limits come from the fracture pressure only: the lowest of tubing burst, wellhead and lines is your limit\./);
       assert.ok(!green(tile(app, 'Max surface P')), 'the answer is not green');
       sys(app, 'metric'); has(assert, app, /⚠ The highest pressure here, 46,967 kPa, is more than this tubing holds in J55 \(37,49\d kPa\)/); sys(app, 'imperial');
-      all(app, { wk_tub: 'tubing-2.875-6.5', wk_spm: 100 }); tab(app, 'wts_t_wellkill_pump'); has(assert, app, /⚠ The highest pressure here, 9,038 psi, is more than this tubing holds in J55 \(7,265 psi\)\./);
+      all(app, { wk_tub: 'tubing-2.875-6.5', wk_spm: 100 }); tab(app, 'wts_t_wellkill_pump'); has(assert, app, /⚠ The highest pressure here, 9,038 psi, is more than this tubing holds in J55 \(7,265 psi\); J55 is assumed, pick the grade under Completion\./);
       near(assert, 0.052 * (15 - 1.9) * 10000, 6812, 1e-4, 'the static limit is under it');
       enter(app, 'wk_spm', 40); not(assert, app, /more than this tubing holds/);
       all(app, { wk_tub: 'tubing-4-9.5', wk_tvd: 14000, wk_ptvd: 9620, wk_tmd: 14150, wk_bmd: 14250, wk_pbtd: 14400, wk_pres: 7600, wk_fg: 15 }); has(assert, app, /in J55 \(5,438 psi\) and in L80 \(7,910 psi\)/, 'above both grades');

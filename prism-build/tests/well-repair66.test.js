@@ -25,7 +25,7 @@ module.exports = [
   { name: 'WR1 Bottoms Up: no old number beside an error, on the page and after coming back', wp: 'V66T2R', run(app, assert) {
     const F = go(app, 'bottomsup'); F.tab('circ'); app.flush(20); F.tab('trip'); app.flush(20); F.tab('circ'); app.flush(20); assert.strictEqual(tile(app, 'Pump pressure'), '122.5 psi'); assert.notStrictEqual(tile(app, 'Trip EMW'), '—');
     const four = ['Pump pressure', 'BHP', 'ECD', 'Bottoms-up', 'Trip EMW'];
-    enter(app, 'circ_s1_id', '3.6'); assert.ok(/ID must be above 0 and below the OD/.test(text(app.el('circ_res')))); four.forEach((n) => assert.strictEqual(tile(app, n), '—', n)); assert.strictEqual(marks(app, 'bottomsup'), 'circ trip'); assert.strictEqual(tile(app, 'Quick time'), '7.2 min');
+    enter(app, 'circ_s1_id', '3.6'); assert.ok(/ID must be above 0 and below the OD/.test(text(app.el('circ_res')))); four.forEach((n) => assert.strictEqual(tile(app, n), '—', n)); assert.strictEqual(marks(app, 'bottomsup'), 'circ trip'); assert.throws(() => tile(app, 'Quick time'), /no tile/, '6.6 (w14): Quick time has a volume of its own, its answer stands on its own tab'); F.tab('quick'); app.flush(20); assert.strictEqual(tile(app, 'Quick time'), '7.2 min'); F.tab('circ'); app.flush(20);
     app.flush(1000); go(app, 'bottomsup'); four.forEach((n) => assert.strictEqual(tile(app, n), '—', n + ' after coming back'));
     enter(app, 'circ_s1_id', '2.992'); assert.strictEqual(tile(app, 'Pump pressure'), '122.5 psi'); assert.strictEqual(marks(app, 'bottomsup'), '');
     enter(app, 'circ_s2_md', '12000'); assert.strictEqual(tile(app, 'BHP'), '—', 'a second section that is not complete');

@@ -925,12 +925,46 @@
         return { why: 'The Nodal Analysis model holds depth pairs (measured and vertical) without inclination and azimuth, so there is no path to take. Enter the stations there or here.' };
     }
 
+    // ── what goes along with the strings (6.6): the survey, and for Casing & Integrity the grades and the packer depth ──
+    function _wpRatings(m) { return m && m.integrity && Array.isArray(m.integrity.ratings) ? m.integrity.ratings.filter(function (r) { return !!r; }) : []; }
+    function _ratTyped(r) { return r.burst_psi > 0 || r.collapse_psi > 0 || r.tension_lbf > 0; }
+    function _sameRows(a, b) { return Array.isArray(a) && a.length === b.length && a.every(function (r, i) { return r.kind === b[i].kind && Math.abs(r.od - b[i].od) <= 0.002 && Math.abs(r.id - b[i].id) <= 0.002; }); }
+    function _wpMore(a, x) {
+        var S = _S(), F = a.fmt, M = a.M(), m = _wpModel(), D = S.depths(M, null), w = m && m.well || {}, I = m && m.integrity || {}, out = { patch: {}, integ: {}, say: [], ask: [] };
+        // survey: one per well there
+        var st = M.survey && Array.isArray(M.survey.rows) ? M.survey.rows : [], old = Array.isArray(w.survey) ? w.survey : [], has = old.length && old[old.length - 1][0] > 0, noAz = st.some(function (r) { return !_fin(r.azi_deg) && r.inc_deg > 0.05; });
+        var rows = st.map(function (r) { return [r.md_ft, r.inc_deg, _fin(r.azi_deg) ? (r.azi_deg % 360 + 360) % 360 : 0]; }), same = rows.length === old.length && rows.every(function (r, i) { return old[i].length >= 3 && Math.abs(r[0] - old[i][0]) <= 0.01 && Math.abs(r[1] - old[i][1]) <= 0.001 && (r[1] <= 0.05 || Math.abs(r[2] - old[i][2]) <= 0.001); }), end = function (l) { return K().plural(F, l.length, 'station', 'stations') + ' to ' + F.depth(l[l.length - 1][0]); };
+        if (rows.length && rows[rows.length - 1][0] > 0) {
+            if (same) out.say.push('The survey is the one that is there already.');
+            else { out.patch.survey = rows; (has ? out.ask : out.say).push(has ? 'The survey there, ' + end(old) + ', is replaced by the one of this drawing, ' + end(rows) + '.' : 'The survey goes along: ' + end(rows) + '.' + (noAz ? ' Stations without an azimuth go as north.' : '')); }
+        } else out.say.push(has ? 'This drawing has no survey: the one there, ' + end(old) + ', stays.' : 'This drawing has no survey: the well counts as vertical there.');
+        if (!x.ok) return out;
+        // grades: one for each row that is sent, when all its pipe has the same one of the list
+        var GR = (G.WTS_wp_integrity || {}).GRADES || {}, rt = _wpRatings(m), keep = rt.length && _sameRows(w.strings, x.patch.strings), R = keep ? rt.map(function (r) { return Object.assign({}, r); }) : [], names = [], left = 0;
+        x.patch.strings.forEach(function (q, i) {
+            var g = []; M.strings.forEach(function (s) { if ((s.role === 'tubing') !== (q.kind === 'tubing') || s.inject) return; s.rows.forEach(function (r, k) { var z = D.byString[s.id].rows[k], od = _fin(r.od_in) ? r.od_in : s.pipe && s.pipe.od_in, id = _fin(r.id_in) ? r.id_in : s.pipe && s.pipe.id_in; if (!S.kindInfo(r.kind, s.role).pipe || Math.abs(od - q.od) > 0.002 || Math.abs(id - q.id) > 0.002 || !(z.top < q.botMd - 0.01 && z.bot > q.topMd + 0.01)) return; var t = String(r.grade || (s.pipe && s.pipe.grade) || '').toUpperCase().replace(/[\s-]/g, ''); if (g.indexOf(t) === -1) g.push(t); }); });
+            var t = g.length === 1 && GR[g[0]] ? g[0] : '', was = R.filter(function (r) { return +r.str === i; })[0]; if (!t) { left++; return; }
+            if (was && was.grade && was.grade !== t && _ratTyped(was)) { out.say.push('Row ' + (i + 1) + ' keeps the grade ' + was.grade + ' entered on Casing & Integrity (drawn here: ' + t + ').'); return; }
+            if (!was) { was = { str: i, burst_psi: null, collapse_psi: null, source: 'barlow' }; R.push(was); } if (was.grade !== t) { was.grade = t; was.Yp_psi = GR[t]; } names.push(F.sizeName(q.od) + ' ' + t);
+        });
+        R.sort(function (p, q) { return p.str - q.str; }); if (JSON.stringify(R) !== JSON.stringify(rt)) out.integ.ratings = R.length ? R : null;
+        // the packer: one set packer on the tubing that is sent
+        var T = G.WTS_schem_take, P = null, pk = I.packer || {}; try { P = T && T.path ? T.path(M, { flow: 'host' }) : null; } catch (e) { P = null; }
+        var set = P && P.ok ? P.packers.filter(function (p) { return p.set; }) : [];
+        if (set.length === 1) { if (_fin(pk.md) && Math.abs(pk.md - set[0].md) > 0.02) out.ask.push('The packer depth on Casing & Integrity, ' + F.depth(pk.md) + ', is replaced by ' + F.depth(set[0].md) + '.'); if (!(_fin(pk.md) && Math.abs(pk.md - set[0].md) <= 0.02)) out.integ.packer = Object.assign({}, pk, { md: set[0].md }); }
+        var go = (names.length ? ['the grades ' + names.join(', ')] : []).concat(set.length === 1 ? ['the packer at ' + F.depth(set[0].md)] : []); if (go.length) out.say.push('For Casing & Integrity go along: ' + go.join('; ') + '.');
+        var no = (left ? ['the grade of ' + K().plural(F, left, 'row', 'rows') + ' (none, or more than one, on the drawing)'] : []).concat(set.length === 1 ? [] : [set.length ? 'the packer depth (the drawing has ' + set.length + ' set packers)' : 'a packer depth (none is set on the drawing)'], x.said.some(function (t) { return /^Perforations are not sent/.test(t); }) ? [] : ['the perforations'], ['collapse ratings']); out.say.push('Not sent: ' + no.join('; ') + '. Enter them there.');
+        return out;
+    }
+
     // ── the Well Performance buttons (plan D9) ─────────────────────────────────────────────────────────────
     // what would be sent (plan section 19.9): {x, choices, flow}. A string inside the tubing without a sealed hang-off leaves a question, which way the well
     // flows; the answer holds for the schematic it was given for and is not stored
     function _wpExport(a) {
-        var S = _S(), M = a.M(), o = { fmt: a.fmt, wp: _wpModel() }, x = S.wp.exportTo(M, o), ch = !x.ok && x.error && Array.isArray(x.error.choices) ? x.error.choices : null, flow = ch && W.wpFlow && W.wpFlow.M === M ? W.wpFlow.flow : null;
+        var S = _S(), M = a.M(), m = _wpModel(), rt = _wpRatings(m), o = { fmt: a.fmt, wp: rt.length ? Object.assign({}, m, { integrity: Object.assign({}, m.integrity, { ratings: [] }) }) : m }, x = S.wp.exportTo(M, o), ch = !x.ok && x.error && Array.isArray(x.error.choices) ? x.error.choices : null, flow = ch && W.wpFlow && W.wpFlow.M === M ? W.wpFlow.flow : null;
         if (flow !== null && ch.some(function (c) { return c.flow === flow; })) { o.flow = flow; x = S.wp.exportTo(M, o); } else flow = null;
+        // ratings typed on Casing & Integrity belong to the pipe of their row: the strings go only when each of those rows keeps its pipe. Grades alone came from a drawing or a list and are written again
+        if (x.ok && rt.some(_ratTyped) && !_sameRows(m.well.strings, x.patch.strings)) { o.wp = m; x = S.wp.exportTo(M, o); }
         return { x: x, choices: ch, flow: flow, ask: ch && flow === null ? x.error.text : '' };
     }
     function _wpAskHtml(q, first) {
@@ -952,25 +986,33 @@
         var q = M && M.strings.length ? _wpExport(a) : null, x = q ? q.x : { ok: false, error: { text: 'There is nothing to send yet.' } };
         if (q && q.choices) h += _wpAskHtml(q, q.ask || 'Which way does the well flow?');
         if (q && q.ask) return h + '<div class="wsb-bar" style="margin-top:8px">' + ui.btn('Send the strings', 'wpout', { disabled: true }) + '</div>';
-        if (!x.ok) return h + K().verdict(x.error.code === 'LOCKED' ? 'bad' : 'note', x.error.text) + '<div class="wsb-bar" style="margin-top:8px">' + ui.btn('Send the strings', 'wpout', { disabled: true }) + '</div>';
+        var more = q ? _wpMore(a, x) : null, says = function () { return more.say.map(function (t) { return K().verdict('note', t); }).join('') + more.ask.map(function (t) { return K().verdict('warn', t); }).join(''); };
+        if (!x.ok) return h + K().verdict(x.error.code === 'LOCKED' ? 'bad' : 'note', x.error.text) + (more && more.patch.survey ? says() : '') + '<div class="wsb-bar" style="margin-top:8px">' + ui.btn('Send the strings', 'wpout', { disabled: true }) + (more && more.patch.survey ? ui.btn(W.wpSend === M ? 'Press again to send it' : 'Send the survey only', 'wpsv', { pri: W.wpSend === M }) : '') + '</div>';
         h += ui.table(['Pipe', 'OD (' + F.lab('lengthSmall', 'in') + ')', 'ID (' + F.lab('lengthSmall', 'in') + ')', 'Top (' + F.lab('length', 'ft') + ')', 'Bottom (' + F.lab('length', 'ft') + ')'], x.patch.strings.map(function (r) { var n = function (v, c, dd) { return { text: F.fmt(F.dv(v, c), dd, dd), num: true }; }; return [String(r.kind).charAt(0).toUpperCase() + String(r.kind).slice(1), n(r.od, 'lengthSmall', F.metric() ? 1 : 3), n(r.id, 'lengthSmall', F.metric() ? 1 : 3), n(r.topMd, 'length', 2), n(r.botMd, 'length', 2)]; }), { cls: 'wsb-wpt' });
         x.said.forEach(function (t) { h += K().verdict('note', t.replace(/Well Performance model/g, 'Nodal Analysis model')); });
-        if (rows.length) h += K().verdict('warn', 'Sending replaces the strings of the Nodal Analysis model. Undo on this page does not bring those back.');
-        return h + '<div class="wsb-bar" style="margin-top:8px">' + ui.btn(W.wpSend === M ? 'Press again to send them' : 'Send the strings', 'wpout', { pri: W.wpSend === M }) + '</div>';
+        h += says(); if (rows.length) h += K().verdict('warn', 'Sending replaces the strings of the Nodal Analysis model. Undo in the message brings them back.');
+        return h + '<div class="wsb-bar" style="margin-top:8px">' + ui.btn(W.wpSend === M ? 'Press again to send them' : more.patch.survey ? 'Send the strings and the survey' : 'Send the strings', 'wpout', { pri: W.wpSend === M }) + '</div>';
     }
+    function M0(a) { return a.M() || {}; }
     function _draws(M) { return !!(M && (M.strings || []).length); }
     function _wpIn(a) {
         var S = _S(), F = a.fmt, r = S.wp.importFrom(a.M() || S.blank(), _wpModel(), { fmt: F });
         if (!r.ok) { a.flash(r.error.text, 'error'); return false; }
         return a.commit(r, 'Take the strings of the Nodal Analysis model');
     }
-    function _wpOut(a) {
-        var x = _wpExport(a).x, w;
-        if (!x.ok) { a.flash(x.error.text, 'error'); return; }
+    function _wpOut(a, only) {      // only: the survey alone, while the strings may not go
+        var x = _wpExport(a).x, w, more, was = null, Mm = G.WTS_wp_model;
+        if (!x.ok && !only) { a.flash(x.error.text, 'error'); return; }
         if (W.wpSend !== a.M()) { W.wpSend = a.M(); _paint(a); return; }      // the question holds for the schematic it was asked for
-        W.wpSend = null;
-        w = G.WTS_wp_model.write(x.patch);
-        if (w && w.ok) a.flash(K().plural(a.fmt, x.patch.strings.length, 'pipe interval was', 'pipe intervals were') + ' sent to the Nodal Analysis model.', 'ok');
+        W.wpSend = null; more = _wpMore(a, x);
+        try { was = Mm.readRaw(); } catch (e) { was = null; }
+        w = Mm.write(only ? more.patch : Object.assign({}, x.patch, more.patch));
+        if (w && w.ok && !only && Object.keys(more.integ).length && G.WTS_integrity_page && G.WTS_integrity_page.write) G.WTS_integrity_page.write(more.integ);
+        if (w && w.ok) {
+            var gone = [].concat(more.patch.survey ? ['the survey'] : [], !only && more.integ.ratings ? ['grades'] : [], !only && more.integ.packer ? ['the packer depth'] : []), said = only ? 'The survey was sent to the Nodal Analysis model.' : K().plural(a.fmt, x.patch.strings.length, 'pipe interval', 'pipe intervals') + (gone.length ? gone.map(function (t, i) { return (i === gone.length - 1 ? ' and ' : ', ') + t; }).join('') : '') + (x.patch.strings.length === 1 && !gone.length ? ' was' : ' were') + ' sent to the Nodal Analysis model.' + (more.patch.survey || (M0(a).survey && M0(a).survey.rows && M0(a).survey.rows.length) || _wpSurvey().rows ? '' : ' It has no survey: the well counts as vertical there.');
+            var back = was && (was.status === 'none' || was.status === 'ok') ? function () { var r = was.rec || {}; Mm.write({ strings: r.strings || [], survey: r.survey || [], integrity: r.integrity || null }); } : null;
+            a.flash(said, 'ok'); if (back && G.WTS_ui && G.WTS_ui.done) G.WTS_ui.done(said, { undo: back });
+        }
         else a.flash('The Nodal Analysis model did not take the strings' + (w && w.code ? ' (' + w.code + ')' : '') + '. It is unchanged.', 'error');
         _paint(a);
     }
@@ -997,7 +1039,8 @@
             if (_same(q.v, p.wt_ppf) || (q.v === null && p.wt_ppf == null)) return null;
             delete W.other[k];
             var t = _fin(q.v) && _fin(p.od_in) ? _L().pipeSpec(p.od_in, q.v, _table(p.kind) || 'casing') : null;
-            return _op(a, S.op.updateString(M, sid, { pipe: Object.assign({}, p, { wt_ppf: q.v, id_in: t && _fin(t.id_in) ? t.id_in : null }) }, o), 'Change the weight of ' + s.name);
+            var rw = S.op.updateString(M, sid, { pipe: Object.assign({}, p, { wt_ppf: q.v, id_in: t && _fin(t.id_in) ? t.id_in : null }) }, o); if (rw.ok && t && _fin(t.like) && _L().likeText) rw.notes = (rw.notes || []).concat({ code: 'LIKE', text: _L().likeText(t, F), ids: [] });
+            return _op(a, rw, 'Change the weight of ' + s.name);
         }
         if (f === 'id') { q = _parse(F, 'size', txt); if (q.bad) return q.bad; if (_fin(q.v) && _fin(p.od_in) && q.v >= p.od_in) return 'The ID must be smaller than the OD (' + F.dia(p.od_in) + ').'; if (_same(q.v, p.id_in) || (q.v === null && p.id_in == null)) return null; return _op(a, S.op.updateString(M, sid, { pipe: Object.assign({}, p, { id_in: q.v }) }, o), 'Change the ID of ' + s.name); }
         if (f === 'grade' || f === 'conn') { q = txt.trim(); if (q === (p[f] || '')) return null; var pp = Object.assign({}, p); pp[f] = q; return _op(a, S.op.updateString(M, sid, { pipe: pp }, o), 'Change the ' + (f === 'grade' ? 'grade' : 'connection') + ' of ' + s.name); }
@@ -1176,7 +1219,7 @@
     function _act(name, el, a) {
         var S = _S(), F = a.fmt, v = _attr(el, 'data-v'), M = a.M() || S.blank(), D, p, r, x;
         if (name !== 'csrm' && name !== 'csdel') W.rm = null;
-        if (name !== 'wpout') W.wpSend = null;
+        if (name !== 'wpout' && name !== 'wpsv') W.wpSend = null;
         if (name !== 'wpin' && name !== 'ftrep') W.sure = null;
         switch (name) {
             case 'sec': _goSec(a, v); return true;
@@ -1206,6 +1249,7 @@
             case 'lndel': a.commit(S.op.removeLine(M, v), 'Delete a line'); return true;
             case 'wpin': if (!_draws(a.M()) || _sure(a, 'wpin', _paint)) _wpIn(a); return true;
             case 'wpout': _wpOut(a); return true;
+            case 'wpsv': _wpOut(a, true); return true;
             case 'wpflow': W.wpFlow = { M: a.M(), flow: v }; _paint(a); return true;
             case 'svwp':
                 x = _wpSurvey(); W.sec = 'survey';
@@ -1494,7 +1538,7 @@
             return true;
         }
         if (name === 'wpin') { if ((!_draws(a.M()) || _sure(a, 'wpin', _startPaint)) && _wpIn(a)) { _done(a); } return true; }
-        if (name === 'wpout') { _wpOut(a); _startPaint(a); return true; }
+        if (name === 'wpout' || name === 'wpsv') { _wpOut(a, name === 'wpsv'); _startPaint(a); return true; }
         if (name === 'wpflow') { W.wpSend = null; W.wpFlow = { M: a.M(), flow: v }; _startPaint(a); return true; }
         if (name === 'svwp') { a.open('well', { sec: 'survey' }); return _act('svwp', el, a); }
         if (name !== 'stgo') return false;

@@ -3080,6 +3080,7 @@
             if (!ok) break;
             try { ok = _verify(X, c, w0); } catch (e) { ok = fail('UNKNOWN_VERB', 'This command could not be checked against what was typed.', i); }
             if (!ok) break;
+            _likeNotes(X, w0);
             _belowTd(X, b0);
             _reachNotes(X, r0);
             if (!first) { for (var k = before; k < lines.length; k++) if (lines[k].kind === 'do') { first = lines[k].text; break; } }
@@ -3097,6 +3098,12 @@
         sel = sel.filter(function (id, n) { return sel.indexOf(id) === n && !!S.find(W, id); });
         return done(true, W, cmds.length === 1 ? _label(first || 'Change') : cmds.length + ' commands', X.page, X.page ? X.pageArg : null);
     }
+    // 6.6: a weight that is taken with the bore of a listed pipe is said, once for each command that brings it in; an inside diameter that was typed is no assumption
+    function _likes(X, W) {
+        var out = []; ((W && W.strings) || []).forEach(function (s) { [s.pipe].concat(s.rows).forEach(function (p) { if (!p || !_fin(p.od_in) || !_fin(p.wt_ppf) || !_fin(p.id_in)) return; var q = X.L.pipeSpec(p.od_in, p.wt_ppf, s.role === 'casing' ? 'casing' : 'tubing'); if (q && _fin(q.like) && Math.abs(q.id_in - p.id_in) <= 0.002) out.push(q); }); });
+        return out;
+    }
+    function _likeNotes(X, w0) { if (typeof X.L.likeText !== 'function' || /\bi\.?d\b/i.test(X.src)) return; var a = _likes(X, X.W); if (a.length && a.length > _likes(X, w0).length) X.say('note', X.L.likeText(a[0], X.F)); }
     // a command that takes a string below the total depth of the well (deepest shoe or open hole) says so (review WSB-M4)
     function _bottoms(X) { var D = X.S.depths(X.W), out = { td: D.td, by: {} }; Object.keys(D.byString).forEach(function (id) { out.by[id] = D.byString[id].bot; }); return out; }
     function _belowTd(X, b0) {
@@ -6271,7 +6278,7 @@
                 if (R.prof) row.opts = Object.assign(row.opts || {}, { profile: R.prof });
                 if (R.kind === 'nogo' && _fin(R.sealBore_in) && R.id_in === null) noGo.push([R.name, R.sealBore_in]); else if (R.kind === 'nogo' && _noShoulder(R)) noSh.push([R.name, R.id_in, R.sealBore_in]);
                 // a pipe with a size and a weight of the pipe table takes its ID from that table (never from memory)
-                if (e && e.pipe && R.od_in !== null && R.wt_ppf !== null && R.id_in === null && typeof L.pipeSpec === 'function') { var ps = L.pipeSpec(R.od_in, R.wt_ppf, R.kind === 'casing' || R.kind === 'liner' ? 'casing' : 'tubing'); if (ps && _fin(ps.id_in)) { row.od_in = ps.od_in; row.wt_ppf = ps.wt_ppf; row.id_in = ps.id_in; } }
+                if (e && e.pipe && R.od_in !== null && R.wt_ppf !== null && R.id_in === null && typeof L.pipeSpec === 'function') { var ps = L.pipeSpec(R.od_in, R.wt_ppf, R.kind === 'casing' || R.kind === 'liner' ? 'casing' : 'tubing'); if (ps && _fin(ps.id_in)) { row.od_in = ps.od_in; row.wt_ppf = ps.wt_ppf; row.id_in = ps.id_in; if (_fin(ps.like) && typeof L.likeText === 'function') { var lk = L.likeText(ps, _view(env)); if (noId.indexOf(lk) === -1) noId.push(lk); } } }
                 if (e && e.pipe && row.id_in === undefined && _fin(row.od_in)) { var nt = _wtNote(_view(env), R.kind === 'casing' || R.kind === 'liner' ? 'casing' : 'tubing', row.od_in, row.wt_ppf), nq = nt || _view(env).sizeName(row.od_in) + ' ' + e.name.toLowerCase() + ' has no inside diameter here: add a column ID, or the weight of the pipe.'; if (noId.indexOf(nq) === -1) noId.push(nq); }
                 R.row = row;
             }
