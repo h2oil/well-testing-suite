@@ -183,10 +183,10 @@ module.exports = [
     wp: WP, opts: { hostPatches: ['v5-shell'] },
     run(app, assert) {
       const w = app.win, H = HOST.prv, area = () => w._prvLast.A_in2; let printed = ''; w.__reportOverride = (t, c) => { printed = c; };
-      // 6.6 adds lines: the ✗ / ⚠ notes, and for steam the back pressure and the critical flow pressure. Without them the result is the one of 6.1, letter for letter.
-      const was = (id) => html(app, id).replace(/<div style="margin: ?4px 0;[^>]*>[✗⚠][^<]*<\/div>/g, ''), wasSteam = () => was('ps_res').replace(/\n {6}<div class="rrow"><span class="rl">(Back Pressure P₂|Critical Flow Pressure Pcf)<\/span>.*?<\/span><\/div>/g, '').replace(/\n {6}\n {4}<\/div>/, '\n    </div>');
+      // 6.6 adds lines: the ✗ / ⚠ notes, and for steam the back pressure and the critical flow pressure; for gas what the chosen orifice passes (A8 of the engineering check). Without them the result is the one of 6.1, letter for letter.
+      const was = (id) => html(app, id).replace(/<div class="rrow"><span class="rl">Orifice \w passes<\/span><span class="rv">[^<]*<\/span><\/div>/, '').replace(/<div style="margin: ?4px 0;[^>]*>[✗⚠][^<]*<\/div>/g, ''), wasSteam = () => was('ps_res').replace(/\n {6}<div class="rrow"><span class="rl">(Back Pressure P₂|Critical Flow Pressure Pcf)<\/span>.*?<\/span><\/div>/g, '').replace(/\n {6}\n {4}<\/div>/, '\n    </div>');
       go(app, 'prv'); w.calcPRVgas(); assert.strictEqual(sha(was('pg_res')), 'e87d701ecae72576', 'B0 default'); assert.match(app.el('pg_res').textContent, /⚠ Back pressure is 12 % of the set pressure/);
-      set(app, { pg_ps: H.set_psig, pg_pb: 0 }); w.calcPRVgas(); assert.strictEqual(area(), 10.583797837590083, 'B0 critical'); assert.strictEqual(sha(html(app, 'pg_res')), '15ee593593a1ac95');
+      set(app, { pg_ps: H.set_psig, pg_pb: 0 }); w.calcPRVgas(); assert.strictEqual(area(), 10.583797837590083, 'B0 critical'); assert.strictEqual(sha(was('pg_res')), '15ee593593a1ac95');
       w.prvExportPDF('gas'); assert.ok(printed && !/Atmospheric/.test(printed), 'report without the setting');
       const a0 = area(); site(app, H.patm); assert.near(area() / a0, H.areaFactor, H.tol, 'the open page follows'); assert.near((55 + 14.7) / (55 + 12.2), H.areaFactor, H.tol, 'hand');
       assert.strictEqual(atmRow(app, 'pg_res').length, 1); w.prvExportPDF('gas'); assert.match(printed, /Atmospheric pressure<\/span><span class="val">12\.200 psia \(site setting\)/);

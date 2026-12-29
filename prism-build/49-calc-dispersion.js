@@ -269,6 +269,11 @@
             so2: { idlh: exceed('so2', lim.so2Idlh), stel: exceed('so2', lim.so2Stel), twa: exceed('so2', lim.so2Twa) },
             h2s: { idlh: exceed('h2s', lim.h2sIdlh), stel: exceed('h2s', lim.h2sStel), twa: exceed('h2s', lim.h2sTwa) }
         };
+        // 6.6: the highest value of the range is its first point and the curve still rises towards the source: the real maximum lies nearer than the calculation goes
+        ['so2', 'h2s'].forEach(function (g) {
+            if (!pk[g] || pk[g].x > X_MIN * (1 + 1e-9)) return;
+            pk[g].atStart = true; ['idlh', 'stel', 'twa'].forEach(function (k) { if (!ex[g][k].none && !ex[g][k].reached) ex[g][k].beyond_ft = X_MIN / FT; });
+        });
         var table = TABLE_FT.map(function (xft) {
             var x = xft * FT, sg = sigma(cls, x), dh = rise(x);
             return { x_ft: xft, x_m: x, sy_m: sg.sy, sz_m: sg.sz, rise_m: dh, H_m: hAt(x), so2: ppm('so2', x), h2s: ppm('h2s', x) };
@@ -351,7 +356,7 @@
     function _exText(e) {
         if (e.none) return 'no release';
         if (e.notAssessed) return 'not assessed';
-        if (!e.reached) return 'not reached';
+        if (!e.reached) return e.beyond_ft ? 'not reached beyond ' + ftx(e.beyond_ft) : 'not reached';
         return (e.fromEdge ? 'from the source' : 'from ' + ftx(e.from_ft)) + ' to ' + (e.toEdge ? 'beyond ' : '') + ftx(e.to_ft);
     }
 
@@ -365,6 +370,7 @@
     }
     function _maxText(r, gas) {
         var p = r.peak[gas], at = _sig(p.ppm) + ' ppm at ' + ftx(p.x / FT);
+        if (p.atStart) return (r.src === 'vent' && !(r.hs_m > 0) ? 'Highest at the leak itself; ' : 'Highest nearer to the ' + (r.src === 'vent' ? 'leak; ' : 'flare; ')) + at + ', where the calculation starts.';
         return r.maxFound ? at : 'not found (highest value in the range ' + at + ')';
     }
     function _maxWarn(r) {
@@ -420,9 +426,10 @@
             rows.push([nm, 'STEL / ceiling', _fmt(L[gas + 'Stel'], 2) + ' ppm', _exText(E.stel)]);
             rows.push([nm, 'TWA', _fmt(L[gas + 'Twa'], 2) + ' ppm', _exText(E.twa)]);
             if (E.idlh.reached) v += _bad(nm + ' exceeds IDLH ' + _exText(E.idlh) + ' downwind.');
-            else if (E.stel.reached) v += _warn(nm + ' exceeds the STEL ' + _exText(E.stel) + ' downwind; IDLH ' + (E.idlh.notAssessed ? 'not assessed (' + _why(r) + ')' : 'not reached') + '.');
+            else if (E.stel.reached) v += _warn(nm + ' exceeds the STEL ' + _exText(E.stel) + ' downwind; IDLH ' + (E.idlh.notAssessed ? 'not assessed (' + _why(r) + ')' : _exText(E.idlh)) + '.');
             else if (E.twa.reached) v += _warn(nm + ' exceeds the TWA ' + _exText(E.twa) + ' downwind' + (E.stel.notAssessed ? '; STEL and IDLH not assessed (' + _why(r) + ')' : '') + '.');
             else if (r.verdict && r.verdict[gas] === 'notAssessed') v += _warn(nm + ' below the TWA: not assessed (' + _why(r) + '); the plume model cannot show a safe ground-level concentration here.');
+            else if (pk.atStart) v += _ok(nm + ' stays below the TWA at ground level from ' + ftx(pk.x / FT) + ' on. Nearer to the source it is higher: not calculated.');
             else v += _ok(nm + ' stays below the TWA at ground level at every distance' + (pk.x > X_MAX ? ' (curves extrapolated beyond ' + ftx(r.xFit_ft) + ')' : '') + '.');
         });
         h += '<div class="rbox"><div class="rbox-title">Ground-Level Maximum &amp; Exceedance Distances</div>' +

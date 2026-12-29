@@ -54,13 +54,13 @@ module.exports = [
       const W = app.win; go(app, 'flare'); const F = frame(app, 'flare'); assert.ok(F); assert.strictEqual(F.lost.length, 0, F.lost.join()); F.after();
       assert.strictEqual(app.el('fl_H').value, '98.4', 'three figures of a number nobody typed'); assert.strictEqual(canon(app, 'fl_H'), '30'); assert.match(tiles(app)[0], /408\.3 MMBtu\/hr/);
       set(app, 'fl_flow', 25); set(app, 'fl_H', 20); set(app, 'fl_W', 10); set(app, 'fl_Wd', 270); app.flush(400); F.after();
-      const T = () => tiles(app).join('|'); assert.match(T(), /Heat release ?1,021 MMBtu\/hr/); assert.match(T(), /Flame ?120 ft, 13°/); assert.match(T(), /500 Btu at grade ?144 ft/); assert.match(T(), /Exit Mach ?0\.108/);
-      assert.strictEqual(canon(app, 'fl_V'), '43.18'); assert.match(text(app, 'fl_rad_s'), /500.*144 ft ?180 ft/); assert.match(lines(app, 'flare'), /43\.9/, 'metres in the report');
+      const T = () => tiles(app).join('|'); assert.match(T(), /Heat release ?1,021 MMBtu\/hr/); assert.match(T(), /Flame ?120 ft, 13°/); assert.match(T(), /500 Btu at grade ?up to 228 ft/); assert.match(T(), /Exit Mach ?0\.108/);
+      assert.strictEqual(canon(app, 'fl_V'), '43.18'); assert.match(text(app, 'fl_rad_s'), /500.*144 ft ?180 ft ?228 ft/); assert.match(lines(app, 'flare'), /43\.9 \| 144 \| 69\.5 \| 228/, 'metres in the report; the last two columns: 60.2 ft + √(180² − 65.6²)');
       const was = T(), e = app.el('fl_flow'); e.value = '9'; e.dispatchEvent(new W.Event('input', { bubbles: true })); app.flush(400); assert.strictEqual(T(), was, 'a number being typed changes nothing'); e.value = '25'; e.dispatchEvent(new W.Event('change', { bubbles: true })); app.flush(400);
-      W.addFlareThreshold(); app.flush(400); F.after(); assert.match(text(app, 'fl_rad_s'), /5,000 ?15\.77 kW\/m² · Emergency short/); assert.match(lines(app, 'flare'), /Emergency short \| 15\.77/); W.removeFlareThreshold(0); app.flush(400); F.after(); assert.ok(!/Emergency short/.test(text(app, 'fl_rad_s')));
+      W.addFlareThreshold(); app.flush(400); F.after(); assert.match(text(app, 'fl_rad_s'), /5,000 ?15\.77 kW\/m² · Equipment, no people/); assert.match(lines(app, 'flare'), /Equipment, no people \| 15\.77/); W.removeFlareThreshold(0); app.flush(400); F.after(); assert.ok(!/Equipment, no people/.test(text(app, 'fl_rad_s')));
       const seg = (v) => app.find('.wts-seg [data-v="' + v + '"]'); app.click(seg('plan')); app.flush(50); assert.match(app.el('fl_hp').className, /active/); assert.match(app.el('fl_np').className, /active/); app.click(seg('side')); app.flush(50); assert.match(app.el('fl_he').className, /active/); assert.match(app.el('fl_ns').className, /active/);
       app.click(app.el('fl_t1')); app.flush(50); assert.strictEqual(seg('3d').getAttribute('aria-checked'), 'true', 'the old button and the switch say the same');
-      W.WTS_units.setSystem('metric'); app.flush(400); F.after(); assert.match(T(), /1\.58 kW\/m² at grade ?43\.9 m/); assert.strictEqual(canon(app, 'fl_flow'), '25'); assert.rel(parseFloat(app.el('fl_flow').value), 707.9, 1e-3); assert.match(lines(app, 'flare'), /Gas Flow Rate \(MMSCFD\) 25/, 'the report as before');
+      W.WTS_units.setSystem('metric'); app.flush(400); F.after(); assert.match(T(), /1\.58 kW\/m² at grade ?up to 69\.5 m/); assert.strictEqual(canon(app, 'fl_flow'), '25'); assert.rel(parseFloat(app.el('fl_flow').value), 707.9, 1e-3); assert.match(lines(app, 'flare'), /Gas Flow Rate \(MMSCFD\) 25/, 'the report as before');
       assert.ok(app.el('fl_bgcard').style.display === 'none', 'no picture, no fields for it'); assert.deepEqual(app.consoleErrors(), []);
     },
   },
@@ -72,7 +72,7 @@ module.exports = [
       set(app, 'pg_w', 60000); frame(app, 'prv').after(); assert.match(app.find('#pg_res .pk-big').textContent, /^M/); tab('steam'); assert.match(text(app, 'ps_res'), /Selected API 526 Orifice/); assert.match(lines(app, 'prv'), /Steam — Steam Conditions/, 'the open tab is in the report');
       tab('gas'); let rep = lines(app, 'prv'); assert.ok(!/Steam/.test(rep), 'looked at only'); assert.match(rep, /Selected API 526 Orifice M/); assert.ok(!/— Process/.test(rep));
       tab('steam'); set(app, 'ps_w', 9e6); frame(app, 'prv').after(); assert.match(app.find('#ps_res .pk-big').textContent, /> T.*largest standard orifice has 26 in²/); tab('gas'); rep = lines(app, 'prv'); assert.match(rep, /Gas \/ Vapor — Process Conditions/); assert.match(rep, /Steam — Steam Conditions/, 'an entry was made there');
-      tab('inlet'); assert.match(text(app, 'pi_res'), /7\.32 ?%.*FAIL/); set(app, 'pi_id', 6.065); assert.match(text(app, 'pi_res'), /PASS/); app.click(app.el('prvt3')); app.flush(100); assert.strictEqual(app.find('.wts-tab[aria-selected=true]').getAttribute('data-wts-tab'), 'liquid', 'the old button opens the tab'); assert.deepEqual(app.consoleErrors(), []);
+      tab('inlet'); assert.match(text(app, 'pi_res'), /7\.32 ?%.*FAIL/); set(app, 'pi_id', 6.065); assert.match(text(app, 'pi_res'), /✓ Within 3 % of the set pressure/); app.click(app.el('prvt3')); app.flush(100); assert.strictEqual(app.find('.wts-tab[aria-selected=true]').getAttribute('data-wts-tab'), 'liquid', 'the old button opens the tab'); assert.deepEqual(app.consoleErrors(), []);
     },
   },
   {

@@ -62,6 +62,7 @@ module.exports = [
   { route: 'testlog', at: /^(csv@\d+|fingerprint|run\.(outputs|shown|run))$/, reason: 'the marks of the report and its table follow the line above; every value is compared in the model and the JSON', section: 'check C2' },
   { route: 'project', at: /^project\.pipelife\.segments\.\d\.(max_allowable_pressure_psig|remaining_service_life_days|erosion_rate_mils_yr|time_to_failure_at_current_days)$/, reason: 'the same results of Pipe Service Life in the saved project', section: 'check C2, A3, A4' },
   { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.(pipelife\.results|testlog\.results\.0\.items\.8\.value)/, reason: 'the same lines in the saved results', section: 'check C2, A1, A3, A4' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.pipesz\.results\.0\.items/, reason: 'C8: the line on the viscosity of a liquid, in the page stored for the Quick Report', section: 'C8' },
   // ── end lane E3 ──
   // ── orifice, mcfshr, solgor, oilgas, proving, sepqc (lane M1 of 6.6) ──
   { route: 'orifice', at: /^page\./, reason: 'what stands on the page is the new form itself: groups of fields, short plate table beside the chart, a button per plate', section: '5.1' },
@@ -217,4 +218,14 @@ module.exports = [
   { route: 'project', at: /^project\.wts\.integrity\.(governing|verdict|says|of)(\.|$)/, reason: 'B3: the verdict that other pages read holds every check of the page, and the well it belongs to', section: 'check E1' },
   { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.integrity\.results(\.|$)/, reason: 'the same rows in the page stored for the Quick Report', section: 'check E1' },
   // ── end lane E1 ──
+  // ── lane E4 of 6.6 (engineering check of flare, prv, flamearr, dispersion) ──
+  { route: 'flare', at: /^(model|json)\.results\.\d+\.items\.\d+\.((head|columns)\.(length|[78])|rows\.\d+\.(length|[78]))$/, reason: 'A2: two columns more at the end of the radiation table, the farthest a level can reach at grade with the flame laid over by the wind (m, ft). The seven columns before them are equal', section: '5.5' },
+  { route: 'flare', at: /^(model|json)\.results\.\d+\.items(\.length|\.\d+)$/, reason: 'A2: one note more behind that table: go by the last column for people', section: '5.5' },
+  { route: 'flare', at: /^(model|json)\.results\.\d+\.items\.\d+\.text@\d+$/, text: /not reached/, reason: 'A2: "not reached" of the old column says what it means: with the lean the flame is drawn with', section: '5.5' },
+  { route: 'flare', at: /^(model|json)\.(inputs\.3\.items\.1\.value|results\.\d+\.items\.\d+\.rows\.\d+\.0(\.t)?)$/, text: /^(Emergency short|Equipment, no people)$/, reason: 'A12: the name of the ready level of 15.77 kW/m², which is one for places without people', section: '5.5' },
+  { route: 'prv', at: /^(model|json)\.inputs\.\d+\.items\.7\.label$/, text: /^(Gas Flowrate|Flow with the Valve Wide Open) /, reason: 'A8: the inlet line is judged at what the open valve passes, so the field asks for that', section: '5.5' },
+  { route: 'prv', at: /^run\.inputs$/, reason: 'A8: the hash over the inputs with that label in them', section: '5.5' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_page_flare\.(f\.fl_clbl|x\.thresholds\.0\.lbl)$/, text: /^(Emergency short|Equipment, no people)$/, reason: 'A12: the same name in the stored page', section: '5.5' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.(flare\.(inputs\.3\.items\.1\.value|results\.0\.items(\.length|\.\d+|\.\d+\.(text@\d+|head\.(length|[78])|rows\.\d+\.(length|[78]|0\.t)))$)|prv\.inputs\.\d+\.items\.7\.label$)/, reason: 'A2, A8, A12: the same columns, note and names in the stored pages of the Quick Report', section: '5.5' },
+  // ── end E4 ──
 ];

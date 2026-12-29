@@ -95,7 +95,7 @@ const vdrop = page('vdrop', VD, [{}, { vd_mm: '16' }, { vd_lt: 'sensitive', vd_m
 const EL = { el_v: 440, el_kw: 100, el_pf: 0.875, mp_d: 6.25, mp_sl: 12, mp_eff: 96, mp_spm: 54, mp_n: 2 };
 const elec = page('elec', EL, [{}], /^(el|mp)_/, (app) => {
   const f = 'Full Load Current'; put(app, EL); is(app, 'el_res', f, '150 Amps'); is(app, 'el_res', 'Startup', '1,050'); is(app, 'mp_res', 'Displacement', '1,060.29 in\u00b3 (4.59 gal)'); is(app, 'mp_res', 'Strokes per Barrel', '9.2'); is(app, 'mp_res', 'Flow Rate (BPM)', '11.8'); pct(app, EL, { el_v: 220 }, 'el_res', f, 100); pct(app, EL, { el_pf: 0.8 }, 'el_res', f, 9); pct(app, EL, { mp_d: 6 }, 'mp_res', 'Flow Rate (GPM)', -8); put(app, { el_kw2: 75 }); val(app, 'el_hp', '100.6'); put(app, { el_hp: 50 }); val(app, 'el_kw2', '37.3');
-}, { old: ['page', 'motor', 'kwhp', 'mudpump'] });
+}, { old: ['page', 'motor', 'kwhp', 'mudpump'], after: (app) => { folds(app); app.click('pgBody'); app.flush(30); } });      // as on fluid
 
 const kind = (n) => (app) => { app.click(app.findAll('#pgBody .tab-btn').filter((b) => T(b) === n)[0]); app.flush(60); };
 const units = { topics: ['units'], states: [['units', kind('Gas Flow Rate')], ['units', kind('Pressure')], ['units', kind('Temperature')]], fields: { units: /^uc_/ }, menus: [], old: ['page'], flows: { page(app, say) {
