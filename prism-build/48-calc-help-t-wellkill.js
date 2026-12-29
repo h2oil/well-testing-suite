@@ -9,7 +9,7 @@ G.WTS_helpContent.factories.push({ group: 't-wellkill', routes: ['wellkill'], bu
 var DEF = { wk_pres: 5400, wk_kwo: '', wk_spm: 40, wk_tvd: 10000, wk_ob: 200, wk_wf: 1.9, wk_fg: 15, wk_ann: 8.6, wk_stvd: '', wk_sfg: '', wk_tub: 'tubing-2.875-6.5', wk_cas: 'casing-7-29', wk_pmd: 9800, wk_ptvd: 9620, wk_tmd: 10150, wk_bmd: 10250, wk_pbtd: 10400, wk_tpmd: '', wk_to: 'top', wk_od: 10, wk_pump: 0.1, wk_mu: 2, wk_rough: 0.0018 };
 function set(o) { return Object.assign({}, DEF, o); }
 function flow(name) { return { kind: 'flow', name: name }; }
-return { guides: { wellkill: { route: 'wellkill', reviewed: 'v6.6', reviewedSrc: 'c442c72d', units: 'dual',
+return { guides: { wellkill: { route: 'wellkill', reviewed: 'v6.6', reviewedSrc: '5fc07e07', units: 'dual',
 keywords: ['bullhead', 'kill weight', 'kill mud', 'kill sheet', 'brine', 'strokes', 'MASP', 'maximum surface pressure', 'U-tube', 'tapered tubing', 'blowout', 'hydrostatic', 'gas cap'],
 purpose: 'Kill weight, bullhead volume, strokes and surface pressure limits, the [[glossary#dynkill|dynamic kill]] of a flowing well, column pressures and brines.',
 notDocumented: [{ pattern: '^wk_(calc|gcalc|dk_calc)$', why: 'the page calculates after every entry; the buttons have no place on the screen' }, { pattern: '^wk_(path|dk_(src|lsys|lfmt))$', why: 'records of what was taken, never shown' }, { pattern: '^wk_(take|again|clear|src_clear|dk_pull|dk_unpull)', why: 'buttons, explained in the quick starts and at the marks' }, { pattern: '^wts_t_', why: 'the tabs' }],
@@ -23,7 +23,7 @@ topics: [
 quick: ['Type **Res. P** on top. Leave **Kill MW** blank: the page works out the kill weight.',
 'Type **Top perf. TVD**, **Overbalance**, **Well fluid** and **Frac. at perfs**.',
 'Pick **Tubing** and **Casing or liner** and type the depths. Or press **Take from ▾**, **Well Schematic**.',
-'Type **Output / stroke** and, on top, **Pump, spm**.',
+'Type **Pump output** and, on top, **Pump, spm**.',
 'Read the six answers: fluid, volume and strokes, time, surface pressure, pump pressure, U-tube.',
 'Settle every red and yellow line over the results before you pump. Then open **Pump schedule**.'],
 inputs: ['Top perf. TVD~wk_tvd~l~10000~Vertical depth of the highest open perforation, from the survey. {{9800|length}} takes {{11|densityLiquid}} in place of {{10.8|densityLiquid}}. The measured depth typed here makes the kill fluid too light.',
@@ -41,7 +41,7 @@ inputs: ['Top perf. TVD~wk_tvd~l~10000~Vertical depth of the highest open perfor
 'Tailpipe MD~wk_tpmd~~none~End of the pipe that hangs below the packer. The fluid then leaves at this end, and the gas beside the pipe stays behind.',
 'Displace to~wk_to~~Top perforation~How deep the kill fluid goes. **PBTD, rathole included** takes {{86.9|volume|1}} in place of {{76.7|volume|1}}.',
 'Overdispl.~wk_od~%~10~Extra volume in percent of the volume to that depth, 0 to 100. It pushes the last gas into the formation.',
-'Output / stroke~wk_pump~v~0.1~From the pump sheet, with its efficiency taken off. Half of it doubles the strokes.',
+'Pump output~wk_pump~v~0.1~Per stroke, from the pump sheet, with its efficiency taken off. Half of it doubles the strokes.',
 'Viscosity~wk_mu~u~2~A clear brine has 1 to 3. It moves the friction only.', 'Roughness~wk_rough~~{{0.0018|lengthSmall|4}}~Clean steel. Raise it for old or scaled pipe. Friction only.'],
 outputs: ['Balance density~The column that just holds the reservoir. The kill weight is this one plus the overbalance.', 'Kill fluid used~The kill weight rounded up to the next tenth, or the density you typed.',
 'Shut-in tubing pressure, estimated~Reservoir pressure less the column in the tubing. Compare it with the gauge at the wellhead.',
@@ -80,7 +80,7 @@ problems: ['The surface pressure falls below zero~The kill fluid is heavier than
 { id: 'pump', title: 'Pump schedule', keywords: ['pumping schedule', 'strokes', 'pump pressure', 'friction'],
 quick: ['Open **Pump schedule**. The table is ready: it uses the values of the kill sheet.', 'Set **Pump, spm** on top to the speed you want to pump at.', 'Read one line for every tenth of the volume: strokes, shut-in pressure, maximum surface pressure.',
 'While you pump, stay under **Max pump pressure at rate** at your stroke count.', 'When the pump stops, the gauge has to stay under **Max surface pressure**.', '**More ▾**, **Copy the pump schedule** puts the table on the clipboard for the kill sheet of the rig.'],
-inputs: ['Displace to~wk_to~~Top perforation~End of the schedule. A deeper end adds lines of volume, not of pressure.', 'Overdispl.~wk_od~%~10~Pumped after the last line of the table: the table ends at the depth you chose.', 'Output / stroke~wk_pump~v~0.1~With **Pump, spm** it gives the rate. It has to be the pump you will really use.',
+inputs: ['Displace to~wk_to~~Top perforation~End of the schedule. A deeper end adds lines of volume, not of pressure.', 'Overdispl.~wk_od~%~10~Pumped after the last line of the table: the table ends at the depth you chose.', 'Pump output~wk_pump~v~0.1~With **Pump, spm** it gives the rate. It has to be the pump you will really use.',
 'Viscosity~wk_mu~u~2~Of the kill fluid at pumping temperature. 20 in place of 2 gives {{1648|pressure}} of friction in place of {{1144|pressure}}.', 'Roughness~wk_rough~~{{0.0018|lengthSmall|4}}~{{0.006|lengthSmall|3}}, an old string, gives {{1440|pressure}}.',
 'Rheology for friction~wk_rheo~~Newtonian, the viscosity above~Leave it for brine. For a mud choose **A fluid from the project list (provisional)**.', 'Fluid of the project list~wk_rh_fluid~~none saved~A fluid saved on [[complfluids#rheo|Fluid rheology]]. It then stands in place of the viscosity.'],
 outputs: ['Front MD~Where the kill fluid has got to.', 'Shut-in pressure~What the gauge shows with the pump stopped. 0 means that the well is dead.', 'Max surface pressure~The limit with the pump stopped.', 'Kill-fluid friction~Pressure lost in the part of the string that is full of kill fluid.',
