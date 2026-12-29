@@ -162,7 +162,9 @@ module.exports = [
     wp: WP, opts: { hostPatches: ['v5-shell'] },
     run(app, assert) {
       const w = app.win; go(app, 'sephand'); w.calcSepHandling(); assert.strictEqual(sha(html(app, 'sh_res')), '6fbe44eb7ac3a267', 'B0 default');
-      set(app, { sh_p: 10, sh_pd: 0 }); w.calcSepHandling(); assert.strictEqual(sha(html(app, 'sh_res')), '0ab8f975541428af', 'B0 at 10 psig');
+      // 6.6 (D3, E5.m1) adds two ⚠ lines at 10 psig and counts them: gas too fast at the high-high level, 25 psi over valves that have 10. Without them the result is the one of 6.1, letter for letter.
+      const was = () => html(app, 'sh_res').replace(/<div style="margin: ?4px 0;[^>]*>⚠ (At the high-high level|The separator holds only)[^<]*<\/div>/g, '').replace(' — 2 warnings', '');
+      set(app, { sh_p: 10, sh_pd: 0 }); w.calcSepHandling(); assert.match(app.el('sh_res').textContent, /⚠ The separator holds only 10 psig/); assert.strictEqual(sha(was()), '0ab8f975541428af', 'B0 at 10 psig');
       const cell = (l) => { const r = app.findAll('#sh_res tr').map((t) => t.querySelectorAll('td')).find((c) => c.length && String(c[0].textContent).indexOf(l) === 0); return r.map((c) => String(c.textContent)); };
       const e0 = w.WTS_state.sephand, line0 = parseFloat(cell('Gas line')[3].replace(',', '')), cv0 = parseFloat(/at flow ([\d,.]+)/.exec(cell('Gas PCV (per line')[2])[1].replace(',', ''));
       site(app, 12.2);
@@ -173,7 +175,7 @@ module.exports = [
       assert.rel(cv1 / cv0, Math.sqrt((24.7 + 14.7) / (22.2 + 12.2)), 2e-3, 'Cv');
       assert.strictEqual(atmRow(app, 'sh_res').length, 1);
       set(app, { sh_p: -13, sh_pd: -13.5 }); w.calcSepHandling(); assert.match(app.el('sh_res').textContent, /above vacuum/);
-      set(app, { sh_p: 10, sh_pd: 0 }); w.calcSepHandling(); site(app, null); assert.strictEqual(sha(html(app, 'sh_res')), '0ab8f975541428af', 'cleared');
+      set(app, { sh_p: 10, sh_pd: 0 }); w.calcSepHandling(); site(app, null); assert.strictEqual(sha(was()), '0ab8f975541428af', 'cleared');
       w.WTS_snapshotNow(); go(app, 'home'); site(app, 12.2); assert.strictEqual(w.WTS_shell.status('sephand').state, 'stale');
       assert.deepEqual(app.consoleErrors(), []);
     },

@@ -262,4 +262,14 @@ module.exports = [
   { route: 'chem', at: /^(fingerprint|run\.(outputs|shown|run)|csv@\d+)$/, reason: 'B8: the hashes and the CSV file with those lines in them', section: '5.5' },
   { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.(chem\.results\.0\.items\.\d+\.(label|value)$|wellkill\.results\.)/, reason: 'B1, B7, B8, B10, B13: the same lines in the stored pages of the Quick Report', section: '5.3, 5.5' },
   // ── end E2 ──
+  // ── lane E5 of 6.6 (engineering check of the separator pages and the heater; the points stand in tests/calc-eng66-e5.test.js) ──
+  { route: 'seprate', at: /^(model|json)\.results\.0\.items\.(length|9)$/, step: /^vertical/, reason: 'D4: one line more at the end, ⚠ too little height above the liquid of a vertical vessel; every other row is equal', section: '5.5' },
+  { route: 'seprate', at: /^(fingerprint|run\.(outputs|shown|run)|csv@\d+)$/, step: /^vertical/, reason: 'D4: the hashes and the CSV file with that line', section: '5.5' },
+  { route: 'sephand', at: /^(model|json)\.results\.0\.items\.(length|5|0\.value)$/, step: /^vertical/, reason: 'D4, E5.m2: the same ⚠ line for the normal and the high-high level, and the count of warnings beside the verdict', section: '5.5' },
+  { route: 'sephand', at: /^(model|json)\.results\.1\.items\.(length|13)$/, reason: 'D7: with a typed Z one row more at the end of Vessel Capacity: Z behind the PCV', section: '5.5' },
+  { route: 'sephand', at: /^(model|json)\.results\.3\.items\.0\.rows\.[01]\.[34](\.|$)/, reason: 'D7: velocity and API RP 14E limit of gas valve and gas line at the Z behind the valve, not at the typed Z of the vessel', section: '5.5' },
+  { route: 'sephand', at: /^(fingerprint|run\.(outputs|shown|run)|csv@\d+)$/, reason: 'D4, D7: the hashes and the CSV file with those lines and numbers; the hashes of inputs and methods are equal', section: '5.5' },
+  { route: 'project', at: /^project\.wts\.((seprate|sephand)\.(hhGas|room|hhRoom)|heater\.(tHydCoilF|said))$/, reason: 'D3, D4, D9: what the calculation leaves behind has these fields more', section: '5.5' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.sephand\.results\.(1\.items\.(length|13)|3\.items\.0\.rows\.[01]\.[34](\.|$))/, reason: 'D7: the same row and numbers in the stored page of the Quick Report', section: '5.5' },
+  // ── end E5 ──
 ];

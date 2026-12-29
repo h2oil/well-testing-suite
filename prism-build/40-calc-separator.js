@@ -19,7 +19,10 @@
 //      A_tot, A_gas, A_liq, A_liq_frac (ft²), Qg_acf (ft³/s), Leff_factor, V_liq_ft3, V_liq_bbl,
 //      retOil_min, retWat_min, retTargets {oil, water}, oilRetOK, watRetOK, slug_ft3, slug_min,
 //      governing {key, ratio, text}, lengthCorr {K, V_allow, ok, verified:false},
-//      settling {droplet_um, Vt, t_settle, t_res, ok, verified:false}, warnings[]}
+//      settling {droplet_um, Vt, t_settle, t_res, ok, verified:false}, warnings[],
+//      hhGas (6.6, horizontal with HHLL above NLL) {level, V_gas, ok, maxLevel, Qg_MMscfd}: gas velocity through the space above the
+//        high-high level, the level and the gas rate at which it equals V_allow; room / hhRoom (6.6, vertical, at NLL / HHLL)
+//        {level, liquid_in, free_in, need_in, least_in, ok, fits, maxLevel}: the height left above the liquid | null}
 //   | {ok:false, errors[]}
 //
 // Basis (one table for both pages):
@@ -35,6 +38,9 @@
 //     the horizontal length correction K·(L/10)^0.56 and a droplet-settling check (150 µm, drag
 //     C' = 24/Re + 3/√Re + 0.34): horizontal gas residence L/V_gas against the settling time
 //     h_gas/V_t, vertical V_gas ≤ V_t.
+//   • Assumption (6.6): the height a vertical vessel usually needs above the liquid, max(ID, 36) + 40 in — 24 in to the inlet, one ID but
+//     42 in at least to the mesh pad, 6 in pad, 4 in above it. Common practice, no standard: below it the pages warn; below max(ID, 24 in)
+//     there is no room for inlet and mist extractor at all and they say FAIL.
 // ════════════════════════════════════════════════════════════════════
 (function () {
     'use strict';
@@ -66,6 +72,11 @@
             C = Cn;
         }
         return { Vt: Math.sqrt(4 * G_FT * dp * (rhoL - rhoG) / (3 * rhoG * C)), Cd: C };
+    }
+    // The height left above the liquid of a vertical vessel at a level (fraction of the height), what is usually needed and the highest level that leaves it.
+    function headRoom(level, ID_in, Len_ft) {
+        var H = 12 * Len_ft, free = H * (1 - level), need = Math.max(ID_in, 36) + 40, least = Math.max(ID_in, 24);
+        return { level: level, liquid_in: H * level, free_in: free, need_in: need, least_in: least, ok: free >= need - 1e-6, fits: free >= least - 1e-6, maxLevel: 1 - need / H };
     }
     function _mu(sg, tF, z, p) {
         var f = G.WTS_gaspvt_viscosity;
@@ -134,6 +145,13 @@
             slug = Math.max(0, frH - fr) * Atot * L * Leff;
             slugMin = qlF > 0 ? slug / qlF : Infinity;
         }
+        // 6.6: the gas at the high-high level (horizontal: a smaller space above the liquid), and the height left above the liquid (vertical)
+        var hhGas = null, room = orient === 'V' ? headRoom(NLL, ID, L) : null, hhRoom = orient === 'V' && _fin(HH) && HH > NLL ? headRoom(Math.min(HH, 1), ID, L) : null;
+        if (orient === 'H' && _fin(HH) && HH > NLL) {
+            var gapHH = 1 - segFrac(HH), VHH = Qacf > 0 ? (gapHH > 1e-9 ? Qacf / (Atot * gapHH) : Infinity) : 0, lo = 0, hi = 1, mid;
+            for (var kk = 0; kk < 60; kk++) { mid = (lo + hi) / 2; if (Qacf <= Vallow * Atot * (1 - segFrac(mid))) lo = mid; else hi = mid; }
+            hhGas = { level: HH, V_gas: VHH, ok: VHH <= Vallow, maxLevel: lo, Qg_MMscfd: Qacf > 0 ? Qg * Vallow * Atot * Math.max(gapHH, 0) / Qacf : Infinity };
+        }
         // Governing constraint (largest demand / capacity ratio of the verdict checks)
         var cands = [{ key: 'gas', ratio: Vallow > 0 ? Vgas / Vallow : Infinity, text: 'gas velocity / allowable' },
             { key: 'oil', ratio: retO > 0 ? tgt.oil / retO : Infinity, text: (service >= 3 ? 'oil' : 'liquid') + ' retention target / time' }];
@@ -162,12 +180,12 @@
             V_allow: Vallow, V_gas: Vgas, gasOK: gasOK, A_tot: Atot, A_gas: Agas, A_liq: Aliq, A_liq_frac: fr, Qg_acf: Qacf,
             Leff_factor: Leff, severity: lv, V_liq_ft3: Vliq, V_liq_bbl: Vbbl, retOil_min: retO, retWat_min: retW, retTargets: tgt,
             oilRetOK: oilOK, watRetOK: watOK, slug_ft3: slug, slug_min: slugMin, governing: gov, lengthCorr: lc, settling: st,
-            slenderness: LD, slendernessRange: ldR, warnings: w
+            slenderness: LD, slendernessRange: ldR, warnings: w, hhGas: hhGas, room: room, hhRoom: hhRoom
         };
     }
 
     G.WTS_separator = { version: 1, K_BASE: KBASE, MIST_CREDIT: MIST, OBSTRUCTION: OBST, LEFF: DR, RET_TARGETS: RET,
-        capacity: capacity, settlingVelocity: settlingVelocity, segFrac: segFrac };
+        capacity: capacity, settlingVelocity: settlingVelocity, segFrac: segFrac, headRoom: headRoom };
 })();
 // === SELF-TEST ===
 (function () {

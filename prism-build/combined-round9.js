@@ -3164,7 +3164,10 @@
 //      A_tot, A_gas, A_liq, A_liq_frac (ft²), Qg_acf (ft³/s), Leff_factor, V_liq_ft3, V_liq_bbl,
 //      retOil_min, retWat_min, retTargets {oil, water}, oilRetOK, watRetOK, slug_ft3, slug_min,
 //      governing {key, ratio, text}, lengthCorr {K, V_allow, ok, verified:false},
-//      settling {droplet_um, Vt, t_settle, t_res, ok, verified:false}, warnings[]}
+//      settling {droplet_um, Vt, t_settle, t_res, ok, verified:false}, warnings[],
+//      hhGas (6.6, horizontal with HHLL above NLL) {level, V_gas, ok, maxLevel, Qg_MMscfd}: gas velocity through the space above the
+//        high-high level, the level and the gas rate at which it equals V_allow; room / hhRoom (6.6, vertical, at NLL / HHLL)
+//        {level, liquid_in, free_in, need_in, least_in, ok, fits, maxLevel}: the height left above the liquid | null}
 //   | {ok:false, errors[]}
 //
 // Basis (one table for both pages):
@@ -3180,6 +3183,9 @@
 //     the horizontal length correction K·(L/10)^0.56 and a droplet-settling check (150 µm, drag
 //     C' = 24/Re + 3/√Re + 0.34): horizontal gas residence L/V_gas against the settling time
 //     h_gas/V_t, vertical V_gas ≤ V_t.
+//   • Assumption (6.6): the height a vertical vessel usually needs above the liquid, max(ID, 36) + 40 in — 24 in to the inlet, one ID but
+//     42 in at least to the mesh pad, 6 in pad, 4 in above it. Common practice, no standard: below it the pages warn; below max(ID, 24 in)
+//     there is no room for inlet and mist extractor at all and they say FAIL.
 // ════════════════════════════════════════════════════════════════════
 (function () {
     'use strict';
@@ -3211,6 +3217,11 @@
             C = Cn;
         }
         return { Vt: Math.sqrt(4 * G_FT * dp * (rhoL - rhoG) / (3 * rhoG * C)), Cd: C };
+    }
+    // The height left above the liquid of a vertical vessel at a level (fraction of the height), what is usually needed and the highest level that leaves it.
+    function headRoom(level, ID_in, Len_ft) {
+        var H = 12 * Len_ft, free = H * (1 - level), need = Math.max(ID_in, 36) + 40, least = Math.max(ID_in, 24);
+        return { level: level, liquid_in: H * level, free_in: free, need_in: need, least_in: least, ok: free >= need - 1e-6, fits: free >= least - 1e-6, maxLevel: 1 - need / H };
     }
     function _mu(sg, tF, z, p) {
         var f = G.WTS_gaspvt_viscosity;
@@ -3279,6 +3290,13 @@
             slug = Math.max(0, frH - fr) * Atot * L * Leff;
             slugMin = qlF > 0 ? slug / qlF : Infinity;
         }
+        // 6.6: the gas at the high-high level (horizontal: a smaller space above the liquid), and the height left above the liquid (vertical)
+        var hhGas = null, room = orient === 'V' ? headRoom(NLL, ID, L) : null, hhRoom = orient === 'V' && _fin(HH) && HH > NLL ? headRoom(Math.min(HH, 1), ID, L) : null;
+        if (orient === 'H' && _fin(HH) && HH > NLL) {
+            var gapHH = 1 - segFrac(HH), VHH = Qacf > 0 ? (gapHH > 1e-9 ? Qacf / (Atot * gapHH) : Infinity) : 0, lo = 0, hi = 1, mid;
+            for (var kk = 0; kk < 60; kk++) { mid = (lo + hi) / 2; if (Qacf <= Vallow * Atot * (1 - segFrac(mid))) lo = mid; else hi = mid; }
+            hhGas = { level: HH, V_gas: VHH, ok: VHH <= Vallow, maxLevel: lo, Qg_MMscfd: Qacf > 0 ? Qg * Vallow * Atot * Math.max(gapHH, 0) / Qacf : Infinity };
+        }
         // Governing constraint (largest demand / capacity ratio of the verdict checks)
         var cands = [{ key: 'gas', ratio: Vallow > 0 ? Vgas / Vallow : Infinity, text: 'gas velocity / allowable' },
             { key: 'oil', ratio: retO > 0 ? tgt.oil / retO : Infinity, text: (service >= 3 ? 'oil' : 'liquid') + ' retention target / time' }];
@@ -3307,12 +3325,12 @@
             V_allow: Vallow, V_gas: Vgas, gasOK: gasOK, A_tot: Atot, A_gas: Agas, A_liq: Aliq, A_liq_frac: fr, Qg_acf: Qacf,
             Leff_factor: Leff, severity: lv, V_liq_ft3: Vliq, V_liq_bbl: Vbbl, retOil_min: retO, retWat_min: retW, retTargets: tgt,
             oilRetOK: oilOK, watRetOK: watOK, slug_ft3: slug, slug_min: slugMin, governing: gov, lengthCorr: lc, settling: st,
-            slenderness: LD, slendernessRange: ldR, warnings: w
+            slenderness: LD, slendernessRange: ldR, warnings: w, hhGas: hhGas, room: room, hhRoom: hhRoom
         };
     }
 
     G.WTS_separator = { version: 1, K_BASE: KBASE, MIST_CREDIT: MIST, OBSTRUCTION: OBST, LEFF: DR, RET_TARGETS: RET,
-        capacity: capacity, settlingVelocity: settlingVelocity, segFrac: segFrac };
+        capacity: capacity, settlingVelocity: settlingVelocity, segFrac: segFrac, headRoom: headRoom };
 })();
 
 // ─── END 40-calc-separator ─────────────────────────────────────────────
@@ -13958,7 +13976,7 @@ problems: ['The page scrolls and the picture does not zoom~Press once in the pic
 shots: [{ id: 'view', view: 'both', alt: 'Flare Simulation: inputs, the 3D picture and the table of distances', caption: 'The page as it opens', callouts: [{ sel: '#fl_flow', n: 1 }, { sel: '#fl_stage', n: 2 }] },
 { id: 'res', view: 'desktop', alt: 'Distances of the radiation levels', caption: 'Radiation distances', target: '#fl_rad_s' }] },
 
-prv: { route: 'prv', reviewed: V, reviewedSrc: '7475d9a0', units: 'dual', keywords: ['PSV', 'relief', 'orifice', 'chatter', 'back pressure', 'fire case', 'bellows', 'inlet loss'],
+prv: { route: 'prv', reviewed: V, reviewedSrc: 'da071e86', units: 'dual', keywords: ['PSV', 'relief', 'orifice', 'chatter', 'back pressure', 'fire case', 'bellows', 'inlet loss'],
 purpose: 'Orifice of a relief valve for gas, steam or liquid, and the pressure loss of the pipe in front of it.',
 refs: [{ std: 'API 520 Part I', note: 'sizing' }, { std: 'API 526', note: 'orifice letters' }], related: ['sephand', 'flare', 'vessel', 'liquidline'],
 topics: [
@@ -16045,7 +16063,8 @@ topics: [{ id: 'sep', title: 'Retention time', alias: ['page'],
 quick: ['Type the **Separator capacity**: the whole inside volume of the vessel.', 'Type the **Fluid level** and choose under **The level is a** what your gauge reads.', 'Type the **Flow rate**: oil and water together.', 'Compare the **Retention Time** with the **Guidelines** beside it. It follows every entry.'],
 inputs: ['Separator capacity~sp_cap~v~17.4~Inside volume of the empty vessel, from its data plate or drawing. Not the working volume.', 'Fluid level~sp_lvl~~50 %~As the gauge or the level controller reads it.',
 'The level is a~sp_basis~~% of the volume~A gauge on a horizontal vessel reads height: choose the height. 25 % of the height holds only 19.6 % of the volume. The time falls from 0.95 to 0.74 min.', 'Flow rate~sp_q~Q~6600~All liquid through the vessel at the highest rate you expect. Twice the rate halves the time.'],
-outputs: ['Fluid Volume in Sep.~The liquid that is held at this level.', 'Retention Time~In minutes and seconds, and in minutes.', 'Status~ADEQUATE from 3 minutes, LOW from 1 to 3, CRITICALLY LOW below 1.'],
+outputs: ['Fluid Volume in Sep.~The liquid that is held at this level.', 'Retention Time~In minutes and seconds, and in minutes.', 'Status~ADEQUATE from 3 minutes, LOW from 1 to 3, CRITICALLY LOW below 1. NO ROOM FOR GAS from a level of 95 % on.'],
+verdicts: ['✗~gas and liquid cannot part~The vessel is full. The time is right, but gas leaves with the liquid. Lower the level.'],
 method: ['Liquid held ÷ liquid rate. For a height the share of the volume is that of a horizontal cylinder with flat ends.'],
 limits: ['The status knows only the 3 minute rule. Water in the oil needs 3 to 5 minutes, three phases 5 to 10, foaming oil 10 to 20: see the Guidelines.', 'A vessel with a weir or an oil bucket holds less oil than its level says.', 'No foam and no internals are taken off. [[seprate]] and [[sephand]] do that.'],
 example: { title: 'The values the page opens with', set: { sp_cap: 17.4, sp_lvl: 50, sp_basis: 'vol', sp_q: 6600 }, setup: ['{{17.4|volume}} at 50 %, {{6600|liquidRate}}.'], result: ['{{8.7|volume|1}} held, 1.9 minutes: LOW — May be insufficient.', 'At half the rate it is 3.8 minutes: ADEQUATE.'],
@@ -16383,7 +16402,7 @@ var SR = { sr_orient: 'H', sr_id: 36, sr_len: 10, sr_nll: 50, sr_mist: 'no', sr_
 var IH = { ih_q: 5000, ih_wc: 30, ih_api: 30, ih_ti: 20, ih_to: 65, ih_qg: 0, ih_gsg: 0.65, ih_p: 1000, ih_pdn: '', ih_eff: 80, ih_burn: '1' };
 return { guides: {
 
-sephand: { route: 'sephand', reviewed: V, reviewedSrc: '52ccb2e1', units: 'dual', keywords: ['outlet velocity', 'Cv', 'slug', 'PCV', 'LCV', 'retention', 'gas capacity', 'erosional'],
+sephand: { route: 'sephand', reviewed: V, reviewedSrc: 'e226c4fb', units: 'dual', keywords: ['outlet velocity', 'Cv', 'slug', 'PCV', 'LCV', 'retention', 'gas capacity', 'erosional'],
 purpose: 'Checks a separator with its valves, lines and meters for your rates: gas capacity, retention, slug volume, velocities and valve Cv.',
 boldExempt: ['Enter', 'Esc'], refs: [J12, { std: 'API RP 14E', note: 'erosional velocity' }], related: ['seprate', 'sep', 'pipesz', 'turbmeter'],
 topics: [
@@ -16396,8 +16415,8 @@ inputs: ['Service~sh_service~~3-Phase~What leaves the vessel. 3-Phase: oil and w
 'Length, seam to seam~sh_len~l~12.5~Between the weld seams, without the heads. Retention grows in step with it.',
 'Internals~sh_internals~~Weir~For the record and the report. No result follows it.',
 'Mist eliminator~sh_mist~~Yes~A clean mesh pad lets the gas go 1.5 times as fast. Take No when the pad is missing, torn or plugged.',
-'Normal level~sh_nll~~50 %~Share of the inside height that the level controller holds. More level gives more retention and less room for gas and slugs.',
-'High-high~sh_hhll~~80 %~Height of the high-high level shut-down. It moves the slug volume only.',
+'Normal level~sh_nll~~50 %~Share of the inside height that the level controller holds. More level gives more retention and less room for gas and slugs. A vertical vessel needs height above it.',
+'High-high~sh_hhll~~80 %~Height of the high-high level shut-down. It sets the slug volume. The gas is also checked at this level: it has less room there.',
 'Oil section~sh_oilfrac~~60 %~Share of the length in front of the weir. More of it helps the oil and takes time from the water. Pale with 2-Phase.',
 'Liquid rate is~sh_qbasis~~Oil only~Oil only: the page adds the water from the BS&W. Total liquid: your rate holds both. The wrong choice at 20 % water is an error of 25 %.',
 'Gas SG~sh_gsg~s~0.75~Air = 1, from the gas analysis or a gravitometer. A heavier gas has to go slower.',
@@ -16405,11 +16424,11 @@ inputs: ['Service~sh_service~~3-Phase~What leaves the vessel. 3-Phase: oil and w
 'Foaming~sh_foam~~Low~Shake a sample: does the foam stay? Medium asks for 5 min and High for 10 min of oil retention. The gas also has to go slower.',
 'Emulsion~sh_emul~~Low~Does the water part from the oil in the sample bottle? The worse of foaming and emulsion sets the retention targets.',
 'Z-factor~sh_zmode~~Auto~Auto works Z out from gravity, pressure and temperature. Leave it so for normal gas.',
-'Z~sh_zman~~0.90~Counts only with Manual override. Take it from a laboratory report at separator conditions.'],
+'Z~sh_zman~~0.90~Counts only with Manual override, and for the vessel only. Take it from a laboratory report at separator conditions. Behind the PCV the page works out its own Z.'],
 outputs: ['Verdict~FAIL with any ✗, vessel and outlets together. PASS with a number of ⚠ means: read them first.', 'Gas velocity~Actual, then allowed. Above the limit the gas carries liquid to the meter and the flare.', 'Oil retention~Time the oil has, then its target: 3, 5 or 10 min.', 'Water retention~The same for the water: 5, 10 or 20 min. “no flow”: there is no water.',
 'Slug volume~Room between the normal and the high-high level. **Time at current liquid rate** says how fast it fills with shut outlets.', 'Governing constraint~The check with the least reserve. Above 1 it fails.', 'Effective length factor~Share of the liquid volume that counts after internals, foam and emulsion.', 'Two provisional checks~A velocity for the length of the vessel and the settling of droplets. They never change the verdict.'],
-verdicts: ['✗~exceeds Souders-Brown~The gas takes liquid along. Lower the gas rate, fit a mesh pad or take a wider vessel.', '✗~retention~The liquid leaves too early. More level, a longer vessel or less rate. Too long for one vessel? Put a second one in line.', '⚠~4-phase service~Sand or a fourth phase is not judged here. Ask the supplier for the split.', '⚠~slug capacity is zero~Raise **High-high** above **Normal level**.'],
-method: ['Allowed gas velocity = K × √((liquid − gas density) ÷ gas density), after Souders and Brown. The table with K stands on **± 20 %**.', 'Retention = liquid at the normal level ÷ liquid rate. 15 % go off for internals, then 15, 25 or 35 % for foam or emulsion.', 'Gauge pressures follow the [[start#units|site atmospheric pressure]].'],
+verdicts: ['✗~exceeds Souders-Brown~The gas takes liquid along. Lower the gas rate, fit a mesh pad or take a wider vessel.', '✗~retention~The liquid leaves too early. More level, a longer vessel or less rate. Too long for one vessel? Put a second one in line.', '⚠~4-phase service~Sand or a fourth phase is not judged here. Ask the supplier for the split.', '⚠~slug capacity is zero~Raise **High-high** above **Normal level**.', '⚠~At the high-high level~When a slug fills the vessel, the gas has too little room and takes liquid along. Set **High-high** or the gas rate as the line says.', '⚠~above it~A vertical vessel needs height for inlet, gas and mist pad. Lower the level the line names, or take a longer vessel.', '✗~are left above the liquid~There is no room for inlet and mist pad at all. Lower **Normal level** or take a longer vessel.'],
+method: ['Allowed gas velocity = K × √((liquid − gas density) ÷ gas density), after Souders and Brown. The table with K stands on **± 20 %**.', 'Retention = liquid at the normal level ÷ liquid rate. 15 % go off for internals, then 15, 25 or 35 % for foam or emulsion.', 'Height above the liquid of a vertical vessel: {{40|lengthSmall}} plus the diameter, or plus {{36|lengthSmall}} when it is smaller. That is usual practice, no standard.', 'Gauge pressures follow the [[start#units|site atmospheric pressure]].'],
 limits: ['A screening. The supplier confirms the vessel, above all with foam, sand or slugs.', 'Levels count for cylinders with flat ends.'],
 example: { title: 'The vessel the page opens with, and its cure', set: SH, setup: ['The opening values: {{42|lengthSmall}} by {{12.5|length}}, {{3000|liquidRate}} oil with 20 % water.'],
 result: ['FAIL, 3 ✗. Oil retention 2.22 of 3 min, water 5.94 of 5 min, gas {{0.34|velocity|2}} of {{2.3|velocity|1}}.', 'With **Length, seam to seam** {{17|length}} the oil has 3.03 min. The two ✗ left are on **Outlets and valves**.'], check: flow('vessel') },
@@ -16422,7 +16441,7 @@ inputs: ['Lines~sh_gqty~~1~Gas outlet: equal lines side by side. Two lines share
 'LCV ΔP design~sh_dplcv~P~25~Pressure drop you give the liquid valves. {{50|pressure}} in place of {{25|pressure}} needs 29 % less Cv.', 'Target valve travel~sh_travel~~50 %~Opening at which the valve should work. 50 % leaves room both ways.',
 'Gas line/PCV limit~sh_vlimg~~{{65.6|velocity|1}}~Your limit against noise and vibration. A company standard goes first.', 'Liquid line/LCV limit~sh_vliml~~{{9.84|velocity|1}}~Usual is {{3.3|velocity|1}} to {{16.4|velocity|1}}. Lower it for sand.', 'Turbine bore warn~sh_vlimt~~{{19.7|velocity|1}}~Above it a turbine is no longer linear. The data sheet of the meter goes first.', 'Orifice fitting limit~sh_vlimd~~{{65.6|velocity|1}}~For the gas at separator pressure.'],
 outputs: ['Velocity~Speed in the bore, with your limit beside it.', 'API RP 14E~Erosional velocity for clean service all day long. A dash: not used for turbine meters.', 'Required Cv~Take a valve whose published Cv is at least this. The figure in brackets is the Cv at work.', 'choked~Beside the drop of the PCV: less pressure behind the valve brings no more gas through it.'],
-verdicts: ['✗~over your limit~Fit the size named under the line, or a second line beside it.', '⚠~over API RP 14E~Your limit allows it, the standard does not. Take the next size for more than a few days.'],
+verdicts: ['✗~over your limit~Fit the size named under the line, or a second line beside it.', '⚠~over API RP 14E~Your limit allows it, the standard does not. Take the next size for more than a few days.', '⚠~The separator holds only~The valve cannot lose more pressure than the vessel has. Type a smaller **LCV ΔP design**: the Cv then grows.', '⚠~The page has no Z for this gas~Your own Z then holds behind the PCV too, and the speeds there come out too low. Leave the margin the line names.'],
 method: ['The gas valve and the gas line are judged at the pressure behind the PCV, where the gas is fastest. The orifice fitting is judged at separator pressure.', 'Erosional velocity = 100 ÷ √density, in field units. Cv after the usual valve equations, divided by the travel.'],
 limits: ['No sand. For sand see the erosional velocity on [[pipesz]].', 'The Cv is that of a linear trim. The valve maker confirms the size.', 'Speeds only: for the pressure drop to the flare use [[flowline]].'],
 example: { title: 'A larger gas valve and line', set: set(SH, { sh_gpcv: 5, sh_gline: 5 }), setup: ['The opening values, then **PCV** and **Line** of the gas {{5|lengthSmall}}.'],
@@ -16430,7 +16449,7 @@ result: ['With {{2|lengthSmall}} the valve runs at {{361.6|velocity|0}}, the lim
 problems: ['There is no valve that large on the job~Choose 2 under **Lines** with {{4|lengthSmall}} each: {{45.2|velocity|1}}. Or hold more pressure behind it: {{200|pressureG}} nearly halves the speed.', 'The oil valve turned red after a choke change~More liquid came. Type the new rate on top; {{4000|liquidRate}} already breaks the {{2|lengthSmall}} valve and the {{1.5|lengthSmall}} meter.', 'A field is pale~The open case does not use it. Its tooltip says why.'] },
 { id: 'sens', title: 'Rates 20 % up and down',
 quick: ['Open **± 20 %**.', 'Look at **Both +20%**: a well often gives more than the plan.', 'FAIL there? Go back to **Vessel** and add length, level or width until it passes.', 'Then type the higher rate on top and read **Outlets and valves** again.'],
-inputs: [], outputs: ['Case~Your rates, and five cases with 20 % more or less gas and liquid.', 'Vessel~PASS when gas velocity and both retention times are good. The outlets are not in this table.', 'Souders-Brown K~The speed factor by foaming and orientation, without mesh pad.', 'Retention target~Minutes for oil and water by foaming and emulsion.'],
+inputs: [], outputs: ['Case~Your rates, and five cases with 20 % more or less gas and liquid.', 'Vessel~PASS when gas velocity and both retention times are good. The outlets are not in this table. PASS ⚠: the gas is too fast once the liquid stands at the high-high level.', 'Souders-Brown K~The speed factor by foaming and orientation, without mesh pad.', 'Retention target~Minutes for oil and water by foaming and emulsion.'],
 verdicts: [], method: ['The same calculation runs six times. Only the rates change.'], limits: ['Temperature, pressure and water cut stay as typed. Try those by hand.'],
 example: { title: 'A vessel with too little margin', set: set(SH, { sh_len: 17 }), setup: ['The opening values, but **Length, seam to seam** {{17|length}}.'], result: ['As entered the oil has 3.03 min: PASS.', 'With 20 % more liquid it has 2.52 min: FAIL. From {{20.5|length}} on all six cases pass.'], check: flow('sens') },
 problems: ['Do I need 20 %?~On a new well more. Type the highest rate you expect on top and look again.'] },
@@ -16445,39 +16464,39 @@ problems: ['The page asks for a lower pressure behind the PCV~**After PCV** is n
 shots: [{ id: 'view', view: 'both', alt: 'Separator Handling: rates on top, six tiles, the vessel at the left, results at the right', caption: 'The page as it opens', callouts: [{ sel: '#sh_qg', n: 1 }, { sel: '#sh_id', n: 2 }] },
 { id: 'res', view: 'desktop', target: '#sh_out_s', setup: [{ click: '#wts_t_sephand_outlets' }], alt: 'Outlet velocities with two red lines and the size that cures each', caption: 'Outlets and valves' }] },
 
-seprate: { route: 'seprate', reviewed: V, reviewedSrc: 'ffaedae1', units: 'dual', keywords: ['Souders-Brown', 'gas capacity', 'retention', 'rating', 'mesh pad'],
+seprate: { route: 'seprate', reviewed: V, reviewedSrc: '851449ad', units: 'dual', keywords: ['Souders-Brown', 'gas capacity', 'retention', 'rating', 'mesh pad'],
 purpose: 'PASS or FAIL for a separator at your rates: is the gas slow enough, and does the liquid stay long enough?',
 refs: [J12], related: ['sephand', 'sep', 'gaspvt'],
 topics: [{ id: 'seprate', title: 'Rate a separator', alias: ['page'],
 quick: ['Type **Separator ID**, **Length, seam to seam** and the **Normal level** of the vessel.', 'Type **Operating pressure**, **Temperature**, **Gas Rate**, **Oil Rate** and [[glossary#bsw|BS&W]], or press **Take from ▾**.', 'Choose the **Foaming**. In doubt take Medium.', 'Read the lines over the results: ✗ says what is short and what helps.', 'Passed? Then check its valves and lines on [[sephand]].'],
 inputs: ['Orientation~sr_orient~~Horizontal~In a vertical vessel the gas has the full bore, but it has to go slower.',
 'Separator ID~sr_id~L~36~Inside diameter from the data plate. {{42|lengthSmall}} in place of {{36|lengthSmall}} gives 36 % more retention.', 'Length, seam to seam~sr_len~l~10~Between the weld seams, without the heads. {{15|length}} makes the example pass.',
-'Normal level~sr_nll~~50 %~Share of the inside height. More level gives the liquid more time and the gas less room.', 'Mist eliminator~sr_mist~~No~A clean mesh pad allows 1.5 times the speed: {{2.26|velocity|2}} in place of {{1.51|velocity|2}}.',
+'Normal level~sr_nll~~50 %~Share of the inside height. More level gives the liquid more time and the gas less room. A vertical vessel needs height above it.', 'Mist eliminator~sr_mist~~No~A clean mesh pad allows 1.5 times the speed: {{2.26|velocity|2}} in place of {{1.51|velocity|2}}.',
 'Operating pressure~sr_p~p~500~Gauge pressure of the vessel. Low pressure makes the gas fast: {{100|pressureG}} gives {{2.22|velocity|2}} in place of {{0.46|velocity|2}}.', 'Temperature~sr_t~t~100~In the vessel, not at the wellhead.',
 'Gas Rate~sr_qg~~{{5|gasRate}}~The highest you expect. The vessel of the example takes {{15|gasRate}}; at {{17|gasRate}} it fails.', 'Oil Rate~sr_qo~Q~3000~Oil alone. The page adds the water from the BS&W.', 'BS&W~sr_bsw~~5 %~Water and sediment in all liquid, from the shake-out. 30 % in place of 5 % cuts the time from 2.07 to 1.52 min.',
 'Gas SG~sr_gsg~s~0.75~Air = 1, from the analysis. A heavier gas has to go slower.', 'Oil API gravity~sr_api~a~35~Of the stock-tank oil.', 'Foaming~sr_foam~~Low~Shake a sample. Medium asks for 5 min, High for 10 min, and both lower the allowed gas speed.',
 'Z-factor~sr_z~~~Leave it empty: the page works Z out. A typed Z stays in use for every later case, and the closed line turns yellow.'],
 outputs: ['Actual Gas Velocity~Has to stay below **Allowable Gas Velocity**.', 'Retention Time~Liquid held at the normal level over the liquid rate, with its target.', 'Governing constraint~The check with the least reserve. Above 1 the vessel fails.', 'Two provisional checks~Speed for the length of the vessel, and droplets. They never change PASS or FAIL.'],
 verdicts: ['✓~Retention~The liquid has enough time.', '✗~Retention~Take a longer or wider vessel, more level or less liquid.', '✓~Gas velocity~The gas is slow enough.', '✗~Gas velocity~Raise the pressure, fit a mesh pad, or lower the gas rate.', '✓~No liquid flow~Nothing has to be retained: only the gas is judged.',
-'⚠~Slenderness~The vessel is unusually long or short. Check that you typed inches and feet in the right fields.', '⚠~Z:~The gas is outside the range of the Z method. Type a laboratory value under **Z-factor**.'],
-method: ['Allowed speed = K × √((liquid − gas density) ÷ gas density), after Souders and Brown. K stands in the table beside the result.', 'Retention counts 85 % of the volume for internals, less 15, 25 or 35 % for foam.', 'The same calculation runs on [[sephand]].'],
+'⚠~Slenderness~The vessel is unusually long or short. Check that you typed inches and feet in the right fields.', '⚠~Z:~The gas is outside the range of the Z method. Type a laboratory value under **Z-factor**.', '⚠~above it~A vertical vessel needs height for inlet, gas and mist pad. Lower the level as the line says, or take a longer vessel.', '✗~are left above the liquid~There is no room for inlet and mist pad at all. Lower **Normal level** or take a longer vessel.'],
+method: ['Allowed speed = K × √((liquid − gas density) ÷ gas density), after Souders and Brown. K stands in the table beside the result.', 'Retention counts 85 % of the volume for internals, less 15, 25 or 35 % for foam.', 'Height above the liquid of a vertical vessel: {{40|lengthSmall}} plus the diameter, or plus {{36|lengthSmall}} when it is smaller. That is usual practice, no standard.', 'The same calculation runs on [[sephand]].'],
 limits: ['Oil and water have one common time. For a water outlet use [[sephand]].', 'At a high site set the [[start#units|site atmospheric pressure]]: at low pressure it counts.', 'A screening. The supplier confirms the vessel.'],
 example: { title: 'Too short, then long enough', set: set(SR, { sr_len: 15 }), setup: ['The opening values: {{36|lengthSmall}} by {{10|length}}, {{500|pressureG}}, {{3000|liquidRate}}, {{5|gasRate}}. Then **Length, seam to seam** {{15|length}}.'],
 result: ['At {{10|length}} the liquid has 2.07 of 3 min: FAIL. The gas runs at {{0.46|velocity|2}}, allowed is {{1.51|velocity|2}}.', 'At {{15|length}} it has 3.11 min: PASS.'], check: flow('page') },
 problems: ['No longer vessel on the job~Cut the oil rate: {{2000|liquidRate}} gives 3.11 min. Or put two vessels side by side; each takes half.', 'It passes here and fails on Separator Handling~That page gives oil and water their own section and also judges the outlets. Go by the stricter one.', 'Verdict PASS with a thin margin~Type 20 % more rate. A new well seldom keeps to the plan.'] }],
 shots: [{ id: 'view', view: 'both', alt: 'Separator Rating: the reason of the FAIL over the results', caption: 'The page as it opens', callouts: [{ sel: '#sr_id', n: 1 }, { sel: '#sr_p', n: 2 }] }] },
 
-heater: { route: 'heater', reviewed: V, reviewedSrc: '71cf83f9', units: 'dual', keywords: ['line heater', 'water bath', 'diesel', 'fired duty', 'hydrate', 'burner'],
+heater: { route: 'heater', reviewed: V, reviewedSrc: 'd2ba1bb2', units: 'dual', keywords: ['line heater', 'water bath', 'diesel', 'fired duty', 'hydrate', 'burner'],
 purpose: 'Heat, fired duty and diesel of a water bath heater, and the outlet temperature that keeps a choke behind it free of hydrates.',
 refs: [{ std: 'API Spec 12K', note: 'indirect heaters' }], related: ['hydrate', 'lineheat', 'cheminj', 'wts'],
 topics: [{ id: 'heater', title: 'Size the heater', alias: ['page'],
 quick: ['Type **Liquid rate, oil + water** and the **Water cut** of the highest rate you expect.', 'Type **Inlet temperature** and **Outlet temperature**: what arrives and what you want.', 'Gas through the coil? Type **Gas Rate** and **Coil pressure** too.', 'A choke behind the heater? Type the **Pressure after the choke**: the page then says how hot the gas has to be.', 'Compare **Fired Duty** with the plate of the heater, and **Diesel Consumption** with your tank.'],
 inputs: ['Liquid rate, oil + water~ih_q~Q~5000~All liquid. The water cut is a share of this rate, it is not added to it.', 'Water cut~ih_wc~~30 %~Water takes twice the heat of oil: 60 % in place of 30 % needs 29 % more duty.', 'API Gravity~ih_api~a~30~Of the oil. It moves the result little.',
-'Inlet temperature~ih_ti~t~68~Of the stream at the heater. Behind a choke it is much colder than at the wellhead.', 'Outlet temperature~ih_to~t~149~What the separator or the line needs, not what the bath can give. {{122|temperature}} in place of {{149|temperature}} saves a third.',
+'Inlet temperature~ih_ti~t~68~Of the stream at the heater. Behind a choke it is much colder than at the wellhead.', 'Outlet temperature~ih_to~t~149~What the separator or the line needs. A water bath gives {{194|temperature}} at most. {{122|temperature}} in place of {{149|temperature}} saves a third.',
 'Gas Rate~ih_qg~~{{0|gasRate}}~Gas in the same coil. {{5|gasRate}} adds 15 % to the duty here. 0: liquid only.', 'Gas SG~ih_gsg~~0.65~Air = 1, 0.55 to 1.5. It counts only with gas or a choke.', 'Coil pressure~ih_p~p~1000~Pressure in the coil, before the choke.', 'Pressure after the choke~ih_pdn~p~~Behind the choke downstream of the heater. Leave it empty when there is none.',
 'Efficiency~ih_eff~~80 %~Heat into the stream over heat of the fuel, from the data sheet. An old heater with soot has less: 70 % burns 14 % more.', 'Burners~ih_burn~~Single~Dual adds the share of each burner.'],
 outputs: ['Process Heat Duty~What the stream takes up.', 'Fired Duty~What the burners have to give. This number belongs beside the plate of the heater.', 'Diesel Consumption~Per hour at this duty. Times 24 for a day.', 'Category~Size class by fired duty.', 'Hydrate temperature after the choke~With a margin of {{10|tempDelta}}.', 'Minimum outlet temperature~Below it the gas can form hydrates behind the choke.', 'Minimum outlet with the liquid~The same with the heat of the liquid. Provisional: the verdict does not use it.'],
-verdicts: ['✓~keeps the gas out of hydrates~The outlet is hot enough for the choke behind it.', '✗~below the J-T target~Raise **Outlet temperature** to the value in the line, or inject inhibitor ([[cheminj]]).'],
+verdicts: ['✓~keeps the gas out of hydrates~The outlet is hot enough for the choke behind it.', '✗~below the J-T target~Raise **Outlet temperature** to the value in the line, or inject inhibitor ([[cheminj]]). Above {{194|temperature}} no water bath gives it: take the drop in two chokes with heat between them.', '✗~A water bath boils~No water bath gets that hot. Lower **Outlet temperature**, or plan a steam, hot-oil or salt-bath heater.', '⚠~forms hydrates below~The gas is too cold for the pressure in the coil itself. Raise **Outlet temperature** above the value in the line. Dry gas or gas with inhibitor may run colder.'],
 method: ['Heat = mass × specific heat × warming, for oil and water. The gas goes by its real enthalpy at coil pressure.', 'Fired duty = process duty ÷ efficiency. Diesel at 138,000 Btu per US gallon.', 'Behind the choke the gas cools at constant enthalpy. Its hydrate temperature follows Towler and Mokhatab.'],
 limits: ['Steady flow. A cold bath needs hours before it gives this duty.', 'No heat for evaporating oil or water, no losses of the line.', 'No H2S or CO2 in the hydrate temperature: for sour gas use [[cheminj]].'],
 example: { title: 'A gas well with a choke behind the heater', set: set(IH, { ih_to: 30, ih_qg: 5, ih_pdn: 100 }), setup: ['The opening values with **Gas Rate** {{5|gasRate}}, **Outlet temperature** {{86|temperature}} and **Pressure after the choke** {{100|pressureG}}.'],
@@ -19124,7 +19143,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
     var MS = 0.3048;
     function vel(ms, dp) { return u(ms / MS, 'velocity', dp == null ? 1 : dp, 2); }
     function velN(ms) { var v = metric() ? ms : ms / MS; return num(v, metric() || v < 10 ? 2 : 1); }      // two decimals where a limit of 9.84 ft/s is judged
-    function inFt(text) { return metric() ? text : String(text).replace(/(\d[\d,.]*) m\/s/g, function (m, x) { var k = G._shKeep && G._shKeep.ms && G._shKeep.ms[x], v = k != null ? k : parseFloat(x.replace(/,/g, '')); return num(v / MS, 1) + ' ft/s'; }); }
+    function inFt(text) { return metric() ? text : String(text).replace(/(\d[\d,.]*) m\/s/g, function (m, x) { var k = G._shKeep && G._shKeep.ms && G._shKeep.ms[x], v = k != null ? k : parseFloat(x.replace(/,/g, '')); v /= MS; return num(v, v < 10 ? 2 : 1) + ' ft/s'; }); }
     function big(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
     function sephandAfter(F) {
         var K = G._shKeep, R = $('sh_res'); if (!R) return; var w = F.root; w.classList.toggle('is-2ph', !!($('sh_service') && $('sh_service').value === '2'));
@@ -19136,7 +19155,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
             var s = x.__src || (x.__src = x.innerHTML), t = x.__txt || (x.__txt = words(x)), i = -1; K.reasons.forEach(function (y, k) { if (i < 0 && k < K.nVessel && t.indexOf(y) >= 0) i = k; });
             x.innerHTML = inFt(s) + (i >= 0 && K.hints[i] ? '<div class="sh-cure">' + esc(big(K.hints[i].replace(/^[^:]*:\s*/, ''))) + '</div>' : '');
         });
-        if (F.say.outlets) F.say.outlets.hidden = true;      // the table says the same, line by line
+        if (F.say.outlets) { var said = [K.lcvOver, K.zSay].filter(Boolean); F.say.outlets.hidden = !said.length; each(F.say.outlets.querySelectorAll('.pgk-l'), function (x) { var y = said.some(function (s) { return words(x).indexOf(s) >= 0; }); x.hidden = !y; x.classList.toggle('sh-lcv', y); }); }      // the table says the same, line by line; only the drop of the liquid valves and a missing Z (6.6) are not in it
         var cap = box(R, 'Vessel Capacity'); cap.classList.add('pk-tall'); if (!metric()) {
             twin(rowOf(cap, 'Allowable gas velocity'), vel(K.r.v_allow_ms, 2)); twin(rowOf(cap, 'Actual gas velocity'), vel(K.r.v_gas_actual_ms, 2) + (K.r.gasOK ? ' ✓' : ' ✗'));
             var slug = box(R, 'Slug Capacity'); twin(rowOf(cap, 'Liquid holdup volume'), u(K.r.V_liq_m3 * 6.2898, 'volume', 1, 2)); twin(rowOf(slug, 'Slug volume'), u(K.r.slug_bbl, 'volume', 1, 2));
@@ -19150,22 +19169,22 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
             return '<tr class="' + (c.passUser ? warn ? 'is-warn' : '' : 'is-bad') + (h ? ' has-cr' : '') + '"><td>' + n + '</td><td>' + (c.qty > 1 ? c.qty + ' × ' : '') + _shIn(c.d_in) + '</td><td class="sh-v">' + velN(c.v_ms) + (c.passUser ? ' ✓' : ' ✗') + '</td><td>' + velN(c.vLim) + '</td><td class="sh-e">' + (c.vEros == null ? '–' : velN(c.vEros) + (c.passEros ? ' ✓' : ' ⚠')) + '</td></tr>' +
                 (h ? '<tr class="sh-cr"><td colspan="5">' + esc(big(inFt(h.replace(/^[^:]*:\s*/, '')))) + '</td></tr>' : '');
         }).join('');
-        var o = put(R, 'sh_out_s', 'Outlet velocities', '<table class="dtable sh-tb" data-no-stack><tr><th>Outlet</th><th>Size</th><th>Velocity (' + uv + ')</th><th>Your limit</th><th>API RP 14E</th></tr>' + rows + '</table>', box(R, 'Required Cv')); o.classList.add('pgk-wide'); o.style.setProperty('--pgk-o', 0); o.setAttribute('data-wts-pane', 'outlets');
+        var o = put(R, 'sh_out_s', 'Outlet velocities', '<table class="dtable sh-tb" data-no-stack><tr><th>Outlet</th><th>Size</th><th>Velocity (' + uv + ')</th><th>Your limit</th><th>API RP 14E</th></tr>' + rows + '</table>' + (K.inp.zMode === 'manual' ? '<div class="sh-note">Your Z counts in the vessel. ' + (K.r.Z_dsOwn ? 'Behind the PCV the page works with its own Z, ' : 'The page has no Z of its own for this gas: behind the PCV it takes yours too, ') + num(K.r.Z_ds, 3) + '.</div>' : ''), box(R, 'Required Cv')); o.classList.add('pgk-wide'); o.style.setProperty('--pgk-o', 0); o.setAttribute('data-wts-pane', 'outlets');
         var s3 = K.inp.service >= 3, mark = function (b) { return b ? ' ✓' : ' ✗'; }, ret = function (v, ok) { return (isFinite(v) ? _retMin(v, ok) : '–') + mark(ok); };
         var S = put(R, 'sh_sens_s', 'Rates 20 % up and down', '<table class="dtable sh-tb" data-no-stack><tr><th>Case</th><th>Gas velocity (' + uv + ')</th><th>Allowed</th><th>' + K.liq + ' retention (min)</th>' + (s3 ? '<th>Water retention (min)</th>' : '') + '<th>Vessel</th></tr>' + [{ lbl: 'As entered', r: K.r }].concat(K.sens).map(function (x) {
-            var y = x.r, ok = y.gasOK && y.oilRetOK && y.watRetOK; return '<tr class="' + (ok ? '' : 'is-bad') + '"><td>' + x.lbl + '</td><td class="' + (y.gasOK ? '' : 'sh-x') + '">' + velN(y.v_gas_actual_ms) + mark(y.gasOK) + '</td><td>' + velN(y.v_allow_ms) + '</td><td class="' + (y.oilRetOK ? '' : 'sh-x') + '">' + ret(y.retOil_min, y.oilRetOK) + '</td>' + (s3 ? '<td class="' + (y.watRetOK ? '' : 'sh-x') + '">' + ret(y.retWat_min, y.watRetOK) + '</td>' : '') + '<td class="sh-v">' + (ok ? 'PASS' : 'FAIL') + '</td></tr>'; }).join('') + '</table><div class="sh-note">Retention targets: ' + K.liq.toLowerCase() + ' ' + K.r.retTargets.oil + ' min' + (s3 ? ', water ' + K.r.retTargets.water + ' min' : '') + '. This table judges the vessel, not the outlets.</div>'); S.classList.add('pgk-wide'); S.setAttribute('data-wts-pane', 'sens');
+            var y = x.r, ok = y.gasOK && y.oilRetOK && y.watRetOK && !K.roomFail, hh = ok && y.eng.hhGas && !y.eng.hhGas.ok; return '<tr class="' + (ok ? '' : 'is-bad') + '"><td>' + x.lbl + '</td><td class="' + (y.gasOK ? '' : 'sh-x') + '">' + velN(y.v_gas_actual_ms) + mark(y.gasOK) + '</td><td>' + velN(y.v_allow_ms) + '</td><td class="' + (y.oilRetOK ? '' : 'sh-x') + '">' + ret(y.retOil_min, y.oilRetOK) + '</td>' + (s3 ? '<td class="' + (y.watRetOK ? '' : 'sh-x') + '">' + ret(y.retWat_min, y.watRetOK) + '</td>' : '') + '<td class="sh-v"' + (hh ? ' title="The gas is too fast once the liquid stands at the high-high level"' : '') + '>' + (ok ? hh ? 'PASS ⚠' : 'PASS' : 'FAIL') + '</td></tr>'; }).join('') + '</table><div class="sh-note">Retention targets: ' + K.liq.toLowerCase() + ' ' + K.r.retTargets.oil + ' min' + (s3 ? ', water ' + K.r.retTargets.water + ' min' : '') + '. This table judges the vessel at the normal level, not the outlets. ⚠: the gas is too fast at the high-high level.</div>'); S.classList.add('pgk-wide'); S.setAttribute('data-wts-pane', 'sens');
         if (F.panes) F.panes.refresh(); tidyAll();
     }
     function sephandAnswers() {
         var K = G._shKeep, R = $('sh_res'), dash = function (l) { return { label: l, value: '—' }; }; if (!K || !R || !R.querySelector('.rrow')) return ['Verdict', 'Gas velocity', 'Oil retention', 'Water retention', 'Slug volume', 'Outlets'].map(dash);
         var r = K.r, n = K.reasons.length, w = K.warnings.length, on = K.checks.filter(function (c) { return !c.skipped; }), bad = on.filter(function (c) { return !c.passUser; }).length, er = on.filter(function (c) { return c.passUser && c.vEros && !c.passEros; }).length;
         var t = function (v, ok, g) { return isFinite(v) ? _retMin(v, ok) + ' / ' + g + ' min' : 'no flow'; };
-        return [{ label: 'Verdict', value: n ? 'FAIL, ' + n + ' ✗' : w ? 'PASS, ' + w + ' ⚠' : 'PASS', title: n ? n + (n > 1 ? ' checks fail' : ' check fails') + (w ? ', ' + w + (w > 1 ? ' warnings' : ' warning') : '') : w ? 'All checks pass, ' + w + (w > 1 ? ' warnings' : ' warning') : 'All checks pass', st: n ? 'bad' : w ? 'warn' : 'ok', at: K.nVessel || K.warnings.length > K.nOut ? '.pgk-say:not(.wts-pane-off) .pgk-l' : n || w ? '#sh_out_s' : seen('sh_res', 'Vessel Capacity', 'Governing'), open: K.nVessel || (!n && w && !K.nOut) ? 'vessel' : n || w ? 'outlets' : 'vessel' },
-            { label: 'Gas velocity', value: velN(r.v_gas_actual_ms) + ' / ' + vel(r.v_allow_ms), st: r.gasOK ? 'ok' : 'bad', open: 'vessel', at: seen('sh_res', 'Vessel Capacity', 'Actual gas velocity'), title: 'Gas velocity in the vessel, of the allowed Souders-Brown velocity' },
+        return [{ label: 'Verdict', value: n ? 'FAIL, ' + n + ' ✗' : w ? 'PASS, ' + w + ' ⚠' : 'PASS', title: n ? n + (n > 1 ? ' checks fail' : ' check fails') + (w ? ', ' + w + (w > 1 ? ' warnings' : ' warning') : '') : w ? 'All checks pass, ' + w + (w > 1 ? ' warnings' : ' warning') : 'All checks pass', st: n ? 'bad' : w ? 'warn' : 'ok', at: K.nVessel || K.warnings.length > K.nOut ? '.pgk-say:not(.wts-pane-off) .pgk-l' : !n && (K.lcvOver || K.zSay) && !er ? '.sh-lcv' : n || w ? '#sh_out_s' : seen('sh_res', 'Vessel Capacity', 'Governing'), open: K.nVessel || (!n && w && !K.nOut) ? 'vessel' : n || w ? 'outlets' : 'vessel' },
+            { label: 'Gas velocity', value: velN(r.v_gas_actual_ms) + ' / ' + vel(r.v_allow_ms), st: r.gasOK ? K.hhOver ? 'warn' : 'ok' : 'bad', open: 'vessel', at: seen('sh_res', 'Vessel Capacity', 'Actual gas velocity'), title: 'Gas velocity in the vessel at the normal level, of the allowed Souders-Brown velocity' + (K.hhOver ? '; at the high-high level it is too fast' : '') },
             { label: K.liq + ' retention', value: t(r.retOil_min, r.oilRetOK, r.retTargets.oil), st: r.oilRetOK ? 'ok' : 'bad', open: 'vessel', at: seen('sh_res', 'Vessel Capacity', K.liq + ' retention') }]
             .concat(K.inp.service >= 3 ? [{ label: 'Water retention', value: t(r.retWat_min, r.watRetOK, r.retTargets.water), st: r.watRetOK ? 'ok' : 'bad', open: 'vessel', at: seen('sh_res', 'Vessel Capacity', 'Water retention') }] : [])
-            .concat([{ label: 'Slug volume', value: u(r.slug_bbl, 'volume', 1, 2).replace('bbls', 'bbl'), open: 'vessel', at: seen('sh_res', 'Slug Capacity', 'Slug volume'), title: 'Room from the normal to the high-high level' + (isFinite(r.slug_min) ? '; full after ' + num(r.slug_min, 1) + ' min at this liquid rate' : '') },
-                { label: 'Outlets', value: bad ? bad + ' of ' + on.length + ' too fast' : er ? er + ' over API RP 14E' : on.length + ' within limits', st: bad ? 'bad' : er ? 'warn' : 'ok', open: 'outlets', at: '#sh_out_s' }]);
+            .concat([{ label: 'Slug volume', value: u(r.slug_bbl, 'volume', 1, 2).replace('bbls', 'bbl'), st: K.roomFail ? 'bad' : K.hhOver || K.roomWarn ? 'warn' : null, open: 'vessel', at: seen('sh_res', 'Slug Capacity', 'Slug volume'), title: 'Room from the normal to the high-high level' + (isFinite(r.slug_min) ? '; full after ' + num(r.slug_min, 1) + ' min at this liquid rate' : '') },
+                { label: 'Outlets', value: bad ? bad + ' of ' + on.length + ' too fast' : er ? er + ' over API RP 14E' : K.lcvOver ? 'valve drop too high' : K.zSay ? 'speeds may be higher' : on.length + ' within limits', st: bad ? 'bad' : er || K.lcvOver || K.zSay ? 'warn' : 'ok', open: 'outlets', at: !bad && !er && (K.lcvOver || K.zSay) ? '.sh-lcv' : '#sh_out_s' }]);
     }
     P.sephand = function (body) {
         if (!kit()) return; css('wts_pk_process_css', CSS); var V = function (n) { return [n, 0, Infinity, '', { above: true }]; }, size = function (n) { return [n + ' size', 0, Infinity, 'in', { blank: true }]; };      // 0 or empty = not fitted
@@ -19350,10 +19369,10 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
             left: [{ head: 'Vessel', cols: 2, ids: ['sr_orient', 'sr_id', 'sr_len', 'sr_nll', 'sr_mist'] }, { head: 'Conditions and rates', cols: 2, ids: ['sr_p', 'sr_t', 'sr_qg', 'sr_qo', 'sr_bsw'] }, { head: 'Fluids', cols: 2, ids: ['sr_gsg', 'sr_api', 'sr_foam'] }, { fold: 'Z-factor', key: 'z', ids: ['sr_z'], mark: ['sr_z'] }],
             short: { sr_len: 'Length, seam to seam', sr_nll: 'Normal level', sr_mist: 'Mist eliminator', sr_foam: 'Foaming', sr_p: 'Operating pressure', sr_api: 'Oil API gravity' },
             rules: { sr_id: above('Separator ID'), sr_len: above('Seam-to-seam length'), sr_nll: ['Normal liquid level', 0, 100, '%', { above: true }], sr_p: ['Operating pressure', -_siteAtm(14.7), Infinity, 'psig', { above: true }], sr_t: ['Temperature', -459.67, Infinity, '', { above: true }], sr_qo: atLeast0('Oil rate'), sr_qg: atLeast0('Gas rate'), sr_api: above('API gravity'), sr_gsg: above('Gas SG'), sr_z: ['Z-factor', 0.2, 2, '', { blank: true }], sr_bsw: ['BS&W', 0, 100, '%'] },
-            checks: function () { var e = st('seprate'); if (!e) return []; var no = !isFinite(e.retOil_min), t = _retMin(e.retOil_min, e.oilRetOK);
-                return [{ st: e.oilRetOK ? 'ok' : 'bad', text: no ? 'No liquid flow: nothing to retain' : 'Retention ' + t + ' min' + (e.oilRetOK ? ', target ' + e.retTargets.oil + ' min' : ' of the ' + e.retTargets.oil + ' min needed: a longer or wider vessel, a higher level or less liquid') },
+            checks: function () { var e = st('seprate'); if (!e) return []; var no = !isFinite(e.retOil_min), t = _retMin(e.retOil_min, e.oilRetOK), up = !e.room || e.room.level * e.retTargets.oil / e.retOil_min * 100 <= _sepMaxLevel(e.room);      // 6.6: more level is advice only while a vertical vessel has the height for it
+                return [{ st: e.oilRetOK ? 'ok' : 'bad', text: no ? 'No liquid flow: nothing to retain' : 'Retention ' + t + ' min' + (e.oilRetOK ? ', target ' + e.retTargets.oil + ' min' : ' of the ' + e.retTargets.oil + ' min needed: a longer or wider vessel' + (up ? ', a higher level or less liquid' : ' or less liquid')) },
                     { st: e.gasOK ? 'ok' : 'bad', text: 'Gas velocity ' + u(e.V_gas, 'velocity', 2, 3) + (e.gasOK ? ', allowed ' : ' is over the allowed ') + u(e.V_allow, 'velocity', 2, 3) }].concat(e.warnings.map(function (w) { return { st: 'warn', text: w }; })); },
-            now: function () { var e = st('seprate'); return e ? ['Verdict', e.gasOK && e.oilRetOK ? 'PASS' : 'FAIL: ' + (!e.oilRetOK ? 'retention ' + _retMin(e.retOil_min, false) + ' of ' + e.retTargets.oil + ' min' : 'gas too fast')] : null; },
+            now: function () { var e = st('seprate'); return e ? ['Verdict', e.room && !e.room.fits ? 'FAIL: no room above the liquid' : e.gasOK && e.oilRetOK ? 'PASS' : 'FAIL: ' + (!e.oilRetOK ? 'retention ' + _retMin(e.retOil_min, false) + ' of ' + e.retTargets.oil + ' min' : 'gas too fast')] : null; },
             after: function (F) { var b = has(F), e = st('seprate'); if (!b || !e) return; foldRows(b, 'Two provisional checks', 'seprate_prov', [rowOf(b, 'Allowable, length'), rowOf(b, 'Droplet settling')], e.settling.ok ? 'droplets settle' : '⚠ carry-over likely'); },
             bar: { take: { oilgas: from(OG, { hint: 'rates, gravities, pressure', map: { sr_qo: 'oil', sr_qg: 'gas', sr_bsw: 'og_bsw', sr_p: 'og_sp', sr_t: 'og_gt', sr_api: 'og_api', sr_gsg: 'og_gg' } }),
                 sephand: { label: 'Separator Handling', hint: 'vessel, conditions, rates', why: 'Nothing entered there yet', get: function () { var f = kit().saved('sephand'); return f.sh_id == null ? null : f; }, map: { sr_orient: 'sh_orient', sr_id: 'sh_id', sr_len: 'sh_len', sr_nll: 'sh_nll', sr_mist: 'sh_mist', sr_p: 'sh_p', sr_t: function (g) { return g.sh_t === '' || g.sh_t == null ? null : +g.sh_t * 1.8 + 32; },
@@ -19392,9 +19411,9 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
             rules: { ih_q: atLeast0('Liquid rate'), ih_api: above('API gravity'), ih_wc: ['Water cut', 0, 100, '%'], ih_eff: ['Heater efficiency', 0, 100, '%', { above: true }], ih_qg: atLeast0('Gas rate'), ih_ti: ['Inlet temperature', -273.15, Infinity, '', { above: true }], ih_to: ['Outlet temperature', -273.15, Infinity, '', { above: true }], ih_gsg: ['Gas SG', 0.55, 1.5], ih_p: above('Coil pressure'), ih_pdn: ['Pressure after the choke', 0, Infinity, '', { blank: true }] },
             gate: [{ ids: ['ih_gsg', 'ih_p'], on: gasOn, why: 'Counts only with gas in the coil' }], now: function (F) { var v = F.val('Fired Duty'); return v ? ['Fired duty', v] : null; },
             after: function (F) {
-                tidyAll(); var b = has(F), S = G.WTS_state && G.WTS_state.heater, j = S && S.jt; if (!b) return; each(F.root.querySelectorAll('.pgk-l'), function (x) { var s = x.__src || (x.__src = x.innerHTML); x.innerHTML = metric() || !j || !j.ok ? s : s.replace(/raise it to [\d.,-]+ °C/, 'raise it to ' + degF(j.tOutMinF)); });
+                tidyAll(); var b = has(F), S = G.WTS_state && G.WTS_state.heater, j = S && S.jt; if (!b) return; var M = S && S.said || {}, upF = function (f) { return degF(Math.ceil(f - 1e-6)); }; each(F.root.querySelectorAll('.pgk-l'), function (x) { var s = x.__src || (x.__src = x.innerHTML); x.innerHTML = metric() ? s : s.replace(/[\d.,-]+ °C/g, function (m) { var y = M[m]; return !y ? m : y.up ? upF(y.F) : u(y.F, 'temperature', 1, 1); }); });
                 if (metric() || !j || !j.ok) return;
-                twin(rowOf(b, 'Hydrate temperature after'), num(j.tHydF, 0) + ' / ' + degF(j.targetF), 'Hydrate temperature after the choke / with ' + num(j.targetF - j.tHydF, 0) + ' °F margin'); twin(rowOf(b, 'Minimum outlet temperature'), degF(j.tOutMinF)); if (j.mix) twin(rowOf(b, 'Minimum outlet with'), degF(j.mix.tOutMinF));
+                twin(rowOf(b, 'Hydrate temperature after'), num(j.tHydF, 0) + ' / ' + degF(j.targetF), 'Hydrate temperature after the choke / with ' + num(j.targetF - j.tHydF, 0) + ' °F margin'); twin(rowOf(b, 'Minimum outlet temperature'), upF(j.tOutMinF)); if (j.mix) twin(rowOf(b, 'Minimum outlet with'), degF(j.mix.tOutMinF));
             }
         });
         if (!F) return; F.out.classList.add('pk-grid'); $('ih_pdn').placeholder = 'not used'; $('ih_pdn').title = 'Pressure after the choke downstream of the heater. Empty: no check against hydrates after that choke'; each($('ih_pdn').closest('.fg-item').querySelectorAll('span:not(.wts-u):not(.wts-u0)'), function (n) { n.classList.add('wts-vh'); });
