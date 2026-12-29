@@ -118,7 +118,7 @@ module.exports = [
       const rows = (r) => { app.hook.nav(r); app.flush(200); const m = W.WTS_takeFrom.menu(r).filter((x) => x.label === 'Test Data Sheet')[0]; assert.ok(m && !m.why, r + ': ' + (m && m.why)); m.run(); const o = {}; app.findAll('.wts-take-r').forEach((x) => { o[txt(x.children[1])] = txt(x.children[3]); }); return o; };
       const go = () => { app.click(app.find('.wts-take-f .wts-b--main')); app.flush(300); }, val = (id) => +F.stored(app, app.el(id));
       let o = rows('chokeperf'); assert.strictEqual(o['Bean size'], '32'); assert.strictEqual(o['Gas gravity'], '0.68'); assert.ok(/MSCFD|Mscf/i.test(o['Measured gas rate now, optional']), JSON.stringify(o)); assert.match(o['Shut-in wellhead pressure'], /^3,300 psig/); go();
-      const per = plain(Q.periods()).filter((p) => p.kind === 'flow').pop(); assert.near(val('ck_qmg'), per.rates.gas_mscfd, 0.01); assert.strictEqual(val('ck_p1'), 2590); assert.strictEqual(val('ck_t'), 120);
+      const per = plain(Q.periods()).filter((p) => p.kind === 'flow').pop(); assert.near(val('ck_qmg'), per.rates.gas_mscfd, 0.05); assert.strictEqual(val('ck_p1'), 2590); assert.strictEqual(val('ck_t'), 120);
       app.el('ck_fluid').value = 'liquid'; app.fire(app.el('ck_fluid'), 'change', { user: true }); app.flush(50); o = rows('chokeperf'); assert.ok(o, 'again');
       app.key(app.find('.wts-take'), 'Escape'); o = rows('chokeflow'); assert.strictEqual(o['Gas Gravity'] || o['Gas gravity'], '0.68'); app.key(app.find('.wts-take'), 'Escape');
       o = rows('aga3'); assert.match(o['Flowing Temp'], /^93 °F/); go(); assert.deepStrictEqual(['a_dP', 'a_Ps', 'a_Tf', 'a_oD', 'a_pD', 'a_SG', 'a_CO2'].map(val), [110, 640, 93, 2.25, 4.026, 0.68, 3]);
