@@ -26,9 +26,9 @@ const gascalc = page('gascalc', GC, [{}], /^g[vqgs]_/, (app) => {
 const FL = { fp_api: 42.8, fp_t: 76, fp_sg: 0.816, bp_api: 45, bp_gor: 300, bp_gg: 0.7, bp_st: 110, bp_sp: 500, bp_rt: 200, sf_sp: 710, sf_st: 121, sf_gg: 0.751, sf_api: 52 };
 const fluid = page('fluid', FL, [{}, { bp_rt: 440 }], /^(fp|bp|sf)_/, (app) => {
   const a = 'API @ 60', p = 'Bubble Point Pressure', s = 'Volume Shrinkage'; put(app, FL); is(app, 'fp_res', a, '41.4'); is(app, 'fp_res', 'Volume Correction Factor', '0.991815'); is(app, 'bp_res', p, '977.3 psia'); is(app, 'sf_res', 'Shrinkage Factor', '0.865'); is(app, 'sf_res', s, '13.5');
-  one(app, FL, { fp_t: 90 }, 'fp_res', a, '40.2'); pct(app, FL, { bp_api: 40 }, 'bp_res', p, 16); pct(app, FL, { bp_gor: 600 }, 'bp_res', p, 80); pct(app, FL, { bp_gg: 0.8 }, 'bp_res', p, -11); one(app, FL, { bp_sp: 100 }, 'bp_res', 'Corrected Gas Gravity', '0.7'); pct(app, FL, { bp_rt: 250 }, 'bp_res', p, 11); one(app, FL, { bp_gor: 450, bp_rt: 180 }, 'bp_res', p, '1,320.9 psia');
+  one(app, FL, { fp_t: 90 }, 'fp_res', a, '40.2'); pct(app, FL, { bp_api: 40 }, 'bp_res', p, 18); pct(app, FL, { bp_gor: 600 }, 'bp_res', p, 80); pct(app, FL, { bp_gg: 0.8 }, 'bp_res', p, -11); one(app, FL, { bp_sp: 100 }, 'bp_res', 'Corrected Gas Gravity', '0.7'); pct(app, FL, { bp_rt: 250 }, 'bp_res', p, 11); one(app, FL, { bp_gor: 450, bp_rt: 180 }, 'bp_res', p, '1,320.9 psia');
   one(app, FL, { sf_sp: 100 }, 'sf_res', s, '3.94'); one(app, FL, { sf_st: 80 }, 'sf_res', s, '12.8'); one(app, FL, { sf_gg: 0.65 }, 'sf_res', s, '11.4'); one(app, FL, { sf_api: 35 }, 'sf_res', s, '8.36'); put(app, { fp_sg: 0.85 }); val(app, 'fp_api2', '35.0'); put(app, { fp_api2: 40 }); val(app, 'fp_sg', '0.8251'); put(app, FL);
-}, { old: ['page', 'api', 'sg', 'bp', 'shrink'] });
+}, { old: ['page', 'api', 'sg', 'bp', 'shrink'], after: (app) => { folds(app); app.click('pgBody'); app.flush(30); } });      // the folds of the methods stand in the cards: a press beside them, so that ? opens the page and not the card
 
 const GP = { gp_sg: 0.7, gp_co2: 0, gp_h2s: 0, gp_n2: 0, gp_p: 3000, gp_t: 200, gp_psep: '', gp_tsep: '' };
 const gaspvt = page('gaspvt', GP, [{}, { gp_psep: 500, gp_tsep: 90 }, { gp_h2s: 10 }, { gp_p: 10500 }, { gp_t: 690 }, { gp_sg: 0.55 }, { gp_sg: 1.3, gp_co2: 60 }, { gp_t: -30, gp_p: 1200 }], /^gp_/, (app) => {

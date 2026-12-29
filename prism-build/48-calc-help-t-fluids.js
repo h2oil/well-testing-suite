@@ -49,7 +49,7 @@ problems: ['“Temperature must be between …” after Use calculated Z~**Avg T
 'The choke estimate is far from the meter~The flow is not critical, or the gas is heavy or hot. [[chokeflow]] counts gravity, temperature and the pressure behind the choke.'] }] },
 
 fluid: { route: 'fluid', reviewed: V, reviewedSrc: 'df51e9c2', units: 'dual', keywords: ['API gravity', 'hydrometer', 'bubble point', 'shrinkage', 'VCF', 'specific gravity', 'Standing'],
-purpose: 'Oil numbers for the field: hydrometer reading at standard temperature, bubble point and shrinkage of separator oil.', boldExempt: ['Undo', 'take out of the report'],
+purpose: 'Oil numbers for the field: hydrometer reading at standard temperature, bubble point from the [[glossary#gor|GOR]], shrinkage of separator oil.', boldExempt: ['Undo', 'take out of the report'],
 refs: [{ std: 'API MPMS Ch. 11.1 / ASTM D1250', note: 'API correction' }, { std: 'Standing (1947)', note: 'bubble point, Bo' }], related: ['oilgas', 'mcfshr', 'solgor', 'gaspvt'],
 shots: [shot('Fluid Properties: four small calculators beside each other', ['#fp_api', '#bp_gor'])],
 topics: [{ id: 'fluid', title: 'Oil properties', alias: ['page', 'api', 'sg', 'bp', 'shrink'],
@@ -58,7 +58,7 @@ quick: ['The page has four small calculators. Type into the one you need: its re
 inputs: ['Observed API~fp_api~a~42.8~The reading of the hydrometer. Take a sample without water, and wait until the gas bubbles are gone.',
 'Observed temp~fp_t~t~76~Of the oil in the cylinder when you read it, not of the line or the air. At {{90|temperature}} the same reading means 40.2 in place of 41.4 °API.',
 'Specific Gravity~fp_sg~s~0.816~Water = 1. An entry writes the API gravity under it.', 'API Gravity~fp_api2~a~42~An entry writes the specific gravity above it.',
-'Oil Gravity~bp_api~a~45~Of the stock-tank oil, corrected to standard temperature. 40 in place of 45 raises the bubble point by 16 %.',
+'Oil Gravity~bp_api~a~45~Of the stock-tank oil, corrected to standard temperature. 40 in place of 45 raises the bubble point by 18 %.',
 'GOR~bp_gor~g~300~All gas that leaves the oil, separator and tank together. It counts most: twice the GOR gives 1.8 times the bubble point.',
 'Gas gravity~bp_gg~s~0.7~Of the separator gas, air = 1. 0.8 in place of 0.7 lowers the bubble point by 11 %.', 'Separator Temp~bp_st~t~110~Where the gas sample was taken. With the pressure it corrects the gas gravity.',
 'Separator Pressure~bp_sp~p~500~Gauge, where the gas sample was taken. At {{100|pressureG}} the gravity needs no correction.',

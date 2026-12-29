@@ -36,7 +36,7 @@ const CAPS = {
   '48-calc-help-t-start.js': 15.8, '48-calc-help-t-metering.js': 29.8, '48-calc-help-t-process.js': 3.2, '48-calc-help-t-wells.js': 6.65, '48-calc-help-t-wts.js': 51.9, '48-calc-help-t-schematic.js': 57.7, '48-calc-help-t-prism.js': 151.3,
   '48-calc-help-t-gaslift.js': 13.5, '48-calc-help-t-gasdeliv.js': 7, '48-calc-help-t-oilipr.js': 5.95,
   '48-calc-help-t-buildup.js': 31,
-  '48-calc-help-t-fluids.js': 23.9, '48-calc-help-t-sizing.js': 20.3, '48-calc-help-t-electrical.js': 20.3,
+  '48-calc-help-t-fluids.js': 24.3, '48-calc-help-t-sizing.js': 22.6, '48-calc-help-t-electrical.js': 21.3,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
 // per-file cap rises by about 5 %; welltest (+4 kB) and simcourse (+1 kB) also carry the v3.3.1 DS-101 / T-202 content. The caps
@@ -228,7 +228,8 @@ const CAPS = {
 // 6.6, lane P2 (docs/UI-PLAN.md 6.3; the same rule): one topic for each of fifteen pages: Gas Calculations, Fluid Properties, Gas PVT, Scale (new file t-fluids), Vessel, Tank, Pump Sizing, ARC
 // Valve, Air Compressor (t-sizing), Generator, Cable, Voltage Drop, Electrical & Pumps, Unit Conversions, Analog Signal (t-electrical). Their old texts left utilities (18.8 -> 3.1), process
 // (18.55 -> 10) and t-process (5.35 -> 3.2). No new shot. SUM_CAP 781.1 -> 819 kB, GZIP_CAP 267.7 -> 280.9 kB. Together with the other lanes the lead adds the differences.
-const SUM_CAP = 819 * KB, GZIP_CAP = 280.9 * KB;
+// 6.6, repair of lane P2: a line of help for each new line of the engineering corrections (vapour pressure, return pressure, steels, cable current, set above the list …): 819 -> 822.6, packed 280.9 -> 282 (measured 822.0 and 281.7)
+const SUM_CAP = 822.6 * KB, GZIP_CAP = 282 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 6.4: modules whose topics belong to their tabs. tests/help-topics.test.js opens every tab of them and checks labels, fields, bold words, marks and examples; here they
 // are read as texts only (their page opens empty, without the fields).
