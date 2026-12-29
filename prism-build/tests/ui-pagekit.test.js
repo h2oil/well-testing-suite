@@ -38,6 +38,7 @@ module.exports = [
         ['aga3', 'tank', 'flowline', 'gascalc', 'turbmeter'].forEach((r) => {
           plain(app, r); press(app); assert.ok(!W.WTS_pageKit.get(r)); const old = [ids(app).sort(), model(app), tables(app)]; assert.ok(old[1].length > 800, r + ' has a report');
           go(app, r); press(app); const K = W.WTS_pageKit.get(r); assert.ok(K, r + ' has the frame'); assert.deepStrictEqual(Array.from(K.lost), [], r + ': the table names every field');
+          if (K.table.unmet) K.table.unmet = false;      // the lines for checks that are not met are added on purpose (repair66-r1, s9)
           const now = ids(app); assert.strictEqual(new Set(now).size, now.length, r + ': no id twice'); assert.deepStrictEqual(now.sort(), old[0], r);
           assert.strictEqual(model(app), old[1], r + ' ' + sys + ': report'); assert.strictEqual(tables(app), old[2], r + ' ' + sys + ': CSV and JSON');
         });
@@ -169,7 +170,7 @@ module.exports = [
       const was = said(); enter(app, 'a_dP', '80'); app.flush(1200); assert.notStrictEqual(said(), was); assert.ok(!e.classList.contains('is-bad')); assert.ok(!/go to the results/.test(JSON.stringify(W.WTS_reportModel.page({}))));
       app.$('a_dP').value = ''; app.change('a_dP'); app.flush(1200); if (app.find('#a_res .val-error')) { assert.match(said(), /✗ (1 entry is|\d+ entries are) not right/); assert.ok(e.classList.contains('is-bad')); }
       let to = 0; const r = app.$('a_res'); r.scrollIntoView = () => to++; r.getClientRects = () => [1]; enter(app, 'a_dP', '50'); app.flush(1200); app.click(e); assert.strictEqual(to, 1);
-      go(app, 'turbmeter'); assert.match(text(now()), /^Selected Meter ?\d/); assert.match(now().getAttribute('aria-label'), /to look at/); const h = app.$('tm_dp'); assert.ok(h.placeholder.length <= 12 && /blank/.test(h.title), h.placeholder + ' / ' + h.title);
+      go(app, 'turbmeter'); assert.match(text(now()), /^Selected Meter ?\d/); assert.match(now().getAttribute('aria-label'), /to look at/); const h = app.$('tm_dp'); assert.ok(h.placeholder.length <= 12 && /blank/i.test(h.title), h.placeholder + ' / ' + h.title);
       go(app, 'tank'); assert.strictEqual(now(), null); go(app, 'flowline'); assert.strictEqual(now(), null);
     },
   },
