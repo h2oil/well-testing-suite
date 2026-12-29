@@ -13,7 +13,7 @@ var AV = { av_qn: 5000, av_qmin: 500, av_pso: 500, av_pdn: 350, av_ret: 50 };
 var AC = { ac_q: 20, ac_p: 100, ac_duty: 'int', ac_app: 'ia', ac_of: 'no' };
 function shot(alt, l) { return { id: 'view', view: 'both', alt: alt, caption: 'The page as it opens', callouts: l.map(function (s, i) { return { sel: s, n: i + 1 }; }) }; }
 return { guides: {
-vessel: { route: 'vessel', reviewed: V, reviewedSrc: 'f71b13de', units: 'dual', keywords: ['wall thickness', 'shell', 'head', 'ASME', 'UG-27', 'corrosion allowance', 'joint efficiency'],
+vessel: { route: 'vessel', reviewed: V, reviewedSrc: 'a2050c9e', units: 'dual', keywords: ['wall thickness', 'shell', 'head', 'ASME', 'UG-27', 'corrosion allowance', 'joint efficiency'],
 purpose: 'Least wall thickness of a cylindrical shell and of a 2:1 elliptical head under internal pressure.',
 refs: [{ std: 'ASME BPVC Section VIII Division 1', note: 'UG-27, UG-32' }], related: ['pipelife', 'pipesz', 'prv', 'seprate'],
 shots: [shot('Vessel and Pipe: shell and head beside each other', ['#vs_p', '#vh_p'])],
@@ -51,7 +51,7 @@ limits: ['A tank that does not stand level reads wrong. Dip it at both ends and 
 example: { title: 'A rate from two dips', set: TK, calc: 'calcTankRate', setup: ['The rectangular tank of the page, {{24|lengthSmall}} deep, and {{30|lengthSmall}} deep one hour later.'], result: ['{{17.811|volume|2}} and {{22.263|volume|2}}: {{4.45|volume|2}} in one hour.', 'Rate {{106.8|liquidRate|1}}.'], check: FLOW },
 problems: ['The rate jumps from reading to reading~The time is too short. In the tank of the page {{0.25|lengthSmall}} of misreading in one hour is {{4.5|liquidRate|1}}; in half an hour it is twice that.', '“End time must be after start time”~The test went over midnight: add 24 to the end time.', 'Tank and meter do not agree~Look for a valve open to another tank, then for gas in the oil. [[proving]] gives the meter factor.'] }] },
 
-pumpsz: { route: 'pumpsz', reviewed: V, reviewedSrc: '9d6f4254', units: 'dual', keywords: ['transfer pump', 'NPSH', 'total dynamic head', 'pump power', 'friction', 'cavitation'],
+pumpsz: { route: 'pumpsz', reviewed: V, reviewedSrc: '0f05a140', units: 'dual', keywords: ['transfer pump', 'NPSH', 'total dynamic head', 'pump power', 'friction', 'cavitation'],
 purpose: 'A transfer pump for a liquid line: total head, power, suction head available and the kind of pump.',
 refs: [P610], related: ['arc', 'tank', 'pipesz', 'elec'],
 shots: [shot('Pump Sizing: liquid, suction, discharge and pipe at the left, results at the right', ['#ps_q', '#ps_ps'])],
@@ -71,7 +71,7 @@ limits: ['One pipe size for suction and discharge. Work out a larger suction lin
 example: { title: 'Out of an open tank', set: PS, setup: ['The pump of the page, but **Suction** pressure {{0|pressureG}} in place of {{50|pressureG}}.'], result: ['Head {{925.7|length|1}} in place of {{781.7|length|1}}.', 'Power 33.26 kW in place of 28.09 kW.', 'NPSHa falls from {{171.5|length|1}} to {{35.7|length|1}}.'], check: FLOW },
 problems: ['“… so no pump is needed”~The liquid flows by itself: suction pressure and height are enough. Check that the two pressures are not swapped.', 'The pump rattles on the job~NPSH is short. Shorten or widen the suction line, raise the tank level or lower the rate.', 'The rate goes down to little at times~The pump needs a bypass: see [[arc]].'] }] },
 
-arc: { route: 'arc', reviewed: V, reviewedSrc: '4007e6f8', units: 'dual', keywords: ['recirculation', 'minimum flow', 'bypass', 'pump protection'],
+arc: { route: 'arc', reviewed: V, reviewedSrc: '78f12f6c', units: 'dual', keywords: ['recirculation', 'minimum flow', 'bypass', 'pump protection'],
 purpose: 'A bypass valve that keeps a centrifugal pump above its minimum flow: size, pressure drop and how hard its duty is.', boldExempt: ['High', 'Medium', 'Normal'],
 refs: [P610], related: ['pumpsz', 'tank'],
 shots: [shot('ARC Valve Sizing: flow and pressures at the left, valve at the right', ['#av_qn', '#av_pso'])],
@@ -88,7 +88,7 @@ limits: ['Not the table of a maker: ask him with these numbers.', 'Liquid that b
 example: { title: 'The pump the page opens with', set: AV, setup: ['Minimum {{500|liquidRate}}, {{500|pressureG}} at shutoff, {{350|pressureG}} at normal flow, return {{50|pressureG}}.'], result: ['{{440|pressureG}} at minimum flow, so {{390|pressure}} over the bypass: High.', 'Valve size “1.5"” for the bypass. The normal flow runs at {{23|velocity|0}} in it: ask the maker, or take “3"”.'], check: FLOW },
 problems: ['“Shutoff discharge pressure must be ≥ …”~The two pressures of the pump are swapped.', '“Min process flow cannot exceed normal flow”~The two flows are swapped, or the pump is too large for this rate.', 'No curve at hand~Ask the maker with the number on the plate of the pump. The minimum flow cannot be guessed safely.'] }] },
 
-aircomp: { route: 'aircomp', reviewed: V, reviewedSrc: 'bbd63608', units: 'dual', keywords: ['instrument air', 'receiver', 'compressor', 'SCFM', 'utility air'],
+aircomp: { route: 'aircomp', reviewed: V, reviewedSrc: '3d705c62', units: 'dual', keywords: ['instrument air', 'receiver', 'compressor', 'SCFM', 'utility air'],
 purpose: 'Capacity, type and receiver of an air compressor for instruments and tools on a well test.',
 refs: [{ std: 'ISO 8573-1', note: 'air purity' }], related: ['esdhi', 'cheminj', 'gensz'],
 shots: [shot('Air Compressor: demand and duty at the left, compressor at the right', ['#ac_q', '#ac_duty'])],

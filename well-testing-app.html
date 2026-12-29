@@ -13908,7 +13908,7 @@ window.calcVDrop=function(){
     const limit=loadType==='motor'?5:3;
     // 6.6: the page judges the drop only. A current no cable of this size carries says so (1.5 / 1.2 times the PVC table of Cable Sizing for XLPE / PVC in free air, 0.77 for aluminium)
     const carries=CABLE_AMP_PVC.find(c=>c.mm2===mm2).amp*(ins==='xlpe'?1.5:1.2)*(con==='cu'?1:0.77);
-    const load=I>carries?`<div style="color:var(--yellow)">⚠ ${fmt(I,1)} A is more than a ${mm2} mm² multi-core ${con==='cu'?'copper':'aluminium'} cable carries even in free air (about ${fmt(carries,0)} A). It would overheat: pick the size on Cable Sizing.</div>`
+    const load=I>carries?`<div style="color:var(--yellow)">⚠ ${fmt(I,1)} A is more than a ${mm2} mm² multi-core ${con==='cu'?'copper':'aluminium'} cable carries even in free air (about ${fmt(carries,0)} A). It would overheat in steady use: pick the size on Cable Sizing.</div>`
         :`<div class="pk-say"><b>Note</b> Voltage drop only. Whether the cable carries ${fmt(I,1)} A is checked on Cable Sizing.</div>`;
     let status,color;
     if(dVpct<=limit){status='OK';color='var(--green)';}
@@ -139577,7 +139577,7 @@ var EL = { el_v: 440, el_kw: 100, el_pf: 0.875, mp_d: 6.25, mp_sl: 12, mp_eff: 9
 var AS = { as_type: 'mA', as_val: 9.6, as_lo: 0, as_hi: 5000 };
 function shot(alt, l) { return { id: 'view', view: 'both', alt: alt, caption: 'The page as it opens', callouts: l.map(function (s, i) { return { sel: s, n: i + 1 }; }) }; }
 return { guides: {
-gensz: { route: 'gensz', reviewed: V, reviewedSrc: '20630f4f', units: 'none', keywords: ['generator', 'kVA', 'motor starting', 'star-delta', 'soft starter', 'VFD'],
+gensz: { route: 'gensz', reviewed: V, reviewedSrc: 'c294b8ed', units: 'none', keywords: ['generator', 'kVA', 'motor starting', 'star-delta', 'soft starter', 'VFD'],
 purpose: 'The size of a generator set from the running loads and the hardest start of its motors.',
 noRefs: 'Rule-of-thumb factors, shown on the page.', related: ['cablesz', 'vdrop', 'elec'],
 shots: [shot('Generator Sizing: loads and motors at the left, set at the right', ['#gs_nm', '#gs_motors'])],
@@ -139593,7 +139593,7 @@ limits: ['An estimate. The supplier checks how far the voltage dips when the lar
 example: { title: 'What a softer start saves', noLoad: 'the motors are rows of a list and would stay as they are', setup: ['50 kW, one motor of 30 kW straight on the line (DOL), two of 15 kW star-delta: the page as it opens.'], result: ['Start 365.8 kVA, recommended 301.7 kVA: a set of 350 kVA.', 'The 30 kW motor on a frequency drive (VFD): a set of 200 kVA.'], check: FLOW },
 problems: ['The set is far larger than the running load~The start decides. A diesel that runs below a third of its size soots up: use soft starts.', 'A motor was taken out by mistake~Press **Undo** in the line that comes up. The motor returns to its place.', 'The lights blink when a pump starts~The set is short for the start. Start the large motors first, one after the other.'] }], boldExempt: ['Undo'] },
 
-cablesz: { route: 'cablesz', reviewed: V, reviewedSrc: '85d6a124', units: 'dual', keywords: ['cable', 'ampacity', 'derating', 'copper'],
+cablesz: { route: 'cablesz', reviewed: V, reviewedSrc: 'cbcd1cfc', units: 'dual', keywords: ['cable', 'ampacity', 'derating', 'copper'],
 purpose: 'The smallest copper cable that carries the current in the heat of the site and loses at most 5 % of the voltage.',
 refs: [{ std: 'IEC 60364-5-52; IEC 60228', note: 'derating, resistance' }], related: ['vdrop', 'elec', 'gensz'],
 shots: [shot('Cable Sizing: load and run at the left, the size and its neighbours at the right', ['#cs_i', '#cs_l'])],
@@ -139608,7 +139608,7 @@ limits: ['Copper with PVC only. For aluminium or XLPE check the drop on [[vdrop]
 example: { title: 'The same load in a closed duct', set: CS, setup: ['Three phases, 415 V, 50 A, {{328|length|0}}, {{104|temperature}}, Laying Method Enclosed.'], result: ['Recommended: size 25, 59 A and 1.73 % drop.', 'Open on a ladder: size 16, 61 A and 2.7 %.'], check: FLOW },
 problems: ['“Ambient above 60 °C (140 °F) …”~PVC cable must not lie there. Move it out of the heat or take a cable for high temperature.', 'The motor hums and does not start~The drop at the start is too large. Check it on [[vdrop]] with the start current.', 'You have another size on the shelf~Look it up in the table: OK means that it will do.'] }] },
 
-vdrop: { route: 'vdrop', reviewed: V, reviewedSrc: '3d3ca677', units: 'dual', keywords: ['voltage drop', 'XLPE', 'aluminium cable', 'long cable'],
+vdrop: { route: 'vdrop', reviewed: V, reviewedSrc: 'c6462a2d', units: 'dual', keywords: ['voltage drop', 'XLPE', 'aluminium cable', 'long cable'],
 purpose: 'Checks the voltage that a cable you already have loses on its way to the load.',
 refs: [{ std: 'IEC 60228', note: 'resistance' }], related: ['cablesz', 'elec', 'gensz'],
 shots: [shot('Voltage Drop: load and cable at the left, drop and limit at the right', ['#vd_lt', '#vd_mm'])],
@@ -139617,13 +139617,13 @@ quick: ['Pick **Load Type**: a motor may lose 5 %, instruments and computers 3 %
 inputs: ['Load Type~vd_lt~~Motor / Power~Sets the limit, nothing else.', 'System~vd_sys~~3-Phase~The same current loses 15 % more volts on one phase.', 'Voltage~vd_v~~415 V~At the start of the cable. At 230 V the same loss is 4.17 % in place of 2.31 %.', 'Load Current~vd_i~~80 A~The drop goes with it: twice the current, twice the loss.', 'Power Factor~vd_pf~~0.85~Above 0 up to 1. In thin cable a higher one loses more volts.',
 'One-Way Length~vd_l~~{{492|length|0}}~To the load; the way back is counted. Twice the length, twice the loss. Count the cable left on the drum too.', 'Cable Size~vd_mm~~50~Copper cross-section per conductor, printed on the sheath. Size 25 here loses 4.16 %, size 16 6.48 %.', 'Conductor~vd_con~~Copper~Aluminium of this size loses 3.71 %. It starts at size 10.', 'Insulation~vd_ins~~XLPE~It sets how hot the conductor may run: PVC is cooler, so it loses a little less, 2.18 %.'],
 outputs: ['Voltage Drop~Volts lost on the way.', 'Drop %~Against the limit of the load type.', 'Receiving End Voltage~What the load gets. Compare it with its plate.', 'Status~OK up to the limit, WARNING up to a quarter over it, NOT OK above.'],
-verdicts: ['✓~is inside the limit~The cable will do for the voltage. Its current is checked on [[cablesz]].', '⚠~just over the limit~Take the next larger cable. For a short job watch the end voltage under load.', '✗~is over the limit~Take a larger cable, a shorter way or a higher voltage.', '⚠~cable carries even in free air~The cable would overheat, whatever the drop is. Pick the size on [[cablesz]].'],
+verdicts: ['✓~is inside the limit~The cable will do for the voltage. Its current is checked on [[cablesz]].', '⚠~just over the limit~Take the next larger cable. For a short job watch the end voltage under load.', '✗~is over the limit~Take a larger cable, a shorter way or a higher voltage.', '⚠~cable carries even in free air~The cable would overheat, whatever the drop is. Pick the size on [[cablesz]]. A start current lasts seconds: there the line does not count.'],
 method: ['Drop = current × length × (resistance × power factor + reactance × sine). Times √3 for three phases, times 2 for one.', 'Resistance of the standard conductor, taken up to the temperature the insulation allows.'],
 limits: ['Only a current far above the cable is named. Whether it carries your current in its heat and laying is checked on [[cablesz]].', 'The load is taken at the end of the cable, nothing in between.', 'The conductor is taken as hot as it may be. A cool cable loses a little less.'],
 example: { title: 'A cable that is too thin', set: VD, setup: ['The page as it opens, but size 16 in place of 50.'], result: ['26.89 V or 6.48 %: ✗ over the limit of 5 %.', 'Size 25: 4.16 %, ✓.', 'Size 50 with a start current of 560 A: 16.18 %, 347.8 V are left.'], check: FLOW },
 problems: ['“Aluminium conductors are not tabulated below 10 …”~There is no such cable for power. Pick copper or a larger size.', 'The motor gets hot although the drop is inside the limit~Measure the voltage at the motor under load, and the current in all three phases.', 'Two cables lie side by side~Type half the current.'] }] },
 
-elec: { route: 'elec', reviewed: V, reviewedSrc: '72190ab7', units: 'dual', keywords: ['motor current', 'HP', 'kW', 'mud pump', 'triplex', 'strokes per barrel', 'BPM'],
+elec: { route: 'elec', reviewed: V, reviewedSrc: 'de0c3f98', units: 'dual', keywords: ['motor current', 'HP', 'kW', 'mud pump', 'triplex', 'strokes per barrel', 'BPM'],
 purpose: 'Current of a three-phase motor, kW and horsepower, and the output of a triplex mud pump per stroke and per minute.',
 noRefs: 'Standard formulas.', related: ['cablesz', 'vdrop', 'gensz', 'bottomsup'],
 shots: [shot('Electrical and Pumps: motor current, kW and HP, mud pump', ['#el_v', '#mp_d'])],
@@ -139640,7 +139640,7 @@ limits: ['The motor has three phases.', 'The pump is a triplex that pumps with o
 example: { title: 'The motor and the pumps of the page', set: EL, calc: 'calcMudPump', setup: ['100 kW at 440 V and 0.875. Two pumps, liner {{6.25|lengthSmall}}, stroke {{12|lengthSmall}}, 96 %, 54 strokes a minute.'], result: ['150 A, and about 1,050 A at the start.', '4.59 US gallons a stroke, 9.2 strokes per barrel, together 11.8 barrels a minute.'], check: FLOW },
 problems: ['The clamp meter shows more than the page~The plate shows shaft power: divide by the efficiency. Then check the voltage under load.', 'The strokes do not match the volume in the tank~The efficiency is too high, or a valve in the pump leaks.', 'For the time of a circulation~Take the rate to [[bottomsup]].'] }] },
 
-units: { route: 'units', reviewed: V, reviewedSrc: 'b623deea', units: 'none', keywords: ['convert', 'psi to bar', 'Sm3', 'MMSCF', 'API to SG'],
+units: { route: 'units', reviewed: V, reviewedSrc: '16d4fc9c', units: 'none', keywords: ['convert', 'psi to bar', 'Sm3', 'MMSCF', 'API to SG'],
 notDocumented: [{ pattern: '^uc_(from|to)$', why: 'the unlabelled unit lists beside From and To' }],
 purpose: 'Turns a value into every other unit of its kind: rates, pressure, temperature, length, density and more.',
 noRefs: 'Fixed factors.', related: ['analogsig', 'gaspvt', 'chokecnv'],
@@ -139728,7 +139728,7 @@ example: { title: 'Velocity in a flow line', set: GC, setup: ['{{40000|gasRateSm
 problems: ['“Temperature must be between …” after Use calculated Z~**Avg Temperature** and **Reservoir Temp** are absolute. Type the unit behind the number, like “140 F”.', 'The bottom pressure is lower than the gauge says~There is liquid in the well. Two gauge depths give the true gradient.',
 'The choke estimate is far from the meter~The flow is not critical, or the gas is heavy or hot. [[chokeflow]] counts gravity, temperature and the pressure behind the choke.'] }] },
 
-fluid: { route: 'fluid', reviewed: V, reviewedSrc: 'df51e9c2', units: 'dual', keywords: ['API gravity', 'hydrometer', 'bubble point', 'shrinkage', 'VCF', 'specific gravity', 'Standing'],
+fluid: { route: 'fluid', reviewed: V, reviewedSrc: 'b4c8083c', units: 'dual', keywords: ['API gravity', 'hydrometer', 'bubble point', 'shrinkage', 'VCF', 'specific gravity', 'Standing'],
 purpose: 'Oil numbers for the field: hydrometer reading at standard temperature, bubble point from the [[glossary#gor|GOR]], shrinkage of separator oil.', boldExempt: ['Undo', 'take out of the report'],
 refs: [{ std: 'API MPMS Ch. 11.1 / ASTM D1250', note: 'API correction' }, { std: 'Standing (1947)', note: 'bubble point, Bo' }], related: ['oilgas', 'mcfshr', 'solgor', 'gaspvt'],
 shots: [shot('Fluid Properties: four small calculators beside each other', ['#fp_api', '#bp_gor'])],
@@ -141068,7 +141068,7 @@ var AV = { av_qn: 5000, av_qmin: 500, av_pso: 500, av_pdn: 350, av_ret: 50 };
 var AC = { ac_q: 20, ac_p: 100, ac_duty: 'int', ac_app: 'ia', ac_of: 'no' };
 function shot(alt, l) { return { id: 'view', view: 'both', alt: alt, caption: 'The page as it opens', callouts: l.map(function (s, i) { return { sel: s, n: i + 1 }; }) }; }
 return { guides: {
-vessel: { route: 'vessel', reviewed: V, reviewedSrc: 'f71b13de', units: 'dual', keywords: ['wall thickness', 'shell', 'head', 'ASME', 'UG-27', 'corrosion allowance', 'joint efficiency'],
+vessel: { route: 'vessel', reviewed: V, reviewedSrc: 'a2050c9e', units: 'dual', keywords: ['wall thickness', 'shell', 'head', 'ASME', 'UG-27', 'corrosion allowance', 'joint efficiency'],
 purpose: 'Least wall thickness of a cylindrical shell and of a 2:1 elliptical head under internal pressure.',
 refs: [{ std: 'ASME BPVC Section VIII Division 1', note: 'UG-27, UG-32' }], related: ['pipelife', 'pipesz', 'prv', 'seprate'],
 shots: [shot('Vessel and Pipe: shell and head beside each other', ['#vs_p', '#vh_p'])],
@@ -141106,7 +141106,7 @@ limits: ['A tank that does not stand level reads wrong. Dip it at both ends and 
 example: { title: 'A rate from two dips', set: TK, calc: 'calcTankRate', setup: ['The rectangular tank of the page, {{24|lengthSmall}} deep, and {{30|lengthSmall}} deep one hour later.'], result: ['{{17.811|volume|2}} and {{22.263|volume|2}}: {{4.45|volume|2}} in one hour.', 'Rate {{106.8|liquidRate|1}}.'], check: FLOW },
 problems: ['The rate jumps from reading to reading~The time is too short. In the tank of the page {{0.25|lengthSmall}} of misreading in one hour is {{4.5|liquidRate|1}}; in half an hour it is twice that.', '“End time must be after start time”~The test went over midnight: add 24 to the end time.', 'Tank and meter do not agree~Look for a valve open to another tank, then for gas in the oil. [[proving]] gives the meter factor.'] }] },
 
-pumpsz: { route: 'pumpsz', reviewed: V, reviewedSrc: '9d6f4254', units: 'dual', keywords: ['transfer pump', 'NPSH', 'total dynamic head', 'pump power', 'friction', 'cavitation'],
+pumpsz: { route: 'pumpsz', reviewed: V, reviewedSrc: '0f05a140', units: 'dual', keywords: ['transfer pump', 'NPSH', 'total dynamic head', 'pump power', 'friction', 'cavitation'],
 purpose: 'A transfer pump for a liquid line: total head, power, suction head available and the kind of pump.',
 refs: [P610], related: ['arc', 'tank', 'pipesz', 'elec'],
 shots: [shot('Pump Sizing: liquid, suction, discharge and pipe at the left, results at the right', ['#ps_q', '#ps_ps'])],
@@ -141126,7 +141126,7 @@ limits: ['One pipe size for suction and discharge. Work out a larger suction lin
 example: { title: 'Out of an open tank', set: PS, setup: ['The pump of the page, but **Suction** pressure {{0|pressureG}} in place of {{50|pressureG}}.'], result: ['Head {{925.7|length|1}} in place of {{781.7|length|1}}.', 'Power 33.26 kW in place of 28.09 kW.', 'NPSHa falls from {{171.5|length|1}} to {{35.7|length|1}}.'], check: FLOW },
 problems: ['“… so no pump is needed”~The liquid flows by itself: suction pressure and height are enough. Check that the two pressures are not swapped.', 'The pump rattles on the job~NPSH is short. Shorten or widen the suction line, raise the tank level or lower the rate.', 'The rate goes down to little at times~The pump needs a bypass: see [[arc]].'] }] },
 
-arc: { route: 'arc', reviewed: V, reviewedSrc: '4007e6f8', units: 'dual', keywords: ['recirculation', 'minimum flow', 'bypass', 'pump protection'],
+arc: { route: 'arc', reviewed: V, reviewedSrc: '78f12f6c', units: 'dual', keywords: ['recirculation', 'minimum flow', 'bypass', 'pump protection'],
 purpose: 'A bypass valve that keeps a centrifugal pump above its minimum flow: size, pressure drop and how hard its duty is.', boldExempt: ['High', 'Medium', 'Normal'],
 refs: [P610], related: ['pumpsz', 'tank'],
 shots: [shot('ARC Valve Sizing: flow and pressures at the left, valve at the right', ['#av_qn', '#av_pso'])],
@@ -141143,7 +141143,7 @@ limits: ['Not the table of a maker: ask him with these numbers.', 'Liquid that b
 example: { title: 'The pump the page opens with', set: AV, setup: ['Minimum {{500|liquidRate}}, {{500|pressureG}} at shutoff, {{350|pressureG}} at normal flow, return {{50|pressureG}}.'], result: ['{{440|pressureG}} at minimum flow, so {{390|pressure}} over the bypass: High.', 'Valve size “1.5"” for the bypass. The normal flow runs at {{23|velocity|0}} in it: ask the maker, or take “3"”.'], check: FLOW },
 problems: ['“Shutoff discharge pressure must be ≥ …”~The two pressures of the pump are swapped.', '“Min process flow cannot exceed normal flow”~The two flows are swapped, or the pump is too large for this rate.', 'No curve at hand~Ask the maker with the number on the plate of the pump. The minimum flow cannot be guessed safely.'] }] },
 
-aircomp: { route: 'aircomp', reviewed: V, reviewedSrc: 'bbd63608', units: 'dual', keywords: ['instrument air', 'receiver', 'compressor', 'SCFM', 'utility air'],
+aircomp: { route: 'aircomp', reviewed: V, reviewedSrc: '3d705c62', units: 'dual', keywords: ['instrument air', 'receiver', 'compressor', 'SCFM', 'utility air'],
 purpose: 'Capacity, type and receiver of an air compressor for instruments and tools on a well test.',
 refs: [{ std: 'ISO 8573-1', note: 'air purity' }], related: ['esdhi', 'cheminj', 'gensz'],
 shots: [shot('Air Compressor: demand and duty at the left, compressor at the right', ['#ac_q', '#ac_duty'])],

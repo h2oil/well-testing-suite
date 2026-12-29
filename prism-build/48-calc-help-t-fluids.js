@@ -48,7 +48,7 @@ example: { title: 'Velocity in a flow line', set: GC, setup: ['{{40000|gasRateSm
 problems: ['“Temperature must be between …” after Use calculated Z~**Avg Temperature** and **Reservoir Temp** are absolute. Type the unit behind the number, like “140 F”.', 'The bottom pressure is lower than the gauge says~There is liquid in the well. Two gauge depths give the true gradient.',
 'The choke estimate is far from the meter~The flow is not critical, or the gas is heavy or hot. [[chokeflow]] counts gravity, temperature and the pressure behind the choke.'] }] },
 
-fluid: { route: 'fluid', reviewed: V, reviewedSrc: 'df51e9c2', units: 'dual', keywords: ['API gravity', 'hydrometer', 'bubble point', 'shrinkage', 'VCF', 'specific gravity', 'Standing'],
+fluid: { route: 'fluid', reviewed: V, reviewedSrc: 'b4c8083c', units: 'dual', keywords: ['API gravity', 'hydrometer', 'bubble point', 'shrinkage', 'VCF', 'specific gravity', 'Standing'],
 purpose: 'Oil numbers for the field: hydrometer reading at standard temperature, bubble point from the [[glossary#gor|GOR]], shrinkage of separator oil.', boldExempt: ['Undo', 'take out of the report'],
 refs: [{ std: 'API MPMS Ch. 11.1 / ASTM D1250', note: 'API correction' }, { std: 'Standing (1947)', note: 'bubble point, Bo' }], related: ['oilgas', 'mcfshr', 'solgor', 'gaspvt'],
 shots: [shot('Fluid Properties: four small calculators beside each other', ['#fp_api', '#bp_gor'])],
