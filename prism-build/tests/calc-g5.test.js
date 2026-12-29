@@ -346,7 +346,8 @@ module.exports = [
       assert.near(num(row(app, 'gs_res', 'Worst-Case Starting')), start, 0.06);
       assert.near(num(row(app, 'gs_res', 'Recommended')), recKVA, 0.06);
       assert.near(num(row(app, 'gs_res', 'Full Load Current')), recKVA * 1000 / (Math.sqrt(3) * 480), 0.06);
-      assert.equal(row(app, 'gs_res', 'Standard Size'), '350 kVA');
+      assert.equal(row(app, 'gs_res', 'Standard Size'), '350 kVA (280 kW at pf 0.8)');      // 6.6: with the kW of the set
+      assert.near(num(row(app, 'gs_res', 'Rated current of the 350 kVA set')), 350000 / (Math.sqrt(3) * 480), 0.51);
       clean(app, assert, 'gensz');
 
       setv(app, { gs_pf: 1.2 }); calc(app, 'calcGenSz');
@@ -359,7 +360,7 @@ module.exports = [
     },
   },
   {
-    name: 'G5 fix gensz: recommended label discloses ÷1.6 and ×1.2×1.1; conservative VFD/DOL/soft-start case = 382.6 kVA',
+    name: 'G5 fix gensz: recommended label discloses ÷1.6 and ×1.2×1.1; conservative VFD/DOL/soft-start case = 403.4 kVA (starts at pf 0.8)',
     wp: 'G5',
     run(app, assert) {
       go(app, 'gensz');
@@ -368,11 +369,12 @@ module.exports = [
       setv(app, { gs_nm: 20, gs_pf: 0.85, gs_v: 480 });
       app.el('gs_mode').value = 'cons';
       calc(app, 'calcGenSz');
-      // top 3 starts: DOL 110, DOL 110, VFD 66 kW; + 3×7.5 running + 20 → 328.5 kW / 0.85 × 1.2
-      const start = (110 + 110 + 66 + 22.5 + 20) / 0.85 * 1.2;
-      assert.near(num(row(app, 'gs_res', 'Worst-Case Starting')), start, 0.06);        // 463.8
-      assert.near(num(row(app, 'gs_res', 'Starting-Limited Rating')), start / 1.6, 0.06); // 289.9
-      assert.near(num(row(app, 'gs_res', 'Recommended')), start / 1.6 * 1.32, 0.06);   // 382.6
+      // top 3 starts: DOL 110, DOL 110, VFD 66 kW; + 3×7.5 running + 20. 6.6: a start draws its kVA whatever the other loads do, so it is
+      // divided by 0.8 at most; the running loads by their 0.85 → (286/0.8 + 42.5/0.85) × 1.2
+      const start = ((110 + 110 + 66) / 0.8 + (22.5 + 20) / 0.85) * 1.2;
+      assert.near(num(row(app, 'gs_res', 'Worst-Case Starting')), start, 0.06);        // 489.0
+      assert.near(num(row(app, 'gs_res', 'Starting-Limited Rating')), start / 1.6, 0.06); // 305.6
+      assert.near(num(row(app, 'gs_res', 'Recommended')), start / 1.6 * 1.32, 0.06);   // 403.4
       const lbl = app.findAll('#gs_res .rl').map((e) => e.textContent).find((t) => t.indexOf('Recommended') === 0);
       assert.match(lbl, /1\.6/); assert.match(lbl, /1\.2 growth/); assert.match(lbl, /1\.1 margin/);
       clean(app, assert, 'gensz margins');
