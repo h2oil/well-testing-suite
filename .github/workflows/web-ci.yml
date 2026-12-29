@@ -70,13 +70,13 @@ jobs:
           fi
 
   accept:
-    name: Acceptance tests (shard ${{ matrix.shard }}/4)
+    name: Acceptance tests (shard ${{ matrix.shard }}/8)
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -88,4 +88,4 @@ jobs:
         env:
           # was needed for help-shots.test.js, which passes at 4096 since 6.3 (1.5 GB); kept until a full run at 4096 has shown that no other file needs it
           NODE_OPTIONS: --max-old-space-size=8192
-        run: node prism-build/accept-test.js --html --integration --shard ${{ matrix.shard }}/4 --workers 1
+        run: node prism-build/accept-test.js --html --integration --shard ${{ matrix.shard }}/8 --workers 1

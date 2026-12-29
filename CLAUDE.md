@@ -742,7 +742,7 @@ via numbered "rounds":
    `--workers N` (4.7) runs one file per child process (same result lines / summary, help-* files run alone; at most 2 on a
    15 GB machine; serial in one process runs out of a 6144 MB heap in the help files, so a full local run = --workers 1 or 2), `--shard i/n` takes a deterministic slice (works with `--list`); CI = `.github/workflows/web-ci.yml` (push / PR
    on Dev, master, dev-*: node --check, smoke, help-shots / build-user-guide / publish-site --check, www sync diff, wts-calc-golden
-   --check, accept-test --html --integration in 4 shards with `--workers 1`; read-only, no secrets);
+   --check, accept-test --html --integration in 8 shards (6.6; one of 4 ran past 40 min) with `--workers 1`; read-only, no secrets);
    after server/ or accounts (66-69) changes also `node server/test/run.js` (286 tests on a throwaway cluster);
    after changes of a page `node prism-build/ui-check.js --compare --old <html of the live release>` and `--layout` for its routes (6.3; all pages before a release);
    after simulator (31/32/38) changes also `node prism-build/wts-sim-perf.js`; after host calcWTS changes
