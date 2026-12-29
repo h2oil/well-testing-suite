@@ -1995,6 +1995,12 @@ A red gate stops the release. 6.3 can go live without any page of 6.4: those pag
 
 Drop whole pages, never half ones: each can be left out at the merge, it then stays as W0 left it. Never drop W0, H, A, B, D. Drop in this order: Build-up; Gas Deliverability and Oil Well IPR; Well Dynamics; the rest of lane C.
 
+> **Record, the join of release 6.6: the remaining 58 pages and the engineering corrections.** Branch `v66/w0` on 0d6a8ff; lanes T1, F1, M1, V, M2, P1, T2, P2 (pages with their help) and E1 to E8 (corrections). The old page of every comparison is that of 6.5.1.
+> *Joining*: the test tables `_ui63-cases.js`, `_ui63-limits.js`, `_ui63-allowed.js` and `_help63-keys.js` grow in every lane; a name that stands twice overrides the first in silence, so look for doubles after every merge. The old files of the guides are gone when their last guide has moved.
+> *Shared corrections*: an entry counts as open only while something was typed since the last change (`LASTF.typed`); a style name belongs to one page file (PK16); no writes past `WTS_lsSet` (LS1).
+> *Review by use*: seven people with their own work found what no comparison finds: values that Take from leaves out without a word, a tap that lands on another field on a phone, a first pasted cell that is lost. Do this before every large release.
+> *Left for later*: see the hand-overs in PROJECT-NOTES 6.6 and CLAUDE.md, 6.6.
+
 ### 7.8 Risks, and what is done about them
 
 | Risk | Answer |
