@@ -3573,8 +3573,9 @@ function collectPageReport(root, opts) {
     const VERDICT = /^(✓|✗|✔|✘|⚠|PASS\b|FAIL\b)/;
     const NOTE_HEAD = /^(rationale|notes?|recommendations?|interpretation|assessment|conclusions?)$/i;
     root.querySelectorAll('.fg-item, table, .rrow, .kpi, canvas, svg, input, select, textarea, div, p').forEach(el => {
-        if(el.closest('.rp-skip, [data-rp-example]')) return;   // data-rp-example: a tab that still holds the example values of the page beside values of the user (6.6)
+        if(el.closest('.rp-skip')) return;
         if(!_isShown(el)) return;
+        if(el.closest('[data-rp-example]')) return;   // data-rp-example: a tab that still holds the example values of the page beside values of the user (6.6)
         { const pn = el.closest('[data-pane]'); if(pn && panes.indexOf(pn) === -1) return; }
         if(el.matches('svg')) {
             if(!withCharts || (el.parentElement && el.parentElement.closest('svg, button, .fg-item, table, .rrow'))) return;

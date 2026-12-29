@@ -39,7 +39,7 @@ row({ 'BTU/SCF': 1.055056 / SCF / 1000, 'MJ/Sm³': 1 });
 row({ lbf: LBF, N: 1, kN: 1000, daN: 10, kgf: 9.80665 });
 row({ 'lbf·ft': LBF * FT, 'N·m': 1, 'kN·m': 1000 });
 row({ 'Btu/hr/ft²': 0.000293071 / FT ** 2, 'kW/m²': 1 });
-row({ V: 1, kV: 1000 }); row({ A: 1, mA: 0.001 }); row({ Hz: 1 }); row({ dBA: 1 }); row({ '°API': 1 }); row({ SCFM: 1 }); row({ ppm: 1, '%': 1e4 });
+row({ V: 1, kV: 1000 }); row({ A: 1, mA: 0.001 }); row({ Hz: 1 }); row({ dBA: 1 }); row({ '°API': 1 }); row({ SCFM: SCF, 'Sm³/min': 1 }); row({ ppm: 1, '%': 1e4 });
 row({ 'SCF/STB': SCF / BBL, 'Sm³/Sm³': 1 }); row({ 'bbl/MMscf': BBL / SCF, 'm³/10⁶ Sm³': 1 }); row({ 'gal/MMscf': GAL * 1000 / SCF, 'L/10⁶ Sm³': 1 });
 row({ 'STB/d/psi': BBL / PSI * 1000, 'm³/d/kPa': 1, 'm³/d/bar': 0.01 }); row({ 'Mscf/d/psi': 1000 * SCF / PSI * 1000, 'Sm³/d/kPa': 1 });
 row({ hr: 3600, h: 3600, min: 60, s: 1, d: 86400 });
