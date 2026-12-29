@@ -64,6 +64,10 @@ module.exports = [
   { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.(pipelife\.results|testlog\.results\.0\.items\.8\.value)/, reason: 'the same lines in the saved results', section: 'check C2, A1, A3, A4' },
   { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.pipesz\.results\.0\.items/, reason: 'C8: the line on the viscosity of a liquid, in the page stored for the Quick Report', section: 'C8' },
   // ── end lane E3 ──
+  { route: 'project', at: /^project\.storage\.keys\.wts_page_wellperf\.f\.wpv_fc_steps$/, reason: 'the pressure steps of the forecast follow the reservoir pressure of the well until somebody types others; they stayed at those of the well before', section: '4.4' },
+  { route: 'wells', at: /^((model|json)\.results\.2\.items\.4\.(value|number)|csv(@\d+)?|fingerprint|run\.(outputs|shown|run))$/, reason: 'E8.m2: the H2S calculation also returns the ppm it was given and whether a radius exists, so the mark over the numbers of a batch run is another one; every result of the cases is equal', section: 'check E8.m2' },
+  { route: 'project', at: /^project\.(wts\.batch\.hash16|storage\.keys\.wts_audit_journal\.entries\.\d+\.(text|hash))$/, reason: 'the same mark in the saved project and its journal', section: 'check E8.m2' },
+  { route: 'choke', at: /^run\.run$/, reason: 'the mark over the record of the run; every number and line of the report is compared and equal', section: '5.5' },
   { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.\w+\.rel$/, reason: 'a stored result names the release it was worked out with, so that the results of older ones can be marked', section: '7.7' },
   // ── orifice, mcfshr, solgor, oilgas, proving, sepqc (lane M1 of 6.6) ──
   { route: 'orifice', at: /^page\./, reason: 'what stands on the page is the new form itself: groups of fields, short plate table beside the chart, a button per plate', section: '5.1' },

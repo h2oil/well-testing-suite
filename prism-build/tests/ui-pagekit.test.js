@@ -216,4 +216,9 @@ module.exports = [
       assert.strictEqual(text(own), 'A picture of the page'); const say = app.findAll('#px_root .pgk-say'); assert.strictEqual(say.length, 1); assert.ok(say[0].classList.contains('rp-skip')); assert.match(text(say[0]), /⚠ Look at A/); assert.strictEqual(r.parentNode.querySelectorAll('p').length, 1);
     },
   },
+  { name: 'PK16 a style name of one page file is not given another shape by a second one (two charts were drawn at half their width)', wp: 'WPV66K', opts: false, run(app, assert) {
+    const fs = require('fs'), dir = require('path').join(__dirname, '..'), m = {};
+    fs.readdirSync(dir).filter((x) => /^4\d-calc-.*\.js$/.test(x)).forEach((f) => { const l = new Set(); for (const x of fs.readFileSync(require('path').join(dir, f), 'utf8').matchAll(/\.((?:pk|pu)-[a-z0-9]+)[^'"`{},]{0,60}\{([^}]*)\}/g)) if (/display:|flex:|grid-template/.test(x[2])) l.add(x[1]); l.forEach((c) => { (m[c] = m[c] || []).push(f); }); });
+    assert.deepStrictEqual(Object.keys(m).filter((c) => m[c].length > 1).map((c) => c + ': ' + m[c].join(', ')), []);
+  } },
 ];

@@ -5,7 +5,7 @@
 //   WTS_help.dock = {open(key, {section, focus}), close(), isOpen(), topic(), toggle(), secs(key)}
 //
 // Keys: 'route', 'route:topic' (or the part of an old guide), 'start:units', 'task:daily' … The page names them with data-help="<topic>" on its
-// root, tabs, panes and dialogs. Pages that have none yet are answered by the tables WHERE and OVER below; they shrink as modules get their own.
+// root, tabs, panes and dialogs. Boxes and menus of the header, which belong to no page, are answered by the table OVER.
 // A guide without topics is shown whole: the part that belongs to the tab first, then the guide. The element is <aside id="help_dock"> beside
 // .main, so outside the page body: no report, autosave or snapshot sees it. Under 760 px it is a sheet from the bottom. No timers.
 (function () {
@@ -27,19 +27,6 @@
     ['#pgUnitsPanel', 'start:units'], ['#pgExportPanel', 'start:reports'], ['#wts_quick_report_host .wts-p', 'start:reports'], ['.wts-file-p', 'start:saving'], ['#wts_well_menu', 'start:wells'],
     ['#prism_tools_drawer', 'prism:tools'], ['#wtsl_cush_dlg', 'wts:toolbar'], ['#wtsl_drawer', 'wts:alarms'], ['.cj-dlg-ov', 'cheminj']];
   var SOLID = '#wts_explain_dlg,#wtsPal,#wtsSet,.wts-rt-ov,#wos_viewer,#prism_tools_drawer,.wts-take-ov,.cj-dlg-ov,[role=dialog][aria-modal=true]';      // these lie over the page: the panel lies over them
-  // Heading of the box (or name of the tab) used last → part of the old guide.
-  var BYNAME = {
-    welldyn: [[/^lift/i, 'lift'], [/^cases|export/i, 'record']],
-    modbus: [[/^devices/i, 'devices'], [/^tags/i, 'tags'], [/writes/i, 'writes'], [/^import/i, 'io'], [/setup guide|simulator|register map|web|modbus rtu|ios app|hardware|troubleshooting/i, 'setup']]
-  };
-  // Parts found by what the last press was in: [selector, part, 'open' = it only has to be on the screen].
-  var WHERE = {
-    modbus: [['#mbc_tpl', 'template'], ['#mbc_guide', 'setup']],
-    welldyn: [['#wd_tab_lift', 'lift'], ['#wd_liftcard', 'lift']]
-  };
-  // Lines of a quick start by a word in them, where the guide has no part of its own.
-  var LINE = { wellos: [['#wos_spcard,[data-view=spread].on', 'Spread'], ['#wos_orfcard', 'orifice card'], ['#wos_head', 'Set the speed'], ['#wos_stage', 'the view'], ['#wos_kpis,#wos_chips', 'Read the tiles']] };
-
   function html(h) { var d = D.createElement('div'); d.innerHTML = h; return d; }
   function has(r, id) { var g = C().guides[r]; if (r === 'start') return arr(C().start).some(function (x) { return x.id === H.startId(id); }); return !!g && (g.topics ? !!H.topicOfKey(g, id) : arr(g.parts).some(function (p) { return p && p.id === id; })); }
   function full(r, id) { id = String(id); return id.indexOf(':') > 0 ? id : r + ':' + id; }
@@ -64,22 +51,9 @@
     var tabs = root ? [].filter.call(root.querySelectorAll('[role=tab][aria-selected=true]'), vis) : [], t = tabs.filter(function (x) { return x.getAttribute('data-help'); }).pop();
     if (t && good(k = full(r, t.getAttribute('data-help')))) { out.key = k; return out; }
     if (mod && good(k = full(r, mod.getAttribute('data-help')))) { out.key = k; return out; }
-    k = old(r, L, tabs); if (k && has(r, k)) out.key = r + ':' + k;
-    if (r !== 'home') out.lit = line(r, L, tabs);
+    if (r !== 'home') out.lit = (L ? boxOf(L) : '') || (tabs.length ? txt(tabs[tabs.length - 1]) : '') || null;      // the line of a quick start that names the box or the tab in use
     return out;
   }
-  function old(r, L, tabs) {                          // pages without data-help
-    var W = WHERE[r] || [], N = BYNAME[r] || [], i, n = L ? L.closest('[role=tab]') : null;
-    for (i = 0; i < W.length; i++) if (W[i][2] === 'open' ? vis(q(W[i][0])) : L && L.closest(W[i][0])) return W[i][1];
-    if (L) { n = n ? txt(n) : boxOf(L); for (i = 0; n && i < N.length; i++) if (N[i][0].test(n)) return N[i][1]; }
-    return '';
-  }
-  function line(r, L, tabs) {                         // the words that mark a line of the quick start: a view, the open tab, the box used last
-    var i, a = LINE[r] || []; if (L) for (i = 0; i < a.length; i++) if (L.closest(a[i][0])) return a[i][1];
-    if (!L && r === 'wellos') { i = q('#wos_head [data-act=view].on'); if (i) return i.getAttribute('data-view') === 'spread' ? 'Spread' : 'Set the speed'; }
-    var n = L ? boxOf(L) : ''; if (!n && tabs.length) n = txt(tabs[tabs.length - 1]); return n || null;
-  }
-
   // ── what the panel shows ─────────────────────────────────────────────
   var TITLES = { about: 'What it does', std: 'Standards', more: 'More on this page' };
   function sec(id, h, t) { return { id: id, t: t || TITLES[id] || (H.TSEC.filter(function (x) { return x[0] === id; })[0] || [0, id])[1], h: h }; }

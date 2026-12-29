@@ -206,6 +206,7 @@
         for (var mi = 1; mi <= 4; mi++) { var ms = _byId('wpv_mx' + mi); if (ms && ms.tagName === 'SELECT') { var mv0 = ms.value, mv = _mxFit(mv0), nh = _varOpts(mv); if (ms._wpbOpts !== nh || mv !== mv0) { ms.innerHTML = nh; ms.value = mv; ms._wpbOpts = nh; if (mv !== mv0) { var mb = _byId('wpv_mxv' + mi); if (mb) mb.value = ''; } } } }
         // the steps of the forecast follow the model's p̄r (six steps of 10 %) until somebody types others; data-auto = the list the page wrote
         var st = _byId('wpv_fc_steps'), M = p.ST.M, pr = M && _fin(M.res.pr) && M.res.pr > 0 ? M.res.pr : null;
+        if (window.WTS_units && window.WTS_units.inCanonicalContext && window.WTS_units.inCanonicalContext()) st = null;      // the project is being saved: Metric reads as Field units here, and the list is no field of the units layer
         if (st && pr && document.activeElement !== st) {
             var six = [0, 1, 2, 3, 4, 5].map(function (j) { return p.fmtListNum(+p.dv(pr * (1 - 0.1 * j), 'pressure').toPrecision(4)); }).join(' ');
             if (!String(st.value || '').trim() || st.value === six || st.getAttribute('data-auto') === st.value) { if (st.value !== six) st.value = six; st.setAttribute('data-auto', six); }

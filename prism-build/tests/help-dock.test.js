@@ -39,9 +39,6 @@ module.exports = [
     const has = (r, id) => { const g = C.guides[r]; return r === 'start' ? C.start.some((s) => s.id === id) : !!g && (g.topics ? !!H.topicOfKey(g, id) : (g.parts || []).some((p) => p.id === id)); };
     const bad = [], grab = (name) => { const a = src.indexOf('var ' + name + ' = '), b = a + src.slice(a).search(/;[ ]*(\/\/[^\n]*)?\n/); return (0, eval)('(' + src.slice(a + ('var ' + name + ' = ').length, b).replace(/\/\/[^\n]*/g, '') + ')'); };
     grab('OVER').forEach((o) => { const k = o[1].split('~')[0].split(':'); if (k[1] && !has(k[0], k[1])) bad.push(o[1]); else if (k[0] && !k[1] && !C.guides[k[0]]) bad.push(o[1]); });
-    const N = grab('BYNAME'), W = grab('WHERE');
-    Object.keys(N).forEach((r) => N[r].forEach((x) => { if (!has(r, x[1])) bad.push(r + ':' + x[1]); }));
-    Object.keys(W).forEach((r) => W[r].forEach((x) => { if (!has(r, x[1])) bad.push(r + ':' + x[1]); }));
     ['step-1', 'step-2', 'step-3', 'step-4', 'step-5', 'tools', 'dfit', 'dfit-closure', 'dfit-aca', 'dfit-report'].forEach((x) => { if (!has('prism', x)) bad.push('prism:' + x); });
     assert.deepStrictEqual(bad, []);
     assert.deepStrictEqual(J(C.start.map((s) => s.id).slice(0, 9)), ['quick', 'screen', 'dashboard', 'units', 'wells', 'saving', 'reports', 'search', 'settings']);
