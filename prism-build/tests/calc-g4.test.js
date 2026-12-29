@@ -609,10 +609,10 @@ module.exports = [
       const cell = (lbl) => num(trow(app, 'wts_ll_results', lbl)[1]);
       assert.near(cell('Max Gas Rate Through LCV'), qLcv, 0.01);
       assert.near(cell('Vent Line Max Capacity'), qVent, 0.01);
-      assert.near(cell('Installed RO Throughput'), idealOrificeMMscfd(58, P1, SG, TR), 0.01);
+      assert.near(cell('Installed RO Throughput'), idealOrificeMMscfd(58, P1, SG, TR) / Math.sqrt(cell('Gas Z in front of the RO')), 0.03);      // real gas since 6.6 (review p12)
       // Required bore: ideal-nozzle flow at that bore equals the vent capacity
       const dReq = cell('Required RO Bore');
-      assert.near(idealOrificeMMscfd(dReq, P1, SG, TR), qVent, 0.05);
+      assert.near(idealOrificeMMscfd(dReq, P1, SG, TR) / Math.sqrt(cell('Gas Z in front of the RO')), qVent, 0.05);
       assert.includes(trow(app, 'wts_ll_results', 'RO Required?')[1], 'YES');
       // Tank rated 5 psig, 2" × 300 ft vent — subsonic branch of the K-method vent form
       assert.near(app.win.WTS_vent_capacity(2, 40, 300, 5, 0.65, 60), kMethodVent(5, 2.067, 300, 0.65, 60), 1e-6);

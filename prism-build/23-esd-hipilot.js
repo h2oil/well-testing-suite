@@ -511,13 +511,17 @@
     // ───────────────────────────────────────────────────────────────
     // Helper — read shared WTS_state to pre-fill SG / Q / temp
     // ───────────────────────────────────────────────────────────────
-    function _sharedDefaults() {
+    // the gas in the chosen section, out of the steady results of the simulator: the same place for the fields as the page opens and for Take from (6.6, p17)
+    function _simTemp(loc, wellhead) {
+        var L = G.WTS_lastCalc, s = L && L.segs; if (!s || !s.length || !loc) return wellhead; var v = loc === 'choke_ds' ? s[2] && s[2].T0 : /^heater_/.test(loc) ? L.heater && L.heater.Tout : loc === 'separator_inlet' ? s[3] && s[3].Tout : wellhead; return _isNum(+v) && v != null ? Math.round(+v * 10) / 10 : wellhead;
+    }
+    function _sharedDefaults(loc) {
         var s = (G.WTS_state && typeof G.WTS_state === 'object') ? G.WTS_state : null;
         var out = {};
         if (s) {
             if (_isNum(+s.gasSG))     out.gasSG     = +s.gasSG;
             if (_isNum(+s.gasRate))   out.gasRate   = +s.gasRate;
-            if (_isNum(+s.gasTemp_F)) out.gasTemp_F = +s.gasTemp_F;
+            if (_isNum(+s.gasTemp_F)) out.gasTemp_F = _simTemp(loc, +s.gasTemp_F);
         }
         return out;
     }
@@ -654,7 +658,7 @@
         if (pgS) pgS.textContent = 'Sizes the hi-pilot setpoint to limit atmospheric gas '
             + 'release during ESD response.';
 
-        var shared = _sharedDefaults();
+        var shared = _sharedDefaults('heater_shell');
         var defaultPreset = LOCATIONS.heater_shell;
         var sgDefault    = _isNum(shared.gasSG)     ? shared.gasSG     : SHEET.sg;
         var qDefault     = _isNum(shared.gasRate)   ? shared.gasRate   : SHEET.q;
@@ -877,7 +881,7 @@
         // the temperature of the gas in the chosen section, out of the steady results of the simulator (6.6): never that of the wellhead behind the choke
         // The row of the box names the place the value is from (data-take)
         var at = function () { var l = document.getElementById('wts_esdhi_loc'); return l ? l.value : ''; }, tOf = function (place, v) { document.getElementById('wts_esdhi_temp').setAttribute('data-take', 'Section gas temperature' + (place ? ' (' + place + ')' : '')); return v; };
-        var simT = function (g) { var k = at(), L = G.WTS_lastCalc, h = L && L.heater; return k === 'choke_ds' ? tOf('behind the choke', g.t2) : /^heater_/.test(k) ? tOf('heater outlet', h && _isNum(+h.Tout) ? +h.Tout : null) : k === 'separator_inlet' ? tOf('at the separator', g.tarr) : tOf('wellhead', g.wht); };
+        var simT = function (g) { var k = at(), L = G.WTS_lastCalc, h = L && L.heater; return k === 'choke_ds' ? tOf('behind the choke', g.t2) : /^heater_/.test(k) ? tOf('heater outlet', h && _isNum(+h.Tout) ? Math.round(+h.Tout * 10) / 10 : null) : k === 'separator_inlet' ? tOf('at the separator', g.tarr) : tOf('wellhead', g.wht); };
         var F = P.mount('esdhi', root, {
             live: [['calcESDHiPilot', 'wts_esdhi_results']], columns: false,
             left: [{ ids: ['wts_esdhi_loc'] }, { head: 'Section and gas', ids: ['wts_esdhi_volume', 'wts_esdhi_temp', 'wts_esdhi_q', 'wts_esdhi_sg'] },
@@ -917,7 +921,7 @@
     function _srcLine() {
         var box = document.getElementById('wts_esdhi_src');
         if (!box) return;
-        var q = _readNum('wts_esdhi_q'), t = _readNum('wts_esdhi_temp'), sg = _readNum('wts_esdhi_sg'), s = _sharedDefaults();
+        var q = _readNum('wts_esdhi_q'), t = _readNum('wts_esdhi_temp'), sg = _readNum('wts_esdhi_sg'), s = _sharedDefaults((document.getElementById('wts_esdhi_loc') || {}).value);
         var is = function (a, b, c) {
             return [[q, a], [t, b], [sg, c]].every(function (x) { return _isNum(x[0]) && _isNum(x[1]) && Math.abs(x[0] - x[1]) <= 1e-6 * Math.max(1, Math.abs(x[1])); });
         };
@@ -1110,6 +1114,7 @@
             + '<strong style="display:block;margin-bottom:4px;color:var(--blue)">Rationale</strong>'
             + _esc(r.rationale)
             + '</div>'
+            + (r.verdict !== 'fail' && r.verdict !== 'unsure' ? '' : '<div style="margin-top:8px;font-size:12px;color:var(--yellow)">⚠ No valve closes that fast? Then take a relief device sized for the full gas rate (PRV / Relief Sizing), a larger section or less gas.</div>')      // 6.6 (p17): a cure one can build
             + notesHTML;
     }
 

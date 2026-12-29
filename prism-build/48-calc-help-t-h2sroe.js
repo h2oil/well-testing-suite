@@ -5,7 +5,7 @@ var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-h2sroe', routes: ['h2sroe'], build: function () {
-return { guides: { h2sroe: { route: 'h2sroe', reviewed: 'v6.6', reviewedSrc: 'a6be6c3c', units: 'dual', keywords: ['sour gas', 'ROE', 'triazine', 'SO2', 'evacuation', 'contingency plan', 'sweetening'],
+return { guides: { h2sroe: { route: 'h2sroe', reviewed: 'v6.6', reviewedSrc: '5cccaf60', units: 'dual', keywords: ['sour gas', 'ROE', 'triazine', 'SO2', 'evacuation', 'contingency plan', 'sweetening'],
 purpose: 'Radius of exposure for 100 and 500 ppm H2S, SO2 from flaring sour gas, and the dose of a triazine-type scavenger.', boldExempt: ['Undo'],
 notDocumented: [{ pattern: '^hs_calc', why: 'the page calculates after every entry; the buttons have no place on the screen' }, { id: 'hs_useaof', why: 'stands in Take from as Gas Deliverability & AOF' }],
 topics: [{ id: 'roe', title: 'Radius of exposure', alias: ['page', 'h2sroe'],
@@ -36,7 +36,7 @@ problems: ['The SO2 is above my permit~Flare less at a time, or treat the gas fi
 quick: ['Type **Gas to treat** and **Inlet H2S**.', 'Type **Target outlet H2S**: 4 ppm is the common limit for sales gas.', 'Type **Product per H2S removed** from the data sheet of the supplier.', 'Read **Injection rate** and set the pump to it.', 'Measure the outlet after a while and correct the pump.'],
 inputs: ['Gas to treat~hs_sq~~{{5|gasRate}}~The rate through the treated line, up to {{500|gasRate}}. The dose goes in step with it.', 'Inlet H2S~hs_sin~~{{50|concentration}}~Before the injection point. Sample again when the choke or the zone changes.',
 'Target outlet H2S~hs_sout~~{{4|concentration}}~What may be left, below the inlet. A lower target costs more: 0 in place of 4 takes 9 % more product.',
-'Product per H2S removed~hs_ratio~~{{1.5|volPerMass}}~From the supplier, for this product and this temperature. Field trials report about {{1.2|volPerMass|1}} to {{1.9|volPerMass|1}}.'],
+'Product per H2S removed~hs_ratio~~{{1.931|volPerMass}}~From the supplier, for this product and this temperature. It opens with the ratio of [[cheminj]]. Field trials report about {{1.2|volPerMass|1}} to {{1.9|volPerMass|1}}.'],
 outputs: ['H2S removed~Weight per day that the product has to take out.', 'Product~Volume per day. Multiply by the days of the test for the order.', 'Injection rate~Setting of the dosing pump, per hour.', 'Inlet H2S, Outlet H2S~The same shares in grains per 100 scf, as sales contracts write them.'],
 verdicts: ['✓~Outlet target meets~The target is within the common limit of 4 ppm. Prove it with a sample.', '⚠~Outlet target is above~The common limit is 4 ppm. Lower the target, or make sure that your buyer or permit takes more.'],
 method: ['H2S to remove = gas rate × (inlet less outlet). Product = that weight × the use of the supplier.'],

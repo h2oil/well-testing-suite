@@ -59,7 +59,7 @@ problems: ['The page scrolls and the picture does not zoom~Press once in the pic
 shots: [{ id: 'view', view: 'both', alt: 'Flare Simulation: inputs, the 3D picture and the table of distances', caption: 'The page as it opens', callouts: [{ sel: '#fl_flow', n: 1 }, { sel: '#fl_stage', n: 2 }] },
 { id: 'res', view: 'desktop', alt: 'Distances of the radiation levels', caption: 'Radiation distances', target: '#fl_rad_s' }] },
 
-prv: { route: 'prv', reviewed: V, reviewedSrc: 'ad6f8275', units: 'dual', keywords: ['PSV', 'relief', 'orifice', 'chatter', 'back pressure', 'fire case', 'bellows', 'inlet loss'],
+prv: { route: 'prv', reviewed: V, reviewedSrc: '663c6bca', units: 'dual', keywords: ['PSV', 'relief', 'orifice', 'chatter', 'back pressure', 'fire case', 'bellows', 'inlet loss'],
 purpose: 'Orifice of a relief valve for gas, steam or liquid, and the pressure loss of the pipe in front of it.',
 refs: [{ std: 'API 520 Part I', note: 'sizing' }, { std: 'API 526', note: 'orifice letters' }], related: ['sephand', 'flare', 'vessel', 'liquidline'],
 topics: [
@@ -94,7 +94,7 @@ verdicts: ['✗~Required area exceeds largest standard T orifice~As for gas.', '
 example: { title: 'The liquid case the page opens with', set: PL, setup: ['**Set Pressure** {{300|pressureG}}, {{200|liquidRateSmall}} of oil.'], result: ['G: required “0.43 in²”.', 'The same valve without certificate needs “0.7 in²”: H.'], check: flow('liquid') },
 problems: ['The back pressure is refused~It has to be below the relieving pressure. Type both as gauge pressures.', 'Is a thermal relief valve this large?~No, it passes very little. Take its rate from [[liquidline]].'] },
 { id: 'inlet', title: 'Inlet line',
-quick: ['Open **Inlet line**.', 'Type the pipe between vessel and valve: **Pipe ID**, **Pipe Length**, **90° elbows** and **Gate valves**.', 'Type **Flow, valve wide open**: what the chosen valve passes, not your load.', 'Type the density at relieving pressure.', 'The loss has to stay below 3 % of the set pressure.'],
+quick: ['Open **Inlet line**.', 'Type the pipe between vessel and valve: **Pipe ID**, **Pipe Length**, **90° elbows** and **Gate valves**.', 'Type **Flow, valve wide open**: what the chosen valve passes, not your load.', 'Type the density at relieving pressure. Or press **Take from the gas tab**: set pressure, flow and density of the valve you sized.', 'The loss has to stay below 3 % of the set pressure.'],
 inputs: ['Set Pressure~pi_ps~p~250~The same as for the valve. It sets the limit.', 'Pipe ID~pi_id~L~3.068~Inside diameter. The strongest input: {{4.026|lengthSmall|3}} in place of {{3.068|lengthSmall|3}} cuts the loss to a third.', 'Pipe Length~pi_len~l~15~From the vessel to the valve flange.', 'Friction factor f~pi_f~~0.018~After Darcy, for clean steel. A chart after Fanning shows a quarter of it.',
 '90° elbows~pi_el~~2~Standard elbows. Long ones lose half as much.', 'Gate valves~pi_gv~~1~Full bore and locked open.', 'Rupture disk in the line~pi_rd~~No~Adds almost as much as three elbows.', 'Flow, valve wide open~pi_w~~{{50000|massRate}}~From the certificate of the valve. Without it take the line “Orifice … passes” of **Gas / vapour**.', 'Gas density at inlet~pi_rho~~{{1.2|density|1}}~At relieving pressure and temperature, not at standard conditions. Half the density doubles the loss.'],
 outputs: ['Large figure~Loss in % of the set pressure.', 'K Total~Sum of pipe, entrance and fittings.', 'Loss factors K~Table for fittings that have no field: add their loss by hand.'],

@@ -17,7 +17,7 @@ lh_s3_len: 250, lh_s3_od: 3.5, lh_s3_wall: 0.3, lh_s3_ins: 1.5, lh_s3_type: 'ins
 var PZ = { pp_fluid: 'liquid', pp_p: 500, pp_l: 500, pp_ql: 5000, pp_sg: 35, ev_svc: 'cont', ev_sol: 'free', ev_c: '', ev_p: 500, ev_t: 100, ev_ql: 5000, ev_glr: 1000, ev_sl: 0.85, ev_sg: 0.7, ev_z: 0.9, ev_id: 3.826, ev_sand: '' };
 return { guides: {
 
-flowline: { route: 'flowline', reviewed: V, reviewedSrc: 'c748d552', units: 'dual', keywords: ['multiphase', 'back pressure', 'flare line', 'flare header', 'PCV', 'choke outlet', 'Mach', 'erosional'],
+flowline: { route: 'flowline', reviewed: V, reviewedSrc: 'c19563ed', units: 'dual', keywords: ['multiphase', 'back pressure', 'flare line', 'flare header', 'PCV', 'choke outlet', 'Mach', 'erosional'],
 purpose: 'Pressure from the choke outlet to the separator and from the gas PCV to the flare tip, with the checks on choke, line and flare.',
 notDocumented: [{ pattern: '^fl_[wf][2-6]_(name|len|id|dz)$', why: 'the other rows of the two tables, explained at row 1' }, { pattern: '^fl_(calc|useheat)$', why: 'buttons of the old page: ' + BTN + '; the two temperatures come with Take from' }, { pattern: '^wts_t_', why: 'the tabs' }],
 boldExempt: ['Enter', 'Undo'],
@@ -94,7 +94,7 @@ setup: ['The line of the page with the coupled model, bare pipe, air at {{60|tem
 check: page('calcFlowline', mix(FL, { fl_tmode: 'heat', fl_tair: 60, fl_wind: 10, fl_eps: 0.9, fl_wall: 0.3, fl_ins: 0 }), { 'flowline.p2Choke': 309.54, 'flowline.result.well.tOut': 110.732 }) },
 problems: ['Arrival T on top has no effect~The coupled model is on. It works the arrival temperature out by itself.', 'The heat loss fields are pale~The linear model is on. Choose the coupled one in **Temperature model**.'] },
 { id: 'strip', title: 'Driving values of the line', keywords: ['WHP', 'separator pressure', 'arrival temperature'],
-quick: ['Press a value: its number is marked. Type the new one and press **Enter**.', 'Watch the answers under it change at once.', 'Press the unit in a cell to switch the page, or type the value with its unit.', '**Take from ▾** fills all seven from the simulator, the test sheet or the heat loss page.'],
+quick: ['Press a value: its number is marked. Type the new one and press **Enter**.', 'Watch the answers under it change at once.', 'Press the unit in a cell to switch the page, or type the value with its unit.', '**Take from ▾** fills them from the simulator, the test sheet or the heat loss page. The simulator brings its pipes too.'],
 inputs: ['WHP~fl_pwh~p~600~Flowing wellhead pressure before the choke. It only decides what the choke has to take.', 'Gas~fl_qg~~{{3|gasRate}}~Gas of the separator. All of it goes to the flare line. The gas still in the oil is added for the well line by itself. With 0 the flare line is not calculated.', 'Oil~fl_qo~Q~2000~Stock-tank rate.', 'Water~fl_qw~Q~500~Water rate at the separator.',
 'T choke~fl_t0~t~120~Temperature after the choke, not at the wellhead. The choke cools the gas. {{0|temperature}} to {{400|temperature}}.', 'Sep P~fl_psep~p~250~What the gas PCV holds. A higher value makes the line slower and the drop smaller, but the choke may leave critical flow.',
 'Arrival T~fl_t1~t~100~At the separator inlet. It counts only with the linear temperature model.'],
@@ -104,7 +104,7 @@ example: { title: 'A falling wellhead pressure', set: mix(FL, { fl_pwh: 360 }), 
 result: ['**P after choke** stays {{309.4|pressureG|1}}, but p2/p1 is now 0.87.', 'The choke is subcritical: a change at the separator reaches the well.'], check: page('calcFlowline', mix(FL, { fl_pwh: 360 }), { 'flowline.p2Choke': 309.42, 'flowline.chokeCritical': false }) },
 problems: ['Take from ▾ shows a source in grey~It has no result yet. The line under the name says what to do first.', 'The temperature after the choke is not known~Work it out on [[lineheat]] and take it from there.'] }] },
 
-lineheat: { route: 'lineheat', reviewed: V, reviewedSrc: '01e763b6', units: 'dual', keywords: ['heat loss', 'arrival temperature', 'insulation', 'buried', 'hydrate', 'Joule-Thomson'],
+lineheat: { route: 'lineheat', reviewed: V, reviewedSrc: 'e88f6650', units: 'dual', keywords: ['heat loss', 'arrival temperature', 'insulation', 'buried', 'hydrate', 'Joule-Thomson'],
 purpose: 'Temperature along a bare, insulated or buried line, with the cooling at chokes and a hydrate check for each piece.',
 notDocumented: [{ pattern: '^lh_s[2-6]_(name|len|od|wall|ins|type|depth|dpc)$', why: 'the other rows of the table, explained at row 1' }, { id: 'lh_calc', why: BTN }, { id: 'lh_gohyd', why: 'button beside the message about hydrates' }, { pattern: '^wts_t_', why: 'the tabs' }],
 boldExempt: ['Enter', 'Undo'], noRefs: 'Standard heat-transfer relations; the page names them under Method and limits.', related: ['flowline', 'hydrate', 'heater', 'cheminj'],

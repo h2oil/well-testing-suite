@@ -122,7 +122,7 @@
             },
             outputs: ['roe.x100_ft', 'roe.x500_ft', 'so2.so2_lbhr', 'so2.h2s_lbhr', 'scav.gal_d', 'scav.lb_d'],
             outUnits: ['ft', 'ft', 'lb/hr', 'lb/hr', 'gal/d', 'lb/d'],
-            example: { q: 10, ppm: 10000, fq: 5, fppm: 10000, fce: 98, sq: 5, sin: 50, sout: 4, ratio: 1.5 },
+            example: { q: 10, ppm: 10000, fq: 5, fppm: 10000, fce: 98, sq: 5, sin: 50, sout: 4, ratio: 1.931 },
             pure: true
         },
         testcost: {

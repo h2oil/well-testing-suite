@@ -594,7 +594,7 @@
         // Wire interactivity
         if (!_hasDoc) return;
 
-        function _applyLocationDefaults() {
+        function _applyLocationDefaults(all) {
             var sel = document.getElementById('wts_esdlo_location');
             if (!sel) return;
             var key = sel.value;
@@ -606,7 +606,7 @@
                 var w = document.getElementById('wts_esdlo_whsip');
                 if (v) v.value = d2.volume;
                 if (p) p.value = d2.pflow;
-                if (w) w.value = d2.whsip;
+                if (w && (all || String(w.value).trim() === '')) w.value = d2.whsip;      // the shut-in pressure belongs to the well, not to the place of the pilot (6.6, p13)
             }
             var sch = document.getElementById('wts_esdlo_schematic');
             if (sch) sch.innerHTML = _schematicSVG(key); _drawStrip(key);
@@ -618,7 +618,7 @@
             if (was) { was.wts_esdlo_location = from; if (_way && LOC_IDS.every(function (id) { return was[id] === _way.now[id]; })) was = _way.was; }      // one location after the other: Undo leads back to the own values
             _applyLocationDefaults(); _loc = locSel.value; if (!was || _loc === 'custom') return;
             from = was.wts_esdlo_location; var now = K.vals(LOC_IDS); _way = { was: was, now: now }; if (LOC_IDS.every(function (id) { return now[id] === was[id] || id === 'wts_esdlo_location'; })) return;
-            ui.done('Volume and pressures of this location are in the fields', { undo: function () { _way = null; K.put(was); _loc = from; _drawLoc(); } });
+            ui.done('Volume and flowing pressure of this location are in the fields', { undo: function () { _way = null; K.put(was); _loc = from; _drawLoc(); } });
         });
 
         var resetBtn = document.getElementById('wts_esdlo_reset_btn');
@@ -637,7 +637,7 @@
             if (ps) ps.value = '';
             var sgEl = document.getElementById('wts_esdlo_sg');
             if (sgEl) sgEl.value = 0.78;
-            _applyLocationDefaults(); _loc = loc; if (loc === 'custom') [['volume', 'volume'], ['pflow', 'pflow'], ['whsip', 'whsip']].forEach(function (x) { var e = document.getElementById('wts_esdlo_' + x[0]); if (e) e.value = DEFAULTS.custom[x[1]]; });
+            _applyLocationDefaults(true); _loc = loc; if (loc === 'custom') [['volume', 'volume'], ['pflow', 'pflow'], ['whsip', 'whsip']].forEach(function (x) { var e = document.getElementById('wts_esdlo_' + x[0]); if (e) e.value = DEFAULTS.custom[x[1]]; });
             _runCalc();
             if (!was) return; var now = K.vals(ALL_IDS), same = ALL_IDS.every(function (id) { return now[id] === was[id]; });
             ui.done(same ? 'The fields hold the values of the preset' : 'Preset ' + (DEFAULTS[loc] || {}).label.replace(/\.+$/, '') + ' is in the fields', same ? {} : { undo: function () { K.put(was); _loc = was.wts_esdlo_location; _drawLoc(); } });
@@ -668,6 +668,11 @@
     var LOC_IDS = ['wts_esdlo_location', 'wts_esdlo_volume', 'wts_esdlo_pflow', 'wts_esdlo_whsip'];
     var ALL_IDS = LOC_IDS.concat(['wts_esdlo_qleak', 'wts_esdlo_temp', 'wts_esdlo_sg', 'wts_esdlo_tresp', 'wts_esdlo_margin', 'wts_esdlo_psl']);
     var _strip = null, _from = null, _keepLoc = false;
+    // why it fails stands under the FAIL tile (6.6, h7): on a phone the results are a screen further down
+    function _sayWhy(F) {
+        if (!F.ans) return; var e = F.whyBox, t = _res && !_res.error && !_res.pass ? '✗ ' + _res.rationale : ''; if (!e) { e = F.whyBox = document.createElement('div'); e.className = 'rp-skip pgk-l'; e.style.cssText = 'color:var(--red);padding:2px 2px 0'; e.setAttribute('data-rp-nosnap', ''); F.ans.parentNode.insertBefore(e, F.ans.nextSibling); }
+        if (e.textContent !== t) e.textContent = t; e.hidden = !t;
+    }
     function _drawLoc() { var sel = document.getElementById('wts_esdlo_location'), sch = document.getElementById('wts_esdlo_schematic'); if (sel && sch) { sch.innerHTML = _schematicSVG(sel.value); _drawStrip(sel.value); } }
     // the line of equipment with the three taps of a lo-pilot (23-esd-hipilot.js); the drawing itself stays for the report
     function _drawStrip(key) {
@@ -678,7 +683,7 @@
     // whose numbers these are, as long as nobody typed one
     function _sayFrom(i) {
         if (!_from) return; var l = document.getElementById('wts_esdlo_location'), d = l && l.value !== 'custom' && DEFAULTS[l.value], near = function (a, b) { return Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b)); };
-        _from.textContent = d && near(i.sectionVolume_ft3, d.volume) && near(i.sectionFlowingPressure_psig, d.pflow) && near(i.detectableLeakRate_MMscfd, 25) && near(i.esdResponseTime_s, 5) && near(i.gasSG, 0.78) && near(i.safetyMargin_psig, 5) && near(i.sectionTemp_F, 60) && near(i.whsip_psig, d.whsip) && i.pslSetpoint_psig === '' ? 'Values this page starts with for the location, not those of your well. Type your own.' : '';
+        _from.textContent = d && near(i.sectionVolume_ft3, d.volume) && near(i.sectionFlowingPressure_psig, d.pflow) && near(i.detectableLeakRate_MMscfd, 25) && near(i.esdResponseTime_s, 5) && near(i.gasSG, 0.78) && near(i.safetyMargin_psig, 5) && near(i.sectionTemp_F, 60) && near(i.whsip_psig, DEFAULTS.upstreamChoke.whsip) && i.pslSetpoint_psig === '' ? 'Values this page starts with for the location, not those of your well. Type your own.' : '';
     }
     var CSS = '.main:is([data-w=xl],[data-w=l]) #wts_esdlo_root .wts-out{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:0 8px;align-items:start}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_results{display:contents}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_root .wts-out>*,.main:is([data-w=xl],[data-w=l]) #wts_esdlo_results>*{grid-column:1/-1;margin-bottom:8px;order:5}' +
         '.main:is([data-w=xl],[data-w=l]) #wts_esdlo_root .wts-out>.lo-status{grid-area:1/1/2/2}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_results>.rbox{grid-area:2/1/3/2}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_results>.pgk-scroll{grid-area:1/2/4/3}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_results>.val-error{grid-area:1/2/2/3}.main:is([data-w=xl],[data-w=l]) #wts_esdlo_root .wts-out>.lo-draw{order:4}' +
@@ -707,10 +712,10 @@
                 return [{ label: 'Lo-pilot', value: r.pass ? 'PASS' : 'FAIL', st: s, at: '#wts_esdlo_status' }, { label: 'Recommended PSL', value: none ? '—' : _rec(r), st: none ? 'bad' : null, title: none ? 'None: the false-trip margin is larger than the flowing pressure' : 'Flowing pressure less the false-trip margin', at: '#wts_esdlo_results .rbox' },
                     { label: 'Trips after', value: never ? 'never' : _fmt(r.timeToTrip_s, 2) + ' s', st: never || !r.inTime ? 'bad' : null, title: r.aboveAtm ? '' : 'A leak cannot take the section below atmospheric pressure', at: '#wts_esdlo_status' }, { label: 'Pressure drop', value: _u(r.pressureDrop_psi, 'pressure', 1, 'psi') }]; },
             // three rows only repeat an input: out of sight, in the report. So does a time to a set point that is never reached
-            after: function (F) { [].forEach.call(F.res[0].querySelectorAll('table tr'), function (t) { if (/^(Section gas temperature|False-trip margin|WHSIP)/.test(t.textContent.trim()) || (_res && !_res.error && !_res.aboveAtm && /^Time to reach PSL/.test(t.textContent.trim()))) [].forEach.call(t.cells, function (c) { c.classList.add('pgk-x'); }); }); },
+            after: function (F) { [].forEach.call(F.res[0].querySelectorAll('table tr'), function (t) { if (/^(Section gas temperature|False-trip margin|WHSIP)/.test(t.textContent.trim()) || (_res && !_res.error && !_res.aboveAtm && /^Time to reach PSL/.test(t.textContent.trim()))) [].forEach.call(t.cells, function (c) { c.classList.add('pgk-x'); }); }); _sayWhy(F); },
             bar: {
                 // pressure and temperature belong to the tap: wellhead for PSL A and B, behind the production choke for PSL C. The row names the place (data-take)
-                take: { sim: { wts_esdlo_pflow: pOf, wts_esdlo_temp: tOf, wts_esdlo_sg: 'sg' }, sheet: { wts_esdlo_pflow: pOf, wts_esdlo_temp: tOf },
+                take: { sim: { wts_esdlo_pflow: pOf, wts_esdlo_whsip: 'sithp', wts_esdlo_temp: tOf, wts_esdlo_sg: 'sg' }, sheet: { wts_esdlo_pflow: pOf, wts_esdlo_temp: tOf },
                     esdhi: { label: 'ESD Hi-Pilot', hint: 'volume, gas gravity, temperature', why: 'Nothing was entered there yet', get: function () { var f = P.saved('esdhi'); return f.wts_esdhi_sg == null ? null : f; },
                         map: { wts_esdlo_volume: function (f) { return same(f) ? f.wts_esdhi_volume : null; }, wts_esdlo_sg: 'wts_esdhi_sg', wts_esdlo_temp: function (f) { return name('temp', 'Section gas temperature', 'section of the hi-pilot', same(f) ? f.wts_esdhi_temp : null); } } } },
                 tools: [{ id: 'wts_esdlo_preset', label: 'Reset to preset', title: 'Puts the values of the chosen location and the usual leak, time and margin back into the fields', run: function () { _keepLoc = true; try { document.getElementById('wts_esdlo_reset_btn').click(); } finally { _keepLoc = false; } } }]

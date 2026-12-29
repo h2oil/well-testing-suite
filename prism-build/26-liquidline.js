@@ -180,7 +180,11 @@
     // the bore needed for the same vent capacity.
     var K_GAS = 1.27, R_CRIT = Math.pow(2 / (K_GAS + 1), K_GAS / (K_GAS - 1));   // 0.5512
     function _cd(cd) { cd = Number(cd); return (isFinite(cd) && cd > 0 && cd <= 1) ? cd : 1; }
-    function WTS_ro_size(Q_target_MMscfd, P1_psia, gasSG, T_R, Cd) {
+    // 6.6 (review p12): real gas in front of the bore, Q ∝ 1/√Z (API 520 Eq. 2 with its Z). Z of the shared engine (Sutton + DAK), at most 1, so a bore never
+    // passes less than with the ideal gas of before. Provisional: the vent and the blowby through the LCV keep their own simple laws.
+    function _z(z) { z = Number(z); return isFinite(z) && z > 0.2 && z < 1 ? z : 1; }
+    function _gasZ(P1_psia, gasSG, T_F) { try { var r = typeof G.WTS_gaspvt_z === 'function' ? G.WTS_gaspvt_z({ sg: gasSG, p: P1_psia, t: T_F }) : null; return r && r.ok ? _z(r.z) : 1; } catch (e) { return 1; } }
+    function WTS_ro_size(Q_target_MMscfd, P1_psia, gasSG, T_R, Cd, Z) {
         Cd = _cd(Cd);
         Q_target_MMscfd = Number(Q_target_MMscfd);
         P1_psia = Number(P1_psia);
@@ -189,7 +193,7 @@
         if (!(Q_target_MMscfd > 0) || !(P1_psia > 0) || !(gasSG > 0) || !(T_R > 0)) {
             return { d_64ths: 0, d_inch: 0, regime: 'critical' };
         }
-        var d_sq = Q_target_MMscfd * Math.sqrt(gasSG * T_R) / (Cd * RO_K * P1_psia);
+        var d_sq = Q_target_MMscfd * Math.sqrt(gasSG * T_R * _z(Z)) / (Cd * RO_K * P1_psia);
         var d_64 = Math.sqrt(Math.max(0, d_sq));
         return {
             d_64ths: d_64,
@@ -201,14 +205,14 @@
     /**
      * Inverse of WTS_ro_size — given bore (64ths), what flow does it pass.
      */
-    function WTS_ro_flow(d_64ths, P1_psia, gasSG, T_R, Cd) {
+    function WTS_ro_flow(d_64ths, P1_psia, gasSG, T_R, Cd, Z) {
         Cd = _cd(Cd);
         d_64ths = Number(d_64ths);
         P1_psia = Number(P1_psia);
         gasSG   = Number(gasSG);
         T_R     = Number(T_R);
         if (!(d_64ths > 0) || !(P1_psia > 0) || !(gasSG > 0) || !(T_R > 0)) return 0;
-        return Cd * RO_K * d_64ths * d_64ths * P1_psia / Math.sqrt(gasSG * T_R);
+        return Cd * RO_K * d_64ths * d_64ths * P1_psia / Math.sqrt(gasSG * T_R * _z(Z));
     }
 
     /**
@@ -347,6 +351,7 @@
 
         var T_R = T_F + 459.67;
         var P1_psia = sepP_psig + 14.7;
+        var Z1 = _gasZ(P1_psia, gasSG, T_F);
 
         // Cv from LCV size table
         var Cv = LCV_CV_TABLE[lcv_size] || LCV_CV_TABLE[4];
@@ -363,12 +368,12 @@
         // 4. Required RO bore size to drop Q_lcv → Q_vent at separator pressure
         var ro_target_size = NaN;
         if (ro_required && Q_vent > 0) {
-            ro_target_size = WTS_ro_size(Q_vent, P1_psia, gasSG, T_R, ro_cd).d_64ths;
+            ro_target_size = WTS_ro_size(Q_vent, P1_psia, gasSG, T_R, ro_cd, Z1).d_64ths;
         }
 
         // 5. Throughput of installed RO at the design pressure
         var Q_ro_installed = isFinite(ro_size_64) && ro_size_64 > 0
-            ? WTS_ro_flow(ro_size_64, P1_psia, gasSG, T_R, ro_cd)
+            ? WTS_ro_flow(ro_size_64, P1_psia, gasSG, T_R, ro_cd, Z1)
             : NaN;
 
         // 6. Critical (choked-flow) pressure behind the RO: r_c·P1 with
@@ -425,7 +430,7 @@
             p_downstream_ro_psig: p_down_ro_psig,
             p_critical_ro_psig: p_down_ro_psig,
             ro_choked_at_tank_rating: ro_choked_at_tank,
-            ro_cd: ro_cd,
+            ro_cd: ro_cd, ro_z: Z1,
             flammability_basis: 'illustrative',
             flammability: flammability,
             rationale: rationale
@@ -797,6 +802,8 @@
         + '      <td style="padding:4px 6px;text-align:right">' + _u(r.p_downstream_ro_psig, 'pressureG', 0, 'psig') + '</td></tr>'
         + '  <tr><td style="padding:4px 6px;color:var(--text2,#8b949e)">RO at the tank rating</td>'
         + '      <td style="padding:4px 6px;text-align:right">' + (r.ro_choked_at_tank_rating ? 'choked' : 'sub-critical (passes less: the choked sizing is conservative)') + '</td></tr>'
+        + '  <tr><td style="padding:4px 6px;color:var(--text2,#8b949e)">Gas Z in front of the RO</td>'
+        + '      <td style="padding:4px 6px;text-align:right">' + (r.ro_z < 1 ? r.ro_z.toFixed(3) + ' (real gas: passes ' + ((1 / Math.sqrt(r.ro_z) - 1) * 100).toFixed(0) + ' % more than an ideal gas; provisional)' : '1 (ideal gas)') + '</td></tr>'
         + '</table>'
         + '<div class="ll-why ll-' + r.protection_status + '" style="margin-top:8px;padding:8px;border-radius:4px;font-size:11px;'
         +   'background:rgba(88,166,255,0.06);border:1px solid rgba(88,166,255,0.18);color:var(--text2,#c9d1d9)">'

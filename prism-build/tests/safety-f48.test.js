@@ -230,7 +230,8 @@ module.exports = [
       // Hand: RO_K = 24·379.49·C·(π/4/64²)/√28.9647·1e-6, C = 520·√(k·(2/(k+1))^((k+1)/(k−1))), k 1.27
       const k = 1.27, Cc = 520 * Math.sqrt(k * Math.pow(2 / (k + 1), (k + 1) / (k - 1)));
       const RO_K = 24 * 379.49 * Cc * Math.PI / 4 / 4096 / Math.sqrt(28.9647) * 1e-6;
-      const P1 = 1454.7, sq = Math.sqrt(0.78 * 559.67);
+      const P1 = 1454.7, sq = Math.sqrt(0.78 * 559.67 * r1.ro_z);      // real gas in front of the bore since 6.6 (review p12); Z about 0.75 here
+      assert.within(r1.ro_z, 0.73, 0.78, 'Z ' + r1.ro_z);
       const dReq = (cd) => Math.sqrt(r1.vent_max_capacity_MMscfd * sq / (cd * RO_K * P1));
       assert.near(r1.ro_required_size_64ths, dReq(1), 1e-6, 'Cd 1: required bore unchanged');
       assert.near(r6.ro_required_size_64ths, dReq(0.61), 1e-6, 'Cd 0.61: larger bore');

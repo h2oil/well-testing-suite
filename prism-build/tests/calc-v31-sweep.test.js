@@ -122,16 +122,16 @@ module.exports = [
       const sand = rowText(app, '#ev_res', 'Sand erosion screen');
       assert.match(sand, /^[\d.,]+ mm\/y \(/, 'mm/y first: ' + sand);
       assert.match(sand, / 32(\.0\d?)? kg\/10⁶ Sm³/);
-      // H2S: metres and kg first; scavenger consumption tagged L/kg (1.5 gal/lb = 12.52 L/kg)
+      // H2S: metres and kg first; scavenger consumption tagged L/kg (1.931 gal/lb = 16.12 L/kg; 1.5 before 6.6)
       go(app, 'h2sroe', true);
       assert.match(rowText(app, '#hs_roe_res', '100 ppm radius of exposure'), /^[\d.,]+ m \([\d.,]+ ft\)$/);
       assert.match(rowText(app, '#hs_roe_res', 'H2S release'), /^[\d.,]+ kg\/d \(/);
       assert.match(rowText(app, '#hs_so2_res', 'SO2'), /^[\d.,]+ kg\/hr \(/);
       assert.match(rowText(app, '#hs_scv_res', 'Product'), /^[\d.,]+ L\/d \(/);
       assert.includes(labelOf(app, 'hs_ratio'), '(L/kg)');
-      assert.near(parseFloat(app.el('hs_ratio').value), 1.5 * 8.34540445, 0.01);
+      assert.near(parseFloat(app.el('hs_ratio').value), 1.931 * 8.34540445, 0.01);
       // the computed product volume is unchanged by the unit system: 5 MMscfd, 50 → 4 ppm, 1.5 gal/lb
-      const lbd = 5e6 * 46e-6 / 379.48 * 34.081, Ld = lbd * 1.5 * 3.785411784;
+      const lbd = 5e6 * 46e-6 / 379.48 * 34.081, Ld = lbd * 1.931 * 3.785411784;
       assert.near(parseFloat(rowText(app, '#hs_scv_res', 'Product').replace(/,/g, '')), Ld, 0.05);
       noErrors(assert, app);
     },

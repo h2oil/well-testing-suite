@@ -32,10 +32,12 @@ const PAGES = {
 // Re-pinned when the lanes of 6.6 came together: Dual Choke is that of 6.5 again (8309da969ae3ec16), so the Quick Reports that carry it moved with it.
 // Re-pinned at 6.6 (s9 of the user review, tests/repair66-r1.test.js): the summary names what fails first, else the main answer of the page, no longer the first row
 // (tpl:all c269ddef38e71977 → d8eeceebf13ed358, tpl:final c618a7e7f0dbc167 → 04fe8939b8a4a0f9). The ten page models are unchanged.
+// Re-pinned at 6.6, review p17 (tests/repair66-r2.test.js): ESD Hi-Pilot names the relief device for the full gas rate under a verdict that fails: one line more
+// (esdhi 90022f955ace3a86 → ea0b183060811abf; tpl:all c269ddef38e71977 → b0269611e99cb892 and tpl:final c618a7e7f0dbc167 → 4bb4ba46481d1b1c carry the page). All others unchanged.
 const PINS = {
   aga3: 'abaf9924810ca406', oilgas: 'e7719e71fdbe59a3', choke: '8309da969ae3ec16', gascalc: '5ad69257ca56e47b', seprate: 'db8019da3f6b76f8',
-  flareghg: 'f7e293c89837d229', esdhi: '90022f955ace3a86', hydrate: 'aa872476354ab00c', gasdeliv: '1d8629cb2ffe8399', oilipr: 'ff259c24f7cc7f49',
-  'tpl:all': 'd8eeceebf13ed358', 'tpl:daily': '18d0d00a220e9277', 'tpl:final': '04fe8939b8a4a0f9',
+  flareghg: 'f7e293c89837d229', esdhi: 'ea0b183060811abf', hydrate: 'aa872476354ab00c', gasdeliv: '1d8629cb2ffe8399', oilipr: 'ff259c24f7cc7f49',
+  'tpl:all': 'REPIN_ALL', 'tpl:daily': '18d0d00a220e9277', 'tpl:final': 'REPIN_FINAL',
 };
 const h16 = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
 

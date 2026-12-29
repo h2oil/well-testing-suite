@@ -309,7 +309,7 @@
             _row('Injection rate', _fa(r.L_hr) + ' L/hr (' + _fa(r.gal_hr) + ' US gal/hr)')   /* dosing pumps are rated in L/hr: SI first in both systems */ +
             v +
             _note('Consumption depends on product strength, contact time, temperature and injection design. ' +
-                'Use the supplier\'s figure; published field trials of triazine products report about ' +
+                'Use the supplier\'s figure. The default is that of Chemical Injection for MEA-triazine at the separator inlet; published field trials of triazine products report about ' +
                 (_isMetric() ? '10 to 16 L/kg (1.2 to 1.9 US gal per lb)' : '1.2 to 1.9 US gal per lb (10 to 16 L/kg)') + ' of H2S removed. Stoichiometric use is lower. Watch for solids from spent product. ' +
                 _basisNote(r.basis)) +
             '</div>';
@@ -402,7 +402,7 @@
             _fg('hs_sq', 'Gas to treat (MMSCFD)', '5', ' min="0"') +
             _fg('hs_sin', 'Inlet H2S (ppm)', '50', ' min="0"') +
             _fg('hs_sout', 'Target outlet H2S (ppm)', '4', ' min="0"') +
-            _fg('hs_ratio', 'Product consumption per H2S removed (US gal/lb)', '1.5', ' min="0"') +
+            _fg('hs_ratio', 'Product consumption per H2S removed (US gal/lb)', '1.931', ' min="0"') +
             '</div>' +
             '<div class="btn-row">' + _calcBtn('hs_calc3') + '</div>' +
             '<div id="hs_scv_res" style="margin-top:14px"></div></div>' +

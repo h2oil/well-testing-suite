@@ -75,6 +75,8 @@
     function velN(ms) { var v = metric() ? ms : ms / MS; return num(v, metric() || v < 10 ? 2 : 1); }      // two decimals where a limit of 9.84 ft/s is judged
     function inFt(text) { return metric() ? text : String(text).replace(/(\d[\d,.]*) m\/s/g, function (m, x) { var k = G._shKeep && G._shKeep.ms && G._shKeep.ms[x], v = k != null ? k : parseFloat(x.replace(/,/g, '')); v /= MS; return num(v, v < 10 ? 2 : 1) + ' ft/s'; }); }
     function big(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+    // water cut of the simulator; water alone counts as 99.9 %: these pages need some oil in the liquid
+    function WC(g) { return g.oil + g.water > 0 ? Math.min(99.9, 100 * g.water / (g.oil + g.water)) : null; }
     function sephandAfter(F) {
         var K = G._shKeep, R = $('sh_res'); if (!R) return; var w = F.root; w.classList.toggle('is-2ph', !!($('sh_service') && $('sh_service').value === '2'));
         var q = $('sh_qo'), l = q && q.closest('.fg-item').querySelector('label'); if (l) l.setAttribute('data-short', $('sh_qbasis').value === 'blpd' ? 'Liquid' : 'Oil');
@@ -96,7 +98,7 @@
         var rows = K.checks.map(function (c) {
             var n = nm[c.label] || c.label; if (c.skipped) return '<tr><td>' + n + '</td><td colspan="4" class="sh-no">not fitted</td></tr>';
             var warn = c.passUser && c.vEros && !c.passEros, h = c.passUser ? '' : K.hints[K.nVessel + nx++];
-            return '<tr class="' + (c.passUser ? warn ? 'is-warn' : '' : 'is-bad') + (h ? ' has-cr' : '') + '"><td>' + n + '</td><td>' + (c.qty > 1 ? c.qty + ' × ' : '') + _shIn(c.d_in) + '</td><td class="sh-v">' + velN(c.v_ms) + (c.passUser ? ' ✓' : ' ✗') + '</td><td>' + velN(c.vLim) + '</td><td class="sh-e">' + (c.vEros == null ? '–' : velN(c.vEros) + (c.passEros ? ' ✓' : ' ⚠')) + '</td></tr>' +
+            return '<tr class="' + (c.passUser ? warn ? 'is-warn' : '' : 'is-bad') + (h ? ' has-cr' : '') + '"><td>' + n + '</td><td>' + (c.qty > 1 ? c.qty + ' × ' : '') + _shIn(c.d_in) + '</td><td class="sh-v">' + (c.choked ? 'choked' : velN(c.v_ms)) + (c.passUser ? ' ✓' : ' ✗') + '</td><td>' + velN(c.vLim) + '</td><td class="sh-e">' + (c.vEros == null ? '–' : velN(c.vEros) + (c.passEros ? ' ✓' : ' ⚠')) + '</td></tr>' +
                 (h ? '<tr class="sh-cr"><td colspan="5">' + esc(big(inFt(h.replace(/^[^:]*:\s*/, '')))) + '</td></tr>' : '');
         }).join('');
         var o = put(R, 'sh_out_s', 'Outlet velocities', '<table class="dtable sh-tb" data-no-stack><tr><th>Outlet</th><th>Size</th><th>Velocity (' + uv + ')</th><th>Your limit</th><th>API RP 14E</th></tr>' + rows + '</table>' + (K.inp.zMode === 'manual' ? '<div class="sh-note">Your Z counts in the vessel. ' + (K.r.Z_dsOwn ? 'Behind the PCV the page works with its own Z, ' : 'The page has no Z of its own for this gas: behind the PCV it takes yours too, ') + num(K.r.Z_ds, 3) + '.</div>' : ''), box(R, 'Required Cv')); o.classList.add('pgk-wide'); o.style.setProperty('--pgk-o', 0); o.setAttribute('data-wts-pane', 'outlets');
@@ -141,7 +143,7 @@
                 seprate: { label: 'Separator Rating', hint: 'vessel, conditions, rates', why: 'Nothing entered there yet', get: function () { var f = kit().saved('seprate'); return f.sr_id == null ? null : f; },
                     map: { sh_orient: 'sr_orient', sh_id: 'sr_id', sh_len: 'sr_len', sh_nll: 'sr_nll', sh_mist: 'sr_mist', sh_p: 'sr_p', sh_t: function (g) { return F2C(g.sr_t); }, sh_qbasis: function () { return 'bopd'; }, sh_qo: 'sr_qo', sh_qg: 'sr_qg', sh_bsw: 'sr_bsw', sh_gsg: 'sr_gsg', sh_api: 'sr_api', sh_foam: 'sr_foam', sh_zmode: function (g) { return g.sr_z ? 'manual' : 'auto'; }, sh_zman: function (g) { return g.sr_z || kitStored('sh_zman'); } } },
                 sheet: { sh_qbasis: function () { return 'bopd'; }, sh_qo: 'oil', sh_qg: 'gas', sh_bsw: function (g) { return g.oil != null && g.water != null && g.oil + g.water > 0 ? 100 * g.water / (g.oil + g.water) : null; }, sh_p: 'psep', sh_t: function (g) { return F2C(g.tsep); } },
-                sim: { sh_qbasis: function () { return 'bopd'; }, sh_qo: 'oil', sh_qg: 'gas', sh_bsw: function (g) { return g.oil + g.water > 0 ? 100 * g.water / (g.oil + g.water) : null; }, sh_p: 'psep', sh_gsg: 'sg', sh_api: 'api' } } }
+                sim: { sh_qbasis: function (g) { return g.oil > 0 ? 'bopd' : 'blpd'; }, sh_qo: function (g) { return g.oil > 0 ? g.oil : g.water; }, sh_qg: 'gas', sh_bsw: WC, sh_p: 'psep', sh_t: function (g) { return F2C(g.tarr); }, sh_id: 'sepID', sh_len: 'sepL', sh_gsg: 'sg', sh_api: 'api' } } }
         });
         if (!F) return; side(['sh_nll', 'sh_foam']); $('sh_nll').title = $('sh_hhll').title = 'Slug capacity is the room from the normal level to the high-high level'; $('sh_oilfrac').title = 'Share of the length in front of the weir';
         ['sh_gqty', 'sh_oqty', 'sh_wqty'].forEach(function (i) { side([i], 'sh-four'); $(i).options[1].label = '2'; $(i).title = 'Number of parallel lines; two share the flow 50/50'; });
@@ -269,6 +271,14 @@
             if (b) { each(b.querySelectorAll('.val-error'), function (x) { x.className = 'pk-over'; }); each(b.querySelectorAll('hr'), function (x) { x.style.margin = '4px 0'; }); each(b.querySelectorAll('.rv'), function (x) { x.style.fontSize = ''; }); var o = b.querySelector('.pk-big'); if (!o) { o = mk('div', 'pk-big rp-skip'); b.insertBefore(o, b.querySelector('.rbox-title').nextSibling); } o.className = 'pk-big rp-skip' + (h && h.st ? ' is-' + h.st : ''); o.innerHTML = h ? '<b>' + esc(h.big) + '</b><span>' + esc(h.text) + '</span>' : ''; }
             each(t ? t.querySelectorAll('tr') : [], function (r) { var on = !!(h && h.id && r.cells[0] && r.cells[0].tagName === 'TD' && words(r.cells[0]) === h.id && h.st !== 'bad'); r.classList.toggle('is-on', on); });
         }; }
+        // 6.6 (p9): the inlet line of the valve that was sized on the gas tab: its set pressure, what its orifice passes, and the gas at relieving conditions (ρ = P·M / (R·Z·T))
+        function fromGas(p) {
+            var r = mk('div', 'btn-row rp-skip', '<button type="button" class="wts-b" id="pi_fromgas">Take from the gas tab</button>'), b = r.firstChild, first = p.querySelector('.wts-line'); if (!first) return; first.parentNode.insertBefore(r, first); r.style.margin = '0 0 6px';
+            b.addEventListener('click', function () {
+                var g = (G._prvBy || {}).gas, U = G.WTS_ui, w = g && g.A_in2 > 0 && g.orifice.area_in2 >= g.A_in2 ? g.W * g.orifice.area_in2 / g.A_in2 : 0, no = !g ? 'The gas tab has no result yet. Size the valve there first' : !(w > 0) ? 'The gas tab has no orifice that is large enough' : ''; if (!U) return; if (no) { U.refuse(b, no); return; }
+                U.take({ title: 'From the gas tab, orifice ' + g.orifice.id, from: 'the gas tab', rows: [kit().row('pi_ps', g.Ps), kit().row('pi_w', Math.ceil(w)), kit().row('pi_rho', Number((g.P1 * g.M / (10.7316 * g.Z * g.T)).toPrecision(4)))] });
+            });
+        }
         function dress(k, p) {
             each(root.querySelectorAll('.pk-unseen[data-wts-pane="' + k + '"]'), function (x) { x.remove(); }); p.classList.remove('cols-2'); p.setAttribute('data-wts-pane', k); p.setAttribute('data-help', k); var res = T[k][1] + '_res';
             var rc = p.querySelector('#' + res).closest('.card'), info = rc.querySelector('.info-bar'), tb = rc.querySelector('table'); if (info) info.classList.add('pk-info'); if (tb) tb.classList.add('pk-kt');
@@ -276,6 +286,7 @@
             F[k] = kit().mount('prv', p, { live: [[T[k][2], res]], width: '356px', left: LEFT[k], short: SHORT, rules: RULES[k], help: k, after: after(k), now: function () { var h = head(k); return h ? [k === 'inlet' ? 'Inlet line' : 'Orifice', h.now] : null; }, fold: [['Method', '.pk-info']].concat(tb && k === 'inlet' ? [['Loss factors K', '.pk-kt']] : []),
                 gate: k === 'steam' ? [{ ids: ['ps_t'], on: function () { return $('ps_type').value === 'sup'; }, why: 'Counts only for superheated steam' }] : [] });
             if (G.WTS_rpOrder) delete G.WTS_rpOrder.prv;      // every field stays in its card, so the report needs no table of moved fields
+            if (k === 'inlet') fromGas(p);
             if (!F[k]) return; F[k].say = (function (o, e) { o[k] = e; return o; })({}, F[k].say['']);      // the tab stands around the frame here: its check lines go by the name of the tab
             F[k].out.classList.add('pk-grid'); if (tb && k === 'inlet') { F[k].out.insertBefore(tb.closest('.wts-fold'), F[k].res[0]); F[k].folds.forEach(function (x) { if (x.el.contains(tb)) x.api.open(true, true); }); } each([$(T[k][1] + '_vtype')], function (x) { if (x && /spring/.test(x.options[0].textContent)) x.options[0].label = 'Conventional (spring)'; }); each(F[k].out.querySelectorAll('.card'), function (c) { if (/API 526/.test(words(c.querySelector('.card-title')))) c.classList.add('pk-api'); });
         }
@@ -310,7 +321,7 @@
                 sephand: { label: 'Separator Handling', hint: 'vessel, conditions, rates', why: 'Nothing entered there yet', get: function () { var f = kit().saved('sephand'); return f.sh_id == null ? null : f; }, map: { sr_orient: 'sh_orient', sr_id: 'sh_id', sr_len: 'sh_len', sr_nll: 'sh_nll', sr_mist: 'sh_mist', sr_p: 'sh_p', sr_t: function (g) { return g.sh_t === '' || g.sh_t == null ? null : +g.sh_t * 1.8 + 32; },
                     sr_qo: function (g) { return g.sh_qbasis === 'blpd' ? +g.sh_qo * (1 - +g.sh_bsw / 100) : g.sh_qo; }, sr_qg: 'sh_qg', sr_bsw: 'sh_bsw', sr_api: 'sh_api', sr_gsg: 'sh_gsg', sr_foam: 'sh_foam' } },
                 sheet: { sr_qo: 'oil', sr_qg: 'gas', sr_bsw: function (g) { return g.oil != null && g.water != null && g.oil + g.water > 0 ? 100 * g.water / (g.oil + g.water) : null; }, sr_p: 'psep', sr_t: 'tsep' },
-                sim: { sr_qo: 'oil', sr_qg: 'gas', sr_bsw: function (g) { return g.oil + g.water > 0 ? 100 * g.water / (g.oil + g.water) : null; }, sr_p: 'psep', sr_gsg: 'sg', sr_api: 'api' } } }
+                sim: { sr_qo: function (g) { return g.oil > 0 || !(g.water > 0) ? g.oil : g.water * 0.001 / 0.999; }, sr_qg: 'gas', sr_bsw: WC, sr_p: 'psep', sr_t: 'tarr', sr_id: 'sepID', sr_len: 'sepL', sr_gsg: 'sg', sr_api: 'api' } } }
         }); if (!F) return; F.out.classList.add('pk-grid'); $('sr_mist').options[0].label = 'No (knock-out)'; $('sr_z').setAttribute('aria-label', 'Z-factor'); foldText(F, 'sr_z', function () { var e = st('seprate'), t = $('sr_z').value; return String(t).trim() !== '' ? t + ' entered' : e ? num(e.Z, 3) + ' calculated' : 'calculated'; });
     };
 
@@ -340,6 +351,7 @@
         var F = kit().mount('heater', body, {
             live: [['calcHeater', 'ih_res']], width: '356px', left: [{ head: 'Liquid', cols: 2, ids: ['ih_q', 'ih_wc', 'ih_api', 'ih_ti', 'ih_to'] }, { head: 'Gas in the coil', cols: 2, ids: ['ih_qg', 'ih_gsg', 'ih_p', 'ih_pdn'] }, { head: 'Heater', cols: 2, ids: ['ih_eff', 'ih_burn'] }],
             short: { ih_q: 'Liquid rate, oil + water', ih_ti: 'Inlet temperature', ih_to: 'Outlet temperature', ih_eff: 'Efficiency', ih_pdn: 'Pressure after the choke', ih_wc: 'Water cut', ih_p: 'Coil pressure' }, units: { ih_ti: ['temperature', 'degC'], ih_to: ['temperature', 'degC'] },
+            bar: { take: { sim: { ih_q: function (g) { return g.oil + g.water; }, ih_wc: 'wc', ih_api: 'api', ih_ti: function (g) { return F2C(Math.round(g.segs[2].Tout * 10) / 10); }, ih_to: function (g) { return F2C(g.tout); }, ih_qg: 'gas', ih_gsg: 'sg', ih_p: function (g) { return Math.round(g.segs[2].Pout * 10) / 10; }, ih_eff: function (g) { return g.eff * 100; } } } },
             rules: { ih_q: atLeast0('Liquid rate'), ih_api: above('API gravity'), ih_wc: ['Water cut', 0, 100, '%'], ih_eff: ['Heater efficiency', 0, 100, '%', { above: true }], ih_qg: atLeast0('Gas rate'), ih_ti: ['Inlet temperature', -273.15, Infinity, '', { above: true }], ih_to: ['Outlet temperature', -273.15, Infinity, '', { above: true }], ih_gsg: ['Gas SG', 0.55, 1.5], ih_p: above('Coil pressure'), ih_pdn: ['Pressure after the choke', 0, Infinity, '', { blank: true }] },
             gate: [{ ids: ['ih_gsg', 'ih_p'], on: gasOn, why: 'Counts only with gas in the coil' }], now: function (F) { var v = F.val('Fired Duty'); return v ? ['Fired duty', v] : null; },
             after: function (F) {

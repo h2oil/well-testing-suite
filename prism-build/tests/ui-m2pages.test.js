@@ -101,9 +101,9 @@ module.exports = [
     },
   },
   {
-    name: 'MP6 Liquid Line: 58/64 protects the tank, 90/64 does not, a 1 in valve needs no orifice; the recorded fields change no result', wp: WP,
+    name: 'MP6 Liquid Line: 57/64 protects the tank, 90/64 does not, a 1 in valve needs no orifice; the recorded fields change no result', wp: WP,
     run(app, assert) {
-      app.flush(5); go(app, 'liquidline'); assert.ok(/Protected/.test(ans(app)[0]) && /61\.6\/64/.test(ans(app)[4]), ans(app).join(' | ')); const res = () => text(app.$('wts_ll_results'));
+      app.flush(5); go(app, 'liquidline'); enter(app, 'wts_ll_ro_size', 57); assert.ok(/Protected/.test(ans(app)[0]) && /57\.4\/64/.test(ans(app)[4]), ans(app).join(' | ')); const res = () => text(app.$('wts_ll_results'));
       const was = res(); ['wts_ll_q_gas', 'wts_ll_qoil', 'wts_ll_sg_oil'].forEach((id, i) => enter(app, id, [12, 5000, 0.9][i])); assert.strictEqual(res(), was, 'no result depends on them'); assert.strictEqual(app.$('wts_ll_gor').value, '2400');
       enter(app, 'wts_ll_ro_size', 90); assert.ok(/NOT PROTECTED/.test(ans(app)[0])); assert.ok(app.$('wts_ll_results').querySelector('.ll-red')); enter(app, 'wts_ll_ro_size', 0); assert.ok(/NOT PROTECTED/.test(ans(app)[0]), 'no orifice'); pick(app, 'wts_ll_lcv', '1'); assert.ok(/Protected/.test(ans(app)[0]) && /no RO needed/.test(ans(app)[4]), ans(app).join(' | '));
     },
@@ -135,7 +135,7 @@ module.exports = [
       assert.ok(/preset "Direct Steam Heater Shell", not of your well/.test(from())); enter(app, 'wts_esdhi_q', 4); assert.strictEqual(from(), ''); assert.ok(q('.fs-t').classList.contains('is-ok')); pick(app, 'wts_esdhi_loc', 'separator_inlet'); assert.strictEqual(on(), 'Separator');
       assert.ok(q('#wts_esdhi_svg svg') && q('#wts_esdhi_svg').classList.contains('wts-pane-off') && q('.fs-host').classList.contains('rp-skip'));
       go(app, 'esdlo'); assert.strictEqual(text(q('.fs-p.is-on')), 'PSL C'); assert.ok(/not those of your well/.test(from())); pick(app, 'wts_esdlo_location', 'upstreamChoke'); assert.strictEqual(text(q('.fs-p.is-on')), 'PSL B'); enter(app, 'wts_esdlo_volume', 9000); assert.strictEqual(from(), '');
-      go(app, 'liquidline'); const names = () => Array.from(q('.fs').querySelectorAll('.fs-i'), (x) => text(x)).join(' '); assert.strictEqual(names(), 'Separator1440 psig LCV4 in RO58/64 in Tank50 psig Vent6 in'); assert.strictEqual(app.$('pgBody').querySelectorAll('.fs-i.is-ok').length, 2); enter(app, 'wts_ll_ro_size', 90); assert.strictEqual(app.$('pgBody').querySelectorAll('.fs-i.is-bad').length, 2);
+      go(app, 'liquidline'); const names = () => Array.from(q('.fs').querySelectorAll('.fs-i'), (x) => text(x)).join(' '); assert.strictEqual(names(), 'Separator1440 psig LCV4 in RO58/64 in Tank50 psig Vent6 in'); enter(app, 'wts_ll_ro_size', 57); assert.strictEqual(app.$('pgBody').querySelectorAll('.fs-i.is-ok').length, 2); enter(app, 'wts_ll_ro_size', 90); assert.strictEqual(app.$('pgBody').querySelectorAll('.fs-i.is-bad').length, 2);
       go(app, 'choke'); assert.ok(q('#c_res .wts-fold .info-bar'), 'the method is a fold'); pick(app, 'c_ft', 'multi'); assert.ok(app.win._chokeLast.qBasis === 'sub' ? q('#c_res .info-bar') && !q('#c_res .wts-fold .info-bar') : true, 'provisional: its text stays open');
       go(app, 'chokeperf'); assert.strictEqual(app.$('ck_pws').closest('[data-wts-pane]').getAttribute('data-wts-pane'), 'beanup');
     },
@@ -170,7 +170,7 @@ module.exports = [
       go(app, 'chokeflow'); let r = take(app, 'chokeflow', 'Dual Choke'); assert.strictEqual(+val(app, 'cf_gor'), 200); assert.ok(r.some((x) => /^GOR \(gas over liquid\)/.test(x)), r.join(' | ')); const gil = parseFloat(text(app.$('cf_ores')).match(/Gilbert Equation([\d,.]+)/)[1].replace(/,/g, '')); assert.ok(Math.abs(gil - 5807) < 1, 'as Choke Performance: ' + gil); save(app);
       go(app, 'choke'); enter(app, 'c_GOR', 900); take(app, 'choke', 'Choke Flow Rates'); assert.ok(Math.abs(+val(app, 'c_GOR') - 1000) < 1e-3, 'back with the water cut of this page: ' + val(app, 'c_GOR'));
       W.WTS_lastCalc = { inputs: { Qg: 25, Qo: 2500, Qw: 500, SGg: 0.7, API: 35, Pwh: 3000, Twh: 180, Psep: 100, bean: 48 }, heater: { Tin: 65, Tout: 150 }, segs: [{}, {}, { P0: 157.86, T0: 70 }, { Tout: 148 }] };
-      go(app, 'esdlo'); r = take(app, 'esdlo', 'Well Test Simulator'); assert.deepStrictEqual([+val(app, 'wts_esdlo_pflow'), +val(app, 'wts_esdlo_temp')], [157.86, 70]); assert.ok(r.some((x) => /^Section flowing pressure \(behind the choke\)/.test(x)), r.join(' | '));
+      go(app, 'esdlo'); r = take(app, 'esdlo', 'Well Test Simulator'); assert.deepStrictEqual([+val(app, 'wts_esdlo_pflow'), +val(app, 'wts_esdlo_temp')], [157.9, 70]); assert.ok(r.some((x) => /^Section flowing pressure \(behind the choke\)/.test(x)), r.join(' | '));
       pick(app, 'wts_esdlo_location', 'upstreamChoke'); r = take(app, 'esdlo', 'Well Test Simulator'); assert.deepStrictEqual([+val(app, 'wts_esdlo_pflow'), +val(app, 'wts_esdlo_temp')], [3000, 180]); assert.ok(r.some((x) => /\(wellhead\)/.test(x)), r.join(' | ')); save(app);
       go(app, 'esdhi'); [['separator_inlet', 148, 'at the separator'], ['heater_tubes', 150, 'heater outlet'], ['choke_ds', 70, 'behind the choke'], ['choke_us', 180, 'wellhead']].forEach(([k, t, n]) => { pick(app, 'wts_esdhi_loc', k); const l = take(app, 'esdhi', 'Well Test Simulator'); assert.strictEqual(+val(app, 'wts_esdhi_temp'), t, k); assert.ok(l.some((x) => x.indexOf('(' + n + ')') > 0), k + ': ' + l.join(' | ')); });
       pick(app, 'wts_esdhi_loc', 'separator_inlet'); save(app); const G = W.WTS_takeFrom.menu('esdlo').filter((x) => x.label === 'ESD Hi-Pilot')[0]; go(app, 'esdlo'); const v0 = val(app, 'wts_esdlo_volume'); enter(app, 'wts_esdlo_sg', 0.6); G.run(); app.flush(50); const rows = Array.from(W.document.querySelectorAll('.wts-take label'), text); assert.ok(rows.filter((x) => /volume|temperature/i.test(x)).every((x) => /not known there/.test(x)), rows.join(' | ')); app.click(W.document.querySelector('.wts-take-f .wts-b--main')); app.flush(50); assert.strictEqual(val(app, 'wts_esdlo_volume'), v0); assert.strictEqual(+val(app, 'wts_esdlo_sg'), 0.7);
@@ -205,9 +205,9 @@ module.exports = [
   {
     name: 'MP14 Liquid Line: a bore above the limit is too large; a tank rated 0 psig has no bore that protects it; an orifice nobody needs is no fault', wp: WP,
     run(app, assert) {
-      app.flush(5); go(app, 'liquidline'); const t = () => text(app.$('wts_ll_results')); assert.ok(/RO Adequacy RO adequate/.test(t())); enter(app, 'wts_ll_ro_size', 90); assert.ok(/RO Adequacy RO too large: 90\/64 above the 61\.6\/64 allowed/.test(t()) && /RO is too large: 90\/64" passes 62\.98 MMscfd > vent 29\.51 MMscfd\. Reduce RO bore to 61\.6\/64" or smaller\./.test(t()), t()); assert.ok(!/undersized/.test(t()));
+      app.flush(5); go(app, 'liquidline'); const t = () => text(app.$('wts_ll_results')); enter(app, 'wts_ll_ro_size', 57); assert.ok(/RO Adequacy RO adequate/.test(t())); enter(app, 'wts_ll_ro_size', 90); assert.ok(/RO Adequacy RO too large: 90\/64 above the 57\.4\/64 allowed/.test(t()) && /RO is too large: 90\/64" passes 72\.54 MMscfd > vent 29\.51 MMscfd\. Reduce RO bore to 57\.4\/64" or smaller\./.test(t()), t()); assert.ok(!/undersized/.test(t()));
       enter(app, 'wts_ll_tank_p', 0); assert.ok(/No bore protects a tank with a max design pressure of 0 psig/.test(t()) && /no bore protects this tank/.test(t()) && !/\?/.test(t().replace('RO Required?', '')), t()); assert.ok(/NOT PROTECTED/.test(ans(app)[0]) && /none protects/.test(ans(app)[4])); enter(app, 'wts_ll_ro_size', 0); assert.ok(/No bore protects/.test(t()) && /NOT PROTECTED/.test(ans(app)[0]));
-      enter(app, 'wts_ll_tank_p', 50); assert.ok(/Install RO with a bore of 61\.6\/64" or smaller/.test(t())); enter(app, 'wts_ll_ro_size', 90); pick(app, 'wts_ll_lcv', '1'); assert.ok(/Protected/.test(ans(app)[0]) && /RO Adequacy no RO needed/.test(t()), t());
+      enter(app, 'wts_ll_tank_p', 50); assert.ok(/Install RO with a bore of 57\.4\/64" or smaller/.test(t())); enter(app, 'wts_ll_ro_size', 90); pick(app, 'wts_ll_lcv', '1'); assert.ok(/Protected/.test(ans(app)[0]) && /RO Adequacy no RO needed/.test(t()), t());
     },
   },
 ];

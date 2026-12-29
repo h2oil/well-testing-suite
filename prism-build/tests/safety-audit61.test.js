@@ -36,7 +36,7 @@
 //     pump of the list suits it, not even two in parallel. Where two in parallel DO suit it (2,000 gal/d at 1,200 psig: two electric
 //     plunger pumps, 1-1/4 × 1 in, 2 heads, 1,000 gal/d each), the engine checks that before naming them.
 // SA10 ESD Hi-Pilot: the page says where the gas rate, temperature and gravity come from (typical worksheet values 39.28 MMscf/d, 23 °F,
-//      SG 0.78, or the Well Test Simulator's 10 MMscf/d, 180 °F, SG 0.65). The line is made from what is in the fields: a saved record put
+//      SG 0.78, or the Well Test Simulator's 10 MMscf/d, 150 °F, SG 0.65; the heater outlet since 6.6). The line is made from what is in the fields: a saved record put
 //      back over other opening values, an edit, a preset or a switch of units never leaves a line that names other numbers. The heading says
 //      what the page shows (real gas, with the ideal-gas time beside it: 0.66 s and 0.61 s on the page as it opens, so not the shorter of
 //      the two), and the name of a third party's workbook is gone from the page and the sources.
@@ -348,7 +348,7 @@ module.exports = [
       assert.strictEqual(stat(1), 'CHECK DESIGN P', 'Hose → SSV (was INSPECT NOW)');
       assert.strictEqual(stat(2), 'CHECK DESIGN P', 'SSV → Choke (was INSPECT NOW)');
       assert.strictEqual(stat(3), 'INSPECT NOW', 'Choke → Heater: 5.4 days, a real ✗ (9.7 up to 6.5.1: angle in the bend, engineering check C2)');
-      assert.strictEqual(stat(4), 'INSPECT NOW', '17.3 days (30.9 up to 6.5.1)'); assert.strictEqual(stat(5), 'HIGH VELOCITY'); assert.strictEqual(stat(0), 'HOSE');
+      assert.strictEqual(stat(4), 'INSPECT NOW', '17.3 days (30.9 up to 6.5.1)'); assert.strictEqual(stat(5), 'HIGH VELOCITY'); assert.strictEqual(stat(0), 'TYPE THE RATING');
       assert.strictEqual(norm(app.el('wts_pl_minlife').textContent), '5.4 days'); assert.strictEqual(norm(app.el('wts_pl_status').textContent), 'ATTENTION');
       let w = warns();
       assert.ok(w.indexOf('Hose → SSV: ⚠ Max allowable pressure (3186 psig) is below design pressure 5000 psig, the default of this row: column Design P. Enter the design pressure of this segment.') !== -1, JSON.stringify(w));
@@ -490,7 +490,7 @@ module.exports = [
       const line = (a) => norm(a.el('wts_esdhi_src').textContent), three = (a) => ['q', 'temp', 'sg'].map((k) => String(a.el('wts_esdhi_' + k).value));
       const at = (a, key) => { a.hook.nav('home'); a.flush(20); a.hook.nav(key); a.flush(key === 'wts' ? 1500 : 400); };
       const SHEET = 'Gas rate, temperature and gravity are the values of a typical worksheet: 39.28 MMscfd, 23 °F, SG 0.78. Type your own values if they differ.';
-      const SIM = 'Gas rate, temperature and gravity taken from the Well Test Simulator: 10.00 MMscfd, 180 °F, SG 0.65. Type your own values if they differ.';
+      const SIM = 'Gas rate, temperature and gravity taken from the Well Test Simulator: 10.00 MMscfd, 150 °F, SG 0.65. Type your own values if they differ.';
       // (a) the page first
       let app = ctx.loadApp({});
       try {
@@ -520,15 +520,15 @@ module.exports = [
       const U = app.win.WTS_units;
       try {
         at(app, 'wts'); at(app, 'esdhi');
-        assert.deepStrictEqual(three(app), ['10', '180', '0.65']); assert.strictEqual(line(app), SIM);
+        assert.deepStrictEqual(three(app), ['10', '150', '0.65']); assert.strictEqual(line(app), SIM);
         // switched to Metric on the page: the line follows, and back
         U.setSystem('metric'); app.flush(400);
-        assert.strictEqual(line(app), 'Gas rate, temperature and gravity taken from the Well Test Simulator: 283.17 10³ Sm³/d, 82 °C, SG 0.65. Type your own values if they differ.');
-        at(app, 'esdhi'); assert.match(line(app), /Simulator: 283\.17 10³ Sm³\/d, 82 °C, SG 0\.65\./, 'opened in Metric');
+        assert.strictEqual(line(app), 'Gas rate, temperature and gravity taken from the Well Test Simulator: 283.17 10³ Sm³/d, 66 °C, SG 0.65. Type your own values if they differ.');
+        at(app, 'esdhi'); assert.match(line(app), /Simulator: 283\.17 10³ Sm³\/d, 66 °C, SG 0\.65\./, 'opened in Metric');
         U.setSystem('imperial'); app.flush(400); assert.strictEqual(line(app), SIM);
         app.click('wts_esdhi_calc'); app.flush(600); at(app, 'esdhi'); assert.strictEqual(line(app), SIM, 'saved with the simulator values: still theirs');
         // the simulator runs on with another rate: the stored 10 MMscf/d is no longer its value
-        app.win.WTS_state.gasRate = 14; at(app, 'esdhi'); assert.deepStrictEqual(three(app), ['10', '180', '0.65']); assert.strictEqual(line(app), '');
+        app.win.WTS_state.gasRate = 14; at(app, 'esdhi'); assert.deepStrictEqual(three(app), ['10', '150', '0.65']); assert.strictEqual(line(app), '');
       } finally { U.setSystem('imperial'); app.dispose(); }
     },
   },
@@ -580,11 +580,11 @@ module.exports = [
           ['8', '5', '0'].forEach((sand) => {      // 8 (15 up to 6.5.1): the most sand that leaves Choke → Heater its 30 days
             app.input('wts_pl_sand', metric ? String(parseFloat(sand) * 16.0185) : sand); app.flush(400);
             assert.deepStrictEqual([stat(app, 1), stat(app, 2)], ['CHECK DESIGN P', 'CHECK DESIGN P'], w + 'sand ' + sand);
-            assert.strictEqual(head(app), 'CHECK DESIGN P', w + 'headline at sand ' + sand + ' (was OK, 6.1.1 ATTENTION)'); assert.match(col(app), YEL);
+            assert.match(head(app), /^\d to look at$/, w + 'headline at sand ' + sand + ' (was OK, 6.1.1 ATTENTION)'); assert.match(col(app), YEL);
           });
           // both answered below the MAWP: no open question left, as 6.1.1
           set(app, { wts_pl_seg1_dp: P(3000), wts_pl_seg2_dp: P(7000) }); app.flush(400);
-          assert.deepStrictEqual([stat(app, 1), stat(app, 2), head(app)], ['OK', 'OK', 'OK'], w + 'answered'); assert.match(col(app), GRN);
+          assert.deepStrictEqual([stat(app, 1), stat(app, 2), head(app)], ['OK', 'OK', '4 to look at'], w + 'answered'); assert.match(col(app), YEL);      // the hose without a rating and three speeds are left (review p1, p6; it was OK over them)
           // S-3 b: the number of the default typed again is an entry
           set(app, { wts_pl_seg1_dp: P(5000) }); app.flush(400);
           assert.strictEqual(stat(app, 1), 'INSPECT NOW', w + '3000, then 5000 typed'); assert.strictEqual(head(app), 'ATTENTION'); assert.match(col(app), RED);

@@ -157,7 +157,7 @@
     };
 
     // ASME B36.10M — wall thickness in inches by NPS + schedule / weight class
-    // for the common test-pipework sizes (2" through 8"): Sch 40, 80, 160 and
+    // for the common test-pipework sizes (2" through 12"; 10" and 12" since 6.6): Sch 40, 80, 160 and
     // XXS (double extra strong, the heavy wall used on choke manifolds).
     // "Schedule 180" is NOT a B36.10M designation. v1.0-v1.8 listed it with
     // 2"/4"/6" walls equal to XXS and two values that are in no table
@@ -168,7 +168,9 @@
         '3': { '40': 0.216, '80': 0.300, '160': 0.438, 'XXS': 0.600 },
         '4': { '40': 0.237, '80': 0.337, '160': 0.531, 'XXS': 0.674 },
         '6': { '40': 0.280, '80': 0.432, '160': 0.719, 'XXS': 0.864 },
-        '8': { '40': 0.322, '80': 0.500, '160': 0.906, 'XXS': 0.875 }
+        '8': { '40': 0.322, '80': 0.500, '160': 0.906, 'XXS': 0.875 },
+        '10': { '40': 0.365, '80': 0.594, '160': 1.125, 'XXS': 1.000 },
+        '12': { '40': 0.406, '80': 0.688, '160': 1.312, 'XXS': 1.000 }
     };
     var SCHEDULE_KEYS = ['40', '80', '160', 'XXS'];
     // Saved / imported schedule → a B36.10M key. Returns { sch, migrated }.
@@ -180,7 +182,7 @@
     G.WTS_pipelife_normSchedule = normSchedule;
 
     // Outside diameter (NPS -> OD inches), ANSI B36.10.
-    var ODS = { '2': 2.375, '3': 3.500, '4': 4.500, '6': 6.625, '8': 8.625 };
+    var ODS = { '2': 2.375, '3': 3.500, '4': 4.500, '6': 6.625, '8': 8.625, '10': 10.75, '12': 12.75 };
 
     // Default segments for the test-string layout (wellhead -> flare).
     // p_seg_psig / t_seg_F are TYPICAL flowing values along the path —
@@ -385,6 +387,8 @@
         if (!(den > 0)) return 0;
         return 2 * S * t / den;
     }
+    // new pipe of a size: { psi, grade }, for the steady results of the simulator (a screening line there)
+    G.WTS_pipelife_holds = function (material_key, nps_in, sch) { return { psi: maxAllowablePressure(material_key, getNominalWT(nps_in, sch), nps_in), grade: (MATERIALS[material_key] || {}).label }; };
 
     // ───────────────────────────────────────────────────────────────
     // Mixture velocity for a segment given pressure / temperature
@@ -442,6 +446,11 @@
         return out;
     }
     G.WTS_pipelife_mixture_props = mixtureProps;
+    // Speed of sound of the gas in the line, ft/s: the PVT engine of the Gas PVT page (DAK, real k); without it an ideal gas with k 1.27.
+    function soundSpeed(p_psig, t_F, sg) {
+        var s = null; try { s = typeof G.WTS_gaspvt_state === 'function' ? G.WTS_gaspvt_state(sg, p_psig + 14.696, t_F, 0, 0, 0) : null; } catch (e) { s = null; }
+        return s && s.c > 0 ? s.c : Math.sqrt(1.27 * 32.174 * 1545.35 * (t_F + 459.67) / (28.9647 * sg));
+    }
 
     // ───────────────────────────────────────────────────────────────
     // Single-segment compute
@@ -500,6 +509,9 @@
             warnings.push('Flexible hose — sand-erosion service-life calc not applicable.');
             out.note = 'NOT APPLICABLE TO HOSE';
             if (dpGiven && !input.design_p_unsure) out.max_allowable_pressure_psig = design_p;
+            // 6.6 (p1): the default of the row is no rating. Until somebody types one the hose, the weakest item of the spread, is not judged.
+            out.check_rating = input.design_p_entered === false || !!input.design_p_unsure;
+            if (out.check_rating && !(dpGiven && above(design_p))) messages.push({ st: 'warn', text: 'type the rating of this hose in Design P. ' + (isFinite(p_flow) ? 'Nothing else says that it can hold ' + _lim(p_flow, 'pressureG', 0, 'psig', 0, true) + '.' : 'No rating is known.') });
             if (dpGiven && above(design_p)) {
                 messages.push({ st: 'bad', text: flowTxt() + ', above the ' + (input.design_p_unsure ? 'Design P ' + _lim(design_p, 'pressureG', 0, 'psig', 0) + ' of this row.'
                     : _lim(design_p, 'pressureG', 0, 'psig', 0) + ' you typed for the hose (Design P).') });
@@ -566,6 +578,13 @@
         }
         if (messages.some(function (m) { return m.st === 'bad'; })) { out.ok_to_operate = false; out.flowing_above_limit = true; }
 
+        // 6.6 (p4): gas cannot go faster than its own sound in a line of one size: the rate does not pass, and a life worked out at that speed means nothing.
+        out.above_sound = input.sound_fps > 0 && v_fps > input.sound_fps;
+        if (out.above_sound) {
+            messages.push({ st: 'bad', text: 'this line cannot pass the rate at ' + _u(p_flow, 'pressureG', 0, 'psig') + ': the gas would have to be faster than sound (' + _u(input.sound_fps, 'velocity', 0, 'ft/s') + '). Take a larger line, or check the flowing pressure.' });
+            out.ok_to_operate = false;
+        }
+
         // Erosion rate.
         var ero = sandErosion_compute({
             model: model, v_fps: v_fps, D_in: ID,
@@ -588,7 +607,7 @@
         out.no_gas = W_sand > 0 && !(Qg > 0) && input.sand_lb_d == null && model !== 'legacy';
 
         // Remaining service life: measured -> minspec (conservative).
-        if (out.no_gas) {
+        if (out.no_gas || out.above_sound) {
             out.erosion_rate_mils_yr = out.erosion_rate_mm_yr = null;
             out.remaining_service_life_days = out.time_to_failure_at_current_days = null;
         } else if (E_mpy > 0) {
@@ -614,7 +633,7 @@
             out.time_to_failure_at_current_days = 50 * 365.25;
         }
 
-        if (out.no_gas) { /* no life: said once for the spread */
+        if (out.no_gas || out.above_sound) { /* no life: said once for the spread, or in the line on the speed */
         } else if (out.remaining_service_life_days < 30) {
             warnings.push('Remaining service life < 30 days — recommend immediate inspection / shutdown.');
             out.ok_to_operate = false;
@@ -633,7 +652,7 @@
         out.erosional_ratio = (out.erosional_velocity_fps > 0 && v_fps > 0) ? v_fps / out.erosional_velocity_fps : null;
         out.velocity_advisory = out.erosional_ratio != null && out.erosional_ratio > 1;
         out.velocity_advisory_verified = false;   // D17: a screening rule, not a verified method
-        if (out.velocity_advisory) {
+        if (out.velocity_advisory && !out.above_sound) {
             warnings.push('Mixture velocity ' + _u(v_fps, 'velocity', 0, 'ft/s') + ' is ' + Math.round(100 * out.erosional_ratio) + ' % of the API RP 14E erosional velocity ('
                 + _u(out.erosional_velocity_fps, 'velocity', 0, 'ft/s') + ', C = 100) — advisory screen (provisional — not verified against a published example): noise, vibration and erosion-corrosion even without sand; consider a larger line.');
         }
@@ -709,7 +728,7 @@
                 flowing_pressure_psig: s.p_seg_psig,
                 sand_rate_lbMMscf: W_eff,
                 c_constant: c,
-                mixture_velocity_fps: v,
+                mixture_velocity_fps: v, sound_fps: sysQ.gas_rate_MMscfd > 0 && s.mixture_velocity_fps == null ? soundSpeed(Math.max(_num(s.p_seg_psig, 100), 0), _num(s.t_seg_F, 70), sysQ.gasSG) : null,
                 erosion_model: model,
                 gas_rate_MMscfd: sysQ.gas_rate_MMscfd,
                 rho_m_lbft3: mix.rho_m_lbft3, mu_m_cp: mix.mu_m_cp,
@@ -732,8 +751,14 @@
         }
 
         if (noGas) minSeg = null;      // the segments that carry the sand have no life: another one is not the shortest
+        // 6.6 (p6): the limiting segment is the one in the worst state (✗, then ⚠), and among those the one with the shortest life
+        var worst = null; results.forEach(function (r) {
+            r.look = !r.ok_to_operate ? 2 : r.check_rating || r.check_design_pressure || r.check_wall || r.velocity_advisory || r.no_gas || (r.applicable && r.remaining_service_life_days != null && r.remaining_service_life_days < 90) ? 1 : 0;
+            var d = r.applicable && r.remaining_service_life_days != null ? r.remaining_service_life_days : Infinity, w = worst && worst.remaining_service_life_days != null && worst.applicable ? worst.remaining_service_life_days : Infinity;
+            if (!worst || r.look > worst.look || (r.look === worst.look && d < w)) worst = r;
+        });
         return {
-            segments: results, no_gas: noGas,
+            segments: results, no_gas: noGas, worst_segment: worst ? { key: worst.key, label: worst.label } : null,
             overall_min_life_days: noGas ? null : isFinite(minLife) ? minLife : 0,
             limiting_segment: minSeg,
             sand_rate_lbMMscf: W_sand,
@@ -824,7 +849,7 @@
     }
 
     function _npsOptions(selected) {
-        var ns = ['2', '3', '4', '6', '8'];
+        var ns = ['2', '3', '4', '6', '8', '10', '12'];
         var html = '';
         for (var i = 0; i < ns.length; i++) {
             html += '<option value="' + ns[i] + '"' +
@@ -1029,7 +1054,7 @@
     var KIT = null, MIRROR = ['vel', 'ero', 'rsl', 'ttf', 'mawp', 'stat'];
     var PL_CSS = '.main:is([data-w=xl],[data-w=l]) .pgk .pl-tbl :is(td,th):first-child{white-space:nowrap}.main:is([data-w=xl],[data-w=l]) .pgk .pl-tbl input[data-p]{width:88px}.main:is([data-w=xl],[data-w=l]) .pgk .pl-tbl input[data-w]{width:76px}.main[data-w=l] .pgk .pl-tbl input[data-p]{width:78px}.main[data-w=l] .pgk .pl-tbl input[data-w]{width:66px}.pgk .pl-tbl thead+tbody>tr:first-child>td{padding-top:4px}' +
         '#pgBody .pgk .pl-tbl{min-width:0!important}.pl-tbl td:first-child{font-size:12px}.pgk .pl-tbl input[data-p]{min-width:78px}.pgk .pl-tbl input[data-w]{min-width:66px}.pl-tbl .pl-2{display:block;font-size:11px;font-weight:400;color:var(--text2);white-space:nowrap}.pl-tbl td.pl-m{font-variant-numeric:tabular-nums;white-space:nowrap}' +
-        '.pl-say{font-size:12.5px;line-height:1.4;color:var(--yellow);margin:0 0 6px}.pl-say:empty{display:none}.pl-res{padding:0!important;border:0!important;background:none!important}#wts_pl_warns>div{padding:3px 10px!important;margin-bottom:3px!important;line-height:1.4;max-width:none}#wts_pl_warns .wts-b{height:24px;min-height:0;padding:0 8px;font-size:11.5px;margin-left:8px}' +
+        '.pl-say{font-size:12.5px;line-height:1.4;color:var(--yellow);margin:0 0 6px}.pl-say:empty{display:none}.pl-res{padding:0!important;border:0!important;background:none!important}#wts_pl_warns>div{padding:3px 10px!important;margin-bottom:3px!important;line-height:1.4;max-width:none}#wts_pl_warns a[data-label]::after{content:attr(data-label)}#wts_pl_warns .wts-b{height:24px;min-height:0;padding:0 8px;font-size:11.5px;margin-left:8px}' +
         '#wts_pl_warns,.pl-res{display:flex;flex-direction:column}#wts_pl_warns{order:1;margin:0!important}#wts_pl_model_line{order:2;margin:4px 0 8px!important}.pgk .pl-tbl select[id$=_nps]{min-width:58px}.pgk .pl-tbl select[id$=_sch]{min-width:92px}.pgk .pl-tbl select[id$=_mat]{min-width:118px}#pgk_pipelife .pgk-cols{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}.pl-ti{font-size:0!important}.pl-ti::before{content:"Pipe segments";font-size:12.5px}' +
         '.main[data-w=s] .pgk .pl-tbl :is(select,input){min-width:0!important}.main[data-w=s] .pgk .pl-tbl select[id$=_sch]{padding-left:3px!important;padding-right:0!important}.main[data-w=m] .pl-tbl th{white-space:normal!important}.main[data-w=m] .pl-tbl :is(td,th){padding-left:2px!important;padding-right:2px!important}.main[data-w=m] .pl-tbl td:first-child{min-width:78px!important;padding-left:4px!important;font-size:11.5px}.main[data-w=m] .pl-tbl td.pl-m{font-size:11.5px}.main[data-w=m] .pgk .pl-tbl input{padding:2px 3px!important}.main[data-w=m] .pgk .pl-tbl input[data-p]{min-width:73px}.main[data-w=m] .pgk .pl-tbl input[data-w]{min-width:62px}.main[data-w=m] .pgk .pl-tbl select[id$=_sch]{min-width:102px;padding-left:4px}' +
         '@media (pointer:coarse){#wts_pl_warns .wts-b{height:36px}}@media (max-width:359px){.main[data-w=s] .pl-tbl tbody tr{grid-template-columns:repeat(2,minmax(0,1fr))!important}}.main[data-w=s] .pl-tbl [data-pl-m$=_stat] .pl-2{display:inline;margin-left:6px}.main[data-w=m] .pgk .pl-tbl [data-pl-m$=_stat]{white-space:normal}'+
@@ -1054,8 +1079,8 @@
         if (G.WTS_units && G.WTS_units.entryNote) G.WTS_units.entryNote(t, said);
     }
     function _answers() {
-        var t = function (id) { var e = _$(id); return e ? e.textContent : '—'; }, r = G.WTS_pipelife_lastReport, d = r && r.limiting_segment ? r.overall_min_life_days : null, s = t('wts_pl_status'), seg = r ? r.segments : [], at = function (i) { return i < 0 ? null : function () { return KIT.root.querySelector('[data-pl-m="' + i + '_stat"]').closest('tr'); }; }, lim = seg.map(function (x) { return x.applicable && x.remaining_service_life_days != null ? x.remaining_service_life_days : Infinity; }), first = lim.indexOf(Math.min.apply(null, lim)), stop = seg.map(function (x) { return !x.ok_to_operate; }).indexOf(true);
-        return [{ label: 'Limiting segment', value: t('wts_pl_lim'), at: at(first), open: 'life' }, { label: 'Shortest life', title: 'Shortest remaining life, to the min-spec wall or the wall your Design P needs', value: t('wts_pl_minlife'), at: at(first), st: d == null ? null : d < 30 ? 'bad' : d < 90 ? 'warn' : s === 'ATTENTION' || s === 'CHECK WALL' ? null : 'ok', open: 'life' },      // never green over a red line, or with the wall of another pipe
+        var t = function (id) { var e = _$(id); return e ? e.textContent : '—'; }, r = G.WTS_pipelife_lastReport, d = r && r.limiting_segment ? r.overall_min_life_days : null, s = t('wts_pl_status'), seg = r ? r.segments : [], at = function (i) { return i < 0 ? null : function () { return KIT.root.querySelector('[data-pl-m="' + i + '_stat"]').closest('tr'); }; }, lim = seg.map(function (x) { return x.applicable && x.remaining_service_life_days != null ? x.remaining_service_life_days : Infinity; }), first = lim.indexOf(Math.min.apply(null, lim)), stop = r && r.worst_segment ? seg.map(function (x) { return x.key; }).indexOf(r.worst_segment.key) : -1;
+        return [{ label: 'Limiting segment', title: 'The segment in the worst state; among equals the one with the shortest life', value: t('wts_pl_lim'), at: at(stop), open: 'life' }, { label: 'Shortest life', title: 'Shortest remaining life, to the min-spec wall or the wall your Design P needs', value: t('wts_pl_minlife'), at: at(first), st: d == null ? null : d < 30 ? 'bad' : d < 90 ? 'warn' : s === 'ATTENTION' || seg.some(function (x) { return x.check_wall; }) ? null : 'ok', open: 'life' },      // never green over a red line, or with the wall of another pipe
             { label: 'Status', value: s, at: at(stop >= 0 ? stop : first), st: s === 'ATTENTION' ? 'bad' : s === 'OK' ? 'ok' : s === '—' ? null : 'warn', open: 'life' }];
     }
     // MAWP of a row; a hose has the pressure the user typed, or none
@@ -1070,13 +1095,14 @@
             MIRROR.forEach(function (k) { var a = q(k), b = src(k); a.textContent = b.textContent; a.style.color = b.style.color || ''; });
             q('mawp').innerHTML = esc(_mawpTxt(r)) + (r.applicable ? '<span class="pl-2">design ' + esc(_fmt(_uval(r.design_pressure_psig, 'pressureG'), 0)) + '</span>' : r.max_allowable_pressure_psig != null ? '<span class="pl-2" style="white-space:normal">your Design P</span>' : ''); q('mawp').style.color = r.flowing_above_limit ? 'var(--red)' : r.applicable && r.pressure_below_design ? (r.design_p_entered ? 'var(--red)' : 'var(--yellow)') : '';
             if (r.life_wall_by_design_p) q('rsl').innerHTML = esc(_formatDays(r.remaining_service_life_days)) + '<span class="pl-2" style="white-space:normal">' + esc(_wallTxt(r)) + '</span>';
-            if (!r.applicable && r.ok_to_operate) return; var c = [], life = r.remaining_service_life_days;
-            if (r.applicable && (r.failure_WT_in >= r.measured_WT_in || r.min_spec_WT_in > r.measured_WT_in || r.check_wall)) c.push('WALL'); if (r.no_gas) c.push('SAND'); if (r.applicable && life != null && life < 90) c.push('LIFE'); if (r.pressure_below_design || r.flowing_above_limit) c.push('PRESSURE'); if (r.velocity_advisory) c.push('VELOCITY');
+            if (!r.applicable && r.ok_to_operate && !r.check_rating) return; var c = [], life = r.remaining_service_life_days;
+            if (r.applicable && (r.failure_WT_in >= r.measured_WT_in || r.min_spec_WT_in > r.measured_WT_in || r.check_wall)) c.push('WALL'); if (r.no_gas) c.push('SAND'); if (r.applicable && life != null && life < 90) c.push('LIFE'); if (r.pressure_below_design || r.flowing_above_limit) c.push('PRESSURE'); if (r.check_rating && r.ok_to_operate) c.push('DESIGN P'); if (r.velocity_advisory || r.above_sound) c.push('VELOCITY');
             q('stat').innerHTML = (!r.ok_to_operate ? '✗ ' : c.length ? '⚠ ' : '✓ ') + esc(src('stat').textContent) + (c.length ? '<span class="pl-2">' + c.join(', ') + '</span>' : '');
         });
         ['wts_pl_schnote', 'wts_pl_matnote'].forEach(function (id) { var a = KIT.root.querySelector('[data-pl-say="' + id + '"]'), b = _$(id); if (a && b) a.textContent = b.textContent; });
         // a message about the design pressure leads to its field on the other tab
-        [].forEach.call(_$('wts_pl_warns').children, function (l) { var n = +l.getAttribute('data-seg'), b; l.style.order = /--red/.test(l.style.borderLeft || l.getAttribute('style')) ? '-1' : '0'; if (!/design pressure/.test(l.textContent) || l.querySelector('button')) return; b = document.createElement('button'); b.type = 'button'; b.className = 'wts-b rp-skip'; b.setAttribute('data-rp-nosnap', ''); b.setAttribute('data-pl-go', 'wts_pl_seg' + n + '_dp'); b.textContent = 'Change Design P'; l.appendChild(b); });
+        [].forEach.call(_$('wts_pl_warns').children, function (l) { var n = +l.getAttribute('data-seg'), b; l.style.order = /--red/.test(l.style.borderLeft || l.getAttribute('style')) ? '-1' : '0'; if (!/design pressure|in Design P/.test(l.textContent) || l.querySelector('button,a')) return; b = document.createElement(/^[✗⚠]/.test(l.textContent) ? 'a' : 'button');      // a link in a line with its sign: the report leaves out a line that holds a button
+            if (b.tagName === 'A') { b.href = '#'; b.style.textDecoration = 'none'; b.setAttribute('role', 'button'); } else b.type = 'button'; b.className = 'wts-b rp-skip'; b.setAttribute('data-rp-nosnap', ''); if (b.tagName === 'A') b.setAttribute('data-label', 'Change Design P'); b.setAttribute('data-pl-go', 'wts_pl_seg' + n + '_dp'); if (b.tagName === 'A') b.setAttribute('aria-label', 'Change Design P'); else b.textContent = 'Change Design P'; l.appendChild(b); });
         KIT.after();
     }
     function _frame(body) {
@@ -1109,7 +1135,7 @@
         [geo, sep].forEach(function (c) { c.style.cssText = 'padding:0;margin:0 0 6px;border:0;background:none'; }); var fo = document.createElement('section'); fo.className = 'wts-fold'; fo.innerHTML = '<button type="button" class="wts-fold-b"><span class="wts-fold-t">Method and limits</span><span class="wts-fold-v"></span></button><div class="wts-fold-p"></div>'; out.appendChild(fo); var about = tb.closest('.card').lastElementChild; if (about && !about.querySelector('table')) fo.lastChild.appendChild(about); fo.lastChild.appendChild(geo); fo.lastChild.appendChild(sep); G.WTS_ui.fold(fo, { key: 'pgk_method' });
         var imp = _$('wts_pl_import'), gone = document.createElement('div'); gone.className = 'rp-skip wts-pane-off'; gone.setAttribute('inert', ''); gone.setAttribute('aria-hidden', 'true'); if (imp) { imp.parentNode.insertBefore(gone, imp); gone.appendChild(imp); }
         KIT.root.addEventListener('change', _refill, true);
-        KIT.root.addEventListener('click', function (e) { var b = e.target && e.target.closest ? e.target.closest('[data-pl-go]') : null; if (b) G.WTS_panes.reveal(_$(b.getAttribute('data-pl-go')), { focus: true, ring: true }); });
+        KIT.root.addEventListener('click', function (e) { var b = e.target && e.target.closest ? e.target.closest('[data-pl-go]') : null; if (b) e.preventDefault(); if (b) G.WTS_panes.reveal(_$(b.getAttribute('data-pl-go')), { focus: true, ring: true }); });
         KIT.panes.refresh();
     }
     // Take from ▾, Well Test Simulator: rates, flowing P and T of every segment, and the pipe where its size exists here (as the old button took them)
@@ -1117,18 +1143,24 @@
         // the gas segment of the simulator ends at the gas valve PCV-101; the flare line behind it has its own pressure (flow.flareLine), close to that of the tip: with the separator pressure its gas would be about six times too slow
         var lc = G.WTS_lastCalc; if (!lc || !lc.segs || !lc.inputs) return null; var s = lc.segs, o = {}, inp = lc.inputs, FL = lc.flow && lc.flow.flareLine && isFinite(lc.flow.flareLine.Pin_psig) ? lc.flow.flareLine : null, put = function (id, v, dp) { if (isFinite(v)) o[id] = dp != null ? Number(Number(v).toFixed(dp)) : +v; };
         put('wts_pl_qg', inp.Qg); put('wts_pl_qo', inp.Qo); put('wts_pl_qw', inp.Qw); put('wts_pl_sg', inp.SGg);
+        // sand in the gas and sand in the liquid, as one figure per volume of gas; a simulator without sand says nothing about this well
+        var sand = lc.flow && lc.flow.sim, lb = sand && inp.Qg > 0 ? (+sand.sand_lbmmscf || 0) + (+sand.sand_pptb || 0) * ((+inp.Qo || 0) + (+inp.Qw || 0)) / 1000 / inp.Qg : 0; o.stays = [];
+        if (lb > 0) { put('wts_pl_sand', lb, 2); put('wts_pl_dp', sand.sand_d50_um, 0); } else o.stays.push(['wts_pl_sand', 'Sand production', 'no sand there, this value stays']);
         [[0, s[0], false], [1, s[0], true], [2, s[1], false], [3, s[2], false], [4, s[3], false], [5, s[4], false]].forEach(function (m) {
             var i = m[0], g = m[1], p = 'wts_pl_seg' + i + '_', a = _$(p + 'nps'), b = _$(p + 'sch'), has = function (l, v) { return !!l && [].some.call(l.options, function (x) { return x.value === String(v); }); }; if (!g) return;
             if (i === 5 && FL) { put(p + 'pseg', FL.Pin_psig, 1); put(p + 'tseg', FL.T, 0); } else { put(p + 'pseg', m[2] ? g.Pout : g.P0, 0); put(p + 'tseg', m[2] ? g.Tout : g.T0, 0); }
-            if (i >= 2 && has(a, g.nps) && has(b, g.sch) && (a.value !== String(g.nps) || b.value !== String(g.sch))) { o[p + 'nps'] = String(g.nps); o[p + 'sch'] = String(g.sch); put(p + 'meas', getNominalWT(g.nps, g.sch), 3); put(p + 'minspec', getNominalWT(g.nps, g.sch) * 0.875, 3); }
+            if (i >= 1 && has(a, g.nps) && has(b, g.sch) && (a.value !== String(g.nps) || b.value !== String(g.sch))) { o[p + 'nps'] = String(g.nps); o[p + 'sch'] = String(g.sch); put(p + 'meas', getNominalWT(g.nps, g.sch), 3); put(p + 'minspec', getNominalWT(g.nps, g.sch) * 0.875, 3); }
+            // a pipe that cannot come along is named
+            else if (i >= 1 && !(has(a, g.nps) && has(b, g.sch))) o.stays.push([p + 'nps', _segName(i) + ': pipe', g.nps + '" SCH ' + g.sch + ' is not in the list']);
         }); return o;
     }
     function _source() {
-        if (!G.WTS_takeFrom) return; var U = G.WTS_units, WORD = { nps: 'NPS', sch: 'schedule' }, OP = { wts_pl_qg: 'Gas rate', wts_pl_qo: 'Oil / condensate rate', wts_pl_qw: 'Water rate', wts_pl_sg: 'Gas SG' };
-        G.WTS_takeFrom.register({ id: 'pipelife_wts', page: 'wts', label: 'Well Test Simulator', hint: 'rates, flowing P and T, pipe sizes', to: ['pipelife'], ready: function () { return _simValues() ? { ok: true } : { ok: false, why: 'Open the simulator once: it has no result yet' }; },
+        if (!G.WTS_takeFrom) return; var U = G.WTS_units, WORD = { nps: 'NPS', sch: 'schedule' }, OP = { wts_pl_qg: 'Gas rate', wts_pl_qo: 'Oil / condensate rate', wts_pl_qw: 'Water rate', wts_pl_sg: 'Gas SG', wts_pl_sand: 'Sand production', wts_pl_dp: 'Sand particle size' };
+        G.WTS_takeFrom.register({ id: 'pipelife_wts', page: 'wts', label: 'Well Test Simulator', hint: 'rates, sand, flowing P and T, pipe sizes', to: ['pipelife'], ready: function () { return _simValues() ? { ok: true } : { ok: false, why: 'Open the simulator once: it has no result yet' }; },
             rows: function () {
-                var o = _simValues() || {}, txt = function (e, v) { var c = e.getAttribute('data-wts-unit-cat'), f = c && U ? U.format(+v, c) : { value: +v, label: '' }; return e.tagName === 'SELECT' ? String(v) : (G.WTS_perfkit ? G.WTS_perfkit.fmt(+f.value) : String(+Number(f.value).toPrecision(6))) + (f.label ? ' ' + f.label : ''); };
-                return Object.keys(o).map(function (id) { var e = _$(id), m = /^wts_pl_seg(\d+)_(\w+)$/.exec(id), now; _canon(function () { now = e.value; }); return { id: id, label: m ? _segName(+m[1]) + ': ' + (WORD[m[2]] || PL_NAMES[m[2]]) : OP[id], now: txt(e, now), next: txt(e, o[id]), value: o[id] }; });
+                var o = _simValues() || {}, stays = o.stays || [], txt = function (e, v) { var c = e.getAttribute('data-wts-unit-cat'), f = c && U ? U.format(+v, c) : { value: +v, label: '' }; return e.tagName === 'SELECT' ? String(v) : (G.WTS_perfkit ? G.WTS_perfkit.fmt(+f.value) : String(+Number(f.value).toPrecision(6))) + (f.label ? ' ' + f.label : ''); };
+                delete o.stays; return Object.keys(o).map(function (id) { var e = _$(id), m = /^wts_pl_seg(\d+)_(\w+)$/.exec(id), now; _canon(function () { now = e.value; }); return { id: id, label: m ? _segName(+m[1]) + ': ' + (WORD[m[2]] || PL_NAMES[m[2]]) : OP[id], now: txt(e, now), next: txt(e, o[id]), value: o[id] }; }).concat(stays.map(function (x) {
+                    var e = _$(x[0]), p = x[0].replace(/nps$/, ''), now; _canon(function () { now = e.value; }); return { id: x[0], label: x[1], now: /_nps$/.test(x[0]) ? now + '" ' + (_$(p + 'sch').value === 'XXS' ? 'XXS' : 'SCH ' + _$(p + 'sch').value) : txt(e, now), next: '', value: null, why: x[2] }; }));
             } });
     }
 
@@ -1411,12 +1443,12 @@
             if (!r.applicable) {
                 set(p + 'vel', '—'); set(p + 'ero', '—');
                 set(p + 'rsl', 'N/A (hose)', 'var(--text3)'); set(p + 'ttf', '—');
-                if (r.ok_to_operate) set(p + 'stat', 'HOSE', 'var(--text3)'); else set(p + 'stat', 'INSPECT NOW', 'var(--red, #f85149)');
+                if (r.ok_to_operate) set(p + 'stat', r.check_rating ? 'TYPE THE RATING' : 'HOSE', r.check_rating ? 'var(--yellow, #d29922)' : 'var(--text3)'); else set(p + 'stat', 'INSPECT NOW', 'var(--red, #f85149)');
                 continue;
             }
             set(p + 'vel', _fmt(_uval(r.mixture_velocity_fps, 'velocity'), 1));
             var eShown = _uval(r.erosion_rate_mils_yr, 'erosionRate');
-            set(p + 'ero', r.no_gas ? '—' : r.erosion_rate_mils_yr > 0 ? (eShown < 0.001 ? eShown.toExponential(2) : _fmt(eShown, eShown < 1 ? 3 : (_metric() ? 3 : 1))) : '0');
+            set(p + 'ero', r.no_gas || r.above_sound ? '—' : r.erosion_rate_mils_yr > 0 ? (eShown < 0.001 ? eShown.toExponential(2) : _fmt(eShown, eShown < 1 ? 3 : (_metric() ? 3 : 1))) : '0');
             set(p + 'rsl', _formatDays(r.remaining_service_life_days) + (r.life_wall_by_design_p ? ', ' + _wallTxt(r) : ''), r.check_wall && r.remaining_service_life_days >= 90 ? 'var(--yellow, #d29922)' : _lifeColor(r.remaining_service_life_days));      // not green with the wall of another pipe
             set(p + 'ttf', _formatDays(r.time_to_failure_at_current_days), _lifeColor(r.time_to_failure_at_current_days));
             var st = !r.ok_to_operate ? ['INSPECT NOW', 'var(--red, #f85149)']
@@ -1445,18 +1477,13 @@
         if (wEl) wEl.innerHTML = sayHtml.join('') + warnHtml.join('');
 
         // Summary KPIs.
-        set('wts_pl_lim', report.limiting_segment ? report.limiting_segment.label.replace('->', '→') : '—');
+        set('wts_pl_lim', report.worst_segment && !report.no_gas ? report.worst_segment.label.replace('->', '→') : '—');
         set('wts_pl_minlife', report.limiting_segment ? _formatDays(report.overall_min_life_days) : '—',
             report.limiting_segment ? _lifeColor(report.overall_min_life_days) : undefined);
-        // Never OK while a row asks for its design pressure: the MAWP of that segment is below the only pressure the page has for it.
-        var ok = true, askP = false, askW = false;
-        for (var s = 0; s < report.segments.length; s++) {
-            if (!report.segments[s].ok_to_operate) ok = false;      // a hose too: it can flow above the pressure typed for it
-            if (report.segments[s].check_design_pressure) askP = true;
-            if (report.segments[s].check_wall) askW = true;
-        }
-        set('wts_pl_status', !ok ? 'ATTENTION' : report.no_gas ? 'ENTER GAS RATE' : askP ? 'CHECK DESIGN P' : askW ? 'CHECK WALL' : 'OK',
-            !ok ? 'var(--red, #f85149)' : report.no_gas || askP || askW ? 'var(--yellow, #d29922)' : 'var(--green, #3fb950)');
+        // Never OK while a row has something to look at: ✗ on one row = ATTENTION, else the number of rows with a ⚠ (6.6, p6).
+        var bad = report.segments.filter(function (x) { return x.look === 2; }).length, look = report.segments.filter(function (x) { return x.look === 1; }).length;
+        set('wts_pl_status', bad ? 'ATTENTION' : report.no_gas ? 'ENTER GAS RATE' : look ? look + ' to look at' : 'OK',
+            bad ? 'var(--red, #f85149)' : look ? 'var(--yellow, #d29922)' : 'var(--green, #3fb950)');
         _mirror();
     }
 

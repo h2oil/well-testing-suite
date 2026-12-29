@@ -361,7 +361,7 @@
         var jtMethod = v.jt === 'rule' ? 'rule' : v.jt === 'user' ? 'user' : 'ise';
         if (jtMethod === 'ise' && v.fJT < 1.10) verdicts.push(_V('warn', 'fjt_low', 'J-T factor ' + _grp(v.fJT, 2) + ' is below 1.10: DAK alone under-predicts J-T cooling by up to 9 %.'));
         if (jtMethod === 'rule') verdicts.push(_V('warn', 'jt_rule', 'Choke outlet uses ' + F.jtRule() + ': a quick check that can overstate or understate cooling.'));
-        if (v.fwhp > v.sithp) verdicts.push(_V('warn', 'fwhp_gt_sithp', 'Flowing wellhead pressure is above the shut-in pressure: check the inputs.'));
+        if (v.fwhp > v.sithp) verdicts.push(_V('bad', 'fwhp_gt_sithp', 'Flowing wellhead pressure ' + F.pG(v.fwhp) + ' is above the shut-in pressure ' + F.pG(v.sithp) + '. Type the shut-in pressure (SITHP): discharge pressure and ratings rest on it.'));
         var whc = Number(v.whclass);
         if (_fin(whc) && v.sithp > whc) verdicts.push(_V('bad', 'class', 'SITHP exceeds the flowhead class (' + F.pG(v.sithp) + ' against ' + F.pG(whc) + ').'));
         var thydFn = function (pa) { return _thydRaw(pa, v.sg) + shift; };
@@ -2419,7 +2419,7 @@
         r.summary.verdicts.forEach(function (v) { if (v.level === 'bad') lv = 'bad'; });
         var l1 = r.lines[0];
         var one = function (ln) {
-            return ln.chemShort + ' ' + _low1(ln.pointShort) + ', ' + (ln.rate.gal_d > 0 ? _rq(ln.rate.gal_d) + ' (' + _nf(ln.rate.mL_min, 1) + ' mL/min)' + (ln.setting ? ', ' + ln.setting : '') : (ln.zeroText || 'no flow required'));
+            return ln.chemShort + ' ' + _low1(ln.pointShort) + ', ' + (ln.rate.gal_d > 0 ? _rq(ln.rate.gal_d) + ' (' + _nf(ln.rate.mL_min, 1) + ' mL/min)' + (ln.setting ? ', ' + ln.setting : '') : _low1((_later(r, ln) || {}).short || ln.zeroText || 'no flow required'));
         };
         var t = r.lines.length === 1 ? 'Line 1: ' + one(l1) + '.'
             : r.lines.length + ' injection lines, ' + _rq(r.summary.total_gal_d) + ' in total. Line 1: ' + one(l1) + '.';
@@ -2685,15 +2685,17 @@
         var h = '<div class="rbox" id="cj_rb_summary"><div class="rbox-title">Summary</div>';
         h += _tbl(['Line', 'Point', 'Chemical', 'Rate (' + (_isM() ? 'L/h' : 'gal/d') + ')', 'Rate (mL/min)', 'Pump', 'Setting', 'Required (' + _ul('pressureG', 'psig') + ')', 'Rating (' + _ul('pressureG', 'psig') + ')', 'Verdict'],
             r.summary.rows.map(function (s) {
-                var q = _isM() ? s.gal_d * GAL_L / 24 : s.gal_d;
-                return [String(s.n), s.point, s.chem, _nf(q, q < 10 ? 3 : 2), _nf(s.mL_min, 1), _pumpLabel({ short: s.pump }), s.setting || s.zeroText || 'no flow',
-                    _nf(_dv(s.pReq, 'pressureG'), 0) + (s.pReqPeak > s.pReq + 0.5 ? ', at peak ' + _nf(_dv(s.pReqPeak, 'pressureG'), 0) : ''), _nf(_dv(s.pRating, 'pressureG'), 0), SYM[s.level] || '⚠'];
+                var later = _later(r, r.lines[s.n - 1]), q = _isM() ? s.gal_d * GAL_L / 24 : s.gal_d;
+                return [String(s.n), s.point, s.chem, _nf(q, q < 10 ? 3 : 2), _nf(s.mL_min, 1), _pumpLabel({ short: s.pump }), s.setting || (later ? later.short : '') || s.zeroText || 'no flow',
+                    _nf(_dv(s.pReq, 'pressureG'), 0) + (s.pReqPeak > s.pReq + 0.5 ? ', at peak ' + _nf(_dv(s.pReqPeak, 'pressureG'), 0) : ''), _nf(_dv(s.pRating, 'pressureG'), 0), SYM[later && s.level === 'ok' ? 'warn' : s.level] || '⚠'];
             }));
         r.summary.inventory.forEach(function (e) {
             if (e.gal_d > 0) h += _rrow(e.name + ' for the test (' + _nf(r.basis.days, 1) + ' d + 20 %)', _qv(e.gal_test, 'volumeSmall', 0, 'gal', 0) + ' at ' + _rq(e.gal_d));
         });
         h += _rrow('Total chemical rate', _rq(r.summary.total_gal_d));
         r.summary.verdicts.forEach(function (v) { h += _vdiv(v); });
+        var low = _sithpLow(r); if (low && !r.summary.verdicts.some(function (v) { return v.text === low.text; })) h += _vdiv(low);
+        r.lines.forEach(function (ln) { var w = _later(r, ln); if (w) h += _vdiv({ level: 'warn', text: w.text }); });
         return h + '</div>';
     }
     function _calBox(r, rd) {
@@ -2858,11 +2860,19 @@
         var B = _lib().bases[_sv('cj_basis_' + n)] || {}, q = function (id) { return Number(_sv(id)) > 0; }, no = { oil: q('cj_qo') ? '' : 'no oil rate', water: q('cj_qw') ? '' : 'no water rate', gas: q('cj_qg') ? '' : 'no gas rate', h2s: q('cj_h2s') ? '' : 'no H2S', thi: 'no inhibitor needed', liquid: q('cj_qo') || q('cj_qw') ? '' : 'no liquid rate' }[B.phase];
         return no || 'nothing to treat';
     }
+    // WHP above SITHP: the pressures the lines are designed for rest on a wrong number, so it is said on every tab and at the field
+    function _sithpLow(r) { return r && r.hydrate ? r.hydrate.verdicts.filter(function (v) { return v.code === 'fwhp_gt_sithp'; })[0] || null : null; }
+    // A hydrate line without a rate while flowing is not a line one can leave out when the shut-in well or the start-up stands in the hydrate region
+    function _later(r, ln) {
+        if (!r || !ln || ln.kind !== 'thi' || !ln.hydrate || ln.rate.gal_d > 0 || ln.zero || !r.spread) return null; var S = r.spread, su = S.startup && S.startup.dTreq > 0, si = S.shutin && S.shutin.dTreq > 0; if (!su && !si) return null;
+        var c = _low1(ln.chemShort), one = function (n, x, nd) { return n + ' ' + (x && x.XR > 0 ? _nf(x.XR, 1, 1) + ' wt % ' + c : 'a depression of ' + _qv(nd.dTreq, 'tempDelta', 1, '°F')); }, w = [su ? 'start-up' : '', si ? 'shut-in' : ''].filter(Boolean).join(' and ');
+        return { short: 'Flowing: none. ' + _cap1(w) + ': needed', text: 'Line ' + ln.n + ': no inhibitor while flowing, but ' + w + ' need it in the water: ' + [su ? one('start-up', ln.hydrate.startup, S.startup) : '', si ? one('shut-in', ln.hydrate.shutin, S.shutin) : ''].filter(Boolean).join(', ') + '. Dose before you open the well and before a long shut-in.' };
+    }
     function _tiles(r) {
         if (!KIT || !LINES) return; var nl = Math.max(1, Math.min(NLINES, parseInt(_sv('cj_nlines'), 10) || 1)), L = _lib();
         for (var n = 1; n <= NLINES; n++) {
             var b = _pgById('cj_tile_' + n), ln = r && r.lines[n - 1], c = L.find(_sv('cj_chem_' + n)), p = L.points.filter(function (x) { return x.key === _sv('cj_pt_' + n); })[0], lv = ln && !(ln.level === 'ok' && !(ln.rate.gal_d > 0)) ? ln.level : null, sym = lv ? SYM[lv] + ' ' : '';
-            var rate = ln ? (ln.rate.gal_d > 0 ? _rq(ln.rate.gal_d) : _cap1(ln.zeroText || 'no flow: ' + _noFlow(n))) : '—', set = ln && ln.rate.gal_d > 0 && ln.setting ? ' · ' + ln.setting : '', name = n + ' · ' + (c ? c.short : '') + (p ? ' · ' + p.short : ''), small = nl > 3 ? n + ' · ' + (c ? c.short : '') : name;
+            var later = _later(r, ln); if (later && !lv) { lv = 'warn'; sym = SYM.warn + ' '; } var rate = ln ? (ln.rate.gal_d > 0 ? _rq(ln.rate.gal_d) : later ? later.short : _cap1(ln.zeroText || 'no flow: ' + _noFlow(n))) : '—', set = ln && ln.rate.gal_d > 0 && ln.setting ? ' · ' + ln.setting : '', name = n + ' · ' + (c ? c.short : '') + (p ? ' · ' + p.short : ''), small = nl > 3 ? n + ' · ' + (c ? c.short : '') : name;
             b.className = 'wts-tab' + (lv ? ' is-' + lv : ''); b.innerHTML = '<small>' + sym + _esc(small) + '</small><b>' + _esc(rate + (nl <= 3 ? set : '')) + '</b>'; b.title = 'Line ' + name + ': ' + rate + set; b.setAttribute('aria-label', 'Line ' + name + ', ' + rate + set + (lv === 'bad' ? ', not right' : lv === 'warn' ? ', needs a look' : ''));
         }
         LINES.refresh(); KIT.after();
@@ -2874,6 +2884,7 @@
         if (s) { var h = look.map(one).join('') + (ok.length ? '<section class="wts-fold"><button type="button" class="wts-fold-b"><span class="wts-fold-t">✓ ' + ok.length + (ok.length === 1 ? ' check passed' : ' checks passed') + '</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' + ok.map(one).join('') + '</div></section>' : ''); if (s.__h !== h) { s.__h = h; s.innerHTML = h; var f = s.querySelector('.wts-fold'); if (f) G.WTS_ui.fold(f, { key: 'pgk_checks' }); } }
         F.count = { bad: 0, warn: 0, ok: 0 }; l.forEach(function (x) { F.count[x.st]++; });      // the mark in sight on the phone is the one of the picked line
         if (F.panes) { var w = null; for (var k = 1; k <= NLINES; k++) (by['line' + k] || []).concat(k === 1 ? by.lines || [] : []).forEach(function (x) { if (x.st === 'bad') w = 'bad'; else if (x.st === 'warn' && !w && !/Planning estimate/.test(x.h)) w = 'warn'; }); F.panes.mark('lines', w); if (w === 'bad') F.panes.mark('pump', 'bad'); }
+        var se = _pgById('cj_sithp'), low = !!_sithpLow(LAST); if (se && (low || se.__low)) { se.classList.toggle('input-err', low); se.__low = low; if (low) se.setAttribute('aria-invalid', 'true'); else se.removeAttribute('aria-invalid'); }
         _each(F.root.querySelectorAll('.input-err'), function (e) { if (F.panes && F.panes.paneOf(e)) F.panes.mark(F.panes.paneOf(e), 'bad'); });
     }
     function _pick(n) {                                     // the pump chart follows the line
@@ -2920,12 +2931,12 @@
             tabs: [{ id: 'stream', label: 'Stream and spread' }, { id: 'hydrate', label: 'Hydrate check' }, { id: 'lines', label: 'Lines' }, { id: 'pump', label: 'Pump' }, { id: 'summary', label: 'Summary' }],
             strip: { title: 'Well stream', keys: ['cj_qg', 'cj_fwhp', 'cj_pck'], cells: [['cj_sithp', 'SITHP', 50], ['cj_fwhp', 'WHP', 50], ['cj_fwht', 'WHT', 5], ['cj_qg', 'Gas', 0.5], ['cj_qw', 'Water', 5], ['cj_pck', 'P choke', 50], ['cj_psep', 'Sep P', 10], ['cj_tamb', 'Air T', 5]] },
             left: left, right: { stream: [], hydrate: [{ box: 'Spread hydrate check', wide: true }], lines: [{ box: 'Line ', wide: true }], pump: [{ box: 'Line ', wide: true }, 'Field calibration check'], summary: [{ box: 'Summary', wide: true }, { box: 'Design basis', wide: true }] },
-            checks: function () { var c = LAST && LAST.calibration, v = c && c.etaActual; return v > 1.0005 ? [{ st: 'warn', tab: 'pump', text: 'Line ' + c.line + ': the measured volumetric efficiency is ' + _nf(v, 3, 3) + ', above 1. A plunger pump cannot deliver more than its displacement: check volume, time and setting of the test before you use the corrected setting.' }] : []; },
+            checks: function () { var c = LAST && LAST.calibration, v = c && c.etaActual, g = _sithpLow(LAST); return (g ? ['stream', 'lines', 'pump'].map(function (t) { return { st: 'bad', tab: t, text: g.text }; }) : []).concat(v > 1.0005 ? [{ st: 'warn', tab: 'pump', text: 'Line ' + c.line + ': the measured volumetric efficiency is ' + _nf(v, 3, 3) + ', above 1. A plunger pump cannot deliver more than its displacement: check volume, time and setting of the test before you use the corrected setting.' }] : []); },
             onTab: function (id, F) { ['stream', 'hydrate', 'lines', 'pump', 'summary'].forEach(function (t) { F.root.classList.toggle('cj-t-' + t, t === id); }); _tileHelp(id); if (F.panes) F.after(); },
             after: _dressed,
-            now: function () { var n = LINES ? LINES.id() : '1', ln = LAST && LAST.lines[n - 1], c = ln && _lib().find(ln.chem); return ln ? ['Line ' + n + (c ? ' · ' + c.short : ''), ln.rate.gal_d > 0 ? _rq(ln.rate.gal_d) : ln.zeroText || 'no flow: ' + _noFlow(n)] : null; },      // phone: the rate of the picked line stays in sight
+            now: function () { var n = LINES ? LINES.id() : '1', ln = LAST && LAST.lines[n - 1], c = ln && _lib().find(ln.chem); return ln ? ['Line ' + n + (c ? ' · ' + c.short : ''), ln.rate.gal_d > 0 ? _rq(ln.rate.gal_d) : (_later(LAST, ln) || {}).short || ln.zeroText || 'no flow: ' + _noFlow(n)] : null; },      // phone: the rate of the picked line stays in sight
             bar: { tools: [{ id: 'cj_addline', label: '+ Add line', brief: '+ Line', title: 'One more injection line, up to ' + NLINES, run: function () { _count(1); } }],
-                take: { sim: { cj_fwhp: 'whp', cj_fwht: 'wht', cj_qg: 'gas', cj_qo: 'oil', cj_qw: 'water', cj_sg: 'sg', cj_api: 'api', cj_pck: 'p2', cj_psep: 'psep' }, sheet: { cj_fwhp: 'whp', cj_fwht: 'wht', cj_qg: 'gas', cj_qo: 'oil', cj_qw: 'water', cj_psep: 'psep' },
+                take: { sim: { cj_sithp: 'sithp', cj_fwhp: 'whp', cj_fwht: 'wht', cj_qg: 'gas', cj_qo: 'oil', cj_qw: 'water', cj_sg: 'sg', cj_api: 'api', cj_pck: 'p2', cj_psep: 'psep' }, sheet: { cj_fwhp: 'whp', cj_fwht: 'wht', cj_qg: 'gas', cj_qo: 'oil', cj_qw: 'water', cj_psep: 'psep' },
                     hydrate: { label: 'Hydrate Management', hint: 'rates, gravity, P and T of the points', why: 'No result there yet', get: function () { return G.WTS_state && G.WTS_state.hydrate ? P.saved('hydrate') : null; }, map: { cj_qg: 'wts_hydrate_q', cj_qw: 'wts_hydrate_qw', cj_sg: 'wts_hydrate_sg', cj_fwhp: 'hy_up_P_0', cj_fwht: 'hy_up_T_0', cj_pck: 'hy_dn_P_1', cj_psep: 'hy_dn_P_2' } } },
                 more: function () {
                     var c = parseInt(_sv('cj_nlines'), 10) || 1, T = I && I.topics ? I.topics.map(function (k) { return { key: k, label: I.title(k) }; }) : [];

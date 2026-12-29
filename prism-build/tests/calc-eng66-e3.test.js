@@ -16,7 +16,7 @@ const report = (app) => JSON.stringify(app.win.WTS_reportModel.page({}));
 const open = (app, r) => { F.go(app, r); app.flush(500); };
 const metric = (app, on) => { app.win.WTS_units.setSystem(on ? 'metric' : 'imperial'); app.flush(500); };
 const cell = (app, i, k) => txt(app.$('wts_pl_seg' + i + '_' + k)), row = (app, i, k) => txt(app.find('[data-pl-m="' + i + '_' + k + '"]'));      // table of the report, row on the page
-const lines = (app) => Array.from(app.$('pgBody').querySelectorAll('#wts_pl_warns>div,.pgk-l')).map(txt).filter((l) => /^[✗⚠]/.test(l));
+const lines = (app) => Array.from(app.$('pgBody').querySelectorAll('#wts_pl_warns>div,.pgk-l')).map(txt).filter((l) => /^[✗⚠]/.test(l) && !/type the rating of this hose/.test(l));      // the hose asks for its rating until one is typed (review of 6.6, p1: repair66-r2)
 
 // DNV-RP-O501 (2015) section 4.7, pipe bend, step by step (SI inside); steel K 2.0e-9, n 2.6, 7800 kg/m³; sand 2650 kg/m³; C1 2.5; GF 1
 function bend(o) {
@@ -121,7 +121,7 @@ module.exports = [
   {
     name: 'A4 a hose has no built-in rating: its MAWP is the Design P the user typed, and flowing above it is said', wp: WP,
     run(app, assert) {
-      open(app, 'pipelife'); assert.strictEqual(cell(app, 0, 'mawp'), '—'); assert.strictEqual(cell(app, 0, 'stat'), 'HOSE'); assert.strictEqual(row(app, 0, 'mawp'), '—');
+      open(app, 'pipelife'); assert.strictEqual(cell(app, 0, 'mawp'), '—'); assert.strictEqual(cell(app, 0, 'stat'), 'TYPE THE RATING'); assert.strictEqual(row(app, 0, 'mawp'), '—');
       assert.strictEqual(app.win.WTS_state.pipelife.segments[0].max_allowable_pressure_psig, null, 'and none in the Quick Report');
       enter(app, 'wts_pl_seg0_dp', '3000'); assert.match(row(app, 0, 'mawp'), /^3000 ?your Design P$/); assert.strictEqual(cell(app, 0, 'stat'), 'HOSE', '3000 psig flowing is not above 3000');
       enter(app, 'wts_pl_seg0_pseg', '4500'); const say = '✗ Wellhead → Flexible Hose: flowing at 4500 psig, above the 3000 psig you typed for the hose (Design P).';
@@ -130,7 +130,7 @@ module.exports = [
       enter(app, 'wts_pl_seg0_dp', '10000'); enter(app, 'wts_pl_seg0_pseg', '8000'); assert.strictEqual(cell(app, 0, 'mawp'), '10000 (your Design P)'); assert.strictEqual(cell(app, 0, 'stat'), 'HOSE'); assert.ok(!lines(app).some((l) => /Hose: flowing/.test(l)));
       // a record of 6.1.1 or before does not say whether its 5000 was typed: no rating is claimed
       const rec = JSON.parse(app.storage.getItem('wts_pipelife')); rec.wts_pl_seg0_dp = '5000'; rec.wts_pl_seg0_pseg = '3000'; delete rec.wts_pl_dp_src; F.go(app, 'home'); app.storage.setItem('wts_pipelife', JSON.stringify(rec)); app.storage.removeItem('wts_page_pipelife'); delete app.win.WTS_state.pipelife; open(app, 'pipelife');
-      assert.strictEqual(cell(app, 0, 'mawp'), '—'); assert.strictEqual(cell(app, 0, 'stat'), 'HOSE');
+      assert.strictEqual(cell(app, 0, 'mawp'), '—'); assert.strictEqual(cell(app, 0, 'stat'), 'TYPE THE RATING');
     },
   },
   {
@@ -154,7 +154,7 @@ module.exports = [
     name: 'E3.m2 285 psig typed as Design P and 1000 psig flowing is not OK, on a page where all else is right', wp: WP,
     run(app, assert) {
       open(app, 'pipelife'); enter(app, 'wts_pl_sand', '0'); [1, 2, 3, 5].forEach((i) => { enter(app, 'wts_pl_seg' + i + '_nps', '8'); enter(app, 'wts_pl_seg' + i + '_dp', i === 5 ? '285' : '2950'); }); enter(app, 'wts_pl_seg4_dp', '285');
-      enter(app, 'wts_pl_seg1_sch', '160'); assert.strictEqual(txt(app.$('wts_pl_status')), 'OK', lines(app).join(' | ')); enter(app, 'wts_pl_seg4_pseg', '1000');
+      enter(app, 'wts_pl_seg1_sch', '160'); enter(app, 'wts_pl_seg0_dp', '10000'); assert.match(txt(app.$('wts_pl_status')), /^(OK|1 to look at)$/, 'at most the speed in the flare line'); enter(app, 'wts_pl_seg4_pseg', '1000');
       assert.strictEqual(cell(app, 4, 'stat'), 'INSPECT NOW'); assert.strictEqual(txt(app.$('wts_pl_status')), 'ATTENTION'); assert.deepStrictEqual(lines(app), ['✗ Heater → Separator: flowing at 1000 psig, above the Design P 285 psig of this row.']);
     },
   },
@@ -211,9 +211,9 @@ module.exports = [
       metric(app, true); const kpa = cell(app, 3, 'mawp'); enter(app, 'wts_pl_seg3_pseg', kpa); assert.ok(none(/flowing at/), kpa + ' kPa typed in'); enter(app, 'wts_pl_seg3_pseg', String(+kpa + 10)); assert.ok(lines(app).some((l) => /flowing at \d+ kPa\(g\), above the /.test(l) && l.includes(kpa)), lines(app).join(' | ')); metric(app, false);
       // all else right: 6" and little sand, real design pressures
       enter(app, 'wts_pl_sand', '0'); [1, 2, 3, 4, 5].forEach((i) => { enter(app, 'wts_pl_seg' + i + '_nps', '8'); enter(app, 'wts_pl_seg' + i + '_sch', '80'); enter(app, 'wts_pl_seg' + i + '_pseg', '250'); enter(app, 'wts_pl_seg' + i + '_dp', '285'); });
-      assert.strictEqual(txt(app.$('wts_pl_status')), 'OK', lines(app).join(' | ')); assert.ok(tile('Shortest life').classList.contains('is-ok'));
+      enter(app, 'wts_pl_seg0_dp', '10000'); assert.match(txt(app.$('wts_pl_status')), /^(OK|1 to look at)$/, lines(app).join(' | ')); assert.ok(tile('Shortest life').classList.contains('is-ok'));
       enter(app, 'wts_pl_seg4_pseg', '1000'); assert.ok(!tile('Shortest life').classList.contains('is-ok'), 'over a red line'); assert.ok(tile('Status').classList.contains('is-bad')); enter(app, 'wts_pl_seg4_pseg', '250'); assert.ok(tile('Shortest life').classList.contains('is-ok'));
-      enter(app, 'wts_pl_seg4_meas', '0.6'); assert.strictEqual(txt(app.$('wts_pl_status')), 'CHECK WALL'); assert.ok(!tile('Shortest life').classList.contains('is-ok'), 'the wall of another pipe'); assert.match(app.$('wts_pl_seg4_rsl').style.color, /yellow/);
+      enter(app, 'wts_pl_seg4_meas', '0.6'); assert.match(txt(app.$('wts_pl_status')), /^\d to look at$/); assert.strictEqual(cell(app, 4, 'stat'), 'CHECK WALL'); assert.ok(!tile('Shortest life').classList.contains('is-ok'), 'the wall of another pipe'); assert.match(app.$('wts_pl_seg4_rsl').style.color, /yellow/);
       // Test Data Sheet: with a flowline ID, sand in the rows and nothing to work it out from
       const keys = ['t', 'event.type', 'sep_psig', 'sep_F', 'oil.m1_bbl', 'bsw_pct', 'gas.hw_inH2O', 'gas.ps_psig', 'gas.tf_F', 'sand_pptb'], say = /⚠ Sand erosion not worked out on P1: no row has sand, a gas rate, a liquid rate, a pressure and a temperature together\./;
       const sheet = (id, gas, sand, n) => { F.go(app, 'home'); for (let i = app.storage.length - 1; i >= 0; i--) { const k = app.storage.key(i); if (/testlog/.test(k)) app.storage.removeItem(k); } open(app, 'testlog'); app.flush(1000); if (id) enter(app, 'tl_sand_id', id);

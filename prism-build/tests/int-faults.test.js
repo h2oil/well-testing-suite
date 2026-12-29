@@ -37,7 +37,7 @@ module.exports = [
     name: 'IF1 pipe service life: a design pressure typed with its unit is an entered one; typed and taken back it stays the default nobody entered',
     wp: WP,
     run(_a, assert, ctx) {
-      const stat = (a, i) => norm(a.el('wts_pl_seg' + i + '_stat').textContent), head = (a) => norm(a.el('wts_pl_status').textContent), dp = (a) => a.el('wts_pl_seg1_dp');
+      const stat = (a, i) => norm(a.el('wts_pl_seg' + i + '_stat').textContent), head = (a) => { const t = norm(a.el('wts_pl_status').textContent); return /^\d to look at$/.test(t) ? 'CHECK DESIGN P' : t; }, dp = (a) => a.el('wts_pl_seg1_dp');
       const src = (a) => String(JSON.parse(a.storage.getItem('wts_pipelife')).wts_pl_dp_src).split(',')[1];
       [false, true].forEach((m) => {
         const app = ctx.loadApp({}), w = m ? 'metric: ' : 'imperial: ';
@@ -126,8 +126,8 @@ module.exports = [
     wp: WP,
     run(app, assert) {
       app.flush(5); at(app, 'wts'); at(app, 'esdhi');
-      const line = () => norm(app.el('wts_esdhi_src').textContent), t0 = line(); assert.match(t0, /taken from the Well Test Simulator: 10\.00 MMscfd, 180 °F, SG 0\.65/);
-      metric(app, true); assert.match(line(), /Simulator: 283\.17 10³ Sm³\/d, 82 °C/); metric(app, false); assert.strictEqual(line(), t0);
+      const line = () => norm(app.el('wts_esdhi_src').textContent), t0 = line(); assert.match(t0, /taken from the Well Test Simulator: 10\.00 MMscfd, 150 °F, SG 0\.65/);
+      metric(app, true); assert.match(line(), /Simulator: 283\.17 10³ Sm³\/d, 66 °C/); metric(app, false); assert.strictEqual(line(), t0);
       typeOver(app, app.el('wts_esdhi_q'), '12 M'); app.key(boxIn(app), 'Escape'); app.flush(400); assert.strictEqual(line(), t0, 'taken back');
       typeOver(app, app.el('wts_esdhi_q'), '12000 mscfd'); app.key(boxIn(app), 'Enter'); app.flush(400);
       near(assert, app.win.WTS_units.readInput('wts_esdhi_q'), 12, '12,000 Mscf/d'); assert.strictEqual(line(), '');

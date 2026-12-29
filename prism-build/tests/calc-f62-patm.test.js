@@ -161,21 +161,21 @@ module.exports = [
     name: 'F62 10.3 Separator Handling: without a site pressure as in 6.1; at 12.2 psia the vessel, the line after the gas valve and its Cv follow (hand), the standard base does not; row, vacuum limit, stale list',
     wp: WP, opts: { hostPatches: ['v5-shell'] },
     run(app, assert) {
-      const w = app.win; go(app, 'sephand'); w.calcSepHandling(); assert.strictEqual(sha(html(app, 'sh_res')), '6fbe44eb7ac3a267', 'B0 default');
+      const w = app.win; go(app, 'sephand'); w.calcSepHandling(); assert.strictEqual(sha(html(app, 'sh_res')), 'f0acb3f5f40698c2', 'B0 default');      // 6fbe44eb7ac3a267 until the review of 6.6 (n5, p7): the two Recommendation texts of the opening values, no number of the vessel
       // 6.6 (D3, E5.m1) adds two ⚠ lines at 10 psig and counts them: gas too fast at the high-high level, 25 psi over valves that have 10. Without them the result is the one of 6.1, letter for letter.
       const was = () => html(app, 'sh_res').replace(/<div style="margin: ?4px 0;[^>]*>⚠ (At the high-high level|The separator holds only)[^<]*<\/div>/g, '').replace(' — 2 warnings', '');
-      set(app, { sh_p: 10, sh_pd: 0 }); w.calcSepHandling(); assert.match(app.el('sh_res').textContent, /⚠ The separator holds only 10 psig/); assert.strictEqual(sha(was()), '0ab8f975541428af', 'B0 at 10 psig');
+      set(app, { sh_p: 10, sh_pd: 0 }); w.calcSepHandling(); assert.match(app.el('sh_res').textContent, /⚠ The separator holds only 10 psig/); assert.strictEqual(sha(was()), '3c6c324af55d0900', 'B0 at 10 psig');      // 0ab8f975541428af until the review of 6.6 (n5, p7): choked in place of 875 and 389 m/s, and the advice
       const cell = (l) => { const r = app.findAll('#sh_res tr').map((t) => t.querySelectorAll('td')).find((c) => c.length && String(c[0].textContent).indexOf(l) === 0); return r.map((c) => String(c.textContent)); };
-      const e0 = w.WTS_state.sephand, line0 = parseFloat(cell('Gas line')[3].replace(',', '')), cv0 = parseFloat(/at flow ([\d,.]+)/.exec(cell('Gas PCV (per line')[2])[1].replace(',', ''));
+      const e0 = w.WTS_state.sephand, line0 = w._shKeep.checks.find((o) => /^Gas line/.test(o.label)).v_ms, cv0 = parseFloat(/at flow ([\d,.]+)/.exec(cell('Gas PCV (per line')[2])[1].replace(',', ''));
       site(app, 12.2);
-      const e1 = w.WTS_state.sephand, line1 = parseFloat(cell('Gas line')[3].replace(',', '')), cv1 = parseFloat(/at flow ([\d,.]+)/.exec(cell('Gas PCV (per line')[2])[1].replace(',', ''));
+      const e1 = w.WTS_state.sephand, line1 = w._shKeep.checks.find((o) => /^Gas line/.test(o.label)).v_ms, cv1 = parseFloat(/at flow ([\d,.]+)/.exec(cell('Gas PCV (per line')[2])[1].replace(',', ''));
       assert.rel(e1.V_gas / e0.V_gas, (e1.Z / 22.2) / (e0.Z / 24.7), 1e-12, 'vessel'); assert.strictEqual(e1.base.Pb_psia, 14.7);
       assert.rel(line1 / line0, 14.7 / 12.2, 2e-3, 'after the valve at 0 psig: velocity ∝ 1/P (Z changes by less than 0.1 %)');
       // Cv = q / (963·√(ΔP·(P1 + P2)/(SG·T))), ΔP 10 psi below P1/2: ratio √((24.7 + 14.7)/(22.2 + 12.2))
       assert.rel(cv1 / cv0, Math.sqrt((24.7 + 14.7) / (22.2 + 12.2)), 2e-3, 'Cv');
       assert.strictEqual(atmRow(app, 'sh_res').length, 1);
       set(app, { sh_p: -13, sh_pd: -13.5 }); w.calcSepHandling(); assert.match(app.el('sh_res').textContent, /above vacuum/);
-      set(app, { sh_p: 10, sh_pd: 0 }); w.calcSepHandling(); site(app, null); assert.strictEqual(sha(was()), '0ab8f975541428af', 'cleared');
+      set(app, { sh_p: 10, sh_pd: 0 }); w.calcSepHandling(); site(app, null); assert.strictEqual(sha(was()), '3c6c324af55d0900', 'cleared');
       w.WTS_snapshotNow(); go(app, 'home'); site(app, 12.2); assert.strictEqual(w.WTS_shell.status('sephand').state, 'stale');
       assert.deepEqual(app.consoleErrors(), []);
     },

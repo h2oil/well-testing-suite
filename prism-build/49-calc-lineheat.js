@@ -516,6 +516,10 @@
     }
 
     // ── the form of the page (6.6: WTS_pageKit, docs/UI-PLAN.md chapter 5) ──
+    // 6.6 (p10): length, OD and wall of the lines the simulator has too, found by their names
+    function _pipes(m) {
+        ['len', 'od', 'wall'].forEach(function (k) { for (var i = 1; i <= 6; i++) (function (i) { m['lh_s' + i + '_' + k] = function (g) { var e = _byId('lh_s' + i + '_name'), l = _byId('lh_s' + i + '_len'); if (!l || !(parseFloat(l.value) > 0)) return null; return G.WTS_pageKit.simPipe(g, e && String(e.value).trim() || 'line ' + i, k); }; })(i); }); return m;
+    }
     function _sized(cv, fn) { if (G.WTS_pageKit && G.WTS_pageKit.chart) G.WTS_pageKit.chart(cv, fn); else fn(cv); }
     function _res() { var s = G.WTS_state && G.WTS_state.lineheat; return s && s.ok ? s.result : null; }
     function _types() { return SEG_IDS.filter(function (s) { return !isNaN(_num(s.len)) || !isNaN(_num(s.od)); }).map(function (s) { return _str(s.type); }); }
@@ -583,7 +587,7 @@
         onTab: function (id, F) { F.root.classList.toggle('rt-page', id === 'line'); if (F.panes) F.after(); },
         after: function (F) { if (G.WTS_rowTable) G.WTS_rowTable.titles(F.root); _pale(); _dressBox(F); },
         bar: {
-            take: { sim: _drops({ lh_p0: 'whp', lh_t0: 'wht', lh_qg: 'gas', lh_qo: 'oil', lh_qw: 'water', lh_sgg: 'sg', lh_api: 'api', lh_jt: _simJt }), sheet: _drops({ lh_p0: 'whp', lh_t0: 'wht', lh_qg: 'gas', lh_qo: 'oil', lh_qw: 'water' }),
+            take: { sim: _pipes(_drops({ lh_p0: 'whp', lh_t0: 'wht', lh_qg: 'gas', lh_qo: 'oil', lh_qw: 'water', lh_sgg: 'sg', lh_api: 'api', lh_jt: _simJt })), sheet: _drops({ lh_p0: 'whp', lh_t0: 'wht', lh_qg: 'gas', lh_qo: 'oil', lh_qw: 'water' }),
                 flowline: { label: 'Flowline Pressure Drop', hint: 'rates, gravities, WHP', why: 'No values entered there yet', get: function () { var s = G.WTS_state && G.WTS_state.flowline, v = s && s.ok && G.WTS_pageKit ? G.WTS_pageKit.saved('flowline') : null; return v && v.fl_pwh ? Object.assign({}, v, { whp: parseFloat(v.fl_pwh), p2: s.p2Choke }) : null; },
                     map: _drops({ lh_p0: 'fl_pwh', lh_qg: 'fl_qg', lh_qo: 'fl_qo', lh_qw: 'fl_qw', lh_api: 'fl_api', lh_sgg: 'fl_sgg', lh_sgw: 'fl_sgw' }) } },
             send: [{ to: 'flowline', label: 'Flowline Pressure Drop', hint: 'T after the choke, arrival T', why: function () { return _res() ? '' : 'No result yet'; }, map: { fl_t0: ST('tIn'), fl_t1: ST('tArr') } },

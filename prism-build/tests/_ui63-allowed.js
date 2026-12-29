@@ -284,4 +284,19 @@ module.exports = [
   { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.[a-z0-9]+\.(key|bad)$/, reason: 's9: the main answer of the page and its first line that is not met are kept beside the results, for the summary of the Quick Report', section: 'R1 s9' },
   { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.turbmeter\.results\.0\.items\.(length|1\d)$/, reason: 's9: the same lines in the stored page', section: 'R1 s9' },
   // ── end R1 ──
+  // ── repairs after the review by seven users, group R2 (the points stand in tests/repair66-r2.test.js) ──
+  { route: 'wts', at: /^(model|json)\.results\.\d+\.items\.(length|\d+)$/, reason: 'p5: ⚠ lines for the pipes before the choke that cannot hold the shut-in pressure; the tables of the results are equal', section: '4.1' },
+  { route: 'wts', at: /^(fingerprint|run\.(outputs|shown|run)|csv@\d+)$/, reason: 'p5: the hashes and the CSV file with those lines', section: '4.1' },
+  { route: 'esdhi', step: /^open$/, at: /^((model|json)\.inputs\.0\.items\.2\.(value|number)|run\.inputs)$/, reason: 'p17: the page opens with the heater outlet of the simulator, not with the wellhead: it is the heater section', section: '5.2' },
+  { route: 'esdhi', at: /^(model|json)\.results\.0\.items\.(length|5)$/, reason: 'p17: one line more under a verdict that fails: a relief device for the full gas rate', section: '5.2' },
+  { route: 'hydrate', at: /^state\.f\.hy_example$/, reason: 'p3: which points still hold the example after Take from', section: '5.2' },
+  { route: 'hydrate', at: /^(model|json)\.results\.0\.items\.(length|\d+)$/, reason: 'p3: ✗ when the pressure behind a point is above the pressure before it', section: '5.2' },
+  { route: 'hydrate', at: /^(fingerprint|run\.(outputs|shown|run)|csv@\d+)$/, reason: 'p3: the hashes and the CSV file with that line', section: '5.2' },
+  { route: 'liquidline', at: /^((model|json)\.results\.\d+\.items\.\d+\.rows\.(length|\d+(\.\d+(\.(t|sem))?)?)|csv@\d+)$/, reason: 'p12: the restriction orifice passes real gas (1/√Z more), so its largest bore is smaller; one row with Z. The gas through the valve and the vent are equal', section: '5.2' },
+  { route: 'pipelife', at: /^(model|json)\.results\.\d+\.items\.\d+\.rows\.0\.7(\.(t|sem))?$/, reason: 'p1, p6: the hose asks for its rating', section: '5.2' },
+  { route: 'h2sroe', at: /^((model|json)\.(inputs|results)\.\d+\.items\.\d+\.(value|number|text@\d+)|state\.f\.hs_ratio|fingerprint|run\.(inputs|outputs|shown|run)|csv@\d+)$/, reason: 'p18: the product ratio opens with 1.931, that of Chemical Injection, not with 1.5; the note says so', section: '5.2' },
+  { route: 'sephand', at: /^(model|json)\.results\.[01]\.items\.\d+\.text$/, reason: 'n5, p7: advice only when it cures the fault, sizes rounded up; choked in place of a speed above sound', section: '5.5' },
+  { route: 'sephand', at: /^(model|json)\.results\.\d+\.items\.\d+\.rows\.\d+\.3(\.t)?$/, text: /✗/, reason: 'p7: choked in place of a speed above sound', section: '5.5' },
+  { route: 'project', at: /^project\.(hydrate\.errors(\.|$)|storage\.keys\.(wts_page_hydrate\.f\.hy_example$|wts_report_snapshots\.(hydrate\.results\.0|wts\.results\.\d+)\.items\.))/, reason: 'p3, p5: the same lines and the marks of the example in the project file', section: '5.2' },
+  // ── end R2 ──
 ];

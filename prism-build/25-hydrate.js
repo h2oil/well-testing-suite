@@ -840,7 +840,7 @@
             + '</div>';
 
         // Not shown: which target fields were typed (the numbers of their ids), saved with the page (see _openOldTargets).
-        var marks = '<div class="rp-skip" style="display:none"><input type="text" id="hy_tgt_typed" value="" aria-hidden="true" tabindex="-1"></div>';
+        var marks = '<div class="rp-skip" style="display:none"><input type="text" id="hy_tgt_typed" value="" aria-hidden="true" tabindex="-1"><input type="text" id="hy_example" value="" aria-hidden="true" tabindex="-1"></div>';
 
         body.innerHTML = '<div id="wts_hydrate_root">' + cjLink + instr + segGrid + systemCard + summaryCard + marks + '</div>';
         _autoFill = [true, true, true, true];
@@ -887,6 +887,7 @@
                 if (m) { _autoFill[+m[1]] = false; _runHydrateUI({ fill: false }); return; }
                 var g = /^hy_tgt_(\d)$/.exec(id);
                 if (g) _markTarget(+g[1], isFinite(_readNum(id, NaN)));
+                if (/^hy_(up|dn)_/.test(id)) _markExample(_examples().filter(function (x) { return x !== id; }));      // typed: no example any more
                 if (/^(hy_|wts_hydrate_)/.test(id)) _runHydrateUI();
             };
             root.addEventListener('input', onEdit);
@@ -991,23 +992,34 @@
     }
     function _answers() {
         var r = _lastRes, E = '—'; if (!r || !r.nodes.length) return []; var g = null, sum = 0, w = 'ok', st, q = function (n) { return n.no_rate ? Infinity : n.injection_rate_cc_min; };      // a point the method gives no rate for governs before any rate
+        var ex = r.nodes.filter(function (n) { return n.example; }).length, most = r.nodes.some(function (n) { return !n.example && n.warnings.some(function (x) { return /chemical-only inhibition is marginal/.test(x); }); });
         r.nodes.forEach(function (n, k) {
+            if (n.example) return;
             var s = _byId('hy_status_' + k), t = s ? s.textContent : ''; if (!g || q(n) > q(g.n) || (q(n) === q(g.n) && n.T_protect_F - n.T_hyd_no_inhibitor_F < g.n.T_protect_F - g.n.T_hyd_no_inhibitor_F)) g = { n: n, k: k }; sum += _readNum('wts_hydrate_inj_' + k, 0);
             if (/^MORE/.test(t)) w = 'bad'; else if (w !== 'bad' && /^(MARGINAL|NO WATER)/.test(t)) w = /^NO WATER/.test(t) ? 'dry' : w === 'dry' ? w : 'warn';
         });
-        st = w === 'bad' ? 'Inhibitor missing' : w === 'dry' ? 'No water entered' : w === 'warn' ? 'Within margin' : sum > 0 ? 'Covered' : 'None needed'; if (w === 'ok' && r.errors && r.errors.length) { w = 'bad'; st = 'Check the inputs'; }
+        st = w === 'bad' ? 'Inhibitor missing' : w === 'dry' ? 'No water entered' : w === 'warn' ? 'Within margin' : sum > 0 ? 'Covered' : 'None needed'; if (!g) return [{ label: 'State', value: 'Type your values', st: 'warn' }];
+        if (w === 'ok' && ex) { w = 'warn'; st = ex + (ex === 1 ? ' point' : ' points') + ' not taken'; } else if (w === 'ok' && most && sum > 0) { w = 'warn'; st = 'Covered, but marginal'; }      // never green beside "chemical-only inhibition is marginal"
+        if (w !== 'bad' && r.errors && r.errors.length) { w = 'bad'; st = 'Check the inputs'; }
         var all = _byId('hy_all'); if (all) all.classList.toggle('wts-b--main', st === 'Inhibitor missing' || st === 'Within margin');      // what people come for is the orange button while a rate is too small
-        var row = function (k) { return function () { return _byId('hy_thyd_' + k).closest('.hy-row'); }; }, worst = r.nodes.map(function (n, k) { var t = (_byId('hy_status_' + k) || {}).textContent || ''; return /^(MORE|NO WATER)/.test(t) ? 2 : /^MARGINAL/.test(t) ? 1 : 0; }), low = worst.indexOf(2) >= 0 ? worst.indexOf(2) : worst.indexOf(1);
+        var row = function (k) { return function () { return _byId('hy_thyd_' + k).closest('.hy-row'); }; }, worst = r.nodes.map(function (n, k) { var t = (_byId('hy_status_' + k) || {}).textContent || ''; if (n.example) return 1; return /^(MORE|NO WATER)/.test(t) ? 2 : /^MARGINAL/.test(t) ? 1 : 0; }), low = worst.indexOf(2) >= 0 ? worst.indexOf(2) : worst.indexOf(1);
         return [{ label: 'Governing point', value: SHORT[g.k], at: row(g.k) }, { label: 'Hydrate T there', at: row(g.k), title: 'Hydrate temperature there, without inhibitor', value: _uT(g.n.T_hyd_no_inhibitor_F, 1) }, { label: 'Recommended', at: row(g.k), title: 'Recommended rate at the governing point', value: g.n.no_rate ? 'no rate' : _rate(g.n.injection_rate_cc_min), st: g.n.no_rate ? 'bad' : null },
             { label: 'Set now, sum', value: _rate(sum), at: function () { return KIT.root.querySelector('.hy-tab,.hy-t') || _byId('hy_thyd_0').closest('.hy-row').parentNode; } }, { label: 'State', at: row(low >= 0 ? low : g.k), title: 'With the rates that are set', value: st || E, st: w === 'dry' ? 'warn' : w }];
     }
     function _sources() {
         var V = function (id) { return function () { var e = _byId(id), v; if (!e) return null; var U = G.WTS_units; (U && U.runCanonical ? U.runCanonical : function (f) { return f(); })(function () { v = e.value; }); return v === '' ? null : v; }; }, S = function (r) { return G.WTS_pageKit.saved(r); };
         var heat = function () { var h = G.WTS_state && G.WTS_state.lineheat, r = h && h.ok ? h.result : null; if (!r) return null; var c = r.segments.filter(function (x) { return x.dpc > 0; })[0], f = S('lineheat'); return { q: f.lh_qg, w: f.lh_qw, sg: f.lh_sgg, p: r.p0, t: r.t0, p2: c ? Number(c.p.toFixed(2)) : null, t2: c ? Number(c.tMin.toFixed(2)) : null }; };
+        // 6.6 (p3, n1): after a take from another page, a pressure or temperature of a point which that page did not have is still the number of the example
+        var lh, got = {}, before = [], know = function (map) { var o = {}; Object.keys(map).forEach(function (id) { o[id] = function (g) { before = _examples(); return (got[id] = g[map[id]]); };      // the marks of before the box, for Undo
+        }); o.done = function (n) {
+            if (n < 0) { _markExample(before); _runNow(); return; }
+            var l = []; DEFAULT_NODES.forEach(function (d, k) { ['P', 'T'].forEach(function (q) { var id = 'hy_dn_' + q + '_' + k, x = _canonNum(id), v = got[id], tol = 0.002 * Math.max(1, Math.abs(d[q + '_dn']));
+                if (Math.abs(x - d[q + '_dn']) < tol && !(v != null && isFinite(+v) && Math.abs(+v - x) < tol)) l.push(id); }); });
+            _markExample(l); _runNow(); }; return o; };
         var well = { hy_up_P_0: 'whp', hy_up_T_0: 'wht', hy_dn_P_0: 'whp', hy_dn_T_0: 'wht' };
         return {
-            take: { sim: Object.assign({ wts_hydrate_q: 'gas', wts_hydrate_qw: 'water', wts_hydrate_sg: 'sg' }, well, { hy_dn_P_1: 'p2', hy_dn_T_1: 't2', hy_dn_P_2: 'psep', hy_dn_T_2: 'tarr' }), sheet: Object.assign({ wts_hydrate_q: 'gas', wts_hydrate_qw: 'water' }, well, { hy_dn_P_1: 'p2', hy_dn_P_2: 'psep', hy_dn_T_2: 'tsep' }),
-                lineheat: { label: 'Line Heat Loss', hint: 'rates, wellhead, after the choke', why: 'No result there yet', get: heat, map: { wts_hydrate_q: 'q', wts_hydrate_qw: 'w', wts_hydrate_sg: 'sg', hy_up_P_0: 'p', hy_up_T_0: 't', hy_dn_P_0: 'p', hy_dn_T_0: 't', hy_dn_P_1: 'p2', hy_dn_T_1: 't2' } } },
+            take: { sim: know(Object.assign({ wts_hydrate_q: 'gas', wts_hydrate_qw: 'water', wts_hydrate_sg: 'sg' }, well, { hy_dn_P_1: 'p2', hy_dn_T_1: 't2', hy_dn_P_2: 'psep', hy_dn_T_2: 'tarr', hy_dn_P_3: 'pv', hy_dn_T_3: 'tv' })), sheet: know(Object.assign({ wts_hydrate_q: 'gas', wts_hydrate_qw: 'water' }, well, { hy_dn_P_1: 'p2', hy_dn_P_2: 'psep', hy_dn_T_2: 'tsep' })),
+                lineheat: { label: 'Line Heat Loss', hint: 'rates, wellhead, after the choke', why: 'No result there yet', get: heat, done: function (n) { lh.done(n); }, map: (lh = know({ wts_hydrate_q: 'q', wts_hydrate_qw: 'w', wts_hydrate_sg: 'sg', hy_up_P_0: 'p', hy_up_T_0: 't', hy_dn_P_0: 'p', hy_dn_T_0: 't', hy_dn_P_1: 'p2', hy_dn_T_1: 't2' })) } },
             send: [{ to: 'cheminj', label: 'Chemical Injection', hint: 'rates, gravity, P and T of the points', map: { cj_qg: V('wts_hydrate_q'), cj_qw: V('wts_hydrate_qw'), cj_sg: V('wts_hydrate_sg'), cj_fwhp: V('hy_up_P_0'), cj_fwht: V('hy_up_T_0'), cj_pck: V('hy_dn_P_1'), cj_psep: V('hy_dn_P_2') } }]
         };
     }
@@ -1071,6 +1083,11 @@
 
         var injBox    = _byId('hy_thydInj_' + idx);
         var statusBox = _byId('hy_status_'  + idx);
+        if (ndRes && ndRes.example) {
+            if (injBox) injBox.textContent = '–';
+            if (statusBox) { statusBox.style.background = _riskBg('yellow'); statusBox.style.color = _riskColor('yellow'); statusBox.textContent = 'TYPE YOUR VALUES'; }
+            return 'example';
+        }
         if (injBox)    injBox.textContent = _uT(T_hyd_inj, 1);
         if (statusBox && ndRes && ndRes.no_water && depressed_risk !== 'green') {   // 5.0: no water entered — not "more inhibitor"
             statusBox.style.background = _riskBg('yellow');
@@ -1092,7 +1109,7 @@
         return depressed_risk;
     }
 
-    function _wellheadLine(x) { return /^⚠ Wellhead: /.test(x); }
+    function _wellheadLine(x) { return /^⚠ (Wellhead: |[^:]+: example value, not taken)/.test(x); }
     function _warnHTML(list) {
         var h = '';
         for (var i = 0; i < list.length; i++) {
@@ -1123,13 +1140,16 @@
             nodes.push(_readSegment(i));
         }
 
+        // a point with a number of the example goes through the calculation without a risk, so nothing is worked out from it, and is marked afterwards
+        var left = nodes.map(function (n, k) { return _isExample(k); });
         var results = WTS_hydrate_compute({
             gasFlowRate_MMscfd: sy.qg,
             waterRate_bpd:      qw,
             gasSG:              sy.gasSG,
             inhibitor:          inhibKey,
             safetyMargin_F:     safety,
-            nodes: nodes.map(function (n) {
+            nodes: nodes.map(function (n, k) {
+                if (left[k]) return { label: n.label, P_downstream_psig: 0, T_downstream_F: 300 };
                 return {
                     label:             n.label,
                     P_upstream_psig:   n.P_upstream_psig,
@@ -1139,6 +1159,17 @@
                     T_target_F:        n.T_target_F
                 };
             })
+        });
+        var pBefore = null, uP = function (p) { return _fmt(_uval(p, 'pressureG'), _metric() ? 0 : 1).replace(/\.0$/, '') + ' ' + _pl(); };
+        nodes.forEach(function (n, k) {
+            var nd = results.nodes[k];
+            if (left[k]) {
+                nd.example = true; nd.hydrate_risk = 'yellow'; nd.P_downstream_psig = n.P_downstream_psig; nd.T_downstream_F = n.T_downstream_F; nd.warnings = [];
+                results.warnings.push('⚠ ' + n.label + ': example value, not taken (' + uP(n.P_downstream_psig) + ', ' + _uT(n.T_downstream_F, 0) + '). It is not judged and gets no rate. Type the values of your well.'); return;
+            }
+            var pin = k ? pBefore : n.P_upstream_psig, pout = n.P_downstream_psig;
+            if (pin != null && pin >= 0 && pout > pin + 0.5) results.errors.push(n.label + ': the pressure out (' + uP(pout) + ') is above the pressure before it (' + uP(pin) + '). Check both.');
+            pBefore = pout;
         });
         _lastRes = results;
         G.WTS_state = G.WTS_state || {};
@@ -1156,7 +1187,8 @@
             if (badgeEl) {
                 badgeEl.style.background = _riskBg(nd.hydrate_risk);
                 badgeEl.style.color      = _riskColor(nd.hydrate_risk);
-                if (nd.hydrate_risk === 'green') {
+                if (nd.example) { badgeEl.textContent = 'EXAMPLE VALUE, NOT TAKEN'; if (thydEl) thydEl.textContent = '–'; }
+                else if (nd.hydrate_risk === 'green') {
                     badgeEl.textContent = 'NO HYDRATE RISK (T_op > T_hyd + ' + mTxt.replace(' ', '') + ')';
                 } else if (nd.inlet && nd.inlet.risk === nd.hydrate_risk && (nd.at_inlet || nd.T_downstream_F > nd.T_hyd_no_inhibitor_F + safety)) {      // 6.6: the gas at the wellhead decides
                     badgeEl.textContent = (nd.hydrate_risk === 'yellow' ? 'MARGINAL' : 'HYDRATE RISK') + ' at the wellhead, ' + _uT(nd.inlet.T_F, 1);
@@ -1198,7 +1230,7 @@
                 rows += ''
                     + '<tr>'
                     +   '<td style="font-weight:600">' + rn2.label + '</td>'
-                    +   '<td>' + _fmt(_uval(rn2.T_hyd_no_inhibitor_F, 'temperature'), 1) + '</td>'
+                    +   '<td>' + (rn2.example ? '–' : _fmt(_uval(rn2.T_hyd_no_inhibitor_F, 'temperature'), 1)) + '</td>'
                     +   '<td>' + _fmt(_uval(rn2.T_downstream_F, 'temperature'), 1)
                     +       (rn2.by_target ? ', target ' + _fmt(_uval(rn2.T_target_F, 'temperature'), 1)
                              : rn2.at_inlet ? ', wellhead ' + _fmt(_uval(rn2.inlet.T_F, 'temperature'), 1)
@@ -1207,7 +1239,7 @@
                     +   '<td>' + _fmt(rn2.wt_pct_needed, 1)         + '</td>'
                     +   '<td>' + (rn2.no_rate ? 'no rate' : _fmt(rn2.injection_rate_cc_min, 1)) + '</td>'
                     +   '<td>' + _fmt(local, 1)                     + '</td>'
-                    +   '<td style="color:' + _riskColor(rn2.hydrate_risk) + ';font-weight:600">' + rn2.hydrate_risk.toUpperCase() + '</td>'
+                    +   '<td style="color:' + _riskColor(rn2.hydrate_risk) + ';font-weight:600">' + (rn2.example ? 'EXAMPLE VALUE, NOT TAKEN' : rn2.hydrate_risk.toUpperCase()) + '</td>'
                     + '</tr>';
             }
             var rb = results.basis;
@@ -1295,6 +1327,12 @@
         var e = _byId('hy_tgt_typed'), a = _typedTargets().filter(function (x) { return x !== String(i); });
         if (e) e.value = (on ? a.concat(String(i)) : a).sort().join(' ');
     }
+    // The fields of the points that still hold the number of the example after a take from another page: such a point is not judged and gets no rate
+    function _examples() { var e = _byId('hy_example'); return e ? String(e.value).split(' ').filter(function (x) { return /^hy_dn_[PT]_\d$/.test(x); }) : []; }
+    function _markExample(l) { var e = _byId('hy_example'); if (e) e.value = l.join(' '); }
+    function _isExample(k) { return _examples().some(function (x) { return x.slice(-1) === String(k); }); }
+    function _runNow() { var U = G.WTS_units; if (U && U.runCanonical) U.runCanonical(function () { _runHydrateUI(); }); else _runHydrateUI(); }
+    function _canonNum(id) { var v = NaN, U = G.WTS_units; (U && U.runCanonical ? U.runCanonical : function (g) { g(); })(function () { v = _readNum(id, NaN); }); return v; }
     function _openOldTargets() {
         var typed = _typedTargets();
         for (var i = 0; i < DEFAULT_NODES.length; i++) {

@@ -1666,6 +1666,11 @@
     }
     // ── the form of the page (6.6: WTS_pageKit, docs/UI-PLAN.md chapter 5) ──
     var PART = 'choke';                                       // what the chart on the page shows: line | choke | flare
+    // 6.6 (p10): length and bore of the lines the simulator has too, found by their names; the one flare line of the simulator gives its bore to every line of the flare
+    function _pipes(m) {
+        var one = function (id, i, k, w) { m[id + i + '_' + k] = function (g) { var e = _byId(id + i + '_name'), l = _byId(id + i + '_len'), n = e ? String(e.value).trim() : ''; if (!l || !(parseFloat(l.value) > 0)) return null; return G.WTS_pageKit.simPipe(g, id === 'fl_f' ? 'flare' : n || 'line ' + i, w); }; };
+        for (var i = 1; i <= 6; i++) { one('fl_w', i, 'len', 'len'); one('fl_w', i, 'id', 'id'); } for (i = 1; i <= 4; i++) { one('fl_f', i, 'len', 'len'); one('fl_f', i, 'id', 'id'); } return m;
+    }
     function _frame() { return G.WTS_pageKit && G.WTS_pageKit.get ? G.WTS_pageKit.get('flowline') : null; }
     function _sized(cv, fn) { if (G.WTS_pageKit && G.WTS_pageKit.chart) G.WTS_pageKit.chart(cv, fn); else fn(cv); }
     function _drawView(r, ds, opt, draw) {
@@ -1701,7 +1706,7 @@
         tables: [{ box: 'Segments: Choke', cols: [0, 6, 7, 11, 12, 13] }, { box: 'Segments: PCV', cols: [0, 4, 5, 9, 10, 11, 12] }],
         short: { fl_accel: 'Acceleration term (well line)', fl_psvset: 'Separator PSV set pressure', fl_xt: 'PCV factor xT (valve data)', fl_jt: 'J-T in line', fl_tair: 'Air temp.', fl_eps: 'Emissivity', fl_wall: 'Wall thickness', fl_ins: 'Insulation (0 = none)', fl_kp: 'Pipe k', fl_kins: 'Insulation k', fl_cpo: 'Oil cp', fl_cpw: 'Water cp', fl_cpg: 'Gas cp' },
         bar: {
-            take: { sim: { fl_pwh: 'whp', fl_qg: 'gas', fl_qo: 'oil', fl_qw: 'water', fl_t0: 't2', fl_psep: 'psep', fl_t1: 'tarr', fl_sgg: 'sg', fl_api: 'api' }, sheet: { fl_pwh: 'whp', fl_qg: 'gas', fl_qo: 'oil', fl_qw: 'water', fl_psep: 'psep' },
+            take: { sim: _pipes({ fl_pwh: 'whp', fl_qg: 'gas', fl_qo: 'oil', fl_qw: 'water', fl_t0: 't2', fl_psep: 'psep', fl_t1: 'tarr', fl_sgg: 'sg', fl_api: 'api' }), sheet: { fl_pwh: 'whp', fl_qg: 'gas', fl_qo: 'oil', fl_qw: 'water', fl_psep: 'psep' },
                 lineheat: { label: 'Line Heat Loss', hint: 'the two temperatures', why: 'No result there yet', get: function () { var s = G.WTS_state && G.WTS_state.lineheat; return s && s.ok ? s : null; }, map: { fl_t0: LH('tIn'), fl_t1: LH('tArr') } } },
             send: [{ to: 'lineheat', label: 'Line Heat Loss', hint: 'rates, gravities, WHP', map: { lh_qo: '#fl_qo', lh_qw: '#fl_qw', lh_qg: '#fl_qg', lh_api: '#fl_api', lh_sgg: '#fl_sgg', lh_sgw: '#fl_sgw', lh_p0: '#fl_pwh' } }],
             more: function (F) { var all = !!F.all['Segments: Choke']; return [{ label: 'All columns of the segment tables', checked: all, view: true, run: function () { F.all['Segments: Choke'] = F.all['Segments: PCV'] = !all; F.after(); } }]; }

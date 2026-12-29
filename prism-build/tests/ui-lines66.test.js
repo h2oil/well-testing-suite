@@ -82,8 +82,9 @@ module.exports = [
     name: 'FL5 Hydrate Management: one row per point; the state follows the rate that is set; an emptied rate is the recommended one again; values go to Chemical Injection', wp: WP,
     run(app, assert) {
       app.flush(5); const W = app.win; go(app, 'hydrate'); const N = () => W.WTS_state.hydrate.nodes, a = () => answers(app, 'hydrate'), q = (k) => text(app.find('[data-hy="' + k + '"]'));
-      assert.strictEqual(q('rec_1'), N()[1].injection_rate_cc_min.toFixed(1)); assert.strictEqual(q('wt_1'), N()[1].wt_pct_needed.toFixed(1)); assert.strictEqual(a()['Governing point'], 'Separator BPV'); assert.strictEqual(a().State, 'Covered');
-      enter(app, 'wts_hydrate_inj_1', '500'); assert.strictEqual(a().State, 'Inhibitor missing'); assert.match(text(app.$('hy_status_1')), /MORE INHIBITOR/); enter(app, 'wts_hydrate_inj_1', ''); assert.strictEqual(shown(app, 'wts_hydrate_inj_1'), q('rec_1')); assert.strictEqual(a().State, 'Covered');
+      assert.strictEqual(q('rec_1'), N()[1].injection_rate_cc_min.toFixed(1)); assert.strictEqual(q('wt_1'), N()[1].wt_pct_needed.toFixed(1)); assert.strictEqual(a()['Governing point'], 'Separator BPV'); assert.strictEqual(a().State, 'Covered, but marginal');      // 52.9 wt %: chemical alone is at its limit (review p3)
+     
+      enter(app, 'wts_hydrate_inj_1', '500'); assert.strictEqual(a().State, 'Inhibitor missing'); assert.match(text(app.$('hy_status_1')), /MORE INHIBITOR/); enter(app, 'wts_hydrate_inj_1', ''); assert.strictEqual(shown(app, 'wts_hydrate_inj_1'), q('rec_1')); assert.strictEqual(a().State, 'Covered, but marginal');
       enter(app, 'wts_hydrate_inj_1', '500'); app.click(app.$('hy_all')); app.flush(50); assert.strictEqual(shown(app, 'wts_hydrate_inj_1'), q('rec_1'));
       enter(app, 'hy_dn_P_1', ''); assert.strictEqual(shown(app, 'hy_dn_P_1'), '885'); enter(app, 'hy_dn_P_1', '-20'); assert.strictEqual(shown(app, 'hy_dn_P_1'), '885'); enter(app, 'hy_dn_T_1', '75'); assert.strictEqual(q('rec_1'), '0.0', 'the design follows the outlet');
       assert.ok(app.$('hy_up_P_2').closest('.hy-ups') && !app.$('hy_up_P_0').closest('.hy-ups')); assert.match(text(app.$('hy_lines')), /⚠ The 5 °F margin is below/);
@@ -131,7 +132,7 @@ module.exports = [
       const menu = (r, k, t) => { app.click(app.$('pgk_' + r + '_' + k)); app.click(Array.from(app.$('pgk_' + r + '_' + k).nextElementSibling.querySelectorAll('button')).find((x) => text(x).indexOf(t) === 0)); app.flush(300); return box(); };
       go(app, 'wts'); const L = W.WTS_lastCalc; go(app, 'hydrate'); let l = menu('hydrate', 'take', 'Well Test Simulator'); one(l); ['Inflow at the wellhead, P', 'Wellhead → choke, P out', 'Choke → heater, T out'].forEach((n) => assert.ok(l.some((x) => x.name === n), n)); assert.ok(!l.some((x) => /stream [PT]$/.test(x.name))); cancel();
       go(app, 'lineheat'); l = menu('lineheat', 'take', 'Well Test Simulator'); one(l); assert.ok(l.some((x) => x.name === 'Choke manifold to heater: choke drop at inlet')); assert.ok(!l.some((x) => x.off)); app.click(app.find('.wts-take-f .wts-b--main')); app.flush(300);
-      const R = W.WTS_state.lineheat.result; assert.ok(Math.abs(R.pArr - L.segs[2].P0) < 0.1, 'the pressure behind the choke is that of the simulator'); assert.ok(Math.abs(R.tIn - L.segs[2].T0) < 5, R.tIn + ' against ' + L.segs[2].T0);
+      const R = W.WTS_state.lineheat.result; assert.ok(Math.abs(R.pArr - L.segs[2].P0) < 0.1, 'the pressure behind the choke is that of the simulator'); assert.ok(Math.abs(R.tIn - L.segs[2].T0) < 10,      /* the 150 ft before the choke lose heat here; the simulator takes none (its lengths come along since review p10) */ R.tIn + ' against ' + L.segs[2].T0);
       l = menu('lineheat', 'send', 'Hydrate Management'); one(l); cancel(); go(app, 'pipesz'); enter(app, 'pp_p', '300'); /* 6.6: SCH 40; the SCH 80 bore of the opening values, 2.900 in, stands in Flowline already */ l = menu('pipesz', 'send', 'Flowline'); assert.strictEqual(l.length, 3); one(l); assert.ok(l.every((x) => /: inside diameter$/.test(x.name) && !x.off)); cancel();
     },
   },

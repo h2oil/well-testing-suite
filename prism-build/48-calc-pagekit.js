@@ -125,13 +125,16 @@
         var e = $(id), l = e && e.closest('.fg-item') && e.closest('.fg-item').querySelector('label'), isList = e && e.tagName === 'SELECT'; if (!isList && v != null && isFinite(+v) && v !== '') v = even(e, v); else if (!isList) v = null;
         return { id: id, label: called(e, l), now: textOf(id, stored(id)), next: v == null ? '' : textOf(id, v), value: e && v != null ? v : null };
     }
-    function rowsOf(map, get) { return Object.keys(map).map(function (id) { var m = map[id], v; try { v = typeof m === 'function' ? m(get) : get[m]; } catch (e) { v = null; } return $(id) ? row(id, v) : null; }).filter(something); }
+    function rowsOf(map, get) { return Object.keys(map).map(function (id) { var m = map[id], v; if (!$(id)) return null; try { v = typeof m === 'function' ? m(get) : get[m]; } catch (e) { v = null; } if (!v || !v.why) return row(id, v); var r = row(id, null); r.why = v.why; return r; }).filter(something); }      // {why: text}: a value that stays, with its reason
     function something(r) { return !!r && !(r.value == null && r.now === ''); }      // nothing here and nothing there: no line in the box
     // two sources many pages share, in Field units (rates in STB/d, MMSCFD and Mscf/d; pressures psig; °F)
     var SHARED = {
         sim: { page: 'wts', label: 'Well Test Simulator', hint: 'steady results', why: 'Open the simulator once: it has no result yet',
-            get: function () { var L = G.WTS_lastCalc, i = L && L.inputs, s = L && L.segs; if (!i || !s || !s.length) return null; var a = s[2] || {}, b = s[3] || {};
-                return { gas: i.Qg, gasM: i.Qg * 1000, oil: i.Qo, water: i.Qw, sg: i.SGg, api: i.API, whp: i.Pwh, wht: i.Twh, psep: i.Psep, p2: a.P0, t2: a.T0, tarr: b.Tout, bean: i.bean }; } },
+            get: function () { var L = G.WTS_lastCalc, i = L && L.inputs, s = L && L.segs; if (!i || !s || !s.length) return null; var a = s[2] || {}, b = s[3] || {}, fl = L.flow || {}, x = fl.sim || {}, FL = fl.flareLine, cold = null, r1 = function (v) { return v == null || !isFinite(v) ? null : Math.round(v * 10) / 10; };      // pressures and temperatures as one reads them, one decimal
+                // behind the gas valve of the separator: the back pressure of the flare line, and the gas cooled down to it (real gas, WTS_gaspvt_isenthalpic; the steady walk keeps the separator temperature there)
+                try { var j = FL && FL.Pin_psig < i.Psep && G.WTS_gaspvt_isenthalpic ? G.WTS_gaspvt_isenthalpic({ sg: i.SGg, p1: i.Psep + 14.696, t1: b.Tout, p2: FL.Pin_psig + 14.696 }) : null; cold = j && j.ok && !j.clamped ? b.Tout - j.cooling : null; } catch (e) { cold = null; }
+                return { sithp: x.sithp_psig, sepID: x.sepID_in, sepL: x.sepLss_ft, wc: i.Qo + i.Qw > 0 ? 100 * i.Qw / (i.Qo + i.Qw) : null, pv: cold == null ? null : r1(FL.Pin_psig), tv: r1(cold), segs: s, tout: L.heater ? r1(L.heater.Tout) : null, eff: i.htrEff, eps: i.eps,
+                     gas: i.Qg, gasM: i.Qg * 1000, oil: i.Qo, water: i.Qw, sg: i.SGg, api: i.API, whp: i.Pwh, wht: i.Twh, psep: i.Psep, p2: r1(a.P0), t2: r1(a.T0), tarr: r1(b.Tout), bean: i.bean }; } },
         // the readings of the last period; pressures and temperatures from its last row that has them
         sheet: { page: 'testlog', label: 'Test Data Sheet', hint: 'last period', why: 'The Test Data Sheet has no period with rates',
             get: function () { var T = G.WTS_testlog, r = null, l = []; try { r = T && T.periods ? T.periods() : null; } catch (e) { r = null; } l = r && r.periods ? r.periods : r || []; var p = list(l).filter(function (x) { return x && x.rates && (x.rates.oil_stbd != null || x.rates.gas_mscfd != null); }).pop(); if (!p) return null;
@@ -140,6 +143,13 @@
     };
     // the pages whose results (not only their stored fields) are given away: after a start of the app they are worked out when the menu opens (WTS_workOut in the host)
     var WORKS = { h2svent: 'h2sroe' }; ['oilgas', 'aga3', 'orifice', 'mcfshr', 'lineheat', 'flowline', 'flareghg', 'gasdeliv', 'h2sroe', 'hydrate', 'sepqc', 'proving', 'complfluids'].forEach(function (r) { WORKS[r] = r; });
+    // A pipe of the simulator for a line of another page, found by the name of that line: what = 'id' | 'od' | 'wall' | 'len'. The riser at the separator has the
+    // bore of the line before it and its own length; a line the simulator does not have stays, and the box of values says so.
+    var OD = { 2: 2.375, 3: 3.5, 4: 4.5, 6: 6.625, 8: 8.625, 10: 10.75 };
+    function simPipe(g, name, what) {
+        var n = String(name || '').toLowerCase(), s = g.segs || [], up = /(well|tree|head|ssv|esd|hose).*choke/.test(n), k = /flare|pcv|knock/.test(n) ? 4 : /choke.*(heater|sep)/.test(n) ? 2 : /heater.*sep/.test(n) || /riser/.test(n) ? 3 : up ? 1 : -1, p = s[k]; if (!n) return null;
+        if (!p || !OD[p.nps]) return { why: 'this pipe stays: not in the simulator' }; if (what === 'len') return /riser/.test(n) ? { why: 'this length stays' } : k === 4 ? { why: 'one line there, your lengths stay' } : up ? s[0].L + p.L : p.L; return what === 'id' ? p.ID : what === 'od' ? OD[p.nps] : (OD[p.nps] - p.ID) / 2;
+    }
     function sources(route, take) {                   // take: {sim: {field: value name}, sheet: {…}, other: {label, hint, why, get, map, done}}
         var T = G.WTS_takeFrom; if (!T || !take || take === true) return;
         Object.keys(take).forEach(function (k) {
@@ -507,7 +517,7 @@
         D.addEventListener('wts:unit-system-changed', function () { if (CUR && CUR.root.isConnected !== false) dress(CUR, true); });
     }
 
-    G.WTS_pageKit = { mount: mount, get: function (r) { return CUR && (!r || CUR.route === r) && CUR.root.isConnected !== false ? CUR : null; }, units: units, chart: chart, pasteGrid: pasteGrid, copyTable: copyTable, saved: saved, SOURCES: SHARED,
+    G.WTS_pageKit = { simPipe: simPipe, row: row, mount: mount, get: function (r) { return CUR && (!r || CUR.route === r) && CUR.root.isConnected !== false ? CUR : null; }, units: units, chart: chart, pasteGrid: pasteGrid, copyTable: copyTable, saved: saved, SOURCES: SHARED,
         isLive: function (r) { return !!(CUR && CUR.live && (!r || CUR.route === r)); }, first: function () { return FIRST || !!ASIDE; },
         // s9: the check lines of the open page that are not met and stand nowhere in its results (table entry unmet: true, for a page that has them only as a word in a value): the report writes them down
         unmet: function () { var F = CUR && CUR.root.isConnected !== false ? CUR : null, c = F && F.table.unmet && F.table.checks; if (!c || F.res.some(function (r) { return r.querySelector('.val-error,.wts-stale'); }) || !F.res.some(function (r) { return r.querySelector('.rbox'); })) return []; return (c(F) || []).filter(function (x) { return x.st === 'bad'; }).map(function (x) { return '✗ ' + x.text; }); }, aside: function (l) { ASIDE = l || null; }, typing: function () { return !!(CUR && CUR.live && CUR.typing); }, _cells: cells, _why: why };
