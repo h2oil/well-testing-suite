@@ -4266,7 +4266,10 @@ _snapMarkOld();
 const _snapIsOld = k => { const s = _reportSnaps[k]; return !!(s && Array.isArray(s.results) && s.results.some(x => x && x.oldRel)); };
 let _snapPage = null, _snapTimer = null, _snapFresh = false;      // _snapFresh: the page was opened and nothing on it was changed or pressed since (another tab does not count)
 // g1: a page that was only opened, or shows another tab, drops no result the kept snapshot of this release had: what is not on the page now stays, with its inputs.
+// Not for pages whose work is more than the fields in the report (a drawing, a well model, readings): it can have changed on another page, and an old section would stand beside a new one.
+const _SNAP_WHOLE = /^(schematic|wellperf|welldyn|buildup|prism|wts|testlog|integrity|wellkill|bottomsup|cheminj|wells|modbus|wellos|historian)$/;
 function __keepLost(k, m) {
+    if(_SNAP_WHOLE.test(_snapPage || '')) return;
     if(!_snapFresh || !k || k.rel !== _SNAP_REL || !Array.isArray(k.results) || !k.results.length || k.results.some(s => s && s.stale)) return;
     const has = l => { const t = new Set((l || []).map(s => s.title)); return s => t.has(s.title); }, gone = k.results.filter(s => s && !has(m.results)(s)); if(!gone.length) return;
     const now = has(m.inputs), same = (k.inputs || []).filter(now).every(s => { const n = m.inputs.find(x => x.title === s.title); return JSON.stringify(n) === JSON.stringify(s); }); if(!same) return;
