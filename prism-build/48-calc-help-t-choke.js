@@ -48,7 +48,7 @@ refs: [{ std: 'API 14B', note: 'gas choke equation' }, { std: 'Gilbert (1954)', 
 shots: [{ id: 'view', view: 'both', alt: 'Dual Choke: rate, controlling choke and P2 on top, fields at the left, results at the right', caption: 'The page as it opens', callouts: [{ sel: '#c_ft', n: 1 }, { sel: '#c_s1', n: 2 }] },
 { id: 'res', view: 'desktop', target: '#c_res .rbox', alt: 'Choke Results with P2 and the controlling choke', caption: 'Results for the values the page opens with', callouts: [{ sel: '#c_res .rbox .rrow', n: 3 }] }] },
 
-chokeflow: { route: 'chokeflow', reviewed: 'v6.6', reviewedSrc: 'aad662e7', units: 'dual', keywords: ['gas rate', 'Ros', 'choke coefficient', 'positive choke'],
+chokeflow: { route: 'chokeflow', reviewed: 'v6.6', reviewedSrc: '8fd654db', units: 'dual', keywords: ['gas rate', 'Ros', 'choke coefficient', 'positive choke'],
 purpose: 'What one fixed choke passes: dry gas from the pressures on both sides, the liquid of an oil well by two published [[glossary#bean|bean]] formulas.', boldExempt: ['Undo'],
 topics: [{ id: 'chokeflow', title: 'Rate through a choke', alias: ['page'],
 quick: ['Gas: type **Choke Size**, **Wellhead Pressure** and **Downstream Pressure** in the upper group.', 'Type **Wellhead Temp** and **Gas Gravity** of the flowing gas.', 'Read **Gas Rate** and **Flow Regime** beside the fields. They follow every entry.',
