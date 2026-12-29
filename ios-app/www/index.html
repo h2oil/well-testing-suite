@@ -139216,7 +139216,7 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-choke', routes: ['choke', 'chokeflow', 'chokeperf', 'chokecnv'], build: function () {
 return { guides: {
 
-choke: { route: 'choke', reviewed: 'v6.6', reviewedSrc: '713042ba', units: 'dual', keywords: ['two chokes', 'heater choke', 'intermediate pressure', 'equivalent bean', 'chokes in series'],
+choke: { route: 'choke', reviewed: 'v6.6', reviewedSrc: 'e4d03540', units: 'dual', keywords: ['two chokes', 'heater choke', 'intermediate pressure', 'equivalent bean', 'chokes in series'],
 purpose: 'Two chokes in line: the pressure between them, which one controls the well, and the rate they pass.', boldExempt: ['Enter', 'Undo'],
 topics: [{ id: 'choke', title: 'Dual choke', alias: ['page'],
 quick: ['Choose the **Fluid Type** first: **Gas Only** or **Multiphase** for an oil well.', 'Type **Upstream Pressure**, **Downstream Pressure** and **Flowing Temp**.', 'Type **Choke 1 Size**, the first in the flow, and **Choke 2 Size** in 64ths of an inch.',
@@ -139726,7 +139726,7 @@ problems: ['The page scrolls and the picture does not zoom~Press once in the pic
 shots: [{ id: 'view', view: 'both', alt: 'Flare Simulation: inputs, the 3D picture and the table of distances', caption: 'The page as it opens', callouts: [{ sel: '#fl_flow', n: 1 }, { sel: '#fl_stage', n: 2 }] },
 { id: 'res', view: 'desktop', alt: 'Distances of the radiation levels', caption: 'Radiation distances', target: '#fl_rad_s' }] },
 
-prv: { route: 'prv', reviewed: V, reviewedSrc: 'da071e86', units: 'dual', keywords: ['PSV', 'relief', 'orifice', 'chatter', 'back pressure', 'fire case', 'bellows', 'inlet loss'],
+prv: { route: 'prv', reviewed: V, reviewedSrc: '2e0a8836', units: 'dual', keywords: ['PSV', 'relief', 'orifice', 'chatter', 'back pressure', 'fire case', 'bellows', 'inlet loss'],
 purpose: 'Orifice of a relief valve for gas, steam or liquid, and the pressure loss of the pipe in front of it.',
 refs: [{ std: 'API 520 Part I', note: 'sizing' }, { std: 'API 526', note: 'orifice letters' }], related: ['sephand', 'flare', 'vessel', 'liquidline'],
 topics: [
@@ -142559,7 +142559,7 @@ G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-testlog', routes: ['testlog'], build: function () {
 var FLOW = function (n) { return { kind: 'flow', name: n }; };
-return { guides: { testlog: { route: 'testlog', reviewed: 'v6.6', reviewedSrc: 'ac74c2af', units: 'dual',
+return { guides: { testlog: { route: 'testlog', reviewed: 'v6.6', reviewedSrc: '0ec74218', units: 'dual',
 keywords: ['readings', 'data sheet', 'hourly readings', 'flow period', 'clean-up', 'stability', 'cost', 'P50', 'well test log'],
 purpose: 'Hourly readings turned into net rates, [[glossary#gor|GOR]] and volumes per flow period, with a check of the data.',
 notDocumented: [{ pattern: '^wts_t_', why: 'the tabs' }],

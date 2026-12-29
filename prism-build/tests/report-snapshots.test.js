@@ -29,10 +29,11 @@ const PAGES = {
 // Hi-Pilot rationale are rounded to the safe side, 207 → 208 psig (esdhi d3d19683793a3f9c → 561ebfaac94542aa); one text each, no other row, seen line by line against 6.5.1.
 // Re-pinned at 6.6, engineering check A10 (tests/calc-eng66-e8.test.js): ESD Hi-Pilot reports the time with the gas warming up, and margin, vented gas and the advised setting go by it
 // (esdhi 561ebfaac94542aa → 90022f955ace3a86; tpl:all 8a07f281fc999f63 → ef6486e63cd28e78 and tpl:final 0b99125b17d4b3cb → c618a7e7f0dbc167 carry the page). All others unchanged.
+// Re-pinned when the lanes of 6.6 came together: Dual Choke is that of 6.5 again (8309da969ae3ec16), so the Quick Reports that carry it moved with it.
 const PINS = {
-  aga3: 'abaf9924810ca406', oilgas: 'e7719e71fdbe59a3', choke: '774694853c2e9796', gascalc: '5ad69257ca56e47b', seprate: 'db8019da3f6b76f8',
+  aga3: 'abaf9924810ca406', oilgas: 'e7719e71fdbe59a3', choke: '8309da969ae3ec16', gascalc: '5ad69257ca56e47b', seprate: 'db8019da3f6b76f8',
   flareghg: 'f7e293c89837d229', esdhi: '90022f955ace3a86', hydrate: 'aa872476354ab00c', gasdeliv: '1d8629cb2ffe8399', oilipr: 'ff259c24f7cc7f49',
-  'tpl:all': 'ef6486e63cd28e78', 'tpl:daily': '18d0d00a220e9277', 'tpl:final': 'c618a7e7f0dbc167',
+  'tpl:all': 'c269ddef38e71977', 'tpl:daily': '18d0d00a220e9277', 'tpl:final': 'c618a7e7f0dbc167',
 };
 const h16 = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
 
