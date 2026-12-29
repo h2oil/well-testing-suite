@@ -34,7 +34,7 @@ function seed(app, edit) {
   app.storage.setItem('wts_page_wellperf', JSON.stringify({ f: F.FIXTURE_SCALARS }));
 }
 const open = (app) => { app.hook.nav('integrity'); app.flush(300); };
-const titles = (app) => app.findAll('#ig_res .rbox-title').map((e) => e.textContent);
+const titles = (app) => app.findAll('#ig_res .rbox-title').map((e) => e.textContent.replace(/Every depth$/, ''));      // 6.6: without the switch of the load-case tables
 
 module.exports = [
   {
@@ -158,7 +158,7 @@ module.exports = [
       W.WTS_testlog_store = { load: () => ({ rows: rows, setup: {} }) };
       app.click(app.find('#ig_root [data-act="steps"]')); app.flush(50);
       const S = W.WTS_wp_model.read().integrity.steps;
-      assert.ok(/steps copied from the Test Data Sheet/.test(app.el('ig_msg').textContent), 'message: ' + app.el('ig_msg').textContent);
+      assert.ok(/steps? copied from the Test Data Sheet/.test(app.el('ig_msg').textContent), 'message: ' + app.el('ig_msg').textContent);
       assert.strictEqual(S[0].id, 'set', 'the user set step stays first');
       assert.ok(S.length >= 2 && S.slice(1).every((x) => /^testlog:/.test(x.source)), 'copied steps: ' + JSON.stringify(S.map((x) => x.source)));
       const last = S[S.length - 1]; assert.strictEqual(last.thp_psig, 950, 'last reading of the period');

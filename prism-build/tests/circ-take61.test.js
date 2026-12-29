@@ -84,7 +84,7 @@ module.exports = [
   { name: 'CT5 four and five sections fit; more are refused with the exact volumes', wp: WP, opts: P53, run(app, assert) {
     const M = survey(app, I.models(env(app)).IN10, VERT); card(app); ['s4', 's5', 'h4', 'h5'].forEach((k) => assert.ok(!shown(app, '[data-circ-row="' + k + '"]'), k)); put(app, M); take(app); assert.ok(!/only the first three/.test(msg(app))); pick(app, 'in');
     assert.deepStrictEqual(sec(app), [[330, 3.958, 4.5], [4000, 1.61, 4.5], [7000, 1.61, 3.5], [7600, 2.992, 3.5]]); assert.ok(shown(app, '[data-circ-row="s4"]') && !shown(app, '[data-circ-row="s5"]') && !shown(app, '[data-circ-row="h4"]')); assert.ok(/Release 6\.0 and older show only the first three/.test(msg(app)), msg(app));
-    near(assert, st(app).bottomsUp.string_bbl, (330 * 3.958 ** 2 + 6670 * 1.61 ** 2 + 600 * 2.992 ** 2) / 1029.4, 1e-9); assert.ok(/String section 4/.test(app.find('[data-circ-row="s4"]').textContent)); open(app); assert.ok(shown(app, '[data-circ-row="s4"]') && sec(app).length === 4);
+    near(assert, st(app).bottomsUp.string_bbl, (330 * 3.958 ** 2 + 6670 * 1.61 ** 2 + 600 * 2.992 ** 2) / 1029.4, 1e-9); assert.ok(/String section 4/.test(app.find('[data-circ-row="s4"]').getAttribute('aria-label'))); open(app); assert.ok(shown(app, '[data-circ-row="s4"]') && sec(app).length === 4);
     // the size list of row 4 is there once the row is, and the size chosen in it comes back
     const o = Array.from(app.el('circ_s4_tub').options).map((x) => x.value).filter(Boolean); assert.ok(o.length > 20, o.length); assert.strictEqual(app.el('circ_s4_tub').options.length, app.el('circ_s1_tub').options.length); assert.strictEqual(app.el('circ_s5_tub').options.length, 1); app.select('circ_s4_tub', o[3]); app.flush(700); const id4 = sec(app)[3][1]; assert.strictEqual(id4, app.win.WTS_tubulars.find(o[3]).id); open(app); assert.strictEqual(app.el('circ_s4_tub').value, o[3]); assert.strictEqual(sec(app)[3][1], id4); take(app); pick(app, 'in');
     pick(app, 'host'); assert.deepStrictEqual(sec(app), [[4000, 3.958, 4.5], [7600, 2.992, 3.5]]); assert.ok(!shown(app, '[data-circ-row="s4"]'));
@@ -103,7 +103,7 @@ module.exports = [
       circ_inner: JSON.stringify({ inner: [[1.9, 7000]], sec: [[3000, 3.958, 4.5], [6000, 2.992, 3.5], [7600, 2.441, 2.875]] }) };
     app.storage.setItem('wts_page_bottomsup', JSON.stringify({ f })); put(app, env(app).L.SAMPLES.a1.build()); open(app); const c = st(app); assert.ok(c && c.ok, res(app)); assert.strictEqual(c.tvd_ft, 7600);
     ['pump_psi', 'bhp_psi', 'ecd_ppg'].forEach((k) => assert.strictEqual(c[k], REC[k], k)); assert.ok(/1\.9 in to 7,000 ft MD\) is not taken/.test(res(app)));
-    const m = plain(app.win.collectPageReport(app.el('pgBody'), { charts: false })), txt = JSON.stringify([m.inputs, m.results, m.notes]); assert.strictEqual(require('crypto').createHash('sha256').update(txt).digest('hex').slice(0, 16), REC.report, 'the report of 6.0'); assert.ok(!/section [45]|Flow with|schematic/.test(txt));
+    const m = plain(app.win.collectPageReport(app.el('pgBody'), { charts: false })), txt = JSON.stringify([m.inputs, m.results.filter((s) => s.title !== 'Results'), m.notes]);      // 6.6: the quick time above stands there without a press now ('Results'), the rest is the report of 6.0 assert.strictEqual(require('crypto').createHash('sha256').update(txt).digest('hex').slice(0, 16), REC.report, 'the report of 6.0'); assert.ok(!/section [45]|Flow with|schematic/.test(txt));
     ['{', '{"v":2}', JSON.stringify({ v: 1, h: 'x', n: 'a', tub: [[0, 'a', 1, 2]], inn: [], cas: [], inj: [], sv: null, flow: 'host', sec: [], hol: null })].forEach((bad) => { app.el('circ_schem').value = bad; app.click('circ_calc'); app.flush(20); assert.ok(/cannot be read any more/.test(res(app)) && st(app) === null, bad); });
   } },
   { name: 'CT8 a gap in the casing, an injection string, a roughness typed before, no schematic', wp: WP, opts: P53, run(app, assert) {
@@ -144,7 +144,7 @@ module.exports = [
     put(app, IN6); take(app); pick(app, 'host'); app.change('circ_tvd', '6000'); app.flush(700); pick(app, 'in'); assert.ok(/TVD of 6,000 ft was for .*: enter the TVD again/.test(msg(app)), msg(app)); assert.strictEqual(st(app), null);
     // the well model is asked for a survey that it does not have
     W.WTS_wp_model.write(app.toWin({ survey: [], strings: [] })); const was = W.WTS_wp_well.build; W.WTS_wp_well.build = () => ({ ok: false }); app.select('circ_tvdsrc', 'model'); app.flush(700);
-    assert.ok(/not known: the Well Performance well model has no usable survey\. Enter the TVD/.test(res(app)), res(app)); assert.ok(!/schematic has no survey/.test(res(app) + src(app)), src(app)); assert.ok(!app.find('#circ_vert')); W.WTS_wp_well.build = was;
+    assert.ok(/not known: the well of Nodal Analysis has no usable survey\. Enter the TVD/.test(res(app)), res(app)); assert.ok(!/schematic has no survey/.test(res(app) + src(app)), src(app)); assert.ok(!app.find('#circ_vert')); W.WTS_wp_well.build = was;
     app.select('circ_tvdsrc', 'linear'); app.flush(700); assert.ok(/schematic has no survey/.test(res(app)) && app.find('#circ_vert'));
   } },
   { name: 'CT11 one tubing that stands inside another: the bore of the inner pipe, the annulus around the outer one, and the fracture check on it (review of 6.1, N1)', wp: WP, opts: P53, run(app, assert) {

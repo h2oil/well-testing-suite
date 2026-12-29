@@ -17,7 +17,9 @@ const near = (assert, a, b, tol, m) => assert.ok(typeof a === 'number' && Math.a
 const open = (app) => { app.hook.nav('home'); app.flush(10); app.hook.nav('wellkill'); app.flush(60); if (!app.el('wk_root')) throw new Error('wellkill did not render'); };
 const set = (app, id, v) => { const e = app.el(id); if (!e) throw new Error('no #' + id); if (e.type === 'checkbox') app.check(id, !!v); else if (e.tagName === 'SELECT') app.select(id, String(v)); else app.change(id, String(v)); };
 const D = (app) => app.win.WTS_state.wkdyn, gpm = (app) => { const r = D(app).result; return r.ok && r.minRate ? r.minRate.gpm : null; };
-const res = (app) => app.el('wk_dkres').textContent, msg = (app) => app.el('wk_dk_pullmsg').textContent;
+// 6.6: what the report reads, without the heads of folds
+const bare = (e) => { const c = e.cloneNode(true); c.querySelectorAll('.rp-skip,.wts-fold-b').forEach((x) => x.remove()); return c.textContent; };
+const res = (app) => bare(app.el('wk_dkres')), msg = (app) => app.el('wk_dk_pullmsg').textContent;
 // 4-1/2" to 5,000 ft over 3-1/2" to 7,900 ft in 9-5/8" casing, perforations at 8,000 ft, 5,200 psig
 function well(app) {
   app.win.WTS_wp_model.write(app.toWin({ survey: [[0, 0], [8000, 8000]], strings: [{ kind: 'tubing', id: 3.958, od: 4.5, topMd: 0, botMd: 5000, rough: 0.0006 }, { kind: 'tubing', id: 2.992, od: 3.5, topMd: 5000, botMd: 7900, rough: 0.0006 },
@@ -28,7 +30,7 @@ const start = (app) => { well(app); open(app); set(app, 'wk_dk_on', true); set(a
 const take = (app, key) => { set(app, 'wk_dk_wpath', key); app.click('wk_dk_pull'); app.flush(10); };
 const save = (app) => { app.win.WTS_pageAutosave.flush(); app.flush(1200); };
 const ctl = (app, id) => (JSON.parse(app.storage.getItem('wts_page_wellkill') || '{"f":{}}').f)[id];
-const NOW = { sourceOverrides: {} }, THEN = { sourceOverrides: { '48-calc-wellkill.js': OLD } }, LOST = /The path was taken from Well Performance and is not kept: take it again, or use the manual conduit\./;
+const NOW = { sourceOverrides: {} }, THEN = { sourceOverrides: { '48-calc-wellkill.js': OLD } }, LOST = /The path was taken from (?:Well Performance|Nodal Analysis) and is not kept: take it again, or use the manual conduit\./;
 // no number of a kill in the card and none in the report
 function noRate(app, assert, re, m) {
   const r = D(app).result; assert.strictEqual(r.ok, false, m); assert.ok(!r.minRate && !r.atMin && !r.staticKill, m); assert.ok(re.test(r.errors.join(' ')), m + ' ' + r.errors.join(' ')); assert.ok(re.test(res(app)), m + ' ' + res(app));
@@ -57,7 +59,7 @@ module.exports = [
     // a record that this page did not write
     take(b, 'tubing'); const good = b.el('wk_dk_src').value, k0 = JSON.parse(good);
     ['{', '[]', '{"v":1}'].concat([{ v: 2 }, { md: 1e6 }, { md: '8000' }, { tvd: 9000 }, { kind: 'hole' }, { inj: 'annulus' }, { hash: 'x' }, { key: 'casing' }, { pres: -1 }].map((x) => JSON.stringify(Object.assign({}, k0, x)))).forEach((t) => {
-      b.el('wk_dk_src').value = t; b.win.calcWellKill(); noRate(b, assert, /What was taken from Well Performance cannot be read: take it again, or use the manual conduit\./, t); });
+      b.el('wk_dk_src').value = t; b.win.calcWellKill(); noRate(b, assert, /What was taken from Nodal Analysis cannot be read: take it again, or use the manual conduit\./, t); });
     b.el('wk_dk_src').value = JSON.stringify(Object.assign({}, k0, { hash: '0123456789abcdef' })); b.win.calcWellKill(); noRate(b, assert, LOST, 'another path than the one in memory');
     b.el('wk_dk_src').value = good; b.win.calcWellKill(); near(assert, gpm(b), K.tubingPath, 1, 'the record of the path in memory');
     // saved by 6.2 and opened with the frozen 6.1 page: it knows no record and reads its default tubing without a word (named limit of the release note); back in 6.2 the record is still there

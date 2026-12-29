@@ -17,9 +17,6 @@ module.exports = {
     privacy: { '1440x900': 1.7, '1280x720': 2.2, '1366x768': 2.2, '1366x633': 2.5 },
     aga3: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: the frame of WTS_pageKit; results that do not fit slide in their own column (said by --layout)
     orifice: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
-    choke: { '1440x900': 1, '1280x720': 1.3, '1366x768': 1.3, '1366x633': 1.4 },
-    chokeflow: { '1440x900': 1.4, '1280x720': 1.8, '1366x768': 1.8, '1366x633': 2 },
-    orifice: { '1440x900': 1.7, '1280x720': 2.1, '1366x768': 1.9, '1366x633': 2.4 },
     choke: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6 (lane M2): the choke pages in the frame of WTS_pageKit
     chokeflow: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     chokecnv: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
@@ -31,9 +28,10 @@ module.exports = {
     wts: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }, 'wts/live': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }, 'wts/setup': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 }, 'wts/results': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }, 'wts/trends': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.4: one screen per tab (4.1)
     ...Object.fromEntries(['testlog', 'testlog/setup', 'testlog/readings', 'testlog/checks', 'testlog/cost'].map((k) => [k, { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 }])),      // 6.6, lane T1: each tab; the sheet slides in its own box
     bottomsup: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
-    casing: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },
-    integrity: { '1440x900': 1, '1280x720': 1.2, '1366x768': 1.2, '1366x633': 1.4 },
-    'integrity/*': { '1440x900': 1.4, '1280x720': 1.8, '1366x768': 1.7, '1366x633': 1.9 },
+    'bottomsup/*': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.3 },
+    casing: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
+    integrity: { '1440x900': 1, '1280x720': 1.2, '1366x768': 1.1, '1366x633': 1.4 },      // 6.6
+    'integrity/*': { '1440x900': 1.4, '1280x720': 1.8, '1366x768': 1.8, '1366x633': 2 },      // ④ with three steps: its result tables under the steps
     flowline: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: each of the three tabs
     lineheat: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     pipesz: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
@@ -59,29 +57,20 @@ module.exports = {
     'modbus/bridge': { '1440x900': 1, '1280x720': 1.4, '1366x768': 1.3, '1366x633': 1.7 },      // a guide to read
     historian: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: one bar, four panes
     'historian/storage': { '1440x900': 1, '1280x720': 1.1, '1366x768': 1, '1366x633': 1.2 },      // not a daily tab: retention, engine and purge under each other
-    esdhi: { '1440x900': 1, '1280x720': 1.2, '1366x768': 1.2, '1366x633': 1.5 },
-    esdlo: { '1440x900': 1.4, '1280x720': 1.9, '1366x768': 1.9, '1366x633': 1 },
     hydrate: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     cheminj: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
-    liquidline: { '1440x900': 1.2, '1280x720': 1.5, '1366x768': 1.5, '1366x633': 1.8 },
     pipelife: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
-    h2sroe: { '1440x900': 1.1, '1280x720': 1.4, '1366x768': 1.4, '1366x633': 1.7 },
-    wellos: { '1440x900': 3, '1280x720': 4, '1366x768': 4, '1366x633': 4.5 },
-    modbus: { '1440x900': 2.5, '1280x720': 3.3, '1366x768': 3.3, '1366x633': 3.5 },
-    historian: { '1440x900': 3.8, '1280x720': 4.8, '1366x768': 4.8, '1366x633': 3.9 },
     esdhi: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6 (lane M2): the safety pages in the frame of WTS_pageKit
     esdlo: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
-    hydrate: { '1440x900': 1.5, '1280x720': 2, '1366x768': 2, '1366x633': 2.2 },
-    cheminj: { '1440x900': 6.7, '1280x720': 8.7, '1366x768': 8.7, '1366x633': 9.7 },
     liquidline: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
-    pipelife: { '1440x900': 1.8, '1280x720': 2.6, '1366x768': 2.4, '1366x633': 2.8 },
     h2sroe: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
-    wellkill: { '1440x900': 3.5, '1280x720': 4.9, '1366x768': 4.4, '1366x633': 5.1 },
-    complfluids: { '1440x900': 1.1, '1280x720': 1.5, '1366x768': 1.5, '1366x633': 1.6 },
     sep: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: fields left, results right
     seprate: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: fields left, results right
     sephand: { '1440x900': 1, '1280x720': 1.1, '1366x768': 1.1, '1366x633': 1.2 },      // 6.6: each of the three tabs
     heater: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: fields left, results right
+    wellkill: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },      // 6.6: each of the five tabs
+    complfluids: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
+    'complfluids/*': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.2 },
     vessel: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     tank: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.1 },      // 6.6: five cards
     pumpsz: { '1440x900': 1.1, '1280x720': 1.4, '1366x768': 1.4, '1366x633': 1.6 },
@@ -106,17 +95,15 @@ module.exports = {
   },
   known: {
     layout: {                      // measured with the help panel shut and open (6.3, step "Together"): beside the open panel a page is narrower, so a few more small controls count
-      bottomsup: { small: 1 },
       cablesz: { small: 4 },
       casing: { small: 2 },
       chem: { small: 1 },
+      cheminj: { small: 25 },
       choke: { small: 10 },
       chokecnv: { small: 4 },
       chokeflow: { small: 4 },
       chokeperf: { small: 4 },
-      cheminj: { small: 25 },
       clientinfo: { small: 3 },
-      complfluids: { small: 1 },
       elec: { small: 4 },
       flare: { small: 6 },
       flareghg: { small: 1 },
@@ -128,6 +115,7 @@ module.exports = {
       help: { small: 188 },
       home: { small: 8 },
       integrity: { small: 146 },      // 6.4 looks once more, at 844x390 with the help open: this page, modbus and proving have a few more findings by that, in release 6.3 the same number
+      hydrate: { small: 48 },
       modbus: { small: 166 },
       oilipr: { small: 4 },
       prism: { small: 5 },      // the buttons of the plot switch: 34 px in their box of 36 px
@@ -149,9 +137,8 @@ module.exports = {
       flowline: { 'far first field': 1 },      // 6.6: three tabs, three menus and four answers stand before the strip, as on the next three
       lineheat: { 'far first field': 1 },      // as flowline: two tabs, three menus and four answers
       gasdeliv: { 'far first field': 1 },      // gasdeliv, gaslift, oilipr: hub tabs, tool row (3 or 4 menus) and answers stand before the fields
+      bottomsup: { 'far first field': 1 },      // 6.6: tabs, two menus and six answers stand before the first field
       gaslift: { 'far first field': 1 },
-      integrity: { 'far first field': 1 },
-      modbus: { 'far first field': 1 },
       oilgas: { 'far first field': 1 },      // 6.6: tool row and four answers stand before the readings, as on flowline
       modbus: { 'far first field': 1 },      // the bar of a running page: add, import, live values, more, Mini WellOS
       oilipr: { 'far first field': 1 },

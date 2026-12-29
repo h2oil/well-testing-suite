@@ -168,7 +168,7 @@ module.exports = [
       app.storage.setItem('wts_page_wellperf', JSON.stringify({ f: { wp_midPerf: '8000', wp_pr: '5214.696' } }));
       set(app, 'wk_dk_wpath', 'annulus');
       app.click('wk_dk_pull'); app.flush(10);
-      assert.ok(/Path taken from Well Performance/.test(app.el('wk_dk_pullmsg').textContent), app.el('wk_dk_pullmsg').textContent);
+      assert.ok(/Path taken from Nodal Analysis/.test(app.el('wk_dk_pullmsg').textContent), app.el('wk_dk_pullmsg').textContent);
       assert.ok(/No worst-case discharge run/.test(app.el('wk_dk_pullmsg').textContent), 'note: no WCD run');
       assert.ok(W.WTS_state.wkdyn.pulled && W.WTS_state.wkdyn.input.path.segments.length >= 1, 'segments in use');
       assert.ok(Math.abs(W.WTS_state.wkdyn.input.p_res_psig - 5200) < 1e-9, 'p̄r 5,214.696 psia → 5,200 psig');

@@ -33,7 +33,7 @@ module.exports = [
     run(app, assert) {
       open(app); app.click('ig_tab_4'); app.click('ig_tab_5');
       const B = app.findAll('#ig_pn_4 button, #ig_pn_5 button'); assert.ok(B.length >= 4);
-      B.forEach((b) => assert.ok(b.classList.contains('btn') && /btn-(primary|secondary)/.test(b.className), b.textContent + ': ' + b.className));
+      B.filter((b) => !b.matches('.wts-fold-b,.wts-pane-off *')).forEach((b) => assert.ok(b.classList.contains('btn') && /btn-(primary|secondary)/.test(b.className), b.textContent + ': ' + b.className));
       const sch = app.el('ig_sch'), svg = sch.innerHTML.slice(0, sch.innerHTML.indexOf('</svg>')), tx = (svg.match(/<text[^>]*>[^<]*<\/text>/g) || []).map((t) => t.replace(/<[^>]+>/g, ''));
       assert.ok(!tx.some((t) => / SF /.test(t) || t.length > 45), JSON.stringify(tx)); assert.ok(tx.includes('1') && tx.includes('2'));
       const li = app.findAll('#ig_sch .info-bar div').map((d) => d.textContent); assert.ok(li.length >= 2 && /^1 .* ft MD: .* SF \d/.test(li[0]), JSON.stringify(li));

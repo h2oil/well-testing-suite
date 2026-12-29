@@ -58,7 +58,8 @@
     }
 
     // ── the card ──
-    function _num(id, label, v, c, imp, extra) { return '<div class="fg-item"><label for="' + id + '">' + _esc(label) + ' (' + _esc(_lab(c, imp)) + ')</label><input type="number" step="any" inputmode="decimal" id="' + id + '" value="' + _esc(_in(v, c)) + '"' + (extra || '') + '></div>'; }
+    var SHORT = { ig_ct_top: 'Top of the string MD', ig_ct_coll: 'Collapse (certificate)', ig_ct_bha: 'Buoyed tools', ig_ct_host: 'Smallest bore', ig_ct_whp: 'Wellhead P outside', ig_ct_pin: 'Pressure inside, top', ig_ct_st: 'Stretch between them' }, HINT = { ig_ct_top: '0 for a job, else the hang-off depth', ig_ct_coll: 'Blank: rating needed', ig_ct_bha: 'Blank: 0' };
+    function _num(id, label, v, c, imp, extra) { return '<div class="fg-item"><label for="' + id + '"' + (SHORT[id] ? ' data-short="' + _esc(SHORT[id]) + '"' : '') + '>' + _esc(label) + ' (' + _esc(_lab(c, imp)) + ')</label><input type="number" step="any" inputmode="decimal" id="' + id + '" value="' + _esc(_in(v, c)) + '"' + (HINT[id] ? ' title="' + _esc(HINT[id]) + '"' : '') + (extra || '') + '><span class="wts-u0 rp-skip">' + _esc(_lab(c, imp)) + '</span></div>'; }
     function _sel(id, label, opts, cur) { return '<div class="fg-item"><label for="' + id + '">' + _esc(label) + '</label><select id="' + id + '">' + opts.map(function (o) { return '<option value="' + _esc(o[0]) + '"' + (o[0] === (cur || '') ? ' selected' : '') + '>' + _esc(o[1]) + '</option>'; }).join('') + '</select></div>'; }
     function _btn(act, text, more) { return '<button type="button" class="btn btn-secondary" data-act="' + act + '"' + (more || '') + '>' + _esc(text) + '</button> '; }
     function _inner(R) {
@@ -67,14 +68,14 @@
         R = R || _blank();
         var dl = function (id, a) { return '<datalist id="' + id + '">' + (a || []).map(function (v) { return '<option value="' + _esc(_in(v, 'lengthSmall')) + '"></option>'; }).join('') + '</datalist>'; };
         h += '<div class="btn-row">' + _btn('wct-schem', 'Copy from the well schematic') + _btn('wct-model', 'Copy from the well model') + (_rec(_model()) ? _btn('wct-del', 'Remove this check') : '') + '</div><div id="ig_ct_msg" class="rp-skip" style="font-size:12px;line-height:1.5" role="status" aria-live="polite">' + _msg() + '</div>';
-        h += dl('ig_ct_ods', C && C.ODS) + dl('ig_ct_walls', C && C.WALLS) + '<div class="fg" style="margin-top:10px">' + _sel('ig_ct_use', 'Used as', (R.use ? [] : [['', 'Not chosen']]).concat([['job', 'Job string on the injector'], ['hung', 'Hung in the well (velocity string)']]), R.use) +
+        h += dl('ig_ct_ods', C && C.ODS) + dl('ig_ct_walls', C && C.WALLS) + '<div class="fg wts-line ig-cond" style="margin-top:8px">' + _sel('ig_ct_use', 'Used as', (R.use ? [] : [['', 'Not chosen']]).concat([['job', 'Job string on the injector'], ['hung', 'Hung in the well (velocity string)']]), R.use) +
             _sel('ig_ct_end', 'End of the string', [['', 'Not chosen'], ['open', 'Open'], ['closed', 'Closed (plug, motor, check valve)']], R.end) + '</div>';
         R.sec.forEach(function (s, i) {
-            h += '<div class="fg" style="margin-top:10px">' + SF.map(function (f) { return _num('ig_ct_s' + i + '_' + f[0], (R.sec.length > 1 ? 'Section ' + (i + 1) + ' from the top: ' : '') + (R.sec.length > 1 ? f[2].toLowerCase() : f[2]) + (f[0] === 'len' && i === R.sec.length - 1 ? ', blank = to the end' : ''), s[f[1]], f[3], f[4], f[0] === 'od' ? ' list="ig_ct_ods"' : f[0] === 'wall' ? ' list="ig_ct_walls"' : ''); }).join('') + '</div>';
+            h += '<div class="fg wts-line ig-cond" style="margin-top:8px">' + SF.map(function (f) { return _num('ig_ct_s' + i + '_' + f[0], (R.sec.length > 1 ? 'Section ' + (i + 1) + ' from the top: ' : '') + (R.sec.length > 1 ? f[2].toLowerCase() : f[2]) + (f[0] === 'len' && i === R.sec.length - 1 ? ', blank = to the end' : ''), s[f[1]], f[3], f[4], f[0] === 'od' ? ' list="ig_ct_ods"' : f[0] === 'wall' ? ' list="ig_ct_walls"' : ''); }).join('') + '</div>';
         });
         h += '<div class="btn-row">' + (R.sec.length < 4 ? _btn('wct-add', 'Add a section below') : '') + (R.sec.length > 1 ? _btn('wct-cut', 'Remove the last section') : '') + '</div>';
-        h += '<div class="fg" style="margin-top:10px">' + _sel('ig_ct_grade', 'Grade', [['', 'Not chosen']].concat(Object.keys(C ? C.GRADES : {}).map(function (k) { return [k, k]; })), R.grade) + F.map(function (f) { return _num('ig_ct_' + f[0], f[2], R[f[1]], f[3], f[4]); }).join('') + '</div>' +
-            '<div style="margin:10px 0 0;font-size:12px;color:var(--text2)">Pull test for the free length (optional)</div><div class="fg" style="margin-top:10px">' + TF.map(function (f) { return _num('ig_ct_' + f[0], f[2], R.test ? R.test[f[1]] : null, f[3], f[4]); }).join('') + '</div>';
+        h += '<div class="fg wts-line ig-cond" style="margin-top:8px">' + _sel('ig_ct_grade', 'Grade', [['', 'Not chosen']].concat(Object.keys(C ? C.GRADES : {}).map(function (k) { return [k, k]; })), R.grade) + F.map(function (f) { return _num('ig_ct_' + f[0], f[2], R[f[1]], f[3], f[4]); }).join('') + '</div>' +
+            '<div style="margin:10px 0 0;font-size:12px;color:var(--text2)">Pull test for the free length (optional)</div><div class="fg wts-line ig-cond" style="margin-top:8px">' + TF.map(function (f) { return _num('ig_ct_' + f[0], f[2], R.test ? R.test[f[1]] : null, f[3], f[4]); }).join('') + '</div>';
         return h + '<div class="info-bar">Sizes to confirm against the pipe certificate. A pair of an outside diameter and a wall is not claimed as made.</div>';
     }
     function _msg() {
@@ -86,12 +87,13 @@
     function tabHtml(n) {
         if (n !== 4) return null;
         var R = _rec(_model()); ST.painted = JSON.stringify(R);
-        return '<div class="card' + (R ? '' : ' rp-skip') + '" id="ig_ct_card" data-no-persist>' + _inner(R) + '</div>';
+        var h = _inner(R); return '<div class="card' + (R ? '' : ' rp-skip') + (_shut(h) ? ' ig-shut' : '') + '" id="ig_ct_card" data-no-persist>' + h + '</div>';
     }
+    function _shut(h) { return !/class="fg/.test(h); }      // only its line and the button stand there
     function _paint(R) {
         var c = _byId('ig_ct_card'); if (!c) return;
         ST.painted = JSON.stringify(R || null); c.innerHTML = _inner(R || null);
-        if (c.classList) c.classList.toggle('rp-skip', !R);
+        if (c.classList) { c.classList.toggle('rp-skip', !R); c.classList.toggle('ig-shut', _shut(_inner(R || null))); }
     }
     function _calc() { if (typeof G.calcIntegrity === 'function') G.calcIntegrity(); }
 
@@ -192,8 +194,8 @@
         if (typeof a !== 'string' || a.indexOf('wct-') !== 0) return false;
         var R = _rec(_model()), list;
         if (a === 'wct-open') { ST.open = true; ST.msg = ''; }
-        else if (a === 'wct-del') { ST.open = false; ST.msg = ''; ST.pick = ST.ask = null; _write(null); }
-        else if (a === 'wct-add' || a === 'wct-cut') { R = _clone(R) || _blank(); if (a === 'wct-add') { if (R.sec.length < 4) R.sec.push({ od_in: null, wall_in: null, len_ft: null }); } else if (R.sec.length > 1) R.sec.pop(); ST.msg = ''; R.src = 'user'; _write(R); }
+        else if (a === 'wct-del') { var all = _clone(R); ST.open = false; ST.msg = ''; ST.pick = ST.ask = null; if (_write(null) && all) _gone('The coiled tubing check is removed', 'checks removed', function () { _write(all); }); }
+        else if (a === 'wct-add' || a === 'wct-cut') { R = _clone(R) || _blank(); if (a === 'wct-add') { if (R.sec.length < 4) R.sec.push({ od_in: null, wall_in: null, len_ft: null }); } else if (R.sec.length > 1) { var cut = R.sec.pop(); _gone('Section ' + (R.sec.length + 1) + ' removed', 'sections removed', function () { var T = _clone(_rec(_model())); if (!T || T.sec.length > 3) return; T.sec.push(cut); _write(T); }); } ST.msg = ''; R.src = 'user'; _write(R); }
         else if (a === 'wct-schem' || a === 'wct-model') {
             list = a === 'wct-schem' ? _fromSchem() : _fromModel(); ST.pick = ST.ask = null;
             if (!list) ST.msg = 'The well schematic is not available here.';
@@ -205,6 +207,8 @@
         _paint(_rec(_model())); _calc();
         return true;
     }
+    // what is taken away comes back with Undo (6.6)
+    function _gone(one, many, back) { var P = G.WTS_integrity_page; if (P && P.removed) P.removed(one, many, function () { back(); _paint(_rec(_model())); _calc(); }); }
     function change(el) {
         var id = String(el && el.id || ''); if (id.indexOf('ig_ct_') !== 0) return false;
         var k = id.slice(6), m = /^s(\d)_(od|wall|len)$/.exec(k), R0 = _rec(_model()), R = _clone(R0) || _blank(), whole = !R0;

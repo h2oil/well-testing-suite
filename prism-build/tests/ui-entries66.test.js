@@ -3,6 +3,8 @@
 //   EN1 an emptied field is never worked out in silence: the value before comes back with a reason, or the page says what is missing, or its hint says what
 //       empty stands for, or empty and 0 are the same thing. A typed 0 is worked out as 0 or refused, never taken as the value the page began with.
 //       A field that moves nothing on the page is pale with its reason or stands in QUIET with the reason why.
+//   EN2 what stands in a field after an entry is what is saved, also when the page itself has corrected the entry (6.6: the choice of the flow on Circulate was put
+//       back by the page, the choice that was refused was saved and came back with the next visit).
 // Every page that has the frame is looked at, so a page that gets it later is in the test at once.
 'use strict';
 const F = require('./_ui63-frame');
@@ -23,7 +25,12 @@ function look(app, route) {
   const vis = (e) => { for (let x = e; x && x !== body; x = x.parentElement) { if (x.hidden || x.classList.contains('wts-pane-off') || (x.style && x.style.display === 'none')) return false; } return true; };
   const res = () => { const b = body.cloneNode(true); b.querySelectorAll('.wts-ue,.wts-msg,.wts-tabs,script,style').forEach((x) => x.remove()); return text(b); }, shown = (id) => W.WTS_units.displayValue(app.$(id));
   const press = () => { if (K.live) return; Array.from(body.querySelectorAll('button')).filter((b) => vis(b) && /^\W*(calculate|calc|size|check|compute|estimate|convert|solve|update)\b/i.test(b.textContent)).slice(0, 6).forEach((b) => app.click(b)); };
-  const enter = (id, v) => { const e = app.$(id); if (!e) return; F.type(app, e, v); e.dispatchEvent(new W.CustomEvent('change', { bubbles: true, detail: { user: true } })); app.flush(30); press(); app.flush(1300); };
+  const enter = (id, v) => { const e = app.$(id); if (!e) return; F.type(app, e, v); e.dispatchEvent(new W.CustomEvent('change', { bubbles: true, detail: { user: true } })); app.flush(30); press(); app.flush(1300); kept(id); };
+  const kept = (id) => {
+    const e = app.$(id); if (!e || e.closest('[data-no-persist],[data-acct-skip]')) return; let r = null; try { r = JSON.parse(app.storage.getItem('wts_page_' + route) || 'null'); } catch (x) { r = null; }
+    const v = r && r.f ? r.f[id] : undefined, now = W.WTS_units.runCanonical(() => e.value); if (v === undefined || String(v) === String(now) || Math.abs(parseFloat(v) - parseFloat(now)) <= 1e-9 * Math.max(1, Math.abs(parseFloat(now)))) return;
+    out.push(id + ' shows ' + JSON.stringify(now) + ' and ' + JSON.stringify(v) + ' is saved');
+  };
   const tabs = Array.from(body.querySelectorAll('[role=tab]')).filter((t) => t.id && vis(t)).map((t) => t.id); press(); app.flush(1300);
   (tabs.length ? tabs : [null]).forEach((t) => {
     if (t && app.$(t)) { app.click(app.$(t)); app.flush(600); }
@@ -34,6 +41,11 @@ function look(app, route) {
       if (dead && !pale && !quiet && !hint) out.push(id + ' (' + was + ') moves nothing and is not pale');
       if (num && !pale && !(dead && quiet)) { const z = same('0'); if (z.stays && z.same && !dead) out.push(id + ' 0 is taken as ' + was); const m = same(''); if (m.stays && m.same && !hint && !(BLANK[route] && BLANK[route].test(id))) out.push(id + ' empty is taken as ' + was); }
       enter(id, was);
+    });
+    // lists: the next choice and back
+    Array.from(body.querySelectorAll('select[id]')).filter((e) => vis(e) && !e.disabled && !seen[e.id]).map((e) => e.id).forEach((id) => {
+      seen[id] = 1; const e = app.$(id), was = e.value, o = Array.from(e.options).filter((x) => !x.disabled && x.value !== was)[0]; if (!o) return;
+      [o.value, was].forEach((v) => { const x = app.$(id); if (!x) return; x.dispatchEvent(new W.Event('focusin', { bubbles: true })); app.select(id, v); app.flush(400); kept(id); });
     });
   });
   return { n, out };

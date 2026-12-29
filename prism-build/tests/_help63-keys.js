@@ -310,4 +310,6 @@ module.exports = {
   ...require('./_help66-m2.js'),
   // ── sephand, seprate, sep, heater, flare, prv, flamearr, dispersion, flareghg (lane P1 of 6.6) ──
   ...require('./_help66-p1.js'),
+  // ── wellkill, integrity, bottomsup, complfluids, casing, chem (lane T2 of 6.6) ──
+  ...require('./_help66-t2.js'),
 };

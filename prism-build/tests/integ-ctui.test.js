@@ -5,7 +5,7 @@ const WP = 'V61-L4', J = (x) => JSON.parse(JSON.stringify(x));
 const txt = (e) => String(e && e.textContent || '').replace(/\s+/g, ' ').trim();
 const seed = (app, mut) => { const r = J(F.FIXTURE_RECORD); if (mut) mut(r); app.storage.setItem('wts_wellperf_model', JSON.stringify(r)); app.storage.setItem('wts_page_wellperf', JSON.stringify({ f: F.FIXTURE_SCALARS })); };
 const open = (app) => { app.hook.nav('integrity'); app.flush(300); app.click('ig_tab_4'); };
-const titles = (app) => app.findAll('#ig_res .rbox-title').map((e) => e.textContent);
+const titles = (app) => app.findAll('#ig_res .rbox-title').map((e) => e.textContent.replace(/Every depth$/, ''));      // 6.6: without the switch of the load-case tables
 const act = (app, a, i) => app.click(app.findAll('#ig_ct_card [data-act="' + a + '"]')[i || 0]);
 const set = (app, o) => Object.keys(o).forEach((k) => { const id = 'ig_ct_' + k; if (app.el(id).tagName === 'SELECT') app.select(id, String(o[k])); else app.input(id, String(o[k])); });
 const row = (app, l) => { const r = app.findAll('#ig_ct_box .rrow').find((x) => txt(x.querySelector('.rl')).indexOf(l) === 0); return r ? txt(r.querySelector('.rv')) : null; };

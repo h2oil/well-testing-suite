@@ -119,20 +119,20 @@ S('welldyn', 'Scenario Gas-lift unloading, ▶; the Lift chart shows the casing 
 S('welldyn', 'Results, Checks gives the distance from the nodal point; it closes as deeper valves take over (run longer). Save a case or replay file.')] },
 { id: 'integ', title: 'Check the casing and tubing for a test', purpose: 'Burst, collapse and triaxial checks for the test pressures.', steps: [
 S('wellperf', 'Describe the well under Well: Survey and Strings, perfs.', 'strings'),
-S('integrity', 'Grades and packer on ①, cases and pressures on ②; read the Integrity summary.', 'governing check')] },
+S('integrity', 'Grades and packer on Well & pipe, cases and pressures on Load cases; read Summary.', 'governing check')] },
 { id: 'apb', title: 'Space out the seals and check annulus pressure', purpose: 'Tubing movement and trapped-annulus pressure over the test steps.', steps: [
 S('testlog', 'Log the periods of the test.', 'periods'),
-S('integrity', 'Steps from the Test Data Sheet on ②: seal length on ④; heating steps on ⑤: annulus pressure against MAASP.')] },
+S('integrity', 'Take from ▾, Test Data Sheet: seal length on Test string. Heating steps on Annulus pressure, against MAASP.')] },
 { id: 'dkill', title: 'Find a kill rate for an open flow', purpose: 'Worst-case rate, then the kill density or pump rate.', steps: [
 S('wellperf', 'Studies, Worst case: Run the worst case ([[wellperf#wcd|Worst case]]).', 'rate per path'),
-S('wellkill', 'Open Dynamic Kill, Take the Well Performance worst case, Calculate.', 'kill density, kill rate')] },
+S('wellkill', 'Tab Dynamic kill: Take from ▾, Nodal Analysis; then density or rate.', 'kill density, kill rate')] },
 { id: 'bullhead', title: 'Bullhead a well with a tapered tubing', purpose: 'Volumes by section from the drawing.', steps: [
 S('schematic', 'Draw or paste the casing and the tubing; add packer, perforations, PBTD and survey.', 'sections'),
-S('wellkill', 'Take from the schematic; answer what it asks. Enter pressures, densities and pump data.', 'volume, strokes, pressure limits')] },
+S('wellkill', 'Take from ▾, Well Schematic; answer what it asks. Enter pressures, densities and pump data.', 'volume, strokes, pressure limits')] },
 { id: 'wplan', title: 'Plan a deviated well', purpose: 'Design the path to a target and use it as the survey.', steps: [
 S('wellperf', 'Well, Path plan: Build-hold, then target, kick-off and build rate; check the doglegs ([[wellperf#plan|Path plan]]).', 'planned path'),
 S('wellperf', 'Use the plan as the survey; the solve and Well Dynamics follow.', 'survey'),
-S('integrity', 'Read the load cases: the doglegs add bending.', 'bending stress')] },
+S('integrity', 'Read Load cases: the doglegs add bending.', 'bending stress')] },
 { id: 'drawwell', title: 'Draw a well and issue the drawing', purpose: 'A schematic to depth from a few typed lines.', steps: [
 S('clientinfo', 'Well, field, client and rig for the title block.'),
 S('schematic', 'Type the casing, tubing and tools with their depths, for example “packer at 2500 m”. Enter twice: preview, then change ([[schematic#typing|typing]]).', 'depths, sizes'),

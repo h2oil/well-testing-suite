@@ -7,6 +7,7 @@
 //   demo: a selector for the example button, own: [[name, function body run in the page], …] extra steps after `calc`;
 //   lists: selector of steps that are no [role=tablist] and no .tabs, tabs: how many tabs the page draws itself besides the open one (ui-check-tabs.js
 //   opens them all; fewer = the run fails), tabWait: ms after a tab,
+//   oldTabs: beginning of the ids of the old page's own tabs, or {tab here: id there}, when the report follows the open tab (Integrity, Bottoms Up),
 //   tabsFrom: the window width from which the tabs are there (Well Dynamics has a list in their place on the phone).
 // One marked block per route (7.4): a lane changes only the blocks of its own routes.
 'use strict';
@@ -64,6 +65,8 @@ const TL_ROWS = (ev, rate) => `var R = []; for (var i = 0; i < 10; i++) { var c 
   if (${ev}) { r.event = { type: 'choke' }; r.kind = 'event'; } if (${!!rate} && i === 8) { r.event = { type: 'close' }; r.kind = 'event'; } if (i === 5) r.sample = { id: 'S1', kind: 'oil' }; R.push(r); }
   window.WTS_testlog_store.save(R); window.calcTestLog();`;
 const TL_SET = (l) => `var l = ${JSON.stringify(l)}; Object.keys(l).forEach(function (k) { var e = document.getElementById(k); if (e.type === "checkbox") e.checked = l[k]; else if (e.type !== "number" || window.WTS_units.applyCanonical(e, +l[k]) === null) e.value = l[k]; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); });`;
+// Integrity reads the well of Nodal Analysis: the well of its fixture, stored on both sides
+const IG_F = require('./_v5x-52-shapes.js'), IG_SEED = `localStorage.setItem("wts_wellperf_model", ${JSON.stringify(JSON.stringify(IG_F.FIXTURE_RECORD))}); localStorage.setItem("wts_page_wellperf", ${JSON.stringify(JSON.stringify({ f: IG_F.FIXTURE_SCALARS }))}); `;
 module.exports = {
   // ── shared ──
   home: { skip: ['calc', 'example', 'second', 'edge'] },
@@ -179,8 +182,24 @@ module.exports = {
     ['another pump, a calibration', PERF('calcChemInj', { cj_pump_1: 'pneu_plunger', cj_cal_ml: 120, cj_cal_s: 60, cj_cal_set: 20 })], ['user temperatures, advanced', PERF('calcChemInj', { cj_jt: 'user', cj_tck: 38, cj_h2s: 40, cj_lean_1: 85, cj_tank_1: 500 })],
     ['a mistake', PERF('calcChemInj', { cj_sg: 9 })], ['put right, one line', PERF('calcChemInj', { cj_sg: 0.7, cj_nlines: '1', cj_qo: 300 })]] },
   // ── end lane F1 ──
-  // the inlet temperature stands in °F since 6.6 and is stored in °C as before: it is entered by its stored value on both sides
-  heater: { free: ['ih_ti'], own: [['inlet 24 °C', PERF('calcHeater', { ih_ti: 24 })]] },
+  // ── lane T2 (6.6): well kill, casing, integrity, bottoms up, cement and fluids, chemical ──
+  wellkill: { kit: true, skip: ['example', 'edge'], free: ['wk_pres', 'wk_kwo', 'wk_spm'], own: [
+    ['strip values', PERF('calcWellKill', { wk_pres: 5900, wk_kwo: 11.6, wk_spm: 55 })], ['shoe, tailpipe, bottom perforation', PERF('calcWellKill', { wk_tpmd: 9950, wk_stvd: 7000, wk_sfg: 14, wk_to: 'bot', wk_kwo: '' })],
+    ['dynamic kill with lists', 'var c = document.getElementById("wk_dk_on"); c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true }));' + PERF('calcWellKill', { wk_dk_curve: '200 5000\n400 4500\n600 3500\n800 2500', wk_dk_gppg: '9 9.5 10', wk_dk_ggpm: '300 600 900', wk_dk_hhp: 900 })],
+    ['too light, no speed', PERF('calcWellKill', { wk_kwo: 9, wk_spm: '' })], ['a mistake', PERF('calcWellKill', { wk_kwo: '', wk_fg: '' })]] },
+  bottomsup: { kit: true, oldTabs: { circ: 'circ_tab1', trip: 'circ_tab2' }, skip: ['edge'], own: [['a mistake', PERF('calcBottomsUp', { bu_vol: 0 })], ['Quick time', PERF('calcBottomsUp', { bu_q: 7200, bu_vol: 212.5 })],
+    ['circulation in the report', 'document.getElementById("circ_on").click(); window.calcCirc();'],
+    ['two strings, reverse, PV and YP', PERF('calcCirc', { circ_s1_md: 9000, circ_s2_md: 10200, circ_s2_id: 1.995, circ_s2_od: 2.375, circ_h1_md: 9400, circ_h2_md: 10200, circ_h2_id: 4.09, circ_tvd: 9800, circ_mode: 'reverse', circ_fluid: 'pvyp', circ_back: 150, circ_frac: 12.5, circ_q: 126 })],
+    ['trip', 'window.calcCircSurge();' + PERF('calcCircSurge', { circ_vp: 120, circ_end: 'open', circ_pore: 9.6, circ_tfrac: 12.5 })], ['a section without a size', PERF('calcCirc', { circ_h2_id: '' })]] },
+  casing: { kit: true, own: [['other pipes', PERF('calcCasing', { ct_cas: '9', ct_tub: '6', ct_cl: 12000, ct_tl: 11500 })]] },
+  complfluids: { kit: true, skip: ['edge'], own: [['no target, much water', PERF('calcComplFluids', { cmf_tgt: '', cmf_vt: '', cmf_rho: 13.5, cmf_ra: 13 })], ['a mistake', PERF('calcComplFluids', { cmf_cid: 7.5, cmf_tgt: 18 })],
+    ['rheology in the report', PERF('calcComplFluids', { cmf_cid: 6.276, cmf_tgt: 12.5, cmf_vt: 300 }) + 'document.getElementById("cmf_rh_on").click(); window.calcRheology();'], ['other readings, a saved fluid', PERF('calcRheology', { cmf_rh_r600: 70, cmf_rh_r3: '', cmf_rh_ppg: 11 }) + 'document.getElementById("cmf_rh_name").value = "Mud A"; document.getElementById("cmf_rh_save").click();']] },
+  chem: { kit: true, skip: ['edge'], own: [['a product more, one less', 'document.getElementById("ch_prod").value = "Corrosion inhibitor"; document.getElementById("ch_ppm").value = "25"; addChem(); removeChem(0); calcChem();'], ['a mistake', PERF('calcChloride', { cl_d: 0 })], ['another sample', PERF('calcChloride', { cl_a: 12.4, cl_b: 0.3, cl_d: 5 })]] },
+  integrity: { kit: true, oldTabs: 'ig_tab_', skip: ['example', 'second', 'edge'], own: [
+    ['a well', IG_SEED + 'document.dispatchEvent(new CustomEvent("wts:wellperf-model-changed", { detail: {} }));'],
+    ['fields', PERF('calcIntegrity', { ig_ld_ptest: 4000, ig_ld_evac: 8000, ig_df_burst: 1.2, ig_r_1_coll: 5400, ig_fl_pk: 9.2, ig_pk_so: 12000, ig_pk_type: 'landed' })],
+    ['steps and annuli', 'document.querySelector("[data-act=tsf-defaults]").click(); document.querySelector("[data-act=tsf-add]").click(); document.querySelector("[data-act=apb-add]").click();' + PERF('calcIntegrity', { ig_tsf_s2_thp_psig: 1500, ig_tsf_s2_kind: 'flow', ig_apb_v_0: '60', ig_apb_p0: '100' }) + 'document.getElementById("ig_apb_on_B").click();'],
+    ...[2, 3, 4, 5, 6].map((n) => ['tab ' + n, 'document.getElementById("ig_tab_' + n + '").click();' + (n === 3 ? PERF('calcIntegrity', { ig_plotStr: '0' }) : '')])] },
   // ── choke, chokeflow, chokeperf, chokecnv (lane M2) ──
   choke: { kit: true, skip: ['example', 'edge'], own: [['multiphase', PERF('calcChoke', { c_ft: 'multi' })], ['choke 1 critical', PERF('calcChoke', { c_P3: 100, c_s1: 24, c_s2: 40, c_WC: 30, c_patm: 12.2 })], ['a mistake', PERF('calcChoke', { c_P3: 1600 })], ['gas, small pressure drop', PERF('calcChoke', { c_ft: 'gas', c_P3: 1400, c_SG: 0.8 })], ['a field empty', PERF('calcChoke', { c_SG: '' })]] },
   chokeflow: { kit: true, skip: ['example', 'edge'], own: [['sub-critical, between two beans', PERF('calcChokeGas', { cf_cs: 45, cf_p2: 2400, cf_patm: 12.5 })], ['the gas is wrong, the oil is not', PERF('calcChokeGas', { cf_p2: 3100, cf_op: 900 }) + 'window.calcChokeOil();'], ['a field empty', PERF('calcChokeOil', { cf_p2: 200, cf_gor: '' }) + 'window.calcChokeGas();']] },
@@ -210,8 +229,7 @@ module.exports = {
   dispersion: { kit: true, skip: ['example', 'edge'], own: [['over the limits', PERF('calcDispersion', { ds_so2: 6000, ds_h2s: 60, ds_heat: 60, ds_cls: 'C' })], ['calm', PERF('calcDispersion', { ds_u10: 3, ds_cls: 'A' })], ['cold vent', PERF('calcDispersion', { ds_src: 'vent', ds_so2: 0, ds_h2s: 90, ds_u10: 8, ds_cls: 'F', ds_hs: 12 })], ['own limits', PERF('calcDispersion', { ds_lht: 5, ds_lhi: 50 })]] },
   flareghg: { kit: true, skip: ['example', 'edge'], own: [['sour gas, liquid too', PERF('calcFlareGHG', { fe_h2s: 4, fe_c1: 78, fe_qo: 300, fe_gwp: 'ar6' })], ['total off', PERF('calcFlareGHG', { fe_co2: 12 })], ['all carbon', 'var e = document.getElementById("fe_ox1"); e.checked = true; e.dispatchEvent(new Event("change", { bubbles: true })); window.calcFlareGHG();'], ['a field empty', PERF('calcFlareGHG', { fe_hrs: '' })]] },
   // ── end P1 ──
-  fluid: { tabs: 2 }, units: { tabs: 9 }, integrity: { tabs: 5 },
-  bottomsup: { tabs: 1 },
+  fluid: { tabs: 2 }, units: { tabs: 9 },
   // ── live data: nothing is entered, no device is asked ──
   modbus: { skip: ['example', 'second', 'edge'], own: [['the demo device', 'window.confirm = function () { return true; }; document.querySelector("#mbc_root [data-act=demo]").click(); var m = document.getElementById("mbc_imsg"); if (m) m.innerHTML = "";'], ['alarm limits, scaling, a gas base', 'var C = window.WTS_modbus.page.controller(), c = C.config(); c.tags.forEach(function (t, i) { if (t.type !== "bool") { t.alarm = { lolo: i, lo: 2 * i + 1, hi: 900 + i, hihi: 1000 + i }; t.deadband = 0.5; t.flatS = i % 3 ? 0 : 60; } if (i === 4) t.scale = { mode: "linear", rawMin: 0, rawMax: 4095, engMin: 0, engMax: 100, gain: 1, offset: 0 }; t.desc = "point " + i; }); C.save({ dev: 1, tag: 1, slave: 1 });']] },
   historian: { skip: ['example', 'second', 'edge'], wait: 16000, own: [['a store without a disk', 'window.confirm = function () { return true; }; window.WTS_historian.switchEngine("memory");'], ['an hour of samples', `var H = window.WTS_historian, t0 = Date.UTC(2026, 10, 1, 6), b = [];

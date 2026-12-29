@@ -397,7 +397,7 @@
   // the value that is set while another one is being typed, for the autosave; null = what stands in the field is set. A page whose rows wait for Enter too says so with data-entry on their root.
   function committed(el) {
     for (var i = 0; i < STRIPS.length; i++) if (STRIPS[i].el.contains(el)) return STRIPS[i].committed(el) || null;
-    return LASTF && LASTF.el === el && el.closest && el.closest('[data-entry]') && shown(el) !== LASTF.now.v ? { v: LASTF.now.v, memo: LASTF.now.memo } : null;
+    return LASTF && LASTF.typed && LASTF.el === el && el.closest && el.closest('[data-entry]') && shown(el) !== LASTF.now.v ? { v: LASTF.now.v, memo: LASTF.now.memo } : null;      // typed: what the page itself wrote into the field after an entry is no open entry, it is set
   }
   function asSet(fn) { return STRIPS.filter(function (s) { return s.together && here(s.el) && s.waiting().length; }).reduce(function (f, s) { return function () { return s.asSet(f); }; }, fn)(); }      // a calculation that did not come from the strip
   // leave: true = the page or the well is left (said to the help panel first: an example it put into the fields goes out; a page adds to detail.left what was typed there
@@ -406,7 +406,7 @@
   // tab of another page takes the focus out of the field first, so a refusal of the same press counts as well (PRESS = number of the last press or key).
   var LEFT = null, PRESS = 0, SAIDNO = null;
   if (HAS) ['pointerdown', 'keydown'].forEach(function (t) { D.addEventListener(t, function () { PRESS++; }, true); });
-  function settle(leave) { var left = [], ev, a; LEFT = leave === true ? [] : null; if (LEFT && SAIDNO && SAIDNO.press === PRESS && here(SAIDNO.el)) LEFT.push(SAIDNO.say); if (leave === true && D && D.dispatchEvent && G.CustomEvent) { ev = new G.CustomEvent('wts:page-leave', { detail: { left: [] } }); D.dispatchEvent(ev); left = left.concat((ev.detail && ev.detail.left) || []); } STRIPS.forEach(function (s) { if (!here(s.el)) return; s.settle(); if (leave && s.together && s.waiting().length) left = left.concat(s.back()); }); a = D && D.activeElement; if (a && a.matches && a.matches('#pgBody [data-entry] input') && !a.closest('.wts-strip') && LASTF && LASTF.el === a && shown(a) !== LASTF.now.v) { a.blur(); if (LASTF && LASTF.el === a && shown(a) !== LASTF.now.v) fire(a, 'change'); }      // an open entry of a row counts too, like that of a simple strip
+  function settle(leave) { var left = [], ev, a; LEFT = leave === true ? [] : null; if (LEFT && SAIDNO && SAIDNO.press === PRESS && here(SAIDNO.el)) LEFT.push(SAIDNO.say); if (leave === true && D && D.dispatchEvent && G.CustomEvent) { ev = new G.CustomEvent('wts:page-leave', { detail: { left: [] } }); D.dispatchEvent(ev); left = left.concat((ev.detail && ev.detail.left) || []); } STRIPS.forEach(function (s) { if (!here(s.el)) return; s.settle(); if (leave && s.together && s.waiting().length) left = left.concat(s.back()); }); a = D && D.activeElement; if (a && a.matches && a.matches('#pgBody [data-entry] input') && !a.closest('.wts-strip') && LASTF && LASTF.typed && LASTF.el === a && shown(a) !== LASTF.now.v) { a.blur(); if (LASTF && LASTF.typed && LASTF.el === a && shown(a) !== LASTF.now.v) fire(a, 'change'); }      // an open entry of a row counts too, like that of a simple strip
     left = left.concat(LEFT || []); LEFT = null; return left.length ? 'Not set: ' + left.join(', ') : null; }      // the caller shows the sentence with done() when the new page or unit stands (a page change clears an older message)
 
   // ── answers ──────────────────────────────────────────────────────────
@@ -557,11 +557,11 @@
   }
 
   // ── a refused entry: the value from before comes back and the reason stands at the field; its tab gets a ✗ until the field is changed again ──
-  var LASTF = null, REFUSED = null, refusing = false;                    // LASTF: the field that has the focus, its value now and the one before the last finished entry
+  var LASTF = null, REFUSED = null, refusing = false;                    // LASTF: the field that has the focus, its value now, the one before the last finished entry, and whether something was typed since
   function track(e, done) {                            // focusin and 'change' of a field of the page (the entry box is no field of the page)
     var t = e.target; if (!t || !t.matches || !t.matches('input,select') || !t.closest('#pgBody')) return;
     if (REFUSED && done && !mine && REFUSED.el === t) { REFUSED.P.mark(REFUSED.id, REFUSED.st, REFUSED.why); REFUSED = null; }
-    if (done && LASTF && LASTF.el === t) { LASTF.prev = LASTF.now; LASTF.now = grab(t); } else if (!done || !LASTF || LASTF.el !== t) LASTF = { el: t, prev: null, now: grab(t) };
+    if (done && LASTF && LASTF.el === t) { LASTF.prev = LASTF.now; LASTF.now = grab(t); LASTF.typed = false; } else if (!done || !LASTF || LASTF.el !== t) LASTF = { el: t, prev: null, now: grab(t) };
   }
   function grab(t) { return { v: shown(t), memo: memo(t) }; }
   // "Wellhead pressure goes from 0 to 3,000 psig" and 4444 typed → "WHP 4444 (goes from 0 to 3,000 psig)"
@@ -853,7 +853,7 @@
       if (ASKED && ASKED.b === t && e.relatedTarget) UNASK();
     });
     D.addEventListener('change', function (e) { track(e, true); if (person(e)) HEADER.touch(); }, true);
-    D.addEventListener('input', function (e) { if (person(e)) HEADER.touch(); }, true);
+    D.addEventListener('input', function (e) { if (LASTF && LASTF.el === e.target) LASTF.typed = true; if (person(e)) HEADER.touch(); }, true);
     var again = function () { if (D.querySelector('.wts-msg.wts-layer') && G.requestAnimationFrame) G.requestAnimationFrame(function () { var m = D.querySelector('.wts-msg.wts-layer'); if (m) FLOAT(m); }); };      // a press or a key may have opened or closed the results of a narrow page or the help
     D.addEventListener('click', function (e) { if (person(e)) HEADER.touch(); again(); }, true);
     D.addEventListener('keyup', again, true);

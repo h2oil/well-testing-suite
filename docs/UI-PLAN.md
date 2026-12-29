@@ -1576,6 +1576,11 @@ Tests that move: calc-flowline, flowline-flare, calc-v3-followups (no fixed widt
 
 Tests that move: testlog-page TP1 to TP11, testlog-fill61, -report, -handoff, testcost-ui TCU1 and TCU8, int-v55, v5-review; calc-wellkill, wk-v53 WKV3 (report with dynamic kill closed equal to the frozen page), wk-dynamic; integ-page IP1 (six tabs, ten titles in order inside `#ig_res`), int-v52, integ-tsfui, integ-apbui, integ-ctui; hydr-circ HC2, HC3, HC8, HC9, circ-take61, v53-patch; fluids-rheo FR1 to FR6; platform-multiwell, wells-tree, calcapi-batch CB1; privacy-analytics (text on Client & Well).
 
+> **Record, lane T2 (release 6.6): Well Kill, Casing & Tubing, Integrity, Bottoms Up, Cement & Fluids, Chemical & Dosage.** Built as the rows above say, through `WTS_pageKit` (Integrity by hand on the kit: it reads and writes the well model).
+> Decided on the way: Bottoms Up has answers but no strip; the fields that Circulate and Trip share stand on top of both tabs. The answer of Trip is called "Trip EMW". `circ_on` and `cmf_rh_on` only say "in the report"; the tabs always show their numbers. The word "Open" behind the headings "Circulation hydraulics" and "Fluid Rheology" stays in the report, because it was printed there (equal fingerprint).
+> Integrity: "Every depth" is a view; the report always holds the whole tables. The search box gets the fields of the closed tabs from `WTS_calcRegistry.integrity.find()`. Page check: `oldTabs` in `_ui63-cases.js` opens the same tab on the old page.
+> **Repair of lane T2.** An error stands on the tab whose fields it names, that tab gets ✗ and the answers show "—" (`after` of the page sets `data-wts-pane` on `.val-error`; the line of the phone counts the errors of the open tab only). Every take of these pages has Undo (`_undoable` in `48-calc-wellkill.js`), lines that are removed come back together while their message stands (`WTS_integrity_page.removed`, `_chemGone`). Bottoms Up: `RULES` and `_hints` in `49-calc-circ.js` say which field may be empty and what empty stands for. Integrity: `_hi` holds the upper limits (densities and gradients below 30 as in the engine, packer not under the deepest string, bore not wider than the casing); a stored value outside is named on Well & pipe. Entries that count for nothing in the kind of their step are pale and said under the steps. Tests: `well-repair66.test.js` WR1 to WR10.
+
 ### 5.4 Live data · lane V · audit `livedata.md`
 
 The line of values here is **answers**, read only: the values come from the well.
@@ -1795,6 +1800,11 @@ Markup, unit tokens and the `sel~id~text` short form stay as in the present file
 
 One per page for `aga3 orifice choke chokeflow chokecnv chokeperf mcfshr turbmeter oilgas solgor pipesz esdhi esdlo hydrate liquidline casing chem clientinfo heater vessel tank pumpsz arc aircomp sep seprate flamearr flareghg dispersion gascalc fluid gaspvt scale gensz cablesz vdrop elec units analogsig privacy` (40).
 By tab, key = id of the tab in section 5: `lineheat` 2, `proving` 4, `sepqc` 4, `flowline` 3, `cheminj` 5, `pipelife` 2, `h2sroe` 3, `testlog` 4 + `handoff`, `wellkill` 5, `integrity` 6, `bottomsup` 3, `complfluids` 3, `wells` 3, `wellos` 6 + `viewer`, `modbus` 7 (six of its parts exist), `historian` 4, `sephand` 3, `flare` 2, `prv` 4; and `strip` for each page that has one (`flowline lineheat hydrate cheminj pipelife sephand wellkill`). Together 122.
+
+> **Record, lane T2, help (release 6.6).** Twenty topics in four files: `48-calc-help-t-wellkill.js` (`sheet` `pump` `dynamic` `gradient` `brines` `strip`), `-t-integrity.js` (`pipe` `loads` `plot` `string` `annulus` `summary`), `-t-wells.js` (`bottomsup`: `quick` `circ` `trip`) and `-t-wellfluids.js` (`complfluids`: `cement` `brine` `rheo`; `casing`; `chem`). Their guides left the group files safety, welltest and utilities; old links live on as aliases (`time` → `quick`, `rate` and `chloride` → `chem`, `packer` and `fluids` → `pipe`, `factors` → `loads`, `conductivity` and `coiled` → `string`).
+> Every number in the examples is read from the page by a flow in `tests/_help66-t2.js` (HT4), which `_help63-keys.js` takes in. The six routes are out of `_help63-open.js`.
+> Decided on the way: a card names no topic of its own when the tab around it does (`data-help` of the cards of `circ_*` and of Chemical & Dosage is gone). Integrity's pictures of the page stay out until the pictures are taken again. Caps: SUM_CAP 781.1 → 846 kB, GZIP_CAP 267.7 → 287.1 kB, for the owner's sign-off.
+> Found by the texts and corrected: the list "Step" of the annulus temperatures did not follow the table of the steps (WP9); fields in tables of Integrity had no name for a screen reader.
 
 ### 6.4 Order, size, pictures
 

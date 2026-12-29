@@ -78,26 +78,29 @@
     // ── markup ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
     function _sel(id, opts, v, aria) { return '<select id="' + id + '" aria-label="' + _esc(aria) + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + _esc(o[1]) + '</option>'; }).join('') + '</select>'; }
     function _annRow(R, nm) { return (R.annuli || []).filter(function (a) { return _isObj(a) && a.name === nm; })[0] || null; }
+    function _inc(R, nm) { return !!_annRow(R, nm) || (nm === NAMES[0] && !(R.annuli || []).length); }
     function _annTable(R, M) {
         var NS = G.WTS_wp_integrity || {}, geoF = NS.apb && NS.apb.geometry;
         var rows = [
             ['on', 'Include', null], ['V', 'Volume — blank = from the strings', 'volume'], ['fl', 'Fluid', null], ['al', 'Thermal expansion α', 'alpha'],
             ['c', 'Compressibility c', 'compressibility'], ['gas', 'Gas cap volume', 'volume'], ['bal', 'Ballooning', null], ['open', 'Open to the surface', null]];
-        var head = '<tr><th>Annulus</th>' + NAMES.map(function (nm) { return '<th>' + nm + '</th>'; }).join('') + '</tr>';
+        var head = '<tr><th>Annulus</th>' + NAMES.map(function (nm) { return '<th' + (_inc(R, nm) ? '' : ' class="ig-no"') + '>' + nm + '</th>'; }).join('') + '</tr>';
         var body = rows.map(function (f) {
             var lab = _esc(f[1]) + (f[2] ? ' <span class="wp-u">(' + _esc(_lab(f[2], f[2] === 'volume' ? 'bbl' : '1/psi')) + ')</span>' : '');
             return '<tr><td>' + lab + '</td>' + NAMES.map(function (nm, i) {
-                var a = _annRow(R, nm) || {}, on = !!_annRow(R, nm) || (i === 0 && !(R.annuli || []).length), id = 'ig_apb_' + f[0] + '_' + nm, aria = 'Annulus ' + nm + ' ' + f[1];
+                var a = _annRow(R, nm) || {}, on = _inc(R, nm), no = on ? '' : ' class="ig-no"', id = 'ig_apb_' + f[0] + '_' + nm, aria = 'Annulus ' + nm + ', ' + f[1];
                 if (f[0] === 'on') return '<td><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + ' aria-label="' + _esc(aria) + '"></td>';
-                if (f[0] === 'open') return '<td><input type="checkbox" id="' + id + '"' + (a.open ? ' checked' : '') + ' aria-label="' + _esc(aria) + '"></td>';
-                if (f[0] === 'fl') return '<td>' + _sel(id, FLUIDS, a.fluid || 'water', aria) + '</td>';
-                if (f[0] === 'bal') return '<td>' + _sel(id, BAL, a.ballooning || 'thin', aria) + '</td>';
+                if (f[0] === 'open') return '<td' + no + '><input type="checkbox" id="' + id + '"' + (a.open ? ' checked' : '') + ' aria-label="' + _esc(aria) + '"></td>';
+                if (f[0] === 'fl') return '<td' + no + '>' + _sel(id, FLUIDS, a.fluid || 'water', aria) + '</td>';
+                if (f[0] === 'bal') return '<td' + no + '>' + _sel(id, BAL, a.ballooning || 'thin', aria) + '</td>';
                 var key = { V: 'V_bbl', al: 'alpha', c: 'c', gas: 'gasV_bbl' }[f[0]], ph = '';
                 if (f[0] === 'V' && typeof geoF === 'function' && M) { var g = geoF(M, nm, {}); if (g && g.ok) ph = _fmt(_dv(g.V_bbl, 'volume'), 1); }
-                return '<td><input type="text" inputmode="decimal" id="' + id + '" value="' + _esc(_inVal(a[key], f[2])) + '"' + (ph ? ' placeholder="' + _esc(ph) + '"' : '') + ' aria-label="' + _esc(aria) + '"></td>';
+                return '<td' + no + '><input type="text" inputmode="decimal" id="' + id + '" value="' + _esc(_inVal(a[key], f[2])) + '"' + (ph ? ' placeholder="' + _esc(ph) + '"' : '') + ' aria-label="' + _esc(aria) + '"></td>';
             }).join('') + '</tr>';
         }).join('');
-        return '<div class="wp-tw"><table class="dtable" id="ig_apb_ann"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>';
+        // an annulus that is not included keeps its fields (the report reads the table whole), out of sight and out of the order of the Tab key
+        body = body.replace(/(<td class="ig-no"><(?:input|select))/g, '$1 tabindex="-1"');
+        return '<div class="wp-tw"><table class="dtable" id="ig_apb_ann" data-no-stack><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>';
     }
     function _chainTable(R, M) {
         var steps = (M && _isObj(M.integrity) && Array.isArray(M.integrity.steps) ? M.integrity.steps : []).filter(_isObj);
@@ -105,26 +108,26 @@
         var rows = ch.map(function (c, i) {
             var k = c.kind, v = '';
             if (k === 'step') {
-                v = '<select id="ig_apb_sv_' + i + '" aria-label="Chain step ' + (i + 1) + ' operating step"><option value="">—</option>' + steps.map(function (s) { return '<option value="' + _esc(s.id) + '"' + (String(s.id) === String(c.stepId) ? ' selected' : '') + '>' + _esc(String(s.id) + ' (' + s.kind + ')') + '</option>'; }).join('') + '</select>';
+                v = '<select id="ig_apb_sv_' + i + '" aria-label="Step ' + (i + 1) + ', operating step"><option value="">—</option>' + steps.map(function (s) { return '<option value="' + _esc(s.id) + '"' + (String(s.id) === String(c.stepId) ? ' selected' : '') + '>' + _esc(String(s.id) + ' (' + s.kind + ')') + '</option>'; }).join('') + '</select>';
             } else {
                 var cat = k === 'heat' ? 'tempDelta' : 'pressureG', val = k === 'heat' ? c.dT : c.to_psig;
-                v = '<input type="text" inputmode="decimal" id="ig_apb_v_' + i + '" value="' + _esc(_inVal(typeof val === 'number' ? val : null, cat)) + '" aria-label="Chain step ' + (i + 1) + ' value"> <span class="wp-u">' + _esc(_lab(cat, k === 'heat' ? '°F' : 'psig')) + '</span>';
+                v = '<input type="text" inputmode="decimal" id="ig_apb_v_' + i + '" value="' + _esc(_inVal(typeof val === 'number' ? val : null, cat)) + '" aria-label="Step ' + (i + 1) + ', value"> <span class="wp-u">' + _esc(_lab(cat, k === 'heat' ? '°F' : 'psig')) + '</span>';
             }
-            return '<tr><td class="num">' + (i + 1) + '</td><td>' + _sel('ig_apb_k_' + i, KINDS, k, 'Chain step ' + (i + 1) + ' kind') + '</td><td>' + v + '</td>' +
+            return '<tr><td class="num">' + (i + 1) + '</td><td>' + _sel('ig_apb_k_' + i, KINDS, k, 'Step ' + (i + 1) + ', kind') + '</td><td>' + v + '</td>' +
                 '<td><button type="button" class="btn btn-secondary" data-act="apb-del" data-i="' + i + '" aria-label="Remove chain step ' + (i + 1) + '">&#10005;</button></td></tr>';
         }).join('');
-        return '<div class="wp-tw"><table class="dtable" id="ig_apb_chain"><thead><tr><th>#</th><th>Step</th><th>Value</th><th></th></tr></thead><tbody>' +
+        return '<div class="wp-tw"><table class="dtable" id="ig_apb_chain" data-no-stack><thead><tr><th>#</th><th>Step</th><th>Value</th><th></th></tr></thead><tbody>' +
             (rows || '<tr><td colspan="4">No step yet — add a heating step.</td></tr>') + '</tbody></table></div>' +
             '<div class="btn-row"><button type="button" class="btn btn-secondary" data-act="apb-add"' + (ch.length >= MAXCH ? ' disabled' : '') + '>+ Add step</button></div>';
     }
     function tabHtml(n) {
         if (n !== 5) return null;
         var M = _model(), R = _apbRec();
-        return '<div class="card" id="ig_apb_setup"><div class="card-title">Annulus pressure — set-up</div><div class="fg">' +
-            '<div class="fg-item"><label for="ig_apb_p0">Initial annulus pressure (psig)</label><input type="text" inputmode="decimal" id="ig_apb_p0" value="0" data-wts-unit-cat="pressureG"></div>' +
-            '<div class="fg-item"><label for="ig_apb_t0">Initial mean annulus temperature (°F) — blank = from the steps / geotherm</label><input type="text" inputmode="decimal" id="ig_apb_t0" value="" data-wts-unit-cat="temperature"></div>' +
-            '<div class="fg-item"><label for="ig_apb_gasz">Gas cap z-factor</label><select id="ig_apb_gasz"><option value="real" selected>Real gas (gas PVT engine)</option><option value="ideal">Ideal gas (z = 1)</option></select></div>' +
-            '<div class="fg-item"><label for="ig_apb_gassg">Gas cap gravity — blank = the well gas</label><input type="text" inputmode="decimal" id="ig_apb_gassg" value=""></div>' +
+        return '<div class="card" id="ig_apb_setup"><div class="card-title">Annulus pressure — set-up</div><div class="fg wts-line">' +
+            '<div class="fg-item"><label for="ig_apb_p0" data-short="Initial pressure">Initial annulus pressure (psig)</label><input type="text" inputmode="decimal" id="ig_apb_p0" value="0" data-wts-unit-cat="pressureG"><span class="wts-u0 rp-skip" id="ig_apb_p0_u">' + _esc(_lab('pressureG', 'psig')) + '</span></div>' +
+            '<div class="fg-item"><label for="ig_apb_t0" data-short="Initial mean T">Initial mean annulus temperature (°F) — blank = from the steps / geotherm</label><input type="text" inputmode="decimal" id="ig_apb_t0" value="" placeholder="from steps" title="Blank: from the steps or the geotherm" data-wts-unit-cat="temperature"><span class="wts-u0 rp-skip" id="ig_apb_t0_u">' + _esc(_lab('temperature', '°F')) + '</span></div>' +
+            '<div class="fg-item ig-long"><label for="ig_apb_gasz">Gas cap z-factor</label><select id="ig_apb_gasz"><option value="real" selected>Real gas (gas PVT engine)</option><option value="ideal">Ideal gas (z = 1)</option></select></div>' +
+            '<div class="fg-item"><label for="ig_apb_gassg" data-short="Gas cap gravity">Gas cap gravity — blank = the well gas</label><input type="text" inputmode="decimal" id="ig_apb_gassg" value="" placeholder="well gas" title="Blank: the gravity of the well gas"></div>' +
             '</div></div>' +
             '<div class="card" id="ig_apb_card" data-no-persist><div class="card-title">Annuli and steps</div>' + _annTable(R, M) + _chainTable(R, M) + '</div>' +
             '<div id="ig_apb_res">' + _resHtml(null) + '</div>';
@@ -209,7 +212,7 @@
         }
         // the report keeps a titled note only up to 600 characters: pack the lines whole into boxes of ≤ 580 (5.2 integration)
         var nb = [], nc = ''; notes().forEach(function (x) { if (nc && (nc + ' ' + x).length > 580) { nb.push(nc); nc = x; } else nc = nc ? nc + ' ' + x : x; }); if (nc) nb.push(nc);
-        nb.forEach(function (x) { h += '<div><b>Notes</b> ' + _esc(x) + '</div>'; });
+        h += '<section class="wts-fold" data-ig-fold="apb"><button type="button" class="wts-fold-b"><span class="wts-fold-t">Method and limits</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">'; nb.forEach(function (x) { h += '<div style="margin-top:4px"><b>Notes</b> ' + _esc(x) + '</div>'; }); h += '</div></section>';
         h += '<div class="wp-v warn" style="color:var(--yellow)">⚠ ' + _esc(prov) + ' — ' + _esc(scr) + '.</div></div>';
         return h;
     }
@@ -234,10 +237,13 @@
         var card = _byId('ig_apb_card'); if (!card) return;
         var U = _U();
         if (U && typeof U.tagInput === 'function') { U.tagInput('ig_apb_p0', 'pressureG'); U.tagInput('ig_apb_t0', 'temperature'); }
+        [['ig_apb_p0_u', 'pressureG', 'psig'], ['ig_apb_t0_u', 'temperature', '°F']].forEach(function (x) { var e = _byId(x[0]); if (e) e.textContent = _lab(x[1], x[2]); });      // these two take any text, so the kit puts no unit button beside them
         var M = _model(), R = _apbRec(), ae = (typeof document !== 'undefined') ? document.activeElement : null;
         if (force || !(ae && ae.id && ae.id.indexOf('ig_apb_') === 0 && card.contains && card.contains(ae))) card.innerHTML = '<div class="card-title">Annuli and steps</div>' + _annTable(R, M) + _chainTable(R, M);
         var box = _byId('ig_apb_res'); if (box) box.innerHTML = _resHtml(run());
+        _dress();
     }
+    function _dress() { var P = G.WTS_integrity_page; if (P && typeof P.dress === 'function') P.dress(); }
     function _rebuild() {
         // the stored rows from the controls (the one row edited is read; the others keep their stored canonical values)
         return _apbRec();
@@ -284,12 +290,17 @@
             if (hs && box && hs.contains && hs.contains(box) && typeof G.calcIntegrity === 'function') { G.calcIntegrity(); return true; }
             if (box) box.innerHTML = _resHtml(run()); return true;
         }
+        // a text that is no number is said and the stored value comes back: it never counts as an empty field
+        if (el.tagName === 'INPUT' && el.type === 'text' && String(el.value).trim() !== '' && _parse(el.value) === null) {
+            var said = 'A number is needed here: “' + String(el.value).trim().slice(0, 24) + '” was not taken', id0 = el.id, UN = _U(); _render(true);
+            var e2 = _byId(id0); if (e2 && UN && typeof UN.entryNote === 'function') UN.entryNote(e2, said); else if (G.WTS_ui && G.WTS_ui.done) G.WTS_ui.done(said); return true;
+        }
         var R = _applyEdit(_rebuild(), el);
         if (!R) return true;
         var w = _write(R);
         var structural = /^ig_apb_(on_|k_)/.test(el.id);
         if (structural) _render(true);
-        else { var b = _byId('ig_apb_res'); if (b) b.innerHTML = (w && w.ok === false ? '<div class="wp-v fail" style="color:var(--red)">✗ ' + _esc((w.errors || []).join(' ') || w.code) + '</div>' : '') + _resHtml(run()); }
+        else { var b = _byId('ig_apb_res'); if (b) b.innerHTML = (w && w.ok === false ? '<div class="wp-v fail" style="color:var(--red)">✗ ' + _esc((w.errors || []).join(' ') || w.code) + '</div>' : '') + _resHtml(run()); _dress(); }
         return true;
     }
     function act(a, btn) {
@@ -297,7 +308,8 @@
         var R = _apbRec(); if (!Array.isArray(R.chain)) R.chain = []; if (!Array.isArray(R.annuli)) R.annuli = [];
         if (!R.annuli.length) R.annuli = [{ name: 'A', V_bbl: null, fluid: 'water', alpha: null, c: null, gasV_bbl: 0, ballooning: 'thin', open: false }];
         if (a === 'apb-add') { if (R.chain.length >= MAXCH) return true; R.chain.push({ kind: 'heat', dT: null, to_psig: null, stepId: null }); }
-        else { var i = btn && btn.getAttribute ? parseInt(btn.getAttribute('data-i'), 10) : NaN; if (!(i >= 0 && i < R.chain.length)) return true; R.chain.splice(i, 1); }
+        else { var i = btn && btn.getAttribute ? parseInt(btn.getAttribute('data-i'), 10) : NaN; if (!(i >= 0 && i < R.chain.length)) return true;
+            var gone = R.chain.splice(i, 1)[0], P = G.WTS_integrity_page; if (P && P.removed) P.removed('Step ' + (i + 1) + ' removed', 'steps removed', function () { var Q = _apbRec(); if (!Array.isArray(Q.chain)) Q.chain = []; Q.chain.splice(Math.min(i, Q.chain.length), 0, gone); _write(Q); _render(true); }); }
         _write(R); _render(true);
         return true;
     }
@@ -321,7 +333,7 @@
     function reset() { last = null; _render(true); }
     function worst() { var r = last || run(); return r ? r.worst || null : null; }
 
-    X.apb = { tab: 5, ownNotes: true, tabHtml: tabHtml, render: render, act: act, change: change, notes: notes, csv: csv, reset: reset, worst: worst, last: function () { return last; } };
+    X.apb = { columns: function () { return [['V', 'Volume'], ['fl', 'Fluid'], ['al', 'Thermal expansion α'], ['c', 'Compressibility c'], ['gas', 'Gas cap volume'], ['bal', 'Ballooning'], ['open', 'Open to the surface']]; }, tab: 5, ownNotes: true, tabHtml: tabHtml, render: render, act: act, change: change, notes: notes, csv: csv, reset: reset, worst: worst, last: function () { return last; } };
     if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf(STUB); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
 })();
 // === SELF-TEST ===

@@ -30,7 +30,7 @@ function built(app, assert) {
   assert.ok(E && !E.NOT_BUILT, 'the page is built (not the Wave-0 stub)');
   assert.ok(!(app.win.__V5_STUBS || []).includes('integrity page'), 'not listed as a stub');
 }
-const titles = (app) => app.findAll('#ig_res .rbox-title').map((e) => e.textContent);
+const titles = (app) => app.findAll('#ig_res .rbox-title').map((e) => e.textContent.replace(/Every depth$/, ''));      // 6.6: the two load-case titles carry the switch "Every depth" (not in the report)
 
 module.exports = [
   {
@@ -180,7 +180,7 @@ module.exports = [
       // empty model → the notice, no throw
       app.storage.removeItem('wts_wellperf_model'); open(app);
       assert.ok(app.el('ig_empty'), 'empty-model notice'); assert.strictEqual(W.WTS_state.integrity.ok, false);
-      assert.ok(/Describe the well on Well Performance/.test(app.el('ig_res').textContent));
+      assert.ok(/Describe the well in Nodal Analysis, Well/.test(app.el('ig_res').textContent));
       // Use the Casing & Tubing selection with no strings: the casing page's indices and lengths make two strings
       app.storage.setItem('wts_page_casing', JSON.stringify({ v: 1, f: { ct_cas: '5', ct_tub: '2', ct_cl: '9000', ct_tl: '8800' } }));
       app.storage.setItem('wts_page_wellperf', JSON.stringify({ f: F.FIXTURE_SCALARS }));

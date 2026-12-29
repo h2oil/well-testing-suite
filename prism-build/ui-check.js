@@ -144,6 +144,7 @@ async function compare() {
         await both(S, async (s) => { await s.page.evaluate((f) => { window.WTS_project.loadFromObject(f); }, file[1]); await advance(s, 1500); });
         for (const r of routes) {
           await both(S, async (s) => { await P.navTo(s, r); await advance(s, CASES[r] && CASES[r].wait || 250); });
+          const O = (CASES[r] || {}).oldTabs; if (O) { const id = await S[1].page.evaluate((k) => { const l = window.WTS_panes.list().find((x) => x.key === k); return l ? l.id : ''; }, r); await S[0].page.evaluate((i) => { const b = document.getElementById(i); if (b) b.click(); }, typeof O === 'string' ? O + id : O[id] || '-'); await both(S, (s) => advance(s, 250)); }
           const [A, B] = await readBoth(S, r, advance); check(r, sys, 'file opened', A, B);
         }
       }
@@ -176,7 +177,8 @@ async function variants(S, route, sys, check, advance, fault) {
   const O = await TABS.walk(S.map((x) => x.page), route, on, async (name) => { if (!((CASES[route] || {}).skip || []).includes('calc') && name !== 'folds open') { await both(S, (x) => x.page.evaluate(doStep, { step: 'calc' })); await on(150); } await look('tab ' + name); });
   FORMS.own[route] = Math.max(FORMS.own[route] || 0, O.n); FORMS.folds += O.folds; O.bad.forEach((t) => fault({ route, sys, step: 'tabs', at: t, old: null, new: null }));
   const tabs = await p.evaluate(() => (window.WTS_panes && window.WTS_panes.list ? window.WTS_panes.list().map((l) => ({ key: l.key, ids: l.ids, now: l.id })) : []));
-  for (const l of tabs) for (const id of l.ids) {      // on both pages: since 6.5 the old one may have the same tabs
+  for (const l of tabs) for (const id of l.ids) {      // on both pages: since 6.5 the old one may have the same tabs; oldTabs of a case names those of an older form
+    const old = (CASES[route] || {}).oldTabs; if (old) await S[0].page.evaluate((i) => { const b = document.getElementById(i); if (b) b.click(); }, typeof old === 'string' ? old + id : old[id] || '-');
     await Promise.all(S.map((x) => x.page.evaluate(([k, i]) => { const P = window.WTS_panes, h = P && P.list ? P.list().find((q) => q.key === k && q.ids.indexOf(i) >= 0) : null; if (h) P.open(k, i); }, [l.key, id]))); await look('tab ' + l.key + ' ' + id);
   }
   // the menu hidden: the window is made narrower by the menu, so the page column has the width of the old page and the charts can be compared

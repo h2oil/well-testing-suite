@@ -40,7 +40,7 @@ function set(app, vals) {
   for (const k of Object.keys(vals)) {
     if (!app.el(k)) throw new Error('no input #' + k);
     if (app.el(k).tagName === 'SELECT') app.select(k, String(vals[k]));
-    else app.input(k, String(vals[k]));
+    else { app.input(k, String(vals[k])); app.flush(5); }      // 6.6: a field of the strip leaves the Field-units reading a moment after the entry
   }
 }
 function open(app) {
@@ -251,8 +251,9 @@ module.exports = [
       assert.includes(t, '⚠ Kill fluid is heavier than the annulus fluid');
       assert.includes(t, '⚠ If the formation takes fluid, the tubing will go on vacuum');
       assert.includes(t, '✓ Clear brines that reach 10.80 ppg: Na formate, CaCl2, NaBr, K formate.');
-      assert.strictEqual(app.findAll('#wk_res table.dtable').length, 3, 'section, schedule and brine tables');
-      assert.strictEqual(app.findAll('#wk_res table.dtable')[2].querySelectorAll('tbody tr').length, 12, 'brine rows');
+      const tables = app.findAll('#wk_res table.dtable').filter((x) => !x.closest('.rp-skip'));      // 6.6: beside them the short brine table one looks at
+      assert.strictEqual(tables.length, 3, 'section, schedule and brine tables');
+      assert.strictEqual(tables[2].querySelectorAll('tbody tr').length, 12, 'brine rows');
       // Gradient card defaults
       assert.rel(SG(app).pBot, 4900.49, 1e-5, 'gradient default');
       assert.rel(rv(app, 'wk_gres', 'Bottomhole pressure'), 4900.5, 1e-9);
