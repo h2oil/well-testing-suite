@@ -54,7 +54,7 @@ module.exports = [
         .forEach((f) => assert.strictEqual(typeof W[f], 'function', f));
       const cases = [
         [W.WTS_h2s_roe(10, 10000), { mf: 0.01, x100_ft: 1798.3, x500_ft: 821.8, x100_m: 548.1, x500_m: 250.5, h2s_lbd: 8981.0, h2s_kgd: 4073.7 }],
-        [W.WTS_h2s_roe(0.5, 100), { x100_ft: 15.46, x500_ft: 7.06, h2s_lbd: 4.490 }],
+        [W.WTS_h2s_roe(0.5, 100), { x100_ft: 15.46, h2s_lbd: 4.490 }],      // 6.6: 100 ppm cannot give 500 ppm in the air: no such radius (was 7.06 ft)
         [W.WTS_h2s_roe(25, 50000), { x100_ft: 8735.9, x500_ft: 3992.0, x100_m: 2662.7, x500_m: 1216.8, h2s_lbd: 112262 }],
         [W.WTS_h2s_so2(5, 10000, 98), { so2_lbhr: 344.68, so2_kghr: 156.34, so2_td: 3.752, h2s_lbhr: 3.742, h2s_kghr: 1.697 }],
         [W.WTS_h2s_so2(10, 1000, 99), { so2_lbhr: 69.64, so2_kghr: 31.59, so2_td: 0.7581, h2s_lbhr: 0.3742 }],
@@ -103,7 +103,7 @@ module.exports = [
       assert.ok(roeTxt.indexOf('exceeds 3,000 ft') === -1, 'no >3000 ft verdict for H1');
       // H2
       set(app, { hs_q: 0.5, hs_ppm: 100 }); calc(app);
-      assert.rel(S(app).x100_ft, 15.46, 1e-3); assert.rel(S(app).x500_ft, 7.06, 1e-3);
+      assert.rel(S(app).x100_ft, 15.46, 1e-3); assert.strictEqual(S(app).x500_ft, 0);
       assert.includes(txt(app, 'hs_roe_res'), '✓ 100 ppm radius of exposure is under 50 ft.');
       // H3
       set(app, { hs_q: 25, hs_ppm: 50000 }); calc(app);

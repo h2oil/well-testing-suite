@@ -90,7 +90,7 @@ module.exports = [
   {
     name: 'MP5 pilots: a location brings its values and Undo the own ones, also after two locations; PASS and FAIL stand first, open, with the recommended set point', wp: WP,
     run(app, assert) {
-      app.flush(5); go(app, 'esdhi'); assert.ok(/FAIL/.test(ans(app)[0]) && /24 psig/.test(ans(app)[1]) && /0\.66 s/.test(ans(app)[2]), ans(app).join(' | '));
+      app.flush(5); go(app, 'esdhi'); assert.ok(/FAIL/.test(ans(app)[0]) && /none passes/.test(ans(app)[1]) && /0\.51 s/.test(ans(app)[2]), ans(app).join(' | '));
       const verdict = () => app.$('wts_esdhi_results').firstElementChild; assert.ok(/^✗ FAIL/.test(text(verdict())) && !verdict().closest('.wts-pane-off,.wts-fold')); enter(app, 'wts_esdhi_q', 4); assert.ok(/^✓ PASS/.test(text(verdict())) && !verdict().closest('.wts-pane-off,.wts-fold'), 'a pass is not folded either');
       enter(app, 'wts_esdhi_volume', 600); pick(app, 'wts_esdhi_loc', 'separator_inlet'); assert.strictEqual(+val(app, 'wts_esdhi_volume'), 77); pick(app, 'wts_esdhi_loc', 'choke_us'); assert.strictEqual(+val(app, 'wts_esdhi_volume'), 0.23); undo(app);
       assert.deepStrictEqual([+val(app, 'wts_esdhi_volume'), app.$('wts_esdhi_loc').value, +val(app, 'wts_esdhi_hp'), +val(app, 'wts_esdhi_temp')], [600, 'heater_shell', 112, 23]);
@@ -160,7 +160,7 @@ module.exports = [
         go(app, 'liquidline'); ['4', '6', '8', '2'].forEach((v) => { pick(app, 'wts_ll_vent_nps', v); const b = /at most([\d.]+)\/64/.exec(ans(app)[4])[1]; enter(app, 'wts_ll_ro_size', b); assert.ok(/Protected/.test(ans(app)[0]), sys + ' vent ' + v + ': bore ' + b); assert.ok(app.$('wts_ll_results').textContent.indexOf('installed ' + (+b) + '/64') > 0, 'the bore as typed'); enter(app, 'wts_ll_ro_size', +(+b + 0.1).toFixed(1)); assert.ok(/NOT PROTECTED/.test(ans(app)[0]), 'one tenth more does not'); });
       });
       assert.ok(hp >= 5 && rv >= 4 && ll === 24, [hp, rv, ll].join());
-      go(app, 'esdhi'); W.WTS_units.setSystem('imperial'); go(app, 'esdhi'); pick(app, 'wts_esdhi_loc', 'choke_us'); pick(app, 'wts_esdhi_loc', 'heater_shell'); enter(app, 'wts_esdhi_q', 5.4); assert.ok(/≤ 111 psig/.test(why('wts_esdhi_results')) && /111 psig/.test(ans(app)[1]), 'the case of the lead: 112 fails, 111 passes');
+      go(app, 'esdhi'); W.WTS_units.setSystem('imperial'); go(app, 'esdhi'); pick(app, 'wts_esdhi_loc', 'choke_us'); pick(app, 'wts_esdhi_loc', 'heater_shell'); enter(app, 'wts_esdhi_q', 4.2); assert.ok(/≤ 111 psig/.test(why('wts_esdhi_results')) && /111 psig/.test(ans(app)[1]), 'the case of the lead: 112 fails, 111 passes');
     },
   },
   {

@@ -6844,6 +6844,7 @@ G.WTS_simRig = {
     //   mf = H2S mole fraction, Q = maximum volume available for escape, scf/d
     //   (14.65 psia, 60 °F; for a producing well the current adjusted open flow).
     // H2S mass release = Q · mf / 379.48 · 34.081 lb/d.
+    // 6.6: air only thins the gas, so a gas with less than 100 (500) ppm gives no circle of 100 (500) ppm: the radius is 0 (none100, none500).
     function roe(qMMscfd, ppm) {
         var q = Number(qMMscfd), c = Number(ppm), errors = [], bad = [];
         if (!(_fin(q) && q > 0 && q <= 10000)) { errors.push('Maximum escape rate must be above 0 and no more than 10,000 MMSCFD.'); bad.push('q'); }
@@ -6851,11 +6852,12 @@ G.WTS_simRig = {
         if (errors.length) return { ok: false, errors: errors, bad: bad };
         var bc = _basis();
         var mf = c / 1e6, Q = q * 1e6 * bc.toRule;       // scf/d at the rule's 14.65 psia / 60 °F
-        var x100 = Math.pow(ROE_K100 * mf * Q, ROE_EXP);
-        var x500 = Math.pow(ROE_K500 * mf * Q, ROE_EXP);
+        var no100 = c < 100, no500 = c < 500;
+        var x100 = no100 ? 0 : Math.pow(ROE_K100 * mf * Q, ROE_EXP);
+        var x500 = no500 ? 0 : Math.pow(ROE_K500 * mf * Q, ROE_EXP);
         var lbd = q * 1e6 * mf / bc.vm * MW_H2S;
         return {
-            ok: true, mf: mf, Q: Q, basis: bc,
+            ok: true, mf: mf, Q: Q, basis: bc, ppm: c, none100: no100, none500: no500,
             x100_ft: x100, x500_ft: x500, x100_m: x100 * FT_TO_M, x500_m: x500 * FT_TO_M,
             h2s_lbd: lbd, h2s_kgd: lbd * LB_TO_KG
         };
@@ -6987,16 +6989,20 @@ G.WTS_simRig = {
         if (!res) return;
         if (!r.ok) { _errors('hs_roe_res', 'roe', r.bad); return; }
         var v = '';
-        if (r.x100_ft < 50) v += _ok(_isMetric() ? '100 ppm radius of exposure is under 15.2 m (50 ft).' : '100 ppm radius of exposure is under 50 ft.');
+        var thin = function (n) { return _ok('The gas holds ' + _fa(r.ppm) + ' ppm H2S: it cannot give ' + n + ' ppm in the air.' + (n === 100 && r.ppm > 5 ? ' Limits for people at work are lower: keep the detectors on.' : '')); };
+        var none = function (n) { return 'none: less than ' + n + ' ppm in the gas'; };
+        if (r.none100) v += thin(100);
+        else if (r.x100_ft < 50) v += _ok(_isMetric() ? '100 ppm radius of exposure is under 15.2 m (50 ft).' : '100 ppm radius of exposure is under 50 ft.');
         else v += _warn('100 ppm radius of exposure is ' + _pair(r.x100_ft, 'ft', r.x100_m, 'm') + ' — check for public areas inside it; a contingency plan may be required.');
         if (r.x100_ft > 3000) v += _warn(_isMetric() ? '100 ppm radius of exposure exceeds 914 m (3,000 ft).' : '100 ppm radius of exposure exceeds 3,000 ft.');
+        if (r.none500 && !r.none100) v += thin(500);
         if (r.x500_ft >= 50) v += _warn('500 ppm radius of exposure is ' + _pair(r.x500_ft, 'ft', r.x500_m, 'm') + ' — check for public roads inside it.');
         res.innerHTML =
             '<div class="rbox"><div class="rbox-title">Radius of Exposure</div>' +
             _row('H2S mole fraction', _fmt(r.mf, 6)) +
             _row('Escape rate', _pair(r.Q, 'scf/d', r.Q * ((G.WTS_units && G.WTS_units.gasBasis) ? G.WTS_units.gasBasis.sm3PerScf({ Tb_F: 60, Pb_psia: 14.65 }) : SCF_TO_M3), 'Sm³/d')) +   // 4.7 (units-07): standard m³, follows the metric gas basis
-            _row('100 ppm radius of exposure', _pair(r.x100_ft, 'ft', r.x100_m, 'm')) +
-            _row('500 ppm radius of exposure', _pair(r.x500_ft, 'ft', r.x500_m, 'm')) +
+            _row('100 ppm radius of exposure', r.none100 ? none(100) : _pair(r.x100_ft, 'ft', r.x100_m, 'm')) +
+            _row('500 ppm radius of exposure', r.none500 ? none(500) : _pair(r.x500_ft, 'ft', r.x500_m, 'm')) +
             _row('H2S release', _pair(r.h2s_lbd, 'lb/d', r.h2s_kgd, 'kg/d')) +
             v +
             _note('Screening formula from Texas Statewide Rule 36 (also used in US federal onshore H2S rules). ' +
@@ -12587,7 +12593,7 @@ G.WTS_helpContent.factories.push({ group: 'overview', routes: ['home', 'help', '
 var R = 'v3.3.2', N = 'none', DASH = [{ sel: '#dash_search', n: 1 }, { sel: '#dash_quick', n: 2 }, { sel: '.dash-sec[data-group] .dash-card', n: 3 }];
 function v(alt, cap, co) { return [{ id: 'view', view: 'both', alt: alt, caption: cap, callouts: co }]; }
 return { guides: {
-home: { route: 'home', reviewed: 'v6.3', reviewedSrc: '2fd0604e', units: N, keywords: ['dashboard', 'start page', 'favourites', 'recent', 'job', 'search'],
+home: { route: 'home', reviewed: 'v6.3', reviewedSrc: '0dc5b4a0', units: N, keywords: ['dashboard', 'start page', 'favourites', 'recent', 'job', 'search'],
 notDocumented: [{ id: 'dash_search', why: 'the search box of step 2 (it has a placeholder, not a label)' }],
 purpose: 'The start page: the job at a glance, and every module in one list.',
 what: ['The first line is the job of the active well: its flow periods, the pages with results and the last report.', 'Below stands one box for each group of the menu, with one row for each module. The tooltip of a row says what the module does.'],
@@ -13300,7 +13306,7 @@ function mix(a, b) { return Object.assign({}, a, b); }
 function page(set, state, x) { return Object.assign({ kind: 'page', set: set, tol: 0.002, expectState: state }, x); }
 var CJ = { cj_sithp: 3500, cj_fwhp: 3000, cj_fwht: 110, cj_qg: 10, cj_qw: 2, cj_pck: 1000, cj_psep: 1000, cj_tamb: 60, cj_sg: 0.65, cj_h2s: 0, cj_co2: 0, cj_n2: 0, cj_qo: 0, cj_sgw: 1.05, cj_wbasis: 'free', cj_jt: 'ise', cj_htr: 'yes', cj_thtr: 90, cj_tsep: '', cj_psvsep: 1440, cj_whclass: '5000', cj_haz: 'yes', cj_supgas: 'air',
 cj_margin: 10, cj_fjt: 1.1, cj_thsrc: 'tm', cj_method: 'auto', cj_cond: 'buk', cj_pmpct: 10, cj_pmabs: 100, cj_ratebasis: 'credible', cj_days: 5, cj_psup: 100, cj_nlines: 1, cj_pt_1: 'wh', cj_chem_1: 'meoh', cj_basis_1: 'wt_water', cj_dose_1: '', cj_lean_1: 100, cj_sgc_1: 0.796, cj_pump_1: 'air_liquid', cj_q0_1: 30, cj_ratio_1: 100, cj_vcyc_1: 1, cj_tank_1: 275 };
-return { guides: { cheminj: { route: 'cheminj', reviewed: 'v6.6', reviewedSrc: '8d2a6f42', units: 'dual',
+return { guides: { cheminj: { route: 'cheminj', reviewed: 'v6.6', reviewedSrc: '6623e8c2', units: 'dual',
 keywords: ['methanol', 'MEG', 'pump', 'dosing', 'scavenger', 'triazine', 'corrosion inhibitor', 'demulsifier', 'downhole injection', 'capillary', 'drawdown', 'calibration', 'SPM', 'ppm'],
 purpose: 'Plans the injection of hydrate inhibitor, H2S scavenger and treating chemicals: rate, pump setting, pressure and stock for each line.',
 notDocumented: [{ pattern: '^cj_[a-z0-9]+_[2-6]$', why: 'lines 2 to 6 have the fields of line 1' }, { pattern: '^(wts_t_|cj_tile_)', why: 'the tabs and the tiles' }, { id: 'cj_chart_line', why: 'the chart follows the tile' }],
@@ -13316,7 +13322,7 @@ inputs: ['Gas gravity~cj_sg~~0.65~Air = 1. A heavier gas freezes at a higher tem
 'Oil / cond. rate~cj_qo~Q~0~Oil takes some methanol and warms the choke outlet. The page counts the first and warns about the second.', 'Oil / cond. gravity~cj_api~~50~Stock-tank gravity, 10 to 90 °API.', 'Water SG~cj_sgw~~1.05~Fresh water is 1. Salt lowers the hydrate temperature, but the page does not count on it.',
 'Water rate is~cj_wbasis~~Free (formation) water at the wellhead~Choose the separator when the rate was measured there: the condensed water is in it already.', 'H2S in oil~cj_h2so~~0~In ppm by mass. Only for a scavenger line on oil.', 'H2S in water~cj_h2sw~~0~In ppm by mass. Only for a scavenger line on water.',
 'Choke T from~cj_jt~~Real-gas isenthalpic × J-T factor~Leave it. The rule of thumb is a quick check and can be far off. Choose User value when you measured behind the choke.', 'Choke outlet T~cj_tck~t~~Shows only with User value. Measured at the pipe wall it reads too warm.', 'Heater~cj_htr~~Yes~Yes: the separator is warm. The choke itself is not.',
-'Heater outlet T~cj_thtr~t~90~What the heater really gives at this rate.', 'Separator T~cj_tsep~t~~Leave it empty: the heater outlet, or the choke outlet without a heater.', 'Separator PSV set~cj_psvsep~p~1440~From the name plate. It is the highest pressure a line behind the choke can see.', 'Flowhead class~cj_whclass~~5,000~Pressure class of the flowhead. The page warns when the shut-in pressure is above it.',
+'Heater outlet T~cj_thtr~t~90~What the heater really gives at this rate.', 'Separator T~cj_tsep~t~~Leave it empty: the heater outlet, or the choke outlet without a heater.', 'Separator PSV set~cj_psvsep~p~1440~From the name plate. It is the highest pressure a line behind the choke can see.', 'Flowhead class~cj_whclass~~5,000~Pressure class of the flowhead. The page warns when the shut-in pressure is above it. It also limits the relief valve of a pump at the flowhead.',
 'Pumps in hazardous area~cj_haz~~Yes~Yes puts pumps driven by air first and asks for a certified motor on electric ones.', 'Pump drive gas~cj_supgas~~Instrument air~Well gas with H2S must not drive a pump: it leaves at the exhaust.', 'Flare line after BPV~cj_pbpv~p~~Only for a line that injects there. Empty counts as zero.',
 'Hydrate margin~cj_margin~~{{10|tempDelta}}~Safety on the hydrate temperature. {{5|tempDelta}} saves 13 % methanol, but the correlation itself is only good to that.', 'J-T factor~cj_fjt~~1.1~The gas model reads the cooling up to 9 % too small. The factor covers it.', 'Hydrate T from~cj_thsrc~~Gas-gravity correlation (Towler–Mokhatab)~Choose the user value when a laboratory gave one.',
 'Hydrate T, user~cj_thuser~t~~Measured for this gas.', 'at pressure~cj_thuserp~p~~Pressure of that measurement. The page moves it to the other pressures.', 'Depression method~cj_method~~Larger of Hammerschmidt and Nielsen–Bucklin~The other two are only for comparison. Hammerschmidt alone reads too low at high strength.',
@@ -13356,18 +13362,18 @@ inputs: ['Injection point~cj_pt_1~~Flowhead / upstream of choke (upstream data h
 'Rated capacity~cj_qrated_1~~{{5|chemRateHr}}~At the rated pressure, not at free outlet.', 'Max. discharge P~cj_pmax_1~p~3000~From the name plate.', 'Free flow, full air~cj_q0_1~~{{30|chemRateHr}}~Rate with open outlet at full air, from the curve of the pump.', 'Pressure ratio~cj_ratio_1~~100~Outlet over air pressure. Half the ratio needs twice the air.', 'Per cycle~cj_vcyc_1~~{{1|volPerStroke}}~Volume of one cycle. For the count in the field only.',
 'Tank, usable~cj_tank_1~~{{275|volumeSmall}}~One tote. The page keeps 10 % in it.', 'Advanced settings~cj_adv_1~~~Shows the rest of the fields for this pump and chemical.', 'Active content~cj_act_1~~~From the data sheet, in %. Only for the ppm of active material.', 'Water in product~cj_wat_1~~60~Water a product brings along. It can freeze too, and it is added to the water to treat.',
 'Peak factor~cj_peak_1~~2~The pump must be able to give this many times the design rate, for start-up.', 'Volumetric eff.~cj_ve_1~~0.9~How much of the stroke really leaves. Under 0.80 look for worn valves or gas in the pump.', 'Maximum SPM~cj_spmmax_1~~~Highest strokes per minute. Empty takes the usual one of the type.', 'Actuator diameter~cj_actd_1~~{{4|lengthSmall}}~Air piston. A larger one gives more pressure at the same air.',
-'Rod load~cj_rod_1~~2500~Strength of the frame. With the plunger it gives the highest pressure.', 'Quill allowance~cj_dpq_1~P~50~Drop through check valves and nozzle. More for a spray nozzle.', 'Lowest MAWP~cj_mawp_1~p~~Weakest part between pump and tie-in: hose, fitting or valve. Empty takes the rating of the pump.', 'Dissolved O2~cj_o2_1~~0.5 ppm~Only for an oxygen scavenger.',
+'Rod load~cj_rod_1~~2500~Strength of the frame. With the plunger it gives the highest pressure.', 'Quill allowance~cj_dpq_1~P~50~Drop through check valves and nozzle. More for a spray nozzle.', 'Lowest MAWP~cj_mawp_1~p~~Weakest part between pump and tie-in: hose, fitting or valve. Empty takes the rating of the pump, at the flowhead its class when that is lower.', 'Dissolved O2~cj_o2_1~~0.5 ppm~Only for an oxygen scavenger.',
 'Column, TVD~cj_dhcol_1~l~~Downhole line: vertical height from wellhead to injection point. Its weight helps the pump.', 'Line length~cj_dhlen_1~l~~Measured length of the line. It makes the friction.', 'Smallest bore~cj_dhid_1~L~~The friction goes with more than the fourth power of it.', 'Valve opens at~cj_dhcv_1~P~~Opening pressure of the injection valve. 0 when there is none.',
 'Tubing P, flowing~cj_dhpf_1~p~~In the tubing at the injection depth, from a gradient or [[wellperf]].', 'Tubing P, lowest~cj_dhpm_1~p~~The lowest it will ever be. The page checks that the column does not run in by itself.', 'Fluid at shut-in~cj_dhsi_1~~Not chosen~What stands in the tubing then. It gives the pressure to inject against.', 'Gradient, shut-in~cj_dhsg_1~~~For liquid or mixture in the tubing.', 'Shut-in P at depth~cj_dhsp_1~p~~When you know it from a gauge.', 'T at depth~cj_dhtc_1~t~~For the weight of the chemical.'],
 outputs: ['Chemical rate~Per day, per hour and per minute. The last one is for the drawdown cylinder.', 'Pump setting~Strokes per minute, stroke or air pressure. An air-driven pump has two: against the shut-in well, and while it flows.', 'Required discharge pressure~Highest line pressure plus the drop at the quill.', 'Minimum discharge-circuit rating~Every hose, valve and gauge up to the tie-in needs at least this.',
-'Relief-valve set band~Set the relief valve of the pump inside it.', 'Blocked-in pressure rise~A full closed line gains this much for each degree of sun.', 'Days per tank~Usable volume over rate.', 'Chemical cautions~Read them before the drum is opened.'],
+'Relief-valve set band~Set the relief valve of the pump inside it. “(flowhead class)”: the tie-in is the weakest part.', 'Blocked-in pressure rise~A full closed line gains this much for each degree of sun.', 'Days per tank~Usable volume over rate.', 'Chemical cautions~Read them before the drum is opened.'],
 verdicts: ['⚠~Planning estimate~Doses are typical ones. Confirm them with the supplier and calibrate every pump.', '✓~Recommended point~Chemical and point fit together.', '✓~Allowed point~It works there. Another point may be better.', '✗~Not applicable at this point~Choose another point or another chemical.', '✓~The choke body and bean are not protected~Allowed, but the choke itself can freeze. The flowhead is better.', '✓~Use when the wellbore crosses~Right when hydrates can form in the tubing. Otherwise the flowhead is simpler.', '⚠~Not recommended at this point~It works poorly there. Take the point the supplier names.', '⚠~Too late~The stream is cold before the chemical gets in. Choose a point further up.', '⚠~Too early~Inject closer to the vessel where it has to work.', '⚠~Downstream of the equipment~Everything before this point stays without protection.', '✓~Second-expansion point~Right for the gas that expands once more at the back-pressure valve.',
 '✗~phase at the~This stream does not flow at the point, so the dose has no meaning. Change the **Dose basis** or the point.', '✓~No hydrate risk downstream~No inhibitor is needed for steady flow.', '⚠~Line not required for steady flow~Keep the pump ready for shut-in and start-up.', '✗~is below the required~Your own dose does not protect. Empty the field or type more.', '⚠~wt % Methanol is high~Chemical alone is at its limit. Heat, or take the drop in two steps.',
 '✗~is beyond the method range~No rate is given. Heat, or take the pressure drop in two steps.', '✗~is not above the required~The product is too weak. Use a stronger one or methanol.', '⚠~Injection downstream of the choke~The choke itself can still freeze. Inject at the flowhead.', '⚠~No spread node downstream~Nothing after this point is checked for hydrates.',
 '⚠~Air-driven pump: set~Set the air, then count the rate with a cylinder. The number given is the pressure where the pump stops.', '✗~cannot deliver the peak~The pump is too small for start-up. Look at the options on **Pump**.', '✗~is too low to inject~The pump stops before the chemical gets in. More air, a higher ratio or another pump.', '✗~the pump runs near stall~Too close to the pressure where it stops. More air or a higher ratio.',
 '⚠~the pump cycles erratically~The pump is much too large for this rate. Take a smaller one.', '✗~SPM maximum: the pump cannot~Take a larger plunger, a longer stroke or two pumps.', '⚠~leaving no start-up headroom~It works at the design rate, but not at the peak.', '✗~below the stable minimum~Too slow to dose evenly. Take a smaller plunger.', '⚠~below the stable~At the lowest rate the pump gets uneven.',
 '✗~of the pump maximum: no headroom~Take a larger pump or head.', '⚠~Below pump turndown~Dilute the chemical as the line says, or take a smaller head.', '⚠~below its turndown~At the lowest rate the pump gets uneven. Take a smaller head or dilute.', '✗~Pump cannot reach~The line names pumps that can.', '⚠~Electric pump in a classified~The motor needs a certificate for the zone. Otherwise use an air-driven pump.', '⚠~coarse transfer pump~Good for filling tanks, not for dosing.',
-'⚠~No feasible pump option~The line says what limits. Lower rate or pressure, or run two pumps.', '✗~Discharge circuit rated~Some part is weaker than the pressure it can see. Change it before you pump.', '✗~SITHP exceeds the flowhead class~Stop and check both values.', '✗~Relief valve band is empty~The weakest part is under the pressure that is needed. Raise its rating.',
+'⚠~No feasible pump option~The line says what limits. Lower rate or pressure, or run two pumps.', '✗~Discharge circuit rated~Some part is weaker than the pressure it can see. Change it before you pump.', '✗~SITHP exceeds the flowhead class~Stop and check both values.', '⚠~The flowhead class~It is less than 10 % above the discharge pressure. Set the relief valve at the class at most, or take a higher class.', '⚠~is above the flowhead class~A relief valve at the class would lift while the pump injects. Take a higher class.', '✗~Relief valve band is empty~The weakest part is under the pressure that is needed. Raise its rating.',
 '⚠~Tank lasts~Plan the tote changes, or a larger tank.', '⚠~drives the pump and vents~The gas leaves at the pump. Keep fire and people away, or use air.', '✗~Do not drive pneumatic pumps~H2S would leave at the pump. Use air or nitrogen.', '⚠~Flare-line pressure not entered~Type it on **Stream and spread** when the flare line is under pressure.', '⚠~Atmospheric tank: fit~Without this valve the tank sucks the chemical out by itself.',
 '✓~No H2S: no scavenger needed~Type the H2S on **Stream and spread** when there is some.', '✓~Inlet is already~The gas meets the target without scavenger.', '⚠~High H2S load~So much H2S belongs in a tower, not in a line.', '⚠~water and is injected upstream~The water of this chemical can freeze at the choke. Add inhibitor or move the point.', '⚠~Never block in an oxidiser~It makes gas and bursts a closed line. Fit a vented relief.',
 '⚠~Enter the dose~Type the dose from the data sheet of the supplier.', '⚠~Batch volume~A single slug: no pump rate is worked out.', '✗~needs a gas rate~Type the gas rate on top.', '⚠~are not included~The simple figure for a downhole line. Fill in height, length, bore, valve and pressures.', '⚠~Downhole figure not worked out~The line names what is missing.',
@@ -13423,7 +13429,7 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-choke', routes: ['choke', 'chokeflow', 'chokeperf', 'chokecnv'], build: function () {
 return { guides: {
 
-choke: { route: 'choke', reviewed: 'v6.6', reviewedSrc: '3b92b604', units: 'dual', keywords: ['two chokes', 'heater choke', 'intermediate pressure', 'equivalent bean', 'chokes in series'],
+choke: { route: 'choke', reviewed: 'v6.6', reviewedSrc: '713042ba', units: 'dual', keywords: ['two chokes', 'heater choke', 'intermediate pressure', 'equivalent bean', 'chokes in series'],
 purpose: 'Two chokes in line: the pressure between them, which one controls the well, and the rate they pass.', boldExempt: ['Enter', 'Undo'],
 topics: [{ id: 'choke', title: 'Dual choke', alias: ['page'],
 quick: ['Choose the **Fluid Type** first: **Gas Only** or **Multiphase** for an oil well.', 'Type **Upstream Pressure**, **Downstream Pressure** and **Flowing Temp**.', 'Type **Choke 1 Size**, the first in the flow, and **Choke 2 Size** in 64ths of an inch.',
@@ -13431,7 +13437,7 @@ quick: ['Choose the **Fluid Type** first: **Gas Only** or **Multiphase** for an 
 inputs: ['Upstream Pressure~c_P1~p~1500~Before the first choke, with the well flowing. Twice this pressure passes about twice the gas.',
 'Downstream Pressure~c_P3~p~500~Behind the second choke, always below the first pressure. In the example nothing changes up to about {{760|pressureG}}.',
 'Flowing Temp~c_T~t~150~Upstream of the first choke, for gas only. {{60|temperature}} typed for {{150|temperature}} reads 16 % too high.',
-'Choke 1 Size~c_s1~n~32~First choke in the flow, in 64ths. Take the number stamped on the [[glossary#bean|bean]], or the reading of the adjustable choke.',
+'Choke 1 Size~c_s1~n~32~First choke in the flow, in 64ths, 2 to 192. Take the number stamped on the [[glossary#bean|bean]], or the reading of the adjustable choke.',
 'Choke 1 Cd~c_cd1~x~0.85~Discharge coefficient, above 0 and up to 1. It counts for gas only. Keep 0.85 until a good separator reading tells you more.',
 'Choke 2 Size~c_s2~n~24~Second choke in the flow, for example the heater choke. From 24 to 26 the gas rate rises 14 %.',
 'Choke 2 Cd~c_cd2~x~0.85~As above, gas only. In the example 0.80 in place of 0.85 reads 5 % less.',
@@ -13445,8 +13451,8 @@ outputs: ['Controlling Choke~The choke that sets the rate. Change that one when 
 'Equivalent Choke Size~The one bean with the same opening as the two together, at the mean of both Cd. It is exact when both are the same. With two different Cd it can rise while the rate falls.', 'Choke 1 Critical?, Choke 2 Critical?~YES: a change of pressure behind that choke does not reach the well. The number is the ratio of the absolute pressures.',
 'Gas Rate~Through both chokes, at the standard conditions named under **Method and limits**.', 'Liquid Rate (Gilbert)~Oil and water together. The chip **provisional** says that part of the method has no published check.', 'Oil Rate (Gilbert)~The liquid rate less its water.',
 'Equivalent-Bean Liquid Rate (indicative)~The older way with one bean at the first pressure. It only shows the size of the difference.'],
-verdicts: ['⚠~Z upstream of~The gas is outside the chart of the Z factor. Take P2 and the rate as approximate.'],
-method: ['Gas: the nozzle equation of API 14B on both chokes. P2 is moved until both pass the same rate. Z comes from [[gaspvt]].', 'Oil well: the formula of Gilbert on both chokes, each at its own upstream pressure. P2 is found in the same way.',
+verdicts: ['⚠~Z upstream of~The gas is outside the chart of the Z factor. Take P2 and the rate as approximate.', '⚠~even as liquid alone~There is too little gas for the formula. The rate shown is the most the two chokes can pass. Measure the real one.'],
+method: ['Gas: the nozzle equation of API 14B on both chokes. P2 is moved until both pass the same rate. Z comes from [[gaspvt]].', 'Oil well: the formula of Gilbert on both chokes, each at its own upstream pressure. P2 is found in the same way. The rate is never more than the two chokes pass as liquid alone.',
 'A critical choke 1 controls. Else a critical choke 2. When neither is critical, the one with the larger share of the drop controls.'],
 limits: ['Dry gas in the gas mode. Liquid in the gas makes the real rate lower.', 'Oil well: above a pressure ratio of 0.588 an extension is used that is not checked against a published example.',
 'No pressure loss and no heating in the pipe between the chokes. With a heater there use [[wts]].', 'An estimate for the choice of a bean, not a measured rate.'],
@@ -13464,8 +13470,8 @@ refs: [{ std: 'API 14B', note: 'gas choke equation' }, { std: 'Gilbert (1954)', 
 shots: [{ id: 'view', view: 'both', alt: 'Dual Choke: rate, controlling choke and P2 on top, fields at the left, results at the right', caption: 'The page as it opens', callouts: [{ sel: '#c_ft', n: 1 }, { sel: '#c_s1', n: 2 }] },
 { id: 'res', view: 'desktop', target: '#c_res .rbox', alt: 'Choke Results with P2 and the controlling choke', caption: 'Results for the values the page opens with', callouts: [{ sel: '#c_res .rbox .rrow', n: 3 }] }] },
 
-chokeflow: { route: 'chokeflow', reviewed: 'v6.6', reviewedSrc: '642412dd', units: 'dual', keywords: ['gas rate', 'Ros', 'choke coefficient', 'positive choke'],
-purpose: 'What one fixed choke passes: dry gas from the pressures on both sides, oil by two published [[glossary#bean|bean]] formulas.', boldExempt: ['Undo'],
+chokeflow: { route: 'chokeflow', reviewed: 'v6.6', reviewedSrc: '09c3e39d', units: 'dual', keywords: ['gas rate', 'Ros', 'choke coefficient', 'positive choke'],
+purpose: 'What one fixed choke passes: dry gas from the pressures on both sides, the liquid of an oil well by two published [[glossary#bean|bean]] formulas.', boldExempt: ['Undo'],
 topics: [{ id: 'chokeflow', title: 'Rate through a choke', alias: ['page'],
 quick: ['Gas: type **Choke Size**, **Wellhead Pressure** and **Downstream Pressure** in the upper group.', 'Type **Wellhead Temp** and **Gas Gravity** of the flowing gas.', 'Read **Gas Rate** and **Flow Regime** beside the fields. They follow every entry.',
 'Oil: type **Choke Size**, **Upstream Pressure** and [[glossary#gor|GOR]] in the lower group.', 'Compare **Gilbert Equation** and **Ros Equation**. Take them as a range.', 'Use the result to check a meter or to pick a bean, not as the reported rate.'],
@@ -13475,19 +13481,19 @@ inputs: ['Choke Size~cf_cs~n~32~Gas: bore in 64ths, 2 to 128. The rate goes with
 'Wellhead Temp~cf_wht~t~120~Of the flowing gas before the choke. {{80|temperature}} in place of {{120|temperature}} reads 7 % more.',
 'Gas Gravity~cf_sg~s~0.7~Air = 1, 0.55 to 3, from the analysis. 0.65 in place of 0.70 reads 3 % more.',
 'Choke Cd~cf_cd~x~0.85~Discharge coefficient of the bean, 0.5 to 1.2. The rate goes in step with it. Tune it on a good separator rate, then keep it.',
-'Choke Size~cf_ocs~n~32~Oil: bore in 64ths. The two groups have a bean each, so change both when it is the same choke.',
+'Choke Size~cf_ocs~n~32~Oil: bore in 64ths, 2 to 192. The two groups have a bean each, so change both when it is the same choke.',
 'Upstream Pressure~cf_op~p~1500~Flowing wellhead pressure of the oil well. Both formulas go in step with it.',
 'GOR~cf_gor~g~500~The formulas want gas over all liquid. With water in the stream type the GOR times (1 less water cut); **Take from ▾** does it for you. Twice the ratio takes about 30 % off.',
 'Local Atmospheric Pressure~cf_patm~A~14.696~Air pressure at the site. It matters only at low wellhead pressure.'],
 outputs: ['Gas Rate~Per day in thousands and in millions, at the conditions named under **Standard volumes**.', 'Flow Regime~Critical: a change behind the choke does not reach the well. Sub-critical: it does.', 'Pressure Ratio P2/P1 (abs)~Of the absolute pressures. Below the critical ratio in the next row the flow is critical.',
-'Z at Wellhead (DAK)~How far the gas is from an ideal one. From the engine of [[gaspvt]].', 'Table / Nozzle-Equation Rate~The old coefficient table against the equation. Near 1 nothing was mistyped. Report the rate on top.', 'Gilbert Equation, Ros Equation~All liquid, oil and water together. In the example they are 12 % apart.'],
-verdicts: ['⚠~Sub-critical flow~The pressure behind the choke counts now. Check that you typed the real one, and leave the table rate.', '⚠~Above 40/64~The table is not made for large beans. Take the rate on top.', '⚠~The coefficient table differs~The table knows no Z and no Cd. Take the rate on top.',
+'Z at Wellhead (DAK)~How far the gas is from an ideal one. From the engine of [[gaspvt]].', 'Table / Nozzle-Equation Rate~The old coefficient table against the equation. Near 1 nothing was mistyped. Report the rate on top.', 'Gilbert Equation, Ros Equation~All liquid, oil and water together. In the example they are 12 % apart. “at most”: there is too little gas for the formula.', 'Holds for~The formulas are for critical flow. Compare the two pressures yourself.'],
+verdicts: ['⚠~even as liquid alone~There is too little gas for the formula, about {{150|gor}} or less. The rate shown is the most this bean can pass.', '⚠~Sub-critical flow~The pressure behind the choke counts now. Check that you typed the real one, and leave the table rate.', '⚠~Above 40/64~The table is not made for large beans. Take the rate on top.', '⚠~The coefficient table differs~The table knows no Z and no Cd. Take the rate on top.',
 '⚠~Z: ~Pressure or temperature is outside the chart of Z. Take the rate as approximate.'],
 method: ['Gas: the nozzle equation of [[chokeperf]] with your Cd. Z and k come from the gas gravity.', 'Oil: Gilbert (1954) and Ros (1960). Rate = pressure × bean to a power ÷ gas-liquid ratio to a power.', 'The coefficient table is the old field method. It stays as a cross-check only.'],
 limits: ['Dry gas only. Liquid in the gas makes the real rate lower.', 'The oil formulas hold in critical flow: downstream pressure at most about 0.6 of the upstream one, both absolute. The page does not check it.', 'Two chokes in line belong on [[choke]].'],
 example: { title: 'Gas and oil through a 32/64 bean', set: { cf_cs: 32, cf_whp: 3000, cf_p2: 100, cf_wht: 120, cf_sg: 0.7, cf_cd: 0.85, cf_ocs: 32, cf_op: 1500, cf_gor: 500, cf_patm: 14.696 }, calc: 'calcChokeGas',
 setup: ['Gas: {{3000|pressureG}} to {{100|pressureG}}, {{120|temperature}}, gravity 0.7, Cd 0.85.', 'Oil: {{1500|pressureG}}, GOR {{500|gor}}.'],
-result: ['Gas {{16044.5|gasRateSmall|1}}, critical. The table reads 5.1 % more.', 'Oil {{3521.3|liquidRate|1}} by Gilbert and {{3947.8|liquidRate|1}} by Ros.', 'With {{2000|pressureG}} behind the choke the flow is sub-critical: {{15553.3|gasRateSmall|1}}.'],
+result: ['Gas {{16044.5|gasRateSmall|1}}, critical. The table reads 5.1 % more.', 'Liquid {{3521.3|liquidRate|1}} by Gilbert and {{3947.8|liquidRate|1}} by Ros.', 'With {{2000|pressureG}} behind the choke the flow is sub-critical: {{15553.3|gasRateSmall|1}}.'],
 check: { kind: 'flow', name: 'page' } },
 problems: ['The meter shows less than this page~A worn meter plate, a partly plugged bean, liquid in the gas or a wrong Cd. Tune the Cd on one good separator reading.', 'Which bean do I need?~Go up or down in size until the rate fits. Mind that the wellhead pressure falls when you open up: see [[chokeperf#beanup|Next beans]].',
 'The gas box shows an error, the oil box does not~The two groups are separate. Correct the field that is named; the oil result stays.', 'It says that the downstream pressure must be below the upstream one~Gas needs a drop over the choke. Compare the two gauges, and the unit you typed.', 'My bean is stamped in inches~Type it with its unit: “3/8 in” becomes 24.', 'My bean is not in the table~The page reads between two rows; both are marked. The rate on top does not need the table.',
@@ -13495,7 +13501,7 @@ problems: ['The meter shows less than this page~A worn meter plate, a partly plu
 refs: [{ std: 'Gilbert (1954), Ros (1960)', note: 'bean formulas' }, { std: 'API 14B', note: 'gas choke equation' }], related: ['chokeperf', 'choke', 'chokecnv'],
 shots: [{ id: 'view', view: 'both', alt: 'Choke Flow Rates: gas and oil fields at the left, both results and the coefficient table at the right', caption: 'The page as it opens', callouts: [{ sel: '#cf_cs', n: 1 }, { sel: '#cf_ocs', n: 2 }] }] },
 
-chokeperf: { route: 'chokeperf', reviewed: 'v6.6', reviewedSrc: '09722519', units: 'dual', keywords: ['critical ratio', 'Baxendell', 'Achong', 'bean-up', 'next bean', 'opening up'],
+chokeperf: { route: 'chokeperf', reviewed: 'v6.6', reviewedSrc: '873f9a73', units: 'dual', keywords: ['critical ratio', 'Baxendell', 'Achong', 'bean-up', 'next bean', 'opening up'],
 purpose: 'Rate through one [[glossary#bean|bean]] at your [[glossary#fwhp|WHP]], critical or not, and what the next larger beans would do.', boldExempt: ['Undo'],
 notDocumented: [{ id: 'ck_calc', why: 'the page calculates after every entry; the button has no place on the screen' }],
 topics: [{ id: 'rate', title: 'Rate through the bean', alias: ['page', 'chokeperf'],
@@ -13519,7 +13525,7 @@ inputs: ['Flow~ck_fluid~~Dry gas~Dry gas uses the nozzle equation. Oil well uses
 outputs: ['Gas rate~What the bean passes at these pressures.', 'Critical-flow rate at this p1~The most this bean can pass at this upstream pressure. Equal to the gas rate when the flow is critical.', 'Highest downstream pressure for critical flow~On top as **Critical up to**. Stay below it, and a change at the separator does not reach the well.',
 'Critical pressure ratio (p2/p1)c~From k of the gas. The flow is critical while the actual ratio is below it.', 'Liquid rate (selected)~Oil and water by the formula you picked. The star in the table marks it.', 'Spread between correlations~How far the four formulas are apart. The wider the spread, the more you need a measured rate.',
 'Tuning factor f~Measured over calculated rate. It appears when you type a measured rate on **Next beans**.'],
-verdicts: ['✓~Critical (sonic) flow~The pressure behind the bean has no effect on the well. You may work on the separator.', '✓~Critical flow: p2/p1~The bean formulas apply.', '⚠~Subcritical flow~The pressure behind the bean counts. Keep it steady, and type the real one.',
+verdicts: ['✓~Critical (sonic) flow~The pressure behind the bean has no effect on the well. You may work on the separator.', '✓~Critical flow: p2/p1~The bean formulas apply.', '⚠~even as liquid alone~There is too little gas for the formula, about {{150|gor}} or less. The rate shown is the most this bean can pass. Measure the real one.', '⚠~Subcritical flow~The pressure behind the bean counts. Keep it steady, and type the real one.',
 '⚠~Not critical~The formulas read too high. Lower the downstream pressure or use the rate as an upper limit.', '⚠~Downstream pressure not given~Critical flow is assumed. Type the pressure to have it checked.',
 '⚠~Measured rate is~More than 30 % off. Check the bean in the choke, wear, the Cd and liquid in the gas.', '⚠~Next beans: the shut-in WHP~The rate here is right. Press the line and type the real shut-in pressure, or empty the field.', '⚠~Shut-in WHP not given~The next beans are worked out at the pressure of now and read too high. Type the shut-in pressure.', '⚠~largest standard size~The page has no larger bean to compare with.'],
 method: ['Gas: the nozzle equation with Cd, k and Z at upstream conditions. The ratio of pressures stops at the critical one.', 'Oil well: rate = pressure × bean to a power ÷ (a × gas-liquid ratio to a power). The table shows the constants.'],
@@ -13539,7 +13545,7 @@ inputs: ['Shut-in WHP~ck_pws~p~2500~After a long shut-in, above the flowing pres
 'Exponent n~ck_n~~1~From a deliverability test ([[gasdeliv]]), 0.5 to 1. A lower one gives less from a larger bean: 32/64 gains 15 % at 0.5 and 27 % at 1.'],
 outputs: ['Rate~What the bean and the well give together: the pressure falls until both pass the same rate.', 'WHP~Flowing wellhead pressure on that bean. “(held)” means that no shut-in pressure was typed.', 'Change~Against the rate of now. It gets smaller with every step, because the well gives way.', 'Flow~Subcritical: the pressure behind the bean counts on that row.',
 'The plot~Lines of the beans against the line of the well. A red dot is where they cross.'],
-verdicts: ['⚠~rows are subcritical~On these beans the separator pressure reaches the well. Lower it before you step up.', '⚠~not in critical flow~On these beans the formulas read too high. Lower the downstream pressure or step up less.'],
+verdicts: ['⚠~Rows marked~There is too little gas for the formula. These rows show the most the bean can pass, not a forecast.', '⚠~rows are subcritical~On these beans the separator pressure reaches the well. Lower it before you step up.', '⚠~not in critical flow~On these beans the formulas read too high. Lower the downstream pressure or step up less.'],
 method: ['Gas: q = C × (shut-in² less flowing²) to the power n, through the point of now.', 'Oil well: a straight line from the shut-in pressure through the point of now.', 'A measured rate moves the point of now and is carried to the next beans.'],
 limits: ['A plan for the next step, not a forecast. The real line bends with the gas-liquid ratio and with the drawdown.', 'The page does not see sand, coning or the limits of your equipment. Check them on [[wts]].'],
 example: { title: 'Stepping up from 24/64', set: { ck_fluid: 'gas', ck_size: 24, ck_sunit: '64', ck_p1: 1500, ck_p2: 400, ck_t: 120, ck_sg: 0.7, ck_cd: 0.85, ck_pws: 2500, ck_qmg: '', ck_n: 1, ck_k: '', ck_z: '' }, calc: 'calcChokePerf',
@@ -13761,33 +13767,35 @@ G.WTS_helpContent.factories.push({ group: 't-esd', routes: ['esdhi', 'esdlo', 'l
 function P(p, o) { var r = {}; Object.keys(o).forEach(function (k) { r[p + k] = o[k]; }); return r; }
 return { guides: {
 
-esdhi: { route: 'esdhi', reviewed: 'v6.6', reviewedSrc: 'f374e5ee', units: 'dual', keywords: ['PSH', 'hi-pilot', 'high pilot', 'backflow', 'overpressure', 'relief valve', 'MAWP'],
+esdhi: { route: 'esdhi', reviewed: 'v6.6', reviewedSrc: 'c6bee431', units: 'dual', keywords: ['PSH', 'hi-pilot', 'high pilot', 'backflow', 'overpressure', 'relief valve', 'MAWP'],
 purpose: 'Checks that the hi-pilot (PSH) shuts the well in before the pressure in a blocked section reaches its relief valve.', boldExempt: ['Undo'],
 notDocumented: [{ id: 'wts_esdhi_calc', why: 'the page calculates after every entry; the button has no place on the screen' }, { id: 'wts_esdhi_reset', why: 'stands in the bar as Reset to preset' }],
 topics: [{ id: 'esdhi', title: 'ESD hi-pilot', alias: ['page'],
 quick: ['Pick the **Location**: it fills in typical values of that section.', 'Type your own **Section Volume** and **Gas Backflow Rate**. They decide most.', 'Type the **Hi-Pilot Setting**, the **RV / rupture disc setting** and the **Section MAWP** from the plates.',
-'Type the **ESD Response Time**, measured from pilot trip to valve closed.', 'Read PASS or FAIL on top. **Highest setting** beside it is the highest hi-pilot that passes.', 'Read the cautions under **Notes** also when it says PASS.'],
+'Type the **ESD Response Time**, measured from pilot trip to valve closed.', 'Read PASS, NOT SURE or FAIL on top. **Highest setting** beside it is the highest hi-pilot that passes.', 'Read the cautions under **Notes** also when it says PASS.'],
 inputs: ['Location~wts_esdhi_loc~~Direct Steam Heater Shell~Fills volume, temperature and the three pressures of a typical worksheet, also with **Custom...**. **Undo** gives your values back.',
 'Section Volume~wts_esdhi_volume~~{{292|volumeFt3}}~All gas space between the two valves that close it in: vessel, pipes and coil. The time goes in step with it. Too much typed here makes a FAIL look like a PASS.',
-'Section Gas Temp~wts_esdhi_temp~t~23~Of the gas in the section. Warm gas fills faster: {{100|temperature}} in place of {{23|temperature}} cuts the time from 0.66 to 0.55 s.',
+'Section Gas Temp~wts_esdhi_temp~t~23~Of the gas in the section. Warm gas fills faster: {{100|temperature}} in place of {{23|temperature}} cuts the time from 0.51 to 0.44 s.',
 'Gas Backflow Rate~wts_esdhi_q~~{{39.28|gasRate}}~The largest rate that can enter while the outlet is blocked: the full well rate, not the average. Half the rate gives twice the time.',
-'Gas Specific Gravity~wts_esdhi_sg~s~0.78~Air = 1, 0.5 to 1.5. It moves Z: very little at low pressure. At the preset **Separator Inlet** 0.65 in place of 0.78 takes 14 % off the time.',
+'Gas Specific Gravity~wts_esdhi_sg~s~0.78~Air = 1, 0.5 to 1.5. It moves Z: very little at low pressure. At the preset **Separator Inlet** 0.65 in place of 0.78 takes 10 % off the time.',
 'Hi-Pilot Setting~wts_esdhi_hp~p~112~Trip pressure of the pilot, at least 10 % below the MAWP. A lower one leaves more time, but has to stay clear of normal pressure swings.',
-'RV / rupture disc setting~wts_esdhi_rd~p~125~Set pressure on the tag of the relief valve or the disc. At or below the MAWP, and above the hi-pilot.',
+'RV / rupture disc setting~wts_esdhi_rd~p~125~Set pressure on the tag of the relief valve or the disc. At or below the MAWP, and above the hi-pilot. Above 105 % of the MAWP nothing is protected.',
 'Section MAWP~wts_esdhi_mawp~p~125~Lowest rating of everything in the section, from the nameplates. Empty: a yellow line says that the settings are not checked against it.',
 'ESD Response Time~wts_esdhi_tresp~~5 s~From the trip of the pilot until the ESD valve is closed. Take it from the last function test, not from the data sheet.'],
-outputs: ['Highest setting~The highest hi-pilot that passes, at most 90 % of the MAWP, rounded down. “none passes”: even a pilot at zero trips too late.', 'Time to reach RV~From the hi-pilot setting to the relief setting, with the outlet blocked. It has to be longer than the response time.', 'Margin~Time to reach the RV less the response time. Treat a margin of a few tenths of a second as a fail.',
+outputs: ['Highest setting~The highest hi-pilot that passes, at most 90 % of the MAWP, rounded down. “none passes”: even a pilot at zero trips too late, or the relief valve is far above the MAWP.', 'Time to reach RV~From the hi-pilot setting to the relief setting, with the outlet blocked. On top stands the shorter time, with the gas warming up. The table has both.',
+'Time to reach RV, gas warming up~Gas gets warm when it is pressed together, so the pressure rises faster. Taken without heat to the steel: an assumption on the safe side.', 'Margin~The shorter time less the response time. Treat a margin of a few tenths of a second as a fail.',
 'Gas through the RV~What leaves through the relief valve before the well is shut in. Zero on a PASS.', 'Gas entering section during ESD~What flows in while the ESD closes.', 'Inventory @ Hi-Pilot, Inventory @ RD/RV~Gas in the section at the two settings. The difference is your buffer.',
-'Time to reach RV, ideal gas (Z = 1)~The simple estimate beside the real one. Above about {{3000|pressureA}} it is too long, so always go by the real one.', 'Rationale~The verdict in words. On a FAIL it names the hi-pilot, the relief setting or the response time that passes. Each is rounded to the safe side.',
+'Time to reach RV, ideal gas (Z = 1)~The simple estimate beside the real one. Above about {{3000|pressureA}} it is too long, so always go by the real one.', 'Rationale~The verdict in words. On a FAIL or NOT SURE it names the hi-pilot, the relief setting or the response time that passes. Each is rounded to the safe side.',
 'Notes~Cautions, also on a PASS. Hi-pilot too near the MAWP: lower it to the value named. Within {{5|pressure}} of the relief valve: widen the gap. Relief valve above the MAWP: set it lower. Below {{-40|temperature}}: check the steel. Gravity outside 0.55 to 1.20: Z is a guess.'],
 verdicts: ['⚠~MAWP not given~Take the lowest rating of the section from the nameplates and type it.', '✓~PASS~The well is shut in before the relief valve lifts. Keep the settings, and test the response time again after any change.',
+'⚠~NOT SURE~It passes only if the gas stays cold, and it does not. Lower the hi-pilot to **Highest setting**, or make the ESD faster.', '✗~NOT PROTECTED~The relief valve or the hi-pilot is set above the rating of the section. Correct the setting or the MAWP. No time makes up for it.',
 '✗~FAIL~The relief valve lifts first. Lower the hi-pilot to **Highest setting**, or make the ESD faster. A section with more volume helps too.',
 '⚠~The pass rests on real-gas Z~The margin is thin: with an ideal gas it would fail. Lower the hi-pilot a little.'],
-method: ['Gas in the section = volume × P / (Z × T). The time is the difference between the two settings, divided by the backflow rate.', 'Z is worked out at the temperature of the section, by the engine of [[gaspvt]].', 'It passes when the time is longer than the response time. When both are equal it fails.'],
-limits: ['A screening. The outlet is fully blocked, the rate and the temperature stay as they are.', 'It does not size the relief valve: use [[prv]].'],
+method: ['Gas in the section = volume × P / (Z × T). The time is the difference between the two settings, divided by the backflow rate.', 'Z is worked out at the temperature of the section, by the engine of [[gaspvt]].', 'With the gas warming up the time is divided by Cp/Cv of the gas at the relief setting. That is mostly 1.3 to 1.8, more for cold gas at high pressure.', 'It passes when both times are longer than the response time. When they are equal it does not.'],
+limits: ['A screening. The outlet is fully blocked and the rate stays as it is.', 'It does not size the relief valve: use [[prv]].'],
 example: { title: 'The heater shell the page opens with', set: P('wts_esdhi_', { volume: 292, temp: 23, q: 39.28, sg: 0.78, hp: 112, rd: 125, mawp: 125, tresp: 5 }), calc: 'calcESDHiPilot',
 setup: ['{{292|volumeFt3}} at {{23|temperature}}, backflow {{39.28|gasRate}}, hi-pilot {{112|pressureG}}, relief valve {{125|pressureG}}, response 5 s.'],
-result: ['✗ FAIL: {{125|pressureG}} is reached after 0.66 s, and {{1971|gasVolumeStd}} leaves through the relief valve.', 'A hi-pilot at {{24|pressureG}} would pass, or a response under 0.66 s. Neither is practical here.', 'With a backflow of {{4.8|gasRate}} it passes: 5.43 s.'],
+result: ['✗ FAIL: {{125|pressureG}} is reached after 0.51 s, and {{2041|gasVolumeStd}} leaves through the relief valve.', 'No hi-pilot is low enough here. A response under 0.51 s would pass, but that is not practical.', 'With a backflow of {{3.8|gasRate}} it passes: 5.28 s.'],
 check: { kind: 'flow', name: 'esdhi' } },
 problems: ['The page opens with a red FAIL~The line on top says whose values these are: a typical worksheet, not your well. Type your own.', 'The setting that would pass is below the working pressure~A pilot alone cannot protect this section. Cut the rate that can enter, or ask for a higher rating of the section.',
 'PASS is yellow~It passes, but something needs a look: a note under the results or no MAWP.', 'It says that the hi-pilot must be below the RV~Compare both tags. The pilot always trips first.', 'I took the wrong location~Press **Undo** in the message. **Reset to preset** puts the values of the chosen location back.'] }],
@@ -14675,7 +14683,7 @@ var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-h2sroe', routes: ['h2sroe'], build: function () {
-return { guides: { h2sroe: { route: 'h2sroe', reviewed: 'v6.6', reviewedSrc: '2b3a1667', units: 'dual', keywords: ['sour gas', 'ROE', 'triazine', 'SO2', 'evacuation', 'contingency plan', 'sweetening'],
+return { guides: { h2sroe: { route: 'h2sroe', reviewed: 'v6.6', reviewedSrc: 'a6be6c3c', units: 'dual', keywords: ['sour gas', 'ROE', 'triazine', 'SO2', 'evacuation', 'contingency plan', 'sweetening'],
 purpose: 'Radius of exposure for 100 and 500 ppm H2S, SO2 from flaring sour gas, and the dose of a triazine-type scavenger.', boldExempt: ['Undo'],
 notDocumented: [{ pattern: '^hs_calc', why: 'the page calculates after every entry; the buttons have no place on the screen' }, { id: 'hs_useaof', why: 'stands in Take from as Gas Deliverability & AOF' }],
 topics: [{ id: 'roe', title: 'Radius of exposure', alias: ['page', 'h2sroe'],
@@ -14684,7 +14692,7 @@ quick: ['Type **Max. escape rate**: all the gas that could leave, for a producin
 inputs: ['Max. escape rate~hs_q~~{{10|gasRate}}~Worst case, not the test rate. The absolute open flow of [[gasdeliv]] is the usual choice for a well. Twice the rate gives 54 % more radius.',
 'H2S in gas~hs_ppm~~{{10000|concentration}}~Of the gas that escapes, from tubes or the laboratory. 1 % is 10,000 ppm: typing 1 for 1 % makes the circle vanish.'],
 outputs: ['100 ppm radius of exposure~The larger circle. At this level people have to leave at once.', '500 ppm radius of exposure~The smaller circle. People collapse here within minutes and can die.', 'H2S release~Pure H2S per day in the escaping gas. **Send to ▾** takes it to [[dispersion]] as a cold vent.', 'H2S mole fraction~The ppm divided by a million. Check it when you typed a per cent value.'],
-verdicts: ['✓~radius of exposure is under~The circle is smaller than {{50|length}}. Keep the normal precautions for sour gas.', '⚠~check for public areas~Look for people inside this circle. A contingency plan may be required: ask the authority before the test.',
+verdicts: ['✓~radius of exposure is under~The circle is smaller than {{50|length}}. Keep the normal precautions for sour gas.', '✓~cannot give~Air only thins the gas, so there is no such circle. Limits for people at work are lower: keep the detectors on.', '⚠~check for public areas~Look for people inside this circle. A contingency plan may be required: ask the authority before the test.',
 '⚠~radius of exposure exceeds~The circle is larger than {{3000|length}}. Plan it with the authority, or lower the rate that can escape.', '⚠~check for public roads~Plan how to close the roads inside this circle.'],
 method: ['Radius = (factor × H2S share × rate) to the power 0.6258. The factor is 1.589 for 100 ppm and 0.4546 for 500 ppm.', 'The formula of Texas Statewide Rule 36. It is also used in federal rules for wells on land.'],
 limits: ['A screening for flat ground and usual weather. Gas can lie in a valley or against a wall and stay strong much farther out.', 'Local rules and a dispersion study of the site come first.', 'It knows no wind direction: the circle counts on all sides.'],
@@ -14821,7 +14829,7 @@ var PL = { wts_pl_qg: 10, wts_pl_qo: 1000, wts_pl_qw: 200, wts_pl_sand: 50, wts_
 wts_pl_seg4_pseg: 250, wts_pl_seg4_tseg: 150, wts_pl_seg4_nps: 4, wts_pl_seg4_sch: '80', wts_pl_seg4_meas: 0.337, wts_pl_seg4_minspec: 0.295 };
 return { guides: {
 
-hydrate: { route: 'hydrate', reviewed: V, reviewedSrc: '8ec618db', units: 'dual', keywords: ['methanol', 'glycol', 'MEG', 'inhibitor', 'ice', 'freezing', 'choke'],
+hydrate: { route: 'hydrate', reviewed: V, reviewedSrc: '7afaa016', units: 'dual', keywords: ['methanol', 'glycol', 'MEG', 'inhibitor', 'ice', 'freezing', 'choke'],
 purpose: 'Hydrate temperature at four points of the test spread, and the methanol or glycol rate that keeps each point free.',
 notDocumented: [{ pattern: '^hy_up_[PT]_[1-3]$', why: 'the pressure and temperature of the point before, kept for saved files; not on the screen' }, { id: 'hy_tgt_typed', why: 'marks which targets were typed; not on the screen' }],
 boldExempt: ['Enter', 'Undo'], refs: [{ std: 'Hammerschmidt (1934)', note: 'depression by an inhibitor' }, { std: 'Nielsen and Bucklin (1983)', note: 'depression at high strength' }, { std: 'Towler and Mokhatab (2005)', note: 'hydrate temperature from gas gravity' }],
@@ -14832,7 +14840,7 @@ topics: [
 { id: 'points', title: 'Points of the spread', alias: ['hydrate', 'sum'], keywords: ['choke', 'back-pressure valve', 'injection rate', 'risk'],
 quick: ['Type the five values on top, or press **Take from ▾**.', 'Type **P out** and **T out** of each point: right behind the choke, at the separator, behind the back-pressure valve.', 'Read **Hydrate T** and **Without inhibitor**. A red point forms hydrates.',
 '**Recommended** is the rate for each point. It stands in **Set** by itself.', 'Type the rate of your pump in **Set** and read the state at the right.', 'One line far enough upstream can protect everything after it. Then take the largest rate, not the sum.'],
-inputs: ['Inflow at the wellhead, pressure~hy_up_P_0~p~2000~Flowing pressure where the gas leaves the well. With the temperature beside it, it says how much water the gas brings.', 'Inflow at the wellhead, temperature~hy_up_T_0~t~105~Flowing, at the same place. Warmer gas brings more water, so more has to be treated.',
+inputs: ['Inflow at the wellhead, pressure~hy_up_P_0~p~2000~Flowing pressure where the gas leaves the well. With the temperature beside it, it says how much water the gas brings and whether hydrates form there already.', 'Inflow at the wellhead, temperature~hy_up_T_0~t~105~Flowing, at the same place. Warmer gas brings more water, so more has to be treated.',
 'P out~hy_dn_P_1~p~885~Pressure behind the choke or valve of this point. It sets the hydrate temperature: a higher pressure freezes earlier.', 'T out~hy_dn_T_1~t~41~Temperature there, measured behind the choke, or from [[lineheat]]. The coldest value of the day counts.',
 'Target T~hy_tgt_1~t~~Leave it empty: then the outlet is protected. Type a colder one when the line may cool further, in a shut-in or at night.',
 'Set~wts_hydrate_inj_1~~~In cc/min. What your pump gives here. **=** beside it puts the recommended rate back, **Undo** brings yours again. An emptied field does the same.'],
@@ -14840,7 +14848,7 @@ outputs: ['Hydrate T~Below this temperature free water and gas turn to ice at th
 'wt %~Strength of the inhibitor in the water that is needed.', 'Recommended~Rate of the liquid as you buy it: for the water, and with methanol also what the gas takes away. “no rate” means the method ends here.', 'Hydrate T, with~Hydrate temperature at the rate in **Set**.',
 'With inhibitor~NO INHIBITOR SHORTFALL is good. MARGINAL: raise the rate. MORE INHIBITOR HAS TO BE ADDED: not protected. NO WATER ENTERED: type the water rate.',
 'Governing point~The point with the largest rate, or one the method gives no rate for.', 'Set now, sum~All four pumps together. Larger than needed when one line protects several points.', 'State~The worst of the four, with the rates that are set.'],
-verdicts: ['⚠~margin is below the~The margin is smaller than [[cheminj]] takes with this correlation. Use {{10|tempDelta}} unless the hydrate temperature was measured.', '⚠~wt % is high~Chemical alone is at its limit. Heat the gas before the choke, or take the pressure in two steps.',
+verdicts: ['⚠~Wellhead: ~The gas is inside the hydrate region, or close to it, before it reaches the choke. Inject at the wellhead, at the rate of the first row.', '⚠~margin is below the~The margin is smaller than [[cheminj]] takes with this correlation. Use {{10|tempDelta}} unless the hydrate temperature was measured.', '⚠~wt % is high~Chemical alone is at its limit. Heat the gas before the choke, or take the pressure in two steps.',
 '✗~is beyond the method range~No rate is given. Heat the gas, stage the choke or lower the pressure.', '✗~is not above the required~The product is too weak for the strength that is needed. Use methanol, or heat.', '⚠~is warmer than the outlet temperature~A target warmer than the outlet protects nothing, so the page ignores it. Clear the field.',
 '⚠~beyond the screening range~Above {{4000|pressureA}} the correlation was not checked. Ask for a hydrate curve from the laboratory.', '⚠~is outside 0.55–1.0~The gas gravity is outside the correlation, so the nearest limit is used. Check the analysis.',
 '✗~cannot be negative~A rate below zero was read from an old file. Type it again.', '✗~a vacuum~A pressure below zero is not possible here. Type a gauge pressure.'],
@@ -42473,6 +42481,8 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
     }
 
     // ── Discharge pressure (plan §4.11.1) ────────────────────────────
+    // a pressure limit as it is printed (whole psig or kPa(g)), never above the exact value
+    function _downP(v) { return _isM() ? Math.floor(v * 6.894757293168 + 1e-6) / 6.894757293168 : Math.floor(v + 1e-9); }
     function injectionPressure(i) {
         i = i || {};
         var L = _lib(), pt = L && L.point(i.point);
@@ -42505,7 +42515,11 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         var mawpIn = _opt(i.mawp, NaN), pumpP = _opt(i.pumpRating, _opt(i.pumpPmax, NaN));
         var mawp = _fin(mawpIn) ? mawpIn : (_fin(pumpP) ? pumpP : null);
         var lo = Math.max(1.10 * pReqPeak, pBack), hi = mawp;
+        // 6.6: at the flowhead and downhole the tie-in is part of the circuit. While nobody entered the lowest MAWP, the flowhead class limits the relief valve too
+        var clsTop = _opt(i.whclass, NaN), byClass = !!pt.wellbore && !_fin(mawpIn) && _fin(clsTop) && (hi == null || clsTop < hi), noRoom = byClass && lo > clsTop + 1e-9;
+        if (byClass) hi = clsTop;
         var band = { lo: lo, hi: hi, ok: hi == null ? null : lo <= hi + 1e-9 };
+        if (byClass) { band.by = 'class'; band.noRoom = noRoom; band.over = pReqPeak > clsTop; }
         var chem = L.find(i.chem), dPdT = chem ? chem.dPdT : null;
         if (dhOk) { dh.verdicts.forEach(function (x) { verdicts.push(x); }); dh.warnings.forEach(function (x) { warnings.push(x); }); }
         else if (pt.key === 'dh') {
@@ -42516,7 +42530,9 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         if (pt.wellbore && mawp != null && mawp < sithp) verdicts.push(_V('bad', 'below_sithp', 'Discharge circuit rated ' + F.pG(mawp) + ', below the shut-in wellhead pressure ' + F.pG(sithp) + '.'));
         if (pt.wellbore && _fin(whc) && sithp > whc) verdicts.push(_V('bad', 'class', 'SITHP exceeds the flowhead class (' + F.pG(sithp) + ' against ' + F.pG(whc) + ').'));
         if (mawp != null && mawp < pRating - 1e-9) verdicts.push(_V('bad', 'below_rating', 'Discharge circuit rated ' + F.pG(mawp) + ', below the required rating ' + F.pG(pRating) + '.'));
-        if (band.ok === false) verdicts.push(_V('bad', 'psv_band', 'Relief valve band is empty: the set pressure must be at least ' + F.pG(lo) + ' but the circuit MAWP is ' + F.pG(hi) + '.'));
+        if (noRoom && !(sithp > whc)) verdicts.push(_V('warn', 'class_room', pReqPeak > hi ? 'The discharge pressure ' + F.pG(pReqPeak) + ' is above the flowhead class ' + F.pG(hi) + '. Take a higher class.'
+            : 'The flowhead class ' + F.pG(hi) + ' is less than 10 % above the discharge pressure ' + F.pG(pReqPeak) + '. Set the relief valve at ' + F.pG(_downP(hi)) + ' at most, or take a higher class.'));
+        if (band.ok === false && !noRoom) verdicts.push(_V('bad', 'psv_band', 'Relief valve band is empty: the set pressure must be at least ' + F.pG(lo) + ' but the circuit MAWP is ' + F.pG(hi) + '.'));
         var advice = [];
         if (pt.key === 'tank') verdicts.push(_V('warn', 'anti_siphon', 'Atmospheric tank: fit an anti-siphon / back-pressure valve set at least ' + F.dp(25) + ' above the suction head.'));
         else advice.push(_V('warn', 'backflow', BACKFLOW));
@@ -43972,7 +43988,9 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         h += _rrow('Back-pressure basis', _qv(ip.pBack, 'pressureG', 0, 'psig') + ' (' + (ip.downhole && ip.pBack === ip.downhole.pBack && ip.downhole.si !== 'gas' ? 'shut-in pressure at depth less a gas column: a leaking valve is assumed to let gas fill the line' : bb) + ')');
         h += _rrow('Minimum discharge-circuit rating', _qv(ip.pRating, 'pressureG', 0, 'psig'));
         h += _rrow('Pump pressure capability', ps.pMax != null ? _qv(ps.pMax, 'pressureG', 0, 'psig') + (ps.pOk ? ' ✓' : ' ✗') : '—');
-        h += _rrow('Relief-valve set band', ip.psvBand.hi != null ? _qv(ip.psvBand.lo, 'pressureG', 0, 'psig') + ' to ' + _qv(ip.psvBand.hi, 'pressureG', 0, 'psig') + (ip.psvBand.ok === false ? ' ✗ empty' : '')
+        var top = ip.psvBand.by === 'class' ? _qv(_downP(ip.psvBand.hi), 'pressureG', 0, 'psig') : '';
+        h += _rrow('Relief-valve set band', ip.psvBand.noRoom ? (ip.psvBand.over ? '⚠ none: the discharge pressure is above the flowhead class ' + top : '⚠ ' + top + ' at most (flowhead class): less than 10 % above the discharge pressure')
+            : ip.psvBand.hi != null ? _qv(ip.psvBand.lo, 'pressureG', 0, 'psig') + ' to ' + (top ? top + ' (flowhead class)' : _qv(ip.psvBand.hi, 'pressureG', 0, 'psig')) + (ip.psvBand.ok === false ? ' ✗ empty' : '')
             : 'at least ' + _qv(ip.psvBand.lo, 'pressureG', 0, 'psig'));
         if (ip.dPdT_psiF != null) {
             h += _rrow('Blocked-in pressure rise', _isM() ? _nf(ip.dPdT_psiF * 6.894757293168 * 1.8, 0) + ' kPa per °C (' + _nf(ip.dPdT_psiF * 30 * 6.894757293168, 0) + ' kPa for a 16.7 °C rise)'
@@ -44042,7 +44060,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         if (ln.water > 0) echo.push('water ' + _nf(ln.water * 100, 0) + ' %');
         echo.push('allowance ' + _qv(ip.breakdown.allowance, 'pressure', 0, 'psi'));
         var mv = r.input.lines[ln.n - 1].mawp, mawpIn = mv !== '' && mv != null && _fin(Number(mv));
-        echo.push(mawpIn ? 'MAWP ' + _qv(Number(mv), 'pressureG', 0, 'psig') : 'MAWP = pump rating');
+        echo.push(mawpIn ? 'MAWP ' + _qv(Number(mv), 'pressureG', 0, 'psig') : 'MAWP = pump rating' + (ip.psvBand.by === 'class' ? ' (tie-in: flowhead class)' : ''));
         h += _rrow('Line settings', echo.join(' · '), true);
         if (c && c.cautions) h += _next('lines', 'is-wide') + _rrow('Chemical cautions', c.cautions, true);
         h += '</div>'; var seen = {};
@@ -44574,6 +44592,9 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
 //   WTS_chokeperf_sachdeva({s64, cd, p1a, p2a, x1, rhoL, rhoG1, k, sg, cL})   Sachdeva et al. (1986) continuous two-phase
 //                                  model → {ok, yc, y, critical, regime, G lbm/ft²s, w lbm/s, n, it, converged} (A2, provisional)
 //   WTS_chokeperf_liquidCv({cv | s64 + cd, sg, dp_psi | q_bpd})            liquid valve-coefficient law → {ok, cv, q_bpd, dp_psi}
+//   WTS_chokeperf_liquidLimit({s64 | d2, cd, wc, dp_psi})   the same bean with liquid alone, BPD: the upper limit of the bean correlations (6.6)
+//   WTS_chokeperf_limitText({name, q, lim, glr, crit, more})   the ⚠ line for a correlation above that limit
+//                                  WTS_chokeperf_compute puts the limit in only with input.limit === true (this page; other callers keep their numbers)
 //   WTS_chokeperf_SACHDEVA         {cd 0.75, cL, maxIt 30, verified:false, label, range}
 //
 // STATE
@@ -44750,6 +44771,21 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         return out;
     }
 
+    // 6.6: gas in the stream can only lower the liquid rate, so no correlation may give more than the bean passes as liquid alone at the same
+    // pressure drop: q = 1022.7·Cd·d²·√(Δp/SG). SG 0.85 for the oil and 1.0 for the water by the water cut; Cd at least 0.85, so that no valid
+    // rate is cut. An upper limit, not a rate: used where the gas-liquid ratio is below the range of the correlations.
+    function liquidLimit(o) {
+        var wc = _fin(o.wc) ? Math.min(Math.max(o.wc, 0), 100) / 100 : 0;
+        var r = liquidCv({ d_in: o.d2 > 0 ? Math.sqrt(o.d2) : o.s64 / 64, cd: Math.max(0.85, _fin(o.cd) ? o.cd : 0), sg: 0.85 * (1 - wc) + wc, dp_psi: o.dp_psi });
+        return r.ok ? r.q_bpd : NaN;
+    }
+    function limitText(o) {
+        var q = function (v) { return _u(v, 'liquidRate', 0, 'BPD', 1); };
+        return o.name + ' gives ' + q(o.q) + ', but this bean passes no more than ' + q(o.lim) + ' even as liquid alone. ' +
+            (o.crit === false ? 'The correlation does not hold at this pressure drop' : 'The gas-liquid ratio of ' + _u(o.glr, 'gor', 0, 'scf/STB', 1) + ' is below the range of the correlation') +
+            ': take ' + q(o.lim) + ' as the upper limit.' + (o.more ? ' ' + o.more : '');
+    }
+
     function _nextBeans(s64) {
         var up = [], below = null;
         for (var i = 0; i < BEANS.length; i++) {
@@ -44872,23 +44908,36 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
                 p2CritMax: GILBERT_CRIT * (p1 + pA) - pA
             });
             if (_fin(qm) && (fl < 0.7 || fl > 1.3)) out.warnings.push('Measured rate is ' + _fmt(100 * (fl - 1), 0) + ' % off ' + CORR[corrKey].name + ': the correlation constants are field fits — tuning is applied to the bean-up.');
+            // 6.6: the upper limit (option: only this page asks for it). A measured rate above it says that this bean passes more: the limit goes up with it.
+            var lim = i.limit === true ? function (s, pw) { return liquidLimit({ s64: s, wc: wc, dp_psi: Math.max(0, pw - (_fin(p2) ? p2 : 0)) }); } : null, lim1 = lim ? lim(s64, p1) : Infinity, up = 1;
+            if (qSel > lim1) {
+                out.limited = true; out.qCorr = qSel; out.q = lim1; out.qOil = lim1 * (1 - wc / 100); if (!_fin(qm)) out.q0 = lim1;
+            }
+            if (lim && _fin(qm) && qm > lim1) up = qm / lim1;
+            var most = function (s, pw) { return lim ? up * lim(s, pw) : Infinity; };
             if (_fin(pws)) {
                 var q0l = out.q0;
                 nb.up.forEach(function (s) {
                     // Straight wellhead line through (0, pws) and (q0, p1) meets q = K(S)·pwh:
                     //   pwh = q0·pws / (K(S)·(pws − p1) + q0)
-                    var K = Kof(s), pwhN = q0l * pws / (K * (pws - p1) + q0l), qn = K * pwhN;
-                    out.beanUp.push({ s64: s, q: qn, qOil: qn * (1 - wc / 100), pwh: pwhN, dqPct: 100 * (qn / q0l - 1),
+                    var K = Kof(s), pwhN = q0l * pws / (K * (pws - p1) + q0l), qn = K * pwhN, cut = qn > most(s, pwhN);
+                    if (cut) {      // where the wellhead line meets the lower of the correlation and the limit
+                        var lo = pwhN, hi = pws;
+                        for (var it = 0; it < 100; it++) { var m = (lo + hi) / 2; if (Math.min(K * m, most(s, m)) > q0l * (pws - m) / (pws - p1)) hi = m; else lo = m; }
+                        pwhN = (lo + hi) / 2; qn = q0l * (pws - pwhN) / (pws - p1);
+                    }
+                    out.beanUp.push({ s64: s, q: qn, qOil: qn * (1 - wc / 100), pwh: pwhN, limited: cut, dqPct: 100 * (qn / q0l - 1),
                         critical: _fin(p2) ? (p2 + pA) / (pwhN + pA) <= GILBERT_CRIT : null });
                 });
                 out.qwAt = function (pwhG) { return pwhG >= pws ? 0 : q0l * (pws - pwhG) / (pws - p1); };
             } else {
                 nb.up.forEach(function (s) {
-                    var qn = Kof(s) * p1;
-                    out.beanUp.push({ s64: s, q: qn, qOil: qn * (1 - wc / 100), pwh: null, dqPct: 100 * (qn / out.q0 - 1), critical: out.critical });
+                    var qn = Kof(s) * p1, cut = qn > most(s, p1);
+                    if (cut) qn = most(s, p1);
+                    out.beanUp.push({ s64: s, q: qn, qOil: qn * (1 - wc / 100), pwh: null, limited: cut, dqPct: 100 * (qn / out.q0 - 1), critical: out.critical });
                 });
             }
-            out.qcAt = function (s, pwhG) { return Kof(s) * pwhG; };
+            out.qcAt = function (s, pwhG) { return lim ? Math.min(Kof(s) * pwhG, most(s, pwhG)) : Kof(s) * pwhG; };
             out.pMin = 0;
         }
         if (!nb.up.length) out.warnings.push('The bean is at or above the largest standard size (128/64"): no bean-up rows.');
@@ -44904,6 +44953,13 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
     G.WTS_chokeperf_BEANS = BEANS.slice();
     G.WTS_chokeperf_sachdeva = sachdeva;
     G.WTS_chokeperf_liquidCv = liquidCv;
+    G.WTS_chokeperf_liquidLimit = liquidLimit;
+    G.WTS_chokeperf_limitText = limitText;
+    G.WTS_methods = G.WTS_methods || { queue: [] };
+    (G.WTS_methods.register || function (e) { (G.WTS_methods.queue = G.WTS_methods.queue || []).push(e); })({
+        key: 'choke.limit.liquid', module: 'chokeperf', title: 'Upper limit of the bean correlations: the bean with liquid alone', status: 'assumption', kind: 'assumption',
+        source: 'incompressible orifice, Cd 0.85, SG 0.85 for oil and 1.0 for water', test: null, usedBy: ['chokeperf', 'choke', 'chokeflow'], isDefault: true,
+        note: '49-calc-chokeperf.js WTS_chokeperf_liquidLimit: an upper limit where the gas-liquid ratio is below the range of the correlations, not a rate' });
     G.WTS_chokeperf_SACHDEVA = { cd: SACH.cd, cL: SACH.cL, maxIt: SACH.maxIt, verified: SACH.verified, label: SACH.label, range: { beanMin: SACH.range.beanMin, beanMax: SACH.range.beanMax } };
 
     // ── Page ─────────────────────────────────────────────────────────
@@ -44961,8 +45017,8 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         } else {
             h += '<div class="rbox"><div class="rbox-title">Multiphase Bean Correlations</div>' +
                 _row('Selected correlation', r.corrName) +
-                _row('Liquid rate (selected)', _qTxt(r, r.q, 0)) +
-                _row('Oil rate (selected)', _qTxt(r, r.qOil, 0)) +
+                _row('Liquid rate (selected)', (r.limited ? 'at most ' : '') + _qTxt(r, r.q, 0)) +
+                _row('Oil rate (selected)', (r.limited ? 'at most ' : '') + _qTxt(r, r.qOil, 0)) +
                 _row('Gas–liquid ratio', _u(r.glr, 'gor', 0, 'scf/STB', 1)) +
                 (r.ratio != null ? _row('Actual ratio p2/p1 (absolute)', _fmt(r.ratio, 4)) : '') +
                 _row('Highest downstream pressure for critical flow', _u(r.p2CritMax, 'pressureG', 0, 'psig')) +
@@ -44983,10 +45039,12 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
                 : _warn('Subcritical flow: p2/p1 = ' + _fmt(r.ratio, 3) + ' > ' + _fmt(r.rc, 3) + ' — the rate depends on the downstream pressure.');
         } else if (r.critical == null) {
             v += _warn('Downstream pressure not given: critical flow (p2/p1 ≤ 0.588) is assumed; the correlations do not apply to subcritical flow.');
-        } else {
+        } else if (!r.critical || !r.limited) {
             v += r.critical ? _ok('Critical flow: p2/p1 = ' + _fmt(r.ratio, 3) + ' ≤ 0.588 (Gilbert) — the bean correlations apply.')
                 : _warn('Not critical: p2/p1 = ' + _fmt(r.ratio, 3) + ' > 0.588 — the bean correlations over-predict the rate.');
         }
+        if (r.limited) v += _warn(limitText({ name: r.corrName.replace(/ \(.*$/, ''), q: r.qCorr, lim: r.q, glr: r.glr, crit: r.critical,
+            more: r.qm > r.q ? 'The measured rate is above it too: check the bean for wear, the pressures and the meter.' : '' }));
         r.warnings.forEach(function (w) { v += _warn(w); });
         h += '<div class="rbox"><div class="rbox-title">Checks</div>' + v + '</div>';
         // Bean-up
@@ -44998,15 +45056,16 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
             var qd = r.fluid === 'gas' ? 0 : (met ? 1 : 0);
             h += '<tr><td>' + _size(r.s64) + ' now</td><td>' + _fmt(_dv(r.q0, r.fluid === 'gas' ? 'gasRateSmall' : 'liquidRate'), qd) + '</td>' +
                 (r.fluid === 'liquid' ? '<td>' + _fmt(_dv(r.q0 * (1 - r.wc / 100), 'liquidRate'), qd) + '</td>' : '') +
-                '<td>' + _fmt(_dv(r.p1, 'pressureG'), 0) + '</td><td>—</td><td>' + (r.critical === false ? 'subcritical' : 'critical') + '</td></tr>';
+                '<td>' + _fmt(_dv(r.p1, 'pressureG'), 0) + '</td><td>—</td><td>' + (r.limited && r.qm == null ? 'upper limit' : r.critical === false ? 'subcritical' : 'critical') + '</td></tr>';
             r.beanUp.forEach(function (b) {
                 h += '<tr><td>' + _size(b.s64) + '</td><td>' + _fmt(_dv(b.q, r.fluid === 'gas' ? 'gasRateSmall' : 'liquidRate'), qd) + '</td>' +
                     (r.fluid === 'liquid' ? '<td>' + _fmt(_dv(b.qOil, 'liquidRate'), qd) + '</td>' : '') +
                     '<td>' + (b.pwh == null ? '(held)' : _fmt(_dv(b.pwh, 'pressureG'), 0)) + '</td><td>' + (b.dqPct >= 0 ? '+' : '') + _fmt(b.dqPct, 1) + ' %</td>' +
-                    '<td>' + (b.critical == null ? '—' : b.critical ? 'critical' : 'subcritical') + '</td></tr>';
+                    '<td>' + (b.limited ? 'upper limit' : b.critical == null ? '—' : b.critical ? 'critical' : 'subcritical') + '</td></tr>';
             });
             h += '</tbody></table></div>';
             if (r.fluid === 'liquid' && r.beanUp.some(function (b) { return b.critical === false; })) h += _warn('Some bean-up rows are not in critical flow: the WHP falls below 1.7 × the downstream pressure, so those rates read high.');
+            if (r.fluid === 'liquid' && r.beanUp.some(function (b) { return b.limited; })) h += _warn('Rows marked "upper limit": the correlation gives more than the bean passes as liquid alone, so the rate as liquid alone stands there.');
             if (r.fluid === 'gas' && r.beanUp.some(function (b) { return b.critical === false; })) h += _warn('Some bean-up rows are subcritical: the downstream pressure now controls the rate.');
         }
         h += '<div class="chart-wrap"><canvas id="ck_chart" width="600" height="340"></canvas></div></div>';
@@ -45108,7 +45167,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
             co2: _num('ck_co2'), h2s: _num('ck_h2s'), n2: _num('ck_n2'), k: _num('ck_k'), z: _num('ck_z'), n: _num('ck_n'),
             glr: _num('ck_glr'), wc: _num('ck_wc'), corr: _str('ck_corr'), pws: _num('ck_pws'),
             qm: fluid === 'gas' ? _num('ck_qmg') : _num('ck_qml'),
-            patm: _patmIn()
+            patm: _patmIn(), limit: true
         };
     }
 
@@ -45161,6 +45220,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
             rates: r.rates || null, beanUp: r.beanUp.map(function (x) { return { s64: x.s64, q: x.q, pwh: x.pwh, critical: x.critical }; }),
             ts: Date.now()
         };
+        if (r.limited) G.WTS_state.chokeperf.limited = true;      // 6.6: q is the upper limit, not the correlation
         if (res) {
             res.innerHTML = _resultsHtml(r);
             res.setAttribute('data-done', '1');
@@ -45262,7 +45322,8 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
             // the number a tester came for stands first
             answers: function (F) {
                 var s = G.WTS_state && G.WTS_state.chokeperf, r = _pws ? _pws.r : s && s.ok ? s : null, g = gas(), v = function (t) { return r ? F.val(t).replace(/ \(.*$/, '') : '—'; };
-                return [{ label: g ? 'Gas rate' : 'Liquid rate', value: v(g ? 'Gas rate' : 'Liquid rate'), open: 'rate' }].concat(g ? [] : [{ label: 'Oil rate', value: v('Oil rate'), open: 'rate' }],
+                var cap = !g && r && r.limited, most = cap ? { st: 'warn', title: 'Upper limit: the bean as liquid alone. See the line under the results' } : {};
+                return [Object.assign({ label: g ? 'Gas rate' : 'Liquid rate', value: v(g ? 'Gas rate' : 'Liquid rate'), open: 'rate' }, most)].concat(g ? [] : [Object.assign({ label: 'Oil rate', value: v('Oil rate'), open: 'rate' }, most)],
                     [{ label: 'Flow regime', value: !r ? '—' : r.critical == null ? 'taken as critical' : r.critical ? 'Critical' : 'Sub-critical', st: !r || r.critical ? null : 'warn', open: 'rate', title: r && r.critical == null ? 'No downstream pressure given: not judged' : '', at: '.pgk-say' }, { label: 'Critical up to', value: v('Highest downstream pressure'), open: 'rate', title: 'Highest downstream pressure for critical flow' }]);
             },
             left: [{ head: 'Bean and pressures', ids: ['ck_fluid', 'ck_size', 'ck_sunit', 'ck_p1', 'ck_p2', 'ck_t'] }, { head: 'Fluid', ids: ['ck_sg', 'ck_glr', 'ck_wc', 'ck_corr'] },

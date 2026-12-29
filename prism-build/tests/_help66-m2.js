@@ -18,7 +18,7 @@ const menu = ['Take from \u25be', 'Send to \u25be', 'Undo', 'Gas Deliverability 
 const page = (r, all, states, fields, flow, x) => Object.assign({ topics: [r], states: states.map((o) => [r, at(all, o)]), fields: { [r]: fields }, menus: menu, after: folds, old: ['page'], flows: { [x && x.name || r]: flow } }, x);
 
 const C = { c_P1: 1500, c_P3: 500, c_T: 150, c_s1: 32, c_cd1: 0.85, c_s2: 24, c_cd2: 0.85, c_ft: 'gas', c_SG: 0.65, c_GOR: 800, c_WC: 10, c_patm: 14.696 };
-const choke = page('choke', C, [{}, { c_ft: 'multi' }, { c_ft: 'multi', c_P3: 1200 }, { c_P1: 14000, c_P3: 8000 }], /^c_/, (app, say) => {
+const choke = page('choke', C, [{}, { c_ft: 'multi' }, { c_ft: 'multi', c_P3: 1200 }, { c_ft: 'multi', c_WC: 95 }, { c_P1: 14000, c_P3: 8000 }], /^c_/, (app, say) => {
   const G = 'Gas Rate', M = { c_ft: 'multi' }, m = Object.assign({}, C, M); put(app, C); is(app, 'c_res', G, '4,155.3 MSCF/D'); is(app, 'c_res', 'Intermediate Pressure (P2)', '1,400.8 psig'); is(app, 'c_res', 'Controlling Choke', 'Choke 2 (24/64") \u2014 critical'); say('900.8 psi (90.1%)');
   [[{ c_s1: 40 }, 4], [{ c_s1: 28 }, -5], [{ c_s1: 22 }, -20], [{ c_T: 60 }, 16], [{ c_s2: 26 }, 14], [{ c_cd2: 0.8 }, -5], [{ c_SG: 0.75 }, -5], [{ c_patm: 12 }, 0], [{ c_P1: 3000 }, 101], [{ c_P3: 760 }, 0], [{ c_P3: 100 }, 0]].forEach(([o, p]) => pct(app, C, o, 'c_res', G, p));
   one(app, C, { c_s1: 22 }, 'c_res', 'Controlling Choke', 'Choke 2'); one(app, C, { c_s1: 16 }, 'c_res', 'Controlling Choke', 'Choke 1'); one(app, C, { c_P3: 800 }, 'c_res', 'Choke 2 Critical?', 'No');
@@ -26,7 +26,7 @@ const choke = page('choke', C, [{}, { c_ft: 'multi' }, { c_ft: 'multi', c_P3: 12
 }, { name: 'page' });
 
 const F = { cf_cs: 32, cf_whp: 3000, cf_p2: 100, cf_wht: 120, cf_sg: 0.7, cf_cd: 0.85, cf_ocs: 32, cf_op: 1500, cf_gor: 500, cf_patm: 14.696 };
-const chokeflow = page('chokeflow', F, [{}, { cf_p2: 2000 }, { cf_cs: 48 }, { cf_cd: 0.8 }, { cf_whp: 20000 }], /^cf_/, (app, say) => {
+const chokeflow = page('chokeflow', F, [{}, { cf_p2: 2000 }, { cf_cs: 48 }, { cf_cd: 0.8 }, { cf_gor: 25 }, { cf_whp: 20000 }], /^cf_/, (app, say) => {
   put(app, F); is(app, 'cf_gres', 'Gas Rate', '16,044.5'); is(app, 'cf_gres', 'Flow Regime', 'Critical'); is(app, 'cf_gres', 'Table / Nozzle', '1.051'); is(app, 'cf_ores', 'Gilbert', '3,521.3'); is(app, 'cf_ores', 'Ros', '3,947.8');
   one(app, F, { cf_p2: 2000 }, 'cf_gres', 'Gas Rate', '15,553.3'); one(app, F, { cf_p2: 2000 }, 'cf_gres', 'Flow Regime', 'Sub-critical'); one(app, F, { cf_p2: 1660 }, 'cf_gres', 'Flow Regime', 'Critical'); one(app, F, { cf_p2: 1670 }, 'cf_gres', 'Flow Regime', 'Sub-critical');
   [[{ cf_cs: 34 }, 13], [{ cf_whp: 3300 }, 9], [{ cf_wht: 80 }, 7], [{ cf_sg: 0.65 }, 3], [{ cf_p2: 1660 }, 0], [{ cf_patm: 12 }, 0]].forEach(([o, p]) => pct(app, F, o, 'cf_gres', 'Gas Rate', p)); pct(app, F, { cf_gor: 1000 }, 'cf_ores', 'Gilbert', -32); pct(app, F, { cf_gor: 1000 }, 'cf_ores', 'Ros', -29);
@@ -36,7 +36,7 @@ const chokeflow = page('chokeflow', F, [{}, { cf_p2: 2000 }, { cf_cs: 48 }, { cf
 const K = { ck_fluid: 'gas', ck_size: 24, ck_sunit: '64', ck_p1: 1500, ck_p2: 400, ck_t: 120, ck_sg: 0.7, ck_glr: 800, ck_wc: 0, ck_corr: 'gilbert', ck_cd: 0.85, ck_k: '', ck_z: '', ck_co2: 0, ck_h2s: 0, ck_n2: 0, ck_patm: '', ck_pws: 2500, ck_qmg: '', ck_qml: '', ck_n: 1 };
 const L = { ck_fluid: 'liquid' }, kr = (o) => ['rate', at(K, o, 'ck_p1', 'chokeperf_rate')], kb = (o) => ['beanup', at(K, o, 'ck_pws', 'chokeperf_beanup')];
 const chokeperf = {
-  topics: ['rate', 'beanup'], states: [kr({}), kr({ ck_p2: 1000 }), kr(L), kr({ ck_fluid: 'liquid', ck_p2: '' }), kr({ ck_fluid: 'liquid', ck_p2: 1000 }), kr({ ck_qmg: 9000 }), kr({ ck_pws: '' }), kr({ ck_size: 128 }), kb({}), kb(L), kb({ ck_p2: 800 }), kb({ ck_fluid: 'liquid', ck_p2: 850 })],
+  topics: ['rate', 'beanup'], states: [kr({}), kr({ ck_p2: 1000 }), kr(L), kr({ ck_fluid: 'liquid', ck_p2: '' }), kr({ ck_fluid: 'liquid', ck_p2: 1000 }), kr({ ck_fluid: 'liquid', ck_glr: 50 }), kr({ ck_qmg: 9000 }), kr({ ck_pws: '' }), kr({ ck_size: 128 }), kb({}), kb(L), kb({ ck_fluid: 'liquid', ck_glr: 50 }), kb({ ck_p2: 800 }), kb({ ck_fluid: 'liquid', ck_p2: 850 })],
   fields: { rate: /^ck_(?!(pws|qmg|qml|n)$)/, beanup: /^ck_(pws|qmg|qml|n)$/ }, menus: menu, after: folds, old: ['page', 'chokeperf'],
   flows: {
     rate(app, say) {
@@ -58,9 +58,9 @@ const chokecnv = page('chokecnv', { cc_64: 32 }, [{}], /^cc_/, (app) => {
 
 const pre = (p, o) => { const r = {}; Object.keys(o).forEach((k) => { r[p + k] = o[k]; }); return r; }, h = (o) => pre('wts_esdhi_', o), l = (o) => pre('wts_esdlo_', o), q = (o) => pre('wts_ll_', o);
 const H = h({ loc: 'heater_shell', volume: 292, temp: 23, q: 39.28, sg: 0.78, hp: 112, rd: 125, mawp: 125, tresp: 5 });
-const esdhi = page('esdhi', H, [{}, h({ q: 4.8 }), h({ q: 5 }), h({ hp: 121, rd: 130 }), h({ hp: 126, rd: 140, temp: -60, sg: 1.3 })], /^wts_esdhi_/, (app, say) => {
-  const t = 'Time to reach RV', B = 'wts_esdhi_results'; put(app, H); is(app, B, t, '0.66 s'); is(app, B, 'Gas released', '1,971 scf'); tile(app, 0, 'Hi-pilot', 'FAIL'); say('drop the Hi-Pilot to \u2264 24 psig'); tile(app, 1, 'Highest setting', '24 psig'); say('Values of the preset "Direct Steam Heater Shell"'); one(app, H, h({ hp: 24 }), B, t, '5.02 s'); one(app, H, h({ temp: 100 }), B, t, '0.55 s'); one(app, H, h({ q: 4.8 }), B, t, '5.43 s'); one(app, H, h({ q: 19.64 }), B, t, '1.33 s'); one(app, H, h({ sg: 0.65 }), B, t, '0.65 s');
-  put(app, h({ hp: 9000, rd: 10000, mawp: 10000 })); is(app, B, t, '5.48 s'); is(app, B, 'Time to reach RV, ideal', '47.04 s'); put(app, h({ hp: 2700, rd: 3000, mawp: 3000, volume: 77, temp: 100 })); is(app, B, t, '3.22 s'); is(app, B, 'Time to reach RV, ideal', '3.21 s'); const s = Object.assign({}, H, h({ volume: 77, temp: 100, hp: 1296, rd: 1440, mawp: 1440 })); put(app, s); is(app, B, t, '2.47 s'); put(app, h({ sg: 0.65 })); is(app, B, t, '2.12 s'); put(app, H); put(app, h({ q: 5.4 })); tile(app, 0, 'Hi-pilot', 'FAIL'); say('drop the Hi-Pilot to \u2264 111 psig'); put(app, h({ hp: 111 })); tile(app, 0, 'Hi-pilot', 'PASS'); put(app, H);
+const esdhi = page('esdhi', H, [{}, h({ q: 3.8 }), h({ q: 5 }), h({ volume: 77, temp: 60, q: 28, sg: 0.9, hp: 700, rd: 1000, mawp: 1000 }), h({ hp: 121, rd: 130 }), h({ hp: 126, rd: 140, temp: -60, sg: 1.3 })], /^wts_esdhi_/, (app, say) => {
+  const t = 'Time to reach RV', w = 'Time to reach RV, gas warming up', B = 'wts_esdhi_results'; put(app, H); is(app, B, t, '0.66 s'); is(app, B, w, '0.51 s'); is(app, B, 'Gas released', '2,041 scf'); tile(app, 0, 'Hi-pilot', 'FAIL'); say('No Hi-Pilot setting is low enough here'); tile(app, 1, 'Highest setting', 'none passes'); tile(app, 2, 'Time to reach RV, warm', '0.51 s'); say('Values of the preset "Direct Steam Heater Shell"'); one(app, H, h({ hp: 0 }), B, w, '4.74 s'); one(app, H, h({ temp: 100 }), B, w, '0.44 s'); one(app, H, h({ q: 3.8 }), B, w, '5.28 s'); one(app, H, h({ q: 19.64 }), B, w, '1.02 s'); one(app, H, h({ sg: 0.65 }), B, w, '0.49 s');
+  put(app, h({ hp: 9000, rd: 10000, mawp: 10000 })); is(app, B, t, '5.48 s'); is(app, B, 'Time to reach RV, ideal', '47.04 s'); put(app, h({ hp: 2700, rd: 3000, mawp: 3000, volume: 77, temp: 100 })); is(app, B, t, '3.22 s'); is(app, B, 'Time to reach RV, ideal', '3.21 s'); const s = Object.assign({}, H, h({ volume: 77, temp: 100, hp: 1296, rd: 1440, mawp: 1440 })); put(app, s); is(app, B, w, '1.48 s'); put(app, h({ sg: 0.65 })); is(app, B, w, '1.33 s'); put(app, H); put(app, h({ q: 3.8 })); tile(app, 0, 'Hi-pilot', 'PASS'); put(app, h({ q: 4.2 })); tile(app, 0, 'Hi-pilot', 'NOT SURE'); say('drop the Hi-Pilot to \u2264 111 psig'); put(app, h({ hp: 111 })); tile(app, 0, 'Hi-pilot', 'PASS'); put(app, H);
 });
 const O = l({ location: 'upstreamHeaterChoke', volume: 662, pflow: 662, whsip: 2100, temp: 60, sg: 0.78, qleak: 25, tresp: 5, margin: 5, psl: '' });
 const esdlo = page('esdlo', O, [{}, l({ volume: 9000 }), l({ volume: 9000, margin: 1 }), l({ psl: 660 }), l({ psl: 0 }), l({ location: 'upstreamChoke', volume: 2.71, pflow: 1971 }), l({ temp: -250 })], /^wts_esdlo_/, (app, say) => {
@@ -75,10 +75,10 @@ const liquidline = page('liquidline', Q, [{}, q({ ro_size: 62 }), q({ lcv: 1 })]
 
 const S = { hs_q: 10, hs_ppm: 10000, hs_fq: 5, hs_fppm: 10000, hs_fce: 98, hs_sq: 5, hs_sin: 50, hs_sout: 4, hs_ratio: 1.5 }, s = (id, f, o) => [id, at(S, o || {}, f)];
 const h2sroe = {
-  topics: ['roe', 'so2', 'scav'], states: [s('roe', 'hs_q'), s('roe', 'hs_q', { hs_q: 0.01 }), s('roe', 'hs_q', { hs_q: 50 }), s('so2', 'hs_fq'), s('scav', 'hs_sq'), s('scav', 'hs_sq', { hs_sout: 10 })],
+  topics: ['roe', 'so2', 'scav'], states: [s('roe', 'hs_q'), s('roe', 'hs_q', { hs_q: 0.01 }), s('roe', 'hs_q', { hs_q: 50 }), s('roe', 'hs_q', { hs_ppm: 50 }), s('roe', 'hs_q', { hs_ppm: 300 }), s('so2', 'hs_fq'), s('scav', 'hs_sq'), s('scav', 'hs_sq', { hs_sout: 10 })],
   fields: { roe: /^hs_(q|ppm)$/, so2: /^hs_f/, scav: /^hs_(s(q|in|out)|ratio)$/ }, menus: menu, after: folds, old: ['page', 'h2sroe'],
   flows: {
-    roe(app) { const B = 'hs_roe_res', r = '100 ppm radius'; at(S, {}, 'hs_q')(app); is(app, B, r, '1,798.3 ft'); is(app, B, '500 ppm radius', '821.8 ft'); one(app, S, { hs_ppm: 1000 }, B, r, '425.7 ft'); one(app, S, { hs_q: 50 }, B, r, '4,923.6 ft'); pct(app, S, { hs_q: 20 }, B, r, 54); one(app, S, { hs_ppm: 1 }, B, r, '5.6'); },
+    roe(app) { const B = 'hs_roe_res', r = '100 ppm radius'; at(S, {}, 'hs_q')(app); is(app, B, r, '1,798.3 ft'); is(app, B, '500 ppm radius', '821.8 ft'); one(app, S, { hs_ppm: 1000 }, B, r, '425.7 ft'); one(app, S, { hs_q: 50 }, B, r, '4,923.6 ft'); pct(app, S, { hs_q: 20 }, B, r, 54); one(app, S, { hs_ppm: 1 }, B, r, 'none: less than 100 ppm'); },
     so2(app) { const B = 'hs_so2_res', u = 'Unburned H2S'; at(S, {}, 'hs_fq')(app); is(app, B, 'SO2', '344.7 lb/hr'); is(app, B, 'SO2 per day', '3.752 t/d'); is(app, B, u, '3.742 lb/hr'); one(app, S, { hs_fce: 90 }, B, u, '18.71 lb/hr'); },
     scav(app) { const B = 'hs_scv_res'; at(S, {}, 'hs_sq')(app); is(app, B, 'H2S removed', '20.66 lb/d'); is(app, B, 'Product', '30.98 US gal/d'); is(app, B, 'Injection rate', '4.887 L/hr'); one(app, S, { hs_ratio: 1.9 }, B, 'Product', '39.25 US gal/d'); pct(app, S, { hs_sout: 0 }, B, 'Product', 9); }
   }

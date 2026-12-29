@@ -8,7 +8,7 @@ G.WTS_helpContent.factories.push({ group: 'overview', routes: ['home', 'help', '
 var R = 'v3.3.2', N = 'none', DASH = [{ sel: '#dash_search', n: 1 }, { sel: '#dash_quick', n: 2 }, { sel: '.dash-sec[data-group] .dash-card', n: 3 }];
 function v(alt, cap, co) { return [{ id: 'view', view: 'both', alt: alt, caption: cap, callouts: co }]; }
 return { guides: {
-home: { route: 'home', reviewed: 'v6.3', reviewedSrc: '2fd0604e', units: N, keywords: ['dashboard', 'start page', 'favourites', 'recent', 'job', 'search'],
+home: { route: 'home', reviewed: 'v6.3', reviewedSrc: '0dc5b4a0', units: N, keywords: ['dashboard', 'start page', 'favourites', 'recent', 'job', 'search'],
 notDocumented: [{ id: 'dash_search', why: 'the search box of step 2 (it has a placeholder, not a label)' }],
 purpose: 'The start page: the job at a glance, and every module in one list.',
 what: ['The first line is the job of the active well: its flow periods, the pages with results and the last report.', 'Below stands one box for each group of the menu, with one row for each module. The tooltip of a row says what the module does.'],

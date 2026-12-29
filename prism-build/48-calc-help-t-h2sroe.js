@@ -5,7 +5,7 @@ var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-h2sroe', routes: ['h2sroe'], build: function () {
-return { guides: { h2sroe: { route: 'h2sroe', reviewed: 'v6.6', reviewedSrc: '2b3a1667', units: 'dual', keywords: ['sour gas', 'ROE', 'triazine', 'SO2', 'evacuation', 'contingency plan', 'sweetening'],
+return { guides: { h2sroe: { route: 'h2sroe', reviewed: 'v6.6', reviewedSrc: 'a6be6c3c', units: 'dual', keywords: ['sour gas', 'ROE', 'triazine', 'SO2', 'evacuation', 'contingency plan', 'sweetening'],
 purpose: 'Radius of exposure for 100 and 500 ppm H2S, SO2 from flaring sour gas, and the dose of a triazine-type scavenger.', boldExempt: ['Undo'],
 notDocumented: [{ pattern: '^hs_calc', why: 'the page calculates after every entry; the buttons have no place on the screen' }, { id: 'hs_useaof', why: 'stands in Take from as Gas Deliverability & AOF' }],
 topics: [{ id: 'roe', title: 'Radius of exposure', alias: ['page', 'h2sroe'],
@@ -14,7 +14,7 @@ quick: ['Type **Max. escape rate**: all the gas that could leave, for a producin
 inputs: ['Max. escape rate~hs_q~~{{10|gasRate}}~Worst case, not the test rate. The absolute open flow of [[gasdeliv]] is the usual choice for a well. Twice the rate gives 54 % more radius.',
 'H2S in gas~hs_ppm~~{{10000|concentration}}~Of the gas that escapes, from tubes or the laboratory. 1 % is 10,000 ppm: typing 1 for 1 % makes the circle vanish.'],
 outputs: ['100 ppm radius of exposure~The larger circle. At this level people have to leave at once.', '500 ppm radius of exposure~The smaller circle. People collapse here within minutes and can die.', 'H2S release~Pure H2S per day in the escaping gas. **Send to ▾** takes it to [[dispersion]] as a cold vent.', 'H2S mole fraction~The ppm divided by a million. Check it when you typed a per cent value.'],
-verdicts: ['✓~radius of exposure is under~The circle is smaller than {{50|length}}. Keep the normal precautions for sour gas.', '⚠~check for public areas~Look for people inside this circle. A contingency plan may be required: ask the authority before the test.',
+verdicts: ['✓~radius of exposure is under~The circle is smaller than {{50|length}}. Keep the normal precautions for sour gas.', '✓~cannot give~Air only thins the gas, so there is no such circle. Limits for people at work are lower: keep the detectors on.', '⚠~check for public areas~Look for people inside this circle. A contingency plan may be required: ask the authority before the test.',
 '⚠~radius of exposure exceeds~The circle is larger than {{3000|length}}. Plan it with the authority, or lower the rate that can escape.', '⚠~check for public roads~Plan how to close the roads inside this circle.'],
 method: ['Radius = (factor × H2S share × rate) to the power 0.6258. The factor is 1.589 for 100 ppm and 0.4546 for 500 ppm.', 'The formula of Texas Statewide Rule 36. It is also used in federal rules for wells on land.'],
 limits: ['A screening for flat ground and usual weather. Gas can lie in a valley or against a wall and stay strong much farther out.', 'Local rules and a dispersion study of the site come first.', 'It knows no wind direction: the circle counts on all sides.'],

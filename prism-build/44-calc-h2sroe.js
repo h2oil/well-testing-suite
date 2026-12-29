@@ -108,6 +108,7 @@
     //   mf = H2S mole fraction, Q = maximum volume available for escape, scf/d
     //   (14.65 psia, 60 °F; for a producing well the current adjusted open flow).
     // H2S mass release = Q · mf / 379.48 · 34.081 lb/d.
+    // 6.6: air only thins the gas, so a gas with less than 100 (500) ppm gives no circle of 100 (500) ppm: the radius is 0 (none100, none500).
     function roe(qMMscfd, ppm) {
         var q = Number(qMMscfd), c = Number(ppm), errors = [], bad = [];
         if (!(_fin(q) && q > 0 && q <= 10000)) { errors.push('Maximum escape rate must be above 0 and no more than 10,000 MMSCFD.'); bad.push('q'); }
@@ -115,11 +116,12 @@
         if (errors.length) return { ok: false, errors: errors, bad: bad };
         var bc = _basis();
         var mf = c / 1e6, Q = q * 1e6 * bc.toRule;       // scf/d at the rule's 14.65 psia / 60 °F
-        var x100 = Math.pow(ROE_K100 * mf * Q, ROE_EXP);
-        var x500 = Math.pow(ROE_K500 * mf * Q, ROE_EXP);
+        var no100 = c < 100, no500 = c < 500;
+        var x100 = no100 ? 0 : Math.pow(ROE_K100 * mf * Q, ROE_EXP);
+        var x500 = no500 ? 0 : Math.pow(ROE_K500 * mf * Q, ROE_EXP);
         var lbd = q * 1e6 * mf / bc.vm * MW_H2S;
         return {
-            ok: true, mf: mf, Q: Q, basis: bc,
+            ok: true, mf: mf, Q: Q, basis: bc, ppm: c, none100: no100, none500: no500,
             x100_ft: x100, x500_ft: x500, x100_m: x100 * FT_TO_M, x500_m: x500 * FT_TO_M,
             h2s_lbd: lbd, h2s_kgd: lbd * LB_TO_KG
         };
@@ -251,16 +253,20 @@
         if (!res) return;
         if (!r.ok) { _errors('hs_roe_res', 'roe', r.bad); return; }
         var v = '';
-        if (r.x100_ft < 50) v += _ok(_isMetric() ? '100 ppm radius of exposure is under 15.2 m (50 ft).' : '100 ppm radius of exposure is under 50 ft.');
+        var thin = function (n) { return _ok('The gas holds ' + _fa(r.ppm) + ' ppm H2S: it cannot give ' + n + ' ppm in the air.' + (n === 100 && r.ppm > 5 ? ' Limits for people at work are lower: keep the detectors on.' : '')); };
+        var none = function (n) { return 'none: less than ' + n + ' ppm in the gas'; };
+        if (r.none100) v += thin(100);
+        else if (r.x100_ft < 50) v += _ok(_isMetric() ? '100 ppm radius of exposure is under 15.2 m (50 ft).' : '100 ppm radius of exposure is under 50 ft.');
         else v += _warn('100 ppm radius of exposure is ' + _pair(r.x100_ft, 'ft', r.x100_m, 'm') + ' — check for public areas inside it; a contingency plan may be required.');
         if (r.x100_ft > 3000) v += _warn(_isMetric() ? '100 ppm radius of exposure exceeds 914 m (3,000 ft).' : '100 ppm radius of exposure exceeds 3,000 ft.');
+        if (r.none500 && !r.none100) v += thin(500);
         if (r.x500_ft >= 50) v += _warn('500 ppm radius of exposure is ' + _pair(r.x500_ft, 'ft', r.x500_m, 'm') + ' — check for public roads inside it.');
         res.innerHTML =
             '<div class="rbox"><div class="rbox-title">Radius of Exposure</div>' +
             _row('H2S mole fraction', _fmt(r.mf, 6)) +
             _row('Escape rate', _pair(r.Q, 'scf/d', r.Q * ((G.WTS_units && G.WTS_units.gasBasis) ? G.WTS_units.gasBasis.sm3PerScf({ Tb_F: 60, Pb_psia: 14.65 }) : SCF_TO_M3), 'Sm³/d')) +   // 4.7 (units-07): standard m³, follows the metric gas basis
-            _row('100 ppm radius of exposure', _pair(r.x100_ft, 'ft', r.x100_m, 'm')) +
-            _row('500 ppm radius of exposure', _pair(r.x500_ft, 'ft', r.x500_m, 'm')) +
+            _row('100 ppm radius of exposure', r.none100 ? none(100) : _pair(r.x100_ft, 'ft', r.x100_m, 'm')) +
+            _row('500 ppm radius of exposure', r.none500 ? none(500) : _pair(r.x500_ft, 'ft', r.x500_m, 'm')) +
             _row('H2S release', _pair(r.h2s_lbd, 'lb/d', r.h2s_kgd, 'kg/d')) +
             v +
             _note('Screening formula from Texas Statewide Rule 36 (also used in US federal onshore H2S rules). ' +

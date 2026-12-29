@@ -76,6 +76,9 @@
 //   WTS_chokeperf_sachdeva({s64, cd, p1a, p2a, x1, rhoL, rhoG1, k, sg, cL})   Sachdeva et al. (1986) continuous two-phase
 //                                  model → {ok, yc, y, critical, regime, G lbm/ft²s, w lbm/s, n, it, converged} (A2, provisional)
 //   WTS_chokeperf_liquidCv({cv | s64 + cd, sg, dp_psi | q_bpd})            liquid valve-coefficient law → {ok, cv, q_bpd, dp_psi}
+//   WTS_chokeperf_liquidLimit({s64 | d2, cd, wc, dp_psi})   the same bean with liquid alone, BPD: the upper limit of the bean correlations (6.6)
+//   WTS_chokeperf_limitText({name, q, lim, glr, crit, more})   the ⚠ line for a correlation above that limit
+//                                  WTS_chokeperf_compute puts the limit in only with input.limit === true (this page; other callers keep their numbers)
 //   WTS_chokeperf_SACHDEVA         {cd 0.75, cL, maxIt 30, verified:false, label, range}
 //
 // STATE
@@ -252,6 +255,21 @@
         return out;
     }
 
+    // 6.6: gas in the stream can only lower the liquid rate, so no correlation may give more than the bean passes as liquid alone at the same
+    // pressure drop: q = 1022.7·Cd·d²·√(Δp/SG). SG 0.85 for the oil and 1.0 for the water by the water cut; Cd at least 0.85, so that no valid
+    // rate is cut. An upper limit, not a rate: used where the gas-liquid ratio is below the range of the correlations.
+    function liquidLimit(o) {
+        var wc = _fin(o.wc) ? Math.min(Math.max(o.wc, 0), 100) / 100 : 0;
+        var r = liquidCv({ d_in: o.d2 > 0 ? Math.sqrt(o.d2) : o.s64 / 64, cd: Math.max(0.85, _fin(o.cd) ? o.cd : 0), sg: 0.85 * (1 - wc) + wc, dp_psi: o.dp_psi });
+        return r.ok ? r.q_bpd : NaN;
+    }
+    function limitText(o) {
+        var q = function (v) { return _u(v, 'liquidRate', 0, 'BPD', 1); };
+        return o.name + ' gives ' + q(o.q) + ', but this bean passes no more than ' + q(o.lim) + ' even as liquid alone. ' +
+            (o.crit === false ? 'The correlation does not hold at this pressure drop' : 'The gas-liquid ratio of ' + _u(o.glr, 'gor', 0, 'scf/STB', 1) + ' is below the range of the correlation') +
+            ': take ' + q(o.lim) + ' as the upper limit.' + (o.more ? ' ' + o.more : '');
+    }
+
     function _nextBeans(s64) {
         var up = [], below = null;
         for (var i = 0; i < BEANS.length; i++) {
@@ -374,23 +392,36 @@
                 p2CritMax: GILBERT_CRIT * (p1 + pA) - pA
             });
             if (_fin(qm) && (fl < 0.7 || fl > 1.3)) out.warnings.push('Measured rate is ' + _fmt(100 * (fl - 1), 0) + ' % off ' + CORR[corrKey].name + ': the correlation constants are field fits — tuning is applied to the bean-up.');
+            // 6.6: the upper limit (option: only this page asks for it). A measured rate above it says that this bean passes more: the limit goes up with it.
+            var lim = i.limit === true ? function (s, pw) { return liquidLimit({ s64: s, wc: wc, dp_psi: Math.max(0, pw - (_fin(p2) ? p2 : 0)) }); } : null, lim1 = lim ? lim(s64, p1) : Infinity, up = 1;
+            if (qSel > lim1) {
+                out.limited = true; out.qCorr = qSel; out.q = lim1; out.qOil = lim1 * (1 - wc / 100); if (!_fin(qm)) out.q0 = lim1;
+            }
+            if (lim && _fin(qm) && qm > lim1) up = qm / lim1;
+            var most = function (s, pw) { return lim ? up * lim(s, pw) : Infinity; };
             if (_fin(pws)) {
                 var q0l = out.q0;
                 nb.up.forEach(function (s) {
                     // Straight wellhead line through (0, pws) and (q0, p1) meets q = K(S)·pwh:
                     //   pwh = q0·pws / (K(S)·(pws − p1) + q0)
-                    var K = Kof(s), pwhN = q0l * pws / (K * (pws - p1) + q0l), qn = K * pwhN;
-                    out.beanUp.push({ s64: s, q: qn, qOil: qn * (1 - wc / 100), pwh: pwhN, dqPct: 100 * (qn / q0l - 1),
+                    var K = Kof(s), pwhN = q0l * pws / (K * (pws - p1) + q0l), qn = K * pwhN, cut = qn > most(s, pwhN);
+                    if (cut) {      // where the wellhead line meets the lower of the correlation and the limit
+                        var lo = pwhN, hi = pws;
+                        for (var it = 0; it < 100; it++) { var m = (lo + hi) / 2; if (Math.min(K * m, most(s, m)) > q0l * (pws - m) / (pws - p1)) hi = m; else lo = m; }
+                        pwhN = (lo + hi) / 2; qn = q0l * (pws - pwhN) / (pws - p1);
+                    }
+                    out.beanUp.push({ s64: s, q: qn, qOil: qn * (1 - wc / 100), pwh: pwhN, limited: cut, dqPct: 100 * (qn / q0l - 1),
                         critical: _fin(p2) ? (p2 + pA) / (pwhN + pA) <= GILBERT_CRIT : null });
                 });
                 out.qwAt = function (pwhG) { return pwhG >= pws ? 0 : q0l * (pws - pwhG) / (pws - p1); };
             } else {
                 nb.up.forEach(function (s) {
-                    var qn = Kof(s) * p1;
-                    out.beanUp.push({ s64: s, q: qn, qOil: qn * (1 - wc / 100), pwh: null, dqPct: 100 * (qn / out.q0 - 1), critical: out.critical });
+                    var qn = Kof(s) * p1, cut = qn > most(s, p1);
+                    if (cut) qn = most(s, p1);
+                    out.beanUp.push({ s64: s, q: qn, qOil: qn * (1 - wc / 100), pwh: null, limited: cut, dqPct: 100 * (qn / out.q0 - 1), critical: out.critical });
                 });
             }
-            out.qcAt = function (s, pwhG) { return Kof(s) * pwhG; };
+            out.qcAt = function (s, pwhG) { return lim ? Math.min(Kof(s) * pwhG, most(s, pwhG)) : Kof(s) * pwhG; };
             out.pMin = 0;
         }
         if (!nb.up.length) out.warnings.push('The bean is at or above the largest standard size (128/64"): no bean-up rows.');
@@ -406,6 +437,13 @@
     G.WTS_chokeperf_BEANS = BEANS.slice();
     G.WTS_chokeperf_sachdeva = sachdeva;
     G.WTS_chokeperf_liquidCv = liquidCv;
+    G.WTS_chokeperf_liquidLimit = liquidLimit;
+    G.WTS_chokeperf_limitText = limitText;
+    G.WTS_methods = G.WTS_methods || { queue: [] };
+    (G.WTS_methods.register || function (e) { (G.WTS_methods.queue = G.WTS_methods.queue || []).push(e); })({
+        key: 'choke.limit.liquid', module: 'chokeperf', title: 'Upper limit of the bean correlations: the bean with liquid alone', status: 'assumption', kind: 'assumption',
+        source: 'incompressible orifice, Cd 0.85, SG 0.85 for oil and 1.0 for water', test: null, usedBy: ['chokeperf', 'choke', 'chokeflow'], isDefault: true,
+        note: '49-calc-chokeperf.js WTS_chokeperf_liquidLimit: an upper limit where the gas-liquid ratio is below the range of the correlations, not a rate' });
     G.WTS_chokeperf_SACHDEVA = { cd: SACH.cd, cL: SACH.cL, maxIt: SACH.maxIt, verified: SACH.verified, label: SACH.label, range: { beanMin: SACH.range.beanMin, beanMax: SACH.range.beanMax } };
 
     // ── Page ─────────────────────────────────────────────────────────
@@ -463,8 +501,8 @@
         } else {
             h += '<div class="rbox"><div class="rbox-title">Multiphase Bean Correlations</div>' +
                 _row('Selected correlation', r.corrName) +
-                _row('Liquid rate (selected)', _qTxt(r, r.q, 0)) +
-                _row('Oil rate (selected)', _qTxt(r, r.qOil, 0)) +
+                _row('Liquid rate (selected)', (r.limited ? 'at most ' : '') + _qTxt(r, r.q, 0)) +
+                _row('Oil rate (selected)', (r.limited ? 'at most ' : '') + _qTxt(r, r.qOil, 0)) +
                 _row('Gas–liquid ratio', _u(r.glr, 'gor', 0, 'scf/STB', 1)) +
                 (r.ratio != null ? _row('Actual ratio p2/p1 (absolute)', _fmt(r.ratio, 4)) : '') +
                 _row('Highest downstream pressure for critical flow', _u(r.p2CritMax, 'pressureG', 0, 'psig')) +
@@ -485,10 +523,12 @@
                 : _warn('Subcritical flow: p2/p1 = ' + _fmt(r.ratio, 3) + ' > ' + _fmt(r.rc, 3) + ' — the rate depends on the downstream pressure.');
         } else if (r.critical == null) {
             v += _warn('Downstream pressure not given: critical flow (p2/p1 ≤ 0.588) is assumed; the correlations do not apply to subcritical flow.');
-        } else {
+        } else if (!r.critical || !r.limited) {
             v += r.critical ? _ok('Critical flow: p2/p1 = ' + _fmt(r.ratio, 3) + ' ≤ 0.588 (Gilbert) — the bean correlations apply.')
                 : _warn('Not critical: p2/p1 = ' + _fmt(r.ratio, 3) + ' > 0.588 — the bean correlations over-predict the rate.');
         }
+        if (r.limited) v += _warn(limitText({ name: r.corrName.replace(/ \(.*$/, ''), q: r.qCorr, lim: r.q, glr: r.glr, crit: r.critical,
+            more: r.qm > r.q ? 'The measured rate is above it too: check the bean for wear, the pressures and the meter.' : '' }));
         r.warnings.forEach(function (w) { v += _warn(w); });
         h += '<div class="rbox"><div class="rbox-title">Checks</div>' + v + '</div>';
         // Bean-up
@@ -500,15 +540,16 @@
             var qd = r.fluid === 'gas' ? 0 : (met ? 1 : 0);
             h += '<tr><td>' + _size(r.s64) + ' now</td><td>' + _fmt(_dv(r.q0, r.fluid === 'gas' ? 'gasRateSmall' : 'liquidRate'), qd) + '</td>' +
                 (r.fluid === 'liquid' ? '<td>' + _fmt(_dv(r.q0 * (1 - r.wc / 100), 'liquidRate'), qd) + '</td>' : '') +
-                '<td>' + _fmt(_dv(r.p1, 'pressureG'), 0) + '</td><td>—</td><td>' + (r.critical === false ? 'subcritical' : 'critical') + '</td></tr>';
+                '<td>' + _fmt(_dv(r.p1, 'pressureG'), 0) + '</td><td>—</td><td>' + (r.limited && r.qm == null ? 'upper limit' : r.critical === false ? 'subcritical' : 'critical') + '</td></tr>';
             r.beanUp.forEach(function (b) {
                 h += '<tr><td>' + _size(b.s64) + '</td><td>' + _fmt(_dv(b.q, r.fluid === 'gas' ? 'gasRateSmall' : 'liquidRate'), qd) + '</td>' +
                     (r.fluid === 'liquid' ? '<td>' + _fmt(_dv(b.qOil, 'liquidRate'), qd) + '</td>' : '') +
                     '<td>' + (b.pwh == null ? '(held)' : _fmt(_dv(b.pwh, 'pressureG'), 0)) + '</td><td>' + (b.dqPct >= 0 ? '+' : '') + _fmt(b.dqPct, 1) + ' %</td>' +
-                    '<td>' + (b.critical == null ? '—' : b.critical ? 'critical' : 'subcritical') + '</td></tr>';
+                    '<td>' + (b.limited ? 'upper limit' : b.critical == null ? '—' : b.critical ? 'critical' : 'subcritical') + '</td></tr>';
             });
             h += '</tbody></table></div>';
             if (r.fluid === 'liquid' && r.beanUp.some(function (b) { return b.critical === false; })) h += _warn('Some bean-up rows are not in critical flow: the WHP falls below 1.7 × the downstream pressure, so those rates read high.');
+            if (r.fluid === 'liquid' && r.beanUp.some(function (b) { return b.limited; })) h += _warn('Rows marked "upper limit": the correlation gives more than the bean passes as liquid alone, so the rate as liquid alone stands there.');
             if (r.fluid === 'gas' && r.beanUp.some(function (b) { return b.critical === false; })) h += _warn('Some bean-up rows are subcritical: the downstream pressure now controls the rate.');
         }
         h += '<div class="chart-wrap"><canvas id="ck_chart" width="600" height="340"></canvas></div></div>';
@@ -610,7 +651,7 @@
             co2: _num('ck_co2'), h2s: _num('ck_h2s'), n2: _num('ck_n2'), k: _num('ck_k'), z: _num('ck_z'), n: _num('ck_n'),
             glr: _num('ck_glr'), wc: _num('ck_wc'), corr: _str('ck_corr'), pws: _num('ck_pws'),
             qm: fluid === 'gas' ? _num('ck_qmg') : _num('ck_qml'),
-            patm: _patmIn()
+            patm: _patmIn(), limit: true
         };
     }
 
@@ -663,6 +704,7 @@
             rates: r.rates || null, beanUp: r.beanUp.map(function (x) { return { s64: x.s64, q: x.q, pwh: x.pwh, critical: x.critical }; }),
             ts: Date.now()
         };
+        if (r.limited) G.WTS_state.chokeperf.limited = true;      // 6.6: q is the upper limit, not the correlation
         if (res) {
             res.innerHTML = _resultsHtml(r);
             res.setAttribute('data-done', '1');
@@ -764,7 +806,8 @@
             // the number a tester came for stands first
             answers: function (F) {
                 var s = G.WTS_state && G.WTS_state.chokeperf, r = _pws ? _pws.r : s && s.ok ? s : null, g = gas(), v = function (t) { return r ? F.val(t).replace(/ \(.*$/, '') : '—'; };
-                return [{ label: g ? 'Gas rate' : 'Liquid rate', value: v(g ? 'Gas rate' : 'Liquid rate'), open: 'rate' }].concat(g ? [] : [{ label: 'Oil rate', value: v('Oil rate'), open: 'rate' }],
+                var cap = !g && r && r.limited, most = cap ? { st: 'warn', title: 'Upper limit: the bean as liquid alone. See the line under the results' } : {};
+                return [Object.assign({ label: g ? 'Gas rate' : 'Liquid rate', value: v(g ? 'Gas rate' : 'Liquid rate'), open: 'rate' }, most)].concat(g ? [] : [Object.assign({ label: 'Oil rate', value: v('Oil rate'), open: 'rate' }, most)],
                     [{ label: 'Flow regime', value: !r ? '—' : r.critical == null ? 'taken as critical' : r.critical ? 'Critical' : 'Sub-critical', st: !r || r.critical ? null : 'warn', open: 'rate', title: r && r.critical == null ? 'No downstream pressure given: not judged' : '', at: '.pgk-say' }, { label: 'Critical up to', value: v('Highest downstream pressure'), open: 'rate', title: 'Highest downstream pressure for critical flow' }]);
             },
             left: [{ head: 'Bean and pressures', ids: ['ck_fluid', 'ck_size', 'ck_sunit', 'ck_p1', 'ck_p2', 'ck_t'] }, { head: 'Fluid', ids: ['ck_sg', 'ck_glr', 'ck_wc', 'ck_corr'] },

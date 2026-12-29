@@ -207,9 +207,12 @@ module.exports = [
       const hp = parseFloat(real.rationale.match(/drop the Hi-Pilot to ≤ ([\d.]+)/)[1]);
       const chk = H(app.toWin(Object.assign({}, inp, { gasModel: 'real', hiPilotSetting_psig: hp })));      // 6.6: the number itself passes (rounded down)
       assert.ok(chk.pass, 'the suggested Hi-Pilot passes its own check: ' + chk.timeToReachRV_s);
-      // A pass that rests on Z: real 2.47 s > 2.0 s response > ideal 1.54 s → caution note.
+      // 2.47 s at constant temperature > 2.0 s response: a pass until 6.6. With the gas warming up it is 1.48 s, so the page is not sure (A10).
       const mid = H(app.toWin(Object.assign({}, inp, { gasModel: 'real', esdResponseTime_s: 2.0 })));
-      assert.ok(mid.pass && mid.notes.some((x) => /rests on real-gas Z/.test(x)), mid.notes.join(' | '));
+      assert.ok(!mid.pass && mid.verdict === 'unsure', mid.verdict); assert.within(mid.timeToReachRV_warm_s, tR / 1.72, tR / 1.6);
+      // A pass that rests on Z: SG 0.9 at 60 °F, 700 → 1,000 psig: 3.66 s with the gas warming up > 3.55 s response > 3.46 s of the ideal gas → caution note.
+      const thin = H(app.toWin(Object.assign({}, inp, { gasModel: 'real', gasSG: 0.9, sectionGasTemp_F: 60, hiPilotSetting_psig: 700, rdSetting_psig: 1000, esdResponseTime_s: 3.55 })));
+      assert.ok(thin.pass && thin.notes.some((x) => /rests on real-gas Z/.test(x)), thin.notes.join(' | '));
       assert.ok(!real.notes.some((x) => /rests on real-gas Z/.test(x)), 'no caution when both fail');
       app.hook.nav('esdhi'); app.flush(10);
       app.click('wts_esdhi_calc');

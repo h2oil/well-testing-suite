@@ -1094,6 +1094,8 @@
     }
 
     // ── Discharge pressure (plan §4.11.1) ────────────────────────────
+    // a pressure limit as it is printed (whole psig or kPa(g)), never above the exact value
+    function _downP(v) { return _isM() ? Math.floor(v * 6.894757293168 + 1e-6) / 6.894757293168 : Math.floor(v + 1e-9); }
     function injectionPressure(i) {
         i = i || {};
         var L = _lib(), pt = L && L.point(i.point);
@@ -1126,7 +1128,11 @@
         var mawpIn = _opt(i.mawp, NaN), pumpP = _opt(i.pumpRating, _opt(i.pumpPmax, NaN));
         var mawp = _fin(mawpIn) ? mawpIn : (_fin(pumpP) ? pumpP : null);
         var lo = Math.max(1.10 * pReqPeak, pBack), hi = mawp;
+        // 6.6: at the flowhead and downhole the tie-in is part of the circuit. While nobody entered the lowest MAWP, the flowhead class limits the relief valve too
+        var clsTop = _opt(i.whclass, NaN), byClass = !!pt.wellbore && !_fin(mawpIn) && _fin(clsTop) && (hi == null || clsTop < hi), noRoom = byClass && lo > clsTop + 1e-9;
+        if (byClass) hi = clsTop;
         var band = { lo: lo, hi: hi, ok: hi == null ? null : lo <= hi + 1e-9 };
+        if (byClass) { band.by = 'class'; band.noRoom = noRoom; band.over = pReqPeak > clsTop; }
         var chem = L.find(i.chem), dPdT = chem ? chem.dPdT : null;
         if (dhOk) { dh.verdicts.forEach(function (x) { verdicts.push(x); }); dh.warnings.forEach(function (x) { warnings.push(x); }); }
         else if (pt.key === 'dh') {
@@ -1137,7 +1143,9 @@
         if (pt.wellbore && mawp != null && mawp < sithp) verdicts.push(_V('bad', 'below_sithp', 'Discharge circuit rated ' + F.pG(mawp) + ', below the shut-in wellhead pressure ' + F.pG(sithp) + '.'));
         if (pt.wellbore && _fin(whc) && sithp > whc) verdicts.push(_V('bad', 'class', 'SITHP exceeds the flowhead class (' + F.pG(sithp) + ' against ' + F.pG(whc) + ').'));
         if (mawp != null && mawp < pRating - 1e-9) verdicts.push(_V('bad', 'below_rating', 'Discharge circuit rated ' + F.pG(mawp) + ', below the required rating ' + F.pG(pRating) + '.'));
-        if (band.ok === false) verdicts.push(_V('bad', 'psv_band', 'Relief valve band is empty: the set pressure must be at least ' + F.pG(lo) + ' but the circuit MAWP is ' + F.pG(hi) + '.'));
+        if (noRoom && !(sithp > whc)) verdicts.push(_V('warn', 'class_room', pReqPeak > hi ? 'The discharge pressure ' + F.pG(pReqPeak) + ' is above the flowhead class ' + F.pG(hi) + '. Take a higher class.'
+            : 'The flowhead class ' + F.pG(hi) + ' is less than 10 % above the discharge pressure ' + F.pG(pReqPeak) + '. Set the relief valve at ' + F.pG(_downP(hi)) + ' at most, or take a higher class.'));
+        if (band.ok === false && !noRoom) verdicts.push(_V('bad', 'psv_band', 'Relief valve band is empty: the set pressure must be at least ' + F.pG(lo) + ' but the circuit MAWP is ' + F.pG(hi) + '.'));
         var advice = [];
         if (pt.key === 'tank') verdicts.push(_V('warn', 'anti_siphon', 'Atmospheric tank: fit an anti-siphon / back-pressure valve set at least ' + F.dp(25) + ' above the suction head.'));
         else advice.push(_V('warn', 'backflow', BACKFLOW));
@@ -2593,7 +2601,9 @@
         h += _rrow('Back-pressure basis', _qv(ip.pBack, 'pressureG', 0, 'psig') + ' (' + (ip.downhole && ip.pBack === ip.downhole.pBack && ip.downhole.si !== 'gas' ? 'shut-in pressure at depth less a gas column: a leaking valve is assumed to let gas fill the line' : bb) + ')');
         h += _rrow('Minimum discharge-circuit rating', _qv(ip.pRating, 'pressureG', 0, 'psig'));
         h += _rrow('Pump pressure capability', ps.pMax != null ? _qv(ps.pMax, 'pressureG', 0, 'psig') + (ps.pOk ? ' ✓' : ' ✗') : '—');
-        h += _rrow('Relief-valve set band', ip.psvBand.hi != null ? _qv(ip.psvBand.lo, 'pressureG', 0, 'psig') + ' to ' + _qv(ip.psvBand.hi, 'pressureG', 0, 'psig') + (ip.psvBand.ok === false ? ' ✗ empty' : '')
+        var top = ip.psvBand.by === 'class' ? _qv(_downP(ip.psvBand.hi), 'pressureG', 0, 'psig') : '';
+        h += _rrow('Relief-valve set band', ip.psvBand.noRoom ? (ip.psvBand.over ? '⚠ none: the discharge pressure is above the flowhead class ' + top : '⚠ ' + top + ' at most (flowhead class): less than 10 % above the discharge pressure')
+            : ip.psvBand.hi != null ? _qv(ip.psvBand.lo, 'pressureG', 0, 'psig') + ' to ' + (top ? top + ' (flowhead class)' : _qv(ip.psvBand.hi, 'pressureG', 0, 'psig')) + (ip.psvBand.ok === false ? ' ✗ empty' : '')
             : 'at least ' + _qv(ip.psvBand.lo, 'pressureG', 0, 'psig'));
         if (ip.dPdT_psiF != null) {
             h += _rrow('Blocked-in pressure rise', _isM() ? _nf(ip.dPdT_psiF * 6.894757293168 * 1.8, 0) + ' kPa per °C (' + _nf(ip.dPdT_psiF * 30 * 6.894757293168, 0) + ' kPa for a 16.7 °C rise)'
@@ -2663,7 +2673,7 @@
         if (ln.water > 0) echo.push('water ' + _nf(ln.water * 100, 0) + ' %');
         echo.push('allowance ' + _qv(ip.breakdown.allowance, 'pressure', 0, 'psi'));
         var mv = r.input.lines[ln.n - 1].mawp, mawpIn = mv !== '' && mv != null && _fin(Number(mv));
-        echo.push(mawpIn ? 'MAWP ' + _qv(Number(mv), 'pressureG', 0, 'psig') : 'MAWP = pump rating');
+        echo.push(mawpIn ? 'MAWP ' + _qv(Number(mv), 'pressureG', 0, 'psig') : 'MAWP = pump rating' + (ip.psvBand.by === 'class' ? ' (tie-in: flowhead class)' : ''));
         h += _rrow('Line settings', echo.join(' · '), true);
         if (c && c.cautions) h += _next('lines', 'is-wide') + _rrow('Chemical cautions', c.cautions, true);
         h += '</div>'; var seen = {};

@@ -229,4 +229,21 @@ module.exports = [
   { route: 'project', at: /^project\.storage\.keys\.wts_page_flare\.(f\.fl_clbl|x\.thresholds\.0\.lbl)$/, text: /^(Emergency short|Equipment, no people)$/, reason: 'A12: the same name in the stored page', section: '5.5' },
   { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.(flare\.(inputs\.3\.items\.1\.value|results\.0\.items(\.length|\.\d+|\.\d+\.(text@\d+|head\.(length|[78])|rows\.\d+\.(length|[78]|0\.t)))$)|prv\.inputs\.\d+\.items\.7\.label$)/, reason: 'A2, A8, A12: the same columns, note and names in the stored pages of the Quick Report', section: '5.5' },
   // ── end E4 ──
+  // ── corrections of the engineering check, lane E8 (tests/calc-eng66-e8.test.js): the id of the point stands first ──
+  { route: 'esdhi', at: /^(model|json)\.results\.\d+\.items\.\d+\.rows\b/, reason: 'A10: new row "Time to reach RV, gas warming up"; margin and vented gas go by the shorter time, the rows below move down by one', section: '8.1' },
+  { route: 'esdhi', at: /^((model|json)\.results\.\d+\.items\.\d+\.text(@\d+)?|csv(@\d+)?)$/, reason: 'A7: a relief valve or a pilot above the MAWP is no pass; A10: the verdict and its text go by the time with the gas warming up', section: '8.1' },
+  { route: 'esdhi', step: /above MAWP/, at: /^(model|json)\.results\.\d+\.items\.\d+\.(sem|level)$/, reason: 'A7: this case is NOT PROTECTED now, red and not green', section: '8.1' },
+  { route: 'cheminj', at: /^(model|csv|json)\b/, text: /flowhead class\)|psig to|kPa\(g\) to|MAWP = pump rating/, reason: 'A9: the relief-valve band ends at the flowhead class, 5,000 psi, and not at the rating of the pump; the line settings say so', section: '8.1' },
+  { route: 'chokeperf', step: /oil well, not critical/, at: /^(model|csv|json)\.?/, reason: 'B9: two of the next beans gave more than the bean passes as liquid alone; that rate stands there as the upper limit, with a line that says so', section: '8.1' },
+  { route: 'chokeperf', step: /oil well, not critical/, at: /^(fingerprint|run\.outputs)$/, reason: 'B9: the hashes of those rows', section: '8.1' },
+  { route: 'chokeflow', at: /^(model|csv|json|fingerprint|run\.)/, reason: 'B12: words only: the liquid rate (oil and water) in place of the oil rate, the GOR label with water, and the new row "Holds for": critical flow only. Both rates and all of the gas card are equal', section: '8.1' },
+  { route: 'h2sroe', step: /small, clean gas/, at: /^(model|csv|json|fingerprint|run\.)/, reason: 'E8.m2: gas with 100 ppm cannot give 500 ppm in the air: no 500 ppm radius, and a line that says so', section: '8.1' },
+  { route: 'esdhi', at: /^run\.methods$/, reason: 'A10: the time with the gas warming up stands in the methods register as an assumption', section: '8.1' },
+  { route: 'choke', at: /^run\.methods$/, reason: 'B9: the upper limit (liquid alone) stands in the methods register as an assumption', section: '8.1' },
+  { route: 'chokeperf', at: /^run\.(methods|run)$/, reason: 'B9: the upper limit (liquid alone) stands in the methods register as an assumption', section: '8.1' },
+  { route: 'project', at: /^project\.wts\.cheminj\.result\.lines\.\d+\.pressure\.psvBand\./, reason: 'A9: the band as on the page, with the reason of its top', section: '8.1' },
+  { route: 'project', at: /^project\.wts\.h2sroe\.roe\.(ppm|none100|none500)$/, reason: 'E8.m2: whether the gas can give this level at all', section: '8.1' },
+  { route: 'project', at: /^project\.hydrate\.nodes\.\d+\.(inlet|at_inlet)$/, reason: 'E8.m1: the gas at the wellhead is judged; with a warm inflow no other value changes', section: '8.1' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.(chokeflow|cheminj)\./, text: /(Gilbert|psig to|kPa\(g\) to|flowhead class|MAWP = pump rating)/, reason: 'A9, B12: the same rows in the pages stored for the Quick Report', section: '8.1' },
+  // ── end lane E8 ──
 ];

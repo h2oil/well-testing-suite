@@ -90,9 +90,20 @@
 //   reached; before, V_in was reported as vented on a PASS too):
 //      V_released = Q · 1e6 / 86400 · max(0, t_response − t_fill)   [scf]
 //
-//   Pass/fail rule:
-//      PASS  if  t_fill > t_response
-//      FAIL  if  t_fill ≤ t_response
+//   6.6: the gas in the section warms while it is pressed together, so the
+//   pressure rises faster than at constant temperature. Second time
+//   (ASSUMPTION: no heat goes to the steel; upper bound of the effect):
+//      t_warm = t_fill / k,  k = Cp/Cv of the real gas at the RV pressure
+//   (WTS_gaspvt_state; the ideal-gas inventory takes the ideal-gas k).
+//
+//   Verdict (result.verdict), by the shorter of the two times:
+//      'pass'         t_warm > t_response
+//      'unsure'       t_fill > t_response ≥ t_warm
+//      'fail'         t_fill ≤ t_response
+//      'unprotected'  before all these: RV above 105 % of the MAWP, or the
+//                     Hi-Pilot above the MAWP. No time can make up for it.
+//   result.pass is true for 'pass' only. timeToReachRV_s stays the time at
+//   constant temperature; margin and vented gas go by the shorter time.
 //
 // ════════════════════════════════════════════════════════════════════
 
@@ -267,6 +278,13 @@
             }
         };
     }
+    // Cp/Cv for the time with the gas warming up (6.6, ASSUMPTION: no heat to the steel). Real-gas value at the RV pressure from the Gas PVT engine;
+    // never below the ideal-gas one (next to the critical point the correlation is not to be trusted downwards). 1.4 where the engine has no answer.
+    function _kWarm(real, sg, pAbs, tF) {
+        var g = (_isNum(sg) && sg >= 0.55) ? sg : 0.65, st = (typeof G.WTS_gaspvt_state === 'function') ? G.WTS_gaspvt_state(g, pAbs, tF) : null;
+        if (!st || !(st.k > 1)) return 1.4;
+        return real && st.kReal > st.k ? st.kReal : st.k;
+    }
     function compute(inputs) {
         var result = {
             inventoryAtHiPilot_scf: NaN,
@@ -352,13 +370,22 @@
         // part of it vented through the RV: only what arrives after the RV
         // setting is reached (t_fill) and before the ESD closes (t_resp).
         var Vin = qScfS * tResp;
-        var margin = tFill - tResp;
-        var pass = (tFill > tResp);
-        var Vrel = pass ? 0 : qScfS * (tResp - tFill);
+        // 6.6: the time with the gas warming up, per inventory model. Without the gasModel key both models are worked out and the shorter time counts.
+        var models = [zm], kOf = function (z, rd) { return _kWarm(z.model === 'real', SG, rd + P_ATM, T_use); };
+        if (governing && tFillReal != null && isFinite(tFillReal)) models = [_zModel('real', SG, T_use), _zModel('ideal', SG, T_use)];
+        var warm = function (hp, rd) { return Math.min.apply(null, models.map(function (z) { return V_std * (z.m(rd + P_ATM) - z.m(hp + P_ATM)) / P_STD / qScfS / kOf(z, rd); })); };
+        var tWarm = Math.min(tFill, warm(HP, RD));
+        var margin = tWarm - tResp, hasMawp = _isNum(MAWP) && MAWP > 0;
+        var rvHigh = hasMawp && RD > MAWP * 1.05 + 0.5, hpHigh = hasMawp && HP > MAWP + 0.5;      // 0.5 psi: a setting typed in whole kPa may equal the MAWP on the screen
+        var pass = !rvHigh && !hpHigh && tWarm > tResp;
+        var verdict = rvHigh || hpHigh ? 'unprotected' : pass ? 'pass' : tFill > tResp ? 'unsure' : 'fail';
+        var Vrel = tWarm > tResp ? 0 : qScfS * (tResp - tWarm);
 
         result.inventoryAtHiPilot_scf       = inv_HP;
         result.inventoryAtRD_scf            = inv_RD;
         result.timeToReachRV_s              = tFill;
+        result.timeToReachRV_warm_s         = tWarm;
+        result.verdict                      = verdict;
         result.gasReleasedToAtmosphere_scf  = Vrel;
         result.gasEnteringDuringESD_scf     = Vin;
         result.pass                         = pass;
@@ -382,20 +409,32 @@
         // Build rationale narrative.
         // The highest Hi-Pilot whose fill time is still longer than the response time (V_std·(m(RV) − m(HP))/P_std = q·t_resp), and the
         // lowest RV that does it at this Hi-Pilot. 6.6: they are said rounded to the safe side, in the unit on the screen (_lim).
+        // Both by the time with the gas warming up: that one is the shorter.
         var dM = (qScfS * tResp * P_STD) / V_std;
-        var HPstar = zm.m(RD + P_ATM) - dM > 0 ? zm.inv(zm.m(RD + P_ATM) - dM) - P_ATM : -P_ATM;
-        var RDstar = zm.inv(zm.m(HP + P_ATM) + dM) - P_ATM;
-        var hasMawp = _isNum(MAWP) && MAWP > 0;
+        var HPstar = Math.min.apply(null, models.map(function (z) { var m = z.m(RD + P_ATM) - dM * kOf(z, RD); return m > 0 ? z.inv(m) - P_ATM : -P_ATM; }));
+        var RDstar = HP + 1; while (RDstar < 30000 && !(warm(HP, RDstar) > tResp)) RDstar = HP + 2 * (RDstar - HP);
+        for (var lo = HP, it = 0; it < 60; it++) { var mid = 0.5 * (lo + RDstar); if (warm(HP, mid) > tResp) RDstar = mid; else lo = mid; }
+        var rvHelps = RDstar <= 15000 && warm(HP, RDstar) > tResp;      // a set pressure beyond every equipment is no advice
         result.hiPilotMaxPass_psig = HPstar;
         var hpLim = _lim(HPstar, 'pressureG', 0, 'psig', false, true), hpMawp = hasMawp ? _lim(0.9 * MAWP, 'pressureG', 0, 'psig', false) : null;
         if (hpMawp && hpMawp.n < hpLim.n) hpLim = hpMawp;
         // the setting to go to: '' when even a pilot at 0 psig trips too late
-        result.hiPilotAdvice = hpLim.n >= 0 ? hpLim.text : '';
+        // (with the RV above 105 % of the MAWP no pilot setting helps: '' too)
+        result.hiPilotAdvice = hpLim.n >= 0 && !rvHigh ? hpLim.text : '';
         var rationale = '';
-        if (pass) {
+        if (verdict === 'unprotected') {
+            var P = function (v) { return _u(v, 'pressureG', 0, 'psig'); };
+            result.unprotected = [];
+            if (rvHigh) result.unprotected.push('the RV opens at ' + P(RD) + ', above the section MAWP ' + P(MAWP) + '. The section passes its MAWP before the RV opens.');
+            if (hpHigh) result.unprotected.push('the Hi-Pilot trips at ' + P(HP) + ', above the section MAWP ' + P(MAWP) + '.');
+            rationale = 'NOT PROTECTED — ' + result.unprotected.join(' Also ') + ' The time to the RV does not count then. '
+                + 'Set the RV at or below the MAWP and the Hi-Pilot at ' + _lim(0.9 * MAWP, 'pressureG', 0, 'psig', false).text
+                + ' or below (90 % of the MAWP), or correct the MAWP.'
+                + (tWarm > tResp ? '' : ' The RV setting would also be reached in ' + tWarm.toFixed(2) + ' s, inside the ' + tResp.toFixed(1) + ' s ESD response.');
+        } else if (pass) {
             rationale = 'PASS — at the chosen Hi-Pilot of ' + _u(HP, 'pressureG', 0, 'psig') + ', '
-                + 'the section reaches the RV setting in ' + tFill.toFixed(2)
-                + ' s, leaving a margin of ' + margin.toFixed(2) + ' s above the ESD '
+                + 'the section reaches the RV setting in ' + tWarm.toFixed(2)
+                + ' s with the gas warming up (' + tFill.toFixed(2) + ' s at constant temperature), leaving a margin of ' + margin.toFixed(2) + ' s above the ESD '
                 + 'response time of ' + tResp.toFixed(1) + ' s. '
                 + _uInt(Vin, 'gasVolumeStd', 'scf') + ' enters the section during the ESD '
                 + 'response; the RV is not reached, so nothing vents.';
@@ -415,25 +454,29 @@
             var rd_relief = (hasMawp && RD < MAWP - 0.5) ? (' Note also that the RV setting (' + _u(RD, 'pressureG', 0, 'psig')
                 + ') is below the section MAWP (' + _u(MAWP, 'pressureG', 0, 'psig')
                 + '); raising a single RV up to MAWP is permissible (ASME VIII-1 UG-134).') : '';
-            var rdUp = _lim(RDstar, 'pressureG', 0, 'psig', true, true), rdOk = !hasMawp || rdUp.n <= _lim(MAWP, 'pressureG', 6, 'psig', false).n;
+            var rdUp = _lim(RDstar, 'pressureG', 0, 'psig', true, true), rdOk = rvHelps && (!hasMawp || rdUp.n <= _lim(MAWP, 'pressureG', 6, 'psig', false).n);
             var rdRaise = rdOk
                 ? ', OR raise the RV to ≥ ' + rdUp.text + (hasMawp ? ' (at or below MAWP)' : ' (only if MAWP allows)')
-                : ' (raising the RV to ' + (Math.round(RDstar) > MAWP ? _u(RDstar, 'pressureG', 0, 'psig') : rdUp.text) + ' would put its set pressure above MAWP — not permitted for a single relief device)';
+                : !rvHelps ? ' (no RV setting helps)'
+                : ' (raising the RV to ' + rdUp.text + ' would put its set pressure above MAWP — not permitted for a single relief device)';
 
-            rationale = 'FAIL — at the chosen Hi-Pilot of ' + _u(HP, 'pressureG', 0, 'psig') + ', '
-                + 'the section reaches the RV in only ' + tFill.toFixed(2)
-                + ' s, which is shorter than the ' + tResp.toFixed(1) + ' s ESD response: about '
+            rationale = (verdict === 'unsure'
+                ? 'NOT SURE — at the chosen Hi-Pilot of ' + _u(HP, 'pressureG', 0, 'psig') + ', the section reaches the RV in ' + tFill.toFixed(2)
+                    + ' s at constant temperature, but in ' + tWarm.toFixed(2) + ' s when the gas warms up and no heat goes to the steel (assumption). That is'
+                : 'FAIL — at the chosen Hi-Pilot of ' + _u(HP, 'pressureG', 0, 'psig') + ', the section reaches the RV in only ' + tFill.toFixed(2)
+                    + ' s, or ' + tWarm.toFixed(2) + ' s with the gas warming up, which is')
+                + ' shorter than the ' + tResp.toFixed(1) + ' s ESD response: ' + (verdict === 'unsure' ? 'up to ' : 'about ')
                 + _uInt(Vrel, 'gasVolumeStd', 'scf') + ' vents through the RV before the ESD closes. '
                 + (result.hiPilotAdvice ? 'To pass: drop the Hi-Pilot to ≤ ' + result.hiPilotAdvice + rdRaise + ', '
                     : 'No Hi-Pilot setting is low enough here: even ' + _u(0, 'pressureG', 0, 'psig') + ' trips too late' + (rdOk ? '' : rdRaise) + '. To pass: '
                         + (rdOk ? 'raise the RV to ≥ ' + rdUp.text + (hasMawp ? ' (at or below MAWP)' : ' (only if MAWP allows)') + ', OR ' : ''))
-                + (result.hiPilotAdvice ? 'OR ' : '') + 'reduce the ESD response time below ' + (Math.floor(tFill * (tFill < 0.1 ? 1e4 : 100) + 1e-9) / (tFill < 0.1 ? 1e4 : 100)).toFixed(tFill < 0.1 ? 4 : 2) + ' s.'
+                + (result.hiPilotAdvice ? 'OR ' : '') + 'reduce the ESD response time below ' + (Math.floor(tWarm * (tWarm < 0.1 ? 1e4 : 100) + 1e-9) / (tWarm < 0.1 ? 1e4 : 100)).toFixed(tWarm < 0.1 ? 4 : 2) + ' s.'
                 + rd_relief;
         }
         result.rationale = rationale;
 
         // Engineering notes.
-        if (_isNum(MAWP) && MAWP > 0 && RD > MAWP * 1.05 + 0.5) {
+        if (rvHigh) {
             result.notes.push('Caution — RV set pressure (' + _u(RD, 'pressureG', 0, 'psig')
                 + ') is above 105 % of MAWP (' + _lim(MAWP * 1.05, 'pressureG', 0, 'psig', false).text
                 + '), the highest set pressure ASME VIII-1 UG-134 allows even for a supplemental device. '
@@ -447,7 +490,7 @@
         // Hi-Pilot practice: set at least 10 % below MAWP (≤ 90 % of MAWP), so the pilot
         // shuts the well in well before the relief device is challenged.
         result.hiPilotMax_psig = (_isNum(MAWP) && MAWP > 0) ? 0.9 * MAWP : null;
-        if (_isNum(HP) && _isNum(MAWP) && MAWP > 0 && HP > MAWP) {
+        if (hpHigh) {
             result.notes.push('Caution — Hi-Pilot setting is ABOVE MAWP. Set the Hi-Pilot at least 10 % below MAWP (≤ '
                 + _lim(0.9 * MAWP, 'pressureG', 0, 'psig', false).text + ') or re-rate the section.');
         } else if (_isNum(HP) && _isNum(MAWP) && MAWP > 0 && HP > 0.9 * MAWP + 0.5) {
@@ -472,6 +515,11 @@
     }
     G.WTS_esdHiPilot_compute = compute;
     G.WTS_esdHiPilot_LOCATIONS = LOCATIONS;
+    G.WTS_methods = G.WTS_methods || { queue: [] };
+    (G.WTS_methods.register || function (e) { (G.WTS_methods.queue = G.WTS_methods.queue || []).push(e); })({
+        key: 'esdhi.fill.warm', module: 'esdhi', title: 'Fill time of a closed section with the gas warming up (time at constant temperature ÷ Cp/Cv)', status: 'assumption', kind: 'assumption',
+        source: 'real-gas Cp/Cv at the relief setting (Gas PVT engine); no heat to the steel', test: null, usedBy: ['esdhi'], isDefault: true,
+        note: '23-esd-hipilot.js: PASS needs both times longer than the ESD response, NOT SURE when only the one at constant temperature is' });
 
     // ───────────────────────────────────────────────────────────────
     // Helper — read shared WTS_state to pre-fill SG / Q / temp
@@ -641,8 +689,10 @@
           + '  <div class="info-bar">'
           + '    Hi-Pilot (PSH) sizing for ESD protection. Computes the time the section '
           + '    takes to reach the RV setting under catastrophic backflow, and compares '
-          + '    that against the ESD response window. Screening calc at constant section '
-          + '    temperature: the time shown is for real gas (Z by DAK), with the ideal-gas '
+          + '    that against the ESD response window. Two times are worked out: at constant '
+          + '    section temperature, and with the gas warming up while it is pressed together '
+          + '    (assumption: no heat to the steel). PASS needs both to be long enough. '
+          + '    Screening calc: the time shown is for real gas (Z by DAK), with the ideal-gas '
           + '    time beside it.'
           + '  </div>'
           + '  <div class="cols-2">'
@@ -850,11 +900,11 @@
                 wts_esdhi_hp: ['Hi-pilot setting', 0, Infinity], wts_esdhi_rd: ['RV setting', 0, Infinity], wts_esdhi_mawp: ['Section MAWP', 0, Infinity, '', { blank: true }], wts_esdhi_tresp: ['ESD response time', 0, Infinity, 's', { above: true }] },
             fold: [['Method and limits', '.info-bar']],
             answers: function () {
-                var r = st(); if (!r) return [{ label: 'Hi-pilot', value: '—' }, { label: 'Highest setting', value: '—' }, { label: 'Time to reach RV', value: '—' }, { label: 'Margin', value: '—' }, { label: 'Gas through the RV', value: '—' }];
+                var r = st(); if (!r) return [{ label: 'Hi-pilot', value: '—' }, { label: 'Highest setting', value: '—' }, { label: 'Time to reach RV, warm', value: '—' }, { label: 'Margin', value: '—' }, { label: 'Gas through the RV', value: '—' }];
                 // a pass is green only when nothing is left to look at: every note except the plain information on Z, and settings nobody compared with a MAWP
-                var s = r.pass ? 'ok' : 'bad', look = _noMawp() || r.notes.some(function (x) { return !/^Real-gas Z governs/.test(x); });
-                return [{ label: 'Hi-pilot', value: r.pass ? 'PASS' : 'FAIL', st: r.pass && look ? 'warn' : s, title: r.pass && look ? 'It passes, with something to look at: see the notes' : '', at: '#wts_esdhi_results>:first-child' },
-                    { label: 'Highest setting', value: r.hiPilotAdvice || 'none passes', st: r.hiPilotAdvice ? null : 'bad', title: 'The highest hi-pilot that still passes with these values' + (_noMawp() ? '; no MAWP given' : ', and at most 90 % of the MAWP'), at: _why }, { label: 'Time to reach RV', value: _fmt(r.timeToReachRV_s, 2) + ' s', st: s }, { label: 'Margin', value: _fmt(r.marginSeconds, 2) + ' s', st: s },
+                var V = { pass: ['PASS', 'ok'], unsure: ['NOT SURE', 'warn'], fail: ['FAIL', 'bad'], unprotected: ['NOT PROTECTED', 'bad'] }[r.verdict], s = V[1], sT = r.pass ? 'ok' : r.marginSeconds > 0 ? null : r.verdict === 'unsure' ? 'warn' : 'bad', look = _noMawp() || r.notes.some(function (x) { return !/^Real-gas Z governs/.test(x); });
+                return [{ label: 'Hi-pilot', value: V[0], st: r.pass && look ? 'warn' : s, title: r.pass && look ? 'It passes, with something to look at: see the notes' : '', at: '#wts_esdhi_results>:first-child' },
+                    { label: 'Highest setting', value: r.hiPilotAdvice || 'none passes', st: r.hiPilotAdvice ? null : 'bad', title: 'The highest hi-pilot that still passes with these values' + (_noMawp() ? '; no MAWP given' : ', and at most 90 % of the MAWP'), at: _why }, { label: 'Time to reach RV, warm', value: _fmt(r.timeToReachRV_warm_s, 2) + ' s', st: sT, title: 'With the gas warming up; ' + _fmt(r.timeToReachRV_s, 2) + ' s at constant temperature' }, { label: 'Margin', value: _fmt(r.marginSeconds, 2) + ' s', st: sT },
                     { label: 'Gas through the RV', value: _uInt(r.gasReleasedToAtmosphere_scf, 'gasVolumeStd', 'scf'), st: r.gasReleasedToAtmosphere_scf > 0 ? 'bad' : null }]; },
             checks: function () { return st() && _noMawp() ? [{ st: 'warn', text: 'MAWP not given: the settings are not checked against it.' }] : []; },
             bar: {
@@ -941,8 +991,8 @@
         var hp    = _readNum('wts_esdhi_hp');
         var rd    = _readNum('wts_esdhi_rd');
         // Pass status — pull from last calc if any.
-        var passNow = _res ? _res.pass : (G.WTS_state && G.WTS_state.esdHiPilot)
-            ? G.WTS_state.esdHiPilot.pass : null;
+        var last = _res || (G.WTS_state && G.WTS_state.esdHiPilot) || null;
+        var passNow = !last || last.verdict === 'unsure' ? null : last.pass;
         var box = document.getElementById('wts_esdhi_svg');
         if (box) box.innerHTML = _schematicSVG(key, hp, rd, passNow);
         _drawStrip(key, hp, rd, passNow);
@@ -987,10 +1037,16 @@
                 + _esc(r.rationale) + '</p>';
         }
 
-        var passColor = r.pass ? '#3fb950' : '#f85149';
-        var passBg    = r.pass ? 'rgba(63,185,80,.10)' : 'rgba(248,81,73,.10)';
-        var passBdr   = r.pass ? 'rgba(63,185,80,.30)' : 'rgba(248,81,73,.30)';
-        var passLabel = r.pass
+        var unsure = r.verdict === 'unsure';
+        var passColor = r.pass ? '#3fb950' : unsure ? 'var(--yellow)' : '#f85149';
+        var passBg    = r.pass ? 'rgba(63,185,80,.10)' : unsure ? 'rgba(210,153,34,.10)' : 'rgba(248,81,73,.10)';
+        var passBdr   = r.pass ? 'rgba(63,185,80,.30)' : unsure ? 'rgba(210,153,34,.30)' : 'rgba(248,81,73,.30)';
+        var tw = _fmt(r.timeToReachRV_warm_s, 1), tr = _fmt(inputs.esdResponseTime_s, 1);
+        if (tw === tr) tw = _fmt(r.timeToReachRV_warm_s, 2);
+        var passLabel = r.verdict === 'unprotected' ? '✗ NOT PROTECTED — ' + r.unprotected.join(' Also ')
+            : unsure ? '⚠ NOT SURE — the gas warms up while it is pressed together. Then the RV is reached in about ' + tw + ' s, inside the ' + tr + ' s response. '
+                + (r.hiPilotAdvice ? 'Lower the Hi-Pilot or make the ESD faster.' : 'No Hi-Pilot is low enough: make the ESD faster.')
+            : r.pass
             ? '✓ PASS — t_fill > t_response by ' + r.marginSeconds.toFixed(2) + ' s'
             : '✗ FAIL — Hi-pilot would NOT prevent overpressure (t_fill = '
                 + r.timeToReachRV_s.toFixed(2) + ' s, ESD = '
@@ -1034,11 +1090,13 @@
             + _uInt(r.inventoryAtRD_scf, 'gasVolumeStd', 'scf') + '</td></tr>'
             + '<tr><td>Time to reach RV</td><td>'
             + _fmt(r.timeToReachRV_s, 2) + ' s</td></tr>'
+            + '<tr><td>Time to reach RV, gas warming up</td><td>'
+            + _fmt(r.timeToReachRV_warm_s, 2) + ' s</td></tr>'
             + '<tr><td>Gas entering section during ESD</td><td>'
             + _uInt(r.gasEnteringDuringESD_scf, 'gasVolumeStd', 'scf') + '</td></tr>'
             + '<tr><td>Gas released to atmos. through the RV</td><td>'
             + _uInt(r.gasReleasedToAtmosphere_scf, 'gasVolumeStd', 'scf') + '</td></tr>'
-            + '<tr><td>Margin (t_fill − t_resp)</td><td>'
+            + '<tr><td>Margin (shorter time − t_resp)</td><td>'
             + _fmt(r.marginSeconds, 2) + ' s</td></tr>'
             + '<tr><td>Standard-volume basis</td><td>'
             + _esc(r.basis ? r.basis.label + (r.basis.fromSetting ? ' (app setting)' : ' (calculator default)') : '—') + '</td></tr>';
@@ -2383,6 +2441,9 @@
     //
     // Required depression puts T_hyd m below the protected temperature
     // T_protect = min(T_op, T_target) (4.6.2; the target alone before),
+    // 6.6: the first node is judged at its inlet too (P / T upstream = gas at the
+    // wellhead): the end that needs the larger rate sets T_hyd, rate and risk
+    // (at_inlet), and a line in warnings names it. Not with 'legacy' / 'v462'.
     // T_target missing = T_op. T of the risk classes is the same protected
     // temperature, so risk and rate never contradict each other.
     // ───────────────────────────────────────────────────────────────
@@ -2446,19 +2507,38 @@
             var depressionRequired = T_hyd - (T_prot - safety);
             if (depressionRequired < 0) depressionRequired = 0;
 
-            var inj = engine
-                ? _engineNode(depressionRequired, qw, inhibKey, { qg_MMscfd: qg, P_psia: P_dn_psia, T_F: T_dn, dT: depressionRequired, basis: basis })
-                : WTS_hydrate_injection_rate(depressionRequired, qw, inhibKey,
-                    { legacy: legacy, qg_MMscfd: qg, P_psia: P_dn_psia, T_F: T_dn });
+            var dose = function (dT, P, T) {
+                return engine
+                ? _engineNode(dT, qw, inhibKey, { qg_MMscfd: qg, P_psia: P, T_F: T, dT: dT, basis: basis })
+                : WTS_hydrate_injection_rate(dT, qw, inhibKey,
+                    { legacy: legacy, qg_MMscfd: qg, P_psia: P, T_F: T });
+            };
+            var inj = dose(depressionRequired, P_dn_psia, T_dn);
+            // The gas at the wellhead, before this segment: nobody else judges it.
+            var inlet = null, atInlet = false, P_node = P_dn_psia;
+            if (i === 0 && !legacy && inp.method !== 'v462' && typeof n.P_upstream_psig === 'number' && isFinite(n.P_upstream_psig)
+                && typeof n.T_upstream_F === 'number' && isFinite(n.T_upstream_F)) {
+                var P_in = Math.max(n.P_upstream_psig + 14.696, 14.696), T_in = n.T_upstream_F, Th_in = WTS_hydrate_temp(P_in, gasSG), dT_in = Th_in - (T_in - safety);
+                inlet = { P_psia: P_in, T_F: T_in, T_hyd_F: Th_in, risk: dT_in < 0 ? 'green' : T_in > Th_in - 0.001 ? 'yellow' : 'red' };
+                if (inlet.risk !== 'green') {
+                    var gap = T_in - Th_in, d1 = _metric() || Math.abs(gap) < 1.5 ? 1 : 0;      // near the limit whole degrees would read "0 °F above"
+                    warnings.push('⚠ Wellhead: ' + _uT(T_in, d1) + ' is ' + (inlet.risk === 'red' ? _uDT(-gap, d1) + ' below' : 'only ' + _uDT(Math.max(gap, 0), d1) + ' above')
+                        + ' the hydrate temperature ' + _uT(Th_in, d1) + ' at ' + _fmt(_uval(n.P_upstream_psig, 'pressureG'), 0) + ' ' + (_metric() ? 'kPa(g)' : 'psig') + '.');
+                    var injIn = dose(dT_in, P_in, T_in), need = function (x) { return x.noRate ? Infinity : x.total_cc_min; }, a = need(injIn), b = need(inj);
+                    atInlet = a > b || (a === b && dT_in > depressionRequired + 1e-9);
+                    if (atInlet) { inj = injIn; depressionRequired = dT_in; T_hyd = Th_in; P_node = P_in; }
+                    if (inlet.risk === 'red' || risk === 'green') risk = inlet.risk;
+                }
+            }
             var nw = inj.warnings.slice();
             // A typed target is named whenever it is not the outlet temperature the node runs at.
             var byTarget = hasTarget && T_target < T_dn - 1e-6, unusedTarget = hasTarget && T_target > T_dn + 1e-6;
-            if (byTarget && depressionRequired > 0) nw.unshift('The rate is worked out for the target ' + _uT(T_target, 1) + '; the outlet temperature is ' + _uT(T_dn, 1) + '. Clear the target to use the outlet temperature.');
+            if (byTarget && depressionRequired > 0 && !atInlet) nw.unshift('The rate is worked out for the target ' + _uT(T_target, 1) + '; the outlet temperature is ' + _uT(T_dn, 1) + '. Clear the target to use the outlet temperature.');
             if (unusedTarget) nw.unshift(legacy
                 ? '⚠ The dose is worked out for ' + _uT(T_target, 1) + ', this segment runs at ' + _uT(T_dn, 1) + ': too little inhibitor.'
                 : '⚠ The target ' + _uT(T_target, 1) + ' is warmer than the outlet temperature ' + _uT(T_dn, 1) + ' and is not used: the rate is worked out for ' + _uT(T_dn, 1) + '.');
             // 5.0 (safety-improve-hydrate-pressure-range, O12): the gas-gravity fit states no pressure range — above the screening limit say so
-            if (P_dn_psia > HYD_P_RANGE_PSIA) nw.push('⚠ The node pressure ' + _uPa(P_dn_psia) + ' is above ' + _uPa(HYD_P_RANGE_PSIA) + ', beyond the screening range assumed for the gas-gravity hydrate correlation (provisional — not verified against a published example): use a lab or composition-based hydrate temperature.');
+            if (P_node > HYD_P_RANGE_PSIA) nw.push('⚠ The node pressure ' + _uPa(P_node) + ' is above ' + _uPa(HYD_P_RANGE_PSIA) + ', beyond the screening range assumed for the gas-gravity hydrate correlation (provisional — not verified against a published example): use a lab or composition-based hydrate temperature.');
             if (inj.noWater) nw.push('No free water entered and no water condenses at this node: enter the free-water rate (or the gas rate, so condensed water is counted) to get an inhibitor rate.');
             if (T_hyd < 32) {
                 nw.push('Hydrate temperature ' + _uT(T_hyd, 1) + ' is below ' + _uT(32, 0)
@@ -2489,6 +2569,8 @@
                 T_protect_F:            T_prot,
                 T_hyd_no_inhibitor_F:   T_hyd,
                 hydrate_risk:           risk,
+                inlet:                  inlet,          // first node only: the gas at the wellhead
+                at_inlet:               atInlet,        // T_hyd, depression and rate belong to the inlet, not to the outlet
                 safety_margin_F:        safety,
                 depression_required_F:  depressionRequired,
                 wt_pct_needed:          inj.wt_pct_needed,
@@ -2998,20 +3080,25 @@
         var T_prot    = seg.T_target_F == null ? seg.T_downstream_F : Math.min(seg.T_downstream_F, seg.T_target_F);
 
         var b = (_lastRes && _lastRes.basis) || null;
-        var W_eff = WTS_hydrate_wt_from_rate(seg.local_inj_cc_min, sy.qw, sy.inhibKey,
-            { qg_MMscfd: sy.qg, P_psia: P_dn_psia, T_F: seg.T_downstream_F, basis: b });
-        var dT    = W_eff > 0 ? _designDep(W_eff, sy.inhibKey) : 0;
-        var T_hyd_inj = T_hyd - dT;
-
-        var depressed_risk;
-        if (T_hyd_inj <= T_prot - sy.safety + 0.05) depressed_risk = 'green';
-        else if (T_hyd_inj < T_prot)                 depressed_risk = 'yellow';
-        else                                          depressed_risk = 'red';
+        var ndRes = _lastRes && _lastRes.nodes ? _lastRes.nodes[idx] : null;
+        // one end of the segment with the rate that is set: hydrate temperature with it, and what that means for the gas there
+        var end = function (P, T_F, Th, Tp) {
+            var W_eff = WTS_hydrate_wt_from_rate(seg.local_inj_cc_min, sy.qw, sy.inhibKey,
+                { qg_MMscfd: sy.qg, P_psia: P, T_F: T_F, basis: b });
+            var x = { T: Th - (W_eff > 0 ? _designDep(W_eff, sy.inhibKey) : 0) };
+            x.risk = x.T <= Tp - sy.safety + 0.05 ? 'green' : x.T < Tp ? 'yellow' : 'red';
+            return x;
+        };
+        var E = end(P_dn_psia, seg.T_downstream_F, T_hyd, T_prot), T_hyd_inj = E.T, depressed_risk = E.risk;
+        if (ndRes && ndRes.inlet && ndRes.inlet.risk !== 'green') {      // 6.6: the first segment has to be covered at the wellhead too
+            var I = end(ndRes.inlet.P_psia, ndRes.inlet.T_F, ndRes.inlet.T_hyd_F, ndRes.inlet.T_F), rank = { green: 0, yellow: 1, red: 2 };
+            if (ndRes.at_inlet) T_hyd_inj = I.T;
+            if (rank[I.risk] > rank[depressed_risk]) depressed_risk = I.risk;
+        }
 
         var injBox    = _byId('hy_thydInj_' + idx);
         var statusBox = _byId('hy_status_'  + idx);
         if (injBox)    injBox.textContent = _uT(T_hyd_inj, 1);
-        var ndRes = _lastRes && _lastRes.nodes ? _lastRes.nodes[idx] : null;
         if (statusBox && ndRes && ndRes.no_water && depressed_risk !== 'green') {   // 5.0: no water entered — not "more inhibitor"
             statusBox.style.background = _riskBg('yellow');
             statusBox.style.color      = _riskColor('yellow');
@@ -3032,6 +3119,7 @@
         return depressed_risk;
     }
 
+    function _wellheadLine(x) { return /^⚠ Wellhead: /.test(x); }
     function _warnHTML(list) {
         var h = '';
         for (var i = 0; i < list.length; i++) {
@@ -3097,6 +3185,8 @@
                 badgeEl.style.color      = _riskColor(nd.hydrate_risk);
                 if (nd.hydrate_risk === 'green') {
                     badgeEl.textContent = 'NO HYDRATE RISK (T_op > T_hyd + ' + mTxt.replace(' ', '') + ')';
+                } else if (nd.inlet && nd.inlet.risk === nd.hydrate_risk && (nd.at_inlet || nd.T_downstream_F > nd.T_hyd_no_inhibitor_F + safety)) {      // 6.6: the gas at the wellhead decides
+                    badgeEl.textContent = (nd.hydrate_risk === 'yellow' ? 'MARGINAL' : 'HYDRATE RISK') + ' at the wellhead, ' + _uT(nd.inlet.T_F, 1);
                 } else if (nd.by_target) {   // the typed target decides, not the temperature the segment runs at
                     badgeEl.textContent = (nd.hydrate_risk === 'yellow' ? 'MARGINAL' : 'HYDRATE RISK') + ' at the target ' + _uT(nd.T_target_F, 1)
                         + ' (outlet ' + _uT(nd.T_downstream_F, 1) + ')';
@@ -3138,6 +3228,7 @@
                     +   '<td>' + _fmt(_uval(rn2.T_hyd_no_inhibitor_F, 'temperature'), 1) + '</td>'
                     +   '<td>' + _fmt(_uval(rn2.T_downstream_F, 'temperature'), 1)
                     +       (rn2.by_target ? ', target ' + _fmt(_uval(rn2.T_target_F, 'temperature'), 1)
+                             : rn2.at_inlet ? ', wellhead ' + _fmt(_uval(rn2.inlet.T_F, 'temperature'), 1)
                              : rn2.target_unused ? ' ⚠ target ' + _fmt(_uval(rn2.T_target_F, 'temperature'), 1) + ' not used' : '') + '</td>'
                     +   '<td>' + _fmt(_uval(rn2.depression_required_F, 'tempDelta'), 1) + '</td>'
                     +   '<td>' + _fmt(rn2.wt_pct_needed, 1)         + '</td>'
@@ -3167,7 +3258,8 @@
                 +   (maxRec > 0 ? '<br><b>Largest single recommendation:</b> ' + _fmt(maxRec, 1) + ' cc/min at ' + _esc(maxLbl) + ' (one upstream injection point at this rate generally protects the system downstream)' : '')
                 + '</div>'
                 + ((results.errors && results.errors.length) ? '<div style="margin-top:6px;font-size:12px;color:var(--red)">' + results.errors.map(function (e) { return '<div>✗ ' + _esc(e) + '</div>'; }).join('') + '</div>' : '')
-                + (allWarn.length ? '<div style="margin-top:6px;font-size:11px;color:var(--yellow)">' + _warnHTML(allWarn) + '</div>' : '')
+                + allWarn.filter(_wellheadLine).map(function (x) { return '<div style="margin-top:6px;font-size:12px;color:var(--yellow)">' + _esc(x) + '</div>'; }).join('')      // 6.6: with its sign, so that the report has it as a warning
+                + (allWarn.length ? '<div style="margin-top:6px;font-size:11px;color:var(--yellow)">' + _warnHTML(allWarn.filter(function (x) { return !_wellheadLine(x); })) + '</div>' : '')
                 + '<div style="margin-top:6px;font-size:11px;opacity:0.75">'
                 +   'Recommended rates target a ' + mTxt + ' safety margin below the hydrate locus at the colder of T_op and the target. '
                 +   (inhibKey === 'deg' || inhibKey === 'teg'

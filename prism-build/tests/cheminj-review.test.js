@@ -150,7 +150,7 @@ module.exports = [
       assert.near(ln.pump.pMax, 2276, 1, 'drive-limited output');
       assert.strictEqual(ln.pump.pumpRating, 10000, 'body rating');
       assert.strictEqual(ln.pressure.mawp, 10000);
-      assert.ok(ln.pressure.psvBand.ok === true && ln.pressure.psvBand.hi === 10000, 'relief band 3,905 to 10,000 psig');
+      assert.ok(ln.pressure.psvBand.ok === true && ln.pressure.psvBand.hi === 5000 && ln.pressure.mawp === 10000, 'relief band 3,905 to 5,000 psig: the flowhead class is lower than the pump body (6.6)');
       const cs = codes(ln.verdicts);
       ['below_sithp', 'below_rating', 'psv_band'].forEach((k) => assert.ok(cs.indexOf(k) === -1, 'no ' + k));
       assert.ok(cs.indexOf('pressure') !== -1, 'capability ✗ still shown');

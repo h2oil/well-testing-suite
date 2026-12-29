@@ -77,9 +77,20 @@
 //   reached; before, V_in was reported as vented on a PASS too):
 //      V_released = Q · 1e6 / 86400 · max(0, t_response − t_fill)   [scf]
 //
-//   Pass/fail rule:
-//      PASS  if  t_fill > t_response
-//      FAIL  if  t_fill ≤ t_response
+//   6.6: the gas in the section warms while it is pressed together, so the
+//   pressure rises faster than at constant temperature. Second time
+//   (ASSUMPTION: no heat goes to the steel; upper bound of the effect):
+//      t_warm = t_fill / k,  k = Cp/Cv of the real gas at the RV pressure
+//   (WTS_gaspvt_state; the ideal-gas inventory takes the ideal-gas k).
+//
+//   Verdict (result.verdict), by the shorter of the two times:
+//      'pass'         t_warm > t_response
+//      'unsure'       t_fill > t_response ≥ t_warm
+//      'fail'         t_fill ≤ t_response
+//      'unprotected'  before all these: RV above 105 % of the MAWP, or the
+//                     Hi-Pilot above the MAWP. No time can make up for it.
+//   result.pass is true for 'pass' only. timeToReachRV_s stays the time at
+//   constant temperature; margin and vented gas go by the shorter time.
 //
 // ════════════════════════════════════════════════════════════════════
 
@@ -254,6 +265,13 @@
             }
         };
     }
+    // Cp/Cv for the time with the gas warming up (6.6, ASSUMPTION: no heat to the steel). Real-gas value at the RV pressure from the Gas PVT engine;
+    // never below the ideal-gas one (next to the critical point the correlation is not to be trusted downwards). 1.4 where the engine has no answer.
+    function _kWarm(real, sg, pAbs, tF) {
+        var g = (_isNum(sg) && sg >= 0.55) ? sg : 0.65, st = (typeof G.WTS_gaspvt_state === 'function') ? G.WTS_gaspvt_state(g, pAbs, tF) : null;
+        if (!st || !(st.k > 1)) return 1.4;
+        return real && st.kReal > st.k ? st.kReal : st.k;
+    }
     function compute(inputs) {
         var result = {
             inventoryAtHiPilot_scf: NaN,
@@ -339,13 +357,22 @@
         // part of it vented through the RV: only what arrives after the RV
         // setting is reached (t_fill) and before the ESD closes (t_resp).
         var Vin = qScfS * tResp;
-        var margin = tFill - tResp;
-        var pass = (tFill > tResp);
-        var Vrel = pass ? 0 : qScfS * (tResp - tFill);
+        // 6.6: the time with the gas warming up, per inventory model. Without the gasModel key both models are worked out and the shorter time counts.
+        var models = [zm], kOf = function (z, rd) { return _kWarm(z.model === 'real', SG, rd + P_ATM, T_use); };
+        if (governing && tFillReal != null && isFinite(tFillReal)) models = [_zModel('real', SG, T_use), _zModel('ideal', SG, T_use)];
+        var warm = function (hp, rd) { return Math.min.apply(null, models.map(function (z) { return V_std * (z.m(rd + P_ATM) - z.m(hp + P_ATM)) / P_STD / qScfS / kOf(z, rd); })); };
+        var tWarm = Math.min(tFill, warm(HP, RD));
+        var margin = tWarm - tResp, hasMawp = _isNum(MAWP) && MAWP > 0;
+        var rvHigh = hasMawp && RD > MAWP * 1.05 + 0.5, hpHigh = hasMawp && HP > MAWP + 0.5;      // 0.5 psi: a setting typed in whole kPa may equal the MAWP on the screen
+        var pass = !rvHigh && !hpHigh && tWarm > tResp;
+        var verdict = rvHigh || hpHigh ? 'unprotected' : pass ? 'pass' : tFill > tResp ? 'unsure' : 'fail';
+        var Vrel = tWarm > tResp ? 0 : qScfS * (tResp - tWarm);
 
         result.inventoryAtHiPilot_scf       = inv_HP;
         result.inventoryAtRD_scf            = inv_RD;
         result.timeToReachRV_s              = tFill;
+        result.timeToReachRV_warm_s         = tWarm;
+        result.verdict                      = verdict;
         result.gasReleasedToAtmosphere_scf  = Vrel;
         result.gasEnteringDuringESD_scf     = Vin;
         result.pass                         = pass;
@@ -369,20 +396,32 @@
         // Build rationale narrative.
         // The highest Hi-Pilot whose fill time is still longer than the response time (V_std·(m(RV) − m(HP))/P_std = q·t_resp), and the
         // lowest RV that does it at this Hi-Pilot. 6.6: they are said rounded to the safe side, in the unit on the screen (_lim).
+        // Both by the time with the gas warming up: that one is the shorter.
         var dM = (qScfS * tResp * P_STD) / V_std;
-        var HPstar = zm.m(RD + P_ATM) - dM > 0 ? zm.inv(zm.m(RD + P_ATM) - dM) - P_ATM : -P_ATM;
-        var RDstar = zm.inv(zm.m(HP + P_ATM) + dM) - P_ATM;
-        var hasMawp = _isNum(MAWP) && MAWP > 0;
+        var HPstar = Math.min.apply(null, models.map(function (z) { var m = z.m(RD + P_ATM) - dM * kOf(z, RD); return m > 0 ? z.inv(m) - P_ATM : -P_ATM; }));
+        var RDstar = HP + 1; while (RDstar < 30000 && !(warm(HP, RDstar) > tResp)) RDstar = HP + 2 * (RDstar - HP);
+        for (var lo = HP, it = 0; it < 60; it++) { var mid = 0.5 * (lo + RDstar); if (warm(HP, mid) > tResp) RDstar = mid; else lo = mid; }
+        var rvHelps = RDstar <= 15000 && warm(HP, RDstar) > tResp;      // a set pressure beyond every equipment is no advice
         result.hiPilotMaxPass_psig = HPstar;
         var hpLim = _lim(HPstar, 'pressureG', 0, 'psig', false, true), hpMawp = hasMawp ? _lim(0.9 * MAWP, 'pressureG', 0, 'psig', false) : null;
         if (hpMawp && hpMawp.n < hpLim.n) hpLim = hpMawp;
         // the setting to go to: '' when even a pilot at 0 psig trips too late
-        result.hiPilotAdvice = hpLim.n >= 0 ? hpLim.text : '';
+        // (with the RV above 105 % of the MAWP no pilot setting helps: '' too)
+        result.hiPilotAdvice = hpLim.n >= 0 && !rvHigh ? hpLim.text : '';
         var rationale = '';
-        if (pass) {
+        if (verdict === 'unprotected') {
+            var P = function (v) { return _u(v, 'pressureG', 0, 'psig'); };
+            result.unprotected = [];
+            if (rvHigh) result.unprotected.push('the RV opens at ' + P(RD) + ', above the section MAWP ' + P(MAWP) + '. The section passes its MAWP before the RV opens.');
+            if (hpHigh) result.unprotected.push('the Hi-Pilot trips at ' + P(HP) + ', above the section MAWP ' + P(MAWP) + '.');
+            rationale = 'NOT PROTECTED — ' + result.unprotected.join(' Also ') + ' The time to the RV does not count then. '
+                + 'Set the RV at or below the MAWP and the Hi-Pilot at ' + _lim(0.9 * MAWP, 'pressureG', 0, 'psig', false).text
+                + ' or below (90 % of the MAWP), or correct the MAWP.'
+                + (tWarm > tResp ? '' : ' The RV setting would also be reached in ' + tWarm.toFixed(2) + ' s, inside the ' + tResp.toFixed(1) + ' s ESD response.');
+        } else if (pass) {
             rationale = 'PASS — at the chosen Hi-Pilot of ' + _u(HP, 'pressureG', 0, 'psig') + ', '
-                + 'the section reaches the RV setting in ' + tFill.toFixed(2)
-                + ' s, leaving a margin of ' + margin.toFixed(2) + ' s above the ESD '
+                + 'the section reaches the RV setting in ' + tWarm.toFixed(2)
+                + ' s with the gas warming up (' + tFill.toFixed(2) + ' s at constant temperature), leaving a margin of ' + margin.toFixed(2) + ' s above the ESD '
                 + 'response time of ' + tResp.toFixed(1) + ' s. '
                 + _uInt(Vin, 'gasVolumeStd', 'scf') + ' enters the section during the ESD '
                 + 'response; the RV is not reached, so nothing vents.';
@@ -402,25 +441,29 @@
             var rd_relief = (hasMawp && RD < MAWP - 0.5) ? (' Note also that the RV setting (' + _u(RD, 'pressureG', 0, 'psig')
                 + ') is below the section MAWP (' + _u(MAWP, 'pressureG', 0, 'psig')
                 + '); raising a single RV up to MAWP is permissible (ASME VIII-1 UG-134).') : '';
-            var rdUp = _lim(RDstar, 'pressureG', 0, 'psig', true, true), rdOk = !hasMawp || rdUp.n <= _lim(MAWP, 'pressureG', 6, 'psig', false).n;
+            var rdUp = _lim(RDstar, 'pressureG', 0, 'psig', true, true), rdOk = rvHelps && (!hasMawp || rdUp.n <= _lim(MAWP, 'pressureG', 6, 'psig', false).n);
             var rdRaise = rdOk
                 ? ', OR raise the RV to ≥ ' + rdUp.text + (hasMawp ? ' (at or below MAWP)' : ' (only if MAWP allows)')
-                : ' (raising the RV to ' + (Math.round(RDstar) > MAWP ? _u(RDstar, 'pressureG', 0, 'psig') : rdUp.text) + ' would put its set pressure above MAWP — not permitted for a single relief device)';
+                : !rvHelps ? ' (no RV setting helps)'
+                : ' (raising the RV to ' + rdUp.text + ' would put its set pressure above MAWP — not permitted for a single relief device)';
 
-            rationale = 'FAIL — at the chosen Hi-Pilot of ' + _u(HP, 'pressureG', 0, 'psig') + ', '
-                + 'the section reaches the RV in only ' + tFill.toFixed(2)
-                + ' s, which is shorter than the ' + tResp.toFixed(1) + ' s ESD response: about '
+            rationale = (verdict === 'unsure'
+                ? 'NOT SURE — at the chosen Hi-Pilot of ' + _u(HP, 'pressureG', 0, 'psig') + ', the section reaches the RV in ' + tFill.toFixed(2)
+                    + ' s at constant temperature, but in ' + tWarm.toFixed(2) + ' s when the gas warms up and no heat goes to the steel (assumption). That is'
+                : 'FAIL — at the chosen Hi-Pilot of ' + _u(HP, 'pressureG', 0, 'psig') + ', the section reaches the RV in only ' + tFill.toFixed(2)
+                    + ' s, or ' + tWarm.toFixed(2) + ' s with the gas warming up, which is')
+                + ' shorter than the ' + tResp.toFixed(1) + ' s ESD response: ' + (verdict === 'unsure' ? 'up to ' : 'about ')
                 + _uInt(Vrel, 'gasVolumeStd', 'scf') + ' vents through the RV before the ESD closes. '
                 + (result.hiPilotAdvice ? 'To pass: drop the Hi-Pilot to ≤ ' + result.hiPilotAdvice + rdRaise + ', '
                     : 'No Hi-Pilot setting is low enough here: even ' + _u(0, 'pressureG', 0, 'psig') + ' trips too late' + (rdOk ? '' : rdRaise) + '. To pass: '
                         + (rdOk ? 'raise the RV to ≥ ' + rdUp.text + (hasMawp ? ' (at or below MAWP)' : ' (only if MAWP allows)') + ', OR ' : ''))
-                + (result.hiPilotAdvice ? 'OR ' : '') + 'reduce the ESD response time below ' + (Math.floor(tFill * (tFill < 0.1 ? 1e4 : 100) + 1e-9) / (tFill < 0.1 ? 1e4 : 100)).toFixed(tFill < 0.1 ? 4 : 2) + ' s.'
+                + (result.hiPilotAdvice ? 'OR ' : '') + 'reduce the ESD response time below ' + (Math.floor(tWarm * (tWarm < 0.1 ? 1e4 : 100) + 1e-9) / (tWarm < 0.1 ? 1e4 : 100)).toFixed(tWarm < 0.1 ? 4 : 2) + ' s.'
                 + rd_relief;
         }
         result.rationale = rationale;
 
         // Engineering notes.
-        if (_isNum(MAWP) && MAWP > 0 && RD > MAWP * 1.05 + 0.5) {
+        if (rvHigh) {
             result.notes.push('Caution — RV set pressure (' + _u(RD, 'pressureG', 0, 'psig')
                 + ') is above 105 % of MAWP (' + _lim(MAWP * 1.05, 'pressureG', 0, 'psig', false).text
                 + '), the highest set pressure ASME VIII-1 UG-134 allows even for a supplemental device. '
@@ -434,7 +477,7 @@
         // Hi-Pilot practice: set at least 10 % below MAWP (≤ 90 % of MAWP), so the pilot
         // shuts the well in well before the relief device is challenged.
         result.hiPilotMax_psig = (_isNum(MAWP) && MAWP > 0) ? 0.9 * MAWP : null;
-        if (_isNum(HP) && _isNum(MAWP) && MAWP > 0 && HP > MAWP) {
+        if (hpHigh) {
             result.notes.push('Caution — Hi-Pilot setting is ABOVE MAWP. Set the Hi-Pilot at least 10 % below MAWP (≤ '
                 + _lim(0.9 * MAWP, 'pressureG', 0, 'psig', false).text + ') or re-rate the section.');
         } else if (_isNum(HP) && _isNum(MAWP) && MAWP > 0 && HP > 0.9 * MAWP + 0.5) {
@@ -459,6 +502,11 @@
     }
     G.WTS_esdHiPilot_compute = compute;
     G.WTS_esdHiPilot_LOCATIONS = LOCATIONS;
+    G.WTS_methods = G.WTS_methods || { queue: [] };
+    (G.WTS_methods.register || function (e) { (G.WTS_methods.queue = G.WTS_methods.queue || []).push(e); })({
+        key: 'esdhi.fill.warm', module: 'esdhi', title: 'Fill time of a closed section with the gas warming up (time at constant temperature ÷ Cp/Cv)', status: 'assumption', kind: 'assumption',
+        source: 'real-gas Cp/Cv at the relief setting (Gas PVT engine); no heat to the steel', test: null, usedBy: ['esdhi'], isDefault: true,
+        note: '23-esd-hipilot.js: PASS needs both times longer than the ESD response, NOT SURE when only the one at constant temperature is' });
 
     // ───────────────────────────────────────────────────────────────
     // Helper — read shared WTS_state to pre-fill SG / Q / temp
@@ -628,8 +676,10 @@
           + '  <div class="info-bar">'
           + '    Hi-Pilot (PSH) sizing for ESD protection. Computes the time the section '
           + '    takes to reach the RV setting under catastrophic backflow, and compares '
-          + '    that against the ESD response window. Screening calc at constant section '
-          + '    temperature: the time shown is for real gas (Z by DAK), with the ideal-gas '
+          + '    that against the ESD response window. Two times are worked out: at constant '
+          + '    section temperature, and with the gas warming up while it is pressed together '
+          + '    (assumption: no heat to the steel). PASS needs both to be long enough. '
+          + '    Screening calc: the time shown is for real gas (Z by DAK), with the ideal-gas '
           + '    time beside it.'
           + '  </div>'
           + '  <div class="cols-2">'
@@ -837,11 +887,11 @@
                 wts_esdhi_hp: ['Hi-pilot setting', 0, Infinity], wts_esdhi_rd: ['RV setting', 0, Infinity], wts_esdhi_mawp: ['Section MAWP', 0, Infinity, '', { blank: true }], wts_esdhi_tresp: ['ESD response time', 0, Infinity, 's', { above: true }] },
             fold: [['Method and limits', '.info-bar']],
             answers: function () {
-                var r = st(); if (!r) return [{ label: 'Hi-pilot', value: '—' }, { label: 'Highest setting', value: '—' }, { label: 'Time to reach RV', value: '—' }, { label: 'Margin', value: '—' }, { label: 'Gas through the RV', value: '—' }];
+                var r = st(); if (!r) return [{ label: 'Hi-pilot', value: '—' }, { label: 'Highest setting', value: '—' }, { label: 'Time to reach RV, warm', value: '—' }, { label: 'Margin', value: '—' }, { label: 'Gas through the RV', value: '—' }];
                 // a pass is green only when nothing is left to look at: every note except the plain information on Z, and settings nobody compared with a MAWP
-                var s = r.pass ? 'ok' : 'bad', look = _noMawp() || r.notes.some(function (x) { return !/^Real-gas Z governs/.test(x); });
-                return [{ label: 'Hi-pilot', value: r.pass ? 'PASS' : 'FAIL', st: r.pass && look ? 'warn' : s, title: r.pass && look ? 'It passes, with something to look at: see the notes' : '', at: '#wts_esdhi_results>:first-child' },
-                    { label: 'Highest setting', value: r.hiPilotAdvice || 'none passes', st: r.hiPilotAdvice ? null : 'bad', title: 'The highest hi-pilot that still passes with these values' + (_noMawp() ? '; no MAWP given' : ', and at most 90 % of the MAWP'), at: _why }, { label: 'Time to reach RV', value: _fmt(r.timeToReachRV_s, 2) + ' s', st: s }, { label: 'Margin', value: _fmt(r.marginSeconds, 2) + ' s', st: s },
+                var V = { pass: ['PASS', 'ok'], unsure: ['NOT SURE', 'warn'], fail: ['FAIL', 'bad'], unprotected: ['NOT PROTECTED', 'bad'] }[r.verdict], s = V[1], sT = r.pass ? 'ok' : r.marginSeconds > 0 ? null : r.verdict === 'unsure' ? 'warn' : 'bad', look = _noMawp() || r.notes.some(function (x) { return !/^Real-gas Z governs/.test(x); });
+                return [{ label: 'Hi-pilot', value: V[0], st: r.pass && look ? 'warn' : s, title: r.pass && look ? 'It passes, with something to look at: see the notes' : '', at: '#wts_esdhi_results>:first-child' },
+                    { label: 'Highest setting', value: r.hiPilotAdvice || 'none passes', st: r.hiPilotAdvice ? null : 'bad', title: 'The highest hi-pilot that still passes with these values' + (_noMawp() ? '; no MAWP given' : ', and at most 90 % of the MAWP'), at: _why }, { label: 'Time to reach RV, warm', value: _fmt(r.timeToReachRV_warm_s, 2) + ' s', st: sT, title: 'With the gas warming up; ' + _fmt(r.timeToReachRV_s, 2) + ' s at constant temperature' }, { label: 'Margin', value: _fmt(r.marginSeconds, 2) + ' s', st: sT },
                     { label: 'Gas through the RV', value: _uInt(r.gasReleasedToAtmosphere_scf, 'gasVolumeStd', 'scf'), st: r.gasReleasedToAtmosphere_scf > 0 ? 'bad' : null }]; },
             checks: function () { return st() && _noMawp() ? [{ st: 'warn', text: 'MAWP not given: the settings are not checked against it.' }] : []; },
             bar: {
@@ -928,8 +978,8 @@
         var hp    = _readNum('wts_esdhi_hp');
         var rd    = _readNum('wts_esdhi_rd');
         // Pass status — pull from last calc if any.
-        var passNow = _res ? _res.pass : (G.WTS_state && G.WTS_state.esdHiPilot)
-            ? G.WTS_state.esdHiPilot.pass : null;
+        var last = _res || (G.WTS_state && G.WTS_state.esdHiPilot) || null;
+        var passNow = !last || last.verdict === 'unsure' ? null : last.pass;
         var box = document.getElementById('wts_esdhi_svg');
         if (box) box.innerHTML = _schematicSVG(key, hp, rd, passNow);
         _drawStrip(key, hp, rd, passNow);
@@ -974,10 +1024,16 @@
                 + _esc(r.rationale) + '</p>';
         }
 
-        var passColor = r.pass ? '#3fb950' : '#f85149';
-        var passBg    = r.pass ? 'rgba(63,185,80,.10)' : 'rgba(248,81,73,.10)';
-        var passBdr   = r.pass ? 'rgba(63,185,80,.30)' : 'rgba(248,81,73,.30)';
-        var passLabel = r.pass
+        var unsure = r.verdict === 'unsure';
+        var passColor = r.pass ? '#3fb950' : unsure ? 'var(--yellow)' : '#f85149';
+        var passBg    = r.pass ? 'rgba(63,185,80,.10)' : unsure ? 'rgba(210,153,34,.10)' : 'rgba(248,81,73,.10)';
+        var passBdr   = r.pass ? 'rgba(63,185,80,.30)' : unsure ? 'rgba(210,153,34,.30)' : 'rgba(248,81,73,.30)';
+        var tw = _fmt(r.timeToReachRV_warm_s, 1), tr = _fmt(inputs.esdResponseTime_s, 1);
+        if (tw === tr) tw = _fmt(r.timeToReachRV_warm_s, 2);
+        var passLabel = r.verdict === 'unprotected' ? '✗ NOT PROTECTED — ' + r.unprotected.join(' Also ')
+            : unsure ? '⚠ NOT SURE — the gas warms up while it is pressed together. Then the RV is reached in about ' + tw + ' s, inside the ' + tr + ' s response. '
+                + (r.hiPilotAdvice ? 'Lower the Hi-Pilot or make the ESD faster.' : 'No Hi-Pilot is low enough: make the ESD faster.')
+            : r.pass
             ? '✓ PASS — t_fill > t_response by ' + r.marginSeconds.toFixed(2) + ' s'
             : '✗ FAIL — Hi-pilot would NOT prevent overpressure (t_fill = '
                 + r.timeToReachRV_s.toFixed(2) + ' s, ESD = '
@@ -1021,11 +1077,13 @@
             + _uInt(r.inventoryAtRD_scf, 'gasVolumeStd', 'scf') + '</td></tr>'
             + '<tr><td>Time to reach RV</td><td>'
             + _fmt(r.timeToReachRV_s, 2) + ' s</td></tr>'
+            + '<tr><td>Time to reach RV, gas warming up</td><td>'
+            + _fmt(r.timeToReachRV_warm_s, 2) + ' s</td></tr>'
             + '<tr><td>Gas entering section during ESD</td><td>'
             + _uInt(r.gasEnteringDuringESD_scf, 'gasVolumeStd', 'scf') + '</td></tr>'
             + '<tr><td>Gas released to atmos. through the RV</td><td>'
             + _uInt(r.gasReleasedToAtmosphere_scf, 'gasVolumeStd', 'scf') + '</td></tr>'
-            + '<tr><td>Margin (t_fill − t_resp)</td><td>'
+            + '<tr><td>Margin (shorter time − t_resp)</td><td>'
             + _fmt(r.marginSeconds, 2) + ' s</td></tr>'
             + '<tr><td>Standard-volume basis</td><td>'
             + _esc(r.basis ? r.basis.label + (r.basis.fromSetting ? ' (app setting)' : ' (calculator default)') : '—') + '</td></tr>';
@@ -1141,7 +1199,7 @@
         esdResponseTime_s:   5,
         hiPilotSetting_psig: 130,
         rdSetting_psig:      135,
-        mawp_psig:           125
+        mawp_psig:           150
     });
     _check('low-Q case passes',           r6.pass === true);
     _check('rationale string is non-empty', r6.rationale && r6.rationale.length > 10);

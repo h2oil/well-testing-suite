@@ -538,9 +538,10 @@ module.exports = [
       const dh = C.injectionPressure(Object.assign({ point: 'dh' }, base));
       assert.strictEqual(dh.pBack, 3500); assert.ok(dh.warnings.some((w) => /surface figure can be too high or too low/.test(w)), 'downhole terms not included (3.2b)');
       assert.ok(codes(C.injectionPressure(Object.assign({ point: 'wh' }, base, { sithp: 6000 })).verdicts).indexOf('class') !== -1, 'SITHP above the flowhead class ✗');
-      // compute: PSV band upper bound defaults to the pump rating; a line MAWP below SITHP gives the ✗
+      // compute: PSV band upper bound defaults to the pump rating, at the flowhead not above its class (6.6, A9); a line MAWP below SITHP gives the ✗
       const r = okc(assert, compute(app, {}));
-      assert.near(r.lines[0].pressure.psvBand.hi, 10000, 1e-9, 'hi = air-driven pump rating');
+      assert.near(r.lines[0].pressure.psvBand.hi, 5000, 1e-9, 'hi = flowhead class'); assert.strictEqual(r.lines[0].pressure.mawp, 10000);
+      assert.near(okc(assert, compute(app, { spread: { whclass: '15000' } })).lines[0].pressure.psvBand.hi, 10000, 1e-9, 'hi = air-driven pump rating');
       const m = okc(assert, compute(app, { lines: [{ mawp: 3000 }] }));
       assert.ok(codes(m.lines[0].verdicts).indexOf('below_sithp') !== -1);
     },

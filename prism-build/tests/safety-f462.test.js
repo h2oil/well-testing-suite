@@ -280,7 +280,8 @@ module.exports = [
       assert.ok(!/vent to\s+atmosphere/.test(p.rationale), p.rationale);
       const f = C(app.toWin(Object.assign({}, base, { sectionVolume_ft3: 100, gasFlowRate_MMscfd: 5 })));
       assert.ok(!f.pass);
-      assert.near(f.gasReleasedToAtmosphere_scf, q * (5 - f.timeToReachRV_s), 1e-9);
+      assert.near(f.gasReleasedToAtmosphere_scf, q * (5 - f.timeToReachRV_warm_s), 1e-9);      // 6.6 (A10): from the time with the gas warming up, the shorter one
+      assert.within(f.timeToReachRV_s / f.timeToReachRV_warm_s, 1.25, 1.28, 'ideal-gas Cp/Cv of a 0.7 gas (no gasModel key: the ideal estimate is the shorter one here)');
       assert.near(f.timeToReachRV_s, 100 * 13 / 14.7 / q, 1e-9);
     },
   },

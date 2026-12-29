@@ -487,7 +487,9 @@ module.exports = [
       // 4.6.2: q·t_resp is the gas entering the section; only q·(t_resp − t_fill) vents through the RV
       // (the whole q·t_resp = 2,273 scf was reported as vented, on a PASS too).
       assert.near(cell('Gas entering section'), q * 5, 1);
-      assert.near(cell('Gas released'), q * (5 - tF), 2);                                // 1,971 scf (ideal 1,995)
+      // 6.6 (A10): the shorter time counts, with the gas warming up: t_fill ÷ Cp/Cv of the real gas at the RV (1.30 for SG 0.78 at 140 psia)
+      const tW = cell('Time to reach RV, gas warming up'); assert.within(tF / tW, 1.27, 1.33);
+      assert.near(cell('Gas released'), q * (5 - tW), 3);                                // 2,041 scf (1,971 at constant temperature)
       assert.includes(app.el('wts_esdhi_results').textContent, 'FAIL');
       set(app, { wts_esdhi_q: 1 });
       app.click('wts_esdhi_calc');

@@ -414,6 +414,9 @@
     //
     // Required depression puts T_hyd m below the protected temperature
     // T_protect = min(T_op, T_target) (4.6.2; the target alone before),
+    // 6.6: the first node is judged at its inlet too (P / T upstream = gas at the
+    // wellhead): the end that needs the larger rate sets T_hyd, rate and risk
+    // (at_inlet), and a line in warnings names it. Not with 'legacy' / 'v462'.
     // T_target missing = T_op. T of the risk classes is the same protected
     // temperature, so risk and rate never contradict each other.
     // ───────────────────────────────────────────────────────────────
@@ -477,19 +480,38 @@
             var depressionRequired = T_hyd - (T_prot - safety);
             if (depressionRequired < 0) depressionRequired = 0;
 
-            var inj = engine
-                ? _engineNode(depressionRequired, qw, inhibKey, { qg_MMscfd: qg, P_psia: P_dn_psia, T_F: T_dn, dT: depressionRequired, basis: basis })
-                : WTS_hydrate_injection_rate(depressionRequired, qw, inhibKey,
-                    { legacy: legacy, qg_MMscfd: qg, P_psia: P_dn_psia, T_F: T_dn });
+            var dose = function (dT, P, T) {
+                return engine
+                ? _engineNode(dT, qw, inhibKey, { qg_MMscfd: qg, P_psia: P, T_F: T, dT: dT, basis: basis })
+                : WTS_hydrate_injection_rate(dT, qw, inhibKey,
+                    { legacy: legacy, qg_MMscfd: qg, P_psia: P, T_F: T });
+            };
+            var inj = dose(depressionRequired, P_dn_psia, T_dn);
+            // The gas at the wellhead, before this segment: nobody else judges it.
+            var inlet = null, atInlet = false, P_node = P_dn_psia;
+            if (i === 0 && !legacy && inp.method !== 'v462' && typeof n.P_upstream_psig === 'number' && isFinite(n.P_upstream_psig)
+                && typeof n.T_upstream_F === 'number' && isFinite(n.T_upstream_F)) {
+                var P_in = Math.max(n.P_upstream_psig + 14.696, 14.696), T_in = n.T_upstream_F, Th_in = WTS_hydrate_temp(P_in, gasSG), dT_in = Th_in - (T_in - safety);
+                inlet = { P_psia: P_in, T_F: T_in, T_hyd_F: Th_in, risk: dT_in < 0 ? 'green' : T_in > Th_in - 0.001 ? 'yellow' : 'red' };
+                if (inlet.risk !== 'green') {
+                    var gap = T_in - Th_in, d1 = _metric() || Math.abs(gap) < 1.5 ? 1 : 0;      // near the limit whole degrees would read "0 °F above"
+                    warnings.push('⚠ Wellhead: ' + _uT(T_in, d1) + ' is ' + (inlet.risk === 'red' ? _uDT(-gap, d1) + ' below' : 'only ' + _uDT(Math.max(gap, 0), d1) + ' above')
+                        + ' the hydrate temperature ' + _uT(Th_in, d1) + ' at ' + _fmt(_uval(n.P_upstream_psig, 'pressureG'), 0) + ' ' + (_metric() ? 'kPa(g)' : 'psig') + '.');
+                    var injIn = dose(dT_in, P_in, T_in), need = function (x) { return x.noRate ? Infinity : x.total_cc_min; }, a = need(injIn), b = need(inj);
+                    atInlet = a > b || (a === b && dT_in > depressionRequired + 1e-9);
+                    if (atInlet) { inj = injIn; depressionRequired = dT_in; T_hyd = Th_in; P_node = P_in; }
+                    if (inlet.risk === 'red' || risk === 'green') risk = inlet.risk;
+                }
+            }
             var nw = inj.warnings.slice();
             // A typed target is named whenever it is not the outlet temperature the node runs at.
             var byTarget = hasTarget && T_target < T_dn - 1e-6, unusedTarget = hasTarget && T_target > T_dn + 1e-6;
-            if (byTarget && depressionRequired > 0) nw.unshift('The rate is worked out for the target ' + _uT(T_target, 1) + '; the outlet temperature is ' + _uT(T_dn, 1) + '. Clear the target to use the outlet temperature.');
+            if (byTarget && depressionRequired > 0 && !atInlet) nw.unshift('The rate is worked out for the target ' + _uT(T_target, 1) + '; the outlet temperature is ' + _uT(T_dn, 1) + '. Clear the target to use the outlet temperature.');
             if (unusedTarget) nw.unshift(legacy
                 ? '⚠ The dose is worked out for ' + _uT(T_target, 1) + ', this segment runs at ' + _uT(T_dn, 1) + ': too little inhibitor.'
                 : '⚠ The target ' + _uT(T_target, 1) + ' is warmer than the outlet temperature ' + _uT(T_dn, 1) + ' and is not used: the rate is worked out for ' + _uT(T_dn, 1) + '.');
             // 5.0 (safety-improve-hydrate-pressure-range, O12): the gas-gravity fit states no pressure range — above the screening limit say so
-            if (P_dn_psia > HYD_P_RANGE_PSIA) nw.push('⚠ The node pressure ' + _uPa(P_dn_psia) + ' is above ' + _uPa(HYD_P_RANGE_PSIA) + ', beyond the screening range assumed for the gas-gravity hydrate correlation (provisional — not verified against a published example): use a lab or composition-based hydrate temperature.');
+            if (P_node > HYD_P_RANGE_PSIA) nw.push('⚠ The node pressure ' + _uPa(P_node) + ' is above ' + _uPa(HYD_P_RANGE_PSIA) + ', beyond the screening range assumed for the gas-gravity hydrate correlation (provisional — not verified against a published example): use a lab or composition-based hydrate temperature.');
             if (inj.noWater) nw.push('No free water entered and no water condenses at this node: enter the free-water rate (or the gas rate, so condensed water is counted) to get an inhibitor rate.');
             if (T_hyd < 32) {
                 nw.push('Hydrate temperature ' + _uT(T_hyd, 1) + ' is below ' + _uT(32, 0)
@@ -520,6 +542,8 @@
                 T_protect_F:            T_prot,
                 T_hyd_no_inhibitor_F:   T_hyd,
                 hydrate_risk:           risk,
+                inlet:                  inlet,          // first node only: the gas at the wellhead
+                at_inlet:               atInlet,        // T_hyd, depression and rate belong to the inlet, not to the outlet
                 safety_margin_F:        safety,
                 depression_required_F:  depressionRequired,
                 wt_pct_needed:          inj.wt_pct_needed,
@@ -1029,20 +1053,25 @@
         var T_prot    = seg.T_target_F == null ? seg.T_downstream_F : Math.min(seg.T_downstream_F, seg.T_target_F);
 
         var b = (_lastRes && _lastRes.basis) || null;
-        var W_eff = WTS_hydrate_wt_from_rate(seg.local_inj_cc_min, sy.qw, sy.inhibKey,
-            { qg_MMscfd: sy.qg, P_psia: P_dn_psia, T_F: seg.T_downstream_F, basis: b });
-        var dT    = W_eff > 0 ? _designDep(W_eff, sy.inhibKey) : 0;
-        var T_hyd_inj = T_hyd - dT;
-
-        var depressed_risk;
-        if (T_hyd_inj <= T_prot - sy.safety + 0.05) depressed_risk = 'green';
-        else if (T_hyd_inj < T_prot)                 depressed_risk = 'yellow';
-        else                                          depressed_risk = 'red';
+        var ndRes = _lastRes && _lastRes.nodes ? _lastRes.nodes[idx] : null;
+        // one end of the segment with the rate that is set: hydrate temperature with it, and what that means for the gas there
+        var end = function (P, T_F, Th, Tp) {
+            var W_eff = WTS_hydrate_wt_from_rate(seg.local_inj_cc_min, sy.qw, sy.inhibKey,
+                { qg_MMscfd: sy.qg, P_psia: P, T_F: T_F, basis: b });
+            var x = { T: Th - (W_eff > 0 ? _designDep(W_eff, sy.inhibKey) : 0) };
+            x.risk = x.T <= Tp - sy.safety + 0.05 ? 'green' : x.T < Tp ? 'yellow' : 'red';
+            return x;
+        };
+        var E = end(P_dn_psia, seg.T_downstream_F, T_hyd, T_prot), T_hyd_inj = E.T, depressed_risk = E.risk;
+        if (ndRes && ndRes.inlet && ndRes.inlet.risk !== 'green') {      // 6.6: the first segment has to be covered at the wellhead too
+            var I = end(ndRes.inlet.P_psia, ndRes.inlet.T_F, ndRes.inlet.T_hyd_F, ndRes.inlet.T_F), rank = { green: 0, yellow: 1, red: 2 };
+            if (ndRes.at_inlet) T_hyd_inj = I.T;
+            if (rank[I.risk] > rank[depressed_risk]) depressed_risk = I.risk;
+        }
 
         var injBox    = _byId('hy_thydInj_' + idx);
         var statusBox = _byId('hy_status_'  + idx);
         if (injBox)    injBox.textContent = _uT(T_hyd_inj, 1);
-        var ndRes = _lastRes && _lastRes.nodes ? _lastRes.nodes[idx] : null;
         if (statusBox && ndRes && ndRes.no_water && depressed_risk !== 'green') {   // 5.0: no water entered — not "more inhibitor"
             statusBox.style.background = _riskBg('yellow');
             statusBox.style.color      = _riskColor('yellow');
@@ -1063,6 +1092,7 @@
         return depressed_risk;
     }
 
+    function _wellheadLine(x) { return /^⚠ Wellhead: /.test(x); }
     function _warnHTML(list) {
         var h = '';
         for (var i = 0; i < list.length; i++) {
@@ -1128,6 +1158,8 @@
                 badgeEl.style.color      = _riskColor(nd.hydrate_risk);
                 if (nd.hydrate_risk === 'green') {
                     badgeEl.textContent = 'NO HYDRATE RISK (T_op > T_hyd + ' + mTxt.replace(' ', '') + ')';
+                } else if (nd.inlet && nd.inlet.risk === nd.hydrate_risk && (nd.at_inlet || nd.T_downstream_F > nd.T_hyd_no_inhibitor_F + safety)) {      // 6.6: the gas at the wellhead decides
+                    badgeEl.textContent = (nd.hydrate_risk === 'yellow' ? 'MARGINAL' : 'HYDRATE RISK') + ' at the wellhead, ' + _uT(nd.inlet.T_F, 1);
                 } else if (nd.by_target) {   // the typed target decides, not the temperature the segment runs at
                     badgeEl.textContent = (nd.hydrate_risk === 'yellow' ? 'MARGINAL' : 'HYDRATE RISK') + ' at the target ' + _uT(nd.T_target_F, 1)
                         + ' (outlet ' + _uT(nd.T_downstream_F, 1) + ')';
@@ -1169,6 +1201,7 @@
                     +   '<td>' + _fmt(_uval(rn2.T_hyd_no_inhibitor_F, 'temperature'), 1) + '</td>'
                     +   '<td>' + _fmt(_uval(rn2.T_downstream_F, 'temperature'), 1)
                     +       (rn2.by_target ? ', target ' + _fmt(_uval(rn2.T_target_F, 'temperature'), 1)
+                             : rn2.at_inlet ? ', wellhead ' + _fmt(_uval(rn2.inlet.T_F, 'temperature'), 1)
                              : rn2.target_unused ? ' ⚠ target ' + _fmt(_uval(rn2.T_target_F, 'temperature'), 1) + ' not used' : '') + '</td>'
                     +   '<td>' + _fmt(_uval(rn2.depression_required_F, 'tempDelta'), 1) + '</td>'
                     +   '<td>' + _fmt(rn2.wt_pct_needed, 1)         + '</td>'
@@ -1198,7 +1231,8 @@
                 +   (maxRec > 0 ? '<br><b>Largest single recommendation:</b> ' + _fmt(maxRec, 1) + ' cc/min at ' + _esc(maxLbl) + ' (one upstream injection point at this rate generally protects the system downstream)' : '')
                 + '</div>'
                 + ((results.errors && results.errors.length) ? '<div style="margin-top:6px;font-size:12px;color:var(--red)">' + results.errors.map(function (e) { return '<div>✗ ' + _esc(e) + '</div>'; }).join('') + '</div>' : '')
-                + (allWarn.length ? '<div style="margin-top:6px;font-size:11px;color:var(--yellow)">' + _warnHTML(allWarn) + '</div>' : '')
+                + allWarn.filter(_wellheadLine).map(function (x) { return '<div style="margin-top:6px;font-size:12px;color:var(--yellow)">' + _esc(x) + '</div>'; }).join('')      // 6.6: with its sign, so that the report has it as a warning
+                + (allWarn.length ? '<div style="margin-top:6px;font-size:11px;color:var(--yellow)">' + _warnHTML(allWarn.filter(function (x) { return !_wellheadLine(x); })) + '</div>' : '')
                 + '<div style="margin-top:6px;font-size:11px;opacity:0.75">'
                 +   'Recommended rates target a ' + mTxt + ' safety margin below the hydrate locus at the colder of T_op and the target. '
                 +   (inhibKey === 'deg' || inhibKey === 'teg'

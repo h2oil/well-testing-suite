@@ -5702,7 +5702,11 @@
     function _renderESDHi() {
         if (!_hasState('esdhi')) return _placeholder('ESD Hi-Pilot');
         var e = G.WTS_state.esdHiPilot;
-        var badge = (e.pass === true)  ? _greenBadge('PASS') :
+        // 6.6: a result of an older release (no verdict) knows neither the gas warming up nor the MAWP: no green from it
+        var badge = (e.pass === true && !e.verdict) ? _yellowBadge('PASS OF AN OLDER RELEASE: CALCULATE AGAIN') :
+                    (e.pass === true)  ? _greenBadge('PASS') :
+                    (e.verdict === 'unsure') ? _yellowBadge('NOT SURE') :      // 6.6: long enough only at constant temperature
+                    (e.verdict === 'unprotected') ? _redBadge('NOT PROTECTED') :
                     (e.pass === false) ? _redBadge('FAIL') :
                                          _yellowBadge('INDETERMINATE');
         var rows = '';
@@ -5710,6 +5714,7 @@
         rows += _row('Rupture Disc Setting', _fmt(e.rdSetting_psig, 0),       'psig');
         rows += _row('Section MAWP',         _fmt(e.mawp_psig, 0),            'psig');
         rows += _row('Time to Reach RV',     _fmt(e.timeToReachRV_s, 2),      's');
+        if (e.timeToReachRV_warm_s != null) rows += _row('Time to Reach RV, gas warming up', _fmt(e.timeToReachRV_warm_s, 2), 's');
         rows += _row('ESD Response Window',  _fmt(e.esdResponseTime_s, 2),    's');
         rows += _row('Margin',                _fmt(e.marginSeconds, 2),        's');
         rows += _row('Gas Released to Atm.', _fmtInt(e.gasReleasedToAtmosphere_scf), 'scf');

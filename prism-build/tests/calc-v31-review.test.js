@@ -47,16 +47,20 @@ module.exports = [
       const base = { sectionVolume_ft3: 10, sectionGasTemp_F: 60, gasSG: 0.7, esdResponseTime_s: 5, mawp_psig: 125 };
       // V_std = 10 scf per 14.7 psi; Q = 0.1 MMscfd = 1.15741 scf/s.
       // HP 110 / RD 112: t_fill = 10·2/14.7 / 1.15741 = 1.1755 s < 5 s → FAIL.
-      // RD* = HP + q·t·14.7/V = 110 + 1.15741·5·14.7/10 = 118.51 psig ≤ MAWP → raising is allowed.
+      // RD* = HP + k·q·t·14.7/V = 110 + 1.263·1.15741·5·14.7/10 = 120.75 psig ≤ MAWP → raising is allowed
+      // (6.6, A10: k = Cp/Cv, the gas warms while it is pressed together; 118.51 at constant temperature).
       const r1 = C(Object.assign({}, base, { gasFlowRate_MMscfd: 0.1, hiPilotSetting_psig: 110, rdSetting_psig: 112 }));
       assert.strictEqual(r1.pass, false);
       assert.near(r1.timeToReachRV_s, 10 * 2 / 14.7 / (0.1e6 / 86400), 1e-9);
-      assert.includes(r1.rationale, 'raise the RV to ≥ 119 psig (at or below MAWP)');
+      assert.includes(r1.rationale, 'raise the RV to ≥ 121 psig (at or below MAWP)');
       assert.includes(r1.rationale, 'raising a single RV up to MAWP is permissible');
       assert(r1.rationale.indexOf('MAWP+10') === -1 && r1.rationale.indexOf('MAWP + 10') === -1, 'no MAWP + 10 % advice: ' + r1.rationale);
-      // Q = 1 MMscfd: RD* = 110 + 11.5741·5·14.7/10 = 195.07 psig > MAWP 125 → not permitted.
+      // Q = 1 MMscfd: RD* = 110 + 1.26·11.5741·5·14.7/10 = 217 psig > MAWP 125 → not permitted (195.07 at constant temperature).
       const r2 = C(Object.assign({}, base, { gasFlowRate_MMscfd: 1, hiPilotSetting_psig: 110, rdSetting_psig: 112 }));
-      assert.includes(r2.rationale, 'raising the RV to 195 psig would put its set pressure above MAWP');
+      const up = +/raising the RV to (\d+) psig would put its set pressure above MAWP/.exec(r2.rationale)[1];
+      assert.within(up, 110 + 1.25 * 85.07, 110 + 1.31 * 85.07 + 1, r2.rationale);
+      const r2b = C(Object.assign({}, base, { gasFlowRate_MMscfd: 1, hiPilotSetting_psig: 110, rdSetting_psig: up, mawp_psig: 400 })), r2c = C(Object.assign({}, base, { gasFlowRate_MMscfd: 1, hiPilotSetting_psig: 110, rdSetting_psig: up - 1, mawp_psig: 400 }));
+      assert.ok(r2b.pass && !r2c.pass, 'the number said passes, one psi less does not');
       assert(r2.rationale.indexOf('raise the RV to ≥') === -1, 'no "raise the RV" option above MAWP');
       // RD 128 = 102.4 % of MAWP → supplemental-device note; RD 135 = 108 % → above 105 % caution.
       const r3 = C(Object.assign({}, base, { gasFlowRate_MMscfd: 0.01, hiPilotSetting_psig: 110, rdSetting_psig: 128 }));

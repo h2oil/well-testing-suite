@@ -25,10 +25,14 @@ const PAGES = {
 // the nine other pages and their result-block counts are unchanged.
 // Re-pinned at 6.6: Gas Calculations works out its four small calculators as it opens, so all four are pinned and no longer only the velocity (gascalc 529a4f9bcdfa1f95 →
 // 5ad69257ca56e47b, the same hash as the page of 6.5 after its four buttons; tpl:all, which carries the page, dbaa186f497ae0e8 → cbab4ddd2438cf82). All others unchanged.
+// Re-pinned at 6.6, choke and pilot pages: the equivalent choke names the Cd it belongs to in its row (choke 8309da969ae3ec16 → 774694853c2e9796) and the limits of the
+// Hi-Pilot rationale are rounded to the safe side, 207 → 208 psig (esdhi d3d19683793a3f9c → 561ebfaac94542aa); one text each, no other row, seen line by line against 6.5.1.
+// Re-pinned at 6.6, engineering check A10 (tests/calc-eng66-e8.test.js): ESD Hi-Pilot reports the time with the gas warming up, and margin, vented gas and the advised setting go by it
+// (esdhi 561ebfaac94542aa → 90022f955ace3a86; tpl:all 8a07f281fc999f63 → ef6486e63cd28e78 and tpl:final 0b99125b17d4b3cb → c618a7e7f0dbc167 carry the page). All others unchanged.
 const PINS = {
-  aga3: 'abaf9924810ca406', oilgas: 'e7719e71fdbe59a3', choke: '8309da969ae3ec16', gascalc: '5ad69257ca56e47b', seprate: 'db8019da3f6b76f8',
-  flareghg: 'f7e293c89837d229', esdhi: 'd3d19683793a3f9c', hydrate: 'aa872476354ab00c', gasdeliv: '1d8629cb2ffe8399', oilipr: 'ff259c24f7cc7f49',
-  'tpl:all': 'cbab4ddd2438cf82', 'tpl:daily': '18d0d00a220e9277', 'tpl:final': '0ff7428031fa07df',
+  aga3: 'abaf9924810ca406', oilgas: 'e7719e71fdbe59a3', choke: '774694853c2e9796', gascalc: '5ad69257ca56e47b', seprate: 'db8019da3f6b76f8',
+  flareghg: 'f7e293c89837d229', esdhi: '90022f955ace3a86', hydrate: 'aa872476354ab00c', gasdeliv: '1d8629cb2ffe8399', oilipr: 'ff259c24f7cc7f49',
+  'tpl:all': 'ef6486e63cd28e78', 'tpl:daily': '18d0d00a220e9277', 'tpl:final': 'c618a7e7f0dbc167',
 };
 const h16 = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
 
