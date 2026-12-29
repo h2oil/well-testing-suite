@@ -386,12 +386,12 @@ module.exports = [
       set(app, { c_P1: 1500 * 6.89476, c_P3: 500 * 6.89476, c_ft: 'gas', c_T: (150 - 32) * 5 / 9, c_s1: 32, c_cd1: 0.85, c_s2: 24, c_cd2: 0.85, c_SG: 0.65 });
       app.win.calcChoke();
       const ref = dualGasRef(1500, 500, 32, 24, 0.85, 0.85, 0.65, 150);
-      assert.rel(rv(app, 'c_res', 'Gas Rate'), ref.Q, 2e-3);
-      // Metric companions (verifier minor): P2 in kPa(g), ΔP in kPa, rate in Sm³/d.
+      assert.rel(parseFloat(/\(([\d,.]+) MSCF\/D\)/.exec(rvText(app, 'c_res', 'Gas Rate'))[1].replace(/,/g, '')), ref.Q, 2e-3);
+      // P2 in kPa(g), ΔP in kPa, rate in Sm³/d: since 6.6 the metric value stands first (s14).
       const metricOf = (label, unit) => {
         const t = rvText(app, 'c_res', label) || '';
-        const m = t.replace(/,/g, '').match(new RegExp('\\((-?[\\d.]+) ' + unit.replace(/[()]/g, '\\$&') + '\\)'));
-        if (!m) throw new Error('row "' + label + '" has no ' + unit + ' companion: ' + t);
+        const m = t.replace(/,/g, '').match(new RegExp('(-?[\\d.]+) ' + unit.replace(/[()]/g, '\\$&')));
+        if (!m) throw new Error('row "' + label + '" has no ' + unit + ': ' + t);
         return parseFloat(m[1]);
       };
       assert.near(metricOf('Intermediate Pressure', 'kPa(g)'), ref.P2 * 6.89476, 5, 'P2 kPa(g)');

@@ -51,7 +51,7 @@
         '.pgk .rbox .wts-fold{margin:8px 0 0}.pgk .wts-fold-p>div{margin-top:4px!important}.pgk .info-bar{font-size:12px;line-height:1.4}' +
         '.pgk .chart-wrap{margin:0 0 8px;padding:6px;overflow:hidden}.pgk .chart-wrap:last-child{margin-bottom:0}.pgk .chart-wrap>canvas[style]{display:block;max-width:none;margin:0}' +
         '.pgk .pgk-scroll{overflow:auto;max-width:100%}.pgk .pgk-scroll .dtable th{position:sticky;top:0;background:var(--bg2);z-index:1}.pgk .dtable th{text-transform:none;letter-spacing:0;font-size:11px;white-space:normal;vertical-align:bottom}.pgk .pgk-x{display:none}.pgk .pgk-col{margin-left:auto;min-height:0;height:24px;padding:0 8px;font-size:11.5px}' +
-        '.pgk .is-lit{outline:1px solid var(--accent);outline-offset:1px;border-radius:3px;background:var(--bg4)}.pgk .rrow.has-give{flex-wrap:wrap}.pgk .pgk-give{display:flex;gap:4px;flex:1 1 100%;justify-content:flex-end;margin-top:-6px;padding-bottom:2px}.pgk .pgk-give>button{height:24px;min-height:0;padding:0 7px;font-size:11.5px}' +
+        '.pgk .wts-a.is-ex>b{color:var(--text2);font-weight:500;font-style:italic}.pgk .is-lit{outline:1px solid var(--accent);outline-offset:1px;border-radius:3px;background:var(--bg4)}.pgk .rrow.has-give{flex-wrap:wrap}.pgk .pgk-give{display:flex;gap:4px;flex:1 1 100%;justify-content:flex-end;margin-top:-6px;padding-bottom:2px}.pgk .pgk-give>button{height:24px;min-height:0;padding:0 7px;font-size:11.5px}' +
         '.pgk .wts-line input::placeholder{font-size:11px;letter-spacing:-.1px}.pgk :is(.pgk-pale .fg,.pgk-dim) :is(input,select){opacity:.6}.pgk :is(.pgk-pale .fg,.pgk-dim) label{font-style:italic}.pgk .pgk-why{font-size:12px;line-height:1.35;color:var(--yellow);margin:0 0 5px}.pgk .pgk-why:empty{display:none}.pgk .pgk-wait{font-size:12.5px;color:var(--text2);padding:4px 0}' +
         // tables with fields
         '.pgk .pgk-t{table-layout:auto;width:100%}.pgk .pgk-t .pgk-name{width:46%;min-width:124px}.pgk .pgk-t :is(td,th){padding:1px 5px 1px 0;font-size:12px}.pgk .pgk-t :is(input,select){width:100%;min-width:0;height:26px;padding:2px 6px;font-size:13px;box-sizing:border-box}.pgk .pgk-t input[type=number]{min-width:58px}.pgk .pgk-add{margin-top:5px;height:28px;min-height:0}' +
@@ -138,8 +138,9 @@
         // the readings of the last period; pressures and temperatures from its last row that has them
         sheet: { page: 'testlog', label: 'Test Data Sheet', hint: 'last period', why: 'The Test Data Sheet has no period with rates',
             get: function () { var T = G.WTS_testlog, r = null, l = []; try { r = T && T.periods ? T.periods() : null; } catch (e) { r = null; } l = r && r.periods ? r.periods : r || []; var p = list(l).filter(function (x) { return x && x.rates && (x.rates.oil_stbd != null || x.rates.gas_mscfd != null); }).pop(); if (!p) return null;
-                var q = p.rates, a = p.sepAtSample || {}, m = {}, S = G.WTS_testlog_store, R = []; try { R = S && S.load ? S.load().rows : []; } catch (e) { R = []; } (p.rows || []).forEach(function (i) { var x = R[i]; if (x) ['whp_psig', 'wht_F', 'sep_psig', 'sep_F', 'dsc_psig'].forEach(function (k) { if (x[k] != null && x[k] !== '' && isFinite(+x[k])) m[k] = +x[k]; }); });
-                return { name: p.id, gas: q.gas_mscfd == null ? null : q.gas_mscfd / 1000, gasM: q.gas_mscfd, oil: q.oil_stbd, water: q.water_bwpd, psep: a.sep_psig != null ? a.sep_psig : m.sep_psig, tsep: a.sep_F != null ? a.sep_F : m.sep_F, whp: m.whp_psig, wht: m.wht_F, p2: m.dsc_psig }; } }
+                var q = p.rates, a = p.sepAtSample || {}, m = {}, S = G.WTS_testlog_store, R = [], L = {}; try { R = T.rows ? T.rows() : []; L = (S && S.last && S.last()) || {}; } catch (e) { R = R || []; } var u = L.set || {}, y = L.gas || {}; (p.rows || []).forEach(function (i) { var x = R[i]; if (x) ['whp_psig', 'wht_F', 'sep_psig', 'sep_F', 'dsc_psig', 'choke_64'].forEach(function (k) { if (x[k] != null && x[k] !== '' && isFinite(+x[k])) m[k] = +x[k]; }); });
+                return { name: p.id, gas: q.gas_mscfd == null ? null : q.gas_mscfd / 1000, gasM: q.gas_mscfd, oil: q.oil_stbd, water: q.water_bwpd, psep: a.sep_psig != null ? a.sep_psig : m.sep_psig, tsep: a.sep_F != null ? a.sep_F : m.sep_F, whp: m.whp_psig, wht: m.wht_F, p2: m.dsc_psig,
+                    bean: m.choke_64, sg: u.sg, run: u.D, plate: u.d, hw: y.hw, ps: y.ps, tf: y.tf, co2: u.co2, h2s: u.h2s, n2: u.n2, pws: L.pws, liq: q.oil_stbd == null ? null : q.oil_stbd + (q.water_bwpd || 0) }; } }      // bean, gravity, plate and the last complete gas reading (6.6)
     };
     // the pages whose results (not only their stored fields) are given away: after a start of the app they are worked out when the menu opens (WTS_workOut in the host)
     var WORKS = { h2svent: 'h2sroe' }; ['oilgas', 'aga3', 'orifice', 'mcfshr', 'lineheat', 'flowline', 'flareghg', 'gasdeliv', 'h2sroe', 'hydrate', 'sepqc', 'proving', 'complfluids'].forEach(function (r) { WORKS[r] = r; });
@@ -480,7 +481,11 @@
     function pasteGrid(table, o) {
         if (!table || table.__wtsPaste || !table.addEventListener) return; table.__wtsPaste = true; o = o || {};
         table.addEventListener('paste', function (e) { var d = e.clipboardData, t = d ? d.getData('text') : ''; if (!e.target.matches || !e.target.matches(CTL) || !/[\t\n;]/.test(String(t).trim())) return; e.preventDefault(); e.stopPropagation(); paste(table, e.target, t, o); });
-        table.addEventListener('keydown', function (e) {           // Enter goes down the column, as in a spreadsheet
+        table.addEventListener('keydown', function (e) {           // Enter goes down the column, as in a spreadsheet; along: to the next value of the row, then to the next row, as in the Test Data Sheet
+            if (e.key === 'Enter' && o.along && num(e.target)) {
+                var I = list(table.querySelectorAll('tbody tr:not(.wts-row-off) input')).filter(function (i) { return !i.disabled && !i.readOnly && i.type !== 'hidden'; }), nx = I[I.indexOf(e.target) + 1] || (typeof o.along === 'string' && $(o.along)); if (!nx) return;
+                e.preventDefault(); e.stopPropagation(); nx.focus(); if (nx.select && nx.tagName === 'INPUT') nx.select(); return;
+            }
             if (e.key !== 'Enter' || !num(e.target) || !o.down) return; var td = e.target.closest('td'), r = td && td.parentNode.nextElementSibling, n = r && !r.classList.contains('wts-row-off') && r.cells[td.cellIndex] && r.cells[td.cellIndex].querySelector('input'); if (!n) return; e.preventDefault(); e.stopPropagation(); n.focus(); if (n.select) n.select();
         });
     }

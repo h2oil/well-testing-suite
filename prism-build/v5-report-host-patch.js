@@ -103,6 +103,9 @@ function __v5Hours(h) { return (h == null || !isFinite(h)) ? '—' : fmt(h, 2); 
 const __V5_RT = {
     readings: s => {
         const T = __v5Built(window.WTS_testlog); if(!T) return [];
+        // 6.6: without an "every" of its own the section is the table of the sheet itself: its columns, its last rows, the units of the header
+        const tl = s && s.every ? null : __v5Call(window.WTS_testlog_store, 'readings');
+        if(tl) return [{ title: 'Readings', items: (tl.head ? [{ type: 'table', head: Array.from(tl.head), rows: Array.from(tl.rows).map(r => __v5Cells(Array.from(r))) }] : []).concat(tl.note ? [{ type: 'note', text: tl.note }] : []) }];
         const m = __v5Call(T, 'reportModel', { every: (s && s.every) || 'period-ends' });
         if(!m || m.ok === false || !Array.isArray(m.rows) || !m.rows.length) return [];
         const head = (m.head || []).map((h, i) => String(h) + (m.units && m.units[i] ? ' (' + m.units[i] + ')' : ''));
@@ -118,7 +121,9 @@ const __V5_RT = {
                 return __v5Cells([p.id, p.kind, __v5Hours(p.t0), __v5Hours(p.t1), __v5N(r.oil_stbd, 'liquidRate', 1, 2), __v5N(r.gas_mscfd, 'gasRateSmall', 1, 1),
                     __v5N(r.water_bwpd, 'liquidRate', 1, 2), __v5N(p.gor_scf_stb, 'gor', 0, 1), __v5N(c.oil_stb, 'volume', 1, 2), __v5N(c.gas_mscf, 'gasVolumeSmall', 1, 1),
                     p.stable === true ? 'yes' : p.stable === false ? 'no' : '—', __v5Pct(u.oil_pct), __v5Pct(u.gas_pct)]); });
-            out.push({ title: 'Flow periods and stabilised rates', items: [{ type: 'table', head, rows }].concat(P.some(p => p.u95) ? [{ type: 'note', text: 'The ±U95 values are screening estimates (input uncertainties are the user\'s judgement; provisional — not verified against a published example).' }] : []) });
+            const whole = P.length > 1 ? __v5Call(window.WTS_testlog_store, 'whole') : null;   // 6.6: the whole test, and what flowed between the periods
+            if(whole) rows.push(__v5Cells(['Whole test', '', __v5Hours(whole.t0), __v5Hours(whole.t1), '', '', '', '', __v5N(whole.cum.oil_stb, 'volume', 1, 2), __v5N(whole.cum.gas_mscf, 'gasVolumeSmall', 1, 1), '', '', '']));
+            out.push({ title: 'Flow periods and stabilised rates', items: [{ type: 'table', head, rows }].concat(whole && whole.lost ? [{ type: 'kv', label: whole.lost[0], value: whole.lost[1], kind: 'result' }] : []).concat(P.some(p => p.u95) ? [{ type: 'note', text: 'The ±U95 values are screening estimates (input uncertainties are the user\'s judgement; provisional — not verified against a published example).' }] : []) });
         }
         // operations log: PRiSM sequence-of-events log (39) — test data sheet events reach it through PRiSM_addEvent
         let ev = [];
@@ -680,7 +685,7 @@ const EDITS = [
       "    objectives: 'Objectives and results', samples: 'Samples', quality: 'Data quality', signoff: 'Prepared / checked / approved', prismExtra: 'PRiSM additions'\n};" }] },
   { id: 'R2', marker: M('R2'), steps: [
     { find: "        { type:'pages', heading:'Rate calculations', pages:['oilgas', 'aga3'] },",
-      replace: "        { type:'periods', heading:'Flow periods' },   " + M('R2') + "\n        { type:'pages', heading:'Rate calculations', pages:['oilgas', 'aga3'] }," },
+      replace: "        { type:'periods', heading:'Flow periods' },   " + M('R2') + "\n        { type:'readings', heading:'Readings' },\n        { type:'pages', heading:'Rate calculations', pages:['oilgas', 'aga3'] }," },
     { find: "        { type:'pages', heading:'Deliverability & inflow performance'",
       replace: "        { type:'periods', heading:'Flow periods and stabilised rates' },\n        { type:'uncert', heading:'Rate uncertainty' },\n        { type:'objectives', heading:'Objectives and results' },\n" +
         "        { type:'samples', heading:'Samples' },\n        { type:'quality', heading:'Data quality' },\n        { type:'pages', heading:'Deliverability & inflow performance'" },

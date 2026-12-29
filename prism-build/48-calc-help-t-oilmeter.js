@@ -32,7 +32,7 @@ verdicts: ['⚠~outside the Dranchuk~Pressure or temperature is outside the rang
 '⚠~the range of AGA-3~The plate is too small or too large for this run. Do not report the gas rate; fit the plate that [[orifice]] finds.', '⚠~the smallest of AGA-3~The gas run is smaller than any 2-inch pipe. Take the gas rate as an estimate.',
 '⚠~DAK range~The gas is near its dew point or very dense. Check that the meter sees dry gas.', '⚠~Rich gas~The usual Z is less good for a heavy gas. Work the rate out on [[aga3]] with Sutton.'],
 method: ['Oil: meter difference × meter factor × shrinkage × (1 − BS&W) × VCF, brought to a day. The tables are 5A and 6A of the 1980 crude oil tables.', 'Gas: the orifice method of [[aga3]], without CO2, H2S and N2.'],
-limits: ['One reading at a time. For a whole test use [[testlog]].', 'For sour or rich gas take [[aga3]]: this page has no analysis.', 'The gas volume is at {{14.73|pressureBase|2}} unless you choose other standard conditions. The AGA-3 page opens with {{14.696|pressureBase|3}}, 0.2 % apart.',
+limits: ['One reading at a time. For a whole test use [[testlog]]; **Take from ▾** brings its last reading here.', 'For sour or rich gas take [[aga3]]: this page has no analysis.', 'The gas volume is at {{14.73|pressureBase|2}} unless you choose other standard conditions. The AGA-3 page opens with {{14.696|pressureBase|3}}, 0.2 % apart.',
 'The water of the separator is not on this page. BS&W is only what is left in the oil.'],
 example: { title: 'The values the page opens with', set: { og_int: 60, og_api: 35, og_ht: 80, og_m0: 1000, og_m1: 1004.5, og_olt: 120, og_bsw: 2, og_mf: 1, og_sf: 0.95, og_run: 4, og_plate: 2, og_sp: 500, og_dp: 50, og_gg: 0.75, og_gt: 100 }, calc: 'calcOilGas',
 setup: ['{{4.5|volume|2}} in 60 minutes, API 35, BS&W 2 %. Plate {{2|lengthSmall}}, {{500|pressureG}}, {{50|pressureSmall60}}.'],
@@ -66,7 +66,7 @@ problems: ['The page says that the stable volume does not fit~It has to lie betw
 noRefs: 'The definitions of the page; temperature factors as on Meter Proving.', related: ['proving', 'oilgas', 'testlog'],
 shots: [{ id: 'view', view: 'both', alt: 'MCF and Shrinkage: meter and tank volumes at the left, the two results at the right', caption: 'The page as it opens', callouts: [{ sel: '#ms_ti', n: 1 }, { sel: '#ms_ss', n: 2 }] }] },
 
-turbmeter: { route: 'turbmeter', reviewed: 'v6.6', reviewedSrc: '6c3ee78c', units: 'dual', keywords: ['liquid meter', 'meter size', 'cavitation', 'back pressure', 'Reynolds number', 'viscosity'],
+turbmeter: { route: 'turbmeter', reviewed: 'v6.6', reviewedSrc: '35e7c085', units: 'dual', keywords: ['liquid meter', 'meter size', 'cavitation', 'back pressure', 'Reynolds number', 'viscosity'],
 purpose: 'Picks the size of a liquid turbine meter and checks viscosity, Reynolds number and back pressure (MPMS 5.3).',
 topics: [{ id: 'turbmeter', title: 'Turbine meter sizing', alias: ['page'],
 quick: ['Choose the **Liquid Type** and type **Temperature** and **Viscosity** at the meter.', 'Type **Qmin** and **Qmax**: the lowest and the highest rate of the test, not the average.', 'Type the **Operating Pressure** at the meter.',

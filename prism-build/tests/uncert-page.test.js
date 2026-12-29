@@ -54,7 +54,7 @@ module.exports = [
       assert.ok(s0 && s0.gor && s0.gor.ok);
       near(assert, s0.gor.U95_pct, Math.sqrt(0.66 * 0.66 + 1), 1e-12, 'GOR U95 at the defaults');
       assert.ok(/Stock-tank GOR \(laboratory-corrected\)/.test(txt(app, 'sq_unc')));
-      set(app, { sq_qo: '1000', sq_basis: 'sep', sq_mpo: '1050', sq_mpu: '5', sq_uoil: '2', sq_mpprev: '2', sq_mpdays: '30' }); app.click('sq_calc');
+      set(app, { sq_qo: '1000', sq_basis: 'sep', sq_mpo: '1050', sq_mpu: '5', sq_uoil: '2', sq_mpprev: '2', sq_mpdays: '30', sq_bpo1: '496' });      /* 6.6 (s3): one own bottle, else the example bottles do not count beside own rates */ app.click('sq_calc');
       const rc = W.WTS_state.uncert.sepqc.reconcile;
       assert.ok(rc && rc.ok, JSON.stringify(rc && rc.errors));
       near(assert, rc.phases[0].En, 50 / Math.sqrt(52.5 * 52.5 + 20 * 20), 1e-12, 'En');

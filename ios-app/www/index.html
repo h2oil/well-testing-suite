@@ -3681,7 +3681,7 @@ function collectPageReport(root, opts) {
     const VERDICT = /^(✓|✗|✔|✘|⚠|PASS\b|FAIL\b)/;
     const NOTE_HEAD = /^(rationale|notes?|recommendations?|interpretation|assessment|conclusions?)$/i;
     root.querySelectorAll('.fg-item, table, .rrow, .kpi, canvas, svg, input, select, textarea, div, p').forEach(el => {
-        if(el.closest('.rp-skip')) return;
+        if(el.closest('.rp-skip, [data-rp-example]')) return;   // data-rp-example: a tab that still holds the example values of the page beside values of the user (6.6)
         if(!_isShown(el)) return;
         { const pn = el.closest('[data-pane]'); if(pn && panes.indexOf(pn) === -1) return; }
         if(el.matches('svg')) {
@@ -4548,6 +4548,7 @@ const RT_BUILTIN = [
         { type:'events', heading:'Sequence of events' },
         { type:'rates', heading:'Rates' },
         { type:'periods', heading:'Flow periods' },   /* v5-report-host-patch:R2 */
+        { type:'readings', heading:'Readings' },
         { type:'pages', heading:'Rate calculations', pages:['oilgas', 'aga3'] },
         { type:'sim', heading:'Cumulative volumes' },
         { type:'pages', heading:'Flare emissions', pages:['flareghg'] },
@@ -5182,6 +5183,9 @@ function __v5Hours(h) { return (h == null || !isFinite(h)) ? '—' : fmt(h, 2); 
 const __V5_RT = {
     readings: s => {
         const T = __v5Built(window.WTS_testlog); if(!T) return [];
+        // 6.6: without an "every" of its own the section is the table of the sheet itself: its columns, its last rows, the units of the header
+        const tl = s && s.every ? null : __v5Call(window.WTS_testlog_store, 'readings');
+        if(tl) return [{ title: 'Readings', items: (tl.head ? [{ type: 'table', head: Array.from(tl.head), rows: Array.from(tl.rows).map(r => __v5Cells(Array.from(r))) }] : []).concat(tl.note ? [{ type: 'note', text: tl.note }] : []) }];
         const m = __v5Call(T, 'reportModel', { every: (s && s.every) || 'period-ends' });
         if(!m || m.ok === false || !Array.isArray(m.rows) || !m.rows.length) return [];
         const head = (m.head || []).map((h, i) => String(h) + (m.units && m.units[i] ? ' (' + m.units[i] + ')' : ''));
@@ -5197,7 +5201,9 @@ const __V5_RT = {
                 return __v5Cells([p.id, p.kind, __v5Hours(p.t0), __v5Hours(p.t1), __v5N(r.oil_stbd, 'liquidRate', 1, 2), __v5N(r.gas_mscfd, 'gasRateSmall', 1, 1),
                     __v5N(r.water_bwpd, 'liquidRate', 1, 2), __v5N(p.gor_scf_stb, 'gor', 0, 1), __v5N(c.oil_stb, 'volume', 1, 2), _uMetric() ? __v5N(c.gas_mscf == null ? null : c.gas_mscf / 1000, 'gasVolume', 2, 2) : __v5N(c.gas_mscf, 'gasVolume', 1),
                     p.stable === true ? 'yes' : p.stable === false ? 'no' : '—', __v5Pct(u.oil_pct), __v5Pct(u.gas_pct)]); });
-            out.push({ title: 'Flow periods and stabilised rates', items: [{ type: 'table', head, rows }].concat(P.some(p => p.u95) ? [{ type: 'note', text: 'The ±U95 values are screening estimates (input uncertainties are the user\'s judgement; provisional — not verified against a published example).' }] : []) });
+            const whole = P.length > 1 ? __v5Call(window.WTS_testlog_store, 'whole') : null;   // 6.6: the whole test, and what flowed between the periods
+            if(whole) rows.push(__v5Cells(['Whole test', '', __v5Hours(whole.t0), __v5Hours(whole.t1), '', '', '', '', __v5N(whole.cum.oil_stb, 'volume', 1, 2), __v5N(whole.cum.gas_mscf, 'gasVolumeSmall', 1, 1), '', '', '']));
+            out.push({ title: 'Flow periods and stabilised rates', items: [{ type: 'table', head, rows }].concat(whole && whole.lost ? [{ type: 'kv', label: whole.lost[0], value: whole.lost[1], kind: 'result' }] : []).concat(P.some(p => p.u95) ? [{ type: 'note', text: 'The ±U95 values are screening estimates (input uncertainties are the user\'s judgement; provisional — not verified against a published example).' }] : []) });
         }
         // operations log: PRiSM sequence-of-events log (39) — test data sheet events reach it through PRiSM_addEvent
         let ev = [];
@@ -7075,7 +7081,9 @@ function renderAGA3(body) {
             a_Z:['Z-factor',0.2,2,'',{blank:true}], a_mu:['Gas viscosity',0,1,'cP',{above:true}], a_k:['Isentropic exponent k',1.01,2], a_Patm:['Atmospheric pressure',4,16], a_Pb:['Base pressure',0,Infinity,'',{above:true}] },
         bar: { take: { orifice: { label:'Orifice Plate Selection', hint:'run, plate, gas, pressure', why:'No plate that fits there yet',
                     get: () => { const s = (window.WTS_state||{}).orifice; return s && s.ok && s.d && s.inWindow!==false ? Object.assign({}, window.WTS_pageKit.saved('orifice'), { D:s.D, d:s.d }) : null; },
-                    map: { a_pD:'D', a_oD:'d', a_Ps:'op_P', a_Tf:'op_T', a_SG:'op_SG', a_sgb:'op_sgb', a_CO2:'op_CO2', a_H2S:'op_H2S', a_N2:'op_N2' } } },
+                    map: { a_pD:'D', a_oD:'d', a_Ps:'op_P', a_Tf:'op_T', a_SG:'op_SG', a_sgb:'op_sgb', a_CO2:'op_CO2', a_H2S:'op_H2S', a_N2:'op_N2' } },
+                testlog: { label:'Test Data Sheet', hint:'last gas reading, plate, run, gas', why:'The Test Data Sheet has no complete gas reading yet', get: () => { const g=_tlLast(); return g&&g.D!=null?g:null; },
+                    map: { a_dP:'hw', a_Ps:'ps', a_Tf:'tf', a_oD:'d', a_pD:'D', a_tap:()=>'flange', a_SG:'sg', a_CO2:'co2', a_H2S:'h2s', a_N2:'n2', a_sgb:()=>'real', a_pc:'pc', a_mu:'mu', a_k:'k', a_Patm:'patm', a_Tb:'TbF', a_Pb:'Pb' } } },
             send: [{ label:'PRiSM rate history…', hint:'this rate as a new step', run: F => F.open('prism') }],
             more: () => [{ label:'Copy the factor table', why: $('a_fac') ? null : 'No result yet', run: () => window.WTS_pageKit.copyTable($('a_fac').querySelector('table'), 'The factors are on the clipboard') },
                 { label:'Clear the page', hint:'readings, run and gas, for another meter', why: ['a_dP','a_Ps','a_Tf','a_oD','a_pD','a_SG'].some(i => $(i).value !== '') ? null : 'The fields are empty', run: () => window.WTS_pageKit.get('aga3').clear(['a_dP','a_Ps','a_Tf','a_oD','a_pD','a_SG','a_CO2','a_H2S','a_N2','a_Z','a_sgb'], 'The readings, the meter run and the gas are cleared') }] },
@@ -7355,11 +7363,11 @@ window.calcAGA3 = function(){
     $('a_res').innerHTML=`
     <div class="cols-2" style="margin-top:16px">
       <div class="rbox"><div class="rbox-title">Flow Results</div>
+        ${agaMetric?`<div class="rrow"><span class="rl">Gas Rate (Sm&#179;/d)</span><span class="rv">${fmt(Qv*24*agaSm3,0)}</span></div>
+        <div class="rrow"><span class="rl">Gas Rate (Sm&#179;/h)</span><span class="rv">${fmt(Qv*agaSm3,1)}</span></div>`:''}
         <div class="rrow"><span class="rl">Gas Rate (SCF/hr)</span><span class="rv">${fmt(Qv,1)}</span></div>
         <div class="rrow"><span class="rl">Gas Rate (MSCF/D)</span><span class="rv">${fmt(Qmscfd,2)}</span></div>
         <div class="rrow"><span class="rl">Gas Rate (MMSCF/D)</span><span class="rv">${fmt(Qmmscfd,4)}</span></div>
-        ${agaMetric?`<div class="rrow"><span class="rl">Gas Rate (Sm&#179;/h)</span><span class="rv">${fmt(Qv*agaSm3,1)}</span></div>
-        <div class="rrow"><span class="rl">Gas Rate (Sm&#179;/d)</span><span class="rv">${fmt(Qv*24*agaSm3,0)}</span></div>`:''}
       </div>
       <div class="rbox"><div class="rbox-title" style="color:var(--blue)">Intermediate Values</div>
         <div class="rrow"><span class="rl">Beta Ratio (d/D)</span><span class="rv">${fmt(beta,4)}</span></div>
@@ -7375,8 +7383,8 @@ window.calcAGA3 = function(){
         <div class="rrow"><span class="rl">Tpr / Ppr</span><span class="rv">${fmt(Tpr,3)} / ${fmt(Ppr,3)}</span></div>
         <div class="rrow"><span class="rl">Static Pressure, absolute Pf1</span><span class="rv">${_uFmt(r.Pf1,'pressureA',3,'psia')}</span></div>
         <div class="rrow"><span class="rl">Pipe Reynolds No.</span><span class="rv">${r.ReD_raw<4000?fmt(r.ReD_raw,0)+' (below 4,000: Cd at 4,000)':fmt(Re_D,0)}</span></div>
-        <div class="rrow"><span class="rl">Gas Density (lb/ft3)</span><span class="rv">${fmt(rho_f,3)}</span></div>
         ${agaMetric?`<div class="rrow"><span class="rl">Gas Density (kg/m&#179;)</span><span class="rv">${fmt(rho_f*16.018463,2)}</span></div>`:''}
+        <div class="rrow"><span class="rl">Gas Density (lb/ft3)</span><span class="rv">${fmt(rho_f,3)}</span></div>
       </div>
     </div>
     <div class="rbox" id="a_fac" style="margin-top:12px"><div class="rbox-title">AGA-3 Factors (Qv = product of the column)</div>
@@ -7444,8 +7452,9 @@ window.agaExportCSV = function(){
     if(!window._agaLast) return;
     const r=window._agaLast;
     exportCSV('aga3_results.csv',['Parameter','Value','Unit'],[
+        ...(r.metric?[['Gas Rate',(r.Qv*24*(r.sm3||0.0283168466)).toFixed(0),'Sm3/d']]:[]),
         ['Gas Rate',r.Qv.toFixed(1),'SCF/hr'],['Gas Rate',r.Qmscfd.toFixed(2),'MSCF/D'],['Gas Rate',r.Qmmscfd.toFixed(4),'MMSCF/D'],
-        ...(r.metric?[['Gas Rate',(r.Qv*24*(r.sm3||0.0283168466)).toFixed(0),'Sm3/d'],['Gas Density',(r.rho_f*16.018463).toFixed(2),'kg/m3']]:[]),
+        ...(r.metric?[['Gas Density',(r.rho_f*16.018463).toFixed(2),'kg/m3']]:[]),
         ['Beta Ratio',r.beta.toFixed(4),''],['Discharge Coeff',r.Cd.toFixed(5),''],['Expansion Factor',r.Y1.toFixed(5),''],
         ['Z-Factor',r.Z.toFixed(4),''],['Z Source',r.zSrc||'',''],['Base Z-Factor (Zb)',r.Zb.toFixed(5),''],['Fpv = sqrt(Zb/Zf)',r.Fpv.toFixed(5),''],
         ['Gas Gravity real Gr',r.Gr.toFixed(4),''],['Gas Gravity ideal Gi',r.Gi.toFixed(4),''],['Gas Density',r.rho_f.toFixed(3),'lb/ft3'],
@@ -7470,10 +7479,10 @@ window.agaExportPDF = function(){
         ${pair('CO2',r.co2+'%')}${pair('H2S',r.h2s+'%')}
         ${pair('Local Atmospheric Pressure',fmt(r.Patm,3)+' psia')}${pair('Pseudo-criticals',r.pc==='sutton'?'Sutton':'Standing')}${pair('Gas Viscosity',r.mu+' cP')}${pair('Isentropic Exponent k',r.k)}
         <h2>Flow Results</h2>
-        ${pair('Gas Rate (SCF/hr)',fmt(r.Qv,1))}${pair('Gas Rate (MSCF/D)',fmt(r.Qmscfd,2))}${pair('Gas Rate (MMSCF/D)',fmt(r.Qmmscfd,4))}${r.metric?pair('Gas Rate (Sm³/d)',fmt(r.Qv*24*(r.sm3||0.0283168466),0)):''}
+        ${r.metric?pair('Gas Rate (Sm³/d)',fmt(r.Qv*24*(r.sm3||0.0283168466),0)):''}${pair('Gas Rate (SCF/hr)',fmt(r.Qv,1))}${pair('Gas Rate (MSCF/D)',fmt(r.Qmscfd,2))}${pair('Gas Rate (MMSCF/D)',fmt(r.Qmmscfd,4))}
         <h2>Intermediate Values</h2>
         ${pair('Beta Ratio',fmt(r.beta,4))}${pair('Discharge Coeff (Cd)',fmt(r.Cd,5))}${pair('Velocity of Approach (Ev)',fmt(r.Ev,5))}
-        ${pair('Expansion Factor (Y1)',fmt(r.Y1,5))}${pair('Z-Factor',fmt(r.Z,4))}${pair('Base Z-Factor (Zb)',fmt(r.Zb,5))}${pair('Fpv = √(Zb/Zf)',fmt(r.Fpv,5))}${pair('Gas Density',fmt(r.rho_f,3)+' lb/ft³')}
+        ${pair('Expansion Factor (Y1)',fmt(r.Y1,5))}${pair('Z-Factor',fmt(r.Z,4))}${pair('Base Z-Factor (Zb)',fmt(r.Zb,5))}${pair('Fpv = √(Zb/Zf)',fmt(r.Fpv,5))}${pair('Gas Density',(r.metric?fmt(r.rho_f*16.018463,2)+' kg/m³ (':'')+fmt(r.rho_f,3)+' lb/ft³'+(r.metric?')':''))}
         <h2>AGA-3 Factors (Qv = product)</h2>
         ${pair('Fn = 338.178·Ev·d²',fmt(r.Fn,3))}${pair('Fc + Fsl (Cd)',fmt(r.Cd,5))}${pair('Y1',fmt(r.Y1,5))}${pair('Fpb',fmt(r.Fpb,5))}${pair('Ftb',fmt(r.Ftb,5))}${pair('Ftf',fmt(r.Ftf,5))}${pair('Fgr',fmt(r.Fgr,5))}${pair('Fpv',fmt(r.Fpv,5))}${pair('√(hw·Pf1)',fmt(r.sqrtHwPf1,4))}${pair('Pf1',fmt(r.Pf1,3)+' psia')}
     `);
@@ -7811,35 +7820,35 @@ window.calcChoke = function(){
             if(QliqEq>lim){ QliqEq=lim; eqCap=true; } }
         Qoil=Qliq*(1-WC/100);
     }
-    // Metric mode: show a metric companion beside each field-unit result
-    // (kPa(g) / kPa, Sm³/d, m³/d, Sm³/Sm³, mm²) — the field value stays first.
+    // Metric mode: the metric value, and the field-unit result behind it
+    // (kPa(g) / kPa, Sm³/d, m³/d, Sm³/Sm³, mm²) — the unit that is set stands first (6.6).
     let chM=false;
     try{ chM=!!(window.WTS_units&&WTS_units.getSystem&&WTS_units.getSystem()==='metric'); }catch(e){}
-    const mC=(x,f,dp,u)=>chM?' ('+fmt(x*f,dp)+' '+u+')':'';
+    const mC=(own,x,f,dp,u)=>chM?fmt(x*f,dp)+' '+u+' ('+own+')':own;
 
     $('c_res').innerHTML=`
     <div class="cols-2" style="margin-top:16px">
       <div class="rbox"><div class="rbox-title">Choke Results</div>
-        <div class="rrow"><span class="rl">Intermediate Pressure (P2)</span><span class="rv">${fmt(P2,1)} psig${mC(P2,6.89476,0,'kPa(g)')}</span></div>
-        <div class="rrow"><span class="rl" data-short="Equivalent Choke Size, Cd ${fmt(cdRef,4)} = mean of both"><span class="wts-vh">Equivalent Choke Size</span></span><span class="rv">${fmt(deq64,1)}/64" (${fmt(deq,3)}"${chM?', '+fmt(deq*25.4,2)+' mm':''})</span></div>
-        <div class="rrow"><span class="rl">&#916;P Choke 1</span><span class="rv">${fmt(dp1,1)} psi${mC(dp1,6.89476,0,'kPa')} (${fmt(dp1/dpT*100,1)}%)</span></div>
-        <div class="rrow"><span class="rl">&#916;P Choke 2</span><span class="rv">${fmt(dp2,1)} psi${mC(dp2,6.89476,0,'kPa')} (${fmt(dp2/dpT*100,1)}%)</span></div>
+        <div class="rrow"><span class="rl">Intermediate Pressure (P2)</span><span class="rv">${mC(fmt(P2,1)+' psig',P2,6.89476,0,'kPa(g)')}</span></div>
+        <div class="rrow"><span class="rl" data-short="Equivalent Choke Size, Cd ${fmt(cdRef,4)} = mean of both"><span class="wts-vh">Equivalent Choke Size</span></span><span class="rv">${fmt(deq64,1)}/64" (${chM?fmt(deq*25.4,2)+' mm, ':''}${fmt(deq,3)}")</span></div>
+        <div class="rrow"><span class="rl">&#916;P Choke 1</span><span class="rv">${mC(fmt(dp1,1)+' psi',dp1,6.89476,0,'kPa')} (${fmt(dp1/dpT*100,1)}%)</span></div>
+        <div class="rrow"><span class="rl">&#916;P Choke 2</span><span class="rv">${mC(fmt(dp2,1)+' psi',dp2,6.89476,0,'kPa')} (${fmt(dp2/dpT*100,1)}%)</span></div>
         <div class="rrow"><span class="rl">Choke 1 Critical?</span><span class="rv">${r1<=crit?'YES':'No'} (P2/P1=${fmt(r1,3)})</span></div>
         <div class="rrow"><span class="rl">Choke 2 Critical?</span><span class="rv">${r2<=crit?'YES':'No'} (P3/P2=${fmt(r2,3)})</span></div>
         <div class="rrow"><span class="rl">Controlling Choke</span><span class="rv">${ctlTxt}</span></div>
       </div>
       <div class="rbox"><div class="rbox-title" style="color:var(--blue)">Flow Estimate</div>
-        ${ft==='gas'?`<div class="rrow"><span class="rl">Gas Rate</span><span class="rv">${fmt(Qgas,1)} MSCF/D${mC(Qgas,_sm3PerScf()*1000,0,'Sm³/d')}</span></div>
+        ${ft==='gas'?`<div class="rrow"><span class="rl">Gas Rate</span><span class="rv">${mC(fmt(Qgas,1)+' MSCF/D',Qgas,_sm3PerScf()*1000,0,'Sm³/d')}</span></div>
         <div class="rrow"><span class="rl">Z Upstream of Choke 1 (DAK)</span><span class="rv">${fmt(zUp[0],4)}</span></div>
         <div class="rrow"><span class="rl">Z Upstream of Choke 2 (DAK)</span><span class="rv">${fmt(zUp[1],4)}</span></div>`
-                     :`<div class="rrow"><span class="rl"${qBasis==='sub'?' data-short="Liquid Rate (Gilbert)" data-chip="provisional"':''}><span${qBasis==='sub'?' class="wts-vh"':''}>Liquid Rate (Gilbert, ${qBasis==='eq'?'equivalent bean, indicative':qBasis==='sub'?'Choke '+ctl+' at '+(ctl===2?'P2':'P1')+' ('+(ctlCrit?'critical':'sub-critical')+'), sub-critical extension — provisional, not verified against a published example':'Choke '+ctl+' at '+(ctl===2?'P2':'P1')})</span></span><span class="rv">${limTxt?'at most ':''}${fmt(Qliq,1)} BPD${mC(Qliq,0.158987,1,'m³/d')}</span></div>
-        <div class="rrow"><span class="rl">Oil Rate (Gilbert)</span><span class="rv">${limTxt?'at most ':''}${fmt(Qoil,1)} BPD${mC(Qoil,0.158987,1,'m³/d')}</span></div>
-        ${qBasis==='eq'?'':`<div class="rrow"><span class="rl">Equivalent-Bean Liquid Rate (indicative)</span><span class="rv">${eqCap?'at most ':''}${fmt(QliqEq,1)} BPD${mC(QliqEq,0.158987,1,'m³/d')}</span></div>`}
-        <div class="rrow"><span class="rl">GLR used</span><span class="rv">${fmt(GLR,0)} SCF/STB${mC(GLR,_sm3PerScf()/0.158987294928,1,'Sm³/Sm³')}</span></div>`}
+                     :`<div class="rrow"><span class="rl"${qBasis==='sub'?' data-short="Liquid Rate (Gilbert)" data-chip="provisional"':''}><span${qBasis==='sub'?' class="wts-vh"':''}>Liquid Rate (Gilbert, ${qBasis==='eq'?'equivalent bean, indicative':qBasis==='sub'?'Choke '+ctl+' at '+(ctl===2?'P2':'P1')+' ('+(ctlCrit?'critical':'sub-critical')+'), sub-critical extension — provisional, not verified against a published example':'Choke '+ctl+' at '+(ctl===2?'P2':'P1')})</span></span><span class="rv">${limTxt?'at most ':''}${mC(fmt(Qliq,1)+' BPD',Qliq,0.158987,1,'m³/d')}</span></div>
+        <div class="rrow"><span class="rl">Oil Rate (Gilbert)</span><span class="rv">${limTxt?'at most ':''}${mC(fmt(Qoil,1)+' BPD',Qoil,0.158987,1,'m³/d')}</span></div>
+        ${qBasis==='eq'?'':`<div class="rrow"><span class="rl">Equivalent-Bean Liquid Rate (indicative)</span><span class="rv">${eqCap?'at most ':''}${mC(fmt(QliqEq,1)+' BPD',QliqEq,0.158987,1,'m³/d')}</span></div>`}
+        <div class="rrow"><span class="rl">GLR used</span><span class="rv">${mC(fmt(GLR,0)+' SCF/STB',GLR,_sm3PerScf()/0.158987294928,1,'Sm³/Sm³')}</span></div>`}
         <div class="rrow"><span class="rl">Total Pressure Ratio (abs)</span><span class="rv">${fmt(rT,3)}</span></div>
-        <div class="rrow"><span class="rl">Choke 1 Area</span><span class="rv">${fmt(A1,4)} in2${mC(A1,645.16,1,'mm²')}</span></div>
-        <div class="rrow"><span class="rl">Choke 2 Area</span><span class="rv">${fmt(A2,4)} in2${mC(A2,645.16,1,'mm²')}</span></div>
-        <div class="rrow"><span class="rl">Equivalent Area</span><span class="rv">${fmt(Aeq,4)} in2${mC(Aeq,645.16,1,'mm²')}</span></div>
+        <div class="rrow"><span class="rl">Choke 1 Area</span><span class="rv">${mC(fmt(A1,4)+' in2',A1,645.16,1,'mm²')}</span></div>
+        <div class="rrow"><span class="rl">Choke 2 Area</span><span class="rv">${mC(fmt(A2,4)+' in2',A2,645.16,1,'mm²')}</span></div>
+        <div class="rrow"><span class="rl">Equivalent Area</span><span class="rv">${mC(fmt(Aeq,4)+' in2',Aeq,645.16,1,'mm²')}</span></div>
       </div>
     </div>
     ${limTxt?`<div style="margin-top:8px;color:var(--yellow)">&#9888; ${_rEsc(limTxt)}</div>`:''}
@@ -7880,14 +7889,14 @@ window.chokeExportPDF = function(){
         ${pair('Upstream Pressure',r.P1+' psig')}${pair('Downstream Pressure',r.P3+' psig')}
         ${pair('Choke 1',r.s1+'/64" ('+r.d1.toFixed(3)+'")')}${pair('Choke 2',r.s2+'/64" ('+r.d2.toFixed(3)+'")')}
         <h2>Results</h2>
-        ${pair('Intermediate Pressure (P2)',fmt(r.P2,1)+' psig'+(r.metric?' ('+fmt(r.P2*6.89476,0)+' kPa(g))':''))}${pair('Equivalent Choke Size',fmt(r.deq64,1)+'/64"')}
+        ${pair('Intermediate Pressure (P2)',(r.metric?fmt(r.P2*6.89476,0)+' kPa(g) (':'')+fmt(r.P2,1)+' psig'+(r.metric?')':''))}${pair('Equivalent Choke Size',fmt(r.deq64,1)+'/64"')}
         ${pair('dP Choke 1',fmt(r.dp1,1)+' psi ('+fmt(r.dp1/r.dpT*100,1)+'%)')}
         ${pair('dP Choke 2',fmt(r.dp2,1)+' psi ('+fmt(r.dp2/r.dpT*100,1)+'%)')}
         ${pair('Choke 1 Critical?',(r.r1<=r.crit?'YES':'No')+' (P2/P1='+fmt(r.r1,3)+')')}
         ${pair('Choke 2 Critical?',(r.r2<=r.crit?'YES':'No')+' (P3/P2='+fmt(r.r2,3)+')')}
         ${pair('Controlling Choke','Choke '+r.ctl+(r.ctlCrit?' (critical)':' (sub-critical)')+'; critical ratio '+fmt(r.crit,3))}
-        ${pair(r.ft==='gas'?'Gas Rate':'Oil Rate (Gilbert)',(r.ft==='gas'?fmt(r.Qgas,1)+' MSCF/D':fmt(r.Qoil,1)+' BPD')
-            +(r.metric?(r.ft==='gas'?' ('+fmt(r.Qgas*_sm3PerScf()*1000,0)+' Sm³/d)':' ('+fmt(r.Qoil*0.158987,1)+' m³/d)'):''))}
+        ${pair(r.ft==='gas'?'Gas Rate':'Oil Rate (Gilbert)',(r.metric?(r.ft==='gas'?fmt(r.Qgas*_sm3PerScf()*1000,0)+' Sm³/d (':fmt(r.Qoil*0.158987,1)+' m³/d ('):'')
+            +(r.ft==='gas'?fmt(r.Qgas,1)+' MSCF/D':fmt(r.Qoil,1)+' BPD')+(r.metric?')':''))}
         ${r.ft==='gas'?pair('Z Upstream of Choke 1 (DAK)',fmt(r.zUp[0],4))+pair('Z Upstream of Choke 2 (DAK)',fmt(r.zUp[1],4))+r.zWarn.map(w=>pair('Warning',_rEsc(w))).join(''):pair('Liquid Rate (Gilbert, '+(r.qBasis==='eq'?'equivalent bean, indicative':r.qBasis==='sub'?'Choke '+r.ctl+(r.ctlCrit?' (critical)':' (sub-critical)')+', sub-critical extension — provisional, not verified against a published example':'Choke '+r.ctl)+')',fmt(r.Qliq,1)+' BPD')+(r.qBasis==='eq'?'':pair('Equivalent-Bean Liquid Rate (indicative)',fmt(r.QliqEq,1)+' BPD'))+pair('GLR used',fmt(r.GLR,0)+' SCF/STB')}
     `);
 };
@@ -10102,10 +10111,9 @@ function renderChokeFlow(body){
     if(U&&U.tagInput){ U.tagInput('cf_p2','pressureG'); U.tagInput('cf_patm','pressureA'); }
     // 6.6: gas and oil as two groups of one card, their results apart (an error in one leaves the other), the table in its own box
     if(window.WTS_pageKit) {
-        const oil = () => { const a=document.activeElement; return !!a && /^cf_(op|ocs|gor)$/.test(a.id); };
         const K=window.WTS_pageKit.mount('chokeflow', body, {
             live: __UNIT_RECALC.chokeflow, columns: false,
-            now: F => { const o=oil(), v=F.val(o?'Gilbert Equation':'Gas Rate'); return [o?'Liquid rate, Gilbert':'Gas rate', v==='—'?'':v]; },
+            now: F => { const g=F.val('Gas Rate'), l=F.val('Gilbert Equation'); return l==='—'?['Gas rate', g==='—'?'':g]:g==='—'?['Liquid rate, Gilbert', l]:['Gas '+g, 'Liquid '+l]; },   // both groups stand in the line: what one types moves in it
             left: [{ head:'Gas through a choke', ids:['cf_cs','cf_whp','cf_p2','cf_wht','cf_sg','cf_cd'] }, { head:'Oil through a choke', ids:['cf_ocs','cf_op','cf_gor'] }, { fold:'Site', key:'site', ids:['cf_patm'] }],
             fold: [['Method, gas rate','[data-cf-method]']],
             rules: { cf_cs:['Choke size in 64ths',2,128], cf_whp:['Wellhead pressure',0,20000,'',{above:true}], cf_wht:['Wellhead temperature',-40,400], cf_sg:['Gas gravity',0.55,3], cf_cd:['Choke Cd',0.5,1.2], cf_patm:['Atmospheric pressure',4,16],
@@ -11304,6 +11312,11 @@ function _ogNot(k,f){
     if(isFinite(pa)&&Math.abs(pa-_siteAtm(14.696))>0.05) l.push('atmospheric pressure');
     return l.length?{ id:'', label:'Not taken: '+l.join(', '), now:'', next:'', value:null, why:'This page works with sweet gas'+(l.indexOf('atmospheric pressure')>=0?' at the site pressure':'')+': its rate differs' }:null;
 }
+// 6.6: the last complete readings of the Test Data Sheet with the set-up they are worked out with, for Take from on this page and on AGA-3
+function _tlLast(){
+    const T=window.WTS_testlog_store, q=T&&T.last?T.last():null; if(!q||!(q.gas||q.oil)) return null;
+    return Object.assign({ patm:q.patm }, q.gas?q.set:{}, q.gas||{}, q.oil||{}, { name:'at '+fmt((q.gas||q.oil).t,2).replace(/[.,]?0+$/,'')+' h' });
+}
 // 6.6: the form of the page (WTS_pageKit, docs/UI-PLAN.md 5.6). What is read every half hour stands first, what is set once per test last.
 function _ogForm(){
     const last=r=>{ const s=(window.WTS_state||{})[r]; return s&&s.ok?s:null; }, pk=window.WTS_pageKit;
@@ -11327,7 +11340,9 @@ function _ogForm(){
                 orifice: { label:'Orifice Plate Selection', hint:'run, plate, gas', why:'No plate that fits there yet', not: ()=>_ogNot({ CO2:'op_CO2', H2S:'op_H2S', sgb:'op_sgb', Patm:'op_patm' },pk.saved('orifice')), get: () => { const s=last('orifice'); return s&&s.d&&s.inWindow!==false?Object.assign({},pk.saved('orifice'),{ D:s.D, d:s.d }):null; }, map: { og_sp:'op_P', og_gt:'op_T', og_plate:'d', og_run:'D', og_gg:'op_SG' } },
                 mcfshr: { label:'MCF & Shrinkage %', hint:'shrinkage factor, meter factor', why:'No result there yet', get: _msLast, map: { og_mf:'mcf', og_sf:'sf' } },
                 proving: { label:'Meter Proving & NSV', hint:'meter factor', get why(){ const s=last('proving'); return s&&s.mf!=null?'The proving failed: its factor is not proven':'No meter proved there yet'; }, get: () => { const s=last('proving'); return s&&s.mf!=null&&!s.failed?s:null; }, map: { og_mf:'mf' } },
-                sheet: { og_sp:'psep', og_gt:'tsep' }, sim: { og_sp:'psep', og_gg:'sg', og_api:'api' }
+                testlog: { label:'Test Data Sheet', hint:'last readings, plate, factors', why:'The Test Data Sheet has no complete reading yet', get: _tlLast, not: ()=>{ const g=_tlLast()||{}; return g.D==null?null:_ogNot({ CO2:'co2', H2S:'h2s', pc:'pc', Patm:'patm' },g); },
+                    map: { og_int:'min', og_m0:'m0', og_m1:'m1', og_olt:'tline', og_bsw:'bsw', og_dp:'hw', og_sp:'ps', og_gt:'tf', og_plate:'d', og_run:'D', og_gg:'sg', og_api:'api', og_ht:'th', og_mf:'mf', og_sf:'shrink' } },
+                sim: { og_sp:'psep', og_gg:'sg', og_api:'api' }
             },
             send: [{ label:'PRiSM rate history…', hint:'a rate as a new step', run: F => F.open('prism') }]
         },
@@ -13182,8 +13197,8 @@ function renderTurbMeter(body){
         <div class="fg-item"><label>Q<sub>max</sub> (BPD)</label><input type="number" id="tm_qmax" value="8000"></div>
         <div class="fg-item"><label>Operating Pressure (psig)</label><input type="number" id="tm_p" value="500"></div>
         <div class="fg-item"><label>Local Atmospheric Pressure (psia)</label><input type="number" id="tm_patm" value="14.7" step="0.001"></div>
-        <div class="fg-item"><label for="tm_pv">True Vapour Pressure, abs (psi)</label><input type="number" id="tm_pv" value="" step="0.01" placeholder="blank = default for liquid"></div>
-        <div class="fg-item"><label for="tm_dp">Meter Pressure Drop at Qmax (psi)</label><input type="number" id="tm_dp" value="" step="0.1" placeholder="blank = 5 psi, assumed"></div>
+        <div class="fg-item"><label for="tm_pv">True Vapour Pressure, abs (psi)</label><input type="number" id="tm_pv" value="" step="0.01" placeholder="by liquid" title="Blank: the default of the liquid"></div>
+        <div class="fg-item"><label for="tm_dp">Meter Pressure Drop at Qmax (psi)</label><input type="number" id="tm_dp" value="" step="0.1" placeholder="5" title="Blank: this value, assumed"></div>
       </div>
       <div class="btn-row"><button class="btn btn-primary" onclick="calcTurbMeter()">Calculate</button></div>
       <div id="tm_res"></div>
@@ -13222,6 +13237,7 @@ function renderTurbMeter(body){
     });
 }
 window.calcTurbMeter=function(){
+    $('tm_dp').placeholder=_uMetric()?fmt(5*6.894757,1):'5';      // 6.6: in the unit of the field
     saveInputs('turbmeter',['tm_liq','tm_api','tm_tf','tm_mu','tm_qmin','tm_qmax','tm_p','tm_pv','tm_dp','tm_patm']);
     // 4.6.2: temperature tagged (°F canonical); the density / vapour-pressure equations below take °C.
     const liq=$('tm_liq').value,API=parseFloat($('tm_api').value),TF=parseFloat($('tm_tf').value),T=(TF-32)/1.8;
@@ -56096,6 +56112,11 @@ _registerPanel(6, {
             imperial: { unit: 'lb/MMscf',  label: 'lb/MMscf',   factor: 0.45359237 / 0.028316846592, offset: 0 },
             metric:   { unit: 'kg/1e6Sm3', label: 'kg/10⁶ Sm³', factor: 1,                            offset: 0 }
         },
+        // Sand in a produced liquid (6.6): lb per 1000 bbl <-> g/m³ (453.59237 g / 158.987294928 m³ = 2.85301).
+        sandLiquid: {
+            imperial: { unit: 'lb/1000 bbl', label: 'lb/1000 bbl', factor: 453.59237 / 158.987294928, offset: 0 },
+            metric:   { unit: 'g/m3',        label: 'g/m³',        factor: 1,                         offset: 0 }
+        },
         // 5.3 Wave 0 (docs/V5X-PLAN.md §5.3.4 / §5.3.5): drilling-fluid rheology and trip speed (appended; unitTable() is first-wins, so no
         // existing spelling changes category). Shear stress (yield point τy, wall stress τw) in lbf/100 ft² ↔ Pa, consistency index K in
         // lbf·sⁿ/100 ft² ↔ Pa·sⁿ: 1 lbf/100 ft² = 4.4482216152605 N / 9.290304 m² = 0.47880259 Pa (exact definitions). Dial readings and a YP
@@ -56846,6 +56867,12 @@ _registerPanel(6, {
         return system !== 'metric' && Math.abs(r - value) > 1e-3 * Math.abs(value) ? Number(value.toPrecision(6)) : r;
     }
 
+    // data-wts-dp on a field: the decimals of its metric text (a limit of 5 psi reads 34.5 kPa; the exact value is kept beside it)
+    function _roundEl(el, value, category, system) {
+        var d = system === 'metric' && el && el.getAttribute ? el.getAttribute('data-wts-dp') : null;
+        return d ? Number(value.toFixed(+d)) : _roundForDisplay(value, category, system);
+    }
+
     // Convert one input element's displayed value fromSys -> toSys.
     // Exact round-trip: the pre-conversion text is remembered on the
     // node, and if the field is still showing exactly what we wrote
@@ -56893,7 +56920,7 @@ _registerPanel(6, {
             : (toSys === 'imperial' ? parseFloat(canon) : convertCategory(parseFloat(canon), cat, 'imperial', toSys));
         if (typeof converted !== 'number' || !isFinite(converted)) return;
         if (canon === null) canon = fromSys === 'imperial' ? cur : _canonOf(raw, cat, fromSys);
-        try { _nset(el, _roundForDisplay(converted, cat, toSys)); } catch (e) { return; }
+        try { _nset(el, _roundEl(el, converted, cat, toSys)); } catch (e) { return; }
         _setMemo(el, cat, fromSys, cur, canon);
     }
 
@@ -56986,7 +57013,7 @@ _registerPanel(6, {
         } else {
             var d = convertCategory(n, cat, 'imperial', sys);
             if (typeof d !== 'number' || !isFinite(d)) return null;
-            shownNew = String(_roundForDisplay(d, cat, sys));
+            shownNew = String(_roundEl(el, d, cat, sys));
         }
         var before = String(_nget(el));
         // Canonical value the field stands for right now (memo-exact or re-derived).
@@ -57013,7 +57040,7 @@ _registerPanel(6, {
         if (s === '' || !isFinite(n)) { _inDesc.set.call(this, v); return; }
         var d = convertCategory(n, cat, 'imperial', sys);
         if (typeof d !== 'number' || !isFinite(d)) { _inDesc.set.call(this, v); return; }
-        _inDesc.set.call(this, _roundForDisplay(d, cat, sys));
+        _inDesc.set.call(this, _roundEl(this, d, cat, sys));
         _setMemo(this, cat, 'imperial', s, s);
     }
     function _installAccessor(el) {
@@ -58144,7 +58171,7 @@ _registerPanel(6, {
                 var e2 = keep[j][0], cat2 = keep[j][1], cs = keep[j][2];
                 var d = convertCategory(parseFloat(cs), cat2, 'imperial', 'metric');
                 if (typeof d !== 'number' || !isFinite(d)) continue;
-                try { _nset(e2, _roundForDisplay(d, cat2, 'metric')); } catch (e) { continue; }
+                try { _nset(e2, _roundEl(e2, d, cat2, 'metric')); } catch (e) { continue; }
                 _setMemo(e2, cat2, 'imperial', cs, cs);
             }
             _syncTaggedOutputs(true);
@@ -133615,7 +133642,7 @@ G.WTS_simRig = {
                 oilgas: { label: 'Oil & Gas Rate', hint: 'run, gas, rate', why: 'Nothing entered there yet',
                     get: function () { var f = G.WTS_pageKit.saved('oilgas'), s = _last('oilgas'); return f.og_run == null ? null : Object.assign({}, f, { q: s ? s.gas_mscfd : null }); },
                     map: { op_q: 'q', op_D: 'og_run', op_P: 'og_sp', op_T: 'og_gt', op_SG: 'og_gg' } },
-                sheet: { op_q: 'gasM', op_P: 'psep', op_T: 'tsep' }, sim: { op_q: 'gasM', op_P: 'psep', op_SG: 'sg' }
+                sheet: { op_q: 'gasM', op_D: 'run', op_P: function (g) { return g.ps == null ? g.psep : g.ps; }, op_T: function (g) { return g.tf == null ? g.tsep : g.tf; }, op_SG: 'sg', op_CO2: 'co2', op_H2S: 'h2s', op_N2: 'n2' }, sim: { op_q: 'gasM', op_P: 'psep', op_SG: 'sg' }
             },
             send: [
                 { to: 'aga3', label: 'AGA-3 Gas Metering', hint: 'this plate', why: _noPlate, map: { a_oD: function () { return (_plate() || {}).d; } } },
@@ -138373,6 +138400,8 @@ G.WTS_calcRegistry.historian = {
 //   aside(line, title)           a line that is always there: as a fold with that title, or out of sight without one. It stays in the report
 //   lists(root, {id: px})        a list with long texts gets the line, its name px wide; the whole text is its tooltip
 //   wrong(F)                     a tab with a field that is not right shows ✗
+//   opening(ids)                 do all these fields still hold what the page opened with?
+//   example(boxes, on)           these boxes hold example values: they stay out of every report (data-rp-example)
 // ════════════════════════════════════════════════════════════════════
 (function () {
     'use strict';
@@ -138504,7 +138533,14 @@ G.WTS_calcRegistry.historian = {
         var l = F.root.querySelectorAll('.val-error li'), U = G.WTS_units, e = [].filter.call(F.root.querySelectorAll('.input-err'), function (x) { return shown(x) !== '' && x.getClientRects().length; })[0];      // a phone: the lines stand far below the fields, so one is said at its field too
         if (l.length === 1 && e && U && U.entryNote && l[0].getClientRects().length && l[0].getBoundingClientRect().top > G.innerHeight) U.entryNote(e, l[0].textContent);
     }
-    G.WTS_gridPaste = { read: read, box: box, mount: mount, cells: cells, write: write, offer: offer, closed: closed, aside: aside, lists: lists, wrong: wrong };
+    function opening(ids) {
+        var U = G.WTS_units, same = true, go = function () { same = ids.every(function (id) {
+            var e = $(id); if (!e) return true; if (e.type === 'checkbox') return e.checked === e.defaultChecked; if (e.tagName === 'SELECT') { var o = e.options, d = 0; [].forEach.call(o, function (x, i) { if (x.defaultSelected) d = i; }); return e.selectedIndex === d; }
+            var a = String(e.value).trim(), b = String(e.defaultValue).trim(); return a === b || (e.type === 'number' && a !== '' && b !== '' && Math.abs(+a - +b) <= 1e-9 * Math.max(1, Math.abs(+b)));
+        }); }; if (U && U.runCanonical) U.runCanonical(go); else go(); return same;
+    }
+    function example(boxes, on) { [].forEach.call(boxes || [], function (b) { if (!b) return; if (on) b.setAttribute('data-rp-example', ''); else b.removeAttribute('data-rp-example'); }); }
+    G.WTS_gridPaste = { opening: opening, example: example, read: read, box: box, mount: mount, cells: cells, write: write, offer: offer, closed: closed, aside: aside, lists: lists, wrong: wrong };
 })();
 
 // ─── END 48-calc-gridpaste ─────────────────────────────────────────────
@@ -139474,7 +139510,7 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-choke', routes: ['choke', 'chokeflow', 'chokeperf', 'chokecnv'], build: function () {
 return { guides: {
 
-choke: { route: 'choke', reviewed: 'v6.6', reviewedSrc: 'e4d03540', units: 'dual', keywords: ['two chokes', 'heater choke', 'intermediate pressure', 'equivalent bean', 'chokes in series'],
+choke: { route: 'choke', reviewed: 'v6.6', reviewedSrc: '4d625084', units: 'dual', keywords: ['two chokes', 'heater choke', 'intermediate pressure', 'equivalent bean', 'chokes in series'],
 purpose: 'Two chokes in line: the pressure between them, which one controls the well, and the rate they pass.', boldExempt: ['Enter', 'Undo'],
 topics: [{ id: 'choke', title: 'Dual choke', alias: ['page'],
 quick: ['Choose the **Fluid Type** first: **Gas Only** or **Multiphase** for an oil well.', 'Type **Upstream Pressure**, **Downstream Pressure** and **Flowing Temp**.', 'Type **Choke 1 Size**, the first in the flow, and **Choke 2 Size** in 64ths of an inch.',
@@ -139515,7 +139551,7 @@ refs: [{ std: 'API 14B', note: 'gas choke equation' }, { std: 'Gilbert (1954)', 
 shots: [{ id: 'view', view: 'both', alt: 'Dual Choke: rate, controlling choke and P2 on top, fields at the left, results at the right', caption: 'The page as it opens', callouts: [{ sel: '#c_ft', n: 1 }, { sel: '#c_s1', n: 2 }] },
 { id: 'res', view: 'desktop', target: '#c_res .rbox', alt: 'Choke Results with P2 and the controlling choke', caption: 'Results for the values the page opens with', callouts: [{ sel: '#c_res .rbox .rrow', n: 3 }] }] },
 
-chokeflow: { route: 'chokeflow', reviewed: 'v6.6', reviewedSrc: '09c3e39d', units: 'dual', keywords: ['gas rate', 'Ros', 'choke coefficient', 'positive choke'],
+chokeflow: { route: 'chokeflow', reviewed: 'v6.6', reviewedSrc: 'aad662e7', units: 'dual', keywords: ['gas rate', 'Ros', 'choke coefficient', 'positive choke'],
 purpose: 'What one fixed choke passes: dry gas from the pressures on both sides, the liquid of an oil well by two published [[glossary#bean|bean]] formulas.', boldExempt: ['Undo'],
 topics: [{ id: 'chokeflow', title: 'Rate through a choke', alias: ['page'],
 quick: ['Gas: type **Choke Size**, **Wellhead Pressure** and **Downstream Pressure** in the upper group.', 'Type **Wellhead Temp** and **Gas Gravity** of the flowing gas.', 'Read **Gas Rate** and **Flow Regime** beside the fields. They follow every entry.',
@@ -139546,7 +139582,7 @@ problems: ['The meter shows less than this page~A worn meter plate, a partly plu
 refs: [{ std: 'Gilbert (1954), Ros (1960)', note: 'bean formulas' }, { std: 'API 14B', note: 'gas choke equation' }], related: ['chokeperf', 'choke', 'chokecnv'],
 shots: [{ id: 'view', view: 'both', alt: 'Choke Flow Rates: gas and oil fields at the left, both results and the coefficient table at the right', caption: 'The page as it opens', callouts: [{ sel: '#cf_cs', n: 1 }, { sel: '#cf_ocs', n: 2 }] }] },
 
-chokeperf: { route: 'chokeperf', reviewed: 'v6.6', reviewedSrc: '873f9a73', units: 'dual', keywords: ['critical ratio', 'Baxendell', 'Achong', 'bean-up', 'next bean', 'opening up'],
+chokeperf: { route: 'chokeperf', reviewed: 'v6.6', reviewedSrc: '34142b9e', units: 'dual', keywords: ['critical ratio', 'Baxendell', 'Achong', 'bean-up', 'next bean', 'opening up'],
 purpose: 'Rate through one [[glossary#bean|bean]] at your [[glossary#fwhp|WHP]], critical or not, and what the next larger beans would do.', boldExempt: ['Undo'],
 notDocumented: [{ id: 'ck_calc', why: 'the page calculates after every entry; the button has no place on the screen' }],
 topics: [{ id: 'rate', title: 'Rate through the bean', alias: ['page', 'chokeperf'],
@@ -139585,7 +139621,7 @@ problems: ['Changing the separator pressure moves the well~The flow is not criti
 quick: ['Fill in the bean of now and its pressures at the left.', 'Type **Shut-in WHP**, the wellhead pressure ([[glossary#sithp|SITHP]]) of the last shut-in.', 'Have you measured the rate? Type it in **Measured gas rate** or **Measured liquid rate**.', 'Read the table: rate, wellhead pressure and change for the next four beans.',
 'Step up one bean, let the well settle, and type the new readings.'],
 inputs: ['Shut-in WHP~ck_pws~p~2500~After a long shut-in, above the flowing pressure. Empty holds the pressure of now, and every larger bean reads too high.',
-'Measured gas rate~ck_qmg~q~~Of the separator, at the present bean. It tunes the bean equation for the rows below. Empty uses the calculated rate.',
+'Measured gas rate~ck_qmg~q~~Of the separator, at the present bean. It tunes the bean equation for the rows below. Empty uses the calculated rate. On top both rates then stand side by side.',
 'Measured liquid rate~ck_qml~Q~~Oil and water together, at the present bean. It tunes the formula you picked.',
 'Exponent n~ck_n~~1~From a deliverability test ([[gasdeliv]]), 0.5 to 1. A lower one gives less from a larger bean: 32/64 gains 15 % at 0.5 and 27 % at 1.'],
 outputs: ['Rate~What the bean and the well give together: the pressure falls until both pass the same rate.', 'WHP~Flowing wellhead pressure on that bean. “(held)” means that no shut-in pressure was typed.', 'Change~Against the rate of now. It gets smaller with every step, because the well gives way.', 'Flow~Subcritical: the pressure behind the bean counts on that row.',
@@ -140610,7 +140646,7 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-gasmeter', routes: ['aga3', 'orifice'], build: function () {
 return { guides: {
 
-aga3: { route: 'aga3', reviewed: 'v6.6', reviewedSrc: 'ede6e3c5', units: 'dual', keywords: ['orifice meter', 'gas rate', 'plate', 'flow computer', 'beta', 'differential'],
+aga3: { route: 'aga3', reviewed: 'v6.6', reviewedSrc: '7ecd345d', units: 'dual', keywords: ['orifice meter', 'gas rate', 'plate', 'flow computer', 'beta', 'differential'],
 purpose: 'Gas rate through an orifice meter from the plate, the differential, the static pressure and the temperature.',
 notDocumented: [{ id: 'a_ps_go', why: 'button, described at the step start' }], boldExempt: ['Enter', 'Append rate step to PRiSM'],
 topics: [{ id: 'aga3', title: 'AGA-3 gas metering', alias: ['page'],
@@ -140639,7 +140675,7 @@ inputs: ['Diff Pressure~a_dP~d~50~Average over the reading, not a peak. The rate
 'Base Temp~a_Tb~t~60~Of the contract or the report, not of the line.',
 'Base Pressure~a_Pb~~{{14.696|pressureBase|3}}~Of the contract. {{14.65|pressureBase|2}} and {{14.73|pressureBase|2}} give rates 0.5 % apart.',
 'Step start, hours on the PRiSM data clock~a_ps_t~~~In the box of **Send to ▾**, **PRiSM rate history**. Type when this rate began, later than the last step in [[prism]]. Then press **Append rate step to PRiSM**.'],
-outputs: ['Gas Rate~The same rate per hour, per day in thousands and per day in millions, at your base conditions.', 'Beta Ratio~Bore over pipe. The method holds from 0.10 to 0.75.',
+outputs: ['Gas Rate~The same rate per hour, per day in thousands and per day in millions, at your base conditions. In Metric Sm³ come first.', 'Beta Ratio~Bore over pipe. The method holds from 0.10 to 0.75.',
 'Discharge Coeff~About 0.60. Far from it: check the bore and the pipe.', 'Expansion Factor (Y1)~Close to 1. Well below it the differential is high for the line pressure.',
 'Z-Factor, Z Source~The compressibility in use, and whether it was worked out or typed.', 'Static Pressure, absolute Pf1~Your gauge pressure with the air pressure added. Compare it with the flow computer.',
 'Pipe Reynolds No.~Below 4,000 the rate is not reliable.', 'AGA-3 Factors~The factors one by one, to compare with a flow computer line by line. **More ▾** copies the table.'],
@@ -140658,7 +140694,7 @@ method: ['The rate is the product of the factors in the table and √(differenti
 'Z is Dranchuk and Abou-Kassem with the Wichert and Aziz correction for CO2 and H2S. Fpv is √(Zb / Zf).',
 '**Use calculated Z** puts the Z of [[gaspvt]] at your pressure and temperature into the field. Press it again after a change.'],
 limits: ['Dry gas only. Liquid in the gas makes the plate read high.', 'Runs of {{2|lengthSmall}} and larger, beta 0.10 to 0.75, x1 (differential over absolute pressure) up to 0.2.',
-'The plate is not corrected for its own thermal expansion.', 'One reading at a time. For a whole test use [[testlog]].'],
+'The plate is not corrected for its own thermal expansion.', 'One reading at a time. For a whole test use [[testlog]]; **Take from ▾** brings its last reading here.'],
 example: { title: 'The values the page opens with', set: { a_pD: 4.026, a_oD: 2, a_tap: 'flange', a_dP: 50, a_Ps: 500, a_Tf: 80, a_Patm: 14.696, a_SG: 0.65, a_sgb: 'real', a_CO2: 0.5, a_H2S: 0, a_N2: 1, a_pc: 'standing', a_mu: 0.012, a_k: 1.3, a_Z: '', a_Tb: 60, a_Pb: 14.696 }, calc: 'calcAGA3',
 setup: ['{{2|lengthSmall}} plate in a {{4.026|lengthSmall}} run, {{50|pressureSmall60}}, {{500|pressureG}}, {{80|temperature}}, gravity 0.65.'],
 result: ['{{4122.5|gasRateSmall|1}}. Beta 0.4968, Cd 0.6031, Y1 0.99884, Z 0.9153.', 'The same readings with {{2.125|lengthSmall|3}} typed for the plate give {{4702.5|gasRateSmall|1}}, 14 % too much.'],
@@ -140671,7 +140707,7 @@ refs: [{ std: 'AGA Report No. 3 / API MPMS Ch. 14.3', note: 'orifice flow equati
 shots: [{ id: 'view', view: 'both', alt: 'AGA-3 page: fields at the left, rate and factors at the right', caption: 'The page as it opens', callouts: [{ sel: '#a_dP', n: 1 }, { sel: '#a_pD', n: 2 }] },
 { id: 'res', view: 'desktop', target: '#a_res', alt: 'Flow Results, Intermediate Values and the factors', caption: 'Results for the values the page opens with', callouts: [{ sel: '#a_res .rbox', n: 3 }] }] },
 
-orifice: { route: 'orifice', reviewed: 'v6.6', reviewedSrc: 'd4de3183', units: 'dual', keywords: ['plate', 'bore', 'beta', 'DP cell', 'plate change', 'transmitter range'],
+orifice: { route: 'orifice', reviewed: 'v6.6', reviewedSrc: '9633c1e6', units: 'dual', keywords: ['plate', 'bore', 'beta', 'DP cell', 'plate change', 'transmitter range'],
 purpose: 'Picks the orifice bore that keeps the differential inside your window of the transmitter range at a target gas rate.',
 notDocumented: [{ id: 'op_calc', why: 'the page calculates after every entry; the button has no place on the screen' }],
 topics: [{ id: 'orifice', title: 'Orifice plate selection', alias: ['page'],
@@ -141348,7 +141384,7 @@ verdicts: ['⚠~outside the Dranchuk~Pressure or temperature is outside the rang
 '⚠~the range of AGA-3~The plate is too small or too large for this run. Do not report the gas rate; fit the plate that [[orifice]] finds.', '⚠~the smallest of AGA-3~The gas run is smaller than any 2-inch pipe. Take the gas rate as an estimate.',
 '⚠~DAK range~The gas is near its dew point or very dense. Check that the meter sees dry gas.', '⚠~Rich gas~The usual Z is less good for a heavy gas. Work the rate out on [[aga3]] with Sutton.'],
 method: ['Oil: meter difference × meter factor × shrinkage × (1 − BS&W) × VCF, brought to a day. The tables are 5A and 6A of the 1980 crude oil tables.', 'Gas: the orifice method of [[aga3]], without CO2, H2S and N2.'],
-limits: ['One reading at a time. For a whole test use [[testlog]].', 'For sour or rich gas take [[aga3]]: this page has no analysis.', 'The gas volume is at {{14.73|pressureBase|2}} unless you choose other standard conditions. The AGA-3 page opens with {{14.696|pressureBase|3}}, 0.2 % apart.',
+limits: ['One reading at a time. For a whole test use [[testlog]]; **Take from ▾** brings its last reading here.', 'For sour or rich gas take [[aga3]]: this page has no analysis.', 'The gas volume is at {{14.73|pressureBase|2}} unless you choose other standard conditions. The AGA-3 page opens with {{14.696|pressureBase|3}}, 0.2 % apart.',
 'The water of the separator is not on this page. BS&W is only what is left in the oil.'],
 example: { title: 'The values the page opens with', set: { og_int: 60, og_api: 35, og_ht: 80, og_m0: 1000, og_m1: 1004.5, og_olt: 120, og_bsw: 2, og_mf: 1, og_sf: 0.95, og_run: 4, og_plate: 2, og_sp: 500, og_dp: 50, og_gg: 0.75, og_gt: 100 }, calc: 'calcOilGas',
 setup: ['{{4.5|volume|2}} in 60 minutes, API 35, BS&W 2 %. Plate {{2|lengthSmall}}, {{500|pressureG}}, {{50|pressureSmall60}}.'],
@@ -141382,7 +141418,7 @@ problems: ['The page says that the stable volume does not fit~It has to lie betw
 noRefs: 'The definitions of the page; temperature factors as on Meter Proving.', related: ['proving', 'oilgas', 'testlog'],
 shots: [{ id: 'view', view: 'both', alt: 'MCF and Shrinkage: meter and tank volumes at the left, the two results at the right', caption: 'The page as it opens', callouts: [{ sel: '#ms_ti', n: 1 }, { sel: '#ms_ss', n: 2 }] }] },
 
-turbmeter: { route: 'turbmeter', reviewed: 'v6.6', reviewedSrc: '6c3ee78c', units: 'dual', keywords: ['liquid meter', 'meter size', 'cavitation', 'back pressure', 'Reynolds number', 'viscosity'],
+turbmeter: { route: 'turbmeter', reviewed: 'v6.6', reviewedSrc: '35e7c085', units: 'dual', keywords: ['liquid meter', 'meter size', 'cavitation', 'back pressure', 'Reynolds number', 'viscosity'],
 purpose: 'Picks the size of a liquid turbine meter and checks viscosity, Reynolds number and back pressure (MPMS 5.3).',
 topics: [{ id: 'turbmeter', title: 'Turbine meter sizing', alias: ['page'],
 quick: ['Choose the **Liquid Type** and type **Temperature** and **Viscosity** at the meter.', 'Type **Qmin** and **Qmax**: the lowest and the highest rate of the test, not the average.', 'Type the **Operating Pressure** at the meter.',
@@ -142106,7 +142142,7 @@ var LIQ = ['Commodity~pv_grp~~Crude oil~The table the liquid belongs to. The wro
 'Observed gravity~pv_api~a~32.5~As read on the hydrometer. Do not correct it: the page does.', 'Hydrometer temperature~pv_th~t~75~Of the oil in the hydrometer jar, not of the line.',
 'Equilibrium vapour pressure~pv_pe~p~0~Zero for oil that does not boil at {{0|pressureG}}. For live oil the pressure at which it starts to give gas.',
 'Round per MPMS 12.2~pv_round~~On~Rounds factors and volumes as the standard asks for a ticket. Leave it on.'];
-return { guides: { proving: { route: 'proving', reviewed: 'v6.6', reviewedSrc: '020f2f3b', units: 'dual',
+return { guides: { proving: { route: 'proving', reviewed: 'v6.6', reviewedSrc: '26d180a0', units: 'dual',
 keywords: ['meter factor', 'prover', 'repeatability', 'CTL', 'CPL', 'NSV', 'ticket', 'net standard volume', 'S&W', 'meter pulses'],
 purpose: 'Meter factor from prover runs, the volume of a ticket, the oil rate factor by factor, and its uncertainty.',
 notDocumented: [{ id: 'pv_calc', why: 'the page calculates after every entry; the button has no place on the screen' }, { id: 'pv_copy', why: 'stands in Take from now' }, { id: 'pv_addrun', why: 'button, described in the quick start' }], boldExempt: ['Enter', 'Tab'],
@@ -142116,7 +142152,7 @@ shots: [{ id: 'view', view: 'both', alt: 'Meter Proving: five answers, the prove
 { id: 'res', view: 'desktop', padTop: 0, target: '#pv_res', alt: 'The ticket: from the indicated volume to the net standard volume', caption: 'Ticket volume', setup: [{ click: '#wts_t_proving_ticket' }] }],
 topics: [
 { id: 'runs', title: 'Prover runs', alias: ['proving'],
-quick: ['Type one line per run: **Meter volume**, then temperature and pressure of prover and meter. **Enter** goes down, **Tab** to the right.', 'Or press **Import ▾** and paste the runs from your sheet. The heading may name columns and units.',
+quick: ['Type one line per run: **Meter volume**, then temperature and pressure of prover and meter. **Enter** goes along the run, then to the next one.', 'Or press **Import ▾** and paste the runs from your sheet. The heading may name columns and units.',
 'Type **Observed gravity** and **Hydrometer temperature** of the oil.', 'Open **Prover and limit of the change** once and copy the volume from the prover certificate.', 'Read **Meter factor**, **Repeatability** and **Change** on top. Red: do more runs before you use the factor.',
 'Press **Send to ▾** to put the factor into [[oilgas]]. After a failed proving it is closed.'],
 inputs: ['Run 1 meter volume~pv_iv1~~{{49.95|volume|3}}~Pulses over the nominal K-factor, not a corrected volume. A run counts as soon as this cell is filled in.', 'Run 1 prover temperature~pv_tp1~t~78.2~Average of prover inlet and outlet during the run.',
@@ -142135,8 +142171,8 @@ method: ['Factor of a run = prover volume × its corrections, over meter volume 
 limits: ['Up to 10 runs, pipe prover free to grow.', 'Temperatures {{-40|temperature}} to {{300|temperature}}, pressures up to {{3000|pressureG}}.', 'The factor holds for this oil, this rate and this temperature. Prove again when one of them changes.'],
 example: { title: 'Five runs on a {{50|volume}} prover', set: set({}), calc: 'calcProving', setup: ['Crude of 32.5 °API at {{75|temperature}}. Five runs near {{78|temperature}} and {{100|pressureG}}.'],
 result: ['Meter factor 1.0012, repeatability 0.0400 %, limit 0.05 %.', 'Change 0.070 % from 1.0005.', 'Without the fifth run the limit is 0.03 % and the same runs fail.', 'With {{50.02|volume|3}} in run 4 the repeatability is 0.1401 % and red.'], check: { kind: 'flow', name: 'runs' } },
-problems: ['All results are gone~One field is wrong, perhaps on another tab. Press the red line: it opens the tab and marks the field.', 'A pasted table lands in the wrong column~Paste it with **Import ▾** and keep its heading. Without one the order is that of the table.',
-'You cleared the runs by mistake~Press **Undo** in the message.', 'The runs drift in one direction~The temperature has not settled. Circulate longer, then start again.'] },
+problems: ['A result is missing~One field is wrong, perhaps on another tab. Press the red line: it opens the tab and marks the field. A fault in the oil rate chain stops only that rate.', 'A pasted table lands in the wrong column~Paste it with **Import ▾** and keep its heading. Without one the order is that of the table.',
+'An answer on top reads “example”~That tab still holds the numbers the page opens with, so it is not in the report. Type your own ones there.', 'You cleared the runs by mistake~Press **Undo** in the message.', 'The runs drift in one direction~The temperature has not settled. Circulate longer, then start again.'] },
 
 { id: 'ticket', title: 'Ticket volume',
 quick: ['Open **Ticket volume**.', 'Type **Opening meter reading** and **Closing meter reading** of the ticket.', 'Type **Average meter temperature** and **Average meter pressure** over the ticket, and **S&W** of the sample.',
@@ -142147,7 +142183,7 @@ inputs: ['Opening meter reading~pv_to~~{{125000|volume|2}}~Meter total at the st
 outputs: ['Net standard volume~Oil at {{60|temperature}} and no pressure, without sediment and water. This number goes on the ticket.', 'Gross standard volume~The same with sediment and water.', 'S&W volume~The difference of the two.',
 'CTL, CPL~Factors for temperature and pressure of the liquid.', 'CCF~The product of all factors.', 'Liquid Properties~Gravity and density at {{60|temperature}}. Compare them with the laboratory.'],
 verdicts: ['✓~rounded to the API MPMS 12.2~Every step is rounded as the standard asks.', '⚠~rounding is off~The volume may differ from a ticket in the last digits. Tick **Round per MPMS 12.2** for a ticket.',
-'✗~No meter factor~Prove the meter on **Prover runs**, or type a factor.', '✗~The proving failed~The volume stands on a factor that is not proven. Prove again, or type the factor of the last good proving.',
+'⚠~is that of the example runs~Type the factor of your meter, or your own runs.', '✗~No meter factor~Prove the meter on **Prover runs**, or type a factor.', '✗~The proving failed~The volume stands on a factor that is not proven. Prove again, or type the factor of the last good proving.',
 '✗~The vapour pressure is above~The liquid boils at the pressure of the ticket. Do not use this volume.', '⚠~is outside the~The density does not fit the chosen table. Check **Commodity** and **Observed gravity**.'],
 method: ['Indicated volume × CTL × CPL × meter factor = gross standard volume.', 'Gross volume × (1 − S&W) = net standard volume.'],
 limits: ['One ticket with one average temperature and pressure.', 'Volumes are rounded to two decimals of a barrel, factors to four.', 'Not a custody-transfer document. Sign the ticket of your own system.'],
@@ -142162,7 +142198,7 @@ inputs: ['Calc interval~pv_aint~m~60~Minutes between the two meter readings.', '
 'Meter factor~pv_amf~~1.0~Empty takes the proven factor of this page. In the example that is 0.12 % more oil.', 'Shrinkage factor~pv_ashr~~0.95~Stock-tank volume over metered volume, above 0.3 and at most 1. 15 % shrinkage is 0.85.',
 'Line pressure for CPL~pv_ap~p~~Gauge pressure at the meter. Fill it in to see the rate with the pressure correction too.', 'Gas rate for GOR~pv_agas~q~~Fill it in to get the gas-oil ratio under the table.'],
 outputs: ['Net oil rate~Stock-tank barrels per day after every factor.', 'GOR~Only with a gas rate.', 'The table~Volume after meter factor, temperature, BS&W and shrinkage, then the rate per day. With a line pressure one more line stands at the end.'],
-verdicts: ['✓~Same chain and factors~The calculation of Oil & Gas Rate, line by line.', '✗~No meter factor for the audit~Prove the meter on **Prover runs**, or type a factor.', '✗~The proving failed~The rate uses a factor that is not proven. Type the factor of the last good proving.'],
+verdicts: ['✓~Same chain and factors~The calculation of Oil & Gas Rate, line by line.', '⚠~is that of the example runs~Type the factor of your meter, or your own runs.', '✗~No meter factor for the audit~Prove the meter on **Prover runs**, or type a factor.', '✗~The proving failed~The rate uses a factor that is not proven. Type the factor of the last good proving.'],
 method: ['Meter difference × meter factor × temperature factor × (1 − BS&W) × shrinkage × 1440 over the minutes.', 'The temperature factor is table 6A, the corrected gravity table 5A.'],
 limits: ['Oil & Gas Rate does not correct for line pressure. The line with it is for information.', 'Crude oil only, whatever **Commodity** says on the other tabs.'],
 example: { title: 'One hour at the separator', set: set(CHAIN), calc: 'calcProving', setup: ['{{1000|volume}} to {{1004.5|volume|2}} in 60 minutes at {{120|temperature}}. BS&W 2 %, shrinkage 0.95.'],
@@ -142532,7 +142568,7 @@ G.WTS_helpContent.factories.push({ group: 't-sepqc', routes: ['sepqc'], build: f
 var B = [['A-101', 'oil', 495, 100, 505, ''], ['A-102', 'oil', 490, 100, 498, ''], ['G-201', 'gas', 470, 70, '', 0.752], ['G-202', 'gas', 468, 70, '', 0.748]];
 function set(o) { var s = { sq_psep: 500, sq_tsep: 100, sq_api: 40, sq_qg: 5000, sq_qo: 2000, sq_basis: 'sep', sq_mtype: 'dp', sq_sgf: 0.7, sq_sgl: '', sq_co2: 2, sq_h2s: 0, sq_n2: 0.5, sq_zf: '', sq_zl: '', sq_shrm: 'standing', sq_shr: 0.9, sq_tolo: 5, sq_tols: 5, sq_told: 2 };
   B.forEach(function (r, k) { ['bid', 'bk', 'bpo', 'bto', 'bps', 'bsg'].forEach(function (x, c) { s['sq_' + x + (k + 1)] = r[c]; }); }); return Object.assign(s, o); }
-return { guides: { sepqc: { route: 'sepqc', reviewed: 'v6.6', reviewedSrc: 'ac0617c9', units: 'dual',
+return { guides: { sepqc: { route: 'sepqc', reviewed: 'v6.6', reviewedSrc: 'c908a0da', units: 'dual',
 keywords: ['sampling', 'recombination', 'shrinkage', 'laboratory', 'bottle', 'PVT', 'multiphase meter', 'uncertainty', 'saturation pressure', 'opening pressure'],
 purpose: 'Corrects gas rate and [[glossary#gor|GOR]] with the laboratory gas, checks the sample bottles, and compares a multiphase meter.',
 notDocumented: [{ id: 'sq_calc', why: 'the page calculates after every entry; the button has no place on the screen' }, { id: 'sq_uaga', why: 'stands in Take from now' }, { id: 'sq_upv', why: 'stands in Take from now' }, { id: 'sq_addb', why: 'button, described in the quick start' }], boldExempt: ['Enter', 'Tab'],
@@ -142558,7 +142594,7 @@ method: ['Orifice: rate × √(field gravity ÷ laboratory gravity) × √(field
 limits: ['The correction repairs gravity and Z only. A wrong plate or a wet gas stays wrong.', 'The gas left in the oil is a correlation. The total ratio is an estimate.', 'Rates have to be stable. A sample from a slugging separator is worth nothing.'],
 example: { title: 'The values the page opens with', set: set({}), calc: 'calcSepQC', setup: ['{{5000|gasRateSmall}} with gravity 0.70 in the meter, {{2000|liquidRate}} oil as metered, {{500|pressureG}} and {{100|temperature}}. The gas bottles have 0.75.'],
 result: ['Gas rate {{4845.6|gasRateSmall|1}}, 3.09 % less.', 'Shrinkage 0.9350, corrected ratio {{2591.3|gor|1}}.', 'Recombine at {{2422.8|gor|1}} of separator liquid.', 'With a mass meter the correction would be 6.67 %.'], check: { kind: 'flow', name: 'rates' } },
-problems: ['The correction is larger than you expect~Look at **Field gravity of the meter**. Often the flow computer still has the gravity of the last job.', 'The laboratory asks for the ratio per stock-tank barrel~Give both numbers and the shrinkage. The boxes show them side by side.', 'The page asks for a laboratory gravity~There is no gas bottle with a gravity. Type it, or fill in a bottle on **Sample bottles**.'] },
+problems: ['The correction is larger than you expect~Look at **Field gravity of the meter**. Often the flow computer still has the gravity of the last job.', 'The laboratory asks for the ratio per stock-tank barrel~Give both numbers and the shrinkage. The boxes show them side by side.', 'An answer on top reads “example” or “no lab gravity”~The bottles or the rates are still those the page opens with. They count for nothing beside your own numbers and are not in the report. Type your own.', 'The page asks for a laboratory gravity~There is no gas bottle with a gravity. Type it, or fill in a bottle on **Sample bottles**.'] },
 
 { id: 'bottles', title: 'Sample bottles',
 quick: ['Open **Sample bottles** and type one line per bottle: **Bottle ID**, **Type**, opening pressure and temperature.', 'Add what the laboratory measures later: saturation pressure for oil, gravity for gas.', 'Or press **Import ▾** and paste the list from your sheet.',
@@ -142571,7 +142607,7 @@ outputs: ['Expected~For oil the separator pressure. For gas the separator pressu
 verdicts: ['✓~opening pressure within~No sign of a leak.', '✗~below the expected value~The bottle leaked or was not full. Check valve and temperature, then take a new sample.', '⚠~above the expected value~Warmer than you typed, or filled too full. Read the temperature again. Too full is dangerous.',
 '⚠~not at separator temperature~Warm the bottle to the separator temperature and read again.', '✓~saturation pressure within~The oil was in balance with its gas when it was taken.', '✗~below separator pressure~Gas got lost. Do not use this bottle.',
 '✗~above separator pressure~Free gas came with the oil, or the separator was not in balance. Take a new one with a lower rate or a higher level.', '⚠~no laboratory saturation~Type it when the laboratory has it.', '⚠~only checked for oil~Empty the cell, or correct the type.',
-'✓~agree within~Two bottles say the same.', '✗~differ by~One of them is wrong. Take a third, or leave the odd one out.', '⚠~Fewer than two~Take a second bottle, or fill in its missing number.', '⚠~No sample bottles~Fill in one line per bottle.', '✗~check(s) failed~Take new samples or leave these bottles out. Look for the ✗ in the table.', '⚠~still counts in the mean~Empty the gravity of the ✗ bottle, or type one under **Rates and GOR**.',
+'✓~agree within~Two bottles say the same.', '✗~differ by~One of them is wrong. Take a third, or leave the odd one out.', '⚠~Fewer than two~Take a second bottle, or fill in its missing number.', '⚠~No sample bottles~Fill in one line per bottle.', '⚠~against the example separator~Type pressure and temperature of your separator under **Rates and GOR**.', '✗~checks failed~Take new samples or leave these bottles out. Look for the ✗ in the table.', '⚠~still counts in the mean~Empty the gravity of the ✗ bottle, or type one under **Rates and GOR**.',
 '✓~All sample checks passed~Send them.', '✓~✓~The bottle passed.', '⚠~⚠~The bottle has a yellow line.', '✗~✗~The bottle failed a check.'],
 method: ['A gas bottle keeps its volume, so its pressure goes with the absolute temperature.', 'Oil taken from a separator boils at the separator pressure. So its saturation pressure has to be that pressure.'],
 limits: ['Six bottles at a time.', 'The limits are yours: the standard gives no fixed numbers.', 'The gas check leaves Z out. That is a small error at separator pressure, a larger one above {{1500|pressureG}}.'],
@@ -142818,7 +142854,7 @@ G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-testlog', routes: ['testlog'], build: function () {
 var FLOW = function (n) { return { kind: 'flow', name: n }; };
-return { guides: { testlog: { route: 'testlog', reviewed: 'v6.6', reviewedSrc: '0ec74218', units: 'dual',
+return { guides: { testlog: { route: 'testlog', reviewed: 'v6.6', reviewedSrc: 'b4f83897', units: 'dual',
 keywords: ['readings', 'data sheet', 'hourly readings', 'flow period', 'clean-up', 'stability', 'cost', 'P50', 'well test log'],
 purpose: 'Hourly readings turned into net rates, [[glossary#gor|GOR]] and volumes per flow period, with a check of the data.',
 notDocumented: [{ pattern: '^wts_t_', why: 'the tabs' }],
@@ -142849,7 +142885,7 @@ inputs: ['Oil reading~tl_oilmode~~Meter readings~What stands in the column for o
 'Stability tolerance~tl_tol~~5 %~The farthest any of them may stand from their mean. Oil, gas and water are each judged by it.',
 'Clean-up periods~tl_cleanup~~blank~Names from the table of periods, with a comma: P1, P2. They are marked as clean-up and may hold several choke sizes.',
 'Criteria hold on the last n rows~tl_c_rows~~3~So many of the last readings of the sheet must meet every limit below.', 'BS&W at most~tl_c_bsw~~blank~From the test programme. Blank: BS&W is not judged.',
-'Sand at most~tl_c_sand~~blank~Judged on the column Sand.', 'Chlorides~tl_c_cl~~—~Falling: no reading above the one before it, the last below the first. Flat: all within 5 %. Flat at the value of the formation water says that the load is back.',
+'Sand at most~tl_c_sand~~blank~Judged on the column Sand. In pounds per 1,000 barrels, in Metric in g/m³.', 'Chlorides~tl_c_cl~~—~Falling: no reading above the one before it, the last below the first. Flat: all within 5 %. Flat at the value of the formation water says that the load is back.',
 'Load fluid recovered at least~tl_c_load~~blank~Water of the whole sheet as a share of the fluid pumped. Needs the next field too.', 'Load fluid pumped~tl_c_loadbbl~v~blank~Completion fluid, [[glossary#cushion|cushion]] and pills that have to come back.',
 'WHP steady within~tl_c_whp~~blank~Farthest a wellhead pressure of the last readings may stand from their mean, in %.',
 'Largest time gap~tl_gap~~2 h~A longer pause between two readings is named under Checks. Set it above your reading step.', 'Frozen value~tl_frozen~~4~So many equal pressures or temperatures in a row are named. Raise it for a separator on a steady controller.',
@@ -142877,11 +142913,11 @@ inputs: ['Time~tl_r_t~~last step~Hours since the test began. 2:30 and 90 min are
 'BS&W~tl_r_bsw_pct~~~From the centrifuge, in %. Of a counter it goes off the oil and becomes the water. 1 point more takes about 1 % off the oil.',
 'Gas differential, hw~tl_r_gas_hw_inH2O~~~Over the orifice plate. The rate goes with its root: 10 % too high reads 5 % too much gas.', 'Gas static pressure~tl_r_gas_ps_psig~~~At the plate, gauge. The atmospheric pressure is added for you.', 'Gas temperature~tl_r_gas_tf_F~~~In the meter run.',
 'Gas rate~tl_r_gas_rate_mscfd~~~When Set-up takes the gas as a rate. A unit such as MMscf/d may be typed behind the number.', 'Water meter reading~tl_r_water_m1_bbl~~~The counter as it stands, when Set-up has a water meter.', 'Water rate~tl_r_water_rate_bwpd~~~When Set-up takes the water as a rate.',
-'Sand~tl_r_sand_pptb~~hidden~From the sand trap or the filter, pounds in 1,000 barrels of liquid.', 'H2S~tl_r_h2s_ppm~~hidden~For the log only. The orifice takes the gas composition from Set-up.', 'CO2~tl_r_co2_pct~~hidden~For the log only, as H2S.', 'Chlorides~tl_r_cl_ppm~~hidden~Of the water. The clean-up criteria read it.',
+'Sand~tl_r_sand_pptb~~hidden~From the sand trap or the filter, pounds in 1,000 barrels of liquid; in Metric grams in a cubic metre.', 'H2S~tl_r_h2s_ppm~~hidden~For the log only. The orifice takes the gas composition from Set-up.', 'CO2~tl_r_co2_pct~~hidden~For the log only, as H2S.', 'Chlorides~tl_r_cl_ppm~~hidden~Of the water. The clean-up criteria read it.',
 'Sample~tl_r_sample_id~~hidden~Number of the bottle. The separator conditions of that row are kept with it.', 'Kind of sample~tl_r_sample_kind~~hidden~oil, gas or water.', 'Remark~tl_r_remark~~hidden~Up to 300 characters. Say here why an odd reading is true.'],
 outputs: ['Oil, Gas, Water, GOR~The grey columns, worked out for this row. The first row of a counter has no rate: it needs two readings.', 'Tiles over the sheet~One period: the last flow period, or the one you press in **Flow periods**. Its readings carry an orange mark.',
 'Cum~Oil and gas of this period alone. The row that opens a period adds nothing.', 'Stable~✓ yes, ⚠ no, or a dash while there are too few readings. The tile names the worst of oil, gas and water.',
-'±U95~A screening estimate of the meter uncertainty from usual input errors. Oil needs an oil gravity in Set-up.', 'WGR, CGR~In the line of the last flow period: water and oil for each million of gas.', 'Sand erosion~Largest erosion and velocity of the last flow period, when Set-up has a flowline ID.'],
+'±U95~A screening estimate of the meter uncertainty from usual input errors. Oil needs an oil gravity in Set-up.', 'WGR, CGR~In the line of the last flow period: water and oil for each million of gas.', 'Whole test~The last line of **Flow periods**: hours and volumes of all periods together. The hours without a rate stand under it, with the oil, gas and water that is missing.', 'Sand erosion~Largest erosion and velocity of the last flow period, when Set-up has a flowline ID.'],
 verdicts: ['✓~is stable~The mean of the last readings can go into the report. **Send to ▾** hands it on.', '⚠~the gas rate is not reliable~The plate or the differential does not suit this run. **Checks** names the readings.', '⚠~is not yet stable~Flow on. The line names the stream that still moves. A small water rate moves with every BS&W sample.',
 '⚠~no stability verdict yet~Too few readings with a rate after the one that opened the period. Go on reading.', '⚠~choke sizes~The choke changed inside the period. Press **Start a period at each choke change**; it has an Undo.',
 '⚠~Sand erosion above~Cut the rate or take a larger line. [[pipesz]] shows the limits for this line.', '⚠~Sand erosion not worked out~The line gives the reason: an atmospheric pressure out of range in Set-up, or no row that has sand, gas, liquid, pressure and temperature together.'],
@@ -142892,11 +142928,11 @@ example: { title: 'Four hours on a 32/64 choke', noLoad: 1, setup: ['Set-up as i
 result: ['Oil {{1133.4|liquidRate|1}}, gas {{2559.8|gasRateSmall|1}}, water {{98.6|liquidRate|1}}, GOR {{2258|gor|0}}.', 'Stable: yes, the last three stand within ±1.3 % of their mean. Oil of the period: {{141.7|volume|1}}.'], check: FLOW('readings') },
 problems: ['A grey row stands at the end~It holds only the time and the choke that are offered. It is not stored, counted or printed until you type something in it.', 'A column is missing~**Columns ▾** has sets for a separator test, clean-up and a gas well, and every column alone. The line under the sheet says when hidden columns hold values.',
 'A cell refuses my number~The line at the cell names the limits. The old value stands there again.', 'One wrong press~**Esc** gives the old value of the cell back. Delete, Paste and Import have **Undo**. A cleared sheet waits under **More ▾** until the next New or Open.', 'I forgot an hour~Go into the row after it, then **More ▾** and **Insert a row above**. The time is set halfway.',
-'On the phone I see one reading~‹ and › or the list between them go to the others. The keys work the same.', 'The well is shut in~Add a reading and set **Event** to close. When it flows again, take open.'], related: ['choke', 'glossary#gor'] },
+'On the phone I see one reading~‹ and › or the list between them go to the others. The keys work the same. While you type, the tiles are one line; swipe it.', 'The readings are not in the report~Tick “Readings in the report” under **More ▾**. It prints the columns you see, at most the last 60 rows. All rows: **Readings as .csv**.', 'The key pad of the phone has only a comma~“45,12” is read as a decimal comma, “1,500” as 1500; the cell says how. Choose “1234,5” under Numbers in the Units menu, then every comma is a decimal one.', 'The well is shut in~Add a reading and set **Event** to close. When it flows again, take open.'], related: ['choke', 'glossary#gor'] },
 { id: 'import', title: 'Paste, file and historian', alias: ['paste', 'historian'], keywords: ['paste a table', 'spreadsheet', 'csv', 'headings', 'units in the heading', 'historian tags', 'fill rows', 'date', 'import'],
 quick: ['In the spreadsheet copy the rows with their headings. Write the unit behind each name: WHP (barg).', 'Press **Import ▾**, **Paste a table…**, paste into the box and press **Read the table**.', 'Check the preview: each column with its first values as they will be stored.', 'Press **Store**. Rows that could not be read stay in the box with the reason. **Undo** takes the rest back.',
 'A file: **From a file…**, .csv or .txt, with the same preview.', 'Live Data: **Historian tags…**, two times, the tag names, then **Fill rows**.'],
-inputs: ['Rows to paste~tl_paste~~~Tab, semicolon or comma between the cells. Without headings the columns must stand in the order the box shows.',
+inputs: ['Rows to paste~tl_paste~~~Tab, semicolon or comma between the cells. Without headings the columns stand in the order of the sheet as you see it; the box names them.',
 'From~tl_h_from~~~First row, in the time zone of the well when it has one, else of this device.', 'To~tl_h_to~~~Last row.', 'Row every~tl_h_step~~60 min~At least 1. A mean covers the step that begins at the time of the row.',
 'WHP tag~tl_h_whp~~~The name exactly as in [[modbus]]. The unit comes with the tag.', 'WHT tag~tl_h_wht~~~Mean over the step.', 'Casing tag~tl_h_csg~~~Mean over the step.', 'Downstream choke pressure tag~tl_h_dsc~~~Mean over the step.', 'Separator pressure tag~tl_h_sep~~~Mean over the step.', 'Separator temperature tag~tl_h_sept~~~Mean over the step.',
 'Choke tag~tl_h_choke~~~Last reading before the row. The tag must have a unit: “1/64 in”, “in” or “mm”.', 'Oil meter tag~tl_h_mo~~~The counter. Last reading before the row, never a mean.', 'Oil rate tag~tl_h_qo~~~Stands there when Set-up takes the oil as a rate.', 'Gas differential tag~tl_h_hw~~~Of the orifice. Mean over the step.', 'Gas static pressure tag~tl_h_ps~~~Of the orifice.', 'Gas temperature tag~tl_h_tf~~~Of the meter run.',
@@ -144392,7 +144428,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         '.pgk .rbox .wts-fold{margin:8px 0 0}.pgk .wts-fold-p>div{margin-top:4px!important}.pgk .info-bar{font-size:12px;line-height:1.4}' +
         '.pgk .chart-wrap{margin:0 0 8px;padding:6px;overflow:hidden}.pgk .chart-wrap:last-child{margin-bottom:0}.pgk .chart-wrap>canvas[style]{display:block;max-width:none;margin:0}' +
         '.pgk .pgk-scroll{overflow:auto;max-width:100%}.pgk .pgk-scroll .dtable th{position:sticky;top:0;background:var(--bg2);z-index:1}.pgk .dtable th{text-transform:none;letter-spacing:0;font-size:11px;white-space:normal;vertical-align:bottom}.pgk .pgk-x{display:none}.pgk .pgk-col{margin-left:auto;min-height:0;height:24px;padding:0 8px;font-size:11.5px}' +
-        '.pgk .is-lit{outline:1px solid var(--accent);outline-offset:1px;border-radius:3px;background:var(--bg4)}.pgk .rrow.has-give{flex-wrap:wrap}.pgk .pgk-give{display:flex;gap:4px;flex:1 1 100%;justify-content:flex-end;margin-top:-6px;padding-bottom:2px}.pgk .pgk-give>button{height:24px;min-height:0;padding:0 7px;font-size:11.5px}' +
+        '.pgk .wts-a.is-ex>b{color:var(--text2);font-weight:500;font-style:italic}.pgk .is-lit{outline:1px solid var(--accent);outline-offset:1px;border-radius:3px;background:var(--bg4)}.pgk .rrow.has-give{flex-wrap:wrap}.pgk .pgk-give{display:flex;gap:4px;flex:1 1 100%;justify-content:flex-end;margin-top:-6px;padding-bottom:2px}.pgk .pgk-give>button{height:24px;min-height:0;padding:0 7px;font-size:11.5px}' +
         '.pgk .wts-line input::placeholder{font-size:11px;letter-spacing:-.1px}.pgk :is(.pgk-pale .fg,.pgk-dim) :is(input,select){opacity:.6}.pgk :is(.pgk-pale .fg,.pgk-dim) label{font-style:italic}.pgk .pgk-why{font-size:12px;line-height:1.35;color:var(--yellow);margin:0 0 5px}.pgk .pgk-why:empty{display:none}.pgk .pgk-wait{font-size:12.5px;color:var(--text2);padding:4px 0}' +
         // tables with fields
         '.pgk .pgk-t{table-layout:auto;width:100%}.pgk .pgk-t .pgk-name{width:46%;min-width:124px}.pgk .pgk-t :is(td,th){padding:1px 5px 1px 0;font-size:12px}.pgk .pgk-t :is(input,select){width:100%;min-width:0;height:26px;padding:2px 6px;font-size:13px;box-sizing:border-box}.pgk .pgk-t input[type=number]{min-width:58px}.pgk .pgk-add{margin-top:5px;height:28px;min-height:0}' +
@@ -144479,8 +144515,9 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         // the readings of the last period; pressures and temperatures from its last row that has them
         sheet: { page: 'testlog', label: 'Test Data Sheet', hint: 'last period', why: 'The Test Data Sheet has no period with rates',
             get: function () { var T = G.WTS_testlog, r = null, l = []; try { r = T && T.periods ? T.periods() : null; } catch (e) { r = null; } l = r && r.periods ? r.periods : r || []; var p = list(l).filter(function (x) { return x && x.rates && (x.rates.oil_stbd != null || x.rates.gas_mscfd != null); }).pop(); if (!p) return null;
-                var q = p.rates, a = p.sepAtSample || {}, m = {}, S = G.WTS_testlog_store, R = []; try { R = S && S.load ? S.load().rows : []; } catch (e) { R = []; } (p.rows || []).forEach(function (i) { var x = R[i]; if (x) ['whp_psig', 'wht_F', 'sep_psig', 'sep_F', 'dsc_psig'].forEach(function (k) { if (x[k] != null && x[k] !== '' && isFinite(+x[k])) m[k] = +x[k]; }); });
-                return { name: p.id, gas: q.gas_mscfd == null ? null : q.gas_mscfd / 1000, gasM: q.gas_mscfd, oil: q.oil_stbd, water: q.water_bwpd, psep: a.sep_psig != null ? a.sep_psig : m.sep_psig, tsep: a.sep_F != null ? a.sep_F : m.sep_F, whp: m.whp_psig, wht: m.wht_F, p2: m.dsc_psig }; } }
+                var q = p.rates, a = p.sepAtSample || {}, m = {}, S = G.WTS_testlog_store, R = [], L = {}; try { R = T.rows ? T.rows() : []; L = (S && S.last && S.last()) || {}; } catch (e) { R = R || []; } var u = L.set || {}, y = L.gas || {}; (p.rows || []).forEach(function (i) { var x = R[i]; if (x) ['whp_psig', 'wht_F', 'sep_psig', 'sep_F', 'dsc_psig', 'choke_64'].forEach(function (k) { if (x[k] != null && x[k] !== '' && isFinite(+x[k])) m[k] = +x[k]; }); });
+                return { name: p.id, gas: q.gas_mscfd == null ? null : q.gas_mscfd / 1000, gasM: q.gas_mscfd, oil: q.oil_stbd, water: q.water_bwpd, psep: a.sep_psig != null ? a.sep_psig : m.sep_psig, tsep: a.sep_F != null ? a.sep_F : m.sep_F, whp: m.whp_psig, wht: m.wht_F, p2: m.dsc_psig,
+                    bean: m.choke_64, sg: u.sg, run: u.D, plate: u.d, hw: y.hw, ps: y.ps, tf: y.tf, co2: u.co2, h2s: u.h2s, n2: u.n2, pws: L.pws, liq: q.oil_stbd == null ? null : q.oil_stbd + (q.water_bwpd || 0) }; } }      // bean, gravity, plate and the last complete gas reading (6.6)
     };
     // the pages whose results (not only their stored fields) are given away: after a start of the app they are worked out when the menu opens (WTS_workOut in the host)
     var WORKS = { h2svent: 'h2sroe' }; ['oilgas', 'aga3', 'orifice', 'mcfshr', 'lineheat', 'flowline', 'flareghg', 'gasdeliv', 'h2sroe', 'hydrate', 'sepqc', 'proving', 'complfluids'].forEach(function (r) { WORKS[r] = r; });
@@ -144821,7 +144858,11 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
     function pasteGrid(table, o) {
         if (!table || table.__wtsPaste || !table.addEventListener) return; table.__wtsPaste = true; o = o || {};
         table.addEventListener('paste', function (e) { var d = e.clipboardData, t = d ? d.getData('text') : ''; if (!e.target.matches || !e.target.matches(CTL) || !/[\t\n;]/.test(String(t).trim())) return; e.preventDefault(); e.stopPropagation(); paste(table, e.target, t, o); });
-        table.addEventListener('keydown', function (e) {           // Enter goes down the column, as in a spreadsheet
+        table.addEventListener('keydown', function (e) {           // Enter goes down the column, as in a spreadsheet; along: to the next value of the row, then to the next row, as in the Test Data Sheet
+            if (e.key === 'Enter' && o.along && num(e.target)) {
+                var I = list(table.querySelectorAll('tbody tr:not(.wts-row-off) input')).filter(function (i) { return !i.disabled && !i.readOnly && i.type !== 'hidden'; }), nx = I[I.indexOf(e.target) + 1] || (typeof o.along === 'string' && $(o.along)); if (!nx) return;
+                e.preventDefault(); e.stopPropagation(); nx.focus(); if (nx.select && nx.tagName === 'INPUT') nx.select(); return;
+            }
             if (e.key !== 'Enter' || !num(e.target) || !o.down) return; var td = e.target.closest('td'), r = td && td.parentNode.nextElementSibling, n = r && !r.classList.contains('wts-row-off') && r.cells[td.cellIndex] && r.cells[td.cellIndex].querySelector('input'); if (!n) return; e.preventDefault(); e.stopPropagation(); n.focus(); if (n.select) n.select();
         });
     }
@@ -171326,7 +171367,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
     var TO = {
         choke: { c_P1: 'p1', c_P3: 'p2', c_T: 't', c_s1: 'bean', c_cd1: 'cd', c_SG: 'sg', c_GOR: 'gor', c_WC: 'wc', c_API: 'api', c_patm: 'patm' },
         chokeflow: { cf_cs: 'bean', cf_whp: 'p1', cf_p2: 'p2', cf_wht: 't', cf_sg: 'sg', cf_cd: 'cd', cf_op: 'p1', cf_ocs: 'bean', cf_gor: 'glr', cf_patm: 'patm' },
-        chokeperf: { ck_size: function (g) { return g.bean == null ? null : _str('ck_sunit') === 'in' ? g.bean / 64 : g.bean; }, ck_p1: 'p1', ck_p2: 'p2', ck_t: 't', ck_sg: 'sg', ck_cd: 'cd', ck_glr: 'glr', ck_wc: 'wc', ck_patm: 'patm' }
+        chokeperf: { ck_size: function (g) { return g.bean == null ? null : _str('ck_sunit') === 'in' ? g.bean / 64 : g.bean; }, ck_p1: 'p1', ck_p2: 'p2', ck_t: 't', ck_sg: 'sg', ck_cd: 'cd', ck_glr: 'glr', ck_wc: 'wc', ck_patm: 'patm', ck_pws: 'pws', ck_qmg: 'qmg', ck_qml: 'qml' }      // pws: shut-in WHP; qmg, qml: a measured rate; from the Test Data Sheet alone
     };
     // a GOR and a water cut that count for nothing on their page (gas only) are no values of the well
     function _val(s) { return s == null || s === '' || !isFinite(+s) ? null : +s; }
@@ -171348,13 +171389,13 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
     function chokeTake(route) {
         _css(); var to = TO[route], out = {}, P = G.WTS_pageKit, link = function (names) { var m = {}; Object.keys(to).forEach(function (id) { var n = to[id]; if (typeof n === 'function') { if (names.bean) m[id] = function (g) { return n({ bean: g[names.bean] == null ? null : g[names.bean] }); }; return; } var x = names[n]; if (x) m[id] = x; }); return m; };
         var ratio = { gor: function (g) { return _wet(g, 'gor'); }, glr: function (g) { return _wet(g, 'glr'); }, wc: function (g) { return _wet(g, 'wc'); } };
-        out.sim = link(Object.assign({ p1: 'whp', p2: 'p2', t: 'wht', sg: 'sg', bean: 'bean', api: 'api' }, ratio)); out.sheet = link(Object.assign({ p1: 'whp', p2: 'p2', t: 'wht' }, ratio));
-        Object.keys(FROM).forEach(function (k) { if (k === route) return; var f = FROM[k], m = {}; Object.keys(to).forEach(function (id) { if (to[id] !== 'api' && !(k === 'choke' && (to[id] === 'bean' || id === 'ck_size'))) m[id] = to[id]; }); out[k] = { label: f.label, hint: f.hint, why: f.why, get: function () { return f.get(P && P.saved ? P.saved(k) : {}); }, map: m }; });
+        out.sim = link(Object.assign({ p1: 'whp', p2: 'p2', t: 'wht', sg: 'sg', bean: 'bean', api: 'api' }, ratio)); out.sheet = link(Object.assign({ p1: 'whp', p2: 'p2', t: 'wht', sg: 'sg', bean: 'bean', pws: function (g) { return g.pws > g.whp ? g.pws : null; }, qmg: function (g) { return _str('ck_fluid') === 'liquid' ? null : g.gasM; }, qml: function (g) { return _str('ck_fluid') === 'liquid' ? g.liq : null; } }, ratio));
+        Object.keys(FROM).forEach(function (k) { if (k === route) return; var f = FROM[k], m = {}; Object.keys(to).forEach(function (id) { if (to[id] !== 'api' && !/^(qm|pws)/.test(to[id]) && !(k === 'choke' && (to[id] === 'bean' || id === 'ck_size'))) m[id] = to[id]; }); out[k] = { label: f.label, hint: f.hint, why: f.why, get: function () { return f.get(P && P.saved ? P.saved(k) : {}); }, map: m }; });
         return out;
     }
     G.WTS_chokeTake = chokeTake; G.WTS_chokeCss = _css;
 
-    var COLORS = ['#8b949e', '#f0883e', '#58a6ff', '#3fb950', '#d2a8ff'];
+    var COLORS = ['#f0883e', '#58a6ff', '#3fb950', '#d2a8ff', '#39c5cf'];      // the bean now, then one of its own for each bean of the table
     var _plain = null;                      // draws the plot of the last result on a canvas
     function _drawChart(r) {
         var cv = _byId('ck_chart');
@@ -171363,13 +171404,13 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         var pTop = Math.max(r.pws != null ? r.pws : 0, r.p1 * 1.25);
         var p0 = r.fluid === 'gas' ? r.pMin : 0;
         var ds = [], N = 40;
-        r.chartBeans.forEach(function (s, j) {
+        [r.s64].concat(r.beanUp.map(function (b) { return b.s64; })).forEach(function (s, j) {      // 6.6: the beans of the table
             var pts = [];
             for (var i = 0; i <= N; i++) {
                 var p = p0 + (pTop - p0) * i / N, q = r.qcAt(s, p);
                 if (_fin(q)) pts.push({ x: _dv(p, 'pressureG'), y: _dv(q, qCat) });
             }
-            ds.push({ label: s + '/64"' + (s === r.s64 ? ' (now)' : ''), color: s === r.s64 ? COLORS[1] : COLORS[(j + 2) % COLORS.length], data: pts, points: false, width: s === r.s64 ? 2.5 : 1.5, dash: s < r.s64 ? [4, 4] : undefined });
+            ds.push({ label: s + '/64"' + (s === r.s64 ? ' (now)' : ''), color: j < COLORS.length ? COLORS[j] : '#8b949e', data: pts, points: false, width: j ? 1.5 : 2.5 });
         });
         if (r.pws != null && r.qwAt) {
             var w = [];
@@ -171422,7 +171463,8 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         _pws = { r: q, p1: inp.p1, pws: inp.pws }; var d = document.createElement('div'); d.innerHTML = _resultsHtml(q);
         [].slice.call(d.children).forEach(function (b) { var t = b.querySelector('.rbox-title'); if (!t || /^Bean-up/.test(t.textContent)) return; b.classList.add('rp-skip'); b.setAttribute('data-rp-nosnap', ''); res.appendChild(b); });
     }
-    var _pws = null;
+    var _pws = null, _res = null;      // _res: the last result, for the answers and the line beside the bean table
+    function _off(r) { return r && r.ok ? r.warnings.filter(function (w) { return /^Measured rate is/.test(w); })[0] || '' : ''; }
     function _calcImpl() {
         var root = _byId('ck_root'), res = _byId('ck_res');
         if (!root) return null;
@@ -171430,7 +171472,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         for (var i = 0; i < ins.length; i++) if (ins[i].classList) ins[i].classList.remove('input-err');
         var inp = _readInputs();
         _showFields(inp.fluid);
-        var r = compute(inp); _pws = null;
+        var r = compute(inp); _pws = null; _res = r;
         G.WTS_state = G.WTS_state || {};
         if (!r.ok) {
             G.WTS_state.chokeperf = { ok: false, errors: r.errors.slice(), q: null, ts: Date.now() };
@@ -171560,7 +171602,8 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
             answers: function (F) {
                 var s = G.WTS_state && G.WTS_state.chokeperf, r = _pws ? _pws.r : s && s.ok ? s : null, g = gas(), v = function (t) { return r ? F.val(t).replace(/ \(.*$/, '') : '—'; };
                 var cap = !g && r && r.limited, most = cap ? { st: 'warn', title: 'Upper limit: the bean as liquid alone. See the line under the results' } : {};
-                return [Object.assign({ label: g ? 'Gas rate' : 'Liquid rate', value: v(g ? 'Gas rate' : 'Liquid rate'), open: 'rate' }, most)].concat(g ? [] : [Object.assign({ label: 'Oil rate', value: v('Oil rate'), open: 'rate' }, most)],
+                var q = _pws ? _pws.r : _res && _res.ok ? _res : null, m = q && _fin(q.qm), bad = m && _off(q);      // a measured rate: both stand here by name, the bean table starts from the measured one
+                return [Object.assign({ label: (g ? 'Gas rate' : 'Liquid rate') + (m ? ', calculated' : ''), value: v(g ? 'Gas rate' : 'Liquid rate'), open: 'rate' }, most)].concat(m ? [{ label: 'Measured', value: _qTxt(q, q.qm, 0), st: bad ? 'warn' : null, open: 'beanup', title: bad || 'The measured rate: the next beans start from it', at: '#ck_btbl' }] : [], g ? [] : [Object.assign({ label: 'Oil rate', value: v('Oil rate'), open: 'rate' }, most)],
                     [{ label: 'Flow regime', value: !r ? '—' : r.critical == null ? 'taken as critical' : r.critical ? 'Critical' : 'Sub-critical', st: !r || r.critical ? null : 'warn', open: 'rate', title: r && r.critical == null ? 'No downstream pressure given: not judged' : '', at: '.pgk-say' }, { label: 'Critical up to', value: v('Highest downstream pressure'), open: 'rate', title: 'Highest downstream pressure for critical flow' }]);
             },
             left: [{ head: 'Bean and pressures', ids: ['ck_fluid', 'ck_size', 'ck_sunit', 'ck_p1', 'ck_p2', 'ck_t'] }, { head: 'Fluid', ids: ['ck_sg', 'ck_glr', 'ck_wc', 'ck_corr'] },
@@ -171570,6 +171613,10 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
             rules: function (t) { return t.id === 'ck_size' ? (_str('ck_sunit') === 'in' ? ['Bean size in inches', 2 / 64, 3] : ['Bean size in 64ths', 2, 192]) : t.id === 'ck_p2' ? ['Downstream pressure', -_patmIn(), Infinity, '', { above: true, blank: !gas() }] : R[t.id]; },
             tabs: [{ id: 'rate', label: 'Rate', title: 'Rate through the bean, critical or not' }, { id: 'beanup', label: 'Next beans', title: 'Rate and wellhead pressure on the next beans, with the plot' }],
             right: { rate: [{ box: 'Gas Flow', wide: true }, { box: 'Multiphase', wide: true }], beanup: [{ box: 'Bean-up Planning', wide: true }] },
+            // the line that says how far the measured rate is off stands beside the bean table too: there one decides
+            checks: function () { var w = _off(_pws ? _pws.r : _res); return w ? [{ st: 'warn', tab: 'beanup', text: w }] : []; },
+            // the phone: the table stands under the fields, so a press on Next beans brings it into sight
+            onTab: function (t, F) { var b = t === 'beanup' && F.root.closest('.main[data-w=s]') ? _byId('ck_btbl') : null; if (b && b.scrollIntoView) (F.say.beanup && F.say.beanup.firstChild ? F.say.beanup : b.closest('.rbox')).scrollIntoView({ block: 'start' }); else if (t === 'beanup' && _pws && F.root.closest('.main[data-w=s]')) _byId('ck_pws').closest('.card').scrollIntoView({ block: 'start' }); },
             bar: { take: chokeTake('chokeperf') },
             after: function (F) {
                 _folds(F); _nextSay(F);
@@ -186314,12 +186361,16 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         return { ctsp: ctsp, cpsp: cpsp, ctlp: ctlp, cplp: cplp, ccfp: ccfp, ctlm: ctlm, cplm: cplm, ccfm: ccfm, gsvp: gsvp, isvm: isvm, mf: gsvp / isvm };
     }
 
+    function _rep(x) { return Number(x.toFixed(4)); }
     function compute(input) {
         var i = input || {};
         var n = function (x) { return _blank(x) ? NaN : Number(x); };
         var R = i.round !== false;
         var errors = [], bad = [], keys = [];
+        // i.parts (the page, 6.6): an entry of the ticket or of the oil rate chain that is not right holds back that part alone (held); without it everything, as before
+        var parts = i.parts === true, held = { ticket: 0, chain: 0 };
         function err(k, m) { errors.push(m); keys.push(k); if (bad.indexOf(k) === -1) bad.push(k); }
+        function stops(part) { return parts ? errors.length - held.ticket - held.chain > 0 || held[part] > 0 : errors.length > 0; }
 
         // Liquid
         var group = GROUPS[i.group] ? i.group : 'crude';
@@ -186380,7 +186431,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 if (R) mfAvgMethod = _rnd(mfAvgMethod, 4);
                 prove = {
                     ok: true, runs: runs, avg: avg, factors: fa, mf: mf, mfRaw: fa.mf, mfAvgMethod: mfAvgMethod,
-                    rangePct: rangePct, ivRangePct: ivRangePct, limitPct: lim, repeatOk: rangePct <= lim + 1e-12,
+                    rangePct: rangePct, ivRangePct: ivRangePct, limitPct: lim, repeatOk: _rep(rangePct) <= lim + 1e-12,      // 6.6: judged with the four decimals that are shown: 0.02002 % reads 0.0200 % and is within 0.02 %
                     boils: runs.some(function (r) { return pe > r.pp || pe > r.pm; }),      // 6.6: above, not at: 0 psig with a blank vapour pressure is a normal case
                     prevMf: _fin(prevMf) ? prevMf : null, mfTol: mfTol,
                     mfChangePct: _fin(prevMf) ? 100 * (mf - prevMf) / prevMf : null
@@ -186391,14 +186442,15 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 
         // Ticket
         var t = i.ticket || {};
-        var ticket = null;
+        var ticket = null, n0 = errors.length;
         var tO = n(t.open), tC = n(t.close), tT = n(t.tm), tP = n(t.pm), tSW = n(t.sw), tMF = n(t.mf);
         if (!(_fin(tO) && _fin(tC) && tC > tO)) err('tclose', 'Ticket: closing meter reading must be above the opening reading.');
         if (!(_fin(tT) && tT >= -40 && tT <= 300)) err('ttm', 'Ticket: meter temperature must be between -40 and 300 °F.');
         if (!(_fin(tP) && tP >= 0 && tP <= 3000)) err('tpm', 'Ticket: meter pressure must be between 0 and 3,000 psig.');
         if (!(_fin(tSW) && tSW >= 0 && tSW < 100)) err('tsw', 'Ticket: S&W must be between 0 and 100 %.');
         if (!_blank(t.mf) && !(_fin(tMF) && tMF > 0.5 && tMF < 1.5)) err('tmf', 'Ticket: meter factor must be between 0.5 and 1.5, or blank to use the proven factor.');
-        if (liq && !errors.length) {
+        held.ticket = errors.length - n0;
+        if (liq && !stops('ticket')) {
             var mfT = _fin(tMF) ? tMF : (prove && prove.ok ? prove.mf : NaN);
             if (!_fin(mfT)) ticket = { ok: false, reason: 'No meter factor: prove the meter (three or more runs) or type the factor.' };
             else {
@@ -186411,7 +186463,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
 
         // #18 audit trail (the Oil & Gas Rate page's net-oil chain; crude Table 5A/6A as that page)
         var au = i.audit || {};
-        var audit = null;
+        var audit = null; n0 = errors.length;
         var aInt = n(au.interval), aApi = n(au.apiObs), aHt = n(au.tHyd), aM0 = n(au.m0), aM1 = n(au.m1), aT = n(au.tLine),
             aBsw = n(au.bsw), aMf = n(au.mf), aShr = n(au.shr), aP = n(au.pLine), aGas = n(au.gas);
         if (!(_fin(aInt) && aInt > 0)) err('aint', 'Audit trail: interval must be greater than zero.');
@@ -186424,7 +186476,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (!(_fin(aShr) && (i.step ? aShr > 0 : aShr > 0.3 && aShr <= 1))) err('ashr', 'Audit trail: shrinkage factor must be above ' + _fmt(0.3, 1) + ' and no more than 1 (stock-tank volume per metered volume). For 15 % shrinkage type ' + _fmt(0.85, 2) + '.');
         if (!_blank(au.pLine) && !(_fin(aP) && aP >= 0 && aP <= 3000)) err('ap', 'Audit trail: oil line pressure must be between 0 and 3,000 psig, or blank.');
         if (!_blank(au.gas) && !(_fin(aGas) && aGas >= 0)) err('agas', 'Audit trail: gas rate must be 0 or more, or blank.');
-        if (!errors.length) {
+        held.chain = errors.length - n0;
+        if (!stops('chain')) {
             var mfA = _fin(aMf) ? aMf : (prove && prove.ok ? prove.mf : NaN);
             if (!_fin(mfA)) audit = { ok: false, reason: 'No meter factor for the audit trail: prove the meter or type the factor.' };
             else {
@@ -186442,8 +186495,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             }
         }
 
-        if (errors.length) return { ok: false, errors: errors, bad: bad, keys: keys };
-        return { ok: true, round: R, liquid: liq, prove: prove, ticket: ticket, audit: audit };
+        if (errors.length && (!parts || errors.length > held.ticket + held.chain)) return { ok: false, errors: errors, bad: bad, keys: keys };
+        var out = { ok: true, round: R, liquid: liq, prove: prove, ticket: ticket, audit: audit }; if (errors.length) { out.errors = errors; out.bad = bad; out.keys = keys; out.held = held; } return out;
     }
 
     G.WTS_proving_compute = compute;
@@ -186507,11 +186560,12 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     // 6.6: a proving that failed gives a factor to look at, not a proven one
     var BOILS = 'The vapour pressure is above the pressure at the meter: the liquid boils there and the volumes do not count. Raise the back pressure and prove again.';
     function _failText(p) {
-        return 'The proving failed (' + (p.repeatOk ? 'the liquid boils in the meter or the prover' : 'repeatability ' + _fmt(p.rangePct, 2) + ' %, limit ' + _fmt(p.limitPct, 2) + ' %') + '): this factor is not proven. Repeat the proving, or type the factor to use.';
+        return 'The proving failed (' + (p.repeatOk ? 'the liquid boils in the meter or the prover' : 'repeatability ' + _fmt(p.rangePct, 4) + ' %, limit ' + _fmt(p.limitPct, 2) + ' %') + '): this factor is not proven. Repeat the proving, or type the factor to use.';
     }
 
-    function _resultsHtml(r) {
-        var h = '', L = r.liquid, R = r.round;
+    var EX_MF = 'The meter factor is that of the example runs, not of your meter: type the factor, or enter your prover runs.';
+    function _resultsHtml(r, ex) {
+        ex = ex || {}; var h = '', L = r.liquid, R = r.round;
         var V = function (v, d) { return _u(v, 'volume', d == null ? 2 : d, 'bbl', 3); };
         var T = function (v) { return _u(v, 'temperature', 1, '°F'); };
         var P = function (v) { return _u(v, 'pressureG', 0, 'psig'); };
@@ -186581,7 +186635,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 _row('Gross standard volume', V(tk.gsv)) +
                 _row('Net standard volume', V(tk.nsv)) +
                 _row('S&W volume', V(tk.swv)) +
-                (tk.mfSrc === 'proving failed' ? _bad(_failText(pv)) : '') + (tk.boils ? _bad(BOILS) : '') +
+                (ex.ticket ? '' : ex.runs && tk.mfSrc !== 'typed' ? _warn(EX_MF) : tk.mfSrc === 'proving failed' ? _bad(_failText(pv)) : '') + (tk.boils ? _bad(BOILS) : '') +
                 (R ? _ok('Factors and volumes rounded to the API MPMS 12.2 discrimination levels.') : _warn('MPMS 12.2 rounding is off: factors and volumes are unrounded.')) +
                 '</div>';
         } else if (tk) {
@@ -186604,7 +186658,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 _tbl(['Step', 'Operation', 'Result'], rows) +
                 _row('Net oil rate', _u(a.rate, 'liquidRate', 2, 'BPD', 3)) +
                 (a.gor != null ? _row('GOR (gas rate / net oil rate)', _u(a.gor, 'gor', 0, 'scf/bbl', 1)) : '') +
-                (a.mfSrc === 'proving failed' ? _bad(_failText(pv)) : '') +
+                (ex.chain ? '' : ex.runs && a.mfSrc !== 'typed' ? _warn(EX_MF) : a.mfSrc === 'proving failed' ? _bad(_failText(pv)) : '') +
                 _ok('Same chain and factors as the Oil & Gas Rate page: rate = IV × MF × VCF × (1 − BS&W) × shrinkage × 1440 / interval.') +
                 '</div>';
         } else if (a) {
@@ -186664,25 +186718,45 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         return out.length ? out : ['pv_iv' + n];
     }
     var _last = null;      // the result on the page: answers and error list read it
+    // 6.6: a tab that still holds the example values of the page, beside values of the user on another one, is no measurement: out of the report, its answer says
+    // "example". Liquid and prover count for the runs. As the page opens nothing is left out
+    var LIQ = ['pv_grp', 'pv_api', 'pv_th', 'pv_pe'], PART = { runs: LIQ.concat(['pv_prev', 'pv_bpv', 'pv_steel', 'pv_pid', 'pv_wall']), ticket: ['pv_to', 'pv_tc', 'pv_ttm', 'pv_tpm', 'pv_tsw', 'pv_tmf'],
+        chain: ['pv_aint', 'pv_aapi', 'pv_aht', 'pv_am0', 'pv_am1', 'pv_at', 'pv_absw', 'pv_amf', 'pv_ashr', 'pv_ap', 'pv_agas'] }, _ex = {};
+    function _examples() {
+        var P = G.WTS_gridPaste, o = {}; if (!P || !P.opening) return o; o.runs = P.opening(PART.runs.concat(_runIds())); o.ticket = P.opening(PART.ticket); o.chain = P.opening(PART.chain); return o.runs && o.ticket && o.chain ? {} : o;
+    }
+    var EX_BOX = { runs: /^Meter Proving/, ticket: /^Net Standard Volume/, chain: /^Oil & Gas BS&W/ }, EX_OF = { runs: 'These runs are', ticket: 'This ticket is', chain: 'These readings are' };
+    function _markEx(res, unc) {
+        var P = G.WTS_gridPaste; if (!P || !P.example || !res.querySelectorAll) return; var box = function (re) { return [].filter.call(res.querySelectorAll('.rbox'), function (b) { var t = b.querySelector('.rbox-title'); return t && re.test(t.textContent.trim()); }); }, card = function (id) { var e = _byId(id); return e && e.closest ? e.closest('.card') : null; };
+        Object.keys(EX_BOX).forEach(function (k) {
+            var b = box(EX_BOX[k]); P.example(b.concat([card({ runs: 'pv_iv1', ticket: 'pv_to', chain: 'pv_aint' }[k])], k === 'chain' ? [card('pv_u_iv'), unc] : []), !!_ex[k]); if (!_ex[k] || !b[0]) return;
+            var d = document.createElement('div'); d.className = 'rp-skip'; d.style.cssText = 'font-size:12.5px;color:var(--text2);margin:0 0 6px'; d.textContent = EX_OF[k] + ' still the example of the page: not in the report. Type your own' + (k === 'runs' ? ', or clear the runs in More.' : '.');
+            b[0].insertBefore(d, b[0].children[1] || null);
+        });
+        P.example(box(/^Liquid Properties/), !!(_ex.runs && _ex.ticket));
+    }
+    // a part held back by an entry that is not right: its lines on its own tab, and a word in the report (out of sight on the page)
+    function _heldHtml(r, part) {
+        if (!r.held || !r.held[part]) return ''; var l = r.errors.filter(function (e, k) { return /^t/.test(r.keys[k]) === (part === 'ticket'); }).map(function (e) { return _inUnits(e).replace(/&/g, '&amp;').replace(/</g, '&lt;'); });
+        return '<div class="val-error" style="order:-1" data-wts-pane="' + part + '"><strong>Please fix the following:</strong><ul>' + l.map(function (e) { return '<li>' + e + '</li>'; }).join('') + '</ul></div>' +
+            '<div class="rbox wts-pane-off" inert aria-hidden="true"><div class="rbox-title">' + (part === 'ticket' ? 'Net Standard Volume' : 'Oil &amp; Gas BS&amp;W / Shrinkage Audit Trail') + '</div>' + _row('Not worked out', l.join(' ')) + '</div>';
+    }
+    function _red(r) { (r.bad || []).forEach(function (k) { var m = /^run(\d+)$/.exec(k); (m ? _wrongCells(m[1]) : [IDS[k]]).forEach(function (id) { var el = _byId(id); if (el && el.classList) el.classList.add('input-err'); }); }); }
     function _calcImpl() {
         var root = _byId('pv_root'), res = _byId('pv_res');
         if (!root) return null;
         var ins = root.querySelectorAll ? root.querySelectorAll('input,select') : [];
         for (var i = 0; i < ins.length; i++) if (ins[i].classList) ins[i].classList.remove('input-err');
-        var r = compute(_readInputs()); _last = r;
+        var r = compute(Object.assign(_readInputs(), { parts: true })); _last = r; _ex = _examples();
         G.WTS_state = G.WTS_state || {};
         if (!r.ok) {
             G.WTS_state.proving = { ok: false, errors: r.errors.slice(), mf: null, ts: Date.now() };
             var items = r.errors.map(function (e) { return '<li>' + _inUnits(e).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</li>'; }).join('');
-            r.bad.forEach(function (k) {
-                var m = /^run(\d+)$/.exec(k);
-                var ids = m ? _wrongCells(m[1]) : [IDS[k]];
-                ids.forEach(function (id) { var el = _byId(id); if (el && el.classList) el.classList.add('input-err'); });
-            });
-            if (res) { res.innerHTML = '<div class="val-error"><strong>Please fix the following:</strong><ul>' + items + '</ul></div>'; res.setAttribute('data-done', '1'); } var unc0 = _byId('pv_unc'); if (unc0) unc0.innerHTML = '';
+            _red(r);
+            if (res) { res.innerHTML = '<div class="val-error"><strong>Please fix the following:</strong><ul>' + items + '</ul></div>'; res.setAttribute('data-done', '1'); } var unc0 = _byId('pv_unc'); if (unc0) unc0.innerHTML = ''; if (res) _markEx(res, unc0);
             return r;
         }
-        var pv = r.prove, tk = r.ticket, a = r.audit;
+        _red(r); var pv = _ex.runs ? null : r.prove, tk = _ex.ticket ? null : r.ticket, a = _ex.chain ? null : r.audit;      // what other pages take: nothing of an example
         G.WTS_state.proving = {
             ok: true, api60: r.liquid.api60, rho60: r.liquid.rho60,
             mf: pv && pv.ok ? pv.mf : null, mfAvgMethod: pv && pv.ok ? pv.mfAvgMethod : null,
@@ -186690,9 +186764,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             gsv: tk && tk.ok ? tk.gsv : null, nsv: tk && tk.ok ? tk.nsv : null, ccf: tk && tk.ok ? tk.ccf : null,
             auditRate: a && a.ok ? a.rate : null, ts: Date.now()
         };
-        if (res) { res.innerHTML = _resultsHtml(r); res.setAttribute('data-done', '1'); }
+        if (res) { res.innerHTML = _heldHtml(r, 'ticket') + _heldHtml(r, 'chain') + _resultsHtml(r, _ex); res.setAttribute('data-done', '1'); }
         // 5.0 (L2): the rate-uncertainty box sits beside the results (#pv_unc), so the result tables above are unchanged
         var unc = _byId('pv_unc'); if (unc) unc.innerHTML = _uncHtml(r);
+        if (_ex.chain && G.WTS_state.uncert) delete G.WTS_state.uncert.proving; if (res) _markEx(res, unc);
         if (unc && _frame() && G.WTS_gridPaste) [].forEach.call(unc.querySelectorAll('.rbox>div'), function (d) { if (/^⚠ Screening estimate/.test(d.textContent)) G.WTS_gridPaste.aside(d, 'Screening estimate, provisional'); });      // a note that always stands there is no warning
         return r;
     }
@@ -186842,11 +186917,12 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _answers() {
         var r = _last && _last.ok ? _last : null, p = r && r.prove && r.prove.ok ? r.prove : null, t = r && r.ticket && r.ticket.ok ? r.ticket : null, a = r && r.audit && r.audit.ok ? r.audit : null, ch = p && p.mfChangePct != null ? p.mfChangePct : null;
         var no = p && p.failed, low = function (x) { return x && (x.boils || x.mfSrc === 'proving failed') ? 'bad' : null; };
-        return [{ label: 'Meter factor', value: p ? _fx(p.mf, r.round ? 4 : 6) : '—', st: no ? 'bad' : null, open: 'runs', title: no ? 'Meter factor: the proving failed' : 'Meter factor' },
-            { label: 'Repeatability', value: p ? _fx(p.rangePct, 3) + ' %' : '—', st: p ? (no ? 'bad' : 'ok') : null, open: 'runs', title: p ? 'Repeatability over ' + p.runs.length + ' runs, limit ' + _fx(p.limitPct, 2) + ' %' : 'Repeatability' },
-            { label: 'Change', value: ch != null ? _fx(ch, 3) + ' %' : '—', st: ch != null ? (Math.abs(ch) > p.mfTol ? 'warn' : no ? null : 'ok') : null, open: 'runs', title: 'Change of the meter factor from the previous proving' + (p ? ', limit ' + _fx(p.mfTol, 2) + ' %' : '') },
-            { label: 'Net std volume', value: t ? _u(t.nsv, 'volume', 2, 'bbl', 2) : '—', st: low(t), open: 'ticket', title: 'Net standard volume of the ticket' },
-            { label: 'Net oil', value: a ? _u(a.rate, 'liquidRate', 1, 'BPD', 2) : '—', st: low(a), open: 'chain', title: 'Net oil rate of the oil rate chain' }];
+        var ex = function (part, x) { if (_ex[part]) { x.value = 'example'; x.st = 'ex'; x.title = x.label + ': this tab still holds the example of the page. Not in the report'; } else if (r && r.held && r.held[part]) { x.st = 'bad'; x.title = x.label + ': an entry of this tab is not right'; } else if (_ex.runs && x.value !== '—' && (part === 'ticket' ? t && t.mfSrc !== 'typed' : part === 'chain' && a && a.mfSrc !== 'typed')) { x.st = 'warn'; x.title = EX_MF; } return x; };
+        return [ex('runs', { label: 'Meter factor', value: p ? _fx(p.mf, r.round ? 4 : 6) : '—', st: no ? 'bad' : null, open: 'runs', title: no ? 'Meter factor: the proving failed' : 'Meter factor' }),
+            ex('runs', { label: 'Repeatability', value: p ? _fx(p.rangePct, 4) + ' %' : '—', st: p ? (no ? 'bad' : 'ok') : null, open: 'runs', title: p ? 'Repeatability over ' + p.runs.length + ' runs, limit ' + _fx(p.limitPct, 2) + ' %' : 'Repeatability' }),
+            ex('runs', { label: 'Change', value: ch != null ? _fx(ch, 3) + ' %' : '—', st: ch != null ? (Math.abs(ch) > p.mfTol ? 'warn' : no ? null : 'ok') : null, open: 'runs', title: 'Change of the meter factor from the previous proving' + (p ? ', limit ' + _fx(p.mfTol, 2) + ' %' : '') }),
+            ex('ticket', { label: 'Net std volume', value: t ? _u(t.nsv, 'volume', 2, 'bbl', 2) : '—', st: low(t), open: 'ticket', title: 'Net standard volume of the ticket' }),
+            ex('chain', { label: 'Net oil', value: a ? _u(a.rate, 'liquidRate', 1, 'BPD', 2) : '—', st: low(a), open: 'chain', title: 'Net oil rate of the oil rate chain' })];
     }
     function _write(t, v, none) { return (G.WTS_gridPaste ? G.WTS_gridPaste.write : G.WTS_perfkit.change)(t, v, none); }
     // the example: the values the page opens with
@@ -186871,11 +186947,12 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     function _mount(root) {
         var K = G.WTS_pageKit, P = G.WTS_gridPaste; if (!K || !root || !root.querySelector) return; var t = _byId('pv_runs');
-        K.pasteGrid(t, { what: 'runs', down: true }); if (P) root.insertAdjacentHTML('beforeend', P.box('pv', 'Prover runs from a table', 'One row per run: meter volume, prover T, prover P, meter T, meter P. A heading may name the columns in any order and give their units (<b>Prover P (bar)</b>); without units the numbers are read in the units of the table. Up to ' + NR + ' runs; they take the place of the runs that stand there.'));
+        K.pasteGrid(t, { what: 'runs', along: 'pv_addrun' }); if (P) root.insertAdjacentHTML('beforeend', P.box('pv', 'Prover runs from a table', 'One row per run: meter volume, prover T, prover P, meter T, meter P. A heading may name the columns in any order and give their units (<b>Prover P (bar)</b>); without units the numbers are read in the units of the table. Up to ' + NR + ' runs; they take the place of the runs that stand there.'));
         var bx = _byId('pv_pastebox'), F = K.mount('proving', root, FORM); if (!F) { if (bx) bx.remove(); return; } if (bx) { bx.firstChild.setAttribute('data-help', 'runs'); root.appendChild(bx); }
         PASTE = P ? P.mount({ id: 'pv', table: t, cols: RUN_COLS, max: NR, what: ['run', 'runs'], ids: function (r, c) { return 'pv_' + RUN_K[c] + (r + 1); }, done: function () { _tab('runs'); } }) : null;
         ['pv_to', 'pv_aint', 'pv_u_iv'].forEach(function (i) { var g = _byId(i).closest('.fg'); if (g) g.style.gridTemplateColumns = 'repeat(auto-fit,minmax(min(100%,290px),1fr))'; });      // long names: two columns only where they keep to two lines
         F.rows[0].b.style.display = 'none';                         // "+ Run" stands in the bar
+        var hint = document.createElement('div'), sl = t.closest('.pgk-scroll') || t; hint.className = 'rp-skip pgk-hint'; hint.style.cssText = 'font-size:12px;color:var(--text2);margin:5px 0 0'; hint.textContent = 'Enter: next value of the run, then the next run · another unit can be typed'; sl.parentNode.insertBefore(hint, sl.nextSibling);
         var ck = _byId('pv_round'); if (ck) ck.style.cssText = 'width:20px;height:24px;justify-self:start';
         var m = _byId('pv_copymsg'); if (m) m.classList.add('wts-pane-off');      // says what the old Copy button did
         root.addEventListener('click', function (e) {              // a line of the error list leads to its own field, also on another tab
@@ -186900,11 +186977,11 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             take: { oilgas: { label: 'Oil & Gas Rate', hint: 'readings and factors for the oil rate chain', why: 'Nothing entered there yet', done: function () { _tab('chain'); },
                 get: function () { var f = G.WTS_pageKit.saved('oilgas'); if (f.og_int == null) { try { f = JSON.parse(G.localStorage.getItem('wts_oilgas') || 'null') || {}; } catch (e) { f = {}; } } return f.og_int == null ? null : f; },
                 map: Object.keys(OG_MAP).reduce(function (o, k) { o[OG_MAP[k]] = k; return o; }, {}) } },
-            send: [{ to: 'oilgas', label: 'Oil & Gas Rate', hint: 'proven meter factor', why: function () { var p = _last && _last.ok && _last.prove && _last.prove.ok ? _last.prove : null; return !p ? 'No meter proved yet' : p.failed ? 'The proving failed' : ''; }, map: { og_mf: function () { return _last.prove.mf; } } }],
+            send: [{ to: 'oilgas', label: 'Oil & Gas Rate', hint: 'proven meter factor', why: function () { var p = _last && _last.ok && _last.prove && _last.prove.ok && !_ex.runs ? _last.prove : null; return !p ? 'No meter proved yet' : p.failed ? 'The proving failed' : ''; }, map: { og_mf: function () { return _last.prove.mf; } } }],
             more: function () {
                 var p = _last && _last.ok && _last.prove && _last.prove.ok ? _last.prove : null, any = _runIds().some(function (i) { var e = _byId(i); return e && e.value !== ''; });
                 return [{ label: 'Example', hint: 'five runs', run: _example }, { label: 'Clear the runs', why: any ? null : 'No run is filled in', run: _clear },
-                    { label: 'Copy the factor line', why: p ? null : 'No meter proved yet', run: function () { var x = 'MF ' + _fx(p.mf, _last.round ? 4 : 6) + (p.failed ? ' (proving failed)' : '') + ', ' + p.runs.length + ' runs, ' + _fx(p.rangePct, 3) + ' %', d = function () { G.WTS_ui.done('On the clipboard: ' + x); }, no = function () { G.WTS_ui.done('The clipboard is not open to this page'); }; try { G.navigator.clipboard.writeText(x).then(d, no); } catch (e) { no(); } } }];
+                    { label: 'Copy the factor line', why: p ? null : 'No meter proved yet', run: function () { var x = 'MF ' + _fx(p.mf, _last.round ? 4 : 6) + (p.failed ? ' (proving failed)' : '') + ', ' + p.runs.length + ' runs, ' + _fx(p.rangePct, 4) + ' %', d = function () { G.WTS_ui.done('On the clipboard: ' + x); }, no = function () { G.WTS_ui.done('The clipboard is not open to this page'); }; try { G.navigator.clipboard.writeText(x).then(d, no); } catch (e) { no(); } } }];
             }
         }
     };
@@ -218029,14 +218106,14 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         return _fmt(v, 1) + (basis === 'sep' ? ' scf/sep bbl' : ' scf/STB');
     }
 
-    function _resultsHtml(r) {
-        var h = '';
+    function _resultsHtml(r, own) {
+        own = own || {}; var h = '';
         var Q = function (v) { return _u(v, 'gasRateSmall', 1, 'MSCFD', 1); };
         var L = function (v) { return _u(v, 'liquidRate', 1, 'BPD', 2); };
         // 1 — gas-rate re-computation
         h += '<div class="rbox"><div class="rbox-title">Gas Rate Re-computation</div>' +
             _row('Field gas gravity (meter)', _fmt(r.sgField, 4)) +
-            _row('Laboratory gas gravity', _fmt(r.sgLab, 4) + (r.sgLabSrc === 'bottles' ? ' (mean of gas bottles)' : '')) +
+            _row('Laboratory gas gravity', _fmt(r.sgLab, 4) + (own.noLab ? ' (none yet: the field gravity is used)' : r.sgLabSrc === 'bottles' ? ' (mean of gas bottles)' : '')) +
             _row('Z, field gravity', _fmt(r.zField, 4) + ' (' + (r.zFieldSrc === 'input' ? 'typed' : r.zFieldSrc) + ')') +
             _row('Z, laboratory gas', _fmt(r.zLab, 4) + ' (' + (r.zLabSrc === 'input' ? 'typed' : r.zLabSrc) + ')') +
             _row(r.meter === 'dp' ? 'Gravity factor ratio √(SG field / SG lab)' : r.meter === 'mass' ? 'Gravity ratio SG field / SG lab' : 'Gravity factor (linear meter: none)', _fmt(r.fgrRatio, 5)) +
@@ -218065,7 +218142,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             _row('Recombination GOR (separator gas / separator liquid)', _gor(r.gorSepCorr, 'sep')) +
             _row('Separator pressure', _u(r.psep, 'pressureG', 1, 'psig', 0)) +
             _row('Separator temperature', _u(r.tsep, 'temperature', 1, '°F')) +
-            (r.fails ? _bad('Do not recombine yet: ' + (r.fails === 1 ? '1 check' : r.fails + ' checks') + ' failed. Resample. Leave a failed bottle out only when a good one of the same kind is left.') : _ok('Recombine the separator gas and liquid samples at ' + _fmt(_metric() ? G.WTS_units.format(r.gorSepCorr, 'gor').value : r.gorSepCorr, _metric() ? 2 : 1) +
+            (r.fails ? _bad('Do not recombine yet: ' + (r.fails === 1 ? '1 check' : r.fails + ' checks') + ' failed. Resample. Leave a failed bottle out only when a good one of the same kind is left.') : own.bottles ? _warn('No sample bottles are entered yet' + (own.noLab ? ', and no laboratory gravity: this GOR uses the field gravity.' : ': nothing is checked before the recombination.')) : _ok('Recombine the separator gas and liquid samples at ' + _fmt(_metric() ? G.WTS_units.format(r.gorSepCorr, 'gor').value : r.gorSepCorr, _metric() ? 2 : 1) +
                 ' ' + (_metric() ? 'Sm³/m³' : 'scf/bbl') + ' of separator liquid at separator conditions.')) +
             '</div>';
         // 4 — samples
@@ -218077,14 +218154,15 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 ex(b.pOpen), ex(b.pOpenExpG), pc(b.openDev), ex(b.psat), pc(b.satDev), _fin(b.sg) ? _fmt(b.sg, 3) : '—', mark[b.verdict]];
         });
         var pl = _lab('pressureG', 'psig');
-        h += '<div class="rbox"><div class="rbox-title">Sample Validity</div>' +
+        if (own.bottles) h += '<div class="rbox rp-skip"><div class="rbox-title">Sample Validity</div><div style="font-size:12.5px;color:var(--text2)">' + EX_B + '</div></div>';
+        else h += '<div class="rbox"><div class="rbox-title">Sample Validity</div>' + (own.rates ? _warn('The bottles are checked against the example separator of the page, ' + _u(r.psep, 'pressureG', 0, 'psig') + ' and ' + _u(r.tsep, 'temperature', 0, '°F') + ': type your own under Rates and GOR.') : '') +
             (rows.length ? _tbl(['#', 'Bottle', 'Type', 'Opening p (' + pl + ')', 'Expected (' + pl + ')', 'Deviation',
                 'Saturation p (' + pl + ')', 'vs separator', 'Gas gravity', 'Verdict'], rows) : _warn('No sample bottles entered.')) +
             (r.dup.oil ? _row('Oil duplicates: saturation pressure spread', _fmt(r.dup.oil.pct, 2) + ' %') : '') +
             (r.dup.gas ? _row('Gas duplicates: gravity spread', _fmt(r.dup.gas.pct, 2) + ' %') : '') +
             r.checks.map(_v).join('') +
-            (r.fails ? _bad(r.fails + ' check(s) failed: resample or reject the flagged bottles before recombination.') :
-                r.warns ? _warn('No check failed; review the ' + r.warns + ' warning(s).') : _ok('All sample checks passed.')) +
+            (r.fails ? _bad((r.fails === 1 ? '1 check' : r.fails + ' checks') + ' failed: resample or reject the flagged bottles before recombination.') :
+                r.warns ? _warn('No check failed; review the ' + (r.warns === 1 ? '1 warning' : r.warns + ' warnings') + '.') : _ok('All sample checks passed.')) +
             '</div>';
         h += '<div><b>Notes</b> API RP 44 practice. Gas rate, differential meter: AGA-3 / API MPMS 14.3 flow is proportional to Fgr·Fpv, so ' +
             'q_corr = q_field·√(SG_field/SG_lab)·(Fpv,lab/Fpv,field) with Fpv = 1/√Z at separator conditions. Linear meter (actual volume ' +
@@ -218113,12 +218191,31 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
 
     var _last = null;      // the result on the page: answers and error list read it
+    // 6.6: the example bottles beside values of the user are no samples: they count for nothing, stay out of the report and their answer says "example". Without a gravity
+    // of the laboratory the gas rate is not corrected then. The other way round, own bottles beside the example separator: its rates are not in the report
+    var RATES = ['sq_psep', 'sq_tsep', 'sq_api', 'sq_qg', 'sq_qo', 'sq_sgf', 'sq_sgl', 'sq_co2', 'sq_h2s', 'sq_n2', 'sq_zf', 'sq_zl', 'sq_shrm', 'sq_shr'], _ex = {};      // the numbers: another kind of meter or oil basis is no measurement
+    function _examples() {
+        var P = G.WTS_gridPaste, b = []; if (!P || !P.opening) return {}; for (var k = 1; k <= NB; k++) B_K.forEach(function (x) { b.push('sq_' + x + k); });
+        var o = { bottles: P.opening(b), rates: P.opening(RATES) }; return o.bottles && o.rates ? {} : o;
+    }
+    // the inputs as they count
+    function _counted(i) {
+        _ex = _examples(); if (!_ex.bottles) return i; i.bottles = [];
+        if (_blank(i.sgLab)) { _ex.noLab = true; i.sgLab = i.sgField; i.co2 = i.h2s = i.n2 = 0; if (_blank(i.zLab)) i.zLab = i.zField; }
+        return i;
+    }
+    var EX_B = 'These bottles are still the example of the page: they do not count and are not in the report. Type or paste your own, or clear them in More.', EX_R = 'The separator and its rates are still the example of the page: not in the report. Type your own.';
+    function _markEx(res, unc) {
+        var P = G.WTS_gridPaste, card = function (id) { var e = _byId(id); return e && e.closest ? e.closest('.card') : null; }, B = [].slice.call(res.querySelectorAll ? res.querySelectorAll('.rbox') : []), t = function (b) { var x = b.querySelector('.rbox-title'); return x ? x.textContent.trim() : ''; }; if (!P || !P.example) return;
+        P.example([card('sq_bpo1')], !!_ex.bottles); var R = B.filter(function (b) { return /^(Gas Rate Re|Shrinkage and GOR|Recombination)/.test(t(b)); }); P.example(R.concat([card('sq_psep'), unc]), !!_ex.rates); if (!_ex.rates || !R[0]) return;
+        var d = document.createElement('div'); d.className = 'rp-skip'; d.style.cssText = 'font-size:12.5px;color:var(--text2);margin:0 0 6px'; d.textContent = EX_R; R[0].insertBefore(d, R[0].children[1] || null);
+    }
     function _calcImpl() {
         var root = _byId('sq_root'), res = _byId('sq_res');
         if (!root) return null;
         var ins = root.querySelectorAll ? root.querySelectorAll('input,select') : [];
         for (var i = 0; i < ins.length; i++) if (ins[i].classList) ins[i].classList.remove('input-err');
-        var r = compute(_readInputs()); _last = r;
+        var r = compute(_counted(_readInputs())); _last = r;
         G.WTS_state = G.WTS_state || {};
         if (!r.ok) {
             G.WTS_state.sepqc = { ok: false, errors: r.errors.slice(), ts: Date.now() };
@@ -218129,7 +218226,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 var ids = m ? ['sq_bpo' + m[1], 'sq_bto' + m[1], 'sq_bps' + m[1], 'sq_bsg' + m[1]] : [IDS[k]];
                 ids.forEach(function (id) { var el = _byId(id); if (el && el.classList && (!m || String(el.value).trim() !== '')) el.classList.add('input-err'); });
             }
-            if (res) { res.innerHTML = '<div class="val-error"><strong>Please fix the following:</strong><ul>' + items + '</ul></div>'; res.setAttribute('data-done', '1'); } var unc0 = _byId('sq_unc'); if (unc0) unc0.innerHTML = '';
+            if (res) { res.innerHTML = '<div class="val-error"><strong>Please fix the following:</strong><ul>' + items + '</ul></div>'; res.setAttribute('data-done', '1'); } var unc0 = _byId('sq_unc'); if (unc0) unc0.innerHTML = ''; if (res) _markEx(res, unc0);
             return r;
         }
         G.WTS_state.sepqc = {
@@ -218138,9 +218235,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             gorSepCorr: r.gorSepCorr, gorSTCorr: r.gorSTCorr, gorTotal: r.gorTotal,
             fails: r.fails, warns: r.warns, ts: Date.now()
         };
-        if (res) { res.innerHTML = _resultsHtml(r); res.setAttribute('data-done', '1'); }
+        if (_ex.rates) G.WTS_state.sepqc = { ok: false, example: true, errors: [], ts: Date.now() };      // nothing for other pages
+        if (res) { res.innerHTML = _resultsHtml(r, _ex); res.setAttribute('data-done', '1'); }
         // 5.0 (L2): the rate-uncertainty box sits beside the results (#sq_unc), so the result tables above are unchanged
-        var unc = _byId('sq_unc'); if (unc) unc.innerHTML = _uncHtml(r); if (res) _onTabs(r, res, unc);
+        var unc = _byId('sq_unc'); if (unc) unc.innerHTML = _uncHtml(r); if (res) { _markEx(res, unc); _onTabs(r, res, unc); }
         return r;
     }
     G.calcSepQC = function () { return _canon(_calcImpl); };
@@ -218365,11 +218463,12 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     }
     function _answers() {
         var r = _last && _last.ok ? _last : null, n = r ? r.bottles.length : 0, ok = r ? r.bottles.filter(function (b) { return b.verdict === 'ok'; }).length : 0;
-        return [{ label: 'Gas rate, corrected', value: r ? _u(r.qGasCorr, 'gasRateSmall', 1, 'MSCFD', 0) : '—', open: 'rates', title: 'Gas rate with the gravity and Z of the laboratory' },
-            { label: 'Correction', value: r ? (r.gasCorrPct >= 0 ? '+' : '') + _fmt(r.gasCorrPct, 2) + ' %' : '—', st: r && Math.abs(r.gasCorrPct) > 2 ? 'warn' : null, open: 'rates', title: 'Corrected gas rate against the field rate' },
-            { label: 'GOR, corrected', value: r ? _u(r.gorSTCorr, 'gor', 0, 'scf/STB', 1) : '—', open: 'rates', title: 'Stock-tank GOR with the corrected gas rate' },
-            { label: 'Recombine at', value: r ? _u(r.gorSepCorr, 'gor', 0, 'scf/sep bbl', 1) : '—', st: r && r.fails ? 'bad' : null, open: 'rates', title: r && r.fails ? 'Do not recombine yet: a check failed' : 'Recombination GOR for the laboratory: separator gas per volume of separator liquid' },
-            { label: 'Bottles', value: r ? (n ? ok + ' of ' + n + ' good' : 'none entered') : '—', st: r && n ? _bottleState(r) : null, open: 'bottles', title: 'Sample bottles that pass every check' }];
+        var ex = function (part, x) { if (_ex[part]) { x.value = 'example'; x.st = 'ex'; x.title = x.label + ': this tab still holds the example of the page. Not in the report'; } return x; }, no = _ex.noLab ? 'No laboratory gravity yet: the field gravity is used' : '';
+        return [ex('rates', { label: 'Gas rate, corrected', value: r ? _u(r.qGasCorr, 'gasRateSmall', 1, 'MSCFD', 0) : '—', open: 'rates', title: no || 'Gas rate with the gravity and Z of the laboratory' }),
+            ex('rates', { label: 'Correction', value: no && r ? 'no lab gravity' : r ? (r.gasCorrPct >= 0 ? '+' : '') + _fmt(r.gasCorrPct, 2) + ' %' : '—', st: r && Math.abs(r.gasCorrPct) > 2 ? 'warn' : null, open: 'rates', title: no || 'Corrected gas rate against the field rate' }),
+            ex('rates', { label: 'GOR, corrected', value: r ? _u(r.gorSTCorr, 'gor', 0, 'scf/STB', 1) : '—', open: 'rates', title: no || 'Stock-tank GOR with the corrected gas rate' }),
+            ex('rates', { label: 'Recombine at', value: r ? _u(r.gorSepCorr, 'gor', 0, 'scf/sep bbl', 1) : '—', st: r && r.fails ? 'bad' : r && _ex.bottles ? 'warn' : null, open: 'rates', title: r && r.fails ? 'Do not recombine yet: a check failed' : 'Recombination GOR for the laboratory: separator gas per volume of separator liquid' }),
+            ex('bottles', { label: 'Bottles', value: r ? (n ? ok + ' of ' + n + ' good' : 'none entered') : '—', st: r && n ? _bottleState(r) : null, open: 'bottles', title: 'Sample bottles that pass every check' })];
     }
     // Which tab a line belongs to, said before the frame sorts the lines. The gas rate has one check among those of the bottles, and the box of the
     // uncertainties holds two subjects: each line stands on its own tab, in the report they stay where they were.
@@ -218391,7 +218490,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     var STILL = 'its gravity still counts in the mean of the gas bottles. Empty the cell, or type the gravity under Rates and GOR.';
     function _more() {
         var l = _failedGas(), n = l.map(function (b) { return b.row; }).join(' and '); if (!l.length) return [];
-        return [{ st: 'warn', tab: 'bottles', text: 'Bottle ' + n + ' failed, but ' + (l.length > 1 ? STILL.replace('its gravity still counts', 'their gravities still count').replace('the cell', 'the cells') : STILL) }, { st: 'warn', tab: 'rates', text: 'Laboratory gravity: bottle ' + n + ' failed, but still counts in the mean. Type the gravity here, or empty ' + (l.length > 1 ? 'the cells' : 'the cell') + ' on Sample bottles.' }];
+        return [{ st: 'warn', tab: 'bottles', text: (l.length > 1 ? 'Bottles ' : 'Bottle ') + n + ' failed, but ' + (l.length > 1 ? STILL.replace('its gravity still counts', 'their gravities still count').replace('the cell', 'the cells') : STILL) }, { st: 'warn', tab: 'rates', text: 'Laboratory gravity: ' + (l.length > 1 ? 'bottles ' + n + ' failed but still count' : 'bottle ' + n + ' failed but still counts') + ' in the mean. Type the gravity here, or empty ' + (l.length > 1 ? 'the cells' : 'the cell') + ' on Sample bottles.' }];
     }
     function _after(F) {
         var bad = _failedGas().map(function (b) { return String(b.row); }), P = G.WTS_gridPaste; if (P) { P.lists(F.root, LISTS); P.wrong(F); }
@@ -222646,7 +222745,7 @@ Array.prototype.forEach.call(waiting, register);
         var out = rows.map(_norm);
         _fillTimes(out);
         var lastOil = null, lastWat = null, agaMemo = {}, hiOil = _spikes(out, 'oil', so.mode), hiWat = _spikes(out, 'water', sw.mode);
-        var nAga = 0;
+        var nAga = 0, noGas = [];
         for (var i = 0; i < out.length; i++) {
             var r = out[i];
             if (!_fin(r.t)) warn('NO_TIME', 'Row ' + (i + 1) + ': no time (t or clock) — left out of periods.', i);
@@ -222680,7 +222779,9 @@ Array.prototype.forEach.call(waiting, register);
                 if (!gm) gm = _fin(gas.hw_inH2O) ? 'orifice' : (_fin(gas.rate_mscfd) ? 'rate' : null);
                 if (gm === 'orifice' && _fin(gas.hw_inH2O)) {
                     var ai = aga3Input(gas, setup);
-                    if (_fin(ai.SG) && !(ai.SG >= 0.5 && ai.SG <= 1.8)) _refuse(r, 'gas', { k: 'sg', v: ai.SG });
+                    var lack = [_fin(ai.Ps) ? '' : 'gas static pressure', _fin(ai.TfF) ? '' : 'gas temperature'].filter(Boolean);      // 6.6: a blank cell is missing, not out of range
+                    if (lack.length) noGas.push({ i: i, what: lack.join(' and ') + (lack.length > 1 ? ' are' : ' is') + ' missing' });
+                    else if (_fin(ai.SG) && !(ai.SG >= 0.5 && ai.SG <= 1.8)) _refuse(r, 'gas', { k: 'sg', v: ai.SG });
                     else if (typeof G.WTS_aga3_compute !== 'function') errors.push('AGA-3 engine is not loaded');
                     else {
                         var key = JSON.stringify(ai), g = agaMemo[key];
@@ -222719,6 +222820,10 @@ Array.prototype.forEach.call(waiting, register);
             r.rated = _fin(r.oil_stbd) || _fin(r.gas_mscfd) || _fin(r.water_bwpd);
             r._c = true;
         }
+        noGas.map(function (x) { return x.what; }).filter(function (w, k, a) { return a.indexOf(w) === k; }).forEach(function (w) {
+            var l = noGas.filter(function (x) { return x.what === w; }).map(function (x) { return x.i; }), t = _rowList(l, 5);
+            warn('AGA3', 'R' + t.slice(1) + ': ' + w + ', so there is no gas rate.', l[0]);
+        });
         return { ok: errors.length === 0, errors: errors, warnings: warnings, rows: out, aga3Calls: nAga };
     }
 
@@ -222912,6 +223017,24 @@ Array.prototype.forEach.call(waiting, register);
             });
         });
         return out;
+    }
+
+    // 6.6: the whole test beside its periods. A period begins with its opening row, so what flowed between the last row of a flow period and the opening row of
+    // the next one is in no period. lost = that volume per phase with its hours: from the meter (as the finding CUM_GAP says it), a typed or orifice rate of the
+    // opening row over those hours (R-CUM: as if the period had not ended). While the well was shut in no typed rate counts. cum = the periods and lost together.
+    function wholeTest(rows, opts) {
+        opts = _o(opts);
+        var c = _computed(rows, opts.setup), R = c.rows, P = Array.isArray(opts.of) ? opts.of : periods(R, { setup: c.setup, periods: opts.periods }), segs = _segment(R, opts, c.setup), cum = {}, lost = {}, hours = {}, gaps = [];
+        CH.forEach(function (ch) { var k = { oil: 'oil_stb', gas: 'gas_mscf', water: 'water_bbl' }[ch[0]]; P.forEach(function (p) { if (_fin(p.cum[k])) cum[ch[0]] = (cum[ch[0]] || 0) + p.cum[k]; }); });
+        _cumFacts(R, segs).forEach(function (x) { if (x.kind === 'between') { lost[x.ch] = x.v; hours[x.ch] = x.h; } });
+        for (var j = 1; j < segs.length; j++) {
+            var a = segs[j - 1], b = segs[j], r = b.rows.length ? R[b.rows[0]] : null, h = r && _fin(a.t1) ? r.t - a.t1 : 0; if (!r || !(h > EPS_H) || a.kind === 'shutin') continue;
+            gaps.push({ from: a.id, to: b.id, h: h });
+            CH.forEach(function (ch) { var sp = r.span ? r.span[ch[0]] : null; if ((ch[0] !== 'gas' && !(sp && sp.cls === 'rate')) || !_fin(r[ch[1]])) return; lost[ch[0]] = (lost[ch[0]] || 0) + r[ch[1]] * h / 24; hours[ch[0]] = (hours[ch[0]] || 0) + h; });
+        }
+        var sum = function (k) { return _fin(cum[k]) || _fin(lost[k]) ? (cum[k] || 0) + (lost[k] || 0) : null; };
+        return { t0: segs.length ? segs[0].t0 : null, t1: segs.length ? segs[segs.length - 1].t1 : null, periods: P.length, cum: { oil_stb: sum('oil'), gas_mscf: sum('gas'), water_bbl: sum('water') },
+            lost: { oil_stb: _pick(lost.oil), gas_mscf: _pick(lost.gas), water_bbl: _pick(lost.water) }, h: MATH.max(0, hours.oil || 0, hours.gas || 0, hours.water || 0), gaps: gaps };
     }
 
     // ── more than one choke size in a flow period ─────────────────────
@@ -223428,7 +223551,7 @@ Array.prototype.forEach.call(waiting, register);
 
     G.WTS_testlog = {
         VERSION: VERSION, TOL: TOL, LABEL_CRITERIA: LABEL_CRITERIA, LABEL_PROV: LABEL_PROV, AGA3_MAP: AGA3_MAP, CHOKE_BAND: CHOKE_BAND,
-        compute: compute, periods: periods, validate: validate, cleanup: cleanup, reportModel: reportModel,
+        compute: compute, periods: periods, wholeTest: wholeTest, validate: validate, cleanup: cleanup, reportModel: reportModel,
         toPrism: toPrism, sendToPrism: sendToPrism, toGasdeliv: toGasdeliv, toWpTests: toWpTests,
         mixedChokes: mixedChokes, stability: stability, aga3Input: aga3Input, netOil: netOil, sandCheck: sandCheck, chokeCheck: function (rows, setup) { var c = _computed(rows, setup); return chokeCheck(c.rows, c.setup, _patm(c.setup)); },
         rows: function () { return _clone(_stored().rows); }, setup: function () { return _clone(_stored().setup); }
@@ -223517,7 +223640,7 @@ Array.prototype.forEach.call(waiting, register);
     // the choice of columns stands beside the rows; a sheet without one (all until 6.5) has the default
     function _viewLoad() {
         var ls = _ls(), o = null, a = function (x) { return Array.isArray(x) ? x.filter(function (k) { return typeof k === 'string'; }) : []; }; try { o = JSON.parse((ls && ls.getItem(ROWS_KEY)) || 'null'); } catch (e) { o = null; }
-        o = o && o.view && typeof o.view === 'object' ? o.view : {}; return { set: SETS[o.set] ? o.set : 'sep', on: a(o.on), off: a(o.off) };
+        o = o && o.view && typeof o.view === 'object' ? o.view : {}; var v = { set: SETS[o.set] ? o.set : 'sep', on: a(o.on), off: a(o.off) }; if (o.rep === false) v.rep = false; return v;
     }
     function _clean(r) {   // the stored row: input fields only (no computed values)
         var o = {};
@@ -223531,7 +223654,7 @@ Array.prototype.forEach.call(waiting, register);
         return o;
     }
     function _rowsSave(rows) {
-        var V = _mounted() ? _view() : _viewLoad(), o = { v: 1, rows: rows.map(_clean) }; if (V.set !== 'sep' || V.on.length || V.off.length) o.view = { set: V.set, on: V.on, off: V.off };
+        var V = _mounted() ? _view() : _viewLoad(), o = { v: 1, rows: rows.map(_clean) }; if (V.set !== 'sep' || V.on.length || V.off.length || V.rep === false) o.view = { set: V.set, on: V.on, off: V.off }; if (V.rep === false) o.view.rep = false;
         var s = JSON.stringify(o);
         if (s.length > CAP) { ST.msg = 'The sheet is ' + Math.round(s.length / 1024) + ' kB: more than the ' + Math.round(CAP / 1000) + ' kB this device keeps for it — the last changes were NOT saved. Press Save to write the project to a file, or remove rows.'; _keep(ST.msg); return false; }
         var ok = false;
@@ -223600,7 +223723,7 @@ Array.prototype.forEach.call(waiting, register);
         else c.push({ k: 'gas.hw_inH2O', l: 'hw', cat: 'pressureSmall60', u: 'inH2O' }, { k: 'gas.ps_psig', l: 'Static', cat: 'pressureG', u: 'psig' }, { k: 'gas.tf_F', l: 'Gas T', cat: 'temperature', u: '°F' });
         if (setup.water.mode === 'meter') c.push({ k: 'water.m1_bbl', l: 'Water meter', cat: 'volumeReading', u: 'bbl' });
         else if (setup.water.mode === 'rate') c.push({ k: 'water.rate_bwpd', l: 'Water rate', cat: 'liquidRate', u: 'bbl/d' });
-        c.push({ k: 'sand_pptb', l: 'Sand', u: 'lb/1000 bbl' }, { k: 'h2s_ppm', l: 'H2S', u: 'ppm' }, { k: 'co2_pct', l: 'CO2', u: '%' }, { k: 'cl_ppm', l: 'Cl', u: 'mg/l' },
+        c.push({ k: 'sand_pptb', l: 'Sand', cat: 'sandLiquid', u: 'lb/1000 bbl' }, { k: 'h2s_ppm', l: 'H2S', u: 'ppm' }, { k: 'co2_pct', l: 'CO2', u: '%' }, { k: 'cl_ppm', l: 'Cl', u: 'mg/l' },
             { k: 'sample.id', l: 'Sample', type: 'text', w: 5 }, { k: 'sample.kind', l: 'Kind', type: 'sel', opts: ['', 'oil', 'gas', 'water'] }, { k: 'remark', l: 'Remark', type: 'text', w: 10 });
         return c;
     }
@@ -223654,7 +223777,8 @@ Array.prototype.forEach.call(waiting, register);
         var v = _get(r, c.k), a = ' data-r="' + i + '" data-k="' + c.k + '" aria-label="' + _esc((NAME[c.k] || c.l) + ' row ' + (i + 1)) + '"';
         if (c.type === 'sel') return '<select class="tl-cell"' + a + '>' + c.opts.map(function (o) { return '<option value="' + o + '"' + (String(v || '') === o ? ' selected' : '') + '>' + (o || '—') + '</option>'; }).join('') + '</select>';
         if (c.type === 'text') return '<input type="text" class="tl-cell" value="' + _esc(v == null ? '' : v) + '" autocomplete="off"' + (c.k === 'clock' ? ' placeholder="hh:mm"' : '') + a + '>';
-        return '<input type="text" inputmode="decimal" class="tl-cell"' + (c.cat ? ' data-cat="' + c.cat + '"' : '') + ' value="' + _esc(_cellShow(v, c)) + '" autocomplete="off"' + a + '>';
+        // the digit keys of a phone have no minus: a temperature gets the keys with all signs
+        return '<input type="text" inputmode="' + (c.cat === 'temperature' ? 'text" autocapitalize="off" spellcheck="false' : 'decimal') + '" class="tl-cell"' + (c.cat ? ' data-cat="' + c.cat + '"' : '') + ' value="' + _esc(_cellShow(v, c)) + '" autocomplete="off"' + a + '>';
     }
     var COMP = [['oil', 'Oil', 'liquidRate', 'STB/d', 1], ['gas', 'Gas', 'gasRateSmall', 'Mscf/d', 1], ['water', 'Water', 'liquidRate', 'bbl/d', 1], ['gor', 'GOR', 'gor', 'scf/STB', 0]];
     function _comp(w, cr) { var x = COMP.filter(function (q) { return q[0] === w; })[0], v = !cr ? null : w === 'oil' ? cr.oil_stbd : w === 'gas' ? cr.gas_mscfd : w === 'water' ? cr.water_bwpd : cr.gor_scf_stb; return _cmp(v, x[2], x[4]); }
@@ -223704,8 +223828,8 @@ Array.prototype.forEach.call(waiting, register);
     function _cmp(v, cat, d) { if (!_fin(v)) return '—'; var x = _toDisp(v, cat); return _fmt(x, d); }
     function _renderGrid() {
         var g = $('tl_gridhost'); if (!g) return; var w = g.querySelector ? g.querySelector('.tl-gridwrap') : null, x = w ? w.scrollLeft : 0;
-        g.innerHTML = _gridHtml(); ST.colKey = _vis().map(function (c) { return c.k; }).join(); w = g.querySelector ? g.querySelector('.tl-gridwrap') : null; if (w && w.addEventListener) w.addEventListener('scroll', function () { if (w.offsetHeight && w.style.maxHeight && _open('readings')) ST.sc = w.scrollTop; });
-        _count(); _widths(); if (w && x) w.scrollLeft = x; _marks(); _fit();
+        ST.paint = !ST.edit; g.innerHTML = _gridHtml(); ST.paint = false; ST.colKey = _vis().map(function (c) { return c.k; }).join(); w = g.querySelector ? g.querySelector('.tl-gridwrap') : null; if (w && w.addEventListener) w.addEventListener('scroll', function () { if (w.offsetHeight && w.style.maxHeight && _open('readings')) ST.sc = w.scrollTop; });
+        _count(); _widths(); if (w && x) w.scrollLeft = x; _answers(); _marks(); _fit();
     }
     function _count() {
         var c = $('tl_count'); if (!c) return; var n = _real().length, V = _view(), hid = _cols(ST.setup).filter(function (q) { return !_isOn(q) && _hasVal(q.k); }).length;
@@ -223752,7 +223876,7 @@ Array.prototype.forEach.call(waiting, register);
         '.main[data-w=m] .tl .wts-ans{grid-template-columns:repeat(4,minmax(0,1fr))}.main[data-w=s] .tl #tl_ftable :is(tbody,tr,td){display:block;width:auto!important}.main[data-w=s] .tl #tl_ftable thead{display:none}.main[data-w=s] .tl #tl_ftable tr{padding:6px 0;border-bottom:1px solid var(--border)}.main[data-w=s] .tl #tl_ftable td{padding:0;border:0}' +
         '.tl .tl-pages{display:flex;align-items:center;gap:8px;padding:6px 8px 0;font-size:12px;height:32px}.tl .tl-empty{padding:26px 20px;text-align:center;font-size:13px;line-height:1.6;color:var(--text2)}.tl .tl-empty>b{font-size:15px;color:var(--text)}.tl .tl-empty-b{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:14px 0}' +
         // the periods under it
-        '.tl .tl-per{padding:7px 12px 6px}.tl .tl-per .rbox-title{margin:0 0 3px}.tl .tl-pwrap{max-height:136px;overflow-y:auto}.tl #tl_ptable{white-space:nowrap}.tl #tl_ptable :is(th,td){padding:0 8px;height:22px;font-size:12px;line-height:15px;text-transform:none}.tl #tl_ptable th{position:sticky;top:0;background:var(--bg2);font-size:11px;z-index:1}.tl #tl_ptable tbody tr{cursor:pointer}.tl #tl_ptable tr[aria-current]{background:var(--bg4);box-shadow:inset 3px 0 0 var(--accent)}.tl #tl_ptable tr:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}' +
+        '.tl .tl-per{padding:7px 12px 6px}.tl .tl-per .rbox-title{margin:0 0 3px}.tl .tl-pwrap{max-height:136px;overflow-y:auto}.tl #tl_ptable{white-space:nowrap}.tl #tl_ptable :is(th,td){padding:0 8px;height:22px;font-size:12px;line-height:15px;text-transform:none}.tl #tl_ptable th{position:sticky;top:0;background:var(--bg2);font-size:11px;z-index:1}.tl #tl_ptable tbody tr{cursor:pointer}.tl #tl_ptable .tl-all>td{position:sticky;bottom:0;background:var(--bg3);border-top:1px solid var(--border-light);cursor:default}.tl .tl-per>.tl-lost{padding:3px 8px;font-size:12.5px}.tl .tl-per>.tl-lost .rv{font-family:inherit;font-size:12.5px}.tl #tl_ptable tr[aria-current]{background:var(--bg4);box-shadow:inset 3px 0 0 var(--accent)}.tl #tl_ptable tr:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}' +
         '.tl :is(.verdict-ok,.verdict-warn,.tl-l){font-size:12.5px;line-height:1.4;margin:4px 0 0}.tl .tl-per .btn-row{margin:4px 0 0}.tl .tl-per .btn-row .btn{height:26px;min-height:0;padding:0 10px;font-size:12px}.tl .tl-per .wts-fold{margin:3px -12px 0;border-width:1px 0 0;border-radius:0;background:none}.tl .tl-per .wts-fold-b{min-height:25px}.tl .tl-per .wts-fold-p>.tl-rows{columns:3 260px;column-gap:24px}.tl .tl-rows .rrow{break-inside:avoid;padding:1.5px 0}.tl .tl-rows .rrow .rv{font-size:12.5px;font-family:inherit}' +
         '.tl .wts-status{margin:0}.tl #tl_count{flex:none}.tl .tl-tip{color:var(--text2);overflow:hidden;text-overflow:ellipsis;min-width:0}.main:is([data-w=m],[data-w=s]) .tl .tl-tip{display:none}' +
         // checks and set-up
@@ -223768,7 +223892,8 @@ Array.prototype.forEach.call(waiting, register);
         // the help panel lies at the right of a dialog, on a narrow screen under it: the dialog makes room, so its buttons can be pressed
         'body:has(#help_dock.is-over:not(.is-sheet)) .tl .tl-dlg{padding-right:calc(clamp(320px,100vw - 480px,400px) + 16px)}body:has(#help_dock.is-over.is-sheet) .tl .tl-dlg{padding-bottom:64vh}' +
         '.tl .tl-dlg.is-file :is(.tl-p,textarea,.btn-row:has(#tl_paste_go)),.tl .tl-dlg.is-rest .tl-p{display:none}.tl .tl-dlg .wts-take{width:760px}.tl .tl-dlg textarea{display:block;width:100%;height:120px;box-sizing:border-box;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--bg0);color:var(--text);font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical}.tl .tl-p{font-size:12.5px;line-height:1.45;color:var(--text2);margin:0 0 8px}.tl .tl-order{display:block;font-size:12px;color:var(--text)}.tl .tl-dsay{font-size:12.5px;line-height:1.45;margin:8px 0 0}.tl .tl-dsay:empty{display:none}.tl .tl-dlg .btn-row{margin:8px 0 0}.tl #tl_hist{--wts-fw:150px;--wts-uw:0px}.tl #tl_hist .fg-item{grid-template-columns:minmax(0,1fr) minmax(0,190px)}.tl #tl_hist .fg-item>input{grid-column:2;height:28px;box-sizing:border-box;padding:2px 7px;width:100%;min-width:0;font-size:13px}.main:not([data-w=s]) .tl #tl_hist{grid-template-columns:1fr 1fr}' +
-        // the phone: one reading as a form
+        // the phone: one reading as a form; the answers stand in one line over it, which slides, so the form keeps its place while one types
+        '.main:is([data-w=s],[data-h=min]) .tl #tl_ans.is-line{display:flex;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}.main:is([data-w=s],[data-h=min]) .tl #tl_ans.is-line>.wts-a{flex:none}' +
         '.tl .tl-fnav{display:flex;gap:6px;padding:8px}.tl .tl-fnav select{flex:1 1 0;min-width:0;height:36px;padding:0 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);font:inherit;font-size:16px;text-overflow:ellipsis}.tl .tl-fm,.tl .tl-fm tbody{display:block;width:100%}.tl .tl-fm tbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;padding:0 8px 10px;box-sizing:border-box}.tl .tl-fm tr{display:block;min-width:0}.tl .tl-fm tr.tl-w{grid-column:1/-1}.tl .tl-fm :is(th,td){display:block;padding:0;border:0;background:none;text-align:left}.tl .tl-fm th{font-size:12px;line-height:16px;font-weight:500;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
         '.tl .tl-fm .tl-cell{height:36px;padding:0 9px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);font-size:16px}.tl .tl-fm .tl-c{height:24px;font-size:15px;font-weight:600;line-height:24px}.tl .tl-fm .tl-fc{border-top:1px solid var(--border);padding-top:4px}' +
         '@media (pointer:coarse){.tl .wts-fold-v{white-space:normal;line-height:1.3;font-size:12px}.tl .wts-fold-b,.tl .tl-per .wts-fold-b{height:auto;min-height:36px}.tl .tc-bar>.wts-b,.tl :is(#tc_steps,#tc_rtab) :is(input,select,.btn),.tl #tc_root .wts-line :is(input,select){height:36px}.tl #tc_root :is(input,select){font-size:16px}.tl :is(#tc_steps,#tc_rtab) .btn{min-width:36px}.tl :is(#tc_steps,#tc_rtab) :is(th,td){height:40px}.tl .tl-cell,.tl .tl-grid td{height:36px}.tl .tl-cell,.tl select.tl-cell{font-size:16px;padding:0 3px}.tl .tl-nr label{height:36px;gap:6px}.tl .tl-nr input{width:18px;height:18px}.tl #tl_ptable td{height:36px}.tl .tl-pwrap{max-height:212px}.tl .tl-go{min-width:36px;height:36px}.tl .tl-pages{height:40px}.tl .tl-per .btn-row .btn{height:36px}.tl .tl-set input[type=text],.tl #tl_hist .fg-item>input{height:36px;font-size:16px}.tl .tl-dlg textarea{font-size:16px}.tl .wts-line>.tl-tick>label{min-height:36px;align-items:center;padding:0}.tl .wts-line>.tl-tick input{width:18px;height:18px}}';
@@ -223824,7 +223949,7 @@ Array.prototype.forEach.call(waiting, register);
             '<button type="button" class="wts-b wts-b--main" id="tl_add" title="A new row: the time goes on by the last step, the choke stays (Ctrl+Enter)">+ Reading</button></div><div class="wts-ans rp-skip" id="tl_ans" data-help="readings"></div></div><div class="wts-body">' + _setHtml() +
             '<div class="card tl-card" data-wts-pane="readings" data-help="readings"><div class="card-title wts-vh">② Readings</div><div class="rp-skip" data-rp-nosnap data-no-persist data-entry><div id="tl_gridhost"></div></div></div>' +
             '<div id="tl_res" aria-live="off"></div><div class="wts-status rp-skip" id="tl_status" data-wts-pane="readings"><span id="tl_count"></span><span class="tl-tip">Enter: next reading of the row · Ctrl+Enter: new row · ↑ ↓: same column · another unit can be typed</span></div></div>';
-        h += _dlgHtml('paste', 'Paste a table', '<p class="tl-p">Copy the rows in the spreadsheet and paste them here. With a line of headings and their units, such as Time (h) and WHP (barg), the columns may stand in any order. Rows without headings are read in this order: <b class="tl-order" id="tl_order"></b></p>' +
+        h += _dlgHtml('paste', 'Paste a table', '<p class="tl-p">Copy the rows in the spreadsheet and paste them here. With a line of headings and their units, such as Time (h) and WHP (barg), the columns may stand in any order. Rows without headings are read in the order of the columns you see: <b class="tl-order" id="tl_order"></b></p>' +
             '<textarea id="tl_paste" rows="4" spellcheck="false" aria-label="Rows to paste (columns in the grid order, or with headings and units; tab / semicolon / comma separated)"></textarea>' +
             '<div class="btn-row"><button type="button" class="wts-b wts-b--main" id="tl_paste_go">Read the table</button></div><div id="tl_pv"></div>');
         h += _dlgHtml('hist', 'Rows from the historian', '<p class="tl-p">One row per step from the tags the historian has recorded. Pressures, temperatures and rates are means over the step, meters and the choke the last reading at the row time.</p><div class="fg wts-line" id="tl_hist">' +
@@ -223838,7 +223963,7 @@ Array.prototype.forEach.call(waiting, register);
         body.innerHTML = h;
         var U = _U();
         if (U && typeof U.tagInput === 'function') {
-            [['tl_thyd', 'temperature'], ['tl_tline', 'temperature'], ['tl_D', 'lengthSmall'], ['tl_d', 'lengthSmall'], ['tl_patm', 'pressureA'], ['tl_sand_id', 'lengthSmall'], ['tl_dual', 'pressure'], ['tl_c_loadbbl', 'volume']].forEach(function (x) { try { U.tagInput(x[0], x[1]); } catch (e) { /* ignore */ } });
+            [['tl_thyd', 'temperature'], ['tl_tline', 'temperature'], ['tl_D', 'lengthSmall'], ['tl_d', 'lengthSmall'], ['tl_patm', 'pressureA'], ['tl_sand_id', 'lengthSmall'], ['tl_dual', 'pressure'], ['tl_c_loadbbl', 'volume'], ['tl_c_sand', 'sandLiquid']].forEach(function (x) { try { if (x[0] === 'tl_dual') $(x[0]).setAttribute('data-wts-dp', '1'); U.tagInput(x[0], x[1]); } catch (e) { /* ignore */ } });
         }
         ST.rows = _rowsLoad(); ST.view = _viewLoad(); ST.seen = {}; ST.page = Math.max(0, Math.ceil(ST.rows.length / VIEW) - 1); ST.msg = ''; ST.pv = null; ST.histAsk = null; ST.ckUndo = null; ST.fresh = []; ST.typed = []; ST.edit = null; ST.at = null; ST.cur = null; ST.pick = null; ST.seenP = null; ST.dlg = null; ST.panes = null; ST.full = false; ST.sc = 1e9;
         var root = $('tl_root');
@@ -223870,7 +223995,7 @@ Array.prototype.forEach.call(waiting, register);
         ST.panes = G.WTS_panes(root, { key: 'testlog', host: root.querySelector('.wts-bar'), label: 'Test Data Sheet views', first: ST.rows.length ? 'readings' : 'setup', remember: false, tabs: [
             { id: 'setup', label: 'Set-up', title: 'How oil, gas and water are read, when a period is stable, clean-up criteria', help: 'setup' }, { id: 'readings', label: 'Readings', title: 'The sheet and the flow periods', help: 'readings' },
             { id: 'checks', label: 'Checks', title: 'What the data checks and the clean-up criteria say', help: 'checks' }, { id: 'cost', label: 'Programme & cost', title: 'Time and cost of the test programme', help: 'cost' }],
-            onOpen: function (id) { if (id === 'readings') { if (!!ST.form !== _form()) _renderGrid(); else _fit(); if (!ST.shown) { ST.shown = true; _toEnd(); } _seeP(true); } } });
+            onOpen: function (id) { _answers(); if (id === 'readings') { if (!!ST.form !== _form()) _renderGrid(); else _fit(); if (!ST.shown) { ST.shown = true; _toEnd(); } _seeP(true); } } });
         ST.shown = false; var c = G.WTS_state && G.WTS_state.testlog; if (c) _marksOf(c);
         Array.prototype.slice.call(root.querySelectorAll('.tl-set .wts-fold')).forEach(function (s, i) { var ids = Array.prototype.slice.call(s.querySelectorAll('input,select')).map(function (e) { return e.id; }); k.fold(s, { key: 'testlog_' + (i ? 'checks' : 'gas'), ids: ids }); });
         var M = function (id, rows) { var b = $(ID + '_' + id); if (b && k.menu) k.menu(b, b.nextElementSibling, { rows: rows }); };
@@ -223878,19 +224003,22 @@ Array.prototype.forEach.call(waiting, register);
         if (G.WTS_perfkit && G.WTS_perfkit.live) G.WTS_perfkit.live(root, function () { if (!!ST.form !== _form()) _renderGrid(); else _fit(); });
         k.layout(); _fit(); if (ST.panes.id() === 'readings') { ST.shown = true; _toEnd(); _seeP(true); }
     }
+    // the closed lines of the set-up say what stands in their fields: once more when the stored values are back
+    function _folds() { var r = $('tl_root'); if (r && r.querySelectorAll) Array.prototype.slice.call(r.querySelectorAll('.tl-set .wts-fold-p')).forEach(function (p) { if (p.__fold) p.__fold.sum(); }); }
     function _importRows() {
         return [{ label: 'From a file…', hint: '.csv, .txt', run: _import }, { label: 'Paste a table…', hint: 'from a spreadsheet', run: function () { _dlgOpen('paste'); } }, { label: 'Historian tags…', hint: 'Live Data', why: G.WTS_historian && typeof G.WTS_historian.query === 'function' ? null : 'The historian is not available', run: function () { _dlgOpen('hist'); } }];
     }
     function _columnRows() {
         var V = _view(), cust = V.on.length || V.off.length, done = function () { ST.seen = {}; _rowsSave(_real()); _renderGrid(); };
-        return [{ head: 'Sets' }].concat(Object.keys(SETS).map(function (s) { var x = SETS[s]; return { label: x[0], checked: V.set === s, stay: true, view: true, hint: x[1].length ? '+ ' + x[1].map(function (k) { return (_colOf(k) || { l: k }).l; }).join(', ') : 'the readings of the set-up', run: function () { ST.view = { set: s, on: [], off: [] }; done(); } }; }),
+        return [{ head: 'Sets' }].concat(Object.keys(SETS).map(function (s) { var x = SETS[s]; return { label: x[0], checked: V.set === s, stay: true, view: true, hint: x[1].length ? '+ ' + x[1].map(function (k) { return (_colOf(k) || { l: k }).l; }).join(', ') : 'the readings of the set-up', run: function () { var rep = _view().rep; ST.view = { set: s, on: [], off: [] }; if (rep === false) ST.view.rep = false; done(); } }; }),
             [{ sep: true }, { head: 'Columns' + (cust ? ' (changed by hand)' : '') }], _cols(ST.setup).filter(function (c) { return c.k !== 't'; }).map(function (c) {
                 return { label: _colName(c), checked: _isOn(c), stay: true, view: true, hint: !_isOn(c) && _hasVal(c.k) ? 'has values' : '', run: function () { var k = c.k, on = _isOn(c); V = _view(); V.on = V.on.filter(function (q) { return q !== k; }); V.off = V.off.filter(function (q) { return q !== k; }); (on ? V.off : V.on).push(k); delete ST.seen[k]; done(); } };
             }));
     }
     function _moreRows() {
-        var t = _selected(true), s = _selected(), num = _numbers(), n = s.length, nm = n === 1 ? (num[s[0]] === null ? 'the new row' : 'row ' + num[s[0]]) : '', no = n ? null : 'Tick a row or go into one first';
+        var V0 = _view(), t = _selected(true), s = _selected(), num = _numbers(), n = s.length, nm = n === 1 ? (num[s[0]] === null ? 'the new row' : 'row ' + num[s[0]]) : '', no = n ? null : 'Tick a row or go into one first';
         return [{ label: 'Insert a row above' + (nm ? ' ' + nm : ''), why: no, run: _insert }, { label: 'Delete ' + (t.length > 1 ? t.length + ' ticked rows' : nm || 'a row'), why: no, run: function () { _rm(s); } }, { sep: true },
+            { label: 'Readings in the report', checked: V0.rep !== false, stay: true, view: true, hint: 'the columns you see, at most ' + REPN + ' rows', run: function () { V0 = _view(); if (V0.rep === false) delete V0.rep; else V0.rep = false; _rowsSave(_real()); G.calcTestLog(); } },
             { label: 'Readings as .csv', hint: 'all columns', why: _real().length ? null : 'No readings yet', run: _exportCsv }, { label: 'Clear the sheet', why: ST.rows.length ? null : 'No readings yet', run: _clear }].concat(_clrGet().reverse().map(function (e, i, a) { return { label: 'Bring back the cleared sheet', hint: _many(e.rows.length) + (a.length > 1 ? ', ' + e.at : ''), run: function () { _back(e.id); } }; }));
     }
     // Send to ▾: the values go over, the other page opens where they arrive, and the message with its Undo stands there
@@ -223900,14 +224028,16 @@ Array.prototype.forEach.call(waiting, register);
         return [{ label: 'PRiSM', hint: 'periods as events, rate history', why: ask('toPrism'), run: function () {
             var r = T.sendToPrism(null, {}); if (!r.ok) return _note((r.errors || ['Nothing to send.'])[0]); if (nav('prism') && typeof G.PRiSM_showView === 'function') G.PRiSM_showView(1, 'gauges');
             done(r.events.length + ' event' + (r.events.length === 1 ? '' : 's') + ' from the Test Data Sheet (' + r.fluid + ' rates)' + (r.seed && r.seed.ok ? ', rate history filled from them' : '') + '. t = 0 of the sheet is t = 0 of the data set.' + warn(r));
-        } }, { label: 'Gas Deliverability', hint: 'periods as test points', why: ask('toGasdeliv'), run: function () {
+        } }].concat([['aga3', 'AGA-3 Gas Metering', 'last gas reading, plate, run, gas'], ['oilgas', 'Oil & Gas Rate', 'last readings, plate, factors']].map(function (x) {
+            var F = G.WTS_takeFrom, q = none || !F || !F.menu ? null : G.WTS_testlog_store.last(); return { label: x[1], hint: x[2], why: none || (q && (q.gas || (x[0] === 'oilgas' && q.oil)) ? null : 'No complete ' + (x[0] === 'aga3' ? 'gas ' : '') + 'reading yet'), run: function () { nav(x[0]); var y = F.menu(x[0]).filter(function (m) { return m.label === 'Test Data Sheet'; })[0]; if (y && y.run) y.run(); } };
+        }), [{ label: 'Gas Deliverability', hint: 'periods as test points', why: ask('toGasdeliv'), run: function () {
             nav('gasdeliv'); var F = G.WTS_takeFrom, x = F && F.menu ? F.menu('gasdeliv').filter(function (q) { return q.label === 'Test Data Sheet'; })[0] : null; if (x && x.run) x.run(); else done('Take the test points there with Take from, Test Data Sheet');
         } }, { label: 'Nodal Analysis', hint: 'periods as production tests', why: ask('toWpTests'), run: function () {
             var M = G.WTS_wp_model, r = T.toWpTests(null, {}); if (!M || !M.read || !M.write || !r.ok) return _note('Nodal Analysis is not available.');
             var was = JSON.parse(JSON.stringify(M.read().tests || [])), w = M.write({ tests: JSON.parse(JSON.stringify(was.filter(function (x) { return !r.rows.some(function (y) { return y.id === x.id; }); }).concat(r.rows).slice(0, 50))) }); if (!w || !w.ok) return _note((w && w.errors && w.errors[0]) || 'The tests were not taken over.');
             var go = function () { if (nav('wellperf') && G.WTS_wellperf_page && G.WTS_wellperf_page.goStep) G.WTS_wellperf_page.goStep(6); }; go();
             done(r.rows.length + ' production test' + (r.rows.length === 1 ? '' : 's') + ' from the Test Data Sheet; a test of the same name is replaced.' + warn(r), { undo: function () { M.write({ tests: was }); go(); done('The tests are as before.'); } });
-        } }];
+        } }]);
     }
     // fields that count for nothing in the chosen reading are pale and say why; they can still be edited
     function _gates() {
@@ -223936,11 +224066,13 @@ Array.prototype.forEach.call(waiting, register);
     function _see(i) { if (ST.form) { ST.cur = i; _renderGrid(); return; } if (Math.floor(i / VIEW) !== ST.page) { ST.page = Math.floor(i / VIEW); _renderGrid(); } var d = _doc(), tr = d.querySelector('#tl_grid tr[data-r="' + i + '"]'), w = tr && tr.closest ? tr.closest('.tl-gridwrap') : null; if (w && (tr.offsetTop < w.scrollTop + 40 || tr.offsetTop + tr.offsetHeight > w.scrollTop + w.clientHeight)) { w.scrollTop = Math.max(0, tr.offsetTop - 44); ST.sc = w.scrollTop; } }
     function _goRow(n) { if (ST.panes) ST.panes.open('readings'); var i = _numbers().indexOf(n); if (i < 0) return; _see(i); _focusCell(i, 't'); }      // n: the number as the checks count it
     function _answers() {
-        var a = $('tl_ans'), k = G.WTS_ui, p = _period(), c = ST.last; if (!a || !k || !k.answers) return; if (!p || !c) { k.answers(a, []); return; }
+        var a = $('tl_ans'), k = G.WTS_ui, p = _period(), c = ST.last; if (!a || !k || !k.answers) return; if (a.classList) a.classList.toggle('is-line', !!ST.panes && ST.panes.id() === 'readings');
+        // before the first period the row stands there already, so the sheet does not jump down under the first value
+        if (!p || !c) { k.answers(a, ST.rows.length ? ['Period', 'Oil', 'Gas', 'Water', 'GOR', 'Cum ' + _ulab('volume', 'bbl') + ' · ' + _ulab('gasVolume', 'MMscf'), 'Stable'].map(function (l) { return { label: l, value: '—', open: 'readings' }; }) : [], function (id) { if (ST.panes) ST.panes.open(id); }); return; }
         var ck = []; (p.rows || []).forEach(function (i) { var v = c.rows[i] && c.rows[i].choke_64; if (_fin(v) && ck.indexOf(v) === -1) ck.push(v); }); var s = p.stability || {}, open = { ok: 'readings', warn: 'readings' };
         var look = function (ph) { return (p.rows || []).slice(1).some(function (i) { var r = c.rows[i] || {}, d = ph === 'gas' && r.aga3 && r.aga3.doubt; return !!(r.refused && r.refused[ph]) || !!(d && Object.keys(d).length); }) ? 'warn' : null; };      // 6.6: a rate with a ⚠ line below is no plain number here
         var L = [{ label: 'Period ' + p.id + ({ cleanup: ', clean-up', shutin: ', shut-in' }[p.kind] || ''), value: ck.length ? ck.map(_num).join(', ') + ' /64 in' : _fmt(p.t0, 1) + '–' + _fmt(p.t1, 1) + ' h', open: 'readings', title: 'Period ' + p.id + ', ' + _fmt(p.t0, 2) + ' to ' + _fmt(p.t1, 2) + ' h. A press on another row of the periods shows that one here' },
-            { label: 'Oil', value: _uf(p.rates.oil_stbd, 'liquidRate', 1, 'STB/d'), open: 'readings', st: look('oil') }, { label: 'Gas', value: _uf(p.rates.gas_mscfd, 'gasRateSmall', 1, 'Mscf/d'), open: 'readings', st: look('gas') }, { label: 'Water', value: _uf(p.rates.water_bwpd, 'liquidRate', 1, 'bbl/d'), open: 'readings' },
+            { label: 'Oil', value: _uf(p.rates.oil_stbd, 'liquidRate', 1, 'STB/d'), open: 'readings', st: look('oil') }, { label: 'Gas', value: _uf(p.rates.gas_mscfd, 'gasRateSmall', 1, 'Mscf/d', Math.abs(p.rates.gas_mscfd) >= 35 ? 0 : 1), open: 'readings', st: look('gas') }, { label: 'Water', value: _uf(p.rates.water_bwpd, 'liquidRate', 1, 'bbl/d'), open: 'readings' },
             { label: 'GOR', value: _uf(p.gor_scf_stb, 'gor', 0, 'scf/STB'), open: 'readings' }, { label: 'Cum ' + _ulab('volume', 'bbl') + ' · ' + _ulab('gasVolume', 'MMscf'), value: _cmp(p.cum.oil_stb, 'volume', 1) + ' · ' + (_fin(p.cum.gas_mscf) ? _cmp(p.cum.gas_mscf / 1000, 'gasVolume', 3) : '—'), open: 'readings', title: 'Oil and gas of this period' },
             { label: 'Stable', value: p.kind === 'shutin' ? 'shut in' : p.stable === null ? 'too few rows' : p.stable ? 'yes, ±' + _fmt(s.worst_pct, 1) + ' %' : (s.channel ? s.channel + ' ' : '') + _fmt(s.worst_pct, 1) + ' %', st: p.stable === true ? 'ok' : p.stable === false ? 'warn' : null, open: open.warn, title: 'Largest distance of the last rated rows from their mean; the limit stands in Set-up' }];
         k.answers(a, L, function (id) { if (ST.panes) ST.panes.open(id); });
@@ -223965,7 +224097,8 @@ Array.prototype.forEach.call(waiting, register);
     function _readCell(c, txt) {
         txt = String(txt == null ? '' : txt).trim(); if (txt === '') return { v: null }; var nm = _colName(c), say = '';
         if (c.k === 'clock') return _readClock(txt); if (c.type) return { v: txt.slice(0, c.k === 'remark' ? 300 : 40) };
-        var v = _parse(txt), m, h;
+        txt = txt.replace(/^−/, '-'); var v = _parse(txt), m, h, pt = _commaRead(txt);
+        if (pt) { txt = pt.t; v = _parse(txt); say = pt.say; }
         if (_fin(v)) v = _fromDisp(v, c.cat);
         else if (c.k === 't' && (m = /^(\d+):([0-5]\d)$/.exec(txt))) v = +m[1] + (+m[2]) / 60;
         else if (c.k === 'choke_64' && (m = /^(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)\s*(?:in|inch|"|″)?$/.exec(txt)) && +m[3] > 0) { v = ((+(m[1] || 0)) + (+m[2]) / (+m[3])) * 64; if (m[3] !== '64') say = txt + ' = ' + _num(v) + ' /64 in'; }
@@ -223974,10 +224107,17 @@ Array.prototype.forEach.call(waiting, register);
             if (!m || !_fin(q)) return { why: nm + ' needs a number; “' + txt.slice(0, 24) + '” is not one' };
             var cv = h ? (h.fam ? _unitConv(m[2], h.fam) : _headConv(h, m[2])) : null;
             if (!cv || cv.err) return { why: 'The unit “' + m[2].slice(0, 16) + '” is not known for ' + nm + '. Type the number alone for ' + (c.k === 'choke_64' ? '1/64 in' : _colUnit(c) || 'the unit of the column') };
-            v = cv.f(q); if (_uNorm(m[2]) !== _uNorm(_colUnit(c))) say = txt + ' = ' + _withUnit(v, c) + (cv.abs ? ' (absolute, less ' + _uf(_patmSheet(), 'pressureA', 3, 'psia', 3) + ')' : '');
+            v = cv.f(q); if (_uNorm(m[2]) !== _uNorm(_colUnit(c))) say = (say ? say + '. ' : '') + txt + ' = ' + _withUnit(v, c) + (cv.abs ? ' (absolute, less ' + _uf(_patmSheet(), 'pressureA', 3, 'psia', 3) + ')' : '');
         }
         var L = _limits(c); if (L && !(v >= L[0] - 1e-9 && v <= L[1] + 1e-9)) return { why: L[1] === Infinity ? nm + ' cannot be below zero' : nm + ' goes from ' + _withUnit(L[0], c).replace(/ [^ ]*( in)?$/, '') + ' to ' + _withUnit(L[1], c, 0) };
         return { v: v, say: say };
+    }
+    // The keypad of a phone set to a comma region has no point: 0,5 or 45,12 can only be a decimal comma, so it is read as one and said. 1,500 is a thousand here;
+    // on a phone the cell says so and where the decimal comma is switched on. With 1234,5 switched on there is nothing to do
+    function _commaRead(txt) {
+        var m = _dc() ? null : /^([-+]?)(\d*),(\d+)(\s*[^\d\s.,][^]*)?$/.exec(txt), set = '1234,5 under Numbers in the Units menu (phone: ⋯)'; if (!m) return null;
+        if (/^[1-9]\d{0,2}$/.test(m[2]) && m[3].length === 3) return G.matchMedia && G.matchMedia('(pointer:coarse)').matches ? { t: txt, say: m[1] + m[2] + ',' + m[3] + ' is read as ' + m[1] + m[2] + m[3] + '. For a decimal comma choose ' + set } : null;
+        var t = m[1] + (m[2] || '0') + '.' + m[3]; return { t: t + (m[4] || ''), say: m[1] + m[2] + ',' + m[3] + ' is read as ' + t };
     }
     var MON = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
     // Clock: a time of day or a day with a time. 20.04.2026 14:30 and 5/12/2026 14:30 are read with the day first, as Import does, and the cell says how
@@ -224021,7 +224161,7 @@ Array.prototype.forEach.call(waiting, register);
         if (c.type !== 'sel') { if (!c.type) t.value = _exact(r, c); if (!ST.press && t.select) t.select(); } ST.edit = { el: t, text: t.value };
     }
     function _onBlur(ev) {
-        var t = ev.target; if (!_isCell(t)) return; var c = _colOf(t.getAttribute('data-k')), r = ST.rows[+t.getAttribute('data-r')]; if (!c || !r) { ST.edit = null; return; }
+        var t = ev.target; if (!_isCell(t) || ST.paint) return; var c = _colOf(t.getAttribute('data-k')), r = ST.rows[+t.getAttribute('data-r')]; if (!c || !r) { ST.edit = null; return; }      // ST.paint: the cell goes because the sheet is drawn again; what it showed is old (a paste)
         _entry(t); ST.edit = null; if (!c.type) t.value = _cellShow(_get(r, c.k), c);
     }
     function _onKey(ev) {
@@ -224044,7 +224184,7 @@ Array.prototype.forEach.call(waiting, register);
 
     function _onChange(ev) {
         var t = ev && ev.target; if (!t) return;
-        if (_isCell(t)) { _entry(t); return; }
+        if (_isCell(t)) { if (!ST.paint) _entry(t); return; }
         if (t.getAttribute && t.getAttribute('data-tl-pick') !== null) { ST.cur = +t.value; _renderGrid(); return; }
         if (t.classList && t.classList.contains('tl-sel')) return;
         if (t.id && /^tl_(oilmode|gasmode|watmode)$/.test(t.id)) { G.calcTestLog(); _renderGrid(); _histBoxes(); _gates(); return; }
@@ -224163,7 +224303,7 @@ Array.prototype.forEach.call(waiting, register);
         else if (id === 'tl_ins') _insert();
         else if (id === 'tl_del') { var sd = _selected(); if (!sd.length) return _note('Tick the rows to delete.'); _rm(sd); }
         else if (id === 'tl_clear') { if (ST.rows.length) _clear(); }
-        else if (id === 'tl_paste_go') { var ta = $('tl_paste'); _dropDrafts(); var n = _pasteBlock(ta ? ta.value : '', ST.rows.length, 0, true); if (ta && n > 0) ta.value = ST.pasteLeft; if (n > 0 && !ST.pasteLeft) _dlgClose(); }
+        else if (id === 'tl_paste_go') { var ta = $('tl_paste'); _dropDrafts(); var tx = ta ? ta.value : '', bc = _boxCols(tx), n = _pasteBlock(tx, ST.rows.length, 0, true, bc, bc.length === _cols(ST.setup).length ? '' : _names(bc.slice(0, _splitBlock(tx).reduce(function (m, l) { return Math.max(m, l.length); }, 0)))); if (ta && n > 0) ta.value = ST.pasteLeft; if (n > 0 && !ST.pasteLeft) _dlgClose(); }
         else if (id === 'tl_pv_ok') _pvStore();
         else if (id === 'tl_pv_no') { _pvClose(); _note('Nothing was stored.'); if (ST.fromFile) _dlgClose(); }
         else if (id === 'tl_ck_split') _chokeSplit();
@@ -224191,9 +224331,10 @@ Array.prototype.forEach.call(waiting, register);
     // ── the boxes over the page: a table to paste, historian tags ─────
     // the box of a table: pasted, or read from a file (then it holds the preview alone, and after Store the rows that could not be read)
     function _dlgSrc(file) { var h = $('tl_dlg_paste_h'), e = $('tl_dlg_paste'); if (h) h.textContent = file ? 'Rows from a file' : 'Paste a table'; if (e && e.classList) { e.classList.toggle('is-file', !!file); e.classList.remove('is-rest'); } }
-    function _dlgOpen(n) {
-        _dlgClose(); if (n === 'paste') { _dlgSrc(false); var old = $('tl_paste'); if (old && ST.fromFile) old.value = ''; ST.fromFile = false; } var e = $('tl_dlg_' + n), d = _doc(); if (!e) return; ST.dlg = { el: e, n: n, back: d.activeElement && d.activeElement !== d.body && !(d.activeElement.closest && d.activeElement.closest('.wts-p')) ? d.activeElement : $('tl_bar_imp') }; e.hidden = false; var s = e.querySelector('.tl-dsay'); if (s) s.textContent = '';
-        if (n === 'paste') { var o = $('tl_order'); if (o) o.textContent = _cols(ST.setup).map(function (c) { var u = _colUnit(c); return c.l + (u ? ' (' + u + ')' : ''); }).join(' · '); }
+    function _dlgOpen(n, keep) {
+        _dlgClose(); if (n === 'paste') { _dlgSrc(false); var old = $('tl_paste'); if (!keep) _pvClose(); if (old && (!keep || ST.fromFile)) old.value = ''; ST.fromFile = false; }      // opened by its row of the menu it is empty: what was pasted before never stands before the new table
+        var e = $('tl_dlg_' + n), d = _doc(); if (!e) return; ST.dlg = { el: e, n: n, back: d.activeElement && d.activeElement !== d.body && !(d.activeElement.closest && d.activeElement.closest('.wts-p')) ? d.activeElement : $('tl_bar_imp') }; e.hidden = false; var s = e.querySelector('.tl-dsay'); if (s) s.textContent = '';
+        if (n === 'paste') { var o = $('tl_order'); if (o) o.textContent = _vis().map(function (c) { var u = _colUnit(c); return c.l + (u ? ' (' + u + ')' : ''); }).join(' · '); }
         var f = e.querySelector('textarea,input'); if (f && f.focus) f.focus({ preventScroll: true });
     }
     function _dlgClose() {
@@ -224212,10 +224353,11 @@ Array.prototype.forEach.call(waiting, register);
 
     // paste: a block in the grid's column order (the visible editable columns), from the given row / column. A first line without a number is
     // a line of headings (6.1): the block then goes through the heading map and its preview, and nothing is stored before the press there.
-    function _splitBlock(text) {
+    // lines that are one number each are one column: "174,05" is no row of two (in a cell at every time, in the box with the decimal comma switched on)
+    function _splitBlock(text, cell) {
         var lines = String(text || '').replace(/\r\n?/g, '\n').split('\n').filter(function (l) { return l.trim() !== ''; });
         if (!lines.length) return [];
-        var sep = lines[0].indexOf('\t') !== -1 ? '\t' : (lines[0].indexOf(';') !== -1 ? ';' : ',');
+        var sep = lines[0].indexOf('\t') !== -1 ? '\t' : (lines[0].indexOf(';') !== -1 ? ';' : (cell || _dc()) && lines.every(function (l) { return /^\s*[-+]?\d+([.,]\d+)?\s*$/.test(l); }) ? '\t' : ',');
         return lines.map(function (l) { return l.split(sep).map(function (x) { return x.trim().replace(/^"(.*)"$/, '$1'); }); });
     }
     function _isStamp(x) { var I = G.WTS_import; try { return !!(I && typeof I.parseStamp === 'function' && I.parseStamp(x, true, false)); } catch (e) { return false; } }
@@ -224240,10 +224382,13 @@ Array.prototype.forEach.call(waiting, register);
         });
         return why ? { why: why } : { set: out };
     }
+    function _names(l) { l = l.map(function (c) { return c.l; }); return l.length > 5 ? l.slice(0, 4).join(', ') + ' to ' + l[l.length - 1] : l.join(', '); }
+    // the box, rows without headings: the columns one sees; rows wider than those are in the order of the whole sheet, as its .csv has it
+    function _boxCols(text) { var v = _vis(), all = _cols(ST.setup), w = _splitBlock(text).reduce(function (m, l) { return Math.max(m, l.length); }, 0); return w > v.length ? all : v; }
     // → the number of rows stored; the text of the rows that were not is left in ST.pasteLeft
     // cols: the columns the block goes into; without it all columns in the order of the sheet (the box, scripts). into: said in the message
     function _pasteBlock(text, row0, col0, fromBox, cols, into) {
-        cols = cols || _cols(ST.setup); var cells = _splitBlock(text), src = String(text || '').replace(/\r\n?/g, '\n').split('\n').filter(function (l) { return l.trim() !== ''; });
+        cols = cols || _cols(ST.setup); var cells = _splitBlock(text, !fromBox), src = String(text || '').replace(/\r\n?/g, '\n').split('\n').filter(function (l) { return l.trim() !== ''; });
         ST.pasteLeft = '';
         if (!cells.length) { _note('Nothing to paste: copy rows from a spreadsheet into the box first.'); return 0; }
         if (_isHeadLine(cells[0], cols, col0)) { _headOpen(cells, row0, fromBox); return 0; }
@@ -224274,7 +224419,7 @@ Array.prototype.forEach.call(waiting, register);
         { k: 'oil.m1_bbl', fam: 'vol', n: 'oilmeter oilmeterreading' }, { k: 'bsw_pct', fam: 'pct', n: 'bsw bsandw' }, { k: 'gas.rate_mscfd', fam: 'gas', n: 'gasrate gas qg' },
         { k: 'gas.hw_inH2O', fam: 'diff', n: 'hw differential differentialpressure gasdifferential dp' }, { k: 'gas.ps_psig', fam: 'gauge', n: 'static staticpressure gasstatic gasstaticpressure' },
         { k: 'gas.tf_F', fam: 'temp', n: 'gast gastemperature gastemp' }, { k: 'water.m1_bbl', fam: 'vol', n: 'watermeter watermeterreading' }, { k: 'water.rate_bwpd', fam: 'liq', n: 'waterrate water qw' },
-        { k: 'sand_pptb', free: 'lb/1000bbl pptb', n: 'sand' }, { k: 'h2s_ppm', free: 'ppm ppmv', n: 'h2s' }, { k: 'co2_pct', free: '% mol% mole%', n: 'co2' }, { k: 'cl_ppm', free: 'mg/l ppm', n: 'cl chloride chlorides' },
+        { k: 'sand_pptb', free: 'lb/1000bbl pptb g/m3 g/m³ mg/l', n: 'sand' }, { k: 'h2s_ppm', free: 'ppm ppmv', n: 'h2s' }, { k: 'co2_pct', free: '% mol% mole%', n: 'co2' }, { k: 'cl_ppm', free: 'mg/l ppm', n: 'cl chloride chlorides' },
         { k: 'clock', n: 'clock timeofday' }, { k: 'event.type', n: 'event' }, { k: 'period', n: 'period' }, { k: 'sample.id', n: 'sample sampleid' }, { k: 'sample.kind', n: 'kind samplekind' },
         { k: 'remark', n: 'remark remarks comment comments note notes' }
     ];
@@ -224302,7 +224447,7 @@ Array.prototype.forEach.call(waiting, register);
         return { h: null, unit: null };
     }
     function _headConv(h, unit) {
-        if (h.free) return h.free.split(' ').indexOf(_uNorm(unit)) !== -1 ? { f: function (v) { return v; } } : null;
+        if (h.free) return h.free.split(' ').indexOf(_uNorm(unit)) !== -1 ? { f: h.k === 'sand_pptb' && /^(g|mg)\//.test(_uNorm(unit)) ? function (v) { return v * 158.987294928 / 453.59237; } : function (v) { return v; } } : null;
         if (!h.fam) return null;
         var c = _unitConv(unit, h.fam); return c.err ? null : c;
     }
@@ -224395,7 +224540,7 @@ Array.prototype.forEach.call(waiting, register);
         if (M.refuse) { _note(M.refuse); return M; }
         if (!M.cols.length && !M.dates) { _note('None of the headings could be placed: nothing was stored.' + left); return M; }
         if (!M.rows.length) { _note('No row could be read below the headings: nothing was stored.' + left + _badText(M.bad)); return M; }
-        if ($('tl_dlg_paste') && !(ST.dlg && ST.dlg.n === 'paste')) _dlgOpen('paste');      // a file or a cell: the preview stands in the box
+        if ($('tl_dlg_paste') && !(ST.dlg && ST.dlg.n === 'paste')) _dlgOpen('paste', true);      // a file or a cell: the preview stands in the box
         if (file) { _dlgSrc(true); ST.fromFile = true; }
         ST.pv = { M: M, at: _freshFrom(row0), rows: ST.rows, n: ST.rows.length, box: !!fromBox };
         _pvPaint();
@@ -224453,10 +224598,12 @@ Array.prototype.forEach.call(waiting, register);
         var cd = ev.clipboardData || G.clipboardData, text = cd && typeof cd.getData === 'function' ? cd.getData('text') : '';
         if (!text || !/[\t\n;]/.test(text)) return;   // one value: the browser's own paste
         if (ev.preventDefault) ev.preventDefault();
+        // one cell of a spreadsheet: its text ends with a line break. It is typed into the cell, with everything a cell reads
+        var one = text.replace(/[\r\n]+$/, ''); if (!/[\t\n;]/.test(one)) { if (t.tagName !== 'SELECT') { t.value = one.trim().replace(/^"(.*)"$/, '$1'); if (_entry(t) && t.select && _doc().activeElement === t) t.select(); } return; }
         // into the columns one sees; a block wider than what is left of them fits only the whole sheet, hidden columns included
-        var cols = _vis(), all = _cols(ST.setup), k = t.getAttribute('data-k'), at = function (l) { return l.map(function (c) { return c.k; }).indexOf(k); }, c0 = at(cols), a0 = at(all), w = _splitBlock(text).reduce(function (m, l) { return Math.max(m, l.length); }, 0), r0 = +t.getAttribute('data-r');
-        if (w > cols.length - c0 && w <= all.length - a0) { cols = all; c0 = a0; } var names = cols.slice(c0, c0 + w).map(function (c) { return c.l; });
-        ST.edit = null; _pasteBlock(text, r0, c0, false, cols, names.length > 5 ? names.slice(0, 4).join(', ') + ' to ' + names[names.length - 1] : names.join(', ')); if (!ST.pv) _focusCell(r0, k);
+        var cols = _vis(), all = _cols(ST.setup), k = t.getAttribute('data-k'), at = function (l) { return l.map(function (c) { return c.k; }).indexOf(k); }, c0 = at(cols), a0 = at(all), w = _splitBlock(text, true).reduce(function (m, l) { return Math.max(m, l.length); }, 0), r0 = +t.getAttribute('data-r');
+        if (w > cols.length - c0 && w <= all.length - a0) { cols = all; c0 = a0; }
+        ST.edit = null; _pasteBlock(text, r0, c0, false, cols, _names(cols.slice(c0, c0 + w))); if (!ST.pv) _focusCell(r0, k);
     }
 
     function _exportCsv() {
@@ -224856,7 +225003,10 @@ Array.prototype.forEach.call(waiting, register);
                     '</td><td>' + (p.stable === null ? '—' : (p.stable ? '&#10003; yes' : '&#9888; no')) + '</td>' +
                     (anyU ? '<td>' + (p.u95 && _fin(p.u95.oil_pct) ? '±' + _fmt(p.u95.oil_pct, 2) : '—') + '</td><td>' + (p.u95 && _fin(p.u95.gas_pct) ? '±' + _fmt(p.u95.gas_pct, 2) : '—') + '</td>' : '') + '</tr>';
             });
+            var all = P.length > 1 && G.WTS_testlog.wholeTest ? G.WTS_testlog.wholeTest(c.rows, { setup: ST.setup, of: P }) : null;
+            if (all) h += '<tr class="tl-all"><td><b>Whole test</b></td><td></td><td>' + _fmt(all.t0, 2) + '</td><td>' + _fmt(all.t1, 2) + '</td><td></td><td></td><td></td><td></td><td>' + _cmp(all.cum.oil_stb, 'volume', 1) + '</td><td>' + (_fin(all.cum.gas_mscf) ? _cmp(all.cum.gas_mscf / 1000, 'gasVolume', 4) : '—') + '</td><td></td>' + (anyU ? '<td></td><td></td>' : '') + '</tr>';
             h += '</tbody></table></div>';
+            if (all) h += _lostRow(all);
             // a period with more than one choke size, said at the periods; the periods change only with the button
             var mix = Fd.filter(function (f) { return f.code === 'CHOKE_MIX'; });
             mix.forEach(function (f) { h += '<div class="verdict-warn" style="color:var(--yellow)">⚠ ' + _esc(f.text) + '</div>'; });
@@ -224905,13 +225055,15 @@ Array.prototype.forEach.call(waiting, register);
         h += '<div class="tl-two" data-wts-pane="checks"><div class="rbox tl-cu"><div class="rbox-title" data-short="Clean-up (your criteria, not a standard)">④ Clean-up advisory (your criteria — not a standard)</div>';
         if (!cu.items.length) h += '<div class="tl-l">No criteria are set, so clean-up is not judged. They stand in Set-up.</div>';
         else {
-            cu.items.forEach(function (it) { h += '<div class="rrow"><span class="rl">' + _esc(it.label) + '</span><span class="rv">' + (it.pass === null ? '— not enough rows' : (it.pass ? '✓ ' : '⚠ ') + (_fin(it.value) ? _fmt(it.value, 2) : _esc(it.value)) + ' (criterion ' + (_fin(it.limit) ? _fmt(it.limit, 2) : _esc(it.limit)) + ')') + '</span></div>'; });
+            cu.items.forEach(function (it) {
+                if (it.key === 'sand' && _metric()) it = { label: it.label.replace('lb/1000 bbl', _ulab('sandLiquid')), pass: it.pass, value: _toDisp(it.value, 'sandLiquid'), limit: _toDisp(it.limit, 'sandLiquid') };
+                h += '<div class="rrow"><span class="rl">' + _esc(it.label) + '</span><span class="rv">' + (it.pass === null ? '— not enough rows' : (it.pass ? '✓ ' : '⚠ ') + (_fin(it.value) ? _fmt(it.value, 2) : _esc(it.value)) + ' (criterion ' + (_fin(it.limit) ? _fmt(it.limit, 2) : _esc(it.limit)) + ')') + '</span></div>'; });
             h += cu.advisory === 'complete' ? '<div style="color:var(--green)">✓ Clean-up complete against your criteria (advice, not a standard).</div>' : '<div style="color:var(--yellow)">⚠ Clean-up not yet complete against your criteria (advice, not a standard).</div>';
         }
         h += '</div>';
         // ⑤ checks
         h += '<div class="rbox"><div class="rbox-title" data-short="Data checks">⑤ Data checks</div>';
-        if (!Fd.length) h += '<div style="color:var(--green)">✓ No data-check findings.</div>';
+        if (!Fd.length) h += (c.warnings || []).some(_newWarn) || (c.errors || []).length ? '' : '<div style="color:var(--green)">✓ No data-check findings.</div>';
         else {
             h += '<div class="tl-fwrap" style="max-width:100%;overflow-x:auto"><table class="dtable" id="tl_ftable" data-no-stack><thead><tr><th>Check</th><th>Rows</th><th>Finding</th></tr></thead><tbody>';
             Fd.forEach(function (f) { h += '<tr><td>' + (f.severity === 'warn' ? '⚠ ' : 'ⓘ ') + '<span data-word="' + _esc(WORD[f.code] || f.code) + '">' + _esc(f.code) + '</span></td><td class="tl-rowsof">' + f.rows.slice(0, 12).map(function (x) { return '<span class="tl-go" role="link" tabindex="0" data-go="' + (x + 1) + '" title="Go to this row">' + (x + 1) + '</span>'; }).join(', ') + (f.rows.length > 12 ? '<span class="tl-more"> …</span>' : '') + '</td><td>' + _finding(f) + '</td></tr>'; });
@@ -224919,8 +225071,57 @@ Array.prototype.forEach.call(waiting, register);
         }
         (c.warnings || []).filter(_newWarn).slice(0, 5).forEach(function (w) { h += '<div style="color:var(--yellow);margin-top:4px">⚠ ' + _esc(w.msg) + '</div>'; });
         (c.errors || []).forEach(function (e) { h += '<div class="val-error">' + _esc(e) + '</div>'; });
-        return h + '</div></div>' + _method();
+        return h + '</div></div>' + _readingsBox() + _method();
     }
+    // 6.6: what flowed between two periods stands in none of them; said under the periods with its volumes (engine: wholeTest)
+    function _lostText(a) {
+        var g = a.gaps, L = a.lost, h = Math.max(a.h, g.reduce(function (m, x) { return m + x.h; }, 0)), v = []; if (!(h > 0.005)) return null;
+        if (_fin(L.oil_stb)) v.push(_uf(L.oil_stb, 'volume', 1, 'STB') + ' oil'); if (_fin(L.water_bbl)) v.push(_uf(L.water_bbl, 'volume', 1, 'bbl') + ' water'); if (_fin(L.gas_mscf)) v.push(_uf(L.gas_mscf / 1000, 'gasVolume', 4, 'MMscf', 3) + ' gas');
+        return ['In no period: ' + _fmt(h, 2) + ' h ' + (g.length === 1 ? 'between ' + g[0].from + ' and ' + g[0].to : 'between the periods'), v.length ? v.join(' · ') : 'no rate on the row that opens the next period'];
+    }
+    function _lostRow(a) { var x = _lostText(a); return x ? '<div class="rrow tl-lost"><span class="rl">' + _esc(x[0]) + '</span><span class="rv">' + _esc(x[1]) + '</span></div>' : ''; }
+    // 6.6: the readings for the report: the columns that stand on the sheet and hold a value, the worked-out rates, the last REPN rows. Out of sight on the page
+    var REPN = 60;
+    // → { head, rows, note } | { note } | null (no reading)
+    function _readingsOf() {
+        var R = [], num = _numbers(), comp = _compOf(), n;
+        (ST.rows || []).forEach(function (r, i) { if (num[i] !== null) R.push({ r: r, n: num[i], c: comp[i] }); }); n = R.length; if (!n) return null;
+        if (_view().rep === false) return { note: 'The ' + _many(n) + ' of the sheet ' + (n === 1 ? 'is' : 'are') + ' not in this report: Readings in the report is switched off (More).' };
+        R = R.slice(-REPN); var cols = _vis().filter(function (c) { return R.some(function (x) { var v = _get(x.r, c.k); return v !== undefined && v !== null && v !== ''; }); }), cs = COMP.filter(function (x) { return R.some(function (y) { return _comp(x[0], y.c) !== '—'; }); });
+        var th = function (l, u) { return l + (u ? ' (' + u + ')' : ''); };
+        return { head: ['Row'].concat(cols.map(function (c) { return th(c.l, _colUnit(c)); }), cs.map(function (x) { return th(x[1], _ulab(x[2], x[3])); })), rows: R.map(function (x) {
+            return [String(x.n)].concat(cols.map(function (c) { var v = _get(x.r, c.k); return c.type ? String(v == null ? '' : v) : _cellShow(v, c); }), cs.map(function (y) { return _comp(y[0], x.c); }));
+        }), note: n > REPN ? 'The last ' + REPN + ' of ' + n + ' readings. All of them: More, Readings as .csv.' : '' };
+    }
+    function _readingsBox() {
+        var m = _readingsOf(), row = function (l, t) { return '<tr>' + l.map(function (x) { return '<' + t + '>' + _esc(x) + '</' + t + '>'; }).join('') + '</tr>'; }; if (!m) return '';
+        return '<div class="rbox wts-pane-off" inert aria-hidden="true"><div class="rbox-title">Readings</div>' + (m.head ? '<table class="dtable"><thead>' + row(m.head, 'th') + '</thead><tbody>' + m.rows.map(function (r) { return row(r, 'td'); }).join('') + '</tbody></table>' : '') + (m.note ? '<div><b>Notes</b> ' + _esc(m.note) + '</div>' : '') + '</div>';
+    }
+    // the job reports (host) ask for the same table and for the whole test also while the page is closed: the stored sheet stands in for a moment
+    function _asPage(f) {
+        if (_mounted()) return f(); var K = ['rows', 'setup', 'view', 'seen', 'last', 'fresh', 'typed'], was = K.map(function (k) { return ST[k]; }), T = G.WTS_testlog, s = G.WTS_testlog_store.load();
+        try { ST.rows = s.rows; ST.setup = s.setup; ST.view = _viewLoad(); ST.seen = {}; ST.fresh = []; ST.typed = []; ST.last = T.compute(s.rows, s.setup); return f(); } catch (e) { return null; } finally { K.forEach(function (k, i) { ST[k] = was[i]; }); }
+    }
+    G.WTS_testlog_store.readings = function () { return _asPage(_readingsOf); };
+    // 6.6: the last complete readings as other pages take them (Field units): the gas row with differential, static pressure and temperature; the last two readings of
+    // the oil meter with the minutes between them; the set-up they are worked out with. A sheet that holds rates has no such readings
+    G.WTS_testlog_store.last = function () {
+        return _asPage(function () {
+            var R = _real(), S = ST.setup, o = { patm: _patmSheet() }, i, k, r, g, a, b;
+            if (S.gas.mode === 'orifice') {
+                for (i = R.length - 1; i >= 0 && !o.gas; i--) { g = R[i].gas; if (g && _fin(g.hw_inH2O) && _fin(g.ps_psig) && _fin(g.tf_F)) o.gas = { t: R[i].t, hw: g.hw_inH2O, ps: g.ps_psig, tf: g.tf_F }; }
+                o.set = { D: S.gas.D_in, d: S.gas.d_in, sg: S.gas.sg, co2: S.gas.co2_pct || 0, h2s: S.gas.h2s_pct || 0, n2: S.gas.n2_pct || 0, mu: S.gas.mu_cp > 0 ? S.gas.mu_cp : 0.012, k: S.gas.k > 1 ? S.gas.k : 1.3, pc: S.gas.pc === 'sutton' ? 'sutton' : 'standing' }; k = G.WTS_testlog.aga3Input({}, S); o.set.TbF = k.TbF; o.set.Pb = k.Pb;
+            }
+            if (S.oil.mode === 'meter') for (i = R.length - 1; i > 0 && !o.oil; i--) {
+                r = R[i]; b = r.oil && _fin(r.oil.m1_bbl) && _fin(r.t); if (!b) continue; for (k = i - 1; k >= 0 && !a; k--) if (R[k].oil && _fin(R[k].oil.m1_bbl) && _fin(R[k].t)) a = R[k];
+                if (a && r.t > a.t && r.oil.m1_bbl >= a.oil.m1_bbl) o.oil = { t: r.t, m0: a.oil.m1_bbl, m1: r.oil.m1_bbl, min: Math.round((r.t - a.t) * 6e5) / 1e4, bsw: _fin(r.bsw_pct) ? r.bsw_pct : null, mf: S.oil.mf, shrink: S.oil.shrink, api: S.oil.api_obs, th: S.oil.t_hyd_F, tline: S.oil.t_line_F }; else break;
+            }
+            // the shut-in wellhead pressure: the highest of the last shut-in period
+            var c = ST.last && G.WTS_testlog.periods(ST.last.rows, { setup: S }).filter(function (p) { return p.kind === 'shutin'; }).pop(), w = c ? c.rows.map(function (j) { return ST.last.rows[j].whp_psig; }).filter(_fin) : []; if (w.length) o.pws = Math.max.apply(null, w);
+            return o;
+        });
+    };
+    G.WTS_testlog_store.whole = function () { return _asPage(function () { var T = G.WTS_testlog, a = T.wholeTest(ST.last ? ST.last.rows : [], { setup: ST.setup }); return a.periods > 1 ? { t0: a.t0, t1: a.t1, cum: a.cum, lost: _lostText(a) } : null; }); };
     // on the screen a finding names the reading and not its key; the report keeps the words of the engine
     function _finding(f) {
         var x = String(f.text), n = f.code === 'RANGE' && f.field ? NAME[f.field] || { oil_stbd: 'Oil rate', gas_mscfd: 'Gas rate', water_bwpd: 'Water rate', dsc_F: 'Temperature downstream of the choke' }[f.field] : null, y = n ? x.split('Value of ' + f.field).join(n) : f.code === 'FROZEN' && f.field === 'sep_psig' ? x.replace(/check the gauge\.$/, 'check the gauge. A steady controller does this too.') : x;
@@ -224952,7 +225153,7 @@ Array.prototype.forEach.call(waiting, register);
             G.WTS_testlog_ext.forEach(function (x) { if (!x || typeof x.status !== 'function') return; try { var t = x.status(); if (t && t.text) r.text = (r.text + ' · ' + String(t.text)).slice(0, 80); } catch (e) { /* ignore */ } });
             return r;
         },
-        hooks: { silent: true, after: function () { if ($('tl_root')) { ST.rows = _rowsLoad(); ST.view = _viewLoad(); G.calcTestLog(); _renderGrid(); _histBoxes(); _gates(); if (ST.panes && !ST.shown) ST.panes.open(ST.rows.length ? 'readings' : 'setup'); } } },
+        hooks: { silent: true, after: function () { if ($('tl_root')) { ST.rows = _rowsLoad(); ST.view = _viewLoad(); G.calcTestLog(); _renderGrid(); _histBoxes(); _gates(); _folds(); if (ST.panes && !ST.shown) ST.panes.open(ST.rows.length ? 'readings' : 'setup'); } } },
         find: _find,
         render: render
     };

@@ -145,7 +145,7 @@ module.exports = [
       F.go(app, 'chokeflow'); const b = app.$('cf_ores'); assert.strictEqual(txt(b.querySelector('.rbox-title')), 'Liquid Rate Results (oil and water)');
       assert.near(num(row(app, 'cf_ores', 'Gilbert')), gilbert(1500, 32, 500), 0.06); assert.strictEqual(row(app, 'cf_ores', 'Gilbert'), '3,521.3 BPD'); assert.strictEqual(row(app, 'cf_ores', 'Ros'), '3,947.8 BPD');
       assert.match(txt(b), /Critical flow only: the pressure behind the choke at most 0\.6 of the pressure before it, both absolute\. The page does not check it\./); assert.match(report(app), /Critical flow only: the pressure behind the choke/);
-      app.$('cf_op').focus(); app.flush(300); enter(app, 'cf_op', 1600); const all = txt(app.$('pgBody')) + txt(app.$('pgSub')); assert.ok(!/oil rate/i.test(all), (/.{40}oil rate.{40}/i.exec(all) || [''])[0]); assert.match(all, /Liquid rate, Gilbert/); assert.match(txt(app.$('cf_gor').closest('.fg-item').querySelector('label')), /GOR × \(1 − water cut\)/);
+      app.$('cf_op').focus(); app.flush(300); enter(app, 'cf_op', 1600); const all = txt(app.$('pgBody')) + txt(app.$('pgSub')); assert.ok(!/oil rate/i.test(all), (/.{40}oil rate.{40}/i.exec(all) || [''])[0]); assert.match(all, /Liquid [\d,.]+ BPD/); assert.match(txt(app.$('cf_gor').closest('.fg-item').querySelector('label')), /GOR × \(1 − water cut\)/);
       metric(app, true); assert.match(txt(app.$('cf_gor').closest('.fg-item').querySelector('label')), /^GOR \(Sm³\/Sm³\), with water: GOR × \(1 − water cut\)$/);
     },
   },

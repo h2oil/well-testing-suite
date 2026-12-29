@@ -376,7 +376,7 @@
                 oilgas: { label: 'Oil & Gas Rate', hint: 'run, gas, rate', why: 'Nothing entered there yet',
                     get: function () { var f = G.WTS_pageKit.saved('oilgas'), s = _last('oilgas'); return f.og_run == null ? null : Object.assign({}, f, { q: s ? s.gas_mscfd : null }); },
                     map: { op_q: 'q', op_D: 'og_run', op_P: 'og_sp', op_T: 'og_gt', op_SG: 'og_gg' } },
-                sheet: { op_q: 'gasM', op_P: 'psep', op_T: 'tsep' }, sim: { op_q: 'gasM', op_P: 'psep', op_SG: 'sg' }
+                sheet: { op_q: 'gasM', op_D: 'run', op_P: function (g) { return g.ps == null ? g.psep : g.ps; }, op_T: function (g) { return g.tf == null ? g.tsep : g.tf; }, op_SG: 'sg', op_CO2: 'co2', op_H2S: 'h2s', op_N2: 'n2' }, sim: { op_q: 'gasM', op_P: 'psep', op_SG: 'sg' }
             },
             send: [
                 { to: 'aga3', label: 'AGA-3 Gas Metering', hint: 'this plate', why: _noPlate, map: { a_oD: function () { return (_plate() || {}).d; } } },

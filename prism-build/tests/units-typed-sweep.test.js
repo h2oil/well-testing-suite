@@ -43,7 +43,7 @@ row({ V: 1, kV: 1000 }); row({ A: 1, mA: 0.001 }); row({ Hz: 1 }); row({ dBA: 1 
 row({ 'SCF/STB': SCF / BBL, 'Sm³/Sm³': 1 }); row({ 'bbl/MMscf': BBL / SCF, 'm³/10⁶ Sm³': 1 }); row({ 'gal/MMscf': GAL * 1000 / SCF, 'L/10⁶ Sm³': 1 });
 row({ 'STB/d/psi': BBL / PSI * 1000, 'm³/d/kPa': 1, 'm³/d/bar': 0.01 }); row({ 'Mscf/d/psi': 1000 * SCF / PSI * 1000, 'Sm³/d/kPa': 1 });
 row({ hr: 3600, h: 3600, min: 60, s: 1, d: 86400 });
-row({ 'mpy': 0.0254, 'mm/y': 1 }); row({ 'lb/MMscf': LB / SCF, 'kg/10⁶ Sm³': 1 }); row({ 'lbf/100 ft²': LBF / (100 * FT ** 2), Pa: 1 }); row({ 'lbf·sⁿ/100 ft²': LBF / (100 * FT ** 2), 'Pa·sⁿ': 1 });
+row({ 'mpy': 0.0254, 'mm/y': 1 }); row({ 'lb/MMscf': LB / SCF, 'kg/10⁶ Sm³': 1 }); row({ 'lb/1000 bbl': LB / BBL, 'g/m³': 1 }); row({ 'lbf/100 ft²': LBF / (100 * FT ** 2), Pa: 1 }); row({ 'lbf·sⁿ/100 ft²': LBF / (100 * FT ** 2), 'Pa·sⁿ': 1 });
 row({ 'psi/ft': PSI / FT / 1000, 'kPa/m': 1, 'bar/m': 100 }); row({ 'bbl/psi': BBL / PSI * 1000, 'm³/kPa': 1 }); row({ 'psi²/cp': (PSI / 1000) ** 2, 'kPa²/(mPa·s)': 1 }); row({ 'psi/d': PSI / 1000, 'kPa/d': 1 });
 row({ 'per bbl': 1 / BBL, 'per m³': 1 }); row({ 'gal/d': GAL * 1000, 'L/d': 1, 'gal/h': 24 * GAL * 1000, 'L/h': 24, 'mL/min': 1.44 }); row({ 'lb/bbl': LB / BBL, 'kg/m³': 1, 'g/L': 1 }); row({ 'lb/ft·s²': LB / FT, 'kg/m·s²': 1 });
 row({ 'Btu/hr·ft²·°F': 5.678263, 'W/m²·K': 1 }); row({ 'Btu/hr·ft·°F': 1.730735, 'W/m·K': 1 }); row({ 'Btu/lb·°F': 4.1868, 'kJ/kg·K': 1 }); row({ '°F/psi': (5 / 9) / (PSI / 1e5), '°C/bar': 1 }); row({ 'Btu/hr/°F': 0.5275279, 'W/K': 1 });

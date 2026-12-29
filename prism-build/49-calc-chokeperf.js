@@ -573,7 +573,7 @@
     var TO = {
         choke: { c_P1: 'p1', c_P3: 'p2', c_T: 't', c_s1: 'bean', c_cd1: 'cd', c_SG: 'sg', c_GOR: 'gor', c_WC: 'wc', c_API: 'api', c_patm: 'patm' },
         chokeflow: { cf_cs: 'bean', cf_whp: 'p1', cf_p2: 'p2', cf_wht: 't', cf_sg: 'sg', cf_cd: 'cd', cf_op: 'p1', cf_ocs: 'bean', cf_gor: 'glr', cf_patm: 'patm' },
-        chokeperf: { ck_size: function (g) { return g.bean == null ? null : _str('ck_sunit') === 'in' ? g.bean / 64 : g.bean; }, ck_p1: 'p1', ck_p2: 'p2', ck_t: 't', ck_sg: 'sg', ck_cd: 'cd', ck_glr: 'glr', ck_wc: 'wc', ck_patm: 'patm' }
+        chokeperf: { ck_size: function (g) { return g.bean == null ? null : _str('ck_sunit') === 'in' ? g.bean / 64 : g.bean; }, ck_p1: 'p1', ck_p2: 'p2', ck_t: 't', ck_sg: 'sg', ck_cd: 'cd', ck_glr: 'glr', ck_wc: 'wc', ck_patm: 'patm', ck_pws: 'pws', ck_qmg: 'qmg', ck_qml: 'qml' }      // pws: shut-in WHP; qmg, qml: a measured rate; from the Test Data Sheet alone
     };
     // a GOR and a water cut that count for nothing on their page (gas only) are no values of the well
     function _val(s) { return s == null || s === '' || !isFinite(+s) ? null : +s; }
@@ -595,13 +595,13 @@
     function chokeTake(route) {
         _css(); var to = TO[route], out = {}, P = G.WTS_pageKit, link = function (names) { var m = {}; Object.keys(to).forEach(function (id) { var n = to[id]; if (typeof n === 'function') { if (names.bean) m[id] = function (g) { return n({ bean: g[names.bean] == null ? null : g[names.bean] }); }; return; } var x = names[n]; if (x) m[id] = x; }); return m; };
         var ratio = { gor: function (g) { return _wet(g, 'gor'); }, glr: function (g) { return _wet(g, 'glr'); }, wc: function (g) { return _wet(g, 'wc'); } };
-        out.sim = link(Object.assign({ p1: 'whp', p2: 'p2', t: 'wht', sg: 'sg', bean: 'bean', api: 'api' }, ratio)); out.sheet = link(Object.assign({ p1: 'whp', p2: 'p2', t: 'wht' }, ratio));
-        Object.keys(FROM).forEach(function (k) { if (k === route) return; var f = FROM[k], m = {}; Object.keys(to).forEach(function (id) { if (to[id] !== 'api' && !(k === 'choke' && (to[id] === 'bean' || id === 'ck_size'))) m[id] = to[id]; }); out[k] = { label: f.label, hint: f.hint, why: f.why, get: function () { return f.get(P && P.saved ? P.saved(k) : {}); }, map: m }; });
+        out.sim = link(Object.assign({ p1: 'whp', p2: 'p2', t: 'wht', sg: 'sg', bean: 'bean', api: 'api' }, ratio)); out.sheet = link(Object.assign({ p1: 'whp', p2: 'p2', t: 'wht', sg: 'sg', bean: 'bean', pws: function (g) { return g.pws > g.whp ? g.pws : null; }, qmg: function (g) { return _str('ck_fluid') === 'liquid' ? null : g.gasM; }, qml: function (g) { return _str('ck_fluid') === 'liquid' ? g.liq : null; } }, ratio));
+        Object.keys(FROM).forEach(function (k) { if (k === route) return; var f = FROM[k], m = {}; Object.keys(to).forEach(function (id) { if (to[id] !== 'api' && !/^(qm|pws)/.test(to[id]) && !(k === 'choke' && (to[id] === 'bean' || id === 'ck_size'))) m[id] = to[id]; }); out[k] = { label: f.label, hint: f.hint, why: f.why, get: function () { return f.get(P && P.saved ? P.saved(k) : {}); }, map: m }; });
         return out;
     }
     G.WTS_chokeTake = chokeTake; G.WTS_chokeCss = _css;
 
-    var COLORS = ['#8b949e', '#f0883e', '#58a6ff', '#3fb950', '#d2a8ff'];
+    var COLORS = ['#f0883e', '#58a6ff', '#3fb950', '#d2a8ff', '#39c5cf'];      // the bean now, then one of its own for each bean of the table
     var _plain = null;                      // draws the plot of the last result on a canvas
     function _drawChart(r) {
         var cv = _byId('ck_chart');
@@ -610,13 +610,13 @@
         var pTop = Math.max(r.pws != null ? r.pws : 0, r.p1 * 1.25);
         var p0 = r.fluid === 'gas' ? r.pMin : 0;
         var ds = [], N = 40;
-        r.chartBeans.forEach(function (s, j) {
+        [r.s64].concat(r.beanUp.map(function (b) { return b.s64; })).forEach(function (s, j) {      // 6.6: the beans of the table
             var pts = [];
             for (var i = 0; i <= N; i++) {
                 var p = p0 + (pTop - p0) * i / N, q = r.qcAt(s, p);
                 if (_fin(q)) pts.push({ x: _dv(p, 'pressureG'), y: _dv(q, qCat) });
             }
-            ds.push({ label: s + '/64"' + (s === r.s64 ? ' (now)' : ''), color: s === r.s64 ? COLORS[1] : COLORS[(j + 2) % COLORS.length], data: pts, points: false, width: s === r.s64 ? 2.5 : 1.5, dash: s < r.s64 ? [4, 4] : undefined });
+            ds.push({ label: s + '/64"' + (s === r.s64 ? ' (now)' : ''), color: j < COLORS.length ? COLORS[j] : '#8b949e', data: pts, points: false, width: j ? 1.5 : 2.5 });
         });
         if (r.pws != null && r.qwAt) {
             var w = [];
@@ -669,7 +669,8 @@
         _pws = { r: q, p1: inp.p1, pws: inp.pws }; var d = document.createElement('div'); d.innerHTML = _resultsHtml(q);
         [].slice.call(d.children).forEach(function (b) { var t = b.querySelector('.rbox-title'); if (!t || /^Bean-up/.test(t.textContent)) return; b.classList.add('rp-skip'); b.setAttribute('data-rp-nosnap', ''); res.appendChild(b); });
     }
-    var _pws = null;
+    var _pws = null, _res = null;      // _res: the last result, for the answers and the line beside the bean table
+    function _off(r) { return r && r.ok ? r.warnings.filter(function (w) { return /^Measured rate is/.test(w); })[0] || '' : ''; }
     function _calcImpl() {
         var root = _byId('ck_root'), res = _byId('ck_res');
         if (!root) return null;
@@ -677,7 +678,7 @@
         for (var i = 0; i < ins.length; i++) if (ins[i].classList) ins[i].classList.remove('input-err');
         var inp = _readInputs();
         _showFields(inp.fluid);
-        var r = compute(inp); _pws = null;
+        var r = compute(inp); _pws = null; _res = r;
         G.WTS_state = G.WTS_state || {};
         if (!r.ok) {
             G.WTS_state.chokeperf = { ok: false, errors: r.errors.slice(), q: null, ts: Date.now() };
@@ -807,7 +808,8 @@
             answers: function (F) {
                 var s = G.WTS_state && G.WTS_state.chokeperf, r = _pws ? _pws.r : s && s.ok ? s : null, g = gas(), v = function (t) { return r ? F.val(t).replace(/ \(.*$/, '') : '—'; };
                 var cap = !g && r && r.limited, most = cap ? { st: 'warn', title: 'Upper limit: the bean as liquid alone. See the line under the results' } : {};
-                return [Object.assign({ label: g ? 'Gas rate' : 'Liquid rate', value: v(g ? 'Gas rate' : 'Liquid rate'), open: 'rate' }, most)].concat(g ? [] : [Object.assign({ label: 'Oil rate', value: v('Oil rate'), open: 'rate' }, most)],
+                var q = _pws ? _pws.r : _res && _res.ok ? _res : null, m = q && _fin(q.qm), bad = m && _off(q);      // a measured rate: both stand here by name, the bean table starts from the measured one
+                return [Object.assign({ label: (g ? 'Gas rate' : 'Liquid rate') + (m ? ', calculated' : ''), value: v(g ? 'Gas rate' : 'Liquid rate'), open: 'rate' }, most)].concat(m ? [{ label: 'Measured', value: _qTxt(q, q.qm, 0), st: bad ? 'warn' : null, open: 'beanup', title: bad || 'The measured rate: the next beans start from it', at: '#ck_btbl' }] : [], g ? [] : [Object.assign({ label: 'Oil rate', value: v('Oil rate'), open: 'rate' }, most)],
                     [{ label: 'Flow regime', value: !r ? '—' : r.critical == null ? 'taken as critical' : r.critical ? 'Critical' : 'Sub-critical', st: !r || r.critical ? null : 'warn', open: 'rate', title: r && r.critical == null ? 'No downstream pressure given: not judged' : '', at: '.pgk-say' }, { label: 'Critical up to', value: v('Highest downstream pressure'), open: 'rate', title: 'Highest downstream pressure for critical flow' }]);
             },
             left: [{ head: 'Bean and pressures', ids: ['ck_fluid', 'ck_size', 'ck_sunit', 'ck_p1', 'ck_p2', 'ck_t'] }, { head: 'Fluid', ids: ['ck_sg', 'ck_glr', 'ck_wc', 'ck_corr'] },
@@ -817,6 +819,10 @@
             rules: function (t) { return t.id === 'ck_size' ? (_str('ck_sunit') === 'in' ? ['Bean size in inches', 2 / 64, 3] : ['Bean size in 64ths', 2, 192]) : t.id === 'ck_p2' ? ['Downstream pressure', -_patmIn(), Infinity, '', { above: true, blank: !gas() }] : R[t.id]; },
             tabs: [{ id: 'rate', label: 'Rate', title: 'Rate through the bean, critical or not' }, { id: 'beanup', label: 'Next beans', title: 'Rate and wellhead pressure on the next beans, with the plot' }],
             right: { rate: [{ box: 'Gas Flow', wide: true }, { box: 'Multiphase', wide: true }], beanup: [{ box: 'Bean-up Planning', wide: true }] },
+            // the line that says how far the measured rate is off stands beside the bean table too: there one decides
+            checks: function () { var w = _off(_pws ? _pws.r : _res); return w ? [{ st: 'warn', tab: 'beanup', text: w }] : []; },
+            // the phone: the table stands under the fields, so a press on Next beans brings it into sight
+            onTab: function (t, F) { var b = t === 'beanup' && F.root.closest('.main[data-w=s]') ? _byId('ck_btbl') : null; if (b && b.scrollIntoView) (F.say.beanup && F.say.beanup.firstChild ? F.say.beanup : b.closest('.rbox')).scrollIntoView({ block: 'start' }); else if (t === 'beanup' && _pws && F.root.closest('.main[data-w=s]')) _byId('ck_pws').closest('.card').scrollIntoView({ block: 'start' }); },
             bar: { take: chokeTake('chokeperf') },
             after: function (F) {
                 _folds(F); _nextSay(F);

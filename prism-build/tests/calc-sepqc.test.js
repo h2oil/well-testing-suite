@@ -212,7 +212,7 @@ module.exports = [
       set(app, { sq_shrm: 'user', sq_shr: '0.9', sq_bps2: '470' }); calc(app);
       assert.rel(S(app).S, 0.9, 1e-12);
       assert.strictEqual(S(app).fails, 2);
-      assert.includes(txt(app, 'sq_res'), '✗ 2 check(s) failed');
+      assert.includes(txt(app, 'sq_res'), '✗ 2 checks failed');
       // Bottle IDs are escaped
       set(app, { sq_bid1: '<b>x</b>' }); calc(app);
       assert.ok(!app.find('#sq_res table b'), 'bottle id not rendered as HTML');

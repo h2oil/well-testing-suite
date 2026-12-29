@@ -79,7 +79,7 @@ module.exports = [
       const fin = T.get('final').sections.map((s) => s.type), dly = T.get('daily').sections.map((s) => s.type);
       const newIn = (list) => list.filter((t) => want.indexOf(t) !== -1);
       assert.deepStrictEqual(JSON.parse(JSON.stringify(newIn(fin))), ['periods', 'uncert', 'objectives', 'samples', 'quality', 'signoff'], 'final gains six, in the fixture order');
-      assert.deepStrictEqual(JSON.parse(JSON.stringify(newIn(dly))), ['periods'], 'daily gains periods');
+      assert.deepStrictEqual(JSON.parse(JSON.stringify(newIn(dly))), ['readings', 'periods'].reverse(), 'daily gains periods and, since 6.6, the readings (s2)');
       const id = T.save(app.toWin({ id: 'u_v5', name: 'v5', title: 'v5', sections: want.map((t) => ({ type: t })) }));
       assert.strictEqual(id, 'u_v5');
       assert.deepStrictEqual(JSON.parse(JSON.stringify(T.get('u_v5').sections.map((s) => s.type))), want, 'user template keeps every new type');

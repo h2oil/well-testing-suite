@@ -7,7 +7,7 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-choke', routes: ['choke', 'chokeflow', 'chokeperf', 'chokecnv'], build: function () {
 return { guides: {
 
-choke: { route: 'choke', reviewed: 'v6.6', reviewedSrc: 'e4d03540', units: 'dual', keywords: ['two chokes', 'heater choke', 'intermediate pressure', 'equivalent bean', 'chokes in series'],
+choke: { route: 'choke', reviewed: 'v6.6', reviewedSrc: '4d625084', units: 'dual', keywords: ['two chokes', 'heater choke', 'intermediate pressure', 'equivalent bean', 'chokes in series'],
 purpose: 'Two chokes in line: the pressure between them, which one controls the well, and the rate they pass.', boldExempt: ['Enter', 'Undo'],
 topics: [{ id: 'choke', title: 'Dual choke', alias: ['page'],
 quick: ['Choose the **Fluid Type** first: **Gas Only** or **Multiphase** for an oil well.', 'Type **Upstream Pressure**, **Downstream Pressure** and **Flowing Temp**.', 'Type **Choke 1 Size**, the first in the flow, and **Choke 2 Size** in 64ths of an inch.',
@@ -48,7 +48,7 @@ refs: [{ std: 'API 14B', note: 'gas choke equation' }, { std: 'Gilbert (1954)', 
 shots: [{ id: 'view', view: 'both', alt: 'Dual Choke: rate, controlling choke and P2 on top, fields at the left, results at the right', caption: 'The page as it opens', callouts: [{ sel: '#c_ft', n: 1 }, { sel: '#c_s1', n: 2 }] },
 { id: 'res', view: 'desktop', target: '#c_res .rbox', alt: 'Choke Results with P2 and the controlling choke', caption: 'Results for the values the page opens with', callouts: [{ sel: '#c_res .rbox .rrow', n: 3 }] }] },
 
-chokeflow: { route: 'chokeflow', reviewed: 'v6.6', reviewedSrc: '09c3e39d', units: 'dual', keywords: ['gas rate', 'Ros', 'choke coefficient', 'positive choke'],
+chokeflow: { route: 'chokeflow', reviewed: 'v6.6', reviewedSrc: 'aad662e7', units: 'dual', keywords: ['gas rate', 'Ros', 'choke coefficient', 'positive choke'],
 purpose: 'What one fixed choke passes: dry gas from the pressures on both sides, the liquid of an oil well by two published [[glossary#bean|bean]] formulas.', boldExempt: ['Undo'],
 topics: [{ id: 'chokeflow', title: 'Rate through a choke', alias: ['page'],
 quick: ['Gas: type **Choke Size**, **Wellhead Pressure** and **Downstream Pressure** in the upper group.', 'Type **Wellhead Temp** and **Gas Gravity** of the flowing gas.', 'Read **Gas Rate** and **Flow Regime** beside the fields. They follow every entry.',
@@ -79,7 +79,7 @@ problems: ['The meter shows less than this page~A worn meter plate, a partly plu
 refs: [{ std: 'Gilbert (1954), Ros (1960)', note: 'bean formulas' }, { std: 'API 14B', note: 'gas choke equation' }], related: ['chokeperf', 'choke', 'chokecnv'],
 shots: [{ id: 'view', view: 'both', alt: 'Choke Flow Rates: gas and oil fields at the left, both results and the coefficient table at the right', caption: 'The page as it opens', callouts: [{ sel: '#cf_cs', n: 1 }, { sel: '#cf_ocs', n: 2 }] }] },
 
-chokeperf: { route: 'chokeperf', reviewed: 'v6.6', reviewedSrc: '873f9a73', units: 'dual', keywords: ['critical ratio', 'Baxendell', 'Achong', 'bean-up', 'next bean', 'opening up'],
+chokeperf: { route: 'chokeperf', reviewed: 'v6.6', reviewedSrc: '34142b9e', units: 'dual', keywords: ['critical ratio', 'Baxendell', 'Achong', 'bean-up', 'next bean', 'opening up'],
 purpose: 'Rate through one [[glossary#bean|bean]] at your [[glossary#fwhp|WHP]], critical or not, and what the next larger beans would do.', boldExempt: ['Undo'],
 notDocumented: [{ id: 'ck_calc', why: 'the page calculates after every entry; the button has no place on the screen' }],
 topics: [{ id: 'rate', title: 'Rate through the bean', alias: ['page', 'chokeperf'],
@@ -118,7 +118,7 @@ problems: ['Changing the separator pressure moves the well~The flow is not criti
 quick: ['Fill in the bean of now and its pressures at the left.', 'Type **Shut-in WHP**, the wellhead pressure ([[glossary#sithp|SITHP]]) of the last shut-in.', 'Have you measured the rate? Type it in **Measured gas rate** or **Measured liquid rate**.', 'Read the table: rate, wellhead pressure and change for the next four beans.',
 'Step up one bean, let the well settle, and type the new readings.'],
 inputs: ['Shut-in WHP~ck_pws~p~2500~After a long shut-in, above the flowing pressure. Empty holds the pressure of now, and every larger bean reads too high.',
-'Measured gas rate~ck_qmg~q~~Of the separator, at the present bean. It tunes the bean equation for the rows below. Empty uses the calculated rate.',
+'Measured gas rate~ck_qmg~q~~Of the separator, at the present bean. It tunes the bean equation for the rows below. Empty uses the calculated rate. On top both rates then stand side by side.',
 'Measured liquid rate~ck_qml~Q~~Oil and water together, at the present bean. It tunes the formula you picked.',
 'Exponent n~ck_n~~1~From a deliverability test ([[gasdeliv]]), 0.5 to 1. A lower one gives less from a larger bean: 32/64 gains 15 % at 0.5 and 27 % at 1.'],
 outputs: ['Rate~What the bean and the well give together: the pressure falls until both pass the same rate.', 'WHP~Flowing wellhead pressure on that bean. “(held)” means that no shut-in pressure was typed.', 'Change~Against the rate of now. It gets smaller with every step, because the well gives way.', 'Flow~Subcritical: the pressure behind the bean counts on that row.',

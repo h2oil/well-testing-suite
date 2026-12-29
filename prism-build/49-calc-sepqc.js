@@ -327,14 +327,14 @@
         return _fmt(v, 1) + (basis === 'sep' ? ' scf/sep bbl' : ' scf/STB');
     }
 
-    function _resultsHtml(r) {
-        var h = '';
+    function _resultsHtml(r, own) {
+        own = own || {}; var h = '';
         var Q = function (v) { return _u(v, 'gasRateSmall', 1, 'MSCFD', 1); };
         var L = function (v) { return _u(v, 'liquidRate', 1, 'BPD', 2); };
         // 1 — gas-rate re-computation
         h += '<div class="rbox"><div class="rbox-title">Gas Rate Re-computation</div>' +
             _row('Field gas gravity (meter)', _fmt(r.sgField, 4)) +
-            _row('Laboratory gas gravity', _fmt(r.sgLab, 4) + (r.sgLabSrc === 'bottles' ? ' (mean of gas bottles)' : '')) +
+            _row('Laboratory gas gravity', _fmt(r.sgLab, 4) + (own.noLab ? ' (none yet: the field gravity is used)' : r.sgLabSrc === 'bottles' ? ' (mean of gas bottles)' : '')) +
             _row('Z, field gravity', _fmt(r.zField, 4) + ' (' + (r.zFieldSrc === 'input' ? 'typed' : r.zFieldSrc) + ')') +
             _row('Z, laboratory gas', _fmt(r.zLab, 4) + ' (' + (r.zLabSrc === 'input' ? 'typed' : r.zLabSrc) + ')') +
             _row(r.meter === 'dp' ? 'Gravity factor ratio √(SG field / SG lab)' : r.meter === 'mass' ? 'Gravity ratio SG field / SG lab' : 'Gravity factor (linear meter: none)', _fmt(r.fgrRatio, 5)) +
@@ -363,7 +363,7 @@
             _row('Recombination GOR (separator gas / separator liquid)', _gor(r.gorSepCorr, 'sep')) +
             _row('Separator pressure', _u(r.psep, 'pressureG', 1, 'psig', 0)) +
             _row('Separator temperature', _u(r.tsep, 'temperature', 1, '°F')) +
-            (r.fails ? _bad('Do not recombine yet: ' + (r.fails === 1 ? '1 check' : r.fails + ' checks') + ' failed. Resample. Leave a failed bottle out only when a good one of the same kind is left.') : _ok('Recombine the separator gas and liquid samples at ' + _fmt(_metric() ? G.WTS_units.format(r.gorSepCorr, 'gor').value : r.gorSepCorr, _metric() ? 2 : 1) +
+            (r.fails ? _bad('Do not recombine yet: ' + (r.fails === 1 ? '1 check' : r.fails + ' checks') + ' failed. Resample. Leave a failed bottle out only when a good one of the same kind is left.') : own.bottles ? _warn('No sample bottles are entered yet' + (own.noLab ? ', and no laboratory gravity: this GOR uses the field gravity.' : ': nothing is checked before the recombination.')) : _ok('Recombine the separator gas and liquid samples at ' + _fmt(_metric() ? G.WTS_units.format(r.gorSepCorr, 'gor').value : r.gorSepCorr, _metric() ? 2 : 1) +
                 ' ' + (_metric() ? 'Sm³/m³' : 'scf/bbl') + ' of separator liquid at separator conditions.')) +
             '</div>';
         // 4 — samples
@@ -375,14 +375,15 @@
                 ex(b.pOpen), ex(b.pOpenExpG), pc(b.openDev), ex(b.psat), pc(b.satDev), _fin(b.sg) ? _fmt(b.sg, 3) : '—', mark[b.verdict]];
         });
         var pl = _lab('pressureG', 'psig');
-        h += '<div class="rbox"><div class="rbox-title">Sample Validity</div>' +
+        if (own.bottles) h += '<div class="rbox rp-skip"><div class="rbox-title">Sample Validity</div><div style="font-size:12.5px;color:var(--text2)">' + EX_B + '</div></div>';
+        else h += '<div class="rbox"><div class="rbox-title">Sample Validity</div>' + (own.rates ? _warn('The bottles are checked against the example separator of the page, ' + _u(r.psep, 'pressureG', 0, 'psig') + ' and ' + _u(r.tsep, 'temperature', 0, '°F') + ': type your own under Rates and GOR.') : '') +
             (rows.length ? _tbl(['#', 'Bottle', 'Type', 'Opening p (' + pl + ')', 'Expected (' + pl + ')', 'Deviation',
                 'Saturation p (' + pl + ')', 'vs separator', 'Gas gravity', 'Verdict'], rows) : _warn('No sample bottles entered.')) +
             (r.dup.oil ? _row('Oil duplicates: saturation pressure spread', _fmt(r.dup.oil.pct, 2) + ' %') : '') +
             (r.dup.gas ? _row('Gas duplicates: gravity spread', _fmt(r.dup.gas.pct, 2) + ' %') : '') +
             r.checks.map(_v).join('') +
-            (r.fails ? _bad(r.fails + ' check(s) failed: resample or reject the flagged bottles before recombination.') :
-                r.warns ? _warn('No check failed; review the ' + r.warns + ' warning(s).') : _ok('All sample checks passed.')) +
+            (r.fails ? _bad((r.fails === 1 ? '1 check' : r.fails + ' checks') + ' failed: resample or reject the flagged bottles before recombination.') :
+                r.warns ? _warn('No check failed; review the ' + (r.warns === 1 ? '1 warning' : r.warns + ' warnings') + '.') : _ok('All sample checks passed.')) +
             '</div>';
         h += '<div><b>Notes</b> API RP 44 practice. Gas rate, differential meter: AGA-3 / API MPMS 14.3 flow is proportional to Fgr·Fpv, so ' +
             'q_corr = q_field·√(SG_field/SG_lab)·(Fpv,lab/Fpv,field) with Fpv = 1/√Z at separator conditions. Linear meter (actual volume ' +
@@ -411,12 +412,31 @@
     }
 
     var _last = null;      // the result on the page: answers and error list read it
+    // 6.6: the example bottles beside values of the user are no samples: they count for nothing, stay out of the report and their answer says "example". Without a gravity
+    // of the laboratory the gas rate is not corrected then. The other way round, own bottles beside the example separator: its rates are not in the report
+    var RATES = ['sq_psep', 'sq_tsep', 'sq_api', 'sq_qg', 'sq_qo', 'sq_sgf', 'sq_sgl', 'sq_co2', 'sq_h2s', 'sq_n2', 'sq_zf', 'sq_zl', 'sq_shrm', 'sq_shr'], _ex = {};      // the numbers: another kind of meter or oil basis is no measurement
+    function _examples() {
+        var P = G.WTS_gridPaste, b = []; if (!P || !P.opening) return {}; for (var k = 1; k <= NB; k++) B_K.forEach(function (x) { b.push('sq_' + x + k); });
+        var o = { bottles: P.opening(b), rates: P.opening(RATES) }; return o.bottles && o.rates ? {} : o;
+    }
+    // the inputs as they count
+    function _counted(i) {
+        _ex = _examples(); if (!_ex.bottles) return i; i.bottles = [];
+        if (_blank(i.sgLab)) { _ex.noLab = true; i.sgLab = i.sgField; i.co2 = i.h2s = i.n2 = 0; if (_blank(i.zLab)) i.zLab = i.zField; }
+        return i;
+    }
+    var EX_B = 'These bottles are still the example of the page: they do not count and are not in the report. Type or paste your own, or clear them in More.', EX_R = 'The separator and its rates are still the example of the page: not in the report. Type your own.';
+    function _markEx(res, unc) {
+        var P = G.WTS_gridPaste, card = function (id) { var e = _byId(id); return e && e.closest ? e.closest('.card') : null; }, B = [].slice.call(res.querySelectorAll ? res.querySelectorAll('.rbox') : []), t = function (b) { var x = b.querySelector('.rbox-title'); return x ? x.textContent.trim() : ''; }; if (!P || !P.example) return;
+        P.example([card('sq_bpo1')], !!_ex.bottles); var R = B.filter(function (b) { return /^(Gas Rate Re|Shrinkage and GOR|Recombination)/.test(t(b)); }); P.example(R.concat([card('sq_psep'), unc]), !!_ex.rates); if (!_ex.rates || !R[0]) return;
+        var d = document.createElement('div'); d.className = 'rp-skip'; d.style.cssText = 'font-size:12.5px;color:var(--text2);margin:0 0 6px'; d.textContent = EX_R; R[0].insertBefore(d, R[0].children[1] || null);
+    }
     function _calcImpl() {
         var root = _byId('sq_root'), res = _byId('sq_res');
         if (!root) return null;
         var ins = root.querySelectorAll ? root.querySelectorAll('input,select') : [];
         for (var i = 0; i < ins.length; i++) if (ins[i].classList) ins[i].classList.remove('input-err');
-        var r = compute(_readInputs()); _last = r;
+        var r = compute(_counted(_readInputs())); _last = r;
         G.WTS_state = G.WTS_state || {};
         if (!r.ok) {
             G.WTS_state.sepqc = { ok: false, errors: r.errors.slice(), ts: Date.now() };
@@ -427,7 +447,7 @@
                 var ids = m ? ['sq_bpo' + m[1], 'sq_bto' + m[1], 'sq_bps' + m[1], 'sq_bsg' + m[1]] : [IDS[k]];
                 ids.forEach(function (id) { var el = _byId(id); if (el && el.classList && (!m || String(el.value).trim() !== '')) el.classList.add('input-err'); });
             }
-            if (res) { res.innerHTML = '<div class="val-error"><strong>Please fix the following:</strong><ul>' + items + '</ul></div>'; res.setAttribute('data-done', '1'); } var unc0 = _byId('sq_unc'); if (unc0) unc0.innerHTML = '';
+            if (res) { res.innerHTML = '<div class="val-error"><strong>Please fix the following:</strong><ul>' + items + '</ul></div>'; res.setAttribute('data-done', '1'); } var unc0 = _byId('sq_unc'); if (unc0) unc0.innerHTML = ''; if (res) _markEx(res, unc0);
             return r;
         }
         G.WTS_state.sepqc = {
@@ -436,9 +456,10 @@
             gorSepCorr: r.gorSepCorr, gorSTCorr: r.gorSTCorr, gorTotal: r.gorTotal,
             fails: r.fails, warns: r.warns, ts: Date.now()
         };
-        if (res) { res.innerHTML = _resultsHtml(r); res.setAttribute('data-done', '1'); }
+        if (_ex.rates) G.WTS_state.sepqc = { ok: false, example: true, errors: [], ts: Date.now() };      // nothing for other pages
+        if (res) { res.innerHTML = _resultsHtml(r, _ex); res.setAttribute('data-done', '1'); }
         // 5.0 (L2): the rate-uncertainty box sits beside the results (#sq_unc), so the result tables above are unchanged
-        var unc = _byId('sq_unc'); if (unc) unc.innerHTML = _uncHtml(r); if (res) _onTabs(r, res, unc);
+        var unc = _byId('sq_unc'); if (unc) unc.innerHTML = _uncHtml(r); if (res) { _markEx(res, unc); _onTabs(r, res, unc); }
         return r;
     }
     G.calcSepQC = function () { return _canon(_calcImpl); };
@@ -663,11 +684,12 @@
     }
     function _answers() {
         var r = _last && _last.ok ? _last : null, n = r ? r.bottles.length : 0, ok = r ? r.bottles.filter(function (b) { return b.verdict === 'ok'; }).length : 0;
-        return [{ label: 'Gas rate, corrected', value: r ? _u(r.qGasCorr, 'gasRateSmall', 1, 'MSCFD', 0) : '—', open: 'rates', title: 'Gas rate with the gravity and Z of the laboratory' },
-            { label: 'Correction', value: r ? (r.gasCorrPct >= 0 ? '+' : '') + _fmt(r.gasCorrPct, 2) + ' %' : '—', st: r && Math.abs(r.gasCorrPct) > 2 ? 'warn' : null, open: 'rates', title: 'Corrected gas rate against the field rate' },
-            { label: 'GOR, corrected', value: r ? _u(r.gorSTCorr, 'gor', 0, 'scf/STB', 1) : '—', open: 'rates', title: 'Stock-tank GOR with the corrected gas rate' },
-            { label: 'Recombine at', value: r ? _u(r.gorSepCorr, 'gor', 0, 'scf/sep bbl', 1) : '—', st: r && r.fails ? 'bad' : null, open: 'rates', title: r && r.fails ? 'Do not recombine yet: a check failed' : 'Recombination GOR for the laboratory: separator gas per volume of separator liquid' },
-            { label: 'Bottles', value: r ? (n ? ok + ' of ' + n + ' good' : 'none entered') : '—', st: r && n ? _bottleState(r) : null, open: 'bottles', title: 'Sample bottles that pass every check' }];
+        var ex = function (part, x) { if (_ex[part]) { x.value = 'example'; x.st = 'ex'; x.title = x.label + ': this tab still holds the example of the page. Not in the report'; } return x; }, no = _ex.noLab ? 'No laboratory gravity yet: the field gravity is used' : '';
+        return [ex('rates', { label: 'Gas rate, corrected', value: r ? _u(r.qGasCorr, 'gasRateSmall', 1, 'MSCFD', 0) : '—', open: 'rates', title: no || 'Gas rate with the gravity and Z of the laboratory' }),
+            ex('rates', { label: 'Correction', value: no && r ? 'no lab gravity' : r ? (r.gasCorrPct >= 0 ? '+' : '') + _fmt(r.gasCorrPct, 2) + ' %' : '—', st: r && Math.abs(r.gasCorrPct) > 2 ? 'warn' : null, open: 'rates', title: no || 'Corrected gas rate against the field rate' }),
+            ex('rates', { label: 'GOR, corrected', value: r ? _u(r.gorSTCorr, 'gor', 0, 'scf/STB', 1) : '—', open: 'rates', title: no || 'Stock-tank GOR with the corrected gas rate' }),
+            ex('rates', { label: 'Recombine at', value: r ? _u(r.gorSepCorr, 'gor', 0, 'scf/sep bbl', 1) : '—', st: r && r.fails ? 'bad' : r && _ex.bottles ? 'warn' : null, open: 'rates', title: r && r.fails ? 'Do not recombine yet: a check failed' : 'Recombination GOR for the laboratory: separator gas per volume of separator liquid' }),
+            ex('bottles', { label: 'Bottles', value: r ? (n ? ok + ' of ' + n + ' good' : 'none entered') : '—', st: r && n ? _bottleState(r) : null, open: 'bottles', title: 'Sample bottles that pass every check' })];
     }
     // Which tab a line belongs to, said before the frame sorts the lines. The gas rate has one check among those of the bottles, and the box of the
     // uncertainties holds two subjects: each line stands on its own tab, in the report they stay where they were.
@@ -689,7 +711,7 @@
     var STILL = 'its gravity still counts in the mean of the gas bottles. Empty the cell, or type the gravity under Rates and GOR.';
     function _more() {
         var l = _failedGas(), n = l.map(function (b) { return b.row; }).join(' and '); if (!l.length) return [];
-        return [{ st: 'warn', tab: 'bottles', text: 'Bottle ' + n + ' failed, but ' + (l.length > 1 ? STILL.replace('its gravity still counts', 'their gravities still count').replace('the cell', 'the cells') : STILL) }, { st: 'warn', tab: 'rates', text: 'Laboratory gravity: bottle ' + n + ' failed, but still counts in the mean. Type the gravity here, or empty ' + (l.length > 1 ? 'the cells' : 'the cell') + ' on Sample bottles.' }];
+        return [{ st: 'warn', tab: 'bottles', text: (l.length > 1 ? 'Bottles ' : 'Bottle ') + n + ' failed, but ' + (l.length > 1 ? STILL.replace('its gravity still counts', 'their gravities still count').replace('the cell', 'the cells') : STILL) }, { st: 'warn', tab: 'rates', text: 'Laboratory gravity: ' + (l.length > 1 ? 'bottles ' + n + ' failed but still count' : 'bottle ' + n + ' failed but still counts') + ' in the mean. Type the gravity here, or empty ' + (l.length > 1 ? 'the cells' : 'the cell') + ' on Sample bottles.' }];
     }
     function _after(F) {
         var bad = _failedGas().map(function (b) { return String(b.row); }), P = G.WTS_gridPaste; if (P) { P.lists(F.root, LISTS); P.wrong(F); }

@@ -293,7 +293,7 @@
         var out = rows.map(_norm);
         _fillTimes(out);
         var lastOil = null, lastWat = null, agaMemo = {}, hiOil = _spikes(out, 'oil', so.mode), hiWat = _spikes(out, 'water', sw.mode);
-        var nAga = 0;
+        var nAga = 0, noGas = [];
         for (var i = 0; i < out.length; i++) {
             var r = out[i];
             if (!_fin(r.t)) warn('NO_TIME', 'Row ' + (i + 1) + ': no time (t or clock) — left out of periods.', i);
@@ -327,7 +327,9 @@
                 if (!gm) gm = _fin(gas.hw_inH2O) ? 'orifice' : (_fin(gas.rate_mscfd) ? 'rate' : null);
                 if (gm === 'orifice' && _fin(gas.hw_inH2O)) {
                     var ai = aga3Input(gas, setup);
-                    if (_fin(ai.SG) && !(ai.SG >= 0.5 && ai.SG <= 1.8)) _refuse(r, 'gas', { k: 'sg', v: ai.SG });
+                    var lack = [_fin(ai.Ps) ? '' : 'gas static pressure', _fin(ai.TfF) ? '' : 'gas temperature'].filter(Boolean);      // 6.6: a blank cell is missing, not out of range
+                    if (lack.length) noGas.push({ i: i, what: lack.join(' and ') + (lack.length > 1 ? ' are' : ' is') + ' missing' });
+                    else if (_fin(ai.SG) && !(ai.SG >= 0.5 && ai.SG <= 1.8)) _refuse(r, 'gas', { k: 'sg', v: ai.SG });
                     else if (typeof G.WTS_aga3_compute !== 'function') errors.push('AGA-3 engine is not loaded');
                     else {
                         var key = JSON.stringify(ai), g = agaMemo[key];
@@ -366,6 +368,10 @@
             r.rated = _fin(r.oil_stbd) || _fin(r.gas_mscfd) || _fin(r.water_bwpd);
             r._c = true;
         }
+        noGas.map(function (x) { return x.what; }).filter(function (w, k, a) { return a.indexOf(w) === k; }).forEach(function (w) {
+            var l = noGas.filter(function (x) { return x.what === w; }).map(function (x) { return x.i; }), t = _rowList(l, 5);
+            warn('AGA3', 'R' + t.slice(1) + ': ' + w + ', so there is no gas rate.', l[0]);
+        });
         return { ok: errors.length === 0, errors: errors, warnings: warnings, rows: out, aga3Calls: nAga };
     }
 
@@ -559,6 +565,24 @@
             });
         });
         return out;
+    }
+
+    // 6.6: the whole test beside its periods. A period begins with its opening row, so what flowed between the last row of a flow period and the opening row of
+    // the next one is in no period. lost = that volume per phase with its hours: from the meter (as the finding CUM_GAP says it), a typed or orifice rate of the
+    // opening row over those hours (R-CUM: as if the period had not ended). While the well was shut in no typed rate counts. cum = the periods and lost together.
+    function wholeTest(rows, opts) {
+        opts = _o(opts);
+        var c = _computed(rows, opts.setup), R = c.rows, P = Array.isArray(opts.of) ? opts.of : periods(R, { setup: c.setup, periods: opts.periods }), segs = _segment(R, opts, c.setup), cum = {}, lost = {}, hours = {}, gaps = [];
+        CH.forEach(function (ch) { var k = { oil: 'oil_stb', gas: 'gas_mscf', water: 'water_bbl' }[ch[0]]; P.forEach(function (p) { if (_fin(p.cum[k])) cum[ch[0]] = (cum[ch[0]] || 0) + p.cum[k]; }); });
+        _cumFacts(R, segs).forEach(function (x) { if (x.kind === 'between') { lost[x.ch] = x.v; hours[x.ch] = x.h; } });
+        for (var j = 1; j < segs.length; j++) {
+            var a = segs[j - 1], b = segs[j], r = b.rows.length ? R[b.rows[0]] : null, h = r && _fin(a.t1) ? r.t - a.t1 : 0; if (!r || !(h > EPS_H) || a.kind === 'shutin') continue;
+            gaps.push({ from: a.id, to: b.id, h: h });
+            CH.forEach(function (ch) { var sp = r.span ? r.span[ch[0]] : null; if ((ch[0] !== 'gas' && !(sp && sp.cls === 'rate')) || !_fin(r[ch[1]])) return; lost[ch[0]] = (lost[ch[0]] || 0) + r[ch[1]] * h / 24; hours[ch[0]] = (hours[ch[0]] || 0) + h; });
+        }
+        var sum = function (k) { return _fin(cum[k]) || _fin(lost[k]) ? (cum[k] || 0) + (lost[k] || 0) : null; };
+        return { t0: segs.length ? segs[0].t0 : null, t1: segs.length ? segs[segs.length - 1].t1 : null, periods: P.length, cum: { oil_stb: sum('oil'), gas_mscf: sum('gas'), water_bbl: sum('water') },
+            lost: { oil_stb: _pick(lost.oil), gas_mscf: _pick(lost.gas), water_bbl: _pick(lost.water) }, h: MATH.max(0, hours.oil || 0, hours.gas || 0, hours.water || 0), gaps: gaps };
     }
 
     // ── more than one choke size in a flow period ─────────────────────
@@ -1075,7 +1099,7 @@
 
     G.WTS_testlog = {
         VERSION: VERSION, TOL: TOL, LABEL_CRITERIA: LABEL_CRITERIA, LABEL_PROV: LABEL_PROV, AGA3_MAP: AGA3_MAP, CHOKE_BAND: CHOKE_BAND,
-        compute: compute, periods: periods, validate: validate, cleanup: cleanup, reportModel: reportModel,
+        compute: compute, periods: periods, wholeTest: wholeTest, validate: validate, cleanup: cleanup, reportModel: reportModel,
         toPrism: toPrism, sendToPrism: sendToPrism, toGasdeliv: toGasdeliv, toWpTests: toWpTests,
         mixedChokes: mixedChokes, stability: stability, aga3Input: aga3Input, netOil: netOil, sandCheck: sandCheck, chokeCheck: function (rows, setup) { var c = _computed(rows, setup); return chokeCheck(c.rows, c.setup, _patm(c.setup)); },
         rows: function () { return _clone(_stored().rows); }, setup: function () { return _clone(_stored().setup); }

@@ -138,8 +138,8 @@ module.exports = [
     run(app, assert) {
       const W = app.win; go(app, 'sepqc'); const F = frame(app, 'sepqc'), say = (t) => app.findAll('.pgk-say').find((x) => x.getAttribute('data-wts-pane') === t).textContent, mark = (t) => F.panes.marked(t).st;
       assert.strictEqual(mark('unc'), null); assert.strictEqual(mark('rates'), 'warn'); assert.ok(!/No check failed/.test(say('rates') + say('bottles'))); assert.match(model(app, 'sepqc'), /No check failed; review the 1 warning/); assert.match(model(app, 'sepqc'), /⚠ Screening estimate/); assert.match(app.el('sq_unc').textContent, /Screening estimate, provisional⚠ Screening estimate/);
-      assert.ok(!/still counts/.test(say('bottles'))); app.input('sq_bpo4', '200'); app.input('sq_bsg4', '0.9'); app.flush(20); assert.near(W.WTS_state.sepqc.gorSepCorr, 2329.3, 0.1, 'the calculation is the old one');
-      assert.match(say('bottles'), /Bottle 4 failed, but its gravity still counts in the mean/); assert.match(say('rates'), /bottle 4 failed, but still counts/); assert.ok(!/still count/.test(model(app, 'sepqc'))); app.input('sq_sgl', '0.75'); app.flush(20); assert.ok(!/still counts/.test(say('bottles') + say('rates')), 'a typed gravity ends it');
+      assert.ok(!/still counts/.test(say('bottles'))); app.input('sq_shr', '0.91'); /* an own value under Rates that counts for nothing here: beside own bottles the untouched example rates go to no other page (s3) */ app.input('sq_bpo4', '200'); app.input('sq_bsg4', '0.9'); app.flush(20); assert.near(W.WTS_state.sepqc.gorSepCorr, 2329.3, 0.1, 'the calculation is the old one');
+      assert.match(say('bottles'), /Bottle 4 failed, but its gravity still counts in the mean/); assert.match(say('rates'), /bottle 4 failed but still counts/); assert.ok(!/still count/.test(model(app, 'sepqc'))); app.input('sq_sgl', '0.75'); app.flush(20); assert.ok(!/still counts/.test(say('bottles') + say('rates')), 'a typed gravity ends it');
       go(app, 'proving'); assert.strictEqual(frame(app, 'proving').panes.marked('unc').st, null); assert.match(model(app, 'proving'), /⚠ Screening estimate/);
       assert.deepEqual(app.consoleErrors(), []);
     },

@@ -73,7 +73,7 @@
     // the choice of columns stands beside the rows; a sheet without one (all until 6.5) has the default
     function _viewLoad() {
         var ls = _ls(), o = null, a = function (x) { return Array.isArray(x) ? x.filter(function (k) { return typeof k === 'string'; }) : []; }; try { o = JSON.parse((ls && ls.getItem(ROWS_KEY)) || 'null'); } catch (e) { o = null; }
-        o = o && o.view && typeof o.view === 'object' ? o.view : {}; return { set: SETS[o.set] ? o.set : 'sep', on: a(o.on), off: a(o.off) };
+        o = o && o.view && typeof o.view === 'object' ? o.view : {}; var v = { set: SETS[o.set] ? o.set : 'sep', on: a(o.on), off: a(o.off) }; if (o.rep === false) v.rep = false; return v;
     }
     function _clean(r) {   // the stored row: input fields only (no computed values)
         var o = {};
@@ -87,7 +87,7 @@
         return o;
     }
     function _rowsSave(rows) {
-        var V = _mounted() ? _view() : _viewLoad(), o = { v: 1, rows: rows.map(_clean) }; if (V.set !== 'sep' || V.on.length || V.off.length) o.view = { set: V.set, on: V.on, off: V.off };
+        var V = _mounted() ? _view() : _viewLoad(), o = { v: 1, rows: rows.map(_clean) }; if (V.set !== 'sep' || V.on.length || V.off.length || V.rep === false) o.view = { set: V.set, on: V.on, off: V.off }; if (V.rep === false) o.view.rep = false;
         var s = JSON.stringify(o);
         if (s.length > CAP) { ST.msg = 'The sheet is ' + Math.round(s.length / 1024) + ' kB: more than the ' + Math.round(CAP / 1000) + ' kB this device keeps for it — the last changes were NOT saved. Press Save to write the project to a file, or remove rows.'; _keep(ST.msg); return false; }
         var ok = false;
@@ -156,7 +156,7 @@
         else c.push({ k: 'gas.hw_inH2O', l: 'hw', cat: 'pressureSmall60', u: 'inH2O' }, { k: 'gas.ps_psig', l: 'Static', cat: 'pressureG', u: 'psig' }, { k: 'gas.tf_F', l: 'Gas T', cat: 'temperature', u: '°F' });
         if (setup.water.mode === 'meter') c.push({ k: 'water.m1_bbl', l: 'Water meter', cat: 'volumeReading', u: 'bbl' });
         else if (setup.water.mode === 'rate') c.push({ k: 'water.rate_bwpd', l: 'Water rate', cat: 'liquidRate', u: 'bbl/d' });
-        c.push({ k: 'sand_pptb', l: 'Sand', u: 'lb/1000 bbl' }, { k: 'h2s_ppm', l: 'H2S', u: 'ppm' }, { k: 'co2_pct', l: 'CO2', u: '%' }, { k: 'cl_ppm', l: 'Cl', u: 'mg/l' },
+        c.push({ k: 'sand_pptb', l: 'Sand', cat: 'sandLiquid', u: 'lb/1000 bbl' }, { k: 'h2s_ppm', l: 'H2S', u: 'ppm' }, { k: 'co2_pct', l: 'CO2', u: '%' }, { k: 'cl_ppm', l: 'Cl', u: 'mg/l' },
             { k: 'sample.id', l: 'Sample', type: 'text', w: 5 }, { k: 'sample.kind', l: 'Kind', type: 'sel', opts: ['', 'oil', 'gas', 'water'] }, { k: 'remark', l: 'Remark', type: 'text', w: 10 });
         return c;
     }
@@ -210,7 +210,8 @@
         var v = _get(r, c.k), a = ' data-r="' + i + '" data-k="' + c.k + '" aria-label="' + _esc((NAME[c.k] || c.l) + ' row ' + (i + 1)) + '"';
         if (c.type === 'sel') return '<select class="tl-cell"' + a + '>' + c.opts.map(function (o) { return '<option value="' + o + '"' + (String(v || '') === o ? ' selected' : '') + '>' + (o || '—') + '</option>'; }).join('') + '</select>';
         if (c.type === 'text') return '<input type="text" class="tl-cell" value="' + _esc(v == null ? '' : v) + '" autocomplete="off"' + (c.k === 'clock' ? ' placeholder="hh:mm"' : '') + a + '>';
-        return '<input type="text" inputmode="decimal" class="tl-cell"' + (c.cat ? ' data-cat="' + c.cat + '"' : '') + ' value="' + _esc(_cellShow(v, c)) + '" autocomplete="off"' + a + '>';
+        // the digit keys of a phone have no minus: a temperature gets the keys with all signs
+        return '<input type="text" inputmode="' + (c.cat === 'temperature' ? 'text" autocapitalize="off" spellcheck="false' : 'decimal') + '" class="tl-cell"' + (c.cat ? ' data-cat="' + c.cat + '"' : '') + ' value="' + _esc(_cellShow(v, c)) + '" autocomplete="off"' + a + '>';
     }
     var COMP = [['oil', 'Oil', 'liquidRate', 'STB/d', 1], ['gas', 'Gas', 'gasRateSmall', 'Mscf/d', 1], ['water', 'Water', 'liquidRate', 'bbl/d', 1], ['gor', 'GOR', 'gor', 'scf/STB', 0]];
     function _comp(w, cr) { var x = COMP.filter(function (q) { return q[0] === w; })[0], v = !cr ? null : w === 'oil' ? cr.oil_stbd : w === 'gas' ? cr.gas_mscfd : w === 'water' ? cr.water_bwpd : cr.gor_scf_stb; return _cmp(v, x[2], x[4]); }
@@ -260,8 +261,8 @@
     function _cmp(v, cat, d) { if (!_fin(v)) return '—'; var x = _toDisp(v, cat); return _fmt(x, d); }
     function _renderGrid() {
         var g = $('tl_gridhost'); if (!g) return; var w = g.querySelector ? g.querySelector('.tl-gridwrap') : null, x = w ? w.scrollLeft : 0;
-        g.innerHTML = _gridHtml(); ST.colKey = _vis().map(function (c) { return c.k; }).join(); w = g.querySelector ? g.querySelector('.tl-gridwrap') : null; if (w && w.addEventListener) w.addEventListener('scroll', function () { if (w.offsetHeight && w.style.maxHeight && _open('readings')) ST.sc = w.scrollTop; });
-        _count(); _widths(); if (w && x) w.scrollLeft = x; _marks(); _fit();
+        ST.paint = !ST.edit; g.innerHTML = _gridHtml(); ST.paint = false; ST.colKey = _vis().map(function (c) { return c.k; }).join(); w = g.querySelector ? g.querySelector('.tl-gridwrap') : null; if (w && w.addEventListener) w.addEventListener('scroll', function () { if (w.offsetHeight && w.style.maxHeight && _open('readings')) ST.sc = w.scrollTop; });
+        _count(); _widths(); if (w && x) w.scrollLeft = x; _answers(); _marks(); _fit();
     }
     function _count() {
         var c = $('tl_count'); if (!c) return; var n = _real().length, V = _view(), hid = _cols(ST.setup).filter(function (q) { return !_isOn(q) && _hasVal(q.k); }).length;
@@ -308,7 +309,7 @@
         '.main[data-w=m] .tl .wts-ans{grid-template-columns:repeat(4,minmax(0,1fr))}.main[data-w=s] .tl #tl_ftable :is(tbody,tr,td){display:block;width:auto!important}.main[data-w=s] .tl #tl_ftable thead{display:none}.main[data-w=s] .tl #tl_ftable tr{padding:6px 0;border-bottom:1px solid var(--border)}.main[data-w=s] .tl #tl_ftable td{padding:0;border:0}' +
         '.tl .tl-pages{display:flex;align-items:center;gap:8px;padding:6px 8px 0;font-size:12px;height:32px}.tl .tl-empty{padding:26px 20px;text-align:center;font-size:13px;line-height:1.6;color:var(--text2)}.tl .tl-empty>b{font-size:15px;color:var(--text)}.tl .tl-empty-b{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:14px 0}' +
         // the periods under it
-        '.tl .tl-per{padding:7px 12px 6px}.tl .tl-per .rbox-title{margin:0 0 3px}.tl .tl-pwrap{max-height:136px;overflow-y:auto}.tl #tl_ptable{white-space:nowrap}.tl #tl_ptable :is(th,td){padding:0 8px;height:22px;font-size:12px;line-height:15px;text-transform:none}.tl #tl_ptable th{position:sticky;top:0;background:var(--bg2);font-size:11px;z-index:1}.tl #tl_ptable tbody tr{cursor:pointer}.tl #tl_ptable tr[aria-current]{background:var(--bg4);box-shadow:inset 3px 0 0 var(--accent)}.tl #tl_ptable tr:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}' +
+        '.tl .tl-per{padding:7px 12px 6px}.tl .tl-per .rbox-title{margin:0 0 3px}.tl .tl-pwrap{max-height:136px;overflow-y:auto}.tl #tl_ptable{white-space:nowrap}.tl #tl_ptable :is(th,td){padding:0 8px;height:22px;font-size:12px;line-height:15px;text-transform:none}.tl #tl_ptable th{position:sticky;top:0;background:var(--bg2);font-size:11px;z-index:1}.tl #tl_ptable tbody tr{cursor:pointer}.tl #tl_ptable .tl-all>td{position:sticky;bottom:0;background:var(--bg3);border-top:1px solid var(--border-light);cursor:default}.tl .tl-per>.tl-lost{padding:3px 8px;font-size:12.5px}.tl .tl-per>.tl-lost .rv{font-family:inherit;font-size:12.5px}.tl #tl_ptable tr[aria-current]{background:var(--bg4);box-shadow:inset 3px 0 0 var(--accent)}.tl #tl_ptable tr:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}' +
         '.tl :is(.verdict-ok,.verdict-warn,.tl-l){font-size:12.5px;line-height:1.4;margin:4px 0 0}.tl .tl-per .btn-row{margin:4px 0 0}.tl .tl-per .btn-row .btn{height:26px;min-height:0;padding:0 10px;font-size:12px}.tl .tl-per .wts-fold{margin:3px -12px 0;border-width:1px 0 0;border-radius:0;background:none}.tl .tl-per .wts-fold-b{min-height:25px}.tl .tl-per .wts-fold-p>.tl-rows{columns:3 260px;column-gap:24px}.tl .tl-rows .rrow{break-inside:avoid;padding:1.5px 0}.tl .tl-rows .rrow .rv{font-size:12.5px;font-family:inherit}' +
         '.tl .wts-status{margin:0}.tl #tl_count{flex:none}.tl .tl-tip{color:var(--text2);overflow:hidden;text-overflow:ellipsis;min-width:0}.main:is([data-w=m],[data-w=s]) .tl .tl-tip{display:none}' +
         // checks and set-up
@@ -324,7 +325,8 @@
         // the help panel lies at the right of a dialog, on a narrow screen under it: the dialog makes room, so its buttons can be pressed
         'body:has(#help_dock.is-over:not(.is-sheet)) .tl .tl-dlg{padding-right:calc(clamp(320px,100vw - 480px,400px) + 16px)}body:has(#help_dock.is-over.is-sheet) .tl .tl-dlg{padding-bottom:64vh}' +
         '.tl .tl-dlg.is-file :is(.tl-p,textarea,.btn-row:has(#tl_paste_go)),.tl .tl-dlg.is-rest .tl-p{display:none}.tl .tl-dlg .wts-take{width:760px}.tl .tl-dlg textarea{display:block;width:100%;height:120px;box-sizing:border-box;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--bg0);color:var(--text);font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical}.tl .tl-p{font-size:12.5px;line-height:1.45;color:var(--text2);margin:0 0 8px}.tl .tl-order{display:block;font-size:12px;color:var(--text)}.tl .tl-dsay{font-size:12.5px;line-height:1.45;margin:8px 0 0}.tl .tl-dsay:empty{display:none}.tl .tl-dlg .btn-row{margin:8px 0 0}.tl #tl_hist{--wts-fw:150px;--wts-uw:0px}.tl #tl_hist .fg-item{grid-template-columns:minmax(0,1fr) minmax(0,190px)}.tl #tl_hist .fg-item>input{grid-column:2;height:28px;box-sizing:border-box;padding:2px 7px;width:100%;min-width:0;font-size:13px}.main:not([data-w=s]) .tl #tl_hist{grid-template-columns:1fr 1fr}' +
-        // the phone: one reading as a form
+        // the phone: one reading as a form; the answers stand in one line over it, which slides, so the form keeps its place while one types
+        '.main:is([data-w=s],[data-h=min]) .tl #tl_ans.is-line{display:flex;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}.main:is([data-w=s],[data-h=min]) .tl #tl_ans.is-line>.wts-a{flex:none}' +
         '.tl .tl-fnav{display:flex;gap:6px;padding:8px}.tl .tl-fnav select{flex:1 1 0;min-width:0;height:36px;padding:0 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);font:inherit;font-size:16px;text-overflow:ellipsis}.tl .tl-fm,.tl .tl-fm tbody{display:block;width:100%}.tl .tl-fm tbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;padding:0 8px 10px;box-sizing:border-box}.tl .tl-fm tr{display:block;min-width:0}.tl .tl-fm tr.tl-w{grid-column:1/-1}.tl .tl-fm :is(th,td){display:block;padding:0;border:0;background:none;text-align:left}.tl .tl-fm th{font-size:12px;line-height:16px;font-weight:500;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
         '.tl .tl-fm .tl-cell{height:36px;padding:0 9px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);font-size:16px}.tl .tl-fm .tl-c{height:24px;font-size:15px;font-weight:600;line-height:24px}.tl .tl-fm .tl-fc{border-top:1px solid var(--border);padding-top:4px}' +
         '@media (pointer:coarse){.tl .wts-fold-v{white-space:normal;line-height:1.3;font-size:12px}.tl .wts-fold-b,.tl .tl-per .wts-fold-b{height:auto;min-height:36px}.tl .tc-bar>.wts-b,.tl :is(#tc_steps,#tc_rtab) :is(input,select,.btn),.tl #tc_root .wts-line :is(input,select){height:36px}.tl #tc_root :is(input,select){font-size:16px}.tl :is(#tc_steps,#tc_rtab) .btn{min-width:36px}.tl :is(#tc_steps,#tc_rtab) :is(th,td){height:40px}.tl .tl-cell,.tl .tl-grid td{height:36px}.tl .tl-cell,.tl select.tl-cell{font-size:16px;padding:0 3px}.tl .tl-nr label{height:36px;gap:6px}.tl .tl-nr input{width:18px;height:18px}.tl #tl_ptable td{height:36px}.tl .tl-pwrap{max-height:212px}.tl .tl-go{min-width:36px;height:36px}.tl .tl-pages{height:40px}.tl .tl-per .btn-row .btn{height:36px}.tl .tl-set input[type=text],.tl #tl_hist .fg-item>input{height:36px;font-size:16px}.tl .tl-dlg textarea{font-size:16px}.tl .wts-line>.tl-tick>label{min-height:36px;align-items:center;padding:0}.tl .wts-line>.tl-tick input{width:18px;height:18px}}';
@@ -380,7 +382,7 @@
             '<button type="button" class="wts-b wts-b--main" id="tl_add" title="A new row: the time goes on by the last step, the choke stays (Ctrl+Enter)">+ Reading</button></div><div class="wts-ans rp-skip" id="tl_ans" data-help="readings"></div></div><div class="wts-body">' + _setHtml() +
             '<div class="card tl-card" data-wts-pane="readings" data-help="readings"><div class="card-title wts-vh">② Readings</div><div class="rp-skip" data-rp-nosnap data-no-persist data-entry><div id="tl_gridhost"></div></div></div>' +
             '<div id="tl_res" aria-live="off"></div><div class="wts-status rp-skip" id="tl_status" data-wts-pane="readings"><span id="tl_count"></span><span class="tl-tip">Enter: next reading of the row · Ctrl+Enter: new row · ↑ ↓: same column · another unit can be typed</span></div></div>';
-        h += _dlgHtml('paste', 'Paste a table', '<p class="tl-p">Copy the rows in the spreadsheet and paste them here. With a line of headings and their units, such as Time (h) and WHP (barg), the columns may stand in any order. Rows without headings are read in this order: <b class="tl-order" id="tl_order"></b></p>' +
+        h += _dlgHtml('paste', 'Paste a table', '<p class="tl-p">Copy the rows in the spreadsheet and paste them here. With a line of headings and their units, such as Time (h) and WHP (barg), the columns may stand in any order. Rows without headings are read in the order of the columns you see: <b class="tl-order" id="tl_order"></b></p>' +
             '<textarea id="tl_paste" rows="4" spellcheck="false" aria-label="Rows to paste (columns in the grid order, or with headings and units; tab / semicolon / comma separated)"></textarea>' +
             '<div class="btn-row"><button type="button" class="wts-b wts-b--main" id="tl_paste_go">Read the table</button></div><div id="tl_pv"></div>');
         h += _dlgHtml('hist', 'Rows from the historian', '<p class="tl-p">One row per step from the tags the historian has recorded. Pressures, temperatures and rates are means over the step, meters and the choke the last reading at the row time.</p><div class="fg wts-line" id="tl_hist">' +
@@ -394,7 +396,7 @@
         body.innerHTML = h;
         var U = _U();
         if (U && typeof U.tagInput === 'function') {
-            [['tl_thyd', 'temperature'], ['tl_tline', 'temperature'], ['tl_D', 'lengthSmall'], ['tl_d', 'lengthSmall'], ['tl_patm', 'pressureA'], ['tl_sand_id', 'lengthSmall'], ['tl_dual', 'pressure'], ['tl_c_loadbbl', 'volume']].forEach(function (x) { try { U.tagInput(x[0], x[1]); } catch (e) { /* ignore */ } });
+            [['tl_thyd', 'temperature'], ['tl_tline', 'temperature'], ['tl_D', 'lengthSmall'], ['tl_d', 'lengthSmall'], ['tl_patm', 'pressureA'], ['tl_sand_id', 'lengthSmall'], ['tl_dual', 'pressure'], ['tl_c_loadbbl', 'volume'], ['tl_c_sand', 'sandLiquid']].forEach(function (x) { try { if (x[0] === 'tl_dual') $(x[0]).setAttribute('data-wts-dp', '1'); U.tagInput(x[0], x[1]); } catch (e) { /* ignore */ } });
         }
         ST.rows = _rowsLoad(); ST.view = _viewLoad(); ST.seen = {}; ST.page = Math.max(0, Math.ceil(ST.rows.length / VIEW) - 1); ST.msg = ''; ST.pv = null; ST.histAsk = null; ST.ckUndo = null; ST.fresh = []; ST.typed = []; ST.edit = null; ST.at = null; ST.cur = null; ST.pick = null; ST.seenP = null; ST.dlg = null; ST.panes = null; ST.full = false; ST.sc = 1e9;
         var root = $('tl_root');
@@ -426,7 +428,7 @@
         ST.panes = G.WTS_panes(root, { key: 'testlog', host: root.querySelector('.wts-bar'), label: 'Test Data Sheet views', first: ST.rows.length ? 'readings' : 'setup', remember: false, tabs: [
             { id: 'setup', label: 'Set-up', title: 'How oil, gas and water are read, when a period is stable, clean-up criteria', help: 'setup' }, { id: 'readings', label: 'Readings', title: 'The sheet and the flow periods', help: 'readings' },
             { id: 'checks', label: 'Checks', title: 'What the data checks and the clean-up criteria say', help: 'checks' }, { id: 'cost', label: 'Programme & cost', title: 'Time and cost of the test programme', help: 'cost' }],
-            onOpen: function (id) { if (id === 'readings') { if (!!ST.form !== _form()) _renderGrid(); else _fit(); if (!ST.shown) { ST.shown = true; _toEnd(); } _seeP(true); } } });
+            onOpen: function (id) { _answers(); if (id === 'readings') { if (!!ST.form !== _form()) _renderGrid(); else _fit(); if (!ST.shown) { ST.shown = true; _toEnd(); } _seeP(true); } } });
         ST.shown = false; var c = G.WTS_state && G.WTS_state.testlog; if (c) _marksOf(c);
         Array.prototype.slice.call(root.querySelectorAll('.tl-set .wts-fold')).forEach(function (s, i) { var ids = Array.prototype.slice.call(s.querySelectorAll('input,select')).map(function (e) { return e.id; }); k.fold(s, { key: 'testlog_' + (i ? 'checks' : 'gas'), ids: ids }); });
         var M = function (id, rows) { var b = $(ID + '_' + id); if (b && k.menu) k.menu(b, b.nextElementSibling, { rows: rows }); };
@@ -434,19 +436,22 @@
         if (G.WTS_perfkit && G.WTS_perfkit.live) G.WTS_perfkit.live(root, function () { if (!!ST.form !== _form()) _renderGrid(); else _fit(); });
         k.layout(); _fit(); if (ST.panes.id() === 'readings') { ST.shown = true; _toEnd(); _seeP(true); }
     }
+    // the closed lines of the set-up say what stands in their fields: once more when the stored values are back
+    function _folds() { var r = $('tl_root'); if (r && r.querySelectorAll) Array.prototype.slice.call(r.querySelectorAll('.tl-set .wts-fold-p')).forEach(function (p) { if (p.__fold) p.__fold.sum(); }); }
     function _importRows() {
         return [{ label: 'From a file…', hint: '.csv, .txt', run: _import }, { label: 'Paste a table…', hint: 'from a spreadsheet', run: function () { _dlgOpen('paste'); } }, { label: 'Historian tags…', hint: 'Live Data', why: G.WTS_historian && typeof G.WTS_historian.query === 'function' ? null : 'The historian is not available', run: function () { _dlgOpen('hist'); } }];
     }
     function _columnRows() {
         var V = _view(), cust = V.on.length || V.off.length, done = function () { ST.seen = {}; _rowsSave(_real()); _renderGrid(); };
-        return [{ head: 'Sets' }].concat(Object.keys(SETS).map(function (s) { var x = SETS[s]; return { label: x[0], checked: V.set === s, stay: true, view: true, hint: x[1].length ? '+ ' + x[1].map(function (k) { return (_colOf(k) || { l: k }).l; }).join(', ') : 'the readings of the set-up', run: function () { ST.view = { set: s, on: [], off: [] }; done(); } }; }),
+        return [{ head: 'Sets' }].concat(Object.keys(SETS).map(function (s) { var x = SETS[s]; return { label: x[0], checked: V.set === s, stay: true, view: true, hint: x[1].length ? '+ ' + x[1].map(function (k) { return (_colOf(k) || { l: k }).l; }).join(', ') : 'the readings of the set-up', run: function () { var rep = _view().rep; ST.view = { set: s, on: [], off: [] }; if (rep === false) ST.view.rep = false; done(); } }; }),
             [{ sep: true }, { head: 'Columns' + (cust ? ' (changed by hand)' : '') }], _cols(ST.setup).filter(function (c) { return c.k !== 't'; }).map(function (c) {
                 return { label: _colName(c), checked: _isOn(c), stay: true, view: true, hint: !_isOn(c) && _hasVal(c.k) ? 'has values' : '', run: function () { var k = c.k, on = _isOn(c); V = _view(); V.on = V.on.filter(function (q) { return q !== k; }); V.off = V.off.filter(function (q) { return q !== k; }); (on ? V.off : V.on).push(k); delete ST.seen[k]; done(); } };
             }));
     }
     function _moreRows() {
-        var t = _selected(true), s = _selected(), num = _numbers(), n = s.length, nm = n === 1 ? (num[s[0]] === null ? 'the new row' : 'row ' + num[s[0]]) : '', no = n ? null : 'Tick a row or go into one first';
+        var V0 = _view(), t = _selected(true), s = _selected(), num = _numbers(), n = s.length, nm = n === 1 ? (num[s[0]] === null ? 'the new row' : 'row ' + num[s[0]]) : '', no = n ? null : 'Tick a row or go into one first';
         return [{ label: 'Insert a row above' + (nm ? ' ' + nm : ''), why: no, run: _insert }, { label: 'Delete ' + (t.length > 1 ? t.length + ' ticked rows' : nm || 'a row'), why: no, run: function () { _rm(s); } }, { sep: true },
+            { label: 'Readings in the report', checked: V0.rep !== false, stay: true, view: true, hint: 'the columns you see, at most ' + REPN + ' rows', run: function () { V0 = _view(); if (V0.rep === false) delete V0.rep; else V0.rep = false; _rowsSave(_real()); G.calcTestLog(); } },
             { label: 'Readings as .csv', hint: 'all columns', why: _real().length ? null : 'No readings yet', run: _exportCsv }, { label: 'Clear the sheet', why: ST.rows.length ? null : 'No readings yet', run: _clear }].concat(_clrGet().reverse().map(function (e, i, a) { return { label: 'Bring back the cleared sheet', hint: _many(e.rows.length) + (a.length > 1 ? ', ' + e.at : ''), run: function () { _back(e.id); } }; }));
     }
     // Send to ▾: the values go over, the other page opens where they arrive, and the message with its Undo stands there
@@ -456,14 +461,16 @@
         return [{ label: 'PRiSM', hint: 'periods as events, rate history', why: ask('toPrism'), run: function () {
             var r = T.sendToPrism(null, {}); if (!r.ok) return _note((r.errors || ['Nothing to send.'])[0]); if (nav('prism') && typeof G.PRiSM_showView === 'function') G.PRiSM_showView(1, 'gauges');
             done(r.events.length + ' event' + (r.events.length === 1 ? '' : 's') + ' from the Test Data Sheet (' + r.fluid + ' rates)' + (r.seed && r.seed.ok ? ', rate history filled from them' : '') + '. t = 0 of the sheet is t = 0 of the data set.' + warn(r));
-        } }, { label: 'Gas Deliverability', hint: 'periods as test points', why: ask('toGasdeliv'), run: function () {
+        } }].concat([['aga3', 'AGA-3 Gas Metering', 'last gas reading, plate, run, gas'], ['oilgas', 'Oil & Gas Rate', 'last readings, plate, factors']].map(function (x) {
+            var F = G.WTS_takeFrom, q = none || !F || !F.menu ? null : G.WTS_testlog_store.last(); return { label: x[1], hint: x[2], why: none || (q && (q.gas || (x[0] === 'oilgas' && q.oil)) ? null : 'No complete ' + (x[0] === 'aga3' ? 'gas ' : '') + 'reading yet'), run: function () { nav(x[0]); var y = F.menu(x[0]).filter(function (m) { return m.label === 'Test Data Sheet'; })[0]; if (y && y.run) y.run(); } };
+        }), [{ label: 'Gas Deliverability', hint: 'periods as test points', why: ask('toGasdeliv'), run: function () {
             nav('gasdeliv'); var F = G.WTS_takeFrom, x = F && F.menu ? F.menu('gasdeliv').filter(function (q) { return q.label === 'Test Data Sheet'; })[0] : null; if (x && x.run) x.run(); else done('Take the test points there with Take from, Test Data Sheet');
         } }, { label: 'Nodal Analysis', hint: 'periods as production tests', why: ask('toWpTests'), run: function () {
             var M = G.WTS_wp_model, r = T.toWpTests(null, {}); if (!M || !M.read || !M.write || !r.ok) return _note('Nodal Analysis is not available.');
             var was = JSON.parse(JSON.stringify(M.read().tests || [])), w = M.write({ tests: JSON.parse(JSON.stringify(was.filter(function (x) { return !r.rows.some(function (y) { return y.id === x.id; }); }).concat(r.rows).slice(0, 50))) }); if (!w || !w.ok) return _note((w && w.errors && w.errors[0]) || 'The tests were not taken over.');
             var go = function () { if (nav('wellperf') && G.WTS_wellperf_page && G.WTS_wellperf_page.goStep) G.WTS_wellperf_page.goStep(6); }; go();
             done(r.rows.length + ' production test' + (r.rows.length === 1 ? '' : 's') + ' from the Test Data Sheet; a test of the same name is replaced.' + warn(r), { undo: function () { M.write({ tests: was }); go(); done('The tests are as before.'); } });
-        } }];
+        } }]);
     }
     // fields that count for nothing in the chosen reading are pale and say why; they can still be edited
     function _gates() {
@@ -492,11 +499,13 @@
     function _see(i) { if (ST.form) { ST.cur = i; _renderGrid(); return; } if (Math.floor(i / VIEW) !== ST.page) { ST.page = Math.floor(i / VIEW); _renderGrid(); } var d = _doc(), tr = d.querySelector('#tl_grid tr[data-r="' + i + '"]'), w = tr && tr.closest ? tr.closest('.tl-gridwrap') : null; if (w && (tr.offsetTop < w.scrollTop + 40 || tr.offsetTop + tr.offsetHeight > w.scrollTop + w.clientHeight)) { w.scrollTop = Math.max(0, tr.offsetTop - 44); ST.sc = w.scrollTop; } }
     function _goRow(n) { if (ST.panes) ST.panes.open('readings'); var i = _numbers().indexOf(n); if (i < 0) return; _see(i); _focusCell(i, 't'); }      // n: the number as the checks count it
     function _answers() {
-        var a = $('tl_ans'), k = G.WTS_ui, p = _period(), c = ST.last; if (!a || !k || !k.answers) return; if (!p || !c) { k.answers(a, []); return; }
+        var a = $('tl_ans'), k = G.WTS_ui, p = _period(), c = ST.last; if (!a || !k || !k.answers) return; if (a.classList) a.classList.toggle('is-line', !!ST.panes && ST.panes.id() === 'readings');
+        // before the first period the row stands there already, so the sheet does not jump down under the first value
+        if (!p || !c) { k.answers(a, ST.rows.length ? ['Period', 'Oil', 'Gas', 'Water', 'GOR', 'Cum ' + _ulab('volume', 'bbl') + ' · ' + _ulab('gasVolume', 'MMscf'), 'Stable'].map(function (l) { return { label: l, value: '—', open: 'readings' }; }) : [], function (id) { if (ST.panes) ST.panes.open(id); }); return; }
         var ck = []; (p.rows || []).forEach(function (i) { var v = c.rows[i] && c.rows[i].choke_64; if (_fin(v) && ck.indexOf(v) === -1) ck.push(v); }); var s = p.stability || {}, open = { ok: 'readings', warn: 'readings' };
         var look = function (ph) { return (p.rows || []).slice(1).some(function (i) { var r = c.rows[i] || {}, d = ph === 'gas' && r.aga3 && r.aga3.doubt; return !!(r.refused && r.refused[ph]) || !!(d && Object.keys(d).length); }) ? 'warn' : null; };      // 6.6: a rate with a ⚠ line below is no plain number here
         var L = [{ label: 'Period ' + p.id + ({ cleanup: ', clean-up', shutin: ', shut-in' }[p.kind] || ''), value: ck.length ? ck.map(_num).join(', ') + ' /64 in' : _fmt(p.t0, 1) + '–' + _fmt(p.t1, 1) + ' h', open: 'readings', title: 'Period ' + p.id + ', ' + _fmt(p.t0, 2) + ' to ' + _fmt(p.t1, 2) + ' h. A press on another row of the periods shows that one here' },
-            { label: 'Oil', value: _uf(p.rates.oil_stbd, 'liquidRate', 1, 'STB/d'), open: 'readings', st: look('oil') }, { label: 'Gas', value: _uf(p.rates.gas_mscfd, 'gasRateSmall', 1, 'Mscf/d'), open: 'readings', st: look('gas') }, { label: 'Water', value: _uf(p.rates.water_bwpd, 'liquidRate', 1, 'bbl/d'), open: 'readings' },
+            { label: 'Oil', value: _uf(p.rates.oil_stbd, 'liquidRate', 1, 'STB/d'), open: 'readings', st: look('oil') }, { label: 'Gas', value: _uf(p.rates.gas_mscfd, 'gasRateSmall', 1, 'Mscf/d', Math.abs(p.rates.gas_mscfd) >= 35 ? 0 : 1), open: 'readings', st: look('gas') }, { label: 'Water', value: _uf(p.rates.water_bwpd, 'liquidRate', 1, 'bbl/d'), open: 'readings' },
             { label: 'GOR', value: _uf(p.gor_scf_stb, 'gor', 0, 'scf/STB'), open: 'readings' }, { label: 'Cum ' + _ulab('volume', 'bbl') + ' · ' + _ulab('gasVolume', 'MMscf'), value: _cmp(p.cum.oil_stb, 'volume', 1) + ' · ' + (_fin(p.cum.gas_mscf) ? _cmp(p.cum.gas_mscf / 1000, 'gasVolume', 3) : '—'), open: 'readings', title: 'Oil and gas of this period' },
             { label: 'Stable', value: p.kind === 'shutin' ? 'shut in' : p.stable === null ? 'too few rows' : p.stable ? 'yes, ±' + _fmt(s.worst_pct, 1) + ' %' : (s.channel ? s.channel + ' ' : '') + _fmt(s.worst_pct, 1) + ' %', st: p.stable === true ? 'ok' : p.stable === false ? 'warn' : null, open: open.warn, title: 'Largest distance of the last rated rows from their mean; the limit stands in Set-up' }];
         k.answers(a, L, function (id) { if (ST.panes) ST.panes.open(id); });
@@ -521,7 +530,8 @@
     function _readCell(c, txt) {
         txt = String(txt == null ? '' : txt).trim(); if (txt === '') return { v: null }; var nm = _colName(c), say = '';
         if (c.k === 'clock') return _readClock(txt); if (c.type) return { v: txt.slice(0, c.k === 'remark' ? 300 : 40) };
-        var v = _parse(txt), m, h;
+        txt = txt.replace(/^−/, '-'); var v = _parse(txt), m, h, pt = _commaRead(txt);
+        if (pt) { txt = pt.t; v = _parse(txt); say = pt.say; }
         if (_fin(v)) v = _fromDisp(v, c.cat);
         else if (c.k === 't' && (m = /^(\d+):([0-5]\d)$/.exec(txt))) v = +m[1] + (+m[2]) / 60;
         else if (c.k === 'choke_64' && (m = /^(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)\s*(?:in|inch|"|″)?$/.exec(txt)) && +m[3] > 0) { v = ((+(m[1] || 0)) + (+m[2]) / (+m[3])) * 64; if (m[3] !== '64') say = txt + ' = ' + _num(v) + ' /64 in'; }
@@ -530,10 +540,17 @@
             if (!m || !_fin(q)) return { why: nm + ' needs a number; “' + txt.slice(0, 24) + '” is not one' };
             var cv = h ? (h.fam ? _unitConv(m[2], h.fam) : _headConv(h, m[2])) : null;
             if (!cv || cv.err) return { why: 'The unit “' + m[2].slice(0, 16) + '” is not known for ' + nm + '. Type the number alone for ' + (c.k === 'choke_64' ? '1/64 in' : _colUnit(c) || 'the unit of the column') };
-            v = cv.f(q); if (_uNorm(m[2]) !== _uNorm(_colUnit(c))) say = txt + ' = ' + _withUnit(v, c) + (cv.abs ? ' (absolute, less ' + _uf(_patmSheet(), 'pressureA', 3, 'psia', 3) + ')' : '');
+            v = cv.f(q); if (_uNorm(m[2]) !== _uNorm(_colUnit(c))) say = (say ? say + '. ' : '') + txt + ' = ' + _withUnit(v, c) + (cv.abs ? ' (absolute, less ' + _uf(_patmSheet(), 'pressureA', 3, 'psia', 3) + ')' : '');
         }
         var L = _limits(c); if (L && !(v >= L[0] - 1e-9 && v <= L[1] + 1e-9)) return { why: L[1] === Infinity ? nm + ' cannot be below zero' : nm + ' goes from ' + _withUnit(L[0], c).replace(/ [^ ]*( in)?$/, '') + ' to ' + _withUnit(L[1], c, 0) };
         return { v: v, say: say };
+    }
+    // The keypad of a phone set to a comma region has no point: 0,5 or 45,12 can only be a decimal comma, so it is read as one and said. 1,500 is a thousand here;
+    // on a phone the cell says so and where the decimal comma is switched on. With 1234,5 switched on there is nothing to do
+    function _commaRead(txt) {
+        var m = _dc() ? null : /^([-+]?)(\d*),(\d+)(\s*[^\d\s.,][^]*)?$/.exec(txt), set = '1234,5 under Numbers in the Units menu (phone: ⋯)'; if (!m) return null;
+        if (/^[1-9]\d{0,2}$/.test(m[2]) && m[3].length === 3) return G.matchMedia && G.matchMedia('(pointer:coarse)').matches ? { t: txt, say: m[1] + m[2] + ',' + m[3] + ' is read as ' + m[1] + m[2] + m[3] + '. For a decimal comma choose ' + set } : null;
+        var t = m[1] + (m[2] || '0') + '.' + m[3]; return { t: t + (m[4] || ''), say: m[1] + m[2] + ',' + m[3] + ' is read as ' + t };
     }
     var MON = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
     // Clock: a time of day or a day with a time. 20.04.2026 14:30 and 5/12/2026 14:30 are read with the day first, as Import does, and the cell says how
@@ -577,7 +594,7 @@
         if (c.type !== 'sel') { if (!c.type) t.value = _exact(r, c); if (!ST.press && t.select) t.select(); } ST.edit = { el: t, text: t.value };
     }
     function _onBlur(ev) {
-        var t = ev.target; if (!_isCell(t)) return; var c = _colOf(t.getAttribute('data-k')), r = ST.rows[+t.getAttribute('data-r')]; if (!c || !r) { ST.edit = null; return; }
+        var t = ev.target; if (!_isCell(t) || ST.paint) return; var c = _colOf(t.getAttribute('data-k')), r = ST.rows[+t.getAttribute('data-r')]; if (!c || !r) { ST.edit = null; return; }      // ST.paint: the cell goes because the sheet is drawn again; what it showed is old (a paste)
         _entry(t); ST.edit = null; if (!c.type) t.value = _cellShow(_get(r, c.k), c);
     }
     function _onKey(ev) {
@@ -600,7 +617,7 @@
 
     function _onChange(ev) {
         var t = ev && ev.target; if (!t) return;
-        if (_isCell(t)) { _entry(t); return; }
+        if (_isCell(t)) { if (!ST.paint) _entry(t); return; }
         if (t.getAttribute && t.getAttribute('data-tl-pick') !== null) { ST.cur = +t.value; _renderGrid(); return; }
         if (t.classList && t.classList.contains('tl-sel')) return;
         if (t.id && /^tl_(oilmode|gasmode|watmode)$/.test(t.id)) { G.calcTestLog(); _renderGrid(); _histBoxes(); _gates(); return; }
@@ -719,7 +736,7 @@
         else if (id === 'tl_ins') _insert();
         else if (id === 'tl_del') { var sd = _selected(); if (!sd.length) return _note('Tick the rows to delete.'); _rm(sd); }
         else if (id === 'tl_clear') { if (ST.rows.length) _clear(); }
-        else if (id === 'tl_paste_go') { var ta = $('tl_paste'); _dropDrafts(); var n = _pasteBlock(ta ? ta.value : '', ST.rows.length, 0, true); if (ta && n > 0) ta.value = ST.pasteLeft; if (n > 0 && !ST.pasteLeft) _dlgClose(); }
+        else if (id === 'tl_paste_go') { var ta = $('tl_paste'); _dropDrafts(); var tx = ta ? ta.value : '', bc = _boxCols(tx), n = _pasteBlock(tx, ST.rows.length, 0, true, bc, bc.length === _cols(ST.setup).length ? '' : _names(bc.slice(0, _splitBlock(tx).reduce(function (m, l) { return Math.max(m, l.length); }, 0)))); if (ta && n > 0) ta.value = ST.pasteLeft; if (n > 0 && !ST.pasteLeft) _dlgClose(); }
         else if (id === 'tl_pv_ok') _pvStore();
         else if (id === 'tl_pv_no') { _pvClose(); _note('Nothing was stored.'); if (ST.fromFile) _dlgClose(); }
         else if (id === 'tl_ck_split') _chokeSplit();
@@ -747,9 +764,10 @@
     // ── the boxes over the page: a table to paste, historian tags ─────
     // the box of a table: pasted, or read from a file (then it holds the preview alone, and after Store the rows that could not be read)
     function _dlgSrc(file) { var h = $('tl_dlg_paste_h'), e = $('tl_dlg_paste'); if (h) h.textContent = file ? 'Rows from a file' : 'Paste a table'; if (e && e.classList) { e.classList.toggle('is-file', !!file); e.classList.remove('is-rest'); } }
-    function _dlgOpen(n) {
-        _dlgClose(); if (n === 'paste') { _dlgSrc(false); var old = $('tl_paste'); if (old && ST.fromFile) old.value = ''; ST.fromFile = false; } var e = $('tl_dlg_' + n), d = _doc(); if (!e) return; ST.dlg = { el: e, n: n, back: d.activeElement && d.activeElement !== d.body && !(d.activeElement.closest && d.activeElement.closest('.wts-p')) ? d.activeElement : $('tl_bar_imp') }; e.hidden = false; var s = e.querySelector('.tl-dsay'); if (s) s.textContent = '';
-        if (n === 'paste') { var o = $('tl_order'); if (o) o.textContent = _cols(ST.setup).map(function (c) { var u = _colUnit(c); return c.l + (u ? ' (' + u + ')' : ''); }).join(' · '); }
+    function _dlgOpen(n, keep) {
+        _dlgClose(); if (n === 'paste') { _dlgSrc(false); var old = $('tl_paste'); if (!keep) _pvClose(); if (old && (!keep || ST.fromFile)) old.value = ''; ST.fromFile = false; }      // opened by its row of the menu it is empty: what was pasted before never stands before the new table
+        var e = $('tl_dlg_' + n), d = _doc(); if (!e) return; ST.dlg = { el: e, n: n, back: d.activeElement && d.activeElement !== d.body && !(d.activeElement.closest && d.activeElement.closest('.wts-p')) ? d.activeElement : $('tl_bar_imp') }; e.hidden = false; var s = e.querySelector('.tl-dsay'); if (s) s.textContent = '';
+        if (n === 'paste') { var o = $('tl_order'); if (o) o.textContent = _vis().map(function (c) { var u = _colUnit(c); return c.l + (u ? ' (' + u + ')' : ''); }).join(' · '); }
         var f = e.querySelector('textarea,input'); if (f && f.focus) f.focus({ preventScroll: true });
     }
     function _dlgClose() {
@@ -768,10 +786,11 @@
 
     // paste: a block in the grid's column order (the visible editable columns), from the given row / column. A first line without a number is
     // a line of headings (6.1): the block then goes through the heading map and its preview, and nothing is stored before the press there.
-    function _splitBlock(text) {
+    // lines that are one number each are one column: "174,05" is no row of two (in a cell at every time, in the box with the decimal comma switched on)
+    function _splitBlock(text, cell) {
         var lines = String(text || '').replace(/\r\n?/g, '\n').split('\n').filter(function (l) { return l.trim() !== ''; });
         if (!lines.length) return [];
-        var sep = lines[0].indexOf('\t') !== -1 ? '\t' : (lines[0].indexOf(';') !== -1 ? ';' : ',');
+        var sep = lines[0].indexOf('\t') !== -1 ? '\t' : (lines[0].indexOf(';') !== -1 ? ';' : (cell || _dc()) && lines.every(function (l) { return /^\s*[-+]?\d+([.,]\d+)?\s*$/.test(l); }) ? '\t' : ',');
         return lines.map(function (l) { return l.split(sep).map(function (x) { return x.trim().replace(/^"(.*)"$/, '$1'); }); });
     }
     function _isStamp(x) { var I = G.WTS_import; try { return !!(I && typeof I.parseStamp === 'function' && I.parseStamp(x, true, false)); } catch (e) { return false; } }
@@ -796,10 +815,13 @@
         });
         return why ? { why: why } : { set: out };
     }
+    function _names(l) { l = l.map(function (c) { return c.l; }); return l.length > 5 ? l.slice(0, 4).join(', ') + ' to ' + l[l.length - 1] : l.join(', '); }
+    // the box, rows without headings: the columns one sees; rows wider than those are in the order of the whole sheet, as its .csv has it
+    function _boxCols(text) { var v = _vis(), all = _cols(ST.setup), w = _splitBlock(text).reduce(function (m, l) { return Math.max(m, l.length); }, 0); return w > v.length ? all : v; }
     // → the number of rows stored; the text of the rows that were not is left in ST.pasteLeft
     // cols: the columns the block goes into; without it all columns in the order of the sheet (the box, scripts). into: said in the message
     function _pasteBlock(text, row0, col0, fromBox, cols, into) {
-        cols = cols || _cols(ST.setup); var cells = _splitBlock(text), src = String(text || '').replace(/\r\n?/g, '\n').split('\n').filter(function (l) { return l.trim() !== ''; });
+        cols = cols || _cols(ST.setup); var cells = _splitBlock(text, !fromBox), src = String(text || '').replace(/\r\n?/g, '\n').split('\n').filter(function (l) { return l.trim() !== ''; });
         ST.pasteLeft = '';
         if (!cells.length) { _note('Nothing to paste: copy rows from a spreadsheet into the box first.'); return 0; }
         if (_isHeadLine(cells[0], cols, col0)) { _headOpen(cells, row0, fromBox); return 0; }
@@ -830,7 +852,7 @@
         { k: 'oil.m1_bbl', fam: 'vol', n: 'oilmeter oilmeterreading' }, { k: 'bsw_pct', fam: 'pct', n: 'bsw bsandw' }, { k: 'gas.rate_mscfd', fam: 'gas', n: 'gasrate gas qg' },
         { k: 'gas.hw_inH2O', fam: 'diff', n: 'hw differential differentialpressure gasdifferential dp' }, { k: 'gas.ps_psig', fam: 'gauge', n: 'static staticpressure gasstatic gasstaticpressure' },
         { k: 'gas.tf_F', fam: 'temp', n: 'gast gastemperature gastemp' }, { k: 'water.m1_bbl', fam: 'vol', n: 'watermeter watermeterreading' }, { k: 'water.rate_bwpd', fam: 'liq', n: 'waterrate water qw' },
-        { k: 'sand_pptb', free: 'lb/1000bbl pptb', n: 'sand' }, { k: 'h2s_ppm', free: 'ppm ppmv', n: 'h2s' }, { k: 'co2_pct', free: '% mol% mole%', n: 'co2' }, { k: 'cl_ppm', free: 'mg/l ppm', n: 'cl chloride chlorides' },
+        { k: 'sand_pptb', free: 'lb/1000bbl pptb g/m3 g/m³ mg/l', n: 'sand' }, { k: 'h2s_ppm', free: 'ppm ppmv', n: 'h2s' }, { k: 'co2_pct', free: '% mol% mole%', n: 'co2' }, { k: 'cl_ppm', free: 'mg/l ppm', n: 'cl chloride chlorides' },
         { k: 'clock', n: 'clock timeofday' }, { k: 'event.type', n: 'event' }, { k: 'period', n: 'period' }, { k: 'sample.id', n: 'sample sampleid' }, { k: 'sample.kind', n: 'kind samplekind' },
         { k: 'remark', n: 'remark remarks comment comments note notes' }
     ];
@@ -858,7 +880,7 @@
         return { h: null, unit: null };
     }
     function _headConv(h, unit) {
-        if (h.free) return h.free.split(' ').indexOf(_uNorm(unit)) !== -1 ? { f: function (v) { return v; } } : null;
+        if (h.free) return h.free.split(' ').indexOf(_uNorm(unit)) !== -1 ? { f: h.k === 'sand_pptb' && /^(g|mg)\//.test(_uNorm(unit)) ? function (v) { return v * 158.987294928 / 453.59237; } : function (v) { return v; } } : null;
         if (!h.fam) return null;
         var c = _unitConv(unit, h.fam); return c.err ? null : c;
     }
@@ -951,7 +973,7 @@
         if (M.refuse) { _note(M.refuse); return M; }
         if (!M.cols.length && !M.dates) { _note('None of the headings could be placed: nothing was stored.' + left); return M; }
         if (!M.rows.length) { _note('No row could be read below the headings: nothing was stored.' + left + _badText(M.bad)); return M; }
-        if ($('tl_dlg_paste') && !(ST.dlg && ST.dlg.n === 'paste')) _dlgOpen('paste');      // a file or a cell: the preview stands in the box
+        if ($('tl_dlg_paste') && !(ST.dlg && ST.dlg.n === 'paste')) _dlgOpen('paste', true);      // a file or a cell: the preview stands in the box
         if (file) { _dlgSrc(true); ST.fromFile = true; }
         ST.pv = { M: M, at: _freshFrom(row0), rows: ST.rows, n: ST.rows.length, box: !!fromBox };
         _pvPaint();
@@ -1009,10 +1031,12 @@
         var cd = ev.clipboardData || G.clipboardData, text = cd && typeof cd.getData === 'function' ? cd.getData('text') : '';
         if (!text || !/[\t\n;]/.test(text)) return;   // one value: the browser's own paste
         if (ev.preventDefault) ev.preventDefault();
+        // one cell of a spreadsheet: its text ends with a line break. It is typed into the cell, with everything a cell reads
+        var one = text.replace(/[\r\n]+$/, ''); if (!/[\t\n;]/.test(one)) { if (t.tagName !== 'SELECT') { t.value = one.trim().replace(/^"(.*)"$/, '$1'); if (_entry(t) && t.select && _doc().activeElement === t) t.select(); } return; }
         // into the columns one sees; a block wider than what is left of them fits only the whole sheet, hidden columns included
-        var cols = _vis(), all = _cols(ST.setup), k = t.getAttribute('data-k'), at = function (l) { return l.map(function (c) { return c.k; }).indexOf(k); }, c0 = at(cols), a0 = at(all), w = _splitBlock(text).reduce(function (m, l) { return Math.max(m, l.length); }, 0), r0 = +t.getAttribute('data-r');
-        if (w > cols.length - c0 && w <= all.length - a0) { cols = all; c0 = a0; } var names = cols.slice(c0, c0 + w).map(function (c) { return c.l; });
-        ST.edit = null; _pasteBlock(text, r0, c0, false, cols, names.length > 5 ? names.slice(0, 4).join(', ') + ' to ' + names[names.length - 1] : names.join(', ')); if (!ST.pv) _focusCell(r0, k);
+        var cols = _vis(), all = _cols(ST.setup), k = t.getAttribute('data-k'), at = function (l) { return l.map(function (c) { return c.k; }).indexOf(k); }, c0 = at(cols), a0 = at(all), w = _splitBlock(text, true).reduce(function (m, l) { return Math.max(m, l.length); }, 0), r0 = +t.getAttribute('data-r');
+        if (w > cols.length - c0 && w <= all.length - a0) { cols = all; c0 = a0; }
+        ST.edit = null; _pasteBlock(text, r0, c0, false, cols, _names(cols.slice(c0, c0 + w))); if (!ST.pv) _focusCell(r0, k);
     }
 
     function _exportCsv() {
@@ -1412,7 +1436,10 @@
                     '</td><td>' + (p.stable === null ? '—' : (p.stable ? '&#10003; yes' : '&#9888; no')) + '</td>' +
                     (anyU ? '<td>' + (p.u95 && _fin(p.u95.oil_pct) ? '±' + _fmt(p.u95.oil_pct, 2) : '—') + '</td><td>' + (p.u95 && _fin(p.u95.gas_pct) ? '±' + _fmt(p.u95.gas_pct, 2) : '—') + '</td>' : '') + '</tr>';
             });
+            var all = P.length > 1 && G.WTS_testlog.wholeTest ? G.WTS_testlog.wholeTest(c.rows, { setup: ST.setup, of: P }) : null;
+            if (all) h += '<tr class="tl-all"><td><b>Whole test</b></td><td></td><td>' + _fmt(all.t0, 2) + '</td><td>' + _fmt(all.t1, 2) + '</td><td></td><td></td><td></td><td></td><td>' + _cmp(all.cum.oil_stb, 'volume', 1) + '</td><td>' + (_fin(all.cum.gas_mscf) ? _cmp(all.cum.gas_mscf / 1000, 'gasVolume', 4) : '—') + '</td><td></td>' + (anyU ? '<td></td><td></td>' : '') + '</tr>';
             h += '</tbody></table></div>';
+            if (all) h += _lostRow(all);
             // a period with more than one choke size, said at the periods; the periods change only with the button
             var mix = Fd.filter(function (f) { return f.code === 'CHOKE_MIX'; });
             mix.forEach(function (f) { h += '<div class="verdict-warn" style="color:var(--yellow)">⚠ ' + _esc(f.text) + '</div>'; });
@@ -1461,13 +1488,15 @@
         h += '<div class="tl-two" data-wts-pane="checks"><div class="rbox tl-cu"><div class="rbox-title" data-short="Clean-up (your criteria, not a standard)">④ Clean-up advisory (your criteria — not a standard)</div>';
         if (!cu.items.length) h += '<div class="tl-l">No criteria are set, so clean-up is not judged. They stand in Set-up.</div>';
         else {
-            cu.items.forEach(function (it) { h += '<div class="rrow"><span class="rl">' + _esc(it.label) + '</span><span class="rv">' + (it.pass === null ? '— not enough rows' : (it.pass ? '✓ ' : '⚠ ') + (_fin(it.value) ? _fmt(it.value, 2) : _esc(it.value)) + ' (criterion ' + (_fin(it.limit) ? _fmt(it.limit, 2) : _esc(it.limit)) + ')') + '</span></div>'; });
+            cu.items.forEach(function (it) {
+                if (it.key === 'sand' && _metric()) it = { label: it.label.replace('lb/1000 bbl', _ulab('sandLiquid')), pass: it.pass, value: _toDisp(it.value, 'sandLiquid'), limit: _toDisp(it.limit, 'sandLiquid') };
+                h += '<div class="rrow"><span class="rl">' + _esc(it.label) + '</span><span class="rv">' + (it.pass === null ? '— not enough rows' : (it.pass ? '✓ ' : '⚠ ') + (_fin(it.value) ? _fmt(it.value, 2) : _esc(it.value)) + ' (criterion ' + (_fin(it.limit) ? _fmt(it.limit, 2) : _esc(it.limit)) + ')') + '</span></div>'; });
             h += cu.advisory === 'complete' ? '<div style="color:var(--green)">✓ Clean-up complete against your criteria (advice, not a standard).</div>' : '<div style="color:var(--yellow)">⚠ Clean-up not yet complete against your criteria (advice, not a standard).</div>';
         }
         h += '</div>';
         // ⑤ checks
         h += '<div class="rbox"><div class="rbox-title" data-short="Data checks">⑤ Data checks</div>';
-        if (!Fd.length) h += '<div style="color:var(--green)">✓ No data-check findings.</div>';
+        if (!Fd.length) h += (c.warnings || []).some(_newWarn) || (c.errors || []).length ? '' : '<div style="color:var(--green)">✓ No data-check findings.</div>';
         else {
             h += '<div class="tl-fwrap" style="max-width:100%;overflow-x:auto"><table class="dtable" id="tl_ftable" data-no-stack><thead><tr><th>Check</th><th>Rows</th><th>Finding</th></tr></thead><tbody>';
             Fd.forEach(function (f) { h += '<tr><td>' + (f.severity === 'warn' ? '⚠ ' : 'ⓘ ') + '<span data-word="' + _esc(WORD[f.code] || f.code) + '">' + _esc(f.code) + '</span></td><td class="tl-rowsof">' + f.rows.slice(0, 12).map(function (x) { return '<span class="tl-go" role="link" tabindex="0" data-go="' + (x + 1) + '" title="Go to this row">' + (x + 1) + '</span>'; }).join(', ') + (f.rows.length > 12 ? '<span class="tl-more"> …</span>' : '') + '</td><td>' + _finding(f) + '</td></tr>'; });
@@ -1475,8 +1504,57 @@
         }
         (c.warnings || []).filter(_newWarn).slice(0, 5).forEach(function (w) { h += '<div style="color:var(--yellow);margin-top:4px">⚠ ' + _esc(w.msg) + '</div>'; });
         (c.errors || []).forEach(function (e) { h += '<div class="val-error">' + _esc(e) + '</div>'; });
-        return h + '</div></div>' + _method();
+        return h + '</div></div>' + _readingsBox() + _method();
     }
+    // 6.6: what flowed between two periods stands in none of them; said under the periods with its volumes (engine: wholeTest)
+    function _lostText(a) {
+        var g = a.gaps, L = a.lost, h = Math.max(a.h, g.reduce(function (m, x) { return m + x.h; }, 0)), v = []; if (!(h > 0.005)) return null;
+        if (_fin(L.oil_stb)) v.push(_uf(L.oil_stb, 'volume', 1, 'STB') + ' oil'); if (_fin(L.water_bbl)) v.push(_uf(L.water_bbl, 'volume', 1, 'bbl') + ' water'); if (_fin(L.gas_mscf)) v.push(_uf(L.gas_mscf / 1000, 'gasVolume', 4, 'MMscf', 3) + ' gas');
+        return ['In no period: ' + _fmt(h, 2) + ' h ' + (g.length === 1 ? 'between ' + g[0].from + ' and ' + g[0].to : 'between the periods'), v.length ? v.join(' · ') : 'no rate on the row that opens the next period'];
+    }
+    function _lostRow(a) { var x = _lostText(a); return x ? '<div class="rrow tl-lost"><span class="rl">' + _esc(x[0]) + '</span><span class="rv">' + _esc(x[1]) + '</span></div>' : ''; }
+    // 6.6: the readings for the report: the columns that stand on the sheet and hold a value, the worked-out rates, the last REPN rows. Out of sight on the page
+    var REPN = 60;
+    // → { head, rows, note } | { note } | null (no reading)
+    function _readingsOf() {
+        var R = [], num = _numbers(), comp = _compOf(), n;
+        (ST.rows || []).forEach(function (r, i) { if (num[i] !== null) R.push({ r: r, n: num[i], c: comp[i] }); }); n = R.length; if (!n) return null;
+        if (_view().rep === false) return { note: 'The ' + _many(n) + ' of the sheet ' + (n === 1 ? 'is' : 'are') + ' not in this report: Readings in the report is switched off (More).' };
+        R = R.slice(-REPN); var cols = _vis().filter(function (c) { return R.some(function (x) { var v = _get(x.r, c.k); return v !== undefined && v !== null && v !== ''; }); }), cs = COMP.filter(function (x) { return R.some(function (y) { return _comp(x[0], y.c) !== '—'; }); });
+        var th = function (l, u) { return l + (u ? ' (' + u + ')' : ''); };
+        return { head: ['Row'].concat(cols.map(function (c) { return th(c.l, _colUnit(c)); }), cs.map(function (x) { return th(x[1], _ulab(x[2], x[3])); })), rows: R.map(function (x) {
+            return [String(x.n)].concat(cols.map(function (c) { var v = _get(x.r, c.k); return c.type ? String(v == null ? '' : v) : _cellShow(v, c); }), cs.map(function (y) { return _comp(y[0], x.c); }));
+        }), note: n > REPN ? 'The last ' + REPN + ' of ' + n + ' readings. All of them: More, Readings as .csv.' : '' };
+    }
+    function _readingsBox() {
+        var m = _readingsOf(), row = function (l, t) { return '<tr>' + l.map(function (x) { return '<' + t + '>' + _esc(x) + '</' + t + '>'; }).join('') + '</tr>'; }; if (!m) return '';
+        return '<div class="rbox wts-pane-off" inert aria-hidden="true"><div class="rbox-title">Readings</div>' + (m.head ? '<table class="dtable"><thead>' + row(m.head, 'th') + '</thead><tbody>' + m.rows.map(function (r) { return row(r, 'td'); }).join('') + '</tbody></table>' : '') + (m.note ? '<div><b>Notes</b> ' + _esc(m.note) + '</div>' : '') + '</div>';
+    }
+    // the job reports (host) ask for the same table and for the whole test also while the page is closed: the stored sheet stands in for a moment
+    function _asPage(f) {
+        if (_mounted()) return f(); var K = ['rows', 'setup', 'view', 'seen', 'last', 'fresh', 'typed'], was = K.map(function (k) { return ST[k]; }), T = G.WTS_testlog, s = G.WTS_testlog_store.load();
+        try { ST.rows = s.rows; ST.setup = s.setup; ST.view = _viewLoad(); ST.seen = {}; ST.fresh = []; ST.typed = []; ST.last = T.compute(s.rows, s.setup); return f(); } catch (e) { return null; } finally { K.forEach(function (k, i) { ST[k] = was[i]; }); }
+    }
+    G.WTS_testlog_store.readings = function () { return _asPage(_readingsOf); };
+    // 6.6: the last complete readings as other pages take them (Field units): the gas row with differential, static pressure and temperature; the last two readings of
+    // the oil meter with the minutes between them; the set-up they are worked out with. A sheet that holds rates has no such readings
+    G.WTS_testlog_store.last = function () {
+        return _asPage(function () {
+            var R = _real(), S = ST.setup, o = { patm: _patmSheet() }, i, k, r, g, a, b;
+            if (S.gas.mode === 'orifice') {
+                for (i = R.length - 1; i >= 0 && !o.gas; i--) { g = R[i].gas; if (g && _fin(g.hw_inH2O) && _fin(g.ps_psig) && _fin(g.tf_F)) o.gas = { t: R[i].t, hw: g.hw_inH2O, ps: g.ps_psig, tf: g.tf_F }; }
+                o.set = { D: S.gas.D_in, d: S.gas.d_in, sg: S.gas.sg, co2: S.gas.co2_pct || 0, h2s: S.gas.h2s_pct || 0, n2: S.gas.n2_pct || 0, mu: S.gas.mu_cp > 0 ? S.gas.mu_cp : 0.012, k: S.gas.k > 1 ? S.gas.k : 1.3, pc: S.gas.pc === 'sutton' ? 'sutton' : 'standing' }; k = G.WTS_testlog.aga3Input({}, S); o.set.TbF = k.TbF; o.set.Pb = k.Pb;
+            }
+            if (S.oil.mode === 'meter') for (i = R.length - 1; i > 0 && !o.oil; i--) {
+                r = R[i]; b = r.oil && _fin(r.oil.m1_bbl) && _fin(r.t); if (!b) continue; for (k = i - 1; k >= 0 && !a; k--) if (R[k].oil && _fin(R[k].oil.m1_bbl) && _fin(R[k].t)) a = R[k];
+                if (a && r.t > a.t && r.oil.m1_bbl >= a.oil.m1_bbl) o.oil = { t: r.t, m0: a.oil.m1_bbl, m1: r.oil.m1_bbl, min: Math.round((r.t - a.t) * 6e5) / 1e4, bsw: _fin(r.bsw_pct) ? r.bsw_pct : null, mf: S.oil.mf, shrink: S.oil.shrink, api: S.oil.api_obs, th: S.oil.t_hyd_F, tline: S.oil.t_line_F }; else break;
+            }
+            // the shut-in wellhead pressure: the highest of the last shut-in period
+            var c = ST.last && G.WTS_testlog.periods(ST.last.rows, { setup: S }).filter(function (p) { return p.kind === 'shutin'; }).pop(), w = c ? c.rows.map(function (j) { return ST.last.rows[j].whp_psig; }).filter(_fin) : []; if (w.length) o.pws = Math.max.apply(null, w);
+            return o;
+        });
+    };
+    G.WTS_testlog_store.whole = function () { return _asPage(function () { var T = G.WTS_testlog, a = T.wholeTest(ST.last ? ST.last.rows : [], { setup: ST.setup }); return a.periods > 1 ? { t0: a.t0, t1: a.t1, cum: a.cum, lost: _lostText(a) } : null; }); };
     // on the screen a finding names the reading and not its key; the report keeps the words of the engine
     function _finding(f) {
         var x = String(f.text), n = f.code === 'RANGE' && f.field ? NAME[f.field] || { oil_stbd: 'Oil rate', gas_mscfd: 'Gas rate', water_bwpd: 'Water rate', dsc_F: 'Temperature downstream of the choke' }[f.field] : null, y = n ? x.split('Value of ' + f.field).join(n) : f.code === 'FROZEN' && f.field === 'sep_psig' ? x.replace(/check the gauge\.$/, 'check the gauge. A steady controller does this too.') : x;
@@ -1508,7 +1586,7 @@
             G.WTS_testlog_ext.forEach(function (x) { if (!x || typeof x.status !== 'function') return; try { var t = x.status(); if (t && t.text) r.text = (r.text + ' · ' + String(t.text)).slice(0, 80); } catch (e) { /* ignore */ } });
             return r;
         },
-        hooks: { silent: true, after: function () { if ($('tl_root')) { ST.rows = _rowsLoad(); ST.view = _viewLoad(); G.calcTestLog(); _renderGrid(); _histBoxes(); _gates(); if (ST.panes && !ST.shown) ST.panes.open(ST.rows.length ? 'readings' : 'setup'); } } },
+        hooks: { silent: true, after: function () { if ($('tl_root')) { ST.rows = _rowsLoad(); ST.view = _viewLoad(); G.calcTestLog(); _renderGrid(); _histBoxes(); _gates(); _folds(); if (ST.panes && !ST.shown) ST.panes.open(ST.rows.length ? 'readings' : 'setup'); } } },
         find: _find,
         render: render
     };

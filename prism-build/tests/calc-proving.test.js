@@ -282,7 +282,7 @@ module.exports = [
     wp: WP,
     run(app, assert) {
       open(app);
-      set(app, { pv_tsw: '0.5' }); calc(app);
+      set(app, { pv_tsw: '0.5', pv_iv3: '49.951', pv_am1: '1004.6' }); calc(app);      // 6.6 (s3): a tab with the example values alone is not in the report beside own values
       const model = app.win.collectPageReport(app.el('pgBody'), { charts: false });
       const rt = model.results.map((x) => x.title);
       ['Liquid Properties', 'Meter Proving', 'Net Standard Volume', 'Oil & Gas BS&W / Shrinkage Audit Trail'].forEach((t) => assert.ok(rt.indexOf(t) !== -1, 'results ' + t + ': ' + rt.join(' | ')));

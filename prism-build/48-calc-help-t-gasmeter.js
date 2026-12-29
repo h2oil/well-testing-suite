@@ -7,7 +7,7 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-gasmeter', routes: ['aga3', 'orifice'], build: function () {
 return { guides: {
 
-aga3: { route: 'aga3', reviewed: 'v6.6', reviewedSrc: 'ede6e3c5', units: 'dual', keywords: ['orifice meter', 'gas rate', 'plate', 'flow computer', 'beta', 'differential'],
+aga3: { route: 'aga3', reviewed: 'v6.6', reviewedSrc: '7ecd345d', units: 'dual', keywords: ['orifice meter', 'gas rate', 'plate', 'flow computer', 'beta', 'differential'],
 purpose: 'Gas rate through an orifice meter from the plate, the differential, the static pressure and the temperature.',
 notDocumented: [{ id: 'a_ps_go', why: 'button, described at the step start' }], boldExempt: ['Enter', 'Append rate step to PRiSM'],
 topics: [{ id: 'aga3', title: 'AGA-3 gas metering', alias: ['page'],
@@ -36,7 +36,7 @@ inputs: ['Diff Pressure~a_dP~d~50~Average over the reading, not a peak. The rate
 'Base Temp~a_Tb~t~60~Of the contract or the report, not of the line.',
 'Base Pressure~a_Pb~~{{14.696|pressureBase|3}}~Of the contract. {{14.65|pressureBase|2}} and {{14.73|pressureBase|2}} give rates 0.5 % apart.',
 'Step start, hours on the PRiSM data clock~a_ps_t~~~In the box of **Send to ▾**, **PRiSM rate history**. Type when this rate began, later than the last step in [[prism]]. Then press **Append rate step to PRiSM**.'],
-outputs: ['Gas Rate~The same rate per hour, per day in thousands and per day in millions, at your base conditions.', 'Beta Ratio~Bore over pipe. The method holds from 0.10 to 0.75.',
+outputs: ['Gas Rate~The same rate per hour, per day in thousands and per day in millions, at your base conditions. In Metric Sm³ come first.', 'Beta Ratio~Bore over pipe. The method holds from 0.10 to 0.75.',
 'Discharge Coeff~About 0.60. Far from it: check the bore and the pipe.', 'Expansion Factor (Y1)~Close to 1. Well below it the differential is high for the line pressure.',
 'Z-Factor, Z Source~The compressibility in use, and whether it was worked out or typed.', 'Static Pressure, absolute Pf1~Your gauge pressure with the air pressure added. Compare it with the flow computer.',
 'Pipe Reynolds No.~Below 4,000 the rate is not reliable.', 'AGA-3 Factors~The factors one by one, to compare with a flow computer line by line. **More ▾** copies the table.'],
@@ -55,7 +55,7 @@ method: ['The rate is the product of the factors in the table and √(differenti
 'Z is Dranchuk and Abou-Kassem with the Wichert and Aziz correction for CO2 and H2S. Fpv is √(Zb / Zf).',
 '**Use calculated Z** puts the Z of [[gaspvt]] at your pressure and temperature into the field. Press it again after a change.'],
 limits: ['Dry gas only. Liquid in the gas makes the plate read high.', 'Runs of {{2|lengthSmall}} and larger, beta 0.10 to 0.75, x1 (differential over absolute pressure) up to 0.2.',
-'The plate is not corrected for its own thermal expansion.', 'One reading at a time. For a whole test use [[testlog]].'],
+'The plate is not corrected for its own thermal expansion.', 'One reading at a time. For a whole test use [[testlog]]; **Take from ▾** brings its last reading here.'],
 example: { title: 'The values the page opens with', set: { a_pD: 4.026, a_oD: 2, a_tap: 'flange', a_dP: 50, a_Ps: 500, a_Tf: 80, a_Patm: 14.696, a_SG: 0.65, a_sgb: 'real', a_CO2: 0.5, a_H2S: 0, a_N2: 1, a_pc: 'standing', a_mu: 0.012, a_k: 1.3, a_Z: '', a_Tb: 60, a_Pb: 14.696 }, calc: 'calcAGA3',
 setup: ['{{2|lengthSmall}} plate in a {{4.026|lengthSmall}} run, {{50|pressureSmall60}}, {{500|pressureG}}, {{80|temperature}}, gravity 0.65.'],
 result: ['{{4122.5|gasRateSmall|1}}. Beta 0.4968, Cd 0.6031, Y1 0.99884, Z 0.9153.', 'The same readings with {{2.125|lengthSmall|3}} typed for the plate give {{4702.5|gasRateSmall|1}}, 14 % too much.'],
@@ -68,7 +68,7 @@ refs: [{ std: 'AGA Report No. 3 / API MPMS Ch. 14.3', note: 'orifice flow equati
 shots: [{ id: 'view', view: 'both', alt: 'AGA-3 page: fields at the left, rate and factors at the right', caption: 'The page as it opens', callouts: [{ sel: '#a_dP', n: 1 }, { sel: '#a_pD', n: 2 }] },
 { id: 'res', view: 'desktop', target: '#a_res', alt: 'Flow Results, Intermediate Values and the factors', caption: 'Results for the values the page opens with', callouts: [{ sel: '#a_res .rbox', n: 3 }] }] },
 
-orifice: { route: 'orifice', reviewed: 'v6.6', reviewedSrc: 'd4de3183', units: 'dual', keywords: ['plate', 'bore', 'beta', 'DP cell', 'plate change', 'transmitter range'],
+orifice: { route: 'orifice', reviewed: 'v6.6', reviewedSrc: '9633c1e6', units: 'dual', keywords: ['plate', 'bore', 'beta', 'DP cell', 'plate change', 'transmitter range'],
 purpose: 'Picks the orifice bore that keeps the differential inside your window of the transmitter range at a target gas rate.',
 notDocumented: [{ id: 'op_calc', why: 'the page calculates after every entry; the button has no place on the screen' }],
 topics: [{ id: 'orifice', title: 'Orifice plate selection', alias: ['page'],

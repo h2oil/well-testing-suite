@@ -17,6 +17,8 @@
 //   aside(line, title)           a line that is always there: as a fold with that title, or out of sight without one. It stays in the report
 //   lists(root, {id: px})        a list with long texts gets the line, its name px wide; the whole text is its tooltip
 //   wrong(F)                     a tab with a field that is not right shows ✗
+//   opening(ids)                 do all these fields still hold what the page opened with?
+//   example(boxes, on)           these boxes hold example values: they stay out of every report (data-rp-example)
 // ════════════════════════════════════════════════════════════════════
 (function () {
     'use strict';
@@ -148,7 +150,14 @@
         var l = F.root.querySelectorAll('.val-error li'), U = G.WTS_units, e = [].filter.call(F.root.querySelectorAll('.input-err'), function (x) { return shown(x) !== '' && x.getClientRects().length; })[0];      // a phone: the lines stand far below the fields, so one is said at its field too
         if (l.length === 1 && e && U && U.entryNote && l[0].getClientRects().length && l[0].getBoundingClientRect().top > G.innerHeight) U.entryNote(e, l[0].textContent);
     }
-    G.WTS_gridPaste = { read: read, box: box, mount: mount, cells: cells, write: write, offer: offer, closed: closed, aside: aside, lists: lists, wrong: wrong };
+    function opening(ids) {
+        var U = G.WTS_units, same = true, go = function () { same = ids.every(function (id) {
+            var e = $(id); if (!e) return true; if (e.type === 'checkbox') return e.checked === e.defaultChecked; if (e.tagName === 'SELECT') { var o = e.options, d = 0; [].forEach.call(o, function (x, i) { if (x.defaultSelected) d = i; }); return e.selectedIndex === d; }
+            var a = String(e.value).trim(), b = String(e.defaultValue).trim(); return a === b || (e.type === 'number' && a !== '' && b !== '' && Math.abs(+a - +b) <= 1e-9 * Math.max(1, Math.abs(+b)));
+        }); }; if (U && U.runCanonical) U.runCanonical(go); else go(); return same;
+    }
+    function example(boxes, on) { [].forEach.call(boxes || [], function (b) { if (!b) return; if (on) b.setAttribute('data-rp-example', ''); else b.removeAttribute('data-rp-example'); }); }
+    G.WTS_gridPaste = { opening: opening, example: example, read: read, box: box, mount: mount, cells: cells, write: write, offer: offer, closed: closed, aside: aside, lists: lists, wrong: wrong };
 })();
 
 // === SELF-TEST ===

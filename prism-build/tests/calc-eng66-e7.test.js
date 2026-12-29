@@ -139,7 +139,7 @@ module.exports = [
     run(app, assert) {
       open(app, 'proving'); const tile = (n) => { const e = Array.from(app.$('pgBody').querySelectorAll('.wts-a')).filter((x) => txt(x).indexOf(n) === 0)[0]; return e.className; };
       let t = res(app, 'pv_res'); assert.match(t, /Meter factor MF \(proven\) ?1\.0012/); assert.match(t, /6,188\.04 bbl/); assert.strictEqual(bad(app).length, 0, bad(app).join(' | ')); assert.ok(!/bad/.test(tile('Net std')));
-      enter(app, 'pv_iv3', '48.5'); t = res(app, 'pv_res'); assert.match(t, /Meter factor MF \(proving failed\)/); assert.ok(!/\(proven\)/.test(t));
+      enter(app, 'pv_tsw', '0.36'); /* a ticket of one's own: that of the page is an example beside own runs (R4 s3) */ enter(app, 'pv_iv3', '48.5'); t = res(app, 'pv_res'); assert.match(t, /Meter factor MF \(proving failed\)/); assert.ok(!/\(proven\)/.test(t));
       const rng = 100 * (49.97 / 48.5 - 1);      // about the range of the volumes: 3.03 %
       const m = /✗ The proving failed \(repeatability ([\d.]+) %, limit 0\.05 %\): this factor is not proven\. Repeat the proving, or type the factor to use\./.exec(t); assert.ok(m, t.slice(0, 200)); near(assert, +m[1], rng, 0.02);
       assert.match(report(app), /The proving failed \(repeatability/); ['Meter factor', 'Repeatability', 'Net std'].forEach((n) => assert.match(tile(n), /bad/, n));
@@ -147,7 +147,7 @@ module.exports = [
       enter(app, 'pv_amf', ''); assert.match(res(app, 'pv_res'), /× meter factor \(proving failed\)/); assert.match(tile('Net oil'), /bad/);
       enter(app, 'pv_tmf', '1.0012'); assert.match(res(app, 'pv_res'), /Meter factor MF \(typed\)/); assert.ok(!/bad/.test(tile('Net std')), 'a typed factor is the user\'s own');
       open(app, 'oilgas'); s = menu(app, 'Take from').filter((x) => /Meter Proving/.test(x.t)); assert.ok(s.length === 1 && s[0].off && /proving failed/.test(s[0].t), JSON.stringify(s.map((x) => x.t))); shut(app);
-      open(app, 'proving'); put(app, { pv_iv3: '49.95', pv_tmf: '', pv_amf: '1', pv_pe: '150' }); assert.strictEqual((res(app, 'pv_res').match(/✗ The vapour pressure is above the pressure at the meter: the liquid boils there/g) || []).length, 2, 'at the runs and at the ticket'); assert.match(tile('Repeatability'), /bad/);
+      open(app, 'proving'); put(app, { pv_iv3: '49.951', pv_tmf: '', pv_amf: '1', pv_pe: '150' }); assert.strictEqual((res(app, 'pv_res').match(/✗ The vapour pressure is above the pressure at the meter: the liquid boils there/g) || []).length, 2, 'at the runs and at the ticket'); assert.match(tile('Repeatability'), /bad/);
       assert.ok(menu(app, 'Send to').filter((x) => /Oil & Gas/.test(x.t))[0].off); shut(app);
       put(app, { pv_pe: '0', pv_tpm: '0' }); assert.strictEqual(bad(app).length, 0, 'ticket at 0 psig with no vapour pressure: quiet');
       enter(app, 'pv_pe', '100'); assert.ok(!/✗ Repeat/.test(res(app, 'pv_res'))); assert.match(res(app, 'pv_res'), /liquid boils/, 'prover at 95 psig');
@@ -216,7 +216,7 @@ module.exports = [
     name: 'E7.m6 sepqc: no ✓ for the recombination while a bottle fails', wp: 'V66G',
     run(app, assert) {
       open(app, 'sepqc'); assert.ok(lines(app).some((l) => /^✓ Recombine the separator gas/.test(l)) || /✓ Recombine/.test(res(app, 'sq_res')));
-      put(app, { sq_bps1: '300', sq_bps2: '300', sq_bpo3: '200', sq_bpo4: '200' }); const t = res(app, 'sq_res'); assert.ok(!/✓ Recombine/.test(t)); assert.match(t, /✗ Do not recombine yet: 4 checks failed\./); assert.match(t, /Recombination GOR \(separator gas \/ separator liquid\) ?2,422\.8/, 'the number stays'); assert.match(report(app), /Do not recombine yet/);
+      put(app, { sq_shr: '0.91', /* one's own rates, or the box is an example and not in the report (R4 s3); the factor counts only with Typed */ sq_bps1: '300', sq_bps2: '300', sq_bpo3: '200', sq_bpo4: '200' }); const t = res(app, 'sq_res'); assert.ok(!/✓ Recombine/.test(t)); assert.match(t, /✗ Do not recombine yet: 4 checks failed\./); assert.match(t, /Recombination GOR \(separator gas \/ separator liquid\) ?2,422\.8/, 'the number stays'); assert.match(report(app), /Do not recombine yet/);
       metric(app, true); assert.match(res(app, 'sq_res'), /✗ Do not recombine yet: 4 checks failed\./); const e = Array.from(app.$('pgBody').querySelectorAll('.wts-a')).filter((x) => /^Recombine at/.test(txt(x)))[0]; assert.match(e.className, /bad/);
     },
   },

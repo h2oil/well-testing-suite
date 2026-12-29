@@ -407,6 +407,11 @@
             imperial: { unit: 'lb/MMscf',  label: 'lb/MMscf',   factor: 0.45359237 / 0.028316846592, offset: 0 },
             metric:   { unit: 'kg/1e6Sm3', label: 'kg/10⁶ Sm³', factor: 1,                            offset: 0 }
         },
+        // Sand in a produced liquid (6.6): lb per 1000 bbl <-> g/m³ (453.59237 g / 158.987294928 m³ = 2.85301).
+        sandLiquid: {
+            imperial: { unit: 'lb/1000 bbl', label: 'lb/1000 bbl', factor: 453.59237 / 158.987294928, offset: 0 },
+            metric:   { unit: 'g/m3',        label: 'g/m³',        factor: 1,                         offset: 0 }
+        },
         // 5.3 Wave 0 (docs/V5X-PLAN.md §5.3.4 / §5.3.5): drilling-fluid rheology and trip speed (appended; unitTable() is first-wins, so no
         // existing spelling changes category). Shear stress (yield point τy, wall stress τw) in lbf/100 ft² ↔ Pa, consistency index K in
         // lbf·sⁿ/100 ft² ↔ Pa·sⁿ: 1 lbf/100 ft² = 4.4482216152605 N / 9.290304 m² = 0.47880259 Pa (exact definitions). Dial readings and a YP
@@ -1157,6 +1162,12 @@
         return system !== 'metric' && Math.abs(r - value) > 1e-3 * Math.abs(value) ? Number(value.toPrecision(6)) : r;
     }
 
+    // data-wts-dp on a field: the decimals of its metric text (a limit of 5 psi reads 34.5 kPa; the exact value is kept beside it)
+    function _roundEl(el, value, category, system) {
+        var d = system === 'metric' && el && el.getAttribute ? el.getAttribute('data-wts-dp') : null;
+        return d ? Number(value.toFixed(+d)) : _roundForDisplay(value, category, system);
+    }
+
     // Convert one input element's displayed value fromSys -> toSys.
     // Exact round-trip: the pre-conversion text is remembered on the
     // node, and if the field is still showing exactly what we wrote
@@ -1204,7 +1215,7 @@
             : (toSys === 'imperial' ? parseFloat(canon) : convertCategory(parseFloat(canon), cat, 'imperial', toSys));
         if (typeof converted !== 'number' || !isFinite(converted)) return;
         if (canon === null) canon = fromSys === 'imperial' ? cur : _canonOf(raw, cat, fromSys);
-        try { _nset(el, _roundForDisplay(converted, cat, toSys)); } catch (e) { return; }
+        try { _nset(el, _roundEl(el, converted, cat, toSys)); } catch (e) { return; }
         _setMemo(el, cat, fromSys, cur, canon);
     }
 
@@ -1297,7 +1308,7 @@
         } else {
             var d = convertCategory(n, cat, 'imperial', sys);
             if (typeof d !== 'number' || !isFinite(d)) return null;
-            shownNew = String(_roundForDisplay(d, cat, sys));
+            shownNew = String(_roundEl(el, d, cat, sys));
         }
         var before = String(_nget(el));
         // Canonical value the field stands for right now (memo-exact or re-derived).
@@ -1324,7 +1335,7 @@
         if (s === '' || !isFinite(n)) { _inDesc.set.call(this, v); return; }
         var d = convertCategory(n, cat, 'imperial', sys);
         if (typeof d !== 'number' || !isFinite(d)) { _inDesc.set.call(this, v); return; }
-        _inDesc.set.call(this, _roundForDisplay(d, cat, sys));
+        _inDesc.set.call(this, _roundEl(this, d, cat, sys));
         _setMemo(this, cat, 'imperial', s, s);
     }
     function _installAccessor(el) {
@@ -2455,7 +2466,7 @@
                 var e2 = keep[j][0], cat2 = keep[j][1], cs = keep[j][2];
                 var d = convertCategory(parseFloat(cs), cat2, 'imperial', 'metric');
                 if (typeof d !== 'number' || !isFinite(d)) continue;
-                try { _nset(e2, _roundForDisplay(d, cat2, 'metric')); } catch (e) { continue; }
+                try { _nset(e2, _roundEl(e2, d, cat2, 'metric')); } catch (e) { continue; }
                 _setMemo(e2, cat2, 'imperial', cs, cs);
             }
             _syncTaggedOutputs(true);
