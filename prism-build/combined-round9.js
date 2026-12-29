@@ -15578,9 +15578,9 @@ inputs: ['Height~tr_h~L~48~Rectangular tank: inside, up to the overflow.', 'Leng
 'Fluid Weight~tw_ppg~D~8.34~Weight of the liquid. The start value is fresh water; mud and brine are heavier.', 'Fluid Volume~tw_gal~~{{1000|volumeSmall}}~Take the full tank for the worst case. The button **weigh** fills it.', 'Tare Weight~tw_tare~~{{4|massTon}}~Of the empty tank with its skid, from its plate. Short tons in Field units.', 'Tank Footprint~tw_area~~{{50|area}}~The ground that carries: the area of the skid, not of the tank.'],
 outputs: ['Total Capacity~The full tank.', 'Fluid Volume~The liquid at this level.', 'Fill %~Share of the capacity.', 'Strapping Factor~Volume per unit of level. Write it in the log: change of level × factor is the volume.', 'Strapping Factor at~Lying tank: it holds only near this level. For a larger step take two volumes.', 'Volume Change~Below 0 the tank was drained.', 'Rate~Per hour and per day.',
 'Total Weight~Tank and liquid. For a lift this is the number for the crane.', 'Deck Loading~Compare it with the load the deck or the ground may carry.'],
-verdicts: [],
+verdicts: ['⚠~is above the height of the tank~The result is the full tank. Check the reading and its unit.'],
 method: ['Volume from the inside size. The lying tank is a cylinder with flat ends, its level cuts a segment off the circle.', 'Rate: difference of the two volumes over the time between them, taken to 24 hours.'],
-limits: ['A tank that does not stand level reads wrong. Dip it at both ends and take the mean.', 'A level above the height shows the full tank: check the reading and its unit.', 'The volume is as it lies in the tank. For stock-tank volume go to [[mcfshr]].'],
+limits: ['A tank that does not stand level reads wrong. Dip it at both ends and take the mean.', 'A level above the height shows the full tank, and a ⚠ line says so: check the reading and its unit.', 'The volume is as it lies in the tank. For stock-tank volume go to [[mcfshr]].'],
 example: { title: 'A rate from two dips', set: TK, calc: 'calcTankRate', setup: ['The rectangular tank of the page, {{24|lengthSmall}} deep, and {{30|lengthSmall}} deep one hour later.'], result: ['{{17.811|volume|2}} and {{22.263|volume|2}}: {{4.45|volume|2}} in one hour.', 'Rate {{106.8|liquidRate|1}}.'], check: FLOW },
 problems: ['The rate jumps from reading to reading~The time is too short. In the tank of the page {{0.25|lengthSmall}} of misreading in one hour is {{4.5|liquidRate|1}}; in half an hour it is twice that.', '“End time must be after start time”~The test went over midnight: add 24 to the end time.', 'Tank and meter do not agree~Look for a valve open to another tank, then for gas in the oil. [[proving]] gives the meter factor.'] }] },
 
@@ -17076,7 +17076,7 @@ pipesz: {
 //
 //   <route>(body)   fluid, vessel, pumpsz, arc, aircomp, gensz, cablesz, vdrop, elec, analogsig; gaspvt(root) and scale(root) for the two plug-in pages
 //   motors()        a motor more or less on Generator Sizing: worked out again
-// Pages with several calculators (fluid, vessel, elec) print the ones that were used: reportCards(). Numbers the units layer wrote stand with four figures: neat().
+// Pages with several calculators (fluid, vessel, elec) print the ones that were used: reportCards(). Numbers the units layer wrote stand rounded: neat().
 // ════════════════════════════════════════════════════════════════════
 (function () {
     'use strict';
@@ -17107,13 +17107,15 @@ pipesz: {
     function under(F, title, card) { var c = card.nodeType ? card : titled(F.root, '.card', card); each(F.root.querySelectorAll('.wts-fold'), function (f) { if (f.querySelector('.wts-fold-t').textContent === title && c && !c.contains(f)) c.appendChild(f); }); }
     // a card without fields (a small table, a guide) stands beside the result where there is room, not under it
     function beside(F) { if (F && F.out) F.out.classList.add('pk-side'); }
-    // A number the units layer wrote (6.5617 ft for 2 m, 13.7895 kPa for 2 psia) stands with four figures. The stored value behind it stays exact until somebody types.
+    // A number the units layer wrote (6.5617 ft for 2 m, 13.7895 kPa for 2 psia) stands with two decimals, small ones with four figures.
+    // Only for a value that was entered in the other unit system: its stored number is short. The stored value behind it stays exact until somebody types.
     var SETV = null; try { SETV = Object.getOwnPropertyDescriptor(G.HTMLInputElement.prototype, 'value'); } catch (e) { SETV = null; }
     function neat(root) {
         if (!SETV || !SETV.set || !root) return;
         each(root.querySelectorAll('input[type=number][data-wts-unit-cat]'), function (e) {
             var m = e.__wts_memo, t = SETV.get.call(e), v = parseFloat(t), n; if (!m || m.canon == null || m.shown !== t || e === D.activeElement || !isFinite(v) || Math.abs(v) >= 1000) return;
-            n = String(Number(v.toPrecision(4))); if (n === t) return; SETV.set.call(e, n); m.shown = n;
+            if (String(m.canon).replace(/^-?[0.]*|\.|0+$/g, '').length > 5) return;      // entered in the unit that is shown: it stays as typed
+            n = String(Number(v.toFixed(Math.max(2, 3 - Math.floor(Math.log10(Math.abs(v) || 1)))))); if (n === t) return; SETV.set.call(e, n); m.shown = n;
         });
     }
     // the words of a closed fold with nothing entered in it
@@ -17130,12 +17132,12 @@ pipesz: {
     // Only those somebody used: an own value in one of its fields, an entry, or a press on the words beside its title. With none used the first, as the page opens.
     // o: {cards: {key: {name, res, fn: [functions of its buttons that count as use], pane, label}}, first: [keys], old: {field: a start value of an earlier release}}
     // The press is kept with the well (wts_report_cards), so it lasts over a page change and a reload.
-    var KEY = 'wts_report_cards', SES = { route: '', used: {}, marks: null };
+    var KEY = 'wts_report_cards', USED = {}, SES = { route: '', marks: null };      // USED: route -> {card: true | false}, what was used in this visit; it lasts over a page that draws itself again
     function kept() { try { return JSON.parse(G.localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } }
     function keep(route, k, on) { var o = kept(), l = (o[route] || []).filter(function (x) { return x !== k; }); if (on) l.push(k); if (l.length) o[route] = l; else delete o[route]; try { if (!Object.keys(o).length) G.localStorage.removeItem(KEY); else if (G.WTS_lsSet) G.WTS_lsSet(KEY, JSON.stringify(o)); else G.localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { /* full: for this visit only */ } }
     function reportCards(F, route, o) {
         var root = F.root;
-        var ks = Object.keys(o.cards), used = {}; SES = { route: route, used: used, marks: marks };
+        var ks = Object.keys(o.cards), used = USED[route] || (USED[route] = {}); SES = { route: route, marks: marks };
         function card(k) { return root.querySelector('[data-fl=' + k + ']'); }
         function own(k) { return [].some.call(card(k).querySelectorAll('input[id]'), function (e) { var v = stored(e.id), d = e.defaultValue, w = o.old && o.old[e.id]; return v === '' || (Math.abs(v - d) > 1e-9 * Math.max(1, Math.abs(d)) && !(w != null && +v === w)); }); }
         function marks() {
@@ -17223,6 +17225,7 @@ pipesz: {
             rules: { av_qn: pos('Normal process flow'), av_qmin: pos('Minimum process flow'), av_api: ['API gravity', -10, Infinity, '°API'], av_ret: ['Bypass return pressure', -14.7, Infinity, 'psig'], av_pso: ['Discharge pressure at shutoff', 0, Infinity, 'psig'], av_pdn: ['Discharge pressure at normal flow', 0, Infinity, 'psig'] } });
     };
     P.aircomp = function (body) {
+        $('ac_p').title = 'Counts once it is above plant air: a line says so, and higher up the type changes';
         beside(kit().mount('aircomp', body, { live: [['calcAirComp', 'ac_res']], now: function (F) { return ['Capacity', F.val('Selected Capacity')]; }, left: [{ head: 'Air', ids: ['ac_q', 'ac_p'] }, { head: 'Duty', ids: ['ac_duty', 'ac_app', 'ac_of'] }], short: { ac_of: 'Oil-free' }, rules: { ac_q: pos('Air flow', 'SCFM'), ac_p: pos('Required pressure', 'psig') } }));
     };
 
@@ -17325,7 +17328,7 @@ pipesz: {
         D.addEventListener('wts:site-patm-changed', function () { var F = kit() && kit().get('pumpsz'); if (F && $('pgk_pumpsz')) { F.run(); if (G.WTS_snapshotNow) G.WTS_snapshotNow(); } else if (G.WTS_shell && G.WTS_shell.markStale) G.WTS_shell.markStale(['pumpsz'], 'site atmospheric pressure'); });
         D.addEventListener('wts:unit-system-changed', function () { var F = kit() && kit().get(); if (F && P[F.route] && F.route.charAt(0) !== '_') neat(F.root); });
         // another well or project: what was used on the last one does not count for it
-        ['wts:project-new', 'wts:project-loaded', 'wts:well-changed'].forEach(function (n) { D.addEventListener(n, function () { Object.keys(SES.used).forEach(function (k) { delete SES.used[k]; }); if (SES.marks && $('pgk_' + SES.route)) SES.marks(); }); });
+        ['wts:project-new', 'wts:project-loaded', 'wts:well-changed'].forEach(function (n) { D.addEventListener(n, function () { Object.keys(USED).forEach(function (r) { Object.keys(USED[r]).forEach(function (k) { delete USED[r][k]; }); }); if (SES.marks && $('pgk_' + SES.route)) SES.marks(); }); });
     }
     if (D && D.head && D.createElement && !$('pk_util_css')) {
         var s = mk('style'); s.id = 'pk_util_css';
@@ -17336,7 +17339,7 @@ pipesz: {
             // Gas PVT and Scale: what one came for first, the chart over the full width, its table under it
             '.main:not([data-w=s]):not([data-w=m]) .pgk #gp_res.pgk-flex{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}.main:not([data-w=s]):not([data-w=m]) .pgk #gp_res.pgk-flex>*{margin:0}.main:not([data-w=s]):not([data-w=m]) .pgk #gp_res>:is(.val-error,.pgk-wait,.wts-fold,[data-at=c]){grid-column:1/-1}' +
             '.main:not([data-w=s]):not([data-w=m]) .pgk #gp_res>[data-at=z]{grid-area:1/1}.main:not([data-w=s]):not([data-w=m]) .pgk #gp_res>[data-at=g]{grid-area:1/2/3/3}.main:not([data-w=s]):not([data-w=m]) .pgk #gp_res>:is([data-at=p],[data-at=s]){grid-area:2/1}.main:not([data-w=s]):not([data-w=m]) .pgk #gp_res.has-sep>[data-at=p]{grid-area:4/1/5/3}.pgk .pgk-res>.rbox.wts-pane-off{position:absolute}' +
-            '.main:not([data-w=s]) .uc-row .fg-item{flex:1 1 120px;min-width:0}.main[data-w=s] .uc-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:6px 8px;align-items:end}.main[data-w=s] .uc-row .fg-item{min-width:0}.main[data-w=s] .uc-row .swap-btn{grid-column:1/-1;justify-self:center;margin:0}.pk-bad::after{content:" ✗";color:var(--red)}.pgk .pk-chart{display:flex;flex-wrap:wrap;gap:0 8px}.pgk .pk-chart>*{flex:1 1 100%;min-width:0;box-sizing:border-box}.pgk .pk-chart>.wts-fold{flex:1 1 240px;order:3;margin:0}.pgk .pk-chart>.wts-fold.is-open{flex-basis:100%}.main:not([data-w=s]) .pk-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:22px}.main:not([data-w=s]) .pk-two>:is(.rbox-title,.wts-fold){grid-column:1/-1}.pk-two>.wts-fold{order:9}.pk-two>.wts-pane-off{position:absolute}' +
+            '.main:not([data-w=s]) .uc-row .fg-item{flex:1 1 120px;min-width:0}.main[data-w=s] .uc-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:6px 8px;align-items:end}.main[data-w=s] .uc-row .fg-item{min-width:0}.main[data-w=s] .uc-row .swap-btn{grid-column:1/-1;justify-self:center;margin:0}.main[data-w=s] :is(#pgk_cablesz,#pgk_pumpsz,#pgk_gensz,#pgk_vdrop,.uc-ref) .dtable{display:table}.pk-bad::after{content:" ✗";color:var(--red)}.pgk .pk-chart{display:flex;flex-wrap:wrap;gap:0 8px}.pgk .pk-chart>*{flex:1 1 100%;min-width:0;box-sizing:border-box}.pgk .pk-chart>.wts-fold{flex:1 1 240px;order:3;margin:0}.pgk .pk-chart>.wts-fold.is-open{flex-basis:100%}.main:not([data-w=s]) .pk-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:22px}.main:not([data-w=s]) .pk-two>:is(.rbox-title,.wts-fold){grid-column:1/-1}.pk-two>.wts-fold{order:9}.pk-two>.wts-pane-off{position:absolute}' +
             '.pk-mot #gs_motors>.fg-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) 62px 28px!important}.pk-mot #gs_motors :is(input,select){height:26px;padding:2px 6px;font-size:13px;box-sizing:border-box;width:100%;min-width:0}.pk-mot #gs_motors button{height:26px;min-height:0;padding:0!important;justify-content:center}' +
             '@media (pointer:coarse){.pk-mot #gs_motors>.fg-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) 62px 36px!important}.pk-mot #gs_motors :is(input,select,button){height:36px;font-size:16px}}';
         D.head.appendChild(s);

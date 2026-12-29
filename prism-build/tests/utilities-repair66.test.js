@@ -3,7 +3,7 @@
 //   UR1  Vessel, Electrical & Pumps, Fluid Properties: the report holds only the calculators that were used; the choice lasts and can be taken back; a refused entry is no use
 //   UR2  Generator: the list of motors is saved after ×, + Add motor and Undo; Undo brings one motor back and leaves the others; focus; wrong numbers refused by name
 //   UR3  an emptied field gets its value back on every page of the lane; limits of pH and gas gravity; whole number of pumps; units typed with the number
-//   UR4  numbers the units layer wrote stand with four figures and are stored exactly
+//   UR4  numbers the units layer wrote stand rounded and are stored exactly; what was typed in the shown unit stays as typed
 //   UR5  D1 Voltage Drop: a current no cable of the size carries; largest cable; Cable Sizing marks the number that fails and says when none fits
 //   UR6  D2 Vessel: allowable stress of the steels, stress above 20,000 psi, limit of the head formula
 //   UR7  D5 Pump Sizing: vapour pressure of hot water, oil about to boil, negative and small NPSH, velocity, site pressure
@@ -35,6 +35,7 @@ module.exports = [
       app.flush(5); go(app, 'vessel'); assert.deepStrictEqual(titles(app), ['Cylindrical Shell — ASME', 'Shell Wall Thickness'], 'nothing used: the first'); assert.strictEqual(words(app, 'head'), NOT); assert.strictEqual(app.storage.getItem('wts_report_cards'), null, 'opening writes nothing');
       enter(app, 'vs_p', '900'); assert.deepStrictEqual(titles(app), ['Cylindrical Shell — ASME', 'Shell Wall Thickness']); assert.strictEqual(words(app, 'shell'), ''); enter(app, 'vh_e', '7'); assert.match(said(app), /Joint efficiency|Power factor|goes from|has to be/); assert.strictEqual(words(app, 'head'), NOT, 'a refused entry is no use');
       enter(app, 'vh_p', '900'); assert.deepStrictEqual(titles(app), ['Cylindrical Shell — ASME', '2:1 Elliptical Head — ASME', 'Shell Wall Thickness', 'Head Wall Thickness']);
+      go(app, 'elec'); enter(app, 'mp_d', '6.25'); app.win.WTS_a11y.decimalComma(true); app.win.WTS_report.fingerprintSync(); assert.ok(titles(app).some((t) => /Pump Output/.test(t)), 'a typical value typed on purpose counts, also when the page draws itself again (fingerprint with the decimal comma on)'); app.win.WTS_a11y.decimalComma(false); app.win.document.dispatchEvent(new app.win.CustomEvent('wts:project-new'));
       go(app, 'elec'); enter(app, 'el_kw2', '75'); assert.deepStrictEqual(titles(app).slice(0, 1), ['kW ↔ HP Conversion']); assert.ok(!titles(app).some((t) => /Motor|Pump/.test(t)), titles(app).join()); enter(app, 'mp_d', '6'); assert.ok(titles(app).some((t) => /Pump Output/.test(t)) && !titles(app).some((t) => /Motor/.test(t)));
       enter(app, 'el_hp', ''); assert.match(said(app), /Horsepower needs a number/); assert.strictEqual(shown(app, 'el_kw2'), '75', 'a refused horsepower moves nothing');
       go(app, 'fluid'); enter(app, 'fp_sg', '0.86'); assert.strictEqual(titles(app).filter((t) => /Corrected/.test(t)).length, 0); assert.strictEqual(words(app, 'api'), NOT);
@@ -67,11 +68,11 @@ module.exports = [
     },
   },
   {
-    name: 'UR4 numbers the units layer wrote stand with four figures, the stored value stays exact', wp: WP,
+    name: 'UR4 numbers the units layer wrote stand rounded, the stored value stays exact; a number typed in the shown unit stays as typed after a page change', wp: WP,
     run(app, assert) {
       app.flush(5); const W = app.win; go(app, 'pumpsz'); const all = () => ['ps_hs', 'ps_ls', 'ps_hd', 'ps_ld'].map((i) => shown(app, i)).join(' '), st = (i) => F.stored(app, app.$(i)); assert.strictEqual(all(), '6.562 65.62 32.81 328.1'); assert.strictEqual(['ps_hs', 'ps_ls', 'ps_hd', 'ps_ld'].map(st).join(' '), '2 20 10 100');
       W.WTS_units.setSystem('metric'); app.flush(50); assert.strictEqual(all(), '2 20 10 100'); assert.strictEqual(shown(app, 'ps_vp'), '13.79'); assert.strictEqual(st('ps_vp'), '2'); W.WTS_units.setSystem('imperial'); app.flush(50); assert.strictEqual(all(), '6.562 65.62 32.81 328.1'); assert.strictEqual(st('ps_hs'), '2');
-      enter(app, 'ps_hs', '6.5617'); assert.strictEqual(shown(app, 'ps_hs'), '6.5617', 'a typed number stays as typed'); W.WTS_units.setSystem('metric'); go(app, 'arc'); assert.strictEqual(shown(app, 'av_qmin'), '79.49'); assert.strictEqual(st('av_qmin'), '500'); assert.match(row(app, 'av_res', 'Recirc Flow'), /^3\.31 m³\/h/);
+      enter(app, 'ps_hs', '6.5617'); assert.strictEqual(shown(app, 'ps_hs'), '6.5617', 'a typed number stays as typed'); go(app, 'home'); go(app, 'pumpsz'); assert.strictEqual(shown(app, 'ps_hs'), '6.5617', 'also after a page change'); W.WTS_units.setSystem('metric'); go(app, 'arc'); assert.strictEqual(shown(app, 'av_qmin'), '79.49'); assert.strictEqual(st('av_qmin'), '500'); assert.match(row(app, 'av_res', 'Recirc Flow'), /^3\.31 m³\/h/);
     },
   },
   {
@@ -107,7 +108,7 @@ module.exports = [
   {
     name: 'UR8 ARC valve: a return above the discharge protects nothing; the normal flow goes through the valve; the largest size says so', wp: WP,
     run(app, assert) {
-      app.flush(5); go(app, 'arc'); assert.strictEqual(row(app, 'av_res', 'Valve size for the recirculation flow'), '1.5"'); assert.match(row(app, 'av_res', 'Normal flow through this size'), /^33\.1 m³\/h, 23 ft\/s \(7 m\/s\)/); assert.match(says(app), /⚠ The whole normal flow also goes through this valve: 33\.1 m³\/h is .*7 m\/s\) in 1\.5"\. Ask the maker .* or take 3" \(6\.3 ft\/s \(1\.9 m\/s\)\)/);
+      app.flush(5); go(app, 'arc'); assert.strictEqual(row(app, 'av_res', 'Valve size for the recirculation flow'), '1.5"'); assert.match(row(app, 'av_res', 'Normal flow through this size'), /^33\.1 m³\/h, 23 ft\/s \(7 m\/s\)/); assert.match(says(app), /⚠ The whole normal flow also goes through this valve: 33\.1 m³\/h is .*7 m\/s\) in 1\.5"\. Ask the maker .* or take 3", where it is 6\.3 ft\/s \(1\.9 m\/s\)/);
       ['500', '440'].forEach((p) => { put(app, { av_ret: p }); assert.match(says(app), new RegExp('^✗ The bypass returns at ' + p + ' psig, but the pump gives only 440 psig at minimum flow: nothing goes through the bypass')); assert.strictEqual(row(app, 'av_res', 'Protection Severity'), null); assert.strictEqual(row(app, 'av_res', 'Valve size'), null); }); assert.match(text(app.find('.pgk-now')), /nothing flows back/); assert.match(notes(app), /the pump is not protected/);
       put(app, { av_ret: 400 }); assert.strictEqual(row(app, 'av_res', 'Bypass'), '40 psi'); assert.strictEqual(row(app, 'av_res', 'Protection Severity'), 'Normal'); put(app, { av_qmin: 499, av_qn: 50000 }); assert.match(says(app), /70 m\/s\) in 1\.5".*or take 8"/); put(app, { av_qn: 1000 }); assert.ok(!/⚠/.test(says(app))); assert.match(row(app, 'av_res', 'Normal flow'), /1\.4 m\/s/);
       put(app, { av_qn: 90000, av_qmin: 30000 }); assert.match(says(app), /^✗ 198\.7 m³\/h of recirculation flow is above the largest size of the list, 12" \(130 m³\/h\): take two valves/);
