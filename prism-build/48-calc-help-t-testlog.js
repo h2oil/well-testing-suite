@@ -7,7 +7,7 @@ G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-testlog', routes: ['testlog'], build: function () {
 var FLOW = function (n) { return { kind: 'flow', name: n }; };
-return { guides: { testlog: { route: 'testlog', reviewed: 'v6.6', reviewedSrc: 'b4f83897', units: 'dual',
+return { guides: { testlog: { route: 'testlog', reviewed: 'v6.6', reviewedSrc: '4002dc61', units: 'dual',
 keywords: ['readings', 'data sheet', 'hourly readings', 'flow period', 'clean-up', 'stability', 'cost', 'P50', 'well test log'],
 purpose: 'Hourly readings turned into net rates, [[glossary#gor|GOR]] and volumes per flow period, with a check of the data.',
 notDocumented: [{ pattern: '^wts_t_', why: 'the tabs' }],

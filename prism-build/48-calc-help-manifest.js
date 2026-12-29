@@ -25,7 +25,7 @@
     "course": "ex1-view-d 1280 800 d624d235,ex1-view-p 780 1688 a6ee127c,ex10-t202-d 296 542 048e4e41,ex11-ck102-d 296 542 092af0ef,ex11-ck2d-d 1012 558 5f265f58,ex2-ck101-d 296 542 b3f6bb1a,ex2-ck3d-d 1012 558 0569ea2c,ex4-alarms-d 376 542 c9e72122,ex4-scen-d 316 458 6c2f2e04,ex4-v101-d 296 542 03c19e7f,ex5-more-p 780 1688 8c717a35,ex5-reset-d 253 132 4aef7bc8,ex5-trends-d 1014 628 0c715b59,ex5-viewmenu-d 477 704 0663c1a2,ex6-events-d 376 542 8727175b,ex6-t301-d 296 542 db7d9e74,ex7-t201-d 296 542 2a201984,ex8-temp3d-d 1012 558 52215200,ex9-ds101-d 296 542 6fdc64fb",
     "dispersion": "res-d 329 245 9baa62dd,view-d 1280 800 677091e5,view-p 780 1688 fcaa2fff,weather-d 373 387 8b601568",
     "elec": "view-d 1280 800 8f5326f5,view-p 780 1688 a78cde66",
-    "esdhi": "res-d 656 346 4026def1,view-d 1280 800 cf097b0a,view-p 780 1688 c5f762c1",
+    "esdhi": "res-d 656 346 4026def1,view-d 1280 800 cf097b0a,view-p 780 1688 02cde0dd",
     "esdlo": "res-d 307 175 59d0c41e,view-d 1280 800 dc83c441,view-p 780 1688 a6985cd1",
     "flamearr": "res-d 325 351 6c18339c,view-d 1280 800 d1e61c07,view-p 780 1688 1d7d3440",
     "flare": "res-d 317 588 d762372b,view-d 1280 800 0175a4b8,view-p 780 1688 eab327f9",
@@ -57,7 +57,7 @@
     "proving": "res-d 512 546 d335e9af,view-d 1280 800 19592a17,view-p 780 1688 0e2d4547",
     "prv": "inlet-d 325 317 71f2ad49,load-d 373 463 d78c6bfa,res-d 325 344 4c1c41e8,view-d 1280 800 7190e9b4,view-p 780 1688 2441a57f",
     "pumpsz": "view-d 1280 800 5ccfe27b,view-p 780 1688 0c5961ea",
-    "releasenotes": "view-d 1280 800 0298a482,view-p 780 1688 45a273df",
+    "releasenotes": "view-d 1280 800 9c6887b8,view-p 780 1688 78df632b",
     "scale": "card-d 657 725 155cb082,card-p 780 1310 add747bc,view-d 1280 800 f24052f8,view-p 780 1688 785b1514",
     "scenarios": "fs-1-cushion-d 1012 558 32d47ff8,fs-1-rigup-d 261 636 8ef1c86b,fs-3-rigup-d 261 594 54692797",
     "schematic": "rec-d 1014 566 b4bbe377,sheet-d 704 580 4c1955a3,tally-d 1014 433 d1ad4bc1,true-d 706 587 8b0cada4,view-d 1280 800 e31a5154",
@@ -81,7 +81,7 @@
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 233;
-  M.bytes = 9610832;   // total size of the image files (the offline download label)
+  M.bytes = 9612830;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base

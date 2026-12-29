@@ -6,6 +6,29 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 ---
 
 
+## 2026-12-29 — v6.6 "Every page on one screen, help for every tab, and every calculator checked" (both platforms)
+
+Fourth and last release of the new page layout (docs/UI-PLAN.md 5.1 to 5.6 and 7.7): the remaining 58 pages. Eight lanes (T1, F1, M1, V, M2, P1, T2, P2), each built, helped, checked by somebody who had not built it, repaired. Beside it an engineering check of all calculators: four engineers looked for faults, four others tried to prove them wrong,
+eight corrected them and eight more checked the corrections. Then seven test users did their own work with the finished app. The look stays. No server change, no DB migration.
+
+- **Same numbers**: `ui-check.js --compare` against 6.5.1: more than 1,250 states, more than 40,000 report rows on all pages; wanted differences stand in `tests/_ui63-allowed.js`, each with the id of its point (A1 … E8.m3) or its section.
+- **The frame** (`48-calc-pagekit.js`): the page a render function has drawn is put into the new form by a small table (tabs, strip, answers, fields left, results right, folds); fields, ids, stored keys and report rows stay. Live pages: a result follows every finished entry. `48-calc-gridpaste.js` (pasted tables), `48-calc-rowtable.js` (tables of fields).
+- **Help**: every page has topics by tab (`48-calc-help-t-*.js`); the files of the old guides are gone. The lists BYNAME, WHERE and LINE of the help panel went with them.
+- **Corrected results** (lists with steps and right values: the tests `calc-eng66*.test.js`, names begin with the point):
+  - *Sand erosion in bends* (C2; 27-pipelife `sandErosion_compute`, Pipe Sizing, Test Data Sheet): the impact angle is arctan(1/√(2·R/D)), the root was missing; about 2 times too low at R/D 1.5 and 7 times at 5. Opening example 9.7 → 5.4 days.
+  - *Pipe Service Life* (A1, A3, A4, E3.*): flowing pressure above the allowable, life down to the wall a typed Design P needs, hose rating, wall of the old pipe after a new size, sand without gas.
+  - *Casing & Tubing Integrity* (B2 to B6, E1.*): water in a closed annulus after IAPWS-IF97 (was up to 30 % too low above 4,000 psi), weight of the annulus fluid in both limits, test-string steps against tension, collapse and burst, one verdict over all tabs, density of the injected fluid, entries that cannot be.
+  - *Well Kill, circulation, brines* (B1, B7, B8, B10, B11, B13, B14, E2.*): pump power as a limit, burst of the tubing beside the pump pressure, brine density from salinity (3 to 6 % too heavy before), overbalance, yield stress on trips.
+  - *Flowline, Line Heat Loss, Pipe Sizing* (C1, C3, C5, C6, C8, C13, E6.*): cold oil and cooling by pressure drop, gas still in the oil, hydrates and freezing along the line, bore and strength of the schedule that is named.
+  - *Flare, relief valves, flame arrestor, dispersion* (A2, A5, A6, A8, A11, A12, A13, E4.*): farthest reach of a level for any lean of the flame, choked tip, noise near Mach 1, thick oil, steam above 3,200 psia, inlet line with the flow of the valve wide open.
+  - *ESD Hi-Pilot, Hydrate, Chemical Injection, H2S, chokes* (A7, A9, A10, B9, B12, E8.*): settings above the MAWP, gas that warms up, class of the flowhead, wells with little gas, liquid rate.
+  - *Separators, heater, tank* (D3, D4, D7, D9, D14, E5.*); *metering* (C4, C7, C9 to C12, C14, E7.*); *utilities* (D1, D2, D5, D6, D8, D11, D12, D13).
+- **Old results** (`_snapMarkOld`, `_SNAP_FIXED` in the host): a page result kept for the Quick Report carries the release it was worked out with (`rel`); one without it on a corrected page says so in the report until the page has been opened again (test `report-old66`).
+- **Found when the lanes came together**: a value the page itself had corrected after an entry was not the one that was saved (kit, `LASTF.typed`; `ui-entries66` holds every field against its record); two files used one style name, so two charts were drawn at half their width (guard PK16); the pressure steps of the forecast were saved in Field units in Metric.
+- **After the seven test users**: 110 findings, repaired in five groups (tests `repair66-r1` … `-r5`, names begin with the id of the finding). Results that move against 6.5.1: restriction orifice of Liquid Line on real gas (26.15 → 30.13 MMscf/d at the opening values, provisional, never less than an ideal gas), hardest start of Generator Sizing (the three starts that add most over their own running load; 600 → 750 kVA in the example with a large VFD drive), product ratio of the H2S page 1.5 → 1.931 gal/lb, test string on the profile of the solved well (39.2 → 45.0 in). New: `WTS_workOut` (a page is worked out in the background for Take from and for results of an older release), readings and whole test in the report of the Test Data Sheet, pipes before the choke against the shut-in pressure, cables that lie together, wall you have on Vessel, `WTS_pageKit.simPipe` (pipes of the simulator by the name of the line).
+- Known limits: see CLAUDE.md, 6.6. Checked in Chromium only, at computer, tablet and phone size, no WebKit, no device.
+- Pictures: 233 files, 9,612,830 bytes. Text of the help 1.32 MB raw / 442 kB packed (caps) (caps raised by the measured need, owner sign-off pending). Counts: 5251 tests in 546 files; page 22.94 MB, new size baseline.
+
 ## 2026-12-27 — v6.5.1 "Safety corrections: flare at ground level, relief valves, flare line" (both platforms)
 
 Fix release on 6.5, made while the pages of 6.6 get their new form: the people who write the help for them check every field, and found results that were unsafe without a word. All four were in the live version before 6.5 too. No new page, no engine method (D17 does not apply), no server change, no DB migration.

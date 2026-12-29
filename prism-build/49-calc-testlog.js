@@ -297,7 +297,7 @@
 
     // ── page (6.6): four tabs over one sheet (docs/UI-PLAN.md 5.3) ────
     var ID = 'tl_bar';
-    var CSS = '.tl [hidden]{display:none}.tl .card,.tl .rbox{margin:0 0 8px}.tl .rbox-title[data-short],.tl .wts-line>.fg-item>label[data-short]{font-size:0;line-height:0}.tl .rbox-title[data-short]::before{content:attr(data-short);font-size:12.5px;line-height:16px}.tl .wts-line>.fg-item>label[data-short]::before{content:attr(data-short) "\\00a0";font-size:12px;line-height:13px}' +
+    var CSS = '.tl [hidden]{display:none}.tl #tl_c_sand+.wts-u{font-size:9.5px;letter-spacing:-.3px;padding-left:0;padding-right:0}.tl .card,.tl .rbox{margin:0 0 8px}.tl .rbox-title[data-short],.tl .wts-line>.fg-item>label[data-short]{font-size:0;line-height:0}.tl .rbox-title[data-short]::before{content:attr(data-short);font-size:12.5px;line-height:16px}.tl .wts-line>.fg-item>label[data-short]::before{content:attr(data-short) "\\00a0";font-size:12px;line-height:13px}' +
         // the sheet
         '.tl .tl-card{padding:0;overflow:hidden}.tl .tl-gridwrap{overflow:auto!important;scroll-padding:44px 8px 6px calc(var(--tl-stick,90px) + 6px)}.tl .tl-grid{table-layout:fixed;width:100%;border-collapse:separate;border-spacing:0;font-size:13px;white-space:nowrap}' +
         '.tl .tl-grid th{position:sticky;top:0;z-index:2;background:var(--bg3);padding:4px 5px;font-size:11px;line-height:14px;font-weight:600;text-transform:none;letter-spacing:0;vertical-align:bottom;text-align:left;white-space:normal;border-bottom:1px solid var(--border);color:var(--text)}.tl .tl-u{font-weight:400;color:var(--text2);font-size:11px}' +

@@ -12551,7 +12551,7 @@ G.WTS_calcRegistry.historian = {
     "course": "ex1-view-d 1280 800 d624d235,ex1-view-p 780 1688 a6ee127c,ex10-t202-d 296 542 048e4e41,ex11-ck102-d 296 542 092af0ef,ex11-ck2d-d 1012 558 5f265f58,ex2-ck101-d 296 542 b3f6bb1a,ex2-ck3d-d 1012 558 0569ea2c,ex4-alarms-d 376 542 c9e72122,ex4-scen-d 316 458 6c2f2e04,ex4-v101-d 296 542 03c19e7f,ex5-more-p 780 1688 8c717a35,ex5-reset-d 253 132 4aef7bc8,ex5-trends-d 1014 628 0c715b59,ex5-viewmenu-d 477 704 0663c1a2,ex6-events-d 376 542 8727175b,ex6-t301-d 296 542 db7d9e74,ex7-t201-d 296 542 2a201984,ex8-temp3d-d 1012 558 52215200,ex9-ds101-d 296 542 6fdc64fb",
     "dispersion": "res-d 329 245 9baa62dd,view-d 1280 800 677091e5,view-p 780 1688 fcaa2fff,weather-d 373 387 8b601568",
     "elec": "view-d 1280 800 8f5326f5,view-p 780 1688 a78cde66",
-    "esdhi": "res-d 656 346 4026def1,view-d 1280 800 cf097b0a,view-p 780 1688 c5f762c1",
+    "esdhi": "res-d 656 346 4026def1,view-d 1280 800 cf097b0a,view-p 780 1688 02cde0dd",
     "esdlo": "res-d 307 175 59d0c41e,view-d 1280 800 dc83c441,view-p 780 1688 a6985cd1",
     "flamearr": "res-d 325 351 6c18339c,view-d 1280 800 d1e61c07,view-p 780 1688 1d7d3440",
     "flare": "res-d 317 588 d762372b,view-d 1280 800 0175a4b8,view-p 780 1688 eab327f9",
@@ -12583,7 +12583,7 @@ G.WTS_calcRegistry.historian = {
     "proving": "res-d 512 546 d335e9af,view-d 1280 800 19592a17,view-p 780 1688 0e2d4547",
     "prv": "inlet-d 325 317 71f2ad49,load-d 373 463 d78c6bfa,res-d 325 344 4c1c41e8,view-d 1280 800 7190e9b4,view-p 780 1688 2441a57f",
     "pumpsz": "view-d 1280 800 5ccfe27b,view-p 780 1688 0c5961ea",
-    "releasenotes": "view-d 1280 800 0298a482,view-p 780 1688 45a273df",
+    "releasenotes": "view-d 1280 800 9c6887b8,view-p 780 1688 78df632b",
     "scale": "card-d 657 725 155cb082,card-p 780 1310 add747bc,view-d 1280 800 f24052f8,view-p 780 1688 785b1514",
     "scenarios": "fs-1-cushion-d 1012 558 32d47ff8,fs-1-rigup-d 261 636 8ef1c86b,fs-3-rigup-d 261 594 54692797",
     "schematic": "rec-d 1014 566 b4bbe377,sheet-d 704 580 4c1955a3,tally-d 1014 433 d1ad4bc1,true-d 706 587 8b0cada4,view-d 1280 800 e31a5154",
@@ -12607,7 +12607,7 @@ G.WTS_calcRegistry.historian = {
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 233;
-  M.bytes = 9610832;   // total size of the image files (the offline download label)
+  M.bytes = 9612830;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -13526,7 +13526,7 @@ refs: [{ std: 'API 14B', note: 'gas choke equation' }, { std: 'Gilbert (1954)', 
 shots: [{ id: 'view', view: 'both', alt: 'Dual Choke: rate, controlling choke and P2 on top, fields at the left, results at the right', caption: 'The page as it opens', callouts: [{ sel: '#c_ft', n: 1 }, { sel: '#c_s1', n: 2 }] },
 { id: 'res', view: 'desktop', target: '#c_res .rbox', alt: 'Choke Results with P2 and the controlling choke', caption: 'Results for the values the page opens with', callouts: [{ sel: '#c_res .rbox .rrow', n: 3 }] }] },
 
-chokeflow: { route: 'chokeflow', reviewed: 'v6.6', reviewedSrc: '8fd654db', units: 'dual', keywords: ['gas rate', 'Ros', 'choke coefficient', 'positive choke'],
+chokeflow: { route: 'chokeflow', reviewed: 'v6.6', reviewedSrc: 'f965a16a', units: 'dual', keywords: ['gas rate', 'Ros', 'choke coefficient', 'positive choke'],
 purpose: 'What one fixed choke passes: dry gas from the pressures on both sides, the liquid of an oil well by two published [[glossary#bean|bean]] formulas.', boldExempt: ['Undo'],
 topics: [{ id: 'chokeflow', title: 'Rate through a choke', alias: ['page'],
 quick: ['Gas: type **Choke Size**, **Wellhead Pressure** and **Downstream Pressure** in the upper group.', 'Type **Wellhead Temp** and **Gas Gravity** of the flowing gas.', 'Read **Gas Rate** and **Flow Regime** beside the fields. They follow every entry.',
@@ -13557,7 +13557,7 @@ problems: ['The meter shows less than this page~A worn meter plate, a partly plu
 refs: [{ std: 'Gilbert (1954), Ros (1960)', note: 'bean formulas' }, { std: 'API 14B', note: 'gas choke equation' }], related: ['chokeperf', 'choke', 'chokecnv'],
 shots: [{ id: 'view', view: 'both', alt: 'Choke Flow Rates: gas and oil fields at the left, both results and the coefficient table at the right', caption: 'The page as it opens', callouts: [{ sel: '#cf_cs', n: 1 }, { sel: '#cf_ocs', n: 2 }] }] },
 
-chokeperf: { route: 'chokeperf', reviewed: 'v6.6', reviewedSrc: '34142b9e', units: 'dual', keywords: ['critical ratio', 'Baxendell', 'Achong', 'bean-up', 'next bean', 'opening up'],
+chokeperf: { route: 'chokeperf', reviewed: 'v6.6', reviewedSrc: '18f870dd', units: 'dual', keywords: ['critical ratio', 'Baxendell', 'Achong', 'bean-up', 'next bean', 'opening up'],
 purpose: 'Rate through one [[glossary#bean|bean]] at your [[glossary#fwhp|WHP]], critical or not, and what the next larger beans would do.', boldExempt: ['Undo'],
 notDocumented: [{ id: 'ck_calc', why: 'the page calculates after every entry; the button has no place on the screen' }],
 topics: [{ id: 'rate', title: 'Rate through the bean', alias: ['page', 'chokeperf'],
@@ -13823,7 +13823,7 @@ G.WTS_helpContent.factories.push({ group: 't-esd', routes: ['esdhi', 'esdlo', 'l
 function P(p, o) { var r = {}; Object.keys(o).forEach(function (k) { r[p + k] = o[k]; }); return r; }
 return { guides: {
 
-esdhi: { route: 'esdhi', reviewed: 'v6.6', reviewedSrc: '90d58d82', units: 'dual', keywords: ['PSH', 'hi-pilot', 'high pilot', 'backflow', 'overpressure', 'relief valve', 'MAWP'],
+esdhi: { route: 'esdhi', reviewed: 'v6.6', reviewedSrc: 'f9452350', units: 'dual', keywords: ['PSH', 'hi-pilot', 'high pilot', 'backflow', 'overpressure', 'relief valve', 'MAWP'],
 purpose: 'Checks that the hi-pilot (PSH) shuts the well in before the pressure in a blocked section reaches its relief valve.', boldExempt: ['Undo'],
 notDocumented: [{ id: 'wts_esdhi_calc', why: 'the page calculates after every entry; the button has no place on the screen' }, { id: 'wts_esdhi_reset', why: 'stands in the bar as Reset to preset' }],
 topics: [{ id: 'esdhi', title: 'ESD hi-pilot', alias: ['page'],
@@ -16829,7 +16829,7 @@ G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-testlog', routes: ['testlog'], build: function () {
 var FLOW = function (n) { return { kind: 'flow', name: n }; };
-return { guides: { testlog: { route: 'testlog', reviewed: 'v6.6', reviewedSrc: 'b4f83897', units: 'dual',
+return { guides: { testlog: { route: 'testlog', reviewed: 'v6.6', reviewedSrc: '4002dc61', units: 'dual',
 keywords: ['readings', 'data sheet', 'hourly readings', 'flow period', 'clean-up', 'stability', 'cost', 'P50', 'well test log'],
 purpose: 'Hourly readings turned into net rates, [[glossary#gor|GOR]] and volumes per flow period, with a check of the data.',
 notDocumented: [{ pattern: '^wts_t_', why: 'the tabs' }],
@@ -45359,7 +45359,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
     };
     function _wet(g, k) { var l = (g.oil || 0) + (g.water || 0); return k === 'wc' ? (l > 0 ? 100 * (g.water || 0) / l : null) : g.gasM == null ? null : k === 'gor' ? (g.oil > 0 ? 1000 * g.gasM / g.oil : null) : l > 0 ? 1000 * g.gasM / l : null; }
     // a long result row shows a short name with a chip; its whole text stays for the report and the screen reader
-    var CSS = '.pgk .ck-go{display:block;padding:3px 0;min-height:24px;border:0;background:none;color:var(--yellow);font:inherit;font-size:12.5px;line-height:1.4;text-align:left;text-decoration:underline;cursor:pointer}@media (pointer:coarse){.pgk .ck-go{min-height:36px}}.pgk .wts-line>#ck_fluid_fg.pgk-long{grid-template-columns:44px minmax(0,1fr)}@media (pointer:coarse){.pgk .wts-line>#ck_sunit_fg{grid-template-columns:84px minmax(0,1fr)}}.pgk .ck-line{font-size:12px;color:var(--text2);margin:0 0 4px}.pgk .rrow>.rl[data-short]::before{content:attr(data-short)}.pgk .rrow>.rl[data-chip]::after{content:attr(data-chip);display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--yellow);border-radius:8px;color:var(--yellow);font-size:11px;line-height:15px}' +
+    var CSS = '@media (max-width:340px){.pgk .wts-line>.fg-item>label[for=cf_gor]{font-size:10px;letter-spacing:-.2px}}.pgk .ck-go{display:block;padding:3px 0;min-height:24px;border:0;background:none;color:var(--yellow);font:inherit;font-size:12.5px;line-height:1.4;text-align:left;text-decoration:underline;cursor:pointer}@media (pointer:coarse){.pgk .ck-go{min-height:36px}}.pgk .wts-line>#ck_fluid_fg.pgk-long{grid-template-columns:44px minmax(0,1fr)}@media (pointer:coarse){.pgk .wts-line>#ck_sunit_fg{grid-template-columns:84px minmax(0,1fr)}}.pgk .ck-line{font-size:12px;color:var(--text2);margin:0 0 4px}.pgk .rrow>.rl[data-short]::before{content:attr(data-short)}.pgk .rrow>.rl[data-chip]::after{content:attr(data-chip);display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--yellow);border-radius:8px;color:var(--yellow);font-size:11px;line-height:15px}' +
         // Choke Flow Rates: gas left, oil and the coefficient table right; the table takes the height of the gas results
         '.main:is([data-w=xl],[data-w=l]) .pgk .cf-out{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto 1fr auto;gap:0 8px}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>.pgk-say{grid-area:1/1/2/3}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>.wts-fold{grid-area:4/1/5/3}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>#cf_gres{grid-area:2/1/4/2}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>#cf_ores{grid-area:2/2/3/3}' +
         '.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>.card{grid-area:3/2/4/3;margin:0 0 8px}.cf-list{position:relative;max-height:300px;overflow-y:auto}.pgk .cf-list>table,.pgk .cc-out .dtable{display:table;width:100%}.pgk .cf-list th{position:sticky;top:0;background:var(--bg2)}' +
@@ -97844,7 +97844,7 @@ Array.prototype.forEach.call(waiting, register);
 
     // ── page (6.6): four tabs over one sheet (docs/UI-PLAN.md 5.3) ────
     var ID = 'tl_bar';
-    var CSS = '.tl [hidden]{display:none}.tl .card,.tl .rbox{margin:0 0 8px}.tl .rbox-title[data-short],.tl .wts-line>.fg-item>label[data-short]{font-size:0;line-height:0}.tl .rbox-title[data-short]::before{content:attr(data-short);font-size:12.5px;line-height:16px}.tl .wts-line>.fg-item>label[data-short]::before{content:attr(data-short) "\\00a0";font-size:12px;line-height:13px}' +
+    var CSS = '.tl [hidden]{display:none}.tl #tl_c_sand+.wts-u{font-size:9.5px;letter-spacing:-.3px;padding-left:0;padding-right:0}.tl .card,.tl .rbox{margin:0 0 8px}.tl .rbox-title[data-short],.tl .wts-line>.fg-item>label[data-short]{font-size:0;line-height:0}.tl .rbox-title[data-short]::before{content:attr(data-short);font-size:12.5px;line-height:16px}.tl .wts-line>.fg-item>label[data-short]::before{content:attr(data-short) "\\00a0";font-size:12px;line-height:13px}' +
         // the sheet
         '.tl .tl-card{padding:0;overflow:hidden}.tl .tl-gridwrap{overflow:auto!important;scroll-padding:44px 8px 6px calc(var(--tl-stick,90px) + 6px)}.tl .tl-grid{table-layout:fixed;width:100%;border-collapse:separate;border-spacing:0;font-size:13px;white-space:nowrap}' +
         '.tl .tl-grid th{position:sticky;top:0;z-index:2;background:var(--bg3);padding:4px 5px;font-size:11px;line-height:14px;font-weight:600;text-transform:none;letter-spacing:0;vertical-align:bottom;text-align:left;white-space:normal;border-bottom:1px solid var(--border);color:var(--text)}.tl .tl-u{font-weight:400;color:var(--text2);font-size:11px}' +

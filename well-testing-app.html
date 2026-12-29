@@ -10074,7 +10074,7 @@ function renderChokeFlow(body){
           <div class="fg">
             <div class="fg-item"><label>Upstream Pressure (psig)</label><input type="number" id="cf_op" value="1500"></div>
             <div class="fg-item"><label>Choke Size (64ths)</label><input type="number" id="cf_ocs" data-take="Choke size, oil" value="32"></div>
-            <div class="fg-item"><label>GOR (SCF/BBL), with water: GOR × (1 − water cut)</label><input type="number" id="cf_gor" value="500" data-take="GOR (gas over liquid)"></div>
+            <div class="fg-item"><label for="cf_gor">GOR (SCF/BBL), with water: GOR × (1 − water cut)</label><input type="number" id="cf_gor" value="500" data-take="GOR (gas over liquid)"></div>
           </div>
           <div class="btn-row"><button class="btn btn-primary" onclick="calcChokeOil()">Calculate Liquid Rate</button></div>
           <div id="cf_ores"></div>
@@ -13671,6 +13671,47 @@ window.calcVDrop=function(){
 // so write &amp; for a literal ampersand. Scope: engineering, usability and
 // platform changes only; aim for 3-10 items per release.
 const RELEASE_NOTES = [
+    { ver:'v6.6', date:'2026-12-29', title:'Every page on one screen, help for every tab, and every calculator checked',
+      note:'The remaining 58 pages have the new form, so the whole app now works the same way. All calculators were checked twice, the second time with the aim of proving the first check wrong. More than 90 places gave a wrong number or missed a warning; they are corrected and listed below under the word Corrected. If you used one of these pages for a job, please work that case out again. Your inputs and saved files are kept.',
+      items:[
+        ['ux', 'One form for every page', 'Inputs stand on the left, results on the right, the main answers on top, small tabs where a page holds more than one screen. A result follows every finished entry, so most Calculate buttons are gone. Press an answer, and the page shows the line it comes from.'],
+        ['ux', 'Take from and Send to', 'Values go from page to page without typing. A box shows the value now beside the new one; you tick what you want, and Undo brings yours back. The other page need not be opened first.'],
+        ['calc', 'Test Data Sheet', 'Tabs Set-up, Readings, Checks and Programme &amp; cost, with rate, GOR and stability of the period in sight on all of them. A whole test can be typed without the mouse: Enter goes to the next reading, Ctrl+Enter begins the next hour. A cell takes another unit, for example 150 bar. On a phone one reading is a form with arrows to the others. The report has a table with the readings and a row for the whole test.'],
+        ['calc', 'Wells and job', 'Well Comparison has the tabs Compare, Fields and pads, Batch run; press the name of a well to open it. Client &amp; Well Info stands on one screen, and Clear has an Undo.'],
+        ['calc', 'Metering', 'Gas orifice, plate selection, turbine meter, proving, sampling, shrinkage, oil and gas rate and solution GOR fit one screen each. Prover runs and sample bottles can be pasted or opened from a text file, with units and headings in any order. Each plate of the selection table goes to AGA-3 Gas Metering with one press.'],
+        ['calc', 'Chokes and pilots', 'The choke pages take values from each other, from the simulator and from the Test Data Sheet; a size can be typed as 3/8 in or in mm. Choke Performance has a tab for the next beans. The ESD pilots and Liquid Line begin with the verdict and the setting that passes, rounded to the safe side.'],
+        ['calc', 'Flow lines', 'Flowline Pressure Drop, Line Heat Loss and Pipe Sizing keep their segments in one table beside the chart, with arrival temperature and hydrate margin on top. Pipe Sizing sends the size it found to Flowline and to the erosion check.'],
+        ['calc', 'Hydrates, chemicals, pipe life', 'Hydrate Management shows one row per point with the rate that is needed and the one that is set. Chemical Injection has one tile per line. Pipe Service Life shows life and status in the row of the segment.'],
+        ['calc', 'Separators, flare and relief', 'Separator Handling gives the verdict first, and each check that fails has its cure beside it. Flare Simulation has radiation and noise on their own tabs with one picture at full height. PRV / Relief Sizing has a tab each for gas, steam, liquid and inlet line. Flare Emissions hands SO2, unburned H2S and heat to Dispersion.'],
+        ['calc', 'Well kill, casing and fluids', 'Well Kill has tabs for the sheet, the schedule, the pressure plot and Dynamic kill. Casing &amp; Tubing Integrity holds its six steps on one screen each and marks the tab where something is not right. Bottoms Up has tabs for the quick time, circulation and trips. Strings, casing and survey come from the Well Schematic Builder or Nodal Analysis with one press.'],
+        ['calc', 'Fluids, pumps, electrical and units', 'These pages work out while you type and keep every calculator in sight, each with its result beside it. The motor list of Generator Sizing is saved with the well. A value takes its unit, like 50 kW in a field for HP. The report holds the calculators you used.'],
+        ['calc', 'Live data', 'Mini WellOS has tabs for Live, Trends, Meter, Alarms, Logging and All values, and every well has its own log. Modbus templates open in a box, and Undo brings a deleted device or tag back. The Historian has tabs for Trend, Table, Export and Storage.'],
+        ['ux', 'Help for every tab of every page', '? opens the help of the tab you are in: a quick start on top, then every field, result and mark, what to do next, the method and its limits, and a worked example you can load.'],
+        ['ux', 'Typing', 'A length can be typed in feet and inches, 5 ft 6 in or 5&prime;6&Prime;. A field that is emptied gets its value back with the reason, and 0 is taken as 0 or refused. Before, some pages went on with an old default and said nothing.'],
+        ['ux', 'Phone and tablet', 'Every page has its own form for small screens. While you type, the main result stays in sight.'],
+        // ── corrected results ──
+        ['fix', 'Corrected: sand erosion in pipe bends', 'The rate was too low: about half the right value for a bend of 1.5 diameters, about a seventh for one of 5 diameters. A square root was missing in the angle at which the sand hits the wall. It concerns Pipe Service Life, Pipe Sizing and the Test Data Sheet. The shortest life of the opening example goes from 9.7 to 5.4 days. Work out again every case with sand.'],
+        ['fix', 'Corrected: Pipe Service Life', 'A segment that flows above what its wall can hold, or above the Design P you typed, read OK. The life ran on past the wall that the Design P needs. Every hose showed 5,000 psig; type its rating as Design P. A new pipe size kept the measured wall of the old pipe. Sand with a gas rate of 0 read as no erosion.'],
+        ['fix', 'Corrected: Casing &amp; Tubing Integrity', 'The pressure build-up in a closed annulus read up to 30 % too low above about 4,000 psi, and its limit left out the weight of the annulus fluid. The green line of the Summary looked at the load cases only; it now needs test string, annulus and coiled tubing to pass too. Steps of the test string are held against tension, collapse and burst. A new field takes the density of the injected fluid. Factors, ratings, fluids and packer depths that cannot be are refused.'],
+        ['fix', 'Corrected: Well Kill, circulation and fluids', 'A brine density worked out from chlorides read up to 6 % too heavy. The pump power limit of Dynamic kill was not used without a pump curve. Pump pressure stands beside the burst pressure of the tubing. A kill fluid that only balances the reservoir gets no green line. Trip no longer advises to go slower where the fluid itself is too light.'],
+        ['fix', 'Corrected: Flowline, Line Heat Loss and Pipe Sizing', 'A cold oil line could be shown arriving as warm as it left the choke. The gas still in the oil at the separator was left out of the line. Hydrates and freezing water along the line are named. Pipe Sizing used the bore of Schedule 40 whatever schedule it named, and named Schedule 160 for any high pressure; it now says what that pipe holds. Work out again every line above 300 psig and every cold oil line.'],
+        ['fix', 'Corrected: Flare Simulation, Dispersion and Flame Arrestor', 'The lean of the flame was taken too small, so heat levels read &ldquo;not reached&rdquo; on the ground where they can occur. A new column gives the farthest reach for any lean. Do not rely on an old &ldquo;not reached&rdquo;. A tip cannot pass gas faster than sound; the page names the pressure it needs. Noise was too low for tips between Mach 0.3 and 1. For a leak at the ground, Dispersion says that the value is higher nearer to the leak. An end-of-line flame arrestor with a pressure typed came out too small.'],
+        ['fix', 'Corrected: relief valves', 'Liquid: the orifice came out one or two sizes too small for oil above about 5,000 cP. Steam above 3,200 psia got an area that was too small; the page now gives none and says to ask the valve maker. The 3 % check of the inlet line needs the flow of the valve wide open, not the relief load; the gas tab shows that flow. Check again inlet lines that passed.'],
+        ['fix', 'Corrected: ESD Hi-Pilot, Hydrate, Chemical Injection and H2S', 'Hi-Pilot showed PASS with a setting above the MAWP, and took gas that stays cold; warm gas reaches the relief valve sooner, often by a quarter to a half. PASS now needs both times: work out again every PASS. Hydrate looks at the wellhead too. The relief valve of an injection pump ends at the class of the flowhead. Gas below 100 ppm H2S gets no 100 ppm circle. The H2S page opens with 1.931 gal of product per lb of H2S, like Chemical Injection; it was 1.5.'],
+        ['fix', 'Corrected: Liquid Line', 'The gas through the restriction orifice was worked out as an ideal gas. Real gas passes more: 30.1 in place of 26.2 MMscf/d in the opening example, which now reads NOT PROTECTED. Work out again every line that passed.'],
+        ['fix', 'Corrected: chokes', 'With little gas, about 150 scf/STB or less, the bean formulas gave up to several times more than the bean can pass; the rate as liquid alone is now the upper limit. The oil rate of Choke Flow Rates was oil and water together and is called liquid rate now. Work out again wells with much water or a low GOR.'],
+        ['fix', 'Corrected: separators, heater and tank', 'Separator Handling judges the gas at the high-high level too, and a vertical vessel filled almost to the top no longer passes. With a typed Z the speed behind the gas valve was too low, by about a fifth at 1,440 psig. The heater says when a water bath cannot reach the outlet temperature and when hydrates can form in the coil. Tank Calculator says when the level is above the tank.'],
+        ['fix', 'Corrected: metering', 'Turbine Meter judged water above 212 °F by its vapour pressure at 212 °F, so boiling water passed. When no plate fits, the selection hands none on; it used to offer the smallest. A failed proving gives no meter factor, and opening values that you did not touch are marked as an example and stay out of the report. Shrinkage typed in % is refused. The prover steel 17-4PH expands a third more than before. A meter reading typed far too low or too high no longer gives a false rate on the Test Data Sheet. Rich gas and a beta ratio outside the limits are said over the result.'],
+        ['fix', 'Corrected: pumps, compressor, generator, cables and vessels', 'Pump Sizing holds your vapour pressure against that of the water and warns when oil from a separator is about to boil. ARC Valve gives no size when the return pressure is as high as the pump gives. The generator set has to carry the running load in kW as well, and the hardest start is now the right one: with a large drive on a VFD beside motors on DOL the set came out too small, for example 600 in place of 750 kVA. Cable Sizing knows two or three cables that lie together. Voltage Drop says when a cable carries far too much current. Vessel names the allowable stress of common steels. Air Compressor changes the type above 350 psig. The bubble point opens at 200 °F, inside the data of its method.'],
+        ['fix', 'Values of another well', 'After a change of well, or New and Open, Take from the simulator offered the numbers of the well before until the simulator had been opened. Now it offers only results of the open well.'],
+        ['fix', 'Quick Report: results of older releases', 'A result that an older release saved on a corrected page stays in the report and says so, until you open that page again. The Dashboard has a button that works out all of them. Check report still knows reports of 6.5.1 as unchanged.'],
+        ['fix', 'Nodal Analysis and Well Dynamics', 'The pressure steps of the depletion forecast stayed at the first reservoir pressure; they follow it now until you type your own. Well Dynamics took typical values from PRiSM as if somebody had entered them; they are grey now.'],
+        ['fix', 'Simulator and test string', 'The steady results name each pipe before the choke that cannot hold the shut-in pressure. The test string of Casing &amp; Tubing Integrity uses the temperature profile of the solved well: in the help example the seals move 45.0 in place of 39.2 in.'],
+        ['fix', 'Mini WellOS', 'The trend of a device that has gone silent stops instead of drawing its last value on, and every well has a log of its own.'],
+        ['ux', 'Where things went', 'Most Calculate buttons are gone. Example, Clear and copies stand under More at the top of a page. Texts on method and limits are folded under the results. The Modbus templates open from the tool row.'],
+        ['ux', 'Known limits', 'Checked in a test browser at computer, tablet and phone size, not yet on a real iPhone or iPad. The corrected results are screening values: have a competent person approve any operational decision.'],
+        ['ux', 'Version', 'The App Store version is 6.6.'],
+      ] },
     { ver:'v6.5.1', date:'2026-12-27', title:'Safety corrections: flare at ground level, relief valves, flare line',
       note:'Four results that could be unsafe are corrected. If you used one of these pages for a job, please work that case out again.',
       items:[
@@ -60286,11 +60327,11 @@ _registerPanel(6, {
                 wts_esdhi_hp: ['Hi-pilot setting', 0, Infinity], wts_esdhi_rd: ['RV setting', 0, Infinity], wts_esdhi_mawp: ['Section MAWP', 0, Infinity, '', { blank: true }], wts_esdhi_tresp: ['ESD response time', 0, Infinity, 's', { above: true }] },
             fold: [['Method and limits', '.info-bar']],
             answers: function () {
-                var r = st(); if (!r) return [{ label: 'Hi-pilot', value: '—' }, { label: 'Highest setting', value: '—' }, { label: 'Time to reach RV, warm', value: '—' }, { label: 'Margin', value: '—' }, { label: 'Gas through the RV', value: '—' }];
+                var r = st(); if (!r) return [{ label: 'Hi-pilot', value: '—' }, { label: 'Highest setting', value: '—' }, { label: 'Time to RV, warm', value: '—' }, { label: 'Margin', value: '—' }, { label: 'Gas through the RV', value: '—' }];
                 // a pass is green only when nothing is left to look at: every note except the plain information on Z, and settings nobody compared with a MAWP
                 var V = { pass: ['PASS', 'ok'], unsure: ['NOT SURE', 'warn'], fail: ['FAIL', 'bad'], unprotected: ['NOT PROTECTED', 'bad'] }[r.verdict], s = V[1], sT = r.pass ? 'ok' : r.marginSeconds > 0 ? null : r.verdict === 'unsure' ? 'warn' : 'bad', look = _noMawp() || r.notes.some(function (x) { return !/^Real-gas Z governs/.test(x); });
                 return [{ label: 'Hi-pilot', value: V[0], st: r.pass && look ? 'warn' : s, title: r.pass && look ? 'It passes, with something to look at: see the notes' : '', at: '#wts_esdhi_results>:first-child' },
-                    { label: 'Highest setting', value: r.hiPilotAdvice || 'none passes', st: r.hiPilotAdvice ? null : 'bad', title: 'The highest hi-pilot that still passes with these values' + (_noMawp() ? '; no MAWP given' : ', and at most 90 % of the MAWP'), at: _why }, { label: 'Time to reach RV, warm', value: _fmt(r.timeToReachRV_warm_s, 2) + ' s', st: sT, title: 'With the gas warming up; ' + _fmt(r.timeToReachRV_s, 2) + ' s at constant temperature' }, { label: 'Margin', value: _fmt(r.marginSeconds, 2) + ' s', st: sT },
+                    { label: 'Highest setting', value: r.hiPilotAdvice || 'none passes', st: r.hiPilotAdvice ? null : 'bad', title: 'The highest hi-pilot that still passes with these values' + (_noMawp() ? '; no MAWP given' : ', and at most 90 % of the MAWP'), at: _why }, { label: 'Time to RV, warm', value: _fmt(r.timeToReachRV_warm_s, 2) + ' s', st: sT, title: 'With the gas warming up; ' + _fmt(r.timeToReachRV_s, 2) + ' s at constant temperature' }, { label: 'Margin', value: _fmt(r.marginSeconds, 2) + ' s', st: sT },
                     { label: 'Gas through the RV', value: _uInt(r.gasReleasedToAtmosphere_scf, 'gasVolumeStd', 'scf'), st: r.gasReleasedToAtmosphere_scf > 0 ? 'bad' : null }]; },
             checks: function () { return st() && _noMawp() ? [{ st: 'warn', text: 'MAWP not given: the settings are not checked against it.' }] : []; },
             bar: {
@@ -138662,7 +138703,7 @@ G.WTS_calcRegistry.historian = {
     "course": "ex1-view-d 1280 800 d624d235,ex1-view-p 780 1688 a6ee127c,ex10-t202-d 296 542 048e4e41,ex11-ck102-d 296 542 092af0ef,ex11-ck2d-d 1012 558 5f265f58,ex2-ck101-d 296 542 b3f6bb1a,ex2-ck3d-d 1012 558 0569ea2c,ex4-alarms-d 376 542 c9e72122,ex4-scen-d 316 458 6c2f2e04,ex4-v101-d 296 542 03c19e7f,ex5-more-p 780 1688 8c717a35,ex5-reset-d 253 132 4aef7bc8,ex5-trends-d 1014 628 0c715b59,ex5-viewmenu-d 477 704 0663c1a2,ex6-events-d 376 542 8727175b,ex6-t301-d 296 542 db7d9e74,ex7-t201-d 296 542 2a201984,ex8-temp3d-d 1012 558 52215200,ex9-ds101-d 296 542 6fdc64fb",
     "dispersion": "res-d 329 245 9baa62dd,view-d 1280 800 677091e5,view-p 780 1688 fcaa2fff,weather-d 373 387 8b601568",
     "elec": "view-d 1280 800 8f5326f5,view-p 780 1688 a78cde66",
-    "esdhi": "res-d 656 346 4026def1,view-d 1280 800 cf097b0a,view-p 780 1688 c5f762c1",
+    "esdhi": "res-d 656 346 4026def1,view-d 1280 800 cf097b0a,view-p 780 1688 02cde0dd",
     "esdlo": "res-d 307 175 59d0c41e,view-d 1280 800 dc83c441,view-p 780 1688 a6985cd1",
     "flamearr": "res-d 325 351 6c18339c,view-d 1280 800 d1e61c07,view-p 780 1688 1d7d3440",
     "flare": "res-d 317 588 d762372b,view-d 1280 800 0175a4b8,view-p 780 1688 eab327f9",
@@ -138694,7 +138735,7 @@ G.WTS_calcRegistry.historian = {
     "proving": "res-d 512 546 d335e9af,view-d 1280 800 19592a17,view-p 780 1688 0e2d4547",
     "prv": "inlet-d 325 317 71f2ad49,load-d 373 463 d78c6bfa,res-d 325 344 4c1c41e8,view-d 1280 800 7190e9b4,view-p 780 1688 2441a57f",
     "pumpsz": "view-d 1280 800 5ccfe27b,view-p 780 1688 0c5961ea",
-    "releasenotes": "view-d 1280 800 0298a482,view-p 780 1688 45a273df",
+    "releasenotes": "view-d 1280 800 9c6887b8,view-p 780 1688 78df632b",
     "scale": "card-d 657 725 155cb082,card-p 780 1310 add747bc,view-d 1280 800 f24052f8,view-p 780 1688 785b1514",
     "scenarios": "fs-1-cushion-d 1012 558 32d47ff8,fs-1-rigup-d 261 636 8ef1c86b,fs-3-rigup-d 261 594 54692797",
     "schematic": "rec-d 1014 566 b4bbe377,sheet-d 704 580 4c1955a3,tally-d 1014 433 d1ad4bc1,true-d 706 587 8b0cada4,view-d 1280 800 e31a5154",
@@ -138718,7 +138759,7 @@ G.WTS_calcRegistry.historian = {
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
   M.count = 233;
-  M.bytes = 9610832;   // total size of the image files (the offline download label)
+  M.bytes = 9612830;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base
@@ -139637,7 +139678,7 @@ refs: [{ std: 'API 14B', note: 'gas choke equation' }, { std: 'Gilbert (1954)', 
 shots: [{ id: 'view', view: 'both', alt: 'Dual Choke: rate, controlling choke and P2 on top, fields at the left, results at the right', caption: 'The page as it opens', callouts: [{ sel: '#c_ft', n: 1 }, { sel: '#c_s1', n: 2 }] },
 { id: 'res', view: 'desktop', target: '#c_res .rbox', alt: 'Choke Results with P2 and the controlling choke', caption: 'Results for the values the page opens with', callouts: [{ sel: '#c_res .rbox .rrow', n: 3 }] }] },
 
-chokeflow: { route: 'chokeflow', reviewed: 'v6.6', reviewedSrc: '8fd654db', units: 'dual', keywords: ['gas rate', 'Ros', 'choke coefficient', 'positive choke'],
+chokeflow: { route: 'chokeflow', reviewed: 'v6.6', reviewedSrc: 'f965a16a', units: 'dual', keywords: ['gas rate', 'Ros', 'choke coefficient', 'positive choke'],
 purpose: 'What one fixed choke passes: dry gas from the pressures on both sides, the liquid of an oil well by two published [[glossary#bean|bean]] formulas.', boldExempt: ['Undo'],
 topics: [{ id: 'chokeflow', title: 'Rate through a choke', alias: ['page'],
 quick: ['Gas: type **Choke Size**, **Wellhead Pressure** and **Downstream Pressure** in the upper group.', 'Type **Wellhead Temp** and **Gas Gravity** of the flowing gas.', 'Read **Gas Rate** and **Flow Regime** beside the fields. They follow every entry.',
@@ -139668,7 +139709,7 @@ problems: ['The meter shows less than this page~A worn meter plate, a partly plu
 refs: [{ std: 'Gilbert (1954), Ros (1960)', note: 'bean formulas' }, { std: 'API 14B', note: 'gas choke equation' }], related: ['chokeperf', 'choke', 'chokecnv'],
 shots: [{ id: 'view', view: 'both', alt: 'Choke Flow Rates: gas and oil fields at the left, both results and the coefficient table at the right', caption: 'The page as it opens', callouts: [{ sel: '#cf_cs', n: 1 }, { sel: '#cf_ocs', n: 2 }] }] },
 
-chokeperf: { route: 'chokeperf', reviewed: 'v6.6', reviewedSrc: '34142b9e', units: 'dual', keywords: ['critical ratio', 'Baxendell', 'Achong', 'bean-up', 'next bean', 'opening up'],
+chokeperf: { route: 'chokeperf', reviewed: 'v6.6', reviewedSrc: '18f870dd', units: 'dual', keywords: ['critical ratio', 'Baxendell', 'Achong', 'bean-up', 'next bean', 'opening up'],
 purpose: 'Rate through one [[glossary#bean|bean]] at your [[glossary#fwhp|WHP]], critical or not, and what the next larger beans would do.', boldExempt: ['Undo'],
 notDocumented: [{ id: 'ck_calc', why: 'the page calculates after every entry; the button has no place on the screen' }],
 topics: [{ id: 'rate', title: 'Rate through the bean', alias: ['page', 'chokeperf'],
@@ -139934,7 +139975,7 @@ G.WTS_helpContent.factories.push({ group: 't-esd', routes: ['esdhi', 'esdlo', 'l
 function P(p, o) { var r = {}; Object.keys(o).forEach(function (k) { r[p + k] = o[k]; }); return r; }
 return { guides: {
 
-esdhi: { route: 'esdhi', reviewed: 'v6.6', reviewedSrc: '90d58d82', units: 'dual', keywords: ['PSH', 'hi-pilot', 'high pilot', 'backflow', 'overpressure', 'relief valve', 'MAWP'],
+esdhi: { route: 'esdhi', reviewed: 'v6.6', reviewedSrc: 'f9452350', units: 'dual', keywords: ['PSH', 'hi-pilot', 'high pilot', 'backflow', 'overpressure', 'relief valve', 'MAWP'],
 purpose: 'Checks that the hi-pilot (PSH) shuts the well in before the pressure in a blocked section reaches its relief valve.', boldExempt: ['Undo'],
 notDocumented: [{ id: 'wts_esdhi_calc', why: 'the page calculates after every entry; the button has no place on the screen' }, { id: 'wts_esdhi_reset', why: 'stands in the bar as Reset to preset' }],
 topics: [{ id: 'esdhi', title: 'ESD hi-pilot', alias: ['page'],
@@ -142940,7 +142981,7 @@ G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-testlog', routes: ['testlog'], build: function () {
 var FLOW = function (n) { return { kind: 'flow', name: n }; };
-return { guides: { testlog: { route: 'testlog', reviewed: 'v6.6', reviewedSrc: 'b4f83897', units: 'dual',
+return { guides: { testlog: { route: 'testlog', reviewed: 'v6.6', reviewedSrc: '4002dc61', units: 'dual',
 keywords: ['readings', 'data sheet', 'hourly readings', 'flow period', 'clean-up', 'stability', 'cost', 'P50', 'well test log'],
 purpose: 'Hourly readings turned into net rates, [[glossary#gor|GOR]] and volumes per flow period, with a check of the data.',
 notDocumented: [{ pattern: '^wts_t_', why: 'the tabs' }],
@@ -171470,7 +171511,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
     };
     function _wet(g, k) { var l = (g.oil || 0) + (g.water || 0); return k === 'wc' ? (l > 0 ? 100 * (g.water || 0) / l : null) : g.gasM == null ? null : k === 'gor' ? (g.oil > 0 ? 1000 * g.gasM / g.oil : null) : l > 0 ? 1000 * g.gasM / l : null; }
     // a long result row shows a short name with a chip; its whole text stays for the report and the screen reader
-    var CSS = '.pgk .ck-go{display:block;padding:3px 0;min-height:24px;border:0;background:none;color:var(--yellow);font:inherit;font-size:12.5px;line-height:1.4;text-align:left;text-decoration:underline;cursor:pointer}@media (pointer:coarse){.pgk .ck-go{min-height:36px}}.pgk .wts-line>#ck_fluid_fg.pgk-long{grid-template-columns:44px minmax(0,1fr)}@media (pointer:coarse){.pgk .wts-line>#ck_sunit_fg{grid-template-columns:84px minmax(0,1fr)}}.pgk .ck-line{font-size:12px;color:var(--text2);margin:0 0 4px}.pgk .rrow>.rl[data-short]::before{content:attr(data-short)}.pgk .rrow>.rl[data-chip]::after{content:attr(data-chip);display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--yellow);border-radius:8px;color:var(--yellow);font-size:11px;line-height:15px}' +
+    var CSS = '@media (max-width:340px){.pgk .wts-line>.fg-item>label[for=cf_gor]{font-size:10px;letter-spacing:-.2px}}.pgk .ck-go{display:block;padding:3px 0;min-height:24px;border:0;background:none;color:var(--yellow);font:inherit;font-size:12.5px;line-height:1.4;text-align:left;text-decoration:underline;cursor:pointer}@media (pointer:coarse){.pgk .ck-go{min-height:36px}}.pgk .wts-line>#ck_fluid_fg.pgk-long{grid-template-columns:44px minmax(0,1fr)}@media (pointer:coarse){.pgk .wts-line>#ck_sunit_fg{grid-template-columns:84px minmax(0,1fr)}}.pgk .ck-line{font-size:12px;color:var(--text2);margin:0 0 4px}.pgk .rrow>.rl[data-short]::before{content:attr(data-short)}.pgk .rrow>.rl[data-chip]::after{content:attr(data-chip);display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--yellow);border-radius:8px;color:var(--yellow);font-size:11px;line-height:15px}' +
         // Choke Flow Rates: gas left, oil and the coefficient table right; the table takes the height of the gas results
         '.main:is([data-w=xl],[data-w=l]) .pgk .cf-out{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto 1fr auto;gap:0 8px}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>.pgk-say{grid-area:1/1/2/3}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>.wts-fold{grid-area:4/1/5/3}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>#cf_gres{grid-area:2/1/4/2}.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>#cf_ores{grid-area:2/2/3/3}' +
         '.main:is([data-w=xl],[data-w=l]) .pgk .cf-out>.card{grid-area:3/2/4/3;margin:0 0 8px}.cf-list{position:relative;max-height:300px;overflow-y:auto}.pgk .cf-list>table,.pgk .cc-out .dtable{display:table;width:100%}.pgk .cf-list th{position:sticky;top:0;background:var(--bg2)}' +
@@ -223955,7 +223996,7 @@ Array.prototype.forEach.call(waiting, register);
 
     // ── page (6.6): four tabs over one sheet (docs/UI-PLAN.md 5.3) ────
     var ID = 'tl_bar';
-    var CSS = '.tl [hidden]{display:none}.tl .card,.tl .rbox{margin:0 0 8px}.tl .rbox-title[data-short],.tl .wts-line>.fg-item>label[data-short]{font-size:0;line-height:0}.tl .rbox-title[data-short]::before{content:attr(data-short);font-size:12.5px;line-height:16px}.tl .wts-line>.fg-item>label[data-short]::before{content:attr(data-short) "\\00a0";font-size:12px;line-height:13px}' +
+    var CSS = '.tl [hidden]{display:none}.tl #tl_c_sand+.wts-u{font-size:9.5px;letter-spacing:-.3px;padding-left:0;padding-right:0}.tl .card,.tl .rbox{margin:0 0 8px}.tl .rbox-title[data-short],.tl .wts-line>.fg-item>label[data-short]{font-size:0;line-height:0}.tl .rbox-title[data-short]::before{content:attr(data-short);font-size:12.5px;line-height:16px}.tl .wts-line>.fg-item>label[data-short]::before{content:attr(data-short) "\\00a0";font-size:12px;line-height:13px}' +
         // the sheet
         '.tl .tl-card{padding:0;overflow:hidden}.tl .tl-gridwrap{overflow:auto!important;scroll-padding:44px 8px 6px calc(var(--tl-stick,90px) + 6px)}.tl .tl-grid{table-layout:fixed;width:100%;border-collapse:separate;border-spacing:0;font-size:13px;white-space:nowrap}' +
         '.tl .tl-grid th{position:sticky;top:0;z-index:2;background:var(--bg3);padding:4px 5px;font-size:11px;line-height:14px;font-weight:600;text-transform:none;letter-spacing:0;vertical-align:bottom;text-align:left;white-space:normal;border-bottom:1px solid var(--border);color:var(--text)}.tl .tl-u{font-weight:400;color:var(--text2);font-size:11px}' +
