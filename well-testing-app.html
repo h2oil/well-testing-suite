@@ -142747,8 +142747,8 @@ pipesz: {
             rules: { av_qn: pos('Normal process flow'), av_qmin: pos('Minimum process flow'), av_api: ['API gravity', -10, Infinity, '°API'], av_ret: ['Bypass return pressure', -14.7, Infinity, 'psig'], av_pso: ['Discharge pressure at shutoff', 0, Infinity, 'psig'], av_pdn: ['Discharge pressure at normal flow', 0, Infinity, 'psig'] } });
     };
     P.aircomp = function (body) {
-        $('ac_p').title = 'Counts once it is above plant air: a line says so, and higher up the type changes';
         beside(kit().mount('aircomp', body, { live: [['calcAirComp', 'ac_res']], now: function (F) { return ['Capacity', F.val('Selected Capacity')]; }, left: [{ head: 'Air', ids: ['ac_q', 'ac_p'] }, { head: 'Duty', ids: ['ac_duty', 'ac_app', 'ac_of'] }], short: { ac_of: 'Oil-free' }, rules: { ac_q: pos('Air flow', 'SCFM'), ac_p: pos('Required pressure', 'psig') } }));
+        $('ac_p').closest('.fg-item').title = 'Counts once it is above plant air: a line says so, and higher up the type changes';      // on the cell: a title on the field itself would take the place of its name
     };
 
     // ── Generator Sizing: the list of motors draws itself again after a motor more or less ──
