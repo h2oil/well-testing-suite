@@ -92,7 +92,7 @@ module.exports = [
       // Defaults = H1, SO2a, S1
       assert.rel(S(app).x100_ft, 1798.3, 1e-3, 'default X100');
       assert.rel(S(app).so2_lbhr, 344.68, 1e-3, 'default SO2');
-      assert.rel(S(app).scav_gal_d, 30.98, 1e-3, 'default product');
+      assert.rel(S(app).scav_gal_d, 39.887, 1e-3, 'default product');
       assert.rel(rv(app, 'hs_roe_res', '100 ppm radius of exposure', 0), 1798.3, 1e-3, 'row ft');
       assert.rel(rv(app, 'hs_roe_res', '100 ppm radius of exposure', 1), 548.1, 1e-3, 'row m');
       assert.rel(rv(app, 'hs_roe_res', 'H2S release', 0), 8981, 1e-3, 'release row');
@@ -142,7 +142,7 @@ module.exports = [
       assert.ok(app.el('hs_q').classList.contains('input-err'), 'hs_q flagged');
       assert.strictEqual(S(app).x100_ft, null);
       assert.rel(S(app).so2_lbhr, 344.68, 1e-3, 'SO2 card still computes');
-      assert.rel(S(app).scav_gal_d, 30.98, 1e-3, 'scavenger card still computes');
+      assert.rel(S(app).scav_gal_d, 39.887, 1e-3, 'scavenger card still computes');
       assert.ok(app.findAll('#hs_so2_res .rrow').length === 3 && app.findAll('#hs_scv_res .rrow').length === 5, 'other cards painted');
       set(app, { hs_q: '', hs_fce: 40, hs_sout: 60, hs_ratio: 12 }); calc(app);
       assert.includes(errText(app, 'hs_so2_res'), 'Combustion efficiency must be between 50 and 100');

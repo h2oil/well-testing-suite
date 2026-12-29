@@ -215,7 +215,7 @@ module.exports = [
       const tbl = (/<table[\s\S]*?<\/table>/.exec(html) || [''])[0];
       const summary = tbl.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
       assert.includes(summary, 'Key result');
-      assert.includes(summary, 'Separator Rating — FAIL');
+      assert.ok(/Separator Rating[^✗]*✗ Retention 2\.07 min of the 3 min/.test(summary), summary.slice(0, 200));      // 6.6: the summary says what fails
     },
   },
   {

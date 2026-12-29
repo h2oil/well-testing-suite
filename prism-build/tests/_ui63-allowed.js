@@ -321,4 +321,7 @@ module.exports = [
   { route: 'gaspvt', at: /^((model|json)\.results\.2\.items\.1\.label|csv@\d+|run\.(outputs|run))$/, reason: 'u16: in Metric the second Bg is called "per thousand Sm³" and not "reservoir barrels"; the hashes follow the name', section: '5.5' },
   { route: 'project', at: /^project\.storage\.keys\.(wts_(page_)?cablesz\.(f\.)?cs_grp|wts_(page_)?vessel\.(f\.)?v[sh]_tm|wts_report_snapshots\.(pumpsz\.results\.0\.items\.0\.rows\.(length|3)|cablesz\.inputs\.0\.items\.(length|7)|gaspvt\.results\.2\.items\.1\.label))$/, reason: 'u1, u3, u12, u16: the two new fields and the same rows in the project file', section: '5.5' },
   // ── end R5 ──
+  // ── the five groups together ──
+  { route: 'project', at: /^project\.wts\.wellperf\.of$/, reason: 'n2: the solved well carries the mark of the well it belongs to, so the test string can say when it is of another', section: 'R3 n2' },
+  { route: 'wts', at: /^((model|json)\.inputs\.4\.items\.5\.unit|run\.inputs)$/, reason: 's14: the liquid sand rate has its unit in the report', section: '4.1' },
 ];
