@@ -60,7 +60,8 @@
 // PUBLIC (merged into window.WTS_wp_integrity):
 //   stringForces(M, steps, opts) → {ok, packer, geom:{Ao, Ai, Ap, As, I, rc, w, L_in, sections[]}, steps:[{id, kind, dTbar, dL:{piston,
 //        balloon, buckle, temp, hooke, total}, dLfree, F:{piston, balloon, temp}, Ff, nFt, Fpk, mode, buckling:{state, F, Fsin, Fhel,
-//        incDeg}, bottom:{Fb, sa, st, sr, sigmaB, vme, sf, pi, po}, top:{Fa, sa, vme, sf, pi, po}, packerToCasing, pk:{pi, po}}],
+//        incDeg}, bottom:{Fb, sa, st, sr, sigmaB, vme, sf, pi, po}, top:{Fa, sa, vme, sf, pi, po}, packerToCasing, pk:{pi, po},
+//        sections:[{str, topMd, botMd, Ftop, in:{dp, md}, out:{dp, md}}] (6.6)}],
 //        seal:{upMax_in, downMax_in, travel_in, need_ft, margin_ft, governingSteps:[upId, downId]}, warnings, errors, verified:false, label}
 //   stringForces.kernel(spec) (pure, the fixture path), stringForces.buckleOnset(spec) → {Fsin, Fhel}
 //   annulusTemps(M, step, opts) → {ok, annuli:[{name, tAt(md), tMean, topMd, botMd}], tubing:{tAt}, earth:{tAt}, md, R[], Rtot, q,
@@ -183,6 +184,18 @@
             xo.forEach(function (x) { F += d.po[x.node] * (x.below.Ao - x.above.Ao) - d.pi[x.node] * (x.below.Ai - x.above.Ai); });
             return F;
         }
+        // 6.6: per tubing section (top down) the true force at its top and the largest pressure difference each way, for the check against its ratings
+        function sections(Fb, d) {
+            var F = Fb, o = [], c = null;
+            for (var k = nG - 1; k >= 0; k--) {
+                var q = grid[k];
+                if (!c || c.sec !== q.sec) { c = { sec: q.sec, topMd: q.md0, botMd: q.md1, Ftop: F, out: { dp: -Infinity, md: null }, in: { dp: -Infinity, md: null } }; o.unshift(c); }
+                [k + 1, k].forEach(function (n) { var md = n > k ? q.md1 : q.md0, dp = d.pi[n] - d.po[n]; if (dp > c.in.dp - 1e-6) c.in = { dp: dp, md: md }; if (-dp > c.out.dp + 1e-6) c.out = { dp: -dp, md: md }; });
+                F += S[q.sec].wAir * 12 * (q.tvd1 - q.tvd0); c.Ftop = F; c.topMd = q.md0;
+                xo.forEach(function (x) { if (x.node === k) F += d.po[k] * (x.below.Ao - x.above.Ao) - d.pi[k] * (x.below.Ai - x.above.Ai); });
+            }
+            return o;
+        }
         for (var si = 0; si < steps.length; si++) {
             var st = steps[si], d = D[si];
             // piston: at the packer (bore Ap below the bottom section) and at the cross-overs, each stretching the string above it
@@ -259,7 +272,7 @@
                 buckling: { state: state, F: Feff, Fsin: ons.Fsin, Fhel: ons.Fhel, incDeg: _num(pk.incDeg) || 0 },
                 bottom: { Fb: Fb, sa: sa, st: lb.st, sr: lb.sr, sigmaB: sigB, vme: vmeB, sf: bot.Yp > 0 ? bot.Yp / Math.max(vmeB, 1) : null, pi: d.piPk, po: d.poPk },
                 top: { Fa: Fa, sa: saT, vme: vmeT, sf: top.Yp > 0 ? top.Yp / Math.max(vmeT, 1) : null, pi: d.pi[0], po: d.po[0] },
-                packerToCasing: p2c, pk: { pi: d.piPk, po: d.poPk } });
+                packerToCasing: p2c, pk: { pi: d.piPk, po: d.poPk }, sections: sections(Fb, d) });
         }
         if (type === 'landed') dn = { v: 0, id: null };
         var travel = up.v + dn.v;
@@ -314,7 +327,7 @@
     }
     function _fluids(M) {
         var f = (M && M.integrity && M.integrity.fluids) || {};
-        var pk = _num(f.packer_ppg);
+        var pk = _num(f.packer_ppg); if (pk >= 30) pk = null;      // no well fluid is as heavy: not used, as in the load cases (6.6)
         return { packer: (pk > 0 ? pk : 8.6) * 0.052, gas: _num(f.gas_psift) != null ? _num(f.gas_psift) : 0.10, oil: _num(f.oil_psift) != null ? _num(f.oil_psift) : 0.35, packerPpg: pk > 0 ? pk : 8.6 };
     }
     // the tubing sections (surface → packer) and the casing ID at each depth
@@ -443,7 +456,7 @@
             var a = Math.max(0, s.topMd), b = Math.min(pk.md, s.botMd); if (!(b > a)) return;
             var wt = _tubWeight(s, opts);
             if (wt.src === 'steel') warnings.push(_w('WEIGHT_FROM_AREA', 'Tubing ' + s.od + '" × ' + s.id + '": no catalogue weight — steel area × 0.2833 lb/in³ (' + Math.round(wt.w * 100) / 100 + ' lb/ft) is used.'));
-            secs.push({ od: s.od, id: s.id, wAir_lbft: wt.w, Yp: _yp(M, s.idx), topMd: a, botMd: b });
+            secs.push({ od: s.od, id: s.id, wAir_lbft: wt.w, Yp: _yp(M, s.idx), topMd: a, botMd: b, idx: s.idx });
             cuts.push(a, b);
         });
         if (!secs.length) return _fail('NO_TUBING', 'No tubing between the surface and the packer.');
@@ -486,7 +499,7 @@
         if (!r.ok) { r.warnings = warnings.concat(r.warnings || []); return r; }
         if (!(pk.bore_in > 0)) warnings.push(_w('PACKER_BORE_DEFAULT', 'No seal-bore diameter: the tubing OD is used (no piston area at the packer).'));
         r.packer.md = pk.md; r.packer.tvd = tvd(pk.md);
-        r.steps.forEach(function (s, i) { s.tempSource = tSrc[i]; s.source = list[i].source || null; });
+        r.steps.forEach(function (s, i) { s.tempSource = tSrc[i]; s.source = list[i].source || null; s.sections.forEach(function (q) { q.str = secs[q.sec].idx; }); });
         if (trav) r.traverseSource = trav.src;
         r.warnings = warnings.concat(r.warnings);
         return r;

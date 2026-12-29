@@ -78,6 +78,11 @@
         // a slip of the unit is refused, not worked out
         ['inPpg', 'outPpg'].forEach(function (k) { if (rec[k] > 25) bad.push('The ' + NAMES[k] + ' is out of range: at most 25 ppg (3.0 kg/L). Check its unit.'); });
         ['pIn_psig', 'whp_psig'].forEach(function (k) { if (rec[k] > 30000) bad.push('The ' + NAMES[k] + ' is out of range: at most 30,000 psig (206,843 kPa). Check its unit.'); });
+        // a collapse rating above what the strongest section can hold (1.2 × the yield of its inner wall) is a slip (6.6)
+        if (rec.collapse_psi > 0 && rec.Yp_psi > 0 && typeof NS.ratingBounds === 'function') {
+            var most = sec.reduce(function (m, s) { var B = s.od_in > 0 && s.wall_in > 0 && s.wall_in < s.od_in / 2 ? NS.ratingBounds({ od_in: s.od_in, id_in: s.od_in - 2 * s.wall_in, Yp_psi: rec.Yp_psi }) : null; return B ? Math.max(m, B.collapse.max) : m; }, 0);
+            if (most > 0 && rec.collapse_psi > most) bad.push('The collapse rating is more than this pipe can hold: check the entry.');
+        }
         if (rec.Yp_psi > 200000) bad.push('The yield strength is out of range: at most 200,000 psi (1,378,951 kPa). Check its unit.');
         if (top < 0 || !(bot > top)) bad.push('The end depth must be below the top.');
         if (rec.use === 'job' && top > 100) bad.push('A job string starts at the wellhead: its top is not deeper than 100 ft.');

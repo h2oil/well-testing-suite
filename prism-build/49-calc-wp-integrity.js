@@ -72,6 +72,10 @@
         if (!(G_ann >= 0 && G_ann < 2)) { errs.push('annulus ' + name + ': enter the annulus fluid gradient (psi/ft) or density (ppg)'); return { name: name, limits: [], governing: null, maasp_psi: null, errors: errs }; }
         var tvdB = _num(a.bottom_tvd_ft), gBack = _num(a.G_back_psi_ft), gIn = _num(a.G_in_psi_ft) != null ? _num(a.G_in_psi_ft) : 0;
         var dfb = _num(a.DF_burst) > 0 ? _num(a.DF_burst) : DF_DEFAULT.burst, dfc = _num(a.DF_collapse) > 0 ? _num(a.DF_collapse) : DF_DEFAULT.collapse;
+        // 6.6: a factor below 1 (collapse 0.8, pipe held by cement) would lift the limit above the rating: it is not used, and said
+        if (dfb < 1) { dfb = DF_DEFAULT.burst; warnings.push(_w('DF_LOW', 'Annulus ' + name + ': the burst design factor is below 1 and is not used, the usual one is. Type 1 or more.')); }
+        if (dfc < 0.8) { dfc = DF_DEFAULT.collapse; warnings.push(_w('DF_LOW', 'Annulus ' + name + ': the collapse design factor is too low and is not used, 1 is. Below 1 is only for pipe held by cement.')); }
+        else if (dfc < 1) warnings.push(_w('DF_CEMENT', 'Annulus ' + name + ': the collapse design factor is below 1: only for pipe held by cement.'));
         // outer string burst
         var ob = _num(a.outer_burst_psi) != null ? { burst_psi: _num(a.outer_burst_psi), source: 'table' } : (_isObj(a.outer) ? rating(a.outer) : null);
         if (ob && ob.burst_psi > 0) {
@@ -181,7 +185,7 @@
     // anything else → null), an enum outside its values is dropped, a wrong shape (an object where an array belongs, or the reverse) is removed
     // with INTEGRITY_52_SHAPE; v52, unknown keys and the shapes of the other lanes' sub-keys (steps / apb / annT) pass unchanged.
     var NUM52 = { df: ['burst', 'collapse', 'tension', 'triaxial'], fluids: ['packer_ppg', 'mudBehind_ppg', 'backup_psift', 'gas_psift', 'oil_psift'],
-                  packer: ['md', 'bore_in', 'slackoff_lbf', 'margin_ft'], loads: ['pTest_psig', 'pInj_psig', 'sithp_psig', 'evacTo_ft', 'tocMd'] };
+                  packer: ['md', 'bore_in', 'slackoff_lbf', 'margin_ft'], loads: ['pTest_psig', 'pInj_psig', 'injFluid_ppg', 'sithp_psig', 'evacTo_ft', 'tocMd'] };
     var ENUM52 = { fluids: { backup: ['pore', 'fluid'] }, packer: { type: ['free', 'anchored', 'landed'] } };
     var RATING_NUM = ['str', 'Yp_psi', 'burst_psi', 'collapse_psi', 'tension_lbf', 'lbft'], RATING_SRC = ['barlow', 'user', 'table'];
     function _clean52(o, warnings) {
@@ -291,12 +295,14 @@
     function outHtml(n) { return n !== 1 ? null : '<div class="wp-vblk" data-wts-view="integ"><div id="wpv_int_res"' + (_used(_rec()) ? '' : ' class="rp-skip"') + '>' + resHtmlInner() + '</div></div>'; }
     // 5.2/L1 (V52-D11): one link to the Well Integrity page and, once that page has computed, one verdict row read from WTS_state.integrity
     // (no recompute). Both sit in an .rp-skip box, so the Well Performance report and its snapshot are unchanged.
-    var VERD_TXT = { ok: '✓ all load cases within the design factors', fail: '✗ a load case is below its design factor', needsRating: '⚠ a rating is needed', none: 'no load case' };
+    var VERD_TXT = { ok: '✓ all load cases within the design factors', fail: '✗ a load case is below its design factor', needsRating: '⚠ a rating is needed', warn: '⚠ no pass is given', none: 'no load case' };
     // the governing row in the display units and the app number format, built here from the raw fields (5.2 review fix); g.text is the fallback
     var GOV_CASE = { tleak: 'Tubing leak', test: 'Annulus pressure test', gts: 'Gas to surface', inj: 'Injection', shut: 'Shut-in on oil', evac: 'Full evacuation', tubEvac: 'Tubing evacuated' };
     var GOV_KIND = { burst: 'burst', collapse: 'collapse', axial: 'axial', tri: 'triaxial (von Mises)' };
     function _govText(g) {
         var U = _ui();
+        if (g && g.name && _fin(g.sf)) return g.name + ', SF ' + (U && typeof U.fmt === 'function' ? U.fmt(Math.floor(g.sf * 1000) / 1000, 3) : String(Math.floor(g.sf * 1000) / 1000));      // test string, annulus, coiled tubing (6.6)
+        if (g && g.name) return g.name + ' (open)';
         if (!g || !GOV_CASE[g.case] || !GOV_KIND[g.kind] || !_fin(g.md)) return g && g.text ? String(g.text) : '';
         var f = function (v, d) { return (U && typeof U.fmt === 'function') ? U.fmt(v, d) : String(Math.round(v * Math.pow(10, d)) / Math.pow(10, d)); };
         return GOV_CASE[g.case] + ', ' + GOV_KIND[g.kind] + ' at ' + f(_dv(U, g.md, 'length'), 0) + ' ' + _lab(U, 'length', 'ft') + ' MD' +
@@ -304,9 +310,11 @@
     }
     function _linkHtml() {
         var S = G.WTS_state && G.WTS_state.integrity, row = '';
-        if (S && S.ts && S.verdict) {
+        var PG = G.WTS_integrity_page, old = !!(S && S.of && PG && typeof PG.wellKey === 'function' && PG.wellKey(_model()) !== S.of);
+        if (S && S.ts && S.verdict && old) row = '<div class="rrow"><span class="rl">Well Integrity (load cases)</span><span class="rv">⚠ the well has changed since the last check: open Casing &amp; Integrity</span></div>';
+        else if (S && S.ts && S.verdict) {
             var g = (S.governing || [])[0];
-            row = '<div class="rrow"><span class="rl">Well Integrity (load cases)</span><span class="rv">' + _esc(S.verdict === 'needsRating' && S.needText ? '⚠ ' + S.needText : (VERD_TXT[S.verdict] || S.verdict)) +
+            row = '<div class="rrow"><span class="rl">Well Integrity (load cases)</span><span class="rv">' + _esc(S.says ? S.says.replace(' on this page', '') : S.verdict === 'needsRating' && S.needText ? '⚠ ' + S.needText : (VERD_TXT[S.verdict] || S.verdict)) +
                 (g ? ' — ' + _esc(_govText(g)) : '') + '</span></div>';
         }
         return row + '<button type="button" class="wts-b" data-act="gointegrity" id="wpv_int_go">Open Casing &amp; Integrity</button>';

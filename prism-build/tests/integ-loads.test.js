@@ -151,7 +151,7 @@ module.exports = [
         assert.deepStrictEqual(J(mds), want(a, b), c.id + ' ' + c.string + ': surface, packer, shoe and every 500 ft TVD');
         assert.ok(c.pts.length <= 200);
       });
-      assert.deepStrictEqual(J(L.cases.map((c) => c.id + ':' + c.string)), ['tleak:casing:1', 'test:casing:1', 'gts:tubing', 'inj:tubing', 'inj:casingBelowPacker', 'shut:tubing', 'evac:casing:1', 'tubEvac:tubing']);
+      assert.deepStrictEqual(J(L.cases.map((c) => c.id + ':' + c.string)), ['tleak:casing:1', 'test:casing:1', 'test:tubing', 'gts:tubing', 'inj:tubing', 'inj:casingBelowPacker', 'shut:tubing', 'evac:casing:1', 'tubEvac:tubing']);
       assert.deepStrictEqual(J(L.df), { burst: 1.1, collapse: 1, tension: 1.3, triaxial: 1.25 }, 'design factors (assumed, O52-3)');
       // a burst design factor of 2.0 fails the tubing leak (SF 1.81) — and only the burst-governed cases
       const L2 = I.loads(M, { solve: false, df: { burst: 2.0 } });

@@ -5,7 +5,8 @@
 // LOAD ORDER (§5.2.3 "File numbering"): this file sorts BEFORE the 5.0 49-calc-wp-integrity.js, so it MERGES into G.WTS_wp_integrity and
 // never sets NOT_BUILT on the namespace. Everything it reads from other files (the 5.0 compute() / rating() / barlow(), the 5.2/L1 ratings(),
 // the 5.2/L2 annulusTemps(), WTS_wellbore.rhoAt, WTS_tubulars, WTS_wp_well.build, WTS_gaspvt_z, WTS_wp_model.read) is looked up at CALL
-// time; a missing or NOT_BUILT function is treated as absent (the engine falls back or says MISSING_ENGINE).
+// time; a missing or NOT_BUILT function is treated as absent (the engine falls back or says MISSING_ENGINE). Since 6.6 the water properties
+// are worked out here (IAPWS-IF97 region 1), not from WTS_wellbore.rhoAt.
 //
 // SCREENING ONLY — "screening — not a design certification"; every method here is provisional (D17: verified:false, "provisional — not
 // verified against a published example"); no published worked example of trapped-annulus pressure is in the repo (O52-5).
@@ -14,11 +15,12 @@
 //   liquid-full annulus of reference volume V (bbl, from the strings or entered), linear increments (Halal & Mitchell 1994; Oudeman &
 //   Bacarreza 1995):  dV_liquid / V = α dT − c_f dp,  dV_annulus / V = c_ann dp   →   dp = α dT / (c_f + c_ann)
 //   props 'constant' (α, c entered): the exact linear form, one increment per chain step (P52-RIGID 8,000 psi, P52-BALLOON 5,993.63 psi).
-//   props 'correlation' (water / brine without entered α, c): α = ∂B_w/∂T / B_w and c = −∂B_w/∂p / B_w by central differences (±1 °F /
-//   ±1 psi) of the shipped B_w correlation through WTS_wellbore.rhoAt (ρ = ρ_sc / B_w, so B_w ratios = inverse ρ ratios; P52-WPROPS), at the
+//   props 'correlation' (water / brine without entered α, c): α = ∂v/∂T / v and c = −∂v/∂p / v of the IAPWS-IF97 region 1 equation for
+//   liquid water (6.6; until 6.5 a B_w correlation, whose compressibility grows with pressure and read the build-up too low above ≈ 3,000 psia;
+//   P52-WPROPS, tests/calc-eng66-e1.test.js proves the coefficients with the three check values of the release), at the
 //   annulus mean pressure (surface psig + atmosphere + ½·G_ann·TVD_bottom) and mean temperature; a pressure-stepped march in sub-steps of
-//   ≤ 2 °F and ≤ 100 psi with the properties at the sub-step midpoint. Outside T ≤ 260 °F / p ≤ 5,000 psia (edges inclusive; owner to
-//   confirm, O52-6) the result carries PROPS_EXTRAPOLATED. Salinity does not change α / c in this correlation (brine = water here).
+//   ≤ 2 °F and ≤ 100 psi with the properties at the sub-step midpoint. Outside T ≤ 600 °F / p ≤ 14,500 psia (edges inclusive) the
+//   properties of the edge are used and the result carries PROPS_EXTRAPOLATED: no pass is given. Brine is taken as water.
 //   Base oil / custom fluids need entered α and c (NEEDS_PROPS otherwise — no defaults are invented).
 //   compliance c_ann (V52-D7, the WTS_wellbore.csys convention ψ·D/(E·t), ψ = 1): 'thin' (default)
 //     c_ann = [D_ci³/t_c + D_to³/t_t] / (E·(D_ci² − D_to²))       (outer wall swells under the inner pressure, inner wall shrinks)
@@ -36,7 +38,8 @@
 //   open annulus (open:true): connected to the surface, no build-up.
 //   limits: MAASP = the 5.0 WTS_wp_integrity.compute() result of the annulus with the same name (reused, never recomputed); the outer
 //     string burst and the inner string collapse ratings from 5.2/L1 ratings() when built, else the stored integrity.ratings rows through the
-//     5.0 rating() / barlow(); allowable = min(MAASP, burst / DF_burst, collapse / DF_collapse) over the values that exist.
+//     5.0 rating() / barlow(); allowable = min(MAASP, burst / DF_burst − max(0, (G_ann − G_back)·TVD_bottom), collapse / DF_collapse − max(0, (G_ann − G_in)·TVD_bottom)) over
+//     the values that exist; G_in = the inside gradient of the 5.0 annulus row, else 0 (an empty inner string), as in the 5.0 compute() (6.6).
 //   verdict: 'fail' (the highest chain pressure is above the allowable), 'needsRating' (no inner collapse rating, or no limit at all — never
 //     ok), 'warn' (no 5.0 MAASP for this annulus, or extrapolated / defaulted properties), else 'ok'; within 10 % of the allowable the annulus
 //     carries NEAR_LIMIT (⚠ on the page) — the frozen fixture P52-MAASP-CHECK pins 5,993.63 against 6,528 (91.8 %) as 'ok' (record §5.2.14 L3).
@@ -56,7 +59,15 @@
     var PROVISIONAL = 'provisional — not verified against a published example';
     var LABEL = 'screening — not a design certification';
     var E_STEEL = 30e6, NU = 0.30, PATM = 14.696, RANK = 459.67, BBL_PER_IN2_FT = 1 / 1029.4;   // (in² · ft) → bbl: 1/1029.4 (WTS_tubulars K)
-    var RANGE = Object.freeze({ T_F: 260, p_psia: 5000 });        // B_w correlation range used for the warning (owner to confirm, O52-6)
+    var RANGE = Object.freeze({ T_F: 600, p_psia: 14500 });       // liquid water, IAPWS-IF97 region 1 (it goes to 100 MPa and 623.15 K)
+    // IAPWS-IF97 region 1, γ(π, τ) = Σ n·(7.1 − π)^I·(τ − 1.222)^J, π = p / 16.53 MPa, τ = 1386 K / T: [I, J, n]. The volume comes from ∂γ/∂π, so the
+    // eight terms with I = 0 of the 34 drop out and are not listed. v = R·T/p·π·γ_π, R = 0.461526 kJ/(kg·K).
+    var IF97 = [[1, -9, 0.28319080123804e-3], [1, -7, -0.60706301565874e-3], [1, -1, -0.18990068218419e-1], [1, 0, -0.32529748770505e-1], [1, 1, -0.21841717175414e-1], [1, 3, -0.52838357969930e-4],
+        [2, -3, -0.47184321073267e-3], [2, 0, -0.30001780793026e-3], [2, 1, 0.47661393906987e-4], [2, 3, -0.44141845330846e-5], [2, 17, -0.72694996297594e-15],
+        [3, -4, -0.31679644845054e-4], [3, 0, -0.28270797985312e-5], [3, 6, -0.85205128120103e-9], [4, -5, -0.22425281908000e-5], [4, -2, -0.65171222895601e-6], [4, 10, -0.14341729937924e-12],
+        [5, -8, -0.40516996860117e-6], [8, -11, -0.12734301741641e-8], [8, -6, -0.17424871230634e-9], [21, -29, -0.68762131295531e-18], [23, -31, 0.14478307828521e-19],
+        [29, -38, 0.26335781662795e-22], [30, -39, -0.11947622640071e-22], [31, -40, 0.18228094581404e-23], [32, -41, -0.93537087292458e-25]];
+    var IF_P = 16.53, IF_T = 1386, IF_R = 0.461526e-3, MPA = 0.006894757293168361;      // MPa, K, m³·MPa/(kg·K), MPa per psi
     var LIMITS = Object.freeze({ annuli: 3, chain: 20, dTsub: 2, dpSub: 100, nearFrac: 0.9 });
     var NAMES = ['A', 'B', 'C'];
 
@@ -68,19 +79,28 @@
     function _per(v, name) { if (_isObj(v)) return _num(v[name]); return _num(v); }   // a number or {A:…, B:…}
     function _r(x, d) { var k = Math.pow(10, d); return Math.round(x * k) / k; }
 
-    // ── water / brine properties from the shipped B_w correlation (WTS_wellbore.rhoAt) ──────────────────────────────────────────────
+    // ── water properties: specific volume of IAPWS-IF97 region 1 and its derivatives ──────────────────────────────────────────────
+    // p MPa, T K → {v m³/kg, beta 1/K (thermal expansion), kappa 1/MPa (compressibility)}
+    function water97(p, T) {
+        var a = 7.1 - p / IF_P, t = IF_T / T, b = t - 1.222, g = 0, gp = 0, gt = 0, ap = [1], bp = [1], bn = [1], i;
+        for (i = 1; i <= 32; i++) ap[i] = ap[i - 1] * a;
+        for (i = 1; i <= 17; i++) bp[i] = bp[i - 1] * b;
+        for (i = 1; i <= 42; i++) bn[i] = bn[i - 1] / b;
+        for (i = 0; i < IF97.length; i++) {
+            var q = IF97[i], I = q[0], J = q[1], x = q[2] * I * (J < 0 ? bn[-J] : bp[J]);
+            g -= x * ap[I - 1];                                                                    // γ_π
+            if (I > 1) gp += x * (I - 1) * ap[I - 2];                                              // γ_ππ
+            if (J) gt -= q[2] * I * J * (J - 1 < 0 ? bn[1 - J] : bp[J - 1]) * ap[I - 1];           // γ_πτ
+        }
+        return { v: IF_R * T * g / IF_P, beta: (1 - t * gt / g) / T, kappa: -gp / g / IF_P };
+    }
     function props(p_psia, T_F, fluid) {
-        var WB = G.WTS_wellbore, rho = WB && typeof WB.rhoAt === 'function' ? WB.rhoAt : null;
         var p = _num(p_psia), T = _num(T_F);
-        if (!rho) return { ok: false, code: 'MISSING_ENGINE', errors: ['WTS_wellbore.rhoAt is not loaded'], warnings: [] };
         if (!(_fin(p) && p > 0 && _fin(T))) return { ok: false, code: 'BAD_INPUT', errors: ['props need p > 0 psia and T °F'], warnings: [] };
-        var fl = { kind: 'water', rhoPpg: (fluid && _num(fluid.rhoPpg)) || 8.33 };
-        var r0 = rho(p, T, fl), rTp = rho(p, T + 1, fl), rTm = rho(p, T - 1, fl), rPp = rho(p + 1, T, fl), rPm = rho(Math.max(1e-6, p - 1), T, fl);
-        if (![r0, rTp, rTm, rPp, rPm].every(function (x) { return _fin(x) && x > 0; })) return { ok: false, code: 'PROPS_FAILED', errors: ['the water density could not be evaluated'], warnings: [] };
-        // B_w ∝ 1/ρ: α = (B(T+1) − B(T−1)) / 2 / B = (r0/rTp − r0/rTm)/2 ; c = −(B(p+1) − B(p−1)) / 2 / B = −(r0/rPp − r0/rPm)/2
-        var alpha = (r0 / rTp - r0 / rTm) / 2, c = -(r0 / rPp - r0 / rPm) / 2;
+        var w = water97(Math.min(p, RANGE.p_psia) * MPA, (Math.max(32, Math.min(T, RANGE.T_F)) + RANK) / 1.8), alpha = w.beta / 1.8, c = w.kappa * MPA;
+        if (!(_fin(alpha) && _fin(c) && c > 0)) return { ok: false, code: 'PROPS_FAILED', errors: ['the water properties could not be evaluated'], warnings: [] };
         var ext = T > RANGE.T_F || p > RANGE.p_psia;
-        var warnings = ext ? [_w('PROPS_EXTRAPOLATED', 'Water properties at ' + _r(p, 1) + ' psia / ' + _r(T, 1) + ' °F are outside the correlation range used here (T ≤ ' + RANGE.T_F + ' °F, p ≤ ' + RANGE.p_psia + ' psia; owner to confirm) — extrapolated.')] : [];
+        var warnings = ext ? [_w('PROPS_EXTRAPOLATED', 'Water properties at ' + _r(p, 1) + ' psia / ' + _r(T, 1) + ' °F are outside the water data (T ≤ ' + RANGE.T_F + ' °F, p ≤ ' + RANGE.p_psia + ' psia): the values of the edge are used.')] : [];
         return { ok: true, alpha: alpha, c: c, source: 'correlation', extrapolated: ext, warnings: warnings, verified: false };
     }
 
@@ -166,10 +186,11 @@
         var od = _num(s.od), id = _num(s.id), wall = _num(s.wall) || (od - id) / 2;
         var grade = typeof row.grade === 'string' ? row.grade.toUpperCase() : null, GR = NS.GRADES || {};
         var Yp = _num(row.Yp_psi) || (grade && GR[grade]) || null;
-        var Lr = _fn(NS, 'ratings');
+        var Lr = _fn(NS, 'ratings'), Pf = _fn(NS, 'pipeFor');
         if (Lr) {
             try {
-                var r = Lr({ od_in: od, id_in: id, wall_in: wall, Yp_psi: Yp, burst_psi: _num(row.burst_psi), collapse_psi: _num(row.collapse_psi), tension_lbf: _num(row.tension_lbf) }, {});
+                var Pp = Pf ? Pf(M, strIdx) : null, no = function (w) { return !!(Pp && (Pp.odd || []).some(function (q) { return q.what === w && q.refused; })); };       // a rating above what the pipe can hold is not used (6.6)
+                var r = Lr({ od_in: od, id_in: id, wall_in: wall, Yp_psi: Yp, burst_psi: no('burst') ? null : _num(row.burst_psi), collapse_psi: no('collapse') ? null : _num(row.collapse_psi), tension_lbf: _num(row.tension_lbf) }, {});
                 if (r && r.ok !== false && (_fin(r.burst_psi) || r.collapse_psi === null || _fin(r.collapse_psi))) return { burst_psi: _fin(r.burst_psi) ? r.burst_psi : null, collapse_psi: _fin(r.collapse_psi) ? r.collapse_psi : null, from: 'ratings' };
             } catch (e) { /* fall back to the 5.0 rating */ }
         }
@@ -247,7 +268,7 @@
         var fluid = ['water', 'brine', 'oil', 'custom'].indexOf(spec.fluid) !== -1 ? spec.fluid : 'water';
         var aU = _num(spec.alpha), cU = _num(spec.c), constant = aU > 0 && cU != null && cU >= 0;
         if (!constant && (aU != null || cU != null) && (fluid === 'water' || fluid === 'brine'))
-            warnings.push(_w('PROPS_PARTIAL', 'Annulus ' + name + ': enter both α and c to use your own values — the B_w correlation is used.'));
+            warnings.push(_w('PROPS_PARTIAL', 'Annulus ' + name + ': enter both α and c to use your own values — the water properties are used.'));
         if (!constant && (fluid === 'oil' || fluid === 'custom')) { errors.push('annulus ' + name + ': a ' + (fluid === 'oil' ? 'base oil' : 'custom fluid') + ' needs the thermal expansion α (1/°F) and the compressibility c (1/psi) — NEEDS_PROPS'); out.code = 'NEEDS_PROPS'; return out; }
         // initial state
         var p0 = _per(ctx.opts.p0_psig, name); if (!_fin(p0)) p0 = 0;
@@ -271,7 +292,7 @@
             return q;
         };
         var first = pr(Math.max(p0, 0), T0);
-        if (!first) { errors.push('annulus ' + name + ': the water properties could not be evaluated (WTS_wellbore not loaded) — enter α and c'); out.code = 'MISSING_ENGINE'; return out; }
+        if (!first) { errors.push('annulus ' + name + ': the water properties could not be evaluated — enter α and c'); out.code = 'PROPS_FAILED'; return out; }
         out.props = { alpha: first.alpha, c: first.c, source: constant ? 'user' : 'correlation', fluid: fluid, extrapolated: false, at: { p_psia: _r(pMean(Math.max(p0, 0)), 2), T_F: _r(T0, 2) } };
         out.T0_F = T0; out.T0source = T0src; out.p0_psig = p0;
         // gas cap state
@@ -317,15 +338,16 @@
         });
         if (!steps.length) warnings.push(_w('NO_CHAIN', 'Annulus ' + name + ': no chain step — add a heating step.'));
         if (st.idealSeen && gasV > 0 && !gopt.ideal) warnings.push(_w('Z_IDEAL', 'Annulus ' + name + ': the gas z-factor could not be evaluated — ideal gas (z = 1) is used.'));
-        if (extr) { out.props.extrapolated = true; warnings.push(_w('PROPS_EXTRAPOLATED', 'Annulus ' + name + ': the water properties were extrapolated outside T ≤ ' + RANGE.T_F + ' °F / p ≤ ' + RANGE.p_psia + ' psia (correlation range, owner to confirm).', { T: RANGE.T_F, p: RANGE.p_psia })); }
+        if (extr) { out.props.extrapolated = true; warnings.push(_w('PROPS_EXTRAPOLATED', 'Annulus ' + name + ': beyond the water data (T ≤ ' + RANGE.T_F + ' °F, p ≤ ' + RANGE.p_psia + ' psia). The real pressure can be higher.', { T: RANGE.T_F, p: RANGE.p_psia })); }
         var pmax = p0; out.steps.forEach(function (s) { if (_fin(s.p_psig) && s.p_psig > pmax) pmax = s.p_psig; });
         out.pMax_psig = pmax;
         // limits and verdict
         out.limit = _limits(M, name, geo, ctx);
-        var L = out.limit;
+        var L = out.limit, judged = steps.length > 0 || p0 > 0;
+        out.unsure = !out.open && (extr || (steps.length > 0 && warnings.some(function (w) { return ['NO_DT', 'NO_STEP', 'NO_ANNULUS_TEMPS', 'MISSING_ENGINE', 'BAD_STEP', 'NO_CONVERGE'].indexOf(w.code) !== -1; })) || (T0src === 'default' && (!constant || gasV > 0)));       // the pressure itself is not certain (6.6: no pass then)
         if (out.open) out.verdict = 'ok';
         else if (L.allowable == null) out.verdict = 'needsRating';
-        else if (pmax > L.allowable + 1e-9) out.verdict = 'fail';
+        else if (pmax > L.allowable + 1e-9) out.verdict = judged ? 'fail' : 'warn';      // nothing entered yet: said, not failed
         else if (L.collapseInner == null) out.verdict = 'needsRating';
         else if (L.maasp == null || extr || (T0src === 'default' && (!constant || gasV > 0))) out.verdict = 'warn';
         else out.verdict = 'ok';
@@ -342,25 +364,36 @@
         if (a && _num(a.ann_ppg) > 0) return _num(a.ann_ppg) * 0.052;
         var f = _isObj(I.fluids) ? I.fluids : {};
         var ppg = name === 'A' ? _num(f.packer_ppg) : _num(f.mudBehind_ppg);
-        return ppg > 0 ? ppg * 0.052 : 0.465;
+        return ppg > 0 && ppg < 30 ? ppg * 0.052 : 0.465;
+    }
+    // what stands outside the outer string against burst: the gradient of the annulus row, else the back-up of the load cases (6.6)
+    function _backGrad(M, I, row) {
+        if (row && _num(row.G_back_psi_ft) != null) return _num(row.G_back_psi_ft);
+        var f = _isObj(I.fluids) ? I.fluids : {}, g = _num(f.backup_psift);
+        return g != null && g >= 0 && g < 1.56 ? g : 0.465;
     }
     function _limits(M, name, geo, ctx) {
         var NS = G.WTS_wp_integrity || {}, I = M && _isObj(M.integrity) ? M.integrity : {};
         var L = { maasp: null, governing: null, burstOuter: null, collapseInner: null, allowable: null, margin_psi: null, df: null, basis: [] };
         var C = ctx.compute;
         if (C && Array.isArray(C.annuli)) { var a = C.annuli.filter(function (x) { return x.name === name; })[0]; if (a && _fin(a.maasp_psi)) { L.maasp = a.maasp_psi; L.governing = a.governing; } }
-        var df = _isObj(I.df) ? I.df : {}, DFD = NS.DF_DEFAULT || { burst: 1.1, collapse: 1.0 };
+        var df = _fn(NS, 'dfOf') ? NS.dfOf(M) : _isObj(I.df) ? I.df : {}, DFD = NS.DF_DEFAULT || { burst: 1.1, collapse: 1.0 };
         var dfb = _num(df.burst) > 0 ? _num(df.burst) : DFD.burst, dfc = _num(df.collapse) > 0 ? _num(df.collapse) : DFD.collapse;
         L.df = { burst: dfb, collapse: dfc };
         if (geo && geo.ok) {
             var ro = _ratingOf(M, geo.outerStr), ri = _ratingOf(M, geo.innerStr);
             if (ro && ro.burst_psi > 0) L.burstOuter = ro.burst_psi;
             if (ri && ri.collapse_psi > 0) L.collapseInner = ri.collapse_psi;
+            // the weight of the annulus fluid already loads the inner string at the bottom; inside: the gradient of the annulus row, else empty (6.6)
+            var row = (Array.isArray(I.annuli) ? I.annuli : []).filter(function (x) { return _isObj(x) && x.name === name; })[0], gIn = row ? _num(row.G_in_psi_ft) : null;
+            L.collapseHead = Math.max(0, (_annGrad(I, name) - (gIn != null ? gIn : 0)) * ctx.tvdAt(geo.botMd)); L.innerEmpty = !(gIn > 0);
+            // and loads the outer string at the bottom where it is heavier than what stands outside, as in the 5.0 compute() (6.6)
+            L.burstHead = Math.max(0, (_annGrad(I, name) - _backGrad(M, I, row)) * ctx.tvdAt(geo.botMd));
         }
         var cands = [];
         if (L.maasp != null) cands.push({ v: L.maasp, b: 'MAASP (' + (L.governing || '') + ')' });
-        if (L.burstOuter != null) cands.push({ v: L.burstOuter / dfb, b: 'outer burst / DF' });
-        if (L.collapseInner != null) cands.push({ v: L.collapseInner / dfc, b: 'inner collapse / DF' });
+        if (L.burstOuter != null) cands.push({ v: L.burstOuter / dfb - L.burstHead, b: 'outer burst / DF' + (L.burstHead > 0 ? ' − weight of the annulus fluid over the back-up' : '') });
+        if (L.collapseInner != null) cands.push({ v: L.collapseInner / dfc - L.collapseHead, b: 'inner collapse / DF' + (L.collapseHead > 0 ? ' − weight of the annulus fluid' + (L.innerEmpty ? ', inner string empty' : '') : '') });
         cands.forEach(function (c) { if (L.allowable == null || c.v < L.allowable) { L.allowable = c.v; L.allowableBasis = c.b; } });
         return L;
     }
@@ -475,8 +508,8 @@
         }
         var ctx = { opts: opts, tvdAt: tvdAt, compute: C };
         var annuli = specs.map(function (s) { var r = _runAnnulus(M, s, chain, ctx); errors = errors.concat(r.errors); delete r.errors; return r; });
-        var order = { fail: 4, needsRating: 3, warn: 2, ok: 1 }, worst = null;
-        annuli.forEach(function (a) { if (a.verdict && (!worst || order[a.verdict] > order[worst.verdict] || (order[a.verdict] === order[worst.verdict] && a.pMax_psig > worst.pMax_psig))) worst = { name: a.name, verdict: a.verdict, pMax_psig: a.pMax_psig, allowable: a.limit ? a.limit.allowable : null }; });
+        var order = { fail: 4, needsRating: 3, warn: 2, ok: 1 }, worst = null, rk = function (a) { return a.unsure ? Math.max(2.5, order[a.verdict]) : order[a.verdict]; };      // an annulus whose pressure is not certain goes before one that passes (6.6)
+        annuli.forEach(function (a) { if (a.verdict && (!worst || rk(a) > rk(worst) || (rk(a) === rk(worst) && a.pMax_psig > worst.pMax_psig))) worst = { name: a.name, verdict: a.verdict, pMax_psig: a.pMax_psig, allowable: a.limit ? a.limit.allowable : null, unsure: !!a.unsure, open: !!a.open }; });
         return { ok: annuli.some(function (a) { return !!a.verdict; }), errors: errors, warnings: warnings, annuli: annuli, worst: worst,
                  verified: false, label: PROVISIONAL, screening: LABEL };
     }
@@ -495,9 +528,9 @@
         test: null, usedBy: ['integrity'], isDefault: false, note: 'integ-apb.test.js P52-RIGID / P52-BALLOON / P52-CHAIN reproduce our own arithmetic only; annuli uncoupled; screening — not a design certification' });
     reg({ key: 'integrity.apb.vacuum', module: 'integrity', title: 'Cool-down of a liquid-full annulus floored at 0 psig; void volume = top-up', status: 'assumption', kind: 'assumption',
         source: 'engineering choice', test: null, usedBy: ['integrity'], isDefault: true, note: 'integ-apb.test.js P52-CHAIN' });
-    reg({ key: 'integrity.apb.water', module: 'integrity', title: 'Water / brine α and c from the B_w correlation (T ≤ 260 °F, p ≤ 5,000 psia)', status: 'provisional', kind: 'method',
-        source: 'the B_w correlation already in 16-pvt / 48-calc-wellbore, by central differences; validity range owner to confirm (O52-6); salinity does not change α / c here',
-        test: null, usedBy: ['integrity'], isDefault: false, note: 'integ-apb.test.js P52-WPROPS / P52-EXTRAP' });
+    reg({ key: 'integrity.apb.water', module: 'integrity', title: 'Thermal expansion and compressibility of the annulus water (T ≤ 600 °F, p ≤ 14,500 psia)', status: 'verified', kind: 'method',
+        source: 'IAPWS Industrial Formulation 1997 for the thermodynamic properties of water and steam, region 1; the three specific volumes of its verification table',
+        test: 'calc-eng66-e1.test.js E1-B2 water', usedBy: ['integrity'], isDefault: true, note: 'brine is taken as water: a heavy brine is stiffer, enter its α and c; the build-up method itself (integrity.apb) stays provisional' });
     reg({ key: 'integrity.apb.gascap', module: 'integrity', title: 'Annulus gas cap: real-gas volume balance (z from the gas PVT engine)', status: 'provisional', kind: 'method',
         source: 'arithmetic on the shipped z-factor (WTS_gaspvt_z; z = 1 when it is not available)', test: null, usedBy: ['integrity'], isDefault: false, note: 'integ-apb.test.js P52-GASCAP' });
 })();

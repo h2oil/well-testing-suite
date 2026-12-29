@@ -66,7 +66,7 @@ const NAMESPACES51 = {
 };
 // 5.2 Wave 0 (2026-12-05; docs/V5X-PLAN.md §5.2.14 lists the corrections behind v5x-52-4).
 const PINS52 = {
-  '_v5x-52-shapes.js': { version: 'v5x-52-4', sha256: '2e757342cf5ed254cb0d9ab3eb5941f0b122856d3baf4a90e7462626b172a54f' },
+  '_v5x-52-shapes.js': { version: 'v5x-52-5', sha256: '18205f5fb66eebc15c0ac6282ea0e7930406bff83a67250973180a6105f50e77' },
 };
 // 5.3 Wave 0 (2026-12-05; docs/V5X-PLAN.md §5.3.15 lists the corrections behind v5x-53-3; the frozen copies are the 5.2 tip c77ca82).
 const PINS53 = {

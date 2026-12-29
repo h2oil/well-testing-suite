@@ -241,7 +241,7 @@
     function _opts(M) {
         var w = (M && M.well) || {}, deep = 0; (Array.isArray(w.strings) ? w.strings : []).forEach(function (s) { if (s && +s.botMd > deep) deep = +s.botMd; });
         if (_fin(w.perfBotMd) && w.perfBotMd > deep) deep = w.perfBotMd;
-        return { survey: w.survey, deepest: deep > 0 ? deep : null, df: M && M.integrity && M.integrity.df };
+        return { survey: w.survey, deepest: deep > 0 ? deep : null, df: M && typeof (G.WTS_wp_integrity || {}).dfOf === 'function' ? G.WTS_wp_integrity.dfOf(M) : M && M.integrity && M.integrity.df };
     }
     function _compute(M) { var R = _rec(M), E = G.WTS_wp_integrity; return !R ? null : E && typeof E.ct === 'function' ? E.ct(R, _opts(M)) : { ok: false, code: 'MISSING_ENGINE', errors: ['The engine is not loaded.'] }; }
     function _box(R, r) {

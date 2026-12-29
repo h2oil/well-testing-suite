@@ -16,8 +16,10 @@
 // are 5.0 names (5.2/L1 extends validateRec in the 5.0 file); W0-C4 STORAGE.write (one sub-key writer, the event dispatcher) and
 // RATING_SOURCE; W0-C8 (v5x-52-4) the writer refuses above the 24 kB cap, SOURCES.casingPage as stored, L52-SHUT names p̄r in psig and its datum; W0-C5 TEMPLATE (the 5.1 wellintegrity built-in gains the integrity section, XR-1) and RBOX_TITLES; W0-C6 SOURCES (shutIn
 // result field, the testlog PERIOD rows, WTS_tubulars without rating fields); W0-C7 ROUTE hub label / icon. Every number re-computed: unchanged.
+// v5x-52-5 (6.6, engineering check E1-B2): P52-WPROPS and P52-EXTRAP follow the water properties of IAPWS-IF97 region 1; the old pin came from a B_w
+// correlation whose compressibility rises with pressure (4.4e-6 against 2.8e-6 1/psi at 7,000 psia), so the build-up read up to 30 % too low.
 'use strict';
-const VERSION = 'v5x-52-4';
+const VERSION = 'v5x-52-5';
 const PIPES = {
   cas7_26_L80: { key: 'casing-7-26', od_in: 7, id_in: 6.276, wall_in: 0.362, Yp_psi: 80000 },
   tub35_93_L80: { key: 'tubing-3.5-9.3', od_in: 3.5, id_in: 2.992, wall_in: 0.254, Yp_psi: 80000 }
@@ -119,10 +121,10 @@ const CASES = [
     note: 'floor at 0 psig is an ASSUMPTION (register integrity.apb.vacuum); void = top-up' },
   { id: 'P52-GASCAP', input: { Vl: 190, Vg: 10, p0_psia: 14.7, T0_F: 100, T1_F: 200 }, expected: { dVl: 4.75, pIdeal_psia: 33.003, pFull_psia: 32.911 }, tol: 1e-3,
     note: '14.7·(10/5.25)·(659.67/559.67), z = 1; with c_f and ballooning by bisection' },
-  { id: 'P52-WPROPS', input: { p_psia: 5000, T_F: 150 }, expected: { alphaW: 2.7782e-4, cW: 3.1950e-6, extrapolated: false }, tol: { alphaW: 1e-8, cW: 1e-10 },
-    note: 'central differences on 48-calc-wellbore _BwLocal; at the range edge (≤ 5,000 psia) → no warning' },
-  { id: 'P52-EXTRAP', input: [{ p_psia: 5001, T_F: 150 }, { p_psia: 3000, T_F: 261 }], expected: { warning: 'PROPS_EXTRAPOLATED' },
-    note: 'range T ≤ 260 °F, p ≤ 5,000 psia (owner to confirm, O52-6)' },
+  { id: 'P52-WPROPS', input: { p_psia: 5000, T_F: 150 }, expected: { alphaW: 2.9868e-4, cW: 2.8177e-6, extrapolated: false }, tol: { alphaW: 1e-8, cW: 1e-10 },
+    note: 'IAPWS-IF97 region 1, derivatives of the specific volume; inside the range (≤ 14,500 psia, ≤ 600 °F) → no warning' },
+  { id: 'P52-EXTRAP', input: [{ p_psia: 14501, T_F: 150 }, { p_psia: 3000, T_F: 601 }], expected: { warning: 'PROPS_EXTRAPOLATED' },
+    note: 'range T ≤ 600 °F, p ≤ 14,500 psia (the formulation goes to 100 MPa and 662 °F)' },
   { id: 'P52-MAASP-CHECK', expected: { rigid: 'fail', ballooned: 'ok', margin_psi: 534.37 }, tol: 0.01, note: 'M52-MAASP-A 6,528.0 vs 8,000 and 5,993.63' },
 ];
 // W0-C5 (XR-1): the frozen result-box titles of the page (§5.2.5) and the 5.2 addition to the 5.1 built-in 'wellintegrity' (49-calc-reptpl.js

@@ -23,7 +23,7 @@
     var STUB = 'WTS_integrity_ext.apb';
     var X = G.WTS_integrity_ext = G.WTS_integrity_ext || {};   // merge, never replace
     var NAMES = ['A', 'B', 'C'];
-    var FLUIDS = [['water', 'Water (B_w correlation)'], ['brine', 'Brine (B_w correlation)'], ['oil', 'Base oil (enter α, c)'], ['custom', 'Custom (enter α, c)']];
+    var FLUIDS = [['water', 'Water'], ['brine', 'Brine (counts as water)'], ['oil', 'Base oil (enter α, c)'], ['custom', 'Custom (enter α, c)']];
     var BAL = [['thin', 'Thin wall (default)'], ['lame', 'Lamé thick wall (provisional)'], ['off', 'Off (rigid)']];
     var KINDS = [['heat', 'Heat / cool ΔT'], ['step', 'Operating step'], ['bleed', 'Bleed to'], ['topup', 'Top up to']];
     var MAXCH = 20;
@@ -165,8 +165,11 @@
     function _verdictText(a) {
         var L = a.limit || {};
         if (a.open) return 'Annulus ' + a.name + ' is open to the surface: no pressure build-up.';
+        var p1 = _fmt(_dv(a.pMax_psig, 'pressureG'), 0) + ' ' + _lab('pressureG', 'psig'), l1 = _fmt(_dv(L.allowable, 'pressure'), 0) + ' ' + _lab('pressure', 'psi');
+        if (L.allowable != null && L.allowable <= 0) return 'Annulus ' + a.name + ': the weight of the annulus fluid alone is more than the inner string holds in collapse' + (L.innerEmpty ? ' when it is empty' : '') + '. No pressure is allowed on this annulus.';
         if (a.verdict === 'fail') return 'Annulus ' + a.name + ': the build-up ' + _fmt(_dv(a.pMax_psig, 'pressureG'), 0) + ' ' + _lab('pressureG', 'psig') + ' is above the allowable ' + _fmt(_dv(L.allowable, 'pressure'), 0) + ' ' + _lab('pressure', 'psi') + ' (' + (L.allowableBasis || '') + ').';
         if (a.verdict === 'needsRating') return L.allowable == null ? 'Annulus ' + a.name + ': no limit to check against — enter the ratings or the annulus limits.' : 'Annulus ' + a.name + ': within the limits entered, but collapse rating needed for the inner string.';
+        if (a.unsure) return 'Annulus ' + a.name + ': ' + p1 + ' worked out, ' + l1 + ' allowed: not confirmed. Read the lines below.';
         var t = 'Annulus ' + a.name + ': the build-up ' + _fmt(_dv(a.pMax_psig, 'pressureG'), 0) + ' ' + _lab('pressureG', 'psig') + ' is within the allowable ' + _fmt(_dv(L.allowable, 'pressure'), 0) + ' ' + _lab('pressure', 'psi') + ', margin ' + _fmt(_dv(L.margin_psi, 'pressure'), 0) + ' ' + _lab('pressure', 'psi') + '.';
         if (a.verdict === 'warn') t += ' Check the warnings.';
         return t;
@@ -180,7 +183,7 @@
             case 'VOLUME_TO_SHOE': if (_fin(v.md)) return 'Annulus ' + nm + ': the volume is taken to ' + D(v.md) + ' MD (the shallower shoe); the top of cement is not modelled — enter the volume if known.'; break;
             case 'NO_PACKER': if (_fin(v.md)) return 'Annulus A: no packer depth (integrity packer or the gas-lift packer) — the annulus is taken to the tubing bottom ' + D(v.md) + ' MD.'; break;
             case 'T0_DEFAULT': if (_fin(v.T)) return 'Annulus ' + nm + ': no initial temperature (enter it, or the geotherm / annulus temperatures) — ' + T(v.T) + ' is assumed.'; break;
-            case 'PROPS_EXTRAPOLATED': if (_fin(v.T) && _fin(v.p)) return 'Annulus ' + nm + ': the water properties were extrapolated outside T ≤ ' + T(v.T) + ' / p ≤ ' + _fmt(_dv(v.p, 'pressureA'), 0) + ' ' + _lab('pressureA', 'psia') + ' (correlation range, owner to confirm).'; break;
+            case 'PROPS_EXTRAPOLATED': if (_fin(v.T) && _fin(v.p)) return 'Annulus ' + nm + ': beyond the water data (T ≤ ' + T(v.T) + ', p ≤ ' + _fmt(_dv(v.p, 'pressureA'), 0) + ' ' + _lab('pressureA', 'psia') + '). The real pressure can be higher.'; break;
         }
         return w.msg;
     }
@@ -191,7 +194,7 @@
         else {
             (r.annuli || []).forEach(function (a) {
                 h += '<div class="rrow"><span class="rl">Annulus ' + _esc(a.name) + ' volume</span><span class="rv">' + _esc(_fmt(_dv(a.V_bbl, 'volume'), 2)) + ' ' + _esc(_lab('volume', 'bbl')) + ' (' + (a.Vsource === 'user' ? 'entered' : 'from the strings') + ')</span></div>';
-                if (a.props) h += '<div class="rrow"><span class="rl">α / c / c_ann</span><span class="rv">' + _esc(_sci(_dv(a.props.alpha, 'alpha'))) + ' ' + _esc(_lab('alpha')) + ' · ' + _esc(_sci(_dv(a.props.c, 'compressibility'))) + ' · ' + _esc(_sci(_dv(a.c_ann, 'compressibility'))) + ' ' + _esc(_lab('compressibility', '1/psi')) + ' (' + (a.props.source === 'user' ? 'entered' : 'B_w correlation') + ', ballooning ' + _esc(a.ballooning) + ')</span></div>';
+                if (a.props) h += '<div class="rrow"><span class="rl">α / c / c_ann</span><span class="rv">' + _esc(_sci(_dv(a.props.alpha, 'alpha'))) + ' ' + _esc(_lab('alpha')) + ' · ' + _esc(_sci(_dv(a.props.c, 'compressibility'))) + ' · ' + _esc(_sci(_dv(a.c_ann, 'compressibility'))) + ' ' + _esc(_lab('compressibility', '1/psi')) + ' (' + (a.props.source === 'user' ? 'entered' : 'water, IAPWS-IF97') + ', ballooning ' + _esc(a.ballooning) + ')</span></div>';
                 if ((a.steps || []).length) {
                     h += '<div class="wp-tw"><table class="dtable"><thead><tr><th>#</th><th>Step</th><th>ΔT (' + _esc(_lab('tempDelta', '°F')) + ')</th><th>T (' + _esc(_lab('temperature', '°F')) + ')</th><th>p (' + _esc(_lab('pressureG', 'psig')) + ')</th><th>Bleed (' + _esc(_lab('volume', 'bbl')) + ')</th><th>Top-up (' + _esc(_lab('volume', 'bbl')) + ')</th><th>Note</th></tr></thead><tbody>' +
                         a.steps.map(function (s, i) {
@@ -314,11 +317,11 @@
         return true;
     }
     function notes() {
-        var pg = _lab('pressureG', 'psig'), rng = 'T ≤ ' + _fmt(_dv(260, 'temperature'), 0) + ' ' + _lab('temperature', '°F') + ', p ≤ ' + _fmt(_dv(5000, 'pressureA'), 0) + ' ' + _lab('pressureA', 'psia');
-        return ['Annulus pressure build-up: dp = α·ΔT / (c + c_ann) per step; water and brine α and c from the B_w correlation (' + rng + '; salinity does not change them here), base oil and custom fluids from the entered values;',
+        var pg = _lab('pressureG', 'psig'), rng = 'T ≤ ' + _fmt(_dv(600, 'temperature'), 0) + ' ' + _lab('temperature', '°F') + ', p ≤ ' + _fmt(_dv(14500, 'pressureA'), 0) + ' ' + _lab('pressureA', 'psia');
+        return ['Annulus pressure build-up: dp = α·ΔT / (c + c_ann) per step; water α and c from IAPWS-IF97 (' + rng + '). Brine counts as water: a heavy brine is stiffer and gives more pressure, so enter its α and c. Base oil and custom fluids from the entered values;',
             'ballooning by the thin-wall convention (Lamé optional); a liquid-full annulus that cools below 0 ' + pg + ' is floored at 0 ' + pg + ' and the void is the top-up volume (assumption);',
             'the annuli are uncoupled, the temperatures are steady (no transient heat-up), the cement and formation are rigid.',
-            'Checked against the annulus limit (MAASP of Nodal Analysis, Annuli) and the outer-string burst / inner-string collapse ratings; no collapse rating = "collapse rating needed", never a pass.'];
+            'Checked against the annulus limit (MAASP of Nodal Analysis, Annuli) and the outer-string burst / inner-string collapse ratings, collapse less the weight of the annulus fluid with the inner string empty; no collapse rating = "collapse rating needed", never a pass.'];
     }
     function csv() {
         var r = last || run(); if (!r || !(r.annuli || []).length) return [];

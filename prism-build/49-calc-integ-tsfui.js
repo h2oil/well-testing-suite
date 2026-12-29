@@ -156,12 +156,46 @@
         var at = typeof I.annulusTemps === 'function' ? I.annulusTemps(M, st || { id: 'static', kind: 'set' }) : null;
         return { sf: sf, at: at };
     }
-    function _df(M) { var d = _rec(M).df; return d && _fin(d.triaxial) && d.triaxial > 0 ? d.triaxial : 1.25; }
+    function _dfs(M) { var I = _I(); return typeof I.dfOf === 'function' ? I.dfOf(M) : { burst: 1.1, collapse: 1, tension: 1.3, triaxial: 1.25 }; }
+    function _df(M) { return _dfs(M).triaxial; }
+    // 6.6: every step after the set step against the ratings of the string (typed ones count): tension at the top of each section, the largest
+    // pressure difference each way for burst and collapse, von Mises at both ends → {verdict 'ok'|'needsRating'|'fail', worst, min:{burst, tri}, bad:{kind:[…]}, open:{what:[step ids]}}
+    function _checks(M, r) {
+        var I = _I(), D = _dfs(M), R = {}, all = [], open = {}, need = function (w, id) { open[w] = open[w] || []; if (open[w].indexOf(id) < 0) open[w].push(id); };
+        if (!r || !r.ok || r.steps.length < 2) return null;
+        var rat = function (i) { if (!(i in R)) { var P = typeof I.pipeFor === 'function' ? I.pipeFor(M, i) : null; R[i] = P && P.rating && P.rating.ok ? P.rating : {}; } return R[i]; };
+        r.steps.slice(1).forEach(function (s) {
+            var put = function (kind, md, load, rating, sf, df) { all.push({ id: String(s.id), kind: kind, md: md, load: load, rating: rating, sf: sf, df: df, ok: !(sf < df) }); };
+            (s.sections || []).forEach(function (q) {
+                var g = rat(q.str);
+                if (q.Ftop > 0) { if (g.tension_lbf > 0) put('tension', q.topMd, q.Ftop, g.tension_lbf, g.tension_lbf / q.Ftop, D.tension); else need('grade', s.id); }
+                if (q.out.dp > 0.5) { if (g.collapse_psi > 0) put('collapse', q.out.md, q.out.dp, g.collapse_psi, g.collapse_psi / q.out.dp, D.collapse); else need('collapse rating', s.id); }
+                if (q.in.dp > 0.5) { if (g.burst_psi > 0) put('burst', q.in.md, q.in.dp, g.burst_psi, g.burst_psi / q.in.dp, D.burst); else need('grade', s.id); }
+            });
+            [[s.top, 0], [s.bottom, r.packer.md]].forEach(function (e) { if (_fin(e[0].sf)) put('triaxial', e[1], e[0].vme, null, e[0].sf, D.triaxial); else need('grade', s.id); });
+        });
+        all.sort(function (a, b) { return a.sf / a.df - b.sf / b.df; });
+        var fail = all.some(function (x) { return !x.ok; }), min = function (k) { return all.reduce(function (m, x) { return x.kind === k && (m === null || x.sf < m) ? x.sf : m; }, null); };
+        return { verdict: fail ? 'fail' : Object.keys(open).length ? 'needsRating' : 'ok', worst: all[0] || null, min: { burst: min('burst'), tri: min('triaxial') }, all: all, open: open, pkMd: r.packer.md };
+    }
+    var LOADTXT = { tension: 'tension', collapse: 'from outside', burst: 'from inside' };
+    function _checkLines(K) {     // one line per kind that fails: the worst step with its numbers, then the other steps
+        var h = '';
+        ['tension', 'collapse', 'burst'].forEach(function (k) {
+            var L = K.all.filter(function (x) { return x.kind === k && !x.ok; }), x = L[0]; if (!x) return;
+            var ids = L.map(function (y) { return y.id; }).filter(function (i, n, a) { return i !== x.id && a.indexOf(i) === n; }), at = x.md < 1 ? 'at the top' : Math.abs(x.md - K.pkMd) < 1 ? 'at the packer' : 'at ' + _fv(x.md, 'length', 0) + ' ' + _lab('length', 'ft'), sf = _fmt(x.sf, 2); if (sf === _fmt(x.df, 2)) sf = _fmt(Math.floor(x.sf * 1000) / 1000, 3);
+            var c = k === 'tension' ? 'force' : 'pressure', u = ' ' + _lab(c, k === 'tension' ? 'lbf' : 'psi');
+            h += _v('fail', '✗', 'Step ' + x.id + ': ' + (k === 'tension' ? 'tension ' + at + ' ' + _fv(x.load, c, 0) + u : _fv(x.load, c, 0) + u + ' ' + LOADTXT[k] + ' ' + at) + ' on a ' + k + ' rating of ' + _fv(x.rating, c, 0) + u + ', safety factor ' + sf + ', needed ' + _fmt(x.df, 2) + '.' + (ids.length ? ' Also in step ' + ids.join(', ') + '.' : ''));
+        });
+        if (K.open['collapse rating']) h += _v('warn', '⚠', 'Collapse rating needed for step ' + K.open['collapse rating'].join(', ') + ': the pressure is higher outside than inside. Type it on Well & pipe.');
+        return h;
+    }
     // verdict lines carry the colour of their symbol inline (the page's verdict rule; .wp-v colours are scoped to Well Performance) — 5.2 integration
     var VCOL = { ok: 'var(--green)', warn: 'var(--yellow)', fail: 'var(--red)' };
     function _v(cls, sym, text) { return '<div class="wp-v ' + cls + '"' + (VCOL[cls] ? ' style="color:' + VCOL[cls] + '"' : '') + '>' + sym + ' ' + _esc(String(text).slice(0, 290)) + '</div>'; }
     function resHtml(M) {
         var C = _compute(M), r = C.sf, at = C.at, h = ''; state.sf = r && r.ok ? r : null; state.at = at && at.ok && at.layers.length ? at : null; state.dfT = _df(M);
+        var K = _checks(M, r); state.K = r ? K || { verdict: r.ok ? null : 'open', worst: null, min: {} } : null;
         var inL = _lab('lengthSmall', 'in'), fL = _lab('force', 'lbf'), pL = _lab('pressure', 'psi'), dfT = _df(M);
         if (!r) h += '<div class="rbox"><div class="rbox-title">Test-string movement</div><div class="rrow"><span class="rl">Status</span><span class="rv">add the operating steps (a set step and at least one more)</span></div></div>';
         else if (!r.ok) h += '<div class="rbox"><div class="rbox-title">Test-string movement</div>' + _v('fail', '✗', (r.errors || []).join(' ') || r.code) + '</div>';
@@ -173,16 +207,16 @@
                 }).join('') + '</tbody></table></div>' +
                 '<div class="rrow"><span class="rl">Sign rule</span><span class="rv">movement &gt; 0 = elongation (the seals move down); &lt; 0 = shortening (up)</span></div></div>';
             var bad = [];
-            h += '<div class="rbox"><div class="rbox-title">Packer forces</div><div class="wp-tw"><table class="dtable"><thead><tr><th>Step</th><th>Packer</th><th>Packer force (' + _esc(fL) + ')</th><th>Fictitious force (' + _esc(fL) + ')</th><th>Buckling</th><th>Neutral point (' + _esc(_lab('length', 'ft')) + ')</th><th>Bottom VME (' + _esc(pL) + ')</th><th>Bottom SF</th><th>Top VME (' + _esc(pL) + ')</th><th>Top SF</th><th>Packer-to-casing (' + _esc(fL) + ')</th></tr></thead><tbody>' +
+            h += '<div class="rbox"><div class="rbox-title">Packer forces</div><div class="wp-tw"><table class="dtable"><thead><tr><th>Step</th><th>Packer</th><th>Packer force (' + _esc(fL) + ')</th><th>Fictitious force (' + _esc(fL) + ')</th><th>Buckling</th><th>Neutral point (' + _esc(_lab('length', 'ft')) + ')</th><th>Bottom VME (' + _esc(pL) + ')</th><th>Bottom SF</th><th>Top VME (' + _esc(pL) + ')</th><th>Top SF</th><th>Top tension (' + _esc(fL) + ')</th><th>Packer-to-casing (' + _esc(fL) + ')</th></tr></thead><tbody>' +
                 r.steps.map(function (s) {
                     var sfB = s.bottom.sf, sfT = s.top.sf;
                     if ((_fin(sfB) && sfB < dfT) || (_fin(sfT) && sfT < dfT)) bad.push(s.id);
                     return '<tr><td>' + _esc(s.id) + '</td><td>' + _esc(s.mode) + '</td><td class="num">' + _fv(s.Fpk, 'force', 0) + '</td><td class="num">' + _fv(s.Ff, 'force', 0) + '</td><td>' + _esc(s.buckling.state) +
                         '</td><td class="num">' + (s.nFt > 0 ? _fv(s.nFt, 'length', 0) : '—') + '</td><td class="num">' + _fv(s.bottom.vme, 'pressure', 0) + '</td><td class="num">' + (_fin(sfB) ? (sfB > 99 ? '&gt; 99' : _fmt(sfB, 2)) : '—') +
-                        '</td><td class="num">' + _fv(s.top.vme, 'pressure', 0) + '</td><td class="num">' + (_fin(sfT) ? (sfT > 99 ? '&gt; 99' : _fmt(sfT, 2)) : '—') + '</td><td class="num">' + (s.packerToCasing === null ? '—' : _fv(s.packerToCasing, 'force', 0)) + '</td></tr>';
+                        '</td><td class="num">' + _fv(s.top.vme, 'pressure', 0) + '</td><td class="num">' + (_fin(sfT) ? (sfT > 99 ? '&gt; 99' : _fmt(sfT, 2)) : '—') + '</td><td class="num">' + _fv(s.top.Fa, 'force', 0) + '</td><td class="num">' + (s.packerToCasing === null ? '—' : _fv(s.packerToCasing, 'force', 0)) + '</td></tr>';
                 }).join('') + '</tbody></table></div>' +
                 (bad.length ? _v('fail', '✗', 'Triaxial SF below the design factor ' + _fmt(dfT, 2) + ' in step ' + bad.join(', ') + ' (tubing yield / von Mises).') :
-                    (r.steps.some(function (s) { return _fin(s.bottom.sf); }) ? _v('ok', '✓', 'Tubing triaxial SF at or above the design factor ' + _fmt(dfT, 2) + ' in every step (top and above the packer).') : _v('warn', '⚠', 'Tubing grade / yield needed on tab ① for the safety factors.'))) +
+                    (r.steps.some(function (s) { return _fin(s.bottom.sf); }) ? (K && K.verdict !== 'ok' ? '' : _v('ok', '✓', 'Tubing triaxial SF at or above the design factor ' + _fmt(dfT, 2) + ' in every step (top and above the packer)' + (K ? '; tension, burst and collapse hold too' : '') + '.')) : _v('warn', '⚠', 'Tubing grade / yield needed on tab ① for the safety factors.'))) + (K ? _checkLines(K) : '') +
                 (r.steps.some(function (s) { return s.buckling.state === 'helical'; }) ? _v('warn', '⚠', 'Helical buckling above the packer in step ' + r.steps.filter(function (s) { return s.buckling.state === 'helical'; }).map(function (s) { return s.id; }).join(', ') + ' (bending stress included in the bottom VME).') : '') +
                 '<div class="rrow"><span class="rl">Sign rule</span><span class="rv">force &gt; 0 = tension; packer force &gt; 0 = the packer pulls the tubing down, &lt; 0 = set-down</span></div></div>';
             var se = r.seal;
@@ -215,6 +249,7 @@
         var M = _model(ctx), ae = (typeof document !== 'undefined' && document) ? document.activeElement : null;
         var html = resHtml(M);
         state.last = html;
+        if (ctx && ctx.state) ctx.state.tsf = state.K;       // the summary, the answers on top and the row on Nodal Analysis judge with it (6.6)
         // refill the inputs from the stored record (except the control being edited)
         var S = _steps(M), a = _annT(M);
         S.forEach(function (s, i) {
@@ -334,11 +369,11 @@
         var M = _model(), I = _I();
         if (typeof I.stringForces !== 'function' || !_steps(M).length) return [];
         var r = I.stringForces(M, _steps(M)); if (!r || !r.ok) return [];
-        var L = ['Test-string movement and packer forces (' + PROVISIONAL + '; field units)', 'Step,Kind,dT mean (F),Piston (in),Ballooning (in),Buckling (in),Temperature (in),Packer force term (in),Seal movement (in),Packer force (lbf),Fictitious force (lbf),Buckling,Bottom VME (psi),Bottom SF,Top VME (psi),Top SF'];
+        var L = ['Test-string movement and packer forces (' + PROVISIONAL + '; field units)', 'Step,Kind,dT mean (F),Piston (in),Ballooning (in),Buckling (in),Temperature (in),Packer force term (in),Seal movement (in),Packer force (lbf),Fictitious force (lbf),Buckling,Bottom VME (psi),Bottom SF,Top VME (psi),Top SF,Top tension (lbf)'];
         var n = function (v, d) { return _fin(v) ? String(Math.round(v * Math.pow(10, d)) / Math.pow(10, d)) : ''; };
         r.steps.forEach(function (s) {
             L.push([String(s.id).replace(/[,\r\n"]/g, ' '), s.kind, n(s.dTbar, 2), n(s.dL.piston, 4), n(s.dL.balloon, 4), n(s.dL.buckle, 4), n(s.dL.temp, 4), n(s.dL.hooke, 4), n(s.dL.total, 4),
-                n(s.Fpk, 1), n(s.Ff, 1), s.buckling.state, n(s.bottom.vme, 1), n(s.bottom.sf, 3), n(s.top.vme, 1), n(s.top.sf, 3)].join(','));
+                n(s.Fpk, 1), n(s.Ff, 1), s.buckling.state, n(s.bottom.vme, 1), n(s.bottom.sf, 3), n(s.top.vme, 1), n(s.top.sf, 3), n(s.top.Fa, 0)].join(','));
         });
         L.push('Seal travel (in),' + n(r.seal.travel_in, 4) + ',Seal length needed (ft),' + n(r.seal.need_ft, 4));
         return [L.join('\n')];
@@ -349,7 +384,7 @@
     function answer() {
         var r = state.sf, f = null; if (!r) return null;
         r.steps.forEach(function (s) { if (_fin(s.Fpk) && (!f || Math.abs(s.Fpk) > Math.abs(f.F))) f = { F: s.Fpk, id: String(s.id), bad: false }; });
-        if (f) f.bad = r.steps.some(function (s) { return (_fin(s.bottom.sf) && s.bottom.sf < state.dfT) || (_fin(s.top.sf) && s.top.sf < state.dfT); });
+        if (f) { f.bad = !!(state.K && state.K.verdict === 'fail'); f.open = !!(state.K && state.K.verdict === 'needsRating'); }
         return f;
     }
     X.tsf = { columns: function () { return COLS.filter(function (c) { return c[0] !== 'id'; }).map(function (c) { return [c[0], c[1]]; }); }, answer: answer, temps: function () { return state.at || null; }, said: function () { var d = document.createElement('div'); d.innerHTML = state.msg || ''; return d.textContent; }, tab: 4, tabHtml: tabHtml, render: render, act: act, change: change, notes: notes, csv: csv, reset: reset, resHtml: function (M) { return resHtml(M || _model()); } };

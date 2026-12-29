@@ -28,9 +28,11 @@
 // LOAD CASES (pressures psig, gradients psi/ft on TVD; S = the SITHP of sithp(); g_pk packer fluid, g_bk back-up, g_m mud at landing):
 //   tleak   tubing leak, production casing above the packer     p_i = S + g_pk·z            p_o = back-up      (burst)
 //   test    annulus pressure test                              p_i = p_test + g_pk·z       p_o = back-up      (burst)
+//           and the tubing, full and open at surface           p_i = g_pk·z                p_o = p_test + g_pk·z  (collapse; 6.6)
 //   gts     gas to surface, tubing                             p_i = S + g_gas·z           p_o = g_pk·z       (burst)
-//   inj     injection: tubing                                  p_i = p_inj + g_pk·z        p_o = g_pk·z       (burst)
-//           and the casing below the packer (packer → shoe)    p_i = p_inj + g_pk·z        p_o = back-up      (burst)
+//   inj     injection: tubing                                  p_i = p_inj + g_inj·z       p_o = g_pk·z       (burst)
+//           and the casing below the packer (packer → shoe)    p_i = p_inj + g_inj·z       p_o = back-up      (burst)
+//           g_inj = loads.injFluid_ppg (6.6), blank = the packer fluid
 //   shut    tubing shut in on oil                              p_i = S_oil + g_oil·z       p_o = g_pk·z       (burst)
 //   evac    full (or partial, evacTo_ft) evacuation, casing    p_i = 0 (g_pk below the level)  p_o = g_m·z   (collapse)
 //   tubEvac tubing evacuated                                   p_i = 0                     p_o = g_pk·z       (collapse)
@@ -46,6 +48,10 @@
 //   (points per case: the surface / string ends, every survey station, the packer, the TOC and every 500 ft TVD, ≤ 200)
 //   (needs:[{what:'grade'|'burst rating'|'collapse rating', str, text}] lists what an open (needsRating) check is missing)
 //   loads(M, opts)             → {ok, cases:[{id, string, pts, governing (smallest SF / DF of every check), byKind {burst, collapse, axial, tri}}], strings:[…], df, sithp, sithpSource, packer, axial:[…], warnings, verified:false, label}
+//   loads().flags (6.6)        → [{code, ok:false when no pass can be given, …numbers in field units}]: entries that cannot be or need a word;
+//                                the page writes their text in the units of the header
+//   ratingBounds(pipe)         → {collapse, burst, tension: {api, max}}: what this pipe can hold at most (an entry above max is not used)
+//   dfOf(M)                    → the design factors in use: a stored one below its least value (1; collapse 0.8) is not used, the default is
 //   triaxial(pipe, pts, df)    → {ok, envelope:{x, yBurst, yColl}, points, box, ellipse:{info:true, x, ypa}, verified:false}
 //   pipeFor(M, i)              → the pipe spec of string i (geometry + rating row + nominal weight)
 // Pure: no DOM, storage, timers or events; nothing throws on user data. Field units.
@@ -66,6 +72,10 @@
                        shut: 'Shut-in on oil (burst)', evac: 'Full evacuation (collapse)', tubEvac: 'Tubing evacuated (collapse)' };
     var GRADES_FALLBACK = { H40: 40000, J55: 55000, K55: 55000, N80: 80000, L80: 80000, C90: 90000, T95: 95000, C110: 110000, P110: 110000, Q125: 125000 };
     var MAX_PTS = 200, STEP_TVD = 500;
+    var DF_MIN = { burst: 1, collapse: 0.8, tension: 1, triaxial: 1 };     // below: the pipe would be loaded above its rating (collapse: held by cement)
+    var OVER = 1.2, ROUND = 1.01;            // a rating entered above OVER × the pipe body cannot be; ROUND = the rounding of a rating table
+    var HEAVY_PPG = 30, HEAVY_PSIFT = 1.56;       // no well fluid is as heavy (30 ppg): the default is used, no pass is given (a slip of the decimal point)
+    var LIGHT_PPG = 6, HOT_F = 250, DERATE_PER_F = 3e-4, COLD_F = 70;      // a well fluid below 6 ppg is asked about; about 3 % of the yield per 100 °F (rule of thumb)
 
     function _fin(x) { return typeof x === 'number' && isFinite(x); }
     function _num(v) { if (v === null || v === undefined || v === '') return null; var x = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.')); return _fin(x) ? x : null; }
@@ -106,6 +116,14 @@
         return _res(out);
     }
 
+    // what this pipe can hold at most: collapse at the yield of the inner wall, burst with the full wall, tension of the pipe body (6.6)
+    function ratingBounds(pipe) {
+        var R = ratings({ od_in: pipe && pipe.od_in, id_in: pipe && pipe.id_in, wall_in: pipe && pipe.wall_in, grade: pipe && pipe.grade, Yp_psi: pipe && pipe.Yp_psi });
+        if (!R.ok || !(R.Yp_psi > 0)) return null;
+        var full = 2 * R.Yp_psi * R.wall_in / R.od_in, body = R.Yp_psi * R.As_in2;
+        return { collapse: { api: R.lameYield_psi, max: OVER * R.lameYield_psi, body: R.lameYield_psi }, burst: { api: R.burst_psi, max: OVER * full, body: full }, tension: { api: body, max: OVER * body, body: body } };
+    }
+
     // ── single-point mechanics ──────────────────────────────────────────────────────────────────────────────────────────────────
     // σ_b = E·(OD/2)·κ with κ = DLS·π/180 per 100 ft = DLS·π/(180·1200) per in → 218.166·OD·DLS (T52-BEND)
     var K_BEND = E_STEEL / 2 * Math.PI / 180 / 1200;
@@ -127,12 +145,12 @@
     function _I(M) { return M && _isObj(M.integrity) ? M.integrity : {}; }
     function _df(M, opts) {
         var src = Object.assign({}, _isObj(_I(M).df) ? _I(M).df : {}, opts && _isObj(opts.df) ? opts.df : {}), out = {};
-        Object.keys(DF_DEF).forEach(function (k) { var v = _num(src[k]); out[k] = v > 0 ? v : DF_DEF[k]; });
+        Object.keys(DF_DEF).forEach(function (k) { var v = _num(src[k]); out[k] = v >= DF_MIN[k] ? v : DF_DEF[k]; });
         return out;
     }
     function _fluids(M) {
         var f = _isObj(_I(M).fluids) ? _I(M).fluids : {}, out = {};
-        Object.keys(FLUIDS_DEF).forEach(function (k) { if (k === 'backup') { out.backup = f.backup === 'pore' ? 'pore' : 'fluid'; return; } var v = _num(f[k]); out[k] = v != null && v >= 0 && v < 30 ? v : FLUIDS_DEF[k]; });
+        Object.keys(FLUIDS_DEF).forEach(function (k) { if (k === 'backup') { out.backup = f.backup === 'pore' ? 'pore' : 'fluid'; return; } var v = _num(f[k]); out[k] = v != null && v >= 0 && v < (/_ppg$/.test(k) ? HEAVY_PPG : HEAVY_PSIFT) ? v : FLUIDS_DEF[k]; });
         return out;
     }
     function _strings(M) { return (M && M.well && Array.isArray(M.well.strings) ? M.well.strings : []).filter(_isObj); }
@@ -160,10 +178,16 @@
         var pipe = { od_in: od, id_in: id, wall_in: wall, grade: row.grade || null, Yp_psi: _num(row.Yp_psi),
                      burst_psi: row.source && row.source !== 'barlow' ? _num(row.burst_psi) : null, burstSource: row.source === 'table' ? 'table' : 'user',
                      collapse_psi: _num(row.collapse_psi), collapseSource: row.source === 'table' ? 'table' : 'user', tension_lbf: _num(row.tension_lbf) };
+        // a rating above what the pipe body can hold is not used: Barlow, the pipe body, or an open collapse check take its place (6.6)
+        var B = ratingBounds(pipe), odd = [];
+        if (B) [['collapse', 'collapse_psi'], ['burst', 'burst_psi'], ['tension', 'tension_lbf']].forEach(function (q) {
+            var v = pipe[q[1]], b = B[q[0]]; if (!(v > ROUND * b.api)) return;
+            var no = v > b.max; odd.push({ what: q[0], v: v, api: b.api, body: b.body, refused: no }); if (no) pipe[q[1]] = null;
+        });
         var R = ratings(pipe);
         var wt = R.ok ? _weight(s, row, R.As_in2) : null;
         return { idx: i, kind: s.kind || 'tubing', topMd: _num(s.topMd) || 0, botMd: _num(s.botMd), od_in: od, id_in: id, wall_in: wall, pipe: pipe, rating: R,
-                 lbft: wt ? wt.lbft : null, weightSource: wt ? wt.source : null, weightKey: wt ? wt.key || null : null, ratingRow: _ratingRow(M, i) };
+                 lbft: wt ? wt.lbft : null, weightSource: wt ? wt.source : null, weightKey: wt ? wt.key || null : null, ratingRow: _ratingRow(M, i), odd: odd };
     }
     function _build(M) {
         var WB = G.WTS_wp_well;
@@ -249,14 +273,14 @@
         return { md: md, tvd: tvd, pi: pi, po: po, dp: dp, Fa: Fa, sa: sa, sb: sb, dls: dls, sr: V.sr, st: V.st, vme: V.vme, sf: sf, ok: verdict === 'ok', verdict: verdict };
     }
     var DF_OF = { burst: 'burst', collapse: 'collapse', axial: 'tension', tri: 'triaxial' };
-    function _governing(pts, df) {
+    function _governing(pts, df, tie) {
         var gov = null, needPt = null;
         pts.forEach(function (p) {
             Object.keys(p.sf).forEach(function (k) {
                 var s = p.sf[k];
-                if (s == null) { if ((k === 'collapse' || k === 'burst') && (!needPt || Math.abs(p.dp) > Math.abs(needPt.dp))) needPt = { md: p.md, tvd: p.tvd, kind: k, sf: null, df: df[DF_OF[k]], ratio: null, dp: p.dp }; return; }
+                if (s == null) { if ((k === 'collapse' || k === 'burst') && (!needPt || Math.abs(p.dp) > Math.abs(needPt.dp) + (tie ? 1e-6 : 0))) needPt = { md: p.md, tvd: p.tvd, kind: k, sf: null, df: df[DF_OF[k]], ratio: null, dp: p.dp }; return; }
                 var ratio = s / df[DF_OF[k]];
-                if (!gov || ratio < gov.ratio) gov = { md: p.md, tvd: p.tvd, kind: k, sf: s, df: df[DF_OF[k]], ratio: ratio };
+                if (!gov || ratio < gov.ratio - (tie || 0)) gov = { md: p.md, tvd: p.tvd, kind: k, sf: s, df: df[DF_OF[k]], ratio: ratio };
             });
         });
         if (needPt && !(gov && gov.ratio < 1)) { delete needPt.dp; return needPt; }
@@ -265,12 +289,12 @@
     function _case(id, stringTag, P, W, df, a, b, extra, piFn, poFn, gLand, opts) {
         var pts = _points(W, a, b, extra).map(function (md) { var t = W.tvdAt(md); return _evalPoint(P, W, df, md, piFn(t, md), poFn(t, md), gLand, opts); });
         var verdict = pts.some(function (p) { return p.verdict === 'fail'; }) ? 'fail' : (pts.some(function (p) { return p.verdict === 'needsRating'; }) ? 'needsRating' : 'ok');
-        var byKind = {};
+        var byKind = {}, tie = id === 'test' && /^tubing/.test(stringTag) ? 1e-9 : 0;      // the same difference at every depth: name the top, not where the rounding falls
         ['burst', 'collapse', 'axial', 'tri'].forEach(function (k) {
-            var g = _governing(pts.map(function (p) { var o = {}; if (k in p.sf) o[k] = p.sf[k]; return { md: p.md, tvd: p.tvd, dp: p.dp, sf: o }; }), df);
+            var g = _governing(pts.map(function (p) { var o = {}; if (k in p.sf) o[k] = p.sf[k]; return { md: p.md, tvd: p.tvd, dp: p.dp, sf: o }; }), df, tie);
             if (g) byKind[k] = g;
         });
-        return { id: id, name: CASE_NAMES[id], string: stringTag, strIdx: P.idx, pts: pts, governing: _governing(pts, df), byKind: byKind, ok: verdict === 'ok', verdict: verdict };
+        return { id: id, name: CASE_NAMES[id], string: stringTag, strIdx: P.idx, pts: pts, governing: _governing(pts, df, tie), byKind: byKind, ok: verdict === 'ok', verdict: verdict };
     }
     function _covering(pipes, md, kinds) {
         var c = pipes.filter(function (P) { return kinds.indexOf(P.kind) !== -1 && P.topMd <= md + 1e-6 && P.botMd >= md - 1e-6 && P.rating && P.rating.ok; });
@@ -299,7 +323,7 @@
         if (!(pk > 0)) { var gl = M.lift && M.lift.gl; pk = gl ? _num(gl.packerMd) : null; pkSrc = 'lift.gl.packerMd'; }
         if (!(pk > 0)) { pk = inn.length ? tubs.reduce(function (m, P) { return Math.max(m, P.botMd); }, 0) : W.nodes && W.nodes.tubingShoeMd; pkSrc = 'tubingShoe'; if (pk > 0) warnings.push(_w('PACKER_AT_SHOE', 'No packer depth: the tubing shoe (' + Math.round(pk) + ' ft MD) is taken as the packer.')); }
         var toc = _num(L.tocMd), evacTo = _num(L.evacTo_ft);
-        var gpk = 0.052 * fl.packer_ppg, gm = 0.052 * fl.mudBehind_ppg, gGas = fl.gas_psift, gOil = fl.oil_psift;
+        var inPpg = _num(L.injFluid_ppg), own = inPpg > 0 && inPpg < HEAVY_PPG, gpk = 0.052 * fl.packer_ppg, gInj = own ? 0.052 * inPpg : gpk, gm = 0.052 * fl.mudBehind_ppg, gGas = fl.gas_psift, gOil = fl.oil_psift;
         var prPsig = M.res && _fin(_num(M.res.pr)) ? _num(M.res.pr) - PATM : null, midTvd = W.nodes ? W.nodes.midPerfTvd : null;
         var gBack = fl.backup === 'pore' && _fin(prPsig) && midTvd > 0 ? prPsig / midTvd : fl.backup_psift;
         if (fl.backup === 'pore' && !(_fin(prPsig) && midTvd > 0)) warnings.push(_w('BACKUP_PORE_NA', 'Pore-pressure back-up needs p̄r and the perforation depth: the back-up gradient is used.'));
@@ -334,12 +358,12 @@
         if (prod && prod.topMd > 0) warnings.push(_w('LINER_TOP', 'The production string starts at ' + Math.round(prod.topMd) + ' ft MD (a liner): the cases above its top are not checked on it.'));
         use.forEach(function (id) {
             if (id === 'tleak') { if (SI.ok && prod) cases.push(_case(id, 'casing:' + prod.idx, prod, W, df, prod.topMd, aboveEnd, extraFor(prod), function (t) { return SI.psig + gpk * t; }, back, gm, opts)); }
-            else if (id === 'test') { if (pTest != null && prod) cases.push(_case(id, 'casing:' + prod.idx, prod, W, df, prod.topMd, aboveEnd, extraFor(prod), function (t) { return pTest + gpk * t; }, back, gm, opts)); else if (pTest == null) warnings.push(_w('NO_TEST_PRESSURE', 'No annulus test pressure: the annulus test case is skipped.')); }
+            else if (id === 'test') { if (pTest != null && prod) cases.push(_case(id, 'casing:' + prod.idx, prod, W, df, prod.topMd, aboveEnd, extraFor(prod), function (t) { return pTest + gpk * t; }, back, gm, opts)); if (pTest != null) tubCase(id, function (t) { return gpk * t; }, function (t) { return pTest + gpk * t; }); else warnings.push(_w('NO_TEST_PRESSURE', 'No annulus test pressure: the annulus test case is skipped.')); }
             else if (id === 'gts') { if (SI.ok) tubCase(id, function (t) { return SI.psig + gGas * t; }, function (t) { return gpk * t; }); }
             else if (id === 'inj') {
                 if (pInj == null) { warnings.push(_w('NO_INJ_PRESSURE', 'No injection pressure: the injection case is skipped.')); return; }
-                tubCase(id, function (t) { return pInj + gpk * t; }, function (t) { return gpk * t; });
-                if (prod && pk > 0 && prod.botMd > pk + 1e-6) cases.push(_case(id, 'casingBelowPacker', prod, W, df, pk, prod.botMd, extraFor(prod), function (t) { return pInj + gpk * t; }, back, gm, opts));
+                tubCase(id, function (t) { return pInj + gInj * t; }, function (t) { return gpk * t; });
+                if (prod && pk > 0 && prod.botMd > pk + 1e-6) cases.push(_case(id, 'casingBelowPacker', prod, W, df, pk, prod.botMd, extraFor(prod), function (t) { return pInj + gInj * t; }, back, gm, opts));
             }
             else if (id === 'shut') { if (SIo && SIo.ok) tubCase(id, function (t) { return SIo.psig + gOil * t; }, function (t) { return gpk * t; }); }
             else if (id === 'evac') {
@@ -376,10 +400,31 @@
                 if (p.dp < 0 && p.sf.collapse == null) add('collapse rating');
             });
         });
+        // 6.6: entries that cannot be (ok:false = no pass can be given), and what a reader has to know
+        var flags = [], add2 = function (code, ok, o) { flags.push(Object.assign({ code: code, ok: ok }, o || {})); }, dfIn = Object.assign({}, _isObj(I.df) ? I.df : {}, _isObj(opts.df) ? opts.df : {});
+        Object.keys(DF_DEF).forEach(function (k) { var v = _num(dfIn[k]); if (v > 0 && v < DF_MIN[k]) add2('DF_LOW', false, { k: k, v: v, used: df[k], min: DF_MIN[k] }); else if (k === 'collapse' && v >= DF_MIN[k] && v < 1) add2('DF_CEMENT', true, { v: v }); });
+        pipes.forEach(function (P) { P.odd.forEach(function (o) { add2(o.refused ? 'RATING_OVER' : 'RATING_HIGH', !o.refused, Object.assign({ str: P.idx, od: P.od_in, lbft: P.lbft, grade: P.rating.grade, used: { collapse: P.rating.collapse_psi, burst: P.rating.burst_psi, tension: P.rating.tension_lbf }[o.what] }, o)); }); });
+        var casBot = pipes.reduce(function (m, P) { return P.kind !== 'tubing' ? Math.max(m, P.botMd) : m; }, 0);
+        if (pk > 0 && tubBot > 0 && pk > tubBot + 0.01) add2('PACKER_LOW', false, { md: pk, of: 'tubing', end: tubBot }); else if (pk > 0 && casBot > 0 && pk > casBot + 0.01) add2('PACKER_LOW', false, { md: pk, of: 'casing', end: casBot });
+        [['packer', 'packer_ppg'], ['mud', 'mudBehind_ppg'], ['back-up', 'backup_psift'], ['gas', 'gas_psift'], ['oil', 'oil_psift']].forEach(function (q) { var v = _num(flIn[q[1]]); if (v > fl[q[1]]) add2('HEAVY_FLUID', false, { of: q[0], v: v, used: fl[q[1]] }); });
+        if (inPpg > 0 && !own && use.indexOf('inj') !== -1) add2('HEAVY_FLUID', false, { of: 'inj', v: inPpg, used: fl.packer_ppg });
+        if (fl.packer_ppg < LIGHT_PPG) add2('LIGHT_FLUID', false, { of: 'packer', v: fl.packer_ppg });
+        if (fl.mudBehind_ppg < LIGHT_PPG) add2('LIGHT_FLUID', false, { of: 'mud', v: fl.mudBehind_ppg });
+        if (needS && SI.ok && SI.source === 'user' && opts.solve !== false && opts.sithp_psig == null) {
+            var SM = sithp(M, { useModelOverride: false, prDatumTvd: opts.prDatumTvd });
+            if (SM.ok && SM.source === 'shutIn' && SM.psig - SI.psig > 100 && SM.psig - SI.psig > 0.1 * SM.psig) add2('SITHP_LOW', true, { v: SI.psig, model: SM.psig });
+        }
+        if (use.indexOf('test') !== -1 && pTest != null) {
+            var low = null; tub.forEach(function (P) { var b = Math.min(P.botMd, tubEnd), c = P.rating.collapse_psi; if (!(b > P.topMd && c > 0)) return; var s = c / (pTest + gpk * W.tvdAt(b)); if (low === null || s < low) low = s; });
+            if (low !== null && low < df.collapse) add2('EMPTY_TEST', true, { p: pTest, sf: low, df: df.collapse });
+        }
+        if (use.indexOf('inj') !== -1 && pInj != null) add2('INJ_FLUID', true, { ppg: own ? inPpg : fl.packer_ppg, own: own });
+        var tMax = M.res ? _num(M.res.T_F) : null; (M.well.geo && Array.isArray(M.well.geo.points) ? M.well.geo.points : []).forEach(function (q) { var t = _num(q && q[1]); if (_fin(t) && (tMax === null || t > tMax)) tMax = t; });
+        if (tMax > HOT_F) add2('HOT', true, { T: tMax, loss: Math.min(0.9, DERATE_PER_F * (tMax - COLD_F)) });
         return _res({ ok: cases.length > 0, errors: cases.length ? [] : ['no load case could be built (strings, packer, pressures)'], warnings: warnings, cases: cases, strings: strings,
                       df: df, fluids: fl, sithp: SI.ok ? SI.psig : null, sithpSource: SI.ok ? SI.source : null, sithpShut: SIo && SIo.ok ? SIo.psig : null, sithpShutSource: SIo && SIo.ok ? SIo.source : null,
                       packer: { md: pk > 0 ? pk : null, tvd: pk > 0 ? W.tvdAt(pk) : null, source: pk > 0 ? pkSrc : null }, production: prod ? prod.idx : null, verdict: verdict, gBack: gBack,
-                      needs: needs });
+                      needs: needs, flags: flags });
     }
 
     // ── triaxial envelope (p_o = 0 frame; the shift identity makes it exact for every point) ─────────────────────────────────────
@@ -413,6 +458,7 @@
     }
 
     NS.ratings = ratings; NS.bendingStress = bendingStress; NS.reducedYield = reducedYield; NS.vme = vme; NS.sithp = sithp; NS.loads = loads; NS.triaxial = triaxial;
+    NS.HEAVY = { ppg: HEAVY_PPG, psift: HEAVY_PSIFT }; NS.ratingBounds = ratingBounds; NS.dfOf = _df; NS.DF_MIN = Object.assign({}, DF_MIN);
     NS.pipeFor = pipeFor; NS.LOAD_CASES = CASE_IDS.slice(); NS.LOAD_CASE_NAMES = Object.assign({}, CASE_NAMES); NS.DF_52 = Object.assign({}, DF_DEF); NS.FLUIDS_52 = Object.assign({}, FLUIDS_DEF);
     if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf('WTS_wp_integrity:loads'); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
 

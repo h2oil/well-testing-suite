@@ -143,7 +143,7 @@ module.exports = [
       ['integrity.rating.barlow', 'integrity.rating.lame', 'integrity.collapse', 'integrity.vme', 'integrity.ellipse', 'integrity.loads', 'integrity.df', 'integrity.bending',
         'integrity.tsf.lubinski', 'integrity.tsf.hammerlindl', 'integrity.tsf.seal', 'integrity.buckle.sin', 'integrity.buckle.hel', 'integrity.annt.network',
         'integrity.apb', 'integrity.apb.vacuum', 'integrity.apb.water', 'integrity.apb.gascap'].forEach((k) => assert.strictEqual(L.filter((x) => x.key === k).length, 1, 'register ' + k));
-      L.forEach((x) => assert.notStrictEqual(x.status, 'verified', x.key + ' not verified'));
+      L.forEach((x) => (x.key === 'integrity.apb.water' ? assert.strictEqual(x.status, 'verified', 'water properties: three published check values (6.6)') : assert.notStrictEqual(x.status, 'verified', x.key + ' not verified')));
       const warn = typeof W.WTS_methods.warnings === 'function' ? W.WTS_methods.warnings() : [];
       assert.ok(!(warn || []).some((x) => x && x.code === 'DUP' && /^integrity\./.test(x.key || '')), 'no DUP among integrity keys');
     },

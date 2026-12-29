@@ -207,4 +207,14 @@ module.exports = [
   { route: 'arc', at: /^(model|json)\.inputs\.\d+\.items\.\d+\.(value|number)$/, text: /^79\.49(35)?$/, reason: 'minimum flow in Metric, rounded: 79.49 m³/d for 500 BPD', section: '3.5' },
   { route: 'project', at: /^project\.storage\.keys\.(wts_page_pumpsz\.f\.ps_vp|wts_pumpsz\.ps_vp|wts_report_snapshots\.pumpsz\.inputs\.\d+\.items\.\d+\.value)$/, text: /^(2\.19993154221|2\.2000765799|15\.168|15\.169)$/, reason: 'the same number in the project file', section: '3.5' },
   // ── end lane P2 ──
+  // ── lane E1 of 6.6 (engineering check of Casing & Tubing Integrity) ──
+  // New rows move the rows under them, and a state stops after 60 differences, so these results cannot be compared place by place. Compared as sets of rows (report, CSV,
+  // JSON, both unit systems, the eight states of the page in _ui63-cases.js) only the boxes named here differ; pipe ratings, casing load cases, movement, seals,
+  // annulus temperatures, the page record and the stored well are equal.
+  { route: 'integrity', at: /^(model|json)\.results\./, reason: 'B5: the annulus test loads the tubing too, and the case Tubing evacuated says that it leaves annulus pressure out; B6: column Top tension, the test string against its tension, burst and collapse ratings; B2, m1: water by IAPWS-IF97, the collapse limit less the weight of the annulus fluid; B3: test string and annulus as rows of the summary, the worst check first; m3: the injected fluid is named', section: 'check E1' },
+  { route: 'integrity', at: /^csv/, reason: 'the same rows in the CSV table', section: 'check E1' },
+  { route: 'integrity', at: /^(model|json)\.inputs\./, text: /^(Tubing evacuated.*|Water( \(B_w correlation\))?)$/, reason: 'B5: the name of the case; B2: the water is no longer that of the B_w correlation', section: 'check E1' },
+  { route: 'project', at: /^project\.wts\.integrity\.(governing|verdict|says|of)(\.|$)/, reason: 'B3: the verdict that other pages read holds every check of the page, and the well it belongs to', section: 'check E1' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.integrity\.results(\.|$)/, reason: 'the same rows in the page stored for the Quick Report', section: 'check E1' },
+  // ── end lane E1 ──
 ];

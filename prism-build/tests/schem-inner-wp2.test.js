@@ -24,11 +24,13 @@ const STEPS = [{ id: 'set', kind: 'set', thp_psig: 0, csg_psig: 0, source: 'user
 function model(app, assert, M, pk, grade) {
   const W = app.win, rec = JSON.parse(JSON.stringify(F52.FIXTURE_RECORD)), r = W.WTS_schem.wp.exportTo(M); assert.ok(r.ok, JSON.stringify(r.error));
   rec.strings = plain(r.patch.strings); if (pk) rec.integrity.packer.md = pk; else delete rec.integrity.packer.md; if (!pk && rec.lift && rec.lift.gl) delete rec.lift.gl.packerMd;
-  const cas = rec.strings.findIndex((s) => s.kind === 'casing' && s.od === 9.625), Y = { grade: 'L80', Yp_psi: 80000, burst_psi: null, collapse_psi: 10000, source: 'user' };
-  rec.integrity.ratings = rec.strings.map((s, i) => (s.kind === 'tubing' || i === cas ? Object.assign({ str: i }, Y) : null)).filter(Boolean);
+  const cas = rec.strings.findIndex((s) => s.kind === 'casing' && s.od === 9.625), Y = { grade: 'L80', Yp_psi: 80000, burst_psi: null, collapse_psi: 10000, source: 'user' };       // 9-5/8 in casing: 6.6 does not use a rating the pipe cannot have
+  rec.integrity.ratings = rec.strings.map((s, i) => (s.kind === 'tubing' || i === cas ? Object.assign({ str: i }, Y, i === cas ? { collapse_psi: 5000 } : {}) : null)).filter(Boolean);
   app.storage.setItem('wts_wellperf_model', JSON.stringify(rec)); app.storage.setItem('wts_page_wellperf', JSON.stringify({ f: Object.assign({}, F52.FIXTURE_SCALARS, { wp_perfTop: 9850, wp_perfBot: 9910 }) }));
   return plain(W.WTS_wp_model.read());
 }
+// 6.6 (E1): what the loads and the string forces have more since then is taken off before the comparison: the flags, the annulus test on the tubing (it also changes the order of the missing ratings), the sections of a step
+const before66 = (r) => { const w = plain(r); delete w.flags; if (w.needs) w.needs.sort((x, y) => (x.text < y.text ? -1 : 1)); if (w.cases) w.cases = w.cases.filter((c) => !(c.id === 'test' && /^tubing/.test(c.string))); if (w.steps) w.steps.forEach((s) => { delete s.sections; }); (w.annuli || []).forEach((x) => { delete x.unsure; if (x.limit) { delete x.limit.collapseHead; delete x.limit.burstHead; delete x.limit.innerEmpty; } }); if (w.worst) { delete w.worst.unsure; delete w.worst.open; } return w; };
 const codes = (r) => (r.warnings || []).map((w) => w.code);
 // results without the row number of a string in the list (the casing rows stand one lower in it) and without the one warning about the inner string
 const bare = (r, shift) => { const f = (s) => String(s).replace(/^((?:casing|tubing):)(\d+)$/, (m, a, n) => a + (+n >= shift ? +n - 1 : +n)); const w = plain(r); w.warnings = (w.warnings || []).filter((x) => x.code !== 'INNER_STRING' && x.code !== 'STRING_OVERLAP').map((x) => ({ code: x.code })); return JSON.parse(JSON.stringify(w), (k, v) => ((k === 'string' || k === 'governing') && typeof v === 'string' ? f(v) : (/^(idx|str|strIdx|production)$/.test(k) ? undefined : v))); };
@@ -55,7 +57,7 @@ module.exports = [
     wp: WP,
     run(app, assert) {
       const E = env(app), W = app.win, G = W.WTS_wp_integrity, inn = (s) => Array.from(W.WTS_wp_well.innerTubing(s)), MS = I.models(E), SP = E.L.SAMPLES, out = {};
-      const run1 = (Md) => sha([W.WTS_wp_well.build(Md.well, { res: Md.res }), G.loads(Md, { solve: false }), G.stringForces(Md, STEPS), G.annulusTemps(Md, STEPS[1])]);
+      const run1 = (Md) => sha([W.WTS_wp_well.build(Md.well, { res: Md.res }), before66(G.loads(Md, { solve: false })), before66(G.stringForces(Md, STEPS)), G.annulusTemps(Md, STEPS[1])]);
       Object.keys(REC).filter((k) => SP[k]).forEach((k) => { const Md = model(app, assert, SP[k].build(), null); assert.deepStrictEqual(inn(Md.well.strings), [], k); out[k] = run1(Md); });
       out.tapered = run1(model(app, assert, E.S.op.removeString(MS.IN10, 's100').M, 7510));
       assert.deepStrictEqual(out, REC);
@@ -127,4 +129,4 @@ const J = W.WTS_wp_system.designFor(m, { tubingId: 1000 }); for (let i = 0; i < 
   },
 ];
 // recorded on the engines of commit bc8e366 (before the change): build, loads, string forces and annulus temperatures of each well as the page sends it
-const REC = { a1: 'dd65073d7a893990', b2: 'e33fcee77680ab72', c3: '6d3cc9858c10a2c6', d4: 'b937c41671a9a6bb', e5: 'd8673855fa3ca72a', f6: '26ad0bc6276f1498', g7: '64045915d8bfb078', h8: '254fa51730c9dff8', tapered: 'bba74e8112eede17' };
+const REC = { a1: '85d9be83d9990a59', b2: '9d125d40d0baa5f6', c3: '3973485c5aff9326', d4: 'a694fb3be43547c4', e5: 'cebca03b08316188', f6: '48dffa2b9d0a52b1', g7: '4d2b811f9ef47a5d', h8: '9b37f507e97b1789', tapered: '83a6f5a161294e54' };       // 6.6 (E1): recorded again with the casing rating above, on the page before the change (8ed2587) and after it: the same

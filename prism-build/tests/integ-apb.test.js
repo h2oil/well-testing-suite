@@ -7,7 +7,7 @@
 //   AP4  chain order and state carried between steps: re-heat after the vacuum without a top-up = 1,000 psig; top-up then re-heat = 5,993.63;
 //        a top-up to a pressure (hand volume); bleed / top-up that are not needed.
 //   AP5  P52-GASCAP: ideal 33.003 psia, with c_f and ballooning 32.911 psia; the real-gas path against an independent bisection on WTS_gaspvt_z.
-//   AP6  P52-WPROPS α 2.7782e-4 / c 3.1950e-6 at 5,000 psia / 150 °F (edge, no warning), P52-EXTRAP at 5,001 psia or 261 °F; the correlation
+//   AP6  P52-WPROPS α 2.9868e-4 / c 2.8177e-6 at 5,000 psia / 150 °F (6.6: IAPWS-IF97), P52-EXTRAP at 14,501 psia or 601 °F; the correlation
 //        march against an independent fine-step integration; brine = water (no salinity term); oil / custom need α and c (NEEDS_PROPS).
 //   AP7  P52-MAASP-CHECK rigid fail / ballooned ok, margin 534.37; the MAASP is the 5.0 compute() result (reused, never recomputed: spy);
 //        NEAR_LIMIT within 10 %; needsRating without the inner collapse rating; warn without a MAASP; the 5.2/L1 ratings() when built.
@@ -56,9 +56,9 @@ module.exports = [
       assert.ok(['ok', 'warn', 'fail', 'needsRating'].includes(a.verdict));
       assert.ok(r.worst && r.worst.name === 'A', 'worst annulus named');
       const L = W.WTS_methods.list({ module: 'integrity' }), by = (k) => L.find((e) => e.key === k);
-      [['integrity.apb', 'provisional'], ['integrity.apb.vacuum', 'assumption'], ['integrity.apb.water', 'provisional'], ['integrity.apb.gascap', 'provisional']]
+      [['integrity.apb', 'provisional'], ['integrity.apb.vacuum', 'assumption'], ['integrity.apb.water', 'verified'], ['integrity.apb.gascap', 'provisional']]
         .forEach(([k, s]) => { assert.ok(by(k), 'registered ' + k); assert.strictEqual(by(k).status, s, k + ' status'); assert.ok(!/https?:|www\./.test(by(k).source), 'no web address'); });
-      assert.ok(!L.some((e) => /^integrity\.apb/.test(e.key) && e.status === 'verified'), 'nothing verified (D17)');
+      assert.deepStrictEqual(J(L.filter((e) => /^integrity\.apb/.test(e.key) && e.status === 'verified').map((e) => e.key)), ['integrity.apb.water'], 'only the water properties are verified (6.6: three published check values, calc-eng66-e1 E1-B2); the method is not (D17)');
     },
   },
   {
@@ -172,10 +172,9 @@ module.exports = [
       assert.strictEqual(q.extrapolated, wp.expected.extrapolated); assert.strictEqual(q.warnings.length, 0, 'edge of the range: no warning');
       assert.strictEqual(q.verified, false);
       ex.input.forEach((x) => { const e = I.apb.props(x.p_psia, x.T_F); assert.ok(e.extrapolated && e.warnings.some((w) => w.code === ex.expected.warning), 'extrapolated at ' + JSON.stringify(x)); });
-      assert.strictEqual(I.apb.props(3000, 260).extrapolated, false, '260 °F is inside');
-      // independent: B_w ∝ 1/ρ from WTS_wellbore.rhoAt
-      const rho = (p, T) => W.WTS_wellbore.rhoAt(p, T, { kind: 'water' });
-      near(assert, q.alpha, (rho(5000, 150) / rho(5000, 151) - rho(5000, 150) / rho(5000, 149)) / 2, 1e-15, 'α from rhoAt');
+      assert.strictEqual(I.apb.props(3000, 600).extrapolated, false, '600 °F is inside');
+      // independent: differences of the specific volume (tests/_if97.js)
+      const W97 = require('./_if97.js'); near(assert, q.alpha, W97.alpha(5000, 150), 1e-8, 'α from the volume'); near(assert, q.c, W97.comp(5000, 150), 1e-10, 'c from the volume');
       // the correlation march (≤ 2 °F, ≤ 100 psi, midpoint) against a 0.05 °F midpoint (RK2) integration at the annulus mean pressure
       // (converged value ≈ 4,265.01 psi: Euler 0.01 °F 4,265.18, 0.002 °F 4,265.05; the march gives ≈ 4,264.89)
       const M = model(), T0 = 120, dT = 60, G = 0.052 * 8.6, tvd = 10000;
@@ -199,7 +198,7 @@ module.exports = [
         assert.strictEqual(ro.annuli[0].code, 'NEEDS_PROPS', fl); assert.ok(ro.errors.some((e) => /α|NEEDS_PROPS/.test(e)), fl + ' error'); assert.strictEqual(ro.annuli[0].verdict, null);
       });
       // a hot step crosses the range during the march → PROPS_EXTRAPOLATED on the annulus and a 'warn' verdict at best
-      const rh = I.apb(M, [{ kind: 'heat', dT: 150 }], { annuli: [{ name: 'A', V_bbl: 200, fluid: 'water' }], T0_F: 150 }).annuli[0];
+      const rh = I.apb(M, [{ kind: 'heat', dT: 150 }], { annuli: [{ name: 'A', V_bbl: 200, fluid: 'water' }], T0_F: 480 }).annuli[0];
       assert.ok(rh.props.extrapolated && rh.warnings.some((w) => w.code === 'PROPS_EXTRAPOLATED'), 'extrapolated during the march');
       assert.notStrictEqual(rh.verdict, 'ok');
     },
@@ -234,14 +233,14 @@ module.exports = [
       const M3 = J(F.FIXTURE_MODEL);
       const w = I.apb(M3, [{ kind: 'heat', dT: 50 }], { annuli: [A0] }).annuli[0];
       assert.strictEqual(w.limit.maasp, null); assert.strictEqual(w.verdict, 'warn'); assert.ok(w.warnings.some((x) => x.code === 'NO_MAASP'));
-      near(assert, w.limit.allowable, 7240 / 1.1, 0.05, 'outer burst / DF 1.10');
+      near(assert, w.limit.allowable, 10000 - 0.052 * 8.6 * 10000, 0.05, 'tubing collapse less the weight of the packer fluid on an empty tubing (6.6, E1.m1); below the outer burst / DF 1.10');
       // the 5.0 limits as the Well Performance ① card computes them: a catalogue key / grade row (no typed burst) gives the outer burst with the
       // hydrostatic term — hand: 7,240 / 1.1 − (0.50 − 0.465)·10,000 = 6,231.82 (burst governs; collapse 12,000 − 0.40·10,000 = 8,000)
       const M4 = model(); M4.integrity.annuli = [{ name: 'A', G_ann_psi_ft: 0.5, G_back_psi_ft: 0.465, bottom_tvd_ft: 10000, outer_key: 'casing-7-26', outer_grade: 'L80',
         inner_collapse_psi: 12000, G_in_psi_ft: 0.1, DF_burst: 1.1, DF_collapse: 1, wellhead_psi: 10000 }];
       const k4 = I.apb(M4, [{ kind: 'heat', dT: 50 }], { annuli: [A0] }).annuli[0];
       near(assert, k4.limit.maasp, 7240 / 1.1 - 0.035 * 10000, 0.05, 'catalogue-key MAASP (burst with the hydrostatic term)'); assert.strictEqual(k4.limit.governing, 'burst');
-      near(assert, k4.limit.allowable, 6231.82, 0.01, 'allowable = that MAASP');
+      near(assert, k4.limit.allowable, 10000 - (0.5 - 0.1) * 10000, 0.01, 'the rating of tab ① (10,000 psi, not the 12,000 of the row) less the weight of the annulus fluid is lower (6.6)');
       // the DFIT shoe gradient source of the record reaches compute(): no closure gradient → its NO_DFIT_FG path (the card's behaviour)
       const M5 = model(); M5.integrity.fgSource = 'dfit'; M5.integrity.annuli = [Object.assign({}, MAASP_SPEC, { shoe_tvd_ft: 10300, FG_psi_ft: 0.8 })];
       app.win.WTS_state = app.win.WTS_state || {}; app.win.WTS_state.dfit = { closureGrad: 0.5 };

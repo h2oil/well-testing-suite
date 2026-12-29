@@ -74,7 +74,7 @@ module.exports = [
       assert.match(t, /✓ Annulus A: the build-up 5,994 psig is within the allowable 6,528 psi, margin 534 psi/);
       assert.match(t, /⚠ Annulus A: the highest pressure .* within 10 %/, 'NEAR_LIMIT shown');
       assert.ok(t.indexOf(PROV) !== -1 && t.indexOf('screening — not a design certification') !== -1, 'labels');
-      assert.match(t, /Notes .*floored at 0 psig .*assumption/); assert.match(t, /T ≤ 260 °F, p ≤ 5,000 psia/); assert.match(t, /uncoupled/);
+      assert.match(t, /Notes .*floored at 0 psig .*assumption/); assert.match(t, /T ≤ 600 °F, p ≤ 14,500 psia/); assert.match(t, /uncoupled/);
       assert.match(t, /200 bbl \(entered\)/); assert.match(t, /7,240 \/ 10,000 psi/, 'outer burst / inner collapse');
       assert.ok(app.findAll('#ig_apb_res table.dtable').length >= 1, 'chain table');
     },
@@ -199,7 +199,7 @@ module.exports = [
       assert.ok(Array.isArray(L) && L.length >= 4, 'csv lines'); assert.ok(L[0].indexOf(PROV) !== -1);
       assert.ok(L.some((l) => /^A,1,heat,100,/.test(l)), 'chain row'); assert.ok(L.some((l) => /^A,6528,/.test(l) && /,ok$/.test(l)), 'limit row');
       const n = X.notes().join(' ');
-      ['B_w correlation', 'floored at 0 psig', 'assumption', 'uncoupled', 'steady', 'collapse rating needed'].forEach((s) => assert.ok(n.indexOf(s) !== -1, 'notes: ' + s));
+      ['IAPWS-IF97', 'floored at 0 psig', 'assumption', 'uncoupled', 'steady', 'collapse rating needed'].forEach((s) => assert.ok(n.indexOf(s) !== -1, 'notes: ' + s));
       const w = X.worst(); assert.strictEqual(w.name, 'A'); assert.strictEqual(w.verdict, 'ok'); near(assert, w.pMax_psig, 5993.63, 0.01, 'worst');
       const before = J(W.WTS_wp_model.read().integrity.apb);
       X.reset();

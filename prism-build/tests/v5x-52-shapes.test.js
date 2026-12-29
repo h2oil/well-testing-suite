@@ -23,7 +23,7 @@ const crypto = require('crypto');
 const WP = 'V52W0';
 const DIR = __dirname;
 const FILE = '_v5x-52-shapes.js';
-const PIN = { version: 'v5x-52-4', sha256: '2e757342cf5ed254cb0d9ab3eb5941f0b122856d3baf4a90e7462626b172a54f' };
+const PIN = { version: 'v5x-52-5', sha256: '18205f5fb66eebc15c0ac6282ea0e7930406bff83a67250973180a6105f50e77' };
 const F = require(path.join(DIR, FILE));
 const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(path.join(DIR, f), 'utf8').replace(/\r\n/g, '\n')).digest('hex');
 const J = (o) => JSON.parse(JSON.stringify(o));
@@ -40,7 +40,7 @@ const fnAt = (ns, dotted) => dotted.split('.').reduce((o, k) => (o == null ? o :
 
 module.exports = [
   {
-    name: 'X52-1 the 5.2 fixture is pinned (SHA-256 + VERSION v5x-52-4) and is plain data with unique case ids',
+    name: 'X52-1 the 5.2 fixture is pinned (SHA-256 + VERSION v5x-52-5) and is plain data with unique case ids',
     wp: WP,
     opts: false,
     run(app, assert) {
@@ -329,12 +329,10 @@ module.exports = [
       near(assert, 200 * (cf + cA) * (dpb - 1000), ch.bleed_bbl, 1e-4, 'P52-CHAIN bleed'); near(assert, 1000 - dpb, ch.unfloored3, 1e-2, 'P52-CHAIN unfloored'); near(assert, dpb, ch.p[0], 1e-2, 'P52-CHAIN p0');
       ck('P52-GASCAP', 'dVl', 190 * al * 100); ck('P52-GASCAP', 'pIdeal_psia', 14.7 * (10 / (10 - 4.75)) * (659.67 / 559.67));
       ck('P52-GASCAP', 'pFull_psia', bis((p) => { const d = p - 14.7; return p * (200 * (1 + cA * d) - 190 * (1 + al * 100 - cf * d)) / 659.67 - 14.7 * 10 / 559.67; }, 14.8, 100));
-      const Bw = (Pp, Tt) => (1 - 1.0001e-2 + 1.33391e-4 * Tt + 5.50654e-7 * Tt * Tt) * (1 - 1.95301e-9 * Pp * Tt - 1.72834e-13 * Pp * Pp * Tt - 3.58922e-7 * Pp - 2.25341e-10 * Pp * Pp);
-      ck('P52-WPROPS', 'alphaW', (Bw(5000, 151) - Bw(5000, 149)) / 2 / Bw(5000, 150)); ck('P52-WPROPS', 'cW', -(Bw(5001, 150) - Bw(4999, 150)) / 2 / Bw(5000, 150));
+      // 6.6: water by IAPWS-IF97 region 1, worked out apart from the engine (tests/_if97.js, which meets the check values of the release)
+      const W97 = require('./_if97.js'); W97.CHECK.forEach(([T1, p1, v1]) => near(assert, W97.v(T1, p1), v1, 1e-11, 'IF97 check value ' + T1 + ' K / ' + p1 + ' MPa'));
+      ck('P52-WPROPS', 'alphaW', W97.alpha(5000, 150)); ck('P52-WPROPS', 'cW', W97.comp(5000, 150));
       near(assert, 6528 - dpb, caseOf('P52-MAASP-CHECK').expected.margin_psi, 0.01, 'P52-MAASP-CHECK margin');
-      // the source text of the water correlation is the one in 48-calc-wellbore.js (_BwLocal)
-      const wb = fs.readFileSync(path.join(DIR, '..', '48-calc-wellbore.js'), 'utf8');
-      assert.ok(/var dT = -1\.0001e-2 \+ 1\.33391e-4 \* T \+ 5\.50654e-7 \* T \* T;/.test(wb) && /-1\.95301e-9 \* P \* T - 1\.72834e-13 \* P \* P \* T - 3\.58922e-7 \* P - 2\.25341e-10 \* P \* P/.test(wb), '_BwLocal coefficients');
     },
   },
 ];

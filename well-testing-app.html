@@ -139693,12 +139693,12 @@ inputs: ['Fluid Type~pp_fluid~~Liquid~A line with both phases belongs in the sec
 'Operating Pressure~ev_p~p~500~At the place you check. The lowest pressure is the worst place.', 'Temperature~ev_t~t~100~Flowing temperature there.', 'Liquid Rate~ev_ql~Q~5000~Has to be more than zero. A dry gas line belongs in the first card.',
 'Gas–Liquid Ratio~ev_glr~g~1000~All gas over all liquid.', 'Liquid SG~ev_sl~~0.85~Oil and water together, water = 1.', 'Gas SG~ev_sg~~0.7~Air = 1.', 'Gas Z-factor~ev_z~~0.9~From [[gaspvt]] when the pressure is high.',
 'Pipe ID~ev_id~L~3.826~Real bore of the pipe, less what is worn away.', 'Sand rate~ev_sand~~~Pounds of sand per million cubic feet of gas. Blank: no sand check. Above 0 the lower speed limit for sand counts.', 'Sand particle size~ev_dp~~250 µm~Normal sand is 100 to 300. Pale without a sand rate.', 'Bend radius R/D~ev_rd~~1.5~1.5 is a long-radius elbow. A wider bend wears less.'],
-outputs: ['Recommended~Smallest size inside the velocity band and the limits. The schedule is a guide for the pressure class only.', 'Status~OK, LOW, HIGH, or ΔP over your limit. LOW is not dangerous: the pipe is larger than needed and may collect sand.', 'Velocity Band Used~For gas the top is {{65.6|velocity|1}} or the erosional velocity, the lower one.',
+outputs: ['Recommended~Smallest size inside the velocity band and the limits. The schedule is a guide for the pressure class only. All rows are worked out with its bore.', 'Status~OK, LOW, HIGH, ΔP over your limit, or SCH 160 too weak for the pressure. A liquid cannot lose more than the line pressure. LOW is not dangerous: the pipe is larger than needed and may collect sand.', 'Velocity Band Used~For gas the top is {{65.6|velocity|1}} or the erosional velocity, the lower one.',
 'Assumed~The gas temperature was blank. Type it for a real answer.', 'Erosional velocity Ve~Limit of API RP 14E: C over the root of the density.', 'Mixture velocity Vm~Your speed, and its share of the limit.', 'Minimum ID for Ve~Bore that just reaches the limit. Take the next size above it.', 'Sand erosion screen~Wear per year in a bend. Judged against {{3.94|erosionRate|2}}.'],
-verdicts: ['✓~below the erosional velocity~This bore carries the rate. Look at the share: above 80 % leaves little room for a surge.', '✗~exceeds the erosional velocity~Too small. Use at least the bore the line names, or cut the rate.', '✓~Sand erosion is within~Little wear at this sand rate. Check again when the sand goes up.',
+verdicts: ['✗~SCH 160 holds~The size fits the flow, but the heaviest listed pipe is too weak for your pressure. Take flowline iron with a rating above it.', '✓~below the erosional velocity~This bore carries the rate. Look at the share: above 80 % leaves little room for a surge.', '✗~exceeds the erosional velocity~Too small. Use at least the bore the line names, or cut the rate.', '✓~Sand erosion is within~Little wear at this sand rate. Check again when the sand goes up.',
 '⚠~Sand erosion exceeds~Go one size up, catch the sand or choke back. Then check every piece on [[pipelife]].', '⚠~this line carries no gas~The sand is given per volume of gas, so nothing can be worked out. Type the gas–liquid ratio.', '⚠~Z-factor:~The gas is outside the range of the Z correlation. Type a Z you trust.'],
-method: ['First card: speed from rate and bore, drop by Darcy-Weisbach. Bores are Schedule 40.', 'Second card: density and speed of the mixture by API RP 14E, wear in a bend by DNV-RP-O501.'],
-limits: ['The first card is for one phase only.', 'Its table stops at {{12|lengthSmall}}. Above that use two lines or a larger one.', 'Heavier schedules have a smaller bore than the table. Check yours in the second card.', 'RP 14E gives no number for sand. The page takes C 70 and 100 as a careful choice.'],
+method: ['First card: speed from rate and bore, drop by Darcy-Weisbach. Every row has the bore of the schedule named on top.', 'Schedule 40 up to {{300|pressureG}}, 80 up to {{1000|pressureG}}, 160 above. What Schedule 160 holds is worked out by ASME B31.3, without corrosion allowance.', 'Second card: density and speed of the mixture by API RP 14E, wear in a bend by DNV-RP-O501.'],
+limits: ['The first card is for one phase only.', 'Its table stops at {{12|lengthSmall}}. Above that use two lines or a larger one.', 'The viscosity of a liquid is fixed at that of a light oil. For a heavy or cold oil use [[flowline]].', 'Your pipe has another schedule? Check its bore in the second card.', 'RP 14E gives no number for sand. The page takes C 70 and 100 as a careful choice.'],
 example: { title: 'The values the page opens with', set: PZ, setup: ['{{5000|liquidRate}} of 35 °API oil at {{500|pressureG}}. Then the same liquid with a gas–liquid ratio of {{1000|gor}} in a {{3.826|lengthSmall|3}} bore.'],
 result: ['Recommended: “3"”, Schedule 80, at {{7.08|velocity|2}} and {{15.23|pressure|2}} over {{500|length}}.', 'Mixture {{24.1|velocity|1}} against a limit of {{30.8|velocity|1}}: 78 %. Smallest bore {{3.386|lengthSmall|3}}.', 'With sand expected the limit is {{21.5|velocity|1}} and the same bore is too small.'],
 check: { kind: 'page', set: PZ, tol: 0.002, expectState: { 'pipeErosion.Ve': 30.767, 'pipeErosion.Vm': 24.095, 'pipeErosion.dMin': 3.3859, 'pipeErosion.velOk': true }, expectText: ['Recommended: 3"'] } },
@@ -140447,7 +140447,7 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-integrity', routes: ['integrity'], build: function () {
 function ex(name, title, setup, result) { return { title: title, noLoad: true, setup: setup, result: result, check: { kind: 'flow', name: name } }; }
 var OIL = 'Open [[wellperf]] and load Oil well under Examples ▾. Come back and take L80 for both strings.', RATE = 'Rated against collapse at {{11170|pressure}} for the tubing and {{5410|pressure}} for the casing, packer at {{7900|length}}, seal bore {{3.25|lengthSmall|2}}.';
-return { guides: { integrity: { route: 'integrity', reviewed: 'v6.6', reviewedSrc: 'b131c72a', units: 'dual',
+return { guides: { integrity: { route: 'integrity', reviewed: 'v6.6', reviewedSrc: 'cc736cb3', units: 'dual',
 keywords: ['burst', 'collapse', 'triaxial', 'von Mises', 'packer force', 'tubing movement', 'APB', 'MAASP', 'coiled tubing', 'stretch', 'free point', 'safety factor', 'design factor', 'grade', 'Barlow'],
 purpose: 'Screening of casing and test string: ratings, load cases, limit plot, packer forces, annulus pressure and a coiled tubing check.',
 notDocumented: [{ pattern: '^ig_r_[1-9]\\d*_', why: 'the other lines of the table of strings, explained at String 1' }, { pattern: '^ig_tsf_s[1-9]\\d*_', why: 'the other lines of the table of steps, explained at the first one' }, { pattern: '^ig_apb_\\w+_[BC]$', why: 'the columns of annulus B and C, explained at A' }, { pattern: '^ig_apb_[kv]_[1-9]$', why: 'the other lines of the chain, explained at the first one' }, { pattern: '^ig_ct_s[1-9]_', why: 'the other sections of the string, explained at the first one' }, { pattern: '^ig_tab_', why: 'the tabs' }, { pattern: '^wts_t_', why: 'the tabs' }],
@@ -140456,25 +140456,25 @@ noRefs: 'Barlow, Lamé, von Mises, Lubinski 1962, Hammerlindl 1977, Halal and Mi
 topics: [
 { id: 'pipe', title: 'Well and pipe', alias: ['integrity', 'page', 'packer', 'fluids'], keywords: ['grade', 'yield', 'rating', 'packer', 'seal bore'],
 quick: ['Describe the well on [[wellperf]]: survey, strings, perforations. Or press **Take from ▾**, **Casing & Tubing** for two sizes.', 'Give each string its **Grade** in the table.', 'Type the **Collapse** rating of each string from the certificate. The page never works it out.', 'Fill in packer depth, **Seal bore** and **Packer type**, with the [[glossary#slackoff|slack-off]] of a landed one.', 'Check **Packer fluid** and **Mud behind the casing**.', 'Read **Pipe ratings**, then go on to the load cases.'],
-inputs: ['Grade~ig_r_0_grade~~none~From the [[glossary#tally|tally]] or the certificate. The number is the least yield in thousands: L80 has {{80000|pressure}}.', 'Burst rating~ig_r_0_burst~~blank~Blank: Barlow with 87.5 % of the wall. Type the value of the certificate when it is lower, or for worn pipe.', 'Collapse rating~ig_r_0_coll~~blank~From the certificate or the pipe table of the maker. Blank keeps every collapse check open.', 'Tension rating~ig_r_0_ten~~blank~Blank: yield × steel area of the pipe body. A weak coupling holds less: type its strength.',
-'Packer depth MD~ig_pk_md~~blank~Blank: the packer of the gas-lift data, or else the end of the tubing. It splits the casing into a part above and one below.', 'Seal bore~ig_pk_bore~~blank~Polished bore, from the packer sheet. A large one moves the tubing far more. Blank: the tubing OD is taken.', 'Packer type~ig_pk_type~~Free (seals free to move)~Free: the seals slide. Anchored: nothing moves, and the packer takes the force. Landed: the tubing sits on a shoulder and can only go up.',
+inputs: ['Grade~ig_r_0_grade~~none~From the [[glossary#tally|tally]] or the certificate. The number is the least yield in thousands: L80 has {{80000|pressure}}.', 'Burst rating~ig_r_0_burst~~blank~Blank: Barlow with 87.5 % of the wall. Type the value of the certificate when it is lower, or for worn pipe. Far more than the full wall can hold is refused.', 'Collapse rating~ig_r_0_coll~~blank~From the certificate or the pipe table of the maker. Blank keeps every collapse check open. A value that this pipe cannot have is refused.', 'Tension rating~ig_r_0_ten~~blank~Blank: yield × steel area of the pipe body. A weak coupling holds less: type its strength.',
+'Packer depth MD~ig_pk_md~~blank~Blank: the packer of the gas-lift data, or else the end of the tubing. It splits the casing into a part above and one below. Deeper than the end of the tubing or the casing is refused.', 'Seal bore~ig_pk_bore~~blank~Polished bore, from the packer sheet. A large one moves the tubing far more. Blank: the tubing OD is taken.', 'Packer type~ig_pk_type~~Free (seals free to move)~Free: the seals slide. Anchored: nothing moves, and the packer takes the force. Landed: the tubing sits on a shoulder and can only go up.',
 'Slack-off~ig_pk_so~~blank~Weight set down on a landed packer. The other types do not use it.', 'Seal margin~ig_pk_margin~~{{2|length}}~Added to the seal length. The value is assumed.',
-'Packer fluid~ig_fl_pk~D~8.6~Fluid in the annulus over the packer. It loads the casing from inside and the tubing from outside.', 'Mud behind the casing~ig_fl_mud~D~9~When the casing was run. A heavier one brings collapse nearer.', 'Burst back-up~ig_fl_backup~~Fluid gradient~What helps from outside against burst: a column of fluid, or the pore pressure.', 'Back-up gradient~ig_fl_bk~~{{0.465|pressureGradient|3}}~Of that column. A low value is the safe side for burst.',
+'Packer fluid~ig_fl_pk~D~8.6~Fluid in the annulus over the packer. It loads the casing from inside and the tubing from outside. Fresh water is {{8.33|densityLiquid|2}}.', 'Mud behind the casing~ig_fl_mud~D~9~When the casing was run. A heavier one brings collapse nearer.', 'Burst back-up~ig_fl_backup~~Fluid gradient~What helps from outside against burst: a column of fluid, or the pore pressure.', 'Back-up gradient~ig_fl_bk~~{{0.465|pressureGradient|3}}~Of that column. A low value is the safe side for burst.',
 'Gas gradient~ig_fl_gas~~{{0.1|pressureGradient}}~For the tubing full of gas, from the shut-in pressure down.', 'Oil gradient~ig_fl_oil~~{{0.35|pressureGradient}}~For the tubing full of oil.'],
 outputs: ['Pipe ratings~One line per string. The word behind each value says where it comes from.', 'Axial at the top~Weight the top joint carries as landed, with its safety factor. The effective force is for information.', 'Packer~Depth in use, and its source.', '[[glossary#sithp|SITHP]]~Shut-in wellhead pressure in use, for gas and for oil, and its source.'],
-verdicts: ['⚠~collapse rating needed~Type the rating of the certificate in the table. Until then the check is open, never passed.', '✗~not written~The entry did not reach the well model. Read the line, then try again.', '⚠~grade needed~Choose the grade of this string.'],
+verdicts: ['⚠~collapse rating needed~Type the rating of the certificate in the table. Until then the check is open, never passed.', '✗~not written~The entry did not reach the well model. Read the line, then try again.', '⚠~grade needed~Choose the grade of this string.', '⚠~from the maker~High for this pipe. Keep it only when the certificate says so.', '✗~more than this pipe can hold~The stored rating is not used. Correct it, one nought is often too many.', '✗~is below the end of~Correct the packer depth. Until then no pass is given.', '⚠~is lighter than~The fluid weight looks wrong. Until it is {{6|densityLiquid}} or more, no pass is given.', '✗~heavier than any well fluid~Not used. Look at the decimal point.', '⚠~cold pipe~The well is hot. Lower the ratings by the share in the line, and raise the triaxial factor.'],
 method: ['Burst = 0.875 × 2 × yield × wall ÷ OD.', 'Weight, buoyancy and pressure on each change of size give the axial force.'],
-limits: ['Provisional, and a screening: not a design certification.', 'Only the tubing and the production casing are loaded. Outer casings are rated.', 'Wear, corrosion, wellhead and connections are not known to the page.'],
+limits: ['Provisional, and a screening: not a design certification.', 'Only the tubing and the production casing are loaded. Outer casings are rated.', 'Wear, corrosion, wellhead and connections are not known to the page.', 'Yield strength is taken cold. Above {{250|temperature}} a line says how much is lost, by a rule of thumb.'],
 example: ex('pipe', 'Ratings of the oil well', [OIL], ['Tubing {{10567|pressure}} burst, casing {{7240|pressure}}.', 'With K55 in place of L80 the casing has {{4978|pressure}}.']),
 problems: ['The page says that a depth is needed~The well on [[wellperf]] has no perforations or no strings yet. **Edit strings in Nodal Analysis** opens it.', 'A string is missing in the table~Add it on [[wellperf]]: this page has no list of its own.', 'My values are gone on another well~They belong to the well that is open. Look at the name in the header.'], related: ['wellperf', 'casing', 'schematic'] },
 { id: 'loads', title: 'Load cases', alias: ['factors'], keywords: ['burst', 'collapse', 'tension', 'safety factor', 'evacuation', 'test pressure'],
 quick: ['Tick the cases that can happen in your job.', 'Type **Annulus test pressure** and **Injection P, surface**. Without them these two cases are left out.', 'Type the shut-in pressure under **SITHP, if known**, or let the page solve it.', 'Check the **Design factors (assumed, editable)** against your own rules.', 'Read one line per case: what governs, at which depth, and the safety factor.', '**Every depth** shows pressures and forces along the string.'],
-inputs: ['Tubing leak~ig_use_tleak~~on~Shut-in pressure enters the annulus at surface, on top of the packer fluid. It loads the casing.', 'Annulus pressure test~ig_use_test~~on~The test pressure on top of the packer fluid.', 'Gas to surface~ig_use_gts~~on~Tubing full of gas and shut in.', 'Injection~ig_use_inj~~on~Injection pressure in the tubing, and on the casing under the packer.', 'Shut-in on oil~ig_use_shut~~on~Tubing full of oil and shut in.', 'Full evacuation~ig_use_evac~~on~Casing empty, mud outside: collapse.', 'Tubing evacuated~ig_use_tubEvac~~on~Tubing empty, packer fluid outside.',
-'Annulus test pressure~ig_ld_ptest~~blank~Gauge pressure at the casing head. In the example {{5000|pressureG}} passes and {{6600|pressureG}} does not.', 'Injection P, surface~ig_ld_pinj~~blank~Highest pressure of a stimulation or a kill. {{8000|pressureG}} in place of {{5000|pressureG}} takes the casing under the packer below its factor.', 'SITHP, if known~ig_ld_sithp~~blank~Measured or expected. Blank: solved from the well model, or reservoir pressure less a column.',
+inputs: ['Tubing leak~ig_use_tleak~~on~Shut-in pressure enters the annulus at surface, on top of the packer fluid. It loads the casing.', 'Annulus pressure test~ig_use_test~~on~The test pressure on top of the packer fluid. It loads the casing from inside, and the tubing, full and open, from outside.', 'Gas to surface~ig_use_gts~~on~Tubing full of gas and shut in.', 'Injection~ig_use_inj~~on~Injection pressure in the tubing, and on the casing under the packer, on top of the injected fluid.', 'Shut-in on oil~ig_use_shut~~on~Tubing full of oil and shut in.', 'Full evacuation~ig_use_evac~~on~Casing empty, mud outside: collapse.', 'Tubing evacuated, no pressure on the annulus~ig_use_tubEvac~~on~Tubing empty, packer fluid outside.',
+'Annulus test pressure~ig_ld_ptest~~blank~Gauge pressure at the casing head. In the example {{5000|pressureG}} passes and {{6600|pressureG}} does not.', 'Injection P, surface~ig_ld_pinj~~blank~Highest pressure of a stimulation or a kill. {{8000|pressureG}} in place of {{5000|pressureG}} takes the casing under the packer below its factor.', 'Injected fluid density~ig_ld_injppg~~blank~Blank: the packer fluid. Type it for a kill or a heavy brine, because it adds to the pressure under the packer.', 'SITHP, if known~ig_ld_sithp~~blank~Measured or expected. Blank: solved from the well model, or reservoir pressure less a column.',
 'Evacuated to MD~ig_ld_evac~~blank~Depth down to which the casing is empty. Blank: all of it, the worst case.', 'Top of cement MD~ig_ld_toc~~blank~One more depth where everything is checked.', 'SITHP from test~ig_ld_sisrc~~No~A shut-in period of [[testlog]]. A value typed above goes before it.',
-'Burst~ig_df_burst~~1.1~Rating over load that you ask for. All four are assumed: use those of your own rules.', 'Collapse~ig_df_collapse~~1~An emptied field takes its default back.', 'Tension~ig_df_tension~~1.3~Against the yield of the pipe body.', 'Triaxial~ig_df_triaxial~~1.25~For all stresses together.'],
+'Burst~ig_df_burst~~1.1~Rating over load that you ask for. All four are assumed: use those of your own rules. Below 1 is refused.', 'Collapse~ig_df_collapse~~1~From 0.8 to 1 only for pipe held by cement. An emptied field takes its default back.', 'Tension~ig_df_tension~~1.3~Against the yield of the pipe body.', 'Triaxial~ig_df_triaxial~~1.25~For all stresses together.'],
 outputs: ['Governing~The check with the least room of each case, with its depth.', 'SF, DF~Safety factor and the design factor it has to reach.', 'Burst SF, Triaxial SF~On top: the lowest of all cases against its factor.', 'Every depth~Both pressures, axial force, stress and all factors. For the top, the governing depth and the bottom.'],
-verdicts: ['✓~vs DF~This case has room.', '✗~vs DF~Too much load. Lower the pressure, change the pipe, or fill the space behind it.', '⚠~rating needed~A grade or a collapse rating is missing on Well & pipe.'],
+verdicts: ['✓~vs DF~This case has room.', '✗~vs DF~Too much load. Lower the pressure, change the pipe, or fill the space behind it.', '⚠~rating needed~A grade or a collapse rating is missing on Well & pipe.', '⚠~empty string~The tubing can collapse when it is empty under this annulus pressure. Keep it full, or test with less.', '⚠~below the shut-in pressure~The typed value is far lower than the well can give. Keep it only when it is measured.', '⚠~held by cement~Use this factor only where cement is proved.', '✗~is below~The stored factor is not used. Type 1 or more.'],
 method: ['Each case has a pressure inside and outside at every depth. Burst and collapse use their difference.', 'Triaxial: hoop, radial and axial stress with the bending of the dogleg, as von Mises stress at the inner wall.'],
 limits: ['Forces as landed. What heat and pressure add later stands on Test string.', 'Collapse is not lowered by tension: ask for a rating that allows for it.'],
 example: ex('loads', 'Stimulation of the oil well', [OIL, RATE, 'Annulus test {{2500|pressureG}}, injection {{5000|pressureG}}.'], ['The injection case governs: triaxial 1.69 against 1.25, in the casing at {{8100|length}}.', 'Full evacuation passes in collapse with 1.43 against 1.']),
@@ -140484,8 +140484,8 @@ quick: ['Pick the **String**.', 'Read the closed line: the steel holds everythin
 inputs: ['String~ig_plotStr~~the production casing~Tubing or casing. Each has its own envelope.'],
 outputs: ['Closed line~The von Mises limit: yield over the triaxial design factor.', 'Box~Limits of burst, collapse and tension one by one. Its collapse side needs the rating.', 'Dashed line~Reduced yield, for information.', 'Highest utilisation~Stress over limit: 1 lies on the line.', 'Sketch of the well~Governing depth of each case, numbered, with the list below.'],
 verdicts: ['✓~lies inside~Every case holds for this string.', '✗~lies outside~The point shows which way: up is burst, down is collapse, right is tension.', '⚠~collapse side~Type the collapse rating on Well & pipe.'],
-method: ['Across: axial force plus outside pressure times steel area, tension to the right. Up: pressure difference, inside over outside.'], limits: ['A point inside the closed line can still lie outside the box. Then the load cases show it.'],
-example: ex('plot', 'How near is the casing?', [OIL, RATE, 'Annulus test {{2500|pressureG}}, injection {{5000|pressureG}}.'], ['Casing: 0.739 at {{8100|length}}.', 'Tubing: 0.524 at {{7900|length}}.']),
+method: ['Across: axial stress, tension to the right. Up: pressure difference, inside over outside.'], limits: ['A point inside the closed line can still lie outside the box. Then the load cases show it.'],
+example: ex('plot', 'How near is the casing?', [OIL, RATE, 'Annulus test {{2500|pressureG}}, injection {{5000|pressureG}}.'], ['Casing: 0.739 at {{8100|length}}.', 'Tubing: 0.583 at the top, under the annulus test.']),
 problems: ['There is no plot~The string has no grade.', 'The box is open at the bottom~That is the missing collapse rating.'] },
 { id: 'string', title: 'Test string', alias: ['conductivity', 'coiled'], keywords: ['packer force', 'movement', 'seal length', 'buckling', 'coiled tubing', 'pull test', 'velocity string'],
 quick: ['Press **Default steps**: setting the packer and a pressure test. **Take from ▾**, **Test Data Sheet** copies your periods.', 'Add a line for each state of the job with **+ Add step**: flow, shut-in, stimulation.', 'Type the pressures at tubing head and casing head, and rate and temperature where fluid moves.', 'Read **Test-string movement** and **Packer forces** step by step.', 'Read **Seal length needed** for the [[glossary#sealtravel|space-out]].', 'For coiled tubing press **Open** at the last card and fill in one string.'],
@@ -140497,9 +140497,9 @@ inputs: ['Step~ig_tsf_s0_id~~set~Name of the state, as in the programme.', 'Kind
 'Used as~ig_ct_use~~Job string on the injector~Coiled tubing for a job, or a string that stays, such as a velocity string.', 'End of the string~ig_ct_end~~Not chosen~Open, or closed by a plug, a motor or a check valve. A closed one is also checked with the inside bled off.', 'Outside diameter~ig_ct_s0_od~~blank~From the pipe certificate. The list has common sizes.', 'Wall~ig_ct_s0_wall~~blank~From the certificate, the thinnest of a tapered string per section.', 'Length~ig_ct_s0_len~~blank~Of this section. The lowest one may stay blank.',
 'Grade~ig_ct_grade~~Not chosen~Fills in the yield strength.', 'Top of the string MD~ig_ct_top~l~0~0 for a job, the hang-off depth for a string that stays.', 'End depth MD~ig_ct_bot~~blank~Not below the deepest point of the well model.', 'Smallest bore it runs through~ig_ct_host~~blank~A nipple or a valve. The pipe has to pass it.', 'Yield strength~ig_ct_yp~~blank~Has to agree with the grade.', 'Collapse rating of the certificate~ig_ct_coll~~blank~Blank keeps this check open.',
 'Fluid density inside~ig_ct_inppg~~blank~In the coil, in this state.', 'Fluid density outside~ig_ct_outppg~~blank~In the well around it.', 'Pressure inside at surface~ig_ct_pin~~blank~Pump pressure at the reel, less its friction.', 'Wellhead pressure outside~ig_ct_whp~~blank~It pushes the pipe out of the well.', 'Buoyed weight of the tools~ig_ct_bha~~blank~Blank counts as 0.', 'First pull~ig_ct_f1~~blank~Weight at the start of a pull test on stuck pipe.', 'Second pull~ig_ct_f2~~blank~Higher weight, still in the elastic range.', 'Stretch measured between them~ig_ct_st~~blank~Travel at surface from the first pull to the second.'],
-outputs: ['Four parts of the movement~Piston, [[glossary#ballooning|ballooning]], buckling and temperature. Below 0: the string gets shorter and the seals move up.', 'Packer force~Above 0 the packer holds the tubing down, below 0 the tubing sits on it. 0 for a free packer.', '[[glossary#fictitious|Fictitious force]]~Above 0 the string buckles above the packer, up to the neutral point.', 'Bottom SF, Top SF~Triaxial safety factor of the tubing at both ends.', '[[glossary#sealtravel|Seal travel]]~From the highest to the lowest point over all steps, not of one step.', 'Seal length needed~Travel plus the margin. Order seals at least this long.',
+outputs: ['Four parts of the movement~Piston, [[glossary#ballooning|ballooning]], buckling and temperature. Below 0: the string gets shorter and the seals move up.', 'Packer force~Above 0 the packer holds the tubing down, below 0 the tubing sits on it. 0 for a free packer.', '[[glossary#fictitious|Fictitious force]]~Above 0 the string buckles above the packer, up to the neutral point.', 'Bottom SF, Top SF~Triaxial safety factor of the tubing at both ends.', 'Top tension~Pull in the top joint. It is held against the tension rating on Well & pipe.', '[[glossary#sealtravel|Seal travel]]~From the highest to the lowest point over all steps, not of one step.', 'Seal length needed~Travel plus the margin. Order seals at least this long.',
 'Annulus temperatures~Mean of each annulus for the step chosen, and the heat loss. **Send to ▾** gives the U values to [[wellperf]].', 'Coiled tubing check~Weight at the injector, depth where it goes in by itself, four safety factors, and the pull that is left.'],
-verdicts: ['✓~at or above the design factor~The tubing holds in every step.', '✗~below the design factor~This step overloads the tubing. Lower the pressure, or put pressure on the annulus.', '⚠~Helical buckling~The tubing coils above the packer. Long tools may not pass. Annulus pressure helps.', '⚠~grade / yield~Choose the grade on Well & pipe.', '⚠~no traverse~The page takes a plain column. Solve the well on [[wellperf]] for a better one.', '⚠~takes the shape of the solved~The flow profile comes from [[wellperf]], at its own rate.',
+verdicts: ['✓~at or above the design factor~The tubing holds in every step: stress, tension, burst and collapse.', '✗~on a ~Tension, burst or collapse is over the rating of the tubing. Change the pressures of this step, or take a stronger joint or pipe.', '⚠~Collapse rating needed for step~Type the rating of the tubing on Well & pipe.', '✗~below the design factor~This step overloads the tubing. Lower the pressure, or put pressure on the annulus.', '⚠~Helical buckling~The tubing coils above the packer. Long tools may not pass. Annulus pressure helps.', '⚠~grade / yield~Choose the grade on Well & pipe.', '⚠~no traverse~The page takes a plain column. Solve the well on [[wellperf]] for a better one.', '⚠~takes the shape of the solved~The flow profile comes from [[wellperf]], at its own rate.',
 '⚠~no relaxation profile~Type a rate for this step.', '⚠~injection temperature or rate missing~Type both, or the cooling is not counted.', '⚠~No seal-bore diameter~Type the seal bore on Well & pipe.', '⚠~no catalogue~The weight comes from the steel area. Check it.', '⚠~no tubing string~Add the tubing on [[wellperf]].', '⚠~No packer depth~Type it on Well & pipe.', '⚠~Natural convection~Only conduction is worked out.', '⚠~No annulus temperature result~The well needs strings and a temperature on [[wellperf]].', '✓~heat-transfer layer~The U values stand in the well model.', '⚠~not a design certification~A screening. Have the space-out checked by the packer supplier.',
 '✓~SF ~This check of the coil has room.', '✗~SF ~Too much for this coil.', '⚠~Still to enter~The line lists what is missing.', '⚠~collapse rating needed~Type the rating of the certificate.', '✓~Every check is within~The coil holds as entered and bled off.', '⚠~The factors are met~Read the warnings below it first.', '✗~At least one check~Read the red line: thicker wall, higher grade or less pressure.', '⚠~is typed~Grade and yield do not agree. Correct one of them.', '⚠~do not balance~An open end has the same pressure inside and outside. Correct the surface pressures.', '⚠~pushed in~The wellhead pressure is more than the weight. Buckling of that part is not checked.', '✗~does not pass~Take a smaller coil, or check the bore.', '✗~below the deepest~The well model is not so deep. Correct the end depth.'],
 method: ['Every step is compared with the set step: pressure at the packer, mean pressures along the string and mean temperature.', 'An anchored packer stops the movement. The force it needs is worked out from it.'],
@@ -140509,23 +140509,23 @@ problems: ['The packer force is always 0~The packer is free: its seals slide. Ch
 { id: 'annulus', title: 'Annulus pressure', keywords: ['APB', 'trapped annulus', 'heating', 'bleed', 'top up', 'thermal expansion'],
 quick: ['Tick **Include** for each annulus that is closed at the wellhead.', 'Choose its **Fluid**. The volume comes from the strings.', 'Press **+ Add step**. For heating type the rise of the mean temperature.', 'Or choose **Operating step**: then the page takes the temperature of a step on Test string.', 'Add **Bleed to** and **Top up to** in the order you do it on site.', 'Compare the highest pressure with **Allowable (governing)**.'],
 inputs: ['Initial pressure~ig_apb_p0~p~0~Gauge pressure on the annulus before the first step.', 'Initial mean T~ig_apb_t0~~from the steps~Mean of the annulus at the start. Hotter water expands more for the same rise.', 'Gas cap z-factor~ig_apb_gasz~~Real gas~Matters only with a gas cap.', 'Gas cap gravity~ig_apb_gassg~~the well gas~Of the gas on top of the annulus.',
-'Include~ig_apb_on_A~~on for A~A lies between tubing and production casing, B and C further out.', 'Volume~ig_apb_V_A~~from the strings~Type it when cement or a packer makes it smaller. Without a gas cap it does not change the pressure, only the volumes to bleed.', 'Fluid~ig_apb_fl_A~~Water (B_w correlation)~Water and brine have their own properties. Oil and other fluids need the next two values.', 'Thermal expansion α~ig_apb_al_A~~blank~Growth per degree, from the fluid supplier.', 'Compressibility c~ig_apb_c_A~~blank~Both values are needed together, or the water values stay.',
-'Gas cap volume~ig_apb_gas_A~~blank~Gas on top of the annulus takes up the expansion. {{5|volume}} brings the example from {{3480|pressureG}} to {{20|pressureG}}.', 'Ballooning~ig_apb_bal_A~~Thin wall (default)~The pipes give way a little. **Off (rigid)** is the safe side: {{4287|pressureG}} here.', 'Open to the surface~ig_apb_open_A~~off~The annulus can flow off: no pressure builds up.',
+'Include~ig_apb_on_A~~on for A~A lies between tubing and production casing, B and C further out.', 'Volume~ig_apb_V_A~~from the strings~Type it when cement or a packer makes it smaller. Without a gas cap it does not change the pressure, only the volumes to bleed.', 'Fluid~ig_apb_fl_A~~Water~Brine counts as water. A heavy brine is stiffer and gives more pressure: type the next two values. Oil and other fluids need them.', 'Thermal expansion α~ig_apb_al_A~~blank~Growth per degree, from the fluid supplier.', 'Compressibility c~ig_apb_c_A~~blank~Both values are needed together, or the water values stay.',
+'Gas cap volume~ig_apb_gas_A~~blank~Gas on top of the annulus takes up the expansion. {{5|volume}} brings the example from {{3285|pressureG}} to {{23|pressureG}}.', 'Ballooning~ig_apb_bal_A~~Thin wall (default)~The pipes give way a little. **Off (rigid)** is the safe side: {{4269|pressureG}} here.', 'Open to the surface~ig_apb_open_A~~off~The annulus can flow off: no pressure builds up.',
 'Kind~ig_apb_k_0~~Heat / cool ΔT~What happens in this line. The lines count one after the other.', 'Value~ig_apb_v_0~~blank~Change of the mean temperature, or the pressure to bleed or pump to. A cooling has a minus sign.', 'Operating step~ig_apb_sv_0~~none~Step of Test string whose temperature is taken.'],
-outputs: ['p~Pressure at the wellhead after each line.', 'Bleed, Top-up~Volume to let off or to pump in. Compare it with what you measured on site.', 'Outer string burst / inner string collapse~The two ratings that limit this annulus.', 'Allowable (governing)~The lowest of these ratings over their factors and of the MAASP from [[wellperf]].', 'α / c / c_ann~Properties in use: expansion, compressibility of the fluid and of the pipes.'],
+outputs: ['p~Pressure at the wellhead after each line.', 'Bleed, Top-up~Volume to let off or to pump in. Compare it with what you measured on site.', 'Outer string burst / inner string collapse~The two ratings that limit this annulus.', 'Allowable (governing)~The lowest of these ratings over their factors and of the MAASP from [[wellperf]]. From collapse the weight of the annulus fluid is taken off, with the inner string empty. From burst, what it weighs over the back-up.', 'α / c / c_ann~Properties in use: expansion, compressibility of the fluid and of the pipes.'],
 verdicts: ['✓~is within the allowable~There is room.', '⚠~is within the allowable~There is room, but a limit or a property is missing. Read the lines below.', '✗~is above the allowable~Bleed the annulus while it heats up, or leave a gas cap. Write the bleed step into the programme.', '⚠~no limit to check against~Type ratings on Well & pipe.', '⚠~collapse rating needed~Type the collapse rating of the inner string.', '✓~is open to the surface~Nothing builds up.', '⚠~is open to the surface~Make sure that the valve really stays open.',
-'⚠~no chain step~Press **+ Add step**.', '⚠~enter the temperature change~Type the value of this line.', '⚠~not found~Choose a step of Test string.', '⚠~no annulus pressure limit~Enter the limits under Annuli on [[wellperf]].', '⚠~extrapolated~Pressure or temperature in the middle of the annulus is beyond the water data. Take the number as rough.', '⚠~within 10 %~Close to the limit. Plan to bleed.', '⚠~no packer depth~Type the packer on Well & pipe.', '⚠~to the shallower shoe~Type the volume down to the cement if you know it.', '⚠~nothing bled~The pressure is already lower.', '⚠~nothing pumped~The pressure is already higher.', '⚠~enter both~Expansion and compressibility go together.', '⚠~no initial temperature~Type it in the field **Initial mean T**.',
+'⚠~no chain step~Press **+ Add step**.', '⚠~enter the temperature change~Type the value of this line.', '⚠~not found~Choose a step of Test string.', '⚠~no annulus pressure limit~Enter the limits under Annuli on [[wellperf]].', '⚠~beyond the water data~Water is known up to {{14500|pressureA}} and {{600|temperature}}. The real pressure can be higher.', '⚠~not confirmed~A value is missing or beyond the data, so no pass is given. Read the lines below.', '✗~No pressure is allowed~The annulus fluid alone can collapse the empty inner string. Take a lighter fluid or stronger pipe.', '⚠~No pressure is allowed~The same, before a step is entered.', '⚠~within 10 %~Close to the limit. Plan to bleed.', '⚠~no packer depth~Type the packer on Well & pipe.', '⚠~to the shallower shoe~Type the volume down to the cement if you know it.', '⚠~nothing bled~The pressure is already lower.', '⚠~nothing pumped~The pressure is already higher.', '⚠~enter both~Expansion and compressibility go together.', '⚠~no initial temperature~Type it in the field **Initial mean T**.',
 '✗~no volume~Add the strings on [[wellperf]], or type the volume.', '✗~needs the thermal expansion~Type both properties, or choose water.', '⚠~not a design certification~A screening. Watch the real annulus gauge during the job.'],
 method: ['The fluid wants to grow with the temperature. Its own compressibility, the give of the pipes and the gas cap decide the pressure.'],
-limits: ['Provisional. Each annulus counts for itself: one does not push on the other.', 'Cement and formation are rigid, and nothing leaks off.', 'Below 0 the pressure is held at 0 and the page says vacuum.'],
-example: ex('annulus', 'A closed annulus heats up', [OIL, RATE, 'Annulus A with water, one line: heating by {{41|tempDelta}}.'], ['{{3480|pressureG}} at the wellhead against {{6582|pressure}} allowed.', 'With only {{20|tempDelta}} of heating it is {{1901|pressureG}}.']),
+limits: ['Provisional. The water data are published values (IAPWS-IF97). The build-up method is not checked against a published example.', 'Each annulus counts for itself: one does not push on the other.', 'Cement and formation are rigid, and nothing leaks off.', 'Below 0 the pressure is held at 0 and the page says vacuum.'],
+example: ex('annulus', 'A closed annulus heats up', [OIL, RATE, 'Annulus A with water, one line: heating by {{41|tempDelta}}.'], ['{{3285|pressureG}} at the wellhead against {{6582|pressure}} allowed.', 'With only {{20|tempDelta}} of heating it is {{1509|pressureG}}.']),
 problems: ['The pressure is much lower on site~There is gas on top, or the annulus leaks. Type a gas cap until both agree.', 'The rise is not known~Add the flow as a step on Test string and choose **Operating step** here.', 'Annulus B has no volume~The model needs a second casing to surface. Type the volume instead.'], related: ['wellperf', 'testlog'] },
 { id: 'summary', title: 'Summary', keywords: ['verdict', 'governing'],
-quick: ['Open **Summary** when the other tabs are filled in.', 'Read the table from the top: the check with the least room stands first.', 'Read the line under it: green only when every case has its factor.', 'Go back to the tab that a yellow line names and fill in what is missing.', '**PDF** in the header prints all six tabs, with the inputs behind them.'],
-inputs: [], outputs: ['Governing check~The case, the kind of load, the depth and its factor.', 'Inputs~The values behind the results, so that a printed page stands alone.', 'Annulus pressure build-up~The worst annulus against its limit.', 'Coiled tubing check~Pass or not. The numbers stand on Test string.'],
-verdicts: ['✓~every load case is within~All ticked cases hold. Cases you left out are not judged.', '✗~at least one load case~Look at the first line of the table.', '⚠~never passed~Ratings are missing, so nothing is said about these checks.', '⚠~see the warnings~Read the box of the coil on Test string.', '⚠~rating needed~A rating is missing.', '✓~pass~The coil holds.', '✗~fail~The coil does not hold.', '⚠~not worked out~An entry of the coil is missing.'],
-method: ['Checks are sorted by safety factor over design factor.'], limits: ['Not a design certification. Have the final design checked by whoever signs for the well.'],
-example: ex('summary', 'The oil well, complete', [OIL, RATE, 'Annulus test {{2500|pressureG}}, injection {{5000|pressureG}}.'], ['Injection in the casing under the packer stands first with 1.692 against 1.25.', 'The line under it is green: all eight cases have their factor.']),
+quick: ['Open **Summary** when the other tabs are filled in.', 'Read the table from the top: checks that fail stand first, then open ones, then the least room.', 'Read the line under it: green only when load cases, test string, annulus and coil all pass.', 'Go back to the tab that a yellow line names and fill in what is missing.', '**PDF** in the header prints all six tabs, with the inputs behind them.'],
+inputs: [], outputs: ['Governing check~The worst check of the whole page, with its load and its factor. The row on [[wellperf]] shows the same.', 'Inputs~The values behind the results, so that a printed page stands alone.', 'Annulus pressure build-up~The worst annulus against its limit.', 'Coiled tubing check~Pass or not. The numbers stand on Test string.'],
+verdicts: ['✓~every load case is within~All ticked cases hold. Cases you left out are not judged.', '✗~at least one load case~Look at the first line of the table.', '✗~Not every check~The line names what fails. Open its tab and read the red line there.', '⚠~No pass is given~An entry cannot be right. Correct what the line names.', '⚠~Still open~A check has a gap. Fill in what the line names.', '⚠~never passed~Ratings are missing, so nothing is said about these checks.', '⚠~see the warnings~Read the box of the coil on Test string.', '⚠~rating needed~A rating is missing.', '✓~pass~The coil holds.', '✗~fail~The coil does not hold.', '⚠~not worked out~An entry of the coil is missing.'],
+method: ['Checks are sorted by safety factor over design factor. For an annulus it is allowed over worked-out pressure.'], limits: ['Not a design certification. Have the final design checked by whoever signs for the well.'],
+example: ex('summary', 'The oil well, complete', [OIL, RATE, 'Annulus test {{2500|pressureG}}, injection {{5000|pressureG}}.'], ['Injection in the casing under the packer stands first with 1.692 against 1.25.', 'The line under it is green: all nine checks have their factor.']),
 problems: ['The line stays yellow~One rating is missing. It is named with the number of the string.', 'I need every point~**More ▾** has them as CSV.'], related: ['wellperf', 'testlog'] }] } } };
 } });
 })();
@@ -182416,7 +182416,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     var STUB = 'WTS_integrity_ext.apb';
     var X = G.WTS_integrity_ext = G.WTS_integrity_ext || {};   // merge, never replace
     var NAMES = ['A', 'B', 'C'];
-    var FLUIDS = [['water', 'Water (B_w correlation)'], ['brine', 'Brine (B_w correlation)'], ['oil', 'Base oil (enter α, c)'], ['custom', 'Custom (enter α, c)']];
+    var FLUIDS = [['water', 'Water'], ['brine', 'Brine (counts as water)'], ['oil', 'Base oil (enter α, c)'], ['custom', 'Custom (enter α, c)']];
     var BAL = [['thin', 'Thin wall (default)'], ['lame', 'Lamé thick wall (provisional)'], ['off', 'Off (rigid)']];
     var KINDS = [['heat', 'Heat / cool ΔT'], ['step', 'Operating step'], ['bleed', 'Bleed to'], ['topup', 'Top up to']];
     var MAXCH = 20;
@@ -182558,8 +182558,11 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _verdictText(a) {
         var L = a.limit || {};
         if (a.open) return 'Annulus ' + a.name + ' is open to the surface: no pressure build-up.';
+        var p1 = _fmt(_dv(a.pMax_psig, 'pressureG'), 0) + ' ' + _lab('pressureG', 'psig'), l1 = _fmt(_dv(L.allowable, 'pressure'), 0) + ' ' + _lab('pressure', 'psi');
+        if (L.allowable != null && L.allowable <= 0) return 'Annulus ' + a.name + ': the weight of the annulus fluid alone is more than the inner string holds in collapse' + (L.innerEmpty ? ' when it is empty' : '') + '. No pressure is allowed on this annulus.';
         if (a.verdict === 'fail') return 'Annulus ' + a.name + ': the build-up ' + _fmt(_dv(a.pMax_psig, 'pressureG'), 0) + ' ' + _lab('pressureG', 'psig') + ' is above the allowable ' + _fmt(_dv(L.allowable, 'pressure'), 0) + ' ' + _lab('pressure', 'psi') + ' (' + (L.allowableBasis || '') + ').';
         if (a.verdict === 'needsRating') return L.allowable == null ? 'Annulus ' + a.name + ': no limit to check against — enter the ratings or the annulus limits.' : 'Annulus ' + a.name + ': within the limits entered, but collapse rating needed for the inner string.';
+        if (a.unsure) return 'Annulus ' + a.name + ': ' + p1 + ' worked out, ' + l1 + ' allowed: not confirmed. Read the lines below.';
         var t = 'Annulus ' + a.name + ': the build-up ' + _fmt(_dv(a.pMax_psig, 'pressureG'), 0) + ' ' + _lab('pressureG', 'psig') + ' is within the allowable ' + _fmt(_dv(L.allowable, 'pressure'), 0) + ' ' + _lab('pressure', 'psi') + ', margin ' + _fmt(_dv(L.margin_psi, 'pressure'), 0) + ' ' + _lab('pressure', 'psi') + '.';
         if (a.verdict === 'warn') t += ' Check the warnings.';
         return t;
@@ -182573,7 +182576,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             case 'VOLUME_TO_SHOE': if (_fin(v.md)) return 'Annulus ' + nm + ': the volume is taken to ' + D(v.md) + ' MD (the shallower shoe); the top of cement is not modelled — enter the volume if known.'; break;
             case 'NO_PACKER': if (_fin(v.md)) return 'Annulus A: no packer depth (integrity packer or the gas-lift packer) — the annulus is taken to the tubing bottom ' + D(v.md) + ' MD.'; break;
             case 'T0_DEFAULT': if (_fin(v.T)) return 'Annulus ' + nm + ': no initial temperature (enter it, or the geotherm / annulus temperatures) — ' + T(v.T) + ' is assumed.'; break;
-            case 'PROPS_EXTRAPOLATED': if (_fin(v.T) && _fin(v.p)) return 'Annulus ' + nm + ': the water properties were extrapolated outside T ≤ ' + T(v.T) + ' / p ≤ ' + _fmt(_dv(v.p, 'pressureA'), 0) + ' ' + _lab('pressureA', 'psia') + ' (correlation range, owner to confirm).'; break;
+            case 'PROPS_EXTRAPOLATED': if (_fin(v.T) && _fin(v.p)) return 'Annulus ' + nm + ': beyond the water data (T ≤ ' + T(v.T) + ', p ≤ ' + _fmt(_dv(v.p, 'pressureA'), 0) + ' ' + _lab('pressureA', 'psia') + '). The real pressure can be higher.'; break;
         }
         return w.msg;
     }
@@ -182584,7 +182587,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         else {
             (r.annuli || []).forEach(function (a) {
                 h += '<div class="rrow"><span class="rl">Annulus ' + _esc(a.name) + ' volume</span><span class="rv">' + _esc(_fmt(_dv(a.V_bbl, 'volume'), 2)) + ' ' + _esc(_lab('volume', 'bbl')) + ' (' + (a.Vsource === 'user' ? 'entered' : 'from the strings') + ')</span></div>';
-                if (a.props) h += '<div class="rrow"><span class="rl">α / c / c_ann</span><span class="rv">' + _esc(_sci(_dv(a.props.alpha, 'alpha'))) + ' ' + _esc(_lab('alpha')) + ' · ' + _esc(_sci(_dv(a.props.c, 'compressibility'))) + ' · ' + _esc(_sci(_dv(a.c_ann, 'compressibility'))) + ' ' + _esc(_lab('compressibility', '1/psi')) + ' (' + (a.props.source === 'user' ? 'entered' : 'B_w correlation') + ', ballooning ' + _esc(a.ballooning) + ')</span></div>';
+                if (a.props) h += '<div class="rrow"><span class="rl">α / c / c_ann</span><span class="rv">' + _esc(_sci(_dv(a.props.alpha, 'alpha'))) + ' ' + _esc(_lab('alpha')) + ' · ' + _esc(_sci(_dv(a.props.c, 'compressibility'))) + ' · ' + _esc(_sci(_dv(a.c_ann, 'compressibility'))) + ' ' + _esc(_lab('compressibility', '1/psi')) + ' (' + (a.props.source === 'user' ? 'entered' : 'water, IAPWS-IF97') + ', ballooning ' + _esc(a.ballooning) + ')</span></div>';
                 if ((a.steps || []).length) {
                     h += '<div class="wp-tw"><table class="dtable"><thead><tr><th>#</th><th>Step</th><th>ΔT (' + _esc(_lab('tempDelta', '°F')) + ')</th><th>T (' + _esc(_lab('temperature', '°F')) + ')</th><th>p (' + _esc(_lab('pressureG', 'psig')) + ')</th><th>Bleed (' + _esc(_lab('volume', 'bbl')) + ')</th><th>Top-up (' + _esc(_lab('volume', 'bbl')) + ')</th><th>Note</th></tr></thead><tbody>' +
                         a.steps.map(function (s, i) {
@@ -182707,11 +182710,11 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         return true;
     }
     function notes() {
-        var pg = _lab('pressureG', 'psig'), rng = 'T ≤ ' + _fmt(_dv(260, 'temperature'), 0) + ' ' + _lab('temperature', '°F') + ', p ≤ ' + _fmt(_dv(5000, 'pressureA'), 0) + ' ' + _lab('pressureA', 'psia');
-        return ['Annulus pressure build-up: dp = α·ΔT / (c + c_ann) per step; water and brine α and c from the B_w correlation (' + rng + '; salinity does not change them here), base oil and custom fluids from the entered values;',
+        var pg = _lab('pressureG', 'psig'), rng = 'T ≤ ' + _fmt(_dv(600, 'temperature'), 0) + ' ' + _lab('temperature', '°F') + ', p ≤ ' + _fmt(_dv(14500, 'pressureA'), 0) + ' ' + _lab('pressureA', 'psia');
+        return ['Annulus pressure build-up: dp = α·ΔT / (c + c_ann) per step; water α and c from IAPWS-IF97 (' + rng + '). Brine counts as water: a heavy brine is stiffer and gives more pressure, so enter its α and c. Base oil and custom fluids from the entered values;',
             'ballooning by the thin-wall convention (Lamé optional); a liquid-full annulus that cools below 0 ' + pg + ' is floored at 0 ' + pg + ' and the void is the top-up volume (assumption);',
             'the annuli are uncoupled, the temperatures are steady (no transient heat-up), the cement and formation are rigid.',
-            'Checked against the annulus limit (MAASP of Nodal Analysis, Annuli) and the outer-string burst / inner-string collapse ratings; no collapse rating = "collapse rating needed", never a pass.'];
+            'Checked against the annulus limit (MAASP of Nodal Analysis, Annuli) and the outer-string burst / inner-string collapse ratings, collapse less the weight of the annulus fluid with the inner string empty; no collapse rating = "collapse rating needed", never a pass.'];
     }
     function csv() {
         var r = last || run(); if (!r || !(r.annuli || []).length) return [];
@@ -182979,7 +182982,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _opts(M) {
         var w = (M && M.well) || {}, deep = 0; (Array.isArray(w.strings) ? w.strings : []).forEach(function (s) { if (s && +s.botMd > deep) deep = +s.botMd; });
         if (_fin(w.perfBotMd) && w.perfBotMd > deep) deep = w.perfBotMd;
-        return { survey: w.survey, deepest: deep > 0 ? deep : null, df: M && M.integrity && M.integrity.df };
+        return { survey: w.survey, deepest: deep > 0 ? deep : null, df: M && typeof (G.WTS_wp_integrity || {}).dfOf === 'function' ? G.WTS_wp_integrity.dfOf(M) : M && M.integrity && M.integrity.df };
     }
     function _compute(M) { var R = _rec(M), E = G.WTS_wp_integrity; return !R ? null : E && typeof E.ct === 'function' ? E.ct(R, _opts(M)) : { ok: false, code: 'MISSING_ENGINE', errors: ['The engine is not loaded.'] }; }
     function _box(R, r) {
@@ -183193,12 +183196,46 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var at = typeof I.annulusTemps === 'function' ? I.annulusTemps(M, st || { id: 'static', kind: 'set' }) : null;
         return { sf: sf, at: at };
     }
-    function _df(M) { var d = _rec(M).df; return d && _fin(d.triaxial) && d.triaxial > 0 ? d.triaxial : 1.25; }
+    function _dfs(M) { var I = _I(); return typeof I.dfOf === 'function' ? I.dfOf(M) : { burst: 1.1, collapse: 1, tension: 1.3, triaxial: 1.25 }; }
+    function _df(M) { return _dfs(M).triaxial; }
+    // 6.6: every step after the set step against the ratings of the string (typed ones count): tension at the top of each section, the largest
+    // pressure difference each way for burst and collapse, von Mises at both ends → {verdict 'ok'|'needsRating'|'fail', worst, min:{burst, tri}, bad:{kind:[…]}, open:{what:[step ids]}}
+    function _checks(M, r) {
+        var I = _I(), D = _dfs(M), R = {}, all = [], open = {}, need = function (w, id) { open[w] = open[w] || []; if (open[w].indexOf(id) < 0) open[w].push(id); };
+        if (!r || !r.ok || r.steps.length < 2) return null;
+        var rat = function (i) { if (!(i in R)) { var P = typeof I.pipeFor === 'function' ? I.pipeFor(M, i) : null; R[i] = P && P.rating && P.rating.ok ? P.rating : {}; } return R[i]; };
+        r.steps.slice(1).forEach(function (s) {
+            var put = function (kind, md, load, rating, sf, df) { all.push({ id: String(s.id), kind: kind, md: md, load: load, rating: rating, sf: sf, df: df, ok: !(sf < df) }); };
+            (s.sections || []).forEach(function (q) {
+                var g = rat(q.str);
+                if (q.Ftop > 0) { if (g.tension_lbf > 0) put('tension', q.topMd, q.Ftop, g.tension_lbf, g.tension_lbf / q.Ftop, D.tension); else need('grade', s.id); }
+                if (q.out.dp > 0.5) { if (g.collapse_psi > 0) put('collapse', q.out.md, q.out.dp, g.collapse_psi, g.collapse_psi / q.out.dp, D.collapse); else need('collapse rating', s.id); }
+                if (q.in.dp > 0.5) { if (g.burst_psi > 0) put('burst', q.in.md, q.in.dp, g.burst_psi, g.burst_psi / q.in.dp, D.burst); else need('grade', s.id); }
+            });
+            [[s.top, 0], [s.bottom, r.packer.md]].forEach(function (e) { if (_fin(e[0].sf)) put('triaxial', e[1], e[0].vme, null, e[0].sf, D.triaxial); else need('grade', s.id); });
+        });
+        all.sort(function (a, b) { return a.sf / a.df - b.sf / b.df; });
+        var fail = all.some(function (x) { return !x.ok; }), min = function (k) { return all.reduce(function (m, x) { return x.kind === k && (m === null || x.sf < m) ? x.sf : m; }, null); };
+        return { verdict: fail ? 'fail' : Object.keys(open).length ? 'needsRating' : 'ok', worst: all[0] || null, min: { burst: min('burst'), tri: min('triaxial') }, all: all, open: open, pkMd: r.packer.md };
+    }
+    var LOADTXT = { tension: 'tension', collapse: 'from outside', burst: 'from inside' };
+    function _checkLines(K) {     // one line per kind that fails: the worst step with its numbers, then the other steps
+        var h = '';
+        ['tension', 'collapse', 'burst'].forEach(function (k) {
+            var L = K.all.filter(function (x) { return x.kind === k && !x.ok; }), x = L[0]; if (!x) return;
+            var ids = L.map(function (y) { return y.id; }).filter(function (i, n, a) { return i !== x.id && a.indexOf(i) === n; }), at = x.md < 1 ? 'at the top' : Math.abs(x.md - K.pkMd) < 1 ? 'at the packer' : 'at ' + _fv(x.md, 'length', 0) + ' ' + _lab('length', 'ft'), sf = _fmt(x.sf, 2); if (sf === _fmt(x.df, 2)) sf = _fmt(Math.floor(x.sf * 1000) / 1000, 3);
+            var c = k === 'tension' ? 'force' : 'pressure', u = ' ' + _lab(c, k === 'tension' ? 'lbf' : 'psi');
+            h += _v('fail', '✗', 'Step ' + x.id + ': ' + (k === 'tension' ? 'tension ' + at + ' ' + _fv(x.load, c, 0) + u : _fv(x.load, c, 0) + u + ' ' + LOADTXT[k] + ' ' + at) + ' on a ' + k + ' rating of ' + _fv(x.rating, c, 0) + u + ', safety factor ' + sf + ', needed ' + _fmt(x.df, 2) + '.' + (ids.length ? ' Also in step ' + ids.join(', ') + '.' : ''));
+        });
+        if (K.open['collapse rating']) h += _v('warn', '⚠', 'Collapse rating needed for step ' + K.open['collapse rating'].join(', ') + ': the pressure is higher outside than inside. Type it on Well & pipe.');
+        return h;
+    }
     // verdict lines carry the colour of their symbol inline (the page's verdict rule; .wp-v colours are scoped to Well Performance) — 5.2 integration
     var VCOL = { ok: 'var(--green)', warn: 'var(--yellow)', fail: 'var(--red)' };
     function _v(cls, sym, text) { return '<div class="wp-v ' + cls + '"' + (VCOL[cls] ? ' style="color:' + VCOL[cls] + '"' : '') + '>' + sym + ' ' + _esc(String(text).slice(0, 290)) + '</div>'; }
     function resHtml(M) {
         var C = _compute(M), r = C.sf, at = C.at, h = ''; state.sf = r && r.ok ? r : null; state.at = at && at.ok && at.layers.length ? at : null; state.dfT = _df(M);
+        var K = _checks(M, r); state.K = r ? K || { verdict: r.ok ? null : 'open', worst: null, min: {} } : null;
         var inL = _lab('lengthSmall', 'in'), fL = _lab('force', 'lbf'), pL = _lab('pressure', 'psi'), dfT = _df(M);
         if (!r) h += '<div class="rbox"><div class="rbox-title">Test-string movement</div><div class="rrow"><span class="rl">Status</span><span class="rv">add the operating steps (a set step and at least one more)</span></div></div>';
         else if (!r.ok) h += '<div class="rbox"><div class="rbox-title">Test-string movement</div>' + _v('fail', '✗', (r.errors || []).join(' ') || r.code) + '</div>';
@@ -183210,16 +183247,16 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 }).join('') + '</tbody></table></div>' +
                 '<div class="rrow"><span class="rl">Sign rule</span><span class="rv">movement &gt; 0 = elongation (the seals move down); &lt; 0 = shortening (up)</span></div></div>';
             var bad = [];
-            h += '<div class="rbox"><div class="rbox-title">Packer forces</div><div class="wp-tw"><table class="dtable"><thead><tr><th>Step</th><th>Packer</th><th>Packer force (' + _esc(fL) + ')</th><th>Fictitious force (' + _esc(fL) + ')</th><th>Buckling</th><th>Neutral point (' + _esc(_lab('length', 'ft')) + ')</th><th>Bottom VME (' + _esc(pL) + ')</th><th>Bottom SF</th><th>Top VME (' + _esc(pL) + ')</th><th>Top SF</th><th>Packer-to-casing (' + _esc(fL) + ')</th></tr></thead><tbody>' +
+            h += '<div class="rbox"><div class="rbox-title">Packer forces</div><div class="wp-tw"><table class="dtable"><thead><tr><th>Step</th><th>Packer</th><th>Packer force (' + _esc(fL) + ')</th><th>Fictitious force (' + _esc(fL) + ')</th><th>Buckling</th><th>Neutral point (' + _esc(_lab('length', 'ft')) + ')</th><th>Bottom VME (' + _esc(pL) + ')</th><th>Bottom SF</th><th>Top VME (' + _esc(pL) + ')</th><th>Top SF</th><th>Top tension (' + _esc(fL) + ')</th><th>Packer-to-casing (' + _esc(fL) + ')</th></tr></thead><tbody>' +
                 r.steps.map(function (s) {
                     var sfB = s.bottom.sf, sfT = s.top.sf;
                     if ((_fin(sfB) && sfB < dfT) || (_fin(sfT) && sfT < dfT)) bad.push(s.id);
                     return '<tr><td>' + _esc(s.id) + '</td><td>' + _esc(s.mode) + '</td><td class="num">' + _fv(s.Fpk, 'force', 0) + '</td><td class="num">' + _fv(s.Ff, 'force', 0) + '</td><td>' + _esc(s.buckling.state) +
                         '</td><td class="num">' + (s.nFt > 0 ? _fv(s.nFt, 'length', 0) : '—') + '</td><td class="num">' + _fv(s.bottom.vme, 'pressure', 0) + '</td><td class="num">' + (_fin(sfB) ? (sfB > 99 ? '&gt; 99' : _fmt(sfB, 2)) : '—') +
-                        '</td><td class="num">' + _fv(s.top.vme, 'pressure', 0) + '</td><td class="num">' + (_fin(sfT) ? (sfT > 99 ? '&gt; 99' : _fmt(sfT, 2)) : '—') + '</td><td class="num">' + (s.packerToCasing === null ? '—' : _fv(s.packerToCasing, 'force', 0)) + '</td></tr>';
+                        '</td><td class="num">' + _fv(s.top.vme, 'pressure', 0) + '</td><td class="num">' + (_fin(sfT) ? (sfT > 99 ? '&gt; 99' : _fmt(sfT, 2)) : '—') + '</td><td class="num">' + _fv(s.top.Fa, 'force', 0) + '</td><td class="num">' + (s.packerToCasing === null ? '—' : _fv(s.packerToCasing, 'force', 0)) + '</td></tr>';
                 }).join('') + '</tbody></table></div>' +
                 (bad.length ? _v('fail', '✗', 'Triaxial SF below the design factor ' + _fmt(dfT, 2) + ' in step ' + bad.join(', ') + ' (tubing yield / von Mises).') :
-                    (r.steps.some(function (s) { return _fin(s.bottom.sf); }) ? _v('ok', '✓', 'Tubing triaxial SF at or above the design factor ' + _fmt(dfT, 2) + ' in every step (top and above the packer).') : _v('warn', '⚠', 'Tubing grade / yield needed on tab ① for the safety factors.'))) +
+                    (r.steps.some(function (s) { return _fin(s.bottom.sf); }) ? (K && K.verdict !== 'ok' ? '' : _v('ok', '✓', 'Tubing triaxial SF at or above the design factor ' + _fmt(dfT, 2) + ' in every step (top and above the packer)' + (K ? '; tension, burst and collapse hold too' : '') + '.')) : _v('warn', '⚠', 'Tubing grade / yield needed on tab ① for the safety factors.'))) + (K ? _checkLines(K) : '') +
                 (r.steps.some(function (s) { return s.buckling.state === 'helical'; }) ? _v('warn', '⚠', 'Helical buckling above the packer in step ' + r.steps.filter(function (s) { return s.buckling.state === 'helical'; }).map(function (s) { return s.id; }).join(', ') + ' (bending stress included in the bottom VME).') : '') +
                 '<div class="rrow"><span class="rl">Sign rule</span><span class="rv">force &gt; 0 = tension; packer force &gt; 0 = the packer pulls the tubing down, &lt; 0 = set-down</span></div></div>';
             var se = r.seal;
@@ -183252,6 +183289,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var M = _model(ctx), ae = (typeof document !== 'undefined' && document) ? document.activeElement : null;
         var html = resHtml(M);
         state.last = html;
+        if (ctx && ctx.state) ctx.state.tsf = state.K;       // the summary, the answers on top and the row on Nodal Analysis judge with it (6.6)
         // refill the inputs from the stored record (except the control being edited)
         var S = _steps(M), a = _annT(M);
         S.forEach(function (s, i) {
@@ -183371,11 +183409,11 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var M = _model(), I = _I();
         if (typeof I.stringForces !== 'function' || !_steps(M).length) return [];
         var r = I.stringForces(M, _steps(M)); if (!r || !r.ok) return [];
-        var L = ['Test-string movement and packer forces (' + PROVISIONAL + '; field units)', 'Step,Kind,dT mean (F),Piston (in),Ballooning (in),Buckling (in),Temperature (in),Packer force term (in),Seal movement (in),Packer force (lbf),Fictitious force (lbf),Buckling,Bottom VME (psi),Bottom SF,Top VME (psi),Top SF'];
+        var L = ['Test-string movement and packer forces (' + PROVISIONAL + '; field units)', 'Step,Kind,dT mean (F),Piston (in),Ballooning (in),Buckling (in),Temperature (in),Packer force term (in),Seal movement (in),Packer force (lbf),Fictitious force (lbf),Buckling,Bottom VME (psi),Bottom SF,Top VME (psi),Top SF,Top tension (lbf)'];
         var n = function (v, d) { return _fin(v) ? String(Math.round(v * Math.pow(10, d)) / Math.pow(10, d)) : ''; };
         r.steps.forEach(function (s) {
             L.push([String(s.id).replace(/[,\r\n"]/g, ' '), s.kind, n(s.dTbar, 2), n(s.dL.piston, 4), n(s.dL.balloon, 4), n(s.dL.buckle, 4), n(s.dL.temp, 4), n(s.dL.hooke, 4), n(s.dL.total, 4),
-                n(s.Fpk, 1), n(s.Ff, 1), s.buckling.state, n(s.bottom.vme, 1), n(s.bottom.sf, 3), n(s.top.vme, 1), n(s.top.sf, 3)].join(','));
+                n(s.Fpk, 1), n(s.Ff, 1), s.buckling.state, n(s.bottom.vme, 1), n(s.bottom.sf, 3), n(s.top.vme, 1), n(s.top.sf, 3), n(s.top.Fa, 0)].join(','));
         });
         L.push('Seal travel (in),' + n(r.seal.travel_in, 4) + ',Seal length needed (ft),' + n(r.seal.need_ft, 4));
         return [L.join('\n')];
@@ -183386,7 +183424,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function answer() {
         var r = state.sf, f = null; if (!r) return null;
         r.steps.forEach(function (s) { if (_fin(s.Fpk) && (!f || Math.abs(s.Fpk) > Math.abs(f.F))) f = { F: s.Fpk, id: String(s.id), bad: false }; });
-        if (f) f.bad = r.steps.some(function (s) { return (_fin(s.bottom.sf) && s.bottom.sf < state.dfT) || (_fin(s.top.sf) && s.top.sf < state.dfT); });
+        if (f) { f.bad = !!(state.K && state.K.verdict === 'fail'); f.open = !!(state.K && state.K.verdict === 'needsRating'); }
         return f;
     }
     X.tsf = { columns: function () { return COLS.filter(function (c) { return c[0] !== 'id'; }).map(function (c) { return [c[0], c[1]]; }); }, answer: answer, temps: function () { return state.at || null; }, said: function () { var d = document.createElement('div'); d.innerHTML = state.msg || ''; return d.textContent; }, tab: 4, tabHtml: tabHtml, render: render, act: act, change: change, notes: notes, csv: csv, reset: reset, resHtml: function (M) { return resHtml(M || _model()); } };
@@ -183479,7 +183517,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     var RB = { ratings: 'Pipe ratings', casing: 'Load cases — casing', tubing: 'Load cases — tubing', tri: 'Triaxial check', summary: 'Integrity summary' };
     var CASE_IDS = ['tleak', 'test', 'gts', 'inj', 'shut', 'evac', 'tubEvac'];
     var CASE_LAB = { tleak: 'Tubing leak', test: 'Annulus pressure test', gts: 'Gas to surface', inj: 'Injection', shut: 'Shut-in on oil', evac: 'Full evacuation', tubEvac: 'Tubing evacuated' };
-    var KIND_LAB = { burst: 'burst', collapse: 'collapse', axial: 'axial', tri: 'triaxial (von Mises)' };
+    var CASE_LONG = Object.assign({}, CASE_LAB, { tubEvac: 'Tubing evacuated, no pressure on the annulus' });      // 6.6: the case leaves annulus pressure out, and says so
+    var KIND_LAB = { burst: 'burst', collapse: 'collapse', axial: 'axial', tri: 'triaxial (von Mises)', tension: 'tension', triaxial: 'triaxial (von Mises)', pressure: 'pressure', open: 'open' };
     var VERD = { ok: '✓', fail: '✗', needsRating: '⚠' };
     var GRADE_LIST = ['H40', 'J55', 'K55', 'N80', 'L80', 'C90', 'T95', 'C110', 'P110', 'Q125'];
     var ST = { tab: 1, L: null, T: null, M: null, selfWrite: false, msg: '' };
@@ -183531,7 +183570,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _sel(id, label, opts, cur) {
         return '<div class="fg-item' + (opts.some(function (o) { return o[1].length > 20; }) ? ' ig-long' : '') + '"><label for="' + id + '"' + _short(id) + '>' + _esc(label) + '</label><select id="' + id + '">' + opts.map(function (o) { return '<option value="' + _esc(o[0]) + '"' + (String(o[0]) === String(cur) ? ' selected' : '') + '>' + _esc(o[1]) + '</option>'; }).join('') + '</select></div>';
     }
-    var SHORT = { ig_pk_md: 'Packer depth MD', ig_pk_so: 'Slack-off (landed only)', ig_fl_pk: 'Packer fluid', ig_fl_mud: 'Mud behind the casing', ig_ld_ptest: 'Annulus test pressure', ig_ld_pinj: 'Injection P, surface', ig_ld_sithp: 'SITHP, if known', ig_ld_evac: 'Evacuated to MD', ig_ld_toc: 'Top of cement MD', ig_ld_sisrc: 'SITHP from test', ig_df_tension: 'Tension (yield)', ig_df_triaxial: 'Triaxial', ig_plotStr: 'String' };
+    var SHORT = { ig_pk_md: 'Packer depth MD', ig_pk_so: 'Slack-off (landed only)', ig_fl_pk: 'Packer fluid', ig_fl_mud: 'Mud behind the casing', ig_ld_ptest: 'Annulus test pressure', ig_ld_pinj: 'Injection P, surface', ig_ld_injppg: 'Injected fluid density', ig_ld_sithp: 'SITHP, if known', ig_ld_evac: 'Evacuated to MD', ig_ld_toc: 'Top of cement MD', ig_ld_sisrc: 'SITHP from test', ig_df_tension: 'Tension (yield)', ig_df_triaxial: 'Triaxial', ig_plotStr: 'String' };
     function _short(id) { return SHORT[id] ? ' data-short="' + _esc(SHORT[id]) + '"' : ''; }
     function _ratingRow(I, i) { return (Array.isArray(I.ratings) ? I.ratings : []).filter(function (r) { return r && +r.str === i; })[0] || null; }
     function _pane1(M) {
@@ -183550,7 +183589,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                     '<td><input type="number" step="any" inputmode="decimal" id="ig_r_' + i + '_coll" data-ig-cat="pressure" aria-label="String ' + (i + 1) + ', collapse rating" value="' + (_fin(r.collapse_psi) ? r.collapse_psi : '') + '"></td>' +
                     '<td><input type="number" step="any" inputmode="decimal" id="ig_r_' + i + '_ten" data-ig-cat="force" aria-label="String ' + (i + 1) + ', tension rating" value="' + (_fin(r.tension_lbf) ? r.tension_lbf : '') + '"></td></tr>';
             });
-            h += '</tbody></table></div>';
+            h += '</tbody></table></div><div class="ig-line rp-skip">Tension: blank = pipe body. A weaker joint: type its strength.</div>';
         }
         h += '<div class="ig-edit"><button type="button" class="wts-b" data-act="gowp" title="Opens the well of Nodal Analysis: survey, strings and perforations are entered there">Edit strings in Nodal Analysis</button></div></div>';
         h += '<div class="card" data-help="packer"><div class="card-title">Packer</div><div class="fg wts-line">' +
@@ -183571,9 +183610,10 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _pane2(M) {
         var I = _I(M), L = I.loads || {}, df = Object.assign({}, _NS().DF_52 || {}, I.df || {}), use = Array.isArray(L.use) ? L.use : CASE_IDS;
         var h = '<div class="card"><div class="card-title">Load cases</div><div class="fg ig-ticks">' +
-            CASE_IDS.map(function (k) { return '<div class="fg-item"><label for="ig_use_' + k + '">' + _esc(CASE_LAB[k]) + '</label><input type="checkbox" id="ig_use_' + k + '"' + (use.indexOf(k) !== -1 ? ' checked' : '') + '></div>'; }).join('') + '</div><div class="fg wts-line">' +
+            CASE_IDS.map(function (k) { return '<div class="fg-item"><label for="ig_use_' + k + '">' + _esc(CASE_LONG[k]) + '</label><input type="checkbox" id="ig_use_' + k + '"' + (use.indexOf(k) !== -1 ? ' checked' : '') + '></div>'; }).join('') + '</div><div class="fg wts-line">' +
             _num('ig_ld_ptest', 'Annulus test pressure', L.pTest_psig, 'pressureG', 'psig') +
             _num('ig_ld_pinj', 'Injection pressure at surface', L.pInj_psig, 'pressureG', 'psig') +
+            _num('ig_ld_injppg', 'Injected fluid density, blank = packer fluid', L.injFluid_ppg, 'densityLiquid', 'ppg') +
             _num('ig_ld_sithp', 'SITHP override, blank = shut-in solve or p̄r column', L.sithp_psig, 'pressureG', 'psig') +
             _num('ig_ld_evac', 'Evacuation level (MD), blank = full', L.evacTo_ft, 'length', 'ft') +
             _num('ig_ld_toc', 'Top of cement (MD), a check point', L.tocMd, 'length', 'ft') + '</div>' +
@@ -183653,6 +183693,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         h += _rrow('Packer', L.packer.md != null ? _u(L.packer.md, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + ' MD (' + _esc({ integrity: 'entered', 'lift.gl.packerMd': 'gas-lift packer of the well model', tubingShoe: 'tubing shoe' }[L.packer.source] || '') + ')' : '—');
         h += _rrow('SITHP (gas to surface)', L.sithp != null ? _u(L.sithp, 'pressureG', 0) + ' ' + _esc(_lab('pressureG', 'psig')) + ' — source ' + _esc(_siSrc(L.sithpSource)) : '—');
         if (L.sithpShut != null) h += _rrow('SITHP (shut-in on oil)', _u(L.sithpShut, 'pressureG', 0) + ' ' + _esc(_lab('pressureG', 'psig')) + ' — source ' + _esc(_siSrc(L.sithpShutSource)));
+        h += _flagLines(L, 'ratings');
         if (L.strings.some(function (s) { return !(s.collapse_psi > 0); })) h += '<div>⚠ collapse rating needed: no collapse rating is derived — enter one per string (the collapse standard is not in the app).</div>';
         h += '</div>';
         return h;
@@ -183670,21 +183711,88 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function _casesBox(L, kind) {
         var C = L.cases.filter(function (c) { return kind === 'tubing' ? /^tubing/.test(c.string) : !/^tubing/.test(c.string); });
         var h = '<div class="rbox ig-cases" data-wts-pane="2"><div class="rbox-title">' + (kind === 'tubing' ? RB.tubing : RB.casing) + '</div>';
-        if (!C.length) return h + '<div>ℹ No ' + kind + ' load case (see the warnings in the summary).</div></div>';
+        if (!C.length) return h + _flagLines(L, kind) + '<div>ℹ No ' + kind + ' load case (see the warnings in the summary).</div></div>';
         var pu = _esc(_lab('pressureG', 'psig')), du = _esc(_lab('pressure', 'psi'));
         h += '<div class="ig-tw ig-every"><table class="dtable"><thead><tr><th>Case</th><th>MD (' + _esc(_lab('length', 'ft')) + ')</th><th>p_i (' + pu + ')</th><th>p_o (' + pu + ')</th><th>ΔP (' + du + ')</th><th>Axial (' + _esc(_lab('force', 'lbf')) + ')</th><th>VME (' + du + ')</th><th>Safety factors</th><th></th></tr></thead><tbody>';
         C.forEach(function (c) {
             _keyPts(c).forEach(function (p, j) {
-                h += '<tr><td>' + (j === 0 ? _esc(CASE_LAB[c.id] + (c.string === 'casingBelowPacker' ? ' (below the packer)' : '')) : '') + '</td><td>' + _u(p.md, 'length', 0) + '</td><td>' + _u(p.pi, 'pressureG', 0) + '</td><td>' + _u(p.po, 'pressureG', 0) + '</td><td>' + _u(p.dp, 'pressure', 0) +
+                h += '<tr><td>' + (j === 0 ? _esc(CASE_LONG[c.id] + (c.string === 'casingBelowPacker' ? ' (below the packer)' : '')) : '') + '</td><td>' + _u(p.md, 'length', 0) + '</td><td>' + _u(p.pi, 'pressureG', 0) + '</td><td>' + _u(p.po, 'pressureG', 0) + '</td><td>' + _u(p.dp, 'pressure', 0) +
                     '</td><td>' + _u(p.Fa, 'force', 0) + '</td><td>' + _u(p.vme, 'pressure', 0) + '</td><td>' + _sfTxt(p) + '</td><td>' + (VERD[p.verdict] || '') + '</td></tr>';
             });
         });
         h += '</tbody></table></div>';
         C.forEach(function (c) {
             var g = c.governing;
-            h += _rrow(CASE_LAB[c.id] + (c.string === 'casingBelowPacker' ? ' (below the packer)' : '') + ' — governing', g ? (VERD[c.verdict] || '') + ' ' + KIND_LAB[g.kind] + ' at ' + _u(g.md, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + ' MD, SF ' + (g.sf == null ? 'n/a (rating needed)' : _fmt(g.sf, 3) + ' vs DF ' + _fmt(g.df, 2)) : '—');
+            h += _rrow(CASE_LONG[c.id] + (c.string === 'casingBelowPacker' ? ' (below the packer)' : '') + ' — governing', g ? (VERD[c.verdict] || '') + ' ' + KIND_LAB[g.kind] + ' at ' + _u(g.md, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + ' MD, SF ' + (g.sf == null ? 'n/a (rating needed)' : _fmt(g.sf, 3) + ' vs DF ' + _fmt(g.df, 2)) : '—');
         });
-        return h + '</div>';
+        return h + _flagLines(L, kind) + '</div>';
+    }
+    // 6.6: entries that cannot be, or that a reader has to know, in the units of the header; each stands in the box it belongs to
+    var FLAG_BOX = { RATING_OVER: 'ratings', RATING_HIGH: 'ratings', PACKER_LOW: 'ratings', LIGHT_FLUID: 'ratings', HEAVY_FLUID: 'ratings', HOT: 'ratings', DF_LOW: 'casing', DF_CEMENT: 'casing', SITHP_LOW: 'casing', EMPTY_TEST: 'tubing', INJ_FLUID: 'tubing' };
+    function _pu(v, c) { return _u(v, c, 0) + ' ' + _lab(c, c === 'force' ? 'lbf' : c === 'pressureG' ? 'psig' : 'psi'); }
+    function _pipeName(o) { return _u(o.od, 'lengthSmall', _metric() ? 1 : 3) + ' ' + _lab('lengthSmall', 'in') + (_fin(o.lbft) ? ' ' + _fmt(o.lbft, 1) + ' lb/ft' : '') + (o.grade ? ' ' + o.grade : ''); }
+    function _tooMuch(o) {
+        var c = o.what === 'tension' ? 'force' : 'pressure';
+        return _pu(o.v, c) + ' is more than this pipe can hold (' + _pipeName(o) + (o.what === 'burst' ? ' with its full wall yields at ' : ' yields at ') + _pu(o.body, c) + '): check the entry';
+    }
+    // the end is rounded down, so that the depth in the message is one that is taken
+    function _packerLow(o) { var d = _u(o.md, 'length', 0) === _u(o.end, 'length', 0) ? 2 : 0, k = Math.pow(10, d), e = Math.floor(_dv(o.end, 'length') * k + 1e-6) / k; return 'The packer at ' + _u(o.md, 'length', d) + ' ' + _lab('length', 'ft') + ' is below the end of the ' + o.of + ' (' + _fmt(e, d) + ' ' + _lab('length', 'ft') + '): check the depth'; }
+    // a fluid no well holds: the entry is refused, a stored one is not used
+    var HEAVY = { packer: 'packer fluid', mud: 'behind the casing', 'back-up': 'back-up gradient', gas: 'gas gradient', oil: 'oil gradient', inj: 'injected fluid' };
+    function _heavyV(of, v) { return of === 'packer' || of === 'mud' || of === 'inj' ? _u(v, 'densityLiquid', 2) + ' ' + _lab('densityLiquid', 'ppg') : _u(v, 'pressureGradient', 3) + ' ' + _lab('pressureGradient', 'psi/ft'); }
+    function _heavy(of, v) { return _heavyV(of, v) + ' ' + HEAVY[of] + ' is heavier than any well fluid: check the entry'; }
+    function _flagText(f) {
+        var ppg = function (v) { return _u(v, 'densityLiquid', 2) + ' ' + _lab('densityLiquid', 'ppg'); }, c = f.what === 'tension' ? 'force' : 'pressure';
+        switch (f.code) {
+            case 'RATING_OVER': return '✗ String ' + (f.str + 1) + ', ' + f.what + ': ' + _tooMuch(f) + '. ' + (f.used > 0 ? 'Worked out with ' + _pu(f.used, c) + '.' : 'It is not used.');
+            case 'RATING_HIGH': return '⚠ String ' + (f.str + 1) + ': the ' + f.what + ' rating of ' + _pu(f.v, c) + ' is above the ' + (f.what === 'tension' ? 'yield of the pipe body, ' : f.what === 'collapse' ? 'pressure at which this pipe yields, ' : 'API value of ') + _pu(f.api, c) + ': from the maker\'s certificate?';
+            case 'PACKER_LOW': return '✗ ' + _packerLow(f) + '.';
+            case 'LIGHT_FLUID': return f.of === 'mud' ? '⚠ ' + ppg(f.v) + ' behind the casing is lighter than any mud: collapse is checked with almost no outside pressure. Fresh water is ' + ppg(8.33) + '.'
+                : '⚠ ' + ppg(f.v) + ' packer fluid is lighter than any liquid used for it: Tubing evacuated is checked with almost no outside pressure. Fresh water is ' + ppg(8.33) + '.';
+            case 'HEAVY_FLUID': return '✗ ' + _heavy(f.of, f.v) + '. Worked out with ' + _heavyV(f.of, f.used) + '.';
+            case 'HOT': return '⚠ Ratings are for cold pipe. Steel loses about 3 % of its strength per ' + _u(100, 'tempDiff', 0) + ' ' + _lab('tempDiff', '°F') + ' (rule of thumb): at ' + _u(f.T, 'temperature', 0) + ' ' + _lab('temperature', '°F') + ' about ' + _fmt(Math.ceil(f.loss * 100 - 1e-9), 0) + ' % less. Type ratings lower by as much, and a triaxial design factor ' + _fmt(Math.ceil(100 / (1 - f.loss) - 100 - 1e-9), 0) + ' % higher.';
+            case 'DF_LOW': return '✗ ' + _dfLow(f.k, f.v) + ' Worked out with ' + _fmt(f.used, 2) + '.';
+            case 'DF_CEMENT': return '⚠ Collapse factor ' + _fmt(f.v, 2) + ' is below 1: only for pipe held by cement.';
+            case 'SITHP_LOW': return '⚠ SITHP ' + _pu(f.v, 'pressureG') + ' is ' + _pu(f.model - f.v, 'pressure') + ' below the shut-in pressure of the well model (' + _pu(f.model, 'pressureG') + ', tubing full of gas).';
+            case 'EMPTY_TEST': return '⚠ With the annulus test pressure of ' + _pu(f.p, 'pressureG') + ' on an empty string the collapse safety factor is ' + _sfBelow(f.sf, f.df) + ', below ' + _fmt(f.df, 2) + '. Do not hold it on an empty string.';
+            case 'INJ_FLUID': return 'ℹ Injection is worked out with ' + ppg(f.ppg) + ' fluid in the tubing' + (f.own ? '.' : ' (the packer fluid).');
+        }
+        return '';
+    }
+    function _dfLow(k, v) { var m = k === 'collapse' ? 0.8 : 1, d = 3; while (d < 9 && Number(v.toFixed(d)) >= m) d++; return 'Design factor ' + _fmt(v, d) + ' (' + k + ') is below ' + _fmt(k === 'collapse' ? 0.8 : 1, 1) + ': the pipe would be loaded above its rating. Type ' + (k === 'collapse' ? _fmt(1, 0) + ', or ' + _fmt(0.8, 1) + ' at least for pipe held by cement.' : '1 or more.'); }
+    function _sfBelow(sf, df) { var t = _fmt(sf, 2); return t === _fmt(df, 2) ? _fmt(Math.floor(sf * 1000) / 1000, 3) : t; }
+    function _flagLines(L, box) { return (L.flags || []).filter(function (f) { return FLAG_BOX[f.code] === box; }).map(function (f) { return '<div>' + _esc(_flagText(f)) + '</div>'; }).join(''); }
+    // every check of the page in one list, the worst first: failures by SF over DF, then what is open, then passes (6.6)
+    function _allChecks(L, state) {
+        var out = [], put = function (o) { o.ratio = _fin(o.sf) ? o.sf / o.df : o.verdict === 'ok' ? 1e9 : null; out.push(o); }, t = state.tsf, w = state.apb && state.apb.worst, c = state.ct, ap = _I(ST.M).apb;
+        L.cases.forEach(function (x) { var g = x.governing; if (g) put({ kind: g.kind, sf: g.sf, df: g.df, verdict: x.verdict, tab: '2', c: x, md: g.md }); });
+        if (t && t.verdict) {
+            var m = t.worst, open = t.verdict === 'open' || (t.verdict === 'needsRating');
+            put({ name: 'Test string' + (m ? ', step ' + m.id : ''), at: m ? KIND_LAB[m.kind] + ' ' + (m.md < 1 ? 'at the top' : Math.abs(m.md - t.pkMd) < 1 ? 'above the packer' : 'at ' + _u(m.md, 'length', 0) + ' ' + _lab('length', 'ft')) : 'not worked out',
+                  kind: m ? m.kind : 'open', sf: open && !(m && t.verdict === 'fail') ? null : m ? m.sf : null, df: m ? m.df : 1, verdict: t.verdict === 'open' ? 'needsRating' : t.verdict, tab: '4', need: t.verdict === 'open' ? 'the test string is not worked out' : 'a rating for the test string', group: 'test string' });
+        }
+        if (w && w.name && !w.open && (w.verdict === 'fail' || (ap && Array.isArray(ap.chain) && ap.chain.length))) {
+            var un = w.verdict === 'needsRating' || w.unsure;
+            put({ name: 'Annulus ' + w.name, at: _pu(w.pMax_psig, 'pressureG') + (_fin(w.allowable) ? ' on ' + _pu(w.allowable, 'pressure') + ' allowed' : ''), kind: 'pressure', sf: w.verdict !== 'fail' && un ? null : _fin(w.allowable) && w.pMax_psig > 0 ? Math.max(0, w.allowable) / w.pMax_psig : null, df: 1,
+                  verdict: w.verdict === 'fail' ? 'fail' : un ? 'needsRating' : 'ok', tab: '5', need: w.unsure ? 'the pressure of annulus ' + w.name : 'a rating or a limit for annulus ' + w.name, group: 'annulus ' + w.name });
+        }
+        if (c && c.verdict) {
+            var g2 = c.governing, bad = c.verdict === 'fail', op = !bad && c.verdict !== 'ok';
+            put({ name: 'Coiled tubing', at: !g2 ? 'see its own box' : KIND_LAB[g2.kind] + (_fin(g2.md) ? ' at ' + _u(g2.md, 'length', 0) + ' ' + _lab('length', 'ft') : ''), kind: g2 ? g2.kind : 'open', sf: g2 && !op ? g2.sf : null, df: g2 ? g2.df : 1, verdict: bad ? 'fail' : op ? 'needsRating' : 'ok', tab: '4',
+                  need: 'the coiled tubing check: see its box', group: 'coiled tubing' });
+        }
+        var rank = { fail: 0, needsRating: 1 }, rk = function (x) { return x.verdict in rank ? rank[x.verdict] : 2; };
+        return out.map(function (x, i) { return [x, i]; }).sort(function (a, b) { return rk(a[0]) - rk(b[0]) || (a[0].ratio === null ? -1 : a[0].ratio) - (b[0].ratio === null ? -1 : b[0].ratio) || a[1] - b[1]; }).map(function (x) { return x[0]; });
+    }
+    var DOUBT = { RATING_OVER: 'a rating', PACKER_LOW: 'the packer depth', LIGHT_FLUID: 'a fluid weight', HEAVY_FLUID: 'a fluid weight', DF_LOW: 'a design factor' };
+    // the verdict of the whole page → {verdict, says}: says = null where the words of the load cases stand alone, as before
+    function _verdict(L, all) {
+        var ext = all.filter(function (x) { return x.name; }), bad = all.filter(function (x) { return x.verdict === 'fail'; }), open = ext.filter(function (x) { return x.verdict === 'needsRating' && !(L.verdict === 'needsRating' && x.need === 'a rating for the test string'); });
+        var dub = (L.flags || []).filter(function (f) { return !f.ok; }).map(function (f) { return DOUBT[f.code]; }).filter(function (t, i, a) { return a.indexOf(t) === i; });
+        if (bad.length) { var ln = bad.some(function (x) { return x.name; }); return { verdict: 'fail', says: !ln ? null : '✗ Not every check on this page passes: ' + (bad.some(function (x) { return !x.name; }) ? ['load cases'] : []).concat(bad.filter(function (x) { return x.name; }).map(function (x) { return x.group; })).join(', ') }; }
+        if (dub.length) return { verdict: 'warn', says: '⚠ No pass is given: check ' + dub.join(', ') };
+        if (L.verdict === 'needsRating' || open.length) return { verdict: 'needsRating', says: !open.length ? null : '⚠ Still open, so no pass: ' + (L.verdict === 'needsRating' ? [_needText(L) || 'a rating is needed'] : []).concat(open.map(function (x) { return x.need; })).join('; ') };
+        return { verdict: L.verdict, says: null };
     }
     function _triBox(L, T, P) {
         var h = '<div class="rbox"><div class="rbox-title">' + RB.tri + '</div>';
@@ -183702,25 +183810,29 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         return ['grade', 'burst rating', 'collapse rating'].filter(function (w) { return by[w]; }).map(function (w) { return w + ' needed (string ' + by[w].sort(function (a, b) { return a - b; }).join(', ') + ')'; }).join('; ');
     }
     // a fluid that is not taken is named as on its field, not by the key of the program
-    function _wText(w) { var k = w.code === 'FLUID_DEFAULTED' ? (/^Fluid input (\w+)/.exec(w.msg) || [])[1] : null, f = _I(ST.M).fluids || {}; return k && FL_NAME[k] && _fin(f[k]) ? _flText(k, f[k]) : w.msg; }
-    function _summaryBox(L, C50) {
-        var h = '<div class="rbox" data-wts-pane="6"><div class="rbox-title">' + RB.summary + '</div>', gov = [];
-        L.cases.forEach(function (c) { if (c.governing) gov.push({ c: c, g: c.governing }); });
-        gov.sort(function (a, b) { var ra = a.g.ratio == null ? -1 : a.g.ratio, rb = b.g.ratio == null ? -1 : b.g.ratio; return ra - rb; });
+    var FL_NAME = { packer_ppg: ['ig_fl_pk', 'densityLiquid', 'ppg', 2], mudBehind_ppg: ['ig_fl_mud', 'densityLiquid', 'ppg', 2], backup_psift: ['ig_fl_bk', 'pressureGradient', 'psi/ft', 3], gas_psift: ['ig_fl_gas', 'pressureGradient', 'psi/ft', 3], oil_psift: ['ig_fl_oil', 'pressureGradient', 'psi/ft', 3] };
+    function _wText(w) {
+        var k = w.code === 'FLUID_DEFAULTED' ? (/^Fluid input (\w+)/.exec(w.msg) || [])[1] : null, n = k && FL_NAME[k], v = (_I(ST.M).fluids || {})[k], u; if (!n || !_fin(v)) return w.msg; u = ' ' + _lab(n[1], n[2]);
+        return RULE[n[0]][0] + ' ' + _u(v, n[1], n[3]) + u + ' cannot be: ' + _u((_NS().FLUIDS_52 || {})[k], n[1], n[3]) + u + ' is used.';
+    }
+    function _summaryBox(L, C50, gov, V) {          // the inside of the box; written after the extensions have judged (6.6)
+        var h = '<div class="rbox-title">' + RB.summary + '</div>';
         h += '<div class="ig-tw"><table class="dtable"><thead><tr><th>Check</th><th>Governing</th><th>SF</th><th>DF</th><th>Verdict</th></tr></thead><tbody>';
         gov.forEach(function (x) {
-            h += '<tr><td>' + _esc(CASE_LAB[x.c.id] + ' — ' + (x.c.string === 'casingBelowPacker' ? 'casing below the packer' : x.c.string.replace(/:(\d+)/, function (m, i) { return ' string ' + (+i + 1); }))) + '</td><td>' + KIND_LAB[x.g.kind] + ' at ' + _u(x.g.md, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + '</td><td>' + (x.g.sf == null ? 'n/a' : _fmt(x.g.sf, 3)) + '</td><td>' + _fmt(x.g.df, 2) + '</td><td>' + (VERD[x.c.verdict] || '') + '</td></tr>';
+            if (x.name) { h += '<tr><td>' + _esc(x.name) + '</td><td>' + _esc(x.at) + '</td><td>' + (x.sf == null ? x.verdict === 'ok' ? 'no load' : 'n/a' : _fmt(x.sf, 3)) + '</td><td>' + _fmt(x.df, 2) + '</td><td>' + (VERD[x.verdict] || '') + '</td></tr>'; return; }
+            h += '<tr><td>' + _esc(CASE_LONG[x.c.id] + ' — ' + (x.c.string === 'casingBelowPacker' ? 'casing below the packer' : x.c.string.replace(/:(\d+)/, function (m, i) { return ' string ' + (+i + 1); }))) + '</td><td>' + KIND_LAB[x.kind] + ' at ' + _u(x.md, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + '</td><td>' + (x.sf == null ? 'n/a' : _fmt(x.sf, 3)) + '</td><td>' + _fmt(x.df, 2) + '</td><td>' + (VERD[x.verdict] || '') + '</td></tr>';
         });
         (C50 && C50.annuli || []).forEach(function (a) {
             (a.limits || []).forEach(function (l) { h += '<tr><td>' + _esc('Annulus ' + a.name + ' limit — ' + l.kind) + '</td><td>at surface</td><td>' + _u(l.psi, 'pressure', 0) + ' ' + _esc(_lab('pressure', 'psi')) + '</td><td></td><td>' + (l.kind === a.governing ? 'governing (MAASP)' : '') + '</td></tr>'; });
         });
         h += '</tbody></table></div>';
         var first = gov[0];
-        if (first) h += _rrow('Governing check', _esc(CASE_LAB[first.c.id]) + ', ' + KIND_LAB[first.g.kind] + ' at ' + _u(first.g.md, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + ' MD' + (first.g.sf == null ? ' — ' + (first.g.kind === 'collapse' ? 'collapse rating' : first.g.kind === 'burst' ? 'burst rating or grade' : 'grade') + ' needed' : ', SF ' + _fmt(first.g.sf, 3)));
-        h += '<div>' + (L.verdict === 'fail' ? '✗ at least one load case is below its design factor' : L.verdict === 'needsRating' ? '⚠ ' + _esc(_needText(L) || 'a rating is needed') + ' — those checks are open, never passed' : '✓ every load case is within its design factors') + ' (' + SCREEN + ').</div>';
+        if (first && first.name) h += _rrow('Governing check', _esc(first.name + ', ' + first.at) + (first.sf == null ? first.verdict === 'ok' ? '' : ' — open' : ', SF ' + _fmt(first.sf, 3)));
+        else if (first) h += _rrow('Governing check', _esc(CASE_LONG[first.c.id]) + ', ' + KIND_LAB[first.kind] + ' at ' + _u(first.md, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + ' MD' + (first.sf == null ? ' — ' + (first.kind === 'collapse' ? 'collapse rating' : first.kind === 'burst' ? 'burst rating or grade' : 'grade') + ' needed' : ', SF ' + _fmt(first.sf, 3)));
+        h += '<div>' + (V.says ? _esc(V.says) : L.verdict === 'fail' ? '✗ at least one load case is below its design factor' : L.verdict === 'needsRating' ? '⚠ ' + _esc(_needText(L) || 'a rating is needed') + ' — those checks are open, never passed' : '✓ every load case is within its design factors') + ' (' + SCREEN + ').</div>';
         var wn = (L.warnings || []).filter(function (w) { return w.code !== 'AXIAL_AS_LANDED'; });
         wn.slice(0, wn.some(function (w) { return w.code === 'INNER_STRING'; }) ? 7 : 6).forEach(function (w) { h += '<div>' + (/^⚠/.test(w.msg) ? '' : 'ℹ ') + _esc(_wText(w)) + '</div>'; });
-        return h + _inputsUsed(L) + '</div>';
+        return h + _inputsUsed(L);
     }
     // the inputs behind the results, whatever tab is open (the report walker skips hidden input panes; 5.2 review fix)
     function _inputsUsed(L) {
@@ -183728,7 +183840,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var pu = ' ' + _esc(_lab('pressureG', 'psig')), g = function (v) { return _u(v, 'pressureGradient', 3) + ' ' + _esc(_lab('pressureGradient', 'psi/ft')); };
         var ld = [];
         ld.push('test ' + (_fin(Ld.pTest_psig) ? _u(Ld.pTest_psig, 'pressureG', 0) + pu : '—'));
-        ld.push('injection ' + (_fin(Ld.pInj_psig) ? _u(Ld.pInj_psig, 'pressureG', 0) + pu : '—'));
+        var inj = (L.flags || []).filter(function (x) { return x.code === 'INJ_FLUID'; })[0];      // the report has no lines with ℹ: the density in use stands here (6.6)
+        ld.push('injection ' + (_fin(Ld.pInj_psig) ? _u(Ld.pInj_psig, 'pressureG', 0) + pu + (inj ? ' with ' + _u(inj.ppg, 'densityLiquid', 2) + ' ' + _esc(_lab('densityLiquid', 'ppg')) + (inj.own ? ' fluid' : ' fluid (the packer fluid)') : '') : '—'));
         ld.push('SITHP ' + (L.sithp != null ? _u(L.sithp, 'pressureG', 0) + pu + ' (' + _esc(_siSrc(L.sithpSource)) + ')' : '—'));
         if (_fin(Ld.evacTo_ft)) ld.push('evacuation to ' + _u(Ld.evacTo_ft, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + ' MD');
         if (_fin(Ld.tocMd)) ld.push('top of cement ' + _u(Ld.tocMd, 'length', 0) + ' ' + _esc(_lab('length', 'ft')) + ' MD');
@@ -183842,6 +183955,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (s && /^testlog:/.test(s)) { var id = s.slice(8), p = _tlShutins().filter(function (x) { return String(x.id) === id; })[0]; if (p) o.testlog = { id: id, psig: p.whp }; else o.missing = id; }
         return o;
     }
+    function _wellKey(M) { try { return JSON.stringify([M && M.well, M && M.res, M && M.fluid, M && M.integrity]); } catch (e) { return null; } }
+    G.WTS_integrity_page.wellKey = _wellKey;
     function calcIntegrity() {
         G.WTS_state = G.WTS_state || {};
         var NS = _NS(), M = _model(), res = _byId('ig_res');
@@ -183852,15 +183967,20 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         ST.L = L;
         var state = { ok: !!L.ok, verdict: L.ok ? L.verdict : null, code: L.ok ? undefined : L.code, governing: [], apb: { worst: null }, ts: Date.now(), verified: false, label: PROVISIONAL,
                       needText: L.ok && L.verdict === 'needsRating' ? _needText(L) : null };
-        if (L.ok) {
-            L.cases.forEach(function (c) {
-                var g = c.governing; if (!g) return;
-                state.governing.push({ case: c.id, string: c.string, md: g.md, kind: g.kind, sf: g.sf, df: g.df, verdict: c.verdict,
-                    text: CASE_LAB[c.id] + ', ' + KIND_LAB[g.kind] + ' at ' + Math.round(g.md) + ' ft MD' + (g.sf == null ? ' (' + (g.kind === 'collapse' ? 'collapse rating' : g.kind === 'burst' ? 'burst rating or grade' : 'grade') + ' needed)' : ', SF ' + (Math.round(g.sf * 1000) / 1000)) });
+        // what every reader of the verdict gets (the summary, the answers on top, the row on Nodal Analysis): all checks of the page, not the load cases alone (6.6)
+        var judge = function () {
+            if (!L.ok) return [];
+            var all = _allChecks(L, state), V = _verdict(L, all);
+            state.verdict = V.verdict; state.says = V.says;
+            state.governing = all.map(function (x) {
+                if (x.name) return { case: null, name: x.name, tab: x.tab, md: x.md == null ? null : x.md, kind: x.kind, sf: x.sf, df: x.df, verdict: x.verdict, text: x.name + (x.sf == null ? ' (open)' : ', SF ' + (Math.round(x.sf * 1000) / 1000)) };
+                return { case: x.c.id, string: x.c.string, md: x.md, kind: x.kind, sf: x.sf, df: x.df, verdict: x.verdict,
+                    text: CASE_LAB[x.c.id] + ', ' + KIND_LAB[x.kind] + ' at ' + Math.round(x.md) + ' ft MD' + (x.sf == null ? ' (' + (x.kind === 'collapse' ? 'collapse rating' : x.kind === 'burst' ? 'burst rating or grade' : 'grade') + ' needed)' : ', SF ' + (Math.round(x.sf * 1000) / 1000)) };
             });
-            state.governing.sort(function (a, b) { var ra = a.sf == null ? -1 : a.sf / a.df, rb = b.sf == null ? -1 : b.sf / b.df; return ra - rb; });
-        }
-        var html = '', P = null, T = null;
+            return all;
+        };
+        judge();
+        var html = '', P = null, T = null, sum = null;
         if (!L.ok) {
             html = '<div class="rbox" data-wts-pane="1 2 3 4 5 6"><div class="rbox-title">' + RB.summary + '</div><div>ℹ ' + _esc((L.errors && L.errors[0]) || 'No load case.') + ' Describe the well in Nodal Analysis, Well (survey, tubing, casing, perforations) — this page reads that well model.</div></div>' + (_I(M).ct ? '<div id="ig_res_wct" data-wts-pane="4"></div>' : '');
         } else {
@@ -183874,7 +183994,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             // the extension slots follow their tab (an ext's optional tab: 4 | 5, else name order) so the result boxes keep the frozen order (5.2 integration)
             var C50 = null; if (typeof NS.compute === 'function') { try { C50 = NS.compute(M); } catch (e) { C50 = null; } }
             html = _ratingsBox(L) + _casesBox(L, 'casing') + _casesBox(L, 'tubing') + _triBox(L, T, P || { idx: 0, kind: '', od_in: '' }) +
-                _exts().map(function (e, i) { return { e: e, k: (typeof e.x.tab === 'number' ? e.x.tab : 99) * 1000 + i }; }).sort(function (p, q) { return p.k - q.k; }).map(function (p) { return '<div id="ig_res_' + _esc(p.e.name) + '" data-wts-pane="' + (typeof p.e.x.tab === 'number' ? p.e.x.tab : 6) + '"></div>'; }).join('') + _summaryBox(L, C50 && C50.ok ? C50 : null);
+                _exts().map(function (e, i) { return { e: e, k: (typeof e.x.tab === 'number' ? e.x.tab : 99) * 1000 + i }; }).sort(function (p, q) { return p.k - q.k; }).map(function (p) { return '<div id="ig_res_' + _esc(p.e.name) + '" data-wts-pane="' + (typeof p.e.x.tab === 'number' ? p.e.x.tab : 6) + '"></div>'; }).join('') + '<div class="rbox" data-wts-pane="6" id="ig_sum"></div>';
+            sum = function (all) { return _summaryBox(L, C50 && C50.ok ? C50 : null, all, { says: state.says }); };
         }
         if (res) {
             res.innerHTML = html + '<section class="wts-fold" data-wts-pane="' + (L.ok ? '6' : '1 2 3 4 5 6') + '" data-ig-fold="notes"><button type="button" class="wts-fold-b"><span class="wts-fold-t">Method and limits</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' + _notes() + '</div></section>';
@@ -183882,6 +184003,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             var p3 = _byId('ig_pn_3'); if (p3 && L.ok && !_byId('ig_plotStr_keep')) { /* the plot selector follows the strings */ var cur = _scalar('ig_plotStr'); p3.innerHTML = _pane3(L); var e = _byId('ig_plotStr'); if (e && cur) e.value = cur; }
             var ctx = { model: M, loads: L, triaxial: T, state: state, box: function (name) { return _byId('ig_res_' + name); }, units: { dv: _dv, lab: _lab, fmt: _fmt } };
             _ext('render', ctx);
+            var all = judge(), sbx = _byId('ig_sum'); if (sum && sbx) sbx.innerHTML = sum(all);
             // ⑥ Summary lists every verdict: the worst annulus of the APB extension joins the summary box (5.2 integration)
             var wst = state.apb && state.apb.worst;
             if (L.ok && wst && wst.name && typeof document !== 'undefined' && document.createElement) {
@@ -183899,6 +184021,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
             var cb = null; (res.querySelectorAll ? Array.prototype.slice.call(res.querySelectorAll('.rbox')) : []).forEach(function (b) { var t = b.querySelector && b.querySelector('.rbox-title'); if (t && t.textContent === RB.summary) cb = b; });
             if (cb) { var cr = document.createElement('div'); cr.innerHTML = _rrow('Coiled tubing check', _esc(({ ok: '✓ pass', warn: '⚠ see the warnings', needsRating: '⚠ rating needed', fail: '✗ fail' }[state.ct.verdict] || '⚠ not worked out') + ' — see its own box')); if (cr.firstChild) cb.appendChild(cr.firstChild); }
         }
+        state.of = _wellKey(M);                              // the well the verdict belongs to: Nodal Analysis says when it has changed since (6.6)
         G.WTS_state.integrity = state;
         _dress(state);
         return state;
@@ -183917,7 +184040,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     var FIELD = {   // control id → [sub-key, field]
         ig_pk_md: ['packer', 'md'], ig_pk_bore: ['packer', 'bore_in'], ig_pk_so: ['packer', 'slackoff_lbf'], ig_pk_margin: ['packer', 'margin_ft'], ig_pk_type: ['packer', 'type', 'text'],
         ig_fl_pk: ['fluids', 'packer_ppg'], ig_fl_mud: ['fluids', 'mudBehind_ppg'], ig_fl_bk: ['fluids', 'backup_psift'], ig_fl_gas: ['fluids', 'gas_psift'], ig_fl_oil: ['fluids', 'oil_psift'], ig_fl_backup: ['fluids', 'backup', 'text'],
-        ig_ld_sisrc: ['loads', 'sithpFrom', 'text'], ig_ld_ptest: ['loads', 'pTest_psig'], ig_ld_pinj: ['loads', 'pInj_psig'], ig_ld_sithp: ['loads', 'sithp_psig'], ig_ld_evac: ['loads', 'evacTo_ft'], ig_ld_toc: ['loads', 'tocMd'],
+        ig_ld_sisrc: ['loads', 'sithpFrom', 'text'], ig_ld_ptest: ['loads', 'pTest_psig'], ig_ld_pinj: ['loads', 'pInj_psig'], ig_ld_injppg: ['loads', 'injFluid_ppg'], ig_ld_sithp: ['loads', 'sithp_psig'], ig_ld_evac: ['loads', 'evacTo_ft'], ig_ld_toc: ['loads', 'tocMd'],
         ig_df_burst: ['df', 'burst'], ig_df_collapse: ['df', 'collapse'], ig_df_tension: ['df', 'tension'], ig_df_triaxial: ['df', 'triaxial']
     };
     function _onChange(e) {
@@ -184053,18 +184176,19 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         root.querySelectorAll('select').forEach(function (x) { var o = x.options[x.selectedIndex]; x.title = o ? o.textContent : ''; });
         root.querySelectorAll('#ig_res .rrow').forEach(function (y) { var v = y.querySelector('.rv'); if (v) y.classList.toggle('ig-txt', v.textContent.length > 44); });      // a sentence in a row reads as text, the orange is for values
         root.querySelectorAll('.wts-fold').forEach(function (s) { if (!s.__ig) { s.__ig = true; G.WTS_ui.fold(s, { key: 'ig_' + (s.getAttribute('data-ig-fold') || 'x'), onOpen: _room }); } });
-        var fl0 = ok ? state.governing.filter(function (x) { return x.verdict === 'fail' && _fin(x.sf); }).sort(function (a, b) { return a.sf / a.df - b.sf / b.df; })[0] : null, g = fl0 || (ok && state.governing[0]), st = function (v) { return v === 'fail' ? 'bad' : v === 'ok' ? 'ok' : v ? 'warn' : null; }, min = function (k) { var m = null; if (ok) L.cases.forEach(function (c) { c.pts.forEach(function (p) { var v = p.sf[k]; if (_fin(v) && (m === null || v < m)) m = v; }); }); return m; };
-        var b = min('burst'), t = min('tri'), D = ok ? L.df : {}, X = G.WTS_integrity_ext || {}, sf = X.tsf && typeof X.tsf.answer === 'function' ? X.tsf.answer() : null, w = state.apb && state.apb.worst, ch = _I(ST.M).apb; if (!(ch && Array.isArray(ch.chain) && ch.chain.length)) w = null;      // without a step nothing was judged
-        A.push({ label: 'Governing' + (g ? ', ' + KIND_LAB[g.kind].split(' ')[0] : ''), value: g ? CASE_LAB[g.case] : q, st: g ? st(g.verdict) : null, open: '2', title: g ? 'Governing load case: ' + _govText(g) : 'No load case' });
-        A.push({ label: 'Burst SF', value: b === null ? q : _fmt(b, 2) + ' / ' + _fmt(D.burst, 2), st: b === null ? null : b < D.burst ? 'bad' : 'ok', open: '2', title: 'Lowest burst safety factor against its design factor' });
-        A.push({ label: 'Triaxial SF', value: t === null ? q : _fmt(t, 2) + ' / ' + _fmt(D.triaxial, 2), st: t === null ? null : t < D.triaxial ? 'bad' : 'ok', open: '3', title: 'Lowest triaxial safety factor against its design factor' });
-        A.push({ label: 'Packer force', value: sf ? _u(sf.F, 'force', 0) + ' ' + _lab('force', 'lbf') : q, st: sf ? (sf.bad ? 'bad' : 'ok') : null, open: '4', title: sf ? 'Largest packer force, step ' + sf.id : 'Add the operating steps on Test string' });
-        A.push({ label: w && w.name ? 'Annulus ' + w.name : 'Annulus', value: w && _fin(w.pMax_psig) ? _u(w.pMax_psig, 'pressureG', 0) + ' ' + _lab('pressureG', 'psig') : q, st: w && w.name && _fin(w.pMax_psig) ? st(w.verdict) : null, open: '5', title: w && _fin(w.allowable) ? 'Highest pressure, allowed ' + _u(w.allowable, 'pressure', 0) + ' ' + _lab('pressure', 'psi') : w ? 'No limit to judge it against' : 'Add a heating step on Annulus pressure' });
+        var g = ok && state.governing[0], st = function (v) { return v === 'fail' ? 'bad' : v === 'ok' ? 'ok' : v ? 'warn' : null; }, min = function (k) { var m = ok && state.tsf && state.tsf.min && _fin(state.tsf.min[k]) ? state.tsf.min[k] : null; if (ok) L.cases.forEach(function (c) { c.pts.forEach(function (p) { var v = p.sf[k]; if (_fin(v) && (m === null || v < m)) m = v; }); }); return m; };
+        var cap = function (x) { return x === 'ok' && ok && (L.flags || []).some(function (f) { return !f.ok; }) ? 'warn' : x; }, inTs = function (k, v) { return !!(state.tsf && state.tsf.min && state.tsf.min[k] === v); };       // no green answer over a line that takes the pass away
+        var b = min('burst'), t = min('tri'), D = ok ? L.df : {}, X = G.WTS_integrity_ext || {}, sf = X.tsf && typeof X.tsf.answer === 'function' ? X.tsf.answer() : null, w = state.apb && state.apb.worst, ch = _I(ST.M).apb; if (!(ch && Array.isArray(ch.chain) && ch.chain.length) && !(w && w.verdict === 'fail')) w = null;      // without a step nothing was judged
+        A.push({ label: 'Governing' + (g ? ', ' + KIND_LAB[g.kind].split(' ')[0] : ''), value: g ? g.name || CASE_LAB[g.case] : q, st: g ? cap(st(g.verdict)) : null, open: g && g.tab || '2', title: g ? 'Governing check: ' + _govText(g) : 'No load case' });
+        A.push({ label: 'Burst SF', value: b === null ? q : _fmt(b, 2) + ' / ' + _fmt(D.burst, 2), st: b === null ? null : b < D.burst ? 'bad' : cap('ok'), open: inTs('burst', b) ? '4' : '2', title: 'Lowest burst safety factor against its design factor' });
+        A.push({ label: 'Triaxial SF', value: t === null ? q : _fmt(t, 2) + ' / ' + _fmt(D.triaxial, 2), st: t === null ? null : t < D.triaxial ? 'bad' : cap('ok'), open: inTs('tri', t) ? '4' : '3', title: 'Lowest triaxial safety factor against its design factor' });
+        A.push({ label: 'Packer force', value: sf ? _u(sf.F, 'force', 0) + ' ' + _lab('force', 'lbf') : q, st: sf ? (sf.bad ? 'bad' : sf.open ? 'warn' : cap('ok')) : null, open: '4', title: sf ? 'Largest packer force, step ' + sf.id : 'Add the operating steps on Test string' });
+        A.push({ label: w && w.name ? 'Annulus ' + w.name : 'Annulus', value: w && _fin(w.pMax_psig) ? _u(w.pMax_psig, 'pressureG', 0) + ' ' + _lab('pressureG', 'psig') : q, st: w && w.name && _fin(w.pMax_psig) ? cap(w.unsure && w.verdict === 'ok' ? 'warn' : st(w.verdict)) : null, open: '5', title: w && _fin(w.allowable) ? 'Highest pressure, allowed ' + _u(w.allowable, 'pressure', 0) + ' ' + _lab('pressure', 'psi') : w ? 'No limit to judge it against' : 'Add a heating step on Annulus pressure' });
         G.WTS_ui.answers(_byId('ig_ans'), A, function (id) { _setTab(+id); });
-        ST.P.refresh(); ST.P.mark('2', ok ? (L.verdict === 'fail' ? 'bad' : null) : null); var ou = _byId('ig_out'), os = _outside(); if (ou) ou.innerHTML = os.map(function (x) { return '<div style="color:var(--red)">✗ ' + _esc(x) + '</div>'; }).join(''); ST.P.mark('1', os.length ? 'bad' : ok && L.strings.some(function (s) { return !(s.collapse_psi > 0) || !s.grade; }) ? 'warn' : null, os.length ? 'an entry is not right' : 'a rating is missing'); ST.P.mark('4', sf && sf.bad ? 'bad' : null); ST.P.mark('5', w && w.verdict === 'fail' ? 'bad' : null);
+        ST.P.refresh(); ST.P.mark('2', ok ? (L.verdict === 'fail' ? 'bad' : null) : null); var ou = _byId('ig_out'), os = _boreOut(), no = !!os || (ok && (L.flags || []).some(function (f) { return !f.ok && FLAG_BOX[f.code] === 'ratings'; })); if (ou) ou.innerHTML = os ? '<div style="color:var(--red)">✗ ' + _esc(os) + '</div>' : ''; ST.P.mark('1', no ? 'bad' : ok && L.strings.some(function (s) { return !(s.collapse_psi > 0) || !s.grade; }) ? 'warn' : null, no ? 'an entry is not right' : 'a rating is missing'); ST.P.mark('4', (sf && sf.bad) || (state.ct && state.ct.verdict === 'fail') ? 'bad' : null); ST.P.mark('5', w && w.verdict === 'fail' ? 'bad' : null);
         _room();
     }
-    function _govText(g) { return CASE_LAB[g.case] + ', ' + KIND_LAB[g.kind] + ' at ' + _u(g.md, 'length', 0) + ' ' + _lab('length', 'ft') + ' MD' + (g.sf == null ? ' (rating needed)' : ', SF ' + _fmt(g.sf, 3)); }
+    function _govText(g) { if (g.name) return g.name + (g.sf == null ? ' (open)' : ', SF ' + _fmt(g.sf, 3)); return CASE_LAB[g.case] + ', ' + KIND_LAB[g.kind] + ' at ' + _u(g.md, 'length', 0) + ' ' + _lab('length', 'ft') + ' MD' + (g.sf == null ? ' (rating needed)' : ', SF ' + _fmt(g.sf, 3)); }
     function _tell() { if (ST.msg && G.WTS_ui && G.WTS_ui.done) { G.WTS_ui.done(ST.msg.replace(/^ℹ\s*/, '')); } }
     // for a link from another page: a tab, with the card of an extension opened and in view
     G.WTS_integrity_page.show = function (n, key) {
@@ -184115,31 +184239,35 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         ST.msg = ''; if (m) m.textContent = ''; if (G.WTS_ui && t) G.WTS_ui.done(t.replace(/^[ℹ✗]\s*/, ''), /^ℹ (Strings set|Packer fluid set|\d+ steps?)/.test(t) ? undo : undefined); } }); });
 
     // ── an entry that cannot be: refused in words, the value before comes back ──
-    var MIN0 = [0, Infinity], RULE = { ig_pk_md: ['Packer depth'], ig_pk_bore: ['Seal bore'], ig_pk_so: ['Slack-off'], ig_pk_margin: ['Seal margin'], ig_fl_pk: ['Packer fluid density'], ig_fl_mud: ['Mud density'], ig_fl_bk: ['Back-up gradient'], ig_fl_gas: ['Gas gradient'], ig_fl_oil: ['Oil gradient'], ig_ld_ptest: ['Annulus test pressure'], ig_ld_pinj: ['Injection pressure'], ig_ld_sithp: ['SITHP'], ig_ld_evac: ['Evacuation level'], ig_ld_toc: ['Top of cement'],
+    var MIN0 = [0, Infinity], RULE = { ig_pk_md: ['Packer depth'], ig_pk_bore: ['Seal bore'], ig_pk_so: ['Slack-off'], ig_pk_margin: ['Seal margin'], ig_fl_pk: ['Packer fluid density'], ig_fl_mud: ['Mud density'], ig_fl_bk: ['Back-up gradient'], ig_fl_gas: ['Gas gradient'], ig_fl_oil: ['Oil gradient'], ig_ld_ptest: ['Annulus test pressure'], ig_ld_pinj: ['Injection pressure'], ig_ld_injppg: ['Injected fluid density', 1], ig_ld_sithp: ['SITHP'], ig_ld_evac: ['Evacuation level'], ig_ld_toc: ['Top of cement'],
         ig_df_burst: ['Burst design factor', 1], ig_df_collapse: ['Collapse design factor', 1], ig_df_tension: ['Tension design factor', 1], ig_df_triaxial: ['Triaxial design factor', 1] };
-    // the highest value that is taken: fluids and gradients as in the engine (below 30), the packer not under the deepest string, its bore not wider than the casing there
-    function _hi(id) {
-        if (/^ig_fl_(pk|mud|bk|gas|oil)$/.test(id)) return { max: 29.9 };
-        var M = _model(), S = M && M.well && Array.isArray(M.well.strings) ? M.well.strings : [], deep = 0, at, C; S.forEach(function (s) { if (+s.botMd > deep) deep = +s.botMd; });
-        if (id === 'ig_pk_md') return deep > 0 ? { max: deep, what: 'the end of the deepest string' } : null;
-        if (id !== 'ig_pk_bore') return null;
-        at = ST.L && ST.L.packer && _fin(ST.L.packer.md) ? ST.L.packer.md : null; C = S.filter(function (s) { return s.kind !== 'tubing' && +s.id > 0 && (at === null || ((+s.topMd || 0) <= at + 1e-6 && +s.botMd >= at - 1e-6)); }).map(function (s) { return +s.id; });
-        return C.length ? { max: at === null ? Math.max.apply(null, C) : Math.min.apply(null, C), what: 'the inside diameter of the casing' } : null;
+    // the seal bore cannot be wider than the casing at the packer: the widest it may be, null = not known
+    function _boreMax() {
+        var M = _model(), S = M && M.well && Array.isArray(M.well.strings) ? M.well.strings : [], at = ST.L && ST.L.packer && _fin(ST.L.packer.md) ? ST.L.packer.md : null, C = S.filter(function (s) { return s.kind !== 'tubing' && +s.id > 0 && (at === null || ((+s.topMd || 0) <= at + 1e-6 && +s.botMd >= at - 1e-6)); }).map(function (s) { return +s.id; });
+        return C.length ? (at === null ? Math.max : Math.min).apply(null, C) : null;
     }
-    var FL_NAME = { packer_ppg: ['ig_fl_pk', 'densityLiquid', 'ppg', 2], mudBehind_ppg: ['ig_fl_mud', 'densityLiquid', 'ppg', 2], backup_psift: ['ig_fl_bk', 'pressureGradient', 'psi/ft', 3], gas_psift: ['ig_fl_gas', 'pressureGradient', 'psi/ft', 3], oil_psift: ['ig_fl_oil', 'pressureGradient', 'psi/ft', 3] };
-    function _flText(k, v) { var n = FL_NAME[k], u = ' ' + _lab(n[1], n[2]), D = (_NS().FLUIDS_52 || {})[k]; return RULE[n[0]][0] + ' ' + _u(v, n[1], n[3]) + u + ' is outside 0 to ' + _u(29.9, n[1], n[3] > 2 ? 0 : 1) + u + ': ' + _u(D, n[1], n[3]) + u + ' is used.'; }
-    // stored values outside the limits (an older file, another page): they are named on Well & pipe
-    function _outside() {
-        var I = _I(ST.M), f = I.fluids || {}, p = I.packer || {}, out = [], h, n;
-        Object.keys(FL_NAME).forEach(function (k) { if (_fin(f[k]) && !(f[k] >= 0 && f[k] < 30)) out.push(_flText(k, f[k])); });
-        h = _hi('ig_pk_md'); if (_fin(p.md) && h && p.md > h.max + 0.5) out.push('Packer depth ' + _u(p.md, 'length', 0) + ' ' + _lab('length', 'ft') + ' lies below the end of the deepest string, ' + _u(h.max, 'length', 0) + ' ' + _lab('length', 'ft') + ' MD.');
-        h = _hi('ig_pk_bore'); if (_fin(p.bore_in) && h && p.bore_in > h.max + 1e-6) out.push('Seal bore ' + _u(p.bore_in, 'lengthSmall', 3) + ' ' + _lab('lengthSmall', 'in') + ' is wider than the casing there, ' + _u(h.max, 'lengthSmall', 3) + ' ' + _lab('lengthSmall', 'in') + '.');
-        return out;
+    function _boreWide(v, h) { return 'Seal bore ' + _u(v, 'lengthSmall', 3) + ' ' + _lab('lengthSmall', 'in') + ' is wider than the inside diameter of the casing there, ' + _u(h, 'lengthSmall', 3) + ' ' + _lab('lengthSmall', 'in'); }
+    function _boreOut() { var v = (_I(ST.M).packer || {}).bore_in, h = _boreMax(); return _fin(v) && h !== null && v > h + 1e-6 ? _boreWide(v, h) + '.' : ''; }      // a stored one (an older file, another page) is named on Well & pipe
+    // 6.6: a number that this well or this pipe cannot have
+    function _cannot(id, v) {
+        if (!_fin(v)) return ''; var NS = _NS(), M = _model(), k = /^ig_df_(\w+)$/.exec(id), m = /^ig_r_(\d+)_(burst|coll|ten)$/.exec(id), S = M && M.well && Array.isArray(M.well.strings) ? M.well.strings : [];
+        if (k) return v < (NS.DF_MIN || {})[k[1]] ? _dfLow(k[1], v) : '';
+        var fw = { ig_fl_pk: 'packer', ig_fl_mud: 'mud', ig_ld_injppg: 'inj', ig_fl_bk: 'back-up', ig_fl_gas: 'gas', ig_fl_oil: 'oil' }[id]; if (fw) return NS.HEAVY && v >= NS.HEAVY[/^(packer|mud|inj)$/.test(fw) ? 'ppg' : 'psift'] ? _heavy(fw, v) : '';
+        if (id === 'ig_pk_bore') { var bm = _boreMax(); return bm !== null && v > bm + 1e-6 ? _boreWide(v, bm) : ''; }
+        if (id === 'ig_pk_md') {
+            var end = function (tub) { return S.reduce(function (b, s) { return s && (s.kind === 'tubing') === tub && _fin(+s.botMd) ? Math.max(b, +s.botMd) : b; }, 0); }, t = end(true), c = end(false);
+            return t > 0 && v > t + 0.01 ? _packerLow({ md: v, of: 'tubing', end: t }) : c > 0 && v > c + 0.01 ? _packerLow({ md: v, of: 'casing', end: c }) : '';
+        }
+        if (m && typeof NS.pipeFor === 'function') {
+            var P = NS.pipeFor(M, +m[1]), B = P ? NS.ratingBounds(P.pipe) : null, w = { burst: 'burst', coll: 'collapse', ten: 'tension' }[m[2]]; if (!B || !(v > B[w].max)) return '';
+            return _tooMuch({ what: w, v: v, body: B[w].body, od: P.od_in, lbft: P.lbft, grade: P.rating.grade });
+        }
+        return '';
     }
     function _refuse(e) {
         var t = e.target, K = G.WTS_pageKit; if (!t || t.tagName !== 'INPUT' || t.type !== 'number' || !t.id || !K || !K._why || !(e.isTrusted || (e.detail && e.detail.user))) return;
         var r = RULE[t.id], m = /^ig_r_\d+_(burst|coll|ten)$/.exec(t.id); if (!r && m) r = [{ burst: 'Burst', coll: 'Collapse', ten: 'Tension' }[m[1]] + ' rating', 1]; if (!r) return;
-        var hi = _hi(t.id), w = K._why(t, [r[0], MIN0[0], hi ? hi.max : MIN0[1], '', { blank: true, above: !!r[1] }]); if (!w) return; if (hi && hi.what && / to /.test(w)) w += ', ' + hi.what; e.stopImmediatePropagation(); G.WTS_ui.refuse(t, w);
+        var w = K._why(t, [r[0], MIN0[0], MIN0[1], '', { blank: true, above: !!r[1] }]) || _cannot(t.id, _vOf(t)); if (!w) return; e.stopImmediatePropagation(); G.WTS_ui.refuse(t, w);
     }
     function render(body) {
         if (!body) return;
@@ -241380,7 +241508,8 @@ Array.prototype.forEach.call(waiting, register);
 // LOAD ORDER (§5.2.3 "File numbering"): this file sorts BEFORE the 5.0 49-calc-wp-integrity.js, so it MERGES into G.WTS_wp_integrity and
 // never sets NOT_BUILT on the namespace. Everything it reads from other files (the 5.0 compute() / rating() / barlow(), the 5.2/L1 ratings(),
 // the 5.2/L2 annulusTemps(), WTS_wellbore.rhoAt, WTS_tubulars, WTS_wp_well.build, WTS_gaspvt_z, WTS_wp_model.read) is looked up at CALL
-// time; a missing or NOT_BUILT function is treated as absent (the engine falls back or says MISSING_ENGINE).
+// time; a missing or NOT_BUILT function is treated as absent (the engine falls back or says MISSING_ENGINE). Since 6.6 the water properties
+// are worked out here (IAPWS-IF97 region 1), not from WTS_wellbore.rhoAt.
 //
 // SCREENING ONLY — "screening — not a design certification"; every method here is provisional (D17: verified:false, "provisional — not
 // verified against a published example"); no published worked example of trapped-annulus pressure is in the repo (O52-5).
@@ -241389,11 +241518,12 @@ Array.prototype.forEach.call(waiting, register);
 //   liquid-full annulus of reference volume V (bbl, from the strings or entered), linear increments (Halal & Mitchell 1994; Oudeman &
 //   Bacarreza 1995):  dV_liquid / V = α dT − c_f dp,  dV_annulus / V = c_ann dp   →   dp = α dT / (c_f + c_ann)
 //   props 'constant' (α, c entered): the exact linear form, one increment per chain step (P52-RIGID 8,000 psi, P52-BALLOON 5,993.63 psi).
-//   props 'correlation' (water / brine without entered α, c): α = ∂B_w/∂T / B_w and c = −∂B_w/∂p / B_w by central differences (±1 °F /
-//   ±1 psi) of the shipped B_w correlation through WTS_wellbore.rhoAt (ρ = ρ_sc / B_w, so B_w ratios = inverse ρ ratios; P52-WPROPS), at the
+//   props 'correlation' (water / brine without entered α, c): α = ∂v/∂T / v and c = −∂v/∂p / v of the IAPWS-IF97 region 1 equation for
+//   liquid water (6.6; until 6.5 a B_w correlation, whose compressibility grows with pressure and read the build-up too low above ≈ 3,000 psia;
+//   P52-WPROPS, tests/calc-eng66-e1.test.js proves the coefficients with the three check values of the release), at the
 //   annulus mean pressure (surface psig + atmosphere + ½·G_ann·TVD_bottom) and mean temperature; a pressure-stepped march in sub-steps of
-//   ≤ 2 °F and ≤ 100 psi with the properties at the sub-step midpoint. Outside T ≤ 260 °F / p ≤ 5,000 psia (edges inclusive; owner to
-//   confirm, O52-6) the result carries PROPS_EXTRAPOLATED. Salinity does not change α / c in this correlation (brine = water here).
+//   ≤ 2 °F and ≤ 100 psi with the properties at the sub-step midpoint. Outside T ≤ 600 °F / p ≤ 14,500 psia (edges inclusive) the
+//   properties of the edge are used and the result carries PROPS_EXTRAPOLATED: no pass is given. Brine is taken as water.
 //   Base oil / custom fluids need entered α and c (NEEDS_PROPS otherwise — no defaults are invented).
 //   compliance c_ann (V52-D7, the WTS_wellbore.csys convention ψ·D/(E·t), ψ = 1): 'thin' (default)
 //     c_ann = [D_ci³/t_c + D_to³/t_t] / (E·(D_ci² − D_to²))       (outer wall swells under the inner pressure, inner wall shrinks)
@@ -241411,7 +241541,8 @@ Array.prototype.forEach.call(waiting, register);
 //   open annulus (open:true): connected to the surface, no build-up.
 //   limits: MAASP = the 5.0 WTS_wp_integrity.compute() result of the annulus with the same name (reused, never recomputed); the outer
 //     string burst and the inner string collapse ratings from 5.2/L1 ratings() when built, else the stored integrity.ratings rows through the
-//     5.0 rating() / barlow(); allowable = min(MAASP, burst / DF_burst, collapse / DF_collapse) over the values that exist.
+//     5.0 rating() / barlow(); allowable = min(MAASP, burst / DF_burst − max(0, (G_ann − G_back)·TVD_bottom), collapse / DF_collapse − max(0, (G_ann − G_in)·TVD_bottom)) over
+//     the values that exist; G_in = the inside gradient of the 5.0 annulus row, else 0 (an empty inner string), as in the 5.0 compute() (6.6).
 //   verdict: 'fail' (the highest chain pressure is above the allowable), 'needsRating' (no inner collapse rating, or no limit at all — never
 //     ok), 'warn' (no 5.0 MAASP for this annulus, or extrapolated / defaulted properties), else 'ok'; within 10 % of the allowable the annulus
 //     carries NEAR_LIMIT (⚠ on the page) — the frozen fixture P52-MAASP-CHECK pins 5,993.63 against 6,528 (91.8 %) as 'ok' (record §5.2.14 L3).
@@ -241431,7 +241562,15 @@ Array.prototype.forEach.call(waiting, register);
     var PROVISIONAL = 'provisional — not verified against a published example';
     var LABEL = 'screening — not a design certification';
     var E_STEEL = 30e6, NU = 0.30, PATM = 14.696, RANK = 459.67, BBL_PER_IN2_FT = 1 / 1029.4;   // (in² · ft) → bbl: 1/1029.4 (WTS_tubulars K)
-    var RANGE = Object.freeze({ T_F: 260, p_psia: 5000 });        // B_w correlation range used for the warning (owner to confirm, O52-6)
+    var RANGE = Object.freeze({ T_F: 600, p_psia: 14500 });       // liquid water, IAPWS-IF97 region 1 (it goes to 100 MPa and 623.15 K)
+    // IAPWS-IF97 region 1, γ(π, τ) = Σ n·(7.1 − π)^I·(τ − 1.222)^J, π = p / 16.53 MPa, τ = 1386 K / T: [I, J, n]. The volume comes from ∂γ/∂π, so the
+    // eight terms with I = 0 of the 34 drop out and are not listed. v = R·T/p·π·γ_π, R = 0.461526 kJ/(kg·K).
+    var IF97 = [[1, -9, 0.28319080123804e-3], [1, -7, -0.60706301565874e-3], [1, -1, -0.18990068218419e-1], [1, 0, -0.32529748770505e-1], [1, 1, -0.21841717175414e-1], [1, 3, -0.52838357969930e-4],
+        [2, -3, -0.47184321073267e-3], [2, 0, -0.30001780793026e-3], [2, 1, 0.47661393906987e-4], [2, 3, -0.44141845330846e-5], [2, 17, -0.72694996297594e-15],
+        [3, -4, -0.31679644845054e-4], [3, 0, -0.28270797985312e-5], [3, 6, -0.85205128120103e-9], [4, -5, -0.22425281908000e-5], [4, -2, -0.65171222895601e-6], [4, 10, -0.14341729937924e-12],
+        [5, -8, -0.40516996860117e-6], [8, -11, -0.12734301741641e-8], [8, -6, -0.17424871230634e-9], [21, -29, -0.68762131295531e-18], [23, -31, 0.14478307828521e-19],
+        [29, -38, 0.26335781662795e-22], [30, -39, -0.11947622640071e-22], [31, -40, 0.18228094581404e-23], [32, -41, -0.93537087292458e-25]];
+    var IF_P = 16.53, IF_T = 1386, IF_R = 0.461526e-3, MPA = 0.006894757293168361;      // MPa, K, m³·MPa/(kg·K), MPa per psi
     var LIMITS = Object.freeze({ annuli: 3, chain: 20, dTsub: 2, dpSub: 100, nearFrac: 0.9 });
     var NAMES = ['A', 'B', 'C'];
 
@@ -241443,19 +241582,28 @@ Array.prototype.forEach.call(waiting, register);
     function _per(v, name) { if (_isObj(v)) return _num(v[name]); return _num(v); }   // a number or {A:…, B:…}
     function _r(x, d) { var k = Math.pow(10, d); return Math.round(x * k) / k; }
 
-    // ── water / brine properties from the shipped B_w correlation (WTS_wellbore.rhoAt) ──────────────────────────────────────────────
+    // ── water properties: specific volume of IAPWS-IF97 region 1 and its derivatives ──────────────────────────────────────────────
+    // p MPa, T K → {v m³/kg, beta 1/K (thermal expansion), kappa 1/MPa (compressibility)}
+    function water97(p, T) {
+        var a = 7.1 - p / IF_P, t = IF_T / T, b = t - 1.222, g = 0, gp = 0, gt = 0, ap = [1], bp = [1], bn = [1], i;
+        for (i = 1; i <= 32; i++) ap[i] = ap[i - 1] * a;
+        for (i = 1; i <= 17; i++) bp[i] = bp[i - 1] * b;
+        for (i = 1; i <= 42; i++) bn[i] = bn[i - 1] / b;
+        for (i = 0; i < IF97.length; i++) {
+            var q = IF97[i], I = q[0], J = q[1], x = q[2] * I * (J < 0 ? bn[-J] : bp[J]);
+            g -= x * ap[I - 1];                                                                    // γ_π
+            if (I > 1) gp += x * (I - 1) * ap[I - 2];                                              // γ_ππ
+            if (J) gt -= q[2] * I * J * (J - 1 < 0 ? bn[1 - J] : bp[J - 1]) * ap[I - 1];           // γ_πτ
+        }
+        return { v: IF_R * T * g / IF_P, beta: (1 - t * gt / g) / T, kappa: -gp / g / IF_P };
+    }
     function props(p_psia, T_F, fluid) {
-        var WB = G.WTS_wellbore, rho = WB && typeof WB.rhoAt === 'function' ? WB.rhoAt : null;
         var p = _num(p_psia), T = _num(T_F);
-        if (!rho) return { ok: false, code: 'MISSING_ENGINE', errors: ['WTS_wellbore.rhoAt is not loaded'], warnings: [] };
         if (!(_fin(p) && p > 0 && _fin(T))) return { ok: false, code: 'BAD_INPUT', errors: ['props need p > 0 psia and T °F'], warnings: [] };
-        var fl = { kind: 'water', rhoPpg: (fluid && _num(fluid.rhoPpg)) || 8.33 };
-        var r0 = rho(p, T, fl), rTp = rho(p, T + 1, fl), rTm = rho(p, T - 1, fl), rPp = rho(p + 1, T, fl), rPm = rho(Math.max(1e-6, p - 1), T, fl);
-        if (![r0, rTp, rTm, rPp, rPm].every(function (x) { return _fin(x) && x > 0; })) return { ok: false, code: 'PROPS_FAILED', errors: ['the water density could not be evaluated'], warnings: [] };
-        // B_w ∝ 1/ρ: α = (B(T+1) − B(T−1)) / 2 / B = (r0/rTp − r0/rTm)/2 ; c = −(B(p+1) − B(p−1)) / 2 / B = −(r0/rPp − r0/rPm)/2
-        var alpha = (r0 / rTp - r0 / rTm) / 2, c = -(r0 / rPp - r0 / rPm) / 2;
+        var w = water97(Math.min(p, RANGE.p_psia) * MPA, (Math.max(32, Math.min(T, RANGE.T_F)) + RANK) / 1.8), alpha = w.beta / 1.8, c = w.kappa * MPA;
+        if (!(_fin(alpha) && _fin(c) && c > 0)) return { ok: false, code: 'PROPS_FAILED', errors: ['the water properties could not be evaluated'], warnings: [] };
         var ext = T > RANGE.T_F || p > RANGE.p_psia;
-        var warnings = ext ? [_w('PROPS_EXTRAPOLATED', 'Water properties at ' + _r(p, 1) + ' psia / ' + _r(T, 1) + ' °F are outside the correlation range used here (T ≤ ' + RANGE.T_F + ' °F, p ≤ ' + RANGE.p_psia + ' psia; owner to confirm) — extrapolated.')] : [];
+        var warnings = ext ? [_w('PROPS_EXTRAPOLATED', 'Water properties at ' + _r(p, 1) + ' psia / ' + _r(T, 1) + ' °F are outside the water data (T ≤ ' + RANGE.T_F + ' °F, p ≤ ' + RANGE.p_psia + ' psia): the values of the edge are used.')] : [];
         return { ok: true, alpha: alpha, c: c, source: 'correlation', extrapolated: ext, warnings: warnings, verified: false };
     }
 
@@ -241541,10 +241689,11 @@ Array.prototype.forEach.call(waiting, register);
         var od = _num(s.od), id = _num(s.id), wall = _num(s.wall) || (od - id) / 2;
         var grade = typeof row.grade === 'string' ? row.grade.toUpperCase() : null, GR = NS.GRADES || {};
         var Yp = _num(row.Yp_psi) || (grade && GR[grade]) || null;
-        var Lr = _fn(NS, 'ratings');
+        var Lr = _fn(NS, 'ratings'), Pf = _fn(NS, 'pipeFor');
         if (Lr) {
             try {
-                var r = Lr({ od_in: od, id_in: id, wall_in: wall, Yp_psi: Yp, burst_psi: _num(row.burst_psi), collapse_psi: _num(row.collapse_psi), tension_lbf: _num(row.tension_lbf) }, {});
+                var Pp = Pf ? Pf(M, strIdx) : null, no = function (w) { return !!(Pp && (Pp.odd || []).some(function (q) { return q.what === w && q.refused; })); };       // a rating above what the pipe can hold is not used (6.6)
+                var r = Lr({ od_in: od, id_in: id, wall_in: wall, Yp_psi: Yp, burst_psi: no('burst') ? null : _num(row.burst_psi), collapse_psi: no('collapse') ? null : _num(row.collapse_psi), tension_lbf: _num(row.tension_lbf) }, {});
                 if (r && r.ok !== false && (_fin(r.burst_psi) || r.collapse_psi === null || _fin(r.collapse_psi))) return { burst_psi: _fin(r.burst_psi) ? r.burst_psi : null, collapse_psi: _fin(r.collapse_psi) ? r.collapse_psi : null, from: 'ratings' };
             } catch (e) { /* fall back to the 5.0 rating */ }
         }
@@ -241622,7 +241771,7 @@ Array.prototype.forEach.call(waiting, register);
         var fluid = ['water', 'brine', 'oil', 'custom'].indexOf(spec.fluid) !== -1 ? spec.fluid : 'water';
         var aU = _num(spec.alpha), cU = _num(spec.c), constant = aU > 0 && cU != null && cU >= 0;
         if (!constant && (aU != null || cU != null) && (fluid === 'water' || fluid === 'brine'))
-            warnings.push(_w('PROPS_PARTIAL', 'Annulus ' + name + ': enter both α and c to use your own values — the B_w correlation is used.'));
+            warnings.push(_w('PROPS_PARTIAL', 'Annulus ' + name + ': enter both α and c to use your own values — the water properties are used.'));
         if (!constant && (fluid === 'oil' || fluid === 'custom')) { errors.push('annulus ' + name + ': a ' + (fluid === 'oil' ? 'base oil' : 'custom fluid') + ' needs the thermal expansion α (1/°F) and the compressibility c (1/psi) — NEEDS_PROPS'); out.code = 'NEEDS_PROPS'; return out; }
         // initial state
         var p0 = _per(ctx.opts.p0_psig, name); if (!_fin(p0)) p0 = 0;
@@ -241646,7 +241795,7 @@ Array.prototype.forEach.call(waiting, register);
             return q;
         };
         var first = pr(Math.max(p0, 0), T0);
-        if (!first) { errors.push('annulus ' + name + ': the water properties could not be evaluated (WTS_wellbore not loaded) — enter α and c'); out.code = 'MISSING_ENGINE'; return out; }
+        if (!first) { errors.push('annulus ' + name + ': the water properties could not be evaluated — enter α and c'); out.code = 'PROPS_FAILED'; return out; }
         out.props = { alpha: first.alpha, c: first.c, source: constant ? 'user' : 'correlation', fluid: fluid, extrapolated: false, at: { p_psia: _r(pMean(Math.max(p0, 0)), 2), T_F: _r(T0, 2) } };
         out.T0_F = T0; out.T0source = T0src; out.p0_psig = p0;
         // gas cap state
@@ -241692,15 +241841,16 @@ Array.prototype.forEach.call(waiting, register);
         });
         if (!steps.length) warnings.push(_w('NO_CHAIN', 'Annulus ' + name + ': no chain step — add a heating step.'));
         if (st.idealSeen && gasV > 0 && !gopt.ideal) warnings.push(_w('Z_IDEAL', 'Annulus ' + name + ': the gas z-factor could not be evaluated — ideal gas (z = 1) is used.'));
-        if (extr) { out.props.extrapolated = true; warnings.push(_w('PROPS_EXTRAPOLATED', 'Annulus ' + name + ': the water properties were extrapolated outside T ≤ ' + RANGE.T_F + ' °F / p ≤ ' + RANGE.p_psia + ' psia (correlation range, owner to confirm).', { T: RANGE.T_F, p: RANGE.p_psia })); }
+        if (extr) { out.props.extrapolated = true; warnings.push(_w('PROPS_EXTRAPOLATED', 'Annulus ' + name + ': beyond the water data (T ≤ ' + RANGE.T_F + ' °F, p ≤ ' + RANGE.p_psia + ' psia). The real pressure can be higher.', { T: RANGE.T_F, p: RANGE.p_psia })); }
         var pmax = p0; out.steps.forEach(function (s) { if (_fin(s.p_psig) && s.p_psig > pmax) pmax = s.p_psig; });
         out.pMax_psig = pmax;
         // limits and verdict
         out.limit = _limits(M, name, geo, ctx);
-        var L = out.limit;
+        var L = out.limit, judged = steps.length > 0 || p0 > 0;
+        out.unsure = !out.open && (extr || (steps.length > 0 && warnings.some(function (w) { return ['NO_DT', 'NO_STEP', 'NO_ANNULUS_TEMPS', 'MISSING_ENGINE', 'BAD_STEP', 'NO_CONVERGE'].indexOf(w.code) !== -1; })) || (T0src === 'default' && (!constant || gasV > 0)));       // the pressure itself is not certain (6.6: no pass then)
         if (out.open) out.verdict = 'ok';
         else if (L.allowable == null) out.verdict = 'needsRating';
-        else if (pmax > L.allowable + 1e-9) out.verdict = 'fail';
+        else if (pmax > L.allowable + 1e-9) out.verdict = judged ? 'fail' : 'warn';      // nothing entered yet: said, not failed
         else if (L.collapseInner == null) out.verdict = 'needsRating';
         else if (L.maasp == null || extr || (T0src === 'default' && (!constant || gasV > 0))) out.verdict = 'warn';
         else out.verdict = 'ok';
@@ -241717,25 +241867,36 @@ Array.prototype.forEach.call(waiting, register);
         if (a && _num(a.ann_ppg) > 0) return _num(a.ann_ppg) * 0.052;
         var f = _isObj(I.fluids) ? I.fluids : {};
         var ppg = name === 'A' ? _num(f.packer_ppg) : _num(f.mudBehind_ppg);
-        return ppg > 0 ? ppg * 0.052 : 0.465;
+        return ppg > 0 && ppg < 30 ? ppg * 0.052 : 0.465;
+    }
+    // what stands outside the outer string against burst: the gradient of the annulus row, else the back-up of the load cases (6.6)
+    function _backGrad(M, I, row) {
+        if (row && _num(row.G_back_psi_ft) != null) return _num(row.G_back_psi_ft);
+        var f = _isObj(I.fluids) ? I.fluids : {}, g = _num(f.backup_psift);
+        return g != null && g >= 0 && g < 1.56 ? g : 0.465;
     }
     function _limits(M, name, geo, ctx) {
         var NS = G.WTS_wp_integrity || {}, I = M && _isObj(M.integrity) ? M.integrity : {};
         var L = { maasp: null, governing: null, burstOuter: null, collapseInner: null, allowable: null, margin_psi: null, df: null, basis: [] };
         var C = ctx.compute;
         if (C && Array.isArray(C.annuli)) { var a = C.annuli.filter(function (x) { return x.name === name; })[0]; if (a && _fin(a.maasp_psi)) { L.maasp = a.maasp_psi; L.governing = a.governing; } }
-        var df = _isObj(I.df) ? I.df : {}, DFD = NS.DF_DEFAULT || { burst: 1.1, collapse: 1.0 };
+        var df = _fn(NS, 'dfOf') ? NS.dfOf(M) : _isObj(I.df) ? I.df : {}, DFD = NS.DF_DEFAULT || { burst: 1.1, collapse: 1.0 };
         var dfb = _num(df.burst) > 0 ? _num(df.burst) : DFD.burst, dfc = _num(df.collapse) > 0 ? _num(df.collapse) : DFD.collapse;
         L.df = { burst: dfb, collapse: dfc };
         if (geo && geo.ok) {
             var ro = _ratingOf(M, geo.outerStr), ri = _ratingOf(M, geo.innerStr);
             if (ro && ro.burst_psi > 0) L.burstOuter = ro.burst_psi;
             if (ri && ri.collapse_psi > 0) L.collapseInner = ri.collapse_psi;
+            // the weight of the annulus fluid already loads the inner string at the bottom; inside: the gradient of the annulus row, else empty (6.6)
+            var row = (Array.isArray(I.annuli) ? I.annuli : []).filter(function (x) { return _isObj(x) && x.name === name; })[0], gIn = row ? _num(row.G_in_psi_ft) : null;
+            L.collapseHead = Math.max(0, (_annGrad(I, name) - (gIn != null ? gIn : 0)) * ctx.tvdAt(geo.botMd)); L.innerEmpty = !(gIn > 0);
+            // and loads the outer string at the bottom where it is heavier than what stands outside, as in the 5.0 compute() (6.6)
+            L.burstHead = Math.max(0, (_annGrad(I, name) - _backGrad(M, I, row)) * ctx.tvdAt(geo.botMd));
         }
         var cands = [];
         if (L.maasp != null) cands.push({ v: L.maasp, b: 'MAASP (' + (L.governing || '') + ')' });
-        if (L.burstOuter != null) cands.push({ v: L.burstOuter / dfb, b: 'outer burst / DF' });
-        if (L.collapseInner != null) cands.push({ v: L.collapseInner / dfc, b: 'inner collapse / DF' });
+        if (L.burstOuter != null) cands.push({ v: L.burstOuter / dfb - L.burstHead, b: 'outer burst / DF' + (L.burstHead > 0 ? ' − weight of the annulus fluid over the back-up' : '') });
+        if (L.collapseInner != null) cands.push({ v: L.collapseInner / dfc - L.collapseHead, b: 'inner collapse / DF' + (L.collapseHead > 0 ? ' − weight of the annulus fluid' + (L.innerEmpty ? ', inner string empty' : '') : '') });
         cands.forEach(function (c) { if (L.allowable == null || c.v < L.allowable) { L.allowable = c.v; L.allowableBasis = c.b; } });
         return L;
     }
@@ -241850,8 +242011,8 @@ Array.prototype.forEach.call(waiting, register);
         }
         var ctx = { opts: opts, tvdAt: tvdAt, compute: C };
         var annuli = specs.map(function (s) { var r = _runAnnulus(M, s, chain, ctx); errors = errors.concat(r.errors); delete r.errors; return r; });
-        var order = { fail: 4, needsRating: 3, warn: 2, ok: 1 }, worst = null;
-        annuli.forEach(function (a) { if (a.verdict && (!worst || order[a.verdict] > order[worst.verdict] || (order[a.verdict] === order[worst.verdict] && a.pMax_psig > worst.pMax_psig))) worst = { name: a.name, verdict: a.verdict, pMax_psig: a.pMax_psig, allowable: a.limit ? a.limit.allowable : null }; });
+        var order = { fail: 4, needsRating: 3, warn: 2, ok: 1 }, worst = null, rk = function (a) { return a.unsure ? Math.max(2.5, order[a.verdict]) : order[a.verdict]; };      // an annulus whose pressure is not certain goes before one that passes (6.6)
+        annuli.forEach(function (a) { if (a.verdict && (!worst || rk(a) > rk(worst) || (rk(a) === rk(worst) && a.pMax_psig > worst.pMax_psig))) worst = { name: a.name, verdict: a.verdict, pMax_psig: a.pMax_psig, allowable: a.limit ? a.limit.allowable : null, unsure: !!a.unsure, open: !!a.open }; });
         return { ok: annuli.some(function (a) { return !!a.verdict; }), errors: errors, warnings: warnings, annuli: annuli, worst: worst,
                  verified: false, label: PROVISIONAL, screening: LABEL };
     }
@@ -241870,9 +242031,9 @@ Array.prototype.forEach.call(waiting, register);
         test: null, usedBy: ['integrity'], isDefault: false, note: 'integ-apb.test.js P52-RIGID / P52-BALLOON / P52-CHAIN reproduce our own arithmetic only; annuli uncoupled; screening — not a design certification' });
     reg({ key: 'integrity.apb.vacuum', module: 'integrity', title: 'Cool-down of a liquid-full annulus floored at 0 psig; void volume = top-up', status: 'assumption', kind: 'assumption',
         source: 'engineering choice', test: null, usedBy: ['integrity'], isDefault: true, note: 'integ-apb.test.js P52-CHAIN' });
-    reg({ key: 'integrity.apb.water', module: 'integrity', title: 'Water / brine α and c from the B_w correlation (T ≤ 260 °F, p ≤ 5,000 psia)', status: 'provisional', kind: 'method',
-        source: 'the B_w correlation already in 16-pvt / 48-calc-wellbore, by central differences; validity range owner to confirm (O52-6); salinity does not change α / c here',
-        test: null, usedBy: ['integrity'], isDefault: false, note: 'integ-apb.test.js P52-WPROPS / P52-EXTRAP' });
+    reg({ key: 'integrity.apb.water', module: 'integrity', title: 'Thermal expansion and compressibility of the annulus water (T ≤ 600 °F, p ≤ 14,500 psia)', status: 'verified', kind: 'method',
+        source: 'IAPWS Industrial Formulation 1997 for the thermodynamic properties of water and steam, region 1; the three specific volumes of its verification table',
+        test: 'calc-eng66-e1.test.js E1-B2 water', usedBy: ['integrity'], isDefault: true, note: 'brine is taken as water: a heavy brine is stiffer, enter its α and c; the build-up method itself (integrity.apb) stays provisional' });
     reg({ key: 'integrity.apb.gascap', module: 'integrity', title: 'Annulus gas cap: real-gas volume balance (z from the gas PVT engine)', status: 'provisional', kind: 'method',
         source: 'arithmetic on the shipped z-factor (WTS_gaspvt_z; z = 1 when it is not available)', test: null, usedBy: ['integrity'], isDefault: false, note: 'integ-apb.test.js P52-GASCAP' });
 })();
@@ -241963,6 +242124,11 @@ Array.prototype.forEach.call(waiting, register);
         // a slip of the unit is refused, not worked out
         ['inPpg', 'outPpg'].forEach(function (k) { if (rec[k] > 25) bad.push('The ' + NAMES[k] + ' is out of range: at most 25 ppg (3.0 kg/L). Check its unit.'); });
         ['pIn_psig', 'whp_psig'].forEach(function (k) { if (rec[k] > 30000) bad.push('The ' + NAMES[k] + ' is out of range: at most 30,000 psig (206,843 kPa). Check its unit.'); });
+        // a collapse rating above what the strongest section can hold (1.2 × the yield of its inner wall) is a slip (6.6)
+        if (rec.collapse_psi > 0 && rec.Yp_psi > 0 && typeof NS.ratingBounds === 'function') {
+            var most = sec.reduce(function (m, s) { var B = s.od_in > 0 && s.wall_in > 0 && s.wall_in < s.od_in / 2 ? NS.ratingBounds({ od_in: s.od_in, id_in: s.od_in - 2 * s.wall_in, Yp_psi: rec.Yp_psi }) : null; return B ? Math.max(m, B.collapse.max) : m; }, 0);
+            if (most > 0 && rec.collapse_psi > most) bad.push('The collapse rating is more than this pipe can hold: check the entry.');
+        }
         if (rec.Yp_psi > 200000) bad.push('The yield strength is out of range: at most 200,000 psi (1,378,951 kPa). Check its unit.');
         if (top < 0 || !(bot > top)) bad.push('The end depth must be below the top.');
         if (rec.use === 'job' && top > 100) bad.push('A job string starts at the wellhead: its top is not deeper than 100 ft.');
@@ -242102,9 +242268,11 @@ Array.prototype.forEach.call(waiting, register);
 // LOAD CASES (pressures psig, gradients psi/ft on TVD; S = the SITHP of sithp(); g_pk packer fluid, g_bk back-up, g_m mud at landing):
 //   tleak   tubing leak, production casing above the packer     p_i = S + g_pk·z            p_o = back-up      (burst)
 //   test    annulus pressure test                              p_i = p_test + g_pk·z       p_o = back-up      (burst)
+//           and the tubing, full and open at surface           p_i = g_pk·z                p_o = p_test + g_pk·z  (collapse; 6.6)
 //   gts     gas to surface, tubing                             p_i = S + g_gas·z           p_o = g_pk·z       (burst)
-//   inj     injection: tubing                                  p_i = p_inj + g_pk·z        p_o = g_pk·z       (burst)
-//           and the casing below the packer (packer → shoe)    p_i = p_inj + g_pk·z        p_o = back-up      (burst)
+//   inj     injection: tubing                                  p_i = p_inj + g_inj·z       p_o = g_pk·z       (burst)
+//           and the casing below the packer (packer → shoe)    p_i = p_inj + g_inj·z       p_o = back-up      (burst)
+//           g_inj = loads.injFluid_ppg (6.6), blank = the packer fluid
 //   shut    tubing shut in on oil                              p_i = S_oil + g_oil·z       p_o = g_pk·z       (burst)
 //   evac    full (or partial, evacTo_ft) evacuation, casing    p_i = 0 (g_pk below the level)  p_o = g_m·z   (collapse)
 //   tubEvac tubing evacuated                                   p_i = 0                     p_o = g_pk·z       (collapse)
@@ -242120,6 +242288,10 @@ Array.prototype.forEach.call(waiting, register);
 //   (points per case: the surface / string ends, every survey station, the packer, the TOC and every 500 ft TVD, ≤ 200)
 //   (needs:[{what:'grade'|'burst rating'|'collapse rating', str, text}] lists what an open (needsRating) check is missing)
 //   loads(M, opts)             → {ok, cases:[{id, string, pts, governing (smallest SF / DF of every check), byKind {burst, collapse, axial, tri}}], strings:[…], df, sithp, sithpSource, packer, axial:[…], warnings, verified:false, label}
+//   loads().flags (6.6)        → [{code, ok:false when no pass can be given, …numbers in field units}]: entries that cannot be or need a word;
+//                                the page writes their text in the units of the header
+//   ratingBounds(pipe)         → {collapse, burst, tension: {api, max}}: what this pipe can hold at most (an entry above max is not used)
+//   dfOf(M)                    → the design factors in use: a stored one below its least value (1; collapse 0.8) is not used, the default is
 //   triaxial(pipe, pts, df)    → {ok, envelope:{x, yBurst, yColl}, points, box, ellipse:{info:true, x, ypa}, verified:false}
 //   pipeFor(M, i)              → the pipe spec of string i (geometry + rating row + nominal weight)
 // Pure: no DOM, storage, timers or events; nothing throws on user data. Field units.
@@ -242140,6 +242312,10 @@ Array.prototype.forEach.call(waiting, register);
                        shut: 'Shut-in on oil (burst)', evac: 'Full evacuation (collapse)', tubEvac: 'Tubing evacuated (collapse)' };
     var GRADES_FALLBACK = { H40: 40000, J55: 55000, K55: 55000, N80: 80000, L80: 80000, C90: 90000, T95: 95000, C110: 110000, P110: 110000, Q125: 125000 };
     var MAX_PTS = 200, STEP_TVD = 500;
+    var DF_MIN = { burst: 1, collapse: 0.8, tension: 1, triaxial: 1 };     // below: the pipe would be loaded above its rating (collapse: held by cement)
+    var OVER = 1.2, ROUND = 1.01;            // a rating entered above OVER × the pipe body cannot be; ROUND = the rounding of a rating table
+    var HEAVY_PPG = 30, HEAVY_PSIFT = 1.56;       // no well fluid is as heavy (30 ppg): the default is used, no pass is given (a slip of the decimal point)
+    var LIGHT_PPG = 6, HOT_F = 250, DERATE_PER_F = 3e-4, COLD_F = 70;      // a well fluid below 6 ppg is asked about; about 3 % of the yield per 100 °F (rule of thumb)
 
     function _fin(x) { return typeof x === 'number' && isFinite(x); }
     function _num(v) { if (v === null || v === undefined || v === '') return null; var x = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.')); return _fin(x) ? x : null; }
@@ -242180,6 +242356,14 @@ Array.prototype.forEach.call(waiting, register);
         return _res(out);
     }
 
+    // what this pipe can hold at most: collapse at the yield of the inner wall, burst with the full wall, tension of the pipe body (6.6)
+    function ratingBounds(pipe) {
+        var R = ratings({ od_in: pipe && pipe.od_in, id_in: pipe && pipe.id_in, wall_in: pipe && pipe.wall_in, grade: pipe && pipe.grade, Yp_psi: pipe && pipe.Yp_psi });
+        if (!R.ok || !(R.Yp_psi > 0)) return null;
+        var full = 2 * R.Yp_psi * R.wall_in / R.od_in, body = R.Yp_psi * R.As_in2;
+        return { collapse: { api: R.lameYield_psi, max: OVER * R.lameYield_psi, body: R.lameYield_psi }, burst: { api: R.burst_psi, max: OVER * full, body: full }, tension: { api: body, max: OVER * body, body: body } };
+    }
+
     // ── single-point mechanics ──────────────────────────────────────────────────────────────────────────────────────────────────
     // σ_b = E·(OD/2)·κ with κ = DLS·π/180 per 100 ft = DLS·π/(180·1200) per in → 218.166·OD·DLS (T52-BEND)
     var K_BEND = E_STEEL / 2 * Math.PI / 180 / 1200;
@@ -242201,12 +242385,12 @@ Array.prototype.forEach.call(waiting, register);
     function _I(M) { return M && _isObj(M.integrity) ? M.integrity : {}; }
     function _df(M, opts) {
         var src = Object.assign({}, _isObj(_I(M).df) ? _I(M).df : {}, opts && _isObj(opts.df) ? opts.df : {}), out = {};
-        Object.keys(DF_DEF).forEach(function (k) { var v = _num(src[k]); out[k] = v > 0 ? v : DF_DEF[k]; });
+        Object.keys(DF_DEF).forEach(function (k) { var v = _num(src[k]); out[k] = v >= DF_MIN[k] ? v : DF_DEF[k]; });
         return out;
     }
     function _fluids(M) {
         var f = _isObj(_I(M).fluids) ? _I(M).fluids : {}, out = {};
-        Object.keys(FLUIDS_DEF).forEach(function (k) { if (k === 'backup') { out.backup = f.backup === 'pore' ? 'pore' : 'fluid'; return; } var v = _num(f[k]); out[k] = v != null && v >= 0 && v < 30 ? v : FLUIDS_DEF[k]; });
+        Object.keys(FLUIDS_DEF).forEach(function (k) { if (k === 'backup') { out.backup = f.backup === 'pore' ? 'pore' : 'fluid'; return; } var v = _num(f[k]); out[k] = v != null && v >= 0 && v < (/_ppg$/.test(k) ? HEAVY_PPG : HEAVY_PSIFT) ? v : FLUIDS_DEF[k]; });
         return out;
     }
     function _strings(M) { return (M && M.well && Array.isArray(M.well.strings) ? M.well.strings : []).filter(_isObj); }
@@ -242234,10 +242418,16 @@ Array.prototype.forEach.call(waiting, register);
         var pipe = { od_in: od, id_in: id, wall_in: wall, grade: row.grade || null, Yp_psi: _num(row.Yp_psi),
                      burst_psi: row.source && row.source !== 'barlow' ? _num(row.burst_psi) : null, burstSource: row.source === 'table' ? 'table' : 'user',
                      collapse_psi: _num(row.collapse_psi), collapseSource: row.source === 'table' ? 'table' : 'user', tension_lbf: _num(row.tension_lbf) };
+        // a rating above what the pipe body can hold is not used: Barlow, the pipe body, or an open collapse check take its place (6.6)
+        var B = ratingBounds(pipe), odd = [];
+        if (B) [['collapse', 'collapse_psi'], ['burst', 'burst_psi'], ['tension', 'tension_lbf']].forEach(function (q) {
+            var v = pipe[q[1]], b = B[q[0]]; if (!(v > ROUND * b.api)) return;
+            var no = v > b.max; odd.push({ what: q[0], v: v, api: b.api, body: b.body, refused: no }); if (no) pipe[q[1]] = null;
+        });
         var R = ratings(pipe);
         var wt = R.ok ? _weight(s, row, R.As_in2) : null;
         return { idx: i, kind: s.kind || 'tubing', topMd: _num(s.topMd) || 0, botMd: _num(s.botMd), od_in: od, id_in: id, wall_in: wall, pipe: pipe, rating: R,
-                 lbft: wt ? wt.lbft : null, weightSource: wt ? wt.source : null, weightKey: wt ? wt.key || null : null, ratingRow: _ratingRow(M, i) };
+                 lbft: wt ? wt.lbft : null, weightSource: wt ? wt.source : null, weightKey: wt ? wt.key || null : null, ratingRow: _ratingRow(M, i), odd: odd };
     }
     function _build(M) {
         var WB = G.WTS_wp_well;
@@ -242323,14 +242513,14 @@ Array.prototype.forEach.call(waiting, register);
         return { md: md, tvd: tvd, pi: pi, po: po, dp: dp, Fa: Fa, sa: sa, sb: sb, dls: dls, sr: V.sr, st: V.st, vme: V.vme, sf: sf, ok: verdict === 'ok', verdict: verdict };
     }
     var DF_OF = { burst: 'burst', collapse: 'collapse', axial: 'tension', tri: 'triaxial' };
-    function _governing(pts, df) {
+    function _governing(pts, df, tie) {
         var gov = null, needPt = null;
         pts.forEach(function (p) {
             Object.keys(p.sf).forEach(function (k) {
                 var s = p.sf[k];
-                if (s == null) { if ((k === 'collapse' || k === 'burst') && (!needPt || Math.abs(p.dp) > Math.abs(needPt.dp))) needPt = { md: p.md, tvd: p.tvd, kind: k, sf: null, df: df[DF_OF[k]], ratio: null, dp: p.dp }; return; }
+                if (s == null) { if ((k === 'collapse' || k === 'burst') && (!needPt || Math.abs(p.dp) > Math.abs(needPt.dp) + (tie ? 1e-6 : 0))) needPt = { md: p.md, tvd: p.tvd, kind: k, sf: null, df: df[DF_OF[k]], ratio: null, dp: p.dp }; return; }
                 var ratio = s / df[DF_OF[k]];
-                if (!gov || ratio < gov.ratio) gov = { md: p.md, tvd: p.tvd, kind: k, sf: s, df: df[DF_OF[k]], ratio: ratio };
+                if (!gov || ratio < gov.ratio - (tie || 0)) gov = { md: p.md, tvd: p.tvd, kind: k, sf: s, df: df[DF_OF[k]], ratio: ratio };
             });
         });
         if (needPt && !(gov && gov.ratio < 1)) { delete needPt.dp; return needPt; }
@@ -242339,12 +242529,12 @@ Array.prototype.forEach.call(waiting, register);
     function _case(id, stringTag, P, W, df, a, b, extra, piFn, poFn, gLand, opts) {
         var pts = _points(W, a, b, extra).map(function (md) { var t = W.tvdAt(md); return _evalPoint(P, W, df, md, piFn(t, md), poFn(t, md), gLand, opts); });
         var verdict = pts.some(function (p) { return p.verdict === 'fail'; }) ? 'fail' : (pts.some(function (p) { return p.verdict === 'needsRating'; }) ? 'needsRating' : 'ok');
-        var byKind = {};
+        var byKind = {}, tie = id === 'test' && /^tubing/.test(stringTag) ? 1e-9 : 0;      // the same difference at every depth: name the top, not where the rounding falls
         ['burst', 'collapse', 'axial', 'tri'].forEach(function (k) {
-            var g = _governing(pts.map(function (p) { var o = {}; if (k in p.sf) o[k] = p.sf[k]; return { md: p.md, tvd: p.tvd, dp: p.dp, sf: o }; }), df);
+            var g = _governing(pts.map(function (p) { var o = {}; if (k in p.sf) o[k] = p.sf[k]; return { md: p.md, tvd: p.tvd, dp: p.dp, sf: o }; }), df, tie);
             if (g) byKind[k] = g;
         });
-        return { id: id, name: CASE_NAMES[id], string: stringTag, strIdx: P.idx, pts: pts, governing: _governing(pts, df), byKind: byKind, ok: verdict === 'ok', verdict: verdict };
+        return { id: id, name: CASE_NAMES[id], string: stringTag, strIdx: P.idx, pts: pts, governing: _governing(pts, df, tie), byKind: byKind, ok: verdict === 'ok', verdict: verdict };
     }
     function _covering(pipes, md, kinds) {
         var c = pipes.filter(function (P) { return kinds.indexOf(P.kind) !== -1 && P.topMd <= md + 1e-6 && P.botMd >= md - 1e-6 && P.rating && P.rating.ok; });
@@ -242373,7 +242563,7 @@ Array.prototype.forEach.call(waiting, register);
         if (!(pk > 0)) { var gl = M.lift && M.lift.gl; pk = gl ? _num(gl.packerMd) : null; pkSrc = 'lift.gl.packerMd'; }
         if (!(pk > 0)) { pk = inn.length ? tubs.reduce(function (m, P) { return Math.max(m, P.botMd); }, 0) : W.nodes && W.nodes.tubingShoeMd; pkSrc = 'tubingShoe'; if (pk > 0) warnings.push(_w('PACKER_AT_SHOE', 'No packer depth: the tubing shoe (' + Math.round(pk) + ' ft MD) is taken as the packer.')); }
         var toc = _num(L.tocMd), evacTo = _num(L.evacTo_ft);
-        var gpk = 0.052 * fl.packer_ppg, gm = 0.052 * fl.mudBehind_ppg, gGas = fl.gas_psift, gOil = fl.oil_psift;
+        var inPpg = _num(L.injFluid_ppg), own = inPpg > 0 && inPpg < HEAVY_PPG, gpk = 0.052 * fl.packer_ppg, gInj = own ? 0.052 * inPpg : gpk, gm = 0.052 * fl.mudBehind_ppg, gGas = fl.gas_psift, gOil = fl.oil_psift;
         var prPsig = M.res && _fin(_num(M.res.pr)) ? _num(M.res.pr) - PATM : null, midTvd = W.nodes ? W.nodes.midPerfTvd : null;
         var gBack = fl.backup === 'pore' && _fin(prPsig) && midTvd > 0 ? prPsig / midTvd : fl.backup_psift;
         if (fl.backup === 'pore' && !(_fin(prPsig) && midTvd > 0)) warnings.push(_w('BACKUP_PORE_NA', 'Pore-pressure back-up needs p̄r and the perforation depth: the back-up gradient is used.'));
@@ -242408,12 +242598,12 @@ Array.prototype.forEach.call(waiting, register);
         if (prod && prod.topMd > 0) warnings.push(_w('LINER_TOP', 'The production string starts at ' + Math.round(prod.topMd) + ' ft MD (a liner): the cases above its top are not checked on it.'));
         use.forEach(function (id) {
             if (id === 'tleak') { if (SI.ok && prod) cases.push(_case(id, 'casing:' + prod.idx, prod, W, df, prod.topMd, aboveEnd, extraFor(prod), function (t) { return SI.psig + gpk * t; }, back, gm, opts)); }
-            else if (id === 'test') { if (pTest != null && prod) cases.push(_case(id, 'casing:' + prod.idx, prod, W, df, prod.topMd, aboveEnd, extraFor(prod), function (t) { return pTest + gpk * t; }, back, gm, opts)); else if (pTest == null) warnings.push(_w('NO_TEST_PRESSURE', 'No annulus test pressure: the annulus test case is skipped.')); }
+            else if (id === 'test') { if (pTest != null && prod) cases.push(_case(id, 'casing:' + prod.idx, prod, W, df, prod.topMd, aboveEnd, extraFor(prod), function (t) { return pTest + gpk * t; }, back, gm, opts)); if (pTest != null) tubCase(id, function (t) { return gpk * t; }, function (t) { return pTest + gpk * t; }); else warnings.push(_w('NO_TEST_PRESSURE', 'No annulus test pressure: the annulus test case is skipped.')); }
             else if (id === 'gts') { if (SI.ok) tubCase(id, function (t) { return SI.psig + gGas * t; }, function (t) { return gpk * t; }); }
             else if (id === 'inj') {
                 if (pInj == null) { warnings.push(_w('NO_INJ_PRESSURE', 'No injection pressure: the injection case is skipped.')); return; }
-                tubCase(id, function (t) { return pInj + gpk * t; }, function (t) { return gpk * t; });
-                if (prod && pk > 0 && prod.botMd > pk + 1e-6) cases.push(_case(id, 'casingBelowPacker', prod, W, df, pk, prod.botMd, extraFor(prod), function (t) { return pInj + gpk * t; }, back, gm, opts));
+                tubCase(id, function (t) { return pInj + gInj * t; }, function (t) { return gpk * t; });
+                if (prod && pk > 0 && prod.botMd > pk + 1e-6) cases.push(_case(id, 'casingBelowPacker', prod, W, df, pk, prod.botMd, extraFor(prod), function (t) { return pInj + gInj * t; }, back, gm, opts));
             }
             else if (id === 'shut') { if (SIo && SIo.ok) tubCase(id, function (t) { return SIo.psig + gOil * t; }, function (t) { return gpk * t; }); }
             else if (id === 'evac') {
@@ -242450,10 +242640,31 @@ Array.prototype.forEach.call(waiting, register);
                 if (p.dp < 0 && p.sf.collapse == null) add('collapse rating');
             });
         });
+        // 6.6: entries that cannot be (ok:false = no pass can be given), and what a reader has to know
+        var flags = [], add2 = function (code, ok, o) { flags.push(Object.assign({ code: code, ok: ok }, o || {})); }, dfIn = Object.assign({}, _isObj(I.df) ? I.df : {}, _isObj(opts.df) ? opts.df : {});
+        Object.keys(DF_DEF).forEach(function (k) { var v = _num(dfIn[k]); if (v > 0 && v < DF_MIN[k]) add2('DF_LOW', false, { k: k, v: v, used: df[k], min: DF_MIN[k] }); else if (k === 'collapse' && v >= DF_MIN[k] && v < 1) add2('DF_CEMENT', true, { v: v }); });
+        pipes.forEach(function (P) { P.odd.forEach(function (o) { add2(o.refused ? 'RATING_OVER' : 'RATING_HIGH', !o.refused, Object.assign({ str: P.idx, od: P.od_in, lbft: P.lbft, grade: P.rating.grade, used: { collapse: P.rating.collapse_psi, burst: P.rating.burst_psi, tension: P.rating.tension_lbf }[o.what] }, o)); }); });
+        var casBot = pipes.reduce(function (m, P) { return P.kind !== 'tubing' ? Math.max(m, P.botMd) : m; }, 0);
+        if (pk > 0 && tubBot > 0 && pk > tubBot + 0.01) add2('PACKER_LOW', false, { md: pk, of: 'tubing', end: tubBot }); else if (pk > 0 && casBot > 0 && pk > casBot + 0.01) add2('PACKER_LOW', false, { md: pk, of: 'casing', end: casBot });
+        [['packer', 'packer_ppg'], ['mud', 'mudBehind_ppg'], ['back-up', 'backup_psift'], ['gas', 'gas_psift'], ['oil', 'oil_psift']].forEach(function (q) { var v = _num(flIn[q[1]]); if (v > fl[q[1]]) add2('HEAVY_FLUID', false, { of: q[0], v: v, used: fl[q[1]] }); });
+        if (inPpg > 0 && !own && use.indexOf('inj') !== -1) add2('HEAVY_FLUID', false, { of: 'inj', v: inPpg, used: fl.packer_ppg });
+        if (fl.packer_ppg < LIGHT_PPG) add2('LIGHT_FLUID', false, { of: 'packer', v: fl.packer_ppg });
+        if (fl.mudBehind_ppg < LIGHT_PPG) add2('LIGHT_FLUID', false, { of: 'mud', v: fl.mudBehind_ppg });
+        if (needS && SI.ok && SI.source === 'user' && opts.solve !== false && opts.sithp_psig == null) {
+            var SM = sithp(M, { useModelOverride: false, prDatumTvd: opts.prDatumTvd });
+            if (SM.ok && SM.source === 'shutIn' && SM.psig - SI.psig > 100 && SM.psig - SI.psig > 0.1 * SM.psig) add2('SITHP_LOW', true, { v: SI.psig, model: SM.psig });
+        }
+        if (use.indexOf('test') !== -1 && pTest != null) {
+            var low = null; tub.forEach(function (P) { var b = Math.min(P.botMd, tubEnd), c = P.rating.collapse_psi; if (!(b > P.topMd && c > 0)) return; var s = c / (pTest + gpk * W.tvdAt(b)); if (low === null || s < low) low = s; });
+            if (low !== null && low < df.collapse) add2('EMPTY_TEST', true, { p: pTest, sf: low, df: df.collapse });
+        }
+        if (use.indexOf('inj') !== -1 && pInj != null) add2('INJ_FLUID', true, { ppg: own ? inPpg : fl.packer_ppg, own: own });
+        var tMax = M.res ? _num(M.res.T_F) : null; (M.well.geo && Array.isArray(M.well.geo.points) ? M.well.geo.points : []).forEach(function (q) { var t = _num(q && q[1]); if (_fin(t) && (tMax === null || t > tMax)) tMax = t; });
+        if (tMax > HOT_F) add2('HOT', true, { T: tMax, loss: Math.min(0.9, DERATE_PER_F * (tMax - COLD_F)) });
         return _res({ ok: cases.length > 0, errors: cases.length ? [] : ['no load case could be built (strings, packer, pressures)'], warnings: warnings, cases: cases, strings: strings,
                       df: df, fluids: fl, sithp: SI.ok ? SI.psig : null, sithpSource: SI.ok ? SI.source : null, sithpShut: SIo && SIo.ok ? SIo.psig : null, sithpShutSource: SIo && SIo.ok ? SIo.source : null,
                       packer: { md: pk > 0 ? pk : null, tvd: pk > 0 ? W.tvdAt(pk) : null, source: pk > 0 ? pkSrc : null }, production: prod ? prod.idx : null, verdict: verdict, gBack: gBack,
-                      needs: needs });
+                      needs: needs, flags: flags });
     }
 
     // ── triaxial envelope (p_o = 0 frame; the shift identity makes it exact for every point) ─────────────────────────────────────
@@ -242487,6 +242698,7 @@ Array.prototype.forEach.call(waiting, register);
     }
 
     NS.ratings = ratings; NS.bendingStress = bendingStress; NS.reducedYield = reducedYield; NS.vme = vme; NS.sithp = sithp; NS.loads = loads; NS.triaxial = triaxial;
+    NS.HEAVY = { ppg: HEAVY_PPG, psift: HEAVY_PSIFT }; NS.ratingBounds = ratingBounds; NS.dfOf = _df; NS.DF_MIN = Object.assign({}, DF_MIN);
     NS.pipeFor = pipeFor; NS.LOAD_CASES = CASE_IDS.slice(); NS.LOAD_CASE_NAMES = Object.assign({}, CASE_NAMES); NS.DF_52 = Object.assign({}, DF_DEF); NS.FLUIDS_52 = Object.assign({}, FLUIDS_DEF);
     if (Array.isArray(G.__V5_STUBS)) { var si = G.__V5_STUBS.indexOf('WTS_wp_integrity:loads'); if (si !== -1) G.__V5_STUBS.splice(si, 1); }
 
@@ -242575,7 +242787,8 @@ Array.prototype.forEach.call(waiting, register);
 // PUBLIC (merged into window.WTS_wp_integrity):
 //   stringForces(M, steps, opts) → {ok, packer, geom:{Ao, Ai, Ap, As, I, rc, w, L_in, sections[]}, steps:[{id, kind, dTbar, dL:{piston,
 //        balloon, buckle, temp, hooke, total}, dLfree, F:{piston, balloon, temp}, Ff, nFt, Fpk, mode, buckling:{state, F, Fsin, Fhel,
-//        incDeg}, bottom:{Fb, sa, st, sr, sigmaB, vme, sf, pi, po}, top:{Fa, sa, vme, sf, pi, po}, packerToCasing, pk:{pi, po}}],
+//        incDeg}, bottom:{Fb, sa, st, sr, sigmaB, vme, sf, pi, po}, top:{Fa, sa, vme, sf, pi, po}, packerToCasing, pk:{pi, po},
+//        sections:[{str, topMd, botMd, Ftop, in:{dp, md}, out:{dp, md}}] (6.6)}],
 //        seal:{upMax_in, downMax_in, travel_in, need_ft, margin_ft, governingSteps:[upId, downId]}, warnings, errors, verified:false, label}
 //   stringForces.kernel(spec) (pure, the fixture path), stringForces.buckleOnset(spec) → {Fsin, Fhel}
 //   annulusTemps(M, step, opts) → {ok, annuli:[{name, tAt(md), tMean, topMd, botMd}], tubing:{tAt}, earth:{tAt}, md, R[], Rtot, q,
@@ -242698,6 +242911,18 @@ Array.prototype.forEach.call(waiting, register);
             xo.forEach(function (x) { F += d.po[x.node] * (x.below.Ao - x.above.Ao) - d.pi[x.node] * (x.below.Ai - x.above.Ai); });
             return F;
         }
+        // 6.6: per tubing section (top down) the true force at its top and the largest pressure difference each way, for the check against its ratings
+        function sections(Fb, d) {
+            var F = Fb, o = [], c = null;
+            for (var k = nG - 1; k >= 0; k--) {
+                var q = grid[k];
+                if (!c || c.sec !== q.sec) { c = { sec: q.sec, topMd: q.md0, botMd: q.md1, Ftop: F, out: { dp: -Infinity, md: null }, in: { dp: -Infinity, md: null } }; o.unshift(c); }
+                [k + 1, k].forEach(function (n) { var md = n > k ? q.md1 : q.md0, dp = d.pi[n] - d.po[n]; if (dp > c.in.dp - 1e-6) c.in = { dp: dp, md: md }; if (-dp > c.out.dp + 1e-6) c.out = { dp: -dp, md: md }; });
+                F += S[q.sec].wAir * 12 * (q.tvd1 - q.tvd0); c.Ftop = F; c.topMd = q.md0;
+                xo.forEach(function (x) { if (x.node === k) F += d.po[k] * (x.below.Ao - x.above.Ao) - d.pi[k] * (x.below.Ai - x.above.Ai); });
+            }
+            return o;
+        }
         for (var si = 0; si < steps.length; si++) {
             var st = steps[si], d = D[si];
             // piston: at the packer (bore Ap below the bottom section) and at the cross-overs, each stretching the string above it
@@ -242774,7 +242999,7 @@ Array.prototype.forEach.call(waiting, register);
                 buckling: { state: state, F: Feff, Fsin: ons.Fsin, Fhel: ons.Fhel, incDeg: _num(pk.incDeg) || 0 },
                 bottom: { Fb: Fb, sa: sa, st: lb.st, sr: lb.sr, sigmaB: sigB, vme: vmeB, sf: bot.Yp > 0 ? bot.Yp / Math.max(vmeB, 1) : null, pi: d.piPk, po: d.poPk },
                 top: { Fa: Fa, sa: saT, vme: vmeT, sf: top.Yp > 0 ? top.Yp / Math.max(vmeT, 1) : null, pi: d.pi[0], po: d.po[0] },
-                packerToCasing: p2c, pk: { pi: d.piPk, po: d.poPk } });
+                packerToCasing: p2c, pk: { pi: d.piPk, po: d.poPk }, sections: sections(Fb, d) });
         }
         if (type === 'landed') dn = { v: 0, id: null };
         var travel = up.v + dn.v;
@@ -242829,7 +243054,7 @@ Array.prototype.forEach.call(waiting, register);
     }
     function _fluids(M) {
         var f = (M && M.integrity && M.integrity.fluids) || {};
-        var pk = _num(f.packer_ppg);
+        var pk = _num(f.packer_ppg); if (pk >= 30) pk = null;      // no well fluid is as heavy: not used, as in the load cases (6.6)
         return { packer: (pk > 0 ? pk : 8.6) * 0.052, gas: _num(f.gas_psift) != null ? _num(f.gas_psift) : 0.10, oil: _num(f.oil_psift) != null ? _num(f.oil_psift) : 0.35, packerPpg: pk > 0 ? pk : 8.6 };
     }
     // the tubing sections (surface → packer) and the casing ID at each depth
@@ -242958,7 +243183,7 @@ Array.prototype.forEach.call(waiting, register);
             var a = Math.max(0, s.topMd), b = Math.min(pk.md, s.botMd); if (!(b > a)) return;
             var wt = _tubWeight(s, opts);
             if (wt.src === 'steel') warnings.push(_w('WEIGHT_FROM_AREA', 'Tubing ' + s.od + '" × ' + s.id + '": no catalogue weight — steel area × 0.2833 lb/in³ (' + Math.round(wt.w * 100) / 100 + ' lb/ft) is used.'));
-            secs.push({ od: s.od, id: s.id, wAir_lbft: wt.w, Yp: _yp(M, s.idx), topMd: a, botMd: b });
+            secs.push({ od: s.od, id: s.id, wAir_lbft: wt.w, Yp: _yp(M, s.idx), topMd: a, botMd: b, idx: s.idx });
             cuts.push(a, b);
         });
         if (!secs.length) return _fail('NO_TUBING', 'No tubing between the surface and the packer.');
@@ -243001,7 +243226,7 @@ Array.prototype.forEach.call(waiting, register);
         if (!r.ok) { r.warnings = warnings.concat(r.warnings || []); return r; }
         if (!(pk.bore_in > 0)) warnings.push(_w('PACKER_BORE_DEFAULT', 'No seal-bore diameter: the tubing OD is used (no piston area at the packer).'));
         r.packer.md = pk.md; r.packer.tvd = tvd(pk.md);
-        r.steps.forEach(function (s, i) { s.tempSource = tSrc[i]; s.source = list[i].source || null; });
+        r.steps.forEach(function (s, i) { s.tempSource = tSrc[i]; s.source = list[i].source || null; s.sections.forEach(function (q) { q.str = secs[q.sec].idx; }); });
         if (trav) r.traverseSource = trav.src;
         r.warnings = warnings.concat(r.warnings);
         return r;
@@ -243265,6 +243490,10 @@ Array.prototype.forEach.call(waiting, register);
         if (!(G_ann >= 0 && G_ann < 2)) { errs.push('annulus ' + name + ': enter the annulus fluid gradient (psi/ft) or density (ppg)'); return { name: name, limits: [], governing: null, maasp_psi: null, errors: errs }; }
         var tvdB = _num(a.bottom_tvd_ft), gBack = _num(a.G_back_psi_ft), gIn = _num(a.G_in_psi_ft) != null ? _num(a.G_in_psi_ft) : 0;
         var dfb = _num(a.DF_burst) > 0 ? _num(a.DF_burst) : DF_DEFAULT.burst, dfc = _num(a.DF_collapse) > 0 ? _num(a.DF_collapse) : DF_DEFAULT.collapse;
+        // 6.6: a factor below 1 (collapse 0.8, pipe held by cement) would lift the limit above the rating: it is not used, and said
+        if (dfb < 1) { dfb = DF_DEFAULT.burst; warnings.push(_w('DF_LOW', 'Annulus ' + name + ': the burst design factor is below 1 and is not used, the usual one is. Type 1 or more.')); }
+        if (dfc < 0.8) { dfc = DF_DEFAULT.collapse; warnings.push(_w('DF_LOW', 'Annulus ' + name + ': the collapse design factor is too low and is not used, 1 is. Below 1 is only for pipe held by cement.')); }
+        else if (dfc < 1) warnings.push(_w('DF_CEMENT', 'Annulus ' + name + ': the collapse design factor is below 1: only for pipe held by cement.'));
         // outer string burst
         var ob = _num(a.outer_burst_psi) != null ? { burst_psi: _num(a.outer_burst_psi), source: 'table' } : (_isObj(a.outer) ? rating(a.outer) : null);
         if (ob && ob.burst_psi > 0) {
@@ -243374,7 +243603,7 @@ Array.prototype.forEach.call(waiting, register);
     // anything else → null), an enum outside its values is dropped, a wrong shape (an object where an array belongs, or the reverse) is removed
     // with INTEGRITY_52_SHAPE; v52, unknown keys and the shapes of the other lanes' sub-keys (steps / apb / annT) pass unchanged.
     var NUM52 = { df: ['burst', 'collapse', 'tension', 'triaxial'], fluids: ['packer_ppg', 'mudBehind_ppg', 'backup_psift', 'gas_psift', 'oil_psift'],
-                  packer: ['md', 'bore_in', 'slackoff_lbf', 'margin_ft'], loads: ['pTest_psig', 'pInj_psig', 'sithp_psig', 'evacTo_ft', 'tocMd'] };
+                  packer: ['md', 'bore_in', 'slackoff_lbf', 'margin_ft'], loads: ['pTest_psig', 'pInj_psig', 'injFluid_ppg', 'sithp_psig', 'evacTo_ft', 'tocMd'] };
     var ENUM52 = { fluids: { backup: ['pore', 'fluid'] }, packer: { type: ['free', 'anchored', 'landed'] } };
     var RATING_NUM = ['str', 'Yp_psi', 'burst_psi', 'collapse_psi', 'tension_lbf', 'lbft'], RATING_SRC = ['barlow', 'user', 'table'];
     function _clean52(o, warnings) {
@@ -243484,12 +243713,14 @@ Array.prototype.forEach.call(waiting, register);
     function outHtml(n) { return n !== 1 ? null : '<div class="wp-vblk" data-wts-view="integ"><div id="wpv_int_res"' + (_used(_rec()) ? '' : ' class="rp-skip"') + '>' + resHtmlInner() + '</div></div>'; }
     // 5.2/L1 (V52-D11): one link to the Well Integrity page and, once that page has computed, one verdict row read from WTS_state.integrity
     // (no recompute). Both sit in an .rp-skip box, so the Well Performance report and its snapshot are unchanged.
-    var VERD_TXT = { ok: '✓ all load cases within the design factors', fail: '✗ a load case is below its design factor', needsRating: '⚠ a rating is needed', none: 'no load case' };
+    var VERD_TXT = { ok: '✓ all load cases within the design factors', fail: '✗ a load case is below its design factor', needsRating: '⚠ a rating is needed', warn: '⚠ no pass is given', none: 'no load case' };
     // the governing row in the display units and the app number format, built here from the raw fields (5.2 review fix); g.text is the fallback
     var GOV_CASE = { tleak: 'Tubing leak', test: 'Annulus pressure test', gts: 'Gas to surface', inj: 'Injection', shut: 'Shut-in on oil', evac: 'Full evacuation', tubEvac: 'Tubing evacuated' };
     var GOV_KIND = { burst: 'burst', collapse: 'collapse', axial: 'axial', tri: 'triaxial (von Mises)' };
     function _govText(g) {
         var U = _ui();
+        if (g && g.name && _fin(g.sf)) return g.name + ', SF ' + (U && typeof U.fmt === 'function' ? U.fmt(Math.floor(g.sf * 1000) / 1000, 3) : String(Math.floor(g.sf * 1000) / 1000));      // test string, annulus, coiled tubing (6.6)
+        if (g && g.name) return g.name + ' (open)';
         if (!g || !GOV_CASE[g.case] || !GOV_KIND[g.kind] || !_fin(g.md)) return g && g.text ? String(g.text) : '';
         var f = function (v, d) { return (U && typeof U.fmt === 'function') ? U.fmt(v, d) : String(Math.round(v * Math.pow(10, d)) / Math.pow(10, d)); };
         return GOV_CASE[g.case] + ', ' + GOV_KIND[g.kind] + ' at ' + f(_dv(U, g.md, 'length'), 0) + ' ' + _lab(U, 'length', 'ft') + ' MD' +
@@ -243497,9 +243728,11 @@ Array.prototype.forEach.call(waiting, register);
     }
     function _linkHtml() {
         var S = G.WTS_state && G.WTS_state.integrity, row = '';
-        if (S && S.ts && S.verdict) {
+        var PG = G.WTS_integrity_page, old = !!(S && S.of && PG && typeof PG.wellKey === 'function' && PG.wellKey(_model()) !== S.of);
+        if (S && S.ts && S.verdict && old) row = '<div class="rrow"><span class="rl">Well Integrity (load cases)</span><span class="rv">⚠ the well has changed since the last check: open Casing &amp; Integrity</span></div>';
+        else if (S && S.ts && S.verdict) {
             var g = (S.governing || [])[0];
-            row = '<div class="rrow"><span class="rl">Well Integrity (load cases)</span><span class="rv">' + _esc(S.verdict === 'needsRating' && S.needText ? '⚠ ' + S.needText : (VERD_TXT[S.verdict] || S.verdict)) +
+            row = '<div class="rrow"><span class="rl">Well Integrity (load cases)</span><span class="rv">' + _esc(S.says ? S.says.replace(' on this page', '') : S.verdict === 'needsRating' && S.needText ? '⚠ ' + S.needText : (VERD_TXT[S.verdict] || S.verdict)) +
                 (g ? ' — ' + _esc(_govText(g)) : '') + '</span></div>';
         }
         return row + '<button type="button" class="wts-b" data-act="gointegrity" id="wpv_int_go">Open Casing &amp; Integrity</button>';

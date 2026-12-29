@@ -24,6 +24,8 @@ const run = (j) => { let s, n = 0; do { s = j.step(); n++; } while (!s.done && n
 const t = (od, id, a, b, more) => Object.assign({ kind: 'tubing', od, id, wall: (od - id) / 2, rough: 0.0006, topMd: a, botMd: b }, more || {});
 const CAS = (bot) => ({ kind: 'casing', od: 9.625, id: 8.681, wall: 0.472, rough: 0.0006, topMd: 0, botMd: bot });
 const STEPS = [{ id: 'set', kind: 'set', thp_psig: 0, csg_psig: 0, source: 'user' }, { id: 'inj', kind: 'inject', thp_psig: 3000, csg_psig: 500, fluid_ppg: 9, tht_F: 70, q_bpd: 2000, source: 'user' }];
+// 6.6 (E1): what the loads and the string forces have more since then is taken off before the comparison: the flags, the annulus test on the tubing (it also changes the order of the missing ratings), the sections of a step
+const before66 = (r) => { const w = plain(r); delete w.flags; if (w.needs) w.needs.sort((x, y) => (x.text < y.text ? -1 : 1)); if (w.cases) w.cases = w.cases.filter((c) => !(c.id === 'test' && /^tubing/.test(c.string))); if (w.steps) w.steps.forEach((s) => { delete s.sections; }); (w.annuli || []).forEach((x) => { delete x.unsure; if (x.limit) { delete x.limit.collapseHead; delete x.limit.burstHead; delete x.limit.innerEmpty; } }); if (w.worst) { delete w.worst.unsure; delete w.worst.open; } return w; };
 const codes = (r) => (r.warnings || []).map((w) => w.code);
 
 // the wells of IR2: [strings, packer]
@@ -35,7 +37,7 @@ function record(app, k) {
   const n = clone(I52.FIXTURE_MODEL); n.well.strings = clone(WELLS[k]); n.integrity.packer.md = 7500; n.integrity.ratings = []; [m, n].forEach((x) => { x.well.midPerfMd = 8000; });
   const M = app.toWin(m), N = app.toWin(n);
   return { well: sha([W.WTS_wp_well.build(M.well, { res: M.res }), W.WTS_wp_system.solve(M)]),
-    integ: sha([G.loads(N, { solve: false }), G.stringForces(N, STEPS), G.annulusTemps(N, STEPS[1]), G.apb(N, [{ kind: 'heat', dT: 60, to_psig: null, stepId: null }], {}), G.apb.geometry(N, 'A')]),
+    integ: sha([before66(G.loads(N, { solve: false })), before66(G.stringForces(N, STEPS)), G.annulusTemps(N, STEPS[1]), before66(G.apb(N, [{ kind: 'heat', dT: 60, to_psig: null, stepId: null }], { annuli: [{ name: 'A', fluid: 'custom', alpha: 2.5e-4, c: 3.125e-6 }] })), G.apb.geometry(N, 'A')]),
     kill: sha(['tubing', 'annulus'].map((p) => { const r = plain(W.WTS_wk_dynamic.fromWcd(null, M, p)); return [r.ok, r.errors, r.warnings, r.input]; })),
     vary: sha([run(W.WTS_wp_sens.tornado(M, { vars: [{ key: 'tubingId' }] })), run(W.WTS_wp_system.designFor(M, { tubingId: 200 })).rows.length]) };
 }
@@ -192,15 +194,16 @@ module.exports = [
   },
 ];
 module.exports.record = record; module.exports.WELLS = WELLS;
-// recorded on release 5.6.8 (commit 978955a) with record() above
+// recorded on release 5.6.8 (commit 978955a) with record() above; integ again in 6.6 (E1), because the water data of the annulus changed: on the page before the
+// change (8ed2587) and after it, with entered fluid values and without what the results have more: the same
 const REC = {
-  ov0: { well: 'f05ec5f2f24f7213', integ: '9f509ee8e4204603', kill: '154c0f851ae422ea', vary: 'a35ac774728e85a3' },
-  'ov0.4': { well: 'c134ed524383f2c2', integ: 'b3849d15b5b68571', kill: '3920caf06afddf17', vary: '1f83f57347889ee9' },
-  ov1: { well: 'f72e3c1133c40bcc', integ: '79849f379c3045af', kill: '108a49775b838f1c', vary: '43d586ab6f2e8400' },
-  ov10: { well: 'dd6090fe9292219a', integ: '0a2a669b971cc959', kill: 'd8887095a33cc232', vary: 'b8bace5b04f46748' },
-  ov60: { well: '98530d260f1b937a', integ: '228994a3a6e4d78a', kill: '4383860755a8eddd', vary: 'ece3cfb4725bd2ee' },
-  ov99: { well: 'dc68cbb081b17569', integ: '4d3349c9d519a21b', kill: 'dfbef341a731fbed', vary: 'efac91b8633008d7' },
-  tail: { well: '99d2dc950ff98d16', integ: '2ade37f6b0cb3987', kill: '06c77363eebf3a4d', vary: '08910660eeff431f' },
-  tailLap: { well: '0a8028d7858d3455', integ: '4ec0befd5ea44caa', kill: 'dec5df403217145b', vary: '7ae1446e2b2f8315' },
-  tailLap50: { well: '2cf68bd02754fd1c', integ: 'af572e91f77d0f51', kill: '4ff7820758844475', vary: 'd2e4e11992388d8f' },
+  ov0: { well: 'f05ec5f2f24f7213', integ: 'edb24a7ecfdb2e2a', kill: '154c0f851ae422ea', vary: 'a35ac774728e85a3' },
+  'ov0.4': { well: 'c134ed524383f2c2', integ: '2e02ca47232e1704', kill: '3920caf06afddf17', vary: '1f83f57347889ee9' },
+  ov1: { well: 'f72e3c1133c40bcc', integ: '93c18dcf93883e3d', kill: '108a49775b838f1c', vary: '43d586ab6f2e8400' },
+  ov10: { well: 'dd6090fe9292219a', integ: 'af2a7fffcdb5241a', kill: 'd8887095a33cc232', vary: 'b8bace5b04f46748' },
+  ov60: { well: '98530d260f1b937a', integ: '60abccd37714c5d4', kill: '4383860755a8eddd', vary: 'ece3cfb4725bd2ee' },
+  ov99: { well: 'dc68cbb081b17569', integ: '11f42a048cb62915', kill: 'dfbef341a731fbed', vary: 'efac91b8633008d7' },
+  tail: { well: '99d2dc950ff98d16', integ: '07e33ae64143080c', kill: '06c77363eebf3a4d', vary: '08910660eeff431f' },
+  tailLap: { well: '0a8028d7858d3455', integ: '735814d7a03906c5', kill: 'dec5df403217145b', vary: '7ae1446e2b2f8315' },
+  tailLap50: { well: '2cf68bd02754fd1c', integ: '02dc3cbd0f62b7c0', kill: '4ff7820758844475', vary: 'd2e4e11992388d8f' },
 };

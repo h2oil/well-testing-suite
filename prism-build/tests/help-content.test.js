@@ -36,7 +36,7 @@ const CAPS = {
   '48-calc-help-t-flowline.js': 40.8, '48-calc-help-t-hydrate.js': 22.85, '48-calc-help-t-cheminj.js': 34.5, '48-calc-help-t-gasmeter.js': 15.8, '48-calc-help-t-oilmeter.js': 20.3,
   '48-calc-help-t-proving.js': 16.5, '48-calc-help-t-sepqc.js': 18, '48-calc-help-t-modbus.js': 31.6, '48-calc-help-t-wellos.js': 23.1, '48-calc-help-t-historian.js': 14.7,
   '48-calc-help-t-choke.js': 25.7, '48-calc-help-t-esd.js': 20.4, '48-calc-help-t-h2sroe.js': 9.3, '48-calc-help-t-separation.js': 24.6, '48-calc-help-t-flare.js': 26,
-  '48-calc-help-t-emissions.js': 12.2, '48-calc-help-t-wellkill.js': 28.95, '48-calc-help-t-integrity.js': 28.15, '48-calc-help-t-wellfluids.js': 18.55, '48-calc-help-t-fluids.js': 24.3,
+  '48-calc-help-t-emissions.js': 12.2, '48-calc-help-t-wellkill.js': 28.95, '48-calc-help-t-integrity.js': 30.85, '48-calc-help-t-wellfluids.js': 18.55, '48-calc-help-t-fluids.js': 24.3,
   '48-calc-help-t-sizing.js': 22.6, '48-calc-help-t-electrical.js': 21.3,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
@@ -272,7 +272,9 @@ const CAPS = {
 // 6.6, lane E3 (engineering check): Pipe Service Life says what the pressure, wall and gas lines mean, Pipe Sizing what a sand rate does: t-flowline 37.5 → 37.7, t-hydrate 21.9 → 22.85 kB, guide
 // pipelife 15.25 → 16.3 KiB (measured 37,652, 22,821 and 16,671 B). The sums hold.
 // 6.6, lane E6 (engineering check): nine new message lines of Flowline, Line Heat Loss and Pipe Sizing with what to do: t-flowline 37.5 → 40.3 kB (measured 40,247 B), flowline 24.7 → 26.2, lineheat 16.3 → 17.4 kB. The two sums hold. Second check of the lane: the choke line without the cold oil and the run per choke: 40.3 → 40.6 kB (measured 40,504 B), flowline 26.2 → 26.4.
-const SUM_CAP = 1300.6 * KB, GZIP_CAP = 435.6 * KB;
+// 6.6, lane E1 (engineering check): the new lines of Integrity and what to do about them, one new field. t-integrity 28.15 → 30.85 kB (measured 30,844; second look: fluids no well holds), its topics 33.3 → 36.5 kB,
+// SUM_CAP + 2.6 kB, GZIP_CAP + 0.9 kB (848,493 / 287,888 with this lane alone). Together with the other lanes the lead adds the differences.
+const SUM_CAP = 1303.2 * KB, GZIP_CAP = 436.5 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 6.4: modules whose topics belong to their tabs. tests/help-topics.test.js opens every tab of them and checks labels, fields, bold words, marks and examples; here they
 // are read as texts only (their page opens empty, without the fields).
@@ -292,7 +294,7 @@ const PARTS = ['prism', 'wts', 'buildup', 'cheminj', 'wellperf', 'welldyn', 'sch
 // 5.4 (P-O1): wellperf measured 26,107 B; 5.3 (O53-1): measured 24,459 / 6,693 B
 // 5.4 (P-O1): wellperf measured 26,107 B; 5.3 (O53-1): measured 24,459 / 6,693 B
 const GUIDE_CAP_KB = { wts: 20.4 };   // 6.4 (its picture waits for the model): wellos measured 6,486 B   // 6.3 (the two simulator pictures): wellos measured 6,471 B   // 5.6.7: wellos measured 6,285 B   // 5.6.1: historian measured 6,238 B
-const TOPIC_CAP_KB = { wts: 60, schematic: 65, prism: 174.9, gaslift: 28.3, buildup: 48.4, wellperf: 135, welldyn: 45.8, testlog: 38, wells: 14, flowline: 26.4, lineheat: 17.4, pipelife: 16.3, cheminj: 47.2, proving: 20.5, sepqc: 22.2, modbus: 36, wellos: 25.5, historian: 17, sephand: 18.2, wellkill: 33.3, integrity: 33.3, bottomsup: 18.9 };   // topics by tab, menu and card; measured in the join of 6.6: flowline 25,162 B, cheminj 48,2xx B
+const TOPIC_CAP_KB = { wts: 60, schematic: 65, prism: 174.9, gaslift: 28.3, buildup: 48.4, wellperf: 135, welldyn: 45.8, testlog: 38, wells: 14, flowline: 26.4, lineheat: 17.4, pipelife: 16.3, cheminj: 47.2, proving: 20.5, sepqc: 22.2, modbus: 36, wellos: 25.5, historian: 17, sephand: 18.2, wellkill: 33.3, integrity: 36.5, bottomsup: 18.9 };   // topics by tab, menu and card; measured in the join of 6.6: flowline 25,162 B, cheminj 48,2xx B
 // 6.4: PRiSM has one topic per small tab, and its fields stand on different tabs: labels, coverage, marks and examples are compared view by view in
 // the test file named here; this file keeps texts, links, sizes and pictures.
 const OWN_PAGE_TEST = { prism: 'help-prism.test.js' };

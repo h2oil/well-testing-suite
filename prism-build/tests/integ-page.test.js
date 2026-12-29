@@ -51,7 +51,7 @@ module.exports = [
       assert.ok(app.el('ig_tri_cv') && app.el('ig_tri_cv').closest('.chart-wrap'), 'limit plot canvas in a .chart-wrap');
       assert.ok(/Notes/.test(app.find('#ig_res .ig-notes').textContent) && /screening — not a design certification/.test(app.find('#ig_res .ig-notes').textContent), 'Notes with the screening label');
       const S = W.WTS_state.integrity;
-      assert.ok(S && S.ok === true && S.ts && Array.isArray(S.governing) && S.governing.length === 8 && S.apb && 'worst' in S.apb, 'WTS_state.integrity published');
+      assert.ok(S && S.ok === true && S.ts && Array.isArray(S.governing) && S.governing.length === 9 /* 6.6: the annulus test loads the tubing too */ && S.apb && 'worst' in S.apb, 'WTS_state.integrity published');
       [3, 6, 1].forEach((n) => {
         app.click('ig_tab_' + n);
         [1, 2, 3, 4, 5, 6].forEach((k) => assert.strictEqual(app.el('ig_pn_' + k).hasAttribute('hidden'), k !== n, 'pane ' + k + ' with tab ' + n));
