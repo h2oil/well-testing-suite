@@ -20,7 +20,7 @@ const gascalc = page('gascalc', GC, [{}], /^g[vqgs]_/, (app) => {
   const v = 'Gas Velocity', b = 'BHP (exponential)'; put(app, GC); is(app, 'gv_res', v, '38.88 ft/sec'); is(app, 'gq_res', 'Gas Volume', '18,000'); is(app, 'gg_res', b, '3,580.9 psia'); is(app, 'gg_res', 'BHP (rule-of-thumb)', '3,353.1'); is(app, 'gs_res', 'Gas Gradient', '0.0897');
   [[{ gv_t: 120 }, 7], [{ gv_p: 2000 }, 100], [{ gv_q: 80000 }, 100], [{ gv_d: 2.5 }, 30]].forEach(([o, p]) => pct(app, GC, o, 'gv_res', v, p)); pct(app, GC, { gq_p: 3300 }, 'gq_res', 'Gas Volume', 10); pct(app, GC, { gq_d: 16 }, 'gq_res', 'Gas Volume', -75); one(app, GC, { gg_sg: 0.75 }, 'gg_res', b, '3,674 psia');
   press(app, 'Use calculated Z', 0); val(app, 'gv_z', '0.8521'); is(app, 'gv_res', v, '34.06 ft/sec'); is(app, 'gv_res', 'Z used', '0.8521 at 4,000 psia'); press(app, 'Use calculated Z', 1); val(app, 'gg_z', '0.8319'); press(app, 'Use calculated Z', 2); val(app, 'gs_z', '0.8701'); is(app, 'gs_res', 'Gas Gradient', '0.0938');
-  put(app, { gg_t: 140 }); press(app, 'Use calculated Z', 1); if (T(app.el('gg_res')).indexOf('Temperature must be between') < 0) throw new Error('no word about the temperature'); put(app, GC);
+  put(app, { gg_t: 140 }); press(app, 'Use calculated Z', 1); if (T(app.el('gg_res')).indexOf('This temperature is in °R') < 0) throw new Error('no word about the temperature'); put(app, GC);
 }, { old: ['page', 'gascalc'] });
 
 const FL = { fp_api: 42.8, fp_t: 76, fp_sg: 0.816, bp_api: 45, bp_gor: 300, bp_gg: 0.7, bp_st: 110, bp_sp: 500, bp_rt: 200, sf_sp: 710, sf_st: 121, sf_gg: 0.751, sf_api: 52 };

@@ -325,4 +325,5 @@ module.exports = [
   { route: 'project', at: /^project\.wts\.wellperf\.of$/, reason: 'n2: the solved well carries the mark of the well it belongs to, so the test string can say when it is of another', section: 'R3 n2' },
   { route: 'wts', at: /^((model|json)\.inputs\.4\.items\.5\.unit|run\.inputs)$/, reason: 's14: the liquid sand rate has its unit in the report', section: '4.1' },
   { route: 'project', at: /^project\.(storage\.keys\.(wts_page_h2sroe\.f\.hs_ratio$|wts_h2sroe\.hs_ratio$|wts_report_snapshots\.(liquidline\.results\.0|h2sroe\.(inputs\.2|results\.\d+))\.items\.)|(wts|state)\.(h2sroe|liquidline)\.)/, reason: 'p12, p18: the restriction orifice on real gas and the product ratio, in a stored project', section: '5.2' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_(page_wellkill\.f|wellkill)\.wk_grade$/, reason: 'w10: the grade of a tubing picked by hand, empty until somebody picks it', section: 'R3 w10' },
 ];
