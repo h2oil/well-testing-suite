@@ -4134,9 +4134,11 @@
 //   flare tip the layer estimates:
 //
 //     1. Erosion rate              (mils/year)
-//     2. Remaining Service Life    (days, measured WT -> minimum-spec WT)
+//     2. Remaining Service Life    (days, measured WT -> minimum-spec WT, or the
+//                                   wall a typed Design P needs when that is thicker, 6.6)
 //     3. Time-to-failure           (days, measured WT -> failure WT)
 //     4. Maximum allowable working pressure (ASME B31.3 Eq. 3a, measured WT)
+//        and whether the segment flows above it or above its own Design P (6.6)
 //
 //   Flexible hoses are tagged "NOT APPLICABLE" because their wall
 //   architecture does not erode in the same way as rigid line pipe.
@@ -4160,14 +4162,14 @@
 //                       gas_rate_MMscfd | sand_lb_d, rho_m_lbft3, mu_m_cp,
 //                       particle_um, bend_RD, GF,
 //                       measured_WT_in, min_spec_WT_in, failure_WT_in,
-//                       design_pressure_psig, design_temp_F,
+//                       design_pressure_psig, design_temp_F, flowing_pressure_psig,
 //                       sand_rate_lbMMscf, c_constant,
 //                       mixture_velocity_fps }
 //            output = { erosion_rate_mils_yr,
 //                       remaining_service_life_days,
 //                       time_to_failure_at_current_days,
 //                       max_allowable_pressure_psig,
-//                       warnings, ok_to_operate }
+//                       warnings, messages [{st, text}], ok_to_operate }
 //
 //   WTS_pipelife_compute(inputs)
 //        — full system compute, returns { segments, overall_min_life_days,
@@ -4234,6 +4236,13 @@
         if (!isFinite(v)) return '—';
         return _fmt(_uval(v, cat), _metric() && dpMet != null ? dpMet : dp) + ' ' + _ulab(cat, impLabel);
     }
+    // A limit in a message is rounded to the safe side: the number said, typed in, cures the fault (up: a lower limit, else an upper one).
+    function _lim(v, cat, dp, impLabel, dpMet, up) {
+        var d = _metric() && dpMet != null ? dpMet : dp, f = Math.pow(10, d), x = _uval(v, cat) * f;
+        return ((up ? Math.ceil(x - 1e-6) : Math.floor(x + 1e-6)) / f).toFixed(d) + ' ' + _ulab(cat, impLabel);
+    }
+    // the decimal mark of the header in a finished sentence
+    function _comma(t) { var N = G.WTS_numFormat; return N && N.decimalComma && N.decimalComma() ? t.replace(/(\d)\.(?=\d)/g, '$1,') : t; }
     function _canon(fn) { var U = G.WTS_units; return (U && U.runCanonical) ? U.runCanonical(fn) : fn(); }
     // Standard conditions of the gas rate: the standard-conditions setting
     // when one is chosen, else 14.696 psia / 60 °F.
@@ -4356,7 +4365,7 @@
     // Default: DNV-RP-O501 (DNVGL-RP-O501, Aug 2015, §4.7 "Pipe bends";
     // the same steps are DNV-RP-O501 Rev 4.2 (2007) §8.4, eqs 8.15-8.21):
     //
-    //   α   = arctan( 1 / (2·R) )            R = bend radius / pipe ID   (4.28)
+    //   α   = arctan( 1 / √(2·R) )           R = bend radius / pipe ID   (4.28)   (6.6: the root was missing up to 6.5.1, bends read 2 to 7 times too low)
     //   A   = ρm²·tan α·Up·D / (ρp·μm)                                      (4.29)
     //   γc  = ρm / (ρp·[1.88·ln A − 6.04])   if 0 < γc < 0.1, else 0.1      (4.30)
     //   G   = γ/γc if γ < γc, else 1         γ = dp / D                     (4.31)
@@ -4452,7 +4461,7 @@
                 var R = Math.max(_num(input.bend_RD, 1.5), 0.5);
                 var GF = Math.max(_num(input.GF, 1), 1);
                 var muM = Math.max(_num(input.mu_m_cp, 0.012), 1e-6) * 1e-3;          // Pa·s
-                var alpha = Math.atan(1 / (2 * R));
+                var alpha = Math.atan(1 / Math.sqrt(2 * R));
                 var A = rhoM * rhoM * Math.tan(alpha) * Up * D / (DNV.rhoP * muM);
                 var den = 1.88 * Math.log(A) - 6.04;
                 var gc = den > 0 ? rhoM / (DNV.rhoP * den) : 0.1;
@@ -4485,13 +4494,19 @@
     // The previous form (2·Sy·0.875·t/OD) used the full YIELD stress with no
     // design factor — a yield-onset pressure, ~1.5× higher than an allowable.
     // Temperature derating above ~400 °F is not applied (screening).
-    //   * For a flexible hose return the typical 5000 psi WP rating.
+    //   * A flexible hose has no built-in rating (null): its MAWP is the Design P
+    //     the user typed (6.6; 6.5.1 and before showed 5000 psi for every hose).
     // ───────────────────────────────────────────────────────────────
+    function allowableStress(m) { return Math.min(m.tensile_psi / 3, 2 * m.yield_psi / 3); }
+    // The same equation solved for the wall a pressure needs: t = P·D / (2·(S + Y·P)).
+    function wallForPressure(material_key, P, nps_in) {
+        return P * getOD(nps_in) / (2 * (allowableStress(MATERIALS[material_key] || MATERIALS['A333gr6']) + 0.4 * P));
+    }
     function maxAllowablePressure(material_key, measured_WT_in, nps_in) {
         var m = MATERIALS[material_key] || MATERIALS['A333gr6'];
-        if (!m.erodes) return 5000; // hose rated WP (typical)
+        if (!m.erodes) return null;
         var od = getOD(nps_in);
-        var S = Math.min(m.tensile_psi / 3, 2 * m.yield_psi / 3);
+        var S = allowableStress(m);
         var t = Math.max(_num(measured_WT_in, 0), 0);
         var den = od - 2 * 0.4 * t;
         if (!(den > 0)) return 0;
@@ -4577,7 +4592,13 @@
         var Qg       = Math.max(_num(input.gas_rate_MMscfd, 0), 0);
         var sand_lb_d = (input.sand_lb_d != null && isFinite(input.sand_lb_d)) ? Math.max(+input.sand_lb_d, 0) : W_sand * Qg;
 
-        var warnings = [];
+        // Pressure of the segment while it flows; without it (a direct engine call) it is not compared with the limits.
+        var p_flow   = input.flowing_pressure_psig == null ? NaN : _num(input.flowing_pressure_psig, NaN);
+        var dpGiven  = input.design_p_entered !== false && input.design_pressure_psig != null;      // typed (or stored by 6.1.1 and before), not the default of the row
+
+        var warnings = [], messages = [];      // messages (6.6): lines with their own sign, ✗ (st 'bad') or ⚠ ('warn'); they go to the report too
+        var above = function (limit) { return p_flow > limit + 0.5; };      // half of the last digit shown: a MAWP read from its column and typed in is not above itself, nor is a value of the other unit system
+        var flowTxt = function () { return 'flowing at ' + _lim(p_flow, 'pressureG', 0, 'psig', 0, true); };
         var ID = getInnerDiameter(nps, sch, measured);
 
         var out = {
@@ -4595,7 +4616,8 @@
             remaining_service_life_days: Infinity,
             time_to_failure_at_current_days: Infinity,
             max_allowable_pressure_psig: maxAllowablePressure(matKey, measured, nps),
-            warnings: warnings,
+            warnings: warnings, messages: messages,
+            flowing_pressure_psig: isFinite(p_flow) ? p_flow : null, flowing_above_limit: false,
             ok_to_operate: true,
             applicable: mat.erodes
         };
@@ -4604,6 +4626,12 @@
         if (!mat.erodes) {
             warnings.push('Flexible hose — sand-erosion service-life calc not applicable.');
             out.note = 'NOT APPLICABLE TO HOSE';
+            if (dpGiven && !input.design_p_unsure) out.max_allowable_pressure_psig = design_p;
+            if (dpGiven && above(design_p)) {
+                messages.push({ st: 'bad', text: flowTxt() + ', above the ' + (input.design_p_unsure ? 'Design P ' + _lim(design_p, 'pressureG', 0, 'psig', 0) + ' of this row.'
+                    : _lim(design_p, 'pressureG', 0, 'psig', 0) + ' you typed for the hose (Design P).') });
+                out.ok_to_operate = false; out.flowing_above_limit = true;
+            }
             return out;
         }
 
@@ -4619,6 +4647,12 @@
         if (design_T > 400) {
             warnings.push('Design temperature ' + _u(design_T, 'temperature', 0, '°F') + ': the MAWP uses the ambient allowable stress (no temperature derating) — above '
                 + _u(400, 'temperature', 0, '°F') + ' check the allowable stress at temperature.');
+        }
+        // 6.6 (E3.m1): a wall well over that of new pipe is the reading of another pipe, and MAWP and life then belong to that one.
+        var nominal = SCHEDULES[String(nps)] && SCHEDULES[String(nps)][sch];
+        out.check_wall = nominal > 0 && measured > 1.15 * nominal;
+        if (out.check_wall) {
+            messages.push({ st: 'warn', text: 'Measured WT ' + _u(measured, 'lengthSmall', 3, 'in', 2) + ' is thicker than new ' + nps + '" ' + (sch === 'XXS' ? 'XXS' : 'SCH ' + sch) + ' pipe (' + _u(nominal, 'lengthSmall', 3, 'in', 2) + '). Type the wall of this pipe.' });
         }
         // Sanity warnings.
         if (failWT >= measured) {
@@ -4651,6 +4685,14 @@
             }
         }
 
+        // 6.6 (A1): the pressure it flows at against what the wall holds, and against the Design P when that was typed (a default does not count).
+        if (above(out.max_allowable_pressure_psig)) {
+            messages.push({ st: 'bad', text: flowTxt() + ', above the ' + _u(out.max_allowable_pressure_psig, 'pressureG', 0, 'psig', 0) + ' this wall can hold.' });
+        } else if (dpGiven && above(design_p)) {
+            messages.push({ st: 'bad', text: flowTxt() + ', above the Design P ' + _lim(design_p, 'pressureG', 0, 'psig', 0) + ' of this row.' });
+        }
+        if (messages.some(function (m) { return m.st === 'bad'; })) { out.ok_to_operate = false; out.flowing_above_limit = true; }
+
         // Erosion rate.
         var ero = sandErosion_compute({
             model: model, v_fps: v_fps, D_in: ID,
@@ -4663,9 +4705,21 @@
         out.erosion_rate_mils_yr = E_mpy;
         out.erosion_rate_mm_yr = ero.E_mm_y;
 
+        // 6.6 (A3): the wall a typed Design P needs ends the life when it is thicker than the min-spec wall. With the MAWP already under the
+        // Design P the wall is under it today: that is the pressure message above.
+        var need = dpGiven && !out.pressure_below_design ? wallForPressure(matKey, design_p, nps) : 0;
+        out.life_wall_in = Math.max(minspec, need);
+        out.life_wall_by_design_p = false;
+        // 6.6 (E3.m4): sand per volume of gas and no gas: there is no sand rate, so no wear and no life can be worked out. (The legacy fit takes
+        // the sand per volume of gas as it is and keeps its number.)
+        out.no_gas = W_sand > 0 && !(Qg > 0) && input.sand_lb_d == null && model !== 'legacy';
+
         // Remaining service life: measured -> minspec (conservative).
-        if (E_mpy > 0) {
-            var allow_RSL_in = Math.max(measured - minspec, 0);
+        if (out.no_gas) {
+            out.erosion_rate_mils_yr = out.erosion_rate_mm_yr = null;
+            out.remaining_service_life_days = out.time_to_failure_at_current_days = null;
+        } else if (E_mpy > 0) {
+            var allow_RSL_in = Math.max(measured - out.life_wall_in, 0);
             var allow_RSL_mils = allow_RSL_in * 1000;
             var rsl_yr = allow_RSL_mils / E_mpy;
             out.remaining_service_life_days = rsl_yr * 365.25;
@@ -4675,13 +4729,20 @@
             var allow_TTF_mils = allow_TTF_in * 1000;
             var ttf_yr = allow_TTF_mils / E_mpy;
             out.time_to_failure_at_current_days = ttf_yr * 365.25;
+            if (need > minspec && out.remaining_service_life_days < 50 * 365.25) {
+                out.life_wall_by_design_p = true;
+                // the cell of the life names the wall in every case; the line stands from ten years down
+                if (out.remaining_service_life_days < 10 * 365.25) messages.push({ st: 'warn', text: 'the Design P ' + _u(design_p, 'pressureG', 0, 'psig') + ' needs ' + _lim(need, 'lengthSmall', 3, 'in', 2, true) + '. The wall gets there in ' + _formatDays(out.remaining_service_life_days) +
+                    ', before the min-spec ' + _u(minspec, 'lengthSmall', 3, 'in', 2) + ' (' + _formatDays(Math.max(measured - minspec, 0) * 1000 / E_mpy * 365.25) + ').' });
+            }
         } else {
             // No erosion -> infinite life. Cap at 50 years for display sanity.
             out.remaining_service_life_days = 50 * 365.25;
             out.time_to_failure_at_current_days = 50 * 365.25;
         }
 
-        if (out.remaining_service_life_days < 30) {
+        if (out.no_gas) { /* no life: said once for the spread */
+        } else if (out.remaining_service_life_days < 30) {
             warnings.push('Remaining service life < 30 days — recommend immediate inspection / shutdown.');
             out.ok_to_operate = false;
         } else if (out.remaining_service_life_days < 90) {
@@ -4751,7 +4812,7 @@
 
         var results = [];
         var minLife = Infinity;
-        var minSeg  = null;
+        var minSeg  = null, noGas = false;
 
         for (var j = 0; j < segments.length; j++) {
             var s = segments[j];
@@ -4772,6 +4833,7 @@
                 design_pressure_psig: s.design_p_psig || s.design_pressure_psig,
                 design_p_entered: s.design_p_entered, design_p_unsure: s.design_p_unsure,
                 design_temp_F: s.design_T_F || s.design_temp_F,
+                flowing_pressure_psig: s.p_seg_psig,
                 sand_rate_lbMMscf: W_eff,
                 c_constant: c,
                 mixture_velocity_fps: v,
@@ -4788,16 +4850,18 @@
             r.is_after_separator = afterSep;
             r.sand_rate_applied_lbMMscf = W_eff;
 
-            if (r.applicable && r.remaining_service_life_days < minLife) {
+            if (r.no_gas) noGas = true;
+            if (r.applicable && r.remaining_service_life_days != null && r.remaining_service_life_days < minLife) {
                 minLife = r.remaining_service_life_days;
                 minSeg = { key: r.key, label: r.label, days: r.remaining_service_life_days };
             }
             results.push(r);
         }
 
+        if (noGas) minSeg = null;      // the segments that carry the sand have no life: another one is not the shortest
         return {
-            segments: results,
-            overall_min_life_days: isFinite(minLife) ? minLife : 0,
+            segments: results, no_gas: noGas,
+            overall_min_life_days: noGas ? null : isFinite(minLife) ? minLife : 0,
             limiting_segment: minSeg,
             sand_rate_lbMMscf: W_sand,
             c_constant: c,
@@ -4844,7 +4908,7 @@
     }
 
     function _formatDays(days) {
-        if (!isFinite(days)) return '—';
+        if (days == null || !isFinite(days)) return '—';
         if (days >= 50 * 365.25 - 1) return '> 50 yr';
         if (days >= 365.25 * 10) return _fmt(days / 365.25, 1) + ' yr';
         if (days >= 365.25)      return _fmt(days, 0) + ' d (' + _fmt(days / 365.25, 1) + ' yr)';
@@ -4855,7 +4919,8 @@
     }
 
     function _lifeColor(days) {
-        return days < 30 ? 'var(--red, #f85149)'
+        return days == null ? 'var(--text3)'
+             : days < 30 ? 'var(--red, #f85149)'
              : days < 90 ? 'var(--yellow, #d29922)'
              : 'var(--green, #3fb950)';
     }
@@ -5039,7 +5104,7 @@
                     '</table>' +
                 '</div>' +
                 '<div style="font-size:11px;color:var(--text3);margin-top:8px">Flowing P/T set the in-situ gas volume and therefore mixture velocity — ' +
-                    'the dominant term in erosion (∝ v²). Changing NPS / schedule auto-fills min-spec WT at 87.5 % of nominal.</div>' +
+                    'the dominant term in erosion (∝ v²). Changing NPS / schedule sets measured WT to the wall of new pipe and min-spec WT to 87.5 % of it: type your reading again.</div>' +
             '</div>' +
 
             '<div class="card" id="wts_pl_res">' +
@@ -5066,7 +5131,7 @@
                 '</div>' +
                 '<div style="font-size:12px;color:var(--text2);line-height:1.55;margin-top:6px"><b>Notes</b> ' +
                     'DNV-RP-O501 (2015) bend: E = K·F(α)·U<sup>2.6</sup>·sin α·G·C1·GF·ṁ<sub>p</sub>·3.15e10/(ρ<sub>t</sub>·A<sub>pipe</sub>) mm/y, ' +
-                    'α = arctan(1/(2R)), K = 2.0e-9, ρ<sub>t</sub> = 7800 kg/m³ (steel), C1 = 2.5, sand 2650 kg/m³, G from the critical particle size. ' +
+                    'α = arctan(1/√(2R)), K = 2.0e-9, ρ<sub>t</sub> = 7800 kg/m³ (steel), C1 = 2.5, sand 2650 kg/m³, G from the critical particle size. ' +
                     'Straight pipe: E = 2.5e-5·U<sup>2.6</sup>·D<sup>−2</sup>·ṁ<sub>p</sub>. Salama (2000): E = W·V²·d/(5.5·D²·ρ<sub>m</sub>). ' +
                     'Sand mass rate = sand production × gas rate; U = mixture velocity; ρ<sub>m</sub>, μ<sub>m</sub> are velocity-weighted ' +
                     '(screening viscosities gas 0.012 cP, liquids 1 cP). Schedules and walls per ASME B36.10M (Sch 40 / 80 / 160, XXS); ' +
@@ -5116,10 +5181,13 @@
         if (G.WTS_units && G.WTS_units.entryNote) G.WTS_units.entryNote(t, said);
     }
     function _answers() {
-        var t = function (id) { var e = _$(id); return e ? e.textContent : '—'; }, r = G.WTS_pipelife_lastReport, d = r && r.limiting_segment ? r.overall_min_life_days : null, s = t('wts_pl_status'), seg = r ? r.segments : [], at = function (i) { return i < 0 ? null : function () { return KIT.root.querySelector('[data-pl-m="' + i + '_stat"]').closest('tr'); }; }, lim = seg.map(function (x) { return x.applicable ? x.remaining_service_life_days : Infinity; }), first = lim.indexOf(Math.min.apply(null, lim)), stop = seg.map(function (x) { return x.applicable && !x.ok_to_operate; }).indexOf(true);
-        return [{ label: 'Limiting segment', value: t('wts_pl_lim'), at: at(first), open: 'life' }, { label: 'Shortest life', title: 'Shortest remaining life, to the min-spec wall', value: t('wts_pl_minlife'), at: at(first), st: d == null ? null : d < 30 ? 'bad' : d < 90 ? 'warn' : 'ok', open: 'life' },
+        var t = function (id) { var e = _$(id); return e ? e.textContent : '—'; }, r = G.WTS_pipelife_lastReport, d = r && r.limiting_segment ? r.overall_min_life_days : null, s = t('wts_pl_status'), seg = r ? r.segments : [], at = function (i) { return i < 0 ? null : function () { return KIT.root.querySelector('[data-pl-m="' + i + '_stat"]').closest('tr'); }; }, lim = seg.map(function (x) { return x.applicable && x.remaining_service_life_days != null ? x.remaining_service_life_days : Infinity; }), first = lim.indexOf(Math.min.apply(null, lim)), stop = seg.map(function (x) { return !x.ok_to_operate; }).indexOf(true);
+        return [{ label: 'Limiting segment', value: t('wts_pl_lim'), at: at(first), open: 'life' }, { label: 'Shortest life', title: 'Shortest remaining life, to the min-spec wall or the wall your Design P needs', value: t('wts_pl_minlife'), at: at(first), st: d == null ? null : d < 30 ? 'bad' : d < 90 ? 'warn' : s === 'ATTENTION' || s === 'CHECK WALL' ? null : 'ok', open: 'life' },      // never green over a red line, or with the wall of another pipe
             { label: 'Status', value: s, at: at(stop >= 0 ? stop : first), st: s === 'ATTENTION' ? 'bad' : s === 'OK' ? 'ok' : s === '—' ? null : 'warn', open: 'life' }];
     }
+    // MAWP of a row; a hose has the pressure the user typed, or none
+    function _mawpTxt(r) { return r.max_allowable_pressure_psig == null ? '—' : _fmt(_uval(r.max_allowable_pressure_psig, 'pressureG'), 0); }
+    function _wallTxt(r) { return 'to ' + _lim(r.life_wall_in, 'lengthSmall', 3, 'in', 2, true) + ' for Design P'; }
     // results → the row of the segment. The status says which check it is.
     function _mirror() {
         var rep = G.WTS_pipelife_lastReport; if (!KIT || !rep) return; var esc = _esc;
@@ -5127,9 +5195,10 @@
             var q = function (k) { return KIT.root.querySelector('[data-pl-m="' + i + '_' + k + '"]'); }, src = function (k) { return _$('wts_pl_seg' + i + '_' + k); };
             var pipe = src('pipe').textContent.split(' · '); q('pipe').innerHTML = esc(pipe[0]) + '<span class="pl-2">ID ' + esc(pipe[1] || '') + '</span>';
             MIRROR.forEach(function (k) { var a = q(k), b = src(k); a.textContent = b.textContent; a.style.color = b.style.color || ''; });
-            q('mawp').innerHTML = esc(src('mawp').textContent) + (r.applicable ? '<span class="pl-2">design ' + esc(_fmt(_uval(r.design_pressure_psig, 'pressureG'), 0)) + '</span>' : ''); q('mawp').style.color = r.applicable && r.pressure_below_design ? (r.design_p_entered ? 'var(--red)' : 'var(--yellow)') : '';
-            if (!r.applicable) return; var c = [], life = r.remaining_service_life_days;
-            if (r.failure_WT_in >= r.measured_WT_in || r.min_spec_WT_in > r.measured_WT_in) c.push('WALL'); if (life < 90) c.push('LIFE'); if (r.pressure_below_design) c.push('PRESSURE'); if (r.velocity_advisory) c.push('VELOCITY');
+            q('mawp').innerHTML = esc(_mawpTxt(r)) + (r.applicable ? '<span class="pl-2">design ' + esc(_fmt(_uval(r.design_pressure_psig, 'pressureG'), 0)) + '</span>' : r.max_allowable_pressure_psig != null ? '<span class="pl-2" style="white-space:normal">your Design P</span>' : ''); q('mawp').style.color = r.flowing_above_limit ? 'var(--red)' : r.applicable && r.pressure_below_design ? (r.design_p_entered ? 'var(--red)' : 'var(--yellow)') : '';
+            if (r.life_wall_by_design_p) q('rsl').innerHTML = esc(_formatDays(r.remaining_service_life_days)) + '<span class="pl-2" style="white-space:normal">' + esc(_wallTxt(r)) + '</span>';
+            if (!r.applicable && r.ok_to_operate) return; var c = [], life = r.remaining_service_life_days;
+            if (r.applicable && (r.failure_WT_in >= r.measured_WT_in || r.min_spec_WT_in > r.measured_WT_in || r.check_wall)) c.push('WALL'); if (r.no_gas) c.push('SAND'); if (r.applicable && life != null && life < 90) c.push('LIFE'); if (r.pressure_below_design || r.flowing_above_limit) c.push('PRESSURE'); if (r.velocity_advisory) c.push('VELOCITY');
             q('stat').innerHTML = (!r.ok_to_operate ? '✗ ' : c.length ? '⚠ ' : '✓ ') + esc(src('stat').textContent) + (c.length ? '<span class="pl-2">' + c.join(', ') + '</span>' : '');
         });
         ['wts_pl_schnote', 'wts_pl_matnote'].forEach(function (id) { var a = KIT.root.querySelector('[data-pl-say="' + id + '"]'), b = _$(id); if (a && b) a.textContent = b.textContent; });
@@ -5334,6 +5403,15 @@
         if (!npsEl || !schEl || !msEl) return;
         var nominal = getNominalWT(npsEl.value, schEl.value);
         msEl.value = (nominal * 0.875).toFixed(3);
+        // 6.6 (E3.m1): the reading of the old pipe says nothing about the new one, so a size changed by hand starts from the wall of new pipe and says
+        // so, with Undo. Stored values and taken ones (which bring their wall) are not touched; the check of the wall in pipelife_segment looks at them.
+        var P = G.WTS_perfkit, meas = _$('wts_pl_seg' + idx + '_meas'), mat = _$('wts_pl_seg' + idx + '_mat'), was = NaN;
+        if (!meas || !(ev.isTrusted || (ev.detail && ev.detail.user)) || (mat && MATERIALS[mat.value] && !MATERIALS[mat.value].erodes)) return;
+        _canon(function () { was = parseFloat(meas.value); });
+        if (Math.abs(was - nominal) < 5e-4) return;
+        var next = {}; next[meas.id] = nominal.toFixed(3);
+        if (P && P.change) P.change(_segName(idx) + ': Measured WT is now ' + _comma(_u(nominal, 'lengthSmall', 3, 'in', 2)) + ', the wall of new pipe. Type your reading.', next, '');
+        else meas.value = next[meas.id];
     }
 
     // ───────────────────────────────────────────────────────────────
@@ -5394,6 +5472,12 @@
         return segs;
     }
 
+    // A line with its sign in front: the frame shows it over the rows, ✗ first, and the report prints it
+    function _sayLine(st, label, text, i) {
+        return '<div' + (i == null ? '' : ' data-seg="' + i + '"') + ' style="padding:6px 12px;border-left:3px solid var(--' + (st === 'bad' ? 'red, #f85149' : 'yellow, #d29922') + ');background:rgba(248,81,73,.06);border-radius:4px;margin-bottom:4px;font-size:12px;color:var(--text)">' + (st === 'bad' ? '✗ ' : '⚠ ') +
+            (label ? _esc(label.replace('->', '→')) + ': ' : '') + _esc(_comma(text)) + '</div>';
+    }
+
     function _calcPipeLife() {
         if (typeof document === 'undefined') return;
         if (!_$('wts_pl_sand')) return;
@@ -5443,26 +5527,30 @@
                 max_allowable_pressure_psig: x.max_allowable_pressure_psig }; });
         }
 
-        var warnHtml = [];
+        var warnHtml = [], sayHtml = [];
+        if (report.no_gas) sayHtml.push(_sayLine('warn', '', 'Sand is entered per volume of gas (' + _ulab('sandLoading', 'lb/MMscf') + ') and there is no gas, so no erosion and no life are worked out. Enter a gas rate above 0.'));
         var set = function (id, txt, color) { var el = _$(id); if (!el) return; el.textContent = txt; if (color !== undefined) el.style.color = color; };
         for (var i = 0; i < report.segments.length; i++) {
             var r = report.segments[i], p = 'wts_pl_seg' + i + '_';
             set(p + 'pipe', r.nps_in + '" ' + (r.sch === 'XXS' ? 'XXS' : 'SCH ' + r.sch) + ' · ' + (_metric() ? _fmt(_uval(r.ID_in, 'lengthSmall'), 1) + ' mm' : _fmt(r.ID_in, 3) + '"'));
-            set(p + 'mawp', _fmt(_uval(r.max_allowable_pressure_psig, 'pressureG'), 0));
+            set(p + 'mawp', _mawpTxt(r) + (!r.applicable && r.max_allowable_pressure_psig != null ? ' (your Design P)' : ''));
+            for (var g = 0; g < r.messages.length; g++) sayHtml.push(_sayLine(r.messages[g].st, r.label, r.messages[g].text, i));
             if (!r.applicable) {
                 set(p + 'vel', '—'); set(p + 'ero', '—');
                 set(p + 'rsl', 'N/A (hose)', 'var(--text3)'); set(p + 'ttf', '—');
-                set(p + 'stat', 'HOSE', 'var(--text3)');
+                if (r.ok_to_operate) set(p + 'stat', 'HOSE', 'var(--text3)'); else set(p + 'stat', 'INSPECT NOW', 'var(--red, #f85149)');
                 continue;
             }
             set(p + 'vel', _fmt(_uval(r.mixture_velocity_fps, 'velocity'), 1));
             var eShown = _uval(r.erosion_rate_mils_yr, 'erosionRate');
-            set(p + 'ero', r.erosion_rate_mils_yr > 0 ? (eShown < 0.001 ? eShown.toExponential(2) : _fmt(eShown, eShown < 1 ? 3 : (_metric() ? 3 : 1))) : '0');
-            set(p + 'rsl', _formatDays(r.remaining_service_life_days), _lifeColor(r.remaining_service_life_days));
+            set(p + 'ero', r.no_gas ? '—' : r.erosion_rate_mils_yr > 0 ? (eShown < 0.001 ? eShown.toExponential(2) : _fmt(eShown, eShown < 1 ? 3 : (_metric() ? 3 : 1))) : '0');
+            set(p + 'rsl', _formatDays(r.remaining_service_life_days) + (r.life_wall_by_design_p ? ', ' + _wallTxt(r) : ''), r.check_wall && r.remaining_service_life_days >= 90 ? 'var(--yellow, #d29922)' : _lifeColor(r.remaining_service_life_days));      // not green with the wall of another pipe
             set(p + 'ttf', _formatDays(r.time_to_failure_at_current_days), _lifeColor(r.time_to_failure_at_current_days));
             var st = !r.ok_to_operate ? ['INSPECT NOW', 'var(--red, #f85149)']
+                   : r.no_gas ? ['ENTER GAS RATE', 'var(--yellow, #d29922)']
                    : r.remaining_service_life_days < 90 ? ['MITIGATE', 'var(--yellow, #d29922)']
                    : r.check_design_pressure ? ['CHECK DESIGN P', 'var(--yellow, #d29922)']
+                   : r.check_wall ? ['CHECK WALL', 'var(--yellow, #d29922)']
                    : r.velocity_advisory ? ['HIGH VELOCITY', 'var(--yellow, #d29922)']
                    : ['OK', 'var(--green, #3fb950)'];
             set(p + 'stat', st[0], st[1]);
@@ -5481,21 +5569,21 @@
              : report.erosion_model === 'legacy' ? ' — c = ' + _fmt(report.c_constant, 0) + ' (v1.8 screening fit, not a published model)' : '') +
             '; sand ' + _u(sand, 'sandLoading', 1, 'lb/MMscf') + ' × gas rate.';
         var wEl = _$('wts_pl_warns');
-        if (wEl) wEl.innerHTML = warnHtml.join('');
+        if (wEl) wEl.innerHTML = sayHtml.join('') + warnHtml.join('');
 
         // Summary KPIs.
         set('wts_pl_lim', report.limiting_segment ? report.limiting_segment.label.replace('->', '→') : '—');
         set('wts_pl_minlife', report.limiting_segment ? _formatDays(report.overall_min_life_days) : '—',
             report.limiting_segment ? _lifeColor(report.overall_min_life_days) : undefined);
         // Never OK while a row asks for its design pressure: the MAWP of that segment is below the only pressure the page has for it.
-        var ok = true, askP = false;
+        var ok = true, askP = false, askW = false;
         for (var s = 0; s < report.segments.length; s++) {
-            if (!report.segments[s].applicable) continue;
-            if (!report.segments[s].ok_to_operate) ok = false;
+            if (!report.segments[s].ok_to_operate) ok = false;      // a hose too: it can flow above the pressure typed for it
             if (report.segments[s].check_design_pressure) askP = true;
+            if (report.segments[s].check_wall) askW = true;
         }
-        set('wts_pl_status', !ok ? 'ATTENTION' : askP ? 'CHECK DESIGN P' : 'OK',
-            !ok ? 'var(--red, #f85149)' : askP ? 'var(--yellow, #d29922)' : 'var(--green, #3fb950)');
+        set('wts_pl_status', !ok ? 'ATTENTION' : report.no_gas ? 'ENTER GAS RATE' : askP ? 'CHECK DESIGN P' : askW ? 'CHECK WALL' : 'OK',
+            !ok ? 'var(--red, #f85149)' : report.no_gas || askP || askW ? 'var(--yellow, #d29922)' : 'var(--green, #3fb950)');
         _mirror();
     }
 

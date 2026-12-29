@@ -7,7 +7,7 @@ G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-testlog', routes: ['testlog'], build: function () {
 var FLOW = function (n) { return { kind: 'flow', name: n }; };
-return { guides: { testlog: { route: 'testlog', reviewed: 'v6.6', reviewedSrc: '9d2d350b', units: 'dual',
+return { guides: { testlog: { route: 'testlog', reviewed: 'v6.6', reviewedSrc: '33ce851d', units: 'dual',
 keywords: ['readings', 'data sheet', 'hourly readings', 'flow period', 'clean-up', 'stability', 'cost', 'P50', 'well test log'],
 purpose: 'Hourly readings turned into net rates, [[glossary#gor|GOR]] and volumes per flow period, with a check of the data.',
 notDocumented: [{ pattern: '^wts_t_', why: 'the tabs' }],
@@ -73,7 +73,7 @@ outputs: ['Oil, Gas, Water, GOR~The grey columns, worked out for this row. The f
 '±U95~A screening estimate of the meter uncertainty from usual input errors. Oil needs an oil gravity in Set-up.', 'WGR, CGR~In the line of the last flow period: water and oil for each million of gas.', 'Sand erosion~Largest erosion and velocity of the last flow period, when Set-up has a flowline ID.'],
 verdicts: ['✓~is stable~The mean of the last readings can go into the report. **Send to ▾** hands it on.', '⚠~is not yet stable~Flow on. The line names the stream that still moves. A small water rate moves with every BS&W sample.',
 '⚠~no stability verdict yet~Too few readings with a rate after the one that opened the period. Go on reading.', '⚠~choke sizes~The choke changed inside the period. Press **Start a period at each choke change**; it has an Undo.',
-'⚠~Sand erosion above~Cut the rate or take a larger line. [[pipesz]] shows the limits for this line.', '⚠~Sand erosion not worked out~The line gives the reason, mostly an atmospheric pressure out of range in Set-up.'],
+'⚠~Sand erosion above~Cut the rate or take a larger line. [[pipesz]] shows the limits for this line.', '⚠~Sand erosion not worked out~The line gives the reason: an atmospheric pressure out of range in Set-up, or no row that has sand, gas, liquid, pressure and temperature together.'],
 method: ['A period begins at open, choke or close, or at a new period name. Its rates are the mean of its last readings, as many as the stability window says. The row that opens it does not count.',
 'A rate from a counter covers the time since the reading before it. A typed or orifice rate covers the time since the row before. No hour counts twice.'],
 limits: ['At most 5,000 readings, shown 400 at a time.', 'A shut-in has no word on stability. Bottom-hole gauges belong in [[prism]].', 'The sheet of each well stands alone. The list in the header changes the well.'],

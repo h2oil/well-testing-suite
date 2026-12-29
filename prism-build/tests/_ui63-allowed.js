@@ -37,6 +37,21 @@ module.exports = [
   { route: 'cheminj', at: /^(fingerprint|run\.(outputs|run))$/, reason: 'fingerprint and hashes follow that sentence; every number and every other text is compared in the model, the tables and the JSON', section: '3.17' },
   { route: 'project', at: /^project\./, text: /blocked-in ([MDT]EG|[mdt]eg) rises/, reason: 'the same sentence in the saved results', section: '3.17' },
   // ── end lane F1 ──
+  // ── pipelife, pipesz, testlog: corrections of the engineering check (lane E3 of 6.6; the point stands first in the reason) ──
+  { route: 'pipelife', at: /^(model|json)\.results\.0\.items\.(1\.(value|number)|3\.rows\.[1-4]\.[3457](\.t|\.sem)?)$/, reason: 'C2: wear in a bend with the impact angle arctan(1/√(2R)): 1.8 to 2 times the old one, so the lives are shorter; A3: the life ends at the wall the typed Design P needs', section: 'check C2, A3' },
+  { route: 'pipelife', at: /^(model|json)\.results\.0\.items\.3\.rows\.0\.6(\.t)?$/, reason: 'A4: a hose has no built-in 5000 psig; its MAWP is the Design P the user typed, or a dash', section: 'check A4' },
+  { route: 'pipelife', at: /^(model|json)\.results\.0\.items\.([45]|length)$/, reason: 'A1, A3, E3.m1: new lines: flowing above a limit, the wall the Design P needs, a wall thicker than new pipe', section: 'check A1, A3, E3.m1' },
+  { route: 'pipelife', at: /^(model|json)\.results\.1\.items\.0\.text@\d+$/, text: /α = arctan\(1\//, reason: 'C2: the notes name the angle that is used', section: 'check C2' },
+  { route: 'pipelife', at: /^(csv@\d+|fingerprint|run\.(outputs|shown|run))$/, reason: 'the marks of the report and its table follow the lines above; every value is compared in the model and the JSON', section: 'check C2' },
+  { route: 'pipesz', at: /^(model|json)\.results\.[12]\.items\.[78]\.text@\d+$/, text: /α = arctan\(1\//, reason: 'C2: the notes name the angle that is used', section: 'check C2' },
+  { route: 'pipesz', step: /^sand$/, at: /^(model|json)\.results\.2\.items\.5\.value$/, reason: 'C2: wear in a bend with the impact angle arctan(1/√(2R))', section: 'check C2' },
+  { route: 'pipesz', step: /^sand$/, at: /^(model|json)\.results\.2\.items\.(4\.(value|number)|6\.text)$/, reason: 'E3.m3: the bore that is advised is rounded up, so that it is enough when it is typed in', section: 'check E3.m3' },
+  { route: 'pipesz', at: /^(csv@\d+|fingerprint|run\.(outputs|shown|run))$/, reason: 'the marks of the report and its table follow the lines above; every value is compared in the model and the JSON', section: 'check C2' },
+  { route: 'testlog', at: /^(model|json)\.results\.0\.items\.(8|9|10)\.(value|number)$/, text: /^[\d.,]+( mm\/y)?$/, reason: 'C2: the sand erosion of the sheet comes from the same bend formula: about 2 times the old one', section: 'check C2' },
+  { route: 'testlog', at: /^(csv@\d+|fingerprint|run\.(outputs|shown|run))$/, reason: 'the marks of the report and its table follow the line above; every value is compared in the model and the JSON', section: 'check C2' },
+  { route: 'project', at: /^project\.pipelife\.segments\.\d\.(max_allowable_pressure_psig|remaining_service_life_days|erosion_rate_mils_yr|time_to_failure_at_current_days)$/, reason: 'the same results of Pipe Service Life in the saved project', section: 'check C2, A3, A4' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.(pipelife\.results|testlog\.results\.0\.items\.8\.value)/, reason: 'the same lines in the saved results', section: 'check C2, A1, A3, A4' },
+  // ── end lane E3 ──
   // ── orifice, mcfshr, solgor, oilgas, proving, sepqc (lane M1 of 6.6) ──
   { route: 'orifice', at: /^page\./, reason: 'what stands on the page is the new form itself: groups of fields, short plate table beside the chart, a button per plate', section: '5.1' },
   { route: 'orifice', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the chart of the report has the size it has on the page, which is the height left on the screen (it was 600 x 320)', section: '3.10, 5.1' },

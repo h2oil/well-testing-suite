@@ -1442,6 +1442,9 @@
                         'the atmospheric pressure of the sheet, ' + _uf(pa, 'pressureA', 2, 'psia', 2) + ', must be between ' + _uf(4, 'pressureA', 2, 'psia', 2) + ' and ' + _uf(16, 'pressureA', 2, 'psia', 2);
                     say += '<div class="verdict-warn" style="color:var(--yellow)">⚠ Sand erosion not worked out on ' + refused.length + ' of ' + eroAll.length + ' row' + (eroAll.length === 1 ? '' : 's') + ' of ' + _esc(lastFlow.id) + ': ' + whyE.replace(/\.$/, '') + '.</div>';
                 }
+                // 6.6 (C2): sand entered, a flowline ID in Set-up and not one row with a rate the check could take: said, or it would read as "no erosion". The first rows of a period have no rate yet: nothing to say
+                if (!eroAll.length && ST.setup.sand.id_in > 0 && lastFlow.rows.some(function (i) { var r = c.rows[i]; return r && r.rated && (r.sand_pptb > 0 || r.sand_lbd > 0); }))
+                    say += '<div class="verdict-warn" style="color:var(--yellow)">⚠ Sand erosion not worked out on ' + _esc(lastFlow.id) + ': no row has sand, a gas rate, a liquid rate, a pressure and a temperature together.</div>';
                 // the rows of the last flow period stand folded: the answers over the page hold the same numbers; in the report they are printed as before
                 h += '<section class="wts-fold" data-sum="' + _esc('WGR ' + _uf(lastFlow.wgr_bbl_mmscf, 'cgr', 1, 'bbl/MMscf') + ' · CGR ' + _uf(lastFlow.cgr_bbl_mmscf, 'cgr', 1, 'bbl/MMscf')) + '"><button type="button" class="wts-fold-b"><span class="wts-fold-t">' + _esc(lastFlow.id) + ', the last flow period</span><span class="wts-fold-v"></span></button><div class="wts-fold-p"><div class="tl-rows">' + lf + '</div></div></section>' + say;
                 var st = lastFlow.stability;

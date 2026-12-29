@@ -59,7 +59,7 @@ function clean(app, assert, what) {
 // ── Independent references ────────────────────────────────────────────────
 // DNV-RP-O501 (2015) §4.7 pipe bend (same steps as 2007 §8.4 eqs 8.15-8.21).
 function dnvBend({ kgPerS, UpMs, Dm, rhoKgM3, muPas, dpM, R, GF }) {
-  const a = Math.atan(1 / (2 * R));
+  const a = Math.atan(1 / Math.sqrt(2 * R));      // 6.6: with the root (step 1 of §4.7); 6.5.1 and before had 1/(2R)
   const beta = 2650 / rhoKgM3;
   const A = rhoKgM3 * Math.tan(a) * UpMs * Dm / (muPas * beta);          // = Re·tanα/β
   let gc = 1 / (beta * (1.88 * Math.log(A) - 6.04));
@@ -87,8 +87,8 @@ module.exports = [
       const ref = dnvBend({ kgPerS: 100 * LB / 86400, UpMs: 100 * FT, Dm: 3.826 * IN, rhoKgM3: 3 * LBFT3, muPas: 2e-5, dpM: 250e-6, R: 1.5 });
       const rA = ero(A);
       assert.rel(rA.E_mm_y, ref.E * 3.15e10 / (1000 * 3600 * 24 * 365), 1e-9, 'DNV bend mm/y (Cunit rounded to 3.15e10 in the RP)');
-      assert.near(rA.alpha_deg, Math.atan(1 / 3) * 180 / Math.PI, 1e-9, 'α = 18.43° for R/D 1.5');
-      assert.near(rA.F, 0.8729, 5e-4, 'F(18.43°) ductile');
+      assert.near(rA.alpha_deg, 30, 1e-9, 'α = arctan(1/√3) = 30° for R/D 1.5');
+      assert.near(rA.F, 0.9890, 5e-4, 'F(30°) ductile = 0.6·2.3^0.6');
       assert.strictEqual(rA.G, 1, '250 µm in 4": G = 1');
       assert.rel(rA.E_mpy, rA.E_mm_y / 0.0254, 1e-12);
       // Linear in sand, U^2.6, GF, 1/D² at fixed velocity (G = 1)
@@ -130,7 +130,7 @@ module.exports = [
 
   // ── 1b. Pipe Service Life page ────────────────────────────────────────────
   {
-    name: 'V3 pipelife: DNV bend default (Choke→Heater 71.9 mm/y, RSL 9.7 d; v1.8 fit 8358 mm/y, 1.8 h); legacy selectable; GF / model inputs',
+    name: 'V3 pipelife: DNV bend default (Choke→Heater 130 mm/y, RSL 5.4 d; v1.8 fit 8358 mm/y, 1.8 h); legacy selectable; GF / model inputs',
     wp: WP,
     run(app, assert) {
       app.storage.removeItem && app.storage.removeItem('wts_pipelife');
@@ -150,9 +150,9 @@ module.exports = [
       assert.rel(seg3.rho_m_lbft3, rhoM, 1e-9, 'ρm');
       const ref = dnvBend({ kgPerS: 50 * 10 * LB / 86400, UpMs: v * FT, Dm: D * IN, rhoKgM3: rhoM * LBFT3, muPas: muM / 1000, dpM: 250e-6, R: 1.5 });
       const Emm = ref.E * 3.15e10 / (1000 * 3600 * 24 * 365);
-      assert.rel(seg3.erosion_rate_mm_yr, Emm, 1e-6, 'DNV bend (hand calc ' + Emm.toFixed(2) + ' mm/y)');   // 71.9 mm/y
+      assert.rel(seg3.erosion_rate_mm_yr, Emm, 1e-6, 'DNV bend (hand calc ' + Emm.toFixed(2) + ' mm/y)');   // 129.6 mm/y
       const rsl = (0.600 - 0.525) * 1000 / (Emm / 0.0254) * 365.25;
-      assert.rel(seg3.remaining_service_life_days, rsl, 1e-6, 'RSL (' + rsl.toFixed(2) + ' d)');              // 9.67 d
+      assert.rel(seg3.remaining_service_life_days, rsl, 1e-6, 'RSL (' + rsl.toFixed(2) + ' d)');              // 5.4 d
       assert.near(num(app.el('wts_pl_seg3_ero').textContent), Emm / 0.0254, 1, 'mpy cell');
       // Legacy selectable: the v1.8 fit on the same segment
       app.el('wts_pl_model').value = 'legacy'; app.input('wts_pl_c', '300'); app.flush(500);

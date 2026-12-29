@@ -78,13 +78,13 @@ function gasLine(mmscfd, psig, sg, idM, lenFt) {
 }
 
 // DNV-RP-O501 (2015) §4.7 pipe bend, written out independently from the RP steps:
-//   α = atan(1/(2R)); A = ρm²·tanα·Up·D/(ρp·μm); γc = ρm/(ρp·(1.88 lnA − 6.04)) (0.1 if ≤ 0 or ≥ 0.1);
+//   α = atan(1/√(2R)); A = ρm²·tanα·Up·D/(ρp·μm); γc = ρm/(ρp·(1.88 lnA − 6.04)) (0.1 if ≤ 0 or ≥ 0.1);
 //   G = min(1, γ/γc); F = 0.6·(sinα + 7.2(sinα − sin²α))^0.6·(1 − e^(−20α));
 //   E [mm/y] = 2e-9·F·Up^2.6·sinα·G·2.5·ṁp·3.15e10/(7800·πD²/4).
 function dnvBendRef({ lbPerDay, vFps, dIn, rhoLbFt3, muCp, dpUm, RD }) {
   const mp = lbPerDay * 0.45359237 / 86400, Up = vFps * 0.3048, D = dIn * 0.0254;
   const rm = rhoLbFt3 * 16.018463, mu = muCp / 1000;
-  const a = Math.atan(1 / (2 * RD));
+  const a = Math.atan(1 / Math.sqrt(2 * RD));
   const A = rm * rm * Math.tan(a) * Up * D / (2650 * mu);
   let gc = rm / (2650 * (1.88 * Math.log(A) - 6.04));
   if (!(gc > 0) || gc >= 0.1) gc = 0.1;
@@ -565,7 +565,7 @@ module.exports = [
       assert.includes(app.el('ev_res').textContent, '⚠ Sand erosion exceeds 0.1 mm/y');
       setv(app, { ev_sand: Wcrit * 0.98 }); calc(app, 'calcPipeErosion');
       assert.includes(app.el('ev_res').textContent, '✓ Sand erosion is within 0.1 mm/y');
-      // A tighter bend (R/D 1 → α 26.6°) erodes more than a 5D bend (α 5.7°).
+      // A tighter bend (R/D 1 → α 35.3°) erodes more than a 5D bend (α 17.5°).
       setv(app, { ev_sand: 2, ev_rd: 1 }); calc(app, 'calcPipeErosion'); const E1 = app.win.WTS_state.pipeErosion.E;
       setv(app, { ev_rd: 5 }); calc(app, 'calcPipeErosion'); const E5 = app.win.WTS_state.pipeErosion.E;
       assert.rel(E1, dnvBendRef({ lbPerDay: 10, vFps: Vm, dIn: D, rhoLbFt3: rho, muCp: muMixRef(Z, R, T, P), dpUm: 250, RD: 1 }).mpy, 1e-6);
@@ -574,7 +574,8 @@ module.exports = [
       assert.includes(errText(app, 'ev_res'), 'particle size');
       setv(app, { ev_dp: 250, ev_sand: 2 });
       // C selection: intermittent / sand / override
-      const Cof = (svc, sol) => { setv(app, { ev_svc: svc, ev_sol: sol, ev_c: '' }); calc(app, 'calcPipeErosion'); return app.win.WTS_state.pipeErosion.C; };
+      const Cof = (svc, sol) => { setv(app, { ev_svc: svc, ev_sol: sol, ev_c: '', ev_sand: sol === 'free' ? '' : 2 });      // 6.6: a sand rate counts as sand expected
+        calc(app, 'calcPipeErosion'); return app.win.WTS_state.pipeErosion.C; };
       assert.strictEqual(Cof('int', 'free'), 125, 'RP 14E intermittent');
       assert.strictEqual(Cof('cont', 'sand'), 70, 'sand continuous (conservative choice)');
       assert.strictEqual(Cof('int', 'sand'), 100, 'sand intermittent (conservative choice)');

@@ -192,7 +192,7 @@ module.exports = [
       assert.match(text(press('oilgas', 'Gas')), /^Gas Rate ?3,792\.554/); app.flush(2500); assert.strictEqual(lit().length, 0, 'for a moment only');
       let e = press('lineheat', 'T after choke'); assert.strictEqual(e.tagName, 'TD'); assert.match(text(e.parentNode), /^Choke manifold to heater/); assert.match(text(press(null, 'Hydrate margin')), /-22\.7/); assert.strictEqual(lit().length, 1, 'one line at a time');
       e = press('flowline', 'Flare header P'); assert.match(text(e), /flare header/i); assert.strictEqual(app.win.WTS_pageKit.get('flowline').panes.id(), 'flare'); assert.match(text(press(null, 'Checks')), /erosional velocity/);
-      e = press('pipelife', 'Shortest life'); assert.strictEqual(e.tagName, 'TR'); assert.match(text(e), /^Choke → Heater.*9\.7 days/); assert.match(text(press('hydrate', 'Hydrate T there')), /^Separator BPV/);
+      e = press('pipelife', 'Shortest life'); assert.strictEqual(e.tagName, 'TR'); assert.match(text(e), /^Choke → Heater.*5\.4 days/); assert.match(text(press('hydrate', 'Hydrate T there')), /^Separator BPV/);
       assert.ok(!/is-lit/.test(JSON.stringify(app.win.WTS_reportModel.page({})))); go(app, 'home'); app.flush(2500); assert.strictEqual(app.errors.length, 0);
     },
   },

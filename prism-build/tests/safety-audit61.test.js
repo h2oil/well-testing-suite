@@ -23,7 +23,7 @@
 // SA6 Pipe Service Life: the two INSPECT NOW lines of the page as it opens come from design pressures nobody entered (5,000 psig on
 //     Hose → SSV against a Barlow-type MAWP of 3,186 psig, 10,000 psig on SSV → Choke against 7,567 psig — both figures from the 6.1.1
 //     page). They are now ⚠ CHECK DESIGN P and the message names the pressure and where it comes from; a typed one is ✗ INSPECT NOW as
-//     before. Life and wall checks are untouched (Choke → Heater keeps 9.7 days INSPECT NOW, the page Status ATTENTION).
+//     before. Life and wall checks are untouched (Choke → Heater 5.4 days INSPECT NOW, the page Status ATTENTION).
 // SA7 Pipe Service Life table: a number is never wider than its field, in no unit system (34473.8 kPa(g) read 3447 at 1280 px in an earlier
 //     cut of this fix), the lists hold their names, the captions are whole, and all twelve columns are in view at 1440 px: 1,042 px of the
 //     1,077 a window with a scrollbar has (6.1.1: 1,268 px). Below that the table scrolls. Text widths: a digit = 1 ch, a point = 0.46 ch,
@@ -42,7 +42,7 @@
 //      the two), and the name of a third party's workbook is gone from the page and the sources.
 // SA11 Drawings: the Liquid Line vent stack (x 615-645) no longer stands over "ATM TANK", and the ESD Lo-Pilot PSL tags are above their
 //      taps, not in the band of the equipment names (boxes y 110-150, names at y 134).
-// SA12 Pipe Service Life headline: never OK while a row says CHECK DESIGN P (the stock sand of 50 lb/MMscf hides it behind the 9.7 days of
+// SA12 Pipe Service Life headline: never OK while a row says CHECK DESIGN P (the stock sand of 50 lb/MMscf hides it behind the 5.4 days of
 //      Choke → Heater; at 15, 5 and 0 lb/MMscf 6.1.1 said ATTENTION for the same two rows). And a design pressure is entered when somebody
 //      entered it, not when it differs from the default of its row: 5,000 typed over 5,000, 3,000 and 5,000 again, 1,440 on Heater →
 //      Separator with a 0.12 in wall (MAWP 2·20,000·0.12/(4.5 − 0.8·0.12) = 1,090 psig) are ✗ INSPECT NOW. Kept over a reload; a record of
@@ -347,9 +347,9 @@ module.exports = [
       // the page as it opens: two rows whose MAWP is below an untouched default design pressure
       assert.strictEqual(stat(1), 'CHECK DESIGN P', 'Hose → SSV (was INSPECT NOW)');
       assert.strictEqual(stat(2), 'CHECK DESIGN P', 'SSV → Choke (was INSPECT NOW)');
-      assert.strictEqual(stat(3), 'INSPECT NOW', 'Choke → Heater: 9.7 days, a real ✗');
-      assert.strictEqual(stat(4), 'MITIGATE'); assert.strictEqual(stat(5), 'HIGH VELOCITY'); assert.strictEqual(stat(0), 'HOSE');
-      assert.strictEqual(norm(app.el('wts_pl_minlife').textContent), '9.7 days'); assert.strictEqual(norm(app.el('wts_pl_status').textContent), 'ATTENTION');
+      assert.strictEqual(stat(3), 'INSPECT NOW', 'Choke → Heater: 5.4 days, a real ✗ (9.7 up to 6.5.1: angle in the bend, engineering check C2)');
+      assert.strictEqual(stat(4), 'INSPECT NOW', '17.3 days (30.9 up to 6.5.1)'); assert.strictEqual(stat(5), 'HIGH VELOCITY'); assert.strictEqual(stat(0), 'HOSE');
+      assert.strictEqual(norm(app.el('wts_pl_minlife').textContent), '5.4 days'); assert.strictEqual(norm(app.el('wts_pl_status').textContent), 'ATTENTION');
       let w = warns();
       assert.ok(w.indexOf('Hose → SSV: ⚠ Max allowable pressure (3186 psig) is below design pressure 5000 psig, the default of this row: column Design P. Enter the design pressure of this segment.') !== -1, JSON.stringify(w));
       assert.ok(w.indexOf('SSV → Choke: ⚠ Max allowable pressure (7567 psig) is below design pressure 10000 psig, the default of this row: column Design P. Enter the design pressure of this segment.') !== -1, JSON.stringify(w));
@@ -575,9 +575,9 @@ module.exports = [
         try {
           if (metric) U.setSystem('metric');
           at(app);
-          // S-1: as it opens the 9.7 days decide; with less sand the two open questions must not read OK
+          // S-1: as it opens the 5.4 days decide; with less sand the two open questions must not read OK
           assert.strictEqual(head(app), 'ATTENTION', w + 'as it opens'); assert.match(col(app), RED);
-          ['15', '5', '0'].forEach((sand) => {
+          ['8', '5', '0'].forEach((sand) => {      // 8 (15 up to 6.5.1): the most sand that leaves Choke → Heater its 30 days
             app.input('wts_pl_sand', metric ? String(parseFloat(sand) * 16.0185) : sand); app.flush(400);
             assert.deepStrictEqual([stat(app, 1), stat(app, 2)], ['CHECK DESIGN P', 'CHECK DESIGN P'], w + 'sand ' + sand);
             assert.strictEqual(head(app), 'CHECK DESIGN P', w + 'headline at sand ' + sand + ' (was OK, 6.1.1 ATTENTION)'); assert.match(col(app), YEL);

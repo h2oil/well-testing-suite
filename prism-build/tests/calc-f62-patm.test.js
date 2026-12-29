@@ -32,7 +32,7 @@ module.exports = [
     run(app, assert) {
       const f = app.win.WTS_pipeErosion_compute, all = erosionInputs(), one = (o) => f(app.toWin(o));
       const plain = all.map(one);
-      assert.strictEqual(sha(JSON.stringify(plain, (k, v) => typeof v === 'number' ? Number(v.toPrecision(11)) : v)), 'f00880ca26557ecf', 'B0: 200 results');
+      assert.strictEqual(sha(JSON.stringify(plain, (k, v) => typeof v === 'number' ? Number(v.toPrecision(11)) : v)), 'c0a604817e1bc1a1', 'B0: 200 results');      // pinned again in 6.6 (engineering check C2, E3.m3): the wear in a bend and, with a sand rate on a solids-free line, C and Ve; density and velocity of all 200 are those of 6.1
       const same = (patm) => all.forEach((o, i) => assert.strictEqual(JSON.stringify(one(Object.assign({}, o, { patm }))), JSON.stringify(plain[i]), 'patm ' + patm + ', input ' + i));
       same(''); same(null); same(PATM.erosionDefault);
       // hand: Vm = (QL/1000)·(9.35 + Z·R·T/(21.25·P)) / A, RP 14E, P = 10 + 12.2
@@ -45,7 +45,7 @@ module.exports = [
       assert.strictEqual(one(Object.assign({}, o, { p: -13 })).ok, true, 'and is 14.696 without it');
       // the page itself does not pass it yet (docs/V62-PLAN.md 13)
       go(app, 'pipesz'); app.win.calcPipeErosion(); const h0 = html(app, 'ev_res'); site(app, 12.2); app.win.calcPipeErosion(); assert.strictEqual(html(app, 'ev_res'), h0, 'Erosional Velocity page as in 6.1');
-      assert.strictEqual(sha(h0), '1301abd4d4142ee2', 'B0: the result box');
+      assert.strictEqual(sha(h0), 'f359a52147ca9c99', 'B0: the result box');      // 6.6 (C2): the angle in its notes
     },
   },
   {
