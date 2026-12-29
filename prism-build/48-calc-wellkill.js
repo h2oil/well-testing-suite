@@ -98,6 +98,11 @@
         }
         return _fmt(v, d) + ' ' + impLabel;
     }
+    // a pressure or a power in a message, rounded to the safe side (up: what is missing or needed; down: what is left)
+    function _side(v, cat, impLabel, up) {
+        var U = G.WTS_units, f = _metric() && U.format ? U.format(v, cat) : null, x = f ? f.value : v, e = 1e-9 * Math.max(1, Math.abs(x)) + 1e-7;
+        return _fmt(up ? Math.ceil(x - e) : Math.floor(x + e), 0) + ' ' + (f ? f.label : impLabel);
+    }
     function _grad(psiFt) { return _metric() ? _fmt(psiFt * PSIFT_TO_KPAM, 3) + ' kPa/m' : _fmt(psiFt, 4) + ' psi/ft'; }
     function _tag(map) { var U = G.WTS_units; if (!U || !U.tagInput) return; for (var id in map) U.tagInput(id, map[id]); }
     function _canon(fn) { var U = G.WTS_units; return (U && U.runCanonical) ? U.runCanonical(fn) : fn(); }
@@ -610,6 +615,20 @@
         return h;
     }
 
+    // 6.6: internal yield of new pipe, 0.875 × 2 × yield × wall / OD, of the tubing down to the packer; of several sections the lowest. null = no OD known. The grade of the
+    // pipe is not known here, so the two common ones are shown
+    function _burst(r, rec) {
+        var a = rec ? rec.path.sections.filter(function (g) { return g.kind === 'tubing' && _fin(g.od_in); }).map(function (g) { return [g.od_in, g.id_in]; }) : r.tubing ? [[r.tubing.od, r.tubing.id]] : [];
+        var k = Math.min.apply(null, a.map(function (x) { return 0.875 * (x[0] - x[1]) / x[0]; }));
+        return _fin(k) && k > 0 ? { j55: 55000 * k, l80: 80000 * k } : null;
+    }
+    // the highest pressure the page allows or asks for at the wellhead: with the pump stopped, and while pumping
+    function _highest(r) {
+        var L = r.limits, s = r.bullhead.schedule, f = r.bullhead.friction;
+        return { still: Math.max.apply(null, [L.maspStart].concat(s.map(function (x) { return x.masp; }))), pump: f ? Math.max.apply(null, [L.pumpEnd].concat(s.map(function (x) { return x.maspPump; }))) : -Infinity };
+    }
+    function _endTight(L) { return L.maspEnd > 0 && L.maspEnd < WINDOW_FRAC * L.pFrac && !L.killFracs; }
+
     function _paintKill(r, st) {
         var res = _byId('wk_res'), rec = st && st.rec, X = rec && r.ok ? r.bullhead : null;      // X: the bullhead over the sections of the schematic (6.2)
         if (!res) return;
@@ -628,6 +647,7 @@
         var kv = '';
         if (k.belowBalance) kv += _bad('Selected kill fluid is below the balance density; it will not kill the well.');
         else if (k.belowKwf) kv += _warn('Selected kill fluid is below the calculated kill weight; overbalance is ' + P(k.obActual) + '.');
+        else if (k.obActual < 1) kv += _warn('The kill fluid only balances the reservoir: there is no overbalance.');
         else kv += _ok('Kill fluid gives ' + P(k.obActual) + ' overbalance at the top perforation.');
         var cl = k.climb;
         if (cl) kv += _warn('The well climbs through its perforations: at ' + _ft2(cl.md) + ' the TVD is ' + _ft2(cl.tvd) + ', ' + ft(cl.up) + ' less than at the top perforation. The kill column there is ' + P(cl.hyd) + ', ' + P(Math.abs(cl.ob)) + (cl.ob < 0 ? ' below' : ' above') + ' the reservoir pressure entered. That one belongs to the top perforation; check the kill weight for the higher ones.');
@@ -671,8 +691,12 @@
         if (L.windowStart <= 0) pv += _bad('Shut-in tubing pressure is at or above the maximum surface pressure: bullheading would fracture the formation.');
         else if (L.windowStart < WINDOW_FRAC * L.pFrac) pv += _warn('Narrow bullhead window at the start: ' + P(L.windowStart) + ' between shut-in pressure and the fracture limit.');
         else if (!L.killFracs) pv += _ok('Bullhead window at the start is ' + P(L.windowStart) + ' above the shut-in tubing pressure.');
+        if (_endTight(L)) pv += _warn('Only ' + _side(L.maspEnd, 'pressure', 'psi', false) + ' to the fracture pressure' + (L.shoe && L.shoe.end < L.perfEnd ? ' at the casing shoe' : '') + ' when the kill fluid is at the perforations.');
         if (cl && (cl.start < L.maspStart - 0.5 || cl.end < L.maspEnd - 0.5)) pv += _warn('The limits below are for the top perforation. At ' + _ft2(cl.tvd) + ' TVD, where the open interval is least deep, the same fracture gradient allows ' + P(Math.min(cl.start, L.maspStart)) + ' at start and ' + P(Math.min(cl.end, L.maspEnd)) + ' at end.');
         if (L.maspEnd <= 0 && !L.killFracs) pv += _bad('Maximum surface pressure reaches zero before the kill fluid reaches the perforations.');
+        if (st && st.inp && st.inp.sfg > 0 && !L.shoe) pv += _warn('The casing shoe is not checked: enter its TVD too.');      // the other way round is an error of the calculation
+        var bu = _burst(r, rec), top = _highest(r), held = function (p) { return 'The highest pressure here, ' + P(p) + ', is more than this tubing holds in J55 (' + P(bu.j55) + ')' + (p > bu.l80 ? ' and in L80 (' + P(bu.l80) + ')' : '') + '. These limits come from the fracture pressure only: the lowest of tubing burst, wellhead and lines is your limit.'; };
+        if (bu && top.still > bu.j55) pv += _warn(held(top.still));
         if (b.friction && L.pumpOverStatic) pv += _warn('At this pump rate the pump pressure at the end (' + P(L.pumpEnd) + ') exceeds the static maximum surface pressure; only the friction loss keeps the perforations below fracture pressure. Slow the pump near the end.');
         else if (b.friction) pv += _ok('Pump pressure at the end (' + P(L.pumpEnd) + ', with ' + P(b.friction.total) + ' friction) stays below the static maximum surface pressure.');
         h += '<div class="rbox" id="wk_lim">' + on('sheet') + '<div class="rbox-title">Surface Pressure Limits</div>' +
@@ -681,7 +705,8 @@
             _row('Shut-in tubing pressure, estimated', P(L.sithp)) +
             _row('Max surface pressure at start', P(L.maspStart)) +
             _row('Max surface pressure at end', P(L.maspEnd)) +
-            _row('Surface pressure needed at end', P(L.endReq)) + '</section>' + on('pump', b.friction ? 'wts-fold wk-fr' : '') + (b.friction ? '<button type="button" class="wts-fold-b"><span class="wts-fold-t">Friction at the pump rate</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' : '') +
+            _row('Surface pressure needed at end', P(L.endReq)) +
+            (bu ? _row('Burst of this tubing, new pipe, J55 / L80', P(bu.j55) + ' / ' + P(bu.l80)) : '') + '</section>' + on('pump', b.friction ? 'wts-fold wk-fr' : '') + (b.friction ? '<button type="button" class="wts-fold-b"><span class="wts-fold-t">Friction at the pump rate</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' : '') +
             (b.friction ? _row('Pump rate', _u(b.friction.rate, 'volume', 2, 'bbl', 3) + '/min') +
                 (X ? _tbl(['Friction section', 'ID', 'Velocity', 'Reynolds number', 'Regime', 'Fanning f', 'Friction'], b.friction.sections.map(function (z) {
                     return [ft(z.from) + ' to ' + ft(z.to), _in3(z.d), _u(z.v, 'velocity', 2, 'ft/s'), _fmt(z.nre, 0), z.regime, _fixed(z.f, 5), P(z.dp)];
@@ -704,6 +729,7 @@
             _tbl(['Pumped', 'Volume', 'Strokes', 'Front MD', 'Shut-in pressure', 'Max surface pressure'].concat(b.friction ? ['Kill-fluid friction', 'Max pump pressure at rate'] : []), b.schedule.map(function (s) {
                 return [s.pct + ' %', V(s.vol), _fmt(Math.round(s.strokes), 0), ft(s.frontMd), P(s.sitp), P(s.masp)].concat(b.friction ? [P(s.friction), P(s.maspPump)] : []);
             })) + (rec ? '' : _frontLines(st && st.inp, k.used)) +
+            (bu && top.pump > bu.j55 && top.pump > Math.max(top.still, bu.j55) + 0.5 ? _warn(held(top.pump)) : '') +
             _note('Shut-in and maximum surface pressures are static: no gas migration, incompressible fluids. Friction (v3.0) is ' +
                 'for the kill fluid as a Newtonian fluid of the entered viscosity at pump output × speed: Fanning f = 16/Re laminar ' +
                 '(Re < 2,100), Colebrook turbulent, dp/dL = f·ρ·v²/(25.8·d) (Bourgoyne et al., Applied Drilling Engineering, §4.6). ' +
@@ -721,6 +747,7 @@
         else if (U.heavier === 'annulus') uv += _warn('Annulus fluid is heavier: on communication the annulus will U-tube into the tubing, up to ' + P(-U.dp) + ' difference at the packer.');
         else uv += _ok('Tubing and annulus fluids balance at the packer.');
         if (U.onVacuum) uv += _warn('If the formation takes fluid, the tubing will go on vacuum with a static fluid level at about ' + ft(U.level) + ' TVD.');
+        else if (k.belowBalance) uv += _bad('The column is ' + _side(-k.obActual, 'pressure', 'psi', true) + ' short of the reservoir pressure: the well flows unless that pressure is held at surface.');
         else uv += _ok('Kill fluid column does not exceed reservoir pressure; the tubing stays full.');
         h += '<div class="rbox"><div class="rbox-title">U-tube Check</div>' +
             _row('Pressure difference at packer, tubing minus annulus', P(U.dp)) +
@@ -1210,10 +1237,14 @@
             }
             if (wr && !wr.bad) _examples(wr, (_fin(_num('wk_dk_pres')) ? [] : ['pres']).concat('fg')).forEach(function (x) { notes.push(x.text); });
         }
+        // burst of the pipe the fluid goes down, when its OD is known: the tubing chosen above, the sections of the schematic or the strings of a taken path with this ID
+        var wp = schem && !pulled ? _pathRec() : null, bores = inj.segments ? inj.segments.map(function (g) { return g.id; }) : [inj.d_in];
+        var inPipe = inj.kind !== 'pipe' ? [] : (pulled ? pulled.pipes || [] : wp && !wp.bad ? wp.path.sections.filter(function (g) { return g.kind === 'tubing' && _fin(g.od_in); }).map(function (g) { return { od: g.od_in, id: g.id_in }; }) : tub ? [tub] : []).filter(function (z) { return z.od > z.id && bores.some(function (d) { return Math.abs(z.id - d) < 0.005; }); });
+        var burst = inPipe.length ? inPipe.map(function (z) { return _burst({ tubing: z }); }).sort(function (p, q) { return p.j55 - q.j55; })[0] : null;
         return { input: { path: path, p_res_psig: pres, p_exit_psig: pexit, kill_ppg: ppg, rheo: rs.spec || { model: 'newtonian', mu_cp: mu }, inj: inj,
                  pump: { curve: ls.curve || [], hhpMax: _fin(_num('wk_dk_hhp')) ? _num('wk_dk_hhp') : null },
                  frac: { fg_ppg: _fin(fg) ? fg : null, tvd_ft: tvd, shoe: (_fin(stvd) && stvd > 0 && _fin(sfg)) ? { tvd_ft: stvd, sfg_ppg: sfg } : null },
-                 grid: ls.ppg && ls.gpm ? { ppg: ls.ppg, gpm: ls.gpm } : { ppg: [], gpm: [] } }, rheoWarn: rs.warn, refuse: refuse, notes: notes, pulled: pulled, lists: ls };
+                 grid: ls.ppg && ls.gpm ? { ppg: ls.ppg, gpm: ls.gpm } : { ppg: [], gpm: [] } }, rheoWarn: rs.warn, refuse: refuse, notes: notes, pulled: pulled, lists: ls, burst: burst };
     }
     function _dkOpen() { var e = _byId('wk_dk_on'); return !!(e && e.checked); }
     function _dkToggle() {
@@ -1254,12 +1285,20 @@
         }
         var inp = x.input, k = r.minRate, m = r.atMin;
         var v = '';
-        if (r.dead0) v += _ok('At ' + _ppgMet(inp.kill_ppg) + ' the static column alone holds the reservoir: no kill rate is needed.');
+        if (r.dead0) v += _warn('Once the path is full of ' + _ppgMet(inp.kill_ppg) + ' fluid (' + _u(r.path_bbl, 'volume', 0, 'bbl', 1) + ') it holds the reservoir. The rate needed to fill it against the flow is not worked out here.');
         else if (k) v += _ok('Minimum kill rate ' + Q(k.gpm) + ' (' + QV(k) + ') with ' + _ppgMet(inp.kill_ppg) + ' kill fluid.');
         else v += _bad('No rate up to ' + Q(20000) + ' kills the well with this fluid.');
-        if (m && m.pumpOk === true) v += _ok('The pump delivers the kill rate: ' + P(m.pPump) + ' needed, ' + P(m.pMaxPump) + ' available.');
-        else if (m && m.pumpOk === false) v += _bad('The pump cannot deliver the kill rate: ' + P(m.pPump) + ' needed' + (m.pMaxPump != null ? ', ' + P(m.pMaxPump) + ' available' : '') + '.');
-        else if (m && m.pPump != null) v += _warn('No pump-curve data at the kill rate.');
+        var hp = _byId('wk_dk_hhp');
+        if (r.hhpBad) { v += _bad('The pump power limit must be above 0, or blank.'); if (hp && hp.classList) hp.classList.add('input-err'); }
+        else if (m && m.powerOk === false) v += _bad('The kill rate needs ' + _side(m.hhp, 'power', 'hp', true) + ' at the pump; the limit entered is ' + _u(r.hhpMax, 'power', 1, 'hp') + '.' + (r.qMaxPump ? ' The pump gives at most ' + Q(r.qMaxPump.gpm) + ' at ' + P(r.qMaxPump.p) + '.' : ''));
+        if (r.hhpBad) { /* nothing is said about the pump */ }
+        else if (m && m.pumpOk === true) v += _ok('The pump delivers the kill rate: ' + P(m.pPump) + ' needed, ' + P(m.pAvail) + ' available.');
+        else if (m && m.pPump != null && m.pMaxPump != null && (m.powerOk !== false || m.pPump > m.pMaxPump)) v += _bad('The pump cannot deliver the kill rate: ' + P(m.pPump) + ' needed, ' + P(m.pMaxPump) + ' available.');
+        else if (m && m.powerOk === true && x.lists.curve && !x.lists.curve.length) v += _warn('The power is within the limit entered. The pressure is not checked: enter the pump curve.');
+        else if (m && m.pPump != null && m.pMaxPump == null) v += _warn('No pump-curve data at the kill rate.' + (m.powerOk ? ' The power is within the limit entered.' : ''));
+        else if (m && m.pPump == null && r.hhpMax != null) v += _warn('The pump power limit is not checked: no pump pressure is worked out for this injection path.');
+        var bu = m && m.pPump != null ? x.burst : null;      // the pump curve and the power say nothing about the pipe the fluid goes down
+        if (bu && m.pPump > bu.j55) v += _warn('The pump pressure at the kill rate, ' + P(m.pPump) + ', is more than this tubing holds as new pipe in J55 (' + P(bu.j55) + ')' + (m.pPump > bu.l80 ? ' and in L80 (' + P(bu.l80) + ')' : '') + '. Check its grade, or take a heavier fluid.');
         x.notes.forEach(function (t) { v += _warn(_esc(t)); });
         if (r.frac && r.frac.perfs) v += r.frac.perfs.ok ? _ok('Bottomhole pressure ' + P(r.frac.perfs.p) + ' stays below the fracture pressure at the perforations (' + P(r.frac.perfs.limit) + ').') : _bad('Bottomhole pressure ' + P(r.frac.perfs.p) + ' exceeds the fracture pressure at the perforations (' + P(r.frac.perfs.limit) + ').');
         if (r.frac && r.frac.shoe) v += r.frac.shoe.ok ? _ok('Shoe pressure ' + P(r.frac.shoe.p) + ' below its fracture limit (' + P(r.frac.shoe.limit) + ').') : _bad('Shoe pressure ' + P(r.frac.shoe.p) + ' above its fracture limit (' + P(r.frac.shoe.limit) + ').');
@@ -1275,7 +1314,7 @@
             // what the lists were read as (6.2 lists only: a page of 6.1 keeps its rows)
             (_listStamped() && x.lists.curve && x.lists.curve.length ? _row('Pump curve used', x.lists.curve.slice().sort(function (p, q) { return p[0] - q[0]; }).slice(0, 12).map(function (p) { return Q(p[0]) + ' at ' + P(p[1]); }).join('; ')) : '') +
             (_listStamped() && r.grid && r.grid.length ? _row('Densities used', r.grid.map(function (g) { return _ppgMet(g.ppg); }).join(', ')) + _row('Rates used', r.grid[0].rows.map(function (z) { return Q(z.gpm); }).join(', ') || 'none') : '') +
-            (r.qMaxPump ? _row('Largest rate the pump delivers', Q(r.qMaxPump.gpm) + ' at ' + P(r.qMaxPump.p) + (r.qMaxPump.atEnd ? ' (end of the curve)' : '')) : '') +
+            (r.qMaxPump ? _row('Largest rate the pump delivers', Q(r.qMaxPump.gpm) + ' at ' + P(r.qMaxPump.p) + (r.qMaxPump.atEnd ? ' (end of the curve)' : x.lists.curve && x.lists.curve.length > 1 ? '' : ' (by the power limit alone)')) : '') +
             (ms ? ms.map(function (an) { return _row('Pump pressure against MAASP annulus ' + _esc(an.name), P(m.pPump) + ' vs ' + P(an.maasp_psi) + (m.pPump > an.maasp_psi ? ' — above' : ' — below')); }).join('') : '') +
             v;
         (r.warnings || []).forEach(function (w) {
@@ -1337,12 +1376,12 @@
         var S = G.WTS_state && G.WTS_state.wcd, wr = S && S.result && S.result.ok && !S.stale ? S.result : null, key = _str('wk_dk_wpath');
         var staleNote = (S && S.result && S.stale) ? _warn('The last worst-case discharge run is from previous inputs: it is not used; the path is taken from the stored well model.') : '';
         if (key === 'auto' || !key) key = wr && wr.maxP10 ? wr.maxP10.key : 'tubing';
-        var r = D.fromWcd(wr, Mm.read(), key);
+        var M = Mm.read(), r = D.fromWcd(wr, M, key);
         if (!r || !r.ok) { say(_bad(_esc((r && r.errors && r.errors[0]) || 'The path could not be taken from the well model.'))); return; }
         // the first segment of an annulus path can be the bore below the tubing: the path is an annulus when any part of it is
         var ip = r.input.path, kind = ip.segments.some(function (g) { return g.kind === 'annulus'; }) ? 'annulus' : 'pipe', lb = String(r.label || r.pathKey).slice(0, 60), h = _h16(JSON.stringify([ip, r.input.inj]));
         if (!h) { say(_warn('The take cannot be recorded (the run-snapshot engine is not loaded): nothing was taken.')); return; }
-        DK.pulled = { input: r.input, pathKey: r.pathKey, label: lb, hash: h };
+        DK.pulled = { input: r.input, pathKey: r.pathKey, label: lb, hash: h, pipes: ((M.well && M.well.strings) || []).filter(function (s) { return s && s.kind === 'tubing' && s.od > 0 && s.id > 0; }).map(function (s) { return { od: s.od, id: s.id }; }) };
         var U = G.WTS_units, set = function (id, v) { var e = _byId(id); if (!e || !_fin(v)) return; var ap = U && U.applyCanonical ? U.applyCanonical(e, v) : null; if (ap === null) e.value = String(Math.round(v * 1000) / 1000); };
         set('wk_dk_pres', r.input.p_res_psig); set('wk_dk_pexit', 0); set('wk_dk_md', r.input.path.md_ft); set('wk_dk_tvd', r.input.path.tvd_ft);
         var pe = _byId('wk_dk_path'); if (pe) pe.value = kind;
@@ -1406,14 +1445,14 @@
     // ── the form of the page (6.6: WTS_pageKit, docs/UI-PLAN.md 5.3) ─────────────────────────────────────────────────────────────────────
     var LAST = {}, BR_ALL = false, ALL_ROWS = false;            // the last results (for the answers); the brine table shows all brines
     function _answers(F) {
-        var a = LAST.kill, ok = !!(a && a.ok), P = function (v) { return _u(v, 'pressure', 0, 'psi'); }, k = ok ? a.kill : null, b = ok ? a.bullhead : null, L = ok ? a.limits : null, U = ok ? a.utube : null, d = '—', un = _u(0, 'pressure', 0, 'psi').replace(/^[-\d.,\s]+/, '');
+        var a = LAST.kill, ok = !!(a && a.ok), P = function (v) { return _u(v, 'pressure', 0, 'psi'); }, k = ok ? a.kill : null, b = ok ? a.bullhead : null, L = ok ? a.limits : null, U = ok ? a.utube : null, d = '—', un = _u(0, 'pressure', 0, 'psi').replace(/^[-\d.,\s]+/, ''), wr = _pathRec(), bu = ok ? _burst(a, wr && !wr.bad ? wr : null) : null, top = ok ? _highest(a) : null;
         return [
-            { label: 'Kill fluid', value: ok ? (_metric() ? _fmt(k.used * KGM3_PER_PPG, 0) + ' kg/m³' : _fixed(k.used, 2) + ' ppg') : d, st: !ok ? null : k.belowBalance ? 'bad' : k.belowKwf ? 'warn' : 'ok', open: 'sheet', title: 'Kill fluid used' },
+            { label: 'Kill fluid', value: ok ? (_metric() ? _fmt(k.used * KGM3_PER_PPG, 0) + ' kg/m³' : _fixed(k.used, 2) + ' ppg') : d, st: !ok ? null : k.belowBalance ? 'bad' : k.belowKwf || k.obActual < 1 ? 'warn' : 'ok', open: 'sheet', title: 'Kill fluid used' },
             { label: 'To pump' + (ok ? ', ' + _fmt(Math.ceil(b.strokes - 1e-9), 0) + ' stk' : ''), value: ok ? _u(b.pumped, 'volume', 1, 'bbl', 2) : d, open: 'pump', title: 'Total to pump and pump strokes' },
             { label: 'Time', value: ok && b.minutes != null ? _fmt(b.minutes, 1) + ' min' : d, open: 'pump', title: 'Pumping time at the pump speed' },
-            { label: 'Max surface P (' + un + ')', value: ok ? P(L.maspStart).replace(/\s*[^\d\s]+$/, '') + ' → ' + P(L.maspEnd).replace(/\s*[^\d\s]+$/, '') : d, st: !ok ? null : L.windowStart <= 0 || L.killFracs || L.maspEnd <= 0 ? 'bad' : L.windowStart < WINDOW_FRAC * L.pFrac ? 'warn' : 'ok', open: 'sheet', title: 'Maximum surface pressure at start and at end (' + un + ')' },
-            { label: 'Pump P at end', value: ok && b.friction ? P(L.pumpEnd) : d, st: !ok || !b.friction ? null : L.pumpOverStatic ? 'warn' : 'ok', open: 'pump', title: 'Pump pressure to keep injecting at the end' },
-            { label: 'U-tube', value: ok ? P(Math.abs(U.dp)) : d, st: !ok ? null : U.heavier === 'tubing' || U.heavier === 'annulus' || U.onVacuum ? 'warn' : 'ok', open: 'sheet', title: 'Pressure difference between tubing and annulus at the packer' }];
+            { label: 'Max surface P (' + un + ')', value: ok ? P(L.maspStart).replace(/\s*[^\d\s]+$/, '') + ' → ' + P(L.maspEnd).replace(/\s*[^\d\s]+$/, '') : d, st: !ok ? null : L.windowStart <= 0 || L.killFracs || L.maspEnd <= 0 ? 'bad' : L.windowStart < WINDOW_FRAC * L.pFrac || _endTight(L) || (bu && top.still > bu.j55) || (!L.shoe && _canon(function () { return _num('wk_sfg'); }) > 0) ? 'warn' : 'ok', open: 'sheet', title: 'Maximum surface pressure at start and at end (' + un + ')' },
+            { label: 'Pump P at end', value: ok && b.friction ? P(L.pumpEnd) : d, st: !ok || !b.friction ? null : L.pumpOverStatic || (bu && L.pumpEnd > bu.j55) ? 'warn' : 'ok', open: 'pump', title: 'Pump pressure to keep injecting at the end' },
+            { label: 'U-tube', value: ok ? P(Math.abs(U.dp)) : d, st: !ok ? null : k.belowBalance && !U.onVacuum ? 'bad' : U.heavier === 'tubing' || U.heavier === 'annulus' || U.onVacuum ? 'warn' : 'ok', open: 'sheet', title: 'Pressure difference between tubing and annulus at the packer' }];
     }
     // the brines that reach the kill fluid and the next lighter one; the report has all of them
     function _brines(F) {
@@ -1448,7 +1487,6 @@
             wk_ann: ['Annulus fluid density', 0, 25, 'ppg', { above: true }], wk_od: ['Over-displacement', 0, 100, '%'], wk_pump: ['Pump output per stroke', 0.001, 2, 'bbl'], wk_spm: ['Pump speed', 1, 300, 'strokes per minute', { blank: true }], wk_rough: ['Pipe roughness', 0, 0.01, 'in'], wk_mu: ['Kill fluid viscosity', 0.3, 100, 'cp'], wk_wf: ['Well fluid density', 0, 25, 'ppg'], wk_ghl: ['Liquid holdup', 0, 100, '%'], wk_gsg: ['Gas gravity', 0.55, 3, ''], wk_gz: ['Average Z-factor', 0.2, 2, ''],  wk_sfg: ['Fracture gradient at the shoe', 6, 25, 'ppg', { blank: true }],
             wk_gp: ['Known pressure', 0, 30000, 'psig'], wk_gtvd: ['Column TVD', 0, 40000, 'ft', { above: true }], wk_grho: ['Liquid density', 0, 25, 'ppg', { above: true }], wk_gt: ['Average temperature', -40, 500, '°F'] },
         keep: ['#wk_dk_unpull'],
-        checks: function () { var on = function (id) { var v = _canon(function () { return _num(id); }); return _fin(v) && v > 0; }, d = on('wk_stvd'), g = on('wk_sfg'); return g && !d ? [{ st: 'warn', tab: 'sheet', text: 'The casing shoe is not checked: enter its TVD too.' }] : []; },      // the other way round is an error of the calculation
         after: function (F) {
             // an error stands where its numbers are missing, and the tab of its fields says so
             var E = F.root.querySelectorAll('#wk_res>.val-error,#wk_gres>.val-error,#wk_dkres .val-error'), pn = { wk_res: 'sheet pump brines', wk_gres: 'gradient', wk_dkres: 'dynamic' }, at = {};

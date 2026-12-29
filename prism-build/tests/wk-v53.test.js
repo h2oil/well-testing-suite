@@ -107,13 +107,15 @@ module.exports = [
           const t = String(a.el('pgBody').textContent);
           // 6.2 (docs/V62-PLAN.md 6.6 and 11.1, changed on purpose): the depths the page opens with show one more line under the schedule; everything else is the 5.2 report
           const more = (i) => i.type === 'note' && i.text === '⚠ The true vertical depth grows more than the measured depth between packer and perforations: check these depths.', lines = m.results.reduce((n, s) => n + s.items.filter(more).length, 0);
-          m.results.forEach((s) => { s.items = s.items.filter((i) => !more(i)); });
-          return { lines, m: JSON.stringify({ title: m.title, inputs: m.inputs, results: m.results, notes: m.notes }), nan: /NaN|Infinity|undefined/.test(t), card: !!a.el('wk_dkcard') };
+          // 6.6 (engineering check, B7): one row more, the burst of the tubing beside the surface limits
+          const burst = (i) => i.label === 'Burst of this tubing, new pipe, J55 / L80', rows = m.results.reduce((n, s) => n + s.items.filter(burst).length, 0);
+          m.results.forEach((s) => { s.items = s.items.filter((i) => !more(i) && !burst(i)); });
+          return { lines, rows, m: JSON.stringify({ title: m.title, inputs: m.inputs, results: m.results, notes: m.notes }), nan: /NaN|Infinity|undefined/.test(t), card: !!a.el('wk_dkcard') };
         } finally { if (a.dispose) a.dispose(); }
       };
       const f = model({ '48-calc-wellkill.js': FROZEN }), c = model();
       assert.ok(c.card && !f.card, 'the card exists on the 5.3 page only');
-      assert.strictEqual(c.m, f.m, 'same report model'); assert.deepStrictEqual([c.lines, f.lines], [1, 0], 'the one line of 6.2');
+      assert.strictEqual(c.m, f.m, 'same report model'); assert.deepStrictEqual([c.lines, f.lines, c.rows, f.rows], [1, 0, 1, 0], 'the one line of 6.2 and the one row of 6.6');
       assert.ok(!c.nan, 'no NaN / Infinity / undefined on the page');
     },
   },

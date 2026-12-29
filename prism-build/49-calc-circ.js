@@ -36,6 +36,7 @@
     var LABEL = 'provisional — not verified against a published example';
     var FLUIDS_KEY = 'wts_rheo_fluids';
     var NROW = 5, NOLD = 3;      // rows of the card; rows of release 6.0
+    var DEN = [6, 25];           // ppg: what a density may be, as on Well Kill
     var UNITS = {
         circ_q: 'liquidRateSmall', circ_rho: 'densityLiquid', circ_mu: 'viscosity', circ_tvd: 'length',
         circ_surf: 'pressure', circ_tools: 'pressure', circ_back: 'pressure', circ_frac: 'densityLiquid',
@@ -63,6 +64,11 @@
         return _fmt(v, d) + ' ' + impLabel;
     }
     function _den(v) { return _u(v, 'densityLiquid', 4, 'ppg', 4); }
+    // the limits of a density, rounded into the range, so that the number of the message is taken when it is typed
+    function _range() { var U = G.WTS_units, f = function (v, up) { if (!(_metric() && U.format)) return _fmt(v, 2) + ' ppg'; var x = U.format(v, 'densityLiquid'); return _fmt((up ? Math.ceil(x.value * 1000 - 1e-6) : Math.floor(x.value * 1000 + 1e-6)) / 1000, 3) + ' ' + x.label; }; return f(DEN[0], true) + ' and ' + f(DEN[1], false); }
+    // the largest trip speed, rounded down: typed in, it passes
+    function _down(v) { var U = G.WTS_units, f = _metric() && U.format ? U.format(v, 'tripSpeed') : null; return _fmt(Math.floor((f ? f.value : v) * 10 + 1e-6) / 10, 1) + ' ' + (f ? f.label : 'ft/min'); }
+    function _denOut(list) { return list.map(function (x) { var v = _num(x[0]); return _fin(v) && !(v >= DEN[0] - 1e-9 && v <= DEN[1] + 1e-9) ? x[1] + ' must be between ' + _range() + (x[2] ? ', or blank.' : '.') : ''; }).filter(Boolean); }
     function _p(v) { return _u(v, 'pressure', 1, 'psi', 0); }
     function _tag(map) { var U = G.WTS_units; if (!U || !U.tagInput) return; for (var id in map) U.tagInput(id, map[id]); }
     function _canon(fn) { var U = G.WTS_units; return (U && U.runCanonical) ? U.runCanonical(fn) : fn(); }
@@ -287,8 +293,11 @@
             return R.joins.map(function (j) { return [String(by[j.inner]).slice(0, 40), String(by[j.inner === j.upper ? j.lower : j.upper]).slice(0, 40), j.from, j.to]; });
         } catch (e) { return []; }
     }
+    // a TVD deeper than the MD cannot be: the numbers stand, nothing passes on them
+    function _deep(c) { return !!(c && c.tvd_ft > c.md_ft + 0.5); }
+    function _deepSaid(c) { return _bad('The string bottom TVD, ' + _u(c.tvd_ft, 'length', 1, 'ft', 1) + ', is deeper than its MD, ' + _u(c.md_ft, 'length', 1, 'ft', 1) + ': check the depths.'); }
     // a check that passes on numbers known to read too good is no pass (a ✗ stays one)
-    function _pass(t) { return _stungSaid() ? _warn('Not assessed, because the annulus is taken around the smaller pipe: ' + t.replace(/\.$/, '') + ' on these numbers.') : _ok(t); }
+    function _pass(t, c) { return _deep(c) ? _warn('Not assessed, because the TVD is deeper than the MD: ' + t.replace(/\.$/, '') + ' on these numbers.') : _stungSaid() ? _warn('Not assessed, because the annulus is taken around the smaller pipe: ' + t.replace(/\.$/, '') + ' on these numbers.') : _ok(t); }
     function _stungSaid() {
         var t = _str('circ_inner'), k = null; if (!t) return '';
         try { k = JSON.parse(t); } catch (e) { return ''; }
@@ -543,12 +552,13 @@
         if (!H) { res.innerHTML = _warn('The hydraulics engine is not loaded.'); return null; }
         var sp = _spec(), rs = _rheoSpec(), R = H.rheo(rs.spec), k = _rec(), no = _stop(sp); SURV = !!sp.survey;
         _schemUi();
+        no = no.concat(_denOut([['circ_rho', 'Fluid density'], ['circ_frac', 'Fracture EMW', 1]]));
         if (no.length) { _errs('circ_res', no); return null; }
         if (!R.ok) { _errs('circ_res', R.errors); return null; }
         sp.rheo = R;
         var r = H.circulate(sp);
         if (!r.ok) { _errs('circ_res', r.errors); return r; }
-        var v = '', inn = _innerSaid();
+        var v = _deep(r) ? _deepSaid(r) : '', inn = _innerSaid();
         if (inn) v += _warn(inn);
         if (_stungSaid()) v += _warn(_stungSaid());
         if (k) {
@@ -560,7 +570,7 @@
         if (rs.warn) v += _warn(rs.warn);
         if (sp.surveyMissing && sp.tvdSrc === 'schem') v += _warn('No survey was taken from the well schematic: MD to TVD is linear to the TVD above.');
         else if (sp.surveyMissing) v += _warn('The Well Performance well model has no usable survey: MD to TVD is linear to the TVD above.');
-        if (r.fracOk === true) v += _pass('EMW at bottom incl. back pressure ' + _den(r.emwBottom_ppg) + ' is at or below the fracture EMW ' + _den(r.frac_ppg) + '.');
+        if (r.fracOk === true) v += _pass('EMW at bottom incl. back pressure ' + _den(r.emwBottom_ppg) + ' is at or below the fracture EMW ' + _den(r.frac_ppg) + '.', r);
         else if (r.fracOk === false) v += _bad('EMW at bottom incl. back pressure ' + _den(r.emwBottom_ppg) + ' is above the fracture EMW ' + _den(r.frac_ppg) + '.');
         var turbAnn = r.sections.some(function (x) { return x.kind === 'annulus' && x.regime !== 'laminar'; });
         if (R.model !== 'newtonian' && turbAnn) v += _warn('Turbulent annulus flow with a rheology model: the result is below the Newtonian rule (smooth-wall fit), so the ECD and fracture margin read low.');
@@ -616,6 +626,7 @@
         var H = _H();
         if (!H) { res.innerHTML = _warn('The hydraulics engine is not loaded.'); return null; }
         var sp = _spec(), rs = _rheoSpec(), R = H.rheo(rs.spec), k = _rec(), no = _stop(sp);
+        no = no.concat(_denOut([['circ_rho', 'Fluid density'], ['circ_pore', 'Pore-pressure EMW', 1], ['circ_tfrac', 'Fracture EMW', 1]]));
         if (no.length) { _errs('circ_sres', no); return null; }
         if (!R.ok) { _errs('circ_sres', R.errors); return null; }
         // the annulus sections of the circulation geometry (same rule as circulate)
@@ -630,16 +641,23 @@
         var r = H.surgeSwab({ vp_ftmin: _num('circ_vp'), end: end, kc: _fin(kc) ? kc : undefined, sections: secs, tvd_ft: c.tvd_ft, rho_ppg: sp.rho_ppg,
             back_psi: sp.back_psi, rheo: R, pore_ppg: _fin(pore) ? pore : undefined, frac_ppg: _fin(fr) ? fr : undefined });
         if (!r.ok) { _errs('circ_sres', r.errors); return r; }
-        var v = '';
+        var v = _deep(c) ? _deepSaid(c) : '';
         if (rs.warn) v += _warn(rs.warn);
         if (_stungSaid()) v += _warn(_stungSaid());
         if (k) _takenSaid(k, sp).forEach(function (t) { v += _warn(t); });
         if (k && _changed(k)) v += _warn(_changed(k));
-        if (r.swabOk === true) v += _pass('Swab EMW ' + _den(r.swabEmw) + ' stays at or above the pore-pressure EMW ' + _den(r.pore_ppg) + '.');
+        // what stands at the bottom with the pipe at rest: when that is not enough, or a trip of 1 ft/min already is too much, a slower trip is no help
+        var rest = sp.rho_ppg + sp.back_psi / (0.052 * c.tvd_ft);
+        if (r.swabOk === true) v += _pass('Swab EMW ' + _den(r.swabEmw) + ' stays at or above the pore-pressure EMW ' + _den(r.pore_ppg) + '.', c);
+        else if (r.swabOk === false && r.vMaxSwab != null && r.vMaxSwab < 1) v += Math.abs(sp.rho_ppg - r.pore_ppg) < 1e-3 ? _bad('At rest the fluid only balances the pore pressure: ' + _den(sp.rho_ppg) + ' without back pressure against ' + _den(r.pore_ppg) + '. Tripping slower does not help: raise the density.')
+            : sp.rho_ppg < r.pore_ppg ? _bad('The fluid is too light: at rest it gives ' + _den(sp.rho_ppg) + ' without back pressure, the pore pressure needs ' + _den(r.pore_ppg) + '. Tripping slower does not help: raise the density.')
+            : _bad('Swab EMW is below the pore-pressure EMW ' + _den(r.pore_ppg) + ' even at the slowest trip, because the fluid is so stiff. Tripping slower does not help: raise the density or thin the fluid.');
         else if (r.swabOk === false) v += _bad('Swab EMW ' + _den(r.swabEmw) + ' is below the pore-pressure EMW ' + _den(r.pore_ppg) + ': trip slower.');
-        if (r.surgeOk === true) v += _pass('Surge EMW ' + _den(r.surgeEmw) + ' stays at or below the fracture EMW ' + _den(r.frac_ppg) + '.');
+        if (r.surgeOk === true) v += _pass('Surge EMW ' + _den(r.surgeEmw) + ' stays at or below the fracture EMW ' + _den(r.frac_ppg) + '.', c);
+        else if (r.surgeOk === false && r.vMaxSurge != null && r.vMaxSurge < 1) v += rest > r.frac_ppg - 1e-3 ? _bad('Already at rest the pressure at the bottom equals ' + _den(rest) + (rest > r.frac_ppg + 1e-3 ? ', above' : ', the same as') + ' the fracture EMW of ' + _den(r.frac_ppg) + '. Tripping slower does not help: ' + (sp.back_psi > 0 ? (sp.rho_ppg < r.frac_ppg - 1e-3 ? 'take off back pressure or use a lighter fluid.' : 'use a lighter fluid; less back pressure alone is not enough.') : 'use a lighter fluid.'))
+            : _bad('Surge EMW is above the fracture EMW ' + _den(r.frac_ppg) + ' even at the slowest trip, because the fluid is so stiff. Tripping slower does not help: use a lighter or thinner fluid' + (sp.back_psi > 0 ? ', or less back pressure.' : '.'));
         else if (r.surgeOk === false) v += _bad('Surge EMW ' + _den(r.surgeEmw) + ' is above the fracture EMW ' + _den(r.frac_ppg) + ': trip slower.');
-        var lim = function (x) { return x == null ? 'above ' + _u(1000, 'tripSpeed', 0, 'ft/min', 0) : _u(x, 'tripSpeed', 1, 'ft/min', 1); };
+        var lim = function (x) { return x == null ? 'above ' + _u(1000, 'tripSpeed', 0, 'ft/min', 0) : _down(x); };
         res.innerHTML = v +
             '<div class="rbox"><div class="rbox-title">Surge / swab, ' + (end === 'open' ? 'open end' : 'closed end') + '</div>' +
             _row('Trip speed', _u(r.vp, 'tripSpeed', 1, 'ft/min', 1)) +
@@ -658,6 +676,7 @@
         res.setAttribute('data-done', '1');
         G.WTS_state = G.WTS_state || {};
         G.WTS_state.hydraulics = G.WTS_state.hydraulics || {};
+        if (_deep(c)) r.deep = true;
         G.WTS_state.hydraulics.surge = r;
         G.WTS_state.hydraulics.ts = Date.now();
         return r;
@@ -882,10 +901,10 @@
         var H = (G.WTS_state && G.WTS_state.hydraulics) || {}, c = _done('circ_res') ? H.circulate : null, s = _done('circ_sres') ? H.surge : null, q = F.val('Bottoms Up Time'), d = '—', ok = c && c.ok;
         return _canon(function () { return [
             { label: 'Quick time', value: q === d ? d : q.replace(/minutes$/, 'min'), open: 'quick', title: 'Bottoms-up time of the rate and volume on Quick time' },
-            { label: 'Pump pressure', value: ok ? _p(c.pump_psi) : d, open: 'circ' }, { label: 'BHP', value: ok ? _p(c.bhp_psi) : d, open: 'circ', title: 'Bottom-hole pressure while circulating' },
-            { label: 'ECD', value: ok ? _u(c.ecd_ppg, 'densityLiquid', 2, 'ppg', 3) : d, open: 'circ', st: ok && c.fracOk != null ? (c.fracOk ? 'ok' : 'bad') : null, title: 'Equivalent circulating density at the string bottom, without back pressure' },
+            { label: 'Pump pressure', value: ok ? _p(c.pump_psi) : d, open: 'circ' }, { label: 'BHP', value: ok ? _p(c.bhp_psi) : d, open: 'circ', st: ok && _deep(c) ? 'bad' : null, title: 'Bottom-hole pressure while circulating' },
+            { label: 'ECD', value: ok ? _u(c.ecd_ppg, 'densityLiquid', 2, 'ppg', 3) : d, open: 'circ', st: ok && _deep(c) ? 'bad' : ok && c.fracOk != null ? (c.fracOk ? 'ok' : 'bad') : null, title: 'Equivalent circulating density at the string bottom, without back pressure' },
             { label: 'Bottoms-up', value: ok ? _fmt(c.mode === 'forward' ? c.bottomsUp.fwd_min : c.bottomsUp.rev_min, 1) + ' min' : d, open: 'circ', title: 'Bottoms-up time at the circulation rate, in the direction chosen' },
-            { label: 'Trip EMW (' + (_metric() && G.WTS_units ? G.WTS_units.label('densityLiquid') : 'ppg') + ')', value: s && s.ok ? [s.swabEmw, s.surgeEmw].map(function (v) { return _u(v, 'densityLiquid', 2, 'ppg', 3).replace(/\s*[^\d\s]+$/, ''); }).join(' / ') : d, open: 'trip', st: s && s.ok && (s.swabOk != null || s.surgeOk != null) ? (s.swabOk === false || s.surgeOk === false ? 'bad' : 'ok') : null, title: 'Equivalent mud weights while tripping: swab (pulling) / surge (running in)' }]; });
+            { label: 'Trip EMW (' + (_metric() && G.WTS_units ? G.WTS_units.label('densityLiquid') : 'ppg') + ')', value: s && s.ok ? [s.swabEmw, s.surgeEmw].map(function (v) { return _u(v, 'densityLiquid', 2, 'ppg', 3).replace(/\s*[^\d\s]+$/, ''); }).join(' / ') : d, open: 'trip', st: s && s.ok && s.deep ? 'bad' : s && s.ok && (s.swabOk != null || s.surgeOk != null) ? (s.swabOk === false || s.surgeOk === false ? 'bad' : 'ok') : null, title: 'Equivalent mud weights while tripping: swab (pulling) / surge (running in)' }]; });
     }
     // what a take replaces can be put back
     function _taken(root, before, what) {

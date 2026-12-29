@@ -307,9 +307,9 @@ module.exports = [
     name: 'V3 metric: Chemical psi/ft → kPa/m and ppg → kg/m³; Air Compressor SCF/D → Sm³/d; Liquid Line basis; flip re-runs',
     wp: WP,
     run(app, assert) {
-      // Chloride: A 29.3 ml, N 0.1, D 1 ml → 103,868.5 ppm Cl, NaCl ×1.65, gradient 0.433 + ppmNaCl·3.68e-7
+      // Chloride: A 29.3 ml, N 0.1, D 1 ml → 103,868.5 mg/L Cl, NaCl ×1.65, gradient 0.433 + NaCl·2.8e-7 (6.6, B8: the old slope read 3 % heavy)
       go(app, 'chem'); calc(app, 'calcChloride');
-      const cl = 29.3 * 0.1 * 35450, grad = 0.433 + cl * 1.65 * 3.68e-7, mw = grad / 0.052;
+      const cl = 29.3 * 0.1 * 35450, grad = 0.433 + cl * 1.65 * 2.8e-7, mw = grad / 0.052;
       assert.near(num(row(app, 'cl_res', 'Est. Pressure Gradient')), grad, 6e-4);
       assert.includes(row(app, 'cl_res', 'Est. Pressure Gradient'), 'psi/ft');
       app.win.WTS_units.setSystem('metric'); app.flush(20);

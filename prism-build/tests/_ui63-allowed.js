@@ -246,4 +246,12 @@ module.exports = [
   { route: 'project', at: /^project\.hydrate\.nodes\.\d+\.(inlet|at_inlet)$/, reason: 'E8.m1: the gas at the wellhead is judged; with a warm inflow no other value changes', section: '8.1' },
   { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.(chokeflow|cheminj)\./, text: /(Gilbert|psig to|kPa\(g\) to|flowhead class|MAWP = pump rating)/, reason: 'A9, B12: the same rows in the pages stored for the Quick Report', section: '8.1' },
   // ── end lane E8 ──
+  // ── corrections of the engineering check, lane E2 (6.6) ──
+  { route: 'wellkill', at: /^(model|json)\.results\.\d+\.items(\.length|\.\d+(\.(value|label|number|unit|text|sem|level|type|kind|verdict|head|rows(\.\d+\.\d+(\.t)?)?|drawn|svg|series))?)$/, reason: 'B7: the row "Burst of this tubing, new pipe, J55 / L80" moves every row and line under it by one place (read again line by line without their places: nothing else went or came). B10: ✗ "The column is … short" in place of ✓ "the tubing stays full" for a fluid below the balance density. B13: ⚠ "Once the path is full of …" in place of ✓ "no kill rate is needed". B1: the pump power limit counts, so the table says ✗ where the power is not enough', section: '5.3' },
+  { route: 'wellkill', at: /^(fingerprint|run\.(outputs|shown|run)|csv@\d+)$/, reason: 'B1, B7, B10, B13: the hashes and the CSV file with those lines in them', section: '5.3' },
+  { route: 'bottomsup', at: /^model\.results\.\d+\.items\.\d+\.value$/, text: /^[\d.,]+ (ft|m)\/min$/, reason: 'B11: the maximum trip speed is rounded down, so that the speed that is advised passes when it is typed', section: '5.3' },
+  { route: 'chem', at: /^(model|json)\.results\.0\.items\.\d+\.(label|unit|value|number)$/, reason: 'B8: mg/L in place of ppm in the two labels; gradient and mud weight from the slope 2.8e-7 psi/ft per mg/L (3.68e-7 read up to 6 % too heavy). The salt numbers are equal', section: '5.5' },
+  { route: 'chem', at: /^(fingerprint|run\.(outputs|shown|run)|csv@\d+)$/, reason: 'B8: the hashes and the CSV file with those lines in them', section: '5.5' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.(chem\.results\.0\.items\.\d+\.(label|value)$|wellkill\.results\.)/, reason: 'B1, B7, B8, B10, B13: the same lines in the stored pages of the Quick Report', section: '5.3, 5.5' },
+  // ── end E2 ──
 ];

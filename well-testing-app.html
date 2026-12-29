@@ -10770,7 +10770,7 @@ function renderChem(body){
       </div>
       <div>
         <div class="card"><div class="card-title">Chloride Determination — Argentometric</div>
-          <div class="info-bar">ppm Cl = (A - B) × N × 35,450 / D</div>
+          <div class="info-bar">mg/L Cl = (A - B) × N × 35,450 / D</div>
           <div class="fg">
             <div class="fg-item"><label>A: Silver Nitrate Used (ml)</label><input type="number" id="cl_a" value="29.3" step="0.1"></div>
             <div class="fg-item"><label>B: Blank Titration (ml)</label><input type="number" id="cl_b" value="0" step="0.1"></div>
@@ -10875,13 +10875,18 @@ window.calcChloride=function(){
     if(clErr.length){$('cl_res').innerHTML=clErr.map(e=>'<div class="val-error">'+e+'</div>').join('');return;}
     const ppmCl=(A-B)*N*35450/D;
     const ppmNaCl=ppmCl*1.65;
-    const gradient=0.433+ppmNaCl*3.68e-7;
+    // (A - B) x N x 35,450 / D is mg/L, not ppm by weight. Gradient: 0.433 + 2.8e-7 psi/ft per mg/L NaCl, a line through the density of NaCl brine at 60 to 70 degF, good to
+    // 0.3 % up to 290 g/L. Two values: 10 % by weight = 1.0707 g/cm3 = 107 g/L = 0.464 psi/ft, the line 0.463; 20 % = 1.148 g/cm3 = 230 g/L = 0.497 psi/ft, the line 0.497.
+    // More than 317 g/L does not dissolve: no weight is given then.
+    const sat=ppmNaCl>317000, sg=v=>_uMetric()?fmt(v*119.826427,0)+' kg/m&sup3;':fmt(v,1)+' ppg';
+    const gradient=0.433+ppmNaCl*2.8e-7;
     const mudWt=gradient/0.052;
     $('cl_res').innerHTML=`<div class="rbox" style="margin-top:12px"><div class="rbox-title">Chloride Results</div>
-        <div class="rrow"><span class="rl">Chlorides (ppm Cl⁻)</span><span class="rv">${fmt(ppmCl,1)}</span></div>
-        <div class="rrow"><span class="rl">NaCl equivalent (ppm)</span><span class="rv">${fmt(ppmNaCl,1)}</span></div>
-        <div class="rrow"><span class="rl">Est. Pressure Gradient</span><span class="rv">${_uMetric()?fmt(gradient*6.894757293168/0.3048,2)+' kPa/m':fmt(gradient,3)+' psi/ft'}</span></div>
-        <div class="rrow"><span class="rl">Est. Equivalent Mud Wt</span><span class="rv">${_uMetric()?fmt(mudWt*119.826427,0)+' kg/m&sup3;':fmt(mudWt,2)+' ppg'}</span></div>
+        <div class="rrow"><span class="rl">Chlorides (mg/L)</span><span class="rv">${fmt(ppmCl,1)}</span></div>
+        <div class="rrow"><span class="rl">NaCl equivalent (mg/L)</span><span class="rv">${fmt(ppmNaCl,1)}</span></div>
+        <div class="rrow"><span class="rl">Est. Pressure Gradient</span><span class="rv">${sat?'—':_uMetric()?fmt(gradient*6.894757293168/0.3048,2)+' kPa/m':fmt(gradient,3)+' psi/ft'}</span></div>
+        <div class="rrow"><span class="rl">Est. Equivalent Mud Wt</span><span class="rv">${sat?'—':_uMetric()?fmt(mudWt*119.826427,0)+' kg/m&sup3;':fmt(mudWt,2)+' ppg'}</span></div>
+        ${sat?`<div style="color:var(--yellow)">⚠ More salt than a saturated NaCl brine holds (317 g/L, ${sg(10)}): this is another salt, or check the titration. No weight is given.</div>`:''}
     </div>`;
 };
 
@@ -142765,7 +142770,7 @@ G.WTS_helpContent.factories.push({ group: 't-wellfluids', routes: ['complfluids'
 var CEM = { cmf_dh: 8.5, cmf_od: 7, cmf_cid: 6.276, cmf_shoe: 10000, cmf_toc: 8000, cmf_track: 80, cmf_ex: 20, cmf_rho: 15.8, cmf_sgc: 3.14, cmf_sack: 94 }, BR = { cmf_a: '8', cmf_ra: 14.2, cmf_va: 100, cmf_b: '5', cmf_rb: 11.6, cmf_vb: 100, cmf_tgt: 13, cmf_vt: 300 };
 function flow(name) { return { kind: 'flow', name: name }; }
 return { guides: {
-complfluids: { route: 'complfluids', reviewed: 'v6.6', reviewedSrc: 'c5b90799', units: 'dual', keywords: ['cement', 'slurry', 'sacks', 'brine blend', 'viscometer', 'rheology', 'mud'],
+complfluids: { route: 'complfluids', reviewed: 'v6.6', reviewedSrc: 'b0464385', units: 'dual', keywords: ['cement', 'slurry', 'sacks', 'brine blend', 'viscometer', 'rheology', 'mud'],
 purpose: 'Cement slurry volumes and sacks, the blend of two brines, and the flow model of a mud from viscometer readings.',
 notDocumented: [{ pattern: '^cmf_(calc|bcalc|rh_calc)$', why: 'the page calculates after every entry; the buttons have no place on the screen' }, { pattern: '^cmf_rh_(save|load|del)$', why: 'buttons, explained in the quick start' }, { pattern: '^wts_t_', why: 'the tabs' }],
 boldExempt: ['Enter'],
@@ -142785,10 +142790,10 @@ example: { title: 'A washed-out hole', set: Object.assign({}, CEM, { cmf_ex: 50 
 problems: ['A red box says that the casing does not fit~Hole diameter and casing OD are swapped, or in different units.', 'My laboratory gives another yield~Take theirs: additives change it. Work out the volume here and divide by their yield.'], related: ['casing', 'wellkill'] },
 { id: 'brine', title: 'Brine blend', keywords: ['mix two brines', 'crystallisation', 'TCT', 'dilute'],
 quick: ['Pick **Brine A** and **Brine B**. Fresh water stands in the list too, to dilute.', 'Type density and volume of each as they are in the tanks.', 'Read **Blend density**: what you get when you mix all of it.', 'Or type a **Target density** and the **Final blend volume**: the page says how much of each to take.', 'Read the yellow and red lines before you mix.'],
-inputs: ['Brine A~cmf_a~~Calcium bromide, CaBr2~The salt. The list shows the highest density of each. **Other brine** has no check.', 'Brine A density~cmf_ra~D~14.2~Measured in the tank, corrected to the usual surface temperature. {{6|densityLiquid}} to {{25|densityLiquid}}.', 'Brine A volume~cmf_va~v~100~What you have. The sum for a target does not use it.',
+inputs: ['Brine A~cmf_a~~Calcium bromide, CaBr2~The salt. The list shows the highest density of each. **Other brine** is not checked, and a line says so.', 'Brine A density~cmf_ra~D~14.2~Measured in the tank, corrected to the usual surface temperature. {{6|densityLiquid}} to {{25|densityLiquid}}.', 'Brine A volume~cmf_va~v~100~What you have. The sum for a target does not use it.',
 'Brine B~cmf_b~~Calcium chloride, CaCl2~The second one, most often the lighter.', 'Brine B density~cmf_rb~D~11.6~As for A.', 'Brine B volume~cmf_vb~v~100~As for A.', 'Target density~cmf_tgt~D~13.0~The density you need, for example from [[wellkill]]. It has to lie between A and B. Blank: no target.', 'Final blend volume~cmf_vt~v~300~How much you want to end up with. Needed with a target.'],
 outputs: ['Blend density~Mean of both, weighted by volume.', 'Brine A for target, Brine B for target~Volumes to put together. Compare them with what is in the tanks.', 'Guide max~Typical highest density of this salt.'],
-verdicts: ['✗~is above the usual maximum~This salt cannot be made so heavy: it would crystallise. Check density and salt.', '⚠~within 3 %~Close to the limit salt falls out as the brine cools. Ask for the crystallisation temperature.', '⚠~Two different salts~The crystallisation temperature of the mix is not the mean. Have the mix tested.', '⚠~Calcium brine with~Scale can form. Mix a sample first.', '✓~No crystallisation~Nothing speaks against this pair. Confirm it with the supplier.', '✓~passed~Press the line to read each check.'],
+verdicts: ['✗~is above the usual maximum~This salt cannot be made so heavy: it would crystallise. Check density and salt.', '✗~is lighter than fresh water~No salt water is so light. Check the density for a slip of the pen or the wrong unit.', '⚠~not in the list~The page knows no limit for this brine. Ask the supplier for its highest density, crystallisation and compatibility.', '⚠~within 3 %~Close to the limit salt falls out as the brine cools. Ask for the crystallisation temperature.', '⚠~Two different salts~The crystallisation temperature of the mix is not the mean. Have the mix tested.', '⚠~Calcium brine with~Scale can form. Mix a sample first.', '✓~No crystallisation~Nothing speaks against this pair. Confirm it with the supplier.', '✓~passed~Press the line to read each check.'],
 method: ['The volumes add up. Real blends shrink by up to 1 %.'], limits: ['Densities at surface temperature. In a hot well the brine is lighter.', 'It does not know the crystallisation temperature: that comes from the supplier.'],
 example: { title: 'Dilute to {{12|densityLiquid}}', set: Object.assign({}, BR, { cmf_tgt: 12 }), calc: 'calcComplFluids', setup: ['The two brines the page opens with, target {{12|densityLiquid}}, {{300|volume}} wanted.'], result: ['{{46.2|volume|1}} of A and {{253.8|volume|1}} of B.'], check: flow('brine') },
 problems: ['The target is refused~It lies outside both densities. Blending cannot make it.', 'The volume in the tank is too small~Lower the final volume until both parts fit.'], related: ['wellkill', 'scale'] },
@@ -142803,7 +142808,7 @@ method: ['Turns per minute × 1.7033 give the shear rate, dial units × 1.0678 t
 example: { title: 'The mud the page opens with', set: { cmf_rh_r600: 56, cmf_rh_r300: 34, cmf_rh_r200: 26, cmf_rh_r100: 17, cmf_rh_r6: 4, cmf_rh_r3: 3 }, calc: 'calcRheology', setup: ['Readings 56, 34, 26, 17, 4 and 3.'], result: ['PV {{22|viscosity}}, YP 12 dial units, power law n 0.72 in pipe and 0.49 in the annulus.', 'Herschel-Bulkley fits best. Bingham is the worst: it reads too much at slow speed.'], check: flow('rheo') },
 problems: ['There is no Herschel-Bulkley line~θ6 or θ3 is missing, or the readings bend the wrong way.', 'The fluid is not offered on the other page~It is not saved yet: a name and **Save as fluid**.'], related: ['bottomsup', 'wellkill'] }] },
 
-casing: { route: 'casing', reviewed: 'v6.6', reviewedSrc: '5fc07e07', units: 'dual', keywords: ['annulus', 'capacity', 'drift', 'tubular', 'volume'],
+casing: { route: 'casing', reviewed: 'v6.6', reviewedSrc: '2d57bb00', units: 'dual', keywords: ['annulus', 'capacity', 'drift', 'tubular', 'volume'],
 purpose: 'Bore, drift, capacity and volume of casing, tubing and the annulus between them.',
 notDocumented: [], boldExempt: ['Enter'], refs: [{ std: 'API Spec 5CT', note: 'sizes, weights, drift' }], related: ['integrity', 'bottomsup', 'wellkill', 'complfluids'],
 shots: [{ id: 'view', view: 'both', alt: 'Casing & Tubing Size: sizes and lengths at the left, three result boxes at the right', caption: 'The page as it opens', callouts: [{ sel: '#ct_cas', n: 1 }, { sel: '#ct_tub', n: 2 }, { sel: '#ct_cl', n: 3 }] }],
@@ -142815,7 +142820,7 @@ verdicts: [], method: ['Capacity = bore² ÷ 1029.4. For the annulus: casing ID�
 example: { title: '7 casing with 2-7/8 tubing', set: { ct_cas: 14, ct_tub: 2, ct_cl: 10000, ct_tl: 9800 }, calc: 'calcCasing', setup: ['Casing 7 with ID {{6.184|lengthSmall|3}}, tubing 2.875 with ID {{2.441|lengthSmall|3}}, lengths {{10000|length}} and {{9800|length}}.'], result: ['Tubing {{0.005788|capacity|6}}, {{56.72|volume|2}}.', 'Annulus {{0.02912|capacity|5}}, {{285.37|volume|2}}.'], check: flow('page') },
 problems: ['It says that the tubing does not fit~Choose a smaller tubing or a larger casing. The page compares pipe body and bore, not couplings.', 'My pipe is not in the list~[[integrity]] and [[bottomsup]] take any ID and OD.', 'The volume does not match the pump~Tools in the string, or a pump that gives less per stroke than its sheet says.'] }] },
 
-chem: { route: 'chem', reviewed: 'v6.6', reviewedSrc: '0fb6108a', units: 'dual', keywords: ['dosage', 'ppm', 'antifoam', 'demulsifier', 'chloride', 'titration', 'silver nitrate', 'salinity'],
+chem: { route: 'chem', reviewed: 'v6.6', reviewedSrc: 'b8021b9e', units: 'dual', keywords: ['dosage', 'ppm', 'antifoam', 'demulsifier', 'chloride', 'titration', 'silver nitrate', 'salinity'],
 purpose: 'Pump rates for treating chemicals from flow and dosage, and the salt in a water sample from a titration.',
 notDocumented: [], boldExempt: ['Enter'], refs: [{ std: 'Standard Methods 4500-Cl⁻ B', note: 'chloride by silver nitrate' }], related: ['cheminj', 'scale', 'units'],
 shots: [{ id: 'view', view: 'both', alt: 'Chemical & Dosage: products with dosage and rate at the left, chloride titration at the right', caption: 'The page as it opens', callouts: [{ sel: '#ch_q', n: 1 }] }],
@@ -142823,9 +142828,9 @@ topics: [{ id: 'chem', title: 'Dosage and chlorides', alias: ['page', 'rate', 'c
 quick: ['Type the **Flow Rate** the chemical has to treat.', 'Change product and dosage where they stand in the table: the pump rate follows at once.', 'Type a new product and its dosage below and press **Enter** or **+ Add**. ✕ takes a line out, Undo brings it back.', 'Set the pump, then check the rate with a measuring cylinder.', 'For chlorides type the four values of the titration. The salt stands under **Chloride Results**.'],
 inputs: ['Flow Rate~ch_q~Q~12000~Liquid that passes the injection point: all of it for a demulsifier, only the water for a scale inhibitor.', 'Product~ch_prod~~Antifoam~Name of the next line. It is only a name.', 'Dosage~ch_ppm~~1~Parts per million by volume, of the product as delivered. From the supplier or a bottle test.',
 'A: silver nitrate used~cl_a~~29.3 ml~Burette reading at the change of colour.', 'B: blank titration~cl_b~~0 ml~The same test with distilled water. It is taken off, so A has to be larger.', 'N: silver nitrate strength~cl_n~~0.1~Normality on the bottle. 0.01 typed as 0.1 reads ten times too much salt.', 'D: sample volume~cl_d~~1 ml~Water of the well in the flask. If you thinned the sample, type only the part that came from the well.'],
-outputs: ['Rate~Pump rate for this product in cc per minute.', 'Chlorides~Milligrams per litre, called ppm on the page.', 'NaCl equivalent~The same as common salt: chlorides × 1.65.', 'Est. Pressure Gradient, Est. Equivalent Mud Wt~Rough density of this water, for a first look at the column.'],
-verdicts: [], method: ['Rate = flow × dosage × 0.0001104 in Field units.', 'Chlorides = (A − B) × N × 35,450 ÷ D.'], limits: ['By volume, not by weight. For a dosage by weight correct for the density of the product.', 'Injection points, pump settings and hydrate dosing stand on [[cheminj]]. **Send to ▾** opens it, without taking values along.', 'Bromide and iodide read as chloride.'],
-example: { title: 'Half the flow, and a thinned sample', set: { ch_q: 6000, cl_a: 29.3, cl_b: 0, cl_n: 0.1, cl_d: 10 }, calc: 'calcChem', setup: ['{{6000|liquidRate}} with 1, 10 and 30 ppm. A 29.3 ml, B 0, N 0.1, D 10 ml.'], result: ['0.66, 6.62 and 19.87 cc per minute.', 'Chlorides 10,386.9 ppm. With D of 1 ml it would be 103,868.5.'], check: flow('page') },
+outputs: ['Rate~Pump rate for this product in cc per minute.', 'Chlorides~Milligrams per litre of water.', 'NaCl equivalent~The same as common salt: chlorides × 1.65.', 'Est. Pressure Gradient, Est. Equivalent Mud Wt~Density of a brine with this much common salt at surface temperature, for a first look at the column.'],
+verdicts: ['⚠~More salt than a saturated~Water cannot hold so much common salt. Check the bottle and the sample volume, or the brine is another salt.'], method: ['Rate = flow × dosage × 0.0001104 in Field units.', 'Chlorides = (A − B) × N × 35,450 ÷ D, in mg/L.', 'Gradient = 0.433 + 0.00000028 × NaCl in mg/L, in psi/ft. It is good to 0.3 % up to 290,000 mg/L.'], limits: ['By volume, not by weight. For a dosage by weight correct for the density of the product.', 'Injection points, pump settings and hydrate dosing stand on [[cheminj]]. **Send to ▾** opens it, without taking values along.', 'Bromide and iodide read as chloride. The weight is that of common salt: a calcium brine is not the same.'],
+example: { title: 'Half the flow, and a thinned sample', set: { ch_q: 6000, cl_a: 29.3, cl_b: 0, cl_n: 0.1, cl_d: 10 }, calc: 'calcChem', setup: ['{{6000|liquidRate}} with 1, 10 and 30 ppm. A 29.3 ml, B 0, N 0.1, D 10 ml.'], result: ['0.66, 6.62 and 19.87 cc per minute.', 'Chlorides 10,386.9 mg/L. With D of 1 ml it would be 103,868.5.'], check: flow('page') },
 problems: ['The pump is too large for this rate~Thin the product with its solvent and raise the dosage in step.', 'A red line says that A must be larger than B~The two readings are swapped, or the blank was not done with distilled water.', 'The salt looks too high~Check the strength on the bottle first, then the sample volume.'] }] }
 } };
 } });
@@ -142848,7 +142853,7 @@ G.WTS_helpContent.factories.push({ group: 't-wellkill', routes: ['wellkill'], bu
 var DEF = { wk_pres: 5400, wk_kwo: '', wk_spm: 40, wk_tvd: 10000, wk_ob: 200, wk_wf: 1.9, wk_fg: 15, wk_ann: 8.6, wk_stvd: '', wk_sfg: '', wk_tub: 'tubing-2.875-6.5', wk_cas: 'casing-7-29', wk_pmd: 9800, wk_ptvd: 9620, wk_tmd: 10150, wk_bmd: 10250, wk_pbtd: 10400, wk_tpmd: '', wk_to: 'top', wk_od: 10, wk_pump: 0.1, wk_mu: 2, wk_rough: 0.0018 };
 function set(o) { return Object.assign({}, DEF, o); }
 function flow(name) { return { kind: 'flow', name: name }; }
-return { guides: { wellkill: { route: 'wellkill', reviewed: 'v6.6', reviewedSrc: '5fc07e07', units: 'dual',
+return { guides: { wellkill: { route: 'wellkill', reviewed: 'v6.6', reviewedSrc: '2d57bb00', units: 'dual',
 keywords: ['bullhead', 'kill weight', 'kill mud', 'kill sheet', 'brine', 'strokes', 'MASP', 'maximum surface pressure', 'U-tube', 'tapered tubing', 'blowout', 'hydrostatic', 'gas cap'],
 purpose: 'Kill weight, bullhead volume, strokes and surface pressure limits, the [[glossary#dynkill|dynamic kill]] of a flowing well, column pressures and brines.',
 notDocumented: [{ pattern: '^wk_(calc|gcalc|dk_calc)$', why: 'the page calculates after every entry; the buttons have no place on the screen' }, { pattern: '^wk_(path|dk_(src|lsys|lfmt))$', why: 'records of what was taken, never shown' }, { pattern: '^wk_(take|again|clear|src_clear|dk_pull|dk_unpull)', why: 'buttons, explained in the quick starts and at the marks' }, { pattern: '^wts_t_', why: 'the tabs' }],
@@ -142871,7 +142876,7 @@ inputs: ['Top perf. TVD~wk_tvd~l~10000~Vertical depth of the highest open perfor
 'Frac. at perfs~wk_fg~D~15~Density at which the formation at the perforations breaks down, from a leak-off or an injection test. A guess that is too high hides the danger.',
 'Annulus fluid~wk_ann~D~8.6~Fluid behind the tubing, over the packer. Only the U-tube check uses it.',
 'Shoe TVD~wk_stvd~~blank~Fill it in when the casing can see the pressure: no packer, or a leak. It has to lie above the top perforation.',
-'Frac. at shoe~wk_sfg~~blank~The same gradient at that shoe. Without both values there is no shoe check; the page says which one is missing.',
+'Frac. at shoe~wk_sfg~~blank~The same gradient at that shoe. It counts only with the shoe depth; a line says so when that is missing.',
 'Tubing~wk_tub~~2-7/8 tubing, ID {{2.441|lengthSmall|3}}~From the [[glossary#tally|tally]]. The bore sets volume and friction: ID {{2.992|lengthSmall|3}} takes {{108|volume}} in place of {{76.7|volume|1}}.',
 'Casing or liner~wk_cas~~7 casing, ID {{6.184|lengthSmall|3}}~The pipe between packer and perforations. With a liner there, pick the liner.',
 'Packer MD~wk_pmd~l~9800~Measured depth. The tubing volume counts down to here.', 'Packer TVD~wk_ptvd~l~9620~Vertical depth from the survey, for the U-tube check and the schedule.',
@@ -142885,13 +142890,13 @@ inputs: ['Top perf. TVD~wk_tvd~l~10000~Vertical depth of the highest open perfor
 outputs: ['Balance density~The column that just holds the reservoir. The kill weight is this one plus the overbalance.', 'Kill fluid used~The kill weight rounded up to the next tenth, or the density you typed.',
 'Shut-in tubing pressure, estimated~Reservoir pressure less the column in the tubing. Compare it with the gauge at the wellhead.',
 'Max surface pressure at start, at end~More than this at the wellhead breaks the formation at the perforations. It falls as the heavy fluid goes down.',
-'Surface pressure needed at end~0 when the column alone holds the well.', 'Bullhead Volume~One line per section. **All 7 columns** adds the volume per length. The last column says what is pumped.',
+'Surface pressure needed at end~0 when the column alone holds the well.', 'Burst of this tubing~Inside pressure that new pipe of this size holds, in the grades J55 and L80. Worn pipe holds less.', 'Bullhead Volume~One line per section. **All 7 columns** adds the volume per length. The last column says what is pumped.',
 'Pressure difference at packer~What pushes from tubing to annulus when they are connected.', 'Static fluid level~How far the fluid in the tubing drops when the formation takes it.', 'Governing limit~Shows with a shoe: which of the two depths sets the maximum.'],
-verdicts: ['✓~passed~Press the line to read each check.', '✓~Taken from the well schematic~Sizes and depths are in. Pressures, densities, pump and casing shoe stay yours: check them.', '✓~overbalance at the top perforation~The column holds the well.', '✗~below the balance density~It cannot kill the well. Type a heavier fluid or clear **Kill MW**.',
+verdicts: ['✓~passed~Press the line to read each check.', '✓~Taken from the well schematic~Sizes and depths are in. Pressures, densities, pump and casing shoe stay yours: check them.', '✓~overbalance at the top perforation~The column holds the well.', '✗~below the balance density~It cannot kill the well. Type a heavier fluid or clear **Kill MW**.', '✗~short of the reservoir pressure~The well flows as soon as this pressure is let go at surface. Take a heavier fluid.', '⚠~only balances the reservoir~There is no margin: a small gas bubble or a trip starts the flow. Type an **Overbalance**.',
 '⚠~below the calculated kill weight~It holds with less overbalance than you asked for. Use the calculated one if you can.', '✗~at or above the fracture gradient~A full column breaks the formation. Take a lighter fluid and hold pressure on the choke, or plan for losses.',
 '✗~at or above the maximum surface pressure~The well already shows more than the formation stands. Do not bullhead: circulate, or lubricate and bleed.',
 '⚠~Narrow bullhead window~Little room between shut-in and maximum pressure. Pump slowly from the start.', '✓~Bullhead window at the start~This much room is left when you start.',
-'✗~reaches zero before the kill fluid~No surface pressure is allowed any more near the end. Take a lighter fluid.', '⚠~limits below are for the top perforation~The hole climbs through its perforations. Use the smaller limits of this line.',
+'✗~reaches zero before the kill fluid~No surface pressure is allowed any more near the end. Take a lighter fluid.', '⚠~to the fracture pressure when~Little room is left once the column is full. Take a lighter fluid, or pump the end slowly.', '⚠~more than this tubing holds~The limits come from the formation. Look up the grade of the pipe and stay under the lowest of its burst, wellhead and lines.', '⚠~casing shoe is not checked~Type **Shoe TVD** beside **Frac. at shoe**, or clear both.', '⚠~limits below are for the top perforation~The hole climbs through its perforations. Use the smaller limits of this line.',
 '⚠~climbs through its perforations~The highest point has a shorter column. Check the kill weight there.', '⚠~is not displaced by the bullhead~Gas stays beside the tailpipe. Watch the pressure after the kill, and circulate it out.',
 '⚠~heavier than the annulus fluid~If tubing and annulus are connected, the tubing falls and the annulus rises. Watch both gauges.', '⚠~Annulus fluid is heavier~If they are connected, the annulus pushes into the tubing.', '✓~balance at the packer~Nothing moves when they are connected.',
 '⚠~go on vacuum~The fluid level drops when the formation takes fluid. Keep the tubing topped up.', '✓~the tubing stays full~The column does not overcome the reservoir.',
@@ -142910,8 +142915,8 @@ quick: ['Press a value on top: its number is marked. Type the new one and press 
 inputs: ['Res. P~wk_pres~P~5400~Static pressure at the top perforation, from a build-up ([[buildup]]) or a shut-in gauge. {{5600|pressure}} takes {{11.2|densityLiquid}} in place of {{10.8|densityLiquid}}.',
 'Kill MW~wk_kwo~~calculated~Blank: the calculated kill weight, shown in grey. Type the density you have on site to see if it is enough. {{6|densityLiquid}} to {{25|densityLiquid}}.',
 'Pump, spm~wk_spm~n~40~Strokes per minute, 1 to 300. Friction grows almost with its square. Blank: no time and no friction.'],
-outputs: ['Kill fluid~Green: it gives the overbalance. Yellow: less than asked for. Red: it does not kill.', 'To pump~Volume with the over-displacement, and the strokes on the counter.', 'Time~Strokes over pump speed.',
-'Max surface P~At start and at the end of the kill.', 'Pump P at end~What the pump shows when the kill fluid reaches the perforations.', 'U-tube~Pressure difference at the packer. Yellow: the columns do not balance.'],
+outputs: ['Kill fluid~Green: it gives the overbalance. Yellow: less than asked for, or no margin. Red: it does not kill.', 'To pump~Volume with the over-displacement, and the strokes on the counter.', 'Time~Strokes over pump speed.',
+'Max surface P~At start and at the end of the kill. Yellow: little room, more than J55 tubing holds, or a shoe that is not checked.', 'Pump P at end~What the pump shows when the kill fluid reaches the perforations.', 'U-tube~Pressure difference at the packer. Yellow: the columns do not balance. Red: the kill fluid is too light.'],
 verdicts: [], method: ['Every finished entry calculates the whole page once.'], limits: ['A value outside its range is refused with a sentence that names the range. The old value stays.'],
 example: { title: 'Is the brine on site heavy enough?', set: set({ wk_kwo: 10 }), calc: 'calcWellKill', setup: ['The well the page opens with. On site you have {{10|densityLiquid}}: type it as **Kill MW**.'],
 result: ['**Kill fluid** turns red: the column is {{200|pressure}} short of the reservoir.', 'At {{10.5|densityLiquid}} it turns yellow, with {{60|pressure}} of overbalance.'], check: flow('strip') },
@@ -142925,7 +142930,7 @@ inputs: ['Displace to~wk_to~~Top perforation~End of the schedule. A deeper end a
 outputs: ['Front MD~Where the kill fluid has got to.', 'Shut-in pressure~What the gauge shows with the pump stopped. 0 means that the well is dead.', 'Max surface pressure~The limit with the pump stopped.', 'Kill-fluid friction~Pressure lost in the part of the string that is full of kill fluid.',
 'Max pump pressure at rate~The limit while pumping at this speed: the static one plus the friction.', 'Friction at the pump rate~Press the line for velocity, Reynolds number and regime.', 'Surface Pressure while Pumping~The same table as a chart. Your pressure has to run between the lowest and the highest line.'],
 verdicts: ['✓~stays below the static maximum~You may stop at any time without breaking the formation.', '⚠~exceeds the static maximum~Only the friction protects the perforations. Slow the pump near the end: a stop with this pressure held breaks them down.',
-'⚠~straight line from surface to packer~The page has no survey. Take the sections from [[schematic]] with their survey for exact lines.', '⚠~is not in the project fluid list~Choose a saved fluid, or go back to Newtonian.', '⚠~Friction rows from the~These rows are provisional. Compare them with Newtonian.', '⚠~could not be used~The fluid has no readings for this model. Save it again.'],
+'⚠~more than this tubing holds~Pumping up to the limits of the table can burst the tubing. Slow down, and stay under the burst of your grade.', '⚠~straight line from surface to packer~The page has no survey. Take the sections from [[schematic]] with their survey for exact lines.', '⚠~is not in the project fluid list~Choose a saved fluid, or go back to Newtonian.', '⚠~Friction rows from the~These rows are provisional. Compare them with Newtonian.', '⚠~could not be used~The fluid has no readings for this model. Save it again.'],
 method: ['Laminar flow below a Reynolds number of 2,100, Colebrook above it.', 'The friction of the well fluid ahead of the kill fluid is not counted, which is the safe side.'],
 limits: ['No time for mixing, no slow start and no gas that climbs while you pump.', 'Keep the pump pressure under the rating of wellhead and lines too: the page does not know it.', 'The limit at the casing shoe gets no credit for friction.'],
 example: { title: 'Slow down near the end', set: set({ wk_pres: 6500 }), calc: 'calcWellKill', setup: ['{{6500|pressure}} in the reservoir, the rest as the page opens, 40 strokes per minute.'],
@@ -142938,14 +142943,14 @@ inputs: ['Include the dynamic kill~wk_dk_on~~off~Opens the card and puts it into
 'Path ID or casing ID~wk_dk_d2~~Kill sheet~Blank: the casing of the kill sheet, or the tubing for a pipe. A wider path needs far more rate.', 'Tubing OD in the annulus~wk_dk_d1~~Kill sheet~Blank: the tubing of the kill sheet. For an annulus only.',
 'Path MD~wk_dk_md~~path TVD~Length of the path. A longer one has more friction and needs less rate.', 'Path TVD~wk_dk_tvd~~Kill sheet~Vertical depth where the kill fluid enters the path. Shallower than the reservoir: a heavier fluid is needed.',
 'Reservoir pressure~wk_dk_pres~~Kill sheet~Blank: **Res. P** on top.', 'Exit pressure at surface~wk_dk_pexit~P~0~0 for an open flow to air. Back pressure helps: {{300|pressure}} cuts the rate of the example from 548 to {{268|liquidRateSmall}}.',
-'Kill fluid density~wk_dk_ppg~~Kill sheet~At or over the static kill density no rate is needed. Type a lighter one to see its rate.', 'Injection path~wk_dk_inj~~Down the tubing~How the fluid gets down. **Separate line (no pump pressure)** when you cannot say: the pump is then not checked.',
+'Kill fluid density~wk_dk_ppg~~Kill sheet~At or over the static kill density a full column holds the well. Type a lighter one to see its rate.', 'Injection path~wk_dk_inj~~Down the tubing~How the fluid gets down. **Separate line (no pump pressure)** when you cannot say: the pump is then not checked.',
 'Injection pipe ID~wk_dk_injd~~Kill sheet~Bore of the pipe you pump through. It decides the pump pressure.', 'Pump curve~wk_dk_curve~~none~Rate and highest pressure, one pair in a line, at least two lines. From the pump sheet, all pumps together.',
-'Pump power limit~wk_dk_hhp~~none~Hydraulic power of all pumps together. It cuts the curve where the power is not enough.', 'Densities~wk_dk_gppg~~none~Up to 10 for the table, with spaces between: 9 9.5 10.', 'Rates~wk_dk_ggpm~~none~Up to 12 for the table, with spaces between.',
+'Pump power limit~wk_dk_hhp~~none~Hydraulic power of all pumps together, above 0. It cuts the curve where the power is not enough, and it is checked without a curve too.', 'Densities~wk_dk_gppg~~none~Up to 10 for the table, with spaces between: 9 9.5 10.', 'Rates~wk_dk_ggpm~~none~Up to 12 for the table, with spaces between.',
 'Path to take over~wk_dk_wpath~~Highest P10 of the last run~Which path of the worst case comes in with **Take from ▾**. Choose it before you take.'],
-outputs: ['Static kill density~The column of this density kills the flow without a pump.', 'Minimum kill rate~Slowest rate at which column and friction together hold the reservoir.', 'Pump pressure at the kill rate~What the pump has to give, with the friction of the injection path.', 'Hydraulic power~Pressure × rate. Compare it with the pumps you can get.',
-'Largest rate the pump delivers~Where the pump curve meets the friction.', 'Sensitivity~One line per density and rate: ✓ under Dead holds the well, ✓ under Pump can be pumped, ✓ under Fracture does not break the formation. You need all three.'],
-verdicts: ['✓~no kill rate is needed~The fluid is heavy enough by itself, once the path is full of it.', '✓~Minimum kill rate~Pump at least this much until the path is full.', '✗~No rate up to~The fluid is too light. Take a heavier one.', '✓~The pump delivers~Rate and pressure are within your curve.',
-'✗~The pump cannot deliver~More pumps, a wider pipe or a heavier fluid.', '⚠~No pump-curve data~The kill rate lies outside your points. Add a line to the curve.', '⚠~at least two pump-curve points~Type the pump curve, or leave the pump unchecked.', '⚠~does not reach the pressure~The injection path eats more than the pump gives at every rate.',
+outputs: ['Static kill density~A full column of this density holds the reservoir with the pump stopped.', 'Minimum kill rate~Slowest rate at which column and friction together hold the reservoir.', 'Pump pressure at the kill rate~What the pump has to give, with the friction of the injection path.', 'Hydraulic power~Pressure × rate. Compare it with the pumps you can get.',
+'Largest rate the pump delivers~Where the pump curve, cut by the power limit, meets the friction.', 'Sensitivity~One line per density and rate: ✓ under Dead holds the well, ✓ under Pump can be pumped, ✓ under Fracture does not break the formation. You need all three.'],
+verdicts: ['⚠~Once the path is full~The fluid is heavy enough, but the path has to fill first. Pumped too slowly, the flow carries it out. Plan for more than this volume.', '✓~Minimum kill rate~Pump at least this much until the path is full.', '✗~No rate up to~The fluid is too light. Take a heavier one.', '✓~The pump delivers~Rate and pressure are within your curve.',
+'✗~The pump cannot deliver~More pumps, a wider pipe or a heavier fluid.', '✗~The kill rate needs~The pumps lack the power. The line says how far they get. Bring more power, a wider pipe or a heavier fluid.', '⚠~holds as new pipe~The kill rate can burst the tubing you pump down. Look up its grade, or take a heavier fluid: it needs less rate.', '⚠~The power is within the limit~Now type the pump curve: the pressure can still be too high.', '✗~The pump power limit must be~Type the power of the pumps, or clear the field.', '⚠~The pump power limit is not checked~Choose an injection path with a pipe, and the power is checked.', '⚠~No pump-curve data~The kill rate lies outside your points. Add a line to the curve.', '⚠~at least two pump-curve points~Type the pump curve, or leave the pump unchecked.', '⚠~does not reach the pressure~The injection path eats more than the pump gives at every rate.',
 '✓~stays below the fracture pressure~The formation stands the kill.', '✗~exceeds the fracture pressure~You would lose the fluid. Take a lower rate with a heavier fluid, or the other way round.', '✓~below its fracture limit~The shoe stands it.', '✗~above its fracture limit~The shoe breaks first.',
 '⚠~is the blowout path~Nothing can be pumped down the way the well flows up. Choose another injection path.', '⚠~is not read~The line shows how to write the numbers. There is no table until then.', '⚠~left out of the grid~These entries lie outside the limits.',
 '✓~Path taken from~Path, depths and pressure of [[wellperf]] are in use.', '⚠~No worst-case discharge run~The path comes from the stored well. For the largest rate run the [[glossary#wcd|worst-case discharge]] on [[wellperf]] first.', '⚠~from previous inputs~Run the worst case again on [[wellperf]].',
@@ -143645,7 +143650,7 @@ GEO = ['Size~circ_s1_tub~~Custom (type the sizes)~Pick a pipe and its ID and OD 
 STRING = 'Flow with the string inside~circ_flow~~Choose~Shows when the drawing has a string inside the tubing. Say if the flow goes through it, or down the tubing alone.';
 var SAID = ['⚠~was changed since~The drawing is newer than these lines. **Take the strings again**.', '⚠~has no survey~Type the vertical depth, or press the button if the well is vertical.', '⚠~No survey was taken~Take the strings from the drawing first, or type the vertical depth.', '⚠~has no usable survey~Enter the survey on [[wellperf]], or type the vertical depth.',
 '⚠~were edited after they were taken~The numbers are for the lines as they stand. Take the strings again to go back.', '⚠~is not taken~A string or a small line inside the tubing is left out. The real pump pressure is higher.', '⚠~are those of this card~The drawing has no casing for this part. Check the hole lines.', '⚠~The well schematic shows~Something closes the way there. The numbers are for an open one.', '⚠~ends at~Below its last station the survey is carried on straight.',
-'⚠~is not kept~The drawing has no roughness, so {{0.0018|lengthSmall|4}} is taken. Type yours again if the pipe is old.', '⚠~no casing around~Fill in the hole lines yourself.', '⚠~first section is taken from 0~The drawing starts a little below the wellhead. That length counts as the same pipe.', '⚠~Release 6.0~Only for a file that somebody opens with an old release.', '⚠~Not assessed~One pipe stands inside another here. Take the strings from [[schematic]].', '⚠~is not in the project~The saved fluid is gone. Choose another one.', '⚠~nothing was taken~The line says why. Correct it there, or type the lines.'];
+'⚠~is not kept~The drawing has no roughness, so {{0.0018|lengthSmall|4}} is taken. Type yours again if the pipe is old.', '⚠~no casing around~Fill in the hole lines yourself.', '⚠~first section is taken from 0~The drawing starts a little below the wellhead. That length counts as the same pipe.', '⚠~Release 6.0~Only for a file that somebody opens with an old release.', '⚠~Not assessed~The depths are not right yet, or one pipe stands inside another. For the second take the strings from [[schematic]].', '⚠~is not in the project~The saved fluid is gone. Choose another one.', '⚠~nothing was taken~The line says why. Correct it there, or type the lines.'];
 return { guides: {
 bottomsup: { route: 'bottomsup', reviewed: 'v6.6', reviewedSrc: '2ab0b187', units: 'dual', keywords: ['lag time', 'returns', 'sample arrival', 'circulation', 'hydraulics'],
 purpose: 'When fluid from the bottom reaches the surface, what circulating it takes, and how fast a string may move.',
@@ -143668,16 +143673,16 @@ inputs: ['Include in the report~circ_on~~off~Prints Circulate and Trip with the 
 'Circulation rate~circ_q~w~84~Of the pump. Twice the rate takes {{447|pressure}} of pump pressure in place of {{122.5|pressure|1}}.'].concat(FLUID, ['Back pressure~circ_back~P~0~Held on the choke at the return side. It adds to pump pressure and bottom.'], GEO, ['Surface-line Δp~circ_surf~P~0~Loss between pump and well at this rate.', 'Tool Δp~circ_tools~P~0~Loss through tools in the string, from their data sheet.', 'Fracture EMW~circ_frac~~blank~Density at which the formation at the bottom breaks down. Without it nothing is judged.', STRING]),
 outputs: ['Pump pressure~Loss in string, annulus, lines and tools, with the back pressure.', 'BHP~Pressure at the end of the string while you pump.', '[[glossary#ecd|ECD]]~Column and annulus friction as a density, without back pressure.', 'EMW at bottom~The same with the back pressure. This one is compared with the fracture value.', 'Bottoms-up~Time for the annulus in forward, for the string in reverse. Both stand in the second box.',
 'Section table~Velocity, Reynolds number, regime and loss per pipe. It shows where the pressure goes.', 'String volume~The button under it writes it into **Quick time**.'],
-verdicts: ['✓~at or below the fracture EMW~The formation stands this rate.', '✗~is above the fracture EMW~Losses are likely. Pump slower, take back pressure off, or lighten the fluid.', '⚠~read low~The result is on the hopeful side: the real loss can be higher. Leave room.'].concat(SAID),
+verdicts: ['✓~at or below the fracture EMW~The formation stands this rate.', '✗~is deeper than its MD~A hole cannot be deeper than it is long. Correct **String bottom TVD** or the sections; nothing is judged until then.', '✗~is above the fracture EMW~Losses are likely. Pump slower, take back pressure off, or lighten the fluid.', '⚠~read low~The result is on the hopeful side: the real loss can be higher. Leave room.'].concat(SAID),
 method: ['Friction per section, for the fluid you choose. In the annulus the two pipes stand in the centre of each other.', 'BHP = back pressure + column + loss on the return side.'],
 limits: ['Provisional: not checked against a published example.', 'No tool joints, bit nozzles or cuttings, and no change with temperature.', 'Down a string inside the tubing and back up around it is not worked out.'],
 example: { title: 'Twice the pump rate', set: set({ circ_q: 168 }), calc: 'calcCirc', setup: ['The string the page opens with, {{168|liquidRateSmall}} in place of {{84|liquidRateSmall}}.'], result: ['Pump pressure {{447|pressure}} in place of {{122.5|pressure|1}}, ECD {{10.13|densityLiquid|2}} in place of {{10.04|densityLiquid|2}}.', 'The bottoms are up after 65.9 minutes in place of 131.8.'], check: flow('circ') },
-problems: ['A red box stands in place of the numbers~It names the section and what does not fit: a gap, an ID over the OD, or a hole that ends too early.', 'It asks for the vertical depth~The drawing has no survey. Type it, or say that the well is vertical.', 'The real pump pressure is higher~Tool joints, a small line inside or thicker fluid. Compare at two rates and correct the viscosity.', 'A take overwrote my lines~Press Undo in the message.'], related: ['schematic', 'wellperf', 'complfluids'] },
+problems: ['A red box stands in place of the numbers~It names what does not fit: a density outside {{6|densityLiquid}} to {{25|densityLiquid}}, a gap, or an ID over the OD.', 'It asks for the vertical depth~The drawing has no survey. Type it, or say that the well is vertical.', 'The real pump pressure is higher~Tool joints, a small line inside or thicker fluid. Compare at two rates and correct the viscosity.', 'A take overwrote my lines~Press Undo in the message.'], related: ['schematic', 'wellperf', 'complfluids'] },
 { id: 'trip', title: 'Trip', keywords: ['surge', 'swab', 'trip speed', 'running in', 'pulling out'],
 quick: ['Check the sections: they are the same as on **Circulate**.', 'Choose the **String end** and type the **Trip speed**.', 'Type **Pore EMW** for pulling out and **Fracture EMW** for running in.', 'Read swab and surge on top as **Trip EMW**, and the line that says if the speed is allowed.', 'Read **Maximum trip speed**, or pick a speed from the table.'],
 inputs: ['Include in the report~circ_on~~off~The same tick as on **Circulate**.', 'String end~circ_end~~Closed end~Closed pushes all the fluid up the annulus: the worse case. Take it for a plug, a check valve or a packer.', 'Trip speed~circ_vp~S~90~Of the string at its fastest, not the mean of a stand. Twice the speed gives {{76.4|pressure|1}} in place of {{21.7|pressure|1}}.'].concat(FLUID, ['Back pressure~circ_back~P~0~On the annulus while you run in. It adds to the surge, not to the swab.'], GEO, ['Pore EMW~circ_pore~~blank~Reservoir pressure as a density at this depth. Without it the swab is not judged.', 'Fracture EMW~circ_tfrac~~blank~Without it the surge is not judged.', 'Clinging const. K_c~circ_kc~~0.45~Share of the fluid that moves with the pipe, 0 to 1. The value is assumed. A lower one gives less pressure.', STRING]),
 outputs: ['Surge EMW~What the formation sees while you run in.', 'Swab EMW~What is left of the column while you pull. Under the pore pressure the well comes in.', 'Annulus Δp~Pressure the moving pipe makes. It is added for surge and taken off for swab.', 'Maximum trip speed~Fastest speed that keeps to your limit. It shows only with **Pore EMW** or **Fracture EMW**.', 'Speed table~Twelve speeds from {{10|tripSpeed}} to {{300|tripSpeed}} for the driller.'],
-verdicts: ['✓~stays at or above the pore-pressure~The well does not come in at this speed.', '✗~is below the pore-pressure~You would swab the well in. Pull slower, or fill the hole with a heavier fluid.', '✓~stays at or below the fracture~The formation stands this speed.', '✗~is above the fracture EMW~Losses are likely. Run in slower.'],
+verdicts: ['✓~stays at or above the pore-pressure~The well does not come in at this speed.', '✗~is below the pore-pressure~You would swab the well in. Pull slower: **Maximum trip speed** says how fast.', '✗~The fluid is too light~The well can come in with the pipe standing still. Fill the hole with a heavier fluid before you pull.', '✗~only balances the pore pressure~Any pull lets the well in. Take a heavier fluid first.', '✗~is deeper than its MD~Correct **String bottom TVD** or the sections; nothing is judged until then.', '⚠~Not assessed~The depths are not right yet, so this check does not count.', '✗~even at the slowest trip~The mud is so stiff that the slowest movement is too much. Thin it, or change its density.', '✓~stays at or below the fracture~The formation stands this speed.', '✗~is above the fracture EMW~Losses are likely. Run in slower.', '✗~Already at rest~The formation breaks before the pipe moves. Take back pressure off, or use a lighter fluid.'],
 method: ['The pipe pushes its own volume, and a share of the annulus moves with it. The friction of that flow gives the pressure.'],
 limits: ['Provisional, and steady movement only: no pressure waves, no heave, no gel to break.', 'With an open end the flow into the string is not counted.', 'Packers, centralisers and balled-up tools narrow the way: type their OD as a section, or go much slower.'],
 example: { title: 'How fast may I pull?', set: set({ circ_vp: 180, circ_pore: 9.9 }), calc: 'calcCircSurge', setup: ['The string the page opens with, {{180|tripSpeed}}, pore pressure {{9.9|densityLiquid}}.'], result: ['Swab {{9.853|densityLiquid|3}}: red, below the pore pressure.', 'Up to {{145.8|tripSpeed|1}} the well stays in.'], check: flow('trip') },
@@ -147313,6 +147318,11 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         }
         return _fmt(v, d) + ' ' + impLabel;
     }
+    // a pressure or a power in a message, rounded to the safe side (up: what is missing or needed; down: what is left)
+    function _side(v, cat, impLabel, up) {
+        var U = G.WTS_units, f = _metric() && U.format ? U.format(v, cat) : null, x = f ? f.value : v, e = 1e-9 * Math.max(1, Math.abs(x)) + 1e-7;
+        return _fmt(up ? Math.ceil(x - e) : Math.floor(x + e), 0) + ' ' + (f ? f.label : impLabel);
+    }
     function _grad(psiFt) { return _metric() ? _fmt(psiFt * PSIFT_TO_KPAM, 3) + ' kPa/m' : _fmt(psiFt, 4) + ' psi/ft'; }
     function _tag(map) { var U = G.WTS_units; if (!U || !U.tagInput) return; for (var id in map) U.tagInput(id, map[id]); }
     function _canon(fn) { var U = G.WTS_units; return (U && U.runCanonical) ? U.runCanonical(fn) : fn(); }
@@ -147825,6 +147835,20 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         return h;
     }
 
+    // 6.6: internal yield of new pipe, 0.875 × 2 × yield × wall / OD, of the tubing down to the packer; of several sections the lowest. null = no OD known. The grade of the
+    // pipe is not known here, so the two common ones are shown
+    function _burst(r, rec) {
+        var a = rec ? rec.path.sections.filter(function (g) { return g.kind === 'tubing' && _fin(g.od_in); }).map(function (g) { return [g.od_in, g.id_in]; }) : r.tubing ? [[r.tubing.od, r.tubing.id]] : [];
+        var k = Math.min.apply(null, a.map(function (x) { return 0.875 * (x[0] - x[1]) / x[0]; }));
+        return _fin(k) && k > 0 ? { j55: 55000 * k, l80: 80000 * k } : null;
+    }
+    // the highest pressure the page allows or asks for at the wellhead: with the pump stopped, and while pumping
+    function _highest(r) {
+        var L = r.limits, s = r.bullhead.schedule, f = r.bullhead.friction;
+        return { still: Math.max.apply(null, [L.maspStart].concat(s.map(function (x) { return x.masp; }))), pump: f ? Math.max.apply(null, [L.pumpEnd].concat(s.map(function (x) { return x.maspPump; }))) : -Infinity };
+    }
+    function _endTight(L) { return L.maspEnd > 0 && L.maspEnd < WINDOW_FRAC * L.pFrac && !L.killFracs; }
+
     function _paintKill(r, st) {
         var res = _byId('wk_res'), rec = st && st.rec, X = rec && r.ok ? r.bullhead : null;      // X: the bullhead over the sections of the schematic (6.2)
         if (!res) return;
@@ -147843,6 +147867,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         var kv = '';
         if (k.belowBalance) kv += _bad('Selected kill fluid is below the balance density; it will not kill the well.');
         else if (k.belowKwf) kv += _warn('Selected kill fluid is below the calculated kill weight; overbalance is ' + P(k.obActual) + '.');
+        else if (k.obActual < 1) kv += _warn('The kill fluid only balances the reservoir: there is no overbalance.');
         else kv += _ok('Kill fluid gives ' + P(k.obActual) + ' overbalance at the top perforation.');
         var cl = k.climb;
         if (cl) kv += _warn('The well climbs through its perforations: at ' + _ft2(cl.md) + ' the TVD is ' + _ft2(cl.tvd) + ', ' + ft(cl.up) + ' less than at the top perforation. The kill column there is ' + P(cl.hyd) + ', ' + P(Math.abs(cl.ob)) + (cl.ob < 0 ? ' below' : ' above') + ' the reservoir pressure entered. That one belongs to the top perforation; check the kill weight for the higher ones.');
@@ -147886,8 +147911,12 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         if (L.windowStart <= 0) pv += _bad('Shut-in tubing pressure is at or above the maximum surface pressure: bullheading would fracture the formation.');
         else if (L.windowStart < WINDOW_FRAC * L.pFrac) pv += _warn('Narrow bullhead window at the start: ' + P(L.windowStart) + ' between shut-in pressure and the fracture limit.');
         else if (!L.killFracs) pv += _ok('Bullhead window at the start is ' + P(L.windowStart) + ' above the shut-in tubing pressure.');
+        if (_endTight(L)) pv += _warn('Only ' + _side(L.maspEnd, 'pressure', 'psi', false) + ' to the fracture pressure' + (L.shoe && L.shoe.end < L.perfEnd ? ' at the casing shoe' : '') + ' when the kill fluid is at the perforations.');
         if (cl && (cl.start < L.maspStart - 0.5 || cl.end < L.maspEnd - 0.5)) pv += _warn('The limits below are for the top perforation. At ' + _ft2(cl.tvd) + ' TVD, where the open interval is least deep, the same fracture gradient allows ' + P(Math.min(cl.start, L.maspStart)) + ' at start and ' + P(Math.min(cl.end, L.maspEnd)) + ' at end.');
         if (L.maspEnd <= 0 && !L.killFracs) pv += _bad('Maximum surface pressure reaches zero before the kill fluid reaches the perforations.');
+        if (st && st.inp && st.inp.sfg > 0 && !L.shoe) pv += _warn('The casing shoe is not checked: enter its TVD too.');      // the other way round is an error of the calculation
+        var bu = _burst(r, rec), top = _highest(r), held = function (p) { return 'The highest pressure here, ' + P(p) + ', is more than this tubing holds in J55 (' + P(bu.j55) + ')' + (p > bu.l80 ? ' and in L80 (' + P(bu.l80) + ')' : '') + '. These limits come from the fracture pressure only: the lowest of tubing burst, wellhead and lines is your limit.'; };
+        if (bu && top.still > bu.j55) pv += _warn(held(top.still));
         if (b.friction && L.pumpOverStatic) pv += _warn('At this pump rate the pump pressure at the end (' + P(L.pumpEnd) + ') exceeds the static maximum surface pressure; only the friction loss keeps the perforations below fracture pressure. Slow the pump near the end.');
         else if (b.friction) pv += _ok('Pump pressure at the end (' + P(L.pumpEnd) + ', with ' + P(b.friction.total) + ' friction) stays below the static maximum surface pressure.');
         h += '<div class="rbox" id="wk_lim">' + on('sheet') + '<div class="rbox-title">Surface Pressure Limits</div>' +
@@ -147896,7 +147925,8 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
             _row('Shut-in tubing pressure, estimated', P(L.sithp)) +
             _row('Max surface pressure at start', P(L.maspStart)) +
             _row('Max surface pressure at end', P(L.maspEnd)) +
-            _row('Surface pressure needed at end', P(L.endReq)) + '</section>' + on('pump', b.friction ? 'wts-fold wk-fr' : '') + (b.friction ? '<button type="button" class="wts-fold-b"><span class="wts-fold-t">Friction at the pump rate</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' : '') +
+            _row('Surface pressure needed at end', P(L.endReq)) +
+            (bu ? _row('Burst of this tubing, new pipe, J55 / L80', P(bu.j55) + ' / ' + P(bu.l80)) : '') + '</section>' + on('pump', b.friction ? 'wts-fold wk-fr' : '') + (b.friction ? '<button type="button" class="wts-fold-b"><span class="wts-fold-t">Friction at the pump rate</span><span class="wts-fold-v"></span></button><div class="wts-fold-p">' : '') +
             (b.friction ? _row('Pump rate', _u(b.friction.rate, 'volume', 2, 'bbl', 3) + '/min') +
                 (X ? _tbl(['Friction section', 'ID', 'Velocity', 'Reynolds number', 'Regime', 'Fanning f', 'Friction'], b.friction.sections.map(function (z) {
                     return [ft(z.from) + ' to ' + ft(z.to), _in3(z.d), _u(z.v, 'velocity', 2, 'ft/s'), _fmt(z.nre, 0), z.regime, _fixed(z.f, 5), P(z.dp)];
@@ -147919,6 +147949,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
             _tbl(['Pumped', 'Volume', 'Strokes', 'Front MD', 'Shut-in pressure', 'Max surface pressure'].concat(b.friction ? ['Kill-fluid friction', 'Max pump pressure at rate'] : []), b.schedule.map(function (s) {
                 return [s.pct + ' %', V(s.vol), _fmt(Math.round(s.strokes), 0), ft(s.frontMd), P(s.sitp), P(s.masp)].concat(b.friction ? [P(s.friction), P(s.maspPump)] : []);
             })) + (rec ? '' : _frontLines(st && st.inp, k.used)) +
+            (bu && top.pump > bu.j55 && top.pump > Math.max(top.still, bu.j55) + 0.5 ? _warn(held(top.pump)) : '') +
             _note('Shut-in and maximum surface pressures are static: no gas migration, incompressible fluids. Friction (v3.0) is ' +
                 'for the kill fluid as a Newtonian fluid of the entered viscosity at pump output × speed: Fanning f = 16/Re laminar ' +
                 '(Re < 2,100), Colebrook turbulent, dp/dL = f·ρ·v²/(25.8·d) (Bourgoyne et al., Applied Drilling Engineering, §4.6). ' +
@@ -147936,6 +147967,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         else if (U.heavier === 'annulus') uv += _warn('Annulus fluid is heavier: on communication the annulus will U-tube into the tubing, up to ' + P(-U.dp) + ' difference at the packer.');
         else uv += _ok('Tubing and annulus fluids balance at the packer.');
         if (U.onVacuum) uv += _warn('If the formation takes fluid, the tubing will go on vacuum with a static fluid level at about ' + ft(U.level) + ' TVD.');
+        else if (k.belowBalance) uv += _bad('The column is ' + _side(-k.obActual, 'pressure', 'psi', true) + ' short of the reservoir pressure: the well flows unless that pressure is held at surface.');
         else uv += _ok('Kill fluid column does not exceed reservoir pressure; the tubing stays full.');
         h += '<div class="rbox"><div class="rbox-title">U-tube Check</div>' +
             _row('Pressure difference at packer, tubing minus annulus', P(U.dp)) +
@@ -148425,10 +148457,14 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
             }
             if (wr && !wr.bad) _examples(wr, (_fin(_num('wk_dk_pres')) ? [] : ['pres']).concat('fg')).forEach(function (x) { notes.push(x.text); });
         }
+        // burst of the pipe the fluid goes down, when its OD is known: the tubing chosen above, the sections of the schematic or the strings of a taken path with this ID
+        var wp = schem && !pulled ? _pathRec() : null, bores = inj.segments ? inj.segments.map(function (g) { return g.id; }) : [inj.d_in];
+        var inPipe = inj.kind !== 'pipe' ? [] : (pulled ? pulled.pipes || [] : wp && !wp.bad ? wp.path.sections.filter(function (g) { return g.kind === 'tubing' && _fin(g.od_in); }).map(function (g) { return { od: g.od_in, id: g.id_in }; }) : tub ? [tub] : []).filter(function (z) { return z.od > z.id && bores.some(function (d) { return Math.abs(z.id - d) < 0.005; }); });
+        var burst = inPipe.length ? inPipe.map(function (z) { return _burst({ tubing: z }); }).sort(function (p, q) { return p.j55 - q.j55; })[0] : null;
         return { input: { path: path, p_res_psig: pres, p_exit_psig: pexit, kill_ppg: ppg, rheo: rs.spec || { model: 'newtonian', mu_cp: mu }, inj: inj,
                  pump: { curve: ls.curve || [], hhpMax: _fin(_num('wk_dk_hhp')) ? _num('wk_dk_hhp') : null },
                  frac: { fg_ppg: _fin(fg) ? fg : null, tvd_ft: tvd, shoe: (_fin(stvd) && stvd > 0 && _fin(sfg)) ? { tvd_ft: stvd, sfg_ppg: sfg } : null },
-                 grid: ls.ppg && ls.gpm ? { ppg: ls.ppg, gpm: ls.gpm } : { ppg: [], gpm: [] } }, rheoWarn: rs.warn, refuse: refuse, notes: notes, pulled: pulled, lists: ls };
+                 grid: ls.ppg && ls.gpm ? { ppg: ls.ppg, gpm: ls.gpm } : { ppg: [], gpm: [] } }, rheoWarn: rs.warn, refuse: refuse, notes: notes, pulled: pulled, lists: ls, burst: burst };
     }
     function _dkOpen() { var e = _byId('wk_dk_on'); return !!(e && e.checked); }
     function _dkToggle() {
@@ -148469,12 +148505,20 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         }
         var inp = x.input, k = r.minRate, m = r.atMin;
         var v = '';
-        if (r.dead0) v += _ok('At ' + _ppgMet(inp.kill_ppg) + ' the static column alone holds the reservoir: no kill rate is needed.');
+        if (r.dead0) v += _warn('Once the path is full of ' + _ppgMet(inp.kill_ppg) + ' fluid (' + _u(r.path_bbl, 'volume', 0, 'bbl', 1) + ') it holds the reservoir. The rate needed to fill it against the flow is not worked out here.');
         else if (k) v += _ok('Minimum kill rate ' + Q(k.gpm) + ' (' + QV(k) + ') with ' + _ppgMet(inp.kill_ppg) + ' kill fluid.');
         else v += _bad('No rate up to ' + Q(20000) + ' kills the well with this fluid.');
-        if (m && m.pumpOk === true) v += _ok('The pump delivers the kill rate: ' + P(m.pPump) + ' needed, ' + P(m.pMaxPump) + ' available.');
-        else if (m && m.pumpOk === false) v += _bad('The pump cannot deliver the kill rate: ' + P(m.pPump) + ' needed' + (m.pMaxPump != null ? ', ' + P(m.pMaxPump) + ' available' : '') + '.');
-        else if (m && m.pPump != null) v += _warn('No pump-curve data at the kill rate.');
+        var hp = _byId('wk_dk_hhp');
+        if (r.hhpBad) { v += _bad('The pump power limit must be above 0, or blank.'); if (hp && hp.classList) hp.classList.add('input-err'); }
+        else if (m && m.powerOk === false) v += _bad('The kill rate needs ' + _side(m.hhp, 'power', 'hp', true) + ' at the pump; the limit entered is ' + _u(r.hhpMax, 'power', 1, 'hp') + '.' + (r.qMaxPump ? ' The pump gives at most ' + Q(r.qMaxPump.gpm) + ' at ' + P(r.qMaxPump.p) + '.' : ''));
+        if (r.hhpBad) { /* nothing is said about the pump */ }
+        else if (m && m.pumpOk === true) v += _ok('The pump delivers the kill rate: ' + P(m.pPump) + ' needed, ' + P(m.pAvail) + ' available.');
+        else if (m && m.pPump != null && m.pMaxPump != null && (m.powerOk !== false || m.pPump > m.pMaxPump)) v += _bad('The pump cannot deliver the kill rate: ' + P(m.pPump) + ' needed, ' + P(m.pMaxPump) + ' available.');
+        else if (m && m.powerOk === true && x.lists.curve && !x.lists.curve.length) v += _warn('The power is within the limit entered. The pressure is not checked: enter the pump curve.');
+        else if (m && m.pPump != null && m.pMaxPump == null) v += _warn('No pump-curve data at the kill rate.' + (m.powerOk ? ' The power is within the limit entered.' : ''));
+        else if (m && m.pPump == null && r.hhpMax != null) v += _warn('The pump power limit is not checked: no pump pressure is worked out for this injection path.');
+        var bu = m && m.pPump != null ? x.burst : null;      // the pump curve and the power say nothing about the pipe the fluid goes down
+        if (bu && m.pPump > bu.j55) v += _warn('The pump pressure at the kill rate, ' + P(m.pPump) + ', is more than this tubing holds as new pipe in J55 (' + P(bu.j55) + ')' + (m.pPump > bu.l80 ? ' and in L80 (' + P(bu.l80) + ')' : '') + '. Check its grade, or take a heavier fluid.');
         x.notes.forEach(function (t) { v += _warn(_esc(t)); });
         if (r.frac && r.frac.perfs) v += r.frac.perfs.ok ? _ok('Bottomhole pressure ' + P(r.frac.perfs.p) + ' stays below the fracture pressure at the perforations (' + P(r.frac.perfs.limit) + ').') : _bad('Bottomhole pressure ' + P(r.frac.perfs.p) + ' exceeds the fracture pressure at the perforations (' + P(r.frac.perfs.limit) + ').');
         if (r.frac && r.frac.shoe) v += r.frac.shoe.ok ? _ok('Shoe pressure ' + P(r.frac.shoe.p) + ' below its fracture limit (' + P(r.frac.shoe.limit) + ').') : _bad('Shoe pressure ' + P(r.frac.shoe.p) + ' above its fracture limit (' + P(r.frac.shoe.limit) + ').');
@@ -148490,7 +148534,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
             // what the lists were read as (6.2 lists only: a page of 6.1 keeps its rows)
             (_listStamped() && x.lists.curve && x.lists.curve.length ? _row('Pump curve used', x.lists.curve.slice().sort(function (p, q) { return p[0] - q[0]; }).slice(0, 12).map(function (p) { return Q(p[0]) + ' at ' + P(p[1]); }).join('; ')) : '') +
             (_listStamped() && r.grid && r.grid.length ? _row('Densities used', r.grid.map(function (g) { return _ppgMet(g.ppg); }).join(', ')) + _row('Rates used', r.grid[0].rows.map(function (z) { return Q(z.gpm); }).join(', ') || 'none') : '') +
-            (r.qMaxPump ? _row('Largest rate the pump delivers', Q(r.qMaxPump.gpm) + ' at ' + P(r.qMaxPump.p) + (r.qMaxPump.atEnd ? ' (end of the curve)' : '')) : '') +
+            (r.qMaxPump ? _row('Largest rate the pump delivers', Q(r.qMaxPump.gpm) + ' at ' + P(r.qMaxPump.p) + (r.qMaxPump.atEnd ? ' (end of the curve)' : x.lists.curve && x.lists.curve.length > 1 ? '' : ' (by the power limit alone)')) : '') +
             (ms ? ms.map(function (an) { return _row('Pump pressure against MAASP annulus ' + _esc(an.name), P(m.pPump) + ' vs ' + P(an.maasp_psi) + (m.pPump > an.maasp_psi ? ' — above' : ' — below')); }).join('') : '') +
             v;
         (r.warnings || []).forEach(function (w) {
@@ -148552,12 +148596,12 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         var S = G.WTS_state && G.WTS_state.wcd, wr = S && S.result && S.result.ok && !S.stale ? S.result : null, key = _str('wk_dk_wpath');
         var staleNote = (S && S.result && S.stale) ? _warn('The last worst-case discharge run is from previous inputs: it is not used; the path is taken from the stored well model.') : '';
         if (key === 'auto' || !key) key = wr && wr.maxP10 ? wr.maxP10.key : 'tubing';
-        var r = D.fromWcd(wr, Mm.read(), key);
+        var M = Mm.read(), r = D.fromWcd(wr, M, key);
         if (!r || !r.ok) { say(_bad(_esc((r && r.errors && r.errors[0]) || 'The path could not be taken from the well model.'))); return; }
         // the first segment of an annulus path can be the bore below the tubing: the path is an annulus when any part of it is
         var ip = r.input.path, kind = ip.segments.some(function (g) { return g.kind === 'annulus'; }) ? 'annulus' : 'pipe', lb = String(r.label || r.pathKey).slice(0, 60), h = _h16(JSON.stringify([ip, r.input.inj]));
         if (!h) { say(_warn('The take cannot be recorded (the run-snapshot engine is not loaded): nothing was taken.')); return; }
-        DK.pulled = { input: r.input, pathKey: r.pathKey, label: lb, hash: h };
+        DK.pulled = { input: r.input, pathKey: r.pathKey, label: lb, hash: h, pipes: ((M.well && M.well.strings) || []).filter(function (s) { return s && s.kind === 'tubing' && s.od > 0 && s.id > 0; }).map(function (s) { return { od: s.od, id: s.id }; }) };
         var U = G.WTS_units, set = function (id, v) { var e = _byId(id); if (!e || !_fin(v)) return; var ap = U && U.applyCanonical ? U.applyCanonical(e, v) : null; if (ap === null) e.value = String(Math.round(v * 1000) / 1000); };
         set('wk_dk_pres', r.input.p_res_psig); set('wk_dk_pexit', 0); set('wk_dk_md', r.input.path.md_ft); set('wk_dk_tvd', r.input.path.tvd_ft);
         var pe = _byId('wk_dk_path'); if (pe) pe.value = kind;
@@ -148621,14 +148665,14 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
     // ── the form of the page (6.6: WTS_pageKit, docs/UI-PLAN.md 5.3) ─────────────────────────────────────────────────────────────────────
     var LAST = {}, BR_ALL = false, ALL_ROWS = false;            // the last results (for the answers); the brine table shows all brines
     function _answers(F) {
-        var a = LAST.kill, ok = !!(a && a.ok), P = function (v) { return _u(v, 'pressure', 0, 'psi'); }, k = ok ? a.kill : null, b = ok ? a.bullhead : null, L = ok ? a.limits : null, U = ok ? a.utube : null, d = '—', un = _u(0, 'pressure', 0, 'psi').replace(/^[-\d.,\s]+/, '');
+        var a = LAST.kill, ok = !!(a && a.ok), P = function (v) { return _u(v, 'pressure', 0, 'psi'); }, k = ok ? a.kill : null, b = ok ? a.bullhead : null, L = ok ? a.limits : null, U = ok ? a.utube : null, d = '—', un = _u(0, 'pressure', 0, 'psi').replace(/^[-\d.,\s]+/, ''), wr = _pathRec(), bu = ok ? _burst(a, wr && !wr.bad ? wr : null) : null, top = ok ? _highest(a) : null;
         return [
-            { label: 'Kill fluid', value: ok ? (_metric() ? _fmt(k.used * KGM3_PER_PPG, 0) + ' kg/m³' : _fixed(k.used, 2) + ' ppg') : d, st: !ok ? null : k.belowBalance ? 'bad' : k.belowKwf ? 'warn' : 'ok', open: 'sheet', title: 'Kill fluid used' },
+            { label: 'Kill fluid', value: ok ? (_metric() ? _fmt(k.used * KGM3_PER_PPG, 0) + ' kg/m³' : _fixed(k.used, 2) + ' ppg') : d, st: !ok ? null : k.belowBalance ? 'bad' : k.belowKwf || k.obActual < 1 ? 'warn' : 'ok', open: 'sheet', title: 'Kill fluid used' },
             { label: 'To pump' + (ok ? ', ' + _fmt(Math.ceil(b.strokes - 1e-9), 0) + ' stk' : ''), value: ok ? _u(b.pumped, 'volume', 1, 'bbl', 2) : d, open: 'pump', title: 'Total to pump and pump strokes' },
             { label: 'Time', value: ok && b.minutes != null ? _fmt(b.minutes, 1) + ' min' : d, open: 'pump', title: 'Pumping time at the pump speed' },
-            { label: 'Max surface P (' + un + ')', value: ok ? P(L.maspStart).replace(/\s*[^\d\s]+$/, '') + ' → ' + P(L.maspEnd).replace(/\s*[^\d\s]+$/, '') : d, st: !ok ? null : L.windowStart <= 0 || L.killFracs || L.maspEnd <= 0 ? 'bad' : L.windowStart < WINDOW_FRAC * L.pFrac ? 'warn' : 'ok', open: 'sheet', title: 'Maximum surface pressure at start and at end (' + un + ')' },
-            { label: 'Pump P at end', value: ok && b.friction ? P(L.pumpEnd) : d, st: !ok || !b.friction ? null : L.pumpOverStatic ? 'warn' : 'ok', open: 'pump', title: 'Pump pressure to keep injecting at the end' },
-            { label: 'U-tube', value: ok ? P(Math.abs(U.dp)) : d, st: !ok ? null : U.heavier === 'tubing' || U.heavier === 'annulus' || U.onVacuum ? 'warn' : 'ok', open: 'sheet', title: 'Pressure difference between tubing and annulus at the packer' }];
+            { label: 'Max surface P (' + un + ')', value: ok ? P(L.maspStart).replace(/\s*[^\d\s]+$/, '') + ' → ' + P(L.maspEnd).replace(/\s*[^\d\s]+$/, '') : d, st: !ok ? null : L.windowStart <= 0 || L.killFracs || L.maspEnd <= 0 ? 'bad' : L.windowStart < WINDOW_FRAC * L.pFrac || _endTight(L) || (bu && top.still > bu.j55) || (!L.shoe && _canon(function () { return _num('wk_sfg'); }) > 0) ? 'warn' : 'ok', open: 'sheet', title: 'Maximum surface pressure at start and at end (' + un + ')' },
+            { label: 'Pump P at end', value: ok && b.friction ? P(L.pumpEnd) : d, st: !ok || !b.friction ? null : L.pumpOverStatic || (bu && L.pumpEnd > bu.j55) ? 'warn' : 'ok', open: 'pump', title: 'Pump pressure to keep injecting at the end' },
+            { label: 'U-tube', value: ok ? P(Math.abs(U.dp)) : d, st: !ok ? null : k.belowBalance && !U.onVacuum ? 'bad' : U.heavier === 'tubing' || U.heavier === 'annulus' || U.onVacuum ? 'warn' : 'ok', open: 'sheet', title: 'Pressure difference between tubing and annulus at the packer' }];
     }
     // the brines that reach the kill fluid and the next lighter one; the report has all of them
     function _brines(F) {
@@ -148663,7 +148707,6 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
             wk_ann: ['Annulus fluid density', 0, 25, 'ppg', { above: true }], wk_od: ['Over-displacement', 0, 100, '%'], wk_pump: ['Pump output per stroke', 0.001, 2, 'bbl'], wk_spm: ['Pump speed', 1, 300, 'strokes per minute', { blank: true }], wk_rough: ['Pipe roughness', 0, 0.01, 'in'], wk_mu: ['Kill fluid viscosity', 0.3, 100, 'cp'], wk_wf: ['Well fluid density', 0, 25, 'ppg'], wk_ghl: ['Liquid holdup', 0, 100, '%'], wk_gsg: ['Gas gravity', 0.55, 3, ''], wk_gz: ['Average Z-factor', 0.2, 2, ''],  wk_sfg: ['Fracture gradient at the shoe', 6, 25, 'ppg', { blank: true }],
             wk_gp: ['Known pressure', 0, 30000, 'psig'], wk_gtvd: ['Column TVD', 0, 40000, 'ft', { above: true }], wk_grho: ['Liquid density', 0, 25, 'ppg', { above: true }], wk_gt: ['Average temperature', -40, 500, '°F'] },
         keep: ['#wk_dk_unpull'],
-        checks: function () { var on = function (id) { var v = _canon(function () { return _num(id); }); return _fin(v) && v > 0; }, d = on('wk_stvd'), g = on('wk_sfg'); return g && !d ? [{ st: 'warn', tab: 'sheet', text: 'The casing shoe is not checked: enter its TVD too.' }] : []; },      // the other way round is an error of the calculation
         after: function (F) {
             // an error stands where its numbers are missing, and the tab of its fields says so
             var E = F.root.querySelectorAll('#wk_res>.val-error,#wk_gres>.val-error,#wk_dkres .val-error'), pn = { wk_res: 'sheet pump brines', wk_gres: 'gradient', wk_dkres: 'dynamic' }, at = {};
@@ -148855,8 +148898,8 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
 // R-DK2 pump pressure through an injection path, a balance at the injection depth (5.3 review): p_pump = BHP(q) − 0.052·ρ_k·TVD + Δp_inj(q)
 //       − Δp_path(q, below TVD_inj) (= BHP − 0.052·ρ_k·TVD_inj + Δp_inj when the injection point is at the path bottom); HHP = p_pump·q / 1714.
 //       The cut below TVD_inj is by TVD (a tail inside a horizontal section drops the friction beyond it: conservative).
-//       pump curve = points (q gpm, p_max psi), linear between them, "no data" outside; the largest rate the pump delivers solves
-//       p_pump(q) = p_max(q) (bisection). Fracture: BHP ≤ 0.052·fg·TVD at the perforations; at the shoe
+//       pump curve = points (q gpm, p_max psi), linear between them, "no data" outside. A pump power limit (hp) cuts it: p_max(q) is never more than
+//       1714·limit / q (6.6). The largest rate the pump delivers solves p_pump(q) = p_max(q) (bisection); with a limit and no curve, p_pump(q)·q = 1714·limit. Fracture: BHP ≤ 0.052·fg·TVD at the perforations; at the shoe
 //       p_shoe = BHP − 0.052·ρ_k·(TVD − TVD_shoe) − Δp_path(below the shoe) ≤ 0.052·sfg·TVD_shoe.
 // R-DK3 pressures are gauge (as on the bullhead page). fromWcd converts p̄r psia → psig by − 14.696 and always takes p_exit = 0 psig.
 //
@@ -148971,7 +149014,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         (Array.isArray(pump.curve) ? pump.curve : []).forEach(function (r) { var q = _num(r && r[0]), p = _num(r && r[1]); if (q != null && p != null && q >= 0 && p >= 0) curve.push([q, p]); });
         curve.sort(function (a, b) { return a[0] - b[0]; });
         if (curve.length > 12) { curve = curve.slice(0, 12); warnings.push(_w('CURVE_CUT', 'Only the first 12 pump-curve points are used.')); }
-        var hhpMax = _num(pump.hhpMax);
+        var hhpMax = _num(pump.hhpMax), hhpBad = hhpMax != null && !(hhpMax > 0);      // a limit of 0 or less is no limit: nothing is said about the pump until it is corrected
         var rh = _rheo(H, i.rheo);
         if (rh && rh.ok === false) errors.push((rh.errors && rh.errors[0]) || 'The kill-fluid rheology is not valid.');
         if (errors.length) return _fail('BAD_INPUT', errors, warnings);
@@ -148998,11 +149041,15 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
             if (shoe) { var ps = pShoe(q, b), lim = HYD * sfg * sTvd; o.shoe = { p: ps, limit: lim, ok: ps != null && ps <= lim + 1e-9 }; }
             return o;
         }
-        function pmax(q) { return _interp(curve, q); }
+        // what the pump can give at q: its curve, cut by the power limit; null = no data
+        function pcap(q) { return hhpMax > 0 && q > 0 ? 1714 * hhpMax / q : Infinity; }
+        function pmax(q) { var c = _interp(curve, q); return c == null ? null : Math.min(c, pcap(q)); }
+        function pumpOk(pp, q) { return pp == null || hhpBad ? null : pp > pcap(q) * (1 + 1e-9) ? false : pmax(q) == null ? null : pp <= pmax(q) * (1 + 1e-9) + 1e-9; }
 
         var sk = (pres - pexit) / (HYD * tvd);
         var out = { ok: true, errors: [], warnings: warnings, verified: false, label: LABEL, rheoModel: rh.model || 'newtonian', tvd_ft: tvd, hyd_psi: hyd,
-                    staticKill: { ppg: sk, ppgUp: Math.ceil(sk * 10 - 1e-9) / 10 }, dead0: isDead(bhp(0)), minRate: null, atMin: null, qMaxPump: null, frac: null, grid: [] };
+                    staticKill: { ppg: sk, ppgUp: Math.ceil(sk * 10 - 1e-9) / 10 }, dead0: isDead(bhp(0)), hhpMax: hhpMax, hhpBad: hhpBad,
+                    path_bbl: pcs.reduce(function (a, p) { var c = p.c; return a + (c.kind === 'annulus' ? c.d2_in * c.d2_in - c.d1_in * c.d1_in : c.d_in * c.d_in) / 1029.4 * p.L; }, 0), minRate: null, atMin: null, qMaxPump: null, frac: null, grid: [] };
         if (!out.dead0) {
             var g = function (q) { return dpPath(q) - need; };
             var glo = g(QLO), ghi = g(QHI);
@@ -149019,21 +149066,23 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
                 out.minRate.bpm = q0 / 42;
                 out.minRate.regime = f0 && f0.flow ? f0.flow.regime : null; out.minRate.nre = f0 && f0.flow ? f0.flow.nre : null;
                 out.minRate.grad = f0 && f0.flow ? f0.flow.grad : null; out.minRate.v = f0 && f0.flow ? f0.flow.v : null; out.minRate.f = f0 && f0.flow ? f0.flow.f : null;
-                var b0 = bhp(q0), pp = pPump(q0, b0), pm = pmax(q0);
-                out.atMin = { gpm: q0, bhp: b0, pPump: pp, hhp: pp != null ? pp * q0 / 1714 : null, pMaxPump: pm,
-                              pumpOk: (pp != null && pm != null) ? (pp <= pm + 1e-9 && (hhpMax == null || pp * q0 / 1714 <= hhpMax + 1e-9)) : null };
+                var b0 = bhp(q0), pp = pPump(q0, b0);
+                out.atMin = { gpm: q0, bhp: b0, pPump: pp, hhp: pp != null ? pp * q0 / 1714 : null, pMaxPump: _interp(curve, q0), pAvail: pmax(q0),
+                              powerOk: pp != null && hhpMax > 0 ? pp <= pcap(q0) * (1 + 1e-9) : null, pumpOk: pumpOk(pp, q0) };
                 out.frac = fracAt(q0, b0);
             }
         } else out.frac = fracAt(0, bhp(0));
-        // the largest rate the pump delivers: p_pump(q) = p_max(q) inside the curve
-        if (ipcs && curve.length >= 2) {
-            var h = function (q) { var pp2 = pPump(q, bhp(q)); return pp2 == null ? NaN : pmax(q) - pp2; };
-            var a = curve[0][0], b = curve[curve.length - 1][0], ha = h(a), hb = h(b);
-            if (hb >= 0) out.qMaxPump = { gpm: b, p: pPump(b, bhp(b)), atEnd: true };
+        // the largest rate the pump delivers: p_pump(q) = p_max(q) inside the curve; without a curve where the power limit is reached
+        var byPower = curve.length < 2 && hhpMax > 0;
+        if (ipcs && !hhpBad && (curve.length >= 2 || byPower)) {
+            var h = function (q) { var pp2 = pPump(q, bhp(q)); return pp2 == null ? NaN : (byPower ? pcap(q) : pmax(q)) - pp2; };
+            var a = byPower ? QLO : curve[0][0], b = byPower ? QHI : curve[curve.length - 1][0], ha = h(a), hb = h(b);
+            if (hb >= 0) { if (!byPower) out.qMaxPump = { gpm: b, p: pPump(b, bhp(b)), atEnd: true }; }
             else if (ha >= 0) {
                 for (var j = 0; j < MAX_HALV && b - a > QTOL; j++) { var mm = 0.5 * (a + b); if (h(mm) >= 0) a = mm; else b = mm; }
                 var qx = 0.5 * (a + b); out.qMaxPump = { gpm: qx, p: pPump(qx, bhp(qx)), atEnd: false };
-            } else warnings.push(_w('PUMP_SHORT', 'The pump curve does not reach the pressure the injection path needs at any of its rates.'));
+            } else if (hhpMax > 0 && (byPower || !(pPump(a, bhp(a)) > _interp(curve, a)))) warnings.push(_w('POWER_SHORT', 'The pump power limit is too low at every rate' + (byPower ? '.' : ' of the pump curve.')));
+            else warnings.push(_w('PUMP_SHORT', 'The pump curve does not reach the pressure the injection path needs at any of its rates.'));
         }
         if (ipcs && curve.length < 2) warnings.push(_w('NO_CURVE', 'Enter at least two pump-curve points (rate, maximum pressure) for the pump checks.'));
         // sensitivity grid (density × rate)
@@ -149051,10 +149100,10 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
             return function (q) {
                 var r = _dpOf(H, pcs, q, d, rh), b1 = r ? pexit + hyd1 + r.dp : NaN, ri = ipcs ? _dpOf(H, ipcs, q, d, rh) : null;
                 var rbl = (ipcs && ri) ? _dpOf(H, pcs, q, d, rh, injTvd) : null;
-                var pp1 = (ipcs && ri && rbl) ? b1 - HYD * d * tvd + ri.dp - rbl.dp : null, pm1 = pmax(q), fOk = fg != null ? b1 <= HYD * fg * fTvd + 1e-9 : null;
+                var pp1 = (ipcs && ri && rbl) ? b1 - HYD * d * tvd + ri.dp - rbl.dp : null, fOk = fg != null ? b1 <= HYD * fg * fTvd + 1e-9 : null;
                 if (fOk !== false && shoe && r) { var rs = _dpOf(H, pcs, q, d, rh, sTvd); if (rs) fOk = (b1 - HYD * d * (tvd - sTvd) - rs.dp) <= HYD * sfg * sTvd + 1e-9 && fOk !== false; }
-                return { gpm: q, bhp: b1, margin: b1 - pres, dead: b1 >= pres * (1 - DEAD_TOL), pPump: pp1, pMaxPump: pm1,
-                         pumpOk: (pp1 != null && pm1 != null) ? pp1 <= pm1 + 1e-9 : null, fracOk: fOk };
+                return { gpm: q, bhp: b1, margin: b1 - pres, dead: b1 >= pres * (1 - DEAD_TOL), pPump: pp1, pMaxPump: _interp(curve, q),
+                         pumpOk: pumpOk(pp1, q), fracOk: fOk };
             };
         }
         if (rh.model && rh.model !== 'newtonian') warnings.push(_w('RTURB_NOTE', 'Switching between Newtonian and a rheology model changes the turbulent annulus correlation (smooth-wall fit with a rheology model; it reads a lower loss).'));
@@ -171096,6 +171145,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
     var LABEL = 'provisional — not verified against a published example';
     var FLUIDS_KEY = 'wts_rheo_fluids';
     var NROW = 5, NOLD = 3;      // rows of the card; rows of release 6.0
+    var DEN = [6, 25];           // ppg: what a density may be, as on Well Kill
     var UNITS = {
         circ_q: 'liquidRateSmall', circ_rho: 'densityLiquid', circ_mu: 'viscosity', circ_tvd: 'length',
         circ_surf: 'pressure', circ_tools: 'pressure', circ_back: 'pressure', circ_frac: 'densityLiquid',
@@ -171123,6 +171173,11 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         return _fmt(v, d) + ' ' + impLabel;
     }
     function _den(v) { return _u(v, 'densityLiquid', 4, 'ppg', 4); }
+    // the limits of a density, rounded into the range, so that the number of the message is taken when it is typed
+    function _range() { var U = G.WTS_units, f = function (v, up) { if (!(_metric() && U.format)) return _fmt(v, 2) + ' ppg'; var x = U.format(v, 'densityLiquid'); return _fmt((up ? Math.ceil(x.value * 1000 - 1e-6) : Math.floor(x.value * 1000 + 1e-6)) / 1000, 3) + ' ' + x.label; }; return f(DEN[0], true) + ' and ' + f(DEN[1], false); }
+    // the largest trip speed, rounded down: typed in, it passes
+    function _down(v) { var U = G.WTS_units, f = _metric() && U.format ? U.format(v, 'tripSpeed') : null; return _fmt(Math.floor((f ? f.value : v) * 10 + 1e-6) / 10, 1) + ' ' + (f ? f.label : 'ft/min'); }
+    function _denOut(list) { return list.map(function (x) { var v = _num(x[0]); return _fin(v) && !(v >= DEN[0] - 1e-9 && v <= DEN[1] + 1e-9) ? x[1] + ' must be between ' + _range() + (x[2] ? ', or blank.' : '.') : ''; }).filter(Boolean); }
     function _p(v) { return _u(v, 'pressure', 1, 'psi', 0); }
     function _tag(map) { var U = G.WTS_units; if (!U || !U.tagInput) return; for (var id in map) U.tagInput(id, map[id]); }
     function _canon(fn) { var U = G.WTS_units; return (U && U.runCanonical) ? U.runCanonical(fn) : fn(); }
@@ -171347,8 +171402,11 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
             return R.joins.map(function (j) { return [String(by[j.inner]).slice(0, 40), String(by[j.inner === j.upper ? j.lower : j.upper]).slice(0, 40), j.from, j.to]; });
         } catch (e) { return []; }
     }
+    // a TVD deeper than the MD cannot be: the numbers stand, nothing passes on them
+    function _deep(c) { return !!(c && c.tvd_ft > c.md_ft + 0.5); }
+    function _deepSaid(c) { return _bad('The string bottom TVD, ' + _u(c.tvd_ft, 'length', 1, 'ft', 1) + ', is deeper than its MD, ' + _u(c.md_ft, 'length', 1, 'ft', 1) + ': check the depths.'); }
     // a check that passes on numbers known to read too good is no pass (a ✗ stays one)
-    function _pass(t) { return _stungSaid() ? _warn('Not assessed, because the annulus is taken around the smaller pipe: ' + t.replace(/\.$/, '') + ' on these numbers.') : _ok(t); }
+    function _pass(t, c) { return _deep(c) ? _warn('Not assessed, because the TVD is deeper than the MD: ' + t.replace(/\.$/, '') + ' on these numbers.') : _stungSaid() ? _warn('Not assessed, because the annulus is taken around the smaller pipe: ' + t.replace(/\.$/, '') + ' on these numbers.') : _ok(t); }
     function _stungSaid() {
         var t = _str('circ_inner'), k = null; if (!t) return '';
         try { k = JSON.parse(t); } catch (e) { return ''; }
@@ -171603,12 +171661,13 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         if (!H) { res.innerHTML = _warn('The hydraulics engine is not loaded.'); return null; }
         var sp = _spec(), rs = _rheoSpec(), R = H.rheo(rs.spec), k = _rec(), no = _stop(sp); SURV = !!sp.survey;
         _schemUi();
+        no = no.concat(_denOut([['circ_rho', 'Fluid density'], ['circ_frac', 'Fracture EMW', 1]]));
         if (no.length) { _errs('circ_res', no); return null; }
         if (!R.ok) { _errs('circ_res', R.errors); return null; }
         sp.rheo = R;
         var r = H.circulate(sp);
         if (!r.ok) { _errs('circ_res', r.errors); return r; }
-        var v = '', inn = _innerSaid();
+        var v = _deep(r) ? _deepSaid(r) : '', inn = _innerSaid();
         if (inn) v += _warn(inn);
         if (_stungSaid()) v += _warn(_stungSaid());
         if (k) {
@@ -171620,7 +171679,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         if (rs.warn) v += _warn(rs.warn);
         if (sp.surveyMissing && sp.tvdSrc === 'schem') v += _warn('No survey was taken from the well schematic: MD to TVD is linear to the TVD above.');
         else if (sp.surveyMissing) v += _warn('The Well Performance well model has no usable survey: MD to TVD is linear to the TVD above.');
-        if (r.fracOk === true) v += _pass('EMW at bottom incl. back pressure ' + _den(r.emwBottom_ppg) + ' is at or below the fracture EMW ' + _den(r.frac_ppg) + '.');
+        if (r.fracOk === true) v += _pass('EMW at bottom incl. back pressure ' + _den(r.emwBottom_ppg) + ' is at or below the fracture EMW ' + _den(r.frac_ppg) + '.', r);
         else if (r.fracOk === false) v += _bad('EMW at bottom incl. back pressure ' + _den(r.emwBottom_ppg) + ' is above the fracture EMW ' + _den(r.frac_ppg) + '.');
         var turbAnn = r.sections.some(function (x) { return x.kind === 'annulus' && x.regime !== 'laminar'; });
         if (R.model !== 'newtonian' && turbAnn) v += _warn('Turbulent annulus flow with a rheology model: the result is below the Newtonian rule (smooth-wall fit), so the ECD and fracture margin read low.');
@@ -171676,6 +171735,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         var H = _H();
         if (!H) { res.innerHTML = _warn('The hydraulics engine is not loaded.'); return null; }
         var sp = _spec(), rs = _rheoSpec(), R = H.rheo(rs.spec), k = _rec(), no = _stop(sp);
+        no = no.concat(_denOut([['circ_rho', 'Fluid density'], ['circ_pore', 'Pore-pressure EMW', 1], ['circ_tfrac', 'Fracture EMW', 1]]));
         if (no.length) { _errs('circ_sres', no); return null; }
         if (!R.ok) { _errs('circ_sres', R.errors); return null; }
         // the annulus sections of the circulation geometry (same rule as circulate)
@@ -171690,16 +171750,23 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         var r = H.surgeSwab({ vp_ftmin: _num('circ_vp'), end: end, kc: _fin(kc) ? kc : undefined, sections: secs, tvd_ft: c.tvd_ft, rho_ppg: sp.rho_ppg,
             back_psi: sp.back_psi, rheo: R, pore_ppg: _fin(pore) ? pore : undefined, frac_ppg: _fin(fr) ? fr : undefined });
         if (!r.ok) { _errs('circ_sres', r.errors); return r; }
-        var v = '';
+        var v = _deep(c) ? _deepSaid(c) : '';
         if (rs.warn) v += _warn(rs.warn);
         if (_stungSaid()) v += _warn(_stungSaid());
         if (k) _takenSaid(k, sp).forEach(function (t) { v += _warn(t); });
         if (k && _changed(k)) v += _warn(_changed(k));
-        if (r.swabOk === true) v += _pass('Swab EMW ' + _den(r.swabEmw) + ' stays at or above the pore-pressure EMW ' + _den(r.pore_ppg) + '.');
+        // what stands at the bottom with the pipe at rest: when that is not enough, or a trip of 1 ft/min already is too much, a slower trip is no help
+        var rest = sp.rho_ppg + sp.back_psi / (0.052 * c.tvd_ft);
+        if (r.swabOk === true) v += _pass('Swab EMW ' + _den(r.swabEmw) + ' stays at or above the pore-pressure EMW ' + _den(r.pore_ppg) + '.', c);
+        else if (r.swabOk === false && r.vMaxSwab != null && r.vMaxSwab < 1) v += Math.abs(sp.rho_ppg - r.pore_ppg) < 1e-3 ? _bad('At rest the fluid only balances the pore pressure: ' + _den(sp.rho_ppg) + ' without back pressure against ' + _den(r.pore_ppg) + '. Tripping slower does not help: raise the density.')
+            : sp.rho_ppg < r.pore_ppg ? _bad('The fluid is too light: at rest it gives ' + _den(sp.rho_ppg) + ' without back pressure, the pore pressure needs ' + _den(r.pore_ppg) + '. Tripping slower does not help: raise the density.')
+            : _bad('Swab EMW is below the pore-pressure EMW ' + _den(r.pore_ppg) + ' even at the slowest trip, because the fluid is so stiff. Tripping slower does not help: raise the density or thin the fluid.');
         else if (r.swabOk === false) v += _bad('Swab EMW ' + _den(r.swabEmw) + ' is below the pore-pressure EMW ' + _den(r.pore_ppg) + ': trip slower.');
-        if (r.surgeOk === true) v += _pass('Surge EMW ' + _den(r.surgeEmw) + ' stays at or below the fracture EMW ' + _den(r.frac_ppg) + '.');
+        if (r.surgeOk === true) v += _pass('Surge EMW ' + _den(r.surgeEmw) + ' stays at or below the fracture EMW ' + _den(r.frac_ppg) + '.', c);
+        else if (r.surgeOk === false && r.vMaxSurge != null && r.vMaxSurge < 1) v += rest > r.frac_ppg - 1e-3 ? _bad('Already at rest the pressure at the bottom equals ' + _den(rest) + (rest > r.frac_ppg + 1e-3 ? ', above' : ', the same as') + ' the fracture EMW of ' + _den(r.frac_ppg) + '. Tripping slower does not help: ' + (sp.back_psi > 0 ? (sp.rho_ppg < r.frac_ppg - 1e-3 ? 'take off back pressure or use a lighter fluid.' : 'use a lighter fluid; less back pressure alone is not enough.') : 'use a lighter fluid.'))
+            : _bad('Surge EMW is above the fracture EMW ' + _den(r.frac_ppg) + ' even at the slowest trip, because the fluid is so stiff. Tripping slower does not help: use a lighter or thinner fluid' + (sp.back_psi > 0 ? ', or less back pressure.' : '.'));
         else if (r.surgeOk === false) v += _bad('Surge EMW ' + _den(r.surgeEmw) + ' is above the fracture EMW ' + _den(r.frac_ppg) + ': trip slower.');
-        var lim = function (x) { return x == null ? 'above ' + _u(1000, 'tripSpeed', 0, 'ft/min', 0) : _u(x, 'tripSpeed', 1, 'ft/min', 1); };
+        var lim = function (x) { return x == null ? 'above ' + _u(1000, 'tripSpeed', 0, 'ft/min', 0) : _down(x); };
         res.innerHTML = v +
             '<div class="rbox"><div class="rbox-title">Surge / swab, ' + (end === 'open' ? 'open end' : 'closed end') + '</div>' +
             _row('Trip speed', _u(r.vp, 'tripSpeed', 1, 'ft/min', 1)) +
@@ -171718,6 +171785,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         res.setAttribute('data-done', '1');
         G.WTS_state = G.WTS_state || {};
         G.WTS_state.hydraulics = G.WTS_state.hydraulics || {};
+        if (_deep(c)) r.deep = true;
         G.WTS_state.hydraulics.surge = r;
         G.WTS_state.hydraulics.ts = Date.now();
         return r;
@@ -171942,10 +172010,10 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         var H = (G.WTS_state && G.WTS_state.hydraulics) || {}, c = _done('circ_res') ? H.circulate : null, s = _done('circ_sres') ? H.surge : null, q = F.val('Bottoms Up Time'), d = '—', ok = c && c.ok;
         return _canon(function () { return [
             { label: 'Quick time', value: q === d ? d : q.replace(/minutes$/, 'min'), open: 'quick', title: 'Bottoms-up time of the rate and volume on Quick time' },
-            { label: 'Pump pressure', value: ok ? _p(c.pump_psi) : d, open: 'circ' }, { label: 'BHP', value: ok ? _p(c.bhp_psi) : d, open: 'circ', title: 'Bottom-hole pressure while circulating' },
-            { label: 'ECD', value: ok ? _u(c.ecd_ppg, 'densityLiquid', 2, 'ppg', 3) : d, open: 'circ', st: ok && c.fracOk != null ? (c.fracOk ? 'ok' : 'bad') : null, title: 'Equivalent circulating density at the string bottom, without back pressure' },
+            { label: 'Pump pressure', value: ok ? _p(c.pump_psi) : d, open: 'circ' }, { label: 'BHP', value: ok ? _p(c.bhp_psi) : d, open: 'circ', st: ok && _deep(c) ? 'bad' : null, title: 'Bottom-hole pressure while circulating' },
+            { label: 'ECD', value: ok ? _u(c.ecd_ppg, 'densityLiquid', 2, 'ppg', 3) : d, open: 'circ', st: ok && _deep(c) ? 'bad' : ok && c.fracOk != null ? (c.fracOk ? 'ok' : 'bad') : null, title: 'Equivalent circulating density at the string bottom, without back pressure' },
             { label: 'Bottoms-up', value: ok ? _fmt(c.mode === 'forward' ? c.bottomsUp.fwd_min : c.bottomsUp.rev_min, 1) + ' min' : d, open: 'circ', title: 'Bottoms-up time at the circulation rate, in the direction chosen' },
-            { label: 'Trip EMW (' + (_metric() && G.WTS_units ? G.WTS_units.label('densityLiquid') : 'ppg') + ')', value: s && s.ok ? [s.swabEmw, s.surgeEmw].map(function (v) { return _u(v, 'densityLiquid', 2, 'ppg', 3).replace(/\s*[^\d\s]+$/, ''); }).join(' / ') : d, open: 'trip', st: s && s.ok && (s.swabOk != null || s.surgeOk != null) ? (s.swabOk === false || s.surgeOk === false ? 'bad' : 'ok') : null, title: 'Equivalent mud weights while tripping: swab (pulling) / surge (running in)' }]; });
+            { label: 'Trip EMW (' + (_metric() && G.WTS_units ? G.WTS_units.label('densityLiquid') : 'ppg') + ')', value: s && s.ok ? [s.swabEmw, s.surgeEmw].map(function (v) { return _u(v, 'densityLiquid', 2, 'ppg', 3).replace(/\s*[^\d\s]+$/, ''); }).join(' / ') : d, open: 'trip', st: s && s.ok && s.deep ? 'bad' : s && s.ok && (s.swabOk != null || s.surgeOk != null) ? (s.swabOk === false || s.surgeOk === false ? 'bad' : 'ok') : null, title: 'Equivalent mud weights while tripping: swab (pulling) / surge (running in)' }]; });
     }
     // what a take replaces can be put back
     function _taken(root, before, what) {
@@ -178786,13 +178854,15 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
             var fa = Math.abs(ra - rb) > 1e-9 ? (tgt - rb) / (ra - rb) : 1;
             out.target = { ppg: tgt, vt: vt, fa: fa, va: vt * fa, vb: vt * (1 - fa) };
         }
-        // Cautions (guidance)
+        // Cautions (guidance). Fresh water is no salt, and it is typed as 8.34 ppg or 1 kg/L too
+        var FRESH = 'Fresh water';
         [['A', A, ra], ['B', B, rb]].forEach(function (x) {
             if (!x[1]) return;
-            if (x[2] > x[1].ppg + 1e-9) out.cautions.push({ lvl: 'bad', t: 'Brine ' + x[0] + ' is above the usual maximum density of ' + x[1].name + ' (' + x[1].ppg.toFixed(2) + ' ppg). It cannot be made or will crystallise.' });
+            if (x[2] < 8.3) out.cautions.push({ lvl: 'bad', t: 'Brine ' + x[0] + ' is lighter than fresh water (8.33 ppg): check the density.' });      // 8.3 is typed for fresh water
+            else if (x[2] > x[1].ppg + (x[1].name === FRESH ? 0.02 : 1e-9)) out.cautions.push({ lvl: 'bad', t: 'Brine ' + x[0] + ' is above the usual maximum density of ' + x[1].name + ' (' + x[1].ppg.toFixed(2) + ' ppg). It cannot be made or will crystallise.' });
             else if (x[2] >= 0.97 * x[1].ppg && x[1].ppg > 8.6) out.cautions.push({ lvl: 'warn', t: 'Brine ' + x[0] + ' is within 3 % of the maximum density of ' + x[1].name + ': the crystallisation temperature rises steeply here.' });
         });
-        if (A && B && A.name !== B.name) out.cautions.push({ lvl: 'warn', t: 'Two different salts: the blend crystallisation temperature is not the average of the two. Confirm TCT with the supplier.' });
+        if (A && B && A.name !== B.name && A.name !== FRESH && B.name !== FRESH) out.cautions.push({ lvl: 'warn', t: 'Two different salts: the blend crystallisation temperature is not the average of the two. Confirm TCT with the supplier.' });
         if (A && B && ((_isCa(A.name) && _isSulphateOrFormate(B.name)) || (_isCa(B.name) && _isSulphateOrFormate(A.name))))
             out.cautions.push({ lvl: 'warn', t: 'Calcium brine with seawater or formate: calcium sulphate, carbonate or formate may precipitate. Test compatibility.' });
         return out;
@@ -178866,7 +178936,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
     function _perSack(v, imp, f, met, dImp, dMet) {   // per-sack quantity: metric first in Metric mode
         return _metric() ? _fx(v * f, dMet) + ' ' + met + ' (' + _fx(v, dImp) + ' ' + imp + ')' : _fx(v, dImp) + ' ' + imp + ' (' + _fx(v * f, dMet) + ' ' + met + ')';
     }
-    function _ppgText(t) { return _metric() ? String(t).replace(/(\d+(?:\.\d+)?) ppg/g, function (m, x) { return _fmt(parseFloat(x) * 119.826, 0) + ' kg/m³'; }) : t; }
+    function _ppgText(t) { return _metric() ? String(t).replace(/(\d+(?:\.\d+)?) ppg/g, function (m, x) { return _fmt(parseFloat(x) * 119.826, 0) + ' kg/m³'; }) : String(t).replace(/(\d+\.\d\d) ppg/g, function (m, x) { return _fx(parseFloat(x), 2) + ' ppg'; }); }
     var V = function (v) { return _u(v, 'volume', 1, 'bbl', 2); };
     var MSG = {
         od: function () { return 'Casing OD must be above 0 and no more than ' + _u(30, 'lengthSmall', 0, 'in') + '.'; },
@@ -178937,7 +179007,10 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
                 _row('Brine B for target', V(r.target.vb));
         }
         var v = r.cautions.map(function (c) { return c.lvl === 'bad' ? _bad(_ppgText(c.t)) : _warn(_ppgText(c.t)); }).join('');
-        if (!r.cautions.length) v = _ok('No crystallisation or compatibility flags for this pair.');
+        // a brine that is not in the list has no limit to compare with: that is no passed check
+        var un = [r.aMax == null ? 'A' : '', r.bMax == null ? 'B' : ''].filter(Boolean);
+        if (un.length) v += _warn(un.length > 1 ? 'Brines A and B are not in the list: their density limits, crystallisation and compatibility are not checked.' : 'Brine ' + un[0] + ' is not in the list: its density limit, crystallisation and compatibility are not checked.');
+        else if (!r.cautions.length) v = _ok('No crystallisation or compatibility flags for this pair.');
         h += v + _note('Densities at surface temperature (about ' + (_metric() ? '21 °C' : '70 °F') + '). Volumes are taken as additive; real blends can shrink by up to about 1 %. ' +
             'Brine density falls as temperature rises. The crystallisation temperature (TCT) rises steeply near the maximum density ' +
             'and with pressure; order the blend to a TCT below the lowest temperature it will see, including seabed and surface lines. ' +

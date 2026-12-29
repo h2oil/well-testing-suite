@@ -135,13 +135,15 @@
             var fa = Math.abs(ra - rb) > 1e-9 ? (tgt - rb) / (ra - rb) : 1;
             out.target = { ppg: tgt, vt: vt, fa: fa, va: vt * fa, vb: vt * (1 - fa) };
         }
-        // Cautions (guidance)
+        // Cautions (guidance). Fresh water is no salt, and it is typed as 8.34 ppg or 1 kg/L too
+        var FRESH = 'Fresh water';
         [['A', A, ra], ['B', B, rb]].forEach(function (x) {
             if (!x[1]) return;
-            if (x[2] > x[1].ppg + 1e-9) out.cautions.push({ lvl: 'bad', t: 'Brine ' + x[0] + ' is above the usual maximum density of ' + x[1].name + ' (' + x[1].ppg.toFixed(2) + ' ppg). It cannot be made or will crystallise.' });
+            if (x[2] < 8.3) out.cautions.push({ lvl: 'bad', t: 'Brine ' + x[0] + ' is lighter than fresh water (8.33 ppg): check the density.' });      // 8.3 is typed for fresh water
+            else if (x[2] > x[1].ppg + (x[1].name === FRESH ? 0.02 : 1e-9)) out.cautions.push({ lvl: 'bad', t: 'Brine ' + x[0] + ' is above the usual maximum density of ' + x[1].name + ' (' + x[1].ppg.toFixed(2) + ' ppg). It cannot be made or will crystallise.' });
             else if (x[2] >= 0.97 * x[1].ppg && x[1].ppg > 8.6) out.cautions.push({ lvl: 'warn', t: 'Brine ' + x[0] + ' is within 3 % of the maximum density of ' + x[1].name + ': the crystallisation temperature rises steeply here.' });
         });
-        if (A && B && A.name !== B.name) out.cautions.push({ lvl: 'warn', t: 'Two different salts: the blend crystallisation temperature is not the average of the two. Confirm TCT with the supplier.' });
+        if (A && B && A.name !== B.name && A.name !== FRESH && B.name !== FRESH) out.cautions.push({ lvl: 'warn', t: 'Two different salts: the blend crystallisation temperature is not the average of the two. Confirm TCT with the supplier.' });
         if (A && B && ((_isCa(A.name) && _isSulphateOrFormate(B.name)) || (_isCa(B.name) && _isSulphateOrFormate(A.name))))
             out.cautions.push({ lvl: 'warn', t: 'Calcium brine with seawater or formate: calcium sulphate, carbonate or formate may precipitate. Test compatibility.' });
         return out;
@@ -215,7 +217,7 @@
     function _perSack(v, imp, f, met, dImp, dMet) {   // per-sack quantity: metric first in Metric mode
         return _metric() ? _fx(v * f, dMet) + ' ' + met + ' (' + _fx(v, dImp) + ' ' + imp + ')' : _fx(v, dImp) + ' ' + imp + ' (' + _fx(v * f, dMet) + ' ' + met + ')';
     }
-    function _ppgText(t) { return _metric() ? String(t).replace(/(\d+(?:\.\d+)?) ppg/g, function (m, x) { return _fmt(parseFloat(x) * 119.826, 0) + ' kg/m³'; }) : t; }
+    function _ppgText(t) { return _metric() ? String(t).replace(/(\d+(?:\.\d+)?) ppg/g, function (m, x) { return _fmt(parseFloat(x) * 119.826, 0) + ' kg/m³'; }) : String(t).replace(/(\d+\.\d\d) ppg/g, function (m, x) { return _fx(parseFloat(x), 2) + ' ppg'; }); }
     var V = function (v) { return _u(v, 'volume', 1, 'bbl', 2); };
     var MSG = {
         od: function () { return 'Casing OD must be above 0 and no more than ' + _u(30, 'lengthSmall', 0, 'in') + '.'; },
@@ -286,7 +288,10 @@
                 _row('Brine B for target', V(r.target.vb));
         }
         var v = r.cautions.map(function (c) { return c.lvl === 'bad' ? _bad(_ppgText(c.t)) : _warn(_ppgText(c.t)); }).join('');
-        if (!r.cautions.length) v = _ok('No crystallisation or compatibility flags for this pair.');
+        // a brine that is not in the list has no limit to compare with: that is no passed check
+        var un = [r.aMax == null ? 'A' : '', r.bMax == null ? 'B' : ''].filter(Boolean);
+        if (un.length) v += _warn(un.length > 1 ? 'Brines A and B are not in the list: their density limits, crystallisation and compatibility are not checked.' : 'Brine ' + un[0] + ' is not in the list: its density limit, crystallisation and compatibility are not checked.');
+        else if (!r.cautions.length) v = _ok('No crystallisation or compatibility flags for this pair.');
         h += v + _note('Densities at surface temperature (about ' + (_metric() ? '21 °C' : '70 °F') + '). Volumes are taken as additive; real blends can shrink by up to about 1 %. ' +
             'Brine density falls as temperature rises. The crystallisation temperature (TCT) rises steeply near the maximum density ' +
             'and with pressure; order the blend to a TCT below the lowest temperature it will see, including seabed and surface lines. ' +

@@ -16,8 +16,8 @@
 // R-DK2 pump pressure through an injection path, a balance at the injection depth (5.3 review): p_pump = BHP(q) − 0.052·ρ_k·TVD + Δp_inj(q)
 //       − Δp_path(q, below TVD_inj) (= BHP − 0.052·ρ_k·TVD_inj + Δp_inj when the injection point is at the path bottom); HHP = p_pump·q / 1714.
 //       The cut below TVD_inj is by TVD (a tail inside a horizontal section drops the friction beyond it: conservative).
-//       pump curve = points (q gpm, p_max psi), linear between them, "no data" outside; the largest rate the pump delivers solves
-//       p_pump(q) = p_max(q) (bisection). Fracture: BHP ≤ 0.052·fg·TVD at the perforations; at the shoe
+//       pump curve = points (q gpm, p_max psi), linear between them, "no data" outside. A pump power limit (hp) cuts it: p_max(q) is never more than
+//       1714·limit / q (6.6). The largest rate the pump delivers solves p_pump(q) = p_max(q) (bisection); with a limit and no curve, p_pump(q)·q = 1714·limit. Fracture: BHP ≤ 0.052·fg·TVD at the perforations; at the shoe
 //       p_shoe = BHP − 0.052·ρ_k·(TVD − TVD_shoe) − Δp_path(below the shoe) ≤ 0.052·sfg·TVD_shoe.
 // R-DK3 pressures are gauge (as on the bullhead page). fromWcd converts p̄r psia → psig by − 14.696 and always takes p_exit = 0 psig.
 //
@@ -132,7 +132,7 @@
         (Array.isArray(pump.curve) ? pump.curve : []).forEach(function (r) { var q = _num(r && r[0]), p = _num(r && r[1]); if (q != null && p != null && q >= 0 && p >= 0) curve.push([q, p]); });
         curve.sort(function (a, b) { return a[0] - b[0]; });
         if (curve.length > 12) { curve = curve.slice(0, 12); warnings.push(_w('CURVE_CUT', 'Only the first 12 pump-curve points are used.')); }
-        var hhpMax = _num(pump.hhpMax);
+        var hhpMax = _num(pump.hhpMax), hhpBad = hhpMax != null && !(hhpMax > 0);      // a limit of 0 or less is no limit: nothing is said about the pump until it is corrected
         var rh = _rheo(H, i.rheo);
         if (rh && rh.ok === false) errors.push((rh.errors && rh.errors[0]) || 'The kill-fluid rheology is not valid.');
         if (errors.length) return _fail('BAD_INPUT', errors, warnings);
@@ -159,11 +159,15 @@
             if (shoe) { var ps = pShoe(q, b), lim = HYD * sfg * sTvd; o.shoe = { p: ps, limit: lim, ok: ps != null && ps <= lim + 1e-9 }; }
             return o;
         }
-        function pmax(q) { return _interp(curve, q); }
+        // what the pump can give at q: its curve, cut by the power limit; null = no data
+        function pcap(q) { return hhpMax > 0 && q > 0 ? 1714 * hhpMax / q : Infinity; }
+        function pmax(q) { var c = _interp(curve, q); return c == null ? null : Math.min(c, pcap(q)); }
+        function pumpOk(pp, q) { return pp == null || hhpBad ? null : pp > pcap(q) * (1 + 1e-9) ? false : pmax(q) == null ? null : pp <= pmax(q) * (1 + 1e-9) + 1e-9; }
 
         var sk = (pres - pexit) / (HYD * tvd);
         var out = { ok: true, errors: [], warnings: warnings, verified: false, label: LABEL, rheoModel: rh.model || 'newtonian', tvd_ft: tvd, hyd_psi: hyd,
-                    staticKill: { ppg: sk, ppgUp: Math.ceil(sk * 10 - 1e-9) / 10 }, dead0: isDead(bhp(0)), minRate: null, atMin: null, qMaxPump: null, frac: null, grid: [] };
+                    staticKill: { ppg: sk, ppgUp: Math.ceil(sk * 10 - 1e-9) / 10 }, dead0: isDead(bhp(0)), hhpMax: hhpMax, hhpBad: hhpBad,
+                    path_bbl: pcs.reduce(function (a, p) { var c = p.c; return a + (c.kind === 'annulus' ? c.d2_in * c.d2_in - c.d1_in * c.d1_in : c.d_in * c.d_in) / 1029.4 * p.L; }, 0), minRate: null, atMin: null, qMaxPump: null, frac: null, grid: [] };
         if (!out.dead0) {
             var g = function (q) { return dpPath(q) - need; };
             var glo = g(QLO), ghi = g(QHI);
@@ -180,21 +184,23 @@
                 out.minRate.bpm = q0 / 42;
                 out.minRate.regime = f0 && f0.flow ? f0.flow.regime : null; out.minRate.nre = f0 && f0.flow ? f0.flow.nre : null;
                 out.minRate.grad = f0 && f0.flow ? f0.flow.grad : null; out.minRate.v = f0 && f0.flow ? f0.flow.v : null; out.minRate.f = f0 && f0.flow ? f0.flow.f : null;
-                var b0 = bhp(q0), pp = pPump(q0, b0), pm = pmax(q0);
-                out.atMin = { gpm: q0, bhp: b0, pPump: pp, hhp: pp != null ? pp * q0 / 1714 : null, pMaxPump: pm,
-                              pumpOk: (pp != null && pm != null) ? (pp <= pm + 1e-9 && (hhpMax == null || pp * q0 / 1714 <= hhpMax + 1e-9)) : null };
+                var b0 = bhp(q0), pp = pPump(q0, b0);
+                out.atMin = { gpm: q0, bhp: b0, pPump: pp, hhp: pp != null ? pp * q0 / 1714 : null, pMaxPump: _interp(curve, q0), pAvail: pmax(q0),
+                              powerOk: pp != null && hhpMax > 0 ? pp <= pcap(q0) * (1 + 1e-9) : null, pumpOk: pumpOk(pp, q0) };
                 out.frac = fracAt(q0, b0);
             }
         } else out.frac = fracAt(0, bhp(0));
-        // the largest rate the pump delivers: p_pump(q) = p_max(q) inside the curve
-        if (ipcs && curve.length >= 2) {
-            var h = function (q) { var pp2 = pPump(q, bhp(q)); return pp2 == null ? NaN : pmax(q) - pp2; };
-            var a = curve[0][0], b = curve[curve.length - 1][0], ha = h(a), hb = h(b);
-            if (hb >= 0) out.qMaxPump = { gpm: b, p: pPump(b, bhp(b)), atEnd: true };
+        // the largest rate the pump delivers: p_pump(q) = p_max(q) inside the curve; without a curve where the power limit is reached
+        var byPower = curve.length < 2 && hhpMax > 0;
+        if (ipcs && !hhpBad && (curve.length >= 2 || byPower)) {
+            var h = function (q) { var pp2 = pPump(q, bhp(q)); return pp2 == null ? NaN : (byPower ? pcap(q) : pmax(q)) - pp2; };
+            var a = byPower ? QLO : curve[0][0], b = byPower ? QHI : curve[curve.length - 1][0], ha = h(a), hb = h(b);
+            if (hb >= 0) { if (!byPower) out.qMaxPump = { gpm: b, p: pPump(b, bhp(b)), atEnd: true }; }
             else if (ha >= 0) {
                 for (var j = 0; j < MAX_HALV && b - a > QTOL; j++) { var mm = 0.5 * (a + b); if (h(mm) >= 0) a = mm; else b = mm; }
                 var qx = 0.5 * (a + b); out.qMaxPump = { gpm: qx, p: pPump(qx, bhp(qx)), atEnd: false };
-            } else warnings.push(_w('PUMP_SHORT', 'The pump curve does not reach the pressure the injection path needs at any of its rates.'));
+            } else if (hhpMax > 0 && (byPower || !(pPump(a, bhp(a)) > _interp(curve, a)))) warnings.push(_w('POWER_SHORT', 'The pump power limit is too low at every rate' + (byPower ? '.' : ' of the pump curve.')));
+            else warnings.push(_w('PUMP_SHORT', 'The pump curve does not reach the pressure the injection path needs at any of its rates.'));
         }
         if (ipcs && curve.length < 2) warnings.push(_w('NO_CURVE', 'Enter at least two pump-curve points (rate, maximum pressure) for the pump checks.'));
         // sensitivity grid (density × rate)
@@ -212,10 +218,10 @@
             return function (q) {
                 var r = _dpOf(H, pcs, q, d, rh), b1 = r ? pexit + hyd1 + r.dp : NaN, ri = ipcs ? _dpOf(H, ipcs, q, d, rh) : null;
                 var rbl = (ipcs && ri) ? _dpOf(H, pcs, q, d, rh, injTvd) : null;
-                var pp1 = (ipcs && ri && rbl) ? b1 - HYD * d * tvd + ri.dp - rbl.dp : null, pm1 = pmax(q), fOk = fg != null ? b1 <= HYD * fg * fTvd + 1e-9 : null;
+                var pp1 = (ipcs && ri && rbl) ? b1 - HYD * d * tvd + ri.dp - rbl.dp : null, fOk = fg != null ? b1 <= HYD * fg * fTvd + 1e-9 : null;
                 if (fOk !== false && shoe && r) { var rs = _dpOf(H, pcs, q, d, rh, sTvd); if (rs) fOk = (b1 - HYD * d * (tvd - sTvd) - rs.dp) <= HYD * sfg * sTvd + 1e-9 && fOk !== false; }
-                return { gpm: q, bhp: b1, margin: b1 - pres, dead: b1 >= pres * (1 - DEAD_TOL), pPump: pp1, pMaxPump: pm1,
-                         pumpOk: (pp1 != null && pm1 != null) ? pp1 <= pm1 + 1e-9 : null, fracOk: fOk };
+                return { gpm: q, bhp: b1, margin: b1 - pres, dead: b1 >= pres * (1 - DEAD_TOL), pPump: pp1, pMaxPump: _interp(curve, q),
+                         pumpOk: pumpOk(pp1, q), fracOk: fOk };
             };
         }
         if (rh.model && rh.model !== 'newtonian') warnings.push(_w('RTURB_NOTE', 'Switching between Newtonian and a rheology model changes the turbulent annulus correlation (smooth-wall fit with a rheology model; it reads a lower loss).'));
