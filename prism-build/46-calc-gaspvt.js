@@ -744,6 +744,7 @@
         return h;
     }
 
+    function _sized(cv, fn) { if (G.WTS_pageKit && G.WTS_pageKit.chart) G.WTS_pageKit.chart(cv, fn); else fn(cv); }
     function _drawChart(r) {
         var cv = _byId('gp_chart');
         if (!cv || typeof drawLineChart !== 'function') return;   // host-scope helper when injected
@@ -759,7 +760,7 @@
             { label: 'Given pressure', color: '#3fb950', data: [{ x: _dv(r.p, 'pressure'), y: r.zDAK }], points: true, width: 0.001 }
         ];
         try {
-            drawLineChart(cv, ds, { xLabel: 'Pressure (' + _lab('pressureA', 'psia') + ')', yLabel: 'Z', xMin: 0, xDec: 0, yDec: 2 });
+            _sized(cv, function (c) { drawLineChart(c, ds, { xLabel: 'Pressure (' + _lab('pressureA', 'psia') + ')', yLabel: 'Z', xMin: 0, xDec: 0, yDec: 2 }); });
         } catch (e) { /* chart is cosmetic */ }
     }
 
@@ -845,6 +846,7 @@
                 if (e && e.target && /^gp_/.test(e.target.id || '')) G.calcGasPVT();
             });
         }
+        if (G.WTS_utilityForms && root) G.WTS_utilityForms.gaspvt(root);      // 6.6: the form of the page (48-calc-pk-utilities.js)
         G.calcGasPVT();
     }
     G.renderGasPVT = render;

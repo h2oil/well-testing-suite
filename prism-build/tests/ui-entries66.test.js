@@ -10,6 +10,7 @@
 const F = require('./_ui63-frame');
 // a changed entry moves nothing in the state the page opens with: why
 const QUIET = {
+  aircomp: { ac_p: 'counts from 150 psig on, the type changes above 350' },
   aga3: { a_ps_t: 'the duration in the box for PRiSM' }, gascalc: { gv_sg: 'its name says it: for a calculated Z' }, pipesz: { pp_p: 'moves the pressure class in steps' },
   proving: { pv_u_pl: 'its name says it: with CPL' }, cheminj: { cj_api: 'for H2S in oil', cj_h2scus: 'its name says it: for scavenger lines' }, lineheat: { lh_s3_wall: 'an insulated pipe: too little to see' },
   sepqc: { '*': /^sq_(ua_|mpu)/, why: 'uncertainties without a rate to belong to' },

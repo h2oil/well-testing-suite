@@ -3,6 +3,5 @@
 // 'prism' stays here for good: its 32 topics have a test of their own, tests/help-prism.test.js, which opens every view and every card.
 'use strict';
 module.exports = [
-  'aircomp', 'analogsig', 'arc', 'cablesz', 'elec', 'fluid', 'gascalc', 'gaspvt', 'gensz', 'help', 'home', 'prism', 'privacy', 'pumpsz', 'releasenotes',
-  'scale', 'tank', 'units', 'vdrop', 'vessel'
+  'help', 'home', 'prism', 'privacy', 'releasenotes'
 ];

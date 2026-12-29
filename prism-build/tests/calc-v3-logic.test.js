@@ -44,7 +44,7 @@ function rowText(app, resId, label) {
   const row = app.findAll('#' + resId + ' .rrow').find((r) => { const l = r.querySelector('.rl'); return l && l.textContent.indexOf(label) !== -1; });
   return row ? row.querySelector('.rv').textContent.replace(/\s+/g, ' ').trim() : '';
 }
-function errs(app, resId) { return app.findAll('#' + resId + ' .val-error').map((e) => e.textContent); }
+function errs(app, resId) { return app.findAll('#' + resId + ' .val-error,#' + resId + ' .as-fault').map((e) => e.textContent); }
 function clean(assert, app, resId) {
   const t = text(app, resId);
   assert(!/NaN|Infinity|undefined/.test(t), '#' + resId + ' shows NaN/Infinity/undefined: ' + t.slice(0, 200));

@@ -23,16 +23,17 @@
 //   • 48-calc-gridpaste
 //   • 48-calc-help-manifest
 //   • 48-calc-help-overview
-//   • 48-calc-help-process
 //   • 48-calc-help-simcourse
 //   • 48-calc-help-start
 //   • 48-calc-help-t-buildup
 //   • 48-calc-help-t-cheminj
 //   • 48-calc-help-t-choke
+//   • 48-calc-help-t-electrical
 //   • 48-calc-help-t-emissions
 //   • 48-calc-help-t-esd
 //   • 48-calc-help-t-flare
 //   • 48-calc-help-t-flowline
+//   • 48-calc-help-t-fluids
 //   • 48-calc-help-t-gasdeliv
 //   • 48-calc-help-t-gaslift
 //   • 48-calc-help-t-gasmeter
@@ -49,6 +50,7 @@
 //   • 48-calc-help-t-schematic
 //   • 48-calc-help-t-separation
 //   • 48-calc-help-t-sepqc
+//   • 48-calc-help-t-sizing
 //   • 48-calc-help-t-start
 //   • 48-calc-help-t-testlog
 //   • 48-calc-help-t-welldyn
@@ -59,11 +61,11 @@
 //   • 48-calc-help-t-wellperf
 //   • 48-calc-help-t-wells
 //   • 48-calc-help-t-wts
-//   • 48-calc-help-utilities
 //   • 48-calc-help-wpcourse
 //   • 48-calc-pagekit
 //   • 48-calc-perfkit
 //   • 48-calc-pk-process
+//   • 48-calc-pk-utilities
 //   • 48-calc-rowtable
 //   • 48-calc-wellbore
 //   • 48-calc-wellkill
@@ -8475,6 +8477,7 @@ G.WTS_simRig = {
         return h;
     }
 
+    function _sized(cv, fn) { if (G.WTS_pageKit && G.WTS_pageKit.chart) G.WTS_pageKit.chart(cv, fn); else fn(cv); }
     function _drawChart(r) {
         var cv = _byId('gp_chart');
         if (!cv || typeof drawLineChart !== 'function') return;   // host-scope helper when injected
@@ -8490,7 +8493,7 @@ G.WTS_simRig = {
             { label: 'Given pressure', color: '#3fb950', data: [{ x: _dv(r.p, 'pressure'), y: r.zDAK }], points: true, width: 0.001 }
         ];
         try {
-            drawLineChart(cv, ds, { xLabel: 'Pressure (' + _lab('pressureA', 'psia') + ')', yLabel: 'Z', xMin: 0, xDec: 0, yDec: 2 });
+            _sized(cv, function (c) { drawLineChart(c, ds, { xLabel: 'Pressure (' + _lab('pressureA', 'psia') + ')', yLabel: 'Z', xMin: 0, xDec: 0, yDec: 2 }); });
         } catch (e) { /* chart is cosmetic */ }
     }
 
@@ -8576,6 +8579,7 @@ G.WTS_simRig = {
                 if (e && e.target && /^gp_/.test(e.target.id || '')) G.calcGasPVT();
             });
         }
+        if (G.WTS_utilityForms && root) G.WTS_utilityForms.gaspvt(root);      // 6.6: the form of the page (48-calc-pk-utilities.js)
         G.calcGasPVT();
     }
     G.renderGasPVT = render;
@@ -12650,106 +12654,6 @@ shots: v('Release Notes with the category filters', 'Release Notes', [{ sel: '.r
 
 
 // ═══════════════════════════════════════════════════════════════════════
-// ─── BEGIN 48-calc-help-process ───────────────────────────────────────────
-// ═══════════════════════════════════════════════════════════════════════
-// Help content: Separation & Process (docs/HELP-GUIDE-PLAN.md §4, WP-C7).
-(function () {
-'use strict';
-var G = (typeof window !== 'undefined') ? window : globalThis;
-G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
-G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
-G.WTS_helpContent.factories.push({ group: 'process', routes: ['vessel', 'tank', 'pumpsz', 'arc', 'aircomp'], build: function () {
-function I(l, id, d, t) { var o = { label: l, id: id }, m; if (d) { o.def = d; m = /\{\{[^|]+\|(\w+)/.exec(d); if (m) o.cat = m[1]; } if (t) o.text = t; return o; }
-function O(l, t) { return { label: l, text: t }; }
-function V(n, cs) { return [{ id: 'view', view: 'both', alt: n + ' page with the default inputs', caption: 'The page as it opens', callouts: cs.map(function (s, i) { return { sel: s, n: i + 1 }; }) }]; }
-function S(r, src, kw) { return { route: r, reviewed: 'v3.3.2', reviewedSrc: src, units: 'dual', keywords: kw }; }
-function A(a, b) { var o = {}, k; for (k in a) o[k] = a[k]; for (k in b) o[k] = b[k]; return o; }
-function P(fn, set, x) { return A({ kind: 'page', calc: fn, set: set || {} }, x); }
-function F(t) { return { t: 'Select **' + t + '** in **Separation & Process**.', shot: 'view' }; }
-var NU = 'Not used in the calculation.', CALC = 'Select **Calculate**. Read ', DEF = 'The default inputs';
-var P610 = { std: 'API 610 / ISO 13709', note: 'centrifugal pumps, minimum flow' };
-var g = {};
-
-g.vessel = A(S('vessel', '81e94b34', ['wall thickness', 'shell', 'head']), {
-purpose: 'Finds the minimum wall thickness of a cylindrical shell and of a 2:1 elliptical head under internal pressure.',
-what: ['Shell t = P·R / (S·E − 0.6·P); head t = P·D / (2·S·E − 0.2·P); both corroded, plus the allowance. The shell also checks its thin-wall limits.'],
-when: ['Checking a vessel or spool for a design pressure.', 'Comparing a measured wall with the minimum.'],
-steps: [F('Vessel & Pipe'), 'In **Cylindrical Shell — ASME** enter the **Design Pressure** ① and the other fields.', 'Select **Calculate Shell** ②. Read the walls and the validity line.',
-'For a head, fill **2:1 Elliptical Head — ASME** and select **Calculate Head**.'],
-inputs: [I('Design Pressure', 'vs_p', '{{1440|pressureG}}'), I('Inside Radius', 'vs_r', '{{24|lengthSmall}}'), I('Allowable Stress', 'vs_s', '{{17500|pressure}}', 'From the code table.'),
-I('Joint Efficiency', 'vs_e', 0, '0 to 1.'), I('Corrosion Allowance', 'vs_ca', '{{0.125|lengthSmall}}'), I('Design Pressure', 'vh_p', 0, 'Head card.'), I('Inside Diameter', 'vh_d', '{{42|lengthSmall}}'),
-I('Allowable Stress', 'vh_s'), I('Joint Efficiency', 'vh_e'), I('Corrosion Allowance', 'vh_ca')],
-outputs: [O('Min Wall (with CA)', 'The minimum to accept.')],
-verdicts: [{ mark: '✓', match: 'Within limits', text: 'The thin-wall formula applies.' }, { mark: '✗', match: 'Outside thin-wall limits', text: 'Use the thick-wall rules.' }],
-verdictCases: [{ set: {}, calc: 'calcVesselShell' }, { set: { vs_s: '3000' }, calc: 'calcVesselShell' }],
-example: { title: 'The default shell', setup: ['{{1440|pressure}}, {{24|lengthSmall}} radius, {{17500|pressure}}, allowance {{0.125|lengthSmall}}.'], result: ['✓ {{2.2132|lengthSmall|4}} with the allowance.'],
-check: P('calcVesselShell', { vs_s: '17500' }, { expectText: ['2.2132 in', '✓ Within limits'] }) },
-tips: ['The allowance is added to the radius too.'], pitfalls: ['Use the code stress, not the yield.'],
-refs: [{ std: 'ASME BPVC Section VIII Division 1', note: 'UG-27, UG-32' }], related: ['pipelife', 'pipesz', 'prv'],
-shots: V('Vessel and Pipe', ['#vs_p', '#pgBody .btn-primary']) });
-
-g.tank = A(S('tank', '7ead2018', ['strapping', 'gauge tank', 'dip']), {
-purpose: 'Tank volumes, fill % and strapping factors, a rate from two tank readings, and the deck loading of a full tank.',
-what: ['Five cards, each with its own Calculate. A horizontal tank\'s strapping factor is given at your level and as an average.'],
-when: ['Gauging a gauge or surge tank in a test.', 'Checking a meter against the tank.'],
-steps: [F('Tank Calculator'), 'Fill the card for the shape ①, for example **Rectangular Tank**, and select **Calculate**.',
-'For a rate, fill **Tank Rate Estimation** and select **Calculate Rate**.', 'For the deck, fill **Tank Weight & Deck Loading**.'],
-inputs: [I('Height', 'tr_h'), I('Length', 'tr_l'), I('Width', 'tr_w'), I('Fluid Level', 'tr_fl'), I('Diameter', 'tv_d'), I('Height', 'tv_h'), I('Fluid Level', 'tv_fl'),
-I('Diameter', 'tc_d'), I('Length', 'tc_l'), I('Fluid Level', 'tc_fl'), I('Initial Volume', 'tk_v1'), I('Final Volume', 'tk_v2'), I('Start Time', 'tk_t1', 0, 'Hours.'), I('End Time', 'tk_t2'),
-I('Fluid Weight', 'tw_ppg', '{{8.34|densityLiquid}}'), I('Fluid Volume', 'tw_gal'), I('Tare Weight', 'tw_tare'), I('Tank Footprint', 'tw_area')],
-outputs: [O('Strapping Factor', 'Volume per unit of level.'), O('Rate', 'Per hour and per day.'), O('Deck Loading', 'Weight per unit area.')],
-example: { title: 'A one-hour tank rate', setup: ['{{0|volume}} at {{0|time}}, {{5.2|volume}} at {{1|time}}.'], result: ['{{124.8|liquidRate|1}}.'],
-check: P('calcTankRate', 0, { expectText: ['124.8 BPD'] }) },
-tips: ['Leave at least 30 minutes between readings.'], refs: [{ std: 'API MPMS Ch. 2', note: 'tank calibration' }], related: ['sep', 'sepqc', 'proving'],
-shots: V('Tank Calculator', ['#tr_h']) });
-
-g.pumpsz = A(S('pumpsz', 'c1d0e8cd', ['transfer pump', 'NPSH']), {
-purpose: 'Sizes a transfer pump: total dynamic head, power, NPSH available and pump type for a liquid line.',
-what: ['Head is the pressure rise, lift and friction (+30 % fittings), +6 %. NPSHa compares the suction and vapour pressures.', 'Heads and lengths are in metres on both unit settings.'],
-when: ['Choosing a transfer pump.', 'Checking that a pump will not cavitate.'],
-steps: [F('Pump Sizing'), 'Fill **Process Conditions** ① and **System**.', 'Enter the **Pump Efficiency** and **Vapour Pressure**.', CALC + 'the head, power, NPSHa and pump type.'],
-inputs: [I('Flow Rate', 'ps_q', '{{5000|liquidRate}}'), I('Liquid Type', 'ps_liq'), I('API Gravity', 'ps_api', 0, 'Crude oil only.'), I('Viscosity', 'ps_mu', '{{5|viscosity}}'),
-I('Temperature', 'ps_t', 0, NU), I('Suction Pressure', 'ps_ps', '{{50|pressureG}}'), I('Discharge Pressure', 'ps_pd', '{{300|pressureG}}'),
-I('Static Head - Suction', 'ps_hs'), I('Static Head - Discharge', 'ps_hd'), I('Suction Pipe Length', 'ps_ls'), I('Discharge Pipe Length', 'ps_ld'), I('Pipe Size', 'ps_pipe'),
-I('Pump Efficiency', 'ps_eff'), I('Vapour Pressure', 'ps_vp', '{{2|pressureA}}', 'Absolute.')],
-outputs: [O('Total Dynamic Head', 'In metres.'), O('NPSHa', 'Suction head available.'), O('Pump Type', 'By viscosity.')],
-example: { title: DEF, setup: ['{{5000|liquidRate}}, {{50|pressureG}} to {{300|pressureG}}.'], result: ['238.3 m, 28.09 kW, NPSHa 52.27 m: Centrifugal.'],
-check: P('calcPumpSz', 0, { expectText: ['238.3 m', '28.09 kW', '52.27 m', 'Centrifugal'] }) },
-pitfalls: ['Live crude is near its bubble point.'], refs: [P610], related: ['arc', 'tank', 'elec'],
-shots: V('Pump Sizing', ['#ps_q']) });
-
-g.arc = A(S('arc', 'eb6b7d34', ['recirculation', 'minimum flow']), {
-purpose: 'Sizes an automatic recirculation (ARC) valve that keeps a centrifugal pump above its minimum flow.',
-what: ['Discharge at the minimum flow is taken 60 % of the way from normal to shut-off. The bypass ΔP sets the severity; the flow sets the size.'],
-when: ['A centrifugal pump can run throttled.', 'Choosing a bypass valve.'],
-steps: [F('ARC Valve Sizing'), 'Enter the **Normal Process Flow** ① and **Min Process Flow**.', 'Enter the pump curve pressures ② and the **Bypass Return Pressure**.', CALC + 'the ΔP, severity and valve.'],
-inputs: [I('Normal Process Flow', 'av_qn', '{{5000|liquidRate}}'), I('Min Process Flow', 'av_qmin', '{{500|liquidRate}}'), I('API Gravity', 'av_api'),
-I('Pump Discharge @ Shutoff', 'av_pso', '{{500|pressureG}}'), I('Pump Discharge @ Normal', 'av_pdn', '{{350|pressureG}}'), I('Bypass Return Pressure', 'av_ret', '{{50|pressureG}}')],
-outputs: [O('Protection Severity', 'Normal to {{80|pressure}}, Medium to {{150|pressure}}, then High: use a multi-stage bypass.')],
-example: { title: DEF, setup: ['{{500|liquidRate}} minimum, return {{50|pressureG}}.'], result: ['ΔP {{390|pressure}}: High, valve “1.5"”.'],
-check: P('calcARC', 0, { expectText: ['390 psi', 'High', '1.5"'] }) },
-pitfalls: ['Take the minimum flow from the pump data sheet.'], refs: [P610], related: ['pumpsz', 'tank'],
-shots: V('ARC Valve Sizing', ['#av_qn', '#av_pso']) });
-
-g.aircomp = A(S('aircomp', 'a7200309', ['instrument air', 'receiver']), {
-purpose: 'Picks an air compressor capacity and type, and a receiver volume, for instrument or utility air.',
-what: ['Capacity is the demand + 10 %; the receiver 5 US gallons per SCFM. Rotary screw above {{30|airFlow}}, or continuous instrument air above {{15|airFlow}}.'],
-when: ['Planning air for controllers and ESD pilots.', 'Checking a rental compressor.'],
-steps: [F('Air Compressor'), 'Enter the total **Air Flow** ① and the **Required Pressure**.', 'Choose the **Duty Pattern** ② and the other options.', CALC + 'the capacity, receiver and type.'],
-inputs: [I('Air Flow', 'ac_q', '{{150|airFlow}}'), I('Required Pressure', 'ac_p', 0, NU), I('Duty Pattern', 'ac_duty'), I('Application', 'ac_app'), I('Oil-Free Required?', 'ac_of')],
-outputs: [O('Selected Capacity', 'Demand + 10 %.'), O('Compressor Type', 'Rotary Screw or Reciprocating.')],
-example: { title: DEF, setup: ['{{150|airFlow}} instrument air.'], result: ['{{165|airFlow}}, 825 gal, Rotary Screw.'], check: P('calcAirComp', 0, { expectText: ['165 SCFM', '825 gal'] }) },
-tips: ['Instrument air must be dry.'], refs: [{ std: 'ISO 8573-1', note: 'air purity' }], related: ['esdhi', 'gensz'],
-shots: V('Air Compressor', ['#ac_q', '#ac_duty']) });
-
-return { guides: g };
-} });
-})();
-
-// ─── END 48-calc-help-process ─────────────────────────────────────────────
-
-
-// ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 48-calc-help-simcourse ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // Help: simulator course + field scenarios; checked by tests/help-course.test.js. EQ: sim-equip only.
@@ -13134,7 +13038,7 @@ S('modbus', '+ Add, From a template…, Surge tank with gauge tank and low gas s
 S('wellos', 'Modbus data, Meter: enter the orifice plate and gas SG, Save meter entry.', 'gas rate'),
 S('historian', 'The CALC_* values are recorded with the tags.', 'exported series')] },
 { id: 'gasprops', title: 'Gas properties for a calculation', purpose: 'Z and related properties at line conditions.', steps: [
-S('gaspvt', 'Z, k, viscosity and J-T coefficient at the line pressure and temperature.', 'Z, k, J-T coefficient'),
+S('gaspvt', 'Z, k, density and viscosity at the line pressure and temperature.', 'Z, k, density'),
 S('', 'Enter them on the page that needs them.')] },
 { id: 'beansize', title: 'Size a bean for a target rate', purpose: 'The choke that gives the rate you want.', steps: [
 S('wellperf', 'Fill in Fluid, Reservoir and Well; check the rate at the present bean.', 'operating point'),
@@ -13666,6 +13570,122 @@ shots: [{ id: 'view', view: 'both', alt: 'Choke Size Conversions: three fields a
 
 
 // ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-help-t-electrical ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// Help topics (docs/UI-PLAN.md 6.1, 6.3): Generator Sizing, Cable Sizing, Voltage Drop, Electrical & Pumps, Unit Conversions, Analog Signal, one topic each. Rows: topicOf() in 49-calc-help.js.
+(function () {
+'use strict';
+var G = (typeof window !== 'undefined') ? window : globalThis;
+G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
+G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
+G.WTS_helpContent.factories.push({ group: 't-electrical', routes: ['gensz', 'cablesz', 'vdrop', 'elec', 'units', 'analogsig'], build: function () {
+var V = 'v6.6', FLOW = { kind: 'flow', name: 'page' };
+var GS = { gs_nm: 50, gs_pf: 0.8, gs_v: 480, gs_mode: 'norm' };
+var CS = { cs_sys: '3', cs_v: 415, cs_i: 50, cs_pf: 0.85, cs_l: 100, cs_lay: '0.75', cs_amb: 40 };
+var VD = { vd_lt: 'motor', vd_sys: '3', vd_v: 415, vd_i: 80, vd_pf: 0.85, vd_l: 150, vd_mm: '16', vd_con: 'cu', vd_ins: 'xlpe' };
+var EL = { el_v: 440, el_kw: 100, el_pf: 0.875, mp_d: 6.25, mp_sl: 12, mp_eff: 96, mp_spm: 54, mp_n: 2 };
+var AS = { as_type: 'mA', as_val: 9.6, as_lo: 0, as_hi: 5000 };
+function shot(alt, l) { return { id: 'view', view: 'both', alt: alt, caption: 'The page as it opens', callouts: l.map(function (s, i) { return { sel: s, n: i + 1 }; }) }; }
+return { guides: {
+gensz: { route: 'gensz', reviewed: V, reviewedSrc: 'c294b8ed', units: 'none', keywords: ['generator', 'kVA', 'motor starting', 'star-delta', 'soft starter', 'VFD'],
+purpose: 'The size of a generator set from the running loads and the hardest start of its motors.',
+noRefs: 'Rule-of-thumb factors, shown on the page.', related: ['cablesz', 'vdrop', 'elec'],
+shots: [shot('Generator Sizing: loads and motors at the left, set at the right', ['#gs_nm', '#gs_motors'])],
+topics: [{ id: 'gensz', title: 'Size a generator', alias: ['page', 'motors'],
+quick: ['**Loads without a motor**: the kW of lights, cabins and heaters that run together.', '**Motors**: a row for each kind with kW, start method and number. **+ Add motor** makes a row, × takes one out.', 'Type **Power Factor** and **Voltage** of the set.', 'Read **Standard Size**: this set is the one to ask for.', 'Too large? Give the biggest motor a softer start and look again.'],
+inputs: ['Loads without a motor~gs_nm~~50 kW~Everything that only glows, heats or feeds electronics.', 'Power Factor~gs_pf~~0.8~Of all loads together, 0.8 with many motors. 0.9 here gives a set of 300 in place of 350 kVA.', 'Voltage~gs_v~~480 V~Between phases. It changes the current, not the size.',
+'Starting Mode~gs_mode~~Normal (1.10x)~Extra on the hardest start. Conservative when starts can fall together, Aggressive when somebody controls the order.',
+'Motors~~~~kW, start method and number. The plate shows the power at the shaft: divide it by the efficiency, about 0.9, to get what the set has to give. For horsepower see [[elec]].'],
+outputs: ['Running Load~All loads and motors together, once they run.', 'Worst-Case Starting~The three hardest starts at once while the rest runs.', 'Starting-Limited Rating~A set can give 1.6 times its size for the seconds of a start.', 'Recommended~The larger of the two needs, with 20 % for growth and 10 % margin.', 'Full Load Current~At the recommended kVA, not that of the set.', 'Standard Size~The next size that is built, with its kW. Sets are built for a power factor of 0.8.', 'Rated current of the~What the set can give: for the main breaker and the cable, see [[cablesz]].', 'Starting Factors~How many times its kW a motor takes at the start.'],
+verdicts: ['✗~above the largest set of the list~Run two or more sets side by side, or ask for a special build.'],
+method: ['Start = kW × factor: 5 straight on the line, 2.2 star-delta, 2.5 soft starter, 1.2 with a frequency drive.', 'Set = the larger of running load and start ÷ 1.6, × 1.32. The running kW × 1.32 has to fit into the kW of the set as well.'],
+limits: ['An estimate. The supplier checks how far the voltage dips when the largest motor starts.', 'Hot air and height take power from the engine: ask for the size at your site.', 'No harmonics: many frequency drives need a larger set.', 'One motor row counts up to 200 alike motors.'],
+example: { title: 'What a softer start saves', noLoad: 'the motors are rows of a list and would stay as they are', setup: ['50 kW, one motor of 30 kW straight on the line (DOL), two of 15 kW star-delta: the page as it opens.'], result: ['Start 365.8 kVA, recommended 301.7 kVA: a set of 350 kVA.', 'The 30 kW motor on a frequency drive (VFD): a set of 200 kVA.'], check: FLOW },
+problems: ['The set is far larger than the running load~The start decides. A diesel that runs below a third of its size soots up: use soft starts.', 'A motor was taken out by mistake~Press **Undo** in the line that comes up. The motor returns to its place.', 'The lights blink when a pump starts~The set is short for the start. Start the large motors first, one after the other.'] }], boldExempt: ['Undo'] },
+
+cablesz: { route: 'cablesz', reviewed: V, reviewedSrc: 'cbcd1cfc', units: 'dual', keywords: ['cable', 'ampacity', 'derating', 'copper'],
+purpose: 'The smallest copper cable that carries the current in the heat of the site and loses at most 5 % of the voltage.',
+refs: [{ std: 'IEC 60364-5-52; IEC 60228', note: 'derating, resistance' }], related: ['vdrop', 'elec', 'gensz'],
+shots: [shot('Cable Sizing: load and run at the left, the size and its neighbours at the right', ['#cs_i', '#cs_l'])],
+topics: [{ id: 'cablesz', title: 'Pick a cable', alias: ['page'],
+quick: ['**Load**: pick **System** and type **Voltage**, **Load Current** and **Power Factor**. No current? Take it from [[elec]].', '**Run**: type **One-Way Length** and pick **Laying Method**.', 'Type **Ambient Temp**: the hottest hour of the day, in the sun.', 'Read **Recommended**. In the table ✗ stands at the number that rules a smaller size out.', '**All 16 sizes** shows the whole table.'],
+inputs: ['System~cs_sys~~3-Phase~Motors mostly have three phases, cabins one.', 'Voltage~cs_v~~415 V~Between phases for three phases, to neutral for one.', 'Load Current~cs_i~~50 A~At full load, not the start. 80 A here needs size 35.', 'Power Factor~cs_pf~~0.85~From the plate, above 0 up to 1. It moves only the voltage drop.',
+'One-Way Length~cs_l~~{{328|length|0}}~From the set to the load. The way back is already counted.', 'Laying Method~cs_lay~~Open/Ladder (1.0)~A closed duct holds the heat: Enclosed asks for size 25 in place of 16 here.', 'Ambient Temp~cs_amb~t~104~Air around the cable. At {{122|temperature}} it takes size 25, at {{77|temperature}} size 10. Above {{140|temperature}} no size is given.'],
+outputs: ['Recommended~The first size that passes both rules. “None fit”: lay two cables side by side or raise the voltage.', 'Ampacity (A)~Current the cable may carry with this laying and heat.', 'ΔV, ΔV %~Volts lost on the way, and as a share of the voltage.', 'Status~OK, or FAIL when one of the two rules is broken.'],
+verdicts: ['✗~No cable of the list fits~Lay two cables side by side and type half the current, or raise the voltage.'],
+method: ['Ampacity of PVC copper cable × factor of the laying × factor of the heat. It has to reach the load current.', 'Voltage drop with the resistance of a hot conductor and its reactance. It has to stay at 5 % or less.'],
+limits: ['Copper with PVC only. For aluminium or XLPE check the drop on [[vdrop]].', 'Loaded cables in one bundle heat each other: divide your current by the group factor before you type it.', 'Fuse, breaker and short circuit are not checked. An electrician signs the final choice.'],
+example: { title: 'The same load in a closed duct', set: CS, setup: ['Three phases, 415 V, 50 A, {{328|length|0}}, {{104|temperature}}, Laying Method Enclosed.'], result: ['Recommended: size 25, 59 A and 1.73 % drop.', 'Open on a ladder: size 16, 61 A and 2.7 %.'], check: FLOW },
+problems: ['“Ambient above 60 °C (140 °F) …”~PVC cable must not lie there. Move it out of the heat or take a cable for high temperature.', 'The motor hums and does not start~The drop at the start is too large. Check it on [[vdrop]] with the start current.', 'You have another size on the shelf~Look it up in the table: OK means that it will do.'] }] },
+
+vdrop: { route: 'vdrop', reviewed: V, reviewedSrc: 'c6462a2d', units: 'dual', keywords: ['voltage drop', 'XLPE', 'aluminium cable', 'long cable'],
+purpose: 'Checks the voltage that a cable you already have loses on its way to the load.',
+refs: [{ std: 'IEC 60228', note: 'resistance' }], related: ['cablesz', 'elec', 'gensz'],
+shots: [shot('Voltage Drop: load and cable at the left, drop and limit at the right', ['#vd_lt', '#vd_mm'])],
+topics: [{ id: 'vdrop', title: 'Check a cable', alias: ['page'],
+quick: ['Pick **Load Type**: a motor may lose 5 %, instruments and computers 3 %.', 'Pick **System** and type **Voltage**, **Load Current** and **Power Factor**.', 'Type **One-Way Length** and pick **Cable Size**, **Conductor** and **Insulation** as printed on the cable.', 'Read **Status** and **Receiving End Voltage**.', 'Motor? Type its start current too, about 7 times the full load, and look at the end voltage.'],
+inputs: ['Load Type~vd_lt~~Motor / Power~Sets the limit, nothing else.', 'System~vd_sys~~3-Phase~The same current loses 15 % more volts on one phase.', 'Voltage~vd_v~~415 V~At the start of the cable. At 230 V the same loss is 4.17 % in place of 2.31 %.', 'Load Current~vd_i~~80 A~The drop goes with it: twice the current, twice the loss.', 'Power Factor~vd_pf~~0.85~Above 0 up to 1. In thin cable a higher one loses more volts.',
+'One-Way Length~vd_l~~{{492|length|0}}~To the load; the way back is counted. Twice the length, twice the loss. Count the cable left on the drum too.', 'Cable Size~vd_mm~~50~Copper cross-section per conductor, printed on the sheath. Size 25 here loses 4.16 %, size 16 6.48 %.', 'Conductor~vd_con~~Copper~Aluminium of this size loses 3.71 %. It starts at size 10.', 'Insulation~vd_ins~~XLPE~It sets how hot the conductor may run: PVC is cooler, so it loses a little less, 2.18 %.'],
+outputs: ['Voltage Drop~Volts lost on the way.', 'Drop %~Against the limit of the load type.', 'Receiving End Voltage~What the load gets. Compare it with its plate.', 'Status~OK up to the limit, WARNING up to a quarter over it, NOT OK above.'],
+verdicts: ['✓~is inside the limit~The cable will do for the voltage. Its current is checked on [[cablesz]].', '⚠~just over the limit~Take the next larger cable. For a short job watch the end voltage under load.', '✗~is over the limit~Take a larger cable, a shorter way or a higher voltage.', '⚠~cable carries even in free air~The cable would overheat, whatever the drop is. Pick the size on [[cablesz]]. A start current lasts seconds: there the line does not count.'],
+method: ['Drop = current × length × (resistance × power factor + reactance × sine). Times √3 for three phases, times 2 for one.', 'Resistance of the standard conductor, taken up to the temperature the insulation allows.'],
+limits: ['Only a current far above the cable is named. Whether it carries your current in its heat and laying is checked on [[cablesz]].', 'The load is taken at the end of the cable, nothing in between.', 'The conductor is taken as hot as it may be. A cool cable loses a little less.'],
+example: { title: 'A cable that is too thin', set: VD, setup: ['The page as it opens, but size 16 in place of 50.'], result: ['26.89 V or 6.48 %: ✗ over the limit of 5 %.', 'Size 25: 4.16 %, ✓.', 'Size 50 with a start current of 560 A: 16.18 %, 347.8 V are left.'], check: FLOW },
+problems: ['“Aluminium conductors are not tabulated below 10 …”~There is no such cable for power. Pick copper or a larger size.', 'The motor gets hot although the drop is inside the limit~Measure the voltage at the motor under load, and the current in all three phases.', 'Two cables lie side by side~Type half the current.'] }] },
+
+elec: { route: 'elec', reviewed: V, reviewedSrc: 'de0c3f98', units: 'dual', keywords: ['motor current', 'HP', 'kW', 'mud pump', 'triplex', 'strokes per barrel', 'BPM'],
+purpose: 'Current of a three-phase motor, kW and horsepower, and the output of a triplex mud pump per stroke and per minute.',
+noRefs: 'Standard formulas.', related: ['cablesz', 'vdrop', 'gensz', 'bottomsup'],
+shots: [shot('Electrical and Pumps: motor current, kW and HP, mud pump', ['#el_v', '#mp_d'])],
+topics: [{ id: 'elec', title: 'Motor and mud pump', alias: ['page', 'motor', 'kwhp', 'mudpump'],
+quick: ['Motor: type **Supply Voltage**, **Power Rating** and **Power Factor** of the plate, read **Full Load Current**.', 'Take the current to [[cablesz]] for the cable.', '**Kilowatts** or **Horsepower**: type one, the other follows.', 'Mud pump: type **Liner Diameter**, **Stroke Length** and **Volumetric efficiency**.',
+'Type **Strokes Per Minute** and **Number of Pumps**, read **Flow Rate (BPM)**.', '**Strokes per Barrel** tells the strokes for any volume you want to pump. The report holds the calculators you used.'],
+inputs: ['Supply Voltage~el_v~~440 V~Between phases. 220 V doubles the current.', 'Power Rating~el_kw~~100 kW~The plate shows the power at the shaft. Divide it by the efficiency, about 0.93, to get the true current.', 'Power Factor~el_pf~~0.875~From the plate, above 0 up to 1. 0.8 adds 9 % to the current.',
+'Kilowatts~el_kw2~~100~An entry writes the horsepower under it.', 'Horsepower~el_hp~~134~An entry writes the kilowatts. 1 HP is 0.7457 kW; the metric horsepower is a little smaller. “50 kW” can be typed too.', 'Liner Diameter~mp_d~L~6.25~Of the liner that is in the pump today. {{6|lengthSmall}} in place of {{6.25|lengthSmall}} pumps 8 % less.', 'Stroke Length~mp_sl~L~12~From the plate of the pump.',
+'Volumetric efficiency~mp_eff~~96 %~1 to 100 %. Measure it: pump into a tank and count the strokes.', 'Strokes Per Minute~mp_spm~~54~Of one pump.', 'Number of Pumps~mp_n~~2~1 to 6 alike pumps at the same strokes.'],
+outputs: ['Full Load Current~For cable and overload relay. The line under it reminds you that a plate shows shaft power.', 'Startup Current~About seven times that, for some seconds. For fuses, breaker and generator.', 'Displacement/Stroke~Of one pump, all three cylinders.', 'Strokes per Barrel~Volume to pump × this number = strokes on the counter. In Metric per cubic metre.', 'Flow Rate~All pumps together, in two units.'],
+verdicts: [],
+method: ['Current = kW × 1000 ÷ (√3 × volts × power factor).', 'Pump: three times the area of the liner × stroke × efficiency.'],
+limits: ['The motor has three phases.', 'The pump is a triplex that pumps with one side of the piston. A duplex needs another formula.', 'Seven times at the start is a usual value; the plate or data sheet has the true one.'],
+example: { title: 'The motor and the pumps of the page', set: EL, calc: 'calcMudPump', setup: ['100 kW at 440 V and 0.875. Two pumps, liner {{6.25|lengthSmall}}, stroke {{12|lengthSmall}}, 96 %, 54 strokes a minute.'], result: ['150 A, and about 1,050 A at the start.', '4.59 US gallons a stroke, 9.2 strokes per barrel, together 11.8 barrels a minute.'], check: FLOW },
+problems: ['The clamp meter shows more than the page~The plate shows shaft power: divide by the efficiency. Then check the voltage under load.', 'The strokes do not match the volume in the tank~The efficiency is too high, or a valve in the pump leaks.', 'For the time of a circulation~Take the rate to [[bottomsup]].'] }] },
+
+units: { route: 'units', reviewed: V, reviewedSrc: '16d4fc9c', units: 'none', keywords: ['convert', 'psi to bar', 'Sm3', 'MMSCF', 'API to SG'],
+notDocumented: [{ pattern: '^uc_(from|to)$', why: 'the unlabelled unit lists beside From and To' }],
+purpose: 'Turns a value into every other unit of its kind: rates, pressure, temperature, length, density and more.',
+noRefs: 'Fixed factors.', related: ['analogsig', 'gaspvt', 'chokecnv'],
+shots: [shot('Unit Conversions: kinds on top, value and unit, the reference table', ['#pgBody .tabs', '#uc_val'])],
+topics: [{ id: 'units', title: 'Convert a value', alias: ['page'],
+quick: ['Pick the kind of value on top, for example **Pressure**.', 'Type the number in **From** and choose its unit beside it. Or type both, “150 bar”, and press Enter.', 'Choose the unit you want beside **To**, or read all of them in **Quick Reference**.', 'Press a line of **Quick Reference** to copy its number.', 'The button ⇄ swaps the two units.'],
+inputs: ['From~uc_val~~~A number, or a number with its unit. A unit of another kind opens that kind. An emptied field gets its number back.', '⇄~~~~Swaps the two units and takes the result as the new value.', 'To~uc_res~~~The result. It cannot be typed.'],
+outputs: ['Quick Reference~The value in every other unit of the kind. A dash means that it makes no sense there, for example below absolute zero.', 'Basis~Under the table, where the unit needs one: the temperature and pressure of a standard volume, or of a water column.'],
+verdicts: [],
+method: ['Fixed factors, shown with six decimals. Temperature and density go through their formulas.'],
+limits: ['Pressure is converted as a number: gauge stays gauge and absolute stays absolute. The atmosphere is not added.', 'The gas volumes are for an ideal gas between their base conditions.', 'The Field and Metric button does not change this page.'],
+example: { title: 'A gas rate', noLoad: 'the unit lists beside the field belong to the open kind: on Pressure 1000 would be psi', setup: ['1000 SCF/D.'], result: ['28.316847 Sm3/d, but 26.791218 Nm3/d: the normal cubic metre is counted at zero degrees.'], check: FLOW },
+problems: ['Do I need this page at all?~In most number fields you can type another unit at once, for example “150 bar” in a psig field: see [[start#units|Units]].', 'Two reports have different gas volumes for one meter~Compare the base conditions in the line under the table first.', '“The clipboard is not open to this page”~Your browser does not let the page copy. Mark the number and copy it by hand.'] }] },
+
+analogsig: { route: 'analogsig', reviewed: V, reviewedSrc: 'cabbba65', units: 'none', keywords: ['4-20 mA', '0-10 V', 'NAMUR', 'transmitter', 'loop', 'scaling'],
+purpose: 'Turns a loop current or a voltage into the process value, and back, for the range of a transmitter.',
+refs: [{ std: 'NAMUR NE 43', note: 'signal levels' }], related: ['modbus', 'units'],
+shots: [shot('Analog Signal: signal and range at the left, all four values at the right', ['#as_type', '#as_lo'])],
+topics: [{ id: 'analogsig', title: 'Check a loop', alias: ['page'],
+quick: ['Pick **Input Type**: what you have, a current, a voltage or a process value.', 'Type it into **Input Value**.', 'Type **Low end** and **High end**: the range set in the transmitter, in its own unit.', 'Read **Process Value**, or with a process value the **Current (mA)** the loop has to carry.', 'Compare with the screen of the data system. If they differ, one of the two has another range.'],
+inputs: ['Input Type~as_type~~mA (4-20)~Take mA for a reading in the loop. Take Process Value to know what a calibrator has to send.', 'Input Value~as_val~~12~In mA, in volts, or in the unit of the transmitter. “12 mA” can be typed as well.', 'Low end~as_lo~~0~The value at 4 mA or 0 V. It is not always 0: a temperature transmitter may start below it.', 'High end~as_hi~~100~The value at 20 mA or 10 V, from the label or the set-up of the transmitter.'],
+outputs: ['Current (mA)~In the loop.', 'Voltage~On an output of 0 to 10 V.', 'Process Value~In the unit of the range.', 'Percentage~Place in the range: 0 at the low end, 100 at the high end.'],
+verdicts: ['✗~failure band~The transmitter reports a fault, or the loop is broken or shorted. Check supply, wires and sensor.', '✗~outside the NAMUR NE 43 measuring range~The value is not a measurement any more. Check range and sensor.', '⚠~outside the calibrated~The process is beyond the range. Take a transmitter with a wider one, or set it again.'],
+method: ['A straight line: 4 mA or 0 V is the low end, 20 mA or 10 V the high end.', 'By NAMUR NE 43 a live transmitter stays between 3.8 and 20.5 mA. It says fault at 3.6 or less and at 21 or more.'],
+limits: ['Linear signals only. A flow transmitter without its own root needs the square root first.', 'A signal of 1 to 5 V is a loop over 250 ohm: divide the volts by 0.25 and type mA.', 'The fault levels are judged for mA only.'],
+example: { title: 'A pressure transmitter', set: AS, setup: ['9.6 mA in the loop, transmitter set from 0 to 5000.'], result: ['Process value 1,750, that is 35 % of the range. On a voltage output 3.5 V.', 'Back: Process Value 1750 gives 9.6 mA.'], check: FLOW },
+problems: ['“Hi range must differ from Lo range”~The two ends are the same. Look them up on the label of the transmitter.', 'The screen of the data system shows another value~Its scaling is not the range of the transmitter. For our own live data see [[modbus]].', 'The reading stands still at 4 mA~The process is at the low end, or the valve to the transmitter is shut.'] }] }
+} };
+} });
+})();
+
+// ─── END 48-calc-help-t-electrical ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 48-calc-help-t-emissions ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // Help topics (docs/UI-PLAN.md 6.1, 6.3): SO2 / H2S Dispersion and Flare Emissions, one topic each. Rows: topicOf() in 49-calc-help.js.
@@ -14164,6 +14184,140 @@ problems: ['The page says that the gravity is not clear~Values between 3 and 10 
 })();
 
 // ─── END 48-calc-help-t-flowline ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-help-t-fluids ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// Help topics (docs/UI-PLAN.md 6.1, 6.3): Gas Calculations, Fluid Properties, Gas PVT, Scale & Water Analysis, one topic each. Rows: topicOf() in 49-calc-help.js.
+(function () {
+'use strict';
+var G = (typeof window !== 'undefined') ? window : globalThis;
+G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
+G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
+G.WTS_helpContent.factories.push({ group: 't-fluids', routes: ['gascalc', 'fluid', 'gaspvt', 'scale'], build: function () {
+var V = 'v6.6', FLOW = { kind: 'flow', name: 'page' };
+var GC = { gv_z: 0.9727, gv_t: 80, gv_p: 4000, gv_q: 40000, gv_d: 2.85, gv_sg: 0.65, gq_p: 3000, gq_d: 32, gg_pwh: 2500, gg_sg: 0.7, gg_d: 13650, gg_t: 600, gg_z: 0.831, gs_p: 3731, gs_sg: 0.7, gs_t: 600, gs_z: 0.91 };
+var FL = { fp_api: 42.8, fp_t: 76, bp_api: 45, bp_gor: 450, bp_gg: 0.7, bp_st: 110, bp_sp: 500, bp_rt: 180, sf_sp: 710, sf_st: 121, sf_gg: 0.751, sf_api: 52 };
+var GP = { gp_sg: 0.7, gp_co2: 0, gp_h2s: 0, gp_n2: 0, gp_p: 3000, gp_t: 200, gp_psep: 500, gp_tsep: 90 };
+var SC = { sc_t: 120, sc_p: 2000, sc_ph: 6.8, sc_tds: '', sc_na: 30000, sc_k: 400, sc_ca: 2500, sc_mg: 400, sc_ba: 50, sc_sr: 300, sc_fe: 10, sc_cl: 52000, sc_so4: 20, sc_hco3: 600, sc_co3: 0 };
+function C(l) { return l.map(function (s, i) { return { sel: s, n: i + 1 }; }); }
+function shot(alt, l) { return { id: 'view', view: 'both', alt: alt, caption: 'The page as it opens', callouts: C(l) }; }
+return { guides: {
+gascalc: { route: 'gascalc', reviewed: V, reviewedSrc: '61adb725', units: 'dual', keywords: ['gas velocity', 'gas gradient', 'BHP', 'choke estimate', 'Z-factor', 'static column'],
+purpose: 'Four quick gas checks: velocity in a line, rate through a choke, pressure at the bottom of a gas well, gas gradient.',
+noRefs: 'Gas-law formulas and a rule of thumb.', related: ['gaspvt', 'chokeflow', 'pipesz', 'wellperf'],
+shots: [shot('Gas Calculations, four cards with the result beside the fields', ['#gv_d'])],
+topics: [{ id: 'gascalc', title: 'Quick gas checks', alias: ['page'],
+quick: ['Each card works alone. Type into one: its result follows at once beside the fields.', 'All pressures here are absolute. A gauge reading can be typed with its unit, like “2485 psig”.',
+'Line: type **Temperature**, **Pressure**, **Gas Rate** and **Line ID**, press **Use calculated Z**, read **Gas Velocity**.', 'Choke: type **Pressure** before the choke and **Choke Size** in 64ths, read **Gas Volume**.',
+'Well: type **Wellhead Pressure**, **Gas Gravity**, **Depth** and **Avg Temperature**, then press **Use calculated Z**.', 'Read **BHP (exponential)**: the pressure at that depth with the well shut in.'],
+inputs: ['Z-factor~gv_z~~0.9727~Of the gas in the line. The number there is only a start: **Use calculated Z** gives 0.852 for the start values, and 12 % less velocity.',
+'Temperature~gv_t~t~80~Of the gas in the line, not of the air. {{120|temperature}} in place of {{80|temperature}} adds 7 %.',
+'Pressure~gv_p~A~4000~Absolute, in the line. Half the pressure doubles the velocity, so check the lowest pressure you will run.',
+'Gas Rate~gv_q~q~40000~The highest rate you expect. Twice the rate is twice the velocity.',
+'Line ID~gv_d~L~2.85~The bore: outside diameter less two walls, not the nominal size. {{2.5|lengthSmall}} in place of {{2.85|lengthSmall}} adds 30 %.',
+'Gas Gravity~gv_sg~s~0.65~Air = 1, 0.55 or more. Only **Use calculated Z** needs it here.',
+'Use calculated Z~~~~Stands under three cards. It works out Z for sweet gas from the values of the card and puts it into the field. With CO2 or H2S take Z from [[gaspvt]].',
+'Pressure~gq_p~A~3000~Quick estimate: flowing pressure before the choke, absolute. 10 % more passes 10 % more gas.',
+'Choke Size~gq_d~n~32~Bore in 64ths. The rate goes with its square: half the bore passes a quarter.',
+'Wellhead Pressure~gg_pwh~A~2500~Absolute, shut in and steady. With the well flowing the friction is missing from the result.',
+'Gas Gravity~gg_sg~s~0.7~Of the gas in the tubing. 0.75 in place of 0.70 adds {{93|pressure}} at the bottom here.',
+'Depth~gg_d~l~13650~Vertical depth of the point you want. In a deviated well do not type the measured depth.',
+'Avg Temperature~gg_t~~{{600|tempAbsolute}}~Mean of wellhead and bottom, as an absolute temperature. Type it with its unit, like “140 F”, and the page converts it.',
+'Avg Z-factor~gg_z~~0.831~At the mean pressure of the column. **Use calculated Z** finds that mean by itself.',
+'Reservoir Pressure~gs_p~A~3731~Absolute, at the depth where you want the gradient.', 'Gas Gravity~gs_sg~s~0.7~Of the gas at that depth.', 'Reservoir Temp~gs_t~~{{600|tempAbsolute}}~Absolute, at that depth.',
+'Z-factor~gs_z~~0.91~At that pressure and temperature. **Use calculated Z** gives 0.870 for the start values, and 5 % more gradient.'],
+outputs: ['Bg (gas FVF)~Volume in the line per volume at standard conditions.', 'Gas Velocity~Above about {{60|velocity}} a gas line gets loud. For wear and pressure drop go to [[pipesz]] or [[flowline]].',
+'Gas volume basis~Standard conditions of the rate. They follow the choice in the unit menu, see [[start#units|Units]].', 'Gas Volume~A rule of thumb for critical flow: the pressure behind the choke is half or less. For a number you report use [[chokeflow]].',
+'BHP (exponential)~Wellhead pressure plus the weight of the gas column. Take this one.', 'BHP (rule-of-thumb)~A check in the head: it knows neither gravity nor temperature. Here it reads {{227.8|pressure|0}} low.',
+'Gas Column ΔP (exponential)~The weight of the gas column alone.', 'Gas Gradient~Weight of the gas per unit of depth. Fresh water weighs about five times as much as the gas here.', 'Z used~Comes after **Use calculated Z** and names the pressure it was worked out for.'],
+verdicts: [],
+method: ['Velocity: rate × Bg ÷ area of the bore. Bg is the real gas law with the Z of the field.', 'Choke: 24 × pressure × bore². Pressure at depth: a static column with one mean temperature and one mean Z.', 'Calculated Z: critical point after Sutton, Z after Dranchuk and Abou-Kassem.'],
+limits: ['Dry gas only. Liquid in the line or in the well makes all four numbers wrong.', 'No friction in the well. For a flowing well use [[wellperf]].', 'The calculated Z is for gas without CO2 and H2S.'],
+example: { title: 'Velocity in a flow line', set: GC, setup: ['{{40000|gasRateSmall}} in a bore of {{2.85|lengthSmall}} at {{4000|pressureA}} and {{80|temperature}}.'], result: ['With the Z that stands there: {{38.88|velocity|2}}.', 'Press **Use calculated Z**: Z 0.8521, velocity {{34.06|velocity|2}}.'], check: FLOW },
+problems: ['“Temperature must be between …” after Use calculated Z~**Avg Temperature** and **Reservoir Temp** are absolute. Type the unit behind the number, like “140 F”.', 'The bottom pressure is lower than the gauge says~There is liquid in the well. Two gauge depths give the true gradient.',
+'The choke estimate is far from the meter~The flow is not critical, or the gas is heavy or hot. [[chokeflow]] counts gravity, temperature and the pressure behind the choke.'] }] },
+
+fluid: { route: 'fluid', reviewed: V, reviewedSrc: 'b4c8083c', units: 'dual', keywords: ['API gravity', 'hydrometer', 'bubble point', 'shrinkage', 'VCF', 'specific gravity', 'Standing'],
+purpose: 'Oil numbers for the field: hydrometer reading at standard temperature, bubble point from the [[glossary#gor|GOR]], shrinkage of separator oil.', boldExempt: ['Undo', 'take out of the report'],
+refs: [{ std: 'API MPMS Ch. 11.1 / ASTM D1250', note: 'API correction' }, { std: 'Standing (1947)', note: 'bubble point, Bo' }], related: ['oilgas', 'mcfshr', 'solgor', 'gaspvt'],
+shots: [shot('Fluid Properties: four small calculators beside each other', ['#fp_api', '#bp_gor'])],
+topics: [{ id: 'fluid', title: 'Oil properties', alias: ['page', 'api', 'sg', 'bp', 'shrink'],
+quick: ['The page has four small calculators. Type into the one you need: its result follows at once.', 'Hydrometer: type **Observed API** and **Observed temp** as you read them in the cylinder.', 'Take **API @ 60°F** to all other pages, not the number on the hydrometer.',
+'Bubble point: type **Oil Gravity**, **GOR**, **Gas gravity**, the separator values and **Reservoir Temp**. Read **Bubble Point Pressure**.', 'Shrinkage: type **Separator Pressure**, **Separator Temp** and both gravities. Read **Shrinkage Factor (1/Bo)**.', 'The report holds the calculators you used.'],
+inputs: ['Observed API~fp_api~a~42.8~The reading of the hydrometer. Take a sample without water, and wait until the gas bubbles are gone.',
+'Observed temp~fp_t~t~76~Of the oil in the cylinder when you read it, not of the line or the air. At {{90|temperature}} the same reading means 40.2 in place of 41.4 °API.',
+'Specific Gravity~fp_sg~s~0.816~Water = 1. An entry writes the API gravity under it.', 'API Gravity~fp_api2~a~42~An entry writes the specific gravity above it.',
+'Oil Gravity~bp_api~a~45~Of the stock-tank oil, corrected to standard temperature. 40 in place of 45 raises the bubble point by 18 %.',
+'GOR~bp_gor~g~300~All gas that leaves the oil, separator and tank together. It counts most: twice the GOR gives 1.8 times the bubble point.',
+'Gas gravity~bp_gg~s~0.7~Of the separator gas, air = 1. 0.8 in place of 0.7 lowers the bubble point by 11 %.', 'Separator Temp~bp_st~t~110~Where the gas sample was taken. With the pressure it corrects the gas gravity.',
+'Separator Pressure~bp_sp~p~500~Gauge, where the gas sample was taken. At {{100|pressureG}} the gravity needs no correction.',
+'Reservoir Temp~bp_rt~t~200~Of your reservoir. {{250|temperature}} in place of {{200|temperature}} raises the bubble point by 11 %.',
+'Separator Pressure~sf_sp~p~710~Shrinkage: more pressure keeps more gas in the oil. At {{100|pressureG}} the oil shrinks 3.9 % in place of 13.5 %.', 'Separator Temp~sf_st~t~121~Of the oil. It moves the result little: 12.8 % at {{80|temperature}}.',
+'Gas Gravity~sf_gg~s~0.751~Of the separator gas. 0.65 gives 11.4 %.', 'Oil API Gravity~sf_api~a~52~Of the stock-tank oil. Heavy oil holds less gas: at 35 °API it shrinks 8.4 %.'],
+outputs: ['“API @ 60°F”~The gravity every other page asks for.', '“SG @ 60°F”~The same as specific gravity.', '“Density @ 60°F”~For pumps, tanks and the weight of a column.', 'Volume Correction Factor~Multiply a volume measured at the observed temperature by it to get the volume at standard temperature.',
+'Corrected Gas Gravity~The gas gravity as from a separator at {{100|pressureG}}. The correlation asks for this one.', 'Bubble Point Pressure~Absolute. Below it gas comes free. Keep the flowing bottomhole pressure above it while you test.',
+'Solution GOR at separator~Gas still in the oil when it leaves the separator. It comes free in the tank.', 'Standing F-factor~A step of the calculation, nothing to act on.', 'Bo (FVF)~Separator volume that leaves one volume in the tank.',
+'Shrinkage Factor (1/Bo)~Multiply the metered separator oil by it to get stock-tank oil.', 'Volume Shrinkage~The same as a loss in per cent.'],
+verdicts: ['⚠~Outside the data of the Standing correlation~The line names the value and the range the correlation was made from. Take the result as a rough estimate.'],
+method: ['Hydrometer: API MPMS 11.1 for crude oil, with the expansion of the glass.', 'Bubble point: Standing, with the gas gravity corrected after Vasquez and Beggs. Shrinkage: Standing, for oil that is just at its bubble point in the separator.', 'Each card has its method behind a line at its foot.'],
+limits: ['Standing was made for black oil. For condensate, volatile oil or much CO2 it can be far off.', 'A laboratory bubble point or a shrinkage tester always beats these estimates.', 'The hydrometer correction is for crude oil, not for diesel or other products.'],
+example: { title: 'Three numbers for one oil', set: FL, setup: ['The page as it opens, but **GOR** {{450|gor}} and **Reservoir Temp** {{180|temperature}}. Hydrometer 42.8 at {{76|temperature}}, separator {{710|pressureG}} for the shrinkage.'], result: ['41.4 °API and a volume factor of 0.9918.', 'Bubble point {{1320.9|pressureA|1}}, shrinkage factor 0.865.'], check: FLOW },
+problems: ['A calculator says “typical values, not in the report”~Nobody typed into it yet. Press these words, or type a value, and the report takes it. **take out of the report** in the same place puts it out again.', '“GOR is too low for the Standing correlation”~The GOR is under the range of the formula. Check the number and its unit.',
+'Which shrinkage goes into the test report?~The one measured on location. Use this one to check it, or when nothing was measured.', 'The API differs from the last test~Check the temperature first, then water in the sample. One per cent of water makes the oil look heavier.'] }] },
+
+gaspvt: { route: 'gaspvt', reviewed: V, reviewedSrc: '5873beef', units: 'dual', keywords: ['Z-factor', 'DAK', 'Hall-Yarborough', 'sour gas', 'Fpv', 'Bg', 'gas density', 'viscosity', 'speed of sound', 'Cp/Cv'],
+purpose: 'Properties of natural gas at one pressure and temperature: Z by two methods, Bg, density, viscosity, k and speed of sound.', boldExempt: [],
+notDocumented: [{ id: 'gp_calc', why: 'the page calculates after every entry; the button has no place on the screen' }],
+refs: [{ std: 'DAK (1975); Hall–Yarborough (1973); Wichert–Aziz (1972)', note: 'Z' }, { std: 'AGA Report No. 3', note: 'Fpv' }], related: ['gascalc', 'aga3', 'hydrate', 'chokeperf'],
+shots: [shot('Gas PVT: gas and conditions at the left, Z, properties and chart at the right', ['#gp_sg']), { id: 'card', view: 'both', target: '#gp_res', alt: 'Results of Gas PVT', caption: 'Results for the values the page opens with' }],
+topics: [{ id: 'gaspvt', title: 'Gas properties', alias: ['page'],
+quick: ['Type **Gas gravity** and, from the gas analysis, **CO2**, **H2S** and **N2** in mol %.', 'Type **Pressure, absolute** and **Temperature** of the point you want.', 'Read the lines on top first: a yellow one says where the result is only an estimate.', 'Take **Z, Dranchuk–Abou-Kassem**. All values under **Gas Properties** use it.',
+'Orifice meter: open **Separator conditions**, type both values and read **Supercompressibility Fpv**.'],
+inputs: ['Gas gravity~gp_sg~s~0.7~Air = 1, 0.55 to 3, from the analysis or a gravity balance. 0.65 in place of 0.70 raises Z from 0.888 to 0.905.',
+'CO2~gp_co2~~0~From the analysis or a tube. 10 % raises Z to 0.907. CO2 or H2S switches the sour-gas correction on.', 'H2S~gp_h2s~~0~10,000 ppm is 1 mol %. 10 % brings Z to 0.883: little for Z, deadly for people, see [[h2sroe]].', 'N2~gp_n2~~0~10 % raises Z to 0.920. Air in the sample shows up as nitrogen: take a new sample.',
+'Pressure, absolute~gp_p~A~3000~Up to {{30000|pressureA}}. A gauge reading can be typed with its unit.', 'Temperature~gp_t~t~200~Of the gas at that point, {{-40|temperature}} to {{700|temperature}}.',
+'Separator pressure, absolute~gp_psep~A~~For the meter: fill both separator fields or none.', 'Separator temperature~gp_tsep~t~~Of the gas in the meter run.'],
+outputs: ['Z, Dranchuk–Abou-Kassem~The Z that all other lines use.', 'Z, Hall–Yarborough~A second method, as a check of the first.', 'Difference (HY − DAK)~Under 1 % the two agree.', 'Bg~Volume at this point per volume at standard conditions.', 'Expansion factor E~1 ÷ Bg.', 'Gas density~For separators, pressure drop and the weight of a gas column.',
+'Viscosity (Lee–Gonzalez–Eakin)~For [[prism]] and flow in lines.', 'Gas compressibility cg~The main part of the total compressibility of a gas reservoir.', 'Pseudo-reduced compressibility cpr~A step to cg.', 'Cp/Cv (k), ideal gas~For orifice meters, chokes and relief valves.', 'Cp/Cv (k), real gas at p and T~For the speed of sound.', 'Speed of sound~The highest velocity at a choke or a vent tip at these conditions. The line under it is the older method.',
+'Tpc, Ppc, Tpr, Ppr~Critical point of this gas, and your point divided by it. The Z methods work with these two.', 'Supercompressibility Fpv~Factor of an orifice meter at the separator values.', 'Z vs Pressure~The same gas and temperature up to about one and a half times your pressure. The green point is yours.'],
+verdicts: ['✓~agree within 1 %~Use the Z.', '✓~inside the fitted range~Nothing to do.', '⚠~differ by~The Z is uncertain here. Use a laboratory Z or stay away from this point.', '⚠~Tpr = ~The gas is too close to its critical temperature, or too hot. Take Z as an estimate.', '⚠~Ppr = ~The pressure is above the measured data. Take Z as an estimate.',
+'⚠~Sutton data range~Very light or very rich gas. Check the gravity and the impurities.', '⚠~above the Wichert~More CO2 or H2S than the correction knows. Ask for a laboratory Z.', '⚠~Sour gas~The correction was applied. Check that CO2 and H2S are the numbers of this well.'],
+method: ['Critical point after Sutton for the hydrocarbons, mixed with CO2, H2S and N2 and corrected after Wichert and Aziz.', 'Z after Dranchuk and Abou-Kassem, checked with Hall and Yarborough. Standard conditions are {{14.696|pressureA|3}} and {{60|temperature}}.', 'The fold **Method and limits** under the results has the rest.'],
+limits: ['Gas only. A rich gas that drops liquid at your conditions is not one gas any more.', 'CO2, H2S and N2 together have to stay below 95 mol %.', 'For custody transfer the Z of the analysis counts, not this one.'],
+example: { title: 'A gas and its meter', set: GP, setup: ['Gravity 0.7, {{3000|pressureA}}, {{200|temperature}}. Separator {{500|pressureA}} and {{90|temperature}}.'], result: ['Z 0.8880 and 0.8856, 0.27 % apart: ✓.', 'Density {{9.676|density|3}}, viscosity {{0.02|viscosity|3}}, speed of sound {{1564|velocity|0}}.', 'Fpv 1.0420 for the orifice meter.'], check: FLOW },
+problems: ['“Temperature is below the pseudo-critical temperature”~At this temperature the mixture is not a gas. Check the unit and the gravity.', '“Gas gravity … is too low for the stated CO2/H2S/N2”~The impurities alone weigh more than the gravity you typed. One of the numbers belongs to another sample.',
+'Z here differs from the flow computer~Compare gravity, CO2 and N2 first, then the method the computer uses.'] }] },
+
+scale: { route: 'scale', reviewed: V, reviewedSrc: '282b5f8d', units: 'dual', keywords: ['water analysis', 'saturation index', 'calcite', 'barite', 'gypsum', 'Langelier', 'Stiff-Davis', 'Oddo-Tomson', 'charge balance'],
+purpose: 'Says from a water analysis which scale to expect at a temperature and pressure, and whether the analysis itself is good.',
+notDocumented: [{ id: 'sc_calc', why: 'the page calculates after every entry; the button has no place on the screen' }],
+refs: [{ std: 'Oddo–Tomson (1994); ASTM D3739; ASTM D4582', note: 'indices' }], related: ['chem', 'cheminj', 'complfluids'],
+shots: [shot('Scale and Water Analysis: conditions and ions at the left, verdicts and indices at the right', ['#sc_t', '#sc_na']), { id: 'card', view: 'both', target: '#sc_res', alt: 'Verdicts and saturation indices', caption: 'Results for the values the page opens with' }],
+topics: [{ id: 'scale', title: 'Scale from a water analysis', alias: ['page'],
+quick: ['Type **Temperature** and **Pressure** of the place you worry about: perforations, choke or separator.', 'Type **pH, measured** and every ion of the analysis in mg/L. An ion that is not there is 0.', 'Check **Charge balance** under **Water Analysis** first. Beyond ±5 % the analysis is not good enough.',
+'Read the red and yellow lines on top: they name the scales to expect.', 'Look at the chart: where a line climbs above 0 this scale can start.', 'Type the conditions of the next place and compare.'],
+inputs: ['Temperature~sc_t~t~180~{{32|temperature}} to {{392|temperature}}. Calcite rises with it: 0.23 at {{120|temperature}}, 1.04 at {{200|temperature}}. Barite falls.', 'Pressure~sc_p~A~2000~Absolute. A small effect: {{5000|pressureA}} lowers calcite by 0.09.',
+'pH, measured~sc_ph~~6.8~3 to 11, measured on location at once: the sample loses CO2 and the pH climbs. 0.3 less lowers calcite by 0.30.', 'TDS, measured~sc_tds~~~Leave it empty and the sum of the ions is used. Only the Langelier index needs it.',
+'Sodium, Na⁺~sc_na~~30000~Often worked out by the laboratory from the balance. Then a perfect balance proves nothing.', 'Potassium, K⁺~sc_k~~400~High values point to KCl brine from the completion.', 'Calcium, Ca²⁺~sc_ca~~2500~Needed. Twice the calcium raises calcite by 0.29.',
+'Magnesium, Mg²⁺~sc_mg~~400~Counts in the balance, and a little in the ionic strength.', 'Barium, Ba²⁺~sc_ba~~50~A few mg/L decide: 100 in place of 50 lifts barite from -0.02 to 0.29.', 'Strontium, Sr²⁺~sc_sr~~300~For celestite.', 'Iron, Fe²⁺~sc_fe~~10~Counts in the balance, and a little in the ionic strength. Much of it can come from the pipe.',
+'Chloride, Cl⁻~sc_cl~~52000~The largest ion. A titration is on [[chem]].', 'Sulphate, SO4²⁻~sc_so4~~20~Sea water brings about 2,700. Already 200 lifts barite to 0.98.', 'Bicarbonate, HCO3⁻~sc_hco3~~600~The alkalinity, best measured on location. Half of it lowers calcite by 0.30.', 'Carbonate, CO3²⁻~sc_co3~~0~Only there when the pH is above about 8.3.'],
+outputs: ['Oddo–Tomson Saturation Indices~0 is saturated. Above 0 the scale can form, above 0.5 it is likely. Each step of 1 is ten times over.', 'Langelier index, LSI~Calcium carbonate in fresh or slightly salty water, up to 10,000 mg/L.', 'Stiff–Davis index, S&DSI~The same for salty water. Between -0.2 and 0.2 take it as neutral.',
+'Langelier saturation pH, pHs~The pH at which this water would be saturated.', 'Stiff–Davis K~A step of the calculation. The 1965 line of Langelier is for comparison only.', 'Charge balance~Positive and negative ions have to be equal. The rest is error of the analysis.', 'Ionic strength~How salty the water is, for the indices.', 'TDS used~Your measured value or the sum of the ions.', 'Total alkalinity as CaCO3~The form most laboratories print.',
+'Saturation Index vs Temperature~The same water at other temperatures. The table behind the fold has the numbers.'],
+verdicts: ['✓~analysis acceptable~The analysis can be used.', '⚠~questionable~Look for a missing ion or a typing error before you use the indices.', '✗~poor (above~Do not use the indices. Take a new sample.', '✓~undersaturated~This scale does not form here.', '⚠~marginal scaling~It can form slowly. Watch the pressure drop over the choke and the strainers.',
+'✗~scale likely~Plan an inhibitor upstream of this place, see [[cheminj]], or keep the waters apart.', '⚠~Langelier index is outside~The water is too salty for it. Read Stiff–Davis and Oddo–Tomson.', '⚠~Stiff–Davis chart~Too hot for the chart. Read Oddo–Tomson.', '⚠~Langelier chart fit~Too hot for the chart. Read Oddo–Tomson.'],
+method: ['Balance in meq/L. Oddo and Tomson for calcite, barite, celestite, gypsum and anhydrite, with temperature, pressure and ionic strength.', 'Langelier from the chart fit of ASTM D3739, Stiff–Davis from that of ASTM D4582.'],
+limits: ['It says whether a scale can form, not how fast or how much.', 'Iron scales, salt plugs and naphthenates are not judged.', 'The pH of a sample that lost its gas is too high, so calcite looks worse than it is downhole.'],
+example: { title: 'The same water, cooled in the line', set: SC, setup: ['The brine of the page at {{120|temperature}} in place of {{180|temperature}}.'], result: ['Charge balance 0.13 %: ✓.', 'Calcite falls from 0.83 to 0.23, still ⚠. Barite climbs from -0.02 to 0.22 and turns ⚠.'], check: FLOW },
+problems: ['Two waters will meet~Type the blend: every ion times its share. One water brings barium, the other sulphate, and alone both look clean.', 'A mineral shows a dash~One of its ions is 0. That is fine when the laboratory looked for it.', '“Calcium is needed”~The indices need calcium and bicarbonate or carbonate. Get them from the laboratory.',
+'The indices do not agree~Trust Oddo–Tomson at reservoir and line conditions. The other two were made for water plants.'] }] }
+} };
+} });
+})();
+
+// ─── END 48-calc-help-t-fluids ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -15841,15 +15995,15 @@ topics: [load, strip, well, rates, clean, gauges, stored, periods, plot, line, p
 // ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 48-calc-help-t-process ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
-// Help topics (docs/UI-PLAN.md 6.1): Separator Retention and Unit Conversions. Rows: topicOf() in 49-calc-help.js.
+// Help topics (docs/UI-PLAN.md 6.1): Separator Retention. Rows: topicOf() in 49-calc-help.js.
 (function () {
 'use strict';
 var G = (typeof window !== 'undefined') ? window : globalThis;
 G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
-G.WTS_helpContent.factories.push({ group: 't-process', routes: ['sep', 'units'], build: function () {
+G.WTS_helpContent.factories.push({ group: 't-process', routes: ['sep'], build: function () {
 return { guides: {
-sep: { route: 'sep', reviewed: 'v6.6', reviewedSrc: 'ff18edcf', units: 'dual', keywords: ['retention', 'residence time', 'foam', 'level'],
+sep: { route: 'sep', reviewed: 'v6.6', reviewedSrc: 'd8e211e9', units: 'dual', keywords: ['retention', 'residence time', 'foam', 'level'],
 purpose: 'How long the liquid stays in the separator at this rate and level, and whether that is enough.',
 topics: [{ id: 'sep', title: 'Retention time', alias: ['page'],
 quick: ['Type the **Separator capacity**: the whole inside volume of the vessel.', 'Type the **Fluid level** and choose under **The level is a** what your gauge reads.', 'Type the **Flow rate**: oil and water together.', 'Compare the **Retention Time** with the **Guidelines** beside it. It follows every entry.'],
@@ -15862,21 +16016,7 @@ example: { title: 'The values the page opens with', set: { sp_cap: 17.4, sp_lvl:
 check: { kind: 'flow', name: 'page' } },
 problems: ['The time is too short~Raise the level, cut the rate or put a second vessel in line. More level leaves less room for gas: check it on [[seprate]].', 'Foam in the vessel~Go by the last line of the Guidelines and think of a defoamer.', 'I only know the size of the vessel~Then take [[seprate]]: it works from diameter and length.'] }],
 refs: [{ std: 'API Spec 12J', note: 'oil and gas separators' }], related: ['seprate', 'sephand', 'sepqc'],
-shots: [{ id: 'view', view: 'both', alt: 'Separator Retention page', caption: 'The page as it opens', callouts: [{ sel: '#sp_cap', n: 1 }, { sel: '#sp_lvl', n: 2 }, { sel: '#sp_basis', n: 3 }, { sel: '#sp_q', n: 4 }] }] },
-
-units: { route: 'units', reviewed: 'v6.3', reviewedSrc: '6aacf35f', units: 'none', keywords: ['convert', 'psi to bar', 'Sm3', 'MMSCF'],
-notDocumented: [{ pattern: '^uc_(from|to)$', why: 'the unlabelled unit lists beside From and To' }],
-purpose: 'Turns a value into every other unit of its kind: rates, pressure, temperature, length, density and more.',
-topics: [{ id: 'page', title: 'Convert a value',
-quick: ['Pick the kind of value on top, for example **Pressure**.', 'Type the number in **From** and choose its unit beside it. You can also type both: 150 bar, then Enter.', 'Choose the unit you want beside **To**, or read all of them in **Quick Reference**.', 'The button ⇄ swaps the two units.'],
-inputs: ['From~uc_val~~~A number, or a number with its unit. A unit of another kind opens that kind.', '⇄~uc_swap~~~Swaps the two units and takes the result as the new value.', 'To~uc_res~~~The result. It cannot be typed.'],
-outputs: ['Quick Reference~The value in every other unit of the kind. A dash means that the value makes no sense there, for example below absolute zero.'],
-method: ['Fixed factors. Under the table stands the basis where one is needed, for example of standard gas volumes.'],
-limits: ['Pressure is converted as a number: gauge stays gauge and absolute stays absolute. The atmosphere is not added.', 'The units setting of the app does not change this page.'],
-example: { title: 'A gas rate', noLoad: 'the unit lists beside the field belong to the open kind: on Pressure 1000 would be psi', setup: ['1000 SCF/D.'], result: ['28.316847 Sm3/d.'], check: { kind: 'page', set: { uc_val: '1000' }, expectText: ['Sm3/d28.316847'] } },
-problems: ['Do I need this page at all?~In most number fields you can type another unit at once, for example 150 bar in a psig field: see [[start#units|Units]].'] }],
-noRefs: 'Fixed factors.', related: ['analogsig', 'gaspvt', 'chokecnv'],
-shots: [{ id: 'view', view: 'both', alt: 'Unit Conversions', caption: 'The page as it opens', callouts: [{ sel: '#pgBody .tabs', n: 1 }, { sel: '#uc_val', n: 2 }] }] }
+shots: [{ id: 'view', view: 'both', alt: 'Separator Retention page', caption: 'The page as it opens', callouts: [{ sel: '#sp_cap', n: 1 }, { sel: '#sp_lvl', n: 2 }, { sel: '#sp_basis', n: 3 }, { sel: '#sp_q', n: 4 }] }] }
 } };
 } });
 })();
@@ -16402,6 +16542,120 @@ problems: ['Water is not compared~Both water rates have to be typed: that of the
 })();
 
 // ─── END 48-calc-help-t-sepqc ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-help-t-sizing ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// Help topics (docs/UI-PLAN.md 6.1, 6.3): Vessel & Pipe, Tank Calculator, Pump Sizing, ARC Valve Sizing, Air Compressor, one topic each. Rows: topicOf() in 49-calc-help.js.
+(function () {
+'use strict';
+var G = (typeof window !== 'undefined') ? window : globalThis;
+G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
+G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
+G.WTS_helpContent.factories.push({ group: 't-sizing', routes: ['vessel', 'tank', 'pumpsz', 'arc', 'aircomp'], build: function () {
+var V = 'v6.6', FLOW = { kind: 'flow', name: 'page' }, P610 = { std: 'API 610 / ISO 13709', note: 'centrifugal pumps, minimum flow' };
+var VS = { vs_p: 1440, vs_r: 24, vs_s: 17500, vs_e: 0.85, vs_ca: 0.125 };
+var TK = { tr_h: 48, tr_l: 120, tr_w: 60, tr_fl: 30, tk_v1: 17.811, tk_v2: 22.263, tk_t1: 0, tk_t2: 1 };
+var PS = { ps_q: 5000, ps_liq: 'oil', ps_api: 35, ps_mu: 5, ps_t: 40, ps_vp: 2, ps_ps: 0, ps_hs: 2, ps_ls: 20, ps_pd: 300, ps_hd: 10, ps_ld: 100, ps_pipe: '3', ps_eff: 65 };
+var AV = { av_qn: 5000, av_qmin: 500, av_pso: 500, av_pdn: 350, av_ret: 50 };
+var AC = { ac_q: 20, ac_p: 100, ac_duty: 'int', ac_app: 'ia', ac_of: 'no' };
+function shot(alt, l) { return { id: 'view', view: 'both', alt: alt, caption: 'The page as it opens', callouts: l.map(function (s, i) { return { sel: s, n: i + 1 }; }) }; }
+return { guides: {
+vessel: { route: 'vessel', reviewed: V, reviewedSrc: 'a2050c9e', units: 'dual', keywords: ['wall thickness', 'shell', 'head', 'ASME', 'UG-27', 'corrosion allowance', 'joint efficiency'],
+purpose: 'Least wall thickness of a cylindrical shell and of a 2:1 elliptical head under internal pressure.',
+refs: [{ std: 'ASME BPVC Section VIII Division 1', note: 'UG-27, UG-32' }], related: ['pipelife', 'pipesz', 'prv', 'seprate'],
+shots: [shot('Vessel and Pipe: shell and head beside each other', ['#vs_p', '#vh_p'])],
+topics: [{ id: 'vessel', title: 'Wall of a vessel', alias: ['page', 'shell', 'head'],
+quick: ['Take pressure, inside size, steel and weld from the data plate or the drawing.', 'Shell: type **Design Pressure**, **Inside Radius**, **Allowable Stress** and **Joint Efficiency**.', 'Type **Corrosion Allowance**: the steel you accept to lose in service.', 'Read **Min Wall (with CA)**: no plate may be thinner. **Validity** has to be green.',
+'Head: the same, but it asks for the **Inside Diameter**. The report holds the calculators you used.', 'A vessel in service: compare the measured wall with **Min Wall (without CA)**.'],
+inputs: ['Design Pressure~vs_p~p~1440~Of the data plate, not the pressure of today. Half of it needs about half the wall.', 'Inside Radius~vs_r~L~24~Half of the inside diameter. A diameter typed here doubles the wall.',
+'Allowable Stress~vs_s~P~17500~From the code table for this steel at design temperature. Never the yield strength. The line under the field names it for two usual steels, today and before 1999.',
+'Joint Efficiency~vs_e~~1~1 for welds with full X-ray, 0.85 with spots, 0.70 without. 0.85 in place of 1 needs 19 % more wall.', 'Corrosion Allowance~vs_ca~L~0.125~It is added to the wall, and to the radius as the code asks.',
+'Design Pressure~vh_p~p~1440~Head: the same pressure as the shell.', 'Inside Diameter~vh_d~L~42~The whole diameter here, not the radius. {{48|lengthSmall}} in place of {{42|lengthSmall}} needs 14 % more wall.', 'Allowable Stress~vh_s~P~17500~Of the head steel, at design temperature.', 'Joint Efficiency~vh_e~~1~Of welds inside the head. A head pressed from one plate has 1.', 'Corrosion Allowance~vh_ca~L~0.125~As for the shell.'],
+outputs: ['Min Wall (without CA)~What the pressure alone needs. A vessel worn down to it is at its end.', 'Min Wall (with CA)~What a new plate must have at its thinnest place. Plate mills roll a little thin: order the next size up.', 'Validity (UG-27(c)(1) thin wall)~Shell: whether this formula may be used at all. The head gets a line only when it may not.'],
+verdicts: ['✓~Within limits~The formula holds. Use the wall.', '✗~Outside thin-wall limits~Do not use this wall. The thick-wall rules of the code count, see its Appendix 1-2.', '✗~Outside the thin-wall limits~The same for the head.', '⚠~More than SA-516 Gr.70 is allowed~The stress is higher than a usual plate steel may have. Mostly the yield or the tensile strength stands there.'],
+method: ['Shell: t = P R ÷ (S E − 0.6 P). Head: t = P D ÷ (2 S E − 0.2 P). Both with the size after corrosion, plus the allowance.'],
+limits: ['Pressure from inside only: no vacuum, wind, weight, supports or nozzles.', 'The head is a 2:1 ellipse. Other heads need other formulas.', 'A check for the field, not a code calculation. For line pipe see [[pipelife]].'],
+example: { title: 'A shell with spot X-ray', set: VS, calc: 'calcVesselShell', setup: ['{{1440|pressureG}}, inside radius {{24|lengthSmall}}, stress {{17500|pressure}}, efficiency 0.85.'], result: ['{{2.4795|lengthSmall|2}} for the pressure, {{2.6045|lengthSmall|2}} with the allowance, ✓.', 'With full X-ray, efficiency 1, it is {{2.2132|lengthSmall|2}}.'], check: FLOW },
+problems: ['“Pressure exceeds material limits”~No wall of this steel holds the pressure. Check the unit of the pressure and of the stress.', 'The wall is far more than the vessel has~Mostly the diameter stands in the field of the radius, or the stress is too low.', 'A value comes back~It was outside the range. The line at the field names the range.'] }] },
+
+tank: { route: 'tank', reviewed: V, reviewedSrc: 'e9ec5aef', units: 'dual', keywords: ['strapping', 'gauge tank', 'dip', 'tank rate', 'deck loading', 'tank volume', 'ullage'],
+purpose: 'Volume and strapping of a tank from its size and level, a rate from two readings, and the load of the tank on the deck.', boldExempt: ['Undo'],
+refs: [{ std: 'API MPMS Ch. 2', note: 'tank calibration' }], related: ['sepqc', 'proving', 'mcfshr', 'testlog'],
+shots: [shot('Tank Calculator: three shapes, rate and deck loading', ['#tr_h', '#tk_v1'])],
+topics: [{ id: 'tank', title: 'Tank volume and rate', alias: ['page'],
+quick: ['Take the card with the shape of your tank and type its inside size.', 'Type **Fluid Level**, from the bottom up. Read **Fluid Volume** and the **Strapping Factor**.', 'Rate: press **start** under **Fluid Volume**. The volume goes into **Initial Volume**.',
+'Some time later type the new **Fluid Level** and press **end**.', 'Type **Start Time** and **End Time** in hours and read **Rate**.', 'Deck: press **weigh**, type **Fluid Weight**, **Tare Weight** and **Tank Footprint**, read **Deck Loading**.'],
+inputs: ['Height~tr_h~L~48~Rectangular tank: inside, up to the overflow.', 'Length~tr_l~L~120~Inside. Take off what stands in the tank, for example a heating coil.', 'Width~tr_w~L~60~Inside.', 'Fluid Level~tr_fl~L~24~The dip, from the bottom. With an ullage reading: height less ullage.',
+'Diameter~tv_d~L~120~Upright round tank: inside. It counts twice: 5 % more diameter is 10 % more volume.', 'Height~tv_h~L~180~To the overflow, not to the roof.', 'Fluid Level~tv_fl~L~60~The dip, from the bottom.',
+'Diameter~tc_d~L~42~Lying round tank: inside.', 'Length~tc_l~l~10~Of the straight part. The ends are taken as flat.', 'Fluid Level~tc_fl~L~21~The dip at the deepest line. A quarter of the height holds only 19.6 % of the volume.',
+'Initial Volume~tk_v1~r~0~At the first reading. The button **start** under a volume fills it.', 'Final Volume~tk_v2~r~5.2~At the second reading. The button **end** fills it.', 'Start Time~tk_t1~~0 hours~As a decimal: half past two in the afternoon is 14.5.', 'End Time~tk_t2~~1 hour~After midnight go on counting: one o’clock is 25.',
+'Fluid Weight~tw_ppg~D~8.34~Weight of the liquid. The start value is fresh water; mud and brine are heavier.', 'Fluid Volume~tw_gal~~{{1000|volumeSmall}}~Take the full tank for the worst case. The button **weigh** fills it.', 'Tare Weight~tw_tare~~{{4|massTon}}~Of the empty tank with its skid, from its plate. Short tons in Field units.', 'Tank Footprint~tw_area~~{{50|area}}~The ground that carries: the area of the skid, not of the tank.'],
+outputs: ['Total Capacity~The full tank.', 'Fluid Volume~The liquid at this level.', 'Fill %~Share of the capacity.', 'Strapping Factor~Volume per unit of level. Write it in the log: change of level × factor is the volume.', 'Strapping Factor at~Lying tank: it holds only near this level. For a larger step take two volumes.', 'Volume Change~Below 0 the tank was drained.', 'Rate~Per hour and per day.',
+'Total Weight~Tank and liquid. For a lift this is the number for the crane.', 'Deck Loading~Compare it with the load the deck or the ground may carry.'],
+verdicts: ['⚠~is above the height of the tank~The result is the full tank. Check the reading and its unit.'],
+method: ['Volume from the inside size. The lying tank is a cylinder with flat ends, its level cuts a segment off the circle.', 'Rate: difference of the two volumes over the time between them, taken to 24 hours.'],
+limits: ['A tank that does not stand level reads wrong. Dip it at both ends and take the mean.', 'A level above the height shows the full tank, and a ⚠ line says so: check the reading and its unit.', 'The volume is as it lies in the tank. For stock-tank volume go to [[mcfshr]].'],
+example: { title: 'A rate from two dips', set: TK, calc: 'calcTankRate', setup: ['The rectangular tank of the page, {{24|lengthSmall}} deep, and {{30|lengthSmall}} deep one hour later.'], result: ['{{17.811|volume|2}} and {{22.263|volume|2}}: {{4.45|volume|2}} in one hour.', 'Rate {{106.8|liquidRate|1}}.'], check: FLOW },
+problems: ['The rate jumps from reading to reading~The time is too short. In the tank of the page {{0.25|lengthSmall}} of misreading in one hour is {{4.5|liquidRate|1}}; in half an hour it is twice that.', '“End time must be after start time”~The test went over midnight: add 24 to the end time.', 'Tank and meter do not agree~Look for a valve open to another tank, then for gas in the oil. [[proving]] gives the meter factor.'] }] },
+
+pumpsz: { route: 'pumpsz', reviewed: V, reviewedSrc: '0f05a140', units: 'dual', keywords: ['transfer pump', 'NPSH', 'total dynamic head', 'pump power', 'friction', 'cavitation'],
+purpose: 'A transfer pump for a liquid line: total head, power, suction head available and the kind of pump.',
+refs: [P610], related: ['arc', 'tank', 'pipesz', 'elec'],
+shots: [shot('Pump Sizing: liquid, suction, discharge and pipe at the left, results at the right', ['#ps_q', '#ps_ps'])],
+topics: [{ id: 'pumpsz', title: 'Size a transfer pump', alias: ['page'],
+quick: ['**Liquid**: type **Flow Rate**, pick **Liquid Type**, type **Viscosity** and **Vapour Pressure** at pumping temperature.', '**Suction** and **Discharge**: type both pressures, static heads and pipe lengths.', 'Pick **Pipe Size** and type **Pump Efficiency**. 65 % will do for a first look.',
+'Read **Total Dynamic Head** and **Power Required**. With the flow they are the order for a supplier.', 'Read the lines on top: they look at the suction side. Then compare **NPSHa** with the NPSH the pump asks for and keep {{3.28|length|0}} or more in hand.'],
+inputs: ['Flow Rate~ps_q~Q~5000~The highest rate you want to move. Half as much again doubles the friction.', 'Liquid Type~ps_liq~~Crude Oil~Sets the density. Crude takes it from the API gravity.', 'API Gravity~ps_api~a~35~For crude oil. With the other liquids it is pale and does not count.',
+'Viscosity~ps_mu~u~5~At pumping temperature: cold oil can be ten times thicker. {{50|viscosity}} adds 4 % to the head here.', 'Temperature~ps_t~t~104~For water the page checks your vapour pressure with it. For the other liquids it is pale and goes into the report only.',
+'Vapour Pressure~ps_vp~A~2~Absolute. Oil straight from a separator is about to boil: type the separator pressure, absolute.', 'Suction Pressure~ps_ps~p~50~On the liquid in the tank or vessel. An open tank is 0.', 'Static Head - Suction~ps_hs~~{{6.56|length|2}}~Liquid level above the pump. A pump that has to lift: type a number below 0.',
+'Suction Pipe Length~ps_ls~~{{65.6|length|1}}~Keep it short: friction here takes away NPSH.', 'Discharge Pressure~ps_pd~p~300~At the end of the line, not at the pump: the page adds the friction.', 'Static Head - Discharge~ps_hd~~{{32.8|length|1}}~Height of the end of the line above the pump.', 'Discharge Pipe Length~ps_ld~~{{328|length|0}}~To the end point.',
+'Pipe Size~ps_pipe~~3~Schedule 40, for both sides. Size 2 in place of 3 gives seven times the friction.', 'Pump Efficiency~ps_eff~~65 %~1 to 100 %, from the pump curve. 50 % in place of 65 % needs 30 % more power.'],
+outputs: ['Flow Rate~The same rate per hour, as pump curves show it.', 'Fluid Density~Used for all heads.', 'Pipe Velocity~Between {{3|velocity|0}} and {{15|velocity|0}} is usual. Faster lines wear and eat head.', 'Reynolds Number~Below 2,300 the flow is smooth, and thick oil costs much more head.', 'Total Dynamic Head~Pressure, height and friction, with 6 % on top. The first number of the order.',
+'Suction Losses, Discharge Losses~Friction with 30 % for bends and valves.', 'Power Required~At the shaft. Take the next larger motor.', 'NPSHa~Head above boiling at the pump inlet, with the vapour pressure you entered. Less than the pump asks for means noise, lost flow and a broken impeller.', 'Pump Type~Centrifugal up to {{100|viscosity}}, positive displacement above {{200|viscosity}}.', 'Est. Stages~One stage for each {{164|length|0}} of head.'],
+verdicts: ['✗~NPSH available is negative~The liquid boils in the suction line. Raise the level or the suction pressure, or cool the liquid.', '⚠~NPSH available is below~Little in hand. Look at the NPSH line of the pump curve.', '⚠~Oil straight from a separator~The oil is at its boiling point there. Type the vapour pressure the line names.', '⚠~Pure water at~Your vapour pressure is too low for this temperature. Brine lies a little below pure water.', '⚠~The liquid runs at~Too fast for a suction line. Take a larger one there.'],
+method: ['Friction after Darcy with the Swamee-Jain factor for steel pipe. Head = pressure + height + friction, × 1.06.', 'Power = weight per second × head ÷ efficiency.'],
+limits: ['One pipe size for suction and discharge. Work out a larger suction line in a second run.', 'NPSHa takes the [[start#units|site pressure]]. When none is set it takes sea level, and on a high site the pump has less.', 'Thick liquid makes a centrifugal pump weaker than its curve. The page does not count that.'],
+example: { title: 'Out of an open tank', set: PS, setup: ['The pump of the page, but **Suction** pressure {{0|pressureG}} in place of {{50|pressureG}}.'], result: ['Head {{925.7|length|1}} in place of {{781.7|length|1}}.', 'Power 33.26 kW in place of 28.09 kW.', 'NPSHa falls from {{171.5|length|1}} to {{35.7|length|1}}.'], check: FLOW },
+problems: ['“… so no pump is needed”~The liquid flows by itself: suction pressure and height are enough. Check that the two pressures are not swapped.', 'The pump rattles on the job~NPSH is short. Shorten or widen the suction line, raise the tank level or lower the rate.', 'The rate goes down to little at times~The pump needs a bypass: see [[arc]].'] }] },
+
+arc: { route: 'arc', reviewed: V, reviewedSrc: '78f12f6c', units: 'dual', keywords: ['recirculation', 'minimum flow', 'bypass', 'pump protection'],
+purpose: 'A bypass valve that keeps a centrifugal pump above its minimum flow: size, pressure drop and how hard its duty is.', boldExempt: ['High', 'Medium', 'Normal'],
+refs: [P610], related: ['pumpsz', 'tank'],
+shots: [shot('ARC Valve Sizing: flow and pressures at the left, valve at the right', ['#av_qn', '#av_pso'])],
+topics: [{ id: 'arc', title: 'Size a bypass valve', alias: ['page'],
+quick: ['Take the curve of the pump: minimum flow, pressure at no flow, pressure at normal flow.', 'Type **Normal process flow** and **Minimum process flow**.', 'Type **Discharge at shutoff** and **Discharge at normal flow**. The first one is the higher.', 'Type **Bypass return**: the pressure where the bypass ends, mostly the suction tank.',
+'Read **Valve size for the recirculation flow** and **Protection Severity**. **High** asks for a valve that drops the pressure in steps.', 'Look at **Normal flow through this size**: this flow passes the valve as well.'],
+inputs: ['Normal process flow~av_qn~Q~5000~The usual rate. All of it goes through the valve, so it sets the speed there, not the size the page names.', 'Minimum process flow~av_qmin~Q~500~From the data sheet of the pump, often 20 to 30 % of its best flow. It sets the size: {{1000|liquidRate}} needs the next one.',
+'API Gravity~av_api~a~35~Pale: it goes into the report only.', 'Discharge at shutoff~av_pso~p~500~Pump running against a closed valve. {{400|pressureG}} in place of {{500|pressureG}} takes {{60|pressure}} off the bypass.', 'Discharge at normal flow~av_pdn~p~350~From the curve at the normal rate.',
+'Bypass return~av_ret~p~50~A return into a vessel under pressure is easier on the valve: at {{300|pressureG}} the duty is Medium, at {{380|pressureG}} Normal.'],
+outputs: ['Recirc Flow~The minimum flow, all of it through the bypass.', 'Bypass ΔP~Discharge pressure at minimum flow less the return pressure.', 'P discharge @ Q min~Estimated: 60 % of the way from normal to shutoff. Check it on your curve.', 'Protection Severity~Normal up to {{80|pressure}}, Medium up to {{150|pressure}}, High above. High wears a simple valve out.', 'Valve size for the recirculation flow~The smallest size that passes the minimum flow. “Exceeds range” means more than {{19624|liquidRate|0}}.', 'Normal flow through this size~Speed of the normal flow in a pipe of this size.'],
+verdicts: ['✗~nothing goes through the bypass~The return pressure is as high as the pump gives. The pump runs hot against a closed line. Lead the bypass to a tank with less pressure.', '✗~above the largest size of the list~Take two valves, or ask the maker for a larger one.', '⚠~The whole normal flow also goes through this valve~It is fast there. Ask the maker for the largest main flow, or take the size the line names.'],
+method: ['The size comes from a table of usual capacities by the bypass flow alone. The severity comes from the pressure drop.', 'The speed of the normal flow is that in schedule 40 pipe. {{9.84|velocity|1}} is a rule for pipe; makers often allow more in the valve.'],
+limits: ['Not the table of a maker: ask him with these numbers.', 'Liquid that boils when the pressure drops needs a special trim. The page does not look at that.', 'A pump of the displacement type needs a relief valve, not this one.'],
+example: { title: 'The pump the page opens with', set: AV, setup: ['Minimum {{500|liquidRate}}, {{500|pressureG}} at shutoff, {{350|pressureG}} at normal flow, return {{50|pressureG}}.'], result: ['{{440|pressureG}} at minimum flow, so {{390|pressure}} over the bypass: High.', 'Valve size “1.5"” for the bypass. The normal flow runs at {{23|velocity|0}} in it: ask the maker, or take “3"”.'], check: FLOW },
+problems: ['“Shutoff discharge pressure must be ≥ …”~The two pressures of the pump are swapped.', '“Min process flow cannot exceed normal flow”~The two flows are swapped, or the pump is too large for this rate.', 'No curve at hand~Ask the maker with the number on the plate of the pump. The minimum flow cannot be guessed safely.'] }] },
+
+aircomp: { route: 'aircomp', reviewed: V, reviewedSrc: '3d705c62', units: 'dual', keywords: ['instrument air', 'receiver', 'compressor', 'SCFM', 'utility air'],
+purpose: 'Capacity, type and receiver of an air compressor for instruments and tools on a well test.',
+refs: [{ std: 'ISO 8573-1', note: 'air purity' }], related: ['esdhi', 'cheminj', 'gensz'],
+shots: [shot('Air Compressor: demand and duty at the left, compressor at the right', ['#ac_q', '#ac_duty'])],
+topics: [{ id: 'aircomp', title: 'Size an air compressor', alias: ['page'],
+quick: ['Add up the air of all that runs at the same time: controllers, valves, pilots, pumps, tools.', 'Type the sum into **Air Flow**.', 'Pick **Duty Pattern** and **Application**. Controllers and shutdown panels are **Instrument Air**.', 'Read **Selected Capacity**, **Receiver Volume** and **Compressor Type**.', 'Look at the plate of the compressor: it must give this rate at your pressure.'],
+inputs: ['Air Flow~ac_q~~{{150|airFlow}}~All users together at standard conditions. An air-driven pump or a tool takes more than all controllers.', 'Required Pressure~ac_p~p~100~Above {{150|pressureG}} a line says that type and receiver need the supplier. Above {{350|pressureG}} the type changes.',
+'Duty Pattern~ac_duty~~Continuous~It counts only between {{15|airFlow}} and {{30|airFlow}}: there continuous instrument air gets a screw compressor.', 'Application~ac_app~~Instrument Air~Instrument air has to be dry and clean: add a dryer and a filter.', 'Oil-free~ac_of~~No~Yes adds “Oil-Free” to the type. Air to breathe needs its own approved compressor.'],
+outputs: ['Selected Capacity~Your demand and 10 % more, rounded up.', 'Daily Capacity~The same over 24 hours.', 'Receiver Volume~5 US gallons for each SCFM of capacity. It smooths the pressure.', 'Compressor Type~Screw above {{30|airFlow}}, or above {{15|airFlow}} for continuous instrument air. Else a piston machine. Above {{350|pressureG}} a piston machine with several stages, or a booster.'],
+verdicts: ['⚠~Type and receiver are rules for plant air~Your pressure is higher. Take capacity and stages from the supplier.'],
+method: ['Capacity = demand × 1.1. Receiver and type are rules of thumb, shown beside the result.'],
+limits: ['The page does not work out power, stages or cooling.', 'Heat and height cost capacity: ask for the rate at your site.', 'The receiver is not a reserve for the shutdown system. That one needs its own bottles or tank.'],
+example: { title: 'A small set of controllers', set: AC, setup: ['{{20|airFlow}} of instrument air, intermittent.'], result: ['Capacity {{22|airFlow}}, receiver 110 US gallons (416 L), Reciprocating.', 'Continuous in place of intermittent: Rotary Screw.'], check: FLOW },
+problems: ['The pressure drops when a pump starts~Put a second receiver close to the pump, or take more capacity.', 'You do not know the demand~Take it from the data sheets. An air pump has a curve: read the air at its rate and pressure.', 'Water in the lines~Drain the receiver every shift and check the dryer.'] }] }
+} };
+} });
+})();
+
+// ─── END 48-calc-help-t-sizing ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -17943,178 +18197,6 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
 
 
 // ═══════════════════════════════════════════════════════════════════════
-// ─── BEGIN 48-calc-help-utilities ───────────────────────────────────────────
-// ═══════════════════════════════════════════════════════════════════════
-// Help: Fluids & Utilities.
-(function () {
-'use strict';
-var G = (typeof window !== 'undefined') ? window : globalThis;
-G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
-G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
-G.WTS_helpContent.factories.push({ group: 'utilities', routes: ['gascalc', 'fluid', 'gaspvt', 'scale', 'gensz', 'cablesz', 'vdrop', 'elec', 'analogsig'], build: function () {
-var FU = ' in **Fluids & Utilities**.', AT = 'Absolute temperature, not °F.', EL = ['gensz', 'cablesz', 'vdrop', 'elec'];
-function I(l, id, t) { var o = { label: l }; if (id) o.id = id; if (t) o.text = t; return o; }
-function O(l, t) { return { label: l, text: t }; }
-function V(m, k, t) { return { mark: m, match: k, text: t }; }
-function L(s) { return s.split(';').map(function (x) { var i = x.indexOf('='), j = x.indexOf('|'); return j < 0 ? I(x.slice(i + 1), x.slice(0, i)) : I(x.slice(i + 1, j), x.slice(0, i), x.slice(j + 1)); }); }
-function N(p, w) { return [{ pattern: p, why: w }]; }
-function S(alt, co, crop) {
-var c = function (l, k) { return l.map(function (s, i) { return { sel: s, n: k + i + 1 }; }); };
-var a = [{ id: 'view', view: 'both', alt: alt, caption: 'The page as it opens', callouts: c(co, 0) }];
-if (crop) a.push({ id: 'card', view: 'both', target: crop[0], alt: crop[1], caption: crop[1], callouts: c(crop[2], co.length) });
-return a;
-}
-function P(fn, set, txt, x) { var c = { kind: 'page', set: set || {}, expectText: txt }; if (fn) c.calc = fn; for (var k in x || {}) c[k] = x[k]; return c; }
-function G0(r, src, kw, o) { o.route = r; o.reviewed = 'v3.3.2'; o.reviewedSrc = src; o.units = o.units || 'dual'; o.keywords = kw; return o; }
-function sel(t) { return 'Select **' + t + '**' + FU; }
-function hub(t) { return 'Select **Electrical**' + FU.slice(0, -1) + ', then **' + t + '** in the tabs.'; }
-function rel(r, x) { return EL.filter(function (k) { return k !== r; }).concat(x || []); }
-return { guides: {
-gascalc: G0('gascalc', '61adb725', ['gas velocity', 'gas gradient', 'BHP'], {
-purpose: 'Four quick gas checks: line velocity, a choke rate estimate, bottomhole pressure from a gas column and the gas gradient.',
-what: ['Pressures are absolute, and so are the gradient cards’ temperatures. **Use calculated Z** takes Z from [[gaspvt]].'],
-when: ['Check gas velocity in a line.', 'Estimate dry-gas rate through a choke.', 'Estimate a gas well’s bottomhole pressure.'],
-steps: [{ t: sel('Gas Calculations'), shot: 'view' },
-{ t: 'In **Gas Velocity**, enter Z, temperature, pressure, rate and **Line ID** ①; select **Calculate**. No Z? Select **Use calculated Z**.' },
-{ t: 'In **Quick Gas Volume Estimate**, enter pressure and **Choke Size** in 64ths; select **Estimate**.' },
-{ t: 'In **Gas Gradient & Downhole Pressure**, enter wellhead pressure, gas gravity, depth, average temperature and Z; select **Calculate**.' },
-{ t: 'In **Gas Gradient (Simple)**, enter reservoir pressure, gravity, absolute temperature and Z; select **Calculate**.' }],
-inputs: L('gv_z=Z-factor;gv_t=Temperature;gv_p=Pressure;gv_q=Gas Rate;gv_d=Line ID|Bore of the line.;gv_sg=Gas Gravity|Air = 1, for Use calculated Z.;gv_usez=Use calculated Z|Sweet-gas Z, then calculates.;' +
-'gq_p=Pressure;gq_d=Choke Size|In 64ths of an inch.;gg_pwh=Wellhead Pressure;gg_sg=Gas Gravity;gg_d=Depth|Vertical depth.;gg_t=Avg Temperature|' + AT + ';gg_z=Avg Z-factor;' +
-'gs_p=Reservoir Pressure;gs_sg=Gas Gravity;gs_t=Reservoir Temp|' + AT + ';gs_z=Z-factor'),
-notDocumented: N('^g[gs]_usez$', 'the Use calculated Z buttons of the gradient cards'),
-outputs: [O('Bg, Gas Velocity', 'Volume factor and velocity.'), O('Gas Volume', 'Rule of thumb for critical flow (downstream about half of upstream or less).'), O('BHP (exponential)', 'With a quick check and the column ΔP.'), O('Gas Gradient', 'Per foot.')],
-example: { title: 'Gas Velocity defaults', setup: ['Z 0.9727, {{80|temperature}}, {{4000|pressure}}, {{40000|gasRateSmall}}, {{2.85|lengthSmall}}.'], result: ['Velocity {{38.88|velocity|2}}.'],
-check: P('calcGasVel', {}, ['Gas Velocity38.88 ft/sec']) },
-pitfalls: ['Add atmospheric pressure to gauge readings.', 'For a real choke use [[chokeflow]].'],
-noRefs: 'Gas-law formulas and a rule of thumb.', related: ['gaspvt', 'pipesz', 'chokeflow'],
-shots: S('Gas Calculations, four cards', ['#gv_d']) }),
-fluid: G0('fluid', '4126941f', ['API gravity', 'hydrometer', 'bubble point', 'shrinkage'], {
-purpose: 'Corrects a hydrometer API gravity to standard temperature, and estimates bubble point and separator-oil shrinkage.',
-what: ['Tabs: **API Gravity** (correction, SG ↔ API), **Bubble Point** (Standing, from the gas-oil ratio) and **Shrinkage Factor** (separator to stock tank).'],
-when: ['After a hydrometer reading.', 'To check whether oil may be below its bubble point.'],
-steps: [{ t: sel('Fluid Properties'), shot: 'view' },
-{ t: 'Choose a tab ①.' },
-{ t: 'On **API Gravity**, enter the observed gravity and temperature ②; select **Correct to 60°F**. **SG → API** and **API → SG** convert.' },
-{ t: 'On the other tabs, enter the data and use the button. The report holds every tab you calculated.' }],
-inputs: L('flt1=API Gravity;flt2=Bubble Point;flt3=Shrinkage Factor;fp_api=Observed API Gravity;fp_t=Observed Temperature|At the reading, not the line.;fp_sg=Specific Gravity;fp_api2=API Gravity')
-.concat([I('Other tabs', '', 'API, gas-oil ratio, gas gravity, separator and reservoir conditions.')]),
-outputs: [O('“Corrected to 60°F”', 'API, SG, density, VCF.'), O('Bubble Point Pressure', 'Absolute.'), O('Shrinkage Factor (1/Bo)', 'With Bo.')],
-example: { title: 'Defaults', setup: ['42.8 °API at {{76|temperature}}.'], result: ['41.4 °API, VCF 0.991815.'], check: P('calcAPIcorr', {}, ['API @ 60°F41.4', 'Volume Correction Factor0.991815']) },
-pitfalls: ['Standing is black-oil: condensates are estimates.'],
-refs: [{ std: 'API MPMS Ch. 11.1 / ASTM D1250', note: 'API correction' }, { std: 'Standing (1947)', note: 'bubble point, Bo' }], related: ['oilgas', 'solgor', 'gaspvt'],
-shots: S('Fluid Properties, API Gravity tab', ['#flt1', '#fp_api']) }),
-gaspvt: G0('gaspvt', 'd43654b7', ['Z-factor', 'DAK', 'sour gas', 'Fpv'], {
-purpose: 'Natural-gas properties at one pressure and temperature: Z by two correlations, Bg, density, viscosity, cg, k and speed of sound.',
-what: ['Sutton pseudo-criticals, Wichert–Aziz for sour gas, Z by Dranchuk–Abou-Kassem (DAK) and Hall–Yarborough (HY). A separator point adds Fpv.'],
-when: ['You need Z, Bg or density.', 'The gas carries CO2 or H2S.'],
-steps: [{ t: sel('Gas PVT'), shot: 'view' },
-{ t: 'Enter gravity, absolute pressure, temperature ① and impurities in mol %. Optional: **Separator Conditions (optional)** ②.', shot: 'card' },
-{ t: 'Select **Calculate** ③; the page also updates on every change.' },
-{ t: 'Read **Z-factor** and **Checks**, then **Gas Properties**.' }],
-inputs: L('gp_sg=Gas gravity|Air = 1, at least 0.55.;gp_p=Pressure, absolute;gp_t=Temperature|{{-40|temperature}} to {{700|temperature}}.;gp_co2=CO2;gp_h2s=H2S|CO2 or H2S applies Wichert–Aziz.;' +
-'gp_n2=N2;gp_psep=Separator pressure, absolute|Blank skips it.;gp_tsep=Separator temperature;gp_calc=Calculate'),
-outputs: [O('Pseudo-critical Properties', 'Tpc, Ppc, Tpr, Ppr.'), O('Gas Properties', 'From the DAK Z.'), O('At Separator Conditions', 'With Fpv.'), O('Z vs Pressure', 'Table and chart.')],
-verdicts: [V('✓', 'agree within 1 %', 'Z agrees: use it.'), V('⚠', 'differ by', 'Z uncertain: use a lab Z or check Tpr and Ppr.'), V('✓', 'inside the fitted range', 'In range: no action.'),
-V('⚠', 'Tpr = ', 'Outside the fitted range: treat Z as an estimate.'), V('⚠', 'Ppr = ', 'Z extrapolated: treat it as an estimate.'), V('⚠', 'Sutton data range', 'Gravity outside the data: check the gas analysis.'),
-V('⚠', 'above the Wichert', 'Wichert–Aziz not valid: use a lab analysis.'), V('⚠', 'Sour gas', 'Correction applied: check the CO2 and H2S figures.')],
-verdictCases: [{ set: { gp_h2s: '10' } }, { set: { gp_p: '10500' } }, { set: { gp_t: '690' } }, { set: { gp_sg: '0.55' } }, { set: { gp_sg: '1.3', gp_co2: '60' } }, { set: { gp_t: '-30', gp_p: '1200' } }],
-example: { title: 'Defaults', setup: ['0.7, {{3000|pressure}}, {{200|temperature}}.'], result: ['Z 0.8880 (DAK), 0.8856 (HY); density {{9.676|density|3}}.'],
-check: { kind: 'compute', fn: 'WTS_gaspvt_compute', tol: 0.001, input: { sg: 0.7, p: 3000, t: 200, co2: 0, h2s: 0, n2: 0 }, expect: { zDAK: 0.888, zHY: 0.8856, rho: 9.676 } } },
-pitfalls: ['For a rich or wet gas use a lab Z.'],
-refs: [{ std: 'DAK (1975); Hall–Yarborough (1973); Wichert–Aziz (1972)', note: 'Z' }, { std: 'AGA Report No. 3', note: 'Fpv' }], related: ['gascalc', 'aga3', 'hydrate'],
-shots: S('Gas PVT inputs and results', ['#gp_sg'], ['#gp_root .card:nth-child(2)', 'Separator card and Calculate', ['#gp_psep', '#gp_calc']]) }),
-scale: G0('scale', '5eb500eb', ['water analysis', 'saturation index', 'calcite', 'barite'], {
-purpose: 'Screens a water analysis for scale: charge balance, carbonate indices and saturation indices for five minerals.',
-what: ['Charge balance, Langelier and Stiff–Davis indices, and Oddo–Tomson saturation indices (SI) at your conditions and against temperature.'],
-when: ['Before mixing waters.', 'To decide where inhibitor is needed.'],
-steps: [{ t: sel('Scale & Water Analysis'), shot: 'view' },
-{ t: 'Enter the ions ①, pH, and temperature and pressure ②. Blank TDS = sum of ions.', shot: 'card' },
-{ t: 'Select **Calculate** ③; the page also updates on every change.' },
-{ t: 'Check the charge balance first, then each verdict. Read the **Notes** under each result box.' }],
-inputs: [I('Ion fields', '', 'mg/L; blank is 0. Calcium and alkalinity needed.')].concat(L('sc_ph=pH, measured|3 to 11.;sc_t=Temperature|{{32|temperature}} to {{392|temperature}}.;sc_p=Pressure|Absolute.;sc_calc=Calculate')),
-notDocumented: N('^sc_(na|k|ca|mg|ba|sr|fe|cl|so4|hco3|co3|tds)$', 'the ion fields row; TDS in step 2'),
-outputs: [O('Water Analysis', 'meq/L, balance, ionic strength.'), O('Oddo–Tomson Saturation Indices', 'SI 0 = saturated.')],
-verdicts: [V('✓', 'analysis acceptable', 'Within 5 %.'), V('⚠', 'questionable', 'Check the analysis.'), V('✗', 'poor (above', 'Resample.'),
-V('✓', 'undersaturated', 'SI ≤ 0.'), V('⚠', 'marginal scaling', 'SI 0 to 0.5.'), V('✗', 'scale likely', 'Plan inhibition.'),
-V('⚠', 'Langelier index is outside', 'TDS too high: ignore the LSI; read Stiff–Davis or Oddo–Tomson.'), V('⚠', 'Stiff–Davis chart', 'K extrapolated: rely on Oddo–Tomson.'), V('⚠', 'Langelier chart fit', 'Use Oddo–Tomson.')],
-verdictCases: [{ set: { sc_na: '34600' } }, { set: { sc_na: '40000' } }, { set: { sc_ba: '70' } }, { set: { sc_t: '250' } },
-{ set: { sc_na: '1000', sc_k: '0', sc_ca: '200', sc_mg: '0', sc_ba: '0', sc_sr: '0', sc_fe: '0', sc_cl: '1900', sc_t: '230' } }],
-example: { title: 'Default brine', setup: ['86,280 mg/L, pH 6.8, {{180|temperature}}, {{2000|pressure}}.'], result: ['Balance 0.13 % ✓; calcite SI 0.83 ✗.'],
-check: P('calcScale', {}, ['Charge balance 0.13 %'], { expectState: { 'scale.si.calcite': 0.8335 } }) },
-pitfalls: ['Mixed waters: enter the blend.'],
-refs: [{ std: 'Oddo–Tomson (1994); ASTM D3739; ASTM D4582', note: 'indices' }], related: ['chem', 'cheminj'],
-shots: S('Scale & Water Analysis', ['#sc_na'], ['#sc_root .card:nth-child(2)', 'Conditions card and Calculate', ['#sc_t', '#sc_calc']]) }),
-gensz: G0('gensz', '8265f554', ['generator', 'kVA', 'motor starting'], {
-purpose: 'Estimates generator kVA from running loads and the worst motor starts, and picks a standard size.',
-what: ['Starting adds the three largest motor starts (kW × start factor). The larger of running and starting ÷ 1.6 gets × 1.32 for growth and margin.'],
-when: ['Sizing a set for a spread or camp.', 'Adding a motor.'],
-steps: [{ t: hub('Generator Sizing'), shot: 'view' },
-{ t: 'Enter **Non-Motor Loads** ①, **Power Factor** and **Generator Voltage**.' },
-{ t: 'List motors ②; **+ Add Motor** adds a row, × removes one. Choose **Starting Mode**; select **Calculate**.' }],
-inputs: L('gs_nm=Non-Motor Loads|Lights, heaters.;gs_pf=Power Factor;gs_v=Generator Voltage;gs_mode=Starting Mode|Starting multiplier.').concat([I('Motor rows', '', 'DOL 5, star-delta 2.2, soft starter 2.5, VFD 1.2.')]),
-outputs: [O('Recommended', 'kVA and kW.'), O('Standard Size', 'Next rating.')],
-example: { title: 'Defaults', setup: ['50 kW, pf 0.8, 480 V; 30 kW DOL, 2 × 15 kW star-delta.'], result: ['Start 365.8 kVA; 350 kVA set.'], check: P('calcGenSz', {}, ['Standard Size350 kVA']) },
-tips: ['Soft starters cut the set size.'], noRefs: 'Rule-of-thumb factors.', related: rel('gensz'),
-shots: S('Generator Sizing', ['#gs_nm', '#gs_motors']) }),
-cablesz: G0('cablesz', 'a165ba79', ['cable', 'ampacity'], {
-purpose: 'Picks the smallest copper cable that carries the derated load with at most 5 % voltage drop.',
-what: ['Each size is listed with derated ampacity and drop. Length is in metres and ambient in degrees Celsius.'],
-when: ['Powering a pump or cabin.', 'A long run.'],
-steps: [{ t: hub('Cable Sizing'), shot: 'view' },
-{ t: 'Choose **System**; enter voltage, **Load Current** ① and power factor.' },
-{ t: 'Enter length, **Laying Method** and **Ambient Temp**; select **Calculate**.' }],
-inputs: L('cs_sys=System;cs_v=Voltage;cs_i=Load Current;cs_pf=Power Factor;cs_l=One-Way Length;cs_lay=Laying Method|Derating factor.;cs_amb=Ambient Temp|Above 60 refused.'),
-outputs: [O('Recommended', 'With OK or FAIL per size.')],
-example: { title: 'Defaults', setup: ['3-phase, 415 V, 50 A, 100 m.'], result: ['“Recommended: 16 mm²”.'], check: P('calcCableSz', {}, ['Recommended: 16 mm²']) },
-pitfalls: ['Grouping is not derated.'],
-refs: [{ std: 'IEC 60364-5-52; IEC 60228', note: 'derating' }], related: rel('cablesz'),
-shots: S('Cable Sizing', ['#cs_i']) }),
-vdrop: G0('vdrop', '7686926f', ['voltage drop', 'XLPE'], {
-purpose: 'Checks one cable’s voltage drop against 5 % for power loads or 3 % for sensitive equipment.',
-what: ['OK up to the limit, WARNING to 1.25 × the limit, then NOT OK.'],
-when: ['A new load on an old cable.', 'Supplying instruments.'],
-steps: [{ t: hub('Voltage Drop'), shot: 'view' },
-{ t: 'Choose **Load Type** ① and **System**; enter the circuit data.' },
-{ t: 'Choose **Cable Size**, **Conductor** and **Insulation**; select **Calculate**.' }],
-inputs: L('vd_lt=Load Type|Sets the limit.;vd_sys=System;vd_v=Voltage;vd_i=Load Current;vd_pf=Power Factor;vd_l=One-Way Length;vd_mm=Cable Size|Square millimetres.;vd_con=Conductor;vd_ins=Insulation'),
-outputs: [O('Voltage Drop Results', 'Drop, end voltage, status.')],
-example: { title: 'Defaults', setup: ['415 V, 80 A, 150 m, size 50 copper.'], result: ['2.31 %: OK.'], check: P('calcVDrop', {}, ['Drop %2.31 %', 'StatusOK']) },
-pitfalls: ['Motor starts drop far more.'],
-refs: [{ std: 'IEC 60228', note: 'resistance' }], related: rel('vdrop'),
-shots: S('Voltage Drop', ['#vd_lt']) }),
-elec: G0('elec', '205bddfb', ['motor current', 'HP', 'mud pump'], {
-purpose: 'Three-phase motor current, kW ↔ HP conversion and triplex mud-pump output.',
-what: ['Current = kW × 1000 / (√3 × V × pf); start-up about 7 ×.'],
-when: ['Checking a motor supply.', 'Setting pump strokes.'],
-steps: [{ t: hub('Electrical & Pumps'), shot: 'view' },
-{ t: 'Fill **3-Phase Motor Current** ①; select **Calculate**. **kW → HP** and **HP → kW** convert.' },
-{ t: 'Fill **Mud Pump Output (Triplex)**; select **Calculate**.' }],
-inputs: L('el_v=Supply Voltage;el_kw=Power Rating|kW.;el_pf=Power Factor;el_kw2=Kilowatts;el_hp=Horsepower;mp_d=Liner Diameter;mp_sl=Stroke Length;mp_eff=Volumetric Efficiency;mp_spm=Strokes Per Minute;mp_n=Number of Pumps|1 to 6.'),
-outputs: [O('Full Load Current', 'Amps.'), O('Pump Output', 'Per stroke, total.')],
-example: { title: 'Defaults', setup: ['100 kW, 440 V, pf 0.875.'], result: ['150 A.'], check: P('calcElec', {}, ['Full Load Current150 Amps']) },
-pitfalls: ['Triplex only.'], noRefs: 'Standard formulas.', related: rel('elec', ['pumpsz']),
-shots: S('Electrical & Pumps', ['#el_v']) }),
-analogsig: G0('analogsig', 'fbec1fee', ['4-20 mA', 'NAMUR'], { units: 'none',
-purpose: 'Converts between a 4–20 mA signal, a 0–10 V signal and the scaled process value.',
-what: ['A mA value outside the NAMUR NE 43 range, or in its fault band, gets a message.'],
-when: ['Checking [[modbus]] scaling.', 'Commissioning a loop.'],
-steps: [{ t: sel('Analog Signal'), shot: 'view' },
-{ t: 'Choose **Input Type** ①.' },
-{ t: 'Enter **Input Value**, **Lo Range** ② and **Hi Range**; select **Calculate**.' }],
-inputs: L('as_type=Input Type|mA, V or process value.;as_val=Input Value;as_lo=Lo Range|At 4 mA.;as_hi=Hi Range|At 20 mA.'),
-outputs: [O('Conversion Results', 'mA, V, value, %.')],
-example: { title: 'Mid-scale', setup: ['12 mA, 0 to 100.'], result: ['5 V, 50 %.'], check: P('calcAnalogSig', {}, ['Voltage5 V', 'Percentage50 %']) },
-tips: ['At 3.6 mA or less, or 21 mA or more, check the loop and transmitter.', 'Outside 0 to 100 % of the span, an under-range or over-range message shows.'], refs: [{ std: 'NAMUR NE 43', note: 'signal levels' }], related: ['modbus', 'units'],
-shots: S('Analog Signal', ['#as_type', '#as_lo']) })
-} };
-} });
-})();
-
-// ─── END 48-calc-help-utilities ─────────────────────────────────────────────
-
-
-// ═══════════════════════════════════════════════════════════════════════
 // ─── BEGIN 48-calc-help-wpcourse ───────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════════════════
 // Help: Well performance course (WELL-PERFORMANCE-PLAN §14, WP19); numbers checked by tests/wellperf-course.test.js on the page examples.
@@ -19355,6 +19437,290 @@ shots: S('Analog Signal', ['#as_type', '#as_lo']) })
 })();
 
 // ─── END 48-calc-pk-process ─────────────────────────────────────────────
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// ─── BEGIN 48-calc-pk-utilities ───────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════════════
+// WTS — Round-9 helper module (no page): WTS_utilityForms — the form of the pages of Fluids & Utilities and two small sizing pages (release 6.6,
+// docs/UI-PLAN.md 5.5 and 5.6). The pages draw themselves as they always did; the last line of their render function calls WTS_utilityForms.<route>(body),
+// which hands the page to WTS_pageKit.mount(). Nothing here calculates: what reads otherwise on the screen than in the report is worked out from what the
+// calculation left on the page or in window._pumpsz.
+//
+//   <route>(body)   fluid, vessel, pumpsz, arc, aircomp, gensz, cablesz, vdrop, elec, analogsig; gaspvt(root) and scale(root) for the two plug-in pages
+//   motors()        a motor more or less on Generator Sizing: worked out again
+// Pages with several calculators (fluid, vessel, elec) print the ones that were used: reportCards(). Numbers the units layer wrote stand rounded: neat().
+// ════════════════════════════════════════════════════════════════════
+(function () {
+    'use strict';
+    var G = (typeof window !== 'undefined') ? window : globalThis, D = G.document || null, P = {};
+    function $(id) { return D && D.getElementById ? D.getElementById(id) : null; }
+    function each(l, f) { [].forEach.call(l || [], f); }
+    function words(e) { return e ? String(e.textContent || '').replace(/\s+/g, ' ').trim() : ''; }
+    function mk(t, c, h) { var e = D.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; }
+    function kit() { return G.WTS_pageKit || null; }
+    function metric() { var u = G.WTS_units; return !!(u && u.getSystem && u.getSystem() === 'metric'); }
+    function person(e) { return !!(e.isTrusted || (e.detail && e.detail.user)); }
+    function num(x, dp) { return G.WTS_fmtNum ? G.WTS_fmtNum(x, dp, dp) : x.toFixed(dp); }
+    function off(e) { if (!e) return; e.classList.add('wts-pane-off'); e.setAttribute('inert', ''); e.setAttribute('aria-hidden', 'true'); }
+    function stored(id) { var v = '', e = $(id); if (e && G.WTS_units) G.WTS_units.runCanonical(function () { v = e.value; }); return v; }
+    function titled(root, sel, t) { return [].filter.call(root.querySelectorAll(sel), function (b) { var h = b.querySelector('.rbox-title,.card-title'); return h && words(h).toLowerCase().indexOf(t.toLowerCase()) === 0; })[0] || null; }
+    function rowOf(b, label) { return [].filter.call(b ? b.querySelectorAll('.rrow:not(.rp-skip)') : [], function (y) { return words(y.querySelector('.rl')).toLowerCase().indexOf(label.toLowerCase()) === 0; })[0] || null; }
+    // a result line that reads otherwise on the screen (unit of the header): the line of the report stays, closed
+    function twin(row, html, label) {
+        if (!row) return; var t = row.nextElementSibling, v = row.querySelector('.rv'); if (!t || !t.classList.contains('pk-twin')) { t = mk('div', 'rrow rp-skip pk-twin'); t.setAttribute('data-rp-nosnap', ''); row.parentNode.insertBefore(t, row.nextSibling); }
+        t.innerHTML = '<span class="rl">' + (label || row.querySelector('.rl').innerHTML) + '</span><span class="rv">' + html + '</span>'; if (v && v.style.color) t.lastChild.style.color = v.style.color; off(row); return t.lastChild;
+    }
+    // something of a result box behind a closed line in it; it stays in the report
+    function fold(title, key, parts, says) {
+        parts = parts.filter(Boolean); if (!parts.length || parts[0].closest('.wts-fold')) return; var s = mk('section', 'wts-fold', '<button type="button" class="wts-fold-b"><span class="wts-fold-t">' + title + '</span><span class="wts-fold-v"></span></button><div class="wts-fold-p"></div>');
+        parts[0].parentNode.insertBefore(s, parts[0]); parts.forEach(function (x) { s.lastChild.appendChild(x); }); G.WTS_ui.fold(s, { key: key, sum: function () { return says || ''; } });
+    }
+    // the old card without fields (a method, a guide) as a closed line at the foot of the card it is about
+    function under(F, title, card) { var c = card.nodeType ? card : titled(F.root, '.card', card); each(F.root.querySelectorAll('.wts-fold'), function (f) { if (f.querySelector('.wts-fold-t').textContent === title && c && !c.contains(f)) c.appendChild(f); }); }
+    // a card without fields (a small table, a guide) stands beside the result where there is room, not under it
+    function beside(F) { if (F && F.out) F.out.classList.add('pk-side'); }
+    // A number the units layer wrote (6.5617 ft for 2 m, 13.7895 kPa for 2 psia) stands with two decimals, small ones with four figures.
+    // Only for a value that was entered in the other unit system: its stored number is short. The stored value behind it stays exact until somebody types.
+    var SETV = null; try { SETV = Object.getOwnPropertyDescriptor(G.HTMLInputElement.prototype, 'value'); } catch (e) { SETV = null; }
+    function neat(root) {
+        if (!SETV || !SETV.set || !root) return;
+        each(root.querySelectorAll('input[type=number][data-wts-unit-cat]'), function (e) {
+            var m = e.__wts_memo, t = SETV.get.call(e), v = parseFloat(t), n; if (!m || m.canon == null || m.shown !== t || e === D.activeElement || !isFinite(v) || Math.abs(v) >= 1000) return;
+            if (String(m.canon).replace(/^-?[0.]*|\.|0+$/g, '').length > 5) return;      // entered in the unit that is shown: it stays as typed
+            n = String(Number(v.toFixed(Math.max(2, 3 - Math.floor(Math.log10(Math.abs(v) || 1)))))); if (n === t) return; SETV.set.call(e, n); m.shown = n;
+        });
+    }
+    // the words of a closed fold with nothing entered in it
+    function foldText(F, id, text) { F.folds.forEach(function (f) { if (!f.api || (f.o.ids || []).indexOf(id) < 0) return; var v = f.el.querySelector('.wts-fold-v'), sum = f.api.sum; f.api.sum = function () { sum(); if (!words(v)) v.textContent = text; }; f.api.sum(); }); }
+    // the names of the fields without the unit that stands behind the field anyway
+    function plain(ids, unit) { var o = {}; ids.forEach(function (i) { var l = $(i).closest('.fg-item').querySelector('label'); o[i] = words(l).replace(unit, '').trim(); }); return o; }
+    // every field stayed in its card: the report needs no table of moved fields
+    function asItStands(route) { if (G.WTS_rpOrder) delete G.WTS_rpOrder[route]; }
+    var ABOVE = { above: true };
+    function pos(n, u) { return [n, 0, Infinity, u || '', ABOVE]; }
+    function pf(n) { return [n || 'Power factor', 0, 1, '', ABOVE]; }
+
+    // ── which calculators of a page with several of them the report holds (form B) ──
+    // Only those somebody used: an own value in one of its fields, an entry, or a press on the words beside its title. With none used the first, as the page opens.
+    // o: {cards: {key: {name, res, fn: [functions of its buttons that count as use], pane, label}}, first: [keys], old: {field: a start value of an earlier release}}
+    // The press is kept with the well (wts_report_cards), so it lasts over a page change and a reload.
+    var KEY = 'wts_report_cards', USED = {}, SES = { route: '', marks: null };      // USED: route -> {card: true | false}, what was used in this visit; it lasts over a page that draws itself again
+    function kept() { try { return JSON.parse(G.localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } }
+    function keep(route, k, on) { var o = kept(), l = (o[route] || []).filter(function (x) { return x !== k; }); if (on) l.push(k); if (l.length) o[route] = l; else delete o[route]; try { if (!Object.keys(o).length) G.localStorage.removeItem(KEY); else if (G.WTS_lsSet) G.WTS_lsSet(KEY, JSON.stringify(o)); else G.localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { /* full: for this visit only */ } }
+    function reportCards(F, route, o) {
+        var root = F.root;
+        var ks = Object.keys(o.cards), used = USED[route] || (USED[route] = {}); SES = { route: route, marks: marks };
+        function card(k) { return root.querySelector('[data-fl=' + k + ']'); }
+        function own(k) { return [].some.call(card(k).querySelectorAll('input[id]'), function (e) { var v = stored(e.id), d = e.defaultValue, w = o.old && o.old[e.id]; return v === '' || (Math.abs(v - d) > 1e-9 * Math.max(1, Math.abs(d)) && !(w != null && +v === w)); }); }
+        function marks() {
+            var press = kept()[route] || [], on = {}, panes = {}, n0 = 0; ks.forEach(function (k) { on[k] = !!used[k] || press.indexOf(k) >= 0 || own(k); n0 += on[k] ? 1 : 0; }); if (!n0) o.first.forEach(function (k) { on[k] = true; });
+            ks.forEach(function (k) { if (on[k] && o.cards[k].pane != null) panes[o.cards[k].pane] = 1; });
+            ks.forEach(function (k) {
+                var c = card(k), n = c.querySelector('.pk-not'), p = o.cards[k].pane; c.classList.toggle('rp-skip', !on[k]); if (p != null && on[k] && Object.keys(panes).length > 1) c.setAttribute('data-pane', p); else c.removeAttribute('data-pane');
+                var t = !on[k] ? 'typical values, not in the report' : n0 && !own(k) ? 'take out of the report' : ''; n.hidden = !t; if (words(n) !== t) n.textContent = t; n.title = on[k] ? 'It stands in the report with its typical values.' : 'The report holds the calculators you used. A changed value puts this one in, and so does a press here.';
+            });
+        }
+        ks.forEach(function (k) {
+            var c = card(k), t = c.querySelector('.card-title'), n = mk('button', 'pk-not rp-skip', ''); n.type = 'button'; n.hidden = true; t.classList.add('pk-notes'); t.appendChild(n);
+            n.addEventListener('click', function () { var out = !c.classList.contains('rp-skip'); used[k] = !out; keep(route, k, !out); marks(); G.WTS_ui.done(o.cards[k].name + (out ? ' is out of the report' : ' is in the report now, with its typical values')); });
+        });
+        // the frame passes over what is not in the report: a card with an entry in it counts from the first moment, and marks() then says whether it stays
+        root.addEventListener('change', function (e) { var c = e.target.closest && e.target.closest('[data-fl]'); if (c) c.classList.remove('rp-skip'); }, true);
+        // a finished entry of a person, after the rules of the frame: a value that was refused is no use
+        root.addEventListener('change', function (e) {
+            if (typeof __pageRestoring !== 'undefined' && __pageRestoring) return; var c = e.target.closest && e.target.closest('[data-fl]'), k = c && c.getAttribute('data-fl'), h = G.WTS_help && G.WTS_help.dock; if (!k || !e.target.matches('input,select')) return; // eslint-disable-line no-undef
+            if (h && h.busy && h.busy()) return;      // an example of the help that comes or goes is no entry of the user: the card is worked out, marks() then looks at its values
+            if (person(e) && !used[k]) used[k] = true; marks();
+        });
+        root.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button[onclick]'), f = b && /^\s*(?:window\.)?(\w+)\(/.exec(b.getAttribute('onclick') || ''); if (f) ks.forEach(function (k) { if ((o.cards[k].fn || []).indexOf(f[1]) >= 0 && !used[k]) { used[k] = true; marks(); } }); }, true);
+        var T = F.table, g = T.after; T.after = function (x) { if (g) g(x); marks(); };
+        marks();
+    }
+
+    // ── Fluid Properties: four small calculators, open beside each other ──
+    P.fluid = function (body) {
+        var F, t0 = [-459.67, Infinity, '°F'];
+        F = kit().mount('fluid', body, { form: 'B', live: [['calcAPIcorr', 'fp_res'], ['calcBubblePoint', 'bp_res'], ['calcShrinkage', 'sf_res']], res: ['fp_res2'], cards: ['Oil Gravity', 'Quick SG', 'Bubble Point', 'Shrinkage'],
+            fold: [['How the API correction works', '#fl_m_api'], ['How the bubble point is worked out', '#fl_m_bp'], ['How the shrinkage is worked out', '#fl_m_sf']],
+            card: { 'Oil Gravity Conversion': { help: 'api' }, 'Quick SG ↔ API Conversion': { help: 'sg' }, 'Bubble Point Pressure Estimation': { help: 'bp' }, 'Shrinkage Factor Estimate': { help: 'shrink' } },
+            short: { fp_api: 'Observed API', fp_t: 'Observed temp', bp_gg: 'Gas gravity' },
+            rules: { fp_api: ['Observed API gravity', -131.5, Infinity, '°API', ABOVE], fp_t: ['Observed temperature'].concat(t0), fp_sg: pos('Specific gravity'), fp_api2: ['API gravity', -131.5, Infinity, '°API', ABOVE], bp_api: pos('Oil gravity', '°API'), bp_gor: pos('GOR'), bp_gg: pos('Gas gravity'), bp_st: ['Separator temperature'].concat(t0), bp_rt: ['Reservoir temperature'].concat(t0),
+                bp_sp: ['Separator pressure', -14.7, Infinity, 'psig', ABOVE], sf_sp: ['Separator pressure', 0, Infinity, 'psig'], sf_st: ['Separator temperature'].concat(t0), sf_gg: pos('Gas gravity'), sf_api: pos('Oil gravity', '°API') } });
+        if (!F) return; asItStands('fluid');
+        under(F, 'How the API correction works', 'Oil Gravity'); under(F, 'How the bubble point is worked out', 'Bubble Point'); under(F, 'How the shrinkage is worked out', 'Shrinkage');
+        var fm = titled(F.root, '.card', 'Bubble Point').querySelector('.info-bar'); if (fm) $('fl_m_bp').insertBefore(fm, $('fl_m_bp').querySelector('.info-bar'));
+        titled(F.root, '.card', 'Quick SG').setAttribute('data-fl', 'sg');
+        reportCards(F, 'fluid', { first: ['api', 'sg'], old: { bp_rt: 440 }, cards: { api: { name: 'Oil Gravity Conversion', fn: ['calcAPIcorr'], pane: 0 }, sg: { name: 'Quick SG ↔ API Conversion', fn: ['sgToAPI', 'apiToSG'], pane: 0 }, bp: { name: 'Bubble Point Pressure Estimation', pane: 1 }, sf: { name: 'Shrinkage Factor Estimate', pane: 2 } } });
+        pair(F, 'fp_sg', 'sgToAPI', 'fp_api2', 'apiToSG', 'fp_res2');
+    };
+    // two fields that follow each other: an entry in one writes the other
+    function pair(F, a, fa, b, fb, res) {
+        $(res).innerHTML = '<div class="pgk-wait rp-skip">Type one, the other follows.</div>';
+        var seen = {}; seen[a] = stored(a); seen[b] = stored(b);
+        F.root.addEventListener('change', function (e) {
+            var i = e.target.id, f = i === a ? fa : i === b ? fb : null; if (!f) return; if (typeof __pageRestoring !== 'undefined' && __pageRestoring) { seen[i] = stored(i); return; } // eslint-disable-line no-undef
+            if (!person(e) && stored(i) === seen[i]) return;      // a refused entry gave the value before back: the other field stays as it is
+            G[f](); seen[a] = stored(a); seen[b] = stored(b); F.after();
+        });
+    }
+
+    // ── Vessel / Pipe Calculator ─────────────────────────────────────
+    P.vessel = function (body) {
+        var R = {};
+        [['vs', 'vs_r', 'Inside radius'], ['vh', 'vh_d', 'Inside diameter']].forEach(function (x) { R[x[0] + '_p'] = pos('Design pressure', 'psi'); R[x[1]] = pos(x[2], 'in'); R[x[0] + '_s'] = pos('Allowable stress', 'psi'); R[x[0] + '_e'] = pf('Joint efficiency'); R[x[0] + '_ca'] = ['Corrosion allowance', 0, Infinity, 'in']; });
+        var F = kit().mount('vessel', body, { form: 'B', live: [['calcVesselShell', 'vs_res'], ['calcVesselHead', 'vh_res']], rules: R, card: { 'Cylindrical Shell — ASME': { help: 'shell' }, '2:1 Elliptical Head — ASME': { help: 'head' } } }); if (!F) return;
+        titled(F.root, '.card', 'Cylindrical').setAttribute('data-fl', 'shell'); titled(F.root, '.card', '2:1').setAttribute('data-fl', 'head');
+        reportCards(F, 'vessel', { first: ['shell'], cards: { shell: { name: 'Cylindrical Shell', fn: ['calcVesselShell'] }, head: { name: '2:1 Elliptical Head', fn: ['calcVesselHead'] } } });
+    };
+
+    // ── Pump Size Estimation ─────────────────────────────────────────
+    P.pumpsz = function (body) {
+        var len = ['length', 'm'], F = kit().mount('pumpsz', body, { live: [['calcPumpSz', 'ps_res']], now: function (F) { return F.count && F.count.bad ? ['NPSHa', F.val('NPSHa')] : ['Power Required', F.val('Power Required')]; },
+            units: { ps_t: ['temperature', 'degC'], ps_hs: len, ps_hd: len, ps_ls: len, ps_ld: len },
+            left: [{ head: 'Liquid', ids: ['ps_q', 'ps_liq', 'ps_api', 'ps_mu', 'ps_t', 'ps_vp'] }, { head: 'Suction', ids: ['ps_ps', 'ps_hs', 'ps_ls'] }, { head: 'Discharge', ids: ['ps_pd', 'ps_hd', 'ps_ld'] }, { head: 'Pipe and pump', ids: ['ps_pipe', 'ps_eff'] }],
+            short: { ps_ps: 'Pressure', ps_hs: 'Static head', ps_ls: 'Pipe length', ps_pd: 'Pressure', ps_hd: 'Static head', ps_ld: 'Pipe length', ps_api: 'API gravity' },
+            rules: { ps_q: pos('Flow rate'), ps_api: ['API gravity', -131.5, Infinity, '°API', ABOVE], ps_mu: pos('Viscosity', 'cP'), ps_t: ['Temperature', -273.15, Infinity, '°C'], ps_vp: ['Vapour pressure', 0, Infinity, 'psia'], ps_ps: ['Suction pressure', -14.7, Infinity, 'psig'], ps_pd: ['Discharge pressure', -14.7, Infinity, 'psig'], ps_hs: ['Static head of the suction side', -Infinity, Infinity, 'm'], ps_hd: ['Static head of the discharge side', -Infinity, Infinity, 'm'],
+                ps_ls: ['Suction pipe length', 0, Infinity, 'm'], ps_ld: ['Discharge pipe length', 0, Infinity, 'm'], ps_eff: ['Pump efficiency', 1, 100, '%'] },
+            gate: [{ ids: ['ps_api'], on: function () { return $('ps_liq').value === 'oil'; }, why: 'Counts for crude oil only: the density of the other liquids is fixed' }, { ids: ['ps_t'], on: function () { return $('ps_liq').value === 'water'; }, why: 'Checks the vapour pressure of water only. For the other liquids enter the viscosity and the vapour pressure at this temperature' }],
+            after: function (F) {
+                var b = titled(F.root, '.rbox', 'Pump Sizing'), x = G._pumpsz; if (!b || !x || metric()) return; var ft = function (m, dp) { return num(m / 0.3048, dp) + ' ft (' + num(m, dp) + ' m)'; };
+                twin(rowOf(b, 'Pipe Velocity'), num(x.V / 0.3048, 2) + ' ft/s (' + num(x.V, 2) + ' m/s)'); twin(rowOf(b, 'Total Dynamic Head'), ft(x.TDH, 1)); twin(rowOf(b, 'Suction Losses'), ft(x.hf_suc, 2)); twin(rowOf(b, 'Discharge Losses'), ft(x.hf_dis, 2)); twin(rowOf(b, 'NPSHa'), ft(x.NPSHa, 2));
+            } });
+        beside(F);
+    };
+
+    // ── ARC valve, air compressor ────────────────────────────────────
+    P.arc = function (body) {
+        kit().mount('arc', body, { live: [['calcARC', 'av_res']], now: function (F) { var v = F.val('Valve size'); return ['Valve', v === '—' ? 'nothing flows back' : v]; }, left: [{ head: 'Flow', ids: ['av_qn', 'av_qmin', 'av_api'] }, { head: 'Pressures', ids: ['av_pso', 'av_pdn', 'av_ret'] }], fold: [['About ARC valves', 'About ARC']],
+            gate: [{ ids: ['av_api'], on: function () { return false; }, why: 'For the report only: size and drop do not depend on it' }],
+            short: { av_qn: 'Normal process flow', av_qmin: 'Minimum process flow', av_pso: 'Discharge at shutoff', av_pdn: 'Discharge at normal flow', av_ret: 'Bypass return' },
+            rules: { av_qn: pos('Normal process flow'), av_qmin: pos('Minimum process flow'), av_api: ['API gravity', -10, Infinity, '°API'], av_ret: ['Bypass return pressure', -14.7, Infinity, 'psig'], av_pso: ['Discharge pressure at shutoff', 0, Infinity, 'psig'], av_pdn: ['Discharge pressure at normal flow', 0, Infinity, 'psig'] } });
+    };
+    P.aircomp = function (body) {
+        beside(kit().mount('aircomp', body, { live: [['calcAirComp', 'ac_res']], now: function (F) { return ['Capacity', F.val('Selected Capacity')]; }, left: [{ head: 'Air', ids: ['ac_q', 'ac_p'] }, { head: 'Duty', ids: ['ac_duty', 'ac_app', 'ac_of'] }], short: { ac_of: 'Oil-free' }, rules: { ac_q: pos('Air flow', 'SCFM'), ac_p: pos('Required pressure', 'psig') } }));
+        $('ac_p').closest('.fg-item').title = 'Counts once it is above plant air: a line says so, and higher up the type changes';      // on the cell: a title on the field itself would take the place of its name
+    };
+
+    // ── Generator Sizing: the list of motors draws itself again after a motor more or less ──
+    P.gensz = function (body) {
+        beside(kit().mount('gensz', body, { live: [['calcGenSz', 'gs_res']], now: function (F) { return ['Set', F.val('Standard Size').replace(/\s*\(.*$/, '')]; }, left: [{ head: 'Loads', ids: ['gs_nm', 'gs_pf', 'gs_v', 'gs_mode'] }, { card: 'Motors', line: false, help: 'motors' }],
+            short: { gs_nm: 'Loads without a motor', gs_v: 'Voltage' }, rules: { gs_nm: ['Load without a motor', 0, Infinity, 'kW'], gs_pf: pf(), gs_v: pos('Generator voltage', 'V') } }));
+        var t = titled(body, '.card', 'Motors'), b = t && t.querySelector('button[onclick*=addGenMotor]'); if (!t) return; t.classList.add('pk-mot');
+        t.addEventListener('change', function (e) {              // the rows have no ids, so the rules of the frame do not reach them
+            var x = e.target, r = x.closest('.fg-grid'), l = r && [].slice.call(r.querySelectorAll('input')), k = l ? l.indexOf(x) : -1; if (k < 0 || !person(e)) return;
+            var n = 'Motor ' + ([].indexOf.call(r.parentNode.children, r) + 1), v = parseFloat(x.value), w = k === 0 ? (x.value === '' ? n + ' needs a rating in kW' : v >= 0 ? '' : n + ': the rating has to be 0 kW or more') : v >= 1 && v % 1 === 0 && v <= 200 ? '' : n + ': the quantity is a whole number from 1 to 200; × takes a motor out';
+            if (w) { e.stopImmediatePropagation(); G.WTS_ui.refuse(x, w); }
+        }, true);
+        if (!t.querySelector('[onclick*=addGenMotor]')) { b = mk('button', 'wts-b pgk-add rp-skip', '+ Add motor'); b.type = 'button'; b.addEventListener('click', function () { G.addGenMotor(); }); t.insertBefore(b, t.querySelector('.pk-kw')); }
+    };
+    P.motors = function () { var F = kit() && kit().get('gensz'); if (!F || !F.live) return false; F.run(); return true; };
+
+    // ── Cable Sizing, Voltage Drop ───────────────────────────────────
+    P.cablesz = function (body) {
+        var all = false;
+        beside(kit().mount('cablesz', body, { live: [['calcCableSz', 'cs_res']], units: { cs_l: ['length', 'm'], cs_amb: ['temperature', 'degC'] }, left: [{ head: 'Load', ids: ['cs_sys', 'cs_v', 'cs_i', 'cs_pf'] }, { head: 'Run', ids: ['cs_l', 'cs_lay', 'cs_amb'] }],
+            rules: { cs_v: pos('Voltage', 'V'), cs_i: pos('Load current', 'A'), cs_pf: pf(), cs_l: ['One-way length', 0, Infinity, 'm'], cs_amb: ['Ambient temperature', -273.15, Infinity, '°C'] },
+            now: function (F) { var b = titled(F.root, '.rbox', 'Recommended'); return b ? ['Cable', words(b.querySelector('.rbox-title')).replace(/^Recommended:\s*/, '').replace(/\s*All \d+ sizes.*$/, '')] : null; },
+            after: function (F) {                    // the first size that fits with three on each side; a press shows all
+                var b = titled(F.root, '.rbox', 'Recommended'); if (!b) return; var R = [].slice.call(b.querySelectorAll('tr')).slice(1), n = -1, t = b.querySelector('.rbox-title'), x = t.querySelector('button'); R.forEach(function (r, i) { if (n < 0 && words(r.cells[4]) === 'OK') n = i; }); var m = n < 0 ? R.length - 4 : n;
+                if (!x) { x = mk('button', 'wts-b pgk-col rp-skip', 'All ' + R.length + ' sizes'); x.type = 'button'; x.setAttribute('data-rp-nosnap', ''); x.setAttribute('data-find', 'Table of cable sizes'); x.addEventListener('click', function () { all = !all; F.after(); }); t.appendChild(x); }
+                x.setAttribute('aria-pressed', all ? 'true' : 'false'); R.forEach(function (r, i) { var away = !all && Math.abs(i - Math.min(Math.max(m, 3), R.length - 4)) > 3; each(r.cells, function (c) { c.classList.remove('pk-bad'); c.classList.toggle('pgk-x', away); });      // the cells and not the row: the report prints every size
+                    each(r.cells, function (c) { if (c.hasAttribute('data-bad')) c.classList.add('pk-bad'); }); });
+            } }));
+        $('cs_lay').closest('.fg-item').classList.add('pgk-long');
+    };
+    P.vdrop = function (body) {
+        beside(kit().mount('vdrop', body, { live: [['calcVDrop', 'vd_res']], units: { vd_l: ['length', 'm'] }, now: 'Drop %', left: [{ head: 'Load', ids: ['vd_lt', 'vd_sys', 'vd_v', 'vd_i', 'vd_pf'] }, { head: 'Cable', ids: ['vd_l', 'vd_mm', 'vd_con', 'vd_ins'] }],
+            rules: { vd_v: pos('Voltage', 'V'), vd_i: ['Load current', 0, Infinity, 'A'], vd_pf: pf(), vd_l: ['One-way length', 0, Infinity, 'm'] },
+            checks: function (F) { var s = F.val('Status'), d = F.val('Drop %'), l = (/limit: (\d+%)/.exec(d) || [])[1] || ''; d = d.split(' %')[0]; return s === 'OK' ? [{ st: 'ok', text: 'The drop of ' + d + ' % is inside the limit of ' + l }] : s === 'WARNING' ? [{ st: 'warn', text: 'The drop of ' + d + ' % is just over the limit of ' + l + ': ' + ($('vd_mm').value === '300' ? 'take two cables side by side, a shorter run or a higher voltage' : 'take the next larger cable') }] : s === 'NOT OK' ? [{ st: 'bad', text: 'The drop of ' + d + ' % is over the limit of ' + l + ': ' + ($('vd_mm').value === '300' ? 'take two cables side by side, a shorter run or a higher voltage' : 'take a larger cable or a shorter run') }] : []; } }));
+    };
+
+    // ── Electrical & Pumps ───────────────────────────────────────────
+    P.elec = function (body) {
+        $('el_hp').setAttribute('data-wts-entry', 'power|hp|HP');      // its unit behind the field; "50 kW" is read too
+        var F = kit().mount('elec', body, { form: 'B', live: [['calcElec', 'el_res'], ['calcMudPump', 'mp_res']], res: ['el_res2'],
+            card: { '3-Phase Motor Current': { help: 'motor' }, 'Mud Pump Output (Triplex)': { help: 'mudpump' }, 'kW ↔ HP Conversion': { help: 'kwhp' } }, short: { mp_eff: 'Volumetric efficiency' },
+            rules: { el_v: pos('Supply voltage', 'V'), el_kw: ['Power rating', 0, Infinity, 'kW'], el_pf: pf(), mp_d: pos('Liner diameter', 'in'), mp_sl: pos('Stroke length', 'in'), mp_eff: ['Volumetric efficiency', 1, 100, '%'], mp_spm: ['Strokes per minute', 0, Infinity, ''], mp_n: ['Number of pumps', 1, 6, ''], el_kw2: ['Kilowatts', 0, Infinity, 'kW'], el_hp: ['Horsepower', 0, Infinity, 'HP'] } });
+        if (!F) return; asItStands('elec'); pair(F, 'el_kw2', 'kwToHP', 'el_hp', 'hpToKW', 'el_res2');
+        [['3-Phase', 'motor'], ['kW', 'kwhp'], ['Mud Pump', 'mud']].forEach(function (x) { titled(F.root, '.card', x[0]).setAttribute('data-fl', x[1]); });
+        reportCards(F, 'elec', { first: ['motor'], cards: { motor: { name: '3-Phase Motor Current', fn: ['calcElec'] }, kwhp: { name: 'kW ↔ HP Conversion', fn: ['kwToHP', 'hpToKW'] }, mud: { name: 'Mud Pump Output', fn: ['calcMudPump'] } } });
+        F.root.addEventListener('change', function (e) { var x = e.target; if (x.id !== 'mp_n' || !person(e) || parseFloat(x.value) % 1 === 0) return; e.stopImmediatePropagation(); G.WTS_ui.refuse(x, 'Number of pumps needs a whole number, 1 to 6'); }, true);
+    };
+
+    // ── Analog Signal ────────────────────────────────────────────────
+    P.analogsig = function (body) {
+        var u = mk('span', 'pk-u rp-skip'); u.setAttribute('data-rp-nosnap', '');
+        beside(kit().mount('analogsig', body, { live: [['calcAnalogSig', 'as_res']], now: 'Process Value', left: [{ head: 'Signal', ids: ['as_type', 'as_val'] }, { head: 'Range of the transmitter', ids: ['as_lo', 'as_hi'] }], short: { as_lo: 'Low end (4 mA, 0 V)', as_hi: 'High end (20 mA, 10 V)' }, rules: { as_val: ['Input value', -Infinity, Infinity, ''], as_lo: ['Low end', -Infinity, Infinity, ''], as_hi: ['High end', -Infinity, Infinity, ''] },
+            checks: function () {                    // what the calculation says about the signal stands with the check lines; the report has its own line
+                var l = []; each($('as_res').querySelectorAll('.info-bar,.as-fault'), function (d) { l.push({ st: d.classList.contains('as-fault') ? 'bad' : 'warn', text: d.innerHTML }); off(d); }); return l;
+            },
+            after: function () { u.textContent = { mA: 'mA', V: 'V' }[$('as_type').value] || ''; } }));
+        $('as_val').insertAdjacentElement('afterend', u); u.textContent = 'mA';
+        // the unit behind the field may be typed with the number
+        $('as_val').__wtsEntry = { label: 'Input Value', units: function () { return []; }, read: function (t) {
+            var ty = $('as_type').value, m = /^(.*?)\s*(m|ma|mamp|v|vo?l?t?s?)?$/i.exec(String(t).trim()), n = G.WTS_parseNumber ? G.WTS_parseNumber(m[1]) : parseFloat(m[1]), x = (m[2] || '').toLowerCase(), un = !x ? '' : x === 'm' ? 'm' : /^m/.test(x) ? 'mA' : 'V';
+            if (!isFinite(n) || m[1] === '') return { error: 'Type a number' + (ty === 'PV' ? '.' : ' in ' + ty + '.') }; if (un === 'm') return { error: 'Go on with the unit.', partial: true };
+            if (un && un !== ty) return { error: ty === 'PV' ? 'A process value has no unit here. For ' + un + ' pick another Input Type.' : 'This field is in ' + ty + '. For ' + un + ' pick another Input Type.' };
+            return { n: n, value: n, unit: un, shown: { text: String(n), v: n, unit: un } };
+        } };
+    };
+
+    // ── the two plug-in pages ────────────────────────────────────────
+    P.gaspvt = function (root) {
+        var T = [-40, 700, '°F'], im = function (n) { return [n, 0, 100, 'mol %']; }, pr = function (n, o) { return [n, 0, 30000, 'psia', o || ABOVE]; };
+        var F = kit().mount('gaspvt', root, { res: ['gp_res'], now: 'Z, Dranchuk', chartMin: 140,
+            left: [{ head: 'Gas', ids: ['gp_sg', 'gp_co2', 'gp_h2s', 'gp_n2'] }, { head: 'Conditions', ids: ['gp_p', 'gp_t'] }, { fold: 'Separator conditions', key: 'sep', ids: ['gp_psep', 'gp_tsep'], mark: [] }],
+            right: { '*': ['Z-factor', 'Gas Properties', 'At Separator', { box: 'Z vs Pressure', wide: true }, 'Pseudo-critical', 'Checks'] }, short: { gp_p: 'Pressure, absolute', gp_psep: 'Pressure, absolute', gp_tsep: 'Temperature', gp_co2: 'CO2, mol %', gp_h2s: 'H2S, mol %', gp_n2: 'N2, mol %' },
+            rules: { gp_sg: ['Gas gravity', 0.55, 3, ''], gp_p: pr('Pressure'), gp_t: ['Temperature'].concat(T), gp_co2: im('CO2'), gp_h2s: im('H2S'), gp_n2: im('N2'), gp_psep: pr('Separator pressure', { above: true, blank: true }), gp_tsep: ['Separator temperature'].concat(T, [{ blank: true }]) },
+            after: function (F) {
+                var b = titled(F.root, '.rbox', 'Z vs Pressure'), c = titled(F.root, '.rbox', 'Checks'), at = { 'Z-factor': 'z', 'Gas Properties': 'g', 'At Separator': 's', 'Z vs Pressure': 'c', 'Pseudo-critical': 'p' }; if (!b) return; b.classList.add('pk-chart');
+                fold('Table of 11 pressures', 'gaspvt_table', [b.querySelector('.pgk-scroll') || b.querySelector('table')]); Object.keys(at).forEach(function (t) { var x = titled(F.root, '.rbox', t); if (x) x.setAttribute('data-at', at[t]); }); var sep = !!titled(F.root, '.rbox', 'At Separator'); $('gp_res').classList.toggle('has-sep', sep); titled(F.root, '.rbox', 'Pseudo-critical').classList.toggle('pk-two', sep);
+                if (c && ![].some.call(c.children, function (x) { return !x.matches('.rbox-title,.wts-pane-off'); })) off(c);      // its lines stand on top of the results
+            } });
+        if (F) foldText(F, 'gp_psep', 'not entered'); return F;
+    };
+    P.scale = function (root) {
+        var I = ['na', 'k', 'ca', 'mg', 'ba', 'sr', 'fe', 'cl', 'so4', 'hco3', 'co3'].map(function (x) { return 'sc_' + x; });
+        $('sc_tds').placeholder = 'sum of ions'; $('sc_tds').title = 'Empty: the sum of the ions is used';
+        return kit().mount('scale', root, { res: ['sc_res'], now: 'Calcite', short: Object.assign(plain(I, /,\s*mg\/L$/), { sc_tds: 'TDS, measured' }), chartMin: 200,      // so that the axis has its numbers
+            rules: Object.assign(function () { var o = {}; I.forEach(function (i) { o[i] = [plain([i], /,\s*mg\/L$/)[i], 0, 400000, 'mg/L']; }); return o; }(), { sc_ph: ['pH, measured', 3, 11, ''], sc_t: ['Temperature', 32, 392, '°F'], sc_p: ['Pressure', 14.7, 20000, 'psia'], sc_tds: ['TDS, measured', 0, 500000, 'mg/L', { above: true, blank: true }] }),
+            left: [{ head: 'Conditions', ids: ['sc_t', 'sc_p', 'sc_ph', 'sc_tds'] }, { head: 'Ions, mg/L', ids: I, cols: 2 }], right: { '*': ['Oddo', 'Calcium Carbonate', { box: 'Saturation Index vs', wide: true }, 'Water Analysis'] },
+            after: function (F) {
+                var a = titled(F.root, '.rbox', 'Water Analysis'), s = titled(F.root, '.rbox', 'Saturation Index vs'), o = titled(F.root, '.rbox', 'Oddo'); if (!a || !s || !o) return; s.classList.add('pk-chart'); a.classList.add('pk-two');
+                [[a, 'Ions in mg/L, mol/L and meq/L', 'scale_ions'], [s, 'Table of the index at each temperature', 'scale_table']].forEach(function (x) { fold(x[1], x[2], [x[0].querySelector('.pgk-scroll') || x[0].querySelector('table')]); });
+                each(o.querySelectorAll('.rrow'), function (y) { var n = words(y.querySelector('.rl')), l = [].filter.call(o.querySelectorAll('.wts-pane-off'), function (d) { return words(d).replace(/^\S\s/, '').indexOf(n) === 0; })[0]; if (l && l.style.color) twin(y, y.querySelector('.rv').innerHTML).style.color = l.style.color; });      // the colour of its line on top
+            } });
+    };
+
+    // without the frame (a test page without it) every page stays as it draws itself
+    Object.keys(P).forEach(function (k) { var f = P[k]; P[k] = k === 'motors' ? f : function (a, b) { if (!kit() || !G.WTS_ui) return null; var r = f(a, b), F = kit().get(k); if (F) { var T = F.table, g = T.after; T.after = function (x) { neat(F.root); if (g) g(x); }; neat(F.root); } return r; }; });
+    P._neat = neat; G.WTS_utilityForms = P;
+    if (D && D.addEventListener) {
+        // Pump Sizing takes the site pressure for its NPSH: worked out again on the open page, else its kept report is marked as old
+        D.addEventListener('wts:site-patm-changed', function () { var F = kit() && kit().get('pumpsz'); if (F && $('pgk_pumpsz')) { F.run(); if (G.WTS_snapshotNow) G.WTS_snapshotNow(); } else if (G.WTS_shell && G.WTS_shell.markStale) G.WTS_shell.markStale(['pumpsz'], 'site atmospheric pressure'); });
+        D.addEventListener('wts:unit-system-changed', function () { var F = kit() && kit().get(); if (F && P[F.route] && F.route.charAt(0) !== '_') neat(F.root); });
+        // another well or project: what was used on the last one does not count for it
+        ['wts:project-new', 'wts:project-loaded', 'wts:well-changed'].forEach(function (n) { D.addEventListener(n, function () { Object.keys(USED).forEach(function (r) { Object.keys(USED[r]).forEach(function (k) { delete USED[r][k]; }); }); if (SES.marks && $('pgk_' + SES.route)) SES.marks(); }); });
+    }
+    if (D && D.head && D.createElement && !$('pk_util_css')) {
+        var s = mk('style'); s.id = 'pk_util_css';
+        s.textContent = '.card-title.pk-notes{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}.pk-not{font:italic 400 11.5px/16px inherit;font-family:inherit;text-transform:none;letter-spacing:0;color:var(--text2);margin:-4px 0 -4px auto;padding:4px 0;border:0;background:none;cursor:pointer;text-decoration:underline dotted}.pk-not[hidden]{display:none}#pgk_fluid .pgk-cards .fg.wts-line{--wts-uw:60px;--wts-fw:88px}#fl_m_bp .info-bar+.info-bar{margin-top:4px}.pgk .pgk-cards .val-error{margin:0;background:none;line-height:1.35}.pgk .wts-line>.fg-item>span.pk-u.pk-u.pk-u{grid-column:3;margin:0;align-self:center;font-size:11.5px}#pgk_vessel .wts-out .rrow .rl{min-width:27%}#pgk_vessel .pgk-cards .wts-io{--wts-in:205px;--wts-out:232px}#pgk_elec .rrow .rl{min-width:46%;overflow-wrap:normal}#pgk_elec .wts-out .rrow .rv.pgk-n{white-space:normal;flex:0 1 auto}.pgk .pk-say{font-size:12px;line-height:1.4;color:var(--text2);margin-top:6px}#pgk_cablesz #cs_res .dtable{width:100%}' +
+            '.pgk .pgk-cards>.card>.wts-fold{margin:6px -12px -6px;border-width:1px 0 0;border-radius:0;background:none}' +
+            // a guide beside the result
+            '.pgk .wts-out.pk-side{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px}.pgk .pk-side>*{flex:1 1 100%;min-width:0;box-sizing:border-box;margin:0}.pgk .pk-side>.pgk-say:empty{display:none}.pgk .pk-side>.pgk-res{flex:1 1 340px;max-width:560px}.pgk .pk-side>.pgk-res.wts-out--col{columns:auto}.pgk .pk-side>.card{flex:1 1 230px;max-width:560px;padding:8px 12px}.pgk .pk-side>.card .card-title{margin-bottom:4px}.pgk .pk-side>.card .info-bar{margin:0!important;padding:3px 0;border:0;background:none;color:var(--text2)}.pgk .pk-side>.card .info-bar b{color:var(--text)}' +
+            // Gas PVT and Scale: what one came for first, the chart over the full width, its table under it
+            '.main:not([data-w=s]):not([data-w=m]) .pgk #gp_res.pgk-flex{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}.main:not([data-w=s]):not([data-w=m]) .pgk #gp_res.pgk-flex>*{margin:0}.main:not([data-w=s]):not([data-w=m]) .pgk #gp_res>:is(.val-error,.pgk-wait,.wts-fold,[data-at=c]){grid-column:1/-1}' +
+            '.main:not([data-w=s]):not([data-w=m]) .pgk #gp_res>[data-at=z]{grid-area:1/1}.main:not([data-w=s]):not([data-w=m]) .pgk #gp_res>[data-at=g]{grid-area:1/2/3/3}.main:not([data-w=s]):not([data-w=m]) .pgk #gp_res>:is([data-at=p],[data-at=s]){grid-area:2/1}.main:not([data-w=s]):not([data-w=m]) .pgk #gp_res.has-sep>[data-at=p]{grid-area:4/1/5/3}.pgk .pgk-res>.rbox.wts-pane-off{position:absolute}' +
+            '.main:not([data-w=s]) .uc-row .fg-item{flex:1 1 120px;min-width:0}.main[data-w=s] .uc-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:6px 8px;align-items:end}.main[data-w=s] .uc-row .fg-item{min-width:0}.main[data-w=s] .uc-row .swap-btn{grid-column:1/-1;justify-self:center;margin:0}.main[data-w=s] :is(#pgk_cablesz,#pgk_pumpsz,#pgk_gensz,#pgk_vdrop,.uc-ref) .dtable{display:table}.pk-bad::after{content:" ✗";color:var(--red)}.pgk .pk-chart{display:flex;flex-wrap:wrap;gap:0 8px}.pgk .pk-chart>*{flex:1 1 100%;min-width:0;box-sizing:border-box}.pgk .pk-chart>.wts-fold{flex:1 1 240px;order:3;margin:0}.pgk .pk-chart>.wts-fold.is-open{flex-basis:100%}.main:not([data-w=s]) .pk-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:22px}.main:not([data-w=s]) .pk-two>:is(.rbox-title,.wts-fold){grid-column:1/-1}.pk-two>.wts-fold{order:9}.pk-two>.wts-pane-off{position:absolute}' +
+            '.pk-mot #gs_motors>.fg-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) 62px 28px!important}.pk-mot #gs_motors :is(input,select){height:26px;padding:2px 6px;font-size:13px;box-sizing:border-box;width:100%;min-width:0}.pk-mot #gs_motors button{height:26px;min-height:0;padding:0!important;justify-content:center}' +
+            '@media (pointer:coarse){.pk-not{margin:-6px 0 -6px auto;padding:10px 0}.pk-mot #gs_motors>.fg-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) 62px 36px!important}.pk-mot #gs_motors :is(input,select,button){height:36px;font-size:16px}}';
+        D.head.appendChild(s);
+    }
+})();
+
+// ─── END 48-calc-pk-utilities ─────────────────────────────────────────────
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -54249,7 +54615,7 @@ shots: S('Analog Signal', ['#as_type', '#as_lo']) })
   }
 
   H.resolve = resolve;
-  H.dock = { open: open, close: close, isOpen: function () { return on; }, topic: function () { return cur ? cur.key : null; }, toggle: toggle, secs: function (k) { var c = card(k); return c ? c.secs : null; }, card: card };
+  H.dock = { open: open, close: close, isOpen: function () { return on; }, busy: function () { return busy; }, topic: function () { return cur ? cur.key : null; }, toggle: toggle, secs: function (k) { var c = card(k); return c ? c.secs : null; }, card: card };
   if (!HAS) return;
   D.addEventListener('focusin', function (e) { var b = $('pgBody'), t = e.target, u = t && t.closest && t.closest('.wts-ue'); if (u && u.__wtsFor) t = u.__wtsFor; if (b && t && b.contains(t)) { last = t; follow(); } });      // the box with the units belongs to its field
   D.addEventListener('click', function (e) { var b = $('pgBody'), t = e.target; if (on && t && t.closest && t.closest('#wts_dec_comma')) again(); if (b && t && t.closest && b.contains(t)) last = t.closest('.wts-u') && t.closest('.wts-u').previousElementSibling || t.closest('input,select,textarea,button,[role=tab],summary,label,canvas,.card,.rbox') || t; follow(); });
@@ -61463,6 +61829,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         res.setAttribute('data-done', '1');
     }
 
+    function _sized(cv, fn) { if (G.WTS_pageKit && G.WTS_pageKit.chart) G.WTS_pageKit.chart(cv, fn); else fn(cv); }
     function _chart(r) {
         var cv = _byId('sc_chart');
         var draw = (typeof drawLineChart === 'function') ? drawLineChart : (typeof G.drawLineChart === 'function' ? G.drawLineChart : null); // eslint-disable-line no-undef
@@ -61475,7 +61842,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         });
         var t0 = r.curve[0].t, t1 = r.curve[r.curve.length - 1].t;
         ds.push({ label: 'SI = 0', color: '#8b949e', dash: [4, 4], points: false, width: 1, data: [{ x: _disp(t0, 'temperature'), y: 0 }, { x: _disp(t1, 'temperature'), y: 0 }] });
-        try { draw(cv, ds, { xLabel: 'Temperature (' + _lab('temperature', '°F') + ')', yLabel: 'Saturation index', xDec: 0, yDec: 1 }); } catch (e) { /* decorative */ }
+        try { _sized(cv, function (c) { draw(c, ds, { xLabel: 'Temperature (' + _lab('temperature', '°F') + ')', yLabel: 'Saturation index', xDec: 0, yDec: 1 }); }); } catch (e) { /* decorative */ }
     }
 
     function _read() {
@@ -61529,6 +61896,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
                 if (e && e.target && /^sc_/.test(e.target.id || '')) G.calcScale();
             });
         }
+        if (G.WTS_utilityForms && root) G.WTS_utilityForms.scale(root);      // 6.6: the form of the page (48-calc-pk-utilities.js)
         G.calcScale();
     }
     G.renderScale = render;

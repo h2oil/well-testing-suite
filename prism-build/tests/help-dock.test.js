@@ -146,16 +146,17 @@ module.exports = [
     const link = app.find('#help_dock [data-help-go=orifice]'); app.click(link); assert.strictEqual(D.topic(), 'orifice');
   } },
   { name: 'HD8 short rows; a guide with topics replaces the old one, a second one is refused', wp: WP, opts: { sourceOverrides: {
-    '48-calc-help-zz1.js': "(function(){var G=window;G.WTS_helpContent=G.WTS_helpContent||{factories:[]};G.WTS_helpContent.factories.push({group:'t-zz1',routes:['tank'],build:function(){return {guides:{tank:{route:'tank',units:'dual',purpose:'P',topics:[{id:'a',title:'A',alias:['old'],quick:['One **x**','Two','Three'],inputs:['Rating~tk_r~p~100~What.','Plain~~~~T'],outputs:['R~M'],verdicts:['⚠~words~Do'],problems:['Q~A'],limits:'one'}]}}};}});})();\n",
-    '48-calc-help-zz2.js': "(function(){var G=window;G.WTS_helpContent.factories.push({group:'t-zz2',routes:['tank'],build:function(){return {guides:{tank:{topics:[]}}};}});})();\n" } },
+    '48-calc-help-zz1.js': "(function(){var G=window;G.WTS_helpContent=G.WTS_helpContent||{factories:[]};G.WTS_helpContent.factories.push({group:'zz0',routes:['zzpage'],build:function(){return {guides:{zzpage:{route:'zzpage',units:'dual',purpose:'Old',what:['Old']}}};}});G.WTS_helpContent.factories.push({group:'t-zz1',routes:['zzpage'],build:function(){return {guides:{zzpage:{route:'zzpage',units:'dual',purpose:'P',topics:[{id:'a',title:'A',alias:['old'],quick:['One **x**','Two','Three'],inputs:['Rating~tk_r~p~100~What.','Plain~~~~T'],outputs:['R~M'],verdicts:['⚠~words~Do'],problems:['Q~A'],limits:'one'}]}}};}});})();\n",
+    '48-calc-help-zz2.js': "(function(){var G=window;G.WTS_helpContent.factories.push({group:'t-zz2',routes:['zzpage'],build:function(){return {guides:{zzpage:{topics:[]}}};}});})();\n" } },
   run(app, assert) {
-    const H = app.win.WTS_help, C = H.load(), t = J(C.guides.tank.topics[0]);
+    const H = app.win.WTS_help, C = H.load(), t = J(C.guides.zzpage.topics[0]);
+    assert.strictEqual(C.guides.zzpage.purpose, 'P');      // a page of its own: every real page has topics sooner or later
     assert.deepStrictEqual(t.inputs, [{ label: 'Rating', id: 'tk_r', cat: 'pressureG', def: '{{100|pressureG}}', text: 'What.' }, { label: 'Plain', text: 'T' }]);
     assert.deepStrictEqual([t.outputs, t.verdicts, t.problems, t.limits], [[{ label: 'R', text: 'M' }], [{ mark: '⚠', match: 'words', text: 'Do' }], [{ q: 'Q', a: 'A' }], ['one']]);
-    assert.ok(H.loadErrors.some((x) => /duplicate guide "tank" \(t-zz1, t-zz2\)/.test(x)), H.loadErrors.join('; '));
-    assert.strictEqual(H.topicOfKey(C.guides.tank, 'old').id, 'a'); assert.strictEqual(H.secId(C.guides.tank, 'inputs'), 'fields');
-    const h = H.renderGuide('tank'); assert.ok(h.indexOf('Quick start') < h.indexOf('Fields') && h.indexOf('Fields') < h.indexOf('Results and marks') && /id="help-tank-quick"/.test(h), h.slice(0, 300));
-    assert.ok(/100 psig/.test(H.renderBook('card:tank', {})) && !/Problems/.test(H.renderBook('card:tank', {})), 'the card on paper: quick start, fields, marks');
+    assert.ok(H.loadErrors.some((x) => /duplicate guide "zzpage" \(t-zz1, t-zz2\)/.test(x)), H.loadErrors.join('; '));
+    assert.strictEqual(H.topicOfKey(C.guides.zzpage, 'old').id, 'a'); assert.strictEqual(H.secId(C.guides.zzpage, 'inputs'), 'fields');
+    const h = H.renderGuide('zzpage'); assert.ok(h.indexOf('Quick start') < h.indexOf('Fields') && h.indexOf('Fields') < h.indexOf('Results and marks') && /id="help-zzpage-quick"/.test(h), h.slice(0, 300));
+    assert.ok(/100 psig/.test(H.renderBook('card:zzpage', {})) && !/Problems/.test(H.renderBook('card:zzpage', {})), 'the card on paper: quick start, fields, marks');
   } },
   { name: 'HD9 phone: a sheet with a button for the full height, the page scrolls past it; beside the page a narrow column goes to one column', wp: WP, opts: { viewport: { width: 390, height: 844 } }, run(app, assert) {
     const W = app.win, D = W.WTS_help.dock; app.hook.nav('aga3'); W.WTS_help.openCurrent(); const d = app.el('help_dock');

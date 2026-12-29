@@ -30,14 +30,14 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
 const KB = 1000;
 const CAPS = {
   '49-calc-help.js': 58.1, '49-calc-help-dock.js': 42.25, '49-calc-help-print.js': 15.9, '48-calc-help-start.js': 24.7, '48-calc-help-overview.js': 7.65,
-  '48-calc-help-process.js': 9.95, '48-calc-help-utilities.js': 17.45, '48-calc-help-simcourse.js': 42.15, '48-calc-help-wpcourse.js': 9.95,
-  '48-calc-help-manifest.js': 9, '48-calc-help-t-start.js': 15.8, '48-calc-help-t-process.js': 5.4, '48-calc-help-t-wells.js': 14.5, '48-calc-help-t-wts.js': 51.9,
-  '48-calc-help-t-schematic.js': 57.7, '48-calc-help-t-prism.js': 151.3, '48-calc-help-t-gaslift.js': 24.45, '48-calc-help-t-gasdeliv.js': 11.8, '48-calc-help-t-oilipr.js': 10.35,
-  '48-calc-help-t-buildup.js': 43.56, '48-calc-help-t-wellperf.js': 117, '48-calc-help-t-welldyn.js': 42, '48-calc-help-t-testlog.js': 32.6, '48-calc-help-t-wellpages.js': 12.2,
-  '48-calc-help-t-flowline.js': 37.5, '48-calc-help-t-hydrate.js': 21.9, '48-calc-help-t-cheminj.js': 34.5, '48-calc-help-t-gasmeter.js': 15.8, '48-calc-help-t-oilmeter.js': 20.3,
-  '48-calc-help-t-proving.js': 16.5, '48-calc-help-t-sepqc.js': 18, '48-calc-help-t-modbus.js': 31.6, '48-calc-help-t-wellos.js': 23.1, '48-calc-help-t-historian.js': 14.7,
-  '48-calc-help-t-choke.js': 25.7, '48-calc-help-t-esd.js': 20.4, '48-calc-help-t-h2sroe.js': 9.3, '48-calc-help-t-separation.js': 24.6, '48-calc-help-t-flare.js': 26,
-  '48-calc-help-t-emissions.js': 12.2, '48-calc-help-t-wellkill.js': 28.95, '48-calc-help-t-integrity.js': 28.15, '48-calc-help-t-wellfluids.js': 18.55,
+  '48-calc-help-simcourse.js': 42.15, '48-calc-help-wpcourse.js': 9.95, '48-calc-help-manifest.js': 9, '48-calc-help-t-start.js': 15.8,
+  '48-calc-help-t-process.js': 3.3, '48-calc-help-t-wells.js': 14.5, '48-calc-help-t-wts.js': 51.9, '48-calc-help-t-schematic.js': 57.7, '48-calc-help-t-prism.js': 151.3,
+  '48-calc-help-t-gaslift.js': 24.45, '48-calc-help-t-gasdeliv.js': 11.8, '48-calc-help-t-oilipr.js': 10.35, '48-calc-help-t-buildup.js': 43.56, '48-calc-help-t-wellperf.js': 117,
+  '48-calc-help-t-welldyn.js': 42, '48-calc-help-t-testlog.js': 32.6, '48-calc-help-t-wellpages.js': 12.2, '48-calc-help-t-flowline.js': 37.5, '48-calc-help-t-hydrate.js': 21.9,
+  '48-calc-help-t-cheminj.js': 34.5, '48-calc-help-t-gasmeter.js': 15.8, '48-calc-help-t-oilmeter.js': 20.3, '48-calc-help-t-proving.js': 16.5, '48-calc-help-t-sepqc.js': 18,
+  '48-calc-help-t-modbus.js': 31.6, '48-calc-help-t-wellos.js': 23.1, '48-calc-help-t-historian.js': 14.7, '48-calc-help-t-choke.js': 25.7, '48-calc-help-t-esd.js': 20.4,
+  '48-calc-help-t-h2sroe.js': 9.3, '48-calc-help-t-separation.js': 24.6, '48-calc-help-t-flare.js': 26, '48-calc-help-t-emissions.js': 12.2, '48-calc-help-t-wellkill.js': 28.95,
+  '48-calc-help-t-integrity.js': 28.15, '48-calc-help-t-wellfluids.js': 18.55, '48-calc-help-t-fluids.js': 24.3, '48-calc-help-t-sizing.js': 22.6, '48-calc-help-t-electrical.js': 21.3,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
 // per-file cap rises by about 5 %; welltest (+4 kB) and simcourse (+1 kB) also carry the v3.3.1 DS-101 / T-202 content. The caps
@@ -265,7 +265,11 @@ const CAPS = {
 // 6.6, lane T2 (docs/UI-PLAN.md 6.6; the same rule): Well Kill in six topics, Integrity in six, Cement & Fluids and Bottoms Up in three each, Casing & Tubing and Chemical & Dosage in one each (new files
 // t-wellkill, t-integrity, t-wellfluids; bottomsup in t-wells); their old guides left safety, welltest and utilities. SUM_CAP 781.1 → 846 kB (measured 845,921),
 // GZIP_CAP 267.7 → 287.1 kB (287,036); topics of the guides 33.3 (wellkill), 33.3 (integrity) and 18.9 KiB (bottomsup). No new shot. Together with the other lanes the lead adds the differences. The raises stand for the owner's sign-off.
-const SUM_CAP = 1259.1 * KB, GZIP_CAP = 421.3 * KB;
+// 6.6, lane P2 (docs/UI-PLAN.md 6.3; the same rule): one topic for each of fifteen pages: Gas Calculations, Fluid Properties, Gas PVT, Scale (new file t-fluids), Vessel, Tank, Pump Sizing, ARC
+// Valve, Air Compressor (t-sizing), Generator, Cable, Voltage Drop, Electrical & Pumps, Unit Conversions, Analog Signal (t-electrical). Their old texts left utilities (18.8 -> 3.1), process
+// (18.55 -> 10) and t-process (5.35 -> 3.2). No new shot. SUM_CAP 781.1 -> 819 kB, GZIP_CAP 267.7 -> 280.9 kB. Together with the other lanes the lead adds the differences.
+// 6.6, repair of lane P2: a line of help for each new line of the engineering corrections (vapour pressure, return pressure, steels, cable current, set above the list …): 819 -> 822.6, packed 280.9 -> 282 (measured 822.0 and 281.7)
+const SUM_CAP = 1300.6 * KB, GZIP_CAP = 435.6 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 6.4: modules whose topics belong to their tabs. tests/help-topics.test.js opens every tab of them and checks labels, fields, bold words, marks and examples; here they
 // are read as texts only (their page opens empty, without the fields).

@@ -312,4 +312,6 @@ module.exports = {
   ...require('./_help66-p1.js'),
   // ── wellkill, integrity, bottomsup, complfluids, casing, chem (lane T2 of 6.6) ──
   ...require('./_help66-t2.js'),
+  // ── gascalc, fluid, gaspvt, scale, vessel, tank, pumpsz, arc, aircomp, gensz, cablesz, vdrop, elec, units, analogsig (lane P2 of 6.6) ──
+  ...require('./_help66-p2.js'),
 };

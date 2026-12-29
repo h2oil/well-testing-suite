@@ -1,0 +1,130 @@
+// Help topics (docs/UI-PLAN.md 6.1, 6.3): Gas Calculations, Fluid Properties, Gas PVT, Scale & Water Analysis, one topic each. Rows: topicOf() in 49-calc-help.js.
+(function () {
+'use strict';
+var G = (typeof window !== 'undefined') ? window : globalThis;
+G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
+G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
+G.WTS_helpContent.factories.push({ group: 't-fluids', routes: ['gascalc', 'fluid', 'gaspvt', 'scale'], build: function () {
+var V = 'v6.6', FLOW = { kind: 'flow', name: 'page' };
+var GC = { gv_z: 0.9727, gv_t: 80, gv_p: 4000, gv_q: 40000, gv_d: 2.85, gv_sg: 0.65, gq_p: 3000, gq_d: 32, gg_pwh: 2500, gg_sg: 0.7, gg_d: 13650, gg_t: 600, gg_z: 0.831, gs_p: 3731, gs_sg: 0.7, gs_t: 600, gs_z: 0.91 };
+var FL = { fp_api: 42.8, fp_t: 76, bp_api: 45, bp_gor: 450, bp_gg: 0.7, bp_st: 110, bp_sp: 500, bp_rt: 180, sf_sp: 710, sf_st: 121, sf_gg: 0.751, sf_api: 52 };
+var GP = { gp_sg: 0.7, gp_co2: 0, gp_h2s: 0, gp_n2: 0, gp_p: 3000, gp_t: 200, gp_psep: 500, gp_tsep: 90 };
+var SC = { sc_t: 120, sc_p: 2000, sc_ph: 6.8, sc_tds: '', sc_na: 30000, sc_k: 400, sc_ca: 2500, sc_mg: 400, sc_ba: 50, sc_sr: 300, sc_fe: 10, sc_cl: 52000, sc_so4: 20, sc_hco3: 600, sc_co3: 0 };
+function C(l) { return l.map(function (s, i) { return { sel: s, n: i + 1 }; }); }
+function shot(alt, l) { return { id: 'view', view: 'both', alt: alt, caption: 'The page as it opens', callouts: C(l) }; }
+return { guides: {
+gascalc: { route: 'gascalc', reviewed: V, reviewedSrc: '61adb725', units: 'dual', keywords: ['gas velocity', 'gas gradient', 'BHP', 'choke estimate', 'Z-factor', 'static column'],
+purpose: 'Four quick gas checks: velocity in a line, rate through a choke, pressure at the bottom of a gas well, gas gradient.',
+noRefs: 'Gas-law formulas and a rule of thumb.', related: ['gaspvt', 'chokeflow', 'pipesz', 'wellperf'],
+shots: [shot('Gas Calculations, four cards with the result beside the fields', ['#gv_d'])],
+topics: [{ id: 'gascalc', title: 'Quick gas checks', alias: ['page'],
+quick: ['Each card works alone. Type into one: its result follows at once beside the fields.', 'All pressures here are absolute. A gauge reading can be typed with its unit, like “2485 psig”.',
+'Line: type **Temperature**, **Pressure**, **Gas Rate** and **Line ID**, press **Use calculated Z**, read **Gas Velocity**.', 'Choke: type **Pressure** before the choke and **Choke Size** in 64ths, read **Gas Volume**.',
+'Well: type **Wellhead Pressure**, **Gas Gravity**, **Depth** and **Avg Temperature**, then press **Use calculated Z**.', 'Read **BHP (exponential)**: the pressure at that depth with the well shut in.'],
+inputs: ['Z-factor~gv_z~~0.9727~Of the gas in the line. The number there is only a start: **Use calculated Z** gives 0.852 for the start values, and 12 % less velocity.',
+'Temperature~gv_t~t~80~Of the gas in the line, not of the air. {{120|temperature}} in place of {{80|temperature}} adds 7 %.',
+'Pressure~gv_p~A~4000~Absolute, in the line. Half the pressure doubles the velocity, so check the lowest pressure you will run.',
+'Gas Rate~gv_q~q~40000~The highest rate you expect. Twice the rate is twice the velocity.',
+'Line ID~gv_d~L~2.85~The bore: outside diameter less two walls, not the nominal size. {{2.5|lengthSmall}} in place of {{2.85|lengthSmall}} adds 30 %.',
+'Gas Gravity~gv_sg~s~0.65~Air = 1, 0.55 or more. Only **Use calculated Z** needs it here.',
+'Use calculated Z~~~~Stands under three cards. It works out Z for sweet gas from the values of the card and puts it into the field. With CO2 or H2S take Z from [[gaspvt]].',
+'Pressure~gq_p~A~3000~Quick estimate: flowing pressure before the choke, absolute. 10 % more passes 10 % more gas.',
+'Choke Size~gq_d~n~32~Bore in 64ths. The rate goes with its square: half the bore passes a quarter.',
+'Wellhead Pressure~gg_pwh~A~2500~Absolute, shut in and steady. With the well flowing the friction is missing from the result.',
+'Gas Gravity~gg_sg~s~0.7~Of the gas in the tubing. 0.75 in place of 0.70 adds {{93|pressure}} at the bottom here.',
+'Depth~gg_d~l~13650~Vertical depth of the point you want. In a deviated well do not type the measured depth.',
+'Avg Temperature~gg_t~~{{600|tempAbsolute}}~Mean of wellhead and bottom, as an absolute temperature. Type it with its unit, like “140 F”, and the page converts it.',
+'Avg Z-factor~gg_z~~0.831~At the mean pressure of the column. **Use calculated Z** finds that mean by itself.',
+'Reservoir Pressure~gs_p~A~3731~Absolute, at the depth where you want the gradient.', 'Gas Gravity~gs_sg~s~0.7~Of the gas at that depth.', 'Reservoir Temp~gs_t~~{{600|tempAbsolute}}~Absolute, at that depth.',
+'Z-factor~gs_z~~0.91~At that pressure and temperature. **Use calculated Z** gives 0.870 for the start values, and 5 % more gradient.'],
+outputs: ['Bg (gas FVF)~Volume in the line per volume at standard conditions.', 'Gas Velocity~Above about {{60|velocity}} a gas line gets loud. For wear and pressure drop go to [[pipesz]] or [[flowline]].',
+'Gas volume basis~Standard conditions of the rate. They follow the choice in the unit menu, see [[start#units|Units]].', 'Gas Volume~A rule of thumb for critical flow: the pressure behind the choke is half or less. For a number you report use [[chokeflow]].',
+'BHP (exponential)~Wellhead pressure plus the weight of the gas column. Take this one.', 'BHP (rule-of-thumb)~A check in the head: it knows neither gravity nor temperature. Here it reads {{227.8|pressure|0}} low.',
+'Gas Column ΔP (exponential)~The weight of the gas column alone.', 'Gas Gradient~Weight of the gas per unit of depth. Fresh water weighs about five times as much as the gas here.', 'Z used~Comes after **Use calculated Z** and names the pressure it was worked out for.'],
+verdicts: [],
+method: ['Velocity: rate × Bg ÷ area of the bore. Bg is the real gas law with the Z of the field.', 'Choke: 24 × pressure × bore². Pressure at depth: a static column with one mean temperature and one mean Z.', 'Calculated Z: critical point after Sutton, Z after Dranchuk and Abou-Kassem.'],
+limits: ['Dry gas only. Liquid in the line or in the well makes all four numbers wrong.', 'No friction in the well. For a flowing well use [[wellperf]].', 'The calculated Z is for gas without CO2 and H2S.'],
+example: { title: 'Velocity in a flow line', set: GC, setup: ['{{40000|gasRateSmall}} in a bore of {{2.85|lengthSmall}} at {{4000|pressureA}} and {{80|temperature}}.'], result: ['With the Z that stands there: {{38.88|velocity|2}}.', 'Press **Use calculated Z**: Z 0.8521, velocity {{34.06|velocity|2}}.'], check: FLOW },
+problems: ['“Temperature must be between …” after Use calculated Z~**Avg Temperature** and **Reservoir Temp** are absolute. Type the unit behind the number, like “140 F”.', 'The bottom pressure is lower than the gauge says~There is liquid in the well. Two gauge depths give the true gradient.',
+'The choke estimate is far from the meter~The flow is not critical, or the gas is heavy or hot. [[chokeflow]] counts gravity, temperature and the pressure behind the choke.'] }] },
+
+fluid: { route: 'fluid', reviewed: V, reviewedSrc: 'b4c8083c', units: 'dual', keywords: ['API gravity', 'hydrometer', 'bubble point', 'shrinkage', 'VCF', 'specific gravity', 'Standing'],
+purpose: 'Oil numbers for the field: hydrometer reading at standard temperature, bubble point from the [[glossary#gor|GOR]], shrinkage of separator oil.', boldExempt: ['Undo', 'take out of the report'],
+refs: [{ std: 'API MPMS Ch. 11.1 / ASTM D1250', note: 'API correction' }, { std: 'Standing (1947)', note: 'bubble point, Bo' }], related: ['oilgas', 'mcfshr', 'solgor', 'gaspvt'],
+shots: [shot('Fluid Properties: four small calculators beside each other', ['#fp_api', '#bp_gor'])],
+topics: [{ id: 'fluid', title: 'Oil properties', alias: ['page', 'api', 'sg', 'bp', 'shrink'],
+quick: ['The page has four small calculators. Type into the one you need: its result follows at once.', 'Hydrometer: type **Observed API** and **Observed temp** as you read them in the cylinder.', 'Take **API @ 60°F** to all other pages, not the number on the hydrometer.',
+'Bubble point: type **Oil Gravity**, **GOR**, **Gas gravity**, the separator values and **Reservoir Temp**. Read **Bubble Point Pressure**.', 'Shrinkage: type **Separator Pressure**, **Separator Temp** and both gravities. Read **Shrinkage Factor (1/Bo)**.', 'The report holds the calculators you used.'],
+inputs: ['Observed API~fp_api~a~42.8~The reading of the hydrometer. Take a sample without water, and wait until the gas bubbles are gone.',
+'Observed temp~fp_t~t~76~Of the oil in the cylinder when you read it, not of the line or the air. At {{90|temperature}} the same reading means 40.2 in place of 41.4 °API.',
+'Specific Gravity~fp_sg~s~0.816~Water = 1. An entry writes the API gravity under it.', 'API Gravity~fp_api2~a~42~An entry writes the specific gravity above it.',
+'Oil Gravity~bp_api~a~45~Of the stock-tank oil, corrected to standard temperature. 40 in place of 45 raises the bubble point by 18 %.',
+'GOR~bp_gor~g~300~All gas that leaves the oil, separator and tank together. It counts most: twice the GOR gives 1.8 times the bubble point.',
+'Gas gravity~bp_gg~s~0.7~Of the separator gas, air = 1. 0.8 in place of 0.7 lowers the bubble point by 11 %.', 'Separator Temp~bp_st~t~110~Where the gas sample was taken. With the pressure it corrects the gas gravity.',
+'Separator Pressure~bp_sp~p~500~Gauge, where the gas sample was taken. At {{100|pressureG}} the gravity needs no correction.',
+'Reservoir Temp~bp_rt~t~200~Of your reservoir. {{250|temperature}} in place of {{200|temperature}} raises the bubble point by 11 %.',
+'Separator Pressure~sf_sp~p~710~Shrinkage: more pressure keeps more gas in the oil. At {{100|pressureG}} the oil shrinks 3.9 % in place of 13.5 %.', 'Separator Temp~sf_st~t~121~Of the oil. It moves the result little: 12.8 % at {{80|temperature}}.',
+'Gas Gravity~sf_gg~s~0.751~Of the separator gas. 0.65 gives 11.4 %.', 'Oil API Gravity~sf_api~a~52~Of the stock-tank oil. Heavy oil holds less gas: at 35 °API it shrinks 8.4 %.'],
+outputs: ['“API @ 60°F”~The gravity every other page asks for.', '“SG @ 60°F”~The same as specific gravity.', '“Density @ 60°F”~For pumps, tanks and the weight of a column.', 'Volume Correction Factor~Multiply a volume measured at the observed temperature by it to get the volume at standard temperature.',
+'Corrected Gas Gravity~The gas gravity as from a separator at {{100|pressureG}}. The correlation asks for this one.', 'Bubble Point Pressure~Absolute. Below it gas comes free. Keep the flowing bottomhole pressure above it while you test.',
+'Solution GOR at separator~Gas still in the oil when it leaves the separator. It comes free in the tank.', 'Standing F-factor~A step of the calculation, nothing to act on.', 'Bo (FVF)~Separator volume that leaves one volume in the tank.',
+'Shrinkage Factor (1/Bo)~Multiply the metered separator oil by it to get stock-tank oil.', 'Volume Shrinkage~The same as a loss in per cent.'],
+verdicts: ['⚠~Outside the data of the Standing correlation~The line names the value and the range the correlation was made from. Take the result as a rough estimate.'],
+method: ['Hydrometer: API MPMS 11.1 for crude oil, with the expansion of the glass.', 'Bubble point: Standing, with the gas gravity corrected after Vasquez and Beggs. Shrinkage: Standing, for oil that is just at its bubble point in the separator.', 'Each card has its method behind a line at its foot.'],
+limits: ['Standing was made for black oil. For condensate, volatile oil or much CO2 it can be far off.', 'A laboratory bubble point or a shrinkage tester always beats these estimates.', 'The hydrometer correction is for crude oil, not for diesel or other products.'],
+example: { title: 'Three numbers for one oil', set: FL, setup: ['The page as it opens, but **GOR** {{450|gor}} and **Reservoir Temp** {{180|temperature}}. Hydrometer 42.8 at {{76|temperature}}, separator {{710|pressureG}} for the shrinkage.'], result: ['41.4 °API and a volume factor of 0.9918.', 'Bubble point {{1320.9|pressureA|1}}, shrinkage factor 0.865.'], check: FLOW },
+problems: ['A calculator says “typical values, not in the report”~Nobody typed into it yet. Press these words, or type a value, and the report takes it. **take out of the report** in the same place puts it out again.', '“GOR is too low for the Standing correlation”~The GOR is under the range of the formula. Check the number and its unit.',
+'Which shrinkage goes into the test report?~The one measured on location. Use this one to check it, or when nothing was measured.', 'The API differs from the last test~Check the temperature first, then water in the sample. One per cent of water makes the oil look heavier.'] }] },
+
+gaspvt: { route: 'gaspvt', reviewed: V, reviewedSrc: '5873beef', units: 'dual', keywords: ['Z-factor', 'DAK', 'Hall-Yarborough', 'sour gas', 'Fpv', 'Bg', 'gas density', 'viscosity', 'speed of sound', 'Cp/Cv'],
+purpose: 'Properties of natural gas at one pressure and temperature: Z by two methods, Bg, density, viscosity, k and speed of sound.', boldExempt: [],
+notDocumented: [{ id: 'gp_calc', why: 'the page calculates after every entry; the button has no place on the screen' }],
+refs: [{ std: 'DAK (1975); Hall–Yarborough (1973); Wichert–Aziz (1972)', note: 'Z' }, { std: 'AGA Report No. 3', note: 'Fpv' }], related: ['gascalc', 'aga3', 'hydrate', 'chokeperf'],
+shots: [shot('Gas PVT: gas and conditions at the left, Z, properties and chart at the right', ['#gp_sg']), { id: 'card', view: 'both', target: '#gp_res', alt: 'Results of Gas PVT', caption: 'Results for the values the page opens with' }],
+topics: [{ id: 'gaspvt', title: 'Gas properties', alias: ['page'],
+quick: ['Type **Gas gravity** and, from the gas analysis, **CO2**, **H2S** and **N2** in mol %.', 'Type **Pressure, absolute** and **Temperature** of the point you want.', 'Read the lines on top first: a yellow one says where the result is only an estimate.', 'Take **Z, Dranchuk–Abou-Kassem**. All values under **Gas Properties** use it.',
+'Orifice meter: open **Separator conditions**, type both values and read **Supercompressibility Fpv**.'],
+inputs: ['Gas gravity~gp_sg~s~0.7~Air = 1, 0.55 to 3, from the analysis or a gravity balance. 0.65 in place of 0.70 raises Z from 0.888 to 0.905.',
+'CO2~gp_co2~~0~From the analysis or a tube. 10 % raises Z to 0.907. CO2 or H2S switches the sour-gas correction on.', 'H2S~gp_h2s~~0~10,000 ppm is 1 mol %. 10 % brings Z to 0.883: little for Z, deadly for people, see [[h2sroe]].', 'N2~gp_n2~~0~10 % raises Z to 0.920. Air in the sample shows up as nitrogen: take a new sample.',
+'Pressure, absolute~gp_p~A~3000~Up to {{30000|pressureA}}. A gauge reading can be typed with its unit.', 'Temperature~gp_t~t~200~Of the gas at that point, {{-40|temperature}} to {{700|temperature}}.',
+'Separator pressure, absolute~gp_psep~A~~For the meter: fill both separator fields or none.', 'Separator temperature~gp_tsep~t~~Of the gas in the meter run.'],
+outputs: ['Z, Dranchuk–Abou-Kassem~The Z that all other lines use.', 'Z, Hall–Yarborough~A second method, as a check of the first.', 'Difference (HY − DAK)~Under 1 % the two agree.', 'Bg~Volume at this point per volume at standard conditions.', 'Expansion factor E~1 ÷ Bg.', 'Gas density~For separators, pressure drop and the weight of a gas column.',
+'Viscosity (Lee–Gonzalez–Eakin)~For [[prism]] and flow in lines.', 'Gas compressibility cg~The main part of the total compressibility of a gas reservoir.', 'Pseudo-reduced compressibility cpr~A step to cg.', 'Cp/Cv (k), ideal gas~For orifice meters, chokes and relief valves.', 'Cp/Cv (k), real gas at p and T~For the speed of sound.', 'Speed of sound~The highest velocity at a choke or a vent tip at these conditions. The line under it is the older method.',
+'Tpc, Ppc, Tpr, Ppr~Critical point of this gas, and your point divided by it. The Z methods work with these two.', 'Supercompressibility Fpv~Factor of an orifice meter at the separator values.', 'Z vs Pressure~The same gas and temperature up to about one and a half times your pressure. The green point is yours.'],
+verdicts: ['✓~agree within 1 %~Use the Z.', '✓~inside the fitted range~Nothing to do.', '⚠~differ by~The Z is uncertain here. Use a laboratory Z or stay away from this point.', '⚠~Tpr = ~The gas is too close to its critical temperature, or too hot. Take Z as an estimate.', '⚠~Ppr = ~The pressure is above the measured data. Take Z as an estimate.',
+'⚠~Sutton data range~Very light or very rich gas. Check the gravity and the impurities.', '⚠~above the Wichert~More CO2 or H2S than the correction knows. Ask for a laboratory Z.', '⚠~Sour gas~The correction was applied. Check that CO2 and H2S are the numbers of this well.'],
+method: ['Critical point after Sutton for the hydrocarbons, mixed with CO2, H2S and N2 and corrected after Wichert and Aziz.', 'Z after Dranchuk and Abou-Kassem, checked with Hall and Yarborough. Standard conditions are {{14.696|pressureA|3}} and {{60|temperature}}.', 'The fold **Method and limits** under the results has the rest.'],
+limits: ['Gas only. A rich gas that drops liquid at your conditions is not one gas any more.', 'CO2, H2S and N2 together have to stay below 95 mol %.', 'For custody transfer the Z of the analysis counts, not this one.'],
+example: { title: 'A gas and its meter', set: GP, setup: ['Gravity 0.7, {{3000|pressureA}}, {{200|temperature}}. Separator {{500|pressureA}} and {{90|temperature}}.'], result: ['Z 0.8880 and 0.8856, 0.27 % apart: ✓.', 'Density {{9.676|density|3}}, viscosity {{0.02|viscosity|3}}, speed of sound {{1564|velocity|0}}.', 'Fpv 1.0420 for the orifice meter.'], check: FLOW },
+problems: ['“Temperature is below the pseudo-critical temperature”~At this temperature the mixture is not a gas. Check the unit and the gravity.', '“Gas gravity … is too low for the stated CO2/H2S/N2”~The impurities alone weigh more than the gravity you typed. One of the numbers belongs to another sample.',
+'Z here differs from the flow computer~Compare gravity, CO2 and N2 first, then the method the computer uses.'] }] },
+
+scale: { route: 'scale', reviewed: V, reviewedSrc: '282b5f8d', units: 'dual', keywords: ['water analysis', 'saturation index', 'calcite', 'barite', 'gypsum', 'Langelier', 'Stiff-Davis', 'Oddo-Tomson', 'charge balance'],
+purpose: 'Says from a water analysis which scale to expect at a temperature and pressure, and whether the analysis itself is good.',
+notDocumented: [{ id: 'sc_calc', why: 'the page calculates after every entry; the button has no place on the screen' }],
+refs: [{ std: 'Oddo–Tomson (1994); ASTM D3739; ASTM D4582', note: 'indices' }], related: ['chem', 'cheminj', 'complfluids'],
+shots: [shot('Scale and Water Analysis: conditions and ions at the left, verdicts and indices at the right', ['#sc_t', '#sc_na']), { id: 'card', view: 'both', target: '#sc_res', alt: 'Verdicts and saturation indices', caption: 'Results for the values the page opens with' }],
+topics: [{ id: 'scale', title: 'Scale from a water analysis', alias: ['page'],
+quick: ['Type **Temperature** and **Pressure** of the place you worry about: perforations, choke or separator.', 'Type **pH, measured** and every ion of the analysis in mg/L. An ion that is not there is 0.', 'Check **Charge balance** under **Water Analysis** first. Beyond ±5 % the analysis is not good enough.',
+'Read the red and yellow lines on top: they name the scales to expect.', 'Look at the chart: where a line climbs above 0 this scale can start.', 'Type the conditions of the next place and compare.'],
+inputs: ['Temperature~sc_t~t~180~{{32|temperature}} to {{392|temperature}}. Calcite rises with it: 0.23 at {{120|temperature}}, 1.04 at {{200|temperature}}. Barite falls.', 'Pressure~sc_p~A~2000~Absolute. A small effect: {{5000|pressureA}} lowers calcite by 0.09.',
+'pH, measured~sc_ph~~6.8~3 to 11, measured on location at once: the sample loses CO2 and the pH climbs. 0.3 less lowers calcite by 0.30.', 'TDS, measured~sc_tds~~~Leave it empty and the sum of the ions is used. Only the Langelier index needs it.',
+'Sodium, Na⁺~sc_na~~30000~Often worked out by the laboratory from the balance. Then a perfect balance proves nothing.', 'Potassium, K⁺~sc_k~~400~High values point to KCl brine from the completion.', 'Calcium, Ca²⁺~sc_ca~~2500~Needed. Twice the calcium raises calcite by 0.29.',
+'Magnesium, Mg²⁺~sc_mg~~400~Counts in the balance, and a little in the ionic strength.', 'Barium, Ba²⁺~sc_ba~~50~A few mg/L decide: 100 in place of 50 lifts barite from -0.02 to 0.29.', 'Strontium, Sr²⁺~sc_sr~~300~For celestite.', 'Iron, Fe²⁺~sc_fe~~10~Counts in the balance, and a little in the ionic strength. Much of it can come from the pipe.',
+'Chloride, Cl⁻~sc_cl~~52000~The largest ion. A titration is on [[chem]].', 'Sulphate, SO4²⁻~sc_so4~~20~Sea water brings about 2,700. Already 200 lifts barite to 0.98.', 'Bicarbonate, HCO3⁻~sc_hco3~~600~The alkalinity, best measured on location. Half of it lowers calcite by 0.30.', 'Carbonate, CO3²⁻~sc_co3~~0~Only there when the pH is above about 8.3.'],
+outputs: ['Oddo–Tomson Saturation Indices~0 is saturated. Above 0 the scale can form, above 0.5 it is likely. Each step of 1 is ten times over.', 'Langelier index, LSI~Calcium carbonate in fresh or slightly salty water, up to 10,000 mg/L.', 'Stiff–Davis index, S&DSI~The same for salty water. Between -0.2 and 0.2 take it as neutral.',
+'Langelier saturation pH, pHs~The pH at which this water would be saturated.', 'Stiff–Davis K~A step of the calculation. The 1965 line of Langelier is for comparison only.', 'Charge balance~Positive and negative ions have to be equal. The rest is error of the analysis.', 'Ionic strength~How salty the water is, for the indices.', 'TDS used~Your measured value or the sum of the ions.', 'Total alkalinity as CaCO3~The form most laboratories print.',
+'Saturation Index vs Temperature~The same water at other temperatures. The table behind the fold has the numbers.'],
+verdicts: ['✓~analysis acceptable~The analysis can be used.', '⚠~questionable~Look for a missing ion or a typing error before you use the indices.', '✗~poor (above~Do not use the indices. Take a new sample.', '✓~undersaturated~This scale does not form here.', '⚠~marginal scaling~It can form slowly. Watch the pressure drop over the choke and the strainers.',
+'✗~scale likely~Plan an inhibitor upstream of this place, see [[cheminj]], or keep the waters apart.', '⚠~Langelier index is outside~The water is too salty for it. Read Stiff–Davis and Oddo–Tomson.', '⚠~Stiff–Davis chart~Too hot for the chart. Read Oddo–Tomson.', '⚠~Langelier chart fit~Too hot for the chart. Read Oddo–Tomson.'],
+method: ['Balance in meq/L. Oddo and Tomson for calcite, barite, celestite, gypsum and anhydrite, with temperature, pressure and ionic strength.', 'Langelier from the chart fit of ASTM D3739, Stiff–Davis from that of ASTM D4582.'],
+limits: ['It says whether a scale can form, not how fast or how much.', 'Iron scales, salt plugs and naphthenates are not judged.', 'The pH of a sample that lost its gas is too high, so calcite looks worse than it is downhole.'],
+example: { title: 'The same water, cooled in the line', set: SC, setup: ['The brine of the page at {{120|temperature}} in place of {{180|temperature}}.'], result: ['Charge balance 0.13 %: ✓.', 'Calcite falls from 0.83 to 0.23, still ⚠. Barite climbs from -0.02 to 0.22 and turns ⚠.'], check: FLOW },
+problems: ['Two waters will meet~Type the blend: every ion times its share. One water brings barium, the other sulphate, and alone both look clean.', 'A mineral shows a dash~One of its ions is 0. That is fine when the laboratory looked for it.', '“Calcium is needed”~The indices need calcium and bicarbonate or carbonate. Get them from the laboratory.',
+'The indices do not agree~Trust Oddo–Tomson at reservoir and line conditions. The other two were made for water plants.'] }] }
+} };
+} });
+})();
+
+// === SELF-TEST ===
+(function () { /* content is checked by tests/help-content.test.js and tests/help-topics.test.js */ })();

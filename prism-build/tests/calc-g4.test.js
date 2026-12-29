@@ -446,7 +446,7 @@ module.exports = [
       assert.near(rv(app, 'av_res', 'discharge'), 440, 1e-6);
       assert.near(rv(app, 'av_res', 'Bypass'), 390, 1e-6);
       assert.near(rv(app, 'av_res', 'Recirc Flow'), 500 * 0.158987 / 24, 0.01);
-      assert.includes(rvText(app, 'av_res', 'Recommended Valve'), '1.5"');
+      assert.includes(rvText(app, 'av_res', 'Valve size for the recirculation flow'), '1.5"');      // 6.6: the row says what the size is for
       set(app, { av_qmin: 6000 }); app.win.calcARC();
       assert.match(errText(app, 'av_res'), /Min process flow/);
       set(app, { av_qmin: '' }); app.win.calcARC();

@@ -37,7 +37,7 @@ function rvText(app, resId, label) {
   return r ? r.v : null;
 }
 function errText(app, resId) {
-  return app.findAll('#' + resId + ' .val-error').map((e) => e.textContent).join(' | ');
+  return app.findAll('#' + resId + ' .val-error,#' + resId + ' .as-fault').map((e) => e.textContent).join(' | ');
 }
 function noBadNumbers(assert, app, where) {
   const t = String(app.el('pgBody').textContent || '');
@@ -530,7 +530,6 @@ module.exports = [
     wp: WP,
     run(app, assert) {
       app.hook.nav('fluid');
-      app.click('flt2');
       set(app, { bp_api: 45, bp_gor: 300, bp_gg: 0.7, bp_st: 110, bp_sp: 500, bp_rt: 440 });
       app.win.calcBubblePoint();
       const ygs = 0.7 * (1 + 5.912e-5 * 45 * 110 * Math.log10(514.7 / 114.7));        // 0.83356
@@ -543,7 +542,6 @@ module.exports = [
       assert.match(errText(app, 'bp_res'), /too low/);
       noBadNumbers(assert, app, 'fluid bp');
 
-      app.click('flt3');
       set(app, { sf_sp: 710, sf_st: 121, sf_gg: 0.751, sf_api: 52 });
       app.win.calcShrinkage();
       const go = 141.5 / 183.5;
@@ -574,13 +572,11 @@ module.exports = [
     },
   },
   {
-    name: 'G2 fluid metric (fix): API tab stays tagged in °C after Bubble Point → API Gravity',
+    name: 'G2 fluid metric (fix): the API calculator is tagged in °C',
     wp: WP,
     run(app, assert) {
       setMetric(app, true);
-      app.hook.nav('fluid');
-      app.click('flt2');
-      app.click('flt1');
+      app.hook.nav('fluid');      // 6.6: the calculators stand open beside each other, no tabs
       app.flush(50);
       const t = app.el('fp_t');
       assert.equal(t.getAttribute('data-wts-unit-cat'), 'temperature');
@@ -734,7 +730,6 @@ module.exports = [
     run(app, assert) {
       setMetric(app, true);
       app.hook.nav('fluid');
-      app.click('flt2');
       const C = (f) => (f - 32) * 5 / 9;
       const lab = (id) => String(app.el(id).parentNode.querySelector('label').textContent);
       assert.includes(lab('bp_sp'), 'kPa(g)'); assert.includes(lab('bp_rt'), '°C'); assert.includes(lab('bp_gor'), 'Sm³/Sm³'); // 4.7 (units-07): standard gas volumes read Sm³
@@ -744,10 +739,9 @@ module.exports = [
       const pb = 18.2 * (Math.pow(300 / ygs, 0.83) * Math.pow(10, 0.00091 * 440 - 0.0125 * 45) - 1.4);
       assert.rel(rv(app, 'bp_res', 'Bubble Point Pressure', 0), pb * 6.89476, 2e-4);        // kPa(a)
       assert.ok(!/psia/.test(String(app.el('bp_res').textContent)), 'no psia in metric');
-      app.click('flt3');
       assert.includes(lab('sf_sp'), 'kPa(g)'); assert.includes(lab('sf_st'), '°C');
       set(app, { sf_sp: 710 * 6.89476, sf_st: C(121), sf_gg: 0.751, sf_api: 52 });
-      clickIn(app, '#fluid_body > [data-pane]:not([data-pane-off])', 'Calculate');   // the open tab: the Bubble Point tab stays in the page
+      app.win.calcShrinkage();
       const go = 141.5 / 183.5;
       const rs = 0.751 * Math.pow((724.7 / 18.2 + 1.4) * Math.pow(10, 0.0125 * 52 - 0.00091 * 121), 1.2048);
       const bo = 0.9759 + 0.00012 * Math.pow(rs * Math.sqrt(0.751 / go) + 1.25 * 121, 1.2);
