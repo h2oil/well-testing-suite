@@ -34,10 +34,10 @@ const CAPS = {
   '48-calc-help-t-schematic.js': 57.95, '48-calc-help-t-prism.js': 151.3, '48-calc-help-t-gaslift.js': 24.45, '48-calc-help-t-gasdeliv.js': 11.8, '48-calc-help-t-oilipr.js': 10.35,
   '48-calc-help-t-buildup.js': 43.56, '48-calc-help-t-wellperf.js': 117, '48-calc-help-t-welldyn.js': 42, '48-calc-help-t-testlog.js': 34.7, '48-calc-help-t-wellpages.js': 12.25,
   '48-calc-help-t-flowline.js': 40.8, '48-calc-help-t-hydrate.js': 24, '48-calc-help-t-cheminj.js': 35.3, '48-calc-help-t-gasmeter.js': 16.91, '48-calc-help-t-oilmeter.js': 20.99,
-  '48-calc-help-t-proving.js': 17.45, '48-calc-help-t-sepqc.js': 18.5, '48-calc-help-t-modbus.js': 31.6, '48-calc-help-t-wellos.js': 23.1, '48-calc-help-t-historian.js': 14.7,
+  '48-calc-help-t-proving.js': 17.45, '48-calc-help-t-sepqc.js': 18.5, '48-calc-help-t-modbus.js': 31.65, '48-calc-help-t-wellos.js': 23.35, '48-calc-help-t-historian.js': 14.7,
   '48-calc-help-t-choke.js': 26.6, '48-calc-help-t-esd.js': 21.4, '48-calc-help-t-h2sroe.js': 9.35, '48-calc-help-t-separation.js': 26.75, '48-calc-help-t-flare.js': 27.6,
   '48-calc-help-t-emissions.js': 12.33, '48-calc-help-t-wellkill.js': 31.35, '48-calc-help-t-integrity.js': 31.9, '48-calc-help-t-wellfluids.js': 19.2, '48-calc-help-t-fluids.js': 24.5,
-  '48-calc-help-t-sizing.js': 22.6, '48-calc-help-t-electrical.js': 21.3,
+  '48-calc-help-t-sizing.js': 23.6, '48-calc-help-t-electrical.js': 21.75,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
 // per-file cap rises by about 5 %; welltest (+4 kB) and simcourse (+1 kB) also carry the v3.3.1 DS-101 / T-202 content. The caps
@@ -291,7 +291,9 @@ const CAPS = {
 // t-integrity 30.85 → 31.9 (measured 31,865 B), t-wellkill 30.6 → 31.35 (31,301), t-schematic 57.7 → 57.95 (57,939), t-wells 15.4 → 15.6 (15,593); topics integrity 36.5 → 37.6, wellkill 35.2 → 36,
 // schematic 65 → 65.3, bottomsup 20 → 20.2 KiB; SUM_CAP 1311.5 → 1311.65 (measured 1,311,617 with this group alone). GZIP_CAP holds. Together with the other groups the lead adds the differences.
 // 6.6, repairs R4 (the same rule): the Readings table, the whole test, example tabs, Enter along the run: t-testlog + 0.75, t-gasmeter + 0.11, t-proving + 0.43, t-sepqc + 0.35, t-choke + 0.1 kB, guide testlog 38 → 38.9 KiB.
-const SUM_CAP = 1312.4 * KB, GZIP_CAP = 438.6 * KB;
+// 6.6, repair R5 (people used the finished app): cables together, wall you have, vapour pressure, plunger pump, Rate: start / end, Find a tag. t-sizing 22.6 → 23.6 kB, t-electrical 21.3 → 21.75,
+// t-wellos 23.1 → 23.35, t-modbus 31.6 → 31.65 (measured 23,587, 21,723, 23,320 and 31,602 B). SUM_CAP 1311.5 → 1313.2, GZIP_CAP 438.6 → 439.2 kB.
+const SUM_CAP = 1314.1 * KB, GZIP_CAP = 439.2 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 6.4: modules whose topics belong to their tabs. tests/help-topics.test.js opens every tab of them and checks labels, fields, bold words, marks and examples; here they
 // are read as texts only (their page opens empty, without the fields).

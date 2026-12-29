@@ -87,7 +87,7 @@ module.exports = [
       app.flush(5); const W = app.win; go(app, 'tank'); const K = W.WTS_pageKit.get('tank'); assert.strictEqual(K.form, 'B'); assert.strictEqual(app.findAll('.pgk-cards>.card').length, 5);
       app.findAll('.pgk-cards>.card').forEach((c) => { assert.ok(c.querySelector('.wts-in .fg-item') && c.querySelector('.wts-out .rrow'), 'fields left, result right'); });
       const other = app.$('tv_res').firstElementChild; enter(app, 'tr_fl', '48'); assert.match(text(app.$('tr_res')), /Fill %100%/); assert.strictEqual(app.$('tv_res').firstElementChild, other, 'the other cards are not touched');
-      const row = Array.from(app.$('tr_res').querySelectorAll('.rrow')).find((r) => /^Fluid Volume/.test(text(r))), b = Array.from(row.querySelectorAll('button')); assert.deepStrictEqual(b.map(text), ['start', 'end', 'weigh']);
+      const row = Array.from(app.$('tr_res').querySelectorAll('.rrow')).find((r) => /^Fluid Volume/.test(text(r))), b = Array.from(row.querySelectorAll('button')); assert.deepStrictEqual(b.map(text), ['Rate: start', 'Rate: end', 'Weight']);
       const was = [F.stored(app, app.$('tk_v2')), F.stored(app, app.$('tw_gal'))]; app.click(b[1]); app.flush(50); const bbl = 48 * 120 * 60 / 9702; assert.ok(Math.abs(parseFloat(F.stored(app, app.$('tk_v2'))) - bbl) < 1e-4); assert.match(text(app.$('tk_res')), /35\.622 BPH/);
       app.click(Array.from(app.findAll('.wts-msg button')).find((x) => text(x) === 'Undo')); app.flush(50); assert.strictEqual(F.stored(app, app.$('tk_v2')), was[0]); assert.match(text(app.$('tk_res')), /5\.2 BPH/);
       app.click(app.$('tr_res').querySelectorAll('.pgk-give button')[2]); app.flush(50); assert.ok(Math.abs(parseFloat(F.stored(app, app.$('tw_gal'))) - 48 * 120 * 60 / 231) < 1e-2);

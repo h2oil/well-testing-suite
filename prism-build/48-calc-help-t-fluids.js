@@ -76,7 +76,7 @@ example: { title: 'Three numbers for one oil', set: FL, setup: ['The page as it 
 problems: ['A calculator says “typical values, not in the report”~Nobody typed into it yet. Press these words, or type a value, and the report takes it. **take out of the report** in the same place puts it out again.', '“GOR is too low for the Standing correlation”~The GOR is under the range of the formula. Check the number and its unit.',
 'Which shrinkage goes into the test report?~The one measured on location. Use this one to check it, or when nothing was measured.', 'The API differs from the last test~Check the temperature first, then water in the sample. One per cent of water makes the oil look heavier.'] }] },
 
-gaspvt: { route: 'gaspvt', reviewed: V, reviewedSrc: '5873beef', units: 'dual', keywords: ['Z-factor', 'DAK', 'Hall-Yarborough', 'sour gas', 'Fpv', 'Bg', 'gas density', 'viscosity', 'speed of sound', 'Cp/Cv'],
+gaspvt: { route: 'gaspvt', reviewed: V, reviewedSrc: '39068254', units: 'dual', keywords: ['Z-factor', 'DAK', 'Hall-Yarborough', 'sour gas', 'Fpv', 'Bg', 'gas density', 'viscosity', 'speed of sound', 'Cp/Cv'],
 purpose: 'Properties of natural gas at one pressure and temperature: Z by two methods, Bg, density, viscosity, k and speed of sound.', boldExempt: [],
 notDocumented: [{ id: 'gp_calc', why: 'the page calculates after every entry; the button has no place on the screen' }],
 refs: [{ std: 'DAK (1975); Hall–Yarborough (1973); Wichert–Aziz (1972)', note: 'Z' }, { std: 'AGA Report No. 3', note: 'Fpv' }], related: ['gascalc', 'aga3', 'hydrate', 'chokeperf'],

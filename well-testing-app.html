@@ -10618,12 +10618,13 @@ function renderTank(body){
       </div>
     </div>`;
     loadInputs('tank',TANK_IDS);
-    // 6.6: five small calculators, result beside the fields; "start", "end" and "weigh" hand a volume to the cards at the right
-    const vol = (id, label, title, per) => ({ id, label, title, value: res => (window._tankOut||{})[res] / per });
+    // 6.6: five small calculators, result beside the fields; "Rate: start", "Rate: end" and "Weight" hand a volume to the cards at the right
+    const toRate = () => { const c=$('tk_t1'); if(c.getBoundingClientRect().top>window.innerHeight&&window.WTS_panes&&window.WTS_panes.reveal) window.WTS_panes.reveal(c,{ring:true}); };   // on a phone the rate stands two screens lower: after its second volume it comes into view
+    const vol = (id, label, title, per, then) => ({ id, label, title, then, value: res => (window._tankOut||{})[res] / per });
     if(window.WTS_pageKit) window.WTS_pageKit.mount('tank', body, {
         form: 'B', live: __UNIT_RECALC.tank,
         rules: { tr_fl:['Fluid level',0,Infinity], tv_fl:['Fluid level',0,Infinity], tc_fl:['Fluid level',0,Infinity], tk_v1:['Initial volume',0,Infinity], tk_v2:['Final volume',0,Infinity], tk_t1:['Start time',0,Infinity], tk_t2:['End time',0,Infinity] },
-        give: [{ row:'Fluid Volume', items: [vol('tk_v1','start','Fluid volume as the initial volume of the rate',9702), vol('tk_v2','end','Fluid volume as the final volume of the rate',9702), vol('tw_gal','weigh','Fluid volume into the weight of the tank',231)] }]
+        give: [{ row:'Fluid Volume', items: [vol('tk_v1','Rate: start','Fluid volume as the initial volume of the rate',9702), vol('tk_v2','Rate: end','Fluid volume as the final volume of the rate',9702,toRate), vol('tw_gal','Weight','Fluid volume into the weight of the tank',231)] }]
     });
 }
 // The tank results follow the unit system (_tankMetric), so re-run the ones on
@@ -10746,6 +10747,7 @@ function renderVessel(body){
             <div class="fg-item"><label>Allowable Stress (psi)</label><input type="number" id="vs_s" value="17500"><span class="vs-steel"></span></div>
             <div class="fg-item"><label>Joint Efficiency</label><input type="number" id="vs_e" value="1" step="0.01"></div>
             <div class="fg-item"><label>Corrosion Allowance (in)</label><input type="number" id="vs_ca" value="0.125" step="0.001"></div>
+            <div class="fg-item"><label>Wall you have (in)</label><input type="number" id="vs_tm" value="" step="0.001" placeholder="optional" aria-label="Wall you have"></div>
           </div>
           <div class="btn-row"><button class="btn btn-primary" onclick="calcVesselShell()">Calculate Shell</button></div>
           <div id="vs_res"></div>
@@ -10760,18 +10762,29 @@ function renderVessel(body){
             <div class="fg-item"><label>Allowable Stress (psi)</label><input type="number" id="vh_s" value="17500"><span class="vs-steel"></span></div>
             <div class="fg-item"><label>Joint Efficiency</label><input type="number" id="vh_e" value="1" step="0.01"></div>
             <div class="fg-item"><label>Corrosion Allowance (in)</label><input type="number" id="vh_ca" value="0.125" step="0.001"></div>
+            <div class="fg-item"><label>Wall you have (in)</label><input type="number" id="vh_tm" value="" step="0.001" placeholder="optional" aria-label="Wall you have"></div>
           </div>
           <div class="btn-row"><button class="btn btn-primary" onclick="calcVesselHead()">Calculate Head</button></div>
           <div id="vh_res"></div>
         </div>
       </div>
     </div>`;
-    loadInputs('vessel',['vs_p','vs_r','vs_s','vs_e','vs_ca','vh_p','vh_d','vh_s','vh_e','vh_ca']);
+    loadInputs('vessel',['vs_p','vs_r','vs_s','vs_e','vs_ca','vs_tm','vh_p','vh_d','vh_s','vh_e','vh_ca','vh_tm']);
     if(window.WTS_utilityForms) window.WTS_utilityForms.vessel(body);   // 6.6: the form of the page (48-calc-pk-utilities.js)
 }
 // 6.6: the allowable stress of the two usual plate steels under both fields (ASME II-D, today and before 1999), in the unit of the header; a line when more is typed.
 function _vesselSteel(){ const p=v=>_uFmt(v,'pressure',0,'psi'); document.querySelectorAll('#pgBody .vs-steel').forEach(e=>{ e.textContent='SA-516 Gr.70: '+p(20000)+'. SA-285 Gr.C: '+p(15700)+'. Vessels built before 1999: '+p(17500)+' and '+p(13800)+'.'; }); }
-function _vesselStrong(S){ return S>20000?`<div style="color:var(--yellow)">⚠ More than SA-516 Gr.70 is allowed (${_uFmt(20000,'pressure',0,'psi')}). Right only for a stronger steel: take the allowable stress of ASME II-D, not the yield or tensile strength.</div>`:''; }
+function _vesselStrong(S){ return S>20000*1.005?`<div style="color:var(--yellow)">⚠ More than SA-516 Gr.70 is allowed (${_uFmt(20000,'pressure',0,'psi')}). Right only for a stronger steel: take the allowable stress of ASME II-D, not the yield or tensile strength.</div>`:''; }
+// 6.6: the wall somebody measured, judged with the formula of the card turned round: Pw = the pressure it holds, lim = 0.385·S·E, above which the formula does not hold.
+function _vesselWall(tm,tP,CA,Pw,lim,thick){
+    if(!(tm>0)) return '';
+    const L=t=>_uMetric()?fmt(t*25.4,2)+' mm':fmt(t,4)+' in',p=v=>_uFmt(v,'pressureG',0,'psig'),st=tm<tP*(1-1e-9)?['✗','red']:tm<(tP+CA)*(1-1e-9)?['⚠','yellow']:['✓','green'];
+    if(thick) return '<div style="color:var(--red)">✗ The wall you have is not judged: the formula does not hold for this pressure.</div>';
+    const row=`<div class="rrow"><span class="rl">Pressure the wall you have holds</span><span class="rv" style="color:var(--${st[1]})">${Pw>lim?'more than '+p(Math.floor(lim)):p(Math.floor(Pw))}</span></div>`;
+    return row+(st[0]==='✗'?`<div style="color:var(--red)">✗ The wall you have is too thin: ${L(tm)}, the pressure needs ${L(Math.ceil(tP*1e4)/1e4)}. Lower the pressure or take the vessel out of service.</div>`
+        :st[0]==='⚠'?`<div style="color:var(--yellow)">⚠ The wall you have holds the pressure today, but only ${L(Math.floor((tm-tP)*1e4)/1e4)} is left to corrode, less than the allowance of ${L(CA)}.</div>`
+        :`<div style="color:var(--green)">✓ The wall you have holds the design pressure, with the whole corrosion allowance left.</div>`);
+}
 // Shared input checks for the shell / head cards (NaN inputs used to print "NaN in").
 function _vesselInputErrors(P,dim,dimLabel,S,E,CA){
     const e=[];
@@ -10783,8 +10796,8 @@ function _vesselInputErrors(P,dim,dimLabel,S,E,CA){
     return e;
 }
 window.calcVesselShell=function(){
-    const P=parseFloat($('vs_p').value),R=parseFloat($('vs_r').value),S=parseFloat($('vs_s').value),E=parseFloat($('vs_e').value),CA=parseFloat($('vs_ca').value);
-    saveInputs('vessel',['vs_p','vs_r','vs_s','vs_e','vs_ca']);_vesselSteel();
+    const P=parseFloat($('vs_p').value),R=parseFloat($('vs_r').value),S=parseFloat($('vs_s').value),E=parseFloat($('vs_e').value),CA=parseFloat($('vs_ca').value),tm=parseFloat($('vs_tm').value);
+    saveInputs('vessel',['vs_p','vs_r','vs_s','vs_e','vs_ca','vs_tm']);_vesselSteel();
     const vErr=_vesselInputErrors(P,R,'Inside radius',S,E,CA);
     if(vErr.length){$('vs_res').innerHTML=vErr.map(e=>'<div class="val-error">'+e+'</div>').join('');return;}
     const denom=S*E-0.6*P;if(denom<=0){$('vs_res').innerHTML='<div class="val-error">Pressure exceeds material limits</div>';return;}
@@ -10797,13 +10810,13 @@ window.calcVesselShell=function(){
     $('vs_res').innerHTML=`<div class="rbox" style="margin-top:12px"><div class="rbox-title">Shell Wall Thickness</div>
         <div class="rrow"><span class="rl">Min Wall (without CA)</span><span class="rv">${_uMetric()?fmt(tP*25.4,2)+' mm ('+fmt(tP,4)+' in)':fmt(tP,4)+' in ('+fmt(tP*25.4,2)+' mm)'}</span></div>
         <div class="rrow"><span class="rl">Min Wall (with CA)</span><span class="rv">${_uMetric()?fmt(t*25.4,2)+' mm ('+fmt(t,4)+' in)':fmt(t,4)+' in ('+fmt(t*25.4,2)+' mm)'}</span></div>
-        <div class="rrow"><span class="rl">Validity (UG-27(c)(1) thin wall)</span><span class="rv" style="color:${thick?'var(--red)':'var(--green)'}">${thick?'✗ Outside thin-wall limits (P &gt; 0.385·S·E or t &gt; R/2) — use ASME VIII-1 Appendix 1-2':'✓ Within limits (P ≤ 0.385·S·E, t ≤ R/2)'}</span></div>
-        ${_vesselStrong(S)}
+        <div class="rrow"><span class="rl">Validity (UG-27(c)(1) thin wall)</span><span class="rv" style="color:${thick?'var(--red)':'var(--green)'}">${thick?'✗ Outside thin-wall limits (P &gt; 0.385·S·E or t &gt; R/2) — use ASME VIII-1 Appendix 1-2':'✓ Formula valid (P ≤ 0.385·S·E, t ≤ R/2)'}</span></div>
+        ${_vesselWall(tm,tP,CA,S*E*tm/(R+CA+0.6*tm),0.385*S*E,thick)}${_vesselStrong(S)}
     </div>`;
 };
 window.calcVesselHead=function(){
-    const P=parseFloat($('vh_p').value),D=parseFloat($('vh_d').value),S=parseFloat($('vh_s').value),E=parseFloat($('vh_e').value),CA=parseFloat($('vh_ca').value);
-    saveInputs('vessel',['vh_p','vh_d','vh_s','vh_e','vh_ca']);_vesselSteel();
+    const P=parseFloat($('vh_p').value),D=parseFloat($('vh_d').value),S=parseFloat($('vh_s').value),E=parseFloat($('vh_e').value),CA=parseFloat($('vh_ca').value),tm=parseFloat($('vh_tm').value);
+    saveInputs('vessel',['vh_p','vh_d','vh_s','vh_e','vh_ca','vh_tm']);_vesselSteel();
     const vErr=_vesselInputErrors(P,D,'Inside diameter',S,E,CA);
     if(vErr.length){$('vh_res').innerHTML=vErr.map(e=>'<div class="val-error">'+e+'</div>').join('');return;}
     const denom=2*S*E-0.2*P;if(denom<=0){$('vh_res').innerHTML='<div class="val-error">Pressure exceeds material limits</div>';return;}
@@ -10815,7 +10828,7 @@ window.calcVesselHead=function(){
     $('vh_res').innerHTML=`<div class="rbox" style="margin-top:12px"><div class="rbox-title">Head Wall Thickness</div>
         <div class="rrow"><span class="rl">Min Wall (without CA)</span><span class="rv">${_uMetric()?fmt(tP*25.4,2)+' mm ('+fmt(tP,4)+' in)':fmt(tP,4)+' in ('+fmt(tP*25.4,2)+' mm)'}</span></div>
         <div class="rrow"><span class="rl">Min Wall (with CA)</span><span class="rv">${_uMetric()?fmt(t*25.4,2)+' mm ('+fmt(t,4)+' in)':fmt(t,4)+' in ('+fmt(t*25.4,2)+' mm)'}</span></div>
-        ${thick?'<div style="color:var(--red)">✗ Outside the thin-wall limits (P &gt; 0.385·S·E): this formula does not hold.</div>':''}${_vesselStrong(S)}
+        ${thick?'<div style="color:var(--red)">✗ Outside the thin-wall limits (P &gt; 0.385·S·E): this formula does not hold.</div>':''}${_vesselWall(tm,tP,CA,2*S*E*tm/(D+2*CA+0.2*tm),0.385*S*E,thick)}${_vesselStrong(S)}
     </div>`;
 };
 
@@ -10831,7 +10844,7 @@ function renderElec(body){
         <div class="card"><div class="card-title">3-Phase Motor Current</div>
           <div class="fg">
             <div class="fg-item"><label>Supply Voltage (V)</label><input type="number" id="el_v" value="440"></div>
-            <div class="fg-item"><label>Power Rating (kW)</label><input type="number" id="el_kw" value="100"></div>
+            <div class="fg-item"><label>Power Rating (kW)</label><input type="number" id="el_kw" value="100"><span>kW from the supply: plate kW ÷ efficiency, about 0.9.</span></div>
             <div class="fg-item"><label>Power Factor</label><input type="number" id="el_pf" value="0.875" step="0.001"></div>
           </div>
           <div class="btn-row"><button class="btn btn-primary" onclick="calcElec()">Calculate</button></div>
@@ -10869,7 +10882,7 @@ window.calcElec=function(){
     // Guard: I = P/(√3·V·pf) is undefined for V ≤ 0 and pf outside (0,1].
     if(!(V>0)||!(PF>0&&PF<=1)||!(kW>=0)){$('el_res').innerHTML='<div class="val-error">Enter a voltage &gt; 0, a power &ge; 0 and a power factor between 0 and 1.</div>';return;}
     const I=kW*1000/(Math.sqrt(3)*V*PF);
-    const Istart=I*7;
+    const Istart=I*7; window._elecI=I;
     $('el_res').innerHTML=`<div class="rbox" style="margin-top:12px"><div class="rbox-title">Motor Current</div>
         <div class="rrow"><span class="rl">Full Load Current</span><span class="rv">${fmt(I,1)} Amps</span></div>
         <div class="rrow"><span class="rl">Startup Current (~7×)</span><span class="rv">${fmt(Istart,0)} Amps</span></div>
@@ -11746,7 +11759,8 @@ function renderPumpSz(body){
         <table class="dtable"><tr><th>Viscosity</th><th>Pump Type</th></tr>
         <tr><td>&lt; 100 cP</td><td>Centrifugal</td></tr>
         <tr><td>100 – 200 cP</td><td>Borderline</td></tr>
-        <tr><td>&gt; 200 cP</td><td>Positive Displacement</td></tr></table>
+        <tr><td>&gt; 200 cP</td><td>Positive Displacement</td></tr>
+        <tr><td>Any, below 5 m³/h and above 1,000 m of head</td><td>Positive Displacement (plunger)</td></tr></table>
       </div>
     </div></div>`;
     loadInputs('pumpsz',['ps_q','ps_liq','ps_api','ps_mu','ps_t','ps_ps','ps_pd','ps_hs','ps_hd','ps_ls','ps_ld','ps_pipe','ps_eff','ps_vp']);
@@ -11803,7 +11817,9 @@ window.calcPumpSz=function(){
     const NPSHa=Ps_head+Hs-hf_suc-Pvap_head;
     // Pump type
     const mu_cP=mu*1000;
-    const pumpType=mu_cP>200?'Positive Displacement':mu_cP>100?'Borderline — Consider PD':'Centrifugal';
+    // 6.6: no usual centrifugal pump gives very little flow at a very high head: below 5 m³/h and above 1,000 m a plunger pump (an assumption of this page)
+    const plunger=Q_m3s*3600<5&&TDH>1000;
+    const pumpType=plunger?'Positive Displacement (plunger)':mu_cP>200?'Positive Displacement':mu_cP>100?'Borderline — Consider PD':'Centrifugal';
     const stages=Math.ceil(TDH/50);
     window._pumpsz={V,TDH,hf_suc,hf_dis,NPSHa};   // 6.6: the page shows heads in the unit of the header; the report keeps m
     // 6.6: what the numbers say about the suction side
@@ -11815,9 +11831,14 @@ window.calcPumpSz=function(){
         const psat=Math.pow(10,T<=100?8.07131-1730.63/(233.426+T):8.14019-1810.94/(244.485+T))/51.7149;
         if((psat-Pvap)*perPsi>0.5) say.push(['yellow','⚠ Pure water at '+_uFmt(T*1.8+32,'temperature',0,'°F')+' has a vapour pressure of '+pa(psat)+', you entered '+pa(Pvap)+'. With '+pa(psat)+' the NPSH available is '+hm(NPSHa-(psat-Pvap)*perPsi,1)+'.']);
     }
-    if(liq==='oil'&&Ps>0&&Pvap<0.5*(Ps+Patm)) say.push(['yellow','⚠ Oil straight from a separator or surge tank at '+_uFmt(Ps,'pressureG',0,'psig')+' is about to boil: enter '+pa(Ps+Patm)+' as vapour pressure. The NPSH available is then '+hm(NPSHa-(Ps+Patm-Pvap)*perPsi,2)+'.']);
+    if(plunger) say.push(['text2','Less than 5 m³/h at more than 1,000 m of head is work for a plunger pump. This limit is a rule of thumb of the page.']);
+    // crude that still gives off gas boils at the pressure it lies under. A ⚠ while the vapour pressure is the one the page opens with, or the oil is light; else a line without one
+    if(liq==='oil'&&Pvap<0.9*(Ps+Patm)){
+        const first=Math.abs(Pvap-2)<0.001,t='Oil straight from a separator or a fresh tank boils at the pressure there, '+pa(Ps+Patm)+'. The NPSH available is then '+hm(NPSHa-(Ps+Patm-Pvap)*perPsi,2)+'.';
+        say.push(first?['yellow','⚠ '+t+' Enter that vapour pressure or a measured one: '+pa(2)+' is only the start value.']:API>=45?['yellow','⚠ '+t+' Light oil: enter that vapour pressure unless yours was measured at this temperature.']:['text2',t]);
+    }
     if(V>1.524) say.push(['yellow','⚠ The liquid runs at '+vm(V)+'. Usual limits: '+vm(1.524)+' in a suction line, '+vm(4.572)+' in a discharge line. The page has one pipe size for both sides: take a larger suction line'+(V>4.572?' and a larger discharge line':'')+'.']);
-    const sayHTML=say.map(x=>`<div style="color:var(--${x[0]})">${x[1]}</div>`).join('');
+    const sayHTML=say.map(x=>x[0]==='text2'?`<div class="pk-say"><b class="wts-vh">Assessment</b> ${x[1]}</div>`:`<div style="color:var(--${x[0]})">${x[1]}</div>`).join('');   // the hidden word carries a line without a sign into the report
     $('ps_res').innerHTML=`<div class="rbox" style="margin-top:12px"><div class="rbox-title">Pump Sizing Results</div>
         <div class="rrow"><span class="rl">Flow Rate</span><span class="rv">${fmt(Q_m3s*3600,2)} m&sup3;/h (${fmt(Q_bpd,0)} BPD)</span></div>
         <div class="rrow"><span class="rl">Fluid Density</span><span class="rv">${fmt(rho,1)} kg/m&sup3;</span></div>
@@ -11829,7 +11850,7 @@ window.calcPumpSz=function(){
         <div class="rrow"><span class="rl">Power Required</span><span class="rv">${fmt(P_kW,2)} kW (${fmt(P_hp,2)} HP)</span></div>
         <div class="rrow"><span class="rl">NPSHa${liq==='water'?'':' (with the vapour pressure you entered)'}</span><span class="rv"${NPSHa<=0?' style="color:var(--red)"':''}>${fmt(NPSHa,2)} m</span></div>
         <div class="rrow"><span class="rl">Pump Type</span><span class="rv">${pumpType}</span></div>
-        <div class="rrow"><span class="rl">Est. Stages (centrifugal)</span><span class="rv">${stages}</span></div>
+        <div class="rrow"><span class="rl">Est. Stages (centrifugal)</span><span class="rv">${plunger?'—':stages}</span></div>
         ${_siteAtmRow()}${sayHTML}
     </div>`;
 };
@@ -13391,7 +13412,7 @@ function renderGenSz(body){
 function renderGenMotors(){
     const c=$('gs_motors');if(!c)return;
     c.innerHTML=window._genMotors.map((m,i)=>`<div class="fg-grid" style="display:grid;grid-template-columns:1fr 1fr 60px 30px;gap:6px;margin-bottom:4px">
-        <input type="number" value="${m.kw}" onchange="window._genMotors[${i}].kw=parseFloat(this.value)" placeholder="kW" aria-label="Motor ${i+1} rating (kW)" title="Motor rating (kW)"${i?'':' data-find="Motors: kW, start method, quantity"'}>
+        <input type="number" value="${m.kw}" onchange="window._genMotors[${i}].kw=parseFloat(this.value)" placeholder="kW" data-wts-entry="powerKw|kW|kW" aria-label="Motor ${i+1} rating (kW)" title="Motor rating (kW)"${i?'':' data-find="Motors: kW, start method, quantity"'}>
         <select onchange="window._genMotors[${i}].method=this.value" aria-label="Starting method" title="Starting method"><option value="dol"${m.method==='dol'?' selected':''}>DOL</option><option value="sd"${m.method==='sd'?' selected':''}>Star-Delta</option><option value="ss"${m.method==='ss'?' selected':''}>Soft Starter</option><option value="vfd"${m.method==='vfd'?' selected':''}>VFD</option></select>
         <input type="number" value="${m.qty}" min="1" onchange="window._genMotors[${i}].qty=parseInt(this.value)" placeholder="Qty" aria-label="Motor ${i+1} quantity" title="Quantity">
         <button class="btn btn-secondary" style="padding:2px 6px" onclick="dropGenMotor(${i})" aria-label="Remove motor ${i+1}" title="Remove motor">×</button>
@@ -13428,11 +13449,13 @@ window.calcGenSz=function(){
     });
     const totalRunKW=nmLoad+totalMotorKW;
     const runKVA=totalRunKW/PF;
-    // Sort by starting kVA descending, pick top 3
-    units.sort((a,b)=>(b.kw*b.sf)-(a.kw*a.sf));
     let startKVA=0;
     // 6.6: a motor draws the same kVA at its start whatever the other loads do: a power factor above 0.8 does not make it smaller
     const pfS=Math.min(PF,0.8);
+    // 6.6: the hardest case is the three starts that add most over their own running load. By kW × factor alone a large motor on a
+    // frequency drive took the place of a smaller one straight on the line that adds much more
+    const adds=u=>u.kw*u.sf/pfS-u.kw/PF;
+    units.sort((a,b)=>adds(b)-adds(a));
     units.forEach((u,i)=>{startKVA+=i<3?u.kw*u.sf/pfS:u.kw/PF;});
     startKVA+=nmLoad/PF;
     const adjStartKVA=startKVA*dipMod;
@@ -13446,6 +13469,7 @@ window.calcGenSz=function(){
     // Above the largest listed rating, say so rather than offering an undersized set.
     // 6.6: sets are built for a power factor of 0.8 (a 1250 kVA set has 1,000 kW), so the running kW with its reserve has to fit in as well
     const needKVA=Math.max(recKVA,totalRunKW*1.32/0.8),std=stdSizes.find(s=>s>=needKVA),largest=stdSizes[stdSizes.length-1];
+    window._genSz={A:std?std*1000/(Math.sqrt(3)*V):null};
     const stdKVA=std?std+' kVA ('+fmt(std*0.8,0)+' kW at pf 0.8)':'&gt; '+largest+' kVA (parallel sets / special build)';
     $('gs_res').innerHTML=`<div class="rbox" style="margin-top:12px"><div class="rbox-title">Generator Sizing Results</div>
         <div class="rrow"><span class="rl">Running Load</span><span class="rv">${fmt(totalRunKW,1)} kW (${fmt(runKVA,1)} kVA)</span></div>
@@ -13455,7 +13479,7 @@ window.calcGenSz=function(){
         <div class="rrow"><span class="rl">Full Load Current at ${fmt(recKVA,1)} kVA</span><span class="rv">${fmt(FLA,1)} A @ ${V}V</span></div>
         <div class="rrow"><span class="rl">Standard Size</span><span class="rv" style="font-weight:700;color:var(--accent)">${stdKVA}</span></div>
         ${std?`<div class="rrow"><span class="rl">Rated current of the ${std} kVA set, for breaker and cable</span><span class="rv">${fmt(std*1000/(Math.sqrt(3)*V),0)} A</span></div>`:`<div style="color:var(--red)">✗ ${fmt(needKVA,0)} kVA is above the largest set of the list, ${largest} kVA: run two or more sets side by side, or ask for a special build.</div>`}
-        <div style="font-size:11px;color:var(--text3);margin-top:6px">Worst-case starting = three largest motor starts (kW &times; start factor) + remaining running load, &times; ${fmt(dipMod,2)} starting mode. 1.6 = allowable starting-to-rated kVA ratio for the set; the governing kVA is then &times; 1.2 (future growth) &times; 1.1 (design margin) = &times; 1.32. A set is built for a power factor of 0.8: running kW &times; 1.32 &divide; 0.8 has to fit in too.</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:6px">Worst-case starting = the three motor starts (kW &times; start factor) that add most over their running load + the other loads running, &times; ${fmt(dipMod,2)} starting mode. 1.6 = allowable starting-to-rated kVA ratio for the set; the governing kVA is then &times; 1.2 (future growth) &times; 1.1 (design margin) = &times; 1.32. A set is built for a power factor of 0.8: running kW &times; 1.32 &divide; 0.8 has to fit in too.</div>
     </div>`;
 };
 
@@ -13487,8 +13511,9 @@ function renderCableSz(body){
         <div class="fg-item"><label>Load Current (A)</label><input type="number" id="cs_i" value="50"></div>
         <div class="fg-item"><label>Power Factor</label><input type="number" id="cs_pf" value="0.85" step="0.01"></div>
         <div class="fg-item"><label>One-Way Length (m)</label><input type="number" id="cs_l" value="100"></div>
-        <div class="fg-item"><label>Laying Method</label><select id="cs_lay"><option value="0.75">Enclosed (0.75)</option><option value="0.87">Tray (0.87)</option><option value="1.0" selected>Open/Ladder (1.0)</option><option value="1.05">Free Air (1.05)</option></select></div>
+        <div class="fg-item"><label>Laying Method</label><select id="cs_lay"><option value="0.75">Enclosed (0.75)</option><option value="0.87">Tray (0.87)</option><option value="1.0" selected>Open/Ladder (1.0)</option><option value="1.05">Free Air (1.05)</option></select><span>Table: copper, PVC. Buried: take Enclosed, the temperature of the ground, and one size more.</span></div>
         <div class="fg-item"><label>Ambient Temp (&deg;C)</label><input type="number" id="cs_amb" value="40"></div>
+        <div class="fg-item"><label>Cables together</label><select id="cs_grp"><option value="1">1 or apart</option><option value="2">2 (0.80)</option><option value="3">3 (0.70)</option></select></div>
       </div>
       <div class="btn-row"><button class="btn btn-primary" onclick="calcCableSz()">Calculate</button></div>
       <div id="cs_res"></div>
@@ -13497,11 +13522,11 @@ function renderCableSz(body){
       <div class="info-bar" style="margin-bottom:4px">Ampacity must be &ge; load current (derated)</div>
       <div class="info-bar">Voltage drop must be &le; 5%</div>
     </div></div></div>`;
-    loadInputs('cablesz',['cs_sys','cs_v','cs_i','cs_pf','cs_l','cs_lay','cs_amb']);
+    loadInputs('cablesz',['cs_sys','cs_v','cs_i','cs_pf','cs_l','cs_lay','cs_grp','cs_amb']);
     if(window.WTS_utilityForms) window.WTS_utilityForms.cablesz(body);   // 6.6: the form of the page (48-calc-pk-utilities.js)
 }
 window.calcCableSz=function(){
-    saveInputs('cablesz',['cs_sys','cs_v','cs_i','cs_pf','cs_l','cs_lay','cs_amb']);
+    saveInputs('cablesz',['cs_sys','cs_v','cs_i','cs_pf','cs_l','cs_lay','cs_grp','cs_amb']);window._cableSz=null;
     const sys=parseInt($('cs_sys').value),V=parseFloat($('cs_v').value),I=parseFloat($('cs_i').value);
     const PF=parseFloat($('cs_pf').value),L=parseFloat($('cs_l').value)/1000;
     const layF=parseFloat($('cs_lay').value),amb=parseFloat($('cs_amb').value);
@@ -13519,9 +13544,10 @@ window.calcCableSz=function(){
     const tempF=amb<=25?1.06:amb<=30?1.0:amb<=35?0.94:amb<=40?0.87:amb<=45?0.79:amb<=50?0.71:amb<=55?0.61:0.50;
     const cables=CABLE_AMP_PVC;
     const sinF=Math.sqrt(1-PF*PF);
-    let rows='',rec=null,last=null;
-    cables.forEach(c=>{
-        const ampDerated=c.amp*layF*tempF;
+    // 6.6: loaded cables that touch heat each other (IEC 60364-5-52, group of circuits): 0.80 for two, 0.70 for three. The load current is that of each cable
+    const GRP=[0,1,0.8,0.7],grp=parseInt($('cs_grp').value)||1;
+    const judge=(c,I,g)=>{
+        const ampDerated=c.amp*layF*tempF*GRP[g];
         // Ω/km at 90 °C: IEC 60228 R20 × (1 + 0.00393·70). ρ20/A (17.241/A) read 5–12 % low.
         const R90=cableR20('cu',c.mm2)*(1+0.00393*(90-20));
         const X=c.mm2<=16?0.09:c.mm2<=70?0.08:c.mm2<=185?0.075:0.07;
@@ -13531,13 +13557,28 @@ window.calcCableSz=function(){
         const dVpct=dV/V*100;
         const ampOK=ampDerated>=I;
         const vdOK=dVpct<=5;
+        return {ampDerated,dV,dVpct,ampOK,vdOK};
+    };
+    let rows='',rec=null,last=null;
+    cables.forEach(c=>{
+        const {ampDerated,dV,dVpct,ampOK,vdOK}=judge(c,I,grp);
         const ok=ampOK&&vdOK;
         if(ok&&!rec) rec=c;
         rows+=`<tr style="${ok&&c===rec?'background:rgba(0,200,0,0.08);font-weight:600':''}"><td>${c.mm2}</td><td${ampOK?'':' data-bad'}>${fmt(ampDerated,!ampOK&&Math.round(ampDerated)>=I?1:0)}</td><td>${fmt(dV,2)}</td><td${vdOK?'':' data-bad'}>${fmt(dVpct,!vdOK&&Number(dVpct.toFixed(2))<=5?4:2)}%</td><td>${ok?'OK':'FAIL'}</td></tr>`;   // 6.6: a number that fails never reads as if it passed
         last={mm2:c.mm2,amp:ampDerated,ampOK,vdOK,dVpct};
     });
+    window._cableSz={mm2:rec?rec.mm2:null};
+    // none fits: how many cables together do carry it, tried with the numbers that are to be typed
+    let help='';
+    if(!rec){
+        const big=cables[cables.length-1],each=n=>I/n>=10?Math.ceil(I/n-1e-9):Math.ceil(I/n*10-1e-9)/10;
+        const n=grp===1?[2,3].find(k=>{const j=judge(big,each(k),k);return j.ampOK&&j.vdOK;}):0,more=n?`${n===2?'two':'three'} cables side by side: set Cables together to ${n} and type ${fmt(each(n),1)} A, the current of each.`:'';
+        const alone=last.ampOK?'Shorten the run or raise the voltage':'';
+        help=grp>1?(alone||'Lay the cables apart from each other, share the load between more of them, or raise the voltage')+'.'
+            :n?(alone?alone+', or lay ':'Lay ')+more:(alone||'Two or three cables that touch do not carry it either: lay cables apart from each other, open and in the shade, or raise the voltage')+'.';
+    }
     $('cs_res').innerHTML=`<div class="rbox" style="margin-top:12px"><div class="rbox-title">Recommended: ${rec?rec.mm2+' mm²':'None fit'}</div>
-      <table class="dtable"><tr><th>mm²</th><th>Ampacity (A)</th><th>&Delta;V</th><th>&Delta;V %</th><th>Status</th></tr>${rows}</table>${rec?'':`<div style="color:var(--red)">✗ No cable of the list fits. The largest, ${last.mm2} mm², carries ${fmt(last.amp,0)} A here and loses ${fmt(last.dVpct,2)} %. ${last.ampOK?'Shorten the run or raise the voltage.':'Lay two cables side by side and enter half the current for each'+(last.vdOK?'.':', or raise the voltage.')}</div>`}</div>`;
+      <table class="dtable"><tr><th>mm²</th><th>Ampacity (A)</th><th>&Delta;V</th><th>&Delta;V %</th><th>Status</th></tr>${rows}</table>${rec?'':`<div style="color:var(--red)">✗ No cable of the list fits. The largest, ${last.mm2} mm², carries ${fmt(last.amp,0)} A here and loses ${fmt(last.dVpct,2)} %. ${help}</div>`}${grp>1?`<div class="pk-say"><b class="wts-vh">Assessment</b> ${grp} cables that touch heat each other: each carries ${fmt(GRP[grp],2)} of its current. Load Current is that of one cable.</div>`:''}</div>`;
 };
 
 // ── Voltage Drop Check ──
@@ -13596,7 +13637,7 @@ window.calcVDrop=function(){
     // 6.6: the page judges the drop only. A current no cable of this size carries says so (1.5 / 1.2 times the PVC table of Cable Sizing for XLPE / PVC in free air, 0.77 for aluminium)
     const carries=CABLE_AMP_PVC.find(c=>c.mm2===mm2).amp*(ins==='xlpe'?1.5:1.2)*(con==='cu'?1:0.77);
     const load=I>carries?`<div style="color:var(--yellow)">⚠ ${fmt(I,1)} A is more than a ${mm2} mm² multi-core ${con==='cu'?'copper':'aluminium'} cable carries even in free air (about ${fmt(carries,0)} A). It would overheat in steady use: pick the size on Cable Sizing.</div>`
-        :`<div class="pk-say"><b>Note</b> Voltage drop only. Whether the cable carries ${fmt(I,1)} A is checked on Cable Sizing.</div>`;
+        :`<div class="pk-say"><b class="wts-vh">Assessment</b> Current not checked here: Cable Sizing says whether the cable carries ${fmt(I,1)} A.</div>`;
     let status,color;
     if(dVpct<=limit){status='OK';color='var(--green)';}
     else if(dVpct<=limit*1.25){status='WARNING';color='var(--yellow)';}
@@ -13606,7 +13647,7 @@ window.calcVDrop=function(){
         <div class="rrow"><span class="rl">Drop %</span><span class="rv" style="color:${color}">${fmt(dVpct,2)} % (limit: ${limit}%)</span></div>
         <div class="rrow"><span class="rl">Receiving End Voltage</span><span class="rv">${fmt(Vrec,1)} V</span></div>
         <div class="rrow"><span class="rl">Conductor</span><span class="rv">${con==='cu'?'Copper':'Aluminium'} — ${ins==='xlpe'?'XLPE 90°C':'PVC 70°C'}</span></div>
-        <div class="rrow"><span class="rl">Status</span><span class="rv" style="color:${color};font-weight:700">${status}</span></div>
+        <div class="rrow"><span class="rl">Status</span><span class="rv" style="color:${I>carries&&status==='OK'?'var(--yellow)':color};font-weight:700">${I>carries?'⚠ Cable overloaded. ':''}Voltage drop: ${status}</span></div>
         ${load}
     </div>`;
 };
@@ -56472,6 +56513,8 @@ _registerPanel(6, {
         },
         vessel: {
             inputs: {
+                vs_tm: 'lengthSmall',
+                vh_tm: 'lengthSmall',
                 vs_p:  'pressureG',   // 4.7 (units-04): ASME design pressure is gauge
                 vs_r:  'lengthSmall',
                 vs_s:  'pressure',
@@ -58400,6 +58443,7 @@ _registerPanel(6, {
         volumeFt3:    [['bbl', 0.158987], ['L', 0.001], ['gal', 0.158987 / 42]],
         liquidRate:   [['m³/h', 24], ['L/min', 1.44], ['bbl/h', 24 * 0.158987], ['bbl/min', 1440 * 0.158987], ['gpm', 1440 * 0.158987 / 42], ['L/s', 86.4, 0, 1], ['L/h', 0.024, 0, 1], ['L/d', 0.001, 0, 1], ['gal/d', 0.158987 / 42, 0, 1]],
         liquidRateSmall: [['bbl/min', 158.987], ['bbl/d', 158.987 / 1440], ['m³/h', 1000 / 60], ['m³/d', 1000 / 1440], ['L/s', 60, 0, 1], ['L/h', 1 / 60, 0, 1]],
+        airFlow:      [['Sm³/min', 1 / 0.0283168466, 0, 0, ['m³/min']]],
         capacity:     [['L/m', 0.001]],
         mass:         [['t', 1000], ['g', 0.001, 0, 1]],
         massTon:      [['kg', 1], ['lb', 0.45359237]],
@@ -58588,6 +58632,12 @@ _registerPanel(6, {
         var n = (m[1] && m[1] !== '+' ? -1 : 1) * (a + b / 12);
         return { value: Number(_entryToCanon(cat, F, n).toPrecision(12)), unit: F.u, n: Number(n.toPrecision(12)), mixed: true, basisNote: 'read as feet and inches', num: String(Number(n.toPrecision(12))) };
     }
+    // A time of day or a duration in a field of hours, as on the Test Data Sheet: 06:30 is 6.5
+    function _entryClock(cat, t) {
+        var m = cat === 'time' ? /^(\d{1,3}):([0-5]?\d?)(?::([0-5]\d))?$/.exec(t) : null, e; if (!m) return null;
+        if (m[2].length < 2) { e = _entryErr('Go on with the minutes, for example 06:30.'); e.partial = true; return e; }
+        var h = +m[1] + m[2] / 60 + (m[3] || 0) / 3600; return { value: Number(h.toPrecision(12)), unit: 'hr', n: h, basisNote: 'read as hours and minutes', num: String(Number(h.toPrecision(12))) };
+    }
     function parseEntry(cat, text, opts) {
         opts = opts || {};
         var T = _entryTable(cat), t = String(text == null ? '' : text).trim();
@@ -58595,7 +58645,7 @@ _registerPanel(6, {
         if (t === '') return _entryErr('Type a number and its unit.');
         var units = T.list.filter(function (d) { return !!d.u; }).map(function (d) { return d.u; });
         var ex = units.length > 1 ? ' It can be typed in ' + units.join(', ') + '.' : units.length ? ' The unit here is ' + units[0] + '.' : ' This field has no unit.';
-        var fi = _entryFeet(cat, T, t); if (fi) return fi;
+        var fi = _entryFeet(cat, T, t) || _entryClock(cat, t); if (fi) return fi;
         var d = null, n = NaN, i, u, k, uk = '', note = [], hadUnit = true, nt = t;
         // the unit is the longest known spelling at the END of the text that leaves a number before it ("10³ Sm³/d" and "1/psi" start with digits)
         for (i = 1; i < t.length && !d; i++) {
@@ -134529,7 +134579,7 @@ G.WTS_simRig = {
         var bgM = function (b) { return b * gk; };
         h += '<div class="rbox"><div class="rbox-title">Gas Properties</div>' +
             _row('Bg', met ? _sig(bgM(r.Bg_ft3scf), 4) + ' rm³/Sm³' : _sig(r.Bg_ft3scf, 4) + ' ft³/scf') +
-            _row('Bg (reservoir barrels)', met ? _sig(bgM(r.Bg_ft3scf) * 1000, 4) + ' rm³/10³ Sm³' : _sig(r.Bg_rbMscf, 4) + ' rb/Mscf') +
+            _row(met ? 'Bg (per thousand Sm³)' : 'Bg (reservoir barrels)', met ? _sig(bgM(r.Bg_ft3scf) * 1000, 4) + ' rm³/10³ Sm³' : _sig(r.Bg_rbMscf, 4) + ' rb/Mscf') +
             _row('Expansion factor E', met ? _sig(r.E / gk, 4) + ' Sm³/rm³' : _sig(r.E, 4) + ' scf/ft³') +
             _row('Gas density', _us(r.rho, 'density', 4, 'lb/ft³')) +
             _row('Viscosity (Lee–Gonzalez–Eakin)', _us(r.mu, 'viscosity', 4, 'cp')) +
@@ -138724,7 +138774,7 @@ pitfalls: ['Favourites and Recent belong to this device. They are not in project
 noRefs: 'A start page; no calculation.', related: ['help', 'clientinfo'],
 shots: [{ id: 'view', view: 'desktop', alt: 'Dashboard with the job line, the search box and the list of modules', caption: 'The Dashboard as it opens', callouts: DASH },
 { id: 'phone', view: 'phone', alt: 'Dashboard on a phone with one group open', caption: 'On a phone: one group open', setup: [{ click: '.dash-sec[data-group] .dash-group-b' }, { click: '.dash-sec[data-group] .dc-fav' }], callouts: DASH }] },
-help: { route: 'help', reviewed: 'v6.3', reviewedSrc: '6b4a64e9', units: N, keywords: ['help', 'guide', 'user guide', 'manual', 'training', 'how to'],
+help: { route: 'help', reviewed: 'v6.3', reviewedSrc: '9fe816a5', units: N, keywords: ['help', 'guide', 'user guide', 'manual', 'training', 'how to'],
 notDocumented: [{ id: 'help_q', why: 'search (step 4)' }, { id: 'help_back', why: 'Back (step 7)' }, { id: 'help_lb_x', why: 'closes a screenshot' },
 { id: 'help_offline', why: 'offline screenshots' }, { pattern: '^help_(print_|pm)', why: 'print (step 8)' }],
 purpose: 'Help beside every page, and here a guide for every module, with search, "How do I…" tasks, two training courses and field scenarios.',
@@ -139706,7 +139756,7 @@ var EL = { el_v: 440, el_kw: 100, el_pf: 0.875, mp_d: 6.25, mp_sl: 12, mp_eff: 9
 var AS = { as_type: 'mA', as_val: 9.6, as_lo: 0, as_hi: 5000 };
 function shot(alt, l) { return { id: 'view', view: 'both', alt: alt, caption: 'The page as it opens', callouts: l.map(function (s, i) { return { sel: s, n: i + 1 }; }) }; }
 return { guides: {
-gensz: { route: 'gensz', reviewed: V, reviewedSrc: 'c294b8ed', units: 'none', keywords: ['generator', 'kVA', 'motor starting', 'star-delta', 'soft starter', 'VFD'],
+gensz: { route: 'gensz', reviewed: V, reviewedSrc: 'a15d892e', units: 'none', keywords: ['generator', 'kVA', 'motor starting', 'star-delta', 'soft starter', 'VFD'],
 purpose: 'The size of a generator set from the running loads and the hardest start of its motors.',
 noRefs: 'Rule-of-thumb factors, shown on the page.', related: ['cablesz', 'vdrop', 'elec'],
 shots: [shot('Generator Sizing: loads and motors at the left, set at the right', ['#gs_nm', '#gs_motors'])],
@@ -139714,30 +139764,30 @@ topics: [{ id: 'gensz', title: 'Size a generator', alias: ['page', 'motors'],
 quick: ['**Loads without a motor**: the kW of lights, cabins and heaters that run together.', '**Motors**: a row for each kind with kW, start method and number. **+ Add motor** makes a row, × takes one out.', 'Type **Power Factor** and **Voltage** of the set.', 'Read **Standard Size**: this set is the one to ask for.', 'Too large? Give the biggest motor a softer start and look again.'],
 inputs: ['Loads without a motor~gs_nm~~50 kW~Everything that only glows, heats or feeds electronics.', 'Power Factor~gs_pf~~0.8~Of all loads together, 0.8 with many motors. 0.9 here gives a set of 300 in place of 350 kVA.', 'Voltage~gs_v~~480 V~Between phases. It changes the current, not the size.',
 'Starting Mode~gs_mode~~Normal (1.10x)~Extra on the hardest start. Conservative when starts can fall together, Aggressive when somebody controls the order.',
-'Motors~~~~kW, start method and number. The plate shows the power at the shaft: divide it by the efficiency, about 0.9, to get what the set has to give. For horsepower see [[elec]].'],
-outputs: ['Running Load~All loads and motors together, once they run.', 'Worst-Case Starting~The three hardest starts at once while the rest runs.', 'Starting-Limited Rating~A set can give 1.6 times its size for the seconds of a start.', 'Recommended~The larger of the two needs, with 20 % for growth and 10 % margin.', 'Full Load Current~At the recommended kVA, not that of the set.', 'Standard Size~The next size that is built, with its kW. Sets are built for a power factor of 0.8.', 'Rated current of the~What the set can give: for the main breaker and the cable, see [[cablesz]].', 'Starting Factors~How many times its kW a motor takes at the start.'],
+'Motors~~~~kW, start method and number. The plate shows the power at the shaft: divide it by the efficiency, about 0.9, to get what the set has to give. “75 hp” can be typed too.'],
+outputs: ['Running Load~All loads and motors together, once they run.', 'Worst-Case Starting~The three starts that add most to the running load, at once, while the rest runs.', 'Starting-Limited Rating~A set can give 1.6 times its size for the seconds of a start.', 'Recommended~The larger of the two needs, with 20 % for growth and 10 % margin.', 'Full Load Current~At the recommended kVA, not that of the set.', 'Standard Size~The next size that is built, with its kW. Sets are built for a power factor of 0.8.', 'Rated current of the~What the set can give: for the main breaker and the cable, see [[cablesz]].', 'Starting Factors~How many times its kW a motor takes at the start.'],
 verdicts: ['✗~above the largest set of the list~Run two or more sets side by side, or ask for a special build.'],
-method: ['Start = kW × factor: 5 straight on the line, 2.2 star-delta, 2.5 soft starter, 1.2 with a frequency drive.', 'Set = the larger of running load and start ÷ 1.6, × 1.32. The running kW × 1.32 has to fit into the kW of the set as well.'],
+method: ['Start = kW × factor: 5 straight on the line, 2.2 star-delta, 2.5 soft starter, 1.2 with a frequency drive.', 'The hardest starts are those that add most over the running load of the motor. A large drive adds little.', 'Set = the larger of running load and start ÷ 1.6, × 1.32. The running kW × 1.32 has to fit into the kW of the set as well.'],
 limits: ['An estimate. The supplier checks how far the voltage dips when the largest motor starts.', 'Hot air and height take power from the engine: ask for the size at your site.', 'No harmonics: many frequency drives need a larger set.', 'One motor row counts up to 200 alike motors.'],
 example: { title: 'What a softer start saves', noLoad: 'the motors are rows of a list and would stay as they are', setup: ['50 kW, one motor of 30 kW straight on the line (DOL), two of 15 kW star-delta: the page as it opens.'], result: ['Start 365.8 kVA, recommended 301.7 kVA: a set of 350 kVA.', 'The 30 kW motor on a frequency drive (VFD): a set of 200 kVA.'], check: FLOW },
 problems: ['The set is far larger than the running load~The start decides. A diesel that runs below a third of its size soots up: use soft starts.', 'A motor was taken out by mistake~Press **Undo** in the line that comes up. The motor returns to its place.', 'The lights blink when a pump starts~The set is short for the start. Start the large motors first, one after the other.'] }], boldExempt: ['Undo'] },
 
-cablesz: { route: 'cablesz', reviewed: V, reviewedSrc: 'cbcd1cfc', units: 'dual', keywords: ['cable', 'ampacity', 'derating', 'copper'],
+cablesz: { route: 'cablesz', reviewed: V, reviewedSrc: 'd0fa469d', units: 'dual', keywords: ['cable', 'ampacity', 'derating', 'copper'],
 purpose: 'The smallest copper cable that carries the current in the heat of the site and loses at most 5 % of the voltage.',
 refs: [{ std: 'IEC 60364-5-52; IEC 60228', note: 'derating, resistance' }], related: ['vdrop', 'elec', 'gensz'],
 shots: [shot('Cable Sizing: load and run at the left, the size and its neighbours at the right', ['#cs_i', '#cs_l'])],
 topics: [{ id: 'cablesz', title: 'Pick a cable', alias: ['page'],
 quick: ['**Load**: pick **System** and type **Voltage**, **Load Current** and **Power Factor**. No current? Take it from [[elec]].', '**Run**: type **One-Way Length** and pick **Laying Method**.', 'Type **Ambient Temp**: the hottest hour of the day, in the sun.', 'Read **Recommended**. In the table ✗ stands at the number that rules a smaller size out.', '**All 16 sizes** shows the whole table.'],
 inputs: ['System~cs_sys~~3-Phase~Motors mostly have three phases, cabins one.', 'Voltage~cs_v~~415 V~Between phases for three phases, to neutral for one.', 'Load Current~cs_i~~50 A~At full load, not the start. 80 A here needs size 35.', 'Power Factor~cs_pf~~0.85~From the plate, above 0 up to 1. It moves only the voltage drop.',
-'One-Way Length~cs_l~~{{328|length|0}}~From the set to the load. The way back is already counted.', 'Laying Method~cs_lay~~Open/Ladder (1.0)~A closed duct holds the heat: Enclosed asks for size 25 in place of 16 here.', 'Ambient Temp~cs_amb~t~104~Air around the cable. At {{122|temperature}} it takes size 25, at {{77|temperature}} size 10. Above {{140|temperature}} no size is given.'],
-outputs: ['Recommended~The first size that passes both rules. “None fit”: lay two cables side by side or raise the voltage.', 'Ampacity (A)~Current the cable may carry with this laying and heat.', 'ΔV, ΔV %~Volts lost on the way, and as a share of the voltage.', 'Status~OK, or FAIL when one of the two rules is broken.'],
-verdicts: ['✗~No cable of the list fits~Lay two cables side by side and type half the current, or raise the voltage.'],
+'One-Way Length~cs_l~~{{328|length|0}}~From the set to the load. The way back is already counted.', 'Laying Method~cs_lay~~Open/Ladder (1.0)~A closed duct holds the heat: Enclosed asks for size 25 in place of 16 here. In the ground: Enclosed, the temperature of the ground, and one size more, a rule of thumb.', 'Cables together~cs_grp~~1 or apart~Loaded cables that touch: with two each carries 0.80 of its current, with three 0.70. Load Current is then that of one cable.', 'Ambient Temp~cs_amb~t~104~Air around the cable. At {{122|temperature}} it takes size 25, at {{77|temperature}} size 10. Above {{140|temperature}} no size is given.'],
+outputs: ['Recommended~The first size that passes both rules. “None fit”: the line under the table says how many cables do it.', 'Ampacity (A)~Current the cable may carry with this laying and heat.', 'ΔV, ΔV %~Volts lost on the way, and as a share of the voltage.', 'Status~OK, or FAIL when one of the two rules is broken.'],
+verdicts: ['✗~No cable of the list fits~Set **Cables together** and type the current the line names. Or shorten the run, or raise the voltage.'],
 method: ['Ampacity of PVC copper cable × factor of the laying × factor of the heat. It has to reach the load current.', 'Voltage drop with the resistance of a hot conductor and its reactance. It has to stay at 5 % or less.'],
-limits: ['Copper with PVC only. For aluminium or XLPE check the drop on [[vdrop]].', 'Loaded cables in one bundle heat each other: divide your current by the group factor before you type it.', 'Fuse, breaker and short circuit are not checked. An electrician signs the final choice.'],
+limits: ['Copper with PVC only. For aluminium or XLPE check the drop on [[vdrop]].', 'More than three loaded cables in one bundle: lay them apart, or take the group table of the code.', 'Fuse, breaker and short circuit are not checked. An electrician signs the final choice.'],
 example: { title: 'The same load in a closed duct', set: CS, setup: ['Three phases, 415 V, 50 A, {{328|length|0}}, {{104|temperature}}, Laying Method Enclosed.'], result: ['Recommended: size 25, 59 A and 1.73 % drop.', 'Open on a ladder: size 16, 61 A and 2.7 %.'], check: FLOW },
 problems: ['“Ambient above 60 °C (140 °F) …”~PVC cable must not lie there. Move it out of the heat or take a cable for high temperature.', 'The motor hums and does not start~The drop at the start is too large. Check it on [[vdrop]] with the start current.', 'You have another size on the shelf~Look it up in the table: OK means that it will do.'] }] },
 
-vdrop: { route: 'vdrop', reviewed: V, reviewedSrc: 'c6462a2d', units: 'dual', keywords: ['voltage drop', 'XLPE', 'aluminium cable', 'long cable'],
+vdrop: { route: 'vdrop', reviewed: V, reviewedSrc: '4a3a6d6a', units: 'dual', keywords: ['voltage drop', 'XLPE', 'aluminium cable', 'long cable'],
 purpose: 'Checks the voltage that a cable you already have loses on its way to the load.',
 refs: [{ std: 'IEC 60228', note: 'resistance' }], related: ['cablesz', 'elec', 'gensz'],
 shots: [shot('Voltage Drop: load and cable at the left, drop and limit at the right', ['#vd_lt', '#vd_mm'])],
@@ -139745,14 +139795,14 @@ topics: [{ id: 'vdrop', title: 'Check a cable', alias: ['page'],
 quick: ['Pick **Load Type**: a motor may lose 5 %, instruments and computers 3 %.', 'Pick **System** and type **Voltage**, **Load Current** and **Power Factor**.', 'Type **One-Way Length** and pick **Cable Size**, **Conductor** and **Insulation** as printed on the cable.', 'Read **Status** and **Receiving End Voltage**.', 'Motor? Type its start current too, about 7 times the full load, and look at the end voltage.'],
 inputs: ['Load Type~vd_lt~~Motor / Power~Sets the limit, nothing else.', 'System~vd_sys~~3-Phase~The same current loses 15 % more volts on one phase.', 'Voltage~vd_v~~415 V~At the start of the cable. At 230 V the same loss is 4.17 % in place of 2.31 %.', 'Load Current~vd_i~~80 A~The drop goes with it: twice the current, twice the loss.', 'Power Factor~vd_pf~~0.85~Above 0 up to 1. In thin cable a higher one loses more volts.',
 'One-Way Length~vd_l~~{{492|length|0}}~To the load; the way back is counted. Twice the length, twice the loss. Count the cable left on the drum too.', 'Cable Size~vd_mm~~50~Copper cross-section per conductor, printed on the sheath. Size 25 here loses 4.16 %, size 16 6.48 %.', 'Conductor~vd_con~~Copper~Aluminium of this size loses 3.71 %. It starts at size 10.', 'Insulation~vd_ins~~XLPE~It sets how hot the conductor may run: PVC is cooler, so it loses a little less, 2.18 %.'],
-outputs: ['Voltage Drop~Volts lost on the way.', 'Drop %~Against the limit of the load type.', 'Receiving End Voltage~What the load gets. Compare it with its plate.', 'Status~OK up to the limit, WARNING up to a quarter over it, NOT OK above.'],
-verdicts: ['✓~is inside the limit~The cable will do for the voltage. Its current is checked on [[cablesz]].', '⚠~just over the limit~Take the next larger cable. For a short job watch the end voltage under load.', '✗~is over the limit~Take a larger cable, a shorter way or a higher voltage.', '⚠~cable carries even in free air~The cable would overheat, whatever the drop is. Pick the size on [[cablesz]]. A start current lasts seconds: there the line does not count.'],
+outputs: ['Voltage Drop~Volts lost on the way.', 'Drop %~Against the limit of the load type.', 'Receiving End Voltage~What the load gets. Compare it with its plate.', 'Status~Of the voltage drop: OK up to the limit, WARNING up to a quarter over it, NOT OK above.'],
+verdicts: ['⚠~Cable overloaded~The drop may be fine, but the cable gets too hot. Pick the size on [[cablesz]].', '✓~is inside the limit~The cable will do for the voltage. Its current is checked on [[cablesz]].', '⚠~just over the limit~Take the next larger cable. For a short job watch the end voltage under load.', '✗~is over the limit~Take a larger cable, a shorter way or a higher voltage.', '⚠~cable carries even in free air~The cable would overheat, whatever the drop is. Pick the size on [[cablesz]]. A start current lasts seconds: there the line does not count.'],
 method: ['Drop = current × length × (resistance × power factor + reactance × sine). Times √3 for three phases, times 2 for one.', 'Resistance of the standard conductor, taken up to the temperature the insulation allows.'],
 limits: ['Only a current far above the cable is named. Whether it carries your current in its heat and laying is checked on [[cablesz]].', 'The load is taken at the end of the cable, nothing in between.', 'The conductor is taken as hot as it may be. A cool cable loses a little less.'],
 example: { title: 'A cable that is too thin', set: VD, setup: ['The page as it opens, but size 16 in place of 50.'], result: ['26.89 V or 6.48 %: ✗ over the limit of 5 %.', 'Size 25: 4.16 %, ✓.', 'Size 50 with a start current of 560 A: 16.18 %, 347.8 V are left.'], check: FLOW },
 problems: ['“Aluminium conductors are not tabulated below 10 …”~There is no such cable for power. Pick copper or a larger size.', 'The motor gets hot although the drop is inside the limit~Measure the voltage at the motor under load, and the current in all three phases.', 'Two cables lie side by side~Type half the current.'] }] },
 
-elec: { route: 'elec', reviewed: V, reviewedSrc: 'de0c3f98', units: 'dual', keywords: ['motor current', 'HP', 'kW', 'mud pump', 'triplex', 'strokes per barrel', 'BPM'],
+elec: { route: 'elec', reviewed: V, reviewedSrc: 'ca0fe369', units: 'dual', keywords: ['motor current', 'HP', 'kW', 'mud pump', 'triplex', 'strokes per barrel', 'BPM'],
 purpose: 'Current of a three-phase motor, kW and horsepower, and the output of a triplex mud pump per stroke and per minute.',
 noRefs: 'Standard formulas.', related: ['cablesz', 'vdrop', 'gensz', 'bottomsup'],
 shots: [shot('Electrical and Pumps: motor current, kW and HP, mud pump', ['#el_v', '#mp_d'])],
@@ -140052,7 +140102,7 @@ problems: ['The page scrolls and the picture does not zoom~Press once in the pic
 shots: [{ id: 'view', view: 'both', alt: 'Flare Simulation: inputs, the 3D picture and the table of distances', caption: 'The page as it opens', callouts: [{ sel: '#fl_flow', n: 1 }, { sel: '#fl_stage', n: 2 }] },
 { id: 'res', view: 'desktop', alt: 'Distances of the radiation levels', caption: 'Radiation distances', target: '#fl_rad_s' }] },
 
-prv: { route: 'prv', reviewed: V, reviewedSrc: '663c6bca', units: 'dual', keywords: ['PSV', 'relief', 'orifice', 'chatter', 'back pressure', 'fire case', 'bellows', 'inlet loss'],
+prv: { route: 'prv', reviewed: V, reviewedSrc: '886310dd', units: 'dual', keywords: ['PSV', 'relief', 'orifice', 'chatter', 'back pressure', 'fire case', 'bellows', 'inlet loss'],
 purpose: 'Orifice of a relief valve for gas, steam or liquid, and the pressure loss of the pipe in front of it.',
 refs: [{ std: 'API 520 Part I', note: 'sizing' }, { std: 'API 526', note: 'orifice letters' }], related: ['sephand', 'flare', 'vessel', 'liquidline'],
 topics: [
@@ -140393,7 +140443,7 @@ example: { title: 'Three numbers for one oil', set: FL, setup: ['The page as it 
 problems: ['A calculator says “typical values, not in the report”~Nobody typed into it yet. Press these words, or type a value, and the report takes it. **take out of the report** in the same place puts it out again.', '“GOR is too low for the Standing correlation”~The GOR is under the range of the formula. Check the number and its unit.',
 'Which shrinkage goes into the test report?~The one measured on location. Use this one to check it, or when nothing was measured.', 'The API differs from the last test~Check the temperature first, then water in the sample. One per cent of water makes the oil look heavier.'] }] },
 
-gaspvt: { route: 'gaspvt', reviewed: V, reviewedSrc: '5873beef', units: 'dual', keywords: ['Z-factor', 'DAK', 'Hall-Yarborough', 'sour gas', 'Fpv', 'Bg', 'gas density', 'viscosity', 'speed of sound', 'Cp/Cv'],
+gaspvt: { route: 'gaspvt', reviewed: V, reviewedSrc: '39068254', units: 'dual', keywords: ['Z-factor', 'DAK', 'Hall-Yarborough', 'sour gas', 'Fpv', 'Bg', 'gas density', 'viscosity', 'speed of sound', 'Cp/Cv'],
 purpose: 'Properties of natural gas at one pressure and temperature: Z by two methods, Bg, density, viscosity, k and speed of sound.', boldExempt: [],
 notDocumented: [{ id: 'gp_calc', why: 'the page calculates after every entry; the button has no place on the screen' }],
 refs: [{ std: 'DAK (1975); Hall–Yarborough (1973); Wichert–Aziz (1972)', note: 'Z' }, { std: 'AGA Report No. 3', note: 'Fpv' }], related: ['gascalc', 'aga3', 'hydrate', 'chokeperf'],
@@ -140678,7 +140728,7 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-gasmeter', routes: ['aga3', 'orifice'], build: function () {
 return { guides: {
 
-aga3: { route: 'aga3', reviewed: 'v6.6', reviewedSrc: '7ecd345d', units: 'dual', keywords: ['orifice meter', 'gas rate', 'plate', 'flow computer', 'beta', 'differential'],
+aga3: { route: 'aga3', reviewed: 'v6.6', reviewedSrc: 'c056cdb2', units: 'dual', keywords: ['orifice meter', 'gas rate', 'plate', 'flow computer', 'beta', 'differential'],
 purpose: 'Gas rate through an orifice meter from the plate, the differential, the static pressure and the temperature.',
 notDocumented: [{ id: 'a_ps_go', why: 'button, described at the step start' }], boldExempt: ['Enter', 'Append rate step to PRiSM'],
 topics: [{ id: 'aga3', title: 'AGA-3 gas metering', alias: ['page'],
@@ -140985,7 +141035,7 @@ example: { title: 'A larger margin', set: mix(HY, { wts_hydrate_safety: 10 }), s
 check: page(mix(HY, { wts_hydrate_safety: 10 }), { 'hydrate.nodes.1.injection_rate_cc_min': 32333.9, 'hydrate.nodes.3.injection_rate_cc_min': 72935.8 }) },
 problems: ['The state says No water entered~Free water and gas rate are zero. Type at least one of them.', 'The values stand on another page already~**Take from ▾** copies them from the simulator, the test sheet or [[lineheat]]. The simulator has all four points. **Send to ▾** brings yours to [[cheminj]].'] }] },
 
-pipelife: { route: 'pipelife', reviewed: V, reviewedSrc: 'fdcff412', units: 'dual', keywords: ['erosion', 'sand', 'wall thickness', 'MAWP', 'remaining life', 'elbow'],
+pipelife: { route: 'pipelife', reviewed: V, reviewedSrc: '345e1b67', units: 'dual', keywords: ['erosion', 'sand', 'wall thickness', 'MAWP', 'remaining life', 'elbow'],
 purpose: 'How long each pipe between wellhead and flare lasts against sand erosion, and whether its wall still holds the pressure.',
 notDocumented: [{ pattern: '^wts_pl_seg[1-5]_(mat|nps|sch|len|pseg|tseg|meas|minspec|fail|dp|dt)$', why: 'the other rows of the table, explained at the first row' }, { id: 'wts_pl_import', why: 'button of the old page: its values come with Take from' }, { pattern: '^wts_t_', why: 'the tabs' }],
 boldExempt: ['Enter', 'Undo'], refs: [{ std: 'DNV-RP-O501 (2015)', note: 'sand erosion in bends and straight pipe' }, { std: 'Salama (2000)', note: 'sand erosion in elbows' }, { std: 'ASME B31.3', note: 'allowable pressure' }, { std: 'ASME B36.10M', note: 'schedules and walls' }],
@@ -141052,7 +141102,7 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-integrity', routes: ['integrity'], build: function () {
 function ex(name, title, setup, result) { return { title: title, noLoad: true, setup: setup, result: result, check: { kind: 'flow', name: name } }; }
 var OIL = 'Open [[wellperf]] and load Oil well under Examples ▾. Come back and take L80 for both strings.', RATE = 'Rated against collapse at {{11170|pressure}} for the tubing and {{5410|pressure}} for the casing, packer at {{7900|length}}, seal bore {{3.25|lengthSmall|2}}.';
-return { guides: { integrity: { route: 'integrity', reviewed: 'v6.6', reviewedSrc: 'ba143498', units: 'dual',
+return { guides: { integrity: { route: 'integrity', reviewed: 'v6.6', reviewedSrc: '4f477cdd', units: 'dual',
 keywords: ['burst', 'collapse', 'triaxial', 'von Mises', 'packer force', 'tubing movement', 'APB', 'MAASP', 'coiled tubing', 'stretch', 'free point', 'safety factor', 'design factor', 'grade', 'Barlow'],
 purpose: 'Screening of casing and test string: ratings, load cases, limit plot, packer forces, annulus pressure and a coiled tubing check.',
 notDocumented: [{ pattern: '^ig_r_[1-9]\\d*_', why: 'the other lines of the table of strings, explained at String 1' }, { pattern: '^ig_tsf_s[1-9]\\d*_', why: 'the other lines of the table of steps, explained at the first one' }, { pattern: '^ig_apb_\\w+_[BC]$', why: 'the columns of annulus B and C, explained at A' }, { pattern: '^ig_apb_[kv]_[1-9]$', why: 'the other lines of the chain, explained at the first one' }, { pattern: '^ig_ct_s[1-9]_', why: 'the other sections of the string, explained at the first one' }, { pattern: '^ig_tab_', why: 'the tabs' }, { pattern: '^wts_t_', why: 'the tabs' }],
@@ -141151,7 +141201,7 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-modbus', routes: ['modbus'], build: function () {
 function flow(n) { return { kind: 'flow', name: n }; }
 var READ = { kind: 'manual', reason: 'the device answers a moment later: tests/help-livedata.test.js presses the buttons and reads the numbers' };
-return { guides: { modbus: { route: 'modbus', reviewed: 'v6.6', reviewedSrc: 'd639a919', units: 'field',
+return { guides: { modbus: { route: 'modbus', reviewed: 'v6.6', reviewedSrc: 'a13ad363', units: 'field',
 notice: 'Every tag reads in its own unit. A linked tag is turned into the units of the app. Limits, deadbands and stored data stay in the unit of the tag.',
 keywords: ['PLC', 'RTU', 'register', 'tag', 'bridge', 'RS-485', 'gateway', 'polling', 'scaling', 'word order', 'gas base', 'flat-line', 'totals', 'import', 'export'],
 purpose: 'Reads a PLC, RTU or flow computer over Modbus and gives every register a name, a unit, limits and a place in the app.',
@@ -141170,7 +141220,7 @@ quick: ['No hardware? Press **Demo device**, later under **+ Add ▾**. Then pre
 'Type **Host / IP**, **Port** and **Unit id** from the sheet of the PLC engineer.',
 'Add its registers under **Tags**. A device without a tag is not read.',
 'Come back and press **Test** in its row. **Status** must say OK with the number of tags.',
-'Press **▶ Start live values**, then **Mini WellOS →** to see them.'],
+'Press **▶ Start live values** (narrow window: “▶ Live”), then **Mini WellOS →** to see them.'],
 inputs: ['Name~mbc_d_name_1~~Device 1~Any name you know it by. It stands in alarms, in the log and in the Historian.',
 'Transport~mbc_d_transport_1~~Demo device~In a browser take the WebSocket bridge. In the iPhone or iPad app take iOS native. Web Serial is for a cable to RS-485.',
 'Host / IP~mbc_d_host_1~~~Address of the PLC on the site network, such as 192.168.1.10. Not the address of the bridge PC.',
@@ -141231,7 +141281,7 @@ problems: ['The value is ten or a thousand times off~The register holds tenths o
 'The tile stays empty~The tag has no link, or its unit does not fit. Look for the ⚠ under the table.', 'I have a hundred tags~Export one with **Export tags (.csv)** under More, fill the list in a spreadsheet and import it.'],
 related: ['modbus:devices', 'modbus:alarms', 'modbus:logging'] },
 { id: 'alarms', title: 'Alarm limits', keywords: ['HI', 'HIHI', 'LO', 'LOLO', 'deadband', 'flat-line', 'stuck gauge'],
-quick: ['Open **Alarm limits** and find the tag at the left.', 'Type **HI** for the first warning and **HIHI** for the value where somebody must act. Leave the rest empty.', 'Give **LO** and **LOLO** where low is dangerous, such as the heater outlet.',
+quick: ['Open **Alarm limits** and type a part of the name into the box “Find a tag”, such as SEP.', 'Type **HI** for the first warning and **HIHI** for the value where somebody must act. Leave the rest empty.', 'Give **LO** and **LOLO** where low is dangerous, such as the heater outlet.',
 'Type a **Deadband** of about 1 % of the reading, so that the alarm does not come and go.', 'Watch them under Alarms in [[wellos]].'],
 inputs: ['LOLO~mbc_t_alarm_lolo_1~~~Red at or below this value. In the unit of the tag, which stands beside its name; another one can be typed after the number, such as 55 bar.', 'LO~mbc_t_alarm_lo_1~~~Amber at or below this value. Must be above LOLO.', 'HI~mbc_t_alarm_hi_1~~~Amber at or above this value. For a pressure stay below the set point of the pilot.',
 'HIHI~mbc_t_alarm_hihi_1~~~Red at or above this value. Keep it under the working pressure of the weakest item.',
@@ -141450,7 +141500,7 @@ problems: ['The page says that the stable volume does not fit~It has to lie betw
 noRefs: 'The definitions of the page; temperature factors as on Meter Proving.', related: ['proving', 'oilgas', 'testlog'],
 shots: [{ id: 'view', view: 'both', alt: 'MCF and Shrinkage: meter and tank volumes at the left, the two results at the right', caption: 'The page as it opens', callouts: [{ sel: '#ms_ti', n: 1 }, { sel: '#ms_ss', n: 2 }] }] },
 
-turbmeter: { route: 'turbmeter', reviewed: 'v6.6', reviewedSrc: '35e7c085', units: 'dual', keywords: ['liquid meter', 'meter size', 'cavitation', 'back pressure', 'Reynolds number', 'viscosity'],
+turbmeter: { route: 'turbmeter', reviewed: 'v6.6', reviewedSrc: '7c2f0d12', units: 'dual', keywords: ['liquid meter', 'meter size', 'cavitation', 'back pressure', 'Reynolds number', 'viscosity'],
 purpose: 'Picks the size of a liquid turbine meter and checks viscosity, Reynolds number and back pressure (MPMS 5.3).',
 topics: [{ id: 'turbmeter', title: 'Turbine meter sizing', alias: ['page'],
 quick: ['Choose the **Liquid Type** and type **Temperature** and **Viscosity** at the meter.', 'Type **Qmin** and **Qmax**: the lowest and the highest rate of the test, not the average.', 'Type the **Operating Pressure** at the meter.',
@@ -142134,7 +142184,7 @@ G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-process', routes: ['sep'], build: function () {
 return { guides: {
-sep: { route: 'sep', reviewed: 'v6.6', reviewedSrc: '1a45505c', units: 'dual', keywords: ['retention', 'residence time', 'foam', 'level'],
+sep: { route: 'sep', reviewed: 'v6.6', reviewedSrc: 'f3dd0fd0', units: 'dual', keywords: ['retention', 'residence time', 'foam', 'level'],
 purpose: 'How long the liquid stays in the separator at this rate and level, and whether that is enough.',
 topics: [{ id: 'sep', title: 'Retention time', alias: ['page'],
 quick: ['Type the **Separator capacity**: the whole inside volume of the vessel.', 'Type the **Fluid level** and choose under **The level is a** what your gauge reads.', 'Type the **Flow rate**: oil and water together.', 'Compare the **Retention Time** with the **Guidelines** beside it. It follows every entry.'],
@@ -142600,7 +142650,7 @@ G.WTS_helpContent.factories.push({ group: 't-sepqc', routes: ['sepqc'], build: f
 var B = [['A-101', 'oil', 495, 100, 505, ''], ['A-102', 'oil', 490, 100, 498, ''], ['G-201', 'gas', 470, 70, '', 0.752], ['G-202', 'gas', 468, 70, '', 0.748]];
 function set(o) { var s = { sq_psep: 500, sq_tsep: 100, sq_api: 40, sq_qg: 5000, sq_qo: 2000, sq_basis: 'sep', sq_mtype: 'dp', sq_sgf: 0.7, sq_sgl: '', sq_co2: 2, sq_h2s: 0, sq_n2: 0.5, sq_zf: '', sq_zl: '', sq_shrm: 'standing', sq_shr: 0.9, sq_tolo: 5, sq_tols: 5, sq_told: 2 };
   B.forEach(function (r, k) { ['bid', 'bk', 'bpo', 'bto', 'bps', 'bsg'].forEach(function (x, c) { s['sq_' + x + (k + 1)] = r[c]; }); }); return Object.assign(s, o); }
-return { guides: { sepqc: { route: 'sepqc', reviewed: 'v6.6', reviewedSrc: 'c908a0da', units: 'dual',
+return { guides: { sepqc: { route: 'sepqc', reviewed: 'v6.6', reviewedSrc: 'b1440f97', units: 'dual',
 keywords: ['sampling', 'recombination', 'shrinkage', 'laboratory', 'bottle', 'PVT', 'multiphase meter', 'uncertainty', 'saturation pressure', 'opening pressure'],
 purpose: 'Corrects gas rate and [[glossary#gor|GOR]] with the laboratory gas, checks the sample bottles, and compares a multiphase meter.',
 notDocumented: [{ id: 'sq_calc', why: 'the page calculates after every entry; the button has no place on the screen' }, { id: 'sq_uaga', why: 'stands in Take from now' }, { id: 'sq_upv', why: 'stands in Take from now' }, { id: 'sq_addb', why: 'button, described in the quick start' }], boldExempt: ['Enter', 'Tab'],
@@ -142696,45 +142746,45 @@ var AV = { av_qn: 5000, av_qmin: 500, av_pso: 500, av_pdn: 350, av_ret: 50 };
 var AC = { ac_q: 20, ac_p: 100, ac_duty: 'int', ac_app: 'ia', ac_of: 'no' };
 function shot(alt, l) { return { id: 'view', view: 'both', alt: alt, caption: 'The page as it opens', callouts: l.map(function (s, i) { return { sel: s, n: i + 1 }; }) }; }
 return { guides: {
-vessel: { route: 'vessel', reviewed: V, reviewedSrc: 'a2050c9e', units: 'dual', keywords: ['wall thickness', 'shell', 'head', 'ASME', 'UG-27', 'corrosion allowance', 'joint efficiency'],
+vessel: { route: 'vessel', reviewed: V, reviewedSrc: 'c2ca2c3c', units: 'dual', keywords: ['wall thickness', 'shell', 'head', 'ASME', 'UG-27', 'corrosion allowance', 'joint efficiency'],
 purpose: 'Least wall thickness of a cylindrical shell and of a 2:1 elliptical head under internal pressure.',
 refs: [{ std: 'ASME BPVC Section VIII Division 1', note: 'UG-27, UG-32' }], related: ['pipelife', 'pipesz', 'prv', 'seprate'],
 shots: [shot('Vessel and Pipe: shell and head beside each other', ['#vs_p', '#vh_p'])],
 topics: [{ id: 'vessel', title: 'Wall of a vessel', alias: ['page', 'shell', 'head'],
 quick: ['Take pressure, inside size, steel and weld from the data plate or the drawing.', 'Shell: type **Design Pressure**, **Inside Radius**, **Allowable Stress** and **Joint Efficiency**.', 'Type **Corrosion Allowance**: the steel you accept to lose in service.', 'Read **Min Wall (with CA)**: no plate may be thinner. **Validity** has to be green.',
-'Head: the same, but it asks for the **Inside Diameter**. The report holds the calculators you used.', 'A vessel in service: compare the measured wall with **Min Wall (without CA)**.'],
+'Head: the same, but it asks for the **Inside Diameter**. The report holds the calculators you used.', 'A vessel in service: type the thinnest wall you measured into **Wall you have** and read the pressure it holds.'],
 inputs: ['Design Pressure~vs_p~p~1440~Of the data plate, not the pressure of today. Half of it needs about half the wall.', 'Inside Radius~vs_r~L~24~Half of the inside diameter. A diameter typed here doubles the wall.',
 'Allowable Stress~vs_s~P~17500~From the code table for this steel at design temperature. Never the yield strength. The line under the field names it for two usual steels, today and before 1999.',
-'Joint Efficiency~vs_e~~1~1 for welds with full X-ray, 0.85 with spots, 0.70 without. 0.85 in place of 1 needs 19 % more wall.', 'Corrosion Allowance~vs_ca~L~0.125~It is added to the wall, and to the radius as the code asks.',
-'Design Pressure~vh_p~p~1440~Head: the same pressure as the shell.', 'Inside Diameter~vh_d~L~42~The whole diameter here, not the radius. {{48|lengthSmall}} in place of {{42|lengthSmall}} needs 14 % more wall.', 'Allowable Stress~vh_s~P~17500~Of the head steel, at design temperature.', 'Joint Efficiency~vh_e~~1~Of welds inside the head. A head pressed from one plate has 1.', 'Corrosion Allowance~vh_ca~L~0.125~As for the shell.'],
-outputs: ['Min Wall (without CA)~What the pressure alone needs. A vessel worn down to it is at its end.', 'Min Wall (with CA)~What a new plate must have at its thinnest place. Plate mills roll a little thin: order the next size up.', 'Validity (UG-27(c)(1) thin wall)~Shell: whether this formula may be used at all. The head gets a line only when it may not.'],
-verdicts: ['✓~Within limits~The formula holds. Use the wall.', '✗~Outside thin-wall limits~Do not use this wall. The thick-wall rules of the code count, see its Appendix 1-2.', '✗~Outside the thin-wall limits~The same for the head.', '⚠~More than SA-516 Gr.70 is allowed~The stress is higher than a usual plate steel may have. Mostly the yield or the tensile strength stands there.'],
+'Joint Efficiency~vs_e~~1~1 for welds with full X-ray, 0.85 with spots, 0.70 without. 0.85 in place of 1 needs 19 % more wall.', 'Corrosion Allowance~vs_ca~L~0.125~It is added to the wall, and to the radius as the code asks.', 'Wall you have~vs_tm~~~The thinnest place you measured. Empty: only the least wall is worked out.',
+'Design Pressure~vh_p~p~1440~Head: the same pressure as the shell.', 'Inside Diameter~vh_d~L~42~The whole diameter here, not the radius. {{48|lengthSmall}} in place of {{42|lengthSmall}} needs 14 % more wall.', 'Allowable Stress~vh_s~P~17500~Of the head steel, at design temperature.', 'Joint Efficiency~vh_e~~1~Of welds inside the head. A head pressed from one plate has 1.', 'Corrosion Allowance~vh_ca~L~0.125~As for the shell.', 'Wall you have~vh_tm~~~The thinnest place of the head. Look at the knuckle too.'],
+outputs: ['Min Wall (without CA)~What the pressure alone needs. A vessel worn down to it is at its end.', 'Min Wall (with CA)~What a new plate must have at its thinnest place. Plate mills roll a little thin: order the next size up.', 'Validity (UG-27(c)(1) thin wall)~Shell: whether this formula may be used at all. The head gets a line only when it may not.', 'Pressure the wall you have holds~The formula turned round, for the wall as it is today and the size after corrosion.'],
+verdicts: ['✓~Formula valid~The formula may be used here. It says nothing about the wall your vessel has.', '✓~The wall you have holds~Strong enough today, with the whole allowance left.', '⚠~The wall you have holds the pressure today~Measure it again soon, or lower the pressure.', '✗~The wall you have is too thin~Take the vessel out of service, or stay below the pressure in the line above.', '✗~The wall you have is not judged~The pressure is too high for this formula.', '✗~Outside thin-wall limits~Do not use this wall. The thick-wall rules of the code count, see its Appendix 1-2.', '✗~Outside the thin-wall limits~The same for the head.', '⚠~More than SA-516 Gr.70 is allowed~The stress is higher than a usual plate steel may have. Mostly the yield or the tensile strength stands there.'],
 method: ['Shell: t = P R ÷ (S E − 0.6 P). Head: t = P D ÷ (2 S E − 0.2 P). Both with the size after corrosion, plus the allowance.'],
 limits: ['Pressure from inside only: no vacuum, wind, weight, supports or nozzles.', 'The head is a 2:1 ellipse. Other heads need other formulas.', 'A check for the field, not a code calculation. For line pipe see [[pipelife]].'],
 example: { title: 'A shell with spot X-ray', set: VS, calc: 'calcVesselShell', setup: ['{{1440|pressureG}}, inside radius {{24|lengthSmall}}, stress {{17500|pressure}}, efficiency 0.85.'], result: ['{{2.4795|lengthSmall|2}} for the pressure, {{2.6045|lengthSmall|2}} with the allowance, ✓.', 'With full X-ray, efficiency 1, it is {{2.2132|lengthSmall|2}}.'], check: FLOW },
 problems: ['“Pressure exceeds material limits”~No wall of this steel holds the pressure. Check the unit of the pressure and of the stress.', 'The wall is far more than the vessel has~Mostly the diameter stands in the field of the radius, or the stress is too low.', 'A value comes back~It was outside the range. The line at the field names the range.'] }] },
 
-tank: { route: 'tank', reviewed: V, reviewedSrc: 'e9ec5aef', units: 'dual', keywords: ['strapping', 'gauge tank', 'dip', 'tank rate', 'deck loading', 'tank volume', 'ullage'],
+tank: { route: 'tank', reviewed: V, reviewedSrc: '735acc4a', units: 'dual', keywords: ['strapping', 'gauge tank', 'dip', 'tank rate', 'deck loading', 'tank volume', 'ullage'],
 purpose: 'Volume and strapping of a tank from its size and level, a rate from two readings, and the load of the tank on the deck.', boldExempt: ['Undo'],
 refs: [{ std: 'API MPMS Ch. 2', note: 'tank calibration' }], related: ['sepqc', 'proving', 'mcfshr', 'testlog'],
 shots: [shot('Tank Calculator: three shapes, rate and deck loading', ['#tr_h', '#tk_v1'])],
 topics: [{ id: 'tank', title: 'Tank volume and rate', alias: ['page'],
-quick: ['Take the card with the shape of your tank and type its inside size.', 'Type **Fluid Level**, from the bottom up. Read **Fluid Volume** and the **Strapping Factor**.', 'Rate: press **start** under **Fluid Volume**. The volume goes into **Initial Volume**.',
-'Some time later type the new **Fluid Level** and press **end**.', 'Type **Start Time** and **End Time** in hours and read **Rate**.', 'Deck: press **weigh**, type **Fluid Weight**, **Tare Weight** and **Tank Footprint**, read **Deck Loading**.'],
-inputs: ['Height~tr_h~L~48~Rectangular tank: inside, up to the overflow.', 'Length~tr_l~L~120~Inside. Take off what stands in the tank, for example a heating coil.', 'Width~tr_w~L~60~Inside.', 'Fluid Level~tr_fl~L~24~The dip, from the bottom. With an ullage reading: height less ullage.',
-'Diameter~tv_d~L~120~Upright round tank: inside. It counts twice: 5 % more diameter is 10 % more volume.', 'Height~tv_h~L~180~To the overflow, not to the roof.', 'Fluid Level~tv_fl~L~60~The dip, from the bottom.',
-'Diameter~tc_d~L~42~Lying round tank: inside.', 'Length~tc_l~l~10~Of the straight part. The ends are taken as flat.', 'Fluid Level~tc_fl~L~21~The dip at the deepest line. A quarter of the height holds only 19.6 % of the volume.',
-'Initial Volume~tk_v1~r~0~At the first reading. The button **start** under a volume fills it.', 'Final Volume~tk_v2~r~5.2~At the second reading. The button **end** fills it.', 'Start Time~tk_t1~~0 hours~As a decimal: half past two in the afternoon is 14.5.', 'End Time~tk_t2~~1 hour~After midnight go on counting: one o’clock is 25.',
-'Fluid Weight~tw_ppg~D~8.34~Weight of the liquid. The start value is fresh water; mud and brine are heavier.', 'Fluid Volume~tw_gal~~{{1000|volumeSmall}}~Take the full tank for the worst case. The button **weigh** fills it.', 'Tare Weight~tw_tare~~{{4|massTon}}~Of the empty tank with its skid, from its plate. Short tons in Field units.', 'Tank Footprint~tw_area~~{{50|area}}~The ground that carries: the area of the skid, not of the tank.'],
+quick: ['Take the card with the shape of your tank and type its inside size.', 'Type **Fluid Level**, from the bottom up. Read **Fluid Volume** and the **Strapping Factor**.', 'Rate: press **Rate: start** under **Fluid Volume**. The volume goes into **Initial Volume**.',
+'Some time later type the new **Fluid Level** and press **Rate: end**.', 'Type **Start Time** and **End Time**, for example 06:30, and read **Rate**.', 'Deck: press **Weight**, type **Fluid Weight**, **Tare Weight** and **Tank Footprint**, read **Deck Loading**.'],
+inputs: ['Height~tr_h~c~48~Rectangular tank: inside, up to the overflow.', 'Length~tr_l~c~120~Inside. Take off what stands in the tank, for example a heating coil.', 'Width~tr_w~c~60~Inside.', 'Fluid Level~tr_fl~c~24~The dip, from the bottom. With an ullage reading: height less ullage.',
+'Diameter~tv_d~c~120~Upright round tank: inside. It counts twice: 5 % more diameter is 10 % more volume.', 'Height~tv_h~c~180~To the overflow, not to the roof.', 'Fluid Level~tv_fl~c~60~The dip, from the bottom.',
+'Diameter~tc_d~c~42~Lying round tank: inside.', 'Length~tc_l~~{{10|lengthFtCm}}~Of the straight part. The ends are taken as flat.', 'Fluid Level~tc_fl~c~21~The dip at the deepest line. A quarter of the height holds only 19.6 % of the volume.',
+'Initial Volume~tk_v1~r~0~At the first reading. The button **Rate: start** under a volume fills it.', 'Final Volume~tk_v2~r~5.2~At the second reading. The button **Rate: end** fills it.', 'Start Time~tk_t1~~0 hours~As a clock time or a decimal: 14:30 becomes 14.5.', 'End Time~tk_t2~~1 hour~After midnight go on counting: one o’clock is 25.',
+'Fluid Weight~tw_ppg~D~8.34~Weight of the liquid. The start value is fresh water; mud and brine are heavier.', 'Fluid Volume~tw_gal~~{{1000|volumeSmall}}~Take the full tank for the worst case. The button **Weight** fills it.', 'Tare Weight~tw_tare~~{{4|massTon}}~Of the empty tank with its skid, from its plate. Short tons in Field units.', 'Tank Footprint~tw_area~~{{50|area}}~The ground that carries: the area of the skid, not of the tank.'],
 outputs: ['Total Capacity~The full tank.', 'Fluid Volume~The liquid at this level.', 'Fill %~Share of the capacity.', 'Strapping Factor~Volume per unit of level. Write it in the log: change of level × factor is the volume.', 'Strapping Factor at~Lying tank: it holds only near this level. For a larger step take two volumes.', 'Volume Change~Below 0 the tank was drained.', 'Rate~Per hour and per day.',
 'Total Weight~Tank and liquid. For a lift this is the number for the crane.', 'Deck Loading~Compare it with the load the deck or the ground may carry.'],
 verdicts: ['⚠~is above the height of the tank~The result is the full tank. Check the reading and its unit.'],
 method: ['Volume from the inside size. The lying tank is a cylinder with flat ends, its level cuts a segment off the circle.', 'Rate: difference of the two volumes over the time between them, taken to 24 hours.'],
 limits: ['A tank that does not stand level reads wrong. Dip it at both ends and take the mean.', 'A level above the height shows the full tank, and a ⚠ line says so: check the reading and its unit.', 'The volume is as it lies in the tank. For stock-tank volume go to [[mcfshr]].'],
-example: { title: 'A rate from two dips', set: TK, calc: 'calcTankRate', setup: ['The rectangular tank of the page, {{24|lengthSmall}} deep, and {{30|lengthSmall}} deep one hour later.'], result: ['{{17.811|volume|2}} and {{22.263|volume|2}}: {{4.45|volume|2}} in one hour.', 'Rate {{106.8|liquidRate|1}}.'], check: FLOW },
-problems: ['The rate jumps from reading to reading~The time is too short. In the tank of the page {{0.25|lengthSmall}} of misreading in one hour is {{4.5|liquidRate|1}}; in half an hour it is twice that.', '“End time must be after start time”~The test went over midnight: add 24 to the end time.', 'Tank and meter do not agree~Look for a valve open to another tank, then for gas in the oil. [[proving]] gives the meter factor.'] }] },
+example: { title: 'A rate from two dips', set: TK, calc: 'calcTankRate', setup: ['The rectangular tank of the page, {{24|lengthCm}} deep, and {{30|lengthCm}} deep one hour later.'], result: ['{{17.811|volume|2}} and {{22.263|volume|2}}: {{4.45|volume|2}} in one hour.', 'Rate {{106.8|liquidRate|1}}.'], check: FLOW },
+problems: ['The rate jumps from reading to reading~The time is too short. In the tank of the page {{0.25|lengthCm}} of misreading in one hour is {{4.5|liquidRate|1}}; in half an hour it is twice that.', '“End time must be after start time”~The test went over midnight: add 24 to the end time.', 'Tank and meter do not agree~Look for a valve open to another tank, then for gas in the oil. [[proving]] gives the meter factor.'] }] },
 
-pumpsz: { route: 'pumpsz', reviewed: V, reviewedSrc: '0f05a140', units: 'dual', keywords: ['transfer pump', 'NPSH', 'total dynamic head', 'pump power', 'friction', 'cavitation'],
+pumpsz: { route: 'pumpsz', reviewed: V, reviewedSrc: 'e5fb1ec5', units: 'dual', keywords: ['transfer pump', 'NPSH', 'total dynamic head', 'pump power', 'friction', 'cavitation'],
 purpose: 'A transfer pump for a liquid line: total head, power, suction head available and the kind of pump.',
 refs: [P610], related: ['arc', 'tank', 'pipesz', 'elec'],
 shots: [shot('Pump Sizing: liquid, suction, discharge and pipe at the left, results at the right', ['#ps_q', '#ps_ps'])],
@@ -142743,12 +142793,12 @@ quick: ['**Liquid**: type **Flow Rate**, pick **Liquid Type**, type **Viscosity*
 'Read **Total Dynamic Head** and **Power Required**. With the flow they are the order for a supplier.', 'Read the lines on top: they look at the suction side. Then compare **NPSHa** with the NPSH the pump asks for and keep {{3.28|length|0}} or more in hand.'],
 inputs: ['Flow Rate~ps_q~Q~5000~The highest rate you want to move. Half as much again doubles the friction.', 'Liquid Type~ps_liq~~Crude Oil~Sets the density. Crude takes it from the API gravity.', 'API Gravity~ps_api~a~35~For crude oil. With the other liquids it is pale and does not count.',
 'Viscosity~ps_mu~u~5~At pumping temperature: cold oil can be ten times thicker. {{50|viscosity}} adds 4 % to the head here.', 'Temperature~ps_t~t~104~For water the page checks your vapour pressure with it. For the other liquids it is pale and goes into the report only.',
-'Vapour Pressure~ps_vp~A~2~Absolute. Oil straight from a separator is about to boil: type the separator pressure, absolute.', 'Suction Pressure~ps_ps~p~50~On the liquid in the tank or vessel. An open tank is 0.', 'Static Head - Suction~ps_hs~~{{6.56|length|2}}~Liquid level above the pump. A pump that has to lift: type a number below 0.',
+'Vapour Pressure~ps_vp~A~2~Absolute, at pumping temperature. The start value is no measurement. Oil straight from a separator or a fresh tank boils at the pressure there: type that pressure.', 'Suction Pressure~ps_ps~p~50~On the liquid in the tank or vessel. An open tank is 0.', 'Static Head - Suction~ps_hs~~{{6.56|length|2}}~Liquid level above the pump. A pump that has to lift: type a number below 0.',
 'Suction Pipe Length~ps_ls~~{{65.6|length|1}}~Keep it short: friction here takes away NPSH.', 'Discharge Pressure~ps_pd~p~300~At the end of the line, not at the pump: the page adds the friction.', 'Static Head - Discharge~ps_hd~~{{32.8|length|1}}~Height of the end of the line above the pump.', 'Discharge Pipe Length~ps_ld~~{{328|length|0}}~To the end point.',
 'Pipe Size~ps_pipe~~3~Schedule 40, for both sides. Size 2 in place of 3 gives seven times the friction.', 'Pump Efficiency~ps_eff~~65 %~1 to 100 %, from the pump curve. 50 % in place of 65 % needs 30 % more power.'],
 outputs: ['Flow Rate~The same rate per hour, as pump curves show it.', 'Fluid Density~Used for all heads.', 'Pipe Velocity~Between {{3|velocity|0}} and {{15|velocity|0}} is usual. Faster lines wear and eat head.', 'Reynolds Number~Below 2,300 the flow is smooth, and thick oil costs much more head.', 'Total Dynamic Head~Pressure, height and friction, with 6 % on top. The first number of the order.',
-'Suction Losses, Discharge Losses~Friction with 30 % for bends and valves.', 'Power Required~At the shaft. Take the next larger motor.', 'NPSHa~Head above boiling at the pump inlet, with the vapour pressure you entered. Less than the pump asks for means noise, lost flow and a broken impeller.', 'Pump Type~Centrifugal up to {{100|viscosity}}, positive displacement above {{200|viscosity}}.', 'Est. Stages~One stage for each {{164|length|0}} of head.'],
-verdicts: ['✗~NPSH available is negative~The liquid boils in the suction line. Raise the level or the suction pressure, or cool the liquid.', '⚠~NPSH available is below~Little in hand. Look at the NPSH line of the pump curve.', '⚠~Oil straight from a separator~The oil is at its boiling point there. Type the vapour pressure the line names.', '⚠~Pure water at~Your vapour pressure is too low for this temperature. Brine lies a little below pure water.', '⚠~The liquid runs at~Too fast for a suction line. Take a larger one there.'],
+'Suction Losses, Discharge Losses~Friction with 30 % for bends and valves.', 'Power Required~At the shaft. Take the next larger motor.', 'NPSHa~Head above boiling at the pump inlet, with the vapour pressure you entered. Less than the pump asks for means noise, lost flow and a broken impeller.', 'Pump Type~Centrifugal up to {{100|viscosity}}, positive displacement above {{200|viscosity}}. A plunger pump below {{755|liquidRate|0}} at more than {{3281|length|0}} of head, an assumption of this page.', 'Est. Stages~One stage for each {{164|length|0}} of head. A plunger pump has none.'],
+verdicts: ['✗~NPSH available is negative~The liquid boils in the suction line. Raise the level or the suction pressure, or cool the liquid.', '⚠~NPSH available is below~Little in hand. Look at the NPSH line of the pump curve.', '⚠~Oil straight from a separator~The vapour pressure may be higher than the one that stands there. Type the one the line names, or a measured one.', '⚠~Pure water at~Your vapour pressure is too low for this temperature. Brine lies a little below pure water.', '⚠~The liquid runs at~Too fast for a suction line. Take a larger one there.'],
 method: ['Friction after Darcy with the Swamee-Jain factor for steel pipe. Head = pressure + height + friction, × 1.06.', 'Power = weight per second × head ÷ efficiency.'],
 limits: ['One pipe size for suction and discharge. Work out a larger suction line in a second run.', 'NPSHa takes the [[start#units|site pressure]]. When none is set it takes sea level, and on a high site the pump has less.', 'Thick liquid makes a centrifugal pump weaker than its curve. The page does not count that.'],
 example: { title: 'Out of an open tank', set: PS, setup: ['The pump of the page, but **Suction** pressure {{0|pressureG}} in place of {{50|pressureG}}.'], result: ['Head {{925.7|length|1}} in place of {{781.7|length|1}}.', 'Power 33.26 kW in place of 28.09 kW.', 'NPSHa falls from {{171.5|length|1}} to {{35.7|length|1}}.'], check: FLOW },
@@ -142777,7 +142827,7 @@ refs: [{ std: 'ISO 8573-1', note: 'air purity' }], related: ['esdhi', 'cheminj',
 shots: [shot('Air Compressor: demand and duty at the left, compressor at the right', ['#ac_q', '#ac_duty'])],
 topics: [{ id: 'aircomp', title: 'Size an air compressor', alias: ['page'],
 quick: ['Add up the air of all that runs at the same time: controllers, valves, pilots, pumps, tools.', 'Type the sum into **Air Flow**.', 'Pick **Duty Pattern** and **Application**. Controllers and shutdown panels are **Instrument Air**.', 'Read **Selected Capacity**, **Receiver Volume** and **Compressor Type**.', 'Look at the plate of the compressor: it must give this rate at your pressure.'],
-inputs: ['Air Flow~ac_q~~{{150|airFlow}}~All users together at standard conditions. An air-driven pump or a tool takes more than all controllers.', 'Required Pressure~ac_p~p~100~Above {{150|pressureG}} a line says that type and receiver need the supplier. Above {{350|pressureG}} the type changes.',
+inputs: ['Air Flow~ac_q~~{{150|airFlow}}~All users together at standard conditions. “4 m³/min” can be typed too. An air-driven pump or a tool takes more than all controllers.', 'Required Pressure~ac_p~p~100~Above {{150|pressureG}} a line says that type and receiver need the supplier. Above {{350|pressureG}} the type changes.',
 'Duty Pattern~ac_duty~~Continuous~It counts only between {{15|airFlow}} and {{30|airFlow}}: there continuous instrument air gets a screw compressor.', 'Application~ac_app~~Instrument Air~Instrument air has to be dry and clean: add a dryer and a filter.', 'Oil-free~ac_of~~No~Yes adds “Oil-Free” to the type. Air to breathe needs its own approved compressor.'],
 outputs: ['Selected Capacity~Your demand and 10 % more, rounded up.', 'Daily Capacity~The same over 24 hours.', 'Receiver Volume~5 US gallons for each SCFM of capacity. It smooths the pressure.', 'Compressor Type~Screw above {{30|airFlow}}, or above {{15|airFlow}} for continuous instrument air. Else a piston machine. Above {{350|pressureG}} a piston machine with several stages, or a booster.'],
 verdicts: ['⚠~Type and receiver are rules for plant air~Your pressure is higher. Take capacity and stages from the supplier.'],
@@ -143443,7 +143493,7 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-wellos', routes: ['wellos'], build: function () {
 function flow(n) { return { kind: 'flow', name: n }; }
 var READ = { kind: 'manual', reason: 'the device answers a moment later: tests/help-livedata.test.js presses the buttons and reads the numbers' };
-return { guides: { wellos: { route: 'wellos', reviewed: 'v6.6', reviewedSrc: 'eca6385b', units: 'dual',
+return { guides: { wellos: { route: 'wellos', reviewed: 'v6.6', reviewedSrc: 'a0aad177', units: 'dual',
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale', 'cumulative', 'totaliser', 'flat-line', 'viewer', 'full screen', 'annulus', 'surge tank', 'orifice', 'spread'],
 purpose: 'Shows the running test on one screen: readings, picture, trends, alarms, meter and a log, from the gauges or from the simulator.',
 notDocumented: [{ pattern: '^wts_t_', why: 'the tabs' }, { pattern: '^wos_(srcb|send|more|ser|unl)$', why: 'menus, explained as results' }],
@@ -143469,7 +143519,7 @@ verdicts: ['⚠~not linked~Press the button in that line. The tile comes at once
 method: ['A reading is good while it is fresh. After three missed polls it is stale. A timeout, a refused register or a unit that does not fit makes it bad.', 'In Modbus data the pictures show linked readings only. The rest is grey and reads a dash.'],
 limits: ['A picture for the eye, not a safety system. ESD and pilots work without it.', 'Values run while this page or the Modbus page is open.', 'The volumes are kept on this device, not in the project file.'],
 example: { title: 'The page as it opens', noLoad: true, setup: ['**Form data**, speed 1×, nothing changed on [[wts]].'], result: ['Wellhead {{3000|pressureG}}, separator about {{150|pressureG}}, water cut 16.7 %.', 'GOR about {{10000|gor}}: 10 million cubic feet of gas with 1,000 barrels of oil a day.'], check: flow('live') },
-problems: ['A tile shows a dash~The value cannot be worked out, or its tag has no valid reading. **All values** names the reason.', 'The picture stays empty~3D needs the graphics of the device. Take **2D**.', 'The rate reads well, the volume too low~There were gaps. The grey line under the volume counts them.', 'The values stand still~Look at the button at the top: paused, or the device is in error.'],
+problems: ['It opens on Form data~No live values were running on [[modbus]]. Start them there, or pick **Modbus data** here.', 'A tile shows a dash~The value cannot be worked out, or its tag has no valid reading. **All values** names the reason.', 'The picture stays empty~3D needs the graphics of the device. Take **2D**.', 'The rate reads well, the volume too low~There were gaps. The grey line under the volume counts them.', 'The values stand still~Look at the button at the top: paused, or the device is in error.'],
 related: ['wellos:viewer', 'modbus:devices'] },
 { id: 'trends', title: 'Trends', keywords: ['chart', 'window', 'lines', 'history'],
 quick: ['Open **Trends**. Choose the window: **5 min** for a choke change, **2 h** for stability.', 'Press **Lines** and tick up to six readings.', 'Every line has its own lane. The two small numbers are its highest and lowest value in the window.',
@@ -143509,7 +143559,7 @@ inputs: [], outputs: ['HI · LO · FLAT~Amber. Near a limit, or a gauge that doe
 verdicts: ['✗~Alarms~Red mark on the tab: at least one value is over its outer limit.', '⚠~Alarms~Amber mark on the tab: open it and read the line.'],
 method: ['An alarm goes from the list when it is acknowledged and the value is back to normal, in either order.', 'Form data shows the alarms of the simulator. Modbus data uses the limits you set under Alarm limits in [[modbus]].'],
 limits: ['The list holds the last 500 events and lives with the page. A reload empties it.', 'No sound and no message goes out.'],
-example: { title: 'Two alarms of the demo device', noLoad: true, setup: ['Demo device with manual sliders: wellhead {{3400|pressureG}}, separator {{190|pressureG}}.'], result: ['“2 active, 2 not acknowledged”: SEP_P is HIHI, WHP is HI.', 'Press **Ack** at SEP_P: “2 active, 1 not acknowledged”. The red stays until the pressure falls.'], check: READ },
+example: { title: 'Two alarms of the demo device', noLoad: true, setup: ['On [[modbus#sim]] set “Value source” to “Manual sliders”: wellhead {{3400|pressureG}}, separator {{190|pressureG}}.', 'Start the live values there and open Mini WellOS.'], result: ['“2 active, 2 not acknowledged”: SEP_P is HIHI, WHP is HI.', 'Press **Ack** at SEP_P: “2 active, 1 not acknowledged”. The red stays until the pressure falls.'], check: READ },
 problems: ['The alarm does not go~The value is still over the limit, or inside the deadband.', 'Too many alarms~Limits stand too close. Correct them on the set-up page, do not switch them off.', 'An alarm without a value~The device is silent. See its state in the menu with the dot.'],
 related: ['modbus:alarms'] },
 { id: 'logging', title: 'Logging and PRiSM', alias: ['prism'], keywords: ['CSV', 'log', 'send to PRiSM', 'file', 'build-up'],
@@ -143527,7 +143577,7 @@ quick: ['Open **All values** to see every reading with its source and its age.',
 inputs: [], outputs: ['A line of the list~Name, value, tag and seconds since it came. Form data has no tags.', 'n not linked ▸~Shows or hides the places without a tag.', 'Levels, when one is linked~Separator, surge tank and gauge tank with their valves. Green is open or running, red is shut.', 'Method and limits~Where each value comes from, as it is printed in the report.'],
 verdicts: [], method: ['Every value is turned into the unit chosen in the header. The tag keeps its own unit on the set-up page.'],
 limits: ['Calculated values and tags without a link stand at the end of the list. The report leaves them out.'],
-example: { title: 'The demo device', noLoad: true, setup: ['Modbus data with the **Demo device**.'], result: ['“0 not linked”: every place has a tag. WHP comes from the tag WHP, the bottom-hole pressure from BHP_GAUGE.'], check: READ },
+example: { title: 'The demo device', noLoad: true, setup: ['Modbus data with the **Demo device**.'], result: ['The line of the wellhead pressure ends with WHP, the name of its tag. That of the bottom-hole pressure ends with BHP_GAUGE.', 'A button with **not linked** stands there only when a place has no tag.'], check: READ },
 problems: ['A value is right on the PLC and wrong here~Compare the raw number with Test read under Tags.', 'bad, unit mismatch~The unit of the tag does not belong to that place. Correct one of them.'],
 related: ['modbus:tags', 'wellos:live'] },
 { id: 'viewer', title: 'Viewer', keywords: ['full screen', 'big screen', 'layout', 'tile', 'gauge', 'trend'],
@@ -144052,7 +144102,7 @@ limits: ['Long tables are in the CSV, not in the PDF.', 'Axis values are always 
 example: ex('tables', 'A table for the oil example', [OIL, '**Report**, **Lift-curve tables**: press **Fill from the model**, then **Run lift table**.'], ['800 points: 10 rates, 5 THP, 4 water cuts, 4 GOR. BHP from {{869|pressureA}} to {{7846|pressureA}}.', 'Three ✓: complete, rising with THP, one minimum per row.']),
 problems: ['The report misses a study~It has no result yet, or it is old. Run it again.', 'How do I give the well to a colleague?~Save the project: it holds the well, the cases and the tests.'], related: ['wellperf:studies', 'start:reports', 'start:saving'] }
 ];
-return { guides: { wellperf: { route: 'wellperf', reviewed: 'v6.5', reviewedSrc: '91cb6147', units: 'dual',
+return { guides: { wellperf: { route: 'wellperf', reviewed: 'v6.5', reviewedSrc: '199d0222', units: 'dual',
 keywords: ['nodal analysis', 'VLP', 'IPR', 'operating point', 'liquid loading', 'deviation survey', 'ESP pump', 'gas-lift design', 'lift curve tables', 'heat-transfer U layers', 'lift screening', 'well path planning'],
 purpose: 'Nodal analysis: the rate where the inflow of the reservoir meets the pressure the well needs, from the perforations to the separator.',
 notDocumented: [{ pattern: '^wp_pastet_|^wpe_pastet$', why: 'the box that opens with Paste…: rows of the table under it, in the same order' }, { pattern: '^wpv_int_[BC]_', why: 'annulus B and C have the fields of annulus A' }, { pattern: '^wpv_wcd_(d|lo|mode|hi|p90|p10|w)_', why: 'the numbers of an uncertain value and the weights of the paths: rows Weight and Distribution' },
@@ -144461,7 +144511,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         '.pgk .chart-wrap{margin:0 0 8px;padding:6px;overflow:hidden}.pgk .chart-wrap:last-child{margin-bottom:0}.pgk .chart-wrap>canvas[style]{display:block;max-width:none;margin:0}' +
         '.pgk .pgk-scroll{overflow:auto;max-width:100%}.pgk .pgk-scroll .dtable th{position:sticky;top:0;background:var(--bg2);z-index:1}.pgk .dtable th{text-transform:none;letter-spacing:0;font-size:11px;white-space:normal;vertical-align:bottom}.pgk .pgk-x{display:none}.pgk .pgk-col{margin-left:auto;min-height:0;height:24px;padding:0 8px;font-size:11.5px}' +
         '.pgk .wts-a.is-ex>b{color:var(--text2);font-weight:500;font-style:italic}.pgk .is-lit{outline:1px solid var(--accent);outline-offset:1px;border-radius:3px;background:var(--bg4)}.pgk .rrow.has-give{flex-wrap:wrap}.pgk .pgk-give{display:flex;gap:4px;flex:1 1 100%;justify-content:flex-end;margin-top:-6px;padding-bottom:2px}.pgk .pgk-give>button{height:24px;min-height:0;padding:0 7px;font-size:11.5px}' +
-        '.pgk .wts-line input::placeholder{font-size:11px;letter-spacing:-.1px}.pgk :is(.pgk-pale .fg,.pgk-dim) :is(input,select){opacity:.6}.pgk :is(.pgk-pale .fg,.pgk-dim) label{font-style:italic}.pgk .pgk-why{font-size:12px;line-height:1.35;color:var(--yellow);margin:0 0 5px}.pgk .pgk-why:empty{display:none}.pgk .pgk-wait{font-size:12.5px;color:var(--text2);padding:4px 0}' +
+        '.pgk .wts-line input::placeholder{font-size:11px;letter-spacing:-.1px}.pgk :is(.pgk-pale .fg,.pgk-dim) :is(input,select){opacity:.6}.pgk :is(.pgk-pale .fg,.pgk-dim) label{font-style:italic}.pgk .wts-line>.fg-item>span.pgk-dimwhy{display:none}.pgk .wts-line>.fg-item:focus-within>span.pgk-dimwhy:not(:empty){display:block}.pgk .pgk-why{font-size:12px;line-height:1.35;color:var(--yellow);margin:0 0 5px}.pgk .pgk-why:empty{display:none}.pgk .pgk-wait{font-size:12.5px;color:var(--text2);padding:4px 0}' +
         // tables with fields
         '.pgk .pgk-t{table-layout:auto;width:100%}.pgk .pgk-t .pgk-name{width:46%;min-width:124px}.pgk .pgk-t :is(td,th){padding:1px 5px 1px 0;font-size:12px}.pgk .pgk-t :is(input,select){width:100%;min-width:0;height:26px;padding:2px 6px;font-size:13px;box-sizing:border-box}.pgk .pgk-t input[type=number]{min-width:58px}.pgk .pgk-add{margin-top:5px;height:28px;min-height:0}' +
         // layout B: small calculators, one card each, two abreast
@@ -144469,7 +144519,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         // phone: the main result stays in sight over the fields while one types (form A without answers)
         '.pgk-now{display:none}.main[data-w=s]:not([data-h=min]) .pgk-now:not([hidden]){display:flex;align-items:baseline;gap:8px;position:sticky;top:var(--wts-stick,-10px);z-index:29;width:100%;box-sizing:border-box;min-height:44px;margin:-10px 0 6px;padding:18px 2px 7px;border:0;border-bottom:1px solid var(--border);border-radius:0;background:var(--bg1);color:var(--text2);font:inherit;font-size:13px;text-align:left}.wts-top+.pgk-now{margin-top:-6px!important;padding-top:8px!important;min-height:36px!important}.pgk-now>span{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pgk-now>b{flex:1 0 auto;max-width:72%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--accent);font-size:15px;font-variant-numeric:tabular-nums}.pgk-now>i{flex:none;font-style:normal;color:var(--text2)}.pgk-now.is-bad>b{color:var(--red)}.pgk-now.is-warn>i{color:var(--yellow)}.main[data-w=s] .pgk-res{scroll-margin-top:36px}.main[data-w=s] #pgBody:has(.pgk-now:not([hidden])){scroll-padding-top:calc(var(--wts-stick,0px) + 52px)}' +
         '.pgk .pgk-dlg .card{margin:0;padding:0;border:0;background:none}.pgk .pgk-dlg .wts-take{width:560px}' +
-        '@media (pointer:coarse){.pgk .wts-fold-v{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.3;font-size:12px}.pgk-cards .wts-io{--wts-in:196px;--wts-out:215px;gap:0 10px}.pgk .pgk-t :is(input,select){padding:2px 4px}.pgk .pgk-t .pgk-name{min-width:104px}.pgk .pgk-t :is(td,th){padding-right:3px}.pgk .pgk-give>button,.pgk .pgk-col,.pgk .pgk-add{height:36px}.pgk .pgk-give{gap:6px}.pgk .pgk-t :is(input,select){height:36px;font-size:16px}.pgk .pgk-t input[type=number]{min-width:70px}.pgk .pgk-say .wts-fold-b{min-height:36px}}';
+        '@media (pointer:coarse){.pgk .wts-fold-v{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.3;font-size:12px}.pgk-cards .wts-io{--wts-in:196px;--wts-out:215px;gap:0 10px}.pgk .pgk-t :is(input,select){padding:2px 4px}.pgk .pgk-t .pgk-name{min-width:104px}.pgk .pgk-t :is(td,th){padding-right:3px}.pgk .pgk-col,.pgk .pgk-add{height:36px}.pgk .pgk-give{gap:10px;margin-top:2px;flex-wrap:wrap}.pgk .pgk-give>button{height:40px;min-width:68px;padding:0 12px;font-size:13px}.pgk .wts-line>.fg-item>span.pgk-dimwhy:not(:empty){display:block}.pgk .pgk-t :is(input,select){height:36px;font-size:16px}.pgk .pgk-t input[type=number]{min-width:70px}.pgk .pgk-say .wts-fold-b{min-height:36px}}';
     function css() {
         if (!D || !D.head || !D.createElement || $('wts_pagekit_css')) return;
         var s = D.createElement('style'); s.id = 'wts_pagekit_css'; s.textContent = CSS; D.head.appendChild(s);
@@ -144824,7 +144874,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
     function give(F, r, g) {                          // small buttons behind a result row hand its value to a field of the page
         each(r.querySelectorAll('.rrow'), function (y) {
             if (!begins(y.querySelector('.rl'), g.row) || y.querySelector('.pgk-give')) return; var s = mk('span', 'pgk-give rp-skip');
-            g.items.forEach(function (i) { var b = mk('button', 'wts-b', esc(i.label)); b.type = 'button'; b.title = i.title; b.setAttribute('aria-label', i.title); b.setAttribute('data-rp-nosnap', ''); b.addEventListener('click', function () { var v = i.value(r.id); if (v == null || !isFinite(v)) return; var o = {}; o[i.id] = String(Number((+v).toPrecision(7))); K().change(i.said || i.title, o, 'The value stands there already'); }); s.appendChild(b); }); y.classList.add('has-give'); y.appendChild(s);
+            g.items.forEach(function (i) { var b = mk('button', 'wts-b', esc(i.label)); b.type = 'button'; b.title = i.title; b.setAttribute('aria-label', i.title); b.setAttribute('data-rp-nosnap', ''); b.addEventListener('click', function () { var v = i.value(r.id); if (v == null || !isFinite(v)) return; var o = {}; o[i.id] = String(Number((+v).toPrecision(7))); K().change(i.said || i.title, o, 'The value stands there already'); if (i.then) i.then(); }); s.appendChild(b); }); y.classList.add('has-give'); y.appendChild(s);
         });
     }
     // now: name of a result row (beginning of its label), or function (F) → [name, value]; without it the first row of the results. An entry that is not right is said here too.
@@ -144854,7 +144904,8 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
     function figure(s) { var m = /-?\d[\d,]*(?:\.\d+)?/.exec(String(s)); return m ? parseFloat(m[0].replace(/,/g, '')) : null; }
     // gate: [{card, on: function () → does it count now, why}]: fields that count for nothing in the open case are pale and say why; they can still be edited
     function gates(F) { (F.table.gate || []).forEach(function (g) {
-        if (g.ids) { var ok = !!g.on(F); g.ids.forEach(function (i) { var e = $(i), f = e && e.closest('.fg-item'); if (!f) return; f.classList.toggle('pgk-dim', !ok); if (ok) f.removeAttribute('title'); else f.title = g.why; }); return; }
+        if (g.ids) { var ok = !!g.on(F); g.ids.forEach(function (i) { var e = $(i), f = e && e.closest('.fg-item'); if (!f) return; f.classList.toggle('pgk-dim', !ok); if (ok) f.removeAttribute('title'); else f.title = g.why; });
+            var z = $(g.ids[g.ids.length - 1]), p = z && z.closest('.fg-item'), y = p && p.querySelector('.pgk-dimwhy'); if (!p) return; if (!y && !ok) { y = mk('span', 'pgk-dimwhy rp-skip'); y.setAttribute('data-rp-nosnap', ''); p.appendChild(y); } if (y) y.textContent = ok ? '' : g.why; return; }      // a finger has no hover: the reason stands under the last of these fields
         var c = list(F.root.querySelectorAll('.card')).filter(function (x) { return titleOf(x) && begins(titleOf(x), g.card); })[0]; if (!c) return; var on = !!g.on(F), n = c.querySelector('.pgk-why'); c.classList.toggle('pgk-pale', !on); if (!n) { n = mk('div', 'pgk-why rp-skip'); titleOf(c).insertAdjacentElement('afterend', n); } n.textContent = on ? '' : g.why; }); }
     function marks(F) { gates(F); F.folds.forEach(function (f) { if (f.o.mark) f.el.classList.toggle('is-marked', f.o.mark.some(function (i) { var e = $(i); return e && shown(e) !== ''; })); if (f.api) f.api.sum(); }); }
 
@@ -145695,7 +145746,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         var root = F.root;
         var ks = Object.keys(o.cards), used = USED[route] || (USED[route] = {}); SES = { route: route, marks: marks };
         function card(k) { return root.querySelector('[data-fl=' + k + ']'); }
-        function own(k) { return [].some.call(card(k).querySelectorAll('input[id]'), function (e) { var v = stored(e.id), d = e.defaultValue, w = o.old && o.old[e.id]; return v === '' || (Math.abs(v - d) > 1e-9 * Math.max(1, Math.abs(d)) && !(w != null && +v === w)); }); }
+        function own(k) { return [].some.call(card(k).querySelectorAll('input[id]'), function (e) { var v = stored(e.id), d = e.defaultValue, w = o.old && o.old[e.id]; return v === '' ? d !== '' : (Math.abs(v - d) > 1e-9 * Math.max(1, Math.abs(d)) && !(w != null && +v === w)); }); }
         function marks() {
             var press = kept()[route] || [], on = {}, panes = {}, n0 = 0; ks.forEach(function (k) { on[k] = !!used[k] || press.indexOf(k) >= 0 || own(k); n0 += on[k] ? 1 : 0; }); if (!n0) o.first.forEach(function (k) { on[k] = true; });
             ks.forEach(function (k) { if (on[k] && o.cards[k].pane != null) panes[o.cards[k].pane] = 1; });
@@ -145751,7 +145802,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
     // ── Vessel / Pipe Calculator ─────────────────────────────────────
     P.vessel = function (body) {
         var R = {};
-        [['vs', 'vs_r', 'Inside radius'], ['vh', 'vh_d', 'Inside diameter']].forEach(function (x) { R[x[0] + '_p'] = pos('Design pressure', 'psi'); R[x[1]] = pos(x[2], 'in'); R[x[0] + '_s'] = pos('Allowable stress', 'psi'); R[x[0] + '_e'] = pf('Joint efficiency'); R[x[0] + '_ca'] = ['Corrosion allowance', 0, Infinity, 'in']; });
+        [['vs', 'vs_r', 'Inside radius'], ['vh', 'vh_d', 'Inside diameter']].forEach(function (x) { R[x[0] + '_p'] = pos('Design pressure', 'psi'); R[x[1]] = pos(x[2], 'in'); R[x[0] + '_s'] = pos('Allowable stress', 'psi'); R[x[0] + '_e'] = pf('Joint efficiency'); R[x[0] + '_ca'] = ['Corrosion allowance', 0, Infinity, 'in']; R[x[0] + '_tm'] = ['Wall you have', 0, Infinity, 'in', { above: true, blank: true }]; });
         var F = kit().mount('vessel', body, { form: 'B', live: [['calcVesselShell', 'vs_res'], ['calcVesselHead', 'vh_res']], rules: R, card: { 'Cylindrical Shell — ASME': { help: 'shell' }, '2:1 Elliptical Head — ASME': { help: 'head' } } }); if (!F) return;
         titled(F.root, '.card', 'Cylindrical').setAttribute('data-fl', 'shell'); titled(F.root, '.card', '2:1').setAttribute('data-fl', 'head');
         reportCards(F, 'vessel', { first: ['shell'], cards: { shell: { name: 'Cylindrical Shell', fn: ['calcVesselShell'] }, head: { name: '2:1 Elliptical Head', fn: ['calcVesselHead'] } } });
@@ -145787,7 +145838,8 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
 
     // ── Generator Sizing: the list of motors draws itself again after a motor more or less ──
     P.gensz = function (body) {
-        beside(kit().mount('gensz', body, { live: [['calcGenSz', 'gs_res']], now: function (F) { return ['Set', F.val('Standard Size').replace(/\s*\(.*$/, '')]; }, left: [{ head: 'Loads', ids: ['gs_nm', 'gs_pf', 'gs_v', 'gs_mode'] }, { card: 'Motors', line: false, help: 'motors' }],
+        beside(kit().mount('gensz', body, { live: [['calcGenSz', 'gs_res']], now: function (F) { return ['Set', F.val('Standard Size').replace(/\s*\(.*$/, '')]; }, bar: { send: [{ to: 'cablesz', label: 'Cable Sizing', hint: 'rated current of the set', why: function () { return (G._genSz || {}).A ? '' : 'No set of the list fits'; }, map: { cs_sys: function () { return '3'; }, cs_v: '#gs_v', cs_i: function () { return G._genSz.A; }, cs_pf: '#gs_pf' } }] },
+            left: [{ head: 'Loads', ids: ['gs_nm', 'gs_pf', 'gs_v', 'gs_mode'] }, { card: 'Motors', line: false, help: 'motors' }],
             short: { gs_nm: 'Loads without a motor', gs_v: 'Voltage' }, rules: { gs_nm: ['Load without a motor', 0, Infinity, 'kW'], gs_pf: pf(), gs_v: pos('Generator voltage', 'V') } }));
         var t = titled(body, '.card', 'Motors'), b = t && t.querySelector('button[onclick*=addGenMotor]'); if (!t) return; t.classList.add('pk-mot');
         t.addEventListener('change', function (e) {              // the rows have no ids, so the rules of the frame do not reach them
@@ -145802,7 +145854,8 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
     // ── Cable Sizing, Voltage Drop ───────────────────────────────────
     P.cablesz = function (body) {
         var all = false;
-        beside(kit().mount('cablesz', body, { live: [['calcCableSz', 'cs_res']], units: { cs_l: ['length', 'm'], cs_amb: ['temperature', 'degC'] }, left: [{ head: 'Load', ids: ['cs_sys', 'cs_v', 'cs_i', 'cs_pf'] }, { head: 'Run', ids: ['cs_l', 'cs_lay', 'cs_amb'] }],
+        beside(kit().mount('cablesz', body, { live: [['calcCableSz', 'cs_res']], units: { cs_l: ['length', 'm'], cs_amb: ['temperature', 'degC'] }, left: [{ head: 'Load', ids: ['cs_sys', 'cs_v', 'cs_i', 'cs_pf'] }, { head: 'Run', ids: ['cs_l', 'cs_lay', 'cs_grp', 'cs_amb'] }],
+            bar: { send: [{ to: 'vdrop', label: 'Voltage Drop', hint: 'this cable and its load', why: function () { return (G._cableSz || {}).mm2 ? '' : 'No size fits yet'; }, map: { vd_sys: '#cs_sys', vd_v: '#cs_v', vd_i: '#cs_i', vd_pf: '#cs_pf', vd_l: '#cs_l', vd_mm: function () { return G._cableSz.mm2; }, vd_con: function () { return 'cu'; }, vd_ins: function () { return 'pvc'; } } }] },
             rules: { cs_v: pos('Voltage', 'V'), cs_i: pos('Load current', 'A'), cs_pf: pf(), cs_l: ['One-way length', 0, Infinity, 'm'], cs_amb: ['Ambient temperature', -273.15, Infinity, '°C'] },
             now: function (F) { var b = titled(F.root, '.rbox', 'Recommended'); return b ? ['Cable', words(b.querySelector('.rbox-title')).replace(/^Recommended:\s*/, '').replace(/\s*All \d+ sizes.*$/, '')] : null; },
             after: function (F) {                    // the first size that fits with three on each side; a press shows all
@@ -145814,15 +145867,17 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         $('cs_lay').closest('.fg-item').classList.add('pgk-long');
     };
     P.vdrop = function (body) {
-        beside(kit().mount('vdrop', body, { live: [['calcVDrop', 'vd_res']], units: { vd_l: ['length', 'm'] }, now: 'Drop %', left: [{ head: 'Load', ids: ['vd_lt', 'vd_sys', 'vd_v', 'vd_i', 'vd_pf'] }, { head: 'Cable', ids: ['vd_l', 'vd_mm', 'vd_con', 'vd_ins'] }],
+        beside(kit().mount('vdrop', body, { live: [['calcVDrop', 'vd_res']], units: { vd_l: ['length', 'm'] }, now: 'Drop %',
+            bar: { send: [{ to: 'cablesz', label: 'Cable Sizing', hint: 'does a cable carry this load', map: { cs_sys: '#vd_sys', cs_v: '#vd_v', cs_i: '#vd_i', cs_pf: '#vd_pf', cs_l: '#vd_l' } }] }, left: [{ head: 'Load', ids: ['vd_lt', 'vd_sys', 'vd_v', 'vd_i', 'vd_pf'] }, { head: 'Cable', ids: ['vd_l', 'vd_mm', 'vd_con', 'vd_ins'] }],
             rules: { vd_v: pos('Voltage', 'V'), vd_i: ['Load current', 0, Infinity, 'A'], vd_pf: pf(), vd_l: ['One-way length', 0, Infinity, 'm'] },
-            checks: function (F) { var s = F.val('Status'), d = F.val('Drop %'), l = (/limit: (\d+%)/.exec(d) || [])[1] || ''; d = d.split(' %')[0]; return s === 'OK' ? [{ st: 'ok', text: 'The drop of ' + d + ' % is inside the limit of ' + l }] : s === 'WARNING' ? [{ st: 'warn', text: 'The drop of ' + d + ' % is just over the limit of ' + l + ': ' + ($('vd_mm').value === '300' ? 'take two cables side by side, a shorter run or a higher voltage' : 'take the next larger cable') }] : s === 'NOT OK' ? [{ st: 'bad', text: 'The drop of ' + d + ' % is over the limit of ' + l + ': ' + ($('vd_mm').value === '300' ? 'take two cables side by side, a shorter run or a higher voltage' : 'take a larger cable or a shorter run') }] : []; } }));
+            checks: function (F) { var s = F.val('Status').replace(/^.*Voltage drop: /, ''), d = F.val('Drop %'), l = (/limit: (\d+%)/.exec(d) || [])[1] || ''; d = d.split(' %')[0]; return s === 'OK' ? [{ st: 'ok', text: 'The drop of ' + d + ' % is inside the limit of ' + l }] : s === 'WARNING' ? [{ st: 'warn', text: 'The drop of ' + d + ' % is just over the limit of ' + l + ': ' + ($('vd_mm').value === '300' ? 'take two cables side by side, a shorter run or a higher voltage' : 'take the next larger cable') }] : s === 'NOT OK' ? [{ st: 'bad', text: 'The drop of ' + d + ' % is over the limit of ' + l + ': ' + ($('vd_mm').value === '300' ? 'take two cables side by side, a shorter run or a higher voltage' : 'take a larger cable or a shorter run') }] : []; } }));
     };
 
     // ── Electrical & Pumps ───────────────────────────────────────────
     P.elec = function (body) {
         $('el_hp').setAttribute('data-wts-entry', 'power|hp|HP');      // its unit behind the field; "50 kW" is read too
         var F = kit().mount('elec', body, { form: 'B', live: [['calcElec', 'el_res'], ['calcMudPump', 'mp_res']], res: ['el_res2'],
+            bar: { send: [{ to: 'cablesz', label: 'Cable Sizing', hint: 'current of the motor', why: function () { return G._elecI > 0 ? '' : 'No motor current yet'; }, map: { cs_sys: function () { return '3'; }, cs_v: '#el_v', cs_i: function () { return G._elecI; }, cs_pf: '#el_pf' } }] },
             card: { '3-Phase Motor Current': { help: 'motor' }, 'Mud Pump Output (Triplex)': { help: 'mudpump' }, 'kW ↔ HP Conversion': { help: 'kwhp' } }, short: { mp_eff: 'Volumetric efficiency' },
             rules: { el_v: pos('Supply voltage', 'V'), el_kw: ['Power rating', 0, Infinity, 'kW'], el_pf: pf(), mp_d: pos('Liner diameter', 'in'), mp_sl: pos('Stroke length', 'in'), mp_eff: ['Volumetric efficiency', 1, 100, '%'], mp_spm: ['Strokes per minute', 0, Infinity, ''], mp_n: ['Number of pumps', 1, 6, ''], el_kw2: ['Kilowatts', 0, Infinity, 'kW'], el_hp: ['Horsepower', 0, Infinity, 'HP'] } });
         if (!F) return; asItStands('elec'); pair(F, 'el_kw2', 'kwToHP', 'el_hp', 'hpToKW', 'el_res2');
@@ -145834,7 +145889,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
     // ── Analog Signal ────────────────────────────────────────────────
     P.analogsig = function (body) {
         var u = mk('span', 'pk-u rp-skip'); u.setAttribute('data-rp-nosnap', '');
-        beside(kit().mount('analogsig', body, { live: [['calcAnalogSig', 'as_res']], now: 'Process Value', left: [{ head: 'Signal', ids: ['as_type', 'as_val'] }, { head: 'Range of the transmitter', ids: ['as_lo', 'as_hi'] }], short: { as_lo: 'Low end (4 mA, 0 V)', as_hi: 'High end (20 mA, 10 V)' }, rules: { as_val: ['Input value', -Infinity, Infinity, ''], as_lo: ['Low end', -Infinity, Infinity, ''], as_hi: ['High end', -Infinity, Infinity, ''] },
+        beside(kit().mount('analogsig', body, { live: [['calcAnalogSig', 'as_res']], now: function (F) { var r = $('as_type').value === 'PV' ? 'Current (mA)' : 'Process Value'; return [r.replace(' (mA)', ''), F.val(r)]; }, left: [{ head: 'Signal', ids: ['as_type', 'as_val'] }, { head: 'Range of the transmitter', ids: ['as_lo', 'as_hi'] }], short: { as_lo: 'Low end (4 mA, 0 V)', as_hi: 'High end (20 mA, 10 V)' }, rules: { as_val: ['Input value', -Infinity, Infinity, ''], as_lo: ['Low end', -Infinity, Infinity, ''], as_hi: ['High end', -Infinity, Infinity, ''] },
             checks: function () {                    // what the calculation says about the signal stands with the check lines; the report has its own line
                 var l = []; each($('as_res').querySelectorAll('.info-bar,.as-fault'), function (d) { l.push({ st: d.classList.contains('as-fault') ? 'bad' : 'warn', text: d.innerHTML }); off(d); }); return l;
             },
@@ -181370,7 +181425,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
   // Short rows: input 'label~id~kind~default~text' (kind = a letter of KINDS_U: the unit of the default), output 'label~text',
   // verdict 'mark~words on the page~what to do', problem 'question~answer'.
   var KINDS_U = H.TOPIC_UNITS = { p: 'pressureG', P: 'pressure', A: 'pressureA', b: 'pressureBase', d: 'pressureSmall60', t: 'temperature', L: 'lengthSmall', l: 'length', q: 'gasRateSmall', Q: 'liquidRate',
-    v: 'volume', r: 'volumeReading', '%': 'percent', s: 'sg', a: 'api', g: 'gor', n: 'count', x: 'dimensionless', u: 'viscosity', m: 'timeMin', w: 'liquidRateSmall', D: 'densityLiquid', S: 'tripSpeed' };
+    v: 'volume', r: 'volumeReading', '%': 'percent', s: 'sg', a: 'api', g: 'gor', n: 'count', x: 'dimensionless', u: 'viscosity', m: 'timeMin', w: 'liquidRateSmall', D: 'densityLiquid', S: 'tripSpeed', c: 'lengthCm' };
   function topicOf(t) {
     var sp = (l, f) => arr(l).map(x => typeof x === 'string' ? f(x.split('~')) : x);
     t.inputs = sp(t.inputs, a => { var c = KINDS_U[a[2]], o = { label: a[0], id: a[1] }; if (!a[1]) delete o.id; if (c) o.cat = c; if (a[3]) o.def = c && /^[-+]?[.\d]/.test(a[3]) ? '{{' + a[3] + '|' + c + '}}' : a[3]; if (a[4]) o.text = a[4]; return o; });
@@ -263053,7 +263108,7 @@ function injectCss() {
         '.main[data-w=l] #mbc_tags[data-set=tags][data-half=reg] td{padding-left:3px;padding-right:3px}.main[data-w=l] #mbc_tags[data-set=tags][data-half=reg] input[data-f=name]{width:104px;min-width:0}.main[data-w=l] #mbc_tags[data-set=tags][data-half=reg] input[data-f=address]{width:60px}.main[data-w=l] #mbc_tags[data-set=tags][data-half=reg] input[data-f=unit]{width:80px}.main[data-w=l] #mbc_tags[data-set=tags][data-half=reg] [data-act=tag-read]{font-size:0}.main[data-w=l] #mbc_tags[data-set=tags][data-half=reg] [data-act=tag-read]::after{content:"Read";font-size:11px}',
         // cards: the lists have the wider half, the link the whole width, so their words are whole
         '.main:is([data-w=m],[data-w=s]) #mbc_root #mbc_tags[data-set=tags][data-half=reg] .mb-box table.wts-stack tr:not(.wts-stack-head){grid-template-columns:minmax(0,2fr) minmax(0,3fr)}.main:is([data-w=m],[data-w=s]) #mbc_root #mbc_tags[data-set=tags][data-half=reg] .mb-box table.wts-stack tr>td:not(.mb-off):has(>[data-f=link]){grid-column:1/-1;order:2}.main:is([data-w=m],[data-w=s]) #mbc_root #mbc_tags[data-set=tags][data-half=reg] .mb-box table.wts-stack tr>td:last-child{order:3;grid-column:1/-1}.main:is([data-w=m],[data-w=s]) #mbc_root #mbc_tags[data-set=tags][data-half=reg] .mb-box table.wts-stack tr>td>select{padding-left:8px;padding-right:4px}',
-        '#mbc_tags [data-act=tag-read],#mbc_tags [data-act=tag-del]{vertical-align:middle;min-height:24px}#mbc_root .mb-box tr>.mb-off>*{flex:none!important;min-width:190px!important;max-width:none!important}',
+        '#mbc_root .mb-find{display:flex;gap:8px;align-items:center;margin:0 0 6px;font-size:12px;color:var(--text2)}#mbc_root .mb-find[hidden]{display:none}#mbc_root .mb-find input{width:200px;max-width:60%;box-sizing:border-box}#mbc_root .mb-box tr.mb-gone{position:absolute!important;left:0;top:0;width:1px;height:1px!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;overflow:hidden;clip-path:inset(50%)}#mbc_tags [data-act=tag-read],#mbc_tags [data-act=tag-del]{vertical-align:middle;min-height:24px}#mbc_root .mb-box tr>.mb-off>*{flex:none!important;min-width:190px!important;max-width:none!important}',
         // with live values the reading says the unit in full beside it: the two columns give the room
         '.main[data-w=l] #mbc_tags.has-live[data-set=tags][data-half=reg] td{padding-left:2px;padding-right:2px}.main[data-w=l] #mbc_tags.has-live[data-set=tags][data-half=reg] input[data-f=unit]{width:60px}.main[data-w=l] #mbc_tags.has-live[data-set=tags][data-half=reg] td[data-live]{font-size:11px}.main[data-w=l] #mbc_tags.has-live[data-set=tags][data-half=reg] :is([data-act=tag-read],[data-act=tag-del]){padding-left:7px;padding-right:7px}',
         '.main[data-w=m] #mbc_tags:is([data-set=alarms],[data-set=logging]) td:first-child input{width:100px}@media (pointer:coarse){.main[data-w=m] #mbc_tags .mb-box{max-height:max(240px,calc(var(--wts-room,600px) - 116px))}.main[data-w=m] #mbc_root #mbc_tags[data-set=tags] .mb-box{max-height:max(240px,calc(var(--wts-room,600px) - 154px))}}',
@@ -263502,6 +263557,7 @@ function render(body) {
         '<div class="mb-head" data-wts-pane="tags"><div class="fg-item"><label>Register addressing</label><select id="mbc_base" data-k="cfg" data-f="base">' + opt(0, '0-based (protocol address, 0 = first register)', c.base) + opt(1, '1-based (PLC numbering: 1, 40001, 400001)', c.base) + '</select></div>' +
         '<span class="rp-skip" id="mbc_taghalf"></span><button type="button" class="wts-b rp-skip" data-act="tag-add">+ Add tag</button></div>' +
         '<div class="mb-hint rp-skip" id="mbc_taghint" data-wts-pane="alarms logging" style="margin:0 0 6px;font-size:12px"></div>' +
+        '<div class="mb-find rp-skip" data-role="find" data-rp-nosnap data-no-persist hidden><input type="search" data-role="tagfind" data-no-persist placeholder="Find a tag" aria-label="Find a tag by its name, variable or unit"><span aria-live="polite"></span></div>' +
         '<div id="mbc_tags" data-set="tags" data-half="reg"></div><div class="mb-errs rp-skip" id="mbc_tagerr"></div></div>' +
         '<div class="wts-io" data-wts-pane="write" data-help="write" style="--wts-in:400px"><div class="wts-in"><div class="card"><div class="card-title">Security &amp; writes</div>' +
         '<label class="mb-chk" style="font-size:13px"><input type="checkbox" id="mbc_writes" data-k="cfg" data-f="writesEnabled"' + (c.writesEnabled ? ' checked' : '') + '> Enable writes (FC05 / 06 / 15 / 16)</label>' +
@@ -263606,7 +263662,17 @@ function createController(root, n0) {
         if (K.markOnPress) K.markOnPress(root);
     }
     var HINT = { tags: '', alarms: 'In the units of the tag. An empty field = no alarm. Flat-line: alarm when the readings stay within the band for that time; 0 = off.', logging: 'A ticked tag is recorded by the Historian while live values run here or in Mini WellOS.' };
+    // a word over the list of tags: rows whose name, variable or unit do not hold it stand back (6.6). The report holds them all
+    function pickTags() {
+        var box = q('[data-role="find"]'), inp = q('[data-role="tagfind"]'), n = 0; if (!box || !inp) return; box.hidden = !tabs || cfg.tags.length < 9; var w = box.hidden ? '' : inp.value.trim().toLowerCase();
+        Array.prototype.forEach.call(root.querySelectorAll('#mbc_tags tr[data-row=tag]'), function (r) {
+            var t = cfg.tags.filter(function (x) { return x.id === r.getAttribute('data-id'); })[0] || {}, V = M.VAR_BY_KEY[t.link] || {}, on = !w || [t.name, V.label, t.link, t.unit].join(' ').toLowerCase().indexOf(w) >= 0; if (r.classList.contains('mb-gone') === on) { r.classList.toggle('mb-gone', !on); r.toggleAttribute('inert', !on); } if (on) n++;
+        });
+        box.lastChild.textContent = w ? n + ' of ' + cfg.tags.length + ' tags' : cfg.tags.length + ' tags';
+    }
+    root.addEventListener('input', function (e) { if (e.target.getAttribute('data-role') === 'tagfind') pickTags(); });
     function cols() {
+        pickTags();
         var d = q('#mbc_devs'), t = q('#mbc_tags'), one = cfg.devices.length < 2;
         var set = function (box, off) { if (box) Array.prototype.forEach.call(box.querySelectorAll('[data-c]'), function (c) { var x = off(c); if (c.classList.contains('mb-off') === x) return; c.classList.toggle('mb-off', x); if (x) { c.setAttribute('inert', ''); c.setAttribute('aria-hidden', 'true'); } else { c.removeAttribute('inert'); c.removeAttribute('aria-hidden'); } }); };
         if (!tabs) return;
@@ -263893,7 +263959,7 @@ function createController(root, n0) {
                 if (cfg.tags.length && typeof G.confirm === 'function' && !G.confirm('Replace the current configuration with the demo device?')) return;
                 cfg = dc; save({ dev: 1, tag: 1, slave: 1 });
                 if (b3) undoable(b3, 'The demo device took the place of the configuration');       // one message at a time: the one with Undo
-                else msg('mbc_imsg', '✓ Demo device loaded: 1 device, ' + cfg.tags.length + ' tags. Press ▶ Start live values to read them.');
+                else msg('mbc_imsg', '✓ Demo device loaded: 1 device, ' + cfg.tags.length + ' tags. Press ' + (q('#mbc_go') ? q('#mbc_go').textContent : '▶ Start live values') + ' to read them.');
                 break;
             }
             case 'clear':
@@ -263927,14 +263993,21 @@ function createController(root, n0) {
     function closeTpl() { tpl.open = false; renderTpl(); var b = tplFrom && tplFrom.isConnected !== false && tplFrom.offsetParent !== null ? tplFrom : q('#mbc_add'); tplFrom = null; if (b && b.focus) b.focus({ preventScroll: true }); }
     function say(id, h) { var e = q('#' + id); if (e) e.innerHTML = h; looks(); }
     function toField(kind, id, f, ring) {
+        var fi = q('[data-role="tagfind"]'); if (kind === 'tag' && fi && fi.value) { fi.value = ''; pickTags(); }      // the row may stand back behind the search word
         if (kind === 'tag') { C.tab(/^(alarm|deadband|flat)/.test(f) ? 'alarms' : /^(log|gasBase|desc)/.test(f) ? 'logging' : 'tags'); if (/^(scale|order)/.test(f) || (half && tabs && tabs.id() === 'tags')) pickHalf(/^(scale|order)/.test(f) ? 'fmt' : 'reg'); }
         var e = Array.prototype.filter.call(root.querySelectorAll('[data-k="' + kind + '"][data-f="' + f + '"]'), function (x) { return x.getAttribute('data-id') === id; })[0];
         if (!e) return; if (ring && G.WTS_panes && G.WTS_panes.reveal) { G.WTS_panes.reveal(e, { focus: true, ring: true }); return; }
         if (e.focus) e.focus(); if (e.select && e.type !== 'number') e.select();
     }
     // Mini WellOS reads the devices only when somebody asked for it: live values run here, or "Add and show in Mini WellOS"
+    // live values that run here: Mini WellOS opens on them, by its button and by the menu
+    function onLeave() { if (monitor && !disposed) liveThere(); }
+    document.addEventListener('wts:page-leave', onLeave);
+    function liveThere() {
+        try { var u = JSON.parse(G.localStorage.getItem('wts_wellos_ui') || '{}') || {}; u.source = 'modbus'; if (typeof G.WTS_lsSet === 'function') G.WTS_lsSet('wts_wellos_ui', JSON.stringify(u), { raw: true }); } catch (e) {}
+    }
     function toWellos(modbus) {
-        if (modbus) try { var u = JSON.parse(G.localStorage.getItem('wts_wellos_ui') || '{}') || {}; u.source = 'modbus'; if (typeof G.WTS_lsSet === 'function') G.WTS_lsSet('wts_wellos_ui', JSON.stringify(u), { raw: true }); } catch (e) {}
+        if (modbus) liveThere();
         var b = document.querySelector('.nav-btn[data-p="wellos"]'); if (b) b.click();
     }
     root.addEventListener('toggle', function (e) { var k = e.target && e.target.getAttribute && e.target.getAttribute('data-det'); if (k) (tpl.det = tpl.det || {})[k] = e.target.open; }, true);
@@ -264071,6 +264144,8 @@ function createController(root, n0) {
         var t = (devs.length > 1 && !paused && worst !== 'online' ? ok.length + ' of ' + devs.length + ' online' : worst) + (last && !paused ? ' ' + fmtTime(last) : '');
         var gt = on ? '■ Stop live values' : '▶ Start live values', gb = on ? '■ Stop' : '▶ Live', moved = false;
         if (go.__t !== gt) { go.__t = gt; go.title = on ? '' : 'Reads the devices that are switched on; tags ticked under Logging are recorded'; if (K && K.text && tabs) K.text(go, gt, gb); else go.textContent = gt; go.classList.toggle('wts-b--main', !on); moved = true; }
+        // while live values run the way to Mini WellOS stays in the row and "+ Add" is the first to go into More
+        var ws = q('#mbc_wellos'), ad = q('#mbc_add'), am = ad && ad.parentNode; if (ws && am && ws.hasAttribute('data-more') === on) { ws.toggleAttribute('data-more', !on); am.toggleAttribute('data-more', on); moved = true; }
         var hide = !on && !paused; if ((m.style.display === 'none') !== hide) { m.style.display = hide ? 'none' : ''; moved = true; }
         if (sb && sb.__t !== t) { var l0 = (sb.__t || '').length; sb.__t = t; sb.firstChild.className = 'mb-dot ' + worst; sb.children[1].textContent = t; sb.setAttribute('aria-label', 'Live values: ' + t); if (l0 !== t.length) moved = true; }
         if (moved && K && K.bar && tabs) K.bar(q('#mbc_bar'));
@@ -264126,7 +264201,7 @@ function createController(root, n0) {
         if (disposed) return; disposed = true;
         if (monitor) detachMonitor();
         root.removeEventListener('change', onChange); root.removeEventListener('input', onChange); root.removeEventListener('click', onClick);
-        document.removeEventListener('h2oil:pagechange', onPage);
+        document.removeEventListener('h2oil:pagechange', onPage); document.removeEventListener('wts:page-leave', onLeave);
         document.removeEventListener('wts:project-loaded', onProject); document.removeEventListener('click', toHelp, true);
         document.removeEventListener('pointerdown', onDown, true); document.removeEventListener('pointerup', onUp, true); document.removeEventListener('pointercancel', onUp, true);
         if (ctl === C) ctl = null;
@@ -266243,7 +266318,7 @@ function injectCss() {
         '.wos-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:12px;border:1px solid var(--border);font-size:11px;font-weight:600;background:var(--bg1);color:var(--text2);cursor:default}',
         '.wos-pill.alarm{border-color:var(--red);color:var(--red);cursor:pointer}.wos-pill.warn{border-color:var(--orange,#d29922);color:var(--orange,#d29922);cursor:pointer}',
         '.wos-dot{width:8px;height:8px;border-radius:50%;background:var(--text3);display:inline-block}',
-        '.wos-dot.online,.wos-dot.good{background:var(--green)}.wos-dot.error,.wos-dot.bad{background:var(--red)}.wos-dot.connecting,.wos-dot.paused,.wos-dot.partial,.wos-dot.stale{background:var(--orange,#d29922)}',
+        '.wos-dot.online,.wos-dot.good{background:var(--green)}.wos-dot.sim{background:var(--blue)}.wos-dot.error,.wos-dot.bad{background:var(--red)}.wos-dot.connecting,.wos-dot.paused,.wos-dot.partial,.wos-dot.stale{background:var(--orange,#d29922)}',
         '.wos-btn{padding:5px 10px;font-size:11px}',
         '.wos-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-bottom:12px}',
         '.wos .kpi{background:var(--wos-panel);border:1px solid var(--wos-line);border-radius:8px;padding:8px 10px;border-left:3px solid var(--green)}',
@@ -266263,7 +266338,7 @@ function injectCss() {
         '@media (min-width:769px){.wos-new{container-type:inline-size}.wos-new .wos-3d{height:auto;aspect-ratio:1.4;min-height:560px;max-height:clamp(560px,calc(100vh - 84px - var(--wts-it,0px) - var(--wts-ib,0px)),900px)}}',
         '@container (max-width:671px){.wos-new .wos-3d{min-height:440px}}',
         // nothing of a new picture may widen the page or make the stage scroll
-        '.wos-new .wos-3d{overflow:hidden}',
+        '.wos-new .wos-3d{overflow:hidden}.wos-new .wts3d-canvas{filter:opacity(.999)}',      // the filter: scrolled half out at the top, the browser left out as much at the foot of the picture
         // a new picture reaches into every corner: the data source and the note stand in a line above it, not on it. The same while a line says that
         // today's view stands in for one: its labels or its title would cover the line
         '.wos-new .wos-src,.wos-new .wos-note,.wos-say .wos-src,.wos-say .wos-note{position:static;border-radius:0;max-width:none!important}.wos-new .wos-src,.wos-say .wos-src{text-align:right}',
@@ -266690,7 +266765,7 @@ function createController(root) {
             var under = q('#wos_right').offsetTop > q('#wos_left').offsetTop + 20;       // one column (tablet): the alarms and volumes stand under the trend
             if (under) free = Math.max(560, free - 210 - Array.prototype.reduce.call(q('#wos_right').children, function (a, e) { return a + (e.id !== 'wos_alcard' && hOf(e) ? hOf(e) + 8 : 0); }, 0));
             var tools = hOf(q('#wos_vt')) + 6, pics3 = (vw() === '3d' && !P3.failed) || new2d(), W = q('#wos_left').clientWidth, rest = free - tools - over - 8;
-            if (pics3) { th = Math.max(110, Math.min(240, Math.round(rest * 0.27))); var pic = rest - th - 10, solo = new2d() && pic < 0.53 * W; away(card, solo); set('--wos-pic', Math.max(240, solo ? free - tools - 10 : pic)); }      // a low window: the whole P&ID, the trend on its own tab
+            if (pics3) { th = Math.max(110, Math.min(240, Math.round(rest * 0.27))); var pic = under ? Math.min(rest - th - 10, Math.max(240, K.room() - 8)) : rest - th - 10, solo = new2d() && pic < 0.53 * W; away(card, solo); set('--wos-pic', Math.max(240, solo ? free - tools - 10 : pic)); }      // a low window: the whole P&ID, the trend on its own tab
             else if (vw() === 'spread' || pon()) {      // the spread is drawn in the size of its box: its height is what the trend leaves, 290 to 380 (566 with its meter under the well)
                 var sc = q(vw() === 'spread' ? '#wos_sp' : '#wos_psp'), W9 = W - 2, L9 = G.WTS_wellosExt.spread.layout(W9, rest - 10 - Math.max(110, Math.round(rest * 0.3))), h9 = L9.mode === 'wide' ? Math.round(W9 * L9.H / L9.W) : L9.H;
                 if (sc) sc.__h = h9; th = Math.max(110, rest - 10 - h9);
@@ -266784,7 +266859,7 @@ function createController(root) {
     function renderComms() {
         var c = q('#wos_comms'), b = q('#wos_srcb'); if (!c && !b) return;
         var devs = u.source === 'modbus' && station ? station.devices() : [], cfg = M.getConfig(), h, t, dot;
-        if (u.source !== 'modbus') { h = '<span class="wos-pill"><span class="wos-dot good"></span>Form data · simulator model</span>'; t = 'Form data' + (u.speed > 1 ? ' ×' + u.speed : ''); dot = 'good'; }
+        if (u.source !== 'modbus') { h = '<span class="wos-pill"><span class="wos-dot sim"></span>Form data · simulator model</span>'; t = 'Form data' + (u.speed > 1 ? ' ×' + u.speed : ''); dot = 'sim'; }
         else {
             h = (devs.length ? devs.map(function (d) {
                 return '<span class="wos-pill" title="' + esc(d.lastErr || '') + '"><span class="wos-dot ' + esc(d.status) + '"></span>' + esc(d.name) + ' · ' + esc(d.status) + ' · ' + (d.lastOk ? 'last ' + hms(d.lastOk) : 'no data') + '</span> ';

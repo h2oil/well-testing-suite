@@ -686,7 +686,7 @@
         var bgM = function (b) { return b * gk; };
         h += '<div class="rbox"><div class="rbox-title">Gas Properties</div>' +
             _row('Bg', met ? _sig(bgM(r.Bg_ft3scf), 4) + ' rm³/Sm³' : _sig(r.Bg_ft3scf, 4) + ' ft³/scf') +
-            _row('Bg (reservoir barrels)', met ? _sig(bgM(r.Bg_ft3scf) * 1000, 4) + ' rm³/10³ Sm³' : _sig(r.Bg_rbMscf, 4) + ' rb/Mscf') +
+            _row(met ? 'Bg (per thousand Sm³)' : 'Bg (reservoir barrels)', met ? _sig(bgM(r.Bg_ft3scf) * 1000, 4) + ' rm³/10³ Sm³' : _sig(r.Bg_rbMscf, 4) + ' rb/Mscf') +
             _row('Expansion factor E', met ? _sig(r.E / gk, 4) + ' Sm³/rm³' : _sig(r.E, 4) + ' scf/ft³') +
             _row('Gas density', _us(r.rho, 'density', 4, 'lb/ft³')) +
             _row('Viscosity (Lee–Gonzalez–Eakin)', _us(r.mu, 'viscosity', 4, 'cp')) +

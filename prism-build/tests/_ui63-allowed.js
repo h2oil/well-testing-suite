@@ -311,4 +311,14 @@ module.exports = [
   { route: 'sephand', at: /^(model|json)\.results\.\d+\.items\.\d+\.rows\.\d+\.3(\.t)?$/, text: /✗/, reason: 'p7: choked in place of a speed above sound', section: '5.5' },
   { route: 'project', at: /^project\.(hydrate\.errors(\.|$)|storage\.keys\.(wts_page_hydrate\.f\.hy_example$|wts_report_snapshots\.(hydrate\.results\.0|wts\.results\.\d+)\.items\.))/, reason: 'p3, p5: the same lines and the marks of the example in the project file', section: '5.2' },
   // ── end R2 ──
+  // ── repair R5 of 6.6 (people used the finished app): utilities, tank, live data ──
+  { route: 'vessel', at: /^(model|json)\.results\.0\.items\.2\.value$/, text: /^✓ (Within limits|Formula valid) \(P/, reason: 'u12: the ✓ says that the formula is valid, not that the vessel is good', section: '5.5' },
+  { route: 'vessel', at: /^state\.f\.v[sh]_tm$/, reason: 'u12: the optional field "Wall you have", empty as the page opens', section: '5.5' },
+  { route: 'pumpsz', at: /^model\.results\.[01]\.items\.0\.rows\.(length|3)$/, reason: 'u3: a row more in the selection guide, plunger pump for very little flow at a very high head', section: '5.5' },
+  { route: 'cablesz', at: /^(model|json)\.inputs\.0\.items\.(length|[67])$/, reason: 'u1: the new list "Cables together", last of the inputs; every other input and the whole table are equal', section: '5.5' },
+  { route: 'cablesz', at: /^state\.f\.cs_grp$/, reason: 'u1: the same list in the record of the page', section: '5.5' },
+  { route: 'vdrop', at: /^model\.results\.0\.items\.4\.value$/, text: /^(⚠ Cable overloaded\. )?(Voltage drop: )?(OK|WARNING|NOT OK)$/, reason: 'u5: the status names what it judges, the voltage drop', section: '5.5' },
+  { route: 'gaspvt', at: /^((model|json)\.results\.2\.items\.1\.label|csv@\d+|run\.(outputs|run))$/, reason: 'u16: in Metric the second Bg is called "per thousand Sm³" and not "reservoir barrels"; the hashes follow the name', section: '5.5' },
+  { route: 'project', at: /^project\.storage\.keys\.(wts_(page_)?cablesz\.(f\.)?cs_grp|wts_(page_)?vessel\.(f\.)?v[sh]_tm|wts_report_snapshots\.(pumpsz\.results\.0\.items\.0\.rows\.(length|3)|cablesz\.inputs\.0\.items\.(length|7)|gaspvt\.results\.2\.items\.1\.label))$/, reason: 'u1, u3, u12, u16: the two new fields and the same rows in the project file', section: '5.5' },
+  // ── end R5 ──
 ];

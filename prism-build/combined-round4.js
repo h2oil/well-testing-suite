@@ -744,6 +744,8 @@
         },
         vessel: {
             inputs: {
+                vs_tm: 'lengthSmall',
+                vh_tm: 'lengthSmall',
                 vs_p:  'pressureG',   // 4.7 (units-04): ASME design pressure is gauge
                 vs_r:  'lengthSmall',
                 vs_s:  'pressure',
@@ -2672,6 +2674,7 @@
         volumeFt3:    [['bbl', 0.158987], ['L', 0.001], ['gal', 0.158987 / 42]],
         liquidRate:   [['m³/h', 24], ['L/min', 1.44], ['bbl/h', 24 * 0.158987], ['bbl/min', 1440 * 0.158987], ['gpm', 1440 * 0.158987 / 42], ['L/s', 86.4, 0, 1], ['L/h', 0.024, 0, 1], ['L/d', 0.001, 0, 1], ['gal/d', 0.158987 / 42, 0, 1]],
         liquidRateSmall: [['bbl/min', 158.987], ['bbl/d', 158.987 / 1440], ['m³/h', 1000 / 60], ['m³/d', 1000 / 1440], ['L/s', 60, 0, 1], ['L/h', 1 / 60, 0, 1]],
+        airFlow:      [['Sm³/min', 1 / 0.0283168466, 0, 0, ['m³/min']]],
         capacity:     [['L/m', 0.001]],
         mass:         [['t', 1000], ['g', 0.001, 0, 1]],
         massTon:      [['kg', 1], ['lb', 0.45359237]],
@@ -2860,6 +2863,12 @@
         var n = (m[1] && m[1] !== '+' ? -1 : 1) * (a + b / 12);
         return { value: Number(_entryToCanon(cat, F, n).toPrecision(12)), unit: F.u, n: Number(n.toPrecision(12)), mixed: true, basisNote: 'read as feet and inches', num: String(Number(n.toPrecision(12))) };
     }
+    // A time of day or a duration in a field of hours, as on the Test Data Sheet: 06:30 is 6.5
+    function _entryClock(cat, t) {
+        var m = cat === 'time' ? /^(\d{1,3}):([0-5]?\d?)(?::([0-5]\d))?$/.exec(t) : null, e; if (!m) return null;
+        if (m[2].length < 2) { e = _entryErr('Go on with the minutes, for example 06:30.'); e.partial = true; return e; }
+        var h = +m[1] + m[2] / 60 + (m[3] || 0) / 3600; return { value: Number(h.toPrecision(12)), unit: 'hr', n: h, basisNote: 'read as hours and minutes', num: String(Number(h.toPrecision(12))) };
+    }
     function parseEntry(cat, text, opts) {
         opts = opts || {};
         var T = _entryTable(cat), t = String(text == null ? '' : text).trim();
@@ -2867,7 +2876,7 @@
         if (t === '') return _entryErr('Type a number and its unit.');
         var units = T.list.filter(function (d) { return !!d.u; }).map(function (d) { return d.u; });
         var ex = units.length > 1 ? ' It can be typed in ' + units.join(', ') + '.' : units.length ? ' The unit here is ' + units[0] + '.' : ' This field has no unit.';
-        var fi = _entryFeet(cat, T, t); if (fi) return fi;
+        var fi = _entryFeet(cat, T, t) || _entryClock(cat, t); if (fi) return fi;
         var d = null, n = NaN, i, u, k, uk = '', note = [], hadUnit = true, nt = t;
         // the unit is the longest known spelling at the END of the text that leaves a number before it ("10³ Sm³/d" and "1/psi" start with digits)
         for (i = 1; i < t.length && !d; i++) {

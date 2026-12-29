@@ -42,17 +42,17 @@ const scale = page('scale', SC, [{}, { sc_na: 34600 }, { sc_na: 40000 }, { sc_ba
   one(app, SC, { sc_t: 120 }, B, c, '0.23'); one(app, SC, { sc_t: 120 }, B, b, '0.22'); one(app, SC, { sc_t: 200 }, B, c, '1.04'); one(app, SC, { sc_p: 5000 }, B, c, '0.74'); one(app, SC, { sc_ph: 6.5 }, B, c, '0.53'); one(app, SC, { sc_ca: 5000 }, B, c, '1.12'); one(app, SC, { sc_ba: 100 }, B, b, '0.29'); one(app, SC, { sc_so4: 200 }, B, b, '0.98'); one(app, SC, { sc_hco3: 300 }, B, c, '0.53'); one(app, SC, { sc_ba: 0 }, B, b, '\u2014');
 });
 
-const VS = { vs_p: 1440, vs_r: 24, vs_s: 17500, vs_e: 1, vs_ca: 0.125, vh_p: 1440, vh_d: 42, vh_s: 17500, vh_e: 1, vh_ca: 0.125 };
-const vessel = page('vessel', VS, [{}, { vs_s: 3000 }, { vs_s: 70000 }, { vh_p: 9000 }], /^v[sh]_/, (app) => {
+const VS = { vs_p: 1440, vs_r: 24, vs_s: 17500, vs_e: 1, vs_ca: 0.125, vs_tm: '', vh_tm: '', vh_p: 1440, vh_d: 42, vh_s: 17500, vh_e: 1, vh_ca: 0.125 };
+const vessel = page('vessel', VS, [{}, { vs_s: 3000 }, { vs_s: 70000 }, { vh_p: 9000 }, { vs_tm: 2.5, vh_tm: 1.8 }, { vs_tm: 1, vs_p: 9000, vh_tm: 1, vh_p: 9000 }, { vs_tm: 1 }], /^v[sh]_/, (app) => {
   const w = 'Min Wall (without CA)', a = 'Min Wall (with CA)'; put(app, VS); is(app, 'vs_res', a, '2.2132 in'); one(app, VS, { vs_e: 0.85 }, 'vs_res', w, '2.4795 in'); one(app, VS, { vs_e: 0.85 }, 'vs_res', a, '2.6045 in'); pct(app, VS, { vs_e: 0.85 }, 'vs_res', w, 19); pct(app, VS, { vs_p: 720 }, 'vs_res', w, -51); pct(app, VS, { vs_r: 48 }, 'vs_res', w, 99); pct(app, VS, { vh_d: 48 }, 'vh_res', w, 14);
   put(app, { vs_p: 40000 }); if (T(app.el('vs_res')).indexOf('Pressure exceeds material limits') < 0) throw new Error('no word about the pressure'); put(app, VS);
-}, { old: ['page', 'shell', 'head'] });
+}, { old: ['page', 'shell', 'head'], after: (app) => { folds(app); app.click('pgBody'); app.flush(30); } });
 
 const TK = { tr_h: 48, tr_l: 120, tr_w: 60, tr_fl: 24, tv_d: 120, tv_h: 180, tv_fl: 60, tc_d: 42, tc_l: 10, tc_fl: 21, tk_v1: 0, tk_v2: 5.2, tk_t1: 0, tk_t2: 1, tw_ppg: 8.34, tw_gal: 1000, tw_tare: 4, tw_area: 50 };
 const tank = page('tank', TK, [{}], /^t[rvckw]_/, (app) => {
   put(app, TK); is(app, 'tr_res', 'Fluid Volume', '17.811 bbls'); is(app, 'tr_res', 'Strapping Factor', '0.7421 bbl/in'); is(app, 'tk_res', 'Rate', '124.8 BPD', 1); pct(app, TK, { tv_d: 126 }, 'tv_res', 'Fluid Volume', 10); one(app, TK, { tc_fl: 10.5 }, 'tc_res', 'Fill', '19.6%'); one(app, TK, { tr_fl: 60 }, 'tr_res', 'Fill', '100%');
-  press(app, 'start', 0); if (Math.abs(app.el('tk_v1').value - 17.811) > 0.001) throw new Error('start gives ' + app.el('tk_v1').value); put(app, { tr_fl: 30 }); press(app, 'end', 0); if (Math.abs(app.el('tk_v2').value - 22.263) > 0.001) throw new Error('end gives ' + app.el('tk_v2').value); is(app, 'tk_res', 'Volume Change', '4.45'); put(app, { tk_v1: 17.811, tk_v2: 22.263 }); is(app, 'tk_res', 'Rate', '106.8 BPD', 1);
-  put(app, { tr_fl: 24.25 }); press(app, 'end', 0); put(app, { tr_fl: 24 }); press(app, 'start', 0); is(app, 'tk_res', 'Rate', '4.5 BPD', 1); put(app, { tk_t2: 0.5 }); is(app, 'tk_res', 'Rate', '8.9 BPD', 1); press(app, 'weigh', 0); is(app, 'tw_res', 'Fluid Weight', '6,239 lbs'); put(app, TK);
+  press(app, 'Rate: start', 0); if (Math.abs(app.el('tk_v1').value - 17.811) > 0.001) throw new Error('start gives ' + app.el('tk_v1').value); put(app, { tr_fl: 30 }); press(app, 'Rate: end', 0); if (Math.abs(app.el('tk_v2').value - 22.263) > 0.001) throw new Error('end gives ' + app.el('tk_v2').value); is(app, 'tk_res', 'Volume Change', '4.45'); put(app, { tk_v1: 17.811, tk_v2: 22.263 }); is(app, 'tk_res', 'Rate', '106.8 BPD', 1);
+  put(app, { tr_fl: 24.25 }); press(app, 'Rate: end', 0); put(app, { tr_fl: 24 }); press(app, 'Rate: start', 0); is(app, 'tk_res', 'Rate', '4.5 BPD', 1); put(app, { tk_t2: 0.5 }); is(app, 'tk_res', 'Rate', '8.9 BPD', 1); press(app, 'Weight', 0); is(app, 'tw_res', 'Fluid Weight', '6,239 lbs'); put(app, TK);
 });
 
 const PS = { ps_q: 5000, ps_liq: 'oil', ps_api: 35, ps_mu: 5, ps_ps: 50, ps_pd: 300, ps_pipe: '3', ps_eff: 65, ps_vp: 2 };
@@ -80,15 +80,15 @@ const gensz = page('gensz', GS, [{}, { gs_nm: 2400 }], /^gs_/, (app) => {
   const m = () => app.findAll('#gs_motors .fg-grid'), s = m()[0].querySelector('select'); app.select(s, 'vfd'); app.flush(200); is(app, B, z, '200 kVA'); app.select(m()[0].querySelector('select'), 'dol'); press(app, '+ Add motor'); if (m().length !== 3) throw new Error('no new row'); press(app, '\u00d7', 2); if (m().length !== 2) throw new Error('the row is still there'); is(app, B, z, '350 kVA'); motors(app);
 }, { old: ['page', 'motors'] });
 
-const CS = { cs_sys: '3', cs_v: 415, cs_i: 50, cs_pf: 0.85, cs_lay: '1.0', cs_amb: 104 };
+const CS = { cs_sys: '3', cs_v: 415, cs_i: 50, cs_pf: 0.85, cs_lay: '1.0', cs_grp: '1', cs_amb: 104 };
 const cablesz = page('cablesz', CS, [{}, { cs_i: 500 }], /^cs_/, (app) => {
   const rec = (o, v) => { put(app, Object.assign({}, CS, o)); const t = T(app.find('#cs_res .rbox-title')); if (t.indexOf('Recommended: ' + v) !== 0) throw new Error(t + ', the help says ' + v); }, line = (n) => app.findAll('#cs_res tr').map((r) => Array.from(r.cells).map(T).join(' ')).filter((x) => x.indexOf(n + ' ') === 0)[0];
-  rec({}, '16'); if (line(16).indexOf('16 61 ') !== 0 || line(16).indexOf('2.7% OK') < 0) throw new Error(line(16)); rec({ cs_lay: '0.75' }, '25'); if (line(25).indexOf('25 59 ') !== 0 || line(25).indexOf('1.73% OK') < 0) throw new Error(line(25)); rec({ cs_i: 80 }, '35'); rec({ cs_amb: 122 }, '25'); rec({ cs_amb: 77 }, '10'); rec({ cs_i: 500 }, 'None fit'); put(app, Object.assign({}, CS, { cs_amb: 141 })); if (T(app.el('cs_res')).indexOf('Ambient above 60') < 0) throw new Error('no word about the heat'); put(app, CS); press(app, 'All 16 sizes');
+  rec({}, '16'); if (line(16).indexOf('16 61 ') !== 0 || line(16).indexOf('2.7% OK') < 0) throw new Error(line(16)); rec({ cs_lay: '0.75' }, '25'); if (line(25).indexOf('25 59 ') !== 0 || line(25).indexOf('1.73% OK') < 0) throw new Error(line(25)); rec({ cs_i: 80 }, '35'); rec({ cs_amb: 122 }, '25'); rec({ cs_amb: 77 }, '10'); rec({ cs_i: 500 }, 'None fit'); rec({ cs_i: 80, cs_grp: '2' }, '50'); put(app, Object.assign({}, CS, { cs_amb: 141 })); if (T(app.el('cs_res')).indexOf('Ambient above 60') < 0) throw new Error('no word about the heat'); put(app, CS); press(app, 'All 16 sizes');
 });
 
 const VD = { vd_lt: 'motor', vd_sys: '3', vd_v: 415, vd_i: 80, vd_pf: 0.85, vd_mm: '50', vd_con: 'cu', vd_ins: 'xlpe' };
 const vdrop = page('vdrop', VD, [{}, { vd_mm: '16' }, { vd_lt: 'sensitive', vd_mm: '35' }, { vd_mm: '10' }], /^vd_/, (app, say) => {
-  const B = 'vd_res', d = 'Drop %', s = 'Status'; put(app, VD); is(app, B, d, '2.31 % (limit: 5%)'); is(app, B, s, 'OK'); one(app, VD, { vd_mm: '16' }, B, d, '6.48'); one(app, VD, { vd_mm: '16' }, B, 'Voltage Drop', '26.89 V'); one(app, VD, { vd_mm: '16' }, B, s, 'NOT OK'); one(app, VD, { vd_mm: '25' }, B, d, '4.16'); one(app, VD, { vd_con: 'al' }, B, d, '3.71'); one(app, VD, { vd_ins: 'pvc' }, B, d, '2.18'); one(app, VD, { vd_v: 230 }, B, d, '4.17'); pct(app, VD, { vd_sys: '1' }, B, 'Voltage Drop', 16); one(app, VD, { vd_i: 560 }, B, d, '16.18'); one(app, VD, { vd_i: 560 }, B, 'Receiving End Voltage', '347.8 V');
+  const B = 'vd_res', d = 'Drop %', s = 'Status'; put(app, VD); is(app, B, d, '2.31 % (limit: 5%)'); is(app, B, s, 'Voltage drop: OK'); one(app, VD, { vd_mm: '16' }, B, d, '6.48'); one(app, VD, { vd_mm: '16' }, B, 'Voltage Drop', '26.89 V'); one(app, VD, { vd_mm: '16' }, B, s, 'Voltage drop: NOT OK'); one(app, VD, { vd_mm: '25' }, B, d, '4.16'); one(app, VD, { vd_con: 'al' }, B, d, '3.71'); one(app, VD, { vd_ins: 'pvc' }, B, d, '2.18'); one(app, VD, { vd_v: 230 }, B, d, '4.17'); pct(app, VD, { vd_sys: '1' }, B, 'Voltage Drop', 16); one(app, VD, { vd_i: 560 }, B, d, '16.18'); one(app, VD, { vd_i: 560 }, B, 'Receiving End Voltage', '347.8 V');
   put(app, { vd_con: 'al', vd_mm: '6' }); if (T(app.el(B)).indexOf('Aluminium conductors are not tabulated below 10') < 0) throw new Error('no word about thin aluminium'); put(app, VD); put(app, { vd_mm: '16' }); say('is over the limit of 5%'); put(app, VD);
 });
 

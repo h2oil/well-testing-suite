@@ -3323,7 +3323,7 @@ function injectCss() {
         '.main[data-w=l] #mbc_tags[data-set=tags][data-half=reg] td{padding-left:3px;padding-right:3px}.main[data-w=l] #mbc_tags[data-set=tags][data-half=reg] input[data-f=name]{width:104px;min-width:0}.main[data-w=l] #mbc_tags[data-set=tags][data-half=reg] input[data-f=address]{width:60px}.main[data-w=l] #mbc_tags[data-set=tags][data-half=reg] input[data-f=unit]{width:80px}.main[data-w=l] #mbc_tags[data-set=tags][data-half=reg] [data-act=tag-read]{font-size:0}.main[data-w=l] #mbc_tags[data-set=tags][data-half=reg] [data-act=tag-read]::after{content:"Read";font-size:11px}',
         // cards: the lists have the wider half, the link the whole width, so their words are whole
         '.main:is([data-w=m],[data-w=s]) #mbc_root #mbc_tags[data-set=tags][data-half=reg] .mb-box table.wts-stack tr:not(.wts-stack-head){grid-template-columns:minmax(0,2fr) minmax(0,3fr)}.main:is([data-w=m],[data-w=s]) #mbc_root #mbc_tags[data-set=tags][data-half=reg] .mb-box table.wts-stack tr>td:not(.mb-off):has(>[data-f=link]){grid-column:1/-1;order:2}.main:is([data-w=m],[data-w=s]) #mbc_root #mbc_tags[data-set=tags][data-half=reg] .mb-box table.wts-stack tr>td:last-child{order:3;grid-column:1/-1}.main:is([data-w=m],[data-w=s]) #mbc_root #mbc_tags[data-set=tags][data-half=reg] .mb-box table.wts-stack tr>td>select{padding-left:8px;padding-right:4px}',
-        '#mbc_tags [data-act=tag-read],#mbc_tags [data-act=tag-del]{vertical-align:middle;min-height:24px}#mbc_root .mb-box tr>.mb-off>*{flex:none!important;min-width:190px!important;max-width:none!important}',
+        '#mbc_root .mb-find{display:flex;gap:8px;align-items:center;margin:0 0 6px;font-size:12px;color:var(--text2)}#mbc_root .mb-find[hidden]{display:none}#mbc_root .mb-find input{width:200px;max-width:60%;box-sizing:border-box}#mbc_root .mb-box tr.mb-gone{position:absolute!important;left:0;top:0;width:1px;height:1px!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;overflow:hidden;clip-path:inset(50%)}#mbc_tags [data-act=tag-read],#mbc_tags [data-act=tag-del]{vertical-align:middle;min-height:24px}#mbc_root .mb-box tr>.mb-off>*{flex:none!important;min-width:190px!important;max-width:none!important}',
         // with live values the reading says the unit in full beside it: the two columns give the room
         '.main[data-w=l] #mbc_tags.has-live[data-set=tags][data-half=reg] td{padding-left:2px;padding-right:2px}.main[data-w=l] #mbc_tags.has-live[data-set=tags][data-half=reg] input[data-f=unit]{width:60px}.main[data-w=l] #mbc_tags.has-live[data-set=tags][data-half=reg] td[data-live]{font-size:11px}.main[data-w=l] #mbc_tags.has-live[data-set=tags][data-half=reg] :is([data-act=tag-read],[data-act=tag-del]){padding-left:7px;padding-right:7px}',
         '.main[data-w=m] #mbc_tags:is([data-set=alarms],[data-set=logging]) td:first-child input{width:100px}@media (pointer:coarse){.main[data-w=m] #mbc_tags .mb-box{max-height:max(240px,calc(var(--wts-room,600px) - 116px))}.main[data-w=m] #mbc_root #mbc_tags[data-set=tags] .mb-box{max-height:max(240px,calc(var(--wts-room,600px) - 154px))}}',
@@ -3772,6 +3772,7 @@ function render(body) {
         '<div class="mb-head" data-wts-pane="tags"><div class="fg-item"><label>Register addressing</label><select id="mbc_base" data-k="cfg" data-f="base">' + opt(0, '0-based (protocol address, 0 = first register)', c.base) + opt(1, '1-based (PLC numbering: 1, 40001, 400001)', c.base) + '</select></div>' +
         '<span class="rp-skip" id="mbc_taghalf"></span><button type="button" class="wts-b rp-skip" data-act="tag-add">+ Add tag</button></div>' +
         '<div class="mb-hint rp-skip" id="mbc_taghint" data-wts-pane="alarms logging" style="margin:0 0 6px;font-size:12px"></div>' +
+        '<div class="mb-find rp-skip" data-role="find" data-rp-nosnap data-no-persist hidden><input type="search" data-role="tagfind" data-no-persist placeholder="Find a tag" aria-label="Find a tag by its name, variable or unit"><span aria-live="polite"></span></div>' +
         '<div id="mbc_tags" data-set="tags" data-half="reg"></div><div class="mb-errs rp-skip" id="mbc_tagerr"></div></div>' +
         '<div class="wts-io" data-wts-pane="write" data-help="write" style="--wts-in:400px"><div class="wts-in"><div class="card"><div class="card-title">Security &amp; writes</div>' +
         '<label class="mb-chk" style="font-size:13px"><input type="checkbox" id="mbc_writes" data-k="cfg" data-f="writesEnabled"' + (c.writesEnabled ? ' checked' : '') + '> Enable writes (FC05 / 06 / 15 / 16)</label>' +
@@ -3876,7 +3877,17 @@ function createController(root, n0) {
         if (K.markOnPress) K.markOnPress(root);
     }
     var HINT = { tags: '', alarms: 'In the units of the tag. An empty field = no alarm. Flat-line: alarm when the readings stay within the band for that time; 0 = off.', logging: 'A ticked tag is recorded by the Historian while live values run here or in Mini WellOS.' };
+    // a word over the list of tags: rows whose name, variable or unit do not hold it stand back (6.6). The report holds them all
+    function pickTags() {
+        var box = q('[data-role="find"]'), inp = q('[data-role="tagfind"]'), n = 0; if (!box || !inp) return; box.hidden = !tabs || cfg.tags.length < 9; var w = box.hidden ? '' : inp.value.trim().toLowerCase();
+        Array.prototype.forEach.call(root.querySelectorAll('#mbc_tags tr[data-row=tag]'), function (r) {
+            var t = cfg.tags.filter(function (x) { return x.id === r.getAttribute('data-id'); })[0] || {}, V = M.VAR_BY_KEY[t.link] || {}, on = !w || [t.name, V.label, t.link, t.unit].join(' ').toLowerCase().indexOf(w) >= 0; if (r.classList.contains('mb-gone') === on) { r.classList.toggle('mb-gone', !on); r.toggleAttribute('inert', !on); } if (on) n++;
+        });
+        box.lastChild.textContent = w ? n + ' of ' + cfg.tags.length + ' tags' : cfg.tags.length + ' tags';
+    }
+    root.addEventListener('input', function (e) { if (e.target.getAttribute('data-role') === 'tagfind') pickTags(); });
     function cols() {
+        pickTags();
         var d = q('#mbc_devs'), t = q('#mbc_tags'), one = cfg.devices.length < 2;
         var set = function (box, off) { if (box) Array.prototype.forEach.call(box.querySelectorAll('[data-c]'), function (c) { var x = off(c); if (c.classList.contains('mb-off') === x) return; c.classList.toggle('mb-off', x); if (x) { c.setAttribute('inert', ''); c.setAttribute('aria-hidden', 'true'); } else { c.removeAttribute('inert'); c.removeAttribute('aria-hidden'); } }); };
         if (!tabs) return;
@@ -4163,7 +4174,7 @@ function createController(root, n0) {
                 if (cfg.tags.length && typeof G.confirm === 'function' && !G.confirm('Replace the current configuration with the demo device?')) return;
                 cfg = dc; save({ dev: 1, tag: 1, slave: 1 });
                 if (b3) undoable(b3, 'The demo device took the place of the configuration');       // one message at a time: the one with Undo
-                else msg('mbc_imsg', '✓ Demo device loaded: 1 device, ' + cfg.tags.length + ' tags. Press ▶ Start live values to read them.');
+                else msg('mbc_imsg', '✓ Demo device loaded: 1 device, ' + cfg.tags.length + ' tags. Press ' + (q('#mbc_go') ? q('#mbc_go').textContent : '▶ Start live values') + ' to read them.');
                 break;
             }
             case 'clear':
@@ -4197,14 +4208,21 @@ function createController(root, n0) {
     function closeTpl() { tpl.open = false; renderTpl(); var b = tplFrom && tplFrom.isConnected !== false && tplFrom.offsetParent !== null ? tplFrom : q('#mbc_add'); tplFrom = null; if (b && b.focus) b.focus({ preventScroll: true }); }
     function say(id, h) { var e = q('#' + id); if (e) e.innerHTML = h; looks(); }
     function toField(kind, id, f, ring) {
+        var fi = q('[data-role="tagfind"]'); if (kind === 'tag' && fi && fi.value) { fi.value = ''; pickTags(); }      // the row may stand back behind the search word
         if (kind === 'tag') { C.tab(/^(alarm|deadband|flat)/.test(f) ? 'alarms' : /^(log|gasBase|desc)/.test(f) ? 'logging' : 'tags'); if (/^(scale|order)/.test(f) || (half && tabs && tabs.id() === 'tags')) pickHalf(/^(scale|order)/.test(f) ? 'fmt' : 'reg'); }
         var e = Array.prototype.filter.call(root.querySelectorAll('[data-k="' + kind + '"][data-f="' + f + '"]'), function (x) { return x.getAttribute('data-id') === id; })[0];
         if (!e) return; if (ring && G.WTS_panes && G.WTS_panes.reveal) { G.WTS_panes.reveal(e, { focus: true, ring: true }); return; }
         if (e.focus) e.focus(); if (e.select && e.type !== 'number') e.select();
     }
     // Mini WellOS reads the devices only when somebody asked for it: live values run here, or "Add and show in Mini WellOS"
+    // live values that run here: Mini WellOS opens on them, by its button and by the menu
+    function onLeave() { if (monitor && !disposed) liveThere(); }
+    document.addEventListener('wts:page-leave', onLeave);
+    function liveThere() {
+        try { var u = JSON.parse(G.localStorage.getItem('wts_wellos_ui') || '{}') || {}; u.source = 'modbus'; if (typeof G.WTS_lsSet === 'function') G.WTS_lsSet('wts_wellos_ui', JSON.stringify(u), { raw: true }); } catch (e) {}
+    }
     function toWellos(modbus) {
-        if (modbus) try { var u = JSON.parse(G.localStorage.getItem('wts_wellos_ui') || '{}') || {}; u.source = 'modbus'; if (typeof G.WTS_lsSet === 'function') G.WTS_lsSet('wts_wellos_ui', JSON.stringify(u), { raw: true }); } catch (e) {}
+        if (modbus) liveThere();
         var b = document.querySelector('.nav-btn[data-p="wellos"]'); if (b) b.click();
     }
     root.addEventListener('toggle', function (e) { var k = e.target && e.target.getAttribute && e.target.getAttribute('data-det'); if (k) (tpl.det = tpl.det || {})[k] = e.target.open; }, true);
@@ -4341,6 +4359,8 @@ function createController(root, n0) {
         var t = (devs.length > 1 && !paused && worst !== 'online' ? ok.length + ' of ' + devs.length + ' online' : worst) + (last && !paused ? ' ' + fmtTime(last) : '');
         var gt = on ? '■ Stop live values' : '▶ Start live values', gb = on ? '■ Stop' : '▶ Live', moved = false;
         if (go.__t !== gt) { go.__t = gt; go.title = on ? '' : 'Reads the devices that are switched on; tags ticked under Logging are recorded'; if (K && K.text && tabs) K.text(go, gt, gb); else go.textContent = gt; go.classList.toggle('wts-b--main', !on); moved = true; }
+        // while live values run the way to Mini WellOS stays in the row and "+ Add" is the first to go into More
+        var ws = q('#mbc_wellos'), ad = q('#mbc_add'), am = ad && ad.parentNode; if (ws && am && ws.hasAttribute('data-more') === on) { ws.toggleAttribute('data-more', !on); am.toggleAttribute('data-more', on); moved = true; }
         var hide = !on && !paused; if ((m.style.display === 'none') !== hide) { m.style.display = hide ? 'none' : ''; moved = true; }
         if (sb && sb.__t !== t) { var l0 = (sb.__t || '').length; sb.__t = t; sb.firstChild.className = 'mb-dot ' + worst; sb.children[1].textContent = t; sb.setAttribute('aria-label', 'Live values: ' + t); if (l0 !== t.length) moved = true; }
         if (moved && K && K.bar && tabs) K.bar(q('#mbc_bar'));
@@ -4396,7 +4416,7 @@ function createController(root, n0) {
         if (disposed) return; disposed = true;
         if (monitor) detachMonitor();
         root.removeEventListener('change', onChange); root.removeEventListener('input', onChange); root.removeEventListener('click', onClick);
-        document.removeEventListener('h2oil:pagechange', onPage);
+        document.removeEventListener('h2oil:pagechange', onPage); document.removeEventListener('wts:page-leave', onLeave);
         document.removeEventListener('wts:project-loaded', onProject); document.removeEventListener('click', toHelp, true);
         document.removeEventListener('pointerdown', onDown, true); document.removeEventListener('pointerup', onUp, true); document.removeEventListener('pointercancel', onUp, true);
         if (ctl === C) ctl = null;
@@ -6513,7 +6533,7 @@ function injectCss() {
         '.wos-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:12px;border:1px solid var(--border);font-size:11px;font-weight:600;background:var(--bg1);color:var(--text2);cursor:default}',
         '.wos-pill.alarm{border-color:var(--red);color:var(--red);cursor:pointer}.wos-pill.warn{border-color:var(--orange,#d29922);color:var(--orange,#d29922);cursor:pointer}',
         '.wos-dot{width:8px;height:8px;border-radius:50%;background:var(--text3);display:inline-block}',
-        '.wos-dot.online,.wos-dot.good{background:var(--green)}.wos-dot.error,.wos-dot.bad{background:var(--red)}.wos-dot.connecting,.wos-dot.paused,.wos-dot.partial,.wos-dot.stale{background:var(--orange,#d29922)}',
+        '.wos-dot.online,.wos-dot.good{background:var(--green)}.wos-dot.sim{background:var(--blue)}.wos-dot.error,.wos-dot.bad{background:var(--red)}.wos-dot.connecting,.wos-dot.paused,.wos-dot.partial,.wos-dot.stale{background:var(--orange,#d29922)}',
         '.wos-btn{padding:5px 10px;font-size:11px}',
         '.wos-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-bottom:12px}',
         '.wos .kpi{background:var(--wos-panel);border:1px solid var(--wos-line);border-radius:8px;padding:8px 10px;border-left:3px solid var(--green)}',
@@ -6533,7 +6553,7 @@ function injectCss() {
         '@media (min-width:769px){.wos-new{container-type:inline-size}.wos-new .wos-3d{height:auto;aspect-ratio:1.4;min-height:560px;max-height:clamp(560px,calc(100vh - 84px - var(--wts-it,0px) - var(--wts-ib,0px)),900px)}}',
         '@container (max-width:671px){.wos-new .wos-3d{min-height:440px}}',
         // nothing of a new picture may widen the page or make the stage scroll
-        '.wos-new .wos-3d{overflow:hidden}',
+        '.wos-new .wos-3d{overflow:hidden}.wos-new .wts3d-canvas{filter:opacity(.999)}',      // the filter: scrolled half out at the top, the browser left out as much at the foot of the picture
         // a new picture reaches into every corner: the data source and the note stand in a line above it, not on it. The same while a line says that
         // today's view stands in for one: its labels or its title would cover the line
         '.wos-new .wos-src,.wos-new .wos-note,.wos-say .wos-src,.wos-say .wos-note{position:static;border-radius:0;max-width:none!important}.wos-new .wos-src,.wos-say .wos-src{text-align:right}',
@@ -6960,7 +6980,7 @@ function createController(root) {
             var under = q('#wos_right').offsetTop > q('#wos_left').offsetTop + 20;       // one column (tablet): the alarms and volumes stand under the trend
             if (under) free = Math.max(560, free - 210 - Array.prototype.reduce.call(q('#wos_right').children, function (a, e) { return a + (e.id !== 'wos_alcard' && hOf(e) ? hOf(e) + 8 : 0); }, 0));
             var tools = hOf(q('#wos_vt')) + 6, pics3 = (vw() === '3d' && !P3.failed) || new2d(), W = q('#wos_left').clientWidth, rest = free - tools - over - 8;
-            if (pics3) { th = Math.max(110, Math.min(240, Math.round(rest * 0.27))); var pic = rest - th - 10, solo = new2d() && pic < 0.53 * W; away(card, solo); set('--wos-pic', Math.max(240, solo ? free - tools - 10 : pic)); }      // a low window: the whole P&ID, the trend on its own tab
+            if (pics3) { th = Math.max(110, Math.min(240, Math.round(rest * 0.27))); var pic = under ? Math.min(rest - th - 10, Math.max(240, K.room() - 8)) : rest - th - 10, solo = new2d() && pic < 0.53 * W; away(card, solo); set('--wos-pic', Math.max(240, solo ? free - tools - 10 : pic)); }      // a low window: the whole P&ID, the trend on its own tab
             else if (vw() === 'spread' || pon()) {      // the spread is drawn in the size of its box: its height is what the trend leaves, 290 to 380 (566 with its meter under the well)
                 var sc = q(vw() === 'spread' ? '#wos_sp' : '#wos_psp'), W9 = W - 2, L9 = G.WTS_wellosExt.spread.layout(W9, rest - 10 - Math.max(110, Math.round(rest * 0.3))), h9 = L9.mode === 'wide' ? Math.round(W9 * L9.H / L9.W) : L9.H;
                 if (sc) sc.__h = h9; th = Math.max(110, rest - 10 - h9);
@@ -7054,7 +7074,7 @@ function createController(root) {
     function renderComms() {
         var c = q('#wos_comms'), b = q('#wos_srcb'); if (!c && !b) return;
         var devs = u.source === 'modbus' && station ? station.devices() : [], cfg = M.getConfig(), h, t, dot;
-        if (u.source !== 'modbus') { h = '<span class="wos-pill"><span class="wos-dot good"></span>Form data · simulator model</span>'; t = 'Form data' + (u.speed > 1 ? ' ×' + u.speed : ''); dot = 'good'; }
+        if (u.source !== 'modbus') { h = '<span class="wos-pill"><span class="wos-dot sim"></span>Form data · simulator model</span>'; t = 'Form data' + (u.speed > 1 ? ' ×' + u.speed : ''); dot = 'sim'; }
         else {
             h = (devs.length ? devs.map(function (d) {
                 return '<span class="wos-pill" title="' + esc(d.lastErr || '') + '"><span class="wos-dot ' + esc(d.status) + '"></span>' + esc(d.name) + ' · ' + esc(d.status) + ' · ' + (d.lastOk ? 'last ' + hms(d.lastOk) : 'no data') + '</span> ';

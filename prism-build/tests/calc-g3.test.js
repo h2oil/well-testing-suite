@@ -394,7 +394,7 @@ module.exports = [
       let s = JSON.stringify(app.win.collectPageReport(app.el('pgBody'), { charts: false }));
       assert.includes(s, 'Appendix 1-2', 'report carries the thick-wall warning');
       setv(app, 'vs_p', 1440); press(app, 'calcVesselShell');
-      assert.includes(rowText(app, 'vs_res', 'Validity'), 'Within limits');
+      assert.includes(rowText(app, 'vs_res', 'Validity'), 'Formula valid');
       s = JSON.stringify(app.win.collectPageReport(app.el('pgBody'), { charts: false }));
       assert(s.indexOf('Appendix 1-2') === -1, 'no warning inside limits');
       clean(assert, app, 'vs_res');

@@ -186,7 +186,7 @@ function injectCss() {
         '.wos-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:12px;border:1px solid var(--border);font-size:11px;font-weight:600;background:var(--bg1);color:var(--text2);cursor:default}',
         '.wos-pill.alarm{border-color:var(--red);color:var(--red);cursor:pointer}.wos-pill.warn{border-color:var(--orange,#d29922);color:var(--orange,#d29922);cursor:pointer}',
         '.wos-dot{width:8px;height:8px;border-radius:50%;background:var(--text3);display:inline-block}',
-        '.wos-dot.online,.wos-dot.good{background:var(--green)}.wos-dot.error,.wos-dot.bad{background:var(--red)}.wos-dot.connecting,.wos-dot.paused,.wos-dot.partial,.wos-dot.stale{background:var(--orange,#d29922)}',
+        '.wos-dot.online,.wos-dot.good{background:var(--green)}.wos-dot.sim{background:var(--blue)}.wos-dot.error,.wos-dot.bad{background:var(--red)}.wos-dot.connecting,.wos-dot.paused,.wos-dot.partial,.wos-dot.stale{background:var(--orange,#d29922)}',
         '.wos-btn{padding:5px 10px;font-size:11px}',
         '.wos-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-bottom:12px}',
         '.wos .kpi{background:var(--wos-panel);border:1px solid var(--wos-line);border-radius:8px;padding:8px 10px;border-left:3px solid var(--green)}',
@@ -206,7 +206,7 @@ function injectCss() {
         '@media (min-width:769px){.wos-new{container-type:inline-size}.wos-new .wos-3d{height:auto;aspect-ratio:1.4;min-height:560px;max-height:clamp(560px,calc(100vh - 84px - var(--wts-it,0px) - var(--wts-ib,0px)),900px)}}',
         '@container (max-width:671px){.wos-new .wos-3d{min-height:440px}}',
         // nothing of a new picture may widen the page or make the stage scroll
-        '.wos-new .wos-3d{overflow:hidden}',
+        '.wos-new .wos-3d{overflow:hidden}.wos-new .wts3d-canvas{filter:opacity(.999)}',      // the filter: scrolled half out at the top, the browser left out as much at the foot of the picture
         // a new picture reaches into every corner: the data source and the note stand in a line above it, not on it. The same while a line says that
         // today's view stands in for one: its labels or its title would cover the line
         '.wos-new .wos-src,.wos-new .wos-note,.wos-say .wos-src,.wos-say .wos-note{position:static;border-radius:0;max-width:none!important}.wos-new .wos-src,.wos-say .wos-src{text-align:right}',
@@ -633,7 +633,7 @@ function createController(root) {
             var under = q('#wos_right').offsetTop > q('#wos_left').offsetTop + 20;       // one column (tablet): the alarms and volumes stand under the trend
             if (under) free = Math.max(560, free - 210 - Array.prototype.reduce.call(q('#wos_right').children, function (a, e) { return a + (e.id !== 'wos_alcard' && hOf(e) ? hOf(e) + 8 : 0); }, 0));
             var tools = hOf(q('#wos_vt')) + 6, pics3 = (vw() === '3d' && !P3.failed) || new2d(), W = q('#wos_left').clientWidth, rest = free - tools - over - 8;
-            if (pics3) { th = Math.max(110, Math.min(240, Math.round(rest * 0.27))); var pic = rest - th - 10, solo = new2d() && pic < 0.53 * W; away(card, solo); set('--wos-pic', Math.max(240, solo ? free - tools - 10 : pic)); }      // a low window: the whole P&ID, the trend on its own tab
+            if (pics3) { th = Math.max(110, Math.min(240, Math.round(rest * 0.27))); var pic = under ? Math.min(rest - th - 10, Math.max(240, K.room() - 8)) : rest - th - 10, solo = new2d() && pic < 0.53 * W; away(card, solo); set('--wos-pic', Math.max(240, solo ? free - tools - 10 : pic)); }      // a low window: the whole P&ID, the trend on its own tab
             else if (vw() === 'spread' || pon()) {      // the spread is drawn in the size of its box: its height is what the trend leaves, 290 to 380 (566 with its meter under the well)
                 var sc = q(vw() === 'spread' ? '#wos_sp' : '#wos_psp'), W9 = W - 2, L9 = G.WTS_wellosExt.spread.layout(W9, rest - 10 - Math.max(110, Math.round(rest * 0.3))), h9 = L9.mode === 'wide' ? Math.round(W9 * L9.H / L9.W) : L9.H;
                 if (sc) sc.__h = h9; th = Math.max(110, rest - 10 - h9);
@@ -727,7 +727,7 @@ function createController(root) {
     function renderComms() {
         var c = q('#wos_comms'), b = q('#wos_srcb'); if (!c && !b) return;
         var devs = u.source === 'modbus' && station ? station.devices() : [], cfg = M.getConfig(), h, t, dot;
-        if (u.source !== 'modbus') { h = '<span class="wos-pill"><span class="wos-dot good"></span>Form data · simulator model</span>'; t = 'Form data' + (u.speed > 1 ? ' ×' + u.speed : ''); dot = 'good'; }
+        if (u.source !== 'modbus') { h = '<span class="wos-pill"><span class="wos-dot sim"></span>Form data · simulator model</span>'; t = 'Form data' + (u.speed > 1 ? ' ×' + u.speed : ''); dot = 'sim'; }
         else {
             h = (devs.length ? devs.map(function (d) {
                 return '<span class="wos-pill" title="' + esc(d.lastErr || '') + '"><span class="wos-dot ' + esc(d.status) + '"></span>' + esc(d.name) + ' · ' + esc(d.status) + ' · ' + (d.lastOk ? 'last ' + hms(d.lastOk) : 'no data') + '</span> ';

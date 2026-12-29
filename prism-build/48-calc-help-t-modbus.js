@@ -8,7 +8,7 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-modbus', routes: ['modbus'], build: function () {
 function flow(n) { return { kind: 'flow', name: n }; }
 var READ = { kind: 'manual', reason: 'the device answers a moment later: tests/help-livedata.test.js presses the buttons and reads the numbers' };
-return { guides: { modbus: { route: 'modbus', reviewed: 'v6.6', reviewedSrc: 'd639a919', units: 'field',
+return { guides: { modbus: { route: 'modbus', reviewed: 'v6.6', reviewedSrc: 'a13ad363', units: 'field',
 notice: 'Every tag reads in its own unit. A linked tag is turned into the units of the app. Limits, deadbands and stored data stay in the unit of the tag.',
 keywords: ['PLC', 'RTU', 'register', 'tag', 'bridge', 'RS-485', 'gateway', 'polling', 'scaling', 'word order', 'gas base', 'flat-line', 'totals', 'import', 'export'],
 purpose: 'Reads a PLC, RTU or flow computer over Modbus and gives every register a name, a unit, limits and a place in the app.',
@@ -27,7 +27,7 @@ quick: ['No hardware? Press **Demo device**, later under **+ Add ▾**. Then pre
 'Type **Host / IP**, **Port** and **Unit id** from the sheet of the PLC engineer.',
 'Add its registers under **Tags**. A device without a tag is not read.',
 'Come back and press **Test** in its row. **Status** must say OK with the number of tags.',
-'Press **▶ Start live values**, then **Mini WellOS →** to see them.'],
+'Press **▶ Start live values** (narrow window: “▶ Live”), then **Mini WellOS →** to see them.'],
 inputs: ['Name~mbc_d_name_1~~Device 1~Any name you know it by. It stands in alarms, in the log and in the Historian.',
 'Transport~mbc_d_transport_1~~Demo device~In a browser take the WebSocket bridge. In the iPhone or iPad app take iOS native. Web Serial is for a cable to RS-485.',
 'Host / IP~mbc_d_host_1~~~Address of the PLC on the site network, such as 192.168.1.10. Not the address of the bridge PC.',
@@ -88,7 +88,7 @@ problems: ['The value is ten or a thousand times off~The register holds tenths o
 'The tile stays empty~The tag has no link, or its unit does not fit. Look for the ⚠ under the table.', 'I have a hundred tags~Export one with **Export tags (.csv)** under More, fill the list in a spreadsheet and import it.'],
 related: ['modbus:devices', 'modbus:alarms', 'modbus:logging'] },
 { id: 'alarms', title: 'Alarm limits', keywords: ['HI', 'HIHI', 'LO', 'LOLO', 'deadband', 'flat-line', 'stuck gauge'],
-quick: ['Open **Alarm limits** and find the tag at the left.', 'Type **HI** for the first warning and **HIHI** for the value where somebody must act. Leave the rest empty.', 'Give **LO** and **LOLO** where low is dangerous, such as the heater outlet.',
+quick: ['Open **Alarm limits** and type a part of the name into the box “Find a tag”, such as SEP.', 'Type **HI** for the first warning and **HIHI** for the value where somebody must act. Leave the rest empty.', 'Give **LO** and **LOLO** where low is dangerous, such as the heater outlet.',
 'Type a **Deadband** of about 1 % of the reading, so that the alarm does not come and go.', 'Watch them under Alarms in [[wellos]].'],
 inputs: ['LOLO~mbc_t_alarm_lolo_1~~~Red at or below this value. In the unit of the tag, which stands beside its name; another one can be typed after the number, such as 55 bar.', 'LO~mbc_t_alarm_lo_1~~~Amber at or below this value. Must be above LOLO.', 'HI~mbc_t_alarm_hi_1~~~Amber at or above this value. For a pressure stay below the set point of the pilot.',
 'HIHI~mbc_t_alarm_hihi_1~~~Red at or above this value. Keep it under the working pressure of the weakest item.',

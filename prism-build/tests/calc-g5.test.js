@@ -441,7 +441,7 @@ module.exports = [
       // BS 7671 Table 4E2B-style check: r = 0.86, x = 0.135 mV/A/m (3φ, 90 °C, 50 mm²)
       const bs = (0.86 * 0.85 + 0.135 * sin) * 80 * 150 / 1000;
       assert.rel(num(row(app, 'vd_res', 'Voltage Drop')), bs, 0.02, 'vs tabulated mV/A/m');
-      assert.equal(row(app, 'vd_res', 'Status'), 'OK');
+      assert.equal(row(app, 'vd_res', 'Status'), 'Voltage drop: OK');
       clean(app, assert, 'vdrop cu');
     },
   },
@@ -457,9 +457,9 @@ module.exports = [
       const dV = Math.sqrt(3) * 150 * (R * 0.8 + 0.075 * 0.6) * 0.2;
       assert.near(num(row(app, 'vd_res', 'Voltage Drop')), dV, 0.006);
       assert.near(num(row(app, 'vd_res', 'Drop %')), dV / 4, 0.006);
-      assert.equal(row(app, 'vd_res', 'Status'), 'OK');
+      assert.equal(row(app, 'vd_res', 'Status'), 'Voltage drop: OK');
       app.el('vd_lt').value = 'sensitive'; calc(app, 'calcVDrop');
-      assert.equal(row(app, 'vd_res', 'Status'), 'NOT OK', '4.58 % > 1.25 × 3 %');
+      assert.equal(row(app, 'vd_res', 'Status'), 'Voltage drop: NOT OK', '4.58 % > 1.25 × 3 %');
       app.el('vd_mm').value = '6'; calc(app, 'calcVDrop');
       assert.match(errText(app, 'vd_res'), /Aluminium/);
       app.el('vd_mm').value = '95'; setv(app, { vd_pf: 0 }); calc(app, 'calcVDrop');

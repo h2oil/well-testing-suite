@@ -69,7 +69,7 @@
         var root = F.root;
         var ks = Object.keys(o.cards), used = USED[route] || (USED[route] = {}); SES = { route: route, marks: marks };
         function card(k) { return root.querySelector('[data-fl=' + k + ']'); }
-        function own(k) { return [].some.call(card(k).querySelectorAll('input[id]'), function (e) { var v = stored(e.id), d = e.defaultValue, w = o.old && o.old[e.id]; return v === '' || (Math.abs(v - d) > 1e-9 * Math.max(1, Math.abs(d)) && !(w != null && +v === w)); }); }
+        function own(k) { return [].some.call(card(k).querySelectorAll('input[id]'), function (e) { var v = stored(e.id), d = e.defaultValue, w = o.old && o.old[e.id]; return v === '' ? d !== '' : (Math.abs(v - d) > 1e-9 * Math.max(1, Math.abs(d)) && !(w != null && +v === w)); }); }
         function marks() {
             var press = kept()[route] || [], on = {}, panes = {}, n0 = 0; ks.forEach(function (k) { on[k] = !!used[k] || press.indexOf(k) >= 0 || own(k); n0 += on[k] ? 1 : 0; }); if (!n0) o.first.forEach(function (k) { on[k] = true; });
             ks.forEach(function (k) { if (on[k] && o.cards[k].pane != null) panes[o.cards[k].pane] = 1; });
@@ -125,7 +125,7 @@
     // ── Vessel / Pipe Calculator ─────────────────────────────────────
     P.vessel = function (body) {
         var R = {};
-        [['vs', 'vs_r', 'Inside radius'], ['vh', 'vh_d', 'Inside diameter']].forEach(function (x) { R[x[0] + '_p'] = pos('Design pressure', 'psi'); R[x[1]] = pos(x[2], 'in'); R[x[0] + '_s'] = pos('Allowable stress', 'psi'); R[x[0] + '_e'] = pf('Joint efficiency'); R[x[0] + '_ca'] = ['Corrosion allowance', 0, Infinity, 'in']; });
+        [['vs', 'vs_r', 'Inside radius'], ['vh', 'vh_d', 'Inside diameter']].forEach(function (x) { R[x[0] + '_p'] = pos('Design pressure', 'psi'); R[x[1]] = pos(x[2], 'in'); R[x[0] + '_s'] = pos('Allowable stress', 'psi'); R[x[0] + '_e'] = pf('Joint efficiency'); R[x[0] + '_ca'] = ['Corrosion allowance', 0, Infinity, 'in']; R[x[0] + '_tm'] = ['Wall you have', 0, Infinity, 'in', { above: true, blank: true }]; });
         var F = kit().mount('vessel', body, { form: 'B', live: [['calcVesselShell', 'vs_res'], ['calcVesselHead', 'vh_res']], rules: R, card: { 'Cylindrical Shell — ASME': { help: 'shell' }, '2:1 Elliptical Head — ASME': { help: 'head' } } }); if (!F) return;
         titled(F.root, '.card', 'Cylindrical').setAttribute('data-fl', 'shell'); titled(F.root, '.card', '2:1').setAttribute('data-fl', 'head');
         reportCards(F, 'vessel', { first: ['shell'], cards: { shell: { name: 'Cylindrical Shell', fn: ['calcVesselShell'] }, head: { name: '2:1 Elliptical Head', fn: ['calcVesselHead'] } } });
@@ -161,7 +161,8 @@
 
     // ── Generator Sizing: the list of motors draws itself again after a motor more or less ──
     P.gensz = function (body) {
-        beside(kit().mount('gensz', body, { live: [['calcGenSz', 'gs_res']], now: function (F) { return ['Set', F.val('Standard Size').replace(/\s*\(.*$/, '')]; }, left: [{ head: 'Loads', ids: ['gs_nm', 'gs_pf', 'gs_v', 'gs_mode'] }, { card: 'Motors', line: false, help: 'motors' }],
+        beside(kit().mount('gensz', body, { live: [['calcGenSz', 'gs_res']], now: function (F) { return ['Set', F.val('Standard Size').replace(/\s*\(.*$/, '')]; }, bar: { send: [{ to: 'cablesz', label: 'Cable Sizing', hint: 'rated current of the set', why: function () { return (G._genSz || {}).A ? '' : 'No set of the list fits'; }, map: { cs_sys: function () { return '3'; }, cs_v: '#gs_v', cs_i: function () { return G._genSz.A; }, cs_pf: '#gs_pf' } }] },
+            left: [{ head: 'Loads', ids: ['gs_nm', 'gs_pf', 'gs_v', 'gs_mode'] }, { card: 'Motors', line: false, help: 'motors' }],
             short: { gs_nm: 'Loads without a motor', gs_v: 'Voltage' }, rules: { gs_nm: ['Load without a motor', 0, Infinity, 'kW'], gs_pf: pf(), gs_v: pos('Generator voltage', 'V') } }));
         var t = titled(body, '.card', 'Motors'), b = t && t.querySelector('button[onclick*=addGenMotor]'); if (!t) return; t.classList.add('pk-mot');
         t.addEventListener('change', function (e) {              // the rows have no ids, so the rules of the frame do not reach them
@@ -176,7 +177,8 @@
     // ── Cable Sizing, Voltage Drop ───────────────────────────────────
     P.cablesz = function (body) {
         var all = false;
-        beside(kit().mount('cablesz', body, { live: [['calcCableSz', 'cs_res']], units: { cs_l: ['length', 'm'], cs_amb: ['temperature', 'degC'] }, left: [{ head: 'Load', ids: ['cs_sys', 'cs_v', 'cs_i', 'cs_pf'] }, { head: 'Run', ids: ['cs_l', 'cs_lay', 'cs_amb'] }],
+        beside(kit().mount('cablesz', body, { live: [['calcCableSz', 'cs_res']], units: { cs_l: ['length', 'm'], cs_amb: ['temperature', 'degC'] }, left: [{ head: 'Load', ids: ['cs_sys', 'cs_v', 'cs_i', 'cs_pf'] }, { head: 'Run', ids: ['cs_l', 'cs_lay', 'cs_grp', 'cs_amb'] }],
+            bar: { send: [{ to: 'vdrop', label: 'Voltage Drop', hint: 'this cable and its load', why: function () { return (G._cableSz || {}).mm2 ? '' : 'No size fits yet'; }, map: { vd_sys: '#cs_sys', vd_v: '#cs_v', vd_i: '#cs_i', vd_pf: '#cs_pf', vd_l: '#cs_l', vd_mm: function () { return G._cableSz.mm2; }, vd_con: function () { return 'cu'; }, vd_ins: function () { return 'pvc'; } } }] },
             rules: { cs_v: pos('Voltage', 'V'), cs_i: pos('Load current', 'A'), cs_pf: pf(), cs_l: ['One-way length', 0, Infinity, 'm'], cs_amb: ['Ambient temperature', -273.15, Infinity, '°C'] },
             now: function (F) { var b = titled(F.root, '.rbox', 'Recommended'); return b ? ['Cable', words(b.querySelector('.rbox-title')).replace(/^Recommended:\s*/, '').replace(/\s*All \d+ sizes.*$/, '')] : null; },
             after: function (F) {                    // the first size that fits with three on each side; a press shows all
@@ -188,15 +190,17 @@
         $('cs_lay').closest('.fg-item').classList.add('pgk-long');
     };
     P.vdrop = function (body) {
-        beside(kit().mount('vdrop', body, { live: [['calcVDrop', 'vd_res']], units: { vd_l: ['length', 'm'] }, now: 'Drop %', left: [{ head: 'Load', ids: ['vd_lt', 'vd_sys', 'vd_v', 'vd_i', 'vd_pf'] }, { head: 'Cable', ids: ['vd_l', 'vd_mm', 'vd_con', 'vd_ins'] }],
+        beside(kit().mount('vdrop', body, { live: [['calcVDrop', 'vd_res']], units: { vd_l: ['length', 'm'] }, now: 'Drop %',
+            bar: { send: [{ to: 'cablesz', label: 'Cable Sizing', hint: 'does a cable carry this load', map: { cs_sys: '#vd_sys', cs_v: '#vd_v', cs_i: '#vd_i', cs_pf: '#vd_pf', cs_l: '#vd_l' } }] }, left: [{ head: 'Load', ids: ['vd_lt', 'vd_sys', 'vd_v', 'vd_i', 'vd_pf'] }, { head: 'Cable', ids: ['vd_l', 'vd_mm', 'vd_con', 'vd_ins'] }],
             rules: { vd_v: pos('Voltage', 'V'), vd_i: ['Load current', 0, Infinity, 'A'], vd_pf: pf(), vd_l: ['One-way length', 0, Infinity, 'm'] },
-            checks: function (F) { var s = F.val('Status'), d = F.val('Drop %'), l = (/limit: (\d+%)/.exec(d) || [])[1] || ''; d = d.split(' %')[0]; return s === 'OK' ? [{ st: 'ok', text: 'The drop of ' + d + ' % is inside the limit of ' + l }] : s === 'WARNING' ? [{ st: 'warn', text: 'The drop of ' + d + ' % is just over the limit of ' + l + ': ' + ($('vd_mm').value === '300' ? 'take two cables side by side, a shorter run or a higher voltage' : 'take the next larger cable') }] : s === 'NOT OK' ? [{ st: 'bad', text: 'The drop of ' + d + ' % is over the limit of ' + l + ': ' + ($('vd_mm').value === '300' ? 'take two cables side by side, a shorter run or a higher voltage' : 'take a larger cable or a shorter run') }] : []; } }));
+            checks: function (F) { var s = F.val('Status').replace(/^.*Voltage drop: /, ''), d = F.val('Drop %'), l = (/limit: (\d+%)/.exec(d) || [])[1] || ''; d = d.split(' %')[0]; return s === 'OK' ? [{ st: 'ok', text: 'The drop of ' + d + ' % is inside the limit of ' + l }] : s === 'WARNING' ? [{ st: 'warn', text: 'The drop of ' + d + ' % is just over the limit of ' + l + ': ' + ($('vd_mm').value === '300' ? 'take two cables side by side, a shorter run or a higher voltage' : 'take the next larger cable') }] : s === 'NOT OK' ? [{ st: 'bad', text: 'The drop of ' + d + ' % is over the limit of ' + l + ': ' + ($('vd_mm').value === '300' ? 'take two cables side by side, a shorter run or a higher voltage' : 'take a larger cable or a shorter run') }] : []; } }));
     };
 
     // ── Electrical & Pumps ───────────────────────────────────────────
     P.elec = function (body) {
         $('el_hp').setAttribute('data-wts-entry', 'power|hp|HP');      // its unit behind the field; "50 kW" is read too
         var F = kit().mount('elec', body, { form: 'B', live: [['calcElec', 'el_res'], ['calcMudPump', 'mp_res']], res: ['el_res2'],
+            bar: { send: [{ to: 'cablesz', label: 'Cable Sizing', hint: 'current of the motor', why: function () { return G._elecI > 0 ? '' : 'No motor current yet'; }, map: { cs_sys: function () { return '3'; }, cs_v: '#el_v', cs_i: function () { return G._elecI; }, cs_pf: '#el_pf' } }] },
             card: { '3-Phase Motor Current': { help: 'motor' }, 'Mud Pump Output (Triplex)': { help: 'mudpump' }, 'kW ↔ HP Conversion': { help: 'kwhp' } }, short: { mp_eff: 'Volumetric efficiency' },
             rules: { el_v: pos('Supply voltage', 'V'), el_kw: ['Power rating', 0, Infinity, 'kW'], el_pf: pf(), mp_d: pos('Liner diameter', 'in'), mp_sl: pos('Stroke length', 'in'), mp_eff: ['Volumetric efficiency', 1, 100, '%'], mp_spm: ['Strokes per minute', 0, Infinity, ''], mp_n: ['Number of pumps', 1, 6, ''], el_kw2: ['Kilowatts', 0, Infinity, 'kW'], el_hp: ['Horsepower', 0, Infinity, 'HP'] } });
         if (!F) return; asItStands('elec'); pair(F, 'el_kw2', 'kwToHP', 'el_hp', 'hpToKW', 'el_res2');
@@ -208,7 +212,7 @@
     // ── Analog Signal ────────────────────────────────────────────────
     P.analogsig = function (body) {
         var u = mk('span', 'pk-u rp-skip'); u.setAttribute('data-rp-nosnap', '');
-        beside(kit().mount('analogsig', body, { live: [['calcAnalogSig', 'as_res']], now: 'Process Value', left: [{ head: 'Signal', ids: ['as_type', 'as_val'] }, { head: 'Range of the transmitter', ids: ['as_lo', 'as_hi'] }], short: { as_lo: 'Low end (4 mA, 0 V)', as_hi: 'High end (20 mA, 10 V)' }, rules: { as_val: ['Input value', -Infinity, Infinity, ''], as_lo: ['Low end', -Infinity, Infinity, ''], as_hi: ['High end', -Infinity, Infinity, ''] },
+        beside(kit().mount('analogsig', body, { live: [['calcAnalogSig', 'as_res']], now: function (F) { var r = $('as_type').value === 'PV' ? 'Current (mA)' : 'Process Value'; return [r.replace(' (mA)', ''), F.val(r)]; }, left: [{ head: 'Signal', ids: ['as_type', 'as_val'] }, { head: 'Range of the transmitter', ids: ['as_lo', 'as_hi'] }], short: { as_lo: 'Low end (4 mA, 0 V)', as_hi: 'High end (20 mA, 10 V)' }, rules: { as_val: ['Input value', -Infinity, Infinity, ''], as_lo: ['Low end', -Infinity, Infinity, ''], as_hi: ['High end', -Infinity, Infinity, ''] },
             checks: function () {                    // what the calculation says about the signal stands with the check lines; the report has its own line
                 var l = []; each($('as_res').querySelectorAll('.info-bar,.as-fault'), function (d) { l.push({ st: d.classList.contains('as-fault') ? 'bad' : 'warn', text: d.innerHTML }); off(d); }); return l;
             },

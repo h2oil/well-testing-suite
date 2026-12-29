@@ -273,7 +273,7 @@ const wellos = {
   flows: {
     live(app, say) { wosUp(app); app.flush(4000); say(/Wellhead pressure\s*3000 psig/); say(/Separator pressure\s*1(49|50)\.\d psig/); say(/Water cut\s*16\.7 %/); say(/GOR \(sep\)\s*(9,9|10,)\d\d\d? scf\/STB/); },
     trends(app, say) { wosUp(app); wosTab(app, 'trends'); app.flush(1200); say('Lines 4 ▾'); if (app.find('#wos_root [data-act="win"].on').textContent !== '30 min') throw new Error('window'); if (['whp', 'sep_p', 'gas_rate', 'oil_rate'].join() !== Array.from(WOS(app).ui().trend).join()) throw new Error('lines'); },
-    logging(app, say) { wosUp(app); wosTab(app, 'logging'); act(app, 'logstart'); app.flush(5000); act(app, 'logstop'); say(/[4-7] row\(s\) recorded/); const n = app.downloads.length; act(app, 'logcsv'); if (app.downloads.length !== n + 1 || !/^wellos-log-\d{4}-\d\d-\d\d-\d\d-\d\d-\d\d\.csv$/.test(app.downloads[n].filename)) throw new Error('file'); }
+    logging(app, say) { wosUp(app); wosTab(app, 'logging'); act(app, 'logstart'); app.flush(5000); act(app, 'logstop'); say(/[4-7] row\(s\) recorded/); const n = app.downloads.length; act(app, 'logcsv'); if (app.downloads.length !== n + 1 || !/^wellos-log-(?:[\w-]+-)?\d{4}-\d\d-\d\d-\d\d-\d\d-\d\d\.csv$/.test(app.downloads[n].filename)) throw new Error('file'); }
   }
 };
 const hsTab = (t, then) => (app) => { app.hook.nav('home'); app.hook.nav('historian'); app.flush(50); app.click('wts_t_historian_' + t); flush(app); if (then) then(app); };
