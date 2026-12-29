@@ -34,7 +34,7 @@ problems: ['“Pressure exceeds material limits”~No wall of this steel holds t
 tank: { route: 'tank', reviewed: V, reviewedSrc: '735acc4a', units: 'dual', keywords: ['strapping', 'gauge tank', 'dip', 'tank rate', 'deck loading', 'tank volume', 'ullage'],
 purpose: 'Volume and strapping of a tank from its size and level, a rate from two readings, and the load of the tank on the deck.', boldExempt: ['Undo'],
 refs: [{ std: 'API MPMS Ch. 2', note: 'tank calibration' }], related: ['sepqc', 'proving', 'mcfshr', 'testlog'],
-shots: [shot('Tank Calculator: three shapes, rate and deck loading', ['#tr_h', '#tk_v1'])],
+shots: [shot('Tank Calculator: three shapes, rate and deck loading', ['#tr_h', '#tr_l'])],
 topics: [{ id: 'tank', title: 'Tank volume and rate', alias: ['page'],
 quick: ['Take the card with the shape of your tank and type its inside size.', 'Type **Fluid Level**, from the bottom up. Read **Fluid Volume** and the **Strapping Factor**.', 'Rate: press **Rate: start** under **Fluid Volume**. The volume goes into **Initial Volume**.',
 'Some time later type the new **Fluid Level** and press **Rate: end**.', 'Type **Start Time** and **End Time**, for example 06:30, and read **Rate**.', 'Deck: press **Weight**, type **Fluid Weight**, **Tare Weight** and **Tank Footprint**, read **Deck Loading**.'],

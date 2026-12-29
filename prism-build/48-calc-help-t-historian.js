@@ -16,7 +16,7 @@ boldExempt: ['Enter', 'Esc'],
 refs: [{ std: 'Steinarsson (2013)', note: 'choice of the points of a long line' }],
 related: ['modbus', 'wellos', 'prism'],
 shots: [
-{ id: 'view', view: 'both', alt: 'Historian status, demo buttons, trend', caption: 'The page as it opens', callouts: [{ sel: '#hist_start [data-do="demo"]', n: 1 }, { sel: '#hist_root [data-seg="Time range"]', n: 2 }] },
+{ id: 'view', view: 'both', alt: 'Historian status, demo buttons, trend', caption: 'The page as it opens', callouts: [{ sel: '#wts_t_historian_restore', n: 1 }, { sel: '#hist_root [data-seg="Time range"]', n: 2 }] },
 { id: 'export', view: 'desktop', target: '#hist_root [data-wts-pane="restore"]', setup: [{ click: '#wts_t_historian_restore' }], alt: 'Export and restore card', caption: 'Export and restore', callouts: [{ sel: '#hist_export_btn', n: 3 }] }],
 topics: [
 { id: 'trend', title: 'Trend', keywords: ['chart', 'zoom', 'range', 'live', 'gap', 'stale'],

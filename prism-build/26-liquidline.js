@@ -803,7 +803,7 @@
         + '  <tr><td style="padding:4px 6px;color:var(--text2,#8b949e)">RO at the tank rating</td>'
         + '      <td style="padding:4px 6px;text-align:right">' + (r.ro_choked_at_tank_rating ? 'choked' : 'sub-critical (passes less: the choked sizing is conservative)') + '</td></tr>'
         + '  <tr><td style="padding:4px 6px;color:var(--text2,#8b949e)">Gas Z in front of the RO</td>'
-        + '      <td style="padding:4px 6px;text-align:right">' + (r.ro_z < 1 ? r.ro_z.toFixed(3) + ' (real gas: passes ' + ((1 / Math.sqrt(r.ro_z) - 1) * 100).toFixed(0) + ' % more than an ideal gas; provisional)' : '1 (ideal gas)') + '</td></tr>'
+        + '      <td style="padding:4px 6px;text-align:right">' + (r.ro_z < 1 ? r.ro_z.toFixed(3) + ' (real gas, provisional)' : '1 (ideal gas)') + '</td></tr>'
         + '</table>'
         + '<div class="ll-why ll-' + r.protection_status + '" style="margin-top:8px;padding:8px;border-radius:4px;font-size:11px;'
         +   'background:rgba(88,166,255,0.06);border:1px solid rgba(88,166,255,0.18);color:var(--text2,#c9d1d9)">'
