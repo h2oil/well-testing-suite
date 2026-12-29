@@ -50,6 +50,9 @@
 //   CLOCK, MASS (oil meter on a two-phase separator's liquid outlet, setup.oil.gross: water from its
 //   BS&W vs a water meter), CHOKE_RATE (Choke Performance engine, provisional), RANGE; 6.2 (info): CUM_GAP (hours of a period without a rate; what the
 //   meter moved between the last reading of a period and the start of the next), INTERVAL_SPANS (a rate that is an average over more than its period).
+//   6.6 (warn): GAS_RANGE (the notes of the AGA-3 engine; such a period has no ±U95 of the gas), FACTOR (a factor or gravity that cannot be: no rate),
+//   METER_BACK (a meter reading below the one before it: no rate on it, and none on the next row that counts from it
+//   when that reading is above the one before the drop again: a slip of the pen. A meter set to zero runs on from its new start and counts).
 //
 // PUBLIC API (window.WTS_testlog)
 //   compute(rows, setup) → {ok, errors, warnings, rows:[row + {oil_stbd, gas_mscfd, water_bwpd, …}]}
@@ -237,6 +240,46 @@
         }
         return { m0: m0, span: sp };
     }
+    // 6.6: what the AGA-3 engine says about one orifice reading, as {kind: number for the message}; {} = nothing. A row without flow is not judged.
+    var RICH = { n: 0, m: {} };      // the comparison with Sutton costs a second solve: kept by its input
+    function _doubts(ai, g, key) {
+        var d = {}, pf = ai.Ps + ai.Patm, x1 = ai.hw / (27.707 * pf);
+        if (!(g.Qmscfd > 0)) return d;
+        if (g.beta < 0.1 || g.beta > 0.75) d.beta = g.beta;
+        if (x1 > 0.2) d.x1 = x1;
+        if (g.ReD_raw < 4000) d.re = g.ReD_raw; else if (Math.abs(g.CdRaw - g.Cd) > 1e-12) d.cd = g.Cd;
+        if (g.D < 1.687) d.run = g.D;      // 2 in nominal, schedule 160
+        var lo = typeof G.WTS_gasMinSG === 'function' ? G.WTS_gasMinSG(g.Gr, ai.co2, ai.h2s, ai.n2) : 0; if (lo) d.mix = lo;
+        if (g.zSource === 'dak' && (g.Tpr < 1 || g.Tpr < 1.05 && g.Z < 0.9 || g.Tpr > 3 || g.Ppr > 15)) d.z = g.Tpr;
+        if (g.zSource === 'dak' && g.pc === 'standing' && g.Gi > 0.75) {
+            if (!Object.prototype.hasOwnProperty.call(RICH.m, key)) {
+                if (RICH.n > 500) RICH = { n: 0, m: {} };
+                var s = G.WTS_aga3_compute(Object.assign({}, ai, { pc: 'sutton' }));
+                RICH.m[key] = s && s.ok ? 100 * (s.Qmscfd / g.Qmscfd - 1) : 0; RICH.n++;
+            }
+            if (Math.abs(RICH.m[key]) >= 2) d.rich = RICH.m[key];
+        }
+        return d;
+    }
+    // 6.6: a stored factor or gravity that cannot be gives no rate: {k, v} for the finding FACTOR, else null
+    function _noFactor(p) {
+        return !(p.mf >= 0.5 && p.mf <= 1.5) ? { k: 'mf', v: p.mf } : !(p.shrink > 0.3 && p.shrink <= 1) ? { k: 'shrink', v: p.shrink } : p.api_obs > 100 ? { k: 'api', v: p.api_obs } : null;
+    }
+    function _refuse(r, ph, why) { (r.refused = r.refused || {})[ph] = why; }
+    // 6.6: a reading far above its neighbours, {row: true}: the next one falls back below it but still stands above the one before it, and the step up was more than twice
+    // what the meter moved over both rows (11000 typed for 1100). Its rate would be the wrong one, not that of the row the meter falls on.
+    function _spikes(R, ph, setMode) {
+        var out = {}, a = null, b = null;
+        R.forEach(function (r, i) {
+            var m = r[ph], c; if (!m || !_fin(m.m1_bbl) || (m.mode || setMode || 'meter') !== 'meter') return; c = { i: i, m1: m.m1_bbl, own: _fin(m.m0_bbl) };
+            if (a && b && !b.own && !c.own && c.m1 < b.m1 && c.m1 > a.m1 && b.m1 - a.m1 > 2 * (c.m1 - a.m1)) { out[b.i] = true; b = c; return; }
+            a = b; b = c;
+        });
+        return out;
+    }
+    // a meter set to zero reads exactly 0 and runs on at about its old pace (up to 1.5 times): the row after it counts even where it stands above the reading before the reset
+    function _reset(last, m1, iv) { return last.m1 === 0 && last.pace > 0 && iv > 0 && m1 / iv <= 1.5 * last.pace; }
+    function _pace(last, m0, m1, iv, off) { return !off && _fin(m0) && _fin(iv) && iv > 0 && m1 >= m0 ? (m1 - m0) / iv : last ? last.pace : null; }
     function _typedSpan() { return { cls: 'rate', from: null, row: null, iv: null }; }
 
     // ── compute ───────────────────────────────────────────────────────
@@ -249,7 +292,7 @@
         if (so.mode === 'tank') errors.push('Oil tank mode is not available: no tank strapping / dip engine to read levels (use meter or rate).');
         var out = rows.map(_norm);
         _fillTimes(out);
-        var lastOil = null, lastWat = null, agaMemo = {};
+        var lastOil = null, lastWat = null, agaMemo = {}, hiOil = _spikes(out, 'oil', so.mode), hiWat = _spikes(out, 'water', sw.mode);
         var nAga = 0;
         for (var i = 0; i < out.length; i++) {
             var r = out[i];
@@ -260,19 +303,23 @@
                 if (!mode) mode = _fin(oil.m1_bbl) ? 'meter' : (_fin(oil.rate_stbd) ? 'rate' : null);
                 if (mode === 'tank') { warn('TANK_REFUSED', 'Row ' + (i + 1) + ': oil tank mode is not available (no tank strapping engine) — enter a meter reading or a rate.', i); }
                 else if (mode === 'meter' && _fin(oil.m1_bbl)) {
-                    var os = _open(oil, lastOil, r.t), m0 = os.m0, iv = os.span.iv;
-                    if (_fin(m0) && _fin(iv) && iv > 0) {
+                    var os = _open(oil, lastOil, r.t), m0 = os.m0, iv = os.span.iv, oBack = _fin(m0) && oil.m1_bbl < m0;
+                    if (hiOil[i]) _refuse(r, 'oil', { k: 'high', v: i });
+                    else if (os.span.row !== null && lastOil.back !== null && oil.m1_bbl >= lastOil.back && !_reset(lastOil, oil.m1_bbl, iv)) _refuse(r, 'oil', { k: 'after', v: lastOil.i });      // 6.6: counted from a reading that ran backwards
+                    else if (_fin(m0) && _fin(iv) && iv > 0) {
                         if (oil.m1_bbl < m0) warn('METER_BACK', 'Row ' + (i + 1) + ': oil meter reading is below the previous reading.', i);
                         else {
                             var nin = { m0: m0, m1: oil.m1_bbl, interval_min: iv, mf: _pick(oil.mf, so.mf, 1), shrink: _pick(oil.shrink, so.shrink, 1),
                                 api_obs: _pick(oil.api_obs, so.api_obs), t_hyd_F: _pick(oil.t_hyd_F, so.t_hyd_F, 60), t_line_F: _pick(oil.t_line_F, so.t_line_F, 60),
                                 bsw_pct: _pick(r.bsw_pct, 0), group: _crude(setup) };
-                            var no = netOil(nin);
-                            if (no.ok) { r.oil_stbd = no.oil_stbd; r.liq_gross_bpd = no.gross_bpd; r.vcf = no.vcf; r.src.oil = 'meter'; r._iv = iv; r._m0 = m0; r.net_in = nin; r.span.oil = os.span; }
+                            var nf = _noFactor(nin), no = nf ? null : netOil(nin);
+                            if (nf) _refuse(r, 'oil', nf);
+                            else if (no.ok) { r.oil_stbd = no.oil_stbd; r.liq_gross_bpd = no.gross_bpd; r.vcf = no.vcf; r.src.oil = 'meter'; r._iv = iv; r._m0 = m0; r.net_in = nin; r.span.oil = os.span; }
                             else errors.push(no.errors[0]);
                         }
                     }
-                    lastOil = { m1: oil.m1_bbl, t: r.t, i: i };
+                    if (oBack) _refuse(r, 'oil', { k: 'back', v: i, high: !!(lastOil && hiOil[lastOil.i]) });
+                    lastOil = { m1: oil.m1_bbl, t: r.t, i: i, pace: _pace(lastOil, m0, oil.m1_bbl, iv, r.refused && r.refused.oil && r.refused.oil.k !== 'back'), back: !oBack || lastOil && hiOil[lastOil.i] ? null : lastOil && lastOil.back !== null && os.span.row !== null ? lastOil.back : m0 };      // back: the reading before the drop
                 } else if (mode === 'rate' && _fin(oil.rate_stbd)) { r.oil_stbd = oil.rate_stbd; r.src.oil = 'rate'; r.span.oil = _typedSpan(); }
             }
             var gas = r.gas, gm = gas && gas.mode ? gas.mode : (sg.mode || null);
@@ -280,11 +327,12 @@
                 if (!gm) gm = _fin(gas.hw_inH2O) ? 'orifice' : (_fin(gas.rate_mscfd) ? 'rate' : null);
                 if (gm === 'orifice' && _fin(gas.hw_inH2O)) {
                     var ai = aga3Input(gas, setup);
-                    if (typeof G.WTS_aga3_compute !== 'function') errors.push('AGA-3 engine is not loaded');
+                    if (_fin(ai.SG) && !(ai.SG >= 0.5 && ai.SG <= 1.8)) _refuse(r, 'gas', { k: 'sg', v: ai.SG });
+                    else if (typeof G.WTS_aga3_compute !== 'function') errors.push('AGA-3 engine is not loaded');
                     else {
                         var key = JSON.stringify(ai), g = agaMemo[key];
                         if (!g) { g = G.WTS_aga3_compute(ai); agaMemo[key] = g; nAga++; }
-                        if (g.ok) { r.gas_mscfd = g.Qmscfd; r.src.gas = 'orifice'; r.aga3_in = ai; r.aga3 = { Cd: g.Cd, Z: g.Z, Fn: g.Fn, FcFsl: g.FcFsl, Re_D: g.Re_D, warnings: (g.warnings || []).slice() }; }
+                        if (g.ok) { r.gas_mscfd = g.Qmscfd; r.src.gas = 'orifice'; r.aga3_in = ai; r.aga3 = { Cd: g.Cd, Z: g.Z, Fn: g.Fn, FcFsl: g.FcFsl, Re_D: g.Re_D, warnings: (g.warnings || []).slice(), notes: (g.notes || []).slice(), doubt: g.__doubt || (g.__doubt = _doubts(ai, g, key)) }; }
                         else warn('AGA3', 'Row ' + (i + 1) + ': ' + (g.errors || ['AGA-3 input error']).join('; '), i);
                     }
                 } else if (gm === 'rate' && _fin(gas.rate_mscfd)) { r.gas_mscfd = gas.rate_mscfd; r.src.gas = 'rate'; }
@@ -293,15 +341,18 @@
             if (wat) {
                 if (!wm) wm = _fin(wat.m1_bbl) ? 'meter' : (_fin(wat.rate_bwpd) ? 'rate' : null);
                 if (wm === 'meter' && _fin(wat.m1_bbl)) {
-                    var ws = _open(wat, lastWat, r.t), w0 = ws.m0, wiv = ws.span.iv;
-                    if (_fin(w0) && _fin(wiv) && wiv > 0) {
+                    var ws = _open(wat, lastWat, r.t), w0 = ws.m0, wiv = ws.span.iv, wBack = _fin(w0) && wat.m1_bbl < w0;
+                    if (hiWat[i]) _refuse(r, 'water', { k: 'high', v: i });
+                    else if (ws.span.row !== null && lastWat.back !== null && wat.m1_bbl >= lastWat.back && !_reset(lastWat, wat.m1_bbl, wiv)) _refuse(r, 'water', { k: 'after', v: lastWat.i });
+                    else if (_fin(w0) && _fin(wiv) && wiv > 0) {
                         if (wat.m1_bbl < w0) warn('METER_BACK', 'Row ' + (i + 1) + ': water meter reading is below the previous reading.', i);
                         else { r.water_bwpd = (wat.m1_bbl - w0) * (1440 / wiv); r.src.water = 'meter'; r.span.water = ws.span; }
                     }
-                    lastWat = { m1: wat.m1_bbl, t: r.t, i: i };
+                    if (wBack) _refuse(r, 'water', { k: 'back', v: i, high: !!(lastWat && hiWat[lastWat.i]) });
+                    lastWat = { m1: wat.m1_bbl, t: r.t, i: i, pace: _pace(lastWat, w0, wat.m1_bbl, wiv, r.refused && r.refused.water && r.refused.water.k !== 'back'), back: !wBack || lastWat && hiWat[lastWat.i] ? null : lastWat && lastWat.back !== null && ws.span.row !== null ? lastWat.back : w0 };
                 } else if (wm === 'rate' && _fin(wat.rate_bwpd)) { r.water_bwpd = wat.rate_bwpd; r.src.water = 'rate'; r.span.water = _typedSpan(); }
             }
-            if (r.water_bwpd === null && r.src.oil === 'meter' && _fin(r.bsw_pct)) {
+            if (r.water_bwpd === null && !(r.refused && r.refused.water) && r.src.oil === 'meter' && _fin(r.bsw_pct)) {
                 r.water_bwpd = r.liq_gross_bpd * r.bsw_pct / 100; r.src.water = 'bsw'; r.span.water = r.span.oil;
             } else if (r.src.water !== null && r.src.oil === 'meter' && _fin(r.bsw_pct)) {
                 r.water_bsw_bwpd = r.liq_gross_bpd * r.bsw_pct / 100;     // for the MASS check
@@ -439,7 +490,9 @@
             return b;
         }
         var last = R[win[win.length - 1]];
-        if (last.aga3_in) { var bg = bud({ basis: 'orifice-gas', inputs: _clone(last.aga3_in), u_pct: up.gas ? _clone(up.gas) : undefined }); if (bg) { out.gas_pct = bg.U95_pct; bases.push('gas: orifice-gas'); out.label = bg.label; } }
+        // 6.6: a rate the engine calls doubtful has no uncertainty of 0.7 %
+        var doubt = body.some(function (i) { var d = R[i].aga3 && R[i].aga3.doubt; return !!d && Object.keys(d).length > 0; });
+        if (last.aga3_in && !doubt) { var bg = bud({ basis: 'orifice-gas', inputs: _clone(last.aga3_in), u_pct: up.gas ? _clone(up.gas) : undefined }); if (bg) { out.gas_pct = bg.U95_pct; bases.push('gas: orifice-gas'); out.label = bg.label; } }
         if (last.net_in) { var bo = bud({ basis: 'liquid-meter', inputs: _lmIn(last.net_in), u_pct: up.oil ? _clone(up.oil) : undefined }); if (bo) { out.oil_pct = bo.U95_pct; bases.push('oil: liquid-meter'); out.label = out.label || bo.label; } }
         if (out.gas_pct !== null && out.oil_pct !== null) { var bq = bud({ basis: 'gor', inputs: { gas_pct: out.gas_pct, oil_pct: out.oil_pct } }); if (bq) { out.gor_pct = bq.U95_pct; bases.push('GOR: gor (RSS)'); } }
         out.basis = bases.join('; ');
@@ -620,8 +673,53 @@
             if (r.oil && _fin(r.oil.m1_bbl) && _fin(r._m0) && r.oil.m1_bbl < r._m0) rr('oil.m1_bbl', j);
         });
         Object.keys(rng).forEach(function (k) { add('RANGE', 'warn', rng[k], 'Value of ' + k + ' out of range on row' + (rng[k].length > 1 ? 's ' : ' ') + rng[k].map(function (x) { return x + 1; }).join(', ') + '.', { field: k }); });
+        _said(R, _o(opts.fmt)).forEach(function (f) { add(f.code, 'warn', f.rows, f.text, { why: f.why }); });
         // CUM_GAP / INTERVAL_SPANS (R-CUM-2)
         cumFindings(R, _segment(R, opts, opts.setup || setup), _o(opts.fmt)).forEach(function (f) { add(f.code, 'info', f.rows, f.text, f.extra); });
+        return out;
+    }
+
+    // 6.6: GAS_RANGE, FACTOR and METER_BACK: one finding per message with its rows
+    function _said(R, fmt) {
+        var n = typeof fmt.n === 'function' ? fmt.n : _f, out = [], by = {}, order = ['mix', 'beta', 'x1', 're', 'cd', 'run', 'z', 'rich'];
+        function rows(idx, m) { var t = _rowList(idx, m); return 'R' + t.slice(1); }
+        function put(code, why, idx, make) { out.push({ code: code, why: why, rows: idx, text: _whole(function (m) { return make(rows(idx, m)); }) }); }
+        function far(l) { return l.reduce(function (a, b) { return Math.abs(b) > Math.abs(a) ? b : a; }, 0); }
+        R.forEach(function (r, i) {
+            var d = r.aga3 && r.aga3.doubt; if (!d) return;
+            order.forEach(function (k) { if (d[k] === undefined) return; var g = k === 'beta' ? k + n(d[k], 3) : k; (by[g] = by[g] || { k: k, idx: [], v: [] }).idx.push(i); by[g].v.push(d[k]); });
+        });
+        Object.keys(by).sort(function (a, b) { return order.indexOf(by[a].k) - order.indexOf(by[b].k); }).forEach(function (g) {
+            var x = by[g], v = far(x.v), bad = 'the gas rate is not reliable';
+            put('GAS_RANGE', x.k, x.idx, function (w) {
+                return w + ': ' + (x.k === 'mix' ? 'the gas gravity is too low for this CO2, H2S and N2 (at least ' + n(v, 2) + '). Correct the gravity or the analysis: ' + bad + '.'
+                    : x.k === 'beta' ? 'beta ratio ' + n(v, Math.min(Math.abs(v - 0.1), Math.abs(v - 0.75)) < 0.0005 ? 5 : 3) + ' is outside ' + n(0.1, 2) + ' to ' + n(0.75, 2) + ', ' + bad + '.'
+                    : x.k === 'x1' ? 'x1 (differential over static pressure) up to ' + n(v, 3) + ', above ' + n(0.2, 1) + ': ' + bad + '. Use a larger bore.'
+                    : x.k === 're' ? 'the flow is too low for the orifice equation (Reynolds number below ' + n(4000, 0) + '), ' + bad + '.'
+                    : x.k === 'cd' ? 'the discharge coefficient is held at its limit ' + n(v, 2) + ', ' + bad + '.'
+                    : x.k === 'run' ? 'the meter run is smaller than AGA-3 allows, the gas rate is less certain.'
+                    : x.k === 'z' ? 'the gas is near its dew point or outside the range of the Z-factor (Tpr ' + n(x.v[0], 3) + '), the gas rate is less certain.'
+                    : 'rich gas: with the Sutton pseudo-criticals the gas rate is up to ' + n(Math.abs(v), 1) + ' % ' + (v < 0 ? 'lower' : 'higher') + '. Choose Sutton in Set-up.');
+            });
+        });
+        ['oil', 'gas', 'water'].forEach(function (ph) {
+            var f = {}, back = [], next = [], high = [], fall = [];
+            R.forEach(function (r, i) { var q = r.refused && r.refused[ph]; if (!q) return; if (q.k === 'high') { high.push(i); return; } if (q.k === 'back') { if (q.high) { fall.push(i); return; } back.push(i); } if (q.k === 'after') { next.push(i); return; } if (q.k !== 'back') { var g = q.k + q.v; (f[g] = f[g] || { q: q, idx: [] }).idx.push(i); } });
+            Object.keys(f).forEach(function (g) {
+                var q = f[g].q, v = _fin(q.v) ? String(q.v) : '—'; if (_fin(q.v)) v = n(q.v, (v.split('.')[1] || '').length);
+                put('FACTOR', q.k, f[g].idx, function (w) {
+                    return w + ': no ' + ph + ' rate. ' + (q.k === 'shrink' ? 'The shrinkage factor ' + v + ' must be above ' + n(0.3, 1) + ' and no more than 1. For 15 % shrinkage type ' + n(0.85, 2) + '.'
+                        : q.k === 'mf' ? 'The meter factor ' + v + ' must be between ' + n(0.5, 1) + ' and ' + n(1.5, 1) + '.'
+                        : q.k === 'api' ? 'The oil gravity ' + v + ' °API must be no more than 100.' : 'The gas gravity ' + v + ' must be between ' + n(0.5, 1) + ' and ' + n(1.8, 1) + ' (air = 1).');
+                });
+            });
+            if (high.length) put('METER_BACK', ph, high.concat(fall).sort(function (a, b) { return a - b; }), function () {
+                return 'The ' + ph + ' meter reading on ' + _rowList(high, 3) + ' is too high: the next one is lower. No rate on ' + _rowList(high.concat(fall).sort(function (a, b) { return a - b; }), 3) + '. Correct the reading.';
+            });
+            if (back.length) put('METER_BACK', ph, back.concat(next.filter(function (i) { return back.indexOf(i) < 0; })).sort(function (a, b) { return a - b; }), function () {
+                return 'The ' + ph + ' meter runs backwards on ' + _rowList(back, 3) + ': no rate there' + (next.length ? ', and none on ' + _rowList(next, 3) + ', which counts from it. Correct the reading.' : '. Correct the reading, or leave it when the meter was set to zero.');
+            });
+        });
         return out;
     }
 

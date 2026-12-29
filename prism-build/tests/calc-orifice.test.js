@@ -277,7 +277,7 @@ module.exports = [
       assert.includes(errText(app, 'op_res'), 'Target gas rate must be greater than zero');
       assert.ok(app.el('op_q').classList.contains('input-err'), 'op_q flagged');
       set(app, { op_q: 60000 }); calc(app);
-      assert.includes(txt(app, 'op_res'), '✗ No plate with β ≤ 0.75');
+      assert.includes(txt(app, 'op_res'), '✗ Even the largest plate, 3.000", passes only');
       assert.strictEqual(app.findAll('#op_root .input-err').length, 0, 'flags cleared');
       noBadNumbers(assert, app, 'out of range');
       // a field change event recalculates

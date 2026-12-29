@@ -105,7 +105,9 @@ module.exports = [
     assert.deepStrictEqual(one([Q(0, 1200, EV('open')), Q(1, 1200), { t: 2, event: { type: 'close' }, whp_psig: 1500 }, { t: 3, whp_psig: 1700 }, { t: 9, whp_psig: 1800 }]), []);
     // before the first reading nothing is known; a falling meter gives no volume, and the row says so
     assert.deepStrictEqual(texts(one([M(0), M(1, 1000), M(2, 1050)])), ['Oil cumulative leaves out 1.00 h without a rate (row 2).']);
-    assert.deepStrictEqual(texts(one([M(0, 1000), M(1, 990), M(2, 1040)])), ['Oil cumulative leaves out 1.00 h without a rate (row 2).']); near(assert, pers(T, app, [M(0, 1000), M(1, 990), M(2, 1040)])[0].cum.oil_stb, 50, 1e-9, 'after the fall');
+    assert.deepStrictEqual(texts(one([M(0, 1000), M(1, 0), M(2, 50)])), ['Oil cumulative leaves out 1.00 h without a rate (row 2).']); near(assert, pers(T, app, [M(0, 1000), M(1, 0), M(2, 50)])[0].cum.oil_stb, 50, 1e-9, 'after the fall of a meter that was set to zero');
+    // 6.6 (E7.m7): above the reading before the fall again = the low reading was wrong, so the row after it gives no rate either (it gave 50 bbl)
+    assert.deepStrictEqual(texts(one([M(0, 1000), M(1, 990), M(2, 1040)])), []); assert.strictEqual(pers(T, app, [M(0, 1000), M(1, 990), M(2, 1040)])[0].cum.oil_stb, null); near(assert, pers(T, app, [M(0, 1000), M(1, 990), M(2, 1040), M(3, 1090)])[0].cum.oil_stb, 50, 1e-9, 'the next one counts');
     // a long list stays readable and inside the 200 characters
     const long = []; for (let i = 0; i < 400; i++) long.push(Q(i, i % 3 === 0 ? 1000 : null)); f = one(long); assert.ok(f[0].text.length <= 200 && / and \d+ more\)\.$/.test(f[0].text), f[0].text); assert.strictEqual(f[0].rows.length, 266); near(assert, f[0].hours, 266, 1e-9, 'hours');
     // period names of 24 letters, many periods and three channels: still a whole sentence
@@ -136,9 +138,11 @@ module.exports = [
   { name: 'CU4 5,000 random sheets of mixed rows: the rule on its own gives the same sums, no hour twice, meter rows never more than the meter moved', wp: WP, run(app, assert, ctx) {
     const old = ctx.loadApp(Object.assign({ fromSources: true }, frozen()));
     try {
-      const T = app.win.WTS_testlog, T0 = old.win.WTS_testlog, r = rng(6202), SET = { setup: {} }; let more = 0, gaps = 0, spans = 0, tight = 0, btws = 0;
+      const T = app.win.WTS_testlog, T0 = old.win.WTS_testlog, r = rng(6202), SET = { setup: {} }; let more = 0, gaps = 0, spans = 0, tight = 0, btws = 0, refused = 0;
+      // 6.6 (E7.m7): a row that counts from a reading which ran backwards, and one whose reading is far above both its neighbours, has no rate now; everything else is that of 6.1
+      const after = (R, B) => R.forEach((x, k) => ['oil', 'water'].forEach((c) => { if (!x.refused || !x.refused[c] || !/^(after|high)$/.test(x.refused[c].k)) return; refused++; B[k][c === 'oil' ? 'oil_stbd' : 'water_bwpd'] = null; if (c === 'oil') { B[k].gor_scf_stb = null; if (B[k].src.water === 'bsw') B[k].water_bwpd = null; } }));
       for (let s = 0; s < 5000; s++) {
-        const rows = sheet(r), R = T.compute(rows, {}).rows, B = T0.compute(rows, {}).rows, P = Array.from(T.periods(R, SET)), O = T0.periods(B, SET), f = Array.from(T.validate(R, {}, SET)).filter(isNew);
+        const rows = sheet(r), R = T.compute(rows, {}).rows, B = T0.compute(rows, {}).rows, P = Array.from(T.periods(R, SET)), O = (after(R, B), T0.periods(B, SET)), f = Array.from(T.validate(R, {}, SET)).filter(isNew);
         onSheet(rows, s, () => {
         R.forEach((x, k) => { ['oil_stbd', 'gas_mscfd', 'water_bwpd', 'gor_scf_stb'].forEach((q) => assert.strictEqual(x[q], B[k][q], 'the rates are those of 6.1: sheet ' + s)); });
         const owns = P.map((p) => ownSum(rows, B, p.rows, p.t0));
@@ -162,7 +166,7 @@ module.exports = [
         assert.ok(sum <= moved + 1e-6, 'sheet ' + s + ': ' + sum + ' of ' + moved); near(assert, sum + btw, moved, 0.05, 'adds up'); if (btw > 0) tight++;
         });
       }
-      assert.ok(more > 1500 && gaps > 5000 && spans > 1000 && tight > 800 && btws > 1500, 'the sheets hold what they are made for: ' + [more, gaps, spans, tight, btws]);
+      assert.ok(more > 1500 && gaps > 5000 && spans > 1000 && tight > 800 && btws > 1500 && refused > 300, 'the sheets hold what they are made for: ' + [more, gaps, spans, tight, btws, refused]);
     } finally { old.dispose(); }
   } },
   { name: 'CU5 INTERVAL_SPANS says which: before the period, over a shut-in, counted already, typed interval', wp: WP, run(app, assert) {

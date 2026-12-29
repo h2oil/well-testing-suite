@@ -363,8 +363,8 @@
             _row('Recombination GOR (separator gas / separator liquid)', _gor(r.gorSepCorr, 'sep')) +
             _row('Separator pressure', _u(r.psep, 'pressureG', 1, 'psig', 0)) +
             _row('Separator temperature', _u(r.tsep, 'temperature', 1, '°F')) +
-            _ok('Recombine the separator gas and liquid samples at ' + _fmt(_metric() ? G.WTS_units.format(r.gorSepCorr, 'gor').value : r.gorSepCorr, _metric() ? 2 : 1) +
-                ' ' + (_metric() ? 'Sm³/m³' : 'scf/bbl') + ' of separator liquid at separator conditions.') +
+            (r.fails ? _bad('Do not recombine yet: ' + (r.fails === 1 ? '1 check' : r.fails + ' checks') + ' failed. Resample. Leave a failed bottle out only when a good one of the same kind is left.') : _ok('Recombine the separator gas and liquid samples at ' + _fmt(_metric() ? G.WTS_units.format(r.gorSepCorr, 'gor').value : r.gorSepCorr, _metric() ? 2 : 1) +
+                ' ' + (_metric() ? 'Sm³/m³' : 'scf/bbl') + ' of separator liquid at separator conditions.')) +
             '</div>';
         // 4 — samples
         var ex = function (v) { return v == null || !_fin(v) ? '—' : _fmt(_dv(v, 'pressureG'), _metric() ? 0 : 1); };
@@ -666,7 +666,7 @@
         return [{ label: 'Gas rate, corrected', value: r ? _u(r.qGasCorr, 'gasRateSmall', 1, 'MSCFD', 0) : '—', open: 'rates', title: 'Gas rate with the gravity and Z of the laboratory' },
             { label: 'Correction', value: r ? (r.gasCorrPct >= 0 ? '+' : '') + _fmt(r.gasCorrPct, 2) + ' %' : '—', st: r && Math.abs(r.gasCorrPct) > 2 ? 'warn' : null, open: 'rates', title: 'Corrected gas rate against the field rate' },
             { label: 'GOR, corrected', value: r ? _u(r.gorSTCorr, 'gor', 0, 'scf/STB', 1) : '—', open: 'rates', title: 'Stock-tank GOR with the corrected gas rate' },
-            { label: 'Recombine at', value: r ? _u(r.gorSepCorr, 'gor', 0, 'scf/sep bbl', 1) : '—', open: 'rates', title: 'Recombination GOR for the laboratory: separator gas per volume of separator liquid' },
+            { label: 'Recombine at', value: r ? _u(r.gorSepCorr, 'gor', 0, 'scf/sep bbl', 1) : '—', st: r && r.fails ? 'bad' : null, open: 'rates', title: r && r.fails ? 'Do not recombine yet: a check failed' : 'Recombination GOR for the laboratory: separator gas per volume of separator liquid' },
             { label: 'Bottles', value: r ? (n ? ok + ' of ' + n + ' good' : 'none entered') : '—', st: r && n ? _bottleState(r) : null, open: 'bottles', title: 'Sample bottles that pass every check' }];
     }
     // Which tab a line belongs to, said before the frame sorts the lines. The gas rate has one check among those of the bottles, and the box of the

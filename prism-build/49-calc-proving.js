@@ -61,7 +61,7 @@
         cs:    { name: 'Carbon steel', Gc: 1.86e-5, E: 3.0e7 },
         ss304: { name: 'Stainless 304', Gc: 2.88e-5, E: 2.8e7 },
         ss316: { name: 'Stainless 316', Gc: 2.65e-5, E: 2.8e7 },
-        ph17:  { name: 'Stainless 17-4PH', Gc: 1.20e-5, E: 2.85e7 }
+        ph17:  { name: 'Stainless 17-4PH', Gc: 1.80e-5, E: 2.85e7 }      // 6.6: cubical = 3 × 6.0e-6 as for the other steels (was 1.20e-5, the area coefficient)
     };
     // MPMS 4.8 Table A-1: range limit (%) for ±0.027 % MF uncertainty by number of runs.
     var REPEAT = { 3: 0.02, 4: 0.03, 5: 0.05, 6: 0.06, 7: 0.08, 8: 0.09, 9: 0.10, 10: 0.12 };
@@ -218,9 +218,11 @@
                 prove = {
                     ok: true, runs: runs, avg: avg, factors: fa, mf: mf, mfRaw: fa.mf, mfAvgMethod: mfAvgMethod,
                     rangePct: rangePct, ivRangePct: ivRangePct, limitPct: lim, repeatOk: rangePct <= lim + 1e-12,
+                    boils: runs.some(function (r) { return pe > r.pp || pe > r.pm; }),      // 6.6: above, not at: 0 psig with a blank vapour pressure is a normal case
                     prevMf: _fin(prevMf) ? prevMf : null, mfTol: mfTol,
                     mfChangePct: _fin(prevMf) ? 100 * (mf - prevMf) / prevMf : null
                 };
+                prove.failed = !prove.repeatOk || prove.boils;
             }
         }
 
@@ -239,7 +241,7 @@
             else {
                 var cTL = ctlRho(liq.rho60, tT, group), F = fpRho(liq.rho60, tT), cPL = cplOf(F, tP, liq.pe);
                 var ch = ticketChain({ iv: tC - tO, ctl: cTL, cpl: cPL, mf: mfT, sw: tSW, round: R });
-                ch.ok = true; ch.mfSrc = _fin(tMF) ? 'typed' : 'proven'; ch.ctlRaw = cTL; ch.cplRaw = cPL; ch.F = F; ch.tm = tT; ch.pm = tP; ch.sw = tSW;
+                ch.ok = true; ch.mfSrc = _fin(tMF) ? 'typed' : prove.failed ? 'proving failed' : 'proven'; ch.boils = pe > tP; ch.ctlRaw = cTL; ch.cplRaw = cPL; ch.F = F; ch.tm = tT; ch.pm = tP; ch.sw = tSW;
                 ticket = ch;
             }
         }
@@ -254,8 +256,9 @@
         if (!(_fin(aHt) && _fin(aT))) err('aht', 'Audit trail: enter the hydrometer and oil line temperatures.');
         if (!(_fin(aM0) && _fin(aM1) && aM1 >= aM0)) err('am1', 'Audit trail: current meter reading must not be below the previous reading.');
         if (!(_fin(aBsw) && aBsw >= 0 && aBsw <= 100)) err('absw', 'Audit trail: BS&W must be between 0 and 100 %.');
-        if (!_blank(au.mf) && !(_fin(aMf) && aMf > 0)) err('amf', 'Audit trail: meter factor must be greater than zero, or blank to use the proven factor.');
-        if (!(_fin(aShr) && aShr > 0)) err('ashr', 'Audit trail: shrinkage factor must be greater than zero.');
+        // i.step: the uncertainty budget moves the factors a little around the entry, also past a limit
+        if (!_blank(au.mf) && !(_fin(aMf) && (i.step ? aMf > 0 : aMf >= 0.5 && aMf <= 1.5))) err('amf', 'Audit trail: meter factor must be between ' + _fmt(0.5, 1) + ' and ' + _fmt(1.5, 1) + ', or blank to use the proven factor.');
+        if (!(_fin(aShr) && (i.step ? aShr > 0 : aShr > 0.3 && aShr <= 1))) err('ashr', 'Audit trail: shrinkage factor must be above ' + _fmt(0.3, 1) + ' and no more than 1 (stock-tank volume per metered volume). For 15 % shrinkage type ' + _fmt(0.85, 2) + '.');
         if (!_blank(au.pLine) && !(_fin(aP) && aP >= 0 && aP <= 3000)) err('ap', 'Audit trail: oil line pressure must be between 0 and 3,000 psig, or blank.');
         if (!_blank(au.gas) && !(_fin(aGas) && aGas >= 0)) err('agas', 'Audit trail: gas rate must be 0 or more, or blank.');
         if (!errors.length) {
@@ -268,7 +271,7 @@
                 var perDay = 1440 / aInt, rate = sto * perDay;
                 var cplA = _fin(aP) ? cplOf(fp(h5.api60, aT), aP, 0) : null;
                 audit = {
-                    ok: true, mf: mfA, mfSrc: _fin(aMf) ? 'typed' : 'proven', api60: h5.api60, vcf: vcf, iv: iv, gross: gross, gsv: gsvA,
+                    ok: true, mf: mfA, mfSrc: _fin(aMf) ? 'typed' : prove.failed ? 'proving failed' : 'proven', api60: h5.api60, vcf: vcf, iv: iv, gross: gross, gsv: gsvA,
                     csw: 1 - aBsw / 100, nsv: nsvA, shr: aShr, sto: sto, perDay: perDay, rate: rate, bsw: aBsw, interval: aInt,
                     cpl: cplA, rateCpl: cplA != null ? rate * cplA : null, pLine: _fin(aP) ? aP : null,
                     gas: _fin(aGas) ? aGas : null, gor: (_fin(aGas) && rate > 0) ? 1000 * aGas / rate : null, tLine: aT, tHyd: aHt, apiObs: aApi
@@ -338,6 +341,12 @@
             '</tbody></table></div>';
     }
 
+    // 6.6: a proving that failed gives a factor to look at, not a proven one
+    var BOILS = 'The vapour pressure is above the pressure at the meter: the liquid boils there and the volumes do not count. Raise the back pressure and prove again.';
+    function _failText(p) {
+        return 'The proving failed (' + (p.repeatOk ? 'the liquid boils in the meter or the prover' : 'repeatability ' + _fmt(p.rangePct, 2) + ' %, limit ' + _fmt(p.limitPct, 2) + ' %') + '): this factor is not proven. Repeat the proving, or type the factor to use.';
+    }
+
     function _resultsHtml(r) {
         var h = '', L = r.liquid, R = r.round;
         var V = function (v, d) { return _u(v, 'volume', d == null ? 2 : d, 'bbl', 3); };
@@ -387,7 +396,7 @@
                 _row('Repeatability, run meter factors', _fx(pv.rangePct, 4) + ' %') +
                 _row('Range of meter volumes', _fx(pv.ivRangePct, 4) + ' %') +
                 _row('Repeatability limit for ' + pv.runs.length + ' runs', _fx(pv.limitPct, 2) + ' %') +
-                rv + mv + '</div>';
+                rv + mv + (pv.boils ? _bad(BOILS) : '') + '</div>';
         } else if (pv) {
             h += '<div class="rbox"><div class="rbox-title">Meter Proving</div>' + _bad(pv.reason) + '</div>';
         }
@@ -409,6 +418,7 @@
                 _row('Gross standard volume', V(tk.gsv)) +
                 _row('Net standard volume', V(tk.nsv)) +
                 _row('S&W volume', V(tk.swv)) +
+                (tk.mfSrc === 'proving failed' ? _bad(_failText(pv)) : '') + (tk.boils ? _bad(BOILS) : '') +
                 (R ? _ok('Factors and volumes rounded to the API MPMS 12.2 discrimination levels.') : _warn('MPMS 12.2 rounding is off: factors and volumes are unrounded.')) +
                 '</div>';
         } else if (tk) {
@@ -431,6 +441,7 @@
                 _tbl(['Step', 'Operation', 'Result'], rows) +
                 _row('Net oil rate', _u(a.rate, 'liquidRate', 2, 'BPD', 3)) +
                 (a.gor != null ? _row('GOR (gas rate / net oil rate)', _u(a.gor, 'gor', 0, 'scf/bbl', 1)) : '') +
+                (a.mfSrc === 'proving failed' ? _bad(_failText(pv)) : '') +
                 _ok('Same chain and factors as the Oil & Gas Rate page: rate = IV × MF × VCF × (1 − BS&W) × shrinkage × 1440 / interval.') +
                 '</div>';
         } else if (a) {
@@ -512,7 +523,7 @@
         G.WTS_state.proving = {
             ok: true, api60: r.liquid.api60, rho60: r.liquid.rho60,
             mf: pv && pv.ok ? pv.mf : null, mfAvgMethod: pv && pv.ok ? pv.mfAvgMethod : null,
-            rangePct: pv && pv.ok ? pv.rangePct : null, repeatOk: pv && pv.ok ? pv.repeatOk : null,
+            rangePct: pv && pv.ok ? pv.rangePct : null, repeatOk: pv && pv.ok ? pv.repeatOk : null, failed: pv && pv.ok ? pv.failed : null,
             gsv: tk && tk.ok ? tk.gsv : null, nsv: tk && tk.ok ? tk.nsv : null, ccf: tk && tk.ok ? tk.ccf : null,
             auditRate: a && a.ok ? a.rate : null, ts: Date.now()
         };
@@ -664,14 +675,15 @@
     var RULES = { pv_api: ['Observed gravity', 0, 100], pv_th: ['Hydrometer temperature', 0, 300], pv_pe: ['Equilibrium vapour pressure', -14.696, 1000], pv_bpv: ['Prover base volume', 0, 10000, '', { above: true }], pv_pid: ['Prover inside diameter', 0, 60, '', { above: true }], pv_wall: ['Prover wall thickness', 0, Infinity, '', { above: true }],
         pv_prev: ['Previous meter factor', 0.5, 1.5, '', { above: true, blank: true }], pv_mft: ['Meter-factor change limit', 0, 10, '%', { above: true }], pv_to: ['Opening meter reading', -Infinity, Infinity], pv_tc: ['Closing meter reading', -Infinity, Infinity], pv_ttm: ['Average meter temperature', -40, 300], pv_tpm: ['Average meter pressure', 0, 3000],
         pv_tsw: ['S&W', 0, 99.99, '%'], pv_tmf: ['Meter factor', 0.5, 1.5, '', { above: true, blank: true }], pv_aint: ['Interval', 0, Infinity, '', { above: true }], pv_aapi: ['API gravity', 0, 100, '', { above: true }], pv_aht: ['Hydrometer temperature', -459.67, Infinity], pv_am0: ['Previous meter', -Infinity, Infinity], pv_am1: ['Current meter', -Infinity, Infinity],
-        pv_at: ['Oil line temperature', -459.67, Infinity], pv_absw: ['BS&W', 0, 100, '%'], pv_amf: ['Meter factor', 0, Infinity, '', { above: true, blank: true }], pv_ashr: ['Shrinkage factor', 0, Infinity, '', { above: true }], pv_ap: ['Oil line pressure', 0, 3000, '', { blank: true }], pv_agas: ['Gas rate', 0, Infinity, '', { blank: true }] };
+        pv_at: ['Oil line temperature', -459.67, Infinity], pv_absw: ['BS&W', 0, 100, '%'], pv_amf: ['Meter factor', 0.5, 1.5, '', { blank: true }], get pv_ashr() { return ['Shrinkage factor (15 % shrinkage is ' + _fmt(0.85, 2) + ')', 0.3, 1, '', { above: true }]; }, pv_ap: ['Oil line pressure', 0, 3000, '', { blank: true }], pv_agas: ['Gas rate', 0, Infinity, '', { blank: true }] };
     function _answers() {
         var r = _last && _last.ok ? _last : null, p = r && r.prove && r.prove.ok ? r.prove : null, t = r && r.ticket && r.ticket.ok ? r.ticket : null, a = r && r.audit && r.audit.ok ? r.audit : null, ch = p && p.mfChangePct != null ? p.mfChangePct : null;
-        return [{ label: 'Meter factor', value: p ? _fx(p.mf, r.round ? 4 : 6) : '—', open: 'runs' },
-            { label: 'Repeatability', value: p ? _fx(p.rangePct, 3) + ' %' : '—', st: p ? (p.repeatOk ? 'ok' : 'bad') : null, open: 'runs', title: p ? 'Repeatability over ' + p.runs.length + ' runs, limit ' + _fx(p.limitPct, 2) + ' %' : 'Repeatability' },
-            { label: 'Change', value: ch != null ? _fx(ch, 3) + ' %' : '—', st: ch != null ? (Math.abs(ch) <= p.mfTol ? 'ok' : 'warn') : null, open: 'runs', title: 'Change of the meter factor from the previous proving' + (p ? ', limit ' + _fx(p.mfTol, 2) + ' %' : '') },
-            { label: 'Net std volume', value: t ? _u(t.nsv, 'volume', 2, 'bbl', 2) : '—', open: 'ticket', title: 'Net standard volume of the ticket' },
-            { label: 'Net oil', value: a ? _u(a.rate, 'liquidRate', 1, 'BPD', 2) : '—', open: 'chain', title: 'Net oil rate of the oil rate chain' }];
+        var no = p && p.failed, low = function (x) { return x && (x.boils || x.mfSrc === 'proving failed') ? 'bad' : null; };
+        return [{ label: 'Meter factor', value: p ? _fx(p.mf, r.round ? 4 : 6) : '—', st: no ? 'bad' : null, open: 'runs', title: no ? 'Meter factor: the proving failed' : 'Meter factor' },
+            { label: 'Repeatability', value: p ? _fx(p.rangePct, 3) + ' %' : '—', st: p ? (no ? 'bad' : 'ok') : null, open: 'runs', title: p ? 'Repeatability over ' + p.runs.length + ' runs, limit ' + _fx(p.limitPct, 2) + ' %' : 'Repeatability' },
+            { label: 'Change', value: ch != null ? _fx(ch, 3) + ' %' : '—', st: ch != null ? (Math.abs(ch) > p.mfTol ? 'warn' : no ? null : 'ok') : null, open: 'runs', title: 'Change of the meter factor from the previous proving' + (p ? ', limit ' + _fx(p.mfTol, 2) + ' %' : '') },
+            { label: 'Net std volume', value: t ? _u(t.nsv, 'volume', 2, 'bbl', 2) : '—', st: low(t), open: 'ticket', title: 'Net standard volume of the ticket' },
+            { label: 'Net oil', value: a ? _u(a.rate, 'liquidRate', 1, 'BPD', 2) : '—', st: low(a), open: 'chain', title: 'Net oil rate of the oil rate chain' }];
     }
     function _write(t, v, none) { return (G.WTS_gridPaste ? G.WTS_gridPaste.write : G.WTS_perfkit.change)(t, v, none); }
     // the example: the values the page opens with
@@ -725,11 +737,11 @@
             take: { oilgas: { label: 'Oil & Gas Rate', hint: 'readings and factors for the oil rate chain', why: 'Nothing entered there yet', done: function () { _tab('chain'); },
                 get: function () { var f = G.WTS_pageKit.saved('oilgas'); if (f.og_int == null) { try { f = JSON.parse(G.localStorage.getItem('wts_oilgas') || 'null') || {}; } catch (e) { f = {}; } } return f.og_int == null ? null : f; },
                 map: Object.keys(OG_MAP).reduce(function (o, k) { o[OG_MAP[k]] = k; return o; }, {}) } },
-            send: [{ to: 'oilgas', label: 'Oil & Gas Rate', hint: 'proven meter factor', why: function () { return _last && _last.ok && _last.prove && _last.prove.ok ? '' : 'No meter proved yet'; }, map: { og_mf: function () { return _last.prove.mf; } } }],
+            send: [{ to: 'oilgas', label: 'Oil & Gas Rate', hint: 'proven meter factor', why: function () { var p = _last && _last.ok && _last.prove && _last.prove.ok ? _last.prove : null; return !p ? 'No meter proved yet' : p.failed ? 'The proving failed' : ''; }, map: { og_mf: function () { return _last.prove.mf; } } }],
             more: function () {
                 var p = _last && _last.ok && _last.prove && _last.prove.ok ? _last.prove : null, any = _runIds().some(function (i) { var e = _byId(i); return e && e.value !== ''; });
                 return [{ label: 'Example', hint: 'five runs', run: _example }, { label: 'Clear the runs', why: any ? null : 'No run is filled in', run: _clear },
-                    { label: 'Copy the factor line', why: p ? null : 'No meter proved yet', run: function () { var x = 'MF ' + _fx(p.mf, _last.round ? 4 : 6) + ', ' + p.runs.length + ' runs, ' + _fx(p.rangePct, 3) + ' %', d = function () { G.WTS_ui.done('On the clipboard: ' + x); }, no = function () { G.WTS_ui.done('The clipboard is not open to this page'); }; try { G.navigator.clipboard.writeText(x).then(d, no); } catch (e) { no(); } } }];
+                    { label: 'Copy the factor line', why: p ? null : 'No meter proved yet', run: function () { var x = 'MF ' + _fx(p.mf, _last.round ? 4 : 6) + (p.failed ? ' (proving failed)' : '') + ', ' + p.runs.length + ' runs, ' + _fx(p.rangePct, 3) + ' %', d = function () { G.WTS_ui.done('On the clipboard: ' + x); }, no = function () { G.WTS_ui.done('The clipboard is not open to this page'); }; try { G.navigator.clipboard.writeText(x).then(d, no); } catch (e) { no(); } } }];
             }
         }
     };

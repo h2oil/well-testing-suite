@@ -37,7 +37,7 @@
 'use strict';
 
 const ORIFICE = {
-  route: 'orifice', reviewed: 'v3.3.2', reviewedSrc: 'a888de10', units: 'dual',
+  route: 'orifice', reviewed: 'v3.3.2', reviewedSrc: 'd4de3183', units: 'dual',
   keywords: ['plate', 'bore', 'beta', 'DP cell', 'plate change'],
   notDocumented: [{ id: 'op_calc', why: 'the Select Plate button (step 5)' }],
   purpose: 'Picks the orifice bore that keeps the differential inside your window of the transmitter range at a target gas rate.',
@@ -78,11 +78,12 @@ const ORIFICE = {
   verdicts: [
     { mark: '✓', match: 'of range at the target rate — inside', text: 'The plate reads inside the window. Fit it; confirm the bore on site.' },
     { mark: '✗', match: 'plate lands inside', text: 'No 0.125" plate fits the window. Widen it or change the range.' },
+    { mark: '✗', match: 'Even the largest plate', text: 'Too much gas for this run: the line names the most it can measure. Use a larger run or a higher range.' },
     { mark: '✗', match: 'keeps the differential below', text: 'Too much gas: use a larger meter run or a higher range.' },
     { mark: '✗', match: 'lifts the differential above', text: 'Too little gas: use a smaller meter run or a lower range.' },
     { mark: '⚠', match: 'at the target rate — above 0.2', text: 'x1 above 0.2: Y1 is outside its validated range.' },
     { mark: '⚠', match: 'x1 exceeds 0.2', text: 'Line pressure is low for this range.' },
-    { mark: '⚠', match: 'below the AGA-3 minimum', text: 'Meter run below {{2|lengthSmall}}: treat the result as an estimate.' },
+    { mark: '⚠', match: 'below the AGA-3 minimum', text: 'Meter run smaller than any 2-inch pipe: treat the result as an estimate.' },
     { mark: '⚠', match: 'straight lengths', text: 'β above 0.6: check the upstream straight lengths.' },
   ],
   verdictCases: [{ set: { op_q: '50000' } }, { set: { op_lo: '49', op_hi: '51' } }, { set: { op_q: '20' } }, { set: { op_P: '50' } },

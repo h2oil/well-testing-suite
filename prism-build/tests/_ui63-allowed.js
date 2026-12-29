@@ -75,6 +75,14 @@ module.exports = [
   { route: 'proving', at: /^page\./, reason: 'what stands on the page is the new form itself: four tabs, the runs that are used, six columns of the run table first', section: '5.1' },
   { route: 'sepqc', at: /^page\./, reason: 'what stands on the page is the new form itself: four tabs, seven columns of the bottle checks first, the uncertainty and the multiphase meter apart', section: '5.1' },
   // ── end M1 ──
+  // ── corrections of the engineering check, lane E7 (6.6): tests/calc-eng66-e7.test.js ──
+  { route: 'orifice', step: /^no plate fits$/, at: /^(model\.results\.0\.items\.0\.text|json\.results\.0\.items\.0\.text|fingerprint|run\.|csv)/, reason: 'C12: the line names the largest plate and the most it passes; the plate, the table and every number are equal', section: '5.1' },
+  { route: 'sepqc', step: /^(six bottles, two bad|multiphase meter)$/, at: /^(model\.results\.2\.items\.3\.|json\.results\.2\.items\.3\.|fingerprint|run\.|csv)/, reason: 'E7.m6: no green "Recombine" while a check of the bottles fails; every number is equal', section: '5.1' },
+  { route: 'testlog', step: /^second$/, at: /^(model\.results|json\.results|fingerprint|run\.|csv)/, reason: 'C10: this state raises every entry by a tenth, so the shrinkage factor is 1.023: no oil rate and a line that says why. The states with a factor that can be are equal', section: '5.3' },
+  { route: 'project', at: /^project\.wts\.proving\.errors\./, reason: 'C10: the same state on Meter Proving, one more line among the errors that stood there: the shrinkage factor is above 1', section: '5.1' },
+  { route: 'oilgas', step: /^no gas$/, at: /^(model\.results\.(length|1)|json\.results\.(length|1)|fingerprint|run\.|csv)/, reason: 'C9: without a differential there is no gas rate, so the line that calls it not reliable is gone, as on the Test Data Sheet; every number is equal', section: '5.1' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.oilgas\.results\.(length|1)/, reason: 'C9: the same state in the report kept with the project', section: '5.1' },
+  // ── end E7 ──
   // ── hand-overs (lead, 6.6) ──
   { route: 'wellperf', at: /^state\.f\.wpv_fc_steps$/, reason: 'corrected: the six pressure steps of the depletion forecast follow the reservoir pressure until somebody types others; the old page kept the steps of the first pressure', section: '7.7' },
   // ── end hand-overs ──

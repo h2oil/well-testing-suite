@@ -341,8 +341,8 @@
         { title: T1, ids: ['tl_oilmode'].concat(OILS, ['tl_gasmode', 'tl_D', 'tl_d', 'tl_sg', 'tl_co2', 'tl_h2s', 'tl_n2', 'tl_patm', 'tl_mu', 'tl_k', 'tl_pc', 'tl_sand_id', 'tl_watmode']) },
         { title: T2, ids: ['tl_win', 'tl_tol', 'tl_gap', 'tl_frozen', 'tl_dual', 'tl_clockmin', 'tl_mass', 'tl_cleanup', 'tl_c_rows', 'tl_c_bsw', 'tl_c_sand', 'tl_c_cl', 'tl_c_load', 'tl_c_loadbbl', 'tl_c_whp'] }];
     // [name, lowest, highest, unit word, { above, blank }]: the limits of the engines behind the sheet (orifice, meter, checks)
-    var P = Infinity, RULES = { tl_mf: ['Meter factor', 0.5, 1.5, '', {}], tl_shrink: ['Shrinkage factor', 0, P, '', { above: true }], tl_api: ['Oil gravity', 0, P, '°API', { above: true, blank: true }], tl_thyd: ['Hydrometer temperature', -60, 500, '', {}], tl_tline: ['Oil line temperature', -60, 500, '', {}],
-        tl_D: ['Meter run ID', 0, P, '', { above: true }], tl_d: ['Orifice bore', 0, P, '', { above: true }], tl_sg: ['Gas gravity', 0, P, '', { above: true }], tl_co2: ['CO2', 0, 100, 'mol %', {}], tl_h2s: ['H2S', 0, 100, 'mol %', {}], tl_n2: ['N2', 0, 100, 'mol %', {}],
+    var P = Infinity, RULES = { tl_mf: ['Meter factor', 0.5, 1.5, '', {}], get tl_shrink() { return ['Shrinkage factor (15 % shrinkage is ' + _fmt(0.85, 2) + ')', 0.3, 1, '', { above: true }]; }, tl_api: ['Oil gravity', 0, 100, '°API', { above: true, blank: true }], tl_thyd: ['Hydrometer temperature', -60, 500, '', {}], tl_tline: ['Oil line temperature', -60, 500, '', {}],
+        tl_D: ['Meter run ID', 0, P, '', { above: true }], tl_d: ['Orifice bore', 0, P, '', { above: true }], tl_sg: ['Gas gravity', 0.5, 1.8, '', {}], tl_co2: ['CO2', 0, 100, 'mol %', {}], tl_h2s: ['H2S', 0, 100, 'mol %', {}], tl_n2: ['N2', 0, 100, 'mol %', {}],
         tl_patm: ['Local atmospheric pressure', 4, 16, '', { blank: true }], tl_mu: ['Gas viscosity', 0, 1, 'cP', { above: true, blank: true }], tl_k: ['Isentropic exponent k', 1, 2, '', { above: true, blank: true }], tl_sand_id: ['Flowline ID', 0, P, '', { above: true, blank: true }],
         tl_win: ['Stability window', 2, P, 'rows', {}], tl_tol: ['Stability tolerance', 0, P, '%', { above: true }], tl_gap: ['Largest time gap', 0, P, 'h', { above: true }], tl_frozen: ['Frozen value', 3, P, 'rows', {}], tl_dual: ['Largest difference of the two gauges', 0, P, '', {}], tl_clockmin: ['Clock against elapsed time', 0, P, 'min', {}],
         tl_mass: ['Water balance tolerance', 0, P, '%', {}], tl_c_rows: ['Rows of the criteria', 1, P, 'rows', {}], tl_c_bsw: ['BS&W', 0, 100, '%', { blank: true }], tl_c_sand: ['Sand', 0, P, 'lb/1000 bbl', { blank: true }], tl_c_load: ['Load fluid recovered', 0, P, '%', { blank: true }], tl_c_loadbbl: ['Load fluid pumped', 0, P, '', { blank: true }], tl_c_whp: ['WHP steady within', 0, P, '%', { blank: true }] };
@@ -494,14 +494,15 @@
     function _answers() {
         var a = $('tl_ans'), k = G.WTS_ui, p = _period(), c = ST.last; if (!a || !k || !k.answers) return; if (!p || !c) { k.answers(a, []); return; }
         var ck = []; (p.rows || []).forEach(function (i) { var v = c.rows[i] && c.rows[i].choke_64; if (_fin(v) && ck.indexOf(v) === -1) ck.push(v); }); var s = p.stability || {}, open = { ok: 'readings', warn: 'readings' };
+        var look = function (ph) { return (p.rows || []).slice(1).some(function (i) { var r = c.rows[i] || {}, d = ph === 'gas' && r.aga3 && r.aga3.doubt; return !!(r.refused && r.refused[ph]) || !!(d && Object.keys(d).length); }) ? 'warn' : null; };      // 6.6: a rate with a ⚠ line below is no plain number here
         var L = [{ label: 'Period ' + p.id + ({ cleanup: ', clean-up', shutin: ', shut-in' }[p.kind] || ''), value: ck.length ? ck.map(_num).join(', ') + ' /64 in' : _fmt(p.t0, 1) + '–' + _fmt(p.t1, 1) + ' h', open: 'readings', title: 'Period ' + p.id + ', ' + _fmt(p.t0, 2) + ' to ' + _fmt(p.t1, 2) + ' h. A press on another row of the periods shows that one here' },
-            { label: 'Oil', value: _uf(p.rates.oil_stbd, 'liquidRate', 1, 'STB/d'), open: 'readings' }, { label: 'Gas', value: _uf(p.rates.gas_mscfd, 'gasRateSmall', 1, 'Mscf/d'), open: 'readings' }, { label: 'Water', value: _uf(p.rates.water_bwpd, 'liquidRate', 1, 'bbl/d'), open: 'readings' },
+            { label: 'Oil', value: _uf(p.rates.oil_stbd, 'liquidRate', 1, 'STB/d'), open: 'readings', st: look('oil') }, { label: 'Gas', value: _uf(p.rates.gas_mscfd, 'gasRateSmall', 1, 'Mscf/d'), open: 'readings', st: look('gas') }, { label: 'Water', value: _uf(p.rates.water_bwpd, 'liquidRate', 1, 'bbl/d'), open: 'readings' },
             { label: 'GOR', value: _uf(p.gor_scf_stb, 'gor', 0, 'scf/STB'), open: 'readings' }, { label: 'Cum ' + _ulab('volume', 'bbl') + ' · ' + _ulab('gasVolume', 'MMscf'), value: _cmp(p.cum.oil_stb, 'volume', 1) + ' · ' + (_fin(p.cum.gas_mscf) ? _cmp(p.cum.gas_mscf / 1000, 'gasVolume', 3) : '—'), open: 'readings', title: 'Oil and gas of this period' },
             { label: 'Stable', value: p.kind === 'shutin' ? 'shut in' : p.stable === null ? 'too few rows' : p.stable ? 'yes, ±' + _fmt(s.worst_pct, 1) + ' %' : (s.channel ? s.channel + ' ' : '') + _fmt(s.worst_pct, 1) + ' %', st: p.stable === true ? 'ok' : p.stable === false ? 'warn' : null, open: open.warn, title: 'Largest distance of the last rated rows from their mean; the limit stands in Set-up' }];
         k.answers(a, L, function (id) { if (ST.panes) ST.panes.open(id); });
     }
     function _marksOf(s) {
-        var p = ST.panes; if (!p || !p.badge) return; var c = ST.last || {}, n = (s.findings || []).filter(function (f) { return f.severity === 'warn'; }).length + (c.warnings || []).length + (c.errors || []).length + (s.cleanup && s.cleanup.items.length && s.cleanup.advisory !== 'complete' ? 1 : 0);
+        var p = ST.panes; if (!p || !p.badge) return; var c = ST.last || {}, n = (s.findings || []).filter(function (f) { return f.severity === 'warn'; }).length + (c.warnings || []).filter(_newWarn).length + (c.errors || []).length + (s.cleanup && s.cleanup.items.length && s.cleanup.advisory !== 'complete' ? 1 : 0);
         p.badge('checks', n || null); p.mark('checks', n ? 'warn' : null, n ? n + ' to look at' : '');
     }
 
@@ -1415,6 +1416,8 @@
             // a period with more than one choke size, said at the periods; the periods change only with the button
             var mix = Fd.filter(function (f) { return f.code === 'CHOKE_MIX'; });
             mix.forEach(function (f) { h += '<div class="verdict-warn" style="color:var(--yellow)">⚠ ' + _esc(f.text) + '</div>'; });
+            // 6.6: what makes a rate doubtful or keeps it away stands at the rates too
+            Fd.filter(function (f) { return f.code === 'GAS_RANGE' || f.code === 'FACTOR' || f.code === 'METER_BACK'; }).forEach(function (f) { h += '<div class="verdict-warn" style="color:var(--yellow)">⚠ ' + _esc(f.text) + '</div>'; });
             if (mix.length || ST.ckUndo) h += '<div class="btn-row rp-skip">' + (mix.length ? '<button type="button" class="btn btn-secondary" id="tl_ck_split">Start a period at each choke change</button>' : '') +
                 (ST.ckUndo ? '<button type="button" class="btn btn-secondary" id="tl_ck_undo">Undo the choke events</button>' : '') + '</div>';
             var lastFlow = P.filter(function (p) { return p.kind !== 'shutin'; }).pop();
@@ -1470,7 +1473,7 @@
             Fd.forEach(function (f) { h += '<tr><td>' + (f.severity === 'warn' ? '⚠ ' : 'ⓘ ') + '<span data-word="' + _esc(WORD[f.code] || f.code) + '">' + _esc(f.code) + '</span></td><td class="tl-rowsof">' + f.rows.slice(0, 12).map(function (x) { return '<span class="tl-go" role="link" tabindex="0" data-go="' + (x + 1) + '" title="Go to this row">' + (x + 1) + '</span>'; }).join(', ') + (f.rows.length > 12 ? '<span class="tl-more"> …</span>' : '') + '</td><td>' + _finding(f) + '</td></tr>'; });
             h += '</tbody></table></div>';
         }
-        (c.warnings || []).slice(0, 5).forEach(function (w) { h += '<div style="color:var(--yellow);margin-top:4px">⚠ ' + _esc(w.msg) + '</div>'; });
+        (c.warnings || []).filter(_newWarn).slice(0, 5).forEach(function (w) { h += '<div style="color:var(--yellow);margin-top:4px">⚠ ' + _esc(w.msg) + '</div>'; });
         (c.errors || []).forEach(function (e) { h += '<div class="val-error">' + _esc(e) + '</div>'; });
         return h + '</div></div>' + _method();
     }
@@ -1479,8 +1482,9 @@
         var x = String(f.text), n = f.code === 'RANGE' && f.field ? NAME[f.field] || { oil_stbd: 'Oil rate', gas_mscfd: 'Gas rate', water_bwpd: 'Water rate', dsc_F: 'Temperature downstream of the choke' }[f.field] : null, y = n ? x.split('Value of ' + f.field).join(n) : f.code === 'FROZEN' && f.field === 'sep_psig' ? x.replace(/check the gauge\.$/, 'check the gauge. A steady controller does this too.') : x;
         return y === x ? _esc(x) : '<span data-word="' + _esc(y) + '">' + _esc(x) + '</span>';
     }
+    function _newWarn(w) { return w.code !== 'METER_BACK'; }      // 6.6: the check of that name says it with its rows
     // the checks by their name on the screen; the report and the exports keep the code
-    var WORD = { NO_TIME: 'No time', TIME_GAP: 'Time gap', FROZEN: 'Frozen value', DUAL_GAUGE: 'Two gauges', CLOCK: 'Clock', MASS: 'Water balance', CHOKE_RATE: 'Rate for the choke', CHOKE_MIX: 'Choke sizes', RANGE: 'Out of range', CUM_GAP: 'Hours without a rate', INTERVAL_SPANS: 'Volume over a change' };
+    var WORD = { NO_TIME: 'No time', TIME_GAP: 'Time gap', FROZEN: 'Frozen value', DUAL_GAUGE: 'Two gauges', CLOCK: 'Clock', MASS: 'Water balance', CHOKE_RATE: 'Rate for the choke', CHOKE_MIX: 'Choke sizes', RANGE: 'Out of range', GAS_RANGE: 'Gas rate in doubt', FACTOR: 'Factor out of limits', METER_BACK: 'Meter ran backwards', CUM_GAP: 'Hours without a rate', INTERVAL_SPANS: 'Volume over a change' };
     function _method() {
         return '<section class="wts-fold" data-wts-pane="checks"><button type="button" class="wts-fold-b"><span class="wts-fold-t">Method and limits</span><span class="wts-fold-v"></span></button><div class="wts-fold-p"><div class="info-bar"><b>Notes</b> Oil: (m1 − m0) × meter factor × CTL (API MPMS 11.1 Table 6A, as the Oil &amp; Gas Rate page) × (1 − BS&amp;W) × shrinkage × 1440 / interval. Gas: the AGA-3 engine of the AGA-3 page (flange taps). ' +
             'Cumulatives: a rate from two meter readings counts from the earlier reading, a typed or orifice rate from the previous row; no hour is counted twice, the row that opens a period adds no volume, ' +

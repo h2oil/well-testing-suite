@@ -191,12 +191,23 @@
             // No plate keeps the differential in the window: take the nearest (in % of range).
             var bestD = Infinity;
             candidates.forEach(function (c, j) {
-                var dist = !isFinite(c.pct) ? 1e12 : (c.pct < lo ? lo - c.pct : c.pct - hi);
+                var dist = !isFinite(c.pct) ? 1e12 - c.d : (c.pct < lo ? lo - c.pct : c.pct - hi);
                 if (dist < bestD) { bestD = dist; idx = j; }
             });
             rule = 'nearest';
         }
         var chosen = candidates[idx];
+        // 6.6: the same plate with the Sutton pseudo-criticals (made for rich gases; N2 counts). From 2 % of rate the page says so, and gives no ✓ when
+        // the target then leaves the window. The Z of this page stays that of the AGA-3 page, so a plate reads the same on both.
+        var sut = null;
+        if (isFinite(chosen.hw)) {
+            var sIn = function (hw) { return Object.assign({}, base, { d: chosen.d, hw: hw, pc: 'sutton', Z: null }); }, s1 = aga(sIn(chosen.hw));
+            if (s1.ok && Math.abs(s1.Qmscfd / q - 1) >= 0.02) {
+                var sq = function (hw) { var r = aga(Object.assign(sIn(hw), { Z: s1.Z, pc: 'standing' })); return r.ok ? r.Qmscfd * k1 : NaN; }, s2 = aga(Object.assign(sIn(chosen.hw), { Z: s1.Z, pc: 'standing' })), k1 = s1.Qmscfd / s2.Qmscfd, sa = 0, sb = hwCap;      // one Z: its base part is a constant factor, so the search stays fast
+                if (sq(hwCap) < q) sa = sb = Infinity; else for (var si = 0; si < 60; si++) { var sm = (sa + sb) / 2; if (sq(sm) < q) sa = sm; else sb = sm; }
+                sut = { Z: s1.Z, q: s1.Qmscfd, hw: sa, pct: sa / urv * 100 }; sut.inWindow = isFinite(sut.pct) && sut.pct >= lo - 1e-9 && sut.pct <= hi + 1e-9;
+            }
+        }
         var up = idx + 1 < candidates.length ? candidates[idx + 1] : null;     // larger bore → lower DP
         var down = idx > 0 ? candidates[idx - 1] : null;                        // smaller bore → higher DP
         var t0 = Math.max(0, idx - 3), t1 = Math.min(candidates.length, idx + 4);
@@ -212,19 +223,27 @@
         var verdicts = [];
         function v(level, text) { verdicts.push({ level: level, text: text }); }
         var bTxt = _boreTxt(chosen.d);
-        if (inWin) v('ok', '✓ ' + bTxt + ' plate (β ' + chosen.beta.toFixed(3) + ') reads ' + _fmt(chosen.pct, 1) + ' % of range at the target rate — inside ' + _fmt(lo, 0) + '–' + _fmt(hi, 0) + ' %.');
+        // 6.6: CO2 typed without its gravity: the plate would be for another gas, so no ✓
+        var sgMin = typeof G.WTS_gasMinSG === 'function' ? G.WTS_gasMinSG(probe.Gr, co2, h2s, n2) : 0;
+        if (sgMin) v('warn', '⚠ Gas gravity ' + _fmt(probe.Gr, 3) + ' is too low for this CO2, H2S and N2: such a gas has at least ' + _fmt(sgMin, 2) + '. Correct the gravity or the analysis, then choose the plate.');
+        if (inWin && (sgMin || sut && !sut.inWindow)) { /* no ✓: the line below says why */ }
+        else if (inWin) v('ok', '✓ ' + bTxt + ' plate (β ' + chosen.beta.toFixed(3) + ') reads ' + _fmt(chosen.pct, 1) + ' % of range at the target rate — inside ' + _fmt(lo, 0) + '–' + _fmt(hi, 0) + ' %.');
         // Review fix: an exact bore exists inside β 0.10–0.75, so the miss is the
         // 0.125" plate step against a narrow window — not the meter run size.
         else if (dStar != null)
             v('bad', '✗ No 0.125" plate lands inside ' + _fmt(lo, 0) + '–' + _fmt(hi, 0) + ' % of range at the target rate (exact bore ' + _boreTxt(dStar, 4) +
                 '; nearest plate ' + bTxt + ' reads ' + (isFinite(chosen.pct) ? _fmt(chosen.pct, 1) + ' %' : 'off scale') + ') — widen the window or change the transmitter range.');
+        else if ((dStarFlag === 'high' || !isFinite(chosen.pct) || chosen.pct > hi) && chosen === candidates[candidates.length - 1] && isFinite(chosen.qHi))
+            v('bad', '✗ Even the largest plate, ' + bTxt + ', passes only ' + _u(chosen.qHi, 'gasRateSmall', 0, 'MSCFD', 0) + ' at ' + _fmt(hi, 0) + ' % of range: use a larger meter run or a transmitter with a higher range.');
         else if (dStarFlag === 'high' || (isFinite(chosen.pct) === false) || chosen.pct > hi)
             v('bad', '✗ No plate with β ≤ 0.75 keeps the differential below ' + _fmt(hi, 0) + ' % of range at the target rate — use a larger meter run or a higher-range transmitter.');
         else
             v('bad', '✗ No plate with β ≥ 0.10 lifts the differential above ' + _fmt(lo, 0) + ' % of range at the target rate — use a smaller meter run or a lower-range transmitter.');
+        if (sut) v('warn', '⚠ Rich or sour gas: with the Sutton pseudo-criticals Z is ' + _fmt(sut.Z, 3) + ', not ' + _fmt(probe.Z, 3) + '. This plate then passes ' + _u(sut.q, 'gasRateSmall', 0, 'MSCFD', 0) + ', not ' + _u(q, 'gasRateSmall', 0, 'MSCFD', 0) +
+            ', and the target reads ' + (isFinite(sut.pct) ? _fmt(sut.pct, 0) + ' % of range' : 'off scale') + '. Check the plate on AGA-3 Gas Metering with Sutton.');
         if (inWin && chosen.x1 > 0.2) v('warn', '⚠ x1 = hw/(N3·Pf1) is ' + chosen.x1.toFixed(3) + ' at the target rate — above 0.2 the Y1 expansion factor is outside its validated range.');
         else if (hwHi / (N3 * Pf1) > 0.2) v('warn', '⚠ At ' + _fmt(hi, 0) + ' % of range x1 exceeds 0.2 — line pressure is low for this transmitter range.');
-        if (D < 2) v('warn', '⚠ Meter run ID is below the AGA-3 minimum of 2 in.');
+        if (D < 1.687) v('warn', '⚠ Meter run ID is below the AGA-3 minimum of ' + _u(1.687, 'lengthSmall', 3, 'in', 1) + ' (2 in nominal).');
         if (chosen.beta > 0.6 && inWin) v('warn', '⚠ β above 0.6 needs longer upstream straight lengths (AGA-3 Part 2).');
 
         return {
@@ -232,7 +251,7 @@
             q: q, D: D, Ps: Ps, TfF: TfF, SG: SG, sgBasis: sgBasis, co2: co2, n2: n2, h2s: h2s, urv: urv, lo: lo, hi: hi, des: des, TbF: TbF, Pb: Pb, Patm: Patm,
             Z: probe.Z, Zb: probe.Zb, Fpv: probe.Fpv, Gr: probe.Gr, Gi: probe.Gi, Pf1: Pf1, Tpr: probe.Tpr, Ppr: probe.Ppr,
             hwDes: hwDes, dStar: dStar, betaStar: dStar != null ? dStar / D : null, dStarFlag: dStarFlag,
-            candidates: candidates, chosen: chosen, up: up, down: down, inWindow: inWin, table: table,
+            candidates: candidates, chosen: chosen, up: up, down: down, inWindow: inWin, sutton: sut, table: table,
             verdicts: verdicts,
             warnings: verdicts.filter(function (x) { return x.level !== 'ok'; }).map(function (x) { return x.text; })
         };
@@ -310,7 +329,7 @@
     // ── the form of the page (6.6: WTS_pageKit, docs/UI-PLAN.md 5.6) ──
     function _last(route) { var s = G.WTS_state && G.WTS_state[route]; return s && s.ok ? s : null; }
     function _plate() { var s = _last('orifice'); return s && s.d ? s : null; }
-    function _noPlate() { return _plate() ? '' : 'No plate selected yet'; }
+    function _noPlate() { var s = _plate(); return !s ? 'No plate selected yet' : s.inWindow === false ? 'No plate fits: see the ✗ line' : ''; }
     // a plate of the table goes to the AGA-3 page: the box there shows the plate of now and the new one, and asks
     function _toAga3(d) {
         if (typeof G.WTS_nav !== 'function' || !G.WTS_ui) return; G.WTS_nav('aga3'); var e = _byId('a_oD'), U = G.WTS_units; if (!e) return;
@@ -332,7 +351,7 @@
         var slim = !wide && box.clientWidth > 0 && box.clientWidth < 380, pad = slim ? '2px' : '4px';      // a phone: the row and its button fit
         [].forEach.call(tb.rows, function (tr, i) {
             [].forEach.call(tr.cells, function (x) { x.style.paddingLeft = x.style.paddingRight = pad; if (i) { x.style.whiteSpace = 'nowrap'; x.style.fontVariantNumeric = 'tabular-nums'; } }); if (!i) { if (!slim) tr.cells[5].style.minWidth = '62px'; return; } var c = tr.cells[6], d = parseFloat(tr.cells[1].textContent), b = document.createElement('button'); c.style.paddingTop = c.style.paddingBottom = '1px'; c.style.paddingRight = '0';
-            b.type = 'button'; b.className = 'wts-b pgk-col rp-skip op-go'; b.textContent = slim ? '→' : 'Use →'; b.title = 'Use the ' + _boreTxt(d) + ' plate on the AGA-3 page'; b.setAttribute('aria-label', b.title); b.setAttribute('data-rp-nosnap', ''); b.style.cssText = slim ? 'margin:0 0 0 2px;min-width:36px;padding:0' : 'margin:0 0 0 4px'; var n = document.createElement('span'); n.style.cssText = 'display:inline-block;min-width:' + (_metric() ? 50 : 42) + 'px'; while (c.firstChild) n.appendChild(c.firstChild); c.appendChild(n);
+            b.type = 'button'; b.className = 'wts-b pgk-col rp-skip op-go'; b.textContent = slim ? '→' : 'Use →'; b.title = 'Use the ' + _boreTxt(d) + ' plate on the AGA-3 page'; b.setAttribute('aria-label', b.title); b.setAttribute('data-rp-nosnap', ''); if (r.inWindow === false) { b.disabled = true; b.title = _noPlate(); b.setAttribute('aria-label', b.title); } b.style.cssText = slim ? 'margin:0 0 0 2px;min-width:36px;padding:0' : 'margin:0 0 0 4px'; var n = document.createElement('span'); n.style.cssText = 'display:inline-block;min-width:' + (_metric() ? 50 : 42) + 'px'; while (c.firstChild) n.appendChild(c.firstChild); c.appendChild(n);
             b.addEventListener('click', function () { _toAga3(d); }); c.appendChild(b);
         });
     }

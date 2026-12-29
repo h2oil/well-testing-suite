@@ -231,7 +231,7 @@
         function fn(x) {
             var au = Object.assign({}, a, { m0: m0, m1: m0 + x.iv, mf: x.mf, tLine: x.tLine, apiObs: x.apiObs, bsw: x.bsw, shr: x.shr });
             if (pCpl) au.pLine = x.pLine;
-            var o = Object.assign({}, FILL, { audit: au, round: false });
+            var o = Object.assign({}, FILL, { audit: au, round: false, step: true });      // step: a factor of 1 ± h is a step, no entry
             var c = pc(o);
             if (!c || !c.ok || !c.audit || !c.audit.ok) return NaN;
             return pCpl ? c.audit.rateCpl : c.audit.rate;

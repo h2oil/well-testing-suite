@@ -138,7 +138,7 @@
         Object.keys(take).forEach(function (k) {
             var own = take[k], S = SHARED[k] || own, map = SHARED[k] ? own : own.map, get = function () { try { return S.get(); } catch (e) { return null; } };
             T.register({ id: route + '_' + k, label: S.label, hint: S.hint, to: [route], ready: function () { var g = get(); return g ? { ok: true, when: g.name || '' } : { ok: false, why: S.why || 'No result there yet' }; },
-                rows: function () { return rowsOf(map, get() || {}); }, done: own.done });
+                rows: function () { var l = rowsOf(map, get() || {}), n = own.not && l.some(function (r) { return r.value != null && String(r.now) !== String(r.next); }) ? own.not() : null; return n ? l.concat(n) : l; }, done: own.done });      // not: a greyed row that names what does not come along
         });
     }
     // the values another page has stored, in Field units: saved('orifice') → {op_D: '4.026', …}
