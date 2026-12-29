@@ -64,6 +64,7 @@ module.exports = [
   { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.(pipelife\.results|testlog\.results\.0\.items\.8\.value)/, reason: 'the same lines in the saved results', section: 'check C2, A1, A3, A4' },
   { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.pipesz\.results\.0\.items/, reason: 'C8: the line on the viscosity of a liquid, in the page stored for the Quick Report', section: 'C8' },
   // ── end lane E3 ──
+  { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.\w+\.rel$/, reason: 'a stored result names the release it was worked out with, so that the results of older ones can be marked', section: '7.7' },
   // ── orifice, mcfshr, solgor, oilgas, proving, sepqc (lane M1 of 6.6) ──
   { route: 'orifice', at: /^page\./, reason: 'what stands on the page is the new form itself: groups of fields, short plate table beside the chart, a button per plate', section: '5.1' },
   { route: 'orifice', at: /^model\.results\.\d+\.items\.\d+\.(w|h)$/, reason: 'the chart of the report has the size it has on the page, which is the height left on the screen (it was 600 x 320)', section: '3.10, 5.1' },
