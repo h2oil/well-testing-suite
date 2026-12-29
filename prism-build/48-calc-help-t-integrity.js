@@ -8,7 +8,7 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-integrity', routes: ['integrity'], build: function () {
 function ex(name, title, setup, result) { return { title: title, noLoad: true, setup: setup, result: result, check: { kind: 'flow', name: name } }; }
 var OIL = 'Open [[wellperf]] and load Oil well under Examples ▾. Come back and take L80 for both strings.', RATE = 'Rated against collapse at {{11170|pressure}} for the tubing and {{5410|pressure}} for the casing, packer at {{7900|length}}, seal bore {{3.25|lengthSmall|2}}.';
-return { guides: { integrity: { route: 'integrity', reviewed: 'v6.6', reviewedSrc: 'cc736cb3', units: 'dual',
+return { guides: { integrity: { route: 'integrity', reviewed: 'v6.6', reviewedSrc: 'fa3a8ad3', units: 'dual',
 keywords: ['burst', 'collapse', 'triaxial', 'von Mises', 'packer force', 'tubing movement', 'APB', 'MAASP', 'coiled tubing', 'stretch', 'free point', 'safety factor', 'design factor', 'grade', 'Barlow'],
 purpose: 'Screening of casing and test string: ratings, load cases, limit plot, packer forces, annulus pressure and a coiled tubing check.',
 notDocumented: [{ pattern: '^ig_r_[1-9]\\d*_', why: 'the other lines of the table of strings, explained at String 1' }, { pattern: '^ig_tsf_s[1-9]\\d*_', why: 'the other lines of the table of steps, explained at the first one' }, { pattern: '^ig_apb_\\w+_[BC]$', why: 'the columns of annulus B and C, explained at A' }, { pattern: '^ig_apb_[kv]_[1-9]$', why: 'the other lines of the chain, explained at the first one' }, { pattern: '^ig_ct_s[1-9]_', why: 'the other sections of the string, explained at the first one' }, { pattern: '^ig_tab_', why: 'the tabs' }, { pattern: '^wts_t_', why: 'the tabs' }],

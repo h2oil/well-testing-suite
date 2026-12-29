@@ -557,23 +557,27 @@
                   (r.aga3 && r.aga3.gas != null) ? ['aga3', 'AGA-3'] : null;
         if (!src) return null;
         var g = r[src[0]];
-        return { oil: _num(g.oil), gas: _num(g.gas), gor: _num(g.gor), source: src[1] };
+        return { oil: _num(g.oil), gas: _num(g.gas), gor: _num(g.gor), source: src[1], route: src[0] };
     }
     function results(id) {
         var reg = _readReg();
         id = id || reg.active;
         if (!_find(reg, id)) return null;
-        var ls = _ls(), r, fit = null;
+        var ls = _ls(), r, fit = null, snaps = null, old = {};
         if (id === reg.active) {
+            snaps = _parse(ls && ls.getItem('wts_report_snapshots'));
             r = _merge(_cacheOf(ls && ls.getItem(RESULTS_KEY)), _extract(G.WTS_state));
             var st = G.PRiSM_state;
             fit = _fitOf(st && st.lastFit) || _fitOf((_parse(ls && ls.getItem('wts_prism_state')) || {}).lastFit);
         } else {
             var b = _blob(id) || { keys: {}, modules: {} }, m = b.modules;
+            snaps = _parse(b.keys.wts_report_snapshots);
             r = _merge(_cacheOf(b.keys[RESULTS_KEY]), _extract(m.wts || {}));
             fit = _fitOf(m.prism && m.prism.lastFit) || _fitOf((_parse(b.keys.wts_prism_state) || {}).lastFit);
         }
-        return { gasdeliv: r.gasdeliv || null, oilipr: r.oilipr || null, rates: _pickRates(r),
+        // results an older release worked out on a page that was corrected since then (host WTS_olderResults): the table says so
+        if (snaps && typeof G.WTS_olderResults === 'function') Object.keys(snaps).forEach(function (k) { if (G.WTS_olderResults(snaps[k], k) && !(id === reg.active && G.WTS_state && G.WTS_state[k])) old[k] = true; });      // the open well: a page worked out since the start is no old result
+        return { old: old, gasdeliv: r.gasdeliv || null, oilipr: r.oilipr || null, rates: _pickRates(r),
                  flareghg: r.flareghg || null, h2sroe: r.h2sroe || null, wellkill: r.wellkill || null, fit: fit,
                  buildup: r.buildup || null, dfit: r.dfit || null };
     }
@@ -619,12 +623,13 @@
         { key: 'dfK', label: 'Permeability k (DFIT after-closure)', src: 'PRiSM DFIT', get: _dfitK,
           text: function (v, r) { var x = r.dfit; var p3 = function (n) { return Number(n).toPrecision(3); }; if (v != null) return p3(v) + ' md'; return (x && x.ok && x.kLo != null && x.kHi != null) ? p3(x.kLo) + '–' + p3(x.kHi) + ' md' : '—'; } }
     ];
+    var OLD_ROUTE = { co2e: 'flareghg', roe100: 'h2sroe', roe500: 'h2sroe', kwf: 'wellkill' };      // the pages whose results can be of an older release; the rates name theirs
     // Comparison table: one row per result, one column per well.
     function table() {
         var reg = _readReg();
         var wells = reg.wells.map(function (w) { return { id: w.id, name: w.name, active: w.id === reg.active, r: results(w.id) || {} }; });
         var cells = ROWS.map(function (row) {
-            return wells.map(function (w) { var v = row.get(w.r); return row.text ? row.text(v, w.r) : _uv(v == null ? null : v, row.cat, row.dp, row.imp); });
+            return wells.map(function (w) { var v = row.get(w.r), o = v != null && w.r.old && w.r.old[row.src === 'rates' ? w.r.rates && w.r.rates.route : OLD_ROUTE[row.key]]; return row.text ? row.text(v, w.r) : _uv(v == null ? null : v, row.cat, row.dp, row.imp) + (o ? ' (older release)' : ''); });
         });
         var srcRow = wells.map(function (w) { return (w.r.rates && w.r.rates.source) || '—'; });
         var out = { rows: ROWS.map(function (r) { return { key: r.key, label: r.label, src: r.src }; }), wells: wells, cells: cells, rateSource: srcRow };

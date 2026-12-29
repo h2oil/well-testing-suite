@@ -177,7 +177,7 @@
     var t = String(target).split(/[#:]/), r = t[0], sec = t[1] || '', lab = label;
     if (!lab) {
       var g = C.guides[norm(r)], en = sec && (g ? topicOfKey(g, sec) || arr(g.parts).filter(x => x.id === sec)[0] : arr(C[r === 'task' ? 'tasks' : r]).filter(x => x.id === (r === 'start' ? startId(sec) : sec))[0]);
-      lab = en ? md(en.title, o) : esc(sec && !g ? sec : LT[r] || titleOf(norm(r)));
+      lab = r === 'glossary' && sec && C.glossary[sec] ? esc(C.glossary[sec].term || sec) : en ? md(en.title, o) : esc(sec && !g ? sec : LT[r] || titleOf(norm(r)));
     }
     return lk(r, lab, 0, sec);
   }
@@ -294,6 +294,8 @@
   function markRow(v, o) { return '<div><dt>' + vmark(v.mark) + (v.match ? ' “' + md(String(v.match).trim(), o) + '”' : '') + '</dt><dd>' + md(v.text, o) + '</dd></div>'; }
   function outRow(x, o) { return '<div><dt>' + md(x.label, o) + '</dt>' + (x.text ? '<dd>' + md(x.text, o) + '</dd>' : '') + '</div>'; }
   function refsHTML(l, o) { return arr(l).length ? '<p class="help-note">' + arr(l).map(x => md(x.std, o) + (x.note ? ' (' + md(x.note, o) + ')' : '')).join('; ') + '.</p>' : ''; }
+  // n7: why an example of these pages has no button (the others start with an example of the page itself)
+  var BY_HAND = { integrity: 'Type it: this example needs the well model of Nodal Analysis.', testlog: 'Type it: this example needs rows of the sheet, not only fields.', wellkill: 'Type it: this example starts from the values of the page.', gensz: 'Type it: this example needs rows in the list of motors.', welldyn: 'Do it by hand: this example needs the well model of Nodal Analysis.', wellos: 'Do it by hand: this example needs live readings.', modbus: 'Do it by hand: this example needs a device.' };
   function topicSecs(t, g, o, route) {
     g = g || {}; var out = [], add = (id, h) => { if (h) out.push({ id: id, t: t.names && t.names[id] || TSEC.filter(x => x[0] === id)[0][1], h: h }); }, ex = t.example;
     add('quick', t.quick.length ? '<ol class="help-steps">' + t.quick.map(x => li(md(x, o))).join('') + '</ol>' + (o.dock ? '' : arr(t.shots).map(z => typeof z === 'object' ? z : arr(g.shots).filter(s => s.id === z)[0]).filter(Boolean).map(s => shotHTML(route || 'start', s, o)).join('')) : '');
@@ -303,12 +305,12 @@
     add('limits', ul(t.limits, o) + (o.dock && g.units === 'field' ? '<p class="help-note">' + md(g.notice || FIELD_NOTE, o) + '</p>' : ''));
     if (ex && (ex.title || arr(ex.setup).length)) {
       add('example', (ex.title ? '<p><b>' + md(ex.title, o) + '</b></p>' : '') + ul(ex.setup, o) + (arr(ex.result).length ? '<p>Result:</p>' + ul(ex.result, o) : '') +
-        (o.dock && ex.set && Object.keys(ex.set).length ? '<p><button type="button" class="wts-b" data-help-ex="1">Load this example</button></p>' : '') + (g.units === 'dual' ? '<p class="help-note">' + esc(METRIC_LINE) + '</p>' : ''));
+        (o.dock && ex.set && Object.keys(ex.set).length ? '<p><button type="button" class="wts-b" data-help-ex="1">Load this example</button></p>' : o.dock && BY_HAND[route] ? '<p class="help-note">' + esc(BY_HAND[route]) + '</p>' : '') + (g.units === 'dual' ? '<p class="help-note">' + esc(METRIC_LINE) + '</p>' : ''));
     }
     add('problems', t.problems.length ? rows(t.problems.map(p => '<div><dt>' + md(p.q, o) + '</dt><dd>' + md(p.a, o) + '</dd></div>'), o) : '');
     return out;
   }
-  function relHTML(l, o) { l = arr(l).map(x => linkHTML(x, '', o)); return l.length ? '<p class="help-rel">See also: ' + l.join(' · ') + '</p>' : ''; }
+  function relHTML(l, o) { l = arr(l).map(x => linkHTML(x, '', o)).filter((x, i, a) => a.indexOf(x) === i); return l.length ? '<p class="help-rel">See also: ' + l.join(' · ') + '</p>' : ''; }
   function topicHTML(t, g, o, hl, idp, route) {
     return topicSecs(t, g, o, route).map(s => '<section class="help-sec" id="' + idp + '-' + s.id + '"><h' + hl + '>' + esc(s.t) + '</h' + hl + '>' + s.h + '</section>').join('') + relHTML(t.related, o);
   }
@@ -366,14 +368,14 @@
       return '';
     }).join(' ');
   }
-  function J(a, k) { return arr(a).map(x => typeof x === 'string' ? x : (x && x[k]) || '').filter(Boolean).join(', '); }
+  function J(a, k) { return arr(a).map(x => typeof x === 'string' ? x : (x && x[k]) || '').filter(Boolean).join(', ').replace(/([.!?]),/g, '$1'); }
   // Entries: { kind, id, route, sec, title, module, f: [{ w, t, l, sec }] }
   function buildIndex() {
     load();
     var out = [], seen = {};
     var add = (kind, id, title, mod, f, route, sec) => {
       out.push({ kind: kind, id: id, route: route, sec: sec || '', title: title, module: mod, order: out.length,
-        f: f.map(a => { var t = plain(a[1]); return { w: a[0], t: t, l: low(t), sec: a[2] }; }).filter(x => x.t) });
+        f: f.map(a => { var t = plain(String(a[1] == null ? '' : a[1]).replace(/\{\{([^{}]+)\}\}/g, (_, b) => token(b, { units: 'current' }).replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' '))); return { w: a[0], t: t, l: low(t), sec: a[2] }; }).filter(x => x.t) });
     };
     arr(C.tasks).forEach(t => { add('task', t.id, t.title, 'How do I…', [['task', t.title], ['body', t.purpose + ' ' + J(t.steps, 't') + ' ' + J(t.steps, 'carry')]]); });
     guideGroups().forEach(gr => {
@@ -411,7 +413,8 @@
     SYN.forEach(grp => { if (grp.some(s => has(ql, s))) grp.forEach(s => { if (t.indexOf(s) === -1) t.push(s); }); });
     return t;
   }
-  function search(q) {
+  // first: the hits of this page stand before all others (n9, the panel beside the page)
+  function search(q, first) {
     var ql = low(q).replace(/\s+/g, ' ').trim();
     if (!ql) return [];
     if (!_index) _index = buildIndex();
@@ -438,7 +441,8 @@
       if (press && ((e.kind === 'scenario' && /^FS-[12]$/.test(e.id)) || (e.kind === 'guide' && e.route === 'wts' && e.sec === 'strip'))) { sc += e.kind === 'scenario' ? 8 : 5; }
       if (sc > 0) hits.push({ e: e, sc: Math.round(sc * 100) / 100, at: atT || at });
     });
-    hits.sort((a, b) => b.sc - a.sc || a.e.order - b.e.order);
+    var here = h => first && h.e.route === first ? 1 : 0;
+    hits.sort((a, b) => here(b) - here(a) || b.sc - a.sc || a.e.order - b.e.order);
     return hits.slice(0, 20).map(h => {
       var e = h.e, f = h.at || e.f[0] || { t: '' }, s = f.sec || '';
       return { kind: e.kind, id: e.id, route: e.route || null, sec: e.sec && s ? e.sec + '-' + s : s || e.sec || '', title: e.title, module: e.module,
@@ -796,7 +800,7 @@
   var d0 = _doc();
   if (d0 && typeof d0.addEventListener === 'function') {
     d0.addEventListener('h2oil:pagechange', e => { syncHeader((e && e.detail && e.detail.page) || _cur); });
-    var rerender = () => { if (_cur === 'help' && byId('help_root') && byId('help_main')) { _index = null; show(_view, true); } };
+    var rerender = () => { _index = null; if (_cur === 'help' && byId('help_root') && byId('help_main')) { _index = null; show(_view, true); } };
     d0.addEventListener('wts:unit-system-changed', rerender);
     d0.addEventListener('click', e => { var t = e.target; if (t && t.closest && t.closest('#wts_dec_comma')) rerender(); });
     d0.addEventListener('click', e => {

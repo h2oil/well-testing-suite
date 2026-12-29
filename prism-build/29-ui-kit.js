@@ -254,7 +254,8 @@
     root.addEventListener('pointerdown', function (e) {
       var t = e.target, lb = t.closest && t.closest('label'); if (lb && num(lb.control)) t = lb.control;
       p = num(t) && (D.activeElement !== t || t.__again) ? { el: t, x: e.clientX || 0, y: e.clientY || 0 } : null;
-      if (p && G.getSelection) { var s = G.getSelection(); if (s && s.removeAllRanges) s.removeAllRanges(); }
+      // h1: not for a finger. The browser brings the field the cursor stands in into view when its mark goes, so the page ran away under the tap and another field got it
+      if (p && !/touch|pen/.test(e.pointerType || '') && G.getSelection) { var s = G.getSelection(); if (s && s.removeAllRanges) s.removeAllRanges(); }
     });
     root.addEventListener('focusin', function (e) { e.target.__again = true; }, true);
     root.addEventListener('change', function (e) { e.target.__again = true; }, true);
@@ -422,16 +423,22 @@
     o = o || {}; if (!HAS) return; var old = D.querySelector('.wts-msg'), line = lineNow(); if (old && old.remove) old.remove(); if (line && line.__say && line.__say(text || null, o) !== false) return; if (!text) return; SAY(text);
     var m = mk('div', 'wts-msg rp-skip', '<span></span>'); m.firstChild.textContent = text; m.firstChild.title = text; m.setAttribute('data-rp-nosnap', '');
     function b(t, f, l) { var x = mk('button', '', t); x.type = 'button'; if (l) x.setAttribute('aria-label', l); x.addEventListener('click', function () { m.remove(); if (f) f(); }); m.appendChild(x); }
-    if (o.undo) b('Undo', o.undo); b('×', null, 'Close'); SEAT(m); if (!o.undo) LEAVE(m); else m.addEventListener('animationend', function (e) { if (e.animationName === 'wts-msg-wait') m.__late = true; });
+    if (o.undo) { b('Undo', o.undo); m.__undo = true; } b('×', null, 'Close'); SEAT(m); if (!o.undo) LEAVE(m); else m.addEventListener('animationend', function (e) { if (e.animationName === 'wts-msg-wait') m.__late = true; });
   }
   // A message with nothing to press but × goes by itself (6.5): it stood over the corner of a plot until it was closed. The style holds the time (7 s, it stands still under the
   // pointer and while the focus is on it), so no timer waits here. A message with Undo stays for a minute at least; after that it goes with the next press elsewhere on the page.
   if (HAS) D.addEventListener('pointerdown', function (e) { var m = D.querySelector('.wts-msg'); if (m && m.__late && !m.contains(e.target)) m.remove(); }, true);
   function LEAVE(m) { m.classList.add('is-short'); m.addEventListener('animationend', function (e) { if (e.animationName === 'wts-msg-out') m.remove(); }); }
   function SEAT(m) {                                   // also after a change of the window or of the tab: the message leaves a line that is closed or has no room for it any more
-    var l = m.classList.contains('wts-layer') ? null : lineNow();
+    if (m.__top) return; var l = m.classList.contains('wts-layer') ? null : lineNow();
     if (l) { if (m.parentNode !== l) l.appendChild(m); var s = m.firstChild, a = l.getBoundingClientRect(), r = m.getBoundingClientRect(); if (!(s.scrollWidth > s.clientWidth + 1 || l.scrollWidth > l.clientWidth + 1 || r.top > a.bottom - 6)) return; }
-    if (!m.classList.contains('wts-layer')) { m.classList.add('wts-layer'); (MAIN() || D.body).appendChild(m); } FLOAT(m);
+    if (!m.classList.contains('wts-layer')) { m.classList.add('wts-layer'); (MAIN() || D.body).appendChild(m); } FLOAT(m); if (m.__undo) ASIDE(m);
+  }
+  // w15: a message with Undo stays for a minute, so it lies over no field: where it would, and on touch always, it is a line of its own between the header and the page
+  function ASIDE(m) {
+    var b = $('pgBody'), q, M = MAIN(); if (m.__top || !b || !b.parentNode || !m.classList.contains('wts-layer') || !real(M)) return; q = m.getBoundingClientRect();
+    if (!mq('(pointer:coarse)') && !(q.width && [].some.call(b.querySelectorAll('input,select,textarea'), function (e) { var r = e.getBoundingClientRect(); return r.width && r.right > q.left && r.left < q.right && r.bottom > q.top - 2 && r.top < q.bottom + 2 && !e.closest('.wts-pane-off'); }))) return;
+    m.__top = true; m.classList.remove('wts-layer'); m.classList.add('wts-msg--top'); css(m, 'bottom', null); b.parentNode.insertBefore(m, b); m.remove = function () { if (m.parentNode) m.parentNode.removeChild(m); REFIT(); }; REFIT();
   }
   if (HAS) D.addEventListener('focusin', function (e) {      // a field that gets the focus under a message moves out from under it
     var m = D.querySelector('.wts-msg.wts-layer'), b = $('pgBody'), t = e.target; if (!m || !b || !b.contains(t)) return;
@@ -600,13 +607,15 @@
     } });
     return l.length;
   }
-  var SRC = [];                                        // WTS_takeFrom: what each page can give away
+  var SRC = [], WORKED = {};                           // WTS_takeFrom: what each page can give away; WORKED: worked out aside once for this well
+  if (HAS) ['wts:project-new', 'wts:project-loaded', 'wts:well-changed'].forEach(function (t) { D.addEventListener(t, function () { WORKED = {}; }); });
   var TAKEFROM = {
     register: function (s) { SRC = SRC.filter(function (x) { return x.id !== s.id; }); SRC.push(s); return s; },
     menu: function (r) {                               // rows for WTS_ui.menu; a source without a result is greyed and says why
       return SRC.filter(function (s) { return (s.to || []).indexOf(r) >= 0; }).map(function (s) {
+        var out = null; if (s.page && !(s.page === 'wts' ? G.WTS_lastCalc : G.WTS_state && G.WTS_state[s.page]) && typeof G.WTS_workOut === 'function') out = s.page in WORKED ? WORKED[s.page] : (WORKED[s.page] = G.WTS_workOut(s.page));      // page: the page the values come from. Not opened since the start of the app: worked out now from what it has stored (6.6)
         var q; try { q = s.ready ? s.ready(r) : { ok: true }; } catch (e) { q = { ok: false, why: 'Not ready' }; } q = q || { ok: false, why: 'Nothing yet' };
-        return { id: s.id, label: s.label, hint: s.hint + (q.when ? ' · ' + q.when : ''), why: q.ok ? null : q.why || 'No result yet', run: function () { if (s.run) s.run(r); else TAKE({ title: 'From ' + s.label + (q.when ? ', ' + q.when : ''), from: s.label, rows: s.rows(r), done: s.done, each: s.each }); } };
+        return { id: s.id, label: s.label, hint: s.hint + (q.when ? ' · ' + q.when : ''), why: q.ok ? null : out === false ? 'Open ' + s.label + ' once: it is worked out there' : q.why || 'No result yet', run: function () { if (s.run) s.run(r); else TAKE({ title: 'From ' + s.label + (q.when ? ', ' + q.when : ''), from: s.label, rows: s.rows(r), done: s.done, each: s.each }); } };
       });
     }
   };
@@ -622,7 +631,7 @@
     var M = {
       hide: function () { if (!ready()) return; ls(KEY, '1'); set(true); }, show: function () { if (!ready()) return; held = false; ls(KEY, '0'); set(false); },
       hold: function (on) { held = !!on; set(held || want()); },
-      pop: function (on, byKey) { if (!ready() || !st().off) return; D.body.classList.toggle('nav-pop', !!on); paint(); var f = $('sb_search'), a = D.activeElement; if (!on && a && a.blur && $('sidebar').contains(a)) a.blur(); if (on && f && (byKey || mq('(pointer:fine)'))) f.focus(); },
+      pop: function (on, byKey) { if (!ready() || !st().off) return; if (on && !st().pop && G.WTS_menuClear) G.WTS_menuClear(); D.body.classList.toggle('nav-pop', !!on); paint(); var f = $('sb_search'), a = D.activeElement; if (!on && a && a.blur && $('sidebar').contains(a)) a.blur(); if (on && f && (byKey || mq('(pointer:fine)'))) f.focus(); },
       state: st, ready: ready
     };
     M._init = function () {
@@ -840,9 +849,9 @@
     });
     D.addEventListener('change', function (e) { track(e, true); if (person(e)) HEADER.touch(); }, true);
     D.addEventListener('input', function (e) { if (LASTF && LASTF.el === e.target) LASTF.typed = true; if (person(e)) HEADER.touch(); }, true);
-    var again = function () { if (D.querySelector('.wts-msg.wts-layer') && G.requestAnimationFrame) G.requestAnimationFrame(function () { var m = D.querySelector('.wts-msg.wts-layer'); if (m) FLOAT(m); }); };      // a press or a key may have opened or closed the results of a narrow page or the help
+    var again = function () { if (D.querySelector('.wts-msg.wts-layer') && G.requestAnimationFrame) G.requestAnimationFrame(function () { var m = D.querySelector('.wts-msg.wts-layer'); if (m) { FLOAT(m); if (m.__undo) ASIDE(m); } }); };      // a press or a key may have opened or closed the results of a narrow page or the help
     D.addEventListener('click', function (e) { if (person(e)) HEADER.touch(); again(); }, true);
-    D.addEventListener('keyup', again, true);
+    D.addEventListener('keyup', again, true); D.addEventListener('scroll', again, { capture: true, passive: true });
     D.addEventListener('h2oil:pagechange', function () { TIDY(true); SIDE._page(); if (real(MAIN())) HEADER.hint(); });
     D.addEventListener('wts:unit-system-changed', function () { FOLDS.forEach(function (f) { if (here(f.el)) f.sum(); }); });
     D.addEventListener('wts:ls-write', function (e) { HEADER.wrote(e.detail && e.detail.key); });

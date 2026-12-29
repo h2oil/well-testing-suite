@@ -5344,7 +5344,7 @@
     }
     function _source() {
         if (!G.WTS_takeFrom) return; var U = G.WTS_units, WORD = { nps: 'NPS', sch: 'schedule' }, OP = { wts_pl_qg: 'Gas rate', wts_pl_qo: 'Oil / condensate rate', wts_pl_qw: 'Water rate', wts_pl_sg: 'Gas SG' };
-        G.WTS_takeFrom.register({ id: 'pipelife_wts', label: 'Well Test Simulator', hint: 'rates, flowing P and T, pipe sizes', to: ['pipelife'], ready: function () { return _simValues() ? { ok: true } : { ok: false, why: 'Open the simulator once: it has no result yet' }; },
+        G.WTS_takeFrom.register({ id: 'pipelife_wts', page: 'wts', label: 'Well Test Simulator', hint: 'rates, flowing P and T, pipe sizes', to: ['pipelife'], ready: function () { return _simValues() ? { ok: true } : { ok: false, why: 'Open the simulator once: it has no result yet' }; },
             rows: function () {
                 var o = _simValues() || {}, txt = function (e, v) { var c = e.getAttribute('data-wts-unit-cat'), f = c && U ? U.format(+v, c) : { value: +v, label: '' }; return e.tagName === 'SELECT' ? String(v) : (G.WTS_perfkit ? G.WTS_perfkit.fmt(+f.value) : String(+Number(f.value).toPrecision(6))) + (f.label ? ' ' + f.label : ''); };
                 return Object.keys(o).map(function (id) { var e = _$(id), m = /^wts_pl_seg(\d+)_(\w+)$/.exec(id), now; _canon(function () { now = e.value; }); return { id: id, label: m ? _segName(+m[1]) + ': ' + (WORD[m[2]] || PL_NAMES[m[2]]) : OP[id], now: txt(e, now), next: txt(e, o[id]), value: o[id] }; });

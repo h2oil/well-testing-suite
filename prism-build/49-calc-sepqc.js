@@ -715,8 +715,8 @@
         var x = _byId('sq_umsg'), w = x && x.closest('.wts-fold'); if (w) { w.setAttribute('data-wts-pane', 'unc'); if (F.panes) F.panes.refresh(); }
         if (T) {
             var aga = function () { return K.saved('aga3').a_pD != null; }, pv = function () { var q = G.WTS_state && G.WTS_state.uncert && G.WTS_state.uncert.proving; return !!(q && q.ok); };
-            T.register({ id: 'sepqc_agaU', label: 'AGA-3 Gas Metering, uncertainty', hint: 'for Gas rate U95', to: ['sepqc'], ready: function () { return aga() ? { ok: true } : { ok: false, why: 'Nothing entered there yet' }; }, run: function () { _fromPage('sepqcGasFromAga3', 'sq_ugas'); } });
-            T.register({ id: 'sepqc_pvU', label: 'Meter Proving & NSV, uncertainty', hint: 'for Oil rate U95', to: ['sepqc'], ready: function () { return pv() ? { ok: true } : { ok: false, why: 'Open that page once: it has no budget yet' }; }, run: function () { _fromPage('sepqcOilFromProving', 'sq_uoil'); } });
+            T.register({ id: 'sepqc_agaU', page: 'aga3', label: 'AGA-3 Gas Metering, uncertainty', hint: 'for Gas rate U95', to: ['sepqc'], ready: function () { return aga() ? { ok: true } : { ok: false, why: 'Nothing entered there yet' }; }, run: function () { _fromPage('sepqcGasFromAga3', 'sq_ugas'); } });
+            T.register({ id: 'sepqc_pvU', page: 'proving', label: 'Meter Proving & NSV, uncertainty', hint: 'for Oil rate U95', to: ['sepqc'], ready: function () { return pv() ? { ok: true } : { ok: false, why: 'Open that page once: it has no budget yet' }; }, run: function () { _fromPage('sepqcOilFromProving', 'sq_uoil'); } });
         }
         root.addEventListener('click', function (e) {              // a line of the error list leads to its own field, also on another tab
             var l = e.target && e.target.closest ? e.target.closest('.val-error li') : null, k = l && l.getAttribute('data-k'); if (!k) return; var q = /^b(\d+)$/.exec(k), y = q ? ['bpo', 'bto', 'bps', 'bsg'].map(function (z) { return _byId('sq_' + z + q[1]); }).filter(function (z) { return z && z.classList.contains('input-err'); })[0] || _byId('sq_bpo' + q[1]) : _byId(IDS[k]); if (!y) return;

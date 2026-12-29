@@ -66,7 +66,7 @@
         var s = D.createElement('style'); s.id = 'wts_pagekit_css'; s.textContent = CSS; D.head.appendChild(s);
     }
 
-    var CUR = null, FIRST = false;                    // the frame of the page that is open; its first run is going on
+    var CUR = null, FIRST = false, ASIDE = null;      // the frame of the page that is open; its first run is going on; a page is worked out out of sight (WTS_workOut): its calculations go into this list, no frame
 
     // ── small readers ────────────────────────────────────────────────
     function titleOf(b) { var t = b && b.querySelector ? b.querySelector('.card-title,.rbox-title') : null; return t && t.closest('.card,.rbox') === b ? t : null; }
@@ -116,28 +116,35 @@
         var t = e && e.getAttribute('data-take'), td = e && !l && e.closest('td'), r = td && td.closest('tr'), i, a, b; if (t) return t; if (!r) return l ? words(l).replace(/\s*\([^()]*(?:\([^()]*\)[^()]*)*\)\s*$/, '') : nameOf(e);
         i = r.querySelector('input[type=text]'); a = i ? String(i.value).trim() : words(r.cells[0]); b = nameOf(e); if (!a || a === '–') a = 'Row ' + ([].indexOf.call(r.parentNode.children, r) + 1); return a + ': ' + (/^[A-Z][a-z]/.test(b) ? b.charAt(0).toLowerCase() + b.slice(1) : b);
     }
+    // p19: the number that is written is the one the box shows (five figures, in the unit of the header), so 120.2316 does not stand in a field that said 120.23
+    function even(e, v) {
+        var u = U(), c = e && e.getAttribute('data-wts-unit-cat'), side = c && u && u.shownSystem ? u.shownSystem(c) : 'imperial'; if (side === 'field') side = 'imperial'; if (!u || side === 'imperial') return Number((+v).toPrecision(5));
+        return Number((+u.convertCategory(Number((+u.convertCategory(+v, c, 'imperial', side)).toPrecision(5)), c, side, 'imperial')).toPrecision(10));
+    }
     function row(id, v) {
-        var e = $(id), l = e && e.closest('.fg-item') && e.closest('.fg-item').querySelector('label'), isList = e && e.tagName === 'SELECT'; if (!isList && v != null && isFinite(+v) && v !== '') v = Number((+v).toPrecision(7)); else if (!isList) v = null;
+        var e = $(id), l = e && e.closest('.fg-item') && e.closest('.fg-item').querySelector('label'), isList = e && e.tagName === 'SELECT'; if (!isList && v != null && isFinite(+v) && v !== '') v = even(e, v); else if (!isList) v = null;
         return { id: id, label: called(e, l), now: textOf(id, stored(id)), next: v == null ? '' : textOf(id, v), value: e && v != null ? v : null };
     }
     function rowsOf(map, get) { return Object.keys(map).map(function (id) { var m = map[id], v; try { v = typeof m === 'function' ? m(get) : get[m]; } catch (e) { v = null; } return $(id) ? row(id, v) : null; }).filter(something); }
     function something(r) { return !!r && !(r.value == null && r.now === ''); }      // nothing here and nothing there: no line in the box
     // two sources many pages share, in Field units (rates in STB/d, MMSCFD and Mscf/d; pressures psig; °F)
     var SHARED = {
-        sim: { label: 'Well Test Simulator', hint: 'steady results', why: 'Open the simulator once: it has no result yet',
+        sim: { page: 'wts', label: 'Well Test Simulator', hint: 'steady results', why: 'Open the simulator once: it has no result yet',
             get: function () { var L = G.WTS_lastCalc, i = L && L.inputs, s = L && L.segs; if (!i || !s || !s.length) return null; var a = s[2] || {}, b = s[3] || {};
                 return { gas: i.Qg, gasM: i.Qg * 1000, oil: i.Qo, water: i.Qw, sg: i.SGg, api: i.API, whp: i.Pwh, wht: i.Twh, psep: i.Psep, p2: a.P0, t2: a.T0, tarr: b.Tout, bean: i.bean }; } },
         // the readings of the last period; pressures and temperatures from its last row that has them
-        sheet: { label: 'Test Data Sheet', hint: 'last period', why: 'The Test Data Sheet has no period with rates',
+        sheet: { page: 'testlog', label: 'Test Data Sheet', hint: 'last period', why: 'The Test Data Sheet has no period with rates',
             get: function () { var T = G.WTS_testlog, r = null, l = []; try { r = T && T.periods ? T.periods() : null; } catch (e) { r = null; } l = r && r.periods ? r.periods : r || []; var p = list(l).filter(function (x) { return x && x.rates && (x.rates.oil_stbd != null || x.rates.gas_mscfd != null); }).pop(); if (!p) return null;
-                var q = p.rates, a = p.sepAtSample || {}, m = {}, S = G.WTS_testlog_page, R = []; try { R = S && S.state ? S.state().rows : []; } catch (e) { R = []; } (p.rows || []).forEach(function (i) { var x = R[i]; if (x) ['whp_psig', 'wht_F', 'sep_psig', 'sep_F', 'dsc_psig'].forEach(function (k) { if (x[k] != null && x[k] !== '' && isFinite(+x[k])) m[k] = +x[k]; }); });
+                var q = p.rates, a = p.sepAtSample || {}, m = {}, S = G.WTS_testlog_store, R = []; try { R = S && S.load ? S.load().rows : []; } catch (e) { R = []; } (p.rows || []).forEach(function (i) { var x = R[i]; if (x) ['whp_psig', 'wht_F', 'sep_psig', 'sep_F', 'dsc_psig'].forEach(function (k) { if (x[k] != null && x[k] !== '' && isFinite(+x[k])) m[k] = +x[k]; }); });
                 return { name: p.id, gas: q.gas_mscfd == null ? null : q.gas_mscfd / 1000, gasM: q.gas_mscfd, oil: q.oil_stbd, water: q.water_bwpd, psep: a.sep_psig != null ? a.sep_psig : m.sep_psig, tsep: a.sep_F != null ? a.sep_F : m.sep_F, whp: m.whp_psig, wht: m.wht_F, p2: m.dsc_psig }; } }
     };
+    // the pages whose results (not only their stored fields) are given away: after a start of the app they are worked out when the menu opens (WTS_workOut in the host)
+    var WORKS = { h2svent: 'h2sroe' }; ['oilgas', 'aga3', 'orifice', 'mcfshr', 'lineheat', 'flowline', 'flareghg', 'gasdeliv', 'h2sroe', 'hydrate', 'sepqc', 'proving', 'complfluids'].forEach(function (r) { WORKS[r] = r; });
     function sources(route, take) {                   // take: {sim: {field: value name}, sheet: {…}, other: {label, hint, why, get, map, done}}
         var T = G.WTS_takeFrom; if (!T || !take || take === true) return;
         Object.keys(take).forEach(function (k) {
             var own = take[k], S = SHARED[k] || own, map = SHARED[k] ? own : own.map, get = function () { try { return S.get(); } catch (e) { return null; } };
-            T.register({ id: route + '_' + k, label: S.label, hint: S.hint, to: [route], ready: function () { var g = get(); return g ? { ok: true, when: g.name || '' } : { ok: false, why: S.why || 'No result there yet' }; },
+            T.register({ id: route + '_' + k, page: own.page || S.page || WORKS[k] || null, label: S.label, hint: S.hint, to: [route], ready: function () { var g = get(); return g ? { ok: true, when: g.name || '' } : { ok: false, why: S.why || 'No result there yet' }; },
                 rows: function () { var l = rowsOf(map, get() || {}), n = own.not && l.some(function (r) { return r.value != null && String(r.now) !== String(r.next); }) ? own.not() : null; return n ? l.concat(n) : l; }, done: own.done });      // not: a greyed row that names what does not come along
         });
     }
@@ -155,6 +162,7 @@
 
     // ── the frame ────────────────────────────────────────────────────
     function mount(route, el, T) {
+        if (ASIDE) { (T.live || []).forEach(function (x) { ASIDE.push(x[0]); }); return null; }
         if (!D || !el || !el.querySelectorAll || !UI() || !K() || typeof G.WTS_panes !== 'function') return null;
         var plug = el.id !== 'pgBody', F = { route: route, table: T, live: T.live || null, charts: [], all: {}, dlg: {}, lost: [], title: words($('pgTitle')) || route, form: T.form || 'A' }; css();
         var ord = order(el), given = (T.live || []).map(function (x) { return x[1]; }).concat(T.res || []), cards = list(el.querySelectorAll('.card')).filter(function (c) { return !c.closest('.rp-skip'); }), ids = list(el.querySelectorAll(CTL)).filter(function (e) { return e.id; });
@@ -264,6 +272,10 @@
             var nw = mk('button', 'pgk-now rp-skip', '<span></span><b></b><i></i>'); nw.type = 'button'; nw.hidden = true; nw.setAttribute('data-rp-nosnap', ''); root.insertBefore(nw, body); F.nowEl = nw;
             nw.addEventListener('click', function () { var x = F.res.filter(function (r) { return r.getClientRects().length && r.firstElementChild; })[0]; if (x && x.scrollIntoView) x.scrollIntoView({ block: 'start' }); });
         }
+        // clear: empties fields for another case, with the exact way back; an emptied page asks for its values and shows no error
+        F.clear = function (ids, said) {
+            var was = K().vals(ids), none = {}; ids.forEach(function (i) { if ($(i)) none[i] = ''; }); K().put(none); emptied(F); UI().done(said, { undo: function () { K().put(was); } });
+        };
         F.run = function (only) { runNow(F, only); }; F.after = function () { dress(F, true); }; F.rowsNow = rowsNow;
         keys(F, rowsNow);
         if (G.MutationObserver) { F.mo = new G.MutationObserver(function () { dress(F); }); F.res.forEach(function (r) { F.mo.observe(r, { childList: true }); }); }
@@ -325,7 +337,9 @@
     }
     // the page as it opens: the saved values are back. Nothing is written, and the page does not count as calculated (Quick Report, job list)
     function firstRun(F) {
-        FIRST = true; try { runNow(F); } finally { FIRST = false; }
+        FIRST = true; try { runNow(F); } finally { FIRST = false; } emptied(F);
+    }
+    function emptied(F) {
         var blankField = list(F.root.querySelectorAll('input[type=number].input-err')).some(function (e) { return shown(e) === ''; }); if (!blankField) return;
         F.res.forEach(function (r) { if (r.querySelector('.val-error')) r.innerHTML = '<div class="pgk-wait rp-skip">The result stands here as soon as the fields at the left are filled in.</div>'; }); each(F.root.querySelectorAll('.input-err'), function (e) { e.classList.remove('input-err'); });
     }
@@ -494,7 +508,9 @@
     }
 
     G.WTS_pageKit = { mount: mount, get: function (r) { return CUR && (!r || CUR.route === r) && CUR.root.isConnected !== false ? CUR : null; }, units: units, chart: chart, pasteGrid: pasteGrid, copyTable: copyTable, saved: saved, SOURCES: SHARED,
-        isLive: function (r) { return !!(CUR && CUR.live && (!r || CUR.route === r)); }, first: function () { return FIRST; }, typing: function () { return !!(CUR && CUR.live && CUR.typing); }, _cells: cells, _why: why };
+        isLive: function (r) { return !!(CUR && CUR.live && (!r || CUR.route === r)); }, first: function () { return FIRST || !!ASIDE; },
+        // s9: the check lines of the open page that are not met and stand nowhere in its results (table entry unmet: true, for a page that has them only as a word in a value): the report writes them down
+        unmet: function () { var F = CUR && CUR.root.isConnected !== false ? CUR : null, c = F && F.table.unmet && F.table.checks; if (!c || F.res.some(function (r) { return r.querySelector('.val-error,.wts-stale'); }) || !F.res.some(function (r) { return r.querySelector('.rbox'); })) return []; return (c(F) || []).filter(function (x) { return x.st === 'bad'; }).map(function (x) { return '✗ ' + x.text; }); }, aside: function (l) { ASIDE = l || null; }, typing: function () { return !!(CUR && CUR.live && CUR.typing); }, _cells: cells, _why: why };
 })();
 
 // === SELF-TEST ===

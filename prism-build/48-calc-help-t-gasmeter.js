@@ -7,7 +7,7 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-gasmeter', routes: ['aga3', 'orifice'], build: function () {
 return { guides: {
 
-aga3: { route: 'aga3', reviewed: 'v6.6', reviewedSrc: 'a7c4b22e', units: 'dual', keywords: ['orifice meter', 'gas rate', 'plate', 'flow computer', 'beta', 'differential'],
+aga3: { route: 'aga3', reviewed: 'v6.6', reviewedSrc: 'ede6e3c5', units: 'dual', keywords: ['orifice meter', 'gas rate', 'plate', 'flow computer', 'beta', 'differential'],
 purpose: 'Gas rate through an orifice meter from the plate, the differential, the static pressure and the temperature.',
 notDocumented: [{ id: 'a_ps_go', why: 'button, described at the step start' }], boldExempt: ['Enter', 'Append rate step to PRiSM'],
 topics: [{ id: 'aga3', title: 'AGA-3 gas metering', alias: ['page'],
@@ -60,7 +60,7 @@ example: { title: 'The values the page opens with', set: { a_pD: 4.026, a_oD: 2,
 setup: ['{{2|lengthSmall}} plate in a {{4.026|lengthSmall}} run, {{50|pressureSmall60}}, {{500|pressureG}}, {{80|temperature}}, gravity 0.65.'],
 result: ['{{4122.5|gasRateSmall|1}}. Beta 0.4968, Cd 0.6031, Y1 0.99884, Z 0.9153.', 'The same readings with {{2.125|lengthSmall|3}} typed for the plate give {{4702.5|gasRateSmall|1}}, 14 % too much.'],
 check: { kind: 'flow', name: 'page' } },
-problems: ['The rate differs from the flow computer~Compare base pressure, gravity basis and Z first. Then go down the factor table line by line.',
+problems: ['I start with another meter~**More ▾**, Clear the page: readings, run and gas are empty. Undo brings them back.', 'The rate differs from the flow computer~Compare base pressure, gravity basis and Z first. Then go down the factor table line by line.',
 'The differential jumps~Average it over a minute or more. A peak reads high.', 'A value does not stay~The line at the field names the limits. The value of before is back.',
 'Gravity above 0.75~The notes under **Method and limits** say what Sutton would give. In the example with 0.85 it is 1.3 % less. From 2 % the line stands over the result too.',
 'Send to PRiSM refuses the step~Its start has to be later than the last step there. Earlier steps are never changed.'] }],

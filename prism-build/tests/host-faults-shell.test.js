@@ -102,6 +102,7 @@ module.exports = [
     run(app, assert) {
       app.flush(5);
       const U = app.win.WTS_units, B = app.win.WTS_baseConditions;
+      app.hook.nav('aga3'); app.flush(5);      // 6.6: only on a page that shows standard volumes
       U.setSystem('metric'); assert.ok(app.el('wtsB9'), 'asked');
       U.setSystem('imperial'); assert.ok(!app.el('wtsB9'), 'gone with Imperial');
       assert.strictEqual(B.isSet(), false, 'nothing was changed');

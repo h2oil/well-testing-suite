@@ -197,6 +197,7 @@ module.exports = [
     run(app, assert) {
       const w = app.win, B = w.WTS_baseConditions;
       assert.strictEqual(B.isSet(), false, 'calculator default');
+      app.hook.nav('aga3'); app.flush(5);      // 6.6: only on a page that shows standard volumes
       w.WTS_units.setSystem('metric'); app.flush(2);
       assert.ok(app.el('wtsB9'), 'offered');
       assert.strictEqual(B.isSet(), false, 'not changed by the offer');

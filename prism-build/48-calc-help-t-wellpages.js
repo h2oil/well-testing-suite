@@ -7,7 +7,7 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-wellpages', routes: ['wells', 'clientinfo'], build: function () {
 var FLOW = function (n) { return { kind: 'flow', name: n }; };
 return { guides: {
-wells: { route: 'wells', reviewed: 'v6.6', reviewedSrc: '4434bff9', units: 'none', keywords: ['multi-well', 'compare wells', 'campaign', 'snapshot', 'field', 'pad', 'batch', 'case file'],
+wells: { route: 'wells', reviewed: 'v6.6', reviewedSrc: 'b3a2b44c', units: 'none', keywords: ['multi-well', 'compare wells', 'campaign', 'snapshot', 'field', 'pad', 'batch', 'case file'],
 purpose: 'Key results of every well of the project side by side, their fields and pads, and a run of many cases from a file.',
 noRefs: 'No calculation of its own.', related: ['clientinfo', 'home'],
 shots: [{ id: 'view', view: 'both', alt: 'Well Comparison table with one well', caption: 'Well Comparison', callouts: [{ sel: '#mw_table', n: 1 }] }],
@@ -19,7 +19,7 @@ outputs: ['✓ beside a name~The well that is open now. Everything you type goes
 'Oil rate, Gas rate, GOR~From [[oilgas]] when it has a result, else [[sepqc]], else [[aga3]].', 'Rate source~Which of these pages the rates came from. Compare rates only with the same source.', 'Permeability and skin~Of the last fit in [[prism]]. The lines of [[buildup]] and the [[glossary#dfit|DFIT]] stand apart.'],
 verdicts: [],
 method: ['The page keeps the last result of each well. It works nothing out again.'],
-limits: ['A result may be older than the inputs of its well. Open the well and the page to make sure.', 'The snapshot is a picture of now. It does not follow later changes.'],
+limits: ['A result may be older than the inputs of its well. Open the well and the page to make sure.', '“(older release)” behind a value: the page was corrected since. Open that page once in its well.', 'The snapshot is a picture of now. It does not follow later changes.'],
 example: { title: 'Two oil wells', noLoad: 1, setup: ['Alpha-7H: on [[oilipr]] one test of {{100|liquidRate}} at {{1800|pressureA}}, reservoir and bubble point {{2400|pressureA}}.', 'Beta-2: the same, but {{200|liquidRate}}.'], result: ['The row Oil qmax reads {{250|liquidRate}} and {{500|liquidRate}}.'], check: FLOW('compare') },
 problems: ['My inputs are gone~You are in another well. Its name stands in the header.', 'I deleted a well~Open the project file you saved last. Without a file it is gone.', 'Where do I rename or copy a well?~The three dots beside the name in the header: [[start#wells]].'], related: ['oilgas', 'prism'] },
 { id: 'tree', title: 'Fields and pads', keywords: ['group wells', 'add field', 'add pad', 'move a well', 'unassigned'],

@@ -6,7 +6,7 @@ G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-process', routes: ['sep'], build: function () {
 return { guides: {
-sep: { route: 'sep', reviewed: 'v6.6', reviewedSrc: 'd8e211e9', units: 'dual', keywords: ['retention', 'residence time', 'foam', 'level'],
+sep: { route: 'sep', reviewed: 'v6.6', reviewedSrc: '1a45505c', units: 'dual', keywords: ['retention', 'residence time', 'foam', 'level'],
 purpose: 'How long the liquid stays in the separator at this rate and level, and whether that is enough.',
 topics: [{ id: 'sep', title: 'Retention time', alias: ['page'],
 quick: ['Type the **Separator capacity**: the whole inside volume of the vessel.', 'Type the **Fluid level** and choose under **The level is a** what your gauge reads.', 'Type the **Flow rate**: oil and water together.', 'Compare the **Retention Time** with the **Guidelines** beside it. It follows every entry.'],

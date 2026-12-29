@@ -29,11 +29,11 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
   .map((g) => '48-calc-help-' + g + '.js');
 const KB = 1000;
 const CAPS = {
-  '49-calc-help.js': 58.1, '49-calc-help-dock.js': 42.25, '49-calc-help-print.js': 15.9, '48-calc-help-start.js': 24.7, '48-calc-help-overview.js': 7.65, '48-calc-help-simcourse.js': 42.15,
-  '48-calc-help-wpcourse.js': 9.95, '48-calc-help-manifest.js': 9, '48-calc-help-t-start.js': 15.8, '48-calc-help-t-process.js': 3.45, '48-calc-help-t-wells.js': 15.4, '48-calc-help-t-wts.js': 51.9,
+  '49-calc-help.js': 59.25, '49-calc-help-dock.js': 42.25, '49-calc-help-print.js': 15.9, '48-calc-help-start.js': 24.7, '48-calc-help-overview.js': 7.65, '48-calc-help-simcourse.js': 42.15,
+  '48-calc-help-wpcourse.js': 9.95, '48-calc-help-manifest.js': 9, '48-calc-help-t-start.js': 16.25, '48-calc-help-t-process.js': 3.45, '48-calc-help-t-wells.js': 15.4, '48-calc-help-t-wts.js': 51.9,
   '48-calc-help-t-schematic.js': 57.7, '48-calc-help-t-prism.js': 151.3, '48-calc-help-t-gaslift.js': 24.45, '48-calc-help-t-gasdeliv.js': 11.8, '48-calc-help-t-oilipr.js': 10.35,
-  '48-calc-help-t-buildup.js': 43.56, '48-calc-help-t-wellperf.js': 117, '48-calc-help-t-welldyn.js': 42, '48-calc-help-t-testlog.js': 33.95, '48-calc-help-t-wellpages.js': 12.2,
-  '48-calc-help-t-flowline.js': 40.8, '48-calc-help-t-hydrate.js': 23.05, '48-calc-help-t-cheminj.js': 34.9, '48-calc-help-t-gasmeter.js': 16.64, '48-calc-help-t-oilmeter.js': 20.99,
+  '48-calc-help-t-buildup.js': 43.56, '48-calc-help-t-wellperf.js': 117, '48-calc-help-t-welldyn.js': 42, '48-calc-help-t-testlog.js': 33.95, '48-calc-help-t-wellpages.js': 12.25,
+  '48-calc-help-t-flowline.js': 40.8, '48-calc-help-t-hydrate.js': 23.05, '48-calc-help-t-cheminj.js': 34.9, '48-calc-help-t-gasmeter.js': 16.8, '48-calc-help-t-oilmeter.js': 20.99,
   '48-calc-help-t-proving.js': 17.02, '48-calc-help-t-sepqc.js': 18.15, '48-calc-help-t-modbus.js': 31.6, '48-calc-help-t-wellos.js': 23.1, '48-calc-help-t-historian.js': 14.7,
   '48-calc-help-t-choke.js': 26.5, '48-calc-help-t-esd.js': 21.1, '48-calc-help-t-h2sroe.js': 9.3, '48-calc-help-t-separation.js': 26.6, '48-calc-help-t-flare.js': 27.5,
   '48-calc-help-t-emissions.js': 12.33, '48-calc-help-t-wellkill.js': 30.6, '48-calc-help-t-integrity.js': 30.85, '48-calc-help-t-wellfluids.js': 19.2, '48-calc-help-t-fluids.js': 24.5,
@@ -283,7 +283,9 @@ const CAPS = {
 // wellkill 33.3 → 35.2, bottomsup 18.9 → 20 KiB. SUM_CAP 1259.1 → 1261.9, GZIP_CAP 421.3 → 422.3 kB. The lead adds the differences of the lanes.
 // 6.6, corrections of the engineering check, lane E7: what the new lines of the metering pages mean (gasmeter + 0.59, oilmeter + 0.69, proving + 0.52, sepqc + 0.12, testlog + 0.91, utilities + 0.38 kB); the sums stay (1,193.6 / 401.5 kB)
 // 6.6, lane E5 (engineering check): the new lines of the separator pages and the heater explained: t-separation 24.6 → 26.6 kB, t-process 5.4 → 5.55, guide sephand 18.2 → 19.5. The sums hold (they grew by 2.1 kB raw).
-const SUM_CAP = 1311.5 * KB, GZIP_CAP = 438.6 * KB;
+// 6.6, repairs after the review by seven users, shared parts (R1): results of an older release, key result, Clear on AGA-3, why an example has no button, search in the panel: t-start 15.8 → 16.25,
+// t-gasmeter 16.64 → 16.8, t-wellpages 12.2 → 12.25, 49-calc-help.js 58.1 → 59.25 kB (measured 16,200, 16,760, 12,229 and 59,206 B). SUM_CAP 1311.5 → 1312.2 kB (1,312,061 B); GZIP_CAP holds.
+const SUM_CAP = 1312.2 * KB, GZIP_CAP = 438.6 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 6.4: modules whose topics belong to their tabs. tests/help-topics.test.js opens every tab of them and checks labels, fields, bold words, marks and examples; here they
 // are read as texts only (their page opens empty, without the fields).

@@ -2321,6 +2321,7 @@
     }
     // Header selector (in the Units panel, under a small heading of its own).
     function _capOf(id, text) { var l = document.createElement('label'); l.className = 'wts-h'; l.setAttribute('for', id); l.textContent = text; return l; }
+    function _lineOf(text, hidden) { var l = document.createElement('small'); l.className = 'wts-uline'; l.textContent = text; l.hidden = hidden; return l; }      // one line under a list: what it is for (s7)
     function _renderBaseSelect(container) {
         if (!_hasDoc || !container || typeof container.appendChild !== 'function') return null;
         var sel = _byId('wts_base_select');
@@ -2334,7 +2335,7 @@
                 h += '<option value="' + BASE_OPTIONS[i].key + '">' + BASE_OPTIONS[i].short + '</option>';
             }
             sel.innerHTML = h;
-            try { container.appendChild(_capOf(sel.id, 'Standard conditions of gas')); container.appendChild(sel); } catch (e) { return null; }
+            try { container.appendChild(_capOf(sel.id, 'Standard conditions of gas')); container.appendChild(sel); container.appendChild(_lineOf('The base at which the pages calculate gas volumes.', false)); } catch (e) { return null; }
         }
         if (!sel.__wts_wired) {
             sel.__wts_wired = true;
@@ -2475,6 +2476,7 @@
         key = (key === '15C') ? '15C' : 'scf';
         if (key === gasBasisGet()) { _refreshGasSelect(); return false; }
         _lsSet(GAS_BASIS_KEY, key === '15C' ? '15C' : null);
+        try { if (_hasDoc && typeof CustomEvent === 'function') document.dispatchEvent(new CustomEvent('wts:gas-basis-changed', { detail: { basis: key } })); } catch (e) {}
         return _gasReflow();
     }
     // Sm³ per scf for display code that converts by hand (AGA-3, Dual Choke,
@@ -2493,7 +2495,7 @@
             sel.setAttribute('aria-label', 'Metric standard gas volume basis (Sm³)');
             sel.setAttribute('data-no-persist', '1');
             sel.innerHTML = '<option value="scf">Sm³ = scf base</option><option value="15C">Sm³ at 15 °C</option>';
-            try { container.appendChild(sel); } catch (e) { return null; }
+            try { container.appendChild(sel); container.appendChild(_lineOf('What one Sm³ on the screen means. It changes no calculation.', true)); } catch (e) { return null; }
         }
         if (!sel.__wts_wired) {
             sel.__wts_wired = true;
@@ -2511,6 +2513,7 @@
             ? 'at 15 °C / 101.325 kPa (1 Sm³ = ' + String(Number((35.3146667 * _gasK).toFixed(4))) + ' scf at ' + baseText(_gasFrom()) + ')'
             : 'at the same base as the scf (1 Sm³ = 35.3147 scf)'));
         if (sel.style) sel.style.display = (_state.system === 'metric') ? '' : 'none';
+        var cap = sel.nextSibling; if (cap && cap.className === 'wts-uline') cap.hidden = _state.system !== 'metric';
     }
     if (_hasDoc && typeof document.addEventListener === 'function') {
         try {

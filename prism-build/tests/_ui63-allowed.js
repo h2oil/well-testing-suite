@@ -276,4 +276,12 @@ module.exports = [
   { route: 'project', at: /^project\.wts\.((seprate|sephand)\.(hhGas|room|hhRoom)|heater\.(tHydCoilF|said))$/, reason: 'D3, D4, D9: what the calculation leaves behind has these fields more', section: '5.5' },
   { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.sephand\.results\.(1\.items\.(length|13)|3\.items\.0\.rows\.[01]\.[34](\.|$))/, reason: 'D7: the same row and numbers in the stored page of the Quick Report', section: '5.5' },
   // ── end E5 ──
+  // ── repairs after seven people used the app, group R1 (shared parts; tests/repair66-r1.test.js) ──
+  { route: 'turbmeter', at: /^(model|json)\.results\.0\.items\.(length|1\d)$/, reason: 's9: the check lines that are not met (Reynolds, back pressure, cavitation, meter size) stand in the report too; until now it held only the word LOW inside two values', section: 'R1 s9' },
+  { route: 'turbmeter', at: /^(fingerprint|run\.(outputs|shown|run)|csv(@\d+)?)$/, reason: 's9: the hashes and the file with those lines', section: 'R1 s9' },
+  { route: 'prv', step: /^file opened/, at: /^(model|json)\.(inputs|results)\./, reason: 'g1: after a project file is opened every tab that was calculated is there again with its result; until now only the tab that was open', section: 'R1 g1' },
+  { route: 'prv', step: /^file opened/, at: /^(fingerprint|run\.|csv)/, reason: 'g1: the hashes and the file of those tabs', section: 'R1 g1' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.[a-z0-9]+\.(key|bad)$/, reason: 's9: the main answer of the page and its first line that is not met are kept beside the results, for the summary of the Quick Report', section: 'R1 s9' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_report_snapshots\.turbmeter\.results\.0\.items\.(length|1\d)$/, reason: 's9: the same lines in the stored page', section: 'R1 s9' },
+  // ── end R1 ──
 ];

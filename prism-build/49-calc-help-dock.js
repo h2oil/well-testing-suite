@@ -146,9 +146,9 @@
     exBtn(); if (top !== false) b.scrollTop = 0;
   }
   function exBtn() {
-    var x = box && cur && q('[data-help-ex]', box); if (!x) return; var mine = cur.route === route(), k = mine && kept()[place0()]; x.disabled = !mine; x.textContent = k ? 'Put my values back' : 'Load this example';
+    var x = box && cur && q('[data-help-ex]', box); if (!x) return; var mine = cur.route === route(), k = mine && kept()[place0()], other = k && k.t && k.t !== cur.id; x.disabled = !mine; x.textContent = k && !other ? 'Put my values back' : 'Load this example';
     var p = q('.hd-ex', box); if (!p) { p = D.createElement('p'); p.className = 'hd-ex help-note'; x.parentNode.parentNode.insertBefore(p, x.parentNode.nextSibling); }
-    p.textContent = !mine ? '' : !k ? 'Your own values are kept and come back when you leave the page.' : asLoaded(k) ? 'The example stands in the fields of this page. Your own values come back with this button, or when you leave the page. Until then Save and reports take the example.' :
+    p.textContent = !mine ? '' : other ? 'The fields hold the example of ' + (k.tt || 'another tab') + '. Your own values are kept and come back when you leave the page.' : !k ? 'Your own values are kept and come back when you leave the page.' : asLoaded(k) ? 'The example stands in the fields of this page. Your own values come back with this button, or when you leave the page. Until then Save and reports take the example.' :
       'You changed the example, so it stays. The values you had before are still kept: this button brings them back.';
   }
   function like(id, b) { var n = id.replace(/\d+/g, '#'); return /\d/.test(id) ? [].filter.call(b.querySelectorAll('[data-help-f]'), function (x) { return x.getAttribute('data-help-f').replace(/\d+/g, '#') === n; })[0] || null : null; }      // the same field in another row of a table: fl_w3_len has the line of fl_w1_len
@@ -211,7 +211,7 @@
   }
   function find(s) { if (!box) return; var h = el('s'); h.hidden = !s; q('[data-dock=search]', box).setAttribute('aria-expanded', s ? 'true' : 'false'); if (s) { el('q').value = ''; results(); el('q').focus(); } }
   function results() {
-    var v = el('q').value, l = el('l'); res = v.trim() ? H.search(v).slice(0, 12) : [];
+    var v = el('q').value, l = el('l'); res = v.trim() ? H.search(v, route()).slice(0, 12) : [];
     l.innerHTML = res.length ? res.map(function (r, i) { return '<button type="button" data-dock="hit" data-v="' + i + '">' + H.results(r) + '</button>'; }).join('') : v.trim() ? '<p class="help-note">No help topic matches.</p>' : '';
   }
   function go(key, section) {                         // a link, a search result, one level up
@@ -268,17 +268,21 @@
     if (k === here) return; here = k; r = kept()[k]; if (r && !mine[k]) leave(true);
   }
   var mine = {};                                      // loaded in this visit
+  function stay() { var a = resolve(), c = card(a.key); if (!c || c.key !== cur.key) pin = a; exBtn(); }      // the button changes the page, not the topic: the panel stays with the example it loaded
   function example() {
     var U = G.WTS_units, x = cur && cur.ex, k = place0(), r = kept()[k], l, S = G.WTS_state || {}, say = G.WTS_ui && G.WTS_ui.say ? G.WTS_ui.say : function () {};
     if (cur.route !== route()) return;
-    if (r) { putBack(k, r); calc(r.calc); exBtn(); say('Your values are back'); return; }
+    var other = r && r.t && r.t !== cur.id, before = other ? was : null, had = other ? r.had : null, base = null;
+    if (r && !other) { putBack(k, r); calc(r.calc); stay(); say('Your values are back'); return; }
+    if (other) { if (asLoaded(r)) { putBack(k, r); calc(r.calc); } else base = r; }      // the example of another tab goes out first; one that was changed is the user's work: it stays, and the values from before it are kept with the new ones
     if (!$(Object.keys(x.set)[0])) { var tb = q('#pgBody [role=tab][data-help="' + cur.id + '"]'); if (tb) tb.click(); }      // a tab that is drawn when it is opened (PRV)
     l = Object.keys(x.set).map(function (id) { var e = $(id); return e ? { id: id, v: val(e), b: e.localName === 'input' && e.type !== 'checkbox' && U && U.entryNow ? U.entryNow(e) : null } : null; }).filter(Boolean); if (!l.length) return;
     var c = nowOf(l.map(function (v) { return v.id; })); l.forEach(function (v) { v.c = c[v.id]; });
-    was = { k: k, s: {} }; Object.keys(S).forEach(function (n) { was.s[n] = S[n]; }); mine[k] = 1; r = { sys: sys(), calc: x.calc || '', had: !!snaps()[cur.route], l: l, n: {} }; busy = true;
-    try { l.forEach(function (v) { var e = $(v.id), n = x.set[v.id]; if (e.type === 'checkbox') { e.checked = !!n; fire(e, true); return; } if (e.localName !== 'input' || !(U && U.applyCanonical && typeof n === 'number' && U.applyCanonical(e, n) !== null)) e.value = String(n); fire(e, true); }); }
+    if (base && base.sys === sys()) l = l.map(function (v) { return base.l.filter(function (b) { return b.id === v.id; })[0] || v; }).concat(base.l.filter(function (b) { return !(b.id in x.set); })); else base = null;
+    was = { k: k, s: {} }; Object.keys(S).forEach(function (n) { was.s[n] = S[n]; }); if (before && before.k === k) was.s = before.s; mine[k] = 1; r = { sys: sys(), calc: x.calc || '', had: other ? had : !!snaps()[cur.route], l: l, n: {}, t: cur.id, tt: cur.title }; busy = true;
+    try { l.forEach(function (v) { if (!(v.id in x.set)) return; var e = $(v.id), n = x.set[v.id]; if (e.type === 'checkbox') { e.checked = !!n; fire(e, true); return; } if (e.localName !== 'input' || !(U && U.applyCanonical && typeof n === 'number' && U.applyCanonical(e, n) !== null)) e.value = String(n); fire(e, true); }); }
     finally { busy = false; }
-    r.n = nowOf(l.map(function (v) { return v.id; })); keep(k, r); calc(x.calc); was.n = Object.keys(S).filter(function (n) { return S[n] !== was.s[n] && n !== 'units'; }); exBtn(); say('The example is loaded');
+    r.n = nowOf(l.map(function (v) { return v.id; })); keep(k, r); calc(x.calc); was.n = Object.keys(S).filter(function (n) { return S[n] !== was.s[n] && n !== 'units'; }); stay(); say('The example is loaded');
   }
 
   function click(e) {
