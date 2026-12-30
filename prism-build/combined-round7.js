@@ -13659,9 +13659,11 @@ function createController(vizEl, mopts) {
         return supported3d;
     }
     function noThreeMsg() { return G.WTS_3d ? '3D needs WebGL 2, which isn’t available on this device' : '3D view unavailable'; }
+    // ? and F1 open the topic of the view on show: on the pane with the picture, on the tab Live and on the button that chooses the view
+    function viewTopic(id) { var k = /^(inside|train|lineup|ratings|cams|walk)$/.test(id) ? id : ''; ['wts_pane_live', 'wts_t_wts_live'].forEach(function (e) { setAttr(document.getElementById(e), 'data-help', k || 'live'); }); E.picks.forEach(function (q) { setAttr(q.el, 'data-help', k || 'views'); }); }
     function applyModeDom() {
         vizEl.setAttribute('data-mode', mode);
-        vizEl.setAttribute('data-pic', picId(mode));
+        vizEl.setAttribute('data-pic', picId(mode)); viewTopic(picId(mode));
         if (orig.title) setText(orig.title, classicNow() ? '' : 'Process view');          // the heading of a new picture in the report; today's views are printed under "Charts", as ever
         if (mode === '2d' && !flat2()) vizEl.setAttribute('data-sheet', ''); else vizEl.removeAttribute('data-sheet');
         barTools();
