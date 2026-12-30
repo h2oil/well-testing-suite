@@ -575,7 +575,7 @@ function own(cx) {
   function cellsText(q) { return [q.name].concat(q.cells.map(function (c) { return (c.pre ? c.pre + ' ' : '') + c.v + (c.u ? ' ' + c.u : ''); }), q.words).filter(String).join(', '); }
 
   cx.walk = { go: goStop, state: function () { return { at: at, yaw: yaw, pitch: pitch, zoom: zoom, cur: cur, stops: stops, still: still, list: list, signs: signs, quiz: quiz, cam: cam(), way: way, things: T, boxes: boxes, w: w, S: S, move: move, pick: pick, marks: marks }; } };
-  return L.world(cv, { getState: o.getState, getLive: o.getLive, fmt: o.fmt, fmtParts: o.fmtParts, units: o.units, onError: o.onError, key: function (view) { return stopsOf(view).join(); },
+  return L.world(cv, { getState: o.getState, getLive: o.getLive, fmt: o.fmt, fmtParts: o.fmtParts, units: o.units, onError: o.onError, gone: o.gone, key: function (view) { return stopsOf(view).join(); },
     plate: function (id, view) { return isIn(view, id); },
     drop: function (q, view) { if (!q.eq || !view.items[q.eq] || view.items[q.eq].draw === 'in') return false; var t = q.valve && R.TABLE.valves[q.valve]; return !(t && t.line && view.lines[t.line]); },      // an item that is out is not on the ground; a valve that stays with its pipe is
     add: function (m, view) { var W = wayOf(view, painted(view)), S1 = stopsOf(view), end = W.at[S1[S1.length - 1]]; m.part({ role: 'way', col: WAY, shadow: false }); strip(m, W, 0, end, 0.2); S1.forEach(function (id) { m.part({ role: 'ring', stop: id, col: BLUE, shadow: false }); ring(m, placeAt(W, W.at[id]), 0.42, 0.56, 0.02); }); },

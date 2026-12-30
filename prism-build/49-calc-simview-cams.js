@@ -290,7 +290,7 @@ function own(cx) {
   }
   // pics.n: the state asks for another picture, 2 = something has changed its form. lag: how long the last pictures held up the page (s, seen at the frame after them): a slow device gets fewer of them, so that the page and the test go on
   var pics = { n: 0 }, lag = 0, drew = false;
-  return L.world(cv, { getState: o.getState, getLive: o.getLive, fmt: o.fmt, fmtParts: o.fmtParts, units: o.units, onError: o.onError, own: true, sky: SKY, sun: [-30, 48], section: function (id) { return id === 'separator' || id === 'heater' || id === 'surge' || id === 'surge2' || id === 'gauge'; }, paint: function (q, v, base, api, id) { var c = CAMS.filter(function (k) { return k.id === id; })[0]; return c && !shown(c, q) ? { a: 0 } : null; } }).then(function (x) {
+  return L.world(cv, { getState: o.getState, getLive: o.getLive, fmt: o.fmt, fmtParts: o.fmtParts, units: o.units, onError: o.onError, gone: o.gone, own: true, sky: SKY, sun: [-30, 48], section: function (id) { return id === 'separator' || id === 'heater' || id === 'surge' || id === 'surge2' || id === 'gauge'; }, paint: function (q, v, base, api, id) { var c = CAMS.filter(function (k) { return k.id === id; })[0]; return c && !shown(c, q) ? { a: 0 } : null; } }).then(function (x) {
     if (over) { x.end(); throw new Error('given up'); } w = x; w.onBuilt = function () { aimAll(true); dDraw = dText = true; };
     return {
       caps: { live: true, zoom: true, quality: ['auto', 'high', 'low'], views: [['all', 'All cameras', '0']].concat(CAMS.map(function (c, i) { return [c.id, c.name, String(i + 1)]; })) }, stats: stats, pending: function () { return w && w.busy ? 1 : 0; },
