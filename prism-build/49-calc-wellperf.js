@@ -2234,7 +2234,7 @@
             var hm = thc - sfc.tHyd;
             add(hm < 0 ? 'fail' : hm < 10 ? 'warn' : 'ok', (hm < 0 ? '✗ Hydrate risk at the wellhead: THT is ' : hm < 10 ? '⚠ Hydrate margin only ' : '✓ Hydrate margin ') + _tempDiff(Math.abs(hm)) + (hm < 0 ? ' below the hydrate temperature' : ' at the wellhead') + ' (hydrate ' + _u(sfc.tHyd, 'temperature', 0, '°F') + (_fin(sfc.thtHyd) && _fin(sfc.tht) && Math.abs(sfc.thtHyd - sfc.tht) > 0.05 ? '; THT ' + _u(sfc.thtHyd, 'temperature', 0, '°F') + ' after J-T cooling' : '') + ').');
         }
-        if (_fin(sfc.tHyd) && G.WTS_gascompUi && !/water/.test(M.fluid.type)) { var gcn = G.WTS_gascompUi.gravityNote([sfc.thp], M.fluid.sgg); if (gcn) add('warn', '⚠ ' + gcn); }      // 6.8
+        if (_fin(sfc.tHyd) && G.WTS_gascompUi && !/water/.test(M.fluid.type)) { var gcn = G.WTS_gascompUi.gravityNote(_fin(sfc.pChokeDn) ? [sfc.thp, sfc.pChokeDn] : [sfc.thp], M.fluid.sgg); if (gcn) add('warn', '⚠ ' + gcn); }      // 6.8
         if (_fin(sfc.hydMarginDn) && _fin(sfc.tHydDn)) {
             var hd = sfc.hydMarginDn;
             add(hd < 0 ? 'fail' : hd < 10 ? 'warn' : 'ok', (hd < 0 ? '✗ Hydrate risk downstream of the choke: ' : hd < 10 ? '⚠ Hydrate margin downstream of the choke only ' : '✓ Hydrate margin downstream of the choke ') + _tempDiff(Math.abs(hd)) + (hd < 0 ? ' below the hydrate temperature' : '') + ' (' + _u(sfc.tChokeDn, 'temperature', 0, '°F') + ' against ' + _u(sfc.tHydDn, 'temperature', 0, '°F') + ' at ' + _u(sfc.pChokeDn_psig, 'pressureG', 0, 'psig') + ').');

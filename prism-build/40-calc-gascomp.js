@@ -1,7 +1,7 @@
 // ════════════════════════════════════════════════════════════════════
 // WTS — Round-9 data and engine module (no page): WTS_gascomp — the gas composition of a well (release 6.8)
 //
-// One analysis per well, stored in 'wts_gascomp' (saved per well and in project files like every other wts_ key), edited on Gas Properties, tab
+// One analysis per well, stored in 'wts_gascomp' (saved per well and in project files like every other wts_ key), edited on Gas PVT, tab
 // Composition (47-calc-gascomp-ui.js). The other pages read it from here. Field units: mol %, psia, °F, lb/ft³, cP, Btu/scf at 60 °F and 14.696 psia.
 //
 //   TABLE, ORDER                    components: M, Tc K, Pc bar, ω, HHV (gross, ideal, Btu/scf), C and H atoms, LFL (vol % in air), Cp° constants
@@ -120,7 +120,7 @@
         if (!G.PRiSM_pvt_correlations) { err('lib', 'The library of gas correlations is not loaded'); return r; }
         r.Tpr = (t + RANKINE) / pc.Tpc; r.Ppr = p / pc.Ppc; if (!(r.Tpr >= 1)) { r.tpcF = pc.Tpc - RANKINE; err('tpc', 'At this temperature part of this gas is liquid by the pseudo-critical rule (' + f(r.tpcF, 1) + ' °F). Z is not worked out.'); return r; }
         var z = dak(t, p, pc); if (!(fin(z) && z > 0)) { err('p', 'Z could not be solved at these conditions'); return r; }
-        r.z = z; r.rho = p * M / (z * R_GAS * (t + RANKINE)); r.bg = B.Pb_psia * z * (t + RANKINE) / ((B.Tb_F + RANKINE) * p);      // ft³ per scf of ideal gas at the base, as Gas Properties
+        r.z = z; r.rho = p * M / (z * R_GAS * (t + RANKINE)); r.bg = B.Pb_psia * z * (t + RANKINE) / ((B.Tb_F + RANKINE) * p);      // ft³ per scf of ideal gas at the base, as Gas PVT
         var v = G.WTS_gaspvt_viscosity ? G.WTS_gaspvt_viscosity(g, t, z, p, y.co2 || 0, y.h2s || 0, y.n2 || 0) : null; r.mu = v ? v.mu : null;
         var TK = (t + RANKINE) / 1.8, cp = 0; Object.keys(y).forEach(function (k) { cp += y[k] * cpAt(row(k).cp, TK); }); r.cp0 = cp; r.k0 = cp / (cp - R_J);
         var st = G.WTS_gaspvt_statePc ? G.WTS_gaspvt_statePc({ Tpc: pc.Tpc, Ppc: pc.Ppc, M: M, cp0: cp, p: p, t: t }) : null; r.kReal = st ? st.k : null; r.cpReal = st ? st.cp : null; r.c = st ? st.c : null; r.muJT = st ? st.muJT : null;
