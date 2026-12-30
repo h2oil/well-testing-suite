@@ -138,7 +138,7 @@ module.exports = [
       r = HS.check({ imgDir: fx.dir, moduleFile: fx.module, html: fx.html, fingerprints: false });
       assert.ok(has(r, /res-d\.webp is 90001 bytes, over its 90000-byte cap/), r.errors.join('\n'));
       assert.strictEqual(HS.capFor('desktop', undefined), 150000); assert.strictEqual(HS.capFor('phone', 'viewport'), 110000);
-      assert.strictEqual(HS.capFor('phone', '#x'), 70000); assert.strictEqual(HS.CAPS.totalBytes, 9750000); assert.strictEqual(HS.CAPS.files, 300);
+      assert.strictEqual(HS.capFor('phone', '#x'), 70000); assert.strictEqual(HS.CAPS.totalBytes, 10050000); assert.strictEqual(HS.CAPS.files, 300);
     },
   },
   {
@@ -264,7 +264,7 @@ module.exports = [
     wp: WP, opts: false,
     run(app, assert) {
       const want = ['prismAnalyse', 'prismStep', 'prismView', 'prismDfit', 'buildupDemo', 'modbusSimDemo', 'wellosDemo', 'wellosPicture', 'simReset', 'simRun', 'simFault', 'simRigup', 'simCard',
-        'simMenu', 'simTab', 'simEnter', 'simView', 'quickReport', 'metric', 'wpJob', 'wpView', 'wellAdd', 'welldynRun', 'wellosSpread', 'schemWell'];   // 5.6.1: wellosSpread (Surge tank Spread view); 6.0: schemWell (Well Schematic Builder); 6.4: simTab, simEnter (the tabs of the simulator, Enter in the values on top); 6.5: wpView (a step, part and view of Nodal Analysis)
+        'simMenu', 'simPicture', 'simTab', 'simEnter', 'simView', 'quickReport', 'metric', 'wpJob', 'wpView', 'wellAdd', 'welldynRun', 'wellosSpread', 'schemWell'];   // 5.6.1: wellosSpread (Surge tank Spread view); 6.0: schemWell (Well Schematic Builder); 6.4: simTab, simEnter (the tabs of the simulator, Enter in the values on top); 6.5: wpView (a step, part and view of Nodal Analysis)
       assert.deepStrictEqual(Object.keys(HS.ACTIONS).sort(), want.slice().sort(), 'the initial set of named actions');
       want.forEach((k) => {
         assert.ok(['install', 'fixed'].indexOf(HS.ACTIONS[k].clock) >= 0, k + ' clock mode');

@@ -684,6 +684,8 @@ function createController(root) {
         vp = K.picker({ cls: 'wts-b', host: function () { return root; }, name: function () { return 'Spread'; }, now: picShown, no3d: function () { var ok = false; try { ok = G.WTS_simView.isSupported('cad'); } catch (e) {} return ok ? '' : '3D view unavailable on this device'; }, choose: function (id) { var d = G.WTS_simView.def(id); if (d) choose(d.kind, id); } });
         return vp;
     }
+    // ? and F1 open the topic of the view on show; the six views are explained once, in the guide of the simulator
+    function viewTopic(id) { var k = /^(inside|train|lineup|ratings|cams|walk)$/.test(id) ? 'wts:' + id : ''; [[q('#wos_stage'), 'live'], [document.getElementById('wts_t_wellos_live'), 'live'], [vp.el, 'views']].forEach(function (x) { if (x[0] && x[0].getAttribute('data-help') !== (k || x[1])) x[0].setAttribute('data-help', k || x[1]); }); }
     function picShown() { if (vw() === 'spread' || pon()) return ''; var k = vw() === '3d' && !P3.failed ? '3d' : '2d'; return forced[k] || (k === '2d' && P2.failed ? 'classic2d' : pics[k]); }
     // The View menu, one element for the life of the page: what the new picture on show can do, its switches, and the choice of the picture. The choice is one per kind for
     // this page and the simulator page (WTS_live); it is stored only when the user picks one
@@ -1219,7 +1221,7 @@ function createController(root) {
         var cur = current(); liveNow = u.source === 'modbus' ? liveReadings(cur) : null; liveAl = u.source === 'modbus' ? liveAlarms(cur) : [];
         var X = spreadSync();
         Array.prototype.forEach.call(root.querySelectorAll('.wos-now'), function (e) { var sp9 = e.getAttribute('data-now') === 'sp', v9 = sp9 ? (X && X.now ? X.now('sp:GAS_RATE', station) : {}) : { v: cur.vals.tank_gas }, d9 = isNum(v9.v) ? disp(v9.v, ORFV) : null, t9 = 'Gas rate now: ' + (d9 ? d9.v + ' ' + d9.u : '—'); if (e.textContent !== t9) e.textContent = t9; });
-        if (vp) vp.refresh();
+        if (vp) { vp.refresh(); viewTopic(picShown()); }
         renderKpis(cur); renderChips(cur); renderComms(); renderAlarms(force); orificeSync();
         if (X) { X.renderCard(root, station); var sw = q('#wos_spwrap'); if (sw) sw.classList.toggle('rp-skip', vw() !== 'spread'); }      // on the page with every picture, in the report with the Spread picture as before
         if (X && vw() === 'spread') X.draw(q('#wos_sp'), station); else drawLevels(cur);

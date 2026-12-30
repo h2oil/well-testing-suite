@@ -61,7 +61,8 @@ const DEFAULT_MASK = ['#appVersionLabel', '.wtsl-clock', '[data-h="clock"]', '[d
 // ── Size caps (§3.6) ─────────────────────────────────────────────────────
 const CAPS = {
   'desktop:viewport': 150 * 1000, 'desktop:crop': 90 * 1000, 'phone:viewport': 110 * 1000, 'phone:crop': 70 * 1000,
-  totalBytes: 9.75 * 1000 * 1000, files: 300, moduleBytes: 9.25 * 1000,   // 8.7 kB: owner decision Q13 option 1 (plan §3.6); +0.2 for the SIM-FOLLOWUP shots (lead, WP-HC); +0.05 DFIT (WP7); +0.05 wellperf (WP10, from the help pool); Q21 (owner, 2026-11-13): images 8 → 8.15 MB (measured 8,110,924 with the six Well Performance B shots), module 8.8 → 9 kB (measured 8,914); Well Dynamics v4.6 (integrator, 2026-11-14, Q21 rule: the measured need of both lines merged): images 8.15 → 8.27 MB (measured 8,254,838 with the three Well Dynamics shots), module 9 → 9.1 kB (measured 9,001); 6.0 (docs/WELL-SCHEMATIC-PLAN.md section 16, raise by the measured need): images 8.27 → 8.53 MB (measured 8,501,124 with the six Well Schematic Builder shots), module 9.1 → 9.21 kB (measured 9,196); 6.3 (docs/UI-PLAN.md, raise by the measured need): images 8.55 → 9.15 MB (measured 9,113,254: every picture taken again with the new header, more of the page fits on each), module 9.21 → 9.25 kB (measured 9,218)
+  totalBytes: 10.05 * 1000 * 1000, files: 300, moduleBytes: 9.4 * 1000,   // 6.7: seven pictures of the views of the simulator (measured need; for the owner's sign-off)
+    // 8.7 kB: owner decision Q13 option 1 (plan §3.6); +0.2 for the SIM-FOLLOWUP shots (lead, WP-HC); +0.05 DFIT (WP7); +0.05 wellperf (WP10, from the help pool); Q21 (owner, 2026-11-13): images 8 → 8.15 MB (measured 8,110,924 with the six Well Performance B shots), module 8.8 → 9 kB (measured 8,914); Well Dynamics v4.6 (integrator, 2026-11-14, Q21 rule: the measured need of both lines merged): images 8.15 → 8.27 MB (measured 8,254,838 with the three Well Dynamics shots), module 9 → 9.1 kB (measured 9,001); 6.0 (docs/WELL-SCHEMATIC-PLAN.md section 16, raise by the measured need): images 8.27 → 8.53 MB (measured 8,501,124 with the six Well Schematic Builder shots), module 9.1 → 9.21 kB (measured 9,196); 6.3 (docs/UI-PLAN.md, raise by the measured need): images 8.55 → 9.15 MB (measured 9,113,254: every picture taken again with the new header, more of the page fits on each), module 9.21 → 9.25 kB (measured 9,218)
 };
 const capFor = (view, target) => CAPS[view + ':' + (isViewport(target) ? 'viewport' : 'crop')];
 const isViewport = (target) => target == null || target === 'viewport';
@@ -278,6 +279,17 @@ const ACTIONS = {
       await simQuiet(s);
     }
     await s.advance(32);
+  } },
+  // 6.7: a view by its id through the button at the picture ('list' = only its list, left open). Waits until the view stands, runs half a minute of test time and draws it again
+  simPicture: { clock: 'install', run: async (s, id) => {
+    const press = () => s.page.evaluate(() => { const b = Array.from(document.querySelectorAll('#wts_live button')).filter((e) => /^View: /.test(e.getAttribute('aria-label') || '') && e.getClientRects().length)[0]; if (!b) throw new Error('no button for the views'); b.click(); });
+    await press(); await s.advance(100);
+    if (id === 'list') { await until(s, () => s.page.evaluate(() => !!document.querySelector('#wts_live .svpop')), 'the list of views'); return; }
+    await mustClick(s, '#wts_live .svpop-r[data-v="' + String(id) + '"]', 'view ' + id);
+    await until(s, () => s.page.evaluate((v) => { const l = document.getElementById('wtsl_loading'), e = document.getElementById('wts_viz'); return !!e && e.getAttribute('data-pic') === v && !!document.querySelector('#wtsl_stage .wsv') && (!l || getComputedStyle(l).display === 'none' || !l.offsetParent); }, String(id)), 'the view ' + id);
+    if (id === 'walk') { await s.page.evaluate(() => { const b = Array.from(document.querySelectorAll('.svk-row button')).filter((e) => e.textContent === 'Separator')[0]; if (b) b.click(); }); }
+    await liveSim(s, 'if (sim.setSpeed) sim.setSpeed(a); sim.play();', id === 'cams' ? 600 : 10); await steps(s, 6000);      // the four cameras after an hour of test time: their curves are the point
+    await liveSim(s, 'sim.pause();', null); await simQuiet(s); await steps(s, 1000); if (s.render) await s.render();
   } },
   // Well Dynamics (v4.6): {ex, preset, h, tab} — load the Well Performance example ex ('oil' | 'gas' | 'gl' | …; the gas-lift example
   // designs its valves in a Job, so the action waits for them), open Well Dynamics, apply the preset and run it to h simulated hours

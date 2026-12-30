@@ -7,12 +7,13 @@ G.WTS_helpContent = G.WTS_helpContent || { guides: {}, factories: [] };
 G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-wellos', routes: ['wellos'], build: function () {
 function flow(n) { return { kind: 'flow', name: n }; }
+var SEEN = { kind: 'manual', reason: 'the views are drawn by the browser: tests/help-views.test.js mounts each one and reads the printed words' };
 var READ = { kind: 'manual', reason: 'the device answers a moment later: tests/help-livedata.test.js presses the buttons and reads the numbers' };
-return { guides: { wellos: { route: 'wellos', reviewed: 'v6.6', reviewedSrc: 'a0aad177', units: 'dual',
-keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale', 'cumulative', 'totaliser', 'flat-line', 'viewer', 'full screen', 'annulus', 'surge tank', 'orifice', 'spread'],
+return { guides: { wellos: { route: 'wellos', reviewed: 'v6.7', reviewedSrc: 'a77e7908', units: 'dual',
+keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale', 'cumulative', 'totaliser', 'flat-line', 'viewer', 'full screen', 'annulus', 'surge tank', 'orifice', 'spread', 'view', 'valve line-up', 'pressure ratings'],
 purpose: 'Shows the running test on one screen: readings, picture, trends, alarms, meter and a log, from the gauges or from the simulator.',
 notDocumented: [{ pattern: '^wts_t_', why: 'the tabs' }, { pattern: '^wos_(srcb|send|more|ser|unl)$', why: 'menus, explained as results' }],
-boldExempt: ['Enter', 'Esc', 'Viewer', 'Edit layout', 'Add tile', 'Reset to default', 'Done', 'Size S', 'Apply', 'Trend', 'Pair', 'Meter', 'Gauge / bar', 'Spread', 'Generic', 'Ack', 'Alarms CSV', '■ Stop logging'],
+boldExempt: ['Enter valves as found', 'Enter your ratings', 'Save', 'Enter', 'Esc', 'Viewer', 'Edit layout', 'Add tile', 'Reset to default', 'Done', 'Size S', 'Apply', 'Trend', 'Pair', 'Meter', 'Gauge / bar', 'Spread', 'Generic', 'Ack', 'Alarms CSV', '■ Stop logging'],
 refs: [{ std: 'ANSI/ISA-18.2', note: 'alarm states and acknowledgement' }, { std: 'AGA Report No. 3', note: 'orifice gas rate of the meter' }],
 related: ['modbus', 'historian', 'prism', 'wts'],
 shots: [
@@ -22,9 +23,9 @@ shots: [
 topics: [
 { id: 'live', title: 'Live', keywords: ['form data', 'Modbus data', 'tiles', 'picture', '3D', 'P&ID', 'speed', 'pause'],
 quick: ['Press the button with the dot at the right. **Modbus data** is the real well, **Form data** is the simulator to learn with.', 'No tags yet? The line that comes up offers a template, the set-up page and a **Demo device**.', 'Read the tiles from left to right. A dot of colour or a word such as HI needs a look.',
-'Choose the picture: **3D** or **2D**. **View ▾** has zoom and more pictures.', 'Look at the alarms and the volumes at the right.', 'Open **Trends** when a tile moves in a way you do not expect.'],
+'The button with the name of the view opens ten ways to see the spread: [[wellos#views|Views]]. **3D** and **2D** stand beside it.', 'Look at the alarms and the volumes at the right.', 'Open **Trends** when a tile moves in a way you do not expect.'],
 inputs: ['Data~~~Form data~The page remembers the choice. With Modbus data it reads the devices as soon as it opens, and the Historian records the tags.', 'Speed~~~1×~Form data only. Tanks fill 60 times faster at 60×.',
-'Pause polling~~~~Stops the readings of all pages. The values turn stale and the volumes stand still.', 'Picture~~~3D~3D is the model of the spread, 2D its flow sheet. With the surge tank template there is Spread as well. 2D comes by itself where 3D cannot run.',
+'Pause polling~~~~Stops the readings of all pages. The values turn stale and the volumes stand still.', 'Picture~~~3D~3D is the model of the spread, 2D its flow sheet. With the surge tank template there is Spread as well. 2D comes by itself where 3D cannot run. More: [[wellos#views|Views]].',
 'Change the conditions →~~~~Form data takes its well from [[wts]]. Change pressure, choke or rates there.'],
 outputs: ['Tiles~[[glossary#fwhp|WHP]], separator, rates, [[glossary#gor|GOR]] and water cut. In Modbus data only linked readings have a tile. The line at the left is green when good. Amber is stale or near a limit, red is bad or over it.',
 'GOR (sep)~Gas rate over oil rate, both from the tiles. It jumps when the oil dumps in batches: look at the trend.', 'Tank gas, total GOR~Gas that leaves the surge tank, added to the separator gas. Needs the meter under Meter, or the flow of the simulator page.',
@@ -35,7 +36,16 @@ method: ['A reading is good while it is fresh. After three missed polls it is st
 limits: ['A picture for the eye, not a safety system. ESD and pilots work without it.', 'Values run while this page or the Modbus page is open.', 'The volumes are kept on this device, not in the project file.'],
 example: { title: 'The page as it opens', noLoad: true, setup: ['**Form data**, speed 1×, nothing changed on [[wts]].'], result: ['Wellhead {{3000|pressureG}}, separator about {{150|pressureG}}, water cut 16.7 %.', 'GOR about {{10000|gor}}: 10 million cubic feet of gas with 1,000 barrels of oil a day.'], check: flow('live') },
 problems: ['It opens on Form data~No live values were running on [[modbus]]. Start them there, or pick **Modbus data** here.', 'A tile shows a dash~The value cannot be worked out, or its tag has no valid reading. **All values** names the reason.', 'The picture stays empty~3D needs the graphics of the device. Take **2D**.', 'The rate reads well, the volume too low~There were gaps. The grey line under the volume counts them.', 'The values stand still~Look at the button at the top: paused, or the device is in error.'],
-related: ['wellos:viewer', 'modbus:devices'] },
+related: ['wellos:views', 'wellos:viewer', 'modbus:devices'] },
+{ id: 'views', title: 'Views in Mini WellOS', keywords: ['view', 'picture', 'CAD model', 'P&ID', 'see inside', 'process train', 'valve line-up', 'pressure ratings', 'four cameras', 'walk the line', 'spread'],
+quick: ['Press the button with the name of the view, in the row over the picture. The list shows ten views.', 'The views are those of the simulator. Read [[wts#views|Views]] for what each one is best for.', 'With **Modbus data** look for “not linked” and “?”: the view does not know these. Link the tag, or go and look.', 'For the line-up press **Enter valves as found** in the panel of [[wts#lineup|Valve line-up]].', 'For the ratings enter shut-in pressure and relief settings in the panel of [[wts#ratings|Pressure ratings]].'],
+inputs: [], outputs: ['Form data~The spread with the readings of the form, as on the page [[wts]]. The views show it, they do not work it.', 'Modbus data~Only linked readings. The rest is grey, a dash or “not linked”.', '[[wts#inside|See inside]]~Levels of linked tags. Sand cannot be chosen: no tag tells about it. A choke without a known bore is not to scale.', '[[wts#train|Process train]]~Pressure and temperature at the linked places, dotted where nothing is read between them. No speed and no gas share.',
+'[[wts#lineup|Valve line-up]]~Hand valves read “not known” until you enter them. A valve with a tag stands as its tag says.', '[[wts#ratings|Pressure ratings]]~The worst case stays empty until you enter the shut-in wellhead pressure and the relief settings.', '[[wts#cams|Four cameras]]~Linked readings come first. The curves count real time, also in Form data at 10×.', '[[wts#walk|Walk the line]]~Hand valves say “Hand valve, no signal”. The cards have no buttons.', 'Spread~With a surge tank template its own drawing stands beside 3D and 2D. A press on a view of the list leaves it.'],
+verdicts: [], method: ['The choice is shared with the simulator page and kept on this device.', 'What you enter in the panels belongs to the well and is the same on both pages.'],
+limits: ['Nothing on the plant can be worked from a view.', 'A picture for the eye, not a safety system.'],
+example: { title: 'Pressure ratings with the demo device', noLoad: true, setup: ['Modbus data with the **Demo device**, then the view Pressure ratings.'], result: ['The panel asks for the shut-in wellhead pressure and the settings of the two relief valves. Every rating reads “example”.', 'Press **Enter your ratings**, fill them in and **Save**: the worst case is there.'], check: SEEN },
+problems: ['I press a valve and nothing moves~Right: Mini WellOS only shows. Work the valve on site, or in the simulator.', 'The list does not show Spread~Press **Spread** beside 3D and 2D.', 'A temperature is missing in Process train~Its tag is not linked. Do that under Tags of [[modbus]].'],
+related: ['wts:views', 'modbus:tags', 'wellos:live'] },
 { id: 'trends', title: 'Trends', keywords: ['chart', 'window', 'lines', 'history'],
 quick: ['Open **Trends**. Choose the window: **5 min** for a choke change, **2 h** for stability.', 'Press **Lines** and tick up to six readings.', 'Every line has its own lane. The two small numbers are its highest and lowest value in the window.',
 'Look for a level that climbs while its valve is open, or a pressure that saws.', 'Press **Historian →** for anything older. Lines and window go along.'],

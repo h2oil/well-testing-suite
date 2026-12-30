@@ -27,8 +27,9 @@ const see = (id, rig) => (app) => { base(app, rig); card(app, id); app.click(app
 const menu = (k) => (app) => { base(app); K.open(app, k); };
 
 module.exports = {
-  topics: ['live', 'strip', 'upsets', 'setup', 'rigup', 'choke', 'ck2', 'heater', 'desander', 'separator', 'surge', 'surge2', 'gauge', 'lp', 'results', 'trends'],
-  states: [['live', (app) => { base(app); app.click('wts_t_wts_live'); app.flush(50); }], ['live', menu('start')], ['live', menu('view')], ['live', (app) => { base(app); sim(app).setFault('oilDumpStuckClosed', true); run(app, 900, (s) => s.esd.tripped); app.click('wts_t_wts_live'); app.flush(50); }], ['live', see('wellhead')], ['live', see('esd')], ['live', (app) => { base(app); app.click(app.find('#wts_live .wtsl-line [data-act="alarms"], #wts_live [data-act="alarms"]')); app.flush(300); }],
+  topics: ['live', 'views', 'inside', 'train', 'lineup', 'ratings', 'cams', 'walk', 'strip', 'upsets', 'setup', 'rigup', 'choke', 'ck2', 'heater', 'desander', 'separator', 'surge', 'surge2', 'gauge', 'lp', 'results', 'trends'],
+  elsewhere: ['inside', 'train', 'lineup', 'ratings', 'cams', 'walk'],      // 6.7: the six views need graphics: help-views.test.js opens them with a stand-in and looks for the same things
+  states: [['live', (app) => { base(app); app.click('wts_t_wts_live'); app.flush(50); }], ['views', (app) => { base(app); app.click(app.findAll('#wts_live button').find((b) => /^View: /.test(b.getAttribute('aria-label') || ''))); app.flush(50); }], ['live', menu('start')], ['live', menu('view')], ['live', (app) => { base(app); sim(app).setFault('oilDumpStuckClosed', true); run(app, 900, (s) => s.esd.tripped); app.click('wts_t_wts_live'); app.flush(50); }], ['live', see('wellhead')], ['live', see('esd')], ['live', (app) => { base(app); app.click(app.find('#wts_live .wtsl-line [data-act="alarms"], #wts_live [data-act="alarms"]')); app.flush(300); }],
     ['live', (app) => { base(app); dbg(app).openCushion(); app.click('wtsl_cush_V'); app.flush(50); }],
     ['strip', (app) => { base(app); app.click('wts_Pwh'); app.flush(50); }], ['strip', (app) => { base(app); app.click(app.find('#wts_bean_cell .wts-u')); app.flush(50); app.click('wts_beanFix'); app.flush(50); }],
     ['upsets', menu('upsets')], ['upsets', (app) => { menu('upsets')(app); app.click(K.row(app, 'upsets', 'upsets-out')); app.flush(50); }],

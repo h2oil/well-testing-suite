@@ -39,7 +39,7 @@
     "gensz": "view-d 1280 800 e74aaf1c,view-p 780 1688 ea6214bc",
     "h2sroe": "res-d 239 229 04de10e8,view-d 1280 800 c7509a39,view-p 780 1688 e555830c",
     "heater": "view-d 1280 800 df6d3121,view-p 780 1688 79781b8f",
-    "help": "view-d 1280 800 0df5991d,view-p 780 1688 2bbedb60",
+    "help": "view-d 1280 800 9b39db6b,view-p 780 1688 d3aa670b",
     "historian": "export-d 1014 292 44ed785c,view-d 1280 800 5c33bddf,view-p 780 1688 6d532dfe",
     "home": "phone-p 780 1688 39525ca0,view-d 1280 800 634e3607",
     "hydrate": "sum-d 1019 352 6bbcdcf5,view-d 1280 800 f3ad86fb,view-p 780 1688 4d97cf38",
@@ -74,14 +74,14 @@
     "vessel": "view-d 1280 800 2abc034d,view-p 780 1688 1ff0fa3a",
     "welldyn": "gl-d 1280 800 a74fca56,run-d 1280 800 be03e8cf,wb-p 592 552 6179a31f",
     "wellkill": "res-d 517 165 db7542ab,view-d 1280 800 7697c1d5,view-p 780 1688 6decba6c",
-    "wellos": "modbus-d 1014 153 9e919a25,spread-d 694 210 8b6adfbb,view-d 1280 800 3db68fa5,view-p 780 1688 7d161f98",
+    "wellos": "modbus-d 1014 105 2256bf66,spread-d 674 378 69a8094a,view-d 1280 800 e32a9ac5,view-p 780 1688 c05bba82",
     "wellperf": "env-d 611 296 9a570149,esp-d 611 285 776a38e2,esp-p 764 586 fa72afaf,gld-d 611 258 247225fa,ltab-d 611 273 eb9f7a38,sys-d 611 466 463b27b9,wells-d 611 228 f0467cfc",
     "wells": "view-d 1280 800 ccdce513,view-p 780 1688 cb4dff5e",
-    "wts": "card-d 296 542 35b8407f,card-p 760 832 04490395,rigup-d 1014 602 6bbe88c1,tb-d 1014 752 e0ddefbb,view-d 1280 800 91d3f0a4,view-p 780 1688 dcc609ec"
+    "wts": "card-d 296 542 35b8407f,card-p 760 832 d739987a,rigup-d 1014 602 a60d2ed3,tb-d 1014 752 44187a41,v-cams-d 1012 558 12817154,v-inside-d 1012 558 fa7382f9,v-lineup-d 1012 558 c73e202b,v-ratings-d 1012 558 95691426,v-train-d 1012 558 4aabc149,v-walk-d 1012 558 2273bec8,view-d 1280 800 53e22b50,view-p 780 1688 d617ce3d,viewlist-d 1014 752 4ed330a3"
   };
   var M = G.WTS_helpManifest = G.WTS_helpManifest || {};
-  M.count = 233;
-  M.bytes = 9612830;   // total size of the image files (the offline download label)
+  M.count = 240;
+  M.bytes = 10036008;   // total size of the image files (the offline download label)
   M.data = D;
   M.base = 'help/img/';
   // get(folder, shot, view) → {file, src, w, h, v} or null; view "desktop" | "phone"; base overrides M.base

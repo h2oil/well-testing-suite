@@ -198,6 +198,15 @@ A user's own pressure (rating) is kept in psig and shown through `cx.o.fmt(v, 'p
 
 Limits: letters 11 px, targets 40 px for fingers, at rest no drawing, `_simview-limits.js` (`view`) for time and shapes, 5 MB after 25 times in and out.
 
+### 4.10 Help (record)
+
+- Topics `views`, `inside`, `train`, `lineup`, `ratings`, `cams`, `walk` stand in `48-calc-help-t-wts.js`. Mini WellOS has one topic of its own, `wellos:views` (what differs there), and links to these. A changed switch, button or
+  panel word of a view belongs into its topic in the same branch: `tests/help-views.test.js` (HV3) reads the mounted view and looks for every switch and button in the topic, HV4 does the worked examples.
+- `?` and F1 open the topic of the view on show: `viewTopic(id)` in `38-wts-live.js` and `63-wellos.js` sets `data-help` on the picture, on the tab Live and on the button that chooses the view (`views` for the CAD model, the P&ID and the
+  classic pictures, whose tab keeps the topic `live`). A new view needs its id in both.
+- Pictures `viewlist-d` and `v-<id>-d` in `help/img/wts/`: action `simPicture` in `help-shots.js`.
+- The view files count for the review stamp of the guide `wts` (`SRC_OVERRIDE` in `help-content.test.js`): after a change of a view read its topic again and stamp.
+
 ## 5 Record of 6.7
 
 **Built.** The base (kit, picker on both pages, looks and windows of the CAD model, record per well, bench and check tool), then the six views, each built in its own branch, checked by a second engineer against the raw state of
