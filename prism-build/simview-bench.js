@@ -179,8 +179,8 @@ async function main(argv) {
   const limit = (ok, t) => { if (!ok) { over++; say('      over the limit: ' + t); } };
   try {
     for (const box of o.boxes) {
-      const s = await P.freshSession(br, { base: srv.base, viewport: { width: Math.max(box.w, 320), height: Math.max(box.h, 320) }, scale: o.scale, seed: { h2viz3d_prefs: { mode: '2d', speed: 10 } }, initScripts: [glCounter] }), ev = (f, a) => s.page.evaluate(f, a);
-      await ev('window.__cases=(function(){var module={exports:{}};\n' + fs.readFileSync(path.join(__dirname, 'tests/_simview-cases.js'), 'utf8') + '\nreturn module.exports;})();0'); await ev(standin); await ev(workings);
+      const s = await P.freshSession(br, { base: srv.base, viewport: { width: Math.max(box.w, 320), height: Math.max(box.h, 320) }, scale: o.scale, seed: { h2viz3d_prefs: { mode: '2d', speed: 10, pic2d: 'classic2d', pic3d: 'classic3d' } }, initScripts: [glCounter] }), ev = (f, a) => s.page.evaluate(f, a);
+      await ev('window.__cases=(function(){var module={exports:{}},require=function(){return {classicPictures:function(){}};};\n' + fs.readFileSync(path.join(__dirname, 'tests/_simview-cases.js'), 'utf8') + '\nreturn module.exports;})();0'); await ev(standin); await ev(workings);
       await ev(([ids, inp]) => __sb.flows(ids, inp), [o.cases.map((c) => c.id), o.inputs]); await ev(([w, h, m]) => __sb.stage(w, h, m), [box.w, box.h, !!o.metric]); if (!res.runs.length) say('page ready after ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s; pictures go to ' + out);
       const c4 = o.cardBox, insets = { top: box.insets[0], bottom: box.insets[1], left: box.insets[2], right: box.insets[3], card: c4 ? { x: c4[0], y: c4[1], w: c4[2], h: c4[3] } : null }, opts = {}; if (o.opt) o.opt.split(',').forEach((k) => { const p = k.split('='); opts[p[0]] = p.length < 2 || p[1] === 'true' ? true : p[1] === 'false' ? false : isFinite(+p[1]) ? +p[1] : p[1]; });
       const how = { insets, options: opts, quality: o.quality, overlay: o.overlay, labels: o.labels, view: o.view, focus: o.focus, select: o.select, zoom: o.zoom, eval: o.eval }, cdp = await s.page.context().newCDPSession(s.page);
