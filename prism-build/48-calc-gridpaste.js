@@ -18,6 +18,7 @@
 //   aside(line, title)           a line that is always there: as a fold with that title, or out of sight without one. It stays in the report
 //   lists(root, {id: px})        a list with long texts gets the line, its name px wide; the whole text is its tooltip
 //   wrong(F)                     a tab with a field that is not right shows ✗
+//   notes(F)                     several "Notes" of a result under one line Method and limits (each stays a note of its own in the report: at most 600 characters, 6.8)
 //   opening(ids)                 do all these fields still hold what the page opened with?
 //   example(boxes, on)           these boxes hold example values: they stay out of every report (data-rp-example)
 // ════════════════════════════════════════════════════════════════════
@@ -148,6 +149,9 @@
         Object.keys(map || {}).forEach(function (id) { var e = $(id), g = e && e.closest('.fg-item'); if (!g || g.__wide) return; g.__wide = true; g.style.gridColumn = '1 / -1'; if (big) { g.style.gridTemplateColumns = 'minmax(0,1fr)'; e.style.gridColumn = '1 / -1'; g.style.rowGap = '2px'; } else g.style.gridTemplateColumns = map[id] + 'px minmax(0,1fr)'; });      // with the larger letters of a touch screen the name stands over it
         [].forEach.call(root.querySelectorAll('.wts-line select'), function (e) { e.title = shown(e); });
     }
+    function notes(F) {
+        F.res.forEach(function (r) { var l = [].filter.call(r.querySelectorAll('.wts-fold'), function (x) { return /^Method and limits/.test((x.querySelector('.wts-fold-t') || x).textContent); }); l.slice(1).forEach(function (x) { var p = x.querySelector('.wts-fold-p'), q = l[0].querySelector('.wts-fold-p'); while (p && p.firstChild) q.appendChild(p.firstChild); x.remove(); }); });
+    }
     function wrong(F) { if (F.panes) [].forEach.call(F.root.querySelectorAll('.input-err'), function (e) { var p = e.closest('[data-wts-pane]'); if (p && F.root.contains(p)) p.getAttribute('data-wts-pane').split(/\s+/).forEach(function (t) { F.panes.mark(t, 'bad', 'an entry is not right'); }); });
         var l = F.root.querySelectorAll('.val-error li'), U = G.WTS_units, e = [].filter.call(F.root.querySelectorAll('.input-err'), function (x) { return shown(x) !== '' && x.getClientRects().length; })[0];      // a phone: the lines stand far below the fields, so one is said at its field too
         if (l.length === 1 && e && U && U.entryNote && l[0].getClientRects().length && l[0].getBoundingClientRect().top > G.innerHeight) U.entryNote(e, l[0].textContent);
@@ -159,7 +163,7 @@
         }); }; if (U && U.runCanonical) U.runCanonical(go); else go(); return same;
     }
     function example(boxes, on) { [].forEach.call(boxes || [], function (b) { if (!b) return; if (on) b.setAttribute('data-rp-example', ''); else b.removeAttribute('data-rp-example'); }); }
-    G.WTS_gridPaste = { opening: opening, example: example, read: read, box: box, mount: mount, cells: cells, write: write, offer: offer, closed: closed, aside: aside, lists: lists, wrong: wrong };
+    G.WTS_gridPaste = { opening: opening, example: example, read: read, box: box, mount: mount, cells: cells, write: write, offer: offer, closed: closed, aside: aside, lists: lists, wrong: wrong, notes: notes };
 })();
 
 // === SELF-TEST ===

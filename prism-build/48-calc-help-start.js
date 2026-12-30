@@ -167,11 +167,22 @@ S('schematic', 'Send to ▾, Nodal Analysis: Send the strings. The survey, the g
 S('wellperf', 'Well, Strings, perfs now has the strings; enter the perforations there, and the survey when the drawing has none.')] },
 { id: 'asmrecord', title: 'Record an assembly with a QR code', purpose: 'Serial numbers, lengths, torque, drift and tests on one sheet.', steps: [
 S('schematic', 'Select the rows of the assembly, then Assemblies, From selected rows ([[schematic#assemblies|records]]).', 'record number'),
-S('schematic', 'Fill in Items, Make-up, Drift and Tests; Release as Rev A; Print sheet.', 'fingerprint, QR code')] }];
+S('schematic', 'Fill in Items, Make-up, Drift and Tests; Release as Rev A; Print sheet.', 'fingerprint, QR code')] },
+{ id: 'leaktest', title: 'Test a downhole safety valve for leaks', purpose: 'The leak past the closed valve against the limit of your rule.', steps: [
+S('leakrate', 'Volume: Take from ▾ brings the pipes above the valve from the Well Schematic; or choose them from the list.', 'closed volume'),
+S('leakrate', 'Test: temperature, gauge, limit. Plan the test then says how long it has to last.', 'shortest useful time'),
+S('leakrate', 'Bleed down above the closed valve, wait until pressure and temperature change evenly, then type or import the readings.', 'leak rate with its ±'),
+S('leakrate', 'Read the line at the top ([[leakrate#test|what the marks mean]]) and print the page with the readings.', 'verdict')] },
+{ id: 'tvdatdepth', title: 'Get the TVD at a depth', purpose: 'From measured depth to true vertical depth, and back.', steps: [
+S('welldepth', 'Depths: type the survey, or bring it in with Import ▾ or Take from ▾.', 'stations with TVD'),
+S('welldepth', 'Look up: type the depth. From TVD back it lists every place where the well passes it.', 'TVD, angle')] }];
 
 var glossary = {
 bean: { term: 'bean', variants: ['beans'], def: 'A fixed choke. Its size is the bore in 64ths of an inch: a 32 bean is 32/64 in.' },
 bsw: { term: 'BS&W', variants: ['basic sediment and water'], def: 'Basic sediment and water: the water and solids in the oil, in % of volume.' },
+closedvol: { term: 'closed volume', variants: ['closed volumes'], def: 'The space between a closed barrier and the next closed valve. Its size turns a pressure change into a leak rate.' },
+inflowtest: { term: 'inflow test', variants: ['inflow tests', 'negative test'], def: 'Test of a barrier from the side it has to hold: the pressure on the other side is bled down and watched for a rise.' },
+thermalbu: { term: 'thermal build-up', variants: [], def: 'Rise of pressure in a closed volume because it warms, not because something leaks in.' },
 cushion: { term: 'cushion', variants: ['cushions', 'water cushion', 'nitrogen cushion'], def: 'A liquid column (water, brine or diesel) or nitrogen placed in the test string above the tester valve. It limits the drawdown and the collapse load when the valve opens. It is unloaded first, usually to the burner.' },
 skin: { term: 'skin', variants: ['skin factor', 'mechanical skin'], def: 'A dimensionless number for the extra pressure drop near the wellbore. Positive: damage. Negative: a stimulated well.' },
 critical: { term: 'critical (sonic) flow', variants: ['choked flow', 'sonic flow'], def: 'Flow through a choke at sonic speed, below a P2/P1 of about 0.55. The rate then does not depend on the downstream pressure.' },

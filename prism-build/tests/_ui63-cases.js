@@ -48,6 +48,9 @@ const WP_STEPS = [['gas well', WP_NEW('gas')], ['bean for a rate', WP_SET([['wp_
   ['studies', WP_ACT(5, 'sens')], ['bean schedule', WP_ACT(5, 'beans')], ['comparison', WP_ACT(6, 'match')], ['tuning', WP_ACT(6, 'tune')], ['tuning used', 'var b = document.querySelector("[data-act=tuneapply]"); if (b) b.click();']];
 // gaslift, gasdeliv, oilipr: values by name in Field units ('' = empty, a word = the choice of a list), one event each, then the calculation; the fields stand in another order
 // since 6.5, so what `edge` does by position (first number empty, last choice) is done here by name
+// a leak test and a survey (6.8)
+const LEAK = (o) => { const v = { lr_what: 'sssv', lr_mode: 'press', lr_dir: 'in', lr_fill: 'gas', lr_leak: 'gas', lr_psrc: 2400, lr_T: 80, lr_dT: 1, lr_lim: 'us_sssv', lr_Vx: 2, lr_H: 1480, lr_s_k_1: 'in', lr_s_tub_1: 'tubing-3.5-9.3', lr_s_top_1: 0, lr_s_bot_1: 1500 }; [500, 505, 511, 516, 521, 527, 532].forEach((p, k) => { v['lr_t_' + (k + 1)] = 5 * k; v['lr_p_' + (k + 1)] = p; }); return PERF('calcLeakRate', Object.assign(v, o)); };
+const PATH = (o, l, c) => { l.forEach((r, k) => r.forEach((x, j) => { o['wdp_' + c[j] + '_' + (k + 1)] = x; })); return PERF('calcWellDepth', o); };
 const PERF = (calc, o) => `var v = ${JSON.stringify(o)}; Object.keys(v).forEach(function (id) { var e = document.getElementById(id), x = v[id]; if (!e) throw new Error(id); if (typeof x !== "number" || window.WTS_units.applyCanonical(e, x) === null) e.value = String(x); e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); }); window.${calc}();`;
 // the pilots and Liquid Line: their Calculate button has no function name of its own; the press reads the fields in Field units on both sides
 const PRESS = (id, o) => PERF('__press', o || {}).replace('window.__press()', `document.getElementById("${id}").click()`);
@@ -215,6 +218,9 @@ module.exports = {
   liquidline: { kit: true, skip: ['example', 'edge'], own: [['orifice too large', PRESS('wts_ll_calc_btn', { wts_ll_ro_size: 90, wts_ll_q_gas: 12 })], ['no orifice', PRESS('wts_ll_calc_btn', { wts_ll_ro_size: '', wts_ll_vent_nps: '4' })], ['none needed', PRESS('wts_ll_calc_btn', { wts_ll_lcv: '1', wts_ll_vent_nps: '12', wts_ll_sep_p: 300, wts_ll_ro_size: 58, wts_ll_ro_cd: 0.85 })]] },
   h2sroe: { kit: true, skip: ['example', 'edge'], own: [['small, clean gas', PERF('calcH2S', { hs_q: 0.5, hs_ppm: 100, hs_sout: 10 })], ['large and sour', PERF('calcH2S', { hs_q: 25, hs_ppm: 50000, hs_fce: 90 })], ['a field empty', PERF('calcH2S', { hs_fppm: '', hs_sin: 2 })]] },
   // ── end safety pages of M2 ──
+  // ── leakrate, welldepth (release 6.8, group A) ──
+  leakrate: { kit: true, skip: ['example', 'edge'], own: [['a valve with gas above it', LEAK({})], ['the temperature not said', LEAK({ lr_dT: '' })], ['full of water', LEAK({ lr_fill: 'liquid', lr_leak: 'liquid', lr_dVp: 5, lr_dpp: 200, lr_dp0: 500 })], ['bubbles', LEAK({ lr_mode: 'bubble', lr_bn: 30, lr_bt: 1, lr_bh: 0.25 })], ['plan', LEAK({ lr_pl_p: 500 })]] },
+  welldepth: { kit: true, skip: ['example', 'edge'], own: [['a horizontal well', PATH({ wdp_mode: 'inc' }, [[0, 0, ''], [6000, 0, 45], [9000, 90, 45], [9500, 94, 45], [10100, 88, 45]], ['md', 'inc', 'azi'])], ['one depth', PERF('calcWellDepth', { wdp_dir: 'tvd', wdp_q_1: 7890 })], ['two columns of depth', PATH({ wdp_mode: 'tvd' }, [[0, 0], [1000, 1000], [1500, 1497.5], [2000, 1979.8], [2500, 2432.4]], ['md', 'tvd'])]] },
   // ── pages with tabs of their own ──
   // ── lane P1 of 6.6 (separation, flare and relief) ──
   sephand: { kit: true, skip: ['example', 'edge'], free: ['sh_t', 'sh_vlimg', 'sh_vliml', 'sh_vlimt', 'sh_vlimd', 'sh_qg', 'sh_qo', 'sh_bsw', 'sh_p', 'sh_pd'], own: [['vertical, two phases, total liquid', PERF('calcSepHandling', { sh_service: '2', sh_orient: 'V', sh_mist: 'no', sh_qbasis: 'blpd', sh_qo: 1500, sh_qg: 22, sh_foam: 'med' })],

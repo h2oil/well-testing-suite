@@ -3416,7 +3416,7 @@ function _blockTitleEl(b) {
 // whose only content is a "Transient" dropdown). Checkboxes/radios count as content.
 // 6.3: a cell with .rp-skip in a table of inputs (a live velocity beside a pipe size) stays out of heading and rows. A table of results keeps
 // every cell as before (Well Performance marks its action column so, and "in use" stands in its report).
-const _rpCells = (tr, all) => all ? [...tr.cells] : [...tr.cells].filter(c => !c.classList.contains('rp-skip'));
+const _rpCells = (tr, all) => all ? [...tr.cells] : [...tr.cells].filter(c => !c.classList.contains('rp-skip') && !c.hasAttribute('data-rp-off'));   // data-rp-off: a column of fields that is not on the page now (6.8)
 function _blankCtlRow(tr) {
     const ctls = [...tr.querySelectorAll('input, select, textarea')].filter(_reportableCtl);
     if(!ctls.some(c => c.tagName !== 'SELECT' && c.type !== 'checkbox' && c.type !== 'radio')) return false;

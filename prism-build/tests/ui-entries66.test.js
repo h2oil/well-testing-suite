@@ -20,6 +20,9 @@ const QUIET = {
 const BLANK = {
   proving: /^pv_(iv|tp|pp|tm|pm)\d+$/, sepqc: /^sq_b/, flareghg: /^fe_/, wellkill: /^wk_(spm|glen|gmix)$/, complfluids: /^cmf_(tgt|rh_r)/, lineheat: /_dpc$/, flowline: /_w[4-6]_|_f[3-6]_/, esdhi: /_mawp$/,
 };
+// a page that opens empty (6.8): the values it is looked at with, those of its worked example
+const more = (app, r, o) => { const g = app.win.WTS_help.load().guides[r], v = Object.assign({}, g.topics[0].example.set, o); Object.keys(v).forEach((id) => { const e = app.$(id); if (/select/i.test(e.tagName)) app.select(e, String(v[id])); else { app.input(e, String(v[id])); app.change(e, String(v[id])); } }); app.flush(1300); };
+const START = { leakrate: (app) => more(app, 'leakrate', { lr_psrc: 2400, lr_pl_p: 480 }), welldepth: (app) => more(app, 'welldepth', { wdp_md_5: 10100 }) };
 const text = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
 function look(app, route) {
   const W = app.win, K = W.WTS_pageKit.get(route), body = app.$('pgBody'), out = [], seen = {}; let n = 0; if (!K) return null;
@@ -52,12 +55,12 @@ function look(app, route) {
   return { n, out };
 }
 const GROUPS = [['aga3', 'orifice', 'proving', 'turbmeter', 'oilgas', 'solgor'], ['sepqc', 'gascalc', 'tank', 'flowline', 'pipesz'], ['pipelife', 'hydrate'], ['cheminj', 'lineheat'], ['choke', 'chokeflow', 'chokeperf', 'chokecnv', 'esdhi', 'esdlo', 'liquidline', 'h2sroe'],
-  ['flare', 'prv', 'dispersion', 'flareghg', 'flamearr', 'heater', 'sep', 'sephand', 'seprate'], ['wellkill', 'casing', 'bottomsup', 'complfluids', 'chem'], ['fluid', 'gaspvt', 'scale', 'vessel', 'pumpsz', 'arc', 'aircomp', 'gensz', 'cablesz', 'vdrop', 'elec', 'units', 'analogsig']];
+  ['flare', 'prv', 'dispersion', 'flareghg', 'flamearr', 'heater', 'sep', 'sephand', 'seprate'], ['wellkill', 'casing', 'bottomsup', 'complfluids', 'chem'], ['fluid', 'gaspvt', 'scale', 'vessel', 'pumpsz', 'arc', 'aircomp', 'gensz', 'cablesz', 'vdrop', 'elec', 'units', 'analogsig'], ['leakrate', 'welldepth']];
 module.exports = GROUPS.map((g, i) => ({
   name: 'EN1.' + (i + 1) + ' no number field is worked out in silence when it is emptied or set to 0, and none moves nothing without a word: ' + g.join(', '), wp: 'WPV66E',
   run(app, assert) {
     app.flush(5); const bad = []; let fields = 0, pages = 0;
-    g.forEach((r) => { app.hook.nav(r); app.flush(1500); const o = look(app, r); if (!o) return; pages++; fields += o.n; o.out.forEach((x) => bad.push(r + ': ' + x)); });
+    g.forEach((r) => { app.hook.nav(r); app.flush(1500); if (START[r]) START[r](app); const o = look(app, r); if (!o) return; pages++; fields += o.n; o.out.forEach((x) => bad.push(r + ': ' + x)); });
     assert.deepStrictEqual(bad, []); if (pages) assert.ok(fields >= pages * 3, fields + ' fields'); assert.strictEqual(app.errors.length, 0);
   },
 }));
