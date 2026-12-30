@@ -99,4 +99,19 @@ module.exports = [
       assert.deepStrictEqual(asked, ['wts_beanFix', 'wts_sepByDest']);
     },
   },
+  {
+    name: 'UX7b reveal slides the box a field stands in, not only the page, and looks once more when the heights of the tab that was opened stand (6.7: "Zero skin" from the search box)',
+    wp: WP,
+    run(app, assert) {
+      app.flush(5); app.hook.nav('wellperf'); app.flush(700); const W = app.win, D = app.document, body = app.el('pgBody'), P = W.WTS_panes;
+      // a page of 500 px that does not slide; in it a list of 500 px that does, with a field at 1,200 px, later (the plot over it takes its height) at 1,300 px
+      const list = D.createElement('div'), field = D.createElement('input'); let at = 1200; list.appendChild(field); body.appendChild(list); const own = W.getComputedStyle;
+      W.getComputedStyle = function (e) { return e === list ? { overflowY: 'auto', getPropertyValue: () => '' } : own.apply(W, arguments); };
+      const box = (top, h) => ({ top, bottom: top + h, left: 0, right: 100, x: 0, y: top, width: 100, height: h }), px = (e, k, v) => Object.defineProperty(e, k, { configurable: true, get: () => v });
+      body.getBoundingClientRect = () => box(0, 500); list.getBoundingClientRect = () => box(0, 500); field.getBoundingClientRect = () => box(at - list.scrollTop, 20); field.getClientRects = () => [box(0, 20)]; ['.wts-top', '.wts-bar'].forEach((q) => { const e = body.querySelector(q); if (e) px(e, 'offsetHeight', 0); }); px(list, 'scrollHeight', 1600); px(list, 'clientHeight', 500);
+      const seen = () => { const r = field.getBoundingClientRect(); return r.top >= 0 && r.bottom <= 500; }, page = body.scrollTop;
+      P.reveal(field, { focus: true }); assert.ok(seen(), 'in sight at once: ' + field.getBoundingClientRect().top); at += 400; assert.ok(!seen()); app.flush(100); assert.ok(seen(), 'and after the heights have changed'); assert.strictEqual(body.scrollTop, page, 'the page itself had nothing to do');
+      const was = list.scrollTop; at += 400; app.flush(1000); assert.strictEqual(list.scrollTop, was, 'afterwards it leaves the page alone'); W.getComputedStyle = own;
+    },
+  },
 ];

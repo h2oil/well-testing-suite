@@ -114,7 +114,7 @@
       if (e.hasAttribute('data-pane-off')) { var st = e.parentElement.previousElementSibling, tb = st && st.querySelectorAll('.tab-btn')[+e.getAttribute('data-pane')]; if (tb) tb.click(); }      // a tab the host draws itself (__tabOpen)
     });
     if (had && D.activeElement !== el) el.focus({ preventScroll: true });      // opening a cell puts the focus on its first field
-    place(el);
+    place(el); settled(el);
     if (opt.focus && el.focus) { el.focus({ preventScroll: true }); if (el.select) try { el.select(); } catch (x) {} }
     if (opt.ring) { el.classList.add('wts-ring'); D.addEventListener('pointerdown', function f() { el.classList.remove('wts-ring'); D.removeEventListener('pointerdown', f, true); }, true); }
   };
@@ -125,8 +125,15 @@
     var s = SETS.filter(function (x) { return !x.sub && x.name && x.attr && here(x.root) && x.root.contains(el); })[0], e = s && el.closest('[' + s.attr + ']'); return e && s.root.contains(e) ? s.name(s.idOf(e)[0]) : '';
   };
   PANES.open = function (key, id) { var s = SETS.filter(function (x) { return x.key === key && here(x.root); })[0]; return s ? s.open(id) : false; };
+  // A tab that was opened just now gets its heights in the next frame (plots, lists that slide): the place is looked at once more when they stand, unless someone has moved on
+  function settled(el) { var raf = G.requestAnimationFrame; if (typeof raf !== 'function') return; raf(function () { raf(function () { if (here(el) && el.getClientRects().length) place(el); }); }); }
   function place(el) {                                 // brings el into the free area: between the top that stays in view and the lower edge of the page or the help sheet
     var b = $('pgBody'), B = b.getBoundingClientRect(), f = fixed(b), sh = D.querySelector('.is-sheet'), top = B.top + (f ? f.offsetHeight : 0), low = sh && sh.getClientRects().length ? sh.getBoundingClientRect().top : B.bottom, r = el.getBoundingClientRect();
+    // first the boxes inside the page that slide by themselves (the fields of Nodal Analysis in a low window), from the inside out
+    for (var e = el.parentElement; e && e !== b && b.contains(e); e = e.parentElement) {
+      if (e.scrollHeight <= e.clientHeight + 1 || !/auto|scroll/.test(cs(e).overflowY || '')) continue;
+      var q = e.getBoundingClientRect(), end = Math.min(q.bottom, Math.max(q.top + 60, low)); if (r.top < q.top + 4 || r.bottom > end - 4) { e.scrollTop += r.top - q.top - Math.max(8, (end - q.top - r.height) / 3); r = el.getBoundingClientRect(); }
+    }
     if (r.top < top + 4 || r.bottom > low - 4) b.scrollTop += r.top - top - Math.max(8, (low - top - r.height) / 3);
   }
 
