@@ -31,7 +31,7 @@ module.exports = [
         const X = js(S); let gone = false; J.steps.forEach((s) => { assert.notStrictEqual(X[s.id], s.to, 'a step that does nothing'); X[s.id] = s.to; steps++; assert.deepStrictEqual(js(s.S), X); const q = walk(v, X); assert.strictEqual(!!s.way, q.way, c.id + ' ' + k + ' ' + s.id); assert.deepStrictEqual(mine(L, N, s.S), q.hold, c.id + ' ' + k + ' ' + s.id); if (k !== 'shut') assert.strictEqual(q.way, w.way, c.id + ' ' + k + ': always a way'); else if (!q.way) gone = true; if (/flow stops here/.test(s.sub)) assert.ok(!q.way); if (/All the flow/.test(s.sub)) assert.ok(q.way); if (/shut at both ends/.test(s.sub)) assert.ok(q.hold.length); });
         if (k === 'shut') assert.ok(gone, c.id + ' shut in'); assert.strictEqual(J.after.length, J.steps[J.steps.length - 1].hold.length);
       });
-      const P = L.planStates(v, L.normal(v), S), g = (a) => a.filter((x) => P[x] !== undefined).map((x) => P[x]).join(''); assert.ok(walk(v, P).way, c.id + ': the plan has a way'); assert.strictEqual(g(['ck_g1', 'ck_g2', 'ck_g3', 'ck_g4']), '1100'); assert.strictEqual(g(['swab', 'killwing', 'drain_a', 'drain_b']).replace(/0/g, ''), '');
+      const P = L.planStates(v, L.normal(v), S), g = (a) => a.filter((x) => P[x] !== undefined).map((x) => P[x]).join(''); assert.ok(walk(v, P).way, c.id + ': the plan has a way'); assert.strictEqual(g(['ck_g1', 'ck_g2', 'ck_g3', 'ck_g4']), '1100'); assert.strictEqual(g(['swab', 'killwing']), '00'); ['drain_a', 'drain_b'].forEach((d) => { if (P[d] !== undefined) assert.strictEqual(P[d], S[d], 'the drains work with the sides of T-301'); });
     }); assert.ok(steps > 400, String(steps)); assert.ok(Object.keys(rigs).length >= 23, 'spreads: ' + Object.keys(rigs).length);
   } },
   { name: 'VL2 order of the steps by hand: bypass of H-101 and back, change of the leg both ways, shut in; named words', wp: WP, opts: OPTS, run(app, assert) {
@@ -56,7 +56,9 @@ module.exports = [
     const n = R.view(null); js(L.valvesOf(n)).forEach((id) => assert.strictEqual(L.stateOf(n, id, {}).x, null, 'no data: ' + id));
   } },
   { name: 'VL5 difference: plan, now, as found; the record is clean whatever stood there', wp: WP, opts: OPTS, run(app, assert) {
-    const L = lib(app), v = views(app, /^R02$/)[0][1], P = L.planOf(v, null); assert.deepStrictEqual(js(L.differences(v, P, {})), [{ id: 'htr_in', plan: 1, now: 0, by: 'lineup', found: null }, { id: 'htr_out', plan: 1, now: 0, by: 'lineup', found: null }, { id: 'htr_byp', plan: 0, now: 1, by: 'lineup', found: null }]);
+    const L = lib(app);
+    const dr = views(app, /^S10$/)[0][1]; assert.ok(dr.valves.drain_a.x > 0); assert.deepStrictEqual(js(L.differences(dr, L.planOf(dr, null), {})), [], 'a side of T-301 that is drained is no fault of the line-up');
+    const v = views(app, /^R02$/)[0][1], P = L.planOf(v, null); assert.deepStrictEqual(js(L.differences(v, P, {})), [{ id: 'htr_in', plan: 1, now: 0, by: 'lineup', found: null }, { id: 'htr_out', plan: 1, now: 0, by: 'lineup', found: null }, { id: 'htr_byp', plan: 0, now: 1, by: 'lineup', found: null }]);
     const d = js(L.differences(v, L.planOf(v, { htr_in: 0, htr_out: 0, htr_byp: 1 }), { swab: 'open', wing: 'open' })); assert.strictEqual(d.length, 1); assert.strictEqual(d[0].id, 'swab'); assert.strictEqual(d[0].found, 1);
     [null, { found: 7 }, { found: { lmv: '<b>', sdv101: 'open', nix: 'open', wing: 'open' }, who: { a: 1 }, when: 'x'.repeat(200), plan: { lmv: 'open', umv: 0 } }].forEach((r) => { const c = js(L.clean(r && app.toWin(r))); assert.deepStrictEqual(Object.keys(c).sort(), ['found', 'note', 'plan', 'planBy', 'when', 'who']); if (r && r.plan) { assert.deepStrictEqual(c.found, { wing: 'open' }); assert.deepStrictEqual(c.plan, { umv: 0 }); assert.strictEqual(c.when.length, 40); assert.strictEqual(c.who, ''); } });
   } },
