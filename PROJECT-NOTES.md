@@ -6,6 +6,20 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 ---
 
 
+## 2026-12-30 — v6.7 "Six new views of the well test package, and you choose" (both platforms)
+
+The owner picked six of ten drawn ways to look at the surface package (docs/VIEWS-PLAN.md): See inside, Process train, Valve line-up, Pressure ratings, Four cameras, Walk the line. Each is a picture of the door in a file of its own, on a common base. CAD model (3D) and live P&ID (2D) stay the standard. No server change, no DB migration.
+
+- **Base**: `49-calc-simview-kit.js` (switches, panel, shapes for page and report, record per well under the key `wts_simviews`, readings of the past), looks and windows of the CAD model (`lib.mountWith`, `lib.world`, `lib.flat`), the button that chooses the view on the simulator page and in Mini WellOS, `simview-check.js`.
+- **Way of work**: base built and checked; six builders, one file each; three checkers against the raw engine state in all 70 cases; an engineering review of every text, step and assumption; one joint check of all views in both pages.
+- **Engineering review, corrected before release**: heater bypass (burner off, never heat a coil that is shut at both ends), change of choke leg (when the adjustable choke is opened and shut, equalise, bleed), planned shut-in against ESD, relief valve that the simulator calls too small no longer counts as protection, speed behind PCV-101 not claimed, what the ratings do not look at.
+- **Honest by rule**: hand valves "by the line-up, not simulated"; ratings "example" until confirmed, never a tick; the job steps are common practice, not a named procedure; Modbus data: "not known" and "not linked" instead of a guess.
+- **Faults found on the way**: Mini WellOS form data on the sample flow (69 °F against 126 °F; wells with entries ran on it until the simulator page was opened), pictures given up while building, the search jump in a low window. Tests `livedata-form67`, `simview-giveup`, `ui-kit64` UX7b.
+- **Same as 6.6**: CAD model and P&ID to the pixel in six cases, screen and report; `ui-check.js --compare` against 6.6: @STATES@ states, @ROWS@ report rows.
+- Known limits: see CLAUDE.md, 6.7. Checked in Chromium only.
+- Pictures: 240 files, 10,032,500 bytes. Text of the help 1.36 MB raw / 453 kB packed (caps) (caps raised by the measured need, owner sign-off pending). Counts: 5412 tests in 559 files; page 23.56 MB, new size baseline. CI runs the acceptance tests in 8 shards.
+
+
 ## 2026-12-29 — v6.6 "Every page on one screen, help for every tab, and every calculator checked" (both platforms)
 
 Fourth and last release of the new page layout (docs/UI-PLAN.md 5.1 to 5.6 and 7.7): the remaining 58 pages. Eight lanes (T1, F1, M1, V, M2, P1, T2, P2), each built, helped, checked by somebody who had not built it, repaired. Beside it an engineering check of all calculators: four engineers looked for faults, four others tried to prove them wrong,

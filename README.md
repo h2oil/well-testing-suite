@@ -7,7 +7,7 @@ packaged as a free iOS app, **H2Oil Well Testing**.
 
 - **Web app:** <https://welltest.h2oil.co.uk>, or open `well-testing-app.html` from this repository
 - **iOS app:** free, with no in-app purchases, no account and no analytics (see [ios-app/README.md](ios-app/README.md))
-- **Current release:** v6.6 (2026-12-29); the version under the logo and on the in-app Release Notes page is always the current one
+- **Current release:** v6.7 (2026-12-30); the version under the logo and on the in-app Release Notes page is always the current one
 - **Contact:** software@h2oil.co.uk
 
 ---
@@ -648,6 +648,7 @@ and Quick Report capture; no host edits are needed. Test it with
 
 | Version | Date | Highlights |
 |---|---|---|
+| v6.7 | 2026-12-30 | Six new views of the well test package in the simulator and Mini WellOS: See inside, Process train, Valve line-up, Pressure ratings, Four cameras, Walk the line |
 | v6.6 | 2026-12-29 | Every page on one screen, help for every tab, and every calculator checked: more than 90 wrong results or missing warnings corrected |
 | v6.5.1 | 2026-12-27 | Safety corrections: a flare at ground level was worked out 30 m high, relief valves larger than the largest standard orifice and the back pressure of steam valves are said, the flare line takes the pressure behind the gas valve from the simulator |
 | v6.5 | 2026-12-26 | Nodal Analysis, Gas Lift, Gas Deliverability, Oil Well IPR, Well Dynamics and Build-up Surveillance on one screen each: small tabs, the driving values on top, values taken from and sent to other modules with now and new and Undo, help for every tab; wide tables fit the paper; charts with round axes |

@@ -9,7 +9,7 @@ G.WTS_helpContent.factories.push({ group: 't-wellos', routes: ['wellos'], build:
 function flow(n) { return { kind: 'flow', name: n }; }
 var SEEN = { kind: 'manual', reason: 'the views are drawn by the browser: tests/help-views.test.js mounts each one and reads the printed words' };
 var READ = { kind: 'manual', reason: 'the device answers a moment later: tests/help-livedata.test.js presses the buttons and reads the numbers' };
-return { guides: { wellos: { route: 'wellos', reviewed: 'v6.7', reviewedSrc: 'a77e7908', units: 'dual',
+return { guides: { wellos: { route: 'wellos', reviewed: 'v6.7', reviewedSrc: '82047c55', units: 'dual',
 keywords: ['SCADA', 'control room', 'live view', 'alarm', 'acknowledge', 'CSV log', 'quality', 'stale', 'cumulative', 'totaliser', 'flat-line', 'viewer', 'full screen', 'annulus', 'surge tank', 'orifice', 'spread', 'view', 'valve line-up', 'pressure ratings'],
 purpose: 'Shows the running test on one screen: readings, picture, trends, alarms, meter and a log, from the gauges or from the simulator.',
 notDocumented: [{ pattern: '^wts_t_', why: 'the tabs' }, { pattern: '^wos_(srcb|send|more|ser|unl)$', why: 'menus, explained as results' }],
