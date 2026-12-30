@@ -11,7 +11,7 @@ module.exports = {
   firstField: 14,      // two more on a page with a bar of its own (8.3: at most 16 with bar and strip)
   screens: {
     home: { '1440x900': 1, '1280x720': 1.5, '1366x768': 1.5, '1366x633': 1.7 },
-    help: { '1440x900': 6, '1280x720': 8.3, '1366x768': 8.3, '1366x633': 3.9 },
+    help: { '1440x900': 6, '1280x720': 8.3, '1366x768': 8.3, '1366x633': 4.1 },      // 6.7: three more tasks in the list of the help page
     clientinfo: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6, lane T1
     ...Object.fromEntries(['wells', 'wells/compare', 'wells/tree', 'wells/batch'].map((k) => [k, { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }])),      // 6.6, lane T1
     privacy: { '1440x900': 1.7, '1280x720': 2.2, '1366x768': 2.2, '1366x633': 2.5 },
@@ -113,7 +113,7 @@ module.exports = {
       esdlo: { small: 2 },
       gasdeliv: { small: 4 },      // the four tabs of the hub: 27 px high on touch, a matter of the kit
       gaslift: { small: 4 },
-      help: { small: 188 },
+      help: { small: 191 },      // 6.7: three more tasks, one small link each
       home: { small: 8 },
       integrity: { small: 146 },      // 6.4 looks once more, at 844x390 with the help open: this page, modbus and proving have a few more findings by that, in release 6.3 the same number
       hydrate: { small: 48 },
@@ -133,7 +133,7 @@ module.exports = {
     },
     keys: {
       cheminj: { 'far first field': 1 },
-      help: { covered: 14 },
+      help: { covered: 17 },      // 6.7: the same links of the list of tasks, three more of them
       choke: { 'far first field': 1 },      // hub tabs, Take from and the answers stand before the fields, as on the next ones
       chokeperf: { 'far first field': 1 },
       esdhi: { 'far first field': 1 },

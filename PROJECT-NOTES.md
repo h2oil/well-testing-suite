@@ -15,7 +15,7 @@ The owner picked six of ten drawn ways to look at the surface package (docs/VIEW
 - **Engineering review, corrected before release**: heater bypass (burner off, never heat a coil that is shut at both ends), change of choke leg (when the adjustable choke is opened and shut, equalise, bleed), planned shut-in against ESD, relief valve that the simulator calls too small no longer counts as protection, speed behind PCV-101 not claimed, what the ratings do not look at.
 - **Honest by rule**: hand valves "by the line-up, not simulated"; ratings "example" until confirmed, never a tick; the job steps are common practice, not a named procedure; Modbus data: "not known" and "not linked" instead of a guess.
 - **Faults found on the way**: Mini WellOS form data on the sample flow (69 °F against 126 °F; wells with entries ran on it until the simulator page was opened), pictures given up while building, the search jump in a low window. Tests `livedata-form67`, `simview-giveup`, `ui-kit64` UX7b.
-- **Same as 6.6**: CAD model and P&ID to the pixel in six cases, screen and report; `ui-check.js --compare` against 6.6: @STATES@ states, @ROWS@ report rows.
+- **Same as 6.6**: CAD model and P&ID to the pixel in six cases, screen and report; `ui-check.js --compare` against 6.6: 1,750 states and more than 71,700 report rows equal (the version number written into a Build-up report aside).
 - Known limits: see CLAUDE.md, 6.7. Checked in Chromium only.
 - Pictures: 240 files, 10,032,500 bytes. Text of the help 1.36 MB raw / 453 kB packed (caps) (caps raised by the measured need, owner sign-off pending). Counts: 5412 tests in 559 files; page 23.56 MB, new size baseline. CI runs the acceptance tests in 8 shards.
 
