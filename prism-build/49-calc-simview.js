@@ -25,9 +25,11 @@
  * A picture file is loaded before this one. It registers in a queue that is emptied here:
  *   var V = G.WTS_simView = G.WTS_simView || { _q: [], register: function (d) { this._q.push(d); } };  V.register({ id: 'pid', … });
  *
- * Two options every picture gets, whatever the host leaves out:
+ * Three options every picture gets, whatever the host leaves out:
  *   history(ref, seconds)         what the host has kept of a reading of WTS_simRig: [{t: seconds before now (0 or less), v: field units, null = no reading}], the oldest first, or null
  *   store(name, value)            keeps a switch of the picture on the device (options of the next mount). Only after a press of the user
+ *   gone()                        true = the host has given this mount up (another picture was chosen while it was still being built). A picture asks it between its
+ *                                 steps, stops, takes away what stands already and rejects. Only while it is built: what stands ends with dispose()
  *
  * Rules: contract of the new pictures, 1.2 to 1.8. Loading touches nothing: no element, listener, timer or storage.
  * ═══════════════════════════════════════ */
@@ -124,6 +126,7 @@ function complete(o) {
   if (typeof p.getLive !== 'function') p.getLive = function () { return null; };
   if (typeof p.history !== 'function') p.history = function () { return null; };
   if (typeof p.store !== 'function') p.store = function () {};
+  if (typeof p.gone !== 'function') p.gone = function () { return false; };
   p.quality = p.quality || 'auto'; p.labels = p.labels || 'all'; p.overlay = p.overlay || 'phase';
   p.orbit = p.orbit === true; p.reducedMotion = p.reducedMotion === true; p.options = p.options || {};
   var i = p.insets || {}; p.insets = { top: +i.top || 0, bottom: +i.bottom || 0, left: +i.left || 0, right: +i.right || 0, card: i.card || null }; if (+i.band > 0) p.insets.band = +i.band; if (i.keep && i.keep.length) p.insets.keep = i.keep;      // keep: boxes [{x, y, w, h}] the page lays over the picture, no label under them. band: px above the picture that are free but for messages; the P&ID puts its signs there

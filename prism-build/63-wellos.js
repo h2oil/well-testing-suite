@@ -1172,7 +1172,7 @@ function createController(root) {
         if (d3) show3dNote('Loading 3D view…');
         // no onPick and no onAction: a picture marks the item itself, and nothing in it looks operable
         var o = { host: 'wellos', options: typeof L.pictureOptions === 'function' ? L.pictureOptions() : {}, quality: 'auto', labels: 'all', overlay: 'phase', orbit: false, intro: false, reducedMotion: calm(),
-            getState: function () { return u.source === 'form' ? model.state() : null; }, getLive: liveBlock, history: pastOf, store: function (name, v) { if (typeof L.setPictureOption === 'function') L.setPictureOption(name, v); },
+            getState: function () { return u.source === 'form' ? model.state() : null; }, getLive: liveBlock, history: pastOf, gone: function () { return disposed || (P.busy !== tok && P.tok !== tok); }, store: function (name, v) { if (typeof L.setPictureOption === 'function') L.setPictureOption(name, v); },
             onError: function (err, fatal) {
                 if (!fatal || disposed || (P.busy !== tok && P.tok !== tok)) return;
                 endPic(P); P.busy = 0;
