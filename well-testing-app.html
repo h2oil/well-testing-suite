@@ -2998,8 +2998,8 @@ function drawLineChart(canvas, datasets, opts={}) {
     });
     try { canvas.__wtsSeries = { v: 1, w: canvas.width, h: canvas.height, datasets: datasets.map(ds => ({ label: ds.label, color: ds.color, dash: ds.dash, data: ds.data })),
         xLabel: opts.xLabel, yLabel: opts.yLabel, xLog: false, yLog: false }; } catch(e) {}   /* v51-xlsx-host-patch:X3 */ // 5.1 C51-3: native workbook charts
-    try { canvas.__wtsAxes = { toX: toX, toY: toY, top: pad.t, bottom: pad.t + ph, left: pad.l, right: W - pad.r }; } catch(e) {}   // 6.8: for names a page writes at its own points (Hydrate Management)
     __chartSummary(canvas, datasets, opts);
+    try { canvas.__wtsAxes = { toX: toX, toY: toY, top: pad.t, bottom: pad.t + ph, left: pad.l, right: W - pad.r }; } catch(e) {}   // 6.8: for names a page writes at its own points (Hydrate Management)
 
     // Legend
     keys.forEach(k => {
@@ -62317,7 +62317,6 @@ _registerPanel(6, {
             +       '<input type="number" id="wts_hydrate_safety" value="5" step="1"></div>'
             +     (G.WTS_hydcomp && G.WTS_gascomp ? '<div class="fg-item"><label>Hydrate curve</label><select id="hy_src"><option value="grav" selected>Gas gravity</option><option value="comp">Composition</option></select></div>' : '')
             +   '</div>'
-            +   (G.WTS_hydcomp && G.WTS_gascomp ? '<div class="chart-wrap"><canvas id="hy_chart" width="720" height="300"></canvas></div><div id="hy_curves"></div>' : '')
             +   '<div class="btn-row"><button class="btn btn-primary" id="wts_hydrate_run">Recompute all nodes</button>'
             +     '<button type="button" class="btn btn-secondary" id="wts_hydrate_setall">Set all to recommended</button></div>'
             + '</div>';
@@ -62341,7 +62340,8 @@ _registerPanel(6, {
         // Not shown: which target fields were typed (the numbers of their ids), saved with the page (see _openOldTargets).
         var marks = '<div class="rp-skip" style="display:none"><input type="text" id="hy_tgt_typed" value="" aria-hidden="true" tabindex="-1"><input type="text" id="hy_example" value="" aria-hidden="true" tabindex="-1"></div>';
 
-        body.innerHTML = '<div id="wts_hydrate_root">' + cjLink + instr + segGrid + systemCard + summaryCard + marks + '</div>';
+        var curves = G.WTS_hydcomp && G.WTS_gascomp ? '<div class="card hy-cv"><div class="card-title">Hydrate curves</div><div class="chart-wrap"><canvas id="hy_chart" width="720" height="300"></canvas></div><div id="hy_curves"></div></div>' : '';
+        body.innerHTML = '<div id="wts_hydrate_root">' + cjLink + instr + segGrid + systemCard + summaryCard + curves + marks + '</div>';
         _autoFill = [true, true, true, true];
         _frame(_byId('wts_hydrate_root'));
 
@@ -62475,7 +62475,7 @@ _registerPanel(6, {
         var link = KIT.root.querySelector('#wts_hydrate_cjlink'), instr = [].filter.call(KIT.root.querySelectorAll('.info-bar'), function (x) { return x !== link; })[0], fo = document.createElement('section'); fo.className = 'wts-fold';
         fo.innerHTML = '<button type="button" class="wts-fold-b"><span class="wts-fold-t">Method and limits</span><span class="wts-fold-v"></span></button><div class="wts-fold-p"></div>'; out.appendChild(fo); if (instr) fo.lastChild.appendChild(instr); KIT.method = _el('rp-skip hy-l'); fo.lastChild.appendChild(KIT.method); if (link) fo.lastChild.appendChild(link); G.WTS_ui.fold(fo, { key: 'pgk_method' });
         if (_byId('hy_chart')) {      // 6.8: the curves under the table, their numbers in a fold
-            var cc = _el('card hy-cv', '<div class="card-title">Hydrate curves</div>'), cf = document.createElement('section'); cc.setAttribute('data-help', 'curves'); cc.appendChild(_byId('hy_chart').closest('.chart-wrap')); cf.className = 'wts-fold'; cf.innerHTML = '<button type="button" class="wts-fold-b"><span class="wts-fold-t">Table of the curves</span><span class="wts-fold-v"></span></button><div class="wts-fold-p"></div>'; cf.lastChild.appendChild(_byId('hy_curves')); cc.appendChild(cf); out.insertBefore(cc, fo); G.WTS_ui.fold(cf, { key: 'hy_curves' });
+            var cc = _el('card hy-cv', '<div class="card-title">Hydrate curves</div>'), cf = document.createElement('section'), was = _byId('hy_chart').closest('.card'); cc.setAttribute('data-help', 'curves'); cc.appendChild(_byId('hy_chart').closest('.chart-wrap')); cf.className = 'wts-fold'; cf.innerHTML = '<button type="button" class="wts-fold-b"><span class="wts-fold-t">Table of the curves</span><span class="wts-fold-v"></span></button><div class="wts-fold-p"></div>'; cf.lastChild.appendChild(_byId('hy_curves')); cc.appendChild(cf); if (was) was.remove(); out.insertBefore(cc, fo); G.WTS_ui.fold(cf, { key: 'hy_curves' });
         }
         KIT.root.appendChild(closed); _heads(); root.addEventListener('change', _refill, true);
     }
@@ -135668,7 +135668,7 @@ G.WTS_simRig = {
             { tab: 'mass', head: 'Rate', ids: ['gm_q'] }, { tab: 'mass', head: 'Gas', ids: ['gm_src', 'gm_sg', 'gm_vol'] }]);
         KEYS.forEach(function (k) { T.short['gk_' + k] = LABEL[k].replace(/ (C\d\+?|[in]C\d)$/, ''); T.rules['gk_' + k] = [LABEL[k]].concat(im.slice(1)); }); Object.assign(T.short, { gk_c7: 'C7+', gk_m7: 'C7+ g/mol', gk_sg7: 'C7+ gravity', gk_n2: 'Nitrogen', gk_h2: 'Hydrogen', gk_o2: 'Oxygen', gk_h2o: 'Water', gk_p: 'Pressure', gk_date: 'Date', gm_vol: 'Volume means' });
         Object.assign(T.rules, { gk_m7: ['C7+ molar mass', 95, 400, 'g/mol', { blank: true }], gk_sg7: ['C7+ liquid gravity', 0.65, 1, '', { blank: true }], gk_p: ['Pressure', 0, 10000, 'psia', { above: true }], gk_t: ['Temperature', -40, 400, '°F'], gm_q: ['Rate', 0, 1e12, ''], gm_sg: ['Gas gravity', 0.55, 3, ''] });
-        T.gate = [{ ids: ['gk_m7', 'gk_sg7'], on: function () { return val('gk_c7') > 0; }, why: 'Counts only with C7+' }, { ids: ['gm_sg'], on: function () { return $('gm_src').value === 'grav'; }, why: 'Counts only when the gas is taken from its gravity' }];
+        T.gate = [{ ids: ['gk_m7', 'gk_sg7'], on: function () { return val('gk_c7') > 0; }, why: 'Counts only with C7+' }, { ids: ['gk_p', 'gk_t'], on: function () { return C.sum(fields().x) > 0; }, why: 'Counts once there is a composition' }, { ids: ['gm_sg'], on: function () { return $('gm_src').value === 'grav'; }, why: 'Counts only when the gas is taken from its gravity' }];
         T.tables = [{ box: 'Components', cols: [0, 1, 3, 5] }];
         T.bar = { id: 'gp', tools: [{ id: 'gk_paste', label: 'Paste analysis…', brief: 'Paste', title: 'Reads the table of a laboratory or of a chromatograph', run: openPaste }, { id: 'gk_full', label: 'Set to 100 %', title: 'Spreads the rest over all components', run: function () { var f = C.full(fields().x), v = {}, s = C.sum(fields().x); Object.keys(f).forEach(function (k) { v['gk_' + k] = String(f[k]); }); write('Set to 100 %. It added up to ' + num(s, 2) + '.', v); } }],
             take: { comp: MAP.gaspvt, flareghg: { label: 'Flare Emissions', hint: 'its gas composition', why: 'Nothing entered there yet', get: function () { var f = kit().saved('flareghg'); return f.fe_c1 == null ? null : f; }, map: (function () { var o = {}; ['c1', 'c2', 'c3', 'ic4', 'nc4', 'ic5', 'nc5', 'c6', 'c7', 'n2', 'co2', 'h2s'].forEach(function (k) { o['gk_' + k] = 'fe_' + k; }); return o; })(), done: function (n) { if (n > 0) keep('flareghg'); } },
@@ -141975,7 +141975,7 @@ var PL = { wts_pl_qg: 10, wts_pl_qo: 1000, wts_pl_qw: 200, wts_pl_sand: 50, wts_
 wts_pl_seg4_pseg: 250, wts_pl_seg4_tseg: 150, wts_pl_seg4_nps: 4, wts_pl_seg4_sch: '80', wts_pl_seg4_meas: 0.337, wts_pl_seg4_minspec: 0.295 };
 return { guides: {
 
-hydrate: { route: 'hydrate', reviewed: V, reviewedSrc: '0ed9eafc', units: 'dual', keywords: ['methanol', 'glycol', 'MEG', 'inhibitor', 'ice', 'freezing', 'choke'],
+hydrate: { route: 'hydrate', reviewed: V, reviewedSrc: '4f6ec0a5', units: 'dual', keywords: ['methanol', 'glycol', 'MEG', 'inhibitor', 'ice', 'freezing', 'choke'],
 purpose: 'Hydrate temperature at four points of the test spread, from the gas gravity or the gas analysis, and the methanol or glycol rate that keeps each point free.',
 notDocumented: [{ pattern: '^hy_up_[PT]_[1-3]$', why: 'the pressure and temperature of the point before, kept for saved files; not on the screen' }, { id: 'hy_tgt_typed', why: 'marks which targets were typed; not on the screen' }, { id: 'hy_example', why: 'marks the points that still hold the example; not on the screen' }],
 boldExempt: ['Enter', 'Undo'], refs: [{ std: 'Hammerschmidt (1934)', note: 'depression by an inhibitor' }, { std: 'Nielsen and Bucklin (1983)', note: 'depression at high strength' }, { std: 'Towler and Mokhatab (2005)', note: 'hydrate temperature from gas gravity' }, { std: 'Munck et al. (1988)', note: 'hydrate temperature from the composition' }],
