@@ -2,6 +2,7 @@
 // simview-check.js — works the CAD model of the simulator like a user, in Chromium: mouse, finger, keys, names for screen readers, wheel, graphics lost,
 // box gone and back, less motion, no data. Prints one line for each check and exits (1 = a check failed). Not part of the page; nothing in the tree is written.
 //   node prism-build/simview-check.js [--case R01] [--out DIR] [--scan]   --scan: only looks through all alarm cases in four boxes for a flag of an alarm that found no place
+//        --pic ID: any view of docs/VIEWS-PLAN.md instead: every switch by mouse, finger and key in four boxes, names, sizes of the targets, letters, frame of the box, start and end
 //           on the shared machine always through slot.sh
 // Numbers and picture sheets come from simview-bench.js; this tool uses its page and its cases.
 'use strict';
@@ -13,9 +14,9 @@ function host() {
   const S = window.__sb, el = () => document.getElementById('sb_box'), C = window.__ck = { log: [], errors: [], h: null };
   C.mount = async (more, quick) => { const L = WTS_live; C.log = []; C.errors = []; let sel = null; const o = Object.assign({ host: 'sim', fmt: L.fmtU, fmtParts: L.fmtParts, units: { get system() { return WTS_units.getSystem(); }, conv: L.unitsConv }, getState: S.state,
     onPick: (i, d) => { C.log.push(['pick', i, d || null]); sel = i === sel ? null : i; C.h.select(sel); }, onAction: (a) => C.log.push(['do', a]), onError: (e, f) => C.errors.push([e.code || e.message, f]) }, more || {}); Object.keys(o).forEach((k) => { if (o[k] === null) delete o[k]; });
-    const p = WTS_simView.mount('cad', el(), o); if (quick) quick(); C.h = await p; C.h.setPaused(false); await C.run(500); await C.rest(); };
+    const p = WTS_simView.mount(window.__ckPic || 'cad', el(), o); if (quick) quick(); C.h = await p; C.h.setPaused(false); await C.run(500); await C.rest(); };
   C.run = async (ms, state) => { const t0 = performance.now(); let n = 0, last = t0; while (performance.now() - t0 < ms || n < 6) { await new Promise((r) => requestAnimationFrame(r)); const t = performance.now(); C.h.frame(state === undefined ? S.state() : state, Math.min(0.1, (t - last) / 1000), null); last = t; n++; } };
-  C.rest = async () => { for (let i = 0; i < 40 && !C.h.peek().still; i++) await C.run(100); };
+  C.rest = async () => { for (let i = 0; i < 40 && C.h.peek && C.h.peek().still === false; i++) await C.run(100); };
   C.take = () => { const a = C.log.slice(); C.log.length = 0; return a; };
   C.flags = () => C.h.peek().flags.filter((f) => f.ok).map((f) => ({ id: f.id, big: f.big, x: f.x, y: f.y, w: f.w, h: f.tall || f.h, px: f.px, py: f.py, sel: f.sel, esd: f.esd, btn: f.btn, open: !!f.more, all: f.h }));
   C.valves = () => { const lib = WTS_simView.def('cad').lib, v = WTS_simRig.view(S.state()), k = C.h.peek(); return lib.lay(v).valves.filter((q) => v.valves[q[0]] && v.valves[q[0]].act && q[0] !== 'sdv101').map((q) => { const p = lib.project(k.cam, k.w, k.h, q[3]); return { id: q[0], type: v.valves[q[0]].act.type, x: p.x, y: p.y, in: p.x > 4 && p.y > 4 && p.x < k.w - 4 && p.y < k.h - 4 }; }); };
@@ -28,11 +29,27 @@ function host() {
   const out = path.resolve(arg('out', fs.mkdtempSync(path.join(os.tmpdir(), 'simcheck-')))), id = arg('case', 'R01'); fs.mkdirSync(out, { recursive: true }); let bad = 0;
   const ok = (c, t, more) => { if (!c) bad++; console.log((c ? 'ok    ' : 'FAIL  ') + t + (more !== undefined && (!c || more) ? ': ' + (typeof more === 'string' ? more : JSON.stringify(more)) : '')); };
   const srv = await P.startServer({ pageHtml: require('./tests/_harness.js').buildFromSources({ silent: true }).html }), br = await P.launch(pw);
-  const open = async (w, h, phone) => { const s = await P.freshSession(br, { base: srv.base, viewport: { width: w, height: h }, phone, seed: { h2viz3d_prefs: { mode: '2d', speed: 10 } }, initScripts: [B.glCounter] }), pg = s.page, ev = (f, a) => pg.evaluate(f, a);
-    await ev('window.__cases=(function(){var module={exports:{}};\n' + fs.readFileSync(path.join(__dirname, 'tests/_simview-cases.js'), 'utf8') + '\nreturn module.exports;})();0'); await ev(B.workings); await ev(host); await ev((i) => __sb.flows([i], {}), id); await ev(([a, b]) => __sb.stage(a, b, false), [w, h]); await ev((i) => { __sb.load(i); }, id);
+  const open = async (w, h, phone) => { const s = await P.freshSession(br, { base: srv.base, viewport: { width: w, height: h }, phone, seed: { h2viz3d_prefs: { mode: '2d', speed: 10, pic2d: 'classic2d', pic3d: 'classic3d' } }, initScripts: [B.glCounter] }), pg = s.page, ev = (f, a) => pg.evaluate(f, a);
+    await ev('window.__cases=(function(){var module={exports:{}},require=function(){return {classicPictures:function(){}};};\n' + fs.readFileSync(path.join(__dirname, 'tests/_simview-cases.js'), 'utf8') + '\nreturn module.exports;})();0'); await ev(B.workings); await ev(host); await ev((i) => __sb.flows([i], {}), id); await ev(([a, b]) => __sb.stage(a, b, false), [w, h]); await ev((i) => { __sb.load(i); }, id);
     return { s, pg, ev, run: (ms) => ev(async (m) => { await __ck.run(m); await __ck.rest(); }, ms), take: () => ev(() => __ck.take()), flags: () => ev(() => __ck.flags()), shot: (n) => pg.screenshot({ path: path.join(out, n + '.png') }) }; };
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   try {
+    if (arg('pic', 'cad') !== 'cad') {
+      const pic = arg('pic'), D = fs.readFileSync(path.join(__dirname, 'tests/_simview-demo.js'), 'utf8');
+      for (const [w, h, phone] of [[1156, 637], [1084, 415], [788, 560, true], [364, 480, true]]) {
+        const t = await open(w, h, phone), at = w + 'x' + h + ': ', errs = []; t.pg.on('pageerror', (e) => errs.push(e.message)); await t.ev('(function(){var module={exports:{}};\n' + D + '\nmodule.exports.register(window);window.__ckPic=' + JSON.stringify(pic) + ';})();0');
+        await t.ev(() => { window.__kept = {}; return __ck.mount({ store: (k, v) => { __kept[k] = v; } }); }); await t.ev(() => __ck.run(400)); await t.shot(pic + '-' + w + 'x' + h);
+        const L = await t.ev(() => { const B = document.getElementById('sb_box'), b = B.getBoundingClientRect(), seen = (e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; }, E = Array.from(B.querySelectorAll('button,[role=button],[role=radio],input,select')).filter(seen); return {
+          noname: E.filter((e) => !(e.getAttribute('aria-label') || e.textContent || e.title || '').trim()).length, small: E.filter((e) => /^(BUTTON|INPUT|SELECT)$/.test(e.tagName) && e.getBoundingClientRect().height < 39.5).map((e) => e.textContent.slice(0, 20)), row: Array.from(B.querySelectorAll('.svk-row button')).filter(seen).filter((e) => { const r = e.getBoundingClientRect(); return r.left < b.left - 1 || r.right > b.right + 1; }).length,
+          tiny: Array.from(B.querySelectorAll('text')).filter(seen).filter((e) => parseFloat(getComputedStyle(e).fontSize) < 10.95).map((e) => e.textContent).slice(0, 5), wide: document.documentElement.scrollWidth > innerWidth + 1 }; });
+        ok(!L.noname, at + 'every control has a name', L.noname); if (phone) ok(!L.small.length, at + 'fingers: 40 px', L.small); ok(!L.row && !L.wide, at + 'all switches in sight'); ok(!L.tiny.length, at + 'letters of 11 px and more', L.tiny);
+        const n = await t.ev(() => document.querySelectorAll('.svk-row button').length); let done = 0; for (let i = 0; i < n; i++) { const b = t.pg.locator('.svk-row button').nth(i); if (!(await b.count()) || await b.getAttribute('aria-disabled') === 'true') continue; if (phone) await b.tap(); else await b.click(); await t.ev(() => __ck.run(150)); const m = t.pg.locator('.svpop .svpop-r:not([aria-disabled=true])'); if (await m.count()) { const l = m.last(); if (phone) await l.tap(); else await l.click(); await t.ev(() => __ck.run(150)); await t.pg.keyboard.press('Escape'); } done++; }
+        const kept = await t.ev(() => __kept); ok(done === 0 || Object.keys(kept).length > 0, at + done + ' switches pressed, kept', Object.keys(kept).map((k) => k + '=' + kept[k]).join(', ')); await t.shot(pic + '-' + w + 'x' + h + '-end');
+        if (!phone) { await t.ev(() => { document.activeElement.blur(); }); const stops = []; for (let i = 0; i < 40; i++) { await t.pg.keyboard.press('Tab'); const s = await t.ev(() => { const e = document.activeElement; return e && document.getElementById('sb_box').contains(e) ? (e.getAttribute('aria-label') || e.textContent || e.title || e.className || e.tagName).slice(0, 30) : ''; }); if (!s) { if (stops.length) break; } else stops.push(s); } ok(stops.length > 0 && stops.length < 30, at + 'Tab goes through it and out again', stops.join(' | ')); }
+        const end = await t.ev(() => { __ck.h.dispose(); return [document.getElementById('sb_box').children.length, document.querySelectorAll('.svpop').length, __ck.errors.length]; }); ok(!end.some(Boolean) && !errs.length, at + 'gone without a rest and without an error', JSON.stringify([end, errs])); await t.s.close();
+      }
+      console.log(bad ? bad + ' checks failed' : 'all checks passed', '— pictures in ' + out); return bad ? 1 : 0;
+    }
     if (process.argv.includes('--scan')) {
       const L = 'R05,R06,R10,R20,R25,R29,R30,S02,S05,S06,S09,S11,S12,S13,S14,S17,S19,S22,F01,F02,F03,F04,F05,F06,F07,F08,F09,F10,F11,F12,F13,F14,F15,F16,P10'.split(','); let n = 0;
       for (const [w, h] of [[1408, 656], [1158, 656], [1248, 476], [864, 476]]) { const t = await open(w, h), lost = [], cut1 = []; await t.ev((l) => __sb.flows(l, {}), L);

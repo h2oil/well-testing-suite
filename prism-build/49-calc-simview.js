@@ -72,8 +72,9 @@ function register(d) {
 }
 function def(id) { return Object.prototype.hasOwnProperty.call(defs, id) ? defs[id] : null; }
 function standard(d) { return DEFAULTS[d.kind] === d.id; }
+var VIEWS = ['inside', 'train', 'lineup', 'ratings', 'cams', 'walk'];      // the views in the order of the plan, not of their file names; others after them as they came
 function list(kind) {
-  var a = order.filter(function (id) { return !kind || defs[id].kind === kind; }), rank = function (id) { var d = defs[id]; return standard(d) ? 0 : d.classic ? 2 : 1; }, out = [];
+  var at = function (id) { var i = VIEWS.indexOf(id); return i < 0 ? VIEWS.length : i; }, a = order.filter(function (id) { return !kind || defs[id].kind === kind; }).sort(function (p, q) { return at(p) - at(q) || order.indexOf(p) - order.indexOf(q); }), rank = function (id) { var d = defs[id]; return standard(d) ? 0 : d.classic ? 2 : 1; }, out = [];
   [0, 1, 2].forEach(function (r) { out = out.concat(a.filter(function (id) { return rank(id) === r; })); });
   return out.map(function (id) { var d = defs[id]; return { id: id, kind: d.kind, label: d.label, ready: d.ready, standard: standard(d), desc: typeof d.desc === 'string' ? d.desc : '', icon: typeof d.icon === 'string' ? d.icon : '' }; });
 }

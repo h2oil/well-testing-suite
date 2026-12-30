@@ -125,7 +125,7 @@ module.exports = [
     name: 'CT7 the CAD model stands behind 3D, the P&ID behind 2D; the classic views are the other choice under View, Picture',
     wp: WP, integration: true,
     async run(app, assert) {
-      const V = app.win.WTS_simView; assert.deepStrictEqual(Array.from(V.list('3d'), (x) => x.label + ' ' + x.ready), ['CAD model true', 'Classic 3D true']); assert.deepStrictEqual(Array.from(V.list('2d'), (x) => x.label + ' ' + x.ready), ['P&ID true', 'Classic 2D true']); assert.strictEqual(V.pick('2d'), 'pid');
+      const V = app.win.WTS_simView; assert.deepStrictEqual(Array.from(V.list('3d'), (x) => x).filter((x) => x.ready || x.standard || /^classic/.test(x.id)).map((x) => x.label + ' ' + x.ready), ['CAD model true', 'Classic 3D true']); assert.deepStrictEqual(Array.from(V.list('2d'), (x) => x).filter((x) => x.ready || x.standard || /^classic/.test(x.id)).map((x) => x.label + ' ' + x.ready), ['P&ID true', 'Classic 2D true']); assert.strictEqual(V.pick('2d'), 'pid');
       openWts(app, { mode: '2d' }); await app.flushAsync(600); assert.ok(app.el('wts_viz').hasAttribute('data-sheet'), 'a new 2D picture'); const p = K.open(app, 'view'), words = Array.from(p.querySelectorAll('.wts-h,.wts-row'), text), i = words.indexOf('Picture');
       assert.ok(i >= 0 && /P&ID/.test(words[i + 1]) && /Classic 2D/.test(words[i + 2]), words.join(' | ')); app.click(K.row(app, 'view', 'picture', 'classic2d')); await app.flushAsync(300); assert.ok(!app.el('wts_viz').hasAttribute('data-sheet'), 'the classic drawing'); assert.strictEqual(JSON.parse(app.storage.getItem('h2viz3d_prefs')).pic2d, 'classic2d', 'kept on the device'); clean(app, assert);
     },

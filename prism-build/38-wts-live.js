@@ -2651,7 +2651,7 @@ function createController(vizEl, mopts) {
             if (r.width > 0 && s.width > 0) ins.card = { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height };
         }
         // −, + and Fit on the corner of the picture (phone, low window): no label under them
-        if (E.corner && pbox) { var z = E.corner.getBoundingClientRect(), b = pbox.getBoundingClientRect(); if (z.width > 0 && b.width > 0) ins.keep = [{ x: z.left - b.left, y: z.top - b.top, w: z.width, h: z.height }]; }
+        if (E.corner && pbox) { var z = E.corner.getBoundingClientRect(), b = pbox.getBoundingClientRect(); if (z.width > 0 && z.width < b.width) ins.keep = [{ x: z.left - b.left, y: z.top - b.top, w: z.width, h: z.height }]; }
         return ins;
     }
     // a view with a panel of its own says where the corner of its picture is: view, − , + and Fit stand there and not on the panel
