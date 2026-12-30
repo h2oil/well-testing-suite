@@ -247,7 +247,9 @@
     var MAPS = [];                                   // the maps of Take from: their ids follow the source that is open
     function map(o) { var m = {}; MAPS.push({ m: m, o: o }); return m; }
     function aim() { MAPS.forEach(function (x) { Object.keys(x.m).forEach(function (k) { delete x.m[k]; }); Object.keys(x.o).forEach(function (k) { x.m[sid(PICK, k)] = x.o[k]; }); }); }
-    function made(name) { return function (n) { var e = $(sid(PICK, 'name')); if (n > 0 && e && (!e.value.trim() || /^(Gas PCV|Choke|Choke \d|Relief valve|Flare)$/.test(e.value.trim()))) { e.value = name; try { e.dispatchEvent(new Event('change', { bubbles: true })); } catch (x) { /* no events here */ } } var F = P() && P().get('noise'); if (F) F.tab('src'); }; }
+    function made(name) { var f = function () { var F = P() && P().get('noise'); if (F) F.tab('src'); }; f.nm = name; return f; }
+    // the name comes with the values, so that Undo takes it back too; a name somebody typed stays
+    function named(name) { var i = sid(PICK, 'name'), v = str(i); return !v || /^(Gas PCV|Choke|Choke \d|Relief valve|Flare)$/.test(v) ? v === name ? [] : [{ id: i, label: 'Source ' + PICK + ': name', now: v, next: name, value: name }] : []; }
     function stays(t) { return function () { return { why: t }; }; }
     function kindOf(k) { return function () { return k; }; }
     // a page whose result stands in the window: worked out aside once when it is not there
@@ -273,6 +275,7 @@
         tk.prv = { label: 'Relief Sizing, gas', hint: 'what its orifice passes', why: 'The gas tab has no valve with an orifice large enough yet', done: made('Relief valve'), get: function () { var g = worked('prv', function () { return (G._prvBy || {}).gas || null; }); if (!g || !(g.A_in2 > 0) || !g.orifice || g.orifice.area_in2 < g.A_in2) return null; var a = g.siteAtm > 0 ? g.siteAtm : 14.7, V = 379.484, back = g.P2 - a; return { q: g.W * g.orifice.area_in2 / g.A_in2 * 24 * V / g.M / 1e6, sg: g.M / 28.9647, p1: g.P1 - a, p2: back > 0.05 ? back : 0, t: g.T - 460, back: back > 0.05 }; },
             map: map({ kind: function (g) { return g.back ? 'psvline' : { why: 'choose: into a line, or open to the air' }; }, q: 'q', liq: kindOf(0), sg: 'sg', p1: 'p1', p2: 'p2', t1: 't', vd: BORE, id: PIPE_STAYS, wt: PIPE_STAYS }) };
         tk.flare = { label: 'Flare Simulation', hint: 'sound power', why: 'Open Flare Simulation once', done: made('Flare'), get: function () { var k = worked('flare', function () { return G._flKeep || null; }); return k && fin(k.PWL) ? { pwl: k.PWL } : null; }, map: map({ kind: kindOf('flare'), pwl: 'pwl' }) };
+        Object.keys(tk).forEach(function (k) { var d = tk[k].done, was = tk[k].not; if (d && d.nm) tk[k].not = function () { return named(d.nm).concat(was ? was() : []); }; });
         aim(); return tk;
     }
     // the lines of the Flowline page → the table of Line shaking
