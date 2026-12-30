@@ -61,7 +61,7 @@ module.exports = [
   {
     name: 'WK5 what to look for: the first card is the blue one, a press on it brings the next, a press on another one makes that one the blue one; the advice carries no number and no unit', wp: WP, opts: SRC,
     async run(app, assert) {
-      const W = app.win.WTS_simView.def('walk').lib, s = await B.start(app, 'R01', { options: { walkStop: 'separator' } }, { pic: 'walk' }); s.run(30); const blue = () => list(s.h.peek().list).find((q) => q.isTip).key; assert.strictEqual(blue(), 'separator'); s.send(card(s, 'separator'), 'click', { detail: 1 }); s.run(8); assert.strictEqual(blue(), 'lg101a'); assert.ok(/blow it down/.test(txt(card(s, 'lg101a'))));
+      const W = app.win.WTS_simView.def('walk').lib, s = await B.start(app, 'R01', { options: { walkStop: 'separator' } }, { pic: 'walk' }); s.run(30); const blue = () => list(s.h.peek().list).find((q) => q.isTip).key; assert.strictEqual(blue(), 'separator'); s.send(card(s, 'separator'), 'click', { detail: 1 }); s.run(8); assert.strictEqual(blue(), 'lg101a'); assert.ok(/have it blown down to a safe place/.test(txt(card(s, 'lg101a'))));
       s.send(card(s, 'psv101'), 'click', { detail: 1 }); s.run(8); assert.strictEqual(blue(), 'psv101'); s.send(card(s, 'psv101'), 'keydown', { key: 'Enter' }); s.run(8); assert.strictEqual(blue(), 'fe101'); assert.strictEqual(s.say.length, 0, 'nothing told to the page'); s.h.dispose();
       const seen = {}; list(W.ORDER).forEach((k) => list(W.CARDS[k]).forEach((c) => { assert.ok(c[5].length > 40 && c[5].length < 190, k + ' ' + c[0] + ': ' + c[5].length); assert.ok(!/\d/.test(c[5].replace(/[A-Z]+-\d+/g, '')), 'a number in the advice: ' + c[5]); assert.ok(!seen[k + c[0]], 'twice ' + k + c[0]); seen[k + c[0]] = 1; }));
     }

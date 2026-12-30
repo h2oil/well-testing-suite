@@ -8,6 +8,7 @@ function state(app, id) { return C.play(C.open(app), C.CASES.find((c) => c.id ==
 function look(app, st, rec, live) { const L = lib(app), v = app.win.WTS_simRig.view(live ? null : st, live ? app.toWin({ live }) : undefined); return { v, A: L.study(v, live ? null : st, L.clean(app.toWin(rec || null))) }; }
 const G = (app, vars) => { const o = {}; for (const k in vars) o[k] = { v: vars[k], q: 'good', tag: k.toUpperCase(), ts: 1 }; return { vars: o, alarms: [], at: 1 }; };
 const store = (app, r) => app.storage.setItem('wts_simviews', JSON.stringify({ v: 1, ratings: r })), kept = (app) => { const t = app.storage.getItem('wts_simviews'); return t ? JSON.parse(t).ratings : null; };
+const js1 = (x) => JSON.parse(JSON.stringify(x));
 const NUM = (p) => [p.id, p.rating, p.src, p.worst === null ? null : Math.round(p.worst * 10) / 10];
 module.exports = [
   {
@@ -15,7 +16,7 @@ module.exports = [
     run(app, assert) {
       const L = lib(app), st = state(app, 'R01'), { v, A } = look(app, st);
       eq(assert, Array.from(A.list).map(NUM), [['tree', 10000, 'example', 3600], ['line', 1440, 'example', 3600], ['sep', 1440, 'example', 1440], ['flare', 285, 'example', null], ['t201', 50, 'example', 50], ['gauge', null, '', null]]);
-      eq(assert, [A.sithp.v, A.sithp.from], [3600, 'estimate']); eq(assert, Array.from(A.list).map((p) => p.why), ['Well shut in (estimate)', 'H-101 blocked, no relief there', 'Outlets shut, PSV-101 opens', 'Open end, not worked out', 'Gas from V-101, PSV-201 opens', 'Open to the air, holds no pressure']);
+      eq(assert, [A.sithp.v, A.sithp.from], [3600, 'estimate']); eq(assert, Array.from(A.list).map((p) => p.why), ['Well shut in (estimate)', 'H-101 blocked, no relief there', 'Outlets shut, PSV-101 opens', 'Open end, not worked out', 'Gas from V-101, PSV-201 opens', 'Open to the air, not built for pressure']);
       near(assert, L.share(A.of.tree, 'worst'), 36, 1e-6); near(assert, L.share(A.of.line, 'worst'), 250, 1e-6); near(assert, L.share(A.of.tree, 'now'), 30, 0.05, '3,001 of 10,000'); near(assert, L.share(A.of.sep, 'now'), 149.3 / 14.40, 0.2); near(assert, L.share(A.of.t201, 'now'), 2 * v.reads['t201.p'].v, 1e-6);
       // shut in at SDV-101: the tree side builds up, behind it nothing rises above now
       eq(assert, ['line', 'sep', 't201'].map((k) => A.of[k].shut === A.of[k].now), [true, true, true]); assert.strictEqual(A.of.tree.shut, 3600);
@@ -30,7 +31,7 @@ module.exports = [
       const ids = (A) => Array.from(A.list).map((p) => p.id).join(' '); let q = look(app, state(app, 'R30')).A;
       assert.strictEqual(ids(q), 'tree mid line sep flare t201 t202 gauge'); eq(assert, [q.of.mid.worst, q.of.mid.rating, q.of.mid.at, q.of.line.at], [3600, 1440, 'ck.pout', 'ck2.pout'], 'the higher of the two readings of the line'); near(assert, q.of.mid.now, 854.4, 3); assert.ok(/no relief/.test(q.of.mid.why)); eq(assert, Array.from(q.of.mid.warns), ['PAH-102']);
       q = look(app, state(app, 'R28')).A; assert.strictEqual(q.of.mid.at, 'ck.pout', 'heater and CK-102 bypassed: the outlet of CK-101');
-      q = look(app, state(app, 'R05')).A; assert.strictEqual(ids(q), 'tree bypass lp t201 gauge'); eq(assert, [q.of.t201.worst, q.of.t201.why, q.of.bypass.why], [50, 'Well stream, PSV-201 opens', 'Tank inlet shut, no relief there']); near(assert, q.of.tree.worst, 3600, 1e-6);
+      q = look(app, state(app, 'R05')).A; assert.strictEqual(ids(q), 'tree bypass lp t201 gauge'); eq(assert, [q.of.t201.worst, q.of.t201.why, q.of.bypass.why], [3600, 'PSV-201 too small for it', 'Tank inlet shut, no relief there'], 'the simulator itself says that PSV-201 does not pass 10 MMscf/d'); near(assert, q.of.tree.worst, 3600, 1e-6);
       q = look(app, state(app, 'R06')).A; eq(assert, [q.of.t201.worst === q.of.t201.now, q.of.t201.why], [true, 'Nothing feeds it'], 'V-101 out, not to the tanks');
       q = look(app, state(app, 'R07')).A; eq(assert, [q.of.bypass.name, q.of.bypass.why], ['Choke to the line', 'XV-501 shut, no relief there']); near(assert, q.of.bypass.now, 308.1, 2);
       q = look(app, state(app, 'R20')).A; eq(assert, NUM(q.of.export), ['export', 285, 'example', 1440]); assert.strictEqual(q.of.export.now, null, 'no gauge on the export line'); eq(assert, [q.of.lp.name, q.of.lp.worst], ['LP vent line', null], 'the vent is open: the export line shut in does not reach it'); near(assert, lib(app).share(q.of.export, 'worst'), 505.26, 0.01);
@@ -112,6 +113,15 @@ module.exports = [
       app.document.dispatchEvent(new app.win.CustomEvent('wts:well-changed')); s.run(3); assert.ok(!box(), 'figures of one well are never saved into another'); s.h.dispose();
       const p = await B.start(app, 'R01', {}, { pic: 'ratings', size: [364, 400] }); await p.more(20); const fl = F(p.h); assert.ok(fl.length && fl.filter((f) => f.draw).every((f) => /example/.test(JSON.stringify(f.draw))), 'phone: ' + fl.length); p.h.dispose();
       const q = look(app, null, null, { at: 9, alarms: [], vars: { sep_p: { v: 151, q: 'stale', tag: 'a', ts: 1 }, whp: { v: 2990, q: 'good', tag: 'b', ts: 1 } } }).A; eq(assert, [q.of.sep.now, q.of.sep.old, q.of.tree.old], [151, true, false]);
+    }
+  },
+  {
+    name: 'RAT10 no cause that this line-up cannot have, and no trust in a relief valve that the simulator calls too small', wp: WP, opts: SRC,
+    run(app, assert) {
+      let q = look(app, state(app, 'R02')).A; assert.strictEqual(q.of.line.why, 'Line blocked, no relief there', 'heater bypassed'); q = look(app, state(app, 'R28')).A; eq(assert, [q.of.mid.why, q.of.line.why], ['Line blocked, no relief', 'Line blocked, no relief there']);
+      q = look(app, app.toWin(Object.assign(js1(state(app, 'R05')), { alarms: [] }))).A; eq(assert, [q.of.t201.worst, q.of.t201.why], [50, 'Well stream, if PSV-201 passes it'], 'tripped, nothing flows: its size is not claimed');
+      const st = state(app, 'R04'), L = lib(app), v = app.win.WTS_simRig.view(st), al = v.alarms, study = () => L.study(v, st, L.clean(null)); q = study(); eq(assert, [q.of.t201.worst, q.of.t201.bad.length], [50, 0]); v.alarms = app.toWin(Array.from(al).concat([{ id: 'SEPBY_PSV_CAP', tag: 'PSV-201', st: 'warn', item: 'separator' }]));
+      q = study(); eq(assert, [q.of.t201.why, Array.from(q.of.t201.bad).map((b) => b.k)], ['PSV-201 too small for it', ['small', 'worst']]); near(assert, q.of.t201.worst, 3600, 1e-6); const o = app.toWin({}); o.fmt = (x) => x + ' psig'; o.units = null; assert.ok(Array.from(L.findings(o, q)).some((f) => f.red && /PSV-201 does not pass the whole well stream in the simulator/.test(f.text)));
     }
   }
 ];
