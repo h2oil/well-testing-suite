@@ -94613,7 +94613,7 @@ function frame(el, o) {
     }
     place = s; stage.style.left = s.x + 'px'; stage.style.top = s.y + 'px'; stage.style.width = s.w + 'px'; stage.style.height = s.h + 'px';
   }
-  function fill(pw) { var L = sized(pw), y = 6, x = PAD, high = 0; if (was.w !== pw) was = { w: pw, h: [] }; cols.forEach(function (c, i) { var w = Math.floor(L.list[i].w), r = draw1(c, w); was.h[i] = Math.max(was.h[i] || 0, Math.ceil(r.h)); CAD().svgPaint(c.g, r.D); c.s.setAttribute('width', w); c.s.setAttribute('height', was.h[i] + 4); c.s.style.left = x + 'px'; c.s.style.top = y + 'px'; if (L.stack) { y += was.h[i] + 18; high = y; } else { x += w + BETWEEN; high = Math.max(high, was.h[i] + 12); } }); return high; }      // a column keeps the height it once had, so the picture does not jump while numbers change
+  function fill(pw) { var L = sized(pw), y = 6, x = PAD, high = 0; if (was.w !== pw) was = { w: pw, h: [] }; cols.forEach(function (c, i) { var w = Math.floor(L.list[i].w), r = draw1(c, w); was.h[i] = Math.max(was.h[i] || 0, Math.ceil(r.h)); CAD().svgPaint(c.g, r.D); var box1 = [w, was.h[i] + 4, x, y].join(); if (c.box !== box1) { c.box = box1; c.s.setAttribute('width', w); c.s.setAttribute('height', was.h[i] + 4); c.s.style.left = x + 'px'; c.s.style.top = y + 'px'; } if (L.stack) { y += was.h[i] + 18; high = y; } else { x += w + BETWEEN; high = Math.max(high, was.h[i] + 12); } }); return high; }      // a column keeps the height it once had, so the picture does not jump while numbers change
   // ── for the view ──
   F.root = root; F.stage = stage; F.el = el; F.measure = measure; F.val = val;
   F.stageSize = function () { return { x: place.x, y: place.y, w: place.w, h: place.h, mode: mode, open: open }; };
@@ -94621,7 +94621,7 @@ function frame(el, o) {
   // a switch from outside by its kept name ('insideCut'), without writing it down again: for the page, tests and the bench → false = not one of ours
   F.take = function (name, v) { var g = groups.filter(function (q) { return o.id + up(q.key) === name; })[0], q = {}; if (!g) return false; q[name] = v; q = values(o.id, [g], q)[g.key]; if (g.multi) for (var k in q) val[g.key][k] = q[k]; else val[g.key] = q; F.show(); if (o.change) o.change(g.key, null); return true; };
   F.show = function () { sw.forEach(function (s) { s.show(); }); sayFits(); };                                                         // the switches again (a reason came or went)
-  F.say = function (t) { t = t || ''; if (say.textContent !== t) { say.textContent = t; sayFits(); } };
+  F.say = function (t) { t = t || ''; if (say.textContent !== t) { if (say.firstChild && t) say.firstChild.nodeValue = t; else say.textContent = t; sayFits(); } };
   F.refresh = function () { if (over || !foot || !open || F.W < 2) return; var a = was.h.join(); fill(mode === 'side' ? parseFloat(pane.style.width) : F.W); if (was.h.join() !== a) { panel(); if (o.size) o.size(F.stageSize()); } };      // the panel again: after the state has changed
   F.layout = function () { layout(false); };
   F.openFoot = function (yes) { if (foot && open !== yes) { open = yes; layout(true); } };
@@ -96225,7 +96225,7 @@ function mountRatings(el, o) {
         add: function (m, view) { split(m, view); }, drop: function (q) { return q.role === 'pipe' && q.zone === undefined && q.name !== 'tee' && !!(CUT[q.line] || TWO[q.line]) || q.role === 'guy' || q.role === 'anchor'; },
         seen: function (view) { work(view); },
         paint: function (q, view, base) {
-          var A = cx.A, it = q.eq ? view.items[q.eq] : null, z, k, p, c, bad, r; if (!A) return null; if (it && it.draw !== 'in' && !(q.valve && DOOR.def('cad').lib.lay(view).at[q.valve])) return base.lw > 1 ? { lc: '#8b959d', lw: 0.6 } : null; if (q.role === 'grid' || q.role === 'flame') return null; z = zoneOf(q, view); if (z === 'both') { p = A.of.t201; c = A.of.t202; k = p && c ? (p.rating <= c.rating ? 't201' : 't202') : p ? 't201' : 't202'; } else k = z === 'air' ? 'air' : z ? real(z, A) : '';
+          var A = cx.A, it = q.eq ? view.items[q.eq] : null, z, k, p, c, bad, r; if (!A) return null; if (it && it.draw !== 'in' && !(q.valve && DOOR.def('cad').lib.lay(view).at[q.valve])) return base.lw > 1 ? { lc: '#8b959d', lw: 0.6 } : null; if (q.role === 'grid' || q.role === 'flame') return null; z = q.zoned === undefined ? (q.zoned = zoneOf(q, view)) : q.zoned; if (z === 'both') { p = A.of.t201; c = A.of.t202; k = p && c ? (p.rating <= c.rating ? 't201' : 't202') : p ? 't201' : 't202'; } else k = z === 'air' ? 'air' : z ? real(z, A) : '';
           r = { lc: BARE[q.role] ? base.lc : INK }; if (base.lw > 1 && !(it && cx.api.set.select === q.eq) && !cx.api.set.hover) r.lw = 0.75; if (base.lw > 1 && it && cx.api.set.select === q.eq) r.lc = base.lc;
           if (k === 'air') { r.c = OPEN; if (q.role === 'shell' || q.role === 'head') r.c = '#eef0f1'; return r; } p = A.of[k]; if (!p) { r.c = q.role === 'front' || q.role === 'bath' || q.role === 'bathTop' ? base.c : PLAIN; return r; }
           c = toneOf(p, cx.val.show, cx.val.at)[0]; if (cx.zone && cx.zone !== k) c = pale(c); r.c = c; bad = cx.val.show !== 'test' && over(valueOf(p, cx.val.at), p.rating); if (bad && !(it && cx.api.set.select === q.eq)) { r.lc = RED; r.lw = q.small ? 0.8 : 1.3; } return r;
