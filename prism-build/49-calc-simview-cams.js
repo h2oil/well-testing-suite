@@ -67,7 +67,7 @@ var WORD = { HIHI: 'high-high', HI: 'high', LO: 'low', LOLO: 'low-low', BAD: 'no
 // one alarm in words, every number through the page: 'PAH-201 52.4 psig, limit 32.0 psig'
 function sayAlarm(v, a, o) {
   var R = RIG(), t = v.trips[a.tag], k, x, r; if (a.st === 'hyd') return tagOf(v, a) + ': hydrates can form'; if (a.why) return tagOf(v, a) + ': ' + low(a.why);
-  if (t) { x = R.limitText(t, o.fmt); return a.tag + (t.from ? ', ' + t.from : '') + (t.v === null ? '' : ' ' + R.tripText(t, o.fmt)) + (x ? ', limit ' + x : ''); }
+  if (t) { x = R.limitText(t, o.fmt); return a.tag + (t.from ? ', ' + t.from : '') + (t.v === null ? '' : ' ' + R.tripText(t, o.fmt)) + (x ? ', limit ' + x : '') + (t.latched ? ', latched' : ''); }
   if (a.level !== undefined) { r = a.read && R.TABLE.reads[a.read] ? low(R.TABLE.reads[a.read].label) : ''; return String(a.tag).slice(0, 40) + (r ? ', ' + r : '') + (WORD[a.level] ? ' ' + WORD[a.level] : ''); }
   if (a.line) { x = null; for (k in v.runs) if (has(v.runs[k].lines, a.line)) x = v.runs[k]; return R.TABLE.lines[a.line].name + (x && isNum(x.pct) ? ': ' + o.fmt(x.pct, 'percent') + ' of its speed limit' : ': line speed'); }
   for (k in v.valves) if (v.valves[k].tag === a.tag && v.valves[k].sim && !/^ck/.test(k)) return a.tag + ' ' + low(R.valveText(v.valves[k], o.fmt));
