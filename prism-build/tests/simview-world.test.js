@@ -1,0 +1,10 @@
+// The scene in several windows (world() of the CAD file): a window may have its own arrows and its own plates with letters. Without them every window shows all, as before.
+'use strict';
+const B = require('./_simview-cad-box'), D = require('./_simview-demo');
+module.exports = [{ name: 'WL1 world: arrows and plates of one window are asked for by line and by item; a window without them asks nothing', wp: 'SIMVIEW', opts: { fromSources: true, console: 'capture' }, async run(app, assert) {
+  D.register(app.win); const s = await B.start(app, 'R01', {}, { pic: 'demoworld' }), w = s.h.peek(), L = app.win.WTS_simView.def('cad').lib, lines = [], items = [], cam = w.toward(app.toWin([3, 2, 9]), app.toWin([6, 1, 0]), 50);
+  const arrows = (ids, view) => { assert.ok(Array.isArray(ids) || ids.length > 0); assert.ok(view.lines); lines.push(...Array.from(ids)); return ids.indexOf('sep_flare') >= 0; }, signs = (id, view) => { assert.ok(view.items[id]); items.push(id); return id === 'separator'; }, win = (x) => app.toWin([Object.assign({ id: 'try', x: 0, y: 0, w: 300, h: 200, sky: true }, {})]).map((q) => { q.cam = cam; Object.assign(q, x); return q; });
+  assert.strictEqual(w.draw(win({})), true); assert.strictEqual(lines.length + items.length, 0); assert.strictEqual(w.draw(win({ arrows, signs })), true);
+  const flows = [].concat(...Array.from(L.arrows(w.view)).map((q) => q[0].split(' '))).filter((l) => w.view.lines[l]); assert.strictEqual(lines.join(' '), flows.join(' '), 'every arrow of the spread is asked for once, in its order, by the lines this spread has'); assert.deepStrictEqual(Array.from(new Set(items)).sort(), ['esd', 'gauge', 'heater', 'separator', 'surge']);      // what carries plates: the ESD panel, H-101, V-101, A and B of T-201, A and B of T-301
+  const n = lines.length, m = items.length; w.draw(win({ arrows, signs })); assert.strictEqual(lines.length, n, 'not asked again while nothing has changed'); assert.strictEqual(items.length, m); assert.strictEqual(m, 7); s.h.dispose(); Object.keys(s.log.made).forEach((k) => assert.strictEqual(s.log.gone[k] || 0, s.log.made[k], k)); assert.deepStrictEqual(app.consoleErrors(), []);
+} }];
