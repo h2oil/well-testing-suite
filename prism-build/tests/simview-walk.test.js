@@ -3,7 +3,7 @@
 'use strict';
 const B = require('./_simview-cad-box'), C = require('./_simview-cases'), WP = 'SIMVIEW', SRC = { fromSources: true, console: 'capture' };
 const near = (assert, a, b, e, m) => assert.ok(Math.abs(a - b) <= e, (m || '') + ' ' + a + ' for ' + b), list = (a) => Array.from(a), eq = (assert, a, b, m) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b), m);
-const btn = (s, t) => list(s.el.querySelectorAll('button')).find((b) => b.textContent.trim() === t), show = (s, k, v) => { s.h.setOption(k, v); }, card = (s, id) => list(s.el.querySelectorAll('.wk-c')).find((g) => g.getAttribute('data-card') === id), txt = (e) => list(e.querySelectorAll('text')).map((t) => t.textContent).join(' ');
+const btn = (s, t) => list(s.el.querySelectorAll('button')).find((b) => b.textContent.trim() === t), show = (s, k, v) => { s.h.setOption(k, v); }, card = (s, id) => list(s.el.querySelectorAll('.wk-c')).find((g) => g.getAttribute('data-card') === id), txt = (e) => list(e.querySelectorAll('text')).map((t) => t.textContent).filter(Boolean).join(' ');
 // where a line in the ground plan comes to a box, both flat; 0 = inside
 const toBox = (p, a, b) => Math.hypot(Math.max(a[0] - p[0], 0, p[0] - b[0]), Math.max(a[1] - p[1], 0, p[1] - b[1])), toSeg = (p, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz, t = L ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L)) : 0; return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dz * t); };
 module.exports = [
@@ -105,10 +105,10 @@ module.exports = [
   {
     name: 'WK9 alarm, no flow, no data, Modbus data with one link, hand valves: each says what it is and nothing more', wp: WP, opts: SRC,
     async run(app, assert) {
-      const s = await B.start(app, 'S09', { options: { walkStop: 'gauge' } }, { pic: 'walk' }); s.run(30); assert.ok(/LSHH-301/.test(s.text())); assert.ok(card(s, 't301b')); s.h.dispose();
+      const s = await B.start(app, 'S09', { options: { walkStop: 'gauge' } }, { pic: 'walk' }); s.run(30); assert.ok(/LSHH-301/.test(txt(s.el))); assert.ok(card(s, 't301b')); s.h.dispose();
       const w = await B.start(app, 'R01', { options: { walkStop: 'wellhead' } }, { pic: 'walk' }); w.run(30); assert.ok(/Open by the line-up, not simulated/.test(txt(card(w, 'tree')))); assert.ok(/Shut by the line-up, not simulated/.test(txt(card(w, 'kill')))); w.h.dispose();
-      const l = await B.start(app, null, { host: 'wellos', options: { walkStop: 'separator' } }, { pic: 'walk', live: { at: 1, vars: { sep_p: { v: 151, q: 'good', tag: 'P', ts: 1 } }, alarms: [] } }); l.run(30); assert.ok(/V-101 test separator 1 of 8 › 151 psig/.test(txt(card(l, 'separator')))); eq(assert, list(l.h.peek().list).map((q) => q.key), ['separator'], 'no card for what is not linked'); show(l, 'walkStop', 'surge'); l.run(90); assert.ok(/Not linked/.test(l.text())); assert.ok(!/\d (psig|%|bbl)/.test(l.text())); l.h.dispose();
-      const n = await B.start(app, null, { options: { walkStop: 'separator' } }, { pic: 'walk' }); n.run(30); assert.ok(/no data yet/.test(n.text())); assert.ok(!/\d (psig|°F|%|BPD|bbl)/.test(n.text()), n.text()); n.h.dispose(); assert.deepStrictEqual(app.consoleErrors(), []);
+      const l = await B.start(app, null, { host: 'wellos', options: { walkStop: 'separator' } }, { pic: 'walk', live: { at: 1, vars: { sep_p: { v: 151, q: 'good', tag: 'P', ts: 1 } }, alarms: [] } }); l.run(30); assert.ok(/V-101 test separator 1 of 8 › 151 psig/.test(txt(card(l, 'separator')))); eq(assert, list(l.h.peek().list).map((q) => q.key), ['separator'], 'no card for what is not linked'); show(l, 'walkStop', 'surge'); l.run(90); assert.ok(/Not linked/.test(txt(l.el))); assert.ok(!/\d (psig|%|bbl)/.test(txt(l.el))); l.h.dispose();
+      const n = await B.start(app, null, { options: { walkStop: 'separator' } }, { pic: 'walk' }); n.run(30); assert.ok(/no data yet/.test(txt(n.el))); assert.ok(!/\d (psig|°F|%|BPD|bbl)/.test(txt(n.el)), txt(n.el)); n.h.dispose(); assert.deepStrictEqual(app.consoleErrors(), []);
     }
   },
   {

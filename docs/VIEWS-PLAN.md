@@ -147,7 +147,7 @@ An item that is taken out keeps its pale ghost (`view.items[id].draw === 'out'`)
 The spread in perspective, in one or more windows of one canvas (class `wts3d-canvas`; never a second WebGL context):
 
 ```js
-K.cad().world(canvas, { getState: o.getState, getLive: o.getLive, fmt: o.fmt, fmtParts: o.fmtParts, units: o.units, onError: o.onError, section: fn, key, drop, add, live, draw, paint, own: true })   // as in 4.3; own: paint(part, view, base, null, window id)
+K.cad().world(canvas, { getState: o.getState, getLive: o.getLive, fmt: o.fmt, fmtParts: o.fmtParts, units: o.units, onError: o.onError, section: fn, key, drop, add, live, draw, paint, own: true })   // as in 4.3; plate: (item, view) → false leaves its plate out; own: paint(part, view, base, null, window id)
   .then(function (w) {
     w.onBuilt = again;                               // another spread has been built
     w.size(cssW, cssH, ratio);                       // ratio at most 1.5
