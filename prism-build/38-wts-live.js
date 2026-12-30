@@ -884,7 +884,9 @@ var CSS = [
 '@media (pointer:coarse){.wtsl-al{height:38px}.wtsl-al button,.wtsl-al .wtsl-al-b{height:36px}.wtsl-st,.wts-status.wtsl-st{height:38px;padding-block:0}.wtsl-sg,.wtsl-st>.wts-msg,.wtsl-st>.wts-msg>button{height:36px}.wtsl-sg.x-tot>span{line-height:36px}.wtsl-b,.wtsl-act .wtsl-b,.wtsl-cf .wtsl-link{height:36px;min-width:36px}.wtsl-b.ic{width:36px}.wtsl-al .wtsl-zoom button{height:36px;min-width:40px}}',
 /* zoom over the upper right corner; list and card over the picture */
 '.wtsl-zoom{display:flex;flex:none;gap:4px;margin-left:auto}.wtsl-al .wtsl-zoom button{min-width:26px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font:inherit;font-size:12px;cursor:pointer}.wtsl-al .wtsl-zoom button:hover{border-color:var(--accent);color:var(--accent)}.wtsl-al .wtsl-zoom+.wtsl-al-b{margin-left:0}.main[data-w=s] .wtsl-zoom{display:none}',
-'.wtsl-zoomf{position:absolute;right:8px;bottom:30px;z-index:9;display:none;gap:4px}.wtsl-zoomf button{height:28px;min-width:30px;padding:0 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);font:inherit;font-size:12px;cursor:pointer}.wtsl-zoomf button:hover{border-color:var(--accent);color:var(--accent)}.wtsl-zoomf button:focus-visible{outline:2px solid var(--focus)}.main:is([data-h=low],[data-h=min],[data-w=s]) .wtsl-zoomf{display:flex}.main:is([data-h=low],[data-h=min]) .wtsl-zoom{display:none}.main[data-w=s] .wtsl-zoomf [data-act=zoom]{display:none}@media (pointer:coarse){.wtsl-zoomf button{height:36px;min-width:40px}}',
+'.wtsl-cnr{position:absolute;right:8px;bottom:30px;z-index:9;display:none;gap:4px}.wtsl-zoomf{display:flex;gap:4px}.wtsl-cnr button{height:28px;min-width:30px;padding:0 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);font:inherit;font-size:12px;cursor:pointer}.wtsl-cnr button:hover{border-color:var(--accent);color:var(--accent)}.wtsl-cnr button:focus-visible{outline:2px solid var(--focus)}.main:is([data-h=low],[data-h=min],[data-w=s]) .wtsl-cnr{display:flex}.main:is([data-h=low],[data-h=min]) .wtsl-zoom{display:none}.main[data-w=s] .wtsl-zoomf [data-act=zoom]{display:none}@media (pointer:coarse){.wtsl-cnr button{height:40px;min-width:40px}}',
+/* 6.7 which view: on the line over the picture, before the zoom; where that line is not (phone, low window) on the corner of the picture */
+'.wtsl-al .svpick{margin-left:auto;border:1px solid var(--border);background:var(--bg3);color:var(--text);font:inherit;font-size:12px;font-weight:600;cursor:pointer}.wtsl-al .svpick:hover,.wtsl-al .svpick[aria-expanded=true]{border-color:var(--accent);color:var(--accent)}.wtsl-al .svpick~:is(.wtsl-zoom,.wtsl-al-b){margin-left:0}.wtsl-cnr .svpick{font-weight:600}.main:is([data-h=low],[data-h=min],[data-w=s]) .wtsl-al .svpick{display:none}@media (pointer:coarse){.wtsl-al .svpick{height:36px;padding:0 12px}}',
 '.wtsl-drawer{left:auto;right:8px;top:8px;bottom:8px;transform:none;width:min(360px,calc(100% - 16px));max-height:none;border-radius:8px;background:var(--bg2)}',
 '.wtsl-icard{right:8px;top:8px;bottom:8px;border-radius:8px;background:var(--bg2);animation:none}.wtsl-viz[data-bp=sm] .wtsl-icard{left:0;right:0;bottom:0;height:min(100%,420px);background:var(--bg2)}',
 '.wtsl-legend{background:var(--bg2);max-height:calc(100% - 20px);overflow:auto}.wtsl-toasts{bottom:10px}.wtsl-viz[data-bp=sm] .wtsl-vin{bottom:6px}',
@@ -995,13 +997,13 @@ function readPrefs() {
     if (!p.cushion) p.cushion = cushionPrefs(null);
     return p;
 }
-// the picture's own switches as stored: at most 20, plain values only (null = none)
+// the switches of the pictures as stored: at most 60 for all of them, plain values only (null = none)
 function picOptions(o) {
     if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
     var r = {}, n = 0;
     Object.keys(o).forEach(function (k) {
         var v = o[k];
-        if (n < 20 && /^[a-z][A-Za-z0-9]{0,23}$/.test(k) && (typeof v === 'boolean' || isNum(v) || (typeof v === 'string' && v.length < 40))) { r[k] = v; n++; }
+        if (n < 60 && /^[a-z][A-Za-z0-9]{0,23}$/.test(k) && (typeof v === 'boolean' || isNum(v) || (typeof v === 'string' && v.length < 40))) { r[k] = v; n++; }
     });
     return n ? r : null;
 }
@@ -1118,6 +1120,28 @@ function recTime(g) { var h = function (t) { return Math.floor(t / 3600) + ':' +
 function recCsv(rec) {
     var q = function (s) { s = String(s == null ? '' : s); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     return [['Test time', 'Hours', 'Kind', 'Severity', 'Tag', 'Text']].concat(rec.ev.map(function (e) { return [fmtClockLocal(e.t), (e.t / 3600).toFixed(4), e.type, e.sev || '', e.tag || '', recUnits(e.msg)]; })).map(function (l) { return l.map(q).join(','); }).join('\r\n') + '\r\n';
+}
+// 6.7 what the pictures may ask of the past (their option history): readings of WTS_simRig by their names. SIM = the points the engine keeps (every 5 s, 4 h), METER = the record of the
+// meters, SEEN = readings that nobody else keeps, looked at four times a second at most and every 5 s of test time at most, for two hours. Times are the test's
+var PAST = { sim: { 'wh.p': ['Pwh', 1], 'wh.t': ['Twh', 1], 'ck.pout': ['Pchoke', 1], 'ck2.pin': ['Pck2', 1], 'sep.p': ['Psep', 1], 'sep.sp': ['PsepSP', 1], 'lvl.v101': ['c1Frac', 100], 'lvl.iface': ['ifaceFrac', 100], 'lvl.bucket': ['bucketFrac', 100], 't201.p': ['surgeP', 1], 'lvl.t201a': ['surgeFracA', 100], 'lvl.t201b': ['surgeFracB', 100],
+        't202.p': ['surge2P', 1], 'lvl.t202a': ['surge2FracA', 100], 'lvl.t202b': ['surge2FracB', 100], 'lvl.t301a': ['gaugeFracA', 100], 'lvl.t301b': ['gaugeFracB', 100], 'lvl.ds101': ['dsAccFrac', 100], 'ds.dp': ['dsDP', 1], 'lp.now': ['qgLP', 1] },
+    meter: { 'FE-101': 'gas', 'FT-102': 'oil', 'FT-101': 'water' },
+    seen: ['esd.p', 'ck.pin', 'ck.dp', 'ck.t', 'htr.tin', 'htr.t', 'htr.p', 'sep.t', 'gl.p', 'gor', 'bsw', 'flr.hp', 'flr.lp', 'flr.p', 'lp.p', 'FT-201', 't201.t', 't202.t', 't201.xfer', 't202.xfer', 't201a.vol', 't201b.vol', 't202a.vol', 't202b.vol', 't301a.vol', 't301b.vol', 'p201.q'] };
+var _seen = { sim: null, t: [], k: {}, items: null };
+function pastLook(sim, st) {
+    var R = G.WTS_simRig, t = st ? num(st.t, 0) : 0, n = _seen.t.length, v; if (!R || !st) return;
+    if (_seen.sim !== sim || (n && t < _seen.t[n - 1] - 1e-6)) { _seen = { sim: sim, t: [], k: {}, items: null }; PAST.seen.forEach(function (r) { _seen.k[r] = []; }); n = 0; }
+    if (n && t - _seen.t[n - 1] < 5) return; try { v = R.view(st); } catch (e) { return; }
+    _seen.items = v.items; _seen.t.push(t); PAST.seen.forEach(function (r) { _seen.k[r].push(v.reads[r] ? v.reads[r].v : null); });
+    if (n > 200 && _seen.t[0] < t - 9000) { var c = 0; while (_seen.t[c] < t - 7200) c++; _seen.t.splice(0, c); PAST.seen.forEach(function (r) { _seen.k[r].splice(0, c); }); }
+}
+// → [{t: seconds before now, v}], the oldest first; null = nothing is kept of this reading, or its item is not in the spread
+function pastOf(sim, st, ref, seconds) {
+    var R = G.WTS_simRig, d = R && R.TABLE.reads[ref], t = [], y = [], now = st ? num(st.t, 0) : 0, t0 = now - (seconds > 0 ? seconds : 3600), q, out, it; if (!sim || !st || !d) return null; pastLook(sim, st);
+    it = _seen.items && _seen.items[d.item]; if (it && it.draw !== 'in') return null;
+    if ((q = PAST.sim[ref])) { var s = recSeries(_rec, sim, q[0], t0); t = s.t; y = s.y.map(function (v) { return v * q[1]; }); }
+    else if ((q = PAST.meter[ref])) { t = _rec.mt; y = _rec.m[q]; } else if (_seen.k[ref]) { t = _seen.t; y = _seen.k[ref]; } else return null;
+    out = []; t.forEach(function (x, i) { if (x >= t0 && x <= now + 1e-6) out.push({ t: x - now, v: isNum(y[i]) ? y[i] : null }); }); return out.length ? out : null;
 }
 // steps of an axis: 1, 2, 2.5 or 5 times a power of ten; of time: minutes and hours
 function niceStep(span, n) { var r = span / Math.max(1, n), p = Math.pow(10, Math.floor(Math.log(r) / Math.LN10 + 1e-9)), m = r / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; }
@@ -1507,10 +1531,14 @@ function createController(vizEl, mopts) {
         // and FS-401 of the drawing stand in that corner
         var zm = mk('div', 'wtsl-zoom', [['zoom', '0.8', '−', 'Zoom out'], ['zoom', '1.25', '+', 'Zoom in'], ['fit', '', 'Fit', 'Show the whole spread']].map(function (z) {
             return '<button type="button" data-wts-ui data-act="' + z[0] + '" data-v="' + z[1] + '" aria-label="' + z[3] + '" title="' + z[3] + '">' + z[2] + '</button>'; }).join('')); zm.hidden = true;
-        [al, alNo, msgEl, zm, alB].forEach(function (e) { line.appendChild(e); });
+        // 6.7 which view of the spread: one press from here, also across 3D and 2D. Two buttons for one list, only one of them is ever in sight
+        var KIT = G.WTS_simView && G.WTS_simView.kit, pickO = { host: function () { return rootEl; }, now: function () { return picId(mode); }, no3d: function () { return canDo3d() ? '' : noThreeMsg(); }, choose: chooseView }, pickA = KIT ? KIT.picker(pickO) : null, pickB = KIT ? KIT.picker(pickO) : null;
+        [pickA, pickB].forEach(function (q) { if (q) q.el.setAttribute('data-wts-ui', ''); });
+        [al, alNo, msgEl, pickA && pickA.el, zm, alB].forEach(function (e) { if (e) line.appendChild(e); });
         // Stage
         // on the phone and in a low window the line has no room for them or is not there: then they stand on the lower right corner of the picture
         var zf = mk('div', 'wtsl-zoomf rp-skip', zm.innerHTML); zf.hidden = true; zf.setAttribute('data-wts-ui', ''); zf.setAttribute('data-rp-nosnap', '');
+        var cnr = mk('div', 'wtsl-cnr rp-skip'); cnr.setAttribute('data-wts-ui', ''); cnr.setAttribute('data-rp-nosnap', ''); if (pickB) cnr.appendChild(pickB.el); cnr.appendChild(zf);
         var stage = mk('div', 'wtsl-stage'); stage.id = 'wtsl_stage'; stage.setAttribute('aria-describedby', 'wtsl_sr');
         var v3 = mk('div', 'wtsl-view3d'); v3.id = 'wtsl_view3d';
         var sh2 = mk('div', 'wtsl-sheet'); sh2.id = 'wtsl_sheet';                       // the box of a new 2D picture
@@ -1541,10 +1569,10 @@ function createController(vizEl, mopts) {
         var pane = hostCard && hostCard.parentNode;
         if (F && pane) { pane.insertBefore(line, hostCard); pane.insertBefore(notice, hostCard); pane.insertBefore(hud, hostCard.nextSibling); vizEl.appendChild(stage); }
         else [line, notice, stage, hud].forEach(function (e) { vizEl.appendChild(e); });
-        vizEl.appendChild(zf); vizEl.appendChild(sr); vizEl.setAttribute('tabindex', '-1');
+        vizEl.appendChild(cnr); vizEl.appendChild(sr); vizEl.setAttribute('tabindex', '-1');
         [line, notice, stage, hud, sr].forEach(function (e) { injected.push(e); });
         var keep = E; E = { tb: tb, line: line, alarm: al, alNo: alNo, msg: msgEl, alB: alB, stage: stage, view3d: v3, sheet: sh2, view2d: v2, cv: v2 ? v2.querySelector('canvas') : hostEl('wts_cv'),
-            loading: loadEl, notice: notice, toasts: toasts, card: card, legend: legend, trends: trends, zoom: zm, zoomF: zf,
+            loading: loadEl, notice: notice, toasts: toasts, card: card, legend: legend, trends: trends, zoom: zm, zoomF: zf, corner: cnr, picks: [pickA, pickB].filter(Boolean),
             drawer: drawer, keys: keys, hud: hud, sr: sr, hostCard: hostCard };
         for (var kk in keep) if (Object.prototype.hasOwnProperty.call(keep, kk)) E[kk] = keep[kk];          // the bar's own parts (buildBar)
         buildTrends();
@@ -2298,6 +2326,7 @@ function createController(vizEl, mopts) {
             if (E.pic.value() !== mode) E.pic.set(mode);
             E.pic.items.forEach(function (x) { x.why = !on ? OFF : x.id === '3d' && no3 ? no3 : undefined; var b = E.pic.el.querySelector('[data-v="' + x.id + '"]'); if (!b) return; if (x.why) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled'); setAttr(b, 'title', x.why || x.title); });
         }
+        E.picks.forEach(function (q) { q.refresh(); });
         var zoomOut = E.zoomF.hidden; show(E.zoom, on && !!c.zoom); show(E.zoomF, on && !!c.zoom); legendBox(); if (zoomOut !== E.zoomF.hidden) pushInsets();
     }
     function canDo3d() {
@@ -2398,6 +2427,8 @@ function createController(vizEl, mopts) {
                 if (/build|equip/i.test(step)) { loadStep = Math.max(loadStep, 1); setLoadingText('Building equipment…'); }
                 else if (/compile|fill|warm/i.test(step)) { loadStep = 2; setLoadingText('Filling vessels…'); }
             },
+            history: function (ref, seconds) { return pastOf(_sim, state(), ref, seconds); },
+            store: function (name, v) { if (ctl.disposed) return; var a = prefs.picOpt || {}; a[name] = v; prefs.picOpt = picOptions(a); writePrefs(prefs); },
             quality: prefs.quality, labels: prefs.labels, overlay: prefs.overlay, orbit: prefs.orbit,
             reducedMotion: reduced, intro: ssGet('wts3d_intro') !== '1', insets: computeInsets()
         };
@@ -2620,10 +2651,12 @@ function createController(vizEl, mopts) {
             if (r.width > 0 && s.width > 0) ins.card = { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height };
         }
         // −, + and Fit on the corner of the picture (phone, low window): no label under them
-        if (E.zoomF && pbox) { var z = E.zoomF.getBoundingClientRect(), b = pbox.getBoundingClientRect(); if (z.width > 0 && b.width > 0) ins.keep = [{ x: z.left - b.left, y: z.top - b.top, w: z.width, h: z.height }]; }
+        if (E.corner && pbox) { var z = E.corner.getBoundingClientRect(), b = pbox.getBoundingClientRect(); if (z.width > 0 && b.width > 0) ins.keep = [{ x: z.left - b.left, y: z.top - b.top, w: z.width, h: z.height }]; }
         return ins;
     }
-    function pushInsets() { if (h3 || h2) { var ins = computeInsets(); both(function (h) { h.setInsets(ins); }); } }
+    // a view with a panel of its own says where the corner of its picture is: view, − , + and Fit stand there and not on the panel
+    function cornerAt() { var h = hNow(), c = null, e = E.corner; if (!e) return; try { c = h && typeof h.corner === 'function' ? h.corner() : null; } catch (x) {} var r = c && c.right ? 8 + Math.round(c.right) + 'px' : '', b = c && c.bottom ? 30 + Math.round(c.bottom) + 'px' : ''; if (e.style.right !== r || e.style.bottom !== b) { e.style.right = r; e.style.bottom = b; return true; } return false; }
+    function pushInsets() { cornerAt(); if (h3 || h2) { var ins = computeInsets(); both(function (h) { h.setInsets(ins); }); } }
 
     // ── sizing ───────────────────────────────────────────────────────
     function onResize() {
@@ -2762,7 +2795,7 @@ function createController(vizEl, mopts) {
         if (flat2() && lastDpr && Math.abs(dpr - lastDpr) > 0.01) size2d();
         updateToolbar(st); updateHud(st); updatePill(st); updateCard(st, false); if (E.vin) renderVin(st); if (E.cush) renderCushion(st, false);
         if (popGroup) updatePop(st);
-        if (st) recMeters(_rec, st);
+        if (st) { recMeters(_rec, st); pastLook(_sim, st); } if (cornerAt()) pushInsets();
     }
     function updateSlow(st) {
         recLook(st);
@@ -5120,6 +5153,8 @@ function createController(vizEl, mopts) {
         }
         updateToolbar(state());
     }
+    // the list "which view": the picture and, where it belongs to the other button, 3D or 2D with it
+    function chooseView(id) { var V = door(), d = V && V.def(id); if (!d) return; choosePicture(id); if (mode !== d.kind) setMode(d.kind, 'user'); }
     // go to an item; an item that is not in the spread is named (its card still opens and says the same)
     function focusOn(id) {
         var h = hNow(), r;

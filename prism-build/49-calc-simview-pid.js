@@ -1113,7 +1113,8 @@ function mount(el, o) {
       if (typeof G.ResizeObserver === 'function') { ro = new G.ResizeObserver(function () { h.resize(); }); ro.observe(el); } }
   ], { gone: function () { return over; } }).then(function () { return h; });
 }
-var def = { id: 'pid', kind: '2d', label: 'P&ID', ready: true, needs: [], mount: mount, parts: { need: need, tiny: tiny, midNeed: midNeed, fitBox: fitBox, openBox: openBox, paged: paged, whole: whole, arrange: arrange, shapes: shapes, sheet: sheet, paper: paper, quiet: quiet, keyBox: keyBox, tw: tw, LOOK: LOOK, TYPE: TYPE, layers: LAY } };
+var def = { id: 'pid', kind: '2d', label: 'P&ID', ready: true, needs: [], mount: mount, desc: 'The live flow sheet with valves, instruments and alarms',
+  icon: '<path d="M0 0h72v45H0z" fill="#fff"/><path d="M4 26h12M44 22h9V11h12M30 34v5h22" fill="none" stroke="#20262b" stroke-width="1.4"/><rect x="24" y="18" width="20" height="13" rx="6.5" fill="#fff" stroke="#20262b" stroke-width="1.4"/><path d="M16 22v8l8-8v8z" fill="#fff" stroke="#20262b"/><path d="M52 35v8l8-8v8z" fill="#363d43" stroke="#20262b"/><circle cx="34" cy="9" r="5" fill="#fff" stroke="#20262b"/><path d="M34 14v4M29 9h10" stroke="#20262b"/>', parts: { need: need, tiny: tiny, midNeed: midNeed, fitBox: fitBox, openBox: openBox, paged: paged, whole: whole, arrange: arrange, shapes: shapes, sheet: sheet, paper: paper, quiet: quiet, keyBox: keyBox, tw: tw, LOOK: LOOK, TYPE: TYPE, layers: LAY } };
 Object.defineProperty(def, 'css', { enumerable: true, get: css });
 V.register(def);
 })();

@@ -11,11 +11,12 @@ simview-bench — pictures and measurements of the simulator views. On the share
   node prism-build/simview-bench.js --pic cad --case R01 --box 1156x637 --out DIR
 
 What to show
-  --pic ID[,ID]      cad, pid, classic3d, any registered picture, or standin (a plain test picture of this tool)
+  --pic ID[,ID]      cad, pid, inside, train, lineup, ratings, cams, walk, classic3d, any registered picture (ready or not), standin (a plain test picture
+                     of this tool), or demolook, demoworld, demoflat (tests/_simview-demo.js: the pieces of the common base)
   --case LIST        R01 … R32, S01 … S22, F01 … F16 (contract chapter 4); W01 … W07 = Modbus data; P10 = long numbers;
                      a letter (R, S, F, W), a range (R01-R08), all; comma between them. Default R01
   --live             the same as --case W
-  --box WxH[,WxH]    size of the box in px, or P01 … P06 of contract 4.5 (P01b, P02b, P05b = the second size). Default P01
+  --box WxH[,WxH]    (or --size) size of the box in px, or P01 … P06 of contract 4.5 (P01b, P02b, P05b = the second size). Default P01
   --inp K=V[,K=V]    page inputs on top of the case, for example wts_Psep=400
   --metric           Metric units               --run S          let the engine run on for S seconds of real time before the picture
 How to show it (through the methods of the picture)
@@ -48,7 +49,7 @@ function options(argv) {
   const o = { pic: null, case: 'R01', box: 'P01', scale: 1, secs: 6, runs: 1 };
   for (let i = 0; i < argv.length; i++) {
     const m = /^--([\w-]+)(?:=([\s\S]*))?$/.exec(argv[i]); if (!m) throw new Error('what is "' + argv[i] + '"?'); const k = m[1];
-    if (FLAGS[k]) o[k.replace('only-sheet', 'onlySheet')] = true;
+    if (k === 'size') { const v = m[2] !== undefined ? m[2] : argv[++i]; if (v === undefined) throw new Error('--size needs a value'); o.box = v; } else if (FLAGS[k]) o[k.replace('only-sheet', 'onlySheet')] = true;
     else if (k in MAYBE) o[k] = m[2] !== undefined ? +m[2] : /^\d+$/.test(argv[i + 1] || '') ? +argv[++i] : MAYBE[k];
     else if (WITH.indexOf(k) >= 0) { const v = m[2] !== undefined ? m[2] : argv[++i]; if (v === undefined) throw new Error('--' + k + ' needs a value'); o[k] = v; } else throw new Error('unknown option --' + k);
   }
@@ -114,9 +115,11 @@ function workings() {
   S.stage = (w, h, metric) => { WTS_units.setSystem(metric ? 'metric' : 'imperial'); WTS_nav('privacy'); Array.from(document.body.children).forEach((e) => { if (e.id !== 'sb_out') e.style.visibility = 'hidden'; }); document.documentElement.style.overflow = document.body.style.overflow = 'hidden';
     let c = document.getElementById('sb_out'); if (!c) { c = document.createElement('div'); c.id = 'sb_out'; c.className = 'card'; document.body.appendChild(c); } c.style.cssText = 'position:fixed;left:0;top:0;margin:0;padding:0;border:0;border-radius:0;background:#fff;overflow:hidden;z-index:2147483000;width:' + w + 'px;height:' + h + 'px'; c.innerHTML = '<div id="sb_box" style="position:absolute;inset:0;overflow:hidden"></div>'; };
   S.load = (id) => { S.host = id[0] === 'W' ? 'wellos' : 'sim'; if (LIVE[id]) { S.sim = null; S.live = Object.assign({ at: Date.now() }, LIVE[id]()); return { key: 'live' }; } const c = caseOf(id), t = performance.now(); S.live = null; S.sim = window.__cases.play(S.env, Object.assign({}, c, { inp: Object.assign({}, c.inp, S.inp) })); const V = WTS_simRig.view(S.state()); return { key: V.key, clock: V.page.clock, alarms: V.alarms.length, ms: Math.round(performance.now() - t) }; };
+  // the past of the engine's own points, as the simulator page gives it (its record of the other readings is not there)
+  S.past = (ref, sec) => { const q = { 'wh.p': ['Pwh', 1], 'wh.t': ['Twh', 1], 'ck.pout': ['Pchoke', 1], 'sep.p': ['Psep', 1], 'lvl.v101': ['c1Frac', 100], 'lvl.iface': ['ifaceFrac', 100], 'lvl.bucket': ['bucketFrac', 100], 't201.p': ['surgeP', 1], 'lvl.t201a': ['surgeFracA', 100], 'lvl.t201b': ['surgeFracB', 100], 'lvl.t301a': ['gaugeFracA', 100], 'lvl.t301b': ['gaugeFracB', 100], 'lp.now': ['qgLP', 1] }[ref]; if (!S.sim || !q) return null; const h = S.sim.getHistory(q[0]), t = S.sim.getState().t; return h.t.map((x, i) => ({ t: x - t, v: h.y[i] * q[1] })).filter((p) => p.t >= -(sec || 3600)); };
   S.state = () => (S.sim ? S.sim.getState() : null);
   S.mount = async (id, m) => { const L = WTS_live, sim = S.host === 'sim', slow = [], po = window.PerformanceObserver ? new PerformanceObserver((l) => l.getEntries().forEach((e) => slow.push(Math.round(e.duration)))) : null; try { po && po.observe({ entryTypes: ['longtask'] }); } catch (e) {} S.log = [];
-    const o = { host: S.host, fmt: L.fmtU, fmtParts: L.fmtParts, units: { get system() { return WTS_units.getSystem(); }, conv: L.unitsConv }, getState: S.state, onError: (e, f) => S.errors.push((f ? 'fatal: ' : '') + ((e && (e.code || e.message)) || e)), quality: m.quality || 'auto', labels: m.labels || 'all', overlay: m.overlay || 'phase', orbit: false, reducedMotion: false, intro: false, insets: m.insets, options: m.options };
+    const o = { host: S.host, fmt: L.fmtU, fmtParts: L.fmtParts, units: { get system() { return WTS_units.getSystem(); }, conv: L.unitsConv }, getState: S.state, onError: (e, f) => S.errors.push((f ? 'fatal: ' : '') + ((e && (e.code || e.message)) || e)), quality: m.quality || 'auto', labels: m.labels || 'all', overlay: m.overlay || 'phase', orbit: false, reducedMotion: false, intro: false, insets: m.insets, options: m.options, history: S.past, store: (n, v) => S.log.push(['store', n, v]) };
     if (sim) { o.onPick = (i, d) => S.log.push(['pick', i, d || null]); o.onAction = (a) => S.log.push(['action', a]); o.onStats = () => {}; } o.getLive = () => S.live;
     const t = performance.now(); try { S.h = await WTS_simView.mount(id, document.getElementById('sb_box'), o); } catch (e) { return { error: (e.code || '') + ' ' + e.message }; } const ms = Math.round(performance.now() - t); S.h.setInteraction({ max: false }); S.h.setPaused(false); S.h.setInsets(m.insets); await raf(); await sleep(0); po && po.disconnect();
     return { ms, longest: slow.length ? Math.max.apply(null, slow) : 0, caps: S.h.caps }; };
@@ -180,7 +183,7 @@ async function main(argv) {
   try {
     for (const box of o.boxes) {
       const s = await P.freshSession(br, { base: srv.base, viewport: { width: Math.max(box.w, 320), height: Math.max(box.h, 320) }, scale: o.scale, seed: { h2viz3d_prefs: { mode: '2d', speed: 10, pic2d: 'classic2d', pic3d: 'classic3d' } }, initScripts: [glCounter] }), ev = (f, a) => s.page.evaluate(f, a);
-      await ev('window.__cases=(function(){var module={exports:{}},require=function(){return {classicPictures:function(){}};};\n' + fs.readFileSync(path.join(__dirname, 'tests/_simview-cases.js'), 'utf8') + '\nreturn module.exports;})();0'); await ev(standin); await ev(workings);
+      await ev('window.__cases=(function(){var module={exports:{}},require=function(){return {classicPictures:function(){}};};\n' + fs.readFileSync(path.join(__dirname, 'tests/_simview-cases.js'), 'utf8') + '\nreturn module.exports;})();0'); await ev(standin); await ev(workings); await ev('(function(){var module={exports:{}};\n' + fs.readFileSync(path.join(__dirname, 'tests/_simview-demo.js'), 'utf8') + '\nmodule.exports.register(window);})();0');
       await ev(([ids, inp]) => __sb.flows(ids, inp), [o.cases.map((c) => c.id), o.inputs]); await ev(([w, h, m]) => __sb.stage(w, h, m), [box.w, box.h, !!o.metric]); if (!res.runs.length) say('page ready after ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s; pictures go to ' + out);
       const c4 = o.cardBox, insets = { top: box.insets[0], bottom: box.insets[1], left: box.insets[2], right: box.insets[3], card: c4 ? { x: c4[0], y: c4[1], w: c4[2], h: c4[3] } : null }, opts = {}; if (o.opt) o.opt.split(',').forEach((k) => { const p = k.split('='); opts[p[0]] = p.length < 2 || p[1] === 'true' ? true : p[1] === 'false' ? false : isFinite(+p[1]) ? +p[1] : p[1]; });
       const how = { insets, options: opts, quality: o.quality, overlay: o.overlay, labels: o.labels, view: o.view, focus: o.focus, select: o.select, zoom: o.zoom, eval: o.eval }, cdp = await s.page.context().newCDPSession(s.page);

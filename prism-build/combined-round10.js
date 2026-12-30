@@ -6914,7 +6914,7 @@ function createController(root) {
     // 6.6: the bar is written once (pageHtml, frameUp); here only what the state changes: the source menu, the Viewer button, the line over the picture
     function renderHead() {
         var h = q('#wos_head'); if (!h) return;
-        var inMenu = !!(vm && document.activeElement && vm.contains(document.activeElement)), slot, cfg = M.getConfig(), a = document.activeElement, on = u.source === 'modbus';
+        var inMenu = !!(vm && document.activeElement && vm.contains(document.activeElement)), inPick = !!(vp && document.activeElement === vp.el), slot, cfg = M.getConfig(), a = document.activeElement, on = u.source === 'modbus';
         var back = a && a.getAttribute && root.contains(a) && a.getAttribute('data-act') && !inMenu ? '[data-act="' + a.getAttribute('data-act') + '"]' + ['data-src', 'data-view', 'data-mode', 'data-speed'].map(function (k) { return a.hasAttribute(k) ? '[' + k + '="' + a.getAttribute(k) + '"]' : ''; }).join('') : null;
         var row = function (act, data, label, hint, chk) { return '<button type="button" class="wts-row" data-act="' + act + '"' + data + ' role="' + (chk == null ? 'menuitem' : 'menuitemradio') + '"' + (chk == null ? '' : ' aria-checked="' + !!chk + '"') + '><span>' + label + '</span><small>' + (hint || '') + '</small></button>'; };
         var p = q('#wos_srcp');
@@ -6930,7 +6930,8 @@ function createController(root) {
         if (vt) {
             vt.innerHTML = '<span class="wts-seg wts-seg--in" role="group" aria-label="Picture">' + sg('data-act="view" data-view', '3d', '3D', vw() === '3d') + sg('data-act="view" data-view', '2d', '2D', vw() === '2d') + (SX() ? sg('data-act="view" data-view', 'spread', 'Spread', vw() === 'spread') : '') + '</span>' +
                 (PX() ? '<span class="wts-seg wts-seg--in" role="group" aria-label="2D schematic">' + sg('data-act="p2d" data-mode', 'spread', 'Spread', pon(), 'Your Modbus spread (Surge tank template)') + sg('data-act="p2d" data-mode', 'generic', 'Generic', on2d() && !pon(), 'The generic separator schematic') + '</span>' : '') +
-                '<span id="wos_vslot"></span><div class="wos-src" id="wos_srcflag"></div>';
+                '<span id="wos_pslot"></span><span id="wos_vslot"></span><div class="wos-src" id="wos_srcflag"></div>';
+            var ps = q('#wos_pslot'); if (ps && viewPick()) { ps.parentNode.replaceChild(vp.el, ps); vp.refresh(); if (inPick) vp.el.focus({ preventScroll: true }); }
             slot = q('#wos_vslot'); if (slot && viewMenu()) { slot.parentNode.replaceChild(vm, slot); if (inMenu) vm.firstChild.focus({ preventScroll: true }); }
         }
         var lm = q('[data-role="limits"]'); if (lm) lm.innerHTML = on ? '<button type="button" class="wts-b" data-act="limits">Alarm limits →</button>' : '';
@@ -7023,6 +7024,14 @@ function createController(root) {
         if (H && typeof H.show === 'function') H.show({ tags: tags, ms: u.win * 1000 });
         gotoPage('historian');
     }
+    // 6.7 which view of the spread: the same list as on the simulator page, with one press, also across 3D and 2D. '' = the drawing of the surge tank template stands there
+    var vp = null;
+    function viewPick() {
+        var K = G.WTS_simView && G.WTS_simView.kit, L = G.WTS_live; if (vp || !K || !L || typeof L.pickPicture !== 'function') return vp;
+        vp = K.picker({ cls: 'wts-b', host: function () { return root; }, name: function () { return 'Spread'; }, now: picShown, no3d: function () { var ok = false; try { ok = G.WTS_simView.isSupported('cad'); } catch (e) {} return ok ? '' : '3D view unavailable on this device'; }, choose: function (id) { var d = G.WTS_simView.def(id); if (d) choose(d.kind, id); } });
+        return vp;
+    }
+    function picShown() { if (vw() === 'spread' || pon()) return ''; var k = vw() === '3d' && !P3.failed ? '3d' : '2d'; return forced[k] || (k === '2d' && P2.failed ? 'classic2d' : pics[k]); }
     // The View menu, one element for the life of the page: what the new picture on show can do, its switches, and the choice of the picture. The choice is one per kind for
     // this page and the simulator page (WTS_live); it is stored only when the user picks one
     function viewMenu() {
@@ -7229,6 +7238,13 @@ function createController(root) {
         return h;
     }
     C.series = series;
+    // 6.7 the past of a reading for the pictures: the points of the trends of this page (once a second, or each poll), in seconds before now. In Form data at ×10 one second is ten seconds of the test
+    var READ_KEY = null;
+    function pastOf(ref, seconds) {
+        var R = G.WTS_simRig, t1 = Date.now(), k, h, out = []; if (!R) return null; if (!READ_KEY) { READ_KEY = {}; for (k in R.TABLE.vars) if (R.TABLE.vars[k].read) READ_KEY[R.TABLE.vars[k].read] = k; }
+        k = READ_KEY[ref]; if (!k) return null; h = series(k, t1 - (seconds > 0 ? seconds : 3600) * 1000); h.t.forEach(function (t, i) { out.push({ t: Math.min(0, (t - t1) / 1000), v: isNum(h.v[i]) ? h.v[i] : null }); }); return out.length ? out : null;
+    }
+    C.pastOf = pastOf;
     // The lines. Until somebody chooses, Modbus data shows what is linked, in the order of the tiles: the four first ones stood empty for ever with a surge tank template
     var ORFV = { key: 'tank_gas', label: 'Tank gas (orifice)', cat: 'gasRateSmall', unit: 'Mscf/d', kind: 'num' }, AUTO = ['whp', 'bhp', 'sep_p', 'gas_rate', 'oil_rate', 'water_rate', 'tank_gas', 'surge_p', 'surge_t', 'surge_dp', 'ann_p', 'choke_dn_p', 'flare_p', 'wht'];
     function varOf(k) { return k === 'tank_gas' ? ORFV : M.VAR_BY_KEY[k]; }
@@ -7503,7 +7519,7 @@ function createController(root) {
         if (d3) show3dNote('Loading 3D view…');
         // no onPick and no onAction: a picture marks the item itself, and nothing in it looks operable
         var o = { host: 'wellos', options: typeof L.pictureOptions === 'function' ? L.pictureOptions() : {}, quality: 'auto', labels: 'all', overlay: 'phase', orbit: false, intro: false, reducedMotion: calm(),
-            getState: function () { return u.source === 'form' ? model.state() : null; }, getLive: liveBlock,
+            getState: function () { return u.source === 'form' ? model.state() : null; }, getLive: liveBlock, history: pastOf, store: function (name, v) { if (typeof L.setPictureOption === 'function') L.setPictureOption(name, v); },
             onError: function (err, fatal) {
                 if (!fatal || disposed || (P.busy !== tok && P.tok !== tok)) return;
                 endPic(P); P.busy = 0;
@@ -7550,6 +7566,7 @@ function createController(root) {
         var cur = current(); liveNow = u.source === 'modbus' ? liveReadings(cur) : null; liveAl = u.source === 'modbus' ? liveAlarms(cur) : [];
         var X = spreadSync();
         Array.prototype.forEach.call(root.querySelectorAll('.wos-now'), function (e) { var sp9 = e.getAttribute('data-now') === 'sp', v9 = sp9 ? (X && X.now ? X.now('sp:GAS_RATE', station) : {}) : { v: cur.vals.tank_gas }, d9 = isNum(v9.v) ? disp(v9.v, ORFV) : null, t9 = 'Gas rate now: ' + (d9 ? d9.v + ' ' + d9.u : '—'); if (e.textContent !== t9) e.textContent = t9; });
+        if (vp) vp.refresh();
         renderKpis(cur); renderChips(cur); renderComms(); renderAlarms(force); orificeSync();
         if (X) { X.renderCard(root, station); var sw = q('#wos_spwrap'); if (sw) sw.classList.toggle('rp-skip', vw() !== 'spread'); }      // on the page with every picture, in the report with the Spread picture as before
         if (X && vw() === 'spread') X.draw(q('#wos_sp'), station); else drawLevels(cur);
@@ -7736,7 +7753,7 @@ function createController(root) {
         if (boundStation) { boundStation.off('poll', onPoll); boundStation.off('status', onStatus); }
         boundStation = null; station = null;
         M.release(OWNER);
-        P3.busy = P2.busy = 0; endPic(P3); endPic(P2);
+        P3.busy = P2.busy = 0; endPic(P3); endPic(P2); if (vp) vp.close();
         try { if (mqR && mqR.removeEventListener) mqR.removeEventListener('change', onCalm); } catch (e) {}
         try { model.dispose(); } catch (e) {}
         if (ctl === C) ctl = null;

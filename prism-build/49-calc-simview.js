@@ -6,8 +6,9 @@
  *
  *   register(def)                 a picture: {id, kind '3d'|'2d', label, ready, needs, mount(element, options)}, and when it wants its own answer
  *                                 isSupported(), hasLocalCopy(); css = its own rules, all under .wsv (they join the shared style sheet).
+ *                                 desc = one line for the choice, icon = a small drawing for it (the inside of an SVG of 72 × 45, from our own files only).
  *                                 The first of an id wins; a part that is missing refuses it, with a warning that names the part
- *   list(kind)                    [{id, kind, label, ready, standard}], the standard of this release first, the classic view last. label = the name for a menu
+ *   list(kind)                    [{id, kind, label, ready, standard, desc, icon}], the standard of this release first, the classic view last. label = the name for a menu
  *   def(id)                       the definition or null
  *   pick(kind, wanted)            the id to show: wanted when it is ready and works here, else the standard of this release, else the classic view.
  *                                 wanted '' = the user has not chosen
@@ -15,6 +16,7 @@
  *   hasLocalCopy(id)              Promise: can it start without network
  *   mount(id, element, options)   Promise of a handle (METHODS and caps complete), or an Error with a code of CODES
  *   check(handle)                 names of what is missing in a handle ([] = complete)
+ *   kit                           what the views have in common (49-calc-simview-kit.js)
  *   METHODS, CAPS, CODES, DEFAULTS (the standard of this release per kind), version
  * For the pictures themselves:
  *   steps(list, options)          builds in steps with a pause between them; Promise; gives up after 15 s of visible time ('timeout')
@@ -22,6 +24,10 @@
  *
  * A picture file is loaded before this one. It registers in a queue that is emptied here:
  *   var V = G.WTS_simView = G.WTS_simView || { _q: [], register: function (d) { this._q.push(d); } };  V.register({ id: 'pid', … });
+ *
+ * Two options every picture gets, whatever the host leaves out:
+ *   history(ref, seconds)         what the host has kept of a reading of WTS_simRig: [{t: seconds before now (0 or less), v: field units, null = no reading}], the oldest first, or null
+ *   store(name, value)            keeps a switch of the picture on the device (options of the next mount). Only after a press of the user
  *
  * Rules: contract of the new pictures, 1.2 to 1.8. Loading touches nothing: no element, listener, timer or storage.
  * ═══════════════════════════════════════ */
@@ -69,7 +75,7 @@ function standard(d) { return DEFAULTS[d.kind] === d.id; }
 function list(kind) {
   var a = order.filter(function (id) { return !kind || defs[id].kind === kind; }), rank = function (id) { var d = defs[id]; return standard(d) ? 0 : d.classic ? 2 : 1; }, out = [];
   [0, 1, 2].forEach(function (r) { out = out.concat(a.filter(function (id) { return rank(id) === r; })); });
-  return out.map(function (id) { var d = defs[id]; return { id: id, kind: d.kind, label: d.label, ready: d.ready, standard: standard(d) }; });
+  return out.map(function (id) { var d = defs[id]; return { id: id, kind: d.kind, label: d.label, ready: d.ready, standard: standard(d), desc: typeof d.desc === 'string' ? d.desc : '', icon: typeof d.icon === 'string' ? d.icon : '' }; });
 }
 function isSupported(id) {
   var d = def(id); if (!d) return false;
@@ -115,6 +121,8 @@ function complete(o) {
   }
   if (typeof p.getState !== 'function') p.getState = function () { return null; };
   if (typeof p.getLive !== 'function') p.getLive = function () { return null; };
+  if (typeof p.history !== 'function') p.history = function () { return null; };
+  if (typeof p.store !== 'function') p.store = function () {};
   p.quality = p.quality || 'auto'; p.labels = p.labels || 'all'; p.overlay = p.overlay || 'phase';
   p.orbit = p.orbit === true; p.reducedMotion = p.reducedMotion === true; p.options = p.options || {};
   var i = p.insets || {}; p.insets = { top: +i.top || 0, bottom: +i.bottom || 0, left: +i.left || 0, right: +i.right || 0, card: i.card || null }; if (+i.band > 0) p.insets.band = +i.band; if (i.keep && i.keep.length) p.insets.keep = i.keep;      // keep: boxes [{x, y, w, h}] the page lays over the picture, no label under them. band: px above the picture that are free but for messages; the P&ID puts its signs there
@@ -164,7 +172,7 @@ function cssText() {
     '.wsv :focus{outline:none}\n.wsv :focus-visible{outline:3px solid var(--wsv-sel,#1b5fa6);outline-offset:2px}\n' +
     '.wsv-carrier{position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none}\n' +
     '.wsv .wsv-say{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}\n' +       // for screen readers only
-    order.map(function (id) { return defs[id].css ? '/* ' + id + ' */\n' + defs[id].css + '\n' : ''; }).join('');
+    (V.kit && V.kit.css ? '/* kit */\n' + V.kit.css + '\n' : '') + order.map(function (id) { return defs[id].css ? '/* ' + id + ' */\n' + defs[id].css + '\n' : ''; }).join('');
 }
 function takeCss(doc) {
   cssUsers++;
@@ -243,14 +251,16 @@ function wrap3d(h, el) {
   Object.defineProperty(w, 'stats', { enumerable: true, get: function () { return h.stats || {}; } });
   return w;
 }
-register({ id: 'classic3d', kind: '3d', label: 'Classic 3D', ready: true, needs: ['webgl2'], classic: true,
+register({ id: 'classic3d', kind: '3d', label: 'Classic 3D', ready: true, needs: ['webgl2'], classic: true, desc: 'The 3D view of the earlier releases, with perspective',
+  icon: '<path d="M0 0h72v45H0z" fill="#1c2733"/><path d="M0 34l30-12 42 16v7H0z" fill="#2b3947"/><rect x="26" y="17" width="24" height="10" rx="5" fill="#9fb0bf"/><rect x="54" y="10" width="8" height="18" rx="3" fill="#8497a8"/><path d="M8 30l18-7M50 22l5-1" stroke="#e08a3c" stroke-width="2.5"/>',
   mount: function (el, o) {
     var W = G.WTS_3d;
     if (!W || typeof W.mount !== 'function') throw fail('no-webgl', '3D view unavailable');
     return Promise.resolve(W.mount(el, o)).then(function (h) { return h ? wrap3d(h, el) : h; });
   } });
 // classic2d: the page and Mini WellOS go on drawing it themselves; it stands here so that it can be chosen
-register({ id: 'classic2d', kind: '2d', label: 'Classic 2D', ready: true, needs: [], classic: true, byHost: true,
+register({ id: 'classic2d', kind: '2d', label: 'Classic 2D', ready: true, needs: [], classic: true, byHost: true, desc: 'The drawing of the earlier releases, with its trends',
+  icon: '<path d="M0 0h72v45H0z" fill="#141b24"/><path d="M4 28h16M44 20h10M54 20v-8h12M44 28h8" fill="none" stroke="#e08a3c" stroke-width="2"/><rect x="20" y="17" width="24" height="14" rx="7" fill="#22303d" stroke="#9fb0bf"/><path d="M22 26h20" stroke="#6fb892" stroke-width="3"/><rect x="52" y="24" width="11" height="14" fill="#22303d" stroke="#9fb0bf"/>',
   mount: function () { return Promise.reject(fail('contract', 'drawn by the page itself')); } });
 
 // ═══ 6 The door itself ══════════════════════════════════════════════════
