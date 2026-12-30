@@ -80,6 +80,23 @@ S('prism', 'Or step by step: Data, Flow periods, Diagnose, Model & fit, Report.'
 S('prism', 'DFIT in the bar, load the record, datum TVD and wellbore, ▶ Analyse, steps ② to ⑤ ([[prism#dfit|DFIT mode]]).', 'closure gradient, p_i, k')] },
 { id: 'dfitcheck', title: 'Check whether a DFIT is interpretable', purpose: 'Before trusting the numbers.', steps: [
 S('prism', 'Test triage on step ①: checks, blunder cards, re-pump verdict, grade.', 'grade A–D')] },
+{ id: 'pickview', title: 'Change the view of the package', purpose: 'Another picture of the same test, for the question you have.', steps: [
+S('wts', 'On Live press the button with the name of the view, over the picture at the right. Choose one of the ten ([[wts#views|Views]]).'),
+S('', 'Use the switches on top of the picture. ? explains the view on show.'),
+S('wellos', 'The same list stands over the picture there.'),
+S('', 'PDF or Quick Report take the view on show.')] },
+{ id: 'checklineup', title: 'Check the valve line-up before opening the well', purpose: 'Every hand valve looked at, and nothing shut in without a word.', steps: [
+S('wts', 'Rig-up: put in and take out what your spread has. Then choose the view Valve line-up ([[wts#lineup|how to read it]]).'),
+S('', 'Print the check sheet and walk the line with it.', 'open or shut, pressure read'),
+S('', 'Enter valves as found: what you saw, who and when. Save.'),
+S('', 'Press Difference. Put right on site what is not as planned, and look again.'),
+S('', 'Read Parts shut at both ends and the relief way. Then open the well by the procedure of your site.')] },
+{ id: 'myratings', title: 'Enter the pressure ratings of my equipment', purpose: 'See which part is too weak for the shut-in pressure.', steps: [
+S('wts', 'Choose the view Pressure ratings and press Enter your ratings ([[wts#ratings|what each field means]]).'),
+S('', 'Type the highest shut-in wellhead pressure, then the lowest rating of each part from plates and certificates.'),
+S('flowline', 'Back pressure of the flare line at full relief.', 'back pressure'),
+S('wts', 'Tick the ratings you hold the paper for. Save.'),
+S('', 'Look at Worst case. A part in red needs a higher rating, or a relief valve at the right place.')] },
 { id: 'erosion', title: 'Size a flowline or check erosion', purpose: 'Pressure drop, velocity and sand erosion.', steps: [
 S('flowline', 'Pressure drop and velocities along the line.', 'rates; velocities'),
 S('pipesz', 'Pipe size for the velocity limits.', 'velocity against the API RP 14E limit'),

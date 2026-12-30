@@ -46,7 +46,7 @@ const part = (P) => { const here = (r) => (P === 'a' ? !Object.keys(PART).some((
         keys.forEach((k) => { if (!H.topicOfKey(g, k)) bad.push('no topic ' + k); else seen.add(H.topicOfKey(g, k).id); });
         if (!only && at !== r + ':' + id) bad.push('? on ' + id + ' opens ' + at);
       });
-      none(assert, new Set(bad), r); assert.deepStrictEqual(KEYS[r].topics.filter((t) => !seen.has(t)), [], r + ': topics no tab leads to');
+      none(assert, new Set(bad), r); assert.deepStrictEqual(KEYS[r].topics.filter((t) => !seen.has(t) && !(KEYS[r].elsewhere || []).includes(t)), [], r + ': topics no tab leads to');
     }); quiet(app, assert);
   } },
   { name: 'HT2 every field of a pane stands in its topic under the label of the page; every row of a topic has its field', wp: WP, opts: { console: 'capture' }, timeoutMs: 900000, run(app, assert) {
@@ -70,7 +70,7 @@ const part = (P) => { const here = (r) => (P === 'a' ? !Object.keys(PART).some((
       const g = C.guides[r], page = {}, bad = new Set(), lines = {}, vs = [].concat(...g.topics.map((t) => t.verdicts));
       const N = notes(app, r); N.l.forEach(({ id, read: p, marks: l }) => { page[id] = (page[id] || '') + ' | ' + p; l.forEach((x) => { lines[x] = id; }); });
       const all = Object.keys(page).map((k) => page[k]).join(' | ') + ' | ' + N.head + ' | ' + (KEYS[r].menus || []).join(' | '), ex = g.boldExempt || [];      // ex: words of a state the test does not open
-      g.topics.forEach((t) => {
+      g.topics.filter((t) => !(KEYS[r].elsewhere || []).includes(t.id)).forEach((t) => {
         const own = ((page[t.id] || '') + ' | ' + (KEYS[r].menus || []).join(' | ')).toLowerCase();
         const words = (l) => [].concat(...l.map((s) => (String(s).match(/\*\*([^*]+)\*\*/g) || []).map((b) => b.slice(2, -2))));
         words(t.quick).forEach((b) => { if (own.indexOf(b.toLowerCase()) < 0 && all.toLowerCase().indexOf(b.toLowerCase()) < 0 && !ex.includes(b)) bad.add(t.id + ': quick start names "' + b + '"'); });
