@@ -1989,7 +1989,7 @@
     }
     G.renderFlowline = render;
 
-    [['fittings3K', 'verified', 'Fittings, three-constant (3-K) method', 'Darby 2001', 'flowline-fittings T1'], ['fittingsTwoPhase', 'assumption', 'Fittings with gas and liquid as one fluid', 'Homogeneous mixture; own choice', null]].forEach(function (x) {
+    [['fittings3K', 'verified', 'Fittings, three-constant (3-K) method', 'Darby 2001', 'flowline-fittings.test.js T1'], ['fittingsTwoPhase', 'assumption', 'Fittings with gas and liquid as one fluid', 'Homogeneous mixture; own choice', null]].forEach(function (x) {
         var M = G.WTS_methods = G.WTS_methods || { queue: [] }, e = { key: 'flowline.' + x[0], module: 'flowline', title: x[2], status: x[1], kind: x[1] === 'assumption' ? 'assumption' : 'method', source: x[3], test: x[4], usedBy: ['flowline'], isDefault: false }; if (M.register) M.register(e); else M.queue.push(e);
     });
 

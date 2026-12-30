@@ -52,7 +52,7 @@ function look(app, route) {
   return { n, out };
 }
 const GROUPS = [['aga3', 'orifice', 'proving', 'turbmeter', 'oilgas', 'solgor'], ['sepqc', 'gascalc', 'tank', 'flowline', 'pipesz'], ['pipelife', 'hydrate'], ['cheminj', 'lineheat'], ['choke', 'chokeflow', 'chokeperf', 'chokecnv', 'esdhi', 'esdlo', 'liquidline', 'h2sroe'],
-  ['flare', 'prv', 'dispersion', 'flareghg', 'flamearr', 'heater', 'sep', 'sephand', 'seprate'], ['wellkill', 'casing', 'bottomsup', 'complfluids', 'chem'], ['fluid', 'gaspvt', 'scale', 'vessel', 'pumpsz', 'arc', 'aircomp', 'gensz', 'cablesz', 'vdrop', 'elec', 'units', 'analogsig']];
+  ['flare', 'prv', 'noise', 'dispersion', 'flareghg', 'flamearr', 'heater', 'sep', 'sephand', 'seprate'], ['wellkill', 'casing', 'bottomsup', 'complfluids', 'chem'], ['fluid', 'gaspvt', 'scale', 'vessel', 'pumpsz', 'arc', 'aircomp', 'gensz', 'cablesz', 'vdrop', 'elec', 'units', 'analogsig']];
 module.exports = GROUPS.map((g, i) => ({
   name: 'EN1.' + (i + 1) + ' no number field is worked out in silence when it is emptied or set to 0, and none moves nothing without a word: ' + g.join(', '), wp: 'WPV66E',
   run(app, assert) {

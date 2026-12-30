@@ -17,7 +17,7 @@ lh_s3_len: 250, lh_s3_od: 3.5, lh_s3_wall: 0.3, lh_s3_ins: 1.5, lh_s3_type: 'ins
 var PZ = { pp_fluid: 'liquid', pp_p: 500, pp_l: 500, pp_ql: 5000, pp_sg: 35, ev_svc: 'cont', ev_sol: 'free', ev_c: '', ev_p: 500, ev_t: 100, ev_ql: 5000, ev_glr: 1000, ev_sl: 0.85, ev_sg: 0.7, ev_z: 0.9, ev_id: 3.826, ev_sand: '' };
 return { guides: {
 
-flowline: { route: 'flowline', reviewed: V, reviewedSrc: '12a1c0cc', units: 'dual', keywords: ['multiphase', 'back pressure', 'flare line', 'flare header', 'PCV', 'choke outlet', 'Mach', 'erosional'],
+flowline: { route: 'flowline', reviewed: V, reviewedSrc: 'f8608d8a', units: 'dual', keywords: ['multiphase', 'back pressure', 'flare line', 'flare header', 'PCV', 'choke outlet', 'Mach', 'erosional'],
 purpose: 'Pressure from the choke outlet to the separator and from the gas PCV to the flare tip, with the checks on choke, line and flare.',
 notDocumented: [{ pattern: '^fl_[wf][2-6]_(name|len|id|dz)$', why: 'the other rows of the two tables, explained at row 1' }, { pattern: '^fl_(calc|useheat)$', why: 'buttons of the old page: ' + BTN + '; the two temperatures come with Take from' }, { pattern: '^wts_t_', why: 'the tabs' }],
 boldExempt: ['Enter', 'Undo'],

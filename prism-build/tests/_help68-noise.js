@@ -20,7 +20,7 @@ const noise = {
   menus: ['Take from \u25be', 'More \u25be', 'The walls are right'], old: ['noise', 'aiv', 'fiv'],
   flows: {
     sources(app, say) { s1({})(app); say('99.1'); say('84.3'); say('7.5 kHz'); put(app, { ns_s1_p2: 430 }); say('77.2'); put(app, { ns_s1_p2: 90 }); },
-    people(app, say) { pp({})(app); say('Longest stay57\u00a0min'); say('89.2'); say('78.8'); put(app, { ns_margin: 0 }); say('Longest stay3.0\u00a0h'); put(app, { ns_margin: 5 }); },
+    people(app, say) { pp({})(app); say('Longest stay57 min'); say('89.2'); say('78.8'); put(app, { ns_margin: 0 }); say('Longest stay3.0 h'); put(app, { ns_margin: 5 }); },
     walls(app, say) { wl({})(app); say('162.8 dB'); say('168.8 dB'); say('170.2 dB'); say('145.7 dB'); say('check branches'); },
     shaking(app, say) { sh({})(app); say('10.9 Hz'); say('medium stiff'); say('1.26'); say('will shake'); say('13.2 ft'); put(app, { ns_l1_span: 13.2 }); say('0.65'); },
     liquid(app, say) { lq({})(app); say('0.879'); say('0.36'); say('415 psi'); say('full cavitation'); }

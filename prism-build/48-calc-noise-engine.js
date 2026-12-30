@@ -249,18 +249,18 @@
 
     // ── methods register ─────────────────────────────────────────────
     var M = G.WTS_methods = G.WTS_methods || { queue: [] }, reg = function (k, st, t, src, test) { var e = { key: 'noise.' + k, module: 'noise', title: t, status: st, kind: st === 'assumption' ? 'assumption' : 'method', source: src, test: test || null, usedBy: ['noise'], isDefault: false }; if (M.register) M.register(e); else M.queue.push(e); };
-    reg('valveGas', 'verified', 'Noise of gas in a valve, level 1 m from the pipe', 'IEC 60534-8-3:2010, standard valve', 'noise-engine N1');
-    reg('vent', 'verified', 'Noise of a relief valve or vent open to the air', 'API Std 521, noise of a discharge to the air (chart read as two straight lines)', 'noise-engine N4');
+    reg('valveGas', 'verified', 'Noise of gas in a valve, level 1 m from the pipe', 'IEC 60534-8-3:2010, standard valve', 'noise-engine.test.js N1');
+    reg('vent', 'verified', 'Noise of a relief valve or vent open to the air', 'API Std 521, noise of a discharge to the air (chart read as two straight lines)', 'noise-engine.test.js N4');
     reg('fromPipe', 'assumption', 'Level at a distance from a bare pipe', 'Geometry of a line source; the ground is not counted');
     reg('margin', 'assumption', 'Margin of 5 dB on calculated levels', 'Own choice');
     reg('beanCv', 'assumption', 'Cv of a bean, F_L 0.90, F_d 1, C_d 0.85', 'A single round hole; own choice');
-    reg('dose', 'verified', 'Stay and dose in a day', '29 CFR 1910.95 Table G-16; NIOSH 98-126 (1998); Directive 2003/10/EC', 'noise-engine N6');
+    reg('dose', 'verified', 'Stay and dose in a day', '29 CFR 1910.95 Table G-16; NIOSH 98-126 (1998); Directive 2003/10/EC', 'noise-engine.test.js N6');
     reg('aivPower', 'provisional', 'Sound power inside the pipe', 'Carucci and Mueller 1982');
     reg('aivLimit', 'provisional', 'Limit of the sound power by D/t', 'Eisinger 1996');
     reg('aivChoked', 'assumption', 'Addition of 6 dB for choked flow', 'Energy Institute 2008 form; only moves a result to ⚠');
-    reg('fivFactor', 'verified', 'ρv² against the support factor', 'Energy Institute 2008 form; Walia et al. 2023', 'noise-engine F1 F2');
+    reg('fivFactor', 'verified', 'ρv² against the support factor', 'Energy Institute 2008 form; Walia et al. 2023', 'noise-engine.test.js F1 F2');
     reg('fivClass', 'assumption', 'Support class from a beam on two rests', 'Own choice; steel 203 GPa, 7850 kg/m³');
-    reg('cavitation', 'verified', 'Start of cavitation in a liquid valve', 'IEC 60534-8-4:2015; IEC 60534-2-1', 'noise-engine C1');
+    reg('cavitation', 'verified', 'Start of cavitation in a liquid valve', 'IEC 60534-8-4:2015; IEC 60534-2-1', 'noise-engine.test.js C1');
 })();
 
 // === SELF-TEST ===
