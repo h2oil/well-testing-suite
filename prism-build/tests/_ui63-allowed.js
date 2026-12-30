@@ -6,7 +6,6 @@
 // A part that only the new file has: { added: its first line, until: the first line after it } in place of `at`.
 // The old page is that of release 6.5 (5811daa). The entries of 6.5 against 6.4 stand in the history of this file (commit 5811daa).
 module.exports = [
-  { route: '*', at: /^routes$/, step: /^pages$/, text: /integrity/, reason: '6.8: two pages more, Leak Rate and Well Depths, behind Integrity in the hub Casing & Integrity', section: '6.8, group A' },
   // ── aga3, tank, flowline (W0 of 6.6) ──
   // every number, label and unit of the report, the tables and the files is equal; `page` is the page as it is read
   { route: 'aga3', at: /^page\./, reason: 'what stands on the page is the new form itself: one card of fields with short lines, folds, the verdicts first', section: '5.1' },
