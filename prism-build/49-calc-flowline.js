@@ -735,6 +735,38 @@
         };
     }
 
+    // ── Fittings (6.8): the three-constant (3-K) method, Darby (2001) ──
+    // K = K1/Re + Ki·(1 + Kd/D^0.3), D in inches (the bore of the line), for the Darcy friction factor. The sum of a line is spread over its length as
+    // extra friction, worked out at every step with its density and speed. Gas with liquid counts as one fluid (homogeneous, ASSUMED); opt.fitTp × on it.
+    // A line without fittings (segment.fit absent) runs none of this.
+    var FIT = {
+        el90l: { label: 'Elbow 90°, long radius', k: [800, 0.071, 4.2] }, el90s: { label: 'Elbow 90°, short radius', k: [800, 0.091, 4.0] }, el45: { label: 'Elbow 45°', k: [500, 0.071, 4.2] },
+        teeRun: { label: 'Tee, straight through', k: [150, 0.05, 4.0] }, teeBr: { label: 'Tee, through the branch', k: [800, 0.28, 4.0] },
+        gate: { label: 'Gate valve, open', k: [300, 0.037, 3.9] }, ball: { label: 'Ball valve, full bore, open', k: [300, 0.017, 3.5] }, plug: { label: 'Plug valve, straight, open', k: [300, 0.084, 3.9] },
+        globe: { label: 'Globe valve, open', k: [1500, 1.7, 3.6] }, check: { label: 'Check valve, swing', k: [1500, 0.46, 4.0] }
+    };
+    var FIT_KEYS = Object.keys(FIT), START_WARN = 0.10, START_LOST = 0.40;      // drop at the start of a line, as a part of the pressure before it
+    function _fitOne(key, d, re) { var c = FIT[key].k; return c[0] / re + c[1] * (1 + c[2] / Math.pow(d, 0.3)); }
+    function fitK(fit, d, re) {
+        var K = Math.max(0, +(fit && fit.kx) || 0), n;
+        for (var j = 0; j < FIT_KEYS.length; j++) { n = +(fit && fit[FIT_KEYS[j]]) || 0; if (n > 0) K += n * _fitOne(FIT_KEYS[j], d, re); }
+        return K;
+    }
+    // counts as whole numbers 0 to 99, another K 0 to 50; what is not known is dropped; nothing left → null
+    function _fitClean(f) {
+        if (!f || typeof f !== 'object') return null;
+        var o = {}, any = false;
+        FIT_KEYS.forEach(function (k) { var n = Math.floor(+f[k]); if (n > 0) { o[k] = Math.min(99, n); any = true; } });
+        var x = +f.kx; if (_fin(x) && x > 0) { o.kx = Math.min(50, x); any = true; }
+        return any ? o : null;
+    }
+    // the drop of a line shared out over its kinds, by their part of the K at its last step
+    function _fitBy(fit, d, re, KF, dp) {
+        var l = FIT_KEYS.filter(function (k) { return fit[k] > 0; }).map(function (k) { var K = _fitOne(k, d, re); return { key: k, n: fit[k], K: K, sumK: K * fit[k], dp: KF > 0 ? dp * K * fit[k] / KF : 0 }; });
+        if (fit.kx > 0) l.push({ key: 'kx', n: null, K: null, sumK: fit.kx, dp: KF > 0 ? dp * fit.kx / KF : 0 });
+        return l;
+    }
+
     // ── Route marching ───────────────────────────────────────────────
     function _steps(len, stepFt) { return Math.min(400, Math.max(10, Math.ceil(len / (stepFt > 0 ? stepFt : 50)))); }
     // Coupled temperature step (opt.heat): the line-heat model of 49-calc-lineheat.js over dx at the
@@ -762,6 +794,12 @@
         if (ck != null) { E = _corrOf(ck); inp.props = pr; inp.mult = opt.mult || null; g = E.grad(inp); }
         else g = bb(inp);
         if (opt.mult) g = _applyMult(g, inp, opt.mult, E || CORR.bb);
+        if (s.fit && s.len > 0 && g.vm > 0) {
+            var reF = 1488 * g.rhoN * g.vm * (s.id / 12) / g.muN, KF = fitK(s.fit, s.id, reF), one = g.pattern === 'gas' || g.pattern === 'liquid';
+            g.gradFit = (!one && opt.fitTp > 0 ? opt.fitTp : 1) * KF * g.rhoN * g.vm * g.vm / (2 * GC * 144) / s.len; g.KF = KF; g.ReF = reF;
+            g.grad = g.Ek < 1 ? (g.gradEl + g.gradF + g.gradFit) / (1 - g.Ek) : Infinity;
+            g.gradAcc = g.Ek > 0 ? g.grad - g.gradEl - g.gradF - g.gradFit : 0;
+        }
         g.props = pr;
         return g;
     }
@@ -819,6 +857,7 @@
                 return false;
             }
             r.dpEl += g.gradEl * dx; r.dpF += g.gradF * dx; r.dpAcc += g.gradAcc * dx;
+            if (g.gradFit) { r.dpFit = (r.dpFit || 0) + g.gradFit * dx; r.KF = g.KF; r.ReF = g.ReF; }
             if (r.patterns.indexOf(g.pattern) === -1) r.patterns.push(g.pattern);
             r.hlOut = g.hl; r.out = g;
             if (g.vm > r.vmMax) r.vmMax = g.vm;
@@ -842,6 +881,20 @@
             if (!_fin(P2) || P2 < PATM || (opt.pMax && P2 > opt.pMax)) { lost = { seg: k, x: x, reason: (opt.pMax && P2 > opt.pMax) ? 'high' : 'pressure' }; return; }
             P = P2; r.dpRestr = (r.dpRestr || 0) + dp; r.restr = { d: d, beta: beta, K: K, v: v };
             profile.push(opt.detail ? { x: x, p: P - PATM, t: Tx, seg: k, restr: true, dp: dp } : { x: x, p: P - PATM, t: Tx });
+        }
+        // the start of a line (6.8): out of a vessel, or a step down to a smaller pipe. Δp = K·ρ_n·v_m²/(2·g_c·144) at the bore of the line and the mean pressure of the jump
+        function _start(s, r, k) {
+            var KS = s.start.K, dp = 0, Tx = pt(x), g, d2, ok = false;
+            for (var it = 0; it < 30; it++) {
+                g = gAt(P - sgn * dp / 2, Tx, s); d2 = KS * g.rhoN * g.vm * g.vm / (2 * GC * 144);
+                if (!_fin(d2) || (sgn > 0 && d2 >= P)) break;
+                ok = Math.abs(d2 - dp) < 1e-9 * P; dp = d2; if (ok) break;
+            }
+            var part = dp / (sgn < 0 ? P + dp : P), P2 = P - sgn * dp;
+            if (!ok || part > START_LOST) { lost = { seg: k, x: x, reason: 'critical', start: true }; return; }
+            if (P2 < PATM || (opt.pMax && P2 > opt.pMax)) { lost = { seg: k, x: x, reason: P2 < PATM ? 'pressure' : 'high' }; return; }
+            P = P2; r.dpStart = dp; r.KS = KS; r.startPart = part;
+            profile.push({ x: x, p: P - PATM, t: Tx });
         }
         var tStart = pt(0);
         profile.push({ x: 0, p: P - PATM, t: tStart });
@@ -879,6 +932,7 @@
                 dpEl: 0, dpF: 0, dpAcc: dpNear, patterns: [], hlIn: null, hlOut: null, vmMax: 0, eroMax: 0 };
             // a restriction at the segment's flow inlet: before the segment when marching with the flow, after it against the flow
             if (s.restr && !lost && sgn > 0) _restr(s, r, k);
+            if (s.start && !lost && sgn > 0) _start(s, r, k);
             for (var j = 0; j < n && !lost; j++) {
                 var m = 1, gp = null;
                 if (gs && gs.m && gs.m[j] > 0) m = gs.m[j];
@@ -891,6 +945,8 @@
                 for (var q = 0; q < m; q++) if (!step(s, r, k, dx / m, q === 0 ? gp : null)) break;
             }
             if (s.restr && !lost && sgn < 0) _restr(s, r, k);
+            if (s.start && !lost && sgn < 0) _start(s, r, k);
+            if (s.fit && r.KF) r.fitBy = _fitBy(s.fit, s.id, r.ReF, r.KF, r.dpFit);
             r.pOut = lost ? null : P - PATM;
             r.dp = lost ? null : r.pIn - r.pOut;
             r.tOut = pt(x);
@@ -902,7 +958,7 @@
         return res;
     }
 
-    function _segCopy(list) { return list.map(function (q) { return { name: q.name, len: q.len, id: q.id, dz: q.dz }; }); }
+    function _segCopy(list) { return list.map(function (q) { var o = { name: q.name, len: q.len, id: q.id, dz: q.dz }; if (q.fit) o.fit = q.fit; if (q.start) o.start = q.start; return o; }); }
     function _len(list) { var L = 0; list.forEach(function (s) { L += s.len; }); return L; }
     function _constT(t) { return function () { return t; }; }
     // Temperature (or, key 'p', pressure) along a forward profile, linear between points (x ascending;
@@ -994,6 +1050,7 @@
                 pIn: r.pOut, pOut: r.pIn, tIn: r.tOut, tOut: r.tIn, dpEl: r.dpEl, dpF: r.dpF, dpAcc: r.dpAcc,
                 dp: r.pOut == null ? null : r.pOut - r.pIn, patterns: r.patterns.slice().reverse(),
                 hlIn: r.hlOut, hlOut: r.hlIn, in: r.out, out: r.in, vmMax: r.vmMax, eroMax: r.eroMax });
+            if (f.fit || f.start) { var so = segs[i]; if (f.fit) { so.dpFit = r.dpFit || 0; so.KF = r.KF || 0; so.ReF = r.ReF; so.fitBy = r.fitBy || []; } if (f.start) { so.dpStart = r.dpStart == null ? null : r.dpStart; so.KS = f.start.K; so.start = f.start.kind; so.startPart = r.startPart; } }
         }
         var profile = m.profile.map(function (q) { return { x: L - q.x, p: q.p, t: q.t, hl: q.hl, pattern: q.pattern }; }).reverse();
         var pIn = m.pOut, pOut = segs.length && segs[nS - 1].pOut != null ? segs[nS - 1].pOut : pEndG;
@@ -1111,11 +1168,21 @@
                 var lok = need(_fin(len) && len > 0 && len <= 200000, key + '_len', 'Segment ' + (k + 1) + ': length must be above 0 and no more than 200,000 ft.');
                 need(_fin(id) && id >= 0.5 && id <= 60, key + '_id', 'Segment ' + (k + 1) + ': inside diameter must be between 0.5 and 60 in.');
                 need(!lok || Math.abs(dz) <= len + 1e-9, key + '_dz', 'Segment ' + (k + 1) + ': elevation change cannot exceed the segment length.');
-                o.push({ name: String(s.name || '').trim() || ('Segment ' + (k + 1)), len: len, id: id, dz: dz });
+                var q = { name: String(s.name || '').trim() || ('Segment ' + (k + 1)), len: len, id: id, dz: dz }, f = _fitClean(s.fit), b = o[o.length - 1];
+                if (f) q.fit = f;
+                if (s.start === 'vessel') q.start = { kind: 'vessel', K: 1.5 };      // 0.5 for the sharp entrance and one velocity head to bring the fluid up to speed (the march carries static pressure)
+                else if (s.start === 'reducer') {
+                    if (need(!!b, key + '_fit', 'Segment ' + (k + 1) + ': the first line has no line before it, so no reducer.') && need(!(id >= b.id), key + '_fit', 'Segment ' + (k + 1) + ': this line is not smaller than the one before: no reducer.')) {
+                        var b2 = Math.pow(id / b.id, 2); q.start = { kind: 'reducer', K: (1 - b2 * b2) + 0.5 * (1 - b2), beta2: b2 };
+                    }
+                }
+                o.push(q);
             });
             if (req && !o.length) need(false, pre + '1_len', 'Enter at least one choke-to-separator segment (length and inside diameter).');
             return o;
         }
+        var fitTp = i.fitTp == null || i.fitTp === '' ? 1 : +i.fitTp;
+        need(_fin(fitTp) && fitTp >= 1 && fitTp <= 3, 'fitf', 'The factor on fittings with gas and liquid goes from 1 to 3.');
         var well = segs(i.well, 'w', NSEG_W, true), flare = segs(i.flare, 'f', NSEG_F, false);
         var coupled = i.tmode === 'heat', H = null;
         if (coupled) {
@@ -1141,6 +1208,7 @@
         if (errors.length) return { ok: false, errors: errors, bad: bad };
 
         var opt = { rough: rough, payne: !!i.payne, accel: !!i.accel };
+        if (fitTp !== 1) opt.fitTp = fitTp;
         var pMax = P_CAP + PATM;
         var optW = Object.assign({}, opt, { refine: true, chokeRaise: true, pMax: pMax });
         var optF = Object.assign({}, opt, { accel: true, refine: true, chokeRaise: true, pMax: pMax });   // compressible flow
@@ -1301,6 +1369,8 @@
     // Well Dynamics (v4.6, plan §2.5 R5): the private gradient call exactly as the march makes it (correlation + VLP-tuning multipliers)
     G.WTS_flowline_gradAt = function (fluid, p, T, seg, opt) { return _gAt(fluid, p, T, seg, opt || {}); };
     G.WTS_flowline_isenthalp = isenthalp;
+    G.WTS_flowline_FIT = FIT;                                 // 6.8: the kinds of fittings, {key: {label, k: [K1, Ki, Kd]}}
+    G.WTS_flowline_fitK = function (fit, d_in, Re) { return fitK(_fitClean(fit) || {}, +d_in, +Re); };
     // Pressure traverse along a list of segments (used by the gas-lift design page, 49-calc-gaslift.js):
     //   segments [{name, len ft, id in, dz ft (+ = flow goes up)}], fluid {qo, qw, qg MMSCFD, api, sgg, sgw},
     //   p0 psig at the start of the march, t0 → t1 °F linear along the march, opt {rough in, payne, accel,
@@ -1349,7 +1419,7 @@
     };
     function _segIds(pre, n) {
         var o = [];
-        for (var k = 1; k <= n; k++) o.push({ name: 'fl_' + pre + k + '_name', len: 'fl_' + pre + k + '_len', id: 'fl_' + pre + k + '_id', dz: 'fl_' + pre + k + '_dz' });
+        for (var k = 1; k <= n; k++) o.push({ name: 'fl_' + pre + k + '_name', len: 'fl_' + pre + k + '_len', id: 'fl_' + pre + k + '_id', dz: 'fl_' + pre + k + '_dz', fit: 'fl_' + pre + k + '_fit' });
         return o;
     }
     var WELL_IDS = _segIds('w', NSEG_W), FLARE_IDS = _segIds('f', NSEG_F);
@@ -1375,11 +1445,70 @@
             '</tr></thead><tbody>' + rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') +
             '</tbody></table></div>';
     }
+    // ── fittings on the page (6.8). What a line has is one text in a hidden control, fl_w<k>_fit / fl_f<k>_fit: "el90l:2;gate:1;kx:0.5;start:vessel", blank = none
+    function _fitRead(t) {
+        var o = { fit: {}, start: '' }; String(t || '').split(';').forEach(function (x) { var p = x.split(':'), k = p[0].trim(), v = (p[1] || '').trim(); if (k === 'start') { if (v === 'vessel' || v === 'reducer') o.start = v; } else if (k === 'kx') { if (parseFloat(v) > 0) o.fit.kx = Math.min(50, parseFloat(v)); } else if (FIT[k] && Math.floor(+v) > 0) o.fit[k] = Math.min(99, Math.floor(+v)); });
+        return o;
+    }
+    function _fitText(o) { return FIT_KEYS.filter(function (k) { return o.fit[k] > 0; }).map(function (k) { return k + ':' + o.fit[k]; }).concat(o.fit.kx > 0 ? ['kx:' + o.fit.kx] : [], o.start ? ['start:' + o.start] : []).join(';'); }
+    function _fitCount(o) { return FIT_KEYS.reduce(function (n, k) { return n + (o.fit[k] || 0); }, 0); }
+    var SHORTF = { el90l: 'Elbow 90°, long', el90s: 'Elbow 90°, short', el45: 'Elbow 45°', teeRun: 'Tee, straight on', teeBr: 'Tee, branch', gate: 'Gate valve', ball: 'Ball valve', plug: 'Plug valve', globe: 'Globe valve', check: 'Check valve' };
+    var START = { vessel: 'Leaves a vessel', reducer: 'Step down to this line' };
+    // the lines of the CAD drawing of the simulator, counted (tests/flowline-fittings counts them again); with the heater out the flow goes choke → separator
+    var ROUTE = Object.freeze({ chokeHeater: { el45: 1, el90l: 2, teeBr: 1, gate: 1 }, heaterSep: { el90l: 1, teeBr: 1, gate: 1 }, chokeSep: { el45: 1, el90l: 2 }, flare: { el90l: 3, teeRun: 1 } });
+    G.WTS_flowline_ROUTE = ROUTE;
+    function _routeOf(name) { var n = String(name || '').toLowerCase(); return /riser/.test(n) ? null : /choke.*heater/.test(n) ? ROUTE.chokeHeater : /heater.*sep/.test(n) ? ROUTE.heaterSep : /choke.*sep/.test(n) ? ROUTE.chokeSep : null; }
+    function _setFits(map) {                          // {id of the control: text}; one calculation; returns what stood there
+        var was = {}, last = null; Object.keys(map).forEach(function (id) { var e = _byId(id); if (!e) return; was[id] = e.value; e.value = map[id]; last = e; });
+        if (last) ['input', 'change'].forEach(function (t) { try { last.dispatchEvent(new Event(t, { bubbles: true })); } catch (x) { if (t === 'change') G.calcFlowline(); } }); return was;
+    }
+    function _done(t, was) { if (G.WTS_ui && G.WTS_ui.done) G.WTS_ui.done(t, { undo: function () { _setFits(was); } }); }
+    function _used(pre) { return (pre === 'w' ? WELL_IDS : FLARE_IDS).filter(function (s) { return _num(s.len) > 0 && _num(s.id) > 0; }); }
+    function _fromDrawing(pre) {                      // pre: w | f | both
+        var m = {}, put = function (s, r) { var o = _fitRead(_str(s.fit)), kx = o.fit.kx; o.fit = Object.assign({}, r); if (kx) o.fit.kx = kx; m[s.fit] = _fitText(o); };
+        if (pre !== 'f') _used('w').forEach(function (s) { var r = _routeOf(_str(s.name)); if (r) put(s, r); }); if (pre !== 'w') { var l = _used('f').pop(); if (l) put(l, ROUTE.flare); }
+        var n = Object.keys(m).length; if (!n) { if (G.WTS_ui) G.WTS_ui.done('No line here has the name of a line of the drawing, like “Choke manifold to heater”'); return; } _done('From the drawing of the simulator, ' + n + (n === 1 ? ' line' : ' lines') + ': count your real line.', _setFits(m));
+    }
+    var FITP = null;                                  // the open panel: {pre, k}
+    function _fitPanel() {
+        ['w', 'f'].forEach(function (pre) {
+            var p = _byId('fl_fitp_' + pre); if (!p) return; var on = FITP && FITP.pre === pre, s = on ? (pre === 'w' ? WELL_IDS : FLARE_IDS)[FITP.k - 1] : null; p.hidden = !on; (pre === 'w' ? WELL_IDS : FLARE_IDS).forEach(function (x) { var b = _byId(x.fit + 'b'); if (b) b.setAttribute('aria-expanded', on && x === s ? 'true' : 'false'); }); if (!on) return;
+            var o = _fitRead(_str(s.fit)), key = s.fit, foc = document.activeElement && p.contains(document.activeElement) ? document.activeElement.getAttribute('data-k') : null;
+            if (p.__for !== key) {
+                p.__for = key; p.innerHTML = '<div class="fl-fith"><b></b><button type="button" class="wts-b" data-k="close" aria-label="Close the fittings of this line">Close</button></div><div class="fl-fitg">' + FIT_KEYS.map(function (k) { return '<div class="fl-fitk"><span title="' + FIT[k].label + '">' + SHORTF[k] + '</span><button type="button" class="wts-b" data-k="' + k + '-" aria-label="One less: ' + FIT[k].label + '">−</button><output data-n="' + k + '">0</output><button type="button" class="wts-b" data-k="' + k + '+" aria-label="One more: ' + FIT[k].label + '">+</button></div>'; }).join('') + '</div>' +
+                    '<div class="fl-fits"><label>Start of this line <select data-k="start" aria-label="Start of this line"><option value="">Goes on as before</option><option value="vessel">Leaves a vessel</option><option value="reducer">Smaller than before</option></select></label><label>Other K <input type="number" step="any" min="0" max="50" data-k="kx" aria-label="Other K of this line"></label></div>' +
+                    '<div class="fl-fitb"><button type="button" class="wts-b" data-k="none">None</button><button type="button" class="wts-b" data-k="copy">Copy to the next line</button><button type="button" class="wts-b" data-k="draw">From the simulator’s drawing</button></div><p>Not the choke and not the gas PCV: they have their own pressure drop here. A line that ends in a vessel or widens: nothing to enter. A globe valve at the very end of a flare line counts too little: split the line there.</p>';
+            }
+            p.querySelector('.fl-fith b').textContent = 'Fittings: ' + (_str(s.name) || 'line ' + FITP.k); FIT_KEYS.forEach(function (k) { var e = p.querySelector('[data-n="' + k + '"]'); e.textContent = String(o.fit[k] || 0); e.parentNode.classList.toggle('is-on', o.fit[k] > 0); });
+            p.querySelector('[data-k=start]').value = o.start; var kx = p.querySelector('[data-k=kx]'); if (document.activeElement !== kx) kx.value = o.fit.kx > 0 ? String(o.fit.kx) : ''; if (foc) { var f = p.querySelector('[data-k="' + foc + '"]'); if (f && f !== document.activeElement) f.focus({ preventScroll: true }); }
+        });
+    }
+    function _fitAct(p, k, el) {
+        var L = FITP.pre === 'w' ? WELL_IDS : FLARE_IDS, s = L[FITP.k - 1], o = _fitRead(_str(s.fit)), m = {}, one = /^(\w+)([-+])$/.exec(k);
+        if (one) { o.fit[one[1]] = Math.max(0, Math.min(99, (o.fit[one[1]] || 0) + (one[2] === '+' ? 1 : -1))); m[s.fit] = _fitText(o); _setFits(m); return; }
+        if (k === 'start') { o.start = el.value; m[s.fit] = _fitText(o); _setFits(m); }
+        else if (k === 'kx') { var v = el.value === '' ? 0 : parseFloat(el.value); if (!(v >= 0 && v <= 50)) { el.value = o.fit.kx > 0 ? String(o.fit.kx) : ''; if (G.WTS_ui) G.WTS_ui.done('Other K goes from 0 to 50'); return; } o.fit.kx = v; m[s.fit] = _fitText(o); _setFits(m); }
+        else if (k === 'none') { m[s.fit] = ''; _done('No fittings in this line', _setFits(m)); }
+        else if (k === 'copy') { var n = _used(FITP.pre).filter(function (x) { return L.indexOf(x) >= FITP.k; })[0]; if (!n) { if (G.WTS_ui) G.WTS_ui.done('There is no next line'); return; } m[n.fit] = _fitText({ fit: o.fit, start: _fitRead(_str(n.fit)).start }); _done('Copied to ' + (_str(n.name) || 'the next line') + ', without the start', _setFits(m)); }
+        else if (k === 'draw') _fromDrawing(FITP.pre);
+        else if (k === 'close') { var b = _byId(s.fit + 'b'); FITP = null; _fitPanel(); if (b) b.focus({ preventScroll: true }); var F = _frame(); if (F) F.after(); }
+    }
+    function _fitButtons(r) {                         // the button of each line: "none", "5 · K 2.1"; and what exists only with fittings
+        var any = false; [['w', WELL_IDS, r && r.ok ? r.well : null], ['f', FLARE_IDS, r && r.ok ? r.flare : null]].forEach(function (x) {
+            var used = _used(x[0]); x[1].forEach(function (s) {
+                var b = _byId(s.fit + 'b'); if (!b) return; var o = _fitRead(_str(s.fit)), n = _fitCount(o), q = x[2] && used.indexOf(s) >= 0 ? x[2].segments[used.indexOf(s)] : null, kq = q ? (q.KF || 0) + (q.KS || 0) : o.fit.kx || 0, K = kq > 0 ? 'K ' + _fmt(kq, 1) : '', t = [n ? String(n) : o.start ? 'start' : '', K].filter(Boolean).join(' · '); if (t && used.indexOf(s) >= 0) any = true;
+                b.textContent = t || 'none'; b.title = t ? FIT_KEYS.filter(function (k) { return o.fit[k] > 0; }).map(function (k) { return o.fit[k] + ' × ' + FIT[k].label; }).concat(o.fit.kx > 0 ? ['other K ' + _fmt(o.fit.kx, 2)] : [], o.start ? [START[o.start]] : []).join(', ') : 'Elbows, tees and valves of this line'; b.setAttribute('aria-label', 'Fittings of ' + (_str(s.name) || 'this line') + ': ' + b.textContent); b.classList.toggle('is-none', !t);
+            });
+        });
+        var f = _byId('fl_fitf'), g = f && f.closest ? f.closest('.fg-item') : null; if (g) g.classList.toggle('rp-skip', !any);      // a report without fittings stays as it was
+        _fitPanel();
+    }
+
     function _segHead(pre) {
         return ['#', 'Segment',
             '<span id="fl_' + pre + 'h_len">Length (' + _lab('length', 'ft') + ')</span>',
             '<span id="fl_' + pre + 'h_id">Inside diameter (' + _lab('lengthSmall', 'in') + ')</span>',
-            '<span id="fl_' + pre + 'h_dz">Elevation change, out − in (' + _lab('length', 'ft') + ')</span>'];
+            '<span id="fl_' + pre + 'h_dz">Elevation change, out − in (' + _lab('length', 'ft') + ')</span>', 'Fittings'];
     }
     function _segTable(pre, ids, defs) {
         var rows = ids.map(function (s, k) {
@@ -1388,9 +1517,12 @@
                 '<input type="text" id="' + s.name + '" value="' + d[0] + '" style="min-width:120px">',
                 '<input type="number" id="' + s.len + '" value="' + d[1] + '" step="any" min="0" style="width:80px">',
                 '<input type="number" id="' + s.id + '" value="' + d[2] + '" step="any" min="0" style="width:70px">',
-                '<input type="number" id="' + s.dz + '" value="' + d[3] + '" step="any" style="width:70px">'];
+                '<input type="number" id="' + s.dz + '" value="' + d[3] + '" step="any" style="width:70px">',
+                '<button type="button" class="wts-b fl-fitbtn is-none" id="' + s.fit + 'b" data-line="' + pre + (k + 1) + '" aria-expanded="false" aria-controls="fl_fitp_' + pre + '">none</button>'];
         });
-        return _tbl(_segHead(pre), rows);
+        // the column of the fittings, its panel and the hidden controls are not in the report: the box Fittings of the results says what counted
+        return _tbl(_segHead(pre), rows).replace('<th>Fittings</th>', '<th class="rp-skip">Fittings</th>').replace(/<td><button/g, '<td class="rp-skip"><button') +
+            '<div id="fl_fitp_' + pre + '" class="fl-fitp rp-skip" data-rp-nosnap data-no-persist data-help="fittings" hidden></div><div class="rp-skip" style="display:none" aria-hidden="true">' + ids.map(function (s) { return '<input type="text" id="' + s.fit + '" tabindex="-1" autocomplete="off" value="">'; }).join('') + '</div>';
     }
     function _refreshHeads() {
         ['w', 'f'].forEach(function (pre) {
@@ -1403,7 +1535,7 @@
 
     function _read() {
         var rd = function (ids) {
-            return ids.map(function (s) { return { name: _str(s.name), len: _num(s.len), id: _num(s.id), dz: _num(s.dz) }; });
+            return ids.map(function (s) { var q = { name: _str(s.name), len: _num(s.len), id: _num(s.id), dz: _num(s.dz) }, o = _fitRead(_str(s.fit)); if (_fitCount(o) || o.fit.kx > 0) q.fit = o.fit; if (o.start) q.start = o.start; return q; });
         };
         return {
             qo: _num('fl_qo'), qw: _num('fl_qw'), qg: _num('fl_qg'), api: _num('fl_api'), sgg: _num('fl_sgg'), sgw: _num('fl_sgw'),
@@ -1414,6 +1546,7 @@
             mdmt: _byId('fl_mdmt') ? _num('fl_mdmt') : undefined,
             psvset: _byId('fl_psvset') ? _num('fl_psvset') : undefined,
             xt: _byId('fl_xt') ? _num('fl_xt') : undefined,
+            fitTp: _str('fl_fitf') === '' ? undefined : _num('fl_fitf'),
             tmode: _str('fl_tmode') === 'heat' ? 'heat' : 'linear',
             tair: _num('fl_tair'), wind: _num('fl_wind'), eps: _num('fl_eps'), wall: _num('fl_wall'), ins: _num('fl_ins'),
             kp: _num('fl_kp'), kins: _num('fl_kins'), cpo: _num('fl_cpo'), cpw: _num('fl_cpw'), cpg: _num('fl_cpg'), jt: _num('fl_jt')
@@ -1421,6 +1554,7 @@
     }
     function _idFor(key) {
         var m = /^([wf])(\d)_(len|id|dz)$/.exec(key);
+        if (/^[wf]\d_fit$/.test(key)) return 'fl_' + key + 'b';
         if (m) return 'fl_' + m[1] + m[2] + '_' + m[3];
         return 'fl_' + key;
     }
@@ -1464,6 +1598,10 @@
         var mach = function (v) { return _fmt(v, 3); };
         var nm = function (s) { return _esc(s); };
         var h = '';
+        // fittings (6.8): rows, columns and a box only where a line has some
+        var has = function (q) { return !!(q && q.segments.some(function (s) { return s.fitBy || s.start; })); }, sumOf = function (q, k) { return q.segments.reduce(function (n, s) { return n + (s[k] || 0); }, 0); };
+        var fitRows = function (q) { if (!has(q) || !(q.dp > 0)) return ''; var a = sumOf(q, 'dpFit'), b = sumOf(q, 'dpStart'), part = function (x) { return dP(x) + ' (' + _fmt(100 * x / q.dp, 1) + ' %)'; }; return (a > 0 ? _row('of which fittings', part(a)) : '') + (b > 0 ? _row('of which starts of lines', part(b)) : ''); };
+        var fitWarn = function (q) { return has(q) ? q.segments.map(function (s) { return s.startPart > START_WARN ? _warn('Large drop at the start of ' + nm(s.name) + ' (' + dP(s.dpStart) + '): the number is rough.') : ''; }).join('') : ''; };
         var w = r.well, pr = r.inlet, bI = r.inletBB, ch = r.choke, f = r.flare, pc = r.pcv, fc = r.flareCheck;
 
         // ── Line summary: separator → choke ──
@@ -1502,13 +1640,13 @@
             _row('Choke pressure drop', ch && ch.deliver ? dP(ch.dp) : '—') +
             _row('Choke pressure ratio p2/p1, absolute', ch ? _fmt(ch.ratio, 3) + (ch.basis === 'liquid' ? ' (liquid without gas: no critical ratio)' : ' (critical at ≤ ' + _fmt(ch.rc, 3) + (ch.basis === 'gas' ? ', gas, k = ' + _fmt(ch.k, 3) : ', gas–liquid') + ')') : '—') +
             _row('Choke flow', !ch ? (w.high ? 'Cannot deliver: more than ' + cap + ' needed downstream of the choke' : '—') : !ch.deliver ? 'Cannot deliver: WHP below the required pressure' : ch.basis === 'liquid' ? 'Liquid without gas: the rate changes with the separator pressure' : coldDp ? 'Not known: the cold oil is not in the pressure drop' : ch.critical ? 'Critical' : 'Subcritical') +
-            _row('Pressure drop, choke outlet to separator', w.dp == null ? '—' : dP(w.dp) + (w.chokedExit ? ', to the choked line outlet' : '')) +
+            _row('Pressure drop, choke outlet to separator', w.dp == null ? '—' : dP(w.dp) + (w.chokedExit ? ', to the choked line outlet' : '')) + fitRows(w) +
             (w.chokedExit && w.pOut != null ? _row('Line outlet pressure, choked (above the separator pressure)', P(w.pOut)) : '') +
             _row('Separator operating pressure, held by the gas PCV', P(r.psep)) +
             _row('Line length, choke outlet to separator', ft(w.length)) +
             _row('Temperature model', r.coupled ? 'Coupled pressure–temperature march (line heat loss)' : 'Linear, line inlet to arrival') +
             (r.coupled ? _row('Arrival temperature at separator, calculated', w.tOut == null ? '—' : T(w.tOut)) : '') +
-            v + '</div>';
+            v + fitWarn(w) + '</div>';
 
         // ── Gas PCV and flare line ──
         if (f) {
@@ -1567,12 +1705,12 @@
                 _row('Hydrate temperature at the PCV outlet pressure', fc && fc.tHyd != null ? T(fc.tHyd) : '—') +
                 _row('Coldest gas temperature in the flare line', fc && pc.passes ? T(fc.tMin) : '—') +
                 _row('Minimum design metal temperature', T(r.mdmt)) +
-                _row('Pressure drop, PCV outlet to flare tip', f.dp == null ? '—' : dP(f.dp)) +
+                _row('Pressure drop, PCV outlet to flare tip', f.dp == null ? '—' : dP(f.dp)) + fitRows(f) +
                 _row('Line length, PCV outlet to flare tip', ft(f.length)) +
                 _row('Highest Mach number in the flare line', fc ? mach(fc.machMax) + ' (' + nm(fc.machSeg) + ')' : '—') +
                 _row('Highest ρv² in the flare line', fc ? rv2(fc.rhoV2Max) + ' (' + nm(fc.rhoV2Seg) + ')' : '—') +
                 (r.psv && r.psv.valid ? _row('Back-pressure / separator PSV set pressure', _fmt(100 * r.psv.frac, 1) + ' % of ' + P(r.psv.set)) : '') +
-                vf + '</div>';
+                vf + fitWarn(f) + '</div>';
         } else if (r.flareSkipped) {
             h += '<div class="rbox"><div class="rbox-title">Gas PCV and Flare Line</div>' + _warn('Flare line not calculated: gas rate is zero.') + '</div>';
         }
@@ -1598,25 +1736,34 @@
         }
 
         // ── Segment tables (flow direction; the march ran backwards) ──
-        var dash = function (x, fn) { return x == null ? '—' : fn(x); };
+        var dash = function (x, fn) { return x == null ? '—' : fn(x); }, fitCol = function (q, l, s) { return has(q) ? l.concat(s === undefined ? ['Fittings'] : [s.fitBy || s.start ? dP((s.dpFit || 0) + (s.dpStart || 0)) : '—']) : l; };
         h += '<div class="rbox"><div class="rbox-title">Segments: ' + w.name + '</div>' +
-            _tbl(['Segment', 'Length', 'ID', 'Angle', 'Flow pattern', 'Holdup in → out', 'Inlet pressure', 'Outlet pressure',
-                'Elevation', 'Friction', 'Acceleration', 'Total drop', 'Max velocity', 'Erosional ratio', 'Temperature in → out'], w.segments.map(function (s) {
-                return [nm(s.name), ft(s.len), inch(s.id), s.theta == null ? '—' : _fmt(s.theta, 1) + '°',
+            _tbl(fitCol(w, ['Segment', 'Length', 'ID', 'Angle', 'Flow pattern', 'Holdup in → out', 'Inlet pressure', 'Outlet pressure',
+                'Elevation', 'Friction', 'Acceleration', 'Total drop', 'Max velocity', 'Erosional ratio', 'Temperature in → out']), w.segments.map(function (s) {
+                return fitCol(w, [nm(s.name), ft(s.len), inch(s.id), s.theta == null ? '—' : _fmt(s.theta, 1) + '°',
                     s.patterns.map(function (p) { return PAT_NAME[p] || p; }).join(' → ') || '—',
                     _fmt(s.hlIn, 3) + ' → ' + _fmt(s.hlOut, 3), dash(s.pIn, P), dash(s.pOut, P),
                     dash(s.dpEl, dP), dash(s.dpF, dP), dash(s.dpAcc, dP), dash(s.dp, dP), dash(s.vmMax, vel), _fmt(s.eroMax, 2),
-                    dash(s.tIn, T) + ' → ' + dash(s.tOut, T)];
+                    dash(s.tIn, T) + ' → ' + dash(s.tOut, T)], s);
             })) + '</div>';
         if (f) {
             h += '<div class="rbox"><div class="rbox-title">Segments: ' + f.name + '</div>' +
-                _tbl(['Segment', 'Length', 'ID', 'Angle', 'Inlet pressure', 'Outlet pressure', 'Elevation', 'Friction', 'Acceleration',
-                    'Total drop', 'Gas velocity in → out', 'Mach in → out', 'Max ρv²', 'Temperature in → out'], f.segments.map(function (s) {
-                    return [nm(s.name), ft(s.len), inch(s.id), s.theta == null ? '—' : _fmt(s.theta, 1) + '°', dash(s.pIn, P), dash(s.pOut, P),
+                _tbl(fitCol(f, ['Segment', 'Length', 'ID', 'Angle', 'Inlet pressure', 'Outlet pressure', 'Elevation', 'Friction', 'Acceleration',
+                    'Total drop', 'Gas velocity in → out', 'Mach in → out', 'Max ρv²', 'Temperature in → out']), f.segments.map(function (s) {
+                    return fitCol(f, [nm(s.name), ft(s.len), inch(s.id), s.theta == null ? '—' : _fmt(s.theta, 1) + '°', dash(s.pIn, P), dash(s.pOut, P),
                         dash(s.dpEl, dP), dash(s.dpF, dP), dash(s.dpAcc, dP), dash(s.dp, dP),
                         dash(s.vIn, vel0) + ' → ' + dash(s.vOut, vel0), dash(s.machIn, mach) + ' → ' + dash(s.machOut, mach), dash(s.rhoV2, rv2),
-                        dash(s.tIn, T) + ' → ' + dash(s.tOut, T)];
+                        dash(s.tIn, T) + ' → ' + dash(s.tOut, T)], s);
                 })) + '</div>';
+        }
+
+        // ── Fittings, line by line: this is how the counts get into the report ──
+        if (has(w) || has(f)) {
+            var fl = []; [w, f].forEach(function (q) { if (has(q)) q.segments.forEach(function (s) {
+                (s.fitBy || []).forEach(function (x) { fl.push([nm(s.name), x.key === 'kx' ? 'Other K' : FIT[x.key].label, x.n == null ? '—' : String(x.n), x.K == null ? '—' : _fmt(x.K, 3), _fmt(x.sumK, 3), dP(x.dp)]); });
+                if (s.start) fl.push([nm(s.name), START[s.start], '—', '—', _fmt(s.KS, 3), dash(s.dpStart, dP)]); }); });
+            h += '<div class="rbox"><div class="rbox-title">Fittings</div>' + _tbl(['Line', 'Kind', 'Count', 'K each', 'K sum', 'Pressure drop'], fl) +
+                _note('Fittings by the 3-K method (Darby 2001), spread over the length of their line. ' + (r.fluid.qg > 0 && r.fluid.qo + r.fluid.qw > 0 ? 'With gas and liquid the mixture counts as one fluid' + (r.opt.fitTp ? ', times ' + _fmt(r.opt.fitTp, 2) : '') + ': the real drop can be clearly higher. ' : '') + 'K belongs to the Darcy friction factor. Not covered: fittings close together, partly closed valves, hoses, swivels, meters.') + '</div>';
         }
 
         // 6.6: the chart one looks at (fl_view) shows the part that is picked; the two of the report are drawn beside it, whole, whatever is picked
@@ -1686,32 +1833,36 @@
         var R = G.WTS_state && G.WTS_state.flowline && G.WTS_state.flowline.result, ok = !!(R && R.ok), w = ok ? R.well : null, ero = w ? Math.max.apply(null, w.segments.map(function (s) { return +s.eroMax || 0; })) : null, n = F.count || {}, ch = ok ? R.choke : null, vis = ok && R.checks ? R.checks.visc : null, cold = !!(vis && vis.warmOil);
         return [{ label: 'P after choke', value: ok ? F.val('Required pressure') : '—', open: 'well' },
             { label: 'Choke', value: !ch ? '—' : !ch.deliver ? 'Cannot deliver' : ch.basis === 'liquid' ? 'Liquid only' : cold ? 'Not known' : ch.critical ? 'Critical' : 'Subcritical', st: !ch ? null : !ch.deliver ? 'bad' : ch.critical && !cold ? 'ok' : 'warn', open: 'well' },
-            { label: 'Line ΔP', title: 'Pressure drop, choke outlet to separator', value: ok ? F.val('Pressure drop, choke') : '—', st: vis ? 'warn' : null, open: 'well' },
+            { label: 'Line ΔP', title: 'Pressure drop, choke outlet to separator' + (w && w.segments.some(function (s) { return s.dpFit > 0; }) ? ', of which fittings ' + F.val('of which fittings') : ''), value: ok ? F.val('Pressure drop, choke') : '—', st: vis ? 'warn' : null, open: 'well' },
             { label: 'Erosional ratio', title: 'Highest erosional ratio of the well line', value: ero == null ? '—' : _fmt(ero, 2), st: ero == null ? null : ero > 1 ? 'warn' : 'ok', open: 'well' },
             { label: 'Flare header P', value: ok ? F.val('Pressure at the PCV outlet') : '—', open: 'flare' },
             { label: 'Checks', value: !ok ? '—' : n.bad ? n.bad + ' not right' : n.warn ? n.warn + ' to look at' : 'all right', st: !ok ? null : n.bad ? 'bad' : n.warn ? 'warn' : 'ok', at: '.pgk-say:not(.wts-pane-off) .pgk-l', open: F.saysBy && !(F.saysBy.well || []).some(function (x) { return x.st !== 'ok'; }) && (F.saysBy.flare || []).some(function (x) { return x.st !== 'ok'; }) ? 'flare' : 'well' }];
     }
     var LH = function (k) { return function (g) { return g[k]; }; };
     var FORM = {
-        res: ['fl_res'], width: '430px', out: '440px',
+        res: ['fl_res'], width: '470px', out: '440px',
         tabs: [{ id: 'well', label: 'Well line' }, { id: 'flare', label: 'Flare line' }, { id: 'fluid', label: 'Fluid and heat' }],
         strip: { title: 'Stream & Conditions', keys: ['fl_pwh', 'fl_qg', 'fl_psep'], cells: [['fl_pwh', 'WHP', 50], ['fl_qg', 'Gas', 0.5], ['fl_qo', 'Oil', 100], ['fl_qw', 'Water', 100], ['fl_t0', 'T choke', 5], ['fl_psep', 'Sep P', 10], ['fl_t1', 'Arrival T', 5]] },
         answers: _answers,
         left: [{ tab: 'well', card: 'Segments: Choke', add: 'Add segment', paste: true, what: 'segments' },
             { tab: 'flare', card: 'Segments: Gas PCV', add: 'Add segment', paste: true, what: 'segments' }, { tab: 'flare', card: 'Flare System', note: 'About these values' },
-            { tab: 'fluid', head: 'Fluids', ids: ['fl_api', 'fl_sgg', 'fl_sgw'] }, { tab: 'fluid', head: 'Pipe and method', ids: ['fl_rough', 'fl_payne', 'fl_accel', 'fl_tmode'] }, { tab: 'fluid', card: 'Heat Loss', side: 'right', cols: 2, uw: 78 }],
+            { tab: 'fluid', head: 'Fluids', ids: ['fl_api', 'fl_sgg', 'fl_sgw'] }, { tab: 'fluid', head: 'Pipe and method', ids: ['fl_rough', 'fl_payne', 'fl_accel', 'fl_tmode', 'fl_fitf'] }, { tab: 'fluid', card: 'Heat Loss', side: 'right', cols: 2, uw: 78 }],
         echo: ['Wellhead pressure, upstream', 'Separator operating pressure', 'Temperature model', 'Separator gas to the flare', 'PCV inlet: separator pressure', 'Minimum design metal temperature', 'Line length, PCV'],
         gate: [{ card: 'Heat Loss', on: function () { return _str('fl_tmode') === 'heat'; }, why: 'Counts only with the temperature model “Coupled P–T march”.' }],
-        right: { well: ['Line Summary', 'Pressure vs', { box: 'Segments: Choke', wide: true }], flare: ['Gas PCV and', 'Pressure vs', { box: 'Segments: PCV', wide: true }], fluid: ['Inlet Conditions'] },
-        tables: [{ box: 'Segments: Choke', cols: [0, 6, 7, 11, 12, 13] }, { box: 'Segments: PCV', cols: [0, 4, 5, 9, 10, 11, 12] }],
-        short: { fl_accel: 'Acceleration term (well line)', fl_psvset: 'Separator PSV set pressure', fl_xt: 'PCV factor xT (valve data)', fl_jt: 'J-T in line', fl_tair: 'Air temp.', fl_eps: 'Emissivity', fl_wall: 'Wall thickness', fl_ins: 'Insulation (0 = none)', fl_kp: 'Pipe k', fl_kins: 'Insulation k', fl_cpo: 'Oil cp', fl_cpw: 'Water cp', fl_cpg: 'Gas cp' },
+        right: { well: ['Line Summary', 'Pressure vs', { box: 'Segments: Choke', wide: true }, { box: 'Fittings', wide: true }], flare: ['Gas PCV and', 'Pressure vs', { box: 'Segments: PCV', wide: true }, { box: 'Fittings', wide: true }], fluid: ['Inlet Conditions'] },
+        tables: [{ box: 'Segments: Choke', cols: [0, 6, 7, 11, 12, 13, 15] }, { box: 'Segments: PCV', cols: [0, 4, 5, 9, 10, 11, 12, 14] }],
+        short: { fl_fitf: 'Factor on fittings, gas with liquid', fl_accel: 'Acceleration term (well line)', fl_psvset: 'Separator PSV set pressure', fl_xt: 'PCV factor xT (valve data)', fl_jt: 'J-T in line', fl_tair: 'Air temp.', fl_eps: 'Emissivity', fl_wall: 'Wall thickness', fl_ins: 'Insulation (0 = none)', fl_kp: 'Pipe k', fl_kins: 'Insulation k', fl_cpo: 'Oil cp', fl_cpw: 'Water cp', fl_cpg: 'Gas cp' },
         bar: {
             take: { sim: _pipes({ fl_pwh: 'whp', fl_qg: 'gas', fl_qo: 'oil', fl_qw: 'water', fl_t0: 't2', fl_psep: 'psep', fl_t1: 'tarr', fl_sgg: 'sg', fl_api: 'api' }), sheet: { fl_pwh: 'whp', fl_qg: 'gas', fl_qo: 'oil', fl_qw: 'water', fl_psep: 'psep' },
                 lineheat: { label: 'Line Heat Loss', hint: 'the two temperatures', why: 'No result there yet', get: function () { var s = G.WTS_state && G.WTS_state.lineheat; return s && s.ok ? s : null; }, map: { fl_t0: LH('tIn'), fl_t1: LH('tArr') } } },
             send: [{ to: 'lineheat', label: 'Line Heat Loss', hint: 'rates, gravities, WHP', map: { lh_qo: '#fl_qo', lh_qw: '#fl_qw', lh_qg: '#fl_qg', lh_api: '#fl_api', lh_sgg: '#fl_sgg', lh_sgw: '#fl_sgw', lh_p0: '#fl_pwh' } }],
-            more: function (F) { var all = !!F.all['Segments: Choke']; return [{ label: 'All columns of the segment tables', checked: all, view: true, run: function () { F.all['Segments: Choke'] = F.all['Segments: PCV'] = !all; F.after(); } }]; }
+            more: function (F) { var all = !!F.all['Segments: Choke']; return [{ label: 'All columns of the segment tables', checked: all, view: true, run: function () { F.all['Segments: Choke'] = F.all['Segments: PCV'] = !all; F.after(); } }, { label: 'Fittings from the simulator’s drawing', hint: 'well line and flare line', run: function () { _fromDrawing('both'); } }]; }
         }
     };
+
+    var FIT_CSS = '#fl_root .fl-fitbtn{min-width:62px;height:26px;min-height:0;padding:0 6px;font-size:11.5px;white-space:nowrap}#fl_root .fl-fitbtn.is-none{color:var(--text2)}#fl_root .fl-fitbtn[aria-expanded=true]{border-color:var(--accent)}#fl_root .fl-fitp{margin:8px 0 0;padding:8px 10px;border:1px solid var(--accent);border-radius:8px;background:var(--bg1);font-size:12px}#fl_root .fl-fith{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}#fl_root .fl-fitp .wts-b{height:26px;min-height:0;padding:0 9px;font-size:12px}#fl_root .fl-fitg{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:2px 14px}' +
+        '#fl_root .fl-fitk{display:grid;grid-template-columns:minmax(0,1fr) 26px 22px 26px;align-items:center;gap:2px;line-height:1.2}#fl_root .fl-fitk .wts-b{padding:0;width:26px}#fl_root .fl-fitk output{text-align:center;color:var(--text2);font-variant-numeric:tabular-nums}#fl_root .fl-fitk.is-on output{color:var(--accent);font-weight:700}#fl_root .fl-fits{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0}#fl_root .fl-fits label{display:flex;align-items:center;gap:6px}#fl_root .fl-fits select{width:176px;height:26px;font-size:12px;padding:2px 4px}#fl_root .fl-fits input{width:60px;height:26px;font-size:12px;padding:2px 6px}#fl_root .fl-fitb{display:flex;flex-wrap:wrap;gap:6px}#fl_root .fl-fitp p{margin:6px 0 0;font-size:11.5px;line-height:1.35;color:var(--text2)}' +
+        '#fl_root .pgk-t .pgk-name{width:38%;min-width:112px}@media (pointer:coarse){#fl_root .fl-fitbtn{height:36px}#fl_root .fl-fitp .wts-b{height:40px}#fl_root .fl-fitk{grid-template-columns:minmax(0,1fr) 44px 26px 44px}#fl_root .fl-fitk .wts-b{width:44px}#fl_root .fl-fitg{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}#fl_root .fl-fits :is(select,input){height:40px;font-size:16px}#fl_root .fl-fits select{width:210px}}';
 
     function _calcImpl() {
         var root = _byId('fl_root');
@@ -1720,7 +1871,7 @@
         for (var n = 0; n < ins.length; n++) if (ins[n].classList) ins[n].classList.remove('input-err');
         _refreshHeads();
         var r = compute(_read());
-        _paint(r);
+        _paint(r); _fitButtons(r);
         var ok = !!r.ok, f = ok ? r.flare : null, pc = ok ? r.pcv : null, ch = ok ? r.choke : null;
         G.WTS_state = G.WTS_state || {};
         G.WTS_state.flowline = {
@@ -1787,6 +1938,7 @@
             _sel('fl_payne', 'Payne et al. corrections', [{ v: 'yes', t: 'Yes: holdup factors and rough-pipe friction' }, { v: 'no', t: 'No: original Beggs & Brill' }], 'yes') +
             _sel('fl_accel', 'Acceleration term (well line; always on in the flare line)', [{ v: 'yes', t: 'Include' }, { v: 'no', t: 'Neglect' }], 'yes') +
             _sel('fl_tmode', 'Temperature model', [{ v: 'linear', t: 'Linear, inlet to arrival temperature' }, { v: 'heat', t: 'Coupled P–T march with line heat loss' }], 'linear') +
+            _fg('fl_fitf', 'Factor on fittings with gas and liquid', '1', ' min="1" max="3" title="1 = the mixture counts as one fluid. Tests with gas and liquid in bends and valves find more: up to 3"') +
             '</div><div class="btn-row"><button class="btn btn-primary" id="fl_calc" onclick="calcFlowline()">Calculate</button>' +
             '<button class="btn btn-secondary" id="fl_useheat" onclick="WTS_flowlineUseHeat()">Use temperatures from Line Heat Loss</button></div>' +
             '<div id="fl_heatmsg"></div></div>' +
@@ -1826,10 +1978,20 @@
                 if (e && e.target && /^fl_/.test(e.target.id || '')) G.calcFlowline();
             });
         }
+        FITP = null; if (root && document.head && !_byId('fl_fit_css')) { var st = document.createElement('style'); st.id = 'fl_fit_css'; st.textContent = FIT_CSS; document.head.appendChild(st); }
+        if (root && root.addEventListener) root.addEventListener('click', function (e) {
+            var b = e.target && e.target.closest ? e.target.closest('.fl-fitbtn') : null; if (b) { var d = b.getAttribute('data-line'), same = FITP && FITP.pre + FITP.k === d; FITP = same ? null : { pre: d.charAt(0), k: +d.slice(1) }; _fitPanel(); var F = _frame(); if (F) F.after(); if (!same) { var p = _byId('fl_fitp_' + d.charAt(0)); if (p.scrollIntoView && p.getBoundingClientRect().bottom > (G.innerHeight || 1e9)) p.scrollIntoView({ block: 'nearest' }); } return; }
+            var a = e.target && e.target.closest ? e.target.closest('.fl-fitp button[data-k]') : null; if (a && FITP) _fitAct(a.closest('.fl-fitp'), a.getAttribute('data-k'), a);
+        });
+        ['w', 'f'].forEach(function (pre) { var p = _byId('fl_fitp_' + pre); if (p && p.addEventListener) { p.addEventListener('change', function (e) { e.stopPropagation(); if (FITP) _fitAct(p, e.target.getAttribute('data-k'), e.target); }); p.addEventListener('keydown', function (e) { if (e.key === 'Escape' && FITP) { e.preventDefault(); e.stopPropagation(); _fitAct(p, 'close'); } else if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); e.target.dispatchEvent(new Event('change', { bubbles: true })); } }); } });
         if (G.WTS_pageKit && root) G.WTS_pageKit.mount('flowline', root, FORM);
         G.calcFlowline();
     }
     G.renderFlowline = render;
+
+    [['fittings3K', 'verified', 'Fittings, three-constant (3-K) method', 'Darby 2001', 'flowline-fittings T1'], ['fittingsTwoPhase', 'assumption', 'Fittings with gas and liquid as one fluid', 'Homogeneous mixture; own choice', null]].forEach(function (x) {
+        var M = G.WTS_methods = G.WTS_methods || { queue: [] }, e = { key: 'flowline.' + x[0], module: 'flowline', title: x[2], status: x[1], kind: x[1] === 'assumption' ? 'assumption' : 'method', source: x[3], test: x[4], usedBy: ['flowline'], isDefault: false }; if (M.register) M.register(e); else M.queue.push(e);
+    });
 
     // ── Registry (merge, never replace) ──────────────────────────────
     G.WTS_calcRegistry = G.WTS_calcRegistry || {};

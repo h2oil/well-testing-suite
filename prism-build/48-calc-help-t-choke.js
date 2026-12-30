@@ -79,7 +79,7 @@ problems: ['The meter shows less than this page~A worn meter plate, a partly plu
 refs: [{ std: 'Gilbert (1954), Ros (1960)', note: 'bean formulas' }, { std: 'API 14B', note: 'gas choke equation' }], related: ['chokeperf', 'choke', 'chokecnv'],
 shots: [{ id: 'view', view: 'both', alt: 'Choke Flow Rates: gas and oil fields at the left, both results and the coefficient table at the right', caption: 'The page as it opens', callouts: [{ sel: '#cf_cs', n: 1 }, { sel: '#cf_ocs', n: 2 }] }] },
 
-chokeperf: { route: 'chokeperf', reviewed: 'v6.6', reviewedSrc: '18f870dd', units: 'dual', keywords: ['critical ratio', 'Baxendell', 'Achong', 'bean-up', 'next bean', 'opening up'],
+chokeperf: { route: 'chokeperf', reviewed: 'v6.6', reviewedSrc: '28681e7d', units: 'dual', keywords: ['critical ratio', 'Baxendell', 'Achong', 'bean-up', 'next bean', 'opening up'],
 purpose: 'Rate through one [[glossary#bean|bean]] at your [[glossary#fwhp|WHP]], critical or not, and what the next larger beans would do.', boldExempt: ['Undo'],
 notDocumented: [{ id: 'ck_calc', why: 'the page calculates after every entry; the button has no place on the screen' }],
 topics: [{ id: 'rate', title: 'Rate through the bean', alias: ['page', 'chokeperf'],

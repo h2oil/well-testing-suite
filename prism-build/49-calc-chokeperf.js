@@ -599,7 +599,7 @@
         Object.keys(FROM).forEach(function (k) { if (k === route) return; var f = FROM[k], m = {}; Object.keys(to).forEach(function (id) { if (to[id] !== 'api' && !/^(qm|pws)/.test(to[id]) && !(k === 'choke' && (to[id] === 'bean' || id === 'ck_size'))) m[id] = to[id]; }); out[k] = { label: f.label, hint: f.hint, why: f.why, get: function () { return f.get(P && P.saved ? P.saved(k) : {}); }, map: m }; });
         return out;
     }
-    G.WTS_chokeTake = chokeTake; G.WTS_chokeCss = _css;
+    chokeTake.FROM = FROM; G.WTS_chokeTake = chokeTake; G.WTS_chokeCss = _css;      // FROM: also read by the noise page (6.8)
 
     var COLORS = ['#f0883e', '#58a6ff', '#3fb950', '#d2a8ff', '#39c5cf'];      // the bean now, then one of its own for each bean of the table
     var _plain = null;                      // draws the plot of the last result on a canvas

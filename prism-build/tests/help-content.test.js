@@ -33,7 +33,7 @@ const CAPS = {
   '48-calc-help-wpcourse.js': 9.95, '48-calc-help-manifest.js': 9.2, '48-calc-help-t-start.js': 16.25, '48-calc-help-t-process.js': 3.45, '48-calc-help-t-wells.js': 15.6, '48-calc-help-t-wts.js': 81.8,
   '48-calc-help-t-schematic.js': 57.95, '48-calc-help-t-prism.js': 151.3, '48-calc-help-t-gaslift.js': 24.45, '48-calc-help-t-gasdeliv.js': 11.8, '48-calc-help-t-oilipr.js': 10.35,
   '48-calc-help-t-buildup.js': 43.56, '48-calc-help-t-wellperf.js': 117, '48-calc-help-t-welldyn.js': 42, '48-calc-help-t-testlog.js': 34.7, '48-calc-help-t-wellpages.js': 12.25,
-  '48-calc-help-t-flowline.js': 40.8, '48-calc-help-t-hydrate.js': 24, '48-calc-help-t-cheminj.js': 35.3, '48-calc-help-t-gasmeter.js': 16.91, '48-calc-help-t-oilmeter.js': 20.99,
+  '48-calc-help-t-flowline.js': 42.7, '48-calc-help-t-noise.js': 19.8, '48-calc-help-t-hydrate.js': 24, '48-calc-help-t-cheminj.js': 35.3, '48-calc-help-t-gasmeter.js': 16.91, '48-calc-help-t-oilmeter.js': 20.99,
   '48-calc-help-t-proving.js': 17.45, '48-calc-help-t-sepqc.js': 18.5, '48-calc-help-t-modbus.js': 31.65, '48-calc-help-t-wellos.js': 26.6, '48-calc-help-t-historian.js': 14.7,
   '48-calc-help-t-choke.js': 26.6, '48-calc-help-t-esd.js': 21.4, '48-calc-help-t-h2sroe.js': 9.35, '48-calc-help-t-separation.js': 26.75, '48-calc-help-t-flare.js': 27.6,
   '48-calc-help-t-emissions.js': 12.33, '48-calc-help-t-wellkill.js': 31.35, '48-calc-help-t-integrity.js': 31.9, '48-calc-help-t-wellfluids.js': 19.2, '48-calc-help-t-fluids.js': 24.5,
