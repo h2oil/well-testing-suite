@@ -93864,10 +93864,11 @@ function mountWith(el, o, LK) {
   function bring(id) { var pipe = id.slice(0, 4) === 'seg:' ? pipeOf(view, id) : '', k = pipe ? null : id, pts, b = basis(cam.az, cam.el), a = clear(), x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, dx = 0, dy = 0; if ((T.items === 1 || (T.items === 6 && narrow())) && k && k === set.select && set.list && !(ins.card && ins.card.w)) a.y1 = a.y0 + (a.y1 - a.y0) * 0.42; if (k) { if (!lay(view).place[k]) return; pts = corners(k, view); } else { pts = []; routes(view).forEach(function (q) { if (q[0].split(' ').indexOf(pipe) >= 0) pts = pts.concat(q[1]); }); if (!pts.length) return; } pts.forEach(function (p) { var q = project(cam, W, H, p, b); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }); if (x1 - x0 > a.x1 - a.x0) dx = (a.x0 + a.x1 - x0 - x1) / 2; else dx = x0 < a.x0 ? a.x0 - x0 : x1 > a.x1 ? a.x1 - x1 : 0; if (y1 - y0 > a.y1 - a.y0) dy = (a.y0 + a.y1 - y0 - y1) / 2; else dy = y0 < a.y0 ? a.y0 - y0 : y1 > a.y1 ? a.y1 - y1 : 0; if (dx || dy) go({ az: cam.az, el: cam.el, s: cam.s, c: add(add(cam.c, b.x, -dx / cam.s), b.y, dy / cam.s) }); }
   // ── a new spread: built in steps while the old picture stays ──
   var fine = false, cutNow = false, sigNow = LK ? null : false;
+  function quit() { return over || !!dead || (!stands && typeof o.gone === 'function' && o.gone()); }      // also: the host has given it up before it stood
   function make(v) {
     var cut = cutOf(v), sig = sigOf(v), s = shapes(v, fine, cut), m = s.mesh, pts = [], no = null, H3 = { o: [], seen: {} }; building = true;
     return DOOR.steps(s.steps.concat(LK && LK.add ? [function () { m.dx = 0; LK.add(m, v, API); }] : [], [function () { m.end(); if (LK && LK.drop) prune(m, v, LK.drop); }, function () { E1 = null; m.F = new Float32Array(m.E); }, function () { m.E = null; m.PF = new Float32Array(m.P); m.IF = new Uint32Array(m.I); }, function () { m.B = bounds(m); }, function () { arrows(v); }, function () { no = m.D.map(function (d) { return m.parts[d].role === 'anchor' || m.parts[d].out === true; }); }, function () { hull(m.PF, no, H3, 0, 60); }, function () { hull(m.PF, no, H3, 60, 120); }, function () { pts = hull(m.PF, no, H3, 120, 180); pts.push(20.4 + lay(v).D, 9.0, -4.5); },
-      function () { scene.fixed(m, v, doc, cut); }, function () { scene.shadow(); if (scene.shape) { scene.shape.dispose(); scene.shape = null; } }, function () { first = m; mesh = { P: m.PF, I: m.IF, D: m.D, parts: m.parts }; E0 = m.F; B = m.B; P32 = m.PF; I32 = m.IF; FIT = pts; view = v; cutNow = cut; sigNow = sig; liveSig = ''; m.P = m.N = m.I = null; building = false; }]), { gone: function () { return over || !!dead; } });
+      function () { scene.fixed(m, v, doc, cut); }, function () { scene.shadow(); if (scene.shape) { scene.shape.dispose(); scene.shape = null; } }, function () { first = m; mesh = { P: m.PF, I: m.IF, D: m.D, parts: m.parts }; E0 = m.F; B = m.B; P32 = m.PF; I32 = m.IF; FIT = pts; view = v; cutNow = cut; sigNow = sig; liveSig = ''; m.P = m.N = m.I = null; building = false; }]), { gone: quit });
   }
   function moving(force) { var l = liveParts(view, cam.s * (ratio || 1), tops, cutNow), k; if (LK && LK.live) l = LK.live(l, view, API) || l; k = JSON.stringify(l); if (k === liveSig && !force) return false; liveSig = k; var m = live(l, first.parts.length, view, LK); E1 = new Float32Array(m.E); scene.moving(m); first.live = m.parts; dView = true; dPaint = true; dirty = true; return true; }
   var was8 = null;                                                       // the table as it was last sent: a change nobody can see sends nothing and draws nothing
@@ -94149,10 +94150,10 @@ function mountWith(el, o, LK) {
   put(svg, 'viewBox', '0 0 ' + Math.max(1, W) + ' ' + Math.max(1, H)); H0.setQuality(wanted); H0.setInteraction({ max: false });
   if (typeof G.ResizeObserver === 'function') { sizer = new G.ResizeObserver(function () { if (!over) H0.resize(); }); sizer.observe(el); }
   return Promise.resolve(W3.loadThree()).then(function (THREE) {
-    if (over) throw new Error('given up'); lib = THREE; scene = new Scene(THREE, cv, !!LK); var l = o.getLive(); return make(R.view(l ? null : o.getState(), l ? { live: l } : undefined));
+    if (quit()) throw new Error('given up'); lib = THREE; scene = new Scene(THREE, cv, !!LK); var l = o.getLive(); return make(R.view(l ? null : o.getState(), l ? { live: l } : undefined));
   }).then(function () {
     function shown1(f) { return function () { if (W > 1 && H > 1) f(); }; }
-    return DOOR.steps([function () { car = DOOR.carrier(LK && LK.host || el, report); scene.flow(view, WAY1); H0.resize(); if (LK) H0.api = API; heard(null); }, shown1(function () { cam = target('overview'); if (T.items === 1) { bring(aimed = aim(view)); if (fly) { cam = fly.b; fly = null; } } dView = true; }), shown1(function () { refresh(); }), shown1(function () { moving(true); table(); }), shown1(function () { scene.look(cam, W, H); scene.outline(E1 ? [E0, E1] : [E0], basis(cam.az, cam.el).z, cam.s); })].concat((LK ? [0, 1, 2, 3, 4, 5, 6, 7] : [0, 1, 2, 3, 4, 5]).map(function (k) { return shown1(function () { scene.warm(k); }); }), [shown1(function () { size(false); })]).concat([1, 2, 3, 4, 5, 6].map(function () { return shown1(function () { if (dPlace) settle(25); }); }), [shown1(function () { if (dPlace) settle(); }), shown1(function () { drawCube(); render(); })]), { gone: function () { return over || !!dead; } });
+    return DOOR.steps([function () { car = DOOR.carrier(LK && LK.host || el, report); scene.flow(view, WAY1); H0.resize(); if (LK) H0.api = API; heard(null); }, shown1(function () { cam = target('overview'); if (T.items === 1) { bring(aimed = aim(view)); if (fly) { cam = fly.b; fly = null; } } dView = true; }), shown1(function () { refresh(); }), shown1(function () { moving(true); table(); }), shown1(function () { scene.look(cam, W, H); scene.outline(E1 ? [E0, E1] : [E0], basis(cam.az, cam.el).z, cam.s); })].concat((LK ? [0, 1, 2, 3, 4, 5, 6, 7] : [0, 1, 2, 3, 4, 5]).map(function (k) { return shown1(function () { scene.warm(k); }); }), [shown1(function () { size(false); })]).concat([1, 2, 3, 4, 5, 6].map(function () { return shown1(function () { if (dPlace) settle(25); }); }), [shown1(function () { if (dPlace) settle(); }), shown1(function () { drawCube(); render(); })]), { gone: quit });
   }).then(function () { if (dead) throw dead; tMove = -1e9; stands = true; return H0; }).catch(function (e) { var x = dead; if (!over) H0.dispose(); throw x || e; });
 }
 
@@ -94198,17 +94199,18 @@ var SKY = { top: '#b9cbdc', low: '#eef1f1', ground: '#d9d9cf', far: '#e9ebe7', l
 //   plate(item, view) → false      the plate with the letters of this item is left out (its parts are, too)
 //   paint(part, view, base, null, window id)   colours, as in a look, for each window on its own when o.own is true
 //   sun: [az, el]                  where the light stands (default -33, 46): it does not go with the eye. It throws a shadow on the ground (shadow: false = none)
-//   onError(error, fatal)
+//   onError(error, fatal), gone()  gone() → true = nobody waits for it any more (while it is built; hand on that of the picture)
 function world(cv, o) {
   var doc = cv.ownerDocument, R = rigView(), W3 = G.WTS_3d, w = {}, over = false, dead = null, scene = null, view = null, m0 = null, E0 = null, E1 = null, seen = '', busy = false, later = null, tops = {}, liveSig = '', ver = 0, ver0 = 0, flowSig = null, cutNow = null, sigNow = '', wins = {}, set = { select: null, hover: null, overlay: 'phase', labels: 'all', fmt: o.fmt, fmtParts: o.fmtParts, units: o.units }, W = 1, H = 1, ratio = 1, T3 = null, sky = null, mat = {}, dPaint = true, sun = o.sun || [-33, 46];
   if (!R || !W3 || typeof W3.loadThree !== 'function') return Promise.reject(new Error('the rig view or the 3D library loader is missing'));
   function cutOf(v) { return o.section ? function (id) { return o.section(id, v); } : false; } function sigOf(v) { return sectSig(o.section, v) + '|' + (o.key ? o.key(v) : ''); }
   function lost(e) { e.preventDefault(); if (over || dead) return; dead = new Error('graphics lost'); dead.code = 'context-lost'; if (o.onError) o.onError(dead, true); }
   cv.addEventListener('webglcontextlost', lost, false);
+  function quit() { return over || !!dead || (!m0 && typeof o.gone === 'function' && o.gone()); }
   function build(v) {
     var cut = cutOf(v), sig = sigOf(v), s = shapes(v, false, cut), m = s.mesh; busy = true; if (o.plate) m.noPlate = function (id) { return o.plate(id, v) === false; };
     return DOOR.steps(s.steps.concat(o.add ? [function () { m.dx = 0; o.add(m, v); }] : [], [function () { m.end(); if (o.drop) prune(m, v, o.drop); }, function () { m.F = new Float32Array(m.E); m.E = null; }, function () { m.PF = new Float32Array(m.P); m.IF = new Uint32Array(m.I); m.B = bounds(m); }, function () { arrows(v); },
-      function () { scene.fixed(m, v, doc, cut); }, function () { scene.shadow(); }, function () { if (o.shadow !== false) scene.shadow(basis(sun[0], sun[1]).z); }, function () { if (scene.shape) { scene.shape.dispose(); scene.shape = null; } }, function () { m0 = { P: m.PF, I: m.IF, D: m.D, parts: m.parts, B: m.B }; E0 = m.F; m.P = m.N = m.I = null; view = v; cutNow = cut; sigNow = sig; liveSig = ''; flowSig = null; busy = false; ver++; ver0++; dPaint = true; moving(); flowing(); }]), { gone: function () { return over || !!dead; } });
+      function () { scene.fixed(m, v, doc, cut); }, function () { scene.shadow(); }, function () { if (o.shadow !== false) scene.shadow(basis(sun[0], sun[1]).z); }, function () { if (scene.shape) { scene.shape.dispose(); scene.shape = null; } }, function () { m0 = { P: m.PF, I: m.IF, D: m.D, parts: m.parts, B: m.B }; E0 = m.F; m.P = m.N = m.I = null; view = v; cutNow = cut; sigNow = sig; liveSig = ''; flowSig = null; busy = false; ver++; ver0++; dPaint = true; moving(); flowing(); }]), { gone: quit });
   }
   function moving() { var l = liveParts(view, 60, tops, cutNow), k; if (o.live) l = o.live(l, view) || l; k = JSON.stringify(l); if (k === liveSig) return false; liveSig = k; var m = live(l, m0.parts.length, view, o); E1 = new Float32Array(m.E); scene.moving(m); m0.live = m.parts; ver++; dPaint = true; return true; }
   function flowing() { var k = Object.keys(view.lines).filter(function (q) { return view.lines[q].st === 'flow'; }).join(); if (k === flowSig) return false; flowSig = k; scene.flow(view); return true; }
@@ -94282,7 +94284,7 @@ function world(cv, o) {
       fragmentShader: 'uniform vec3 uX, uY, uZ, uE; uniform vec2 uA; varying vec2 vP; void main(){ vec3 d = normalize(uX*(vP.x*uA.x) + uY*(vP.y*uA.y) - uZ); vec3 c; if (d.y > 0.0) c = mix(' + v3(C.low) + ',' + v3(C.top) + ', smoothstep(0.0,0.55,d.y)); else { float t = (uE.y+0.02)/max(-d.y,0.0005); vec2 g = (uE.xz + d.xz*t)/5.0; vec2 q = abs(fract(g-0.5)-0.5)/max(fwidth(g),vec2(1e-4)); float l = 1.0-min(min(q.x,q.y),1.0); c = ' + v3(C.ground) + '; c -= l*' + (C.lines || 0).toFixed(3) + '*exp(-t/40.0); c = mix(c,' + v3(C.far) + ', 1.0-exp(-t/55.0)); c = mix(c,' + v3(C.low) + ', smoothstep(-0.03,0.0,d.y)); } gl_FragColor = vec4(c,1.0); }' });
     sky = new T3.Mesh(new T3.PlaneGeometry(2, 2), mat.sky); sky.frustumCulled = false; sky.renderOrder = -10; scene.scene.add(sky); scene.lines.material = mat.line; scene.arrows.material = mat.arrow; scene.r.autoClear = false;
   }
-  return Promise.resolve(W3.loadThree()).then(function (THREE) { if (over) throw new Error('given up'); T3 = THREE; scene = new Scene(THREE, cv, true); materials(); var l = o.getLive ? o.getLive() : null; return build(R.view(l ? null : o.getState ? o.getState() : null, l ? { live: l } : undefined)); }).then(function () { if (dead) throw dead; return w; }).catch(function (e) { var x = dead; if (!over) w.end(); throw x || e; });
+  return Promise.resolve(W3.loadThree()).then(function (THREE) { if (quit()) throw new Error('given up'); T3 = THREE; scene = new Scene(THREE, cv, true); materials(); var l = o.getLive ? o.getLive() : null; return build(R.view(l ? null : o.getState ? o.getState() : null, l ? { live: l } : undefined)); }).then(function () { if (dead) throw dead; return w; }).catch(function (e) { var x = dead; if (!over) w.end(); throw x || e; });
 }
 
 // ═══ 13 A picture of some parts without the graphics card: Process train ═
@@ -94632,7 +94634,7 @@ function own(cx) {
   }
   // pics.n: the state asks for another picture, 2 = something has changed its form. lag: how long the last pictures held up the page (s, seen at the frame after them): a slow device gets fewer of them, so that the page and the test go on
   var pics = { n: 0 }, lag = 0, drew = false;
-  return L.world(cv, { getState: o.getState, getLive: o.getLive, fmt: o.fmt, fmtParts: o.fmtParts, units: o.units, onError: o.onError, own: true, sky: SKY, sun: [-30, 48], section: function (id) { return id === 'separator' || id === 'heater' || id === 'surge' || id === 'surge2' || id === 'gauge'; }, paint: function (q, v, base, api, id) { var c = CAMS.filter(function (k) { return k.id === id; })[0]; return c && !shown(c, q) ? { a: 0 } : null; } }).then(function (x) {
+  return L.world(cv, { getState: o.getState, getLive: o.getLive, fmt: o.fmt, fmtParts: o.fmtParts, units: o.units, onError: o.onError, gone: o.gone, own: true, sky: SKY, sun: [-30, 48], section: function (id) { return id === 'separator' || id === 'heater' || id === 'surge' || id === 'surge2' || id === 'gauge'; }, paint: function (q, v, base, api, id) { var c = CAMS.filter(function (k) { return k.id === id; })[0]; return c && !shown(c, q) ? { a: 0 } : null; } }).then(function (x) {
     if (over) { x.end(); throw new Error('given up'); } w = x; w.onBuilt = function () { aimAll(true); dDraw = dText = true; };
     return {
       caps: { live: true, zoom: true, quality: ['auto', 'high', 'low'], views: [['all', 'All cameras', '0']].concat(CAMS.map(function (c, i) { return [c.id, c.name, String(i + 1)]; })) }, stats: stats, pending: function () { return w && w.busy ? 1 : 0; },
@@ -96871,7 +96873,7 @@ function mount(el, o) {
     function () { car = D.carrier(el, report, RW, RH); W = el.clientWidth || 0; H = el.clientHeight || 0; place(); var live = o.getLive ? o.getLive() : null; last = R.view(live ? null : o.getState(), live ? { live: live } : undefined); if (W && H) { var b = room(), q = openBox(last, b[0], b[1]); shapes(last, arrange(last, q), say, {}); } },      // worked out once ahead, so that the paths are known and the next step only makes the elements
     function () { draw(); }, function () { name(now(), true); }, function () { building = false; putKey(now());
       if (typeof G.ResizeObserver === 'function') { ro = new G.ResizeObserver(function () { h.resize(); }); ro.observe(el); } }
-  ], { gone: function () { return over; } }).then(function () { return h; });
+  ], { gone: function () { return over || o.gone(); } }).then(function () { return h; }, function (e) { h.dispose(); throw e; });
 }
 var def = { id: 'pid', kind: '2d', label: 'P&ID', ready: true, needs: [], mount: mount, desc: 'The live flow sheet with valves, instruments and alarms',
   icon: '<path d="M0 0h72v45H0z" fill="#fff"/><path d="M4 26h12M44 22h9V11h12M30 34v5h22" fill="none" stroke="#20262b" stroke-width="1.4"/><rect x="24" y="18" width="20" height="13" rx="6.5" fill="#fff" stroke="#20262b" stroke-width="1.4"/><path d="M16 22v8l8-8v8z" fill="#fff" stroke="#20262b"/><path d="M52 35v8l8-8v8z" fill="#363d43" stroke="#20262b"/><circle cx="34" cy="9" r="5" fill="#fff" stroke="#20262b"/><path d="M34 14v4M29 9h10" stroke="#20262b"/>', parts: { need: need, tiny: tiny, midNeed: midNeed, fitBox: fitBox, openBox: openBox, paged: paged, whole: whole, arrange: arrange, shapes: shapes, sheet: sheet, paper: paper, quiet: quiet, keyBox: keyBox, tw: tw, LOOK: LOOK, TYPE: TYPE, layers: LAY } };
@@ -98275,7 +98277,7 @@ function own(cx) {
   function cellsText(q) { return [q.name].concat(q.cells.map(function (c) { return (c.pre ? c.pre + ' ' : '') + c.v + (c.u ? ' ' + c.u : ''); }), q.words).filter(String).join(', '); }
 
   cx.walk = { go: goStop, state: function () { return { at: at, yaw: yaw, pitch: pitch, zoom: zoom, cur: cur, stops: stops, still: still, list: list, signs: signs, quiz: quiz, cam: cam(), way: way, things: T, boxes: boxes, w: w, S: S, move: move, pick: pick, marks: marks }; } };
-  return L.world(cv, { getState: o.getState, getLive: o.getLive, fmt: o.fmt, fmtParts: o.fmtParts, units: o.units, onError: o.onError, key: function (view) { return stopsOf(view).join(); },
+  return L.world(cv, { getState: o.getState, getLive: o.getLive, fmt: o.fmt, fmtParts: o.fmtParts, units: o.units, onError: o.onError, gone: o.gone, key: function (view) { return stopsOf(view).join(); },
     plate: function (id, view) { return isIn(view, id); },
     drop: function (q, view) { if (!q.eq || !view.items[q.eq] || view.items[q.eq].draw === 'in') return false; var t = q.valve && R.TABLE.valves[q.valve]; return !(t && t.line && view.lines[t.line]); },      // an item that is out is not on the ground; a valve that stays with its pipe is
     add: function (m, view) { var W = wayOf(view, painted(view)), S1 = stopsOf(view), end = W.at[S1[S1.length - 1]]; m.part({ role: 'way', col: WAY, shadow: false }); strip(m, W, 0, end, 0.2); S1.forEach(function (id) { m.part({ role: 'ring', stop: id, col: BLUE, shadow: false }); ring(m, placeAt(W, W.at[id]), 0.42, 0.56, 0.02); }); },
@@ -98333,9 +98335,11 @@ DOOR.register({ id: 'walk', kind: '3d', label: 'Walk the line', ready: true, nee
  * A picture file is loaded before this one. It registers in a queue that is emptied here:
  *   var V = G.WTS_simView = G.WTS_simView || { _q: [], register: function (d) { this._q.push(d); } };  V.register({ id: 'pid', … });
  *
- * Two options every picture gets, whatever the host leaves out:
+ * Three options every picture gets, whatever the host leaves out:
  *   history(ref, seconds)         what the host has kept of a reading of WTS_simRig: [{t: seconds before now (0 or less), v: field units, null = no reading}], the oldest first, or null
  *   store(name, value)            keeps a switch of the picture on the device (options of the next mount). Only after a press of the user
+ *   gone()                        true = the host has given this mount up (another picture was chosen while it was still being built). A picture asks it between its
+ *                                 steps, stops, takes away what stands already and rejects. Only while it is built: what stands ends with dispose()
  *
  * Rules: contract of the new pictures, 1.2 to 1.8. Loading touches nothing: no element, listener, timer or storage.
  * ═══════════════════════════════════════ */
@@ -98432,6 +98436,7 @@ function complete(o) {
   if (typeof p.getLive !== 'function') p.getLive = function () { return null; };
   if (typeof p.history !== 'function') p.history = function () { return null; };
   if (typeof p.store !== 'function') p.store = function () {};
+  if (typeof p.gone !== 'function') p.gone = function () { return false; };
   p.quality = p.quality || 'auto'; p.labels = p.labels || 'all'; p.overlay = p.overlay || 'phase';
   p.orbit = p.orbit === true; p.reducedMotion = p.reducedMotion === true; p.options = p.options || {};
   var i = p.insets || {}; p.insets = { top: +i.top || 0, bottom: +i.bottom || 0, left: +i.left || 0, right: +i.right || 0, card: i.card || null }; if (+i.band > 0) p.insets.band = +i.band; if (i.keep && i.keep.length) p.insets.keep = i.keep;      // keep: boxes [{x, y, w, h}] the page lays over the picture, no label under them. band: px above the picture that are free but for messages; the P&ID puts its signs there

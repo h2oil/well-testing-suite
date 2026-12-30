@@ -13749,7 +13749,7 @@ function createController(vizEl, mopts) {
                 if (/build|equip/i.test(step)) { loadStep = Math.max(loadStep, 1); setLoadingText('Building equipment…'); }
                 else if (/compile|fill|warm/i.test(step)) { loadStep = 2; setLoadingText('Filling vessels…'); }
             },
-            history: function (ref, seconds) { return pastOf(_sim, state(), ref, seconds); },
+            gone: gone, history: function (ref, seconds) { return pastOf(_sim, state(), ref, seconds); },
             store: function (name, v) { if (ctl.disposed) return; var a = prefs.picOpt || {}; a[name] = v; prefs.picOpt = picOptions(a); writePrefs(prefs); },
             quality: prefs.quality, labels: prefs.labels, overlay: prefs.overlay, orbit: prefs.orbit,
             reducedMotion: reduced, intro: ssGet('wts3d_intro') !== '1', insets: computeInsets()
@@ -16758,7 +16758,7 @@ function createController(vizEl, mopts) {
         dispose: dispose,
         get disposed() { return ctl.disposed; },
         // Dev / QA hooks (not part of the contract; harmless in production).
-        _debug: { state: state, handle: function () { return h3; }, handle2: function () { return h2; }, pic: picId, alarms: function () { return _alarmMap; }, openCard: openCard,
+        _debug: { state: state, handle: function () { return h3; }, handle2: function () { return h2; }, pic: picId, choose: chooseView, alarms: function () { return _alarmMap; }, openCard: openCard,
             closeCard: closeCard, prefs: function () { return prefs; }, loop: function () { return { raf: raf, wd: wd, lastTick: lastTick, now: nowMs(), mode: mode, h3: !!h3, loading: loading, onScreen: onScreen, disposed: ctl.disposed }; }, draw2d: function () { dirty2d = true; }, insets: computeInsets, hud: updateHud,
             // v3.3.1: the phone inset and the 3D / 2D action entry points (view tests)
             openVin: openVin, closeVin: closeVin, onAction: function (a) { if (a) handleAction(a); }, askDump: askDump,

@@ -2300,11 +2300,33 @@ M.onShared = _shared.on; M.offShared = _shared.off; M.emitShared = _shared.emit;
 // the sample steady state, or (c) manual values (sliders). The driver runs only
 // when the slave is polled (pull), so it never needs a timer.
 var _vs = null;
+// 6.7 what the simulator page works out from its own start values, on top of SAMPLE_FLOW of the engine: that sample keeps the numbers of the old laws
+// (choke constant, 0.07 °F/psi: 69 °F behind the choke against 126 °F on the page), because the frozen engines are held against it.
+// tests/livedata-form67.test.js holds these numbers against calcWTS
+var START_FLOW = { choke: { QmaxMMscfd: 15.138521, QcritMMscfd: 15.138521, Pout: 157.85643, ratio: 0.057251057, dTjt: 53.688756, jtG: 0.033781541 },
+    heater: { dutyMMBtuHr: 0.61324586, processMMBtuHr: 0.49059669, Tin: 126.30348 },
+    nodes: { choke: { P: 157.85643, T: 126.30904, th: 37.983561, Qmax: 15138.521 }, heater: { duty: 0.61324586 } },
+    segs: { choke_heater: { P0: 157.85643, T0: 126.30904, Tout: 126.30348, vel: 54.504337, ve: 104.56284, rhom: 0.91462967, dP: 1.8505012, dT: 0.0055515036, z: 0.9767714, Thyd: 37.983561, vPct: 52.125917 }, sep_flare: { label: 'Sep→PCV-101' } },
+    sim: { sepByDest: 'surge' }, ck1: { v: 1, leg: 'adj', beanAdj: 32, beanFix: 24, bean: 32 } };
+var _start = null, _asked = null;
+function startFlow() {
+    var S = G.WTS_sim; if (_start || !S || !S.SAMPLE_FLOW) return _start;
+    var f = JSON.parse(JSON.stringify(S.SAMPLE_FLOW)), put = function (to, from) { Object.keys(from).forEach(function (k) { to[k] = from[k]; }); };
+    put(f.choke, START_FLOW.choke); put(f.heater, START_FLOW.heater); put(f.sim, START_FLOW.sim); f.ck1 = START_FLOW.ck1;
+    f.nodes.forEach(function (n) { if (START_FLOW.nodes[n.id]) put(n, START_FLOW.nodes[n.id]); }); f.segs.forEach(function (n) { if (START_FLOW.segs[n.id]) put(n, START_FLOW.segs[n.id]); });
+    return (_start = f);
+}
 function simFlow() {
-    var W = G.WTS_state, L = G.WTS_lastCalc, S = G.WTS_sim;
-    if (W && W.flow && W.flow.inputs) return W.flow;
-    if (L && L.flow && L.flow.inputs) return L.flow;
-    return S && S.SAMPLE_FLOW ? S.SAMPLE_FLOW : null;
+    function has() { var W = G.WTS_state, L = G.WTS_lastCalc; return W && W.flow && W.flow.inputs ? W.flow : L && L.flow && L.flow.inputs ? L.flow : null; }
+    var f = has(); if (f) return f;
+    // 6.7 the simulator page was not opened since the start of the app or the change of well: worked out now from what the well has stored for it.
+    // Asked once for the same entries; a well without any runs on the start values of that page
+    if (typeof G.WTS_workOut === 'function') {
+        var id = '';
+        try { id = ['wts_page_wts', 'wts_wts'].map(function (k) { return G.localStorage.getItem(k) || ''; }).join('|'); } catch (e) {}
+        if (id !== _asked) { _asked = id; try { G.WTS_workOut('wts'); } catch (e) {} if ((f = has())) { _asked = null; return f; } }
+    }
+    return startFlow();
 }
 function makeFormModel(o) {
     o = o || {};
@@ -7519,7 +7541,7 @@ function createController(root) {
         if (d3) show3dNote('Loading 3D view…');
         // no onPick and no onAction: a picture marks the item itself, and nothing in it looks operable
         var o = { host: 'wellos', options: typeof L.pictureOptions === 'function' ? L.pictureOptions() : {}, quality: 'auto', labels: 'all', overlay: 'phase', orbit: false, intro: false, reducedMotion: calm(),
-            getState: function () { return u.source === 'form' ? model.state() : null; }, getLive: liveBlock, history: pastOf, store: function (name, v) { if (typeof L.setPictureOption === 'function') L.setPictureOption(name, v); },
+            getState: function () { return u.source === 'form' ? model.state() : null; }, getLive: liveBlock, history: pastOf, gone: function () { return disposed || (P.busy !== tok && P.tok !== tok); }, store: function (name, v) { if (typeof L.setPictureOption === 'function') L.setPictureOption(name, v); },
             onError: function (err, fatal) {
                 if (!fatal || disposed || (P.busy !== tok && P.tok !== tok)) return;
                 endPic(P); P.busy = 0;
