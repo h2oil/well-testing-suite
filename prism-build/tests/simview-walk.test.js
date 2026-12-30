@@ -135,6 +135,8 @@ module.exports = [
     async run(app, assert) {
       const s = await B.start(app, 'R01', { options: { walkStop: 'separator', walkShow: 'quiz' } }, { pic: 'walk' }); s.run(60); const at = () => app.document.activeElement, panel = s.el.querySelector('.wk-quiz'); btn(s, 'Show choices').focus(); at().click(); s.run(60); assert.strictEqual(at().textContent, 'A'); assert.ok(panel.contains(at())); const a = at(); s.run(40); assert.strictEqual(at(), a, 'the same button');
       a.click(); s.run(60); assert.strictEqual(at().textContent, 'Next question'); assert.strictEqual(s.h.peek().quiz.n, 1); at().click(); s.run(60); assert.ok(panel.contains(at()), 'in the panel'); s.h.dispose();
+      // a low wide window, as Mini WellOS has it on a small screen: the panel stands beside the scene, and what is asked stands to its right
+      const l = await B.start(app, 'R01', { options: { walkStop: 'separator', walkShow: 'quiz' } }, { pic: 'walk', size: [742, 240] }); l.run(60); const p = l.h.peek(); assert.strictEqual(p.cur, 'separator'); assert.ok(p.quiz && p.quiz.q, 'something is asked'); assert.ok(app.win.WTS_simView.def('cad').lib.seen3(p.cam, p.S.w, p.S.h, p.quiz.q.t.at).x > 350); l.h.dispose();
     }
   }
 ];

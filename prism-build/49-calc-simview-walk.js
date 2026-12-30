@@ -392,8 +392,10 @@ function own(cx) {
       put(map, right - mw, floor - mh, mw); boxes.push({ x0: right - mw, y0: floor - mh, x1: right, y1: floor }); var x1 = Math.min(right - mw, k0 && k0.x < right ? k0.x : 1e9) - 10, nw = clamp(long(next), 150, 210), bw = clamp(long(back), 150, 210); y = r.y1 - tall; if (x1 - r.x0 < nw + bw + 10) { nw = bw = Math.max(90, (x1 - r.x0 - 10) / 2); } put(next, x1 - nw, y, nw); put(back, r.x0, y, bw); boxes.push({ x0: x1 - nw, y0: y, x1: x1, y1: r.y1 }, { x0: r.x0, y0: y, x1: r.x0 + bw, y1: r.y1 });
     }
     var turned = !move && (Math.abs(yaw) > 5 || Math.abs(pitch) > 5 || Math.abs(zoom - 1) > 0.05 || way && Math.abs(at - way.at[cur]) > 0.6); ahead.style.display = turned ? '' : 'none'; if (turned) { ahead.textContent = 'Back to the stop'; var aw = Math.ceil(F.measure(ahead.textContent, 13.5, 600)) + 32, ax = n ? r.x1 - aw : Math.max(r.x0 + 220, (r.x0 + r.x1 - mw - aw) / 2), ay = n ? r.y0 : y; if (!n && ax + aw > parseFloat(next.style.left) - 10) { ax = r.x1 - aw; ay = r.y0; } put(ahead, ax, ay, aw); boxes.push({ x0: ax, y0: ay, x1: ax + aw, y1: ay + tall }); }
-    if (quizE.style.display !== 'none') { var qw = Math.min(r.x1 - r.x0, n ? 420 : 340); quizE.style.width = qw + 'px'; quizE.style.left = r.x0 + 'px'; quizE.style.top = r.y0 + 'px'; var qh = quizE.offsetHeight || 120; boxes.push({ x0: r.x0, y0: r.y0, x1: r.x0 + qw, y1: r.y0 + qh }); }
+    if (quizE.style.display !== 'none') { var qw = quizWide(); quizE.style.width = qw + 'px'; quizE.style.left = r.x0 + 'px'; quizE.style.top = r.y0 + 'px'; var qh = quizE.offsetHeight || 120; boxes.push({ x0: r.x0, y0: r.y0, x1: r.x0 + qw, y1: r.y0 + qh }); }
   }
+
+  function quizWide() { var r = room(); return Math.min(r.x1 - r.x0, S.w < 620 ? 420 : 340); }      // beside the scene in a low wide window, over it on a phone
 
   // ── what may be written where: a coarse raster of what stands in the picture, scanned once the eye rests ──
   var grid = null, GX = 20, GY = 12;
@@ -485,7 +487,7 @@ function own(cx) {
   var quizNew = false, seed = 1, quizSig = '';
   function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
   // what can be asked here: in sight, of this stop or near by, and not under the quiz itself, a button or the map
-  function pool() { var c = base(way.at[cur]), r = room(), a = at, n = small(), under = { x: n ? S.w : r.x0 + 350, y: r.y0 + (n ? 190 : 200) }; at = way.at[cur]; var l = T.filter(function (t) { var p = L.seen3(c, S.w, S.h, t.at); return DOES[t.id] && (ITEM[t.item] === cur || p.d < 5.5) && !p.behind && p.d < 13 && p.x > r.x0 + 4 && p.x < r.x1 - 4 && p.y > r.y0 + 4 && p.y < r.y1 - 4 && !(p.x < under.x && p.y < under.y) && !boxes.some(function (b) { return p.x > b.x0 - 6 && p.x < b.x1 + 6 && p.y > b.y0 - 6 && p.y < b.y1 + 6; }) && inSight(c, t.at, 'q' + t.id); }); at = a; return l; }
+  function pool() { var c = base(way.at[cur]), r = room(), a = at, under = { x: r.x0 + quizWide() + 10, y: r.y0 + 190 }; at = way.at[cur]; var l = T.filter(function (t) { var p = L.seen3(c, S.w, S.h, t.at); return DOES[t.id] && (ITEM[t.item] === cur || p.d < 5.5) && !p.behind && p.d < 13 && p.x > r.x0 + 4 && p.x < r.x1 - 4 && p.y > r.y0 + 4 && p.y < r.y1 - 4 && !(p.x < under.x && p.y < under.y) && !boxes.some(function (b) { return p.x > b.x0 - 6 && p.x < b.x1 + 6 && p.y > b.y0 - 6 && p.y < b.y1 + 6; }) && inSight(c, t.at, 'q' + t.id); }); at = a; return l; }
   function quizStart() { seed = (Math.floor(nowMs() * 7) + Date.now()) % 2147483646 + 1; quiz = { n: 0, right: 0, asked: {}, here: 0, stop: cur, q: null, done: false }; marks = {}; }
   function ask() {
     if (!quiz || quiz.done || quiz.q || !way || !w || w.busy) return; if (quiz.stop !== cur) { quiz.stop = cur; quiz.here = 0; } var l = pool(), left = l.filter(function (t) { return !quiz.asked[t.id]; }), i = stops.indexOf(cur), t;
