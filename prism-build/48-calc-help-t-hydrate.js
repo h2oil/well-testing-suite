@@ -14,7 +14,7 @@ var PL = { wts_pl_qg: 10, wts_pl_qo: 1000, wts_pl_qw: 200, wts_pl_sand: 50, wts_
 wts_pl_seg4_pseg: 250, wts_pl_seg4_tseg: 150, wts_pl_seg4_nps: 4, wts_pl_seg4_sch: '80', wts_pl_seg4_meas: 0.337, wts_pl_seg4_minspec: 0.295 };
 return { guides: {
 
-hydrate: { route: 'hydrate', reviewed: V, reviewedSrc: '0ed9eafc', units: 'dual', keywords: ['methanol', 'glycol', 'MEG', 'inhibitor', 'ice', 'freezing', 'choke'],
+hydrate: { route: 'hydrate', reviewed: V, reviewedSrc: '4f6ec0a5', units: 'dual', keywords: ['methanol', 'glycol', 'MEG', 'inhibitor', 'ice', 'freezing', 'choke'],
 purpose: 'Hydrate temperature at four points of the test spread, from the gas gravity or the gas analysis, and the methanol or glycol rate that keeps each point free.',
 notDocumented: [{ pattern: '^hy_up_[PT]_[1-3]$', why: 'the pressure and temperature of the point before, kept for saved files; not on the screen' }, { id: 'hy_tgt_typed', why: 'marks which targets were typed; not on the screen' }, { id: 'hy_example', why: 'marks the points that still hold the example; not on the screen' }],
 boldExempt: ['Enter', 'Undo'], refs: [{ std: 'Hammerschmidt (1934)', note: 'depression by an inhibitor' }, { std: 'Nielsen and Bucklin (1983)', note: 'depression at high strength' }, { std: 'Towler and Mokhatab (2005)', note: 'hydrate temperature from gas gravity' }, { std: 'Munck et al. (1988)', note: 'hydrate temperature from the composition' }],

@@ -838,7 +838,6 @@
             +       '<input type="number" id="wts_hydrate_safety" value="5" step="1"></div>'
             +     (G.WTS_hydcomp && G.WTS_gascomp ? '<div class="fg-item"><label>Hydrate curve</label><select id="hy_src"><option value="grav" selected>Gas gravity</option><option value="comp">Composition</option></select></div>' : '')
             +   '</div>'
-            +   (G.WTS_hydcomp && G.WTS_gascomp ? '<div class="chart-wrap"><canvas id="hy_chart" width="720" height="300"></canvas></div><div id="hy_curves"></div>' : '')
             +   '<div class="btn-row"><button class="btn btn-primary" id="wts_hydrate_run">Recompute all nodes</button>'
             +     '<button type="button" class="btn btn-secondary" id="wts_hydrate_setall">Set all to recommended</button></div>'
             + '</div>';
@@ -862,7 +861,8 @@
         // Not shown: which target fields were typed (the numbers of their ids), saved with the page (see _openOldTargets).
         var marks = '<div class="rp-skip" style="display:none"><input type="text" id="hy_tgt_typed" value="" aria-hidden="true" tabindex="-1"><input type="text" id="hy_example" value="" aria-hidden="true" tabindex="-1"></div>';
 
-        body.innerHTML = '<div id="wts_hydrate_root">' + cjLink + instr + segGrid + systemCard + summaryCard + marks + '</div>';
+        var curves = G.WTS_hydcomp && G.WTS_gascomp ? '<div class="card hy-cv"><div class="card-title">Hydrate curves</div><div class="chart-wrap"><canvas id="hy_chart" width="720" height="300"></canvas></div><div id="hy_curves"></div></div>' : '';
+        body.innerHTML = '<div id="wts_hydrate_root">' + cjLink + instr + segGrid + systemCard + summaryCard + curves + marks + '</div>';
         _autoFill = [true, true, true, true];
         _frame(_byId('wts_hydrate_root'));
 
@@ -996,7 +996,7 @@
         var link = KIT.root.querySelector('#wts_hydrate_cjlink'), instr = [].filter.call(KIT.root.querySelectorAll('.info-bar'), function (x) { return x !== link; })[0], fo = document.createElement('section'); fo.className = 'wts-fold';
         fo.innerHTML = '<button type="button" class="wts-fold-b"><span class="wts-fold-t">Method and limits</span><span class="wts-fold-v"></span></button><div class="wts-fold-p"></div>'; out.appendChild(fo); if (instr) fo.lastChild.appendChild(instr); KIT.method = _el('rp-skip hy-l'); fo.lastChild.appendChild(KIT.method); if (link) fo.lastChild.appendChild(link); G.WTS_ui.fold(fo, { key: 'pgk_method' });
         if (_byId('hy_chart')) {      // 6.8: the curves under the table, their numbers in a fold
-            var cc = _el('card hy-cv', '<div class="card-title">Hydrate curves</div>'), cf = document.createElement('section'); cc.setAttribute('data-help', 'curves'); cc.appendChild(_byId('hy_chart').closest('.chart-wrap')); cf.className = 'wts-fold'; cf.innerHTML = '<button type="button" class="wts-fold-b"><span class="wts-fold-t">Table of the curves</span><span class="wts-fold-v"></span></button><div class="wts-fold-p"></div>'; cf.lastChild.appendChild(_byId('hy_curves')); cc.appendChild(cf); out.insertBefore(cc, fo); G.WTS_ui.fold(cf, { key: 'hy_curves' });
+            var cc = _el('card hy-cv', '<div class="card-title">Hydrate curves</div>'), cf = document.createElement('section'), was = _byId('hy_chart').closest('.card'); cc.setAttribute('data-help', 'curves'); cc.appendChild(_byId('hy_chart').closest('.chart-wrap')); cf.className = 'wts-fold'; cf.innerHTML = '<button type="button" class="wts-fold-b"><span class="wts-fold-t">Table of the curves</span><span class="wts-fold-v"></span></button><div class="wts-fold-p"></div>'; cf.lastChild.appendChild(_byId('hy_curves')); cc.appendChild(cf); if (was) was.remove(); out.insertBefore(cc, fo); G.WTS_ui.fold(cf, { key: 'hy_curves' });
         }
         KIT.root.appendChild(closed); _heads(); root.addEventListener('change', _refill, true);
     }
