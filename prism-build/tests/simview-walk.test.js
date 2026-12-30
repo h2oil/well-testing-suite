@@ -38,7 +38,7 @@ module.exports = [
   {
     name: 'WK3 worked by hand: a way from (0,0) to (3,4) is 5 m long and its middle (1.5, 2); a look puts its points into the middle of the room; the nearest place on the way', wp: WP, opts: SRC,
     run(app, assert) {
-      const V = app.win.WTS_simView, W = V.def('walk').lib, L = V.def('cad').lib, T = (o) => app.toWin(o), w = W.wayOf(null, T([[0, 0, 'a'], [3, 4, 'b']])); near(assert, w.all, 5, 1e-6); near(assert, w.at.b, 5, 1e-6); const m = W.placeAt(w, 2.5); near(assert, m[0], 1.5, 0.02); near(assert, m[1], 2, 0.02); near(assert, W.nearest(w, 9, 9), 5, 1e-6); near(assert, W.nearest(w, 1.5, 2), 2.5, 0.15);
+      const V = app.win.WTS_simView, W = V.def('walk').lib, L = V.def('cad').lib, T = (o) => app.toWin(o), w = W.wayOf(null, T([[0, 0, 'a'], [3, 4, 'b']])); near(assert, w.all, 5, 1e-6); near(assert, w.at.b, 5, 1e-6); const m = W.placeAt(w, 2.5); near(assert, m[0], 1.5, 0.02); near(assert, m[1], 2, 0.02); near(assert, W.nearest(w, 9, 9), 5, 1e-6); assert.strictEqual(W.EYE, 1.7, 'the height of a person\'s eye'); near(assert, W.nearest(w, 1.5, 2), 2.5, 0.15);
       // two points 2 m apart, 5 m before the eye at its own height, in a room of 600 of 800 px: the lens is where 2 m fill 600 px: f = 5 / 2 × 600 = 1500 px, height 600 → 2 atan(300 / 1500) = 22.6°
       const pts = T([[-1, 1.7, 0], [1, 1.7, 0]]), c = W.aim(T([0, 1.7, 5]), pts, 800, 600, T({ x0: 100, y0: 100, x1: 700, y1: 500 }), 10, 80); near(assert, c.fov, 22.62, 0.1); near(assert, c.az, 0, 0.05); near(assert, c.el, 0, 0.05); const a = L.seen3(c, 800, 600, pts[0]); near(assert, a.x, 100, 1); near(assert, a.y, 300, 1);
       // the same with the room pushed to the right by 100 px: the look goes to the left by atan(100 / f)
@@ -49,7 +49,7 @@ module.exports = [
     name: 'WK4 readings are the numbers of the engine at the instrument; a card stands only for what is in sight and never on another one or on a button; an item that is out has no stop', wp: WP, opts: SRC,
     async run(app, assert) {
       const s = await B.start(app, 'R01', { options: { walkStop: 'separator' } }, { pic: 'walk' }); s.run(30); const st = s.sim.getState(), P = Math.round(st.nodes.separator.P), T = Math.round(st.nodes.separator.T); let p = s.h.peek(); assert.strictEqual(p.cur, 'separator'); assert.ok(p.still);
-      assert.ok(txt(card(s, 'separator')).includes('V-101 test separator 1 of 8 › ' + P + ' psig ' + T + ' °F'), txt(card(s, 'separator')) + ' for ' + P + ' ' + T);
+      assert.ok(txt(card(s, 'separator')).includes('V-101 test separator 1 of 9 › ' + P + ' psig ' + T + ' °F'), txt(card(s, 'separator')) + ' for ' + P + ' ' + T);
       assert.ok(/LG-101A liquid level 56 %/.test(txt(card(s, 'lg101a'))), 'case R01: 56.4 % by hand (EXPECT)'); assert.ok(/LG-101B oil-water line 27 %|28 %/.test(txt(card(s, 'lg101b')))); assert.ok(/PSV-101 relief valve SEATED/.test(txt(card(s, 'psv101'))));
       for (const stop of list(p.stops)) {
         show(s, 'walkStop', stop); s.run(90); p = s.h.peek(); assert.strictEqual(p.cur, stop); assert.ok(p.still, stop); const box = list(p.list).filter((q) => q.ok), M = 1; assert.ok(box.length > 0, stop + ': a card'); assert.strictEqual(box.filter((q) => q.isTip).length, 1, stop + ': one with what to look for');
@@ -109,7 +109,7 @@ module.exports = [
     async run(app, assert) {
       const s = await B.start(app, 'S09', { options: { walkStop: 'gauge' } }, { pic: 'walk' }); s.run(30); assert.ok(/LSHH-301/.test(txt(s.el))); assert.ok(card(s, 't301b')); s.h.dispose();
       const w = await B.start(app, 'R01', { options: { walkStop: 'wellhead' } }, { pic: 'walk' }); w.run(30); assert.ok(/Open by the line-up, not simulated/.test(txt(card(w, 'tree')))); assert.ok(/Shut by the line-up, not simulated/.test(txt(card(w, 'kill')))); w.h.dispose();
-      const l = await B.start(app, null, { host: 'wellos', options: { walkStop: 'separator' } }, { pic: 'walk', live: { at: 1, vars: { sep_p: { v: 151, q: 'good', tag: 'P', ts: 1 } }, alarms: [] } }); l.run(30); assert.ok(/V-101 test separator 1 of 8 › 151 psig/.test(txt(card(l, 'separator')))); eq(assert, list(l.h.peek().list).map((q) => q.key), ['separator'], 'no card for what is not linked'); show(l, 'walkStop', 'surge'); l.run(90); assert.ok(/Not linked/.test(txt(l.el))); assert.ok(!/\d (psig|%|bbl)/.test(txt(l.el))); l.h.dispose();
+      const l = await B.start(app, null, { host: 'wellos', options: { walkStop: 'separator' } }, { pic: 'walk', live: { at: 1, vars: { sep_p: { v: 151, q: 'good', tag: 'P', ts: 1 } }, alarms: [] } }); l.run(30); assert.ok(/V-101 test separator 1 of 9 › 151 psig/.test(txt(card(l, 'separator')))); eq(assert, list(l.h.peek().list).map((q) => q.key), ['separator'], 'no card for what is not linked'); show(l, 'walkStop', 'surge'); l.run(90); assert.ok(/Not linked/.test(txt(l.el))); assert.ok(!/\d (psig|%|bbl)/.test(txt(l.el))); l.h.dispose();
       const n = await B.start(app, null, { options: { walkStop: 'separator' } }, { pic: 'walk' }); n.run(30); assert.ok(/no data yet/.test(txt(n.el))); assert.ok(!/\d (psig|°F|%|BPD|bbl)/.test(txt(n.el)), txt(n.el)); n.h.dispose(); assert.deepStrictEqual(app.consoleErrors(), []);
     }
   },
@@ -119,6 +119,22 @@ module.exports = [
       const s = await B.start(app, 'R01', { options: { walkStop: 'gauge' } }, { pic: 'walk' }); s.run(20); assert.strictEqual(s.h.peek().cur, 'gauge'); s.sim.setRigup(app.toWin({ gauge: false })); await s.more(40); let p = s.h.peek(); eq(assert, [list(p.stops).includes('gauge'), p.cur], [false, 'pump']); near(assert, p.at, p.way.at[p.cur], 1e-9); s.sim.setRigup(app.toWin({ gauge: true, surge2: true, desander: true })); await s.more(60); p = s.h.peek(); assert.strictEqual(p.stops.length, 11); near(assert, p.at, p.way.at[p.cur], 1e-9, 'still at its stop'); assert.strictEqual(s.el.querySelector('.svk-say').textContent, 'Stop 10 of 11'); s.h.dispose();
       const K = app.win.WTS_simView.kit, el = app.document.createElement('div'); app.document.body.appendChild(el); Object.defineProperty(el, 'clientWidth', { get: () => 900 }); Object.defineProperty(el, 'clientHeight', { get: () => 500 }); let out = 'b'; const g = app.toWin([{ key: 'q', label: 'Q', values: [['a', 'Aa'], ['b', 'Bb'], ['c', 'Cc']], def: 'a' }]); g[0].there = (v) => v !== out; const F = K.frame(el, { id: 't', name: 'T', groups: g }), vis = () => list(el.querySelectorAll('.svk-seg button')).filter((b) => b.style.display !== 'none').map((b) => b.textContent); eq(assert, vis(), ['Aa', 'Cc']); out = 'a'; F.show(); eq(assert, vis(), ['Bb', 'Cc']); F.end();
       assert.deepStrictEqual(app.consoleErrors(), []);
+    }
+  },
+  {
+    name: 'WK11 an alarm stands at the glass it belongs to and says what it reads; an item that is passed by says so; the pressure at SDV-101 is named as that of the line', wp: WP, opts: SRC,
+    async run(app, assert) {
+      const W = app.win.WTS_simView.def('walk').lib, R = app.win.WTS_simRig, env = C.open(app), L = app.win.WTS_live, cards = (id, stop) => { const v = R.view(C.play(env, C.CASES.find((c) => c.id === id)).getState()), o = app.toWin({}); o.fmt = L.fmtU; o.fmtParts = L.fmtParts; const out = {}; list(W.cardsOf(v, stop, o)).forEach((q) => { out[q.id] = { st: q.status, words: list(q.words).join('. '), cells: list(q.cells).map((c) => (c.pre ? c.pre + ' ' : '') + c.v + ' ' + c.u).join(', ') }; }); return out; };
+      // S05: the oil bucket stands at 55 % over the trip at 52 %; the liquid in V-101 stands at 56 %, far from its own trip at 80 %
+      let q = cards('S05', 'separator'); eq(assert, [q.lg101a.st, q.lg101c.st, q.lg101c.cells, q.lg101c.words], ['ok', 'alarm', '55 %', 'LSHH-102 in alarm']); assert.strictEqual(q.separator.words, 'LSHH-102, oil bucket 55 %'); q = cards('S17', 'separator'); assert.ok(/LAHH-101, water 55 %, water over the weir/.test(q.separator.words), q.separator.words); eq(assert, [q.lg101a.st, q.lg101b.st], ['ok', 'alarm']);
+      q = cards('R28', 'heater'); assert.ok(/^Bypassed/.test(q.heater.words) && /^Bypassed/.test(q.ck2.words), JSON.stringify(q)); assert.strictEqual(cards('R01', 'heater').heater.words, ''); assert.ok(/^Bypassed/.test(cards('R22', 'desander').desander.words)); assert.ok(/line after it 3000 psig/.test(cards('R01', 'esd').esd.cells));
+    }
+  },
+  {
+    name: 'WK12 the quiz with the keyboard alone: the panel is built again only when it says something else, and the focus goes with it', wp: WP, opts: SRC,
+    async run(app, assert) {
+      const s = await B.start(app, 'R01', { options: { walkStop: 'separator', walkShow: 'quiz' } }, { pic: 'walk' }); s.run(60); const at = () => app.document.activeElement, panel = s.el.querySelector('.wk-quiz'); btn(s, 'Show choices').focus(); at().click(); s.run(60); assert.strictEqual(at().textContent, 'A'); assert.ok(panel.contains(at())); const a = at(); s.run(40); assert.strictEqual(at(), a, 'the same button');
+      a.click(); s.run(60); assert.strictEqual(at().textContent, 'Next question'); assert.strictEqual(s.h.peek().quiz.n, 1); at().click(); s.run(60); assert.ok(panel.contains(at()), 'in the panel'); s.h.dispose();
     }
   }
 ];
