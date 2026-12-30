@@ -9,7 +9,7 @@ G.WTS_helpContent.factories.push({ group: 't-wts', routes: ['wts'], build: funct
 function A(a, x) { return { action: a, args: x }; }
 var SEEN = { kind: 'manual', reason: 'the views are drawn by the browser: tests/help-views.test.js mounts each one and reads the printed numbers' };
 function flow(n) { return { kind: 'flow', name: n }; }      // done on the page by tests/_help63-wts.js
-return { guides: { wts: { route: 'wts', reviewed: 'v6.7', reviewedSrc: 'b0031b1c', units: 'dual',
+return { guides: { wts: { route: 'wts', reviewed: 'v6.7', reviewedSrc: '0177b04f', units: 'dual',
 keywords: ['simulator', 'training', 'alarm', 'trip', 'well test spread', 'production pressure', 'burner', 'upset', 'scenario', 'P&ID', 'CAD', 'view', '3D'],
 purpose: 'A well test spread that runs: change rates, chokes and valves and see pressures, levels, meters and alarms answer.',
 notDocumented: [{ pattern: '^wts_t_', why: 'the tabs' }, { pattern: '^wts_stby$', why: 'opens the cell Bean: explained in CK-101 choke manifold' }],

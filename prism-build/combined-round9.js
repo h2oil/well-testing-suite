@@ -18130,7 +18130,7 @@ G.WTS_helpContent.factories.push({ group: 't-wts', routes: ['wts'], build: funct
 function A(a, x) { return { action: a, args: x }; }
 var SEEN = { kind: 'manual', reason: 'the views are drawn by the browser: tests/help-views.test.js mounts each one and reads the printed numbers' };
 function flow(n) { return { kind: 'flow', name: n }; }      // done on the page by tests/_help63-wts.js
-return { guides: { wts: { route: 'wts', reviewed: 'v6.7', reviewedSrc: 'b0031b1c', units: 'dual',
+return { guides: { wts: { route: 'wts', reviewed: 'v6.7', reviewedSrc: '0177b04f', units: 'dual',
 keywords: ['simulator', 'training', 'alarm', 'trip', 'well test spread', 'production pressure', 'burner', 'upset', 'scenario', 'P&ID', 'CAD', 'view', '3D'],
 purpose: 'A well test spread that runs: change rates, chokes and valves and see pressures, levels, meters and alarms answer.',
 notDocumented: [{ pattern: '^wts_t_', why: 'the tabs' }, { pattern: '^wts_stby$', why: 'opens the cell Bean: explained in CK-101 choke manifold' }],
@@ -95180,7 +95180,7 @@ function record(id, clean) {
   var was, last = null; function get() { var t = rawAll(); if (t !== was || !last) { was = t; var a = readAll(); try { last = clean(isObj(a[id]) ? a[id] : null); } catch (e) { last = clean(null); } } return JSON.parse(JSON.stringify(last)); }
   function put(v) {
     var a = readAll(), txt, ok; a.v = 1; if (v) a[id] = v; else delete a[id];
-    try { if (Object.keys(a).length < 2) { ok = typeof G.WTS_lsRemove === 'function' ? G.WTS_lsRemove(KEY) : (G.localStorage.removeItem(KEY), true); } else { txt = JSON.stringify(a); if (txt.length > MOST) return { ok: false, error: 'This is more than the view can keep for one well. Shorten a note or remove an entry.' }; ok = typeof G.WTS_lsSet === 'function' ? G.WTS_lsSet(KEY, txt) : (G.localStorage.setItem(KEY, txt), true); } } catch (e) { ok = false; }
+    try { if (Object.keys(a).length < 2) { ok = typeof G.WTS_lsRemove === 'function' ? G.WTS_lsRemove(KEY) : (G.localStorage.removeItem(KEY), true); } else { txt = JSON.stringify(a); if (txt.length > MOST) return { ok: false, error: 'This is more than the view can keep for one well. Shorten a note or remove an entry.' }; ok = typeof G.WTS_lsSet === 'function' ? G.WTS_lsSet(KEY, txt) : (G.localStorage.setItem(KEY, txt), true); } } catch (e) { ok = false; }   // ls-raw: fallback when no host is loaded
     was = undefined; last = null; return ok === false ? { ok: false, error: 'This device could not save it: its storage is full or blocked.' } : { ok: true };
   }
   return { get: get, set: function (more) { var v = get(), k; for (k in more) v[k] = more[k]; return put(clean(v)); }, clear: function () { return put(null); }, any: function () { return isObj(readAll()[id]); },

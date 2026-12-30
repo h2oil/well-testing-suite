@@ -45,6 +45,7 @@ const MARKED = {
   '49-calc-testlog.js': 1,   // 5.0: the WTS_lsSet fallback when no host is loaded (smoke stub); reviewed at integration
   '49-calc-reptpl.js': 1,    // 5.1: the WTS_lsSet fallback when no host is loaded (smoke stub); reviewed at integration
   '49-calc-runsnap.js': 1,   // 5.1: the same fallback (wtspref_autoreport and the store mirror keys)
+  '49-calc-simview-kit.js': 1,   // 6.7: the WTS_lsRemove fallback for wts_simviews when no host is loaded
   '49-calc-testcost-ui.js': 1,   // 5.5: the WTS_lsSet fallback for wts_testcost when no host is loaded (smoke stub); reviewed at integration
   '49-calc-fluids.js': 1,    // 5.3: the WTS_lsSet fallback for wts_rheo_fluids when no host is loaded (smoke stub); reviewed at integration
 };
