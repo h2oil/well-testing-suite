@@ -851,7 +851,7 @@
             '</div>' +
             '</div>' +
             '<div id="gp_res"></div>' +
-            '</div></div>';
+            '</div>' + (G.WTS_gascompUi ? G.WTS_gascompUi.html() : '') + '</div>';      // 6.8: the tabs Composition and Mass and volume (47-calc-gascomp-ui.js)
         _tag(UNITS);
         var root = _byId('gp_root');
         if (root && root.addEventListener) {

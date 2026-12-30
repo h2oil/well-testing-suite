@@ -460,6 +460,7 @@
         else if (r.hydrateRisk) v += _bad('Temperature falls below the hydrate temperature in ' + r.segments.filter(function (s) { return s.risk; }).map(function (s) { return s.name; }).join(', ') + '. Heat the stream or inject inhibitor.');
         else if (r.hydrateNear) v += _warn('Temperature is within ' + dT(MARGIN) + ' of the hydrate temperature in ' + r.segments.filter(function (s) { return s.near; }).map(function (s) { return s.name; }).join(', ') + '.');
         else v += _ok('Temperature stays at least ' + dT(MARGIN) + ' above the hydrate temperature in every segment.');
+        if (r.hydrateAvailable && !r.noGas && G.WTS_gascompUi) { var gn = G.WTS_gascompUi.gravityNote([r.p0, r.pArr].concat(r.segments.map(function (s) { return s.p; })).filter(function (x) { return x != null; }).map(function (x) { return x + 14.696; }), r.sgg); if (gn) v += _warn(gn); }      // 6.8
         if (r.freeze) v += _warn('Water can freeze in ' + r.freeze.segs.map(nm).join(', ') + ': the line falls to ' + T(r.freeze.t) + ' (fresh water freezes at ' + T(T_ICE) + ', salt water somewhat lower). Heat or insulate the line, and drain it when the flow stops.');
         h += '<div class="rbox"><div class="rbox-title">Arrival Temperature</div>' +
             _row('Inlet temperature', T(r.t0)) +

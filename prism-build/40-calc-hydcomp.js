@@ -7,6 +7,7 @@
 //
 //   thyd({y, p_psia}) → {ok, t_F, T_K, str: 'I' | 'II', below32, warnings, errors}      y in mole fractions (WTS_gascomp.compute().y)
 //   pressure({y, t_F}) → psia | null      curve({y, pMax, n}) → [{p, t_F, str}] from 32 °F on      allowance(y) → °F added before a rate is worked out
+//   source(y) → {a, t(psia) → °F with the allowance | null, say(psia) → {why, ice, notes}}      what Hydrate Management and Chemical Injection work with
 //   side(str, y, T_K, p_Pa) → the two sides of the balance and what is in them (tests)
 // ════════════════════════════════════════════════════════════════════
 (function () {
@@ -83,9 +84,14 @@
         var y = o.y, p0 = pressure({ y: y, t_F: 32 }), top = Math.min(o.pMax || P_MAX, P_MAX), n = o.n || 40, l = [], i, p, r; if (p0 == null || p0 >= top) return l; l.push({ p: p0, t_F: 32, str: null });
         for (i = 1; i <= n; i++) { p = p0 * Math.pow(top / p0, i / n); r = thyd({ y: y, p_psia: Math.min(p, top) }); if (r.ok && r.t_F != null) l.push({ p: Math.min(p, top), t_F: r.t_F, str: r.str }); } l[0].str = l[1] ? l[1].str : null; return l;
     }
+    // what a page works with: t(psia) = the temperature with its allowance, null when there is none; say(psia) = why there is none, and what to add to it
+    function source(y) {
+        var a = allowance(y), look = function (p) { return thyd({ y: y, p_psia: p }); };
+        return { a: a, sour: a > 5, t: function (p) { var r = look(p); return !r.ok ? null : (r.t_F == null ? 32 : r.t_F) + a; }, say: function (p) { var r = look(p); return { why: r.ok ? '' : r.errors.join('. '), ice: !!r.below32, notes: r.ok ? r.warnings.slice() : [] }; } };
+    }
     function allowance(y) { return y && y.h2s >= 0.01 - 1e-12 ? 7 : 5; }
 
-    G.WTS_hydcomp = { VERSION: VERSION, P_MAX: P_MAX, thyd: thyd, pressure: pressure, curve: curve, allowance: allowance, range: range, henry: henry, side: function (s, y, T, p) { return balance(s, gasOf(y), T, p); }, gas: function (y) { return gasOf(y); } };
+    G.WTS_hydcomp = { VERSION: VERSION, P_MAX: P_MAX, thyd: thyd, pressure: pressure, curve: curve, allowance: allowance, source: source, range: range, henry: henry, side: function (s, y, T, p) { return balance(s, gasOf(y), T, p); }, gas: function (y) { return gasOf(y); } };
 
     G.WTS_methods = G.WTS_methods || { queue: [] };
     var reg = G.WTS_methods.register || function (e) { (G.WTS_methods.queue = G.WTS_methods.queue || []).push(e); };

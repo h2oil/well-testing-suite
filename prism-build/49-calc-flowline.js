@@ -1491,6 +1491,7 @@
         r.warnings.forEach(function (x) { v += _warn(_esc(x)); });
         var ck = r.checks || {}, names = function (l) { return l.map(nm).join(', '); };
         if (ck.wellHyd && ck.wellHyd.length) v += _bad('Temperature falls below the hydrate temperature in ' + names(ck.wellHyd) + '. Heat the stream or inject inhibitor.');
+        if (G.WTS_gascompUi && r.fluid && r.fluid.qg > 0) { var gn = G.WTS_gascompUi.gravityNote(w.segments.reduce(function (a, s) { return a.concat([s.pIn, s.pOut]); }, []).filter(function (x) { return x != null; }).map(function (x) { return x + PATM; }), r.fluid.sgg); if (gn) v += _warn(_esc(gn)); }      // 6.8
         if (ck.freezeWell) v += _warn('Water can freeze in ' + names(ck.freezeWell.segs) + ': the line falls to ' + T(ck.freezeWell.t) + ' (fresh water freezes at ' + T(T_ICE) + ', salt water somewhat lower). Heat or insulate the line, and drain it when the flow stops.');
         if (ck.visc) v += _warn('The coldest point of the well line is at ' + T(ck.visc.t) + '. ' + (ck.visc.warmOil
             ? 'The oil viscosity correlation ends at ' + T(T_VISC) + ', so the pressure drop is worked out at the inlet temperature and reads too low.'
