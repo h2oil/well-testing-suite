@@ -225,6 +225,9 @@ function sandTable(w, c, view, cx) {
   t = T.table({ x: 0, y: 20, w: w, cols: [{ w: 1.8 }, { w: 1, align: 'end' }], rows: rows, size: 12.5, line: 19 }, c.measure); n = T.para(0, 24 + t.h, 'Wear is a screening value for plain steel, not for the trim in use.', w, c.measure, { size: 12, most: 2 }); return { D: [T.head(0, 0, 'Where the sand goes')].concat(t.D, n.D), h: 24 + t.h + n.h };
 }
 
+// boxes first, then lines, then texts: a text that comes or goes with a level does not make the elements after it anew
+function calm(draw) { return function (w, c, view, cx) { var q = draw(w, c, view, cx), D = q.D; return { D: D.filter(function (d) { return d[0] === 'r'; }).concat(D.filter(function (d) { return d[0] === 'p'; }), D.filter(function (d) { return d[0] !== 'r' && d[0] !== 'p'; })), h: q.h }; }; }
+
 // ═══ 5 The view ═════════════════════════════════════════════════════════
 function said(cx, view) {
   if (view.src === 'none') return 'No data yet'; var e = view.valves.sdv101, bad = view.alarms.filter(function (a) { return a.st === 'alarm' && a.item && (AWAY[a.item] || a.item === 'lp') && a.item !== 'esd'; })[0]; if (e && (e.x === 0 || e.why === 'tripped')) return 'SDV-101 ' + low(L.lower(R.valveText(e, cx.o.fmt)));
@@ -237,18 +240,18 @@ function mount(el, o) {
     groups: [{ key: 'cut', label: 'Vessels', values: [['shut', 'Closed', 'All shells and pipes closed'], ['open', 'Cut open', 'The front half taken away'], ['glass', 'Glass', 'The front half of glass']], def: 'open' },
       { key: 'parts', label: 'Parts', multi: true, values: [['vessels', 'Vessels', 'V-101 and the tanks open'], ['pipes', 'Pipes', 'Pipes of glass with what runs in them'], ['heater', 'Heater', 'The bath of H-101 with its coil'], ['choke', 'Choke', 'The chokes cut through the bean']], def: ['vessels', 'pipes', 'heater', 'choke'], why: shut },
       { key: 'show', label: 'Content', values: [['levels', 'Levels', 'Gas, oil and water'], ['speed', 'Speed', 'Pipes coloured by their share of the speed limit'], ['sand', 'Sand', 'Where the sand goes']], def: 'levels', why: function (v) { return v !== 'sand' || (c0 && c0.f && c0.f.sand) ? '' : c0 && c0.view() && c0.view().src === 'live' ? 'Modbus data tell nothing about sand' : 'No sand in the well stream'; } }],
-    foot: { title: 'Choke, levels and colours', cols: [{ name: 'The choke cut through its bean', w: 1.5, min: 300, draw: chokes }, { name: 'Levels from bottom to top', w: 1.15, min: 240, draw: bars }, { name: 'What is shown', w: 1.1, min: 240, draw: meaning }] },
+    foot: { title: 'Choke, levels and colours', cols: [{ name: 'The choke cut through its bean', w: 1.5, min: 300, draw: calm(chokes) }, { name: 'Levels from bottom to top', w: 1.15, min: 240, draw: calm(bars) }, { name: 'What is shown', w: 1.1, min: 240, draw: calm(meaning) }] },
     seen: function (view, d, cx) { c0 = cx; var s = !!facts(cx, view).sand; if (s !== sandy) { sandy = s; cx.F.show(); } },
     look: function (cx) {
       c0 = cx;
-      return { start: { az: -23, el: 21 }, views: { start: { of: ['separator', 'surge'], az: -23, el: 21 } }, legend: false, cube: false, arrows: false, fit: function (view) { return view ? SHOWN.filter(function (id) { return inn(view, id); }) : SHOWN; },
+      return { start: { az: -23, el: 21 }, views: { start: { of: ['separator', 'surge'], az: -23, el: 21 } }, legend: false, cube: false, arrows: false, fit: function (view) { return SHOWN.concat('lp').filter(function (id) { return !view || inn(view, id); }); },
         section: function (id) { return open(cx, id === 'heater' ? 'heater' : 'vessels') ? (cx.val.cut === 'glass' ? 'glass' : true) : false; }, key: function (view) { return key(cx, view); },
         add: function (m, view) { build(cx, m, view); }, drop: function (q, view) { return drop(cx, q, view); }, live: function (list) { return list.filter(function (q) { return q[0] !== 'sdv' && q[0] !== 'flame' && q[1] !== 'pi_wh'; }); }, paint: function (q, view, base) { return paint(cx, q, view, base); },
         flags: function (list, view, how) { facts(cx, view); return flags(cx, list, view, how); }, marks: function (view, how, api) { cx.api = cx.api || api; facts(cx, view); return marks(cx, view, how); } };
     } });
 }
 DOOR.register({ id: 'inside', kind: '3d', label: 'See inside', ready: true, needs: ['webgl2'],
-  desc: 'Vessels, heater and pipes open: levels, coil, what runs in the pipes, the choke cut through its bean',
+  desc: 'Vessels, heater and pipes open: levels, coil, what runs in the pipes, the choke cut in two',
   icon: '<path d="M8 30a7 9 0 0 1 7-9h34a7 9 0 0 1 0 18H15a7 9 0 0 1-7-9z" fill="#fff" stroke="#20262b"/><path d="M8.3 32a7 7 0 0 0 6.7 7h26V28H9z" fill="#6d4a2e"/><path d="M10 35.5a6 4 0 0 0 5 3.5h26v-3.5z" fill="#3f8460"/><path d="M41 24v15" stroke="#20262b" stroke-width="1.6"/><path d="M41 34h14a7 7 0 0 1-6 5h-8z" fill="#6d4a2e"/><path d="M47 21v-7h18" fill="none" stroke="#cf9f2f" stroke-width="3"/><path d="M8 8h20l5 4h7l5-4" fill="none" stroke="#20262b"/><path d="M8 18h20l5-4h6" fill="none" stroke="#20262b"/>',
   mount: mount });
 })();
