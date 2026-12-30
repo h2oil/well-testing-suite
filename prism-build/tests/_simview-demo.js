@@ -16,11 +16,11 @@ function register(G) {
   function clean(r) { var o = { seen: {}, who: '' }; if (r) { o.who = K.words(r.who, 60); ['lmv', 'umv', 'wing', 'killwing', 'swab'].forEach(function (k) { if (r.seen && (r.seen[k] === 'open' || r.seen[k] === 'shut')) o.seen[k] = r.seen[k]; }); } return o; }
   V.register({ id: 'demolook', kind: '3d', label: 'Demo look', ready: false, needs: ['webgl2'], desc: 'For tests', icon: '<path d="M4 4h9v9H4z"/>',
     mount: function (el, o) {
-      var L = K.cad(), rec = K.record('demo', clean), off = null;
+      var L = K.cad(), rec = K.record('demo', clean);
       return K.mount(el, o, { id: 'demo', name: 'Demo look', groups: GROUPS, foot: FOOT, options: { acts: o.host === 'sim' }, say: function (view) { return view.page.clock || (view.src === 'live' ? 'Modbus data' : ''); },
         press: function (id, via, cx) { if (id === 'list') checks(cx); },
         look: function (cx) {
-          cx.rec = rec; off = rec.on(function () { cx.api.relabel(); cx.F.refresh(); });
+          cx.rec = rec; cx.onWell(rec, function () { cx.api.relabel(); cx.F.refresh(); });
           var open = function (id) { return cx.val.cut === 'open' && (id === 'heater' ? cx.val.parts.heater : cx.val.parts.vessels); }, glass = function (q) { return (q.role === 'pipe' && q.line && cx.val.parts.pipes) || (cx.val.cut === 'glass' && /^(shell|head|wall|roof)$/.test(q.role) && (q.eq === 'heater' ? cx.val.parts.heater : cx.val.parts.vessels)); };
           return { start: { az: -23, el: 21 }, fit: function () { return ['choke', 'heater', 'separator', 'surge', 'surge2', 'gauge']; }, legend: false,
             section: function (id) { return open(id); }, key: function (view) { return view.lines.sep_flare ? view.lines.sep_flare.st : ''; },
@@ -31,7 +31,7 @@ function register(G) {
             flags: function (list, view, how) { return list.filter(function (f) { return /^(heater|separator|surge|gauge|choke)$/.test(f.id); }).concat([{ id: 'demo:weir', at: [7.15, 1.7, 0.2], tag: 'Weir', cells: [{ pre: '', v: 'oil runs over it', u: '', small: true }], say: 'The weir of V-101' }]); },
             marks: function (view) { return L.lay(view).valves.filter(function (q) { var v = view.valves[q[0]]; return v && view.lines[q[2].split(' ')[0]]; }).map(function (q) { var v = view.valves[q[0]], s = v.x === null ? '' : v.x > 0 ? 'open' : 'shut'; return { id: q[0], at: q[3], w: 20, h: 20, round: true, draw: L.bow(10, s), col: s === 'open' ? '#1f8a4c' : s ? '#c0222b' : '#6d767d', say: (v.tag || G.WTS_simRig.TABLE.valves[q[0]].name) + ', ' + (s || 'not known'), press: true, valve: q[0] }; }); },
             press: function (w, via, api) { cx.last = w; if (w.press === 'post') { api.tell('the post'); return true; } return !!w.mark; } };
-        }, over: function (base) { return { dispose: function () { if (off) off(); } }; } });
+        } });
       function checks(cx) {
         cx.F.box({ title: 'Hand valves as found', make: function (body, done) {
           var doc = body.ownerDocument, r = rec.get(), t = doc.createElement('table'), who = doc.createElement('input'), b = doc.createElement('button'); ['lmv', 'umv', 'wing', 'killwing', 'swab'].forEach(function (k) { var tr = doc.createElement('tr'), a = doc.createElement('td'), c = doc.createElement('td'), s = doc.createElement('select'); a.textContent = G.WTS_simRig.TABLE.valves[k].name; ['', 'open', 'shut'].forEach(function (v) { var o1 = doc.createElement('option'); o1.value = v; o1.textContent = v || 'not looked at'; s.appendChild(o1); }); s.value = r.seen[k] || ''; s.setAttribute('aria-label', a.textContent); s.addEventListener('change', function () { r.seen[k] = s.value; }); c.appendChild(s); tr.appendChild(a); tr.appendChild(c); t.appendChild(tr); });

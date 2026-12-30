@@ -95,6 +95,7 @@ DOOR.register({ id: 'inside', kind: '3d', label: 'See inside', ready: true, need
 
 - **Switches.** At most three groups. Kept on the device as `<id><Key>` (`insideCut`), several as words (`'vessels pipes'`, `'none'`); a kept value that is not in the list is the start value. The kit does names, arrow keys, 40 px for
   fingers, and turns groups into lists from the last one on when the row is too narrow. `F.set(key, value)` as if pressed; `F.show()` asks `why` again.
+- **What ends with the view.** `cx.atEnd(fn)` runs once when the view goes, also when it was given up while it was still being built (a page may change in that moment). `cx.onWell(rec, fn)` = `rec.on(fn)` that waits until the view stands and ends by itself.
 - **Panel.** Under the picture; beside it in a low wide box; a sheet behind a bar in a small one (then `cx.F.stageSize().open` is false until asked). Its height never shrinks while numbers change. `draw(w, c, view, cx)` gives shapes for the width `w`; `c = {measure(text, size, weight), touch, report, button: height of a button}`.
   It is drawn with every new state, so it must be cheap (< 3 ms). In the report all columns stand side by side; leave buttons out when `c.report`.
 - **`F.box({title, wide, make(body, done), onClose})`**: a box with fields of its own (check list, ratings table). Plain elements; classes `svk-b`, `svk-b is-main` for buttons. Keys and entries in it do not reach the page. Esc and × close it. For a failure say why (`cx.api.tell(text)`, or a line in the box).
@@ -112,18 +113,23 @@ All fields are optional. `view` = `WTS_simRig.view`; `part` = `{role, eq (item),
 |---|---|
 | `start: {az, el}`, `fit(view)` → item ids, `views: {name: {of, az, el}}` | first camera, what Fit shows, cameras of its own. The left mouse button, a finger and the keys turn it as before |
 | `legend: false`, `cube: false`, `list: false` | leaves out the pipe service list, the cube, the list under the pointer |
-| `section(id, view)` → true | this item stands cut open: `separator, surge, surge2, gauge, heater` |
+| `section(id, view)` → true or `'glass'` | this item stands cut open: `separator, surge, surge2, gauge, heater`. `'glass'` = open as well, and its front half stands there in glass (role `front`), so that levels, coil and weir show through. A shell that is only painted with `a` below 1 is empty |
+| `arrows`: `false` or `(ids, view, flows)` → true, false or undefined | the arrows of the flow: none, or for each one there, not there, or as it flows (undefined). `ids` = the lines it stands at. For a plan or a job that differs from the running test. Asked again with `api.repaint()` |
 | `key(view)` → text | what else the shapes of `add` / `drop` depend on: another text = built again (about 0.3 s, beside the old one). Not for things that move |
 | `add(m, view, api)` | parts of its own: `m.part({role, col, press, …own fields})` then `m.box(c, size, ex, ey)`, `cyl(a, b, r, seg, r2)`, `tube`, `rod`, `sweep(points, r, seg, bend, caps)`, `lathe`, `torus`, `beam`, `strip`, `poly(points)`. Metres; x to the flare, y up, z to the viewer. `press: 'id'` makes it pressable |
 | `drop(part, view)` → true | takes a part of the model out |
 | `live(list, view, api)`, `draw(m, entry, view)` | parts that move: push `['x:name', eq, …numbers]` (rounded, so that an equal entry is not drawn again); `draw` builds each one |
 | `paint(part, view, base, api)` → `{c, a, lc, lw}` or null | colour, alpha (below 1 = glass, 0 = not there and not pressable), colour and width of its lines. Called for every part with each new state: no work in it, only a look into a table made in `seen`. `api.repaint()` when something of its own has changed |
 | `flags(list, view, {tier, report, set}, api)` → list | filters, changes or replaces the flags. One of its own: `{id, at: [x, y, z], tag, cells: [{pre, v, u}], words: [], status, say, item, rank}`, or `shape(f, {tier, measure, report, touch})` that writes `f.w, f.h, f.draw`. They look for a free place by themselves |
-| `marks(view, {tier, report, set, touch}, api)` → list | many small signs: `{id, at, w, h, draw: shapes, col, round, on: may stand on its point, prio: low = first, say, press: true, pressed, item, valve}`. No two lie on each other; with a line to the point when they had to move. For fingers the kit takes the nearest one within reach; `K.cad().bow(r, 'open'|'shut'|'part'|'')` = the valve sign |
+| `marks(view, {tier, report, set, touch}, api)` → list | many small signs: `{id, at, w, h, draw: shapes, col, round, on: may stand on its point, prio: low = first, say, press: true, pressed, item, valve}`. No two lie on each other or under a flag; with a line to the point when they had to move. For fingers the kit takes the nearest one within reach; `K.cad().bow(r, 'open'|'shut'|'part'|'')` = the valve sign |
 | `press(w, via, api)` → true = done | `w` has `mark`, `flag`, `press` (own part), or `item`, `valve`, `line`. Without true the CAD model does what it always did (opens the card of the item) |
 | `seen(view, diff, api)`, `tick(seconds, view, api)`, `end()` | new state; every frame while it stands (for a tour or a step after step, no timer needed); the end |
 
-`report`, `host`, `name` come from the kit. Cost: the model has about 55,000 triangles; a look may add as many again. `K.cad().routes(view)` = the pipes `[line ids, points]`; `lay(view)` = `{place, valves: [[id, kind, line ids, point, axis, up]], …}`;
+**Parts of the model.** Fields: `role`, `eq` (item; none on pipes, tees, their flanges and supports), `line` (one or more line ids with a space between), `valve` (id of `view.valves`), `inst` (dial, gauge glass, meter), `name`, `small`. Roles: vessels `shell head wall roof front inside rim plate nozzle coil fireTube bath bathTop`,
+pipework `pipe flange support`, valves `valveBody valveFlange bonnet handwheel actuator stem`, readings `instrument face needle glass meter meterHead board marks`, content `oil oilTop water waterTop sand limit`, the rest `skid platform ladder handrail stack band flame guy anchor cable concrete panel button fuel grid`.
+An item that is taken out keeps its pale ghost (`view.items[id].draw === 'out'`): give null for its parts, or it looks as if it were there. A pipe without flow is pale in `base.c`; whoever paints pipes tells it by `view.lines`. Own parts with `shadow: false` throw none (a line on the ground).
+
+`report`, `host`, `name` come from the kit. Cost: the model has about 55,000 triangles; a look may add as many again. `K.cad().routes(view)` = the pipes `[line ids, points]`; `lay(view)` = `{place, valves: [[id, kind, line ids, point, axis, up]], dials: {id: [item, point, foot, reading]}, glasses: {id: [item, level, x, z, y0, y1, …]}, heads: [[id, item, point, foot]], …}`;
 `corners(id, view)` = the box of an item; `middle(view, line)`; `wideOf(view, ids)`, `pipeR(inches)`; `cell(view, ref, set)`, `wordsOf(view, id, set)`, `listOf(view, id, set)` = the words of the flags.
 
 ### 4.4 `api`
@@ -151,19 +157,26 @@ K.cad().world(canvas, { getState: o.getState, getLive: o.getLive, fmt: o.fmt, fm
 ```
 
 Camera = `{eye: [x, y, z], az, el, fov}`: `w.toward(eye, point, fov)`, `w.around(points, az, el, fov, w, h, rect)` (these points fill the window). `w.project(cam, w, h, point)` → `{x, y, behind}`, `w.hit(cam, w, h, x, y)` → `{part, d, at}` or null, `w.sees(cam, point, slack)`, `w.placeOf(id)`, `w.still(list, w, h, ratio)` → canvas for the report, `w.repaint()`, `w.rebuild()`, `w.end()`.
+A light that stands still throws the shadow of the spread on the ground (`sun: [az, el]`, `shadow: false` = none). `w.hit().part` has the fields of 4.3: `part.valve` or `part.inst` for the quiz, `eq`, `line`.
+**Signs and readings over a scene**: `w.project` gives the point, `w.sees(cam, point)` whether something stands before it, `K.cad().spots(list, {x0, y0, x1, y1}, {keep, mind})` a free place for each: list `{px, py, w, h, on, prio}` → `x, y, ok, lead` (line from the point `px, py` to the sign, `[dx, dy]` or null). Draw them with `svgPaint` in an SVG over the canvas (`pointer-events: none`; what can be pressed is a button of its own).
 Four windows cost 3 to 6 ms of script a picture. While the eye walks draw every frame, else not.
+
+**Items without the graphics card** (Process train): `K.cad().flat(view, {cam: {az, el, c, s}, w, h, ratio: 2, keep, move, section, paint})` → a canvas with a clear ground, in the look of the CAD model (light, outlines, levels, needles, flame; no plates, no arrows). `c` = the middle in metres, `s` = px per metre, both after the move;
+`keep(part)` → true takes a part, `move(part)` → `[dx, dy, dz]` in metres puts its item elsewhere, so a row is `x` of `corners(id, view)` minus where it shall stand. `el: 0` is a true elevation; a small angle shows the tops. Leave out `line` parts (the pipes between the items are the view's own) and, by `valve` and `inst`, what then hangs in the air.
+About 30 ms for 1160 x 250 px, the first time 100: draw it at the start, with another size, and when `d.key || d.sizes || d.levels.length || d.items.length` at most once a second, not with every state; text and curves stand in an SVG over it.
 
 ### 4.6 What a view keeps
 
 - **On the device**: its switches, by the kit. Anything else small: `cx.o.store('<id>Name', text)`, read from `cx.o.options` (validate it). Only after a press.
 - **For the well**: `var rec = K.record('<id>', clean)`. `clean(raw)` gets whatever stood in the storage (null, a text, another release, a hostile file) and returns a complete record: every field checked, texts through `K.words(text, most)`, unknown fields dropped. `rec.get()` a copy, `rec.set({changes})` → `{ok}` or `{ok: false, error: a sentence for the user}`,
-  `rec.clear()`, `rec.any()`, `off = rec.on(fn)` (another well or project; call `off()` in dispose). All views share the key `wts_simviews`, 24,000 characters per well; it changes with the well and travels in project files by itself. Show texts of a user with `textContent` or shapes, never with innerHTML.
+  `rec.clear()`, `rec.any()`, `cx.onWell(rec, fn)` (another well or project). All views share the key `wts_simviews`, 24,000 characters per well; it changes with the well and travels in project files by itself. Show texts of a user with `textContent` or shapes, never with innerHTML.
 
 ### 4.7 The past
 
 `K.past(cx.o, 'sep.p', 3600)` → `[{t: seconds before now (≤ 0), v: field units or null}]`, oldest first, or **null** = nothing is kept of it: say so ("Nothing is kept of this reading yet"), draw nothing. Names are those of `WTS_simRig.TABLE.reads`. The simulator has 50 of them: every 5 s of test time for up to 4 h
 (pressures and levels of the main items, choke outlet, LP gas), the meters `FE-101, FT-101, FT-102`, and temperatures, flare, `FT-201`, volumes and the rest since the page was opened, for 2 h; an item that is out has none. Mini WellOS has what is linked, from its own record, in time of the clock. `K.thin(points, n)` before drawing, `K.span(points, least)` for the scale.
-Ask with a new state, not with every frame.
+The last point may be 5 s old (test time): end a curve with the present reading. Ask with a new state, not with every frame.
+In Mini WellOS the readings that have no variable of their own (`ck.pin, ck.t, htr.tin, esd.p` …) have a present value in Form data but no past; the bench gives only what the engine keeps.
 
 ### 4.8 Facts
 
