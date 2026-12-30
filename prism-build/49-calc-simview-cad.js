@@ -1267,7 +1267,7 @@ function mountWith(el, o, LK) {
     // the whole spread: the room of its flags is in the two empty corners; only the tip of the flare needs a little air above
     a.y0 += 4; a.y1 -= 2; if (name !== 'overview') { if (name !== 'iso') { a.x0 += name === 'back' && legendHere() ? 205 : 30;      /* from behind the flare is at the left, where the legend stands */ a.x1 -= 30; a.y0 += 60; a.y1 -= 50; } return fitTo(FIT, q.az, q.el, W, H, a); }
     if (a.x1 - a.x0 > 700) { a.x0 += 12; a.x1 -= 12; }
-    if (LK && LK.start) return fitTo(fitPoints(), LK.start.az, LK.start.el, W, H, a);
+    if (LK && LK.start) { if (LK.room) LK.room(a, ins); return fitTo(fitPoints(), LK.start.az, LK.start.el, W, H, a); }      // room(area, insets): a look may take something off the area the spread is fitted into, for its own names or the buttons of the page
     var g = startAngle(FIT, W, H, a); return fitTo(FIT, g.az, g.el, W, H, a);
   }
   function go(to, quick) { if (!to) return; if (calm || quick || !view) { cam = to; fly = null; } else { var d = ((to.az - cam.az + 540) % 360) - 180; fly = { a: cam, b: { az: cam.az + d, el: to.el, s: to.s, c: to.c }, t: 0 }; } camera(); }
