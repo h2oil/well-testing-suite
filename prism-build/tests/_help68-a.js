@@ -19,7 +19,7 @@ const leakrate = {
   fields: { test: /^lr_(what|name|mode|dir|fill|leak|psrc|T|dT|step|pm|tm|mstepl?|um|b[a-z]|lim|lim_\w+|det|sg|co2|h2s|n2|uV|ucap|fp1|fp2|from|to|(t|p|f|vg|vl)_\d+)$/, volume: /^lr_(vm|V|Vx|H|cap|capmd|liq|c|al|dVp|dpp|dp0|s_\w+)$/, plan: /^lr_pl_/ },
   flows: {
     test(app, say) { L('test', 'test', {})[1](app); is(app, 'lr_res', 'Leak rate', '6.39 ± 0.39 scf/min'); is(app, 'lr_res', 'At most, 95 %', '6.78 scf/min'); is(app, 'lr_res', 'Temperature that alone does it', '107.5 °F'); say('✓ Below the limit you chose'); put(app, { lr_psrc: 560 }); say('no pass yet'); },
-    volume(app, say) { L('volume', 'volume', {})[1](app); say('292.5 ft³'); is(app, 'lr_res', 'Leak rate', '94.'); say('3.4 times softer'); say('0.89 %'); put(app, { lr_dVp: '', lr_dpp: '', lr_dp0: '' }); is(app, 'lr_res', 'Leak rate', '27.7'); },
+    volume(app, say) { L('volume', 'volume', {})[1](app); say('292.5 ft³'); is(app, 'lr_res', 'Leak rate', '94.'); say('3.4 times softer'); say('about 0.9 % of the volume'); put(app, { lr_dVp: '', lr_dpp: '', lr_dp0: '' }); is(app, 'lr_res', 'Leak rate', '27.7'); },
     plan(app, say) { L('plan', 'plan', {})[1](app); is(app, 'lr_res', 'Change at the limit', '2.53 psi a minute'); is(app, 'lr_res', 'Shortest useful time', '2.4 min'); is(app, 'lr_res', 'Pressure after 30 min at the limit', '575 psig'); }
   }
 };
