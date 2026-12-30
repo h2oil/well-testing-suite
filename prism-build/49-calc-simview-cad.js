@@ -376,10 +376,10 @@ function shapes(view, fine, cut) {
     T.joints.forEach(function (q) { if (on(q[0], q[1]) && !stands.some(function (v) { return len(sub(v[3], q[1])) < 0.5; })) flange(q[1], q[2], R(q[0]), { role: 'flange', line: q[0] }); });
     T.tees.forEach(function (q) { var L = [X, NX, Y, NY, Z, NZ].filter(function (d) { return way.some(function (w) { return near(w[1], add(q[0], d, 0.12), 0.012) && near(w[1], q[0]); }); }); if (L.length < 3) return; var ln = has(q[1]) && on(q[1], q[0]) ? q[1] : (way.filter(function (w) { return near(w[1], q[0]); })[0] || [])[0], r = R(ln); m.part({ role: 'pipe', line: ln, name: 'tee' }); L.forEach(function (d) { m.lathe(q[0], d, [[r * 1.1, 0], [r * 1.1, r * 1.9], [r * 1.0, r * 1.95]], 14); }); m.lathe(add(q[0], Y, -r * 1.12), Y, [[0, 0], [r * 0.8, r * 0.35], [r * 1.12, r * 1.12], [r * 0.8, r * 1.9], [0, r * 2.24]], 12, { crease: 80, mute: true }); });
     T.nozzles.forEach(function (q) {
-      var it = view.items[q[0]]; if (it.draw === 'absent') return; var r = R(typeof q[4] === 'number' ? q[4] : has(q[4]) ? q[4] : 6), x = { eq: q[0], role: 'nozzle' };
+      var it = view.items[q[0]]; if (it.draw === 'absent') return; var r = R(typeof q[4] === 'number' ? q[4] : has(q[4]) ? q[4] : 6), x = { eq: q[0], role: 'nozzle' }; if (q[6]) x.filler = true;      // the filler of the bath: no pressure part, for a look that colours by pressure
       m.part(x).tube(add(q[1], q[2], -q[3]), q[1], r * 1.04, 16);
       if (q[5]) m.lathe(add(q[1], q[2], -q[3] + q[5]), q[2], [[r * 1.04, 0], [r * 1.5, 0], [r * 1.45, 0.03], [r * 1.04, 0.05]], 18);
-      if (q[6] === 'filler') { flange(q[1], q[2], r, { eq: q[0], role: 'flange' }, -1); m.cyl(q[1], add(q[1], Y, 0.05), r * 1.75, 20); } else flange(q[1], q[2], r, { eq: q[0], role: 'flange' });
+      if (q[6] === 'filler') { flange(q[1], q[2], r, { eq: q[0], role: 'flange', filler: true }, -1); m.cyl(q[1], add(q[1], Y, 0.05), r * 1.75, 20); } else flange(q[1], q[2], r, { eq: q[0], role: 'flange' });
     });
   }
   // ── valves ──
@@ -968,7 +968,7 @@ function r1(v) { return Math.round(v * 10) / 10; }
 function cut(a, b, g) { return a.x0 < b.x1 + g && a.x1 > b.x0 - g && a.y0 < b.y1 + g && a.y1 > b.y0 - g; }
 function box(f, x, y) { return { x0: x, y0: y, x1: x + f.w, y1: y + f.h }; }
 function lead(f, x, y, way) { if (way === 'v') return y + f.h <= f.py ? { x0: f.px, x1: f.px, y0: y + f.h, y1: f.py } : { x0: f.px, x1: f.px, y0: f.py, y1: y }; return x > f.px ? { x0: f.px, x1: x, y0: f.py, y1: f.py } : { x0: x + f.w, x1: f.px, y0: f.py, y1: f.py }; }
-// spots(list, room, o): small signs at their points, for many of them at once (31 valves), quicker than the flags. list: {px, py, w, h, on: may stand on its point, prio: low = first}; o: {keep: boxes nothing
+// spots(list, room, o): small signs at their points, for many of them at once (31 valves), quicker than the flags. list: {px, py, w, h, on: may stand on its point (up: that many px above it), prio: low = first}; o: {keep: boxes nothing
 // may stand on, mind: boxes that cost something ({…, s: cost}), C: what the drawing covers}. Writes x, y (upper left corner), ok, and lead = the line from the point to the edge of the sign, or null when it stands on its point
 function spots(list, room, o) {
   o = o || {}; var A = [], R, k, pass, keep = o.keep || [], mind = o.mind || [], L = list.map(function (q, i) { q.no = i; return q; }).sort(function (a, b) { return (a.prio || 0) - (b.prio || 0) || a.no - b.no; }); for (k = 0; k < 16; k++) A.push([Math.cos(k * PI / 8), Math.sin(k * PI / 8)]);
@@ -982,7 +982,7 @@ function spots(list, room, o) {
       for (i = 0; i < L.length && s < m; i++) { p = L[i]; if (p === q) continue; if (p.pos && cut(b, p.pos.b, 2)) return; if (p.px > b.x0 - 3 && p.px < b.x1 + 3 && p.py > b.y0 - 3 && p.py < b.y1 + 3) s += 90; if (p.pos && p.pos.way && way) { if (crosses(way, p.pos.way)) s += 160; } if (p.pos && way && segBox(way, p.pos.b)) s += 200; if (p.pos && p.pos.way && segBox(p.pos.way, b)) s += 200; }
       if (s < m) { m = s; at = { cx: cx, cy: cy, b: b, way: way }; }
     }
-    if (q.on) test(q.px, q.py, 0, null);
+    if (q.on) test(q.px, q.py - (q.up || 0), 0, null);
     for (n = 0; n < 7; n++) { r = Math.max(q.w, q.h) * 0.5 + [9, 16, 26, 38, 54, 76, 104][n]; for (k = 0; k < 16; k++) { var cx = Math.round(q.px + A[k][0] * (r + (q.w - q.h) * 0.5 * Math.abs(A[k][0]))), cy = Math.round(q.py + A[k][1] * r); test(cx, cy, 14 + r * 0.9 + (A[k][1] > 0.5 ? 6 : 0), [[q.px, q.py], [cx, cy]]); } }
     q.pos = at; return m;
   }
@@ -1005,7 +1005,7 @@ function placing(list, room, C, effort) {
       for (i = 0; i < room.keep.length; i++) if (cut(b, room.keep[i], 4)) { if (!f.list || !room.keep[i].soft) return; s += 200; } else if (cut(l, room.keep[i], 1)) s += 150;
       for (i = 0; i < L.length; i++) if (f.big && L[i] !== f && L[i].big && L[i].on && way === 'h' && cut(l, L[i].on, -4)) s += 700;      // a level leader through another item reads as the leader of that one
       for (i = 0; i < L.length; i++) if (L[i] !== f && L[i].px > b.x0 - 5 && L[i].px < b.x1 + 5 && L[i].py > b.y0 - 5 && L[i].py < b.y1 + 5) s += 260;
-      for (i = 0; i < (room.mind || []).length; i++) if (cut(b, room.mind[i], 2)) s += room.mind[i].s || 420;
+      for (i = 0; i < (room.mind || []).length; i++) { if (cut(b, room.mind[i], 2)) s += room.mind[i].s || 420; if (room.mind[i].l && cut(l, room.mind[i], 2)) s += room.mind[i].l; }      // l: what it costs to draw a leader through this box
       // other flags keep off the item that is selected
       if (S1 && S1 !== f && cut(b, S1.on, 0)) s += 200 + 1500 * (Math.min(b.x1, S1.on.x1) - Math.max(b.x0, S1.on.x0)) * (Math.min(b.y1, S1.on.y1) - Math.max(b.y0, S1.on.y0)) / Math.min(f.w * f.h, (S1.on.x1 - S1.on.x0) * (S1.on.y1 - S1.on.y0));
       n = covered(C, x - 3, y - 3, x + f.w + 3, y + f.h + 3); if (n) s += (60 + (f.list ? 12000 : 3400) * n * CELL * CELL / ((f.w + 6) * (f.h + 6))) * (f.big && f.on && x > f.on.x0 && y > f.on.y0 && x + f.w < f.on.x1 && y + f.h < f.on.y1 ? 0.5 : 1);
@@ -1336,9 +1336,10 @@ function mountWith(el, o, LK) {
   // ── the small signs of a look, at their points ──
   var marks = [], markEls = {};
   function marksOf(o2, T2) { return (LK.marks(view, { tier: T2, report: !!o2.report, set: o2, touch: kind === 'touch' }, API) || []).filter(function (q) { return q && q.at && q.draw; }); }
-  function putMarks(l, c, w, h, keep, mind, C, r) { var b = basis(c.az, c.el); l.forEach(function (q) { var p = project(c, w, h, q.at, b); q.px = p.x; q.py = p.y; }); spots(l, r, { keep: keep, mind: mind, C: C }); return l.filter(function (q) { return q.ok; }).map(function (q) { return { x0: q.x, y0: q.y, x1: q.x + q.w, y1: q.y + q.h, s: 700 }; }); }
+  function putMarks(l, c, w, h, keep, mind, C, r) { var b = basis(c.az, c.el); l.forEach(function (q) { var p = project(c, w, h, q.at, b); q.px = p.x; q.py = p.y; }); spots(l, r, { keep: keep, mind: mind, C: C }); return l.filter(function (q) { return q.ok; }).map(function (q) { return { x0: q.x, y0: q.y, x1: q.x + q.w, y1: q.y + q.h, s: 700, l: q.clear ? 500 : 0 }; }); }
   // a flag that found no other place lies on a sign: the signs look for a place again, now round the flags
-  function asideMarks(l, fl, c, w, h, keep, mind, C, r) { var F = fl.filter(function (f) { return f.ok; }).map(function (f) { return { x0: f.x, y0: f.y, x1: f.x + f.w, y1: f.y + f.h }; }); if (l.some(function (q) { return q.ok && F.some(function (b) { return cut(b, { x0: q.x, y0: q.y, x1: q.x + q.w, y1: q.y + q.h }, 1); }); })) putMarks(l, c, w, h, keep.concat(F), mind, C, r); }
+  function asideMarks(l, fl, c, w, h, keep, mind, C, r) { var F = fl.filter(function (f) { return f.ok; }).map(function (f) { return { x0: f.x, y0: f.y, x1: f.x + f.w, y1: f.y + f.h }; }); if (l.some(function (q) { return q.clear; })) F = F.concat(fl.filter(function (f) { return f.ok && f.l; }).map(function (f) { return f.l; }));      // signs that ask for it keep off the leaders too
+    if (l.some(function (q) { return q.ok && F.some(function (b) { return cut(b, { x0: q.x, y0: q.y, x1: q.x + q.w, y1: q.y + q.h }, 1); }); })) putMarks(l, c, w, h, keep.concat(F), mind, C, r); }
   function sameMarks() { if (!gMark || !view) return true; var n = marksOf(set, T), old = {}; marks.forEach(function (q) { old[q.id] = q; }); if (n.length !== marks.length || n.some(function (q) { var p = old[q.id]; return !p || p.w !== q.w || p.h !== q.h || p.at.join() !== q.at.join(); })) return false; n.forEach(function (q) { var p = old[q.id]; ['px', 'py', 'x', 'y', 'ok', 'lead'].forEach(function (k) { q[k] = p[k]; }); }); marks = n; return true; }
   function shiftMarks() { var b = basis(cam.az, cam.el); marks.forEach(function (q) { var p = project(cam, W, H, q.at, b); if (q.ok) { q.x += p.x - q.px; q.y += p.y - q.py; } q.px = p.x; q.py = p.y; }); }
   function markDraw(q) { return (q.lead ? [['p', 'M' + r1(q.px - q.x) + ' ' + r1(q.py - q.y) + 'l' + r1(q.lead[0]) + ' ' + r1(q.lead[1]) + 'M' + r1(q.px - q.x - 2.4) + ' ' + r1(q.py - q.y) + 'a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0', q.col || FRAME, q.col || FRAME, 1.3]] : []).concat(q.draw); }
