@@ -127,7 +127,7 @@ module.exports = [
     async run(app, assert) {
       const V = app.win.WTS_simView; assert.deepStrictEqual(Array.from(V.list('3d'), (x) => x).filter((x) => x.ready || x.standard || /^classic/.test(x.id)).map((x) => x.label + ' ' + x.ready), ['CAD model true', 'See inside true', 'Valve line-up true', 'Pressure ratings true', 'Four cameras true', 'Walk the line true', 'Classic 3D true']); assert.deepStrictEqual(Array.from(V.list('2d'), (x) => x).filter((x) => x.ready || x.standard || /^classic/.test(x.id)).map((x) => x.label + ' ' + x.ready), ['P&ID true', 'Process train true', 'Classic 2D true']); assert.strictEqual(V.pick('2d'), 'pid');
       openWts(app, { mode: '2d' }); await app.flushAsync(600); assert.ok(app.el('wts_viz').hasAttribute('data-sheet'), 'a new 2D picture'); const p = K.open(app, 'view'), words = Array.from(p.querySelectorAll('.wts-h,.wts-row'), text), i = words.indexOf('Picture');
-      assert.ok(i >= 0 && /P&ID/.test(words[i + 1]) && /Classic 2D/.test(words[i + 2]), words.join(' | ')); app.click(K.row(app, 'view', 'picture', 'classic2d')); await app.flushAsync(300); assert.ok(!app.el('wts_viz').hasAttribute('data-sheet'), 'the classic drawing'); assert.strictEqual(JSON.parse(app.storage.getItem('h2viz3d_prefs')).pic2d, 'classic2d', 'kept on the device'); clean(app, assert);
+      assert.ok(i >= 0 && /P&ID/.test(words[i + 1]) && /Process train/.test(words[i + 2]) && /Classic 2D/.test(words[i + 3]), words.join(' | ')); app.click(K.row(app, 'view', 'picture', 'classic2d')); await app.flushAsync(300); assert.ok(!app.el('wts_viz').hasAttribute('data-sheet'), 'the classic drawing'); assert.strictEqual(JSON.parse(app.storage.getItem('h2viz3d_prefs')).pic2d, 'classic2d', 'kept on the device'); clean(app, assert);
     },
   },
   {

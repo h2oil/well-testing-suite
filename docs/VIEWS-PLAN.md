@@ -95,7 +95,7 @@ DOOR.register({ id: 'inside', kind: '3d', label: 'See inside', ready: true, need
 
 - **Switches.** At most three groups. Kept on the device as `<id><Key>` (`insideCut`), several as words (`'vessels pipes'`, `'none'`); a kept value that is not in the list is the start value. The kit does names, arrow keys, 40 px for
   fingers, and turns groups into lists from the last one on when the row is too narrow. `F.set(key, value)` as if pressed; `F.show()` asks `why` again (call it in `seen` when the reason hangs on the state). `why` keeps a switch from being pressed, but a kept value may have a reason against it today (sand was chosen, this stream has none): the view then shows its start value and says why.
-  `there(v)` → false leaves a value out of the row and the list (a stop at an item that is not in the spread); `F.show()` asks it again.
+  `there(v)` → false leaves a value out of the row and the list (a stop at an item that is not in the spread); `F.show()` asks it again..
 - **What ends with the view.** `cx.atEnd(fn)` runs once when the view goes, also when it was given up while it was still being built (a page may change in that moment). `cx.onWell(rec, fn)` = `rec.on(fn)` that waits until the view stands and ends by itself.
 - **Panel.** Under the picture; beside it in a low wide box; a sheet behind a bar in a small one (then `cx.F.stageSize().open` is false until asked). Its height never shrinks while numbers change. `draw(w, c, view, cx)` gives shapes for the width `w`; `c = {measure(text, size, weight), touch, report, button: height of a button}`.
   It is drawn with every new state, so it must be cheap (< 3 ms). In the report all columns stand side by side; leave buttons out when `c.report`.
@@ -113,21 +113,22 @@ All fields are optional. `view` = `WTS_simRig.view`; `part` = `{role, eq (item),
 | field | what |
 |---|---|
 | `start: {az, el}`, `fit(view)` → item ids, `views: {name: {of, az, el}}` | first camera, what Fit shows, cameras of its own. The left mouse button, a finger and the keys turn it as before |
+| `room(area, insets)` | takes something off the area `{x0, y0, x1, y1}` the start view is fitted into (change the object), for names of its own or for the buttons of the page (`insets.keep`). Only with `start` |
 | `legend: false`, `cube: false`, `list: false` | leaves out the pipe service list, the cube, the list under the pointer |
 | `section(id, view)` → true or `'glass'` | this item stands cut open: `separator, surge, surge2, gauge, heater`. `'glass'` = open as well, and its front half stands there in glass (role `front`), so that levels, coil and weir show through. A shell that is only painted with `a` below 1 is empty |
 | `arrows`: `false` or `(ids, view, flows)` → true, false or undefined | the arrows of the flow: none, or for each one there, not there, or as it flows (undefined). `ids` = the lines it stands at. For a plan or a job that differs from the running test. Asked again with `api.repaint()` |
 | `key(view)` → text | what else the shapes of `add` / `drop` depend on: another text = built again (about 0.3 s, beside the old one). Not for things that move |
 | `add(m, view, api)` | parts of its own: `m.part({role, col, press, …own fields})` then `m.box(c, size, ex, ey)`, `cyl(a, b, r, seg, r2)`, `tube`, `rod`, `sweep(points, r, seg, bend, caps)`, `lathe`, `torus`, `beam`, `strip`, `poly(points)`. Metres; x to the flare, y up, z to the viewer. `press: 'id'` makes it pressable |
-| `drop(part, view)` → true | takes a part of the model out |
+| `drop(part, view)` → true | takes a part of the model out. When every part of an item is out, its plate with letters goes as well |
 | `never(id, view)` → true | this item is never in the picture: the line "Outside: …" of a phone does not name it |
 | `live(list, view, api)`, `draw(m, entry, view)` | parts that move: push `['x:name', eq, …numbers]` (rounded, so that an equal entry is not drawn again); `draw` builds each one |
 | `paint(part, view, base, api)` → `{c, a, lc, lw}` or null | colour, alpha (below 1 = glass, 0 = not there and not pressable), colour and width of its lines. Called for every part with each new state: no work in it, only a look into a table made in `seen`. `api.repaint()` when something of its own has changed |
 | `flags(list, view, {tier, report, set}, api)` → list | filters, changes or replaces the flags. One of its own: `{id, at: [x, y, z], tag, cells: [{pre, v, u}], words: [], status, say, item, rank}`, or `shape(f, {tier, measure, report, touch})` that writes `f.w, f.h, f.draw`. They look for a free place by themselves |
-| `marks(view, {tier, report, set, touch}, api)` → list | many small signs: `{id, at, w, h, draw: shapes, col, round, on: may stand on its point, prio: low = first, say, press: true, pressed, item, valve}`. No two lie on each other or under a flag; with a line to the point when they had to move. For fingers the kit takes the nearest one within reach; `K.cad().bow(r, 'open'|'shut'|'part'|'')` = the valve sign |
+| `marks(view, {tier, report, set, touch}, api)` → list | many small signs: `{id, at, w, h, draw: shapes, col, round, on: may stand on its point, prio: low = first, up, clear, say, press: true, pressed, item, valve}`. `up` = so many px above its point it would like to stand (with `on`); `clear: true` = the lines of the flags keep off it, and it keeps off them. No two lie on each other or under a flag; with a line to the point when they had to move. For fingers the kit takes the nearest one within reach; `K.cad().bow(r, 'open'|'shut'|'part'|'')` = the valve sign |
 | `press(w, via, api)` → true = done | `w` has `mark`, `flag`, `press` (own part), or `item`, `valve`, `line`. Without true the CAD model does what it always did (opens the card of the item) |
 | `seen(view, diff, api)`, `tick(seconds, view, api)`, `end()` | new state; every frame while it stands (for a tour or a step after step, no timer needed); the end |
 
-**Parts of the model.** Fields: `role`, `eq` (item; none on pipes, tees, their flanges and supports), `line` (one or more line ids with a space between), `valve` (id of `view.valves`), `inst` (dial, gauge glass, meter), `name`, `small`. Roles: vessels `shell head wall roof front inside rim plate nozzle coil fireTube bath bathTop`,
+**Parts of the model.** Fields: `filler` (true: the filler of the heater bath, no pressure part), `role`, `eq` (item; none on pipes, tees, their flanges and supports), `line` (one or more line ids with a space between), `valve` (id of `view.valves`), `inst` (dial, gauge glass, meter), `name`, `small`. Roles: vessels `shell head wall roof front inside rim plate nozzle coil fireTube bath bathTop`,
 pipework `pipe flange support`, valves `valveBody valveFlange bonnet handwheel actuator stem`, readings `instrument face needle glass meter meterHead board marks`, content `oil oilTop water waterTop sand limit`, the rest `skid platform ladder handrail stack band flame guy anchor cable concrete panel button fuel grid`.
 An item that is taken out keeps its pale ghost (`view.items[id].draw === 'out'`): give null for its parts, or it looks as if it were there. A pipe without flow is pale in `base.c`; whoever paints pipes tells it by `view.lines`. Own parts with `shadow: false` throw none (a line on the ground).
 
@@ -148,7 +149,7 @@ An item that is taken out keeps its pale ghost (`view.items[id].draw === 'out'`)
 The spread in perspective, in one or more windows of one canvas (class `wts3d-canvas`; never a second WebGL context):
 
 ```js
-K.cad().world(canvas, { getState: o.getState, getLive: o.getLive, fmt: o.fmt, fmtParts: o.fmtParts, units: o.units, onError: o.onError, section: fn, key, drop, add, live, draw, paint, own: true })   // as in 4.3; plate: (item, view) → false leaves its plate out; own: paint(part, view, base, null, window id)
+K.cad().world(canvas, { getState: o.getState, getLive: o.getLive, fmt: o.fmt, fmtParts: o.fmtParts, units: o.units, onError: o.onError, section: fn, key, drop, add, live, draw, paint, own: true, gone: o.gone })   // as in 4.3; gone: 4.5; plate: (item, view) → false leaves its plate out; own: paint(part, view, base, null, window id)
   .then(function (w) {
     w.onBuilt = again;                               // another spread has been built
     w.size(cssW, cssH, ratio);                       // ratio at most 1.5
@@ -160,6 +161,7 @@ K.cad().world(canvas, { getState: o.getState, getLive: o.getLive, fmt: o.fmt, fm
 
 Camera = `{eye: [x, y, z], az, el, fov}`: `w.toward(eye, point, fov)`, `w.around(points, az, el, fov, w, h, rect)` (these points fill the window). `w.project(cam, w, h, point)` → `{x, y, behind}`, `w.hit(cam, w, h, x, y)` → `{part, d, at}` or null, `w.sees(cam, point, slack)`, `w.placeOf(id)`, `w.still(list, w, h, ratio)` → canvas for the report, `w.repaint()`, `w.rebuild()`, `w.end()`.
 A light that stands still throws the shadow of the spread on the ground (`sun: [az, el]`, `shadow: false` = none). `w.hit().part` has the fields of 4.3: `part.valve` or `part.inst` for the quiz, `eq`, `line`.
+**Given up while it is built.** The host gives every picture `o.gone()`: true when another one was chosen meanwhile. The CAD model, `world` (hand on `gone: o.gone`) and the P&ID ask it between their steps, stop, take away what stands and reject; the kit then ends the frame. A view with long steps of its own passes `{gone: o.gone}` to `DOOR.steps`.
 **Signs and readings over a scene**: `w.project` gives the point, `w.sees(cam, point)` whether something stands before it, `K.cad().spots(list, {x0, y0, x1, y1}, {keep, mind})` a free place for each: list `{px, py, w, h, on, prio}` → `x, y, ok, lead` (line from the point `px, py` to the sign, `[dx, dy]` or null). Draw them with `svgPaint` in an SVG over the canvas (`pointer-events: none`; what can be pressed is a button of its own).
 A window may have its own arrows and plates: `arrows: function (ids, view)` → true = these lines have their arrows here, `signs: function (item, view)` → true = its plate with letters is here (for a window that leaves out items with `paint` → `{a: 0}`).
 Four windows cost 3 to 6 ms of script a picture. While the eye walks draw every frame, else not.
@@ -195,3 +197,26 @@ A user's own pressure (rating) is kept in psig and shown through `cx.o.fmt(v, 'p
 5. In the page: Live of the simulator and Mini WellOS at 1440x900, 1366x633, 820x1180, 390x844: no scroll of the page, the corner free.
 
 Limits: letters 11 px, targets 40 px for fingers, at rest no drawing, `_simview-limits.js` (`view`) for time and shapes, 5 MB after 25 times in and out.
+
+## 5 Record of 6.7
+
+**Built.** The base (kit, picker on both pages, looks and windows of the CAD model, record per well, bench and check tool), then the six views, each built in its own branch, checked by a second engineer against the raw state of
+the engine in all 70 cases, and joined. All six are `ready`. CAD model and P&ID stay the standard; who never picked a view sees what 6.6 showed.
+
+**Added to kit and CAD model by the builders**, all optional, nothing changes without them: `there` (4.2), `room`, `never`, `up`, `clear`, `filler`, the plate that goes with its item (4.3), `plate`, `arrows` and `signs` of one window, `gone` (4.5).
+
+**Corrected when the views were joined**
+- A picture that was given up while it was still being built was built to its end: after fast switching up to three lay on each other for some seconds, each with its own graphics context, and one that failed left its sheet in the page.
+  Now it stops at its next step and leaves nothing (`gone`; `simview-giveup.test.js`). The picture of the other kind (the P&ID behind 2D while a 3D view is on show) stays, paused and hidden, on purpose: 3D|2D changes at once.
+- Mini WellOS, Form data: a well without entries showed 69 °F behind the choke against 126 °F on the simulator page (the sample flow of the engine holds the numbers of the old laws, for the frozen engines). It now has the numbers of the
+  simulator page, and a well with entries runs on them although that page was not opened since the start of the app (`livedata-form67.test.js`). The simulator page itself always starts from its own calculation and never had the fault.
+- Tests that list the pictures of the View menu word for word: `simview-host` SVH1, SVH1b, SVH3, SVH5, `simview-wellos` SVW4, SVW8, SVW9, `wts-content64` CT7.
+- `simview-bench --text`: a line under a layer with a `z-index` counted as running through the text over it (titles of the curves of Process train).
+- Search box ("Zero skin", worst-case discharge of Nodal Analysis): in a low window the field stood under the lower edge, because only the page was slid and not the box inside it; the jump looks at the place once more when the heights of the opened tab stand (`ui-kit64` UX7b).
+
+**Measured** (Chromium, software graphics): 57 changes that pass every ordered pair of the six views, CAD model and P&ID, at x10, with ESD, reset, items in and out, V-101 out, metric, 1,5, full screen; on the simulator page (1440x900 and 390x844), in Mini WellOS with
+Form data and with Modbus data, then four changes of well: no page error, one graphics context, no second picture, no scroll of the page. Memory after 8, 32 and 64 changes: 32.1, 34.2 and 35.2 MB on the simulator page, 30.3, 32.1 and 32.9 MB in Mini WellOS (it keeps the past of the readings meanwhile); listeners and page nodes stay level.
+Frames a second at x10 at 1440x900: CAD model 38 to 60, the views 43 to 61. CAD model and P&ID are the same as in 6.6 to the pixel in R01, R05, R30, S09, F06 and W04, on the screen and in the report picture (but for the date and time of day printed on it).
+
+**Known limits.** Checked in Chromium only, not on a device. Hand valves stand by the line-up, ratings are examples until the user confirms them, the advice at the stops of Walk the line is ours: all three say so. With software graphics the 3D views
+draw fewer pictures. Quick Report keeps no pictures of pages (as before); the report of the page has the view on show.
