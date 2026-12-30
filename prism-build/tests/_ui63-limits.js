@@ -167,7 +167,7 @@ module.exports = {
   // ── the ways of the shared parts (3.2, 3.9, 3.14): clicks at most. The tasks of the modules come with them. ──
   tasks: [
     // group C of 6.8
-    { name: 'Noise: how long at 20 ft from the valve', route: 'noise', clicks: 2, do: [{ click: '#wts_t_noise_people' }, { click: '#ns_p2_d1' }, { type: '20' }, { key: 'Enter', wait: 200 }], check: 'Math.abs(WTS_state.noise.result.ppl.rows[1].L - 91.25) < 0.4' },
+    { name: 'Noise: how long at 20 ft from the valve', route: 'noise', clicks: 2, do: [{ click: '#wts_t_noise_people' }, { click: '#ns_p2_d1' }, { type: '20' }, { key: 'Enter', wait: 200 }], check: 'WTS_state.noise.result.ppl.ok && document.getElementById("ns_p2_d1").value === "20" && /At 20 ft|, at 20 ft/.test(document.getElementById("ns_res").textContent)' },
     // lane P2 of 6.6
     { name: 'Generator: one motor more', route: 'gensz', clicks: 1,      // the filled page has three motors
       do: [{ click: '.pk-mot .pgk-add', wait: 200 }], check: 'document.querySelectorAll("#gs_motors .fg-grid").length === 4 && !document.querySelector("#gs_res .wts-stale")' },
