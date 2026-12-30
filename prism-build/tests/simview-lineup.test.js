@@ -68,5 +68,10 @@ module.exports = [
       const at = {}; js(cad.lay(v).valves).forEach((q) => { at[q[0]] = q[3]; }); const len = (pts) => pts.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1], p[2] - pts[i][2]), 0), sum = (l) => l.reduce((a, p) => a + len(p), 0); assert.ok(Math.abs(sum(W.map((w) => w.pts)) - sum(js(cad.routes(v)).filter((r) => r[0].split(' ').some((l) => N.lines[l])).map((r) => r[1]))) < 0.4, c.id + ': the pipes keep their length');
       if (c.id === 'R01') { const b = W.filter((w) => w.ids[0].slice(0, 13) === 'heater_bypass'); assert.deepStrictEqual(b.map((w) => w.ids[0]), ['heater_bypass:0', 'heater_bypass:1']); assert.deepStrictEqual(b[0].pts[b[0].pts.length - 1], at.htr_byp); }
     });
+  } },
+  { name: 'VL6b a check valve before a shut valve is no way out: production line with XV-501 shut and the well shut in at CK-101 holds its pressure, and says so; with XV-501 open it does not', wp: WP, opts: OPTS, run(app, assert) {
+    const L = lib(app), v = views(app, /^R07$/)[0][1], N = L.net(v), held = (o) => js(L.parts(N, Object.assign(js(L.statesOf(v, {})), o)).filter((c) => L.trapped(c, N)).map((c) => [c.pieces.indexOf('choke_heater:0') >= 0, js(c.shut).sort().join('+')])).filter((q) => q[0]).map((q) => q[1]);
+    assert.deepStrictEqual(held({}), []); assert.deepStrictEqual(held({ ck_g1: 0 }), [], 'the line takes it through NRV-501'); assert.deepStrictEqual(held({ xv501: 0 }), [], 'the well feeds it'); assert.deepStrictEqual(held({ ck_g1: 0, xv501: 0 }), ['ck_g1+ck_g4+xv501']); assert.deepStrictEqual(held({ ck_g1: 0, xv501: null }), [], 'nobody knows XV-501: not claimed');
+    const j = L.job(v, N, L.statesOf(v, {}), 'leg', String); assert.ok(j.before.some((t) => /both beans/.test(t))); assert.ok(/^Close the adjustable choke first/.test(js(L.job(v, N, L.statesOf(v, {}), 'shut', String).before).filter((t) => /Close/.test(t))[0]));
   } }
 ];
