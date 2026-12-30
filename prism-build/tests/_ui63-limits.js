@@ -76,6 +76,7 @@ module.exports = {
     pumpsz: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     arc: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     aircomp: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
+    gascloud: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.8: fields left, drawing and distances right
     flare: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: each of its tabs
     flareghg: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: fields left, results right
     dispersion: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: fields left, results right

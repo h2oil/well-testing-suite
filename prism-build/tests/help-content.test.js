@@ -29,13 +29,13 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
   .map((g) => '48-calc-help-' + g + '.js');
 const KB = 1000;
 const CAPS = {
-  '49-calc-help.js': 59.25, '49-calc-help-dock.js': 42.25, '49-calc-help-print.js': 15.9, '48-calc-help-start.js': 26.35, '48-calc-help-overview.js': 7.65, '48-calc-help-simcourse.js': 42.15,
+  '49-calc-help.js': 59.25, '49-calc-help-dock.js': 42.25, '49-calc-help-print.js': 15.9, '48-calc-help-start.js': 26.9, '48-calc-help-overview.js': 7.65, '48-calc-help-simcourse.js': 42.15,
   '48-calc-help-wpcourse.js': 9.95, '48-calc-help-manifest.js': 9.2, '48-calc-help-t-start.js': 16.25, '48-calc-help-t-process.js': 3.45, '48-calc-help-t-wells.js': 15.6, '48-calc-help-t-wts.js': 81.8,
   '48-calc-help-t-schematic.js': 57.95, '48-calc-help-t-prism.js': 151.3, '48-calc-help-t-gaslift.js': 24.45, '48-calc-help-t-gasdeliv.js': 11.8, '48-calc-help-t-oilipr.js': 10.35,
   '48-calc-help-t-buildup.js': 43.56, '48-calc-help-t-wellperf.js': 117, '48-calc-help-t-welldyn.js': 42, '48-calc-help-t-testlog.js': 34.7, '48-calc-help-t-wellpages.js': 12.25,
   '48-calc-help-t-flowline.js': 40.8, '48-calc-help-t-hydrate.js': 24, '48-calc-help-t-cheminj.js': 35.3, '48-calc-help-t-gasmeter.js': 16.91, '48-calc-help-t-oilmeter.js': 20.99,
   '48-calc-help-t-proving.js': 17.45, '48-calc-help-t-sepqc.js': 18.5, '48-calc-help-t-modbus.js': 31.65, '48-calc-help-t-wellos.js': 26.6, '48-calc-help-t-historian.js': 14.7,
-  '48-calc-help-t-choke.js': 26.6, '48-calc-help-t-esd.js': 21.4, '48-calc-help-t-h2sroe.js': 9.35, '48-calc-help-t-separation.js': 26.75, '48-calc-help-t-flare.js': 27.6,
+  '48-calc-help-t-choke.js': 26.6, '48-calc-help-t-esd.js': 21.4, '48-calc-help-t-h2sroe.js': 9.35, '48-calc-help-t-separation.js': 26.75, '48-calc-help-t-flare.js': 33.3, '48-calc-help-t-gascloud.js': 12.45,
   '48-calc-help-t-emissions.js': 12.33, '48-calc-help-t-wellkill.js': 31.35, '48-calc-help-t-integrity.js': 31.9, '48-calc-help-t-wellfluids.js': 19.2, '48-calc-help-t-fluids.js': 24.5,
   '48-calc-help-t-sizing.js': 23.6, '48-calc-help-t-electrical.js': 21.75,
 };
@@ -296,7 +296,9 @@ const CAPS = {
 // 6.7, the six views of the well test package (docs/VIEWS-PLAN.md 4.10; the same rule, measured need): seven topics in t-wts (52 → 81.8 kB, measured 81,716 B; guide 60 → 87.9 KiB), one in t-wellos
 // (23.35 → 26.6, 26,564 B; guide 25.5 → 28.2 KiB), three tasks (start 24.7 → 26.35; 28 → 31 tasks), seven pictures in the list (manifest 9 → 9.2). SUM_CAP 1321.5 → 1354.9 kB (measured 1,354,823),
 // GZIP_CAP 441.8 → 453.0 kB. Images 9.75 → 10.05 MB (10,036,008 B, 240 files). For the owner's sign-off with the other raises.
-const SUM_CAP = 1355.3 * KB, GZIP_CAP = 453.0 * KB;
+// 6.8, group B (docs/UI-PLAN.md 6.3; the same rule): Flammable Gas Cloud in three topics (new file t-gascloud), the oil burner on Flare Simulation (t-flare 27.6 → 33.3 kB, guide 18.6 KiB),
+// one task (start 26.35 → 26.9; 31 → 32 tasks). Measured with this group alone; the lead adds the differences of the groups. No new shot.
+const SUM_CAP = 1373.7 * KB, GZIP_CAP = 459.5 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 6.4: modules whose topics belong to their tabs. tests/help-topics.test.js opens every tab of them and checks labels, fields, bold words, marks and examples; here they
 // are read as texts only (their page opens empty, without the fields).
@@ -316,7 +318,7 @@ const PARTS = ['prism', 'wts', 'buildup', 'cheminj', 'wellperf', 'welldyn', 'sch
 // 5.4 (P-O1): wellperf measured 26,107 B; 5.3 (O53-1): measured 24,459 / 6,693 B
 // 5.4 (P-O1): wellperf measured 26,107 B; 5.3 (O53-1): measured 24,459 / 6,693 B
 const GUIDE_CAP_KB = { wts: 20.4 };   // 6.4 (its picture waits for the model): wellos measured 6,486 B   // 6.3 (the two simulator pictures): wellos measured 6,471 B   // 5.6.7: wellos measured 6,285 B   // 5.6.1: historian measured 6,238 B
-const TOPIC_CAP_KB = { wts: 87.9, schematic: 65.3, prism: 174.9, gaslift: 28.3, buildup: 48.4, wellperf: 135, welldyn: 45.8, testlog: 38.9, wells: 14, flowline: 26.4, lineheat: 17.4, pipelife: 16.9, cheminj: 48, proving: 21.65, sepqc: 22.83, modbus: 36, wellos: 28.2, historian: 17, sephand: 19.5, wellkill: 36, integrity: 37.6, bottomsup: 20.2, prv: 14.95 };   // topics by tab, menu and card; measured in the join of 6.6: flowline 25,162 B, cheminj 48,2xx B
+const TOPIC_CAP_KB = { wts: 87.9, schematic: 65.3, prism: 174.9, gaslift: 28.3, buildup: 48.4, wellperf: 135, welldyn: 45.8, testlog: 38.9, wells: 14, flowline: 26.4, lineheat: 17.4, pipelife: 16.9, cheminj: 48, proving: 21.65, sepqc: 22.83, modbus: 36, wellos: 28.2, historian: 17, sephand: 19.5, wellkill: 36, integrity: 37.6, bottomsup: 20.2, prv: 14.95, flare: 18.6 };   // topics by tab, menu and card; measured in the join of 6.6: flowline 25,162 B, cheminj 48,2xx B
 // 6.4: PRiSM has one topic per small tab, and its fields stand on different tabs: labels, coverage, marks and examples are compared view by view in
 // the test file named here; this file keeps texts, links, sizes and pictures.
 const OWN_PAGE_TEST = { prism: 'help-prism.test.js' };
@@ -820,7 +822,7 @@ function otherIssues(C, ctx) {
     if (size(t) > 1024) out.push(w + ': over 1 kB');
     (t.steps || []).forEach((s, j) => { if (s.route && !ctx.routes.has(s.route)) out.push(w + '.steps[' + j + ']: route ' + s.route + ' is not live'); });
   });
-  if ((C.factories || []).some((f) => f && f.group === 'start') && ((C.tasks || []).length < 10 || C.tasks.length > 31)) out.push('tasks: 10–31 "How do I…" tasks expected');   // 6.0: four Well Schematic Builder tasks (23 → 27)   // 5.6.1: the surge tank task (22 → 23, measured need)
+  if ((C.factories || []).some((f) => f && f.group === 'start') && ((C.tasks || []).length < 10 || C.tasks.length > 32)) out.push('tasks: 10–32 "How do I…" tasks expected');   // 6.0: four Well Schematic Builder tasks (23 → 27)   // 5.6.1: the surge tank task (22 → 23, measured need)
   (C.start || []).filter((t) => t.quick).forEach((t) => topicIssues('start ' + t.id, t, (m) => out.push(m), ''));
   const CK = new Set((C.COURSES || [['sim'], ['wellperf']]).map((c) => c[0]));
   (C.course || []).forEach((x, i) => {

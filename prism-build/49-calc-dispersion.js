@@ -310,6 +310,7 @@
 
     G.WTS_dispersion_compute = compute;
     G.WTS_dispersion_sigma = sigma;
+    G.WTS_dispersion_windExp = P_EXP;                 // 6.8: read by 40-calc-cloud.js
     G.WTS_dispersion_limits = DEF_LIMITS;
 
     // ── Page ─────────────────────────────────────────────────────────

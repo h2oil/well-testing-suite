@@ -2177,7 +2177,7 @@ const __NAV_ORDER = [
     'wellos', 'modbus', 'historian',
     'esdhi', 'esdlo', 'hydrate', 'cheminj', 'liquidline', 'pipelife', 'h2sroe', 'wellkill', 'complfluids',
     'sep', 'seprate', 'sephand', 'heater', 'vessel', 'tank', 'pumpsz', 'arc', 'aircomp',
-    'flare', 'flareghg', 'dispersion', 'prv', 'flamearr',
+    'flare', 'flareghg', 'dispersion', 'gascloud', 'prv', 'flamearr',
     'gascalc', 'fluid', 'gaspvt', 'chem', 'scale', 'gensz', 'cablesz', 'vdrop', 'elec', 'units', 'analogsig'
 ];
 // Hubs: one sidebar entry for closely related calculators. Every member keeps its own route,
@@ -7910,10 +7910,13 @@ function renderFlare(body) {
     // The case the page shows: the fields as they were read last, in their stored units (MMSCFD, BTU/SCF, m, m/s, °C). The drawings run on every frame and
     // must not read a number that is being typed, nor the unit on the screen.
     let flIn=null;
-    const FL_ALL=['fl_flow','fl_nhv','fl_mw','fl_eff','fl_H','fl_D','fl_F','fl_tau','fl_W','fl_Wd','fl_Ta','fl_eta','fl_ambN'];
+    // 6.8: 'What burns' = oil: the fields fb_* and WTS_burner_compute (prism-build/40-calc-burner.js, 48-calc-pk-burner.js). A project without the choice is a gas flare.
+    const FB=window.WTS_burnerForm&&window.WTS_burner_compute?window.WTS_burnerForm:null, FL_OIL=FB?['fl_fuel'].concat(FB.IDS):[];
+    const FL_ALL=['fl_flow','fl_nhv','fl_mw','fl_eff','fl_H','fl_D','fl_F','fl_tau','fl_W','fl_Wd','fl_Ta','fl_eta','fl_ambN'].concat(FL_OIL);
     const flCanon=fn=>window.WTS_units&&WTS_units.runCanonical?WTS_units.runCanonical(fn):fn();
-    const flRead=()=>{ const o={}; flCanon(()=>FL_ALL.forEach(id=>{ const e=$(id); o[id]=e?String(e.value):''; })); flIn=o; };
+    const flRead=()=>{ const o={}; flCanon(()=>FL_ALL.forEach(id=>{ const e=$(id); o[id]=!e?'':e.type==='checkbox'?(e.checked?'1':''):String(e.value); })); flIn=o; };
     const fv=id=>{ if(!flIn) flRead(); return flIn[id]; };
+    const flOil=()=>!!FB&&fv('fl_fuel')==='oil';
     // 6.6: the drawings take whatever box the page has, and speak the unit of the header: lengths in ft or m (grid lines at round numbers of that unit),
     // levels in Btu/hr/ft² or kW/m², wind in mph or m/s. All sums stay in metres.
     const flU=()=>_uMetric()?{k:1,u:'m'}:{k:1/0.3048,u:'ft'}, flLen=m=>{ const u=flU(); return fmt(m*u.k,0)+' '+u.u; };
@@ -7942,6 +7945,7 @@ function renderFlare(body) {
         <div class="card">
           <div class="card-title">Flare Rate & Gas</div>
           <div class="fg">
+            ${FB?FB.fuel():''}
             <div class="fg-item"><label>Gas Flow Rate (MMSCFD)</label><input type="number" id="fl_flow" value="10" step="0.1"><span id="fl_flow_si" style="font-size:10px;color:var(--text3)"></span></div>
             <div class="fg-item"><label>Net Heating Value (BTU/SCF)</label><input type="number" id="fl_nhv" value="1000" step="10"><span id="fl_nhv_si" style="font-size:10px;color:var(--text3)"></span></div>
             <div class="fg-item"><label>Molecular Weight (g/mol)</label><input type="number" id="fl_mw" value="20" step="0.5"></div>
@@ -7957,6 +7961,7 @@ function renderFlare(body) {
               <span style="font-size:10px;color:var(--text3)">Calculated from flow &divide; tip area (continuity). Updates live as flow or diameter changes.</span></div>
           </div>
         </div>
+        ${FB?FB.fields():''}
         <div class="card">
           <div class="card-title">API 521 Radiation Parameters</div>
           <div class="fg">
@@ -8337,7 +8342,33 @@ function renderFlare(body) {
         return {Uflow,c,M,choked:M>=1,U:Math.min(Uflow,c*Math.sqrt(2/(FL_K+1))),P0:14.7*M/Math.pow(2/(FL_K+1),(FL_K+1)/(2*(FL_K-1)))};
     }
     function flVelocity(v){ const e=$('fl_V'), t=v==null?'':v.toFixed(2); if(!e||(t===flVel&&e.value!=='')) return; flVel=t; if(t!==''&&e.getAttribute('data-wts-unit-cat')&&window.WTS_units) WTS_units.applyCanonical(e,+t); else e.value=t; }
+    const flLevels=()=>[
+            {lev:1.58,  lbl:'500 BTU/hr/ft\u00b2 — Continuous exposure (clothing)',col:'#3fb950'},
+            {lev:4.73,  lbl:'1500 BTU/hr/ft\u00b2 — 2–3 min emergency action',     col:'#d29922'},
+            {lev:6.31,  lbl:'2000 BTU/hr/ft\u00b2 — Up to 30 s emergency action', col:'#f0883e'},
+            {lev:9.46,  lbl:'3000 BTU/hr/ft\u00b2 — Urgent emergency action',     col:'#f85149'},
+    ];
+    // 6.8, oil burner: the level where people stand is the ground of the pictures. people = the direction from the burner head to the rail: a along the wind, c across it.
+    // The ring of a level goes through its place in the table, around the point under the middle of the flame.
+    let flOilKey='', flOilFp=null;
+    function flBurner(){
+        const key=JSON.stringify([FL_OIL.map(fv),fv('fl_tau'),fv('fl_W'),fv('fl_Wd'),customThresholds]); if(key===flOilKey&&flOilFp) return flOilFp;
+        const r=window.WTS_burner_compute(FB.input(fv)); flOilKey=key;
+        if(!r.ok) return flOilFp={invalid:FB.words(r),bad:r.bad};
+        const w=fv('fb_side')==='along'?'along':fv('fb_side')==='away'?'away':'toward', people={a:w==='toward'?1:w==='away'?-1:0,c:w==='along'?1:0,w}, al=w==='away'?r.v.ang*Math.PI/180:0;
+        const H=w==='away'?r.dH:Math.max(0,r.dH), cx=r.L_m/2*Math.cos(al), cy=H+r.L_m/2*Math.sin(al), std=flLevels(), all=[...std,...customThresholds.map(t=>Object.assign({},t))];
+        all.forEach(t=>{ const x=r.reach(t.lev,w,false).x; t.gradeDist=x; t.most=null; t.ground=x==null?null:Math.hypot(people.a*x-cx,people.c*x); t.dist=x==null?0:Math.hypot(t.ground,cy); });
+        all.sort((a,b)=>a.dist-b.dist);
+        const Uw0=parseFloat(fv('fl_W')), Wfrom=(parseFloat(fv('fl_Wd'))||0)%360;
+        return flOilFp={burner:r,people,boom:r.v.boom,std,H,D:0.6,D_in:24,flow:r.v.qg,L_m:r.L_m,L_ft:r.L_m/0.3048,tiltDeg:90-al*180/Math.PI,tiltRad:Math.PI/2-al,flameCX:cx,flameCY:cy,Q_BTU_hr:r.Q_BTU_hr,Q_kW:r.Q_kW,F:r.v.F,tau:r.v.tau,
+            Uw:isFinite(Uw0)?Math.max(Uw0,0.1):5,Wfrom,WdirRad:((Wfrom+180)%360)*Math.PI/180,allThresh:all,noiseThresh:[],choked:false,ambN:0,ambDist:0,splAtDist:()=>NaN};
+    }
+    // a distance from the flare (gas: downwind; oil burner: towards the people) as east and north
+    const flAt=(fp,d)=>{ const s=Math.sin(fp.WdirRad), c=Math.cos(fp.WdirRad), p=fp.people; return p?[d*(p.a*s+p.c*c),d*(p.a*c-p.c*s)]:[d*s,d*c]; };
+    // the rail: a line across the way to it, on the level of the people
+    const flRail=fp=>{ const m=flAt(fp,fp.boom), n=flAt(fp,1), h=Math.max(6,fp.boom*0.4); return [m,[m[0]-n[1]*h,m[1]+n[0]*h],[m[0]+n[1]*h,m[1]-n[0]*h]]; };
     function flareInputErrors(){
+        if(flOil()) return flBurner().invalid||[];
         const raw=id=>{ const t=String(fv(id)).trim(); return t===''?NaN:parseFloat(t); };
         const e=[], v={flow:raw('fl_flow'),nhv:raw('fl_nhv'),mw:raw('fl_mw'),eff:raw('fl_eff'),H:raw('fl_H'),D:raw('fl_D'),F:raw('fl_F'),tau:raw('fl_tau'),W:raw('fl_W'),Ta:raw('fl_Ta')};
         if(!(v.flow>0)) e.push('Gas flow rate must be greater than zero');
@@ -8360,6 +8391,7 @@ function renderFlare(body) {
         errs.forEach((m,i)=>ctx.fillText(m, W/2, Hc/2+12+18*i-9*(errs.length-1)));
     }
     function getFlameParams(){
+        if(flOil()) return flBurner();
         const inErr=flareInputErrors();
         if(inErr.length) return {invalid:inErr};
         const flow=parseFloat(fv('fl_flow'))||10;   // MMSCFD
@@ -8415,12 +8447,7 @@ function renderFlare(body) {
         // Standard API 521 permissible design radiation levels (personnel, excl.
         // solar). Wording per the API 521 table: 1500 = emergency action 2-3 min,
         // 2000 = emergency action up to 30 s, 3000 = urgent emergency action.
-        const stdThresh=[
-            {lev:1.58,  lbl:'500 BTU/hr/ft\u00b2 — Continuous exposure (clothing)',col:'#3fb950'},
-            {lev:4.73,  lbl:'1500 BTU/hr/ft\u00b2 — 2–3 min emergency action',     col:'#d29922'},
-            {lev:6.31,  lbl:'2000 BTU/hr/ft\u00b2 — Up to 30 s emergency action', col:'#f0883e'},
-            {lev:9.46,  lbl:'3000 BTU/hr/ft\u00b2 — Urgent emergency action',     col:'#f85149'},
-        ];
+        const stdThresh=flLevels();
         const allThresh=[...stdThresh,...customThresholds];
 
         // Point-source model: r = sqrt(F * tau * Q_kW / (4pi * I))
@@ -8713,7 +8740,7 @@ function renderFlare(body) {
         const tipR=fp.L_m*Math.sin(fp.tiltRad), tipY=fp.H+fp.L_m*Math.cos(fp.tiltRad)*1.06, zones=fp.allThresh.filter(t=>t.dist>=0.5);
         // Heat zones only — the noise contours have their own drawing (they reach many times as far)
         const maxR=Math.max(...fp.allThresh.map(t=>t.dist), fp.H*1.2, fp.L_m, 20);
-        const cam=flCam(W,Hc,maxR,zones.map(t=>({x:fx,y:fy,z:fz,r:t.dist})),[[0,0,0],[0,fp.H,0],[tipR*wSin,tipY,tipR*wCos]]), proj=cam.proj;
+        const cam=flCam(W,Hc,maxR,zones.map(t=>({x:fx,y:fy,z:fz,r:t.dist})),[[0,0,0],[0,fp.H,0],[tipR*wSin,tipY,tipR*wCos]].concat(fp.people?flRail(fp).map(p=>[p[0],0,p[1]]):[])), proj=cam.proj;
 
         ctx.fillStyle='#080c12'; ctx.fillRect(0,0,W,Hc);
         // On the ground stands only what is reached there: the ring where the dome of a level cuts it. Downwind of the stack it lies at the distance of the table (t.gradeDist).
@@ -8725,6 +8752,7 @@ function renderFlare(body) {
         zones.slice().sort((a,b)=>b.dist-a.dist).forEach(t=>drawDome3D(ctx, proj, fx, fy, fz, t.dist, t.col, { custom: !!t.custom, alpha: t.custom ? 0.11 : 0.085 }));
         flScale(ctx,W,Hc,cam,step);
 
+        if(fp.people) flBoom3(ctx,proj,fp); else {
         // ── Stack (cylinder outline)
         const sD=fp.D;
         const sBot=proj(0,0,0), sTop=proj(0,fp.H,0);
@@ -8736,6 +8764,7 @@ function renderFlare(body) {
         ctx.lineTo(sTop.x+wTop,sTop.y);
         ctx.lineTo(sBot.x+wBot,sBot.y);
         ctx.closePath(); ctx.fill(); ctx.strokeStyle='#667'; ctx.lineWidth=1; ctx.stroke();
+        }
 
         // ── Animated flame (tilted in wind direction)
         time3d+=0.028;
@@ -8767,11 +8796,11 @@ function renderFlare(body) {
 
         // ── Names: at the ring downwind with its distance from the stack; a level that never comes down to grade has its name on top of its dome
         flNames(ctx,zones.map(t=>{
-            const p=t.ground!=null?proj(t.gradeDist*wSin,0,t.gradeDist*wCos):proj(fx,fy+t.dist,fz);
+            const g=flAt(fp,t.gradeDist||0), p=t.ground!=null?proj(g[0],0,g[1]):proj(fx,fy+t.dist,fz);
             return {x:p.x+6,y:p.y-3,col:t.col,t:flLev(t)+(t.ground!=null?' \u00b7 '+flLen(t.gradeDist):', not at grade as drawn')};
         }),[0,0,W,Hc-34]);
         flKey(ctx,10,10,W,flHeatKey(fp));
-        const cr=Hc<330||!flWide(W)?28:40, tw=['Wind '+flWind(fp.Uw),'from '+fp.Wfrom+'\u00b0 | Tilt '+fmt(fp.tiltDeg,1)+'\u00b0'];
+        const cr=Hc<330||!flWide(W)?28:40, tw=['Wind '+flWind(fp.Uw),'from '+fp.Wfrom+'\u00b0'+(fp.people?'':' | Tilt '+fmt(fp.tiltDeg,1)+'\u00b0')];
         if(flWide(W)) flCompass(ctx,W-60,cr+16,cr,fp,camTheta,tw); else flCompass(ctx,cr+20,Hc-cr-38,cr,fp,camTheta,tw);
 
         // Guard against queueing when user has just switched to 2D
@@ -8779,6 +8808,12 @@ function renderFlare(body) {
         else flareAnim=null;
     }
 
+    // the boom with the burner head, and the rail (oil burner)
+    function flBoom3(ctx,proj,fp){
+        const l=(a,b,col,w)=>{ const p=proj(a[0],a[1],a[2]), q=proj(b[0],b[1],b[2]); ctx.strokeStyle=col; ctx.lineWidth=w; ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(q.x,q.y); ctx.stroke(); }, R=flRail(fp);
+        l([0,fp.H,0],[R[0][0],0,R[0][1]],'#8b949e',2.5); l([R[1][0],0,R[1][1]],[R[2][0],0,R[2][1]],'#58a6ff',3);
+        const n=proj(R[2][0],0,R[2][1]); ctx.fillStyle='#58a6ff'; ctx.font='bold 11px sans-serif'; ctx.textAlign='left'; ctx.fillText('Rail',n.x+5,n.y-4);
+    }
     // ── 2D drawings: one frame for all four ──────────
     // The part of the world that is seen: x0..x1 (m, from the stack) by y0..y1 at zoom 1, the same metres along both axes, zoom and drag from the middle. `ground`: room to spare goes above, not under the ground.
     function flBox(W,Hc,x0,x1,y0,y1,zoom,panX,panY,ground){
@@ -8825,10 +8860,18 @@ function renderFlare(body) {
     }
     const flRing=(ctx,v,x,y,r)=>{ ctx.beginPath(); ctx.ellipse(v.wx(x),v.wy(y),r*v.sx,r*v.sy,0,0,Math.PI*2); };
     function flGroundLine(ctx,v){ if(!(v.yMin<=0&&v.yMax>=0)) return; ctx.strokeStyle='#654'; ctx.lineWidth=2; ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(v.ML,v.wy(0)); ctx.lineTo(v.ML+v.PW,v.wy(0)); ctx.stroke(); ctx.fillStyle='rgba(100,80,60,0.10)'; ctx.fillRect(v.ML,v.wy(0),v.PW,v.MT+v.PH-v.wy(0)); }
+    // the boom from the side; with the wind along the rail it lies behind the picture and only its rail is seen
+    function flBoom2(ctx,v,fp){
+        const a=fp.people.a, y=v.wy(0), x=v.wx(a*fp.boom); ctx.setLineDash([]); ctx.strokeStyle='#58a6ff'; ctx.lineWidth=3; ctx.beginPath();
+        if(!a){ ctx.setLineDash([8,5]); ctx.moveTo(v.ML,y); ctx.lineTo(v.ML+v.PW,y); ctx.stroke(); ctx.setLineDash([]); return; }
+        ctx.moveTo(x,y); ctx.lineTo(a>0?v.ML+v.PW:v.ML,y); ctx.stroke(); ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x,y-Math.max(8,1.1*v.sy)); ctx.stroke();
+        ctx.strokeStyle='#8b949e'; ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(v.wx(0),v.wy(fp.H)); ctx.stroke();
+    }
     function flStack(ctx,v,fp){      // stack and flame from the side
         const sW=Math.max(4,fp.D*v.sx*3), x=v.wx(0)-sW/2, top=v.wy(fp.H), h=v.wy(0)-top, g=ctx.createLinearGradient(x,top,x+sW,top);
+        if(fp.people) flBoom2(ctx,v,fp); else {
         g.addColorStop(0,'#4a5568'); g.addColorStop(0.5,'#8b949e'); g.addColorStop(1,'#4a5568');
-        ctx.fillStyle=g; ctx.fillRect(x,top,sW,h); ctx.strokeStyle='#30363d'; ctx.lineWidth=1; ctx.strokeRect(x,top,sW,h);
+        ctx.fillStyle=g; ctx.fillRect(x,top,sW,h); ctx.strokeStyle='#30363d'; ctx.lineWidth=1; ctx.strokeRect(x,top,sW,h); }
         const bx=v.wx(0), tx=v.wx(fp.L_m*Math.sin(fp.tiltRad)), ty=v.wy(fp.H+fp.L_m*Math.cos(fp.tiltRad)), hw=Math.max(fp.D*2.5,1.2)*v.sx, f=ctx.createLinearGradient(bx,top,tx,ty);
         f.addColorStop(0,'rgba(255,230,80,.92)'); f.addColorStop(0.4,'rgba(255,120,20,.75)'); f.addColorStop(1,'rgba(180,20,0,.08)');
         ctx.beginPath(); ctx.moveTo(bx-hw*0.6,top); ctx.quadraticCurveTo(bx+(tx-bx)*0.35-hw*0.4,top+(ty-top)*0.4,tx,ty); ctx.quadraticCurveTo(bx+(tx-bx)*0.35+hw*0.4,top+(ty-top)*0.4,bx+hw*0.6,top); ctx.fillStyle=f; ctx.fill();
@@ -8858,12 +8901,12 @@ function renderFlare(body) {
         flGroundLine(ctx,v);
         const tip=flStack(ctx,v,fp);
         // where a level comes down to grade: a dot on the ground with the distance of the table
-        const down=zones.filter(t=>t.gradeDist!=null), names=zones.map(t=>({x:v.wx(cx+t.dist*0.72),y:v.wy(cy+t.dist*0.72),col:t.col,t:flLev(t)}));
-        down.forEach(t=>{ ctx.beginPath(); ctx.arc(v.wx(t.gradeDist),v.wy(0),3.5,0,Math.PI*2); ctx.fillStyle=t.col; ctx.fill(); names.push({x:v.wx(t.gradeDist)-(ctx.measureText(flLen(t.gradeDist)).width||0)-6,y:v.wy(0)-6,col:t.col,t:flLen(t.gradeDist)}); });
-        names.push({x:v.wx(0)+tip.w/2+6,y:v.wy(fp.H/2),col:'#c9d1d9',t:'H = '+flLen(fp.H)},{x:tip.x+8,y:tip.y-2,col:'#c9d1d9',t:'L = '+flLen(fp.L_m)+', '+fmt(fp.tiltDeg,1)+'\u00b0'});
-        if(!down.length) names.push({x:v.ML+6,y:v.wy(0)+13,col:'#c9d1d9',t:'As drawn, no level reaches the ground'});
+        const P=fp.people, down=P&&!P.a?[]:zones.filter(t=>t.gradeDist!=null), dx=P?P.a:1, names=zones.map(t=>({x:v.wx(cx+t.dist*0.72),y:v.wy(cy+t.dist*0.72),col:t.col,t:flLev(t)}));
+        down.forEach(t=>{ ctx.beginPath(); ctx.arc(v.wx(dx*t.gradeDist),v.wy(0),3.5,0,Math.PI*2); ctx.fillStyle=t.col; ctx.fill(); names.push({x:v.wx(dx*t.gradeDist)-(ctx.measureText(flLen(t.gradeDist)).width||0)-6,y:v.wy(0)-6,col:t.col,t:flLen(t.gradeDist)}); });
+        names.push(P?{x:v.wx(P.a*fp.boom)+4,y:v.wy(0)+13,col:'#58a6ff',t:P.a?'Rail '+flLen(fp.boom):'Rail, '+flLen(fp.boom)+' behind the picture'}:{x:v.wx(0)+tip.w/2+6,y:v.wy(fp.H/2),col:'#c9d1d9',t:'H = '+flLen(fp.H)},{x:tip.x+8,y:tip.y-2,col:'#c9d1d9',t:'L = '+flLen(fp.L_m)+(P?'':', '+fmt(fp.tiltDeg,1)+'\u00b0')});
+        if(!down.length&&!P) names.push({x:v.ML+6,y:v.wy(0)+13,col:'#c9d1d9',t:'As drawn, no level reaches the ground'});
         flNames(ctx,names,v.in);
-        flFrame(ctx,v,'Downwind of the stack','Height','Thermal Radiation \u2014 Elevation View, flame as drawn');
+        flFrame(ctx,v,P?'Downwind of the burner head':'Downwind of the stack',P?'Above the people':'Height','Thermal Radiation \u2014 Elevation View, flame as drawn');
         flFacts(ctx,W,v.ML+v.PW-8,v.MT+8,['Wind: '+flWind(fp.Uw)+' \u2192','Q = '+fmt(fp.Q_kW/1000,2)+' MW'],[]);
         flKey(ctx,v.ML+8,v.MT+8,W,flHeatKey(fp));
     }
@@ -8891,7 +8934,7 @@ function renderFlare(body) {
         flPaper(ctx,v);
         zones.slice().sort((a,b)=>b.ground-a.ground).forEach(t=>{ flRing(ctx,v,gx,gy,t.ground); ctx.fillStyle=t.col+'20'; ctx.fill(); });
         zones.forEach(t=>{ flRing(ctx,v,gx,gy,t.ground); ctx.strokeStyle=t.col+(t.custom?'ee':'cc'); ctx.lineWidth=t.custom?2.4:1.8; ctx.setLineDash(t.custom?[7,4]:[]); ctx.stroke(); ctx.setLineDash([]); });
-        const st=flStackMark(ctx,v);
+        const st=flStackMark(ctx,v); if(fp.people){ const R=flRail(fp); st.t='Burner head'; ctx.setLineDash([]); ctx.strokeStyle='#8b949e'; ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(v.wx(0),v.wy(0)); ctx.lineTo(v.wx(R[0][0]),v.wy(R[0][1])); ctx.stroke(); ctx.strokeStyle='#58a6ff'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(v.wx(R[1][0]),v.wy(R[1][1])); ctx.lineTo(v.wx(R[2][0]),v.wy(R[2][1])); ctx.stroke(); }
         if(Math.abs(gx)+Math.abs(gy)>0.01){
             ctx.beginPath(); ctx.arc(v.wx(gx),v.wy(gy),4,0,Math.PI*2);
             ctx.fillStyle='rgba(255,180,80,0.9)'; ctx.fill();
@@ -8900,7 +8943,7 @@ function renderFlare(body) {
         ctx.beginPath(); ctx.moveTo(v.wx(0),v.wy(0)); ctx.lineTo(v.wx(al*wSin),v.wy(al*wCos)); ctx.stroke();
         ctx.beginPath(); ctx.arc(v.wx(al*wSin),v.wy(al*wCos),4,0,Math.PI*2); ctx.fill();
         flCompass(ctx,v.ML+v.PW-44,v.MT+v.PH-44,32,fp,0);
-        flNames(ctx,zones.map(t=>({x:v.wx(t.gradeDist*wSin)+5,y:v.wy(t.gradeDist*wCos)-3,col:t.col,t:flLev(t)+' \u00b7 '+flLen(t.gradeDist)})).concat([st],zones.length?[]:[{x:v.ML+8,y:v.MT+14,col:'#c9d1d9',t:'As drawn, no level reaches the ground'}]),v.in);
+        flNames(ctx,zones.map(t=>{ const g=flAt(fp,t.gradeDist); return {x:v.wx(g[0])+5,y:v.wy(g[1])-3,col:t.col,t:flLev(t)+' \u00b7 '+flLen(t.gradeDist)}; }).concat([st],fp.people?[{x:v.wx(flRail(fp)[2][0])+5,y:v.wy(flRail(fp)[2][1])-3,col:'#58a6ff',t:'Rail'}]:[],zones.length?[]:[{x:v.ML+8,y:v.MT+14,col:'#c9d1d9',t:'As drawn, no level reaches the ground'}]),v.in);
         flFrame(ctx,v,'East','North','Thermal Radiation \u2014 Plan View, flame as drawn');
         if(zones.length) flKey(ctx,v.ML+8,v.MT+8,W,flHeatKey(fp));
     }
@@ -8913,6 +8956,7 @@ function renderFlare(body) {
         const ctx=ncvs.getContext('2d'), W=ncvs.width, Hc=ncvs.height;
         const fp=getFlameParams();
         if(fp.invalid){ flareDrawInvalid(ctx,W,Hc,fp.invalid); return; }
+        if(fp.burner){ noiseViewState=null; return; }      // no noise figure for an oil burner
 
         const R=Math.max(...fp.noiseThresh.map(n=>n.dist), 50)*1.1, v=flBox(W,Hc,-R,R,-R,R,noiseZoom,noisePanX,noisePanY), {ML,MT,PW,PH,wx,wy,sx,sy}=v, list=fp.noiseThresh.filter(n=>n.dist>=1);
         flPaper(ctx,v);
@@ -8957,6 +9001,7 @@ function renderFlare(body) {
         const ctx=ncvs.getContext('2d'), W=ncvs.width, Hc=ncvs.height;
         const fp=getFlameParams();
         if(fp.invalid){ flareDrawInvalid(ctx,W,Hc,fp.invalid); return; }
+        if(fp.burner){ noiseViewState=null; return; }      // no noise figure for an oil burner
 
         const R=Math.max(...fp.noiseThresh.map(n=>n.dist), 50)*1.08, v=flBox(W,Hc,-R,R,-R*0.08,Math.max(R,(fp.H+fp.L_m)*1.05),noiseZoom,noisePanX,noisePanY,true), {wx,wy}=v, list=fp.noiseThresh.filter(n=>n.dist>=1);
         flPaper(ctx,v,false);
@@ -8984,6 +9029,7 @@ function renderFlare(body) {
         const fp=getFlameParams();
         if(fp.invalid){ flareDrawInvalid(ctx,W,Hc,fp.invalid); return; }
 
+        if(fp.burner){ noiseViewState=null; return; }
         // Noise source at the flame centre: jet noise comes from along the flame, its centre is the usual single point for it.
         const wSin=Math.sin(fp.WdirRad), wCos=Math.cos(fp.WdirRad), nx=fp.flameCX*wSin, ny=fp.flameCY, nz=fp.flameCX*wCos;
         const list=fp.noiseThresh.filter(n=>n.dist>=1), maxR=Math.max(...fp.noiseThresh.map(n=>n.dist), 50), ground=n=>n.dist>ny?Math.sqrt(n.dist*n.dist-ny*ny):null;
@@ -9085,9 +9131,15 @@ function renderFlare(body) {
         // fl_V is auto-derived from flow + D + Ta; intentionally omitted from the
 // persisted list so a stale localStorage value can't override the calc.
 const flareIds=['fl_flow','fl_nhv','fl_mw','fl_eff','fl_H','fl_D','fl_F','fl_tau','fl_W','fl_Wd','fl_Ta','fl_eta','fl_ambN'];
-        saveInputs('flare',flareIds); flRead(); renderCustomRows(); window._flKeep=null;
+        flRead(); if(FB&&(flOil()||localStorage.getItem(LS_PREFIX+'flareoil'))) saveInputs('flareoil',FL_OIL);
+        saveInputs('flare',flareIds); renderCustomRows(); window._flKeep=null;
         // Input validation — getFlameParams() silently substitutes defaults for
         // blank/zero fields and negative flow gave NaN results.
+        if(flOil()){      // 6.8
+            const b=getFlameParams(); [...FL_OIL,'fl_tau'].forEach(id=>{ const e=$(id); if(e) e.classList.remove('input-err'); });
+            if(b.invalid){ (b.bad||[]).forEach(k=>{ const e=$({qg:'fb_g',tau:'fl_tau'}[k]||'fb_'+k); if(e) e.classList.add('input-err'); }); showErrors('fl_res',b.invalid); try{ drawFlare(); }catch(e){} return; }
+            $('fl_res').innerHTML=FB.html(b); window._flKeep=b; drawFlare(); return;
+        }
         const flErrs=validate([
             ['fl_flow','Gas Flow Rate',['required','positive']],
             ['fl_nhv','Net Heating Value',['required','positive']],
@@ -9207,6 +9259,7 @@ const flareIds=['fl_flow','fl_nhv','fl_mw','fl_eff','fl_H','fl_D','fl_F','fl_tau
     window.flareExportCSV=function(){
         const fp=getFlameParams();
         if(fp.invalid){ showErrors('fl_res',fp.invalid); return; }
+        if(fp.burner){ exportCSV('oil_burner_analysis.csv',['Parameter','Value','Unit'],FB.csv(fp)); return; }
         const rows=[
             ['Heat Release (BTU/hr)',fp.Q_BTU_hr.toFixed(0),'BTU/hr'],
             ['Heat Release (MW)',(fp.Q_kW/1000).toFixed(2),'MW'],
@@ -9232,6 +9285,7 @@ const flareIds=['fl_flow','fl_nhv','fl_mw','fl_eff','fl_H','fl_D','fl_F','fl_tau
     window.flareExportPDF=function(){
         const fp=getFlameParams();
         if(fp.invalid){ showErrors('fl_res',fp.invalid); return; }
+        if(fp.burner){ exportReport('Oil Burner Radiation Analysis','<table><tr><th>Parameter</th><th>Value</th><th>Unit</th></tr>'+FB.csv(fp).map(x=>'<tr>'+x.map(c=>'<td>'+_rEsc(c)+'</td>').join('')+'</tr>').join('')+'</table><p>Screening, provisional. '+_rEsc(FB.NOISE)+'</p>'); return; }
         const pair=(l,v)=>`<div class="pair"><span class="lbl">${l}</span><span class="val">${v}</span></div>`;
         let threshHTML='<table><tr><th>Threshold</th><th>kW/m²</th><th>BTU/hr/ft²</th><th>Radius from flame centre (m)</th><th>Radius (ft)</th><th>At grade from stack base (m)</th><th>At grade, at most: flame laid over by the wind (m)</th></tr>';
         fp.allThresh.forEach(t=>{
@@ -9276,6 +9330,7 @@ const flareIds=['fl_flow','fl_nhv','fl_mw','fl_eff','fl_H','fl_D','fl_F','fl_tau
     // fl_V is auto-derived from flow + D + Ta; intentionally omitted from the
     // persisted list so a stale localStorage value can't override the calc.
     const flareIds=['fl_flow','fl_nhv','fl_mw','fl_eff','fl_H','fl_D','fl_F','fl_tau','fl_W','fl_Wd','fl_Ta','fl_eta','fl_ambN'];
+    if(FB) loadInputs('flareoil',FL_OIL);
     loadInputs('flare',flareIds);
 
     // One-time migration: clear any legacy fl_V value sitting in the saved
@@ -9333,12 +9388,13 @@ const flareIds=['fl_flow','fl_nhv','fl_mw','fl_eff','fl_H','fl_D','fl_F','fl_tau
 
     // Guard: the user may have navigated away before the timer fires.
     // 6.6: the form of the page works its result out by itself as it opens.
+    if(FB&&!window.WTS_pageKit) $('fl_fuel').addEventListener('change',()=>window.calcFlare());
     if(window.WTS_processForms) flForm=window.WTS_processForms.flare(body,{
         view:id=>flView==='3d'?'3d':(id==='noise'?noiseSubView==='plan':heatSubView==='plan')?'plan':'side',
         pick:v=>{ if(v==='3d'){ $('fl_t1').click(); return; } $('fl_t2').click(); $(v==='plan'?'fl_hp':'fl_he').click(); $(v==='plan'?'fl_np':'fl_ns').click(); },
         zoom:(k,noise)=>{ flZoom(k,noise); drawFlare(); },
         reset:()=>{ camTheta=Math.PI/5; camPhi=Math.PI/7; camZoom=1; window.resetFlare2DView(); },
-        draw:()=>drawFlare(), hasImage:()=>!!flareBg
+        draw:()=>drawFlare(), hasImage:()=>!!flareBg, oil:()=>{ const e=$('fl_fuel'); return !!FB&&!!e&&e.value==='oil'; }
     })||null;
     if(flForm) { flareSI(); flSync(); return; }
     setTimeout(()=>{ if($('fl_flow')) calcFlare(); }, 120);

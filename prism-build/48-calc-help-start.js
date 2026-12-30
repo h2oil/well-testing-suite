@@ -85,6 +85,11 @@ S('wts', 'On Live press the button with the name of the view, over the picture a
 S('', 'Use the switches on top of the picture. ? explains the view on show.'),
 S('wellos', 'The same list stands over the picture there.'),
 S('', 'PDF or Quick Report take the view on show.')] },
+{ id: 'flameout', title: 'Find out how far gas reaches when the flare goes out', purpose: 'Which engines to stop and which places to clear, before it happens.', steps: [
+S('flare', 'Type rate, tip and wind of the test. Send to: Flammable Gas Cloud.'),
+S('gascloud', 'Type the gas analysis. Read Can burn out to and At grade ([[gascloud#cloud|how to read it]]).', 'distance of 50 % LFL; at grade'),
+S('gascloud', 'Open Worst weather and look at the night lines.'),
+S('dispersion', 'H2S in the gas? Send to: SO2 / H2S Dispersion, cold vent.', 'ppm downwind')] },
 { id: 'checklineup', title: 'Check the valve line-up before opening the well', purpose: 'Every hand valve looked at, and nothing shut in without a word.', steps: [
 S('wts', 'Rig-up: put in and take out what your spread has. Then choose the view Valve line-up ([[wts#lineup|how to read it]]).'),
 S('', 'Print the check sheet and walk the line with it.', 'open or shut, pressure read'),
