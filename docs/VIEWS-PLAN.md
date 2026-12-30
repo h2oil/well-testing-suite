@@ -118,6 +118,7 @@ All fields are optional. `view` = `WTS_simRig.view`; `part` = `{role, eq (item),
 | `key(view)` → text | what else the shapes of `add` / `drop` depend on: another text = built again (about 0.3 s, beside the old one). Not for things that move |
 | `add(m, view, api)` | parts of its own: `m.part({role, col, press, …own fields})` then `m.box(c, size, ex, ey)`, `cyl(a, b, r, seg, r2)`, `tube`, `rod`, `sweep(points, r, seg, bend, caps)`, `lathe`, `torus`, `beam`, `strip`, `poly(points)`. Metres; x to the flare, y up, z to the viewer. `press: 'id'` makes it pressable |
 | `drop(part, view)` → true | takes a part of the model out |
+| `never(id, view)` → true | this item is never in the picture: the line "Outside: …" of a phone does not name it |
 | `live(list, view, api)`, `draw(m, entry, view)` | parts that move: push `['x:name', eq, …numbers]` (rounded, so that an equal entry is not drawn again); `draw` builds each one |
 | `paint(part, view, base, api)` → `{c, a, lc, lw}` or null | colour, alpha (below 1 = glass, 0 = not there and not pressable), colour and width of its lines. Called for every part with each new state: no work in it, only a look into a table made in `seen`. `api.repaint()` when something of its own has changed |
 | `flags(list, view, {tier, report, set}, api)` → list | filters, changes or replaces the flags. One of its own: `{id, at: [x, y, z], tag, cells: [{pre, v, u}], words: [], status, say, item, rank}`, or `shape(f, {tier, measure, report, touch})` that writes `f.w, f.h, f.draw`. They look for a free place by themselves |
