@@ -27,7 +27,6 @@ function RIG() { return G.WTS_simRig; }
 // ═══ 1 The four windows ═════════════════════════════════════════════════
 // items: what belongs to it (an alarm there is its alarm). hide: items and lines of the neighbours that would stand in the way or in the air; the window leaves them out.
 // az, el, fov: from where. reads: [reading, name, shorter name], the first ones that the spread has. state: the word at the right end of the title
-var SEP_LINES = ['sep_flare', 'sep_bypass', 'psv_sep', 'sep_water', 'sep_oil', 'heater_sep', 'heater_out', 'heater_in', 'heater_bypass', 'choke_heater'];
 var CAMS = [
   { id: 'tree', name: 'Tree and choke', items: ['wellhead', 'esd', 'desander', 'choke'], az: -50, el: 20, fov: 26, hide: { items: ['separator', 'surge', 'surge2', 'gauge', 'pump', 'flare'], lines: [] },
     reads: function (v) { return [['wh.p', 'Wellhead pressure', 'Wellhead'], ['ds.dp', 'DS-101 pressure drop', 'DS-101 drop'], ['ck.pout', 'After the choke' + bean(v), 'After choke' + bean(v)], ['ck.t', 'Choke outlet temperature', 'Choke outlet'], ['lvl.ds101', 'Sand in DS-101', 'Sand'], ['wh.t', 'Wellhead temperature', 'Wellhead'], ['wh.ann', 'Annulus pressure', 'Annulus']]; },
@@ -35,7 +34,7 @@ var CAMS = [
   { id: 'sep', name: 'Heater and separator', items: ['heaterChoke', 'heater', 'separator'], az: -24, el: 15, fov: 26, hide: { items: ['wellhead', 'esd', 'desander', 'surge', 'surge2', 'gauge', 'pump', 'flare'], lines: ['blanket', 'blanket2', 'hdr_t201', 'hdr_t202', 'hdr_next', 'in_201a', 'in_201b', 'in_202a', 'in_202b', 'surge_vent', 'surge2_vent', 'psv_surge', 'psv_surge2', 'lp_flare', 'surge_gauge', 'surge2_gauge', 'out_201a', 'out_201b', 'out_202a', 'out_202b', 'in_301a', 'in_301b', 'drain_301a', 'drain_301b', 'pump_export'] },
     reads: function (v) { return v.items.separator.draw === 'in' ? [['sep.p', 'Separator pressure', 'Separator'], ['lvl.v101', 'Liquid level', 'Liquid level'], ['lvl.bucket', 'Oil bucket', 'Oil bucket'], rate(v, 'FE-101', 'Gas'), ['htr.t', 'Heater outlet', 'Heater outlet'], ['lvl.iface', 'Water in V-101', 'Water'], rate(v, 'FT-102', 'Oil'), rate(v, 'FT-101', 'Water')] : [['htr.tin', 'Heater inlet', 'Heater inlet'], ['htr.t', 'Heater outlet', 'Heater outlet'], ['byp.p', 'Start of the V-101 bypass', 'Bypass, start'], ['byp.p0', 'End of the V-101 bypass', 'Bypass, end']]; },
     state: function (v, o) { return v.items.separator.draw === 'in' ? 'PCV-101 ' + low(RIG().valveText(v.valves.pcv101, o.fmt)) : ''; } },
-  { id: 'tanks', name: 'Tanks', items: ['surge', 'surge2', 'gauge', 'pump'], az: -28, el: 17, fov: 26, hide: { items: ['wellhead', 'esd', 'desander', 'choke', 'heaterChoke', 'heater', 'separator', 'flare'], lines: SEP_LINES },
+  { id: 'tanks', name: 'Tanks', items: ['surge', 'surge2', 'gauge', 'pump'], az: -28, el: 17, fov: 26, hide: { items: [], lines: [] },
     reads: function (v) {
       var one = v.items.surge.draw === 'in', two = v.items.surge2.draw === 'in', L = [], g = side(v), gt = v.reads['t301a.vol'] && v.src !== 'live' ? '.vol' : ''; if (one) L.push(['t201.p', 'Surge tank T-201', 'T-201']);
       if (one && two) L.push([['lvl.t201a', 'lvl.t201b'], 'T-201, sides A and B', 'T-201 A and B']); else if (one) L.push(['lvl.t201a', 'T-201A' + way(v, 't201a'), 'T-201A' + way(v, 't201a')], ['lvl.t201b', 'T-201B' + way(v, 't201b'), 'T-201B' + way(v, 't201b')]);
@@ -72,7 +71,7 @@ function sayAlarm(v, a, o) {
   if (a.level !== undefined) { r = a.read && R.TABLE.reads[a.read] ? low(R.TABLE.reads[a.read].label) : ''; return String(a.tag).slice(0, 40) + (r ? ', ' + r : '') + (WORD[a.level] ? ' ' + WORD[a.level] : ''); }
   if (a.line) { x = null; for (k in v.runs) if (has(v.runs[k].lines, a.line)) x = v.runs[k]; return R.TABLE.lines[a.line].name + (x && isNum(x.pct) ? ': ' + o.fmt(x.pct, 'percent') + ' of its speed limit' : ': line speed'); }
   for (k in v.valves) if (v.valves[k].tag === a.tag && v.valves[k].sim && !/^ck/.test(k)) return a.tag + ' ' + low(R.valveText(v.valves[k], o.fmt));
-  if (a.item && /^CK-/.test(a.tag)) return a.tag + (has(v.items[a.item].words, 'LIMITED') ? ' limits the rate' : ': see the alarm list');
+  if (a.item && /^CK-/.test(a.tag)) return a.tag + (a.id !== 'CK1_SUBCRIT' && has(v.items[a.item].words, 'LIMITED') ? ' limits the rate' : a.id === 'CK1_SUBCRIT' ? ': subcritical, its rate follows the pressure behind it' : ': see the alarm list');
   if (/^XV-\d+$/.test(a.tag)) return a.tag + 'A and B shut'; return a.tag + ': ' + (a.st === 'alarm' ? 'alarm' : 'warning');
 }
 function tagOf(v, a) { return a.tag || (a.item ? v.items[a.item].tag : ''); }
@@ -96,11 +95,11 @@ function sayAll(v) { var a = 0, w = 0, h = 0; v.alarms.forEach(function (q) { if
 
 // ═══ 3 Where the windows stand ══════════════════════════════════════════
 // tiles(W, H, n, first, o) → [{cam, x, y, w, h, title, img, num, rows: the most readings, grid, low}]. o: {touch, phone, keep: boxes of the page, report, top: height of the row of names}
-var GAP = 6;
+var BETWEEN = 6;
 function tiles(W, H, n, first, o) {
-  var top = o.top || 0, cols = n === 4 ? 2 : n === 2 && W >= (H - top) * 1.05 ? 2 : 1, rowsN = n === 4 ? 2 : n === 2 && cols === 1 ? 2 : 1, w = Math.floor((W - GAP * (cols - 1)) / cols), h = Math.floor((H - top - GAP * (rowsN - 1)) / rowsN), out = [], i;
+  var top = o.top || 0, cols = n === 4 ? 2 : n === 2 && W >= (H - top) * 1.05 ? 2 : 1, rowsN = n === 4 ? 2 : n === 2 && cols === 1 ? 2 : 1, w = Math.floor((W - BETWEEN * (cols - 1)) / cols), h = Math.floor((H - top - BETWEEN * (rowsN - 1)) / rowsN), out = [], i;
   for (i = 0; i < n; i++) {
-    var t = { cam: (first + i) % 4, x: (i % cols) * (w + GAP), y: top + Math.floor(i / cols) * (h + GAP), w: w, h: h }, th = o.phone ? 46 : h < 230 ? 25 : o.report ? 32 : 28; if (cols === 2 && i % 2) t.w = W - t.x;
+    var t = { cam: (first + i) % 4, x: (i % cols) * (w + BETWEEN), y: top + Math.floor(i / cols) * (h + BETWEEN), w: w, h: h }, th = o.phone ? 46 : h < 230 ? 25 : o.report ? 32 : 28; if (cols === 2 && i % 2) t.w = W - t.x;
     var tall = w < 330 || (n === 1 && w < 560 && h > w * 0.9) || (n === 2 && h > w * 1.25), keep = (o.keep || []).filter(function (k) { return k.x < t.x + t.w && k.x + k.w > t.x && k.y < t.y + t.h && k.y + k.h > t.y; })[0];
     if (tall) {      // the numbers between the title and the picture, two in a row
       var rh = clamp(Math.floor((h - th) * 0.17), 56, 96), g = Math.max(1, (t.w >= 300 ? 2 : 1)); t.rows = 4; t.grid = g; t.num = { x: t.x, y: t.y + th, w: t.w, h: rh * Math.ceil(4 / g) }; t.title = { x: t.x, y: t.y, w: t.w, h: th }; t.img = { x: t.x, y: t.y + th + t.num.h, w: t.w, h: h - th - t.num.h };
@@ -212,7 +211,7 @@ function own(cx) {
   function points(i) { var c = CAMS[i], v = w.view, P = []; c.items.forEach(function (k) { if (k !== 'lp' && k !== 'pump' && v.items[k].draw !== 'absent') P = P.concat(w.placeOf(k)); }); if (c.id === 'flare') P = P.concat(P.slice(0, 1).map(function (q) { return [q[0] + 0.8, 9.4, q[2] + 0.8]; }), [[P[0][0] - 1.6, 0, P[0][2] + 0.8]]); return P; }
   function lineBox(line) { var c = L.middle(w.view, line), P = [], k; if (!c) return []; for (k = 0; k < 8; k++) P.push([c[0] + (k & 1 ? 1.5 : -1.5), Math.max(0, c[1] + (k & 2 ? 0.9 : -0.9)), c[2] + (k & 4 ? 0.8 : -0.8)]); return P; }
   function fitOf(t, aim) {
-    var c = CAMS[t.cam], P = aim ? aim.item ? w.placeOf(aim.item) : lineBox(aim.line) : [], r = t.room, m; if (!P.length) { P = points(t.cam); aim = null; } if (!P.length) return null; if (aim) { m = [(r.x1 - r.x0) * 0.13, (r.y1 - r.y0) * 0.13]; r = { x0: r.x0 + m[0], y0: r.y0 + m[1] + 10, x1: r.x1 - m[0], y1: r.y1 - m[1] }; }
+    var c = CAMS[t.cam], P = aim ? aim.item ? w.view.items[aim.item].draw === 'in' ? w.placeOf(aim.item) : [] : lineBox(aim.line) : [], r = t.room, m; if (!P.length) { P = points(t.cam); aim = null; } if (!P.length) return null; if (aim) { var big = P[7][1] - P[0][1] > 3.6 || P[7][0] - P[0][0] > 5; m = [(r.x1 - r.x0) * (big ? 0.05 : 0.13), (r.y1 - r.y0) * (big ? 0.03 : 0.13)]; r = { x0: r.x0 + m[0], y0: r.y0 + m[1] + (big ? 0 : 10), x1: r.x1 - m[0], y1: r.y1 - m[1] }; }
     var a = w.around(P, c.az, c.el, c.fov, t.img.w, t.img.h, r); a.pivot = [0, 1, 2].map(function (k) { return P.reduce(function (s, p) { return s + p[k]; }, 0) / P.length; }); return a;
   }
   function same(a, b) { return a && b && Math.abs(a.az - b.az) + Math.abs(a.el - b.el) + Math.abs(a.fov - b.fov) + Math.abs(a.eye[0] - b.eye[0]) + Math.abs(a.eye[1] - b.eye[1]) + Math.abs(a.eye[2] - b.eye[2]) < 1e-3; }
@@ -314,7 +313,7 @@ var GROUPS = function (S) { return [
   { key: 'turn', label: 'When an alarm comes', values: [['turn', 'Alarm turns the camera', 'An alarm turns the camera of its window to the item, and back when it has gone'], ['stay', 'Stay', 'The cameras stay where they are']], def: 'stay' }]; };
 
 DOOR.register({ id: 'cams', kind: '3d', label: 'Four cameras', ready: true, needs: ['webgl2'],
-  desc: 'Tree and choke, heater and separator, tanks and flare at once, each with its numbers and the last hour',
+  desc: 'Tree and choke, heater and separator, tanks, flare: each with its numbers and the last hour',
   icon: '<path d="M4 4h30v17H4zM38 4h30v17H38zM4 24h30v17H4zM38 24h30v17H38z" fill="#fff" stroke="#8c959c"/><path d="M9 18V9h3v9M16 18h7" stroke="#20262b" stroke-width="1.6" fill="none"/><rect x="42" y="9" width="14" height="7" rx="3.5" fill="#d3d8db" stroke="#20262b"/><path d="M9 38V29h6v9zM17 38v-6h8v6z" fill="#d3d8db" stroke="#20262b"/><path d="M47 38V29" stroke="#20262b" stroke-width="2"/><path d="M47 29c-3-3 0-4 1-6 1 3 2 4-1 6z" fill="#f2b457"/><path d="M27 8l5 3-3 4 3 3M59 8l6 2-4 4 5 3M27 28l5 2-4 4 4 4M59 30l6 1-5 3 5 4" fill="none" stroke="#1b5fa6"/>',
   css: '.wsv .cams-cv{position:absolute;left:0;top:0;width:100%;height:100%;cursor:default}.wsv .cams-ov{position:absolute;left:0;top:0;pointer-events:none}.wsv .cams-ov text{font-family:inherit}' +
     '.wsv .cams-w,.wsv .cams-go{appearance:none;-webkit-appearance:none;position:absolute;margin:0;padding:0;border:0;border-radius:0;min-height:0;background:none;cursor:pointer;touch-action:pan-y}.wsv .cams-w:focus-visible{outline-offset:-4px}.wsv .cams-go{touch-action:manipulation}@media (hover:hover){.wsv .cams-w:hover{box-shadow:inset 0 0 0 1.5px #1b5fa6}}' +
