@@ -38,6 +38,8 @@
 //   (compute() also returns kReal, cpReal, cvReal: real-gas values from the DAK departure functions)
 //   WTS_gaspvt_state(sg, p, tF, yco2, yh2s, yn2)  light state at one point: z, rho, k, kReal, cpReal,
 //                               c (speed of sound) and the Joule–Thomson coefficient muJT (°F/psi)
+//   WTS_gaspvt_statePc({Tpc, Ppc, M, cp0, p, t})  the same for pseudo-criticals (°R, psia), molar mass and Cp° (J/mol·K)
+//                               from outside → {z, rho, cp, cv, k, c, muJT} | null (6.8)
 //
 //   v3.2 (Chemical Injection) — additive; compute() and the page are unchanged.
 //   All three take p in psia, t in °F and CO2 / H2S / N2 in MOLE % (like compute()):
@@ -390,8 +392,19 @@
             k: hc.k, kReal: rg.k, cp: hc.cp, cpReal: rg.cp, c: c, muJT: muJT };
     }
 
+    // 6.8: the same real-gas state for pseudo-criticals and an ideal heat capacity that come from outside (gas composition, 40-calc-gascomp.js)
+    function statePc(o) {
+        var L = _lib(), i = o || {}, TR = i.t + RANKINE, Tpr = TR / i.Tpc, Ppr = i.p / i.Ppc;
+        if (!L || !(i.p > 0) || !_fin(i.t) || !(i.M > 0) || !(i.cp0 > R_J) || !(Tpr >= 1) || !(Ppr > 0)) return null;
+        var rg = realGas(L, Tpr, Ppr, i.cp0, 120), Z = rg.Z, c = Math.sqrt(rg.k * GC * Z * R_FT_LBF * TR / (i.M * rg.compFactor));
+        var muJT = R_GAS * TR * TR * (rg.dZdT / i.Tpc) / (i.p * (rg.cp / 4.1868) * 5.403951);
+        if (!(_fin(c) && _fin(muJT))) return null;
+        return { z: Z, rho: i.p * i.M / (Z * R_GAS * TR), cp: rg.cp, cv: rg.cv, k: rg.k, c: c, muJT: muJT };
+    }
+
     G.WTS_gaspvt_compute = compute;
     G.WTS_gaspvt_state = state;
+    G.WTS_gaspvt_statePc = statePc;
     G.WTS_gaspvt_pseudoCriticals = pseudoCriticals;
     G.WTS_gaspvt_viscosity = function (sg, tF, Z, p, yco2, yh2s, yn2) { var L = _lib(); return L ? viscosity(L, sg, tF, Z, p, yco2, yh2s, yn2) : null; };
     G.WTS_gaspvt_standingDelta = standingDelta;

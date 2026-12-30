@@ -38,6 +38,11 @@ module.exports = [
     const o = {}; Object.keys(B).reverse().forEach((k) => { o[k] = B[k]; }); near(assert, G.compute({ x: o, p: 1000, t: 100 }).z, a.z, 1e-12, 'order');
     near(assert, G.compute({ x: B, p: 0.01, t: 100 }).z, 1, 1e-5, 'Z at p to 0'); const q = G.compute({ x: { c1: 95, c2: 5 }, p: 1000, t: 100 }); assert.equal(q.eps, 0); near(assert, q.mu, app.win.PRiSM_pvt_correlations.mu_g_leeGonzalezEakin(q.G, 100, q.z, 1000), 1e-12, 'plain viscosity');
   }),
+  t('GC4 real gas: heat capacity ratio and speed of sound of A, B, C; at low pressure those of the ideal gas', (app, assert) => {
+    [[A, 1.476, 1404], [B, 1.514], [C, 1.528]].forEach(([x, k, c], i) => { const r = lib(app).compute({ x, p: 1000, t: 100 }); near(assert, r.kReal, k, 0.00051, 'k ' + i); if (c) near(assert, r.c, c, 0.6, 'speed of sound'); near(assert, app.win.WTS_gaspvt_statePc({ Tpc: r.Tpc, Ppc: r.Ppc, M: r.M, cp0: r.cp0, p: 1000, t: 100 }).rho, r.rho, 1e-9, 'density'); });
+    const r = lib(app).compute({ x: A, p: 0.5, t: 100 }); near(assert, r.kReal, r.k0, 2e-4, 'k at p to 0'); near(assert, r.c, Math.sqrt(r.k0 * 32.174 * 1545.35 * 559.67 / r.M), 0.5, 'speed of sound at p to 0'); assert.equal(app.win.WTS_gaspvt_statePc({ Tpc: 400, Ppc: 660, M: 20, cp0: 40, p: 100, t: -100 }), null);
+    const g = app.win.WTS_gaspvt_compute({ sg: 0.7, p: 3000, t: 200 }), s = app.win.WTS_gaspvt_statePc({ Tpc: g.Tpc, Ppc: g.Ppc, M: g.M, cp0: g.cp, p: 3000, t: 200 }); near(assert, s.k, g.kReal, 1e-12, 'the same as the page of the gravity'); near(assert, s.c, g.c, 1e-9, 'speed');
+  }),
   t('GC5 C7+ with its molar mass, flammable limit, what is refused and what is asked for', (app, assert) => {
     const G = lib(app), h = G.heavy(150, 0.78); near(assert, h.Tc * 1.8, 1139.8, 0.05, 'Tc °R'); near(assert, h.Pc * 14.503774, 320.3, 0.05, 'Pc psia');
     assert.match(G.compute({ x: B, m7: 150, p: 1000, t: 100 }).errors[0], /C7\+ needs its liquid gravity as well/); assert.match(G.compute({ x: B, sg7: 0.78 }).errors[0], /needs its molar mass/); assert.equal(G.compute({ x: C, m7: 150 }).ok, true, 'no C7+: its mass does not count'); assert.equal(G.compute({ x: B, m7: 100.2 }).ok, true); assert.ok(G.compute({ x: B, m7: 150, sg7: 0.78, p: 1000, t: 100 }).M > 21.9962);
