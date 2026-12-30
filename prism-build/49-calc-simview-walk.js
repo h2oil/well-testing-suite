@@ -435,11 +435,12 @@ function own(cx) {
     put(g, 'aria-label', sayCard(q) + (q.isTip ? '. What to look for: ' + q.tip + (s.next ? ' Press for the next one' : '') : q.isPick ? '' : '. Press for what to look for'));
   }
   function wipe(keepIds) { Object.keys(els).forEach(function (k) { if (keepIds && keepIds[k]) return; if (els[k].parentNode) els[k].parentNode.removeChild(els[k]); delete els[k]; }); }
+  // every straight piece is a path of its own (M … again): the list is filled as well, for its dots, and a bent line would fill its corner
   function leads(l) { var a = '', b = '', dots = ''; l.forEach(function (q) { if (!q.ok || !q.lead && !q.sight && !q.isPick) return; var d = q.lead || '', dot = 'M' + (q.px - 3) + ' ' + q.py + 'a3 3 0 1 0 6 0a3 3 0 1 0 -6 0'; if (q.isTip || q.isPick) b += d + dot; else { a += d; dots += dot; } }); return [['p', a + dots || 'M0 0', FRAME, FRAME, 1.2], ['p', b || 'M0 0', BLUE, BLUE, 1.6]]; }
   // places a card should leave free: valves and gauges near by, the gauge glasses in their whole length, the flame
   function mindOf(view, c, W, H) {
     var out = [], T1 = L.lay(view), k; function put(p, s, most) { var q = L.seen3(c, W, H, p); if (!q.behind && q.d < most) out.push([q.x, q.y, s * clamp(6 / q.d, 0.4, 1.2)]); }
-    T.forEach(function (t) { put(t.at, 42, 12); }); for (k in T1.glasses) if (isIn(view, T1.glasses[k][0])) { var g = T1.glasses[k], i; for (i = 0; i < 6; i++) put([g[2], g[4] + (g[5] - g[4]) * i / 5, g[3]], 34, 14); }
+    T.forEach(function (t) { put(t.at, 42, 12); }); for (k in T1.glasses) if (isIn(view, T1.glasses[k][0])) { var g = T1.glasses[k], i; for (i = 0; i < 6; i++) put([g[2], g[4] + (g[5] - g[4]) * i / 5, g[3]], 62, 14); }
     T1.signs.forEach(function (q) { if (isIn(view, q[0])) put(q[2], 70, 12); }); if (isIn(view, 'flare') && view.flames.hpTip !== 'none') [8.4, 8.9, 9.4, 9.9, 10.4].forEach(function (y) { [-0.25, 0.25].forEach(function (d) { put([19.5 + T1.D + d, y, -4.5], 160, 40); }); }); return out;
   }
   // everything that is written over the picture, for a window of any size: used on the page and for the report
@@ -447,7 +448,7 @@ function own(cx) {
     var l = cardsFor(view, stop, c, W, H, r, how), tipQ = l.filter(function (q) { return q.isTip; })[0], rest = l;
     if (tipQ && (how.small || !tipQ.sight)) {      // no room beside the point, or the point is not in sight: the advice stands at the foot, over the buttons
       var top = keep.filter(function (b) { return b.x0 < r.x0 + tipQ.w && b.y1 > H * 0.5; }).reduce(function (a, b) { return Math.min(a, b.y0); }, r.y1); tipQ.x = Math.round(r.x0); tipQ.y = Math.round(top - tipQ.h - 6); tipQ.ok = tipQ.y >= r.y0; tipQ.lead = '';
-      if (tipQ.sight && tipQ.ok) { var x = clamp(tipQ.px, tipQ.x + 8, tipQ.x + tipQ.w - 8); if (tipQ.py < tipQ.y - 4) tipQ.lead = 'M' + tipQ.px + ' ' + tipQ.py + (x === tipQ.px ? '' : 'H' + x) + 'V' + tipQ.y; else if (tipQ.py <= tipQ.y + tipQ.h) tipQ.sight = false; }
+      if (tipQ.sight && tipQ.ok) { var x = clamp(tipQ.px, tipQ.x + 8, tipQ.x + tipQ.w - 8); if (tipQ.py < tipQ.y - 4) tipQ.lead = 'M' + tipQ.px + ' ' + tipQ.py + (x === tipQ.px ? '' : 'H' + x + 'M' + x + ' ' + tipQ.py) + 'V' + tipQ.y; else if (tipQ.py <= tipQ.y + tipQ.h) tipQ.sight = false; }
       rest = l.filter(function (q) { return q !== tipQ; }); keep = keep.concat(tipQ.ok ? [{ x0: tipQ.x, y0: tipQ.y, x1: tipQ.x + tipQ.w, y1: tipQ.y + tipQ.h }] : []);
     }
     rest.forEach(function (q) { var g = old[q.key]; q.was = g && !how.report && g.w === q.w ? [g.x, g.y] : null; }); rest.forEach(function (q) { q.tipText = q.tip; q.tip = q.isTip ? q.tip : ''; }); settle(rest, r, keep, busy, mindOf(view, c, W, H)); rest.forEach(function (q) { q.tip = q.tipText; }); return l.filter(function (q) { return q.ok; });
@@ -502,7 +503,7 @@ function own(cx) {
   }
   function quizShow() {
     var on = cx.val.show === 'quiz' && quiz, q = quiz && quiz.q, b; quizE.style.display = on ? '' : 'none'; if (!on) return; quizE.textContent = ''; var h = mk(doc, 'div', 'wk-qh'); h.appendChild(mk(doc, 'span', '', quiz.done ? 'Quiz finished' : 'Question ' + (quiz.n + (q && q.st !== 'ask' ? 0 : 1)))); h.appendChild(mk(doc, 'span', '', quiz.right + ' right of ' + quiz.n)); quizE.appendChild(h);
-    function button(text, cls, fn, label) { var e = mk(doc, 'button', 'wk-b ' + (cls || ''), text); e.type = 'button'; if (label) e.setAttribute('aria-label', label); e.addEventListener('click', fn); b.appendChild(e); return e; }
+    function button(text, cls, fn, label) { var e = mk(doc, 'button', 'wk-b ' + (cls || ''), text); e.type = 'button'; if (label) e.setAttribute('aria-label', label); e.addEventListener('click', function (ev) { if (!echo(ev)) fn(); }); b.appendChild(e); return e; }
     if (quiz.done) quizE.appendChild(mk(doc, 'div', 'wk-qt', quiz.n ? 'You found ' + quiz.right + ' of ' + quiz.n + ' at the first press.' : 'There is nothing to ask at the stops that are left.'));
     else if (!q) quizE.appendChild(mk(doc, 'div', 'wk-qt', 'On to the next stop …')); else quizE.appendChild(mk(doc, 'div', 'wk-qt', question(q)));
     if (q && q.st !== 'ask') { var a = mk(doc, 'div', 'wk-qa'), ok = q.st === 'right'; a.appendChild(mk(doc, 'span', ok ? 'is-right' : 'is-wrong', ok ? '✓ Right. ' : '✗ No, that is ' + fullName(q.said) + '. ')); a.appendChild(doc.createTextNode((ok ? '' : 'The right one is marked green: ') + fullName(q.t) + (q.byTag || !ok ? '. It ' + DOES[q.t.id] + '.' : '.'))); quizE.appendChild(a); }
@@ -513,7 +514,8 @@ function own(cx) {
   function jumpTo(id) { F.set('stop', id); goStop(id); }
 
   // ── presses, drags, wheel, keys ──
-  var down = null, engaged = -1e9, hintT = 0;
+  // The browser sends the click of a finger after the press was worked: what came to stand under the finger by that press must not take it (a button of a card, the next question)
+  var down = null, engaged = -1e9, hintT = 0, pressedAt = -1e9; function echo(e) { return e.detail !== 0 && nowMs() - pressedAt < 350; }
   function rel(e) { var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
   function thingAt(x, y, touch) { var c = cam(), h = w.hit(c, S.w, S.h, x, y), t = thingOf(T, h && h.part), best = null, d0 = touch ? 24 : 12; if (t) return { t: t, h: h }; T.forEach(function (q) { var p = L.seen3(c, S.w, S.h, q.at), d; if (p.behind || p.d > 14) return; d = Math.sqrt(Math.pow(p.x - x, 2) + Math.pow(p.y - y, 2)); if (d < d0 && w.sees(c, q.at, 0.42)) { d0 = d; best = q; } }); return { t: best, h: h }; }
   function press(x, y, touch) {
@@ -527,7 +529,7 @@ function own(cx) {
   }
   function pdown(e) { if (e.button) return; engaged = nowMs(); var p = rel(e); down = { id: e.pointerId, x: p.x, y: p.y, x0: p.x, y0: p.y, t: nowMs(), far: false, touch: e.pointerType === 'touch' }; if (cv.setPointerCapture && e.pointerId !== undefined) { try { cv.setPointerCapture(e.pointerId); } catch (x) {} } }
   function pmove(e) { if (!down || e.pointerId !== down.id) return; var p = rel(e), f; if (!down.far && Math.abs(p.x - down.x0) + Math.abs(p.y - down.y0) < (down.touch ? 9 : 5)) return; if (!down.far) { down.far = true; cv.style.cursor = 'grabbing'; } f = S.h / 2 / Math.tan(cam().fov * PI / 360); turn(Math.atan((p.x - down.x) / f) * 180 / PI, -Math.atan((p.y - down.y) / f) * 180 / PI); down.x = p.x; down.y = p.y; engaged = nowMs(); }
-  function pup(e) { if (!down || e.pointerId !== down.id) return; var d = down; down = null; cv.style.cursor = ''; if (!d.far && e.type === 'pointerup' && nowMs() - d.t < 700) press(d.x0, d.y0, d.touch); }
+  function pup(e) { if (!down || e.pointerId !== down.id) return; var d = down; down = null; cv.style.cursor = ''; if (!d.far && e.type === 'pointerup' && nowMs() - d.t < 700) { pressedAt = nowMs(); press(d.x0, d.y0, d.touch); } }
   // the hint stands between the two buttons at the foot, or over them where there is no room
   function hintAt() { var a = parseFloat(back.style.left) + parseFloat(back.style.width), b = small() ? a : parseFloat(next.style.left), y = parseFloat(back.style.top), w1 = 350; if (ahead.style.display !== 'none' || b - a < w1 + 16) { hint.style.left = Math.round(S.w / 2) + 'px'; hint.style.top = y - 34 + 'px'; } else { hint.style.left = Math.round((a + b) / 2) + 'px'; hint.style.top = y + 8 + 'px'; } hint.classList.add('on'); hintT = nowMs(); }
   function wheel(e) { if (over || !way) return; if (!(nowMs() - engaged < 4000 || max || e.ctrlKey)) { hintAt(); return; } e.preventDefault(); engaged = nowMs(); step(-clamp(e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? S.h : 1), -300, 300) * 0.008); }
@@ -538,8 +540,8 @@ function own(cx) {
     if (on) { e.preventDefault(); e.stopPropagation(); }
   }
   function mapGo(e) { var r = mapS.getBoundingClientRect(), x = (e.clientX - r.left) / M.k + M.x, z = (e.clientY - r.top) / M.k + M.z, best = null, d0 = 1.6; stops.forEach(function (id) { var c = L.corners(ITEM[id], v()), p = placeAt(line, line.at[id]), d = dist(p, [x, z]); if (x >= c[0][0] - 0.3 && x <= c[7][0] + 0.3 && z >= c[0][2] - 0.3 && z <= c[7][2] + 0.3) d = 0; if (d < d0) { d0 = d; best = id; } }); if (best) jumpTo(best); else goTo(nearest(way, x, z)); }
-  [[cv, 'pointerdown', pdown], [cv, 'pointermove', pmove], [cv, 'pointerup', pup], [cv, 'pointercancel', pup], [cv, 'contextmenu', function (e) { e.preventDefault(); }], [root, 'keydown', key], [mapS, 'click', mapGo], [back, 'click', function () { if (back.getAttribute('aria-disabled') !== 'true') jump(-1); }], [next, 'click', function () { if (next.getAttribute('aria-disabled') !== 'true') jump(1); }], [ahead, 'click', function (e) { straight(); if (e.detail === 0) cv.focus({ preventScroll: true }); }],
-    [svg, 'click', function (e) { var n = e.target, c = ''; while (n && n !== svg && !c) { c = n.getAttribute && n.getAttribute('data-card') || ''; n = n.parentNode; } if (c) cardPress(c, e, 'mouse'); }]].forEach(function (q) { q[0].addEventListener(q[1], q[2]); }); root.addEventListener('wheel', wheel, { passive: false });
+  [[cv, 'pointerdown', pdown], [cv, 'pointermove', pmove], [cv, 'pointerup', pup], [cv, 'pointercancel', pup], [cv, 'contextmenu', function (e) { e.preventDefault(); }], [root, 'keydown', key], [mapS, 'click', mapGo], [back, 'click', function (e) { if (!echo(e) && back.getAttribute('aria-disabled') !== 'true') jump(-1); }], [next, 'click', function (e) { if (!echo(e) && next.getAttribute('aria-disabled') !== 'true') jump(1); }], [ahead, 'click', function (e) { if (echo(e)) return; straight(); if (e.detail === 0) cv.focus({ preventScroll: true }); }],
+    [svg, 'click', function (e) { if (echo(e)) return; var n = e.target, c = ''; while (n && n !== svg && !c) { c = n.getAttribute && n.getAttribute('data-card') || ''; n = n.parentNode; } if (c) cardPress(c, e, 'mouse'); }]].forEach(function (q) { q[0].addEventListener(q[1], q[2]); }); root.addEventListener('wheel', wheel, { passive: false });
   [mapB, mapH].forEach(function (b) { b.addEventListener('click', function () { mapOpen = !mapWanted(); if (!small() && o.store) o.store('walkMap', mapOpen ? 'open' : 'shut'); place(); drawMap(); still = false; moved = nowMs(); }); });
   if (o.options && (o.options.walkMap === 'open' || o.options.walkMap === 'shut') && F.stageSize().w >= 620) mapOpen = o.options.walkMap === 'open';
 
