@@ -235,7 +235,7 @@ function frame(el, o) {
     }
     place = s; stage.style.left = s.x + 'px'; stage.style.top = s.y + 'px'; stage.style.width = s.w + 'px'; stage.style.height = s.h + 'px';
   }
-  function fill(pw) { var L = sized(pw), y = 6, x = PAD, high = 0; if (was.w !== pw) was = { w: pw, h: [] }; cols.forEach(function (c, i) { var w = Math.floor(L.list[i].w), r = draw1(c, w); was.h[i] = Math.max(was.h[i] || 0, Math.ceil(r.h)); CAD().svgPaint(c.g, r.D); c.s.setAttribute('width', w); c.s.setAttribute('height', was.h[i] + 4); c.s.style.left = x + 'px'; c.s.style.top = y + 'px'; if (L.stack) { y += was.h[i] + 18; high = y; } else { x += w + BETWEEN; high = Math.max(high, was.h[i] + 12); } }); return high; }      // a column keeps the height it once had, so the picture does not jump while numbers change
+  function fill(pw) { var L = sized(pw), y = 6, x = PAD, high = 0; if (was.w !== pw) was = { w: pw, h: [] }; cols.forEach(function (c, i) { var w = Math.floor(L.list[i].w), r = draw1(c, w); was.h[i] = Math.max(was.h[i] || 0, Math.ceil(r.h)); CAD().svgPaint(c.g, r.D); var box1 = [w, was.h[i] + 4, x, y].join(); if (c.box !== box1) { c.box = box1; c.s.setAttribute('width', w); c.s.setAttribute('height', was.h[i] + 4); c.s.style.left = x + 'px'; c.s.style.top = y + 'px'; } if (L.stack) { y += was.h[i] + 18; high = y; } else { x += w + BETWEEN; high = Math.max(high, was.h[i] + 12); } }); return high; }      // a column keeps the height it once had, so the picture does not jump while numbers change
   // ── for the view ──
   F.root = root; F.stage = stage; F.el = el; F.measure = measure; F.val = val;
   F.stageSize = function () { return { x: place.x, y: place.y, w: place.w, h: place.h, mode: mode, open: open }; };
@@ -243,7 +243,7 @@ function frame(el, o) {
   // a switch from outside by its kept name ('insideCut'), without writing it down again: for the page, tests and the bench → false = not one of ours
   F.take = function (name, v) { var g = groups.filter(function (q) { return o.id + up(q.key) === name; })[0], q = {}; if (!g) return false; q[name] = v; q = values(o.id, [g], q)[g.key]; if (g.multi) for (var k in q) val[g.key][k] = q[k]; else val[g.key] = q; F.show(); if (o.change) o.change(g.key, null); return true; };
   F.show = function () { sw.forEach(function (s) { s.show(); }); sayFits(); };                                                         // the switches again (a reason came or went)
-  F.say = function (t) { t = t || ''; if (say.textContent !== t) { say.textContent = t; sayFits(); } };
+  F.say = function (t) { t = t || ''; if (say.textContent !== t) { if (say.firstChild && t) say.firstChild.nodeValue = t; else say.textContent = t; sayFits(); } };
   F.refresh = function () { if (over || !foot || !open || F.W < 2) return; var a = was.h.join(); fill(mode === 'side' ? parseFloat(pane.style.width) : F.W); if (was.h.join() !== a) { panel(); if (o.size) o.size(F.stageSize()); } };      // the panel again: after the state has changed
   F.layout = function () { layout(false); };
   F.openFoot = function (yes) { if (foot && open !== yes) { open = yes; layout(true); } };
