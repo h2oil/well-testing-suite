@@ -327,7 +327,6 @@ module.exports = [
   { route: 'project', at: /^project\.(storage\.keys\.(wts_page_h2sroe\.f\.hs_ratio$|wts_h2sroe\.hs_ratio$|wts_report_snapshots\.(liquidline\.results\.0|h2sroe\.(inputs\.2|results\.\d+))\.items\.)|(wts|state)\.(h2sroe|liquidline)\.)/, reason: 'p12, p18: the restriction orifice on real gas and the product ratio, in a stored project', section: '5.2' },
   { route: 'project', at: /^project\.storage\.keys\.wts_(page_wellkill\.f|wellkill)\.wk_grade$/, reason: 'w10: the grade of a tubing picked by hand, empty until somebody picks it', section: 'R3 w10' },
   // ── group C of 6.8: fittings in the lines of Flowline, the page Noise and Pipe Vibration ──
-  { route: '*', at: /^routes$/, reason: 'the new page Noise and Pipe Vibration in Flare & Relief', section: '6.8 C' },
   { route: 'flowline', at: /^state\.f\.fl_([wf]\d_fit|fitf)$/, reason: 'new controls, empty until fittings are counted (factor 1): every number, line of the report and file is the same without them', section: '6.8 C' },
   { route: 'project', at: /^project\.storage\.keys\.wts_page_flowline\.f\.fl_([wf]\d_fit|fitf)$/, reason: 'the same controls in the project file', section: '6.8 C' },
   { route: 'flowline', at: /^run\.methods$/, reason: 'two rows more in the methods register: fittings, and fittings with gas and liquid', section: '6.8 C' },
