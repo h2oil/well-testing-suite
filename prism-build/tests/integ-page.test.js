@@ -41,7 +41,7 @@ module.exports = [
       const W = app.win;
       seed(app); open(app);
       assert.strictEqual(app.hook.page(), 'integrity');
-      assert.deepStrictEqual(app.findAll('#hubTabs [role="tab"]').map((t) => t.getAttribute('data-hub-go')), ['casing', 'integrity'], 'hub tab strip');
+      assert.deepStrictEqual(app.findAll('#hubTabs [role="tab"]').map((t) => t.getAttribute('data-hub-go')), ['casing', 'integrity', 'leakrate', 'welldepth'], 'hub tab strip (6.8: Leak Rate and Well Depths)');
       assert.deepStrictEqual(app.findAll('#ig_tabs [role="tab"]').map((t) => t.id), ['ig_tab_1', 'ig_tab_2', 'ig_tab_3', 'ig_tab_4', 'ig_tab_5', 'ig_tab_6']);
       // 5.2 integration: the extension boxes (④ / ⑤) sit in #ig_res too — the L1 boxes keep their order and every title is a frozen one, in the frozen order
       assert.deepStrictEqual(titles(app).filter((t) => L1_TITLES.indexOf(t) !== -1), L1_TITLES, 'lane-L1 result boxes in order');

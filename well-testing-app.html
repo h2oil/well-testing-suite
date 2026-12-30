@@ -2172,7 +2172,7 @@ const __NAV_GROUP_ALIAS = {
 const __NAV_ORDER = [
     'home', 'help', /* help-host-patch:H1 */ 'clientinfo', 'wells', 'privacy',
     'aga3', 'orifice', 'choke', 'chokeflow', 'chokecnv', 'chokeperf', 'mcfshr', 'turbmeter', 'proving', 'sepqc',
-    'wts', 'testlog', 'bottomsup', 'casing', 'integrity', 'flowline', 'lineheat', 'pipesz',   /* 5.0: Test Data Sheet after the simulator; 5.2: integrity in the tubulars hub */
+    'wts', 'testlog', 'bottomsup', 'casing', 'integrity', 'leakrate', 'welldepth', 'flowline', 'lineheat', 'pipesz',   /* 5.0: Test Data Sheet after the simulator; 5.2: integrity in the tubulars hub; 6.8: leakrate and welldepth there too */
     'prism', 'oilgas', 'solgor', 'wellperf', 'oilipr', 'gasdeliv', 'gaslift', 'welldyn', 'buildup',
     'wellos', 'modbus', 'historian',
     'esdhi', 'esdlo', 'hydrate', 'cheminj', 'liquidline', 'pipelife', 'h2sroe', 'wellkill', 'complfluids',
@@ -2189,7 +2189,7 @@ const __NAV_HUBS = {
     separators: { title: 'Separators', members: ['sep', 'seprate', 'sephand'] },
     electrical: { title: 'Electrical', members: ['gensz', 'cablesz', 'vdrop', 'elec'] },
     perf:       { title: 'Well Performance', members: ['wellperf', 'oilipr', 'gasdeliv', 'gaslift'] },
-    tubulars:   { title: 'Casing & Integrity', members: ['casing', 'integrity'] }   // 5.2 (docs/V5X-PLAN.md V52-D1, XR-10): the hub row takes the casing slot
+    tubulars:   { title: 'Casing & Integrity', members: ['casing', 'integrity', 'leakrate', 'welldepth'] }   // 5.2 (docs/V5X-PLAN.md V52-D1, XR-10): the hub row takes the casing slot
 };
 const __navRank = k => { const i = __NAV_ORDER.indexOf(k); return i === -1 ? Infinity : i; };
 function __navBtnRank(b) {

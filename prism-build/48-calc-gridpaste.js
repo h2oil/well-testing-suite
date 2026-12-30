@@ -9,6 +9,7 @@
 //   mount({id, table, cols, ids, max, what, over})  → {open(file)}
 //        ids(row, col) → id of the field; Import fills the table from its first row and empties the rows below; a block pasted into a cell goes from
 //        that cell to the right and down and leaves the rest. One calculation, one message, Undo puts everything back.
+//        before(text) → {text, note} | {error}: the page reads something of its own first (clock times, 6.8); after(result): it may change the rows that were read (a long record) or refuse them (error); put(result): Import hands the whole table over, the page writes it itself
 //        A line of averages or totals is no row and is named. A column with a list may say what it is without a word in the block: guess(row, values, given) → value.
 // Small parts the metering pages share:
 //   write(text, values, none) · offer(text, back)   values with a way back. A second press leaves the Undo of the first one; after an Undo the one before stands there again;
@@ -89,6 +90,7 @@
     }
     function mount(o) {
         var t = o.table, b = $(o.id + '_pastebox'), back = null, K = G.WTS_perfkit, UI = G.WTS_ui; if (!t || !K || !UI) return { open: function () {} };
+        function get(text, at) { var b = o.before ? o.before(text) : null, r; if (b && b.error) return { rows: [], notes: [], bad: [], error: b.error }; r = read(b ? b.text : text, o.cols, { at: at, what: o.what[0] }); if (b && b.note) r.notes.push(b.note); if (o.after && !r.error) o.after(r); return r; }
         // rows → values of fields; over: the rows below the block are emptied
         function put(r, r0, all) {
             var v = {}, over = 0, used = 0, ask = {}; r.rows.forEach(function (x, j) { if (r0 + j >= o.max) { over++; return; } used++; x.forEach(function (y, c) {
@@ -102,12 +104,12 @@
         t.addEventListener('paste', function (e) {
             var d = e.clipboardData, x = d ? String(d.getData('text') || '') : '', f = e.target; if (!f || !f.matches || !f.matches('input,select') || !/[\t\n;]/.test(x.trim())) return; e.preventDefault(); e.stopPropagation(); var tr = f.closest('tr'), r0 = -1, c0 = 0;
             for (var j = 0; j < o.max; j++) for (var c = 0; c < o.cols.length; c++) if (o.ids(j, c) === f.id) { r0 = j; c0 = c; } if (!tr || r0 < 0) return;
-            var r = read(x, o.cols, { at: c0, what: o.what[0] }); if (r.error || !r.rows.length) { UI.done('Nothing was pasted. ' + (r.error || 'There is no row in it') + '.'); return; } put(r, r0, false);
+            var r = get(x, c0); if (r.error || !r.rows.length) { UI.done('Nothing was pasted. ' + (r.error || 'There is no row in it') + '.'); return; } put(r, r0, false);
         }, true);
         if (!b) return { open: function () {} };
         var ta = b.querySelector('textarea'), say = b.querySelector('[role=alert]'), fi = b.querySelector('input[type=file]');
         function close() { if (b.hidden) return; b.hidden = true; if (back && back.isConnected !== false && back.focus) back.focus({ preventScroll: true }); }
-        function go() { var r = read(ta.value, o.cols, { at: 0, what: o.what[0] }); if (r.error || !r.rows.length) { say.textContent = (r.error || 'There is no row in it') + '.'; ta.focus(); return; } if (!r.rows.some(function (x) { return x.some(function (y) { return y != null; }); })) { say.textContent = 'No value was read' + (r.bad.length ? ': ' + r.bad[0] : '') + '.'; return; } close(); put(r, 0, true); ta.value = ''; }
+        function go() { var r = get(ta.value, 0); if (r.error || !r.rows.length) { say.textContent = (r.error || 'There is no row in it') + '.'; ta.focus(); return; } if (!r.rows.some(function (x) { return x.some(function (y) { return y != null; }); })) { say.textContent = 'No value was read' + (r.bad.length ? ': ' + r.bad[0] : '') + '.'; return; } close(); if (o.put) o.put(r); else put(r, 0, true); ta.value = ''; }
         function file(f) { if (!f) return; if (f.size > 1048576) { say.textContent = 'This file is larger than 1 MB: it is no table of this kind.'; return; } if (/\.(xlsx?|ods|pdf|docx?)$/i.test(f.name)) { say.textContent = 'Only text files (.csv, .txt) are read here. In a workbook mark the cells, copy them and paste them above.'; return; } var R = new G.FileReader(); R.onload = function () { ta.value = String(R.result || ''); say.textContent = ''; go(); }; R.onerror = function () { say.textContent = 'The file cannot be read.'; }; R.readAsText(f); }
         fi.addEventListener('change', function (e) { e.stopPropagation(); var f = fi.files && fi.files[0]; file(f); fi.value = ''; });      // empty again: the same file can be chosen a second time
         ['input', 'change'].forEach(function (n) { ta.addEventListener(n, function (e) { e.stopPropagation(); if (n === 'input') say.textContent = ''; }); });
