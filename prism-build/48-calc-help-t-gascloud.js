@@ -12,7 +12,7 @@ var GC = { gc_src: 'flare', gc_q: 10, gc_d: 19.7, gc_h: 100, gc_dir: 'up', gc_t:
 var LK = set(GC, { gc_src: 'leak', gc_p: 1000, gc_hole: 0.375, gc_cd: 0.85, gc_block: false, gc_h: 3.3, gc_dir: 'level' });
 return { guides: {
 
-gascloud: { route: 'gascloud', reviewed: V, reviewedSrc: '85094fa4', units: 'dual', keywords: ['LFL', 'LEL', 'flammable', 'explosive', 'cold vent', 'flame out', 'unlit flare', 'gas leak', 'hazardous area', 'ignition', 'relief valve', 'plume'],
+gascloud: { route: 'gascloud', reviewed: V, reviewedSrc: '86b37237', units: 'dual', keywords: ['LFL', 'LEL', 'flammable', 'explosive', 'cold vent', 'flame out', 'unlit flare', 'gas leak', 'hazardous area', 'ignition', 'relief valve', 'plume'],
 purpose: 'How far gas that comes out and does not burn can still catch fire: cold vent, flare without a flame, relief valve or leak.',
 notDocumented: [{ pattern: '^gc_(ic4|nc4|ic5|nc5)$', why: 'rows of the analysis like C1' }],
 refs: [{ std: 'API Standard 521', note: 'curve for relief valves, as a comparison' }, { std: 'IEC 60079-20', note: 'flammable limits' }], related: ['flare', 'dispersion', 'prv', 'h2sroe'],
@@ -42,7 +42,7 @@ result: ['50 % LFL reaches {{102|length}} in this wind and {{132|length}} in the
 problems: ['A larger rate gives a shorter distance~That can be right: more gas through the same tip leaves faster and mixes better.', 'The tile says “not judged”~The red line under the drawing says why. It never means safe.', 'No smell of gas, so is it clear?~No. Use a gas detector: people get used to the smell, and gas without H2S has none.', 'A leak with oil or droplets~Much farther than this page says. Use a study.'] },
 
 { id: 'weather', title: 'Worst weather',
-quick: ['Open **Worst weather**. Your wind stands first, then eight standard weathers.', 'The line in colour is the farthest. Its 50 % LFL stands on the tile **Can burn out to**.', 'Working tonight? Look at the lines with class F.', 'Look at the column for 50 % LFL at grade before the one for the distance.'],
+quick: ['Open **Weather**. Your wind stands first, then eight standard weathers.', 'The line in colour is the farthest. Its 50 % LFL stands on the tile **Can burn out to**.', 'Working tonight? Look at the lines with class F.', 'Look at the column for 50 % LFL at grade before the one for the distance.'],
 inputs: [], outputs: ['100 %, 50 %, 10 % LFL~Distance from the source in this weather.', '50 % LFL at grade~How far it touches the ground. “None”: it stays above.', 'Highest point of 50 %~Height above grade in this weather.', 'farthest~The weather of the tile.'], verdicts: [],
 method: ['The eight weathers are fixed: class F with two light winds, E, and D from a breeze to a gale.', 'For a leak that points level, the wind is tried from every side. The farthest counts.'],
 limits: ['Calm air is not in the table. The cloud then stays where it is and grows.'],
@@ -50,8 +50,8 @@ example: { title: 'A leak against a beam on a still night', set: set(LK, { gc_bl
 result: ['The worst weather is class F with a light wind: {{930|length}}, all of it at grade.', 'The same leak blowing free reaches {{84|length}}.'], check: flow('weather') },
 problems: ['Which line do I use for the permit?~The coloured one, unless the job is stopped in that weather.', 'Class F by day?~No. F needs a clear night. By day A to D are possible.'] },
 
-{ id: 'method', title: 'Checks and method',
-quick: ['Open **Checks and method**.', 'Compare **LFL of the gas** and **Mass rate** with your own figures.', 'Look at **Speed at the outlet** and **Pressure needed in the pipe**: can the pipe stand it?', 'Read the last box: the curve of API 521 beside this page.'],
+{ id: 'method', title: 'Outlet, comparison and method',
+quick: ['Open **Method**.', 'Compare **LFL of the gas** and **Mass rate** with your own figures.', 'Look at **Speed at the outlet** and **Pressure needed in the pipe**: can the pipe stand it?', 'Read the last box: the curve of API 521 beside this page.'],
 inputs: [], outputs: ['Concentration on the Centre Line~Gas in the middle of the cloud, along its way. Where it crosses a dashed line, that level ends.', 'Molar mass, Gas gravity~Of the gas that comes out. Above 1 it is heavier than air.', 'Cp/Cv at the outlet~Used for the speed of sound.', 'Speed at the outlet~Mach 1 is choked. Below about {{100|velocity}} the jet is slow.', 'H2S at the 50 % LFL edge~ppm at the line where the fire danger ends.', 'Compared With API 521~A curve for relief valves that blow up with speed. It covers a part of the cases only.'], verdicts: [],
 method: ['The straight jet was checked against measured jets, the bent path against measured plumes.', 'Every other part is provisional. The register under Settings lists them.'],
 limits: ['The comparison is empty for a choked, slow or level outlet.'],

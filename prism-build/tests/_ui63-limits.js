@@ -134,6 +134,7 @@ module.exports = {
     },
     keys: {
       cheminj: { 'far first field': 1 },
+      gascloud: { 'far first field': 1 },      // 6.8: three tabs, the weather of the drawing, three menus, five answers and the lines under them stand before the fields
       help: { covered: 14 },
       choke: { 'far first field': 1 },      // hub tabs, Take from and the answers stand before the fields, as on the next ones
       chokeperf: { 'far first field': 1 },

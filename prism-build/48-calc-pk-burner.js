@@ -15,7 +15,7 @@
     var KEY = { q: 'fb_q', api: 'fb_api', qg: 'fb_g', nhv: 'fb_nhv', h: 'fb_h', deck: 'fb_deck', boom: 'fb_boom', F: 'fb_F', tau: 'fl_tau', ang: 'fb_ang', n: 'fb_n', ws: 'fb_ws' };
     var UNITS = { fb_q: ['liquidRate', 'BPD'], fb_g: ['gasRate', 'MMSCFD'], fb_nhv: ['heatingValue', 'BTU/SCF'], fb_h: ['length', 'm'], fb_deck: ['length', 'm'], fb_boom: ['length', 'm'] };
     var SHORT = { fl_fuel: 'What burns', fb_q: 'Oil rate', fb_api: 'Gravity', fb_g: 'Gas with it', fb_nhv: 'Gas NHV', fb_h: 'Head at', fb_deck: 'People at', fb_boom: 'To the rail', fb_F: 'Radiated F', fb_ang: 'Flame up', fb_ws: 'Water takes', fb_n: 'Heads', fb_apart: 'Flames apart', fb_side: 'Wind drawn' };
-    var LEFT = [{ tab: 'rad noise', head: 'Oil burner', ids: ['fb_q', 'fb_api'] }, { tab: 'rad noise', ids: ['fb_g', 'fb_nhv'] }, { tab: 'rad noise', head: 'Burner and people', ids: ['fb_h', 'fb_deck', 'fb_boom'] }, { tab: 'rad noise', head: 'Flame', ids: ['fb_F', 'fb_ang', 'fb_ws'] }, { tab: 'rad noise', ids: ['fb_n', 'fb_apart'] }, { tab: 'rad noise', ids: ['fb_side'] }];
+    var LEFT = [{ tab: 'rad noise', ids: ['fb_q', 'fb_api'] }, { tab: 'rad noise', ids: ['fb_g', 'fb_nhv'] }, { tab: 'rad noise', head: 'Burner and people', ids: ['fb_h', 'fb_deck', 'fb_boom'] }, { tab: 'rad noise', head: 'Flame', ids: ['fb_F', 'fb_ang', 'fb_ws'] }, { tab: 'rad noise', ids: ['fb_n', 'fb_apart'] }, { tab: 'rad noise', ids: ['fb_side'] }];
     var WIND = { toward: 'towards the rail', along: 'along the rail', away: 'away from the rail' };
 
     function $(id) { return typeof document !== 'undefined' && document.getElementById ? document.getElementById(id) : null; }
@@ -49,7 +49,7 @@
         var set = function (id, off) { var e = $(id), f = e && e.closest && e.closest('.fg-item'); if (f) { f.hidden = off; f.classList.toggle('rp-skip', off); } };
         IDS.forEach(function (i) { set(i, !oil); }); GAS.forEach(function (i) { set(i, oil); }); var s = $('fl_fuel'), f = s && s.closest('.fg-item'); if (f) f.classList.toggle('rp-skip', !oil);
         if (!root) return; each(root.querySelectorAll('.pgk-box .fg'), function (g) { var l = g.querySelectorAll('.fg-item'); if (l.length) g.hidden = [].every.call(l, function (x) { return x.hidden; }); });
-        each(root.querySelectorAll('.pgk-box>.fg-head'), function (h) { var n = h.nextElementSibling, any = false; while (n && !n.classList.contains('fg-head')) { if (!n.hidden) any = true; n = n.nextElementSibling; } h.hidden = !any; });
+        each(root.querySelectorAll('.pgk-box>.fg-head'), function (h) { var n = h.nextElementSibling; h.hidden = !!n && n.hidden; });
     }
     function input(fv) { var o = {}; Object.keys(KEY).forEach(function (k) { var s = String(fv(KEY[k]) == null ? '' : fv(KEY[k])).trim(); o[k] = s === '' ? NaN : parseFloat(s); }); o.apart = fv('fb_apart') === '1'; return o; }
     // the errors of the engine; lengths in the unit of the header
@@ -74,8 +74,8 @@
     function html(fp) {
         var r = fp.burner, v = r.v, U = metric() ? 'm' : 'ft', lv = fp.allThresh.slice().sort(function (a, b) { return b.lev - a.lev; }), rows = [], wet = v.ws > 0;
         lv.forEach(function (t) {
-            var c = function (x) { return '<td class="' + (x.x == null ? 'fl-no' : 'fl-d') + '">' + lenN(x.x) + (x.flame && x.x != null ? '<small class="fl-say">length of the flame</small>' : '') + '</td>'; }, at = function (w, water) { return r.reach(t.lev, w, water); };
-            rows.push('<tr data-lev="' + (t.custom ? '' : t.lev) + '"><td><i style="background:' + esc(t.col) + '"></i><b>' + num(metric() ? t.lev : btu(t), metric() ? 2 : 0) + '</b><small class="fl-say">' + esc(name(t)) + '</small></td>' + c(at('toward')) + c(at('along')) + c(at('away')) + '</tr>');
+            var c = function (x) { return '<td class="' + (x.x == null ? 'fl-no' : 'fl-d') + '">' + lenN(x.x) + (x.flame && x.x != null ? '<span class="fb-sep">, </span><small class="fl-say">length of the flame</small>' : '') + '</td>'; }, at = function (w, water) { return r.reach(t.lev, w, water); };
+            rows.push('<tr data-lev="' + (t.custom ? '' : t.lev) + '"><td><i style="background:' + esc(t.col) + '"></i><b>' + num(metric() ? t.lev : btu(t), metric() ? 2 : 0) + '</b><span class="fb-sep">, </span><small class="fl-say">' + esc(name(t)) + '</small></td>' + c(at('toward')) + c(at('along')) + c(at('away')) + '</tr>');
             if (wet) rows.push('<tr class="fb-wet"><td>with the water screen</td>' + c(at('toward', true)) + c(at('along', true)) + c(at('away', true)) + '</tr>');
         });
         var h = '<div class="rbox" id="fb_b_reach" data-wts-pane="rad"><div class="rbox-title">Oil Burner: How Far Each Level Reaches (' + U + ')</div><table class="dtable fl-tb fb-tb" data-no-stack><thead><tr><th>Level (' + (metric() ? 'kW/m²' : 'Btu/hr/ft²') + ')</th><th>Wind towards people</th><th>Wind along the rail</th><th>Wind away</th></tr></thead><tbody>' + rows.join('') + '</tbody></table>' +
@@ -101,7 +101,7 @@
     }
     // the drawing never grows over the height of the window; with gas it takes the height of the table beside it, as before
     function after(F) { var o = F.out, k = G.WTS_ui, stack = o && F.inn && F.inn.getBoundingClientRect().bottom <= o.getBoundingClientRect().top + 1; F.table.chartMax = !F.oil || stack || !k || !k.room ? 1200 : Math.max(260, k.room() - 48); }
-    function css() { if (typeof document === 'undefined' || !document.head || $('wts_burner_css')) return; var s = document.createElement('style'); s.id = 'wts_burner_css'; s.textContent = '#fb_b_reach .fb-tb{table-layout:fixed}#fb_b_reach .fb-tb th:first-child{width:38%}#fb_b_reach .fb-tb td{overflow-wrap:break-word}.pgk .fb-wet>td{font-size:12px;color:var(--text2);padding-top:0}.pgk .fb-wet>td.fl-d{font-weight:600}.pgk .fb-tb .fl-no{white-space:normal}'; document.head.appendChild(s); }
+    function css() { if (typeof document === 'undefined' || !document.head || $('wts_burner_css')) return; var s = document.createElement('style'); s.id = 'wts_burner_css'; s.textContent = '.fb-sep{display:none}#fb_b_reach .fb-tb{table-layout:fixed}#fb_b_reach .fb-tb th:first-child{width:38%}#fb_b_reach .fb-tb td{overflow-wrap:break-word}.pgk .fb-wet>td{font-size:12px;color:var(--text2);padding-top:0}.pgk .fb-wet>td.fl-d{font-weight:600}.pgk .fb-tb .fl-no{white-space:normal}'; document.head.appendChild(s); }
     G.WTS_burnerForm = { after: after, css: css, IDS: IDS, GAS: GAS, UNITS: UNITS, RULES: RULES, SHORT: SHORT, LEFT: LEFT, WIND: WIND, NOISE: NOISE, fuel: fuel, fields: fields, show: show, input: input, words: words, html: html, answers: answers, csv: csv, len: len };
 })();
 

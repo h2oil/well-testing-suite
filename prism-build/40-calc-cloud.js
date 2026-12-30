@@ -48,7 +48,7 @@
         if (!T) return { ok: false, errors: ['The table of gas components is not loaded'] };
         Object.keys(x).forEach(function (k) { var v = x[k] === '' || x[k] == null ? 0 : Number(x[k]); if (!T[k]) return; if (!fin(v) || v < 0 || v > 100) { bad.push(k); return; } if (v > 0) { used.push(k); y[k] = v; sum += v; } });
         if (bad.length) return { ok: false, bad: bad, errors: ['Each component goes from 0 to 100 %'] };
-        if (!(sum >= 95 && sum <= 105)) return { ok: false, bad: ['x'], sum: sum, errors: ['sum'] };
+        if (!(sum > 94.995 && sum < 105.005)) return { ok: false, bad: ['x'], sum: sum, errors: ['sum'] };
         var heavy = function (k) { return k === 'c7' && m7 > 0; };
         used.forEach(function (k) {
             y[k] /= sum; var t = T[k], L = low ? t.lfl : USBM[k]; M += y[k] * (heavy(k) ? m7 : t.M);

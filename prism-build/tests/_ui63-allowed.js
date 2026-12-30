@@ -326,4 +326,8 @@ module.exports = [
   { route: 'wts', at: /^((model|json)\.inputs\.4\.items\.5\.unit|run\.inputs)$/, reason: 's14: the liquid sand rate has its unit in the report', section: '4.1' },
   { route: 'project', at: /^project\.(storage\.keys\.(wts_page_h2sroe\.f\.hs_ratio$|wts_h2sroe\.hs_ratio$|wts_report_snapshots\.(liquidline\.results\.0|h2sroe\.(inputs\.2|results\.\d+))\.items\.)|(wts|state)\.(h2sroe|liquidline)\.)/, reason: 'p12, p18: the restriction orifice on real gas and the product ratio, in a stored project', section: '5.2' },
   { route: 'project', at: /^project\.storage\.keys\.wts_(page_wellkill\.f|wellkill)\.wk_grade$/, reason: 'w10: the grade of a tubing picked by hand, empty until somebody picks it', section: 'R3 w10' },
+  // ── group B of 6.8: Flammable Gas Cloud, oil burner on Flare Simulation ──
+  { route: 'flare', at: /^state\.f\.(fl_fuel|fb_\w+)$/, reason: 'the choice What burns and the fields of the oil burner are kept with the page; the report, the CSV file and the drawings of a gas flare are equal', section: '6.8 B' },
+  { route: 'flare', at: /^run\.methods$/, reason: 'the register has the methods of the oil burner for this page; the hashes of inputs and results are equal', section: '6.8 B' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_page_flare\.f\.(fl_fuel|fb_\w+)$/, reason: 'the same fields in the project file', section: '6.8 B' },
 ];
