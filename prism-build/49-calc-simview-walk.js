@@ -104,7 +104,7 @@ function tank(n, x, item) {
   return [
     [item, 'd:pi_srg' + x, T, 'surge tank', [t + '.p', t + '.t'], 'The tank is built for a low pressure. A pressure that climbs means more gas than ' + PB + ' passes: find out why before the relief valve has to open.', { main: item, trips: ['PSHH-' + n, 'PAH-' + n] }],
     ['lga' + x, 'g:lg' + n + 'a', 'Side A', 'sight glass', ['lvl.' + t + 'a', t + 'a.vol'], 'Fill one side while the other one stands and settles. Note level, temperature and time at every change of sides: that is the check on the oil meter.', {}],
-    ['lgb' + x, 'g:lg' + n + 'b', 'Side B', 'sight glass', ['lvl.' + t + 'b', t + 'b.vol'], 'Read the glass at eye level and compare it with the screen. A glass that does not move while the tank fills is blocked.', {}],
+    ['lgb' + x, 'g:lg' + n + 'b', 'Side B', 'sight glass', ['lvl.' + t + 'b', t + 'b.vol'], 'Read the glass at eye level and compare it with the screen. A glass that does not move while the tank fills is blocked, or its cocks are shut.', {}],
     [pb, 'v:' + pb, PB, 'tank gas out', ['v:' + pb], 'It holds the pressure in the tank that drives the liquid out. Fully open and the pressure still climbs: there is more gas than it can pass.', {}],
     ['lcv' + n, 'v:lcv' + n, 'LCV-' + n, 'transfer', ['v:lcv' + n, t + '.xfer'], 'Watch the level of the side that empties. When it runs dry, gas goes through to the next tank.', {}],
     ['psv' + n, 'v:psv' + n, 'PSV-' + n, 'relief valve', ['v:psv' + n], 'A relief valve needs a free way out and no shut valve before it. Noise or frost at its outlet means that it passes.', {}]
@@ -126,17 +126,17 @@ var CARDS = {
     ['desander', 'p:desander', 'DS-101', 'desander', ['ds.dp', 'ds.t'], 'Watch the pressure drop at a steady rate. Rising: the liner plugs. Falling: it is worn or washed out.', { main: 'desander', trips: ['PDAH-103', 'PDAL-103', 'PSHH-103'] }],
     ['accu', 'g:ds101', 'Accumulator', 'sand level', ['lvl.ds101'], 'Dump before it is full: what does not fit in goes on to the choke. Weigh the sand of each dump and note it.', { trips: ['LAH-103', 'LAHH-103'] }],
     ['pi_ds', 'd:pi_ds', 'Inlet', 'pressure gauge', ['ds.pin'], 'This vessel stands at the pressure of the well. No work on it before it is isolated, bled down and proved empty of pressure.', {}],
-    ['hv104', 'v:hv104', 'HV-104', 'bypass valve', ['v:hv104'], 'Open, the sand passes DS-101 and goes to the choke. Shut it again as soon as the desander is back in service.', {}],
+    ['hv104', 'v:hv104', 'HV-104', 'bypass valve', ['v:hv104'], 'Open, the stream and its sand go past DS-101 to the choke. Shut it again as soon as the desander is back in service.', {}],
     ['xv103', 'v:xv103', 'XV-103', 'sand dump', ['v:xv103', 'ds.left'], 'Dump only with the accumulator isolated and bled. Stand clear of the skip while it runs.', {}]
   ],
   choke: [
     ['ckin', 'd:pi_ckin', 'Before the choke', '', ['ck.pin'], 'Read both gauges. As long as the pressure after the choke is less than about half of that before it, a change after it does not reach the well.', {}],
-    ['choke', function (T, view) { var p = view.items.choke.words.join().indexOf('POSITIVE') >= 0 || /^(shut|bypassed|standby)$/.test((view.valves.ck_adj || {}).st) ? T.at.ck_pos[3] : T.at.ck_adj[3]; return [[p[0], p[1], p[2] + 0.2], [p[0], p[1] + 0.22, p[2]]]; }, 'CK-101', 'choke manifold', ['ck.bean', 'ck.other'], 'A rate that grows at the same bean and the same pressure points to a worn bean. Change to the other leg, bleed this one down and look.', { main: 'choke', warm: true }],
+    ['choke', function (T, view) { var p = view.items.choke.words.join().indexOf('POSITIVE') >= 0 || /^(shut|bypassed|standby)$/.test((view.valves.ck_adj || {}).st) ? T.at.ck_pos[3] : T.at.ck_adj[3]; return [[p[0], p[1], p[2] + 0.2], [p[0], p[1] + 0.22, p[2]]]; }, 'CK-101', 'choke manifold', ['ck.bean', 'ck.other'], 'The rate grows, or the wellhead pressure falls, and nobody touched the bean: it may be worn. Change to the other leg, bleed this one down and look.', { main: 'choke', warm: true }],
     ['ckout', 'd:pi_ckout', 'After the choke', '', ['ck.pout', 'ck.t'], 'The gas gets cold here. Frost on the pipe, a pressure that creeps up or a rate that falls: think of hydrates and check the heater and the inhibitor.', { cold: 'choke' }],
     ['byp0', function () { return [1.85, 2.35, 0]; }, 'Bypass of V-101', '', ['byp.p'], 'The whole well stream goes past the place of the separator. Nothing is separated and nothing is metered here.', { when: function (v) { return !isIn(v, 'heater') && !!v.lines.sep_bypass; }, trips: ['PSHH-104'] }]
   ],
   heater: [
-    ['htrin', 'v:htr_in', 'Inlet', 'of the coil', ['htr.tin'], 'The coldest place of the line lies between the choke and this valve. That is where hydrates show first.', {}],
+    ['htrin', 'v:htr_in', 'Inlet', 'of the coil', ['htr.tin'], 'The stream is coldest right behind a choke and warms up in the coil. Between the two hydrates show first.', {}],
     ['ck2', 'v:ck102', 'CK-102', 'heater choke', ['ck2.bean', 'ck2.pin'], 'The pipe between the two chokes can come up to the pressure of the well. Watch this gauge before CK-101 is opened further.', { main: 'heaterChoke', trips: ['PAH-102'], when: function (v) { return isIn(v, 'heaterChoke'); } }],
     ['heater', 'p:heater', 'H-101', 'line heater', ['htr.fire'], 'Look at the flame, and at the level of the bath: coil and fire tube must be covered. A low bath burns the fire tube.', { main: 'heater' }],
     ['htrout', function (T) { return [up(T.at.htr_out), [1.05, 2.45, -0.5], [1.3, 2.45, -0.3], [1.4, 2.42, 0]]; }, 'Outlet', 'of the coil', ['htr.t', 'htr.sp'], 'Hot enough here means: no hydrates at the next pressure drop and oil that parts from the water. Hotter only burns fuel.', {}],
@@ -145,13 +145,13 @@ var CARDS = {
   ],
   separator: [
     ['separator', 'd:pi_sep', 'V-101', 'test separator', ['sep.p', 'sep.t'], 'Pressure and temperature belong to every rate you note. Wait for both to be steady: a rate at a moving pressure is not the rate of the well.', { main: 'separator', trips: ['PSHH-101', 'PAH-101', 'PAL-101'] }],
-    ['lg101a', 'g:lg101a', 'LG-101A', 'liquid level', ['lvl.v101'], 'Compare it with the level on the screen. A glass that does not move is blocked: blow it down.', { trips: ['LSHH-102'], from: 'total liquid' }],
+    ['lg101a', 'g:lg101a', 'LG-101A', 'liquid level', ['lvl.v101'], 'Compare it with the level on the screen. When the screen moves and the glass does not, it may be blocked: have it blown down to a safe place, as your site does it.', { trips: ['LSHH-102'], from: 'total liquid' }],
     ['lg101b', 'g:lg101b', 'LG-101B', 'oil-water line', ['lvl.iface'], 'Between water and oil can stand a layer of emulsion. When it grows, look at temperature and chemical before it reaches the weir.', { trips: ['LAHH-101'] }],
     ['psv101', 'v:psv101', 'PSV-101', 'relief valve', ['v:psv101'], 'It needs a free way to the flare and no shut valve before it. Noise or frost at its outlet means that it passes.', {}],
     ['fe101', 's:FE-101', 'FE-101', 'gas out', ['FE-101'], 'The orifice on the screen must be the one in the pipe. A plate put in the wrong way round reads too low.', {}],
     ['pcv101', 'v:pcv101', 'PCV-101', 'back pressure', ['v:pcv101', 'gl.p'], 'It holds the pressure of V-101. Nearly shut or fully open it has no room left to control.', {}],
     ['lcv102', 'v:lcv102', 'LCV-102', 'oil out', ['v:lcv102', 'FT-102'], 'If it hangs open, the oil runs out and gas goes through to the surge tank. Watch the level, not only the valve.', {}],
-    ['lcv101', 'v:lcv101', 'LCV-101', 'water out', ['v:lcv101', 'FT-101'], 'Take the water sample here. Oil in it means that the line between water and oil stands too low.', {}],
+    ['lcv101', 'v:lcv101', 'LCV-101', 'water out', ['v:lcv101', 'FT-101'], 'Take the water sample here. Oil in it means that the line between water and oil stands too low, or that they do not part.', {}],
     ['lg101c', 'g:lg101c', 'LG-101C', 'oil bucket', ['lvl.bucket'], 'The oil that runs over the weir collects here and LCV-102 draws it off. A level that falls to the bottom lets gas through to the tank, one that climbs shuts the well in.', { trips: ['LSHH-102', 'LAH-102', 'LALL-102'], from: 'oil bucket' }]
   ],
   surge: tank('201', '', 'surge').concat([['ft201', 's:FT-201', 'FT-201', 'tank gas', ['FT-201'], 'Gas that comes out of the oil in the tank is part of the gas-oil ratio. Leave it out and the ratio is too low.', { trips: ['FT-201'], when: function (v) { return !isIn(v, 'surge2'); } }]]),
@@ -159,7 +159,7 @@ var CARDS = {
   gauge: [
     ['t301a', function (T) { return [T.boards[0][0], 1.9, 5.46]; }, 'T-301A', 'gauge board', ['lvl.t301a', 't301a.vol'], 'Dip the tank by hand and compare. Let the liquid settle first and take its temperature with every dip.', { main: 'gauge', trips: ['LSHH-301', 'LAH-301'] }],
     ['t301b', function (T) { return [T.boards[1][0], 1.9, 5.46]; }, 'T-301B', 'gauge board', ['lvl.t301b', 't301b.vol'], 'One side fills, the other one settles or is pumped out. Note the time when you change over.', {}],
-    ['roof', function (T) { return [T.place.gauge[0][0] + 2.2, 2.95, 3.3]; }, 'Roof', 'open to the air', [], 'Gas comes out of the oil here, and it may carry H₂S. Go up with a gas detector and with the wind in your back. No open flame, no ordinary phone.', {}],
+    ['roof', function (T) { return [T.place.gauge[0][0] + 2.2, 2.95, 3.3]; }, 'Roof', 'open to the air', [], 'Gas comes out of the oil here, and it may carry H₂S. Go up only as your site allows: gas detector, wind in your back, breathing air where it is asked for. No open flame, no ordinary phone.', {}],
     ['xv301a', 'v:xv301a', 'XV-301A', 'inlet A', ['v:xv301a'], 'Before you shut one inlet, see that the other one is open: the flow needs a way.', {}],
     ['drain', 'v:drain_a', 'Drain', 'of side A', ['v:drain_a'], 'Shut while the side fills or is dipped. A drain that passes makes the measured volume too small.', { when: function (v) { return !!v.lines.drain_301a; } }]
   ],
@@ -170,7 +170,7 @@ var CARDS = {
   flare: [
     ['flare', function (T, view) { var x = 19.5 + T.D; return [x, 8.0, -4.5]; }, 'FS-401', 'flare stack', ['flr.hp', 'flr.p'], 'Look at the flame with the wind in your back, from outside the radiation limit of the site. Black smoke: too little air. Drops or sparks: liquid comes over.', { main: 'flare', words: function (view) { var F = view.flames, w = []; if (F.hpTip === 'flame') w.push('HP tip burns'); else if (F.hpTip === 'pilot') w.push('HP tip: pilot only'); if (F.lpTip === 'flame') w.push('LP tip burns'); else if (F.lpTip === 'pilot') w.push('LP tip: pilot only'); return w.join(', '); } }],
     ['lptip', function (T) { return [19.05 + T.D, 6.9, -3.9]; }, 'LP tip', 'tank gas', ['flr.lp'], 'Tank gas has little pressure to mix with air, so it smokes and is blown out first. Look at its pilot in strong wind.', { when: function (v) { return !!v.lines.lp_flare && v.lines.lp_flare.to !== 'vent'; } }],
-    ['base', function (T) { return [19.3 + T.D, 0.6, -4.5]; }, 'Foot of the stack', '', [], 'The pilot burns before the first gas comes. The stack is held by its wires: look at them after a windy night.', {}]
+    ['base', function (T) { return [19.3 + T.D, 0.6, -4.5]; }, 'Foot of the stack', '', [], 'The pilot burns before the first gas comes. The stack is held by its wires: look at them after a windy night, with no gas at the flare.', {}]
   ]
 };
 // how a valve stands, in the words of the rig view: "open 50 %", OPEN, SHUT, SEATED
@@ -214,7 +214,7 @@ var DOES = {
   ck_g1: 'isolates the adjustable choke from the well', ck_g2: 'isolates the adjustable choke from the line after it', ck_g3: 'isolates the positive choke from the well', ck_g4: 'isolates the positive choke from the line after it', ck_adj: 'throttles the well and can be set while it flows', ck_pos: 'throttles the well through a fixed bean',
   ck102: 'takes a second pressure drop at the heater', ds_g1: 'lets the well stream into the desander', ds_g2: 'lets the clean stream out of the desander', hv104: 'leads the flow past the desander', xv103: 'empties the sand accumulator',
   htr_in: 'lets the well stream into the coil of the heater', htr_out: 'lets the warm stream out of the heater', htr_byp: 'leads the flow past the heater', pcv101: 'holds the pressure in the separator', lcv101: 'lets the water out of the separator', lcv102: 'lets the oil out of the separator', psv101: 'opens by itself when the pressure in the separator is too high',
-  nrv501: 'keeps the production line from flowing back', xv501: 'isolates the spread from the production line', p201: 'moves the liquid of the gauge tank to export', pump_chk: 'keeps the export line from running back through the pump', drain_a: 'lets the liquid out of side A of the gauge tank', drain_b: 'lets the liquid out of side B of the gauge tank',
+  nrv501: 'keeps the production line from flowing back', xv501: 'isolates the spread from the production line', p201: 'moves the liquid of the tanks to export', pump_chk: 'keeps the export line from running back through the pump', drain_a: 'lets the liquid out of side A of the gauge tank', drain_b: 'lets the liquid out of side B of the gauge tank',
   xv301a: 'lets liquid into side A of the gauge tank', xv301b: 'lets liquid into side B of the gauge tank',
   pi_wh: 'shows the pressure of the wellhead', pi_ds: 'shows the pressure before the desander', pi_ckin: 'shows the pressure before the choke', pi_ckout: 'shows the pressure after the choke', pi_sep: 'shows the pressure in the separator', pi_gas: 'shows the pressure in the gas line before PCV-101',
   lg101a: 'shows the liquid level in the separator', lg101b: 'shows where the water ends and the oil begins', lg101c: 'shows the level in the oil bucket of the separator', ds101: 'shows how much sand the accumulator holds', fe101: 'measures the gas of the separator', ft101: 'measures the water of the separator', ft102: 'measures the oil of the separator', ft201: 'measures the gas of the surge tank',

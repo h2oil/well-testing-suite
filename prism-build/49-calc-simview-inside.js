@@ -79,16 +79,23 @@ function cutUp(p, list) {
   while (x < T - 1e-6) { var q = list[j++ % list.length], a = Math.max(0, x), b = Math.min(T, x + (q[1] || 1e9)); x += q[1] || 1e9; if (b - a < 0.015) continue; var P = [at(a)]; s.forEach(function (v, k) { if (v > a + 0.004 && v < b - 0.004) P.push(p[k]); }); P.push(at(b)); (out[q[0]] = out[q[0]] || []).push(P); } return out;
 }
 var SANDY = { esd_choke: 1, ds_in: 1, ds_out: 1, ds_run: 1, ds_dump: 1, ck_adj: 1, ck_pos: 1, choke_heater: 1, heater_in: 1, heater_bypass: 1, heater_out: 1, heater_sep: 1, sep_bypass: 1 };
+// the gas line in its two pieces, before and behind PCV-101 → [[points, behind], …]: the published speed is that of the first; behind the valve the gas expands and runs faster
+function atPcv(view, id, p) {
+  var v = id === 'sep_flare' && view.valves.pcv101 ? L.lay(view).valves.filter(function (q) { return q[0] === 'pcv101'; })[0] : null, i, k; if (!v) return [[p, false]]; v = v[3];
+  for (i = 1; i < p.length; i++) { var a = p[i - 1], b = p[i], d = 0, n = 0; for (k = 0; k < 3; k++) { d += (v[k] - a[k]) * (b[k] - a[k]); n += (b[k] - a[k]) * (b[k] - a[k]); } d = n ? d / n : 0; if (d <= 0.02 || d >= 0.98) continue; var c = a.map(function (x, j) { return x + (b[j] - x) * d; }); if (Math.abs(c[0] - v[0]) + Math.abs(c[1] - v[1]) + Math.abs(c[2] - v[2]) < 0.1) return [[p.slice(0, i).concat([c]), false], [[c].concat(p.slice(i)), true]]; } return [[p, false]];
+}
 function build(cx, m, view) {
   var f = facts(cx, view); cx.m = m; cx.ends = []; var D = shift(view);
   ways(view).forEach(function (w) {
-    var id = lineOf(view, w[0]), l = view.lines[id]; if (!l) return; var r = L.pipeR(L.wideOf(view, w[0])), soft = round(w[1], r), C = cutUp(soft, pieces(l.service, f)), k, q = w[1], e = q[q.length - 1], d;
-    if (w[2]) m.part({ role: 'pipe', line: w[0], mine: true, small: r < 0.03 }).sweep(q, r, r > 0.08 ? 18 : 14, 3);
-    for (k in C) { m.part({ role: 'core', core: w[0], kind: k }); C[k].forEach(function (P) { m.sweep(P, r * SHARE, 10, 1, true); }); }
+    var id = lineOf(view, w[0]), l = view.lines[id]; if (!l) return; var r = L.pipeR(L.wideOf(view, w[0])), soft = round(w[1], r), k, q = w[1], e = q[q.length - 1], d, Z = atPcv(view, id, q);
+    Z.forEach(function (z) {
+      if (w[2]) m.part({ role: 'pipe', line: w[0], mine: true, small: r < 0.03, behind: z[1] }).sweep(z[0], r, r > 0.08 ? 18 : 14, 3);
+      var C = cutUp(Z.length > 1 ? round(z[0], r) : soft, pieces(l.service, f)), n; for (n in C) { m.part({ role: 'core', core: w[0], kind: n, behind: z[1] }); C[n].forEach(function (P) { m.sweep(P, r * SHARE, 10, 1, true); }); }
+    });
     if (SANDY[id]) m.part({ role: 'grit', core: w[0] }).sweep(soft.map(function (p) { return [p[0], p[1] - r * 0.4, p[2]]; }), r * 0.44, 8, 1, true);
     if (!w[2]) return; d = q[q.length - 2]; d = [e[0] - d[0], e[1] - d[1], e[2] - d[2]]; k = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) || 1; d = d.map(function (v) { return v / k; });
     if (Math.abs(q[0][0] - left(view)) < 1e-6) { cx.ends.push(['well', id, [q[0][0] + 0.32, q[0][1], q[0][2]]]); return; }
-    m.part({ role: 'way', core: w[0] }).cyl([0, 1, 2].map(function (i) { return e[i] + d[i] * 0.16; }), [0, 1, 2].map(function (i) { return e[i] + d[i] * 0.62; }), 0.045, 10); m.cyl([0, 1, 2].map(function (i) { return e[i] + d[i] * 0.62; }), [0, 1, 2].map(function (i) { return e[i] + d[i] * 0.95; }), 0.12, 12, 0);
+    m.part({ role: 'way', core: w[0], behind: Z.length > 1 }).cyl([0, 1, 2].map(function (i) { return e[i] + d[i] * 0.16; }), [0, 1, 2].map(function (i) { return e[i] + d[i] * 0.62; }), 0.045, 10); m.cyl([0, 1, 2].map(function (i) { return e[i] + d[i] * 0.62; }), [0, 1, 2].map(function (i) { return e[i] + d[i] * 0.95; }), 0.12, 12, 0);
     cx.ends.push([l.to, id, id === 'lp_flare' ? (D ? [e[0], e[1] + 0.12, e[2]] : [e[0] + 0.3, e[1] - 0.15, e[2]]) : GASWAY.test(id) ? [e[0] + 0.95, e[1], e[2]] : [e[0] - 0.45, e[1] - 0.2, e[2]], id === 'lp_flare' && D ? '' : id === 'lp_flare' || GASWAY.test(id) ? 'beside' : 'under']);      // where the word stands: beside the arrow or under the end, or where there is room
   });
   // the bean in each choke that is there: seen when its body is of glass
@@ -103,9 +110,10 @@ function drop(cx, q, view) {
   if (!l && q.eq !== 'lp') return false; var m = cx.m, x = 0, y = 0, z = 0, n = 0, i; for (i = q.i0; i < q.i1; i++) { var v = m.I[i] * 3; x += m.P[v]; y += m.P[v + 1]; z += m.P[v + 2]; n++; } if (!n) return false; x /= n; y /= n; z /= n; var D = shift(view);
   if (l === 'lp_flare' || q.eq === 'lp') return z < LPZ + 0.1 || y < 6; return x < left(view) || x > (GASWAY.test(l) ? GASX : RIGHTX) + D;
 }
-function speedCol(l) { return !l || l.st !== 'flow' || l.pct === null ? '#a9b1b7' : l.pct >= 100 ? R.COLOURS.states.alarm.light.line : l.pct >= 80 ? '#f2a900' : SLOW; }
+var NOLIMIT = '#a9b1b7';
+function speedCol(l) { return !l || l.st !== 'flow' || l.pct === null ? NOLIMIT : l.pct >= 100 ? R.COLOURS.states.alarm.light.line : l.pct >= 80 ? '#f2a900' : SLOW; }
 function pieceCol(cx, view, q, id, l) {
-  if (shows(cx) === 'speed') return speedCol(l); var k = q.kind;
+  if (shows(cx) === 'speed') return q.behind ? NOLIMIT : speedCol(l); var k = q.kind;
   if (k === 'G') return svc('gas'); if (k === 'O') return svc('oil'); if (k === 'W') return svc('water'); if (k === 'N') return svc('well'); if (k === 'C') return svc('cushion'); if (k === 'S') return svc(l.service);
   var o = view.lines.sep_oil, w = view.lines.sep_water, side = /_(\d+)([ab])$/.exec(id), lv; if (/^(hdr|in_20)/.test(id) && o && w && (o.st === 'flow' || w.st === 'flow')) return svc(k === 'A' ? (o.st === 'flow' ? 'oil' : 'water') : (w.st === 'flow' ? 'water' : 'oil'));
   if (/^(surge2?_gauge|in_301.)$/.test(id) && !Object.keys(view.levels).some(function (n) { return /^t20/.test(n) && view.levels[n].water !== null; })) return svc('liquids');
@@ -113,8 +121,8 @@ function pieceCol(cx, view, q, id, l) {
 }
 function paint(cx, q, view, base) {
   var r = q.role, l, id, keep = base.lw > 1 ? undefined : 0.6;
-  if (r === 'core' || r === 'grit' || r === 'way') { id = lineOf(view, q.core); l = view.lines[id]; if (!l || l.st !== 'flow') return { a: 0 }; if (r === 'way') return { c: speed1(cx, view, id, l), a: 1, lw: 0 }; if (!open(cx, 'pipes')) return { a: 0 }; if (r === 'grit') return { c: svc('sand'), a: shows(cx) === 'sand' && carries(cx, id) ? 1 : 0, lw: 0 }; return { c: pieceCol(cx, view, q, id, l), a: shows(cx) === 'sand' ? 0 : 1, lw: 0 }; }      // the sand alone, or the stream alone: one would hide the other
-  if (r === 'pipe' && q.line) { id = lineOf(view, q.line); l = view.lines[id]; if (!l) return null; if (open(cx, 'pipes')) return l.st === 'flow' ? { c: PIPE, a: shows(cx) === 'sand' ? 0.12 : 0.26, lw: keep } : { c: l.st === 'unknown' ? NOTSAID : STILL, lw: keep }; return shows(cx) === 'speed' && l.st === 'flow' ? { c: speedCol(l) } : null; }
+  if (r === 'core' || r === 'grit' || r === 'way') { id = lineOf(view, q.core); l = view.lines[id]; if (!l || l.st !== 'flow') return { a: 0 }; if (r === 'way') return { c: shows(cx) === 'speed' && q.behind ? NOLIMIT : speed1(cx, view, id, l), a: 1, lw: 0 }; if (!open(cx, 'pipes')) return { a: 0 }; if (r === 'grit') return { c: svc('sand'), a: shows(cx) === 'sand' && carries(cx, id) ? 1 : 0, lw: 0 }; return { c: pieceCol(cx, view, q, id, l), a: shows(cx) === 'sand' ? 0 : 1, lw: 0 }; }      // the sand alone, or the stream alone: one would hide the other
+  if (r === 'pipe' && q.line) { id = lineOf(view, q.line); l = view.lines[id]; if (!l) return null; if (open(cx, 'pipes')) return l.st === 'flow' ? { c: PIPE, a: shows(cx) === 'sand' ? 0.12 : 0.26, lw: keep } : { c: l.st === 'unknown' ? NOTSAID : STILL, lw: keep }; return shows(cx) === 'speed' && l.st === 'flow' ? { c: q.behind ? NOLIMIT : speedCol(l) } : null; }
   if ((r === 'oil' || r === 'oilTop') && q.inst && view.levels[q.inst] && view.levels[q.inst].water === null) return { c: r === 'oil' ? svc('liquids') : L.mixW(L.rgb(svc('liquids')), 0.25) };
   if (r === 'flange' && q.line) return { c: '#b9bfc3' };
   if (r === 'bean') return { a: open(cx, 'choke') ? 1 : 0, lw: open(cx, 'choke') ? 0.5 : 0 }; if (r === 'valveBody' && /^ck(_adj|_pos|102)$/.test(q.valve || '') && open(cx, 'choke')) return { a: 0.34 };
@@ -176,7 +184,7 @@ function cutOf(cx, x, y, w, high, q) {
   if (q.on && f.known && f.liquid && f.gas) { var n = STREAKS.length, o = f.oil, col = function (i, m) { return (i * 0.618 + 0.31) % 1 < o || o >= 1 ? svc('oil') : svc('water'); }; STREAKS.forEach(function (s, i) { D.push(['p', 'M' + Math.round(x + s[0] * w) + ' ' + Math.round((yc + s[1] * (r1 - 4)) * 10) / 10 + 'h' + Math.round(s[2] * w), '', col(i, n), 3.4]); }); if (rb > 1.4) D.push(['p', 'M' + Math.round(x + w * 0.43) + ' ' + Math.round(yc * 10) / 10 + 'h' + Math.round(w * 0.14), '', col(0), Math.max(0.8, rb * 0.7)]); DROPS.forEach(function (s, i) { var c = 1.3 + (i % 3) * 0.5; D.push(['p', 'M' + Math.round((x + s[0] * w - c) * 10) / 10 + ' ' + Math.round((yc + s[1] * (r2 - 4)) * 10) / 10 + 'a' + c + ' ' + c + ' 0 1 0 ' + 2 * c + ' 0a' + c + ' ' + c + ' 0 1 0 ' + -2 * c + ' 0Z', col(i), '', 0]); }); }
   return { D: D, h: high + 2 * wall, scaled: true1 };
 }
-function boreText(cx, q) { var f = function (v) { return cx.o.fmt(v, 'lengthSmall', 2); }, a = q.bore[0] || q.bore[1], b = q.bore[1] || a; return 'To scale: bean ' + f(q.bean / 64) + ', bore ' + f(a) + (Math.abs(a - b) > 0.005 ? ', then ' + f(b) : ''); }
+function boreText(cx, q) { var f = function (v) { return cx.o.fmt(v, 'lengthSmall', 2); }, a = q.bore[0] || q.bore[1], b = q.bore[1] || a; return (q.leg === 'adjustable leg' ? 'To scale, as a round hole: bean ' : 'To scale: bean ') + f(q.bean / 64) + ', bore ' + f(a) + (Math.abs(a - b) > 0.005 ? ', then ' + f(b) : ''); }
 function pair(cx, a, b) { var t = [a, b].filter(function (r) { return r && r.v !== null; }).map(function (r) { return R.readText(r, cx.o.fmt); }); return t; }
 function chokes(w, c, view, cx) {
   var T = K.T, f = facts(cx, view), D = [], r = view.reads, leg = view.valves.ck_adj && view.valves.ck_adj.x === 1 ? 'adj' : view.valves.ck_pos && view.valves.ck_pos.x === 1 ? 'pos' : '', live = view.src !== 'sim', on = !!view.lines.choke_heater && view.lines.choke_heater.st === 'flow', two = inn(view, 'heaterChoke'), S = 12.5, gap = 22, list, narrow;
@@ -193,7 +201,7 @@ function chokes(w, c, view, cx) {
     var A = q.a.join(', '), B = q.b.join(', '), W1 = c.measure(q.word, S, 600), m = function (s) { return c.measure(s, S, 600); }; need = m(A) + m(B) + W1 + 24; both = need <= wide;
     if (both) { D.push(T.text(x, yy, A || '—', { size: S, weight: 600, col: INK }), T.text(x + wide, yy, B || '—', { size: S, weight: 600, col: INK, anchor: 'end' })); if (q.word) D.push(T.text(Math.max(x + m(A) + 8 + W1 / 2, Math.min(x + wide - m(B) - 8 - W1 / 2, x + wide / 2)), yy, q.word, { size: S, weight: 600, anchor: 'middle', col: q.word === 'sonic' ? INK : SOFT })); yy += 18; }
     else { [0, 1].forEach(function (n) { if (q.a[n]) D.push(T.text(x, yy + n * 16, q.a[n], { size: S, weight: 600, col: INK })); if (q.b[n]) D.push(T.text(x + wide, yy + n * 16, q.b[n], { size: S, weight: 600, col: INK, anchor: 'end' })); }); if (q.word) D.push(T.text(x + wide / 2, yy + 16, q.word, { size: S, weight: 600, anchor: 'middle', col: q.word === 'sonic' ? INK : SOFT })); yy += 34; }
-    if (open(cx, 'choke')) { var say = q.scaled ? boreText(cx, q) : isNum(q.bean) ? 'Pipe bore not known: not to scale' : 'Bean not known: not to scale'; var p = T.para(x, yy, say, wide, c.measure, { size: 12, most: 2 }); D = D.concat(p.D); yy += p.h; }
+    if (open(cx, 'choke')) { var say = q.scaled ? boreText(cx, q) : isNum(q.bean) ? 'Pipe bore not known: not to scale' : 'Bean not known: not to scale'; var p = T.para(x, yy, say, wide, c.measure, { size: 12, most: 3 }); D = D.concat(p.D); yy += p.h; }
     y = yy + (narrow && !i ? 12 : 0); high = Math.max(high, yy);
   });
   if (other) { var x2 = w - 100, bo = leg === 'pos' ? r['ck.adj'] : r['ck.pos']; if (open(cx, 'choke')) { D.push(T.text(x2, 2, 'Other leg', { size: 12 })); D = D.concat(cutOf(cx, x2, 23, 100, 48, { bean: bo ? bo.v : null, bore: f.bore, on: false, dim: true }).D); D.push(T.text(x2, 23 + 62 + 5, leg === 'pos' ? 'adjustable' : 'positive', { size: 12 }), T.text(x2, 23 + 62 + 21, bean(bo ? bo.v : null) + ', shut', { size: 12 })); high = Math.max(high, 124); } else D.push(T.text(x2, 23, 'Other leg', { size: 12 }), T.text(x2, 39, bean(bo ? bo.v : null) + ', shut', { size: 12 })); }
@@ -222,7 +230,7 @@ function colours(w, c, view, cx) {
 function speedTable(w, c, view, cx) {
   var T = K.T, f = cx.o.fmt, tight = w < 260, rows = speeds(view).slice(0, 8).map(function (q) { return [{ t: tight ? q.name.replace('Transfer line of', 'Transfer,') : q.name, swatch: speedCol(view.lines[q.line]) }, q.st === 'still' ? 'no flow' : q.vel === null ? '—' : f(q.vel, 'velocity'), q.pct === null ? '—' : { t: f(q.pct, 'percent'), col: q.pct >= 100 ? '#c62828' : undefined, weight: q.pct >= 80 ? 600 : 400 }]; }); if (tight) rows = rows.map(function (q) { var p = q[2]; return [q[0], p === '—' ? q[1] : { t: q[1] + ', ' + p.t, col: p.col, weight: p.weight }]; });
   var need = rows.reduce(function (a, q) { return Math.max(a, c.measure(q[1].t || q[1], 11.5, 600) + 8); }, 78);      // the numbers are never cut, a name may be
-  var t = T.table({ x: 0, y: 20, w: w, cols: tight ? [{ w: w - need }, { w: need, align: 'end' }] : [{ w: 2.2 }, { w: 1, align: 'end' }, { w: 1, align: 'end' }], head: tight ? ['Line', 'Speed, limit'] : ['Line', 'Speed', 'of the limit'], rows: rows, size: tight ? 11.5 : 12, line: 17 }, c.measure), n = T.para(0, 20 + t.h + 4, 'Blue below 80 % of the speed limit, amber from 80 %, red from 100 %, grey: no flow or no limit.', w, c.measure, { size: 12, most: tight ? 4 : 2 });
+  var t = T.table({ x: 0, y: 20, w: w, cols: tight ? [{ w: w - need }, { w: need, align: 'end' }] : [{ w: 2.2 }, { w: 1, align: 'end' }, { w: 1, align: 'end' }], head: tight ? ['Line', 'Speed, limit'] : ['Line', 'Speed', 'of the limit'], rows: rows, size: tight ? 11.5 : 12, line: 17 }, c.measure), n = T.para(0, 20 + t.h + 4, 'Limit: C ÷ √density after API RP 14E, with your C; the line to T-301 has a fixed one. Blue below 80 %, amber from 80 %, red from 100 %, grey: no flow or no limit.' + (view.lines.sep_flare && view.valves.pcv101 ? ' Behind PCV-101 the gas expands and runs faster: not calculated here.' : ''), w, c.measure, { size: 12, most: tight ? 8 : 5 });
   return { D: [T.head(0, 0, 'Speed in the lines')].concat(t.D, n.D), h: 24 + t.h + n.h };
 }
 function sandTable(w, c, view, cx) {
