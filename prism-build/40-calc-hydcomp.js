@@ -95,7 +95,7 @@
 
     G.WTS_methods = G.WTS_methods || { queue: [] };
     var reg = G.WTS_methods.register || function (e) { (G.WTS_methods.queue = G.WTS_methods.queue || []).push(e); };
-    reg({ key: 'hydrate.temp.vdwp', module: 'hydrate', title: 'Hydrate temperature from the gas composition (van der Waals and Platteeuw model)', status: 'verified', kind: 'method', source: 'Munck, Skjold-Jørgensen and Rasmussen 1988; measured points of NIST SRD 156', test: 'hydcomp.test.js HC1', usedBy: ['hydrate', 'cheminj', 'gaspvt'], isDefault: false, note: '1,019 measured points: 1.1 °F off on average, 38 of them in the test' });
+    reg({ key: 'hydrate.temp.vdwp', module: 'hydrate', title: 'Hydrate temperature from the gas composition (van der Waals and Platteeuw model)', status: 'provisional', kind: 'method', source: 'Munck, Skjold-Jørgensen and Rasmussen 1988; published measured points, 1941 to 1997', test: 'hydcomp.test.js HC1', usedBy: ['hydrate', 'cheminj', 'gaspvt'], isDefault: false, note: '1,019 measured points: 1.1 °F off on average, 38 of them in the test' });
     reg({ key: 'hydrate.temp.allowance', module: 'hydrate', title: 'Allowance added to the hydrate temperature from the composition: 5 °F, 7 °F from 1 mol % H2S', status: 'assumption', kind: 'assumption', source: 'covers 98.2 % of 1,019 measured points', test: 'hydcomp.test.js HC5', usedBy: ['hydrate', 'cheminj'], isDefault: false });
 })();
 

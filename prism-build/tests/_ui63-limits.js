@@ -140,6 +140,7 @@ module.exports = {
       esdlo: { 'far first field': 1 },
       liquidline: { 'far first field': 1 },
       elec: { 'far first field': 1 },      // 6.6: "take out of the report" beside the title of the first card, only while a calculator with typical values was put into the report
+      gaspvt: { 'far first field': 1 },      // 6.8: three tabs, three menus and the answers stand before the fields
       flowline: { 'far first field': 1 },      // 6.6: three tabs, three menus and four answers stand before the strip, as on the next three
       lineheat: { 'far first field': 1 },      // as flowline: two tabs, three menus and four answers
       gasdeliv: { 'far first field': 1 },      // gasdeliv, gaslift, oilipr: hub tabs, tool row (3 or 4 menus) and answers stand before the fields

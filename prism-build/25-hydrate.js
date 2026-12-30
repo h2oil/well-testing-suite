@@ -967,7 +967,7 @@
         for (i = 0; i < DEFAULT_NODES.length; i++) ids.push('hy_up_P_' + i, 'hy_up_T_' + i, 'hy_dn_P_' + i, 'hy_dn_T_' + i, 'hy_tgt_' + i, 'wts_hydrate_inj_' + i);
         var ends = _sources(), mark = _byId('hy_tgt_typed').parentNode; mark.remove();      // which targets were typed: not a field of the page
         KIT = P.mount('hydrate', root, {
-            strip: { title: 'System Inputs', keys: ['wts_hydrate_q', 'wts_hydrate_qw'], cells: [['wts_hydrate_q', 'Gas', 0.5], ['wts_hydrate_qw', 'Free water', 10], ['wts_hydrate_sg', 'Gas SG', 0.01], ['wts_hydrate_safety', 'Margin', 1], ['wts_hydrate_inhib', 'Inhibitor']].concat(_byId('hy_src') ? [['hy_src', 'Hydrate curve']] : []) },
+            strip: { title: 'System Inputs', keys: ['wts_hydrate_q', 'wts_hydrate_qw'], cells: [['wts_hydrate_q', 'Gas', 0.5], ['wts_hydrate_qw', 'Free water', 10], ['wts_hydrate_sg', 'Gas SG', 0.01], ['wts_hydrate_safety', 'Margin', 1], ['wts_hydrate_inhib', 'Inhibitor']].concat(_byId('hy_src') ? [['hy_src', 'Curve']] : []) },
             answers: _answers, after: function (F) { if (G.WTS_rowTable) G.WTS_rowTable.titles(F.root); }, rules: _rule, left: [{ ids: ids }], chartMin: 210, chartMax: 380,
             bar: { take: ends.take, send: ends.send, tools: [{ id: 'hy_all', label: 'Set all to recommended', brief: 'Set all', title: 'Every point gets its recommended rate', run: function () { _recommended(function () { _byId('wts_hydrate_setall').click(); }); } }] }
         }); (KIT ? KIT.root : root).appendChild(mark); if (!KIT) return;
@@ -978,6 +978,7 @@
         });
         [].forEach.call(_byId('wts_hydrate_inhib').options, function (o) { o.title = o.textContent; o.setAttribute('label', o.textContent.split(' (')[0]); });      // the whole name stands as title and in the report
         var U = G.WTS_rowTable; if (U) U.css(); if (document.head && !_byId('wts_hy_css')) { var st = document.createElement('style'); st.id = 'wts_hy_css'; st.textContent = HY_CSS; document.head.appendChild(st); }
+        _byId('wts_hydrate_safety').closest('.fg-item').style.minWidth = '88px';      // six values on a tablet: the name Margin stays whole
         KIT.root.classList.add('rt-page'); var out = KIT.out, tab = _el('card hy-tab'), closed = _el('rp-skip wts-pane-off'), old = [].filter.call(out.querySelectorAll('.card'), function (c) { return c !== tab; }), fg = function (id) { var f = _byId(id).closest('.fg-item'); f.style.cssText = ''; f.querySelector('label').classList.add('wts-vh'); return f; }, off = function (x) { x.classList.add('wts-pane-off'); x.setAttribute('inert', ''); x.setAttribute('aria-hidden', 'true'); return x; };
         off(closed); out.insertBefore(tab, out.firstChild); tab.setAttribute('data-help', 'points'); var head = _el('hy-row hy-h rp-skip'); for (i = 0; i < 11; i++) head.appendChild(_el('')); tab.appendChild(head);
         var inflow = _el('hy-row'); inflow.appendChild(_el('hy-n rp-skip', 'Inflow at the wellhead<small>water the gas brings in</small>')); inflow.appendChild(fg('hy_up_P_0')); inflow.appendChild(fg('hy_up_T_0')); for (i = 3; i < 11; i++) inflow.appendChild(_el('hy-e rp-skip')); tab.appendChild(inflow);
@@ -1305,7 +1306,6 @@
                 + allWarn.filter(_wellheadLine).map(function (x) { return '<div style="margin-top:6px;font-size:12px;color:var(--yellow)">' + _esc(x) + '</div>'; }).join('')      // 6.6: with its sign, so that the report has it as a warning
                 + (allWarn.length ? '<div style="margin-top:6px;font-size:11px;color:var(--yellow)">' + _warnHTML(allWarn.filter(function (x) { return !_wellheadLine(x); })) + '</div>' : '')
                 + '<div style="margin-top:6px;font-size:11px;opacity:0.75">'
-                +   (results.curveSay ? _esc(results.curveSay) + ' ' : '')
                 +   'Recommended rates target a ' + mTxt + ' safety margin below the hydrate locus at the colder of T_op and the target. '
                 +   (inhibKey === 'deg' || inhibKey === 'teg'
                         ? 'wt% needed: Hammerschmidt (no Nielsen–Bucklin constants for ' + inhibKey.toUpperCase() + '). '
@@ -1314,6 +1314,7 @@
                 +   'For multi-stage cooling (choke + JT separator), the largest single recommendation generally '
                 +   'protects the entire downstream system.'
                 + '</div>';
+            if (results.curveSay) tableHTML += '<div style="margin-top:6px;font-size:11px"><b>Notes</b> ' + _esc(results.curveSay) + '</div>';      // 6.8: in the report as well
             sumEl.innerHTML = tableHTML;
         }
         _rows(results, allWarnOf(results, sy, mTxt)); _drawCurves(results, sy, left);

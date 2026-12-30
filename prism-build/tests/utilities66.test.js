@@ -14,7 +14,7 @@ const F = require('./_ui63-frame'), WP = 'V66P2';
 const go = (app, r) => { app.hook.nav(r); app.flush(1200); };
 const press = (app) => { Array.from(app.$('pgBody').querySelectorAll('button[onclick]')).filter((b) => /^\s*(window\.)?(calc[A-Z]|kwToHP)/.test(b.getAttribute('onclick'))).forEach((b) => app.click(b)); app.flush(1200); };
 const model = (app) => { const m = JSON.parse(JSON.stringify(app.win.WTS_reportModel.page({}))); return JSON.stringify([m.title, m.inputs, m.results], (k, v) => (k === 'src' || k === 'w' || k === 'h' || k === 'series' ? undefined : v)); };
-const ids = (app) => Array.from(app.$('pgBody').querySelectorAll('input[id],select[id]'), (e) => e.id).filter((id) => !/^wts_/.test(id));
+const ids = (app) => Array.from(app.$('pgBody').querySelectorAll('input[id],select[id]'), (e) => e.id).filter((id) => !/^(wts_|gm_on$)/.test(id));      // gm_on: the mark that the conversion of Gas PVT was used
 const enter = (app, id, v) => { const e = app.$(id); if (e.tagName === 'SELECT') { e.value = v; e.dispatchEvent(new app.win.Event('change', { bubbles: true })); } else { F.type(app, e, v); e.dispatchEvent(new app.win.CustomEvent('change', { bubbles: true, detail: { user: true } })); } app.flush(50); };
 const shown = (app, id) => app.win.WTS_units.displayValue(app.$(id));
 const text = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
@@ -101,11 +101,11 @@ module.exports = [
     run(app, assert) {
       app.flush(5); const W = app.win, quiet = [];
       ROUTES.concat('fluid').forEach((r) => {
-        go(app, r); const K = W.WTS_pageKit.get(r), res = () => K.res.map(text).join('|') + text(app.find('.pgk-say'));
+        if (r === 'gaspvt') W.WTS_gascomp.set({ x: { c1: 60, c2: 30, c7: 10 }, m7: 120, sg7: 0.74 }); go(app, r); const K = W.WTS_pageKit.get(r), res = () => K.res.map(text).join('|') + text(app.find('.pgk-say'));
         Array.from(app.$('pgBody').querySelectorAll('input[type=number][id]')).filter((e) => !e.closest('.rp-skip.wts-pane-off')).map((e) => e.id).forEach((id) => { const was = shown(app, id), a = res(); enter(app, id, String(+((parseFloat(was) || 90) * 1.5 + 1).toPrecision(5))); if (res() === a && shown(app, id) !== was) quiet.push(r + ' ' + id); enter(app, id, was); });
         assert.ok(!app.$('pgBody').querySelector('.wts-stale'), r);
       });
-      assert.deepStrictEqual(quiet, ['pumpsz ps_t', 'arc av_api'], 'no other');
+      assert.deepStrictEqual(quiet, ['pumpsz ps_t', 'arc av_api', 'gaspvt gm_sg'], 'no other'); go(app, 'gaspvt'); assert.match(app.$('gm_sg').closest('.pgk-dim').getAttribute('title'), /Counts only when the gas is taken from its gravity/);
       go(app, 'arc'); assert.match(app.$('av_api').closest('.pgk-dim').getAttribute('title'), /For the report only/); go(app, 'aircomp'); assert.ok(!app.$('ac_p').closest('.pgk-dim'));
       go(app, 'pumpsz'); assert.match(app.$('ps_t').closest('.pgk-dim').getAttribute('title'), /water only/); assert.ok(!app.$('ps_api').closest('.pgk-dim')); enter(app, 'ps_liq', 'water'); assert.ok(!app.$('ps_t').closest('.pgk-dim')); assert.match(app.$('ps_api').closest('.pgk-dim').getAttribute('title'), /crude oil only/);
     },

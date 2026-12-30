@@ -326,4 +326,10 @@ module.exports = [
   { route: 'wts', at: /^((model|json)\.inputs\.4\.items\.5\.unit|run\.inputs)$/, reason: 's14: the liquid sand rate has its unit in the report', section: '4.1' },
   { route: 'project', at: /^project\.(storage\.keys\.(wts_page_h2sroe\.f\.hs_ratio$|wts_h2sroe\.hs_ratio$|wts_report_snapshots\.(liquidline\.results\.0|h2sroe\.(inputs\.2|results\.\d+))\.items\.)|(wts|state)\.(h2sroe|liquidline)\.)/, reason: 'p12, p18: the restriction orifice on real gas and the product ratio, in a stored project', section: '5.2' },
   { route: 'project', at: /^project\.storage\.keys\.wts_(page_wellkill\.f|wellkill)\.wk_grade$/, reason: 'w10: the grade of a tubing picked by hand, empty until somebody picks it', section: 'R3 w10' },
+  // ── 6.8, group D: the gas composition (against 6.7) ──
+  { route: 'hydrate', at: /^((model|json)\.(inputs\.4\.items\.(length|5)|results\.(length|1))|run\.inputs|state\.f\.hy_src)$/, reason: 'the choice of the hydrate curve, with the gravity curve as before, and the card with both curves after the results; every number of the page is equal', section: '6.8 D 2.2' },
+  { route: 'gaspvt', at: /^state\.f\.(gk_[pt]|gm_\w+)$/, reason: 'the fields of the two new tabs in the record of the page; the report has them only once they are used', section: '6.8 D 2.1' },
+  { route: 'cheminj', at: /^((model|json)\.results\.2\.items\.(length|1[2-9]|1[2-5]\.(text|sem|level))|csv@\d+)$/, step: /^file opened$/, text: /^(?!.*gal\/d)/, reason: 'one line more: H2S was typed on Gas PVT and not here; the lines after it moved by one', section: '6.8 D 4' },
+  { route: '*', at: /^run\.methods$/, reason: 'the list of methods has the new ones: gas composition and hydrates from it', section: '6.8 D' },
+  { route: 'project', at: /^project\.(wts\.(cheminj\.result\.spread\.comp|gas(comp|mass)(\..*)?|hydrate\.(curve|curveSay|allowance_F))|hydrate\.(curve|curveSay|allowance_F)|storage\.keys\.(wts_page_gaspvt\.f\.g[km]_\w+|wts_page_hydrate\.f\.hy_src|wts_report_snapshots\.hydrate\.(inputs\.4\.items\.(length|5)|results\.(length|1))))$/, reason: 'the same in the project file', section: '6.8 D' },
 ];
