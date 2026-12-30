@@ -95,6 +95,7 @@ DOOR.register({ id: 'inside', kind: '3d', label: 'See inside', ready: true, need
 
 - **Switches.** At most three groups. Kept on the device as `<id><Key>` (`insideCut`), several as words (`'vessels pipes'`, `'none'`); a kept value that is not in the list is the start value. The kit does names, arrow keys, 40 px for
   fingers, and turns groups into lists from the last one on when the row is too narrow. `F.set(key, value)` as if pressed; `F.show()` asks `why` again (call it in `seen` when the reason hangs on the state). `why` keeps a switch from being pressed, but a kept value may have a reason against it today (sand was chosen, this stream has none): the view then shows its start value and says why.
+  `there(v)` → false leaves a value out of the row and the list (a stop at an item that is not in the spread); `F.show()` asks it again.
 - **What ends with the view.** `cx.atEnd(fn)` runs once when the view goes, also when it was given up while it was still being built (a page may change in that moment). `cx.onWell(rec, fn)` = `rec.on(fn)` that waits until the view stands and ends by itself.
 - **Panel.** Under the picture; beside it in a low wide box; a sheet behind a bar in a small one (then `cx.F.stageSize().open` is false until asked). Its height never shrinks while numbers change. `draw(w, c, view, cx)` gives shapes for the width `w`; `c = {measure(text, size, weight), touch, report, button: height of a button}`.
   It is drawn with every new state, so it must be cheap (< 3 ms). In the report all columns stand side by side; leave buttons out when `c.report`.
@@ -147,7 +148,7 @@ An item that is taken out keeps its pale ghost (`view.items[id].draw === 'out'`)
 The spread in perspective, in one or more windows of one canvas (class `wts3d-canvas`; never a second WebGL context):
 
 ```js
-K.cad().world(canvas, { getState: o.getState, getLive: o.getLive, fmt: o.fmt, fmtParts: o.fmtParts, units: o.units, onError: o.onError, section: fn, key, drop, add, live, draw, paint, own: true })   // as in 4.3; own: paint(part, view, base, null, window id)
+K.cad().world(canvas, { getState: o.getState, getLive: o.getLive, fmt: o.fmt, fmtParts: o.fmtParts, units: o.units, onError: o.onError, section: fn, key, drop, add, live, draw, paint, own: true })   // as in 4.3; plate: (item, view) → false leaves its plate out; own: paint(part, view, base, null, window id)
   .then(function (w) {
     w.onBuilt = again;                               // another spread has been built
     w.size(cssW, cssH, ratio);                       // ratio at most 1.5
