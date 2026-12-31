@@ -296,9 +296,20 @@
         pick({ title: 'Volume from Nodal Analysis', take: put, lists: function () { return [{ id: 'b', label: 'Volume', opts: [['in', 'Inside the tubing, to its end at ' + depth(end)]].concat(cas.length ? [['ann', 'Annulus, to ' + (pk ? 'the packer at ' : 'the end of the tubing at ') + depth(pk || end)]] : []) }]; },
             make: function (S) { var ann = S.b === 'ann', to = ann ? pk || end : end; return made(ann ? pieces(T, cas, to) : pieces(T, null, to), { md: to, name: ann ? 'Annulus' : 'Tubing', what: ann ? 'annulus' : '' }, tvd ? tvd(to) : null, said, 'well model of Nodal Analysis'); } });
     }
+    // the gas column of the volume that is entered, by the survey of Well Depths → {H, ft} | {why}
+    var DEEP = null;
+    function column() {
+        var k = null, l = null, P; try { k = G.localStorage.getItem('wts_page_welldepth'); } catch (e) { k = null; }      // worked out from what is stored for this well: the page itself may still hold the survey of another one
+        if (k && (!DEEP || DEEP.k !== k)) { if (typeof G.WTS_workOut === 'function' && G.WTS_workOut('welldepth')) l = G.WTS_welldepth_page.last(); DEEP = { k: k, P: l && !l.example && l.P && l.P.ok ? l.P : null }; } P = k && DEEP ? DEEP.P : null; var top = Infinity, bot = -Infinity, level = NaN; if (!P) return { why: 'No depths worked out there yet' };
+        canon(function () { sizes().forEach(function (r) { var a = parseFloat(r.top), b = parseFloat(r.bot); if (a < top) top = a; if (b > bot) bot = b; }); level = str('lr_fill') === 'cap' ? parseFloat(str('lr_capmd')) : NaN; }); if (str('lr_fill') === 'liquid') return { why: 'The volume is full of liquid: no gas column' };
+        if (str('lr_fill') === 'cap') { if (!(level > 0)) return { why: 'Enter the depth of the liquid level first' }; bot = level; } if (!(bot > top) || str('lr_vm') === 'typed') return { why: 'Enter the pipes of the volume first' };
+        var a = G.WTS_welldepth.at(P, top), b = G.WTS_welldepth.at(P, bot); if (!a.ok || !b.ok) return { why: 'The survey there does not cover this volume' }; return b.tvd > a.tvd ? { H: r3(b.tvd - a.tvd) } : { why: 'The survey there does not cover this volume' };
+    }
     if (G.WTS_takeFrom && G.WTS_takeFrom.register) {
         G.WTS_takeFrom.register({ id: 'leakrate_schem', label: 'Well Schematic', hint: 'volume above a valve, plug or packer', to: [KEY], ready: function () { return schemModel() ? { ok: true } : { ok: false, why: 'No schematic for this well yet' }; }, run: takeSchem });
         G.WTS_takeFrom.register({ id: 'leakrate_nodal', label: 'Nodal Analysis', hint: 'tubing or annulus volume', to: [KEY], ready: function () { var M = null; try { M = G.WTS_wp_model.read(); } catch (e) { M = null; } return M && M.well && (M.well.strings || []).some(function (s) { return s.kind === 'tubing' && s.id > 0; }) ? { ok: true } : { ok: false, why: 'No tubing entered there yet' }; }, run: takeNodal });
+        // 6.8: only the true vertical height of the gas column, for a volume whose pipes were typed
+        G.WTS_takeFrom.register({ id: 'leakrate_depths', label: 'Well Depths', hint: 'height of the gas column', to: [KEY], ready: function () { var c = column(); return c.why ? { ok: false, why: c.why } : { ok: true }; }, rows: function () { return [G.WTS_pageKit.row('lr_H', column().H)]; }, done: function (n) { if (n > 0) tab('volume'); } });
     }
 
     // ── the form of the page (WTS_pageKit) ────────────────────────────
@@ -382,7 +393,9 @@
         if (u && u.tagInput) { for (k in UNITS) u.tagInput(k, UNITS[k]); for (k = 1; k <= NR; k++) { u.tagInput('lr_t_' + k, 'timeMin'); u.tagInput('lr_p_' + k, 'pressureG'); u.tagInput('lr_f_' + k, 'temperature'); u.tagInput('lr_vg_' + k, 'volumeFt3'); u.tagInput('lr_vl_' + k, 'volumeSmall'); } for (k = 1; k <= NS; k++) { u.tagInput('lr_s_id_' + k, 'lengthSmall'); u.tagInput('lr_s_od_' + k, 'lengthSmall'); u.tagInput('lr_s_top_' + k, 'length'); u.tagInput('lr_s_bot_' + k, 'length'); } }
         mount($('lr_root')); G.calcLeakRate(); var F = frame(); if (F) F.after(); height();
     }
-    if (D && D.addEventListener) { D.addEventListener('wts:unit-system-changed', function () { if ($('lr_root') && LAST) { G.calcLeakRate(); var F = frame(); if (F) F.after(); } }); D.addEventListener('h2oil:pagechange', function () { if ($('lr_root')) height(); }); }
+    if (D && D.addEventListener) { D.addEventListener('wts:unit-system-changed', function () { if ($('lr_root') && LAST) { G.calcLeakRate(); var F = frame(); if (F) F.after(); } }); D.addEventListener('h2oil:pagechange', function () { if ($('lr_root')) height(); });
+        // gauge pressures are taken to absolute with the pressure of the site
+        D.addEventListener('wts:site-patm-changed', function () { if ($('lr_root')) { G.calcLeakRate(); var F = frame(); if (F) F.after(); } else if (G.WTS_shell && G.WTS_shell.markStale) G.WTS_shell.markStale([KEY], 'site atmospheric pressure'); }); }
     G.WTS_leakrate_page = { last: function () { return LAST; }, clock: clock, group: group, pieces: pieces };
     G.WTS_calcRegistry = G.WTS_calcRegistry || {};
     G.WTS_calcRegistry[KEY] = { key: KEY, title: TITLE, navTitle: 'Leak Rate', sub: SUB, group: 'Well Test & Flowlines', icon: '&#8681;', badge: 'Leak test', bc: 'dc-b-green', desc: 'Leak past a closed downhole valve, plug or packer from a build-up, a meter or bubbles, with its uncertainty, against the limit you choose; and how long the test has to last.', render: render };

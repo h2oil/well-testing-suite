@@ -14,7 +14,7 @@ var L1 = { ns_l1_name: 'Heater to separator', ns_l1_od: 3.5, ns_l1_wt: 0.3, ns_l
 var V1 = { ns_v1_name: 'Water valve', ns_v1_liquid: 'sepwater', ns_v1_p1: 500, ns_v1_p2: 50, ns_v1_t: 140, ns_v1_cv: 5, ns_v1_fl: '', ns_v1_fd: '', ns_v1_pv: '', ns_v1_pc: '' };
 return { guides: {
 
-noise: { route: 'noise', reviewed: 'v6.8', reviewedSrc: '14563758', units: 'dual', keywords: ['sound', 'dBA', 'hearing', 'loud', 'dose', 'AIV', 'FIV', 'vibration', 'cavitation', 'lagging', 'silencer', 'ear protection'],
+noise: { route: 'noise', reviewed: 'v6.8', reviewedSrc: 'b15d7b70', units: 'dual', keywords: ['sound', 'dBA', 'hearing', 'loud', 'dose', 'AIV', 'FIV', 'vibration', 'cavitation', 'lagging', 'silencer', 'ear protection'],
 purpose: 'How loud the work places are, how long people may stay, and whether sound or flow can crack the pipework.',
 notDocumented: [{ pattern: '^ns_s[2-6]_', why: 'the other sources, the same fields as source 1' }, { pattern: '^ns_p[2-4]_', why: 'the other places, as place 1' }, { pattern: '^ns_l[2-8]_', why: 'the other lines, as line 1' }, { pattern: '^ns_v[23]_', why: 'the other valves, as valve 1' }],
 refs: [{ std: 'IEC 60534-8-3:2010', note: 'noise of gas in a valve' }, { std: 'API Std 521', note: 'noise of a relief valve that blows to the air' }, { std: '29 CFR 1910.95', note: 'stay by level' }, { std: 'NIOSH 98-126', note: '85 dBA and 3 dB' }, { std: 'Directive 2003/10/EC', note: 'daily exposure' }, { std: 'IEC 60534-8-4:2015', note: 'start of cavitation' }],

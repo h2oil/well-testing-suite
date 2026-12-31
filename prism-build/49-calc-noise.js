@@ -275,7 +275,7 @@
         tk.flpcv = { page: 'flowline', label: 'Flowline, gas valve', hint: 'and the flare line', why: 'No result with a flare line there yet', done: made('Gas PCV'), get: function () { var r = flow(), c = r && r.pcv; if (!c || !c.passes) return null; return { q: r.fluid.qg, sg: r.fluid.sgg, p1: c.pIn, p2: c.pOut, t: c.tIn, id: r.flare.segments[0].id }; }, not: note0, map: map({ kind: kindOf('valve'), q: 'q', liq: kindOf(0), sg: 'sg', p1: 'p1', p2: 'p2', t1: 't', vd: BORE, id: 'id', wt: function (g) { return wallOf(g.id); } }) };
         tk.prv = { label: 'Relief Sizing, gas', hint: 'what its orifice passes', why: 'The gas tab has no valve with an orifice large enough yet', done: made('Relief valve'), get: function () { var g = worked('prv', function () { return (G._prvBy || {}).gas || null; }); if (!g || !(g.A_in2 > 0) || !g.orifice || g.orifice.area_in2 < g.A_in2) return null; var a = g.siteAtm > 0 ? g.siteAtm : 14.7, V = E().molar(), back = g.P2 - a; return { q: g.W * g.orifice.area_in2 / g.A_in2 * 24 * V / g.M / 1e6, sg: g.M / 28.9647, p1: g.P1 - a, p2: back > 0.05 ? back : 0, t: g.T - 460, back: back > 0.05 }; },
             map: map({ kind: function (g) { return g.back ? 'psvline' : { why: 'choose: into a line, or open to the air' }; }, q: 'q', liq: kindOf(0), sg: 'sg', p1: 'p1', p2: 'p2', t1: 't', vd: BORE, id: PIPE_STAYS, wt: PIPE_STAYS }) };
-        tk.flare = { label: 'Flare Simulation', hint: 'sound power', why: 'Open Flare Simulation once', done: made('Flare'), get: function () { var k = worked('flare', function () { return G._flKeep || null; }); return k && fin(k.PWL) ? { pwl: k.PWL } : null; }, map: map({ kind: kindOf('flare'), pwl: 'pwl' }) };
+        tk.flare = { label: 'Flare Simulation', hint: 'sound power', get why() { return saved('flare').fl_fuel === 'oil' ? 'An oil burner stands there: its noise is not worked out' : 'Open Flare Simulation once'; }, done: made('Flare'), get: function () { var k = worked('flare', function () { return G._flKeep || null; }); return k && fin(k.PWL) ? { pwl: k.PWL } : null; }, map: map({ kind: kindOf('flare'), pwl: 'pwl' }) };
         Object.keys(tk).forEach(function (k) { var d = tk[k].done, was = tk[k].not; if (d && d.nm) tk[k].not = function () { return named(d.nm).concat(was ? was() : []); }; });
         aim(); return tk;
     }
@@ -349,6 +349,8 @@
         G.calcNoise();
     }
     G.renderNoise = render;
+    // the source for a value that comes from another page: one of that kind, else the first that is not used, else the first
+    G.WTS_noise_page = { free: function (kind) { var n, k = [], i; for (n = 1; n <= NS; n++) k.push(str(sid(n, 'kind'))); i = k.indexOf(kind); if (i < 0) i = k.indexOf('off'); if (SUBP) SUBP.open(String(Math.max(0, i) + 1)); } };
 
     G.WTS_calcRegistry = G.WTS_calcRegistry || {};
     G.WTS_calcRegistry.noise = { key: 'noise', title: TITLE, navTitle: NAV, sub: SUB, group: 'Flare & Relief', icon: '&#9836;', badge: 'Screening', bc: 'dc-b-orange', desc: 'Noise of chokes, gas valves, relief valves and the flare at the places where people work, how long they may stay, and whether sound or flow can crack the pipework.', render: function (body) { return G.renderNoise(body); } };

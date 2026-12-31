@@ -60,15 +60,23 @@
     function at(p, t, f, w) { return function (g) { var P = p(), T = t(); if (!fin(P) || !fin(T)) return { why: w || 'pressure or temperature is empty here' }; var r = g.at(P, T); return r && r.ok ? Number(f(r).toPrecision(5)) : { why: r && r.keys.indexOf('tpc') >= 0 ? 'part of this gas is liquid there' : 'not known at these conditions' }; }; }
     var N = function (id) { return function () { return val(id); }; }, atm = function (p, a) { return function () { return val(p) + (fin(val(a)) ? val(a) : 14.696); }; }, two = function (k) { return function (g) { return Number(g[k].toFixed(3)); }; }, sg = function (g) { return Number(g.sg.toFixed(4)); };
     function relief() { var ps = val('pg_ps'), op = parseFloat($('pg_op') ? $('pg_op').value : ''); return ps * (1 + (fin(op) ? op : 10) / 100) + 14.696; }
+    // an oil burner on Flare Simulation: only the heating value of the gas burned with it counts, the fields of the gas flare are out of sight
+    function oilFlare() { var e = $('fl_fuel'); return !!e && e.value === 'oil'; }
+    function gasFlare(f) { return function (g) { return oilFlare() ? { skip: true } : f(g); }; }
+    // H2S Safety works in ppm; an analysis without H2S leaves its fields alone
+    function ppm(g) { return g.h2s > 0 ? Math.round(g.h2s * 1e4) : { why: 'no H2S in this analysis' }; }
     var MAP = {
         gaspvt: { gp_sg: sg, gp_co2: two('co2'), gp_h2s: two('h2s'), gp_n2: two('n2') },
         aga3: { a_SG: sg, a_sgb: function () { return 'ideal'; }, a_CO2: two('co2'), a_H2S: two('h2s'), a_N2: two('n2'), a_mu: at(atm('a_Ps', 'a_Patm'), N('a_Tf'), function (r) { return r.mu; }), a_k: at(atm('a_Ps', 'a_Patm'), N('a_Tf'), function (r) { return r.k0; }) },
         orifice: { op_SG: sg, op_sgb: function () { return 'ideal'; }, op_CO2: two('co2'), op_H2S: two('h2s'), op_N2: two('n2') },
         oilgas: { og_gg: function (g) { return Number(g.sgReal.toFixed(4)); } },
         prv: { pg_mw: function (g) { return Number(g.M.toFixed(3)); }, pg_k: at(relief, N('pg_t'), function (r) { return r.k0; }), pg_z: at(relief, N('pg_t'), function (r) { return r.z; }) },
-        flare: { fl_mw: function (g) { return Number(g.M.toFixed(3)); }, fl_nhv: function (g) { return Number(g.lhv.toFixed(1)); } },
+        flare: { fl_mw: gasFlare(function (g) { return Number(g.M.toFixed(3)); }), fl_nhv: gasFlare(function (g) { return Number(g.lhv.toFixed(1)); }), fb_nhv: function (g) { return oilFlare() ? Number(g.lhv.toFixed(1)) : { skip: true }; } },
         flareghg: (function () { var o = {}; ['c1', 'c2', 'c3', 'ic4', 'nc4', 'ic5', 'nc5', 'c6', 'c7', 'co2', 'n2', 'h2s'].forEach(function (k) { o['fe_' + k] = function (g) { return g.comp.x[k] || 0; }; }); o.fe_c7n = function (g) { return g.comp.m7 ? Number(((g.comp.m7 - 2.016) / 14.027).toFixed(2)) : 7; }; return o; })(),
         flamearr: { fa_mw: function (g) { return Number(g.M.toFixed(3)); } },
+        leakrate: { lr_sg: sg, lr_co2: two('co2'), lr_h2s: two('h2s'), lr_n2: two('n2') }, h2sroe: { hs_ppm: ppm, hs_fppm: ppm, hs_sin: ppm },
+        // every gas source of the noise page that is in use: it is the gas of one well
+        noise: [1, 2, 3, 4, 5, 6].reduce(function (o, n) { o['ns_s' + n + '_sg'] = function (g) { var e = $('ns_s' + n + '_kind'); return e && /^(choke|valve|psvline|vent)$/.test(e.value) ? sg(g) : { skip: true }; }; return o; }, {}),
         hydrate: { wts_hydrate_sg: sg }, cheminj: { cj_sg: sg, cj_co2: two('co2'), cj_h2s: function (g) { return Math.round(g.h2s * 1e4); }, cj_n2: two('n2') },
         // pages that know only the gravity, some with CO2, H2S and N2
         choke: { c_SG: sg }, chokeflow: { cf_sg: sg }, chokeperf: { ck_sg: sg, ck_co2: two('co2'), ck_h2s: two('h2s'), ck_n2: two('n2') }, sepqc: { sq_sgl: sg, sq_co2: two('co2'), sq_h2s: two('h2s'), sq_n2: two('n2') }, lineheat: { lh_sgg: sg }, flowline: { fl_sgg: sg }, heater: { ih_gsg: sg }, sephand: { sh_gsg: sg }, seprate: { sr_gsg: sg }, esdhi: { wts_esdhi_sg: sg }, esdlo: { wts_esdlo_sg: sg }, wellperf: { wp_sgg: sg, wp_co2: two('co2'), wp_h2s: two('h2s'), wp_n2: two('n2') }
@@ -83,6 +91,8 @@
             T.register({ id: r + '_comp', page: null, label: S.label, hint: S.hint, to: [r], ready: function () { if (r === 'prv' && !/^(gas|inlet)$/.test(pane())) return { ok: false, why: 'Only for gas' }; var g = S.get(); return g ? { ok: true, when: g.name } : { ok: false, why: why() }; },
                 rows: function () { var g = S.get() || {}, l = K.rowsOf(map(), g), n = S.not(g); return n && l.length ? l.concat(n) : l; }, done: function (n) { taken(r, n); } });
         });
+        // the mass flow of the tab Mass and volume, also from the side of the relief valve
+        T.register({ id: 'prv_mass', page: 'gaspvt', label: 'Gas PVT, mass and volume', hint: 'mass flow to relieve', to: ['prv'], ready: function () { var m = G.WTS_state && G.WTS_state.gasmass, l = G.WTS_panes && G.WTS_panes.list ? G.WTS_panes.list().filter(function (x) { return x.key === 'prv'; })[0] : null; if (l && l.id !== 'gas') return { ok: false, why: 'Only for gas' }; return m && m.ok && m.lbh > 0 && K.saved('gaspvt').gm_on === '1' ? { ok: true } : { ok: false, why: 'No rate was entered there yet' }; }, rows: function () { return [K.row('pg_w', Number(G.WTS_state.gasmass.lbh.toPrecision(6)))]; } });
     }
     var USED = 'wts_gascomp_used';
     function used() { try { var o = JSON.parse(G.localStorage.getItem(USED) || 'null'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
@@ -234,8 +244,9 @@
         return [['Z', 'Z, Dranchuk'], ['Density', 'Gas density'], ['Viscosity', 'Viscosity (Lee'], ['Bg', 'Bg']].map(function (x) { return a(x[0], F.val(x[1]).replace(' rm³/Sm³', ' m³/m³'), x[0] === 'Bg' ? 'Bg: gas at the point per gas at standard conditions' : x[0]); });
     }
     function gasTab() { if (G.WTS_panes) G.WTS_panes.open('prv', 'gas'); }
-    function sends() { var w = function () { return C.take() ? null : why(); }, S = function (to, l, h) { return { to: to, label: l, hint: h, why: w, map: (function () { var o = {}; Object.keys(MAP[to]).forEach(function (i) { o[i] = function () { var g = C.take(), v = g && MAP[to][i](g); return v && v.why ? null : v; }; }); return o; })(), done: function (n) { taken(to, n); }, open: to === 'prv' ? gasTab : null }; };
-        return [S('aga3', 'AGA-3 Gas Metering', 'gravity, CO2, H2S, N2, viscosity, k'), S('oilgas', 'Oil & Gas Rate', 'gravity'), S('flare', 'Flare Simulation', 'molar mass, net heating value'), S('flareghg', 'Flare Emissions', 'the analysis'), S('prv', 'Relief valve, gas', 'molar mass, k, Z'), S('hydrate', 'Hydrate Management', 'gravity'), S('cheminj', 'Chemical Injection', 'gravity, CO2, H2S, N2')]; }
+    // the page is opened and its own row of Take from is pressed: viscosity, k and Z need the pressure and temperature that stand there
+    function sends() { var w = function () { return C.take() ? null : why(); }, S = function (to, l, h, row) { return { to: to, label: l, hint: h, why: w, row: row || to + '_comp', open: to === 'prv' ? gasTab : null }; };
+        return [S('aga3', 'AGA-3 Gas Metering', 'gravity, CO2, H2S, N2, viscosity, k'), S('oilgas', 'Oil & Gas Rate', 'gravity'), S('flare', 'Flare Simulation', 'molar mass, net heating value'), S('gascloud', 'Flammable Gas Cloud', 'the analysis', 'gascloud_gascomp'), S('flareghg', 'Flare Emissions', 'the analysis'), S('prv', 'Relief valve, gas', 'molar mass, k, Z'), S('h2sroe', 'H2S Safety', 'H2S'), S('hydrate', 'Hydrate Management', 'gravity, hydrate curve'), S('cheminj', 'Chemical Injection', 'gravity, CO2, H2S, N2, hydrate curve')]; }
     function table(T) {
         var im = ['', 0, 100, 'mol %', { blank: true }], G1 = 'gravity';
         T.left.forEach(function (x) { x.tab = G1; }); T.right = { gravity: T.right['*'], comp: ['At pressure', 'Hydrate', 'Burning', 'This gas', { box: 'Z against', wide: true }, { box: 'Components', wide: true }, 'Not worked'], mass: ['The same gas', 'Gas and basis', 'Not worked'] };

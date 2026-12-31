@@ -4466,7 +4466,8 @@ const RT_BUILTIN = [
         { type:'pages', heading:'Build-up surveillance', pages:['buildup'], detail:'results' },
         { type:'pages', heading:'Emissions', pages:['flareghg'] },
         { type:'signoff', heading:'Prepared / checked / approved' },
-        { type:'pages', heading:'Safety checks', pages:['esdhi', 'esdlo', 'hydrate', 'liquidline', 'pipelife', 'h2sroe', 'cheminj'] }
+        { type:'pages', heading:'Safety checks', pages:['esdhi', 'esdlo', 'hydrate', 'liquidline', 'pipelife', 'h2sroe', 'cheminj'] },
+        { type:'pages', heading:'Leak test, gas cloud and noise', pages:['leakrate', 'gascloud', 'noise'], quiet:true }   // 6.8: only when it was used, without a word when it was not
       ] }
 ];
 window.WTS_rtBuiltin = RT_BUILTIN;   /* v51-tpl-host-patch:T1 */ // 5.1: 49-calc-reptpl.js pushes its built-ins (wellintegrity) here, idempotently
@@ -4516,6 +4517,7 @@ function _rtSanitize(t) {
         if(s.type === 'pages') {
             o.pages = (Array.isArray(s.pages) ? s.pages : []).filter(k => typeof k === 'string' && /^[a-z][a-z0-9_]{0,31}$/.test(k)).slice(0, 40);
             if(!o.pages.length) return null;
+            if(s.quiet === true) o.quiet = true;
         }
         if(s.type === 'notes') o.text = typeof s.text === 'string' ? s.text.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').slice(0, 4000) : '';
         if(s.detail === 'results' && (s.type === 'pages' || s.type === 'allPages')) o.detail = 'results';
@@ -4677,7 +4679,7 @@ function _rtBuild(tpl) {
     // Resolve every section first so the summary table can list the lot.
     const plan = secs.map(s => {
         const r = { s };
-        if(s.type === 'pages') { r.keys = s.pages.filter(k => captured.indexOf(k) !== -1); r.missing = s.pages.filter(k => captured.indexOf(k) === -1 && !_REPORT_SKIP[k]); }
+        if(s.type === 'pages') { r.keys = s.pages.filter(k => captured.indexOf(k) !== -1); r.missing = s.quiet ? [] : s.pages.filter(k => captured.indexOf(k) === -1 && !_REPORT_SKIP[k]); }
         else if(s.type === 'allPages') r.keys = captured.filter(k => !placed[k]);
         else if(s.type === 'events') r.rows = _rtEvents();
         else if(s.type === 'rates') r.rows = _rtRates();
@@ -5410,7 +5412,7 @@ function __v5JobModelIn(opts, canonical) {
         } else if(s.type === 'allPages' || s.type === 'pages') {
             const ks = s.type === 'pages' ? s.pages.filter(k => captured.indexOf(k) !== -1) : captured.filter(k => !placed[k]);
             ks.forEach(k => snapSecs(k, s.detail, (s.type === 'pages' && head) ? head : _reportSnaps[k].title));
-            const miss = s.type === 'pages' && head ? s.pages.filter(k => captured.indexOf(k) === -1 && !_REPORT_SKIP[k]) : [];
+            const miss = s.type === 'pages' && head && !s.quiet ? s.pages.filter(k => captured.indexOf(k) === -1 && !_REPORT_SKIP[k]) : [];
             if(miss.length) out.push({ type: 'missing', part: head, title: '', items: [{ type: 'note', sem: 'amber', text: 'Not captured yet: ' + miss.map(_rtPageTitle).join(', ') + '.' }] });
         }
     });

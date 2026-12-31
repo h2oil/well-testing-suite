@@ -164,9 +164,11 @@
     }
     // the values another page has stored, in Field units: saved('orifice') → {op_D: '4.026', …}
     function saved(route) { try { var r = JSON.parse(G.localStorage.getItem('wts_page_' + route) || 'null'); return (r && r.f) || {}; } catch (e) { return {}; } }
-    // to: {to: route, label, hint, map: {field there: '#field here' | function (F)}, why: function (F) → text, open: function after the page stands}
+    // to: {to: route, label, hint, row: a row of Take from of that page | map: {field there: '#field here' | function (F)}, why: function (F) → text, open: function after the page stands}
     function sendRow(F, s) {
-        var w = s.why ? s.why(F) : ''; if (s.run) return { label: s.label, hint: s.hint, why: w || null, run: function () { s.run(F); } };
+        var w = s.why ? s.why(F) : '';
+        if (s.row) return { label: s.label, hint: s.hint, why: w || null, run: function () { var r; if (typeof G.WTS_nav !== 'function') return; G.WTS_nav(s.to); if (s.open) s.open(); r = G.WTS_takeFrom.menu(s.to).filter(function (x) { return x.id === s.row; })[0]; if (r && !r.why) r.run(); else UI().done('Nothing was taken' + (r ? '. ' + r.why : '')); } };      // row: the same row as in "Take from" of that page, so both ways bring the same values; a value worked out with fields of that page needs the page (6.8)
+        if (s.run) return { label: s.label, hint: s.hint, why: w || null, run: function () { s.run(F); } };
         return { label: s.label, hint: s.hint, why: w || null, run: function () {
             var v = {}; Object.keys(s.map).forEach(function (id) { var m = s.map[id]; v[id] = typeof m === 'function' ? m(F) : $(m.slice(1)) && $(m.slice(1)).value !== '' ? stored(m.slice(1)) : null; });
             if (typeof G.WTS_nav !== 'function') return; G.WTS_nav(s.to); if (s.open) s.open();
@@ -278,7 +280,7 @@
         if (T.tabs) F.panes = G.WTS_panes(root, { key: route, host: bar, label: T.tabsLabel || F.title + ' views', start: T.start || T.tabs[0].id, tabs: T.tabs.map(function (t) { return { id: t.id, label: t.label, title: t.title || '', help: t.help || t.id, when: t.when, why: t.why }; }), onOpen: function (t) { later(F); if (T.onTab) T.onTab(t, F); } });
         if (F.stripEl) { F.strip = UI().strip(F.stripEl, { keys: T.strip.keys || [] }); }
         F.folds.forEach(function (f) { if (f.o.help) f.el.setAttribute('data-help', f.o.help); f.api = UI().fold(f.el, { key: f.o.key, ids: f.o.ids, open: f.o.open }); });
-        if (bar && T.bar) K().menus(id, { imp: function () { return T.bar.imp(F); }, take: function () { var l = G.WTS_takeFrom ? G.WTS_takeFrom.menu(route) : []; return T.bar.takeFor ? T.bar.takeFor(l, F) : l; }, send: function () { return (typeof T.bar.send === 'function' ? T.bar.send(F) : T.bar.send).map(function (s) { return s.map || s.run ? sendRow(F, s) : s; }); }, more: function () { return T.bar.more(F); } });
+        if (bar && T.bar) K().menus(id, { imp: function () { return T.bar.imp(F); }, take: function () { var l = G.WTS_takeFrom ? G.WTS_takeFrom.menu(route) : []; return T.bar.takeFor ? T.bar.takeFor(l, F) : l; }, send: function () { return (typeof T.bar.send === 'function' ? T.bar.send(F) : T.bar.send).map(function (s) { return s.map || s.run || s.row ? sendRow(F, s) : s; }); }, more: function () { return T.bar.more(F); } });
         F.sides = function () { return F.form === 'B' ? list(body.querySelectorAll('.card>.wts-io')) : [body.classList.contains('wts-io') ? body : body.querySelector('.wts-io')]; };
         F.val = function (t, b) { var r = null; F.res.some(function (x) { return list(x.querySelectorAll('.rrow')).some(function (y) { var h = b && y.closest('.rbox'); if ((b && !(h && titleOf(h) && begins(titleOf(h), b))) || !begins(y.querySelector('.rl'), t)) return false; r = y.querySelector('.rv'); return true; }); }); return r ? words(r) : '—'; };
         F.tab = function (t) { if (F.panes) F.panes.open(t); }; F.open = function (k) { if (F.dlg[k]) F.dlg[k].open(); };

@@ -406,7 +406,7 @@ function __v5JobModelIn(opts, canonical) {
         } else if(s.type === 'allPages' || s.type === 'pages') {
             const ks = s.type === 'pages' ? s.pages.filter(k => captured.indexOf(k) !== -1) : captured.filter(k => !placed[k]);
             ks.forEach(k => snapSecs(k, s.detail, (s.type === 'pages' && head) ? head : _reportSnaps[k].title));
-            const miss = s.type === 'pages' && head ? s.pages.filter(k => captured.indexOf(k) === -1 && !_REPORT_SKIP[k]) : [];
+            const miss = s.type === 'pages' && head && !s.quiet ? s.pages.filter(k => captured.indexOf(k) === -1 && !_REPORT_SKIP[k]) : [];
             if(miss.length) out.push({ type: 'missing', part: head, title: '', items: [{ type: 'note', sem: 'amber', text: 'Not captured yet: ' + miss.map(_rtPageTitle).join(', ') + '.' }] });
         }
     });
