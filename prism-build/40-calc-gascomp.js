@@ -329,7 +329,9 @@
     // what other pages take; at(p psia, t °F) → compute() there. null: nothing stored, or an analysis that is refused
     function take() {
         var c = get(), r = c && compute(c); if (!r || !r.ok) return null;
-        return { name: label(c), ts: c.ts, comp: c, r: r, sg: r.G, sgReal: r.Greal, M: r.M, co2: r.viaGravity.co2, h2s: r.viaGravity.h2s, n2: r.viaGravity.n2, note: r.viaGravity.note, hhv: r.hhv, lhv: r.lhv, at: function (p, t) { return fin(p) && fin(t) ? compute({ x: c.x, m7: c.m7, sg7: c.sg7, p: p, t: t }) : null; } };
+        return { name: label(c), ts: c.ts, comp: c, r: r, sg: r.G, sgReal: r.Greal, M: r.M, co2: r.viaGravity.co2, h2s: r.viaGravity.h2s, n2: r.viaGravity.n2, note: r.viaGravity.note,
+            hhv: r.atBase.hhv, lhv: r.atBase.lhv,      // per scf of the app (Std in the header), like the rate they are multiplied with
+            at: function (p, t) { return fin(p) && fin(t) ? compute({ x: c.x, m7: c.m7, sg7: c.sg7, p: p, t: t }) : null; } };
     }
 
     G.WTS_gascomp = { VERSION: VERSION, KEY: KEY, TABLE: TABLE, ORDER: ORDER.slice(), UNITS: UNITS.map(function (u) { return u.u; }), M_AIR: M_AIR, compute: compute, curve: curve, convert: convert, zBases: zBases, sum: sum, sumState: sumState, full: full, heavy: heavy, keyOf: keyOf, read: read, get: get, set: set, clear: clear, label: label, take: take, _cells: cells };

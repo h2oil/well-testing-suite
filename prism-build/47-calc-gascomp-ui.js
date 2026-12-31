@@ -98,7 +98,10 @@
     // H2S and CO2 that were typed on another page of this well, mol %, with the name of the page: what the gravity curve does not know. Nothing is typed: null
     function typed() {
         var S = function (r) { return kit() ? kit().saved(r) : {}; }, l = [], g = S('gaspvt'), a = S('aga3'), o = S('orifice'), c = S('cheminj'), t = null, put = function (n, h, k) { h = parseFloat(h); k = parseFloat(k); if (h > 0 || k > 0) l.push({ page: n, h2s: h > 0 ? h : 0, co2: k > 0 ? k : 0 }); };
-        put('Gas PVT', g.gp_h2s, g.gp_co2); put('AGA-3 Gas Metering', a.a_H2S, a.a_CO2); put('Orifice Plate Selection', o.op_H2S, o.op_CO2); put('Chemical Injection', parseFloat(c.cj_h2s) / 1e4, c.cj_co2); try { var wp = (JSON.parse(G.localStorage.getItem('wts_wellperf_model') || 'null') || {}).fluid; if (wp) put('Nodal Analysis', wp.yH2S, wp.yCO2); } catch (e) { /* no model */ }
+        put('Gas PVT', g.gp_h2s, g.gp_co2); put('AGA-3 Gas Metering', a.a_H2S, a.a_CO2); put('Orifice Plate Selection', o.op_H2S, o.op_CO2); put('Chemical Injection', parseFloat(c.cj_h2s) / 1e4, c.cj_co2);
+        g = S('gascloud'); if (g.gc_gas !== 'typed' && g.gc_gas !== 'well') put('Flammable Gas Cloud', g.gc_h2s, g.gc_co2); g = S('leakrate'); put('Leak Rate', g.lr_h2s, g.lr_co2); g = S('flareghg'); put('Flare Emissions', g.fe_h2s, g.fe_co2);
+        g = parseFloat(S('h2sroe').hs_ppm); if (g > 0 && g !== 10000) put('H2S Safety', g / 1e4, 0);      // 10,000 ppm is the example that page opens with
+        try { var wp = (JSON.parse(G.localStorage.getItem('wts_wellperf_model') || 'null') || {}).fluid; if (wp) put('Nodal Analysis', wp.yH2S, wp.yCO2); } catch (e) { /* no model */ }
         try { t = G.WTS_testlog_store && G.WTS_testlog_store.last ? (G.WTS_testlog_store.last() || {}).set : null; } catch (e) { t = null; } if (t) put('Test Data Sheet', t.h2s, t.co2);
         var y = C.get(), n = y ? C.sum(y.x) : 0; if (n > 0) put('the tab Composition of Gas PVT', 100 * (y.x.h2s || 0) / n, 100 * (y.x.co2 || 0) / n);      // read only when the analysis itself gives no curve (judged)
         var top = function (k) { return l.reduce(function (b, x) { return x[k] > (b ? b[k] : 0) ? x : b; }, null); }; return { h2s: top('h2s'), co2: top('co2') };
