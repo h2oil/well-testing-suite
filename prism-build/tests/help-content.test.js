@@ -35,9 +35,9 @@ const CAPS = {
   '48-calc-help-t-buildup.js': 43.56, '48-calc-help-t-wellperf.js': 117, '48-calc-help-t-welldyn.js': 42, '48-calc-help-t-testlog.js': 34.7, '48-calc-help-t-wellpages.js': 12.25,
   '48-calc-help-t-flowline.js': 43.5, '48-calc-help-t-hydrate.js': 27.75, '48-calc-help-t-cheminj.js': 35.5, '48-calc-help-t-gasmeter.js': 16.91, '48-calc-help-t-oilmeter.js': 20.99, '48-calc-help-t-noise.js': 20.7,
   '48-calc-help-t-proving.js': 17.45, '48-calc-help-t-sepqc.js': 18.5, '48-calc-help-t-modbus.js': 31.65, '48-calc-help-t-wellos.js': 26.6, '48-calc-help-t-historian.js': 14.7,
-  '48-calc-help-t-choke.js': 26.6, '48-calc-help-t-esd.js': 21.4, '48-calc-help-t-h2sroe.js': 9.35, '48-calc-help-t-separation.js': 26.9, '48-calc-help-t-flare.js': 27.6,
+  '48-calc-help-t-choke.js': 26.6, '48-calc-help-t-esd.js': 21.4, '48-calc-help-t-h2sroe.js': 9.35, '48-calc-help-t-separation.js': 26.9, '48-calc-help-t-flare.js': 33.3,
   '48-calc-help-t-emissions.js': 12.33, '48-calc-help-t-wellkill.js': 31.35, '48-calc-help-t-integrity.js': 31.9, '48-calc-help-t-wellfluids.js': 19.2, '48-calc-help-t-fluids.js': 33.7,
-  '48-calc-help-t-sizing.js': 23.6, '48-calc-help-t-electrical.js': 21.75, '48-calc-help-t-leak.js': 23.3,
+  '48-calc-help-t-sizing.js': 23.6, '48-calc-help-t-electrical.js': 21.75, '48-calc-help-t-leak.js': 23.3, '48-calc-help-t-gascloud.js': 12.45,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
 // per-file cap rises by about 5 %; welltest (+4 kB) and simcourse (+1 kB) also carry the v3.3.1 DS-101 / T-202 content. The caps
@@ -301,6 +301,8 @@ const CAPS = {
 // t-wts 81.9), the task "Use the gas analysis on every page" (start 26.5). SUM_CAP 1355.3 -> 1369.3, GZIP_CAP 453.0 -> 457.9 kB. No new picture. Together with the other groups the lead adds the differences.
 // 6.8, group A (Leak Rate, Well Depths): a new topic file (measured 22,9), two tasks (31 → 33) and three glossary terms (start 26.35 → 27.95, 27,944 B), guide leakrate 20.6 KiB. SUM_CAP + 24.6 kB, GZIP_CAP + 8.4 kB.
 // No new shot. Together with the other groups the lead adds the differences.
+// 6.8, group B (docs/UI-PLAN.md 6.3; the same rule): Flammable Gas Cloud in three topics (new file t-gascloud), the oil burner on Flare Simulation (t-flare 27.6 → 33.3 kB, guide 18.6 KiB),
+// one task (start 26.35 → 26.9; 31 → 32 tasks). Measured with this group alone; the lead adds the differences of the groups. No new shot.
 const SUM_CAP = 1369.3 * KB, GZIP_CAP = 457.9 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 6.4: modules whose topics belong to their tabs. tests/help-topics.test.js opens every tab of them and checks labels, fields, bold words, marks and examples; here they
@@ -321,7 +323,7 @@ const PARTS = ['prism', 'wts', 'buildup', 'cheminj', 'wellperf', 'welldyn', 'sch
 // 5.4 (P-O1): wellperf measured 26,107 B; 5.3 (O53-1): measured 24,459 / 6,693 B
 // 5.4 (P-O1): wellperf measured 26,107 B; 5.3 (O53-1): measured 24,459 / 6,693 B
 const GUIDE_CAP_KB = { wts: 20.4 };   // 6.4 (its picture waits for the model): wellos measured 6,486 B   // 6.3 (the two simulator pictures): wellos measured 6,471 B   // 5.6.7: wellos measured 6,285 B   // 5.6.1: historian measured 6,238 B
-const TOPIC_CAP_KB = { wts: 88, schematic: 65.3, prism: 174.9, gaslift: 28.3, buildup: 48.4, wellperf: 135, welldyn: 45.8, testlog: 38.9, wells: 14, flowline: 29.8, lineheat: 17.5, pipelife: 16.9, cheminj: 48.2, gaspvt: 16.6, hydrate: 16, proving: 21.65, sepqc: 22.83, modbus: 36, wellos: 28.2, historian: 17, sephand: 19.5, wellkill: 36, integrity: 37.6, bottomsup: 20.2, prv: 14.95, leakrate: 20.6, noise: 23.9 };   // topics by tab, menu and card; measured in the join of 6.6: flowline 25,162 B, cheminj 48,2xx B
+const TOPIC_CAP_KB = { wts: 88, schematic: 65.3, prism: 174.9, gaslift: 28.3, buildup: 48.4, wellperf: 135, welldyn: 45.8, testlog: 38.9, wells: 14, flowline: 29.8, lineheat: 17.5, pipelife: 16.9, cheminj: 48.2, gaspvt: 16.6, hydrate: 16, proving: 21.65, sepqc: 22.83, modbus: 36, wellos: 28.2, historian: 17, sephand: 19.5, wellkill: 36, integrity: 37.6, bottomsup: 20.2, prv: 14.95, leakrate: 20.6, noise: 23.9, flare: 18.6 };   // topics by tab, menu and card; measured in the join of 6.6: flowline 25,162 B, cheminj 48,2xx B
 // 6.4: PRiSM has one topic per small tab, and its fields stand on different tabs: labels, coverage, marks and examples are compared view by view in
 // the test file named here; this file keeps texts, links, sizes and pictures.
 const OWN_PAGE_TEST = { prism: 'help-prism.test.js' };

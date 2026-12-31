@@ -323,4 +323,6 @@ module.exports = {
   ...require('./_help66-p2.js'),
   // ── leakrate, welldepth (release 6.8, group A) ──
   ...require('./_help68-a.js'),
+  // ── gascloud (group B of 6.8) ──
+  ...require('./_help68-b.js'),
 };

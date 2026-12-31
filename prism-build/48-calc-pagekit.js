@@ -125,7 +125,7 @@
         var e = $(id), l = e && e.closest('.fg-item') && e.closest('.fg-item').querySelector('label'), isList = e && e.tagName === 'SELECT'; if (!isList && v != null && isFinite(+v) && v !== '') v = even(e, v); else if (!isList) v = null;
         return { id: id, label: called(e, l), now: textOf(id, stored(id)), next: v == null ? '' : textOf(id, v), value: e && v != null ? v : null };
     }
-    function rowsOf(map, get) { return Object.keys(map).map(function (id) { var m = map[id], v; if (!$(id)) return null; try { v = typeof m === 'function' ? m(get) : get[m]; } catch (e) { v = null; } if (!v || !v.why) return row(id, v); var r = row(id, null); r.why = v.why; return r; }).filter(something); }      // {why: text}: a value that stays, with its reason
+    function rowsOf(map, get) { return Object.keys(map).map(function (id) { var m = map[id], v; if (!$(id)) return null; try { v = typeof m === 'function' ? m(get) : get[m]; } catch (e) { v = null; } if (v && v.skip) return null; if (!v || !v.why) return row(id, v); var r = row(id, null); r.why = v.why; return r; }).filter(something); }      // {why: text}: a value that stays, with its reason; {skip: true}: a field that does not count now, no line for it (6.8)
     function something(r) { return !!r && !(r.value == null && r.now === ''); }      // nothing here and nothing there: no line in the box
     // two sources many pages share, in Field units (rates in STB/d, MMSCFD and Mscf/d; pressures psig; °F)
     var SHARED = {
@@ -275,7 +275,7 @@
 
         // connect
         CUR = F;
-        if (T.tabs) F.panes = G.WTS_panes(root, { key: route, host: bar, label: T.tabsLabel || F.title + ' views', start: T.start || T.tabs[0].id, tabs: T.tabs.map(function (t) { return { id: t.id, label: t.label, title: t.title || '', help: t.help || t.id }; }), onOpen: function (t) { later(F); if (T.onTab) T.onTab(t, F); } });
+        if (T.tabs) F.panes = G.WTS_panes(root, { key: route, host: bar, label: T.tabsLabel || F.title + ' views', start: T.start || T.tabs[0].id, tabs: T.tabs.map(function (t) { return { id: t.id, label: t.label, title: t.title || '', help: t.help || t.id, when: t.when, why: t.why }; }), onOpen: function (t) { later(F); if (T.onTab) T.onTab(t, F); } });
         if (F.stripEl) { F.strip = UI().strip(F.stripEl, { keys: T.strip.keys || [] }); }
         F.folds.forEach(function (f) { if (f.o.help) f.el.setAttribute('data-help', f.o.help); f.api = UI().fold(f.el, { key: f.o.key, ids: f.o.ids, open: f.o.open }); });
         if (bar && T.bar) K().menus(id, { imp: function () { return T.bar.imp(F); }, take: function () { var l = G.WTS_takeFrom ? G.WTS_takeFrom.menu(route) : []; return T.bar.takeFor ? T.bar.takeFor(l, F) : l; }, send: function () { return (typeof T.bar.send === 'function' ? T.bar.send(F) : T.bar.send).map(function (s) { return s.map || s.run ? sendRow(F, s) : s; }); }, more: function () { return T.bar.more(F); } });

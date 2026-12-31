@@ -553,6 +553,17 @@ checks.push(['WTS_baseConditions.patm (no key → page default) + WTS_units.unit
     return !!r && r.psia === 14.7 && r.fromSetting === false && typeof win.WTS_units.unitTable === 'function' && typeof win.WTS_wells.meta === 'function';
   } catch (e) { return false; }
 })()]);
+// 6.8, group B: Flammable Gas Cloud and the oil burner of Flare Simulation (40-calc-cloud, 40-calc-burner, 49-calc-gascloud, 48-calc-pk-burner)
+checks.push(['WTS_gascloud engines + WTS_calcRegistry.gascloud in "Flare & Relief" + renderGasCloud / calcGasCloud', (() => {
+  const e = win.WTS_calcRegistry && win.WTS_calcRegistry.gascloud;
+  return ['WTS_gascloud_lfl', 'WTS_gascloud_run', 'WTS_gascloud_compute', 'renderGasCloud', 'calcGasCloud'].every((f) => typeof win[f] === 'function') && !!win.WTS_gascloud && !!e && e.group === 'Flare & Relief';
+})()]);
+checks.push(['WTS_gascloud_lfl: 85 % methane gas burns from 3.91 vol % (lower set)', (() => {
+  try { const r = win.WTS_gascloud_lfl({ x: { c1: 85, c2: 6, c3: 3, ic4: 0.6, nc4: 0.8, ic5: 0.3, nc5: 0.3, c6: 0.2, c7: 0.2, co2: 2, n2: 1.5, h2s: 0.1 }, set: 'low' }); return r.ok && Math.abs(r.lfl - 3.91) < 0.01; } catch (e) { console.error('WTS_gascloud_lfl threw:', e.message); return false; }
+})()]);
+checks.push(['WTS_burner_compute: 5,000 bbl/d of 35 °API = 334.1 MW, flame 38.7 m; WTS_burnerForm', (() => {
+  try { const r = win.WTS_burner_compute({ q: 5000, api: 35, qg: 0, nhv: 1000, h: 20, deck: 20, boom: 26, F: 0.5, tau: 1, ang: 45, n: 1, ws: 0 }); return r.ok && Math.abs(r.Q_kW / 1000 - 334.09) < 0.3 && Math.abs(r.L_m - 38.69) < 0.05 && !!win.WTS_burnerForm; } catch (e) { console.error('WTS_burner_compute threw:', e.message); return false; }
+})()]);
 // v3.2 Chemical Injection engine (49-calc-cheminj.js): window.WTS_cheminj namespace + WTS_cheminj_compute
 checks.push(['window.WTS_cheminj engines + WTS_cheminj_compute (function)',
   !!win.WTS_cheminj && typeof win.WTS_cheminj_compute === 'function' &&

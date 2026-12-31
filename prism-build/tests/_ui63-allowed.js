@@ -338,4 +338,8 @@ module.exports = [
   { route: 'flowline', at: /^state\.f\.fl_([wf]\d_fit|fitf)$/, reason: 'new controls, empty until fittings are counted (factor 1): every number, line of the report and file is the same without them', section: '6.8 C' },
   { route: 'project', at: /^project\.storage\.keys\.wts_page_flowline\.f\.fl_([wf]\d_fit|fitf)$/, reason: 'the same controls in the project file', section: '6.8 C' },
   { route: 'flowline', at: /^run\.methods$/, reason: 'two rows more in the methods register: fittings, and fittings with gas and liquid', section: '6.8 C' },
+  // ── group B of 6.8: Flammable Gas Cloud, oil burner on Flare Simulation ──
+  { route: 'flare', at: /^state\.f\.(fl_fuel|fb_\w+)$/, reason: 'the choice What burns and the fields of the oil burner are kept with the page; the report, the CSV file and the drawings of a gas flare are equal', section: '6.8 B' },
+  { route: 'flare', at: /^run\.methods$/, reason: 'the register has the methods of the oil burner for this page; the hashes of inputs and results are equal', section: '6.8 B' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_page_flare\.f\.(fl_fuel|fb_\w+)$/, reason: 'the same fields in the project file', section: '6.8 B' },
 ];
