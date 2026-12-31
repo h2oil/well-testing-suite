@@ -9517,15 +9517,23 @@ G.WTS_simRig = {
     function at(p, t, f, w) { return function (g) { var P = p(), T = t(); if (!fin(P) || !fin(T)) return { why: w || 'pressure or temperature is empty here' }; var r = g.at(P, T); return r && r.ok ? Number(f(r).toPrecision(5)) : { why: r && r.keys.indexOf('tpc') >= 0 ? 'part of this gas is liquid there' : 'not known at these conditions' }; }; }
     var N = function (id) { return function () { return val(id); }; }, atm = function (p, a) { return function () { return val(p) + (fin(val(a)) ? val(a) : 14.696); }; }, two = function (k) { return function (g) { return Number(g[k].toFixed(3)); }; }, sg = function (g) { return Number(g.sg.toFixed(4)); };
     function relief() { var ps = val('pg_ps'), op = parseFloat($('pg_op') ? $('pg_op').value : ''); return ps * (1 + (fin(op) ? op : 10) / 100) + 14.696; }
+    // an oil burner on Flare Simulation: only the heating value of the gas burned with it counts, the fields of the gas flare are out of sight
+    function oilFlare() { var e = $('fl_fuel'); return !!e && e.value === 'oil'; }
+    function gasFlare(f) { return function (g) { return oilFlare() ? { skip: true } : f(g); }; }
+    // H2S Safety works in ppm; an analysis without H2S leaves its fields alone
+    function ppm(g) { return g.h2s > 0 ? Math.round(g.h2s * 1e4) : { why: 'no H2S in this analysis' }; }
     var MAP = {
         gaspvt: { gp_sg: sg, gp_co2: two('co2'), gp_h2s: two('h2s'), gp_n2: two('n2') },
         aga3: { a_SG: sg, a_sgb: function () { return 'ideal'; }, a_CO2: two('co2'), a_H2S: two('h2s'), a_N2: two('n2'), a_mu: at(atm('a_Ps', 'a_Patm'), N('a_Tf'), function (r) { return r.mu; }), a_k: at(atm('a_Ps', 'a_Patm'), N('a_Tf'), function (r) { return r.k0; }) },
         orifice: { op_SG: sg, op_sgb: function () { return 'ideal'; }, op_CO2: two('co2'), op_H2S: two('h2s'), op_N2: two('n2') },
         oilgas: { og_gg: function (g) { return Number(g.sgReal.toFixed(4)); } },
         prv: { pg_mw: function (g) { return Number(g.M.toFixed(3)); }, pg_k: at(relief, N('pg_t'), function (r) { return r.k0; }), pg_z: at(relief, N('pg_t'), function (r) { return r.z; }) },
-        flare: { fl_mw: function (g) { return Number(g.M.toFixed(3)); }, fl_nhv: function (g) { return Number(g.lhv.toFixed(1)); } },
+        flare: { fl_mw: gasFlare(function (g) { return Number(g.M.toFixed(3)); }), fl_nhv: gasFlare(function (g) { return Number(g.lhv.toFixed(1)); }), fb_nhv: function (g) { return oilFlare() ? Number(g.lhv.toFixed(1)) : { skip: true }; } },
         flareghg: (function () { var o = {}; ['c1', 'c2', 'c3', 'ic4', 'nc4', 'ic5', 'nc5', 'c6', 'c7', 'co2', 'n2', 'h2s'].forEach(function (k) { o['fe_' + k] = function (g) { return g.comp.x[k] || 0; }; }); o.fe_c7n = function (g) { return g.comp.m7 ? Number(((g.comp.m7 - 2.016) / 14.027).toFixed(2)) : 7; }; return o; })(),
         flamearr: { fa_mw: function (g) { return Number(g.M.toFixed(3)); } },
+        leakrate: { lr_sg: sg, lr_co2: two('co2'), lr_h2s: two('h2s'), lr_n2: two('n2') }, h2sroe: { hs_ppm: ppm, hs_fppm: ppm, hs_sin: ppm },
+        // every gas source of the noise page that is in use: it is the gas of one well
+        noise: [1, 2, 3, 4, 5, 6].reduce(function (o, n) { o['ns_s' + n + '_sg'] = function (g) { var e = $('ns_s' + n + '_kind'); return e && /^(choke|valve|psvline|vent)$/.test(e.value) ? sg(g) : { skip: true }; }; return o; }, {}),
         hydrate: { wts_hydrate_sg: sg }, cheminj: { cj_sg: sg, cj_co2: two('co2'), cj_h2s: function (g) { return Math.round(g.h2s * 1e4); }, cj_n2: two('n2') },
         // pages that know only the gravity, some with CO2, H2S and N2
         choke: { c_SG: sg }, chokeflow: { cf_sg: sg }, chokeperf: { ck_sg: sg, ck_co2: two('co2'), ck_h2s: two('h2s'), ck_n2: two('n2') }, sepqc: { sq_sgl: sg, sq_co2: two('co2'), sq_h2s: two('h2s'), sq_n2: two('n2') }, lineheat: { lh_sgg: sg }, flowline: { fl_sgg: sg }, heater: { ih_gsg: sg }, sephand: { sh_gsg: sg }, seprate: { sr_gsg: sg }, esdhi: { wts_esdhi_sg: sg }, esdlo: { wts_esdlo_sg: sg }, wellperf: { wp_sgg: sg, wp_co2: two('co2'), wp_h2s: two('h2s'), wp_n2: two('n2') }
@@ -9540,6 +9548,8 @@ G.WTS_simRig = {
             T.register({ id: r + '_comp', page: null, label: S.label, hint: S.hint, to: [r], ready: function () { if (r === 'prv' && !/^(gas|inlet)$/.test(pane())) return { ok: false, why: 'Only for gas' }; var g = S.get(); return g ? { ok: true, when: g.name } : { ok: false, why: why() }; },
                 rows: function () { var g = S.get() || {}, l = K.rowsOf(map(), g), n = S.not(g); return n && l.length ? l.concat(n) : l; }, done: function (n) { taken(r, n); } });
         });
+        // the mass flow of the tab Mass and volume, also from the side of the relief valve
+        T.register({ id: 'prv_mass', page: 'gaspvt', label: 'Gas PVT, mass and volume', hint: 'mass flow to relieve', to: ['prv'], ready: function () { var m = G.WTS_state && G.WTS_state.gasmass, l = G.WTS_panes && G.WTS_panes.list ? G.WTS_panes.list().filter(function (x) { return x.key === 'prv'; })[0] : null; if (l && l.id !== 'gas') return { ok: false, why: 'Only for gas' }; return m && m.ok && m.lbh > 0 && K.saved('gaspvt').gm_on === '1' ? { ok: true } : { ok: false, why: 'No rate was entered there yet' }; }, rows: function () { return [K.row('pg_w', Number(G.WTS_state.gasmass.lbh.toPrecision(6)))]; } });
     }
     var USED = 'wts_gascomp_used';
     function used() { try { var o = JSON.parse(G.localStorage.getItem(USED) || 'null'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
@@ -9691,8 +9701,9 @@ G.WTS_simRig = {
         return [['Z', 'Z, Dranchuk'], ['Density', 'Gas density'], ['Viscosity', 'Viscosity (Lee'], ['Bg', 'Bg']].map(function (x) { return a(x[0], F.val(x[1]).replace(' rm³/Sm³', ' m³/m³'), x[0] === 'Bg' ? 'Bg: gas at the point per gas at standard conditions' : x[0]); });
     }
     function gasTab() { if (G.WTS_panes) G.WTS_panes.open('prv', 'gas'); }
-    function sends() { var w = function () { return C.take() ? null : why(); }, S = function (to, l, h) { return { to: to, label: l, hint: h, why: w, map: (function () { var o = {}; Object.keys(MAP[to]).forEach(function (i) { o[i] = function () { var g = C.take(), v = g && MAP[to][i](g); return v && v.why ? null : v; }; }); return o; })(), done: function (n) { taken(to, n); }, open: to === 'prv' ? gasTab : null }; };
-        return [S('aga3', 'AGA-3 Gas Metering', 'gravity, CO2, H2S, N2, viscosity, k'), S('oilgas', 'Oil & Gas Rate', 'gravity'), S('flare', 'Flare Simulation', 'molar mass, net heating value'), S('flareghg', 'Flare Emissions', 'the analysis'), S('prv', 'Relief valve, gas', 'molar mass, k, Z'), S('hydrate', 'Hydrate Management', 'gravity'), S('cheminj', 'Chemical Injection', 'gravity, CO2, H2S, N2')]; }
+    // the page is opened and its own row of Take from is pressed: viscosity, k and Z need the pressure and temperature that stand there
+    function sends() { var w = function () { return C.take() ? null : why(); }, S = function (to, l, h, row) { return { to: to, label: l, hint: h, why: w, row: row || to + '_comp', open: to === 'prv' ? gasTab : null }; };
+        return [S('aga3', 'AGA-3 Gas Metering', 'gravity, CO2, H2S, N2, viscosity, k'), S('oilgas', 'Oil & Gas Rate', 'gravity'), S('flare', 'Flare Simulation', 'molar mass, net heating value'), S('gascloud', 'Flammable Gas Cloud', 'the analysis', 'gascloud_gascomp'), S('flareghg', 'Flare Emissions', 'the analysis'), S('prv', 'Relief valve, gas', 'molar mass, k, Z'), S('h2sroe', 'H2S Safety', 'H2S'), S('hydrate', 'Hydrate Management', 'gravity, hydrate curve'), S('cheminj', 'Chemical Injection', 'gravity, CO2, H2S, N2, hydrate curve')]; }
     function table(T) {
         var im = ['', 0, 100, 'mol %', { blank: true }], G1 = 'gravity';
         T.left.forEach(function (x) { x.tab = G1; }); T.right = { gravity: T.right['*'], comp: ['At pressure', 'Hydrate', 'Burning', 'This gas', { box: 'Z against', wide: true }, { box: 'Components', wide: true }, 'Not worked'], mass: ['The same gas', 'Gas and basis', 'Not worked'] };
@@ -15128,7 +15139,7 @@ problems: ['The page scrolls and the picture does not zoom~Press once in the pic
 shots: [{ id: 'view', view: 'both', alt: 'Flare Simulation: inputs, the 3D picture and the table of distances', caption: 'The page as it opens', callouts: [{ sel: '#fl_flow', n: 1 }, { sel: '#pgBody .wts-a', n: 2 }] },
 { id: 'res', view: 'desktop', alt: 'Distances of the radiation levels', caption: 'Radiation distances', target: '#fl_rad_s' }] },
 
-prv: { route: 'prv', reviewed: V, reviewedSrc: '0de08bf1', units: 'dual', keywords: ['PSV', 'relief', 'orifice', 'chatter', 'back pressure', 'fire case', 'bellows', 'inlet loss'],
+prv: { route: 'prv', reviewed: V, reviewedSrc: '647c7537', units: 'dual', keywords: ['PSV', 'relief', 'orifice', 'chatter', 'back pressure', 'fire case', 'bellows', 'inlet loss'],
 purpose: 'Orifice of a relief valve for gas, steam or liquid, and the pressure loss of the pipe in front of it.',
 refs: [{ std: 'API 520 Part I', note: 'sizing' }, { std: 'API 526', note: 'orifice letters' }], related: ['sephand', 'flare', 'vessel', 'liquidline'],
 topics: [
@@ -15574,7 +15585,7 @@ var GC = { gc_src: 'flare', gc_q: 10, gc_d: 19.7, gc_h: 100, gc_dir: 'up', gc_t:
 var LK = set(GC, { gc_src: 'leak', gc_p: 1000, gc_hole: 0.375, gc_cd: 0.85, gc_block: false, gc_h: 3.3, gc_dir: 'level' });
 return { guides: {
 
-gascloud: { route: 'gascloud', reviewed: V, reviewedSrc: '2347aef0', units: 'dual', keywords: ['LFL', 'LEL', 'flammable', 'explosive', 'cold vent', 'flame out', 'unlit flare', 'gas leak', 'hazardous area', 'ignition', 'relief valve', 'plume'],
+gascloud: { route: 'gascloud', reviewed: V, reviewedSrc: 'a4b91eb2', units: 'dual', keywords: ['LFL', 'LEL', 'flammable', 'explosive', 'cold vent', 'flame out', 'unlit flare', 'gas leak', 'hazardous area', 'ignition', 'relief valve', 'plume'],
 purpose: 'How far gas that comes out and does not burn can still catch fire: cold vent, flare without a flame, relief valve or leak.',
 notDocumented: [{ pattern: '^gc_(ic4|nc4|ic5|nc5)$', why: 'rows of the analysis like C1' }],
 refs: [{ std: 'API Standard 521', note: 'curve for relief valves, as a comparison' }, { std: 'IEC 60079-20', note: 'flammable limits' }], related: ['flare', 'dispersion', 'prv', 'h2sroe'],
@@ -16344,7 +16355,7 @@ water = Object.assign({}, gas, { lr_fill: 'liquid', lr_leak: 'liquid', lr_psrc: 
 var KIND = { V: 'volumeFt3', G: 'volumeSmall', T: 'tempDelta' };      // kinds that topicOf() does not know
 function more(g) { g.topics.forEach(function (t) { t.inputs = t.inputs.map(function (x) { var a = x.split('~'), c = KIND[a[2]]; return !c ? x : { label: a[0], id: a[1], cat: c, def: a[3] ? '{{' + a[3] + '|' + c + '}}' : undefined, text: a[4] }; }); }); return g; }
 return { guides: {
-leakrate: more({ route: 'leakrate', reviewed: 'v6.8', reviewedSrc: 'f5501cb5', units: 'dual', keywords: ['inflow test', 'negative test', 'safety valve', 'SCSSV', 'DHSV', 'plug', 'build-up', 'leak-off', 'bubble test', '15 scf/min', '400 cm³/min'],
+leakrate: more({ route: 'leakrate', reviewed: 'v6.8', reviewedSrc: '9feb6eb9', units: 'dual', keywords: ['inflow test', 'negative test', 'safety valve', 'SCSSV', 'DHSV', 'plug', 'build-up', 'leak-off', 'bubble test', '15 scf/min', '400 cm³/min'],
 purpose: 'How much leaks past a closed valve, plug or packer, how sure that is, and whether it is below the limit you choose.',
 notDocumented: [{ id: 'lr_what', why: 'one word for the report; it sorts the list of limits' }, { id: 'lr_name', why: 'free text for the report' }, { pattern: '^lr_(co2|h2s|n2)$', why: 'shares of the gas, in the line of the gas gravity' }, { pattern: '^lr_(tm|to|bk|lim_u)$', why: 'second half of the field beside it' }],
 topics: [{ id: 'test', title: 'Leak of a barrier', alias: ['page', 'leakrate'],
@@ -16612,7 +16623,7 @@ var L1 = { ns_l1_name: 'Heater to separator', ns_l1_od: 3.5, ns_l1_wt: 0.3, ns_l
 var V1 = { ns_v1_name: 'Water valve', ns_v1_liquid: 'sepwater', ns_v1_p1: 500, ns_v1_p2: 50, ns_v1_t: 140, ns_v1_cv: 5, ns_v1_fl: '', ns_v1_fd: '', ns_v1_pv: '', ns_v1_pc: '' };
 return { guides: {
 
-noise: { route: 'noise', reviewed: 'v6.8', reviewedSrc: '14563758', units: 'dual', keywords: ['sound', 'dBA', 'hearing', 'loud', 'dose', 'AIV', 'FIV', 'vibration', 'cavitation', 'lagging', 'silencer', 'ear protection'],
+noise: { route: 'noise', reviewed: 'v6.8', reviewedSrc: 'b15d7b70', units: 'dual', keywords: ['sound', 'dBA', 'hearing', 'loud', 'dose', 'AIV', 'FIV', 'vibration', 'cavitation', 'lagging', 'silencer', 'ear protection'],
 purpose: 'How loud the work places are, how long people may stay, and whether sound or flow can crack the pipework.',
 notDocumented: [{ pattern: '^ns_s[2-6]_', why: 'the other sources, the same fields as source 1' }, { pattern: '^ns_p[2-4]_', why: 'the other places, as place 1' }, { pattern: '^ns_l[2-8]_', why: 'the other lines, as line 1' }, { pattern: '^ns_v[23]_', why: 'the other valves, as valve 1' }],
 refs: [{ std: 'IEC 60534-8-3:2010', note: 'noise of gas in a valve' }, { std: 'API Std 521', note: 'noise of a relief valve that blows to the air' }, { std: '29 CFR 1910.95', note: 'stay by level' }, { std: 'NIOSH 98-126', note: '85 dBA and 3 dB' }, { std: 'Directive 2003/10/EC', note: 'daily exposure' }, { std: 'IEC 60534-8-4:2015', note: 'start of cavitation' }],
@@ -20688,9 +20699,11 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
     }
     // the values another page has stored, in Field units: saved('orifice') → {op_D: '4.026', …}
     function saved(route) { try { var r = JSON.parse(G.localStorage.getItem('wts_page_' + route) || 'null'); return (r && r.f) || {}; } catch (e) { return {}; } }
-    // to: {to: route, label, hint, map: {field there: '#field here' | function (F)}, why: function (F) → text, open: function after the page stands}
+    // to: {to: route, label, hint, row: a row of Take from of that page | map: {field there: '#field here' | function (F)}, why: function (F) → text, open: function after the page stands}
     function sendRow(F, s) {
-        var w = s.why ? s.why(F) : ''; if (s.run) return { label: s.label, hint: s.hint, why: w || null, run: function () { s.run(F); } };
+        var w = s.why ? s.why(F) : '';
+        if (s.row) return { label: s.label, hint: s.hint, why: w || null, run: function () { var r; if (typeof G.WTS_nav !== 'function') return; G.WTS_nav(s.to); if (s.open) s.open(); r = G.WTS_takeFrom.menu(s.to).filter(function (x) { return x.id === s.row; })[0]; if (r && !r.why) r.run(); else UI().done('Nothing was taken' + (r ? '. ' + r.why : '')); } };      // row: the same row as in "Take from" of that page, so both ways bring the same values; a value worked out with fields of that page needs the page (6.8)
+        if (s.run) return { label: s.label, hint: s.hint, why: w || null, run: function () { s.run(F); } };
         return { label: s.label, hint: s.hint, why: w || null, run: function () {
             var v = {}; Object.keys(s.map).forEach(function (id) { var m = s.map[id]; v[id] = typeof m === 'function' ? m(F) : $(m.slice(1)) && $(m.slice(1)).value !== '' ? stored(m.slice(1)) : null; });
             if (typeof G.WTS_nav !== 'function') return; G.WTS_nav(s.to); if (s.open) s.open();
@@ -20802,7 +20815,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         if (T.tabs) F.panes = G.WTS_panes(root, { key: route, host: bar, label: T.tabsLabel || F.title + ' views', start: T.start || T.tabs[0].id, tabs: T.tabs.map(function (t) { return { id: t.id, label: t.label, title: t.title || '', help: t.help || t.id, when: t.when, why: t.why }; }), onOpen: function (t) { later(F); if (T.onTab) T.onTab(t, F); } });
         if (F.stripEl) { F.strip = UI().strip(F.stripEl, { keys: T.strip.keys || [] }); }
         F.folds.forEach(function (f) { if (f.o.help) f.el.setAttribute('data-help', f.o.help); f.api = UI().fold(f.el, { key: f.o.key, ids: f.o.ids, open: f.o.open }); });
-        if (bar && T.bar) K().menus(id, { imp: function () { return T.bar.imp(F); }, take: function () { var l = G.WTS_takeFrom ? G.WTS_takeFrom.menu(route) : []; return T.bar.takeFor ? T.bar.takeFor(l, F) : l; }, send: function () { return (typeof T.bar.send === 'function' ? T.bar.send(F) : T.bar.send).map(function (s) { return s.map || s.run ? sendRow(F, s) : s; }); }, more: function () { return T.bar.more(F); } });
+        if (bar && T.bar) K().menus(id, { imp: function () { return T.bar.imp(F); }, take: function () { var l = G.WTS_takeFrom ? G.WTS_takeFrom.menu(route) : []; return T.bar.takeFor ? T.bar.takeFor(l, F) : l; }, send: function () { return (typeof T.bar.send === 'function' ? T.bar.send(F) : T.bar.send).map(function (s) { return s.map || s.run || s.row ? sendRow(F, s) : s; }); }, more: function () { return T.bar.more(F); } });
         F.sides = function () { return F.form === 'B' ? list(body.querySelectorAll('.card>.wts-io')) : [body.classList.contains('wts-io') ? body : body.querySelector('.wts-io')]; };
         F.val = function (t, b) { var r = null; F.res.some(function (x) { return list(x.querySelectorAll('.rrow')).some(function (y) { var h = b && y.closest('.rbox'); if ((b && !(h && titleOf(h) && begins(titleOf(h), b))) || !begins(y.querySelector('.rl'), t)) return false; r = y.querySelector('.rv'); return true; }); }); return r ? words(r) : '—'; };
         F.tab = function (t) { if (F.panes) F.panes.open(t); }; F.open = function (k) { if (F.dlg[k]) F.dlg[k].open(); };
@@ -21589,6 +21602,8 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
     function flOil() { var e = $('fl_fuel'); return !!e && e.value === 'oil' && !!G.WTS_burnerForm; }
     function gasV(f) { return function (g) { return flOil() ? { skip: true } : typeof f === 'function' ? f(g) : g[f]; }; }
     function oilV(f) { return function (g) { return !flOil() ? { skip: true } : typeof f === 'function' ? f(g) : g[f]; }; }
+    // heat of an oil burner in MMBtu/hr, from the stored fields of Flare Simulation
+    function burnerHeat(f) { var r = null; try { r = G.WTS_burner_compute(G.WTS_burnerForm.input(function (i) { return i === 'fb_apart' ? (f[i] === true || f[i] === '1' || f[i] === 'true' ? '1' : '0') : f[i]; })); } catch (e) { r = null; } return r && r.ok ? r.Q_BTU_hr / 1e6 : null; }
     function flareAnswers() {
         var K = G._flKeep, R = $('fl_res'); if (flOil()) return G.WTS_burnerForm.answers(K && K.burner && R && R.firstElementChild && !R.querySelector('.val-error') ? K : null);
         var ok = K && R && R.firstElementChild && !R.querySelector('.val-error'), t = ok ? K.allThresh.filter(function (x) { return !x.custom && x.lev === 1.58; })[0] : null, n = ok ? K.noiseThresh.filter(function (x) { return x.spl === 85; })[0] : null, d = '—';
@@ -21619,8 +21634,9 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
                     sheet: { fl_flow: gasV('gas'), fb_q: oilV('oil'), fb_g: oilV('gas') }, sim: { fl_flow: gasV('gas'), fb_q: oilV('oil'), fb_api: oilV('api') } },
                 send: function () {
                     var no = G._flKeep ? null : 'No result yet', v = function (i, f) { return function () { var x = parseFloat(kitStored(i)); return isFinite(x) ? f ? f(x) : x : null; }; };
+                    var ns = { to: 'noise', label: 'Noise and Pipe Vibration', hint: 'sound power', why: function () { return no; }, row: 'noise_flare', open: function () { if (G.WTS_noise_page) G.WTS_noise_page.free('flare'); } };
                     return flOil() ? [{ to: 'flareghg', label: 'Flare Emissions', hint: 'oil rate and gravity', why: function () { return no; }, map: { fe_qo: v('fb_q'), fe_api: v('fb_api') } }]
-                        : [{ to: 'gascloud', label: 'Flammable Gas Cloud', hint: 'the flame goes out', why: function () { return no; }, map: { gc_src: function () { return 'flare'; }, gc_q: v('fl_flow'), gc_d: v('fl_D', function (x) { return x / 0.0254; }), gc_h: v('fl_H', function (x) { return x / FT; }), gc_dir: function () { return 'up'; }, gc_u: v('fl_W', function (x) { return x / 0.44704; }), gc_ta: v('fl_Ta', function (x) { return x * 1.8 + 32; }) } }];
+                        : [{ to: 'gascloud', label: 'Flammable Gas Cloud', hint: 'the flame goes out', why: function () { return no; }, row: 'gascloud_flare' }, ns];
                 },
                 more: function () { var no = G._flKeep ? null : 'No result yet'; return [{ label: 'Copy the distances', why: no, run: function () { kit().copyTable($(flOil() ? 'fb_b_reach' : F.panes.id() === 'noise' ? 'fl_noi_s' : 'fl_rad_s').querySelector('table'), 'The distances are on the clipboard'); } }, { label: 'Distances as a CSV file', hint: flOil() ? 'three winds, metres' : 'radiation and noise, metres', why: no, run: function () { G.flareExportCSV(); } },
                     { label: 'Reset the view', run: api.reset }]; } }
@@ -21821,7 +21837,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
                 flareghg: { label: 'Flare Emissions', hint: 'SO2, unburned H2S, heat', why: 'No result there yet', get: function () { var s = G.WTS_state && G.WTS_state.flareghg, h = s ? +s.hrs : NaN; if (!s || !(h > 0) || !isFinite(+s.so2_t)) return null; return { src: 'flare', so2: +s.so2_t * 1000 / 0.45359237 / h, h2s: isFinite(+s.h2sUnburned_kg) ? +s.h2sUnburned_kg / 0.45359237 / h : 0, heat: +s.E_MMBtu > 0 ? +s.E_MMBtu / h * 0.90 : null }; }, map: { ds_src: 'src', ds_so2: 'so2', ds_h2s: 'h2s', ds_heat: 'heat' } },
                 h2sroe: { label: 'H2S Safety, flaring', hint: 'SO2 and unburned H2S', why: 'No result on its flaring card yet', get: H2(false), map: { ds_src: function () { return 'flare'; }, ds_so2: 'so2', ds_h2s: 'h2s' } },
                 h2svent: { label: 'H2S Safety, escape', hint: 'H2S of a cold vent', why: 'No result on its radius card yet', get: H2(true), map: { ds_src: function () { return 'vent'; }, ds_so2: 'so2', ds_h2s: 'h2s' } },
-                flare: { label: 'Flare Simulation', hint: 'heat, tip height, wind, air', why: 'Nothing entered there yet', get: function () { var f = kit().saved('flare'), v = function (i) { var x = parseFloat(f[i]); return isFinite(x) ? x : null; }, q = v('fl_flow') * v('fl_nhv') * v('fl_eff') / 2400, h = v('fl_H'), w = v('fl_W'), t = v('fl_Ta'); return h == null ? null : { heat: q > 0 ? q : null, hs: h / FT, u: w == null ? null : w / 0.44704, ta: t == null ? null : t * 1.8 + 32 }; }, map: { ds_heat: 'heat', ds_hs: 'hs', ds_u10: 'u', ds_ta: 'ta' } } } }
+                flare: { label: 'Flare Simulation', hint: 'heat, tip height, wind, air', why: 'Nothing entered there yet', get: function () { var f = kit().saved('flare'), v = function (i) { var x = parseFloat(f[i]); return isFinite(x) ? x : null; }, q = v('fl_flow') * v('fl_nhv') * v('fl_eff') / 2400, h = v('fl_H'), w = v('fl_W'), t = v('fl_Ta'), oil = f.fl_fuel === 'oil'; return h == null ? null : { heat: oil ? burnerHeat(f) : q > 0 ? q : null, hs: (oil ? v('fb_h') : h) / FT, u: w == null ? null : w / 0.44704, ta: t == null ? null : t * 1.8 + 32 }; }, map: { ds_heat: 'heat', ds_hs: 'hs', ds_u10: 'u', ds_ta: 'ta' } } } }
         });
         if (F && F.ans) each(F.ans.children, function (b) { b.tabIndex = -1; });      // a short cut for the mouse and the finger: their lines stand right below, and by keyboard they would be five stops on the way to the first field
     };
@@ -21838,7 +21854,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
             short: short, rules: rules, gate: [{ ids: ['fe_api', 'fe_wc'], on: function () { return parseFloat(kitStored('fe_qo')) > 0; }, why: 'Counts only with liquid to the burner' }], now: 'Total CO2e', hide: ['Gas Composition'],
             right: { '*': ['Emissions for', 'Flared Gas'] },
             after: function (F) { var h = F.root.querySelector('.fe-sum'), t = sum(), off1 = Math.abs(t - 100) > 0.5; if (h) { h.textContent = 'total ' + num(t, 2) + (off1 ? ', taken as 100' : ''); h.classList.toggle('is-off', off1); } },
-            bar: { take: { oilgas: from(OG, { hint: 'gas rate', map: { fe_qg: 'gas' } }), sheet: { fe_qg: 'gas' }, sim: { fe_qg: 'gas' }, flare: { label: 'Flare Simulation', hint: 'gas rate, efficiency', why: 'Nothing entered there yet', get: function () { var f = kit().saved('flare'); return f.fl_flow == null ? null : f; }, map: { fe_qg: 'fl_flow', fe_ce: 'fl_eff' } } },
+            bar: { take: { oilgas: from(OG, { hint: 'gas rate', map: { fe_qg: 'gas' } }), sheet: { fe_qg: 'gas' }, sim: { fe_qg: 'gas' }, flare: { label: 'Flare Simulation', hint: 'gas rate, efficiency', why: 'Nothing entered there yet', get: function () { var f = kit().saved('flare'); return f.fl_flow == null ? null : f; }, map: { fe_qg: function (f) { return f.fl_fuel === 'oil' ? { skip: true } : f.fl_flow; }, fe_ce: function (f) { return f.fl_fuel === 'oil' ? { skip: true } : f.fl_eff; }, fe_qo: function (f) { return f.fl_fuel === 'oil' ? f.fb_q : { skip: true }; }, fe_api: function (f) { return f.fl_fuel === 'oil' ? f.fb_api : { skip: true }; } } } },
                 send: [{ to: 'dispersion', label: 'SO2 / H2S Dispersion', hint: 'SO2, unburned H2S, heat', why: function () { return rate(function () { return true; })() ? null : 'No result yet'; }, map: { ds_src: function () { return 'flare'; }, ds_so2: rate(function (s, h) { return +s.so2_t * 1000 / 0.45359237 / h; }), ds_h2s: rate(function (s, h) { return +s.h2sUnburned_kg / 0.45359237 / h; }), ds_heat: rate(function (s, h) { return +s.E_MMBtu > 0 ? +s.E_MMBtu / h * 0.90 : null; }) } }] }
         });
         if (!F) return; side(['fe_c1']); var g = $('fe_c1').closest('.fg'), hd = g.previousElementSibling; g.classList.add('fe-comp'); if (hd && hd.classList.contains('fg-head')) hd.insertAdjacentHTML('beforeend', ' <span class="fe-sum rp-skip"></span>');
@@ -56632,9 +56648,15 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         var K = G.WTS_pageKit; if (!K) return null; css(); var C = function (f) { return f == null || f === '' || !isFinite(+f) ? null : +f; }, F2 = function (c) { return C(c) == null ? null : +c * 1.8 + 32; }, L = G.WTS_gascloud.LIMITS, N = { q: 'Gas rate', w: 'Relief rate', d: 'Inside diameter', h: 'Height of the outlet', t: 'Gas temperature', p: 'Pressure at the leak', hole: 'Size of the hole', cd: 'Discharge coefficient', sg: 'Gas gravity', lfl: 'LFL of the gas', u: 'Wind at 10 m', ta: 'Air temperature' }, rules = { gc_x: ['Distance', 0, 30000, '', { blank: true }], gc_xh: ['Height', 0, 1000] };
         Object.keys(N).forEach(function (k) { rules['gc_' + k] = [N[k], L[k][0], L[k][1], ''].concat(L[k][2] ? [{ above: true }] : []); }); COMP.forEach(function (c) { rules['gc_' + c[0]] = [c[1], 0, 100, '%', { blank: true }]; });
         var short = { gc_src: 'Source', gc_d: 'Inside diameter', gc_hole: 'Hole size', gc_h: 'Outlet above grade', gc_dir: 'Outlet points', gc_t: 'Gas temperature', gc_block: 'It hits something', gc_u: 'Wind at 10 m', gc_x: 'Distance', gc_xh: 'Height', gc_lfl: 'LFL, vol %', gc_sg: 'Gas gravity', gc_p: 'Leak pressure' }; COMP.forEach(function (c) { short['gc_' + c[0]] = c[1].split(' ').pop(); });
-        var S = function () { return LAST && LAST.ok ? LAST : null; }, state = function (k) { var s = G.WTS_state && G.WTS_state[k]; return s && s.ok !== false ? s : null; }, flare = function () { var f = K.saved('flare'); return f.fl_H == null ? null : f; }, tight = function (F) { var w = F && F.out ? F.out.offsetWidth : 0; return w > 0 && w < 640; };
+        var S = function () { return LAST && LAST.ok ? LAST : null; }, state = function (k) { var s = G.WTS_state && G.WTS_state[k]; return s && s.ok !== false ? s : null; }, flare = function () { var f = K.saved('flare'); return f.fl_H == null || f.fl_fuel === 'oil' ? null : f; }, tight = function (F) { var w = F && F.out ? F.out.offsetWidth : 0; return w > 0 && w < 640; };
         // a rate counts for a vent or a flare only: with another source chosen the source goes with it, or the rate stays away
         var open = function () { return /^(vent|flare)$/.test(str('gc_src')); }, asSrc = function (v) { return function () { return open() ? { skip: true } : v; }; };
+        // an open relief valve passes what its orifice lets through, not the load it was sized for (as on Noise and Pipe Vibration)
+        var relief = function () { var g = (G._prvBy || {}).gas; return g && g.A_in2 > 0 && g.orifice && g.orifice.area_in2 >= g.A_in2 ? g : null; };
+        // a leak past a barrier that gets out at a vent: the most it can be (95 %). Leak Rate counts its scf at 60 °F and 14.696 psia, this page in the standard volume of the app
+        var leaks = function () { var s = state('leakrate'), q = s && s.gas ? s.q + (s.U > 0 ? s.U : 0) : 0; return q > 0 ? { q: Number((q * 1440 / 1e6 * molVol() / (10.7316 * 519.67 / 14.696)).toPrecision(4)) } : null; };
+        // a rate comes without its gas: the analysis of the well, when there is one and the composition here is still the one the page opened with
+        var gasToo = function () { return stored() && str('gc_gas') === 'comp' && COMP.every(function (c) { return Math.abs(canon(function () { return val('gc_' + c[0]) || 0; }) - (+c[2] || 0)) < 1e-9; }) ? 'well' : { skip: true }; };
         var emis = {}; emis.gc_gas = function () { return 'comp'; }; emis.gc_q = function (f) { return open() ? f.fe_qg : { skip: true }; }; COMP.forEach(function (c) { emis['gc_' + c[0]] = 'fe_' + c[0]; });
         var nj = 'not judged', sg = null, T = {
             res: ['gc_res'], width: '330px', chartMin: 160, chartMax: 520, help: 'cloud', echo: ['Release', 'Wind entered', 'Can burn out to'], onTab: function (t) { if (!sg) return; sg.el.hidden = t === 'weather'; if (G.WTS_ui && G.WTS_ui.bar) G.WTS_ui.bar(sg.el.parentNode); },
@@ -56653,12 +56675,13 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
             after: function (F) { shows(); paper(); var tb = root.querySelector('.gc-r'), nr = tight(F); if (tb) tb.classList.toggle('is-tight', nr); T.tables = nr ? [{ box: 'How Far', cols: [0, 2, 3, 5] }, { box: 'Worst Weather', cols: [0, 2, 4] }] : []; },
             bar: {
                 take: {
-                    flare: { label: 'Flare Simulation', hint: 'rate, tip, wind, air', why: 'Nothing entered there yet', get: flare, map: { gc_src: function () { return 'flare'; }, gc_dir: function () { return 'up'; }, gc_q: 'fl_flow', gc_d: function (f) { return C(f.fl_D) == null ? null : +f.fl_D / IN; }, gc_h: function (f) { return C(f.fl_H) == null ? null : +f.fl_H / FT; }, gc_u: function (f) { return C(f.fl_W) == null ? null : +f.fl_W / MPH; }, gc_ta: function (f) { return F2(f.fl_Ta); } } },
+                    flare: { label: 'Flare Simulation', hint: 'rate, tip, wind, air', get why() { return K.saved('flare').fl_fuel === 'oil' ? 'An oil burner stands there, not a gas flare' : 'Nothing entered there yet'; }, get: flare, map: { gc_src: function () { return 'flare'; }, gc_dir: function () { return 'up'; }, gc_q: 'fl_flow', gc_d: function (f) { return C(f.fl_D) == null ? null : +f.fl_D / IN; }, gc_h: function (f) { return C(f.fl_H) == null ? null : +f.fl_H / FT; }, gc_u: function (f) { return C(f.fl_W) == null ? null : +f.fl_W / MPH; }, gc_ta: function (f) { return F2(f.fl_Ta); }, gc_gas: gasToo } },
                     flareghg: { label: 'Flare Emissions', hint: 'composition and rate', why: 'Nothing entered there yet', get: function () { var f = K.saved('flareghg'); return f.fe_c1 == null ? null : f; }, map: emis },
                     gascomp: { label: 'Gas composition of this well', hint: 'from Gas PVT', why: 'No composition for this well yet', get: function () { return stored(); }, map: { gc_gas: function () { return 'well'; } } },
-                    prv: { label: 'PRV / Relief Sizing', hint: 'relief rate, temperature', why: 'No result on its gas tab yet', get: function () { return (G._prvBy || {}).gas; }, map: { gc_src: function () { return 'prv'; }, gc_w: 'W', gc_t: function (g) { return g.T - 459.67; }, gc_sg: function (g) { return str('gc_gas') === 'typed' ? g.M / 28.9647 : { skip: true }; } } },
-                    h2sroe: { label: 'H2S Safety, escape', hint: 'escape rate, H2S', why: 'No result on its radius card yet', get: function () { var s = state('h2sroe'), a = s && s.roe; return a && a.ok ? K.saved('h2sroe') : null; }, map: { gc_src: asSrc('vent'), gc_q: 'hs_q' } },
-                    sheet: { gc_src: asSrc('flare'), gc_q: 'gas' }, sim: { gc_src: asSrc('flare'), gc_q: 'gas' },
+                    prv: { page: 'prv', label: 'PRV / Relief Sizing', hint: 'what its orifice passes', why: 'The gas tab has no valve with an orifice large enough yet', get: relief, map: { gc_src: function () { return 'prv'; }, gc_w: function (g) { return Math.ceil(g.W * g.orifice.area_in2 / g.A_in2); }, gc_t: function (g) { return Number((g.T - 460).toFixed(2)); }, gc_sg: function (g) { return str('gc_gas') === 'typed' ? g.M / 28.9647 : { skip: true }; } } },
+                    h2sroe: { label: 'H2S Safety, escape', hint: 'escape rate', why: 'No result on its radius card yet', get: function () { var s = state('h2sroe'), a = s && s.roe; return a && a.ok ? K.saved('h2sroe') : null; }, not: function (f) { return +f.hs_ppm > 0 ? { label: 'H2S', now: '', value: null, why: fmt(+f.hs_ppm, 0) + ' ppm there: enter it in the composition' } : null; }, map: { gc_src: asSrc('vent'), gc_q: 'hs_q' } },
+                    leakrate: { page: 'leakrate', label: 'Leak Rate', hint: 'the most that can leak, out of a vent', why: 'No gas leak worked out there yet', get: leaks, map: { gc_src: function () { return 'vent'; }, gc_q: 'q', gc_gas: gasToo } },
+                    sheet: { gc_src: asSrc('flare'), gc_q: 'gas', gc_gas: gasToo }, sim: { gc_src: asSrc('flare'), gc_q: 'gas', gc_gas: gasToo },
                     dispersion: { label: 'SO2 / H2S Dispersion', hint: 'height, wind, air', why: 'Nothing entered there yet', get: function () { var f = K.saved('dispersion'); return f.ds_hs == null ? null : f; }, map: { gc_h: 'ds_hs', gc_u: 'ds_u10', gc_cls: 'ds_cls', gc_ta: 'ds_ta' } }
                 },
                 send: [{ to: 'dispersion', label: 'SO2 / H2S Dispersion, cold vent', hint: 'the H2S in this gas', why: function () { var r = S(); return !r ? 'No result yet' : r.h2s_lbhr > 0 ? null : 'No H2S in this gas'; }, map: { ds_src: function () { return 'vent'; }, ds_so2: function () { return 0; }, ds_h2s: function () { return S().h2s_lbhr; }, ds_hs: '#gc_h', ds_u10: '#gc_u', ds_cls: '#gc_cls', ds_ta: '#gc_ta' } }],
@@ -56685,7 +56708,10 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
     G.WTS_calcRegistry = G.WTS_calcRegistry || {};
     G.WTS_calcRegistry.gascloud = { key: 'gascloud', title: TITLE, navTitle: TITLE, sub: SUB, group: 'Flare & Relief', icon: '&#9729;', badge: 'Screening', bc: 'dc-b-orange',
         desc: 'How far unburned gas of a cold vent, an unlit flare, a relief valve or a leak can still catch fire: 100, 50, 20 and 10 % LFL in nine weathers.', render: function (b) { return G.renderGasCloud(b); } };
-    if (typeof document !== 'undefined' && document.addEventListener) ['wts:unit-system-changed', 'wts:base-conditions-changed', 'wts:site-patm-changed', 'wts:gascomp-changed'].forEach(function (n) { document.addEventListener(n, function () { if ($('gc_root') && $('gc_res')) G.calcGasCloud(); }); });
+    if (typeof document !== 'undefined' && document.addEventListener) ['wts:unit-system-changed', 'wts:base-conditions-changed', 'wts:site-patm-changed', 'wts:gascomp-changed'].forEach(function (n) { document.addEventListener(n, function (e) {
+        if ($('gc_root') && $('gc_res')) { G.calcGasCloud(); return; } var K = G.WTS_pageKit, own = n === 'wts:gascomp-changed';      // the page is closed: its kept result is marked as old
+        if (!/gascomp|patm/.test(n) || (own && !(K && K.saved('gascloud').gc_gas === 'well'))) return; if (G.WTS_shell && G.WTS_shell.markStale) G.WTS_shell.markStale(['gascloud'], own ? 'gas composition' : 'site atmospheric pressure');
+    }); });
 })();
 
 // ─── END 49-calc-gascloud ─────────────────────────────────────────────
@@ -62303,9 +62329,20 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         pick({ title: 'Volume from Nodal Analysis', take: put, lists: function () { return [{ id: 'b', label: 'Volume', opts: [['in', 'Inside the tubing, to its end at ' + depth(end)]].concat(cas.length ? [['ann', 'Annulus, to ' + (pk ? 'the packer at ' : 'the end of the tubing at ') + depth(pk || end)]] : []) }]; },
             make: function (S) { var ann = S.b === 'ann', to = ann ? pk || end : end; return made(ann ? pieces(T, cas, to) : pieces(T, null, to), { md: to, name: ann ? 'Annulus' : 'Tubing', what: ann ? 'annulus' : '' }, tvd ? tvd(to) : null, said, 'well model of Nodal Analysis'); } });
     }
+    // the gas column of the volume that is entered, by the survey of Well Depths → {H, ft} | {why}
+    var DEEP = null;
+    function column() {
+        var k = null, l = null, P; try { k = G.localStorage.getItem('wts_page_welldepth'); } catch (e) { k = null; }      // worked out from what is stored for this well: the page itself may still hold the survey of another one
+        if (k && (!DEEP || DEEP.k !== k)) { if (typeof G.WTS_workOut === 'function' && G.WTS_workOut('welldepth')) l = G.WTS_welldepth_page.last(); DEEP = { k: k, P: l && !l.example && l.P && l.P.ok ? l.P : null }; } P = k && DEEP ? DEEP.P : null; var top = Infinity, bot = -Infinity, level = NaN; if (!P) return { why: 'No depths worked out there yet' };
+        canon(function () { sizes().forEach(function (r) { var a = parseFloat(r.top), b = parseFloat(r.bot); if (a < top) top = a; if (b > bot) bot = b; }); level = str('lr_fill') === 'cap' ? parseFloat(str('lr_capmd')) : NaN; }); if (str('lr_fill') === 'liquid') return { why: 'The volume is full of liquid: no gas column' };
+        if (str('lr_fill') === 'cap') { if (!(level > 0)) return { why: 'Enter the depth of the liquid level first' }; bot = level; } if (!(bot > top) || str('lr_vm') === 'typed') return { why: 'Enter the pipes of the volume first' };
+        var a = G.WTS_welldepth.at(P, top), b = G.WTS_welldepth.at(P, bot); if (!a.ok || !b.ok) return { why: 'The survey there does not cover this volume' }; return b.tvd > a.tvd ? { H: r3(b.tvd - a.tvd) } : { why: 'The survey there does not cover this volume' };
+    }
     if (G.WTS_takeFrom && G.WTS_takeFrom.register) {
         G.WTS_takeFrom.register({ id: 'leakrate_schem', label: 'Well Schematic', hint: 'volume above a valve, plug or packer', to: [KEY], ready: function () { return schemModel() ? { ok: true } : { ok: false, why: 'No schematic for this well yet' }; }, run: takeSchem });
         G.WTS_takeFrom.register({ id: 'leakrate_nodal', label: 'Nodal Analysis', hint: 'tubing or annulus volume', to: [KEY], ready: function () { var M = null; try { M = G.WTS_wp_model.read(); } catch (e) { M = null; } return M && M.well && (M.well.strings || []).some(function (s) { return s.kind === 'tubing' && s.id > 0; }) ? { ok: true } : { ok: false, why: 'No tubing entered there yet' }; }, run: takeNodal });
+        // 6.8: only the true vertical height of the gas column, for a volume whose pipes were typed
+        G.WTS_takeFrom.register({ id: 'leakrate_depths', label: 'Well Depths', hint: 'height of the gas column', to: [KEY], ready: function () { var c = column(); return c.why ? { ok: false, why: c.why } : { ok: true }; }, rows: function () { return [G.WTS_pageKit.row('lr_H', column().H)]; }, done: function (n) { if (n > 0) tab('volume'); } });
     }
 
     // ── the form of the page (WTS_pageKit) ────────────────────────────
@@ -62389,7 +62426,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         if (u && u.tagInput) { for (k in UNITS) u.tagInput(k, UNITS[k]); for (k = 1; k <= NR; k++) { u.tagInput('lr_t_' + k, 'timeMin'); u.tagInput('lr_p_' + k, 'pressureG'); u.tagInput('lr_f_' + k, 'temperature'); u.tagInput('lr_vg_' + k, 'volumeFt3'); u.tagInput('lr_vl_' + k, 'volumeSmall'); } for (k = 1; k <= NS; k++) { u.tagInput('lr_s_id_' + k, 'lengthSmall'); u.tagInput('lr_s_od_' + k, 'lengthSmall'); u.tagInput('lr_s_top_' + k, 'length'); u.tagInput('lr_s_bot_' + k, 'length'); } }
         mount($('lr_root')); G.calcLeakRate(); var F = frame(); if (F) F.after(); height();
     }
-    if (D && D.addEventListener) { D.addEventListener('wts:unit-system-changed', function () { if ($('lr_root') && LAST) { G.calcLeakRate(); var F = frame(); if (F) F.after(); } }); D.addEventListener('h2oil:pagechange', function () { if ($('lr_root')) height(); }); }
+    if (D && D.addEventListener) { D.addEventListener('wts:unit-system-changed', function () { if ($('lr_root') && LAST) { G.calcLeakRate(); var F = frame(); if (F) F.after(); } }); D.addEventListener('h2oil:pagechange', function () { if ($('lr_root')) height(); });
+        // gauge pressures are taken to absolute with the pressure of the site
+        D.addEventListener('wts:site-patm-changed', function () { if ($('lr_root')) { G.calcLeakRate(); var F = frame(); if (F) F.after(); } else if (G.WTS_shell && G.WTS_shell.markStale) G.WTS_shell.markStale([KEY], 'site atmospheric pressure'); }); }
     G.WTS_leakrate_page = { last: function () { return LAST; }, clock: clock, group: group, pieces: pieces };
     G.WTS_calcRegistry = G.WTS_calcRegistry || {};
     G.WTS_calcRegistry[KEY] = { key: KEY, title: TITLE, navTitle: 'Leak Rate', sub: SUB, group: 'Well Test & Flowlines', icon: '&#8681;', badge: 'Leak test', bc: 'dc-b-green', desc: 'Leak past a closed downhole valve, plug or packer from a build-up, a meter or bubbles, with its uncertainty, against the limit you choose; and how long the test has to last.', render: render };
@@ -63646,7 +63685,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         tk.flpcv = { page: 'flowline', label: 'Flowline, gas valve', hint: 'and the flare line', why: 'No result with a flare line there yet', done: made('Gas PCV'), get: function () { var r = flow(), c = r && r.pcv; if (!c || !c.passes) return null; return { q: r.fluid.qg, sg: r.fluid.sgg, p1: c.pIn, p2: c.pOut, t: c.tIn, id: r.flare.segments[0].id }; }, not: note0, map: map({ kind: kindOf('valve'), q: 'q', liq: kindOf(0), sg: 'sg', p1: 'p1', p2: 'p2', t1: 't', vd: BORE, id: 'id', wt: function (g) { return wallOf(g.id); } }) };
         tk.prv = { label: 'Relief Sizing, gas', hint: 'what its orifice passes', why: 'The gas tab has no valve with an orifice large enough yet', done: made('Relief valve'), get: function () { var g = worked('prv', function () { return (G._prvBy || {}).gas || null; }); if (!g || !(g.A_in2 > 0) || !g.orifice || g.orifice.area_in2 < g.A_in2) return null; var a = g.siteAtm > 0 ? g.siteAtm : 14.7, V = E().molar(), back = g.P2 - a; return { q: g.W * g.orifice.area_in2 / g.A_in2 * 24 * V / g.M / 1e6, sg: g.M / 28.9647, p1: g.P1 - a, p2: back > 0.05 ? back : 0, t: g.T - 460, back: back > 0.05 }; },
             map: map({ kind: function (g) { return g.back ? 'psvline' : { why: 'choose: into a line, or open to the air' }; }, q: 'q', liq: kindOf(0), sg: 'sg', p1: 'p1', p2: 'p2', t1: 't', vd: BORE, id: PIPE_STAYS, wt: PIPE_STAYS }) };
-        tk.flare = { label: 'Flare Simulation', hint: 'sound power', why: 'Open Flare Simulation once', done: made('Flare'), get: function () { var k = worked('flare', function () { return G._flKeep || null; }); return k && fin(k.PWL) ? { pwl: k.PWL } : null; }, map: map({ kind: kindOf('flare'), pwl: 'pwl' }) };
+        tk.flare = { label: 'Flare Simulation', hint: 'sound power', get why() { return saved('flare').fl_fuel === 'oil' ? 'An oil burner stands there: its noise is not worked out' : 'Open Flare Simulation once'; }, done: made('Flare'), get: function () { var k = worked('flare', function () { return G._flKeep || null; }); return k && fin(k.PWL) ? { pwl: k.PWL } : null; }, map: map({ kind: kindOf('flare'), pwl: 'pwl' }) };
         Object.keys(tk).forEach(function (k) { var d = tk[k].done, was = tk[k].not; if (d && d.nm) tk[k].not = function () { return named(d.nm).concat(was ? was() : []); }; });
         aim(); return tk;
     }
@@ -63720,6 +63759,8 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         G.calcNoise();
     }
     G.renderNoise = render;
+    // the source for a value that comes from another page: one of that kind, else the first that is not used, else the first
+    G.WTS_noise_page = { free: function (kind) { var n, k = [], i; for (n = 1; n <= NS; n++) k.push(str(sid(n, 'kind'))); i = k.indexOf(kind); if (i < 0) i = k.indexOf('off'); if (SUBP) SUBP.open(String(Math.max(0, i) + 1)); } };
 
     G.WTS_calcRegistry = G.WTS_calcRegistry || {};
     G.WTS_calcRegistry.noise = { key: 'noise', title: TITLE, navTitle: NAV, sub: SUB, group: 'Flare & Relief', icon: '&#9836;', badge: 'Screening', bc: 'dc-b-orange', desc: 'Noise of chokes, gas valves, relief valves and the flare at the places where people work, how long they may stay, and whether sound or flow can crack the pipework.', render: function (body) { return G.renderNoise(body); } };
