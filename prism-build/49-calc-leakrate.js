@@ -155,8 +155,9 @@
     function volumeBox(r) {
         var V = r.vol, h = row('Closed volume', show(V.V, 'volumeFt3', 'ft³', 4)); if (V.rows.length) { V.rows.forEach(function (x) { h += row('Row ' + x.n + (x.ann ? ', between two pipes' : ', inside'), show(x.V, 'volumeFt3', 'ft³', 4) + (metric() ? '' : ' (' + show(x.V / 5.614583, 'volume', 'bbl', 4) + ')')); }); if (V.extra) h += row('Extra', show(V.extra, 'volumeFt3', 'ft³', 4)); }
         if (V.cap !== null) h += row('Gas over the liquid', show(V.cap, 'volumeFt3', 'ft³', 4));
-        if (r.ok && r.mode === 'press' && r.input.fill === 'liquid') { var c = r.v.c + r.v.cp; h += row('Pumped for ' + W.p(100, 3), show(V.V * c * 100 * G.WTS_leak.GAL_FT3, 'volumeSmall', 'gal', 3) + (r.stiff ? ' (measured)' : ' (worked out)')) + row('Pressure change per ' + show(1, 'tempDelta', '°F', 2), W.p(r.al / c)); }
-        else if (r.ok && r.mode === 'press' && r.input.fill === 'gas') h += row('Pressure change per ' + show(1, 'tempDelta', '°F', 2), W.p(-r.dNdT / r.dNdp));
+        var deg = metric() ? 1.8 : 1, perDeg = 'Pressure change per 1 ' + lab('tempDelta', '°F');      // one degree of the unit system, not 0.56 °C
+        if (r.ok && r.mode === 'press' && r.input.fill === 'liquid') { var c = r.v.c + r.v.cp; h += row('Pumped for ' + W.p(100, 3), show(V.V * c * 100 * G.WTS_leak.GAL_FT3, 'volumeSmall', 'gal', 3) + (r.stiff ? ' (measured)' : ' (worked out)')) + row(perDeg, W.p(r.al / c * deg)); }
+        else if (r.ok && r.mode === 'press' && r.input.fill === 'gas') h += row(perDeg, W.p(-r.dNdT / r.dNdp * deg));
         return box('Closed Volume', h);
     }
     function planBox(r) {
@@ -342,7 +343,7 @@
         var v = r.verdict, w = v.code === 'V-5' && v.st === 'bad' ? 'a leak is seen' : v.code === 'V-5' && v.st === 'ok' ? 'no leak seen' : v.st ? VW[v.st] || { 'V-2': 'too close to call', 'V-3': 'no pass yet', 'V-5': 'no pass yet' }[v.code] || 'no verdict' : 'no limit chosen';
         var lk = pmRate(r.q, r.U, r.gas), cut = lk.lastIndexOf(' '); return [{ label: 'Leak rate (' + lk.slice(cut + 1) + ')', value: lk.slice(0, cut), open: 'test', st: st, title: 'Leak rate with its uncertainty, 95 %' + (st ? '. Example, not in the report' : '') }, { label: 'Limit', value: short(), open: 'test', st: st, title: 'The limit you chose: ' + limitText(r.limit) }, { label: 'Verdict', value: w, st: st || v.st || null, open: 'test', at: '.pgk-say .pgk-l', title: v.text || 'Choose a limit' }]
             .concat(r.mode === 'press' ? [{ label: 'Temp. alone', value: fin(r.dTstar) ? (r.dTstar >= 0 ? '+' : '−') + show(Math.abs(r.dTstar), 'tempDelta', '°F', 3) : r.tNoSide > 0 ? 'over ' + show(200, 'tempDelta', '°F') : 'over −' + show(60, 'tempDelta', '°F'), st: st, open: 'test', title: 'Could a temperature change explain it? This change alone, without any leak, gives the last pressure' }] : [{ label: 'At most', value: W.rate(r.atMost, r.gas, true), st: st, open: 'test' }]);
-        function short() { var k = str('lr_lim'), l = r.limit || (k && str('lr_leak') ? G.WTS_leak.limitOf(r.input.lim, r.input.leak) : null); return !l ? k ? 'chosen' : 'none chosen' : l.err ? '—' : l.zero ? 'no leak' : metric() && l.u === 'scf/min' && l.q ? W.rate(l.q, true) : sig(l.v, 4) + ' ' + l.u; }
+        function short() { var k = str('lr_lim'), l = r.limit || (k && str('lr_leak') ? G.WTS_leak.limitOf(r.input.lim, r.input.leak) : null); return !l ? k ? 'chosen' : 'none chosen' : l.err ? '—' : l.zero ? 'no leak' : metric() && l.key !== 'own' && l.u === 'scf/min' && l.q ? W.rate(l.q, true) : sig(l.v, 4) + ' ' + l.u; }
     }
     var W_IN = { test: '600px', volume: '600px', plan: '340px' };
     function wide(t, F) { var io = F.out && F.out.parentNode; if (io && io.style) { io.style.setProperty('--wts-in', W_IN[t]); var sd = F.root.querySelector('.lr-side'); if (sd) sd.classList.toggle('is-shut', t !== 'test'); if (G.WTS_ui && G.WTS_ui.refit) G.WTS_ui.refit(); } }

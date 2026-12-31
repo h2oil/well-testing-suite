@@ -124,7 +124,9 @@
     }
     function row(id, v) {
         var e = $(id), l = e && e.closest('.fg-item') && e.closest('.fg-item').querySelector('label'), isList = e && e.tagName === 'SELECT'; if (!isList && v != null && isFinite(+v) && v !== '') v = even(e, v); else if (!isList) v = null;
-        return { id: id, label: called(e, l), now: textOf(id, stored(id)), next: v == null ? '' : textOf(id, v), value: e && v != null ? v : null };
+        // 6.8: a field whose unit never changes has it in its label only ("H2S in gas (ppm mol)"): it stands behind the numbers of the box, so 80,000 is not read as per cent
+        var un = !isList && l && !e.getAttribute('data-wts-unit-cat') ? /\((ppm[^()]*|mol ?%|%)\)\s*$/i.exec(words(l)) : null, say = function (x) { return un && x !== '' ? x + ' ' + un[1] : x; };
+        return { id: id, label: called(e, l), now: say(textOf(id, stored(id))), next: v == null ? '' : say(textOf(id, v)), value: e && v != null ? v : null };
     }
     function rowsOf(map, get) { return Object.keys(map).map(function (id) { var m = map[id], v; if (!$(id)) return null; try { v = typeof m === 'function' ? m(get) : get[m]; } catch (e) { v = null; } if (v && v.skip) return null; if (!v || !v.why) return row(id, v); var r = row(id, null); r.why = v.why; return r; }).filter(something); }      // {why: text}: a value that stays, with its reason; {skip: true}: a field that does not count now, no line for it (6.8)
     function something(r) { return !!r && !(r.value == null && r.now === ''); }      // nothing here and nothing there: no line in the box

@@ -12,7 +12,7 @@ water = Object.assign({}, gas, { lr_fill: 'liquid', lr_leak: 'liquid', lr_psrc: 
 var KIND = { V: 'volumeFt3', G: 'volumeSmall', T: 'tempDelta' };      // kinds that topicOf() does not know
 function more(g) { g.topics.forEach(function (t) { t.inputs = t.inputs.map(function (x) { var a = x.split('~'), c = KIND[a[2]]; return !c ? x : { label: a[0], id: a[1], cat: c, def: a[3] ? '{{' + a[3] + '|' + c + '}}' : undefined, text: a[4] }; }); }); return g; }
 return { guides: {
-leakrate: more({ route: 'leakrate', reviewed: 'v6.8', reviewedSrc: 'f076a39b', units: 'dual', keywords: ['inflow test', 'negative test', 'safety valve', 'SCSSV', 'DHSV', 'plug', 'build-up', 'leak-off', 'bubble test', '15 scf/min', '400 cm³/min'],
+leakrate: more({ route: 'leakrate', reviewed: 'v6.8', reviewedSrc: '6de396fe', units: 'dual', keywords: ['inflow test', 'negative test', 'safety valve', 'SCSSV', 'DHSV', 'plug', 'build-up', 'leak-off', 'bubble test', '15 scf/min', '400 cm³/min'],
 purpose: 'How much leaks past a closed valve, plug or packer, how sure that is, and whether it is below the limit you choose.',
 notDocumented: [{ id: 'lr_what', why: 'one word for the report; it sorts the list of limits' }, { id: 'lr_name', why: 'free text for the report' }, { pattern: '^lr_(co2|h2s|n2)$', why: 'shares of the gas, in the line of the gas gravity' }, { pattern: '^lr_(tm|to|bk|lim_u)$', why: 'second half of the field beside it' }],
 topics: [{ id: 'test', title: 'Leak of a barrier', alias: ['page', 'leakrate'],
