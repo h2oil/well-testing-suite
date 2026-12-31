@@ -6,6 +6,21 @@ All changes land on `dev`; `master` is the stable tree consumed by the iOS sync 
 ---
 
 
+## 2026-12-31 — v6.8 "New design tools: leak rate, gas cloud, noise, oil burner, gas composition, well depths" (both platforms)
+
+The owner sent a list of eighteen design tools and asked whether the app has them all; nine were complete, seven in part, two missing. "Build them as 6.8." No server change, no DB migration. Numbers of present pages with unchanged inputs did not move (one exception below).
+
+- **New pages**: Leak Rate and Well Depths (hub Casing & Integrity), Flammable Gas Cloud, Noise and Pipe Vibration (Flare & Relief). **New on present pages**: oil burner on Flare Simulation, fittings on Flowline, tabs Composition and Mass and volume on Gas PVT, hydrate curve from the composition on Hydrate Management and Chemical Injection, Take from, Gas composition on more than twenty pages, a warning beside every gravity hydrate curve.
+- **Way of work**: four specifications with reference engines, each recomputed by a second engineer; four builders; four checkers with engines of their own; then three joint checks: hand-overs, first use, agreement of the calculations. Methods, status, assumptions and the numbers for the owner to compare: docs/DESIGN-TOOLS-PLAN.md.
+- **Unsafe faults the checks found before release** (all with a test): "1,200 ppm" and "1.200 ppm" H2S read as 1.2 ppm; a stay of 24 h with loud sources left out; a leak too low by up to 35 % when gas stands in a liquid-filled volume, and by up to 23 % with rich or sour gas (now part of the range); a pass with the volume of the example; the gas cloud of a relief valve worked out with the load instead of the flow of its orifice; "no gas arrives there" where Dispersion finds H2S.
+- **Hydrates of sour gas**: the gravity curve knows no H2S and can read up to 20 °F too cold with propane. It stays the default; the pages say so now.
+- **Corrected in present code**: heat capacity of the gas in the enthalpy mode of Nodal Analysis (mol % went in as fractions, so with CO2, H2S or N2 the fixed 0.55 was used).
+- **Search**: the words of the help find a page too (LEL, dBA, TVD, SCSSV); a word of three letters counts at the beginning of a word only.
+- **A 6.8 project in 6.7** opens without a word but falls back to the gravity curve, a gas flare and lines without fittings. The release notes say so.
+- **Same as 6.7**: `ui-check.js --compare`: @STATES@ states, @ROWS@ report rows.
+- Known limits: see CLAUDE.md, 6.8. Checked in Chromium only.
+- Pictures: 251 files, 10,689,390 bytes. Text of the help 1.44 MB raw / 482 kB packed (caps) (caps raised by the measured need, owner sign-off pending). Counts: 5596 tests in 577 files, smoke 403; page 24.25 MB, new size baseline.
+
 ## 2026-12-30 — v6.7 "Six new views of the well test package, and you choose" (both platforms)
 
 The owner picked six of ten drawn ways to look at the surface package (docs/VIEWS-PLAN.md): See inside, Process train, Valve line-up, Pressure ratings, Four cameras, Walk the line. Each is a picture of the door in a file of its own, on a common base. CAD model (3D) and live P&ID (2D) stay the standard. No server change, no DB migration.
