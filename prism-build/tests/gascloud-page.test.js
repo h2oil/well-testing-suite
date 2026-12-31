@@ -42,7 +42,7 @@ module.exports = [
     wp: WP,
     run(app, assert) {
       const F = go(app, 'gascloud'), W = app.win; type(app, 'gc_gas', 'typed'); type(app, 'gc_sg', '1.8'); type(app, 'gc_lfl', '1.6'); type(app, 'gc_h', '5'); type(app, 'gc_q', '1'); type(app, 'gc_d', '12'); F.after();
-      const t = tiles(app); assert.match(t, /Can burn out to ?not judged/); assert.ok(!app.findAll('.wts-a.is-ok').length, t); assert.match(lines(app, 'gascloud'), /heavier than air when it reaches the ground/); assert.strictEqual(W.WTS_state.gascloud.worst.l50_ft, null); assert.strictEqual(W.WTS_state.gascloud.judged, false);
+      const t = tiles(app); assert.match(t, /Can burn out to ?not judged/); assert.match(t, /At grade ?not judged/); assert.ok(!/does not come down to grade/.test(lines(app, 'gascloud'))); assert.ok(!app.findAll('.wts-a.is-ok').length, t); assert.match(lines(app, 'gascloud'), /heavier than air when it reaches the ground/); assert.strictEqual(W.WTS_state.gascloud.worst.l50_ft, null); assert.strictEqual(W.WTS_state.gascloud.judged, false);
       type(app, 'gc_h', ''); assert.notStrictEqual(canon(app, 'gc_h'), '', 'an emptied field keeps its last value'); const h = app.el('gc_h'); h.value = ''; h.dispatchEvent(new W.Event('change', { bubbles: true })); app.flush(300); assert.match(T(app.el('gc_res')), /Height/); assert.strictEqual(W.WTS_state.gascloud.ok, false); F.after(); assert.match(tiles(app), /Can burn out to ?—/); assert.ok(!/ft/.test(tiles(app)));
       type(app, 'gc_h', '100'); assert.strictEqual(W.WTS_state.gascloud.ok, true); type(app, 'gc_gas', 'comp'); type(app, 'gc_c1', '80'); assert.match(lines(app, 'gascloud'), /add up to 95 %: taken as 100 %/); const o = app.el('gc_gas').options[1]; assert.ok(o.disabled); assert.match(o.textContent, /No composition for this well yet/); assert.ok(!/NaN|undefined/.test(T(app.el('gc_res')))); assert.deepEqual(app.consoleErrors(), []);
     },
@@ -89,6 +89,14 @@ module.exports = [
       type(app, 'gc_src', 'leak'); type(app, 'gc_dir', 'level'); t = box('Flare Simulation'); use(app); assert.strictEqual(app.el('gc_dir').value, 'up'); assert.strictEqual(+canon(app, 'gc_q'), 25);
       type(app, 'gc_src', 'prv'); type(app, 'gc_w', '9000'); type(app, 'gc_d', '6'); type(app, 'gc_h', '25'); F = W.WTS_pageKit.get('gascloud'); F.after(); const L = lines(app, 'gascloud'); assert.match(L, /Can burn out to, worst of nine weathers \d+ ft in [\d.]+ mph, class [A-F]/); assert.ok(!/\dat 25|\d(with|against|across|blocked)/.test(L), (L.match(/.{10}\dat 25.{10}/) || [''])[0]);
       app.click(app.find('.wts-seg [data-v="worst"]')); app.flush(50); assert.ok(app.canvasLog('gc_side', 'fillText').some((c) => /worst weather: [\d.]+ mph, class [A-F]/.test((c.args || c)[0])), 'the picture names its weather, for the print'); assert.deepEqual(app.consoleErrors(), []);
+    },
+  },
+  {
+    name: 'GP8 a calm wind that is not judged gives no green line and no distance, also when nothing touches the ground in the other weathers',
+    wp: WP,
+    run(app, assert) {
+      const F = go(app, 'gascloud'); type(app, 'gc_src', 'leak'); type(app, 'gc_h', '100'); type(app, 'gc_dir', 'up'); app.click('gc_block'); app.flush(300); type(app, 'gc_u', '2'); F.after(); const L = lines(app, 'gascloud'), t = tiles(app);
+      assert.match(L, /In calm air the cloud stays and grows/); assert.ok(!/does not come down to grade/.test(L)); assert.ok(!app.findAll('.wts-a.is-ok').length, t); assert.match(t, /Can burn out to ?not judged/); assert.match(L, /worst of nine weathers not judged/); assert.deepEqual(app.consoleErrors(), []);
     },
   },
 ];

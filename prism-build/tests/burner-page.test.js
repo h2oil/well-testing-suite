@@ -60,4 +60,13 @@ module.exports = [
       put(app, 'fe_qo', 1500); W.WTS_pageAutosave.flush(); go(app, 'flare'); const s = W.WTS_takeFrom.menu('flare').find((x) => /Flare Emissions/.test(x.label)); assert.ok(s && !s.why, s && s.why); s.run(); app.flush(100); assert.ok(!/Gas Flow Rate|Gas rate|Molecular/.test(T(app.find('.wts-take')) || ''), T(app.find('.wts-take'))); use(app); assert.strictEqual(+canon(app, 'fb_q'), 1500); assert.strictEqual(canon(app, 'fl_flow'), '10', 'the gas flare keeps its own rate'); assert.strictEqual(+canon(app, 'fb_g'), 0, 'the gas of the emissions goes to a flare, not to the burner'); W.WTS_pageKit.get('flare').after(); assert.strictEqual(app.el('fb_b_heat').querySelectorAll('.wts-fold').length, 1, 'one fold for the notes'); assert.match(lines(app, 'flare'), /Black smoke/); assert.deepEqual(app.consoleErrors(), []);
     },
   },
+  {
+    name: 'BP6 the words at the rail follow the level; a low fraction is said; a level that ends inside the flame shows the length of the flame',
+    wp: WP,
+    run(app, assert) {
+      const F = go(app, 'flare'); type(app, 'fl_fuel', 'oil'); type(app, 'fb_q', '3000'); let L = lines(app, 'flare'); assert.match(L, /wind away from the rail: 2,20\d Btu\/hr\/ft²\. Nobody can stay here/); assert.ok(!/fraction radiated is lower/i.test(L));
+      type(app, 'fb_F', '0.3'); L = lines(app, 'flare'); assert.match(L, /fraction radiated is lower than on most/); assert.match(L, /wind away from the rail: 1,32\d Btu\/hr\/ft²\. Only for 2 to 3 min/); type(app, 'fb_boom', '400'); assert.match(lines(app, 'flare'), /wind along the rail: \d+ Btu\/hr\/ft²: people may stay/);
+      const W = app.win, r = W.WTS_burner_compute({ q: 1500, api: 30, qg: 1, nhv: 1100, h: 4, deck: 0, boom: 60, F: 0.5, tau: 1, ang: 45, n: 1, ws: 90, levels: [9.46] }); const x = r.reach(9.46, 'toward', true); assert.strictEqual(x.flame, true); assert.rel(x.x, r.L_m, 1e-9); F.after(); assert.deepEqual(app.consoleErrors(), []);
+    },
+  },
 ];

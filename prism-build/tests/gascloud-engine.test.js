@@ -94,4 +94,7 @@ module.exports = [
   { name: 'MT register of methods: the free jet is verified by P1 and P2, everything else provisional or assumed', wp: WP, run(app, assert) {
     const l = app.win.WTS_methods.list().filter((m) => /^gascloud\./.test(m.key)); assert.strictEqual(l.length, 7); assert.deepEqual(l.filter((m) => m.status === 'verified').map((m) => m.key), ['gascloud.jet']); assert.deepEqual(l.filter((m) => m.status === 'assumption').map((m) => m.key).sort(), ['gascloud.block', 'gascloud.heavy']); l.forEach((m) => assert.ok(!/https?:|www\./.test(m.source)));
   } },
+  { name: 'AP where the curve of API 521 is longer than 50 % LFL of this page, the longer distance is the answer', wp: WP, run(app, assert) {
+    const r = app.win.WTS_gascloud_compute(page({ src: 'flare', q: 20, d: 19.7, h: 100, u: 11, x: { c1: 28, co2: 70, h2s: 2 } })); assert.ok(r.ok && r.judged && r.byApi, JSON.stringify(r.errors)); assert.strictEqual(r.worst50, r.api.max); near(assert, r.worst50 / FT, 69, 0.02, 'curve of API 521'); assert.ok(r.worst50 > r.worst.levels[1].reach);
+  } },
 ];
