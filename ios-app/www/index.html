@@ -141890,7 +141890,7 @@ var GC = { gc_src: 'flare', gc_q: 10, gc_d: 19.7, gc_h: 100, gc_dir: 'up', gc_t:
 var LK = set(GC, { gc_src: 'leak', gc_p: 1000, gc_hole: 0.375, gc_cd: 0.85, gc_block: false, gc_h: 3.3, gc_dir: 'level' });
 return { guides: {
 
-gascloud: { route: 'gascloud', reviewed: V, reviewedSrc: 'b418e4f7', units: 'dual', keywords: ['LFL', 'LEL', 'flammable', 'explosive', 'cold vent', 'flame out', 'unlit flare', 'gas leak', 'hazardous area', 'ignition', 'relief valve', 'plume'],
+gascloud: { route: 'gascloud', reviewed: V, reviewedSrc: '2347aef0', units: 'dual', keywords: ['LFL', 'LEL', 'flammable', 'explosive', 'cold vent', 'flame out', 'unlit flare', 'gas leak', 'hazardous area', 'ignition', 'relief valve', 'plume'],
 purpose: 'How far gas that comes out and does not burn can still catch fire: cold vent, flare without a flame, relief valve or leak.',
 notDocumented: [{ pattern: '^gc_(ic4|nc4|ic5|nc5)$', why: 'rows of the analysis like C1' }],
 refs: [{ std: 'API Standard 521', note: 'curve for relief valves, as a comparison' }, { std: 'IEC 60079-20', note: 'flammable limits' }], related: ['flare', 'dispersion', 'prv', 'h2sroe'],
@@ -182813,7 +182813,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
         Object.keys(FOR).forEach(function (id) { hide(id, FOR[id].split(' ').indexOf(s) < 0); });
         hide('gc_sg', g !== 'typed'); hide('gc_lfl', g !== 'typed'); hide('gc_set', g === 'typed'); CIDS.forEach(function (i) { hide(i, g !== 'comp'); }); var ph = $('gc_xh') && $('gc_xh').closest('.fg-item'); if (ph) ph.classList.toggle('rp-skip', !isFinite(val('gc_x')));      // no distance: the height alone says nothing in a report
         var w = $('gc_gas'), o = w && w.options && w.options[1], c = stored(), n = $('gc_wellsay'), f = $('gc_c1') && ($('gc_c1').closest('.wts-fold') || $('gc_c1').closest('.fg')); if (o) { o.disabled = !c && g !== 'well'; o.textContent = c ? 'Composition of this well' : 'No composition for this well yet'; } if (f) f.hidden = g !== 'comp';
-        if (n) { var L = g === 'well' && c ? G.WTS_gascloud_lfl({ x: c.x, m7: c.m7, set: str('gc_set') }) : null; n.hidden = g !== 'well'; n.textContent = !c ? 'No composition for this well yet: enter it on Gas Properties, or choose another kind of gas.' : (c.name ? String(c.name).slice(0, 60) + ': ' : '') + (L && L.ok ? 'M ' + fmt(L.M, 2) + ', gravity ' + fix(L.M / 28.9647, 3) + ', LFL ' + fix(L.lfl, 2) + ' vol %' : 'this composition cannot be used here'); }
+        if (n) { var L = g === 'well' && c ? G.WTS_gascloud_lfl({ x: c.x, m7: c.m7, set: str('gc_set') }) : null; n.hidden = g !== 'well'; n.textContent = !c ? 'No composition for this well yet: enter it on Gas PVT, or choose another kind of gas.' : (c.name ? String(c.name).slice(0, 60) + ': ' : '') + (L && L.ok ? 'M ' + fmt(L.M, 2) + ', gravity ' + fix(L.M / 28.9647, 3) + ', LFL ' + fix(L.lfl, 2) + ' vol %' : 'this composition cannot be used here'); }
     }
 
     // ── results ──────────────────────────────────────────────────────
@@ -182922,7 +182922,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
     // ── calculation ──────────────────────────────────────────────────
     function calcIt() {
         var root = $('gc_root'); if (!root) return null; var l = root.querySelectorAll ? root.querySelectorAll('.input-err') : [], i; for (i = 0; i < l.length; i++) l[i].classList.remove('input-err');
-        shows(); var inp = read(), r = inp.well && !stored() ? { ok: false, errors: ['No composition for this well yet: enter it on Gas Properties, or choose another kind of gas'], bad: ['gas'] } : G.WTS_gascloud_compute(inp); LAST = r;
+        shows(); var inp = read(), r = inp.well && !stored() ? { ok: false, errors: ['No composition for this well yet: enter it on Gas PVT, or choose another kind of gas'], bad: ['gas'] } : G.WTS_gascloud_compute(inp); LAST = r;
         G.WTS_state = G.WTS_state || {}; var ft = function (m) { return m == null ? null : m / FT; };
         G.WTS_state.gascloud = r.ok ? { ok: true, lfl_pct: r.lfl, m_lbhr: r.m_lbhr, choked: r.ex.choked, reach_ft: { l100: r.own.levels[0].judged ? ft(r.own.levels[0].reach) : null, l50: r.own.levels[1].judged ? ft(r.own.levels[1].reach) : null, l20: r.own.levels[2].judged ? ft(r.own.levels[2].reach) : null, l10: r.own.levels[3].judged ? ft(r.own.levels[3].reach) : null },
             worst: { l50_ft: r.judged ? ft(r.worst50) : null, weather: r.judged ? fmt(r.worst.u, 1) + ' m/s ' + r.worst.cls : null }, atGrade50_ft: r.judged ? ft(r.grade50) : null, top50_ft: r.judged ? ft(r.top50) : null, h2s_lbhr: r.h2s_lbhr, judged: r.judged, why: r.why, ts: Date.now() } : { ok: false, ts: Date.now() };
@@ -182971,7 +182971,7 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
                 take: {
                     flare: { label: 'Flare Simulation', hint: 'rate, tip, wind, air', why: 'Nothing entered there yet', get: flare, map: { gc_src: function () { return 'flare'; }, gc_dir: function () { return 'up'; }, gc_q: 'fl_flow', gc_d: function (f) { return C(f.fl_D) == null ? null : +f.fl_D / IN; }, gc_h: function (f) { return C(f.fl_H) == null ? null : +f.fl_H / FT; }, gc_u: function (f) { return C(f.fl_W) == null ? null : +f.fl_W / MPH; }, gc_ta: function (f) { return F2(f.fl_Ta); } } },
                     flareghg: { label: 'Flare Emissions', hint: 'composition and rate', why: 'Nothing entered there yet', get: function () { var f = K.saved('flareghg'); return f.fe_c1 == null ? null : f; }, map: emis },
-                    gascomp: { label: 'Gas composition of this well', hint: 'from Gas Properties', why: 'No composition for this well yet', get: function () { return stored(); }, map: { gc_gas: function () { return 'well'; } } },
+                    gascomp: { label: 'Gas composition of this well', hint: 'from Gas PVT', why: 'No composition for this well yet', get: function () { return stored(); }, map: { gc_gas: function () { return 'well'; } } },
                     prv: { label: 'PRV / Relief Sizing', hint: 'relief rate, temperature', why: 'No result on its gas tab yet', get: function () { return (G._prvBy || {}).gas; }, map: { gc_src: function () { return 'prv'; }, gc_w: 'W', gc_t: function (g) { return g.T - 459.67; }, gc_sg: function (g) { return str('gc_gas') === 'typed' ? g.M / 28.9647 : { skip: true }; } } },
                     h2sroe: { label: 'H2S Safety, escape', hint: 'escape rate, H2S', why: 'No result on its radius card yet', get: function () { var s = state('h2sroe'), a = s && s.roe; return a && a.ok ? K.saved('h2sroe') : null; }, map: { gc_src: asSrc('vent'), gc_q: 'hs_q' } },
                     sheet: { gc_src: asSrc('flare'), gc_q: 'gas' }, sim: { gc_src: asSrc('flare'), gc_q: 'gas' },
