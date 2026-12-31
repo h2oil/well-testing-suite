@@ -334,4 +334,8 @@ module.exports = [
   { route: 'wts', at: /^(model|json)\.results\.\d+\.items\.\d+(\.(text|sem|level)(@\d+)?)?$|^(model|json)\.results\.\d+\.items\.length$/, step: /^file opened$/, text: /^(⚠|✗|red|amber|undefined|\d+$|\[object)/, reason: 'the same line among the warnings; those after it moved by one', section: '6.8 D 4' },
   { route: '*', at: /^run\.methods$/, reason: 'the list of methods has the new ones: gas composition and hydrates from it', section: '6.8 D' },
   { route: 'project', at: /^project\.(wts\.(cheminj\.result\.spread\.comp|gas(comp|mass)(\..*)?|hydrate\.(curve|curveSay|allowance_F))|hydrate\.(curve|curveSay|allowance_F)|storage\.keys\.(wts_page_gaspvt\.f\.g[km]_\w+|wts_page_hydrate\.f\.hy_src|wts_report_snapshots\.hydrate\.(inputs\.4\.items\.(length|5)|results\.(length|1))))$/, reason: 'the same in the project file', section: '6.8 D' },
+  // ── group C of 6.8: fittings in the lines of Flowline, the page Noise and Pipe Vibration ──
+  { route: 'flowline', at: /^state\.f\.fl_([wf]\d_fit|fitf)$/, reason: 'new controls, empty until fittings are counted (factor 1): every number, line of the report and file is the same without them', section: '6.8 C' },
+  { route: 'project', at: /^project\.storage\.keys\.wts_page_flowline\.f\.fl_([wf]\d_fit|fitf)$/, reason: 'the same controls in the project file', section: '6.8 C' },
+  { route: 'flowline', at: /^run\.methods$/, reason: 'two rows more in the methods register: fittings, and fittings with gas and liquid', section: '6.8 C' },
 ];

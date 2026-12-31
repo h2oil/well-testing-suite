@@ -33,6 +33,7 @@ module.exports = {
     ...Object.fromEntries(['leakrate', 'leakrate/test', 'leakrate/volume', 'leakrate/plan', 'welldepth', 'welldepth/depths', 'welldepth/lookup'].map((k) => [k, { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }])),      // 6.8: the readings and the results slide in their own boxes
     integrity: { '1440x900': 1, '1280x720': 1.2, '1366x768': 1.1, '1366x633': 1.4 },      // 6.6
     'integrity/*': { '1440x900': 1.4, '1280x720': 1.95, '1366x768': 1.8, '1366x633': 2 },      // ④ with three steps: its result tables under the steps; 1280x720 1.8 → 1.95 (user test n12, n2: headings on two lines so that the unit can be read, and the line on the profile in use; measured 1.92)
+    noise: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }, 'noise/*': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.8: five tabs; long results scroll in their own box
     flowline: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: each of the three tabs
     lineheat: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     pipesz: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
@@ -143,6 +144,7 @@ module.exports = {
       elec: { 'far first field': 1 },      // 6.6: "take out of the report" beside the title of the first card, only while a calculator with typical values was put into the report
       gaspvt: { 'far first field': 1 },      // 6.8: three tabs, three menus and the answers stand before the fields
       flowline: { 'far first field': 1 },      // 6.6: three tabs, three menus and four answers stand before the strip, as on the next three
+      noise: { 'far first field': 1 },      // 6.8: five tabs, two menus, six answers and the row of sources stand before the first field
       lineheat: { 'far first field': 1 },      // as flowline: two tabs, three menus and four answers
       gasdeliv: { 'far first field': 1 },      // gasdeliv, gaslift, oilipr: hub tabs, tool row (3 or 4 menus) and answers stand before the fields
       bottomsup: { 'far first field': 1 },      // 6.6: tabs, two menus and six answers stand before the first field
@@ -167,6 +169,8 @@ module.exports = {
   },
   // ── the ways of the shared parts (3.2, 3.9, 3.14): clicks at most. The tasks of the modules come with them. ──
   tasks: [
+    // group C of 6.8
+    { name: 'Noise: how long at 20 ft from the valve', route: 'noise', clicks: 2, do: [{ click: '#wts_t_noise_people' }, { click: '#ns_p2_d1' }, { type: '20' }, { key: 'Enter', wait: 200 }], check: 'WTS_state.noise.result.ppl.ok && document.getElementById("ns_p2_d1").value === "20" && /At 20 ft|, at 20 ft/.test(document.getElementById("ns_res").textContent)' },
     // lane P2 of 6.6
     { name: 'Generator: one motor more', route: 'gensz', clicks: 1,      // the filled page has three motors
       do: [{ click: '.pk-mot .pgk-add', wait: 200 }], check: 'document.querySelectorAll("#gs_motors .fg-grid").length === 4 && !document.querySelector("#gs_res .wts-stale")' },

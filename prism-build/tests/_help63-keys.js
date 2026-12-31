@@ -181,12 +181,13 @@ const first = (app, r) => { const t = app.win.WTS_help.load().guides[r].topics; 
 const at = (r) => (tab, id, o, then) => (app) => { put(app, first(app, r)); if (o) [].concat(o).forEach((x) => put(app, x)); if (tab) tabs(app, r + '_' + tab); if (then) then(app); if (id) field(app, id); };
 const fl = at('flowline'), lh = at('lineheat'), pz = at('pipesz');
 const flowline = {
-  topics: ['well', 'flare', 'fluid', 'strip'],
-  states: [['well', fl('well', 'fl_w1_len')], ['well', fl('well', 'fl_w1_len', { fl_pwh: 360 })], ['well', fl('well', 'fl_w1_len', { fl_pwh: 280 })], ['well', fl('well', 'fl_w1_len', { fl_psep: 15 })], ['well', fl('well', 'fl_w1_len', { fl_w1_dz: -150, fl_w2_dz: -250, fl_qg: 0.05, fl_psep: 0 })],
+  topics: ['well', 'flare', 'fittings', 'fluid', 'strip'],
+  states: [['fittings', fl('well', null, { fl_w1_fit: 'el90l:2;gate:1' }, (app) => { if (app.el('fl_fitp_w').hidden) app.click('fl_w1_fitb'); app.click(app.find('#fl_fitp_w [data-k="el45+"]')); app.click(app.find('#fl_fitp_w [data-k="el45-"]')); }), 'read'], ['well', fl('well', 'fl_w1_len')], ['well', fl('well', 'fl_w1_len', { fl_pwh: 360 })], ['well', fl('well', 'fl_w1_len', { fl_pwh: 280 })], ['well', fl('well', 'fl_w1_len', { fl_psep: 15 })], ['well', fl('well', 'fl_w1_len', { fl_w1_dz: -150, fl_w2_dz: -250, fl_qg: 0.05, fl_psep: 0 })],
     ['flare', fl('flare', 'fl_dptip')], ['flare', fl('flare', 'fl_dptip', { fl_psep: 15 })], ['flare', fl('flare', 'fl_dptip', { fl_qg: 5 })], ['flare', fl('flare', 'fl_dptip', { fl_qg: 8, fl_psvset: 300 })], ['flare', fl('flare', 'fl_dptip', { fl_psvset: 150 })], ['flare', fl('flare', 'fl_dptip', { fl_psvset: 265 })],
     ['flare', fl('flare', 'fl_dptip', { fl_t0: 40, fl_t1: 35, fl_mdmt: 60 })], ['flare', fl('flare', 'fl_dptip', { fl_qg: 0 })], ['flare', fl('flare', 'fl_dptip', { fl_psep: 24 })], ['flare', fl('flare', 'fl_dptip', { fl_qg: 60 })],
     ['fluid', fl('fluid', 'fl_api')], ['fluid', fl('fluid', 'fl_api', { fl_tmode: 'heat' })], ['strip', fl('well', 'fl_pwh')]],
-  fields: { well: /^fl_w\d_/, flare: /^fl_(f\d_|dptip$|mdmt$|psvset$|xt$)/, fluid: /^fl_(api|sgg|sgw|rough|payne|accel|tmode|tair|wind|eps|wall|ins|kp|kins|cpo|cpw|cpg|jt)$/, strip: /^fl_(pwh|qg|qo|qw|t0|psep|t1)$/ },
+  fields: { well: /^fl_w\d_/, flare: /^fl_(f\d_|dptip$|mdmt$|psvset$|xt$)/, fluid: /^fl_(api|sgg|sgw|rough|payne|accel|tmode|fitf|tair|wind|eps|wall|ins|kp|kins|cpo|cpw|cpg|jt)$/, strip: /^fl_(pwh|qg|qo|qw|t0|psep|t1)$/, fittings: /^$/ },
+  flows: { fittings(app, say) { fl('well', 'fl_w1_len', { fl_w1_fit: '', fl_w2_fit: '' })(app); say('309.4 psig'); put(app, { fl_w1_fit: 'el90l:2;el45:1;teeBr:1;gate:1', fl_w2_fit: 'el90l:1;teeBr:1;gate:1' }); say('313.1 psig'); say('63.1 psi'); say('3.9 psi'); put(app, { fl_w1_fit: '', fl_w2_fit: '' }); } },
   menus: ['Take from \u25be', 'Send to \u25be', 'More \u25be'], old: ['strip', 'heat']
 };
 const lineheat = {
@@ -316,6 +317,8 @@ module.exports = {
   ...require('./_help66-p1.js'),
   // ── wellkill, integrity, bottomsup, complfluids, casing, chem (lane T2 of 6.6) ──
   ...require('./_help66-t2.js'),
+  // ── noise (group C of 6.8) ──
+  ...require('./_help68-noise.js'),
   // ── gascalc, fluid, gaspvt, scale, vessel, tank, pumpsz, arc, aircomp, gensz, cablesz, vdrop, elec, units, analogsig (lane P2 of 6.6) ──
   ...require('./_help66-p2.js'),
   // ── leakrate, welldepth (release 6.8, group A) ──
