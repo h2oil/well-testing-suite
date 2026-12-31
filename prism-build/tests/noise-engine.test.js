@@ -10,6 +10,13 @@ const with_ = (o, x) => Object.assign({}, o, x);
 const T = (name, run) => ({ name, wp: WP, run: (app, assert) => run(app.win.WTS_noise, assert, app) });
 
 module.exports = [
+T('A5 the liquid in the stream counts for the pipe wall, not for the level', (N, assert) => {
+  const g = (liq) => N.compute({ sources: [Object.assign({ n: 1 }, VAL, { liq })] }), a = g(0), b = g(4000); near(assert, a.wall.rows[0].pwl, 145.684, 1e-2, 'dry'); near(assert, b.wall.rows[0].pwl, 156.863, 1e-2, '4,000 STB/d of liquid: 10.16 kg/s in place of 2.80'); assert.strictEqual(a.wall.rows[0].st + b.wall.rows[0].st, 'okwarn'); assert.strictEqual(a.src.list[0].L1, b.src.list[0].L1);
+}),
+T('F5 a line softer than the method knows fails when it would shake on closer supports already; heavy contents get no relief for gas', (N, assert) => {
+  const a = N.fiv({ od: 3.5, wt: 0.3, rv2: 22657, rho: 5.011, span: 20 }), b = N.fiv({ od: 3.5, wt: 0.3, rv2: 9000, rho: 5.011, span: 20 }); assert.strictEqual(a.code + a.st, 'NOT_COVEREDbad'); near(assert, a.lofMed, 1.256, 1e-3, 'score of the class above'); assert.strictEqual(b.code + b.st, 'NOT_COVEREDwarn');
+  const g = N.fiv({ od: 3.5, wt: 0.3, rv2: 9000, rho: 20, mu: 0.011, span: 9 }), o = N.fiv({ od: 3.5, wt: 0.3, rv2: 9000, rho: 40, mu: 0.011, span: 9 }); near(assert, g.visc, Math.sqrt(0.011), 1e-12, 'gas'); assert.ok(o.visc === 1 && o.heavy && !g.heavy);
+}),
 T('N1 six examples of the valve standard, all five regimes', (N, assert) => {
     const b = { P1: 1e6, rho1: 5.3, c2: Math.sqrt(1.22 * 8314.462618 * 450 / 19.8), k: 1.22, FL: 0.792 / 0.98, Fd: 0.2959450058448346, t: 0.008, rp: 8000, cp: 5000 };
     [[2.22, 7.2e5, 90, 0.1, 0.2031, 1, 91.6763, 21.91, 7722], [2.29, 6.9e5, 90, 0.1, 0.2031, 2, 92.8003, 30.10, 8076], [2.59, 4.8e5, 90, 0.1, 0.2031, 3, 97.6599, 141.56, 10367], [1.18, 4.2e5, 40, 0.2031, 0.2031, 4, 94.1619, 86.84, 16388], [1.19, 5e4, 40, 0.2031, 0.2031, 5, 97.4832, 295.45, 6850], [0.89, 5e4, 30, 0.1, 0.15, 5, 93.3884, 220.97, 7910]].forEach((q, n) => {

@@ -121,9 +121,9 @@
     // ── pipe wall and sound ──────────────────────────────────────────
     function aivPower(P1, P2, W, TK, M) { return 10 * lg(Math.pow((P1 - P2) / P1, 3.6) * W * W * Math.pow(TK / M, 1.2)) + 126.1; }
     function aivLimit(dt) { return 173.6 - 0.125 * dt; }
-    function aivJudge(p, pc, lim) { return p > lim ? 'bad' : pc > lim ? 'near' : pc < 155 ? 'ok' : 'warn'; }
+    function aivJudge(p, pc, lim, dt) { return p > lim ? 'bad' : pc > lim ? 'near' : pc >= 155 ? 'warn' : dt > 115 ? 'thin' : 'ok'; }      // thin: no data for such a wall, so no pass
     // one source: v = the result of valve()
-    function aiv(v, i) { var W = v.m + v.mLiq, p = aivPower(v.p1a, v.p2a, W, (i.t1 + 459.67) / 1.8, MA * i.sg), pc = p + (v.iec.reg >= 2 ? 6 : 0), dt = i.id / i.wt, lim = aivLimit(dt); return { W: W, pwl: p, pwlc: pc, dt: dt, lim: lim, st: aivJudge(p, pc, lim) }; }
+    function aiv(v, i) { var W = v.m + v.mLiq, p = aivPower(v.p1a, v.p2a, W, (i.t1 + 459.67) / 1.8, MA * i.sg), pc = p + (v.iec.reg >= 2 ? 6 : 0), dt = i.id / i.wt, lim = aivLimit(dt); return { W: W, pwl: p, pwlc: pc, dt: dt, lim: lim, st: aivJudge(p, pc, lim, dt) }; }
 
     // ── a line shaken by its flow ────────────────────────────────────
     var CLASS = { stiff: { name: 'stiff', f: 14, d: 60, a: function (D) { return 446187 + 646 * D + 9.17e-4 * D * D * D; }, b: function (D) { return 0.1 * Math.log(D) - 1.3739; } }, medstiff: { name: 'medium stiff', f: 7, d: 60, a: function (D) { return 283921 + 370 * D; }, b: function (D) { return 0.1106 * Math.log(D) - 1.501; } },
@@ -131,13 +131,16 @@
     function classOf(f) { return f >= 14 ? 'stiff' : f >= 7 ? 'medstiff' : f >= 4 ? 'medium' : f >= 1 ? 'flexible' : null; }
     function factor(cls, Dmm, Tmm) { var c = CLASS[cls]; return c && Dmm >= c.d - 0.5 && Dmm <= 762.5 ? { a: c.a(Dmm), b: c.b(Dmm), Fv: c.a(Dmm) * Math.pow(Dmm / Tmm, c.b(Dmm)) } : null; }
     function beam(od, wt, rho) { var D = od * IN, d = D - 2 * wt * IN, I = PI / 64 * (Math.pow(D, 4) - Math.pow(d, 4)), m = PI / 4 * (D * D - d * d) * 7850 + PI / 4 * d * d * rho * RHO, s = Math.sqrt(203e9 * I / m); return { I: I, m: m, f1: function (L) { return PI / 2 * s / (L * L); }, span: function (f) { return Math.sqrt(PI / 2 / f * s); } }; }
+    var RHO_GAS = 25;      // lb/ft³: contents above it are no gas, the relief for dry gas is not given (ASSUMED)
     // {od, wt in, rv2 lb/ft·s², rho lb/ft³, mu cp (dry gas) or null, span ft, f Hz}
     function fiv(i) {
-        var B = beam(i.od, i.wt, i.rho), D = i.od * 25.4, T = i.wt * 25.4, rv = i.rv2 * 1.488164, f = i.f > 0 ? i.f : i.span > 0 ? B.f1(i.span * FT) : null, cls = f == null ? null : classOf(f), visc = i.mu > 0 ? Math.sqrt(i.mu) : 1;      // √(μ / 10⁻³ Pa·s), μ in cp
-        var o = { m: B.m, I: B.I, f1: f, measured: i.f > 0, cls: cls, clsName: cls ? CLASS[cls].name : null, rv2: rv, visc: visc, spanStiff_ft: B.span(14) / FT, spanMed_ft: B.span(7) / FT, strong: rv > 20000, Fv: null, lof: null };
+        var B = beam(i.od, i.wt, i.rho), D = i.od * 25.4, T = i.wt * 25.4, rv = i.rv2 * 1.488164, f = i.f > 0 ? i.f : i.span > 0 ? B.f1(i.span * FT) : null, cls = f == null ? null : classOf(f), gas = i.mu > 0 && i.rho <= RHO_GAS, visc = gas ? Math.sqrt(i.mu) : 1;      // √(μ / 10⁻³ Pa·s), μ in cp
+        var o = { m: B.m, I: B.I, f1: f, measured: i.f > 0, cls: cls, clsName: cls ? CLASS[cls].name : null, rv2: rv, visc: visc, spanStiff_ft: B.span(14) / FT, spanMed_ft: B.span(7) / FT, strong: rv > 20000, heavy: i.mu > 0 && !gas, Fv: null, lof: null };
         if (f == null) { o.st = null; o.code = 'NO_SPAN'; return o; }
         if (!cls) { o.st = 'bad'; o.code = 'TOO_LONG'; return o; }
-        var F1 = factor(cls, D, T); if (!F1) { o.st = 'warn'; o.code = 'NOT_COVERED'; return o; }
+        var F1 = factor(cls, D, T); if (!F1) {      // softer than the method knows. When the flow is too much for the next stiffer class already, it is too much here
+            var F2 = factor('medstiff', D, T); o.lofMed = F2 ? rv / F2.Fv * visc : null; o.st = o.lofMed >= 1 ? 'bad' : 'warn'; o.code = 'NOT_COVERED'; return o;
+        }
         o.a = F1.a; o.b = F1.b; o.Fv = F1.Fv; o.lof = rv / F1.Fv * visc; o.st = o.lof < 0.3 ? 'ok' : o.lof < 1 ? 'warn' : 'bad'; o.code = o.lof < 0.3 ? 'LOW' : o.lof < 0.5 ? 'BRANCH' : o.lof < 1 ? 'BRACE' : 'SHAKES'; return o;
     }
     // rule W: the usual outside diameters; a wall above a tenth of the diameter is not believed
@@ -183,7 +186,7 @@
             if (!s || !KIND[s.kind]) return; var n = s.n || k + 1, who = s.name || KIND[s.kind], c = Object.assign({}, s, { n: n, name: who, relief: s.kind === 'vent' || s.kind === 'psvline', piped: !!PIPED[s.kind] }), before = S.errors.length; S.list.push(c);
             check(S.errors, 's' + n + '_', who, LIM, NEED[s.kind], s); if (S.errors.length > before) return;
             if (c.piped || s.kind === 'vent') { c.v = c.piped ? valve(Object.assign({ patm: inp.patm }, s)) : vent(Object.assign({ patm: inp.patm }, s)); if (!c.v.ok) { c.v.errors.forEach(function (e) { S.errors.push({ id: 's' + n + '_' + e.key, key: e.key, who: who, msg: who + ': ' + e.msg }); }); return; } c.warnings = c.v.warnings; } else c.warnings = [];
-            c.done = true; c.L1 = c.piped ? c.v.L1 : null; c.L100 = levelAt(c, 100 * FT); c.wet = !!(c.v && c.v.wet); c.sonic = !!(c.v && c.v.sonic); c.cold = !!(c.v && c.v.cold);
+            c.done = true; c.L1 = c.piped ? c.v.L1 : null; c.L100 = levelAt(c, 100 * FT); c.wet = !!(c.v && c.v.wet); c.sonic = !!(c.v && c.v.sonic); c.cold = !!(c.v && c.v.cold) || c.warnings.some(function (x) { return x.code === 'THIN'; }); c.cvOff = c.warnings.some(function (x) { return x.code === 'CV'; });
         });
         if (!S.list.length) S.errors.push({ id: 's1_kind', key: 'kind', msg: 'Add at least one source.' });
         S.ok = !S.errors.length;
@@ -196,10 +199,10 @@
             var n = p.n || k + 1, name = p.name || 'Place ' + n, r = { n: n, name: name, h: fin(p.h) ? p.h : null, missing: [], parts: [], wet: false, sonic: false }, some = false, d = p.d || {};
             if (fin(p.h) && (p.h < 0 || p.h > 24)) P.errors.push({ id: 'p' + n + '_h', msg: name + ': hours go from 0 to 24.' });
             S.list.forEach(function (s) {
-                var x = d[s.n]; if (!fin(x)) { r.missing.push(s.name); return; } some = true;
+                var x = d[s.n]; if (!fin(x)) { r.missing.push(s.name); if (s.relief) r.openR = true; else r.open = true; return; } some = true;
                 if (x * FT < 0.999) { P.errors.push({ id: 'p' + n + '_d' + s.n, near: true, msg: 'Nearer than 1 m (3.3 ft) the method does not hold.' }); return; }
                 if (x > 30000) { P.errors.push({ id: 'p' + n + '_d' + s.n, far: true, msg: name + ': the distance goes up to 30000 ft.' }); return; }
-                r.parts.push({ s: s, d: x, L: levelAt(s, x * FT) }); if (s.wet) r.wet = true; if (s.sonic) r.sonic = true; if (s.cold) r.cold = true;
+                r.parts.push({ s: s, d: x, L: levelAt(s, x * FT) }); if (s.wet) r.wet = true; if (s.sonic) r.sonic = true; if (s.cold) r.cold = true; if (s.cvOff) r.cvOff = true;
             });
             if (!some && r.h == null) return;      // an unused column
             anyD = anyD || some; r.some = some; hours += r.h || 0; P.rows.push(r);
@@ -212,10 +215,11 @@
                 var lvl = function (all) { var a = [], b = []; r.parts.forEach(function (p) { if (!all && p.s.relief) return; a.push(p.L); b.push(p.L + (p.s.kind === 'level' ? 0 : margin)); }); if (bg > 0) { a.push(bg); b.push(bg); } return a.length ? { L: sumdB(a), Lp: sumdB(b) } : null; };
                 var N = lvl(false), Q = r.parts.some(function (p) { return p.s.relief; }) ? lvl(true) : null, e = N ? Math.pow(10, N.L / 10) : 0; r.L = N && r.some ? N.L : null; r.Lp = N && r.some ? N.Lp : null; r.Lr = Q ? Q.L : null; r.Lrp = Q ? Q.Lp : null;
                 r.parts.forEach(function (p) { p.share = !p.s.relief && e > 0 ? Math.pow(10, p.L / 10) / e : null; p.shareR = Q ? Math.pow(10, p.L / 10) / Math.pow(10, Q.L / 10) : p.share; });
-                r.stay = r.Lp == null ? null : r.L >= 115 ? 0 : Math.min(24, stay(rule, r.Lp)); r.stayBare = r.L == null ? null : Math.min(24, stay(rule, r.L)); r.stayR = Q ? (Q.L >= 115 ? 0 : Math.min(24, stay(rule, Q.Lp))) : null;
-                if (r.L != null && r.h > 0) { r.j = judge(rule, [{ L: r.L, Lp: r.Lp, h: r.h }]); r.why = r.missing.length ? 'missing' : r.sonic ? 'sonic' : r.wet ? 'wet' : r.cold ? 'cold' : ''; r.st = r.j.st === 'ok' && r.why ? 'warn' : r.j.st; } else r.st = r.L >= 115 ? 'bad' : null;
+                if (r.parts.some(function (p) { return p.s.sonic && !p.s.relief; })) r.open = true;      // louder than shown, or a source left out: the longest stay is not known
+                r.stay = r.Lp == null ? null : r.L >= 115 ? 0 : r.open ? null : Math.min(24, stay(rule, r.Lp)); r.stayBare = r.L == null || r.open ? null : Math.min(24, stay(rule, r.L)); r.stayR = Q ? (Q.L >= 115 ? 0 : r.open || r.openR || r.sonic ? null : Math.min(24, stay(rule, Q.Lp))) : null;
+                if (r.L != null && r.h > 0) { r.j = judge(rule, [{ L: r.L, Lp: r.Lp, h: r.h }]); r.why = r.missing.length ? 'missing' : r.sonic ? 'sonic' : r.wet ? 'wet' : r.cvOff ? 'cv' : r.cold ? 'cold' : ''; r.st = r.j.st === 'ok' && r.why ? 'warn' : r.j.st; } else r.st = r.L >= 115 ? 'bad' : null;
             });
-            var W = P.rows.filter(function (r) { return r.L != null; }), top = null; W.forEach(function (r) { if (!top || r.L > top.L + 1e-9) top = r; }); P.worst = top;
+            var W = P.rows.filter(function (r) { return r.L != null; }), top = null; W.forEach(function (r) { if (!top || r.L > top.L + 1e-9 || (r.L > top.L - 1e-9 && (r.Lr || 0) > (top.Lr || 0))) top = r; }); P.worst = top;
             var stays = W.filter(function (r) { return r.h > 0; }); if (stays.length > 1) { P.day = judge(rule, stays.map(function (r) { return { L: r.L, Lp: r.Lp, h: r.h }; })); P.day.hours = hours; P.day.n = stays.length; if (P.day.st === 'ok' && stays.some(function (r) { return r.why; })) P.day.st = 'warn'; }
         }
         // pipe walls
@@ -224,7 +228,7 @@
             S.list.forEach(function (s) { if (!s.piped) return; var a = aiv(s.v, s), hl = fin(s.hl) ? s.hl : 0; a.s = s; a.loss = 3 * hl / (50 * s.id / 12); o.wall.rows.push(a); pw.push(a.pwl - a.loss); pc.push(a.pwlc - a.loss); });
             if (HD.on && pw.length) {
                 [['id', 'Header inside diameter', 0.5, 60], ['wt', 'Header wall', 0.05, 3]].forEach(function (x) { if (!(HD[x[0]] >= x[2] && HD[x[0]] <= x[3])) o.wall.errors.push({ id: 'hd_' + x[0], key: 'hd_' + x[0], blank: !fin(HD[x[0]]), lim: [x[1], x[2], x[3]], msg: x[1] + ' goes from ' + x[2] + ' to ' + x[3] + ' in.' }); });
-                if (!o.wall.errors.length) { var h = { pwl: sumdB(pw), pwlc: sumdB(pc), dt: HD.id / HD.wt }; h.lim = aivLimit(h.dt); h.st = aivJudge(h.pwl, h.pwlc, h.lim); o.wall.header = h; }
+                if (!o.wall.errors.length) { var h = { pwl: sumdB(pw), pwlc: sumdB(pc), dt: HD.id / HD.wt }; h.lim = aivLimit(h.dt); h.st = aivJudge(h.pwl, h.pwlc, h.lim, h.dt); o.wall.header = h; }
             }
         }
         o.wall.ok = S.ok && !o.wall.errors.length;
@@ -245,7 +249,7 @@
         return o;
     }
 
-    G.WTS_noise = { compute: compute, valve: valve, _iec: iec, vent: vent, ventSI: ventSI, point: point, known: known, fromPipe: fromPipe, levelAt: levelAt, sumdB: sumdB, stay: stay, dose: dose, lex: lex, judge: judge, aivPower: aivPower, aivLimit: aivLimit, aiv: aiv, fiv: fiv, factor: factor, beam: beam, CLASS: CLASS, wall: wall, psat: psat, cav: cav, cavSI: cavSI, gasMass: gasMass, F: F, A: A, DEF: DEF, KIND: KIND, LIM: LIM, NEED: NEED, LLIM: LLIM, VLIM: VLIM };
+    G.WTS_noise = { compute: compute, valve: valve, _iec: iec, vent: vent, ventSI: ventSI, point: point, known: known, fromPipe: fromPipe, levelAt: levelAt, sumdB: sumdB, stay: stay, dose: dose, lex: lex, judge: judge, aivPower: aivPower, aivLimit: aivLimit, aiv: aiv, fiv: fiv, factor: factor, beam: beam, CLASS: CLASS, wall: wall, psat: psat, cav: cav, cavSI: cavSI, gasMass: gasMass, molar: molar, F: F, A: A, DEF: DEF, KIND: KIND, LIM: LIM, NEED: NEED, LLIM: LLIM, VLIM: VLIM };
 
     // ── methods register ─────────────────────────────────────────────
     var M = G.WTS_methods = G.WTS_methods || { queue: [] }, reg = function (k, st, t, src, test) { var e = { key: 'noise.' + k, module: 'noise', title: t, status: st, kind: st === 'assumption' ? 'assumption' : 'method', source: src, test: test || null, usedBy: ['noise'], isDefault: false }; if (M.register) M.register(e); else M.queue.push(e); };
