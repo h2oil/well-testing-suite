@@ -202,7 +202,7 @@
         var t = String(s == null ? '' : s).trim(), m; if (t === '') return null; if (NIL.test(t)) return { v: 0, nil: true, unit: '' };
         m = /^([-+]?[\d.,'\u00a0 ]*\d(?:[eE][-+]?\d+)?)\s*(ppm\s*v?|ppm\s*\(?(?:v|vol|mol)?\)?|mol(?:e)?\s*(?:%|percent)|vol\s*%|wt\s*%|%)?$/i.exec(t); if (!m) return null;
         var u = m[2] || '', n = m[1].trim(), v = number(n);
-        return isFinite(v) ? { v: v, unit: /ppm/i.test(u) ? 'ppm' : /wt/i.test(u) ? 'wt' : u ? '%' : '', k: /^[1-9]\d{0,2},\d{3}$/.test(n) ? Number(n.replace(',', '')) : null } : null;      // k: "1,200" as 1200
+        return isFinite(v) ? { v: v, unit: /ppm/i.test(u) ? 'ppm' : /wt/i.test(u) ? 'wt' : u ? '%' : '', k: /^[1-9]\d{0,2},\d{3}$/.test(n) ? Number(n.replace(',', '')) : null, kp: /^[1-9]\d{0,2}\.\d{3}$/.test(n) ? Number(n.replace('.', '')) : null } : null;      // k: "1,200" as 1200; kp: "1.200" as 1200
     }
     // a unit that cannot be turned into mol % here: mg/m³, ppm by weight, grains, lb/MMscf
     var ALIEN = /^(ppm\s*\(?\s*w|m?g\s*\/|grains?\b|gr\s*\/|lb\s*\/|kg\s*\/|bbl|gal)/i;
@@ -277,6 +277,9 @@
             if (!z.bad && z.unit !== 'ppm' && (/ppm/i.test(un) || /ppm/i.test(q.name) || of(use) === 'ppm')) z.unit = 'ppm'; if (!z.bad && z.v < 0) z.bad = true;
             if (z.unit === 'ppm') { isPpm = true; if (z.k != null) { if (!dot || com) three = { q: q, z: z }; if (o.ppmc !== 'point') z.v = z.k; } } return z;
         }), bad = rows.filter(function (q, a) { return vals[a].bad; }); if (bad.length) return stop('“' + txt(bad[0].r[use]) + '” of ' + txt(bad[0].name) + ' is no amount');
+        // the other way round: "1.200 ppm" is 1200 in a table that writes its other numbers with a comma, 1.2 in one with points, and a question where nothing shows it
+        var raw = rows.map(function (q) { return String(q.r[use] || (ppm.length ? q.r[ppm[0]] : '') || '').trim(); }), pt = vals.some(function (z, a) { return !(z.unit === 'ppm' && z.kp != null) && /^\d*\.\d/.test(raw[a]); });
+        if (!pt) vals.forEach(function (z, a) { if (z.unit !== 'ppm' || z.kp == null) return; if (!com) three = { q: rows[a], z: { k: z.kp } }; if (o.ppmc !== 'point' || com) z.v = z.kp; });
         var fr = of(use) === 'frac', s0 = 0; vals.forEach(function (z) { if (z.unit !== 'ppm' && z.unit !== '%') s0 += z.v; }); if (!fr && s0 >= 0.95 && s0 <= 1.05 && !vals.some(function (z) { return z.unit === '%'; })) fr = true;
         vals = vals.map(function (z) { return z.unit === 'ppm' ? z.v / 1e4 : fr && z.unit !== '%' ? z.v * 100 : z.v; }); if (fr) out.notes.push('The numbers are fractions: they were multiplied by 100.');
         if (three) out.ask.push({ id: 'ppmc', text: txt(three.q.name) + ' reads “' + txt(three.q.r[use] || three.q.r[ppm[0]]).replace(/\s*ppm.*$/i, '') + ' ppm”. Which one is it?', options: [{ value: 'thousand', label: f(three.z.k, 0) + ' ppm' }, { value: 'point', label: f(three.z.k / 1000, three.z.k % 1000 ? (three.z.k % 100 ? three.z.k % 10 ? 3 : 2 : 1) : 0) + ' ppm' }], value: /^(thousand|point)$/.test(o.ppmc) ? o.ppmc : null });

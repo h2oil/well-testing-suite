@@ -8,7 +8,7 @@ G.WTS_helpContent.factories.push({ group: 'overview', routes: ['home', 'help', '
 var R = 'v3.3.2', N = 'none', DASH = [{ sel: '#dash_search', n: 1 }, { sel: '#dash_quick', n: 2 }, { sel: '.dash-sec[data-group] .dash-card', n: 3 }];
 function v(alt, cap, co) { return [{ id: 'view', view: 'both', alt: alt, caption: cap, callouts: co }]; }
 return { guides: {
-home: { route: 'home', reviewed: 'v6.3', reviewedSrc: '0dc5b4a0', units: N, keywords: ['dashboard', 'start page', 'favourites', 'recent', 'job', 'search'],
+home: { route: 'home', reviewed: 'v6.3', reviewedSrc: '271dd33d', units: N, keywords: ['dashboard', 'start page', 'favourites', 'recent', 'job', 'search'],
 notDocumented: [{ id: 'dash_search', why: 'the search box of step 2 (it has a placeholder, not a label)' }],
 purpose: 'The start page: the job at a glance, and every module in one list.',
 what: ['The first line is the job of the active well: its flow periods, the pages with results and the last report.', 'Below stands one box for each group of the menu, with one row for each module. The tooltip of a row says what the module does.'],
@@ -18,7 +18,7 @@ steps: [{ t: 'Select **Dashboard** in **Overview**.', shot: 'view' },
 { t: 'Select ☆ at the end of a row to pin the module beside the search box ②. Select ★ to unpin it.' },
 { t: 'Select a row ③ to open its module. The last pages you opened stand beside the search box.' },
 { t: 'On a phone, press a group to open its rows.', shot: 'phone' }],
-inputs: [{ label: 'Search calculators', text: 'Words in the name, the description or the group of a module.' }],
+inputs: [{ label: 'Search calculators', text: 'Words in the name, the description or the group of a module, or a word of its help, such as LEL or TVD.' }],
 outputs: [{ label: 'Favourites', text: 'Your pinned modules, with ★.' }, { label: 'Recent', text: 'The last pages you opened.' }, { label: 'Inputs changed', text: 'In the job line: pages whose result is older than an input. Select one to open it.' }],
 verdicts: [{ mark: '✓', match: '✓', text: 'Job line: page calculated, inputs unchanged.' }, { mark: '⚠', match: '⚠', text: 'Job line: the page has a warning or its inputs changed.' }],
 tips: ['Search for a standard, for example "API 521", to find every page that uses it.', 'The ⚠ in the ESD Hi-Pilot row is its symbol, not a warning.'],

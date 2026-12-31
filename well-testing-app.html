@@ -2305,7 +2305,8 @@ function __uiList(k) {
 }
 function __uiSetList(k, a) { try { __lsSetRaw(k, JSON.stringify(a)); } catch(e) {} }
 function __uiTokens(q) { return String(q == null ? '' : q).toLowerCase().split(/\s+/).filter(Boolean); }
-function __uiMatch(tokens, hay) { hay = String(hay || '').toLowerCase(); return tokens.every(t => hay.indexOf(t) !== -1); }
+// 6.8: three letters are mostly a short name (LEL, LFL, TVD, GOR): they count at the beginning of a word only, not inside "parallel" or a page key.
+function __uiMatch(tokens, hay) { hay = String(hay || '').toLowerCase(); return tokens.every(t => { let i = hay.indexOf(t); if(t.length !== 3) return i !== -1; while(i > 0 && /[a-z0-9]/.test(hay[i - 1])) i = hay.indexOf(t, i + 1); return i !== -1; }); }
 function __uiRecordRecent(p) {
     if(__rework) return;
     if(!p || __UI_NOT_TILE[p] || !/^[a-z][a-z0-9_]{1,31}$/.test(p)) return;
@@ -2323,6 +2324,31 @@ function __uiToggleFav(id) {
 function __uiRegText(key) {
     const hit = __calcEntries().find(x => x.key === key);
     return hit ? [hit.e.title, hit.e.sub, hit.e.desc].filter(Boolean).join(' ') : '';
+}
+
+// 6.8: the words people use for a page that stand neither in its name nor in its subtitle (LEL, dBA, TVD, SCSSV, kg/h …) are the keywords of its help.
+// route → 0 a keyword of the page itself, 1 of one of its tabs, 2 / 3 the beginning of one, 4 all words somewhere in them. Read at the first search.
+let __uiHelpIdx = null;
+function __uiHelpRoutes(q) {
+    const t = __uiTokens(q).join(' '), out = {};
+    if(t.length < 2) return out;
+    if(!__uiHelpIdx) {
+        let G = {}; try { G = window.WTS_help.load().guides || {}; } catch(e) { return out; }
+        const low = a => (a || []).map(s => String(s).toLowerCase());
+        __uiHelpIdx = Object.keys(G).map(r => { const a = low(G[r].keywords), b = []; (G[r].topics || []).forEach(x => { b.push.apply(b, low(x.keywords)); b.push(String(x.title || '').toLowerCase()); }); return { r: r, a: a, b: b, all: ' ' + a.concat(b).join(' ') }; });
+    }
+    const w = t.split(' ');
+    __uiHelpIdx.forEach(x => {
+        const n = x.a.indexOf(t) !== -1 ? 0 : x.b.indexOf(t) !== -1 ? 1 : x.a.some(s => s.indexOf(t) === 0) ? 2 : x.b.some(s => (' ' + s).indexOf(' ' + t) !== -1) ? 3 : w.length > 1 && w.every(s => x.all.indexOf(' ' + s) !== -1) ? 4 : -1;
+        if(n >= 0) out[x.r] = n;
+    });
+    return out;
+}
+// the nearest of them: used where the names and subtitles of the pages have nothing
+function __uiHelpBest(m) {
+    const ks = Object.keys(m), top = Math.max(1, Math.min.apply(null, ks.map(k => m[k]))), out = {};
+    ks.forEach(k => { if(m[k] <= top) out[k] = m[k]; });
+    return out;
 }
 
 // Sidebar: accordion groups (one open at a time) + hubs + search filter.
@@ -2381,7 +2407,9 @@ function __sidebarFilter() {
     // A calculator matches on its own name, key, hub and plug-in subtitle; the group label only
     // counts when nothing matches that way (so "choke" lists the choke pages, "safety" a group).
     const own = b => { const p = b.getAttribute('data-p'), h = __hubOf(p); return (h ? __NAV_HUBS[h].title + ' ' : '') + b.textContent + ' ' + p + ' ' + __uiRegText(p); };
-    const useGroup = q.length > 0 && !Array.from(sb.querySelectorAll('.nav-group .nav-btn[data-p]')).some(b => __uiMatch(q, own(b)));
+    const btns = Array.from(sb.querySelectorAll('.nav-group .nav-btn[data-p]'));
+    const useGroup = q.length > 0 && !btns.some(b => __uiMatch(q, own(b)));
+    const words = useGroup && !Array.from(sb.querySelectorAll('.nav-group')).some(g => __uiMatch(q, __navGroupKey(g) + ' ' + Array.from(g.querySelectorAll('.nav-btn[data-p]')).map(own).join(' '))) ? __uiHelpBest(__uiHelpRoutes(q.join(' '))) : {};
     let n = 0;
     Array.from(sb.querySelectorAll('.nav-group')).forEach(g => {
         const gl = __navGroupKey(g);
@@ -2392,7 +2420,7 @@ function __sidebarFilter() {
                 b.classList.toggle('sb-hide', q.length > 0 || !__hubMembers(b.getAttribute('data-hub') || '').length);
                 return;
             }
-            const ok = !q.length || __uiMatch(q, (useGroup ? gl + ' ' : '') + own(b)), named = ok && q.length && __uiMatch(q, b.textContent);
+            const ok = !q.length || __uiMatch(q, (useGroup ? gl + ' ' : '') + own(b)) || words[p] != null, named = ok && q.length && __uiMatch(q, b.textContent);
             b.classList.toggle('sb-hide', !ok); b.style.order = named ? '-1' : '';
             if(ok) m++; if(named) hit = true;
         });
@@ -2510,12 +2538,13 @@ function __homeFilter() {
     if(!body || typeof body.querySelectorAll !== 'function') return 0;
     const q = __uiTokens(inp ? inp.value : '');
     let n = 0, total = 0;
+    const words = q.length && !Array.from(body.querySelectorAll('.dash-sec[data-group] .dash-card')).some(c => __uiMatch(q, c.getAttribute('data-search'))) ? __uiHelpBest(__uiHelpRoutes(q.join(' '))) : {};
     Array.from(body.querySelectorAll('.dash-sec[data-group]')).forEach(sec => {
         let m = 0;
         const ovw = sec.getAttribute('data-group') === 'Overview';   /* help-host-patch:H8 */
         Array.from(sec.querySelectorAll('.dash-card')).forEach(c => {
             if(!ovw) total++;
-            const ok = !q.length || __uiMatch(q, c.getAttribute('data-search'));
+            const ok = !q.length || __uiMatch(q, c.getAttribute('data-search')) || words[c.getAttribute('data-route')] != null;
             c.classList.toggle('hidden', !ok);
             if(ok) m++;
         });
@@ -3097,7 +3126,7 @@ function renderHome(body) {
         sec.querySelector('.dash-group-b').addEventListener('click', () => { if(!__homeNarrow()) return; sec.classList.toggle('is-open'); __homeForm(); });      // the phone opens a group; elsewhere all are open
         const grid = el('div','dash-grid');
         g.ids.forEach(id => {
-            const c = card(tiles[id]);
+            const c = card(tiles[id]); c.setAttribute('data-route', id);
             c.setAttribute('data-search', (g.label + ' ' + id + ' ' + name0(c) + ' ' + c.textContent).replace(/[★☆]/g, ' ').replace(/\s+/g, ' ').toLowerCase());
             grid.appendChild(c);
         });
@@ -3757,10 +3786,12 @@ function renderReportBodyHTML(model) {
     let n = 1;
     if(model.inputs.length)  part(String(n++).padStart(2,'0'), 'Inputs',  model.inputs,  'rp-in');
     if(model.results.length) part(String(n++).padStart(2,'0'), 'Results', model.results, 'rp-out');
-    if(!h) h = '<p class="rp-empty">No data to export from this page.</p>';
+    if(!h) h = '<p class="rp-empty">' + _rpNone() + '</p>';
     return h;
 }
 
+// 6.8: the page holds nothing, or only the example that it offers (data-rp-example)
+function _rpNone() { return document.querySelector && document.querySelector('#pgBody [data-rp-example]') ? 'Only example values stand on this page. They stay out of reports: enter your own.' : 'No data to export from this page.'; }
 function buildReportCoverHTML(title, subtitle) {
     const ci = getClientInfo();
     const logo = getH2OilLogo(), clientLogo = reportClientLogo(ci);
@@ -4216,7 +4247,7 @@ window.exportPagePNG = async function() {
     };
     renderPart('Inputs', model.inputs, false);
     renderPart('Results', model.results, true);
-    if(!model.inputs.length && !model.results.length) { text('No data to export from this page.', M, y, font(13), C.faint); y += 30; }
+    if(!model.inputs.length && !model.results.length) { text(_rpNone(), M, y, font(13), C.faint); y += 30; }
 
     // Footer
     y += 6;
@@ -6495,14 +6526,16 @@ const WTS_shell = (function () {
             const rec = __uiList(__UI_RECENT).map(r => palIdx.find(x => x.route === r)).filter(Boolean);
             return rec.concat(palIdx.filter(x => x.kind === 'action'));
         }
-        const hits = [], typed = plain(q).toLowerCase();
+        const hits = [], typed = plain(q).toLowerCase(), words = __uiHelpRoutes(q);
         // a field of the open page whose name is what was typed stands first, then the ones whose name begins with it, then the pages
         const own = x => { const n = (x.names || []).map(s => plain(s).toLowerCase()); return n.some(s => s === typed) ? -2 : typed.length > 1 && n.some(s => s.indexOf(typed) === 0) ? -1 : 0; };
         palIdx.forEach((x, i) => {
             const lab = x.label.toLowerCase(), mine = own(x);
-            const score = mine || __uiMatch(toks, lab) ? 0 : (__uiMatch(toks, x.label + ' ' + x.keywords.join(' ')) ? 1 : -1);
+            let score = mine || __uiMatch(toks, lab) ? 0 : (__uiMatch(toks, x.label + ' ' + x.keywords.join(' ')) ? 1 : -1);
+            if (x.route && score && words[x.route] === 0) score = score === 1 ? 0.9 : 1.1;      // 6.8: the word is a keyword of its help ("LFL", "burner")
             if (score >= 0) hits.push({ x: x, s: score + (mine || (x.kind === 'page' ? 0 : x.kind === 'field' ? 0.3 : 0.5)), i: i });
         });
+        if (!hits.some(h => h.x.route)) { const w = __uiHelpBest(words); palIdx.forEach((x, i) => { if (x.route && w[x.route] != null) hits.push({ x: x, s: 1.2 + w[x.route] / 10, i: i }); }); }
         return hits.sort((a, b) => a.s - b.s || a.i - b.i).map(h => h.x);
     }
     function drawList() {
