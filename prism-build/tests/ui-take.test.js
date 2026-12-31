@@ -15,7 +15,7 @@ module.exports = [
     name: 'UT1 the register gives each page its own sources, greys the one without a result and says why, and lets a source keep its own dialog',
     wp: WP,
     run(app, assert) {
-      app.flush(5); const T = app.win.WTS_takeFrom, log = []; F.go(app, 'flowline'); assert.deepStrictEqual(Array.from(T.menu('flowline')), []);
+      app.flush(5); const T = app.win.WTS_takeFrom, log = []; F.go(app, 'flowline'); const menu = T.menu; T.menu = (r) => menu(r).filter((x) => x.label !== 'Gas composition'); assert.deepStrictEqual(Array.from(T.menu('flowline')), []);      // 6.8: its row stands on every such page (gascomp-page GP4)
       T.register({ id: 'a', label: 'PRiSM', hint: 'k, h, skin', to: ['flowline', 'lineheat'], ready: () => ({ ok: true, when: '21:36' }), rows: () => [{ id: 'fl_pwh', label: 'WHP', now: '1', next: '2', value: 2 }] });
       T.register({ id: 'b', label: 'Build-up', hint: 'k, p*', to: ['flowline'], ready: () => ({ ok: false, why: 'No build-up yet' }) });
       T.register({ id: 'c', label: 'Schematic', hint: 'strings', to: ['flowline'], ready: () => ({ ok: true }), run: (r) => log.push(r) });

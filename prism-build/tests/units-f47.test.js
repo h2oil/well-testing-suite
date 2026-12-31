@@ -351,7 +351,7 @@ module.exports = [
     "pumpsz": { c: {"BPD":1}, why: "6.6: the result stands there on opening: the flow in BPD beside m³/h" },
     "prv": { c: {"in²":1}, why: "API 526 orifice table (in² and mm² columns)" },
     "gascalc": { c: {"MSCF":1,"MMSCFD":1,"psia":1,"psi":1,"ft":1}, why: "field-unit formula captions (Q(MMSCFD) ≈ …, psi/ft)" },
-    "gaspvt": { c: {"psia":3,"°F":3,"ft/s":1}, why: "standard conditions note and the NIST reference value" },
+    "gaspvt": { c: {"psia":3,"°F":3,"ft/s":1,"MMscf":1,"Mscf":1,"scf":2,"lb":1}, why: "standard conditions note and the NIST reference value; 6.8: the list of units of a gas rate to convert" },
     "chem": { c: {"BPD":1}, why: "formula caption (BPD × ppm)" },
     "units": { c: {"SCF":2,"MSCF":3,"MMSCF":3,"scf":1,"°F":1,"psia":1}, why: "Unit Conversions page (every unit by design)" },
     "analogsig": { c: {"BPD":1}, why: "example text (PSI, °C, BPD)" },

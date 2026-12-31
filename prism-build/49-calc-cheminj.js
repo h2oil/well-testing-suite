@@ -275,7 +275,7 @@
         qg: 10, sg: 0.65, h2s: 0, co2: 0, n2: 0,
         sithp: 3500, fwhp: 3000, fwht: 110, tamb: 60, pck: 1000, jt: 'ise', tck: 34.6,
         htr: 'yes', thtr: 90, psep: 1000, tsep: '', psvsep: 1440, whclass: 5000,
-        margin: 10, fJT: 1.10, sour: 5, thsrc: 'tm', thuser: '', thuserp: ''
+        margin: 10, fJT: 1.10, sour: 5, thsrc: 'tm', thuser: '', thuserp: '', thcomp: null
     };
     function _jt(gas, p1g, t1, p2g, method, fJT, userT) {
         var w = [];
@@ -312,6 +312,7 @@
     }
     function _node(key, label, loc, pG, tF, tDak, gas, thydFn, margin) {
         var pa = pG + ATM, th = thydFn(pa), z = _zAt(gas, pa, tF);
+        if (!_fin(th)) return { key: key, label: label, loc: loc, p_psig: pG, p_psia: pa, t_F: tF, tDak_F: tDak, thyd: null, sub: null, dTreq: null, status: 'refused', z: z ? z.z : null, Bg: z ? z.Bg_ft3scf : null };      // 6.8: no hydrate temperature is no temperature of 0
         var dTreq = th - tF + margin;
         return {
             key: key, label: label, loc: loc, p_psig: pG, p_psia: pa, t_F: tF, tDak_F: tDak, thyd: th,
@@ -335,14 +336,14 @@
         var verdicts = [], warnings = [];
         var gas = { sg: v.sg, co2: v.co2, h2s: _ppmToMolPct(v.h2s), n2: v.n2 };
         // Hydrate temperature source and the user parallel shift
-        var src = v.thsrc === 'user' ? 'user' : 'tm', shift = 0;
+        var src = v.thsrc === 'user' ? 'user' : v.thsrc === 'comp' ? 'comp' : 'tm', shift = 0;
         if (src === 'user') {
             var tu = Number(v.thuser), pu = Number(v.thuserp);
             if (_blank(v.thuser) || _blank(v.thuserp) || !_fin(tu) || !_fin(pu)) return { ok: false, errors: ['Enter the user hydrate temperature and the pressure it applies at.'], bad: ['thuser', 'thuserp'] };
             shift = tu - _thydRaw(pu + ATM, v.sg);
         }
         if (!_fin(_thydRaw(1000, v.sg))) return { ok: false, errors: ['The hydrate engine (Hydrate Management) is not loaded.'], bad: ['sg'] };
-        if (v.sg < 0.55 || v.sg > 1.0) verdicts.push(_V('warn', 'sg_range', 'Gas gravity ' + _grp(v.sg, 3) + ' is outside 0.55–1.0, the range of the gas-gravity hydrate correlation: the hydrate temperature is taken at the nearest limit.'));
+        if (src !== 'comp' && (v.sg < 0.55 || v.sg > 1.0)) verdicts.push(_V('warn', 'sg_range', 'Gas gravity ' + _grp(v.sg, 3) + ' is outside 0.55–1.0, the range of the gas-gravity hydrate correlation: the hydrate temperature is taken at the nearest limit.'));
         // Margin and sour gas (§4.2)
         var y = gas.h2s, adder = 0, refused = false, refusedText = '';
         if (src === 'tm') {
@@ -352,6 +353,21 @@
             else if (y > 0.1) adder += Math.max(v.sour, v.sour * y);
             if (v.co2 > 20) { refused = true; adder += v.sour; refusedText = refusedText || ('CO2 ' + _grp(v.co2, 1) + ' mol % is beyond the sweet-gas correlation: enter a lab or composition-based hydrate temperature. No rate given.'); }
             else if (v.co2 > 5) adder += v.sour;
+        }
+        // 6.8: the composition of the well (thcomp {y, name}): its temperature with the allowance, no sour adder. Allowed up to 32 mol % H2S, the sourest measured gas
+        var hc = G.WTS_hydcomp, cp = src === 'comp' && v.thcomp && v.thcomp.y && hc ? hc.source(v.thcomp.y) : null, cy = cp ? v.thcomp.y : {}, comp = null;
+        if (src === 'comp') {
+            var ch = 100 * (cy.h2s || 0), cc = 100 * (cy.co2 || 0), whyNot = '';
+            if (!cp) whyNot = (v.thcomp && v.thcomp.why) || 'No composition for this well yet';
+            else if (Math.max(ch, y) > 32 + 1e-9) whyNot = 'H2S ' + _grp(Math.max(ch, y), 1) + ' mol % is beyond every measured gas (32 mol %)';
+            else [v.fwhp, v.pck, v.psep, v.sithp, Math.min(v.pck, v.sithp)].some(function (pg) { if (cp.t(pg + ATM) == null) whyNot = cp.say(pg + ATM).why || 'The model gives none at ' + F.pG(pg); return !!whyNot; });
+            if (whyNot) { refused = true; refusedText = 'No hydrate temperature from the gas composition: ' + whyNot + '. No rate given.'; }
+            else {
+                comp = { y: cy, a: cp.a, name: v.thcomp.name || '' };
+                if (Math.max(ch, y) > 3 || Math.max(cc, v.co2) > 20) verdicts.push(_V('warn', 'sour_comp', (Math.max(ch, y) > 3 ? 'H2S ' + _grp(Math.max(ch, y), 2) : 'CO2 ' + _grp(Math.max(cc, v.co2), 1)) + ' mol % is beyond the gravity curve. The hydrate temperature comes from the gas composition, with ' + F.dt(cp.a) + ' added. Confirm it with a laboratory value.'));
+                cp.say(v.sithp + ATM).notes.forEach(function (t) { verdicts.push(_V('warn', 'comp_range', t)); });
+                [['H2S', y, ch], ['CO2', v.co2, cc]].forEach(function (q) { if (Math.abs(q[1] - q[2]) > 0.5) verdicts.push(_V('warn', 'comp_differs', q[0] + ' on this page is ' + _grp(q[1], 2) + ' mol %, in the gas composition ' + _grp(q[2], 2) + ' mol %. The curve uses the composition.')); });
+            }
         }
         var mUsed = v.margin + adder;
         if (refused) verdicts.push(_V('bad', 'sour_refused', refusedText));
@@ -364,7 +380,7 @@
         if (v.fwhp > v.sithp) verdicts.push(_V('bad', 'fwhp_gt_sithp', 'Flowing wellhead pressure ' + F.pG(v.fwhp) + ' is above the shut-in pressure ' + F.pG(v.sithp) + '. Type the shut-in pressure (SITHP): discharge pressure and ratings rest on it.'));
         var whc = Number(v.whclass);
         if (_fin(whc) && v.sithp > whc) verdicts.push(_V('bad', 'class', 'SITHP exceeds the flowhead class (' + F.pG(v.sithp) + ' against ' + F.pG(whc) + ').'));
-        var thydFn = function (pa) { return _thydRaw(pa, v.sg) + shift; };
+        var thydFn = src === 'comp' ? function (pa) { var t = comp ? cp.t(pa) : null; return t == null ? NaN : t; } : function (pa) { return _thydRaw(pa, v.sg) + shift; };
         // Flowing nodes
         var tckUser = Number(v.tck);
         if (jtMethod === 'user' && (_blank(v.tck) || !_fin(tckUser))) return { ok: false, errors: ['Enter the choke outlet temperature.'], bad: ['tck'] };
@@ -405,7 +421,7 @@
             ok: true, sg: v.sg, gas: gas, qg: v.qg, h2s_ppm: v.h2s, h2s_molPct: y,
             sithp: v.sithp, fwhp: v.fwhp, fwht: v.fwht, tamb: v.tamb, pck: v.pck, psep: v.psep, tsep: tsep, heater: heater,
             margin: { base: v.margin, adder: adder, used: mUsed, refused: refused, refusedText: refusedText },
-            thydSrc: src, thydShift: shift,
+            thydSrc: src, thydShift: shift, comp: comp,
             jt: { method: jtMethod, fJT: v.fJT, choke: ck, startup: suJ, liquids: liqInfo },
             nodes: nodes, shutin: si, startup: su,
             title: 'Spread hydrate check (margin ' + F.dt(mUsed) + ', ' + jtTxt + ')',
@@ -470,7 +486,7 @@
             if (sp.margin.refused) {
                 // No correlation-based requirement when the sweet-gas correlation is refused.
                 return { node: node.key, label: label, dT: node.dTreq, XR: null, XR_ham: null, XR_nb: null, level: 'bad', refused: true,
-                    text: label + ': not assessed, the sweet-gas hydrate correlation is refused: enter a lab or composition-based hydrate temperature.' };
+                    text: label + (sp.thydSrc === 'comp' ? ': not assessed, there is no hydrate temperature from the gas composition.' : ': not assessed, the sweet-gas hydrate correlation is refused: enter a lab or composition-based hydrate temperature.') };
             }
             var r = requiredWt(c.key, node.dTreq, method), o = { node: node.key, label: label, dT: node.dTreq, XR: r.W, XR_ham: r.W_ham, XR_nb: r.W_nb, level: 'ok', text: '' };
             if (node.dTreq <= 0) { o.text = label + ': no inhibitor needed with a ' + F.dt(m) + ' margin.'; return o; }
@@ -1418,7 +1434,7 @@
     var SELECTS = {
         stream: { wbasis: ['free', 'sep'] },
         spread: { jt: ['ise', 'rule', 'user'], htr: ['yes', 'no'], whclass: ['2000', '3000', '5000', '10000', '15000'], haz: ['yes', 'no'], supgas: ['air', 'n2', 'sweet', 'well'] },
-        basis: { thsrc: ['tm', 'user'], method: ['auto', 'ham', 'nb'], cond: ['buk', 'all'], ratebasis: ['credible', 'class'] }
+        basis: { thsrc: ['tm', 'user', 'comp'], method: ['auto', 'ham', 'nb'], cond: ['buk', 'all'], ratebasis: ['credible', 'class'] }
     };
     function _validate(inp) {
         var errors = [], bad = [], L = _lib();
@@ -1531,7 +1547,7 @@
             qg: st.qg, sg: st.sg, h2s: st.h2s, co2: st.co2, n2: st.n2, qo: st.qo, qw: st.qw, api: st.api, sgw: st.sgw,
             sithp: sp.sithp, fwhp: sp.fwhp, fwht: sp.fwht, tamb: sp.tamb, pck: sp.pck, jt: sp.jt, tck: sp.tck,
             htr: sp.htr, thtr: sp.thtr, psep: sp.psep, tsep: sp.tsep, whclass: sp.whclass,
-            margin: b.margin, fJT: b.fJT, sour: b.sour, thsrc: b.thsrc, thuser: b.thuser, thuserp: b.thuserp
+            margin: b.margin, fJT: b.fJT, sour: b.sour, thsrc: b.thsrc, thuser: b.thuser, thuserp: b.thuserp, thcomp: input.thcomp || null
         });
         if (!S.ok) return { ok: false, errors: S.errors, bad: (S.bad || []).map(function (k) { return IDS.stream[k] || IDS.spread[k] || IDS.basis[k] || k; }) };
         var verdicts = [_V('warn', 'disclaimer', 'Planning estimate. Confirm doses with the chemical data sheet, compatibility and bottle/loop tests, and calibrate every pump at line pressure before relying on it.')];
@@ -1714,7 +1730,7 @@
             });
         });
         // Hydrate block (spread + node verdicts with the inhibitor lines)
-        var hv = S.verdicts.slice();
+        var hv = S.verdicts.slice(); (input.hydrateNotes || []).forEach(function (t) { hv.push(_V('warn', 'curve_note', String(t))); });      // 6.8: what the page knows about the curve in use
         // Refused correlation: no node, shut-in or start-up status (the sour_refused ✗ says why).
         if (!S.margin.refused) S.nodes.forEach(function (nd) {
             if (!(nd.dTreq > 0)) return;
@@ -2204,7 +2220,7 @@
             '<div class="card" id="cj_card_basis"><div class="card-title">Design basis</div><div class="fg">' +
             _fnum('cj_margin', 'Hydrate design margin (°F)', 10, ' min="0" max="30"') +
             _fnum('cj_fjt', 'J-T cooling design factor (1.00 to 1.30)', 1.10, ' min="1" max="1.3"') +
-            _fsel('cj_thsrc', 'Hydrate temperature from', _optsList([['tm', 'Gas-gravity correlation (Towler–Mokhatab)'], ['user', 'User / lab value at one pressure']], 'tm')) +
+            _fsel('cj_thsrc', 'Hydrate temperature from', _optsList([['tm', 'Gas-gravity correlation (Towler–Mokhatab)'], ['user', 'User / lab value at one pressure']].concat(G.WTS_hydcomp && G.WTS_gascomp ? [['comp', 'Gas composition of this well']] : []), 'tm')) +
             _fnum('cj_thuser', 'User hydrate temperature (°F)', '', '', ' style="display:none"') +
             _fnum('cj_thuserp', 'Pressure of the user hydrate temperature (psig)', '', ' min="0"', ' style="display:none"') +
             _fsel('cj_method', 'Depression method', _optsList([['auto', 'Larger of Hammerschmidt and Nielsen–Bucklin'], ['ham', 'Hammerschmidt (comparison only)'], ['nb', 'Nielsen–Bucklin (comparison only)']], 'auto')) +
@@ -2431,6 +2447,7 @@
         h += _rrow('Hydrate design margin', m.adder > 0 ? _qv(m.base, 'tempDelta', 1, '°F') + ' + ' + _qv(m.adder, 'tempDelta', 1, '°F') + ' sour adder = ' + _qv(m.used, 'tempDelta', 1, '°F') : _qv(m.used, 'tempDelta', 1, '°F'));
         h += _rrow('Hydrate temperature', S.thydSrc === 'user'
             ? 'User value ' + _qv(Number(r.input.basis.thuser), 'temperature', 1, '°F') + ' at ' + _qv(Number(r.input.basis.thuserp), 'pressureG', 0, 'psig') + ', correlation curve shifted in parallel'
+            : S.thydSrc === 'comp' ? (S.comp ? 'Gas composition' + (S.comp.name ? ' (' + _esc(S.comp.name) + ')' : '') + ', van der Waals–Platteeuw model, ' + _qv(S.comp.a, 'tempDelta', 1, '°F') + ' added' : 'Gas composition: none')
             : 'Gas-gravity correlation (Towler–Mokhatab), sweet gas, about ±' + _qv(5, 'tempDelta', 1, '°F'), true);
         h += _rrow('Choke outlet temperature', b.jt === 'ise' ? 'Real-gas isenthalpic (DAK) for the gas only (liquids reduce the cooling), with J-T cooling × ' + _nf(b.fJT, 2, 2)
             : b.jt === 'rule' ? _ruleTxt() + ' rule (quick check)' : 'User value', true);
@@ -2451,7 +2468,7 @@
             _qv(b.sour, 'tempDelta', 1, '°F') + ' per mol %; bands green ≤ ' + _nf(b.bandG, 0) + ' %, amber ≤ ' + _nf(b.bandA, 0) + ' %; minimum-rate factor ' + _nf(b.minf, 2), true);
         return h + '</div>';
     }
-    function _statusTxt(s) { return s === 'refused' ? '✗ refused: enter a lab hydrate temperature' : s === 'bad' ? '✗ hydrate region' : s === 'warn' ? '⚠ within margin' : '✓ no risk'; }
+    function _statusTxt(s, src) { return s === 'refused' ? src === 'comp' ? '✗ no hydrate temperature' : '✗ refused: enter a lab hydrate temperature' : s === 'bad' ? '✗ hydrate region' : s === 'warn' ? '⚠ within margin' : '✓ no risk'; }
     function _thiRows(ln, prefix) {
         var hd = ln.hydrate, h = '', c = _lib().find(ln.chem), name = c ? _low1(c.short) : 'inhibitor';
         if (!hd || !hd.ok) return '';
@@ -2487,7 +2504,7 @@
         var rows = S.nodes.concat([S.shutin, S.startup]).map(function (nd) {
             return [nd.label, _nf(_dv(nd.p_psig, 'pressureG'), 0),
                 _nf(_dv(nd.t_F, 'temperature'), 1) + (nd.tDak_F != null && b.jt === 'ise' ? ' (DAK ' + _nf(_dv(nd.tDak_F, 'temperature'), 1) + ')' : ''),
-                _nf(_dv(nd.thyd, 'temperature'), 1), _nf(_dv(nd.sub, 'tempDelta'), 1), _statusTxt(nd.status)];
+                _nf(_dv(nd.thyd, 'temperature'), 1), _nf(_dv(nd.sub, 'tempDelta'), 1), _statusTxt(nd.status, S.thydSrc)];
         });
         h += _tbl(['Node', 'Pressure (' + _ul('pressureG', 'psig') + ')', 'Temperature (' + _ul('temperature', '°F') + ')', 'Hydrate temperature (' + _ul('temperature', '°F') + ')',
             'Subcooling, hydrate − T (' + _ul('tempDelta', '°F') + ')', 'Status'], rows);
@@ -2758,8 +2775,8 @@
         if (!cv || !draw) return;
         var S = r.spread, X = function (t) { return _dv(t, 'temperature'); }, Y = function (pg) { return _dv(pg, 'pressureG'); };
         var pMax = (Math.max(S.sithp, S.fwhp) + ATM) * 1.1;
-        var curve = hydrateCurve(S.sg, S.thydShift, pMax, 40);
-        var ds = [{ label: 'Hydrate curve (no inhibitor)', color: '#f85149', points: false, width: 2, data: _pts(curve.map(function (q) { return { x: X(q.t_F), y: Y(q.p_psia - ATM) }; })) }];
+        var cH = S.comp && G.WTS_hydcomp, curve = S.thydSrc === 'comp' ? (cH ? cH.curve({ y: S.comp.y, pMax: pMax, n: 40 }) : []).map(function (q) { return { p_psia: q.p, t_F: q.t_F + S.comp.a }; }) : hydrateCurve(S.sg, S.thydShift, pMax, 40);
+        var ds = [{ label: cH ? 'Composition + ' + _qv(S.comp.a, 'tempDelta', 1, '°F') + ' (no inhibitor)' : 'Hydrate curve (no inhibitor)', color: '#f85149', points: false, width: 2, data: _pts(curve.map(function (q) { return { x: X(q.t_F), y: Y(q.p_psia - ATM) }; })) }];
         ds.push({ label: 'Hydrate curve + ' + _qv(S.margin.used, 'tempDelta', 1, '°F') + ' margin', color: '#d29922', points: false, width: 1.5, dash: [6, 4],
             data: _pts(curve.map(function (q) { return { x: X(q.t_F + S.margin.used), y: Y(q.p_psia - ATM) }; })) });
         var thi = r.lines.filter(function (ln) { return ln.kind === 'thi' && ln.hydrate && ln.hydrate.ok && ln.hydrate.XR > 0 && ln.rate.gal_d > 0; })[0];
@@ -2937,7 +2954,7 @@
             now: function () { var n = LINES ? LINES.id() : '1', ln = LAST && LAST.lines[n - 1], c = ln && _lib().find(ln.chem); return ln ? ['Line ' + n + (c ? ' · ' + c.short : ''), ln.rate.gal_d > 0 ? _rq(ln.rate.gal_d) : (_later(LAST, ln) || {}).short || ln.zeroText || 'no flow: ' + _noFlow(n)] : null; },      // phone: the rate of the picked line stays in sight
             bar: { tools: [{ id: 'cj_addline', label: '+ Add line', brief: '+ Line', title: 'One more injection line, up to ' + NLINES, run: function () { _count(1); } }],
                 take: { sim: { cj_sithp: 'sithp', cj_fwhp: 'whp', cj_fwht: 'wht', cj_qg: 'gas', cj_qo: 'oil', cj_qw: 'water', cj_sg: 'sg', cj_api: 'api', cj_pck: 'p2', cj_psep: 'psep' }, sheet: { cj_fwhp: 'whp', cj_fwht: 'wht', cj_qg: 'gas', cj_qo: 'oil', cj_qw: 'water', cj_psep: 'psep' },
-                    hydrate: { label: 'Hydrate Management', hint: 'rates, gravity, P and T of the points', why: 'No result there yet', get: function () { return G.WTS_state && G.WTS_state.hydrate ? P.saved('hydrate') : null; }, map: { cj_qg: 'wts_hydrate_q', cj_qw: 'wts_hydrate_qw', cj_sg: 'wts_hydrate_sg', cj_fwhp: 'hy_up_P_0', cj_fwht: 'hy_up_T_0', cj_pck: 'hy_dn_P_1', cj_psep: 'hy_dn_P_2' } } },
+                    hydrate: { label: 'Hydrate Management', hint: 'rates, gravity, P and T of the points', why: 'No result there yet', get: function () { return G.WTS_state && G.WTS_state.hydrate ? P.saved('hydrate') : null; }, map: { cj_qg: 'wts_hydrate_q', cj_qw: 'wts_hydrate_qw', cj_sg: 'wts_hydrate_sg', cj_fwhp: 'hy_up_P_0', cj_fwht: 'hy_up_T_0', cj_pck: 'hy_dn_P_1', cj_psep: 'hy_dn_P_2' } }, comp: G.WTS_gascompUi ? Object.assign({ cj_thsrc: function () { return 'comp'; } }, G.WTS_gascompUi.MAP.cheminj) : null },
                 more: function () {
                     var c = parseInt(_sv('cj_nlines'), 10) || 1, T = I && I.topics ? I.topics.map(function (k) { return { key: k, label: I.title(k) }; }) : [];
                     return [{ label: c > 1 ? 'Take out line ' + c : 'Take out a line', why: c > 1 ? null : 'There is only one line', run: function () { _count(-1); } }].concat(T.length ? [{ sep: true }, { head: 'Background' }].concat(T.map(function (t) { return { label: t.label, view: true, run: function () { I.open(t.key, {}, _pgById('pgk_cheminj_more'), root); } }; })) : []);
@@ -3054,12 +3071,22 @@
             h2s: null, result: r
         };
     }
+    // 6.8: the composition of the well for the curve; with the gravity curve what the stored analysis, or H2S typed on another page, says about it
+    function _curveOf(inp) {
+        var C = G.WTS_gascomp, X = G.WTS_gascompUi, o = _pgById('cj_thsrc'), g = C ? C.take() : null, src = inp.basis && inp.basis.thsrc, p = inp.spread || {}, sg = Number((inp.stream || {}).sg), own = _ppmToMolPct(Number((inp.stream || {}).h2s)) || 0;
+        if (o && o.options[2]) { o.options[2].disabled = !!C && !C.get(); o.options[2].textContent = o.options[2].disabled ? 'Gas composition (none for this well)' : 'Gas composition of this well'; }
+        if (src === 'comp') { inp.thcomp = g ? { y: g.r.y, name: g.name } : { why: X ? X.why() : 'No composition for this well yet' }; return; } if (!X || src === 'user') return;
+        var P = [p.fwhp, p.pck, p.psep, p.sithp].map(function (q) { return Number(q) + ATM; }), w = X.warmer(P, sg), t = !w && !X.judged(P) ? X.typed().h2s : null;
+        if (w) inp.hydrateNotes = [w.text.replace(/^⚠ /, '') + ' Take the hydrate temperature from the gas composition (Design basis).'];
+        else if (t && t.page !== PG_TITLE && t.h2s > 0.1 && t.h2s > own + 0.5) inp.hydrateNotes = ['H2S is ' + _nf(t.h2s, 2) + ' mol % on ' + t.page + ' and ' + _nf(own, 2) + ' mol % here. With H2S hydrates form warmer than the gravity curve says.'];
+    }
     function _calcImpl() {
         var root = _pgById('cj_root');
         if (!root || !_lib()) return null;
         _calcCount++;
         _each(root.querySelectorAll('.input-err'), function (el) { el.classList.remove('input-err'); });
         var rd = _readInput();
+        _curveOf(rd.inp);
         var r = G.WTS_cheminj_compute(rd.inp, { fmt: _isM() ? _metricFmt() : null });
         if (!r.ok) _paintError(r); else _paint(r, rd);
         _publish(r);
@@ -3123,6 +3150,10 @@
 
     // Unit flip / base-conditions change: recalculate a page that has shown results.
     if (typeof document !== 'undefined' && document && typeof document.addEventListener === 'function') {
+        document.addEventListener('wts:gascomp-changed', function () {      // 6.8
+            var res = _pgById('cj_res'); if (res && res.getAttribute && res.getAttribute('data-done') === '1') { G.calcChemInj(); return; }
+            if (G.WTS_pageKit && G.WTS_pageKit.saved('cheminj').cj_thsrc === 'comp' && G.WTS_shell && G.WTS_shell.markStale) G.WTS_shell.markStale(['cheminj'], 'gas composition');
+        });
         ['wts:unit-system-changed', 'wts:base-conditions-changed'].forEach(function (ev) {
             document.addEventListener(ev, function () {
                 var res = _pgById('cj_res');

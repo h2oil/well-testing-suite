@@ -200,12 +200,16 @@ const pipesz = {
   fields: { page: /^(pp|ev)_/ }, menus: ['Send to \u25be', 'Erosional velocity check'], old: ['erosion']
 };
 const hy = at('hydrate'), pl = at('pipelife');
+const sour = (app) => { app.win.WTS_gascomp.set({ x: { c1: 75, h2s: 10, co2: 8, c2: 5, c3: 2 }, name: 'Sour gas' }); app.flush(60); };
 const hydrate = {
-  topics: ['points', 'strip'],
+  topics: ['points', 'strip', 'curves'],
   states: [['points', hy('', 'hy_dn_P_1')], ['points', hy('', 'hy_dn_P_1', { wts_hydrate_inj_1: 500 })], ['points', hy('', 'hy_dn_P_1', { wts_hydrate_inhib: 'meg', wts_hydrate_safety: 10 })], ['points', hy('', 'hy_dn_P_1', { wts_hydrate_inhib: 'methanol', hy_dn_T_3: -80 })], ['points', hy('', 'hy_dn_P_1', { hy_tgt_1: 60 })], ['points', hy('', 'hy_dn_P_1', { hy_dn_P_0: 5000 })], ['points', hy('', 'hy_dn_P_1', { hy_up_T_0: 60 })],
-    ['points', hy('', 'hy_dn_P_1', { wts_hydrate_sg: 1.2 })], ['points', hy('', 'hy_dn_P_1', { wts_hydrate_qw: 0, wts_hydrate_q: 0 })], ['strip', hy('', 'wts_hydrate_q')]],
-  fields: { points: /^(hy_(up|dn)_[PT]|hy_tgt|wts_hydrate_inj)_\d$/, strip: /^wts_hydrate_(q|qw|sg|safety|inhib)$/ },
-  menus: ['Take from \u25be', 'Send to \u25be'], old: ['strip', 'hydrate']
+    ['points', hy('', 'hy_dn_P_1', { wts_hydrate_sg: 1.2 })], ['points', hy('', 'hy_dn_P_1', { wts_hydrate_qw: 0, wts_hydrate_q: 0 })], ['strip', hy('', 'wts_hydrate_q')],
+    ['points', (app) => { sour(app); hy('', 'hy_dn_P_1')(app); }], ['points', (app) => { sour(app); hy('', 'hy_dn_P_1', { hy_src: 'comp' })(app); app.win.WTS_gascomp.clear(); app.flush(60); }], ['curves', (app) => { sour(app); hy('', 'hy_dn_P_1', { hy_src: 'comp' })(app); }, true]],
+  fields: { points: /^(hy_(up|dn)_[PT]|hy_tgt|wts_hydrate_inj)_\d$/, strip: /^(wts_hydrate_(q|qw|sg|safety|inhib)|hy_src)$/, curves: /^$/ },
+  menus: ['Take from \u25be', 'Send to \u25be'], old: ['strip', 'hydrate'],
+  // 6.8: the sour gas of the specification, 1,000 psia behind the choke
+  flows: { curves: (app) => { sour(app); const s = { wts_hydrate_sg: 0.737, wts_hydrate_safety: 5, wts_hydrate_inhib: 'methanol', hy_dn_P_1: 985.304, hy_dn_T_1: 60, hy_src: 'grav' }, n = () => app.win.WTS_state.hydrate.nodes[1], is = (o, t, w) => { hy('', 'hy_dn_P_1', Object.assign({}, s, o))(app); app.flush(200); if (Math.abs(n().T_hyd_no_inhibitor_F - t) > 0.05 || Math.abs(n().wt_pct_needed - w) > 0.05) throw new Error(JSON.stringify([o, n().T_hyd_no_inhibitor_F, n().wt_pct_needed])); }; is({}, 65.77, 13.35); is({ hy_src: 'comp' }, 76.66, 24.4); } }
 };
 const pipelife = {
   topics: ['life', 'pipe', 'strip'],

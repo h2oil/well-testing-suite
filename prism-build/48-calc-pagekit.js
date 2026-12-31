@@ -140,7 +140,10 @@
             get: function () { var T = G.WTS_testlog, r = null, l = []; try { r = T && T.periods ? T.periods() : null; } catch (e) { r = null; } l = r && r.periods ? r.periods : r || []; var p = list(l).filter(function (x) { return x && x.rates && (x.rates.oil_stbd != null || x.rates.gas_mscfd != null); }).pop(); if (!p) return null;
                 var q = p.rates, a = p.sepAtSample || {}, m = {}, S = G.WTS_testlog_store, R = [], L = {}; try { R = T.rows ? T.rows() : []; L = (S && S.last && S.last()) || {}; } catch (e) { R = R || []; } var u = L.set || {}, y = L.gas || {}; (p.rows || []).forEach(function (i) { var x = R[i]; if (x) ['whp_psig', 'wht_F', 'sep_psig', 'sep_F', 'dsc_psig', 'choke_64'].forEach(function (k) { if (x[k] != null && x[k] !== '' && isFinite(+x[k])) m[k] = +x[k]; }); });
                 return { name: p.id, gas: q.gas_mscfd == null ? null : q.gas_mscfd / 1000, gasM: q.gas_mscfd, oil: q.oil_stbd, water: q.water_bwpd, psep: a.sep_psig != null ? a.sep_psig : m.sep_psig, tsep: a.sep_F != null ? a.sep_F : m.sep_F, whp: m.whp_psig, wht: m.wht_F, p2: m.dsc_psig,
-                    bean: m.choke_64, sg: u.sg, run: u.D, plate: u.d, hw: y.hw, ps: y.ps, tf: y.tf, co2: u.co2, h2s: u.h2s, n2: u.n2, pws: L.pws, liq: q.oil_stbd == null ? null : q.oil_stbd + (q.water_bwpd || 0) }; } }      // bean, gravity, plate and the last complete gas reading (6.6)
+                    bean: m.choke_64, sg: u.sg, run: u.D, plate: u.d, hw: y.hw, ps: y.ps, tf: y.tf, co2: u.co2, h2s: u.h2s, n2: u.n2, pws: L.pws, liq: q.oil_stbd == null ? null : q.oil_stbd + (q.water_bwpd || 0) }; } },      // bean, gravity, plate and the last complete gas reading (6.6)
+        // 6.8: the analysis of the well (Gas PVT, tab Composition). The fields of a page stand in WTS_gascompUi.MAP; an analysis that is refused gives nothing
+        comp: { label: 'Gas composition', hint: 'from Gas PVT', get why() { var X = G.WTS_gascompUi; return X ? X.why() : 'No composition for this well yet'; }, get: function () { return G.WTS_gascomp ? G.WTS_gascomp.take() : null; }, done: function (n, route) { var X = G.WTS_gascompUi; if (X) X.taken(route, n); },
+            not: function (g) { return g && g.note ? { label: 'Helium, hydrogen, oxygen, water', now: '', next: '', value: null, why: 'this page does not know them' } : null; } }
     };
     // the pages whose results (not only their stored fields) are given away: after a start of the app they are worked out when the menu opens (WTS_workOut in the host)
     var WORKS = { h2svent: 'h2sroe' }; ['oilgas', 'aga3', 'orifice', 'mcfshr', 'lineheat', 'flowline', 'flareghg', 'gasdeliv', 'h2sroe', 'hydrate', 'sepqc', 'proving', 'complfluids'].forEach(function (r) { WORKS[r] = r; });
@@ -154,9 +157,9 @@
     function sources(route, take) {                   // take: {sim: {field: value name}, sheet: {…}, other: {label, hint, why, get, map, done}}
         var T = G.WTS_takeFrom; if (!T || !take || take === true) return;
         Object.keys(take).forEach(function (k) {
-            var own = take[k], S = SHARED[k] || own, map = SHARED[k] ? own : own.map, get = function () { try { return S.get(); } catch (e) { return null; } };
+            if (!take[k]) return; var own = take[k], S = SHARED[k] || own, map = SHARED[k] ? own : own.map, get = function () { try { return S.get(); } catch (e) { return null; } };
             T.register({ id: route + '_' + k, page: own.page || S.page || WORKS[k] || null, label: S.label, hint: S.hint, to: [route], ready: function () { var g = get(); return g ? { ok: true, when: g.name || '' } : { ok: false, why: S.why || 'No result there yet' }; },
-                rows: function () { var l = rowsOf(map, get() || {}), n = own.not && l.some(function (r) { return r.value != null && String(r.now) !== String(r.next); }) ? own.not() : null; return n ? l.concat(n) : l; }, done: own.done });      // not: a greyed row that names what does not come along
+                rows: function () { var l = rowsOf(map, get() || {}), not = own.not || S.not, n = not && l.some(function (r) { return r.value != null && String(r.now) !== String(r.next); }) ? not(get()) : null; return n ? l.concat(n) : l; }, done: own.done || (S.done ? function (n) { S.done(n, route); } : undefined) });      // not: a greyed row that names what does not come along
         });
     }
     // the values another page has stored, in Field units: saved('orifice') → {op_D: '4.026', …}
@@ -275,7 +278,7 @@
         if (T.tabs) F.panes = G.WTS_panes(root, { key: route, host: bar, label: T.tabsLabel || F.title + ' views', start: T.start || T.tabs[0].id, tabs: T.tabs.map(function (t) { return { id: t.id, label: t.label, title: t.title || '', help: t.help || t.id }; }), onOpen: function (t) { later(F); if (T.onTab) T.onTab(t, F); } });
         if (F.stripEl) { F.strip = UI().strip(F.stripEl, { keys: T.strip.keys || [] }); }
         F.folds.forEach(function (f) { if (f.o.help) f.el.setAttribute('data-help', f.o.help); f.api = UI().fold(f.el, { key: f.o.key, ids: f.o.ids, open: f.o.open }); });
-        if (bar && T.bar) K().menus(id, { imp: function () { return T.bar.imp(F); }, take: function () { return G.WTS_takeFrom ? G.WTS_takeFrom.menu(route) : []; }, send: function () { return (typeof T.bar.send === 'function' ? T.bar.send(F) : T.bar.send).map(function (s) { return s.map || s.run ? sendRow(F, s) : s; }); }, more: function () { return T.bar.more(F); } });
+        if (bar && T.bar) K().menus(id, { imp: function () { return T.bar.imp(F); }, take: function () { var l = G.WTS_takeFrom ? G.WTS_takeFrom.menu(route) : []; return T.bar.takeFor ? T.bar.takeFor(l, F) : l; }, send: function () { return (typeof T.bar.send === 'function' ? T.bar.send(F) : T.bar.send).map(function (s) { return s.map || s.run ? sendRow(F, s) : s; }); }, more: function () { return T.bar.more(F); } });
         F.sides = function () { return F.form === 'B' ? list(body.querySelectorAll('.card>.wts-io')) : [body.classList.contains('wts-io') ? body : body.querySelector('.wts-io')]; };
         F.val = function (t, b) { var r = null; F.res.some(function (x) { return list(x.querySelectorAll('.rrow')).some(function (y) { var h = b && y.closest('.rbox'); if ((b && !(h && titleOf(h) && begins(titleOf(h), b))) || !begins(y.querySelector('.rl'), t)) return false; r = y.querySelector('.rv'); return true; }); }); return r ? words(r) : '—'; };
         F.tab = function (t) { if (F.panes) F.panes.open(t); }; F.open = function (k) { if (F.dlg[k]) F.dlg[k].open(); };
@@ -523,7 +526,7 @@
         D.addEventListener('wts:unit-system-changed', function () { if (CUR && CUR.root.isConnected !== false) dress(CUR, true); });
     }
 
-    G.WTS_pageKit = { simPipe: simPipe, row: row, mount: mount, get: function (r) { return CUR && (!r || CUR.route === r) && CUR.root.isConnected !== false ? CUR : null; }, units: units, chart: chart, pasteGrid: pasteGrid, copyTable: copyTable, saved: saved, SOURCES: SHARED,
+    G.WTS_pageKit = { simPipe: simPipe, row: row, rowsOf: rowsOf, mount: mount, get: function (r) { return CUR && (!r || CUR.route === r) && CUR.root.isConnected !== false ? CUR : null; }, units: units, chart: chart, pasteGrid: pasteGrid, copyTable: copyTable, saved: saved, SOURCES: SHARED,
         isLive: function (r) { return !!(CUR && CUR.live && (!r || CUR.route === r)); }, first: function () { return FIRST || !!ASIDE; },
         // s9: the check lines of the open page that are not met and stand nowhere in its results (table entry unmet: true, for a page that has them only as a word in a value): the report writes them down
         unmet: function () { var F = CUR && CUR.root.isConnected !== false ? CUR : null, c = F && F.table.unmet && F.table.checks; if (!c || F.res.some(function (r) { return r.querySelector('.val-error,.wts-stale'); }) || !F.res.some(function (r) { return r.querySelector('.rbox'); })) return []; return (c(F) || []).filter(function (x) { return x.st === 'bad'; }).map(function (x) { return '✗ ' + x.text; }); }, aside: function (l) { ASIDE = l || null; }, typing: function () { return !!(CUR && CUR.live && CUR.typing); }, _cells: cells, _why: why };

@@ -230,7 +230,7 @@
     // ── the two plug-in pages ────────────────────────────────────────
     P.gaspvt = function (root) {
         var T = [-40, 700, '°F'], im = function (n) { return [n, 0, 100, 'mol %']; }, pr = function (n, o) { return [n, 0, 30000, 'psia', o || ABOVE]; };
-        var F = kit().mount('gaspvt', root, { res: ['gp_res'], now: 'Z, Dranchuk', chartMin: 140,
+        var X = G.WTS_gascompUi, Q = { res: ['gp_res'], now: 'Z, Dranchuk', chartMin: 140,
             left: [{ head: 'Gas', ids: ['gp_sg', 'gp_co2', 'gp_h2s', 'gp_n2'] }, { head: 'Conditions', ids: ['gp_p', 'gp_t'] }, { fold: 'Separator conditions', key: 'sep', ids: ['gp_psep', 'gp_tsep'], mark: [] }],
             right: { '*': ['Z-factor', 'Gas Properties', 'At Separator', { box: 'Z vs Pressure', wide: true }, 'Pseudo-critical', 'Checks'] }, short: { gp_p: 'Pressure, absolute', gp_psep: 'Pressure, absolute', gp_tsep: 'Temperature', gp_co2: 'CO2, mol %', gp_h2s: 'H2S, mol %', gp_n2: 'N2, mol %' },
             rules: { gp_sg: ['Gas gravity', 0.55, 3, ''], gp_p: pr('Pressure'), gp_t: ['Temperature'].concat(T), gp_co2: im('CO2'), gp_h2s: im('H2S'), gp_n2: im('N2'), gp_psep: pr('Separator pressure', { above: true, blank: true }), gp_tsep: ['Separator temperature'].concat(T, [{ blank: true }]) },
@@ -238,8 +238,8 @@
                 var b = titled(F.root, '.rbox', 'Z vs Pressure'), c = titled(F.root, '.rbox', 'Checks'), at = { 'Z-factor': 'z', 'Gas Properties': 'g', 'At Separator': 's', 'Z vs Pressure': 'c', 'Pseudo-critical': 'p' }; if (!b) return; b.classList.add('pk-chart');
                 fold('Table of 11 pressures', 'gaspvt_table', [b.querySelector('.pgk-scroll') || b.querySelector('table')]); Object.keys(at).forEach(function (t) { var x = titled(F.root, '.rbox', t); if (x) x.setAttribute('data-at', at[t]); }); var sep = !!titled(F.root, '.rbox', 'At Separator'); $('gp_res').classList.toggle('has-sep', sep); titled(F.root, '.rbox', 'Pseudo-critical').classList.toggle('pu-two', sep);
                 if (c && ![].some.call(c.children, function (x) { return !x.matches('.rbox-title,.wts-pane-off'); })) off(c);      // its lines stand on top of the results
-            } });
-        if (F) foldText(F, 'gp_psep', 'not entered'); return F;
+            } }, F = kit().mount('gaspvt', root, X ? X.table(Q) : Q);      // 6.8: the tabs Composition and Mass and volume
+        if (F) foldText(F, 'gp_psep', 'not entered'); if (X) X.mounted(F); return F;
     };
     P.scale = function (root) {
         var I = ['na', 'k', 'ca', 'mg', 'ba', 'sr', 'fe', 'cl', 'so4', 'hco3', 'co3'].map(function (x) { return 'sc_' + x; });

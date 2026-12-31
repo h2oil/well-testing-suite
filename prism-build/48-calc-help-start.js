@@ -113,9 +113,10 @@ S('prism', 'Load the series and interpret it.')] },
 S('modbus', '+ Add, From a template…, Surge tank with gauge tank and low gas skid: connection or demo device, Add to configuration.', 'tags'),
 S('wellos', 'Modbus data, Meter: enter the orifice plate and gas SG, Save meter entry.', 'gas rate'),
 S('historian', 'The CALC_* values are recorded with the tags.', 'exported series')] },
-{ id: 'gasprops', title: 'Gas properties for a calculation', purpose: 'Z and related properties at line conditions.', steps: [
-S('gaspvt', 'Z, k, density and viscosity at the line pressure and temperature.', 'Z, k, density'),
-S('', 'Enter them on the page that needs them.')] },
+{ id: 'gasprops', title: 'Use the gas analysis on every page', purpose: 'Typed once, taken over in one press.', steps: [
+S('gaspvt', 'With an analysis: tab Composition, Paste analysis…, Import. Without one: tab Gravity.', 'Z, k, density, heating value'),
+S('', 'On the page that needs them: Take from, Gas composition.', 'gravity, CO2, H2S'),
+S('hydrate', 'Hydrate curve: Composition, when the gas has H2S or much CO2.', 'hydrate temperature')] },
 { id: 'beansize', title: 'Size a bean for a target rate', purpose: 'The choke that gives the rate you want.', steps: [
 S('wellperf', 'Fill in Fluid, Reservoir and Well; check the rate at the present bean.', 'operating point'),
 S('wellperf', 'System, Surface: Solve for, Bean or THP for a target rate. Type the Target rate in the line on top, press the orange button, then Use this bean ([[wellperf#surface|Surface]]).', 'bean, THP'),
