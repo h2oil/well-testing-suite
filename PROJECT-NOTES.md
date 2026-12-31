@@ -17,7 +17,7 @@ The owner sent a list of eighteen design tools and asked whether the app has the
 - **Corrected in present code**: heat capacity of the gas in the enthalpy mode of Nodal Analysis (mol % went in as fractions, so with CO2, H2S or N2 the fixed 0.55 was used).
 - **Search**: the words of the help find a page too (LEL, dBA, TVD, SCSSV); a word of three letters counts at the beginning of a word only.
 - **A 6.8 project in 6.7** opens without a word but falls back to the gravity curve, a gas flare and lines without fittings. The release notes say so.
-- **Same as 6.7**: `ui-check.js --compare`: @STATES@ states, @ROWS@ report rows.
+- **Same as 6.7**: `ui-check.js --compare`: all pages in 1758 states, both unit systems; besides the additions listed in `tests/_ui63-allowed.js` under 6.8 only the list of pages differs.
 - Known limits: see CLAUDE.md, 6.8. Checked in Chromium only.
 - Pictures: 251 files, 10,689,390 bytes. Text of the help 1.44 MB raw / 482 kB packed (caps) (caps raised by the measured need, owner sign-off pending). Counts: 5596 tests in 577 files, smoke 403; page 24.25 MB, new size baseline.
 

@@ -435,6 +435,8 @@ module.exports = [
         open(app, k);
         app.flush(50);
         const body = app.el('pgBody');
+        // 6.8: a page that opens empty (an example must never stand there as a test) shows its Notes with the results: fill in the first example of its help
+        if (/^(leakrate|welldepth)$/.test(k)) { const ex = app.win.WTS_help.load().guides[k].topics[0].example.set; Object.keys(ex).forEach((id) => { const c = app.el(id); if (!c || String(c.value) === String(ex[id])) return; if (/select/i.test(c.tagName)) app.select(c, String(ex[id])); else app.input(c, String(ex[id])); }); app.flush(50); }
         const notes = Array.from(body.querySelectorAll('div')).some((d) => d.firstElementChild && d.firstElementChild.tagName === 'B' && /^Notes?$/i.test(text(d.firstElementChild)));
         assert.ok(notes, k + ': Notes box');
         assert.strictEqual(app.el('exportBtns').style.display, 'flex', k + ': export bar shown');

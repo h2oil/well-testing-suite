@@ -54,7 +54,7 @@ module.exports = [
           if (FREE.test(id)) { free.push(id); if (marked.length) bad.push(r + ' ' + id + ' marks ' + marked + ' though it changes no result'); }
           else if (!marked.length && !live) bad.push(r + ' ' + id + ' marks nothing');
           else if (r === 'chokeflow') { const own = /^cf_(op|ocs|gor)$/.test(id) ? 'cf_ores' : 'cf_gres'; if (String(marked) !== own) bad.push(r + ' ' + id + ' marks ' + marked + ', not ' + own); seen[r] = 1; }
-          else if (marked.length) { const p = id.replace(/_.*/, ''); marked.forEach((m) => { if (m.replace(/_.*/, '') !== p && /_/.test(id) && !(r === 'gensz' || r === 'elec')) bad.push(r + ' ' + id + ' marks ' + m); }); seen[r] = 1; }
+          else if (marked.length) { const p = id.replace(/_.*/, '').replace(/^fb$/, 'fl'); marked.forEach((m) => { if (m.replace(/_.*/, '') !== p && /_/.test(id) && !(r === 'gensz' || r === 'elec')) bad.push(r + ' ' + id + ' marks ' + m); }); seen[r] = 1; }
           if (box) c.checked = was; else c.value = was; c.dispatchEvent(new W.Event('input', { bubbles: true })); c.dispatchEvent(new W.Event('change', { bubbles: true }));
           calcAll(app); app.flush(20);
           const left = res().filter((e) => e.classList.contains('wts-stale') || e.querySelector('.wts-stale')).map((e) => e.id);
