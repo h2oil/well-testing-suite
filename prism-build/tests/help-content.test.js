@@ -29,7 +29,7 @@ const CONTENT_FILES = ['start', 'overview', 'metering', 'welltest', 'simcourse',
   .map((g) => '48-calc-help-' + g + '.js');
 const KB = 1000;
 const CAPS = {
-  '49-calc-help.js': 59.25, '49-calc-help-dock.js': 42.25, '49-calc-help-print.js': 15.9, '48-calc-help-start.js': 26.5, '48-calc-help-overview.js': 7.65, '48-calc-help-simcourse.js': 42.15,
+  '49-calc-help.js': 59.25, '49-calc-help-dock.js': 42.25, '49-calc-help-print.js': 15.9, '48-calc-help-start.js': 27.95, '48-calc-help-overview.js': 7.65, '48-calc-help-simcourse.js': 42.15,
   '48-calc-help-wpcourse.js': 9.95, '48-calc-help-manifest.js': 9.2, '48-calc-help-t-start.js': 16.25, '48-calc-help-t-process.js': 3.45, '48-calc-help-t-wells.js': 15.6, '48-calc-help-t-wts.js': 81.9,
   '48-calc-help-t-schematic.js': 57.95, '48-calc-help-t-prism.js': 151.3, '48-calc-help-t-gaslift.js': 24.45, '48-calc-help-t-gasdeliv.js': 11.8, '48-calc-help-t-oilipr.js': 10.35,
   '48-calc-help-t-buildup.js': 43.56, '48-calc-help-t-wellperf.js': 117, '48-calc-help-t-welldyn.js': 42, '48-calc-help-t-testlog.js': 34.7, '48-calc-help-t-wellpages.js': 12.25,
@@ -37,7 +37,7 @@ const CAPS = {
   '48-calc-help-t-proving.js': 17.45, '48-calc-help-t-sepqc.js': 18.5, '48-calc-help-t-modbus.js': 31.65, '48-calc-help-t-wellos.js': 26.6, '48-calc-help-t-historian.js': 14.7,
   '48-calc-help-t-choke.js': 26.6, '48-calc-help-t-esd.js': 21.4, '48-calc-help-t-h2sroe.js': 9.35, '48-calc-help-t-separation.js': 26.9, '48-calc-help-t-flare.js': 27.6,
   '48-calc-help-t-emissions.js': 12.33, '48-calc-help-t-wellkill.js': 31.35, '48-calc-help-t-integrity.js': 31.9, '48-calc-help-t-wellfluids.js': 19.2, '48-calc-help-t-fluids.js': 33.7,
-  '48-calc-help-t-sizing.js': 23.6, '48-calc-help-t-electrical.js': 21.75,
+  '48-calc-help-t-sizing.js': 23.6, '48-calc-help-t-electrical.js': 21.75, '48-calc-help-t-leak.js': 23.3,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
 // per-file cap rises by about 5 %; welltest (+4 kB) and simcourse (+1 kB) also carry the v3.3.1 DS-101 / T-202 content. The caps
@@ -299,6 +299,8 @@ const CAPS = {
 // 6.8, group D (docs: the gas composition; the same rule, measured need of this group alone): Gas PVT in three topics (t-fluids 24.5 -> 33.7 kB, guide 14 -> 16.6 KiB), the curves of Hydrate Management
 // (t-hydrate 24 -> 27.75, guide 14 -> 16 KiB), the composition on Chemical Injection (35.3 -> 35.5), one mark more on the pages that keep the gravity curve (t-flowline 41.1, t-separation 26.9,
 // t-wts 81.9), the task "Use the gas analysis on every page" (start 26.5). SUM_CAP 1355.3 -> 1369.3, GZIP_CAP 453.0 -> 457.9 kB. No new picture. Together with the other groups the lead adds the differences.
+// 6.8, group A (Leak Rate, Well Depths): a new topic file (measured 22,9), two tasks (31 → 33) and three glossary terms (start 26.35 → 27.95, 27,944 B), guide leakrate 20.6 KiB. SUM_CAP + 24.6 kB, GZIP_CAP + 8.4 kB.
+// No new shot. Together with the other groups the lead adds the differences.
 const SUM_CAP = 1369.3 * KB, GZIP_CAP = 457.9 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 6.4: modules whose topics belong to their tabs. tests/help-topics.test.js opens every tab of them and checks labels, fields, bold words, marks and examples; here they
@@ -319,7 +321,7 @@ const PARTS = ['prism', 'wts', 'buildup', 'cheminj', 'wellperf', 'welldyn', 'sch
 // 5.4 (P-O1): wellperf measured 26,107 B; 5.3 (O53-1): measured 24,459 / 6,693 B
 // 5.4 (P-O1): wellperf measured 26,107 B; 5.3 (O53-1): measured 24,459 / 6,693 B
 const GUIDE_CAP_KB = { wts: 20.4 };   // 6.4 (its picture waits for the model): wellos measured 6,486 B   // 6.3 (the two simulator pictures): wellos measured 6,471 B   // 5.6.7: wellos measured 6,285 B   // 5.6.1: historian measured 6,238 B
-const TOPIC_CAP_KB = { wts: 88, schematic: 65.3, prism: 174.9, gaslift: 28.3, buildup: 48.4, wellperf: 135, welldyn: 45.8, testlog: 38.9, wells: 14, flowline: 26.6, lineheat: 17.5, pipelife: 16.9, cheminj: 48.2, gaspvt: 16.6, hydrate: 16, proving: 21.65, sepqc: 22.83, modbus: 36, wellos: 28.2, historian: 17, sephand: 19.5, wellkill: 36, integrity: 37.6, bottomsup: 20.2, prv: 14.95 };   // topics by tab, menu and card; measured in the join of 6.6: flowline 25,162 B, cheminj 48,2xx B
+const TOPIC_CAP_KB = { wts: 88, schematic: 65.3, prism: 174.9, gaslift: 28.3, buildup: 48.4, wellperf: 135, welldyn: 45.8, testlog: 38.9, wells: 14, flowline: 26.6, lineheat: 17.5, pipelife: 16.9, cheminj: 48.2, gaspvt: 16.6, hydrate: 16, proving: 21.65, sepqc: 22.83, modbus: 36, wellos: 28.2, historian: 17, sephand: 19.5, wellkill: 36, integrity: 37.6, bottomsup: 20.2, prv: 14.95, leakrate: 20.6 };   // topics by tab, menu and card; measured in the join of 6.6: flowline 25,162 B, cheminj 48,2xx B
 // 6.4: PRiSM has one topic per small tab, and its fields stand on different tabs: labels, coverage, marks and examples are compared view by view in
 // the test file named here; this file keeps texts, links, sizes and pictures.
 const OWN_PAGE_TEST = { prism: 'help-prism.test.js' };
@@ -573,6 +575,8 @@ SRC_OVERRIDE.welldyn = ['49-calc-welldyn.js'];
 // 6.6 (lane T1): the topics of the Test Data Sheet explain the cost card too, those of Well Comparison the batch run
 SRC_OVERRIDE.testlog = ['49-calc-testlog.js', '49-calc-testcost-ui.js'];
 SRC_OVERRIDE.wells = ['29-multiwell.js', '49-calc-batch-ui.js'];
+SRC_OVERRIDE.leakrate = ['49-calc-leakrate.js', '48-calc-leak.js'];      // 6.8
+SRC_OVERRIDE.welldepth = ['49-calc-welldepth.js'];
 // 6.0: the Well Schematic Builder: the page shell and its view modules (library, row, tally, well data, sheet, assembly records)
 SRC_OVERRIDE.schematic = ['49-calc-schem.js'].concat(fs.readdirSync(BUILD).filter((f) => /^49-calc-schem-ui-.*\.js$/.test(f)).sort());
 // PRiSM: the files that render or wire the steps the guide documents; buildup (key: PG_KEY): the page and its engines
@@ -823,7 +827,7 @@ function otherIssues(C, ctx) {
     if (size(t) > 1024) out.push(w + ': over 1 kB');
     (t.steps || []).forEach((s, j) => { if (s.route && !ctx.routes.has(s.route)) out.push(w + '.steps[' + j + ']: route ' + s.route + ' is not live'); });
   });
-  if ((C.factories || []).some((f) => f && f.group === 'start') && ((C.tasks || []).length < 10 || C.tasks.length > 31)) out.push('tasks: 10–31 "How do I…" tasks expected');   // 6.0: four Well Schematic Builder tasks (23 → 27)   // 5.6.1: the surge tank task (22 → 23, measured need)
+  if ((C.factories || []).some((f) => f && f.group === 'start') && ((C.tasks || []).length < 10 || C.tasks.length > 33)) out.push('tasks: 10–33 "How do I…" tasks expected');   // 6.0: four Well Schematic Builder tasks (23 → 27)   // 5.6.1: the surge tank task (22 → 23, measured need)
   (C.start || []).filter((t) => t.quick).forEach((t) => topicIssues('start ' + t.id, t, (m) => out.push(m), ''));
   const CK = new Set((C.COURSES || [['sim'], ['wellperf']]).map((c) => c[0]));
   (C.course || []).forEach((x, i) => {

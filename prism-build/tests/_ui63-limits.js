@@ -30,6 +30,7 @@ module.exports = {
     bottomsup: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
     'bottomsup/*': { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1.3 },
     casing: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },
+    ...Object.fromEntries(['leakrate', 'leakrate/test', 'leakrate/volume', 'leakrate/plan', 'welldepth', 'welldepth/depths', 'welldepth/lookup'].map((k) => [k, { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 }])),      // 6.8: the readings and the results slide in their own boxes
     integrity: { '1440x900': 1, '1280x720': 1.2, '1366x768': 1.1, '1366x633': 1.4 },      // 6.6
     'integrity/*': { '1440x900': 1.4, '1280x720': 1.95, '1366x768': 1.8, '1366x633': 2 },      // ④ with three steps: its result tables under the steps; 1280x720 1.8 → 1.95 (user test n12, n2: headings on two lines so that the unit can be read, and the line on the profile in use; measured 1.92)
     flowline: { '1440x900': 1, '1280x720': 1, '1366x768': 1, '1366x633': 1 },      // 6.6: each of the three tabs
@@ -152,6 +153,7 @@ module.exports = {
       testlog: { 'far first field': 1 },      // 6.6: four tabs, five buttons and seven answers stand before the fields; "+ Reading" and Enter lead into the sheet
       sepqc: { 'far first field': 1 },
       proving: { 'far first field': 1 },      // four tabs, five buttons and five answers stand before the runs
+      leakrate: { 'far first field': 1 }, welldepth: { 'far first field': 1 },      // 6.8: four hub tabs, tabs, two or three menus and four answers stand before the first field
       welldyn: { 'far first field': 1 },      // as for wts: the bar of a running model stands before the values
       wells: { 'far first field': 1 },
       wts: { 'far first field': 1 },      // the bar of a running test stands before the values

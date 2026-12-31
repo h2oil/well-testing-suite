@@ -16,7 +16,7 @@ const HUBS = {
   separators: ['sep', 'seprate', 'sephand'],
   electrical: ['gensz', 'cablesz', 'vdrop', 'elec'],
   perf: ['wellperf', 'oilipr', 'gasdeliv', 'gaslift'],   // Well Performance (docs/WELL-PERFORMANCE-PLAN.md §2.1, WP0)
-  tubulars: ['casing', 'integrity'],   // 5.2 Casing & Integrity (docs/V5X-PLAN.md V52-D1, §5.2.9 item 5): the hub row takes the casing slot
+  tubulars: ['casing', 'integrity', 'leakrate', 'welldepth'],   // 5.2 Casing & Integrity (docs/V5X-PLAN.md V52-D1, §5.2.9 item 5): the hub row takes the casing slot
 };
 const MAX_ROWS = 8;   // rows of the largest group: fits 1280×800 with every other group label shown
 
@@ -53,7 +53,7 @@ module.exports = [
       // 5.2 (docs/V5X-PLAN.md V52-D1, fixture _v5x-52-shapes.js ROUTE.visibleRows): the Casing & Integrity hub takes the casing slot — still 7 rows
       assert.deepStrictEqual(rows(grp(app, 'Well Test & Flowlines')).map((b) => b.getAttribute('data-p') || 'hub:' + b.getAttribute('data-hub')), ['wts', 'testlog', 'bottomsup', 'hub:tubulars', 'flowline', 'lineheat', 'pipesz'], 'Well Test & Flowlines: 7 rows');
       const wt = Array.from(grp(app, 'Well Test & Flowlines').querySelectorAll('.nav-btn')).map((b) => b.getAttribute('data-p') || 'hub:' + b.getAttribute('data-hub'));
-      assert.deepStrictEqual(wt, ['wts', 'testlog', 'bottomsup', 'hub:tubulars', 'casing', 'integrity', 'flowline', 'lineheat', 'pipesz'], 'the hub members follow the hub button');
+      assert.deepStrictEqual(wt, ['wts', 'testlog', 'bottomsup', 'hub:tubulars', 'casing', 'integrity', 'leakrate', 'welldepth', 'flowline', 'lineheat', 'pipesz'], 'the hub members follow the hub button');
       assert.strictEqual(text(hubBtn(app, 'tubulars').querySelector('span:last-child')), 'Casing & Integrity');
       assert.ok(!app.find('#sidebar .nav-group .nav-btn[data-p="releasenotes"]'), 'Release Notes not listed in a group');
       // plug-ins land in their place inside the group (host order), not at its end

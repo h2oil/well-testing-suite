@@ -9,6 +9,7 @@
 //   mount({id, table, cols, ids, max, what, over})  → {open(file)}
 //        ids(row, col) → id of the field; Import fills the table from its first row and empties the rows below; a block pasted into a cell goes from
 //        that cell to the right and down and leaves the rest. One calculation, one message, Undo puts everything back.
+//        before(text) → {text, note} | {error}: the page reads something of its own first (clock times, 6.8); after(result): it may change the rows that were read (a long record) or refuse them (error); put(result): Import hands the whole table over, the page writes it itself
 //        A line of averages or totals is no row and is named. A column with a list may say what it is without a word in the block: guess(row, values, given) → value.
 // Small parts the metering pages share:
 //   write(text, values, none) · offer(text, back)   values with a way back. A second press leaves the Undo of the first one; after an Undo the one before stands there again;
@@ -17,6 +18,7 @@
 //   aside(line, title)           a line that is always there: as a fold with that title, or out of sight without one. It stays in the report
 //   lists(root, {id: px})        a list with long texts gets the line, its name px wide; the whole text is its tooltip
 //   wrong(F)                     a tab with a field that is not right shows ✗
+//   notes(F)                     several "Notes" of a result under one line Method and limits (each stays a note of its own in the report: at most 600 characters, 6.8)
 //   opening(ids)                 do all these fields still hold what the page opened with?
 //   example(boxes, on)           these boxes hold example values: they stay out of every report (data-rp-example)
 // ════════════════════════════════════════════════════════════════════
@@ -89,6 +91,7 @@
     }
     function mount(o) {
         var t = o.table, b = $(o.id + '_pastebox'), back = null, K = G.WTS_perfkit, UI = G.WTS_ui; if (!t || !K || !UI) return { open: function () {} };
+        function get(text, at) { var b = o.before ? o.before(text) : null, r; if (b && b.error) return { rows: [], notes: [], bad: [], error: b.error }; r = read(b ? b.text : text, o.cols, { at: at, what: o.what[0] }); if (b && b.note) r.notes.push(b.note); if (o.after && !r.error) o.after(r); return r; }
         // rows → values of fields; over: the rows below the block are emptied
         function put(r, r0, all) {
             var v = {}, over = 0, used = 0, ask = {}; r.rows.forEach(function (x, j) { if (r0 + j >= o.max) { over++; return; } used++; x.forEach(function (y, c) {
@@ -102,12 +105,12 @@
         t.addEventListener('paste', function (e) {
             var d = e.clipboardData, x = d ? String(d.getData('text') || '') : '', f = e.target; if (!f || !f.matches || !f.matches('input,select') || !/[\t\n;]/.test(x.trim())) return; e.preventDefault(); e.stopPropagation(); var tr = f.closest('tr'), r0 = -1, c0 = 0;
             for (var j = 0; j < o.max; j++) for (var c = 0; c < o.cols.length; c++) if (o.ids(j, c) === f.id) { r0 = j; c0 = c; } if (!tr || r0 < 0) return;
-            var r = read(x, o.cols, { at: c0, what: o.what[0] }); if (r.error || !r.rows.length) { UI.done('Nothing was pasted. ' + (r.error || 'There is no row in it') + '.'); return; } put(r, r0, false);
+            var r = get(x, c0); if (r.error || !r.rows.length) { UI.done('Nothing was pasted. ' + (r.error || 'There is no row in it') + '.'); return; } put(r, r0, false);
         }, true);
         if (!b) return { open: function () {} };
         var ta = b.querySelector('textarea'), say = b.querySelector('[role=alert]'), fi = b.querySelector('input[type=file]');
         function close() { if (b.hidden) return; b.hidden = true; if (back && back.isConnected !== false && back.focus) back.focus({ preventScroll: true }); }
-        function go() { var r = read(ta.value, o.cols, { at: 0, what: o.what[0] }); if (r.error || !r.rows.length) { say.textContent = (r.error || 'There is no row in it') + '.'; ta.focus(); return; } if (!r.rows.some(function (x) { return x.some(function (y) { return y != null; }); })) { say.textContent = 'No value was read' + (r.bad.length ? ': ' + r.bad[0] : '') + '.'; return; } close(); put(r, 0, true); ta.value = ''; }
+        function go() { var r = get(ta.value, 0); if (r.error || !r.rows.length) { say.textContent = (r.error || 'There is no row in it') + '.'; ta.focus(); return; } if (!r.rows.some(function (x) { return x.some(function (y) { return y != null; }); })) { say.textContent = 'No value was read' + (r.bad.length ? ': ' + r.bad[0] : '') + '.'; return; } close(); if (o.put) o.put(r); else put(r, 0, true); ta.value = ''; }
         function file(f) { if (!f) return; if (f.size > 1048576) { say.textContent = 'This file is larger than 1 MB: it is no table of this kind.'; return; } if (/\.(xlsx?|ods|pdf|docx?)$/i.test(f.name)) { say.textContent = 'Only text files (.csv, .txt) are read here. In a workbook mark the cells, copy them and paste them above.'; return; } var R = new G.FileReader(); R.onload = function () { ta.value = String(R.result || ''); say.textContent = ''; go(); }; R.onerror = function () { say.textContent = 'The file cannot be read.'; }; R.readAsText(f); }
         fi.addEventListener('change', function (e) { e.stopPropagation(); var f = fi.files && fi.files[0]; file(f); fi.value = ''; });      // empty again: the same file can be chosen a second time
         ['input', 'change'].forEach(function (n) { ta.addEventListener(n, function (e) { e.stopPropagation(); if (n === 'input') say.textContent = ''; }); });
@@ -146,6 +149,9 @@
         Object.keys(map || {}).forEach(function (id) { var e = $(id), g = e && e.closest('.fg-item'); if (!g || g.__wide) return; g.__wide = true; g.style.gridColumn = '1 / -1'; if (big) { g.style.gridTemplateColumns = 'minmax(0,1fr)'; e.style.gridColumn = '1 / -1'; g.style.rowGap = '2px'; } else g.style.gridTemplateColumns = map[id] + 'px minmax(0,1fr)'; });      // with the larger letters of a touch screen the name stands over it
         [].forEach.call(root.querySelectorAll('.wts-line select'), function (e) { e.title = shown(e); });
     }
+    function notes(F) {
+        F.res.forEach(function (r) { var l = [].filter.call(r.querySelectorAll('.wts-fold'), function (x) { return /^Method and limits/.test((x.querySelector('.wts-fold-t') || x).textContent); }); l.slice(1).forEach(function (x) { var p = x.querySelector('.wts-fold-p'), q = l[0].querySelector('.wts-fold-p'); while (p && p.firstChild) q.appendChild(p.firstChild); x.remove(); }); });
+    }
     function wrong(F) { if (F.panes) [].forEach.call(F.root.querySelectorAll('.input-err'), function (e) { var p = e.closest('[data-wts-pane]'); if (p && F.root.contains(p)) p.getAttribute('data-wts-pane').split(/\s+/).forEach(function (t) { F.panes.mark(t, 'bad', 'an entry is not right'); }); });
         var l = F.root.querySelectorAll('.val-error li'), U = G.WTS_units, e = [].filter.call(F.root.querySelectorAll('.input-err'), function (x) { return shown(x) !== '' && x.getClientRects().length; })[0];      // a phone: the lines stand far below the fields, so one is said at its field too
         if (l.length === 1 && e && U && U.entryNote && l[0].getClientRects().length && l[0].getBoundingClientRect().top > G.innerHeight) U.entryNote(e, l[0].textContent);
@@ -157,7 +163,7 @@
         }); }; if (U && U.runCanonical) U.runCanonical(go); else go(); return same;
     }
     function example(boxes, on) { [].forEach.call(boxes || [], function (b) { if (!b) return; if (on) b.setAttribute('data-rp-example', ''); else b.removeAttribute('data-rp-example'); }); }
-    G.WTS_gridPaste = { opening: opening, example: example, read: read, box: box, mount: mount, cells: cells, write: write, offer: offer, closed: closed, aside: aside, lists: lists, wrong: wrong };
+    G.WTS_gridPaste = { opening: opening, example: example, read: read, box: box, mount: mount, cells: cells, write: write, offer: offer, closed: closed, aside: aside, lists: lists, wrong: wrong, notes: notes };
 })();
 
 // === SELF-TEST ===

@@ -536,6 +536,15 @@ checks.push(['5.4 WTS_wp_plan3d.mount present (built, or a Wave-0 stub answering
   if (detail) console.error('[schematic] after opening the page and loading the example:', detail);
   checks.push(['6.0 no timers 5 s after opening the Well Schematic Builder and loading the example', okTimers]);
 })();
+checks.push(['6.8 WTS_leak + WTS_leakrate_compute: a valve that leaks 6.39 scf/min, no pass without the unseen temperature change; WTS_calcRegistry.leakrate', (() => {
+  const e = win.WTS_calcRegistry && win.WTS_calcRegistry.leakrate, f = win.WTS_leakrate_compute; if (!win.WTS_leak || typeof f !== 'function' || !e || e.group !== 'Well Test & Flowlines' || typeof e.render !== 'function' || typeof win.calcLeakRate !== 'function') return false;
+  const go = (dT) => f({ what: 'sssv', mode: 'press', fill: 'gas', leak: 'gas', dir: 'in', psrc: 2500, sg: 0.65, co2: 0, h2s: 0, n2: 0, T: 80, dT, res: 1, uV: 2, H: 1480, rows: [500, 505, 511, 516, 521, 527, 532].map((p, k) => ({ n: k + 1, t: 5 * k, p, T: '' })), vol: { mode: 'typed', V: 75.2389 }, lim: { key: 'us_sssv' }, patm: 14.696 });
+  const a = go(1), b = go(''); return a.ok && Math.abs(a.q - 6.39146) < 1e-3 && a.verdict.st === 'ok' && b.verdict.st === 'warn';
+})()]);
+checks.push(['6.8 WTS_welldepth: a survey to TVD and back to every depth with that TVD; WTS_calcRegistry.welldepth', (() => {
+  const e = win.WTS_calcRegistry && win.WTS_calcRegistry.welldepth, W = win.WTS_welldepth; if (!W || !e || e.group !== 'Well Test & Flowlines' || typeof e.render !== 'function' || typeof win.calcWellDepth !== 'function') return false;
+  const p = W.survey([[0, 0, 0], [6000, 0, 0], [9000, 90, 0], [9500, 94, 0], [10000, 88, 0]]), m = p.ok && W.mdAt(p, 7890); return !!m && m.ok && m.md.length === 2 && Math.abs(m.md[0] - 8724.34) < 0.01 && Math.abs(W.at(p, 10000).tvd - 7883.691) < 0.01;
+})()]);
 checks.push(['WTS_calcRegistry.testlog in "Well Test & Flowlines"', !!(win.WTS_calcRegistry && win.WTS_calcRegistry.testlog &&
   win.WTS_calcRegistry.testlog.group === 'Well Test & Flowlines' && typeof win.WTS_calcRegistry.testlog.render === 'function')]);
 checks.push(['WTS_baseConditions.patm (no key → page default) + WTS_units.unitTable + WTS_wells.meta', (() => {

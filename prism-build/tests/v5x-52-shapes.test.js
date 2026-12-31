@@ -236,7 +236,7 @@ module.exports = [
       assert.ok(app.el('ig_root'), '#ig_root mounted');
       assert.ok(W.WTS_state && W.WTS_state.integrity, 'WTS_state.integrity published');
       const tabs = app.findAll('#hubTabs [role="tab"]').map((t) => t.getAttribute('data-hub-go'));
-      assert.deepStrictEqual(tabs, ['casing', 'integrity'], 'hub tab strip');
+      assert.deepStrictEqual(tabs, ['casing', 'integrity', 'leakrate', 'welldepth'], 'hub tab strip (6.8: Leak Rate and Well Depths)');
     },
   },
   {

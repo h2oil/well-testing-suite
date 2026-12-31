@@ -318,4 +318,6 @@ module.exports = {
   ...require('./_help66-t2.js'),
   // ── gascalc, fluid, gaspvt, scale, vessel, tank, pumpsz, arc, aircomp, gensz, cablesz, vdrop, elec, units, analogsig (lane P2 of 6.6) ──
   ...require('./_help66-p2.js'),
+  // ── leakrate, welldepth (release 6.8, group A) ──
+  ...require('./_help68-a.js'),
 };
