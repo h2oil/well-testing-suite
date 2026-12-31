@@ -153,10 +153,11 @@
             return '<tr><td>' + x.n + '</td><td>' + sig(x.t, 5) + '</td>' + (press ? '<td>' + f(cv(x.p - r.atm, 'pressureG'), m ? 0 : r.input.res < 1 ? 2 : 0) + '</td><td>' + (x.est ? '(' : '') + f(cv(x.T, 'temperature'), 1) + (x.est ? ')' : '') + '</td>' : '') + '<td>' + f(s * r.y[i] * k, d) + '</td><td>' + f(s * (r.y[i] - r.fit.a - r.fit.b * x.t) * k, d) + '</td></tr>'; }).join('') + '</tbody></table></div>');
     }
     function volumeBox(r) {
-        var V = r.vol, h = row('Closed volume', show(V.V, 'volumeFt3', 'ft³', 4)); if (V.rows.length) { V.rows.forEach(function (x) { h += row('Row ' + x.n + (x.ann ? ', between two pipes' : ', inside'), show(x.V, 'volumeFt3', 'ft³', 4) + ' (' + show(x.V / 5.614583, 'volume', 'bbl', 4) + ')'); }); if (V.extra) h += row('Extra', show(V.extra, 'volumeFt3', 'ft³', 4)); }
+        var V = r.vol, h = row('Closed volume', show(V.V, 'volumeFt3', 'ft³', 4)); if (V.rows.length) { V.rows.forEach(function (x) { h += row('Row ' + x.n + (x.ann ? ', between two pipes' : ', inside'), show(x.V, 'volumeFt3', 'ft³', 4) + (metric() ? '' : ' (' + show(x.V / 5.614583, 'volume', 'bbl', 4) + ')')); }); if (V.extra) h += row('Extra', show(V.extra, 'volumeFt3', 'ft³', 4)); }
         if (V.cap !== null) h += row('Gas over the liquid', show(V.cap, 'volumeFt3', 'ft³', 4));
-        if (r.ok && r.mode === 'press' && r.input.fill === 'liquid') { var c = r.v.c + r.v.cp; h += row('Pumped for ' + W.p(100, 3), show(V.V * c * 100 * G.WTS_leak.GAL_FT3, 'volumeSmall', 'gal', 3) + (r.stiff ? ' (measured)' : ' (worked out)')) + row('Pressure change per ' + show(1, 'tempDelta', '°F', 2), W.p(r.al / c)); }
-        else if (r.ok && r.mode === 'press' && r.input.fill === 'gas') h += row('Pressure change per ' + show(1, 'tempDelta', '°F', 2), W.p(-r.dNdT / r.dNdp));
+        var deg = metric() ? 1.8 : 1, perDeg = 'Pressure change per 1 ' + lab('tempDelta', '°F');      // one degree of the unit system, not 0.56 °C
+        if (r.ok && r.mode === 'press' && r.input.fill === 'liquid') { var c = r.v.c + r.v.cp; h += row('Pumped for ' + W.p(100, 3), show(V.V * c * 100 * G.WTS_leak.GAL_FT3, 'volumeSmall', 'gal', 3) + (r.stiff ? ' (measured)' : ' (worked out)')) + row(perDeg, W.p(r.al / c * deg)); }
+        else if (r.ok && r.mode === 'press' && r.input.fill === 'gas') h += row(perDeg, W.p(-r.dNdT / r.dNdp * deg));
         return box('Closed Volume', h);
     }
     function planBox(r) {
@@ -225,8 +226,9 @@
         return { text: heads.concat(out).map(function (r) { return r.map(function (x) { return x; }).join('\t'); }).join('\n').replace(/(^|\t)(\d+\.\d+)(?=\t)/g, function (x, a, b) { return c === 0 && !a && decimalComma() ? a + b.replace('.', ',') : x; }), note: 'clock times counted from the first reading' + (over ? ', over midnight' : '') };
     }
     function decimalComma() { var f = G.WTS_numFormat; return !!(f && f.decimalComma && f.decimalComma()); }
-    // two columns called t: the first is the time. One t beside a column of time is the temperature
+    // two columns called t: the first is the time. One t beside a column of time is the temperature, and so is a t with °C or °F
     function names(h) {
+        var was = h.join('\t'); h = h.map(function (x) { return String(x).replace(/^\s*t(?=\s*[(\[]\s*(deg\.?\s*|°\s*)?[cf]\s*[)\]]\s*$)/i, 'Temperature'); }); if (h.join('\t') !== was) h.__new = true;
         var t = [], time = false; h.forEach(function (x, i) { var w = String(x).toLowerCase().replace(/[(\[].*$/, '').trim(); if (w === 't') t.push(i); if (/^(time|elapsed|min|dt|clock|date)/.test(w)) time = true; }); if (!t.length || (t.length === 1 && !time)) return h; var o = h.slice(), re = /^\s*t/i; o.__new = true;
         t.forEach(function (i, k) { o[i] = String(o[i]).replace(re, !time && !k ? 'Time' : 'Temperature'); }); return o;
     }
@@ -350,9 +352,9 @@
         if (!r.ok) { var P = r.plan; if (r.errors.length || !P || !P.ok) return [{ label: 'Leak rate', value: '—', open: 'test' }, { label: 'Limit', value: r.limit || str('lr_lim') ? short() : '—', open: 'test' }, { label: 'Verdict', value: '—', open: 'test' }, { label: 'Closed volume', value: r.vol && r.vol.ok ? show(r.vol.V, 'volumeFt3', 'ft³', 3) : '—', open: 'volume' }];
             return [{ label: 'Change at limit', value: W.p(Math.abs(P.rise)) + '/min', open: 'plan', st: P.codes.length ? 'warn' : null, title: 'Pressure change a minute with a leak at the limit' }, { label: 'Shortest time', value: W.min(P.tNeed), open: 'plan', title: 'Shortest useful time of the test' }, { label: 'After 30 min', value: P.at[1].full ? 'other side reached' : psig(P.at[1].p), open: 'plan', title: 'Pressure after 30 min with a leak at the limit' }, { label: 'Closed volume', value: show(P.V, 'volumeFt3', 'ft³', 3), open: 'volume' }]; }
         var v = r.verdict, w = v.code === 'V-5' && v.st === 'bad' ? 'a leak is seen' : v.code === 'V-5' && v.st === 'ok' ? 'no leak seen' : v.st ? VW[v.st] || { 'V-2': 'too close to call', 'V-3': 'no pass yet', 'V-5': 'no pass yet' }[v.code] || 'no verdict' : 'no limit chosen';
-        var lk = pmRate(r.q, r.U, r.gas), cut = lk.lastIndexOf(' '); return [{ label: 'Leak rate (' + lk.slice(cut + 1) + ')', value: lk.slice(0, cut), open: 'test', st: st, title: 'Leak rate with its uncertainty, 95 %' + (st ? '. Example, not in the report' : '') }, { label: 'Limit', value: short(), open: 'test', st: st, title: 'The limit you chose' }, { label: 'Verdict', value: w, st: st || v.st || null, open: 'test', at: '.pgk-say .pgk-l', title: v.text || 'Choose a limit' }]
+        var lk = pmRate(r.q, r.U, r.gas), cut = lk.lastIndexOf(' '); return [{ label: 'Leak rate (' + lk.slice(cut + 1) + ')', value: lk.slice(0, cut), open: 'test', st: st, title: 'Leak rate with its uncertainty, 95 %' + (st ? '. Example, not in the report' : '') }, { label: 'Limit', value: short(), open: 'test', st: st, title: 'The limit you chose: ' + limitText(r.limit) }, { label: 'Verdict', value: w, st: st || v.st || null, open: 'test', at: '.pgk-say .pgk-l', title: v.text || 'Choose a limit' }]
             .concat(r.mode === 'press' ? [{ label: 'Temp. alone', value: fin(r.dTstar) ? (r.dTstar >= 0 ? '+' : '−') + show(Math.abs(r.dTstar), 'tempDelta', '°F', 3) : r.tNoSide > 0 ? 'over ' + show(200, 'tempDelta', '°F') : 'over −' + show(60, 'tempDelta', '°F'), st: st, open: 'test', title: 'Could a temperature change explain it? This change alone, without any leak, gives the last pressure' }] : [{ label: 'At most', value: W.rate(r.atMost, r.gas, true), st: st, open: 'test' }]);
-        function short() { var k = str('lr_lim'), l = r.limit || (k && str('lr_leak') ? G.WTS_leak.limitOf(r.input.lim, r.input.leak) : null); return !l ? k ? 'chosen' : 'none chosen' : l.err ? '—' : l.zero ? 'no leak' : sig(l.v, 4) + ' ' + l.u; }
+        function short() { var k = str('lr_lim'), l = r.limit || (k && str('lr_leak') ? G.WTS_leak.limitOf(r.input.lim, r.input.leak) : null); return !l ? k ? 'chosen' : 'none chosen' : l.err ? '—' : l.zero ? 'no leak' : metric() && l.key !== 'own' && l.u === 'scf/min' && l.q ? W.rate(l.q, true) : sig(l.v, 4) + ' ' + l.u; }
     }
     var W_IN = { test: '600px', volume: '600px', plan: '340px' };
     function wide(t, F) { var io = F.out && F.out.parentNode; if (io && io.style) { io.style.setProperty('--wts-in', W_IN[t]); var sd = F.root.querySelector('.lr-side'); if (sd) sd.classList.toggle('is-shut', t !== 'test'); if (G.WTS_ui && G.WTS_ui.refit) G.WTS_ui.refit(); } }
@@ -396,7 +398,7 @@
     if (D && D.addEventListener) { D.addEventListener('wts:unit-system-changed', function () { if ($('lr_root') && LAST) { G.calcLeakRate(); var F = frame(); if (F) F.after(); } }); D.addEventListener('h2oil:pagechange', function () { if ($('lr_root')) height(); });
         // gauge pressures are taken to absolute with the pressure of the site
         D.addEventListener('wts:site-patm-changed', function () { if ($('lr_root')) { G.calcLeakRate(); var F = frame(); if (F) F.after(); } else if (G.WTS_shell && G.WTS_shell.markStale) G.WTS_shell.markStale([KEY], 'site atmospheric pressure'); }); }
-    G.WTS_leakrate_page = { last: function () { return LAST; }, clock: clock, group: group, pieces: pieces };
+    G.WTS_leakrate_page = { last: function () { return LAST; }, clock: clock, group: group, names: names, pieces: pieces };
     G.WTS_calcRegistry = G.WTS_calcRegistry || {};
     G.WTS_calcRegistry[KEY] = { key: KEY, title: TITLE, navTitle: 'Leak Rate', sub: SUB, group: 'Well Test & Flowlines', icon: '&#8681;', badge: 'Leak test', bc: 'dc-b-green', desc: 'Leak past a closed downhole valve, plug or packer from a build-up, a meter or bubbles, with its uncertainty, against the limit you choose; and how long the test has to last.', render: render };
 })();

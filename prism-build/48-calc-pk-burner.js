@@ -26,7 +26,7 @@
     function u(v, cat, d, imp, dM) { var U = G.WTS_units; if (metric() && U.format) { var f = U.format(v, cat); return num(f.value, dM == null ? d : dM) + ' ' + f.label; } return num(v, d) + ' ' + imp; }
     function lenN(m) { return m == null ? 'not reached' : metric() ? num(m, 1) : num(m / FT, 0); }
     function len(m) { return m == null ? 'not reached' : lenN(m) + (metric() ? ' m' : ' ft'); }
-    function heat(k) { return metric() ? num(k, 2) + ' kW/m²' : num(k / KB, 0) + ' Btu/hr/ft²'; }
+    function heat(k) { var b = k / KB; return metric() ? num(k, 2) + ' kW/m²' : num(b > 1e4 ? Number(b.toPrecision(3)) : b, 0) + ' Btu/hr/ft²'; }
     function release(kW) { return metric() ? num(kW / 1000, 1) + ' MW' : num(kW * 3412.14 / 1e6, kW * 3412.14 >= 1e9 ? 0 : 1) + ' MMBtu/hr'; }
     function btu(t) { var m = !t.custom && /^(\d+) BTU/.exec(t.lbl); return m ? +m[1] : t.lev / KB; }
     function lev(t) { return metric() ? num(t.lev, 2) + ' kW/m²' : num(btu(t), 0) + ' Btu/hr/ft²'; }
@@ -90,7 +90,7 @@
     function answers(fp) {
         var r = fp && fp.burner, d = '—', at = function (w) { var x = r && r.rail[w]; return !x ? d : x.flame ? 'in the flame' : heat(x.dry); }, st = function (w) { var x = r && r.rail[w]; return !x ? null : x.flame || x.dry > 6.31 ? 'bad' : x.dry > 1.58 ? 'warn' : 'ok'; }, low = r ? r.reach(1.58, 'toward') : null;
         return [{ label: 'Heat release', value: r ? release(r.Q_kW) : d, open: 'rad', at: '#fb_b_heat .rrow' }, { label: r && r.rail.toward.flame ? 'Flame, reaches the rail' : 'Flame', value: r ? len(r.L_m) : d, st: r && r.rail.toward.flame ? 'bad' : null, open: 'rad', at: '#fb_b_heat .rrow:nth-of-type(4)', title: 'Length of the flame. It reaches the rail when the wind blows towards it' },
-            { label: 'Rail, wind towards', value: at('toward'), st: st('toward'), open: 'rad', at: '#fb_b_rail .rrow', title: 'Heat at the rail without a water screen, wind from the burner to the rail' }, { label: 'Rail, wind along', value: at('along'), st: st('along'), open: 'rad', at: '#fb_b_rail .rrow:nth-of-type(2)', title: 'Heat at the rail without a water screen, wind along the rail' },
+            { label: 'Rail, towards', value: at('toward'), st: st('toward'), open: 'rad', at: '#fb_b_rail .rrow', title: 'Heat at the rail without a water screen, wind from the burner to the rail' }, { label: 'Rail, along', value: at('along'), st: st('along'), open: 'rad', at: '#fb_b_rail .rrow:nth-of-type(2)', title: 'Heat at the rail without a water screen, wind along the rail' },
             { label: metric() ? '1.58 kW/m², at most' : '500 Btu, at most', value: low ? len(low.x) : d, open: 'rad', at: '#fb_b_reach tr[data-lev="1.58"]', title: 'Farthest distance from the burner head of 500 Btu/hr/ft² (1.58 kW/m²), wind towards the people, no water. Beyond it people may stay in normal clothing' }];
     }
     function csv(fp) {
