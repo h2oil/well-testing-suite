@@ -74,7 +74,7 @@
         flare: { fl_mw: gasFlare(function (g) { return Number(g.M.toFixed(3)); }), fl_nhv: gasFlare(function (g) { return Number(g.lhv.toFixed(1)); }), fb_nhv: function (g) { return oilFlare() ? Number(g.lhv.toFixed(1)) : { skip: true }; } },
         flareghg: (function () { var o = {}; ['c1', 'c2', 'c3', 'ic4', 'nc4', 'ic5', 'nc5', 'c6', 'c7', 'co2', 'n2', 'h2s'].forEach(function (k) { o['fe_' + k] = function (g) { return g.comp.x[k] || 0; }; }); o.fe_c7n = function (g) { return g.comp.m7 ? Number(((g.comp.m7 - 2.016) / 14.027).toFixed(2)) : 7; }; return o; })(),
         flamearr: { fa_mw: function (g) { return Number(g.M.toFixed(3)); } },
-        leakrate: { lr_sg: sg, lr_co2: two('co2'), lr_h2s: two('h2s'), lr_n2: two('n2') }, h2sroe: { hs_ppm: ppm, hs_fppm: ppm, hs_sin: ppm },
+        leakrate: { lr_sg: sg, lr_co2: two('co2'), lr_h2s: two('h2s'), lr_n2: two('n2') }, h2sroe: { hs_ppm: ppm, hs_fppm: ppm, hs_sin: function (g) { return g.h2s > 10 ? { why: 'this card ends at 100,000 ppm' } : ppm(g); } },
         // every gas source of the noise page that is in use: it is the gas of one well
         noise: [1, 2, 3, 4, 5, 6].reduce(function (o, n) { o['ns_s' + n + '_sg'] = function (g) { var e = $('ns_s' + n + '_kind'); return e && /^(choke|valve|psvline|vent)$/.test(e.value) ? sg(g) : { skip: true }; }; return o; }, {}),
         hydrate: { wts_hydrate_sg: sg }, cheminj: { cj_sg: sg, cj_co2: two('co2'), cj_h2s: function (g) { return Math.round(g.h2s * 1e4); }, cj_n2: two('n2') },
@@ -92,7 +92,7 @@
                 rows: function () { var g = S.get() || {}, l = K.rowsOf(map(), g), n = S.not(g); return n && l.length ? l.concat(n) : l; }, done: function (n) { taken(r, n); } });
         });
         // the mass flow of the tab Mass and volume, also from the side of the relief valve
-        T.register({ id: 'prv_mass', page: 'gaspvt', label: 'Gas PVT, mass and volume', hint: 'mass flow to relieve', to: ['prv'], ready: function () { var m = G.WTS_state && G.WTS_state.gasmass, l = G.WTS_panes && G.WTS_panes.list ? G.WTS_panes.list().filter(function (x) { return x.key === 'prv'; })[0] : null; if (l && l.id !== 'gas') return { ok: false, why: 'Only for gas' }; return m && m.ok && m.lbh > 0 && K.saved('gaspvt').gm_on === '1' ? { ok: true } : { ok: false, why: 'No rate was entered there yet' }; }, rows: function () { return [K.row('pg_w', Number(G.WTS_state.gasmass.lbh.toPrecision(6)))]; } });
+        T.register({ id: 'prv_mass', page: 'gaspvt', label: 'Gas PVT, mass and volume', hint: 'mass flow to relieve', to: ['prv'], ready: function () { var m = G.WTS_state && G.WTS_state.gasmass, l = G.WTS_panes && G.WTS_panes.list ? G.WTS_panes.list().filter(function (x) { return x.key === 'prv'; })[0] : null; if (l && l.id !== 'gas') return { ok: false, why: 'Only for gas' }; var c = C.get(), f = K.saved('gaspvt'); if (m && f.gm_src === 'comp' && !(c && c.ts <= m.ts)) return { ok: false, why: 'The composition was changed: open Gas PVT once' }; return m && m.ok && m.lbh > 0 && f.gm_on === '1' ? { ok: true } : { ok: false, why: 'No rate worked out there yet' }; }, rows: function () { return [K.row('pg_w', Number(G.WTS_state.gasmass.lbh.toPrecision(6)))]; } });
     }
     var USED = 'wts_gascomp_used';
     function used() { try { var o = JSON.parse(G.localStorage.getItem(USED) || 'null'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
