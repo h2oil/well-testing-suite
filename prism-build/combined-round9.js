@@ -15482,7 +15482,7 @@ example: { title: 'Three numbers for one oil', set: FL, setup: ['The page as it 
 problems: ['A calculator says “typical values, not in the report”~Nobody typed into it yet. Press these words, or type a value, and the report takes it. **take out of the report** in the same place puts it out again.', '“GOR is too low for the Standing correlation”~The GOR is under the range of the formula. Check the number and its unit.',
 'Which shrinkage goes into the test report?~The one measured on location. Use this one to check it, or when nothing was measured.', 'The API differs from the last test~Check the temperature first, then water in the sample. One per cent of water makes the oil look heavier.'] }] },
 
-gaspvt: { route: 'gaspvt', reviewed: V, reviewedSrc: 'b4e3a270', units: 'dual', keywords: ['Z-factor', 'DAK', 'Hall-Yarborough', 'sour gas', 'Fpv', 'Bg', 'gas density', 'viscosity', 'speed of sound', 'Cp/Cv', 'gas analysis', 'composition', 'heating value', 'Wobbe', 'LFL', 'hydrate', 'mass flow', 'mass rate', 'kg/h', 'lb/h', 'molecular weight', 'kmol', 'Sm3', 'Nm3'],
+gaspvt: { route: 'gaspvt', reviewed: V, reviewedSrc: 'b4e3a270', units: 'dual', keywords: ['Z-factor', 'DAK', 'Hall-Yarborough', 'sour gas', 'Fpv', 'Bg', 'gas density', 'viscosity', 'speed of sound', 'Cp/Cv', 'gas analysis', 'composition', 'heating value', 'Wobbe', 'LFL', 'hydrate', 'mass flow', 'mass rate', 'kg/h', 'molecular weight', 'kmol', 'Sm3', 'Nm3'],
 purpose: 'Properties of natural gas from its gravity or from its analysis: Z, density, viscosity, heating value, hydrates. A gas rate in all units.', boldExempt: ['Import', 'Undo', 'Set to 100 %', 'mol %'],
 notDocumented: [{ id: 'gp_calc', why: 'the page calculates after every entry; the button has no place on the screen' }, { id: 'gm_u', why: 'the unit of the rate, in the row of the rate' }, { pattern: '^gk_(ic4|nc4|ic5|nc5|c6|h2o|h2|he)$', why: 'like the other components, mol % of the analysis' }],
 refs: [{ std: 'DAK (1975); Hall–Yarborough (1973); Wichert–Aziz (1972)', note: 'Z' }, { std: 'AGA Report No. 3', note: 'Fpv' }, { std: 'Kay (1936); Riazi–Daubert (1987)', note: 'critical point of the analysis, C7+' }, { std: 'Le Chatelier', note: 'lower flammable limit' }, { std: 'Munck et al. (1988)', note: 'hydrates' }], related: ['gascalc', 'aga3', 'hydrate', 'cheminj', 'flareghg'],
@@ -15527,7 +15527,7 @@ inputs: ['Rate~gm_q~~5~Volume, mass or moles per hour or day. The unit is in the
 outputs: ['MMscf/d to Nm³/h~Volumes at standard conditions. Sm³ uses the basis of the Units menu, Nm³ is at {{32|temperature}}.', 'lb/h, kg/h, t/d~Mass. For relief valves, flares and dispersion.', 'lbmol/h, kmol/h~Moles. For process work.', 'Density at standard conditions~Mass of one standard volume.'],
 verdicts: ['✗~No composition for this well~Choose **Gravity**, or type the analysis on the tab **Composition**.', '✗~adds up to~The analysis is not complete. Correct it on the tab **Composition**.', '✗~is not complete~C7+ or a component is wrong. Correct it on the tab **Composition**.'],
 method: ['Every unit goes through moles. One day has 24 hours.'], limits: ['For gas only. Liquid that drops out has to be taken off first.'],
-example: { title: 'Mass of a wet gas', set: { gm_q: 5, gm_u: 'MMscf/d', gm_src: 'grav', gm_sg: 0.7594, gm_vol: 'ideal' }, setup: ['**Rate** 5, unit MMscf/d, gravity 0.7594.'], result: ['The line lb/h says 12,076, kg/h 5,477 and t/d 131.5.', 'The line kmol/h says 249.0. It does not depend on the gravity.'], check: { kind: 'flow', name: 'mass' } },
+example: { title: 'Mass of a wet gas', set: { gm_q: 5, gm_u: 'MMscf/d', gm_src: 'grav', gm_sg: 0.7594, gm_vol: 'ideal', gm_on: '1' }, setup: ['**Rate** 5, unit MMscf/d, gravity 0.7594.'], result: ['The line lb/h says 12,076, kg/h 5,477 and t/d 131.5.', 'The line kmol/h says 249.0. It does not depend on the gravity.'], check: { kind: 'flow', name: 'mass' } },
 problems: ['The number differs from another program~Compare the standard temperature first: {{60|temperature}} and {{32|temperature}} are 6 % apart.', 'The rate is wet gas with water~Take the water off, or type it as a component on the tab **Composition**.'] }] },
 
 scale: { route: 'scale', reviewed: V, reviewedSrc: '282b5f8d', units: 'dual', keywords: ['water analysis', 'saturation index', 'calcite', 'barite', 'gypsum', 'Langelier', 'Stiff-Davis', 'Oddo-Tomson', 'charge balance'],
@@ -16347,7 +16347,7 @@ water = Object.assign({}, gas, { lr_fill: 'liquid', lr_leak: 'liquid', lr_psrc: 
 var KIND = { V: 'volumeFt3', G: 'volumeSmall', T: 'tempDelta' };      // kinds that topicOf() does not know
 function more(g) { g.topics.forEach(function (t) { t.inputs = t.inputs.map(function (x) { var a = x.split('~'), c = KIND[a[2]]; return !c ? x : { label: a[0], id: a[1], cat: c, def: a[3] ? '{{' + a[3] + '|' + c + '}}' : undefined, text: a[4] }; }); }); return g; }
 return { guides: {
-leakrate: more({ route: 'leakrate', reviewed: 'v6.8', reviewedSrc: 'f076a39b', units: 'dual', keywords: ['inflow test', 'negative test', 'safety valve', 'SCSSV', 'DHSV', 'plug', 'build-up', 'leak-off', 'bubble test', '15 scf/min', '400 cm³/min'],
+leakrate: more({ route: 'leakrate', reviewed: 'v6.8', reviewedSrc: '6de396fe', units: 'dual', keywords: ['inflow test', 'negative test', 'safety valve', 'SCSSV', 'DHSV', 'plug', 'build-up', 'leak-off', 'bubble test', '15 scf/min', '400 cm³/min'],
 purpose: 'How much leaks past a closed valve, plug or packer, how sure that is, and whether it is below the limit you choose.',
 notDocumented: [{ id: 'lr_what', why: 'one word for the report; it sorts the list of limits' }, { id: 'lr_name', why: 'free text for the report' }, { pattern: '^lr_(co2|h2s|n2)$', why: 'shares of the gas, in the line of the gas gravity' }, { pattern: '^lr_(tm|to|bk|lim_u)$', why: 'second half of the field beside it' }],
 topics: [{ id: 'test', title: 'Leak of a barrier', alias: ['page', 'leakrate'],
@@ -20651,7 +20651,9 @@ problems: ['The charts are empty~The test just started or stands on hold.', 'A c
     }
     function row(id, v) {
         var e = $(id), l = e && e.closest('.fg-item') && e.closest('.fg-item').querySelector('label'), isList = e && e.tagName === 'SELECT'; if (!isList && v != null && isFinite(+v) && v !== '') v = even(e, v); else if (!isList) v = null;
-        return { id: id, label: called(e, l), now: textOf(id, stored(id)), next: v == null ? '' : textOf(id, v), value: e && v != null ? v : null };
+        // 6.8: a field whose unit never changes has it in its label only ("H2S in gas (ppm mol)"): it stands behind the numbers of the box, so 80,000 is not read as per cent
+        var un = !isList && l && !e.getAttribute('data-wts-unit-cat') ? /\((ppm[^()]*|mol ?%|%)\)\s*$/i.exec(words(l)) : null, say = function (x) { return un && x !== '' ? x + ' ' + un[1] : x; };
+        return { id: id, label: called(e, l), now: say(textOf(id, stored(id))), next: v == null ? '' : say(textOf(id, v)), value: e && v != null ? v : null };
     }
     function rowsOf(map, get) { return Object.keys(map).map(function (id) { var m = map[id], v; if (!$(id)) return null; try { v = typeof m === 'function' ? m(get) : get[m]; } catch (e) { v = null; } if (v && v.skip) return null; if (!v || !v.why) return row(id, v); var r = row(id, null); r.why = v.why; return r; }).filter(something); }      // {why: text}: a value that stays, with its reason; {skip: true}: a field that does not count now, no line for it (6.8)
     function something(r) { return !!r && !(r.value == null && r.now === ''); }      // nothing here and nothing there: no line in the box
@@ -62167,8 +62169,9 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
     function volumeBox(r) {
         var V = r.vol, h = row('Closed volume', show(V.V, 'volumeFt3', 'ft³', 4)); if (V.rows.length) { V.rows.forEach(function (x) { h += row('Row ' + x.n + (x.ann ? ', between two pipes' : ', inside'), show(x.V, 'volumeFt3', 'ft³', 4) + (metric() ? '' : ' (' + show(x.V / 5.614583, 'volume', 'bbl', 4) + ')')); }); if (V.extra) h += row('Extra', show(V.extra, 'volumeFt3', 'ft³', 4)); }
         if (V.cap !== null) h += row('Gas over the liquid', show(V.cap, 'volumeFt3', 'ft³', 4));
-        if (r.ok && r.mode === 'press' && r.input.fill === 'liquid') { var c = r.v.c + r.v.cp; h += row('Pumped for ' + W.p(100, 3), show(V.V * c * 100 * G.WTS_leak.GAL_FT3, 'volumeSmall', 'gal', 3) + (r.stiff ? ' (measured)' : ' (worked out)')) + row('Pressure change per ' + show(1, 'tempDelta', '°F', 2), W.p(r.al / c)); }
-        else if (r.ok && r.mode === 'press' && r.input.fill === 'gas') h += row('Pressure change per ' + show(1, 'tempDelta', '°F', 2), W.p(-r.dNdT / r.dNdp));
+        var deg = metric() ? 1.8 : 1, perDeg = 'Pressure change per 1 ' + lab('tempDelta', '°F');      // one degree of the unit system, not 0.56 °C
+        if (r.ok && r.mode === 'press' && r.input.fill === 'liquid') { var c = r.v.c + r.v.cp; h += row('Pumped for ' + W.p(100, 3), show(V.V * c * 100 * G.WTS_leak.GAL_FT3, 'volumeSmall', 'gal', 3) + (r.stiff ? ' (measured)' : ' (worked out)')) + row(perDeg, W.p(r.al / c * deg)); }
+        else if (r.ok && r.mode === 'press' && r.input.fill === 'gas') h += row(perDeg, W.p(-r.dNdT / r.dNdp * deg));
         return box('Closed Volume', h);
     }
     function planBox(r) {
@@ -62354,7 +62357,7 @@ Object.assign(H,{onShow:fill,renderBook,print,printRun:run,printItems:items,book
         var v = r.verdict, w = v.code === 'V-5' && v.st === 'bad' ? 'a leak is seen' : v.code === 'V-5' && v.st === 'ok' ? 'no leak seen' : v.st ? VW[v.st] || { 'V-2': 'too close to call', 'V-3': 'no pass yet', 'V-5': 'no pass yet' }[v.code] || 'no verdict' : 'no limit chosen';
         var lk = pmRate(r.q, r.U, r.gas), cut = lk.lastIndexOf(' '); return [{ label: 'Leak rate (' + lk.slice(cut + 1) + ')', value: lk.slice(0, cut), open: 'test', st: st, title: 'Leak rate with its uncertainty, 95 %' + (st ? '. Example, not in the report' : '') }, { label: 'Limit', value: short(), open: 'test', st: st, title: 'The limit you chose: ' + limitText(r.limit) }, { label: 'Verdict', value: w, st: st || v.st || null, open: 'test', at: '.pgk-say .pgk-l', title: v.text || 'Choose a limit' }]
             .concat(r.mode === 'press' ? [{ label: 'Temp. alone', value: fin(r.dTstar) ? (r.dTstar >= 0 ? '+' : '−') + show(Math.abs(r.dTstar), 'tempDelta', '°F', 3) : r.tNoSide > 0 ? 'over ' + show(200, 'tempDelta', '°F') : 'over −' + show(60, 'tempDelta', '°F'), st: st, open: 'test', title: 'Could a temperature change explain it? This change alone, without any leak, gives the last pressure' }] : [{ label: 'At most', value: W.rate(r.atMost, r.gas, true), st: st, open: 'test' }]);
-        function short() { var k = str('lr_lim'), l = r.limit || (k && str('lr_leak') ? G.WTS_leak.limitOf(r.input.lim, r.input.leak) : null); return !l ? k ? 'chosen' : 'none chosen' : l.err ? '—' : l.zero ? 'no leak' : metric() && l.u === 'scf/min' && l.q ? W.rate(l.q, true) : sig(l.v, 4) + ' ' + l.u; }
+        function short() { var k = str('lr_lim'), l = r.limit || (k && str('lr_leak') ? G.WTS_leak.limitOf(r.input.lim, r.input.leak) : null); return !l ? k ? 'chosen' : 'none chosen' : l.err ? '—' : l.zero ? 'no leak' : metric() && l.key !== 'own' && l.u === 'scf/min' && l.q ? W.rate(l.q, true) : sig(l.v, 4) + ' ' + l.u; }
     }
     var W_IN = { test: '600px', volume: '600px', plan: '340px' };
     function wide(t, F) { var io = F.out && F.out.parentNode; if (io && io.style) { io.style.setProperty('--wts-in', W_IN[t]); var sd = F.root.querySelector('.lr-side'); if (sd) sd.classList.toggle('is-shut', t !== 'test'); if (G.WTS_ui && G.WTS_ui.refit) G.WTS_ui.refit(); } }
