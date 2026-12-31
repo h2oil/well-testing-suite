@@ -33,4 +33,8 @@ module.exports = [
     P = W.survey(T(app, [[3000, 24, 10], [3100, 24, 10]])); assert.ok(P.front); assert.match(P.warnings[0].text, /starts at 3,000 ft with 24°.*TVD is not known/); P = W.survey(T(app, [[0, 0, 0], [100, 0, 0], [200, 40, 0]])); assert.match(P.warnings[0].text, /Row 3: the angle jumps \(40°\/100 ft\)/);
     assert.strictEqual(W.digit(T(app, [100, 200])), 1); assert.strictEqual(W.digit(T(app, [100.5, 200])), 0.1); assert.strictEqual(W.digit(T(app, [100.25, 1.1])), 0.01); assert.strictEqual(W.pairs(T(app, [[0, 0], [100, 99.9]])).res, 0.1);
   } },
+  { name: 'DP7 the deepest point lies between two stations when the hole passes the horizontal there', wp: WP, run(app, assert) {
+    const W = E(app), P = W.survey(T(app, [[0, 0, 0], [4000, 80, 0], [5000, 100, 0]])), d = W.deepest(P); assert.near(d.md, 4500, 1e-4); assert.near(d.tvd - P.stations[1].tvd, 1000 / (20 * Math.PI / 180) * (1 - Math.sin(80 * Math.PI / 180)), 1e-6); assert.ok(d.tvd > P.stations[2].tvd); assert.near(W.mdAt(P, 1e5 / 2).deepest, d.tvd, 1e-6);
+    const Q = W.survey(T(app, X.D3.rows)), e = W.deepest(Q); assert.strictEqual(e.md, 9000); assert.near(e.tvd, 7909.859, 1e-3);
+  } },
 ];

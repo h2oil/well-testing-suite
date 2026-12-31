@@ -15,7 +15,8 @@
 //   F = (e^S − 1)/S, S = 0.01875·γ·H/(Z·T): weight of the gas column of true vertical height H (H blank → F = 1).
 //   For a volume full of gas at one temperature this is q[scf/h] = 2122·V/(T·t)·(p2/Z2 − p1/Z1), the formula of the subsurface valve standard; for a volume
 //   full of liquid V·[(c + c_p)·Δp − α·ΔT].
-// UNCERTAINTY   95 %, separate parts added as squares: scatter (Student t), one gauge step over the test, the unseen temperature change, the volume, the gas cap.
+// UNCERTAINTY   95 %, separate parts added as squares: scatter (Student t), one gauge step over the test, the unseen temperature change, the volume, the gas cap; with a pumped volume the gas
+//   found in the liquid, when it was measured above the pressure of the test.
 //
 // INTERFACE
 //   WTS_leak = {VERSION, SM3, t95, column, scf, amounts, fitLine, leak, noLeakP, noLeakT, psi, scaleGas, plan, volume, limits(), limitOf, bubble, METHODS}
@@ -205,7 +206,7 @@
         var dVp = num(i.dVp), dpp = num(i.dpp), dp0 = num(i.dp0), nS = [dVp, dpp, dp0].filter(fin).length, stiff = null;
         function stiffness() {
             if (fill !== 'liquid' || mode !== 'press' || !nS) return; [['dVp', dVp, 'the volume pumped'], ['dpp', dpp, 'the rise of pressure'], ['dp0', dp0, 'the pressure it started from']].forEach(function (x) { if (!fin(x[1])) err('L-14', 'Pumped volume: ' + x[2] + ' is missing (all three or none)', x[0]); });
-            if (nS < 3) return; if (!(dVp > 0)) err('L-14', 'Pumped volume: it has to be above 0', 'dVp'); if (!(dpp > 0)) err('L-14', 'Pumped volume: the rise of pressure has to be above 0', 'dpp'); if (dVp > 0 && dpp > 0 && vol && vol.ok) stiff = { c: dVp / GAL_FT3 / (vol.V * dpp), p: dp0 + dpp / 2 + atm };
+            if (nS < 3) return; if (!(dVp > 0)) err('L-14', 'Pumped volume: it has to be above 0', 'dVp'); if (!(dpp > 0)) err('L-14', 'Pumped volume: the rise of pressure has to be above 0', 'dpp'); if (dVp > 0 && dpp > 0 && vol && vol.ok) stiff = { c: dVp / GAL_FT3 / (vol.V * dpp), p: dp0 + dpp / 2 + atm, pp: (dp0 + atm) * (dp0 + dpp + atm) };
         }
 
         var lim = i.lim && i.lim.key && i.leak ? limitOf(i.lim, i.leak) : null;
@@ -242,9 +243,11 @@
             else if (!fin(T0)) err('L-13', 'Enter the mean temperature of the volume, or a temperature with the readings', 'T'); else used.forEach(function (r) { r.T = T0; });
             stiffness(); if (E.length) return;
             var rows = used.map(function (r) { return { n: r.n, t: r.t, p: r.p + atm, T: r.T, est: r.est }; }), n = rows.length, r0 = rows[0], rl = rows[n - 1], v = space((r0.p + rl.p) / 2, (r0.T + rl.T) / 2), u = { res: num(i.res) >= 0 ? num(i.res) : 1, dT: fin(num(i.dT)) ? num(i.dT) : null, V: (num(i.uV) >= 0 ? num(i.uV) : 2) / 100, cap: fill === 'cap' ? (num(i.ucap) >= 0 ? num(i.ucap) : 20) / 100 : 0 };
-            if (E.length) return; var calc = v.c + v.cp; R.c = v.c; R.al = v.al; R.cp = v.cp;
-            if (stiff) { v.c = stiff.c; v.cp = 0; }
+            if (E.length) return; var calc = v.c + v.cp, soft = 0; R.c = v.c; R.al = v.al; R.cp = v.cp;
+            if (stiff) { var pc = props(stiff.p, (r0.T + rl.T) / 2, 'plan'); soft = Math.max(0, stiff.c - (fin(pc.c) ? pc.c : 0) - vol.cp) * Math.max(0, stiff.pp / (r0.p * rl.p) - 1); v.c = stiff.c; v.cp = 0; }
             var L = leak(rows, v, g, i.leak, u, z); if (zBad || !fin(L.q)) { err('L-5', zBad ? zBad.replace(/\.$/, '') : 'The amounts could not be worked out from these values', 'T'); return; }
+            // gas in the liquid, measured above the pressure of the test: its share of the softness grows with 1/p². The leak reads low by that much: a part of its own
+            if (soft > 0) { var L2 = leak(rows, { V: v.V, cap: 0, c: v.c + soft, al: v.al, cp: 0 }, g, i.leak, u, z); L.uCap = Math.abs(L2.q - L.q); L.U = Math.sqrt(L.U * L.U + L.uCap * L.uCap); }
             var s = out ? -1 : 1; R.rows = rows; R.v = v; R.g = g; R.y = L.y; R.fit = L.fit; R.q = s * L.q; R.U = L.U; R.parts = { fit: L.uFit, res: L.uRes, T: L.uT, V: L.uV, cap: L.uCap }; R.dt = L.dt; R.total = s * L.total; R.dNdp = L.dNdp; R.dNdT = L.dNdT; R.scatter = L.fit.s === null ? null : Math.abs(L.fit.s / L.dNdp); R.out = out;
             var zs = zBad, zk = zSay; zSay = {}; R.pNo = noLeakP(rows, v, g, i.leak, z) - atm; R.tNo = noLeakT(rows, v, g, i.leak, z); zBad = zs; zSay = zk; R.dTstar = R.tNo - r0.T; R.tNoSide = fin(R.tNo) ? 0 : ((rl.p > r0.p) ? 1 : -1);
             R.rise = rl.p - r0.p; R.thermal = Math.abs(R.rise) > 1e-9 && fin(R.pNo) ? (R.pNo + atm - r0.p) / R.rise : null; R.pl = rl.p; R.pf = r0.p; R.pm = (r0.p + rl.p) / 2; R.Tm = (r0.T + rl.T) / 2;
@@ -256,7 +259,7 @@
                 if (ratio > 1.25) { warn('W-6', 'The volume is ' + F.num(ratio, 2) + ' times softer than liquid alone: there is gas in it (about ' + F.num(100 * share, 2) + ' % of the volume). The measured value is used.');
                     if (stiff.p > 1.25 * R.pm) warn('W-6b', 'The volume was pumped at a higher pressure than the test. Gas is much softer at the lower pressure, the leak reads too low.', true); }
                 else if (ratio < 0.8) warn('W-6b', 'The volume is stiffer than liquid alone can be: check the volume, the pumped amount and the pressures.', true);
-            } else if (fill === 'liquid') { if (vol.cpKnown < 0.999) warn('W-11', 'The stretch of the pipe is not counted for ' + (vol.cpKnown > 0 ? 'a part of the volume' : 'this volume') + ' (its wall is not known): the leak reads about 10 % low.'); }
+            } else if (fill !== 'gas') { if (vol.cpKnown < 0.999 && 4e-7 > 0.03 * (calc + v.cap / (v.V * R.pm))) warn('W-11', 'The stretch of the pipe is not counted for ' + (vol.cpKnown > 0 ? 'a part of the volume' : 'this volume') + ' (its wall is not known): the leak reads ' + (fill === 'liquid' ? 'about 10 % low.' : 'a little low.')); }
             if (vol.bot - vol.top > 500 && !H && fill === 'gas') warn('W-8', 'Weight of the gas column not counted: the leak reads a little low. Enter its height on Volume.');
             if (R.measT && rows.some(function (r) { return r.T !== r0.T; })) { var q0 = s * leak(rows.map(function (r) { return { t: r.t, p: r.p, T: r0.T }; }), v, g, i.leak, u, z).q; R.q0 = q0; if (Math.abs(R.q - q0) > Math.abs(R.q)) warn('W-7', 'The thermal part is larger than the leak part. Wait until the temperature is steady and test again.', true); }
         }

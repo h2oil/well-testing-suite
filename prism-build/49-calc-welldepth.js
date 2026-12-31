@@ -10,6 +10,7 @@
 //   survey(rows)       rows [[md, inc, azi | null]] or {n, md, inc, azi} → path {ok, kind:'inc', stations:[{md, inc, azi, tvd, n, e, dep, hd, dls, given}], noAzi, anyAzi, front, warnings} | {ok:false, errors:[{code, text, row, field}]}
 //   pairs(rows, res)   rows [[md, tvd]] or {n, md, tvd}; res = one last digit of the depths, ft → path {ok, kind:'tvd', stations:[{md, tvd, avg, lo, hi, inc, tvdFit}], fit:{ok, dmax, step, lam, worst}, capped}
 //   at(path, md)       → {ok, tvd, inc, pm, below} | {ok:false, why}      mdAt(path, tvd) → {ok, md:[…], level:[[top, bottom]]} | {ok:false, why, deepest}
+//   deepest(path)      → {md, tvd}, also between two stations
 //   digit(values)      the largest of 1, 0.1, 0.01 that all depths are a multiple of
 //   interval, smooth, arcTvd, penta: the parts of the way back (depths → angles).
 //   Refusals R-1 … R-7 as in the specification of 6.8.
@@ -96,6 +97,10 @@
         var dep = 0; st.forEach(function (x, i) { if (i) { var a = st[i - 1].ang, b = x.ang, L = x.md - st[i - 1].md; dep += Math.abs(b - a) < 1e-6 ? L * Math.sin((a + b) / 2) : L * (Math.cos(a) - Math.cos(b)) / (b - a); } x.dep = Math.abs(dep); });      // reach of the smooth path, when it stays in one plane
         return { ok: true, kind: 'tvd', stations: st, res: res, fit: { ok: s.ok, dmax: s.dmax, step: s.step, lam: s.lam, at: s.at }, capped: capped, warnings: W, errors: [] };
     }
+    // the depth inside an interval where the hole passes the horizontal: its deepest (or highest) point there
+    function turn(P, p, s) { var lo = p.md, hi = s.md, k, m; for (k = 0; k < 100 && hi - lo > 1e-7; k++) { m = (lo + hi) / 2; if ((P.path.at(m).inc - 90) * (p.inc - 90) > 0) lo = m; else hi = m; } return (lo + hi) / 2; }
+    // the deepest point of the path, also between two stations → {md, tvd}
+    function deepest(P) { var S = P.stations, d = { md: S[0].md, tvd: S[0].tvd }; S.forEach(function (s, i) { var p = S[i - 1]; if (i && P.kind === 'inc' && p.inc < 90 && s.inc > 90) { var m = turn(P, p, s), z = P.path.at(m).tvd; if (z > d.tvd) d = { md: m, tvd: z }; } if (s.tvd > d.tvd + 1e-6) d = { md: s.md, tvd: s.tvd }; }); return d; }
     // ── look up ───────────────────────────────────────────────────────
     function at(P, md, o) {
         var F = Object.assign({}, FIELD, (o && o.fmt) || {}), S = P.stations, z = S[S.length - 1], i; if (!fin(md) || md < 0) return { ok: false, why: 'not a depth' }; if (md > z.md + BELOW) return { ok: false, why: 'more than ' + F.len(BELOW, 0) + ' below the last station' };
@@ -113,7 +118,7 @@
         if (!fin(tvd)) return { ok: false, why: 'not a depth' };
         if (P.kind !== 'inc' && S[0].md > 0) { if (Math.abs(S[0].md - S[0].tvd) <= P.res) cut(0, S[0].md, 0, S[0].tvd); }
         for (i = 1; i < S.length; i++) {
-            var p = S[i - 1], s = S[i]; if (P.kind === 'inc' && (p.inc - 90) * (s.inc - 90) < 0) { var lo = p.md, hi = s.md, k, m; for (k = 0; k < 100 && hi - lo > 1e-7; k++) { m = (lo + hi) / 2; if ((P.path.at(m).inc - 90) * (p.inc - 90) > 0) lo = m; else hi = m; } m = (lo + hi) / 2; cut(p.md, m, p.tvd, T(m)); cut(m, s.md, T(m), s.tvd); } else cut(p.md, s.md, p.tvd, s.tvd);      // through the horizontal: cut at its deepest or highest point
+            var p = S[i - 1], s = S[i]; if (P.kind === 'inc' && (p.inc - 90) * (s.inc - 90) < 0) { var m = turn(P, p, s); cut(p.md, m, p.tvd, T(m)); cut(m, s.md, T(m), s.tvd); } else cut(p.md, s.md, p.tvd, s.tvd);      // through the horizontal: cut at its deepest or highest point
         }
         out.sort(function (a, b) { return a - b; }); out = out.filter(function (x, k) { return !k || x - out[k - 1] > 1e-4; }).filter(function (x) { return !level.some(function (q) { return x > q[0] - 1e-4 && x < q[1] + 1e-4; }); }); level = level.reduce(function (a, q) { var l = a[a.length - 1]; if (l && q[0] - l[1] < 1e-6) l[1] = q[1]; else a.push(q.slice()); return a; }, []);
         if (!out.length && !level.length) return { ok: false, why: 'No point of the well has this TVD. The deepest is ' + F.len(deep, 1), deepest: deep }; return { ok: true, md: out, level: level, deepest: deep };
@@ -122,7 +127,7 @@
         { key: 'welldepth.minCurvature', title: 'True vertical depth from a survey (minimum curvature)', status: 'verified', source: 'minimum curvature method; worked example of a drilling calculation tutorial, 2010', test: 'welldepth-engine.test.js DP1', isDefault: true },
         { key: 'welldepth.pairAverage', title: 'Deviation from measured and true vertical depths, average of the interval', status: 'provisional', source: 'angle of the straight line between two depths', test: 'welldepth-engine.test.js DP2' },
         { key: 'welldepth.smooth', title: 'Smooth station angles from measured and true vertical depths', status: 'provisional', source: 'circular arcs in one plane with the steadiest build rate', test: 'welldepth-engine.test.js DP2, DP3' }];
-    G.WTS_welldepth = { VERSION: '1.0.0', survey: survey, pairs: pairs, at: at, mdAt: mdAt, digit: digit, interval: interval, smooth: smooth, arcTvd: arcTvd, penta: penta, METHODS: METHODS.map(function (m) { return Object.assign({}, m); }) };
+    G.WTS_welldepth = { VERSION: '1.0.0', survey: survey, pairs: pairs, at: at, mdAt: mdAt, deepest: deepest, digit: digit, interval: interval, smooth: smooth, arcTvd: arcTvd, penta: penta, METHODS: METHODS.map(function (m) { return Object.assign({}, m); }) };
     G.WTS_methods = G.WTS_methods || { queue: [] }; var reg = G.WTS_methods.register || function (e) { (G.WTS_methods.queue = G.WTS_methods.queue || []).push(e); }; METHODS.forEach(function (m) { reg(Object.assign({ module: 'welldepth', kind: 'method', usedBy: ['welldepth'], isDefault: false }, m)); });
 
     // ══ page ══════════════════════════════════════════════════════════
@@ -172,7 +177,7 @@
     }
     G.calcWellDepth = function () { return canon(calc); };
     function sum(r) {
-        var P = r.P; if (!P || !P.ok) return null; var S = P.stations, z = S[S.length - 1], d = S[0], i = S[0], j = null, reach = S[0]; S.forEach(function (s) { if (s.tvd > d.tvd) d = s; if ((P.kind === 'inc' ? s.inc : s.avg || 0) > (P.kind === 'inc' ? i.inc : i.avg || 0)) i = s; if (P.kind === 'inc' && s.dls > (j ? j.dls : 1e-9)) j = s; if (s.dep > reach.dep) reach = s; });
+        var P = r.P; if (!P || !P.ok) return null; var S = P.stations, z = S[S.length - 1], d = deepest(P), i = S[0], j = null, reach = S[0]; S.forEach(function (s) { if ((P.kind === 'inc' ? s.inc : s.avg || 0) > (P.kind === 'inc' ? i.inc : i.avg || 0)) i = s; if (P.kind === 'inc' && s.dls > (j ? j.dls : 1e-9)) j = s; if (s.dep > reach.dep) reach = s; });
         return { md: z.md, tvd: z.tvd, deep: d, inc: P.kind === 'inc' ? i.inc : i.avg, incAt: i.md, jog: j, reach: reach };
     }
     function row(l, v) { return '<div class="rrow"><span class="rl">' + l + '</span><span class="rv">' + v + '</span></div>'; }
@@ -199,7 +204,7 @@
         s = sum(r); var inc = P.kind === 'inc', w = P.warnings.map(function (x) { return warn(x.text); }).join('');
         h += box('Well Path', row('Last station', len(s.md) + ' MD, ' + len(s.tvd, 2) + ' TVD') + (s.deep.md < s.md ? row('Deepest point', len(s.deep.tvd, 2) + ' TVD at ' + len(s.deep.md) + ' MD') : '') + (fin(r.elev) ? row('Subsea TVD of the last station', len(s.tvd - r.elev, 2)) : '') + row(inc ? 'Largest inclination' : 'Largest average angle', fmt(s.inc, 1) + '° at ' + len(s.incAt) + ' MD') +
             (inc ? P.anyAzi ? (s.jog ? row('Largest dogleg', dls(s.jog.dls) + ' at ' + len(s.jog.md) + ' MD') : '') + row('Reach at the last station', len(P.stations[P.stations.length - 1].dep) + ' (north ' + len(P.stations[P.stations.length - 1].n) + ', east ' + len(P.stations[P.stations.length - 1].e) + ')') : row('Reach along the hole', len(P.stations[P.stations.length - 1].hd)) : row('Reach, if the well stays in one plane', len(P.stations[P.stations.length - 1].dep, 0)) + row('Depths taken as given to', String(+L(r.res).toPrecision(3)).replace('.', (G.WTS_numFormat && G.WTS_numFormat.decimalComma && G.WTS_numFormat.decimalComma()) ? ',' : '.') + ' ' + lu() + (r.auto ? ' (as entered)' : '')) + row('Smooth path away from the entered TVD by', 'at most ' + len(P.fit.dmax, 2))) +
-            (r.cmp ? row('TVD column of the file', cmp(r)) : '') + row('Rows', String(r.n) + (r.rec ? ' from ' + esc(r.rec.name || 'a table') : '')) + w);
+            (r.cmp ? row('TVD column of the file', cmp(r)) : '') + row('Rows', String(r.n) + (r.rec ? ' from ' + esc(r.rec.name || 'a table') : '')) + w + cmpFar(r));
         h += '<div class="rbox wdp-ch"><div class="rbox-title">Path</div><div class="chart-wrap"><canvas id="wdp_cv" width="420" height="300"></canvas></div></div><div class="rbox wdp-ch"><div class="rbox-title">Inclination</div><div class="chart-wrap"><canvas id="wdp_cv2" width="420" height="300"></canvas></div></div>';
         T = stationTable(r); h += box('Stations', table(T.head, T.body) + (T.step > 1 ? '<div style="font-size:12px;color:var(--text2);margin-top:4px">One of every ' + T.step + ' of ' + P.stations.length + ' stations. All of them: More ▾, All stations as CSV.</div>' : ''));
         if (r.q.length) { T = lookRows(r); h += box('Look Up', table(T.head, T.body) + (!inc && r.dir === 'md' ? '<div style="font-size:12px;color:var(--text2);margin-top:4px">Between two rows the TVD is on the straight line; ± is the most a bent hole can be away from it.</div>' : '')); } else h += wait('Enter a depth at the left. ' + (r.dir === 'md' ? 'Its true vertical depth stands here.' : 'All measured depths at which the well passes it stand here.'), 'lookup');
@@ -207,6 +212,7 @@
             '<div><b>Notes</b> Depths alone say nothing about the azimuth, and a change of azimuth is not in the angles. Near the vertical they say little: with depths to one foot, 100 ft of hole can stand at anything from 0 to 8°. The measured depths are taken as exact; when both columns are rounded the range is wider. With rows ' + len(500, 0) + ' and more apart the smooth angle is good to one or two degrees, not better.</div><div><b>Notes</b> Limits: average and smooth angle are provisional — not verified against a published example. For tool passage use the survey, not the smooth angle.</div>';
         return h;
     }
+    function cmpFar(r) { var P = r.P, m = 0, a = 0; (r.cmp || []).forEach(function (t, i) { var s = t == null ? null : P.stations[i + (P.front ? 1 : 0)], x = s ? Math.abs(s.tvd - t) : 0; if (s && x > Math.max(5, 0.001 * s.md) && x > m) { m = x; a = i + 1; } }); return a ? warn('The TVD column of the file is up to ' + len(m, 1) + ' away from ours (row ' + a + '): stations are missing, or the two do not belong together.') : ''; }      // the same bound as on the way to the schematic
     function cmp(r) { var P = r.P, m = 0, a = 0; r.cmp.forEach(function (t, i) { if (t == null) return; var s = P.stations[i + (P.front ? 1 : 0)], x = s ? Math.abs(s.tvd - t) : 0; if (x > m) { m = x; a = i + 1; } }); return m < 0.005 ? 'agrees' : 'up to ' + len(m, 2) + ' away, row ' + a; }
     function draw(r) {
         var a = $('wdp_cv'), b = $('wdp_cv2'), P = r.P, V = G.WTS_wp_view; if (!a || !P || !P.ok) return; var K = G.WTS_pageKit && G.WTS_pageKit.chart ? G.WTS_pageKit.chart : function (c, f) { f(c); }, S = P.stations, inc = P.kind === 'inc', pts = [], i, n, z = S[S.length - 1].md, dep = function (s) { return L(inc && P.anyAzi ? s.dep : inc ? s.hd : s.dep); };
@@ -275,7 +281,7 @@
     }
     function csv() {
         var T = stationTable(LAST, true), dc = G.WTS_numFormat && G.WTS_numFormat.decimalComma && G.WTS_numFormat.decimalComma(), sep = dc ? ';' : ',', q = function (x) { x = String(x).replace(/−/g, '-').replace(/^\((.*)\)$/, '$1'); if (/^-?\d{1,3}([., ]\d{3})+/.test(x)) x = x.replace(dc ? /\./g : /,/g, ''); return /[;",\n]/.test(x) && !(dc && !/[;"\n]/.test(x)) ? '"' + x.replace(/"/g, '""') + '"' : x; }, t = [T.head].concat(T.body).map(function (r) { return r.map(q).join(sep); }).join('\r\n'), b = new G.Blob(['\ufeff' + t], { type: 'text/csv;charset=utf-8' });
-        a = D.createElement('a'); a.href = G.URL.createObjectURL(b); a.download = 'Well_Depths_Stations.csv'; a.click();
+        var a = D.createElement('a'); a.href = G.URL.createObjectURL(b); a.download = 'Well_Depths_Stations.csv'; a.click();
     }
 
     // ── the form of the page (WTS_pageKit) ────────────────────────────

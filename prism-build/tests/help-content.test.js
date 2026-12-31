@@ -37,7 +37,7 @@ const CAPS = {
   '48-calc-help-t-proving.js': 17.45, '48-calc-help-t-sepqc.js': 18.5, '48-calc-help-t-modbus.js': 31.65, '48-calc-help-t-wellos.js': 26.6, '48-calc-help-t-historian.js': 14.7,
   '48-calc-help-t-choke.js': 26.6, '48-calc-help-t-esd.js': 21.4, '48-calc-help-t-h2sroe.js': 9.35, '48-calc-help-t-separation.js': 26.75, '48-calc-help-t-flare.js': 27.6,
   '48-calc-help-t-emissions.js': 12.33, '48-calc-help-t-wellkill.js': 31.35, '48-calc-help-t-integrity.js': 31.9, '48-calc-help-t-wellfluids.js': 19.2, '48-calc-help-t-fluids.js': 24.5,
-  '48-calc-help-t-sizing.js': 23.6, '48-calc-help-t-electrical.js': 21.75, '48-calc-help-t-leak.js': 22.95,
+  '48-calc-help-t-sizing.js': 23.6, '48-calc-help-t-electrical.js': 21.75, '48-calc-help-t-leak.js': 23.3,
 };
 // Owner decision (Q13, option 1, 2026-11-06): the v3.3.2 Help allocation is 345 kB raw and 120 kB gzip (was 330 / 90). Every
 // per-file cap rises by about 5 %; welltest (+4 kB) and simcourse (+1 kB) also carry the v3.3.1 DS-101 / T-202 content. The caps
@@ -298,7 +298,7 @@ const CAPS = {
 // GZIP_CAP 441.8 → 453.0 kB. Images 9.75 → 10.05 MB (10,036,008 B, 240 files). For the owner's sign-off with the other raises.
 // 6.8, group A (Leak Rate, Well Depths): a new topic file (measured 22,9), two tasks (31 → 33) and three glossary terms (start 26.35 → 27.95, 27,944 B), guide leakrate 20.6 KiB. SUM_CAP + 24.6 kB, GZIP_CAP + 8.4 kB.
 // No new shot. Together with the other groups the lead adds the differences.
-const SUM_CAP = 1379.9 * KB, GZIP_CAP = 461.4 * KB;
+const SUM_CAP = 1380.1 * KB, GZIP_CAP = 461.4 * KB;
 const NOT_ROUTES = ['gaevents', 'dca', 'pta'];
 // 6.4: modules whose topics belong to their tabs. tests/help-topics.test.js opens every tab of them and checks labels, fields, bold words, marks and examples; here they
 // are read as texts only (their page opens empty, without the fields).

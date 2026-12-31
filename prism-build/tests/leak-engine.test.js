@@ -117,4 +117,17 @@ module.exports = [
     r = run(e2({ rows: X.E2.rows.map((x, i) => ({ t: x.t, p: x.p, T: 80 + 3 * i })) })); assert.ok(codes(r).includes('W-7'), codes(r).join()); assert.notStrictEqual(r.verdict.st, 'ok'); r = run(e2({ psrc: 510 })); assert.ok(codes(r).includes('W-5')); assert.match(r.verdict.text, /No verdict/); r = run(e2({ dir: 'out', psrc: 505, rows: [500, 495, 490].map((p, i) => ({ t: i, p })) })); assert.match(r.verdict.text, /No verdict/);
     r = run(e2({ rows: X.E2.rows.slice(0, 5), H: '' })); assert.deepStrictEqual(codes(r).sort(), ['W-8', 'W-9']); assert.ok(!codes(run(e2({ what: 'plug', rows: X.E2.rows.slice(0, 5) }))).includes('W-9')); r = run(e4({ psrc: 1100 })); assert.ok(codes(r).includes('W-4'), 'liquid: the difference fell below 80 %'); r = run(e4({ vol: { mode: 'typed', V: 292.5 } })); assert.ok(codes(r).includes('W-11'));
   } },
+  { name: 'LK14 a leak worked forward into water with a little gas, stiffness pumped at up to 1.24 times the pressure of the test: the top of the range is never below the true leak', wp: WP, run(app, assert) {
+    const W = app.win, V = 300, N = 0.01 * V * 1000, c = 3.3e-6, vol = (p) => N / p - V * c * (p - 1000);      // gas and water together at p (psia, one temperature, ideal gas): what goes in is the fall of this volume
+    for (const f of [0.8, 1, 1.1, 1.2, 1.24]) for (const cm3 of [50, 200, 390]) {
+      const q = cm3 / C, at = (t) => { let a = 100, b = 9000; for (let k = 0; k < 90; k++) { const m = (a + b) / 2; if (vol(1000) - vol(m) < q * t) a = m; else b = m; } return a; }, rows = [0, 5, 10, 15, 20, 25, 30].map((t) => ({ t, p: at(t) - A })), mean = (rows[0].p + rows[6].p) / 2 + A, p1 = f * mean - 20, dV = (vol(p1) - vol(p1 + 40)) * 1728 / 231;
+      const r = W.WTS_leakrate_compute(app.toWin({ mode: 'press', fill: 'liquid', leak: 'liquid', psrc: 8000, T: 100, dT: 0, res: 0.0001, uV: 0, liq: 'other', c, al: 2e-4, rows, vol: { mode: 'typed', V }, dVp: dV, dpp: 40, dp0: p1 - A, lim: { key: 'us_sssv' }, patm: A })); assert.ok(r.ok, JSON.stringify(r.errors)); assert.ok(r.atMost * C > cm3 * 0.985, 'pumped at ' + f + ' times: at most ' + r.atMost * C + ', true ' + cm3); if (f < 0.9) assert.strictEqual(r.parts.cap, 0); if (f > 1.05) assert.ok(r.parts.cap > 0.05 * r.q);
+    }
+  } },
+  { name: 'LK16 a meter at 250 psig: Z counts there, and the gas before the meter breathes (numbers of a separate program)', wp: WP, run(app, assert) {
+    const r = app.win.WTS_leakrate_compute(app.toWin({ mode: 'flow', fill: 'gas', leak: 'gas', psrc: 2000, sg: 0.65, T: 110, dT: 0.5, pm: 250, tm: 70, vstep: 0.1, um: 1.5, vol: { mode: 'typed', V: 60 }, patm: A, rows: [[0, 10], [3, 14.1], [6, 18.3], [9, 22.2], [12, 26.5]].map(([t, v]) => ({ t, v })) })); assert.rel(r.q, 25.3091, 1e-4); assert.rel(r.U, 0.72038, 1e-3);
+  } },
+  { name: 'LK15 gas over liquid in a pipe without a known wall: said when the gas is so little that the stretch counts', wp: WP, run(app, assert) {
+    const go = (cap) => codes(app.win.WTS_leakrate_compute(app.toWin(e4({ fill: 'cap', cap, vol: { mode: 'typed', V: V4 } })))); assert.ok(go(0.05).includes('W-11')); assert.ok(!go(6).includes('W-11'));
+  } },
 ];
