@@ -72,7 +72,8 @@ limits: ['The site picture is not stored with the project. Choose it again after
 example: { title: 'Turn the picture with the wind', set: set(FL, { fl_Wd: 270 }), setup: ['**From** 270: the wind comes from the west.'], result: ['In **Plan** the flame lies to the east of the stack.', 'The distances stay: 500 Btu/hr/ft² reaches {{114|length}} from the flame centre.'], check: flow('drawing') },
 problems: ['The page scrolls and the picture does not zoom~Press once in the picture, then turn the wheel.', 'The zones cover the site plan~Lower levels are larger. Zoom out, or raise **Opacity**.'] }],
 shots: [{ id: 'view', view: 'both', alt: 'Flare Simulation: inputs, the 3D picture and the table of distances', caption: 'The page as it opens', callouts: [{ sel: '#fl_flow', n: 1 }, { sel: '#pgBody .wts-a', n: 2 }] },
-{ id: 'res', view: 'desktop', alt: 'Distances of the radiation levels', caption: 'Radiation distances', target: '#fl_rad_s' }] },
+{ id: 'res', view: 'desktop', alt: 'Distances of the radiation levels', caption: 'Radiation distances', target: '#fl_rad_s' },
+ { id: 'oil', view: 'desktop', setup: [{ select: { '#fl_fuel': 'oil' } }], alt: 'Oil burner: flame over the sea and the distance of each heat level in three winds', caption: 'Oil burner chosen under What burns' }] },
 
 prv: { route: 'prv', reviewed: V, reviewedSrc: '647c7537', units: 'dual', keywords: ['PSV', 'relief', 'orifice', 'chatter', 'back pressure', 'fire case', 'bellows', 'inlet loss'],
 purpose: 'Orifice of a relief valve for gas, steam or liquid, and the pressure loss of the pipe in front of it.',

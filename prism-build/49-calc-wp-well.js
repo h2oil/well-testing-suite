@@ -695,7 +695,7 @@
         var cpW = 1.0, cpG = null, src = 'gaspvt_state';
         if (typeof G.WTS_gaspvt_state === 'function') {
             var imp = (F.pvt && F.pvt.imp) || {};
-            var st = G.WTS_gaspvt_state(gg, p, T, imp.co2 || 0, imp.h2s || 0, imp.n2 || 0);
+            var st = G.WTS_gaspvt_state(gg, p, T, (imp.co2 || 0) / 100, (imp.h2s || 0) / 100, (imp.n2 || 0) / 100);
             if (st && _fin(st.cpReal) && st.M > 0) cpG = st.cpReal / 4.1868 / st.M;
             else if (st && _fin(st.cp) && st.M > 0) cpG = st.cp / 4.1868 / st.M;
         }

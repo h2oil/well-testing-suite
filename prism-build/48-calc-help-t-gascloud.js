@@ -12,7 +12,7 @@ var GC = { gc_src: 'flare', gc_q: 10, gc_d: 19.7, gc_h: 100, gc_dir: 'up', gc_t:
 var LK = set(GC, { gc_src: 'leak', gc_p: 1000, gc_hole: 0.375, gc_cd: 0.85, gc_block: false, gc_h: 3.3, gc_dir: 'level' });
 return { guides: {
 
-gascloud: { route: 'gascloud', reviewed: V, reviewedSrc: '1c0fb688', units: 'dual', keywords: ['LFL', 'LEL', 'flammable', 'explosive', 'cold vent', 'flame out', 'unlit flare', 'gas leak', 'hazardous area', 'ignition', 'relief valve', 'plume', 'flash fire'],
+gascloud: { route: 'gascloud', reviewed: V, reviewedSrc: '449c5d07', units: 'dual', keywords: ['LFL', 'LEL', 'flammable', 'explosive', 'cold vent', 'flame out', 'unlit flare', 'gas leak', 'hazardous area', 'ignition', 'relief valve', 'plume', 'flash fire'],
 purpose: 'How far gas that comes out and does not burn can still catch fire: cold vent, flare without a flame, relief valve or leak.',
 notDocumented: [{ pattern: '^gc_(ic4|nc4|ic5|nc5)$', why: 'rows of the analysis like C1' }],
 refs: [{ std: 'API Standard 521', note: 'curve for relief valves, as a comparison' }, { std: 'IEC 60079-20', note: 'flammable limits' }], related: ['flare', 'dispersion', 'prv', 'h2sroe'],
@@ -57,7 +57,7 @@ method: ['The straight jet was checked against measured jets, the bent path agai
 limits: ['The comparison is empty for a choked, slow or level outlet.'],
 example: { title: 'Read the outlet of the flare', set: GC, setup: ['The values the page opens with.'], result: ['LFL 3.91 vol %, {{21650|massRate}}, {{55|velocity}} at the outlet, Mach 0.04.', '20 ppm of H2S are left at the 50 % LFL edge.'], check: flow('method') },
 problems: ['The LFL is not the one of my laboratory~Choose **Gravity and LFL** and type it. The laboratory goes first.', 'What is the Bureau of Mines set?~Older measured values, mostly higher. The same case then gives {{117|length}} in place of {{132|length}}.'] }],
-shots: [] }
+shots: [{ id: 'view', view: 'both', alt: 'Flammable Gas Cloud: release, gas and weather at the left, the cloud from the side and the distances at the right', caption: 'The page as it opens: a flare that went out', callouts: [{ sel: '#gc_src', n: 1 }, { sel: '#pgBody .wts-a', n: 2 }] }] }
 } };
 } });
 })();

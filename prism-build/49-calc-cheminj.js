@@ -366,7 +366,8 @@
                 comp = { y: cy, a: cp.a, name: v.thcomp.name || '' };
                 if (Math.max(ch, y) > 3 || Math.max(cc, v.co2) > 20) verdicts.push(_V('warn', 'sour_comp', (Math.max(ch, y) > 3 ? 'H2S ' + _grp(Math.max(ch, y), 2) : 'CO2 ' + _grp(Math.max(cc, v.co2), 1)) + ' mol % is beyond the gravity curve. The hydrate temperature comes from the gas composition, with ' + F.dt(cp.a) + ' added. Confirm it with a laboratory value.'));
                 cp.say(v.sithp + ATM).notes.forEach(function (t) { verdicts.push(_V('warn', 'comp_range', t)); });
-                [['H2S', y, ch], ['CO2', v.co2, cc]].forEach(function (q) { if (Math.abs(q[1] - q[2]) > 0.5) verdicts.push(_V('warn', 'comp_differs', q[0] + ' on this page is ' + _grp(q[1], 2) + ' mol %, in the gas composition ' + _grp(q[2], 2) + ' mol %. The curve uses the composition.')); });
+                [['H2S', y, ch], ['CO2', v.co2, cc]].forEach(function (q) { if (Math.abs(q[1] - q[2]) > 0.5) verdicts.push(_V('warn', 'comp_differs', q[0] + ' on this page is ' + _grp(q[1], 2) + ' mol %, in the gas composition ' + _grp(q[2], 2) + ' mol %. The curve uses the composition, the cooling behind the choke the values of this page: take them from the composition too.')); });
+                if (v.thcomp.sg > 0 && Math.abs(v.sg - v.thcomp.sg) > 0.02) verdicts.push(_V('warn', 'comp_gravity', 'Gas gravity on this page is ' + _grp(v.sg, 3) + ', of the gas composition ' + _grp(v.thcomp.sg, 3) + '. The cooling behind the choke is worked out with the one of this page: a heavier or sour gas gets colder and needs more. Take from ▾, Gas composition.'));
             }
         }
         var mUsed = v.margin + adder;
@@ -1436,13 +1437,14 @@
         spread: { jt: ['ise', 'rule', 'user'], htr: ['yes', 'no'], whclass: ['2000', '3000', '5000', '10000', '15000'], haz: ['yes', 'no'], supgas: ['air', 'n2', 'sweet', 'well'] },
         basis: { thsrc: ['tm', 'user', 'comp'], method: ['auto', 'ham', 'nb'], cond: ['buk', 'all'], ratebasis: ['credible', 'class'] }
     };
+    var H2S_COMP = [0, 320000];      // 6.8: with the composition source the page goes up to the sourest measured gas, 32 mol %; before, 30 % taken from the analysis was refused as above 100,000 ppm
     function _validate(inp) {
         var errors = [], bad = [], L = _lib();
         function err(id, m) { errors.push(m); if (bad.indexOf(id) === -1) bad.push(id); }
         ['stream', 'spread', 'basis'].forEach(function (s) {
             var R = RANGES[s], k;
             for (k in R) {
-                var v = inp[s][k], r = R[k], id = IDS[s][k];
+                var v = inp[s][k], r = k === 'h2s' && s === 'stream' && inp.basis && inp.basis.thsrc === 'comp' ? H2S_COMP : R[k], id = IDS[s][k];
                 if (_blank(v) || v === undefined) { if (!r[2]) err(id, 'Enter a value for ' + id.replace('cj_', '') + '.'); continue; }
                 var n = Number(v);
                 if (!_fin(n) || n < r[0] || n > r[1]) err(id, id.replace('cj_', '') + ' must be between ' + _grp(r[0], r[0] % 1 ? 2 : 0) + ' and ' + _grp(r[1], r[1] % 1 ? 2 : 0) + '.');
@@ -2993,7 +2995,7 @@
         }
         for (sec in IDS) {
             if (sec === 'line' || sec === 'cal' || !RANGES[sec]) continue;
-            for (k in IDS[sec]) if (IDS[sec][k] === id && RANGES[sec][k]) return { r: RANGES[sec][k], cat: PG_UNITS[id], line: null };
+            for (k in IDS[sec]) if (IDS[sec][k] === id && RANGES[sec][k]) return { r: id === 'cj_h2s' && _sv('cj_thsrc') === 'comp' ? H2S_COMP : RANGES[sec][k], cat: PG_UNITS[id], line: null };
         }
         return null;
     }
@@ -3075,7 +3077,7 @@
     function _curveOf(inp) {
         var C = G.WTS_gascomp, X = G.WTS_gascompUi, o = _pgById('cj_thsrc'), g = C ? C.take() : null, src = inp.basis && inp.basis.thsrc, p = inp.spread || {}, sg = Number((inp.stream || {}).sg), own = _ppmToMolPct(Number((inp.stream || {}).h2s)) || 0;
         if (o && o.options[2]) { o.options[2].disabled = !!C && !C.get(); o.options[2].textContent = o.options[2].disabled ? 'Gas composition (none for this well)' : 'Gas composition of this well'; }
-        if (src === 'comp') { inp.thcomp = g ? { y: g.r.y, name: g.name } : { why: X ? X.why() : 'No composition for this well yet' }; return; } if (!X || src === 'user') return;
+        if (src === 'comp') { inp.thcomp = g ? { y: g.r.y, name: g.name, sg: g.sg } : { why: X ? X.why() : 'No composition for this well yet' }; return; } if (!X || src === 'user') return;
         var P = [p.fwhp, p.pck, p.psep, p.sithp].map(function (q) { return Number(q) + ATM; }), w = X.warmer(P, sg), t = !w && !X.judged(P) ? X.typed().h2s : null;
         if (w) inp.hydrateNotes = [w.text.replace(/^⚠ /, '') + ' Take the hydrate temperature from the gas composition (Design basis).'];
         else if (t && t.page !== PG_TITLE && t.h2s > 0.1 && t.h2s > own + 0.5) inp.hydrateNotes = ['H2S is ' + _nf(t.h2s, 2) + ' mol % on ' + t.page + ' and ' + _nf(own, 2) + ' mol % here. With H2S hydrates form warmer than the gravity curve says.'];

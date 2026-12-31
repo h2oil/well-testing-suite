@@ -7,6 +7,7 @@ G.WTS_helpContent.factories = G.WTS_helpContent.factories || [];
 G.WTS_helpContent.factories.push({ group: 't-noise', routes: ['noise'], build: function () {
 function flow(n) { return { kind: 'flow', name: n }; }
 function set(d, o) { return Object.assign({}, d, o); }
+function ids(o) { var r = {}; Object.keys(o).forEach(function (k) { r['#' + k] = o[k]; }); return { set: r }; }      // values of an example for a picture
 var S1 = { ns_s1_kind: 'valve', ns_s1_name: 'Gas PCV', ns_s1_q: 10, ns_s1_liq: 0, ns_s1_sg: 0.7, ns_s1_p1: 500, ns_s1_p2: 90, ns_s1_t1: 95, ns_s1_cv: '', ns_s1_vd: 3, ns_s1_id: 3.826, ns_s1_wt: 0.337, ns_s1_len: '', ns_s1_lag: 0, ns_s2_kind: 'off', ns_s3_kind: 'off', ns_hd_on: 'no', ns_rule: '85/3', ns_bg: 60, ns_margin: 5 };
 var PP = set(S1, { ns_p1_name: 'Choke manifold', ns_p1_d1: 60, ns_p1_h: 1, ns_p2_name: 'Separator', ns_p2_d1: 33, ns_p2_h: 2, ns_p3_name: 'Office', ns_p3_d1: 330, ns_p3_h: 5 });
 var RV = set(S1, { ns_s2_kind: 'psvline', ns_s2_q: 50, ns_s2_liq: 0, ns_s2_sg: 0.7, ns_s2_p1: 1584, ns_s2_p2: 50, ns_s2_t1: 120, ns_s2_vd: 6, ns_s2_id: 10.02, ns_s2_wt: 0.365 });
@@ -14,7 +15,8 @@ var L1 = { ns_l1_name: 'Heater to separator', ns_l1_od: 3.5, ns_l1_wt: 0.3, ns_l
 var V1 = { ns_v1_name: 'Water valve', ns_v1_liquid: 'sepwater', ns_v1_p1: 500, ns_v1_p2: 50, ns_v1_t: 140, ns_v1_cv: 5, ns_v1_fl: '', ns_v1_fd: '', ns_v1_pv: '', ns_v1_pc: '' };
 return { guides: {
 
-noise: { route: 'noise', reviewed: 'v6.8', reviewedSrc: '1ccf27e1', units: 'dual', keywords: ['sound', 'dBA', 'decibel', 'hearing', 'loud', 'dose', 'AIV', 'FIV', 'vibration', 'cavitation', 'lagging', 'silencer', 'ear protection'],
+noise: { route: 'noise', reviewed: 'v6.8', reviewedSrc: 'ff15f8ff', units: 'dual', shots: [{ id: 'view', view: 'both', alt: 'Noise and Pipe Vibration: a gas valve as source and its level against distance', caption: 'The page as it opens', callouts: [{ sel: '#ns_s1_q', n: 1 }, { sel: '#pgBody .wts-a', n: 2 }] },
+ { id: 'people', view: 'desktop', setup: [ids(PP), { click: '[data-wts-tab="people"]' }], alt: 'Three work places with their level, the longest stay and the verdict', caption: 'People: how long at which place' }], keywords: ['sound', 'dBA', 'decibel', 'hearing', 'loud', 'dose', 'AIV', 'FIV', 'vibration', 'cavitation', 'lagging', 'silencer', 'ear protection'],
 purpose: 'How loud the work places are, how long people may stay, and whether sound or flow can crack the pipework.',
 notDocumented: [{ pattern: '^ns_s[2-6]_', why: 'the other sources, the same fields as source 1' }, { pattern: '^ns_p[2-4]_', why: 'the other places, as place 1' }, { pattern: '^ns_l[2-8]_', why: 'the other lines, as line 1' }, { pattern: '^ns_v[23]_', why: 'the other valves, as valve 1' }],
 refs: [{ std: 'IEC 60534-8-3:2010', note: 'noise of gas in a valve' }, { std: 'API 521', note: 'noise of a relief valve that blows to the air' }, { std: '29 CFR 1910.95', note: 'stay by level' }, { std: 'NIOSH 98-126', note: '85 dBA and 3 dB' }, { std: 'Directive 2003/10/EC', note: 'daily exposure' }, { std: 'IEC 60534-8-4:2015', note: 'start of cavitation' }],

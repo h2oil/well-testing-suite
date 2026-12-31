@@ -16,7 +16,8 @@
 //   For a volume full of gas at one temperature this is q[scf/h] = 2122·V/(T·t)·(p2/Z2 − p1/Z1), the formula of the subsurface valve standard; for a volume
 //   full of liquid V·[(c + c_p)·Δp − α·ΔT].
 // UNCERTAINTY   95 %, separate parts added as squares: scatter (Student t), one gauge step over the test, the unseen temperature change, the volume, the gas cap; with a pumped volume the gas
-//   found in the liquid, when it was measured above the pressure of the test.
+//   found in the liquid, when it was measured above the pressure of the test; with gas in the volume its factor Z. The gravity route misses the pseudo-critical temperature by 2 to 6.5 %
+//   (more for a rich gas; found by comparing it with the composition route of 40-calc-gascomp.js), which moves the leak by up to about a quarter near 1,000 psi: zKnown() (ASSUMED).
 //
 // INTERFACE
 //   WTS_leak = {VERSION, SM3, t95, column, scf, amounts, fitLine, leak, noLeakP, noLeakT, psi, scaleGas, plan, volume, limits(), limitOf, bubble, METHODS}
@@ -73,6 +74,8 @@
         var uCap = u.cap > 0 && v.cap > 0 && v.cap < v.V ? Math.abs(fitLine(t, amounts(rows, { V: v.V, cap: Math.min(v.V, v.cap * (1 + u.cap)), c: v.c, al: v.al, cp: v.cp }, g, what, z)).b - L.b) : 0;
         return { y: y, fit: L, q: L.b, dNdp: dNdp, dNdT: dNdT, uFit: uFit, uRes: uRes, uT: uT, uV: uV, uCap: uCap, U: Math.sqrt(uFit * uFit + uRes * uRes + (uT || 0) * (uT || 0) + uV * uV + uCap * uCap), dt: dt, total: L.b * dt };
     }
+    // how well the pseudo-critical temperature is known from a gravity, as a fraction. yh: gravity of the hydrocarbon part
+    function zKnown(yh) { return Math.max(0.025, Math.min(0.065, 0.03 + 0.13 * ((fin(yh) ? yh : 0.65) - 0.65))); }
     // root between a and b by halving; NaN when there is none between them
     function bis(f, a, b) {
         var fa = f(a), fb = f(b), i, m, fm; if (!isFinite(fa) || !isFinite(fb) || (fa > 0) === (fb > 0)) return fa === 0 ? a : fb === 0 ? b : NaN;
@@ -187,6 +190,7 @@
         function err(code, text, field, row) { E.push({ code: code, text: text, field: field, row: row }); }
         function warn(code, text, block, info) { W.push({ code: code, text: text, block: !!block, info: !!info }); }
         function z(p, t) { var a = G.WTS_gaspvt_z({ sg: sg, p: p, t: t, co2: co2, h2s: h2s, n2: n2 }); if (!a.ok) { zBad = zBad || (a.tpcF != null ? 'The gas correlation does not apply below the pseudo-critical temperature of this gas, ' + w.T(a.tpcF) + ': check temperature and gravity' : a.errors && a.errors[0]) || 'the gas correlation does not apply'; return NaN; } (a.warnings || []).forEach(function (x) { zSay[String(x).replace(/[-\d.,]+/g, '#')] = x; }); return a.z; }
+        function kOf(t) { return G.WTS_gaspvt_k(sg, t, co2 / 100, h2s / 100, n2 / 100); }      // that engine takes mole fractions, WTS_gaspvt_z takes mol %
         if (typeof G.WTS_gaspvt_z !== 'function') { err('NO_ENGINE', 'The gas property engine is not loaded'); return R; }
 
         // the volume and what is in it: for the test and for the plan
@@ -248,7 +252,12 @@
             var L = leak(rows, v, g, i.leak, u, z); if (zBad || !fin(L.q)) { err('L-5', zBad ? zBad.replace(/\.$/, '') : 'The amounts could not be worked out from these values', 'T'); return; }
             // gas in the liquid, measured above the pressure of the test: its share of the softness grows with 1/p². The leak reads low by that much: a part of its own
             if (soft > 0) { var L2 = leak(rows, { V: v.V, cap: 0, c: v.c + soft, al: v.al, cp: 0 }, g, i.leak, u, z); L.uCap = Math.abs(L2.q - L.q); L.U = Math.sqrt(L.U * L.U + L.uCap * L.uCap); }
-            var s = out ? -1 : 1; R.rows = rows; R.v = v; R.g = g; R.y = L.y; R.fit = L.fit; R.q = s * L.q; R.U = L.U; R.parts = { fit: L.uFit, res: L.uRes, T: L.uT, V: L.uV, cap: L.uCap }; R.dt = L.dt; R.total = s * L.total; R.dNdp = L.dNdp; R.dNdT = L.dNdT; R.scatter = L.fit.s === null ? null : Math.abs(L.fit.s / L.dNdp); R.out = out;
+            if (v.cap > 0) {                        // the gas factor: the same readings with the pseudo-critical temperature a little higher and lower
+                var keep = [zBad, zSay], pcr = G.WTS_gaspvt_pseudoCriticals ? G.WTS_gaspvt_pseudoCriticals(sg, co2 / 100, h2s / 100, n2 / 100) : null, x = zKnown(pcr && pcr.sgHc), tt0 = rows.map(function (r) { return r.t; }), both = 0; zSay = {}; L.uZ = 0;
+                [1 + x, 1 - x].forEach(function (f) { var qz = fitLine(tt0, amounts(rows, v, g, i.leak, function (p, T) { return z(p, (T + RANK) / f - RANK); })).b; if (fin(qz)) { both++; L.uZ = Math.max(L.uZ, Math.abs(qz - L.q)); } });
+                zBad = keep[0]; zSay = keep[1]; L.U = Math.sqrt(L.U * L.U + L.uZ * L.uZ); if (both < 2) warn('W-13', 'This gas is close to the temperature where a part of it turns liquid: its Z is not known well enough here, and the leak can be larger than shown.', true);
+            }
+            var s = out ? -1 : 1; R.rows = rows; R.v = v; R.g = g; R.y = L.y; R.fit = L.fit; R.q = s * L.q; R.U = L.U; R.parts = { fit: L.uFit, res: L.uRes, T: L.uT, V: L.uV, cap: L.uCap, Z: L.uZ || 0 }; R.dt = L.dt; R.total = s * L.total; R.dNdp = L.dNdp; R.dNdT = L.dNdT; R.scatter = L.fit.s === null ? null : Math.abs(L.fit.s / L.dNdp); R.out = out;
             var zs = zBad, zk = zSay; zSay = {}; R.pNo = noLeakP(rows, v, g, i.leak, z) - atm; R.tNo = noLeakT(rows, v, g, i.leak, z); zBad = zs; zSay = zk; R.dTstar = R.tNo - r0.T; R.tNoSide = fin(R.tNo) ? 0 : ((rl.p > r0.p) ? 1 : -1);
             R.rise = rl.p - r0.p; R.thermal = Math.abs(R.rise) > 1e-9 && fin(R.pNo) ? (R.pNo + atm - r0.p) / R.rise : null; R.pl = rl.p; R.pf = r0.p; R.pm = (r0.p + rl.p) / 2; R.Tm = (r0.T + rl.T) / 2;
             // the lines of the chart: amount → pressure at one time
@@ -282,7 +291,7 @@
             if (E.length) return; R.parts.T = uT; R.parts.cap = 0; R.q = q; R.dt = dt; R.total = q * dt; R.U = Math.sqrt(R.parts.fit * R.parts.fit + R.parts.res * R.parts.res + (uT || 0) * (uT || 0) + R.parts.V * R.parts.V); R.pl = R.pf = R.pm = pa; R.Tm = fin(T) ? T : tm;
         }
         function finish() {
-            var q = R.q, U = R.U, ps = num(i.psrc), src = fin(ps) ? ps + atm : null, rc = psi(0.1, G.WTS_gaspvt_k(sg, R.Tm, co2, h2s, n2)).rc, n = mode === 'bubble' ? 3 : R.rows.length, d1 = null, d2 = null, wrong = false; R.rc = rc;
+            var q = R.q, U = R.U, ps = num(i.psrc), src = fin(ps) ? ps + atm : null, rc = psi(0.1, kOf(R.Tm)).rc, n = mode === 'bubble' ? 3 : R.rows.length, d1 = null, d2 = null, wrong = false; R.rc = rc;
             if (src !== null) { d1 = out ? R.pf - src : src - R.pf; d2 = out ? R.pl - src : src - R.pl; R.dp1 = d1; R.dp2 = d2; wrong = d1 <= 0 || d2 <= 0; }
             // is the rate steady: a line through each half
             if (mode !== 'bubble' && n >= 6 && !(q < -U)) {
@@ -326,7 +335,7 @@
             p1 = out ? R.pm : src; p2 = out ? src : R.pm; t1 = fin(t1) ? t1 + atm : out ? R.pf : src; t2 = fin(t2) ? t2 + atm : atm; X.p1 = t1 - atm; X.p2 = t2 - atm; X.dpT = p1 - p2; X.dp = t1 - t2;
             if (!(t1 > t2) || t2 <= 0) { X.why = 'the high side pressure has to be above the low side pressure'; return; }
             if (X.dp > 3 * X.dpT) { X.why = 'the difference asked for, ' + w.p(X.dp) + ', is more than 3 times the tested one, ' + w.p(X.dpT) + ': test at a higher difference instead'; return; }
-            if (gas) { var k = G.WTS_gaspvt_k(sg, R.Tm, co2, h2s, n2), a = scaleGas({ p1: p1, p2: p2, T: R.Tm }, { p1: t1, p2: t2, T: R.Tm }, k, z); if (zBad) { zBad = null; X.why = 'the gas correlation does not apply at that pressure'; return; } X.open = a.nozzle; X.seep = a.seep; X.k = k; } else { X.open = Math.sqrt(X.dp / X.dpT); X.seep = X.dp / X.dpT; }
+            if (gas) { var k = kOf(R.Tm), a = scaleGas({ p1: p1, p2: p2, T: R.Tm }, { p1: t1, p2: t2, T: R.Tm }, k, z); if (zBad) { zBad = null; X.why = 'the gas correlation does not apply at that pressure'; return; } X.open = a.nozzle; X.seep = a.seep; X.k = k; } else { X.open = Math.sqrt(X.dp / X.dpT); X.seep = X.dp / X.dpT; }
             X.qOpen = R.q * X.open; X.qSeep = R.q * X.seep; X.ok = fin(X.open) && fin(X.seep);
         }
         function planPart() {
@@ -341,7 +350,7 @@
             var at = function (t) { var x = r.pAt(t); return { t: t, p: fin(x) ? x - atm : null, full: src !== null && (!fin(x) || (dn ? x < src : x > src)) }; };
             Object.assign(P, { ok: true, q: ql, gas: gas, rise: (dn ? -1 : 1) * r.rise, tGauge: r.tGauge, tNeed: r.tNeed, dT: dT, dNdp: r.dNdp, dNdT: r.dNdT, f: f, V: V.V, at: [10, 30, 60].map(at), tSrc: null, tSteady: null, pSteady: null });
             if (src !== null && (dn ? src < p + atm : src > p + atm)) {
-                P.tSrc = r.tTo(src); if (gas) { var rc = psi(0.1, G.WTS_gaspvt_k(sg, T, co2, h2s, n2)).rc, pe = dn ? src / rc : rc * src; if (dn ? pe < p + atm : pe > p + atm) { P.pSteady = pe - atm; P.tSteady = r.tTo(pe); } else P.tSteady = 0; }
+                P.tSrc = r.tTo(src); if (gas) { var rc = psi(0.1, kOf(T)).rc, pe = dn ? src / rc : rc * src; if (dn ? pe < p + atm : pe > p + atm) { P.pSteady = pe - atm; P.tSteady = r.tTo(pe); } else P.tSteady = 0; }
                 if (P.tSrc < SHARE_MIN) P.codes.push({ code: 'P-1', text: 'At the limit the pressure in this volume would change by ' + w.p(r.rise) + ' a minute. It is too small for this limit: collect or meter the leak instead.' });
                 else if (P.tNeed > P.tSrc || (P.tSteady !== null && P.tNeed > P.tSteady)) P.codes.push({ code: 'P-2', text: 'The volume reaches ' + (dn ? 'the pressure of the other side' : P.tNeed > P.tSrc ? 'the high side pressure' : 'half of the high side pressure, where the leak slows down,') + ' before the gauge can tell. Use a finer gauge or a larger volume.' });
             } else if (src !== null) P.codes.push({ code: 'W-5', text: dn ? 'The start pressure is not above the pressure of the other side.' : 'The start pressure is not below the pressure of the high side.' });
@@ -354,11 +363,11 @@
         { key: 'leak.thermal', title: 'Temperature change of the trapped gas or liquid', status: 'provisional', source: 'real gas law; expansion of the liquid', test: 'leak-engine.test.js LK2, LK9' },
         { key: 'leak.liquid', title: 'Leak rate from a build-up in a volume full of liquid', status: 'provisional', source: 'volume balance; water by IAPWS-IF97, 1997', test: 'leak-engine.test.js LK4' },
         { key: 'leak.gasCap', title: 'Leak rate with gas over liquid', status: 'provisional', source: 'volume balance with one gas volume over the liquid', test: 'leak-engine.test.js LK4, LK9' },
-        { key: 'leak.uncertainty', title: 'Uncertainty of a leak rate in separate parts, 95 %', status: 'assumption', kind: 'assumption', source: 'gauge step, unseen temperature change, volume, scatter; added as squares', test: 'leak-engine.test.js LK2' },
+        { key: 'leak.uncertainty', title: 'Uncertainty of a leak rate in separate parts, 95 %', status: 'assumption', kind: 'assumption', source: 'gauge step, unseen temperature change, volume, scatter, gas factor Z; added as squares', test: 'leak-engine.test.js LK2' },
         { key: 'leak.bubble', title: 'Size of a slow bubble from a hose (surface tension against buoyancy)', status: 'assumption', kind: 'assumption', source: 'Tate, 1864', test: 'leak-engine.test.js LK6' },
         { key: 'leak.scale', title: 'The same leak at another pressure difference, two cases', status: 'assumption', kind: 'assumption', source: 'fixed small opening; laminar seep', test: 'leak-engine.test.js LK3' },
         { key: 'leak.planner', title: 'Time an inflow test needs', status: 'assumption', kind: 'assumption', source: 'gauge step and unseen temperature change against a share of the limit', test: 'leak-engine.test.js LK5' }];
-    G.WTS_leak = { VERSION: '1.0.0', SM3: SM3, KSC: KSC, CM3_FT3: CM3_FT3, GAL_FT3: GAL_FT3, LABEL: LABEL, t95: t95, column: column, scf: scf, amounts: amounts, fitLine: fitLine, leak: leak, noLeakP: noLeakP, noLeakT: noLeakT, psi: psi, scaleGas: scaleGas, plan: plan, bubble: bubble, volume: volume, limits: limits, limitOf: limitOf, UNITS: UNITS,
+    G.WTS_leak = { VERSION: '1.0.0', SM3: SM3, KSC: KSC, CM3_FT3: CM3_FT3, GAL_FT3: GAL_FT3, LABEL: LABEL, t95: t95, column: column, scf: scf, amounts: amounts, fitLine: fitLine, leak: leak, noLeakP: noLeakP, noLeakT: noLeakT, psi: psi, scaleGas: scaleGas, zKnown: zKnown, plan: plan, bubble: bubble, volume: volume, limits: limits, limitOf: limitOf, UNITS: UNITS,
         METHODS: METHODS.map(function (m) { return Object.assign({}, m); }), words: function (f) { return words(Object.assign({}, FIELD, f || {})); } };
     G.WTS_leakrate_compute = compute;
     G.WTS_methods = G.WTS_methods || { queue: [] }; var reg = G.WTS_methods.register || function (e) { (G.WTS_methods.queue = G.WTS_methods.queue || []).push(e); };

@@ -34,7 +34,7 @@ module.exports = [
       assert.strictEqual(canon(app, 'gc_h'), '3.3'); assert.strictEqual(app.el('gc_dir').value, 'level'); assert.match(tiles(app), /At grade ?out to/); const free = W.WTS_state.gascloud.worst.l50_ft; app.click('gc_block'); app.flush(300); assert.ok(W.WTS_state.gascloud.worst.l50_ft > 2 * free, 'a blocked leak carries farther');
       type(app, 'gc_src', 'flare'); assert.strictEqual(canon(app, 'gc_h'), '100'); assert.strictEqual(app.el('gc_dir').value, 'up'); type(app, 'gc_h', '40'); type(app, 'gc_src', 'leak'); assert.strictEqual(canon(app, 'gc_h'), '40', 'a height somebody typed stays');
       type(app, 'gc_src', 'prv'); F.after(); assert.ok(shown(app, 'gc_w') && !shown(app, 'gc_q') && !shown(app, 'gc_p')); assert.match(lines(app, 'gascloud'), /Release 20,000 lb\/hr/); type(app, 'gc_src', 'flare'); type(app, 'gc_h', '100'); type(app, 'gc_x', '60'); type(app, 'gc_xh', '110'); assert.match(lines(app, 'gascloud'), /At 60 ft and 110 ft height: [\d.]+ % LFL in the worst weather/);
-      assert.match(lines(app, 'gascloud'), /Distance from the source \(ft\) 60/); type(app, 'gc_x', '20000'); assert.match(lines(app, 'gascloud'), /At 20,000 ft and 110 ft height: no gas arrives there/); assert.deepEqual(app.consoleErrors(), []);
+      assert.match(lines(app, 'gascloud'), /Distance from the source \(ft\) 60/); type(app, 'gc_x', '20000'); assert.match(lines(app, 'gascloud'), /At 20,000 ft and 110 ft height: less than 10 % LFL in all nine weathers/); assert.deepEqual(app.consoleErrors(), []);
     },
   },
   {
