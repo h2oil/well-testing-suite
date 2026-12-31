@@ -71,7 +71,7 @@
         flamearr: { fa_mw: function (g) { return Number(g.M.toFixed(3)); } },
         hydrate: { wts_hydrate_sg: sg }, cheminj: { cj_sg: sg, cj_co2: two('co2'), cj_h2s: function (g) { return Math.round(g.h2s * 1e4); }, cj_n2: two('n2') },
         // pages that know only the gravity, some with CO2, H2S and N2
-        choke: { c_SG: sg }, chokeflow: { cf_sg: sg }, chokeperf: { ck_sg: sg, ck_co2: two('co2'), ck_h2s: two('h2s'), ck_n2: two('n2') }, sepqc: { sq_sgf: sg, sq_co2: two('co2'), sq_h2s: two('h2s'), sq_n2: two('n2') }, lineheat: { lh_sgg: sg }, flowline: { fl_sgg: sg }, heater: { ih_gsg: sg }, sephand: { sh_gsg: sg }, seprate: { sr_gsg: sg }, esdhi: { wts_esdhi_sg: sg }, esdlo: { wts_esdlo_sg: sg }, wellperf: { wp_sgg: sg, wp_co2: two('co2'), wp_h2s: two('h2s'), wp_n2: two('n2') }
+        choke: { c_SG: sg }, chokeflow: { cf_sg: sg }, chokeperf: { ck_sg: sg, ck_co2: two('co2'), ck_h2s: two('h2s'), ck_n2: two('n2') }, sepqc: { sq_sgl: sg, sq_co2: two('co2'), sq_h2s: two('h2s'), sq_n2: two('n2') }, lineheat: { lh_sgg: sg }, flowline: { fl_sgg: sg }, heater: { ih_gsg: sg }, sephand: { sh_gsg: sg }, seprate: { sr_gsg: sg }, esdhi: { wts_esdhi_sg: sg }, esdlo: { wts_esdlo_sg: sg }, wellperf: { wp_sgg: sg, wp_co2: two('co2'), wp_h2s: two('h2s'), wp_n2: two('n2') }
     };
     // the inlet line of a relief valve: the gas at the relieving pressure of that tab and the temperature of the gas tab
     MAP.prvInlet = { pi_rho: at(function () { return val('pi_ps') * 1.1 + 14.696; }, N('pg_t'), function (r) { return r.rho; }, 'open the gas tab once: the temperature stands there') };
@@ -100,17 +100,20 @@
         var S = function (r) { return kit() ? kit().saved(r) : {}; }, l = [], g = S('gaspvt'), a = S('aga3'), o = S('orifice'), c = S('cheminj'), t = null, put = function (n, h, k) { h = parseFloat(h); k = parseFloat(k); if (h > 0 || k > 0) l.push({ page: n, h2s: h > 0 ? h : 0, co2: k > 0 ? k : 0 }); };
         put('Gas PVT', g.gp_h2s, g.gp_co2); put('AGA-3 Gas Metering', a.a_H2S, a.a_CO2); put('Orifice Plate Selection', o.op_H2S, o.op_CO2); put('Chemical Injection', parseFloat(c.cj_h2s) / 1e4, c.cj_co2); try { var wp = (JSON.parse(G.localStorage.getItem('wts_wellperf_model') || 'null') || {}).fluid; if (wp) put('Nodal Analysis', wp.yH2S, wp.yCO2); } catch (e) { /* no model */ }
         try { t = G.WTS_testlog_store && G.WTS_testlog_store.last ? (G.WTS_testlog_store.last() || {}).set : null; } catch (e) { t = null; } if (t) put('Test Data Sheet', t.h2s, t.co2);
+        var y = C.get(), n = y ? C.sum(y.x) : 0; if (n > 0) put('the tab Composition of Gas PVT', 100 * (y.x.h2s || 0) / n, 100 * (y.x.co2 || 0) / n);      // read only when the analysis itself gives no curve (judged)
         var top = function (k) { return l.reduce(function (b, x) { return x[k] > (b ? b[k] : 0) ? x : b; }, null); }; return { h2s: top('h2s'), co2: top('co2') };
     }
-    // the gravity curve is made for sweet gas: said when no analysis is stored and somebody typed more than 0.1 mol % H2S or 5 mol % CO2 (the limits of Chemical Injection)
-    function sourLine(tail) {
-        if (C.get()) return ''; var x = typed(), h = x.h2s && x.h2s.h2s > 0.1 ? x.h2s : null, c = x.co2 && x.co2.co2 > 5 ? x.co2 : null, end = tail || ' Enter the analysis on Gas PVT and take the curve from the composition.';
+    // does the stored analysis give a hydrate temperature at one of these pressures at least? One that is refused (sum, much N2 and CO2, above 10,000 psia) judges nothing
+    function judged(points) { var H = G.WTS_hydcomp, k = C.get() ? C.take() : null; return !!(H && k && [].concat(points || 1000).some(function (p) { return p > 0 && H.thyd({ y: k.r.y, p_psia: p }).ok; })); }
+    // the gravity curve is made for sweet gas: said when no analysis judges it and somebody typed more than 0.1 mol % H2S or 5 mol % CO2 (the limits of Chemical Injection)
+    function sourLine(tail, points) {
+        if (judged(points)) return ''; var x = typed(), h = x.h2s && x.h2s.h2s > 0.1 ? x.h2s : null, c = x.co2 && x.co2.co2 > 5 ? x.co2 : null, end = tail || (C.get() ? ' The analysis on Gas PVT gives no hydrate temperature: complete it, or use a laboratory value.' : ' Enter the analysis on Gas PVT and take the curve from the composition.');
         if (h) return '⚠ H2S is ' + num(h.h2s, 2) + ' mol % on ' + h.page + '. The gravity curve is made for sweet gas: with H2S hydrates form warmer, up to ' + num(metric() ? 11 : 20, 0) + (metric() ? ' °C' : ' °F') + '.' + end;
         return c ? '⚠ CO2 is ' + num(c.co2, 1) + ' mol % on ' + c.page + '. The gravity curve is made for gas with little CO2: it reads too warm here, which is the safe side, and asks for too much inhibitor.' + end : '';
     }
 
     // for the pages that have no choice of the curve (Line Heat Loss, Flowline & Flare Line, heater, Nodal Analysis, simulator): one of both lines, without its sign
-    function gravityNote(points, g) { var w = warmer(points, g), t = w ? w.text + ' This page keeps the gravity curve: check the point on Hydrate Management.' : sourLine(' Enter the analysis on Gas PVT and check the points on Hydrate Management.'); return t.replace(/^⚠ /, ''); }
+    function gravityNote(points, g) { var w = warmer(points, g), t = w ? w.text + ' This page keeps the gravity curve: check the point on Hydrate Management.' : sourLine(C.get() ? ' The analysis on Gas PVT gives no hydrate temperature: complete it, or use a laboratory value.' : ' Enter the analysis on Gas PVT and check the points on Hydrate Management.', points); return t.replace(/^⚠ /, ''); }
 
     // ── reading and showing the analysis ─────────────────────────────
     function fields() { var o = { x: {}, name: $('gk_name').value, date: $('gk_date').value, m7: stored('gk_m7'), sg7: stored('gk_sg7') }; KEYS.forEach(function (k) { var v = stored('gk_' + k); if (v !== '') o.x[k] = Number(v); }); return o; }
@@ -166,9 +169,9 @@
         var R = $('gm_res'); if (!R) return null; var comp = $('gm_src').value === 'comp', c = comp ? C.take() : null, real = $('gm_vol').value === 'real', g = val('gm_sg'), M = null, pc = null, e = ''; G.WTS_state = G.WTS_state || {}; delete G.WTS_state.gasmass; MLAST = null;
         if (comp) { if (c) { M = c.M; pc = c.r; } else e = why() + '. Choose Gravity, or enter it on the tab Composition.'; } else if (!(g >= 0.55 && g <= 3)) e = 'Gas gravity goes from ' + num(0.55, 2) + ' to 3'; else { M = g * C.M_AIR; pc = G.WTS_gaspvt_pseudoCriticals ? G.WTS_gaspvt_pseudoCriticals(g, 0, 0, 0) : null; }
         var z = pc ? C.zBases(pc) : { zb: NaN }, r = e ? null : C.convert({ q: stored('gm_q'), unit: $('gm_u').value, M: M, basis: real ? 'real' : 'ideal', zb: z.zb, zs: z.zs, zn: z.zn }); if (r && !r.ok) e = r.errors[0];
-        if (e) { R.innerHTML = box('Not worked out', bad(esc(e))); return null; } var m = C.convert({ q: stored('gm_q'), unit: $('gm_u').value, M: M, basis: 'real', zb: z.zb, zs: z.zs, zn: z.zn }), vol = !/^(lb\/h|kg\/h|t\/d|lbmol\/h|kmol\/h)$/.test($('gm_u').value), d = m.ok && r.lbh > 0 ? 100 * (m.lbh / r.lbh - 1) : 0, B = G.WTS_baseConditions, gb = U() && U().gasBasis;
+        if (e) { R.innerHTML = box('Not worked out', bad(esc(e))); return null; } var m = C.convert({ q: stored('gm_q'), unit: $('gm_u').value, M: M, basis: real ? 'ideal' : 'real', zb: z.zb, zs: z.zs, zn: z.zn }), vol = !/^(lb\/h|kg\/h|t\/d|lbmol\/h|kmol\/h)$/.test($('gm_u').value), d = m.ok && r.lbh > 0 ? 100 * (m.lbh / r.lbh - 1) : null, B = G.WTS_baseConditions, gb = U() && U().gasBasis;
         R.innerHTML = box('The same gas in all units', '<table class="dtable gk-out" data-no-stack><thead><tr><th>Unit</th><th>Rate</th></tr></thead><tbody>' + r.rows.map(function (x) { return '<tr' + (x.from ? ' class="is-from"' : '') + '><td>' + x.unit + '</td><td>' + sig(x.value, x.value >= 1e5 ? 7 : 6) + '</td></tr>'; }).join('') + '</tbody></table>') +
-            box('Gas and basis', row('Molar mass', num(M, 3) + (metric() ? ' kg/kmol' : ' lb/lbmol')) + row('Gas from', comp ? esc(C.label()) : 'gravity ' + num(g, 3)) + row('Density at standard conditions', us(r.rho, 'density', 4, 'lb/ft³')) + (vol ? row(real ? 'As ideal gas it would be' : 'Real gas would be', num(Math.abs(d), 2) + ' % ' + (real ? 'lighter' : 'heavier')) : '') + row('Z at standard conditions', num(z.zb, 4)) +
+            box('Gas and basis', row('Molar mass', num(M, 3) + (metric() ? ' kg/kmol' : ' lb/lbmol')) + row('Gas from', comp ? 'the composition, ' + esc(C.label()) : 'gravity ' + num(g, 3)) + row('Density at standard conditions', us(r.rho, 'density', 4, 'lb/ft³')) + (vol && d != null ? row(real ? 'As ideal gas it would be' : 'Real gas would be', num(Math.abs(d), 2) + ' % ' + (real ? 'lighter' : 'heavier')) : '') + row('Z at standard conditions', num(z.zb, 4)) +
                 '<div class="gk-say">' + esc(B && B.note ? B.note(r.base) : '') + '</div><div class="gk-say">Sm³ of the table: ' + esc(gb && gb.text ? gb.text() : 'the scf base') + '. Nm³: 0 °C, ' + num(101.325, 3) + ' kPa.</div>') +
             '<div><b>Notes</b> Every unit goes through moles: one lbmol of ideal gas has ' + num(r.Vm, 2) + ' scf at the base. A meter gives the volume of the real gas; most rates in the app are taken as ideal gas, which is the choice above. All days have 24 hours.</div>';
         MLAST = r; G.WTS_state.gasmass = { ok: true, lbh: r.lbh, kgh: r.kgh, scfd: r.scfd, M: M, ts: Date.now() }; return r;
@@ -187,7 +190,7 @@
         if (r.ok) {
             var s = C.sumState(r.x), cl = s.st === 'far' ? 'var(--yellow)' : s.st === 'refused' ? 'var(--red)' : 'var(--text2)'; r.warnings.forEach(function (x) { h += '<p style="color:var(--yellow)">⚠ ' + esc(x) + '</p>'; }); if (s.st === 'refused') h += '<p style="color:' + cl + '">✗ ' + esc(s.text) + '</p>';
             h += '<table>' + r.rows.map(function (x) { return '<tr' + (x.key ? '' : ' class="is-out"') + '><td>' + esc(x.name) + '</td><td>' + (x.key ? '→ ' + LABEL[x.key] : 'not counted: ' + esc(x.out || '')) + '</td><td>' + num(x.value, x.value && x.value < 0.01 ? 4 : 3) + (x.wt ? ' wt %' : '') + '</td></tr>'; }).join('') + r.unread.map(function (x) { return '<tr class="is-out"><td>' + esc(x.name) + '</td><td>not read</td><td>' + esc(x.text || '') + '</td></tr>'; }).join('') + '<tr><td><b>Sum</b></td><td></td><td><b>' + num(r.sum, 2) + '</b> mol %</td></tr></table>' + r.notes.map(function (x) { return '<p style="margin-top:5px">' + esc(x) + '</p>'; }).join('');
-        } else if (!r.ask.length) h += '<p style="color:var(--red)">✗ ' + esc(r.error) + '.</p>';
+        } else if (!r.ask.length) h += '<p style="color:var(--red)">✗ ' + esc(r.error.replace(/\.$/, '')) + '.</p>';
         o.innerHTML = h; go.disabled = !r.ok || open;
     }
     function openPaste() { var b = $('gk_pastebox'); if (!b) return; BACK = D.activeElement; ANS = {}; b.hidden = false; preview(); $('gk_text').focus({ preventScroll: true }); }
@@ -195,7 +198,7 @@
     function write(text, v, none) { return PK() ? PK().change(text, v, none || 'These values stand there already') : false; }
     function take(r) {                                // an analysis that was read → the fields, one entry, Undo
         var v = {}, m = r.m7 != null && r.m7 >= 95 && r.m7 <= 400 && r.x.c7 && r.sg7 != null && r.sg7 >= 0.65 && r.sg7 <= 1; KEYS.forEach(function (k) { v['gk_' + k] = r.x[k] ? String(r.x[k]) : ''; }); v.gk_m7 = m ? String(r.m7) : ''; v.gk_sg7 = m ? String(r.sg7) : ''; v.gk_name = r.name || ''; v.gk_date = r.date || '';
-        PASTE = true; try { write(Object.keys(r.x).length + ' components read, sum ' + num(r.sum, 2) + ' mol %.' + (r.m7 && !m && r.x.c7 ? ' The report gives a molar mass of C7+ (' + num(r.m7, 1) + '): type it with its liquid gravity.' : ''), v); } finally { PASTE = false; }
+        PASTE = true; try { write(Object.keys(r.x).length + ' components read, sum ' + num(r.sum, 2) + ' mol %.' + (r.m7 && !m && r.x.c7 ? ' The report gives a molar mass of C7+ (' + num(r.m7, 1) + '): type it with its liquid gravity.' : '') + (r.unread.length ? ' Not read: ' + r.unread.slice(0, 3).map(function (q) { return q.name; }).join(', ') + (r.unread.length > 3 ? ' and ' + (r.unread.length - 3) + ' more' : '') + '.' : ''), v); } finally { PASTE = false; }
     }
     var PASTE = false;
     function wirePaste() {
@@ -276,5 +279,5 @@
         });
         ['wts:unit-system-changed', 'wts:base-conditions-changed', 'wts:gas-basis-changed'].forEach(function (n) { D.addEventListener(n, function () { var F = kit() && kit().get('gaspvt'); if (F && $('gk_res')) run(F); }); });
     }
-    G.WTS_gascompUi = { html: html, table: table, mounted: mounted, MAP: MAP, warmer: warmer, typed: typed, sourLine: sourLine, gravityNote: gravityNote, taken: taken, why: why, used: used, relief: relief, _open: openPaste, _last: function () { return { comp: LAST, mass: MLAST }; } };
+    G.WTS_gascompUi = { html: html, table: table, mounted: mounted, MAP: MAP, warmer: warmer, typed: typed, judged: judged, sourLine: sourLine, gravityNote: gravityNote, taken: taken, why: why, used: used, relief: relief, _open: openPaste, _last: function () { return { comp: LAST, mass: MLAST }; } };
 })();

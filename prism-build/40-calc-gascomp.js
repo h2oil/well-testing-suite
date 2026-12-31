@@ -125,7 +125,7 @@
         var TK = (t + RANKINE) / 1.8, cp = 0; Object.keys(y).forEach(function (k) { cp += y[k] * cpAt(row(k).cp, TK); }); r.cp0 = cp; r.k0 = cp / (cp - R_J);
         var st = G.WTS_gaspvt_statePc ? G.WTS_gaspvt_statePc({ Tpc: pc.Tpc, Ppc: pc.Ppc, M: M, cp0: cp, p: p, t: t }) : null; r.kReal = st ? st.k : null; r.cpReal = st ? st.cp : null; r.c = st ? st.c : null; r.muJT = st ? st.muJT : null;
         var pg = G.WTS_gaspvt_pseudoCriticals ? G.WTS_gaspvt_pseudoCriticals(g, y.co2 || 0, y.h2s || 0, r.viaGravity.n2 / 100) : null; r.zGrav = pg && pg.sgHc >= 0.55 && (t + RANKINE) / pg.Tpc >= 1 ? dak(t, p, pg) : null; r.zDiff = r.zGrav ? 100 * (r.zGrav / z - 1) : null;
-        if (r.Tpr < 1.05 || r.Tpr > 3) W.push({ key: 'tpr', text: 'Tpr ' + f(r.Tpr, 2) + ' is outside ' + f(1.05, 2) + ' to 3, the range of the Z correlation.' });
+        if (r.Tpr < 1.05 || r.Tpr > 3) W.push({ key: 'tpr', text: 'Tpr ' + f(r.Tpr, 3) + ' is outside ' + f(1.05, 2) + ' to 3, the range of the Z correlation.' });
         if (r.Ppr > 15) W.push({ key: 'ppr', text: 'Ppr ' + f(r.Ppr, 1) + ' is above 15: Z is beyond the chart it was made from.' });
         if (r.zDiff != null && Math.abs(r.zDiff) > 3) W.push({ key: 'zdiff', text: 'Z from the gravity is ' + f(Math.abs(r.zDiff), 1) + ' % ' + (r.zDiff > 0 ? 'higher' : 'lower') + '. Pages that know only the gravity use that one.' });
         if (g > 0.85 || r.Tpr < 1.2) W.push({ key: 'rich', text: (g > 0.85 ? 'Rich gas' : 'Cold gas for its composition') + ': Z can be 6 % off near its dew point.' });
@@ -179,17 +179,20 @@
     var NOT = /^(carbonmonoxide|co|mercaptans?|methanethiol|ethanethiol|methylmercaptan|ethylmercaptan|carbonylsulphide|carbonylsulfide|cos|cs2|carbondisulphide|carbondisulfide|ethylene|ethene|propylene|propene|methanol|ammonia|nh3|so2|sulphurdioxide|sulfurdioxide|ch3sh|c2h5sh|rsh|mercury|hg|neon|butadiene|acetylene)$/;
     function squash(s) { return String(s).toLowerCase().replace(/[₀-₉]/g, function (c) { return String(c.charCodeAt(0) - 0x2080); }).replace(/[^a-z0-9+]+/g, ''); }
     function look(s) { var n = squash(s), m; if (!n) return null; if (has(BY, n)) return BY[n]; m = /^n?c(\d{1,2})(s|\+|plus)?$/.exec(n) || /^c(\d{1,2})c?(\d{1,2})s?$/.exec(n); if (m && +m[1] >= 8 && +m[1] <= 40) return { key: 'c7', into: true }; if (NOT.test(n)) return { key: null, not: true }; return null; }
-    // the whole name, then without its brackets, what stands in them, its first and its last word: "Methane (C1)", "n-Butane nC4", "Carbon dioxide CO2"
+    // the whole name, then without its brackets, what stands in them, then in two parts that say the same or one of which says nothing: "Methane (C1)", "n-Butane nC4",
+    // "H2S by tube". Words that change the meaning ("Methane number", "Butane plus", "Propane equivalent") make it another line, which is named as not read
+    var IDLE = /^(gas|vapou?r|content|conc|concentration|fraction|residue|total|free|by|tube|value|result|measured|mol|mole|vol|ppmv?|pct|percent|[\d.)#:=%,]+)$/i;
     function find(name) {
-        var s = String(name == null ? '' : name).trim(), out = s.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').trim(), inn = (/[([]([^)\]]*)[)\]]/.exec(s) || [])[1] || '', w = out.split(/\s+/), l = [s, out, inn]; if (!/[a-z]/i.test(s)) return null;
-        if (w.length > 1) l = l.concat([w.slice(0, -1).join(' '), w[w.length - 1], w[0]]);
-        for (var i = 0; i < l.length; i++) { var h = l[i] ? look(l[i]) : null; if (h) return h; } return null;
+        var s = String(name == null ? '' : name).trim(), out = s.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').trim(), inn = (/[([]([^)\]]*)[)\]]/.exec(s) || [])[1] || '', w = out.split(/\s+/), l = [s, out, inn], i, h; if (!/[a-z]/i.test(s)) return null;
+        for (i = 0; i < l.length; i++) { h = l[i] ? look(l[i]) : null; if (h) return h; }
+        var idle = function (a) { return a.every(function (x) { return IDLE.test(x); }); };
+        for (i = w.length - 1; i > 0; i--) { var a = look(w.slice(0, i).join(' ')), b = look(w.slice(i).join(' ')); if (a && b && a.key === b.key) return a.plus6 ? a : b.plus6 ? b : a; if (a && idle(w.slice(i))) return a; if (b && idle(w.slice(0, i))) return b; } return null;
     }
     function keyOf(name) { var h = find(name); return h && h.key || null; }
 
     // ── the table of a laboratory ────────────────────────────────────
     var NIL = /^(nil|none|trace|traces|tr\.?|nd|n\.d\.?|n\/d|bdl|b\.d\.l\.?|bld|not detected|absent|-+|–|—|<\s*[\d.,]+.*)$/i, NUM = /^[-+]?(\d[\d.,']*|[.,]\d+)([eE][-+]?\d+)?$/;
-    var PROP = /molar mass|molec|mol\.? ?w|\bmw\b|gravity|density|heat|btu|calor|wobbe|z.?factor|compressib|viscos|dew|pressure|temperature|critical|gpm\b|factor|remark|method|carbon number/i;
+    var PROP = /molar mass|molec|mol\.? ?w|\bmw\b|gravity|density|heat|btu|calor|wobbe|z.?factor|compressib|viscos|dew|pressure|temperature|critical|gpm\b|factor|remark|method|\bnumber\b|\bsg\b|\bapi\b/i;
     var HEAD = { mol: /^(mol|mole|molar|mols)( ?(%|percent|pct|per ?cent))?$|^(normali[sz]ed|norm\.?)( mol(e|ar)?)? ?(%|percent)?$|^(vol|volume)( ?(%|percent))?$|^(content|result|concentration|composition|amount|%|value|percent)$|mol(e|ar)? ?(%|percent|pct)|(%|percent) ?mol|vol(ume)? ?%/i, frac: /frac/i, wt: /\b(wt|weight|mass)\b/i, ppm: /ppm/i, name: /^(name|compound|constituent|component( name)?|components|analyte|gas|species)$/i, unit: /^units?$/i, skip: /un-?normali[sz]ed|raw|area|gpm|ideal|btu|liquid|detection|limit|method|uncert|molar mass|molec|mol\.? ?w/i };
     function number(s) {                              // one number as written: a comma is a decimal comma unless a point follows it, or three digits do in a number that would otherwise be no percentage
         var t = String(s).replace(/[\s\u00a0']/g, ''); if (!NUM.test(t)) return NaN; if (/,/.test(t) && /\./.test(t)) t = t.lastIndexOf(',') > t.lastIndexOf('.') ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, ''); else if (/,/.test(t)) { if ((t.match(/,/g) || []).length > 1) t = t.replace(/,/g, ''); else t = t.replace(',', '.'); } return (t.match(/\./g) || []).length > 1 ? NaN : Number(t);
@@ -198,12 +201,15 @@
     function amount(s) {
         var t = String(s == null ? '' : s).trim(), m; if (t === '') return null; if (NIL.test(t)) return { v: 0, nil: true, unit: '' };
         m = /^([-+]?[\d.,'\u00a0 ]*\d(?:[eE][-+]?\d+)?)\s*(ppm\s*v?|ppm\s*\(?(?:v|vol|mol)?\)?|mol(?:e)?\s*(?:%|percent)|vol\s*%|wt\s*%|%)?$/i.exec(t); if (!m) return null;
-        var u = m[2] || '', n = m[1].trim(), v = number(n); if (/ppm/i.test(u) && /^\d{1,3},\d{3}$/.test(n) && !/^0/.test(n) && !(G.WTS_numFormat && G.WTS_numFormat.decimalComma && G.WTS_numFormat.decimalComma())) v = Number(n.replace(',', ''));
-        return isFinite(v) ? { v: v, unit: /ppm/i.test(u) ? 'ppm' : /wt/i.test(u) ? 'wt' : u ? '%' : '' } : null;
+        var u = m[2] || '', n = m[1].trim(), v = number(n);
+        return isFinite(v) ? { v: v, unit: /ppm/i.test(u) ? 'ppm' : /wt/i.test(u) ? 'wt' : u ? '%' : '', k: /^[1-9]\d{0,2},\d{3}$/.test(n) ? Number(n.replace(',', '')) : null } : null;      // k: "1,200" as 1200
     }
+    // a unit that cannot be turned into mol % here: mg/m³, ppm by weight, grains, lb/MMscf
+    var ALIEN = /^(ppm\s*\(?\s*w|m?g\s*\/|grains?\b|gr\s*\/|lb\s*\/|kg\s*\/|bbl|gal)/i;
+    function alien(s) { var m = /^[-+<]?\s*[\d.,]+\s*([a-z].*)$/i.exec(String(s == null ? '' : s).trim()); return !!(m && ALIEN.test(m[1])); }
     // lines → cells. Tab, semicolon, bar; a comma only when it separates; else the words in front of the first number are the name
     function cells(text) {
-        var L = String(text || '').replace(/^\ufeff/, '').replace(/\r\n?/g, '\n').split('\n').map(function (l) { return l.replace(/\u00a0/g, ' '); }).filter(function (l) { return l.trim() !== ''; }), T = L.join('\n'), sep = /\t/.test(T) ? '\t' : /;/.test(T) ? ';' : /\|/.test(T) ? '|' : null;
+        var L = String(text || '').replace(/^\ufeff/, '').replace(/\r\n?/g, '\n').replace(/([=:]\s*[<\d.][\d.,]*(?:\s*(?:%|ppm))?)\s*[,;]\s*(?=[a-z][^=:,;\n]*[=:]\s*[<\d.])/gi, '$1\n').split('\n').map(function (l) { return l.replace(/\u00a0/g, ' '); }).filter(function (l) { return l.trim() !== ''; }), T = L.join('\n'), sep = /\t/.test(T) ? '\t' : /;/.test(T) ? ';' : /\|/.test(T) ? '|' : null;
         function cut(l, c) { var out = [], b = '', q = false, i, h; for (i = 0; i < l.length; i++) { h = l[i]; if (h === '"') q = !q; else if (h === c && !q) { out.push(b.trim()); b = ''; } else b += h; } out.push(b.trim()); return out; }
         if (sep) return L.map(function (l) { return cut(sep === '|' ? l.replace(/^\s*\||\|\s*$/g, '') : l, sep); });
         var safe = L.map(function (l) { return l.replace(/(\d),(\d)-(?=[a-z])/gi, '$1$2-'); });      // 2,2-dimethylbutane
@@ -217,7 +223,7 @@
             var k = w.split(/\s+/), i = 0, o; while (i < k.length && !(i > 0 && (NUM.test(k[i]) || NIL.test(k[i]) || (/^<$/.test(k[i]) && k[i + 1])))) i++;
             if (i >= k.length) return k.length > 3 && k.filter(function (c) { return find(c); }).length > 2 ? k : [w];      // a line of names is a heading
             o = NUM.test(k[0]) && i === 1 ? [] : [k.slice(0, i).join(' ')]; if (!o.length) i = 0;
-            for (; i < k.length; i++) { if (/^(ppmv?|mol|mole|vol|wt|%|mol%|vol%|wt%|percent)$/i.test(k[i]) && o.length > 1) o[o.length - 1] += ' ' + k[i]; else if (k[i] === '<' && k[i + 1]) { o.push('<' + k[++i]); } else o.push(k[i]); } return o;
+            for (; i < k.length; i++) { if ((/^(ppmv?|mol|mole|vol|wt|%|mol%|vol%|wt%|percent)$/i.test(k[i]) || ALIEN.test(k[i])) && o.length > 1) o[o.length - 1] += ' ' + k[i]; else if (k[i] === '<' && k[i + 1]) { o.push('<' + k[++i]); } else o.push(k[i]); } return o;
         });
     }
     function kind(h) { var s = String(h || '').replace(/[()[\]]/g, ' ').replace(/\s+/g, ' ').trim(); if (!s) return ''; if (HEAD.name.test(s)) return 'name'; if (HEAD.unit.test(s)) return 'unit'; if (HEAD.skip.test(s)) return 'skip'; if (HEAD.wt.test(s)) return 'wt'; if (HEAD.frac.test(s)) return 'frac'; if (HEAD.ppm.test(s)) return 'ppm'; if (HEAD.mol.test(s)) return 'mol'; return ''; }
@@ -242,9 +248,14 @@
             if (!h || !any) {
                 if (!rows.length && !type) { var ks = r.map(kind), g = ks.filter(function (z) { return z && z !== 'name'; }).length; if (g && (ks.indexOf('name') >= 0 || r.length > 1) && !any) { type = ks; head = r; if (type.indexOf('name') < 0) type[0] = 'name'; continue; } }
                 else if (!rows.length && type && !any) { r.forEach(function (z, a) { var q = kind(z); if (q && q !== 'name' && (!type[a] || type[a] === 'mol')) type[a] = q; }); continue; }      // a line of units under the heading
-                if (any && isProp) { var v = amount(nums.filter(function (z) { return amount(z); })[0]).v; if (/(c7|heptane|plus)/i.test(name)) { if (/mass|molec|mw|weight/i.test(name) && !/grav|dens/i.test(name)) out.m7 = v; else if (/gravity/i.test(name)) out.sg7 = v; } else if (/gravity|relative density/i.test(name) && out.printed.G == null) out.printed.G = v; else if (/molar mass|molec|\bmw\b/i.test(name) && out.printed.M == null) out.printed.M = v; continue; }
+                if (any && isProp) { var v = amount(nums.filter(function (z) { return amount(z); })[0]).v; if (/(c7|heptane|plus)/i.test(name)) { if (/mass|molec|mw|weight/i.test(name) && !/grav|dens/i.test(name)) out.m7 = v; else if (/gravity|\bsg\b/i.test(name)) out.sg7 = v; } else if (/gravity|relative density|\bsg\b/i.test(name) && out.printed.G == null) out.printed.G = v; else if (/molar mass|molec|\bmw\b/i.test(name) && out.printed.M == null) out.printed.M = v; continue; }
                 var m = /^(sample|sample name|sample id|well|well name|source|sampling point|date|sample date|sampling date|date sampled)\s*[:=]?\s*(.*)$/i.exec(r.join(' ').trim()); if (m && m[2]) { if (/date/i.test(m[1])) out.date = out.date || txt(m[2].replace(/^[:=]\s*/, '')); else out.name = out.name || txt(m[2].replace(/^[:=]\s*/, '')); continue; }
-                if (any && /[a-z]/i.test(name)) out.unread.push({ name: txt(name), text: txt(nums.join(' ')) }); continue;
+                var rest = nums.filter(function (z) { return z !== ''; }), lone = !rest.length && /^(.*\S)\s+(\S*\d\S*)$/.exec(name);      // "Methane 85-90", "H2S not measured", "H2S n/a"
+                if (any && /[a-z]/i.test(name)) out.unread.push({ name: txt(name), text: txt(nums.join(' ')) });
+                else if (h && h.key && (rows.length || type) && rest.length && !find(rest[0])) out.unread.push({ name: txt(name), text: txt(rest.join(' ')) });
+                else if (lone && !isProp && !find(lone[2]) && (find(lone[1]) || {}).key) out.unread.push({ name: txt(lone[1]), text: txt(lone[2]) });
+                else if (!rest.length && !h && !isProp && (m = /^(\S+(?:\s+(?:sulph?ide|sulfide|dioxide))?)\s+(not\b.*|n\/a|see\b.*|no\b.*)$/i.exec(name)) && (find(m[1]) || {}).key) out.unread.push({ name: txt(m[1]), text: txt(m[2]) });
+                continue;
             }
             rows.push({ name: name, h: h, r: r, from: at + lead, nums: nums });
         }
@@ -257,16 +268,20 @@
         if (!mol.length && !wt.length && ppm.length) mol = [ppm[0]]; if (!mol.length && !wt.length) mol = cols.filter(function (a) { return of(a) === ''; }); if (!mol.length && !wt.length) return stop('No column of mol % was found');
         if (mol.length > 1) { out.ask.push({ id: 'pick', text: R.labels ? 'There are ' + mol.length + ' samples in it. Which one?' : 'There are ' + mol.length + ' columns of numbers. Which one is the mol %?', options: mol.map(function (a) { return { value: String(a), label: lbl(a) + ' (adds up to ' + f(colSum(a), 2) + ')' }; }), value: o.pick != null && mol.indexOf(+o.pick) >= 0 ? String(o.pick) : null }); use = o.pick != null && mol.indexOf(+o.pick) >= 0 ? +o.pick : null; } else use = mol.length ? mol[0] : wt[0];
         out.wt = !mol.length; var unitCol = type ? type.indexOf('unit') : -1; if (use == null) return stop(out.ask[0].text); if (R.labels) out.name = out.name || (/^line \d+$/.test(R.labels[use - 1]) ? '' : R.labels[use - 1]);
-        // values
+        // values. A table that writes its other numbers with a point writes "1,200 ppm" for 1200; with a decimal comma, or without any sign of it, the page asks: 1.2 ppm is a thousand times less
+        var flat = rows.reduce(function (a, q) { return a.concat(q.r.slice(q.from + 1)); }, []), dot = flat.some(function (z) { return /^\d*\.\d/.test(z); }), com = flat.some(function (z) { return /^\d+,(\d{1,2}|\d{4,})(\D|$)/.test(z); }), three = null, isPpm = false;
+        rows = rows.filter(function (q) { var z = use > q.from ? q.r[use] : '', un = unitCol >= 0 ? String(q.r[unitCol] || '') : ''; if (!(alien(z) || (z && ALIEN.test(un)))) return true; out.unread.push({ name: txt(q.name), text: txt(z + (alien(z) ? '' : ' ' + un)), unit: true }); return false; }); if (!rows.length) return stop('No amount in mol %, ppm or wt % was found');
         var vals = rows.map(function (q) {
             var z = use > q.from ? amount(q.r[use]) : null, un = unitCol >= 0 ? String(q.r[unitCol] || '') : '';
             if (!z && ppm.length) { z = amount(q.r[ppm[0]]); if (z) z.unit = 'ppm'; } if (!z) z = q.r[use] ? { bad: true } : { v: 0, empty: true };
-            if (!z.bad && z.unit !== 'ppm' && (/ppm/i.test(un) || /ppm/i.test(q.name) || of(use) === 'ppm')) z.unit = 'ppm'; if (!z.bad && z.v < 0) z.bad = true; return z;
+            if (!z.bad && z.unit !== 'ppm' && (/ppm/i.test(un) || /ppm/i.test(q.name) || of(use) === 'ppm')) z.unit = 'ppm'; if (!z.bad && z.v < 0) z.bad = true;
+            if (z.unit === 'ppm') { isPpm = true; if (z.k != null) { if (!dot || com) three = { q: q, z: z }; if (o.ppmc !== 'point') z.v = z.k; } } return z;
         }), bad = rows.filter(function (q, a) { return vals[a].bad; }); if (bad.length) return stop('“' + txt(bad[0].r[use]) + '” of ' + txt(bad[0].name) + ' is no amount');
         var fr = of(use) === 'frac', s0 = 0; vals.forEach(function (z) { if (z.unit !== 'ppm' && z.unit !== '%') s0 += z.v; }); if (!fr && s0 >= 0.95 && s0 <= 1.05 && !vals.some(function (z) { return z.unit === '%'; })) fr = true;
         vals = vals.map(function (z) { return z.unit === 'ppm' ? z.v / 1e4 : fr && z.unit !== '%' ? z.v * 100 : z.v; }); if (fr) out.notes.push('The numbers are fractions: they were multiplied by 100.');
-        if (rows.some(function (q, a) { return amount(q.r[use]) && vals[a] !== 0 && (/ppm/i.test(q.r[use] + ' ' + q.name + ' ' + (unitCol >= 0 ? q.r[unitCol] : ''))); })) out.notes.push('ppm was turned into mol % (10,000 ppm = 1 mol %).');
-        rows.forEach(function (q, a) { var z = amount(q.r[use]); if (z && z.nil && q.h.key) zero.push(txt(q.name)); });
+        if (three) out.ask.push({ id: 'ppmc', text: txt(three.q.name) + ' reads “' + txt(three.q.r[use] || three.q.r[ppm[0]]).replace(/\s*ppm.*$/i, '') + ' ppm”. Which one is it?', options: [{ value: 'thousand', label: f(three.z.k, 0) + ' ppm' }, { value: 'point', label: f(three.z.k / 1000, three.z.k % 1000 ? (three.z.k % 100 ? three.z.k % 10 ? 3 : 2 : 1) : 0) + ' ppm' }], value: /^(thousand|point)$/.test(o.ppmc) ? o.ppmc : null });
+        if (isPpm) out.notes.push('ppm was turned into mol % (10,000 ppm = 1 mol %).');
+        rows.forEach(function (q, a) { var z = amount(q.r[use]); if (!(z && z.nil && q.h.key)) return; zero.push(txt(q.name)); var lim = q.h.key === 'h2s' && /^<\s*(.+)$/.exec(q.r[use]), l = lim && amount(lim[1]), big = l && (l.unit === 'ppm' || of(use) === 'ppm' || /ppm/i.test(q.name + (unitCol >= 0 ? q.r[unitCol] : '')) ? (l.k || l.v) / 1e4 : fr ? l.v * 100 : l.v); if (big >= 0.01) out.warnings.push('H2S is only given as below ' + txt(lim[1]) + ': 0 was taken. Type the measured value.'); });
         // a total of the heavy end beside its parts is no component
         function part(a) { var kk = squash(rows[a].name); return rows[a].h.key === 'c7' && !/(\+|plus|heavier)$/.test(kk); } var a7 = -1, a6 = -1; rows.forEach(function (q, a) { if (q.h.plus6) a6 = a; else if (q.h.key === 'c7' && !q.h.into && /(\+|plus|heavier)$/.test(squash(String(q.name).replace(/\([^)]*\)/g, '')))) a7 = a; });
         var drop = {}, rest7 = 0, rest6 = 0; rows.forEach(function (q, a) { if (a !== a7 && a !== a6 && q.h.key === 'c7') rest7 += vals[a]; if (a !== a6 && a !== a7 && (q.h.key === 'c6' || q.h.key === 'c7')) rest6 += vals[a]; });
@@ -289,7 +304,7 @@
         function list(l) { return l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1]; }
         if (into.c7) out.notes.push(list((into.own || []).concat(into.c7)) + ' were added up to C7+: ' + f(out.x.c7 || 0, 3) + ' mol %.'); if (into.c6) out.notes.push(list(into.c6) + (into.c6.length > 1 ? ' were' : ' was') + ' counted as C6.'); if (into.ic5) out.notes.push(list(into.ic5) + ' was added to i-pentane.');
         if (into.n2) out.notes.push('Argon was counted as nitrogen.'); if (into.o2) out.notes.push(list(into.o2) + ' was counted as oxygen.'); if (zero.length) out.notes.push((zero.length > 4 ? zero.length + ' components' : list(zero)) + ' below the limit of the laboratory or not found: 0.');
-        out.unread.forEach(function (z) { out.warnings.push('Not read: ' + z.name + (z.text ? ' (' + z.text + ')' : '') + '.'); });
+        out.unread.forEach(function (z) { out.warnings.push('Not read: ' + z.name + (z.text ? ' (' + z.text + ')' : '') + (z.unit ? '. This unit cannot be turned into mol % here: type the value.' : '.')); });
         out.sum = sum(out.x); if (total && !out.wt) { var tz = amount(total[use - 1] !== undefined && amount(total[use - 1]) ? total[use - 1] : total.filter(function (z) { return amount(z); })[0]); if (tz) { var tv = fr && tz.v <= 1.5 ? tz.v * 100 : tz.v; out.printed.total = tv; if (Math.abs(tv - out.sum) > 0.02) out.warnings.push('The report adds up to ' + f(tv, 2) + ', the components that were read to ' + f(out.sum, 2) + '.'); } }
         if (n0(out.x.h2s) > 40) out.ask.push({ id: 'h2s', text: 'H2S reads ' + f(out.x.h2s, 1) + '. Is this mol %?', options: [{ value: 'mol', label: 'mol %' }, { value: 'ppm', label: 'ppm' }], value: o.h2s === 'mol' || o.h2s === 'ppm' ? o.h2s : null }); if (o.h2s === 'ppm') { out.x.h2s = Number((out.x.h2s / 1e4).toFixed(6)); out.sum = sum(out.x); }
         if (out.sum <= 110 && out.sum >= 90) { var g2 = compute({ x: full(out.x), m7: out.m7 >= 95 && out.m7 <= 400 && out.sg7 ? out.m7 : null, sg7: out.m7 >= 95 && out.m7 <= 400 && out.sg7 ? out.sg7 : null }); if (g2.M) { out.G = g2.G; out.M = g2.M; [['G', 'a gravity of ', 3], ['M', 'a molar mass of ', 2]].forEach(function (z) { var v = out.printed[z[0]]; if (v > 0 && Math.abs(v / g2[z[0]] - 1) > 0.01) out.warnings.push('The report gives ' + z[1] + f(v, z[2]) + ', the components give ' + f(g2[z[0]], z[2]) + '.'); }); } }

@@ -3076,7 +3076,7 @@
         var C = G.WTS_gascomp, X = G.WTS_gascompUi, o = _pgById('cj_thsrc'), g = C ? C.take() : null, src = inp.basis && inp.basis.thsrc, p = inp.spread || {}, sg = Number((inp.stream || {}).sg), own = _ppmToMolPct(Number((inp.stream || {}).h2s)) || 0;
         if (o && o.options[2]) { o.options[2].disabled = !!C && !C.get(); o.options[2].textContent = o.options[2].disabled ? 'Gas composition (none for this well)' : 'Gas composition of this well'; }
         if (src === 'comp') { inp.thcomp = g ? { y: g.r.y, name: g.name } : { why: X ? X.why() : 'No composition for this well yet' }; return; } if (!X || src === 'user') return;
-        var w = X.warmer([p.fwhp, p.pck, p.psep, p.sithp].map(function (q) { return Number(q) + ATM; }), sg), t = !w && !C.get() ? X.typed().h2s : null;
+        var P = [p.fwhp, p.pck, p.psep, p.sithp].map(function (q) { return Number(q) + ATM; }), w = X.warmer(P, sg), t = !w && !X.judged(P) ? X.typed().h2s : null;
         if (w) inp.hydrateNotes = [w.text.replace(/^⚠ /, '') + ' Take the hydrate temperature from the gas composition (Design basis).'];
         else if (t && t.page !== PG_TITLE && t.h2s > 0.1 && t.h2s > own + 0.5) inp.hydrateNotes = ['H2S is ' + _nf(t.h2s, 2) + ' mol % on ' + t.page + ' and ' + _nf(own, 2) + ' mol % here. With H2S hydrates form warmer than the gravity curve says.'];
     }

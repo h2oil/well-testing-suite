@@ -71,4 +71,20 @@ module.exports = [
     app.win.WTS_gascomp.set({ x: C }); go(app, 'wellperf'); const b = app.findAll('button').find((x) => /^Gas-condensate well/.test(x.textContent.trim())); app.click(b); app.flush(300); app.click(app.el('wp_solve')); app.flush(3000);
     const s = app.win.WTS_state.wellperf.surface; assert.ok(s.thp > 2000 && s.pChokeDn < 1000, JSON.stringify(s)); assert.match(app.el('pgBody').textContent, /From the composition hydrates form at 68\.\d °F at \d+ psig, 7\.\d °F warmer than the curve in use\. This page keeps the gravity curve/); errs(app, assert);
   }),
+  t('GP11 an analysis that gives no hydrate temperature does not silence the line about H2S on the pages with the gravity curve', (app, assert) => {
+    const H = W(app), U = H.WTS_gascompUi, set = (x) => { H.WTS_gascomp.set({ x }); app.flush(100); }; [{ c1: 70, h2s: 20 }, { co2: 60, n2: 20, h2s: 20 }].forEach((x) => { set(x); assert.match(U.gravityNote([1000], 0.7), /^H2S is 2\d\.\d\d mol % on the tab Composition of Gas PVT\. .*gives no hydrate temperature: complete it/); });
+    go(app, 'hydrate'); assert.match(text(app, 'hy_lines'), /⚠ H2S is 20\.00 mol %/); pick(app, 'hy_src', 'comp'); assert.ok(!/average error/.test(text(app, 'hy_lines')), 'no method line without a temperature'); go(app, 'cheminj'); assert.match(app.el('cj_res').textContent, /H2S is 20 mol % on the tab Composition/);
+    set({ c1: 80, h2s: 20 }); assert.ok(!/gives no hydrate/.test(U.gravityNote([1000], 0.7))); assert.match(U.gravityNote([11000], 0.7), /gives no hydrate temperature/); errs(app, assert);
+  }),
+  t('GP12 real gas in Mass and volume, laboratory gravity on Sampling & GOR QC, what was not read is said after the import', (app, assert) => {
+    W(app).WTS_gascomp.set({ x: C }); go(app, 'gaspvt'); frame(app, 'gaspvt').tab('mass'); app.flush(100); type(app, 'gm_q', 5); assert.equal(row(app, 'gm_res', 'Real gas would be'), '0.29 % heavier'); pick(app, 'gm_vol', 'real'); assert.equal(row(app, 'gm_res', 'As ideal gas it would be'), '0.29 % lighter'); assert.match(row(app, 'gm_res', 'Gas from'), /^the composition/);
+    go(app, 'sepqc'); const f = canon(app, 'sq_sgf'); takes(app, 'sepqc', 'Gas composition'); assert.equal(canon(app, 'sq_sgf'), f, 'what the meter used stays'); assert.ok(Math.abs(canon(app, 'sq_sgl') - 0.737) < 6e-4);
+    go(app, 'gaspvt'); frame(app, 'gaspvt').tab('comp'); app.click(app.el('gk_paste')); const ta = app.el('gk_text'); ta.value = 'Methane\t90\nEthane\t10\nH2S\t5 mg/m3'; app.input(ta, ta.value); app.click(app.el('gk_pastebox').querySelector('[data-gk=go]')); app.flush(200); assert.match(said(app), /2 components read, sum 100\.00 mol %\. Not read: H2S\./); errs(app, assert);
+  }),
+  t('GP13 values that depend on pressure and temperature: relief valve (ideal k, Z and density at the relieving pressure), AGA-3 and flare', (app, assert) => {
+    W(app).WTS_gascomp.set({ x: { c1: 80, c2: 6, c3: 3, nc4: 1, h2s: 4, co2: 5, n2: 1 } }); const is = (i, v, d) => assert.ok(Math.abs(canon(app, i) - v) < d, i + ' ' + canon(app, i));      // worked out outside the app from the equations of the specification
+    go(app, 'prv'); type(app, 'pg_ps', 250); type(app, 'pg_t', 300); takes(app, 'prv', 'Gas composition'); is('pg_mw', 20.387, 1e-3); is('pg_k', 1.21908, 6e-5); is('pg_z', 0.985385, 6e-6);
+    W(app).WTS_panes.open('prv', 'inlet'); app.flush(100); type(app, 'pi_ps', 250); takes(app, 'prv', 'Gas composition'); is('pi_rho', 0.735179, 6e-5);
+    go(app, 'aga3'); type(app, 'a_Ps', 500); type(app, 'a_Tf', 80); takes(app, 'aga3', 'Gas composition'); is('a_k', 1.27612, 6e-5); is('a_mu', 0.01199, 4e-5); assert.equal(canon(app, 'a_sgb'), 'ideal'); go(app, 'flare'); takes(app, 'flare', 'Gas composition'); is('fl_nhv', 947.65, 0.06); go(app, 'oilgas'); takes(app, 'oilgas', 'Gas composition'); is('og_gg', 0.70551, 6e-5); errs(app, assert);
+  }),
 ];

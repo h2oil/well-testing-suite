@@ -1321,9 +1321,9 @@
     // 6.8: the words about the curve. Composition: what was added; gravity: the stored analysis is warmer, or H2S / CO2 was typed elsewhere and there is no analysis
     function _curveWords(r, sy, left) {
         var X = G.WTS_gascompUi; r.curveSay = '';
-        if (sy.comp && !sy.comp.none) r.curveSay = 'Hydrate T from the composition' + (sy.comp.name ? ' (' + sy.comp.name + ')' : '') + ': average error ' + _uDT(sy.comp.sour ? 2 : 1, _metric() ? 1 : 0) + ', ' + _uDT(sy.comp.a, _metric() ? 1 : 0) + ' added. Fresh water: salt makes it colder (safe side).';
+        if (sy.comp && !sy.comp.none && r.nodes.some(function (n) { return n.hydrate_risk !== 'unknown'; })) r.curveSay = 'Hydrate T from the composition' + (sy.comp.name ? ' (' + sy.comp.name + ')' : '') + ': average error ' + _uDT(sy.comp.sour ? 2 : 1, _metric() ? 1 : 0) + ', ' + _uDT(sy.comp.a, _metric() ? 1 : 0) + ' added. Fresh water: salt makes it colder (safe side).';
         if (sy.comp || !X) return; var P = [], g = []; r.nodes.forEach(function (n, k) { if (left[k]) return; P.push(n.P_downstream_psia); g.push(WTS_hydrate_temp(n.P_downstream_psia, sy.gasSG)); if (n.inlet) { P.push(n.inlet.P_psia); g.push(n.inlet.T_hyd_F); } });
-        var w = X.warmer(P, sy.gasSG, g), t = w ? w.text + ' Choose Hydrate curve: Composition.' : X.sourLine(); if (t) r.warnings.unshift(t);
+        var w = X.warmer(P, sy.gasSG, g), t = w ? w.text + ' Choose Hydrate curve: Composition.' : X.sourLine('', P); if (t) r.warnings.unshift(t);
     }
     // Both curves, the one with the inhibitor that is set, and the points of the spread
     function _drawCurves(r, sy, left) {
