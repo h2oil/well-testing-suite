@@ -77,4 +77,18 @@ module.exports = [
       const b = app.find('.nav-btn[data-p="gascloud"]'); assert.ok(b); assert.match(T(b), /Flammable Gas Cloud/); const R = W.WTS_methods.list().filter((m) => /^gascloud\./.test(m.key)); assert.strictEqual(R.length, 7); assert.deepEqual(R.filter((m) => m.status === 'verified').map((m) => m.key), ['gascloud.jet'], R.map((m) => m.key + ' ' + m.status).join()); assert.deepEqual(app.consoleErrors(), []);
     },
   },
+  {
+    name: 'GP7 what is taken counts: a rate brings its source with it, a value for a field that is out of sight is not offered; the report says the worst distance and which weather is drawn',
+    wp: WP,
+    run(app, assert) {
+      const W = app.win; go(app, 'flare'); put(app, 'fl_flow', 25); W.WTS_pageAutosave.flush(); go(app, 'flareghg'); put(app, 'fe_h2s', 5); put(app, 'fe_c1', 80.1); W.WTS_pageAutosave.flush(); go(app, 'prv'); app.flush(400); let F = go(app, 'gascloud'); type(app, 'gc_src', 'leak');
+      const box = (n) => { W.WTS_takeFrom.menu('gascloud').find((x) => x.label.indexOf(n) === 0).run(); app.flush(100); return T(app.find('.wts-take')); };
+      let t = box('Flare Emissions'); assert.match(t, /Methane C1/); assert.ok(!/Gas rate/.test(t), 'a leak has no gas rate: ' + t); use(app); assert.strictEqual(app.el('gc_src').value, 'leak');
+      t = box('PRV / Relief'); assert.match(t, /Relief rate/); assert.ok(!/Gas gravity/.test(t), t); use(app); assert.strictEqual(app.el('gc_src').value, 'prv');
+      W.WTS_testlog = Object.assign({}, W.WTS_testlog, { periods: () => ({ periods: [{ id: 'P1', rates: { gas_mscfd: 7000, oil_stbd: 10 } }] }) }); t = box('Test Data Sheet'); assert.match(t, /What releases the gas/); assert.match(t, /7 MMSCFD/); use(app); assert.strictEqual(app.el('gc_src').value, 'flare'); assert.strictEqual(+canon(app, 'gc_q'), 7);
+      type(app, 'gc_src', 'leak'); type(app, 'gc_dir', 'level'); t = box('Flare Simulation'); use(app); assert.strictEqual(app.el('gc_dir').value, 'up'); assert.strictEqual(+canon(app, 'gc_q'), 25);
+      type(app, 'gc_src', 'prv'); type(app, 'gc_w', '9000'); type(app, 'gc_d', '6'); type(app, 'gc_h', '25'); F = W.WTS_pageKit.get('gascloud'); F.after(); const L = lines(app, 'gascloud'); assert.match(L, /Can burn out to, worst of nine weathers \d+ ft in [\d.]+ mph, class [A-F]/); assert.ok(!/\dat 25|\d(with|against|across|blocked)/.test(L), (L.match(/.{10}\dat 25.{10}/) || [''])[0]);
+      app.click(app.find('.wts-seg [data-v="worst"]')); app.flush(50); assert.ok(app.canvasLog('gc_side', 'fillText').some((c) => /worst weather: [\d.]+ mph, class [A-F]/.test((c.args || c)[0])), 'the picture names its weather, for the print'); assert.deepEqual(app.consoleErrors(), []);
+    },
+  },
 ];

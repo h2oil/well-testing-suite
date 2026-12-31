@@ -99,8 +99,10 @@
         ['toward', 'along', 'away'].forEach(function (w) { var x = r.rail[w]; o.push(['At the rail, ' + W[w].replace('the people', 'it'), x.flame ? 'in the flame' : x.dry.toFixed(2), x.flame ? '' : 'kW/m2']); });
         return o;
     }
+    // the notes of one box stand in one fold
+    function oneFold() { var b = $('fb_b_heat'), l = b ? b.querySelectorAll('.wts-fold') : [], p = l[0] && l[0].querySelector('.wts-fold-p'), i; if (!p) return; for (i = 1; i < l.length; i++) { var q = l[i].querySelector('.wts-fold-p'); while (q && q.firstChild) p.appendChild(q.firstChild); l[i].parentNode.removeChild(l[i]); } }
     // the drawing never grows over the height of the window; with gas it takes the height of the table beside it, as before
-    function after(F) { var o = F.out, k = G.WTS_ui, stack = o && F.inn && F.inn.getBoundingClientRect().bottom <= o.getBoundingClientRect().top + 1; F.table.chartMax = !F.oil || stack || !k || !k.room ? 1200 : Math.max(260, k.room() - 48); }
+    function after(F) { oneFold(); var o = F.out, k = G.WTS_ui, stack = o && F.inn && F.inn.getBoundingClientRect().bottom <= o.getBoundingClientRect().top + 1; F.table.chartMax = !F.oil || stack || !k || !k.room ? 1200 : Math.max(260, k.room() - 48); }
     function css() { if (typeof document === 'undefined' || !document.head || $('wts_burner_css')) return; var s = document.createElement('style'); s.id = 'wts_burner_css'; s.textContent = '.fb-sep{display:none}#fb_b_reach .fb-tb{table-layout:fixed}#fb_b_reach .fb-tb th:first-child{width:38%}#fb_b_reach .fb-tb td{overflow-wrap:break-word}.pgk .fb-wet>td{font-size:12px;color:var(--text2);padding-top:0}.pgk .fb-wet>td.fl-d{font-weight:600}.pgk .fb-tb .fl-no{white-space:normal}'; document.head.appendChild(s); }
     G.WTS_burnerForm = { after: after, css: css, IDS: IDS, GAS: GAS, UNITS: UNITS, RULES: RULES, SHORT: SHORT, LEFT: LEFT, WIND: WIND, NOISE: NOISE, fuel: fuel, fields: fields, show: show, input: input, words: words, html: html, answers: answers, csv: csv, len: len };
 })();

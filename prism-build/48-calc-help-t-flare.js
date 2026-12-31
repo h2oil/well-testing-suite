@@ -18,7 +18,7 @@ var PI = { pi_ps: 250, pi_id: 3.068, pi_len: 15, pi_f: 0.018, pi_el: 2, pi_gv: 1
 var KC = 'A disk before the valve takes some capacity: 5 % with a certified pair, 10 % without.';
 return { guides: {
 
-flare: { route: 'flare', reviewed: 'v6.8', reviewedSrc: '48a42ecb', units: 'dual', keywords: ['oil burner', 'burner boom', 'water screen', 'crude', 'radiation', 'exclusion zone', 'noise', 'burner', 'flame length', 'dBA', 'heat', 'stack'],
+flare: { route: 'flare', reviewed: 'v6.8', reviewedSrc: 'bab4a1ae', units: 'dual', keywords: ['oil burner', 'burner boom', 'water screen', 'crude', 'radiation', 'exclusion zone', 'noise', 'burner', 'flame length', 'dBA', 'heat', 'stack'],
 purpose: 'How far heat and noise of a flare reach: the distances for people at grade, and a picture of the zones.',
 notDocumented: [{ id: 'fl_bgdel', why: 'the button Remove Image' }], refs: [{ std: 'API Standard 521', note: 'flame and radiation' }], related: ['flareghg', 'dispersion', 'prv'],
 topics: [
@@ -74,7 +74,7 @@ problems: ['The page scrolls and the picture does not zoom~Press once in the pic
 shots: [{ id: 'view', view: 'both', alt: 'Flare Simulation: inputs, the 3D picture and the table of distances', caption: 'The page as it opens', callouts: [{ sel: '#fl_flow', n: 1 }, { sel: '#pgBody .wts-a', n: 2 }] },
 { id: 'res', view: 'desktop', alt: 'Distances of the radiation levels', caption: 'Radiation distances', target: '#fl_rad_s' }] },
 
-prv: { route: 'prv', reviewed: V, reviewedSrc: '07ac22c5', units: 'dual', keywords: ['PSV', 'relief', 'orifice', 'chatter', 'back pressure', 'fire case', 'bellows', 'inlet loss'],
+prv: { route: 'prv', reviewed: V, reviewedSrc: '29fa7b7c', units: 'dual', keywords: ['PSV', 'relief', 'orifice', 'chatter', 'back pressure', 'fire case', 'bellows', 'inlet loss'],
 purpose: 'Orifice of a relief valve for gas, steam or liquid, and the pressure loss of the pipe in front of it.',
 refs: [{ std: 'API 520 Part I', note: 'sizing' }, { std: 'API 526', note: 'orifice letters' }], related: ['sephand', 'flare', 'vessel', 'liquidline'],
 topics: [
